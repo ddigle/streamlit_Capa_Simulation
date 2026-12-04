@@ -18,26 +18,42 @@ export class ApiError extends Error {
   /** 창구 거절 본문의 코드 · 사람이 읽는 글(봉투 꼴 `{error, message}` — 없으면 null). */
   readonly code: string | null
   readonly detail: string | null
+  /** 창구가 처리 못 한 오류(code 'unhandled' — 서버 UnhandledGate)의 오류 종류 · 첫 줄(개발자 몫만 — 아니면 빈 글). */
+  readonly failure: { kind: string; line: string } | null
 
-  constructor(status: number, kind: 'http' | 'not-api', code: string | null = null, detail: string | null = null) {
+  constructor(
+    status: number,
+    kind: 'http' | 'not-api',
+    code: string | null = null,
+    detail: string | null = null,
+    failure: { kind: string; line: string } | null = null,
+  ) {
     super(`${kind}:${status}`)
     this.status = status
     this.kind = kind
     this.code = code
     this.detail = detail
+    this.failure = failure
   }
 }
 
-/** 거절 본문({data: null, error, message})을 읽는다 — JSON 이 아니거나 꼴이 다르면 둘 다 null. */
-async function refusalOf(response: Response): Promise<{ code: string | null; detail: string | null }> {
+/** 창구가 처리 못 한 오류의 봉투 코드(서버 stop_panel_view.UNHANDLED_CODE) — 바깥 틀이 그 화면 멈춤 판을 세운다(ScreenHost). */
+export const UNHANDLED_CODE = 'unhandled'
+
+type Refusal = { code: string | null; detail: string | null; failure: { kind: string; line: string } | null }
+
+/** 거절 본문({data: null, error, message[, failure]})을 읽는다 — JSON 이 아니거나 꼴이 다르면 모두 null. */
+async function refusalOf(response: Response): Promise<Refusal> {
   try {
-    const body = (await response.json()) as { error?: unknown; message?: unknown }
+    const body = (await response.json()) as { error?: unknown; message?: unknown; failure?: unknown }
+    const raw = body.failure && typeof body.failure === 'object' ? (body.failure as { kind?: unknown; line?: unknown }) : null
     return {
       code: typeof body.error === 'string' ? body.error : null,
       detail: typeof body.message === 'string' ? body.message : null,
+      failure: raw && typeof raw.kind === 'string' ? { kind: raw.kind, line: typeof raw.line === 'string' ? raw.line : '' } : null,
     }
   } catch {
-    return { code: null, detail: null }
+    return { code: null, detail: null, failure: null }
   }
 }
 
@@ -130,10 +146,10 @@ export async function getJson<T>(path: string): Promise<T> {
   noteDraftHeader(response, ticket)
   notePairMove(response)
   if (!response.ok) {
-    const { code, detail } = await refusalOf(response)
+    const { code, detail, failure } = await refusalOf(response)
     // 서버가 그 편집본 번호를 모른다(다시 섬 · 버림) — 표지를 비워 저장된 리비전으로 다시 묻는다.
     if (code === 'draft_not_found') forgetDraft()
-    throw new ApiError(response.status, 'http', code, detail)
+    throw new ApiError(response.status, 'http', code, detail, failure)
   }
   const body = (await response.json()) as Envelope<T>
   markTableCsv(body.data, path)

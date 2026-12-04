@@ -1,0 +1,100 @@
+// Purpose: 시험 — 그 화면 몫 창구가 처리 못 한 오류(500 unhandled)로 끝나면 그 화면만 멈춤 판(지금 page_failure_card)이 서고, 서버에 종류 · 첫 줄을 적고, 「다시 시도」 가 그 화면 질의를 처음 꼴로 되돌린다.
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, UNHANDLED_CODE } from '../api/client.ts'
+import { ScreenHost, unhandledIn } from './ScreenHost.tsx'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const PANEL = {
+  headline: '이 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다',
+  icon: 'error',
+  retry: '다시 시도',
+  contact: null,
+  reference: '참고 ABCD1234 · 2026-12-05 00:00 UTC · ZeroDivisionError',
+  ref: 'ABCD1234',
+  fold: null,
+}
+
+function stubServer() {
+  const calls: unknown[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      calls.push(JSON.parse(String(init?.body ?? 'null')))
+      return new Response(JSON.stringify({ data: PANEL, alerts: [], versions: {} }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' },
+      })
+    }),
+  )
+  return calls
+}
+
+function Screen(props: { fail: () => boolean }) {
+  const query = useQuery({
+    queryKey: ['voc', 'view'],
+    queryFn: async () => {
+      if (props.fail()) throw new ApiError(500, 'http', UNHANDLED_CODE, PANEL.headline, { kind: 'ZeroDivisionError', line: '0 으로 나눔' })
+      return '본문'
+    },
+  })
+  return <div>{query.data ?? '받는 중'}</div>
+}
+
+function wrap(client: QueryClient, children: ReactNode) {
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+describe('창구가 처리 못 한 오류 → 화면 멈춤 판(T12)', () => {
+  it('그 화면 질의만 판으로 바꾸고 종류 · 첫 줄을 적으며, 다시 시도는 그 화면 질의를 처음 꼴로', async () => {
+    const calls = stubServer()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    let failing = true
+    const view = render(
+      wrap(
+        client,
+        <ScreenHost tabKey="voc" label="VOC" active>
+          <Screen fail={() => failing} />
+        </ScreenHost>,
+      ),
+    )
+    await waitFor(() => expect(view.getByText(PANEL.reference)).toBeTruthy())
+    expect(calls).toEqual([{ screen: 'voc', kind: 'ZeroDivisionError', message: '0 으로 나눔', frames: [] }])
+    expect(unhandledIn(client.getQueryCache(), 'voc')?.failure.kind).toBe('ZeroDivisionError')
+    expect(unhandledIn(client.getQueryCache(), 'home')).toBeNull()
+    failing = false
+    fireEvent.click(view.getByRole('button', { name: PANEL.retry }))
+    await waitFor(() => expect(view.getByText('본문')).toBeTruthy())
+    expect(view.queryByTestId('capa-screen-error')).toBeNull()
+  })
+
+  it('거절(4xx · 다른 코드)과 판 밖 질의는 화면이 그린다 — 판을 세우지 않는다', async () => {
+    stubServer()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    function Refused() {
+      const query = useQuery({
+        queryKey: ['voc', 'view', 'refused'],
+        queryFn: async (): Promise<string> => {
+          throw new ApiError(409, 'http', 'stale', '낡은 판')
+        },
+      })
+      return <div>{query.isError ? '곁 거절' : '받는 중'}</div>
+    }
+    const view = render(
+      wrap(
+        client,
+        <ScreenHost tabKey="voc" label="VOC" active>
+          <Refused />
+        </ScreenHost>,
+      ),
+    )
+    await waitFor(() => expect(view.getByText('곁 거절')).toBeTruthy())
+    expect(view.queryByTestId('capa-screen-error')).toBeNull()
+  })
+})

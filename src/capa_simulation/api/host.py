@@ -45,6 +45,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path, PurePosixPath
@@ -58,12 +59,13 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import BaseRoute, Mount, Route
 from starlette.staticfiles import StaticFiles
-from starlette.types import Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from capa_simulation import settings
 from capa_simulation.api.app import (
     ALL_METHODS,
     API_PREFIX,
+    ApiHeaders,
     api_app,
     remember_data_dir,
     remember_input,
@@ -73,6 +75,7 @@ from capa_simulation.auth import grades, request_context, runtime
 from capa_simulation.auth.config import SsoMode
 
 HEALTH_PATH: Final = "/_stcore/health"
+_LOGGER = logging.getLogger(__name__)
 # 화면 껍데기(`index.html`)로 떨어지지 않는 앞머리 — 없는 파일 · 경로는 진짜 404 다.
 NO_FALLBACK_PREFIXES: Final = (
     "/_stcore/",
@@ -316,6 +319,57 @@ def _check_startable() -> None:
         )
 
 
+class UnhandledGate:
+    """창구가 처리 못 한 오류(응답을 열기 전)를 봉투 500 으로 바꾼다(순수 ASGI).
+
+    지금 앱 `run_core_page` 가 화면 본문에서 잡히지 않은 오류를 카드로 바꾸는 자리의 새 판이다.
+    본문은 `stop_panel_view.unhandled_body`, 원문은 서버 로그(참고 번호는 바깥 틀이 판을 세울 때
+    적는다). 응답을 연 뒤의 오류는 그대로 둔다."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+        # 안쪽 Starlette 의 ServerErrorMiddleware 는 평문 500 을 보낸 뒤 오류를 다시 던진다 —
+        # 500 응답은 붙들었다가 오류가 따라오면 버리고 봉투로 바꾸고, 오류 없이 끝나면 그대로
+        # 내보낸다.
+        held: list[Message] = []
+
+        async def watch(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start" and message.get("status") == 500:
+                held.append(message)
+                return
+            if held:
+                held.append(message)
+                return
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, watch)
+        except Exception as error:
+            if started:
+                raise
+            from capa_simulation.api.stop_panel_view import unhandled_body
+
+            _LOGGER.error(
+                "창구가 처리 못 한 오류 — %s %s",
+                scope.get("method"),
+                scope.get("path"),
+                exc_info=error,
+            )
+            await JSONResponse(unhandled_body(error), status_code=500)(scope, receive, send)
+            return
+        for message in held:
+            await send(message)
+
+
 def create_host(
     www: Path | None = None,
     *,
@@ -361,7 +415,8 @@ def create_host(
     request_context.install_api_judge()
     routes: list[BaseRoute] = [
         Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),
-        Mount(API_PREFIX, app=api_app()),
+        # 창구가 처리 못 한 오류는 봉투 500 으로(UnhandledGate — 바깥 틀이 화면 멈춤 판을 세운다).
+        Mount(API_PREFIX, app=ApiHeaders(UnhandledGate(api_app()))),
         Route("/api/{rest:path}", api_not_found, methods=ALL_METHODS),
         Route("/api", api_not_found, methods=ALL_METHODS),
     ]

@@ -23,6 +23,12 @@
   수 × 예외 형식 수라 끝이 있다」 는 불변식을 지키고, 꾸민 화면 이름이 기록 · 알림에 서지 않게.
   같은 (사람, 탭)이 짧은 사이에 거듭 보내면(`WINDOW_LIMIT` — 오류 고리 · 꾸민 요청) 새로 적지 않고
   그 탭의 마지막 기록(참고 번호)으로 판을 세운다.
+- **창구가 처리 못 한 오류**(T12) — 화면 창구가 처리 못 한 오류(지금 앱이라면 화면 본문에서
+  잡히지 않아 `run_core_page` 가 카드로 바꾸는 오류)는 `UnhandledGate`(host)가 봉투 500
+  (`error: "unhandled"` · 오류 종류 · 개발자 몫이면 첫 줄 — `unhandled_body`)으로 돌려주고,
+  바깥 틀이 그 화면 몫 질의의 이 실패를 보면 같은 판을 세워 이 창구에 적는다. 오류 종류는
+  파이썬 내장 예외 이름(`PYTHON_KINDS`)도 그대로 적는다 — 지금 참고 줄 끝
+  「ZeroDivisionError」 와 같은 이름(끝이 있는 이름들이라 실패 쌍 불변식 그대로).
 - 개발자 상태 알림 `AD-22` 는 지금처럼 시작 점검 알림이 설 수 있는 서버(CD — `start_check_alert_
   possible`)에서만 서는데, 새 서버에는 아직 알림 상태 칸이 없어 싣지 않는다(시험 빌드 — 기록은
   같은 `page_failures` 에 남는다).
@@ -30,6 +36,7 @@
 
 from __future__ import annotations
 
+import builtins
 import logging
 import threading
 import time
@@ -65,6 +72,15 @@ KNOWN_KINDS: Final = frozenset(
         "ChunkLoadError",
     }
 )
+# 창구가 처리 못 한 오류(서버 파이썬 예외)의 종류 — 내장 예외 이름(끝이 있는 집합)만 그대로 적는다.
+PYTHON_KINDS: Final = frozenset(
+    name
+    for name in dir(builtins)
+    if isinstance(getattr(builtins, name), type)
+    and issubclass(getattr(builtins, name), BaseException)
+)
+# 창구가 처리 못 한 오류의 봉투 코드(바깥 틀 `ApiError.code`).
+UNHANDLED_CODE: Final = "unhandled"
 # 껍데기 선언에 없는 화면(모듈 화면 자리 등)을 적는 이름 — 브라우저가 보낸 id 는 서버 로그에만.
 UNDECLARED_SCREEN: Final = "모듈 화면"
 # 같은 (사람, 탭)의 짧은 사이 기록 상한과, 그 셈을 드는 탭 수 상한(오래된 탭부터 버린다).
@@ -85,7 +101,7 @@ def _kind(value: Any) -> str:
     """오류 종류 이름 — 낱말 글자만(참고 줄 끝에 누구에게나 보이는 값이다). 알려진 이름
     (`KNOWN_KINDS`) 밖이거나 비면 「Error」."""
     text = "".join(ch for ch in _clip(value, KIND_LIMIT) if ch.isalnum() or ch == "_")
-    return text if text in KNOWN_KINDS else "Error"
+    return text if text in KNOWN_KINDS or text in PYTHON_KINDS else "Error"
 
 
 def _record_once(page: str, href: str, kind: str) -> PageFailure:
@@ -129,6 +145,26 @@ def fold_visible() -> bool:
         return grades.allowed("diag.full")
     except Exception:  # noqa: BLE001 — 판이 마지막 자리라 닫힌 쪽(진단 없음)으로 물러선다
         return False
+
+
+def unhandled_body(error: BaseException) -> dict[str, Any]:
+    """창구가 처리 못 한 오류의 봉투(500) — 띠 글 · 오류 종류(내장 예외가 아니면 그 이름의 첫 내장
+    조상) · 개발자 몫이면 첫 줄. 바깥 틀이 이 종류 · 첫 줄로 판을 세워 `record` 에 적는다(지금
+    `page_failure_card._record` 의 종류 · 진단 첫 줄)."""
+    from capa_simulation.components.page_failure_card import HEADLINE, first_line
+
+    kind = next(
+        (klass.__name__ for klass in type(error).__mro__ if klass.__name__ in PYTHON_KINDS),
+        "Exception",
+    )
+    return {
+        "data": None,
+        "alerts": [],
+        "versions": {},
+        "error": UNHANDLED_CODE,
+        "message": HEADLINE,
+        "failure": {"kind": kind, "line": first_line(error) if fold_visible() else ""},
+    }
 
 
 def record(body: Mapping[str, Any]) -> dict[str, Any]:

@@ -1,5 +1,7 @@
 // Purpose: 열린 탭마다 하나 — 떠난 화면은 <Activity hidden> 으로 상태 · DOM 을 지킨다(effect 는 정리, 갱신은 미룸).
-// 화면마다 오류 울타리 · 늦게 받기 칸을 둔다. 화면이 넘어져도 그 화면만 멈춤 판(StopPanel — 지금 page_failure_card)으로 바뀐다.
+// 화면마다 오류 울타리 · 늦게 받기 칸을 둔다. 화면이 넘어지거나(렌더 오류) 그 화면 몫 창구가 처리 못 한 오류로 500 을 주면(서버
+// UnhandledGate — 지금 앱이라면 화면 본문에서 잡히지 않아 run_core_page 가 카드로 바꾸는 오류) 그 화면만 멈춤 판(StopPanel — 지금
+// page_failure_card)으로 바뀐다.
 // 화면 칸은 제 스크롤을 갖고, 스크롤 자리를 화면 값 칸에 적었다가 다시 보일 때 되돌린다 —
 // display:none 이 스크롤 자리를 지키는지에 기대지 않는다(frontend 4-2).
 // 그림 예산(chartRetention — L05): 그린 그림을 든 채 숨은 화면은 최근 숨긴 CHART_KEEP 개만 그림까지 통째로 살고, 그 밖은 그림만
@@ -8,13 +10,17 @@ import {
   Activity,
   Component,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
+  useSyncExternalStore,
   type ErrorInfo,
   type ReactNode,
 } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryCache } from '@tanstack/react-query'
+import { ApiError, UNHANDLED_CODE } from '../api/client.ts'
 import { useStore } from 'zustand'
 import { readScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { chartRetention, holdsCharts, releaseCharts, released } from './chartRetention.ts'
@@ -62,6 +68,30 @@ export function screenOwns(queryKey: readonly unknown[], tabKey: string): boolea
   return queryKey.includes(tabKey) || (QUERY_ROOTS[tabKey] ?? []).includes(String(queryKey[0]))
 }
 
+/** 그 화면 몫 질의 가운데 창구가 처리 못 한 오류로 끝난 것(가장 먼저 찾은 하나) — 없으면 null. */
+export function unhandledIn(cache: QueryCache, tabKey: string): { hash: string; failure: { kind: string; line: string } } | null {
+  for (const query of cache.findAll({ predicate: (item) => screenOwns(item.queryKey, tabKey) })) {
+    const error = query.state.status === 'error' ? query.state.error : null
+    if (error instanceof ApiError && error.code === UNHANDLED_CODE) {
+      return { hash: query.queryHash, failure: error.failure ?? { kind: 'Exception', line: '' } }
+    }
+  }
+  return null
+}
+
+/** 그 화면 몫 창구가 처리 못 한 오류로 끝났으면 판에 보낼 꼴(같은 실패면 같은 값 — 판이 한 번만 적게). */
+function useEndpointFailure(tabKey: string): { key: string; failure: ScreenFailure } | null {
+  const cache = useQueryClient().getQueryCache()
+  const subscribe = useCallback((listener: () => void) => cache.subscribe(listener), [cache])
+  const hash = useSyncExternalStore(subscribe, () => unhandledIn(cache, tabKey)?.hash ?? null)
+  return useMemo(() => {
+    if (hash === null) return null
+    const found = unhandledIn(cache, tabKey)
+    if (!found) return null
+    return { key: hash, failure: { screen: tabKey, kind: found.failure.kind, message: found.failure.line, frames: [] } }
+  }, [hash, cache, tabKey])
+}
+
 export function ScreenHost(props: { tabKey: string; label: string; active: boolean; children: ReactNode }) {
   const section = useRef<HTMLElement>(null)
   // 숨기면 <Activity> 가 ref 를 뗀다 — 그림 예산은 숨은 동안에도 칸을 봐야 해서 마지막으로 붙은 칸을 따로 쥔다(칸은 문서에 남는다).
@@ -70,6 +100,7 @@ export function ScreenHost(props: { tabKey: string; label: string; active: boole
   // 그 화면 몫 질의만 처음 꼴로 되돌린다 — 키 첫 칸이 화면 id(['voc', 'view', …])이거나 키에 화면 id 가 든 것(자리 상자
   // ['pending', 'view', <화면>]), 첫 칸이 화면 id 와 다른 화면은 그 뿌리(QUERY_ROOTS). 껍데기 질의(['shell', …])는 두다.
   const resetScreen = () => void client.resetQueries({ predicate: (query) => screenOwns(query.queryKey, props.tabKey) })
+  const endpoint = useEndpointFailure(props.tabKey)
 
   useLayoutEffect(() => {
     if (!props.active || !section.current) return
@@ -103,7 +134,11 @@ export function ScreenHost(props: { tabKey: string; label: string; active: boole
         onScroll={(event) => writeScreenValue(props.tabKey, SCROLL, event.currentTarget.scrollTop)}
       >
         <ScreenBoundary screen={props.tabKey} onRetry={resetScreen}>
-          <Suspense fallback={null}>{props.children}</Suspense>
+          {endpoint ? (
+            <StopPanel key={endpoint.key} failure={endpoint.failure} onRetry={resetScreen} />
+          ) : (
+            <Suspense fallback={null}>{props.children}</Suspense>
+          )}
         </ScreenBoundary>
       </section>
     </Activity>
