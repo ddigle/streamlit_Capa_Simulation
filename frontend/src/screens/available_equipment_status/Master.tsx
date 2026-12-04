@@ -370,8 +370,10 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     undoing.current = true
     const unapplied = flushTable.current?.() ?? null
     const run = queue.current.then(async () => {
-      if (retired.current.has(draft.draft_id)) return
       try {
+        // 앞 요청이 옛 번호 답을 받은 편집본이면 보내지 않는다 — 이 이른 끝도 finally 를 지나 누름 표지를 푼다(다시 연 표의
+        // 되돌리기가 서게).
+        if (retired.current.has(draft.draft_id)) return
         const body = unapplied ? { base: draft.base, ...unapplied } : { base: draft.base }
         takeReply(await send<StepReply>('POST', `/equipment/drafts/${draft.draft_id}/undo`, body))
       } catch (error) {
