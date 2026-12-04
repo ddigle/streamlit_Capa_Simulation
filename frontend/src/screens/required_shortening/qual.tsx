@@ -95,7 +95,13 @@ function QualBody() {
       <p className="qcalc-intro">{texts.intro}</p>
       <div className="qcalc-layout" data-key="equipment_qualcalc_layout">
         <section className="qcalc-box qcalc-inputs" data-key="equipment_qualcalc_inputs_box">
-          <Inputs state={state} texts={texts} isExample={isExample} setState={setHeld} />
+          <Inputs
+            state={state}
+            texts={texts}
+            isExample={isExample}
+            setState={setHeld}
+            stale={staleMark({ isFetching: result.isFetching, data: answer })}
+          />
         </section>
         <section
           className="qcalc-box qcalc-results"
@@ -345,7 +351,14 @@ function PasteBox(props: { texts: Texts; state: QualState; onPasted: (state: Qua
   )
 }
 
-function Inputs(props: { state: QualState; texts: Texts; isExample: boolean; setState: (state: QualState) => void }) {
+function Inputs(props: {
+  state: QualState
+  texts: Texts
+  isExample: boolean
+  setState: (state: QualState) => void
+  /** 다시 계산하는 동안 흐림 표지 — 「지금 값은 예시입니다」 표지만(지금 앱은 계산 뒤에 그 표지를 그려 회차 동안 낡음으로 흐리고 입력 칸은 진함). */
+  stale: 'true' | undefined
+}) {
   const { state, texts } = props
   const fields = texts.fields
   const patch = (next: Partial<QualState>) => props.setState({ ...state, ...next })
@@ -392,7 +405,11 @@ function Inputs(props: { state: QualState; texts: Texts; isExample: boolean; set
       <div className="qcalc-actions">
         <Button label={texts.reset} icon="restart_alt" dataKey="equipment_qualcalc_reset_v1" onClick={() => void run('reset')} />
         <Button label={texts.clear} icon="clear_all" dataKey="equipment_qualcalc_clear_v1" onClick={() => void run('clear')} />
-        {props.isExample ? <Badge color="orange">{texts.exampleBadge}</Badge> : null}
+        {props.isExample ? (
+          <span className="qcalc-example" data-stale={props.stale}>
+            <Badge color="orange">{texts.exampleBadge}</Badge>
+          </span>
+        ) : null}
       </div>
     </>
   )

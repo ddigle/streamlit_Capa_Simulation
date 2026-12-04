@@ -1119,6 +1119,10 @@
   align-items: center;
   gap: 8px;
 }
+/* 「지금 값은 예시입니다」 표지 감싸개 — 다시 계산하는 동안 흐림 표지 자리(표지 꼴 그대로). */
+.qcalc-example {
+  display: flex;
+}
 .qcalc-kpis .capa-metric-value {
   font-size: 28px;
 }
