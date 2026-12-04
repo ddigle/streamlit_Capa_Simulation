@@ -149,6 +149,30 @@ describe('모듈 화면 창', () => {
     expect(freshNotes(doc, seen)).toHaveLength(0)
   })
 
+  it('숨은 창(탭을 떠남 · 마지막 탭 닫음)의 알림은 싣지 않는다 — 다시 보일 때 숨은 동안 선 상태 알림만(열쇠마다 마지막 것) 싣고 사건 알림은 버린다(8차 D5)', () => {
+    const { doc, driver, say } = driven('mod-demo_keys-main')
+    const marker = doc.createElement('style')
+    doc.body.append(marker)
+    const put = (notes: unknown[]) => {
+      marker.setAttribute('data-capa-alerts', JSON.stringify(notes))
+      say({ type: 'SCRIPT_RUN_STATE_CHANGED', scriptRunState: 'notRunning' })
+    }
+    const state = (fp: string) => ({ code: 'MO-02', kind: 'state', level: 'action', short: `키 ${fp}`, full: `키 ${fp}`, scope: 'd5', fp, active: true })
+    const event = { id: 'ev-hidden', code: 'MO-09', kind: 'event', level: 'error', short: '숨은 동안 사건', full: '숨은 동안 사건' }
+    const before = alertsStore.getState().rows.length
+    driver.visible = false
+    put([state('a'), event])
+    put([state('b')])
+    expect(alertsStore.getState().rows.length).toBe(before)
+    driver.visible = true
+    driver.scan()
+    const added = alertsStore.getState().rows.slice(before)
+    expect(added.map((row) => [row.code, row.short])).toEqual([['MO-02', '키 b']])
+    // 다시 보인 뒤에는 그대로 싣는다.
+    put([state('c')])
+    expect(alertsStore.getState().rows.slice(before).map((row) => row.short)).toEqual(['키 b', '키 c'])
+  })
+
   it('회차 끝 메시지보다 늦게 그려진 표지도 창 문서가 바뀌면 조금 뒤 싣는다', async () => {
     const { doc, driver } = driven('mod-demo_keys-main')
     driver.watch()

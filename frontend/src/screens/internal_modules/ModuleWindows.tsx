@@ -5,7 +5,9 @@
 // 그 모듈의 마지막 탭을 닫아도 창은 숨어서 살아 있다 — 새로고침 전까지 모듈 값이 남는다(C21 — 지금 앱 session_state 처럼). 창 차례는
 // 처음 연 차례라 탭 차례를 바꿔도 창을 옮기지 않는다. 테마를 바꾸면 창을 새 테마로 다시 읽는다 — 지금 앱 테마 단추도 새로고침이다.
 // 알림 다리: 창 문서의 표지(data-capa-alerts — 지금 alerts.emit 그대로)를 회차가 끝날 때 · 창 문서가 바뀐 뒤 조금 있다 읽어 이 앱 알림
-// 칸에 싣는다(같은 출처). 같은 표지는 두 번 싣지 않는다.
+// 칸에 싣는다(같은 출처). 같은 표지는 두 번 싣지 않는다. 보이지 않는 창(탭을 떠났거나 마지막 탭을 닫음)은 싣지 않는다 — 지금 앱은 그
+// 모듈 화면이 돌지 않아 알림이 나지 않는다(8차 D5). 숨은 동안 선 상태 알림은 열쇠마다 마지막 것만 쥐었다가 창이 다시 보일 때 싣고
+// (지금 앱은 돌아온 회차가 그 상태를 다시 냄), 사건 알림은 버린다(지금 앱에는 그 회차가 없다).
 import { useEffect, useRef, useState } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -89,6 +91,8 @@ export class FrameDriver {
 
   private observer: MutationObserver | null = null
   private timer: number | null = null
+  /** 숨은 동안 읽은 상태 알림(코드 | 범위 → 마지막 표지) — 창이 다시 보일 때 싣는다. */
+  private held = new Map<string, AlertNote>()
 
   /** 창 문서가 바뀌면(표지가 그려지면) 조금 뒤 표지를 다시 읽는다 — 회차 끝 메시지가 표지를 그리기 전에 올 때가 있다. */
   watch(): void {
@@ -116,7 +120,16 @@ export class FrameDriver {
   scan(): void {
     const doc = this.frame?.contentDocument
     if (!doc) return
-    const notes = freshNotes(doc, this.seen)
+    const fresh = freshNotes(doc, this.seen)
+    const stateKey = (note: AlertNote) => `${note.code}|${note.scope ?? ''}`
+    if (!this.visible) {
+      for (const note of fresh) if (note.kind === 'state') this.held.set(stateKey(note), note)
+      return
+    }
+    // 숨은 동안 쥔 상태 알림 — 같은 열쇠가 이번에 새로 오면 새 것만.
+    const latest = new Set(fresh.filter((note) => note.kind === 'state').map(stateKey))
+    const notes = [...[...this.held.values()].filter((note) => !latest.has(stateKey(note))), ...fresh]
+    this.held.clear()
     if (!notes.length) return
     const here = this.pages.get(this.current ?? this.want)
     // 알림 줄의 화면 칸은 탭 이름(지금 alerts.note_page(tab_label) — 「 (구현중)」 을 뗀 글).
