@@ -11,6 +11,7 @@ const repoRoot = here.slice(0, here.lastIndexOf('/frontend/src/screens/available
 const CUR_JS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/side_panel_assets/splitter.js`, 'utf8')
 const CUR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/side_panel_assets/splitter.css`, 'utf8')
 const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/master.css`, 'utf8')
+const CUR_SIDE = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/side_panel.py`, 'utf8')
 
 afterEach(() => {
   cleanup()
@@ -57,5 +58,11 @@ describe('오른쪽 칸 접기 · 펴기 — 지금 splitter.js', () => {
     expect(mineRail['font']).toBe('600 13px/1 var(--capa-font-family)')
     expect(rail['top']).toBe('-5px')
     expect(mineRail['top']).toBe('8px')
+  })
+
+  it('쌓인 좁은 창에는 접기 단추가 없다(지금 좁은 창 칸막이 마운트 숨김)', () => {
+    expect(CUR_SIDE).toMatch(/f"\{splitter\} \{\{ display: none; \}\} ",/)
+    const narrow = /@media \(max-width: 767\.98px\) \{([\s\S]*?)\n\}/.exec(MASTER_CSS)?.[1] ?? ''
+    expect(rule(narrow, '.eqm-fold')['display']).toBe('none')
   })
 })

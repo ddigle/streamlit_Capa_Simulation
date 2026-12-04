@@ -1033,6 +1033,10 @@
   .eqm-splitter {
     display: none;
   }
+  /* 쌓인 좁은 창에는 접기 단추가 없다(지금 side_panel @media 좁은 창 — 칸막이 마운트 숨김). */
+  .eqm-fold {
+    display: none;
+  }
   .eqm-side-body {
     position: static;
     max-height: none;
