@@ -90,10 +90,19 @@ function SummarySheet(props: { href: string; make: string; label: string }) {
   )
 }
 
-function Expander(props: { label: string; name: string; className?: string; children: ReactNode }) {
+export function Expander(props: { label: string; name: string; className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDetailsElement>(null)
+  // 지금 「Capa 요약」 · 「시나리오 비교 · 차이 큰 분류」 는 키 없는 st.expander 라 다른 화면에 다녀오면 새로 서 접힌 채다(두 앱 장면
+  // w10-scr-b exp — 「Capa 요약」 연 뒤 Static Capa 에 다녀오면 지금 앱 접힘). 화면이 숨거나(<Activity hidden>) 걷히면 접는다.
+  useEffect(() => {
+    const element = box.current
+    return () => {
+      if (element) element.open = false
+    }
+  }, [])
   return (
     // 머리를 품은 칸(.capa-stale-split) — 다시 읽는 동안 펼침 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css).
-    <details className={`capa-home-expander capa-stale-split${props.className ? ` ${props.className}` : ''}`} data-key={props.name}>
+    <details ref={box} className={`capa-home-expander capa-stale-split${props.className ? ` ${props.className}` : ''}`} data-key={props.name}>
       <summary className="capa-stale-head">
         <span className="capa-home-expander-label">{props.label}</span>
       </summary>

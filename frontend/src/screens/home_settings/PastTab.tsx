@@ -4,6 +4,7 @@
 // 저장은 대기 표만 갈아 끼우고 나머지는 서버가 DB 에서 다시 읽은 저장본으로 합친다(F14 — 지금 merged_past_tables).
 import { useEffect, useState } from 'react'
 import { alertsStore } from '../../state/alerts.ts'
+import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { pastTemplateHref, refusalText, send, type Past, type PastTable, type SettingsData } from './api.ts'
 import { Box, Button, Caption, Heading, NoticeLine, SaveRow, useNote, useSaver } from './parts.tsx'
@@ -113,11 +114,11 @@ function PastTableBox(props: { data: SettingsData; table: PastTable; pending: Pe
         readOnly ? (
           <PreviewTable columns={current.columns} rows={current.rows} label={table.title} />
         ) : (
-          <div className="hs-expander" data-open={expanded || undefined}>
-            <button type="button" className="hs-expander-head" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-              <Icon name="preview" />
-              <span>{`현재 ${current.rows.length.toLocaleString('ko-KR')}행 확인`}</span>
-              <Icon name={expanded ? 'expand_less' : 'expand_more'} className="hs-expander-chevron" />
+          // 머리는 펼침 머리 한 벌(ui/ExpanderHead — 지금 st.expander(icon=preview): 아이콘만 · 마우스를 올리면 세모, 33px · 바탕 없음).
+          // 팝업을 닫으면 본문이 걷혀 다시 열면 접힌 채다(지금 키 단 st.expander 도 팝업을 다시 열면 접힘 — 두 앱 장면 w10-scr-b exp).
+          <div className="hs-expander capa-exp" data-open={expanded || undefined}>
+            <button type="button" className="hs-expander-head capa-exp-head" data-icon="" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              <ExpanderHeadParts icon="preview" open={expanded} label={`현재 ${current.rows.length.toLocaleString('ko-KR')}행 확인`} />
             </button>
             {expanded ? <PreviewTable columns={current.columns} rows={current.rows} label={table.title} /> : null}
           </div>

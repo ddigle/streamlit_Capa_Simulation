@@ -464,26 +464,9 @@
 }
 
 /* ---------------------------------------------------------------- 접는 상자(st.expander — 히트맵 · 큰 제외 목록) */
+/* 상자 테두리 · 둥글기 · 바탕 없음과 머리(33px · 왼쪽 세모 · 라벨 sm)는 펼침 한 벌(.capa-exp · .capa-exp-head — styles/screens.css). */
 .calc-expander {
   margin: 0 0 16px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-base-radius);
-  background: var(--capa-surface);
-}
-.calc-expander-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 40px;
-  padding: 6px 12px;
-  border: 0;
-  background: transparent;
-  color: var(--capa-text);
-  font: inherit;
-  font-size: var(--st-font-sizes-sm);
-  text-align: left;
-  cursor: pointer;
 }
 .calc-expander-body {
   padding: 4px 12px 12px;

@@ -3,6 +3,7 @@
 // date_panel 의 일 격자 · 빠른 선택 · 키보드)을 쓴다. 나머지는 공용 꼴(ui/stlike)과 속성 · 생김이 달라(고르기 잠금 · 팝업 크기 ·
 // 머리 칸 · 펼침 꺾쇠 자리 · 토글 · 여러 고르기 없음) 이 화면 안에 둔다.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
@@ -236,17 +237,17 @@ export function Expander(props: {
 }) {
   const bodyId = useId()
   return (
-    <section className="stc-expander" data-testid={props.testId} data-open={props.open || undefined}>
+    // 머리는 펼침 머리 한 벌(ui/ExpanderHead — 지금 st.expander 33px · 왼쪽 세모 · 바탕 없음, 두 앱 장면 w10-scr-b exp).
+    <section className="stc-expander capa-exp" data-testid={props.testId} data-open={props.open || undefined}>
       <button
         type="button"
         data-stale-slow={props.staleSlow}
-        className="stc-expander-head"
+        className="stc-expander-head capa-exp-head"
         aria-expanded={props.open}
         aria-controls={bodyId}
         onClick={() => props.onToggle(!props.open)}
       >
-        <Icon name={props.open ? 'expand_more' : 'chevron_right'} />
-        <span>{props.label}</span>
+        <ExpanderHeadParts open={props.open} label={props.label} />
       </button>
       <div className="stc-expander-body" id={bodyId} hidden={!props.open}>
         {props.open ? props.children : null}

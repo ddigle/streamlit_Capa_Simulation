@@ -1,6 +1,7 @@
 // Purpose: 산출 결과 화면의 입력 부품 — 지금 Streamlit 위젯(탭 · 표시 방식 고름 · 고르기 상자 · 토글 · 여러 고름 · 풍선 · 「내려받기 ▾」 · 접는 상자)과 같은 꼴 · 같은 낱말로 그린다(결정 9).
 // 글은 모두 서버 덩이에서 받는다(결정 4) — 여기는 꼴과 키보드 동작만.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
 
@@ -274,10 +275,10 @@ export function Expander(props: { label: string; open: boolean; onToggle: (open:
   const body = useId()
   return (
     // 머리를 품은 칸(.capa-stale-split) — 화면이 다시 읽는 동안 펼침 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css).
-    <section className="calc-expander capa-stale-split" data-key={props.name} data-open={props.open || undefined}>
-      <button type="button" className="calc-expander-head capa-stale-head" aria-expanded={props.open} aria-controls={body} onClick={() => props.onToggle(!props.open)}>
-        <Icon name={props.open ? 'expand_more' : 'chevron_right'} />
-        <span>{props.label}</span>
+    // 머리는 펼침 머리 한 벌(ui/ExpanderHead — 지금 st.expander 33px · 왼쪽 세모 · 바탕 없음, 두 앱 장면 w10-scr-b exp).
+    <section className="calc-expander capa-exp capa-stale-split" data-key={props.name} data-open={props.open || undefined}>
+      <button type="button" className="calc-expander-head capa-exp-head capa-stale-head" aria-expanded={props.open} aria-controls={body} onClick={() => props.onToggle(!props.open)}>
+        <ExpanderHeadParts open={props.open} label={props.label} />
       </button>
       <div className="calc-expander-body" id={body} hidden={!props.open}>
         {props.open ? props.children : null}
