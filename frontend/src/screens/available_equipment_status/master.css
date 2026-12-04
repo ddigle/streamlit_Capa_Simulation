@@ -227,8 +227,9 @@
   cursor: not-allowed;
 }
 /* 바뀐 칸 = 바뀐 칸 칠 + 오른쪽 위 8px 세모(지금 cells.css .emg-c.is-changed · ::after — 범용 편집 표는 왼쪽 위 6px). 고정 칸이
-   아닌 칸만 제 자리를 잡는다(설비명 고정 칸은 sticky 가 이미 잡음). */
-.eqm-grid-table td[data-changed] {
+   아닌 칸만 제 자리를 잡는다(설비명 고정 칸은 sticky 가 이미 잡음). 칠은 작은 편집표 공용 규칙(equipment.css td[data-changed])보다
+   앞서게 두 갈래 이름으로 고른다. */
+.eq-grid-table.eqm-grid-table td[data-changed] {
   background: var(--capa-grid-changed-fill);
 }
 .eqm-grid-table td[data-changed]:not([data-sticky]) {

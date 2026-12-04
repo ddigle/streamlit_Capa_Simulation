@@ -71,7 +71,8 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
   it('바뀐 칸은 바뀐 칸 칠 + 오른쪽 위 8px 세모다(지금 cells.css .emg-c.is-changed · ::after)', () => {
     const asNew = (decls: Record<string, string>) =>
       Object.fromEntries(Object.entries(decls).map(([name, value]) => [name, value.replace('--emg-changed-fill', '--capa-grid-changed-fill').replace('--emg-changed-mark', '--capa-grid-changed-mark')]))
-    expect(rule(MASTER_CSS, '.eqm-grid-table td[data-changed]')).toEqual(asNew(rule(CUR_CELLS_CSS, '.emg-c.is-changed')))
+    expect(rule(MASTER_CSS, '.eq-grid-table.eqm-grid-table td[data-changed]')).toEqual(asNew(rule(CUR_CELLS_CSS, '.emg-c.is-changed')))
+    expect(rule(EQUIPMENT_CSS, '.eq-grid-table td[data-changed]')['background']).toBe('var(--st-yellow-background-color)')
     expect(rule(MASTER_CSS, '.eqm-grid-table td[data-changed]::after')).toEqual(asNew(rule(CUR_CELLS_CSS, '.emg-c.is-changed::after')))
     expect(rule(MASTER_CSS, '.eqm-grid-table td[data-changed]::after')['border-width']).toBe('0 8px 8px 0')
     expect(rule(MASTER_CSS, '.eqm-grid-table td[data-changed]:not([data-sticky])')['position']).toBe('relative')
