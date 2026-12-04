@@ -3,8 +3,8 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓고, `tests/test_react_checklist.py` 가 낡음을 막는다.
 
 - **무엇.** 지금 앱의 화면 시험(AppTest)이 지키던 「무엇이 보이면 정상」 을 화면마다 모았다. React 로 옮긴 화면의 끝 조건(머리 없는 브라우저 확인 · 검수)으로 쓴다. 판정 문장이 몸통, 설계 규칙 id 는 묶음 머리다.
-- **범위.** AppTest 에 닿는 `test_` 함수 전부 3176개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2833개(확신 상 · 중이 하나라도 있는 것 1724 · 하뿐인 것 1109 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 343개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
-- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7845개 — 그 가운데 화면에서 찾을 글 · 요소 6183개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2239개 · 손으로(문장으로) 볼 항목 624개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
+- **범위.** AppTest 에 닿는 `test_` 함수 전부 3177개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2834개(확신 상 · 중이 하나라도 있는 것 1725 · 하뿐인 것 1109 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 343개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
+- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7846개 — 그 가운데 화면에서 찾을 글 · 요소 6183개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2239개 · 손으로(문장으로) 볼 항목 624개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
 - **꼴.** 화면마다 `<화면 id>.json`(기계용 — 머리 없는 브라우저 확인이 읽음) · `<화면 id>.md`(사람용). 칸 뜻은 `index.json` 의 `fields`. 줄 번호 · 펼친 수 · 날짜는 싣지 않는다.
 
 ## 화면
@@ -24,7 +24,7 @@
 | `required_shortening` | 필요 단축 일정 | 124 | 4 | 80 | 40 | 85 | 27 | [required_shortening.md](required_shortening.md) · [required_shortening.json](required_shortening.json) |
 | `constraint_simulation` | 제약 시뮬레이션 | 108 | 4 | 82 | 22 | 93 | 10 | [constraint_simulation.md](constraint_simulation.md) · [constraint_simulation.json](constraint_simulation.json) |
 | `available_equipment_status` | 가용설비 현황 | 474 | 56 | 259 | 159 | 325 | 100 | [available_equipment_status.md](available_equipment_status.md) · [available_equipment_status.json](available_equipment_status.json) |
-| `space_status` | Space 현황 | 467 | 40 | 218 | 209 | 329 | 84 | [space_status.md](space_status.md) · [space_status.json](space_status.json) |
+| `space_status` | Space 현황 | 468 | 40 | 219 | 209 | 329 | 84 | [space_status.md](space_status.md) · [space_status.json](space_status.json) |
 | `actual_efficiency` | 효율 실적 (구현중) | 14 | 3 | 0 | 11 | 7 | 7 | [actual_efficiency.md](actual_efficiency.md) · [actual_efficiency.json](actual_efficiency.json) |
 | `actual_upeh` | UPEH 실적 (구현중) | 13 | 2 | 0 | 11 | 7 | 6 | [actual_upeh.md](actual_upeh.md) · [actual_upeh.json](actual_upeh.json) |
 | `yield_actual` | 수율 실적 (구현중) | 12 | 1 | 0 | 11 | 7 | 5 | [yield_actual.md](yield_actual.md) · [yield_actual.json](yield_actual.json) |

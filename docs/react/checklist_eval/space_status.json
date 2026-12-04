@@ -3,7 +3,7 @@
  "scope": "Space 현황 464항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 199,
-  "통과": 148,
+  "통과": 149,
   "코드": 60,
   "장치": 17,
   "장면": 25,
@@ -4229,6 +4229,15 @@
    "verdict": "통과",
    "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌 — 9차 부분 줄 장면)",
    "sentence": "놓은 날(61일 뒤)의 층 도면 — 범례 「기준 …」 · 「PKG 1대」(MI 는 반출/이설이 지나 빠짐) · 요약 「배치 1대」 · 같은 epoch · 같은 호기 목록이 지금 화면과 통째로 같다."
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험(9차 이 갈래 — 지금 화면 AppTest 와 같은 합성 장면을 새 서버 창구와 견줌)",
+   "id": "test_web_space_partial9::test_the_popup_opened_on_space_past_the_fifty_revision_limit_says_the_count_like_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌 — 합성 표본 밖 장면: 한도 50 밖 리비전의 팝업 끝 줄)",
+   "sentence": "리비전 60개(한도 50 밖 — 합성 변형 DB) — Space 에서 연 사이드바 설비 시나리오 팝업 「불러오기」 구획의 라디오는 최근 50개이고 끝 한 줄(「최근 50개 · 전체 60개 — 더 옛 10개는 시나리오 관리 › 설비 시나리오에서 고릅니다.」 꼴)이 지금 팝업 캡션과 같다."
   }
  ]
 }

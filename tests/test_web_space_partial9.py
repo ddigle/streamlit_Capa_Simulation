@@ -575,3 +575,28 @@ def test_the_session_stamp_changes_when_someone_publishes_and_matches_the_drawin
     assert first["scenario"]["stale"] is False
     assert again["scenario"]["stale"] is True and again["scenario"]["latest_revision_no"] == 2
     clear_equipment_repository()
+
+
+# ---------------------------------------------------------------- 합성 표본 밖 장면
+def test_the_popup_opened_on_space_past_the_fifty_revision_limit_says_the_count_like_the_page(
+    tmp_path: Path,
+) -> None:
+    """리비전 60개(한도 50 밖 — 합성 변형 DB) — Space 에서 연 사이드바 설비 시나리오 팝업
+    「불러오기」 구획의 라디오는 최근 50개이고 끝 한 줄(「최근 50개 · 전체 60개 — 더 옛 10개는
+    시나리오 관리 › 설비 시나리오에서 고릅니다.」 꼴)이 지금 팝업 캡션과 같다."""
+    from test_equipment_revision_list_limit import PILED, _piled
+    from test_space_layout_overlay_page import _load_section
+
+    from capa_simulation.persistence.equipment_cache import SCHEDULE_REVISION_LIST_LIMIT
+
+    repository = _piled(tmp_path)
+    database = Path(repository.database_path)
+    page = AppTest.from_function(_load_section, args=(str(database),), default_timeout=60).run()
+    assert not page.exception
+    clear_equipment_repository()
+    api = _api(database)
+    load = _get(api, "/equipment-scenarios/popup", screen="space_status")["load"]
+    assert len(load["revisions"]) == SCHEDULE_REVISION_LIST_LIMIT < PILED
+    assert load["count_line"]
+    assert load["count_line"] in [str(item.value) for item in page.caption]
+    clear_equipment_repository()

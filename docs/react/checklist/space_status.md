@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 467(확신 상 40 · 중 218 · 하 209) · 화면에서 찾을 것이 있는 항목 329 · 손으로 볼 항목 84 · 찾을 것 1163(화면 글 · 요소 863)
+- 항목 468(확신 상 40 · 중 219 · 하 209) · 화면에서 찾을 것이 있는 항목 329 · 손으로 볼 항목 84 · 찾을 것 1164(화면 글 · 요소 863)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1176,6 +1176,8 @@
   - 보임 「PKG 1대」 — data · editor
   - 안 보임 「MI」 (소스 조각) — data · editor
   - 보임 「배치 1대」 — summary · data · editor
+- [ ] 리비전 60개(한도 50 밖 — 합성 변형 DB) — Space 에서 연 사이드바 설비 시나리오 팝업 「불러오기」 구획의 라디오는 최근 50개이고 끝 한 줄(「최근 50개 · 전체 60개 — 더 옛 10개는 시나리오 관리 › 설비 시나리오에서 고릅니다.」 꼴)이 지금 팝업 캡션과 같다. — `tests/test_web_space_partial9.py::test_the_popup_opened_on_space_past_the_fifty_revision_limit_says_the_count_like_the_page` · 확신 중
+  - 보임 화면 값 `count_line`
 
 ### tests/test_web_space_status.py
 
