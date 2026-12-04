@@ -46,7 +46,7 @@ export function Modal(props: {
   title: string
   icon?: string
   name: string
-  width?: 'small' | 'large'
+  width?: 'small' | 'medium' | 'large'
   /** 폭을 따로 줄 팝업(Qual 마감 계산기 — 창 폭을 따라 넓힌다). */
   widthCss?: string
   onClose: () => void
@@ -64,7 +64,10 @@ export function Modal(props: {
           ? { width: props.widthCss, maxWidth: props.widthCss }
           : props.width === 'small'
             ? { width: 'min(420px, calc(100vw - 32px))' }
-            : undefined
+            : props.width === 'medium'
+              ? // st.dialog width="medium" — 750px · 좁은 창 양옆 14px(stlike Dialog 와 같은 값).
+                { width: 'min(750px, calc(100vw - 28px))' }
+              : undefined
       }
       onClose={props.onClose}
       {...MODAL_PROPS}
@@ -173,7 +176,7 @@ type CumulativeProps = {
 export function CumulativeDialog(props: CumulativeProps) {
   if (!props.data) return null
   return (
-    <Modal open={props.open} title={props.data.title} icon="timeline" name="shortening_cumulative_dialog" width="large" onClose={props.onClose}>
+    <Modal open={props.open} title={props.data.title} icon="timeline" name="shortening_cumulative_dialog" width="medium" onClose={props.onClose}>
       <CumulativeBody {...props} data={props.data} />
     </Modal>
   )
