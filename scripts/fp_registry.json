@@ -8283,6 +8283,24 @@
      "today": "free"
     },
     {
+     "id": "voc/error",
+     "kind": "items",
+     "apptest": {
+      "source": "mark"
+     },
+     "producer": "app_pages/voc.py render_data_error(VO-01) — 멈춘 자리 「데이터 Error」 마크 두 칸 글(MARK_LABEL · MARK_NEXT, 셋째 표본 alerts 에서 선다). 새 서버는 봉투 blocks 밖 data.error 에 싣고 fp_api 가 덩이 이름 @error 로 읽는다(9차 반박 F3)",
+     "api": {
+      "view": "voc",
+      "block": "@error",
+      "fields": [
+       "mark",
+       "next",
+       "line"
+      ]
+     },
+     "today": "free"
+    },
+    {
      "id": "voc/alerts",
      "kind": "alerts",
      "apptest": {

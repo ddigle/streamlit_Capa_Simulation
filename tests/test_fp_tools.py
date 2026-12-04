@@ -14,7 +14,7 @@ import json
 import pickle
 import sys
 import types
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -1236,6 +1236,46 @@ def test_or_block_when_picks_and_the_empty_cell_text() -> None:
     }
     no_empty = {"join": {"fields": ["title", "rows"]}}
     assert shape(_spec(no_empty, "text"), lob) == {"items": ["LOB Density 1.00"]}
+
+
+def test_the_envelope_error_mark_is_read_as_a_block_only_where_registered() -> None:
+    """봉투 `blocks` 밖 멈춘 자리 마크(`data.error` — VOC 가 글을 못 읽은 회차)는 등록표 덩이
+    이름 `@error` 로 읽는다 — 마크 · 둘째 칸 글이 빠지면 지문이 갈리고, 등록 덩이가 없는 창구의
+    data.error 는 등록표 밖 자료로 세지 않는다(9차 반박 F3)."""
+    registry = fp_registry.parse(
+        {
+            "schema": fp_registry.SCHEMA,
+            "screens": [
+                {
+                    "id": "s",
+                    "path": "s.py",
+                    "title": "S",
+                    "blocks": [
+                        {"id": "s/error", "kind": "items", "apptest": {"source": "mark"},
+                         "api": {"view": "v", "block": fp_api.ENVELOPE_ERROR,
+                                 "fields": ["mark", "next", "line"]},
+                         "today": "free"},
+                        {"id": "s/title", "kind": "text", "apptest": {"source": "title"},
+                         "api": {"view": "w", "block": "s/title"}, "today": "free"},
+                    ],
+                }
+            ],
+        }
+    )  # fmt: skip
+    assert fp_registry.problems(registry) == []
+    mark = {"code": "VO-01", "mark": "데이터 Error", "next": "Alarm 확인 필요"}
+
+    def fetch(path: str, _query: Mapping[str, str]) -> Mapping[str, Any]:
+        blocks = {"s/title": {"items": ["S"]}} if path.endswith("/w") else {}
+        return {"data": {"blocks": blocks, "meta": {}, "error": mark}}
+
+    done = fp_api.capture(registry, fetch, {"today": "d"})
+    assert done.blocks["s/error"] == fp_core.items_block(["데이터 Error", "Alarm 확인 필요"])
+    assert fp_api.ENVELOPE_ERROR not in done.unregistered
+    quiet = fp_api.capture(
+        registry, lambda _p, _q: {"data": {"blocks": {}, "meta": {}, "error": None}}, {"today": "d"}
+    )
+    assert "s/error" not in quiet.blocks, "마크가 없는 회차는 덩이 없음"
 
 
 def test_require_filled_flags_a_block_the_sample_did_not_stand(tmp_path: Path) -> None:
