@@ -118,14 +118,17 @@ export function GridTab(props: {
   useEffect(() => {
     if (!visible || seen.current === stamp) return
     let alive = true
+    let settled = false
     seen.current = stamp
     openGrid(ws.ws, table, period)
       .then((reply) => {
+        settled = true
         if (!alive) return
         take(reply)
         setReadStamp(stamp)
       })
       .catch((error: unknown) => {
+        settled = true
         seen.current = null
         if (!alive) return
         setStopped({ failed: error instanceof Error ? error.message : String(error) })
@@ -133,6 +136,8 @@ export function GridTab(props: {
       })
     return () => {
       alive = false
+      // 답이 오기 전에 걷혔으면(탭 · 화면을 옮김) 다음에 보일 때 다시 연다 — 버린 답 때문에 앞 표가 흐린 채 남지 않게.
+      if (!settled && seen.current === stamp) seen.current = null
     }
   }, [visible, stamp, ws.ws, table, period, take])
 

@@ -96,4 +96,21 @@ describe('생산 계획 편집 표 다시 열기', () => {
     await act(async () => opened.calls[1]?.resolve(reply('d2')))
     expect(root()?.getAttribute('data-stale')).toBeNull()
   })
+
+  it('다시 여는 중에 탭을 옮겼다 돌아오면 다시 열어 흐림을 걷는다(버린 답 때문에 흐린 채 남지 않음)', async () => {
+    opened.calls.length = 0
+    const props = { table: 'RQ_PKG_PLAN' as const, ws: WS, texts: TEXTS, onWs: () => {}, onCells: () => {} }
+    const view = render(<GridTab {...props} visible period={[202611, 202710]} />)
+    const root = () => view.container.querySelector('[data-key=pkg_plan_scope]')
+    await act(async () => opened.calls[0]?.resolve(reply('d1')))
+    view.rerender(<GridTab {...props} visible period={[202612, 202711]} />)
+    expect(root()?.getAttribute('data-stale')).toBe('true')
+    // 답이 오기 전에 탭이 숨었다 — 그 답은 버린다.
+    view.rerender(<GridTab {...props} visible={false} period={[202612, 202711]} />)
+    await act(async () => opened.calls[1]?.resolve(reply('d2')))
+    view.rerender(<GridTab {...props} visible period={[202612, 202711]} />)
+    expect(opened.calls).toHaveLength(3)
+    await act(async () => opened.calls[2]?.resolve(reply('d2')))
+    expect(root()?.getAttribute('data-stale')).toBeNull()
+  })
 })
