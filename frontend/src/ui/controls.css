@@ -28,8 +28,11 @@
   font-size: var(--st-font-sizes-sm);
   line-height: 1.6;
 }
+/* 글 상자 — 지금 st.text_area 글 칸 안쪽 0.75rem · 줄 높이 1.4(입력 위젯 줄 높이) · 최소 4.25rem. */
 .st-textarea {
-  padding: 8px 12px;
+  min-height: 4.25rem;
+  padding: 0.75rem;
+  line-height: 1.4;
   resize: vertical;
 }
 .st-input::placeholder,

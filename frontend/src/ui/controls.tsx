@@ -100,6 +100,10 @@ export function SearchInput(props: {
   )
 }
 
+// st.text_area 높이 N 가운데 글 칸 밖 몫(라벨 줄 21px · 그 아래 7px · 칸 테두리 2px)과 글 칸 최소 높이(지금 4.25rem — 59.5px).
+const TEXT_AREA_FRAME_PX = 30
+const TEXT_AREA_MIN_PX = 59.5
+
 export function TextArea(props: {
   label: string
   value: string
@@ -122,7 +126,9 @@ export function TextArea(props: {
         value={props.value}
         placeholder={props.placeholder}
         maxLength={props.maxLength}
-        style={props.height ? { height: props.height } : undefined}
+        // 지금 st.text_area(height=N)는 N 이 위젯 칸 전체(라벨 줄 1.5rem · 그 아래 0.5rem · 칸 테두리 2px) 높이라 글 칸은 N − 30px 로 선다
+        // (VOC 「내용」 height 140 → 글 칸 110px — 두 앱 장면 w9-fx9 expfx-wl-a).
+        style={props.height ? { height: Math.max(props.height - TEXT_AREA_FRAME_PX, TEXT_AREA_MIN_PX) } : undefined}
         onChange={(event) => props.onChange(event.currentTarget.value)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
