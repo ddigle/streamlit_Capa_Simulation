@@ -25,7 +25,7 @@ const GRID: GridPayload = {
   columns: [
     { name: '설비명', kind: 'name', scope: 'common', width: 'name', help: '공통' },
     { name: '공정소분류', kind: 'text', scope: 'common', width: 'text', help: '공통' },
-    { name: '시나리오 메모', kind: 'memo', scope: 'scenario', width: 'long', help: '시나리오' },
+    { name: '시나리오 메모', kind: 'memo', scope: 'scenario', width: 'memo', help: '시나리오' },
   ],
   colSets: [
     ['basic', '기본', '공정', [1]],
@@ -97,6 +97,15 @@ describe('MasterGrid', () => {
     fireEvent.keyDown(screen.getByRole('grid', { name: '설비 마스터' }), { key: 'z', ctrlKey: true })
     expect(onUndo).toHaveBeenCalledTimes(1)
     expect(onOps).not.toHaveBeenCalled()
+  })
+
+  it('칸 폭은 colgroup 의 고정 폭(고르기 40 · 설비명 150 · 칸 꼴 폭 · 빼기 36)이고 표 폭은 그 합이다(지금 .emg-w-*)', () => {
+    window.localStorage.setItem('capa.equipmentGrid.colSet', 'all')
+    const { container } = render(<MasterGrid grid={GRID} rows={ROWS} onOps={vi.fn<(value: unknown) => void>()} readOnly={false} openId={null} onOpen={vi.fn<(value: unknown) => void>()} onUnload={vi.fn<(value: unknown) => void>()} onRefuse={vi.fn<(value: unknown) => void>()} />)
+    const cols = [...container.querySelectorAll<HTMLTableColElement>('.eqm-grid-table colgroup col')].map((col) => col.style.width)
+    expect(cols).toEqual(['40px', '150px', '118px', '180px', '36px'])
+    expect(container.querySelector<HTMLTableElement>('.eqm-grid-table')?.style.width).toBe(`${40 + 150 + 118 + 180 + 36}px`)
+    window.localStorage.removeItem('capa.equipmentGrid.colSet')
   })
 
   it('설비명을 누르면 그 줄 id 로 상세를 연다', () => {

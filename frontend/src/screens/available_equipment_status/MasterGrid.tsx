@@ -4,7 +4,7 @@
 // 머리를 누르면 정렬(설비명 자연 차례가 처음 차례 — grid/core/equip/sort.ts), 고른 줄이 있으면 불러오기 줄 자리에 띠
 // 「선택 n대 · 값 넣기 ▾ · 일정 밀기 ▾ · 선택 n대 지우기 · 선택 풀기」(grid/core/equip/plan.ts 판정). 칸 고침 · 붙여넣기 ·
 // 한꺼번에 고치기 · 지우기 · 되살리기는 지금 op 낱말 그대로 서버 편집본에 보낸다(결정 7). 줄은 가상 스크롤(줄 높이 고정).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
 import { choiceOptions } from '../../grid/core/equip/choice.ts'
 import { parseClipboard, planPaste } from '../../grid/core/equip/paste.ts'
 import {
@@ -23,7 +23,24 @@ import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, SCOPE_LABELS, type GridPayloa
 
 const ROW_PX = 30
 const VIEW_ROWS = 16
-const WIDTHS: Record<string, number> = { short: 92, text: 140, name: 150, date: 104, long: 220, number: 90 }
+// 칸 폭 — 지금 equipment_master_grid_assets/grid.css 의 .emg-w-<칸 꼴>(서버 GridColumn.width 낱말 그대로) · 고르기 칸 .emg-w-chk ·
+// 목록에서 빼기 칸 .emg-w-rm. 표는 고정 칸 폭(table-layout fixed + colgroup)이라 글이 길어도 칸이 늘지 않는다(지금 flex: none).
+export const WIDTHS: Readonly<Record<string, number>> = { name: 150, short: 84, status: 84, date: 108, num: 76, text: 118, memo: 180 }
+export const CHECK_W = 40
+export const REMOVE_W = 36
+// 좁은 창에서는 설비명 칸만 좁다(지금 grid.css @media (max-width: 640px) .emg-w-name).
+export const NARROW_MEDIA = '(max-width: 640px)'
+export const NARROW_NAME_W = 120
+
+/** 창이 NARROW_MEDIA 에 드는지 — 창 폭이 바뀌면 다시 그린다. */
+function subscribeNarrow(on: () => void): () => void {
+  const query = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_MEDIA) : null
+  if (!query) return () => undefined
+  query.addEventListener('change', on)
+  return () => query.removeEventListener('change', on)
+}
+const narrowNow = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia(NARROW_MEDIA).matches
+const useNarrow = (): boolean => useSyncExternalStore(subscribeNarrow, narrowNow, () => false)
 
 function readColSet(): string | null {
   try {
@@ -135,7 +152,12 @@ export function MasterGrid(props: {
   useEffect(() => () => onSelecting?.(false), [onSelecting])
   const start = Math.max(0, Math.floor(scroll / ROW_PX) - 4)
   const end = Math.min(ordered.length, start + VIEW_ROWS + 8)
-  const width = (col: number) => WIDTHS[columns[col]?.width ?? 'text'] ?? 120
+  const narrow = useNarrow()
+  const width = (col: number) => {
+    const kind = columns[col]?.width ?? 'text'
+    if (kind === 'name' && narrow) return NARROW_NAME_W
+    return WIDTHS[kind] ?? WIDTHS['text'] ?? 118
+  }
   // 잠긴 칸 — 열람 등급은 모든 칸이 잠긴다(지금 read_only_data 의 잠금 갈래 grade).
   const locked = (row: MasterRow, col: number): string | null => (readOnly ? 'grade' : lockOf(row, col, grid.lockSets))
   const editable = (row: MasterRow, col: number) => col !== nameCol && locked(row, col) === null
@@ -252,7 +274,6 @@ export function MasterGrid(props: {
     return (
       <th
         key={k}
-        style={{ minWidth: width(k) }}
         data-sticky={extra === 'name' ? 'name' : undefined}
         data-scope={column.scope}
         aria-sort={shown.col === k ? (shown.dir === 'asc' ? 'ascending' : 'descending') : undefined}
@@ -320,7 +341,15 @@ export function MasterGrid(props: {
         data-testid="equipment_grid_table"
       >
         <div className="eq-grid-scroll" ref={body} style={{ maxHeight: VIEW_ROWS * ROW_PX + 40 }} onScroll={(event: UIEvent<HTMLDivElement>) => setScroll(event.currentTarget.scrollTop)}>
-          <table className="eq-grid-table eqm-grid-table">
+          <table className="eq-grid-table eqm-grid-table" style={{ width: CHECK_W + (nameCol >= 0 ? width(nameCol) : 0) + visible.reduce((sum, k) => sum + width(k), 0) + REMOVE_W }}>
+            <colgroup>
+              <col style={{ width: CHECK_W }} />
+              {nameCol >= 0 ? <col style={{ width: width(nameCol) }} /> : null}
+              {visible.map((k) => (
+                <col key={k} style={{ width: width(k) }} />
+              ))}
+              <col style={{ width: REMOVE_W }} />
+            </colgroup>
             <thead>
               <tr>
                 <th className="eqm-check-cell" data-sticky="check">

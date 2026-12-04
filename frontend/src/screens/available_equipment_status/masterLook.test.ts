@@ -1,0 +1,60 @@
+// Purpose: 설비 마스터 표 꼴(칸 폭 · 줄 · 머리 높이 · 바뀐 칸 세모 · 커서)을 지금 그리드 CSS · JS(equipment_master_grid_assets · grid_shared cells.css)와 맞댄다(결정 9).
+import { describe, expect, it } from 'vitest'
+import { CHECK_W, NARROW_MEDIA, NARROW_NAME_W, REMOVE_W, WIDTHS } from './MasterGrid.tsx'
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const repoRoot = here.slice(0, here.lastIndexOf('/frontend/src/screens/available_equipment_status/'))
+const CUR = `${repoRoot}/src/capa_simulation/components`
+const CUR_GRID_CSS = fs.readFileSync(`${CUR}/equipment_master_grid_assets/grid.css`, 'utf8')
+const SERVICE_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/services/equipment_grid.py`, 'utf8')
+const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/master.css`, 'utf8')
+
+/** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
+export function rule(css: string, selector: string): Record<string, string> {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const out: Record<string, string> = {}
+  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const heads = (match[1] ?? '').split(',').map((part) => part.trim())
+    if (!heads.includes(selector)) continue
+    for (const line of (match[2] ?? '').split(';')) {
+      const at = line.indexOf(':')
+      if (at < 0) continue
+      out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+    }
+  }
+  return out
+}
+
+const px = (value: string | undefined): number => Number.parseFloat(value ?? 'NaN')
+const MEDIA = /@media([^{]*)\{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}/g
+/** @media 덩이를 걷은 바탕 규칙. */
+const base = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(MEDIA, '')
+/** 조건이 `query` 인 @media 덩이 안 규칙. */
+const media = (css: string, query: string): string =>
+  [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(MEDIA)].filter((match) => (match[1] ?? '').trim() === query).map((match) => match[2] ?? '').join('\n')
+
+describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
+  it('칸 폭은 서버 칸 꼴 낱말마다 지금 .emg-w-<꼴> 폭이고, 고르기 · 목록에서 빼기 칸도 같은 폭이다', () => {
+    const literal = /ColumnWidth = Literal\[([^\]]+)\]/.exec(SERVICE_PY)?.[1] ?? ''
+    const kinds = [...literal.matchAll(/"(\w+)"/g)].map((match) => match[1] ?? '')
+    expect(kinds.length).toBeGreaterThan(5)
+    for (const kind of kinds) expect([kind, WIDTHS[kind]]).toEqual([kind, px(rule(base(CUR_GRID_CSS), `.emg-w-${kind}`)['width'])])
+    expect(Object.keys(WIDTHS).sort()).toEqual([...kinds].sort())
+    expect(CHECK_W).toBe(px(rule(base(CUR_GRID_CSS), '.emg-w-chk')['width']))
+    expect(REMOVE_W).toBe(px(rule(base(CUR_GRID_CSS), '.emg-w-rm')['width']))
+  })
+
+  it('좁은 창(640px 이하)에서는 설비명 칸만 지금 @media 값으로 좁아진다', () => {
+    const narrow = media(CUR_GRID_CSS, '(max-width: 640px)')
+    expect(NARROW_MEDIA).toBe('(max-width: 640px)')
+    expect(NARROW_NAME_W).toBe(px(rule(narrow, '.emg-w-name')['width']))
+    // 다른 칸 폭은 좁은 창에서도 그대로다.
+    for (const kind of Object.keys(WIDTHS).filter((name) => name !== 'name')) expect(rule(narrow, `.emg-w-${kind}`)['width']).toBeUndefined()
+  })
+
+  it('설비명 고정 칸은 고르기 칸 폭 뒤에 서고(지금 .emg-c-name left) 표는 고정 칸 폭이다', () => {
+    expect(px(rule(MASTER_CSS, ".eq-grid-table [data-sticky='name']")['left'])).toBe(px(rule(CUR_GRID_CSS, '.emg-c-name')['left']))
+    expect(rule(MASTER_CSS, '.eqm-grid-table')['table-layout']).toBe('fixed')
+  })
+})

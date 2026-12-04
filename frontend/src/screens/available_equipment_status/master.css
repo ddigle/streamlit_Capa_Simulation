@@ -253,23 +253,28 @@
   margin: 0;
   vertical-align: middle;
 }
+/* 칸 폭은 colgroup(MasterGrid WIDTHS · CHECK_W · REMOVE_W — 지금 .emg-w-*)이 정하고 표는 고정 칸 폭이다 — 글이 길어도 칸이 늘지 않고
+   말줄임(지금 .emg-c flex: none). 설비명 고정 칸은 고르기 칸 폭(40px — 지금 .emg-c-name left) 뒤에 선다. */
+.eqm-grid-table {
+  table-layout: fixed;
+}
 .eq-grid-table .eqm-check-cell {
+  padding: 0 6px;
+  text-align: center;
+}
+/* 기존 보유대수 작은 편집표의 「선택」 칸은 그대로 34px. */
+.eq-grid-table:not(.eqm-grid-table) .eqm-check-cell {
   width: 34px;
   min-width: 34px;
   max-width: 34px;
-  padding: 0 6px;
-  text-align: center;
 }
 .eq-grid-table [data-sticky='check'] {
   left: 0;
 }
 .eq-grid-table [data-sticky='name'] {
-  left: 34px;
-  min-width: 150px;
+  left: 40px;
 }
 .eq-grid-table .eqm-rm-cell {
-  width: 30px;
-  min-width: 30px;
   padding: 0 2px;
   text-align: center;
 }
