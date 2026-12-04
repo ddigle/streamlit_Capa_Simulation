@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { MultiPick } from './pickers.tsx'
+import { MultiPick, ProcessDialog } from './pickers.tsx'
 
 afterEach(() => cleanup())
 
@@ -60,5 +60,21 @@ describe('표 조건 여러 고름', () => {
     fireEvent.click(view.container.querySelector('[data-key=pick_clear]') as Element)
     expect(seen.at(-1)).toEqual([])
     expect(view.getByText('전체')).toBeTruthy()
+  })
+})
+
+describe('조회 조건 「공정」 판', () => {
+  it('열면 찾기 칸에 초점 · 찾기 글이 있으면 Esc(cancel)는 글만 지우고 판을 둔다(지금 process_field.js)', () => {
+    let closed = 0
+    const view = render(<ProcessDialog options={OPTIONS} selected={[]} onClose={() => (closed += 1)} onApply={() => {}} />)
+    const search = view.getByRole('textbox', { name: '찾기' })
+    expect(document.activeElement).toBe(search)
+    fireEvent.change(search, { target: { value: 'M' } })
+    const dialog = view.container.querySelector('dialog') as HTMLDialogElement
+    const cancel = new Event('cancel', { cancelable: true })
+    fireEvent(dialog, cancel)
+    expect(cancel.defaultPrevented).toBe(true)
+    expect((search as HTMLInputElement).value).toBe('')
+    expect(closed).toBe(0)
   })
 })

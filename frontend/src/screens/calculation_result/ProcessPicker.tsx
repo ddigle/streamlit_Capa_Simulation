@@ -2,7 +2,7 @@
 // 머리 「선택 n / N」 +
 // 찾기, 「전체」 · 「적용」, 공정 타일). 판은 초안만 바꾸고 「적용」 이 공용 값으로 보낸다(여러 개 따라감 — apply_from_screen).
 // 글은 서버 덩이(texts.picker)에서 받는다.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 
@@ -34,6 +34,12 @@ export function ProcessPicker(props: {
   const [query, setQuery] = useState('')
   // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
   const dialog = useModal(true)
+  // 연 첫 그림에서 찾기 칸에 초점(지금 process_field.js — 치면 좁혀지고 Tab 이 「전체」 · 「적용」 · 판으로). 공용 팝업 거동이 팝업 칸에 둔 초점
+  // 뒤에 선다(효과 차례).
+  const search = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    search.current?.focus({ preventScroll: true })
+  }, [])
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return options.map((option, index) => ({
@@ -76,6 +82,7 @@ export function ProcessPicker(props: {
           {countText(texts.count, draft.length, options.length)}
         </span>
         <input
+          ref={search}
           className="calc-picker-search"
           type="search"
           placeholder={texts.search}

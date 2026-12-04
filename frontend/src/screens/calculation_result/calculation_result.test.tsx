@@ -171,4 +171,10 @@ describe('공용 공정', () => {
     fireEvent.click(view.container.querySelector('.calc-button-primary') as Element)
     expect(applied).toEqual(['P-A', 'P-C'])
   })
+
+  it('판을 열면 찾기 칸에 초점이 선다(지금 공용 공정 판 process_field.js)', () => {
+    const texts = { title: '공정', icon: 'filter_alt', search: '찾기', search_label: '공정 찾기', all: '전체', apply: '적용', none: '없음', count: '선택 {n} / {total}' }
+    const view = render(<ProcessPicker texts={texts} options={['P-A']} labels={['P-A']} selected={[]} onApply={() => {}} onClose={() => {}} />)
+    expect(document.activeElement).toBe(view.container.querySelector('.calc-picker-search'))
+  })
 })

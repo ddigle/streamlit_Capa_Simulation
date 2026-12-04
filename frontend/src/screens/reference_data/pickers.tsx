@@ -112,12 +112,30 @@ export function ProcessDialog(props: { options: Option[]; selected: readonly str
   const dialog = useModal(true)
   const [draft, setDraft] = useState<string[]>([...props.selected])
   const [query, setQuery] = useState('')
+  // 연 첫 그림에서 찾기 칸에 초점(지금 공용 공정 판 process_field.js) — 공용 팝업 거동이 팝업 칸에 둔 초점 뒤에 선다(효과 차례).
+  const search = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    search.current?.focus({ preventScroll: true })
+  }, [])
   const chosen = new Set(draft)
   const order = props.options.map((option) => String(option.value))
   const shown = props.options.filter((option) => !query || option.text.toLowerCase().includes(query.toLowerCase()))
   const toggle = (value: string) => setDraft(order.filter((item) => (item === value ? !chosen.has(item) : chosen.has(item))))
   return (
-    <dialog ref={dialog} className="capa-dialog capa-dialog-small" data-key="sidebar_process_dialog" onClose={props.onClose} {...MODAL_PROPS}>
+    <dialog
+      ref={dialog}
+      className="capa-dialog capa-dialog-small"
+      data-key="sidebar_process_dialog"
+      onCancel={(event) => {
+        // 찾기 글이 있으면 Esc 는 글만 지우고 판은 둔다(지금 process_field clearSearchOnEscape).
+        if (query) {
+          event.preventDefault()
+          setQuery('')
+        }
+      }}
+      onClose={props.onClose}
+      {...MODAL_PROPS}
+    >
       <header className="capa-dialog-head">
         <h2>공정</h2>
         <button type="button" className="capa-button" aria-label={CLOSE} onClick={props.onClose}>
@@ -134,7 +152,7 @@ export function ProcessDialog(props: { options: Option[]; selected: readonly str
             {ALL}
           </button>
         </div>
-        <input className="capa-input" aria-label={SEARCH} placeholder={SEARCH} value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input ref={search} className="capa-input" aria-label={SEARCH} placeholder={SEARCH} value={query} onChange={(event) => setQuery(event.target.value)} />
         <div className="capa-process-tiles">
           {shown.map((option) => {
             const value = String(option.value)
