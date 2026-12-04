@@ -163,6 +163,29 @@ describe('읽기 표 도구 막대', () => {
     expect(view.getByLabelText('전체 화면')).toBeTruthy()
     expect(view.container.querySelector('[data-testid=table-full]')?.hasAttribute('data-full')).toBe(false)
   })
+
+  it('전체 화면을 열고 닫으면 초점은 어느 칸에도 없다(지금 Streamlit 전체 화면 — 두 앱 잰 값)', () => {
+    // 브라우저처럼 showModal 은 첫 단추에, close 는 연 단추에 초점을 둔다.
+    const opened = new WeakMap<HTMLDialogElement, Element | null>()
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
+      opened.set(this, document.activeElement)
+      this.setAttribute('open', '')
+      this.querySelector<HTMLElement>('button')?.focus()
+    })
+    const close = vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) {
+      this.removeAttribute('open')
+      ;(opened.get(this) as HTMLElement | null)?.focus()
+    })
+    const view = render(<DataTable screen="s" name="full" table={TABLE} csv={CSV} label="표" />)
+    const button = view.getByLabelText('전체 화면')
+    button.focus()
+    fireEvent.click(button)
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.click(view.getByLabelText('전체 화면 닫기'))
+    expect(document.activeElement).toBe(document.body)
+    showModal.mockRestore()
+    close.mockRestore()
+  })
 })
 
 describe('표 CSV 자리 바꿈(markTableCsv)', () => {
