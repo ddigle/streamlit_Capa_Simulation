@@ -14,6 +14,7 @@ import { invalidateSharedData } from '../api/queries.ts'
 import { newIdempotencyKey } from '../api/write.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
+import { dropFloorDraft, useFloorDraftPending } from '../state/spaceFloorDraft.ts'
 import { Badge, Caption, Checkbox, Dialog, Notice, Radio, Segmented, Select, StButton, TextInput } from '../ui/stlike/stlike.tsx'
 
 function errorText(error: unknown, fallback: string): string {
@@ -27,10 +28,17 @@ function LoadSection(props: { data: EquipmentPopupData; onScenario: (id: string)
   const [discard, setDiscard] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+  const floorPending = useFloorDraftPending()
   if (!load) return null
   const ids = load.revisions.map((item) => item.id)
   const chosen = picked && ids.includes(picked) ? picked : load.seed
-  const gated = Boolean(load.discard)
+  // 가정 설비 시나리오를 고름 — 층 사용 초안은 공식에서만 산다(Q3). 공식 id 를 모르는 옛 답은 가르지 않는다.
+  const assumption = load.official_scenario != null && load.picked !== load.official_scenario
+  // Space 층 사용 초안이 있고 가정 시나리오를 고르면 그 초안을 버리므로 「변경을 버리고 불러오기」 를 묻는다(지금 floor_draft) —
+  // 공식의 다른 리비전은 묻지 않는다.
+  const floorDraft = floorPending && assumption
+  const discardLabel = load.discard ?? (floorDraft ? (load.discard_label ?? null) : null)
+  const gated = Boolean(load.discard) || floorDraft
   const locked = !chosen || (gated && !discard)
   const help = !chosen ? load.no_revisions_help : gated && !discard ? load.discard_help : null
 
@@ -40,6 +48,9 @@ function LoadSection(props: { data: EquipmentPopupData; onScenario: (id: string)
     setFailure(null)
     try {
       await moveEquipmentPair(queryClient, load.picked, chosen, gated)
+      // 가정 시나리오를 불러왔으면 층 사용 편집을 여기서 끄고 초안을 버린다 — Space 가 잠그며 버리면 버린 층 수를 또 알린다
+      // (지금 팝업 회차의 discard_floor_state_draft — 물었으므로 알리지 않음).
+      if (assumption) dropFloorDraft()
       props.onClose()
     } catch (error) {
       setFailure(errorText(error, '불러오지 못했습니다.'))
@@ -50,9 +61,10 @@ function LoadSection(props: { data: EquipmentPopupData; onScenario: (id: string)
 
   return (
     <>
-      {gated && load.discard ? (
-        <Checkbox label={load.discard} checked={discard} onChange={setDiscard} name="sidebar_equipment_discard_unsaved" />
+      {gated && discardLabel ? (
+        <Checkbox label={discardLabel} checked={discard} onChange={setDiscard} name="sidebar_equipment_discard_unsaved" />
       ) : null}
+      {floorDraft && load.floor_draft_note ? <Caption>{load.floor_draft_note}</Caption> : null}
       <div className="cnd-actions">
         <StButton kind="primary" icon="download" busy={busy} disabled={locked} help={help} name="sidebar_equipment_load_revision" onClick={submit}>
           {load.texts.load}

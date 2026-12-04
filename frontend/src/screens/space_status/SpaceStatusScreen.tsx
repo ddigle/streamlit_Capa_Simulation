@@ -18,6 +18,7 @@ import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { noteFloorDraftPending } from '../../state/spaceFloorDraft.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { ProcessPicker } from '../calculation_result/ProcessPicker.tsx'
 // 공용 공정 판 꼴(calc- 접두 규칙만 — 다른 화면에 닿지 않는다).
@@ -171,6 +172,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     if (!floorEditing || floorDraft === null || !floorEditor.data) return false
     return changedCount(floorDraft, savedDraft(floorEditor.data), floorEditor.data) > 0
   }, [floorDraft, floorEditing, floorEditor.data])
+  // 사이드바 설비 시나리오 팝업이 가정 시나리오를 불러오기 전에 물을 수 있게 바깥 표지로 적는다(지금 floor_state_draft_pending).
+  useEffect(() => {
+    noteFloorDraftPending(floorPending)
+  }, [floorPending])
   const theme = useDocumentTheme()
   // 공용 공정 값(B7) — 이 화면 선택지에 있는 것만 서버가 도면에 건다(지금 render_process_filter · _space_rows).
   const processes = useSharedProcess((state) => state.values)

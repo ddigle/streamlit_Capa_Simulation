@@ -1088,6 +1088,12 @@ def popup(
         "count_line": count_line,
         "no_revisions": es.NO_REVISIONS_LINE if not items else None,
         "discard": "변경을 버리고 불러오기" if unsaved else None,
+        # Space 층 사용 초안은 브라우저 화면 값이라 서버가 모른다 — 공식 설비 시나리오
+        # id 와 그 확인 글을 실어 화면이 「초안이 있고 가정 시나리오를 고름」 을 가른다
+        # (지금 `_render_load` 의 floor_draft · FLOOR_DRAFT_DISCARD_NOTE).
+        "discard_label": "변경을 버리고 불러오기",
+        "official_scenario": session.official_scenario_id,
+        "floor_draft_note": es.FLOOR_DRAFT_DISCARD_NOTE,
         "discard_help": es.load_locked_help(discard=False, has_revisions=bool(items)),
         "no_revisions_help": es.load_locked_help(discard=True, has_revisions=False),
         "texts": {"scenario": "설비 시나리오", "revision": "리비전", "load": "불러오기"},

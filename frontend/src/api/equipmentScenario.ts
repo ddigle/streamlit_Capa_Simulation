@@ -174,6 +174,12 @@ export type EquipmentPopupData = {
     count_line: string | null
     no_revisions: string | null
     discard: string | null
+    /** 확인 체크 이름(서버 편집 미저장이 없어도 — Space 층 사용 초안만 있을 때). */
+    discard_label?: string
+    /** 공식 설비 시나리오 id — 층 사용 초안은 공식에서만 산다(가정을 고르면 버림 확인). */
+    official_scenario?: string | null
+    /** 층 사용 초안이 있고 가정 시나리오를 고른 회차의 한 줄(지금 FLOOR_DRAFT_DISCARD_NOTE). */
+    floor_draft_note?: string
     discard_help: string | null
     no_revisions_help: string | null
     texts: { scenario: string; revision: string; load: string }
