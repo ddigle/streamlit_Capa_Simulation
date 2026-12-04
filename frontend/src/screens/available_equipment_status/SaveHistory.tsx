@@ -4,6 +4,7 @@
 // 이름만) → 「조회 조건」 펼침(공정소분류 · 동 · 층 · 설비명 · 비가동유형 · 비가동 일정 기간) → 그때 그대로 세 표(펼침). 조회
 // 조건 · 조회 리비전은 보기 조건이라 화면 값 칸에 둔다(다른 탭에 갔다 와도 남음 — 지금 persist_state="session").
 import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import type { TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { blockPointer, DataTable } from '../../ui/DataTable.tsx'
@@ -57,6 +58,15 @@ export function SaveHistory(props: { draftId: string }) {
   const [period, setPeriod] = useScreenValue<{ start: string; end: string } | null>(SCREEN, 'history.period', null)
   const [filtersOpen, setFiltersOpen] = useScreenValue(SCREEN, 'history.filtersOpen', false)
   const [commonOpen, setCommonOpen] = useScreenValue(SCREEN, 'history.commonOpen', false)
+  // 펼침 둘은 이 칸이 숨거나(다른 탭 · 화면 — <Activity hidden>) 걷히면 접힌다 — 지금 앱은 「저장 이력」 을 다시 그리는 회차에 st.expander
+  // 가 새로 서 접힌 채다(고른 조회 조건 값은 세션에 남음). 고른 값 · 리비전 · 기간은 그대로 남긴다.
+  useEffect(
+    () => () => {
+      setFiltersOpen(false)
+      setCommonOpen(false)
+    },
+    [setFiltersOpen, setCommonOpen],
+  )
   const [closed, setClosed] = useScreenValue<string[]>(SCREEN, 'history.closed', [])
   const data = history.data
   const choices = data?.choices ?? []
