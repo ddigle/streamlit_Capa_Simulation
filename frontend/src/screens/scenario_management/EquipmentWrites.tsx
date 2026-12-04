@@ -8,6 +8,7 @@ import {
   sendEquipmentWrite,
   type BranchTool,
   type ClearTool,
+  type ClearToken,
   type EquipmentTools,
   type IconLine,
   type LegacyTool,
@@ -98,19 +99,37 @@ function RenameForm(props: { scenarioId: string; name: string; texts: Record<str
   )
 }
 
-function ClearForm(props: { scenarioId: string; tool: ClearTool; onDone: WriteDone; close: () => void }) {
+/** 「배치 차이 모두 지우기」 확인 체크는 부르는 쪽이 쥔다(agreed — 그 시나리오 최신에 묶인 값) — 팝오버를 닫았다 열어도 켠 채
+ *  남고(지금 체크 칸은 위젯 값), 다시 받은 확인 글의 최신이 바뀌면 풀린다. `notice` 는 그렇게 풀린 까닭 한 줄로, 지금처럼 체크 칸
+ *  바로 위에 선다(clear_layout_unchecked_notice — 한 회차). */
+function ClearForm(props: {
+  scenarioId: string
+  tool: ClearTool
+  agreed: boolean
+  onAgree: (agreed: boolean) => void
+  notice: string | null
+  onDone: WriteDone
+  close: () => void
+}) {
   const { tool } = props
   const [note, setNote] = useState('')
   const [savedBy, setSavedBy] = useState('')
-  const [agreed, setAgreed] = useState(false)
   const { busy, run } = useWrite(props.onDone)
   if (tool.kind === 'legacy') return <LegacyLock tool={tool} />
+  const agreed = props.agreed
   return (
     <>
       <Caption>{tool.value_line}</Caption>
       <TextInput label={tool.fields.note} value={note} onChange={setNote} name="equipment_scenario_manage_clear_layout_note" />
       <TextInput label={tool.fields.saved_by} value={savedBy} onChange={setSavedBy} name="equipment_scenario_manage_clear_layout_by" />
-      <Checkbox label={tool.confirm} checked={agreed} onChange={setAgreed} name="equipment_scenario_manage_clear_layout_confirm" />
+      {props.notice ? (
+        <div data-key="equipment_scenario_manage_clear_layout_unchecked">
+          <Place kind="warning" icon="sync_problem">
+            {props.notice}
+          </Place>
+        </div>
+      ) : null}
+      <Checkbox label={tool.confirm} checked={agreed} onChange={props.onAgree} name="equipment_scenario_manage_clear_layout_confirm" />
       <StButton
         kind="primary"
         icon="layers_clear"
@@ -308,8 +327,17 @@ function PublishForm(props: { scenarioId: string; revisionId: string; tool: Publ
   )
 }
 
+/** 「배치 차이 모두 지우기」 확인 체크 — 켠 값(그 시나리오 최신에 묶인 token) · 바꾸기 · 체크가 풀린 까닭(팝오버 안 몫). */
+export type ClearAgree = { held: ClearToken | null; set: (token: ClearToken | null) => void; notice: string | null }
+
+/** 쥔 체크 값이 지금 확인 글(같은 시나리오 · 같은 최신)의 것인가 — 최신이 바뀌면 풀린 새 칸이다(지금 체크 key 꼬리). */
+function clearAgreed(tool: ClearTool | null, held: ClearToken | null): boolean {
+  if (!held || !tool || tool.kind !== 'ready') return false
+  return tool.token.scenario === held.scenario && tool.token.latest === held.latest
+}
+
 /** 고른 시나리오 줄 오른쪽 — 「시나리오 이름 바꾸기」 · 「배치 차이 모두 지우기」(가정 시나리오 최신에 배치 차이가 있을 때만). */
-export function ScenarioWrites(props: { tools: EquipmentTools; generation: number; onDone: WriteDone }) {
+export function ScenarioWrites(props: { tools: EquipmentTools; generation: number; onDone: WriteDone; clear: ClearAgree }) {
   const { tools } = props
   const scenario = tools.scenario
   if (!scenario || !tools.can_change) return null
@@ -326,6 +354,12 @@ export function ScenarioWrites(props: { tools: EquipmentTools; generation: numbe
               key={scenario.clear?.kind === 'ready' ? `${scenario.clear.token.latest}` : 'legacy'}
               scenarioId={scenario.id}
               tool={scenario.clear as ClearTool}
+              agreed={clearAgreed(scenario.clear, props.clear.held)}
+              onAgree={(agreed) => {
+                const tool = scenario.clear
+                props.clear.set(agreed && tool?.kind === 'ready' ? tool.token : null)
+              }}
+              notice={props.clear.notice}
               onDone={props.onDone}
               close={close}
             />

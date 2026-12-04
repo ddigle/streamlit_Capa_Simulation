@@ -6,8 +6,8 @@
 // 쓰기 뒤 리비전 상자를 새 리비전에 두고, 이 탭이 그 시나리오를 보고 있고 미저장 편집이 없으면 쌍도 옮긴다(서버 follow).
 // 거절은 탭 맨 위 칸과 알림창에 선다(지금 `_refused`).
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { useEquipmentTools, type WriteOutcome } from '../../api/equipmentScenario.ts'
+import { useEffect, useRef, useState } from 'react'
+import { TOOLS_KEY, useEquipmentTools, type ClearToken, type EquipmentTools, type WriteOutcome } from '../../api/equipmentScenario.ts'
 import {
   discardEquipmentEdits,
   equipmentViewPath,
@@ -47,11 +47,51 @@ export function EquipmentTab(props: { active: boolean }) {
   const revisionItemsNow = data?.revisions ?? []
   const revisionNow =
     revisionPick && revisionItemsNow.some((item) => item.id === revisionPick) ? revisionPick : (data?.revision_default ?? null)
-  const tools = useEquipmentTools(pair, data?.picked ?? null, revisionNow, props.active && Boolean(data), version)
+  // 「배치 차이 모두 지우기」 확인 체크(켠 값 — 그 시나리오 최신에 묶임)는 이 탭이 쥔다 — 다시 받는 순간 실어 보내(질의 키 밖) 그 사이
+  // 최신이 바뀌었으면 체크가 풀린 까닭을 받는다(지금 CLEAR_LAYOUT_AGREED_KEY → clear_layout_unchecked_notice). 까닭 한 줄은 한
+  // 회차만 선다 — 사람의 다음 조작(시나리오 · 리비전 고르기 · 체크 · 쓰기)까지. 지울 것이 남았으면 팝오버 안 체크 칸 위, 단추째
+  // 사라졌으면 고르기 줄 아래 칸. 같은 누름이 부른 다시 받기(목록 · 확인 글)는 걷지 않는다.
+  const [clearHeld, setClearHeldState] = useState<ClearToken | null>(null)
+  const clearSeen = useRef<ClearToken | null>(null)
+  const setClearHeld = (token: ClearToken | null) => {
+    clearSeen.current = token
+    setClearHeldState(token)
+  }
+  const [clearNote, setClearNote] = useState<{ text: string; clearable: boolean } | null>(null)
+  // 새로 받은 확인 글마다(지금 회차) — 쥔 체크가 그 시나리오 · 최신의 것이 아니면 놓고, 실어 보낸 체크 값으로 체크가 풀린 까닭이
+  // 실려 왔으면 그 한 줄을 세운다.
+  const onToolsAnswer = (answer: EquipmentTools, sent: ClearToken | null) => {
+    const scenario = answer.scenario
+    const held = clearSeen.current
+    const ready = scenario?.clear?.kind === 'ready' ? scenario.clear : null
+    if (held && (!ready || ready.token.scenario !== held.scenario || ready.token.latest !== held.latest)) setClearHeld(null)
+    const unchecked = sent ? (scenario?.clear_unchecked ?? null) : null
+    if (unchecked) setClearNote({ text: unchecked, clearable: Boolean(scenario?.clearable) })
+  }
+  const tools = useEquipmentTools(
+    pair,
+    data?.picked ?? null,
+    revisionNow,
+    props.active && Boolean(data),
+    version,
+    () => clearSeen.current,
+    onToolsAnswer,
+  )
 
   // 쓰기 뒤 — 알림창(성공 · 경고)과, 그 시나리오를 보던 탭의 쌍 옮기기, 리비전 상자를 새 리비전에. 거절은 탭 맨 위 칸 + 알림창.
   // 결과가 무엇이든 팝오버를 닫고 다시 받는다(지금 _written · _refused — 세대를 올려 칸을 새로 세운다).
   const onWriteDone = (outcome: WriteOutcome, close: () => void): string | null => {
+    if (!outcome.ok && (outcome.code === 'unchecked' || outcome.code === 'unchecked_gone')) {
+      // 체크를 켠 사이 그 시나리오 최신이 바뀌어 누름을 쓰지 않았다 — 지금은 그 회차에 체크가 풀린 새 칸과 까닭 한 줄을 그리고
+      // 알림창 · 탭 맨 위 거절 칸에는 내지 않는다. 지울 것이 남았으면 팝오버를 연 채(체크 칸 위), 단추째 사라졌으면 고르기 줄 아래.
+      setClearHeld(null)
+      setClearNote({ text: outcome.message, clearable: outcome.code === 'unchecked' })
+      if (outcome.code === 'unchecked_gone') close()
+      void queryClient.invalidateQueries({ queryKey: ['scenario_management', 'equipment'] })
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEY })
+      return null
+    }
+    setClearNote(null)
     if (!outcome.ok) {
       setRefused(outcome.message)
       alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: outcome.message })], { title: TITLE, href: SCREEN })
@@ -148,11 +188,34 @@ export function EquipmentTab(props: { active: boolean }) {
           onChange={(value) => {
             setPicked(value)
             setRevisionPick(null)
+            setClearNote(null)
           }}
           name="equipment_scenario_manage_scenario"
         />
-        {toolData ? <ScenarioWrites tools={toolData} generation={version} onDone={onWriteDone} /> : null}
+        {toolData ? (
+          <ScenarioWrites
+            tools={toolData}
+            generation={version}
+            onDone={onWriteDone}
+            clear={{
+              held: clearHeld,
+              set: (token) => {
+                setClearHeld(token)
+                setClearNote(null)
+              },
+              notice: clearNote?.clearable ? clearNote.text : null,
+            }}
+          />
+        ) : null}
       </div>
+      {/* 단추째 사라진 회차의 까닭 자리(지금 고르기 줄 아래 늘 서 있는 칸 — 알림이 생기고 빠져도 아래 줄이 밀리지 않는 빈 칸). */}
+      {clearNote && !clearNote.clearable ? (
+        <div data-key="equipment_scenario_manage_clear_layout_gone">
+          <Place kind="warning" icon="sync_problem">
+            {clearNote.text}
+          </Place>
+        </div>
+      ) : null}
       {revisions ? (
         <>
           {/* 표 도구 막대 띄움 — 막대가 표 위로 솟아 바로 위 줄 오른쪽 끝 팝오버 단추(「시나리오 이름 바꾸기」)를 덮지 않게(지금
@@ -170,7 +233,10 @@ export function EquipmentTab(props: { active: boolean }) {
             label={texts.revision ?? '리비전'}
             options={revisionItems.map((item) => ({ value: item.id, label: item.label }))}
             value={chosenRevision}
-            onChange={setRevisionPick}
+            onChange={(value) => {
+              setRevisionPick(value)
+              setClearNote(null)
+            }}
             name="equipment_scenario_manage_revision"
           />
           <div className="smg-actions">

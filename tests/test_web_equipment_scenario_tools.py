@@ -353,6 +353,82 @@ def test_a_press_that_gets_past_the_turned_off_button_still_says_nothing_was_pub
     assert release is not None and release.release_no == 2
 
 
+def _moved_clone(app: Any, repository: DuckDBEquipmentRepository) -> tuple[str, str]:
+    """「셋업 실무」 r1(운영 일정 r1 복제) → r2 — EQ-01 을 X=50 으로 옮긴 가정 배치(지울 배치
+    차이)."""
+    first = _revision_id(repository, 1)
+    _status, cloned = _post(
+        app,
+        "/equipment-scenarios/clone",
+        {"scenario_id": OPERATIONS, "revision_id": first, "name": "셋업 실무", "created_by": ""},
+    )
+    created = cloned["data"]["created"]
+    mine = _session(repository, created)
+    repository.save_equipment(
+        _request(mine, created, equipment=_set(mine.equipment, "EQ-01", "X좌표", 50.0))
+    )
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+    tools = _get(app, f"/equipment-scenarios/tools?scenario={created}")
+    assert tools["scenario"]["clear"]["kind"] == "ready"
+    return created, json.dumps(tools["scenario"]["clear"]["token"])
+
+
+def test_a_save_by_someone_else_unchecks_the_clear_box_out_loud(world: Any) -> None:
+    """지금 E2E #56 — 체크를 켠 사이 남이 그 시나리오에 새 리비전(배치 차이 그대로)을 저장했다.
+    옛 화면의 누름은 지우지 않고 체크가 풀린 까닭(지금 팝오버 안 체크 칸 위 한 줄)을 `unchecked`
+    로 돌려준다 — 탭 맨 위 거절(`moved`)이 아니다. 같은 값을 실어 다시 받은 확인 글도 같은 까닭을
+    싣는다."""
+    app, repository = world
+    created, seen = _moved_clone(app, repository)
+    theirs = _session(repository, created)
+    repository.save_equipment(
+        _request(
+            theirs, created, equipment=_set(theirs.equipment, "EQ-02", "Qual일정", "2026-08-25")
+        )
+    )
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+    body = {"scenario_id": created, "token": json.loads(seen), "note": "", "saved_by": ""}
+    _status, answer = _post(app, "/equipment-scenarios/clear-layout", body)
+    refused = answer["data"]["refused"]
+    words = (
+        "확인한 뒤 「셋업 실무」 의 최신이 바뀌어(r2 → 지금 r3) 「배치 차이 모두 지우기」 확인 "
+        "체크를 풀었습니다 — 바뀐 확인 글을 다시 보고 체크하세요."
+    )
+    assert (refused["code"], refused["message"]) == ("unchecked", words)
+    assert repository.list_schedule_revisions(created, limit=1)[0].revision_no == 3
+    tools = _get(app, f"/equipment-scenarios/tools?scenario={created}&clear_seen={seen}")
+    assert tools["scenario"]["clear_unchecked"] == words
+    assert tools["scenario"]["clear"]["token"]["latest_no"] == 3
+    plain = _get(app, f"/equipment-scenarios/tools?scenario={created}")
+    assert plain["scenario"]["clear_unchecked"] is None
+
+
+def test_a_clear_by_someone_else_says_why_the_button_went_away(world: Any) -> None:
+    """지금 E2E #9 — 체크를 켠 사이 남이 먼저 배치 차이를 지웠다. 쥔 값을 실어 다시 받은 확인 글은
+    단추 없이(지울 것 없음) 「… 최신 r3에는 지울 배치 차이가 없어 단추를 거뒀습니다.」 를 싣고, 옛
+    화면의 누름은 같은 글을 `unchecked_gone`(고르기 줄 아래 칸 몫)으로 돌려준다."""
+    app, repository = world
+    created, seen = _moved_clone(app, repository)
+    latest = repository.list_schedule_revisions(created, limit=1)[0].schedule_revision_id
+    repository.clear_layout_overlay(created, expected_latest_schedule_revision_id=latest)
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+    words = (
+        "확인한 뒤 「셋업 실무」 의 최신이 바뀌어(r2 → 지금 r3) 「배치 차이 모두 지우기」 확인 "
+        "체크를 풀었습니다 — 최신 r3에는 지울 배치 차이가 없어 단추를 거뒀습니다."
+    )
+    tools = _get(app, f"/equipment-scenarios/tools?scenario={created}&clear_seen={seen}")
+    assert tools["scenario"]["clear"] is None
+    assert tools["scenario"]["clear_unchecked"] == words
+    body = {"scenario_id": created, "token": json.loads(seen), "note": "", "saved_by": ""}
+    _status, answer = _post(app, "/equipment-scenarios/clear-layout", body)
+    refused = answer["data"]["refused"]
+    assert (refused["code"], refused["message"]) == ("unchecked_gone", words)
+    assert repository.list_schedule_revisions(created, limit=1)[0].revision_no == 3
+
+
 def test_writes_below_the_grade_are_refused_with_a_403_and_write_nothing(world: Any) -> None:
     from capa_simulation.auth import grades, request_context
 

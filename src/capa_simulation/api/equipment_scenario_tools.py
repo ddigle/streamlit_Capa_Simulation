@@ -195,7 +195,7 @@ def _written(
     return {"notices": notices, "follow": follow, "pick_revision": pick, **extra}
 
 
-def _refused_after_moved(message: str) -> Refused:
+def _refused_after_moved(message: str, code: str = "moved") -> Refused:
     """그 사이 남의 쓰기로 거절 — 공통 최신 · 목록을 다시 읽게 비운다(지금 `_refused`)."""
     from capa_simulation.persistence.equipment_cache import (
         clear_equipment_scenario_cache,
@@ -204,7 +204,7 @@ def _refused_after_moved(message: str) -> Refused:
 
     clear_equipment_snapshot_cache()
     clear_equipment_scenario_cache()
-    return Refused(409, "moved", _plain(message))
+    return Refused(409, code, _plain(message))
 
 
 def _failed(prefix: str, error: BaseException) -> Refused:
@@ -459,10 +459,19 @@ def _legacy_tool(database: str, count: int) -> dict[str, Any] | None:
 
 
 def tools(
-    database: str, session: EquipmentSession, scenario_id: str | None, revision_id: str | None
+    database: str,
+    session: EquipmentSession,
+    scenario_id: str | None,
+    revision_id: str | None,
+    clear_seen: object = None,
 ) -> dict[str, Any]:
     """탭 쓰기 팝오버의 확인 글 묶음 — 고른 시나리오 몫(이름 · 배치 차이 지우기)과 고른 리비전 몫
-    (불러오기 · 되돌리기 · 새 시나리오 · 리비전명 · 공식 지정), 옛 배포 흔적 칸."""
+    (불러오기 · 되돌리기 · 새 시나리오 · 리비전명 · 공식 지정), 옛 배포 흔적 칸.
+
+    `clear_seen` 은 화면이 「배치 차이 모두 지우기」 확인 체크를 켠 채 쥔 값(`token`)이다 — 그
+    사이 그 시나리오 최신이 바뀌었으면 체크가 풀린 까닭 한 줄을 `clear_unchecked` 로 싣는다(지금
+    앞 회차 `CLEAR_LAYOUT_AGREED_KEY` 로 짓는 `clear_layout_unchecked_notice` — 다시 받는 때가
+    지금 회차)."""
     from capa_simulation.components import equipment_scenario_management as em
 
     can_change = _can("equipment.scenario")
@@ -496,7 +505,11 @@ def tools(
         "latest_no": scenario.latest_revision_no,
         "clear": _clear_tool(session, scenario) if clearable and can_change else None,
         "clearable": clearable,
+        "clear_unchecked": None,
     }
+    if clear_seen is not None and can_change:
+        unchecked = em.clear_layout_unchecked_notice(clear_seen, scenario, clearable=clearable)
+        data["scenario"]["clear_unchecked"] = None if unchecked is None else _plain(unchecked)
     if not revision_id:
         return data
     try:
@@ -772,7 +785,11 @@ def clear_layout(body: Mapping[str, Any]) -> dict[str, Any]:
     clearable = em.clearable_layout(session, scenario)
     moved_notice = em.clear_layout_unchecked_notice(token, scenario, clearable=clearable)
     if moved_notice is not None:
-        raise _refused_after_moved(moved_notice)
+        # 지금 앱은 이 누름이 버려진 회차에 체크가 풀린 까닭 한 줄을 낸다 — 지울 것이 남았으면
+        # 팝오버 안 체크 칸 바로 위(`unchecked`), 단추째 사라졌으면 고르기 줄 아래
+        # 칸(`unchecked_gone`). 알림창 · 탭 맨 위 거절 칸이 아니다(E2E #56 · #9).
+        code = "unchecked" if clearable else "unchecked_gone"
+        raise _refused_after_moved(moved_notice, code)
     if not clearable:
         raise Refused(409, "nothing", f"{scenario.scenario_name} 최신에 지울 배치 차이가 없습니다.")
     expected = token.get("latest")
@@ -1298,7 +1315,16 @@ def _tools_view(request: Request) -> dict[str, Any]:
     database = _database()
     session = _session(database)
     query = request.query_params
-    return tools(database, session, query.get("scenario") or None, query.get("revision") or None)
+    seen: object = None
+    raw = query.get("clear_seen")
+    if raw:
+        try:
+            seen = json.loads(raw)
+        except ValueError:
+            seen = None
+    return tools(
+        database, session, query.get("scenario") or None, query.get("revision") or None, seen
+    )
 
 
 def _popup_view(request: Request) -> dict[str, Any]:

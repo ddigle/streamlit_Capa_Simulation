@@ -79,6 +79,8 @@ export type EquipmentTools = {
     latest_no: number | null
     clear: ClearTool | null
     clearable: boolean
+    /** 확인 체크를 켠 채 쥔 값(clear_seen)을 실어 물었고 그 사이 최신이 바뀌었으면 체크가 풀린 까닭 한 줄(지금 clear_layout_unchecked_notice). */
+    clear_unchecked?: string | null
   } | null
   revision: {
     id: string
@@ -97,17 +99,37 @@ function pairText(pair: Pair): string | null {
   return pair ? `${pair.scenario}:${pair.revision ?? ''}` : null
 }
 
-export function useEquipmentTools(pair: Pair, scenario: string | null, revision: string | null, enabled: boolean, version: number) {
+export const TOOLS_KEY = ['scenario_management', 'equipment-tools'] as const
+
+/** 탭 쓰기 팝오버의 확인 글. `clearSeen` 은 다시 받는 순간에 읽는다(질의 키 밖) — 「배치 차이 모두 지우기」 확인 체크를 켠 채
+ *  쥔 값이 있으면 실어, 그 사이 최신이 바뀌었으면 체크가 풀린 까닭을 받는다(지금 회차가 앞 회차 체크 값으로 짓는 한 줄).
+ *  `onAnswer` 는 새로 받은 답마다(캐시에서 다시 꺼낸 답이 아니라) 부른다 — 실어 보낸 체크 값과 함께. */
+export function useEquipmentTools(
+  pair: Pair,
+  scenario: string | null,
+  revision: string | null,
+  enabled: boolean,
+  version: number,
+  clearSeen: () => ClearToken | null = () => null,
+  onAnswer?: (answer: EquipmentTools, sent: ClearToken | null) => void,
+) {
   return useQuery({
-    queryKey: ['scenario_management', 'equipment-tools', pairText(pair), scenario, revision, version],
-    queryFn: () => {
+    queryKey: [...TOOLS_KEY, pairText(pair), scenario, revision, version],
+    queryFn: async () => {
       const params = new URLSearchParams()
       if (scenario) params.set('scenario', scenario)
       if (revision) params.set('revision', revision)
-      return getJson<EquipmentTools>(`/equipment-scenarios/tools?${params.toString()}`)
+      const seen = clearSeen()
+      if (seen) params.set('clear_seen', JSON.stringify(seen))
+      const answer = await getJson<EquipmentTools>(`/equipment-scenarios/tools?${params.toString()}`)
+      onAnswer?.(answer, seen)
+      return answer
     },
     enabled: enabled && Boolean(scenario),
     staleTime: 0,
+    // 같은 시나리오의 앞 답은 새 답이 올 때까지 쥔다 — 남의 저장으로 리비전 기본값(최신)이 바뀌어 질의 키가 바뀌어도 고른 시나리오 줄
+    // 팝오버(배치 차이 모두 지우기)가 걷혔다 다시 서지 않고 연 채 남는다(지금 st.popover 는 회차를 지나도 열린 채).
+    placeholderData: (previous) => (previous?.scenario?.id === scenario ? previous : undefined),
   })
 }
 
