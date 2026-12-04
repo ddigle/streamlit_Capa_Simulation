@@ -2639,7 +2639,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(tests/test_web_space_texts.py::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box — 지금 화면과 같은 합성 fleet) · 적용 답 표지(tests/test_web_space_texts.py::test_an_apply_answer_carries_the_overlap_state_the_next_screen_bundle_shows — 뒤 화면 묶음 표지와 같음 · 겹침을 푼 적용은 꺼진 표지) · 브라우저 탐침(worklog react-trial/w7-space-eq17 tools/space_eq17w.py — 합성 표본 · 층 · FAB 적용 뒤 0.2 · 0.5 · 1초 저장과 적용 뒤 화면 묶음 답을 저장 답 뒤까지 붙든 강제 회차 모두 EQ-17 줄 하나 · 저장 뒤 닫힘, 저장 뒤 묶음 답을 붙든 채 다시 적용한 FAB 거울 회차 앞 줄 닫힘 · 새 줄, old/lanes/lane-eq17w-c.json) · 두 앱 브라우저 장면(10차 — worklog react-trial/w10-space/out/eq05-f.json · eq05-e.json: C1 1F 첫 호기 → 두 번 · 적용 뒤 겹침 EQ-17 「겹친 호기 1건(C3 1F)」 상태 줄 하나 — 「FAB 전체」 · 층 목록으로 옮겨도 줄 하나(반박 B6 고침 082f5bdb6 뒤), 남의 공통 저장 뒤 「범위 바뀜」 으로 닫힘 — 두 앱 같음)",
+   "evidence": "서버 시험(tests/test_web_space_texts.py::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box — 지금 화면과 같은 합성 fleet) · 적용 답 표지(tests/test_web_space_texts.py::test_an_apply_answer_carries_the_overlap_state_the_next_screen_bundle_shows — 뒤 화면 묶음 표지와 같음 · 겹침을 푼 적용은 꺼진 표지) · 브라우저 탐침(worklog react-trial/w7-space-eq17 tools/space_eq17w.py — 합성 표본 · 층 · FAB 적용 뒤 0.2 · 0.5 · 1초 저장과 적용 뒤 화면 묶음 답을 저장 답 뒤까지 붙든 강제 회차 모두 EQ-17 줄 하나 · 저장 뒤 닫힘, 저장 뒤 묶음 답을 붙든 채 다시 적용한 FAB 거울 회차 앞 줄 닫힘 · 새 줄, old/lanes/lane-eq17w-c.json) · 두 앱 브라우저 장면(10차 — worklog react-trial/w10-space/out/eq05-f.json · eq05-e.json: C1 1F 첫 호기 → 두 번 · 적용 뒤 겹침 EQ-17 「겹친 호기 1건(C3 1F)」 상태 줄 하나 — 「FAB 전체」 · 층 목록으로 옮겨도 줄 하나(반박 B6 고침 082f5bdb6 · 78871f98c · 0bd8b69af 뒤 — 반박 B6 장면 그대로인 가정 세션 · 적용 · 남의 공통 저장 · FAB · 층 줄 worklog react-trial/w10-space/out/b6-b.json 도 세 고비 Alarm 줄 두 앱 같음), 남의 공통 저장 뒤 「범위 바뀜」 으로 닫힘 — 두 앱 같음)",
    "id": "test_space_layout_editor_page::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box",
    "confidence": "중",
    "verdict": "통과",
@@ -2837,7 +2837,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "두 앱 브라우저 장면 (10차 두 앱 브라우저 장면 — 지금 앱 사본 ↔ 새 앱, 같은 합성 표본 fp/sample 사본 · 같은 조작, 같은 세션 안 길만): worklog react-trial/w10-space/out/stale-b.json — 가정 「셋업 가속안」 r3 을 불러온 탭에 남이 그 시나리오 일정만 r4 로 저장(배치 같음) · 다음 누름에 상자 「▸▸ 최신 일정에 저장」 · 배치 편집 이어짐(편집기 위 「새 호기를 넣지 않습니다」 줄) · 옮겨 적용 · 「배치 저장」 → DB 「셋업 가속안」 r5(배치 5대) · 저장 글 「설비 데이터를 저장했습니다 — 「셋업 가속안」 r5 …」 · 사이드바 r5 — 두 앱 같음",
+   "evidence": "두 앱 브라우저 장면 (10차 두 앱 브라우저 장면 — 지금 앱 사본 ↔ 새 앱, 같은 합성 표본 fp/sample 사본 · 같은 조작, 같은 세션 안 길만): worklog react-trial/w10-space/out/stale-b.json · 끝 코드 다시 stale-c.json — 가정 「셋업 가속안」 r3 을 불러온 탭에 남이 그 시나리오 일정만 r4 로 저장(배치 같음) · 다음 누름에 상자 「▸▸ 최신 일정에 저장」 · 배치 편집 이어짐(편집기 위 「새 호기를 넣지 않습니다」 줄) · 옮겨 적용 · 「배치 저장」 → DB 「셋업 가속안」 r5(배치 5대) · 저장 글 「설비 데이터를 저장했습니다 — 「셋업 가속안」 r5 …」 · 사이드바 r5 — 두 앱 같음",
    "id": "test_space_layout_overlay_page::test_a_stale_assumption_with_the_same_layout_fast_forwards",
    "confidence": "중",
    "verdict": "통과",
