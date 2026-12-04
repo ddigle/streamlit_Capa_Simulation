@@ -1155,7 +1155,8 @@ def screen_texts() -> dict[str, str]:
         "main_row_help": MAIN_ROW_HELP,
         "note_placeholder": NOTE_PLACEHOLDER,
         "saved_by_placeholder": SAVED_BY_PLACEHOLDER,
-        # Preference 잠김 표지 — 지금 `render_manual_downtime_tab` 의 st.caption(「:material/lock: 입력 비가동 잠김」, help=까닭).
+        # Preference 잠김 표지 — 지금 `render_manual_downtime_tab` 의
+        # st.caption(「:material/lock: 입력 비가동 잠김」, help=까닭).
         "manual_locked_mark": MANUAL_LOCKED_MARK,
     }
 
