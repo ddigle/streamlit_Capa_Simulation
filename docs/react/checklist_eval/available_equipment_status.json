@@ -3,11 +3,11 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 128,
+  "통과": 138,
   "장치": 91,
   "손으로": 42,
   "장면": 91,
-  "부분": 21,
+  "부분": 11,
   "코드": 7,
   "해당 없음": 2
  },
@@ -662,11 +662,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저 두 앱(1440 — worklog react-trial/w9-p-aes/out/cut0.json 지금 · 전, worklog react-trial/w9-p-aes/out/cut1.json 9차 뒤, 그림 scratchpad react-trial/w9-p-aes/scn-cut0/cutoff-cur.png · scratchpad react-trial/w9-p-aes/scn-cut1/cutoff-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene cutoff) · vitest cutoffView.test(제출 줄 끝 「표 보기」 · 폼 · CSV)",
    "id": "test_cutoff_tabs::test_the_view_settings_row_carries_no_empty_gaps",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 2/7 섬 · 없음: equipment_cutoff_submit_row_v1, -equipment_cutoff_view_v1_view_popover",
+   "verdict": "통과",
+   "note": "9차 p-aes 두 앱 장면 — 「가용설비 설정」 팝업 제출 줄(지금 equipment_cutoff_submit_row_v1 · 새 앱 같은 data-key)의 끝 칸이 「표 보기 ▾」(볼 컬럼 · 공정 거름 · 「보기 적용」 팝오버) — 두 앱 같음, 알림이 없으면 제출 줄과 표 사이에 빈 알림 칸이 자리를 먹지 않음(새 앱 9px — 지금 앱은 그 사이가 표 도구 막대 자리). 9차가 폼 테두리 · 왕복 양식 「CSV 다운로드」(제출 줄 오른쪽 끝 14px)를 지금 꼴로 지음. 남은 꼴(편집표가 st.data_editor 가 아님)은 이 줄 단언 밖 · 앞 판 메모: 부분 — 2/7 섬 · 없음: equipment_cutoff_submit_row_v1, -equipment_cutoff_view_v1_view_popover",
    "sentence": "보기 설정은 접힘 줄이 아니라 제출 줄 끝 「표 보기 ▾」 팝오버다(2026-11-09 사용자 보드 T5 — 설비 마스터 작은 편집표와 같은 꼴, 앞서 g17 「표 보기 설정 위아래로 여백이 뜨는데 공간 최적화해」). 저장 줄 아래 알림 칸은 칸 하나라 알림이 없으면 비고, 폼 안 빈 칸은 줄 사이 간격을 먹지 않는다(`app_header.EMPTY_FOR"
   },
   {
@@ -747,7 +747,7 @@
    "id": "test_e2e_equipment_import::test_an_edited_count_turns_the_template_row_into_a_saved_revision",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: 공통 대장 r1",
+   "note": "부분 — 1/2 섬 · 없음: 공통 대장 r1 · 9차 p-aes: 빈 설비 DB 첫 저장 길은 9차가 지금처럼 세움(서버 test_the_first_save_from_the_empty_draft_writes_the_first_revision — 빈 편집본에서 첫 리비전) · 양식 줄 고침 → 「공통 대장 r1」 결과 글 두 앱 장면은 이 판에서 세우지 못함",
    "sentence": "한 칸만 고치면 그 행은 사용자의 것이 되어 저장이 끝까지 간다."
   },
   {
@@ -918,7 +918,7 @@
    "id": "test_equipment_bulk_delete_page::test_one_step_undo_takes_table_steps_first_and_the_bulk_delete_under_them",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — 3/6 섬 · 없음: 삭제 뒤, 되돌림: 메모1 고침",
+   "note": "부분 — 3/6 섬 · 없음: 삭제 뒤, 되돌림: 메모1 고침 · 9차 p-aes: 표 조작 → 일괄 삭제 → 표 조작 → 되돌리기 차례 두 앱 장면은 이 판에서 세우지 못함(서버 · vitest 근거 그대로)",
    "sentence": "표 조작 → 일괄 삭제 → 표 조작 뒤 — 일괄 삭제가 그 앞 표 단계를 비워 삭제가 맨 위이고, 그 뒤 쌓인 표 조작부터 되돌린 다음 삭제를 되살린다. 그 앞 고침은 값이 남고 되돌리지 않는다."
   },
   {
@@ -1089,7 +1089,7 @@
    "id": "test_equipment_data_workspace::test_csv_review_and_future_open_downtime_history",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — 이력 기간 몫은 서버 시험뿐(7차 반박 D8 — 장면을 세운 결과로만 처분: 남은 몫은 열린 앞날 비가동만 있는 저장본 장면). 설비 마스터 CSV(그 호기 한 줄) 미리보기가 그 줄을 Import구분 「대체」 로 싣고, 열린(종료일 없는) 앞날 비가동만 있는 저장본의 「저장 이력」 비가동 일정 기간 기본값이 그 시작일에서 선다(끝 ≥ 시작 — 지금 _render_history 와 같은 셈, equipment_units 리비전 창구 period.default). 「대체」 몫은 두 앱 장면(있는 호기 한 줄을 설비 마스터로 붙여 미리보기 — 두 앱 「신규 0건 · 기존 대체 1건」, 새 앱 표 Import구분 「대체」). 이력 기간 몫은 합성 표본에 앞선 비가동이 많아 기본 기간 시작이 그 날이 되지 않아 서버 시험 근거(브라우저 장면 없음)",
+   "note": "부분 — 이력 기간 몫은 서버 시험뿐(7차 반박 D8 — 장면을 세운 결과로만 처분: 남은 몫은 열린 앞날 비가동만 있는 저장본 장면). 설비 마스터 CSV(그 호기 한 줄) 미리보기가 그 줄을 Import구분 「대체」 로 싣고, 열린(종료일 없는) 앞날 비가동만 있는 저장본의 「저장 이력」 비가동 일정 기간 기본값이 그 시작일에서 선다(끝 ≥ 시작 — 지금 _render_history 와 같은 셈, equipment_units 리비전 창구 period.default). 「대체」 몫은 두 앱 장면(있는 호기 한 줄을 설비 마스터로 붙여 미리보기 — 두 앱 「신규 0건 · 기존 대체 1건」, 새 앱 표 Import구분 「대체」). 이력 기간 몫은 합성 표본에 앞선 비가동이 많아 기본 기간 시작이 그 날이 되지 않아 서버 시험 근거(브라우저 장면 없음) · 9차 p-aes: 「비가동 일정 기간」 칸은 9차에 지금 범위 날짜 판으로 옮김(앞날 열린 비가동만 있는 저장본 장면은 합성 변형 표본이 없어 이 판에서 세우지 못함)",
    "sentence": "(csv review and future open downtime history)"
   },
   {
@@ -1112,11 +1112,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/rows1.json scene menu, 그림 scratchpad react-trial/w9-p-aes/scn-rows1/menu-{cur,new}.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene menu)",
    "id": "test_equipment_data_workspace::test_current_data_downloads_stand_beside_the_templates_and_name_their_basis",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 1/8 섬 · 없음: 설비 마스터 현재 데이터 · 2행, 기존 보유대수 현재 데이터 · 0행",
+   "verdict": "통과",
+   "note": "9차 p-aes 두 앱 장면 — 메뉴 「엑셀·CSV」 판 글이 두 앱 같음: 「엑셀·CSV로 한꺼번에」 · 양식 셋(설비 마스터 · 기존 보유대수 · 비가동 일정) · 캡션 「현재 데이터 · 저장본 r3 · 「운영 일정」 · 공통 대장 r3 · 저장본과 같음」 · 「설비 마스터 현재 데이터 · 641행」 · 「기존 보유대수 현재 데이터 · 4행」 · 「비가동 일정 현재 데이터 · 37행」(점검 글의 「2행 · 0행」 은 시험 표본 수 — 합성 표본 수로 같은 꼴) · 앞 판 메모: 부분 — 1/8 섬 · 없음: 설비 마스터 현재 데이터 · 2행, 기존 보유대수 현재 데이터 · 0행",
    "sentence": "메뉴 「엑셀·CSV」 — 세 표의 「현재 데이터」 단추가 양식 셋 곁에 서고, 캡션과 파일 이름이 저장본 번호를 말한다."
   },
   {
@@ -1139,11 +1139,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저(worklog react-trial/w9-p-aes/out/hist2.json 새 앱 · worklog react-trial/w9-p-aes/out/hist3.json 지금 앱 펼침 접힘, 그림 scratchpad react-trial/w9-p-aes/scn-hist2/history-{before,after}-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene history)",
    "id": "test_equipment_data_workspace::test_history_filters_survive_a_trip_to_summary",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: Die Attach",
+   "verdict": "통과",
+   "note": "9차 p-aes 장면 — 새 앱: 저장 이력 「조회 조건」 공정소분류에 「Wafer Incoming Inspection」 을 고르고 바깥 탭 Summary 에 갔다 와도 그 값이 남음(화면 값 칸 — 지금 persist_state=\"session\"). 지금 앱 같은 조작 장면은 고르기(BaseWeb 다중 고르기) 값을 도구가 넣지 못해 시험 근거(이 줄의 AppTest). 관찰: 지금 앱은 ① 을 다시 그리며 「조회 조건」 펼침이 접혀 서고 새 앱은 펼친 채(화면 값) — 숨은 화면 값을 남기는 결정(2026-12-03 아침 보드 Q1 (가))과 같은 결이라 고치지 않음 · 앞 판 메모: 부분 — 1/2 섬 · 없음: Die Attach",
    "sentence": "저장 이력의 조회 조건(공정소분류·비가동유형·기간)과 조회 리비전은 보기 조건이다 — 탭 ① 은 숨은 회차에 그리지 않으므로(개편 명세 2-3) Summary 에 갔다 와도 남는 것은 `persist_state=\"session\"` 덕이다."
   },
   {
@@ -1224,7 +1224,7 @@
    "id": "test_equipment_data_workspace::test_the_inactive_floor_warning_and_dropped_notice_keep_the_stars_of_unit_names",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — 버림 알림 몫은 서버 시험뿐(7차 반박 D8 — 남은 몫은 남의 저장이 지운 별표 호기를 다시 세움 버림 알림 장면). 비활성 층(C5 6F NOT_LINE)에 새 호기 「DA*31*R」 을 넣으면 두 앱 모두 머리 줄 아래 경고(아이콘 block) 「비활성 층으로 옮긴 호기 1대 — 저장은 되지만 Space 목록·도면에서 숨습니다(C5 6F 생산라인 아님): DA*31*R」(별표 그대로 — 지금 앱은 마크다운 막음 뒤 보이는 글, 새 앱은 맨 글). 전: 새 앱에 그 경고가 없었다 — 7차에서 머리 재료 marks.inactive 로 지음. 남의 저장으로 다시 세운 버림 알림의 빠진 호기 이름은 서버 시험 근거(브라우저 장면 없음 — 다시 세움 길이 「빠진 호기 1대(EQ-01)의 편집은 뺐습니다」 를 싣는 test_web_space_overlay 두 시험 + 그 길이 쓰는 plain_text(discarded_notice) 가 「DA*31*R」 별표를 그대로 두는 시험)",
+   "note": "부분 — 버림 알림 몫은 서버 시험뿐(7차 반박 D8 — 남은 몫은 남의 저장이 지운 별표 호기를 다시 세움 버림 알림 장면). 비활성 층(C5 6F NOT_LINE)에 새 호기 「DA*31*R」 을 넣으면 두 앱 모두 머리 줄 아래 경고(아이콘 block) 「비활성 층으로 옮긴 호기 1대 — 저장은 되지만 Space 목록·도면에서 숨습니다(C5 6F 생산라인 아님): DA*31*R」(별표 그대로 — 지금 앱은 마크다운 막음 뒤 보이는 글, 새 앱은 맨 글). 전: 새 앱에 그 경고가 없었다 — 7차에서 머리 재료 marks.inactive 로 지음. 남의 저장으로 다시 세운 버림 알림의 빠진 호기 이름은 서버 시험 근거(브라우저 장면 없음 — 다시 세움 길이 「빠진 호기 1대(EQ-01)의 편집은 뺐습니다」 를 싣는 test_web_space_overlay 두 시험 + 그 길이 쓰는 plain_text(discarded_notice) 가 「DA*31*R」 별표를 그대로 두는 시험) · 9차 p-aes: 남의 저장이 지운 별표 호기를 다시 세움 버림 알림 장면은 이 판에서 세우지 못함",
    "sentence": "설비명 「DA*31*R」 의 별표 짝이 비활성 층 경고·다시 세움 알림(마크다운)에서 기울임이 되어 「DA31R」 로 보였다 — 물결표만 막았다(2026-10-27 E2E). 서비스가 지은 경고는 글 통째로, 이름 목록은 이름마다 구두점을 막는다."
   },
   {
@@ -1319,11 +1319,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 unit-asof · roundtrip · roundtrip-inactive · roundtrip-inner(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-unit-asof-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inactive-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inner-{cur,new}.png)",
+   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 unit-asof · roundtrip · roundtrip-inactive · roundtrip-inner(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-unit-asof-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inactive-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inner-{cur,new}.png) · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/proc0.json, 그림 scratchpad react-trial/w9-p-aes/scn-proc0/proc-after-{cur,new}.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene proc) · 서버 tests/test_web_available_equipment.py::test_the_process_is_the_shared_condition_field · vitest sharedProcess.test",
    "id": "test_equipment_explorer::test_hidden_main_preserves_the_question_date_and_process_selection",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 7차 aeq-view-a: 볼 내용 · 보기 · 기준일(카드 날짜 판 26.11.15 — 볼 내용 사이에 하나)은 바깥 · 안쪽 탭을 다녀와도 두 앱 같게 남는다(장면). 남은 몫: 공정 고르기(지금 앱 공용 공정 칸 ↔ 새 앱 카드 상자 — 앞 판 차이라 짝 장면 없음)",
+   "verdict": "통과",
+   "note": "9차 p-aes — 남은 몫(공정 고르기)을 지금 앱처럼 조회 조건 패널의 공용 공정 칸(shared_screen 「가용설비」)으로 옮긴 뒤 두 앱 장면: Main 에서 판으로 AVI 를 「적용」 → 칸 「AVI」 · 머리 칩 「공정 1 · AVI」 → 바깥 탭 설비 마스터(공정 줄 없음) → Summary 로 돌아와도 칸 「AVI」 · 주차별 값 글 같음(두 앱). 볼 내용 · 보기 · 기준일은 7차 장면 그대로 · 앞 판 메모: 부분 — 7차 aeq-view-a: 볼 내용 · 보기 · 기준일(카드 날짜 판 26.11.15 — 볼 내용 사이에 하나)은 바깥 · 안쪽 탭을 다녀와도 두 앱 같게 남는다(장면). 남은 몫: 공정 고르기(지금 앱 공용 공정 칸 ↔ 새 앱 카드 상자 — 앞 판 차이라 짝 장면 없음)",
    "sentence": "(hidden main preserves the question date and process selection)"
   },
   {
@@ -1877,11 +1877,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/rows1.json scene menu — dialog_open · menu_left 0 · after_active, 그림 scratchpad react-trial/w9-p-aes/scn-rows1/menu-import-{cur,new}.png)",
    "id": "test_equipment_master_tab::test_the_data_menu_opens_the_import_dialog_and_closes_itself",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 1/3 섬 · 없음: equipment_master_data_menu_v1__g0, equipment_master_data_menu_v1__g1",
+   "verdict": "통과",
+   "note": "9차 p-aes 두 앱 장면 — 메뉴 「엑셀·CSV」 → 「엑셀·CSV로 한꺼번에」: 팝업이 서고 메뉴 판은 남지 않음(보이는 판 0 — 두 앱), Esc 로 닫으면 초점이 메뉴 단추(지금 stPopoverButton 「엑셀·CSV」 · 새 앱 equipment_master_data_menu_v1)로 돌아옴. 세대 꼬리 key 는 Streamlit 몫(새 앱은 판이 닫힌 채 다시 섬) · 앞 판 메모: 부분 — 1/3 섬 · 없음: equipment_master_data_menu_v1__g0, equipment_master_data_menu_v1__g1",
    "sentence": "메뉴 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 는 같은 팝업을 열고 메뉴는 팝업 뒤에 남지 않는다 — 세대 꼬리 key 로 닫힌 채 다시 선다(여닫힘을 받으면 메뉴를 열 때마다 회차가 돈다). 닫힌 뒤 초점을 메뉴 단추로 돌리도록 불러오기 data 가 그 길을 말한다. 다른 길로 열면 그 표지가 걷힌다."
   },
   {
@@ -1931,11 +1931,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 장면(8차 t-tip — worklog react-trial/w8-t-tip/out/imp-t11b.json) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/imp-w.json — 갈래 판 imp-t11b 와 다름 0, 메뉴 길 Esc · 가림막 둘 모두 메뉴 단추로)",
+   "evidence": "브라우저 장면(8차 t-tip — worklog react-trial/w8-t-tip/out/imp-t11b.json) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/imp-w.json — 갈래 판 imp-t11b 와 다름 0, 메뉴 길 Esc · 가림막 둘 모두 메뉴 단추로) · 브라우저 두 앱(빈 합성 DB — 합성 표본의 시뮬레이션 DB 만, worklog react-trial/w9-p-aes/out/impf2.json, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene impfocus) · 8차 worklog react-trial/w8-integ8/out/imp-w.json",
    "id": "test_equipment_master_tab::test_the_loader_learns_each_close_of_the_import_dialog",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 메뉴 길 2/2 장면 통과: 「엑셀·CSV」 메뉴 → 「엑셀·CSV로 한꺼번에」 로 연 팝업을 Esc · 가림막 누름으로 닫으면 초점이 메뉴 단추로 돌아온다(고치기 전 판은 둘 다 BODY — imp-before.json). 첫 화면 단추 길(빈 설비 DB 첫 데이터 상자)은 합성 표본에 서지 않아 장면 없음 — 공용 팝업 거동(ui/modal.ts — 연 단추가 남아 있으면 그 단추로)만.",
+   "verdict": "통과",
+   "note": "9차 p-aes — 첫 화면 단추 길을 세움: 빈 합성 설비 DB(9차가 새 서버에서 빈 편집본 · 첫 데이터 상자를 지금처럼 세움)에서 첫 데이터 상자 「엑셀·CSV로 한꺼번에」 로 연 팝업을 Esc · 가림막 누름으로 닫으면 두 앱 모두 초점이 그 단추로 돌아옴(지금 앱은 grid 부품 그림자 안 단추). 메뉴 길은 8차 장면 그대로 · 앞 판 메모: 부분 — 메뉴 길 2/2 장면 통과: 「엑셀·CSV」 메뉴 → 「엑셀·CSV로 한꺼번에」 로 연 팝업을 Esc · 가림막 누름으로 닫으면 초점이 메뉴 단추로 돌아온다(고치기 전 판은 둘 다 BODY — imp-before.json). 첫 화면 단추 길(빈 설비 DB 첫 데이터 상자)은 합성 표본에 서지 않아 장면 없음 — 공용 팝업 거동(ui/modal.ts — 연 단추가 남아 있으면 그 단추로)만.",
    "sentence": "팝업이 닫힐 때마다(넣은 뒤·Esc·바깥 누름 — `_close_dialog`) 표 불러오기 data 의 `dialogClosed` 가 오른다 — 그 회차에 표가 초점을 여는 단추로 돌린다(그림자 DOM 안 단추라 Streamlit 이 돌려주지 못한다, 2026-10-26 E2E)."
   },
   {
@@ -1998,7 +1998,7 @@
    "id": "test_equipment_master_tab::test_undo_that_changes_the_downtime_table_keeps_its_unapplied_edits",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: 점검",
+   "note": "부분 — 1/2 섬 · 없음: 점검 · 9차 p-aes: 되살린 비가동 줄 · 적용 전 편집 두 앱 장면은 이 판에서 세우지 못함",
    "sentence": "「한 단계 되돌리기」 가 비가동 일정 표를 바꾸면(지운 새 호기의 비가동을 되살림) 그 표의 적용 전 편집이 말없이 사라졌다(X1 — 바탕부터, 편집표를 새로 세우며 버림). 적용 전 편집을 먼저 편집본에 넣고 되돌린다 — 되살린 줄과 고친 칸이 함께 남는다."
   },
   {
@@ -2106,7 +2106,7 @@
    "id": "test_equipment_master_tab_new_unit::test_an_assumption_tab_save_publishes_what_it_spreads_to_the_official",
    "confidence": "하",
    "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: EQ-09",
+   "note": "부분 — 1/2 섬 · 없음: EQ-09 · 9차 p-aes: 가정 설비 시나리오 탭 저장 → 공식 새 리비전 · vN 장면은 이 판에서 세우지 못함",
    "sentence": "가정 설비 시나리오 세션의 탭 저장 — 「새 호기」 칸에서 넣은 호기는 공식 설비 시나리오에 새 리비전을 만들고 체크 없이 공식 vN 을 내며 결과 알림이 그것을 적는다(저장소 기본값 그대로 — 검수표 11/02 equip-13)."
   },
   {
@@ -2259,7 +2259,7 @@
    "id": "test_equipment_master_tab_scenarios::test_a_tilde_scenario_name_keeps_its_tildes_in_every_markdown_spot_of_the_tab",
    "confidence": "중",
    "verdict": "부분",
-   "note": "4차 반박 고침 B1 — 탭 맨 위 설비 시나리오 알약이 없고 「저장 전 변경」 은 0건이면 서지 않음을 두 앱 머리 없는 Chrome 으로 확인(worklog w4-fx4/out/b1b2.json — 새 앱 머리 줄 「설비 마스터 · 기존 보유대수 · 비가동 일정」 만). 물결표 이름(E2E~가정~A) 장면은 합성 표본에 없어 서지 않음(새 서버 글은 맨 글이라 막기 글자 없음)",
+   "note": "4차 반박 고침 B1 — 탭 맨 위 설비 시나리오 알약이 없고 「저장 전 변경」 은 0건이면 서지 않음을 두 앱 머리 없는 Chrome 으로 확인(worklog w4-fx4/out/b1b2.json — 새 앱 머리 줄 「설비 마스터 · 기존 보유대수 · 비가동 일정」 만). 물결표 이름(E2E~가정~A) 장면은 합성 표본에 없어 서지 않음(새 서버 글은 맨 글이라 막기 글자 없음) · 9차 p-aes: 물결표 이름 시나리오 장면은 합성 표본에 없어 이 판에서 세우지 못함",
    "sentence": "설비 시나리오 이름 「E2E~가정~A」 — 낡은 세션 경고·비가동 「선택 행 삭제」 풍선·저장 이력 머리가 물결표를 `\\~` 로 막아 취소선(「E2E<del>가정</del>A」)이 되지 않는다. 탭 맨 위 설비 시나리오 알약은 사이드바 줄 · 머리 띠와 같은 값이라 두지 않는다(2026-11-09 상단 띠 재고)."
   },
   {
@@ -2480,11 +2480,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/empty0.json 지금 · 전, worklog react-trial/w9-p-aes/out/impf0.json · worklog react-trial/w9-p-aes/out/empty1.json 9차 뒤, 그림 scratchpad react-trial/w9-p-aes/scn-empty0/empty-{master,main}-cur.png · scratchpad react-trial/w9-p-aes/scn-impf0/empty-main-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene empty) · 서버 tests/test_web_equipment_first_data.py",
    "id": "test_equipment_pages::test_available_equipment_page_opens_with_empty_database",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "부분 — 5/7 섬 · 없음: sidebar_process_field, 설비 데이터 입력",
+   "verdict": "통과",
+   "note": "9차 p-aes 두 앱 장면(빈 합성 설비 DB) — 탭 셋 + Summary 안쪽 둘 같음, 설비 마스터 첫 데이터 상자(「저장된 설비 데이터가 없습니다」 · 「엑셀·CSV로 한꺼번에」 · 「+ 새 호기」) · 메뉴 「엑셀·CSV」, Main 머리 「설비 데이터 입력」 단추 + 건수 줄 셋, 사이드바 조회 조건 공용 공정 칸(sidebar_process_field — 「고를 공정 없음」) · 카드 칸은 공정구분 · 투자구분 · 공정대분류(공정소분류 상자 없음). 전: 새 앱 편집본 409 · 콘솔 오류 1 · 첫 데이터 상자 · 단추 · 공정 칸 없음. 지금 앱의 「샘플 데이터」 스위치 · 샘플 fleet 은 결정 R12(AE11)로 옮기지 않음 · 앞 판 메모: 부분 — 5/7 섬 · 없음: sidebar_process_field, 설비 데이터 입력",
    "sentence": "(available equipment page opens with empty database)"
   },
   {
@@ -2547,7 +2547,7 @@
    "id": "test_equipment_pages::test_the_master_tab_run_skips_the_summary_work",
    "confidence": "상",
    "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: spans",
+   "note": "부분 — 1/2 섬 · 없음: spans · 9차 p-aes: 새 앱은 설비 마스터를 보는 동안 Static 대비 일정 · Main 따로 창구를 부르지 않으나 세 탭 화면 값 묶음이 가용대수 주차 셈을 함께 지음(가정 AE15 — 화면 값 묶음 그대로) — 지금 앱(① 회차에 Summary 셈 없음)과 다름",
    "sentence": "Summary 의 안쪽 탭은 바깥 Summary 안에서 늘 부르므로 바깥이 숨어도 안쪽 고른 탭의 `open` 은 참이다 — 본문 갈래는 둘을 합친 판정(`NestedTab`)이라 ① 을 보는 회차에 Main 탐색·Static 대비 일정 구간 계산을 부르지 않는다(사양 R23)."
   },
   {
@@ -2561,11 +2561,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w7-aeq-rest/out/a4-broken.json · 좁은 창 어둠 worklog react-trial/w7-aeq-rest/out/a5-broken-nd.json · 전 worklog react-trial/w7-aeq-rest/out/base-broken.json 두 앱, 도구 worklog react-trial/w7-aeq-rest/tools/aeq7.py broken --lock-*) · 서버 시험 tests/test_web_available_equipment.py::test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_settings_box · test_an_unreadable_equipment_db_does_not_fail_the_master_draft_open · 7차 반박 D2 고침: 같은 회차의 Main 따로 창구 브라우저(새 앱 — 호기 현황을 본 뒤 설비 DB 를 쥐고 캐시 한도 15초 뒤 볼 내용을 바꿈, worklog react-trial/w7-fx7/out/d2-a.json · 고침 앞 worklog react-trial/w7-fx7/out/d2-base.json, 도구 worklog react-trial/w7-fx7/tools/d2main.py) · 서버 시험 test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_settings_box(Main 창구 볼 내용 넷 200 · 빈 덩이)",
+   "evidence": "브라우저(worklog react-trial/w7-aeq-rest/out/a4-broken.json · 좁은 창 어둠 worklog react-trial/w7-aeq-rest/out/a5-broken-nd.json · 전 worklog react-trial/w7-aeq-rest/out/base-broken.json 두 앱, 도구 worklog react-trial/w7-aeq-rest/tools/aeq7.py broken --lock-*) · 서버 시험 tests/test_web_available_equipment.py::test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_settings_box · test_an_unreadable_equipment_db_does_not_fail_the_master_draft_open · 7차 반박 D2 고침: 같은 회차의 Main 따로 창구 브라우저(새 앱 — 호기 현황을 본 뒤 설비 DB 를 쥐고 캐시 한도 15초 뒤 볼 내용을 바꿈, worklog react-trial/w7-fx7/out/d2-a.json · 고침 앞 worklog react-trial/w7-fx7/out/d2-base.json, 도구 worklog react-trial/w7-fx7/tools/d2main.py) · 서버 시험 test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_settings_box(Main 창구 볼 내용 넷 200 · 빈 덩이) · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/brk-gap.json 새 앱 · worklog react-trial/w9-p-aes/out/brk-gap-c.json 지금 앱 · worklog react-trial/w9-p-aes/out/brk-pref.json · worklog react-trial/w9-p-aes/out/brk-pref-c.json · 첫 탭 worklog react-trial/w9-p-aes/out/brk0.json, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene broken --remember …) · vitest unreadable.test",
    "id": "test_equipment_pages::test_the_settings_box_is_locked_in_place_when_the_equipment_db_cannot_open",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 기억한 탭 몫은 서버 시험뿐(7차 반박 D8). 7차 반박 D2: 기억한 탭이 Summary › Main(가용대수 밖 볼 내용)이면 같이 뜬 Main 창구 요청이 500 이었다 — 고침 뒤 200 · 빈 덩이(서버 시험), 같은 회차 Main 창구 브라우저 요청 200 · 콘솔 0(고침 앞 500 · 콘솔 1 · Traceback 2). 남은 몫은 기억한 탭(메모리 화면 값)을 든 채 설비 DB 를 쥔 회차에서 화면을 새로 받는 장면. 설비 DB 를 읽지 못한 회차(장면: 다른 프로세스가 설비 DB 를 쓰기로 쥔 채 화면을 엶)에 두 앱 모두 「데이터 Error · Alarm 확인 필요」 자리만 서고 탭을 세우지 않으며, 사이드바 「가용설비 설정」 상자는 잠긴 채 같은 자리에 풍선 「설비 DB 를 읽지 못해 열 수 없습니다 — Alarm 의 오류를 먼저 고칩니다.」, 알림 EQ-09 「가용설비 현황을 준비하지 못했습니다(설비 DB) — 개발자에게 알려 주세요」 하나 · 콘솔 오류 0(장면은 첫 탭 설비 마스터 — 기억한 탭이 「Static 대비 일정」 · Preference 인 회차의 같이 뜬 요청 200 은 서버 시험 근거). 전: 새 앱은 500 · 탭 줄 · 「불러오지 못했습니다」 · 풍선 없는 꺼진 상자. 시험의 「깨진 파일로 시작」 갈래는 새 서버가 시작 때 마이그레이션에서 멈춰 띄우지 않는다(결정 R11-L38 — 층이 다름)",
+   "verdict": "통과",
+   "note": "9차 p-aes — 남은 몫(기억한 탭)을 장면으로: 바깥 탭을 Summary › Static 대비 일정으로 둔 채 HOME 에 갔다가 다른 프로세스가 설비 DB 를 쓰기로 쥔 뒤 돌아오면(새 앱은 화면 값이 메모리에 남은 채 30초 신선도 뒤 다시 받음) 두 앱 모두 「데이터 Error」 마크 + 「Alarm 확인 필요」 자리만 · 탭 0 · 「가용설비 설정」 상자 잠김, 새 앱 콘솔 오류 0 · 4xx/5xx 0. 기억한 탭이 Preference 면 새 앱은 같은 자리 · 콘솔 0, 지금 앱은 그 회차가 캐시만 읽어 설비 DB 를 열지 않아 탭을 그대로 그림(읽지 못한 회차가 아님 — 캐시 덕). 마크 곁 둘째 칸은 9차부터 공용 꼴 · 앞 판 메모: 부분 — 기억한 탭 몫은 서버 시험뿐(7차 반박 D8). 7차 반박 D2: 기억한 탭이 Summary › Main(가용대수 밖 볼 내용)이면 같이 뜬 Main 창구 요청이 500 이었다 — 고침 뒤 200 · 빈 덩이(서버 시험), 같은 회차 Main 창구 브라우저 요청 200 · 콘솔 0(고침 앞 500 · 콘솔 1 · Traceback 2). 남은 몫은 기억한 탭(메모리 화면 값)을 든 채 설비 DB 를 쥔 회차에서 화면을 새로 받는 장면. 설비 DB 를 읽지 못한 회차(장면: 다른 프로세스가 설비 DB 를 쓰기로 쥔 채 화면을 엶)에 두 앱 모두 「데이터 Error · Alarm 확인 필요」 자리만 서고 탭을 세우지 않으며, 사이드바 「가용설비 설정」 상자는 잠긴 채 같은 자리에 풍선 「설비 DB 를 읽지 못해 열 수 없습니다 — Alarm 의 오류를 먼저 고칩니다.」, 알림 EQ-09 「가용설비 현황을 준비하지 못했습니다(설비 DB) — 개발자에게 알려 주세요」 하나 · 콘솔 오류 0(장면은 첫 탭 설비 마스터 — 기억한 탭이 「Static 대비 일정」 · Preference 인 회차의 같이 뜬 요청 200 은 서버 시험 근거). 전: 새 앱은 500 · 탭 줄 · 「불러오지 못했습니다」 · 풍선 없는 꺼진 상자. 시험의 「깨진 파일로 시작」 갈래는 새 서버가 시작 때 마이그레이션에서 멈춰 띄우지 않는다(결정 R11-L38 — 층이 다름)",
    "sentence": "설비 DB 를 읽지 못한 회차 — 페이지는 오류를 알리고 멈추고, 「가용설비 설정」 상자는 잠긴 채 같은 자리에 선다(팝업 본문의 저장소가 없다 — HOME 계산 멈춤의 「HOME 설정」 과 같은 꼴)."
   },
   {
@@ -3056,11 +3056,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "tests/test_web_equipment_scenario_tools.py(쌍 r1 → 배지 「최신 r2 있음」)",
+   "evidence": "tests/test_web_equipment_scenario_tools.py(쌍 r1 → 배지 「최신 r2 있음」) · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/latest9.json, 도구 worklog react-trial/w8-integ8/tools/fork7/aeq7.py --scene latest)",
    "id": "test_equipment_scenario_session::test_someone_elses_save_into_my_scenario_keeps_my_pin_and_marks_it_stale",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "3차 eq-scenario — 쌍을 든 탭만 고정 — 쌍을 싣지 않은 탭(새 세션 기본값)은 공식 발행을 따라간다",
+   "verdict": "통과",
+   "note": "9차 p-aes 두 앱 장면 다시 돎 — 탭 A 가 「운영 일정」 r3 을 든 채 남 B 가 같은 시나리오에 저장하면 A 는 고른 리비전 그대로(고정)이고 「「운영 일정」 최신 r4 있음 — 일정 칸 잠김 · …」(EQ-19) · 머리 「일정 잠김」 이 섬(두 앱 같음) · 앞 판 메모: 3차 eq-scenario — 쌍을 든 탭만 고정 — 쌍을 싣지 않은 탭(새 세션 기본값)은 공식 발행을 따라간다",
    "sentence": "남이 내 시나리오에 일정을 저장하면 세션은 고른 리비전 그대로다(고정) — 「최신 r2 있음」."
   },
   {
@@ -3177,7 +3177,7 @@
    "id": "test_equipment_side_panel::test_the_splitter_names_the_open_panel_and_unfolds_when_the_table_opens_one",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — 3/4 섬 · 없음: .st-key-page_tabs_strip",
+   "note": "부분 — 3/4 섬 · 없음: .st-key-page_tabs_strip · 9차 p-aes: 접힌 오른쪽 칸 · 설비명 누름으로 펴짐 두 앱 장면은 이 판에서 세우지 못함",
    "sentence": "칸막이 data — 떠 있는 단추에 쓸 지금 칸 이름, 한계(CSS 와 같은 수), 줄·오른쪽 칸 key, 화면 탭 줄 선택자. 표에서 설비명을 누르거나(`open`) 첫 화면 「+ 새 호기」(`new`)로 오른쪽 칸을 연 회차에만 `reveal` 이 오른다 — 접혀 있으면 편다(누른 것이 보이게). 다시 그리기·고르기 바꿈은 올리지 않는다."
   },
   {
@@ -3555,7 +3555,7 @@
    "id": "test_manual_downtime_static_gap::test_the_real_page_takes_the_saved_input_out_of_the_static_comparison",
    "confidence": "상",
    "verdict": "부분",
-   "note": "부분 — 저장한 입력 비가동이 시트에 닿음(설비 일정 기준 제목 「… · 입력 비가동 반영」) 통과. 빈 설비 DB 에 샘플 fleet · 샘플 기존보유를 보이는 몫은 옮기지 않음(가정 AE11 — R12 그대로)",
+   "note": "부분 — 저장한 입력 비가동이 시트에 닿음(설비 일정 기준 제목 「… · 입력 비가동 반영」) 통과. 빈 설비 DB 에 샘플 fleet · 샘플 기존보유를 보이는 몫은 옮기지 않음(가정 AE11 — R12 그대로) · 9차 p-aes: 샘플 fleet 몫은 결정 R12 (가)(AE11 — 가용설비 샘플 스위치 그대로)라 고치지 않음",
    "sentence": "실제 가용설비 현황 페이지 — 설비 DB 에 넣은 입력 비가동이 Static 대비 일정 시트에 닿는다 (페이지가 `load_manual_downtime` 으로 읽어 패널에 넘긴다). 빈 설비 DB 는 샘플 fleet·샘플 기존보유를 보인다(시뮬레이션 DB 가 없어 Static 은 「—」 — 설비 일정 기준 세 줄만 본다)."
   },
   {
@@ -3803,11 +3803,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저(worklog react-trial/w9-p-aes/out/pref1.json — typed_rows, 그림 scratchpad react-trial/w9-p-aes/scn-pref1/pref-typed-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene pref)",
    "id": "test_manual_downtime_tab::test_the_month_columns_are_numbers_with_two_decimals",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: %.2f",
+   "verdict": "통과",
+   "note": "9차 p-aes 장면 — 새 앱 Preference 표 AVI · 26.01 칸에 1.5 를 치면 「1.50」(소수 둘째 자리 — 지금 NumberColumn format \"%.2f\", 이 줄의 AppTest). 지금 앱 같은 칸 치기는 glide 캔버스라 도구가 값을 넣지 못함(시험 근거). 달 칸 머리 「26.01」 … 두 앱 같음 · 앞 판 메모: 부분 — 1/2 섬 · 없음: %.2f",
    "sentence": "(the month columns are numbers with two decimals)"
   },
   {
@@ -4146,7 +4146,7 @@
    "id": "test_sample_switch_default::test_the_operational_server_starts_with_the_sample_off",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — 새 앱은 늘 끈 모습이다: 설비 마스터가 빈 가용설비 현황은 「조회할 호기 없음」 이 선다(Static 대비 일정 본문 머리). 스위치 줄 · 처음 값 판정은 옮기지 않음(D7 · AE11 — R12)",
+   "note": "부분 — 새 앱은 늘 끈 모습이다: 설비 마스터가 빈 가용설비 현황은 「조회할 호기 없음」 이 선다(Static 대비 일정 본문 머리). 스위치 줄 · 처음 값 판정은 옮기지 않음(D7 · AE11 — R12) · 9차 p-aes: 결정 R12 (가)(AE11 · D7 — 샘플 스위치 · 처음 값 판정 옮기지 않음) 그대로 — 운영 서버(통합인증) 몫은 시험 빌드 밖",
    "sentence": "운영 서버(통합인증 켜짐)의 새 세션은 「샘플 데이터」 가 꺼진 채 선다 — 개발자가 처음 연 구현 중 화면의 사이드바 패널 줄은 끔이고 본문은 「… 연결 대기」 점선 자리다. 스위치를 그리기 전에 처음 값을 읽는 머리 띠 「합성 샘플」 표지와 탭 「구현중」 풍선 꼬리도 그 첫 회차부터 서지 않는다(UI-LAY-05). 설비 마스터가 빈 가용설비 현황의 본"
   },
   {
