@@ -254,6 +254,8 @@ def shell_status_view(request: Request) -> JSONResponse:
         "equipment_row": shell_status.equipment_row(equipment),
         "conditions": shell_status.conditions(source, selected),
         "credits": shell_status.credits(),
+        # 「정본 아님」 표지의 알림 코드(정본이 아닌 데이터로 뜬 서버만 — 아니면 None).
+        "canon": shell_status.canon_code(),
         "drafts": drafts,
         # 앱 정보 카드 셋째 줄(통합인증 켜짐 — 「이 등급으로 보기」 표지 · 끝내기 포함).
         "credits_sso": grade_preview.card_line(),

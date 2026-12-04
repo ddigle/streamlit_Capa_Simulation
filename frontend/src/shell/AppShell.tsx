@@ -187,6 +187,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const unread = useAlerts((state) => state.rows.filter((row) => !row.read).length)
   const badgeLevel = useAlerts((state) => unreadLevel(state.rows))
   const [alarmOpen, setAlarmOpen] = useState(false)
+  // 「정본 아님」 표지가 연 Alarm 판의 찾을 줄(코드 · 누른 차례 — 지금 openAlarmAt).
+  const [alarmFocus, setAlarmFocus] = useState<{ code: string; serial: number } | null>(null)
   const [guide, setGuide] = useState<string | null>(null)
   const [condition, setCondition] = useState<ConditionSlug | null>(null)
   const [cardSlot, setCardSlot] = useCardSlot()
@@ -473,6 +475,14 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                 />
               }
               changes={(changes?.items.length ?? 0) > 0}
+              canon={status.data?.canon ? { label: alarmTexts.canon ?? '', title: alarmTexts.canon_title ?? '' } : null}
+              onCanon={() => {
+                // 지금 openAlarmAt — 거르기 없이 판을 열고(열려 있으면 그대로) 그 코드의 가장 새 줄로 굴려 잠깐 빛낸다.
+                const code = status.data?.canon
+                if (!code) return
+                setAlarmFocus((held) => ({ code, serial: (held?.serial ?? 0) + 1 }))
+                setAlarmOpen(true)
+              }}
               theme={theme}
               // 가이드가 없는 화면(생산 진도 · 샘플 · 잠긴 Admin Area · 모듈)은 Guide 를 세우지 않는다(지금 page_guide).
               guide={decl?.has_guide ?? false}
@@ -529,6 +539,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             texts={alarmTexts}
             // 지금 보는 화면 주소(지금 alerts.note_page 의 href — HOME 은 빈 글).
             here={decl?.default ? '' : here}
+            focus={alarmFocus}
           />
           <AlertToasts levels={manifest.texts.levels} popups={manifest.popups} />
           <GuideDialog screen={guide} onClose={() => setGuide(null)} />

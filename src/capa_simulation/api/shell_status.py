@@ -247,6 +247,15 @@ def schema_ahead_note(database: str) -> dict[str, Any]:
     return dict(note)
 
 
+def canon_code() -> str | None:
+    """「정본 아님」 표지의 알림 코드 — 정본이 아닌 데이터로 뜬 서버(정본을 받지 않음 `SY-05` · 동기화
+    꺼짐 `SY-01`)면 그 코드, 아니면 None(지금 `object_sync_status.not_canonical_code` 그대로 — 프로세스에
+    한 번 정한 값이라 요청마다 같다). 머리 띠 툴바에 표지가 서고 누르면 Alarm 판이 그 코드 줄을 연다."""
+    from capa_simulation.components.object_sync_status import not_canonical_code
+
+    return not_canonical_code()
+
+
 def credits() -> list[str]:
     """앱 정보 카드 줄 — `app_credits.credit_lines`(통합인증 꺼짐이라 셋째 줄 없음)."""
     from capa_simulation.components.app_credits import credit_lines

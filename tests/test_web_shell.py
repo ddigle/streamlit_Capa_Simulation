@@ -243,3 +243,15 @@ def test_guide_opens_the_howto_board_of_the_page_guide(app: Any, tmp_path: Path)
         assert shell_manifest.howto_href("lob", static_dir=root) == (
             None if found is None else "/" + found.url
         )
+
+
+def test_the_canon_mark_code_is_the_current_not_canonical_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    """「정본 아님」 표지 코드(껍데기 상태 `canon`)는 지금 `object_sync_status.not_canonical_code` 그대로다 —
+    정본이 아닌 데이터로 뜬 서버면 그 알림 코드, 아니면 None."""
+    from capa_simulation.api import shell_status
+    from capa_simulation.components import object_sync_status
+
+    monkeypatch.setattr(object_sync_status, "not_canonical_code", lambda: "SY-01")
+    assert shell_status.canon_code() == "SY-01"
+    monkeypatch.setattr(object_sync_status, "not_canonical_code", lambda: None)
+    assert shell_status.canon_code() is None

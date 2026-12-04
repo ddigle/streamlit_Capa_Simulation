@@ -46,6 +46,8 @@ export type ShellStatus = ViewData & {
   drafts?: ShellDrafts
   /** 앱 정보 카드 셋째 줄 — 통합인증 켜짐에 신원이 있을 때만(「이름 · 부서 · 표지 · 로그아웃」, 「이 등급으로 보기」 동안 끝내기). */
   credits_sso?: CreditLine | null
+  /** 「정본 아님」 표지의 알림 코드(정본이 아닌 데이터로 뜬 서버만 — 지금 object_sync_status.not_canonical_code). */
+  canon?: string | null
 }
 
 export type CreditLine = {

@@ -793,6 +793,8 @@
    "cause_new": "조건이 처음 보임",
    "cause_change": "내용이 바뀜",
    "cause_event": "동작 결과",
+   "canon": "정본 아님",
+   "canon_title": "정본이 아닌 데이터 — 여기 저장은 다음 배포에 사라짐 · 누르면 Alarm",
    "changes": "이 세션의 변경",
    "changes_word": "변경",
    "changes_title": "이 세션에서 바꾸고 아직 저장 · 적용하지 않은 것과 가정",

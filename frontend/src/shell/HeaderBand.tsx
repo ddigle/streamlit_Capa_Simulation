@@ -9,6 +9,10 @@ import { SHELL_TEXT } from '../text/shell.ts'
 import { Icon } from '../ui/Icon.tsx'
 import type { HeaderLines } from './headerLines.ts'
 
+/** 「정본 아님」 표지 아이콘 — 머티리얼 cloud_off(24 단위, 지금 알림 칸 CLOUD_OFF_PATH). */
+const CLOUD_OFF_PATH =
+  'M19.8 22.6 17.15 20H6.5q-2.3 0-3.9-1.6T1 14.5q0-1.925 1.188-3.425T5.25 9.15q.075-.2.15-.388t.15-.412L1.4 4.2l1.4-1.4 18.4 18.4zM6.5 18h8.65L7.1 9.95q-.05.275-.075.525T7 11h-.5q-1.45 0-2.475 1.025T3 14.5t1.025 2.475T6.5 18m15.1.75-1.45-1.4q.425-.35.638-.812T21 15.5q0-1.05-.725-1.775T18.5 13H17v-2q0-2.075-1.463-3.537T12 6q-.675 0-1.3.163t-1.2.512L8.05 5.225q.875-.6 1.863-.912T12 4q2.925 0 4.963 2.038T19 11q1.725.2 2.863 1.488T23 15.5q0 .975-.375 1.813T21.6 18.75M14.875 12.05'
+
 export function HeaderBand(props: {
   lines: HeaderLines | undefined
   /** 안 읽은 수와 그 가운데 가장 무거운 단계(배지 색 — 지금 badgeOf · data-level). */
@@ -16,6 +20,9 @@ export function HeaderBand(props: {
   /** 공용 공정 칩(맨 왼쪽) · 변경 칩(Guide 왼쪽). */
   processChip?: ReactNode
   changesChip?: ReactNode
+  /** 「정본 아님」 표지(정본이 아닌 데이터로 뜬 서버만 — 글 · 풍선은 지금 알림 칸 글). 누르면 Alarm 판이 그 코드 줄을 연다. */
+  canon?: { label: string; title: string } | null
+  onCanon?: () => void
   /** 바꾼 것이 있나 — 좁은 창(칩이 숨는 폭)에서 Alarm 단추에 주황 점(지금 :host([data-changes]) .dot). */
   changes?: boolean
   theme: Theme
@@ -47,6 +54,23 @@ export function HeaderBand(props: {
       </div>
       <div className="capa-toolbar" role="toolbar">
         {props.processChip}
+        {props.canon ? (
+          // 지금 툴바 차례 — 공정 칩 · (합성 샘플 표지) · 「정본 아님」 · 변경 칩(theme_toggle.TOOLBAR_BUTTON_ORDER).
+          <button
+            type="button"
+            className="capa-canon-mark"
+            data-key="alert_center_canon"
+            title={props.canon.title}
+            aria-label={props.canon.title}
+            aria-haspopup="dialog"
+            onClick={props.onCanon}
+          >
+            <svg className="capa-canon-cloud" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d={CLOUD_OFF_PATH} />
+            </svg>
+            <span className="capa-canon-word">{props.canon.label}</span>
+          </button>
+        ) : null}
         {props.changesChip}
         {props.guide ? (
           <button

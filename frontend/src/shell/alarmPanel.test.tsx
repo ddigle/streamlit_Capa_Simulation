@@ -1,6 +1,6 @@
 // Purpose: Alarm 판 — 지금 alert_center 판의 단계 · 화면 거르기 · 닫힌 것 숨김 · 모두 읽음과 읽음 규칙(보인 줄만 · 거르기만 바꾸면 그대로)을 맞춘다(T8).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AlertNote } from '../api/types.ts'
 import { alertsStore, alarmPages, visibleRows, NO_FILTER, type AlarmRow } from '../state/alerts.ts'
 import { AlarmPanel } from './AlertCenter.tsx'
@@ -426,5 +426,81 @@ describe('안 읽음 띠 — 지금 alert_center .item.unread(판을 그린 때 
     expect(banded()).toEqual(['DEMO-06'])
     fireEvent.click(view.getByText('모두 읽음'))
     expect(banded()).toEqual([])
+  })
+})
+
+describe('「정본 아님」 표지 — 지금 openAlarmAt', () => {
+  it('누른 차례가 오면 거르기를 풀고 그 코드의 가장 새 줄로 굴려 1.6초 빛낸다', () => {
+    vi.useFakeTimers()
+    try {
+      act(() => {
+        const ingest = alertsStore.getState().ingest
+        ingest([{ ...state('SY-01', ''), level: 'action', fp: 'a' }], { title: '', href: '' }, 1_000_000)
+        ingest([{ ...state('SY-01', ''), level: 'action', fp: 'b' }], { title: '', href: '' }, 1_060_000)
+        ingest([event('DEMO-04', 'error', 'HOME')], { title: '', href: '' }, 1_120_000)
+      })
+      const scrolled: string[] = []
+      const original = HTMLElement.prototype.scrollIntoView
+      HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+        scrolled.push(this.getAttribute('data-code') ?? '')
+      }
+      try {
+        const view = render(<AlarmPanel open onClose={() => {}} onGo={() => {}} levels={LEVELS} texts={TEXTS} />)
+        fireEvent.click(view.getByText('오류', { selector: '.capa-alarm-seg button' }))
+        expect(codes(view.container)).toEqual(['DEMO-04'])
+        view.rerender(<AlarmPanel open onClose={() => {}} onGo={() => {}} levels={LEVELS} texts={TEXTS} focus={{ code: 'SY-01', serial: 1 }} />)
+        expect(codes(view.container)).toEqual(['DEMO-04', 'SY-01', 'SY-01'])
+        const flashed = [...view.container.querySelectorAll('.capa-alarm-row.is-flash')]
+        expect(flashed).toHaveLength(1)
+        expect(flashed[0]).toBe(view.container.querySelectorAll('.capa-alarm-row[data-code="SY-01"]')[0])
+        expect(scrolled).toEqual(['SY-01'])
+        act(() => vi.advanceTimersByTime(1600))
+        expect(view.container.querySelectorAll('.capa-alarm-row.is-flash')).toHaveLength(0)
+      } finally {
+        HTMLElement.prototype.scrollIntoView = original
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('표지는 공정 칩 다음 · 변경 칩 앞 툴바 자리, 오류 색 네모 · 구름 끊김 아이콘 · 글 「정본 아님」 · 풍선 · 이름, 누르면 openAlarmAt', async () => {
+    const { HeaderBand } = await import('./HeaderBand.tsx')
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+    const client = new QueryClient()
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    const pressed: string[] = []
+    const view = render(
+      <HeaderBand
+        lines={undefined}
+        alarm={{ label: 'Alarm', aria: 'Alarm', unread: 0 }}
+        processChip={<span className="w9-process" />}
+        changesChip={<span className="w9-changes" />}
+        canon={{ label: '정본 아님', title: '정본이 아닌 데이터 — 여기 저장은 다음 배포에 사라짐 · 누르면 Alarm' }}
+        onCanon={() => pressed.push('canon')}
+        theme="light"
+        guide
+        onGuide={() => {}}
+        onAlarm={() => {}}
+        onTheme={() => {}}
+        onSidebar={() => {}}
+      />,
+      { wrapper },
+    )
+    const bar = view.container.querySelector('[role=toolbar]') as HTMLElement
+    expect([...bar.children].map((node) => node.className.split(' ')[0])).toEqual(['w9-process', 'capa-canon-mark', 'w9-changes', 'capa-button', 'capa-button', 'capa-button', 'capa-button'])
+    const mark = bar.querySelector('.capa-canon-mark') as HTMLElement
+    expect([mark.textContent, mark.getAttribute('title'), mark.getAttribute('aria-label'), mark.getAttribute('aria-haspopup')]).toEqual([
+      '정본 아님',
+      '정본이 아닌 데이터 — 여기 저장은 다음 배포에 사라짐 · 누르면 Alarm',
+      '정본이 아닌 데이터 — 여기 저장은 다음 배포에 사라짐 · 누르면 Alarm',
+      'dialog',
+    ])
+    fireEvent.click(mark)
+    expect(pressed).toEqual(['canon'])
+    view.rerender(
+      <HeaderBand lines={undefined} alarm={{ label: 'Alarm', aria: 'Alarm', unread: 0 }} canon={null} theme="light" guide onGuide={() => {}} onAlarm={() => {}} onTheme={() => {}} onSidebar={() => {}} />,
+    )
+    expect(view.container.querySelector('.capa-canon-mark')).toBeNull()
   })
 })

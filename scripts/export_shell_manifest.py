@@ -100,6 +100,9 @@ ALARM_TEXT_KEYS = (
     "cause_new",
     "cause_change",
     "cause_event",
+    # 「정본 아님」 표지(누르면 Alarm 판이 그 코드 줄).
+    "canon",
+    "canon_title",
     # 머리 변경 칩 · 판(`change_summary`) · 공용 공정 칩 · 판(`process_field`).
     "changes",
     "changes_word",

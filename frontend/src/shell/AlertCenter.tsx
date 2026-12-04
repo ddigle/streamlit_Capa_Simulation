@@ -70,6 +70,9 @@ function stamp(at: number): string {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${seconds(at)}`
 }
 
+/** 「정본 아님」 표지가 연 줄이 빛나는 시간(지금 openAlarmAt 1600). */
+const FLASH_MS = 1600
+
 /** 「복사했습니다」 가 서 있는 시간(지금 COPIED_MS). */
 const COPIED_MS = 1800
 
@@ -549,6 +552,8 @@ export function AlarmPanel(props: {
   texts: Record<string, string>
   /** 지금 보는 화면 주소(지금 data `here` — HOME 은 빈 글) — 그 화면을 가리키는 줄은 탭이 있을 때만 「그 화면으로」. */
   here?: string
+  /** 찾을 줄(「정본 아님」 표지 — 지금 openAlarmAt): 차례가 바뀌면 거르기를 풀고 그 코드의 가장 새 줄로 굴려 1.6초 빛낸다. */
+  focus?: { code: string; serial: number } | null
 }) {
   const rows = useAlerts((state) => state.rows)
   const rev = useAlerts((state) => state.rev)
@@ -590,6 +595,23 @@ export function AlarmPanel(props: {
     if (readKey) alertsStore.getState().markRead(shownRef.current.map((row) => row.id))
   }, [readKey])
   const panel = useRef<HTMLDialogElement>(null)
+  // 「정본 아님」 표지가 연 판 — 거르기를 풀고(그린 뒤) 그 코드의 가장 새 줄로 굴려 빛낸다(지금 openAlarmAt · .item.flash).
+  const focusSerial = props.focus?.serial ?? 0
+  const [focusing, setFocusing] = useState<{ code: string; serial: number } | null>(null)
+  const [focusSeen, setFocusSeen] = useState(0)
+  if (props.open && props.focus && focusSerial !== focusSeen) {
+    setFocusSeen(focusSerial)
+    setFilter(NO_FILTER)
+    setFocusing(props.focus)
+  }
+  useEffect(() => {
+    if (!focusing) return
+    const item = panel.current?.querySelector<HTMLElement>(`.capa-alarm-row[data-code="${CSS.escape(focusing.code)}"]`)
+    if (!item) return
+    item.scrollIntoView?.({ block: 'nearest' })
+    item.classList.add('is-flash')
+    window.setTimeout(() => item.classList.remove('is-flash'), FLASH_MS)
+  }, [focusing])
   const closeRef = useRef(props.onClose)
   useEffect(() => {
     closeRef.current = props.onClose
