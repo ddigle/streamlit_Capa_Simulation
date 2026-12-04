@@ -6,7 +6,7 @@
 // 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6).
 // 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { ApiError, getJson } from '../api/client.ts'
 import type { TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
@@ -150,6 +150,13 @@ export function DataTable(props: {
   const pickToggle = useRef<HTMLButtonElement>(null)
   const closePick = useMemo(() => () => setPicking(false), [])
   usePopoverDismiss(picking, closePick, pickBox, pickToggle)
+  // 판 안 · 칸 단추의 Esc 는 판만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다(찾기 칸 Esc 와 같은 길).
+  const pickEscape = (event: ReactKeyboardEvent) => {
+    if (event.key !== 'Escape' || !picking) return
+    event.preventDefault()
+    setPicking(false)
+    pickToggle.current?.focus()
+  }
   const [searching, setSearching] = useState(query !== '')
   const scroller = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
@@ -277,7 +284,7 @@ export function DataTable(props: {
 
   const body = (
     <div className="capa-table" data-key={`${screen}_${name}`} data-testid={`table-${name}`} data-full={full || undefined}>
-      <div className="capa-table-tools" data-open={searching || full || undefined}>
+      <div className="capa-table-tools" data-open={searching || full || picking || undefined}>
         {searching ? (
           <input
             className="capa-table-search"
@@ -333,6 +340,7 @@ export function DataTable(props: {
               aria-expanded={picking}
               data-key={`${screen}_${name}_columns`}
               onClick={() => setPicking((on) => !on)}
+              onKeyDown={pickEscape}
             >
               <Icon name="visibility" />
             </button>
@@ -346,6 +354,7 @@ export function DataTable(props: {
                       if (box) box.indeterminate = off.size > 0 && off.size < table.columns.length
                     }}
                     onChange={(event) => setHiddenNames(event.target.checked ? [] : table.columns.map((column) => column.name))}
+                    onKeyDown={pickEscape}
                   />
                   <span>{ALL_COLUMNS_LABEL}</span>
                 </label>
@@ -358,6 +367,7 @@ export function DataTable(props: {
                       onChange={(event) =>
                         setHiddenNames(event.target.checked ? hiddenNames.filter((item) => item !== column.name) : [...hiddenNames, column.name])
                       }
+                      onKeyDown={pickEscape}
                     />
                     <span>{column.label}</span>
                   </label>

@@ -85,6 +85,8 @@ describe('읽기 표 도구 막대', () => {
   it('칸 보이기 · 숨기기 — 「모두 고르기」 · 칸마다 체크, 끈 칸은 표 · 찾기에서 빠지고 내려받기에 hide 로 실린다(지금 Show/hide columns)', async () => {
     const view = render(<DataTable screen="s" name="pick" table={TABLE} csv={CSV} />)
     fireEvent.click(view.getByLabelText('칸 보이기 · 숨기기'))
+    // 판이 열린 동안 막대는 마우스가 떠나도 선다(찾기 · 전체 화면처럼).
+    expect(view.container.querySelector('.capa-table-tools')?.hasAttribute('data-open')).toBe(true)
     const menu = view.container.querySelector('.capa-table-pick-menu') as HTMLElement
     expect([...menu.querySelectorAll('label')].map((row) => row.textContent)).toEqual(['모두 고르기', '이름', '수'])
     fireEvent.click(view.getByRole('checkbox', { name: '수', hidden: true }))
@@ -92,6 +94,13 @@ describe('읽기 표 도구 막대', () => {
     expect((view.getByRole('checkbox', { name: '모두 고르기', hidden: true }) as HTMLInputElement).indeterminate).toBe(true)
     fireEvent.mouseDown(document.body)
     expect(view.container.querySelector('.capa-table-pick-menu')).toBeNull()
+    // 판 안 Esc 는 판만 닫고 기본 동작을 막는다(전체 화면 cancel 로 번지지 않게) — 초점은 칸 단추로.
+    fireEvent.click(view.getByLabelText('칸 보이기 · 숨기기'))
+    const box = view.getByRole('checkbox', { name: '이름', hidden: true })
+    box.focus()
+    expect(fireEvent.keyDown(box, { key: 'Escape' })).toBe(false)
+    expect(view.container.querySelector('.capa-table-pick-menu')).toBeNull()
+    expect(document.activeElement).toBe(view.getByLabelText('칸 보이기 · 숨기기'))
     fireEvent.click(view.getByLabelText('CSV 내려받기'))
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
     const url = new URL(vi.mocked(fetch).mock.calls[0]?.[0] as string, 'http://capa.test')
