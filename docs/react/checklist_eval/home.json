@@ -2709,11 +2709,11 @@
   },
   {
    "owner": "home",
-   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0) · 부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
+   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0) · 부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 8차 반박 고침 B1 두 앱 장면(worklog react-trial/w8-fx8/out/p2.json — 견본 모듈 demo_ok · demo_keys 탭: 이름 「데모 화면」 · 「키 데모」 · 아이콘 extension · 곁 「구현중」 표지 · 풍선 「… (구현중)」 두 앱 같음. 고침 앞 새 앱은 「데모 화면 (구현중)」 + 표지 두 번 · 아이콘 없음 — w8-v-browser8 c21-new.png)",
    "id": "test_page_tabs::test_a_module_page_becomes_a_tab_without_server_paths",
    "confidence": "상",
    "verdict": "통과",
-   "note": "모듈 주소(mod-…)도 탭 열쇠 — 서버 경로 없이 탭이 선다",
+   "note": "모듈 주소(mod-…)도 탭 열쇠 — 서버 경로 없이 탭이 선다 — 탭 이름은 「 (구현중)」 을 뗀 탭 이름 · 아이콘은 선언 아이콘(지금 tab_label · tab_icon, 8차 반박 B1)",
    "sentence": "(a module page becomes a tab without server paths)",
    "by": "r3/shell(3차 바깥 틀)"
   },
