@@ -32,8 +32,6 @@ export const TEXT = {
   card: '설비 조회 조건',
   period: '조회일',
   asOf: '기준일',
-  process: '공정소분류',
-  processPlaceholder: '전체 공정 · 검색 가능',
   all: '전체',
   settings: '가용설비 설정',
   cutoffSave: 'Cut-off 저장',

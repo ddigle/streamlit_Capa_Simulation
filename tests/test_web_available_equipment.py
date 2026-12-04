@@ -13,6 +13,7 @@ import json
 from datetime import date
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import pandas as pd
 import pytest
@@ -159,11 +160,46 @@ def test_the_weekly_trend_has_its_heading_value_long_data_and_a_stacked_bar(app:
 
 def test_a_filter_narrows_the_weekly_count(app: Any) -> None:
     whole = _blocks(app)["available_equipment_status@Summary/weekly.table"]["rows"]
-    card = _blocks(app)["available_equipment_status@Summary/card"]
-    first = card["processes"][0]["value"]
-    narrowed = _blocks(app, f"?processes={json.dumps([first])}")
+    row = _blocks(app)["available_equipment_status@Summary/process"]
+    first = row["options"][0]
+    narrowed = _blocks(app, "?" + urlencode({"processes": json.dumps([first])}))
     rows = narrowed["available_equipment_status@Summary/weekly.table"]["rows"]
     assert sum(row[3]["value"] for row in rows) < sum(row[3]["value"] for row in whole)
+
+
+def test_the_process_is_the_shared_condition_field(app: Any) -> None:
+    # Main 의 공정소분류는 조회 조건 패널의 공용 공정 칸이다(지금 equipment_explorer shared_screen
+    # 「가용설비」 — render_process_filter): 카드 안 상자가 없고, 걸린 조건 줄에 공정을 적지 않으며,
+    # 공용 값 가운데 이 화면 선택지에 없는 것은 걸지 않는다(shared_process.applied).
+    from capa_simulation.components.process_field import filter_value
+
+    blocks = _blocks(app)
+    assert "processes" not in blocks["available_equipment_status@Summary/card"]
+    row = blocks["available_equipment_status@Summary/process"]
+    assert row["slug"] == "process" and row["name"] == "공정" and row["screen"] == "가용설비"
+    options = row["options"]
+    assert row["value"] == filter_value([], options, str) == f"전체 {len(options)}공정"
+    assert row["accent"] is False and row["selected"] == [] and row["icon"] == "filter_alt"
+    whole = blocks["available_equipment_status@Summary/weekly.table"]["rows"]
+    # 이 화면에 없는 공정만 든 공용 값 — 전체 그대로 · 「없는 공정」 아이콘.
+    gone = _blocks(app, "?" + urlencode({"processes": json.dumps(["없는 공정"])}))
+    assert gone["available_equipment_status@Summary/weekly.table"]["rows"] == whole
+    assert gone["available_equipment_status@Summary/process"]["icon"] == "filter_alt_off"
+    assert gone["available_equipment_status@Summary/process"]["missing"] == ["없는 공정"]
+    # 둘이 걸리면 「<첫 공정> 외 1개」 · 강조 · 풍선 전체 목록, 다른 화면이 보낸 값이면 「HOME 에서」.
+    picked = [options[1], options[0], "없는 공정"]
+    two = _blocks(app, "?" + urlencode({"processes": json.dumps(picked), "porigin": "HOME"}))
+    shown = two["available_equipment_status@Summary/process"]
+    assert shown["selected"] == [options[0], options[1]]
+    assert shown["value"] == f"{shown['texts'][0]} 외 1개"
+    assert shown["accent"] is True and shown["status"] == {"text": "HOME 에서"}
+    assert shown["help"] == f"{shown['texts'][0]} · {shown['texts'][1]}"
+    assert not any(
+        item.startswith("공정소분류") for item in two["available_equipment_status@Summary/filters"]["items"]
+    )
+    # 제 화면이 보낸 값이면 출처 표지 없음.
+    mine = _blocks(app, "?" + urlencode({"processes": json.dumps(picked), "porigin": "가용설비"}))
+    assert mine["available_equipment_status@Summary/process"]["status"] is None
 
 
 def test_the_period_field_carries_the_range_panel_limits(app: Any) -> None:

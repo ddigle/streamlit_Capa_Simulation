@@ -8,12 +8,15 @@ import { Activity, useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import type { Source } from '../../api/queries.ts'
-import type { AlertNote } from '../../api/types.ts'
+import type { AlertNote, ConditionRow } from '../../api/types.ts'
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
+import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import '../calculation_result/calc.css'
+import { ProcessPicker, type PickerTexts } from '../calculation_result/ProcessPicker.tsx'
 import {
   block,
   GAP_EMPTY,
@@ -62,20 +65,27 @@ export default function AvailableEquipmentStatus() {
     appStore.getState().noteCommonRows(SCREEN, { scenario: gap, period: gap || preference })
   }, [gap, preference])
   const [explore, setExplore] = useScreenValue<ExploreQuery>(SCREEN, 'explore', EMPTY_EXPLORE)
+  // Main 의 공정소분류는 조회 조건 패널의 공용 공정 값이다(지금 shared_screen 「가용설비」 — 2026-11-08 사용자 답 P1). 서버가
+  // 그 값 가운데 이 화면 선택지에 있는 것만 건다(shared_process.applied). 출처 이름은 줄 표지(「HOME 에서」) 몫.
+  const shared = useSharedProcess((state) => state.values)
+  const sharedOrigin = useSharedProcess((state) => state.origin)
+  const asked = useMemo<ExploreQuery>(() => ({ ...explore, processes: shared, origin: sharedOrigin }), [explore, shared, sharedOrigin])
+  const [picking, setPicking] = useState(false)
   const [seen, setSeen] = useState<ReadonlySet<TabId>>(() => new Set([tab]))
   const [dialog, setDialog] = useState(false)
   const [dirty, setDirty] = useState<Record<TabId, boolean>>({ master: false, summary: false, preference: false })
-  const view = useEquipmentView(source, explore, theme, resolved)
+  const view = useEquipmentView(source, asked, theme, resolved)
   const data = view.data
   // 「Static 대비 일정」 은 따로 부른다 — 이 탭만 시뮬레이션 DB(Static · 소요대수)를 읽고 그 실패도 이 탭 안에서만 알린다.
   const [gapPicks, setGapPicks] = useScreenValue<GapPicks>(SCREEN, 'gap', GAP_EMPTY)
-  const gapQuery = gapSearch(source, explore, gapPicks, theme)
+  const gapQuery = gapSearch(source, asked, gapPicks, theme)
   const gapView = useGapView(gapQuery, resolved && gap)
   // Main 의 가용대수 밖 볼 내용 넷(호기 현황 · 비가동 호기 · Qual 일정 · 단계 전환)은 따로 부른다 — Main 이 보이고 그 볼 내용을
   // 고른 동안만(지금 앱도 숨은 Main 은 셈하지 않는다).
   const mainAsk = useMainAsk(explore)
-  const mainOn = tab === 'summary' && summaryTab === 'main' && mainAsk !== null
-  const mainView = useMainView(source, explore, mainAsk, theme, resolved && mainOn)
+  const mainVisible = tab === 'summary' && summaryTab === 'main'
+  const mainOn = mainVisible && mainAsk !== null
+  const mainView = useMainView(source, asked, mainAsk, theme, resolved && mainOn)
 
   // 한 번 연 탭은 살려 둔다 — 고를 때 「본 탭」 에 더한다.
   const setTab = useCallback(
@@ -94,6 +104,40 @@ export default function AvailableEquipmentStatus() {
       : (main ?? block<{ items: AlertNote[] }>(data, ALERT_BLOCK[tab])?.items ?? [])
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
   }, [data, gapView.data, mainView.data, mainOn, tab, gap])
+
+  // 조회 조건 패널의 공용 공정 줄 — Summary › Main 을 볼 때만 선다(지금 render_process_filter 가 Main 탭 안에서만 돈다). 그 밖
+  // 탭은 껍데기 상태 줄(화면 표 선언 · 탭마다 공통 줄)로 돌아간다. 바깥 틀 표지(머리 공정 칩 · 탭 깔때기)가 읽는 선택지도 적는다.
+  const processRow = block<ConditionRow & { screen: string; options: string[]; texts: string[]; selected: string[] }>(
+    data,
+    `${SCREEN}@Summary/process`,
+  )
+  const picker = block<PickerTexts>(data, `${SCREEN}@Summary/picker`)
+  const appRevision = revision
+  const appPeriod = period
+  useEffect(() => {
+    if (!mainVisible || !processRow) {
+      appStore.getState().forgetConditions(SCREEN)
+      return
+    }
+    const items = [processRow.name, ...(processRow.status ? [processRow.status.text] : []), processRow.value]
+    appStore.getState().noteConditions(SCREEN, { items, rows: [processRow], selected: appPeriod ? [appPeriod[0], appPeriod[1]] : [0, 0] })
+    if (processRow.options.length) sharedProcessStore.getState().noteDrawn(processRow.screen, 'multi', processRow.options)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- 알린 줄은 그때 리비전 · 조회기간과 함께 든다(바뀌면 다시 알림).
+  }, [mainVisible, processRow, appRevision, appPeriod])
+  useEffect(() => () => appStore.getState().forgetConditions(SCREEN), [])
+  // 조회 조건 패널의 「공정」 칸(껍데기가 그린 단추)을 누르면 이 화면이 판을 띄운다 — Main 을 볼 때만(숨은 화면은 <Activity> 가
+  // effect 를 걷는다).
+  useEffect(() => {
+    if (!mainVisible) return
+    const onClick = (event: MouseEvent) => {
+      const target = (event.target as Element | null)?.closest?.('[data-key="sidebar_process_field"]')
+      if (!target) return
+      event.preventDefault()
+      setPicking(true)
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [mainVisible])
 
   const markDirty = useCallback(
     (which: TabId) => (value: boolean) => setDirty((current) => (current[which] === value ? current : { ...current, [which]: value })),
@@ -133,6 +177,25 @@ export default function AvailableEquipmentStatus() {
       {tab === 'summary' && summaryTab === 'main' ? <SummaryConditions data={data} explore={explore} setExplore={setExplore} /> : null}
       {gap ? <GapConditions data={gapView.data} explore={explore} setExplore={setExplore} picks={gapPicks} setPicks={setGapPicks} /> : null}
       <CutoffDialog open={dialog} onClose={() => setDialog(false)} />
+      {picking && mainVisible && picker && processRow && !processRow.disabled ? (
+        <ProcessPicker
+          texts={picker}
+          options={processRow.options}
+          labels={processRow.texts}
+          selected={processRow.selected}
+          onApply={(chosen) =>
+            sharedProcessStore
+              .getState()
+              .applyFromScreen(
+                chosen,
+                processRow.options,
+                processRow.screen,
+                Object.fromEntries(processRow.options.map((option, index) => [option, processRow.texts[index] ?? option])),
+              )
+          }
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
       {failed ? (
         <div className="capa-data-error" role="alert">
           {(failed instanceof ApiError ? failed.detail : null) ?? TEXT.failed}

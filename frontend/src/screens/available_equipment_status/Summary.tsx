@@ -1,5 +1,6 @@
 // Purpose: Summary › Main — 지금 equipment_explorer 의 머리 줄(볼 내용 · 보기 · 표현 + 줄 끝 풍선)과 결과 상자 하나.
-// 조건(조회일 · 기준일 · 공정소분류 · 공정구분 · 투자구분 · 공정대분류 · 단계 전환 거름)은 사이드바 「설비 조회 조건」 카드다. 값 · 글 · 그림은
+// 조건(조회일 · 기준일 · 공정구분 · 투자구분 · 공정대분류 · 단계 전환 거름)은 사이드바 「설비 조회 조건」 카드, 공정소분류는 조회 조건 패널의
+// 공용 공정 칸이다(지금 shared_screen 「가용설비」 — 화면 index 가 그 줄 · 판을 단다). 값 · 글 · 그림은
 // 모두 서버 덩이(결정 4)이고 고른 값은 화면 값 칸(탭을 다녀와도 남음)에 둔다. 가용대수(주차별 추이 · 공정별 내역)는 화면 값 묶음 덩이,
 // 그 밖 볼 내용 넷(호기 현황 · 비가동 호기 · Qual 일정 · 단계 전환)은 Main 따로 창구 덩이(MainUnits · SummaryMore)다. 그림은 지금 앱
 // Altair 그림 그대로(서버가 Vega-Lite 명세를 짓고 VegaFigure 가 vega-embed 로 그림 — 끝 검토 R7 (가)). 카드 칸은 고른 볼 내용 · 보기가
@@ -13,7 +14,7 @@ import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { block, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
-import { HeadingValue, MultiSelect, Segmented, Select, headingParts, type Choice } from './controls.tsx'
+import { HeadingValue, MultiSelect, Segmented, Select, headingParts } from './controls.tsx'
 import { EXPRESSION_VIEWS, MainResult, mainUses, QUESTION_VIEWS, useQuestionView } from './MainUnits.tsx'
 import { AsOfField, PeriodField, TRANSITION, TransitionFields } from './SummaryMore.tsx'
 import { CARD_ICON, TEXT } from './text.ts'
@@ -22,7 +23,6 @@ const S = `${SCREEN}@Summary`
 const FILTERS = ['공정구분', '투자구분', '공정대분류'] as const
 
 type Card = {
-  processes: Choice[]
   filters: { column: string; options: string[]; picked: string[] }[]
   period: [string, string]
   default_period: [string, string]
@@ -48,14 +48,6 @@ export function SummaryConditions(props: { data: ViewData | undefined } & Explor
   return (
     <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon={CARD_ICON}>
       <div className="eq-card-fields">
-        <MultiSelect
-          label={TEXT.process}
-          options={card.processes}
-          value={explore.processes}
-          placeholder={TEXT.processPlaceholder}
-          onChange={(value) => setExplore({ ...explore, processes: value })}
-          testId="equipment_dashboard_small_processes"
-        />
         {uses.period ? (
           <PeriodField
             card={card}

@@ -554,6 +554,81 @@ def default_period(today: date) -> tuple[date, date]:
     return date(today.year, today.month, 1), today + timedelta(weeks=12)
 
 
+# 공용 공정 칸의 출처 이름(지금 app_pages/available_equipment_status.SHARED_PROCESS_SCREEN —
+# shared_process.FOLLOWERS 「가용설비」).
+SHARED_PROCESS_SCREEN: Final = "가용설비"
+
+
+def shared_processes(
+    shared: Sequence[str], equipment: pd.DataFrame, baseline: pd.DataFrame, labels: Any
+) -> tuple[list[str], list[str], Callable[[object], str]]:
+    """Main 의 공정소분류는 조회 조건 패널의 공용 공정 칸이다(지금 `equipment_explorer` 의
+    `shared_screen` 갈래 — 2026-11-08 사용자 답 P1). 선택지는 설비 마스터 공정소분류 ∪ 기존보유
+    공정을 보이는 글자 차례로, 걸리는 공정은 공용 값 가운데 그 선택지에 있는 것(선택지 차례 —
+    `shared_process.applied`)이다. 돌려주는 값: (선택지 · 걸린 공정 · 보이는 글자 함수)."""
+    owned = set(_options(equipment, "공정소분류")) | set(_options(baseline, "공정"))
+    process_format = labels.unique_format_func(owned)
+    options = sorted(owned, key=lambda process: (process_format(process), process))
+    held = {str(value) for value in shared}
+    hits = [option for option in options if option in held]
+    return options, hits, process_format
+
+
+def process_row(
+    options: Sequence[str],
+    hits: Sequence[str],
+    shared: Sequence[str],
+    text: Callable[[object], str],
+    origin: str | None,
+) -> dict[str, Any]:
+    """조회 조건 패널의 공용 공정 줄 — 지금 `process_field.render_process_filter(screen="가용설비")`
+    와 같은 글 · 아이콘 · 강조 · 풍선 · 출처(다른 화면에서 온 값이 이 화면에 걸렸을 때만)."""
+    from capa_simulation.components.literal_markdown import literal_markdown
+    from capa_simulation.components.process_field import (
+        FIELD_LABEL,
+        filter_help,
+        filter_value,
+        first_and_rest,
+        origin_status,
+    )
+
+    allowed = set(options)
+    gone = [str(value) for value in shared if str(value) not in allowed]
+    source = origin if hits and origin and origin != SHARED_PROCESS_SCREEN else None
+    status = origin_status(source)
+    markdown = filter_value(hits, options, text)
+    plain = markdown if not hits else first_and_rest([text(value) for value in hits])
+    return {
+        "slug": "process",
+        "name": FIELD_LABEL,
+        "screen": SHARED_PROCESS_SCREEN,
+        "status": None if status is None else {"text": status},
+        "value": plain,
+        "markdown": markdown,
+        "icon": "filter_alt_off" if gone and not hits else "filter_alt",
+        "pending": False,
+        "disabled": not options,
+        "accent": bool(hits),
+        "help": (
+            " · ".join(text(value) for value in hits)
+            if filter_help(hits, lambda value: literal_markdown(text(value)))
+            else None
+        ),
+        "options": list(options),
+        "texts": [text(option) for option in options],
+        "selected": list(hits),
+        "missing": gone,
+    }
+
+
+def picker_texts() -> dict[str, str]:
+    """공용 공정 팝업 글(지금 process_field 판 — 산출 결과 화면과 같은 글)."""
+    from capa_simulation.api.calculation_result_view import PICKER_TEXTS
+    from capa_simulation.components.process_field import FIELD_LABEL
+
+    return {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS}
+
+
 def period_limits(start: date, end: date, today: date) -> list[str]:
     """조회일 범위 칸(지금 `date_range_field` — min · max 없음)이 고를 수 있는 범위 — 오늘 앞뒤 십 년,
     값이 그 밖이면 값까지(지금 `date_panel._limits`)."""
@@ -601,15 +676,11 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
     labels = opened.labels
     first, last = default_period(opened.today)
     start, end = _day(query.get("start"), first), _day(query.get("end"), last)
-    processes = _picked(query.get("processes"))
+    shared = _picked(query.get("processes"))
     picked = {column: _picked(query.get(f"f.{column}")) for column in FILTER_COLUMNS}
-    owned = set(_options(equipment, "공정소분류")) | set(_options(baseline, "공정"))
-    process_format = labels.unique_format_func(owned)
+    process_options, hits, process_format = shared_processes(shared, equipment, baseline, labels)
+    processes = tuple(hits)
     card = {
-        "processes": [
-            {"value": name, "label": process_format(name)}
-            for name in sorted(owned, key=lambda process: (process_format(process), process))
-        ],
         "filters": [
             {
                 "column": column,
@@ -621,7 +692,6 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
         "period": [start.isoformat(), end.isoformat()],
         "default_period": [first.isoformat(), last.isoformat()],
         "period_limits": period_limits(start, end, opened.today),
-        "picked_processes": list(processes),
     }
     filtered = equipment
     for column, values in (("공정소분류", processes), *picked.items()):
@@ -636,13 +706,16 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
     filtered_baseline = (
         baseline.loc[baseline["공정"].isin(processes)].copy() if processes else baseline
     )
-    # 걸린 조건 줄 — 공정은 고른 상자와 같은 글자(겹치면 「표시명 (원본)」). 이 화면 공정 칸은
-    # 카드 안 상자라(머리 띠 공정 칩이 말하지 않음 — 가정 C5) 지금 탐색기의 카드 상자 판처럼 적는다.
-    active = [f"공정소분류: {', '.join(map(process_format, processes))}"] if processes else []
-    active += [f"{name}: {', '.join(values)}" for name, values in picked.items() if values]
+    # 걸린 조건 줄 — 공정은 조회 조건 패널의 공용 공정 칸이라 머리 띠 공정 칩이 이미 말한다(지금
+    # 탐색기 shared_screen 갈래 — 이 줄에 거듭 적지 않음, 설계 규칙 UI-TXT-07). 카드 세 칸만.
+    active = [f"{name}: {', '.join(values)}" for name, values in picked.items() if values]
     out: dict[str, Any] = {
         f"{SUMMARY}/card": card,
         f"{SUMMARY}/filters": {"items": active},
+        f"{SUMMARY}/process": process_row(
+            process_options, hits, shared, process_format, query.get("porigin") or None
+        ),
+        f"{SUMMARY}/picker": picker_texts(),
         f"{SUMMARY}/alerts.units": unit_notes(opened, equipment),
     }
     # 기준일 · 단계 전환 거름 칸(카드 — 고른 값과 상관없는 재료).

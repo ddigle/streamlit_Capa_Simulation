@@ -64,6 +64,9 @@ export type AppState = {
   setTheme: (theme: Theme) => void
   enter: () => void
   noteConditions: (screen: string, conditions: Conditions) => void
+  /** 화면이 알린 조회 조건 줄을 걷는다 — 껍데기 상태 줄(화면 표 선언)로 돌아간다(가용설비 현황: 공용 공정 줄은 Summary › Main 을
+   *  볼 때만 — 지금 render_process_filter 가 Main 탭 안에서만 돈다). */
+  forgetConditions: (screen: string) => void
 }
 
 export function createAppStore() {
@@ -124,6 +127,13 @@ export function createAppStore() {
       const held = state.screenConditions[screen]
       if (held && JSON.stringify(held) === JSON.stringify(noted)) return
       set({ screenConditions: { ...state.screenConditions, [screen]: noted } })
+    },
+    forgetConditions: (screen) => {
+      const held = get().screenConditions
+      if (!(screen in held)) return
+      const next = { ...held }
+      delete next[screen]
+      set({ screenConditions: next })
     },
   }))
 }

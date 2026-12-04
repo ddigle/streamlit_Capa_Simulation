@@ -62,6 +62,7 @@ from capa_simulation.api.available_equipment_view import (
     default_period,
     frame_table,
     open_view,
+    shared_processes,
     unit_notes,
     unreadable_meta,
 )
@@ -147,8 +148,11 @@ def filtered_frames(opened: Opened, query: Mapping[str, str]) -> Filtered:
     호기."""
     from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
 
-    _, equipment, downtime = calculation_frames(opened)
-    processes = _picked(query.get("processes"))
+    baseline, equipment, downtime = calculation_frames(opened)
+    # 공정소분류는 공용 공정 값 가운데 이 화면 선택지에 있는 것(화면 값 묶음과 같은 `shared_processes`).
+    _, processes, _ = shared_processes(
+        _picked(query.get("processes")), equipment, baseline, opened.labels
+    )
     picked = {column: _picked(query.get(f"f.{column}")) for column in FILTER_COLUMNS}
     filtered = equipment
     for column, values in (("공정소분류", processes), *picked.items()):

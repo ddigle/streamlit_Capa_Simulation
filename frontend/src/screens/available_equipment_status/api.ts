@@ -14,8 +14,11 @@ export const RECHECK_MS = 30_000
 export type ExploreQuery = {
   start: string | null
   end: string | null
+  /** 공정소분류 — 화면은 공용 공정 값을 그대로 싣고 서버가 이 화면 선택지에 있는 것만 건다(지금 shared_process.applied). */
   processes: readonly string[]
   filters: Readonly<Record<string, readonly string[]>>
+  /** 공용 공정 값을 보낸 화면의 출처 이름(조회 조건 공정 줄 「… 에서」 표지 몫 — 화면 값 묶음만 싣는다). */
+  origin?: string
   /** 기준일(지금 AS_OF_KEY) — 비우면 서버 업무 오늘. */
   asOf?: string | null
   /** 단계 전환 거름(지금 카드 칸 셋 — 전환단계 · 일정상태 · Qual상태) — Main 따로 창구만 싣는다. */
@@ -36,6 +39,7 @@ function search(source: Source, explore: ExploreQuery, theme: string): string {
   if (explore.start) params.set('start', explore.start)
   if (explore.end) params.set('end', explore.end)
   if (explore.processes.length) params.set('processes', JSON.stringify(explore.processes))
+  if (explore.processes.length && explore.origin) params.set('porigin', explore.origin)
   for (const [column, values] of Object.entries(explore.filters)) {
     if (values.length) params.set(`f.${column}`, JSON.stringify(values))
   }
@@ -46,7 +50,8 @@ function search(source: Source, explore: ExploreQuery, theme: string): string {
 /** 화면 값 묶음이 쓰는 조건만(조회일 · 공정 · 거름) — 기준일 · 단계 전환 거름은 Main 따로 창구 몫이라 키에서 뺀다(바꿔도 묶음을
  * 다시 부르지 않음). */
 function bundleExplore(explore: ExploreQuery): ExploreQuery {
-  return { start: explore.start, end: explore.end, processes: explore.processes, filters: explore.filters }
+  const out: ExploreQuery = { start: explore.start, end: explore.end, processes: explore.processes, filters: explore.filters }
+  return explore.processes.length && explore.origin ? { ...out, origin: explore.origin } : out
 }
 
 export function viewKey(source: Source, explore: ExploreQuery, theme: string) {

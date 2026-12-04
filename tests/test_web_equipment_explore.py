@@ -478,28 +478,28 @@ def test_the_main_window_builds_the_asked_question_with_its_alerts(served: Any) 
 def test_the_filter_line_names_the_picked_process_as_its_box_shows_it(
     served: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """카드 공정 상자의 보이는 글이 겹치면 「표시명 (원본)」 으로 가르고, 걸린 조건 줄도 그
-    글이다 — 값은 원본. 단계 전환 거름 몫은 따로 창구가 싣고 화면이 끝에 잇는다(지금 차례)."""
+    """공정소분류는 조회 조건 패널의 공용 공정 칸이다(지금 shared_screen 「가용설비」) — 그 칸
+    판의 보이는 글이 겹치면 「표시명 (원본)」 으로 가르고(값은 원본), 걸린 조건 줄에는 공정을
+    적지 않는다(머리 띠 공정 칩이 말함 — UI-TXT-07). 단계 전환 거름 몫은 따로 창구가 싣고 화면이
+    끝에 잇는다(지금 차례)."""
     from capa_simulation.api import static_capa_view
 
     view_app = served
-    card = _blocks(view_app)[f"{PREFIX}/card"]
-    first, second = (item["value"] for item in card["processes"][:2])
+    row = _blocks(view_app)[f"{PREFIX}/process"]
+    first, second = row["options"][:2]
     # 둘째 공정의 표시명을 첫째 공정의 원본 이름으로 — 같은 글자 둘.
     monkeypatch.setattr(
         static_capa_view,
         "process_labels",
         lambda _db: ProcessLabels(version=1, labels={second: first}),
     )
-    card = _blocks(view_app)[f"{PREFIX}/card"]
-    labels = {item["value"]: item["label"] for item in card["processes"]}
+    row = _blocks(view_app)[f"{PREFIX}/process"]
+    labels = dict(zip(row["options"], row["texts"], strict=True))
     assert labels[first] == first and labels[second] == f"{first} ({second})"
     picked = {"processes": json.dumps([second]), "schedule": "예정"}
-    assert _blocks(view_app, _q(**picked))[f"{PREFIX}/filters"]["items"] == [
-        f"공정소분류: {first} ({second})"
-    ]
+    narrowed = _blocks(view_app, _q(**picked))
+    assert narrowed[f"{PREFIX}/filters"]["items"] == []
+    assert narrowed[f"{PREFIX}/process"]["value"] == f"{first} ({second})"
     transition = _main(view_app, _q(question="단계 전환", **picked))
     assert transition[f"{PREFIX}/main.filters"]["items"] == ["일정상태: 예정"]
-    assert _blocks(view_app, _q(processes=json.dumps([first])))[f"{PREFIX}/filters"]["items"] == [
-        f"공정소분류: {first}"
-    ]
+    assert _blocks(view_app, _q(processes=json.dumps([first])))[f"{PREFIX}/process"]["value"] == first

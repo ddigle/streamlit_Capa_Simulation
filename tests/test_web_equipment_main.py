@@ -359,8 +359,10 @@ def test_the_lifecycle_view_reads_the_period_and_cuts_at_forty_units(demo: Starl
 
 
 def test_no_unit_left_says_so_instead_of_drawing(small: Starlette) -> None:
+    # 남는 호기가 없는 거름(카드 칸 값이 설비 마스터에 없음). 공정은 공용 공정 값이라 이 화면에
+    # 없는 공정은 걸리지 않는다(shared_process.applied — 전체 그대로).
     blocks = _blocks(
-        small, question="호기 현황", view="생애주기 일정", processes=json.dumps(["없는 공정"])
+        small, question="호기 현황", view="생애주기 일정", **{"f.공정구분": json.dumps(["없는 값"])}
     )
     assert blocks[f"{S}/lifecycle.empty"]["items"] == [main.LIFECYCLE_EMPTY]
     assert f"{S}/lifecycle.figure" not in blocks
