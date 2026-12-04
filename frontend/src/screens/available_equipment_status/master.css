@@ -1,6 +1,6 @@
 /* 설비 마스터 두 칸 · 오른쪽 칸 · 표 꾸밈 — 지금 equipment_master_grid_assets/grid.css · side_panel 의 꼴을 토큰 변수로 입힌다. */
 
-/* 편집기 영역 — 지금 st.container(border=True)(side_panel frame_key): 테두리만, 바탕은 페이지 바탕 그대로(두 앱 잰 화소 #F7F8FA). */
+/* 편집기 영역 — 지금 st.container(border=True)(side_panel frame_key): 테두리만, 바탕은 페이지 바탕 그대로(두 앱 잰 화소 같음). */
 .eqm-frame {
   display: flex;
   align-items: stretch;
