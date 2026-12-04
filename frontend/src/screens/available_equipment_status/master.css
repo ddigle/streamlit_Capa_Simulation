@@ -845,24 +845,6 @@
   display: grid;
   gap: 0.45rem;
 }
-.eqm-range {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.eqm-range input {
-  min-height: 30px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-base-radius);
-  background: var(--st-secondary-background-color, var(--capa-surface));
-  color: var(--capa-text);
-  font: inherit;
-}
-
 /* 좁은 창 — 두 칸을 쌓는다(오른쪽 칸은 아래, 칸막이 없음) */
 @media (max-width: 767.98px) {
   .eqm-frame {

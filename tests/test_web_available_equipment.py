@@ -166,6 +166,22 @@ def test_a_filter_narrows_the_weekly_count(app: Any) -> None:
     assert sum(row[3]["value"] for row in rows) < sum(row[3]["value"] for row in whole)
 
 
+def test_the_period_field_carries_the_range_panel_limits(app: Any) -> None:
+    # 「조회일」 은 지금 render_equipment_period(date_range_field — min · max 없음) 범위 날짜 판이다:
+    # 고를 수 있는 끝은 지금 date_panel._limits(오늘 앞뒤 십 년, 값이 그 밖이면 값까지)와 같다.
+    from capa_simulation.components.date_panel import _limits
+
+    status, body = _call(app, "GET", "/views/available-equipment")
+    assert status == 200, body
+    card = body["data"]["blocks"]["available_equipment_status@Summary/card"]
+    start, end = (date.fromisoformat(day) for day in card["period"])
+    today = date.fromisoformat(body["data"]["meta"]["today"])
+    low, high = _limits((start, end), None, None, today)
+    assert card["period_limits"] == [low.isoformat(), high.isoformat()]
+    far = _blocks(app, "?start=1999-01-01&end=1999-02-01")["available_equipment_status@Summary/card"]
+    assert far["period_limits"][0] == "1999-01-01"
+
+
 def test_cutoff_saves_against_the_fingerprint_and_refuses_a_stale_one(app: Any) -> None:
     status, body = _call(app, "GET", "/equipment/cutoff")
     assert status == 200, body

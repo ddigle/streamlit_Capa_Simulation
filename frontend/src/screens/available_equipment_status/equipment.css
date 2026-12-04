@@ -101,7 +101,6 @@
 
 .eq-select,
 .eq-input input,
-.eq-date-pair input,
 .eq-multi-field,
 .eq-multi-search,
 .eq-cutoff input {
@@ -224,20 +223,6 @@
   display: grid;
   gap: 0.6rem;
 }
-.eq-date-range {
-  display: grid;
-  gap: 2px;
-}
-.eq-date-pair {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.eq-date-pair input {
-  min-width: 0;
-  flex: 1 1 0;
-}
-
 /* 사이드바 설정 상자 — 상자 자체가 전폭 단추, 오른쪽 끝 ⇕ */
 /* 지금 sidebar_style._dialog_box_style — 전폭 단추(최소 2.5rem · 모서리 0.5rem · 안 여백 0.25rem 0.85rem · 틈 0.5rem · 줄 높이 1.6). */
 .eq-settings-box {

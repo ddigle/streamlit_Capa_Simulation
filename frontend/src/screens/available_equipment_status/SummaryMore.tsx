@@ -50,6 +50,40 @@ export function AsOfField(props: { data: ViewData | undefined; explore: ExploreQ
   )
 }
 
+/** 조건 카드의 조회일 칸(지금 render_equipment_period — date_range_field 「조회일」 범위 날짜 판, 카드 안은 폭 stretch).
+ *  고를 수 있는 범위는 서버 재료(지금 date_panel._limits — 오늘 앞뒤 십 년, 값까지 넓힘)이고 min · max 를 주지 않은 칸이라
+ *  「전체」 칩이 없다(bounded 거짓). 시작 · 끝이 한 판에서 함께 바뀌어 거꾸로 서지 않는다. Main · Static 대비 일정 카드가 같이 쓴다. */
+export function PeriodField(props: {
+  card: { period_limits?: [string, string]; default_period: [string, string] }
+  today: string | null | undefined
+  explore: ExploreQuery
+  setExplore: (next: ExploreQuery) => void
+  testId: string
+}) {
+  const { card, explore, setExplore } = props
+  const start = explore.start ?? card.default_period[0]
+  const end = explore.end ?? card.default_period[1]
+  const [min, max] = card.period_limits ?? [start, end]
+  return (
+    <DateRangeField
+      label={TEXT.period}
+      mode="range"
+      start={start}
+      end={end}
+      min={min}
+      max={max}
+      bounded={false}
+      today={props.today ?? start}
+      name="equipment_dashboard_start_date_date_panel"
+      testId={props.testId}
+      onApply={(range) => {
+        // 지금 date_range_field 는 비울 수 없는 칸이다(clearable 아님) — 「적용」 은 늘 두 날을 싣는다.
+        if (range.start && range.end) setExplore({ ...explore, start: range.start, end: range.end })
+      }}
+    />
+  )
+}
+
 /** 조건 카드의 단계 전환 거름 칸 셋(지금 차례 — 전환단계 · 일정상태 · Qual상태). */
 export function TransitionFields(props: { data: ViewData | undefined; explore: ExploreQuery; setExplore: (next: ExploreQuery) => void }) {
   const { explore, setExplore } = props

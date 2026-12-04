@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { blockPointer, DataTable } from '../../ui/DataTable.tsx'
+import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import { Caption, Expander, Help, Notice, Select } from '../../ui/stlike/stlike.tsx'
 import { send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
@@ -27,7 +28,7 @@ type SnapshotPayload = {
   empty: string | null
   error?: string | null
   options: Record<string, string[]>
-  period?: { start: string; end: string; default: [string, string] }
+  period?: { start: string; end: string; default: [string, string]; limits?: [string, string]; today?: string }
   tables: { label: string; table: TableBlock }[]
   export?: boolean
 }
@@ -123,22 +124,24 @@ export function SaveHistory(props: { draftId: string }) {
                   testId={`equipment_history_${key}_filter_v3`}
                 />
               ))}
-              <fieldset className="eqm-range">
-                <legend className="eq-field-label">비가동 일정 기간</legend>
-                <input
-                  type="date"
-                  aria-label="비가동 일정 기간 시작"
-                  value={range?.start ?? ''}
-                  onChange={(event) => setPeriod({ start: event.currentTarget.value, end: range?.end ?? event.currentTarget.value })}
+              {range ? (
+                <DateRangeField
+                  label="비가동 일정 기간"
+                  mode="range"
+                  start={range.start}
+                  end={range.end}
+                  min={shot.period?.limits?.[0] ?? range.start}
+                  max={shot.period?.limits?.[1] ?? range.end}
+                  bounded={false}
+                  today={shot.period?.today ?? range.end}
+                  name="equipment_history_event_start_v3_date_panel"
+                  testId="equipment_history_period"
+                  onApply={(next) => {
+                    // 지금 date_range_field(clearable 아님) — 「적용」 은 늘 두 날을 싣는다.
+                    if (next.start && next.end) setPeriod({ start: next.start, end: next.end })
+                  }}
                 />
-                <span>–</span>
-                <input
-                  type="date"
-                  aria-label="비가동 일정 기간 끝"
-                  value={range?.end ?? ''}
-                  onChange={(event) => setPeriod({ start: range?.start ?? event.currentTarget.value, end: event.currentTarget.value })}
-                />
-              </fieldset>
+              ) : null}
             </div>
           </Expander>
           {shot.error ? <Notice kind="error">{shot.error}</Notice> : null}

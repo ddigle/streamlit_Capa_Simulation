@@ -562,6 +562,14 @@ def _options(frame: pd.DataFrame, column: str) -> list[str]:
     return [str(value) for value in frame[column].dropna().drop_duplicates().tolist()]
 
 
+def _history_limits(start: date, end: date, today: date) -> list[str]:
+    """「비가동 일정 기간」 범위 칸이 고를 수 있는 끝 — 오늘 앞뒤 십 년, 값이 그 밖이면 값까지."""
+    from capa_simulation.components.date_panel import _limits
+
+    low, high = _limits((start, end), None, None, today)
+    return [low.isoformat(), high.isoformat()]
+
+
 def _day(raw: str | None) -> date | None:
     if not raw:
         return None
@@ -662,6 +670,9 @@ def snapshot(revision_id: str, query: Mapping[str, Any]) -> dict[str, Any]:
             "start": start.isoformat(),
             "end": end.isoformat(),
             "default": [default[0].isoformat(), default[1].isoformat()],
+            # 범위 날짜 판이 고를 수 있는 끝(지금 date_range_field — min · max 없음 · `date_panel._limits`).
+            "limits": _history_limits(start, end, today),
+            "today": today.isoformat(),
         },
         "tables": [
             {"label": label, "table": _frame_block(frame)}

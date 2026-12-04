@@ -15,6 +15,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { block, gapFileHref, SCREEN, type ExploreQuery, type GapPicks, type ViewData } from './api.ts'
 import { MultiSelect, Segmented } from './controls.tsx'
+import { PeriodField } from './SummaryMore.tsx'
 import { TEXT } from './text.ts'
 import './gap.css'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
@@ -36,6 +37,7 @@ type UnitCard = {
 type GapCard = {
   period: [string, string]
   default_period: [string, string]
+  period_limits?: [string, string]
   process?: { label: string; options: Choice[]; value: string }
   units?: UnitCard
   categories?: { label: string; placeholder: string; help: string; options: string[]; picked: string[] }
@@ -73,31 +75,12 @@ export function GapConditions(props: GapProps & { explore: ExploreQuery; setExpl
   const { data, explore, setExplore, picks, setPicks } = props
   const card = block<GapCard>(data, `${G}.card`)
   if (!card) return null
-  const start = explore.start ?? card.default_period[0]
-  const end = explore.end ?? card.default_period[1]
   const units = card.units
   const categories = card.categories
   return (
     <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon="filter_alt">
       <div className="eq-card-fields">
-        <div className="eq-date-range" data-testid="equipment_gap_period">
-          <span className="eq-field-label">{TEXT.period}</span>
-          <div className="eq-date-pair">
-            <input
-              type="date"
-              aria-label={`${TEXT.period} 시작`}
-              value={start}
-              onChange={(event) => setExplore({ ...explore, start: event.currentTarget.value || null })}
-            />
-            <span aria-hidden="true">–</span>
-            <input
-              type="date"
-              aria-label={`${TEXT.period} 끝`}
-              value={end}
-              onChange={(event) => setExplore({ ...explore, end: event.currentTarget.value || null })}
-            />
-          </div>
-        </div>
+        <PeriodField card={card} today={data?.meta.today} explore={explore} setExplore={setExplore} testId="equipment_gap_period" />
         {card.process ? (
           <label className="eqg-field" data-testid="equipment_gap_process_filter_v1">
             <span className="eq-field-label">{card.process.label}</span>

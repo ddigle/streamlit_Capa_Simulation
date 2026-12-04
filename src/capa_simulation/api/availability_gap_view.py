@@ -56,6 +56,7 @@ from capa_simulation.api.available_equipment_view import (
     default_period,
     frame_table,
     open_view,
+    period_limits,
     unit_notes,
 )
 
@@ -820,6 +821,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     card: dict[str, Any] = {
         "period": [ask.start.isoformat(), ask.end.isoformat()],
         "default_period": [ask.default_start.isoformat(), ask.default_end.isoformat()],
+        "period_limits": period_limits(ask.start, ask.end, opened.today),
     }
     gap.blocks[f"{GAP}.card"] = card
     if _no_units(opened):

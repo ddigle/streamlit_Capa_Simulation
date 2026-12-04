@@ -554,6 +554,15 @@ def default_period(today: date) -> tuple[date, date]:
     return date(today.year, today.month, 1), today + timedelta(weeks=12)
 
 
+def period_limits(start: date, end: date, today: date) -> list[str]:
+    """조회일 범위 칸(지금 `date_range_field` — min · max 없음)이 고를 수 있는 범위 — 오늘 앞뒤 십 년,
+    값이 그 밖이면 값까지(지금 `date_panel._limits`)."""
+    from capa_simulation.components.date_panel import _limits
+
+    low, high = _limits((start, end), None, None, today)
+    return [low.isoformat(), high.isoformat()]
+
+
 def _day(raw: str | None, fallback: date) -> date:
     if not raw:
         return fallback
@@ -611,6 +620,7 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
         ],
         "period": [start.isoformat(), end.isoformat()],
         "default_period": [first.isoformat(), last.isoformat()],
+        "period_limits": period_limits(start, end, opened.today),
         "picked_processes": list(processes),
     }
     filtered = equipment

@@ -230,6 +230,13 @@ def test_static_and_gap_cells_show_their_own_cards(app: Starlette) -> None:
         assert first["help"].startswith("음수: 기준정보(약속)가")
 
 
+def test_the_gap_period_field_carries_the_range_panel_limits(app: Starlette) -> None:
+    # Static 대비 일정 카드의 「조회일」 도 Main 과 같은 범위 날짜 판(지금 render_equipment_period).
+    card = _get(app, {"start": "1999-01-01", "end": "1999-02-01"})[f"{G}.card"]
+    assert card["period_limits"][0] == "1999-01-01"
+    assert card["period_limits"][1] > "2030-01-01"
+
+
 def test_a_unit_filter_marks_the_row_and_blanks_static(app: Starlette) -> None:
     blocks = _get(app, {"result": "분류별 내역"})
     column = "공정구분"

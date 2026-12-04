@@ -15,7 +15,7 @@ import { staleMark } from '../../ui/stale.ts'
 import { block, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
 import { HeadingValue, MultiSelect, Segmented, Select, headingParts, type Choice } from './controls.tsx'
 import { EXPRESSION_VIEWS, MainResult, mainUses, QUESTION_VIEWS, useQuestionView } from './MainUnits.tsx'
-import { AsOfField, TRANSITION, TransitionFields } from './SummaryMore.tsx'
+import { AsOfField, PeriodField, TRANSITION, TransitionFields } from './SummaryMore.tsx'
 import { TEXT } from './text.ts'
 
 const S = `${SCREEN}@Summary`
@@ -26,6 +26,7 @@ type Card = {
   filters: { column: string; options: string[]; picked: string[] }[]
   period: [string, string]
   default_period: [string, string]
+  period_limits?: [string, string]
 }
 
 export type ExploreState = {
@@ -44,8 +45,6 @@ export function SummaryConditions(props: { data: ViewData | undefined } & Explor
   const uses = mainUses(question, view)
   const card = block<Card>(data, `${S}/card`)
   if (!card) return null
-  const start = explore.start ?? card.default_period[0]
-  const end = explore.end ?? card.default_period[1]
   return (
     <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon="filter_alt">
       <div className="eq-card-fields">
@@ -58,24 +57,13 @@ export function SummaryConditions(props: { data: ViewData | undefined } & Explor
           testId="equipment_dashboard_small_processes"
         />
         {uses.period ? (
-          <div className="eq-date-range" data-testid="equipment_dashboard_period">
-            <span className="eq-field-label">{TEXT.period}</span>
-            <div className="eq-date-pair">
-              <input
-                type="date"
-                aria-label={`${TEXT.period} 시작`}
-                value={start}
-                onChange={(event) => setExplore({ ...explore, start: event.currentTarget.value || null })}
-              />
-              <span aria-hidden="true">–</span>
-              <input
-                type="date"
-                aria-label={`${TEXT.period} 끝`}
-                value={end}
-                onChange={(event) => setExplore({ ...explore, end: event.currentTarget.value || null })}
-              />
-            </div>
-          </div>
+          <PeriodField
+            card={card}
+            today={data?.meta.today}
+            explore={explore}
+            setExplore={setExplore}
+            testId="equipment_dashboard_period"
+          />
         ) : null}
         {uses.asOf ? <AsOfField data={data} explore={explore} setExplore={setExplore} /> : null}
         {question === TRANSITION ? <TransitionFields data={data} explore={explore} setExplore={setExplore} /> : null}
