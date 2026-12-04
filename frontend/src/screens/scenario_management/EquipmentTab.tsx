@@ -91,7 +91,9 @@ export function EquipmentTab(props: { active: boolean }) {
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEY })
       return null
     }
+    // 다른 쓰기(성공 · 거절)는 지금 _written · _refused 처럼 쥔 확인 체크를 놓는다(CLEAR_LAYOUT_AGREED_KEY pop · 체크 key 의 세대 올림).
     setClearNote(null)
+    setClearHeld(null)
     if (!outcome.ok) {
       setRefused(outcome.message)
       alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: outcome.message })], { title: TITLE, href: SCREEN })
