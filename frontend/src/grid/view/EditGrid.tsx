@@ -170,11 +170,16 @@ function identityOrder(rows: number): Int32Array {
 const NO_STATUS = (): SenderStatus | null => null
 const NO_MARKS: ReadonlySet<number> = new Set()
 
-/** 로컬 편집 표 칸 자동 폭 — 지금 glide measureColumn(grid/view/glideWidth). 편집 표지 자리는 고칠 수 있는 값 칸만. */
-function localAutoWidths(store: GridStore, editable: boolean): number[] {
+/** glide 꼴 표 칸 자동 폭 — 지금 glide measureColumn(grid/view/glideWidth). 편집 표지 자리는 고칠 수 있는 값 칸만. 분류 칸 폭을
+ *  주면(지금 column_config width — small 75 · medium 200) 그 폭 + 칸 선 1px 이다(잰 값: 구분 76 · 공정 201). */
+function localAutoWidths(store: GridStore, editable: boolean, keyWidth?: number): number[] {
   const out: number[] = []
   for (let c = 0; c < store.colCount; c += 1) {
     const isKey = c < store.keyCount
+    if (isKey && keyWidth) {
+      out.push(keyWidth + 1)
+      continue
+    }
     const label = isKey ? (store.shell.keyCols[c]?.label ?? store.shell.keyCols[c]?.name ?? '') : (store.shell.valueLabels?.[c - store.keyCount] ?? store.colName(c - store.keyCount))
     const texts: string[] = []
     for (let r = 0; r < store.rows; r += 1) texts.push(store.displayText(r, c))
@@ -290,7 +295,9 @@ export function EditGrid(props: EditGridProps) {
   const texts: GridTexts | null = props.texts ?? store.shell.texts ?? null
   const local = props.local ?? null
   const localOn = local !== null
-  const rowH = props.rowHeight ?? (localOn ? EDITOR_ROW_H : ROW_H)
+  // 지금 glide 표 꼴(로컬 편집 표 · st.data_editor 짝 editorLook 표) — 줄 31 · 머리 글 · 칸 폭 · 높이 상한 · 고른 칸 칠이 glide 를 따른다.
+  const glideLook = localOn || Boolean(props.editorLook)
+  const rowH = props.rowHeight ?? (glideLook ? EDITOR_ROW_H : ROW_H)
   const overscan = props.overscan ?? 8
   const gridId = useId().replace(/:/g, '')
   const scroller = useRef<HTMLDivElement>(null)
@@ -347,15 +354,20 @@ export function EditGrid(props: EditGridProps) {
   const shellNow = store.shell
   const localBase = useMemo(() => {
     void shellNow
-    return localOn ? localAutoWidths(store, !readOnly) : null
+    return glideLook ? localAutoWidths(store, !readOnly, props.keyWidth) : null
     // oxlint-disable-next-line react/memo-dependencies
-  }, [localOn, store, shellNow, readOnly])
+  }, [glideLook, store, shellNow, readOnly, props.keyWidth])
   const widths = useMemo(() => {
     const base = localBase ?? widthBook.widths
     const shown = base.map((width, c) => (hidden?.has(c) ? 0 : width))
     if (!localBase) return hidden ? shown : base
-    return growWidths(shown, Math.max(view.width - markerW, 0))
-  }, [localBase, widthBook.widths, hidden, view.width, markerW])
+    // 분류 칸(고정 칸 — 지금 pinned)은 남는 폭을 받지 않는다.
+    return growWidths(
+      shown,
+      Math.max(view.width - markerW, 0),
+      shown.map((_width, c) => c >= store.keyCount),
+    )
+  }, [localBase, widthBook.widths, hidden, view.width, markerW, store.keyCount])
   const { lefts, total } = useMemo(() => {
     const laid = columnLefts(widths)
     return markerW ? { lefts: laid.lefts.map((x) => x + markerW), total: laid.total + markerW } : laid
@@ -378,7 +390,7 @@ export function EditGrid(props: EditGridProps) {
   // 보기 줄 → 원본 줄.
   const src = useCallback((r: number) => order[r] ?? r, [order])
   // 로컬 편집 표는 누르거나 표에 초점이 들기 전에는 고른 칸을 그리지 않는다(지금 glide — 처음엔 고른 칸 없음).
-  const [engaged, setEngaged] = useState(!localOn)
+  const [engaged, setEngaged] = useState(!glideLook)
   // 표에 초점이 있나 — 로컬 편집 표는 초점을 잃으면 고른 칸 칠이 걷히고 지금 칸 선 · 머리 칠만 남는다(지금 glide 고른 칸 흐림).
   const [focused, setFocused] = useState(false)
   const rect = rectNorm(sel.anchor, sel.focus)
@@ -475,11 +487,11 @@ export function EditGrid(props: EditGridProps) {
     const node = input.current
     if (!node) return
     node.value = IDLE_TEXT
-    // 로컬 편집 표(팝업 안 st.data_editor 짝)는 그리는 것만으로 초점을 가져가지 않는다 — select() 가 입력 칸에 초점을 주면 팝업을 연 채
+    // glide 꼴 표(로컬 편집 표 · st.data_editor 짝)는 그리는 것만으로 초점을 가져가지 않는다 — select() 가 입력 칸에 초점을 주면 팝업을 연 채
     // 친 글이 첫 칸을 고치고 Esc 가 팝업을 닫지 못한다(지금 st.dialog 는 팝업 칸에 초점). 초점이 들 때 고른다(onFocus).
-    if (localOn && node.ownerDocument.activeElement !== node) return
+    if (glideLook && node.ownerDocument.activeElement !== node) return
     node.select()
-  }, [localOn])
+  }, [glideLook])
 
   // 처음 · 다시 보일 때(Activity) 입력 칸을 쉬는 꼴로 — 열린 칸 편집이 있으면 그 글을 건드리지 않는다.
   useEffect(() => {
@@ -1465,14 +1477,14 @@ export function EditGrid(props: EditGridProps) {
       if (c < frozen) className += c === frozen - 1 ? ' cg-frozen cg-frozen-last' : ' cg-frozen'
       if (engaged && c >= selC0 && c <= selC1) className += ' is-sel'
       const sorted = sort && sort.col === c ? sort.dir : null
-      if (localOn) {
-        // 로컬 편집 표 머리 — 지금 glide 머리(편집 표지 · 흐린 글 · 왼쪽 맞춤 · 칸 help 풍선, 정렬 풍선 글 없음).
+      if (glideLook) {
+        // glide 꼴 머리 — 지금 glide 머리(편집 표지 · 흐린 글 · 왼쪽 맞춤 · 칸 help 풍선, 정렬 풍선 글 없음).
         out.push(
           <LocalHeadCell
             key={c}
             c={c}
             label={name}
-            help={c >= store.keyCount ? (store.shell.valueHelps?.[c - store.keyCount] ?? null) : null}
+            help={c >= store.keyCount ? (store.shell.valueHelps?.[c - store.keyCount] ?? (help || null)) : null}
             editable={!readOnly && c >= store.keyCount}
             sorted={sorted}
             className={className}
@@ -1501,7 +1513,7 @@ export function EditGrid(props: EditGridProps) {
       )
     }
     return out
-  }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint, help, tipId, toolbarOn, resizeHint, markerW, hidden, localOn, readOnly, engaged])
+  }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint, help, tipId, toolbarOn, resizeHint, markerW, hidden, glideLook, readOnly, engaged])
 
   // 값 칸 머리 풍선 — 올려 두면 껍데기 풍선 지연 뒤 그 칸 아래에 선다(지금 egOnHeadOver · egOnHeadOut).
   const frameRef = useRef<HTMLDivElement>(null)
@@ -1610,7 +1622,7 @@ export function EditGrid(props: EditGridProps) {
   const redoOn = !readOnly && Boolean(status?.counts.redo)
   // 로컬 편집 표 — 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 상한(350) 가운데 작은 쪽(지금 glide 표 높이).
   const appendOn = dynamic && Boolean(local?.onAddRow)
-  const localHeight = localOn ? Math.min(local?.maxHeight ?? LOCAL_MAX_H, HEAD_H + (rows + (appendOn ? 1 : 0)) * rowH + 2) : null
+  const localHeight = glideLook ? Math.min(local?.maxHeight ?? LOCAL_MAX_H, HEAD_H + (rows + (appendOn ? 1 : 0)) * rowH + 2) : null
   const localColumns = useMemo(() => {
     if (!localOn) return []
     const out: { c: number; label: string; hidden: boolean }[] = []
@@ -1667,7 +1679,7 @@ export function EditGrid(props: EditGridProps) {
       onSearch={() => (searching ? (clearFind(), setSearching(false)) : setSearching(true))}
     />
   ) : null
-  const rootClass = `cg-root${readOnly ? ' is-readonly' : ''}${props.editorLook ? ` is-editor-look is-editor-${props.editorLook}` : ''}${localOn ? ' is-editor-look is-local capa-table' : ''}${focused ? ' is-focused' : ''}`
+  const rootClass = `cg-root${readOnly ? ' is-readonly' : ''}${props.editorLook ? ` is-editor-look is-editor-${props.editorLook}` : ''}${localOn ? ' is-editor-look is-local capa-table' : ''}${glideLook && focused ? ' is-focused' : ''}`
   const body = (
     <div className={rootClass} data-testid={localOn ? 'cg-local' : undefined}>
       {localBar}
@@ -1773,7 +1785,7 @@ export function EditGrid(props: EditGridProps) {
               }}
               onFocus={() => {
                 setFocused(true)
-                if (localOn && !editingRef.current) idle()
+                if (glideLook && !editingRef.current) idle()
               }}
             />
           </div>

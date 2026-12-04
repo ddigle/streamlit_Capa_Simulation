@@ -167,12 +167,14 @@ describe('편집 표 부품', () => {
     expect([head(2), head(3)].every((el) => el.className.includes('is-sel'))).toBe(true)
   })
 
-  it('st.data_editor 짝 표(editorLook)는 지금 glide 처럼 한 칸만 골라도 그 칸을 칠한다', () => {
+  it('st.data_editor 짝 표(editorLook)는 지금 glide 처럼 처음엔 고른 칸이 없고, 누르면 한 칸만 골라도 그 칸을 칠한다', () => {
     const store = new GridStore(shell(3))
     const look = render(<EditGrid store={store} readOnly label="데모 표" height={200} editorLook="whole" />)
-    const first = look.container.querySelector('.cg-row[aria-rowindex="2"]')?.querySelectorAll('.cg-cell')[2] as HTMLElement
-    expect(first.className.split(' ')).toEqual(expect.arrayContaining(['is-sel', 'is-active']))
-    expect(first.className).not.toContain('in-rng')
+    const first = () => look.container.querySelector('.cg-row[aria-rowindex="2"]')?.querySelectorAll('.cg-cell')[2] as HTMLElement
+    expect(first().className).not.toContain('is-sel')
+    fireEvent.pointerDown(first(), { button: 0 })
+    expect(first().className.split(' ')).toEqual(expect.arrayContaining(['is-sel', 'is-active']))
+    expect(first().className).not.toContain('in-rng')
   })
 
   it('마지막 고정 칸(머리 · 본문)에 고정 칸 끝 표지를 단다 — 지금 eg-fz-last', () => {

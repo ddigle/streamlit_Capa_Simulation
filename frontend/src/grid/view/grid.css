@@ -648,27 +648,27 @@
   }
 }
 
-/* ---------------------------------------------------------------- 로컬 편집 꾸러미(st.data_editor 짝 — EditGrid local)
-   지금 glide 표 꼴(잰 값 — Cut-off 편집 표): 본문 글꼴(--st-font — glide 표 글꼴), 둘레 1px 표 선 · 모서리 st 둥글기, 칸 · 머리 선 1px(--capa-border), 칸 글 400 sm · 안 여백 7px,
+/* ---------------------------------------------------------------- glide 꼴 표(로컬 편집 꾸러미 EditGrid local · st.data_editor 짝 editorLook —
+   Preference · HOME 설정 월별 표) — 지금 glide 표 꼴(잰 값 — Cut-off 편집 표): 본문 글꼴(--st-font — glide 표 글꼴), 둘레 1px 표 선 · 모서리 st 둥글기, 칸 · 머리 선 1px(--capa-border), 칸 글 400 sm · 안 여백 7px,
    머리 32(선 포함) · 줄 31(선 포함), 머리는 편집 표지 16px + 4px + 흐린 글(글자색 60%) · 왼쪽 맞춤, 줄 표지 칸 33px(머리 바탕), 올린 줄은
    bgRowHovered(페이지 바탕 70% · 칸 바탕 30%), 고른 줄은 accentLight(강조색 10%) 덧칠, 끝 줄은 머리 바탕(올리면 「+」). */
-.cg-root.is-local {
+.cg-root.is-editor-look {
   font-family: var(--st-font);
 }
 
-.cg-root.is-local .cg-scroll {
+.cg-root.is-editor-look .cg-scroll {
   border: 1px solid var(--st-dataframe-border-color);
   border-radius: var(--st-base-radius);
 }
 
-.cg-root.is-local .cg-cell,
-.cg-root.is-local .cg-head-cell,
-.cg-root.is-local .cg-marker {
+.cg-root.is-editor-look .cg-cell,
+.cg-root.is-editor-look .cg-head-cell,
+.cg-root.is-editor-look .cg-marker {
   border-right: 1px solid var(--capa-border);
   border-bottom: 1px solid var(--capa-border);
 }
 
-.cg-root.is-local .cg-cell {
+.cg-root.is-editor-look .cg-cell {
   padding: 0 7px;
   font-size: var(--st-font-sizes-sm);
   line-height: 30px;
@@ -688,7 +688,7 @@
   text-align: left;
 }
 
-.cg-root.is-local .cg-head-cell {
+.cg-root.is-editor-look .cg-head-cell {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -699,12 +699,12 @@
   cursor: default;
 }
 
-.cg-root.is-local .cg-head-cell .cg-head-label {
+.cg-root.is-editor-look .cg-head-cell .cg-head-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.cg-root.is-local .cg-sort {
+.cg-root.is-editor-look .cg-sort {
   margin: 0;
   font-size: inherit;
 }
@@ -765,8 +765,8 @@
   transform: rotate(45deg);
 }
 
-.cg-root.is-local .cg-row:not(.cg-append):hover > .cg-cell,
-.cg-root.is-local .cg-row:not(.cg-append):hover > .cg-marker {
+.cg-root.is-editor-look .cg-row:not(.cg-append):hover > .cg-cell,
+.cg-root.is-editor-look .cg-row:not(.cg-append):hover > .cg-marker {
   background-color: color-mix(in srgb, var(--capa-surface-page) 70%, var(--capa-surface));
 }
 
@@ -793,7 +793,7 @@
   visibility: visible;
 }
 
-.cg-root.is-local .cg-input {
+.cg-root.is-editor-look .cg-input {
   padding: 0 7px;
   font-size: var(--st-font-sizes-sm);
 }
@@ -814,22 +814,22 @@
 
 /* 로컬 편집 표 고른 칸 — 지금 glide: 고른 칸은 accentLight(강조색 10%) 덧칠, 지금 칸은 둘레 1px 강조색 선(칸 선 자리), 고른 칸 머리는
    bgHeaderHasFocus(잰 값 220,226,232 · 어둡게는 아래). */
-.cg-root.is-local.is-focused .cg-cell.is-sel {
+.cg-root.is-editor-look.is-focused .cg-cell.is-sel {
   background-image: linear-gradient(color-mix(in srgb, var(--capa-accent) 10%, transparent), color-mix(in srgb, var(--capa-accent) 10%, transparent));
 }
 
 /* 초점을 잃은 표 — 고른 칸 칠은 걷힌다(지금 glide — 지금 칸 선 · 머리 칠은 남음). */
-.cg-root.is-local:not(.is-focused) .cg-cell.is-sel {
+.cg-root.is-editor-look:not(.is-focused) .cg-cell.is-sel {
   background-image: none;
 }
 
-.cg-root.is-local .cg-cell.is-active {
+.cg-root.is-editor-look .cg-cell.is-active {
   border-right-color: var(--capa-accent);
   border-bottom-color: var(--capa-accent);
   box-shadow: inset 1px 1px 0 var(--capa-accent);
 }
 
-.cg-root.is-local .cg-head-cell.is-sel {
+.cg-root.is-editor-look .cg-head-cell.is-sel {
   background: var(--cg-head-focus);
 }
 
@@ -841,4 +841,9 @@
 /* 어둡게 — 잰 값 56,56,64(머리 바탕 43,43,51). */
 :root[data-theme='dark'] {
   --cg-head-focus: color-mix(in srgb, var(--capa-header-background) 90%, #adadb5);
+}
+
+/* glide 꼴 표의 고정 칸 끝 — 지금 glide pinned 칸 오른쪽 선은 다른 칸 선과 같다(범용 편집 그리드만 진한 선). */
+.cg-root.is-editor-look .cg-frozen-last {
+  border-right-color: var(--capa-border);
 }
