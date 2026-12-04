@@ -6,7 +6,7 @@
 // 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6).
 // 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 표본 줄(첫 아홉 + 끝 — 튀는 값 뺌) 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref, type RefObject } from 'react'
 import { ApiError, getJson } from '../api/client.ts'
 import type { Cell, TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
@@ -84,8 +84,9 @@ const HEAD_TIP_DELAY_MS = 530
 const HEAD_TIP_GAP_PX = 4.8
 const HEAD_TIP_EDGE_PX = 8
 
-/** 막대 단추 — 지금 막대 단추처럼 마우스를 올리면(공용 풍선 지연 — 잰 값 1.03 ~ 1.09초) 단추 위 가운데 10px 에 이름 풍선이 선다. */
-function ToolButton({
+/** 막대 단추 — 지금 막대 단추처럼 마우스를 올리면(공용 풍선 지연 — 잰 값 1.03 ~ 1.09초) 단추 위 가운데 10px 에 이름 풍선이 선다.
+ *  손으로 그린 막대(Space 층 목록)도 같은 단추를 쓴다. */
+export function ToolButton({
   ref,
   label,
   icon,
@@ -133,9 +134,42 @@ function ToolButton({
   )
 }
 
+/** 칸 판 자리 — 창에 고정해(펼침 · 창 · 굴림 상자에 잘리지 않게) 단추 오른쪽 끝에 맞춰 아래에 두고, 아래에 판 높이만큼 자리가
+ *  없고 위가 더 넓으면 단추 위로 뒤집는다(지금 판 — 표가 창 아래 끝 가까우면 위로 선다). 굴림 · 창 크기가 바뀌면 다시 잰다.
+ *  단추 · 판 ref 를 이 훅이 쥐고 돌려준다. 손으로 그린 막대(Space 층 목록)도 같은 자리 셈을 쓴다(판 꼴 .capa-table-pick-menu 는 창에
+ *  고정이라 자리를 주지 않으면 창 왼쪽 위). */
+export function usePickMenu(picking: boolean): { pickToggle: RefObject<HTMLButtonElement | null>; pickMenu: RefObject<HTMLFieldSetElement | null> } {
+  const pickToggle = useRef<HTMLButtonElement>(null)
+  const pickMenu = useRef<HTMLFieldSetElement>(null)
+  useLayoutEffect(() => {
+    if (!picking) return
+    const place = () => {
+      const menu = pickMenu.current
+      const toggle = pickToggle.current
+      if (!menu || !toggle) return
+      const anchor = toggle.getBoundingClientRect()
+      const box = menu.getBoundingClientRect()
+      const below = window.innerHeight - anchor.bottom - PICK_GAP_PX
+      const above = anchor.top - PICK_GAP_PX
+      const up = box.height > below && above > below
+      menu.style.top = `${up ? anchor.top - PICK_GAP_PX - box.height : anchor.bottom + PICK_GAP_PX}px`
+      menu.style.left = `${Math.max(0, anchor.right - box.width)}px`
+      menu.toggleAttribute('data-up', up)
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [picking])
+  return { pickToggle, pickMenu }
+}
+
 /** 칸 판 한 줄 — 지금 판처럼 체크 상자(고르면 주 색 바탕에 흰 표지, 일부만 고른 「모두 고르기」 는 가로줄)와 글. 실제 입력은 보이지
- *  않게 두고 키보드 · 읽기 도구가 쓴다. */
-function PickRow(props: {
+ *  않게 두고 키보드 · 읽기 도구가 쓴다. 손으로 그린 막대(Space 층 목록)도 같은 줄을 쓴다. */
+export function PickRow(props: {
   label: string
   checked: boolean
   mixed?: boolean
@@ -294,35 +328,9 @@ export function DataTable(props: {
   const noneShown = off.size === table.columns.length && !indexShown
   const [picking, setPicking] = useState(false)
   const pickBox = useRef<HTMLSpanElement>(null)
-  const pickToggle = useRef<HTMLButtonElement>(null)
-  const pickMenu = useRef<HTMLFieldSetElement>(null)
+  const { pickToggle, pickMenu } = usePickMenu(picking)
   const closePick = useMemo(() => () => setPicking(false), [])
   usePopoverDismiss(picking, closePick, pickBox, pickToggle)
-  // 칸 판 자리 — 창에 고정해(펼침 · 창 · 굴림 상자에 잘리지 않게) 단추 오른쪽 끝에 맞춰 아래에 두고, 아래에 판 높이만큼 자리가
-  // 없고 위가 더 넓으면 단추 위로 뒤집는다(지금 판 — 표가 창 아래 끝 가까우면 위로 선다). 굴림 · 창 크기가 바뀌면 다시 잰다.
-  useLayoutEffect(() => {
-    if (!picking) return
-    const place = () => {
-      const menu = pickMenu.current
-      const toggle = pickToggle.current
-      if (!menu || !toggle) return
-      const anchor = toggle.getBoundingClientRect()
-      const box = menu.getBoundingClientRect()
-      const below = window.innerHeight - anchor.bottom - PICK_GAP_PX
-      const above = anchor.top - PICK_GAP_PX
-      const up = box.height > below && above > below
-      menu.style.top = `${up ? anchor.top - PICK_GAP_PX - box.height : anchor.bottom + PICK_GAP_PX}px`
-      menu.style.left = `${Math.max(0, anchor.right - box.width)}px`
-      menu.toggleAttribute('data-up', up)
-    }
-    place()
-    window.addEventListener('scroll', place, true)
-    window.addEventListener('resize', place)
-    return () => {
-      window.removeEventListener('scroll', place, true)
-      window.removeEventListener('resize', place)
-    }
-  }, [picking])
   // 판 안 · 칸 단추의 Esc 는 판만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다(찾기 칸 Esc 와 같은 길).
   const pickEscape = (event: ReactKeyboardEvent) => {
     if (event.key !== 'Escape' || !picking) return

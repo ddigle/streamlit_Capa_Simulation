@@ -81,6 +81,18 @@ describe('Space 층 목록 표 도구 막대', () => {
     expect(url.searchParams.getAll('hide')).toEqual(['점유율'])
   })
 
+  it('칸 판 · 막대 단추는 공용 읽기 표(ui/DataTable) 것 — 숨은 입력 + 체크 상자 줄, 창에 고정한 자리를 받고, 단추 풍선은 title 이 아니다', () => {
+    setup()
+    expect([...document.querySelectorAll('.capa-table-tools button')].some((button) => button.hasAttribute('title'))).toBe(false)
+    fireEvent.click(tool('칸 보이기 · 숨기기'))
+    const menu = document.querySelector('.capa-table-pick-menu') as HTMLElement
+    // 판 꼴(.capa-table-pick-menu)은 창에 고정(position fixed)이라 자리를 받지 않으면 창 왼쪽 위에 선다 — 공용 자리 셈이 top · left 를 준다.
+    expect(menu.style.top).not.toBe('')
+    expect(menu.style.left).not.toBe('')
+    expect(menu.querySelectorAll('.capa-table-pick-list .capa-table-pick-input')).toHaveLength(6)
+    expect(menu.querySelectorAll('.capa-table-pick-box[data-on]')).toHaveLength(6)
+  })
+
   it('찾기 — 줄을 거르지 않고 맞는 칸을 밝히며 건수를 「n results」 로 말한다(지금 막대 찾기 「C2」 → 6 results 꼴)', () => {
     setup()
     fireEvent.click(tool('찾기'))

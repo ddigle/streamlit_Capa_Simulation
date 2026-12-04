@@ -5,13 +5,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { ApiError, getJson } from '../../api/client.ts'
 import type { Cell, TableCsv } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
+import { PickRow, ToolButton, usePickMenu } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { resultLabel, searchHits, stepHit } from '../../ui/table.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import type { FloorTable, TableColumn } from './api.ts'
 
-// 막대 단추 이름 — 공용 읽기 표(ui/DataTable)와 같은 글.
+// 막대 단추 이름 — 공용 읽기 표(ui/DataTable)와 같은 글. 막대 단추 · 칸 판 줄 · 판 자리 셈도 공용 읽기 표 것을 쓴다.
 const SEARCH_LABEL = '찾기'
 const PREV_LABEL = '앞 찾은 칸'
 const NEXT_LABEL = '다음 찾은 칸'
@@ -82,7 +83,7 @@ export function FloorTableView(props: { table: FloorTable; onOpen: (floor: strin
   const [hit, setHit] = useState(-1)
   const [full, setFull] = useState(false)
   const pickBox = useRef<HTMLSpanElement>(null)
-  const pickToggle = useRef<HTMLButtonElement>(null)
+  const { pickToggle, pickMenu } = usePickMenu(picking)
   const dialog = useRef<HTMLDialogElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const closePick = useMemo(() => () => setPicking(false), [])
@@ -202,85 +203,54 @@ export function FloorTableView(props: { table: FloorTable; onOpen: (floor: strin
           {searching && query.trim() ? (
             <>
               <output className="capa-table-results">{resultLabel(hits.length)}</output>
-              <button type="button" className="capa-tool" aria-label={PREV_LABEL} title={PREV_LABEL} disabled={!hits.length} onClick={() => go(-1)}>
+              {/* 위아래 단추에는 풍선이 없다(공용 읽기 표 · 지금 찾기 상자 Previous · Next Result 와 같음). */}
+              <button type="button" className="capa-tool" aria-label={PREV_LABEL} disabled={!hits.length} onClick={() => go(-1)}>
                 <Icon name="arrow_upward" />
               </button>
-              <button type="button" className="capa-tool" aria-label={NEXT_LABEL} title={NEXT_LABEL} disabled={!hits.length} onClick={() => go(1)}>
+              <button type="button" className="capa-tool" aria-label={NEXT_LABEL} disabled={!hits.length} onClick={() => go(1)}>
                 <Icon name="arrow_downward" />
               </button>
             </>
           ) : null}
           {empty ? null : (
             <span className="capa-table-pick" ref={pickBox}>
-              <button
-                ref={pickToggle}
-                type="button"
-                className="capa-tool"
-                aria-label={COLUMNS_LABEL}
-                title={COLUMNS_LABEL}
-                aria-expanded={picking}
-                onClick={() => setPicking((on) => !on)}
-                onKeyDown={pickEscape}
-              >
-                <Icon name="visibility" />
-              </button>
+              <ToolButton ref={pickToggle} label={COLUMNS_LABEL} icon="visibility" expanded={picking} onClick={() => setPicking((on) => !on)} onKeyDown={pickEscape} />
               {picking ? (
-                <fieldset className="capa-table-pick-menu" aria-label={COLUMNS_LABEL}>
-                  <label className="capa-table-pick-row">
-                    <input
-                      type="checkbox"
+                <fieldset ref={pickMenu} className="capa-table-pick-menu" aria-label={COLUMNS_LABEL}>
+                  <div className="capa-table-pick-list">
+                    <PickRow
+                      label={ALL_COLUMNS_LABEL}
                       checked={hidden.length === 0}
-                      ref={(box) => {
-                        if (box) box.indeterminate = hidden.length > 0 && hidden.length < table.columns.length
-                      }}
-                      onChange={(event) => setHidden(event.target.checked ? [] : table.columns.map((column) => column.name))}
+                      mixed={hidden.length > 0 && hidden.length < table.columns.length}
+                      onChange={(checked) => setHidden(checked ? [] : table.columns.map((column) => column.name))}
                       onKeyDown={pickEscape}
                     />
-                    <span>{ALL_COLUMNS_LABEL}</span>
-                  </label>
-                  <hr className="capa-table-pick-rule" />
-                  {table.columns.map((column) => (
-                    <label key={column.name} className="capa-table-pick-row">
-                      <input
-                        type="checkbox"
+                    <hr className="capa-table-pick-rule" />
+                    {table.columns.map((column) => (
+                      <PickRow
+                        key={column.name}
+                        label={column.name}
                         checked={!hidden.includes(column.name)}
-                        onChange={(event) =>
-                          setHidden(event.target.checked ? hidden.filter((name) => name !== column.name) : [...hidden, column.name])
-                        }
+                        onChange={(checked) => setHidden(checked ? hidden.filter((name) => name !== column.name) : [...hidden, column.name])}
                         onKeyDown={pickEscape}
                       />
-                      <span>{column.name}</span>
-                    </label>
-                  ))}
+                    ))}
+                  </div>
                 </fieldset>
               ) : null}
             </span>
           )}
           {!empty && csv ? (
-            <button
-              type="button"
-              className="capa-tool"
-              aria-label={CSV_LABEL}
-              title={CSV_LABEL}
+            <ToolButton
+              label={CSV_LABEL}
+              icon="download"
               onClick={() => void saveCsv(csv, hidden, () => void queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' }))}
-            >
-              <Icon name="download" />
-            </button>
+            />
           ) : null}
           {empty ? null : (
-            <button type="button" className="capa-tool" aria-label={SEARCH_LABEL} title={SEARCH_LABEL} onClick={() => setSearching(true)}>
-              <Icon name="search" />
-            </button>
+            <ToolButton label={SEARCH_LABEL} icon="search" onClick={() => setSearching(true)} />
           )}
-          <button
-            type="button"
-            className="capa-tool"
-            aria-label={full ? FULL_EXIT_LABEL : FULL_LABEL}
-            title={full ? FULL_EXIT_LABEL : FULL_LABEL}
-            onClick={() => setFull((on) => !on)}
-          >
-            <Icon name={full ? 'fullscreen_exit' : 'fullscreen'} />
-          </button>
+          <ToolButton label={full ? FULL_EXIT_LABEL : FULL_LABEL} icon={full ? 'fullscreen_exit' : 'fullscreen'} onClick={() => setFull((on) => !on)} />
         </div>
         <div className="st-dataframe" data-testid={props.testId} ref={scroller}>
           <table>
