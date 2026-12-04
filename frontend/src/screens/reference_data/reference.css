@@ -7,7 +7,7 @@
 }
 
 /* 종류 단추 = 지금 st.segmented_control(stButtonGroup) — 무리 테두리 없이 단추마다 1px 테두리를 겹쳐(-1px) 잇고, 양 끝 단추만 둥글다.
-   고른 단추는 청록 테두리 · 10% 바탕(위로 올려 옆 단추 테두리를 덮음). 안쪽 0.25rem 1rem 의 sm 글(지금 3.5px 14px). */
+   고른 단추는 청록 테두리 · 10% 바탕(위로 올려 옆 단추 테두리를 덮음). 안쪽 0.25rem 1rem 의 sm 글(지금 3.5px 14px), 높이 2rem(28px). */
 .capa-segments {
   display: inline-flex;
   flex-wrap: wrap;
@@ -23,6 +23,7 @@
   background: var(--capa-segment-background);
   color: var(--capa-text);
   font: inherit;
+  height: 2rem;
   font-size: var(--st-font-sizes-sm);
   line-height: 1.6;
   cursor: pointer;

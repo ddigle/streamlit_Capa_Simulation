@@ -40,6 +40,7 @@ describe('기준 정보 종류 단추 — 지금 st.segmented_control 꼴', () =
     expect(rule(CSS, '.capa-segments').border).toBeUndefined()
     const button = rule(CSS, '.capa-segment')
     expect(button.padding).toBe('0.25rem 1rem')
+    expect(button.height).toBe('2rem')
     expect(button.border).toBe('var(--capa-bar-outline-width) solid var(--capa-border)')
     expect(button['margin-left']).toBe('calc(-1 * var(--capa-bar-outline-width))')
     expect(rule(CSS, '.capa-segment:first-child')['border-radius']).toBe('var(--st-button-radius) 0 0 var(--st-button-radius)')
