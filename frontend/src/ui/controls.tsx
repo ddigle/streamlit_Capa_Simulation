@@ -100,9 +100,10 @@ export function SearchInput(props: {
   )
 }
 
-// st.text_area 높이 N 가운데 글 칸 밖 몫(라벨 줄 21px · 그 아래 7px · 칸 테두리 2px)과 글 칸 최소 높이(지금 4.25rem — 59.5px).
-const TEXT_AREA_FRAME_PX = 30
-const TEXT_AREA_MIN_PX = 59.5
+// st.text_area 높이 N 가운데 글 상자 밖 몫(라벨 줄 21px · 그 아래 7px)과 글 상자 최소 높이. 지금 테두리는 글 칸(textarea) 바깥 칸이
+// 그려 글 칸 110 · 테두리 칸 112 인데, 새 글 상자는 제 테두리를 높이에 넣으므로(border-box) 상자 높이 = N − 28 · 최소 4.25rem + 2px.
+const TEXT_AREA_FRAME_PX = 28
+const TEXT_AREA_MIN_PX = 61.5
 
 export function TextArea(props: {
   label: string
@@ -126,8 +127,8 @@ export function TextArea(props: {
         value={props.value}
         placeholder={props.placeholder}
         maxLength={props.maxLength}
-        // 지금 st.text_area(height=N)는 N 이 위젯 칸 전체(라벨 줄 1.5rem · 그 아래 0.5rem · 칸 테두리 2px) 높이라 글 칸은 N − 30px 로 선다
-        // (VOC 「내용」 height 140 → 글 칸 110px — 두 앱 장면 w9-fx9 expfx-wl-a).
+        // 지금 st.text_area(height=N)는 N 이 위젯 칸 전체(라벨 줄 1.5rem · 그 아래 0.5rem · 테두리 칸) 높이라 테두리 칸은 N − 28px 로 선다
+        // (VOC 「내용」 height 140 → 테두리 칸 112 · 글 칸 110 — 두 앱 잼 w10 fieldprobe).
         style={props.height ? { height: Math.max(props.height - TEXT_AREA_FRAME_PX, TEXT_AREA_MIN_PX) } : undefined}
         onChange={(event) => props.onChange(event.currentTarget.value)}
         onFocus={() => setFocused(true)}

@@ -28,11 +28,13 @@
   display: flex;
   width: 100%;
 }
+/* 글 칸 · 고르기 상자 — 지금 st.text_input · st.selectbox 테두리 칸 높이 2.5rem(35px — 최소 위젯 높이 토큰), 글 칸 안쪽 왼 0.75rem ·
+   오른 0.5rem · 줄 높이 1.4(두 앱 잼 fieldprobe — VOC 작성자 · 제목: 지금 35 ↔ 앞 판 40). */
 .st-input,
 .st-textarea,
 .st-select-button {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--st-min-element-height);
   padding: 0 12px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
@@ -42,9 +44,13 @@
   font-size: var(--st-font-sizes-sm);
   line-height: 1.6;
 }
-/* 글 상자 — 지금 st.text_area 글 칸 안쪽 0.75rem · 줄 높이 1.4(입력 위젯 줄 높이) · 최소 4.25rem. */
+.st-input {
+  padding: 0 0.5rem 0 0.75rem;
+  line-height: 1.4;
+}
+/* 글 상자 — 지금 st.text_area 글 칸 안쪽 0.75rem · 줄 높이 1.4(입력 위젯 줄 높이) · 글 칸 최소 4.25rem(테두리는 상자에 들어 + 2px). */
 .st-textarea {
-  min-height: 4.25rem;
+  min-height: calc(4.25rem + 2px);
   padding: 0.75rem;
   line-height: 1.4;
   resize: vertical;
