@@ -308,6 +308,77 @@ def test_transition_filters_follow_the_current_order_and_hide_the_unit_key_witho
     assert more.TRANSITION_EMPTY_TEXT in drawn.texts and not drawn.metrics
 
 
+def _thirds_master() -> pd.DataFrame:
+    """모듈 세 행(EQ-TRI 묶음 — 그 시점 보유 지분 1/3 씩) 가운데 한 행만 Qual 을 마쳐 상태가
+    갈리고, 혼자인 호기 하나가 마친 쪽에 더해진다 — 상태별 지분 합이 2/3 · 4/3(정수가 아님)."""
+    equipment = empty_equipment_master()
+    rows = [
+        ("EQ-TRI-A", "EQ-TRI", date(2026, 10, 3), "완료"),
+        ("EQ-TRI-B", "EQ-TRI", date(2026, 10, 20), "계획"),
+        ("EQ-TRI-C", "EQ-TRI", date(2026, 10, 20), "계획"),
+        ("EQ-SOLO", None, date(2026, 9, 5), "완료"),
+    ]
+    for index, (unit, parent, qual, state) in enumerate(rows):
+        equipment.loc[index] = {column: None for column in equipment.columns}
+        equipment.loc[index, ["설비명", "공정소분류", "공정구분", "투자구분", "공정대분류"]] = [
+            unit,
+            "Die Attach",
+            "Line-A",
+            "양산",
+            "조립",
+        ]
+        equipment.loc[index, ["사용기준", "보관유무", "기존설비여부", "레이아웃표시"]] = [
+            "HBM",
+            "N",
+            "N",
+            "N",
+        ]
+        equipment.loc[index, "Main 설비"] = parent
+        equipment.loc[index, "반입일정"] = date(2026, 9, 1) if parent is None else date(2026, 10, 1)
+        equipment.loc[index, "Qual일정"] = qual
+        equipment.loc[index, "Qual상태"] = state
+    return equipment
+
+
+def test_a_status_split_by_a_third_counts_like_the_current_result_box(
+    drawn: _Drawn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """호기 현황 › 상태 분포의 설비대수(그 시점 보유 지분 합)는 지금 결과 상자와 같은 반올림이다
+    — 합성 표본은 상태별 합이 모두 정수라 반올림 자리를 바꿔도 지문이 짚지 못한다(8차 반박 F2).
+    1/3 지분 설비가 한 상태에 들어가는 재료로 값 · 보이는 글을 지금 `_render_result` 가 그린 표와
+    맞댄다."""
+    from capa_simulation.api import equipment_main_view
+    from capa_simulation.services.simulation_cache import get_equipment_status_as_of
+
+    monkeypatch.setattr(equipment_explorer, "render_heading_value", lambda *_, **__: None)
+    as_of = date(2026, 10, 6)
+    status = get_equipment_status_as_of(_thirds_master(), empty_downtime_schedule(), as_of=as_of)
+    ours = equipment_main_view.status_counts(status)
+    shown = equipment_explorer._Shown(
+        question="호기 현황",
+        view="상태 분포",
+        filtered=_thirds_master(),
+        downtime=empty_downtime_schedule(),
+        baseline=pd.DataFrame(),
+        start=date(2026, 9, 1),
+        end=date(2026, 12, 31),
+        as_of=as_of,
+        uses_period=False,
+        transition_stages=(),
+        transition_schedule="전체",
+        transition_confirmations=(),
+        labels=LABELS,
+        today=as_of,
+        owner_tab=None,
+    )
+    equipment_explorer._render_result(shown, expression="표")
+    (theirs,) = drawn.tables
+    split = dict(zip(ours["상태"], ours["설비대수"], strict=True))
+    assert (split["셋업 진행중"], split["가용"]) == (0.666667, 1.333333)
+    assert ours["설비대수"].tolist() == theirs["frame"]["설비대수"].tolist()
+    assert _texts(equipment_main_view.read_table(ours)) == _frame_texts(theirs["frame"])
+
+
 def test_bad_filter_values_are_refused_or_dropped() -> None:
     with pytest.raises(more.ExploreError):
         more.transition_picks({"schedule": "언젠가"})
