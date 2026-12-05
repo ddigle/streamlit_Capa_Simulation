@@ -227,6 +227,16 @@ def test_every_space_route_answers_on_an_empty_fleet(tmp_path: Path, shape: str)
     status, refused = api.post("/space/floors/C1-1F/apply", {"epoch": "old"})
     assert status == 409 and refused["error"] == "layout_locked", refused
     assert refused["message"] == space_no_fleet.NO_FLEET_LAYOUT_LOCK
+    # 「호기 정보」 창 칸 「확인만」(11차 SP3) 도 같은 거절이다 — 편집기가 서지 않아 화면은
+    # 보내지 않는다.
+    status, refused = api.post(
+        "/space/floors/C1-1F/sheet-check",
+        {"epoch": "old", "seq": 1, "mount": "m", "base": 0, "cells": []},
+    )
+    assert status == 409 and refused["error"] == "layout_locked", refused
+    assert refused["message"] == space_no_fleet.NO_FLEET_LAYOUT_LOCK
+    # 저장 안 한 배치 상자는 쉰다(창 칸 「호기 정보 칸 n건」 이 서지 않는다).
+    assert api.get("/space/draft")["pending"] is False
 
 
 def test_fab_apply_and_save_write_only_the_fab_layout(
