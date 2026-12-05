@@ -12,7 +12,7 @@ export function GuideDialog(props: { screen: string | null; onClose: () => void 
   // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
   const dialog = useModal(Boolean(props.screen))
   return (
-    <dialog ref={dialog} className="capa-dialog capa-dialog-st capa-guide-dialog" data-key="page_guide_body" onClose={props.onClose} {...MODAL_PROPS}>
+    <dialog ref={dialog} className="capa-dialog capa-dialog-st capa-dialog-sthead capa-guide-dialog" data-key="page_guide_body" onClose={props.onClose} {...MODAL_PROPS}>
       <header className="capa-dialog-head">
         <h2>{guide.data?.heading ?? SHELL_TEXT.guide}</h2>
         <button type="button" className="capa-dialog-close" aria-label={SHELL_TEXT.close} onClick={props.onClose}>

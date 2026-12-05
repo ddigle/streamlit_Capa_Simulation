@@ -1570,28 +1570,33 @@ a.capa-button {
 /* ---------------------------------------------------------------- Guide 대화상자 */
 /* 공용 팝업(지금 st.dialog) — 창 위 3rem 에 붙는다(세로 가운데 아님 — 지금 st.dialog 는 창 위 42px, 8차 반박 B3: HOME 공정 필터 ·
    기준 정보 · 필요 단축 팝업). */
+/* 상자는 지금 st.dialog(두 앱 잼 frameprobe — HOME 설정 · 가용설비 설정): 테두리 없음 · 둥글기 16px · 그림자(토큰 — 생성기 DIALOG_SHADOW) ·
+   바탕은 페이지 바탕(밝게 rgb(247, 248, 250)). 테두리 1px 자리는 비친 칸으로 남긴다 — 화면마다 맞춘 안쪽 자리(테두리 1 더해 지금 21 등)가
+   그대로 선다. */
 .capa-dialog {
   width: min(860px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
   margin-top: 3rem;
   padding: 0;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-sidebar-base-radius);
-  background: var(--capa-surface);
+  border: var(--capa-bar-outline-width) solid transparent;
+  border-radius: 16px;
+  background: var(--st-background-color);
   color: var(--capa-text);
+  box-shadow: var(--st-dialog-shadow);
 }
 .capa-dialog::backdrop {
   background: var(--capa-nav-shadow);
 }
 /* 머리는 몸과 함께 굴러간다(지금 st.dialog — 두 앱 잰 값: Qual 마감 계산기 팝업을 굴리면 지금 머리는 창 위로 올라가고, 붙은 머리면 굴려
    머리 밑으로 들어간 표의 도구 막대가 머리 위에 그려졌다 — 10차 반박 B4. stlike 팝업 머리도 붙지 않는다). */
+/* 머리 — 지금 st.dialog 머리 바탕은 상자와 같고 아래 가름선이 없다(자리 1px 은 남긴다 — 화면마다 맞춘 본문 자리 그대로). */
 .capa-dialog-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 12px 18px;
-  background: var(--capa-surface);
-  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+  background: transparent;
+  border-bottom: var(--capa-bar-outline-width) solid transparent;
 }
 /* 팝업 머리 닫기(×) — 지금 st.dialog 머리 단추(stBaseButton-headerNoPadding: 1.75rem 네모 · 안 여백 · 테두리 없음). 공용 단추 치수(R1)를
    받지 않는다. */
@@ -1604,12 +1609,17 @@ a.capa-button {
   background: transparent;
   line-height: 1;
 }
+/* 제목 굵기 — 지금 st.dialog 제목은 모두 600(두 앱 잼 — HOME 설정 · 가용설비 설정 21px · 600). 화면 머리 규칙(.<화면> h2)보다 앞서도록
+   팝업 머리 공용 규칙으로 둔다. */
 .capa-dialog-head h2 {
   margin: 0;
   font-size: var(--st-heading-font-sizes-2);
 }
+.capa-dialog > .capa-dialog-head h2 {
+  font-weight: 600;
+}
 /* 지금 st.dialog 머리 꼴(HOME 설정 팝업과 같은 공용 머리 — Guide · 가용설비 설정) — 창 위 3rem 에 붙고(세로 가운데 아님), 제목
-   1.5rem(21px) 굵게 · 앞 아이콘 틈 8px, 닫기는 테두리 없는 아이콘 단추(7차 반박 B5). */
+   1.5rem(21px) · 앞 아이콘 틈 8px, 닫기는 테두리 없는 아이콘 단추(7차 반박 B5). 머리 안쪽 자리는 화면이 맞춘다(가용설비 설정 — tables.css). */
 .capa-dialog-st {
   margin-top: 3rem;
 }
@@ -1618,19 +1628,51 @@ a.capa-button {
   align-items: center;
   gap: 8px;
   font-size: 1.5rem;
-  font-weight: 700;
 }
+/* 지금 st.dialog 머리 · 본문 자리 그대로(stlike Dialog 와 같은 잰 값) — 이 꼴을 쓰는 팝업은 .capa-dialog-sthead 를 단다(Guide). 머리 안쪽
+   21px(테두리 1 더해) · 제목 1.5rem 600 · 줄 높이 1.5 · 앞 아이콘 1.25rem 틈 0.5rem(제목 글 x 45.5 · y 22), 닫기 17px 단추 위 끝 맞춤
+   (오른 21 · 위 22.8), 본문은 제목 줄 아래 20px · 안쪽 21px. */
+.capa-dialog-sthead .capa-dialog-head {
+  align-items: flex-start;
+  padding: 20px 20px 0;
+  border-bottom: 0;
+}
+.capa-dialog-sthead .capa-dialog-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+.capa-dialog-sthead .capa-dialog-head h2 .capa-icon {
+  font-size: 1.25rem;
+}
+.capa-dialog-sthead .capa-dialog-body {
+  padding: 20px 20px 20px;
+}
+/* 팝업 머리 닫기(×) — 지금 st.dialog 머리 단추(stlike .stl-dialog-close 와 같은 잰 값): 안쪽 0.25rem · 둥글기 4px · 위 0.125rem, 굵은 10px ×
+   (아이콘 글꼴 「close」 는 글자 칸의 약 6할만 그려 상자 10px 에 글자 17px). */
 .capa-dialog-close {
   display: inline-grid;
+  flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
+  margin-top: 0.125rem;
+  padding: 0.25rem;
   border: 0;
-  border-radius: var(--st-button-radius);
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+.capa-dialog-close .capa-icon {
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 10px;
+  overflow: visible;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 10px;
 }
 .capa-dialog-close:hover {
   background: var(--capa-surface-subtle);
@@ -1677,8 +1719,9 @@ a.capa-button {
   width: min(1120px, calc(100vw - 28px));
   max-width: calc(100vw - 28px);
 }
+/* Guide 본문 — 지금 Guide 첫 글은 공용 st 본문보다 1px 아래(두 앱 잼 frameprobe — 첫 글 x 21 · y 74.5). */
 .capa-guide-dialog .capa-dialog-body {
-  padding: 4px 21px 21px;
+  padding-top: 21px;
 }
 .capa-guide {
   line-height: 1.6;
