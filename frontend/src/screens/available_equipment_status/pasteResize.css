@@ -1,0 +1,49 @@
+/* 붙여넣기 창 크기 조절 손잡이 — 지금 paste_window.css(.capa-paste-handle-* · 끄는 동안 글 고르기 막음 · 글 칸 resize 끔). 창 크기를 정한
+   동안(data-paste-sized)만 글 칸 높이가 창 변수(--eq-paste-text-h)를 따른다. */
+html[data-capa-paste-dragging] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.eq-paste-anchor {
+  display: none;
+}
+.capa-paste-handle {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.capa-paste-handle-right {
+  top: 0;
+  right: 0;
+  bottom: 18px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.capa-paste-handle-bottom {
+  left: 0;
+  right: 18px;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+.capa-paste-handle-corner {
+  right: 2px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--st-text-color, var(--capa-text));
+  cursor: nwse-resize;
+  opacity: 0.55;
+  background-image: linear-gradient(135deg, transparent 0 58%, currentColor 58% 66%, transparent 66% 74%, currentColor 74% 82%, transparent 82%);
+}
+.capa-paste-handle-corner:hover,
+.capa-paste-handle-corner:focus-visible {
+  opacity: 1;
+}
+dialog[data-key='equipment_import_dialog'] .eq-import-paste textarea {
+  resize: none;
+}
+dialog[data-paste-sized] .eq-import-paste textarea {
+  height: var(--eq-paste-text-h) !important;
+}

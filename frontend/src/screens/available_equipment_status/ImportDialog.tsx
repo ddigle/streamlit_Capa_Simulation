@@ -4,7 +4,7 @@
 // 붙여넣기」 3 : 「또는 CSV 파일 업로드」 2) → 미리보기(머리 줄 · 신규 · 기존 대체 · 변경 없음 · 바뀔 행 표). 창 안에 글을 두지 않는다 —
 // 연 순간의 맞대는 규칙 · 미리보기 알림 · 주의 · 거부는 모두 알림창 · Alarm. 「편집본에 넣기」 는 미리본 뒤에만 열리고, 서버가 입력 ·
 // 편집본이 그대로인지 다시 본다(바뀌었으면 미리보기를 새로 짓는다). 닫으면 입력 · 미리보기를 버린다(지금 새 방문 때 거두기).
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -23,6 +23,7 @@ import {
   type ImportReview,
 } from './tables.ts'
 import { TITLE } from './text.ts'
+import { PasteResize } from './PasteResize.tsx'
 
 const T = {
   target: '등록할 표',
@@ -47,6 +48,9 @@ function tellError(text: string): void {
   tell([{ id: `FL-04-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, code: 'FL-04', kind: 'event', level: 'error', short: text, full: text }])
 }
 
+/** 지금 equipment_import_dialog IMPORT_SIZE_KEY — 이 브라우저가 창 크기를 기억하는 칸(capa-paste-size:import). */
+export const PASTE_SIZE_KEY = 'import'
+
 export function ImportDialog(props: { open: boolean; draftId: string | null; onClose: () => void; onApplied: (draft: unknown) => void }) {
   const { open, draftId } = props
   const [context, setContext] = useState<ImportContext | null>(null)
@@ -57,6 +61,8 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
   const [review, setReview] = useState<ImportReview | null>(null)
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const pasteBox = useRef<HTMLDivElement>(null)
+  const pasteArea = useCallback(() => pasteBox.current?.querySelector('textarea') ?? null, [])
 
   useEffect(() => {
     if (!open || !draftId) return
@@ -141,6 +147,7 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
   return (
     <Dialog title={texts?.title ?? '엑셀·CSV로 한꺼번에'} icon="upload_file" width="large" open={open} onClose={close} name="equipment_import_dialog">
       <div className="eq-import">
+        <PasteResize sizeKey={PASTE_SIZE_KEY} area={pasteArea} />
         <div className="eq-import-actions" data-key="capa_paste_actions_equipment_import">
           <StButton icon="preview" busy={busy} onClick={() => void run(false)} name="equipment_import_preview_v1">
             {T.preview}
@@ -177,8 +184,9 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
           <Checkbox label={texts?.layoutLabel ?? ''} help={texts?.layoutHelp} checked={layout} onChange={setLayout} name="equipment_import_paste_layout_v1" />
         ) : null}
         <div className="eq-import-inputs">
-          <div className="eq-import-paste">
-            <TextArea label={T.paste} value={text} onChange={setText} height={180} name="equipment_import_clipboard_v1" />
+          <div className="eq-import-paste" ref={pasteBox}>
+            {/* 글 칸 높이는 지금 paste_text_area(height=220 — 글 상자 190, 두 앱 잰 값) — 창 크기를 정하면 그 높이를 따른다(PasteResize). */}
+            <TextArea label={T.paste} value={text} onChange={setText} height={190} name="equipment_import_clipboard_v1" />
           </div>
           <div className="eq-import-upload">
             <label className="stl-label" htmlFor="equipment_import_upload_v1">
