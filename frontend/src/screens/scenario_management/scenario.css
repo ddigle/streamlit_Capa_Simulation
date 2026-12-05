@@ -516,7 +516,9 @@
   padding: 3.5px 1.4px;
   border-bottom: 1px solid var(--st-border-color);
 }
+/* 규칙 줄 — 지금 panel_style 의 규칙 줄(위 0.45rem · 아래 0 · 선 없음): 줄 위 → 부제 31.1(두 앱 장면 w12-screens-misc rules). */
 .smg-check-rules {
+  padding-top: 7.6px;
   padding-bottom: 0;
   border-bottom: 0;
 }
@@ -605,6 +607,20 @@
 /* 묶음 표 칸 위 틈 — 부제 아래 2.8 을 더한 뒤 부제 위 → 표 위 47.7(지금 잰 값)이 되게 6 → 5.3. */
 .smg-check-group .smg-check-table {
   margin-top: 5.3px;
+}
+/* 규칙 줄을 편 표 — 지금 부제 바로 아래 표 소제목(틈 없음) · 소제목 위 → 표 위 43.6 · 표 아래 → 「앞 n행」 8.8(두 앱 장면 w12-screens-misc rules). */
+.smg-check-rules > .smg-check-group-head + .stl-caption {
+  margin-bottom: 0;
+}
+.smg-check-rules .smg-check-table {
+  gap: 2px;
+  margin-top: 0;
+}
+.smg-check-rules .smg-check-foot {
+  margin-top: 6.8px;
+}
+.smg-check-rules .smg-check-table + .smg-check-table {
+  margin-top: 1.4px;
 }
 /* 「앞 n행」 줄 — 지금 표 아래 8.8px(표 칸 사이 4 + 4.8), 칸 사이 gap small 14. */
 .smg-check-foot {
