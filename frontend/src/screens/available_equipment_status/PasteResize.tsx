@@ -112,20 +112,23 @@ export function PasteResize(props: { sizeKey: string; area: () => HTMLTextAreaEl
     },
     [host, outside],
   )
-  const unpaint = useCallback(() => {
-    const dialog = host()
-    if (!dialog) return
-    if (base.current !== null) dialog.style.width = base.current
-    dialog.style.removeProperty('--eq-paste-text-h')
-    dialog.removeAttribute('data-paste-sized')
-  }, [host])
+  // 창 크기를 걷는다 — 닫힌 뒤(이 칸이 걷힌 뒤)에도 <dialog> 는 남으므로 그 창을 받아 되돌린다(host() 는 그때 이미 비었을 수 있음).
+  const unpaint = useCallback(
+    (dialog: HTMLDialogElement | null = host()) => {
+      if (!dialog) return
+      if (base.current !== null) dialog.style.width = base.current
+      dialog.style.removeProperty('--eq-paste-text-h')
+      dialog.removeAttribute('data-paste-sized')
+    },
+    [host],
+  )
 
   // 창이 선 뒤(손잡이 자리를 찾은 뒤) 기억한 크기를 입히고, 창이 닫히면(이 칸이 걷히면) 기본 크기로 되돌린다.
   useEffect(() => {
     if (!target) return
     const remembered = load(storageKey)
     if (remembered) paint(remembered)
-    return () => unpaint()
+    return () => unpaint(target)
   }, [target, storageKey, paint, unpaint])
 
   const down = (axes: Axes) => (event: PointerEvent<HTMLDivElement>) => {

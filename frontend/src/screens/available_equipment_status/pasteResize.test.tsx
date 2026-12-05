@@ -67,4 +67,14 @@ describe('손잡이', () => {
     expect(dialog.hasAttribute('data-paste-sized')).toBe(false)
     expect(dialog.style.getPropertyValue('--eq-paste-text-h')).toBe('')
   })
+
+  it('창을 닫으면(칸이 걷히면) 남은 <dialog> 의 크기 표지를 걷는다 — 다시 열면 기본 크기에서 기억을 입힌다', () => {
+    window.localStorage.setItem(`${PASTE_SIZE_PREFIX}import`, JSON.stringify({ width: 900, text: 240 }))
+    const { dialog, view } = draw()
+    expect(dialog.hasAttribute('data-paste-sized')).toBe(true)
+    view.unmount()
+    expect(dialog.hasAttribute('data-paste-sized')).toBe(false)
+    expect(dialog.style.getPropertyValue('--eq-paste-text-h')).toBe('')
+    expect(dialog.querySelector('[data-capa-paste-handle]')).toBeNull()
+  })
 })
