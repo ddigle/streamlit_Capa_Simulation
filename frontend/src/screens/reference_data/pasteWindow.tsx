@@ -63,7 +63,7 @@ function save(size: PasteSize | null) {
 }
 
 /** 창(dialog)과 글 칸에 걸 크기 서식 · 손잡이 셋. 창이 열린 동안만 부른다(닫히면 걷혀 다음에 열 때 기억을 다시 읽는다). */
-export function usePasteWindow(text: RefObject<HTMLElement | null>, frame?: RefObject<HTMLElement | null>) {
+export function usePasteWindow(text: RefObject<HTMLElement | null>, frame?: RefObject<HTMLElement | null>, open = true) {
   // 창을 따로 주지 않으면 글 칸을 품은 dialog 다(부품이 dialog 를 쥔 화면 — 표준 목표 Dialog).
   const frameOf = useCallback((): HTMLElement | null => frame?.current ?? text.current?.closest('dialog') ?? null, [frame, text])
   const [size, setSize] = useState<PasteSize | null>(() => load())
@@ -89,14 +89,15 @@ export function usePasteWindow(text: RefObject<HTMLElement | null>, frame?: RefO
     },
     [chrome],
   )
-  // 기억한 크기는 연 뒤 화면 안으로 다시 맞춘다(창 크기가 그 사이 바뀌었을 수 있다).
+  // 열 때마다 기억 칸을 다시 읽어(다른 화면 붙여넣기 창이 바꾼 크기 · 지운 기억을 따른다 — 지금 창을 열 때 읽는 것과 같다) 화면 안으로
+  // 맞춘다(창 크기가 그 사이 바뀌었을 수 있다). 늘 붙어 있는 창(표준 목표)은 open 이 열림을 알린다.
   useEffect(() => {
-    if (!size) return
-    const fitted = fit(size)
-    if (fitted.width !== size.width || fitted.text !== size.text) setSize(fitted)
-    // 연 때 한 번.
+    if (!open) return
+    const held = load()
+    setSize(held ? fit(held) : null)
+    // 열 때 한 번.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [open])
   useEffect(() => () => document.documentElement.removeAttribute('data-capa-paste-dragging'), [])
 
   const down = (axes: { x: boolean; y: boolean }) => (event: PointerEvent<HTMLElement>) => {

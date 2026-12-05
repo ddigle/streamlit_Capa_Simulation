@@ -22,7 +22,7 @@ export function PasteDialog(props: {
   const area = useRef<HTMLTextAreaElement>(null)
   // 창 크기 손잡이 · 크기 기억(지금 render_paste_window — 창 오른쪽 · 아래 변과 모서리, 그 브라우저가 기억). 거절한 빈 틀에는 없다(지금 본문이
   // 손잡이를 세우기 전에 돌아감).
-  const sizer = usePasteWindow(area)
+  const sizer = usePasteWindow(area, undefined, props.open && !props.refused)
   const empty = text.trim() === ''
   const close = () => {
     // 닫기(X · 바깥 · Esc)는 글 칸을 비운다 — 다시 열면 여는 알림이 다시 선다(지금 호스트가 글 칸 값을 지우는 것과 같다).

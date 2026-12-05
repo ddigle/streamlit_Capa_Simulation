@@ -4,10 +4,10 @@ import { useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clampSize, dragSize, PASTE_HANDLE_LABEL, PASTE_SIZE_STORAGE, parseSize, usePasteWindow } from './pasteWindow.tsx'
 
-function Harness() {
+function Harness(props: { open?: boolean }) {
   const area = useRef<HTMLTextAreaElement>(null)
   const frame = useRef<HTMLDivElement>(null)
-  const sizer = usePasteWindow(area, frame)
+  const sizer = usePasteWindow(area, frame, props.open ?? true)
   return (
     // 창 폭 서식(min(…px, 100vw − 32px))은 시험 DOM 이 읽지 못해 기억한 폭을 표지로 함께 단다.
     <div ref={frame} data-testid="frame" data-width={sizer.size?.width} style={sizer.dialogStyle}>
@@ -63,5 +63,16 @@ describe('붙여넣기 창 크기(지금 paste_window)', () => {
     const view = render(<Harness />)
     expect(view.getByTestId('frame').getAttribute('data-width')).toBe('900')
     expect(view.getByTestId('text').style.height).toBe('180px')
+  })
+
+  it('늘 붙어 있는 창은 열 때마다 기억 칸을 다시 읽는다(다른 화면 창이 바꾼 크기 · 지운 기억)', () => {
+    const view = render(<Harness open={false} />)
+    window.localStorage.setItem(PASTE_SIZE_STORAGE, JSON.stringify({ width: 800, text: 200 }))
+    view.rerender(<Harness open />)
+    expect(view.getByTestId('frame').getAttribute('data-width')).toBe('800')
+    view.rerender(<Harness open={false} />)
+    window.localStorage.removeItem(PASTE_SIZE_STORAGE)
+    view.rerender(<Harness open />)
+    expect(view.getByTestId('frame').hasAttribute('data-width')).toBe(false)
   })
 })

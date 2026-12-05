@@ -220,6 +220,7 @@ export default function CalculationResult() {
   const conditions: TabConditions = { process: shared, origin, view, level, detail, filters, page }
   const query = useCalculationTab(source, tab, conditions, resolved)
   const queryClient = useQueryClient()
+  const [retries, setRetries] = useState(0)
   const data = query.data
   const blocks = data?.blocks
   const tabs = pick<TabsBlock>(blocks, 'tabs')
@@ -286,6 +287,8 @@ export default function CalculationResult() {
   // 선다 — 두 앱 장면 w12-screens-misc crash). 판 글 · 참고 번호는 바깥 틀 부품(StopPanel)이 받고, 「다시 시도」 는 이 화면 몫 질의만 다시 받는다.
   const unhandled = pick<{ kind: string; line: string }>(blocks, 'unhandled')
   if (unhandled && tabs) {
+    // 판은 「다시 시도」 때만 새로 선다(참고 번호 한 번 — 바깥 틀 ScreenHost 가 판을 붙드는 것과 같다). 다시 받기 · 탭 옮김으로는 다시 적지 않는다
+    // (지금 st.tabs 옮김은 회차를 돌리지 않아 카드가 그대로다).
     return (
       <div className="calc-screen" data-testid="calculation-result" data-tab={tab}>
         <h1 className="capa-sr-only">{title}</h1>
@@ -296,9 +299,12 @@ export default function CalculationResult() {
         />
         <div className="calc-unhandled">
           <StopPanel
-            key={`${tab}:${unhandled.kind}:${unhandled.line}:${query.dataUpdatedAt}`}
+            key={retries}
             failure={{ screen: SCREEN, kind: unhandled.kind, message: unhandled.line, frames: [] }}
-            onRetry={() => void queryClient.resetQueries({ predicate: (item) => screenOwns(item.queryKey, SCREEN) })}
+            onRetry={() => {
+              setRetries(retries + 1)
+              void queryClient.resetQueries({ predicate: (item) => screenOwns(item.queryKey, SCREEN) })
+            }}
           />
         </div>
       </div>
