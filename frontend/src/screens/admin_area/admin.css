@@ -732,6 +732,10 @@
   border-color: var(--st-border-color);
   min-width: 0;
 }
+/* 높이를 정하지 않은 st.data_editor(라인 그룹 — 기본 상한 350) 칸은 표 상자 아래 7.4px 를 더 먹는다(잰 표 350 · 칸 357.4). */
+.adm-edit-form-auto > .adm-editor {
+  padding-bottom: 7.4px;
+}
 
 @media (max-width: 767.98px) {
   .adm-heading-box {

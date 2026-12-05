@@ -313,6 +313,7 @@ function ProcessGroupEditor(props: { data: SettingsData; profile: ProcessGroup }
               placeholder={String(t.note_placeholder)}
               noteLabel={props.data.texts.note_label}
               onSave={() => void save()}
+              room
             />
           )}
           <NoticeLine notice={saver.notice} />
