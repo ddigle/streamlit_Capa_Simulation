@@ -258,10 +258,10 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
         </h4>
         {cutoff.isError ? <p className="eq-error">{TEXT.failed}</p> : null}
         {data?.locked ? (
-          // 자리에는 표지 한 마디, 까닭은 풍선 — 지금 st.caption(help=locked_reason)의 ⓘ 풍선(공용 풍선).
+          // 자리에는 표지 한 마디, 까닭은 풍선 — 지금 st.caption(help=locked_reason)의 ⓘ 풍선(공용 풍선 · help= 는 마크다운).
           <p className="capa-caption">
             <Icon name="lock" /> {TEXT.cutoffLocked}
-            <Help text={data.locked} markdown={false} />
+            <Help text={data.locked} />
           </p>
         ) : null}
         {editable && data?.missing_text ? (

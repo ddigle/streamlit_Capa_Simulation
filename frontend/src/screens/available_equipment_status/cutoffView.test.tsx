@@ -264,6 +264,9 @@ describe('잠긴 Cut-off 창 맨 표(지금 st.dataframe — 가정 설비 시�
       const caption = document.querySelector('.capa-caption') as HTMLElement
       expect(caption.getAttribute('title')).toBeNull()
       expect(caption.querySelector('button[data-help]')).not.toBeNull()
+      // 까닭 글은 지금 st.caption(help=) 처럼 마크다운 풍선이다 — 맨 글 풍선(markdown={false})은 닫힌 동안에도 숨은 글 상자를 둔다.
+      expect(caption.querySelector('[role="tooltip"]')).toBeNull()
+      expect(caption.querySelector('button[data-help]')?.getAttribute('aria-describedby')).toBeNull()
       expect(document.querySelector('[data-key="equipment_cutoff_submit_row_v1"]')).toBeNull()
     } finally {
       payload = PAYLOAD
