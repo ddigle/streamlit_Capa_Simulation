@@ -63,6 +63,7 @@ from capa_simulation.api.available_equipment_view import (
     calculation_frames,
     common_notes,
     default_period,
+    empty_fleet,
     frame_table,
     open_view,
     shared_processes,
@@ -503,11 +504,14 @@ def main_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[str
 
     ask = ask_of(query, opened.today)
     rows = filtered_frames(opened, query)
+    # 호기가 없으면 지금 화면은 탐색기를 부르지 않아 호기 알림(EQ-20 · EQ-22 · EQ-21)을 내지도
+    # 걷지도 않는다(`empty_fleet`).
+    fleet = not empty_fleet(opened)
     notes = [
         *common_notes(opened, load_process_cutoff(opened.equipment_db)),
-        *unit_notes(opened, rows.all_equipment),
+        *(unit_notes(opened, rows.all_equipment) if fleet else []),
     ]
-    if ask.question == "호기 현황" and ask.view in UNIT_NAME_VIEWS:
+    if fleet and ask.question == "호기 현황" and ask.view in UNIT_NAME_VIEWS:
         notes.append(unconfirmed_note(opened, rows.all_equipment))
     first, last = default_period(opened.today)
     start, end = _day(query.get("start"), first), _day(query.get("end"), last)

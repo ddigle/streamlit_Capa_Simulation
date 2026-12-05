@@ -230,6 +230,14 @@ def calculation_frames(opened: Opened) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
     return opened.frames
 
 
+def empty_fleet(opened: Opened) -> bool:
+    """화면 호기가 하나도 없나(계산 사본 설비 마스터가 빔) — 지금 화면 `using_dashboard_sample`
+    이고 「샘플 데이터」 스위치는 새 앱에 없어 늘 끈 모습이다. 그 화면은 Summary › Main 에 「등록된
+    호기가 없습니다.」 만 그리고 탐색기(`render_equipment_explorer`)를 부르지 않아 호기
+    알림(`EQ-20` · `EQ-22` · `EQ-21`)을 내지도 걷지도 않는다."""
+    return bool(calculation_frames(opened)[1].empty)
+
+
 def screen_processes(opened: Opened) -> list[str]:
     """화면 호기의 공정(설비 마스터 `공정소분류` · 기존보유 `공정`) — Cut-off 빠짐 판정 재료."""
     from capa_simulation.services.monthly_equipment_availability import processes_in
@@ -777,7 +785,8 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
             process_options, hits, shared, process_format, query.get("porigin") or None
         ),
         f"{SUMMARY}/picker": picker_texts(),
-        f"{SUMMARY}/alerts.units": unit_notes(opened, equipment),
+        # 호기가 없으면 탐색기를 부르지 않는 지금 화면처럼 호기 알림을 싣지 않는다(해소 칸도 없음).
+        f"{SUMMARY}/alerts.units": [] if empty_fleet(opened) else unit_notes(opened, equipment),
     }
     # 기준일 · 단계 전환 거름 칸(카드 — 고른 값과 상관없는 재료).
     from capa_simulation.api import equipment_explore_views as more

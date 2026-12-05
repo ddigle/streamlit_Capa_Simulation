@@ -13,6 +13,7 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import pytest
 from asgi_driver import http
@@ -23,6 +24,7 @@ from starlette.routing import Mount
 from capa_simulation import settings
 from capa_simulation.api import available_equipment_view as view
 from capa_simulation.api import equipment_drafts, grid_drafts
+from capa_simulation.api import equipment_main_view as main
 from capa_simulation.api.identity_gate import RequestIdentityGate
 from capa_simulation.persistence.equipment_cache import clear_equipment_repository
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
@@ -43,7 +45,7 @@ def empty(tmp_path: Path) -> Iterator[Starlette]:
     clear_equipment_repository()
     equipment_drafts.BOOK.clear()
     grid_drafts.BOOK.clear()
-    routes = [*view.ROUTES, *grid_drafts.routes(), *equipment_drafts.ROUTES]
+    routes = [*view.ROUTES, *main.ROUTES, *grid_drafts.routes(), *equipment_drafts.ROUTES]
     yield Starlette(
         routes=[Mount("/api/v1", app=Starlette(routes=routes))],
         middleware=[Middleware(RequestIdentityGate)],
@@ -99,6 +101,25 @@ def test_the_main_tab_carries_the_first_data_guide_like_the_page(empty: Starlett
         "설비 마스터 탭에서 붙여넣기",
         None,
     ]
+
+
+def test_an_empty_fleet_carries_no_unit_alerts_like_the_page(empty: Starlette) -> None:
+    """빈 설비 DB 의 Summary — 지금 화면(「샘플 데이터」 끈 모습)은 「등록된 호기가 없습니다.」 만
+    그리고 탐색기를 부르지 않아 일정 미정(EQ-20) · 사용기준 밖(EQ-22) · 미확인(EQ-21) 알림을 내지도
+    걷지도 않는다. 새 서버 Summary 알림 · 볼 내용 알림에도 그 칸(해소 칸 포함)이 없다(11차 반박
+    F3)."""
+    unit_codes = {"EQ-20", "EQ-21", "EQ-22"}
+    status, body = _call(empty, "GET", "/views/available-equipment?tab=summary")
+    assert status == 200, body
+    alerts = body["data"]["blocks"]["available_equipment_status@Summary/alerts"]["items"]
+    assert not unit_codes & {item.get("code") for item in alerts}, alerts
+    for question, shown in (("호기 현황", "호기 목록"), ("비가동 호기", None)):
+        asked = {"question": question, **({"view": shown} if shown else {})}
+        status, body = _call(empty, "GET", f"/views/available-equipment/main?{urlencode(asked)}")
+        assert status == 200, body
+        blocks = body["data"]["blocks"]
+        notes = next(value["items"] for name, value in blocks.items() if name.endswith("alerts"))
+        assert not unit_codes & {item.get("code") for item in notes}, (question, notes)
 
 
 def test_a_saved_fleet_has_no_first_data_guide(empty: Starlette) -> None:
