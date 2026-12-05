@@ -2,9 +2,9 @@
  "about": "React 판 점검표 처분 기록 — 산출 결과(calculation_result) 웨이브(2026-12-02). 처분 갈래: 통과(근거 칸) · 부분 · 장면(합성 표본에 그 장면이 없음) · 장치(Streamlit 회차 · 세션 장치라 React 에 해당 없음) · 다른 화면(그 화면 웨이브 몫) · 껍데기(공용 공정 머리 칩 · 탭 표지 — 바깥 틀 몫, 아직 없음).",
  "scope": "산출 결과 점검표 131항목 전부",
  "summary": {
-  "통과": 42,
+  "통과": 43,
   "장치": 9,
-  "장면": 2,
+  "장면": 1,
   "다른 화면": 78
  },
  "rows": [
@@ -217,11 +217,11 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "",
+   "evidence": "12차 screens-misc 두 앱 장면(worklog react-trial/w12-screens-misc/out/probe-g10-w.json ttloutside · probe-ttl-g9nd.json — tools/p12_probe.py, 장면 장치 CAPA_W12_OUTSIDE=\"Mold:BOX:0;AVI:PCB:1\": 두 앱의 simulation_cache.get_unimplemented_basis_processes 답을 합성 계산 밖 공정 둘로, 대당 Capa · 소요대수 · 확보율 탭 ⓘ 에 마우스 1.5초)",
    "id": "test_calculation_result_tabs::test_the_three_result_tables_carry_an_outside_calculation_mark_with_its_balloon",
    "confidence": "중",
-   "verdict": "장면",
-   "note": "장면 — 합성 표본에 BOX · PCB 경로가 없다. 표지 · 풍선은 지금 함수(outside_calculation_mark) 그대로 세 탭 제목 줄 덩이에 싣고 화면은 글 + ⓘ 풍선으로 그린다",
+   "verdict": "통과",
+   "note": "12차 screens-misc: 통과 — 세 탭 표 제목 줄에 두 앱 모두 「계산 밖 2공정」(sm 12.25 · 글 끝 → ⓘ 5.3 · ⓘ 14) · 풍선 글 같음(「소요기준 BOX · PCB 공정은 산식이 정해질 때까지 … 이 기간: Mold (BOX — 일부 경로) · AVI (PCB)」 — 일부 경로 꼬리 · 표시명 · 빠진 소요기준). 남은 것: ⓘ x 2.4px(글 폭) · 공용 풍선 가로 맞춤 · 앞 처분(장면): 장면 — 합성 표본에 BOX · PCB 경로가 없다. 표지 · 풍선은 지금 함수(outside_calculation_mark) 그대로 세 탭 제목 줄 덩이에 싣고 화면은 글 + ⓘ 풍선으로 그린다",
    "sentence": "조회기간에 소요기준 BOX · PCB 경로가 있는 공정이 있으면 대당 Capa · 소요대수 · 확보율 표 제목 줄에 같은 「계산 밖 n공정」 표지가 서고, 풍선이 까닭과 공정 표시명 · 빠진 소요기준을 말한다 — 경로 일부만 빠진 공정은 「— 일부 경로」. 경고 알림은 아니고(UI-NTF-05), 표는 두 계산이 그 경로를 버린 그대로다."
   },
   {

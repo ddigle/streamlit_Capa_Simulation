@@ -5,9 +5,9 @@
   "다른 화면": 65,
   "다음 웨이브": 67,
   "코드": 22,
-  "부분": 8,
+  "부분": 9,
   "통과": 89,
-  "장면": 92,
+  "장면": 91,
   "장치": 74
  },
  "rows": [
@@ -1489,11 +1489,11 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "LegacyTrace blocked",
+   "evidence": "12차 screens-misc 두 앱 장면(worklog react-trial/w12-screens-misc/out/probe-g04.json — 합성 변형 표본 tools/g04_sample.py: 시험 도우미 build_legacy_database · initialize · _add_unmergeable_trace 로 지은 설비 DB + 공유 합성 시나리오 DB, 시나리오 관리 「설비 시나리오」 탭) · LegacyTrace blocked",
    "id": "test_equipment_scenario_screens::test_an_unmergeable_legacy_trace_opens_the_screens_without_schedules_and_says_restore",
    "confidence": "상",
-   "verdict": "장면",
-   "note": "3차 eq-scenario — 합쳐지지 않는 옛 배포 표본 없음",
+   "verdict": "부분",
+   "note": "12차 screens-misc: 부분 — 지금 앱은 「옛 배포 리비전 1개 · 설비 저장 막힘」 · 「이어 쓰기 막힘」 · 꺼진 「이대로 이어 쓰기」(풍선 「옛 배포로 저장한 공통 대장이 설비 시나리오 일정과 합쳐지지 않아 이어 쓸 수 없습니다 — … 런북 4-2 대로 백업을 복원하세요.」) · 시나리오 표가 선다. 새 앱은 설비 시나리오 창구가 503 — 「「운영 일정」 r3을 지금 공통 대장과 합칠 수 없습니다 — …」 한 줄만(새 서버 equipment_scenarios.open_session 이 기본 쌍에서 합쳐지지 않으면 그대로 던짐 — 일정 없이 엶 갈래 없음, avail-ui 몫). 화면(EquipmentWrites LegacyTrace 「blocked」)은 이미 있음 · 앞 처분(장면): 3차 eq-scenario — 합쳐지지 않는 옛 배포 표본 없음",
    "sentence": "옛 배포 리비전이 공식 일정과도 합쳐지지 않으면 설비 화면이 「준비하지 못했습니다」 로 멈추지 않고 공통만 읽어 **일정 없이** 연다(배지 「일정 없이 엶」·알림). 설비 시나리오 탭은 이어 쓰기 단추 대신 그 까닭과 백업 복원을 말하고, Space 도 열린다(편집 잠금)."
   },
   {
