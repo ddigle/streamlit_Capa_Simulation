@@ -354,7 +354,7 @@ export function DowntimeTable(props: {
             </Popover>
           </>
         ) : null}
-        <span className="eq-dt-spacer" />
+        {/* 「표 보기 ▾」 는 작업 줄 끝(오른쪽 끝은 표 막대 자리 — 지금 toolbar_room_css · 두 앱 그림 before-wl-dt). */}
         <Popover label={view.label} icon={view.icon} help={view.help} name="equipment_downtime_view_view_popover">
           {(close) => (
             <div className="eq-dt-view">

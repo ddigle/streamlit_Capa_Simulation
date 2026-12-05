@@ -254,8 +254,7 @@
 }
 .hs-button:focus-visible,
 .hs-icon-button:focus-visible,
-.hs-expander-head:focus-visible,
-.hs-add-row:focus-visible {
+.hs-expander-head:focus-visible {
   outline: 2px solid var(--capa-accent);
   outline-offset: 1px;
 }
@@ -533,47 +532,6 @@
 }
 .hs-table td[data-align='right'] {
   text-align: right;
-}
-.hs-cell-locked {
-  color: var(--capa-text-muted);
-}
-.hs-cell-select,
-.hs-cell-input {
-  width: 100%;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 0;
-  background: transparent;
-  font-size: 14px;
-}
-.hs-cell-select:focus,
-.hs-cell-input:focus {
-  outline: 2px solid var(--capa-accent);
-  outline-offset: -2px;
-}
-.hs-num {
-  text-align: right;
-}
-.hs-cell-action {
-  width: 36px;
-  text-align: center;
-}
-.hs-add-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 0;
-  border-top: 1px solid var(--st-dataframe-border-color);
-  background: transparent;
-  color: var(--capa-text-muted);
-  font-size: 14px;
-  text-align: left;
-  cursor: pointer;
-}
-.hs-add-row:hover {
-  color: var(--capa-accent);
 }
 
 /* 펼침(st.expander) */

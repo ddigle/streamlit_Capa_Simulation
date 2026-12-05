@@ -61,6 +61,8 @@ export interface LocalGridOptions {
   csv?: ((shown: readonly number[]) => string) | null
   /** 표 높이 상한 — 지금 st.data_editor 기본 25rem(350px). */
   maxHeight?: number
+  /** 표 높이를 못박는다(지금 st.data_editor height= — 내용이 적어도 그 높이). 없으면 내용 높이와 상한 가운데 작은 쪽. */
+  fixedHeight?: number
   /** 막대 단추 data-key 앞머리. */
   name?: string
   /** 막대에 「전체 화면」 을 둔다(지금 st.data_editor 막대 — 팝업 밖 표만, 팝업 안 표는 없다). */
@@ -1789,7 +1791,7 @@ export function EditGrid(props: EditGridProps) {
   // glide 꼴 표 — 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 상한(350) 가운데 작은 쪽(지금 glide 표 높이). glide 는 막대가 자리를 차지하지
   // 않지만 브라우저 가로 막대는 자리를 차지하므로, 가로로 넘친 표는 막대 두께만큼 더해 마지막 줄을 덮지 않는다(상한 안에서).
   const appendOn = dynamic && Boolean(local?.onAddRow)
-  const localHeight = glideLook ? Math.min(local?.maxHeight ?? LOCAL_MAX_H, HEAD_H + (rows + (appendOn ? 1 : 0)) * rowH + 2 + hbar) : null
+  const localHeight = glideLook ? (local?.fixedHeight ?? Math.min(local?.maxHeight ?? LOCAL_MAX_H, HEAD_H + (rows + (appendOn ? 1 : 0)) * rowH + 2 + hbar)) : null
   const localColumns = useMemo(() => {
     if (!localOn) return []
     const out: { c: number; label: string; hidden: boolean }[] = []

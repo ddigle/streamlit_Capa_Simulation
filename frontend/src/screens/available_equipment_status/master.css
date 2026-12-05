@@ -14,6 +14,8 @@
 .eqm-left {
   position: relative;
   display: grid;
+  /* 한 칸 — 칸 폭은 왼쪽 칸 폭을 넘지 않는다(편집 표 바닥 표는 재기 전 첫 폭이 1000px 이라, 저절로 크는 칸이면 그 폭에 머문다). */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 14px;
   flex: 1 1 0;
@@ -952,7 +954,9 @@
 /* 기존 보유대수 작은 편집표 — 표는 편집 표 바닥 로컬 편집 꾸러미(EditGrid local)가 그린다(막대가 표 위 작업 줄 오른쪽 끝에 서게 그릇은 넘침을 자르지 않는다). */
 .eqm-small {
   display: grid;
-  gap: 0.55rem;
+  grid-template-columns: minmax(0, 1fr);
+  /* 줄 사이는 Streamlit 세로 칸 틈 1rem(지금 앱 14px — 두 앱 잰 값 before-wl-bl: 표 위 끝 257 · 앞 판 250). */
+  gap: 14px;
   min-width: 0;
 }
 .eqm-small-table {
