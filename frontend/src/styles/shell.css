@@ -846,11 +846,14 @@ a.capa-button {
 }
 
 /* ---------------------------------------------------------------- 탭 줄 */
+/* 탭 줄 — 지금 탭 줄은 본문 칸(stMainBlockContainer) 안 부품이라 좌우 1.25rem 안쪽에 서고 아래 선도 그 폭이다(두 앱 잼 outerprobe ·
+   frameprobe — 넓은 창 x 317.5 · 폭 1105, 390 창 x 17.5 · 폭 355). */
 .capa-page-tabs {
   display: flex;
   align-items: flex-end;
   gap: 12px;
-  padding: 0 var(--capa-section-gap);
+  margin: 0 1.25rem;
+  padding: 0;
   background: var(--capa-surface-page);
   border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
   min-width: 0;
@@ -1793,9 +1796,6 @@ a.capa-button {
   .capa-header-band {
     padding: 0 20px 0 10px;
     gap: 8px;
-  }
-  .capa-page-tabs {
-    padding: 0 8px;
   }
 }
 /* 좁은 창은 Print 만 숨는다 — 단추 크기 · 사이는 넓은 창 그대로(지금 툴바 .tb 는 좁은 창 규칙이 없다 — 390 창 Guide 59×27 잼). */
