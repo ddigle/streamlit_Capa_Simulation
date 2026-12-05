@@ -133,11 +133,17 @@
 .capa-paste-head .capa-action-row {
   margin-right: auto;
 }
+/* 붙여넣기 창 기본 크기 — 지금 st.dialog(width="large") 1120px(좁은 창은 양옆 14) · 글 칸 220px(PASTE_TEXT_HEIGHT, 테두리 포함) · 화면 위 42.
+   손잡이로 바꾼 크기는 그 브라우저가 기억해 덮는다(pasteWindow.tsx — 지금 paste_window). */
+.capa-paste-dialog {
+  width: min(1120px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
+}
 .capa-paste-text {
   box-sizing: border-box;
   width: 100%;
-  min-height: 260px;
-  resize: vertical;
+  height: 220px;
+  resize: none;
   padding: 8px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);
