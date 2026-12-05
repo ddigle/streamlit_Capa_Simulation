@@ -617,10 +617,31 @@
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
 }
+/* 읽기 창(잠김 · 저장 등급 밖) — 지금은 줄(CSV · 표지) → toolbar_clearance(24) → st.dataframe 가 팝업 세로 칸 틈 1rem(14)으로 선다
+   (두 앱 잰 값: 잠긴 창 줄 위 149.1 · 표 위 236.1 — 줄 35 + 14 + 24 + 14). */
 .eq-cutoff-plain {
   position: relative;
   display: grid;
-  gap: 0.6rem;
+  gap: 14px;
+}
+.eq-cutoff-plain .eq-cutoff-grid {
+  gap: 14px;
+}
+.eq-cutoff-lockrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.eq-cutoff-lockrow > .capa-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.eq-cutoff-lockrow > .eq-cutoff-csv {
+  position: static;
 }
 .eq-cutoff-form > .eq-save-row {
   padding-right: 8.5rem;

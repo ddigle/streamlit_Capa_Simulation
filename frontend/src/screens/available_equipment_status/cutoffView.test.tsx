@@ -263,6 +263,10 @@ describe('잠긴 Cut-off 창 맨 표(지금 st.dataframe — 가정 설비 시�
       expect([...bar.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))).toEqual(['칸 보이기 · 숨기기', 'CSV 내려받기', '찾기'])
       const caption = document.querySelector('.capa-caption') as HTMLElement
       expect(caption.getAttribute('title')).toBeNull()
+      // 표지 한 마디와 왕복 양식 CSV 는 한 줄(지금 가로 칸 — 표지 왼쪽 · CSV 오른쪽 끝)이고 표는 그 아래다.
+      const row = caption.parentElement as HTMLElement
+      expect(row.className).toBe('eq-cutoff-lockrow')
+      expect(row.nextElementSibling).toBe(table)
       expect(caption.querySelector('button[data-help]')).not.toBeNull()
       // 까닭 글은 지금 st.caption(help=) 처럼 마크다운 풍선이다 — 맨 글 풍선(markdown={false})은 닫힌 동안에도 숨은 글 상자를 둔다.
       expect(caption.querySelector('[role="tooltip"]')).toBeNull()

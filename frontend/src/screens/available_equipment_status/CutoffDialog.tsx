@@ -257,20 +257,27 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
           <span>{heading.text}</span>
         </h4>
         {cutoff.isError ? <p className="eq-error">{TEXT.failed}</p> : null}
-        {data?.locked ? (
-          // 자리에는 표지 한 마디, 까닭은 풍선 — 지금 st.caption(help=locked_reason)의 ⓘ 풍선(공용 풍선 · help= 는 마크다운).
-          <p className="capa-caption">
-            <Icon name="lock" /> {TEXT.cutoffLocked}
-            <Help text={data.locked} />
-          </p>
-        ) : null}
         {editable && data?.missing_text ? (
           <div className="eq-flash" data-kind="warning">
             <StrongWord text={data.missing_text} word={data.missing_strong ?? null} />
           </div>
         ) : null}
         <div className={editable ? 'eq-cutoff-form' : 'eq-cutoff-plain'} data-key="equipment_cutoff_actions_v1">
-          {data?.csv ? (
+          {data?.locked ? (
+            // 잠긴 창 — 표지 한 마디와 왕복 양식 CSV 가 한 줄(지금 st.container(horizontal, distribute, center) — 표지 왼쪽 · CSV 오른쪽 끝).
+            // 자리에는 표지 한 마디, 까닭은 풍선 — 지금 st.caption(help=locked_reason)의 ⓘ 풍선(공용 풍선 · help= 는 마크다운).
+            <div className="eq-cutoff-lockrow">
+              <p className="capa-caption">
+                <Icon name="lock" /> {TEXT.cutoffLocked}
+                <Help text={data.locked} />
+              </p>
+              {data.csv ? (
+                <a className="capa-button eq-cutoff-csv" href={data.csv.href} download="process_cutoff.csv" data-key="equipment_cutoff_csv_v1">
+                  <Icon name="download" /> {data.csv.label}
+                </a>
+              ) : null}
+            </div>
+          ) : data?.csv ? (
             <a className="capa-button eq-cutoff-csv" href={data.csv.href} download="process_cutoff.csv" data-key="equipment_cutoff_csv_v1">
               <Icon name="download" /> {data.csv.label}
             </a>
