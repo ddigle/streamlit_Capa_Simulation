@@ -47,8 +47,14 @@
   filter: brightness(1.08);
   color: var(--capa-accent-text);
 }
-.adm-button:disabled {
-  opacity: 0.45;
+/* 꺼진 단추 — 지금 Streamlit 꺼진 단추(primary · secondary 같음) 잰 값: 바탕 없음 · 테 테두리 색 · 글 글자색 40%(밝게 rgba(24,24,27,.4)) · 흐림 없음
+   (붙여넣기 창 「붙여넣기 표시명 적용」 — 글 칸이 빈 동안). */
+.adm-button:disabled,
+.adm-button[data-kind='primary']:disabled {
+  border-color: var(--st-border-color);
+  background: transparent;
+  color: color-mix(in srgb, var(--st-text-color) 40%, transparent);
+  opacity: 1;
   cursor: not-allowed;
 }
 .adm-help-wrap {

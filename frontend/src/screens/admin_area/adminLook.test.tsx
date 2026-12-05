@@ -81,5 +81,9 @@ describe('Admin Proc Rename · 표시순서 틀 — 지금 st.form · ACTION_ROW
     expect(rule('.adm-popover-body').width).toBe('280px')
     expect(rule('.adm-popover-body').padding).toBe('calc(1.5rem - var(--capa-bar-outline-width))')
     expect(rule('.adm-popover-body[data-wide]').padding).toBe('12px')
+    // 꺼진 단추 — 지금 Streamlit 꺼진 단추(바탕 없음 · 테두리 색 테 · 글자색 40% · 흐림 없음).
+    expect(rule(".adm-button[data-kind='primary']:disabled").background).toBe('transparent')
+    expect(rule(".adm-button[data-kind='primary']:disabled").color).toBe('color-mix(in srgb, var(--st-text-color) 40%, transparent)')
+    expect(rule(".adm-button[data-kind='primary']:disabled").opacity).toBe('1')
   })
 })
