@@ -1,12 +1,14 @@
-// Purpose: 가용설비 현황 창구 — 화면 값 묶음(세 탭 덩이 한 번에) · Cut-off 팝업 재료 · 저장 · 입력 비가동 서버 편집본 · 저장.
-// 질의 키는 [화면, 무엇, 인자](frontend 5-2). 화면 값 묶음 키에는 쓴 조건(리비전 · 조회기간 · 조회일 · 거름 · 테마)을 싣는다 —
-// 그림 색이 테마마다 구워져 오므로 테마도 키에 든다(8-3). 저장 뒤에는 이 화면 키 앞머리를 비운다(남의 화면 공용 값도 이 키다).
+// Purpose: 가용설비 현황 창구 — 화면 값 묶음(보는 탭 몫) · Cut-off 팝업 재료 · 저장 · 입력 비가동 서버 편집본 · 저장.
+// 질의 키는 [화면, 무엇, 인자](frontend 5-2). 화면 값 묶음은 보는 탭 몫만 묻고(질의 tab — 지금 화면처럼 설비 마스터 회차에 Summary
+// 셈 없음, AE15 (가)) 키에는 그 탭 몫이 쓴 조건(리비전 · 조회기간, Summary 는 더해 조회일 · 거름 · 테마)을 싣는다 — 그림 색이 테마마다
+// 구워져 오므로 테마도 키에 든다(8-3). 저장 뒤에는 이 화면 키 앞머리를 비운다(남의 화면 공용 값도 이 키다).
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, equipmentPairParam, type Envelope, getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { Blocks, Meta } from '../../api/types.ts'
 import { sourceText } from '../../state/draftSource.ts'
 import { notePairMove } from '../../state/pairMove.ts'
+import type { SummaryTabId, TabId } from './text.ts'
 
 export const SCREEN = 'available_equipment_status'
 export const RECHECK_MS = 30_000
@@ -29,39 +31,57 @@ export type ExploreQuery = {
 
 export type ViewData = { blocks: Blocks; meta: Meta & { equipment?: Record<string, unknown> } }
 
-function search(source: Source, explore: ExploreQuery, theme: string): string {
-  const params = new URLSearchParams()
-  if (source.revision) params.set('source', sourceText(source.revision))
-  if (source.period) {
-    params.set('from', String(source.period[0]))
-    params.set('to', String(source.period[1]))
-  }
-  if (explore.start) params.set('start', explore.start)
-  if (explore.end) params.set('end', explore.end)
-  if (explore.processes.length) params.set('processes', JSON.stringify(explore.processes))
-  if (explore.processes.length && explore.origin) params.set('porigin', explore.origin)
-  for (const [column, values] of Object.entries(explore.filters)) {
-    if (values.length) params.set(`f.${column}`, JSON.stringify(values))
-  }
-  params.set('theme', theme)
-  return `?${params.toString()}`
+/** 화면 값 묶음 몫 — 보는 탭(지금 화면은 그 회차에 보이는 탭 본문만 셈한다 · 사양 R23). summary 는 Summary › Main(가용대수 — 볼
+ * 내용 넷은 Main 따로 창구), gap 은 Summary › 「Static 대비 일정」 회차의 머리 덩이만(그 탭 값 · 알림은 따로 창구 useGapView).
+ * 머리 덩이(제목 · 「가용설비 설정」 재료 · 글 · 등급)는 모든 몫에 든다. */
+export type BundleTab = 'master' | 'summary' | 'gap' | 'preference'
+
+export const BUNDLE_TABS: readonly BundleTab[] = ['master', 'summary', 'gap', 'preference']
+
+/** 고른 바깥 탭 · Summary 안쪽 탭 → 물을 묶음 몫. */
+export function bundleTab(tab: TabId, summaryTab: SummaryTabId): BundleTab {
+  if (tab !== 'summary') return tab
+  return summaryTab === 'gap' ? 'gap' : 'summary'
 }
 
 /** 화면 값 묶음이 쓰는 조건만(조회일 · 공정 · 거름) — 기준일 · 단계 전환 거름은 Main 따로 창구 몫이라 키에서 뺀다(바꿔도 묶음을
- * 다시 부르지 않음). */
+ * 다시 부르지 않음). Summary 몫만 싣는다. */
 function bundleExplore(explore: ExploreQuery): ExploreQuery {
   const out: ExploreQuery = { start: explore.start, end: explore.end, processes: explore.processes, filters: explore.filters }
   return explore.processes.length && explore.origin ? { ...out, origin: explore.origin } : out
 }
 
-export function viewKey(source: Source, explore: ExploreQuery, theme: string) {
-  return [SCREEN, 'view', { revision: source.revision, period: source.period, explore: bundleExplore(explore), theme }] as const
+export function viewSearch(tab: BundleTab, source: Source, explore: ExploreQuery, theme: string): string {
+  const params = new URLSearchParams({ tab })
+  if (source.revision) params.set('source', sourceText(source.revision))
+  if (source.period) {
+    params.set('from', String(source.period[0]))
+    params.set('to', String(source.period[1]))
+  }
+  if (tab === 'summary') {
+    if (explore.start) params.set('start', explore.start)
+    if (explore.end) params.set('end', explore.end)
+    if (explore.processes.length) params.set('processes', JSON.stringify(explore.processes))
+    if (explore.processes.length && explore.origin) params.set('porigin', explore.origin)
+    for (const [column, values] of Object.entries(explore.filters)) {
+      if (values.length) params.set(`f.${column}`, JSON.stringify(values))
+    }
+    params.set('theme', theme)
+  }
+  return `?${params.toString()}`
 }
 
-export function useEquipmentView(source: Source, explore: ExploreQuery, theme: string, enabled: boolean) {
+export function viewKey(tab: BundleTab, source: Source, explore: ExploreQuery, theme: string) {
+  const base = { tab, revision: source.revision, period: source.period }
+  return [SCREEN, 'view', tab === 'summary' ? { ...base, explore: bundleExplore(explore), theme } : base] as const
+}
+
+/** 보는 탭 몫 하나 — 그 탭이 보이는 동안만 묻는다(enabled). 숨은 탭은 마지막 답을 그대로 들고(살려 둔 탭이 그 값으로 남음), 다시
+ * 보일 때 낡았으면(30초 · 저장 뒤 비움) 다시 묻는다. */
+export function useEquipmentView(tab: BundleTab, source: Source, explore: ExploreQuery, theme: string, enabled: boolean) {
   return useQuery({
-    queryKey: viewKey(source, explore, theme),
-    queryFn: () => getJson<ViewData>(`/views/available-equipment${search(source, explore, theme)}`),
+    queryKey: viewKey(tab, source, explore, theme),
+    queryFn: () => getJson<ViewData>(`/views/available-equipment${viewSearch(tab, source, explore, theme)}`),
     staleTime: RECHECK_MS,
     placeholderData: (previous) => previous,
     enabled,

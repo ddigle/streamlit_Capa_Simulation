@@ -1,8 +1,9 @@
 // Purpose: 가용설비 현황 — 지금 app_pages/available_equipment_status.py 의 바깥 탭 셋(설비 마스터 · Summary · Preference)과 Summary 안쪽 탭 둘(Main · Static 대비 일정).
 // 사이드바에는 「가용설비 설정」 상자(Cut-off 팝업)와 Summary 를 볼 때 「설비 조회 조건」 카드를 꽂는다.
-// 그리는 값은 모두 서버 덩이(세 탭 한 번에 — /views/available-equipment)이고, 고른 탭 · 조건은 화면 값 칸이라 탭을 다녀와도
-// 남는다. 한 번 연 탭은 숨겨도 살려 둔다(<Activity hidden> — 편집 표 · 그림 상태가 남음). 상태 알림은 지금 화면처럼 그 탭이 낸
-// 차례를 껍데기 알림창 · Alarm 에 넘긴다. 저장 안 한 편집이 있는 탭은 이름 옆에 점.
+// 그리는 값은 모두 서버 덩이이고 화면 값 묶음은 보는 탭 몫만 묻는다(/views/available-equipment?tab= — 지금 화면처럼 설비 마스터
+// 회차에 Summary 셈 없음, AE15 (가)). 고른 탭 · 조건은 화면 값 칸이라 탭을 다녀와도 남는다. 한 번 연 탭은 숨겨도 살려 둔다
+// (<Activity hidden> — 편집 표 · 그림 상태가 남고, 탭 몫 질의는 마지막 답을 들고 있다가 다시 보일 때 낡았으면 다시 묻는다). 상태
+// 알림은 지금 화면처럼 그 탭이 낸 차례를 껍데기 알림창 · Alarm 에 넘긴다. 저장 안 한 편집이 있는 탭은 이름 옆에 점.
 import { useQueryClient } from '@tanstack/react-query'
 import { Activity, useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
@@ -18,6 +19,7 @@ import '../calculation_result/calc.css'
 import { ProcessPicker, type PickerTexts } from '../calculation_result/ProcessPicker.tsx'
 import {
   block,
+  bundleTab,
   GAP_EMPTY,
   gapSearch,
   SCREEN,
@@ -26,6 +28,7 @@ import {
   type CutoffPayload,
   type ExploreQuery,
   type GapPicks,
+  type ViewData,
 } from './api.ts'
 import { ScreenTabs, SettingsBox } from './controls.tsx'
 import { CutoffDialog } from './CutoffDialog.tsx'
@@ -44,6 +47,15 @@ const ALERT_BLOCK: Record<TabId, string> = {
   master: `${SCREEN}/alerts`,
   summary: `${SCREEN}@Summary/alerts`,
   preference: `${SCREEN}@Preference/alerts`,
+}
+
+/** 몫 답 가운데 가장 늦게 받은 것(답이 없으면 undefined). */
+function latestAnswer(views: readonly { data?: ViewData | undefined; dataUpdatedAt: number }[]): ViewData | undefined {
+  let latest: { data?: ViewData | undefined; dataUpdatedAt: number } | undefined
+  for (const item of views) {
+    if (item.data !== undefined && (latest === undefined || item.dataUpdatedAt > latest.dataUpdatedAt)) latest = item
+  }
+  return latest?.data
 }
 
 export default function AvailableEquipmentStatus() {
@@ -77,8 +89,19 @@ export default function AvailableEquipmentStatus() {
   const [seen, setSeen] = useState<ReadonlySet<TabId>>(() => new Set([tab]))
   const [dialog, setDialog] = useState(false)
   const [dirty, setDirty] = useState<Record<TabId, boolean>>({ master: false, summary: false, preference: false })
-  const view = useEquipmentView(source, asked, theme, resolved)
-  const data = view.data
+  // 화면 값 묶음 — 보는 탭 몫 하나만 묻는다(숨은 몫은 마지막 답을 그대로 든다 — 살려 둔 탭이 그 값으로 남음).
+  const showing = bundleTab(tab, summaryTab)
+  const views = {
+    master: useEquipmentView('master', source, asked, theme, resolved && showing === 'master'),
+    summary: useEquipmentView('summary', source, asked, theme, resolved && showing === 'summary'),
+    gap: useEquipmentView('gap', source, asked, theme, resolved && showing === 'gap'),
+    preference: useEquipmentView('preference', source, asked, theme, resolved && showing === 'preference'),
+  }
+  const view = views[showing]
+  // 머리 덩이(제목 · 「가용설비 설정」 재료 · 오류 자리)는 보는 몫의 답 — 처음 여는 탭이 답을 받는 동안은 마지막으로 받은 다른
+  // 몫의 답(사이드바 상자가 잠기지 않게).
+  const head = view.data ?? latestAnswer(Object.values(views))
+  const summaryData = views.summary.data
   // 「Static 대비 일정」 은 따로 부른다 — 이 탭만 시뮬레이션 DB(Static · 소요대수)를 읽고 그 실패도 이 탭 안에서만 알린다.
   const [gapPicks, setGapPicks] = useScreenValue<GapPicks>(SCREEN, 'gap', GAP_EMPTY)
   const gapQuery = gapSearch(source, asked, gapPicks, theme)
@@ -104,18 +127,18 @@ export default function AvailableEquipmentStatus() {
     const main = mainOn ? block<{ items: AlertNote[] }>(mainView.data, `${SCREEN}@Summary/main.alerts`)?.items : undefined
     const notes = gap
       ? (block<{ items: AlertNote[] }>(gapView.data, `${SCREEN}@Summary/gap.alerts`)?.items ?? [])
-      : (main ?? block<{ items: AlertNote[] }>(data, ALERT_BLOCK[tab])?.items ?? [])
+      : (main ?? block<{ items: AlertNote[] }>(view.data, ALERT_BLOCK[tab])?.items ?? [])
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
-  }, [data, gapView.data, mainView.data, mainOn, tab, gap])
+  }, [view.data, gapView.data, mainView.data, mainOn, tab, gap])
 
   // 조회 조건 패널의 공용 공정 줄 — Summary › Main 을 볼 때만 선다(지금 render_process_filter 가 Main 탭 안에서만 돈다). 그 밖
   // 탭은 껍데기 상태 줄(화면 표 선언 · 탭마다 공통 줄)로 돌아간다. 바깥 틀 표지(머리 공정 칩 · 탭 깔때기)가 읽는 선택지도 적는다.
   const processRow = block<ConditionRow & { screen: string; options: string[]; texts: string[]; selected: string[] }>(
-    data,
+    summaryData,
     `${SCREEN}@Summary/process`,
   )
-  const picker = block<PickerTexts>(data, `${SCREEN}@Summary/picker`)
-  const firstData = block<FirstDataBlock>(data, `${SCREEN}@Summary/first_data`)
+  const picker = block<PickerTexts>(summaryData, `${SCREEN}@Summary/picker`)
+  const firstData = block<FirstDataBlock>(summaryData, `${SCREEN}@Summary/first_data`)
   const appRevision = revision
   const appPeriod = period
   useEffect(() => {
@@ -156,23 +179,23 @@ export default function AvailableEquipmentStatus() {
   }, [masterDirty, queryClient])
   const onPreferenceDirty = useMemo(() => markDirty('preference'), [markDirty])
   const dots = useMemo(() => new Set(TABS.map((item) => item.id).filter((id) => dirty[id])), [dirty])
-  const cutoff = block<CutoffPayload>(data, `${SCREEN}/cutoff`)
+  const cutoff = block<CutoffPayload>(head, `${SCREEN}/cutoff`)
   // 설비 DB 를 읽지 못한 회차 — 지금 화면 머리처럼 「데이터 Error」 자리만 서고(글은 알림 EQ-09) 탭은 그리지 않으며, 사이드바
   // 「가용설비 설정」 상자는 잠긴 채 같은 자리에 선다(풍선이 까닭).
-  const unreadable = block<UnreadableBlock>(data, `${SCREEN}/error`)
-  const settingsLock = block<{ title: string; help: string }>(data, `${SCREEN}/settings`)
+  const unreadable = block<UnreadableBlock>(head, `${SCREEN}/error`)
+  const settingsLock = block<{ title: string; help: string }>(head, `${SCREEN}/settings`)
 
   if (unreadable) {
-    return <Unreadable title={block<{ items: string[] }>(data, `${SCREEN}/title`)?.items[0]} error={unreadable} settings={settingsLock} />
+    return <Unreadable title={block<{ items: string[] }>(head, `${SCREEN}/title`)?.items[0]} error={unreadable} settings={settingsLock} />
   }
   // 읽기 실패 — 그 탭 따로 창구(Static 대비 일정 · Main 의 가용대수 밖 볼 내용)가 먼저, 다음 화면 값 묶음.
   const failed = gap && gapView.isError ? gapView.error : mainOn && mainView.isError ? mainView.error : view.isError ? view.error : null
 
   return (
     <div className="eq-screen" data-testid="available-equipment-status">
-      <h1 className="capa-sr-only">{block<{ items: string[] }>(data, `${SCREEN}/title`)?.items[0] ?? TITLE}</h1>
+      <h1 className="capa-sr-only">{block<{ items: string[] }>(head, `${SCREEN}/title`)?.items[0] ?? TITLE}</h1>
       <SettingsBox label={cutoff?.title ?? TEXT.settings} help={cutoff?.help ?? ''} onOpen={() => setDialog(true)} disabled={!cutoff} />
-      {tab === 'summary' && summaryTab === 'main' ? <SummaryConditions data={data} explore={explore} setExplore={setExplore} /> : null}
+      {tab === 'summary' && summaryTab === 'main' ? <SummaryConditions data={summaryData} explore={explore} setExplore={setExplore} /> : null}
       {gap ? <GapConditions data={gapView.data} explore={explore} setExplore={setExplore} picks={gapPicks} setPicks={setGapPicks} /> : null}
       <CutoffDialog open={dialog} onClose={() => setDialog(false)} />
       {picking && mainVisible && picker && processRow && !processRow.disabled ? (
@@ -212,7 +235,7 @@ export default function AvailableEquipmentStatus() {
       <div className="eq-tab-body">
         {seen.has('master') ? (
           <Activity mode={tab === 'master' ? 'visible' : 'hidden'}>
-            <Master key={`${pairKey}#${editsGen}`} data={data} onDirty={onMasterDirty} />
+            <Master key={`${pairKey}#${editsGen}`} data={views.master.data} onDirty={onMasterDirty} />
           </Activity>
         ) : null}
         {seen.has('summary') ? (
@@ -225,7 +248,13 @@ export default function AvailableEquipmentStatus() {
               testId="equipment_summary_tab"
             />
             {summaryTab === 'main' ? (
-              <SummaryMain data={data} loading={view.isFetching} theme={theme} main={mainView.data} mainLoading={mainView.isFetching} />
+              <SummaryMain
+                data={summaryData}
+                loading={views.summary.isFetching}
+                theme={theme}
+                main={mainView.data}
+                mainLoading={mainView.isFetching}
+              />
             ) : (
               <GapMain data={gapView.data} loading={gapView.isFetching} picks={gapPicks} setPicks={setGapPicks} search={gapQuery} />
             )}
@@ -233,7 +262,7 @@ export default function AvailableEquipmentStatus() {
         ) : null}
         {seen.has('preference') ? (
           <Activity mode={tab === 'preference' ? 'visible' : 'hidden'}>
-            <Preference data={data} source={source} onDirty={onPreferenceDirty} />
+            <Preference data={views.preference.data} source={source} onDirty={onPreferenceDirty} />
           </Activity>
         ) : null}
       </div>
