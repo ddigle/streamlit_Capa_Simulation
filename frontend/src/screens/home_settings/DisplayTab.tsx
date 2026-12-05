@@ -6,7 +6,7 @@ import { EditGrid } from '../../grid/index.ts'
 import { LocalTable } from '../../grid/model/local.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import type { KeyProcess, ProcessGroup, SettingsData, Summary, Top5 } from './api.ts'
-import { Box, Button, Caption, Checkbox, Heading, HelpTip, NoticeLine, NumberField, SaveRow, SelectField, numberText, toNumber, useNote, useSaver } from './parts.tsx'
+import { Box, Button, Caption, Checkbox, Form, Heading, HelpTip, NoticeLine, NumberField, SaveRow, SelectField, numberText, toNumber, useNote, useSaver } from './parts.tsx'
 
 type T = Record<string, string | number | string[]>
 
@@ -22,24 +22,26 @@ function SummaryEditor(props: { data: SettingsData; profile: Summary }) {
   return (
     <Box name="home_summary">
       <Heading icon={String(t.icon)} title={String(t.title)} caption={props.profile.caption} />
-      {readOnly ? null : (
-        <SaveRow
-          name="home_summary"
-          label={String(t.save)}
-          help={props.data.texts.shared_save_help}
-          busy={saver.busy}
-          onSave={() => void saver.run('PUT', '/profiles/summary-note', { note, expected_version: props.profile.version })}
+      <Form name="home_summary" plain={readOnly}>
+        {readOnly ? null : (
+          <SaveRow
+            name="home_summary"
+            label={String(t.save)}
+            help={props.data.texts.shared_save_help}
+            busy={saver.busy}
+            onSave={() => void saver.run('PUT', '/profiles/summary-note', { note, expected_version: props.profile.version })}
+          />
+        )}
+        <NoticeLine notice={saver.notice} />
+        <textarea
+          className="hs-input hs-textarea"
+          aria-label={String(t.title)}
+          placeholder={String(t.placeholder)}
+          value={note}
+          disabled={readOnly}
+          onChange={(event) => setNote(event.target.value)}
         />
-      )}
-      <NoticeLine notice={saver.notice} />
-      <textarea
-        className="hs-input hs-textarea"
-        aria-label={String(t.title)}
-        placeholder={String(t.placeholder)}
-        value={note}
-        disabled={readOnly}
-        onChange={(event) => setNote(event.target.value)}
-      />
+      </Form>
     </Box>
   )
 }
@@ -53,6 +55,7 @@ function Top5Editor(props: { data: SettingsData; profile: Top5 }) {
   return (
     <Box name="home_top5">
       <Heading icon={String(t.icon)} title={String(t.title)} caption={props.profile.caption} />
+      <Form name="home_top5" plain={readOnly}>
       <div className="hs-row hs-row-bottom">
         {readOnly ? null : (
           <SaveRow
@@ -69,6 +72,7 @@ function Top5Editor(props: { data: SettingsData; profile: Top5 }) {
         <NumberField name="home_top5_max" label={String(t.max_label)} value={high} onChange={setHigh} step={10} disabled={readOnly} />
       </div>
       <NoticeLine notice={saver.notice} />
+      </Form>
     </Box>
   )
 }
@@ -201,6 +205,7 @@ function PresetForm(props: { data: SettingsData; profile: KeyProcess; target: st
     )
   return (
     <>
+      <Form name="home_key_process">
       <div className="hs-row hs-row-bottom">
         <SaveRow name="home_key_process" label={String(t.save)} help={props.data.texts.shared_save_help} busy={saver.busy} onSave={() => act('save')} />
         <div className="hs-field hs-grow" data-key="home_key_process_name">
@@ -227,6 +232,7 @@ function PresetForm(props: { data: SettingsData; profile: KeyProcess; target: st
         help={absent ? String(t.absent_help) : null}
         onChange={setSelected}
       />
+      </Form>
       {props.target !== null ? (
         <div className="hs-row hs-row-center">
           <Button
@@ -295,7 +301,7 @@ function ProcessGroupEditor(props: { data: SettingsData; profile: ProcessGroup }
       {!profile.rows.length ? (
         <Caption>{String(t.no_rows)}</Caption>
       ) : (
-        <>
+        <Form name="home_process_group" plain={readOnly}>
           {readOnly ? null : (
             <SaveRow
               name="home_process_group"
@@ -319,7 +325,7 @@ function ProcessGroupEditor(props: { data: SettingsData; profile: ProcessGroup }
               local={{ dynamic: false, csv: (shown) => table.csv(shown), name: 'home_process_group_table' }}
             />
           </div>
-        </>
+        </Form>
       )}
     </Box>
   )

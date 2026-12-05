@@ -49,9 +49,9 @@
 }
 
 /* ---------------------------------------------------------------- 팝업(st.dialog width="large") */
-/* 지금 st.dialog(width="large") — 폭 80rem(1120px) · 창 위에서 3rem. */
+/* 지금 st.dialog(width="large") — 폭 80rem(1120px) · 좁은 창은 양옆 14px · 창 위에서 3rem. */
 .hs-dialog {
-  width: min(80rem, calc(100vw - 32px));
+  width: min(80rem, calc(100vw - 28px));
   margin-top: 3rem;
   max-height: calc(100vh - 48px);
   overflow: auto;
@@ -66,7 +66,7 @@
 .hs-dialog-body {
   display: grid;
   gap: 12px;
-  padding: 4px 24px 24px;
+  padding: 4px 20px 24px;
 }
 
 .hs-tabs {
@@ -110,24 +110,31 @@
   border-radius: 50%;
   background: var(--capa-pending-mark);
 }
+/* 탭 몸 — 지금 st.tabs 패널(위 1rem) 안 상자들은 칸 사이 1rem(잰 값: 탭 줄 아래 → 첫 상자 14 · 상자 사이 14). */
 .hs-tabpanel {
   display: grid;
-  gap: 16px;
+  gap: 1rem;
   min-width: 0;
+  padding-top: 1rem;
 }
 .hs-tabpanel[hidden] {
   display: none;
 }
 
 /* ---------------------------------------------------------------- 배치 */
+/* 나란한 칸 — 지금 st.columns(gap="medium") 칸 사이 2rem(28px), 쌓이면 1rem. */
 .hs-columns {
   display: grid;
-  gap: 16px;
+  gap: 1rem 2rem;
   align-items: start;
   min-width: 0;
 }
 .hs-columns-even {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* 판정 기준 기본 두 칸 — 지금 st.columns(2) 기본 틈 small 1rem(잰 값 504 + 14 + 504). */
+.hs-columns-small {
+  column-gap: 1rem;
 }
 .hs-columns-cases {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -135,7 +142,7 @@
 .hs-column,
 .hs-stack {
   display: grid;
-  gap: 16px;
+  gap: 1rem;
   min-width: 0;
 }
 @media (max-width: 767.98px) {
@@ -143,8 +150,9 @@
   .hs-columns-cases {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* 좁은 창 — 지금 st.dialog 는 창 양옆 14px · 안 1.5rem(테 1px 를 뺀 20px) 그대로(잰 탭 몸 x 35 · 폭 320). */
   .hs-dialog-body {
-    padding: 4px 12px 16px;
+    padding: 4px 20px 16px;
   }
 }
 .hs-row {
@@ -164,11 +172,13 @@
 }
 
 /* ---------------------------------------------------------------- 상자 · 제목(st.container(border=True) · ####) */
+/* 상자 — 지금 st.container(border=True) 잰 값: 테 1px · 안 여백 calc(1rem − 1px) = 13px(안쪽 14px) · 칸 사이 1rem. */
 .hs-box {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
   min-width: 0;
-  padding: 16px;
+  padding: calc(1rem - 1px);
   border: 1px solid var(--capa-border);
   border-radius: var(--st-base-radius);
 }
@@ -176,11 +186,39 @@
   padding: 0;
   border: 0;
 }
+/* 폼 상자 — 지금 st.form(border=True) 잰 값(테 1px · 안 여백 13px · 칸 사이 1rem — 저장 줄 → 표 14px). 「선행 · 보정」 표 사이
+   228px(바깥 상자 · 폼 상자 두 겹 안쪽 14px 씩). 읽기 전용은 지금 st.container() — 테 · 여백 없음. */
+.hs-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+  padding: calc(1rem - 1px);
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+}
+.hs-form-plain {
+  padding: 0;
+  border: 0;
+}
+/* 폼 안 편집 표 칸 — 지금 st.data_editor 칸은 표 상자 아래 7.4px 를 더 먹는다(잰 값: 표 64 · 칸 71.4, 표 95 · 칸 102.4). */
+.hs-form > .hs-grid {
+  padding-bottom: 7.4px;
+}
+/* 표 앞 띄움 — 지금 toolbar_clearance(st.space 24px): 표 도구 막대가 바로 위 「기본 경고 기준(%)」 −/+ 를 덮지 않게(판정 기준 월별 표). */
+.hs-table-room {
+  height: 24px;
+}
+/* 제목 줄 — 지금 render_profile_heading 줄(제목 + 공용 버전 줄) 23.6px · 버전 줄 없는 제목 19.6px. */
 .hs-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 4px 8px;
+  min-height: 19.6px;
+}
+.hs-heading:has(.hs-heading-caption) {
+  min-height: 23.6px;
 }
 /* 상자 제목(#### 꼴) — 지금 팝업 안 상자 제목 실측(한글 글꼴 0.75rem · 600 · 줄 높이 1.2). */
 .hs-heading-title {
@@ -387,6 +425,13 @@
 }
 .hs-row > .hs-save-row {
   flex: 0 0 auto;
+}
+/* 저장 줄 — 지금 st.container(horizontal, gap="small") 1rem 틈. data-room 은 오른쪽 끝 표 도구 막대 자리(toolbar_room_css 120px). */
+.hs-form > .hs-save-row {
+  gap: 1rem;
+}
+.hs-save-row[data-room] {
+  padding-right: 120px;
 }
 
 /* 여럿 고르기(st.multiselect — 고른 칩 + 고르기 상자) */

@@ -25,6 +25,16 @@ export function Box(props: { name: string; children: ReactNode; plain?: boolean 
   )
 }
 
+/** 폼 상자 — 지금 st.form(border=True): 저장 줄 · 결과 칸 · 입력 칸 · 표를 한 테두리 안에(테 1px · 안 여백 13px · 칸 사이 1rem).
+ *  읽기 전용(저장 줄 없음 — 지금 st.container())이면 테 없이 칸만 잇는다. */
+export function Form(props: { name: string; children: ReactNode; plain?: boolean | undefined }) {
+  return (
+    <div className={props.plain ? 'hs-form hs-form-plain' : 'hs-form'} data-key={`${props.name}_form`}>
+      {props.children}
+    </div>
+  )
+}
+
 export function Heading(props: { icon: string; title: string; caption?: string | null | undefined; help?: string | null | undefined; mark?: ReactNode }) {
   return (
     <div className="hs-heading">
@@ -127,9 +137,11 @@ export function SaveRow(props: {
   placeholder?: string | undefined
   name: string
   children?: ReactNode
+  /** 오른쪽 끝을 표 도구 막대 자리로 비운다(지금 toolbar_room_css — 120px, 표 앞 띄움 대신 막대가 이 빈 자리 위에 선다). */
+  room?: boolean | undefined
 }) {
   return (
-    <div className="hs-save-row" data-key={`${props.name}_save_row`}>
+    <div className="hs-save-row" data-room={props.room || undefined} data-key={`${props.name}_save_row`}>
       <Button
         label={props.label}
         icon="save"

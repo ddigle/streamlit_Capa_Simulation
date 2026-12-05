@@ -12,7 +12,7 @@ import { LocalTable } from '../../grid/model/local.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import type { Execution, ExecutionRow, Monthly, SettingsData, Threshold } from './api.ts'
 import { gridHeight, readRows, useFormGrid } from './formGrid.ts'
-import { Box, Caption, Checkbox, Heading, HelpTip, NoticeLine, NumberField, SaveRow, numberText, toNumber, useNote, useSaver } from './parts.tsx'
+import { Box, Caption, Checkbox, Form, Heading, HelpTip, NoticeLine, NumberField, SaveRow, numberText, toNumber, useNote, useSaver } from './parts.tsx'
 
 type T = Record<string, string | number | string[]>
 
@@ -60,6 +60,7 @@ function ThresholdEditor(props: { data: SettingsData; profile: Threshold }) {
   return (
     <Box name="home_threshold">
       <Heading icon={String(t.icon)} title={String(t.title)} caption={profile.caption} />
+      <Form name="home_threshold" plain={readOnly}>
       {readOnly ? null : (
         <SaveRow
           name="home_threshold"
@@ -74,10 +75,12 @@ function ThresholdEditor(props: { data: SettingsData; profile: Threshold }) {
         />
       )}
       <NoticeLine notice={saver.notice} />
-      <div className="hs-columns hs-columns-even">
+      <div className="hs-columns hs-columns-even hs-columns-small">
         <NumberField name="home_threshold_secure" label={String(t.secure_label)} value={secure} onChange={setSecure} help={String(t.secure_help)} disabled={readOnly} />
         <NumberField name="home_threshold_warning" label={String(t.warning_label)} value={warning} onChange={setWarning} help={String(t.warning_help)} disabled={readOnly} />
       </div>
+      {/* 표 앞 띄움(지금 toolbar_clearance 24px) — 표 도구 막대가 바로 위 「기본 경고 기준(%)」 칸 −/+ 를 덮지 않게 표 위 따로 줄에 선다. */}
+      {months.length ? <div className="hs-table-room" aria-hidden="true" data-key="home_threshold_table_room" /> : null}
       {/* 달 칸 머리 풍선은 지금 NumberColumn(help=) — glide 머리 풍선(공용 풍선, 표를 감싼 title 아님). */}
       {months.length ? (
         <div className="hs-grid" data-key="home_threshold_table">
@@ -99,6 +102,7 @@ function ThresholdEditor(props: { data: SettingsData; profile: Threshold }) {
       {profile.outside && !readOnly ? (
         <Checkbox name="home_threshold_clear_outside" label={profile.outside.label} checked={clearOutside} onChange={setClearOutside} help={String(t.clear_outside_help)} />
       ) : null}
+      </Form>
     </Box>
   )
 }
@@ -150,6 +154,7 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
       ) : (
         <>
           {mark}
+          <Form name={`home_${kind}`} plain={readOnly}>
           {readOnly ? null : (
             <SaveRow
               name={`home_${kind}`}
@@ -161,6 +166,7 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
               noteLabel={data.texts.note_label}
               placeholder={String(t.note_placeholder)}
               onSave={save}
+              room
             />
           )}
           <NoticeLine notice={saver.notice} />
@@ -176,6 +182,7 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
               local={{ dynamic: false, csv: (shown) => grid.table.csv(shown), name: `home_${kind}_table` }}
             />
           </div>
+          </Form>
         </>
       )}
     </Box>
@@ -239,6 +246,7 @@ function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
         <Caption>{String(t.no_rows)}</Caption>
       ) : (
         <>
+          <Form name="home_execution" plain={readOnly}>
           {readOnly ? null : (
             <SaveRow
               name="home_execution"
@@ -250,6 +258,7 @@ function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
               noteLabel={data.texts.note_label}
               placeholder={String(t.note_placeholder)}
               onSave={() => void save()}
+              room
             />
           )}
           <NoticeLine notice={saver.notice} />
@@ -268,6 +277,7 @@ function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
               }}
             />
           </div>
+          </Form>
           {data.inputs.notices.map((notice) => (
             <NoticeLine key={notice.text} notice={{ kind: 'warning', text: notice.text }} icon={notice.icon} />
           ))}

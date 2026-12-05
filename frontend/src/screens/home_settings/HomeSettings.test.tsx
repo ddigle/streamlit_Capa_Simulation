@@ -336,3 +336,39 @@ describe('「HOME 설정」 작은 편집표 — 로컬 편집 꾸러미(지금 
     expect(sent?.body).toMatchObject({ rows: [{ process: 'DEMO_A', group: 'PKG' }] })
   })
 })
+
+describe('「HOME 설정」 상자 · 폼 상자 · 표 앞 띄움(지금 st.container(border) · st.form · toolbar_clearance — 12차 a24 · c01)', () => {
+  it('선행 · 보정 세 편집기는 상자 안 폼 상자(저장 줄 · 표)이고 저장 줄 오른쪽 끝을 표 도구 막대 자리로 비운다', async () => {
+    homeSettingsStore.setState({ open: true, tab: 2, focusCase: null })
+    mount()
+    await screen.findByText('확보율 보정 저장')
+    for (const name of ['home_advance_load', 'home_advance_shipment', 'home_execution']) {
+      const box = document.querySelector(`section.hs-box[data-key="${name}"]`) as HTMLElement
+      const form = box.querySelector(`:scope > .hs-form[data-key="${name}_form"]`) as HTMLElement
+      expect(form).not.toBeNull()
+      expect(form.classList.contains('hs-form-plain')).toBe(false)
+      expect(form.querySelector(`[data-key="${name}_save_row"]`)?.getAttribute('data-room')).toBe('true')
+      expect(form.querySelector(':scope > .hs-grid')).not.toBeNull()
+    }
+  })
+
+  it('판정 기준 월별 표 앞에 24px 띄움 칸(표 도구 막대가 기본 경고 기준 칸 아래 따로 줄), 저장 줄은 비우지 않는다', async () => {
+    homeSettingsStore.setState({ open: true, tab: 1, focusCase: null })
+    mount()
+    await screen.findByText('판정 기준 저장')
+    const form = document.querySelector('[data-key="home_threshold_form"]') as HTMLElement
+    const room = form.querySelector(':scope > [data-key="home_threshold_table_room"]') as HTMLElement
+    expect(room?.classList.contains('hs-table-room')).toBe(true)
+    expect(room.nextElementSibling?.getAttribute('data-key')).toBe('home_threshold_table')
+    expect(room.previousElementSibling?.classList.contains('hs-columns-small')).toBe(true)
+    expect(form.querySelector('[data-key="home_threshold_save_row"]')?.hasAttribute('data-room')).toBe(false)
+  })
+
+  it('읽기 전용이면 폼 상자는 테 없는 칸(지금 st.container())', async () => {
+    data = fixture(true)
+    homeSettingsStore.setState({ open: true, tab: 3, focusCase: null })
+    mount()
+    await screen.findByLabelText('Capa 요약')
+    expect(document.querySelector('[data-key="home_summary_form"]')?.classList.contains('hs-form-plain')).toBe(true)
+  })
+})
