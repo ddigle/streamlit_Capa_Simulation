@@ -2263,7 +2263,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_screen_failure_is_recorded_with_a_reference_and_the_stop_panel_words) · vitest(frontend/src/shell/StopPanel.test.tsx) · 브라우저(worklog w4-shared-rest/out/stop3.json · stop3n.json — VOC 응답을 깨뜨림, 390 어둠) · 9차 p-misc 시험 빌드 밖 — 장면 없음",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_screen_failure_is_recorded_with_a_reference_and_the_stop_panel_words) · vitest(frontend/src/shell/StopPanel.test.tsx) · 브라우저(worklog w4-shared-rest/out/stop3.json · stop3n.json — VOC 응답을 깨뜨림, 390 어둠) · 9차 p-misc 시험 빌드 밖 — 장면 없음 · 12차 shell: 두 앱 장면 t12scene(시나리오 관리 목록 맞추기가 CatalogException — 지금 · 새 모두 같은 차례 판 · 참고 줄 끝 「CatalogException」, 새 전 「Exception」) · t12write(새 앱 쓰기 VOC 글 올리기 · POST 읽기 목록 맞추기도 그 화면만 판 — 전 판 없음) — worklog w12-shell/out/t12-*.json",
    "id": "test_stop_panel::test_every_stop_panel_stands_in_one_order",
    "confidence": null,
    "verdict": "부분",
