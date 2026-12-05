@@ -231,7 +231,7 @@ def test_bulk_delete_then_one_step_undo_restores_the_rows(app: Any) -> None:
     assert reply["changes"]["others"] == "비가동 일정 2행 바뀜 — 함께 저장됩니다"
     undone = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
     assert undone["toast"] == "방금 지운 행을 편집본에 되살렸습니다." and undone["tableChanged"]
-    # 지금 `_restore_removed` 는 kind="info" 로 알린다(FL-02 꼴 — 두 앱 장면 w12-avail-undo d26 · b13).
+    # 지금 `_restore_removed` 는 kind="info" 로 알린다(FL-02 꼴 — 두 앱 장면 d26 · b13).
     assert undone["toastKind"] == "info"
     again = _ok(app, "GET", path)["table"]
     assert again["rows"] == table["rows"], "지우기 전 자리로 되돌아온다"
