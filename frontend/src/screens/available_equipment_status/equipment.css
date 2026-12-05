@@ -4,6 +4,12 @@
   gap: var(--capa-block-gap);
   min-width: 0;
 }
+/* 단추 아이콘 ↔ 글 틈 — 지금 st.button · st.download_button 아이콘 뒤 0.5rem(뿌리 14px — 7px, 두 앱 잰 「입력 비가동 저장」 127.8 ↔
+   126.8). 공용 StButton 은 6px 라 이 화면 안에서만 맞춘다(st.popover 「엑셀·CSV ▾」 는 6px 그대로 — 단추 꼴이 아니라 팝오버 머리). */
+.eq-screen .stl-button,
+.eq-dialog .stl-button {
+  gap: 7px;
+}
 
 /* st.tabs — 아이콘 + 이름, 고른 탭은 강조색 밑줄 */
 .eq-tabs {
