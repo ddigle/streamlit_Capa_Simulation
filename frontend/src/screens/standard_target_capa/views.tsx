@@ -69,8 +69,9 @@ export function WeeklyBody(props: {
         // 알림에 싣기에 큰 누락 목록만 결과 상자 안 펼침에 남는다(지금 「누락 공정·주차 확인」).
         <Expander label={props.texts.missing_title} open={missingOpen} onToggle={setMissingOpen} testId="stc-missing">
           {/* 지금 toolbar_clearance — 표가 펼침의 첫 요소라 도구 막대가 펼침 머리를 덮지 않게 띄운다(standard_target_capa.py 1277). 지금 머리
-              아래 → 표 위 53px(본문 위 14 + st.space 24 + 칸 사이 14 + 1, 두 앱 장면 w12-screens-misc stc)에서 새 본문 위 4 · 표 위 30 을 뺀 19px. */}
-          <div className="capa-table-room" aria-hidden="true" style={{ height: 19 }} />
+              아래 → 표 위 53px(가름줄 1 + 본문 위 14 + st.space 24 + 칸 사이 14, 두 앱 장면 w12-screens-misc stc)에서 펼침 한 벌 몸 위
+              (가름줄 1 + 안쪽 14) · 표 위 30 을 뺀 8px. */}
+          <div className="capa-table-room" aria-hidden="true" style={{ height: 8 }} />
           <DataTable screen={SCREEN} name="missing" table={asTable(body.missing)} label={props.texts.missing_title} />
         </Expander>
       ) : null}

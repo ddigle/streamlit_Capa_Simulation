@@ -61,4 +61,15 @@ describe('읽기 표 꼴 — 지금 st.dataframe 잰 값', () => {
     expect(read('screens/required_shortening/index.tsx')).toContain('<div className="capa-table-room" aria-hidden="true" style={{ height: 32 }} />')
     expect(read('screens/scenario_management/CheckPanel.tsx')).toContain('const PREVIEW_CLEARANCE_PX = { group: 16, rules: 20 } as const')
   })
+
+  it('펼침 첫 요소 표 — 펼침 한 벌 몸 위(가름줄 1 + 안쪽 14)에 더해 머리 아래 → 표 위 53px(공정 상세 38 · 표준 목표 8 + 표 위 30)', () => {
+    const pcd = read('screens/process_capa_detail/process_capa_detail.css')
+    const stc = read('screens/standard_target_capa/standard_target.css')
+    expect(rule(pcd, '.pcd-routes:first-child')['margin-top']).toBe('38px')
+    expect(rule(stc, '.stc-expander-body .capa-table')['margin-top']).toBe('30px')
+    expect(read('screens/standard_target_capa/views.tsx')).toContain('<div className="capa-table-room" aria-hidden="true" style={{ height: 8 }} />')
+    // 몸 안쪽은 펼침 한 벌만 준다 — 화면 몸 규칙이 안쪽을 따로 적으면(구체도가 낮아 지는 값) 띄움 셈이 다시 어긋난다.
+    expect(rule(pcd, '.pcd-expander-body')['padding']).toBeUndefined()
+    expect(rule(stc, '.stc-expander-body')['padding']).toBeUndefined()
+  })
 })
