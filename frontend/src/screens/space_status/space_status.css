@@ -761,3 +761,12 @@
 [data-key^='condition_card_'] .st-widgets .st-toggle-input:not(:checked) + .st-toggle-track {
   box-shadow: inset 0 0 0 1px var(--capa-text-muted);
 }
+
+/* 호기 없는 화면의 본문 머리(지금 render_pending_source — 제목 + 점선 「설비 운영 DB 연결 대기」). 제목 · 자리 사이와 그 아래 칸까지
+   지금 Streamlit 블록 간격(1rem — 두 앱 잼 w11-sample: 제목 26 → 14 → 자리 84 → 14 → 도면). 화면 칸 사이(0.5rem)에 모자란 몫을 아래 여백으로. */
+.capa-space-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+  margin-bottom: calc(var(--capa-block-gap) - 0.5rem);
+}

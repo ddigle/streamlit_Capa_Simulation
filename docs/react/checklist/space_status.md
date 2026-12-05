@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 469(확신 상 40 · 중 219 · 하 210) · 화면에서 찾을 것이 있는 항목 330 · 손으로 볼 항목 84 · 찾을 것 1167(화면 글 · 요소 866)
+- 항목 473(확신 상 40 · 중 223 · 하 210) · 화면에서 찾을 것이 있는 항목 333 · 손으로 볼 항목 85 · 찾을 것 1173(화면 글 · 요소 872)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1119,6 +1119,20 @@
 - [ ] 배치 편집 중에는 보기가 쉰다 — 편집기는 공정구분 기본 색이고 세션 기준일을 쓴다(지금 화면 `effective_choice`). 같은 요청의 화면 묶음은 카드 칸과 잠긴 목표 줄만 싣는다. — `tests/test_web_space_layer.py::test_layout_editing_rests_the_layer_with_the_default_colours_like_the_page` · 확신 중
   - 앞이 같음 「space_layout_editor_」 — key
 - [ ] (the fab of a stopped layer matches the page) — `tests/test_web_space_layer.py::test_the_fab_of_a_stopped_layer_matches_the_page` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_web_space_no_fleet.py
+
+- [ ] 「Space 조건」 카드는 값 한 마디 + 풍선만(색 기준 라디오 · 그룹 · 공정 줄 없음), 본문 머리는 제목(풍선) + 점선 「설비 운영 DB 연결 대기」, 「Space 도면」 상자 토글 잠김 글(FAB 「배치 편집」 은 켜짐 · 견주기는 샘플 갈래 글 · 층 「배치 편집」 은 편집본이 서지 않는 까닭)이 지금 화면과 같다. — `tests/test_web_space_no_fleet.py::test_conditions_heading_and_toggle_texts_match_the_page` · 확신 중
+  - 보임 「:material/…: …」 (틀) — value · markdown
+  - 같음 「설비 운영 DB 연결 대기」 — title · slot · pending · screen
+  - 같음 「설비 마스터를 저장한 뒤 배치를 편집합니다.」 — help
+- [ ] FAB 는 설비 리비전과 무관한 현행값이라 저장본 없이도 고치고 저장한다 — 적용 알림 · 저장 안 한 배치 상자(「S.PKG FAB 전체 배치」 · 「변경 내용」 잠김 · 「모두 버리기」 FAB 풍선 · 「FAB 배치만 버리기」 없음 · 「배치 저장」 풍선)가 지금 화면과 같고, 저장은 캔버스만 쓰고 리비전을 만들지 않는다(지금 `test_fab_edit_and_save_work_without_any_saved_equipment`). — `tests/test_web_space_no_fleet.py::test_fab_apply_and_save_write_only_the_fab_layout` · 확신 중
+  - 같음 「S.PKG FAB 전체 배치」 차례 — parts
+  - 같음 「S.PKG FAB 전체 배치를 저장했습니다. 설비 리비전과 무관한 현행값입니다.」 — message
+- [ ] 옛 배포 흔적이 있는 빈 설비 DB — Space 화면 묶음의 상태 알림에 `SB-19`(조건 있음 · 지금 화면과 같은 글 · 「그 화면으로」)가 서고, 배치 알림 · 일정 없는 호기 · 캔버스 밖 표지는 조건 없이 선다. — `tests/test_web_space_no_fleet.py::test_the_legacy_trace_stands_on_the_empty_space` · 확신 중
+  - 보임 「옛 배포로 저장한 설비 리비전 1개」 — full · alerts · screen · code
+- [ ] FAB 보기 · 층 보기 · FAB 편집기 data 가 스위치를 끈 지금 화면이 부품에 넘긴 것과 통째로 같다 — 빈 fleet 의 층 블록 대수 · 요약 · 미확인 0 · 범례 · 기본 배치 · epoch 까지. — `tests/test_web_space_no_fleet.py::test_views_and_editor_data_match_the_page_with_the_sample_off` · 확신 중
   - 손으로 봄(위 문장으로)
 
 ### tests/test_web_space_overlay.py

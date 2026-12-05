@@ -21,9 +21,11 @@
 칸과 FAB 블록 셋째 줄을 `api.space_layer` 가 짓는다. 배치 편집 · 적용 요청에서는 그 보기가 쉬고
 편집기는 공정구분 기본 색이다(화면 `effective_choice`).
 
-**시험 빌드의 가정**(반환 assumptions 와 같음): 공정 필터 없음, 샘플 fleet 화면 없음(설비 저장본이
-없으면 409). 적용(`POST …/apply`)은 지금 검증(`parse_editor_apply` · `parse_fab_editor_apply`)을
-돌려 서버 편집본(`api.space_draft`)에 얹고 DB 에는 「배치 저장」 만 쓴다.
+**시험 빌드의 가정**(반환 assumptions 와 같음): 공정 필터 없음, 샘플 fleet 화면 없음 — 설비
+저장본에 호기가 없으면 지금 화면 「샘플 데이터」 끈 모습(`api.space_no_fleet` — 빈 fleet · 층 배치
+편집 잠금 · FAB 만 편집 · 저장)이다. 적용(`POST …/apply`)은 지금 검증(`parse_editor_apply` ·
+`parse_fab_editor_apply`)을 돌려 서버 편집본(`api.space_draft`)에 얹고 DB 에는 「배치 저장」 만
+쓴다.
 
 **Streamlit 몫.** 재료 함수들이 `st.cache_data` · 세션 조각 때문에 Streamlit 을 import 하므로
 (계산 입구 `calc_entry` 머리말과 같은 사정) 무거운 import 는 함수 안에 둔다. 부품 대역 바꿔치기는
@@ -75,13 +77,16 @@ _LAZY_MODULES: Final = (
     "capa_simulation.api.calc_entry",
     "capa_simulation.api.calculation_result_view",
     "capa_simulation.api.equipment_drafts",
+    "capa_simulation.api.equipment_drafts",
     "capa_simulation.api.equipment_scenario_tools",
     "capa_simulation.api.equipment_scenarios",
+    "capa_simulation.api.pending_view",
     "capa_simulation.api.shell_status",
     "capa_simulation.api.shortening_view",
     "capa_simulation.api.space_draft",
     "capa_simulation.api.space_editor",
     "capa_simulation.api.space_layer",
+    "capa_simulation.api.space_no_fleet",
     "capa_simulation.api.space_status",
     "capa_simulation.api.table_csv",
     "capa_simulation.api.write_gate",
@@ -97,6 +102,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.components.literal_markdown",
     "capa_simulation.components.process_field",
     "capa_simulation.components.required_shortening_panel",
+    "capa_simulation.components.sample_data",
     "capa_simulation.components.saved_note",
     "capa_simulation.components.shortening_basis_switch",
     "capa_simulation.components.shortening_board",
@@ -349,6 +355,8 @@ class SpaceContext:
     layer_active: bool = False
     # 요청 하나에 쥐는 덧 재료(질의 · 필요 단축 보기 재료 — `api.space_layer.load`).
     extras: dict[str, Any] = field(default_factory=dict)
+    # 설비 저장본에 호기가 없다 — 지금 화면 「샘플 데이터」 끈 모습(`api.space_no_fleet`).
+    no_fleet: bool = False
 
 
 def _choice(
@@ -399,7 +407,9 @@ def open_context(
     """요청 하나의 재료 — 세션 · 저장본 · 기준일 · 색 기준 · 층 행 가르기(`_space_rows` 와 같은
     규칙). `shared` 는 공용 공정 값(질의 `process`) — 이 화면 선택지에 있는 것만 건다(지금
     `shared_process.applied` — 하나도 없으면 전체). 색 기준 「필요 단축」 을 그리는 요청(배치 편집
-    중이 아님)은 기준일이 오늘로 고정이다(결정 D2 — 계획이 오늘 기준)."""
+    중이 아님)은 기준일이 오늘로 고정이다(결정 D2 — 계획이 오늘 기준). 호기가 없으면 빈 fleet 이고
+    색 기준 · 끈 그룹 · 공용 공정을 받지 않는다(지금 `no_fleet` — 조건 위젯을 세우지 않음)."""
+    from capa_simulation.api.space_no_fleet import fleet_of
     from capa_simulation.persistence.equipment_cache import (
         load_floor_layout_canvases,
         load_floor_states,
@@ -412,12 +422,9 @@ def open_context(
     from capa_simulation.services.space_unit_state import as_of_range, clamp_as_of
 
     session = open_session(database)
-    snapshot = session.snapshot
-    if snapshot is None or snapshot.equipment.empty:
-        raise SpaceRequestError(
-            409, "no_fleet", "설비 마스터 저장본이 없습니다(샘플 fleet 은 이 판에서 그리지 않음)."
-        )
-    _, equipment, downtime = snapshot.calculation_frames()
+    snapshot, equipment, downtime, empty = fleet_of(session)
+    if empty:
+        basis, off_groups, shared = None, frozenset(), ()
     day = today or _business_today()
     bounds = as_of_range(day)
     requested = basis == COLOR_BASIS_SHORTENING
@@ -440,6 +447,7 @@ def open_context(
         picked_basis=basis or COLOR_BASIS_LINE_TYPE,
         layer_requested=requested,
         layer_active=active,
+        no_fleet=empty,
     )
     options = tuple(
         dict.fromkeys(str(value) for value in all_status["공정소분류"].dropna().drop_duplicates())
@@ -569,10 +577,13 @@ SHARED_PROCESS_SCREEN: Final = "Space"
 
 def process_condition(
     context: SpaceContext, *, shared: tuple[str, ...] = (), origin: str | None = None
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     """조회 조건 패널의 공용 공정 줄(B7 — 지금 `render_process_filter(…, screen="Space")` 의 이름 ·
     값 「전체 n공정」 · 「Mold 외 2개」 · 출처 「… 에서」 · 아이콘 · 풍선). 글자는 원본
-    공정소분류다(표시명 없음 — 2026-10-24 D10 · D11). 판 글은 산출 결과와 같은 공용 판 글이다."""
+    공정소분류다(표시명 없음 — 2026-10-24 D10 · D11). 판 글은 산출 결과와 같은 공용 판 글이다. 호기
+    없는 화면은 줄을 세우지 않는다(None — 지금 `no_fleet` 은 공정 칸을 부르지 않음)."""
+    if context.no_fleet:
+        return None
     from capa_simulation.api.calculation_result_view import PICKER_TEXTS
     from capa_simulation.components.process_field import (
         FIELD_LABEL,
@@ -734,7 +745,8 @@ def floor_view(
             "view",
             building,
             floor,
-            revision_token(context.snapshot),
+            # 호기 없는 화면은 지금 샘플 갈래 낱말(`"sample"` — 끈 모습도 그 갈래)이다.
+            "sample" if context.no_fleet else revision_token(context.snapshot),
             f"{width:g}x{height:g}",
             floor_layout_fingerprint(marks, labels, stack),
             roster,
@@ -932,6 +944,8 @@ def _unconfirmed(context: SpaceContext) -> int:
     from capa_simulation.services.schedule_confirmation import UNCONFIRMED, confirmation_counts
     from capa_simulation.services.simulation_cache import get_schedule_confirmation_issues
 
+    if context.no_fleet:
+        return 0
     master = context.equipment
     if context.session.is_assumption:
         official = official_snapshot_for(context.database, context.session)
@@ -1059,6 +1073,7 @@ def _edit_mode(context: SpaceContext, draft: SpaceDraft | None = None) -> Any:
     기다린다(같은 탭 쓰기 뒤에 답할 뿐이다 — 적용 뒤 겹침 알림 `EQ-17` 은 읽기 답이 아니라 적용
     답이 싣는다, `_apply_notes`)."""
     from capa_simulation.api import space_draft
+    from capa_simulation.api.space_no_fleet import locked_mode
     from capa_simulation.components.equipment_data_workspace import revision_token
     from capa_simulation.equipment_scenario_activation import space_edit_mode
 
@@ -1076,7 +1091,9 @@ def _edit_mode(context: SpaceContext, draft: SpaceDraft | None = None) -> Any:
     finally:
         if owned:
             lock.release()
-    return space_edit_mode(context.session, stamped_role=stamped, can_edit=_can_edit_layout())
+    mode = space_edit_mode(context.session, stamped_role=stamped, can_edit=_can_edit_layout())
+    # 호기 없는 화면은 층 배치 편집만 잠근다(편집본이 서지 않는 지금 화면 — `space_no_fleet`).
+    return locked_mode(context, mode)
 
 
 @dataclass(frozen=True)
@@ -1593,7 +1610,11 @@ def _edit_toggle(context: SpaceContext, *, scope: str) -> dict[str, Any]:
 
 def compare_lock(context: SpaceContext, *, editing: bool) -> str | None:
     """「공식과 견주기」 를 켤 수 없는 까닭(켤 수 있으면 None) — 화면 `_compare_lock_reason` 과 같은
-    차례(샘플 fleet 갈래는 이 판에 없다 — 409 `no_fleet`)."""
+    차례 — 호기 없는 화면은 지금 화면처럼 샘플 갈래 글이다(스위치를 끈 모습도 그 갈래)."""
+    from capa_simulation.api.space_no_fleet import SAMPLE_COMPARE_LOCK
+
+    if context.no_fleet:
+        return SAMPLE_COMPARE_LOCK
     session = context.session
     if session.unmerged or session.snapshot is None:
         return "일정 없이 연 세션이라 공식과 견줄 배치가 없습니다."
@@ -1651,7 +1672,8 @@ def session_line(context: SpaceContext, *, scope: str) -> dict[str, Any]:
         "discard": {"label": DISCARD_LABEL, "help": DISCARD_CHECK_HELP},
     }
     mode = _edit_mode(context)
-    if _can_edit_layout():
+    # 호기 없는 화면은 잠금 줄을 세우지 않는다(지금 `buffer_frames is not None and …`).
+    if _can_edit_layout() and not context.no_fleet:
         if not mode.layout_editable and mode.lock_reason:
             line["mark"] = {"icon": LOCK_MARK[0], "text": LOCK_MARK[1], "help": mode.lock_reason}
             if mode.lock_action == "latest" and session.scenario is not None:
@@ -1807,11 +1829,14 @@ def _opened(context: SpaceContext, *, create: bool) -> tuple[SpaceDraft | None, 
     다른 쌍에 저장 안 한 설비 편집을 쥐고 있으면 쓰는 요청(`create`)은 409(지금
     `select_equipment_scenario` 의 거절 글), 읽는 요청은 편집본 없이 그린다."""
     from capa_simulation.api.space_draft import UNSAVED_SWITCH_REFUSAL, open_draft
+    from capa_simulation.api.space_no_fleet import fab_only
 
     opened = open_draft(context, create=create)
     if opened.blocked and create:
         raise SpaceRequestError(409, "unsaved_elsewhere", UNSAVED_SWITCH_REFUSAL)
-    return opened.draft, (opened.note if opened.rebuilt else None)
+    # 읽는 요청은 호기 없는 화면이면 FAB 대기분만 본다(저장 안 한 배치 표지 · 편집기 시작점).
+    draft = opened.draft if create else fab_only(context, opened.draft)
+    return draft, (opened.note if opened.rebuilt else None)
 
 
 def _rebuilt_short(draft: SpaceDraft | None, rebuilt: str | None) -> str | None:

@@ -24,9 +24,10 @@
 `EQ-17` 표지는 적용 · 「버리기」 답(`alerts` — `draft_notes`) · 「배치 저장」 답(저장 뒤 범위 —
 `saved_notes`)에도 실린다.
 
-**시험 빌드의 가정**(반환 assumptions): 공정 필터 없음 · 샘플 fleet 화면 없음(설비 저장본이 없으면
-409) — 바닥(`space_editor`)과 같다. 층 사용 편집 초안은 화면이 살아 있어 브라우저가 든다(지금은
-위젯 밖 세션 칸).
+**시험 빌드의 가정**(반환 assumptions): 공정 필터 없음 · 샘플 fleet 화면 없음 — 설비 저장본에
+호기가 없으면 지금 화면 「샘플 데이터」 끈 모습(카드 값 한 마디 · 본문 「연결 대기」 · FAB 만 저장 ·
+버리기 — `api.space_no_fleet`)이고 바닥(`space_editor`)과 같다. 층 사용 편집 초안은 화면이 살아
+있어 브라우저가 든다(지금은 위젯 밖 세션 칸).
 """
 
 from __future__ import annotations
@@ -255,13 +256,17 @@ def search_targets(context: SpaceContext) -> dict[str, Any]:
 # --------------------------------------------------------------------------- 조건 카드 · 도면 상자
 def card(context: SpaceContext) -> dict[str, Any]:
     """「Space 조건」 카드 — 색 기준 라디오(세 기준) · 그 기준의 그룹 체크(색 견본) · 투자Capa
-    값 없음 한 마디."""
+    값 없음 한 마디. 호기 없는 화면은 값 한 마디 「조회할 호기 없음」 + 풍선만이다
+    (`space_no_fleet`)."""
+    from capa_simulation.api import space_no_fleet
     from capa_simulation.services.space_color_basis import (
         COLOR_BASES,
         COLOR_BASIS_SHORTENING,
         color_basis_groups,
     )
 
+    if context.no_fleet:
+        return space_no_fleet.card()
     choice = context.choice
     picked = context.picked_basis or choice.basis
     # 「필요 단축」 은 그룹 체크가 없다(배치 편집으로 쉬는 요청의 `choice` 는 공정구분 기본 색이다).
@@ -413,10 +418,17 @@ def blocks(
             if floor_toggle["visible"]
             else None
         ),
-        "space_status/card": [
-            _widget_row("radio", BASIS_LABEL, made["value"], False, BASIS_HELP, *made["options"]),
-            *groups,
-        ],
+        # 호기 없는 화면의 카드에는 위젯이 없다(값 한 마디 캡션 — `space_no_fleet.card`).
+        "space_status/card": (
+            []
+            if context.no_fleet
+            else [
+                _widget_row(
+                    "radio", BASIS_LABEL, made["value"], False, BASIS_HELP, *made["options"]
+                ),
+                *groups,
+            ]
+        ),
     }
 
 
@@ -424,11 +436,14 @@ def draft_warnings(context: SpaceContext, draft: Any) -> tuple[Any, tuple[str, .
     """저장 안 한 배치의 겹침 · 가림과 같은 층을 가리키는 FAB 블록(`EQ-17` 재료) — 화면
     `_pending_layout_warnings` · `duplicate_block_links` 와 같은 규칙. 편집이 없으면 빈 경고,
     편집본을 재지 못하면(설비 마스터 검증 실패 편집) None 이다."""
+    from capa_simulation.api.space_no_fleet import fab_only
     from capa_simulation.components.space_floor_layout import effective_floor_layout
     from capa_simulation.services.fab_layout import FLOOR_KEYS, duplicate_block_links
     from capa_simulation.services.simulation_cache import get_space_equipment_status
     from capa_simulation.services.space_layout_edit import LayoutWarnings, layout_warnings
 
+    # 호기 없는 화면은 FAB 대기분만 잰다(지금 `frames=None` — 겹침 없음 · 같은 층 FAB 블록만).
+    draft = fab_only(context, draft)
     if draft is None or not draft.has_changes():
         return LayoutWarnings(), ()
     fab = draft.fab
@@ -452,7 +467,9 @@ def draft_warnings(context: SpaceContext, draft: Any) -> tuple[Any, tuple[str, .
 def state_notes(context: SpaceContext, draft: Any = None) -> list[dict[str, Any]]:
     """지금 화면 머리가 회차마다 내는 상태 알림 — 옛 배포 흔적(`SB-19`) · 배치 알림 셋(`EQ-13` ·
     `EQ-14` · `EQ-15`) · 일정 없는 호기(`EQ-04`) · 저장된 캔버스 밖 호기(`EQ-18`) · 저장 안 한
-    배치의 겹침(`EQ-17`). 같은 함수를 부르고 표지만 받아 모은다(`alert_capture`)."""
+    배치의 겹침(`EQ-17`). 같은 함수를 부르고 표지만 받아 모은다(`alert_capture`). 호기 없는 화면도
+    모두 부르되 배치 알림 · 일정 없는 호기 · 캔버스 밖은 빈 재료다(지금 `using_sample_equipment`
+    갈래 — 표지 자리 수는 같고 옛 배포 흔적은 그대로 선다)."""
     from capa_simulation.api import alert_capture
     from capa_simulation.components.equipment_scenario_status import (
         render_legacy_trace_warning,
@@ -469,14 +486,22 @@ def state_notes(context: SpaceContext, draft: Any = None) -> list[dict[str, Any]
 
     session = context.session
     snapshot = context.snapshot
-    differences = floor_layout_differences(context.database, session)
-    notices = space_layout_notices(session, differences)
-    outside = get_floors_outside_canvas(snapshot.token, snapshot.equipment, context.floor_canvases)
+    empty = context.no_fleet
+    notices = (
+        []
+        if empty
+        else space_layout_notices(session, floor_layout_differences(context.database, session))
+    )
+    outside = (
+        {}
+        if empty
+        else get_floors_outside_canvas(snapshot.token, snapshot.equipment, context.floor_canvases)
+    )
     warnings, doubled = draft_warnings(context, draft)
     with alert_capture.captured(TITLE, SCREEN) as bucket:
         render_legacy_trace_warning(session)
         report_layout_notices(session, notices)
-        report_unscheduled_units(session, sorted(snapshot.unscheduled_units))
+        report_unscheduled_units(session, [] if empty else sorted(snapshot.unscheduled_units))
         report_canvas_outside(session, outside, context.floor_canvases)
         report_layout_warnings(session, warnings, doubled)
     # 재지 못한 회차(`warnings` None)는 빈 표지라 싣지 않는다 — 앞 회차의 Alarm 줄이 그대로다.
@@ -575,8 +600,9 @@ REST_NOTE: Final = {
 def screen_view(
     context: SpaceContext, *, compare: bool, pending: bool, draft: Any = None
 ) -> dict[str, Any]:
-    """화면 묶음 — 지문 덩이 + 화면 재료(+ 필요 단축 보기 칸 · 조회 조건 줄 · 상태 알림)."""
-    from capa_simulation.api import space_layer
+    """화면 묶음 — 지문 덩이 + 화면 재료(+ 필요 단축 보기 칸 · 조회 조건 줄 · 상태 알림 · 호기 없는
+    화면의 본문 머리 「연결 대기」)."""
+    from capa_simulation.api import space_layer, space_no_fleet
     from capa_simulation.api.table_csv import offer
     from capa_simulation.components import space_floor_list as sfl
 
@@ -634,6 +660,10 @@ def screen_view(
                 else None
             ),
             "alerts": alerts,
+            # 호기 없는 화면 — 제목(풍선) + 점선 「설비 운영 DB 연결 대기」
+            # (지금 `render_pending_source`).
+            "noFleet": context.no_fleet,
+            "pending": space_no_fleet.pending_source() if context.no_fleet else None,
         },
     }
 
@@ -826,15 +856,17 @@ def view_route(request: Request) -> JSONResponse:
         from capa_simulation.api.app import served_meta
         from capa_simulation.api.space_draft import open_draft
         from capa_simulation.api.space_editor import process_condition
+        from capa_simulation.api.space_no_fleet import fab_only
 
         context = _context(request)
-        opened = open_draft(context, create=False)
-        pending = opened.draft is not None and opened.draft.has_changes()
+        # 호기 없는 화면은 FAB 대기분만 본다(`space_no_fleet.fab_only`).
+        draft = fab_only(context, open_draft(context, create=False).draft)
+        pending = draft is not None and draft.has_changes()
         made = screen_view(
             context,
             compare=request.query_params.get("compare") == "1",
             pending=pending,
-            draft=opened.draft,
+            draft=draft,
         )
         query = request.query_params
         return {
@@ -902,12 +934,17 @@ async def floor_states_save_route(request: Request) -> JSONResponse:
 
 
 def _summary(context: SpaceContext) -> dict[str, Any]:
+    from capa_simulation.api import space_no_fleet
     from capa_simulation.api.space_draft import open_draft, summary
     from capa_simulation.api.space_editor import _edit_mode
 
     opened = open_draft(context, create=False)
-    mode = _edit_mode(context, opened.draft)
-    made = summary(context, opened.draft, editable=bool(mode.layout_editable), mode=mode)
+    # 호기 없는 화면은 FAB 대기분만 든 상자다(지금 `frames=None` — `space_no_fleet`).
+    draft = space_no_fleet.fab_only(context, opened.draft)
+    mode = _edit_mode(context, draft)
+    made = summary(context, draft, editable=bool(mode.layout_editable), mode=mode)
+    if context.no_fleet:
+        made = space_no_fleet.summary(made)
     return {
         **made,
         "rebuilt": opened.note if opened.rebuilt else None,
@@ -949,6 +986,20 @@ def _save_locked(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, An
             "rebuiltShort": opened.short,
             "summary": _summary(context),
         }
+    if context.no_fleet:
+        # 호기 없는 화면 — FAB 대기분만 쓴다(설비 마스터 탭의 저장 안 한 편집은 두고 리비전 없음).
+        from capa_simulation.api import space_no_fleet
+
+        fab_done = space_no_fleet.save(context, opened.draft)
+        if fab_done is None:
+            return {
+                "saved": False,
+                "message": space_no_fleet.NOTHING_TO_SAVE,
+                "summary": _summary(context),
+            }
+        if not fab_done["saved"]:
+            return fab_done
+        return {**fab_done, "alerts": saved_notes(context, None)}
     if opened.draft is None or not opened.draft.has_changes():
         return {
             "saved": False,
@@ -1021,7 +1072,16 @@ def _discard(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
         raise SpaceRequestError(
             422, "bad_scope", "scope 는 all · fab · layout · layout_latest 입니다."
         )
-    left = discard(context, "layout" if scope == "layout_latest" else str(scope))
+    # 호기 없는 화면의 「모두 버리기」 는 FAB 대기분만 버린다(지금 `_discard_space_layout(False)` —
+    # 설비 마스터 탭의 저장 안 한 편집은 그대로).
+    left = discard(
+        context,
+        "layout"
+        if scope == "layout_latest"
+        else "fab"
+        if context.no_fleet and scope == "all"
+        else str(scope),
+    )
     # 버린 회차의 겹침 표지(남은 편집본 — 다 버렸으면 꺼짐). 그 탭 쓰기와 겹치지 않게 탭 잠금 안.
     with STORE.tab_lock(*who()):
         notes = {"alerts": draft_notes(context, left)}

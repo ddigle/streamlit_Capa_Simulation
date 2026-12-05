@@ -167,12 +167,23 @@ export type ScreenData = {
     value: string
     groups: ColorGroup[]
     capaEmpty: { text: string; help: string } | null
+    /** 호기 없는 화면 — 라디오 · 그룹 대신 값 한 마디 + 풍선(지금 `no_fleet` 카드 — 서버 `space_no_fleet.card`). */
+    noUnits?: { text: string; help: string } | null
   }
   fabButton: { label: string; help: string }
   exited: { icon: string; text: string; help: string } | null
   layer?: ScreenLayer | null
   conditions?: Conditions
   alerts?: AlertNote[]
+  /** 설비 저장본에 호기가 없다(지금 「샘플 데이터」 끈 모습 — 서버 `space_no_fleet`). */
+  noFleet?: boolean
+  /** 호기 없는 화면의 본문 머리 — 제목(풍선) + 점선 「설비 운영 DB 연결 대기」(지금 render_pending_source). */
+  pending?: PendingSource | null
+}
+
+export type PendingSource = {
+  heading: { icon: string; text: string; help: string }
+  slot: { title: string; text: string; min_height: string; print_min_height: string }
 }
 
 /** 조회 조건 패널의 공용 공정 줄(서버 `space_editor.process_condition` — 지금 render_process_filter 글). */
@@ -191,7 +202,7 @@ export type ProcessRow = ConditionRow & {
 export type ScreenView = {
   blocks: Record<string, unknown>
   screen: ScreenData
-  process?: ProcessRow
+  process?: ProcessRow | null
   meta: { today: string; asOf: string; basis: string }
 }
 

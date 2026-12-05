@@ -55,6 +55,7 @@ import { followPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { fetchEquipmentActivation } from '../../api/scenarioMgmt.ts'
 import { ApiError } from '../../api/client.ts'
 import { rebuiltNoticeId } from '../../state/rebuiltNotice.ts'
+import { Heading, Slot } from '../../ui/controls.tsx'
 
 const SCREEN = 'space_status'
 const SHORTENING_SCREEN = 'required_shortening'
@@ -274,6 +275,12 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     true,
   )
   const screen = view.data?.screen
+  // 호기 없는 화면은 색 기준 라디오가 없다 — 남은(또는 「도면에서 보기」 주소가 적은) 「필요 단축」 이면 공통 줄을 끌 길이 없어
+  // 기본 값으로 되돌린다(지금 `sidebar_rows_stale` — 회차 끝에 한 번 더 돈다). 다른 기준은 그대로 둔다(지금도 세션 값 그대로).
+  const noFleet = Boolean(screen?.noFleet) && !view.isPlaceholderData
+  useEffect(() => {
+    if (noFleet && basis === SHORTENING_BASIS) setBasis(null)
+  }, [noFleet, basis, setBasis])
   const screenLayer = readsCommon ? (screen?.layer ?? null) : null
   const floorLayerMeta = target.scope === 'floor' && !editing ? (meta?.layer ?? null) : null
 
@@ -719,7 +726,12 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   )
 
   const card = screen?.card
-  const conditions = card ? (
+  const conditions = card?.noUnits ? (
+    // 호기 없는 화면 — 값 한 마디 + 풍선만(지금 `no_fleet` 카드: 조건 위젯을 세우지 않는다).
+    <div className="capa-space-stack">
+      <StCaption text={card.noUnits.text} help={card.noUnits.help} testId="capa-space-no-units" />
+    </div>
+  ) : card ? (
     <div className="capa-space-stack">
       <StRadio
         label={card.label}
@@ -792,6 +804,19 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           }}
           onClose={() => setPicking(false)}
         />
+      ) : null}
+      {screen?.pending ? (
+        // 호기 없는 화면의 본문 머리 — 제목(아이콘 · 풍선) + 점선 「설비 운영 DB 연결 대기」(지금 render_pending_source).
+        <div className="capa-space-pending" data-testid="capa-space-pending">
+          <Heading icon={screen.pending.heading.icon} text={screen.pending.heading.text} help={screen.pending.heading.help} />
+          <Slot
+            title={screen.pending.slot.title}
+            text={screen.pending.slot.text}
+            minHeight={screen.pending.slot.min_height}
+            printMinHeight={screen.pending.slot.print_min_height}
+            dataKey="pending-source-slot"
+          />
+        </div>
       ) : null}
       {panel}
       {saveError ? <StNotice kind="error" text={saveError} testId="capa-space-save-error" /> : null}
