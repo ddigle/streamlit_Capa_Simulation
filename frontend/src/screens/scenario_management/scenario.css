@@ -602,6 +602,10 @@
   gap: 4px;
   margin-top: 6px;
 }
+/* 묶음 표 칸 위 틈 — 부제 아래 2.8 을 더한 뒤 부제 위 → 표 위 47.7(지금 잰 값)이 되게 6 → 5.3. */
+.smg-check-group .smg-check-table {
+  margin-top: 5.3px;
+}
 /* 「앞 n행」 줄 — 지금 표 아래 8.8px(표 칸 사이 4 + 4.8), 칸 사이 gap small 14. */
 .smg-check-foot {
   display: flex;

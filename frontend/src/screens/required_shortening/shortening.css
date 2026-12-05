@@ -969,7 +969,7 @@
   }
 }
 /* 지금 st.dialog 바탕은 페이지 바탕(테마 backgroundColor)이다 — 공용 .capa-dialog 흰 바탕 대신(두 앱 장면 w12-screens-misc qual). */
-.capa-dialog[data-key='qual_calculator_dialog'] {
+[data-key='qual_calculator_dialog'].capa-dialog {
   background: var(--st-background-color);
 }
 /* 지금 st.container(border=True) — 안쪽 13px + 테두리 1px · 칸 사이 14px(1440 창 「Cut-off」 줄 → 「직전 달」 줄 14). */
