@@ -93,6 +93,7 @@
 - `src/capa_simulation/api/space_draft.py`
 - `src/capa_simulation/api/space_editor.py`
 - `src/capa_simulation/api/space_layer.py`
+- `src/capa_simulation/api/space_no_fleet.py`
 - `src/capa_simulation/api/space_status.py`
 - `src/capa_simulation/api/standard_target_view.py`
 - `src/capa_simulation/api/static_capa_view.py`

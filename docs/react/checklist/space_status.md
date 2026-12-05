@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 473(확신 상 40 · 중 223 · 하 210) · 화면에서 찾을 것이 있는 항목 333 · 손으로 볼 항목 85 · 찾을 것 1173(화면 글 · 요소 872)
+- 항목 481(확신 상 40 · 중 231 · 하 210) · 화면에서 찾을 것이 있는 항목 339 · 손으로 볼 항목 87 · 찾을 것 1190(화면 글 · 요소 889)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1102,7 +1102,7 @@
   - 손으로 봄(위 문장으로)
 - [ ] (fab view matches the page) — `tests/test_web_space_editor.py::test_fab_view_matches_the_page` · 확신 중
   - 같음 「fab」 — scope · data
-- [ ] 배치 편집기(편집본 = 저장본 회차)도 같다 — 「호기 정보」 창 칸 고치기 재료(`sheetEdit`)만 이 판이 싣지 않는다(창 칸 확인 왕복을 짓지 않음). — `tests/test_web_space_editor.py::test_floor_editor_matches_the_page_except_the_sheet_cell_editing` · 확신 중
+- [ ] 배치 편집기(편집본 = 저장본 회차)도 같다 — 「호기 정보」 창 칸 고치기 재료(`sheetEdit` — 칸 꼴 · 잠금 · 원래 글)까지. — `tests/test_web_space_editor.py::test_floor_editor_matches_the_page` · 확신 중
   - 앞이 같음 「space_layout_editor_」 — key
 - [ ] 「층 바로 가기」 선택지는 사용 층과 지금 연 층이다 — FAB 에서는 비활성 층이 빠지고, 비활성 층을 열면 그 층이 남는다(화면 `selectable_floor_keys(keep=연 층)`). — `tests/test_web_space_editor.py::test_floor_jump_lists_the_floors_the_page_lists` · 확신 중
   - 손으로 봄(위 문장으로)
@@ -1192,6 +1192,36 @@
   - 보임 「배치 1대」 — summary · data · editor
 - [ ] 리비전 60개(한도 50 밖 — 합성 변형 DB) — Space 에서 연 사이드바 설비 시나리오 팝업 「불러오기」 구획의 라디오는 최근 50개이고 끝 한 줄(「최근 50개 · 전체 60개 — 더 옛 10개는 시나리오 관리 › 설비 시나리오에서 고릅니다.」 꼴)이 지금 팝업 캡션과 같다. — `tests/test_web_space_partial9.py::test_the_popup_opened_on_space_past_the_fifty_revision_limit_says_the_count_like_the_page` · 확신 중
   - 보임 화면 값 `count_line`
+
+### tests/test_web_space_sheet_edit.py
+
+- [ ] 반입일정을 물류일정보다 앞으로 넣은 적용은 받지 않는다 — 적용 거부 글(`FL-04`) 없이 지금 화면과 같은 `EQ-25` 와 막힌 칸 판정(`sheetRefused`)만. 편집기는 같은 epoch 로 그 판정을 싣고 편집본 · 상자는 그대로다. — `tests/test_web_space_sheet_edit.py::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell` · 확신 중
+  - 같음 「」 — message
+  - 같음 「EQ-25」 — code · alerts
+  - 같음 「event」 — kind · alerts
+  - 앞이 같음 「EQ-01 반입일정 2026-08-01 — 」 — short · alerts
+- [ ] 한 적용에 창 칸(옛 이름)과 그 호기의 이름 바꿈이 함께 오면 상자는 「이름 바꿈 1건」 · 「호기 정보 칸 1건」 으로 따로 세고 「다른 편집」 으로 다시 세지 않는다. 알림 글도 지금 화면과 같다. — `tests/test_web_space_sheet_edit.py::test_a_cell_and_a_rename_in_one_apply_count_once_each_in_the_save_box` · 확신 중
+  - 보임 「이름 바꿈 1건」 — parts
+  - 보임 「호기 정보 칸 1건」 — parts
+  - 안 보임 「다른 편집」 — parts
+- [ ] 칸만 고친 적용 → 지금 화면과 같은 성공 글 · 새 epoch · 상자 머리 「호기 정보 칸 1건」(「다른 편집」 없음) · 「배치 저장」 켜짐 → 한 번 저장이 그 칸을 쓰고 창 칸 표지를 걷는다. — `tests/test_web_space_sheet_edit.py::test_a_cells_only_apply_lights_the_save_and_one_save_writes_the_cell` · 확신 중
+  - 같음 「호기 정보 칸 1건」 차례
+  - 앞이 같음 「C1 1F 「호기 정보」 칸 1개를 편집본에 적용했습니다.」 — message
+  - 같음 「확정」
+- [ ] 그린 편집본 세대 뒤에 적용이 들어오면(편집기가 새 epoch 로 다시 선다) 옛 epoch 의 확인은 판정하지 않는다 — 판정 · 알림 없음(지금 화면 「다른 편집본 세대의 확인은 버림」). — `tests/test_web_space_sheet_edit.py::test_a_check_after_an_apply_is_dropped_by_the_new_epoch` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 칸이 0개가 된 자리(`base`)보다 뒤의 판정만 「이미 알린 칸」 이다 — 비운 뒤 같은 막힌 값을 다시 치면 다시 알리고, 잇달아 친 확인(같은 base)은 두 번 알리지 않는다. — `tests/test_web_space_sheet_edit.py::test_a_check_after_the_window_emptied_alarms_the_same_blocked_cell_again` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 같은 마운트에서 이미 받은 seq(다시 보냄)와 앞 seq(늦게 온 옛 요청)는 다시 판정 · 알리지 않고 쥔 판정을 돌려준다. 다시 선 편집기(새 마운트)는 seq 가 작아도 받고 앞 마운트 판정을 「이미 알린 칸」 으로 쓰지 않는다. 옛 epoch 요청은 버린다(판정 None). — `tests/test_web_space_sheet_edit.py::test_a_resent_or_older_check_from_the_same_mount_is_dropped_by_seq` · 확신 중
+  - 같음 「m1」 — mount · verdict
+  - 같음 「m2」 — mount · verdict
+- [ ] 모듈 한 줄의 같이 바뀌는 칸(투자구분)을 고치면 숨은 모듈(레이아웃표시 N)까지 따라간다 — 「묶음 형제 2줄도 함께」, 상자 머리는 따라간 칸까지 센다. 저장본에도 셋 모두 쓰이고 숨은 모듈은 N 그대로다. — `tests/test_web_space_sheet_edit.py::test_a_window_cell_on_a_module_follows_its_siblings_on_apply` · 확신 중
+  - 보임 「「호기 정보」 칸 1개를 편집본에 적용했습니다. 묶음 형제 2줄도 함께 바뀝니다.」 — message
+  - 같음 「N」
+- [ ] 칸 「확인만」 마다 판정이 돌아(편집본은 그대로) 답 · 다음 편집기 data `sheetVerdict`(같은 seq)로 막힌 칸을 짚고, **새로** 막힌 칸만 `EQ-25` 로 낸다. 같은 칸 · 같은 글이 다시 막히면 다시 알리지 않고, 물류를 함께 미뤄 마지막 상태가 맞으면 풀린다. — `tests/test_web_space_sheet_edit.py::test_each_window_check_is_judged_and_new_blocks_alarm` · 확신 중
+  - 같음 「EQ-25」 — code · alerts
+  - 같음 「「호기 정보」 칸 확정」 — cause · alerts
+  - 앞이 같음 「EQ-01 반입일정 2026-08-01 — 」 — short · alerts
 
 ### tests/test_web_space_status.py
 

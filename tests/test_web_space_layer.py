@@ -165,10 +165,6 @@ def test_layout_editing_rests_the_layer_with_the_default_colours_like_the_page(
     assert context.choice.basis != SHORT
     mine = _canonical(_island(space_editor.floor_editor(context, space_editor.parse_floor(floor))))
     theirs = _canonical(page)
-    # 「호기 정보」 창 칸 고치기 재료(`sheetEdit`)는 이 판이 싣지 않는다(편집기 같음 시험과
-    # 같은 예외).
-    mine["data"].pop("sheetEdit", None)
-    theirs["data"].pop("sheetEdit", None)
     assert mine == theirs
     view = _data(_api(fleet), f"/views/space-status?{BASIS}&editing=1")["screen"]
     assert view["layer"]["resting"] is True and view["layer"]["summary"] is None

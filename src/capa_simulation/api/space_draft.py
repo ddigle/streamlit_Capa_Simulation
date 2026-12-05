@@ -147,6 +147,11 @@ class SpaceDraft:
     # 배치 편집 판정 메모 — ((번호, 세대), 있나). 세대가 같으면 다시 재지 않는다
     # (`has_layout_edits`).
     layout_memo: tuple[tuple[str, int], bool] | None = None
+    # Space 「호기 정보」 창에서 고쳐 적용한 칸(지금 설비명, 칸 — 따라간 묶음 형제 칸 포함, 지금
+    # `PENDING_SHEET_CELLS_KEY`). 저장 안 한 배치 상자가 지금도 저장본과 다른 칸을 「호기 정보 칸
+    # n건」 으로 세고 「설비 마스터 다른 편집」 셈에서 뺀다. 편집본과 함께 버려지고(다시 세움 · 모두
+    # 버리기 · 저장), 「배치 변경만 버리기」 는 남긴다(지금 `discard_layout_edits`).
+    sheet_cells: frozenset[tuple[str, str]] = frozenset()
 
     # ------------------------------------------------------------------ 읽기
     def pending_renames(self) -> PendingRenames:
@@ -193,6 +198,15 @@ class SpaceDraft:
         elif key not in self.bases and base is not None:
             self.bases[key] = base
 
+    def stage_sheet_cells(self, cells: Any, *, renames: Mapping[str, str] | None = None) -> None:
+        """창에서 고쳐 적용한 칸을 더한다(지금 `stage_sheet_cells`). `renames` 는 같은 적용의 설비명
+        바꿈(옛 이름 → 새 이름) — 앞서 둔 칸과 이번 칸(옛 이름으로 온다)이 새 이름을 따라간다."""
+        moves = dict(renames or {})
+        self.sheet_cells = frozenset(
+            (moves.get(str(unit), str(unit)), str(column))
+            for unit, column in (*self.sheet_cells, *cells)
+        )
+
     def stage_floor_value(self, slot: str, key: FloorKey, value: Any, *, base: Any) -> None:
         """층 값 하나(`canvases` · `marks` · `labels` · `stacks`)를 둔다 — None 이면 뺀다(저장값과
         같아짐)."""
@@ -219,6 +233,10 @@ class SpaceDraftStore:
         self._by_key: dict[tuple[str, str], SpaceDraft] = {}
         self._tab_locks: dict[tuple[str, str], threading.RLock] = {}
         self._tab_locks_guard = threading.Lock()
+        # 탭마다 「호기 정보」 창 칸 판정 메모(지금 세션 칸 `space_sheet_verdict_v1` ·
+        # `space_sheet_refused_v1` · `space_sheet_check_seen_v1`) — 편집본이 없어도(첫 적용 앞)
+        # 쓴다.
+        self._sheet_memos: dict[tuple[str, str], dict[str, Any]] = {}
 
     @property
     def lock(self) -> threading.RLock:
@@ -245,9 +263,19 @@ class SpaceDraftStore:
         with self._lock:
             return self._by_key.pop(key, None)
 
+    def sheet_memo(self, key: tuple[str, str]) -> dict[str, Any]:
+        """그 탭의 창 칸 판정 메모(없으면 빈 것을 세움) — 그 탭 잠금 안에서 읽고 쓴다."""
+        with self._lock:
+            return self._sheet_memos.setdefault(key, {})
+
+    def forget_sheet(self, key: tuple[str, str]) -> None:
+        with self._lock:
+            self._sheet_memos.pop(key, None)
+
     def clear(self) -> None:
         with self._lock:
             self._by_key.clear()
+            self._sheet_memos.clear()
         with self._tab_locks_guard:
             self._tab_locks.clear()
 
@@ -509,6 +537,7 @@ def reset(user: str, tab: str, *, keep_fab: bool) -> bool:
     것이 있었으면 참."""
     key = _key_of(user, tab)
     with STORE.tab_lock(user, tab):
+        STORE.forget_sheet(key)
         held = STORE.peek(key)
         if held is None:
             return False
@@ -544,6 +573,7 @@ def _cleared(held: SpaceDraft, *, fab: FabPending | None) -> SpaceDraft:
         undo=(),
         undo_cleared=False,
         master_count=None,
+        sheet_cells=frozenset(),
     )
 
 
@@ -673,10 +703,13 @@ def stage_floor_apply(
     downtime: pd.DataFrame,
     next_labels: dict[str, str],
     sizes: Mapping[str, int],
+    sheet_check: Any = None,
 ) -> str:
     """검증을 지난 층 적용을 편집본에 얹고 지금 화면의 적용 글을 돌려준다
     (`app_pages/space_status.py` 의 적용 뒤 반영 — `replace_equipment_buffer` · 모듈 모양 · 이름
-    바꿈 · 층 캔버스 · 요소 · Main 설비명 위치 · 겹친 순서 · 역할 찍기)."""
+    바꿈 · 「호기 정보」 창 칸 · 층 캔버스 · 요소 · Main 설비명 위치 · 겹친 순서 · 역할 찍기).
+    `sheet_check` 는 창에서 고친 칸의 판정(`space_sheet_edit.check_sheet_cells` — 막힌 칸 없음),
+    없으면 None."""
     from capa_simulation.components.equipment_data_workspace import same_frame_content
     from capa_simulation.services.fab_layout import FLOOR_KEYS, floor_label
     from capa_simulation.services.floor_layout_mark import (
@@ -716,6 +749,13 @@ def stage_floor_apply(
         if applied.renames:
             draft.renames = compose_renames(
                 draft.pending_renames(), applied, saved=context.snapshot.equipment
+            )
+        # 창에서 고쳐 적용한 칸(따라간 묶음 형제 포함) — 저장 상자가 「호기 정보 칸 n건」 으로 센다.
+        # 앞서 둔 칸도 이번 이름 바꿈을 따라간다.
+        if sheet_check is not None or applied.unit_renames:
+            draft.stage_sheet_cells(
+                sheet_check.written if sheet_check is not None else (),
+                renames=applied.unit_renames,
             )
         if applied.canvas is not None:
             unchanged = applied.canvas == (
@@ -796,13 +836,35 @@ def stage_floor_apply(
         if role == "overlay" and moved_layout
         else ""
     )
+    # 창 칸만 고친 적용은 배치가 아니다 — 「배치를 …」 이라 하지 않는다.
+    cells_only = sheet_check is not None and not moved_layout and not applied.renames
+    sheet_note = sheet_applied_note(sheet_check, lead=cells_only)
     return (
-        f"{building} {floor} 배치를 편집본에 적용했습니다."
+        (
+            f"{building} {floor} {sheet_note}"
+            if cells_only
+            else f"{building} {floor} 배치를 편집본에 적용했습니다."
+        )
         + " 저장해야 다른 사람 화면에 반영됩니다."
         + overlay_note
         + renamed
+        + ("" if cells_only else sheet_note)
         + sent_note
     )
+
+
+def sheet_applied_note(check: Any, *, lead: bool) -> str:
+    """적용 알림의 창 칸 몫 — 「「호기 정보」 칸 n개 …」 + 같이 바뀐 묶음 형제 줄 수(지금 화면
+    `_sheet_applied_note` 와 같은 글 — 화면 파일은 import 하면 화면을 그려 옮겨 적는다). `lead` 면
+    문장 머리다."""
+    if check is None:
+        return ""
+    asked = sum(1 for verdict in check.verdicts if not verdict.blocked)
+    siblings = len({unit for unit, _, _ in check.followers})
+    together = f" 묶음 형제 {siblings}줄도 함께 바뀝니다." if siblings else ""
+    if lead:
+        return f"「호기 정보」 칸 {asked}개를 편집본에 적용했습니다.{together}"
+    return f" 「호기 정보」 칸 {asked}개도 넣었습니다.{together}"
 
 
 FAB_APPLIED_MESSAGE: Final = (
@@ -982,10 +1044,12 @@ def summary(
     from capa_simulation.services.space_layout_edit import (
         downtime_with_renames,
         layout_changes,
+        live_renames,
         name_changes,
         other_change_count,
         table_changed,
     )
+    from capa_simulation.services.space_sheet_edit import changed_cell_count
 
     idle = {
         "pending": False,
@@ -1009,7 +1073,23 @@ def summary(
     changed = draft.frames_changed()
     changes = layout_changes(saved[1], draft.frames[1], renames) if changed else pd.DataFrame()
     names = name_changes(saved[1], draft.frames[1], renames) if changed else pd.DataFrame()
-    others = other_change_count(saved[1], draft.frames[1], renames) if changed else 0
+    # 「호기 정보」 창에서 고쳐 적용한 칸 가운데 지금도 저장본과 다른 칸(지금 화면 — 2026-11-12 시안
+    # 보드 답 5-5) — 칸만 고쳐도 상자가 서고 「배치 저장」 이 켜진다. 그 칸은 「설비 마스터 다른
+    # 편집」 셈에서 뺀다(두 번 세지 않는다).
+    sheet_cells = draft.sheet_cells if changed else frozenset()
+    sheet_count = (
+        changed_cell_count(
+            sheet_cells,
+            draft.frames[1],
+            saved[1],
+            live_renames(renames, saved[1], draft.frames[1]).units,
+        )
+        if sheet_cells
+        else 0
+    )
+    others = (
+        other_change_count(saved[1], draft.frames[1], renames, skip=sheet_cells) if changed else 0
+    )
     side_tables: list[str] = []
     if changed:
         renamed_downtime = downtime_with_renames(
@@ -1025,7 +1105,7 @@ def summary(
         ]
     canvases, marks, labels, stacks = draft.canvases, draft.marks, draft.labels, draft.stacks
     fab_only_layout = changes.empty and names.empty and not draft.floor_values_pending()
-    if fab_only_layout and not others and not side_tables and draft.fab is None:
+    if fab_only_layout and not others and not side_tables and not sheet_count and draft.fab is None:
         return idle
     parts = [f"호기 배치 {len(changes)}건"] if not changes.empty else []
     if not names.empty:
@@ -1038,6 +1118,8 @@ def summary(
         parts.append(f"Main 설비명 위치 {len(labels)}개 층")
     if stacks:
         parts.append(f"겹친 순서 {len(stacks)}개 층")
+    if sheet_count:
+        parts.append(f"호기 정보 칸 {sheet_count}건")
     if draft.fab is not None:
         parts.append("S.PKG FAB 전체 배치")
     if others:
@@ -1079,7 +1161,9 @@ def summary(
         )
     )
     layout_locked = not editable and bool(not changes.empty or draft.floor_values_pending())
-    fab_only = fab_only_layout and not others and not side_tables
+    # 메모는 설비 리비전에만 남는다 — 설비 쪽 차이가 하나도 없는(FAB 만 바뀐) 저장이면 칸을 두지
+    # 않는다.
+    fab_only = fab_only_layout and not others and not side_tables and not sheet_count
     locked: dict[str, Any] = {}
     if layout_locked:
         reason = getattr(mode, "lock_reason", None)

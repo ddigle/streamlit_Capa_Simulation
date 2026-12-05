@@ -460,19 +460,17 @@ EDIT_MODE_KEY = "space_layout_edit_mode"
 FAB_EDIT_MODE_KEY = "space_fab_edit_mode"
 
 
-def test_floor_editor_matches_the_page_except_the_sheet_cell_editing(
-    fleet: Path, captured: list[dict[str, Any]]
-) -> None:
-    """배치 편집기(편집본 = 저장본 회차)도 같다 — 「호기 정보」 창 칸 고치기 재료(`sheetEdit`)만 이
-    판이 싣지 않는다(창 칸 확인 왕복을 짓지 않음)."""
+def test_floor_editor_matches_the_page(fleet: Path, captured: list[dict[str, Any]]) -> None:
+    """배치 편집기(편집본 = 저장본 회차)도 같다 — 「호기 정보」 창 칸 고치기 재료(`sheetEdit` — 칸
+    꼴 · 잠금 · 원래 글)까지."""
     floor = _floors_with_units(fleet)[0]
     page = _page_call(fleet, captured, floor=floor, state={EDIT_MODE_KEY: True})
     assert page["key"].startswith("space_layout_editor_")
     context = space_editor.open_context(str(fleet), today=None, as_of=None, basis=None)
     mine = _canonical(_island(space_editor.floor_editor(context, space_editor.parse_floor(floor))))
     expected = _canonical(page)
-    assert expected["data"].pop("sheetEdit") is not None
-    assert mine["data"].pop("sheetEdit") is None
+    assert expected["data"]["sheetEdit"] is not None
+    assert expected["data"]["sheetEdit"]["rows"]
     assert mine == expected
 
 
@@ -484,7 +482,8 @@ def test_fab_editor_matches_the_page(fleet: Path, captured: list[dict[str, Any]]
 
 def test_apply_runs_the_page_checks_into_the_server_draft_and_writes_no_db(fleet: Path) -> None:
     """적용은 지금 검증을 돌려 서버 편집본에 얹는다(편집본 세대가 올라 편집기 epoch 가 바뀐다) —
-    옛 epoch · 창 칸 고치기는 거절, DB 는 그대로(저장은 「배치 저장」 몫)."""
+    옛 epoch 는 거절, 「호기 정보」 창 칸만 고친 적용도 받는다. DB 는 그대로(저장은 「배치 저장」
+    몫)."""
     app = _api(fleet)
     floor = _floors_with_units(fleet)[0]
     before = fleet.read_bytes()
@@ -525,8 +524,14 @@ def test_apply_runs_the_page_checks_into_the_server_draft_and_writes_no_db(fleet
     again = json.loads(http(app, "GET", f"/api/v1/space/floors/{floor}/editor").body)["data"]
     fresh = again["editor"]["data"]["epoch"]
     assert fresh != data["epoch"] and again["meta"]["generation"] == 2
-    cells = [{"id": unit["id"], "col": "공정구분", "text": "PKG"}]
-    assert "칸 고치기" in apply({**body, "epoch": fresh, "cells": cells})["message"]
+    cells = [{"id": unit["id"], "col": "투자구분", "text": "개발"}]
+    only_cells = {**body, "epoch": fresh, "changes": [], "cells": cells}
+    answer = apply(only_cells)
+    assert answer["accepted"] is True, answer
+    assert answer["message"] == (
+        f"{floor.replace('-', ' ')} 「호기 정보」 칸 1개를 편집본에 적용했습니다. 저장해야 다른 "
+        "사람 화면에 반영됩니다."
+    )
     fab = json.loads(http(app, "GET", "/api/v1/space/fab/editor").body)["data"]["editor"]["data"]
     fab_answer = http(
         app,
@@ -629,8 +634,7 @@ def test_edge_fleet_editors_match_the_page(
             _island(space_editor.floor_editor(context, space_editor.parse_floor(floor)))
         )
         expected = _canonical(page)
-        expected["data"].pop("sheetEdit")
-        mine["data"].pop("sheetEdit")
+        assert expected["data"]["sheetEdit"] is not None
         assert mine == expected, floor
         if floor == inactive:
             assert "C4 2F" in mine["data"]["floors"]
@@ -823,6 +827,7 @@ def test_lazy_imports_are_warmed_once_before_any_handler(
         ("GET", f"/space/floors/{floor}/editor"),
         ("POST", "/space/fab/apply"),
         ("POST", f"/space/floors/{floor}/apply"),
+        ("POST", f"/space/floors/{floor}/sheet-check"),
     ):
         calls.clear()
         http(app, method, f"/api/v1{path}", body=b'{"epoch": "old"}' if method == "POST" else b"")

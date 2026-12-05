@@ -1253,23 +1253,39 @@ def floor_edit_inputs(
     )
 
 
+def floor_editor_key(key: FloorKey) -> str:
+    """층 배치 편집기 부품 열쇠(지금 화면 `space_layout_editor_{동}_{층}`)."""
+    return f"space_layout_editor_{key[0]}_{key[1]}"
+
+
 def floor_editor(
     context: SpaceContext, key: FloorKey, draft: SpaceDraft | None = None
 ) -> EditorCall:
     """층 배치 **편집기** data(진입 **E**) — 서버 편집본 위의 재료. 「호기 정보」 창 칸 고치기
-    재료(`sheetEdit`)는 싣지 않는다(이 판은 창 칸 확인 왕복을 짓지 않음 — 창은 읽기만)."""
+    재료(`sheetEdit` — 설비 마스터 표와 같은 칸 · 같은 잠금)와 그 탭의 이 편집기 · 이 epoch 판정
+    (`sheetVerdict` 칸 확인 · `sheetRefused` 막힌 칸으로 거부한 적용)을 싣는다(지금 화면
+    `_render_layout_editor` 와 같은 값)."""
+    from capa_simulation.api import space_draft
     from capa_simulation.components.space_layout import space_legend_entries
     from capa_simulation.components.space_layout_editor import render_space_layout_editor
     from capa_simulation.equipment_scenario_activation import CANVAS_LOCK_REASON, ORDER_LOCK_REASON
     from capa_simulation.persistence.equipment_cache import load_layout_overlay_extent
     from capa_simulation.services.floor_layout_stack import raised_ids
     from capa_simulation.services.floor_state import selectable_floor_keys
+    from capa_simulation.services.space_sheet_edit import sheet_edit_data
 
     made = floor_edit_inputs(context, key, draft)
     mode = made.edit_mode
+    editor_key = floor_editor_key(key)
+    grid = sheet_grid_context(context, made)
+    user, tab = space_draft.who()
+    with space_draft.STORE.tab_lock(user, tab):
+        memo = space_draft.STORE.sheet_memo((user, tab))
+        refused = _sheet_refused(memo, editor_key, made.epoch)
+        verdict = _sheet_verdict(memo, editor_key, made.epoch)
     return _captured(
         render_space_layout_editor,
-        key=f"space_layout_editor_{key[0]}_{key[1]}",
+        key=editor_key,
         epoch=made.epoch,
         title=f"{key[0]} {key[1]}",
         inputs=made.inputs,
@@ -1293,12 +1309,274 @@ def floor_editor(
         legend={"entries": space_legend_entries(None, choice=context.choice), "asOf": ""},
         pending_save=draft is not None and draft.has_changes(),
         sheet=made.sheet,
-        sheet_edit=None,
-        sheet_refused=None,
-        sheet_verdict=None,
-        on_sheet_check=None,
+        sheet_edit=sheet_edit_data(
+            made.sheet, made.frames[1], context=grid, locks=sheet_locks(context, made, grid, draft)
+        ),
+        sheet_refused=refused,
+        sheet_verdict=verdict,
+        on_sheet_check=_ignore,
         focus=None,
     )
+
+
+# --------------------------------------------------------------------------- 「호기 정보」 창 칸
+def sheet_grid_context(context: SpaceContext, made: FloorEditInputs) -> Any:
+    """「호기 정보」 창 칸 고치기의 표 조건 — 지금 화면이 층 편집기 회차에 짓는
+    `grid_context(session, session.save_basis(), edit_mode, latest_snapshot=…, floor_states=…,
+    master=편집본, floor_canvases=편집본 캔버스, today=…)` 의 칸(잠금 글은 세션에서 — 낡음 · 일정
+    없이 엶 · 배치 잠금, 동 · 층 고를 값, 캔버스 · 오늘). 창이 읽지 않는 칸(공식 자리 · 공식 일곱
+    칸 · 출납 출발점)은 비워 둔다 — 칸 꼴 · 잠금 · 판정(`space_sheet_edit`)은 그 칸을 보지
+    않는다."""
+    from capa_simulation.components.equipment_data_workspace import (
+        _stale_lock_message,
+        stale_delete_lock,
+    )
+    from capa_simulation.equipment_scenario_activation import UNMERGED_LOCK_REASON
+    from capa_simulation.services.equipment_grid import GridContext
+    from capa_simulation.services.floor_state import floors_by_building, master_location_options
+
+    session = context.session
+    basis = session.save_basis()
+    stale = basis is not None and basis.stale
+    stale_lock: str | None = None
+    if stale and basis is not None:
+        stale_lock = _stale_lock_message(basis)
+    elif session.unmerged:
+        stale_lock = session.notice or UNMERGED_LOCK_REASON
+    mode = made.edit_mode
+    location = master_location_options(context.floor_states, made.frames[1])
+    return GridContext(
+        base=f"{context.snapshot.token}#1",
+        scenario_name=basis.scenario_name if basis is not None else None,
+        official=basis is None or basis.official_scenario,
+        stale_lock=stale_lock,
+        delete_lock=stale_delete_lock(basis) if stale and basis is not None else None,
+        layout_lock=mode.master_tab_lock_reason if mode.layout == "locked" else None,
+        new_rows_locked=stale or session.unmerged,
+        location_options=(tuple(location[0]), tuple(location[1])) if location else None,
+        floors_by_building=floors_by_building(context.floor_states),
+        floor_canvases=dict(made.canvases),
+        today=context.today,
+    )
+
+
+def sheet_locks(
+    context: SpaceContext, made: FloorEditInputs, grid: Any, draft: SpaceDraft | None
+) -> dict[str, tuple[str, ...]]:
+    """창 줄 id(설비명) → 잠금 갈래 — 표와 같은 판정(`unit_lock_kinds` — 편집본 · 저장본 · 저장
+    안 한 이름 바꿈, 지금 화면과 같은 인자)."""
+    from capa_simulation.services.space_layout_edit import PendingRenames
+    from capa_simulation.services.space_sheet_edit import unit_lock_kinds
+
+    saved = draft.saved[1] if draft is not None else context.snapshot.equipment
+    renames = draft.pending_renames() if draft is not None else PendingRenames()
+    return unit_lock_kinds(grid, made.frames[1], saved, renames)
+
+
+def _sheet_verdict(memo: Mapping[str, Any], editor_key: str, epoch: str) -> dict[str, Any] | None:
+    """이 편집기 · 이 epoch 의 창 칸 「확인만」 판정(편집기 data `sheetVerdict`), 없으면 None —
+    다른 epoch 의 판정은 버린다(지금 화면 `_sheet_verdict`). 그 탭 잠금 안에서 부른다."""
+    value = memo.get("verdict")
+    if not isinstance(value, Mapping):
+        return None
+    if value.get("editor") != editor_key or value.get("epoch") != epoch:
+        if isinstance(memo, dict):
+            memo.pop("verdict", None)
+        return None
+    return {
+        "epoch": epoch,
+        "mount": str(value.get("mount") or ""),
+        "seq": int(value.get("seq") or 0),
+        "blocked": list(value.get("blocked") or ()),
+        "follow": list(value.get("follow") or ()),
+    }
+
+
+def _sheet_refused(memo: Mapping[str, Any], editor_key: str, epoch: str) -> dict[str, Any] | None:
+    """이 편집기 · 이 epoch 의 막힌 창 칸 판정(편집기 data `sheetRefused`), 없으면 None — 다른
+    epoch 의 판정은 버린다(새 도면에서는 고친 칸이 비었다 — 지금 화면 `_sheet_refused`)."""
+    value = memo.get("refused")
+    if not isinstance(value, Mapping):
+        return None
+    if value.get("editor") != editor_key or value.get("epoch") != epoch:
+        if isinstance(memo, dict):
+            memo.pop("refused", None)
+        return None
+    return {
+        "epoch": epoch,
+        "nonce": str(value.get("nonce")),
+        "blocked": list(value.get("blocked") or ()),
+        "follow": list(value.get("follow") or ()),
+    }
+
+
+def _sheet_check_is_new(
+    memo: dict[str, Any], editor_key: str, epoch: str, mount: str, seq: int
+) -> bool:
+    """이 「확인만」 요청이 같은 편집기 · epoch · 마운트에서 처음 받는 뒤 seq 인가 — 참이면 그
+    자리를 적는다(지금 `_sheet_check_is_new`). 마운트가 다르면 seq 가 처음부터 다시 오르므로
+    견주지 않는다. 같은 seq 는 판정이 오지 않아 브라우저가 다시 보낸 요청이다(앞 판정이 메모에
+    남아 있다)."""
+    seen = memo.get("seen")
+    if (
+        isinstance(seen, Mapping)
+        and seen.get("editor") == editor_key
+        and seen.get("epoch") == epoch
+        and seen.get("mount") == mount
+    ):
+        last = seen.get("seq")
+        if isinstance(last, int) and not isinstance(last, bool) and seq <= last:
+            return False
+    memo["seen"] = {"editor": editor_key, "epoch": epoch, "mount": mount, "seq": seq}
+    return True
+
+
+def sheet_alerts(blocked: Sequence[Any], *, cause: str) -> list[dict[str, Any]]:
+    """막힌 창 칸의 알림창 · Alarm 사건 `EQ-25` 표지 — 무엇을 · 어디서(「{설비명} {칸} {글} —
+    {까닭}」, 지금 화면 `_alert_blocked_cells` 와 같은 글 · 계기 · 원본). 막힌 칸이 없으면 빈
+    목록이다."""
+    from capa_simulation import alerts
+    from capa_simulation.api import alert_capture
+    from capa_simulation.api.space_status import SCREEN, TITLE
+    from capa_simulation.services.space_sheet_edit import blocked_line
+
+    lines = [blocked_line(verdict) for verdict in blocked]
+    if not lines:
+        return []
+    short = lines[0] if len(lines) == 1 else f"{lines[0]} 외 {len(lines) - 1}칸"
+    with alert_capture.captured(TITLE, SCREEN):
+        note = alerts.event_note(
+            "EQ-25",
+            text=short,
+            full="「호기 정보」 창에서 고친 칸을 막았습니다.\n" + "\n".join(lines),
+            cause=cause,
+            detail=", ".join(sorted({verdict.rule for verdict in blocked})),
+        )
+    return [dict(note)]
+
+
+def check_sheet_request(
+    context: SpaceContext,
+    key: FloorKey,
+    payload: Mapping[str, Any],
+    draft: SpaceDraft | None = None,
+) -> dict[str, Any]:
+    """창 칸 「확인만」 요청(편집기 트리거 `sheetCheck` — ``{"mount", "epoch", "seq", "base",
+    "cells"}``)을 판정한다 — 지금 화면 `_dispatch_sheet_check` → `_check_sheet_request` 와 같은
+    규칙.
+
+    편집본은 고치지 않는다. 판정(`check_sheet_cells`, 표와 같은 인자)을 그 탭 메모에 두어 답
+    (`verdict` — 편집기 data `sheetVerdict` 꼴)과 다음 편집기 data 에 싣고, **새로** 막힌 칸(같은
+    편집기 · epoch · 마운트의 앞 판정에 없던 칸 · 글 · 규칙 — 앞 판정은 요청의 `base` 보다 뒤 seq 일
+    때만 쓴다)만 `EQ-25` 표지(`alerts`)로 낸다. 그린 epoch 와 다른 요청(그 사이 편집본이 바뀜 —
+    편집기가 새 epoch 로 다시 선다) · seq 가 정수가 아닌 요청은 버린다(판정 None). 같은 마운트에서
+    이미 받은 seq 이하(판정이 오지 않아 다시 보낸 요청)는 다시 판정 · 알리지 않고 메모의 판정을
+    돌려준다. 칸 꼴이 어긋난 요청도 조용히 버린다 — 「적용」 이 같은 판정을 한 번 더 한다."""
+    from capa_simulation.api import space_draft
+    from capa_simulation.components.space_layout import FLOOR_TABLE_COLUMNS
+    from capa_simulation.services.space_sheet_edit import (
+        blocked_keys,
+        check_sheet_cells,
+        parse_sheet_cells,
+        sheet_ids_of,
+        verdict_payload,
+    )
+
+    made = floor_edit_inputs(context, key, draft)
+    editor_key = floor_editor_key(key)
+    epoch = made.epoch
+    seq = payload.get("seq")
+    if payload.get("epoch") != epoch or not isinstance(seq, int) or isinstance(seq, bool):
+        return {"verdict": None, "alerts": []}
+    mount = payload.get("mount")
+    mount_id = mount if isinstance(mount, str) else ""
+    memo = space_draft.STORE.sheet_memo(space_draft.who())
+    if not _sheet_check_is_new(memo, editor_key, epoch, mount_id, seq):
+        return {"verdict": _sheet_verdict(memo, editor_key, epoch), "alerts": []}
+    grid = sheet_grid_context(context, made)
+    try:
+        cells = parse_sheet_cells(payload.get("cells"), sheet_ids=sheet_ids_of(made.sheet))
+        check = check_sheet_cells(
+            made.frames[1],
+            cells,
+            columns=FLOOR_TABLE_COLUMNS,
+            context=grid,
+            locks=sheet_locks(context, made, grid, draft),
+            floor_canvases=made.canvases,
+            today=context.today,
+        )
+    except (ValueError, TypeError, KeyError):
+        return {"verdict": _sheet_verdict(memo, editor_key, epoch), "alerts": []}
+    previous = memo.get("verdict")
+    base = payload.get("base", 0)
+    since = base if isinstance(base, int) and not isinstance(base, bool) else 0
+    seen = (
+        blocked_keys(previous)
+        if isinstance(previous, Mapping)
+        and previous.get("editor") == editor_key
+        and previous.get("epoch") == epoch
+        and previous.get("mount", "") == mount_id
+        and int(previous.get("seq") or 0) > since
+        else frozenset()
+    )
+    memo["verdict"] = {
+        "editor": editor_key,
+        "epoch": epoch,
+        "mount": mount_id,
+        "seq": seq,
+        **verdict_payload(check),
+    }
+    fresh = [
+        verdict
+        for verdict in check.blocked
+        if (verdict.cell.unit, verdict.cell.column, verdict.cell.text, verdict.rule) not in seen
+    ]
+    return {
+        "verdict": _sheet_verdict(memo, editor_key, epoch),
+        "alerts": sheet_alerts(fresh, cause="「호기 정보」 칸 확정"),
+    }
+
+
+def refuse_sheet_cells(key: FloorKey, epoch: str, check: Any) -> dict[str, Any]:
+    """막힌 창 칸으로 적용을 거부한다(지금 화면 `_refuse_sheet_cells`) — 판정을 그 탭 메모에 두어
+    같은 epoch 의 편집기가 막힌 칸을 빨갛게 짚고(고친 칸은 그대로), 칸 「확인만」 이 같은 칸 · 같은
+    글로 이미 알린 칸은 빼고 `EQ-25` 를 낸다. 편집기 아래 글 없이 알림창 · Alarm 으로만 알린다
+    (적용 거부 `FL-04` 를 내지 않는다). 그 탭 잠금 안에서 부른다."""
+    import uuid
+
+    from capa_simulation.api import space_draft
+    from capa_simulation.services.space_sheet_edit import blocked_keys, verdict_payload
+
+    editor_key = floor_editor_key(key)
+    memo = space_draft.STORE.sheet_memo(space_draft.who())
+    memo["refused"] = {
+        "editor": editor_key,
+        "epoch": epoch,
+        "nonce": uuid.uuid4().hex[:12],
+        **verdict_payload(check),
+    }
+    seen = blocked_keys(_sheet_verdict(memo, editor_key, epoch))
+    fresh = [
+        verdict
+        for verdict in check.blocked
+        if (verdict.cell.unit, verdict.cell.column, verdict.cell.text, verdict.rule) not in seen
+    ]
+    return {
+        "accepted": False,
+        "message": "",
+        "draft": None,
+        "sheetRefused": _sheet_refused(memo, editor_key, epoch),
+        "alerts": sheet_alerts(fresh, cause="「적용」 누름"),
+    }
+
+
+class _SheetCellsRefused(Exception):
+    """「호기 정보」 창에서 고친 칸이 막혀 적용 전체를 받지 않는다(`check_sheet_cells`) — 적용값
+    검증의 `ValueError` 와 길을 나눈다(막힌 칸은 편집기에 빨간 칸으로 돌려준다)."""
+
+    def __init__(self, check: Any) -> None:
+        super().__init__("호기 정보 칸이 막혔습니다")
+        self.check = check
 
 
 def check_floor_apply(
@@ -1307,10 +1585,12 @@ def check_floor_apply(
     payload: Mapping[str, Any],
     draft: SpaceDraft | None = None,
 ) -> dict[str, Any]:
-    """층 적용값을 지금 검증(`parse_editor_apply` → 잠금 → `apply_layout_edits` → 이름 바꿈 →
-    설비 마스터 준비 → 캔버스 안)으로 돌리고, 서버 편집본(`draft`)이 있으면 지금 화면 적용 뒤의
-    반영과 같은 규칙으로 얹는다(없으면 검증만 — 어디에도 쓰지 않는다). 옛 epoch 는 거절한다(화면의
-    「다시 서는 사이에 누른 적용」 과 같은 판정)."""
+    """층 적용값을 지금 검증(`parse_editor_apply` → 잠금 → `apply_layout_edits` → 「호기 정보」
+    창 칸 → 이름 바꿈 → 설비 마스터 준비 → 캔버스 안)으로 돌리고, 서버 편집본(`draft`)이 있으면
+    지금 화면 적용 뒤의 반영과 같은 규칙으로 얹는다(없으면 검증만 — 어디에도 쓰지 않는다). 옛
+    epoch 는 거절한다(화면의 「다시 서는 사이에 누른 적용」 과 같은 판정). 창 칸이 막히면 적용
+    전체를 받지 않고 막힌 칸 판정(`sheetRefused`)과 `EQ-25` 를 돌려준다(`refuse_sheet_cells`)."""
+    from capa_simulation.components.space_layout import FLOOR_TABLE_COLUMNS
     from capa_simulation.equipment_scenario_activation import CANVAS_LOCK_REASON, ORDER_LOCK_REASON
     from capa_simulation.page_bootstrap import bootstrap_error_message
     from capa_simulation.persistence.equipment_cache import load_layout_overlay_extent
@@ -1333,7 +1613,7 @@ def check_floor_apply(
         parse_editor_apply,
         reserved_names,
     )
-    from capa_simulation.services.space_sheet_edit import sheet_ids_of
+    from capa_simulation.services.space_sheet_edit import check_sheet_cells, sheet_ids_of
 
     made = floor_edit_inputs(context, key, draft)
     if payload.get("epoch") != made.epoch:
@@ -1361,8 +1641,6 @@ def check_floor_apply(
             sheet_ids=sheet_ids_of(made.sheet),
             current_marks=made.marks,
         )
-        if applied.cells:
-            raise ValueError("이 판은 「호기 정보」 창 칸 고치기를 받지 않습니다.")
         if applied.stack is not None and not mode.order:
             raise ValueError(ORDER_LOCK_REASON)
         if applied.created and not mode.new_units:
@@ -1383,6 +1661,24 @@ def check_floor_apply(
             canvases=next_canvases,
             default_canvas=(DEFAULT_CANVAS_WIDTH, DEFAULT_CANVAS_HEIGHT),
         )
+        # 「호기 정보」 창에서 고친 칸 — 설비 마스터 표와 같은 다듬기 · 잠금 · 묶음 같이 쓰기 · 규칙
+        # (표와 같은 인자 — 캔버스 · 오늘). 칸은 옛 이름(편집기에 실린 이름)으로 오므로 이름
+        # 바꿈보다 앞이다. 막힌 칸이 있으면 적용 전체를 받지 않는다(지금 화면과 같은 자리).
+        sheet_check = None
+        if applied.cells:
+            grid = sheet_grid_context(context, made)
+            sheet_check = check_sheet_cells(
+                master,
+                applied.cells,
+                columns=FLOOR_TABLE_COLUMNS,
+                context=grid,
+                locks=sheet_locks(context, made, grid, draft),
+                floor_canvases=next_canvases,
+                today=context.today,
+            )
+            if not sheet_check.ok:
+                raise _SheetCellsRefused(sheet_check)
+            master = sheet_check.master
         master, downtime = apply_name_changes(master, made.frames[2], applied.renames)
         prepared = prepare_equipment_master(master)
         require_floor_inside_canvas(prepared, key, next_canvases)
@@ -1390,6 +1686,8 @@ def check_floor_apply(
             prepare_downtime_for_prepared_equipment(downtime, prepared)
         sizes = module_group_sizes(made.inputs.items, made.inputs.ghosts)
         next_labels = next_group_labels(made.group_labels, applied, sizes)
+    except _SheetCellsRefused as refused:
+        return refuse_sheet_cells(key, made.epoch, refused.check)
     except ValueError as error:
         return _refused(f"적용하지 못했습니다: {bootstrap_error_message(error)}")
     shape = {
@@ -1425,6 +1723,7 @@ def check_floor_apply(
         downtime=downtime,
         next_labels=next_labels,
         sizes=sizes,
+        sheet_check=sheet_check,
     )
     return {
         "accepted": True,
@@ -2127,6 +2426,37 @@ def _checked_fab_apply(request: Request, payload: Mapping[str, Any]) -> dict[str
         }
 
 
+def _checked_sheet_request(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
+    from capa_simulation.api.space_draft import STORE, who
+
+    _warm_imports()
+    key = parse_floor(str(request.path_params["floor"]))
+    context = _context_from(request, editing=True)
+    # 판정 메모(그 탭 — 앞 판정 · 받은 seq)를 읽고 쓰는 동안 같은 탭 적용 · 확인이 끼지 않게.
+    with STORE.tab_lock(*who()):
+        draft, _ = _opened(context, create=False)
+        return check_sheet_request(context, key, payload, draft)
+
+
+async def floor_sheet_check_route(request: Request) -> JSONResponse:
+    """층 배치 편집기 「호기 정보」 창 칸 「확인만」 — 판정 · 새로 막힌 칸 알림만(편집본 · DB 는
+    그대로, 지금 화면 콜백 `on_sheetCheck_change`)."""
+    from starlette.concurrency import run_in_threadpool
+
+    from capa_simulation.api.app import envelope, refusal
+
+    try:
+        payload = await _payload(
+            request,
+            not_json="칸 확인값이 JSON 이 아닙니다.",
+            not_object=("bad_sheet_check", "칸 확인값은 객체입니다."),
+        )
+        answer = await run_in_threadpool(_checked_sheet_request, request, payload)
+    except SpaceRequestError as error:
+        return refusal(error.status, error.code, error.message)
+    return envelope(answer)
+
+
 async def floor_apply_route(request: Request) -> JSONResponse:
     """층 적용 — 지금 검증을 돌려 서버 편집본에 얹는다(DB 에는 쓰지 않음 — 저장은 「배치 저장」)."""
     from starlette.concurrency import run_in_threadpool
@@ -2170,6 +2500,7 @@ def routes() -> list[Route]:
         Route("/space/fab/apply", fab_apply_route, methods=["POST"]),
         Route("/space/floors/{floor}/apply", floor_apply_route, methods=["POST"]),
         Route("/space/floors/{floor}/print-note", floor_print_note_route, methods=["POST"]),
+        Route("/space/floors/{floor}/sheet-check", floor_sheet_check_route, methods=["POST"]),
     ]
 
 
@@ -2182,12 +2513,14 @@ __all__ = [
     "SpaceRequestError",
     "check_fab_apply",
     "check_floor_apply",
+    "check_sheet_request",
     "compare_lock",
     "editor_assets",
     "fab_editor",
     "fab_view",
     "floor_edit_inputs",
     "floor_editor",
+    "floor_editor_key",
     "floor_view",
     "module_path",
     "open_context",
@@ -2195,5 +2528,9 @@ __all__ = [
     "parse_day",
     "parse_floor",
     "print_note",
+    "refuse_sheet_cells",
     "routes",
+    "sheet_alerts",
+    "sheet_grid_context",
+    "sheet_locks",
 ]
