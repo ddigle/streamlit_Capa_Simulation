@@ -531,16 +531,6 @@
 .stc-expander-body .capa-table {
   margin-top: 30px;
 }
-.capa-th-help {
-  display: inline-grid;
-  place-items: center;
-  color: var(--capa-text-muted);
-  cursor: help;
-}
-.capa-th-help .capa-icon {
-  font-size: 14px;
-}
-
 /* ---------------------------------------------------------------- 팝업(st.dialog — 큰 창 · 작은 창) */
 .stc-dialog {
   width: min(900px, calc(100vw - 32px));

@@ -572,28 +572,6 @@
 .smg-check-foot .stl-caption {
   flex: 1 1 auto;
 }
-.smg-mini-table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--st-border-color);
-  border-radius: 6px;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.smg-mini-table th,
-.smg-mini-table td {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--st-border-color);
-  text-align: left;
-  white-space: nowrap;
-}
-.smg-mini-table th {
-  background: var(--st-dataframe-header-background-color, var(--st-secondary-background-color));
-  color: var(--capa-text-muted);
-  font-weight: 600;
-}
-
 /* ---------------------------------------------------------------- 공식 지정 팝업 */
 .smg-official-pair {
   display: grid;
