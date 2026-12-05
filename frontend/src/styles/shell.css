@@ -1010,12 +1010,13 @@ a.capa-button {
   min-height: 0;
 }
 /* 칸 안 바탕 글은 sm — 지금 본문(마크다운 · 위젯 · 캡션 · 단추 · 탭)이 모두 sm(12.25px)이다(R1). 좌우 여백은 지금
-   본문 칸(stMainBlockContainer) 1.25rem. */
+   본문 칸(stMainBlockContainer) 1.25rem, 위는 지금 탭 줄 아래 블록 틈 1rem(14px — 두 앱 잼 frameprobe · pcd_geo: 탭 줄 아래 끝 88.5 →
+   본문 첫 줄 102.5, 넓은 창 · 390 같음). */
 .capa-screen {
   position: absolute;
   inset: 0;
   overflow: auto;
-  padding: 16px 1.25rem 40px;
+  padding: 1rem 1.25rem 40px;
   font-size: var(--st-font-sizes-sm);
 }
 /* 모듈 화면 창(R1) — 탭 칸과 같은 자리에 겹친다(창 안 여백 · 바탕은 손님 문서가 탭 칸과 같게 둔다). 숨은 창은 살아 있다. */
@@ -1804,7 +1805,7 @@ a.capa-button {
     display: none;
   }
   .capa-screen {
-    padding: 12px 16px 32px;
+    padding: 1rem 16px 32px;
   }
 }
 
