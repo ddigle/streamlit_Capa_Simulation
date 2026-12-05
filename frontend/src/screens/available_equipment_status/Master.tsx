@@ -695,9 +695,9 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           label={T.table}
           testId="equipment_master_table_v1"
         />
-        {/* 표 고르기 곁 ⓘ — 지금 위젯 help 풍선(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). */}
+        {/* 표 고르기 곁 ⓘ — 지금 st.caption(help=) 풍선(공용 풍선 부품: Streamlit 풍선 모습 · 마크다운 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). */}
         <span data-testid="equipment_master_head_help">
-          <TipHelp text={layout?.headHelp ?? T.headHelp} markdown={false} buttonClassName="eqm-head-help" />
+          <TipHelp text={layout?.headHelp ?? T.headHelp} buttonClassName="eqm-head-help" />
         </span>
         {/* 설비 시나리오 알약은 두지 않는다 — 사이드바 「설비 시나리오」 줄 · 머리 띠 둘째 줄과 같은 값(지금 UI-TXT-07,
             11-09 상단 띠 재고). 일정 없이 연 회차의 표지와 저장 전 변경 수(1건 이상일 때만 주황 배지)만 선다. */}
