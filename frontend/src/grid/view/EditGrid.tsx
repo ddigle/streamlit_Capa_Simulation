@@ -1481,6 +1481,8 @@ export function EditGrid(props: EditGridProps) {
         return
       }
       if (event.button !== 0 || rows <= 0) return
+      // 표 안을 누르면 끝 줄 고름은 풀린다(줄 표지 · 칸 · 머리 — 지금 glide 는 누른 곳으로 고름이 옮겨 간다).
+      if (onAppendRef.current) setOnAppend(false)
       if (target === input.current && editingRef.current) return
       event.preventDefault()
       if (editingRef.current) finishEdit(true, false)
@@ -1536,7 +1538,7 @@ export function EditGrid(props: EditGridProps) {
         // 흉내 환경 · 이미 놓은 손가락 — 끌기만 안 된다.
       }
     },
-    [rows, cellAt, focusInput, finishEdit, sortBy, moveTo, readOnly, widths, appendRow, toggleMark, src, dynamic, toggleBool],
+    [rows, cellAt, focusInput, finishEdit, sortBy, moveTo, readOnly, widths, appendRow, toggleMark, src, dynamic, toggleBool, setOnAppend],
   )
 
   const onPointerMove = useCallback(
