@@ -1279,7 +1279,9 @@ def floor_editor(
     grid = sheet_grid_context(context, made)
     user, tab = space_draft.who()
     with space_draft.STORE.tab_lock(user, tab):
-        memo = space_draft.STORE.sheet_memo((user, tab))
+        # 읽기만 한다 — 판정 메모는 칸 확인 · 막힌 적용이 세운다(편집기를 열기만 한 탭에 남기지
+        # 않음).
+        memo = space_draft.STORE.peek_sheet((user, tab))
         refused = _sheet_refused(memo, editor_key, made.epoch)
         verdict = _sheet_verdict(memo, editor_key, made.epoch)
     return _captured(

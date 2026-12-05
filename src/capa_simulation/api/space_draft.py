@@ -268,9 +268,24 @@ class SpaceDraftStore:
         with self._lock:
             return self._sheet_memos.setdefault(key, {})
 
+    def peek_sheet(self, key: tuple[str, str]) -> dict[str, Any]:
+        """그 탭의 창 칸 판정 메모 — 없으면 세우지 않고 빈 것(읽기만 하는 편집기 data 길이 탭마다
+        메모를 남기지 않게)."""
+        with self._lock:
+            return self._sheet_memos.get(key, {})
+
     def forget_sheet(self, key: tuple[str, str]) -> None:
         with self._lock:
             self._sheet_memos.pop(key, None)
+
+    def forget_sheets_except(self, keep: set[tuple[str, str]]) -> list[tuple[str, str]]:
+        """`keep` 밖 탭의 창 칸 판정 메모를 걷는다(수명 훑기 — 편집본도 시계도 없는 탭 몫).
+        걷은 탭."""
+        with self._lock:
+            gone = [key for key in self._sheet_memos if key not in keep]
+            for key in gone:
+                del self._sheet_memos[key]
+            return gone
 
     def clear(self) -> None:
         with self._lock:

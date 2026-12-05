@@ -582,3 +582,48 @@ def test_a_space_only_edit_resumes_its_pair_and_goes_with_the_bundle(space_world
     assert fresh["drafts"]["expired"]["families"] == ["equipment"]
     assert fresh["drafts"]["equipment_pair"] is None
     assert not [key for key in STORE._by_key if key[:2] == ("", TAB)]
+
+
+def _first_floor() -> str:
+    from capa_simulation.api import space_editor
+    from capa_simulation.services.fab_layout import floor_param
+
+    located = space_editor.open_context(
+        str(settings.EQUIPMENT_DUCKDB_PATH), today=None, as_of=None, basis=None
+    ).rows["located"]
+    return floor_param((str(located.iloc[0]["동"]), str(located.iloc[0]["층"])))
+
+
+def test_window_check_memos_without_a_draft_go_with_the_closed_tab(space_world: Any) -> None:
+    """Space 편집기 data 를 읽기만 한 탭은 「호기 정보」 창 칸 판정 메모를 세우지 않는다. 칸
+    「확인만」 은 편집본 없이도 메모를 두고(같은 base 의 다음 확인이 쓴다), 그 탭이 닫혀 수명이 지나
+    시계가 걷힐 때 주기 훑기가 메모도 걷는다 — 다른 탭(쓰는 중)의 메모는 남는다(11차 반박 D5)."""
+    app, clock = space_world
+    floor = _first_floor()
+    editor = _ok(app, "GET", f"/space/floors/{floor}/editor")["editor"]["data"]
+    assert ("", TAB) not in STORE._sheet_memos
+    unit = next(item for item in editor["items"] if item["placed"])
+    body = {
+        "epoch": editor["epoch"],
+        "seq": 1,
+        "base": 0,
+        "cells": [{"id": unit["id"], "col": "투자구분", "text": "개발"}],
+    }
+    for tab in (TAB, OTHER):
+        checked = _ok(app, "POST", f"/space/floors/{floor}/sheet-check", body, tab=tab)
+        assert "verdict" in checked, checked
+    assert {("", TAB), ("", OTHER)} <= set(STORE._sheet_memos)
+    assert not [key for key in STORE._by_key if key[:2] == ("", TAB)]
+
+    # 수명 안 — 닫힌 탭(TAB)의 메모도 남는다(다른 탭 요청이 주기 훑기를 돌려도).
+    clock.advance(DAY - 60)
+    _status(app, tab=OTHER)
+    draft_life.sweep()
+    assert ("", TAB) in STORE._sheet_memos
+    # 닫힌 탭이 수명을 넘겨 시계가 걷히면 메모도 걷힌다. 쓰는 중인 탭(OTHER)의 메모는 그대로다.
+    clock.advance(120)
+    _status(app, tab=OTHER)
+    draft_life.sweep()
+    assert ("", TAB) not in draft_life.BOOK.tabs
+    assert ("", TAB) not in STORE._sheet_memos
+    assert ("", OTHER) in STORE._sheet_memos

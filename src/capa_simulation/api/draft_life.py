@@ -427,6 +427,13 @@ def sweep(now: float | None = None) -> list[Key]:
             told = note.told_at is not None and now - note.told_at > TOLD_GRACE_SECONDS
             if told or now - note.at > ttl:
                 del BOOK.notes[key]
+        live = set(BOOK.tabs)
+    # 편집본 없이 남은 Space 「호기 정보」 창 칸 판정 메모(칸 확인만 한 탭) — 편집본도 시계도
+    # 없는 탭 몫은 걷는다(편집본을 쥔 탭의 메모는 그 편집본을 버릴 때 `space_draft.reset` 이
+    # 걷는다).
+    from capa_simulation.api import space_draft
+
+    space_draft.STORE.forget_sheets_except(held | live)
     return dropped
 
 
