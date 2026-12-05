@@ -154,6 +154,7 @@ function Lists(props: { lists: ListBlock[] | undefined; source: Source; csvLabel
             {/* 지금 render_exclusion_table — 원본 CSV 단추 → (표 도구 막대 띄움) → 표시명 표. */}
             <div className="calc-list-tools">
               <DownloadButton
+                full
                 name={`download_exclusion_list_${key}_csv`}
                 label={props.csvLabel ?? 'CSV 다운로드'}
                 href={listFileHref(props.source, list.tab, list.index)}

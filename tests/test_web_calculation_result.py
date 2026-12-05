@@ -404,6 +404,27 @@ def test_the_exclusion_list_carries_the_page_column_help() -> None:
     assert block["index"] == 2 and block["file"] == "목록.csv"
 
 
+def test_the_exclusion_list_height_is_the_page_dataframe_default() -> None:
+    """본문 펼침 표 높이는 지금 `render_exclusion_table` 의 st.dataframe 기본(height 를 주지 않음 — 열 줄까지는
+    내용 높이, 넘으면 350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc calclist 지금 앱 잰 값)이다."""
+
+    class Labels:
+        def label(self, value: object) -> str:
+            return str(value)
+
+    def height(rows: int) -> object:
+        frame = pd.DataFrame({"공정": [f"P{i}" for i in range(rows)]})
+        return view._list_block("목록", frame, "목록.csv", Labels(), "required", 0)["height"]
+
+    assert height(10) == "content"
+    assert height(11) == 350 and height(134) == 350
+    source = (PROJECT_ROOT / "src/capa_simulation/components/exclusion_table.py").read_text(
+        encoding="utf-8"
+    )
+    call = source[source.index("st.dataframe(", source.index("def render_exclusion_table")) :]
+    assert "height=" not in call[: call.index(")\n")]
+
+
 def test_the_view_refuses_with_a_readable_reason(host: Any) -> None:
     status, body = _json(host, f"{BASE}/nothing")
     assert status == 404

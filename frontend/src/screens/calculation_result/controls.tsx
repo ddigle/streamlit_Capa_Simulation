@@ -261,9 +261,10 @@ export function DownloadMenu(props: { label: string; items: { label: string; hre
 }
 
 /** CSV 단추 하나(render_csv_download — 메뉴 없이). */
-export function DownloadButton(props: { label: string; href: string; file: string; name: string }) {
+export function DownloadButton(props: { label: string; href: string; file: string; name: string; full?: boolean }) {
+  // full — 지금 render_csv_download(st.download_button secondary · 35px) 꼴. 아니면 표 머리 줄 내려받기 단추 꼴(28px).
   return (
-    <a className="calc-button calc-button-small" href={props.href} download={props.file} data-key={props.name}>
+    <a className={props.full ? 'calc-button' : 'calc-button calc-button-small'} href={props.href} download={props.file} data-key={props.name}>
       <Icon name="download" />
       <span>{props.label}</span>
     </a>

@@ -846,7 +846,9 @@ def _list_block(
             for column in columns
         ],
         "rows": rows,
-        "height": "content" if len(rows) <= 16 else 560,
+        # 지금 render_exclusion_table 의 st.dataframe 은 높이를 주지 않은 기본(`height="auto"` — 열 줄까지는 내용 높이,
+        # 넘으면 350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc calclist 의 지금 앱 잰 값).
+        "height": "content" if len(rows) <= 10 else 350,
     }
     return offer(block, displayed)
 
