@@ -172,6 +172,8 @@ let shortAlerts: unknown[] = []
 let overlapAlert: unknown = null
 let holdViews = false
 let heldViews: (() => void)[] = []
+// 「호기 정보」 창 칸이 막혀 거부되는 적용(답이 막힌 칸 판정 · EQ-25 를 싣는다).
+let applyRefused = false
 
 function envelope(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data, alerts: [], versions: {} }), {
@@ -191,6 +193,20 @@ const OVERLAP_ON = {
   fp: 'fp-overlap-1',
   active: true,
   tables: [{ title: '겹침', columns: ['종류', '층', '호기', '상대'], rows: [['겹친 호기', 'C3 1F', 'U-1', 'U-2']] }],
+}
+// 서버 `verdict_payload` 의 막힌 칸 한 줄 · `sheet_alerts` 가 내는 EQ-25 사건 알림 꼴.
+const BLOCKED_CELL = { id: 'U-1', col: '반입일정', text: '2026-08-01', rule: 'schedule_order', message: '제진대·물류·반입·Qual 일정 순서가 올바르지 않습니다' }
+const SHEET_ALERT = {
+  id: 'eq25-check',
+  code: 'EQ-25',
+  kind: 'event',
+  level: 'check',
+  short: 'U-1 반입일정 2026-08-01 — 제진대·물류·반입·Qual 일정 순서가 올바르지 않습니다',
+  full: '「호기 정보」 창에서 고친 칸을 막았습니다.\nU-1 반입일정 2026-08-01 — 제진대·물류·반입·Qual 일정 순서가 올바르지 않습니다',
+  cause: '「호기 정보」 칸 확정',
+  detail: 'schedule_order',
+  page: 'Space 현황',
+  href: 'space_status',
 }
 const OVERLAP_OFF = { ...OVERLAP_ON, short: 'Space — 편집본의 겹친 호기 · 가린 요소 · 중복 층 블록', fp: '', active: false, tables: [] }
 
@@ -225,6 +241,7 @@ beforeEach(() => {
   overlapAlert = null
   holdViews = false
   heldViews = []
+  applyRefused = false
   requested = []
   bodies = {}
   screenValues.setState({ values: {} })
@@ -331,6 +348,27 @@ beforeEach(() => {
         }
         const short = new URL(url, 'http://x').searchParams.get('basis') === SHORT && kind === 'viewer'
         return Promise.resolve(envelope(short ? { ...made, meta: { ...made.meta, layer: { panel: PANEL, released: false, picked: null, stop: null } } } : made))
+      }
+      if (url.includes('/sheet-check')) {
+        const sent = JSON.parse(String(init?.body)) as { epoch: string; seq: number; mount?: string }
+        return Promise.resolve(
+          envelope({
+            verdict: { epoch: sent.epoch, mount: sent.mount ?? '', seq: sent.seq, blocked: [BLOCKED_CELL], follow: [] },
+            alerts: sent.seq === 1 ? [SHEET_ALERT] : [],
+          }),
+        )
+      }
+      if (url.includes('/apply') && applyRefused) {
+        const sent = JSON.parse(String(init?.body)) as { epoch: string }
+        return Promise.resolve(
+          envelope({
+            accepted: false,
+            message: '',
+            draft: null,
+            sheetRefused: { epoch: sent.epoch, nonce: 'n-1', blocked: [BLOCKED_CELL], follow: [] },
+            alerts: [{ ...SHEET_ALERT, id: 'eq25-apply', cause: '「적용」 누름' }],
+          }),
+        )
       }
       if (url.includes('/apply')) {
         pending = true
@@ -658,6 +696,66 @@ describe('Space 현황 화면', () => {
     expect(bodies['/api/v1/space/draft/save']).toEqual({ note: '', savedBy: '' })
     // 든 쌍의 시나리오에 새 일정 리비전을 쓴 저장 — 그 리비전으로 옮긴다(제 저장으로 쌍이 낡지 않게).
     await waitFor(() => expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R5' }))
+  })
+
+  it('「호기 정보」 창 칸 「확인만」 은 서버 판정을 같은 epoch 편집기 data(sheetVerdict)로 다시 부르고, 새로 막힌 칸 EQ-25 만 Alarm 에 선다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const sheetRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-25')
+    const { view, calls } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-2F'))
+    const editor = calls.at(-1)
+    const before = calls.length
+    // 다시 서기 전에 보낸 옛 epoch 요청은 보내지 않는다.
+    await act(async () => {
+      editor?.setTriggerValue('sheetCheck', { epoch: 'editor|C1-2F|0', seq: 1, base: 0, mount: 'm1', cells: [] })
+      await Promise.resolve()
+    })
+    expect(requested.some((line) => line.includes('/sheet-check'))).toBe(false)
+    const cells = [{ id: 'U-1', col: '반입일정', text: '2026-08-01' }]
+    await act(async () => {
+      editor?.setTriggerValue('sheetCheck', { epoch: 'editor|C1-2F|1', seq: 1, base: 0, mount: 'm1', cells })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before))
+    const rerun = calls.at(-1)
+    expect(rerun?.key).toBe('space_layout_editor_C1-2F')
+    expect(rerun?.data['epoch']).toBe('editor|C1-2F|1')
+    expect(rerun?.data['sheetVerdict']).toEqual({ epoch: 'editor|C1-2F|1', mount: 'm1', seq: 1, blocked: [BLOCKED_CELL], follow: [] })
+    expect(requested.some((line) => line.startsWith('POST /api/v1/space/floors/C1-2F/sheet-check'))).toBe(true)
+    expect(bodies['/api/v1/space/floors/C1-2F/sheet-check']).toEqual({ epoch: 'editor|C1-2F|1', seq: 1, base: 0, mount: 'm1', cells })
+    await waitFor(() => expect(sheetRows()).toHaveLength(1))
+    expect(sheetRows()[0]).toMatchObject({ short: SHEET_ALERT.short, cause: '「호기 정보」 칸 확정', page: 'Space 현황' })
+    // 둘째 확인(같은 칸 — 서버가 알림을 싣지 않음)은 판정만 바꾼다.
+    await act(async () => {
+      editor?.setTriggerValue('sheetCheck', { epoch: 'editor|C1-2F|1', seq: 2, base: 0, mount: 'm1', cells })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect((calls.at(-1)?.data['sheetVerdict'] as { seq: number } | undefined)?.seq).toBe(2))
+    expect(sheetRows()).toHaveLength(1)
+  })
+
+  it('「호기 정보」 창 칸이 막혀 거부된 적용은 적용 거부 글(FL-04) 없이 막힌 칸 판정(sheetRefused)을 같은 epoch 편집기에 싣고 EQ-25 를 알린다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    applyRefused = true
+    const { view, calls, notices } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-2F'))
+    const editor = calls.at(-1)
+    const before = calls.length
+    await act(async () => {
+      editor?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [], cells: [{ id: 'U-1', col: '반입일정', text: '2026-08-01' }] })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before))
+    expect(calls.at(-1)?.data['sheetRefused']).toEqual({ epoch: 'editor|C1-2F|1', nonce: 'n-1', blocked: [BLOCKED_CELL], follow: [] })
+    expect(calls.at(-1)?.data['epoch']).toBe('editor|C1-2F|1')
+    await waitFor(() => expect(alertsStore.getState().rows.filter((row) => row.code === 'EQ-25')).toHaveLength(1))
+    expect(alertsStore.getState().rows.find((row) => row.code === 'EQ-25')).toMatchObject({ cause: '「적용」 누름' })
+    expect(notices.some((notice) => notice.code === 'FL-04' || notice.code === 'FL-01')).toBe(false)
+    expect(view.queryByTestId('capa-space-unsaved-title')).toBeNull()
   })
 
   it('적용 답이 실은 겹침 표지(EQ-17)는 화면 묶음 다시 받기를 기다리지 않고 Alarm 에 선다 — 바로 뒤 저장 답이 묶음 답을 앞질러도', async () => {

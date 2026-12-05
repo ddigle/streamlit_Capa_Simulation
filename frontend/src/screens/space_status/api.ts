@@ -287,9 +287,15 @@ export type ApplyAnswer = {
   generation?: number
   rebuilt?: string | null
   rebuiltShort?: string | null
-  /** 받은 적용이 얹은 편집본의 겹침 상태 알림(EQ-17 — 켜짐 · 꺼짐 표지 하나, 화면 묶음 `screen.alerts` 와 같은 지문). */
+  /** 받은 적용이 얹은 편집본의 겹침 상태 알림(EQ-17 — 켜짐 · 꺼짐 표지 하나, 화면 묶음 `screen.alerts` 와 같은 지문). 「호기 정보」 창 칸이
+   * 막혀 거부한 적용이면 새로 막힌 칸의 `EQ-25` 사건 알림이다. */
   alerts?: AlertNote[]
+  /** 「호기 정보」 창 칸이 막혀 거부한 적용의 판정(편집기 data `sheetRefused` 꼴 — {epoch, nonce, blocked, follow}). 이때 적용 거부 글(FL-04)은 없다. */
+  sheetRefused?: Record<string, unknown> | null
 }
+
+/** 「호기 정보」 창 칸 「확인만」 답 — 판정(편집기 data `sheetVerdict` 꼴, 버린 요청이면 null)과 새로 막힌 칸의 `EQ-25`. */
+export type SheetCheckAnswer = { verdict: Record<string, unknown> | null; alerts?: AlertNote[] }
 
 /** 「배치 저장」 답 — `follow` 는 이 탭이 든 쌍의 시나리오에 새 일정 리비전을 썼을 때 옮길 쌍(가용설비 저장과 같다). */
 export type SaveAnswer = {
@@ -439,6 +445,11 @@ export function applyPath(query: DrawingQuery): string {
   const base =
     query.target.scope === 'fab' ? '/space/fab/apply' : `/space/floors/${encodeURIComponent(query.target.floor)}/apply`
   return withQuery(base, conditionParams(query))
+}
+
+/** 층 편집기 「호기 정보」 창 칸 「확인만」 — 편집기 data 를 지은 것과 같은 조건(epoch 가 같아야 판정한다). */
+export function sheetCheckPath(query: DrawingQuery, floor: string): string {
+  return withQuery(`/space/floors/${encodeURIComponent(floor)}/sheet-check`, conditionParams(query))
 }
 
 /** 거절 글 — ApiError 면 서버 글, 아니면 그 오류 글. */

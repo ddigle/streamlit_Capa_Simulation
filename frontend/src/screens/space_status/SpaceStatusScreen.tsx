@@ -3,7 +3,9 @@
 // 배치 편집 · 공식과 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준 · 그룹), 본문(저장 안 한 배치 상자 · 도면 · 반출/이설 한 마디 ·
 // 층 목록과 층 사용 편집). 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
 //   asOf → 기준일을 바꿔 다시 묻는다 · navigate → 그 층을 연다(비활성 층은 열지 않음, 층 사용 초안을 버리고 열기면 버림) ·
-//   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다) · focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음) ·
+//   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다 — 「호기 정보」 창 칸이 막혀 거부되면 같은 epoch 에 막힌 칸 판정을 싣는다) ·
+//   sheetCheck(「호기 정보」 창 칸 「확인만」) → 서버 판정을 같은 epoch 편집기 data `sheetVerdict` 로 · 새로 막힌 칸 EQ-25 는 알림 칸으로 ·
+//   focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음) ·
 //   printNote(층 보기 「레이아웃 인쇄」 — 빠진 설비명 · 인쇄 실패) → 그린 epoch 값만 서버가 지은 글로 알림(지금 `_print_note`).
 // 쓰기 결과 글은 알림 칸(알림창 · Alarm)으로, 저장 거절 · 층 사용 충돌은 그 자리 알림 상자로 낸다(지금 화면과 같다).
 // 색 기준 「필요 단축」(지금 space_shortening_view): 카드에 현재 일정 기준 전환 · 흐리게 · 기준 달 줄, 조회 조건 패널에 목표 확보율
@@ -31,6 +33,7 @@ import { SessionLineView } from './SessionLine.tsx'
 import {
   applyPath,
   fetchSessionStamp,
+  sheetCheckPath,
   refusalText,
   sendJson,
   useDraftSummary,
@@ -45,6 +48,7 @@ import {
   type FloorStateAnswer,
   type LayerQuery,
   type SaveAnswer,
+  type SheetCheckAnswer,
   type SpaceTarget,
 } from './api.ts'
 import { changedCount, FloorList, savedDraft, type FloorDraft } from './FloorList.tsx'
@@ -102,6 +106,20 @@ export function floorParam(label: string): string {
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+}
+
+/** 서버가 돌려준 「호기 정보」 창 칸 판정 — 그린 편집기(열쇠 · epoch)에만 싣는다(지금 화면은 같은 epoch 의 다음 회차 data 에 싣는다). */
+type SheetBack = { key: string; epoch: string; verdict: Record<string, unknown> | null; refused: Record<string, unknown> | null }
+
+/** 판정 하나를 쥔 것에 얹는다 — 같은 편집기 · epoch 면 다른 갈래(확인 · 거부)는 남기고, 다르면 새로 쥔다. */
+function heldSheet(
+  held: SheetBack | null,
+  key: string,
+  epoch: string,
+  part: { verdict: Record<string, unknown> } | { refused: Record<string, unknown> },
+): SheetBack {
+  const base = held && held.key === key && held.epoch === epoch ? held : { key, epoch, verdict: null, refused: null }
+  return { ...base, ...part }
 }
 
 /** 층 사용 초안이 있는 동안의 자리 고르기 — 「변경을 버리고 열기」 를 체크해야 고를 수 있다(지금 화면 팝오버 꼴). */
@@ -269,6 +287,18 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   }, [stamp, queries, noteWrite])
   const call = drawing.data?.editor
   const epoch = typeof call?.data['epoch'] === 'string' ? call.data['epoch'] : null
+  // 「호기 정보」 창 칸 판정(칸 「확인만」 답 · 막힌 칸으로 거부한 적용 답) — 같은 편집기 · epoch 의 data 에 얹어 섬을 다시 부른다(편집기는
+  // 같은 epoch 라 고친 칸을 그대로 두고 판정만 받는다). 다음 도면 답도 서버가 쥔 같은 판정을 싣는다.
+  const [sheetBack, setSheetBack] = useState<SheetBack | null>(null)
+  const islandData = useMemo(() => {
+    if (!call) return null
+    if (!sheetBack || sheetBack.key !== call.key || sheetBack.epoch !== epoch) return call.data
+    return {
+      ...call.data,
+      ...(sheetBack.verdict ? { sheetVerdict: sheetBack.verdict } : {}),
+      ...(sheetBack.refused ? { sheetRefused: sheetBack.refused } : {}),
+    }
+  }, [call, epoch, sheetBack])
   const canEdit = meta?.toggles.edit.visible !== false
   const view = useScreenView(
     { theme, asOf, basis, off, compare: compare && !editing, arrival: false, processes, origin: processOrigin, revision, period, layer, editing },
@@ -412,10 +442,18 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
 
   const apply = useCallback(
     async (payload: unknown) => {
+      const drawnKey = call?.key ?? null
       try {
         const answer = await sendJson<ApplyAnswer>('POST', applyPath(query), payload)
         if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt, answer.rebuiltShort, answer.draftId ? rebuiltNoticeId(answer.draftId) : null)
-        notify(answer.accepted ? 'success' : 'error', answer.accepted ? 'FL-01' : 'FL-04', answer.message)
+        const refused = record(answer.sheetRefused)
+        if (refused && drawnKey && typeof refused['epoch'] === 'string') {
+          // 「호기 정보」 창 칸이 막혀 받지 않은 적용 — 편집기 아래 글 · 적용 거부 글(FL-04) 없이 막힌 칸을 빨갛게 짚고 EQ-25 만 알린다(지금 화면).
+          const refusedEpoch = refused['epoch']
+          setSheetBack((held) => heldSheet(held, drawnKey, refusedEpoch, { refused }))
+        } else {
+          notify(answer.accepted ? 'success' : 'error', answer.accepted ? 'FL-01' : 'FL-04', answer.message)
+        }
         // 얹은 편집본의 겹침 상태 알림(EQ-17)은 적용 답이 싣는다 — 지금 앱 적용 회차가 남기는 표지라 바로 뒤 저장 · 버리기가 화면
         // 묶음 다시 받기를 앞질러도 Alarm 줄이 선다. 뒤 묶음 답의 같은 표지는 껍데기가 지문으로 거른다.
         if (answer.accepted || answer.rebuilt) noteWrite()
@@ -425,7 +463,28 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         notify('error', 'FL-04', refusalText(error))
       }
     },
-    [notify, noteWrite, query, refresh],
+    [call?.key, notify, noteWrite, query, refresh],
+  )
+
+  // 「호기 정보」 창 칸 「확인만」 — 편집본은 그대로, 판정만 받는다. 꼴이 어긋나 · 옛 epoch 로 버린 요청(판정 null)과 닿지 못한 요청은
+  // 조용히 둔다(편집기가 판정을 못 받으면 한 번 다시 보내고, 「적용」 이 같은 판정을 한 번 더 한다 — 지금 화면 콜백과 같다).
+  const checkSheet = useCallback(
+    async (payload: Record<string, unknown>) => {
+      if (target.scope !== 'floor' || !call) return
+      const drawnKey = call.key
+      try {
+        const answer = await sendJson<SheetCheckAnswer>('POST', sheetCheckPath(query, target.floor), payload)
+        if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
+        const verdict = record(answer.verdict)
+        if (verdict && typeof verdict['epoch'] === 'string') {
+          const verdictEpoch = verdict['epoch']
+          setSheetBack((held) => heldSheet(held, drawnKey, verdictEpoch, { verdict }))
+        }
+      } catch {
+        // 닿지 못한 확인 — 편집기가 다시 보낸다.
+      }
+    },
+    [call, query, target],
   )
 
   const onEvent = useCallback(
@@ -463,9 +522,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         )
       } else if (event.name === 'apply') {
         void apply(event.value)
+      } else if (event.name === 'sheetCheck') {
+        // 그린 epoch 와 다른 요청(다시 서기 전에 보낸 옛 요청)은 버린다(지금 `_dispatch_sheet_check`).
+        if (!value || value['epoch'] !== epoch || target.scope !== 'floor') return
+        void checkSheet(value)
       }
     },
-    [apply, epoch, meta, notify, openTarget, setPicked, target],
+    [apply, checkSheet, epoch, meta, notify, openTarget, setPicked, target],
   )
 
   // 필요 단축 일정 「도면에서 보기」 도착 — 색 기준 = 필요 단축, 목표 = target(받을 수 있는 값만), 그 층의 칩 = proc, 누른
@@ -839,12 +902,12 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       {target.scope === 'floor' && editing && meta?.newUnitLock ? (
         <StCaption icon="lock_clock" text={meta.newUnitLock} testId="capa-space-new-unit-lock" />
       ) : null}
-      {assets.data && call ? (
+      {assets.data && call && islandData ? (
         <SpaceIsland
           key={call.key}
           islandKey={call.key}
           assets={assets.data}
-          data={call.data}
+          data={islandData}
           onEvent={onEvent}
           {...(props.loadModule ? { loadModule: props.loadModule } : {})}
         />
