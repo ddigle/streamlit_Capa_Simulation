@@ -264,7 +264,8 @@ def baseline_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict
         "readOnly": _master_lock(),
         "applyHelp": f"{small_editor_required_note(BASELINE_TARGET)} {SMALL_EDITOR_NOTE}",
         "notice": notice,
-        # 표 막대 CSV 는 설비 화면 내려받기 등급부터(지금 grade_ui.toolbar_scope("equipment.export") — 찾기 · 크게 보기는 남는다).
+        # 표 막대 CSV 는 설비 화면 내려받기 등급부터(지금 grade_ui.toolbar_scope("equipment.export")
+        # — 찾기 · 크게 보기는 남는다).
         "csv": _can("equipment.export"),
     }
 

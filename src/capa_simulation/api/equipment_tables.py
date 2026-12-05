@@ -344,7 +344,8 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
         "stale": stale,
         "staleLock": item.context.stale_lock if stale else None,
         "deleteLock": item.context.delete_lock,
-        # 표 막대 CSV 는 그 표를 고치는 등급부터(지금 grade_ui.toolbar_scope(TABLE_ACTIONS[비가동]) — 찾기 · 크게 보기는 남는다).
+        # 표 막대 CSV 는 그 표를 고치는 등급부터(지금 grade_ui.toolbar_scope(TABLE_ACTIONS[비가동])
+        # — 찾기 · 크게 보기는 남는다).
         "csv": _can_csv(),
         "filters": {"설비명": values("설비명"), "비가동유형": values("비가동유형")},
         "texts": {
@@ -359,7 +360,8 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
 
 
 def _can_csv() -> bool:
-    """비가동 일정 표 막대 CSV 를 세우나 — 지금 `toolbar_scope(TABLE_ACTIONS[DOWNTIME_TARGET])` 의 화면 등급 판정."""
+    """비가동 일정 표 막대 CSV 를 세우나 — 지금 `toolbar_scope(TABLE_ACTIONS[DOWNTIME_TARGET])` 의
+    화면 등급 판정."""
     from capa_simulation.auth import grades
     from capa_simulation.components.equipment_data_workspace import TABLE_ACTIONS
     from capa_simulation.services.equipment_bulk_delete import DOWNTIME_TARGET
