@@ -102,8 +102,7 @@
 .eq-select,
 .eq-input input,
 .eq-multi-field,
-.eq-multi-search,
-.eq-cutoff input {
+.eq-multi-search {
   min-height: 34px;
   padding: 4px 10px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
@@ -393,45 +392,6 @@
   display: grid;
   gap: 0.6rem;
 }
-.eq-cutoff-scroll {
-  max-height: 55vh;
-  overflow: auto;
-}
-.eq-cutoff {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-.eq-cutoff th,
-.eq-cutoff td {
-  padding: 3px 6px;
-  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
-  text-align: left;
-}
-.eq-cutoff th {
-  position: sticky;
-  top: 0;
-  background: var(--st-dataframe-header-background-color, var(--capa-surface));
-}
-/* 칸 머리 풍선(지금 편집 표 칸 설정 help 의 「?」) — 머리 글 곁에 한 칸 띄워 선다. */
-.eq-cutoff th .capa-th-help {
-  display: inline-grid;
-  place-items: center;
-  margin-left: 4px;
-  vertical-align: -2px;
-  color: var(--capa-text-muted);
-  cursor: help;
-}
-.eq-cutoff th .capa-th-help .capa-icon {
-  font-size: 14px;
-}
-.eq-cutoff input {
-  width: 100%;
-  min-height: 28px;
-}
-.eq-number {
-  text-align: right;
-}
 .eq-icon-button {
   display: inline-flex;
   border: 0;
@@ -672,8 +632,4 @@
 .eq-cutoff-plain > .eq-cutoff-csv {
   position: static;
   justify-self: end;
-}
-/* 일수 칸은 수 칸(지금 NumberColumn — 오른쪽 맞춤). */
-.eq-cutoff td.eq-number input {
-  text-align: right;
 }
