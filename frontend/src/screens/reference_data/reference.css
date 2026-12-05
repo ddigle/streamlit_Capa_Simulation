@@ -87,10 +87,9 @@
   align-items: center;
   gap: 4px;
 }
-.capa-help-icon {
-  font-size: 15px;
-  opacity: 0.7;
-  cursor: help;
+/* 캡션 끝 ⓘ — 지금 st.caption(help=) 은 글 끝에서 약 5.7px 뒤(생산 계획 부가 설명과 같은 값 · 표지는 공용 st-help). */
+.capa-caption-help > .st-help {
+  margin-left: calc(0.36rem - 4px);
 }
 .capa-notice {
   display: flex;

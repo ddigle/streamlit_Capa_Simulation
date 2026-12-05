@@ -17,7 +17,7 @@ import { appliedProcesses, sharedProcess, useSharedProcess } from '../../state/s
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { TipBubble, useTip } from '../../ui/Tip.tsx'
+import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceView, type TableInfo } from './api.ts'
@@ -324,9 +324,9 @@ export default function ReferenceData() {
       {!isTable && !error && stepData ? (
         <div className="capa-reference-steps" data-key="reference_view" data-stale={staleMark(view)}>
           {stepsEmpty ? (
-            <p className="capa-caption capa-caption-help" title={stepsEmpty.help}>
+            <p className="capa-caption capa-caption-help">
               {stepsEmpty.items[0]}
-              <Icon name="help" className="capa-help-icon" />
+              <CaptionHelp text={stepsEmpty.help} />
             </p>
           ) : (
             <div className="capa-action-row">
@@ -397,6 +397,11 @@ export default function ReferenceData() {
 
 
 /** 작업 줄 단추 — 풍선(help=)은 브라우저 title 이 아니라 공용 풍선(지금 st.button(help=) 의 Streamlit 풍선 — 마우스 1초 · 초점 0.8초 · Esc 닫힘). */
+/** 캡션 끝 ⓘ — 지금 st.caption(help=) 의 Streamlit 풍선(마크다운 · 마우스 1초 · 초점 0.8초)을 공용 풍선 부품으로(title 풍선 대신). */
+function CaptionHelp(props: { text: string | null | undefined }) {
+  return <TipHelp text={props.text} />
+}
+
 export function TipButton(props: {
   className: string
   dataKey: string
@@ -447,9 +452,9 @@ function TableArea(props: {
   return (
     <div className="capa-reference-actions" data-key="reference_actions" data-stale={props.stale} aria-busy={props.stale ? true : undefined}>
       {props.ratioEmpty ? (
-        <p className="capa-caption capa-caption-help" title={props.ratioEmpty.help}>
+        <p className="capa-caption capa-caption-help">
           {props.ratioEmpty.items[0]}
-          <Icon name="help" className="capa-help-icon" />
+          <CaptionHelp text={props.ratioEmpty.help} />
         </p>
       ) : null}
       <div ref={actionRow} className="capa-action-row" data-key="reference_action_row">
@@ -480,17 +485,17 @@ function TableArea(props: {
         {pendingCells && counts?.errors ? <span className="capa-error-count">{fill(texts.errors, { n: counts.errors })}</span> : null}
       </div>
       {outside ? (
-        <p className="capa-caption capa-caption-help" title={fill(texts.outsideHelp, { n: outside })}>
+        <p className="capa-caption capa-caption-help">
           <Icon name="filter_alt_off" />
           {fill(texts.outside, { n: outside })}
-          <Icon name="help" className="capa-help-icon" />
+          <CaptionHelp text={fill(texts.outsideHelp, { n: outside })} />
         </p>
       ) : null}
       {table.cap.over ? (
-        <p className="capa-caption capa-caption-help" title={texts.capHelp}>
+        <p className="capa-caption capa-caption-help">
           <Icon name="filter_alt" />
           {fill(texts.capHead, { shown: Math.min(table.rows, table.cap.rows), rows: table.rows, cells: table.cells })}
-          <Icon name="help" className="capa-help-icon" />
+          <CaptionHelp text={texts.capHelp} />
         </p>
       ) : null}
       {notice ? (
