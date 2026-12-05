@@ -231,11 +231,14 @@ def calculation_frames(opened: Opened) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
 
 
 def empty_fleet(opened: Opened) -> bool:
-    """화면 호기가 하나도 없나(계산 사본 설비 마스터가 빔) — 지금 화면 `using_dashboard_sample`
-    이고 「샘플 데이터」 스위치는 새 앱에 없어 늘 끈 모습이다. 그 화면은 Summary › Main 에 「등록된
-    호기가 없습니다.」 만 그리고 탐색기(`render_equipment_explorer`)를 부르지 않아 호기
-    알림(`EQ-20` · `EQ-22` · `EQ-21`)을 내지도 걷지도 않는다."""
-    return bool(calculation_frames(opened)[1].empty)
+    """저장본 설비 마스터에 호기가 하나도 없나(일정 없음 호기도 셈 — 계산 사본이 아니라 저장본
+    전체 마스터) — 지금 화면 `using_dashboard_sample`(설비 편집본 마스터가 빔)이고 「샘플 데이터」
+    스위치는 새 앱에 없어 늘 끈 모습이다. 그 화면은 Summary › Main 에 「등록된 호기가 없습니다.」 만
+    그리고 탐색기(`render_equipment_explorer`)를 부르지 않아 호기 알림(`EQ-20` · `EQ-22` ·
+    `EQ-21`)을 내지도 걷지도 않는다. 이 시나리오에 일정 있는 호기만 없는 판(계산 사본은 빔)은
+    탐색기가 돈다."""
+    snapshot = opened.session.snapshot
+    return snapshot is None or bool(snapshot.equipment.empty)
 
 
 def screen_processes(opened: Opened) -> list[str]:
