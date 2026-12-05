@@ -428,7 +428,8 @@ def collect() -> dict[str, Any]:
         "expanderHover": dict(EXPANDER_HOVER),
         "metricDelta": {mode: dict(values) for mode, values in METRIC_DELTA.items()},
         "dialogShadow": dict(DIALOG_SHADOW),
-        # 테마 단추는 반대 테마의 옷을 입는다(지금 theme_toggle paint — 가려는 쪽 팔레트의 면 · 글자).
+        # 테마 단추는 반대 테마의 옷을 입는다(지금 theme_toggle paint — 가려는 쪽 팔레트의
+        # 면 · 글자).
         "themeToggle": {
             mode: {
                 "fill": palettes[other]["SURFACE"],
