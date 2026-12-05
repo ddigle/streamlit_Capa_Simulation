@@ -307,6 +307,9 @@ ALLOWED: dict[tuple[str, str], tuple[str, ...]] = {
         "src/capa_simulation/components/upeh_assumption_controls.py",
         "render_upeh_assumption_controls",
     ): (EMPTY, BESIDE_INPUT),
+    # 새 앱 모듈 창 손님의 기본 화면(시험 빌드 — 창 주소가 모듈 화면을 가리키지 않을 때만 선다) — 지금
+    # 「모듈」 머리 화면(`app_pages/internal_modules.py`)과 같은 빈 결과 글 「켜진 모듈이 없습니다.」.
+    ("src/capa_simulation/module_window_page.py", "_empty_page"): (EMPTY,),
 }
 
 
