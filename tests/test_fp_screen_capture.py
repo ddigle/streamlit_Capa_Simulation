@@ -454,11 +454,15 @@ def resolve(
         # 마크는 화면 덩이 몫).
         # `outside_tabs` 면 탭 밖 자리만 — 화면째 멈춤(머리 문맥 · 편집 기간)의 마크이고, 탭 하나만
         # 멈춘 마크(생산 계획 수율 표)는 그 탭 덩이 몫이다(12차 h02).
+        # `skip_boxes` 면 그 key 칸 안 마크는 뺀다 — 화면 안 한 구획이 따로 멈춘 자리(공정 Capa 상세
+        # 설비 일정 대신 서는 칸 — 그 구획 덩이 몫, 12차 e01 빈 설비 DB 회차).
+        skipped = {str(name) for name in where.get("skip_boxes") or ()}
         places = [
             texts
             for leaf in main
             if leaf.kind == "html"
             and not (where.get("outside_tabs") and leaf.tab is not None)
+            and not skipped & set(leaf.boxes)
             and (texts := mark_texts(leaf))
         ]
         if not places or (where.get("single") and len(places) > 1):
@@ -1336,6 +1340,12 @@ def test_a_page_stop_mark_spec_skips_the_marks_inside_tabs() -> None:
     found.insert(0, Leaf("main", None, html))
     block = resolve(spec, NO_APP, found, True)
     assert block == fp_core.items_block([mark.MARK_LABEL, mark.MARK_NEXT], keep_values=True)
+    # 공정 Capa 상세 화면 덩이(`skip_boxes`)는 설비 일정 대신 서는 칸 안 마크를 뺀다(그 자리 덩이
+    # process_capa_detail/absent 몫 — 12차 e01 빈 설비 DB 회차).
+    detail = registry.block("process_capa_detail/error")
+    boxed = Leaf("main", None, html, boxes=("process_detail_dynamic_absent",))
+    assert resolve(detail, NO_APP, [boxed], False) is None
+    assert resolve(detail, NO_APP, [Leaf("main", None, html), boxed], False) is not None
 
 
 def test_a_frame_index_spec_keeps_the_hidden_index_cells_apart() -> None:
