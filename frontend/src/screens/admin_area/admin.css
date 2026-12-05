@@ -724,6 +724,10 @@
   .adm-heading-box {
     flex-wrap: wrap;
   }
+  /* 표시순서 제목 칸은 좁은 창에서도 제목 곁에 버전 줄을 두고 그 글을 여러 줄로 접는다(지금 HEADING_ROW_CSS flex-wrap: nowrap). */
+  .adm-heading-row-scope > .adm-heading-box {
+    flex-wrap: nowrap;
+  }
   .adm-heading-tools {
     flex-wrap: wrap;
     margin-left: 0;
