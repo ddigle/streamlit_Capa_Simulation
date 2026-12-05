@@ -417,6 +417,8 @@ def _warning_label() -> str:
 
 
 def _monthly_texts(editor: Any, *, icon: str) -> dict[str, Any]:
+    from capa_simulation.components import home_preference as pref
+
     return {
         "title": editor.title.split(": ", 1)[-1],
         "icon": icon,
@@ -425,6 +427,9 @@ def _monthly_texts(editor: Any, *, icon: str) -> dict[str, Any]:
         "row_label": editor.row_label,
         "saved": editor.saved_message,
         "unchanged": editor.unchanged_message,
+        # 두 편집기가 같이 쓰는 「구분」 칸 폭(px) — 지금 `_MONTHLY_AMOUNT_LABEL_WIDTH_PX`
+        # (가장 긴 행 이름 글 폭 + 20). small(75)이면 「선행 입고 실적」 이 잘린다.
+        "key_width": int(pref._MONTHLY_AMOUNT_LABEL_WIDTH_PX),
     }
 
 

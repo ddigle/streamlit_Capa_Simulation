@@ -113,6 +113,18 @@ def test_the_view_carries_every_editor_and_does_not_write(host: Any) -> None:
     assert data["meta"]["period"]
 
 
+def test_the_monthly_editors_carry_the_label_column_width_of_the_current_editor(host: Any) -> None:
+    """선행 B/O · 선행 입고 실적 표 「구분」 칸 폭은 지금 `_MONTHLY_AMOUNT_LABEL_WIDTH_PX`
+    (가장 긴 행 이름 글 폭 + 20) — small(75)이면 「선행 입고 실적」 이 잘린다."""
+    from capa_simulation.components import home_preference
+
+    texts = _get(host)["texts"]
+    width = home_preference._MONTHLY_AMOUNT_LABEL_WIDTH_PX
+    assert width > 75
+    assert texts["advance_load"]["key_width"] == width
+    assert texts["advance_shipment"]["key_width"] == width
+
+
 def test_the_view_is_read_only_for_a_viewer(host: Any) -> None:
     grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
     try:

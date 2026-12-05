@@ -176,7 +176,8 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
               readOnly={readOnly}
               label={String(t.title)}
               height={gridHeight(1)}
-              keyWidth={75}
+              // 「구분」 칸 폭은 서버가 싣는 지금 셈(가장 긴 행 이름 글 폭 + 20 — 「선행 입고 실적」 이 다 보임). 판정 기준 표는 small 75.
+              keyWidth={Number(t.key_width) || 75}
               valueWidth={64}
               editorLook="whole"
               local={{ dynamic: false, csv: (shown) => grid.table.csv(shown), name: `home_${kind}_table` }}
