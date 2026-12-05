@@ -236,11 +236,13 @@ describe('설비 마스터 머리 ⓘ 풍선', () => {
   it('표 고르기 곁 ⓘ 풍선은 마크다운으로 그린다(<p>) — 지금 st.caption("", help=head_help(...)) 의 Streamlit 풍선(b62c)', async () => {
     opens = [opened('d1', 1, { layout: { mode: 'official', headHelp: '표 — **설비 마스터** 를 고릅니다.', mark: null, lock: null } })]
     const view = mount()
-    const button = (await view.findByTestId('equipment_master_head_help')).querySelector('button') as HTMLButtonElement
+    const head = await view.findByTestId('equipment_master_head_help')
+    const button = head.querySelector('button') as HTMLButtonElement
     fireEvent.pointerEnter(button, { pointerType: 'mouse' })
+    // ⓘ 곁 풍선만 본다 — 표 부품 잠긴 단추 풍선(GridTip .eqm-tip)은 늘 role="tooltip" 으로 서 있고 CSS 로만 숨는다.
     const tip = await waitFor(
       () => {
-        const shown = [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')].find((node) => !node.hidden)
+        const shown = [...head.querySelectorAll<HTMLElement>('[role="tooltip"]')].find((node) => !node.hidden)
         expect(shown).toBeTruthy()
         return shown as HTMLElement
       },
