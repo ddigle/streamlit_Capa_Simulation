@@ -11,6 +11,9 @@
   font-family: var(--capa-font-family);
   /* 지금 편집기 부품은 뿌리 글자(14px)를 물려받는다 — 화면 칸 바탕 글(sm)을 물려받지 않게 md 로 둔다. */
   font-size: var(--st-font-sizes-md);
+  /* 줄 높이도 지금 Streamlit 본문(1.6)을 물려받는다 — 편집 화면 아래 상태 줄 18.4 ↔ 16 이 도면 칸 높이 750.4 ↔ 748 의 몫이었다(두 앱 잼
+     w12-space geo-after). */
+  line-height: 1.6;
 }
 
 .capa-space-island-host {
