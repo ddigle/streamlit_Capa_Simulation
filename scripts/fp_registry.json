@@ -1344,6 +1344,25 @@
      "today": "free"
     },
     {
+     "id": "load_conversion/error",
+     "kind": "items",
+     "apptest": {
+      "source": "mark",
+      "outside_tabs": true
+     },
+     "producer": "components.data_error_mark.place_html(render_data_error) — 화면째 멈춤(머리 문맥 · 편집 기간 — 탭 줄 앞) 자리 「데이터 Error」 마크 두 칸 글(MARK_LABEL · MARK_NEXT) 또는 빈 상태 회색 한 줄(넷째 표본 — 공식버전 없음). 탭 안 멈춤 마크(수율 표 · 환산 탭)는 탭 밖 자리만 고르는 뜨기(outside_tabs)로 빼 화면 덩이와 뜻을 맞춘다 — 새 서버 화면 덩이도 화면째 멈춤에만 선다(탭 멈춤은 편집 표 창구 stopMark, 12차 h02)",
+     "api": {
+      "view": "load-conversion",
+      "block": "load_conversion/error",
+      "fields": [
+       "mark",
+       "next",
+       "line"
+      ]
+     },
+     "today": "free"
+    },
+    {
      "id": "load_conversion@PKG PLAN/grid",
      "kind": "value",
      "tab": "PKG PLAN",

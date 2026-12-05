@@ -164,6 +164,9 @@ class Leaf:
     element: Any
     popover: str | None = None
     boxes: tuple[str, ...] = ()
+    # 둘러싼 `st.tabs` 탭 이름표(맨 안쪽) — 탭 밖 잎은 None(멈춤 마크를 화면째 멈춤 자리만 고를 때 —
+    # `mark` 의 `outside_tabs`).
+    tab: str | None = None
 
     @property
     def kind(self) -> str:
@@ -177,6 +180,7 @@ def walk(
     out: list[Leaf],
     popover: str | None = None,
     boxes: tuple[str, ...] = (),
+    tab: str | None = None,
 ) -> None:
     children = getattr(node, "children", None)
     if isinstance(children, dict):
@@ -190,10 +194,11 @@ def walk(
         inner_popover = popover
         if getattr(node, "type", "") == "popover":
             inner_popover = str(key or "")
+        inner_tab = str(getattr(node, "label", "")) if getattr(node, "type", "") == "tab" else tab
         for child in children.values():
-            walk(child, area, inner, out, inner_popover, inner_boxes)
+            walk(child, area, inner, out, inner_popover, inner_boxes, inner_tab)
         return
-    out.append(Leaf(area, expander, node, popover, boxes))
+    out.append(Leaf(area, expander, node, popover, boxes, tab))
 
 
 def leaves(app: AppTest) -> list[Leaf]:
@@ -437,7 +442,15 @@ def resolve(
         # 첫 자리 하나다 — 화면째 멈춘 산출 결과는 같은 마크를 세 탭에 세우고 보이는 것은 연 탭
         # 하나다. `single` 이면 자리가 하나일 때만(탭 하나만 멈춘 회차의 탭 덩이 — 세 탭 모두에 선
         # 마크는 화면 덩이 몫).
-        places = [texts for leaf in main if leaf.kind == "html" and (texts := mark_texts(leaf))]
+        # `outside_tabs` 면 탭 밖 자리만 — 화면째 멈춤(머리 문맥 · 편집 기간)의 마크이고, 탭 하나만
+        # 멈춘 마크(생산 계획 수율 표)는 그 탭 덩이 몫이다(12차 h02).
+        places = [
+            texts
+            for leaf in main
+            if leaf.kind == "html"
+            and not (where.get("outside_tabs") and leaf.tab is not None)
+            and (texts := mark_texts(leaf))
+        ]
         if not places or (where.get("single") and len(places) > 1):
             return None
         return fp_core.items_block(places[0], keep_values=keep)
@@ -1272,6 +1285,27 @@ def test_the_mark_source_reads_the_two_cells_or_the_grey_line_without_the_alert_
     assert state is not None
     assert mark_texts(leaf(mark.place_html(blank) + alerts.hidden_marker([note]))) == [state.line]
     assert mark_texts(leaf("<p>다른 칸</p>")) == []
+
+
+def test_a_page_stop_mark_spec_skips_the_marks_inside_tabs() -> None:
+    """생산 계획 화면 덩이 `load_conversion/error`(`mark` + `outside_tabs`)는 탭 줄 앞 화면째 멈춤
+    마크만 뜬다 — 셋째 표본 b3(수율 표만 멈춤)의 수율 탭 마크는 그 탭 몫이라 덩이 없음(새 서버 화면
+    덩이도 화면째 멈춤에만 선다). 나무를 걸을 때 둘러싼 `st.tabs` 탭 이름표가 잎에 실린다(12차 h02)."""
+    from capa_simulation.components import data_error_mark as mark
+
+    registry = fp_registry.load()
+    spec = registry.block("load_conversion/error")
+    body = mark.place_html("시험 오류")
+    html = SimpleNamespace(type="html", proto=SimpleNamespace(body=body))
+    tab = SimpleNamespace(type="tab", label="수율", key=None, children={0: html})
+    root = SimpleNamespace(type="vertical", key=None, children={0: tab})
+    found: list[Leaf] = []
+    walk(root, "main", None, found)
+    assert [leaf.tab for leaf in found] == ["수율"]
+    assert resolve(spec, None, found, False) is None
+    found.insert(0, Leaf("main", None, html))
+    block = resolve(spec, None, found, True)
+    assert block == fp_core.items_block([mark.MARK_LABEL, mark.MARK_NEXT], keep_values=True)
 
 
 def _frame_leaf(frame: pd.DataFrame) -> Leaf:
