@@ -324,14 +324,15 @@ class UnhandledGate:
 
     지금 앱 `run_core_page` 가 화면 본문에서 잡히지 않은 오류를 카드로 바꾸는 자리의 새 판이다.
     본문은 `stop_panel_view.unhandled_body`, 원문은 서버 로그(참고 번호는 바깥 틀이 판을 세울 때
-    적는다). 읽기(GET · HEAD — 화면 값 묶음)만 바꾸고 쓰기는 앞 그대로 둔다(화면마다 쓰기 실패를
-    제 자리에 그린다). 응답을 연 뒤의 오류도 그대로 둔다."""
+    적는다). 읽기(GET · HEAD · POST 로 받는 읽기 질의)와 쓰기를 모두 바꾼다 — 지금 앱은 화면 본문의
+    쓰기가 처리 못 한 오류도 그 화면 카드로 세운다(바깥 틀이 쓰기의 이 봉투를 보면 그 화면을 멈춤 판으로
+    바꾼다 — `api/writeWatch`). 응답을 연 뒤의 오류는 그대로 둔다."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope.get("method") not in ("GET", "HEAD"):
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
         started = False

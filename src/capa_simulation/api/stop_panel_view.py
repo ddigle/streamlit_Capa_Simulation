@@ -26,9 +26,11 @@
 - **창구가 처리 못 한 오류**(T12) — 화면 창구가 처리 못 한 오류(지금 앱이라면 화면 본문에서
   잡히지 않아 `run_core_page` 가 카드로 바꾸는 오류)는 `UnhandledGate`(host)가 봉투 500
   (`error: "unhandled"` · 오류 종류 · 개발자 몫이면 첫 줄 — `unhandled_body`)으로 돌려주고,
-  바깥 틀이 그 화면 몫 질의의 이 실패를 보면 같은 판을 세워 이 창구에 적는다. 오류 종류는
-  파이썬 내장 예외 이름(`PYTHON_KINDS`)도 그대로 적는다 — 지금 참고 줄 끝
-  「ZeroDivisionError」 와 같은 이름(끝이 있는 이름들이라 실패 쌍 불변식 그대로).
+  바깥 틀이 그 화면 몫 질의 · 쓰기의 이 실패를 보면 같은 판을 세워 이 창구에 적는다. 오류 종류는
+  지금 카드와 같은 `type(exc).__name__`(「ZeroDivisionError」 · 「CatalogException」 등)이다 —
+  파이썬 내장 예외 이름(`PYTHON_KINDS`)과 이 서버가 봉투에 실어 내보낸 이름(`_ISSUED` — 상한
+  `ISSUED_LIMIT`)만 그대로 적고, 그 밖은 「Error」 로 접는다(브라우저가 꾸민 이름은 기록에 서지 않고,
+  이 프로세스가 실제로 낸 예외 형식 수라 실패 쌍 불변식 그대로).
 - 개발자 상태 알림 `AD-22` 는 지금처럼 시작 점검 알림이 설 수 있는 서버(CD — `start_check_alert_
   possible`)에서만 서는데, 새 서버에는 아직 알림 상태 칸이 없어 싣지 않는다(시험 빌드 — 기록은
   같은 `page_failures` 에 남는다).
@@ -81,6 +83,8 @@ PYTHON_KINDS: Final = frozenset(
 )
 # 창구가 처리 못 한 오류의 봉투 코드(바깥 틀 `ApiError.code`).
 UNHANDLED_CODE: Final = "unhandled"
+# 봉투에 실어 내보낸 오류 종류 이름(내장 밖 — duckdb · pandas 오류 등)을 들고 있을 상한(오래된 것부터 버린다).
+ISSUED_LIMIT: Final = 256
 # 껍데기 선언에 없는 화면(모듈 화면 자리 등)을 적는 이름 — 브라우저가 보낸 id 는 서버 로그에만.
 UNDECLARED_SCREEN: Final = "모듈 화면"
 # 같은 (사람, 탭)의 짧은 사이 기록 상한과, 그 셈을 드는 탭 수 상한(오래된 탭부터 버린다).
@@ -90,6 +94,7 @@ TAB_SLOTS: Final = 256
 _LOGGER = logging.getLogger(__name__)
 _LOCK = threading.Lock()
 _BY_TAB: OrderedDict[tuple[str, str], tuple[deque[float], PageFailure]] = OrderedDict()
+_ISSUED: OrderedDict[str, None] = OrderedDict()
 
 
 def _clip(value: Any, limit: int) -> str:
@@ -97,11 +102,33 @@ def _clip(value: Any, limit: int) -> str:
     return text.splitlines()[0][:limit] if text else ""
 
 
+def _word(value: Any) -> str:
+    return "".join(ch for ch in _clip(value, KIND_LIMIT) if ch.isalnum() or ch == "_")
+
+
+def _issued(name: str) -> bool:
+    with _LOCK:
+        return name in _ISSUED
+
+
 def _kind(value: Any) -> str:
     """오류 종류 이름 — 낱말 글자만(참고 줄 끝에 누구에게나 보이는 값이다). 알려진 이름
-    (`KNOWN_KINDS`) 밖이거나 비면 「Error」."""
-    text = "".join(ch for ch in _clip(value, KIND_LIMIT) if ch.isalnum() or ch == "_")
-    return text if text in KNOWN_KINDS or text in PYTHON_KINDS else "Error"
+    (`KNOWN_KINDS` · `PYTHON_KINDS` · 이 서버가 봉투에 실어 낸 이름 `_ISSUED`) 밖이거나 비면 「Error」."""
+    text = _word(value)
+    return text if text in KNOWN_KINDS or text in PYTHON_KINDS or _issued(text) else "Error"
+
+
+def issue_kind(error: BaseException) -> str:
+    """봉투에 실을 오류 종류 — 지금 카드와 같은 `type(exc).__name__`(낱말 글자만, 비면 「Exception」).
+    내장 밖 이름은 `_ISSUED` 에 들어 판이 그 이름을 되받아 적을 수 있다(상한 `ISSUED_LIMIT`)."""
+    name = _word(type(error).__name__) or "Exception"
+    if name not in PYTHON_KINDS:
+        with _LOCK:
+            _ISSUED[name] = None
+            _ISSUED.move_to_end(name)
+            while len(_ISSUED) > ISSUED_LIMIT:
+                _ISSUED.popitem(last=False)
+    return name
 
 
 def _record_once(page: str, href: str, kind: str) -> PageFailure:
@@ -148,15 +175,12 @@ def fold_visible() -> bool:
 
 
 def unhandled_body(error: BaseException) -> dict[str, Any]:
-    """창구가 처리 못 한 오류의 봉투(500) — 띠 글 · 오류 종류(내장 예외가 아니면 그 이름의 첫 내장
-    조상) · 개발자 몫이면 첫 줄. 바깥 틀이 이 종류 · 첫 줄로 판을 세워 `record` 에 적는다(지금
+    """창구가 처리 못 한 오류의 봉투(500) — 띠 글 · 오류 종류(지금 카드와 같은 `type(exc).__name__` —
+    `issue_kind`) · 개발자 몫이면 첫 줄. 바깥 틀이 이 종류 · 첫 줄로 판을 세워 `record` 에 적는다(지금
     `page_failure_card._record` 의 종류 · 진단 첫 줄)."""
     from capa_simulation.components.page_failure_card import HEADLINE, first_line
 
-    kind = next(
-        (klass.__name__ for klass in type(error).__mro__ if klass.__name__ in PYTHON_KINDS),
-        "Exception",
-    )
+    kind = issue_kind(error)
     return {
         "data": None,
         "alerts": [],
