@@ -265,6 +265,12 @@ describe('오른쪽 칸 호기 상세 · 새 호기 카드 — 지금 grid.js .e
     // 두 칸(좁은 창 한 칸 · 넓은 칸 세 칸)은 지금 @media 640 · @container 560 그대로다.
     expect(rule(card, '.eqm-card .eqm-fields')['grid-template-columns']).toBe(rule(base(CUR_GRID_CSS), '.emg-fields')['grid-template-columns'])
     expect(rule(media(CARD_CSS, '(max-width: 640px)'), '.eqm-card .eqm-fields')['grid-template-columns']).toBe('minmax(0, 1fr)')
+    // 좁은 창 묶음 머리는 제 줄(100%) · 빈 머리 숨김 — 지금 @media 640 .emg-check-row .emg-check-head.
+    const curNarrow = media(CUR_GRID_CSS, '(max-width: 640px)')
+    const myNarrow = media(CARD_CSS, '(max-width: 640px)')
+    expect(rule(myNarrow, '.eqm-card .eqm-check-row .eqm-check-head')['flex']).toBe(rule(curNarrow, '.emg-check-row .emg-check-head')['flex'])
+    expect(rule(myNarrow, '.eqm-card .eqm-check-row .eqm-check-head:empty')['display']).toBe(rule(curNarrow, '.emg-check-row .emg-check-head:empty')['display'])
+    expect(rule(curNarrow, '.emg-check-row .emg-check-head')['flex']).toBe('0 0 100%')
     expect(CUR_GRID_CSS).toContain('@container (min-width: 560px)')
     expect(CARD_CSS).toContain('@container (min-width: 560px)')
   })

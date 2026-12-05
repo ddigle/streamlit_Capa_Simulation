@@ -96,6 +96,14 @@
   .eqm-card .eqm-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* 좁은 창은 묶음 머리(에러 없이 · 가용대수에 · 도면에)가 제 줄에 서고 낱말은 아래 줄로 — 빈 머리 칸은 자리를 차지하지 않는다(지금
+     grid.css 640 .emg-check-row .emg-check-head 100% · :empty 숨김). 아래 116px 규칙보다 구체도가 높아야 이긴다. */
+  .eqm-card .eqm-check-row .eqm-check-head {
+    flex: 0 0 100%;
+  }
+  .eqm-card .eqm-check-row .eqm-check-head:empty {
+    display: none;
+  }
 }
 .eqm-card .eqm-field {
   display: flex;
