@@ -8,6 +8,9 @@
 // 칸에 싣는다(같은 출처). 같은 표지는 두 번 싣지 않는다. 보이지 않는 창(탭을 떠났거나 마지막 탭을 닫음)은 싣지 않는다 — 지금 앱은 그
 // 모듈 화면이 돌지 않아 알림이 나지 않는다(8차 D5). 숨은 동안 선 상태 알림은 열쇠마다 마지막 것만 쥐었다가 창이 다시 보일 때 싣고
 // (지금 앱은 돌아온 회차가 그 상태를 다시 냄), 사건 알림은 버린다(지금 앱에는 그 회차가 없다).
+// 숨은 창은 자동 새로 고침(st.fragment run_every)도 멈춘다(C24 (가)) — 창 문서가 제 시계를 창 요소의 hidden 동안 거르고
+// (서버 module_window.PAUSE_SCRIPT), 창이 다시 보이면 여기서 창 문서의 capaShown() 을 불러 거른 시계를 한 번 바로 돌린 뒤 제
+// 간격대로 잇는다 — 지금 앱이 떠난 화면을 돌리지 않다가 돌아온 회차에서 이어 세는 것과 같다. 세션은 그대로라 값(C21)은 남는다.
 import { useEffect, useRef, useState } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -136,6 +139,18 @@ export class FrameDriver {
     alertsStore.getState().ingest(notes, { title: here?.tab_label ?? here?.title ?? '', href: here?.href ?? this.want })
   }
 
+  /** 창이 다시 보일 때 — 숨은 동안 거른 자동 새로 고침을 한 번 바로 돌린다(창 문서의 capaShown — 서버 PAUSE_SCRIPT). 다른
+   *  화면을 청해 둔 참이면 부르지 않는다 — 화면을 바꾸는 회차가 그 시계를 걷고 새 화면을 처음부터 돌린다. */
+  resume(): void {
+    if (this.asked !== null) return
+    try {
+      const guest = this.frame?.contentWindow as (Window & { capaShown?: () => void }) | null | undefined
+      if (typeof guest?.capaShown === 'function') guest.capaShown()
+    } catch {
+      // 창 문서를 못 읽으면(다시 읽는 중) 다음 시계가 제 간격에 이어 돈다.
+    }
+  }
+
   ask(target: string): void {
     const guest = this.frame?.contentWindow
     const hash = hashOf(this.guestPages, target)
@@ -199,10 +214,12 @@ function ModuleFrame(props: {
     }
   }, [])
 
-  // 이 모듈의 탭을 고르면 창 안 화면을 그 탭으로 — 창이 보일 때 표지도 다시 읽는다(숨은 동안 낸 알림).
+  // 이 모듈의 탭을 고르면 창 안 화면을 그 탭으로 — 창이 보일 때 숨은 동안 거른 자동 새로 고침을 잇고 표지도 다시 읽는다(숨은
+  // 동안 낸 알림).
   useEffect(() => {
     if (!visible) return
     driver.current.ask(address)
+    driver.current.resume()
     driver.current.scan()
   }, [visible, address])
 

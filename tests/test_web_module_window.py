@@ -5,6 +5,9 @@
 - 새 서버는 `/m` 아래에 모듈 화면만 싣는 Streamlit 손님(`module_window`)을 붙인다. 껍데기를 세우고
   손님 앞 경로(host-config)를 불러도 Streamlit 을 들이지 않는다(손님은 첫 손님 요청에 선다).
 - 모듈 화면 주소의 GET 은 Streamlit `index.html` 에 뿌리 주소 · 창 안 기록 막기를 심은 문서다.
+- 창 안에서는 창 요소가 숨은 동안 자동 새로 고침(`st.fragment(run_every)`) 시계만 거르고, 다시
+  보일 때 거른 시계를 한 번 바로 돌린다(C24 (가)) — 감싸기의 거동은 node 로, 그 시계를 고르는 표지가
+  지금 Streamlit 결과물의 `handleAutoRerun` 콜백에 그대로 있는지는 결과물 글로 본다(판올림 때 깨짐).
 - 사이드바 「모듈」 상자(머리 「현황 요약」 = 모듈 색인 `app_pages/internal_modules.py`) 답은 창
   뿌리(`/m`)와 꺼진 모듈 주소 알림 글(지금 `missing_page` 함수 그대로)을 싣는다. 모듈 화면은 그
   상자 아래 화면이라 점검표에서는 모듈 색인 화면 몫이다.
@@ -18,6 +21,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -29,6 +33,7 @@ import pytest
 from alert_marks import states
 from asgi_driver import http
 from child_env import narrow_child_env
+from js_runner import run_js_json
 from streamlit.testing.v1 import AppTest
 
 from capa_simulation import module_registry, module_window
@@ -103,6 +108,80 @@ def test_a_module_page_address_gets_the_streamlit_document_with_the_base_script(
     assert "BACKEND_BASE_URL:b,MAIN_PAGE_BASE_URL:b" in module_window.BASE_SCRIPT
     assert "h.pushState=function(s,t,u){return h.replaceState(s,t,u)}" in module_window.BASE_SCRIPT
     assert "./static/js/index." in document  # Streamlit 결과물은 창 문서 기준 상대 주소
+
+
+# 창 문서 감싸기를 가짜 창(시계는 손으로 돌림)에서 돌리는 러너 — 표준 출력에 거동 줄을 JSON 으로.
+_PAUSE_RUNNER = r"""
+const timers = new Map(); let next = 1
+const frame = { hidden: false }
+const win = {
+  location: { origin: 'http://127.0.0.1:8581' },
+  history: { pushState() { return 'push' }, replaceState() { return 'replace' } },
+  setInterval(fn, ms) { const id = next++; timers.set(id, fn); return id },
+  clearInterval(id) { timers.delete(id) },
+  frameElement: frame,
+  parent: {},
+}
+win.window = win
+new Function('window', 'location', SOURCE)(win, win.location)
+let auto = 0, other = 0
+const app = { widgetMgr: { sendUpdateWidgetsMessage() { auto++ } } }
+const autoId = win.setInterval(() => { app.widgetMgr.sendUpdateWidgetsMessage('f', !0) }, 1000)
+win.setInterval(() => { other++ }, 200)
+const fire = () => { for (const fn of [...timers.values()]) fn() }
+const out = []
+fire(); fire(); out.push(['visible', auto, other])
+frame.hidden = true; fire(); fire(); fire(); out.push(['hidden', auto, other])
+frame.hidden = false; win.capaShown(); out.push(['shown', auto, other])
+win.capaShown(); out.push(['shown again', auto, other])
+fire(); out.push(['next tick', auto, other])
+win.clearInterval(autoId); frame.hidden = true; fire(); frame.hidden = false; win.capaShown()
+out.push(['cleared', auto, timers.size])
+out.push(['history', win.history.pushState(null, '', '/x')])
+process.stdout.write(JSON.stringify(out))
+"""
+
+
+def test_a_hidden_window_skips_only_the_auto_rerun_clock_and_runs_it_once_when_shown() -> None:
+    """창 요소가 숨은 동안(`frameElement.hidden`) 자동 새로 고침 시계(콜백이 `AUTO_RERUN_MARK` 를
+    부르는 것)는 회차를 청하지 않고, 다른 시계는 그대로 돈다. 다시 보이면 `capaShown()` 이 거른
+    시계를 한 번만 바로 돌리고 그 뒤로는 제 간격대로다. 걷은 시계는 다시 돌리지 않는다."""
+    source = module_window.BASE_SCRIPT.removeprefix("<script>").removesuffix("</script>")
+    out = run_js_json(
+        _PAUSE_RUNNER.replace("SOURCE", json.dumps(source)),
+        what="test_a_hidden_window_skips_only_the_auto_rerun_clock_and_runs_it_once_when_shown",
+    )
+
+    assert out == [
+        ["visible", 2, 2],
+        ["hidden", 2, 5],
+        ["shown", 3, 5],
+        ["shown again", 3, 5],
+        ["next tick", 4, 6],
+        ["cleared", 4, 1],
+        ["history", "replace"],
+    ]
+    # 감싸기는 창 안(부모가 있을 때)에서만 — 기록 막기와 같은 자리.
+    inside = module_window.BASE_SCRIPT.index("if(window.parent!==window){")
+    assert module_window.BASE_SCRIPT.index(module_window.PAUSE_SCRIPT) > inside
+
+
+def test_the_streamlit_bundle_still_drives_run_every_with_the_marked_interval_callback() -> None:
+    """감싸기는 Streamlit 1.63 결과물의 `handleAutoRerun` 이 `setInterval` 에 넘기는 콜백 글로 그
+    시계를 고른다 — 그 콜백만 표지를 부르고(다른 `setInterval` 콜백에는 없다) 프래그먼트 회차를
+    청하는 꼴이 그대로인지 본다. 판올림으로 깨지면 숨은 창이 다시 돈다(C24) — 감싸기를 다시 본다."""
+    import streamlit
+
+    js = Path(streamlit.__file__).parent / "static" / "static" / "js"
+    bundles = sorted(js.glob("index.*.js"))
+    text = "".join(path.read_text(encoding="utf-8") for path in bundles)
+    callbacks = re.findall(r"setInterval\(\(\)=>\{([^{}]*)\}", text)
+    marked = [body for body in callbacks if module_window.AUTO_RERUN_MARK in body]
+    assert len(marked) == 1, marked
+    # 프래그먼트 회차를 자동 새로 고침(isAutoRerun = !0)으로 청한다.
+    assert re.search(re.escape(module_window.AUTO_RERUN_MARK) + r"\w+,!0\)$", marked[0]), marked
+    handler = text.index("this.handleAutoRerun=")
+    assert handler < text.index(marked[0]) < handler + 400
 
 
 @pytest.mark.parametrize(

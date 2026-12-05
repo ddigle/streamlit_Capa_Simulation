@@ -17,6 +17,15 @@
   화면을 바꿀 때 쓰는 `history.pushState` 를 `replaceState` 로 바꿔 둔다 — 창 안 기록이 브라우저
   탭 기록에 쌓이면 「뒤로」 한 번이 창만 되돌려 탭 줄과 어긋난다(기록은 새 화면 탭 줄이 맡는다).
   둘 다 문서에 없는 길이라 판올림마다 다시 본다(`streamlit>=1.63,<1.64`).
+- **숨은 창은 자동 새로 고침을 멈춘다(C24 (가)).** `st.fragment(run_every=…)` 는 서버 시계가 아니라
+  Streamlit 프런트의 `setInterval` 이 그 프래그먼트 회차를 청한다(1.63 `App.handleAutoRerun`).
+  창 안에서는 그 시계(콜백이 `AUTO_RERUN_MARK` 를 부르는 것)만 감싸(`PAUSE_SCRIPT`), 창 요소가 숨은
+  동안(`frameElement.hidden` — 새 화면이 탭을 떠나거나 그 모듈의 마지막 탭을 닫으면 단다) 회차를
+  청하지 않고 거른 것만 적어 둔다. 창이 다시 보이면 새 화면이 `capaShown()` 을 불러 거른
+  시계마다 한 번 바로 청하고, 그 뒤로는 제 간격대로 돈다 — 지금 앱이 떠난 화면을 돌리지 않다가
+  돌아온 회차에서 이어 세는 것과 같은 값이다. 세션 · 연결 · 창 문서는 그대로라 숨겨 둔 값(C21)을
+  잃지 않는다. 다른 시계는 건드리지 않는다. 이것도 문서에 없는 길이라 판올림마다 그 콜백 글을
+  다시 본다(`tests/test_web_module_window.py`).
 - **host-config 를 덮는다.** Streamlit 프런트는 `/_stcore/host-config` 의 `allowedOrigins` 에 든
   출처의 부모 메시지만 듣는다. 기본값은 Streamlit Cloud 출처 목록이다 — 새 서버는
   `/m/_stcore/host-config` 를 먼저 맞춰 **이 요청의 출처 하나**만 싣는다(부모가 화면 바꾸기
@@ -61,12 +70,30 @@ WINDOW_STYLE: Final = (
     '[data-testid="stMainBlockContainer"]{padding:12px 16px 32px}}'
     "</style>"
 )
-# 창 문서 `<head>` 맨 앞에 심는 글 — 뿌리 주소(출처는 브라우저가 채운다)와 창 안 기록 막기.
+# 자동 새로 고침 시계 표지 — Streamlit 1.63 `App.handleAutoRerun` 이 `setInterval` 에 넘기는
+# 콜백이 부르는 이름(`this.widgetMgr.sendUpdateWidgetsMessage(<프래그먼트>, true)`).
+AUTO_RERUN_MARK: Final = "sendUpdateWidgetsMessage("
+# 창이 숨은 동안 자동 새로 고침 시계만 거르는 감싸기(C24) — 숨은 동안 거른 시계는 창이 다시 보일 때
+# 부모가 부르는 `capaShown()` 이 한 번씩 바로 돌린다. 다른 `setInterval` 은 그대로 넘긴다.
+PAUSE_SCRIPT: Final = (
+    "var w=window,si=w.setInterval,ci=w.clearInterval,beats={};"
+    "w.setInterval=function(fn,ms){"
+    "if(typeof fn!=='function'||String(fn).indexOf(" + json.dumps(AUTO_RERUN_MARK) + ")<0)"
+    "return si.apply(w,arguments);"
+    "var beat={fn:fn,missed:false},id=si(function(){var e=w.frameElement;"
+    "if(e&&e.hidden){beat.missed=true;return}beat.missed=false;fn()},ms);"
+    "beats[id]=beat;return id};"
+    "w.clearInterval=function(id){delete beats[id];return ci.apply(w,arguments)};"
+    "w.capaShown=function(){for(var id in beats){var b=beats[id];"
+    "if(b.missed){b.missed=false;b.fn()}}};"
+)
+# 창 문서 `<head>` 맨 앞에 심는 글 — 뿌리 주소(출처는 브라우저가 채운다), 창 안(부모가 있을 때)
+# 기록 막기와 숨은 동안 자동 새로 고침 거르기.
 BASE_SCRIPT: Final = (
     "<script>(function(){var b=location.origin+" + json.dumps(PREFIX) + ";"
     "window.__streamlit={BACKEND_BASE_URL:b,MAIN_PAGE_BASE_URL:b};"
     "if(window.parent!==window){var h=window.history;"
-    "h.pushState=function(s,t,u){return h.replaceState(s,t,u)}}})()</script>"
+    "h.pushState=function(s,t,u){return h.replaceState(s,t,u)};" + PAUSE_SCRIPT + "}})()</script>"
 )
 
 _GUEST: dict[str, Any] = {}

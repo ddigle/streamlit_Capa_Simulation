@@ -1,4 +1,4 @@
-// Purpose: 모듈 화면 창(R1) — 창 주소 · 화면 바꾸기 메시지 · 창 안에서 옮겨 간 화면 따라가기 · 알림 표지 다리 · 꺼진 모듈 주소 알림 · 마지막 탭을 닫아도 숨겨 두는 창(C21).
+// Purpose: 모듈 화면 창(R1) — 창 주소 · 화면 바꾸기 메시지 · 창 안에서 옮겨 간 화면 따라가기 · 알림 표지 다리 · 꺼진 모듈 주소 알림 · 마지막 탭을 닫아도 숨겨 두는 창(C21) · 숨은 창의 자동 새로 고침 잇기(C24).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -348,5 +348,70 @@ describe('마지막 탭을 닫아도 숨겨 두는 모듈 창(C21 — 지금 앱
     await waitFor(() => expect(all().map((frame) => frame.dataset.module)).toEqual(['demo_keys']))
     expect(all()[0]).not.toBe(keys)
     expect(all()[0]?.getAttribute('src')).toBe('/m/mod-demo_keys-main?embed=true&theme=dark&embed_options=dark_theme')
+  })
+})
+
+describe('숨은 창의 자동 새로 고침(C24 — 숨은 동안 멈추고 다시 보일 때 이어서)', () => {
+  it('다시 보일 때 창 문서의 capaShown 을 한 번 부른다 — 다른 화면을 청해 둔 참이면 부르지 않는다(화면 바꾸는 회차가 새로 돌린다)', () => {
+    const { driver, say } = driven()
+    const shown = vi.fn<() => void>()
+    Object.assign(driver.frame?.contentWindow ?? {}, { capaShown: shown })
+    driver.resume()
+    expect(shown).toHaveBeenCalledTimes(1)
+    say({ type: 'SET_APP_PAGES', appPages: GUEST })
+    driver.want = 'mod-demo_ok-second'
+    driver.ask('mod-demo_ok-second')
+    driver.resume()
+    expect(shown).toHaveBeenCalledTimes(1)
+    // 청한 화면이 서면(답이 오면) 다음 보임부터 다시 부른다.
+    say({ type: 'SET_CURRENT_PAGE_NAME', currentPageName: 'mod-demo_ok-second' })
+    driver.resume()
+    expect(shown).toHaveBeenCalledTimes(2)
+  })
+
+  it('창 문서에 capaShown 이 없거나 창 문서를 못 읽어도 넘어간다(다음 시계가 제 간격에 잇는다)', () => {
+    const { driver } = driven()
+    expect(() => driver.resume()).not.toThrow()
+    driver.frame = {
+      get contentWindow(): Window {
+        throw new Error('다시 읽는 중')
+      },
+    } as unknown as HTMLIFrameElement
+    expect(() => driver.resume()).not.toThrow()
+    driver.frame = null
+    expect(() => driver.resume()).not.toThrow()
+  })
+
+  it('그린 창 — 숨겼다(마지막 탭 닫음 · 다른 탭) 다시 보이면 그 창 문서의 capaShown 을 부르고, 숨은 창 · 보이는 그대로인 창은 부르지 않는다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const draw = (tabs: string[], active: string) => (
+      <QueryClientProvider client={client}>
+        <ModuleWindows tabs={tabs} active={active} theme="light" onFollow={() => {}} />
+      </QueryClientProvider>
+    )
+    const view = render(draw(['home', 'mod-demo_ok-main', 'mod-demo_keys-main'], 'mod-demo_ok-main'))
+    const all = () => [...view.container.querySelectorAll<HTMLIFrameElement>('[data-testid=module-frame]')]
+    await waitFor(() => expect(all()).toHaveLength(2))
+    const [ok, keys] = all()
+    const okShown = vi.fn<() => void>()
+    const keysShown = vi.fn<() => void>()
+    // 시험 문서의 창은 손님 문서를 읽지 않는다(contentWindow 없음) — 창 문서 쪽 capaShown 만 단 가짜를 건다.
+    Object.defineProperty(ok, 'contentWindow', { configurable: true, value: { capaShown: okShown } })
+    Object.defineProperty(keys, 'contentWindow', { configurable: true, value: { capaShown: keysShown } })
+    // 데모 모듈의 마지막 탭을 닫는다 — 데모 창은 숨고 키 창이 보인다.
+    view.rerender(draw(['home', 'mod-demo_keys-main'], 'mod-demo_keys-main'))
+    await waitFor(() => expect(ok?.hidden).toBe(true))
+    expect(okShown).not.toHaveBeenCalled()
+    expect(keysShown).toHaveBeenCalledTimes(1)
+    // 다른 탭(HOME)으로 — 둘 다 숨는다.
+    view.rerender(draw(['home', 'mod-demo_keys-main'], 'home'))
+    await waitFor(() => expect(keys?.hidden).toBe(true))
+    expect(keysShown).toHaveBeenCalledTimes(1)
+    // 데모 화면을 다시 연다 — 숨겨 둔 그 창이 보이며 이어서 돈다.
+    view.rerender(draw(['home', 'mod-demo_ok-main', 'mod-demo_keys-main'], 'mod-demo_ok-main'))
+    await waitFor(() => expect(ok?.hidden).toBe(false))
+    expect(all()[0]).toBe(ok)
+    expect(okShown).toHaveBeenCalledTimes(1)
+    expect(keysShown).toHaveBeenCalledTimes(1)
   })
 })

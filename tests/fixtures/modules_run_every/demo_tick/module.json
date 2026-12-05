@@ -1,0 +1,14 @@
+{
+  "id": "demo_tick",
+  "name": "데모 틱",
+  "api": 1,
+  "api_minor": 3,
+  "owner": "데모 담당",
+  "enabled": true,
+  "maturity": "L0",
+  "description": "자동 새로 고침(run_every) 프래그먼트가 도는 합성 견본",
+  "order": 10,
+  "pages": [
+    {"slug": "main", "file": "demo_tick_page.py", "title": "틱 화면", "icon": ":material/timer:", "order": 10}
+  ]
+}
