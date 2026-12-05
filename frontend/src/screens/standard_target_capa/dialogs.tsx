@@ -8,6 +8,8 @@ import { Checkbox, Dialog, WithReason } from './widgets.tsx'
 
 export function PasteDialog(props: {
   open: boolean
+  /** 창 열기가 저장값을 다시 읽지 못해 거절된 창 — 제목 줄만 선다(지금 `_paste_dialog` 가 거절하고 돌아간 빈 st.dialog). */
+  refused?: boolean
   texts: Texts
   templateHref: string
   templateName: string
@@ -21,6 +23,9 @@ export function PasteDialog(props: {
     // 닫기(X · 바깥 · Esc)는 글 칸을 비운다 — 다시 열면 여는 알림이 다시 선다(지금 호스트가 글 칸 값을 지우는 것과 같다).
     setText('')
     props.onClose()
+  }
+  if (props.refused) {
+    return <Dialog title={props.texts.paste_title} size="large" open={props.open} onClose={close} testId="stc-paste-dialog" />
   }
   return (
     <Dialog

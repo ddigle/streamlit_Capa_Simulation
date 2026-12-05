@@ -66,6 +66,8 @@ export default function StandardTarget() {
   // 화면에 다녀오면 새로 서 접힌 채다(두 앱 장면 w9-fx9 trip-a — 키를 단 VOC 글 · 필요 단축 · 공정 상세 펼침은 지금 앱도 남음).
   useEffect(() => () => setExceptionsOpen(false), [setExceptionsOpen])
   const [dialog, setDialog] = useState<'paste' | 'clear' | null>(null)
+  // 창 열기가 거절된 붙여넣기 창(제목 줄만) — 지금 앱은 본문이 거절(FL-04)하고 돌아가도 st.dialog 틀은 선다.
+  const [pasteRefused, setPasteRefused] = useState(false)
   const [templateName, setTemplateName] = useState('')
   const [busy, setBusy] = useState(false)
   // 한 창의 쓰기 열쇠 — 창을 열 때마다 새로, 같은 창의 겹친 누름은 같은 열쇠(서버가 한 번만 쓴다).
@@ -120,8 +122,9 @@ export default function StandardTarget() {
       if (answer.ok) {
         keyRef.current = writeKey()
         setTemplateName(answer.template ?? '')
-        setDialog('paste')
       }
+      setPasteRefused(!answer.ok)
+      setDialog('paste')
     } catch (failure) {
       reportFailure(failure)
     }
@@ -327,6 +330,7 @@ export default function StandardTarget() {
         <>
           <PasteDialog
             open={dialog === 'paste'}
+            refused={pasteRefused}
             texts={texts}
             templateHref={templateCsvHref(source, values)}
             templateName={templateName}

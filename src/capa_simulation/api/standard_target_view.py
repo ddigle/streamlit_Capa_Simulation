@@ -666,8 +666,18 @@ def preset_values(preset: Any) -> dict[str, Any]:
     }
 
 
-def open_view(source: calc_entry.CalcSource, selected: tuple[int, int], params: Params) -> Opened:
-    """지금 화면과 같은 차례로 화면 값을 푼다. 멈추면 `error` · `error_note` 에 ST-20."""
+def open_view(
+    source: calc_entry.CalcSource,
+    selected: tuple[int, int],
+    params: Params,
+    *,
+    read_availability: bool = True,
+) -> Opened:
+    """지금 화면과 같은 차례로 화면 값을 푼다. 멈추면 `error` · `error_note` 에 ST-20.
+
+    `read_availability` 를 끄면 저장된 가용설비를 읽지 않는다 — 붙여넣기 창 열기는 저장값을 제
+    본문에서 다시 읽어 못 읽으면 그 자리에서 거절한다(지금 `_paste_dialog` 가 화면이 읽은 값을 쓰지
+    않고 설비 DB 하나만 적어 거절하는 것과 같다)."""
     from capa_simulation.api.static_capa_view import process_labels
     from capa_simulation.page_bootstrap import (
         BOOTSTRAP_ERRORS,
@@ -713,7 +723,8 @@ def open_view(source: calc_entry.CalcSource, selected: tuple[int, int], params: 
                 f"{UPEH_EMPTY_MESSAGE} (데이터 범위 {month_label(first)}–{month_label(last)})"
             )
         opened.effective = effective
-        opened.availability = load_standard_target_availability(opened.equipment_database)
+        if read_availability:
+            opened.availability = load_standard_target_availability(opened.equipment_database)
     except BOOTSTRAP_ERRORS as exc:
         message = bootstrap_error_message(exc, database_paths=(DUCKDB_PATH, EQUIPMENT_DUCKDB_PATH))
         opened.error, opened.error_note = message, _error_note(message)
@@ -1671,10 +1682,10 @@ async def _body(request: Request) -> dict[str, Any]:
     return payload
 
 
-def _opened_for_write(request: Request) -> Opened:
+def _opened_for_write(request: Request, *, read_availability: bool = True) -> Opened:
     params = parse_params(request.query_params)
     source, selected = _open(request, params)
-    opened = open_view(source, selected, params)
+    opened = open_view(source, selected, params, read_availability=read_availability)
     if not opened.process_options:
         raise ViewError(409, "stopped", opened.error or "공정 목록을 지을 수 없습니다.")
     return opened
@@ -1723,14 +1734,18 @@ async def availability_clear_route(request: Request) -> JSONResponse:
 
 
 def paste_form_route(request: Request) -> JSONResponse:
-    """붙여넣기 창 열기 — 저장값 다시 읽기 · 양식 이름 · 여는 알림(PA-01)."""
-    from capa_simulation.api.app import refusal
+    """붙여넣기 창 열기 — 저장값 다시 읽기 · 양식 이름 · 여는 알림(PA-01).
+
+    화면 값은 저장값 없이 풀고(`read_availability=False`) 저장값은 `paste_form` 이 다시 읽는다 —
+    못 읽으면 거절(FL-04 · 설비 DB 하나)도 200 답이다. 창 열기는 읽기라 거절도 열린 창의 답이고
+    (지금 앱은 제목만 선 빈 팝업 틀), 4xx 로 답하면 브라우저가 리소스 오류를 콘솔에 남긴다."""
+    from capa_simulation.api.app import envelope, refusal
 
     try:
-        answer = paste_form(_opened_for_write(request))
+        answer = paste_form(_opened_for_write(request, read_availability=False))
     except (ViewError, calc_entry.SourceError) as error:
         return refusal(error.status, error.code, error.message)
-    return _write_answer(answer)
+    return envelope(answer, status=200)
 
 
 def clear_form_route(request: Request) -> JSONResponse:

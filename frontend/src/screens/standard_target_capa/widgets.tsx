@@ -262,11 +262,12 @@ export function Dialog(props: {
   size: 'large' | 'small'
   open: boolean
   onClose: () => void
-  children: ReactNode
+  children?: ReactNode
   head?: ReactNode
   testId?: string
 }) {
-  // 여닫기 · 초점 · 바깥(가림막) 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
+  // 여닫기 · 초점 · 바깥(가림막) 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 본문이 없으면(거절한 창 — 지금 본문이
+  // 그리지 않고 돌아간 st.dialog) 제목 줄만 선다.
   const element = useModal(props.open)
   return (
     <dialog
@@ -287,7 +288,7 @@ export function Dialog(props: {
               <Icon name="close" />
             </button>
           </div>
-          <div className="stc-dialog-body">{props.children}</div>
+          {props.children == null ? null : <div className="stc-dialog-body">{props.children}</div>}
         </>
       ) : null}
     </dialog>

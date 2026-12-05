@@ -532,3 +532,38 @@ def test_a_stop_before_the_dates_draws_no_card(host: Any, monkeypatch: pytest.Mo
     assert [note["code"] for note in blocks["standard_target_capa/alerts"]["items"]] == ["ST-20"]
     assert "standard_target_capa/card" not in blocks
     assert "card" not in body["data"]["view"] and "dates" not in body["data"]["view"]
+
+
+def test_a_paste_window_whose_saved_values_cannot_be_read_is_refused_with_the_equipment_db(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """창 열기가 저장된 가용설비를 다시 읽지 못하면(설비 DB 잠김 등) 화면 값 풀기에서 멈추지 않고
+    `paste_form` 의 거절 길에 닿는다 — 200 답 · FL-04 · 설비 DB 하나(지금 `_paste_dialog` 의
+    `database_paths=(EQUIPMENT_DUCKDB_PATH,)`). 양식 이름 · 여는 알림(PA-01)은 없다 — 지금 본문은
+    거절하고 돌아가 제목만 선 빈 팝업 틀이 남는다(창 쪽은 vitest)."""
+    import duckdb
+
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.persistence import equipment_cache
+
+    error = duckdb.IOException("Could not set lock on file: Conflicting lock is held (PID 1)")
+
+    def locked(*_args: Any, **_kwargs: Any) -> Any:
+        raise error
+
+    monkeypatch.setattr(equipment_cache, "load_standard_target_availability", locked)
+    status, body = _json(host, f"{BASE}/availability/form")
+    assert status == 200
+    answer = body["data"]
+    assert answer["ok"] is False and "template" not in answer
+    note = answer["note"]
+    assert note["code"] == "FL-04" and note["level"] == "error"
+    expected = bootstrap_error_message(error, database_paths=(settings.EQUIPMENT_DUCKDB_PATH,))
+    assert note["full"] == view._refused(expected)["note"]["full"]
+    assert str(settings.EQUIPMENT_DUCKDB_PATH) in note["full"]
+    assert str(settings.DUCKDB_PATH) not in note["full"]
+    source = PAGE.read_text(encoding="utf-8")
+    assert "bootstrap_error_message(exc, database_paths=(EQUIPMENT_DUCKDB_PATH,))" in source
+    # 쓰기 창구(붙여넣기 적용)는 그대로 화면 값을 저장값과 함께 푼다 — 못 읽으면 멈춤(409).
+    status, _ = _json(host, f"{BASE}/availability", "POST", {"text": "x", "key": "lock"})
+    assert status == 409

@@ -1,8 +1,9 @@
 // Purpose: 시험 — 화면 값 → 질의.
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { conditionParams, EMPTY_CONDITIONS, queryText, targetKey, type WeekTable as WeekPayload } from './api.ts'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { conditionParams, EMPTY_CONDITIONS, queryText, targetKey, type Texts, type WeekTable as WeekPayload } from './api.ts'
 import { noteResolved, readStandardTargetPreset, useConditions } from './conditions.ts'
+import { PasteDialog } from './dialogs.tsx'
 import { WeekTable } from './WeekTable.tsx'
 import { inlineCode } from './views.tsx'
 import { Segmented, Select } from './widgets.tsx'
@@ -136,5 +137,48 @@ describe('주차 표', () => {
     expect((bar.parentElement as HTMLElement).style.paddingLeft).toBe(`${126 + 84}px`)
     // 막대가 상자보다 위다(상자 자체 막대는 CSS 로 숨김).
     expect(bar.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('붙여넣기 창', () => {
+  afterEach(cleanup)
+  const texts = {
+    paste_title: '가용설비 붙여넣기',
+    paste_text_label: '가용설비 표 붙여넣기',
+    paste_apply: '붙여넣기 적용',
+    paste_empty_why: '글 칸이 비었습니다.',
+    template: 'CSV 양식 다운로드',
+  } as unknown as Texts
+  const open = (refused: boolean) =>
+    render(
+      <PasteDialog
+        open
+        refused={refused}
+        texts={texts}
+        templateHref="/t.csv"
+        templateName="t.csv"
+        busy={false}
+        onApply={() => undefined}
+        onClose={() => undefined}
+      />,
+    )
+
+  it('창 열기가 거절되면(저장값을 못 읽음 — FL-04) 제목 줄 · 닫기만 선 빈 틀이다(지금 본문이 돌아간 st.dialog)', () => {
+    const view = open(true)
+    const dialog = view.getByTestId('stc-paste-dialog')
+    expect(dialog.querySelector('h2')?.textContent).toBe('가용설비 붙여넣기')
+    expect(dialog.querySelector('.stc-dialog-close')).not.toBeNull()
+    expect(dialog.querySelector('textarea')).toBeNull()
+    expect(dialog.querySelector('[data-testid="stc-template"]')).toBeNull()
+    expect(dialog.querySelector('.stc-dialog-body')).toBeNull()
+    expect(dialog.querySelector('[data-testid="stc-paste-apply"]')).toBeNull()
+  })
+
+  it('거절이 아니면 양식 · 글 칸 · 적용 단추가 선다', () => {
+    const view = open(false)
+    const dialog = view.getByTestId('stc-paste-dialog')
+    expect(dialog.querySelector('textarea')).not.toBeNull()
+    expect(dialog.querySelector('[data-testid="stc-template"]')).not.toBeNull()
+    expect(dialog.querySelector('[data-testid="stc-paste-apply"]')).not.toBeNull()
   })
 })
