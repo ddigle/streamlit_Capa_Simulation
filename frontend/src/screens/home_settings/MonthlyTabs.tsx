@@ -1,8 +1,14 @@
 // Purpose: `판정 기준` 탭(기본 두 칸 + 월별 표)과 `선행 · 보정` 탭(선행 B/O · 선행 입고 실적 · 확보율 보정).
 // 월별 표는 편집 표 바닥(EditGrid —
-// 폼 표, glide 꼴 — 구분 칸은 지금 TextColumn width="small"(75px) · 흐리지 않음(잰 값 24,24,33 — editorLook "whole"))이고 저장은 표에 보이는 달만 보낸다(조회기간 밖 저장분은 서버가 그대로 둔다 — 지금 규칙). 확보율 보정은 줄을 더하고 빼는 표다.
+// 폼 표, glide 꼴 — 구분 칸은 지금 TextColumn width="small"(75px) · 흐리지 않음(잰 값 24,24,33 — editorLook "whole"))이고 저장은 표에 보이는 달만 보낸다(조회기간 밖 저장분은 서버가 그대로 둔다 — 지금 규칙).
+// 세 월별 표 · 확보율 보정 표는 로컬 편집 꾸러미(지금 st.data_editor 짝 — 표에 올리면 막대: 칸 보이기 · CSV · 찾기, 확보율 보정은 줄을 더하고
+// 지우는 표라 줄 표지 칸 · 표 안 끝 줄 · 막대 「줄 더하기」 ↔ 「고른 줄 지우기」 가 더 선다 — 팝업 안이라 전체 화면은 없다).
+// 확보율 보정 칸은 지금 column_config — 년월 · 공정 SelectboxColumn(값은 YYYYMM · 원본 공정, 보이는 글은 「26.07」 · 표시명 — 필수), 증감
+// 확보율(%) NumberColumn "%.1f"(필수), 비고 글. 필수 칸을 하나라도 비운 줄은 저장 때 보내지 않는다(지금 st.data_editor 가 그런 새 줄을 보내지 않는다).
 import { useState } from 'react'
 import { EditGrid } from '../../grid/index.ts'
+import type { CellValue } from '../../grid/core/format.ts'
+import { LocalTable } from '../../grid/model/local.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import type { Execution, ExecutionRow, Monthly, SettingsData, Threshold } from './api.ts'
 import { gridHeight, readRows, useFormGrid } from './formGrid.ts'
@@ -75,7 +81,17 @@ function ThresholdEditor(props: { data: SettingsData; profile: Threshold }) {
       {/* 달 칸 머리 풍선은 지금 NumberColumn(help=) — glide 머리 풍선(공용 풍선, 표를 감싼 title 아님). */}
       {months.length ? (
         <div className="hs-grid" data-key="home_threshold_table">
-          <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(2)} keyWidth={75} valueWidth={64} editorLook="whole" valueHelp={String(t.month_help)} />
+          <EditGrid store={grid.store}
+            sender={readOnly ? null : grid.sender}
+            readOnly={readOnly}
+            label={String(t.title)}
+            height={gridHeight(2)}
+            keyWidth={75}
+            valueWidth={64}
+            editorLook="whole"
+            valueHelp={String(t.month_help)}
+            local={{ dynamic: false, csv: (shown) => grid.table.csv(shown), name: 'home_threshold_table' }}
+          />
         </div>
       ) : (
         <Caption>{String(t.no_months)}</Caption>
@@ -149,7 +165,16 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
           )}
           <NoticeLine notice={saver.notice} />
           <div className="hs-grid" data-key={`home_${kind}_table`}>
-            <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(1)} keyWidth={75} valueWidth={64} editorLook="whole" />
+            <EditGrid store={grid.store}
+              sender={readOnly ? null : grid.sender}
+              readOnly={readOnly}
+              label={String(t.title)}
+              height={gridHeight(1)}
+              keyWidth={75}
+              valueWidth={64}
+              editorLook="whole"
+              local={{ dynamic: false, csv: (shown) => grid.table.csv(shown), name: `home_${kind}_table` }}
+            />
           </div>
         </>
       )}
@@ -157,30 +182,56 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
   )
 }
 
-type Draft = { month: string; process: string; delta: string; note: string }
-
-function toDraft(row: ExecutionRow): Draft {
-  return { month: row.month === null ? '' : String(row.month), process: row.process ?? '', delta: numberText(row.delta, 1), note: row.note }
+/** 확보율 보정 표 칸 — 값 칸 글(년월 · 공정은 보이는 글, 저장 때 값으로 되돌림). */
+function executionTable(data: SettingsData, profile: Execution): LocalTable {
+  const t = texts(data, 'execution')
+  const columns = t.columns as string[]
+  const monthLabel = new Map(data.inputs.months.map((month, at) => [month, data.inputs.month_labels[at] ?? String(month)]))
+  const processLabel = new Map(data.inputs.processes.map((option) => [option.value, option.label]))
+  const cells = (row: ExecutionRow): CellValue[] => [
+    row.month === null ? null : (monthLabel.get(row.month) ?? String(row.month)),
+    row.process === null ? null : (processLabel.get(row.process) ?? row.process),
+    row.delta,
+    row.note || null,
+  ]
+  return new LocalTable({
+    table: 'HOME_EXECUTION',
+    title: String(t.title),
+    columns: [
+      { name: columns[0] ?? '년월', fmt: { kind: 'pick', options: data.inputs.month_labels }, required: true },
+      { name: columns[1] ?? '공정', fmt: { kind: 'pick', options: data.inputs.processes.map((option) => option.label) }, required: true },
+      { name: columns[2] ?? '증감 확보율(%)', fmt: { kind: 'fixed', digits: 1 }, required: true },
+      { name: columns[3] ?? '비고', fmt: { kind: 'text' }, width: 200 },
+    ],
+    rows: profile.rows.map(cells),
+  })
 }
 
 function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
   const { data, profile } = props
   const t = texts(data, 'execution')
   const readOnly = data.read_only
-  const columns = t.columns as string[]
-  const [rows, setRows] = useState<Draft[]>(profile.rows.map(toDraft))
+  const [table] = useState(() => executionTable(data, profile))
   const [note, setNote] = useNote('home_execution')
   const saver = useSaver('home_execution')
   const months = data.inputs.months
   const processes = data.inputs.processes
   const ready = months.length > 0 && processes.length > 0
-  const edit = (index: number, patch: Partial<Draft>) => setRows(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)))
-  const save = () =>
-    void saver.run('PUT', '/profiles/execution-capacity', {
-      rows: rows.map((row) => ({ month: row.month ? Number(row.month) : null, process: row.process || null, delta: toNumber(row.delta), note: row.note })),
-      note,
-      expected_version: profile.version,
-    })
+  const save = async () => {
+    // 열린 칸 편집 · 보내는 중인 고침이 표에 닿은 뒤 읽는다.
+    await table.sender.settled()
+    const monthOf = new Map(data.inputs.month_labels.map((label, at) => [label, months[at] ?? null]))
+    const processOf = new Map(processes.map((option) => [option.label, option.value]))
+    const rows = table
+      .values()
+      .filter((row) => !table.incomplete(row))
+      .map((row) => {
+        const month = row[0] === null ? null : (monthOf.get(String(row[0])) ?? (Number.isFinite(Number(row[0])) ? Number(row[0]) : null))
+        const process = row[1] === null ? null : (processOf.get(String(row[1])) ?? String(row[1]))
+        return { month, process, delta: typeof row[2] === 'number' ? row[2] : toNumber(String(row[2] ?? '')), note: row[3] === null ? '' : String(row[3]) }
+      })
+    void saver.run('PUT', '/profiles/execution-capacity', { rows, note, expected_version: profile.version })
+  }
   return (
     <Box name="home_execution">
       <Heading icon={String(t.icon)} title={String(t.title)} caption={profile.caption} />
@@ -198,68 +249,24 @@ function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
               setNote={setNote}
               noteLabel={data.texts.note_label}
               placeholder={String(t.note_placeholder)}
-              onSave={save}
+              onSave={() => void save()}
             />
           )}
           <NoticeLine notice={saver.notice} />
-          <div className="hs-table-scroll">
-            <table className="hs-table" aria-label={String(t.title)}>
-              <thead>
-                <tr>
-                  {columns.map((column) => (
-                    <th key={column}>{column}</th>
-                  ))}
-                  {readOnly ? null : <th aria-label={String(t.remove_row)} />}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => (
-                  // oxlint-disable-next-line no-array-index-key
-                  <tr key={index}>
-                    <td>
-                      <select className="hs-cell-select" aria-label={columns[0]} value={row.month} disabled={readOnly} onChange={(event) => edit(index, { month: event.target.value })}>
-                        <option value="" aria-label="비움" />
-                        {months.map((month, at) => (
-                          <option key={month} value={String(month)}>
-                            {data.inputs.month_labels[at]}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <select className="hs-cell-select" aria-label={columns[1]} value={row.process} disabled={readOnly} onChange={(event) => edit(index, { process: event.target.value })}>
-                        <option value="" aria-label="비움" />
-                        {processes.map((process) => (
-                          <option key={process.value} value={process.value}>
-                            {process.label}
-                          </option>
-                        ))}
-                        {row.process && !processes.some((process) => process.value === row.process) ? <option value={row.process}>{row.process}</option> : null}
-                      </select>
-                    </td>
-                    <td>
-                      <input className="hs-cell-input hs-num" aria-label={columns[2]} type="number" step={0.1} value={row.delta} disabled={readOnly} onChange={(event) => edit(index, { delta: event.target.value })} />
-                    </td>
-                    <td>
-                      <input className="hs-cell-input" aria-label={columns[3]} value={row.note} disabled={readOnly} onChange={(event) => edit(index, { note: event.target.value })} />
-                    </td>
-                    {readOnly ? null : (
-                      <td className="hs-cell-action">
-                        <button type="button" className="hs-icon-button" aria-label={String(t.remove_row)} title={String(t.remove_row)} onClick={() => setRows(rows.filter((_row, at) => at !== index))}>
-                          <Icon name="delete" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {readOnly ? null : (
-              <button type="button" className="hs-add-row" onClick={() => setRows([...rows, { month: '', process: '', delta: '', note: '' }])}>
-                <Icon name="add" />
-                <span>{String(t.add_row)}</span>
-              </button>
-            )}
+          <div className="hs-grid" data-key="home_execution_table">
+            <EditGrid
+              store={table.store}
+              sender={readOnly ? null : table.sender}
+              readOnly={readOnly}
+              label={String(t.title)}
+              local={{
+                dynamic: !readOnly,
+                onAddRow: () => table.addRow(),
+                onDeleteRows: (picked) => table.deleteRows(picked),
+                csv: (shown) => table.csv(shown),
+                name: 'home_execution_table',
+              }}
+            />
           </div>
           {data.inputs.notices.map((notice) => (
             <NoticeLine key={notice.text} notice={{ kind: 'warning', text: notice.text }} icon={notice.icon} />

@@ -24,8 +24,12 @@ export interface GridShell {
   valueHelps?: (string | null)[]
   /** 잠긴 값 칸(로컬 편집 꾸러미 — 지금 disabled=[칸] · column_config disabled). 칸 편집 · 붙여 넣기 · 지우기 · 채우기가 그 칸을 건너뛴다. */
   lockedCols?: boolean[]
+  /** 필수 값 칸(지금 required=True) — 값이 든 칸을 비우는 고침을 받지 않는다(로컬 보내기 자리). */
+  requiredCols?: boolean[]
   /** 글을 흐리게(60%) 보일 값 칸 — 지금 glide 가 흐리는 칸(고정 칸 pinned · disabled=[칸] 갈래). */
   fadedCols?: boolean[]
+  /** 값 칸 폭(지금 column_config width — small 75 · medium 200 · large 400). 없거나 null 이면 glide 자동 폭. */
+  valueWidths?: (number | null)[]
   /** 앞에서부터 고정할 값 칸 수(지금 column_config pinned — 분류 칸 뒤에 이어 고정). */
   pinnedCols?: number
   rows: number

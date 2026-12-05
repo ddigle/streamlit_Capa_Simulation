@@ -185,6 +185,12 @@ function localAutoWidths(store: GridStore, editable: boolean, keyWidth?: number)
     }
     const label = isKey ? (store.shell.keyCols[c]?.label ?? store.shell.keyCols[c]?.name ?? '') : (store.shell.valueLabels?.[c - store.keyCount] ?? store.colName(c - store.keyCount))
     const vc = c - store.keyCount
+    // 칸 폭을 준 값 칸(지금 column_config width)은 그 폭 + 칸 선 1px.
+    const given = isKey ? null : (store.shell.valueWidths?.[vc] ?? null)
+    if (given) {
+      out.push(given + 1)
+      continue
+    }
     const texts: string[] = []
     // 불 칸은 글이 없다(체크 칸 — 지금 glide 는 머리 글 폭).
     if (isKey || store.fmtOf(vc).kind !== 'bool') for (let r = 0; r < store.rows; r += 1) texts.push(store.displayText(r, c))

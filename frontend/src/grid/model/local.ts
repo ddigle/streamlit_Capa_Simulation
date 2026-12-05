@@ -75,6 +75,8 @@ export class LocalTransport implements Transport {
         const parsed = parseInput(raw, this.fmtOf(c), template)
         // glide 꼴 — 읽지 못한 글은 칸에 남기지 않는다(앞 값 그대로).
         if (parsed.error && this.options.strict) return
+        // 필수 칸(지금 required=True)은 값이 든 칸을 비우지 못한다 — glide 는 빈 값을 보내지 않고 앞 값을 둔다.
+        if (this.blankRequired(c, parsed.value, template)) return
         const after: PatchCell = parsed.error
           ? { r, c, v: null, dirty: true, bad: [parsed.text ?? String(raw), parsed.error] }
           : { r, c, v: parsed.value, dirty: parsed.value !== template, bad: null }
@@ -83,6 +85,10 @@ export class LocalTransport implements Transport {
       })
     })
     return out
+  }
+
+  private blankRequired(c: number, value: CellValue, template: CellValue): boolean {
+    return Boolean(this.shell.requiredCols?.[c]) && (value === null || value === '') && template !== null && template !== ''
   }
 
   /** 채우기 — 원본 덩어리를 한 방향으로 되풀이(서버 services/edit_grid `_fill_source` 와 같은 차례 — 원본에서 멀어지는 차례로). */
@@ -108,6 +114,7 @@ export class LocalTransport implements Transport {
         const template = this.shell.values[r]?.[c] ?? null
         const parsed = parseInput(raw, this.fmtOf(c), template)
         if (parsed.error && this.options.strict) return
+        if (this.blankRequired(c, parsed.value, template)) return
         const after: PatchCell = parsed.error
           ? { r, c, v: null, dirty: true, bad: [parsed.text ?? String(raw), parsed.error] }
           : { r, c, v: parsed.value, dirty: parsed.value !== template, bad: null }
@@ -177,6 +184,8 @@ export interface LocalColumn {
   locked?: boolean
   /** 글을 흐리게(지금 glide 고정 칸 · disabled=[칸] 갈래). */
   faded?: boolean
+  /** 칸 폭(지금 column_config width — medium 200 등). 없으면 glide 자동 폭. */
+  width?: number
   /** 필수 칸(지금 required=True — 하나라도 비운 새 줄은 부르는 쪽이 보내지 않는다). */
   required?: boolean
 }
@@ -252,6 +261,8 @@ export class LocalTable {
       fmts: columns.map((column) => column.fmt),
       valueHelps: columns.map((column) => column.help ?? null),
       lockedCols: columns.map((column) => Boolean(column.locked)),
+      requiredCols: columns.map((column) => Boolean(column.required)),
+      valueWidths: columns.map((column) => column.width ?? null),
       fadedCols: columns.map((column) => Boolean(column.faded)),
       pinnedCols: this.spec.pinned ?? 0,
       rows: rows.length,
@@ -323,24 +334,45 @@ export class LocalTable {
     )
   }
 
-  /** CSV 글(지금 st.data_editor 막대 내려받기 — 머리 줄은 칸 이름, 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 싼다, 앞에 BOM). */
+  /** CSV 글(지금 st.data_editor 막대 내려받기 — gridCsv). */
   csv(shown?: readonly number[]): string {
-    const columns = this.spec.columns
-    const picked = shown ?? Array.from({ length: (this.spec.keyColumns?.length ?? 0) + columns.length }, (_none, c) => c)
-    const cell = (value: CellValue): string => {
-      if (value === null || value === undefined) return ''
-      const text = String(value)
-      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-    }
-    // 보이는 칸 번호는 분류 칸 뒤 값 칸까지 이어 센다(EditGrid 칸 번호).
-    const keyColumns = this.spec.keyColumns ?? []
-    const keyCount = keyColumns.length
-    const head = picked.map((c) => cell(c < keyCount ? (keyColumns[c]?.name ?? '') : (columns[c - keyCount]?.name ?? ''))).join(',')
-    const body = this.values().map((row, r) =>
-      picked.map((c) => (c < keyCount ? cell(keyColumns[c]?.texts[r] ?? '') : cell(csvValue(row[c - keyCount] ?? null, columns[c - keyCount]?.fmt ?? { kind: 'text' })))).join(','),
-    )
-    return '﻿' + [head, ...body].map((line) => line + '\n').join('')
+    return gridCsv(this.store, shown)
   }
+
+  /** 필수 칸(required)을 하나라도 비운 줄인가 — 지금 st.data_editor 는 그런 새 줄을 보내지 않는다(부르는 쪽이 저장 때 뺀다). */
+  incomplete(row: readonly CellValue[]): boolean {
+    return this.spec.columns.some((column, c) => column.required && (row[c] === null || row[c] === undefined || row[c] === ''))
+  }
+}
+
+/**
+ * 표의 CSV 글(지금 st.data_editor 막대 내려받기 — 머리 줄은 칸 이름(분류 칸 · 값 칸), 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 싼다,
+ * 앞에 BOM, 불 칸은 true/false). `shown` 은 보이는 칸 번호(분류 칸 뒤 값 칸까지 이어 센다 — EditGrid 칸 번호), 없으면 모두.
+ */
+export function gridCsv(store: GridStore, shown?: readonly number[]): string {
+  const { shell } = store
+  const picked = shown ?? Array.from({ length: store.colCount }, (_none, c) => c)
+  const cell = (value: CellValue): string => {
+    if (value === null || value === undefined) return ''
+    const text = String(value)
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+  const name = (c: number) => (c < store.keyCount ? (shell.keyCols[c]?.name ?? '') : (shell.valueCols[c - store.keyCount] ?? ''))
+  const head = picked.map((c) => cell(name(c))).join(',')
+  const body: string[] = []
+  for (let r = 0; r < store.rows; r += 1) {
+    body.push(
+      picked
+        .map((c) => {
+          if (c < store.keyCount) return cell(store.keyText(r, c))
+          const vc = c - store.keyCount
+          const bad = store.badOf(r, vc)
+          return cell(bad ? bad.text : csvValue(store.value(r, vc), store.fmtOf(vc)))
+        })
+        .join(','),
+    )
+  }
+  return '\ufeff' + [head, ...body].map((line) => line + '\n').join('')
 }
 
 /** 폼 초안 보내기 자리를 단 저장소 · 보내기 장치(줄 수가 고정인 표 — HOME 설정 월별 표). */

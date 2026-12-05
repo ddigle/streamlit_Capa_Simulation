@@ -2,6 +2,8 @@
 // 편집기마다 저장본 version 을 열쇠로 다시 선다(남의 저장 뒤 새로 받으면 칸이 저장본으로 — 지금 위젯 key 의 version 꼬리와 같다).
 import { useState } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'
+import { EditGrid } from '../../grid/index.ts'
+import { LocalTable } from '../../grid/model/local.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import type { KeyProcess, ProcessGroup, SettingsData, Summary, Top5 } from './api.ts'
 import { Box, Button, Caption, Checkbox, Heading, HelpTip, NoticeLine, NumberField, SaveRow, SelectField, numberText, toNumber, useNote, useSaver } from './parts.tsx'
@@ -260,11 +262,33 @@ function PresetForm(props: { data: SettingsData; profile: KeyProcess; target: st
 function ProcessGroupEditor(props: { data: SettingsData; profile: ProcessGroup }) {
   const t = texts(props.data, 'process_group')
   const profile = props.profile
-  const [groups, setGroups] = useState<(string | null)[]>(profile.rows.map((row) => row.group))
+  const columns = t.columns as string[]
+  // 지금 st.data_editor(num_rows="fixed") — 공정(SelectboxColumn disabled — 값은 원본 · 글은 표시명, 흐리지 않음, 목록 밖이면 풍선) · 라인
+  // 그룹(SelectboxColumn — 빈 칸 = 그룹 없음). 로컬 편집 꾸러미 표(막대 칸 보이기 · CSV · 찾기 — 팝업 안이라 전체 화면 없음).
+  const [table] = useState(
+    () =>
+      new LocalTable({
+        table: 'HOME_PROCESS_GROUP',
+        title: String(t.title),
+        columns: [
+          { name: columns[0] ?? '공정', fmt: { kind: 'text' }, locked: true, help: profile.has_absent ? String(t.absent_help) : null },
+          { name: columns[1] ?? '라인 그룹', fmt: { kind: 'pick', options: profile.groups } },
+        ],
+        rows: profile.rows.map((row) => [row.label, row.group]),
+      }),
+  )
   const [note, setNote] = useNote('home_process_group')
   const saver = useSaver('home_process_group')
   const readOnly = props.data.read_only
-  const columns = t.columns as string[]
+  const save = async () => {
+    await table.sender.settled()
+    const groups = table.values().map((row) => (row[1] === null || row[1] === '' ? null : String(row[1])))
+    void saver.run('PUT', '/profiles/process-group', {
+      rows: profile.rows.map((row, index) => ({ process: row.process, group: groups[index] ?? null })),
+      note,
+      expected_version: profile.version,
+    })
+  }
   return (
     <Box name="home_process_group">
       <Heading icon={String(t.icon)} title={String(t.title)} caption={profile.caption} />
@@ -282,55 +306,18 @@ function ProcessGroupEditor(props: { data: SettingsData; profile: ProcessGroup }
               setNote={setNote}
               placeholder={String(t.note_placeholder)}
               noteLabel={props.data.texts.note_label}
-              onSave={() =>
-                void saver.run('PUT', '/profiles/process-group', {
-                  rows: profile.rows.map((row, index) => ({ process: row.process, group: groups[index] ?? null })),
-                  note,
-                  expected_version: profile.version,
-                })
-              }
+              onSave={() => void save()}
             />
           )}
           <NoticeLine notice={saver.notice} />
-          <div className="hs-table-scroll hs-table-tall">
-            <table className="hs-table" aria-label={String(t.title)}>
-              <thead>
-                <tr>
-                  <th>
-                    {columns[0]}
-                    {profile.has_absent ? <HelpTip text={String(t.absent_help)} /> : null}
-                  </th>
-                  <th>{columns[1]}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {profile.rows.map((row, index) => (
-                  <tr key={row.process}>
-                    <td className="hs-cell-locked">{row.label}</td>
-                    <td>
-                      <select
-                        className="hs-cell-select"
-                        aria-label={`${row.label} ${columns[1]}`}
-                        value={groups[index] ?? ''}
-                        disabled={readOnly}
-                        onChange={(event) => {
-                          const next = [...groups]
-                          next[index] = event.target.value || null
-                          setGroups(next)
-                        }}
-                      >
-                        <option value="" aria-label="비움" />
-                        {profile.groups.map((group) => (
-                          <option key={group} value={group}>
-                            {group}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="hs-grid" data-key="home_process_group_table">
+            <EditGrid
+              store={table.store}
+              sender={readOnly ? null : table.sender}
+              readOnly={readOnly}
+              label={String(t.title)}
+              local={{ dynamic: false, csv: (shown) => table.csv(shown), name: 'home_process_group_table' }}
+            />
           </div>
         </>
       )}

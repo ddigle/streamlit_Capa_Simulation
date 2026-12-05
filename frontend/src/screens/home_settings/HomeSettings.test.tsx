@@ -277,3 +277,62 @@ describe('「HOME 설정」 읽기 실패 · 계산 멈춤 · 붙여넣기 칸 �
     expect(document.querySelector('[data-key="home_past_download_월별"]')?.getAttribute('href')).toContain('/api/v1/profiles/past-data/template.csv?table=')
   })
 })
+
+describe('「HOME 설정」 작은 편집표 — 로컬 편집 꾸러미(지금 st.data_editor 짝, B13)', () => {
+  it('확보율 보정 표는 줄 표지 · 끝 줄 · 막대(줄 더하기 · 칸 보이기 · CSV · 찾기 — 팝업 안이라 전체 화면 없음), 필수 칸을 비운 줄은 보내지 않고 년월 · 공정은 값으로 되돌려 보낸다', async () => {
+    data = fixture()
+    data = {
+      ...data,
+      inputs: { ...data.inputs, months: [202601, 202602], month_labels: ['26.01', '26.02'], processes: [{ value: 'DEMO_A', label: 'DEMO A' }] },
+      execution: { version: 3, caption: 'c', rows: [{ month: 202602, process: 'DEMO_A', delta: -8, note: 'DEMO 비가동' }] },
+    }
+    homeSettingsStore.setState({ open: true, tab: 2, focusCase: null })
+    mount()
+    const box = (await screen.findByText('확보율 보정 저장')).closest('[data-key="home_execution"]') as HTMLElement
+    const grid = box.querySelector('[data-testid="cg-local"]') as HTMLElement
+    expect(grid).not.toBeNull()
+    expect([...grid.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['년월', '공정', '증감 확보율(%)', '비고'])
+    expect([...grid.querySelectorAll('.cg-row:not(.cg-append) [role="gridcell"]')].map((cell) => cell.textContent)).toEqual(['26.02', 'DEMO A', '-8.0', 'DEMO 비가동'])
+    expect(grid.querySelectorAll('.cg-row .cg-marker').length).toBeGreaterThan(0)
+    expect(grid.querySelector('[data-testid="cg-append"]')).not.toBeNull()
+    expect([...grid.querySelectorAll('[data-testid="cg-local-bar"] button')].map((button) => button.getAttribute('aria-label'))).toEqual(['줄 더하기', '칸 보이기 · 숨기기', 'CSV 내려받기', '찾기'])
+    // 끝 줄로 줄을 더하고 년월만 적은 줄 — 필수 칸(공정 · 증감)이 비어 저장에서 빠진다.
+    fireEvent.pointerDown(grid.querySelector('.cg-append-cell') as HTMLElement, { button: 0 })
+    const input = grid.querySelector('textarea') as HTMLTextAreaElement
+    fireEvent.input(input, { target: { value: '26.01' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await act(async () => {
+      for (let k = 0; k < 6; k += 1) await Promise.resolve()
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByText('확보율 보정 저장'))
+      for (let k = 0; k < 10; k += 1) await Promise.resolve()
+    })
+    const sent = calls.find((call) => call.url.includes('/profiles/execution-capacity'))
+    expect(sent?.body).toMatchObject({ rows: [{ month: 202602, process: 'DEMO_A', delta: -8, note: 'DEMO 비가동' }], expected_version: 3 })
+  })
+
+  it('라인 그룹 표는 공정 칸이 잠긴 줄 수 고정 표(줄 표지 · 끝 줄 없음) — 라인 그룹 칸은 선택지 판으로 고른다', async () => {
+    mount()
+    const box = (await screen.findByText('라인 그룹 저장')).closest('[data-key="home_process_group"]') as HTMLElement
+    const grid = box.querySelector('[data-testid="cg-local"]') as HTMLElement
+    expect([...grid.querySelectorAll('[role="columnheader"]')].map((head) => Boolean(head.querySelector('.cg-edit-mark')))).toEqual([false, true])
+    expect(grid.querySelector('.cg-marker')).toBeNull()
+    expect(grid.querySelector('[data-testid="cg-append"]')).toBeNull()
+    const input = grid.querySelector('textarea') as HTMLTextAreaElement
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect([...document.querySelectorAll('[data-testid="cg-pick-menu"] [role="option"]')].map((node) => node.textContent)).toEqual(['FRONT', 'PKG'])
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await act(async () => {
+      for (let k = 0; k < 6; k += 1) await Promise.resolve()
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByText('라인 그룹 저장'))
+      for (let k = 0; k < 10; k += 1) await Promise.resolve()
+    })
+    const sent = calls.find((call) => call.url.includes('/profiles/process-group'))
+    expect(sent?.body).toMatchObject({ rows: [{ process: 'DEMO_A', group: 'PKG' }] })
+  })
+})
