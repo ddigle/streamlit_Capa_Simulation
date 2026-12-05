@@ -71,6 +71,23 @@ function measureWidths(columns: readonly TableColumn[], cells: readonly (readonl
 }
 
 /** 표 칸 글 — 지금 화면 꼴(대수 localized · % 소수 둘째 자리 고정 · 체크 칸은 표지). */
+/** 읽기 표 불 칸 — 지금 glide booleanCell(읽기 전용 st.dataframe) 꼴: 14px 둥근(4) 네모, 켜짐은 채운 상자에 칸 바탕색 체크(glide drawCheckbox 의
+ *  세 점 · 선 1.9 · 둥근 끝), 꺼짐은 같은 색 1px 테. 색은 space_status.css .st-df-bool(두 앱 잰 화소 — 글자색 32%). */
+export function BoolMark(props: { on: boolean }) {
+  return (
+    <svg className="st-df-bool" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label={props.on ? 'true' : 'false'} data-on={props.on || undefined}>
+      {props.on ? (
+        <>
+          <rect width="14" height="14" rx="4" />
+          <polyline points="3.31 7.11 5.79 9.72 10.85 4.31" />
+        </>
+      ) : (
+        <rect x="0.5" y="0.5" width="13" height="13" rx="4" />
+      )}
+    </svg>
+  )
+}
+
 export function cellText(column: TableColumn, value: unknown): string {
   if (value === null || value === undefined) return ''
   if (column.kind === 'percent' && typeof value === 'number') return `${(value * 100).toFixed(2)}%`
@@ -457,7 +474,7 @@ export function FloorTableView(props: {
                     return (
                       <td key={column.name} data-kind={column.kind} {...mark}>
                         {column.kind === 'checkbox' ? (
-                          <Icon name={row[at] ? 'check_box' : 'check_box_outline_blank'} className="st-df-check" />
+                          <BoolMark on={Boolean(row[at])} />
                         ) : (
                           cellText(column, row[at])
                         )}

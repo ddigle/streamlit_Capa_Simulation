@@ -575,8 +575,30 @@
 .st-widgets .st-dataframe tbody tr:hover .st-df-select-box {
   border-color: var(--st-primary-color);
 }
-.st-widgets .st-df-check {
-  color: color-mix(in srgb, var(--st-gray-color) 55%, transparent);
+/* 불 칸(사용) — 지금 glide booleanCell(읽기 전용): 14px 둥근 네모, 켜짐은 글자색 32% 를 칸 바탕에 섞은 채움(두 앱 잰 화소 — 밝게 174 · 어둡게 87)
+   위 칸 바탕색 체크, 꺼짐은 같은 색 1px 테. 자리는 지금 glide drawCheckbox(가운데 맞춤 · 세로 가운데 floor) — 줄 위 가름줄 아래 7px 에 위 끝
+   (두 앱 장면 w12-fx12-1 r4 — 줄 칸 가운데에서 1px 위). */
+.st-widgets .st-df-bool {
+  display: block;
+  position: relative;
+  top: -1px;
+  margin: 0 auto;
+}
+.st-widgets .st-df-bool rect {
+  fill: none;
+  stroke: color-mix(in srgb, var(--st-text-color) 32%, var(--st-background-color));
+  stroke-width: 1;
+}
+.st-widgets .st-df-bool[data-on] rect {
+  fill: color-mix(in srgb, var(--st-text-color) 32%, var(--st-background-color));
+  stroke: none;
+}
+.st-widgets .st-df-bool polyline {
+  fill: none;
+  stroke: var(--st-background-color);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .st-widgets .st-data-editor {
   max-height: none;

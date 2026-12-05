@@ -169,4 +169,19 @@ describe('Space 층 목록 표 도구 막대', () => {
     )
     expect(tool('CSV 내려받기')).toBeNull()
   })
+
+  it('「사용」 불 칸은 glide booleanCell 꼴 — 켜짐은 채운 14px 둥근 네모 + 체크, 꺼짐은 테만(머티리얼 아이콘 글이 아님)', () => {
+    const client = new QueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <FloorTableView table={{ ...TABLE, rows: [['C1', '1F', true, 74, 0.111], ['C2', '1F', false, 0, 0]] }} onOpen={() => undefined} testId="tbl" />
+      </QueryClientProvider>,
+    )
+    const marks = [...document.querySelectorAll('[data-testid=tbl] tbody td[data-kind=checkbox] svg.st-df-bool')]
+    expect(marks.map((mark) => [mark.getAttribute('width'), mark.getAttribute('data-on'), mark.querySelectorAll('polyline').length, mark.getAttribute('aria-label')])).toEqual([
+      ['14', 'true', 1, 'true'],
+      ['14', null, 0, 'false'],
+    ])
+    expect(document.querySelector('[data-testid=tbl] tbody td[data-kind=checkbox]')?.textContent).toBe('')
+  })
 })
