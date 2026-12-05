@@ -29,6 +29,7 @@ import {
 } from './loaderModel.ts'
 import type { LoaderPayload } from './masterTypes.ts'
 import './loader.css'
+import { GridTip } from './GridTip.tsx'
 
 export type LoadKind = 'names' | 'process' | 'conditions' | 'alerts' | 'all'
 export type LoadBody = { kind: LoadKind; ids: string[]; missing: string[]; label: string }
@@ -89,12 +90,12 @@ function Caret() {
   )
 }
 
-/** 잠긴 단추 — 꺼진 단추는 풍선을 못 받아 감싼 칸이 까닭을 든다(설계 규칙 UI-INP-07). */
+/** 잠긴 단추 — 꺼진 단추는 풍선을 못 받아 감싼 칸이 까닭을 든다(설계 규칙 UI-INP-07 — 지금 grid.js tipWrap 의 표 부품 풍선). */
 function Locked(props: { reason: string; children: ReactNode }) {
   return (
-    <span className="eql-tip" title={props.reason || undefined}>
+    <GridTip reason={props.reason} className="eql-tip">
       {props.children}
-    </span>
+    </GridTip>
   )
 }
 

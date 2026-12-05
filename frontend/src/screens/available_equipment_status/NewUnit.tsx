@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { send } from './api.ts'
 import { DATE_PLACEHOLDER, MT, SCOPE_LABELS, type MasterColumn, type NewDraft, type NewUnitPayload } from './masterTypes.ts'
 import './card.css'
+import { GridTip } from './GridTip.tsx'
 
 type Tier = 'required' | 'calc' | 'map'
 
@@ -228,7 +229,7 @@ export function NewUnit(props: {
             >
               {MT.reset}
             </button>
-            <span className="eqm-tipwrap" title={addTip || undefined} data-testid="equipment_new_unit_add_tip">
+            <GridTip reason={addTip} locked={!canAdd} testId="equipment_new_unit_add_tip">
               <button
                 type="button"
                 className="capa-button capa-button-primary"
@@ -248,7 +249,7 @@ export function NewUnit(props: {
               >
                 {MT.add}
               </button>
-            </span>
+            </GridTip>
           </div>
         </>
       )}

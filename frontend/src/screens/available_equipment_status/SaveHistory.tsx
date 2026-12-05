@@ -90,7 +90,7 @@ export function SaveHistory(props: { draftId: string }) {
   if (data.empty) {
     return (
       <div className="eqm-side" data-testid="equipment_history">
-        <p className="eqm-caption-help" title={data.empty.help}>
+        <p className="eqm-caption-help">
           <Caption>{data.empty.text}</Caption>
           <Help text={data.empty.help} />
         </p>
@@ -104,7 +104,7 @@ export function SaveHistory(props: { draftId: string }) {
   return (
     <div className="eqm-side" data-testid="equipment_history">
       {data.caption ? (
-        <p className="eqm-caption-help" title={data.captionHelp}>
+        <p className="eqm-caption-help">
           <Caption>{data.caption}</Caption>
           <Help text={data.captionHelp} />
         </p>

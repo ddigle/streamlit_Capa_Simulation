@@ -12,6 +12,7 @@ import { SidebarCard } from '../../shell/slots.tsx'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Help } from '../../ui/stlike/stlike.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { block, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
 import { HeadingValue, MultiSelect, Segmented, Select, headingParts } from './controls.tsx'
@@ -134,9 +135,8 @@ export function SummaryMain(props: {
             testId="equipment_explorer_expression"
           />
         ) : null}
-        <button type="button" className="eq-help" title={help} aria-label={help}>
-          <Icon name="help" />
-        </button>
+        {/* 줄 끝 풍선 — 지금 st.caption("", help=MAIN_ROW_HELP, width="content") 의 ⓘ(공용 풍선 · 마크다운). */}
+        <Help text={help} />
       </div>
       {filters.length ? (
         <p className="capa-caption eq-filters">

@@ -30,6 +30,9 @@
   justify-content: flex-start;
 }
 .eq-data-caption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin: 0.25rem 0 0;
 }
 

@@ -22,6 +22,7 @@ import { appStore } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { keepGridView, takeGridView, type GridView } from './gridCarry.ts'
 import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
+import { GridTip } from './GridTip.tsx'
 
 // 줄 높이 34px · 머리 42px — 지금 grid.js ROW_H 34 · ensureVisible headH 42(cells.css .emg-row 34px · .emg-head 42px, 아래 선 포함).
 // 표 상자 높이 끝은 지금 .emg-box max-height min(70vh, 640px)(master.css) — 그 안에 많아야 VIEW_ROWS 줄이 보인다.
@@ -698,7 +699,7 @@ function BulkSet(props: {
           onChange={(event) => setValue(event.currentTarget.value)}
         />
       )}
-      <span className="eqm-tipwrap" title={why || undefined}>
+      <GridTip reason={why}>
         <button
           type="button"
           className="capa-button capa-button-small capa-button-primary"
@@ -712,7 +713,7 @@ function BulkSet(props: {
         >
           넣기 ({count.toLocaleString()}칸)
         </button>
-      </span>
+      </GridTip>
     </section>
   )
 }
@@ -740,7 +741,7 @@ function BulkShift(props: {
         <span>반입·Qual 일정</span>
         <input className="eqm-input eqm-days" aria-label="밀 날 수" value={days} onChange={(event) => setDays(event.currentTarget.value)} />
         <span>일</span>
-        <span className="eqm-tipwrap" title={why || undefined}>
+        <GridTip reason={why}>
           <button
             type="button"
             className="capa-button capa-button-small capa-button-primary"
@@ -755,7 +756,7 @@ function BulkShift(props: {
           >
             밀기 ({count.toLocaleString()}칸)
           </button>
-        </span>
+        </GridTip>
       </span>
     </section>
   )

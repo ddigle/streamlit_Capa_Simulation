@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { alertsStore } from '../../state/alerts.ts'
-import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
+import { Help, Popover, StButton } from '../../ui/stlike/stlike.tsx'
 import { isDraftMoved, SCREEN } from './api.ts'
 import { readFiles, saveBase64, templateHref, type FilesPayload } from './tables.ts'
 import { TITLE } from './text.ts'
@@ -66,8 +66,10 @@ function MenuBody(props: { draftId: string | null; close: () => void; onImport: 
         </a>
       ))}
       {menu && current.length ? (
-        <p className="stl-caption eq-data-caption" title={menu.captionHelp}>
-          {menu.caption}
+        // 값 한 줄 · 하는 법은 ⓘ 풍선 — 지금 st.caption(help=) 의 공용 풍선(title 아님).
+        <p className="stl-caption eq-data-caption">
+          <span>{menu.caption}</span>
+          <Help text={menu.captionHelp} />
         </p>
       ) : null}
       {current.map((item) => (
