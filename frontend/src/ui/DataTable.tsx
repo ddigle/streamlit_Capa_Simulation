@@ -11,11 +11,12 @@ import { ApiError, getJson } from '../api/client.ts'
 import type { Cell, TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
+import { FindBox } from './FindBox.tsx'
 import { Icon } from './Icon.tsx'
 import { Markdown } from './Markdown.tsx'
 import { usePopoverDismiss } from './modal.ts'
 import { TipBubble, useTip } from './Tip.tsx'
-import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, indexCells, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
+import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, indexCells, nextSort, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
 const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — static_capa 표 높이 시험)
@@ -65,8 +66,6 @@ function measureIndexWidth(cells: readonly Cell[], element: HTMLTableElement | n
   return glideAutoPx(0, glideSampleRows(cells).map((cell) => context.measureText(cell.text).width))
 }
 const SEARCH_LABEL = '찾기'
-const PREV_LABEL = '앞 찾은 칸'
-const NEXT_LABEL = '다음 찾은 칸'
 const CSV_LABEL = 'CSV 내려받기'
 const FULL_LABEL = '전체 화면'
 const FULL_EXIT_LABEL = '전체 화면 닫기'
@@ -516,50 +515,6 @@ export function DataTable(props: {
       style={props.rowPx ? ({ '--capa-table-row': `${props.rowPx}px` } as CSSProperties) : undefined}
     >
       <div className="capa-table-tools" data-open={searching || full || picking || undefined}>
-        {searching ? (
-          <input
-            className="capa-table-search"
-            type="search"
-            aria-label={SEARCH_LABEL}
-            placeholder={SEARCH_LABEL}
-            value={query}
-            // 찾기 칸은 열자마자 글을 받는다(지금 표 도구 막대 찾기와 같다).
-            // oxlint-disable-next-line jsx-a11y/no-autofocus
-            autoFocus
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setHit(-1)
-            }}
-            onBlur={() => {
-              if (!query) setSearching(false)
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                // 찾기만 지운다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다.
-                event.preventDefault()
-                setQuery('')
-                setSearching(false)
-              } else if (event.key === 'Enter') {
-                event.preventDefault()
-                go(event.shiftKey ? -1 : 1)
-              }
-            }}
-          />
-        ) : null}
-        {searching && query.trim() ? (
-          <>
-            <output className="capa-table-results" data-key={`${screen}_${name}_results`}>
-              {resultLabel(hits.length)}
-            </output>
-            {/* 위아래 단추에는 풍선이 없다(지금 찾기 상자의 Previous · Next Result 도 없음 — 두 앱 잰 값). */}
-            <button type="button" className="capa-tool" aria-label={PREV_LABEL} disabled={!hits.length} onClick={() => go(-1)}>
-              <Icon name="arrow_upward" />
-            </button>
-            <button type="button" className="capa-tool" aria-label={NEXT_LABEL} disabled={!hits.length} onClick={() => go(1)}>
-              <Icon name="arrow_downward" />
-            </button>
-          </>
-        ) : null}
         {/* 지금 st.dataframe 막대 차례 — 칸 보이기 · 숨기기 · 내려받기 · 찾기 · 전체 화면. 빈 표는 전체 화면만. */}
         {!empty && table.columns.length ? (
           <span className="capa-table-pick" ref={pickBox}>
@@ -617,7 +572,15 @@ export function DataTable(props: {
           />
         ) : null}
         {empty ? null : (
-          <ToolButton label={SEARCH_LABEL} icon="search" onClick={() => setSearching(true)} />
+          <ToolButton
+            label={SEARCH_LABEL}
+            icon="search"
+            onClick={() => {
+              // 지금 glide 찾기 단추는 상자를 여닫는다(닫으면 찾은 글도 걷힘).
+              if (searching) setQuery('')
+              setSearching(!searching)
+            }}
+          />
         )}
         {fullscreenOn ? (
           <ToolButton
@@ -628,6 +591,34 @@ export function DataTable(props: {
           />
         ) : null}
       </div>
+      {searching ? (
+        <FindBox
+          query={query}
+          count={query.trim() ? hits.length : null}
+          dataKey={`${screen}_${name}_find`}
+          onQuery={(text) => {
+            setQuery(text)
+            setHit(-1)
+          }}
+          onStep={go}
+          onClose={() => {
+            setQuery('')
+            setSearching(false)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              // 찾기만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다.
+              event.preventDefault()
+              event.stopPropagation()
+              setQuery('')
+              setSearching(false)
+            } else if (event.key === 'Enter') {
+              event.preventDefault()
+              go(event.shiftKey ? -1 : 1)
+            }
+          }}
+        />
+      ) : null}
       <div
         className="capa-table-scroll"
         ref={scroller}

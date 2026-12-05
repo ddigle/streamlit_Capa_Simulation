@@ -324,10 +324,17 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-tool .capa-icon {
   font-size: 0.9rem;
 }
+/* 올림 칠 — 지금 stElementToolbar 단추 잰 값: 바탕 밝게 rgba(150, 176, 202, 0.15) · 어둡게 rgba(172, 172, 185, 0.15)(토큰 없음 — 낱값
+   그대로) · 글색은 그대로(밝게 글자색 60% · 어둡게 글자색). */
+:root {
+  --capa-table-tool-hover: rgba(150, 176, 202, 0.15);
+}
+:root[data-theme='dark'] {
+  --capa-table-tool-hover: rgba(172, 172, 185, 0.15);
+}
 .capa-tool:hover,
 .capa-tool:focus-visible {
-  background: var(--capa-nav-control-tint);
-  color: var(--capa-accent);
+  background: var(--capa-table-tool-hover);
   outline: none;
 }
 /* 칸 보이기 · 숨기기 판(지금 stDataFrameColumnVisibilityMenu — 막대 단추 밑 떠 있는 판: 「모두 고르기」 · 가름줄 · 칸마다 체크).
@@ -432,12 +439,75 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-tip.capa-table-head-tip .capa-markdown {
   line-height: 1rem;
 }
-/* 찾은 칸 — 줄을 거르지 않고 밝힌다(지금 표 도구 막대 찾기). 지금 칸은 더 짙게. */
+/* 찾은 칸 — 줄을 거르지 않고 밝힌다. 지금 glide 찾기 칠은 강조색 10%(잰 화소 223, 234, 235 — 앱 바탕 위), 지금 칸은 칠이 같고 둘레 1px
+   강조색(glide 고른 칸 선). */
 .capa-table td[data-match] {
-  background: color-mix(in srgb, var(--capa-status-warning) 18%, transparent);
+  background: color-mix(in srgb, var(--capa-accent) 10%, transparent);
 }
 .capa-table td[data-current] {
-  background: color-mix(in srgb, var(--capa-status-warning) 38%, transparent);
+  box-shadow: inset 0 0 0 1px var(--capa-accent);
+}
+/* 찾기 상자(FindBox — 지금 glide gdg-search-bar 잰 값, 머리말 FindBox.tsx). 표 그릇 왼쪽 위 기준 위 · 오른쪽 8px. */
+.capa-find {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 9;
+  box-sizing: border-box;
+  width: 80%;
+  min-width: 6rem;
+  max-width: 19rem;
+  padding: 7px 8px;
+  border: 1px solid var(--capa-pick-border);
+  border-radius: var(--st-base-radius);
+  background: var(--st-background-color);
+  color: var(--st-text-color);
+  box-shadow: var(--capa-pick-shadow);
+  font-family: var(--st-font);
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
+}
+.capa-find-inner {
+  display: flex;
+}
+.capa-find-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 1px 2px;
+  border: 0;
+  background: var(--st-background-color);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.capa-find-button {
+  flex: 0 1 1.5rem;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--st-text-color) 80%, transparent);
+  cursor: pointer;
+}
+.capa-find-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.capa-find-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.capa-find-status {
+  padding-top: 0.25rem;
+  font-size: var(--st-font-sizes-two-sm, 0.75rem);
 }
 .capa-table-results {
   padding: 0 6px;

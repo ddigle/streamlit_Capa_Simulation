@@ -1948,7 +1948,7 @@ export function EditGrid(props: EditGridProps) {
           : null
       }
       query={query}
-      findCount={findCount}
+      findCount={needle ? found.length : null}
       findInput={findInput}
       onQuery={onQuery}
       onFindKey={(event) => {
@@ -1965,7 +1965,11 @@ export function EditGrid(props: EditGridProps) {
         }
       }}
       onFindStep={(dir) => findStep(dir)}
-      onFindClose={() => setSearching(false)}
+      onFindClose={() => {
+        clearFind()
+        setSearching(false)
+        focusInput()
+      }}
       searching={searching}
       onSearch={() => (searching ? (clearFind(), setSearching(false)) : setSearching(true))}
       full={full}

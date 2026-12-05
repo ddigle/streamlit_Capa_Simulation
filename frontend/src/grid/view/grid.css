@@ -346,7 +346,8 @@
   color: var(--capa-text);
   font-family: var(--capa-font-family);
   font-size: var(--cg-tb-font, 13px);
-  line-height: 1;
+  /* 지금 eg_core `.eg button { font: inherit }` 가 줄 높이를 표 바탕 1.45 로 물려준다(잰 「적용 전 (0)」 17.76px = 12.25 × 1.45). */
+  line-height: 1.45;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -701,6 +702,15 @@
 
 .cg-root.is-editor-look .cg-cell.is-dirty::before {
   content: none;
+}
+
+/* 찾은 칸 — 지금 glide 찾기 칠은 강조색 10%(잰 화소 223, 234, 235), 지금 찾은 칸은 고른 칸 선(강조색 1px)이라 경고색 둘레가 없다. */
+.cg-root.is-editor-look .cg-cell.is-match:not(.is-sel) {
+  background-color: color-mix(in srgb, var(--capa-accent) 10%, var(--capa-surface-page));
+}
+
+.cg-root.is-editor-look .cg-cell.is-match-now {
+  box-shadow: inset 1px 1px 0 var(--capa-accent);
 }
 
 /* 색인 칸(칸 판 「(index)」 켬) — 지금 glide 색인 칸: 머리 빈칸, 줄 번호는 흐린 글(글자색 60%) · 오른쪽 맞춤. */

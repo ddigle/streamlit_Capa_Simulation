@@ -4,6 +4,7 @@
 // DataTable 과 같은 막대 꼴 `.capa-table-tools`). 단추 이름은 지금 Streamlit 풍선(공용 풍선 — title 아님)으로 보인다.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { PickRow, usePickMenu } from '../../ui/DataTable.tsx'
+import { FindBox } from '../../ui/FindBox.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
@@ -17,8 +18,6 @@ export const LOCAL_TEXT = {
   search: '찾기',
   full: '전체 화면',
   fullExit: '전체 화면 닫기',
-  prev: '앞 찾은 칸',
-  next: '다음 찾은 칸',
   toolbar: '표 도구',
 } as const
 
@@ -84,7 +83,8 @@ export interface LocalBarProps {
   onIndex?: (on: boolean) => void
   onCsv: (() => void) | null
   query: string
-  findCount: string
+  /** 맞은 칸 수 — 찾을 글이 없으면 null(찾기 상자 안내 글). */
+  findCount: number | null
   findInput: RefObject<HTMLInputElement | null>
   onQuery: (text: string) => void
   onFindKey: (event: ReactKeyboardEvent<HTMLInputElement>) => void
@@ -139,33 +139,9 @@ export function LocalBar(props: LocalBarProps) {
     )
   }
   return (
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+    <>
+    {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
     <div className="capa-table-tools cg-local-bar" role="toolbar" aria-label={LOCAL_TEXT.toolbar} data-open={open || undefined} data-testid="cg-local-bar">
-      {searching ? (
-        <input
-          ref={findInput}
-          className="capa-table-search"
-          type="search"
-          aria-label={LOCAL_TEXT.search}
-          placeholder={LOCAL_TEXT.search}
-          value={query}
-          // 찾기 칸은 열자마자 글을 받는다(지금 표 도구 막대 찾기와 같다).
-          // oxlint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus
-          onChange={(event) => onQuery(event.target.value)}
-          onBlur={() => {
-            if (!query) onFindClose()
-          }}
-          onKeyDown={onFindKey}
-        />
-      ) : null}
-      {searching && query.trim() ? (
-        <>
-          <output className="capa-table-results">{findCount}</output>
-          <BarButton label={LOCAL_TEXT.prev} icon="arrow_upward" onClick={() => onFindStep(-1)} />
-          <BarButton label={LOCAL_TEXT.next} icon="arrow_downward" onClick={() => onFindStep(1)} />
-        </>
-      ) : null}
       {first}
       {props.columns.length ? (
         <span className="capa-table-pick" ref={pickBox}>
@@ -219,6 +195,20 @@ export function LocalBar(props: LocalBarProps) {
         />
       ) : null}
     </div>
+    {/* 찾기 상자 — 지금 glide 찾기처럼 표 오른쪽 위에 뜬다(막대 밖 · 읽기 표와 같은 FindBox). */}
+    {searching ? (
+      <FindBox
+        query={query}
+        count={findCount}
+        inputRef={findInput}
+        dataKey={`${props.name}_find`}
+        onQuery={onQuery}
+        onStep={onFindStep}
+        onClose={onFindClose}
+        onKeyDown={onFindKey}
+      />
+    ) : null}
+    </>
   )
 }
 

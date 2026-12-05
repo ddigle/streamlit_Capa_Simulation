@@ -357,7 +357,7 @@ describe('읽기 표 풍선(지금 막대 단추 · glide 머리 풍선)', () =>
     fireEvent.pointerLeave(csv, { pointerType: 'mouse' })
     wait(400)
     fireEvent.click(view.getByLabelText('찾기'))
-    fireEvent.change(view.container.querySelector('input.capa-table-search') as HTMLElement, { target: { value: '가' } })
+    fireEvent.change(view.container.querySelector('input.capa-find-input') as HTMLElement, { target: { value: '가' } })
     const next = view.getByLabelText('다음 찾은 칸')
     fireEvent.pointerEnter(next, { pointerType: 'mouse' })
     wait(2000)
