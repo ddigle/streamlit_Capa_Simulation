@@ -465,12 +465,14 @@ def draft_warnings(context: SpaceContext, draft: Any) -> tuple[Any, tuple[str, .
 
 
 def state_notes(context: SpaceContext, draft: Any = None) -> list[dict[str, Any]]:
-    """지금 화면 머리가 회차마다 내는 상태 알림 — 옛 배포 흔적(`SB-19`) · 배치 알림 셋(`EQ-13` ·
-    `EQ-14` · `EQ-15`) · 일정 없는 호기(`EQ-04`) · 저장된 캔버스 밖 호기(`EQ-18`) · 저장 안 한
-    배치의 겹침(`EQ-17`). 같은 함수를 부르고 표지만 받아 모은다(`alert_capture`). 호기 없는 화면도
-    모두 부르되 배치 알림 · 일정 없는 호기 · 캔버스 밖은 빈 재료다(지금 `using_sample_equipment`
-    갈래 — 표지 자리 수는 같고 옛 배포 흔적은 그대로 선다)."""
+    """지금 화면 머리가 회차마다 내는 상태 알림 — 옛 배포 흔적(`SB-19`) · 일정 없이 엶(`SB-20` —
+    지금 화면은 사이드바 설비 시나리오 줄 `render_equipment_scenario_row` 가 낸다) · 배치 알림
+    셋(`EQ-13` · `EQ-14` · `EQ-15`) · 일정 없는 호기(`EQ-04`) · 저장된 캔버스 밖 호기(`EQ-18`) ·
+    저장 안 한 배치의 겹침(`EQ-17`). 같은 함수를 부르고 표지만 받아 모은다(`alert_capture`). 호기
+    없는 화면도 모두 부르되 배치 알림 · 일정 없는 호기 · 캔버스 밖은 빈 재료다(지금
+    `using_sample_equipment` 갈래 — 표지 자리 수는 같고 옛 배포 흔적은 그대로 선다)."""
     from capa_simulation.api import alert_capture
+    from capa_simulation.components.equipment_scenario_management import report_session_notices
     from capa_simulation.components.equipment_scenario_status import (
         render_legacy_trace_warning,
         report_unscheduled_units,
@@ -500,6 +502,9 @@ def state_notes(context: SpaceContext, draft: Any = None) -> list[dict[str, Any]
     warnings, doubled = draft_warnings(context, draft)
     with alert_capture.captured(TITLE, SCREEN) as bucket:
         render_legacy_trace_warning(session)
+        # 일정 없이 연 세션(`unmerged`)의 상태 알림 — 새 서버 세션은 쌍을 옮긴 알림(`SB-14`)을 싣지
+        # 않아(notice 는 일정 없이 엶에만) 이 줄은 `SB-20` 하나다.
+        report_session_notices(session)
         report_layout_notices(session, notices)
         report_unscheduled_units(session, [] if empty else sorted(snapshot.unscheduled_units))
         report_canvas_outside(session, outside, context.floor_canvases)

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from alert_marks import active_state
 from space_editor_js import install_fake_editor
 from streamlit.testing.v1 import AppTest
 from test_equipment_pages import PROJECT_ROOT, _page_script
@@ -151,8 +152,9 @@ def test_an_unmergeable_legacy_trace_opens_space_without_schedules_like_the_page
     tmp_path: Path, editor_calls: list[dict[str, Any]]
 ) -> None:
     """일정 없이 엶 — 지금 화면은 「준비하지 못했습니다」 로 멈추지 않고 공통만 읽어 층을 연다(배치
-    편집 · 공식과 견주기 잠금, 창 없음). 새 서버도 멈추지 않고 화면 묶음 · 층 보기 · 편집기 창구가
-    같은 잠금 글을 준다(전 — 합치기 예외로 창구가 섰다)."""
+    편집 · 공식과 견주기 잠금, 창 없음) · 상태 알림 `SB-20`(사이드바 설비 시나리오 줄). 새 서버도
+    멈추지 않고 화면 묶음 · 층 보기 · 편집기 창구가 같은 잠금 글 · 같은 `SB-20` 을 준다(전 — 합치기
+    예외로 창구가 섰다)."""
     page_db = _unmerged(tmp_path / "page")
     app = AppTest.from_string(_page_script(PAGE, page_db), default_timeout=60)
     app.session_state["space_status_selected_building"] = "C1"
@@ -168,10 +170,17 @@ def test_an_unmergeable_legacy_trace_opens_space_without_schedules_like_the_page
     assert "일정 없이 연 상태라 배치 편집을 잠갔습니다" in str(edit.help)
     assert all(call.get("mode") != "edit" for call in editor_calls)
 
+    page_unmerged = active_state(app, "SB-20")
+    assert page_unmerged is not None
+
     api_db = _unmerged(tmp_path / "api")
     _forget_caches()
     api = Api(api_db, None)
-    assert api.get("/views/space-status")
+    bundle = api.get("/views/space-status")
+    (mine,) = [note for note in bundle["screen"]["alerts"] if note["code"] == "SB-20"]
+    assert mine["active"] is True
+    for name in ("short", "full", "scope", "tab"):
+        assert mine.get(name) == page_unmerged.get(name), name
     view = api.get(f"/space/floors/{FLOOR}/view")
     editor = api.get(f"/space/floors/{FLOOR}/editor")
 
