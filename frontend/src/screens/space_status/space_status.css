@@ -476,6 +476,15 @@
   font-size: var(--st-font-sizes-sm);
   font-variant-numeric: tabular-nums;
 }
+/* 층 목록 읽기 표 — 칸 폭은 FloorTable 이 glide 자동 폭으로 잰 colgroup(남는 폭은 칸마다 같게), 좁은 창은 표 안에서 가로로 민다(지금
+   glide — 390 창 표 안 415 ↔ 상자 353, 두 앱 잼 w12-space geo-before-nd). 넘친 글은 glide 처럼 칸 끝에서 자른다. */
+.st-widgets .st-dataframe:not(.st-data-editor) table {
+  table-layout: fixed;
+}
+.st-widgets .st-dataframe:not(.st-data-editor) td {
+  overflow: hidden;
+  text-overflow: clip;
+}
 .st-widgets .st-dataframe th,
 .st-widgets .st-dataframe td {
   height: 31px;
@@ -493,6 +502,37 @@
   background: var(--st-dataframe-header-background-color, var(--st-secondary-background-color));
   color: var(--st-gray-color);
   font-weight: 400;
+}
+/* 읽기 표 머리 — 지금 glide 머리 32px(칸 선 포함 — 공용 읽기 표와 같은 잰 값, 비활성 층 펼친 상자 204.4 ↔ 201 의 몫), 머리 글은 수 칸도
+   왼쪽(지금 glide). 머리 누름은 정렬 단추(공용 읽기 표 .capa-th 꼴 — 오름 · 내림 화살표). */
+.st-widgets .st-dataframe:not(.st-data-editor) th {
+  height: 32px;
+  text-align: left;
+}
+.st-widgets .st-dataframe th[data-sortable] {
+  padding: 0;
+}
+.st-widgets .st-df-th {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 7px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.st-widgets .st-df-th .capa-icon {
+  font-size: 14px;
+}
+/* 색인 칸(칸 판 「(index)」 를 켠 표) — 지금 glide 색인 칸 글은 글자색 반(공용 읽기 표와 같음). */
+.st-widgets .st-dataframe td[data-index] {
+  color: color-mix(in srgb, var(--st-text-color) 50%, transparent);
 }
 .st-widgets .st-dataframe th:last-child,
 .st-widgets .st-dataframe td:last-child {
@@ -604,12 +644,18 @@
   flex-wrap: nowrap;
   margin-bottom: 7px;
 }
+/* 층 목록 칸 사이는 지금 Streamlit 블록 간격(1rem) — 머리 줄 아래 표 앞 띄움(toolbar_clearance 24px)과 함께 머리 → 표 38(두 앱 잼
+   w12-space geo-before: 지금 38 ↔ 새 31). */
 .capa-space-floor-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 14px;
   margin-top: 28px;
   min-width: 0;
+}
+/* 지금 st.dataframe 칸은 표 아래 7.4px 를 더 차지한다(표 → 다음 칸 21.4 · 펼침 안 표 → 펼침 끝 22.4 — 두 앱 잼 w12-space geo-before). */
+.capa-space-floor-list .capa-table-dialog:not([open]) .capa-space-tablebox {
+  margin-bottom: 7.4px;
 }
 .capa-space-floor-head {
   margin-bottom: 24px;

@@ -68,8 +68,9 @@ describe('Space 층 목록 표 도구 막대', () => {
     setup()
     fireEvent.click(tool('칸 보이기 · 숨기기'))
     const rows = [...document.querySelectorAll('.capa-table-pick-menu label')].map((label) => label.textContent)
-    expect(rows).toEqual(['모두 고르기', '동', '층', '사용', '배치대수', '점유율'])
-    const share = [...document.querySelectorAll<HTMLInputElement>('.capa-table-pick-menu input')][5] as HTMLInputElement
+    // 지금 칸 판 차례 — Select all · (index) · 칸들(두 앱 잼 w12-space geo-before).
+    expect(rows).toEqual(['모두 고르기', '(index)', '동', '층', '사용', '배치대수', '점유율'])
+    const share = [...document.querySelectorAll<HTMLInputElement>('.capa-table-pick-menu input')][6] as HTMLInputElement
     fireEvent.click(share)
     const heads = [...document.querySelectorAll('[data-testid=tbl] thead th')].map((cell) => cell.textContent)
     expect(heads).toEqual(['', '동', '층', '사용', '배치대수'])
@@ -89,8 +90,55 @@ describe('Space 층 목록 표 도구 막대', () => {
     // 판 꼴(.capa-table-pick-menu)은 창에 고정(position fixed)이라 자리를 받지 않으면 창 왼쪽 위에 선다 — 공용 자리 셈이 top · left 를 준다.
     expect(menu.style.top).not.toBe('')
     expect(menu.style.left).not.toBe('')
-    expect(menu.querySelectorAll('.capa-table-pick-list .capa-table-pick-input')).toHaveLength(6)
+    // 모두 고르기 · (index) · 칸 다섯 — 색인 칸은 처음 꺼져 있어 「모두 고르기」 는 반(가로줄 — 칠한 상자)이다(지금 Select all 과 같은 꼴).
+    expect(menu.querySelectorAll('.capa-table-pick-list .capa-table-pick-input')).toHaveLength(7)
     expect(menu.querySelectorAll('.capa-table-pick-box[data-on]')).toHaveLength(6)
+    expect(menu.querySelectorAll('.capa-table-pick-box[data-on] line')).toHaveLength(1)
+  })
+
+  it('칸 판 「(index)」 를 켜면 앞에 색인 칸(머리 빈칸 · 0 부터)이 서고 CSV 요청에 index 가 실린다 — 「모두 고르기」 도 색인을 함께 켠다', async () => {
+    setup()
+    fireEvent.click(tool('칸 보이기 · 숨기기'))
+    const inputs = () => [...document.querySelectorAll<HTMLInputElement>('.capa-table-pick-menu input')]
+    fireEvent.click(inputs()[1] as HTMLInputElement)
+    const heads = [...document.querySelectorAll('[data-testid=tbl] thead th')].map((cell) => cell.getAttribute('aria-label') ?? cell.textContent)
+    expect(heads).toEqual(['', '(index)', '동', '층', '사용', '배치대수', '점유율'])
+    const first = [...document.querySelectorAll('[data-testid=tbl] tbody tr')].map((row) => row.querySelectorAll('td')[1]?.textContent)
+    expect(first).toEqual(['0', '1', '2'])
+    expect(document.querySelector('.capa-table-pick-menu .capa-table-pick-box[data-on]')).not.toBeNull()
+    fireEvent.click(tool('CSV 내려받기'))
+    await waitFor(() => expect(asked.some((url) => url.includes('/tables/csv?'))).toBe(true))
+    expect(new URL(asked.find((line) => line.includes('/tables/csv?')) ?? '', 'http://x').searchParams.get('index')).toBe('1')
+  })
+
+  it('머리를 누르면 공용 읽기 표처럼 오름 → 내림 → 처음 차례로 정렬하고, 정렬한 줄을 눌러도 그 줄의 층을 연다', () => {
+    const { onOpen } = setup()
+    const head = () => document.querySelector('[data-testid=tbl] thead th[aria-label], [data-testid=tbl] thead th:nth-child(5)') as HTMLElement
+    const column = () => [...document.querySelectorAll('[data-testid=tbl] tbody tr')].map((row) => row.querySelectorAll('td')[4]?.textContent)
+    const button = () => head().querySelector('button') as HTMLButtonElement
+    expect(head().textContent).toBe('배치대수')
+    fireEvent.click(button())
+    expect(column()).toEqual(['0', '74', '104'])
+    expect(head().getAttribute('aria-sort')).toBe('ascending')
+    fireEvent.click(button())
+    expect(column()).toEqual(['104', '74', '0'])
+    expect(head().getAttribute('aria-sort')).toBe('descending')
+    fireEvent.click(document.querySelectorAll('[data-testid=tbl] tbody tr')[0] as HTMLElement)
+    expect(onOpen).toHaveBeenCalledWith('C2-2F')
+    fireEvent.click(button())
+    expect(column()).toEqual(['74', '0', '104'])
+    expect(head().getAttribute('aria-sort')).toBe('none')
+  })
+
+  it('칸 폭은 colgroup(선택 칸 + 칸마다 자동 폭에 남는 폭을 같게) — 표 최소 폭은 그 합이라 좁은 창은 표 안에서 민다', () => {
+    setup()
+    const cols = [...document.querySelectorAll('[data-testid=tbl] colgroup col')] as HTMLElement[]
+    expect(cols).toHaveLength(6)
+    const table = document.querySelector('[data-testid=tbl] table') as HTMLElement
+    // 시험 판은 캔버스를 쓸 수 없어 칸마다 최소 자동 폭(44px, 체크 칸 50) — 선택 칸 33 + 44 × 4 + 50.
+    expect(table.style.minWidth).toBe('259px')
+    const total = cols.reduce((sum, col) => sum + parseFloat(col.style.width), 0)
+    expect(Math.round(total)).toBe(100)
   })
 
   it('찾기 — 줄을 거르지 않고 맞는 칸을 밝히며 건수를 「n results」 로 말한다(지금 막대 찾기 「C2」 → 6 results 꼴)', () => {
