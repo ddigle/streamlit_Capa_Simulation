@@ -804,6 +804,11 @@ a.capa-button {
 .capa-toolbar > .capa-button:not(.capa-theme-button) {
   background: transparent;
 }
+/* 마우스 올림 — 지금 .tb 에는 올림 규칙이 없어 테두리 · 글자색이 그대로다(두 앱 잼 outerprobe tb_hover — 지금 그대로 ↔ 새 강조색). */
+.capa-toolbar > .capa-button:not(.capa-theme-button):hover {
+  border-color: var(--capa-border);
+  color: var(--capa-text);
+}
 .capa-alarm-button {
   position: relative;
 }
