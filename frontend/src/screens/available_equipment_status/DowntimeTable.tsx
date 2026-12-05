@@ -324,7 +324,7 @@ export function DowntimeTable(props: {
 
   return (
     <div className="eq-dt" data-testid="equipment_small_downtime" data-key="equipment_small_downtime_editor_v1">
-      <div className="eq-dt-actions" data-key="equipment_small_downtime_action_row_v1">
+      <div className="eq-dt-actions eqm-small-actions" data-key="equipment_small_downtime_action_row_v1">
         {!readOnly ? (
           <>
             <StButton kind="primary" icon="check" help={texts.applyHelp} busy={busy} onClick={() => void apply()} name="equipment_downtime_apply_v1">

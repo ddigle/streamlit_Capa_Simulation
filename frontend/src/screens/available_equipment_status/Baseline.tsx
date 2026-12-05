@@ -229,7 +229,7 @@ export function Baseline(props: {
           </button>
         </div>
       ) : null}
-      <div className="eqm-action-row" data-key="equipment_small_baseline_action_row_v1">
+      <div className="eqm-action-row eqm-small-actions" data-key="equipment_small_baseline_action_row_v1">
         {!readOnly ? (
           <>
             {/* 단추 풍선은 지금 st.button(help=) 의 Streamlit 풍선 — 공용 풍선(title 아님). */}

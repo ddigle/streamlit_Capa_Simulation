@@ -278,7 +278,7 @@ export function HeadingRow(props: {
           </span>
         ) : null}
       </div>
-      {props.tools ? <div className="adm-heading-tools">{props.tools}</div> : null}
+      {props.tools ? <div className="adm-heading-tools adm-heading-tools-end">{props.tools}</div> : null}
     </div>
   )
 }

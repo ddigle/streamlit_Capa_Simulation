@@ -926,6 +926,14 @@
   align-items: center;
   gap: 0.45rem;
 }
+/* 작은 편집표 위 작업 줄 — 지금 st.container(horizontal, gap="small" = 1rem)이고 오른쪽 끝은 표 도구 막대 자리
+   (table_toolbar.toolbar_room_css — TABLE_TOOLBAR_ROOM 120px)로 비운다. 다 들지 못하는 단추는 막대 자리로 들어가지 않고 다음 줄로
+   내려간다(390 창: 「편집본에 적용」 / 「모두 선택 · 선택」 / 「표 보기」 세 줄 — 두 앱 잰 값). */
+.eqm-action-row.eqm-small-actions,
+.eq-dt-actions.eqm-small-actions {
+  gap: 1rem;
+  padding-right: 120px;
+}
 .eqm-menu {
   display: grid;
   gap: 0.4rem;

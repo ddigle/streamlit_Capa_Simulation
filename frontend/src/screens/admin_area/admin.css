@@ -581,6 +581,13 @@
     flex-wrap: wrap;
     margin-left: 0;
   }
+  /* 머리 줄 단추 묶음(지금 st.container(horizontal, horizontal_alignment="right", gap="small" = 1rem)) — 좁은 창에서 제목 아래 한 줄을
+     다 쓰고 오른쪽 맞춤으로 줄을 바꾼다(390 창 Proc Rename: 「보유 공정 · CSV 다운로드」 / 「Excel 붙여넣기」 — 두 앱 잰 값). */
+  .adm-heading-tools-end {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    gap: 1rem;
+  }
   .adm-tabs {
     gap: 4px 14px;
   }
