@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
-const src = here.slice(0, here.lastIndexOf('/styles/'))
+const src = here.slice(0, here.lastIndexOf('/ui/'))
 const read = (path: string) => fs.readFileSync(`${src}/${path}`, 'utf8')
 
 function rule(css: string, selector: string): Record<string, string> {
