@@ -23,7 +23,9 @@
 `--st-button-background-color`(본문) · `--st-sidebar-button-background-color`(사이드바)로 받는다.
 펼침 상자 머리 마우스 올림 바탕(`EXPANDER_HOVER` — 실측)은 `--st-expander-hover-background-color`,
 지표 카드 회색 줄 알약(`METRIC_DELTA` — 실측)은 `--st-metric-delta-background-color` ·
-`--st-metric-delta-color`, 팝업 그림자(`DIALOG_SHADOW` — 실측)는 `--st-dialog-shadow` 다.
+`--st-metric-delta-color`, 팝업 그림자(`DIALOG_SHADOW` — 실측)는 `--st-dialog-shadow` 다. 테마
+단추 칠(지금 `theme_toggle` 의 `paint` — 반대 팔레트의 `SURFACE` · `TEXT`)은
+`--capa-theme-toggle-fill` · `--capa-theme-toggle-ink` 다.
 
 생성물(`frontend/src/tokens/gen/` — 손대지 않음):
 
@@ -426,6 +428,14 @@ def collect() -> dict[str, Any]:
         "expanderHover": dict(EXPANDER_HOVER),
         "metricDelta": {mode: dict(values) for mode, values in METRIC_DELTA.items()},
         "dialogShadow": dict(DIALOG_SHADOW),
+        # 테마 단추는 반대 테마의 옷을 입는다(지금 theme_toggle paint — 가려는 쪽 팔레트의 면 · 글자).
+        "themeToggle": {
+            mode: {
+                "fill": palettes[other]["SURFACE"],
+                "ink": palettes[other]["TEXT"],
+            }
+            for mode, other in (("light", "dark"), ("dark", "light"))
+        },
         "streamlitType": dict(STREAMLIT_TYPE),
         "streamlitSizes": dict(STREAMLIT_SIZES),
         "appType": dict(APP_TYPE),
@@ -526,6 +536,8 @@ def css_sections(payload: Mapping[str, Any]) -> dict[str, list[tuple[str, str]]]
         pairs.append(("--st-metric-delta-background-color", payload["metricDelta"][mode]["fill"]))
         pairs.append(("--st-metric-delta-color", payload["metricDelta"][mode]["ink"]))
         pairs.append(("--st-dialog-shadow", payload["dialogShadow"][mode]))
+        pairs.append(("--capa-theme-toggle-fill", payload["themeToggle"][mode]["fill"]))
+        pairs.append(("--capa-theme-toggle-ink", payload["themeToggle"][mode]["ink"]))
         modes[mode] = pairs
     return {"constants": constants, "light": modes["light"], "dark": modes["dark"]}
 

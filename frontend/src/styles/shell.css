@@ -829,14 +829,17 @@ a.capa-button {
 .capa-badge-count[data-level='error'] {
   background: var(--capa-alert-error);
 }
+/* 테마 단추 — 지금 theme_toggle paint: 가려는 쪽(반대 테마) 팔레트의 면 · 글자, 테두리는 면과 같은 색, 불투명도 0.92(두 앱 잼 — 밝게
+   「Dark」 rgb(28, 28, 33) · rgb(233, 233, 236), 어둡게 「Light」 흰 면 · rgb(24, 24, 27)). */
 .capa-theme-button {
-  background: var(--capa-text);
-  border-color: var(--capa-text);
-  color: var(--capa-surface);
+  background: var(--capa-theme-toggle-fill);
+  border-color: var(--capa-theme-toggle-fill);
+  color: var(--capa-theme-toggle-ink);
+  opacity: 0.92;
 }
 .capa-theme-button:hover {
-  color: var(--capa-surface);
-  border-color: var(--capa-text);
+  color: var(--capa-theme-toggle-ink);
+  border-color: var(--capa-theme-toggle-fill);
 }
 
 /* ---------------------------------------------------------------- 탭 줄 */

@@ -1,4 +1,4 @@
-/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 3fc9fe8641ba0101 */
+/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 8d5bec7a4712c2ee */
 :root {
   --capa-bar-corner-radius-medium: 5px;
   --capa-bar-corner-radius-narrow: 3px;
@@ -316,6 +316,8 @@
   --st-metric-delta-background-color: rgba(100, 105, 115, 0.1);
   --st-metric-delta-color: rgb(64, 67, 74);
   --st-dialog-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  --capa-theme-toggle-fill: #1C1C21;
+  --capa-theme-toggle-ink: #E9E9EC;
 }
 :root[data-theme="dark"] {
   --capa-accent: #2DD4BF;
@@ -525,4 +527,6 @@
   --st-metric-delta-background-color: rgba(155, 155, 166, 0.2);
   --st-metric-delta-color: rgb(196, 196, 202);
   --st-dialog-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+  --capa-theme-toggle-fill: #FFFFFF;
+  --capa-theme-toggle-ink: #18181B;
 }
