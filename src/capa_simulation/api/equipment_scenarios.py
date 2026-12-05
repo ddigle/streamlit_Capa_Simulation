@@ -163,7 +163,11 @@ def _moved_sender(send: Send, pair: tuple[str, str | None] | None) -> Send:
 
 
 def open_session(database: str, pair: tuple[str, str | None] | None) -> EquipmentSession:
-    """고른 쌍(없으면 새 세션 기본값)의 설비 세션 — 세션 칸을 읽지도 쓰지도 않는다."""
+    """고른 쌍(없으면 새 세션 기본값)의 설비 세션 — 세션 칸을 읽지도 쓰지도 않는다.
+
+    옛 배포 흔적(경계 뒤 계약 v3 공통)이 옮길 곳(그 시나리오 최신 → 공식)과도 합쳐지지 않으면
+    멈추지 않고 공통만 읽어 **일정 없이** 연다(`unmerged` — 지금 `resolve_equipment_session` 의 그
+    갈래, 고른 쌍은 그대로). 흔적이 없으면 예외를 그대로 낸다(지금 화면 「준비하지 못했습니다」)."""
     from capa_simulation import equipment_scenario_activation as activation
     from capa_simulation.persistence.equipment_cache import (
         latest_equipment_revision_id,
@@ -192,14 +196,25 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
         except (EquipmentScenarioIncompatible, KeyError) as error:
             # 고른 쌍이 남의 저장 뒤 지금 공통 대장과 합쳐지지 않는다 — 지금 앱처럼 그 시나리오
             # 최신 → 공식으로 옮겨 연다(그 탭 편집본 버림 · 화면에 알림 — `pair_move`). 공식도
-            # 막히면 그대로.
-            if pair is None:
-                raise
-            from capa_simulation.api import pair_move
+            # 막히면 옛 배포 흔적일 때만 일정 없이 열고, 아니면 그대로.
+            moved = None
+            if pair is not None:
+                from capa_simulation.api import pair_move
 
-            moved = pair_move.resolve(database, catalog, common_id, selection, error)
+                moved = pair_move.resolve(database, catalog, common_id, selection, error)
             if moved is None:
-                raise
+                if not catalog.legacy_trace_count or not isinstance(
+                    error, EquipmentScenarioIncompatible
+                ):
+                    raise
+                return activation.EquipmentSession(
+                    catalog=catalog,
+                    scenario=catalog.scenario(selection[0]),
+                    schedule_revision_id=selection[1],
+                    snapshot=load_merged_equipment_snapshot(database, common_id, None),
+                    notice=activation.unmerged_trace_notice(error),
+                    unmerged=True,
+                )
             selection, snapshot = moved
         else:
             if pair is not None:

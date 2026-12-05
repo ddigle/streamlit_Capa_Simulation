@@ -321,61 +321,11 @@ def open_session(database: str) -> EquipmentSession:
     세션. 쌍이 없으면 새 세션 기본값(최신 공식 발행 → 공식으로 볼 시나리오 최신 —
     `resolve_equipment_session` 의 선택 없는 갈래와 같은 쌍)이다. 세션 칸을 읽지도 쓰지도 않는다.
 
-    옛 배포 흔적(경계 뒤 계약 v3 공통)이 공식과도 합쳐지지 않으면 멈추지 않고 공통만 읽어 **일정
-    없이** 연다(`unmerged` — 지금 `resolve_equipment_session` 의 그 갈래, 배치 편집 · 견주기 잠금은
-    그 세션 표지가 맡는다). 흔적이 없는데 합쳐지지 않으면 그대로 낸다(지금 화면 「준비하지
-    못했습니다」)."""
+    옛 배포 흔적이 공식과도 합쳐지지 않으면 공용 `equipment_scenarios.open_session` 이 공통만 읽어
+    **일정 없이** 연다(`unmerged` — 배치 편집 · 견주기 잠금은 그 세션 표지가 맡는다)."""
     from capa_simulation.api import equipment_scenarios
-    from capa_simulation.persistence.equipment_repository import EquipmentScenarioIncompatible
 
-    pair = equipment_scenarios.requested_pair()
-    try:
-        return equipment_scenarios.open_session(database, pair)
-    except EquipmentScenarioIncompatible as error:
-        session = _unmerged_session(database, pair, error)
-        if session is None:
-            raise
-        return session
-
-
-def _unmerged_session(
-    database: str, pair: tuple[str, str | None] | None, error: Exception
-) -> EquipmentSession | None:
-    """합쳐지지 않는 옛 배포 흔적의 「일정 없이 엶」 세션 — 지금 화면처럼 고른 쌍(없으면 새 세션
-    기본 쌍)의 시나리오 이름은 두고 공통만 읽는다(`snapshot.schedule` 없음). 흔적이 없으면 None."""
-    from capa_simulation import equipment_scenario_activation as activation
-    from capa_simulation.persistence.equipment_cache import (
-        latest_equipment_revision_id,
-        load_equipment_scenario_catalog,
-        load_merged_equipment_snapshot,
-    )
-    from capa_simulation.persistence.equipment_repository import EquipmentScenarioIncompatible
-
-    catalog = load_equipment_scenario_catalog(database)
-    common_id = latest_equipment_revision_id(database)
-    if not catalog.legacy_trace_count or common_id is None:
-        return None
-    selection = pair
-    if selection is not None and catalog.scenario(selection[0]) is None:
-        selection = None
-    if selection is None:
-        selection = activation._default_selection(catalog)
-    if selection is None:
-        return None
-    scenario = catalog.scenario(selection[0])
-    notice = (
-        activation.unmerged_trace_notice(error)
-        if isinstance(error, EquipmentScenarioIncompatible)
-        else None
-    )
-    return activation.EquipmentSession(
-        catalog=catalog,
-        scenario=scenario,
-        schedule_revision_id=selection[1],
-        snapshot=load_merged_equipment_snapshot(database, common_id, None),
-        notice=notice,
-        unmerged=True,
-    )
+    return equipment_scenarios.open_session(database, equipment_scenarios.requested_pair())
 
 
 # --------------------------------------------------------------------------- 화면 문맥
