@@ -197,12 +197,14 @@ def test_the_card_offers_the_shortening_basis_with_its_fields(fleet: Path) -> No
 
 
 def test_status_alerts_come_from_the_page_functions_in_the_page_order(fleet: Path) -> None:
-    """지금 화면 머리가 회차마다 내는 상태 알림 — 옛 배포 흔적 · 배치 알림 셋 · 일정 없는 호기 ·
-    캔버스 밖 호기 · 저장 안 한 배치의 겹침. 조건이 없어도 늘 같은 차례로 낸다(해소 줄)."""
+    """지금 화면 머리가 회차마다 내는 상태 알림 — 옛 배포 흔적 · 일정 없이 엶(지금 사이드바 설비
+    시나리오 줄) · 배치 알림 셋 · 일정 없는 호기 · 캔버스 밖 호기 · 저장 안 한 배치의 겹침. 조건이
+    없어도 늘 같은 차례로 낸다(해소 줄)."""
     screen = _data(_api(fleet), "/views/space-status")["screen"]
     notes = screen["alerts"]
     assert [note["code"] for note in notes] == [
         "SB-19",
+        "SB-20",
         "EQ-13",
         "EQ-14",
         "EQ-15",

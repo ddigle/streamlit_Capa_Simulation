@@ -95,6 +95,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.components.data_error_mark",
     "capa_simulation.components.date_panel",
     "capa_simulation.components.equipment_data_workspace",
+    "capa_simulation.components.equipment_scenario_management",
     "capa_simulation.components.equipment_save_fields",
     "capa_simulation.components.equipment_scenario_status",
     "capa_simulation.components.grid_shared",
