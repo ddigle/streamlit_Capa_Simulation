@@ -626,6 +626,11 @@
 }
 
 /* ---------------------------------------------------------------- DB 등록 탭(지금 bigdataquery_registration · source_csv_registration) */
+/* 「부대공정 판 n」 칩 풍선 칸 — 칩 크기만(지금 st.badge 의 풍선은 칩 가운데 위). */
+.smg-chip-tip {
+  display: inline-flex;
+  align-self: flex-start;
+}
 .smg-register {
   display: flex;
   flex-direction: column;

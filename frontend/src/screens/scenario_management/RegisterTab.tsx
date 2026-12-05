@@ -13,6 +13,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Tipped } from '../../ui/Tip.tsx'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import { freeLimits } from '../../ui/stlike/dateRange.ts'
 import { Badge, Caption, Notice as Place, Segmented, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
@@ -243,11 +244,12 @@ function RegisterForm(props: {
       </div>
       <TextArea label={labels.note} value={form.note} onChange={(value) => setForm({ ...form, note: value })} height={90} name={`${props.name}_note`} />
       {props.chip ? (
-        <span title={props.chip.help}>
+        // 지금 st.badge(help=) — 칩 자체에 풍선(마크다운, title 풍선 대신).
+        <Tipped text={props.chip.help} markdown className="smg-chip-tip">
           <Badge color="gray" icon="extension">
             {props.chip.text}
           </Badge>
-        </span>
+        </Tipped>
       ) : null}
       <StButton
         kind="primary"
