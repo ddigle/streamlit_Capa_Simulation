@@ -17,6 +17,8 @@ export type EditColumn = {
   /** 잠긴 칸의 보일 글(줄마다 — 서버가 지은 표시명 꼴). */
   texts?: readonly string[] | undefined
   required?: boolean
+  /** 수 칸의 가장 작은 값(지금 NumberColumn min_value — 그보다 작은 글은 칸에 남지 않는다). */
+  min?: number
   help?: string | null
 }
 
@@ -42,9 +44,16 @@ export function useEditorRows(screen: string, name: string, version: number, ini
 
 /** 칸 형식 — 지금 column_config(글 TextColumn · 수 NumberColumn(정수 칸 — step 1) · 고르기 SelectboxColumn). */
 function fmtOf(column: EditColumn): Fmt {
-  if (column.kind === 'number') return { kind: 'fixed', digits: 0, int: true }
+  if (column.kind === 'number') return { kind: 'fixed', digits: 0, int: true, ...(column.min !== undefined ? { min: column.min } : {}) }
   if (column.kind === 'select') return { kind: 'pick', options: column.options ?? [] }
   return { kind: 'text' }
+}
+
+/** 저장에 보낼 줄 — 필수 칸(required)을 하나라도 비운 줄은 뺀다. 지금 st.data_editor 는 그런 새 줄을 서버에 보내지 않는다(받은 줄의
+ *  필수 칸은 비울 수 없어 — 로컬 보내기 자리 blankRequired — 빈 필수 칸이 있는 줄은 더한 줄뿐이다). 표에는 그 줄이 남는다. */
+export function sendableRows(columns: readonly EditColumn[], rows: readonly Row[]): Row[] {
+  const required = columns.flatMap((column, at) => (column.required ? [at] : []))
+  return rows.filter((row) => required.every((at) => row[at] !== null && row[at] !== undefined && row[at] !== ''))
 }
 
 /** 표 칸 값(잠긴 칸은 보일 글 — 줄 수가 고정인 표에서만 잠긴 칸 글을 준다). */

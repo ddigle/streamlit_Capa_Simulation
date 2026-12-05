@@ -9,7 +9,7 @@ import { DataTable } from '../../ui/DataTable.tsx'
 import { ADMIN_KEY, block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
 import { Button, Dialog, flash, flashNote, HeadingRow, Help, InlineMarkdown, LinkButton, Notice, Popover } from './parts.tsx'
 import { seedOf, staleSeed, type SeedValue } from './noticeSeed.ts'
-import { RowEditor, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
+import { RowEditor, sendableRows, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
 
 const B = (name: string) => `${SCREEN}/${name}`
 
@@ -292,12 +292,22 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
   const [pasting, setPasting] = useScreenValue(SCREEN, 'display_order.pasting', false)
   const saver = useSaver()
   if (!rules || !heading || !scope) return null
+  const columns: EditColumn[] = rules.columns.slice(2).map((column) => ({
+    name: column.name,
+    label: column.label,
+    kind: rules.numbers.includes(column.name) ? 'number' : rules.choices[column.name] ? 'select' : 'text',
+    options: rules.choices[column.name],
+    required: Boolean(rules.choices[column.name]),
+    // 지금 column_config — 정렬우선순위 · 값표시순서 NumberColumn(min_value=1, step=1).
+    ...(rules.numbers.includes(column.name) ? { min: 1 } : {}),
+  }))
   const csv = fileHref('/admin/display-order.csv')
   const save = async () => {
     const answer = await saver.run('PUT', '/admin/display-order', {
       page: scope.page,
       tab,
-      rows: editor.rows,
+      // 필수 칸(정렬방식 · 활성여부)을 비운 새 줄은 보내지 않는다(지금 st.data_editor 와 같다).
+      rows: sendableRows(columns, editor.rows),
       note,
       expected_version: heading.version,
     })
@@ -311,13 +321,6 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
       setStatus(warnings.length ? { kind: 'info', text: '', warnings } : null)
     } else setStatus({ kind: 'info', text: answer.message, warnings })
   }
-  const columns: EditColumn[] = rules.columns.slice(2).map((column) => ({
-    name: column.name,
-    label: column.label,
-    kind: rules.numbers.includes(column.name) ? 'number' : rules.choices[column.name] ? 'select' : 'text',
-    options: rules.choices[column.name],
-    required: Boolean(rules.choices[column.name]),
-  }))
   return (
     <div className="adm-tab-body" data-key="admin_area_display_order">
       <div className="adm-heading-row" data-key="display_order_heading_row">
