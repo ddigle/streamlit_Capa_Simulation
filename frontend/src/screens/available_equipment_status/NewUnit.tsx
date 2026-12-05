@@ -10,6 +10,7 @@ import { choiceOptions } from '../../grid/core/equip/choice.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { send } from './api.ts'
 import { DATE_PLACEHOLDER, MT, SCOPE_LABELS, type MasterColumn, type NewDraft, type NewUnitPayload } from './masterTypes.ts'
+import './card.css'
 
 type Tier = 'required' | 'calc' | 'map'
 
@@ -78,7 +79,7 @@ export function NewUnit(props: {
   const addTip = judged ? data.hint : !pending ? MT.addChecking : missing.length ? MT.addMissing(missing) : MT.addLeave
 
   return (
-    <div className="eqm-side" data-testid="equipment_new_unit">
+    <div className="eqm-side eqm-card" data-testid="equipment_new_unit">
       {props.note ? (
         <output className="eqm-note">
           <span>{props.note}</span>
@@ -216,7 +217,7 @@ export function NewUnit(props: {
               </div>
             </section>
           ))}
-          <div className="eqm-side-actions">
+          <div className="eqm-side-actions" data-foot="new">
             <button
               type="button"
               className="capa-button"

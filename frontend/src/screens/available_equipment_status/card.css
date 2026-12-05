@@ -1,0 +1,314 @@
+/* 오른쪽 칸 호기 상세 · 새 호기 카드 — 지금 grid.js drawSide 의 .emg-side 카드(테두리 1px · 둥글기 8 · surface 바탕 · 뿌리 글 한글
+   13px/1.45 — cells.css .emg)와 그 안 구획(머리 · 체크 상자 · 가져오기 줄 · 묶음 · 끝 단추 — 안 여백 12 · 아래 1px 선), 칸(이름 11.5px ·
+   입력 34px · 두 칸 — 칸 폭 560 부터 세 칸, 창 640 까지는 한 칸)의 값(grid.css .emg-side* · .emg-field* · .emg-check* · .emg-copy ·
+   .emg-btn). 표(왼쪽 칸)와 저장 전 변경 · 저장 이력은 이 꼴을 쓰지 않는다(.eqm-card 가 붙은 두 칸만). */
+.eqm-side-body {
+  container-type: inline-size;
+}
+.eqm-side.eqm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 8px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font-family: var(--capa-font-family);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.eqm-card .eqm-side-head {
+  display: block;
+  padding: 12px;
+  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+}
+.eqm-card .eqm-side-name {
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* 머리 표지(새 호기 · 지울 목록) — 지금 .emg-tag(11px 700 · 안 여백 1 6 · 둥글기 4 · 1px 진한 선). */
+.eqm-card .eqm-side-head .eqm-tag {
+  margin-left: 0;
+  padding: 1px 6px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--capa-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+.eqm-card .eqm-side-head .eqm-tag[data-tag='new'] {
+  border-color: var(--capa-accent);
+  background: var(--capa-grid-new-fill);
+}
+.eqm-card .eqm-side-head .eqm-tag[data-tag='deleted'] {
+  background: var(--capa-grid-error-fill);
+}
+.eqm-card .eqm-group,
+.eqm-card .eqm-sec {
+  display: block;
+  padding: 12px;
+  border-top: 0;
+  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+}
+.eqm-card .eqm-group h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+/* 묶음 머리 꼬리표 — 지금 .emg-scope 꼴(1px 선 · 둥글기 3 · 안 여백 0 4 · 줄 15px · 머리 바탕)에 h4 끝 span 규칙(400 · 흐린 글 ·
+   11.5px)이 얹힌 모습. */
+.eqm-card .eqm-group h4 .eqm-scope {
+  margin-left: 0;
+  padding: 0 4px;
+  border: 1px solid var(--capa-border);
+  border-radius: 3px;
+  background: var(--capa-header-background);
+  color: var(--capa-text-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 15px;
+}
+.eqm-card .eqm-group h4 .eqm-scope[data-scope='scenario'] {
+  border-color: var(--capa-accent);
+  background: var(--capa-grid-scenario-head);
+}
+.eqm-card .eqm-group h4 .eqm-scope[data-scope='layout'] {
+  border-color: var(--capa-border-strong);
+  background: var(--capa-grid-layout-head);
+}
+.eqm-card .eqm-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+@container (min-width: 560px) {
+  .eqm-card .eqm-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .eqm-card .eqm-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.eqm-card .eqm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.eqm-card .eqm-field label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--capa-text-muted);
+}
+.eqm-card .eqm-group-tag {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--capa-accent);
+  border-radius: 3px;
+  background: var(--capa-surface);
+  color: var(--capa-accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 15px;
+}
+.eqm-card .eqm-tier {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 3px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 15px;
+}
+.eqm-card .eqm-tier[data-tier='required'] {
+  border-color: var(--capa-grid-error-line);
+  background: var(--capa-surface);
+  color: var(--capa-grid-error-line);
+}
+.eqm-card .eqm-tier[data-tier='required'][data-done] {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+.eqm-card .eqm-tier[data-tier='calc'] {
+  background: var(--capa-grid-layout-head);
+}
+.eqm-card .eqm-tier[data-tier='map'] {
+  border-style: dashed;
+  background: var(--capa-header-background);
+}
+.eqm-card .eqm-input {
+  width: 100%;
+  height: 34px;
+  min-height: 0;
+  padding: 0 8px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  font-size: inherit;
+}
+.eqm-card .eqm-input:disabled {
+  background: var(--capa-grid-lock-fill);
+}
+.eqm-card .eqm-input::placeholder {
+  color: var(--capa-text-muted);
+  opacity: 1;
+}
+.eqm-card .eqm-field[data-changed] .eqm-input {
+  border-color: var(--capa-grid-changed-mark);
+  background: var(--capa-grid-changed-fill);
+}
+.eqm-card .eqm-field[data-error] .eqm-input {
+  border: 2px solid var(--capa-grid-error-line);
+  background: var(--capa-grid-error-fill);
+  box-shadow: none;
+}
+.eqm-card .eqm-field[data-need] .eqm-input {
+  border-width: 2px;
+  border-color: var(--capa-grid-error-line);
+}
+.eqm-card .eqm-field-error {
+  color: var(--capa-grid-error-line);
+  font-size: 11.5px;
+}
+.eqm-card .eqm-field-warn {
+  color: inherit;
+  font-size: 11.5px;
+  text-decoration: underline wavy var(--capa-grid-warn-line);
+}
+.eqm-card .eqm-chip {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 14px;
+  font-size: 12px;
+}
+.eqm-card .eqm-chip[aria-pressed='true'] {
+  font-weight: 700;
+}
+.eqm-card .eqm-official {
+  gap: 4px 10px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.eqm-card .eqm-link {
+  white-space: nowrap;
+  text-underline-offset: auto;
+}
+.eqm-card .eqm-mini {
+  width: 100%;
+  font-size: 12px;
+}
+.eqm-card .eqm-mini th,
+.eqm-card .eqm-mini td {
+  padding: 3px 4px;
+}
+.eqm-card .eqm-side-actions {
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  border-top: 0;
+}
+/* 새 호기 끝 줄 — 지금 .emg-new-foot .emg-row-buttons(오른쪽 맞춤). */
+.eqm-card .eqm-side-actions[data-foot='new'] {
+  justify-content: flex-end;
+}
+/* 카드 안 단추 — 지금 .emg-btn(높이 34 · 안 여백 0 12 · 1px 진한 선 · 둥글기 6 · 주 단추 700 · 지우기 오류 선) · .is-small(30 · 0 10 ·
+   12.5px). */
+.eqm-card .capa-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  min-height: 0;
+  padding: 0 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  white-space: nowrap;
+}
+.eqm-card .capa-button:hover:not(:disabled) {
+  background: var(--capa-surface-subtle);
+}
+.eqm-card .capa-button.capa-button-primary {
+  border-color: var(--capa-accent);
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+  font-weight: 700;
+}
+.eqm-card .capa-button.capa-button-primary:hover:not(:disabled) {
+  background: var(--capa-accent);
+  filter: brightness(1.08);
+}
+.eqm-card .capa-button[data-danger] {
+  border-color: var(--capa-grid-error-line);
+  color: var(--capa-grid-error-line);
+}
+.eqm-card .capa-button.capa-button-small {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.eqm-card .capa-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.eqm-card .eqm-check {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+  background: var(--capa-surface-subtle);
+}
+.eqm-card .eqm-progress {
+  background: var(--capa-border);
+}
+.eqm-card .eqm-check-row {
+  gap: 4px 10px;
+}
+.eqm-card .eqm-check-head {
+  flex: 0 0 116px;
+  min-width: 0;
+  font-weight: 700;
+}
+.eqm-card .eqm-check-item {
+  white-space: nowrap;
+}
+.eqm-card .eqm-check-item[data-state='ok'] {
+  color: var(--capa-accent);
+  font-weight: 700;
+}
+.eqm-card .eqm-check-item[data-state='no'] {
+  color: var(--capa-grid-error-line);
+  font-weight: 700;
+}
+.eqm-card .eqm-copy {
+  display: flex;
+  gap: 6px 8px;
+  font-size: 12.5px;
+}
+.eqm-card .eqm-copy .eqm-input {
+  flex: 1 1 140px;
+  width: auto;
+  height: 30px;
+}
+/* 칸 머리 한 줄(붙여넣기 거부 · 진행) — 지금 .emg-note(안 여백 7 10 · 아래 선 · 새 줄 칠). */
+.eqm-card .eqm-note {
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 0;
+  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+  background: var(--capa-grid-new-fill);
+  color: var(--capa-text);
+}

@@ -9,6 +9,7 @@ import { choiceOptions } from '../../grid/core/equip/choice.ts'
 import { send } from './api.ts'
 import { lockOf } from './MasterGrid.tsx'
 import { DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type DetailPayload, type DetailUnit, type MasterColumn } from './masterTypes.ts'
+import './card.css'
 
 type Ops = (ops: Record<string, unknown>[]) => unknown
 
@@ -50,7 +51,7 @@ function DetailBody(props: { data: DetailPayload; unit: DetailUnit; onOps: Ops; 
   const readOnly = Boolean(data.readOnly)
   const name = unit.values[nameCol] ?? ''
   return (
-    <div className="eqm-side" data-testid="equipment_detail">
+    <div className="eqm-side eqm-card" data-testid="equipment_detail">
       <div className="eqm-side-head">
         <div className="eqm-side-name">{name || '(설비명 없음)'}</div>
         {unit.meta ? <div className="eqm-muted">{unit.meta}</div> : null}
