@@ -615,3 +615,18 @@ def test_an_unreadable_progress_log_drops_the_report_and_raises_rs01_first(
     assert notes[0]["short"].startswith(shortening_view.CUMULATIVE_UNREAD_BRIEF)
     assert "DEMO 기록 읽기 실패" in notes[0]["full"]
     assert [note["code"] for note in notes].count("RS-01") == 1
+
+
+def test_board_tables_take_the_page_dataframe_default_height() -> None:
+    """보드 · 기한 임박 · 이행 지연 표 높이는 지금 st.dataframe 기본(height 를 주지 않음 — 열 줄까지는 내용 높이, 넘으면
+    350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc board 의 지금 앱 잰 값)이다."""
+    ten = pd.DataFrame({"공정": [f"P{i}" for i in range(10)]})
+    twelve = pd.DataFrame({"공정": [f"P{i}" for i in range(12)]})
+    assert shortening_view.table_payload(ten)["height"] == "content"
+    assert shortening_view.table_payload(twelve)["height"] == 350
+    source = (ROOT / "src/capa_simulation/components/shortening_board.py").read_text(
+        encoding="utf-8"
+    )
+    for anchor in ("key=key,", "key=_IMMINENT_TABLE_KEY,", "key=_DELAYED_TABLE_KEY"):
+        start = source.rindex("st.dataframe(", 0, source.index(anchor))
+        assert "height=" not in source[start : source.index(anchor)], anchor

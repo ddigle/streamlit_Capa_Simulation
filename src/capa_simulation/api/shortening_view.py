@@ -1538,7 +1538,18 @@ def table_payload(
                 text = str(value)
             cells.append({"value": value, "text": text})
         rows.append(cells)
-    return offer({"columns": columns, "rows": rows, "height": "content"}, frame)
+    return offer({"columns": columns, "rows": rows, "height": _auto_height(len(rows))}, frame)
+
+
+# 읽기 표 높이 — 지금 보드 · 기한 임박 · 이행 지연 st.dataframe 은 높이를 주지 않은 기본(`height="auto"` — 열 줄까지는
+# 내용 높이, 넘으면 350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc board 의 지금 앱 잰 값 — 가용설비
+# `AUTO_TABLE_HEIGHT_PX` 와 같은 값).
+AUTO_TABLE_ROWS: Final = 10
+AUTO_TABLE_HEIGHT_PX: Final = 350
+
+
+def _auto_height(rows: int) -> int | str:
+    return AUTO_TABLE_HEIGHT_PX if rows > AUTO_TABLE_ROWS else "content"
 
 
 # --------------------------------------------------------------------------- 내려받기
