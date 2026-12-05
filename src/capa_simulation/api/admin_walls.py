@@ -65,13 +65,16 @@ class WallRefused(Exception):
 
 @dataclass(frozen=True)
 class Outcome:
-    """쓰기 한 번의 결과 — 창구가 봉투에 싣는다. `ok` 가 거짓이면 409(바뀜) · 422(입력)."""
+    """쓰기 한 번의 결과 — 창구가 봉투에 싣는다. `ok` 가 거짓이면 409(바뀜) · 422(입력).
+    `fixable` 은 사용자가 고칠 수 있는 글 거부(`notice_board.NoticeInvalid`)라 창구가 200 +
+    `refused` 로 내는 결과다(읽지 못한 끝 시각 같은 요청 꼴은 422 그대로)."""
 
     ok: bool
     message: str
     status: int = 200
     level: str = "success"
     data: dict[str, Any] | None = None
+    fixable: bool = False
 
 
 def _loginid() -> str | None:
@@ -152,6 +155,7 @@ def check_notice(raw: str, clock: Any, seeded: str = "") -> Outcome:
             status=422,
             level="error",
             data=None if renewed is None else {"renewed": renewed},
+            fixable=True,
         )
     standing = notice_board.current(moment)
     expected = "" if standing is None else standing.id
@@ -187,7 +191,7 @@ def send_notice(text: str, until_iso: str, expected: str) -> Outcome:
         return Outcome(False, message, status=409, level="warning")
     except notice_board.NoticeInvalid as exc:
         audit_recorder.record(AUDIT_NOTICE_SEND, out="fail", det={"result": "invalid"})
-        return Outcome(False, exc.message, status=422, level="error")
+        return Outcome(False, exc.message, status=422, level="error", fixable=True)
     if before is None or before.id != notice.id:
         audit_recorder.record(
             AUDIT_NOTICE_SEND,

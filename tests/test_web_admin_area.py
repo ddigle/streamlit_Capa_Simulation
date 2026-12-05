@@ -470,7 +470,25 @@ def test_notice_send_and_withdraw_off_the_production_server(
         admin_walls.AUDIT_NOTICE_WITHDRAW,
     ]
     status, empty = _send(host, "POST", "/admin/notice/check", {"text": " ", "until": clock})
-    assert status == 422
+    # 빈 글은 고칠 수 있는 거절 — 200 + refused(쓰지 않음, 본디 상태 422 는 refused.status).
+    assert status == 200
+    assert empty["data"]["saved"] is False
+    assert empty["data"]["refused"]["status"] == 422
+    assert empty["data"]["refused"]["message"] == empty["data"]["message"] != ""
+    assert notice_board.current() is None
+
+
+def test_a_refused_notice_send_is_200_refused_but_an_unreadable_end_stays_422(host: Any) -> None:
+    """팝업 「보내기」 의 글 거부도 고칠 수 있는 거절(200 + refused)이고, 읽지 못한 끝 시각(요청 꼴)은
+    422 그대로다 — 지금 화면은 둘째 경우를 만들 수 없다(시각 칸 위젯)."""
+    notice_board.reset()
+    until = notice_board.default_until().isoformat()
+    status, blank = _send(host, "POST", "/admin/notice", {"text": " ", "until": until, "expected": ""})
+    assert status == 200
+    assert blank["data"]["saved"] is False and blank["data"]["refused"]["status"] == 422
+    status, broken = _send(host, "POST", "/admin/notice", {"text": "DEMO", "until": "x", "expected": ""})
+    assert status == 422 and broken["message"] == "끝 시각을 읽지 못했습니다"
+    assert notice_board.current() is None
 
 
 class _Clock:
@@ -582,8 +600,8 @@ def test_after_a_send_the_end_goes_back_to_a_fresh_default(
 def test_a_refused_blank_notice_still_moves_a_passed_default(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """빈 글 거부(422)에도 지난 기본값은 새 기본값으로 간다 — 지금 콜백은 글을 보기 전에 칸을 다시
-    심는다(`_open_confirm`). 거절 봉투가 그 값을 싣는다."""
+    """빈 글 거부(200 + refused)에도 지난 기본값은 새 기본값으로 간다 — 지금 콜백은 글을 보기 전에
+    칸을 다시 심는다(`_open_confirm`). 거절 봉투가 그 값을 싣는다."""
     notice_board.reset()
     clock = _Clock(10)
     monkeypatch.setattr(notice_board, "now_kst", clock)
@@ -593,9 +611,12 @@ def test_a_refused_blank_notice_still_moves_a_passed_default(
     body = {"text": " ", "until": "11:00", "seed": seeded["default_seed"]}
     status, refused = _send(host, "POST", "/admin/notice/check", body)
 
-    assert status == 422
-    assert refused["data"] == {
-        "renewed": {"until": "15:00", "seed": clock.moment.replace(hour=15).isoformat()}
+    assert status == 200
+    assert refused["data"]["saved"] is False
+    assert refused["data"]["refused"]["status"] == 422
+    assert refused["data"]["renewed"] == {
+        "until": "15:00",
+        "seed": clock.moment.replace(hour=15).isoformat(),
     }
 
 

@@ -24,7 +24,8 @@
   요청 꼴(판 모름 · 표 줄 꼴 · 범위) · 등급(403) · 저장소가 쓰지 못한 회차는 4xx 그대로다.
 - **부대공정 · 부하 예외**의 쓰기는 C-DEP 운영 자리의 실제 개발자에게만 열린다(지금
   `production_write_lock_reason`) — 이 판정을 서버가 다시 보고, 잠겼으면 저장소를 부르지 않는다.
-- **공지**는 프로세스 메모리(`notice_board`)다 — 벽 · 감사 줄은 `admin_walls` 가 진다.
+- **공지**는 프로세스 메모리(`notice_board`)다 — 벽 · 감사 줄은 `admin_walls` 가 진다. 글 거부(빈 글 ·
+  너무 긴 글 · 지난 끝 시각)도 고칠 수 있는 거절이라 200 + `refused` 다(`_outcome`).
 - 화면 글은 지금 화면 조각의 상수를 처리기 안에서 들여 쓴다(조각 파일은 Streamlit 을 끌고 오므로
   모듈 머리에서 들이지 않는다 — `calc_entry` 머리말). 지금 화면이 회차 안에서 지어 상수가 아닌
   글(알림
@@ -1609,6 +1610,18 @@ def _file_route(work: Callable[[str], tuple[str, bytes]], media: str) -> Callabl
 
 
 def _outcome(outcome: admin_walls.Outcome) -> dict[str, Any]:
+    if not outcome.ok and outcome.fixable:
+        # 공지 글 거부(빈 글 · 너무 긴 글 · 지난 끝 시각 — `notice_board.NoticeInvalid`)는 사용자가 고칠
+        # 수 있는 거절이라 다른 저장 거절과 같은 200 + `refused` 다(`_refusable`) — 지금 화면은 글 상자
+        # 아래 거절 상자만 세우고, 새 화면 콘솔에 요청 실패 줄이 남지 않는다. 지난 기본값을 새로 심은
+        # 값(`renewed`)은 봉투에 그대로 싣는다.
+        return {
+            "saved": False,
+            "message": outcome.message,
+            "level": outcome.level,
+            "refused": {"code": "invalid", "message": outcome.message, "status": outcome.status},
+            **(outcome.data or {}),
+        }
     if not outcome.ok and outcome.status != 200:
         raise AdminError(outcome.status, outcome.level, outcome.message, outcome.data)
     return {
