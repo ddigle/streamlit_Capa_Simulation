@@ -28,8 +28,9 @@ type Calcs = Readonly<Record<string, { text: string; tone: string }>>
 
 /** 표 앞 띄움 — 지금 점검 칸은 st.dataframe 앞에 toolbar_clearance(st.space 24px)를 두어 위 글(부제 · 규칙 묶음은 표 소제목) 아래와
  *  표 위 사이가 28.1px 다(두 앱 잰 값 — w10-tables d2). 새 칸은 그 사이에 이미 칸 사이가 있어(부제 → 묶음 줄 사이 2 · 표 칸 위 6 · 표 칸 안
- *  사이 4, 소제목 → 표 칸 안 사이 4 · 4) 띄움을 그만큼 줄여 같은 거리에 둔다. */
-const PREVIEW_CLEARANCE_PX = { group: 16, rules: 20 } as const
+ *  사이 4, 소제목 → 표 칸 안 사이 4 · 4) 띄움을 그만큼 줄여 같은 거리에 둔다. 묶음 줄 꼴을 지금 panel_style 로 맞춘 뒤(부제 아래 2.8) 부제 위 →
+ *  표 위 47.7(지금 잰 값 — w12-screens-misc check)이 되게 15.3. */
+const PREVIEW_CLEARANCE_PX = { group: 15.3, rules: 20 } as const
 
 /** 펼친 앞 행 — 지금 st.dataframe(hide_index · 칸 설정은 보일 이름만)과 같은 공용 읽기 표. 칸 폭은 지금 glide 자동 폭(머리 · 칸 글을 잼). */
 function PreviewTable(props: { table: CheckTable; name: string; clearance: number }) {

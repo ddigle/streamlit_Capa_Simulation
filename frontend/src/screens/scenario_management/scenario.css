@@ -500,27 +500,65 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* 묶음 줄 — 지금 scenario_input_check.panel_style: 줄 사이 틈 없이 줄마다 위 · 아래 안 여백과 아랫선, 머리 줄(가로 칸 gap 14 · 위아래
+   2.8)의 이름은 14px 줄 22.4px, 글자 단추(행 보기 · 그 화면으로 · 넓게 보기 · CSV)는 강조색 12px 700 · 높이 없음 · 옆 2.1px.
+   1440 창 잰 값(두 앱 장면 w12-screens-misc check): 묶음 위 → 머리 3.5 · 머리 28(단추 줄 29) · 머리 글 아래 → 부제 0 · 묶음 높이 36(아랫선 포함). */
 .smg-check-groups {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
 }
 .smg-check-group,
 .smg-check-rules {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-bottom: 8px;
+  gap: 0;
+  padding: 3.5px 1.4px;
   border-bottom: 1px solid var(--st-border-color);
+}
+.smg-check-rules {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 .smg-check-group-head {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 14px;
+  padding: 2.8px 0;
+}
+.smg-check-group-head + .stl-caption {
+  margin: -2.8px 0 2.8px;
+}
+.smg-check-groups .stl-button-tertiary,
+.smg-check-rules .smg-check-table .stl-button-tertiary {
+  min-height: 0;
+  padding: 0 0.15rem;
+  color: var(--st-primary-color);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.smg-check-groups .smg-link,
+.smg-check-rules .smg-link {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  padding: 0 0.15rem;
+}
+/* 규칙 줄 접기 단추 — 글자 단추가 아니라 흐린 이름(13px 600). */
+.smg-check-rules > .smg-check-group-head .stl-button-tertiary {
+  min-height: 0;
+  padding: 0 0.15rem;
+  color: var(--capa-text-muted);
+  font-size: 13px;
+  font-weight: 600;
 }
 .smg-check-title {
   flex: 1 1 auto;
   min-width: 0;
+  font-size: 14px;
+  line-height: 1.6;
   word-break: keep-all;
   overflow-wrap: break-word;
 }
@@ -564,10 +602,12 @@
   gap: 4px;
   margin-top: 6px;
 }
+/* 「앞 n행」 줄 — 지금 표 아래 8.8px(표 칸 사이 4 + 4.8), 칸 사이 gap small 14. */
 .smg-check-foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
+  margin-top: 4.8px;
 }
 .smg-check-foot .stl-caption {
   flex: 1 1 auto;
