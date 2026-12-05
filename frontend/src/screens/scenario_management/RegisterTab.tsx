@@ -242,7 +242,8 @@ function RegisterForm(props: {
         />
         {badTime ? <p className="smg-field-error">{texts.registered_at_error}</p> : null}
       </div>
-      <TextArea label={labels.note} value={form.note} onChange={(value) => setForm({ ...form, note: value })} height={90} name={`${props.name}_note`} />
+      {/* 지금 st.text_area(height=90) 가 그린 글 상자는 테두리까지 62px(두 앱 장면 w12-fx12-1 dbform — 안 60 + 테 2). */}
+      <TextArea label={labels.note} value={form.note} onChange={(value) => setForm({ ...form, note: value })} height={62} name={`${props.name}_note`} />
       {props.chip ? (
         // 지금 st.badge(help=) — 칩 자체에 풍선(마크다운, title 풍선 대신).
         <Tipped text={props.chip.help} markdown className="smg-chip-tip">
