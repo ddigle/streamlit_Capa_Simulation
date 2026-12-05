@@ -68,9 +68,11 @@ describe('Admin Proc Rename · 표시순서 틀 — 지금 st.form · ACTION_ROW
     expect(rule('.adm-edit-form').padding).toBe('calc(1rem - var(--capa-bar-outline-width))')
     expect(rule('.adm-edit-form').gap).toBe('1rem')
     expect(rule(".adm-save-row[data-room='toolbar']")['padding-right']).toBe('120px')
-    // 넓은 창은 지금 ACTION_ROW_CSS(20rem + 120px 비움 · 작업 칸 absolute), 좁은 창(767.98 아래)은 작업 칸을 폼 상자 위 제 줄로(지금 390 의 가려진 저장 단추는 옮기지 않음).
-    const wide = CSS.slice(0, CSS.indexOf('@media (max-width: 767.98px)'))
-    const narrow = CSS.slice(CSS.indexOf('@media (max-width: 767.98px)'))
+    // 넓은 상자는 지금 ACTION_ROW_CSS(20rem + 120px 비움 · 작업 칸 absolute), 567px 보다 좁은 상자는 작업 칸을 폼 상자 위 제 줄로(지금 800 · 390 의 가려진 저장 단추는 옮기지 않음).
+    const at = CSS.indexOf('@container (max-width: 566.98px)')
+    expect(at).toBeGreaterThan(0)
+    const wide = CSS.slice(0, at)
+    const narrow = CSS.slice(at, CSS.indexOf('}\n}', at) + 3)
     expect(wide).toMatch(/\.adm-save-row\[data-room='tools'\] \{\s*padding-right: calc\(20rem \+ 120px\);/)
     expect(wide).toMatch(/\.adm-edit-tools \{\s*position: absolute;\s*top: 1rem;\s*right: calc\(1rem \+ 120px\);/)
     expect(narrow).toMatch(/\.adm-edit-tools \{\s*position: static;/)

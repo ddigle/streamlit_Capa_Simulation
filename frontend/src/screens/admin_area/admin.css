@@ -171,14 +171,16 @@
   gap: 8px;
   container-type: inline-size;
 }
-/* 제목 칸 — 지금 render_profile_heading 줄(st.container(horizontal) gap small 1rem — 제목 · 버전 줄 사이 14px). */
+/* 제목 칸 — 지금 render_profile_heading 줄(st.container(horizontal) gap small 1rem — 제목 · 버전 줄 사이 14px). 칸은 제 글 폭(width="content")으로 서고
+   줄에 단추 묶음까지 다 들지 않으면 단추 묶음이 다음 줄 오른쪽으로 내려간다(1000 창 Proc Rename — 버전 줄을 좁게 접지 않는다). 창보다 넓으면 버전 줄이 칸 안에서 접힌다. */
 .adm-heading-box {
   display: flex;
-  flex: 1 1 0%;
+  flex: 1 0 auto;
   flex-wrap: nowrap;
   align-items: baseline;
   gap: 1rem;
   min-width: min(240px, 100%);
+  max-width: 100%;
 }
 .adm-heading {
   margin: 0;
@@ -229,12 +231,9 @@
     max-width: 100%;
   }
 }
+/* 범위 고르기 둘은 지금처럼 제목 줄의 칸 하나씩 — 줄이 모자라면 하나씩 다음 줄로(1000 창: 첫째는 제목 곁 · 둘째만 아래). */
 .adm-heading-row-scope > .adm-heading-tools {
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  gap: 1rem;
-  min-width: 0;
-  margin-left: 0;
+  display: contents;
 }
 .adm-heading-row-scope .adm-select {
   width: 240px;
@@ -249,9 +248,10 @@
 .adm-save-row[data-room] {
   gap: 1rem;
 }
+/* 변경 메모 — 지금 가로 줄 안 st.text_input(늘어나는 칸 최소 8rem): 남은 폭을 다 쓰고, 8rem 보다 좁아지면 다음 줄로(800 창 Proc Rename 150 은 곁 · 390 창은 아래 줄). */
 .adm-note {
-  flex: 1 1 240px;
-  min-width: 0;
+  flex: 1 1 0%;
+  min-width: min(8rem, 100%);
 }
 /* 저장 줄 오른쪽 끝 비움 — 표 도구 막대 자리(지금 toolbar_room_css — TABLE_TOOLBAR_ROOM 120px), 표시순서는 그 앞 CSV · Excel 칸까지
    (지금 ACTION_ROW_CSS — 20rem + 120px). 단추 · 메모는 그 앞까지만 늘어난다. */
@@ -261,10 +261,14 @@
 .adm-save-row[data-room='tools'] {
   padding-right: calc(20rem + 120px);
 }
-/* 표시순서 편집 상자 — CSV · Excel 칸은 폼 상자 위 1rem · 오른쪽 1rem + 120px(지금 ACTION_ROW_CSS 의 absolute 칸). */
+/* 표시순서 편집 상자 — CSV · Excel 칸은 폼 상자 위 1rem · 오른쪽 1rem + 120px(지금 ACTION_ROW_CSS 의 absolute 칸). 상자 폭이 비운 몫 + 저장 단추가
+   들 만큼(28 + 400 + 139 ≈ 567px)보다 좁으면 지금 앱은 「공용 표시순서 저장」 · 메모 칸이 CSV · Excel 칸 밑에 눌려 가려진다(800 창 37px · 390 창 14px —
+   단추를 마우스로 누를 수 없음). 그 모습은 옮기지 않고(물음 — open_points) 아래 @container 가 CSV · Excel 칸을 폼 상자 위 제 줄로 내리고 저장 줄은 표 도구
+   막대 자리(120px)만 비운다. 1000 창(상자 665)은 지금과 같다(저장 단추 · 다음 줄 메모 237). */
 .adm-edit-box {
   position: relative;
   min-width: 0;
+  container-type: inline-size;
 }
 .adm-edit-tools {
   position: absolute;
@@ -275,6 +279,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
+}
+@container (max-width: 566.98px) {
+  .adm-edit-tools {
+    position: static;
+    justify-content: flex-start;
+    margin-bottom: 1rem;
+  }
+  .adm-save-row[data-room='tools'] {
+    padding-right: 120px;
+  }
 }
 .adm-row {
   display: flex;
@@ -720,20 +734,6 @@
 }
 
 @media (max-width: 767.98px) {
-  /* 좁은 창 표시순서 작업 칸 — 지금 ACTION_ROW_CSS 를 그대로 두면 비운 몫(20rem + 120px)이 폼 안 폭(390 창 327)보다 넓어 「공용 표시순서 저장」 ·
-     메모 칸이 CSV · Excel 칸 밑에 14px 로 눌려 가려진다(지금 앱 390 장면 — 단추를 마우스로 누를 수 없음). 그 모습은 옮기지 않고(물음 — open_points)
-     CSV · Excel 칸을 폼 상자 위 제 줄로 내리고, 저장 줄은 표 도구 막대 자리(120px)만 비운다. */
-  .adm-edit-box {
-    display: grid;
-    gap: 1rem;
-  }
-  .adm-edit-tools {
-    position: static;
-    justify-content: flex-start;
-  }
-  .adm-save-row[data-room='tools'] {
-    padding-right: 120px;
-  }
   .adm-heading-box {
     flex-wrap: wrap;
   }
