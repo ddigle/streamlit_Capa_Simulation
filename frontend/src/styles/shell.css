@@ -1736,9 +1736,21 @@ a.capa-button {
   padding: 4px;
   font-size: 18px;
 }
+/* 사이드바 접기 단추 — 지금 stSidebarCollapseButton(1.75rem 네모 · 안 여백 0 · 모서리 8px · 아이콘 가운데, 밝게 사이드바 글자 60% ·
+   어둡게 글자 그대로 — 두 앱 잼 outerprobe 24.5 × 24.5 · 오른쪽 끝 270.8). 머리 띠 펴기 단추(»)는 그대로. */
 .capa-sidebar-brand .capa-sidebar-toggle {
   display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
   margin-left: auto;
+  padding: 0;
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--st-sidebar-text-color) 60%, transparent);
+}
+:root[data-theme='dark'] .capa-sidebar-brand .capa-sidebar-toggle {
+  color: var(--st-sidebar-text-color);
 }
 .capa-sidebar-toggle .capa-icon {
   font-size: var(--st-font-sizes-xl);
