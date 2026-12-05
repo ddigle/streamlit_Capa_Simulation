@@ -686,6 +686,8 @@ def undo(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
             return {
                 **_ops_reply(item, before, after),
                 "toast": message,
+                # 지금 `_restore_removed` 는 안내(info) 알림이다 — 「되돌림: …」(성공)과 다른 꼴.
+                "toastKind": "info",
                 "notices": notices,
                 "tableChanged": True,
                 "changes": changes_data(item.view),
