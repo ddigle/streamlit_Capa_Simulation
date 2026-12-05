@@ -1052,7 +1052,7 @@ describe('Space 현황 화면', () => {
     fireEvent.click(box)
     await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
     fireEvent.click(view.getByTestId('capa-space-floor-save'))
-    await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-FLOOR')).toBe(true))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'FL-01' && notice.kind === 'success')).toBe(true))
     expect(bodies['/api/v1/space/floor-states']).toEqual({
       floors: { 'C1-2F': 'UNUSED', 'C5-6F': '창고 전환' },
       expectedVersion: 1,

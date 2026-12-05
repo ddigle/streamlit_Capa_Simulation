@@ -686,7 +686,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         if (answer.confirm) setFloorConfirm(answer.confirm)
         else setFloorConfirm(null)
         if (answer.saved) {
-          notify('success', 'SP-FLOOR', answer.message ?? '')
+          // 지금 화면은 저장 알림을 queue_flash 성공 기본 코드(FL-01)로 낸다(두 앱 장면 w12-space nofleet-s4b — 같은 글 · 단계, 코드만 달랐다).
+          notify('success', 'FL-01', answer.message ?? '')
           forgetFloorDraft()
           await refresh()
         } else if (answer.message && answer.kind) {
