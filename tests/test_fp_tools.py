@@ -1606,3 +1606,27 @@ def test_screen_material_absent_when_and_append_follow_what_react_draws() -> Non
             assert done.blocks["s/table"] == fp_core.text_block(["표"])
             assert done.blocks["s/caption"] == fp_core.text_block(["버전 없음"])
         assert "@screen" not in done.unregistered
+
+
+def test_the_unit_list_filter_column_is_a_column_the_current_table_always_carries() -> None:
+    """가용설비 gap.units 뜨기의 거르는 열(등록표 apptest.column — 12차 h01)은 지금 `_unit_table` 이 늘
+    싣는 열이다 — 아니면 호기 목록이 선 회차에도 덩이가 빠진다."""
+    from capa_simulation.components.availability_gap_panel import _unit_table
+
+    column = str(fp_registry.load().block("available_equipment_status@Summary/gap.units").apptest["column"])
+    rows = pd.DataFrame(
+        {
+            "공정": ["P1", "P1"],
+            "분류": ["가용", "기존보유"],
+            "설비명": ["U-01", None],
+            "기존보유분류": [None, "Down"],
+            "설비키": ["U-01", None],
+            "기여일수": [30, 30],
+            "구간일수": [30, 30],
+            "대수": [1.0, 2.0],
+            "환산대수": [1.0, 2.0],
+            "생산계획년월": [202611, 202611],
+        }
+    )
+    for with_month in (True, False):
+        assert column in _unit_table(rows, with_month=with_month).columns

@@ -1395,29 +1395,16 @@ def test_the_unit_list_spec_does_not_take_the_hidden_preference_table(
     """가용설비 「분류별 내역 › 호기 목록」(`gap.units`)이 서지 않는 회차(넷째 표본 — 공식버전이 없어
     Static 이 비고 범위가 빔 · 「표시할 값이 없습니다.」)에 같은 회차 본문 첫 표 — 숨은 회차에도 그리는
     Preference 「입력 비가동」 표 — 를 집지 않는다(12차 h01: 10차부터의 지문 실패 1 은 그 오집음이었다).
-    호기 목록이 서면 그 표를 집는다. 거르는 열은 지금 `_unit_table` 이 늘 싣는 열이다."""
-    from capa_simulation.components.availability_gap_panel import _unit_table
-
+    호기 목록이 서면 그 표를 집는다. 거르는 열이 지금 `_unit_table` 열인지는
+    `tests/test_fp_tools.py` 가 본다."""
     registry = fp_registry.load()
     spec = registry.block("available_equipment_status@Summary/gap.units")
     column = str(spec.apptest.get("column") or "")
-    rows = pd.DataFrame(
-        {
-            "공정": ["P1", "P1"],
-            "분류": ["가용", "기존보유"],
-            "설비명": ["U-01", None],
-            "기존보유분류": [None, "Down"],
-            "설비키": ["U-01", None],
-            "기여일수": [30, 30],
-            "구간일수": [30, 30],
-            "대수": [1.0, 2.0],
-            "환산대수": [1.0, 2.0],
-            "생산계획년월": [202611, 202611],
-        }
+    assert column
+    units = pd.DataFrame(
+        {"월": ["26.11"], "공정": ["P1"], "분류": ["가용"], "설비명": ["U-01"], column: [30]}
     )
-    assert column and column in _unit_table(rows, with_month=True).columns
     preference = pd.DataFrame({"공정": ["P1"], "26.11": [0.0]})
-    units = _unit_table(rows, with_month=True)
     assert resolve(spec, None, [_frame_leaf(preference)], False) is None
     taken: list[pd.DataFrame] = []
 
