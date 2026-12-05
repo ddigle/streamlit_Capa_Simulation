@@ -440,9 +440,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     [forgetFloorDraft, onFloorChange],
   )
 
+  // 아직 답을 받지 못한 「호기 정보」 창 칸 「확인만」 — 「적용」 은 그 답 뒤에 보낸다. 편집기는 「적용」 직전에 묶어 두던 확인을 먼저
+  // 보내고(같은 틱의 두 트리거), 지금 화면은 두 트리거를 한 회차에 확인 → 적용 차례로 받는다 — 확인이 판정 · 알림(EQ-25)을 세우고
+  // 적용 거부는 이미 알린 칸을 다시 알리지 않는다. 요청 둘의 서버 도착 차례가 바뀌어 같은 칸을 두 번 알리지 않게 그 차례를 지킨다.
+  const pendingCheck = useRef<Promise<void> | null>(null)
+
   const apply = useCallback(
     async (payload: unknown) => {
       const drawnKey = call?.key ?? null
+      const checking = pendingCheck.current
+      if (checking) await checking
       try {
         const answer = await sendJson<ApplyAnswer>('POST', applyPath(query), payload)
         if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt, answer.rebuiltShort, answer.draftId ? rebuiltNoticeId(answer.draftId) : null)
@@ -525,7 +532,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       } else if (event.name === 'sheetCheck') {
         // 그린 epoch 와 다른 요청(다시 서기 전에 보낸 옛 요청)은 버린다(지금 `_dispatch_sheet_check`).
         if (!value || value['epoch'] !== epoch || target.scope !== 'floor') return
-        void checkSheet(value)
+        const checking = checkSheet(value)
+        pendingCheck.current = checking
+        void checking.finally(() => {
+          if (pendingCheck.current === checking) pendingCheck.current = null
+        })
       }
     },
     [apply, checkSheet, epoch, meta, notify, openTarget, setPicked, target],

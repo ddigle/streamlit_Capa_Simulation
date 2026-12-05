@@ -174,6 +174,9 @@ let holdViews = false
 let heldViews: (() => void)[] = []
 // 「호기 정보」 창 칸이 막혀 거부되는 적용(답이 막힌 칸 판정 · EQ-25 를 싣는다).
 let applyRefused = false
+// 칸 확인 답을 붙든다(풀 함수들) — 확인이 닿기 전에 누른 「적용」 장면.
+let holdChecks = false
+let heldChecks: (() => void)[] = []
 
 function envelope(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data, alerts: [], versions: {} }), {
@@ -242,6 +245,8 @@ beforeEach(() => {
   holdViews = false
   heldViews = []
   applyRefused = false
+  holdChecks = false
+  heldChecks = []
   requested = []
   bodies = {}
   screenValues.setState({ values: {} })
@@ -351,12 +356,13 @@ beforeEach(() => {
       }
       if (url.includes('/sheet-check')) {
         const sent = JSON.parse(String(init?.body)) as { epoch: string; seq: number; mount?: string }
-        return Promise.resolve(
+        const answer = () =>
           envelope({
             verdict: { epoch: sent.epoch, mount: sent.mount ?? '', seq: sent.seq, blocked: [BLOCKED_CELL], follow: [] },
             alerts: sent.seq === 1 ? [SHEET_ALERT] : [],
-          }),
-        )
+          })
+        if (holdChecks) return new Promise<Response>((resolve) => heldChecks.push(() => resolve(answer())))
+        return Promise.resolve(answer())
       }
       if (url.includes('/apply') && applyRefused) {
         const sent = JSON.parse(String(init?.body)) as { epoch: string }
@@ -756,6 +762,31 @@ describe('Space 현황 화면', () => {
     expect(alertsStore.getState().rows.find((row) => row.code === 'EQ-25')).toMatchObject({ cause: '「적용」 누름' })
     expect(notices.some((notice) => notice.code === 'FL-04' || notice.code === 'FL-01')).toBe(false)
     expect(view.queryByTestId('capa-space-unsaved-title')).toBeNull()
+  })
+
+  it('칸 확인 답을 받기 전에 누른 「적용」 은 그 확인 답 뒤에 보낸다 — 지금 화면이 같은 틱의 확인 · 적용을 그 차례로 받는 것과 같다', async () => {
+    holdChecks = true
+    applyRefused = true
+    const { view, calls } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-2F'))
+    const editor = calls.at(-1)
+    const cells = [{ id: 'U-1', col: '반입일정', text: '2026-08-01' }]
+    await act(async () => {
+      editor?.setTriggerValue('sheetCheck', { epoch: 'editor|C1-2F|1', seq: 1, base: 0, mount: 'm1', cells })
+      editor?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [], cells })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    const posts = () => requested.filter((line) => line.startsWith('POST')).map((line) => line.split('?')[0])
+    expect(posts()).toEqual(['POST /api/v1/space/floors/C1-2F/sheet-check'])
+    await act(async () => {
+      for (const release of heldChecks.splice(0)) release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await waitFor(() => expect(posts()).toEqual(['POST /api/v1/space/floors/C1-2F/sheet-check', 'POST /api/v1/space/floors/C1-2F/apply']))
+    await waitFor(() => expect(calls.at(-1)?.data['sheetRefused']).toBeTruthy())
+    expect(calls.at(-1)?.data['sheetVerdict']).toMatchObject({ seq: 1 })
   })
 
   it('적용 답이 실은 겹침 표지(EQ-17)는 화면 묶음 다시 받기를 기다리지 않고 Alarm 에 선다 — 바로 뒤 저장 답이 묶음 답을 앞질러도', async () => {
