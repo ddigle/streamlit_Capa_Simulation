@@ -320,7 +320,9 @@ def table_payload(
     if spec.normalize.get("frame_index"):
         # 표 색인 칸(`frame_index` — 기본 색인이면 없음)은 표 값 밖이라 따로 싣는다(12차 b49).
         index = payload.get("frame_index")
-        block["frame_index"] = fp_core.frame_index_digest(index if isinstance(index, list) else None)
+        block["frame_index"] = fp_core.frame_index_digest(
+            index if isinstance(index, list) else None
+        )
     return block
 
 
@@ -369,9 +371,9 @@ _ABSENT: Final = object()
 # 싣는다)를 등록표가 읽는 덩이 이름. 등록 덩이만 이 이름으로 받고, 등록표 밖 자료
 # 셈(unregistered)에는 넣지 않는다.
 ENVELOPE_ERROR: Final = "@error"
-# 봉투 `data.screen`(화면 재료 — 덩이가 아닌 화면 꼴 · 상태 글)을 읽는 덩이 이름. 지문 덩이로 따로 싣지
-# 않은 화면 고유 글(호기 없는 Space 「조회할 호기 없음」 · 「연결 대기」 — 12차 e02)을 등록표가 그 안
-# 자리(`pick` · `fields`)로 뜬다. 서버 응답은 그대로다.
+# 봉투 `data.screen`(화면 재료 — 덩이가 아닌 화면 꼴 · 상태 글)을 읽는 덩이 이름. 지문 덩이로 따로
+# 싣지 않은 화면 고유 글(호기 없는 Space 「조회할 호기 없음」 · 「연결 대기」 — 12차 e02)을 등록표가
+# 그 안 자리(`pick` · `fields`)로 뜬다. 서버 응답은 그대로다.
 ENVELOPE_SCREEN: Final = "@screen"
 
 
@@ -695,8 +697,9 @@ def shape_payload(
     if api.get("vega_spec"):
         payload = _vega_spec(spec, payload)
     if "append" in api:
-        # 같은 자리에 이어 그리는 다른 덩이 글({block, at} 목록 — 찼을 때만) — 입력 비가동 머리 값
-        # 뒤 「넣을 칸이 없습니다.」(React 는 downtime.meta.no_cells 를 같은 구획에 그린다, 12차 e01).
+        # 같은 자리에 이어 그리는 다른 덩이 글({block, at} 목록 — 찼을 때만) — 입력 비가동 머리
+        # 값 뒤 「넣을 칸이 없습니다.」(React 는 downtime.meta.no_cells 를 같은 구획에 그린다 —
+        # 12차 e01).
         texts = [str(item) for item in _items(spec, payload)]
         for where in api["append"]:
             spot = _other_spot(envelope or {}, where)
@@ -962,9 +965,9 @@ def _other_spot(envelope: Mapping[str, Any], where: Mapping[str, Any]) -> Any:
 
 
 def drawn_instead(spec: fp_registry.BlockSpec, envelope: Mapping[str, Any]) -> bool:
-    """등록표 `absent_when`({block, at} 또는 그 목록) — 그 자리가 차면 React 가 이 덩이 대신 다른 꼴을
-    그린다(입력 비가동 「넣을 칸이 없습니다.」 갈래의 표 · 이력, 호기 없는 Space 카드 — 12차 e01).
-    그 회차는 덩이 없음이다(지금 앱 쪽도 그 자리를 그리지 않는다)."""
+    """등록표 `absent_when`({block, at} 또는 그 목록) — 그 자리가 차면 React 가 이 덩이 대신 다른
+    꼴을 그린다(입력 비가동 「넣을 칸이 없습니다.」 갈래의 표 · 이력, 호기 없는 Space 카드 — 12차
+    e01). 그 회차는 덩이 없음이다(지금 앱 쪽도 그 자리를 그리지 않는다)."""
     wanted = (spec.api or {}).get("absent_when")
     if not wanted:
         return False

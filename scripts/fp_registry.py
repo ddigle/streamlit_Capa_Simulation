@@ -84,8 +84,8 @@ API_SHAPES: Final = frozenset(
     # 그 덩이가 없을 때 같은 자리 · 같은 꼴 표지를 싣는 다른 덩이(멈춘 회차의 화면 마크 — 지금 앱
     # 쪽은 같은 마크를 같은 찾는 법으로 뜬다).
     | {"or_block"}
-    # React 가 다른 덩이의 칸이 찼을 때 이 덩이 대신 다른 꼴을 그리면 덩이 없음(`absent_when`) · 같은
-    # 자리에 이어 그리는 다른 덩이 글(`append`) — 빈 설비 DB 회차(12차 e01).
+    # React 가 다른 덩이의 칸이 찼을 때 이 덩이 대신 다른 꼴을 그리면 덩이 없음(`absent_when`) ·
+    # 같은 자리에 이어 그리는 다른 덩이 글(`append`) — 빈 설비 DB 회차(12차 e01).
     | {"absent_when", "append"}
 )
 # 컴포넌트 자료에서 뜨는 몫 — 그리드 껍데기 본문(`body`) · feed 의 편집 범위 글(`scope`).
@@ -285,7 +285,8 @@ def problems(registry: Registry) -> list[str]:
 
 
 def _round_problems(registry: Registry, block_ids: set[str]) -> list[str]:
-    """회차 꼴 — 세션 칸 이름은 글, `require` · `absent` 는 등록한 덩이 id 이고 서로 겹치지 않는다."""
+    """회차 꼴 — 세션 칸 이름은 글, `require` · `absent` 는 등록한 덩이 id 이고 서로 겹치지
+    않는다."""
     found: list[str] = []
     for name, spec in registry.rounds.items():
         where = f"회차 {name}"

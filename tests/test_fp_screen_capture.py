@@ -42,7 +42,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 import pytest
@@ -471,9 +471,9 @@ def resolve(
             if leaf.kind != "markdown" or ":material/pending:" not in element_text(leaf.element):
                 continue
             texts = [element_text(leaf.element)]
-            hint = str(getattr(leaf.element.proto, "help", "") or "")
-            if hint:
-                texts.append(hint)
+            tooltip = str(getattr(leaf.element.proto, "help", "") or "")
+            if tooltip:
+                texts.append(tooltip)
             after = main[index + 1] if index + 1 < len(main) else None
             if after is not None and after.kind == "html":
                 texts.extend(html_texts(after.element.proto.body))
@@ -1312,10 +1312,15 @@ def test_the_mark_source_reads_the_two_cells_or_the_grey_line_without_the_alert_
     assert mark_texts(leaf("<p>다른 칸</p>")) == []
 
 
+# 등록표 덩이 하나를 뜨는 시험의 빈 앱 자리 — 표 · 글 · 마크 덩이는 앱을 보지 않는다(팝오버 덩이만).
+NO_APP = cast("AppTest", None)
+
+
 def test_a_page_stop_mark_spec_skips_the_marks_inside_tabs() -> None:
     """생산 계획 화면 덩이 `load_conversion/error`(`mark` + `outside_tabs`)는 탭 줄 앞 화면째 멈춤
     마크만 뜬다 — 셋째 표본 b3(수율 표만 멈춤)의 수율 탭 마크는 그 탭 몫이라 덩이 없음(새 서버 화면
-    덩이도 화면째 멈춤에만 선다). 나무를 걸을 때 둘러싼 `st.tabs` 탭 이름표가 잎에 실린다(12차 h02)."""
+    덩이도 화면째 멈춤에만 선다). 나무를 걸을 때 둘러싼 `st.tabs` 탭 이름표가 잎에 실린다(12차
+    h02)."""
     from capa_simulation.components import data_error_mark as mark
 
     registry = fp_registry.load()
@@ -1327,16 +1332,16 @@ def test_a_page_stop_mark_spec_skips_the_marks_inside_tabs() -> None:
     found: list[Leaf] = []
     walk(root, "main", None, found)
     assert [leaf.tab for leaf in found] == ["수율"]
-    assert resolve(spec, None, found, False) is None
+    assert resolve(spec, NO_APP, found, False) is None
     found.insert(0, Leaf("main", None, html))
-    block = resolve(spec, None, found, True)
+    block = resolve(spec, NO_APP, found, True)
     assert block == fp_core.items_block([mark.MARK_LABEL, mark.MARK_NEXT], keep_values=True)
 
 
 def test_a_frame_index_spec_keeps_the_hidden_index_cells_apart() -> None:
-    """등록표 `normalize.frame_index` 덩이는 감춘 색인(`index: hidden` — 표 값에서는 걷음)을 걷기 전에
-    `table_csv.index_cells` 꼴로 받아 해시로 싣는다 — 새 서버 표 자료 `frame_index` 와 같은 함수(12차
-    b49). 등록표가 묻지 않는 표는 칸이 없다."""
+    """등록표 `normalize.frame_index` 덩이는 감춘 색인(`index: hidden` — 표 값에서는 걷음)을 걷기
+    전에 `table_csv.index_cells` 꼴로 받아 해시로 싣는다 — 새 서버 표 자료 `frame_index` 와 같은
+    함수(12차 b49). 등록표가 묻지 않는 표는 칸이 없다."""
     frame = pd.DataFrame({"공정": ["B", "A", "C"], "값": [1.0, 2.0, 3.0]}, index=[3, 2, 0])
     proto = SimpleNamespace(
         arrow_data=SimpleNamespace(HasField=lambda _name: False),
@@ -1377,9 +1382,9 @@ def test_the_pending_source_reads_the_heading_its_help_and_the_slot() -> None:
     body = slot_html("설비 운영 DB 연결 대기", "", css_class=PENDING_SLOT_CLASS, min_height="72px")
     slot = SimpleNamespace(type="html", proto=SimpleNamespace(body=body))
     other = SimpleNamespace(type="caption", value="다른 글", proto=SimpleNamespace(help=""))
-    assert resolve(spec, None, [Leaf("main", None, other)], False) is None
+    assert resolve(spec, NO_APP, [Leaf("main", None, other)], False) is None
     found = [Leaf("main", None, other), Leaf("main", None, heading), Leaf("main", None, slot)]
-    block = resolve(spec, None, found, True)
+    block = resolve(spec, NO_APP, found, True)
     expected = ["#### :material/pending: Space 현황", "들어올 값", "설비 운영 DB 연결 대기"]
     assert block == fp_core.items_block(expected, keep_values=True)
     assert block["values"] == ["Space 현황", "들어올 값", "설비 운영 DB 연결 대기"]
@@ -1392,10 +1397,10 @@ def _frame_leaf(frame: pd.DataFrame) -> Leaf:
 def test_the_unit_list_spec_does_not_take_the_hidden_preference_table(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """가용설비 「분류별 내역 › 호기 목록」(`gap.units`)이 서지 않는 회차(넷째 표본 — 공식버전이 없어
-    Static 이 비고 범위가 빔 · 「표시할 값이 없습니다.」)에 같은 회차 본문 첫 표 — 숨은 회차에도 그리는
-    Preference 「입력 비가동」 표 — 를 집지 않는다(12차 h01: 10차부터의 지문 실패 1 은 그 오집음이었다).
-    호기 목록이 서면 그 표를 집는다. 거르는 열이 지금 `_unit_table` 열인지는
+    """가용설비 「분류별 내역 › 호기 목록」(`gap.units`)이 서지 않는 회차(넷째 표본 — 공식버전이
+    없어 Static 이 비고 범위가 빔 · 「표시할 값이 없습니다.」)에 같은 회차 본문 첫 표 — 숨은
+    회차에도 그리는 Preference 「입력 비가동」 표 — 를 집지 않는다(12차 h01: 10차부터의 지문 실패 1
+    은 그 오집음이었다). 호기 목록이 서면 그 표를 집는다. 거르는 열이 지금 `_unit_table` 열인지는
     `tests/test_fp_tools.py` 가 본다."""
     registry = fp_registry.load()
     spec = registry.block("available_equipment_status@Summary/gap.units")
@@ -1405,7 +1410,7 @@ def test_the_unit_list_spec_does_not_take_the_hidden_preference_table(
         {"월": ["26.11"], "공정": ["P1"], "분류": ["가용"], "설비명": ["U-01"], column: [30]}
     )
     preference = pd.DataFrame({"공정": ["P1"], "26.11": [0.0]})
-    assert resolve(spec, None, [_frame_leaf(preference)], False) is None
+    assert resolve(spec, NO_APP, [_frame_leaf(preference)], False) is None
     taken: list[pd.DataFrame] = []
 
     def table(element: Any, _spec: Any, _keep: bool) -> fp_core.Block:
@@ -1413,21 +1418,21 @@ def test_the_unit_list_spec_does_not_take_the_hidden_preference_table(
         return {}
 
     monkeypatch.setattr(sys.modules[__name__], "_table", table)
-    resolve(spec, None, [_frame_leaf(units), _frame_leaf(preference)], False)
+    resolve(spec, NO_APP, [_frame_leaf(units), _frame_leaf(preference)], False)
     assert len(taken) == 1 and list(taken[0].columns) == list(units.columns)
 
 
 def test_the_grey_line_spec_stands_only_when_a_line_stands() -> None:
-    """「Static 대비 일정」 회색 한 줄(`gap.lines` — `texts` + `absent_if_none`)은 든 글이 없으면 덩이
-    없음이다(새 서버는 줄이 없으면 키를 두지 않는다). 든 글이 있으면 그린 차례 글 덩이."""
+    """「Static 대비 일정」 회색 한 줄(`gap.lines` — `texts` + `absent_if_none`)은 든 글이 없으면
+    덩이 없음이다(새 서버는 줄이 없으면 키를 두지 않는다). 든 글이 있으면 그린 차례 글 덩이."""
     registry = fp_registry.load()
     spec = registry.block("available_equipment_status@Summary/gap.lines")
 
     def caption(text: str) -> Leaf:
         return Leaf("main", None, SimpleNamespace(type="caption", value=text))
 
-    assert resolve(spec, None, [caption("다른 글")], False) is None
-    block = resolve(spec, None, [caption("다른 글"), caption("표시할 값이 없습니다.")], True)
+    assert resolve(spec, NO_APP, [caption("다른 글")], False) is None
+    block = resolve(spec, NO_APP, [caption("다른 글"), caption("표시할 값이 없습니다.")], True)
     assert block is not None and block["n"] == 1
     assert block == fp_core.text_block(["표시할 값이 없습니다."], keep_values=True)
 
@@ -1626,8 +1631,8 @@ def _capture(
                     block = resolve(spec, app, found, keep)
                 except PositionMismatch as exc:
                     if (stopped or spec.id in quiet) and exc.fewer:
-                        # 멈춘 회차 · 회차의 「서지 않음」 표기 덩이 — 등록표보다 적게 선 자리는 덩이
-                        # 없음(빈 설비 DB 회차의 Summary 구획 — 호기가 있어야 선다).
+                        # 멈춘 회차 · 회차의 「서지 않음」 표기 덩이 — 등록표보다 적게 선 자리는
+                        # 덩이 없음(빈 설비 DB 회차의 Summary 구획 — 호기가 있어야 선다).
                         continue
                     error = f"위치 어긋남 — {exc}"
                     break

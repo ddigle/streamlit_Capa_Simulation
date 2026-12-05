@@ -1475,8 +1475,8 @@ def _round_registry(**round_fields: Any) -> fp_registry.Registry:
 
 def test_a_round_names_registered_blocks_and_keeps_require_apart_from_absent() -> None:
     """등록표 회차(`rounds`)는 about · 세션 값 · 세움(require) · 서지 않음(absent)이고, 두 목록은
-    등록한 덩이 id 이며 서로 겹치지 않는다(12차 e01). 실제 등록표의 빈 설비 DB 회차는 「샘플 데이터」
-    끔이고 꼴이 맞다."""
+    등록한 덩이 id 이며 서로 겹치지 않는다(12차 e01). 실제 등록표의 빈 설비 DB 회차는 「샘플
+    데이터」 끔이고 꼴이 맞다."""
     good = _round_registry(require=["s/a"], absent=["s/b"])
     assert not fp_registry.problems(good)
     spec = good.rounds["empty"]
@@ -1554,9 +1554,9 @@ def test_compare_cli_reads_the_round_from_the_header_and_the_registry(
 
 def test_screen_material_absent_when_and_append_follow_what_react_draws() -> None:
     """봉투 `data.screen` 은 덩이 이름 `@screen` 으로 읽고(호기 없는 Space 「조회할 호기 없음」 ·
-    「연결 대기」 — 12차 e02, 서버 고침 없음), `absent_when` 은 다른 덩이 자리가 차면 덩이 없음(React 가
-    대신 그리는 꼴 — 입력 비가동 「넣을 칸이 없습니다.」 갈래의 표), `append` 는 같은 자리에 이어 그리는
-    다른 덩이 글이다. 자리가 비면 덩이는 서지 않는다(보통 회차)."""
+    「연결 대기」 — 12차 e02, 서버 고침 없음), `absent_when` 은 다른 덩이 자리가 차면 덩이
+    없음(React 가 대신 그리는 꼴 — 입력 비가동 「넣을 칸이 없습니다.」 갈래의 표), `append` 는 같은
+    자리에 이어 그리는 다른 덩이 글이다. 자리가 비면 덩이는 서지 않는다(보통 회차)."""
     registry = fp_registry.parse(
         {
             "schema": fp_registry.SCHEMA,
@@ -1593,14 +1593,20 @@ def test_screen_material_absent_when_and_append_follow_what_react_draws() -> Non
                 "screen": {"card": {"value": "x"}, "pending": None}},
     }  # fmt: skip
     for empty, data in answers.items():
-        done = fp_api.capture(registry, lambda _path, _query, d=data: {"data": d}, {})
+
+        def fetch(_path: str, _query: Any, answer: dict[str, Any] = data) -> dict[str, Any]:
+            return {"data": answer}
+
+        done = fp_api.capture(registry, fetch, {})
         if empty:
             assert done.blocks["s/mark"] == fp_core.text_block(["조회할 호기 없음"])
             assert done.blocks["s/pending"] == fp_core.items_block(
                 ["Space 현황", "들어올 값", "설비 운영 DB 연결 대기"]
             )
             assert "s/table" not in done.blocks
-            assert done.blocks["s/caption"] == fp_core.text_block(["버전 없음", "넣을 칸이 없습니다."])
+            assert done.blocks["s/caption"] == fp_core.text_block(
+                ["버전 없음", "넣을 칸이 없습니다."]
+            )
         else:
             assert "s/mark" not in done.blocks and "s/pending" not in done.blocks
             assert done.blocks["s/table"] == fp_core.text_block(["표"])
@@ -1609,11 +1615,13 @@ def test_screen_material_absent_when_and_append_follow_what_react_draws() -> Non
 
 
 def test_the_unit_list_filter_column_is_a_column_the_current_table_always_carries() -> None:
-    """가용설비 gap.units 뜨기의 거르는 열(등록표 apptest.column — 12차 h01)은 지금 `_unit_table` 이 늘
-    싣는 열이다 — 아니면 호기 목록이 선 회차에도 덩이가 빠진다."""
+    """가용설비 gap.units 뜨기의 거르는 열(등록표 apptest.column — 12차 h01)은 지금 `_unit_table` 이
+    늘 싣는 열이다 — 아니면 호기 목록이 선 회차에도 덩이가 빠진다."""
     from capa_simulation.components.availability_gap_panel import _unit_table
 
-    column = str(fp_registry.load().block("available_equipment_status@Summary/gap.units").apptest["column"])
+    column = str(
+        fp_registry.load().block("available_equipment_status@Summary/gap.units").apptest["column"]
+    )
     rows = pd.DataFrame(
         {
             "공정": ["P1", "P1"],

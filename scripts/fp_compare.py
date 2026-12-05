@@ -117,7 +117,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if round_name and round_name == right["header"].get("round"):
         # 회차를 고른 판(머리가 다르면 위 견주기가 이미 멈췄다) — 그 회차의 뜻을 세우는 덩이 · 서지
         # 않음 표기 덩이를 등록표에서 읽어 본다(`--only` 로 좁혔으면 그 안만).
-        registry = fp_registry.load(Path(args.registry) if args.registry else fp_registry.REGISTRY_PATH)
+        registry = fp_registry.load(
+            Path(args.registry) if args.registry else fp_registry.REGISTRY_PATH
+        )
         spec = registry.rounds.get(str(round_name))
         if spec is None:
             print(f"멈춤 — 등록표에 없는 회차 {round_name}", file=sys.stderr)

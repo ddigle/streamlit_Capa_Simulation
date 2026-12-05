@@ -504,11 +504,11 @@ def test_a_static_failure_stays_in_the_tab_and_draws_the_schedule_only(
 def test_no_official_version_leaves_the_unit_list_out_like_the_page(
     app: Starlette, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """공식버전이 없는 저장소(넷째 표본) — 지금 페이지는 `load_page_context` 가 불러온 리비전 없음으로
-    멈춰 Static 을 어디서도 읽지 않는다(`static_availability` None · EQ-08). 모든 공정이 설비 쪽에만
-    있어 전체 합계 범위가 비고, 「분류별 내역 › 호기 목록」 은 「표시할 값이 없습니다.」 한 줄뿐 — 호기
-    목록 덩이가 없다(12차 h01: 10차부터 넷째 표본 지문 실패 1 `gap.units` 는 지금 앱 쪽 뜨기가 숨은
-    Preference 표를 집은 것 — 새 서버는 지금 패널과 같았다)."""
+    """공식버전이 없는 저장소(넷째 표본) — 지금 페이지는 `load_page_context` 가 불러온 리비전
+    없음으로 멈춰 Static 을 어디서도 읽지 않는다(`static_availability` None · EQ-08). 모든 공정이
+    설비 쪽에만 있어 전체 합계 범위가 비고, 「분류별 내역 › 호기 목록」 은 「표시할 값이 없습니다.」
+    한 줄뿐 — 호기 목록 덩이가 없다(12차 h01: 10차부터 넷째 표본 지문 실패 1 `gap.units` 는 지금 앱
+    쪽 뜨기가 숨은 Preference 표를 집은 것 — 새 서버는 지금 패널과 같았다)."""
     from capa_simulation.api import calc_entry
     from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE
 

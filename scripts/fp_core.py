@@ -264,7 +264,8 @@ def index_digest(frame: pd.DataFrame) -> str | None:
 def frame_index_digest(cells: Sequence[Mapping[str, Any]] | None) -> str | None:
     """표 색인 칸(`api.table_csv.index_cells` 꼴 — 줄마다 {원래 값, 보일 글}, 기본 0 ~ n-1 색인이면
     None)의 해시. 화면이 감춘 색인도 막대 「(index)」 · CSV index=1 로 보이는 칸이라 등록표
-    `normalize.frame_index` 덩이만 두 쪽이 따로 싣고 견준다(12차 b49 — 표 값 해시는 색인을 걷는다)."""
+    `normalize.frame_index` 덩이만 두 쪽이 따로 싣고 견준다(12차 b49 — 표 값 해시는 색인을
+    걷는다)."""
     if not cells:
         return None
     return h(dumps([[canon(cell.get("value")), canon(cell.get("text"))] for cell in cells]))
@@ -1086,10 +1087,10 @@ def unfilled(
 def stood(
     left: Mapping[str, Any], right: Mapping[str, Any], absent: Iterable[str]
 ) -> list[Finding]:
-    """이 회차에 서지 않아야 하는 덩이(등록표 회차 `absent` — 「서지 않음」 표기) 가운데 두 쪽 모두 선
-    것 — 실패. 두 쪽 값이 같으면 견주기는 통과시키므로, 서지 않음을 뜻으로 둔 덩이(빈 설비 DB 회차의
-    호기 목록 · 그림 등 — 지금 앱 쪽 「샘플 데이터」 끔이 걸렸는지)는 이것이 따로 본다. 한쪽에만 선
-    덩이는 견주기가 이미 「…에 없음」 실패로 낸다(두 번 세지 않는다)."""
+    """이 회차에 서지 않아야 하는 덩이(등록표 회차 `absent` — 「서지 않음」 표기) 가운데 두 쪽 모두
+    선 것 — 실패. 두 쪽 값이 같으면 견주기는 통과시키므로, 서지 않음을 뜻으로 둔 덩이(빈 설비 DB
+    회차의 호기 목록 · 그림 등 — 지금 앱 쪽 「샘플 데이터」 끔이 걸렸는지)는 이것이 따로 본다.
+    한쪽에만 선 덩이는 견주기가 이미 「…에 없음」 실패로 낸다(두 번 세지 않는다)."""
     out: list[Finding] = []
     for bid in absent:
         if bid in left["blocks"] and bid in right["blocks"]:
