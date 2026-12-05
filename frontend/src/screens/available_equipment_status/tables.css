@@ -39,37 +39,37 @@
 /* 「엑셀·CSV로 한꺼번에」 작업 줄은 창 제목 줄에 선다 — 지금 paste_window.css(st.dialog 본문을 풀어 작업 줄을 제목 옆으로 올림 · 제목이 길거나
    창이 좁으면 제목 아래로 접힘)와 같은 자리 · 틈(지금 앱 뿌리 14px 의 1.5rem 21 · 3.25rem 45.5 · 4.75rem 66.5 · 1.375rem 19.25 · 1rem 14).
    「CSV 양식 다운로드」 는 단추 바로 뒤(지금 paste_action_row — 오른쪽 끝으로 밀지 않음), 닫기 ×는 제자리(위 22.8 · 오른쪽 21). */
-dialog[data-key='equipment_import_dialog'][open] {
+[data-key='equipment_import_dialog'][open] {
   display: flex;
   flex-flow: row wrap;
   align-items: flex-start;
   align-content: flex-start;
   padding-bottom: 7px;
 }
-dialog[data-key='equipment_import_dialog'] > .stl-dialog-head,
-dialog[data-key='equipment_import_dialog'] > .stl-dialog-body,
-dialog[data-key='equipment_import_dialog'] .eq-import {
+[data-key='equipment_import_dialog'] > .stl-dialog-head,
+[data-key='equipment_import_dialog'] > .stl-dialog-body,
+[data-key='equipment_import_dialog'] .eq-import {
   display: contents;
 }
-dialog[data-key='equipment_import_dialog'] .stl-dialog-title {
+[data-key='equipment_import_dialog'] .stl-dialog-title {
   flex: 0 1 auto;
   order: -2;
   min-width: 0;
   max-width: calc(100% - 45.5px);
   padding: 21px 0 21px 21px;
 }
-dialog[data-key='equipment_import_dialog'] .stl-dialog-close {
+[data-key='equipment_import_dialog'] .stl-dialog-close {
   position: absolute;
   top: 22.8px;
   right: 21px;
   margin: 0;
 }
-dialog[data-key='equipment_import_dialog'] .eq-import > * {
+[data-key='equipment_import_dialog'] .eq-import > * {
   flex: 0 0 calc(100% - 42px);
   min-width: 0;
   margin: 0 21px 14px;
 }
-dialog[data-key='equipment_import_dialog'] .eq-import > .eq-import-actions {
+[data-key='equipment_import_dialog'] .eq-import > .eq-import-actions {
   flex: 0 1 auto;
   order: -1;
   align-self: flex-end;
@@ -77,7 +77,7 @@ dialog[data-key='equipment_import_dialog'] .eq-import > .eq-import-actions {
   margin: 0 45.5px 19.25px 21px;
   gap: 14px;
 }
-dialog[data-key='equipment_import_dialog'] .eq-import-actions .eq-dt-spacer {
+[data-key='equipment_import_dialog'] .eq-import-actions .eq-dt-spacer {
   display: none;
 }
 
