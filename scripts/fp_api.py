@@ -369,6 +369,10 @@ _ABSENT: Final = object()
 # 싣는다)를 등록표가 읽는 덩이 이름. 등록 덩이만 이 이름으로 받고, 등록표 밖 자료
 # 셈(unregistered)에는 넣지 않는다.
 ENVELOPE_ERROR: Final = "@error"
+# 봉투 `data.screen`(화면 재료 — 덩이가 아닌 화면 꼴 · 상태 글)을 읽는 덩이 이름. 지문 덩이로 따로 싣지
+# 않은 화면 고유 글(호기 없는 Space 「조회할 호기 없음」 · 「연결 대기」 — 12차 e02)을 등록표가 그 안
+# 자리(`pick` · `fields`)로 뜬다. 서버 응답은 그대로다.
+ENVELOPE_SCREEN: Final = "@screen"
 
 
 def _step(value: Any, step: Any) -> Any:
@@ -690,6 +694,15 @@ def shape_payload(
         payload = _figure_long(spec, payload, api["figure_long"])
     if api.get("vega_spec"):
         payload = _vega_spec(spec, payload)
+    if "append" in api:
+        # 같은 자리에 이어 그리는 다른 덩이 글({block, at} 목록 — 찼을 때만) — 입력 비가동 머리 값
+        # 뒤 「넣을 칸이 없습니다.」(React 는 downtime.meta.no_cells 를 같은 구획에 그린다, 12차 e01).
+        texts = [str(item) for item in _items(spec, payload)]
+        for where in api["append"]:
+            spot = _other_spot(envelope or {}, where)
+            if spot is not _ABSENT and spot:
+                texts.extend(_flat_texts(spot))
+        payload = {**payload, "items": texts} if isinstance(payload, Mapping) else {"items": texts}
     if "join" in api:
         join = api["join"]
         listed = _step(payload, join["list"]) if join.get("list") else payload
@@ -914,6 +927,8 @@ def capture(
                 done.unregistered[str(name)] = payload_class(registry, str(name), payload)
         if isinstance(body.get("error"), Mapping) and ENVELOPE_ERROR not in envelope:
             envelope = {**envelope, ENVELOPE_ERROR: body["error"]}
+        if isinstance(body.get("screen"), Mapping) and ENVELOPE_SCREEN not in envelope:
+            envelope = {**envelope, ENVELOPE_SCREEN: body["screen"]}
         for spec in specs:
             name = str((spec.api or {}).get("block") or spec.id)
             shaping = spec
@@ -933,11 +948,31 @@ def capture(
                     if isinstance(spare, Mapping) and "pick" in spare:
                         picked = list(spare["pick"])
                         shaping = replace(spec, api={**(spec.api or {}), "pick": picked})
-            if name in envelope:
+            if name in envelope and not drawn_instead(spec, envelope):
                 shaped = shape_payload(shaping, envelope[name], envelope)
                 if shaped is not None:
                     done.blocks[spec.id] = block_from_payload(spec, shaped, keep=keep)
     return done
+
+
+def _other_spot(envelope: Mapping[str, Any], where: Mapping[str, Any]) -> Any:
+    """같은 응답의 다른 덩이(`block`) 안 자리(`at` — 점으로 이은 걸음). 없으면 `_ABSENT`."""
+    other = envelope.get(str(where["block"]), _ABSENT)
+    return _ABSENT if other is _ABSENT else _at(other, str(where["at"]))
+
+
+def drawn_instead(spec: fp_registry.BlockSpec, envelope: Mapping[str, Any]) -> bool:
+    """등록표 `absent_when`({block, at} 또는 그 목록) — 그 자리가 차면 React 가 이 덩이 대신 다른 꼴을
+    그린다(입력 비가동 「넣을 칸이 없습니다.」 갈래의 표 · 이력, 호기 없는 Space 카드 — 12차 e01).
+    그 회차는 덩이 없음이다(지금 앱 쪽도 그 자리를 그리지 않는다)."""
+    wanted = (spec.api or {}).get("absent_when")
+    if not wanted:
+        return False
+    for where in wanted if isinstance(wanted, list) else [wanted]:
+        spot = _other_spot(envelope, where)
+        if spot is not _ABSENT and spot:
+            return True
+    return False
 
 
 def served_header(
@@ -1023,6 +1058,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default="",
         help="어둡게 회차 — 모든 창구에 theme=dark 를 싣는다(지금 앱 쪽 fp_screens --theme 과 짝)",
     )
+    parser.add_argument(
+        "--round",
+        default="",
+        help="지문 회차(등록표 rounds — 빈 설비 DB 등). 머리 round 에 싣는다(지금 앱 쪽과 짝)",
+    )
     return parser.parse_args(argv)
 
 
@@ -1080,6 +1120,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     import fp_service  # 입력 정체 · 합성 표지 — 지금 앱 쪽과 같은 함수
 
     registry = fp_registry.load(Path(args.registry) if args.registry else fp_registry.REGISTRY_PATH)
+    if args.round and args.round not in registry.rounds:
+        print(f"멈춤 — 등록표에 없는 회차 {args.round}", file=sys.stderr)
+        return 2
     restore: Callable[[], None] = lambda: None  # noqa: E731
     if args.modules and not args.app:
         print("멈춤 — --modules 는 손 안 ASGI 판(--app)만 켠다", file=sys.stderr)
@@ -1141,6 +1184,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "registry": registry.schema,
         "keep_values": keep,
         **({"theme": str(args.theme)} if args.theme else {}),
+        # 회차를 고른 판만(보통 회차의 머리는 그대로).
+        **({"round": str(args.round)} if args.round else {}),
         "views": sorted(done.metas),
         "unavailable": done.unavailable,
         "unregistered": unregistered_header(registry, done),

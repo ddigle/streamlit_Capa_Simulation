@@ -17,6 +17,9 @@
   보기).
 - `--require-filled` — 그 덩이들이 두 쪽 모두 있고 비지 않았어야(n ≥ 1) 한다. 견주기는 두 쪽 모두
   없는 덩이를 건너뛰므로, 표본이 그 덩이를 세웠는지(변형 표본의 알림 덩이 등)는 이 깃발로 본다.
+- 지문 머리에 회차(`round` — 등록표 `rounds`, 빈 설비 DB 등)가 실렸으면 그 회차의 `require`(두 쪽
+  모두 서고 비지 않아야)와 `absent`(「서지 않음」 표기 — 어느 쪽에든 서면 실패)를 함께 본다. 머리 줄
+  끝에 그 수를 적는다.
 - `--strict` — 경고 줄도 실패로 센다. 사람 검수 없이 자동 확인으로 넘기는 웨이브 관문은 이 깃발로
   돈다(그림 꼴 · 지표 색 · 머리 아이콘 · 보이는 글 못 견줌 같은 경고가 조용히 지나가지 않게).
 
@@ -49,6 +52,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--only", nargs="*", default=(), help="덩이 id 머리")
     parser.add_argument("--ignore-header", action="store_true")
     parser.add_argument("--strict", action="store_true", help="경고 줄도 실패로 센다(웨이브 관문)")
+    parser.add_argument("--registry", type=Path, help="등록표 경로(회차 — 비우면 scripts/…)")
     parser.add_argument(
         "--require-filled",
         nargs="*",
@@ -108,13 +112,36 @@ def main(argv: Sequence[str] | None = None) -> int:
         only = prefixed if only is None else only & prefixed
     findings = fp_core.compare(left, right, show_values=bool(args.show_values), only=only)
     findings += fp_core.unfilled(left, right, args.require_filled)
+    round_name = left["header"].get("round")
+    round_note = ""
+    if round_name and round_name == right["header"].get("round"):
+        # 회차를 고른 판(머리가 다르면 위 견주기가 이미 멈췄다) — 그 회차의 뜻을 세우는 덩이 · 서지
+        # 않음 표기 덩이를 등록표에서 읽어 본다(`--only` 로 좁혔으면 그 안만).
+        registry = fp_registry.load(Path(args.registry) if args.registry else fp_registry.REGISTRY_PATH)
+        spec = registry.rounds.get(str(round_name))
+        if spec is None:
+            print(f"멈춤 — 등록표에 없는 회차 {round_name}", file=sys.stderr)
+            return 2
+        # 좁힘은 덩이 id 머리(`--only`) · 새 서버 자리(`--only-api`)로 — 서 있는 덩이로 좁히면 두 쪽
+        # 모두 빠진 세움 덩이가 조용히 빠진다.
+        heads = tuple(args.only)
+        api_ids = set(registry.api_block_ids()) if args.only_api else None
+
+        def kept(bid: str) -> bool:
+            return (not heads or bid.startswith(heads)) and (api_ids is None or bid in api_ids)
+
+        wanted = [bid for bid in spec.require if kept(bid)]
+        quiet = [bid for bid in spec.absent if kept(bid)]
+        findings += fp_core.unfilled(left, right, wanted)
+        findings += fp_core.stood(left, right, quiet)
+        round_note = f" · 회차 {round_name}(세움 {len(wanted)} · 서지 않음 {len(quiet)})"
     compared = len(ids if only is None else ids & only)
     both = len(set(left["blocks"]) & set(right["blocks"]) & (ids if only is None else only))
     count = Counter(finding.severity for finding in findings)
     head = (
         f"견준 덩이 {compared} · 두 쪽 모두 {both} · 왼쪽 {len(left['blocks'])} · "
         f"오른쪽 {len(right['blocks'])} · 실패 {count['fail']} · 경고 {count['warn']} · "
-        f"정보 {count['info']}{' · 엄격(경고도 실패)' if args.strict else ''}"
+        f"정보 {count['info']}{' · 엄격(경고도 실패)' if args.strict else ''}{round_note}"
     )
     print(head)
     for finding in findings:

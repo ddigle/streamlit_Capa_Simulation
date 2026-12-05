@@ -66,6 +66,8 @@ APPTEST_SOURCES: Final = frozenset(
     # 멈춘 자리 「데이터 Error」 마크 두 칸 글 · 빈 상태 회색 한 줄
     # (`data_error_mark.place_html` — F1).
     | {"mark"}
+    # 연결 대기 자리(`sample_data.render_pending_source` — 제목 글 · 제목 풍선 · 점선 자리 글).
+    | {"pending"}
 )
 # 팝오버 덩이가 뜨는 몫.
 POPOVER_TAKES: Final = frozenset({"label", "table", "captions"})
@@ -82,6 +84,9 @@ API_SHAPES: Final = frozenset(
     # 그 덩이가 없을 때 같은 자리 · 같은 꼴 표지를 싣는 다른 덩이(멈춘 회차의 화면 마크 — 지금 앱
     # 쪽은 같은 마크를 같은 찾는 법으로 뜬다).
     | {"or_block"}
+    # React 가 다른 덩이의 칸이 찼을 때 이 덩이 대신 다른 꼴을 그리면 덩이 없음(`absent_when`) · 같은
+    # 자리에 이어 그리는 다른 덩이 글(`append`) — 빈 설비 DB 회차(12차 e01).
+    | {"absent_when", "append"}
 )
 # 컴포넌트 자료에서 뜨는 몫 — 그리드 껍데기 본문(`body`) · feed 의 편집 범위 글(`scope`).
 COMPONENT_PARTS: Final = frozenset({"body", "scope"})
@@ -128,6 +133,20 @@ class ScreenSpec:
 
 
 @dataclass(frozen=True)
+class RoundSpec:
+    """지문 회차 하나(등록표 `rounds`) — 그 회차에만 쓰는 지금 앱 세션 값(모든 화면에 — 예: 「샘플
+    데이터」 끔), 두 쪽 모두 서고 비지 않아야 하는 덩이(`require` — 회차의 뜻을 세우는 덩이), 두 쪽
+    모두 서지 않아야 하는 덩이(`absent` — 「서지 않음」 표기: 섰으면 실패). 지문 머리 `round` 에
+    이름이 실리고 견주기가 이 둘을 본다."""
+
+    id: str
+    about: str
+    session: Mapping[str, Any] = field(default_factory=dict)
+    require: tuple[str, ...] = ()
+    absent: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Registry:
     schema: str
     screens: tuple[ScreenSpec, ...]
@@ -144,6 +163,8 @@ class Registry:
     # 없는 덩이는 크기와 상관없이 「등록표 밖 자료」 로 센다(F1 — 크기 문턱이 작은 업무 값 덩이를
     # 꼴로 숨겼다).
     form: Mapping[str, str] = field(default_factory=dict)
+    # 지문 회차(빈 설비 DB 등) — 이름 → 회차(`RoundSpec`).
+    rounds: Mapping[str, RoundSpec] = field(default_factory=dict)
 
     def screen(self, screen_id: str) -> ScreenSpec:
         for screen in self.screens:
@@ -205,6 +226,16 @@ def parse(data: Mapping[str, Any]) -> Registry:
         new_only={str(key): str(value) for key, value in (data.get("new_only") or {}).items()},
         covered={str(key): str(value) for key, value in (data.get("covered") or {}).items()},
         form={str(key): str(value) for key, value in (data.get("form") or {}).items()},
+        rounds={
+            str(name): RoundSpec(
+                id=str(name),
+                about=str(item.get("about", "")),
+                session=dict(item.get("session") or {}),
+                require=tuple(str(block) for block in item.get("require") or ()),
+                absent=tuple(str(block) for block in item.get("absent") or ()),
+            )
+            for name, item in (data.get("rounds") or {}).items()
+        },
     )
 
 
@@ -249,6 +280,28 @@ def problems(registry: Registry) -> list[str]:
                     f"{where}: 새 서버 자리가 찬 덩이는 today({' · '.join(sorted(TODAY_KINDS))})를"
                     " 밝힌다 — 서버가 오늘을 얼리지 않는 동안 견줄 수 있나"
                 )
+    found.extend(_round_problems(registry, seen))
+    return found
+
+
+def _round_problems(registry: Registry, block_ids: set[str]) -> list[str]:
+    """회차 꼴 — 세션 칸 이름은 글, `require` · `absent` 는 등록한 덩이 id 이고 서로 겹치지 않는다."""
+    found: list[str] = []
+    for name, spec in registry.rounds.items():
+        where = f"회차 {name}"
+        if not spec.about:
+            found.append(f"{where}: about(무엇을 보는 회차인가)이 없다")
+        if not all(isinstance(key, str) for key in spec.session):
+            found.append(f"{where}: session 은 세션 칸 이름 → 값 객체여야 한다")
+        for kind, ids in (("require", spec.require), ("absent", spec.absent)):
+            unknown = sorted(set(ids) - block_ids)
+            if unknown:
+                found.append(f"{where}: {kind} 에 등록표에 없는 덩이 {unknown[:4]}")
+            if len(set(ids)) != len(ids):
+                found.append(f"{where}: {kind} 에 겹친 덩이가 있다")
+        both = sorted(set(spec.require) & set(spec.absent))
+        if both:
+            found.append(f"{where}: require · absent 에 함께 든 덩이 {both[:4]}")
     return found
 
 

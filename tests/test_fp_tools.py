@@ -1448,3 +1448,161 @@ def test_db_file_folders_in_alert_text_compare_as_one_mark() -> None:
         "<DB>/capa_simulation.duckdb"
     )
     assert fp_core.db_paths_marked(3) == 3
+
+
+# --------------------------------------------------------------------------- 회차(12차 e01 · e02)
+def _round_registry(**round_fields: Any) -> fp_registry.Registry:
+    return fp_registry.parse(
+        {
+            "schema": fp_registry.SCHEMA,
+            "screens": [
+                {
+                    "id": "s",
+                    "path": "s.py",
+                    "title": "S",
+                    "blocks": [
+                        {"id": "s/a", "kind": "text", "apptest": {"source": "title"},
+                         "api": {"view": "v", "block": "s/a"}, "today": "free"},
+                        {"id": "s/b", "kind": "text", "apptest": {"source": "title"},
+                         "api": {"view": "v", "block": "s/b"}, "today": "free"},
+                    ],
+                }
+            ],
+            "rounds": {"empty": {"about": "빈 회차", "session": {"k": False}, **round_fields}},
+        }
+    )  # fmt: skip
+
+
+def test_a_round_names_registered_blocks_and_keeps_require_apart_from_absent() -> None:
+    """등록표 회차(`rounds`)는 about · 세션 값 · 세움(require) · 서지 않음(absent)이고, 두 목록은
+    등록한 덩이 id 이며 서로 겹치지 않는다(12차 e01). 실제 등록표의 빈 설비 DB 회차는 「샘플 데이터」
+    끔이고 꼴이 맞다."""
+    good = _round_registry(require=["s/a"], absent=["s/b"])
+    assert not fp_registry.problems(good)
+    spec = good.rounds["empty"]
+    assert (spec.session, spec.require, spec.absent) == ({"k": False}, ("s/a",), ("s/b",))
+    bad = fp_registry.problems(_round_registry(require=["s/a", "s/x"], absent=["s/a"]))
+    assert any("등록표에 없는 덩이 ['s/x']" in line for line in bad), bad
+    assert any("함께 든 덩이 ['s/a']" in line for line in bad), bad
+    real = fp_registry.load()
+    empty = real.rounds["empty_fleet"]
+    assert empty.session == {"dynamic_capa_sample_data": False}
+    assert "space_status/no_units" in empty.require and "space_status/pending" in empty.require
+    assert "available_equipment_status@Summary/unit.list" in empty.absent
+    assert not fp_registry.problems(real)
+
+
+def test_a_round_block_that_stands_on_both_sides_fails_once() -> None:
+    """회차의 「서지 않음」 표기 덩이가 두 쪽 모두 서면 실패(값이 같아 견주기가 통과시키는 갈래) —
+    한쪽에만 서면 견주기가 이미 「…에 없음」 으로 내므로 다시 세지 않는다. 머리 `round` 가 다르면
+    견주지 않는다."""
+    header = {"input": "i", "today": "2026-11-02", "round": "empty"}
+    block = fp_core.text_block(["같음"])
+    both = fp_core.manifest(header, {"s/b": block})
+    one = fp_core.manifest(header, {})
+    stood = fp_core.stood(both, both, ["s/b"])
+    assert [(f.block, f.code, f.severity) for f in stood] == [("s/b", "stood", "fail")]
+    assert not fp_core.stood(both, one, ["s/b"])
+    assert [f.code for f in fp_core.compare(both, one)] == ["missing"]
+    plain = fp_core.manifest({"input": "i", "today": "2026-11-02"}, {"s/b": block})
+    refused = fp_core.compare(both, plain)
+    assert [f.code for f in refused] == ["header"] and "round" in refused[0].detail
+
+
+def test_compare_cli_reads_the_round_from_the_header_and_the_registry(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """머리에 회차가 실린 두 판은 등록표 그 회차의 세움 · 서지 않음을 함께 본다 — 세움 덩이가 두 쪽
+    모두 없으면 `--only` 머리로 좁혀도 실패(서 있는 덩이로 좁히지 않는다), 서지 않음 덩이가 두 쪽
+    모두 서면 실패. 회차 없는 판은 그대로."""
+    reg = tmp_path / "reg.json"
+    reg.write_text(
+        json.dumps(
+            {
+                "schema": fp_registry.SCHEMA,
+                "screens": [{"id": "s", "path": "s.py", "title": "S", "blocks": [
+                    {"id": "s/a", "kind": "text", "apptest": {"source": "title"}},
+                    {"id": "s/b", "kind": "text", "apptest": {"source": "title"}},
+                ]}],
+                "rounds": {"empty": {"about": "빈 회차", "require": ["s/a"], "absent": ["s/b"]}},
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )  # fmt: skip
+
+    def write(name: str, blocks: dict[str, Any], **header: Any) -> str:
+        path = tmp_path / name
+        manifest = fp_core.manifest({"input": "i", "today": "2026-11-02", **header}, blocks)
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        return str(path)
+
+    text = fp_core.text_block(["글"])
+    ok = write("ok.json", {"s/a": text}, round="empty")
+    assert fp_compare.main([ok, ok, "--strict", "--registry", str(reg)]) == 0
+    assert "회차 empty(세움 1 · 서지 않음 1)" in capsys.readouterr().out
+    bare = write("bare.json", {}, round="empty")
+    assert fp_compare.main([bare, bare, "--strict", "--only", "s", "--registry", str(reg)]) == 1
+    assert "s/a" in capsys.readouterr().out
+    stood = write("stood.json", {"s/a": text, "s/b": text}, round="empty")
+    assert fp_compare.main([stood, stood, "--strict", "--registry", str(reg)]) == 1
+    assert "서지 않음 표기" in capsys.readouterr().out
+    plain = write("plain.json", {})
+    assert fp_compare.main([plain, plain, "--strict", "--registry", str(reg)]) == 0
+    assert "회차" not in capsys.readouterr().out
+
+
+def test_screen_material_absent_when_and_append_follow_what_react_draws() -> None:
+    """봉투 `data.screen` 은 덩이 이름 `@screen` 으로 읽고(호기 없는 Space 「조회할 호기 없음」 ·
+    「연결 대기」 — 12차 e02, 서버 고침 없음), `absent_when` 은 다른 덩이 자리가 차면 덩이 없음(React 가
+    대신 그리는 꼴 — 입력 비가동 「넣을 칸이 없습니다.」 갈래의 표), `append` 는 같은 자리에 이어 그리는
+    다른 덩이 글이다. 자리가 비면 덩이는 서지 않는다(보통 회차)."""
+    registry = fp_registry.parse(
+        {
+            "schema": fp_registry.SCHEMA,
+            "screens": [{"id": "s", "path": "s.py", "title": "S", "blocks": [
+                {"id": "s/mark", "kind": "text", "apptest": {"source": "title"},
+                 "api": {"view": "v", "block": "@screen", "pick": ["card", "noUnits"],
+                         "fields": ["text"]}, "today": "free"},
+                {"id": "s/pending", "kind": "items", "apptest": {"source": "pending"},
+                 "api": {"view": "v", "block": "@screen", "pick": ["pending", "heading"],
+                         "fields": ["text", "help"],
+                         "append": [{"block": "@screen", "at": "pending.slot.title"}]},
+                 "today": "free"},
+                {"id": "s/table", "kind": "text", "apptest": {"source": "title"},
+                 "api": {"view": "v", "block": "s/table",
+                         "absent_when": {"block": "s/meta", "at": "no_cells"}}, "today": "free"},
+                {"id": "s/caption", "kind": "text", "apptest": {"source": "title"},
+                 "api": {"view": "v", "block": "s/caption",
+                         "append": [{"block": "s/meta", "at": "no_cells.text"}]}, "today": "free"},
+            ]}],
+        }
+    )  # fmt: skip
+    assert not fp_registry.problems(registry)
+    empty_screen = {
+        "card": {"noUnits": {"text": "조회할 호기 없음", "help": "풍선"}},
+        "pending": {"heading": {"text": "Space 현황", "help": "들어올 값"},
+                    "slot": {"title": "설비 운영 DB 연결 대기"}},
+    }  # fmt: skip
+    answers = {
+        True: {"blocks": {"s/table": {"items": ["표"]}, "s/caption": {"items": ["버전 없음"]},
+                          "s/meta": {"no_cells": {"text": "넣을 칸이 없습니다."}}},
+               "screen": empty_screen},
+        False: {"blocks": {"s/table": {"items": ["표"]}, "s/caption": {"items": ["버전 없음"]},
+                           "s/meta": {"no_cells": None}},
+                "screen": {"card": {"value": "x"}, "pending": None}},
+    }  # fmt: skip
+    for empty, data in answers.items():
+        done = fp_api.capture(registry, lambda _path, _query, d=data: {"data": d}, {})
+        if empty:
+            assert done.blocks["s/mark"] == fp_core.text_block(["조회할 호기 없음"])
+            assert done.blocks["s/pending"] == fp_core.items_block(
+                ["Space 현황", "들어올 값", "설비 운영 DB 연결 대기"]
+            )
+            assert "s/table" not in done.blocks
+            assert done.blocks["s/caption"] == fp_core.text_block(["버전 없음", "넣을 칸이 없습니다."])
+        else:
+            assert "s/mark" not in done.blocks and "s/pending" not in done.blocks
+            assert done.blocks["s/table"] == fp_core.text_block(["표"])
+            assert done.blocks["s/caption"] == fp_core.text_block(["버전 없음"])
+        assert "@screen" not in done.unregistered

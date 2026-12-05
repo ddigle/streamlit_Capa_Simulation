@@ -69,7 +69,9 @@ NAME_SHORT: Final = 8  # 열 이름 · 시트 이름 해시 길이
 # 머리에서 두 판이 같아야 견주는 칸 — 입력(DB 사본 바이트) · 「오늘」 · 모듈 판(모듈 뿌리 파일 ·
 # 끄는 스위치의 정체 — 모듈 켬 회차. 안 켠 판은 두 쪽 모두 없음이라 같다). 조회기간은 두 판 모두
 # 적었을 때만.
-HEADER_MUST_MATCH: Final = ("input", "today", "modules", "theme")
+# `round` — 지문 회차(등록표 `rounds` — 빈 설비 DB 등). 회차를 고른 판만 머리에 싣는다(없으면 두 쪽
+# 모두 None — 보통 회차는 그대로).
+HEADER_MUST_MATCH: Final = ("input", "today", "modules", "theme", "round")
 HEADER_MATCH_WHEN_BOTH: Final = ("period",)
 
 # 알림 표지 가운데 두 판(지금 앱 표지 · 새 서버 응답)이 함께 가져야 할 칸. 매번 다른 칸(`id` ·
@@ -1078,6 +1080,21 @@ def unfilled(
         if empty:
             detail = f"{' · '.join(empty)}에 없거나 빔 — 이 표본이 세워야 하는 덩이"
             out.append(Finding(bid, "fail", "unfilled", detail))
+    return out
+
+
+def stood(
+    left: Mapping[str, Any], right: Mapping[str, Any], absent: Iterable[str]
+) -> list[Finding]:
+    """이 회차에 서지 않아야 하는 덩이(등록표 회차 `absent` — 「서지 않음」 표기) 가운데 두 쪽 모두 선
+    것 — 실패. 두 쪽 값이 같으면 견주기는 통과시키므로, 서지 않음을 뜻으로 둔 덩이(빈 설비 DB 회차의
+    호기 목록 · 그림 등 — 지금 앱 쪽 「샘플 데이터」 끔이 걸렸는지)는 이것이 따로 본다. 한쪽에만 선
+    덩이는 견주기가 이미 「…에 없음」 실패로 낸다(두 번 세지 않는다)."""
+    out: list[Finding] = []
+    for bid in absent:
+        if bid in left["blocks"] and bid in right["blocks"]:
+            detail = "두 쪽 모두 섬 — 이 회차에 서지 않아야 하는 덩이(서지 않음 표기)"
+            out.append(Finding(bid, "fail", "stood", detail))
     return out
 
 

@@ -946,7 +946,8 @@
      "tab": "설비 시나리오",
      "apptest": {
       "source": "dataframe",
-      "order": 1
+      "order": 0,
+      "column": "리비전"
      },
      "producer": "components.equipment_scenario_management.revision_rows ← load_equipment_schedule_revisions(고른 설비 시나리오 = 세션 시나리오)",
      "api": {
@@ -3912,7 +3913,8 @@
      "kind": "text",
      "apptest": {
       "source": "texts",
-      "contains": "역산 가용"
+      "contains": "역산 가용",
+      "absent_if_none": true
      },
      "producer": "required_shortening_panel.basis_text(기준 · 오늘) · 멈춘 회차는 마크 곁 같은 글(React stop.basis — or_block)",
      "api": {
@@ -3929,6 +3931,24 @@
       }
      },
      "today": "depends"
+    },
+    {
+     "id": "required_shortening/empty",
+     "kind": "text",
+     "apptest": {
+      "source": "texts",
+      "contains": "등록된 호기가 없습니다.",
+      "absent_if_none": true
+     },
+     "producer": "호기가 없고 「샘플 데이터」 를 끈 회차의 본문 빈 결과 한 줄(app_pages/required_shortening — st.caption 「등록된 호기가 없습니다.」 뒤 st.stop) ↔ 새 서버 required_shortening/empty line(빈 설비 DB 회차 — 12차 e01). 계획이 빈 회차 · 기준선 목표 없음 줄은 이 회차들에 서지 않아 아직 글 조각을 싣지 않았다",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/empty",
+      "fields": [
+       "line"
+      ]
+     },
+     "today": "free"
     },
     {
      "id": "required_shortening/downloads.names",
@@ -4763,6 +4783,55 @@
      "today": "free"
     },
     {
+     "id": "available_equipment_status@Summary/empty",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "texts",
+      "contains": [
+       "등록된 호기가 없습니다.",
+       "조건에 맞는 설비가 없습니다."
+      ],
+      "absent_if_none": true
+     },
+     "producer": "Summary › Main 빈 결과 한 줄 — 호기가 없고 「샘플 데이터」 를 끈 회차는 탐색기 대신 「등록된 호기가 없습니다.」(app_pages/available_equipment_status), 조건에 맞는 호기가 없으면 탐색기의 「조건에 맞는 설비가 없습니다.」 ↔ 새 서버 @Summary/empty items(빈 설비 DB 회차의 빈 상태 덩이 자리 — 12차 e01)",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Summary/empty"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status@Summary/first_data",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "texts",
+      "contains": [
+       " **설비 마스터** ",
+       " **비가동 일정** ",
+       " **공정별 Cut-off** "
+      ],
+      "plain": true,
+      "absent_if_none": true
+     },
+     "producer": "저장된 설비 데이터가 없는 회차의 Main 머리 건수 줄(app_pages/available_equipment_status._render_first_data_checklist — 「✗ 설비 마스터 0건」 · 「✗ 비가동 일정 0건」 · 「✓ 공정별 Cut-off n건」) ↔ 새 서버 @Summary/first_data rows 의 mark · title · count(빈 설비 DB 회차 — 12차 e01). 단추 글 · 풍선은 꼴(firstData.test.tsx)",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Summary/first_data",
+      "join": {
+       "list": "rows",
+       "each": true,
+       "fields": [
+        "mark",
+        "title",
+        "count"
+       ]
+      }
+     },
+     "today": "free"
+    },
+    {
      "id": "available_equipment_status@Summary/alerts",
      "kind": "alerts",
      "tab": "Summary",
@@ -4932,7 +5001,13 @@
      "producer": "profile_caption.profile_version_caption ← persistence.equipment_cache.load_manual_downtime",
      "api": {
       "view": "available-equipment",
-      "block": "available_equipment_status@Preference/downtime.caption"
+      "block": "available_equipment_status@Preference/downtime.caption",
+      "append": [
+       {
+        "block": "available_equipment_status@Preference/downtime.meta",
+        "at": "no_cells.text"
+       }
+      ]
      },
      "today": "free"
     },
@@ -4949,7 +5024,11 @@
      "producer": "manual_downtime_tab.manual_editor_frame ← load_manual_downtime · 공정(설비 저장본) × 조회기간 달",
      "api": {
       "view": "available-equipment",
-      "block": "available_equipment_status@Preference/downtime.table"
+      "block": "available_equipment_status@Preference/downtime.table",
+      "absent_when": {
+       "block": "available_equipment_status@Preference/downtime.meta",
+       "at": "no_cells"
+      }
      },
      "today": "free",
      "normalize": {
@@ -4973,7 +5052,11 @@
      "producer": "manual_downtime_tab._history_frame ← load_manual_downtime_saves",
      "api": {
       "view": "available-equipment",
-      "block": "available_equipment_status@Preference/history.table"
+      "block": "available_equipment_status@Preference/history.table",
+      "absent_when": {
+       "block": "available_equipment_status@Preference/downtime.meta",
+       "at": "no_cells"
+      }
      },
      "today": "free",
      "normalize": {
@@ -5683,7 +5766,11 @@
      "producer": "입력 비가동 「저장 이력 n건」 펼침 상자 이름표(manual_downtime_editor) ↔ React history.label",
      "api": {
       "view": "available-equipment",
-      "block": "available_equipment_status@Preference/history.label"
+      "block": "available_equipment_status@Preference/history.label",
+      "absent_when": {
+       "block": "available_equipment_status@Preference/downtime.meta",
+       "at": "no_cells"
+      }
      },
      "today": "free"
     },
@@ -6922,9 +7009,85 @@
      "producer": "「Space 조건」 카드 위젯(색 기준 라디오 · 그룹 체크) ← space_color_basis.color_basis_groups",
      "api": {
       "path": "/api/v1/views/space-status",
-      "block": "space_status/card"
+      "block": "space_status/card",
+      "absent_when": {
+       "block": "@screen",
+       "at": "card.noUnits"
+      }
      },
      "today": "depends"
+    },
+    {
+     "id": "space_status/no_units",
+     "kind": "text",
+     "apptest": {
+      "source": "texts",
+      "area": "sidebar",
+      "contains": "조회할 호기 없음",
+      "absent_if_none": true
+     },
+     "producer": "호기 없는 화면(빈 설비 DB · 「샘플 데이터」 끔)의 「Space 조건」 카드 값 한 마디(sample_data.NO_UNITS_MARK — app_pages/space_status 의 st.caption) ↔ 새 서버 화면 재료 screen.card.noUnits.text(봉투 data.screen — @screen, 12차 e02)",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "@screen",
+      "pick": [
+       "card",
+       "noUnits"
+      ],
+      "fields": [
+       "text"
+      ]
+     },
+     "today": "free"
+    },
+    {
+     "id": "space_status/no_units.help",
+     "kind": "text",
+     "apptest": {
+      "source": "help",
+      "of": "조회할 호기 없음",
+      "area": "sidebar"
+     },
+     "producer": "그 값 한 마디의 풍선(NO_UNITS_HELP + SPACE_NO_UNITS_HELP 꼬리) ↔ screen.card.noUnits.help(@screen, 12차 e02)",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "@screen",
+      "pick": [
+       "card",
+       "noUnits"
+      ],
+      "fields": [
+       "help"
+      ]
+     },
+     "today": "free"
+    },
+    {
+     "id": "space_status/pending",
+     "kind": "items",
+     "apptest": {
+      "source": "pending"
+     },
+     "producer": "호기 없는 화면 본문 머리 「연결 대기」(sample_data.render_pending_source — 제목 「Space 현황」 · 제목 풍선(들어올 값) · 점선 자리 「설비 운영 DB 연결 대기」) ↔ screen.pending heading.text · heading.help · slot.title(@screen, 12차 e02)",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "@screen",
+      "pick": [
+       "pending",
+       "heading"
+      ],
+      "fields": [
+       "text",
+       "help"
+      ],
+      "append": [
+       {
+        "block": "@screen",
+        "at": "pending.slot.title"
+       }
+      ]
+     },
+     "today": "free"
     },
     {
      "id": "space_status/floors.toggle",
@@ -6999,6 +7162,7 @@
       "source": "texts",
       "area": "main",
       "contains": "자리 없음",
+      "absent_if_none": true,
       "session": {
        "space_color_basis": "필요 단축"
       }
@@ -8424,5 +8588,116 @@
   "available_equipment_status@Summary/inactive.empty": "빈 결과 한 줄(고정 글 둘) — 서버 시험 test_web_equipment_main 이 지킴",
   "available_equipment_status@Summary/picker": "공용 공정 판 글(고정 — 지금 process_field 판 글, 산출 결과 판과 같은 글)",
   "available_equipment_status@Summary/first_data": "첫 데이터 안내(저장본 없는 빈 설비 DB 에서만 — 합성 표본에는 서지 않음, 단추 · 건수 줄 글은 서버 시험 test_web_equipment_first_data 가 페이지 상수와 맞댐)"
+ },
+ "rounds": {
+  "empty_fleet": {
+   "about": "빈 설비 DB 회차(12차 e01) — 설비 DB 를 초기화만 한 합성 사본(호기 0 · 저장본 없음, 흔적 판은 옛 배포 계약 v3 리비전 한 줄). 지금 앱은 운영 밖에서 「샘플 데이터」 스위치 처음 값이 켬(합성 데모 fleet 을 덮음)이라 이 회차만 모든 화면을 끈 모습으로 그린다 — 새 앱은 스위치가 없고 늘 끈 모습(12-05 SAMPLE (나) · AE11). require 는 이 회차의 뜻을 세우는 덩이(호기 없음 표지 · 연결 대기 · 빈 상태 줄 · 상태 알림), absent 는 호기가 있어야 서는 덩이(서지 않음 표기 — 섰으면 지금 앱 쪽 스위치 끔이 걸리지 않았거나 새 서버가 빈 fleet 에 그림을 세움)",
+   "session": {
+    "dynamic_capa_sample_data": false
+   },
+   "require": [
+    "required_shortening/empty",
+    "constraint_simulation/error",
+    "available_equipment_status@Summary/empty",
+    "available_equipment_status@Summary/gap.lines",
+    "space_status/no_units",
+    "space_status/no_units.help",
+    "space_status/pending"
+   ],
+   "absent": [
+    "standard_target_capa/weekly.csv",
+    "required_shortening/board.table",
+    "required_shortening/board.imminent",
+    "required_shortening/download.units_csv",
+    "required_shortening/download.all_levels_csv",
+    "required_shortening/download.months_csv",
+    "required_shortening/download.report_xlsx",
+    "required_shortening/lob",
+    "required_shortening/cards",
+    "required_shortening/card.months",
+    "required_shortening/kpis",
+    "required_shortening/basis",
+    "required_shortening/downloads.names",
+    "required_shortening/baselines.options",
+    "required_shortening/baselines.picks",
+    "required_shortening/card.end_months",
+    "required_shortening/card.upeh_months",
+    "required_shortening/card.picks",
+    "required_shortening/card.processes",
+    "required_shortening/card.selected",
+    "constraint_simulation/kpis",
+    "constraint_simulation/chart",
+    "constraint_simulation/sheet.labels",
+    "constraint_simulation/sheet.months",
+    "constraint_simulation/schedule.kpis",
+    "constraint_simulation/schedule.chart",
+    "constraint_simulation/schedule.lines",
+    "constraint_simulation/sheet.help",
+    "available_equipment_status@Summary/weekly.heading",
+    "available_equipment_status@Summary/weekly.value",
+    "available_equipment_status@Summary/weekly.table",
+    "available_equipment_status@Summary/weekly.trend",
+    "available_equipment_status@Summary/process.table",
+    "available_equipment_status@Preference/downtime.table",
+    "available_equipment_status@Preference/history.table",
+    "available_equipment_status@Summary/weekly.figure",
+    "available_equipment_status@Summary/unit.heading",
+    "available_equipment_status@Summary/unit.value",
+    "available_equipment_status@Summary/unit.value.help",
+    "available_equipment_status@Summary/unit.figure",
+    "available_equipment_status@Summary/unit.counts",
+    "available_equipment_status@Summary/unit.list",
+    "available_equipment_status@Summary/lifecycle.heading",
+    "available_equipment_status@Summary/lifecycle.figure",
+    "available_equipment_status@Summary/lifecycle.more",
+    "available_equipment_status@Summary/lifecycle.more.help",
+    "available_equipment_status@Summary/inactive.heading",
+    "available_equipment_status@Summary/inactive.table",
+    "available_equipment_status@Summary/inactive.month.heading",
+    "available_equipment_status@Summary/inactive.month.help",
+    "available_equipment_status@Summary/inactive.month.table",
+    "available_equipment_status/history.revisions",
+    "available_equipment_status/history.commons",
+    "available_equipment_status@Preference/history.label",
+    "available_equipment_status@Summary/gap.figure",
+    "available_equipment_status@Summary/gap.sheet.labels",
+    "available_equipment_status@Summary/gap.sheet.months",
+    "available_equipment_status@Summary/gap.units",
+    "available_equipment_status@Summary/gap.check",
+    "available_equipment_status@Summary/qual.heading",
+    "available_equipment_status@Summary/qual.table",
+    "available_equipment_status@Summary/qual.counts",
+    "available_equipment_status@Summary/qual.figure",
+    "available_equipment_status@Summary/transition.heading",
+    "available_equipment_status@Summary/transition.metrics",
+    "available_equipment_status@Summary/transition.summary",
+    "available_equipment_status@Summary/transition.figure",
+    "available_equipment_status@Summary/transition.list",
+    "available_equipment_status@Summary/v1.unit.heading",
+    "available_equipment_status@Summary/v1.unit.value",
+    "available_equipment_status@Summary/v1.unit.counts",
+    "available_equipment_status@Summary/v1.unit.figure",
+    "available_equipment_status@Summary/v1.unit.list",
+    "available_equipment_status@Summary/v1.inactive.heading",
+    "available_equipment_status@Summary/v1.inactive.table",
+    "available_equipment_status@Summary/v1.inactive.month.heading",
+    "available_equipment_status@Summary/v1.inactive.month.table",
+    "available_equipment_status@Summary/v1.qual.heading",
+    "available_equipment_status@Summary/v1.qual.table",
+    "available_equipment_status@Summary/v1.qual.counts",
+    "available_equipment_status@Summary/v1.qual.figure",
+    "available_equipment_status@Summary/v2.transition.heading",
+    "available_equipment_status@Summary/v2.transition.metrics",
+    "available_equipment_status@Summary/v2.transition.summary",
+    "available_equipment_status@Summary/v2.transition.figure",
+    "available_equipment_status@Summary/v2.transition.list",
+    "available_equipment_status@Summary/v3.lifecycle.heading",
+    "available_equipment_status@Summary/v3.lifecycle.figure",
+    "available_equipment_status@Summary/v3.lifecycle.more",
+    "space_status/floors.inactive",
+    "space_status/card",
+    "space_status/short.summary"
+   ]
+  }
  }
 }

@@ -22,7 +22,9 @@
 싣는다) · `FP_REGISTRY`(등록표 경로 — 비우면 `scripts/fp_registry.json`) · `FP_MODULES_ROOT`(모듈 켬
 회차 — `tests/conftest.py` 가 없는 자리로 돌린 모듈 뿌리를 이 시험 안에서만 다시 켠다. 머리
 `modules` 에 그 판의 정체) · `FP_THEME`(dark 면 어둡게 회차 — 화면마다 주소 인자 `theme` 로 그리고
-머리 `theme` 에 적는다. 서버 그림 · 표 색이 테마를 따르는 덩이를 어둡게도 견준다).
+머리 `theme` 에 적는다. 서버 그림 · 표 색이 테마를 따르는 덩이를 어둡게도 견준다) · `FP_ROUND`(지문
+회차 — 등록표 `rounds` 의 그 회차 세션 값을 모든 화면에 넣고 머리 `round` 에 이름을 적는다. 빈 설비
+DB 회차는 「샘플 데이터」 끔).
 """
 
 from __future__ import annotations
@@ -131,6 +133,8 @@ def stopped_absent(block: fp_core.Block | None) -> bool:
 
 # 어둡게 회차(`FP_THEME`) — 비면 밝게(기본).
 THEME: str = os.environ.get("FP_THEME", "").strip()
+# 지문 회차(`FP_ROUND` — 등록표 `rounds`) — 비면 보통 회차.
+ROUND: str = os.environ.get("FP_ROUND", "").strip()
 
 
 @dataclass
@@ -460,6 +464,21 @@ def resolve(
         if not places or (where.get("single") and len(places) > 1):
             return None
         return fp_core.items_block(places[0], keep_values=keep)
+    if source == "pending":
+        # 연결 대기 자리(`sample_data.render_pending_source`) — 제목 마크다운(「:material/pending:」
+        # 머리) 글 · 그 풍선, 바로 뒤 점선 자리 html 의 글 마디. 자리가 없으면 덩이 없음.
+        for index, leaf in enumerate(main):
+            if leaf.kind != "markdown" or ":material/pending:" not in element_text(leaf.element):
+                continue
+            texts = [element_text(leaf.element)]
+            hint = str(getattr(leaf.element.proto, "help", "") or "")
+            if hint:
+                texts.append(hint)
+            after = main[index + 1] if index + 1 < len(main) else None
+            if after is not None and after.kind == "html":
+                texts.extend(html_texts(after.element.proto.body))
+            return fp_core.items_block(texts, keep_values=keep)
+        return None
     if source == "html":
         head = str(where.get("expander", ""))
         # `contains` — 보이는 글에 그 조각이 든 html 만(한 화면에 여러 html 이 설 때 — 필요 단축
@@ -1341,6 +1360,31 @@ def test_a_frame_index_spec_keeps_the_hidden_index_cells_apart() -> None:
     assert _table(plain, spec({"frame_index": True}), False)["frame_index"] is None
 
 
+def test_the_pending_source_reads_the_heading_its_help_and_the_slot() -> None:
+    """`pending` 덩이(호기 없는 Space 「연결 대기」 — 12차 e02)는 지금 `render_pending_source` 가
+    그리는 제목 마크다운(「:material/pending:」) 글 · 그 풍선 · 바로 뒤 점선 자리 html 의 글 마디다.
+    자리가 없으면 덩이 없음."""
+    from capa_simulation.components.module_slot import slot_html
+    from capa_simulation.components.sample_data import PENDING_SLOT_CLASS
+
+    registry = fp_registry.load()
+    spec = registry.block("space_status/pending")
+    heading = SimpleNamespace(
+        type="markdown",
+        value="#### :material/pending: Space 현황",
+        proto=SimpleNamespace(help="들어올 값"),
+    )
+    body = slot_html("설비 운영 DB 연결 대기", "", css_class=PENDING_SLOT_CLASS, min_height="72px")
+    slot = SimpleNamespace(type="html", proto=SimpleNamespace(body=body))
+    other = SimpleNamespace(type="caption", value="다른 글", proto=SimpleNamespace(help=""))
+    assert resolve(spec, None, [Leaf("main", None, other)], False) is None
+    found = [Leaf("main", None, other), Leaf("main", None, heading), Leaf("main", None, slot)]
+    block = resolve(spec, None, found, True)
+    expected = ["#### :material/pending: Space 현황", "들어올 값", "설비 운영 DB 연결 대기"]
+    assert block == fp_core.items_block(expected, keep_values=True)
+    assert block["values"] == ["Space 현황", "들어올 값", "설비 운영 DB 연결 대기"]
+
+
 def _frame_leaf(frame: pd.DataFrame) -> Leaf:
     return Leaf("main", None, SimpleNamespace(type="dataframe", value=frame))
 
@@ -1422,6 +1466,7 @@ def test_capture_screens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 
     registry = fp_registry.load(Path(os.environ.get("FP_REGISTRY") or fp_registry.REGISTRY_PATH))
     assert not fp_registry.problems(registry)
+    assert not ROUND or ROUND in registry.rounds, f"등록표에 없는 회차 {ROUND}"
     POPOVER_BLOCK_KEYS.clear()
     POPOVER_BLOCK_KEYS.update(
         str(spec.apptest["key"])
@@ -1459,6 +1504,8 @@ def test_capture_screens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         "modules": modules,
         # 어둡게 회차만 적는다(밝게 — 기본 — 판의 머리는 그대로).
         **({"theme": THEME} if THEME else {}),
+        # 회차를 고른 판만(보통 회차의 머리는 그대로).
+        **({"round": ROUND} if ROUND else {}),
     }
     out = Path(os.environ["FP_OUT"])
     out.write_text(
@@ -1520,6 +1567,8 @@ def _capture(
     started = time.perf_counter()
     blocks: dict[str, fp_core.Block] = {}
     report: dict[str, Any] = {"pages": {}}
+    # 회차의 「서지 않음」 표기 덩이(등록표 회차 `absent`) — 자리가 모자라도 위치 어긋남이 아니다.
+    quiet = set(registry.rounds[ROUND].absent) if ROUND else set()
     period: list[int] | None = None
     specs = {Path(spec.path).stem: spec for spec in ALL_SPECS}
 
@@ -1537,6 +1586,10 @@ def _capture(
             app.session_state[remembered_tab_key(tab[0])] = tab[1]
         if stem in {s.id for s in registry.screens}:
             for name, value in registry.screen(stem).session.items():
+                app.session_state[name] = value
+        if ROUND:
+            # 회차 세션 값 — 모든 화면에(빈 설비 DB 회차: 「샘플 데이터」 끔 — 새 앱은 늘 끈 모습).
+            for name, value in registry.rounds[ROUND].session.items():
                 app.session_state[name] = value
         # 등록표 `apptest.session` — 그 세션 값으로 다시 그린 화면에서만 뜨는 덩이(종류 단추 등).
         # 팝업 덩이의 열림 칸은 첫 회차 뒤에 적는다(아래).
@@ -1585,7 +1638,9 @@ def _capture(
                 try:
                     block = resolve(spec, app, found, keep)
                 except PositionMismatch as exc:
-                    if stopped and exc.fewer:
+                    if (stopped or spec.id in quiet) and exc.fewer:
+                        # 멈춘 회차 · 회차의 「서지 않음」 표기 덩이 — 등록표보다 적게 선 자리는 덩이
+                        # 없음(빈 설비 DB 회차의 Summary 구획 — 호기가 있어야 선다).
                         continue
                     error = f"위치 어긋남 — {exc}"
                     break
