@@ -1183,6 +1183,9 @@ def summary(
             and names.empty
             and not others
             and not side_tables
+            # 「호기 정보」 칸도 불러오기가 함께 버릴 설비 마스터 편집이다(지금 화면 조건
+            # `not sheet_count` — 「다른 편집」 셈에서 뺀 칸이라 따로 본다).
+            and not sheet_count
             # 설비 마스터 표의 못 읽은 칸도 함께 버려질 편집이다(지금 한 버퍼 — 세 표 편집은 위
             # 「다른 편집」 · 「표 편집」 이 센다).
             and not draft.overlay

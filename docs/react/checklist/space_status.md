@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 484(확신 상 40 · 중 234 · 하 210) · 화면에서 찾을 것이 있는 항목 342 · 손으로 볼 항목 87 · 찾을 것 1193(화면 글 · 요소 892)
+- 항목 485(확신 상 40 · 중 235 · 하 210) · 화면에서 찾을 것이 있는 항목 343 · 손으로 볼 항목 87 · 찾을 것 1196(화면 글 · 요소 894)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1174,6 +1174,10 @@
   - 보임 「그 시나리오의 최신 r3으로 옮깁니다」 — help · action · session · meta
 - [ ] 남이 지운 호기(EQ-01)의 편집은 다시 얹지 않고 이름을 적는다 — 다른 호기(EQ-02)는 얹는다. 알림 글이 지금 화면과 같다. — `tests/test_web_space_overlay.py::test_a_unit_someone_else_deleted_is_named_like_the_page` · 확신 중
   - 보임 「빠진 호기 1대(EQ-01)의 편집은 뺐습니다」 — rebuilt
+- [ ] 「호기 정보」 창 칸이 함께 남은 잠김 — 불러오기가 그 칸까지 버리므로 한 단계 단추가 없고 「배치 변경만 버리기」 만 선다(지금 화면 `not sheet_count` 조건). 상자 머리 조각은 두 벌 같다. — `tests/test_web_space_overlay.py::test_a_window_cell_keeps_the_one_step_load_away_like_the_page` · 확신 중
+  - 같음 「배치 변경만 버리기」 button `space_layout_discard_layout` — label · button
+  - 안 보임 「loadLatest」 (소스 조각)
+  - 같음 「호기 배치 1건 · 호기 정보 칸 1건」 차례 — parts
 - [ ] 공식 세션 층 편집기의 캔버스 하한에 가정 설비 시나리오 배치가 든다 — 옛 화면이 그보다 작은 캔버스를 보내면 적용을 받지 않는다(지금 화면과 같은 글). 하한 이상이면 받는다. — `tests/test_web_space_overlay.py::test_an_apply_canvas_below_a_hypothetical_layout_is_refused_like_the_page` · 확신 중
   - 같음 「셋업 실무」 — name · overlay
 - [ ] 다시 얹을 편집이 남이 지운 호기 하나뿐이면(다시 얹은 0대) 버렸다는 일반 글에 빠진 호기와 까닭을 적고 「다시 옮기세요」 라 하지 않는다 — 지금 화면과 같은 글, 편집본은 저장본 그대로. — `tests/test_web_space_overlay.py::test_an_edit_only_of_a_unit_someone_else_deleted_names_it_like_the_page` · 확신 중

@@ -621,6 +621,56 @@ def test_a_rename_keeps_the_one_step_load_away_like_the_page(tmp_path: Path) -> 
     assert summary["layoutLocked"] is True and "loadLatest" not in summary
 
 
+def test_a_window_cell_keeps_the_one_step_load_away_like_the_page(
+    tmp_path: Path, editor_calls: list[dict[str, Any]]
+) -> None:
+    """「호기 정보」 창 칸이 함께 남은 잠김 — 불러오기가 그 칸까지 버리므로 한 단계 단추가 없고
+    「배치 변경만 버리기」 만 선다(지금 화면 `not sheet_count` 조건). 상자 머리 조각은 두 벌
+    같다."""
+    cell = [{"id": "EQ-02", "col": "투자구분", "text": "개발"}]
+    page_dir, api_dir = _two_overlays(tmp_path)
+    page_repo, page_setup = _overlay(page_dir)
+    app = _ok(
+        _space(
+            page_dir, page_setup, _scenario(page_repo, page_setup).latest_schedule_revision_id
+        ).run()
+    )
+    _apply_eq02(app, editor_calls)
+    app.session_state[FAKE_APPLY_KEY] = {
+        "epoch": editor_calls[-1]["epoch"],
+        "changes": [],
+        "cells": cell,
+        "canvas": None,
+        "marks": None,
+    }
+    _ok(app.run())
+    theirs = _session(page_repo, page_setup)
+    page_repo.save_equipment(
+        _request(theirs, page_setup, equipment=_set(theirs.equipment, "EQ-01", "X좌표", 70.0))
+    )
+    _forget_caches()
+    _ok(app.run())
+    page_head = next(text for text in _texts(app) if "저장 안 한 배치 변경" in text)
+    assert _one_step_buttons(app) == []
+    assert app.button(key="space_layout_discard_layout").label == "배치 변경만 버리기"
+
+    repository, setup = _overlay(api_dir)
+    pinned = _scenario(repository, setup).latest_schedule_revision_id
+    api = Api(api_dir / "equipment.duckdb", (setup, pinned))
+    assert api.apply(changes=[EQ02_MOVE])["accepted"] is True
+    assert api.apply(cells=cell)["accepted"] is True
+    theirs = _session(repository, setup)
+    repository.save_equipment(
+        _request(theirs, setup, equipment=_set(theirs.equipment, "EQ-01", "X좌표", 70.0))
+    )
+    _forget_caches()
+    summary = api.get("/space/draft")
+
+    assert summary["layoutLocked"] is True and "loadLatest" not in summary, summary
+    assert summary["parts"] == ["호기 배치 1건", "호기 정보 칸 1건"]
+    assert " · ".join(summary["parts"]) in page_head
+
+
 def test_a_stale_assumption_with_another_layout_locks_like_the_page(
     tmp_path: Path, editor_calls: list[dict[str, Any]]
 ) -> None:
