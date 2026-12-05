@@ -189,19 +189,26 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
   )
 }
 
+/** 고르기 목록 밖 저장값의 칸 글 — 지금 SelectboxColumn 은 목록(조회기간 달 · 이번 계산 공정) 밖 저장값을 빈칸으로 그리되 필수 세모를 달지 않고,
+ *  손대지 않으면 그 값을 그대로 저장한다(st.data_editor 는 고친 칸만 바꾼다 — 27.03 줄 공정). 표 칸에는 공백 한 칸을 두고(빈 값이 아니라 필수 빈칸 표지 ·
+ *  저장 거름에 걸리지 않는다) 원래 값은 줄 열쇠로 쥐어 저장 때 되돌린다. 고르면 고른 값이 간다. */
+export const OUTSIDE_CHOICE = ' '
+
+export type ExecutionGrid = { table: LocalTable; outside: Map<string, { month?: number; process?: string }> }
+
 /** 확보율 보정 표 칸 — 값 칸 글(년월 · 공정은 보이는 글, 저장 때 값으로 되돌림). */
-function executionTable(data: SettingsData, profile: Execution): LocalTable {
+export function executionTable(data: SettingsData, profile: Execution): ExecutionGrid {
   const t = texts(data, 'execution')
   const columns = t.columns as string[]
   const monthLabel = new Map(data.inputs.months.map((month, at) => [month, data.inputs.month_labels[at] ?? String(month)]))
   const processLabel = new Map(data.inputs.processes.map((option) => [option.value, option.label]))
   const cells = (row: ExecutionRow): CellValue[] => [
-    row.month === null ? null : (monthLabel.get(row.month) ?? String(row.month)),
-    row.process === null ? null : (processLabel.get(row.process) ?? row.process),
+    row.month === null ? null : (monthLabel.get(row.month) ?? OUTSIDE_CHOICE),
+    row.process === null ? null : (processLabel.get(row.process) ?? OUTSIDE_CHOICE),
     row.delta,
     row.note || null,
   ]
-  return new LocalTable({
+  const table = new LocalTable({
     table: 'HOME_EXECUTION',
     title: String(t.title),
     columns: [
@@ -212,13 +219,23 @@ function executionTable(data: SettingsData, profile: Execution): LocalTable {
     ],
     rows: profile.rows.map(cells),
   })
+  const outside = new Map<string, { month?: number; process?: string }>()
+  profile.rows.forEach((row, at) => {
+    const key = table.store.shell.keys[at]
+    if (key === undefined) return
+    const held: { month?: number; process?: string } = {}
+    if (row.month !== null && !monthLabel.has(row.month)) held.month = row.month
+    if (row.process !== null && !processLabel.has(row.process)) held.process = row.process
+    if (held.month !== undefined || held.process !== undefined) outside.set(key, held)
+  })
+  return { table, outside }
 }
 
 function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
   const { data, profile } = props
   const t = texts(data, 'execution')
   const readOnly = data.read_only
-  const [table] = useState(() => executionTable(data, profile))
+  const [{ table, outside }] = useState(() => executionTable(data, profile))
   const [note, setNote] = useNote('home_execution')
   const saver = useSaver('home_execution')
   const months = data.inputs.months
@@ -229,12 +246,21 @@ function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
     await table.sender.settled()
     const monthOf = new Map(data.inputs.month_labels.map((label, at) => [label, months[at] ?? null]))
     const processOf = new Map(processes.map((option) => [option.label, option.value]))
+    const keys = table.store.shell.keys
     const rows = table
       .values()
-      .filter((row) => !table.incomplete(row))
-      .map((row) => {
-        const month = row[0] === null ? null : (monthOf.get(String(row[0])) ?? (Number.isFinite(Number(row[0])) ? Number(row[0]) : null))
-        const process = row[1] === null ? null : (processOf.get(String(row[1])) ?? String(row[1]))
+      .map((row, at) => ({ row, held: outside.get(keys[at] ?? '') }))
+      .filter(({ row }) => !table.incomplete(row))
+      .map(({ row, held }) => {
+        // 목록 밖 저장값을 빈칸으로 그린 칸은 손대지 않았으면 그 값 그대로(지금 st.data_editor).
+        const month =
+          row[0] === OUTSIDE_CHOICE && held?.month !== undefined
+            ? held.month
+            : row[0] === null
+              ? null
+              : (monthOf.get(String(row[0])) ?? (Number.isFinite(Number(row[0])) ? Number(row[0]) : null))
+        const process =
+          row[1] === OUTSIDE_CHOICE && held?.process !== undefined ? held.process : row[1] === null ? null : (processOf.get(String(row[1])) ?? String(row[1]))
         return { month, process, delta: typeof row[2] === 'number' ? row[2] : toNumber(String(row[2] ?? '')), note: row[3] === null ? '' : String(row[3]) }
       })
     void saver.run('PUT', '/profiles/execution-capacity', { rows, note, expected_version: profile.version })

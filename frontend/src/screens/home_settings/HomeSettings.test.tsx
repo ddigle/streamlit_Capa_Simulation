@@ -372,3 +372,44 @@ describe('「HOME 설정」 상자 · 폼 상자 · 표 앞 띄움(지금 st.con
     expect(document.querySelector('[data-key="home_summary_form"]')?.classList.contains('hs-form-plain')).toBe(true)
   })
 })
+
+describe('「HOME 설정」 확보율 보정 — 고르기 목록 밖 저장값(지금 SelectboxColumn — 12차 a23)', () => {
+  it('목록 밖 공정 · 년월은 빈칸(필수 세모 없음)으로 그리고, 손대지 않고 저장하면 그 값 그대로 보낸다', async () => {
+    data = fixture()
+    data = {
+      ...data,
+      inputs: { ...data.inputs, months: [202601, 202602], month_labels: ['26.01', '26.02'], processes: [{ value: 'DEMO_A', label: 'DEMO A' }] },
+      execution: {
+        version: 5,
+        caption: 'c',
+        rows: [
+          { month: 202602, process: 'DEMO_A', delta: -8, note: 'DEMO 비가동' },
+          { month: 202602, process: 'DEMO_GONE', delta: 10, note: 'DEMO 목록 밖 공정' },
+          { month: 202912, process: 'DEMO_A', delta: 2, note: 'DEMO 목록 밖 달' },
+        ],
+      },
+    }
+    homeSettingsStore.setState({ open: true, tab: 2, focusCase: null })
+    mount()
+    const box = (await screen.findByText('확보율 보정 저장')).closest('[data-key="home_execution"]') as HTMLElement
+    const grid = box.querySelector('[data-testid="cg-local"]') as HTMLElement
+    const rows = [...grid.querySelectorAll('.cg-row:not(.cg-append)')]
+    const cells = (row: Element) => [...row.querySelectorAll('[role="gridcell"]')]
+    expect(cells(rows[1] as Element).map((cell) => (cell.textContent ?? '').trim())).toEqual(['26.02', '', '10.0', 'DEMO 목록 밖 공정'])
+    expect(cells(rows[2] as Element).map((cell) => (cell.textContent ?? '').trim())).toEqual(['', 'DEMO A', '2.0', 'DEMO 목록 밖 달'])
+    expect(grid.querySelectorAll('.is-missing')).toHaveLength(0)
+    await act(async () => {
+      fireEvent.click(screen.getByText('확보율 보정 저장'))
+      for (let k = 0; k < 10; k += 1) await Promise.resolve()
+    })
+    const sent = calls.find((call) => call.url.includes('/profiles/execution-capacity'))
+    expect(sent?.body).toMatchObject({
+      rows: [
+        { month: 202602, process: 'DEMO_A', delta: -8, note: 'DEMO 비가동' },
+        { month: 202602, process: 'DEMO_GONE', delta: 10, note: 'DEMO 목록 밖 공정' },
+        { month: 202912, process: 'DEMO_A', delta: 2, note: 'DEMO 목록 밖 달' },
+      ],
+      expected_version: 5,
+    })
+  })
+})
