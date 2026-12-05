@@ -542,17 +542,21 @@
   border-bottom: 0;
 }
 .st-widgets .st-dataframe [data-kind='number'],
-.st-widgets .st-dataframe [data-kind='percent'] {
+.st-widgets .st-dataframe [data-kind='percent'],
+.st-widgets .st-dataframe [data-kind='figure'] {
   text-align: right;
 }
 .st-widgets .st-dataframe [data-kind='checkbox'] {
   text-align: center;
 }
-.st-widgets .st-dataframe tbody tr[data-floor] {
+.st-widgets .st-dataframe tbody tr[data-floor],
+.st-widgets .st-dataframe tbody tr[data-pick] {
   cursor: pointer;
 }
 .st-widgets .st-dataframe tbody tr[data-floor]:hover td,
-.st-widgets .st-dataframe tbody tr[data-floor]:focus-visible td {
+.st-widgets .st-dataframe tbody tr[data-floor]:focus-visible td,
+.st-widgets .st-dataframe tbody tr[data-pick]:hover td,
+.st-widgets .st-dataframe tbody tr[data-pick]:focus-visible td {
   background: color-mix(in srgb, var(--st-primary-color) 7%, transparent);
   outline: none;
 }
@@ -653,8 +657,9 @@
   margin-top: 28px;
   min-width: 0;
 }
-/* 지금 st.dataframe 칸은 표 아래 7.4px 를 더 차지한다(표 → 다음 칸 21.4 · 펼침 안 표 → 펼침 끝 22.4 — 두 앱 잼 w12-space geo-before). */
-.capa-space-floor-list .capa-table-dialog:not([open]) .capa-space-tablebox {
+/* 지금 st.dataframe 칸은 표 아래 7.4px 를 더 차지한다(표 → 다음 칸 21.4 · 펼침 안 표 → 펼침 끝 22.4 — 두 앱 잼 w12-space geo-before,
+   「변경 내용」 팝오버 펼침 안 표도 같은 몫 — popover-s8 그림). Space 읽기 표 모두(닫힌 표 상자). */
+.st-widgets .capa-table-dialog:not([open]) .capa-space-tablebox {
   margin-bottom: 7.4px;
 }
 .capa-space-floor-head {

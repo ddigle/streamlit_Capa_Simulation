@@ -1,5 +1,6 @@
-// Purpose: Space 층 목록 읽기 표(사용 층 · 비활성 층) — 줄을 누르면 그 층을 열고, 표에 올리면 오른쪽 위에 표 도구 막대(지금 st.dataframe 막대와 같은 차례:
-// 칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면)가 선다. CSV 는 서버가 지은 줄(`/tables/csv` — 지금 st.dataframe 에 넘기는 프레임)이다.
+// Purpose: Space 읽기 표(층 목록 사용 층 · 비활성 층, 저장 안 한 배치 「바뀐 호기」 · 「이름 바꿈」, 필요 단축 칸 표 셋) — 표에 올리면 오른쪽 위에 표 도구
+// 막대(지금 st.dataframe 막대와 같은 차례: 칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면)가 서고, 층 목록 줄을 누르면 그 층을 연다(고르는 표는
+// 줄 차례를 넘긴다). CSV 는 서버가 지은 줄(`/tables/csv` — 지금 st.dataframe 에 넘기는 프레임)이다.
 // 머리를 누르면 공용 읽기 표처럼 오름 → 내림 → 처음 차례로 정렬하고, 칸 폭은 glide 자동 폭(머리 · 칸 글 폭)에서 남는 폭을 칸마다 같게
 // 더한다(좁은 창은 표 안에서 가로로 민다). 칸 판 「(index)」 를 켜면 앞에 색인 칸이 선다(공용 읽기 표와 같은 길 — ui/table.ts).
 import { useQueryClient } from '@tanstack/react-query'
@@ -24,7 +25,7 @@ import {
   type Sort,
 } from '../../ui/table.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
-import type { FloorTable, TableColumn } from './api.ts'
+import type { ReadTable, TableColumn } from './api.ts'
 
 // 막대 단추 이름 — 공용 읽기 표(ui/DataTable)와 같은 글. 막대 단추 · 칸 판 줄 · 판 자리 셈도 공용 읽기 표 것을 쓴다.
 const SEARCH_LABEL = '찾기'
@@ -74,6 +75,8 @@ export function cellText(column: TableColumn, value: unknown): string {
   if (value === null || value === undefined) return ''
   if (column.kind === 'percent' && typeof value === 'number') return `${(value * 100).toFixed(2)}%`
   if (column.kind === 'number' && typeof value === 'number') return value.toLocaleString('en-US', { maximumFractionDigits: 4 })
+  // 칸 설정 없는 수 칸(지금 glide 기본 — 소수 넷째 자리까지 · 끝 0 뗌 · 자릿점 없음).
+  if (column.kind === 'figure' && typeof value === 'number') return value.toLocaleString('en-US', { maximumFractionDigits: 4, useGrouping: false })
   return String(value)
 }
 
@@ -145,8 +148,22 @@ async function saveCsv(csv: TableCsv, hide: readonly string[], order: readonly n
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function FloorTableView(props: { table: FloorTable; onOpen: (floor: string) => void; testId: string }) {
+/** 읽기 표 하나. `onOpen` 이면 줄이 그 층을 열고(층 목록), `onPick` 이면 줄 차례를 넘긴다(필요 단축 「이 층에서 단축할 호기」) — 둘 다
+ *  지금 selection_mode="single-row" 라 줄 앞 선택 칸이 선다. `fullscreen` 이 거짓이면 전체 화면 단추가 없다(팝오버 안 표 — 지금 Streamlit 이
+ *  그 자리에서 끈다). */
+export function FloorTableView(props: {
+  table: ReadTable
+  onOpen?: ((floor: string) => void) | undefined
+  onPick?: ((index: number) => void) | undefined
+  testId?: string | undefined
+  label?: string | undefined
+  className?: string | undefined
+  fullscreen?: boolean | undefined
+}) {
   const { table } = props
+  const floors = table.floors ?? []
+  const selectable = props.onOpen !== undefined || props.onPick !== undefined
+  const fullscreenOn = props.fullscreen !== false
   const queries = useQueryClient()
   // 막대 상태(숨긴 칸 · 찾기)는 표가 쥔다 — 지금 st.dataframe 막대 상태처럼 표가 걷히면(층을 엶 · 사용 편집) 처음으로.
   const [hidden, setHidden] = useState<readonly string[]>([])
@@ -216,8 +233,9 @@ export function FloorTableView(props: { table: FloorTable; onOpen: (floor: strin
     return () => watch.disconnect()
   }, [])
   const basePx = [...(indexShown ? [widths?.index ?? 0] : []), ...shown.map((at) => widths?.columns[at] ?? 0)]
-  const minWidth = SELECT_PX + basePx.reduce((sum, width) => sum + width, 0)
-  const shares = columnShares([SELECT_PX, ...basePx], boxWidth, [false, ...basePx.map(() => true)])
+  const lead = selectable ? [SELECT_PX] : []
+  const minWidth = lead.reduce((sum, width) => sum + width, 0) + basePx.reduce((sum, width) => sum + width, 0)
+  const shares = columnShares([...lead, ...basePx], boxWidth, [...lead.map(() => false), ...basePx.map(() => true)])
 
   // 전체 화면 — 표를 싼 <dialog> 를 showModal()(공용 읽기 표와 같은 길 — 바깥은 inert, Esc 로 닫힘).
   const fullBefore = useRef(full)
@@ -245,8 +263,12 @@ export function FloorTableView(props: { table: FloorTable; onOpen: (floor: strin
   }, [full])
 
   const open = (index: number) => {
-    const floor = table.floors[index]
-    if (floor) props.onOpen(floor)
+    if (props.onPick) {
+      props.onPick(index)
+      return
+    }
+    const floor = floors[index]
+    if (floor) props.onOpen?.(floor)
   }
   const onKey = (event: KeyboardEvent<HTMLTableRowElement>, index: number) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -273,7 +295,7 @@ export function FloorTableView(props: { table: FloorTable; onOpen: (floor: strin
     <dialog
       ref={dialog}
       className="capa-table-dialog capa-space-table-dialog"
-      aria-label={full ? `층 목록 ${FULL_LABEL}` : undefined}
+      aria-label={full ? `${props.label ?? '층 목록'} ${FULL_LABEL}` : undefined}
       onCancel={(event) => {
         event.preventDefault()
         setFull(false)
@@ -369,9 +391,11 @@ export function FloorTableView(props: { table: FloorTable; onOpen: (floor: strin
           {empty ? null : (
             <ToolButton label={SEARCH_LABEL} icon="search" onClick={() => setSearching(true)} />
           )}
-          <ToolButton label={full ? FULL_EXIT_LABEL : FULL_LABEL} icon={full ? 'fullscreen_exit' : 'fullscreen'} onClick={() => setFull((on) => !on)} />
+          {fullscreenOn ? (
+            <ToolButton label={full ? FULL_EXIT_LABEL : FULL_LABEL} icon={full ? 'fullscreen_exit' : 'fullscreen'} onClick={() => setFull((on) => !on)} />
+          ) : null}
         </div>
-        <div className="st-dataframe" data-testid={props.testId} ref={scroller}>
+        <div className={`st-dataframe${props.className ? ` ${props.className}` : ''}`} data-testid={props.testId} aria-label={props.label} ref={scroller}>
           <table ref={tableRef} style={{ minWidth }}>
             <colgroup>
               {shares.map((share, at) => (
@@ -380,7 +404,7 @@ export function FloorTableView(props: { table: FloorTable; onOpen: (floor: strin
             </colgroup>
             <thead>
               <tr>
-                <th className="st-df-select" aria-hidden="true" />
+                {selectable ? <th className="st-df-select" aria-hidden="true" /> : null}
                 {indexShown ? (
                   <HeadCell kind="number" help={null} sort={sort?.column === INDEX_COLUMN ? sort.dir : null} label={INDEX_LABEL} onSort={() => setSort(nextSort(sort, INDEX_COLUMN))} index>
                     {''}
@@ -407,15 +431,18 @@ export function FloorTableView(props: { table: FloorTable; onOpen: (floor: strin
                 const row = table.rows[rowIndex] ?? []
                 return (
                 <tr
-                  key={table.floors[rowIndex] ?? rowIndex}
-                  tabIndex={0}
-                  data-floor={table.floors[rowIndex]}
-                  onClick={() => open(rowIndex)}
-                  onKeyDown={(event) => onKey(event, rowIndex)}
+                  key={floors[rowIndex] ?? rowIndex}
+                  tabIndex={selectable ? 0 : undefined}
+                  data-floor={floors[rowIndex]}
+                  data-pick={props.onPick ? '' : undefined}
+                  onClick={selectable ? () => open(rowIndex) : undefined}
+                  onKeyDown={selectable ? (event) => onKey(event, rowIndex) : undefined}
                 >
-                  <td className="st-df-select" aria-hidden="true">
-                    <span className="st-df-select-box" />
-                  </td>
+                  {selectable ? (
+                    <td className="st-df-select" aria-hidden="true">
+                      <span className="st-df-select-box" />
+                    </td>
+                  ) : null}
                   {indexShown ? (
                     <td data-kind="number" data-index="">
                       {indexValues[rowIndex]?.text ?? String(rowIndex)}

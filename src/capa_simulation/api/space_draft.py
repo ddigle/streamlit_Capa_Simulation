@@ -995,6 +995,31 @@ def rows_of(frame: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def read_table(frame: pd.DataFrame, *, action: str | None = None) -> dict[str, Any]:
+    """읽기 표 덩이(칸 이름 · 꼴 · 행 값) — 화면이 표 도구 막대(칸 보이기 · 숨기기 · CSV · 찾기 ·
+    전체 화면)와 함께 그린다(지금 `st.dataframe` 막대). 지금 화면이 그 표에 넘기는 프레임을
+    `table_csv.offer` 로 건네 내려받기가 서버 CSV(지금 내려받기와 같은 바이트)를 낸다 — `action` 은
+    지금 `toolbar_scope` 가 막대 내려받기를 감추는 등급 동작(없으면 모든 등급). 꼴: 참거짓 칸 체크,
+    수 칸 `figure`(오른쪽 맞춤 · 칸 설정 없는 수 글), 그 밖 글."""
+    from pandas.api.types import is_bool_dtype, is_numeric_dtype
+
+    from capa_simulation.api.table_csv import offer
+
+    def kind(series: pd.Series) -> str:
+        if is_bool_dtype(series):
+            return "checkbox"
+        return "figure" if is_numeric_dtype(series) else "text"
+
+    block = {
+        "columns": [
+            {"name": str(column), "kind": kind(frame[column]), "help": None}
+            for column in frame.columns
+        ],
+        "rows": [[plain(value) for value in row] for row in frame.itertuples(index=False)],
+    }
+    return offer(block, frame, action=action)
+
+
 def unsaved_state(user: str, tab: str, session: Any = None) -> tuple[int, bool]:
     """그 탭의 (저장 안 한 설비 편집 수, FAB 배치 대기) — 미저장 배지 · 머리 변경 칩 · 확인한
     불러오기 판정 · 팝업이 같은 셈을 쓴다(지금 `has_unsaved_equipment_edits` ·
@@ -1050,6 +1075,10 @@ def summary(
     불러오기」(지금 개선 I72)를 싣는다."""
     import pandas as pd
 
+    from capa_simulation.components.equipment_data_workspace import (
+        NAME_CHANGES_CAPTION,
+        NAME_CHANGES_MARK,
+    )
     from capa_simulation.components.equipment_save_fields import (
         SAVED_BY_LABEL,
         SAVED_BY_PLACEHOLDER,
@@ -1228,10 +1257,22 @@ def summary(
         "discardAllHelp": DISCARD_ALL_HELP,
         "discardFab": draft.fab is not None,
         "discardFabHelp": DISCARD_FAB_HELP,
-        "changes": rows_of(changes) if not changes.empty else None,
+        # 「변경 내용」 팝오버 안 두 표 — 지금 st.dataframe(막대 — 팝오버 안이라 전체 화면은 끈다,
+        # 내려받기는 등급을 가리지 않음).
+        "changes": read_table(changes) if not changes.empty else None,
         "changesLabel": f"바뀐 호기 {len(changes)}건" if not changes.empty else None,
-        "names": rows_of(names) if not names.empty else None,
+        "names": read_table(names) if not names.empty else None,
         "namesLabel": f"이름 바꿈 {len(names)}건" if not names.empty else None,
+        # 이름 바꿈 표 아래 한 마디 + 풍선(지금 `render_name_changes` — 같은 상수, 아이콘은 칸이).
+        "namesNote": (
+            {
+                "icon": "badge",
+                "text": NAME_CHANGES_MARK.split(": ", 1)[-1],
+                "help": NAME_CHANGES_CAPTION,
+            }
+            if not names.empty
+            else None
+        ),
     }
 
 

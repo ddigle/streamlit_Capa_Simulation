@@ -366,9 +366,14 @@ def stop_view(loaded: Loaded) -> dict[str, Any] | None:
 
 # --------------------------------------------------------------------------- FAB 전체
 def _table(columns: Sequence[str], rows: Sequence[Sequence[object]]) -> dict[str, Any]:
-    from capa_simulation.api.space_draft import plain
+    """필요 단축 칸의 읽기 표(막대 · 서버 CSV — `space_draft.read_table`). 지금 화면은 같은 줄로
+    프레임을 지어 `st.dataframe` 에 넘기고, 막대 내려받기는 설비 화면 내려받기 등급에만 선다
+    (`toolbar_scope("equipment.export", …)`)."""
+    from capa_simulation.api.space_draft import read_table
+    from capa_simulation.api.space_status import EXPORT_ACTION
+    from capa_simulation.api.table_csv import frame_from_rows
 
-    return {"columns": list(columns), "rows": [[plain(value) for value in row] for row in rows]}
+    return read_table(frame_from_rows(columns, rows), action=EXPORT_ACTION)
 
 
 def fab_parts(context: SpaceContext, loaded: Loaded) -> dict[str, Any] | None:

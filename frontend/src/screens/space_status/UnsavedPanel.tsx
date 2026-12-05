@@ -4,35 +4,11 @@
 import { useEffect, useState } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import type { DraftSummary, TableRows } from './api.ts'
+import type { DraftSummary } from './api.ts'
+import { FloorTableView } from './FloorTable.tsx'
 import { StButton, StCaption, StExpander, StPopover } from './widgets.tsx'
 
 const SCREEN = 'space_status'
-
-function RowsTable(props: { rows: TableRows }) {
-  return (
-    <div className="st-dataframe">
-      <table>
-        <thead>
-          <tr>
-            {props.rows.columns.map((name) => (
-              <th key={name}>{name}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {props.rows.rows.map((row, index) => (
-            <tr key={index}>
-              {row.map((cell, at) => (
-                <td key={at}>{cell === null || cell === undefined ? '' : String(cell)}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
 
 export function UnsavedPanel(props: {
   summary: DraftSummary
@@ -122,13 +98,15 @@ export function UnsavedPanel(props: {
             <StExpander label={summary.changesLabel} open={changesOpen} onToggle={setChangesOpen}>
               {/* 지금 펼침 안 표 앞 띄움(toolbar_clearance 24px). */}
               <div className="capa-table-room" aria-hidden="true" />
-              <RowsTable rows={summary.changes} />
+              {/* 지금 st.dataframe 막대 — 팝오버 안이라 전체 화면은 없다. */}
+              <FloorTableView table={summary.changes} label={summary.changesLabel} fullscreen={false} testId="capa-space-changes-table" />
             </StExpander>
           ) : null}
           {summary.names && summary.namesLabel ? (
             <StExpander label={summary.namesLabel} open={namesOpen} onToggle={setNamesOpen}>
               <div className="capa-table-room" aria-hidden="true" />
-              <RowsTable rows={summary.names} />
+              <FloorTableView table={summary.names} label={summary.namesLabel} fullscreen={false} testId="capa-space-names-table" />
+              {summary.namesNote ? <StCaption icon={summary.namesNote.icon} text={summary.namesNote.text} help={summary.namesNote.help} /> : null}
             </StExpander>
           ) : null}
         </StPopover>

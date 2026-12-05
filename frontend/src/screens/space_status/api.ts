@@ -50,7 +50,8 @@ export type DrawingQuery = SpaceConditions & {
   floorLayer?: FloorLayerQuery | null | undefined
 }
 
-export type TableData = { columns: string[]; rows: unknown[][] }
+/** 필요 단축 칸의 읽기 표 — 칸 꼴 · 서버 CSV 자리(설비 화면 내려받기 등급만)를 싣는다(층 목록 표와 같은 읽기 표 막대). */
+export type TableData = ReadTable
 
 export type PickedView = {
   name: string
@@ -141,9 +142,13 @@ export type ScreenLayer = {
 /** 도면 답 — 층 편집기 창구는 그 사이 잠긴 쌍이면 편집기 없이(`editor` null) 잠김 까닭(`meta.editLocked`)을 싣는다. */
 export type Drawing = { editor: EditorCall | null; meta: DrawingMeta }
 
-export type TableColumn = { name: string; kind: 'text' | 'number' | 'percent' | 'checkbox'; help: string | null }
+/** 표 칸 — `figure` 는 칸 설정 없는 수 칸(오른쪽 맞춤 · 지금 glide 기본 수 글). */
+export type TableColumn = { name: string; kind: 'text' | 'number' | 'percent' | 'checkbox' | 'figure'; help: string | null }
+/** 읽기 표(지금 st.dataframe — 표 도구 막대) — 서버가 원본 프레임을 건넨 표는 표 도구 막대 CSV 자리(`csv` — getJson 이 응답 주소 · 자리로
+ *  바꾼다)를 싣는다. 층을 여는 표는 줄마다 층(`floors`)을 싣는다. */
+export type ReadTable = { columns: TableColumn[]; rows: unknown[][]; floors?: string[]; csv?: boolean | TableCsv | null; csv_sum?: string }
 /** 층 목록 표 — 서버가 원본 프레임을 건넨 표는 표 도구 막대 CSV 자리(`csv` — getJson 이 응답 주소 · 자리로 바꾼다)를 싣는다. */
-export type FloorTable = { columns: TableColumn[]; rows: unknown[][]; floors: string[]; csv?: boolean | TableCsv | null; csv_sum?: string }
+export type FloorTable = ReadTable & { floors: string[] }
 
 export type SearchTarget = { floor: string; place: string; focus: string | null; message: string | null }
 
@@ -206,7 +211,7 @@ export type ScreenView = {
   meta: { today: string; asOf: string; basis: string }
 }
 
-export type TableRows = { columns: string[]; rows: unknown[][] }
+export type TableRows = ReadTable
 
 export type DraftSummary = {
   pending: boolean
@@ -232,6 +237,8 @@ export type DraftSummary = {
   changesLabel?: string | null
   names?: TableRows | null
   namesLabel?: string | null
+  /** 이름 바꿈 표 아래 한 마디 + 풍선(지금 `render_name_changes`). */
+  namesNote?: { icon: string; text: string; help: string } | null
   /** 층 배치 편집이 잠긴 회차에 남은 배치 변경 — 「배치 저장 잠김」 표지(까닭은 풍선) · 「배치 변경만 버리기」 풍선. */
   lockedMark?: { icon: string; text: string; help: string }
   discardLayoutHelp?: string

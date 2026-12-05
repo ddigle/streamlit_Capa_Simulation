@@ -3,6 +3,7 @@
 // 「도면에 자리가 없는 추가 호기」 펼침, 층 아래 칸(머리 줄 · 「이 층 공정」 칩 · 누른 호기 상세 · 목록 둘 · 빈 글).
 import { Icon } from '../../ui/Icon.tsx'
 import type { FloorPanel, LayerStop, PickedView, ScreenLayer, TableData } from './api.ts'
+import { FloorTableView } from './FloorTable.tsx'
 import { Help, StButton, StCaption, StCheckbox, StExpander } from './widgets.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
@@ -74,58 +75,17 @@ export function StPills(props: {
   )
 }
 
-function cell(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'number') return value.toLocaleString('en-US', { maximumFractionDigits: 4 })
-  return String(value)
-}
-
-/** 표(지금 st.dataframe 꼴) — `onPick` 이 있으면 한 줄 고르기(누르면 그 줄 차례를 넘기고 고른 표지는 남기지 않는다). */
+/** 표(지금 st.dataframe — 표 도구 막대, 서버 CSV 는 설비 화면 내려받기 등급만) — `onPick` 이 있으면 한 줄 고르기(누르면 그 줄 차례를 넘기고
+ *  고른 표지는 남기지 않는다). 층 목록과 같은 읽기 표 부품이다. */
 export function LayerTable(props: { table: TableData; label: string; onPick?: (index: number) => void; testId?: string }) {
-  const { table } = props
   return (
-    <div className="st-dataframe capa-space-layer-table" data-testid={props.testId} aria-label={props.label}>
-      <table>
-        <thead>
-          <tr>
-            {props.onPick ? <th className="st-df-select" aria-hidden="true" /> : null}
-            {table.columns.map((column) => (
-              <th key={column}>{column}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {table.rows.map((row, index) => (
-            <tr
-              key={index}
-              tabIndex={props.onPick ? 0 : undefined}
-              onClick={props.onPick ? () => props.onPick?.(index) : undefined}
-              onKeyDown={
-                props.onPick
-                  ? (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        props.onPick?.(index)
-                      }
-                    }
-                  : undefined
-              }
-            >
-              {props.onPick ? (
-                <td className="st-df-select" aria-hidden="true">
-                  <span className="st-df-select-box" />
-                </td>
-              ) : null}
-              {row.map((value, at) => (
-                <td key={at} data-kind={typeof value === 'number' ? 'number' : undefined}>
-                  {cell(value)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <FloorTableView
+      table={props.table}
+      label={props.label}
+      className="capa-space-layer-table"
+      testId={props.testId}
+      onPick={props.onPick}
+    />
   )
 }
 
