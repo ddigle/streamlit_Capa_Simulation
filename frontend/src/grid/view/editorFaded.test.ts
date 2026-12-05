@@ -27,18 +27,17 @@ describe('st.data_editor 짝 작은 편집표 — 칸만 잠긴 갈래는 glide 
   it.each([
     ['frontend/src/screens/space_status/space_status.css', '.st-widgets .st-data-editor td[data-locked]', 'src/capa_simulation/components/space_floor_list.py'],
     ['frontend/src/grid/view/grid.css', '.cg-root.is-editor-partial .cg-cell.cg-key', 'src/capa_simulation/components/manual_downtime_tab.py'],
+    // 로컬 편집 꾸러미 흐린 칸(고정 칸 pinned · disabled=[칸] 갈래 — 비가동 일정 · 기존 보유대수 고정 칸, 낡은 세션 비가동 칸).
+    ['frontend/src/grid/view/grid.css', '.cg-root.is-editor-look .cg-cell.is-faded', 'src/capa_simulation/components/equipment_data_workspace.py'],
   ])('칸만 잠김 — %s %s', (css, selector, current) => {
     expect(decl(read(css), selector, 'color')).toMatch(FADED)
     expect(read(current)).toMatch(/st\.data_editor\(/)
   })
 
-  it.each([
-    ['frontend/src/screens/admin_area/admin.css', '.adm-editor[data-readonly] tbody td[data-locked]'],
-    ['frontend/src/screens/admin_area/rowEditor.css', '.adm-editor.adm-glide tbody td[data-locked]'],
-    ['frontend/src/screens/available_equipment_status/tables.css', '.eq-dt-table td[data-locked]'],
-    ['frontend/src/screens/available_equipment_status/master.css', '.eqm-small-table .eq-grid-table td[data-locked]'],
-  ])('표 전체 잠김 — %s %s', (css, selector) => {
-    expect(decl(read(css), selector, 'color')).toBe('var(--capa-text)')
+  it('표 전체 잠김 · disabled=True 칸은 보통 글 — 작은 편집표 넷(로컬 편집 꾸러미)은 흐린 칸 표지(is-faded)를 단 칸만 흐린다', () => {
+    // 잠긴 칸(lockedCols) 칠은 따로 없다 — 흐림은 fadedCols 가 고른 칸만(EditGrid GridRow).
+    expect(read('frontend/src/grid/view/EditGrid.tsx')).toMatch(/store\.shell\.fadedCols\?\.\[vc\]\) className \+= ' is-faded'/)
+    expect(read('frontend/src/grid/view/grid.css')).not.toMatch(/\.cg-cell\.is-locked/)
   })
 
   it('Admin 라인 그룹의 잠긴 「공정」 칸은 지금 칸 설정 disabled=True 다 — 흐리지 않는 갈래', () => {

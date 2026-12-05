@@ -12,8 +12,6 @@ import { seedOf, staleSeed, type SeedValue } from './noticeSeed.ts'
 import { RowEditor, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
 
 const B = (name: string) => `${SCREEN}/${name}`
-// 지금 st.data_editor 기본 높이 — 열 줄(줄 35px)과 머리(35px) · 테두리.
-const EDITOR_TEN_ROWS_PX = 10 * 35 + 35 + 2
 
 /** 서버 표(낱값 · {value, text}) → 공용 읽기 표 꼴. 글은 서버가 준 것, 낱값은 그대로 글로. */
 export function toTable(raw: RawTable, height: TableBlock['height'] = 'content'): TableBlock {
@@ -502,7 +500,7 @@ export function ProcessGroupTab(props: { blocks: Blocks }) {
       <HeadingRow name="home_process_group" title={heading.title} caption={heading.caption} />
       {heading.empty ? <p className="adm-caption">{heading.empty}</p> : null}
       {table ? (
-        // 저장 줄 · 결과 · 편집 표를 한 테두리 상자 안에(지금 st.form), 편집 표는 열 줄 높이(지금 st.data_editor 기본 높이).
+        // 저장 줄 · 결과 · 편집 표를 한 테두리 상자 안에(지금 st.form), 편집 표 높이는 지금 st.data_editor 기본 상한(350).
         <div className={heading.read_only ? undefined : 'adm-form'} data-key="home_process_group_form">
           {heading.read_only ? null : (
             <SaveRow
@@ -528,7 +526,6 @@ export function ProcessGroupTab(props: { blocks: Blocks }) {
             rows={editor.rows}
             onChange={editor.set}
             readOnly={heading.read_only}
-            height={EDITOR_TEN_ROWS_PX}
           />
         </div>
       ) : null}

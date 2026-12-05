@@ -1,14 +1,12 @@
-// Purpose: 줄 편집 표 — 지금 `st.data_editor`(글 · 수 · 고르기 칸, 줄 더하기 · 지우기, 잠긴 칸)의 이 화면 몫 대역.
-// 범용 편집 표 바닥(frontend/src/grid — 서버 편집본 · 달 칸 꼴)은 줄이 늘고 주는 두 칸 글 표에 맞지 않아 쓰지
-// 않는다(웨이브 C 가 편집 표 바닥을 이 꼴로 넓히면 갈아 끼운다 — open point). 고친 값은 화면 값 칸에 두어
-// 탭 · 화면을 다녀와도 남고, 판(version)이 바뀌면 새 저장본으로 다시 선다.
-import { useMemo, useRef } from 'react'
-import { EditMark } from '../../grid/view/LocalBar.tsx'
-import { useGlideWidths, type GlideColumn } from '../../grid/view/glideWidth.ts'
+// Purpose: 줄 편집 표 — 지금 `st.data_editor`(글 · 수 · 고르기 칸, 줄 더하기 · 지우기, 잠긴 칸)의 이 화면 몫을 편집 표 바닥의 로컬 편집 꾸러미로.
+// 지금 st.data_editor 꼴 그대로 — 줄 표지 칸(눌러 줄 고름) · 머리 편집 표지 · 표 안 끝 줄(눌러 줄 더하기) · 고른 줄 지우기(Delete · 막대) ·
+// 표에 올리면 막대(줄 더하기 ↔ 고른 줄 지우기 · 칸 보이기 · CSV · 찾기 · 전체 화면) · 높이 상한(주지 않으면 350 — 지금 기본 높이), 줄 수
+// 고정 표(라인 그룹)는 줄 표지 · 끝 줄 없이. 고친 값은 화면 값 칸에 두어 탭 · 화면을 다녀와도 남고, 판(version)이 바뀌면 새 저장본으로 다시 선다.
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import type { CellValue, Fmt } from '../../grid/core/format.ts'
+import { LocalTable, type LocalColumn } from '../../grid/model/local.ts'
+import { EditGrid } from '../../grid/view/EditGrid.tsx'
 import { useScreenValue } from '../../state/screenValues.ts'
-import { Icon } from '../../ui/Icon.tsx'
-import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
-import './rowEditor.css'
 
 export type EditColumn = {
   name: string
@@ -23,9 +21,6 @@ export type EditColumn = {
 }
 
 export type Row = (string | number | null)[]
-
-// 「고르기」 칸 폭(이 화면 몫 — 지금 glide 줄 표지 칸 자리).
-const PICK_W = 33
 
 function same(a: readonly Row[], b: readonly Row[]): boolean {
   if (a.length !== b.length) return false
@@ -45,18 +40,21 @@ export function useEditorRows(screen: string, name: string, version: number, ini
   }
 }
 
-/** 머리 칸 — 고칠 수 있는 칸은 glide 편집 표지, 칸 help 는 지금 column_config help 의 glide 머리 풍선(공용 풍선 — 머리에 올리면 선다). */
-function HeadCell(props: { column: EditColumn; editable: boolean }) {
-  const tip = useTip('start')
-  const help = props.column.help || null
-  return (
-    <th scope="col" aria-describedby={help && tip.open ? tip.id : undefined} {...(help ? { onPointerEnter: tip.handlers.onPointerEnter, onPointerLeave: tip.handlers.onPointerLeave } : {})}>
-      {props.editable ? <EditMark /> : null}
-      {props.column.label}
-      {help ? <Icon name="help" className="adm-editor-help" /> : null}
-      {help ? <TipBubble tip={tip} text={help} markdown /> : null}
-    </th>
-  )
+/** 칸 형식 — 지금 column_config(글 TextColumn · 수 NumberColumn(정수 칸 — step 1) · 고르기 SelectboxColumn). */
+function fmtOf(column: EditColumn): Fmt {
+  if (column.kind === 'number') return { kind: 'fixed', digits: 0, int: true }
+  if (column.kind === 'select') return { kind: 'pick', options: column.options ?? [] }
+  return { kind: 'text' }
+}
+
+/** 표 칸 값(잠긴 칸은 보일 글 — 줄 수가 고정인 표에서만 잠긴 칸 글을 준다). */
+function cellsOf(columns: readonly EditColumn[], rows: readonly Row[]): CellValue[][] {
+  return rows.map((row, r) => columns.map((column, c) => (column.readOnly && column.texts ? (column.texts[r] ?? row[c] ?? null) : (row[c] ?? null))))
+}
+
+/** 표의 지금 값 → 줄(잠긴 칸은 받은 줄 값 그대로 — 보일 글이 아니라 원본). */
+function rowsOf(columns: readonly EditColumn[], values: readonly (readonly CellValue[])[], source: readonly Row[]): Row[] {
+  return values.map((line, r) => columns.map((column, c) => (column.readOnly ? (source[r]?.[c] ?? null) : (line[c] ?? null))))
 }
 
 export function RowEditor(props: {
@@ -66,133 +64,76 @@ export function RowEditor(props: {
   onChange: (rows: Row[]) => void
   dynamic?: boolean
   readOnly?: boolean
+  /** 표 높이 상한(px — 지금 st.data_editor height). 없으면 지금 기본 350. */
   height?: number
   name: string
 }) {
   const { columns, rows, onChange } = props
-  const [picked, setPicked] = useScreenValue<number[]>('admin_area', `${props.name}.picked`, [])
-  const pickedSet = useMemo(() => new Set(picked), [picked])
-  const edit = (r: number, c: number, raw: string) => {
-    const column = columns[c]
-    if (!column) return
-    const value = raw === '' ? null : column.kind === 'number' ? (Number.isFinite(Number(raw)) ? Number(raw) : raw) : raw
-    onChange(rows.map((row, at) => (at === r ? row.map((cell, index) => (index === c ? value : cell)) : row)))
-  }
-  // 칸 폭 — 지금 glide 자동 폭(머리 글 + 편집 표지 · 보이는 줄 글) + 남는 폭 고루(width="stretch"). 「고르기」 칸(이 화면 몫)은 고정 폭.
-  const picking = Boolean(props.dynamic && !props.readOnly)
-  const scroll = useRef<HTMLDivElement>(null)
-  const glideColumns = useMemo((): GlideColumn[] => {
-    const out: GlideColumn[] = picking ? [{ label: '', texts: [], icon: false, fixed: PICK_W }] : []
-    columns.forEach((column, c) =>
-      out.push({
-        label: column.label,
-        texts: rows.map((row, r) => column.texts?.[r] ?? (row[c] === null || row[c] === undefined ? '' : String(row[c]))),
-        icon: !column.readOnly && !props.readOnly,
+  const readOnly = Boolean(props.readOnly)
+  const dynamic = Boolean(props.dynamic) && !readOnly
+  const localColumns = useMemo(
+    (): LocalColumn[] =>
+      columns.map((column) => ({
+        name: column.label,
+        fmt: fmtOf(column),
+        locked: Boolean(column.readOnly),
+        required: Boolean(column.required),
+        help: column.help ?? null,
+      })),
+    [columns],
+  )
+  const signature = JSON.stringify(localColumns)
+  // 표는 이름(탭 · 범위) · 칸 꼴마다 한 번 세운다 — 그 뒤 받은 줄은 아래 효과가 견주어 굽는다.
+  const table = useMemo(() => {
+    void signature
+    // oxlint-disable-next-line react/memo-dependencies
+    return new LocalTable({ table: props.name, title: props.label, columns: localColumns, rows: cellsOf(columns, rows) })
+    // 칸 꼴은 글 열쇠(signature)로 본다 — 부르는 쪽이 칸 목록을 그릴 때마다 새로 짓는다. 받은 줄은 아래 효과가 견주어 굽는다.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.name, signature])
+  // 받은 줄이 표의 지금 값과 다를 때만(저장 뒤 새 저장본 · 판 바뀜) 다시 굽는다 — 표가 고친 값을 화면 값에 적고 그 값이 되돌아온
+  // 때는 그대로(고른 칸 · 굴림 · 되돌리기가 남는다).
+  const source = useRef(rows)
+  // 표가 화면 값에 적은 줄(그 메아리는 굽지 않는다 — 보내는 동안 미리보기 겹이 걷히는 사이의 알림이 앞 값을 적어도 표가 이긴다).
+  const echoed = useRef<readonly Row[] | null>(null)
+  useLayoutEffect(() => {
+    source.current = rows
+    if (rows === echoed.current) return
+    if (!same(rowsOf(columns, table.values(), rows), rows as Row[])) table.replace(cellsOf(columns, rows))
+  }, [rows, table, columns])
+  // 칸을 고치거나 줄을 더하고 지우면 화면 값에 적는다.
+  const change = useRef(onChange)
+  useEffect(() => {
+    change.current = onChange
+  }, [onChange])
+  useEffect(
+    () =>
+      table.store.subscribe(() => {
+        const next = rowsOf(columns, table.values(), source.current)
+        if (same(next, source.current as Row[])) return
+        echoed.current = next
+        source.current = next
+        change.current(next)
       }),
-    )
-    return out
-  }, [columns, rows, picking, props.readOnly])
-  const widths = useGlideWidths(scroll, glideColumns)
-  const add = () => onChange([...rows, columns.map(() => null)])
-  const remove = () => {
-    onChange(rows.filter((_row, at) => !pickedSet.has(at)))
-    setPicked([])
-  }
+    [table, columns],
+  )
   return (
-    <div className="adm-editor adm-glide" data-key={props.name} data-readonly={props.readOnly || undefined}>
-      {props.dynamic && !props.readOnly ? (
-        <div className="adm-editor-tools">
-          {/* 단추 이름은 지금 glide 막대 단추의 Streamlit 풍선 — 공용 풍선(title 아님). */}
-          <Tipped text="줄 더하기">
-            <button type="button" className="adm-tool" aria-label="줄 더하기" onClick={add}>
-              <Icon name="add" />
-            </button>
-          </Tipped>
-          <Tipped text="고른 줄 지우기" focusable={!picked.length}>
-            <button type="button" className="adm-tool" aria-label="고른 줄 지우기" disabled={!picked.length} onClick={remove}>
-              <Icon name="delete" />
-            </button>
-          </Tipped>
-        </div>
-      ) : null}
-      <div className="adm-editor-scroll" ref={scroll} style={props.height ? { maxHeight: props.height } : undefined}>
-        <table aria-label={props.label} style={{ width: widths.reduce((sum, width) => sum + width, 0) || undefined }}>
-          <colgroup>
-            {widths.map((width, index) => (
-              <col key={index} style={{ width }} />
-            ))}
-          </colgroup>
-          <thead>
-            <tr>
-              {props.dynamic && !props.readOnly ? <th className="adm-editor-pick">
-                  <span className="capa-sr-only">고르기</span>
-                </th> : null}
-              {columns.map((column) => (
-                <HeadCell key={column.name} column={column} editable={!column.readOnly && !props.readOnly} />
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, r) => (
-              <tr key={r} data-picked={pickedSet.has(r) || undefined}>
-                {props.dynamic && !props.readOnly ? (
-                  <td className="adm-editor-pick">
-                    <input
-                      type="checkbox"
-                      aria-label={`${r + 1}번째 줄 고르기`}
-                      checked={pickedSet.has(r)}
-                      onChange={(event) =>
-                        setPicked(event.target.checked ? [...picked, r] : picked.filter((at) => at !== r))
-                      }
-                    />
-                  </td>
-                ) : null}
-                {columns.map((column, c) => {
-                  const value = row[c]
-                  const text = value === null || value === undefined ? '' : String(value)
-                  if (column.readOnly || props.readOnly) {
-                    return (
-                      <td key={column.name} data-locked="">
-                        {column.texts?.[r] ?? text}
-                      </td>
-                    )
-                  }
-                  if (column.kind === 'select') {
-                    return (
-                      <td key={column.name}>
-                        <select
-                          aria-label={`${column.label} ${r + 1}`}
-                          value={text}
-                          onChange={(event) => edit(r, c, event.target.value)}
-                        >
-                          {/* 빈 값은 빈 칸으로 보인다(지금 고르기 칸 — 「(비움)」 같은 글이 없다). */}
-                          {column.required ? null : <option value="" aria-label="(비움)" />}
-                          {(column.options ?? []).map((option) => (
-                            <option key={option} value={option}>
-                              {option}
-                            </option>
-                          ))}
-                          {text && !(column.options ?? []).includes(text) ? <option value={text}>{text}</option> : null}
-                        </select>
-                      </td>
-                    )
-                  }
-                  return (
-                    <td key={column.name} data-align={column.kind === 'number' ? 'right' : undefined}>
-                      <input
-                        aria-label={`${column.label} ${r + 1}`}
-                        inputMode={column.kind === 'number' ? 'numeric' : undefined}
-                        value={text}
-                        onChange={(event) => edit(r, c, event.target.value)}
-                      />
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div className="adm-editor adm-local" data-key={props.name} data-readonly={readOnly || undefined}>
+      <EditGrid
+        store={table.store}
+        sender={readOnly ? null : table.sender}
+        readOnly={readOnly}
+        label={props.label}
+        local={{
+          dynamic,
+          onAddRow: () => table.addRow(),
+          onDeleteRows: (picked) => table.deleteRows(picked),
+          csv: (shown) => table.csv(shown),
+          ...(props.height ? { maxHeight: props.height } : {}),
+          name: props.name.replace(/[^\w]+/g, '_'),
+          fullscreen: true,
+        }}
+      />
     </div>
   )
 }
