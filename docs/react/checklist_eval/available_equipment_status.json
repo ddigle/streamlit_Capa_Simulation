@@ -3,11 +3,11 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 144,
+  "통과": 145,
   "장치": 91,
   "손으로": 42,
   "장면": 91,
-  "부분": 5,
+  "부분": 4,
   "코드": 7,
   "해당 없음": 2
  },
@@ -2543,11 +2543,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w11-ae15/out/tabs-before.json · worklog react-trial/w11-ae15/out/tabs-before-t.json 전 · worklog react-trial/w11-ae15/out/tabs-fix.json 후 · worklog react-trial/w11-ae15/out/tabs-fix-nd.json 390 어두움 · worklog react-trial/w11-ae15/out/stale-prefix.json · worklog react-trial/w11-ae15/out/stale-fix.json · worklog react-trial/w11-ae15/out/stale-before.json 해소 알림 장면, 그림 scratchpad react-trial/w11-ae15/scn-tabs-before · scratchpad react-trial/w11-ae15/scn-tabs-fix · scratchpad react-trial/w11-ae15/scn-tabs-fix-nd · scratchpad react-trial/w11-ae15/scn-stale-prefix · scratchpad react-trial/w11-ae15/scn-stale-fix, 도구 worklog react-trial/w11-ae15/tools/ae15.py --scene tabs · stale) · 서버 시험 tests/test_web_available_equipment.py::test_the_master_tab_part_skips_the_summary_work · ::test_each_tab_part_is_the_whole_bundle_cut_to_that_tab · vitest bundleTabs.test · screenNotes.test · 지금 앱 tests/test_equipment_pages.py::test_the_master_tab_run_skips_the_summary_work 통과(정답 쪽)",
    "id": "test_equipment_pages::test_the_master_tab_run_skips_the_summary_work",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: spans · 9차 p-aes: 새 앱은 설비 마스터를 보는 동안 Static 대비 일정 · Main 따로 창구를 부르지 않으나 세 탭 화면 값 묶음이 가용대수 주차 셈을 함께 지음(가정 AE15 — 화면 값 묶음 그대로) — 지금 앱(① 회차에 Summary 셈 없음)과 다름",
+   "verdict": "통과",
+   "note": "11차 ae15 AE15 (가) 「나눔」(12-05 아침 답) — 화면 값 묶음을 보는 탭 몫으로 나눔(질의 tab — master · summary(Summary › Main) · gap(「Static 대비 일정」 머리 덩이만) · preference, 질의 키도 몫마다 · 보이는 몫만 물음). 두 앱 같은 차례 장면(합성 표본): 설비 마스터로 엶 → Summary(Main) → 「Static 대비 일정」 → 설비 마스터 — 새 앱 요청은 엶 tab=master(덩이 5 — 제목 · 알림 · Cut-off 재료 · 글 · 등급, 주차 덩이 없음) · Summary tab=summary(덩이 16 — 주차 추이 포함) · 「Static 대비 일정」 tab=gap(머리 4) + 따로 창구 gap, ① 로 돌아오면 30초 안 묻지 않음(Preference 메모는 두 앱 모두 남음), 30초 뒤 다시 보이면 앞 답을 든 채 한 번(지금 앱이 탭을 고르면 그 탭을 다시 셈하는 자리) — 지금 앱 R23 시험 차례(① 회차 셈 없음 · Static → spans · Main → explorer · ① 로 돌아오면 다시 부르지 않음)와 같음. 서버 시험이 설비 마스터 · gap 몫의 주차 가용대수 · 일정 미정 · 사용기준 밖 · 입력 비가동 셈 0 과 탭 몫 = 묶음을 그 탭 몫으로 자른 것(덩이 · 값 · 차례)을 지킴. 보이는 화면(그림 · 1440 밝음 · 390 어두움, 창 밖 0 · 새 앱 콘솔 오류 0)은 Summary(Main · Static 대비 일정) · 설비 마스터 표가 두 앱 같고, Preference 는 앞 판 다름 그대로(되돌리기 단추 · 표 아래 칸 줄 — 나누기 전 그림과 같음). 관찰(이 고침 밖 — 앞 판부터): 설비 마스터 고른 줄을 탭 왕복 뒤 새 앱은 남기고 지금 앱은 비움. Summary 알림창: 두 앱 모두 EQ-12 · EQ-20 · EQ-22 칸, 지금 앱은 「전체 n대를 새로 불러왔습니다」(알림 단계 8초) 칸이 하나 더 서 있음 — 장면이 불러온 뒤 6.6 초에 잡음(새 앱은 그 걸음에 묶음을 받느라 8.2 초 — 꺼진 뒤, 나누기 전 새 앱 7.9 초 — 섬), Alarm 표지는 셋 다 4(같은 줄). 나눈 뒤 생긴 일(숨겨 둔 몫의 앞 답이 다른 탭에서 Cut-off 저장으로 풀린 EQ-12 를 되살림 — Alarm 3 → 4)은 알림을 다 받은 답에서만 넘기게 고침(지금 앱 · 나누기 전 새 앱처럼 3 그대로). 설비 마스터 회차 응답(샘플 관측 — 합성 표본 · 셈 캐시 빈 채): 전 0.324 s(기본 조회일) · 1.347 s(두 해 조회일) → 후 0.038 s, 데운 캐시 0.068 → 0.036 s · 앞 판 메모: 부분 — 1/2 섬 · 없음: spans · 9차 p-aes: 새 앱은 설비 마스터를 보는 동안 Static 대비 일정 · Main 따로 창구를 부르지 않으나 세 탭 화면 값 묶음이 가용대수 주차 셈을 함께 지음(가정 AE15 — 화면 값 묶음 그대로) — 지금 앱(① 회차에 Summary 셈 없음)과 다름",
    "sentence": "Summary 의 안쪽 탭은 바깥 Summary 안에서 늘 부르므로 바깥이 숨어도 안쪽 고른 탭의 `open` 은 참이다 — 본문 갈래는 둘을 합친 판정(`NestedTab`)이라 ① 을 보는 회차에 Main 탐색·Static 대비 일정 구간 계산을 부르지 않는다(사양 R23)."
   },
   {
