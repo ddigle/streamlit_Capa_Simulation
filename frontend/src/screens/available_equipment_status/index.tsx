@@ -9,7 +9,7 @@ import { Activity, useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import type { Source } from '../../api/queries.ts'
-import type { AlertNote, ConditionRow } from '../../api/types.ts'
+import type { ConditionRow } from '../../api/types.ts'
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
@@ -37,17 +37,13 @@ import { GapConditions, GapMain } from './Gap.tsx'
 import { useMainAsk, useMainView } from './MainUnits.tsx'
 import { Master } from './Master.tsx'
 import { Preference } from './Preference.tsx'
+import { screenNotes } from './screenNotes.ts'
 import { SummaryConditions, SummaryMain } from './Summary.tsx'
 import { Unreadable, type UnreadableBlock } from './Unreadable.tsx'
 import { SUMMARY_TABS, TABS, TEXT, TITLE, type SummaryTabId, type TabId } from './text.ts'
 import './equipment.css'
 
 const EMPTY_EXPLORE: ExploreQuery = { start: null, end: null, processes: [], filters: {} }
-const ALERT_BLOCK: Record<TabId, string> = {
-  master: `${SCREEN}/alerts`,
-  summary: `${SCREEN}@Summary/alerts`,
-  preference: `${SCREEN}@Preference/alerts`,
-}
 
 /** 몫 답 가운데 가장 늦게 받은 것(답이 없으면 undefined). */
 function latestAnswer(views: readonly { data?: ViewData | undefined; dataUpdatedAt: number }[]): ViewData | undefined {
@@ -122,14 +118,21 @@ export default function AvailableEquipmentStatus() {
     [setTabValue],
   )
 
-  // 그 탭이 그린 회차의 상태 알림(지금 화면 차례) — 같은 지문은 껍데기가 걸러 알림창이 다시 뜨지 않는다.
+  // 그 탭이 그린 회차의 상태 알림(지금 화면 차례) — 같은 지문은 껍데기가 걸러 알림창이 다시 뜨지 않는다. 다 받은 답에서만 넘긴다(숨겨
+  // 두었다 다시 보인 몫의 앞 답이 그 사이 해소된 알림을 되살리지 않게 — screenNotes).
+  const viewData = view.data
+  const viewFetching = view.isFetching
   useEffect(() => {
-    const main = mainOn ? block<{ items: AlertNote[] }>(mainView.data, `${SCREEN}@Summary/main.alerts`)?.items : undefined
-    const notes = gap
-      ? (block<{ items: AlertNote[] }>(gapView.data, `${SCREEN}@Summary/gap.alerts`)?.items ?? [])
-      : (main ?? block<{ items: AlertNote[] }>(view.data, ALERT_BLOCK[tab])?.items ?? [])
-    alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
-  }, [view.data, gapView.data, mainView.data, mainOn, tab, gap])
+    const notes = screenNotes({
+      tab,
+      gap,
+      mainOn,
+      view: { data: viewData, isFetching: viewFetching },
+      gapView: { data: gapView.data, isFetching: gapView.isFetching },
+      mainView: { data: mainView.data, isFetching: mainView.isFetching },
+    })
+    if (notes) alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+  }, [viewData, viewFetching, gapView.data, gapView.isFetching, mainView.data, mainView.isFetching, mainOn, tab, gap])
 
   // 조회 조건 패널의 공용 공정 줄 — Summary › Main 을 볼 때만 선다(지금 render_process_filter 가 Main 탭 안에서만 돈다). 그 밖
   // 탭은 껍데기 상태 줄(화면 표 선언 · 탭마다 공통 줄)로 돌아간다. 바깥 틀 표지(머리 공정 칩 · 탭 깔때기)가 읽는 선택지도 적는다.
