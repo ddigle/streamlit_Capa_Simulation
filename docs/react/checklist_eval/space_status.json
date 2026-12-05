@@ -2717,12 +2717,13 @@
   },
   {
    "owner": "space_status",
-   "evidence": "화면 글",
+   "evidence": "장면(11차 반박 fx11 두 앱 브라우저 — 같은 합성 표본 fp/sample, 고친 머리 a13a41ed4 사본: w11-fx11/out/seam-idle-w-f1.json(넓은 창 — 설비 마스터 칸 하나 · 비가동 일정 적용 두 길) · seam-idle-nd-f1.json(390 어둠), 그림 scn-seam-idle-*) · 서버 시험(test_web_space_idle_box — 지금 화면 AppTest 벌 · 새 서버 벌)",
    "id": "test_space_layout_editor_page::test_the_idle_save_row_stays_true_while_a_master_edit_is_unsaved",
    "confidence": "중",
    "verdict": "통과",
-   "note": "찾을 글이 새 앱 화면 · 풍선 · 창구 글에 섰다(corpus)",
-   "sentence": "설비 마스터 · 곁표에만 저장 안 한 편집이 있어도 잠긴 머리 줄이 선다 — 그 말은 머리 띠 · 사이드바의 미저장 표지와 어긋나지 않게 「배치」 로 좁혀 적는다."
+   "note": "두 앱 가용설비 설비 마스터 첫 줄 Model 칸 하나만 고침(① ) · 비가동 일정 첫 줄 상세사유 고쳐 「편집본에 적용」(②) → Space 현황: FAB 단계 상자 없음, 「배치 편집」 켬 → 쉬는 머리 줄 「저장할 배치 변경 없음」 · 「배치 저장」 잠김 · 「변경 내용」 · 「버리기」 잠긴 팝오버 — 두 앱 같음(넓은 창 ①② · 390 어둠 ①). 고치기 전 새 앱은 「저장 안 한 배치 변경 — 설비 마스터 다른 편집 1건」 / 「— 비가동 일정 표 편집」 상자와 켜진 「배치 저장」 이었다(w11-v-browser11 seam2-w · seam2-nd, 11차 반박 B1 · D3 — 앞 처분은 corpus 글 근거라 거동과 어긋났음). 쉬는 줄 풍선 셋(「배치 변경이 없습니다」)은 서버 쉬는 재료가 지금 화면 상수 그대로",
+   "sentence": "설비 마스터 · 곁표에만 저장 안 한 편집이 있어도 잠긴 머리 줄이 선다 — 그 말은 머리 띠 · 사이드바의 미저장 표지와 어긋나지 않게 「배치」 로 좁혀 적는다.",
+   "by": "w11/fx11(11차 반박 B1 · D3 — 장면으로 다시 처분)"
   },
   {
    "owner": "space_status",
