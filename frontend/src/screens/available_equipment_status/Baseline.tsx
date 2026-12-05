@@ -121,8 +121,10 @@ export function Baseline(props: {
   // 고른 줄의 업무 키(공정 · 분류) — 표가 새로 서도 「선택」 을 이어 준다.
   const pickedKeys = useRef<ReadonlySet<string>>(new Set())
   // 편집표 — 받은 표의 줄이 바뀔 때만 새로 선다(적용 · 예시 행 지우기 · 되돌리기로 줄이 바뀌면). 다른 표 고침으로 판(rev)만 오르고 줄이 같으면
-  // 적용 전 편집이 남는다(지금 st.data_editor 는 받은 표가 같으면 편집 상태를 지킨다).
-  const signature = data ? JSON.stringify([data.rows, Boolean(data.readOnly)]) : ''
+  // 적용 전 편집이 남는다(지금 st.data_editor 는 받은 표가 같으면 편집 상태를 지킨다). 제 「편집본에 적용」 · 「예시 행 지우기」 답은 받은 줄이
+  // 같아도 다시 선다(`seat`) — 지금 화면은 제출 회차에 편집표를 비우고(`_clear_editors`) 다시 세워, 보내지 않은 빈 필수 새 줄이 사라진다.
+  const [seat, setSeat] = useState(0)
+  const signature = data ? JSON.stringify([data.rows, Boolean(data.readOnly), seat]) : ''
   const table = useMemo(
     // 고른 줄 키는 세우는 순간의 값만 쓴다(그 뒤 고름은 표 값이 쥔다) — 그림마다 따르는 값이 아니다.
     // oxlint-disable-next-line react/memo-dependencies, react/refs
@@ -173,6 +175,7 @@ export function Baseline(props: {
 
   const adopt = (reply: ApplyReply) => {
     for (const item of reply.results) flash(item.text, item.kind)
+    setSeat((value) => value + 1)
     queryClient.setQueryData([SCREEN, 'baseline', draftId, reply.rev], reply.baseline)
     props.onApplied(reply)
   }

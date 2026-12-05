@@ -222,11 +222,11 @@ def test_the_baseline_editor_applies_counts_and_saves(units_app: Any) -> None:
     table = body["data"]
     assert table["columns"] == ["공정", "분류", "기존보유대수", "비고"] and table["examples"] == 0
     rows = [list(row) for row in table["rows"]]
-    # 그대로 적용 — 판이 오르지 않는다.
+    # 그대로 적용 — 판이 오르지 않고 알리지 않는다(지금 `_remember_edits` 는 말없이 넣는다).
     _status, body = _call(
         units_app, "PUT", f"/equipment/drafts/{draft_id}/tables/baseline", {"rows": rows}
     )
-    assert body["data"]["results"][0]["text"] == "바뀐 칸이 없어 편집본은 그대로입니다."
+    assert body["data"]["results"] == [], body
     assert body["data"]["summary"]["pending"] == 0
     rows[0][2] = float(rows[0][2]) + 2
     rows.append(["", "", None, ""])  # 필수 칸을 비운 새 줄은 버린다
@@ -234,7 +234,8 @@ def test_the_baseline_editor_applies_counts_and_saves(units_app: Any) -> None:
         units_app, "PUT", f"/equipment/drafts/{draft_id}/tables/baseline", {"rows": rows}
     )
     applied = body["data"]
-    assert [item["kind"] for item in applied["results"]] == ["success", "warning"]
+    # 넣었다는 알림 없이 — 버린 새 줄 알림(AE2)만.
+    assert [item["kind"] for item in applied["results"]] == ["warning"]
     assert applied["summary"]["pending"] == 1 and applied["summary"]["total"] == 0
     assert applied["changes"]["others"].startswith("기존 보유대수 1행")
     status, body = _call(units_app, "POST", f"/equipment/drafts/{draft_id}/save", {"note": "DEMO"})
@@ -414,7 +415,5 @@ def test_an_unchanged_baseline_with_a_blank_note_does_not_bump_the_draft(units_a
     _status, body = _call(
         units_app, "PUT", f"/equipment/drafts/{draft_id}/tables/baseline", {"rows": rows}
     )
-    assert body["data"]["results"] == [
-        {"kind": "info", "text": "바뀐 칸이 없어 편집본은 그대로입니다."}
-    ], body
+    assert body["data"]["results"] == [], body
     assert body["data"]["rev"] == before and body["data"]["summary"]["pending"] == 0

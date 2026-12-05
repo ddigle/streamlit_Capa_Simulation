@@ -55,10 +55,6 @@ BASELINE_LIMIT: Final = 5_000
 GRID_UNDO_CLEARED: Final = (
     "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다"
 )
-BASELINE_APPLIED: Final = (
-    "기존 보유대수 편집을 편집본에 넣었습니다 — 저장은 「리비전 저장」 입니다."
-)
-BASELINE_UNCHANGED: Final = "바뀐 칸이 없어 편집본은 그대로입니다."
 BASELINE_DROPPED: Final = (
     "필수 칸(공정·분류·기존 보유대수)을 다 채우지 않은 새 줄 {count:,}개는 버렸습니다."
 )
@@ -332,7 +328,9 @@ def _replace_baseline(item: EquipmentDraft, frame: pd.DataFrame) -> str | None:
 
 
 def apply_baseline(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
-    """「편집본에 적용」 — 내용이 그대로면 판을 올리지 않는다(지금 `same_frame_content`)."""
+    """「편집본에 적용」 — 내용이 그대로면 판을 올리지 않는다(지금 `same_frame_content`). 넣었다 ·
+    그대로다는 알리지 않는다(지금 `_remember_edits` 는 말없이 넣고, 표의 되돌리기를 비웠을 때만
+    알린다)."""
     from capa_simulation.components.equipment_data_workspace import same_frame_content
     from capa_simulation.services.equipment_grid import changes_data
 
@@ -343,11 +341,8 @@ def apply_baseline(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, A
     with item.lock:
         frame, dropped = _baseline_frame(item, rows)
         results: list[dict[str, str]] = []
-        if same_frame_content(item.state.frames[0], frame):
-            results.append({"kind": "info", "text": BASELINE_UNCHANGED})
-        else:
+        if not same_frame_content(item.state.frames[0], frame):
             cleared = _replace_baseline(item, frame)
-            results.append({"kind": "success", "text": BASELINE_APPLIED})
             if cleared:
                 results.append({"kind": "info", "text": cleared})
         if dropped:

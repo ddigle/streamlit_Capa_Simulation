@@ -270,6 +270,11 @@ const GridRow = memo(function GridRow(props: RowProps) {
     if (c < frozen) className += c === frozen - 1 ? ' cg-frozen cg-frozen-last' : ' cg-frozen'
     if (dirty) className += ' is-dirty'
     if (bad) className += ' is-bad'
+    // 빈 필수 칸(지금 required=True · 고칠 수 있는 칸) — glide 가 오른쪽 위에 강조색 세모를 그린다(로컬 편집 표 몫은 grid.css).
+    else if (!isKey && store.shell.requiredCols?.[vc] && !store.shell.lockedCols?.[vc]) {
+      const value = store.value(src, vc)
+      if (value === null || value === '') className += ' is-missing'
+    }
     if (selected && paint === 'all') className += ' is-sel'
     else if (selected && paint === 'range') {
       // 지금 eg_select selPaintCell — 범위 안 칸은 둘레 선(in-rng · sel-t/b/l/r), 지금 칸(앵커)은 칠하지 않는다.

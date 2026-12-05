@@ -1,4 +1,4 @@
-// Purpose: 기존 보유대수 작은 편집표(로컬 편집 꾸러미 — 지금 st.data_editor 꼴) — 칸 꼴(「선택」 · 공정 고정 · 「%.2f 대」) · 막대 · 필수 칸 빈 줄 뺌 · 선택 행 삭제(되살리기 단계 없음 — AE2) · 열람 잠금.
+// Purpose: 기존 보유대수 작은 편집표(로컬 편집 꾸러미 — 지금 st.data_editor 꼴) — 칸 꼴(「선택」 · 공정 고정 · 「%.2f 대」) · 막대 · 필수 칸 빈 줄 뺌 · 빈 필수 칸 표지 · 제 적용 뒤 다시 섬 · 선택 행 삭제(되살리기 단계 없음 — AE2) · 열람 잠금.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -103,6 +103,30 @@ describe('Baseline — 로컬 편집 꾸러미(B13)', () => {
       ['DEMO-P1', '기존 (대장 외)', 6, 'DEMO 고침'],
       ['DEMO-P2', '물류 위탁', 1 / 3, ''],
     ])
+  })
+
+  it('필수 칸이 빈 새 줄 — 빈 필수 칸(분류 · 기존 보유대수)에 표지(지금 glide 세모), 「편집본에 적용」 답의 줄이 같아도 편집표가 다시 서 그 줄이 걷힌다(11차 반박 B2)', async () => {
+    const { view, onDirty } = mount()
+    await view.findByText('DEMO-P1')
+    const root = view.container
+    const input = root.querySelector('textarea') as HTMLTextAreaElement
+    // 끝 줄 누름은 새 줄 첫 칸(「선택」)을 고른다 — 편집을 닫고 공정 칸으로 옮겨 친다.
+    fireEvent.pointerDown(root.querySelector('.cg-append-cell') as HTMLElement, { button: 0 })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.input(input, { target: { value: 'DEMO-P3' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(root.querySelectorAll('.cg-row:not(.cg-append) .cg-marker')).toHaveLength(3)
+    expect(cell(root, 2, 1).textContent).toBe('DEMO-P3')
+    // 「선택」 · 공정(친 글) · 분류 · 기존 보유대수 · 비고 — 빈 필수 칸 둘만 표지, 받은 줄 · 필수 아닌 비고는 없음.
+    expect([0, 1, 2, 3, 4].map((c) => cell(root, 2, c).classList.contains('is-missing'))).toEqual([false, false, true, true, false])
+    expect(root.querySelectorAll('.is-missing')).toHaveLength(2)
+    fireEvent.click(view.getByTestId('equipment_baseline_apply'))
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true))
+    await waitFor(() => expect(root.querySelectorAll('.cg-row:not(.cg-append) .cg-marker')).toHaveLength(2))
+    expect(root.querySelectorAll('.is-missing')).toHaveLength(0)
+    expect(onDirty).toHaveBeenLastCalledWith(false)
   })
 
   it('「선택」 으로 고른 줄의 「선택 행 삭제 → 삭제 확정」 은 남은 줄로 적용을 한 번 부른다(되살리기 단계 없음 — AE2 그대로)', async () => {

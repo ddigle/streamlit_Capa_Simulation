@@ -687,6 +687,22 @@
   content: none;
 }
 
+/* 빈 필수 칸 — 지금 glide 필수 표지(Streamlit drawAttentionIndicator: 칸 오른쪽 위 1px 아래에서 8px 강조색 직각 세모). 고칠 수 있는 로컬
+   편집 표만(잠긴 표 · 잠긴 칸은 표지 없음 — 지금 isEditable && isRequired). */
+.cg-root.is-local:not(.is-readonly) .cg-cell.is-missing:not(.cg-frozen) {
+  position: relative;
+}
+
+.cg-root.is-local:not(.is-readonly) .cg-cell.is-missing::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 0;
+  border-style: solid;
+  border-width: 0 8px 8px 0;
+  border-color: transparent var(--capa-accent) transparent transparent;
+}
+
 /* 글 칸 — 왼쪽 맞춤(수 칸만 오른쪽 · 고른 폭 숫자). */
 .cg-cell.cg-text {
   text-align: left;
