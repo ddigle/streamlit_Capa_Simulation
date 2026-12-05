@@ -17,13 +17,16 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* 지금 st.tabs 탭 한 칸 — 높이 35px(2.5rem) · 글 줄 19.6px 가운데(1440 창 탭 줄 102.5 → 137.5, 글 110.2). */
 .capa-st-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 35px;
   margin-bottom: -2px;
-  padding: 0 0 8px;
+  padding: 0;
+  line-height: 1.6;
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
