@@ -45,9 +45,10 @@ export function UnsavedPanel(props: {
   const [note, setNote] = useScreenValue(SCREEN, 'unsaved.note', '')
   // 저장자는 다음 저장에 그대로 선다(같은 사람이 이어 저장한다 — 지금 저장자 칸).
   const [savedBy, setSavedBy] = useScreenValue(SCREEN, 'unsaved.savedBy', '')
-  // 「바뀐 호기 n건」 · 「이름 바꿈」 펼침 열림 — 지금 키 단 st.expander 는 팝오버를 닫아도(팝오버 안은 회차마다 그려진다) 연 채 남고,
-  // 그 표가 걷히는 회차(바뀐 것이 없음 · 상자 걷힘)나 다른 화면에 다녀오면 접힌 채 다시 선다(같은 화면 「비활성 층」 펼침 장면과 같은 결).
-  // 그래서 팝오버 밖(이 상자)이 쥐고, 표가 걷히면 · 화면이 숨으면 접는다.
+  // 「바뀐 호기 n건」 · 「이름 바꿈」 펼침 열림 — 지금 키 단 st.expander(바뀐 호기)는 팝오버를 닫아도(팝오버 안은 회차마다 그려진다) 연 채
+  // 남고, 그 표가 걷히는 회차(바뀐 것이 없음 · 상자 걷힘)나 다른 화면에 다녀오면 접힌 채 다시 선다(같은 화면 「비활성 층」 펼침 장면과 같은
+  // 결). 키 없는 펼침(이름 바꿈 — render_name_changes)은 팝오버를 닫으면 접힌다(두 앱 장면 w12-space popover-s6 — 단추 · Esc 로 닫고
+  // 다시 열기). 그래서 팝오버 밖(이 상자)이 쥐고, 표가 걷히면 · 화면이 숨으면 접고, 「이름 바꿈」 은 팝오버를 닫을 때도 접는다.
   const [changesOpen, setChangesOpen] = useState(false)
   const [namesOpen, setNamesOpen] = useState(false)
   const hasChanges = Boolean(summary.pending && summary.changes && summary.changesLabel)
@@ -93,6 +94,9 @@ export function UnsavedPanel(props: {
           help={summary.detailsHelp}
           width={640}
           testId="capa-space-details"
+          onOpenChange={(open) => {
+            if (!open) setNamesOpen(false)
+          }}
         >
           {summary.fabOnly ? null : (
             <div className="capa-space-row capa-space-fields">
