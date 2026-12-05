@@ -71,11 +71,16 @@
   line-height: 1.2;
   padding-right: 6px;
 }
+/* 표 제목 줄 부가 설명(「계산 밖 n공정」 ⓘ) — 지금 st.caption(help=): 글 sm(12.25px) · 글 끝 → ⓘ 5.25px · ⓘ 14px(두 앱 장면 w12-screens-misc
+   ttloutside — 대당 Capa · 확보율 탭). */
 .calc-heading-caption {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.375rem;
   color: var(--capa-text-muted);
+  font-size: var(--st-font-sizes-sm);
+}
+.calc-heading-caption .calc-help .capa-icon {
   font-size: 14px;
 }
 
