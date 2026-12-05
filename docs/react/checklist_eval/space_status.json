@@ -3,11 +3,11 @@
  "scope": "Space 현황 477항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 198,
-  "통과": 178,
-  "코드": 56,
+  "통과": 175,
+  "코드": 58,
   "장치": 17,
   "장면": 23,
-  "부분": 1,
+  "부분": 2,
   "확인 안 함": 9,
   "해당 없음": 3
  },
@@ -2381,20 +2381,20 @@
    "evidence": "장면(11차 sp3 두 앱 브라우저 — 같은 합성 표본 fp/sample, w11-sp3/out/after-refused.json · 그림 scn-after-refused) · 서버 시험(test_web_space_sheet_edit::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
    "id": "test_space_layout_editor_page::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell",
    "confidence": "중",
-   "verdict": "통과",
-   "note": "두 앱 C1 1F DEMO-WII-012 반입일정 → 2026-12-27(물류 앞) 확정 뒤 판정이 닿기 전에 「적용」(새 앱은 칸 확인 답을 1.5초 붙듦): 적용을 받지 않음 · FL-04 · FL-01 없음 · 상자 없음 · 그 칸 빨강 + 까닭 풍선 · 「적용」 잠김 · EQ-25 한 줄(같은 글)이 두 앱 같음. 다름은 그 한 줄의 계기 — 지금 앱 「「적용」 누름」(회차 합침으로 확인 트리거가 사라지고 적용 거부가 알림), 새 앱 「「호기 정보」 칸 확정」(확인 답 뒤에 적용을 보내 편집기 설계 차례 — 확인이 알리고 거부는 거름). 거부 답의 EQ-25 짧은 글 · 전문 · 원본 · sheetRefused 막힌 칸은 서버 시험이 지금 화면과 견줌. 브라우저에서 확인이 먼저 닿으면 「적용」 이 잠기는 것도 두 앱 같음(after-blocked)",
+   "verdict": "부분",
+   "note": "두 앱 C1 1F DEMO-WII-012 반입일정 → 2026-12-27(물류 앞) 확정 뒤 판정이 닿기 전에 「적용」(새 앱은 칸 확인 답을 1.5초 붙듦): 적용을 받지 않음 · FL-04 · FL-01 없음 · 상자 없음 · 그 칸 빨강 + 까닭 풍선 · 「적용」 잠김 · EQ-25 한 줄(같은 글)이 두 앱 같음. 다름은 그 한 줄의 계기 — 지금 앱 「「적용」 누름」(회차 합침으로 확인 트리거가 사라지고 적용 거부가 알림), 새 앱 「「호기 정보」 칸 확정」(확인 답 뒤에 적용을 보내 편집기 설계 차례 — 확인이 알리고 거부는 거름). 거부 답의 EQ-25 짧은 글 · 전문 · 원본 · sheetRefused 막힌 칸은 서버 시험이 지금 화면과 견줌. 브라우저에서 확인이 먼저 닿으면 「적용」 이 잠기는 것도 두 앱 같음(after-blocked) — 11차 반박 D4: 알림 기록 EQ-25 한 줄의 계기 글이 두 앱 다름(지금 「「적용」 누름」 ↔ 새 「「호기 정보」 칸 확정」 — 확인 답 뒤에 적용을 보내는 새 차례(955c25bad), 지금 앱은 같은 회차에 합쳐 확인 트리거가 사라짐)이라 부분. 계기를 지금처럼 맞추려면 이미 보낸 칸 확인을 서버가 적용 거부 뒤로 미뤄야 해 남은 차이로 둠",
    "sentence": "반입일정을 물류일정보다 앞으로 넣으면 적용 전체를 받지 않는다 — 편집기 아래 오류 글 없이 알림창 · Alarm(`EQ-25`)으로 알리고, 같은 epoch 의 편집기가 막힌 칸을 빨갛게 짚는다(고친 칸은 브라우저에 남는다).",
-   "by": "r11/sp3(11차)"
+   "by": "r11/sp3(11차) · w11/fx11(11차 반박 D4 — 통과 → 부분)"
   },
   {
    "owner": "space_status",
    "evidence": "서버 시험(test_web_space_sheet_edit::test_a_cell_and_a_rename_in_one_apply_count_once_each_in_the_save_box — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
    "id": "test_space_layout_editor_page::test_a_cell_and_a_rename_in_one_apply_count_once_each_in_the_save_box",
    "confidence": "중",
-   "verdict": "통과",
-   "note": "한 적용의 창 칸 · 이름 바꿈 — 알림 글 · 상자 머리 조각(「이름 바꿈 1건」 · 「호기 정보 칸 1건」, 「다른 편집」 없음)이 지금 화면과 같음",
+   "verdict": "코드",
+   "note": "한 적용의 창 칸 · 이름 바꿈 — 알림 글 · 상자 머리 조각(「이름 바꿈 1건」 · 「호기 정보 칸 1건」, 「다른 편집」 없음)이 지금 화면과 같음 — 11차 반박 D4: 문장의 브라우저 몫(저장까지 · 칸을 비운 뒤 다시 침)을 두 앱 장면으로 세우지 않아 「코드」(서버 시험 근거). 칸 + 이름 바꿈 한 적용을 한 번 저장하면 저장본에 EQ-01X · 반입상태 확정 · EQ-01 없음 · 저장 뒤 pending 거짓(서버 창구 탐침 w11-rbcode11/probe/sp3-save-probe.out)",
    "sentence": "한 적용에 창 칸(옛 이름으로 옴)과 그 호기의 이름 바꿈이 함께 오면 저장 상자는 「이름 바꿈 1건」 · 「호기 정보 칸 1건」 으로 따로 세고, 그 칸을 「설비 마스터 다른 편집」 으로 다시 세지 않는다(`changed_cell_count` 의 이름 따라가기). 한 번 저장이 둘 다 쓴다.",
-   "by": "r11/sp3(11차)"
+   "by": "r11/sp3(11차) · w11/fx11(11차 반박 D4 — 통과 → 코드)"
   },
   {
    "owner": "space_status",
@@ -2411,10 +2411,10 @@
    "evidence": "서버 시험(test_web_space_sheet_edit::test_a_check_after_the_window_emptied_alarms_the_same_blocked_cell_again — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
    "id": "test_space_layout_editor_page::test_a_check_after_the_window_emptied_alarms_the_same_blocked_cell_again",
    "confidence": "중",
-   "verdict": "통과",
-   "note": "칸 확인 창구 — base 뒤 판정만 「이미 알린 칸」(비운 뒤 같은 막힌 값은 다시 EQ-25, 같은 base 잇단 확인은 한 번)",
+   "verdict": "코드",
+   "note": "칸 확인 창구 — base 뒤 판정만 「이미 알린 칸」(비운 뒤 같은 막힌 값은 다시 EQ-25, 같은 base 잇단 확인은 한 번) — 11차 반박 D4: 문장의 브라우저 몫(저장까지 · 칸을 비운 뒤 다시 침)을 두 앱 장면으로 세우지 않아 「코드」(서버 시험 근거). 칸이 0개가 된 뒤 같은 막힌 값의 다시 알림 · 같은 base 잇단 확인 한 번(서버 창구)",
    "sentence": "처음 상태로 · 되돌리기로 고친 칸이 0개가 되면 브라우저는 묻지 않고 판정을 걷는다. 그 뒤 같은 칸에 같은 막힌 값을 다시 치면 `EQ-25` 가 다시 선다 — 서버는 요청의 `base`(칸이 마지막으로 빈 seq)보다 뒤의 판정만 「이미 알린 칸」 의 앞 판정으로 쓴다. 잇달아 친 확인(앞 판정을 받기 전, 같은 base)은 두 번 알리지 않는다.",
-   "by": "r11/sp3(11차)"
+   "by": "r11/sp3(11차) · w11/fx11(11차 반박 D4 — 통과 → 코드)"
   },
   {
    "owner": "space_status",
