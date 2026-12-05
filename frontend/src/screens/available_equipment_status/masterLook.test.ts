@@ -16,6 +16,8 @@ const TABLES_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_e
 const CUR_WORKSPACE_PY = fs.readFileSync(`${CUR}/equipment_data_workspace.py`, 'utf8')
 const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/master.css`, 'utf8')
 const CUR_SIDE_PY = fs.readFileSync(`${CUR}/side_panel.py`, 'utf8')
+const CARD_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/card.css`, 'utf8')
+const GRID_TIP_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/gridTip.css`, 'utf8')
 
 /** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
 export function rule(css: string, selector: string): Record<string, string> {
@@ -230,5 +232,64 @@ describe('고른 줄 띠 — 지금 grid.css .emg-sel', () => {
     for (const name of ['height', 'padding', 'font-size']) expect([name, mineButton[name]]).toEqual([name, button[name]])
     expect(rule(CUR_GRID_CSS, '.emg-btn.is-danger')['border-color']).toBe('var(--emg-error-line)')
     expect(rule(base(MASTER_CSS), '.eqm-band .capa-button[data-danger]')['border-color']).toBe('var(--capa-grid-error-line)')
+    // 띠 단추는 작은 단추 꼴(.capa-button-small 안 여백 2px 10px)보다 세게 지금 안 여백을 든다(같은 세기면 뒤 규칙이 이겨 4px 좁았다).
+    expect(rule(base(MASTER_CSS), '.eqm-band .capa-button.capa-button-small')['padding']).toBe(button['padding'])
+  })
+})
+
+describe('오른쪽 칸 호기 상세 · 새 호기 카드 — 지금 grid.js .emg-side 카드 값', () => {
+  it('카드 · 머리 · 설비명 · 묶음 · 칸 이름 · 입력 · 체크 상자 · 가져오기 줄 · 끝 줄이 지금 값이다', () => {
+    const card = base(CARD_CSS)
+    const pairs: [string, string, string[]][] = [
+      ['.emg-side-head', '.eqm-card .eqm-side-head', ['padding']],
+      ['.emg-side-name', '.eqm-card .eqm-side-name', ['font-size', 'font-weight']],
+      ['.emg-side-group', '.eqm-card .eqm-group', ['padding']],
+      ['.emg-side-group h4', '.eqm-card .eqm-group h4', ['gap', 'margin', 'font-size']],
+      ['.emg-fields', '.eqm-card .eqm-fields', ['gap']],
+      ['.emg-field', '.eqm-card .eqm-field', ['gap']],
+      ['.emg-field label', '.eqm-card .eqm-field label', ['font-size']],
+      ['.emg-check', '.eqm-card .eqm-check', ['padding', 'gap']],
+      ['.emg-check-head', '.eqm-card .eqm-check-head', ['flex']],
+      ['.emg-copy', '.eqm-card .eqm-copy', ['gap', 'font-size']],
+      ['.emg-side-actions', '.eqm-card .eqm-side-actions', ['padding', 'gap']],
+      ['.emg-tier', '.eqm-card .eqm-tier', ['font-size', 'padding', 'line-height']],
+    ]
+    for (const [cur, mine, names] of pairs) {
+      const a = rule(base(CUR_GRID_CSS), cur)
+      const b = rule(card, mine)
+      for (const name of names) expect([mine, name, b[name]]).toEqual([mine, name, a[name]])
+    }
+    expect(px(rule(base(CUR_GRID_CSS), '.emg-side')['border-radius'])).toBe(px(rule(card, '.eqm-side.eqm-card')['border-radius']))
+    expect(rule(base(CUR_CELLS_CSS), '.emg')['font-size']).toBe(rule(card, '.eqm-side.eqm-card')['font-size'])
+    expect(rule(base(CUR_GRID_CSS), '.emg-input')['height']).toBe(rule(card, '.eqm-card .eqm-input')['height'])
+    // 두 칸(좁은 창 한 칸 · 넓은 칸 세 칸)은 지금 @media 640 · @container 560 그대로다.
+    expect(rule(card, '.eqm-card .eqm-fields')['grid-template-columns']).toBe(rule(base(CUR_GRID_CSS), '.emg-fields')['grid-template-columns'])
+    expect(rule(media(CARD_CSS, '(max-width: 640px)'), '.eqm-card .eqm-fields')['grid-template-columns']).toBe('minmax(0, 1fr)')
+    expect(CUR_GRID_CSS).toContain('@container (min-width: 560px)')
+    expect(CARD_CSS).toContain('@container (min-width: 560px)')
+  })
+
+  it('표 부품 잠긴 단추 풍선은 지금 .emg-tip 꼴(어두운 상자 · 12px · 오른쪽 끝 맞춤 · 앱 풍선 지연)이다', () => {
+    const cur = rule(base(CUR_CELLS_CSS), '.emg-tip')
+    const mine = rule(base(GRID_TIP_CSS), '.eqm-tip')
+    for (const name of ['right', 'bottom', 'padding', 'border-radius', 'font-size', 'line-height', 'max-width', 'visibility']) expect([name, mine[name]]).toEqual([name, cur[name]])
+    expect(rule(base(GRID_TIP_CSS), '.eqm-tip-host:hover > .eqm-tip')['transition']).toBe(rule(base(CUR_CELLS_CSS), '.emg-tip-host:hover > .emg-tip')['transition'])
+  })
+})
+
+describe('가용설비 CSS 정리 · 저장 이력 조회 조건', () => {
+  it('쓰는 곳이 없어진 잠긴 Cut-off 맨 표 규칙(.eq-cutoff · .eq-number)과 .eq-add-row 가 남지 않는다', () => {
+    const text = base(EQUIPMENT_CSS) + base(TABLES_CSS)
+    expect(text).not.toMatch(/\.eq-cutoff[\s,{]/)
+    expect(text).not.toMatch(/\.eq-cutoff-scroll|\.eq-number|\.eq-add-row/)
+  })
+
+  it('「조회 조건」 은 지금 가로 칸(gap small 1rem — 줄바꿈)이고 기간 칸은 한 줄을 다 쓴다', () => {
+    expect(CUR_WORKSPACE_PY).toContain('with st.container(horizontal=True, gap="small"):')
+    const filters = rule(base(MASTER_CSS), '.eqm-filters')
+    expect(filters['display']).toBe('flex')
+    expect(filters['flex-wrap']).toBe('wrap')
+    expect(filters['gap']).toBe('14px')
+    expect(rule(base(MASTER_CSS), ".eqm-filters > [data-testid='equipment_history_period']")['flex-basis']).toBe('100%')
   })
 })

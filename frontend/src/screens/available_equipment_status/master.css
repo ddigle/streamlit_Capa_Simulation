@@ -981,9 +981,20 @@
   gap: 4px;
   margin: 0;
 }
+/* 저장 이력 「조회 조건」 — 지금 st.container(horizontal=True, gap="small")에 여럿 고르기 다섯이 줄바꿈으로 서고(칸 폭 346 에서 두 칸씩 ·
+   다섯째는 한 줄을 다 씀 — 두 앱 잰 151 · 316) 기간 칸이 그 밑 한 줄이다. 틈은 가로 · 세로 1rem(14px). */
 .eqm-filters {
-  display: grid;
-  gap: 0.45rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+/* 여럿 고르기 기본 최소 폭(.eq-multi 12rem)보다 세게 — 지금 가로 칸 안 고르기는 두 칸이 한 줄에 든다(칸 폭 346 · 안 316 에서 151 씩). */
+.eqm-filters > .eq-multi {
+  flex: 1 1 0;
+  min-width: 140px;
+}
+.eqm-filters > [data-testid='equipment_history_period'] {
+  flex-basis: 100%;
 }
 /* 좁은 창 — 두 칸을 쌓는다(오른쪽 칸은 아래, 칸막이 없음) */
 @media (max-width: 767.98px) {
