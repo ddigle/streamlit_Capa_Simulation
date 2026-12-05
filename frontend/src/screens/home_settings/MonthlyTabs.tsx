@@ -249,7 +249,14 @@ function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
     const keys = table.store.shell.keys
     const rows = table
       .values()
-      .map((row, at) => ({ row, held: outside.get(keys[at] ?? '') }))
+      .map((row, at) => {
+        const held = outside.get(keys[at] ?? '')
+        // 쥔 값이 없는 표지 칸(채우기 등으로 다른 줄에 옮겨진 공백)은 빈칸으로 본다 — 필수 칸이 빈 줄은 보내지 않는다.
+        const clean = row.map((cell, c) =>
+          cell === OUTSIDE_CHOICE && !((c === 0 && held?.month !== undefined) || (c === 1 && held?.process !== undefined)) ? null : cell,
+        )
+        return { row: clean, held }
+      })
       .filter(({ row }) => !table.incomplete(row))
       .map(({ row, held }) => {
         // 목록 밖 저장값을 빈칸으로 그린 칸은 손대지 않았으면 그 값 그대로(지금 st.data_editor).

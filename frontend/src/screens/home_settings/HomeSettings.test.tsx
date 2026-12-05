@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SettingsData } from './api.ts'
 import { HomeSettingsDialog } from './index.tsx'
 import { gridHeight } from './formGrid.ts'
+import { executionTable, OUTSIDE_CHOICE } from './MonthlyTabs.tsx'
 import { pastDraft } from './pending.ts'
 import { homeSettingsStore } from './state.ts'
 
@@ -398,6 +399,10 @@ describe('「HOME 설정」 확보율 보정 — 고르기 목록 밖 저장값(
     expect(cells(rows[1] as Element).map((cell) => (cell.textContent ?? '').trim())).toEqual(['26.02', '', '10.0', 'DEMO 목록 밖 공정'])
     expect(cells(rows[2] as Element).map((cell) => (cell.textContent ?? '').trim())).toEqual(['', 'DEMO A', '2.0', 'DEMO 목록 밖 달'])
     expect(grid.querySelectorAll('.is-missing')).toHaveLength(0)
+    // 쥔 값 없는 표지는 빈칸 — executionTable 이 쥔 줄 열쇠 밖 줄의 공백 표지는 저장에서 빈 필수 칸으로 빠진다.
+    const built = executionTable(data, data.execution)
+    expect([...built.outside.values()]).toEqual([{ process: 'DEMO_GONE' }, { month: 202912 }])
+    expect(OUTSIDE_CHOICE).toBe(' ')
     await act(async () => {
       fireEvent.click(screen.getByText('확보율 보정 저장'))
       for (let k = 0; k < 10; k += 1) await Promise.resolve()
