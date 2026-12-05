@@ -846,8 +846,9 @@ def _list_block(
             for column in columns
         ],
         "rows": rows,
-        # 지금 render_exclusion_table 의 st.dataframe 은 높이를 주지 않은 기본(`height="auto"` — 열 줄까지는 내용 높이,
-        # 넘으면 350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc calclist 의 지금 앱 잰 값).
+        # 지금 render_exclusion_table 의 st.dataframe 은 높이를 주지 않은 기본(`height="auto"` —
+        # 열 줄까지는 내용 높이, 넘으면 350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc calclist
+        # 의 지금 앱 잰 값).
         "height": "content" if len(rows) <= 10 else 350,
     }
     return offer(block, displayed)
@@ -1539,18 +1540,18 @@ def calculation_result_route(request: Any) -> Any:
 
 
 def unhandled_blocks(error: BaseException, tab: str) -> dict[str, Any]:
-    """탭 계산이 처리 못 한 오류로 끝난 회차 — 안쪽 탭 줄(제목 · 탭)과 멈춤 판 재료(오류 종류 · 첫 줄)만.
+    """탭 계산이 처리 못 한 오류로 끝난 회차 — 안쪽 탭 줄(제목 · 탭)과 멈춤 판 재료(오류 종류 ·
+    첫 줄)만.
 
-    지금 앱은 st.tabs 를 그린 뒤 탭 본문이 넘어져 page_failure_card 가 탭 줄 **아래** 에 선다(두 앱 장면
-    w12-screens-misc crash — 탭 줄 아래 28px). 새 화면이 그 자리에 공용 멈춤 판을 세운다(판 글 · 참고 번호는 바깥 틀 —
-    `stop_panel_view.record`). 원문은 서버 로그(host.UnhandledGate 와 같은 줄)."""
+    지금 앱은 st.tabs 를 그린 뒤 탭 본문이 넘어져 page_failure_card 가 탭 줄 **아래** 에 선다
+    (두 앱 장면 w12-screens-misc crash — 탭 줄 아래 28px). 새 화면이 그 자리에 공용 멈춤 판을
+    세운다(판 글 · 참고 번호는 바깥 틀 — `stop_panel_view.record`). 원문은 서버 로그
+    (host.UnhandledGate 와 같은 줄)."""
     import logging
 
     from capa_simulation.api.stop_panel_view import unhandled_body
 
-    logging.getLogger(__name__).error(
-        "창구가 처리 못 한 오류 — 산출 결과 %s", tab, exc_info=error
-    )
+    logging.getLogger(__name__).error("창구가 처리 못 한 오류 — 산출 결과 %s", tab, exc_info=error)
     return {
         f"{VIEW}/title": {"items": [TITLE]},
         f"{VIEW}/tabs": _tabs_block(tab),

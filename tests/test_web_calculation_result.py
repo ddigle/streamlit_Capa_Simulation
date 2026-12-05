@@ -405,8 +405,9 @@ def test_the_exclusion_list_carries_the_page_column_help() -> None:
 
 
 def test_the_exclusion_list_height_is_the_page_dataframe_default() -> None:
-    """본문 펼침 표 높이는 지금 `render_exclusion_table` 의 st.dataframe 기본(height 를 주지 않음 — 열 줄까지는
-    내용 높이, 넘으면 350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc calclist 지금 앱 잰 값)이다."""
+    """본문 펼침 표 높이는 지금 `render_exclusion_table` 의 st.dataframe 기본(height 를 주지 않음
+    — 열 줄까지는 내용 높이, 넘으면 350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc calclist
+    지금 앱 잰 값)이다."""
 
     class Labels:
         def label(self, value: object) -> str:
@@ -428,9 +429,10 @@ def test_the_exclusion_list_height_is_the_page_dataframe_default() -> None:
 def test_an_unhandled_tab_error_keeps_the_inner_tabs_above_the_stop_panel(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """탭 계산이 처리 못 한 오류로 끝나면 500 판 대신 200 — 안쪽 탭 줄(제목 · 탭)과 멈춤 판 재료(오류 종류 · 첫 줄)만 싣는다.
-    지금 앱은 st.tabs 를 그린 뒤 탭 본문이 넘어져 page_failure_card 가 탭 줄 아래에 선다(두 앱 장면 w12-screens-misc crash).
-    처리하는 멈춤(BOOTSTRAP_ERRORS — 데이터 Error 마크)은 그대로다."""
+    """탭 계산이 처리 못 한 오류로 끝나면 500 판 대신 200 — 안쪽 탭 줄(제목 · 탭)과 멈춤 판
+    재료(오류 종류 · 첫 줄)만 싣는다. 지금 앱은 st.tabs 를 그린 뒤 탭 본문이 넘어져
+    page_failure_card 가 탭 줄 아래에 선다(두 앱 장면 w12-screens-misc crash). 처리하는
+    멈춤(BOOTSTRAP_ERRORS — 데이터 Error 마크)은 그대로다."""
     from capa_simulation.services import simulation_cache
 
     def broken(*_args: Any, **_kwargs: Any) -> Any:

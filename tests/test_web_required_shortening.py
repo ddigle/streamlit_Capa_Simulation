@@ -618,8 +618,9 @@ def test_an_unreadable_progress_log_drops_the_report_and_raises_rs01_first(
 
 
 def test_board_tables_take_the_page_dataframe_default_height() -> None:
-    """보드 · 기한 임박 · 이행 지연 표 높이는 지금 st.dataframe 기본(height 를 주지 않음 — 열 줄까지는 내용 높이, 넘으면
-    350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc board 의 지금 앱 잰 값)이다."""
+    """보드 · 기한 임박 · 이행 지연 표 높이는 지금 st.dataframe 기본(height 를 주지 않음 — 열
+    줄까지는 내용 높이, 넘으면 350px 표 안 스크롤 · 두 앱 장면 w12-screens-misc board 의 지금
+    앱 잰 값)이다."""
     ten = pd.DataFrame({"공정": [f"P{i}" for i in range(10)]})
     twelve = pd.DataFrame({"공정": [f"P{i}" for i in range(12)]})
     assert shortening_view.table_payload(ten)["height"] == "content"
