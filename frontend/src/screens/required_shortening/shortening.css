@@ -1,18 +1,20 @@
 /* 필요 단축 일정 — 지금 화면 서식(required_shortening_panel._style · shortening_cumulative._strip_style)을 그대로 옮긴 판.
    색은 토큰 변수라 테마를 바꾸면 다시 묻지 않고 따른다. 칸 폭 · 자리 수는 지금 상수 그대로(_LABEL_COLUMN_PX 170 · 달 74 ·
    호기 이름 250 · 결과 70 · 줄 높이 24 · 줄 최소 480). */
+/* 블록 사이는 지금 Streamlit 칸 사이 1rem(14px) — 16 이면 블록마다 2px 씩 아래로 밀렸다(두 앱 장면 w12-fx12-1 r6 shktexts). */
 .shk-screen {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--capa-block-gap);
   color: var(--capa-text);
 }
 
 /* ---------------------------------------------------------------- 누적 진척 띠 */
+/* 지금 st.container(border=True) — 테 1 + 안 여백 calc(1rem - 1px) 13px(두 앱 장면 w12-fx12-1 r6 kids — 「주차별」 단추 위 117 · 상자 높이 64). */
 .shk-cum-box {
   border: 1px solid var(--capa-border);
   border-radius: var(--st-base-radius, 8px);
-  padding: 8px 12px;
+  padding: calc(1rem - 1px);
   background: var(--capa-surface);
   display: flex;
   flex-direction: column;

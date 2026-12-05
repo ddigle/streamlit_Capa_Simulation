@@ -4,6 +4,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--capa-block-gap);
 }
+/* 칸 제목 둘(「세 영역」 · 하위 화면 목록) — 지금 st.markdown("#### …") 제목: 위 안쪽 0.5rem · 줄 높이 1.2, 아래 안쪽 1rem 은 칸 사이 상쇄(-1rem).
+   공용 Heading(줄 높이 1.4 · 안쪽 0)이면 제목 글이 6px 위 · 다음 칸이 3.8px 위에 선다(두 앱 장면 w12-fx12-1 r5 firsts — 제목 상자 위 116.5 같음). */
+.capa-execution .st-heading {
+  padding-top: 0.5rem;
+  line-height: 1.2;
+}
 /* 영역 줄 — 지금 st.markdown(help=) 문단: 1rem · 줄 높이 1.6(공용 토큰 R1). */
 .capa-execution-area {
   display: flex;
