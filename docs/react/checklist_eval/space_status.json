@@ -3,7 +3,7 @@
  "scope": "Space 현황 477항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 198,
-  "통과": 182,
+  "통과": 183,
   "코드": 58,
   "장치": 17,
   "장면": 23,
@@ -4462,6 +4462,16 @@
    "verdict": "통과",
    "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌)",
    "sentence": "일정 없이 엶 — 지금 화면은 「준비하지 못했습니다」 로 멈추지 않고 공통만 읽어 층을 연다(배치 편집 · 공식과 견주기 잠금, 창 없음) · 상태 알림 `SB-20`(사이드바 설비 시나리오 줄). 새 서버도 멈추지 않고 화면 묶음 · 층 보기 · 편집기 창구가 같은 잠금 글 · 같은 `SB-20` 을 준다(전 — 합치기 예외로 창구가 섰다).",
+   "by": "r12/space(12차)"
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험(12차 space — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌) · 장면(12차 space 두 앱 브라우저 popover-s8 — 막대 단추 · CSV 바이트 같음)",
+   "id": "test_web_space_read_tables::test_the_unsaved_box_tables_download_the_page_frames",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 프레임 · 등급과 견줌)",
+   "sentence": "옮기기 + 이름 바꿈 적용 뒤 「바뀐 호기」 · 「이름 바꿈」 두 덩이가 칸 꼴과 내려받기 (`csv` · 지문)를 싣고, `/tables/csv` 가 지은 머리 · 줄이 지금 화면 두 프레임의 CSV 와 바이트로 같다. 이름 바꿈 아래 한 마디 · 풍선도 지금 화면 상수와 같다.",
    "by": "r12/space(12차)"
   }
  ]

@@ -21,6 +21,7 @@ from urllib.parse import quote, urlencode
 import pytest
 from asgi_driver import http
 from space_editor_js import install_fake_editor
+from test_equipment_pages import PROJECT_ROOT
 from test_space_layout_editor_page import FAKE_APPLY_KEY, _open_editor
 
 from capa_simulation import settings
@@ -29,6 +30,8 @@ from capa_simulation.api.host import EQUIPMENT_DB_NAME, SIMULATION_DB_NAME, crea
 from capa_simulation.api.space_draft import STORE
 from capa_simulation.persistence.equipment_cache import clear_equipment_repository
 
+# 지금 화면 벌이 도는 화면(`_open_editor` 가 이 화면을 AppTest 로 연다).
+PAGE = PROJECT_ROOT / "app_pages" / "space_status.py"
 V = "/api/v1"
 FLOOR = "C1-1F"
 MOVE = {"id": "EQ-02", "placed": True, "x": 60, "y": 20, "w": 12, "h": 7}

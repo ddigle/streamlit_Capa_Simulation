@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 491(확신 상 40 · 중 241 · 하 210) · 화면에서 찾을 것이 있는 항목 348 · 손으로 볼 항목 88 · 찾을 것 1208(화면 글 · 요소 906)
+- 항목 492(확신 상 40 · 중 242 · 하 210) · 화면에서 찾을 것이 있는 항목 349 · 손으로 볼 항목 88 · 찾을 것 1210(화면 글 · 요소 907)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1205,6 +1205,12 @@
   - 보임 「배치 1대」 — summary · data · editor
 - [ ] 리비전 60개(한도 50 밖 — 합성 변형 DB) — Space 에서 연 사이드바 설비 시나리오 팝업 「불러오기」 구획의 라디오는 최근 50개이고 끝 한 줄(「최근 50개 · 전체 60개 — 더 옛 10개는 시나리오 관리 › 설비 시나리오에서 고릅니다.」 꼴)이 지금 팝업 캡션과 같다. — `tests/test_web_space_partial9.py::test_the_popup_opened_on_space_past_the_fifty_revision_limit_says_the_count_like_the_page` · 확신 중
   - 보임 화면 값 `count_line`
+
+### tests/test_web_space_read_tables.py
+
+- [ ] 옮기기 + 이름 바꿈 적용 뒤 「바뀐 호기」 · 「이름 바꿈」 두 덩이가 칸 꼴과 내려받기 (`csv` · 지문)를 싣고, `/tables/csv` 가 지은 머리 · 줄이 지금 화면 두 프레임의 CSV 와 바이트로 같다. 이름 바꿈 아래 한 마디 · 풍선도 지금 화면 상수와 같다. — `tests/test_web_space_read_tables.py::test_the_unsaved_box_tables_download_the_page_frames` · 확신 중
+  - 같음 「text」 — name · kind · columns · changes
+  - 같음 「:material/badge: …」 (틀) (소스 조각)
 
 ### tests/test_web_space_sheet_edit.py
 
