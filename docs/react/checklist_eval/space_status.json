@@ -1,15 +1,15 @@
 {
- "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다. 3차 갈래(2026-12-02 r3/space): 필요 단축 보기 · 상태 알림 · 가정 설비 시나리오 장면 처분을 다시 적었다 — 근거 칸이 탐침 · 브라우저 · 지문이다. 4차 갈래(2026-12-02 r4/space-rest): 남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 거절 · 알림 글 처분을 다시 적었다 — 근거 칸이 서버 시험(지금 화면 AppTest 와 견줌) · vitest · 브라우저다. 9차 갈래(2026-12-04 r9/p-space): 「부분」 14 줄을 합성 장면(지금 화면 AppTest 와 같은 합성 저장소 · 두 앱 브라우저)으로 다시 처분했다 — 통과 10, 「부분」 넷은 샘플 fleet 없음(AE11 · R12) · 「호기 정보」 창 칸 고치기 없음(SP3) 까닭과 함께 그대로. 10차 갈래(2026-12-05 r10/space): 9차가 vitest · 서버 시험 근거뿐이던 줄(남의 저장 · 발행 뒤 표지 · EQ-05 · 새 호기 잠김 줄 · 「필요 단축」 찾기 누른 호기 · 겹침 줄)을 두 앱 브라우저 장면으로 다시 처분했다 — 낡은 가정 세션 빨리 감기 장면은 통과, 층 목록 표 도구 막대 CSV 서버 시험 줄을 더했다. 「부분」 넷(SP3 · AE11)은 그대로.",
+ "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다. 3차 갈래(2026-12-02 r3/space): 필요 단축 보기 · 상태 알림 · 가정 설비 시나리오 장면 처분을 다시 적었다 — 근거 칸이 탐침 · 브라우저 · 지문이다. 4차 갈래(2026-12-02 r4/space-rest): 남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 거절 · 알림 글 처분을 다시 적었다 — 근거 칸이 서버 시험(지금 화면 AppTest 와 견줌) · vitest · 브라우저다. 9차 갈래(2026-12-04 r9/p-space): 「부분」 14 줄을 합성 장면(지금 화면 AppTest 와 같은 합성 저장소 · 두 앱 브라우저)으로 다시 처분했다 — 통과 10, 「부분」 넷은 샘플 fleet 없음(AE11 · R12) · 「호기 정보」 창 칸 고치기 없음(SP3) 까닭과 함께 그대로. 10차 갈래(2026-12-05 r10/space): 9차가 vitest · 서버 시험 근거뿐이던 줄(남의 저장 · 발행 뒤 표지 · EQ-05 · 새 호기 잠김 줄 · 「필요 단축」 찾기 누른 호기 · 겹침 줄)을 두 앱 브라우저 장면으로 다시 처분했다 — 낡은 가정 세션 빨리 감기 장면은 통과, 층 목록 표 도구 막대 CSV 서버 시험 줄을 더했다. 「부분」 넷(SP3 · AE11)은 그대로. 11차 갈래(2026-12-05 r11/sample): 호기 없는 화면(12-05 SAMPLE (나) — 스위치 없이 지금 「샘플 데이터」 끈 모습)을 지은 뒤 그 장면으로 세울 수 있는 줄(175 · 65 · 361 · 388 · 392)을 두 앱 장면 · 서버 시험으로 다시 처분했고 새 서버 시험 줄 넷을 더했다. 스위치 켬 몫(166 · 410)은 그대로.",
  "scope": "Space 현황 464항목 전부(점검표 space_status.json)",
  "summary": {
-  "다른 화면": 199,
-  "통과": 151,
+  "다른 화면": 198,
+  "통과": 160,
   "코드": 60,
   "장치": 17,
-  "장면": 24,
-  "부분": 4,
+  "장면": 23,
+  "부분": 3,
   "확인 안 함": 9,
-  "해당 없음": 5
+  "해당 없음": 3
  },
  "rows": [
   {
@@ -599,11 +599,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "두 앱 브라우저(빈 합성 설비 DB — 초기화만 · 호기 0, 지금 앱은 「샘플 데이터」 끔: worklog react-trial/w11-sample/out/before-empty.json(지금 앱) · after-empty.json(새 앱) · 390 어둠은 새 앱만 after-legacy-nd.json — 지금 앱 390 은 자리 잼만 geo-a-nd.json) · 서버 시험 tests/test_web_space_no_fleet.py::test_conditions_heading_and_toggle_texts_match_the_page",
    "id": "test_equipment_pages::test_space_page_with_the_sample_switch_off_keeps_a_card_under_the_sidebar_title",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "가용설비 현황 몫",
+   "verdict": "통과",
+   "note": "11차 sample: 이 시험은 Space 화면이다(page_path app_pages/space_status.py — 앞 처분은 시험 파일로 「가용설비 현황 몫」 으로 가름). 두 앱 장면 — 카드 「Space 조건」 안 값 한 마디 「조회할 호기 없음」 + 풍선(「샘플 데이터」 · 「FAB 전체 배치」 글 — 서버 시험이 AppTest 풍선과 같은 글), 색 기준 라디오 · 공정 칸 · 고르기 위젯 없음, 카드 · 본문에 하는 법 문장 없음 · 앞 처분: 다른 화면 — 가용설비 현황 몫",
    "sentence": "호기가 없고 샘플을 끄면 카드 안에 값 한 마디(「조회할 호기 없음」)와 풍선을 둔다."
   },
   {
@@ -1527,7 +1527,7 @@
    "id": "test_space_fab_edit_page::test_a_fab_edit_applied_before_the_sample_is_turned_on_cannot_be_saved_but_can_be_discarded",
    "confidence": "중",
    "verdict": "부분",
-   "note": "찾을 글 가운데 일부만 섰다: 샘플 스위치를 끄면 저장할 수 있습니다 — 새 앱에 「샘플 데이터」 스위치가 없어(AE11 · R12 그대로) 「샘플을 켠 뒤 FAB 대기분」 장면이 서지 않음(9차 그대로)",
+   "note": "찾을 글 가운데 일부만 섰다: 샘플 스위치를 끄면 저장할 수 있습니다 — 새 앱에 「샘플 데이터」 스위치가 없어(AE11 · R12 그대로) 「샘플을 켠 뒤 FAB 대기분」 장면이 서지 않음(9차 그대로) · 11차 sample: 12-05 SAMPLE (나) — 스위치는 두지 않고 끈 모습만 지음(빈 설비 DB 의 FAB 편집 · 저장은 통과 — 175 줄). 「샘플을 켠 뒤 FAB 대기분 저장 막음」 은 스위치 켬 몫이라 「부분」 그대로",
    "sentence": "결정 2: 샘플 화면에서는 FAB 편집이 꺼진다. 샘플을 끈 채 적용한 대기분은 남기되 저장은 막고 (까닭을 말한다), 버리기는 된다."
   },
   {
@@ -1604,11 +1604,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "결정(가정 AE11 — 설비 저장본이 없으면 Space 409 no_fleet)",
+   "evidence": "두 앱 브라우저(빈 합성 설비 DB — 초기화만 · 호기 0, 지금 앱은 「샘플 데이터」 끔: worklog react-trial/w11-sample/out/before-empty.json(지금 앱) · after-empty.json(새 앱) · 390 어둠은 새 앱만 after-legacy-nd.json — 지금 앱 390 은 자리 잼만 geo-a-nd.json) · 서버 시험 tests/test_web_space_no_fleet.py::test_fab_apply_and_save_write_only_the_fab_layout · 결정 12-05 SAMPLE (나)(스위치 없이 끈 모습만 — R12 AE11 의 이 몫)",
    "id": "test_space_fab_edit_page::test_fab_edit_and_save_work_without_any_saved_equipment",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "찾을 글 가운데 일부만 섰다: 조회할 호기 없음 — 설비 저장본이 없는 빈 화면에서 새 서버 Space 는 409(no_fleet)라 「조회할 호기 없음」 · FAB 편집 · 저장 장면이 서지 않음(AE11 그대로 — 9차 open point)",
+   "verdict": "통과",
+   "note": "11차 sample 두 앱 장면: 사이드바 「Space 조건」 카드 「조회할 호기 없음」 + 풍선 · 본문 제목 + 점선 「설비 운영 DB 연결 대기」 · FAB 「배치 편집」 → 층 블록을 → 두 번 옮겨 「적용」(두 앱 FL-01 「S.PKG FAB 전체 배치를 이 세션에 적용했습니다. 저장해야 다른 사람 화면에 반영됩니다.」 · 상자 「저장 안 한 배치 변경 — S.PKG FAB 전체 배치」 · 「변경 내용」 잠김 · 「버리기」 판에 「모두 버리기」 하나) → 「배치 저장」(두 앱 FL-01 「S.PKG FAB 전체 배치를 저장했습니다. 설비 리비전과 무관한 현행값입니다.」 · 상자 「저장할 배치 변경 없음」). 저장은 캔버스만 쓰고 리비전을 만들지 않음(서버 시험 — 지금 시험과 같은 단언) · 앞 처분: 부분 — 찾을 글 가운데 일부만 섰다: 조회할 호기 없음 — 설비 저장본이 없는 빈 화면에서 새 서버 Space 는 409(no_fleet)라 「조회할 호기 없음」 · FAB 편집 · 저장 장면이 서지 않음(AE11 그대로 — 9차 open point)",
    "sentence": "결정 2: FAB 는 설비 리비전과 무관한 현행값이라 설비 저장본이 없어도 고치고 저장한다(샘플을 끈 빈 화면)."
   },
   {
@@ -3278,11 +3278,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "두 앱 브라우저(worklog react-trial/w11-sample/out/rows-a.json short) · vitest SpaceNoFleet.test.tsx · 서버 시험 tests/test_web_space_no_fleet.py::test_every_space_route_answers_on_an_empty_fleet",
    "id": "test_space_shortening_layer_page::test_a_screen_without_units_drops_a_left_over_shortening_basis",
    "confidence": "상",
-   "verdict": "해당 없음",
-   "note": "호기 없는 화면은 이 판에 없다(설비 저장본이 없으면 409 — 앞 판 가정)",
+   "verdict": "통과",
+   "note": "11차 sample 두 앱 장면: 남은 「필요 단축」(지금 앱은 샘플을 켜 「필요 단축」 을 고른 뒤 끔 — 패널 시나리오 · 조회기간 · 공정 · 목표 줄, 새 앱은 「도면에서 보기」 주소 ?layer=short) → 호기 없는 화면이 기본으로 되돌려 두 앱 모두 패널에 설비 시나리오 줄만 남고 색 기준 라디오 없음(새 앱은 주소 인자도 걷음). 다른 남은 기준(투자Capa)은 그대로(vitest) · 앞 처분: 해당 없음 — 호기 없는 화면은 이 판에 없다(설비 저장본이 없으면 409 — 앞 판 가정)",
    "sentence": "호기가 없는 화면(설비 저장본 없음 + 샘플 끔)은 색 기준 라디오를 세우지 않는다 — 세션에 남은 「필요 단축」 이면 사이드바 시나리오·조회기간 줄을 끌 길이 없다. 페이지가 기본 값으로 적고 회차 끝에 한 번 더 돌아 줄을 걷는다(리뷰)."
   },
   {
@@ -3521,11 +3521,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "두 앱 브라우저(worklog react-trial/w11-sample/out/rows-a.json box_floor · rows-fleet.json · after-empty.json s3-floor) · 서버 시험 tests/test_web_space_no_fleet.py::test_conditions_heading_and_toggle_texts_match_the_page",
    "id": "test_space_sidebar_box::test_a_floor_without_saved_units_keeps_a_locked_layout_toggle_row",
    "confidence": "상",
-   "verdict": "장면",
-   "note": "시험의 합성 장면(등급 · 샘플 fleet · 남의 저장 등) — 기본 표본 화면에 서지 않음",
+   "verdict": "통과",
+   "note": "11차 sample 두 앱 장면(층 C1 1F · 빈 합성 설비 DB): 꺼진 「배치 편집」 + 풍선 「설비 마스터를 저장한 뒤 배치를 편집합니다.」(서버 시험 — AppTest 풍선과 같은 글) · 상자 칸 다섯(FAB 전체 · 층 바로 가기 · 배치 편집 · 공식과 견주기 · 반입 일정 — 반입 일정은 켜짐) · 상자 높이가 호기 있는 표본의 층 화면과 같음(지금 165.8 = 165.8 · 새 178.4 = 178.4 — 두 앱 상자 높이 차는 호기 유무와 무관한 앞 판 몫) · 앞 처분: 장면 — 시험의 합성 장면(등급 · 샘플 fleet · 남의 저장 등) — 기본 표본 화면에 서지 않음",
    "sentence": "설비 저장본이 없는 층(호기 없음 · 샘플 화면)에도 도면 줄이 선다 — 꺼진 「배치 편집」 과 까닭 풍선이다. 「캔버스 편집」 단추를 걷어 그 줄이 비면 이 화면에서만 상자가 한 줄 짧아진다(설계 규칙 UI-PRF-03 — 줄 수와 자리가 화면마다 같다)."
   },
   {
@@ -3557,11 +3557,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "두 앱 브라우저(worklog react-trial/w11-sample/out/after-empty.json · before-empty.json s0-fab 사이드바 글 차례 「조회 조건 … 설비 시나리오 → Space 도면 → Space 조건 · 조회할 호기 없음」 · rows-a.json box_fab — 상자 끝 → 카드 위: 지금 787.3 → 793.1 · 새 838.2 → 844.1, 사이 다른 칸 없음)",
    "id": "test_space_sidebar_box::test_the_box_stands_above_the_card_on_a_screen_without_units",
    "confidence": "상",
-   "verdict": "해당 없음",
-   "note": "호기 없는 화면은 이 판에 없다(설비 저장본이 없으면 409 no_fleet — 앞 판 가정)",
+   "verdict": "통과",
+   "note": "11차 sample 두 앱 장면(빈 합성 설비 DB): 사이드바 조회 조건 패널 → 「Space 도면」 상자 → 바로 아래 「Space 조건」 카드(사이 다른 칸 없음), 카드 값 「조회할 호기 없음」, 상자에 「FAB 전체」 단추 · 앞 처분: 해당 없음 — 호기 없는 화면은 이 판에 없다(설비 저장본이 없으면 409 no_fleet — 앞 판 가정)",
    "sentence": "(the box stands above the card on a screen without units)"
   },
   {
@@ -4247,6 +4247,42 @@
    "verdict": "통과",
    "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌 — 층 목록 표 도구 막대 CSV) · 내려받기는 관리자부터(설비 화면 내려받기 등급 — 등급 밖이면 막대에 CSV 단추 없음 · 창구 403)",
    "sentence": "사용 층 · 비활성 층 두 표 덩이가 내려받기를 세우고(`csv` · 지문), `/tables/csv` 가 지은 머리 · 줄이 지금 화면 두 프레임(AppTest `st.dataframe` 값)의 CSV 와 바이트로 같다."
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험 tests/test_web_space_no_fleet.py · 두 앱 브라우저(빈 합성 설비 DB — 초기화만 · 호기 0, 지금 앱은 「샘플 데이터」 끔: worklog react-trial/w11-sample/out/before-empty.json(지금 앱) · after-empty.json(새 앱) · 390 어둠은 새 앱만 after-legacy-nd.json — 지금 앱 390 은 자리 잼만 geo-a-nd.json)",
+   "id": "test_web_space_no_fleet::test_conditions_heading_and_toggle_texts_match_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "11차 sample 서버 시험(새 서버 창구를 지금 화면 AppTest — 「샘플 데이터」 끔 — 와 같은 빈 합성 설비 DB · 옛 배포 흔적 DB 에서 견줌)",
+   "sentence": "「Space 조건」 카드는 값 한 마디 + 풍선만(색 기준 라디오 · 그룹 · 공정 줄 없음), 본문 머리는 제목(풍선) + 점선 「설비 운영 DB 연결 대기」, 「Space 도면」 상자 토글 잠김 글(FAB 「배치 편집」 은 켜짐 · 견주기는 샘플 갈래 글 · 층 「배치 편집」 은 편집본이 서지 않는 까닭)이 지금 화면과 같다."
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험 tests/test_web_space_no_fleet.py · 두 앱 브라우저(빈 합성 설비 DB — 초기화만 · 호기 0, 지금 앱은 「샘플 데이터」 끔: worklog react-trial/w11-sample/out/before-empty.json(지금 앱) · after-empty.json(새 앱) · 390 어둠은 새 앱만 after-legacy-nd.json — 지금 앱 390 은 자리 잼만 geo-a-nd.json)",
+   "id": "test_web_space_no_fleet::test_fab_apply_and_save_write_only_the_fab_layout",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "11차 sample 서버 시험(새 서버 창구를 지금 화면 AppTest — 「샘플 데이터」 끔 — 와 같은 빈 합성 설비 DB · 옛 배포 흔적 DB 에서 견줌)",
+   "sentence": "FAB 는 설비 리비전과 무관한 현행값이라 저장본 없이도 고치고 저장한다 — 적용 알림 · 저장 안 한 배치 상자(「S.PKG FAB 전체 배치」 · 「변경 내용」 잠김 · 「모두 버리기」 FAB 풍선 · 「FAB 배치만 버리기」 없음 · 「배치 저장」 풍선)가 지금 화면과 같고, 저장은 캔버스만 쓰고 리비전을 만들지 않는다(지금 `test_fab_edit_and_save_work_without_any_saved_equipment`)."
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험 tests/test_web_space_no_fleet.py · 두 앱 브라우저(빈 합성 설비 DB — 초기화만 · 호기 0, 지금 앱은 「샘플 데이터」 끔: worklog react-trial/w11-sample/out/before-empty.json(지금 앱) · after-empty.json(새 앱) · 390 어둠은 새 앱만 after-legacy-nd.json — 지금 앱 390 은 자리 잼만 geo-a-nd.json)",
+   "id": "test_web_space_no_fleet::test_the_legacy_trace_stands_on_the_empty_space",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "11차 sample 서버 시험(새 서버 창구를 지금 화면 AppTest — 「샘플 데이터」 끔 — 와 같은 빈 합성 설비 DB · 옛 배포 흔적 DB 에서 견줌)",
+   "sentence": "옛 배포 흔적이 있는 빈 설비 DB — Space 화면 묶음의 상태 알림에 `SB-19`(조건 있음 · 지금 화면과 같은 글 · 「그 화면으로」)가 서고, 배치 알림 · 일정 없는 호기 · 캔버스 밖 표지는 조건 없이 선다."
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험 tests/test_web_space_no_fleet.py · 두 앱 브라우저(빈 합성 설비 DB — 초기화만 · 호기 0, 지금 앱은 「샘플 데이터」 끔: worklog react-trial/w11-sample/out/before-empty.json(지금 앱) · after-empty.json(새 앱) · 390 어둠은 새 앱만 after-legacy-nd.json — 지금 앱 390 은 자리 잼만 geo-a-nd.json)",
+   "id": "test_web_space_no_fleet::test_views_and_editor_data_match_the_page_with_the_sample_off",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "11차 sample 서버 시험(새 서버 창구를 지금 화면 AppTest — 「샘플 데이터」 끔 — 와 같은 빈 합성 설비 DB · 옛 배포 흔적 DB 에서 견줌)",
+   "sentence": "FAB 보기 · 층 보기 · FAB 편집기 data 가 스위치를 끈 지금 화면이 부품에 넘긴 것과 통째로 같다 — 빈 fleet 의 층 블록 대수 · 요약 · 미확인 0 · 범례 · 기본 배치 · epoch 까지."
   }
  ]
 }
