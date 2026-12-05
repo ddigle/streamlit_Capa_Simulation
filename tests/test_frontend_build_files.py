@@ -184,7 +184,7 @@ _KO_MORE = (
 def test_component_roots_keep_the_current_component_language() -> None:
     components = PROJECT_ROOT / "src/capa_simulation/components"
     found = {
-        str(path.relative_to(components))
+        path.relative_to(components).as_posix()
         for path in components.glob("*_assets/*.html")
         if re.search(r'^<[a-z]+\b[^>]*\blang="ko"', path.read_text(encoding="utf-8"))
     }
