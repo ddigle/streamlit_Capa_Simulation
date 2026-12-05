@@ -427,6 +427,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const reads = decl && !stopped ? decl.reads_scenario || decl.reads_period : false
   // 새 리비전 · 조회기간의 상태를 받는 동안(앞 상태를 둔 자리 — keepPreviousData)은 앞 상태의 리비전 · 조회기간으로 화면 줄을 고른다 —
   // 지금 앱처럼 앞 회차 「✓ 적용 · …」 이 새 회차가 그 칸을 다시 적을 때까지 그 자리에 남는다(그 사이 앞 조회기간 「선택 · …」 이 비치지 않게).
+  // 화면이 알린 줄이 그 사이 앞 조회기간과 어긋나 껍데기 줄로 떨어져도(생산 계획 — 두 앱 잼 earlyscene) 계산 앞 표지(period_early)는 앞 상태의
+  // 것(앞 조회기간 · 앞 리비전과 한 벌)을 그대로 쓴다.
   const previous = status.isPlaceholderData ? status.data?.meta : undefined
   const shown = shownConditions(
     screenConditions[active],
@@ -437,7 +439,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     status.data?.equipment_row,
     screenCommon[active],
     reading,
-    previous ? undefined : status.data?.period_early?.[active],
+    status.data?.period_early?.[active],
   )
   // 설비 편집 미저장 표지 — 설비 시나리오 줄 배지 「미저장 변경」 · 머리 띠 꼬리(지금 render_equipment_scenario_row).
   const equipmentPair = useApp((state) => state.equipment)
