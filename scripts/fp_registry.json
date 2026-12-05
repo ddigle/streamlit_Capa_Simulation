@@ -4883,7 +4883,8 @@
        "공정소분류"
       ],
       "index": "hidden",
-      "display": true
+      "display": true,
+      "frame_index": true
      }
     },
     {
@@ -5873,7 +5874,8 @@
      "normalize": {
       "ordered": true,
       "index": "hidden",
-      "display": true
+      "display": true,
+      "frame_index": true
      }
     },
     {

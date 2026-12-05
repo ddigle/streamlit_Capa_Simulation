@@ -905,6 +905,31 @@ def test_fields_picks_and_column_texts_shapes() -> None:
     assert block["values"]["columns"] == ["설비명", "설비키"]
 
 
+def test_a_frame_index_table_carries_the_index_cells_like_the_screen_side() -> None:
+    """등록표 `normalize.frame_index` 덩이(가용설비 gap.check · process.table)는 새 서버 표 자료의
+    `frame_index` 칸(`table_csv.index_cells`)을 해시로 싣는다 — 지금 앱 쪽은 st.dataframe 에 넘긴
+    프레임 색인을 같은 함수로 받아 둔다. 기본 색인(칸 없음)이면 None, 등록표가 묻지 않으면 칸이
+    없다(12차 b49)."""
+    from capa_simulation.api import table_csv
+
+    frame = pd.DataFrame({"공정": ["B", "A"], "값": [1.0, 2.0]}, index=[5, 2])
+    payload = {
+        "columns": [{"name": "공정", "label": "공정"}, {"name": "값", "label": "값"}],
+        "rows": [["B", 1.0], ["A", 2.0]],
+        table_csv.INDEX: table_csv.index_cells(frame),
+    }
+    spec = fp_registry.BlockSpec(
+        id="s/x", kind="table", screen="s", owner="screen", state="first", apptest={},
+        producer="", api={"view": "v"}, normalize={"frame_index": True},
+    )  # fmt: skip
+    block = fp_api.table_payload(spec, payload, False)
+    assert block["frame_index"] == fp_core.frame_index_digest(table_csv.index_cells(frame))
+    assert block["frame_index"] is not None
+    plain = {key: value for key, value in payload.items() if key != table_csv.INDEX}
+    assert fp_api.table_payload(spec, plain, False)["frame_index"] is None
+    assert "frame_index" not in fp_api.table_payload(_spec({}), payload, False)
+
+
 def test_number_column_without_format_and_widget_value_text() -> None:
     """꼴 없는 수 칸(걸음 1 정수 — Admin 표시순서 편집 표)은 쉼표 없는 정수 글, 걸음이 없으면 기본
     수 꼴, 흉내 내지 못하는 꼴은 None. 고른 값 글은 정수꼴 실수를 정수로(120.0 ↔ 120)."""

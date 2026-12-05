@@ -259,6 +259,15 @@ def index_digest(frame: pd.DataFrame) -> str | None:
     return h(dumps([[canon(name) for name in index.names], [canon(v) for v in index.tolist()]]))
 
 
+def frame_index_digest(cells: Sequence[Mapping[str, Any]] | None) -> str | None:
+    """표 색인 칸(`api.table_csv.index_cells` 꼴 — 줄마다 {원래 값, 보일 글}, 기본 0 ~ n-1 색인이면
+    None)의 해시. 화면이 감춘 색인도 막대 「(index)」 · CSV index=1 로 보이는 칸이라 등록표
+    `normalize.frame_index` 덩이만 두 쪽이 따로 싣고 견준다(12차 b49 — 표 값 해시는 색인을 걷는다)."""
+    if not cells:
+        return None
+    return h(dumps([[canon(cell.get("value")), canon(cell.get("text"))] for cell in cells]))
+
+
 # 칸 갈래(F4) — 두 판이 쓰는 이름이 다르다(지금 앱 `column_config` 의 type · 새 서버 칸의 kind).
 # 보는 것은 화면이 그 칸을 무엇으로 그리나(수 · 글 · 체크) 하나다.
 _NUMBER_KINDS: Final = frozenset({"number", "progress", "integer", "fixed1", "percent", "month"})
@@ -1099,6 +1108,12 @@ def _compare_header(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
 
 def _compare_table(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
     out: list[Finding] = _compare_header(bid, x, y, show)
+    if "frame_index" in x and "frame_index" in y and x["frame_index"] != y["frame_index"]:
+        # 등록표 `normalize.frame_index` 덩이 — 막대 「(index)」 · CSV index=1 로 보이는 표 색인.
+        detail = "표 색인 다름(막대 「(index)」 · CSV index=1) — " + (
+            "한쪽만 기본 색인" if None in (x["frame_index"], y["frame_index"]) else "값 다름"
+        )
+        out.append(Finding(bid, "fail", "frame-index", detail))
     if x["loose"] == y["loose"]:
         if x["strict"] != y["strict"]:
             out.append(Finding(bid, "info", "float-tail", "같음(부동소수 끝자리만 다름)"))

@@ -474,3 +474,26 @@ def test_exact_binary_halves_round_away_from_zero_on_both_sides() -> None:
         assert fp_core.printf_cell(value, f"%.{digits}f{unit}") == shown
         assert cell_text.fixed_unit(value, digits, unit) == shown
     assert "%.2f" % 0.125 == "0.12"  # noqa: UP031 — printf 꼴 반올림 자체를 본다
+
+
+def test_a_frame_index_difference_fails_only_where_both_sides_carry_it() -> None:
+    """표 색인 칸(`frame_index` — 등록표 `normalize.frame_index` 덩이만 두 쪽이 싣는다)은 표 값
+    해시 밖이라 따로 견준다 — 다르면 실패(한쪽만 기본 색인이면 그렇다고), 한쪽에 칸이 없으면
+    견주지 않는다(12차 b49)."""
+    frame = _frame()
+    cells = [{"value": 3, "text": "3"}, {"value": 2, "text": "2"}, {"value": 0, "text": "0"}]
+    left_block = {**fp_core.table_block(frame), "frame_index": fp_core.frame_index_digest(cells)}
+    same = {**fp_core.table_block(frame), "frame_index": fp_core.frame_index_digest(cells)}
+    assert fp_core.frame_index_digest(None) is None and fp_core.frame_index_digest([]) is None
+    assert not fp_core.compare(_manifest({"t": left_block}), _manifest({"t": same}))
+    for other, wording in (
+        (fp_core.frame_index_digest(None), "한쪽만 기본 색인"),
+        (fp_core.frame_index_digest(list(reversed(cells))), "값 다름"),
+    ):
+        found = fp_core.compare(
+            _manifest({"t": left_block}), _manifest({"t": {**same, "frame_index": other}})
+        )
+        assert [(f.code, f.severity) for f in found] == [("frame-index", "fail")]
+        assert wording in found[0].detail
+    plain = fp_core.table_block(frame)
+    assert not fp_core.compare(_manifest({"t": left_block}), _manifest({"t": plain}))

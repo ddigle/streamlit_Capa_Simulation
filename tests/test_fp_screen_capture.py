@@ -50,6 +50,7 @@ from streamlit.testing.v1 import AppTest
 
 from capa_simulation import module_failures, module_registry
 from capa_simulation.alerts import marker_notes
+from capa_simulation.api import table_csv
 from capa_simulation.navigation import ALL_SPECS, CONDITIONS_SECTION
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -257,6 +258,9 @@ def styled_values(element: Any) -> pd.DataFrame | None:
 def _table(element: Any, spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block:
     frame = element.value
     styled = styled_values(element)
+    # 등록표 `normalize.frame_index` — 감춘 색인도 막대 「(index)」 · CSV index=1 로 보이는 칸이라
+    # 색인을 걷기 전에 새 서버 칸(`table_csv.index_cells`)과 같은 꼴로 받아 둔다(12차 b49).
+    index_cells = table_csv.index_cells(frame) if spec.normalize.get("frame_index") else None
     if spec.normalize.get("index") == "hidden":
         # 화면이 감춘 행 이름표(`hide_index=True`)는 견주지 않는다 — 새 서버 표는 이름표가 없다.
         frame = frame.reset_index(drop=True)
@@ -287,6 +291,8 @@ def _table(element: Any, spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Blo
         keep_values=keep,
     )
     block["column_config"] = fp_core.h(element.proto.columns) if element.proto.columns else None
+    if spec.normalize.get("frame_index"):
+        block["frame_index"] = fp_core.frame_index_digest(index_cells)
     return block
 
 
@@ -1306,6 +1312,33 @@ def test_a_page_stop_mark_spec_skips_the_marks_inside_tabs() -> None:
     found.insert(0, Leaf("main", None, html))
     block = resolve(spec, None, found, True)
     assert block == fp_core.items_block([mark.MARK_LABEL, mark.MARK_NEXT], keep_values=True)
+
+
+def test_a_frame_index_spec_keeps_the_hidden_index_cells_apart() -> None:
+    """등록표 `normalize.frame_index` 덩이는 감춘 색인(`index: hidden` — 표 값에서는 걷음)을 걷기 전에
+    `table_csv.index_cells` 꼴로 받아 해시로 싣는다 — 새 서버 표 자료 `frame_index` 와 같은 함수(12차
+    b49). 등록표가 묻지 않는 표는 칸이 없다."""
+    frame = pd.DataFrame({"공정": ["B", "A", "C"], "값": [1.0, 2.0, 3.0]}, index=[3, 2, 0])
+    proto = SimpleNamespace(
+        arrow_data=SimpleNamespace(HasField=lambda _name: False),
+        column_order=(),
+        columns="",
+        editing_mode=0,
+    )
+    element = SimpleNamespace(type="dataframe", value=frame, proto=proto)
+
+    def spec(normalize: dict[str, Any]) -> fp_registry.BlockSpec:
+        return fp_registry.BlockSpec(
+            id="s/x", kind="table", screen="s", owner="screen", state="first",
+            apptest={"source": "dataframe"}, producer="", api=None, normalize=normalize,
+        )  # fmt: skip
+
+    block = _table(element, spec({"index": "hidden", "frame_index": True}), False)
+    assert block["frame_index"] == fp_core.frame_index_digest(table_csv.index_cells(frame))
+    assert block["index"] is None  # 표 값 쪽은 그대로 색인을 걷는다
+    assert "frame_index" not in _table(element, spec({"index": "hidden"}), False)
+    plain = SimpleNamespace(type="dataframe", value=frame.reset_index(drop=True), proto=proto)
+    assert _table(plain, spec({"frame_index": True}), False)["frame_index"] is None
 
 
 def _frame_leaf(frame: pd.DataFrame) -> Leaf:

@@ -309,7 +309,7 @@ def table_payload(
             ]
         else:
             missing = "text-null"  # 서버가 보일 글을 비웠다 — 견주기가 실패로 낸다
-    return fp_core.table_block(
+    block = fp_core.table_block(
         frame,
         key_columns=spec.key_columns,
         display=display,
@@ -317,6 +317,11 @@ def table_payload(
         header=header,
         keep_values=keep,
     )
+    if spec.normalize.get("frame_index"):
+        # 표 색인 칸(`frame_index` — 기본 색인이면 없음)은 표 값 밖이라 따로 싣는다(12차 b49).
+        index = payload.get("frame_index")
+        block["frame_index"] = fp_core.frame_index_digest(index if isinstance(index, list) else None)
+    return block
 
 
 def _items(spec: fp_registry.BlockSpec, payload: Any) -> list[Any]:
