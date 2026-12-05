@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 481(확신 상 40 · 중 231 · 하 210) · 화면에서 찾을 것이 있는 항목 339 · 손으로 볼 항목 87 · 찾을 것 1190(화면 글 · 요소 889)
+- 항목 484(확신 상 40 · 중 234 · 하 210) · 화면에서 찾을 것이 있는 항목 342 · 손으로 볼 항목 87 · 찾을 것 1193(화면 글 · 요소 892)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1111,6 +1111,15 @@
   - 같음 「floor」 — scope · data
 - [ ] 「공식과 견주기」 · 「반입 일정」 의 잠김 · 풍선이 지금 화면 토글과 같다 — 공식 세션은 견주기를 잠그고, 반입 일정은 FAB 전체 · 층 배치 편집 중에 잠근다. — `tests/test_web_space_editor.py::test_toggle_locks_follow_the_page` · 확신 중
   - 손으로 봄(위 문장으로)
+
+### tests/test_web_space_idle_box.py
+
+- [ ] 설비 마스터 칸 하나만 고친 편집본 — 지금 화면은 상자를 세우지 않고 쉬는 머리 줄(「저장할 배치 변경 없음」 · 잠긴 「배치 저장」)이다. 새 서버도 상자를 쉬게 한다(pending 거짓 · 같은 표지). — `tests/test_web_space_idle_box.py::test_a_master_cell_alone_leaves_the_box_idle_like_the_page` · 확신 중
+  - 같음 「저장할 배치 변경 없음」 — mark · idle
+- [ ] 곁표(기존 보유대수) 편집만 든 편집본도 지금 화면처럼 쉬는 머리 줄이다 — 「표 편집」 조각은 상자를 그릴 때만 선다. — `tests/test_web_space_idle_box.py::test_a_side_table_edit_alone_leaves_the_box_idle_like_the_page` · 확신 중
+  - 같음 「저장할 배치 변경 없음」 — mark · idle
+- [ ] 배치 쪽 편집(「호기 정보」 칸)이 서면 상자가 서고, 그때 설비 마스터 다른 편집은 머리 줄 조각 「설비 마스터 다른 편집 n건」 으로 함께 선다 — 지금 화면과 같은 조각 · 차례. — `tests/test_web_space_idle_box.py::test_a_window_cell_next_to_a_master_edit_names_both_in_the_box` · 확신 중
+  - 같음 「호기 정보 칸 1건 · 설비 마스터 다른 편집 1건」 차례
 
 ### tests/test_web_space_layer.py
 

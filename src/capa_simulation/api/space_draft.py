@@ -1105,7 +1105,10 @@ def summary(
         ]
     canvases, marks, labels, stacks = draft.canvases, draft.marks, draft.labels, draft.stacks
     fab_only_layout = changes.empty and names.empty and not draft.floor_values_pending()
-    if fab_only_layout and not others and not side_tables and not sheet_count and draft.fab is None:
+    # 쉬는 상자 판정은 배치 쪽(배치 · 이름 바꿈 · 층 값 · 호기 정보 칸 · FAB 대기분)만 본다 — 설비
+    # 마스터의 다른 편집 · 곁표 편집만 남았으면 지금 화면처럼 「저장할 배치 변경 없음」 이다(지금
+    # `_render_unsaved_layout_panel` — 그 둘은 상자를 그릴 때 머리 줄 조각으로만 센다).
+    if fab_only_layout and not sheet_count and draft.fab is None:
         return idle
     parts = [f"호기 배치 {len(changes)}건"] if not changes.empty else []
     if not names.empty:
