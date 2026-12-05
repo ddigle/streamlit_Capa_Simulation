@@ -33,19 +33,26 @@ export function glideTextWidth(text: string): number {
 }
 
 /** 웹글꼴이 다 실렸나 — 처음 그림은 대체 글꼴로 재므로 글꼴이 실린 뒤 한 번 더 재게(읽기 표 DataTable 과 같은 몫). */
-export function useFontsReady(): boolean {
-  const [ready, setReady] = useState(() => typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded')
+export function useFontsReady(): number {
+  // 웹글꼴이 실릴 때마다 오르는 세대 — 칸 폭은 이 값이 바뀌면 다시 잰다. 한글 글꼴은 글자 범위(unicode-range)마다 처음 그릴 때 실려
+  // 첫 그림 때 document.fonts.status 가 이미 loaded 여도 뒤에 실린다(loadingdone 사건을 듣는다 — 앞 판은 첫 판정 하나만 봐 첫 폭이 대체
+  // 글꼴 폭에 머물렀다: 비가동 일정 표 742 ↔ 그릇 700).
+  const [generation, setGeneration] = useState(0)
   useEffect(() => {
-    if (ready || typeof document === 'undefined' || !document.fonts) return
+    if (typeof document === 'undefined' || !document.fonts) return
     let alive = true
-    void document.fonts.ready.then(() => {
-      if (alive) setReady(true)
-    })
+    const bump = () => {
+      if (alive) setGeneration((held) => held + 1)
+    }
+    const fonts = document.fonts as FontFaceSet & { addEventListener?: (name: string, listener: () => void) => void; removeEventListener?: (name: string, listener: () => void) => void }
+    fonts.addEventListener?.('loadingdone', bump)
+    void fonts.ready.then(bump)
     return () => {
       alive = false
+      fonts.removeEventListener?.('loadingdone', bump)
     }
-  }, [ready])
-  return ready
+  }, [])
+  return generation
 }
 
 /** glide 가 재는 줄 — 열 줄 이하면 모두, 넘으면 첫 아홉 + 끝 줄. */

@@ -61,6 +61,8 @@ export interface LocalGridOptions {
   csv?: ((shown: readonly number[]) => string) | null
   /** 표 높이 상한 — 지금 st.data_editor 기본 25rem(350px). */
   maxHeight?: number
+  /** 자동 폭 합이 그릇보다 넓으면 끝 늘림 칸을 그릇에 맞게 줄인다(glideWidth growWidths shrink — 지금 비가동 일정 표 잰 값: 비고 칸 = 그릇 − 앞 칸 합). */
+  shrink?: boolean
   /** 표 높이를 못박는다(지금 st.data_editor height= — 내용이 적어도 그 높이). 없으면 내용 높이와 상한 가운데 작은 쪽. */
   fixedHeight?: number
   /** 막대 단추 data-key 앞머리. */
@@ -391,8 +393,9 @@ export function EditGrid(props: EditGridProps) {
       shown,
       Math.max(view.width - markerW, 0),
       shown.map((_width, c) => c >= pinnedTo),
+      Boolean(local?.shrink),
     )
-  }, [localBase, widthBook.widths, hidden, view.width, markerW, store.keyCount, store.shell.pinnedCols])
+  }, [localBase, widthBook.widths, hidden, view.width, markerW, store.keyCount, store.shell.pinnedCols, local?.shrink])
   const { lefts, total } = useMemo(() => {
     const laid = columnLefts(widths)
     return markerW ? { lefts: laid.lefts.map((x) => x + markerW), total: laid.total + markerW } : laid

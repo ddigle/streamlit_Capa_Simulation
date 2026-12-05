@@ -404,6 +404,8 @@ export function DowntimeTable(props: {
             csv: payload.csv ? (shown) => table.csv(shown) : null,
             name: 'equipment_downtime_editor',
             fullscreen: true,
+            // 표 꼴 작은 편집표 — 칸 폭 합이 넘치면 끝 칸을 줄여 그릇에 맞춘다(지금 glide — 비가동 일정 비고 칸 잰 값).
+            shrink: true,
           }}
         />
       </div>
