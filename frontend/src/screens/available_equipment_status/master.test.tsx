@@ -1,6 +1,8 @@
-// Purpose: 설비 마스터 ① 부품 — 칸막이 폭 한계 · 39칸 표의 칸 묶음 기억 · 머리 정렬 · 고른 줄 띠의 값 넣기 op · Ctrl+Z · 설비명 누름.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+// Purpose: 설비 마스터 ① 부품 — 칸막이 폭 한계 · 39칸 표의 칸 묶음 기억 · 머리 정렬 · 고른 줄 띠의 값 넣기 op · Ctrl+Z · 설비명 누름 · 저장 구획 단추 풍선.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TIP_DELAY_FALLBACK_MS } from '../../ui/Tip.tsx'
+import { MasterChanges } from './MasterChanges.tsx'
 import { MasterGrid } from './MasterGrid.tsx'
 import { clampSide } from './MasterSide.tsx'
 import type { GridPayload, MasterRow } from './masterTypes.ts'
@@ -129,5 +131,58 @@ describe('MasterGrid', () => {
     if (scroller) scroller.scrollTop = 0
     rerender(<MasterGrid {...props} rows={[...rows]} reveal={{ id: 'n:EQ-45A', seq: 1 }} />)
     expect(scroller?.scrollTop).toBe(0)
+  })
+})
+
+describe('MasterChanges 저장 구획 단추 풍선', () => {
+  it('「한 단계 되돌리기」 · 「리비전 저장」 풍선은 브라우저 title 이 아니라 공용 풍선(마크다운)이다 — 지금 st.button(help=) 의 Streamlit 풍선', () => {
+    vi.useFakeTimers()
+    try {
+      render(
+        <MasterChanges
+          changes={null}
+          onOps={vi.fn<(ops: Record<string, unknown>[]) => unknown>()}
+          onOpen={vi.fn<(id: string) => void>()}
+          canSave
+          note=""
+          setNote={vi.fn<(value: string) => void>()}
+          savedBy=""
+          setSavedBy={vi.fn<(value: string) => void>()}
+          busy={false}
+          saveHelp="공통 칸은 모든 설비 시나리오에, 시나리오 칸은 **DEMO 시나리오** 에 새 리비전으로 저장됩니다."
+          onUndo={vi.fn<() => void>()}
+          onDiscard={vi.fn<() => void>()}
+          onSave={vi.fn<() => void>()}
+          result={null}
+        />,
+      )
+      const visible = () => [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((node) => !node.hidden)
+      for (const [testId, text] of [
+        ['equipment_master_undo_v1', '표 · 상세의 마지막 고침부터 한 단계씩 되돌립니다.'],
+        ['equipment_master_save', '공통 칸은 모든 설비 시나리오에, 시나리오 칸은 DEMO 시나리오 에 새 리비전으로 저장됩니다.'],
+      ] as const) {
+        const button = screen.getByTestId(testId)
+        const wrap = button.closest('.eqm-tipwrap') as HTMLElement
+        expect(wrap.getAttribute('title')).toBeNull()
+        expect(button.getAttribute('title')).toBeNull()
+        fireEvent.pointerEnter(wrap, { pointerType: 'mouse' })
+        act(() => {
+          vi.advanceTimersByTime(TIP_DELAY_FALLBACK_MS)
+        })
+        expect(visible().map((node) => node.textContent?.slice(0, text.length))).toEqual([text])
+        fireEvent.pointerLeave(wrap, { pointerType: 'mouse' })
+        act(() => {
+          vi.advanceTimersByTime(1000)
+        })
+      }
+      // 마크다운 — 굵게는 <strong> 으로(지금 Streamlit 풍선이 help= 글을 마크다운으로 그림).
+      fireEvent.pointerEnter(screen.getByTestId('equipment_master_save').closest('.eqm-tipwrap') as HTMLElement, { pointerType: 'mouse' })
+      act(() => {
+        vi.advanceTimersByTime(TIP_DELAY_FALLBACK_MS)
+      })
+      expect(visible()[0]?.querySelector('strong')?.textContent).toBe('DEMO 시나리오')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

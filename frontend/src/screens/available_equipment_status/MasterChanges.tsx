@@ -4,7 +4,10 @@
 // 저장본 → 지금 값 · 칸 되돌리기) → 다른 표 한 줄 → 저장 구획(변경 메모 · 저장자 칸 안 안내 글 · 「한 단계 되돌리기」 ·
 // 「모두 버리기」(확인 팝오버) · 「리비전 저장」(잠그지 않음 — 누른 뒤 서버가 고친 것 없음 · 오류를 판정)). 단추 아래에는 저장
 // 결과 · 거절 한 줄(같은 글이 알림창 · Alarm 에도)과, 낡은 세션의 낡기 전 편집이 저장을 막는 동안 「최신 rN 불러오기(변경 버림)」.
+// 「한 단계 되돌리기」 · 「리비전 저장」 풍선은 지금 st.button(help=) 의 Streamlit 풍선 — 공용 풍선(마크다운, title 아님). 칸 되돌리기
+// 아이콘 이름은 지금 grid.js icon() 처럼 브라우저 title 그대로.
 import { Icon } from '../../ui/Icon.tsx'
+import { Tipped } from '../../ui/Tip.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { SCOPE_SHORT, type ChangesPayload, type FlashKind, type LoadLatest } from './masterTypes.ts'
 
@@ -135,11 +138,11 @@ export function MasterChanges(props: {
             data-testid="equipment_master_saved_by"
           />
           <div className="eqm-save-row">
-            <span className="eqm-tipwrap" title={UNDO_HELP}>
+            <Tipped text={UNDO_HELP} className="eqm-tipwrap" markdown dataKey="equipment_master_undo_tip">
               <button type="button" className="capa-button" onClick={props.onUndo} data-testid="equipment_master_undo_v1">
                 <Icon name="undo" /> 한 단계 되돌리기
               </button>
-            </span>
+            </Tipped>
             <Popover label="모두 버리기" icon="delete_sweep" name="equipment_master_discard_v1">
               {(close) => (
                 <div className="eqm-menu">
@@ -158,11 +161,11 @@ export function MasterChanges(props: {
                 </div>
               )}
             </Popover>
-            <span className="eqm-tipwrap" title={props.saveHelp}>
+            <Tipped text={props.saveHelp} className="eqm-tipwrap" markdown focusable={props.busy} dataKey="equipment_master_save_tip">
               <button type="button" className="capa-button capa-button-primary" disabled={props.busy} onClick={props.onSave} data-testid="equipment_master_save">
                 <Icon name="save" /> 리비전 저장
               </button>
-            </span>
+            </Tipped>
           </div>
           {/* 저장 결과는 알림창 몫이고 경고 · 오류만 단추 아래 칸에도 그린다(지금 flash.render_flash — 성공 · 안내는 알림창으로만, D3). */}
           {props.result && (props.result.kind === 'warning' || props.result.kind === 'error') ? (
