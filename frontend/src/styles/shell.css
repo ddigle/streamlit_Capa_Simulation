@@ -528,10 +528,13 @@ a.capa-button {
   letter-spacing: 0;
 }
 /* 조건 패널 — 지금 _conditions_panel_style: 1px 사이드바 테두리 · 모서리 10px · 안 여백 0.65rem 0.7rem 0.75rem · 줄 사이 0.6rem. */
+/* 조회 조건 상자 — 지금 테두리 칸(st-key-sidebar_conditions_box)은 사이드바 글 칸 x 27.5 · 폭 245(새 사이드바 글 칸 28 · 243 보다 왼쪽
+   0.5 · 오른쪽 1.5 넓다 — 두 앱 잼 condbox, 값 칸 223.4). */
 .capa-conditions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
+  margin: 0 -1.5px 0 -0.5px;
   padding: 0.65rem 0.7rem 0.75rem;
   border: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);
   border-radius: var(--st-sidebar-base-radius);
