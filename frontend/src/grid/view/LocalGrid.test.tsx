@@ -252,4 +252,17 @@ describe('로컬 편집 꾸러미 꼴(EditGrid local)', () => {
     await settle()
     expect(table.values()[2]).toEqual([null, 3, null])
   })
+
+  it('끝 줄을 고른 동안 Delete · Backspace · F2 · 붙여넣기는 가려진 마지막 줄 칸을 고치지 않는다', async () => {
+    const { input, table } = setup(2)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    for (const key of ['Delete', 'Backspace', 'F2']) fireEvent.keyDown(input, { key })
+    fireEvent.paste(input, { clipboardData: { getData: () => '9' } })
+    await settle()
+    expect(input.className).not.toContain('is-editing')
+    expect(table.values()[1]?.[1]).toBe(1.5)
+    expect(table.store.rows).toBe(2)
+  })
 })

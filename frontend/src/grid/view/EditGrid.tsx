@@ -1244,6 +1244,13 @@ export function EditGrid(props: EditGridProps) {
           event.preventDefault()
           return
         }
+        // 그 밖의 칸 동작(Delete · Backspace · F2 · Space · Ctrl+D/R/X/Z/Y 등)은 받지 않는다 — 끝 줄은 칸이 없고, 고른 칸(anchor)은 가려진
+        // 마지막 줄이라 거기로 번지면 안 된다. Tab(표 밖으로) · Ctrl+C(복사 — 아래 onCopy) · Ctrl+F(찾기)만 그대로 지나간다.
+        const passLetter = ctrl ? shortcutLetter(key, event.code) : ''
+        if (key !== 'Tab' && !(ctrl && (passLetter === 'c' || passLetter === 'f')) && !['Shift', 'Control', 'Alt', 'Meta'].includes(key)) {
+          if (key !== 'Escape') event.preventDefault()
+          return
+        }
       }
       const letter = ctrl ? shortcutLetter(key, event.code) : ''
       if (toolbarOn || localOn) {
@@ -1411,6 +1418,8 @@ export function EditGrid(props: EditGridProps) {
     (event: ReactClipboardEvent<HTMLTextAreaElement>) => {
       if (editingRef.current) return
       event.preventDefault()
+      // 끝 줄을 고른 동안은 붙이지 않는다(가려진 마지막 줄로 번지지 않게).
+      if (onAppendRef.current) return
       pasteText(event.clipboardData.getData('text/plain'))
     },
     [pasteText],
@@ -1800,7 +1809,8 @@ export function EditGrid(props: EditGridProps) {
     top: HEAD_H + anchor.r * rowH,
     // 편집기 폭 = 그 칸 폭(지금 egPlaceEditor — 편집 중에도 넓히지 않음).
     width: widths[anchor.c] ?? VALUE_W,
-    height: rowH,
+    // glide 꼴 표의 맨 끝 줄(한 줄 − 1px)에서는 편집기도 1px 짧게 — 바닥(sizer) 밖으로 나가 굴림 막대를 세우지 않게.
+    height: Math.max(Math.min(rowH, sizerH - (HEAD_H + anchor.r * rowH)), 1),
   }
   // 고르기 글 칸 편집기의 선택지 판 — 편집기 바로 아래(창에 고정 — 스크롤 칸 · 높이 상한에 잘리지 않게, 지금 glide 편집기 겹).
   const pickVc = editing ? editing.c - store.keyCount : -1
