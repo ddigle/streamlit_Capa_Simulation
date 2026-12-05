@@ -50,9 +50,14 @@ function envelope(data: unknown, status = 200): Response {
 }
 
 let requested: string[] = []
+let refuseApply = false
+// 서버 `verdict_payload` 의 막힌 칸 한 줄 · `sheet_alerts` 의 EQ-25 꼴.
+const BLOCKED = { id: 'U-1', col: '반입일정', text: '2026-08-01', rule: 'schedule_order', message: '제진대·물류·반입·Qual 일정 순서가 올바르지 않습니다' }
+const EQ25 = { code: 'EQ-25', kind: 'event', level: 'check', short: 'U-1 반입일정 2026-08-01 — 제진대·물류·반입·Qual 일정 순서가 올바르지 않습니다' }
 
 beforeEach(() => {
   requested = []
+  refuseApply = false
   editToggle = { label: '배치 편집', help: '호기·반입구·문·영역을 끌어 놓아', lock: null, visible: true }
   vi.stubGlobal(
     'fetch',
@@ -67,6 +72,16 @@ beforeEach(() => {
         const kind = floor[2] === 'editor' ? 'editor' : 'viewer'
         const key = `space_layout_${kind}_${String(floor[1]).replace('-', '_')}`
         return Promise.resolve(envelope(view(key, `${kind}|${floor[1]}`, floor[3] ?? '2026-12-02')))
+      }
+      if (url.includes('/sheet-check')) {
+        const sent = JSON.parse(String(init?.body)) as { epoch: string; seq: number; mount?: string }
+        return Promise.resolve(
+          envelope({ verdict: { epoch: sent.epoch, mount: sent.mount ?? '', seq: sent.seq, blocked: [BLOCKED], follow: [] }, alerts: [{ ...EQ25, cause: '「호기 정보」 칸 확정' }] }),
+        )
+      }
+      if (url.includes('/apply') && refuseApply) {
+        const sent = JSON.parse(String(init?.body)) as { epoch: string }
+        return Promise.resolve(envelope({ accepted: false, message: '', draft: null, sheetRefused: { epoch: sent.epoch, nonce: 'n-1', blocked: [BLOCKED], follow: [] }, alerts: [] }))
       }
       if (url.includes('/apply')) return Promise.resolve(envelope({ accepted: true, message: '편집본에 담았습니다(쓰지 않음)', draft: { changes: 1 } }))
       return Promise.resolve(envelope(null, 404))
@@ -226,6 +241,27 @@ describe('SpaceScreen', () => {
     expect(host.dataset['picked']).toBeUndefined()
     act(() => calls.at(-1)?.setTriggerValue('pick', { epoch: 'viewer|C1-1F', id: 'DEMO-2' }))
     expect(host.dataset['picked']).toBe('DEMO-2')
+  })
+
+  it('「호기 정보」 창 칸 확인은 판정을 같은 epoch 섬 data(sheetVerdict)로 다시 부르고 EQ-25 를 알린다 — 막힌 칸 적용 거부는 sheetRefused 만(적용 거부 알림 없음)', async () => {
+    refuseApply = true
+    const { calls, notices } = setup('C1-1F')
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_viewer_C1_1F'))
+    const cells = [{ id: 'U-1', col: '반입일정', text: '2026-08-01' }]
+    // 옛 epoch 요청은 보내지 않는다.
+    act(() => calls.at(-1)?.setTriggerValue('sheetCheck', { epoch: 'viewer|old', seq: 1, base: 0, mount: 'm1', cells }))
+    expect(requested.some((line) => line.includes('/sheet-check'))).toBe(false)
+    const before = calls.length
+    act(() => calls.at(-1)?.setTriggerValue('sheetCheck', { epoch: 'viewer|C1-1F', seq: 1, base: 0, mount: 'm1', cells }))
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before))
+    expect(calls.at(-1)?.data['sheetVerdict']).toEqual({ epoch: 'viewer|C1-1F', mount: 'm1', seq: 1, blocked: [BLOCKED], follow: [] })
+    expect(notices.filter((notice) => notice.code === 'EQ-25').map((notice) => notice.text)).toEqual([EQ25.short])
+    expect(requested.some((line) => line.startsWith('POST') && line.includes('/space/floors/C1-1F/sheet-check'))).toBe(true)
+    const after = calls.length
+    act(() => calls.at(-1)?.setTriggerValue('apply', { epoch: 'viewer|C1-1F', changes: [], cells }))
+    await waitFor(() => expect(calls.length).toBeGreaterThan(after))
+    expect(calls.at(-1)?.data['sheetRefused']).toEqual({ epoch: 'viewer|C1-1F', nonce: 'n-1', blocked: [BLOCKED], follow: [] })
+    expect(notices.some((notice) => notice.code === 'space-apply')).toBe(false)
   })
 
   it('apply 는 적용 창구로 보내고 그 답을 알린다', async () => {

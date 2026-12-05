@@ -1,4 +1,4 @@
-// Purpose: Space 편집기 섬 창구 받기 — 등록 글 · 층 보기 · FAB 보기 · 편집기 · 적용(편집본 꼴만) · 레이아웃 인쇄 알림 글.
+// Purpose: Space 편집기 섬 창구 받기 — 등록 글 · 층 보기 · FAB 보기 · 편집기 · 적용(편집본 꼴만) · 「호기 정보」 창 칸 확인 · 레이아웃 인쇄 알림 글.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../api/client.ts'
 import type { EditorAssets, EditorCall } from './bridge.ts'
@@ -67,10 +67,37 @@ export function useSpaceView(query: SpaceQuery) {
   })
 }
 
+/** 알림 표지(서버 `alerts` 칸 — 덮개는 코드 · 짧은 글만 알림으로 넘긴다). */
+export type IslandAlert = { code: string; short?: string; text?: string; level?: string }
+
 export type ApplyAnswer = {
   accepted: boolean
   message: string
   draft: Record<string, unknown> | null
+  /** 「호기 정보」 창 칸이 막혀 받지 않은 적용 — 같은 epoch 편집기 data `sheetRefused`(막힌 칸) · 새로 막힌 칸 알림(EQ-25). */
+  sheetRefused?: Record<string, unknown> | null
+  alerts?: IslandAlert[]
+}
+
+/** 「호기 정보」 창 칸 「확인만」 답 — 판정(편집기 data `sheetVerdict` 꼴, 버린 요청이면 null)과 새로 막힌 칸 알림(EQ-25). */
+export type SheetCheckAnswer = { verdict: Record<string, unknown> | null; alerts?: IslandAlert[] }
+
+/** 「호기 정보」 창 칸 「확인만」 — 편집본은 그대로, 판정만 받는다(지금 화면 `on_sheetCheck_change`). 적용과 같은 조건 칸을 싣는다. */
+export async function postSheetCheck(query: SpaceQuery, floor: string, payload: unknown): Promise<SheetCheckAnswer> {
+  const params = new URLSearchParams()
+  if (query.asOf) params.set('asOf', query.asOf)
+  if (query.basis) params.set('basis', query.basis)
+  const text = params.toString()
+  const response = await fetch(`${API_PREFIX}/space/floors/${encodeURIComponent(floor)}/sheet-check${text ? `?${text}` : ''}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
+    body: JSON.stringify(payload),
+  })
+  if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
+  const body = (await response.json()) as Envelope<SheetCheckAnswer> & { error?: string; message?: string }
+  if (!response.ok) throw new ApiError(response.status, 'http', body.error ?? null, body.message ?? null)
+  return body.data
 }
 
 /** 적용 — 지금 검증만 돌려 편집본 꼴을 받는다(서버는 아무 데도 쓰지 않는다). */

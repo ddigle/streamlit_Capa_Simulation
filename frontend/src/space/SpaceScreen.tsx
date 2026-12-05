@@ -6,14 +6,19 @@
 //                        (필요 단축 보기 몫) 편집기는 그때만 보낸다. 받는 길은 프런트 시험이 지킨다
 //   focusHidden(트리거) → 알림(onNotice). **이 판에서는 오지 않는다** — 설비 찾기 맞춤(focus)이 없다
 //   printNote(트리거)  → 층 보기 「레이아웃 인쇄」 의 빠진 설비명 · 실패 — 그린 epoch 값만 서버가 지은 글로 알림(onNotice)
-//   apply(트리거)      → 적용 창구(지금 검증만 — 편집본 꼴을 받아 쥔다, 쓰지 않음)
+//   apply(트리거)      → 적용 창구(지금 검증만 — 편집본 꼴을 받아 쥔다, 쓰지 않음). 「호기 정보」 창 칸이 막혀 받지 않은 적용은 막힌 칸
+//                        판정을 같은 epoch 섬 data `sheetRefused` 로 돌려주고 EQ-25 만 알린다(적용 거부 알림 없음 — 지금 화면)
+//   sheetCheck(트리거) → 「호기 정보」 창 칸 「확인만」 창구 — 판정을 같은 epoch 섬 data `sheetVerdict` 로, 새로 막힌 칸 EQ-25 를 알림으로.
+//                        「적용」 은 답을 받지 못한 확인 뒤에 보낸다(Space 현황 화면과 같은 차례)
 // 그 밖의 이름도 onIslandEvent 로 그대로 넘긴다(이름을 가리지 않는다). 조건 칸은 지금 앱의 사이드바 「Space 도면」 상자(자리 줄 ·
 // 배치 편집 · 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준) 몫이다 — 껍데기가 placeControls 로 그 자리에 꽂는다(없으면
 // 화면 맨 위 임시 한 줄).
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   postApply,
   postPrintNote,
+  postSheetCheck,
+  type IslandAlert,
   useEditorAssets,
   useSpaceView,
   type ApplyAnswer,
@@ -113,6 +118,29 @@ export function SpaceScreen(props: SpaceScreenProps) {
   const call = view.data?.editor
   const meta = view.data?.meta
   const epoch = typeof call?.data['epoch'] === 'string' ? call.data['epoch'] : null
+  // 「호기 정보」 창 칸 판정 · 막힌 칸 거부 — 그린 섬(key) · epoch 의 것만 섬 data 에 얹는다(새 epoch 의 섬은 고친 칸이 비었다).
+  const [sheetBack, setSheetBack] = useState<{ key: string; epoch: string; verdict: unknown; refused: unknown } | null>(null)
+  const pendingCheck = useRef<Promise<void> | null>(null)
+  const islandData = useMemo(() => {
+    if (!call) return null
+    if (!sheetBack || sheetBack.key !== call.key || sheetBack.epoch !== epoch) return call.data
+    return {
+      ...call.data,
+      ...(sheetBack.verdict ? { sheetVerdict: sheetBack.verdict } : {}),
+      ...(sheetBack.refused ? { sheetRefused: sheetBack.refused } : {}),
+    }
+  }, [call, epoch, sheetBack])
+  const hold = useCallback(
+    (key: string, held: string, part: { verdict: unknown } | { refused: unknown }) =>
+      setSheetBack((before) => ({ ...(before && before.key === key && before.epoch === held ? before : { key, epoch: held, verdict: null, refused: null }), ...part })),
+    [],
+  )
+  const alarm = useCallback(
+    (alerts: readonly IslandAlert[] | undefined) => {
+      for (const alert of alerts ?? []) onNotice?.({ kind: 'warning', code: alert.code, text: alert.short ?? alert.text ?? '' })
+    },
+    [onNotice],
+  )
 
   const openTarget = useCallback(
     (next: SpaceTarget) => {
@@ -152,16 +180,40 @@ export function SpaceScreen(props: SpaceScreenProps) {
           (error: unknown) => onNotice?.({ kind: 'error', code: 'FL-04', text: String(error) }),
         )
       } else if (event.name === 'apply') {
-        postApply(query, event.value).then(
+        const drawnKey = call?.key ?? null
+        const checking = pendingCheck.current ?? Promise.resolve()
+        void checking
+          .then(() => postApply(query, event.value))
+          .then(
+            (answer) => {
+              onDraft?.(answer)
+              const refused = record(answer.sheetRefused)
+              if (refused && drawnKey && typeof refused['epoch'] === 'string') hold(drawnKey, refused['epoch'], { refused })
+              else onNotice?.({ kind: answer.accepted ? 'info' : 'error', code: 'space-apply', text: answer.message })
+              alarm(answer.alerts)
+            },
+            (error: unknown) => onNotice?.({ kind: 'error', code: 'space-apply', text: String(error) }),
+          )
+      } else if (event.name === 'sheetCheck') {
+        // 그린 epoch 와 다른 요청(다시 서기 전에 보낸 옛 요청)은 버린다(지금 `_dispatch_sheet_check`). 닿지 못한 확인은 조용히 둔다 —
+        // 편집기가 판정을 못 받으면 한 번 다시 보내고, 「적용」 이 같은 판정을 한 번 더 한다.
+        if (!value || value['epoch'] !== epoch || target.scope !== 'floor' || !call) return
+        const drawnKey = call.key
+        const checking = postSheetCheck(query, target.floor, value).then(
           (answer) => {
-            onDraft?.(answer)
-            onNotice?.({ kind: answer.accepted ? 'info' : 'error', code: 'space-apply', text: answer.message })
+            alarm(answer.alerts)
+            const verdict = record(answer.verdict)
+            if (verdict && typeof verdict['epoch'] === 'string') hold(drawnKey, verdict['epoch'], { verdict })
           },
-          (error: unknown) => onNotice?.({ kind: 'error', code: 'space-apply', text: String(error) }),
+          () => undefined,
         )
+        pendingCheck.current = checking
+        void checking.finally(() => {
+          if (pendingCheck.current === checking) pendingCheck.current = null
+        })
       }
     },
-    [epoch, meta, onDraft, onIslandEvent, onNotice, openTarget, query, target],
+    [alarm, call, epoch, hold, meta, onDraft, onIslandEvent, onNotice, openTarget, query, target],
   )
 
   const floors = meta?.floors ?? []
@@ -246,12 +298,12 @@ export function SpaceScreen(props: SpaceScreenProps) {
           {view.error instanceof Error ? view.error.message : '불러오지 못했습니다'}
         </div>
       )}
-      {assets.data && call && (
+      {assets.data && call && islandData && (
         <SpaceIsland
           key={call.key}
           islandKey={call.key}
           assets={assets.data}
-          data={call.data}
+          data={islandData}
           onEvent={onEvent}
           {...(props.loadModule ? { loadModule: props.loadModule } : {})}
         />
