@@ -513,6 +513,10 @@ def resolve(
         if where.get("plain"):
             # 굵게(`**…**`)는 보이는 글이 아니다 — 새 서버는 별표 없는 글을 내린다.
             hits = [text.replace("**", "") for text in hits]
+        if where.get("absent_if_none") and not hits:
+            # 그 글이 하나도 서지 않으면 덩이 없음 — 새 서버가 빈 상태 줄이 없을 때 키를 두지 않는
+            # 덩이(가용설비 「Static 대비 일정」 회색 한 줄 gap.lines).
+            return None
         return fp_core.text_block(hits, keep_values=keep)
     if source == "help":
         # 보이는 글이 `of` 인 글 잎(머리 · 굵은 줄 · 캡션)의 ⓘ 풍선 글 — 풍선에 업무 값(조회 열 ·
@@ -1268,6 +1272,66 @@ def test_the_mark_source_reads_the_two_cells_or_the_grey_line_without_the_alert_
     assert state is not None
     assert mark_texts(leaf(mark.place_html(blank) + alerts.hidden_marker([note]))) == [state.line]
     assert mark_texts(leaf("<p>다른 칸</p>")) == []
+
+
+def _frame_leaf(frame: pd.DataFrame) -> Leaf:
+    return Leaf("main", None, SimpleNamespace(type="dataframe", value=frame))
+
+
+def test_the_unit_list_spec_does_not_take_the_hidden_preference_table(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """가용설비 「분류별 내역 › 호기 목록」(`gap.units`)이 서지 않는 회차(넷째 표본 — 공식버전이 없어
+    Static 이 비고 범위가 빔 · 「표시할 값이 없습니다.」)에 같은 회차 본문 첫 표 — 숨은 회차에도 그리는
+    Preference 「입력 비가동」 표 — 를 집지 않는다(12차 h01: 10차부터의 지문 실패 1 은 그 오집음이었다).
+    호기 목록이 서면 그 표를 집는다. 거르는 열은 지금 `_unit_table` 이 늘 싣는 열이다."""
+    from capa_simulation.components.availability_gap_panel import _unit_table
+
+    registry = fp_registry.load()
+    spec = registry.block("available_equipment_status@Summary/gap.units")
+    column = str(spec.apptest.get("column") or "")
+    rows = pd.DataFrame(
+        {
+            "공정": ["P1", "P1"],
+            "분류": ["가용", "기존보유"],
+            "설비명": ["U-01", None],
+            "기존보유분류": [None, "Down"],
+            "설비키": ["U-01", None],
+            "기여일수": [30, 30],
+            "구간일수": [30, 30],
+            "대수": [1.0, 2.0],
+            "환산대수": [1.0, 2.0],
+            "생산계획년월": [202611, 202611],
+        }
+    )
+    assert column and column in _unit_table(rows, with_month=True).columns
+    preference = pd.DataFrame({"공정": ["P1"], "26.11": [0.0]})
+    units = _unit_table(rows, with_month=True)
+    assert resolve(spec, None, [_frame_leaf(preference)], False) is None
+    taken: list[pd.DataFrame] = []
+
+    def table(element: Any, _spec: Any, _keep: bool) -> fp_core.Block:
+        taken.append(element.value)
+        return {}
+
+    monkeypatch.setattr(sys.modules[__name__], "_table", table)
+    resolve(spec, None, [_frame_leaf(units), _frame_leaf(preference)], False)
+    assert len(taken) == 1 and list(taken[0].columns) == list(units.columns)
+
+
+def test_the_grey_line_spec_stands_only_when_a_line_stands() -> None:
+    """「Static 대비 일정」 회색 한 줄(`gap.lines` — `texts` + `absent_if_none`)은 든 글이 없으면 덩이
+    없음이다(새 서버는 줄이 없으면 키를 두지 않는다). 든 글이 있으면 그린 차례 글 덩이."""
+    registry = fp_registry.load()
+    spec = registry.block("available_equipment_status@Summary/gap.lines")
+
+    def caption(text: str) -> Leaf:
+        return Leaf("main", None, SimpleNamespace(type="caption", value=text))
+
+    assert resolve(spec, None, [caption("다른 글")], False) is None
+    block = resolve(spec, None, [caption("다른 글"), caption("표시할 값이 없습니다.")], True)
+    assert block is not None and block["n"] == 1
+    assert block == fp_core.text_block(["표시할 값이 없습니다."], keep_values=True)
 
 
 @pytest.mark.skipif(
