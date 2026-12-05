@@ -136,8 +136,9 @@
 .hs-columns-small {
   column-gap: 1rem;
 }
+/* 비교 · 주요 Case — 지금 st.columns((2, 3), gap="medium"): 칸마다 무게 % − 틈 절반(잰 417.2 · 632.8). */
 .hs-columns-cases {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, calc(40% - 1rem)) minmax(0, calc(60% - 1rem));
 }
 .hs-column,
 .hs-stack {
@@ -200,6 +201,19 @@
 .hs-form-plain {
   padding: 0;
   border: 0;
+}
+/* 폼 안 가로 줄(저장 단추 + 입력 칸 — B/N Top5 · 프리셋 이름) — 지금 st.container(horizontal, gap="small"): 틈 1rem, 입력 칸이 남은 폭을 나눠 한 줄에
+   선다(잰 B/N Top5 하한 · 상한 156.6 씩). */
+.hs-form > .hs-row {
+  gap: 1rem;
+}
+.hs-form > .hs-row > .hs-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* Past Data 표 상자 제목(아이콘 + 이름 — 지금 마크다운 한 줄 19.6px). */
+.hs-box > .hs-heading-title {
+  min-height: 19.6px;
 }
 /* 폼 안 편집 표 칸 — 지금 st.data_editor 칸은 표 상자 아래 7.4px 를 더 먹는다(잰 값: 표 64 · 칸 71.4, 표 95 · 칸 102.4). */
 .hs-form > .hs-grid {
