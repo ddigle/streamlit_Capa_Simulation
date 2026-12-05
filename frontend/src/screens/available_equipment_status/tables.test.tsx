@@ -1,7 +1,8 @@
-// Purpose: 비가동 일정 작은 편집표(로컬 편집 꾸러미 — 지금 st.data_editor 꼴) — 적용 전 편집 표지(필수 칸 빈 새 줄만이면 서지 않음) · 「편집본에 적용」 이 필수 칸 빈 새 줄을 빼고 보냄 · 고른 행 삭제 확인 줄 · 열람 · 낡은 세션 잠금 · 막대.
+// Purpose: 비가동 일정 작은 편집표(로컬 편집 꾸러미 — 지금 st.data_editor 꼴) — 적용 전 편집 표지(필수 칸 빈 새 줄만이면 서지 않음) · 「편집본에 적용」 이 필수 칸 빈 새 줄을 빼고 보냄 · 고른 행 삭제 확인 줄 · 거름(요청 · 적용 보기)이 남는 때와 요청 보기가 적용 보기가 되는 때 · 열람 · 낡은 세션 잠금 · 막대.
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { createRef, type MutableRefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { screenValues } from '../../state/screenValues.ts'
 import { DowntimeTable } from './DowntimeTable.tsx'
 import type { DowntimePayload, SentRow, Unapplied } from './tables.ts'
 
@@ -56,6 +57,8 @@ let calls: { method: string; url: string; body: unknown }[] = []
 let reply: (method: string, url: string) => Response = () => envelope({ table: table(), ...side })
 
 beforeEach(() => {
+  // 거름(요청 · 적용 보기)은 화면 값이라 시험마다 비운다.
+  screenValues.setState({ values: {} })
   calls = []
   reply = () => envelope({ table: table(), ...side })
   vi.stubGlobal(
@@ -98,6 +101,22 @@ async function typeAt(root: HTMLElement, right: number, text: string) {
   fireEvent.keyDown(input, { key: 'Enter' })
   await settle()
   return input
+}
+
+/** 보이는 표 줄 수(끝 줄 빼고). */
+function shownRows(root: HTMLElement): string[] {
+  return [...root.querySelectorAll('[data-testid="equipment_downtime_table"] .cg-row:not(.cg-append)')].map(
+    (row) => row.querySelectorAll('[role="gridcell"]')[1]?.textContent ?? '',
+  )
+}
+
+/** 「표 보기 ▾」 를 열어 설비명 거름에 그 이름을 켠다(「보기 적용」 없이 — 요청 보기만). */
+function chooseName(view: ReturnType<typeof render>, name: string) {
+  fireEvent.click(view.getByRole('button', { name: /표 보기/ }))
+  const box = view.getByTestId('equipment_downtime_view_filter_설비명')
+  fireEvent.click(box.querySelector('.eq-multi-field') as HTMLElement)
+  const option = [...box.querySelectorAll('.eq-multi-option')].find((node) => node.textContent === name)
+  fireEvent.click(option?.querySelector('input') as HTMLInputElement)
 }
 
 describe('DowntimeTable', () => {
@@ -224,6 +243,59 @@ describe('DowntimeTable', () => {
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true))
     await settle()
     expect([0, 1].map((r) => cell(root, r, 0).querySelector('.cg-bool-box')?.hasAttribute('data-on'))).toEqual([false, true])
+  })
+
+  it('거름(요청 보기)은 표 고르기를 다녀와도(부품이 내려갔다 다시 섬) 남고, 다녀온 것만으로는 표가 거르지 않는다 — 지금 거름 칸 값 · 적용 보기 세션 칸(두 앱 장면 w12-avail-undo legs L1)', async () => {
+    const first = mount()
+    await first.view.findByText('DEMO-02')
+    chooseName(first.view, 'DEMO-01')
+    await settle()
+    expect(shownRows(first.view.container)).toEqual(['DEMO-01', 'DEMO-02'])
+    first.view.unmount()
+    const again = mount()
+    await again.view.findByText('DEMO-02')
+    await settle()
+    expect(shownRows(again.view.container)).toEqual(['DEMO-01', 'DEMO-02'])
+    const button = again.view.getByRole('button', { name: /표 보기/ })
+    expect(button.textContent).not.toContain('필터')
+    fireEvent.click(button)
+    expect(again.view.getByTestId('equipment_downtime_view_filter_설비명').querySelector('.eq-chip')?.textContent).toBe('DEMO-01')
+  })
+
+  it('「편집본에 적용」 뒤에는 요청 보기가 적용 보기가 된다 — 표가 거르고 단추가 「표 보기 · 필터」(지금 _remember_edits → _clear_editors, legs L2)', async () => {
+    reply = (method) => envelope({ table: table(method === 'PUT' ? { version: 'v1' } : {}), ...side })
+    const { view } = mount()
+    await view.findByText('DEMO-02')
+    chooseName(view, 'DEMO-01')
+    await settle()
+    expect(shownRows(view.container)).toEqual(['DEMO-01', 'DEMO-02'])
+    fireEvent.click(view.getByText('편집본에 적용'))
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true))
+    await settle()
+    expect(shownRows(view.container)).toEqual(['DEMO-01'])
+    expect(view.getByRole('button', { name: /표 보기/ }).textContent).toContain('필터')
+  })
+
+  it('「삭제 확정」 은 적용 보기를 그대로 두고, 표 밖에서 편집본이 바뀐 뒤(epoch) 다시 읽으면 요청 보기가 적용 보기가 된다(지금 일괄 삭제는 _store_changed_buffer 만 · 되살리기는 _drop_changed_editors — legs L3)', async () => {
+    reply = (_method, url) =>
+      url.endsWith('/delete')
+        ? envelope({ table: table({ version: 'v1', rows: [table().rows[1]!], keys: [table().keys[1]!] }), ...side, deleted: 1, notices: [] })
+        : envelope({ table: table(), ...side })
+    const flushRef = createRef<(() => Unapplied | null) | null>() as MutableRefObject<(() => Unapplied | null) | null>
+    const view = render(<DowntimeTable draftId="d1" epoch={0} onSide={() => {}} onDirty={() => {}} flushRef={flushRef} />)
+    await view.findByText('DEMO-02')
+    chooseName(view, 'DEMO-01')
+    fireEvent.click(view.getByText('모두 선택'))
+    await settle()
+    fireEvent.click(view.getByRole('button', { name: /선택/, expanded: false }))
+    fireEvent.click(view.getByText('선택 행 삭제'))
+    fireEvent.click(view.getByText('삭제 확정'))
+    await waitFor(() => expect(calls.some((call) => call.url.endsWith('/delete'))).toBe(true))
+    await settle()
+    expect(shownRows(view.container)).toEqual(['DEMO-02'])
+    view.rerender(<DowntimeTable draftId="d1" epoch={1} onSide={() => {}} onDirty={() => {}} flushRef={flushRef} />)
+    await waitFor(() => expect(shownRows(view.container)).toEqual(['DEMO-01']))
+    expect(view.getByRole('button', { name: /표 보기/ }).textContent).toContain('필터')
   })
 
   it('낡은 세션은 표 칸을 모두 잠근 흐린 글 · 줄 수 고정(줄 표지 · 끝 줄 없음) — 「선택」 칸만 고친다', async () => {

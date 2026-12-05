@@ -6,8 +6,11 @@
 // 끝 줄(줄 더하기) · 고른 줄 지우기 · 표에 올리면 막대(줄 더하기 ↔ 고른 줄 지우기 · 칸 보이기 · CSV(그 표를 고치는 등급) · 찾기 · 전체 화면) ·
 // 높이 상한 350. 칸 고침은 브라우저가 쥐고(적용 전 편집 — 탭 점), 「편집본에 적용」 이 표 통째로 서버 편집본에 넣는다(필수 칸을 비운 새
 // 줄은 보내지 않음 — 지금 st.data_editor 와 같다). 「선택」 칸 값은 줄을 따라가 거름을 바꿔도 남고 「보기 적용」 이면 풀린다. 거름이 걸린
-// 동안은 줄 더하기 · 지우기를 막는다(지금 num_rows fixed). 열람 등급은 같은 표를 모든 칸을 잠근 채(작업 줄 · 「선택」 칸 없이 「표 보기 ▾」
-// 만), 낡은 세션은 표 칸을 모두 잠근다(흐린 글 · 줄 수 고정 — 「선택」 칸만 고침). 알림은 모두 알림창 · Alarm.
+// 동안은 줄 더하기 · 지우기를 막는다(지금 num_rows fixed). 거름(요청 보기 · 적용 보기)은 화면 값이라 표 고르기를 다녀와도 남고, 「편집본에
+// 적용」 · 표 밖에서 편집본이 바뀐 뒤(되돌리기 · 되살리기 · 넣기 · 다시 세움)에는 요청 보기가 적용 보기가 된다(지금 `_clear_editors` ·
+// `_drop_changed_editors` 가 `{key}_applied_view` 를 걷고 다음 그림이 요청 보기를 세움 — 일괄 삭제는 걷지 않음). 열람 등급은 같은 표를
+// 모든 칸을 잠근 채(작업 줄 · 「선택」 칸 없이 「표 보기 ▾」 만), 낡은 세션은 표 칸을 모두 잠근다(흐린 글 · 줄 수 고정 — 「선택」 칸만
+// 고침). 알림은 모두 알림창 · Alarm.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
@@ -15,7 +18,7 @@ import type { CellValue, Fmt } from '../../grid/core/format.ts'
 import { LocalTable, type LocalColumn } from '../../grid/model/local.ts'
 import { EditGrid } from '../../grid/view/EditGrid.tsx'
 import { alertsStore } from '../../state/alerts.ts'
-import { useScreenValue } from '../../state/screenValues.ts'
+import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
 import { filterChoices, viewButton, viewRows } from '../../ui/tableView.ts'
 import { isDraftMoved, SCREEN } from './api.ts'
@@ -36,6 +39,20 @@ import './tables.css'
 
 type Row = { index: number; at: number | null; cells: string[]; picked: boolean }
 type Filters = Record<string, string[]>
+/** 「표 보기」 거름 — 요청 보기(고르는 칸) · 적용 보기(표가 거르는 것) · 적용 보기를 세운 편집본 표지(편집본 번호#바뀜 횟수). 화면 값이라
+ *  표 고르기를 다녀와도(이 부품이 내려가도) 남는다 — 지금 거름 칸 위젯 값 · `{key}_applied_view` 세션 칸(두 앱 장면 w12-avail-undo legs). */
+type ViewState = { requested: Filters; applied: Filters; mark: string | null }
+const VIEW_VALUE = 'master.downtimeView'
+const EMPTY_VIEW: ViewState = { requested: {}, applied: {}, mark: null }
+
+function readView(): ViewState {
+  return readScreenValue<ViewState>(SCREEN, VIEW_VALUE, EMPTY_VIEW)
+}
+
+function patchView(patch: Partial<ViewState>): void {
+  writeScreenValue(SCREEN, VIEW_VALUE, { ...readView(), ...patch })
+}
+
 /** 받은 표 하나의 편집표 — 줄 열쇠 → 받은 줄 자리(새 줄은 없음). */
 type Held = { payload: DowntimePayload; table: LocalTable; origin: Map<string, number>; off: number }
 
@@ -130,8 +147,9 @@ export function DowntimeTable(props: {
     (listener) => (table ? table.store.subscribe(listener) : () => {}),
     () => (table ? table.store.version() : 0),
   )
-  const [applied, setApplied] = useState<Filters>({})
-  const [requested, setRequested] = useState<Filters>({})
+  const [viewState] = useScreenValue<ViewState>(SCREEN, VIEW_VALUE, EMPTY_VIEW)
+  const { applied, requested } = viewState
+  const setRequested = (next: Filters) => patchView({ requested: next })
   const [pending, setPending] = useState<string[][] | null>(null)
   const [busy, setBusy] = useState(false)
   // 적용 전 편집이 나온 표가 그 사이 바뀌어 거절된 횟수 — 오르면 표를 다시 읽는다(지금 앱은 그 표의 편집표를 버리고 다시 그린다).
@@ -170,9 +188,7 @@ export function DowntimeTable(props: {
     if (!gotoFilter.length) return
     const next: Filters = { [FILTER_COLUMNS[0]]: gotoFilter }
     // 다른 칸(호기 상세)이 화면 값으로 보낸 한 번짜리 요청을 받는 자리다 — 받은 뒤 그 값을 비운다.
-    // oxlint-disable-next-line react/set-state-in-effect
-    setRequested(next)
-    setApplied(next)
+    patchView({ requested: next, applied: next, mark: `${draftId}#${epoch}` })
     pickRows(
       rows.filter((row) => row.picked).map((row) => row.index),
       false,
@@ -199,6 +215,12 @@ export function DowntimeTable(props: {
       .then((reply) => {
         if (!alive.current) return
         seen.current = mark
+        // 표 밖에서 편집본이 바뀐 뒤 처음 읽은 표면(편집본 번호 · 바뀜 횟수가 적용 보기를 세운 때와 다름) 요청 보기가 적용 보기가 된다 —
+        // 지금 `_drop_changed_editors` · `_clear_editors` 가 적용 보기를 걷음. 표 고르기만 다녀온 것은 그대로다(같은 표지).
+        const viewMark = `${draftId}#${epoch}`
+        const now = readView()
+        if (now.mark === null) patchView({ mark: viewMark })
+        else if (now.mark !== viewMark) patchView({ mark: viewMark, applied: now.requested })
         setPayload(reply.table)
         setPending(null)
       })
@@ -268,6 +290,8 @@ export function DowntimeTable(props: {
       // 열린 칸 편집 · 보내는 중인 고침이 표에 닿은 뒤 읽는다.
       await table.sender.settled()
       const reply = await applyDowntime(draftId, { rows: sent(), version: payload.version })
+      // 「편집본에 적용」 은 적용 보기를 걷는다 — 다음 표는 요청 보기로 선다(지금 `_remember_edits` → `_clear_editors`).
+      patchView({ applied: readView().requested, mark: `${draftId}#${epoch}` })
       adopt(reply)
     } catch (error) {
       refused(error)
@@ -309,7 +333,7 @@ export function DowntimeTable(props: {
   }
 
   const applyView = (close: () => void) => {
-    setApplied(requested)
+    patchView({ applied: readView().requested })
     // 보기를 바꾸면 고른 행이 풀린다(지금 `_apply_bulk_actions` — view_applied).
     pickRows(
       rows.filter((row) => row.picked).map((row) => row.index),
