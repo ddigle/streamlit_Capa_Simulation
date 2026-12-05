@@ -354,6 +354,51 @@ def test_api_capture_refuses_nan_tokens_and_broken_shapes() -> None:
         fp_api.capture(registry, fp_api.asgi_fetcher(_stub_app({}, raw_body=b"{}")), {})
 
 
+def test_api_capture_checks_the_tab_parts_against_the_bundle() -> None:
+    """가용설비 화면 값 묶음(탭 없음 — 지문이 견주는 몫)을 받으면 탭 몫 넷으로도 다시 묻는다 — 탭
+    몫이 묶음을 그 탭으로 자른 것과 같으면 조용하고, 탭 몫 길에만 생긴 어긋남(값 · 빠진 덩이 ·
+    차례)은 짚는다(11차 반박 F1 — 화면은 탭 몫만 묻는다). 탭 몫을 답하지 않는 판은 맞대지 않는다."""
+    base = "/api/v1/views/available-equipment"
+    whole = {"t": 1, "m": 2, "s1": 3, "s2": 4, "p": 5}
+    parts = {
+        "master": {"t": 1, "m": 2},
+        "summary": {"t": 1, "s1": 3, "s2": 4},
+        "gap": {"t": 1},
+        "preference": {"t": 1, "p": 5},
+    }
+
+    def fetcher(table: Mapping[str, Mapping[str, Any]]) -> Any:
+        def fetch(path: str, query: Mapping[str, str]) -> Mapping[str, Any]:
+            assert path == base
+            tab = query.get("tab")
+            return {"data": {"blocks": table[tab] if tab else whole, "meta": {}}}
+
+        return fetch
+
+    assert fp_api.check_tab_parts(fetcher(parts), base, {"theme": "dark"}, whole) == []
+    assert fp_api.check_tab_parts(fetcher(parts), "/api/v1/views/static-capa", {}, whole) == []
+    assert fp_api.check_tab_parts(fetcher(parts), base, {"tab": "master"}, whole) == []
+    changed = {**parts, "summary": {"t": 1, "s1": 3, "s2": 99}}
+    assert fp_api.check_tab_parts(fetcher(changed), base, {}, whole) == [
+        "summary: 묶음과 값이 다른 덩이 s2"
+    ]
+    dropped = {**parts, "preference": {"t": 1}}
+    assert fp_api.check_tab_parts(fetcher(dropped), base, {}, whole) == [
+        "어느 탭 몫에도 없는 묶음 덩이 ['p']"
+    ]
+    turned = {**parts, "summary": {"t": 1, "s2": 4, "s1": 3}}
+    assert fp_api.check_tab_parts(fetcher(turned), base, {}, whole) == [
+        "summary: 덩이 차례가 묶음과 다르다"
+    ]
+
+    def saved(path: str, query: Mapping[str, str]) -> Mapping[str, Any]:
+        if query.get("tab"):
+            raise fp_api.ViewUnavailable("저장 응답 없음")
+        return {"blocks": whole}
+
+    assert fp_api.check_tab_parts(saved, base, {}, whole) == []
+
+
 def test_api_main_keeps_going_when_a_view_is_missing(
     seed_copy: tuple[Path, Path], tmp_path: Path
 ) -> None:

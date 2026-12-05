@@ -797,6 +797,65 @@ def unregistered_header(registry: fp_registry.Registry, done: Captured) -> dict[
     }
 
 
+# 화면이 보는 탭 몫만 묻는 창구(가용설비 — 11차 AE15 `?tab=`). 지문은 탭 없는 묶음(세 탭
+# 모두)을 견주므로 그 묶음을 받을 때 같은 질의에 탭마다 다시 묻고, 탭 몫이 묶음을 그 탭으로
+# 자른 것과 같은지 본다 — 다르면 멈춘다(탭 몫 길에만 생긴 회귀를 지문 회차가 짚게 — 11차 반박
+# F1). 저장 응답처럼 탭 몫을 답하지 않는 판은 맞대지 않는다.
+TAB_PARTS: Final[dict[str, tuple[str, ...]]] = {
+    "/api/v1/views/available-equipment": ("master", "summary", "gap", "preference"),
+}
+
+
+def _blocks_of(response: Mapping[str, Any]) -> Mapping[str, Any]:
+    data = response.get("data")
+    body = data if "blocks" not in response and isinstance(data, Mapping) else response
+    blocks = body.get("blocks")
+    return blocks if isinstance(blocks, Mapping) else {}
+
+
+def tab_part_problems(
+    whole: Mapping[str, Any], parts: Mapping[str, Mapping[str, Any]]
+) -> list[str]:
+    """탭 몫(`parts` — 탭 → 덩이)이 묶음(`whole`)을 그 탭으로 자른 것과 다른 곳 — 묶음에 없는
+    덩이 · 값이 다른 덩이 · 묶음과 다른 차례 · 어느 탭 몫에도 없는 묶음 덩이."""
+
+    def dump(value: Any) -> str:
+        return json.dumps(value, sort_keys=True, ensure_ascii=False)
+
+    problems: list[str] = []
+    order = list(whole)
+    for tab, blocks in parts.items():
+        names = list(blocks)
+        for name in names:
+            if name not in whole:
+                problems.append(f"{tab}: 묶음에 없는 덩이 {name}")
+            elif dump(blocks[name]) != dump(whole[name]):
+                problems.append(f"{tab}: 묶음과 값이 다른 덩이 {name}")
+        if [name for name in order if name in blocks] != [name for name in names if name in whole]:
+            problems.append(f"{tab}: 덩이 차례가 묶음과 다르다")
+    missing = [name for name in order if not any(name in blocks for blocks in parts.values())]
+    if missing:
+        problems.append(f"어느 탭 몫에도 없는 묶음 덩이 {missing}")
+    return problems
+
+
+def check_tab_parts(
+    fetch: Fetch, base: str, query: Mapping[str, str], whole: Mapping[str, Any]
+) -> list[str]:
+    """`base` 가 탭 몫 창구면 탭마다 다시 묻고 `tab_part_problems` 를 돌려준다(탭 몫을 답하지
+    않으면 빈 목록)."""
+    tabs = TAB_PARTS.get(base)
+    if not tabs or "tab" in query:
+        return []
+    parts: dict[str, Mapping[str, Any]] = {}
+    for tab in tabs:
+        try:
+            parts[tab] = _blocks_of(fetch(base, {**query, "tab": tab}))
+        except ViewUnavailable:
+            return []
+    return tab_part_problems(whole, parts)
+
+
 def capture(
     registry: fp_registry.Registry,
     fetch: Fetch,
@@ -839,6 +898,11 @@ def capture(
         envelope = body.get("blocks")
         if not isinstance(envelope, Mapping):
             raise ContractError(f"{path}: 응답 봉투에 blocks 객체가 없다")
+        parted = check_tab_parts(fetch, base, {**query, **extra}, envelope)
+        if parted:
+            raise ContractError(
+                f"{path}: 탭 몫이 묶음을 그 탭으로 자른 것과 다르다 — " + "; ".join(parted[:6])
+            )
         done.metas[path] = body.get("meta")
         for name, payload in envelope.items():
             if str(name) not in registered:
