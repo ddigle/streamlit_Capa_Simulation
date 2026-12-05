@@ -1,6 +1,6 @@
 // Purpose: 시험 — Admin 「Excel 붙여넣기」 창 크기 조절 · 기억이 지금 paste_window 셈 그대로다(최소 폭 360 · 글 칸 100 · 창 안 32px, 폭은 손 이동의 두 배, 기억 키 capa-paste-size:paste, 두 번 누르면 기본, 모서리 방향키 40 — 12차 b93).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Blocks } from '../../api/types.ts'
 import { clampPasteSize, dragPasteSize, parsePasteSize, PASTE_HANDLE_LABEL, PASTE_SIZE_STORAGE_KEY } from './pasteSize.ts'
@@ -48,7 +48,7 @@ describe('붙여넣기 창 크기 셈(지금 paste-window-core)', () => {
     expect(parsePasteSize('깨진 값')).toBeNull()
   })
 
-  it('창에 손잡이 셋(모서리는 단추 · 이름 · Tab), 방향키로 기억하고 두 번 누르면 기본 크기 · 기억 지움, 다시 열면 기억한 크기', () => {
+  it('창에 손잡이 셋(모서리는 단추 · 이름 · Tab), 방향키로 기억하고 두 번 누르면 기본 크기 · 기억 지움, 다시 열면 기억한 크기', async () => {
     const first = openPaste()
     const handles = [...first.dialog.querySelectorAll('[data-paste-handle]')].map((node) => node.getAttribute('data-paste-handle'))
     expect(handles).toEqual(['right', 'bottom', 'corner'])
@@ -64,7 +64,8 @@ describe('붙여넣기 창 크기 셈(지금 paste-window-core)', () => {
     expect(first.dialog.style.getPropertyValue('--adm-paste-w')).toBe('360px')
     cleanup()
     const again = openPaste()
-    expect(again.dialog.hasAttribute('data-sized')).toBe(true)
+    // 기억한 크기는 창이 열린 뒤 다음 그림에 입힌다.
+    await waitFor(() => expect(again.dialog.hasAttribute('data-sized')).toBe(true))
     fireEvent.doubleClick(again.dialog.querySelector('[data-paste-handle="corner"]') as HTMLElement)
     expect(again.dialog.hasAttribute('data-sized')).toBe(false)
     expect(window.localStorage.getItem(PASTE_SIZE_STORAGE_KEY)).toBeNull()

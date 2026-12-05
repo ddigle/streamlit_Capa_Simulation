@@ -178,12 +178,17 @@ function PasteHandles(props: { dialog: RefObject<HTMLDialogElement | null> }) {
     const dialog = cornerRef.current?.closest<HTMLElement>('dialog') ?? props.dialog.current
     return dialog ? pasteSizer(dialog) : null
   }
-  useLayoutEffect(() => {
-    const it = sizer()
-    if (!it) return
-    const remembered = loadPasteSize()
-    if (remembered) it.paint(remembered)
-    else it.unpaint()
+  useEffect(() => {
+    // 기억한 크기는 창이 열린 뒤(공용 팝업 거동이 showModal 한 다음 그림)에 입힌다 — 닫힌 창에서는 글 칸 밖 높이를 잴 수 없어
+    // 글 칸 끝(창 높이 − 글 칸 밖 높이)이 맞지 않는다(지금 paste_window 도 창이 뜬 뒤 install · 칸이 설 때마다 다시 맞춘다).
+    const frame = window.requestAnimationFrame(() => {
+      const it = sizer()
+      if (!it) return
+      const remembered = loadPasteSize()
+      if (remembered) it.paint(remembered)
+      else it.unpaint()
+    })
+    return () => window.cancelAnimationFrame(frame)
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const handle = (name: 'right' | 'bottom' | 'corner', axes: Axes) => {
