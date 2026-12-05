@@ -2378,11 +2378,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(test_web_space_sheet_edit::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌) · 장면(11차 sp3 두 앱 브라우저 — 같은 합성 표본 fp/sample, w11-sp3/out/after-blocked.json · 그림 scn-after-blocked)",
+   "evidence": "장면(11차 sp3 두 앱 브라우저 — 같은 합성 표본 fp/sample, w11-sp3/out/after-refused.json · 그림 scn-after-refused) · 서버 시험(test_web_space_sheet_edit::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
    "id": "test_space_layout_editor_page::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell",
    "confidence": "중",
    "verdict": "통과",
-   "note": "막힌 칸 적용 — 새 서버가 적용 전체를 받지 않고 FL-04 없이 EQ-25(짧은 글 · 전문 · 계기 「「적용」 누름」 · 원본 · 단계가 지금 화면과 같음)와 같은 epoch 편집기 data sheetRefused(막힌 칸 목록 지금 화면과 같음)만, 상자 없음(서버 시험 · vitest 「막혀 거부된 적용」). 브라우저에서는 칸 확인이 먼저 막아 「적용」 이 잠기는 것까지 두 앱 같음(after-blocked)",
+   "note": "두 앱 C1 1F DEMO-WII-012 반입일정 → 2026-12-27(물류 앞) 확정 뒤 판정이 닿기 전에 「적용」(새 앱은 칸 확인 답을 1.5초 붙듦): 적용을 받지 않음 · FL-04 · FL-01 없음 · 상자 없음 · 그 칸 빨강 + 까닭 풍선 · 「적용」 잠김 · EQ-25 한 줄(같은 글)이 두 앱 같음. 다름은 그 한 줄의 계기 — 지금 앱 「「적용」 누름」(회차 합침으로 확인 트리거가 사라지고 적용 거부가 알림), 새 앱 「「호기 정보」 칸 확정」(확인 답 뒤에 적용을 보내 편집기 설계 차례 — 확인이 알리고 거부는 거름). 거부 답의 EQ-25 짧은 글 · 전문 · 원본 · sheetRefused 막힌 칸은 서버 시험이 지금 화면과 견줌. 브라우저에서 확인이 먼저 닿으면 「적용」 이 잠기는 것도 두 앱 같음(after-blocked)",
    "sentence": "반입일정을 물류일정보다 앞으로 넣으면 적용 전체를 받지 않는다 — 편집기 아래 오류 글 없이 알림창 · Alarm(`EQ-25`)으로 알리고, 같은 epoch 의 편집기가 막힌 칸을 빨갛게 짚는다(고친 칸은 브라우저에 남는다).",
    "by": "r11/sp3(11차)"
   },
