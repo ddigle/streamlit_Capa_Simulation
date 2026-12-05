@@ -6,6 +6,7 @@
 // 줄을 더하고 지우는 표(지금 num_rows="dynamic")는 `LocalTable` 이 지금 보이는 값을 새 양식으로 구워 줄 수를 바꾼다 — 줄 열쇠는
 // 합성 고정 번호라 칸 글(공정 이름 등)을 고쳐도 줄이 바뀌지 않는다.
 import '../core/kinds.ts'
+import '../core/localKinds.ts'
 import { parseInput, type CellValue, type Fmt } from '../core/format.ts'
 import type { GridOp } from '../core/outbox.ts'
 import { OpSender, type Counts, type OpsBody, type OpsReply, type Transport } from '../history/sender.ts'
@@ -66,7 +67,7 @@ export class LocalTransport implements Transport {
       const r = this.rowOf.get(key)
       ;(op.cols ?? []).forEach((name, j) => {
         const c = this.colOf.get(name)
-        if (r === undefined || c === undefined) return
+        if (r === undefined || c === undefined || this.shell.lockedCols?.[c]) return
         const line = values[i % values.length] ?? []
         const raw = clear ? '' : line[j % Math.max(line.length, 1)]
         if (raw === null || raw === undefined) return
@@ -98,7 +99,7 @@ export class LocalTransport implements Transport {
     const pick = (k: number, size: number) => (forward ? k % size : size - 1 - (k % size))
     rows.forEach((r, i) => {
       cols.forEach((c, j) => {
-        if (r === undefined || c === undefined) return
+        if (r === undefined || c === undefined || this.shell.lockedCols?.[c]) return
         const sr = vertical ? srcRows[pick(i, srcRows.length)] : srcRows[i]
         const sc = vertical ? srcCols[j] : srcCols[pick(j, srcCols.length)]
         if (sr === undefined || sc === undefined) return
@@ -172,6 +173,20 @@ export interface LocalColumn {
   label?: string
   fmt: Fmt
   help?: string | null
+  /** 고칠 수 없는 칸(지금 disabled=[칸] · column_config disabled). */
+  locked?: boolean
+  /** 글을 흐리게(지금 glide 고정 칸 · disabled=[칸] 갈래). */
+  faded?: boolean
+  /** 필수 칸(지금 required=True — 하나라도 비운 새 줄은 부르는 쪽이 보내지 않는다). */
+  required?: boolean
+}
+
+/** 앞에 붙는 고칠 수 없는 이름 칸(분류 칸 — 줄마다 보일 글). 줄 수가 고정인 표에서만 쓴다. */
+export interface LocalKeyColumn {
+  name: string
+  label?: string
+  texts: readonly string[]
+  width?: number
 }
 
 export interface LocalTableSpec {
@@ -182,6 +197,16 @@ export interface LocalTableSpec {
   texts?: GridTexts
   /** glide 꼴 거절 — 읽지 못한 글은 칸에 두지 않는다(기본 켬). */
   strict?: boolean
+  /** 앞에서부터 고정할 값 칸 수(지금 pinned). */
+  pinned?: number
+  /** 앞에 붙는 분류 칸(줄 수가 고정인 표 — 라인 그룹 「공정」 처럼 지금 disabled 칸). */
+  keyColumns?: readonly LocalKeyColumn[]
+}
+
+/** 붙여 넣은 글 · 내려받을 글 — 불 칸은 true/false(지금 CheckboxColumn CSV), 그 밖은 값 그대로. */
+function csvValue(value: CellValue, fmt: Fmt): CellValue {
+  if (fmt.kind === 'bool') return value === 1 ? 'true' : 'false'
+  return value
 }
 
 /**
@@ -216,18 +241,23 @@ export class LocalTable {
 
   private shellOf(keys: readonly string[], rows: readonly (readonly CellValue[])[]): GridShell {
     const { columns } = this.spec
+    const keyColumns = this.spec.keyColumns ?? []
     return {
       table: this.spec.table,
       title: this.spec.title,
-      keyCols: [],
+      keyCols: keyColumns.map((column) => ({ name: column.name, ...(column.label ? { label: column.label } : {}), ...(column.width ? { width: column.width } : {}) })),
       valueCols: columns.map((column) => column.name),
       valueLabels: columns.map((column) => column.label ?? column.name),
       fmt: columns[0]?.fmt ?? { kind: 'text' },
       fmts: columns.map((column) => column.fmt),
       valueHelps: columns.map((column) => column.help ?? null),
+      lockedCols: columns.map((column) => Boolean(column.locked)),
+      fadedCols: columns.map((column) => Boolean(column.faded)),
+      pinnedCols: this.spec.pinned ?? 0,
       rows: rows.length,
       keys: [...keys],
-      keyText: [],
+      // 분류 칸 글은 칸마다 줄 글 목록(양식 keyText 꼴 — 칸 × 줄).
+      keyText: keyColumns.map((column) => rows.map((_row, r) => column.texts[r] ?? '')),
       values: rows.map((row) => columns.map((_column, c) => row[c] ?? null)),
       ...(this.spec.texts ? { texts: this.spec.texts } : {}),
     }
@@ -296,14 +326,19 @@ export class LocalTable {
   /** CSV 글(지금 st.data_editor 막대 내려받기 — 머리 줄은 칸 이름, 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 싼다, 앞에 BOM). */
   csv(shown?: readonly number[]): string {
     const columns = this.spec.columns
-    const picked = shown ?? columns.map((_column, c) => c)
+    const picked = shown ?? Array.from({ length: (this.spec.keyColumns?.length ?? 0) + columns.length }, (_none, c) => c)
     const cell = (value: CellValue): string => {
       if (value === null || value === undefined) return ''
       const text = String(value)
       return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
     }
-    const head = picked.map((c) => cell(columns[c]?.name ?? '')).join(',')
-    const body = this.values().map((row) => picked.map((c) => cell(row[c] ?? null)).join(','))
+    // 보이는 칸 번호는 분류 칸 뒤 값 칸까지 이어 센다(EditGrid 칸 번호).
+    const keyColumns = this.spec.keyColumns ?? []
+    const keyCount = keyColumns.length
+    const head = picked.map((c) => cell(c < keyCount ? (keyColumns[c]?.name ?? '') : (columns[c - keyCount]?.name ?? ''))).join(',')
+    const body = this.values().map((row, r) =>
+      picked.map((c) => (c < keyCount ? cell(keyColumns[c]?.texts[r] ?? '') : cell(csvValue(row[c - keyCount] ?? null, columns[c - keyCount]?.fmt ?? { kind: 'text' })))).join(','),
+    )
     return '﻿' + [head, ...body].map((line) => line + '\n').join('')
   }
 }

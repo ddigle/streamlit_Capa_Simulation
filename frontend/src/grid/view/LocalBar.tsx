@@ -1,6 +1,6 @@
 // Purpose: 편집 표 바닥 — 로컬 편집 꾸러미(st.data_editor 짝)의 표 위 막대 · 머리 편집 표지 · 머리 풍선.
 // 지금 st.data_editor 막대 차례 그대로 — 「줄 더하기」(고른 줄이 있으면 그 자리에 「고른 줄 지우기」) · 칸 보이기 · 숨기기 · CSV 내려받기 ·
-// 찾기(팝업 안 표라 전체 화면은 없다 — 지금 Streamlit 과 같다). 막대는 표에 올리거나 표 안에 초점이 있을 때 표 오른쪽 위에 선다(읽기 표
+// 찾기 · 전체 화면(팝업 밖 표만 — 팝업 안 표는 지금 Streamlit 처럼 없다). 막대는 표에 올리거나 표 안에 초점이 있을 때 표 오른쪽 위에 선다(읽기 표
 // DataTable 과 같은 막대 꼴 `.capa-table-tools`). 단추 이름은 지금 Streamlit 풍선(공용 풍선 — title 아님)으로 보인다.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { PickRow, usePickMenu } from '../../ui/DataTable.tsx'
@@ -14,6 +14,8 @@ export const LOCAL_TEXT = {
   allColumns: '모두 고르기',
   csv: 'CSV 내려받기',
   search: '찾기',
+  full: '전체 화면',
+  fullExit: '전체 화면 닫기',
   prev: '앞 찾은 칸',
   next: '다음 찾은 칸',
   toolbar: '표 도구',
@@ -88,6 +90,9 @@ export interface LocalBarProps {
   searching: boolean
   onSearch: () => void
   name: string
+  /** 전체 화면(팝업 밖 표만 — 지금 st.data_editor 막대 끝 단추). 없으면 단추 없음. */
+  onFull?: (() => void) | null
+  full?: boolean
 }
 
 /** 표 위 막대 — 지금 stElementToolbar 차례. */
@@ -193,6 +198,14 @@ export function LocalBar(props: LocalBarProps) {
       ) : null}
       {props.onCsv ? <BarButton label={LOCAL_TEXT.csv} icon="download" onClick={props.onCsv} dataKey={`${props.name}_csv`} /> : null}
       <BarButton label={LOCAL_TEXT.search} icon="search" onClick={props.onSearch} dataKey={`${props.name}_search`} />
+      {props.onFull ? (
+        <BarButton
+          label={props.full ? LOCAL_TEXT.fullExit : LOCAL_TEXT.full}
+          icon={props.full ? 'fullscreen_exit' : 'fullscreen'}
+          onClick={props.onFull}
+          dataKey={`${props.name}_full`}
+        />
+      ) : null}
     </div>
   )
 }

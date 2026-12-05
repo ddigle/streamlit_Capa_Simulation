@@ -15,6 +15,8 @@ export interface Fmt {
   options?: readonly string[]
   pattern?: string | null
   maxLength?: number
+  /** 보이는 글 끝 단위(로컬 편집 꾸러미 단위 수 칸 — 지금 NumberColumn format "%.2f 대"). */
+  suffix?: string
 }
 
 export interface Parsed {
@@ -26,6 +28,8 @@ export interface Parsed {
 export interface KindRule {
   parse(raw: unknown, fmt: Fmt, template: unknown): Parsed
   format(value: unknown, fmt: Fmt): string
+  /** 칸 편집기의 처음 글(없으면 보이는 글 — 단위 수 칸은 단위 없는 원값). */
+  edit?(value: unknown, fmt: Fmt): string
 }
 
 /** 형식 갈래(글 · 고르기 · 글 + 후보). kinds.ts 가 단다. */
@@ -141,7 +145,7 @@ export function formatValue(value: unknown, fmt: Fmt): string {
 export function editText(value: unknown, fmt: Fmt): string {
   if (isBlankValue(value)) return ''
   const kind = KINDS[fmt.kind]
-  if (kind) return kind.format(value, fmt)
+  if (kind) return kind.edit ? kind.edit(value, fmt) : kind.format(value, fmt)
   if (fmt.kind === 'percent') return numberText(Number((Number(value) * 100).toPrecision(15))) + '%'
   return numberText(value)
 }

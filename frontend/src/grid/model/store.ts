@@ -22,6 +22,12 @@ export interface GridShell {
   fmts?: Fmt[]
   /** 값 칸 머리 풍선(칸마다 — 지금 column_config help). 없거나 빈 글이면 그 칸 풍선 없음. */
   valueHelps?: (string | null)[]
+  /** 잠긴 값 칸(로컬 편집 꾸러미 — 지금 disabled=[칸] · column_config disabled). 칸 편집 · 붙여 넣기 · 지우기 · 채우기가 그 칸을 건너뛴다. */
+  lockedCols?: boolean[]
+  /** 글을 흐리게(60%) 보일 값 칸 — 지금 glide 가 흐리는 칸(고정 칸 pinned · disabled=[칸] 갈래). */
+  fadedCols?: boolean[]
+  /** 앞에서부터 고정할 값 칸 수(지금 column_config pinned — 분류 칸 뒤에 이어 고정). */
+  pinnedCols?: number
   rows: number
   keys: string[]
   keyText: (string | null)[][]

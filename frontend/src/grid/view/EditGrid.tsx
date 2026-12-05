@@ -28,6 +28,7 @@ import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { parseClipboard, toTsv } from '../core/clip.ts'
 import { fillByHandle, fillByKey, type FillPlan } from '../core/fill.ts'
 import { formatValue, parseInput } from '../core/format.ts'
+import { LOCAL_TEXT_KINDS } from '../core/localKinds.ts'
 import { colAtX, columnLefts, frozenCount } from '../core/layout.ts'
 import { composingKey, remembersEnter } from '../core/list/ime.ts'
 import { moveCell, shortcutLetter, tabMove, type Cell } from '../core/nav.ts'
@@ -62,6 +63,8 @@ export interface LocalGridOptions {
   maxHeight?: number
   /** 막대 단추 data-key 앞머리. */
   name?: string
+  /** 막대에 「전체 화면」 을 둔다(지금 st.data_editor 막대 — 팝업 밖 표만, 팝업 안 표는 없다). */
+  fullscreen?: boolean
 }
 
 export interface EditGridProps {
@@ -135,7 +138,7 @@ const TRAILING_ENTER_MS = 80
 // 쉬는 동안 입력 칸에 넣어 두는 고른 글자 — 글쇠 · 조합이 이것을 덮어쓴다(복사 사건이 서게 비우지 않는다).
 const IDLE_TEXT = ' '
 // 값이 글인 형식(파이썬 `TEXT_KINDS`) — 정렬 때 수가 아니라 한국어 자연 차례로 견준다.
-const TEXT_KINDS: readonly string[] = ['text', 'suggest']
+const TEXT_KINDS: readonly string[] = ['text', 'suggest', ...LOCAL_TEXT_KINDS]
 // 머리 풍선 지연 — 껍데기 스타일 `--capa-tip-delay` 를 못 읽을 때(지금 eg_core EG_TIP_MS).
 const TIP_MS = 1000
 const TIP_VARIABLE = '--capa-tip-delay'
@@ -181,9 +184,11 @@ function localAutoWidths(store: GridStore, editable: boolean, keyWidth?: number)
       continue
     }
     const label = isKey ? (store.shell.keyCols[c]?.label ?? store.shell.keyCols[c]?.name ?? '') : (store.shell.valueLabels?.[c - store.keyCount] ?? store.colName(c - store.keyCount))
+    const vc = c - store.keyCount
     const texts: string[] = []
-    for (let r = 0; r < store.rows; r += 1) texts.push(store.displayText(r, c))
-    out.push(glideAutoWidth(label, texts, editable && !isKey))
+    // 불 칸은 글이 없다(체크 칸 — 지금 glide 는 머리 글 폭).
+    if (isKey || store.fmtOf(vc).kind !== 'bool') for (let r = 0; r < store.rows; r += 1) texts.push(store.displayText(r, c))
+    out.push(glideAutoWidth(label, texts, editable && !isKey && !store.shell.lockedCols?.[vc]))
   }
   return out
 }
@@ -246,7 +251,10 @@ const GridRow = memo(function GridRow(props: RowProps) {
     const dirty = !isKey && store.isDirty(src, vc)
     const selected = c >= selC0 && c <= selC1
     // 글 칸(글 · 글 + 후보 형식)은 왼쪽 맞춤 — 수 칸만 오른쪽(지금 glide 칸 맞춤).
-    let className = isKey ? 'cg-cell cg-key' : TEXT_KINDS.includes(store.fmtOf(vc).kind) ? 'cg-cell cg-text' : 'cg-cell cg-num'
+    const kind = isKey ? '' : store.fmtOf(vc).kind
+    let className = isKey ? 'cg-cell cg-key' : kind === 'bool' ? 'cg-cell cg-bool' : TEXT_KINDS.includes(kind) ? 'cg-cell cg-text' : 'cg-cell cg-num'
+    // 지금 glide 가 흐리는 칸(고정 칸 · disabled=[칸] 갈래) — 글자색 60%.
+    if (!isKey && store.shell.fadedCols?.[vc]) className += ' is-faded'
     if (c < frozen) className += c === frozen - 1 ? ' cg-frozen cg-frozen-last' : ' cg-frozen'
     if (dirty) className += ' is-dirty'
     if (bad) className += ' is-bad'
@@ -278,7 +286,12 @@ const GridRow = memo(function GridRow(props: RowProps) {
         className={className}
         style={style}
       >
-        {store.displayText(src, c)}
+        {kind === 'bool' ? (
+          // 불 칸 — 지금 glide 체크 칸(동그라미 · 고르면 강조색 칠 + 흰 표). 누르면 바뀐다(EditGrid onPointerDown).
+          <span className="cg-bool-box" data-on={store.value(src, vc) === 1 || undefined} aria-hidden="true" />
+        ) : (
+          store.displayText(src, c)
+        )}
       </div>,
     )
   }
@@ -365,17 +378,20 @@ export function EditGrid(props: EditGridProps) {
     const shown = base.map((width, c) => (hidden?.has(c) ? 0 : width))
     if (!localBase) return hidden ? shown : base
     // 분류 칸(고정 칸 — 지금 pinned)은 남는 폭을 받지 않는다.
+    const pinnedTo = store.keyCount + (store.shell.pinnedCols ?? 0)
     return growWidths(
       shown,
       Math.max(view.width - markerW, 0),
-      shown.map((_width, c) => c >= store.keyCount),
+      shown.map((_width, c) => c >= pinnedTo),
     )
-  }, [localBase, widthBook.widths, hidden, view.width, markerW, store.keyCount])
+  }, [localBase, widthBook.widths, hidden, view.width, markerW, store.keyCount, store.shell.pinnedCols])
   const { lefts, total } = useMemo(() => {
     const laid = columnLefts(widths)
     return markerW ? { lefts: laid.lefts.map((x) => x + markerW), total: laid.total + markerW } : laid
   }, [widths, markerW])
-  const frozen = useMemo(() => frozenCount(widths, store.keyCount, view.width, FROZEN_SHARE), [widths, store.keyCount, view.width])
+  // 고정 칸 — 분류 칸 + 앞 값 칸 pinned(지금 column_config pinned).
+  const pinnedTo = store.keyCount + (store.shell.pinnedCols ?? 0)
+  const frozen = useMemo(() => frozenCount(widths, pinnedTo, view.width, FROZEN_SHARE), [widths, pinnedTo, view.width])
   const frozenWidth = frozen > 0 ? (lefts[frozen - 1] ?? 0) + (widths[frozen - 1] ?? 0) : markerW
   const visibleRows = props.visibleRows ?? null
   const narrowed = visibleRows !== null
@@ -592,14 +608,46 @@ export function EditGrid(props: EditGridProps) {
     [store],
   )
 
+  // 불 칸(지금 CheckboxColumn) 바꾸기 — 지금 칸의 반대 값을 고른 범위 줄의 그 칸 모두에(누름 · Space · Enter). 잠긴 칸 · 읽기 표는 그대로.
+  const toggleBool = useCallback(() => {
+    if (readOnly || !sender) return false
+    const at = selRef.current.anchor
+    const vc = at.c - store.keyCount
+    if (vc < 0 || store.fmtOf(vc).kind !== 'bool' || store.shell.lockedCols?.[vc]) return false
+    const next = store.value(src(at.r), vc) === 1 ? 'false' : 'true'
+    const area = rectNorm(selRef.current.anchor, selRef.current.focus)
+    const rowsList: string[] = []
+    const cells: LocalCell[] = []
+    for (let r = area.r0; r <= area.r1; r += 1) {
+      rowsList.push(store.rowKey(src(r)))
+      cells.push(preview(src(r), vc, next))
+    }
+    sender.queue({ op: 'write', rows: rowsList, cols: [store.colName(vc)], values: [[next]] }, cells)
+    return true
+  }, [readOnly, sender, store, src, preview])
+
+  // 고르기 글 칸(지금 SelectboxColumn) 편집기 — 선택지 판(친 글로 거름, null 이면 모두) · 밝힌 줄.
+  const [pickQuery, setPickQuery] = useState<string | null>(null)
+  const [pickHi, setPickHi] = useState(0)
+  // 글쇠 처리기가 읽는 지금 선택지 판 · 밝힌 줄(그림마다 맞춘다).
+  const pickList = useRef<readonly string[] | null>(null)
+  const pickHiRef = useRef(0)
+
   const startEdit = useCallback(
     (mode: EditMode, seed: 'keep' | 'value' | 'empty') => {
       if (readOnly) return false
       const at = selRef.current.anchor
-      if (at.c < store.keyCount) {
+      const vcAt = at.c - store.keyCount
+      if (at.c < store.keyCount || store.shell.lockedCols?.[vcAt]) {
         setNote(say('locked'))
         // 조합 중에는 입력 칸 글을 건드리지 않는다(조합이 끝나면 비운다).
         if (!composing.current) idle()
+        return false
+      }
+      // 불 칸은 편집기가 없다 — Enter · F2 · 두 번 누름은 바꾸고, 친 글자는 버린다(지금 glide 체크 칸).
+      if (store.fmtOf(vcAt).kind === 'bool') {
+        if (!composing.current) idle()
+        if (seed === 'value') toggleBool()
         return false
       }
       const node = input.current
@@ -608,12 +656,18 @@ export function EditGrid(props: EditGridProps) {
         node.value = seed === 'value' ? originalRef.current : ''
         node.setSelectionRange(node.value.length, node.value.length)
       }
+      const fmt = store.fmtOf(vcAt)
+      if (fmt.kind === 'pick') {
+        const options = fmt.options ?? []
+        setPickQuery(seed === 'value' ? null : (node?.value ?? ''))
+        setPickHi(seed === 'value' ? Math.max(options.indexOf(originalRef.current), 0) : 0)
+      }
       setNote('')
       setEdit({ r: at.r, c: at.c, mode })
       ensureVisible(at)
       return true
     },
-    [readOnly, store, idle, setEdit, ensureVisible, say, src],
+    [readOnly, store, idle, setEdit, ensureVisible, say, src, toggleBool],
   )
 
   const finishEdit = useCallback(
@@ -1071,6 +1125,17 @@ export function EditGrid(props: EditGridProps) {
       const ctrl = event.ctrlKey || event.metaKey
       const current = editingRef.current
       if (current) {
+        const options = pickList.current
+        if (options && (key === 'ArrowDown' || key === 'ArrowUp')) {
+          // 선택지 판 — 화살표는 밝힌 줄을 옮긴다(지금 glide 고르기 편집기).
+          event.preventDefault()
+          setPickHi((at) => (options.length ? (at + (key === 'ArrowDown' ? 1 : -1) + options.length) % options.length : 0))
+          return
+        }
+        if (options && key === 'Enter' && options.length && input.current) {
+          const chosen = options[pickHiRef.current]
+          if (chosen !== undefined) input.current.value = chosen
+        }
         if (key === 'Enter') {
           event.preventDefault()
           finishEdit(true, ctrl)
@@ -1135,6 +1200,10 @@ export function EditGrid(props: EditGridProps) {
         return
       }
       if (letter === 'c' || letter === 'v' || letter === 'x') return
+      if (key === ' ' && !event.shiftKey && !ctrl && toggleBool()) {
+        event.preventDefault()
+        return
+      }
       if (key === ' ' && (event.shiftKey || ctrl)) {
         event.preventDefault()
         const span = rectSpan(event.shiftKey ? 'row' : 'col', selRef.current.anchor, selRef.current.focus, rows, cols)
@@ -1184,17 +1253,26 @@ export function EditGrid(props: EditGridProps) {
         moveTo(next, event.shiftKey)
       }
     },
-    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, store, say, history, src, toolbarOn, localOn, focusFind, needle, findStep, full, removeMarked, marked],
+    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, store, say, history, src, toolbarOn, localOn, focusFind, needle, findStep, full, removeMarked, marked, toggleBool],
   )
 
   const onInput = useCallback(() => {
-    if (editingRef.current || composing.current) return
+    const current = editingRef.current
+    if (current) {
+      // 고르기 글 칸 — 친 글로 선택지를 거르고 첫 줄을 밝힌다.
+      if (store.fmtOf(current.c - store.keyCount).kind === 'pick') {
+        setPickQuery(input.current?.value ?? '')
+        setPickHi(0)
+      }
+      return
+    }
+    if (composing.current) return
     if (readOnly) {
       idle()
       return
     }
     startEdit('enter', 'keep')
-  }, [readOnly, idle, startEdit])
+  }, [readOnly, idle, startEdit, store])
 
   const onCompositionStart = useCallback(() => {
     composing.current = true
@@ -1344,6 +1422,11 @@ export function EditGrid(props: EditGridProps) {
         return
       }
       moveTo(cell, event.shiftKey)
+      // 불 칸의 체크 동그라미를 누르면 바뀐다(지금 glide — 칸 고름과 함께, 끌기 없음).
+      if (!event.shiftKey && target.closest('.cg-bool-box')) {
+        toggleBool()
+        return
+      }
       drag.current = { id: event.pointerId }
       try {
         scroller.current?.setPointerCapture(event.pointerId)
@@ -1351,7 +1434,7 @@ export function EditGrid(props: EditGridProps) {
         // 흉내 환경 · 이미 놓은 손가락 — 끌기만 안 된다.
       }
     },
-    [rows, cellAt, focusInput, finishEdit, sortBy, moveTo, readOnly, widths, appendRow, toggleMark, src, dynamic],
+    [rows, cellAt, focusInput, finishEdit, sortBy, moveTo, readOnly, widths, appendRow, toggleMark, src, dynamic, toggleBool],
   )
 
   const onPointerMove = useCallback(
@@ -1428,6 +1511,8 @@ export function EditGrid(props: EditGridProps) {
       }
       const cell = cellAt(event.clientX, event.clientY)
       if (!cell || cell.r < 0 || cell.c < store.keyCount) return
+      // 불 칸은 누를 때마다 바뀌었다 — 두 번 누름으로 한 번 더 바꾸지 않는다.
+      if (store.fmtOf(cell.c - store.keyCount).kind === 'bool') return
       moveTo(cell, false)
       startEdit('edit', 'value')
     },
@@ -1502,7 +1587,7 @@ export function EditGrid(props: EditGridProps) {
             c={c}
             label={name}
             help={c >= store.keyCount ? (store.shell.valueHelps?.[c - store.keyCount] ?? (help || null)) : null}
-            editable={!readOnly && c >= store.keyCount}
+            editable={!readOnly && c >= store.keyCount && !store.shell.lockedCols?.[c - store.keyCount]}
             sorted={sorted}
             className={className}
             style={c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }}
@@ -1593,6 +1678,64 @@ export function EditGrid(props: EditGridProps) {
     width: widths[anchor.c] ?? VALUE_W,
     height: rowH,
   }
+  // 고르기 글 칸 편집기의 선택지 판 — 편집기 바로 아래(창에 고정 — 스크롤 칸 · 높이 상한에 잘리지 않게, 지금 glide 편집기 겹).
+  const pickVc = editing ? editing.c - store.keyCount : -1
+  const pickFmt = pickVc >= 0 ? store.fmtOf(pickVc) : null
+  const pickOptions = useMemo(() => {
+    if (!pickFmt || pickFmt.kind !== 'pick') return null
+    const all = pickFmt.options ?? []
+    const needleText = (pickQuery ?? '').trim().toLowerCase()
+    return pickQuery === null || !needleText ? all : all.filter((option) => option.toLowerCase().includes(needleText))
+  }, [pickFmt, pickQuery])
+  const [pickAt, setPickAt] = useState<{ left: number; top: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    pickList.current = pickOptions
+    pickHiRef.current = pickHi
+    const node = input.current
+    if (!pickOptions || !node || typeof node.getBoundingClientRect !== 'function') {
+      // 판이 없으면 자리를 걷는다(같은 값이면 그대로).
+      // oxlint-disable-next-line react/set-state-in-effect
+      setPickAt((held) => (held === null ? held : null))
+      return
+    }
+    const box = node.getBoundingClientRect()
+    const next = { left: Math.round(box.left), top: Math.round(box.bottom), width: Math.round(box.width) }
+    setPickAt((held) => (held && held.left === next.left && held.top === next.top && held.width === next.width ? held : next))
+    // 편집 칸 · 굴림이 바뀌면 판 자리를 다시 잰다(값은 DOM 에서 읽는다).
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [pickOptions, pickHi, editing, scroll])
+  const pickMenu =
+    pickOptions && editing ? (
+      // 편집기(입력 칸)가 초점을 쥔 채 고르는 판이라 고유 <select> 를 쓰지 않는다(지금 glide 고르기 편집기 겹 — aria 목록 꼴).
+      <div
+        className="cg-pick-menu"
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+        role="listbox"
+        aria-label={store.colName(pickVc)}
+        data-testid="cg-pick-menu"
+        style={pickAt ? { left: pickAt.left, top: pickAt.top, minWidth: pickAt.width } : { visibility: 'hidden' }}
+      >
+        {pickOptions.map((option, at) => (
+          <div
+            key={option}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+            role="option"
+            aria-selected={at === pickHi}
+            className={at === pickHi ? 'cg-pick-option is-hi' : 'cg-pick-option'}
+            onPointerDown={(event) => {
+              // 편집기 초점을 지킨다 — 누른 선택지를 칸에 넣고 확정한다.
+              event.preventDefault()
+              if (input.current) input.current.value = option
+              finishEdit(true, false)
+            }}
+            onPointerEnter={() => setPickHi(at)}
+          >
+            {option}
+          </div>
+        ))}
+      </div>
+    ) : null
+
   const activeName = anchor.c < store.keyCount ? (store.shell.keyCols[anchor.c]?.label ?? store.shell.keyCols[anchor.c]?.name ?? '') : store.colName(anchor.c - store.keyCount)
   const activeRowName = store.keyCount ? store.keyText(src(anchor.r), 0) : String(anchor.r + 1)
 
@@ -1695,6 +1838,8 @@ export function EditGrid(props: EditGridProps) {
       onFindClose={() => setSearching(false)}
       searching={searching}
       onSearch={() => (searching ? (clearFind(), setSearching(false)) : setSearching(true))}
+      full={full}
+      onFull={local?.fullscreen ? () => setFull((on) => !on) : null}
     />
   ) : null
   const rootClass = `cg-root${readOnly ? ' is-readonly' : ''}${props.editorLook ? ` is-editor-look is-editor-${props.editorLook}` : ''}${localOn ? ' is-editor-look is-local capa-table' : ''}${glideLook && focused ? ' is-focused' : ''}`
@@ -1831,6 +1976,7 @@ export function EditGrid(props: EditGridProps) {
           </div>
         ) : null}
       </div>
+      {pickMenu}
       <div ref={statusRef} className="cg-status" aria-live="polite" hidden={localOn}>
         {/* 지금 그리드 상태 줄 차례 — 고른 칸 자리(표 › 분류 · 월) · 알림 · 요약 · 편집 범위(좁으면 범위 글이 먼저 준다). */}
         <span className="cg-status-where" title={where}>
@@ -1847,7 +1993,7 @@ export function EditGrid(props: EditGridProps) {
       </div>
     </div>
   )
-  if (!toolbarOn) return body
+  if (!toolbarOn && !(localOn && local?.fullscreen)) return body
   return (
     <dialog
       ref={dialog}
