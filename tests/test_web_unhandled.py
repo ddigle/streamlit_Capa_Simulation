@@ -3,8 +3,9 @@
 """T12 — 지금 앱은 화면 본문에서 잡히지 않은 오류를 `run_core_page` 가 그 화면 카드(참고 번호 ·
 오류 종류)로 바꾼다. 새 서버는 창구가 처리 못 한 오류를 `UnhandledGate` 가 봉투 500
 (`error: "unhandled"` · 오류 종류 · 개발자 몫이면 첫 줄)으로 돌려주고, 바깥 틀이 같은 판을 세워
-`/shell/screen-failure` 에 적는다 — 오류 종류는 지금 카드와 같은 `type(exc).__name__`(지금 참고 줄 끝).
-읽기(GET · POST 로 받는 읽기 질의)와 쓰기가 같다 — 지금 앱은 화면 본문의 쓰기 오류도 그 화면 카드다.
+`/shell/screen-failure` 에 적는다 — 오류 종류는 지금 카드와 같은 `type(exc).__name__`(지금 참고
+줄 끝). 읽기(GET · POST 로 받는 읽기 질의)와 쓰기가 같다 — 지금 앱은 화면 본문의 쓰기 오류도 그
+화면 카드다.
 """
 
 from __future__ import annotations
@@ -23,7 +24,8 @@ from capa_simulation.api.host import UnhandledGate
 
 
 class CatalogLike(ZeroDivisionError):
-    """내장 예외를 이은 화면 쪽 오류(duckdb `CatalogException` 같은 것) — 종류는 그 형식 이름 그대로."""
+    """내장 예외를 이은 화면 쪽 오류(duckdb `CatalogException` 같은 것) — 종류는 그 형식
+    이름 그대로."""
 
 
 def _app() -> Any:
@@ -79,7 +81,8 @@ def test_an_unhandled_error_becomes_an_api_envelope_500_with_its_kind() -> None:
 
 
 def test_a_write_or_post_read_error_becomes_the_same_envelope() -> None:
-    """쓰기 · POST 로 받는 읽기 질의도 같은 봉투 500 — 지금 앱은 화면 본문의 쓰기 오류도 그 화면 카드다(T12 b51 · b55)."""
+    """쓰기 · POST 로 받는 읽기 질의도 같은 봉투 500 — 지금 앱은 화면 본문의 쓰기 오류도 그
+    화면 카드다(T12 b51 · b55)."""
     answer = http(_app(), "POST", "/crash-write")
     assert answer.status == 500
     headers = {key.lower(): value for key, value in answer.headers}
@@ -119,7 +122,8 @@ def test_the_stop_panel_records_python_builtin_kinds_and_folds_the_rest() -> Non
     assert panel["reference"].endswith(" · ZeroDivisionError")
     assert page_failures.recent_failures()[-1].kind == "ZeroDivisionError"
     assert post("NotAPythonError")["reference"].endswith(" · Error")
-    # 이 서버가 봉투에 실어 낸 내장 밖 이름은 그대로 적는다(지금 카드 「CatalogException」 처럼) — 내지 않은 이름은 접는다.
+    # 이 서버가 봉투에 실어 낸 내장 밖 이름은 그대로 적는다(지금 카드 「CatalogException」
+    # 처럼) — 내지 않은 이름은 접는다.
     assert post("CatalogLike")["reference"].endswith(" · Error")
     http(_app(), "GET", "/odd")
     assert post("CatalogLike")["reference"].endswith(" · CatalogLike")
