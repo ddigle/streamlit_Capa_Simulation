@@ -145,6 +145,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"오른쪽 {len(right['blocks'])} · 실패 {count['fail']} · 경고 {count['warn']} · "
         f"정보 {count['info']}{' · 엄격(경고도 실패)' if args.strict else ''}{round_note}"
     )
+    if args.show_values:
+        # 값 설명 줄(`*-values`)도 실패 · 경고 줄로 서 줄 수가 덩이 수보다 많다 — 깃발 없는 판과
+        # 맞댈 수 있게 짚힌 덩이 수를 따로 적는다.
+        blocks = {
+            severity: len({f.block for f in findings if f.severity == severity})
+            for severity in ("fail", "warn", "info")
+        }
+        head += (
+            f" · 짚힌 덩이 실패 {blocks['fail']} · 경고 {blocks['warn']} · 정보 {blocks['info']}"
+        )
     print(head)
     for finding in findings:
         print("  " + finding.line())

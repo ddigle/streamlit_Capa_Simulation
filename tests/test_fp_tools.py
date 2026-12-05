@@ -501,6 +501,18 @@ def test_compare_cli_exit_codes_and_json_report(
     assert "✗ a: text 다름" in capsys.readouterr().out
     assert fp_compare.main([str(left), str(tmp_path / "없음.json")]) == 2
 
+    # --show-values 는 값 설명 줄도 실패 줄로 세운다 — 머리 줄이 짚힌 덩이 수를 따로 적어 깃발 없는
+    # 판(실패 1)과 맞댈 수 있다.
+    valued = [tmp_path / "lv.json", tmp_path / "rv.json"]
+    for path, value in zip(valued, ("1", "2"), strict=True):
+        block = fp_core.items_block([value, "x"], keep_values=True)
+        path.write_text(json.dumps(fp_core.manifest(header, {"a": block})), encoding="utf-8")
+    assert fp_compare.main([str(valued[0]), str(valued[1]), "--show-values"]) == 1
+    head = capsys.readouterr().out.splitlines()[0]
+    assert "실패 2 · 경고 0" in head and head.endswith("짚힌 덩이 실패 1 · 경고 0 · 정보 0")
+    assert fp_compare.main([str(valued[0]), str(valued[1])]) == 1
+    assert "짚힌 덩이" not in capsys.readouterr().out
+
     # 경고 줄(보이는 글을 한쪽이 못 지음)만 있는 두 판 — 보통은 0, 엄격(웨이브 관문)이면 1.
     frame = pd.DataFrame({"a": [1]})
     warned = tmp_path / "w.json"
