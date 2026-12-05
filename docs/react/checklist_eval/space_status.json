@@ -1,13 +1,13 @@
 {
- "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다. 3차 갈래(2026-12-02 r3/space): 필요 단축 보기 · 상태 알림 · 가정 설비 시나리오 장면 처분을 다시 적었다 — 근거 칸이 탐침 · 브라우저 · 지문이다. 4차 갈래(2026-12-02 r4/space-rest): 남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 거절 · 알림 글 처분을 다시 적었다 — 근거 칸이 서버 시험(지금 화면 AppTest 와 견줌) · vitest · 브라우저다. 9차 갈래(2026-12-04 r9/p-space): 「부분」 14 줄을 합성 장면(지금 화면 AppTest 와 같은 합성 저장소 · 두 앱 브라우저)으로 다시 처분했다 — 통과 10, 「부분」 넷은 샘플 fleet 없음(AE11 · R12) · 「호기 정보」 창 칸 고치기 없음(SP3) 까닭과 함께 그대로. 10차 갈래(2026-12-05 r10/space): 9차가 vitest · 서버 시험 근거뿐이던 줄(남의 저장 · 발행 뒤 표지 · EQ-05 · 새 호기 잠김 줄 · 「필요 단축」 찾기 누른 호기 · 겹침 줄)을 두 앱 브라우저 장면으로 다시 처분했다 — 낡은 가정 세션 빨리 감기 장면은 통과, 층 목록 표 도구 막대 CSV 서버 시험 줄을 더했다. 「부분」 넷(SP3 · AE11)은 그대로. 11차 갈래(2026-12-05 r11/sample): 호기 없는 화면(12-05 SAMPLE (나) — 스위치 없이 지금 「샘플 데이터」 끈 모습)을 지은 뒤 그 장면으로 세울 수 있는 줄(175 · 65 · 361 · 388 · 392)을 두 앱 장면 · 서버 시험으로 다시 처분했고 새 서버 시험 줄 넷을 더했다. 스위치 켬 몫(166 · 410)은 그대로.",
+ "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다. 3차 갈래(2026-12-02 r3/space): 필요 단축 보기 · 상태 알림 · 가정 설비 시나리오 장면 처분을 다시 적었다 — 근거 칸이 탐침 · 브라우저 · 지문이다. 4차 갈래(2026-12-02 r4/space-rest): 남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 거절 · 알림 글 처분을 다시 적었다 — 근거 칸이 서버 시험(지금 화면 AppTest 와 견줌) · vitest · 브라우저다. 9차 갈래(2026-12-04 r9/p-space): 「부분」 14 줄을 합성 장면(지금 화면 AppTest 와 같은 합성 저장소 · 두 앱 브라우저)으로 다시 처분했다 — 통과 10, 「부분」 넷은 샘플 fleet 없음(AE11 · R12) · 「호기 정보」 창 칸 고치기 없음(SP3) 까닭과 함께 그대로. 10차 갈래(2026-12-05 r10/space): 9차가 vitest · 서버 시험 근거뿐이던 줄(남의 저장 · 발행 뒤 표지 · EQ-05 · 새 호기 잠김 줄 · 「필요 단축」 찾기 누른 호기 · 겹침 줄)을 두 앱 브라우저 장면으로 다시 처분했다 — 낡은 가정 세션 빨리 감기 장면은 통과, 층 목록 표 도구 막대 CSV 서버 시험 줄을 더했다. 「부분」 넷(SP3 · AE11)은 그대로. 11차 갈래(2026-12-05 r11/sample): 호기 없는 화면(12-05 SAMPLE (나) — 스위치 없이 지금 「샘플 데이터」 끈 모습)을 지은 뒤 그 장면으로 세울 수 있는 줄(175 · 65 · 361 · 388 · 392)을 두 앱 장면 · 서버 시험으로 다시 처분했고 새 서버 시험 줄 넷을 더했다. 스위치 켬 몫(166 · 410)은 그대로.  12차 갈래(2026-12-05 r12/space): 막힌 칸 적용 거부 EQ-25 계기(261 — 부분 → 통과, 두 앱 장면 refused-s1)와 일정 없이 엶 Space 몫(74 — 두 앱 장면 · 서버 시험)을 장면 근거로 다시 적고, 새 서버 시험 여섯(창 칸 확인 붙듦 · 늦게 온 확인 · 가정 · 낡은 쌍 둘 · 일정 없이 엶)을 더했다.",
  "scope": "Space 현황 477항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 198,
-  "통과": 175,
+  "통과": 182,
   "코드": 58,
   "장치": 17,
   "장면": 23,
-  "부분": 2,
+  "부분": 1,
   "확인 안 함": 9,
   "해당 없음": 3
  },
@@ -680,12 +680,13 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "Space 몫 장면(12차 space 두 앱 브라우저 — 합성 변형 원본 src-unmerged(지금 시험 build_legacy_database + _add_unmergeable_trace 와 같은 값), w12-space/out/unmerged-s5.json · unmerged-s6.json) · 서버 시험(test_web_space_sheet_lock::test_an_unmergeable_legacy_trace_opens_space_without_schedules_like_the_page)",
    "id": "test_equipment_scenario_screens::test_an_unmergeable_legacy_trace_opens_the_screens_without_schedules_and_says_restore",
    "confidence": "상",
    "verdict": "다른 화면",
-   "note": "설비 시나리오 줄 · 시나리오 관리 몫",
-   "sentence": "옛 배포 리비전이 공식 일정과도 합쳐지지 않으면 설비 화면이 「준비하지 못했습니다」 로 멈추지 않고 공통만 읽어 **일정 없이** 연다(배지 「일정 없이 엶」·알림). 설비 시나리오 탭은 이어 쓰기 단추 대신 그 까닭과 백업 복원을 말하고, Space 도 열린다(편집 잠금)."
+   "note": "설비 시나리오 줄 · 시나리오 관리 몫 — Space 몫(「Space 도 열린다(편집 잠금)」)은 12차 space 가 두 앱 장면으로 봄: FAB · C1 1F 가 섬(「준비하지 못했습니다」 없음 · 콘솔 0 · 실패 응답 0), 층 「배치 편집」 · 「공식과 견주기」 잠김, 알림 기록 SB-19 · SB-20 · EQ-04 같음(고치기 전 새 서버는 합치기 예외로 Space 창구가 섰고 SB-20 이 없었음 — 12차 g03)",
+   "sentence": "옛 배포 리비전이 공식 일정과도 합쳐지지 않으면 설비 화면이 「준비하지 못했습니다」 로 멈추지 않고 공통만 읽어 **일정 없이** 연다(배지 「일정 없이 엶」·알림). 설비 시나리오 탭은 이어 쓰기 단추 대신 그 까닭과 백업 복원을 말하고, Space 도 열린다(편집 잠금).",
+   "by": "r12/space(12차 — Space 몫 장면)"
   },
   {
    "owner": "space_status",
@@ -2378,13 +2379,13 @@
   },
   {
    "owner": "space_status",
-   "evidence": "장면(11차 sp3 두 앱 브라우저 — 같은 합성 표본 fp/sample, w11-sp3/out/after-refused.json · 그림 scn-after-refused) · 서버 시험(test_web_space_sheet_edit::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
+   "evidence": "장면(12차 space 두 앱 브라우저 — 같은 합성 표본 fp/sample, w12-space/out/refused-s1.json · 그림 scn-refused-s1) · 서버 시험(test_web_space_sheet_edit::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell · test_an_apply_that_waited_on_a_check_alarms_the_blocked_cell_as_the_apply_press — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
    "id": "test_space_layout_editor_page::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "두 앱 C1 1F DEMO-WII-012 반입일정 → 2026-12-27(물류 앞) 확정 뒤 판정이 닿기 전에 「적용」(새 앱은 칸 확인 답을 1.5초 붙듦): 적용을 받지 않음 · FL-04 · FL-01 없음 · 상자 없음 · 그 칸 빨강 + 까닭 풍선 · 「적용」 잠김 · EQ-25 한 줄(같은 글)이 두 앱 같음. 다름은 그 한 줄의 계기 — 지금 앱 「「적용」 누름」(회차 합침으로 확인 트리거가 사라지고 적용 거부가 알림), 새 앱 「「호기 정보」 칸 확정」(확인 답 뒤에 적용을 보내 편집기 설계 차례 — 확인이 알리고 거부는 거름). 거부 답의 EQ-25 짧은 글 · 전문 · 원본 · sheetRefused 막힌 칸은 서버 시험이 지금 화면과 견줌. 브라우저에서 확인이 먼저 닿으면 「적용」 이 잠기는 것도 두 앱 같음(after-blocked) — 11차 반박 D4: 알림 기록 EQ-25 한 줄의 계기 글이 두 앱 다름(지금 「「적용」 누름」 ↔ 새 「「호기 정보」 칸 확정」 — 확인 답 뒤에 적용을 보내는 새 차례(955c25bad), 지금 앱은 같은 회차에 합쳐 확인 트리거가 사라짐)이라 부분. 계기를 지금처럼 맞추려면 이미 보낸 칸 확인을 서버가 적용 거부 뒤로 미뤄야 해 남은 차이로 둠",
+   "verdict": "통과",
+   "note": "두 앱 C1 1F DEMO-WII-012 반입일정 → 2026-12-27(물류 앞) 확정 뒤 판정이 닿기 전에 「적용」(새 앱은 칸 확인 답을 1.5초 붙듦): 적용을 받지 않음 · FL-04 · FL-01 없음 · 상자 없음 · 그 칸 빨강 + 까닭 풍선 · 「적용」 잠김 · 알림 기록 EQ-25 한 줄 — 같은 글 · 계기 「「적용」 누름」 이 두 앱 같음(12차 a08 · d30: 「적용」 이 기다린 칸 확인의 알림을 붙들고 적용 길에 그 확인(heldSeq · heldMount)을 실어, 막힌 칸 거부가 그 칸을 지금 화면 거부와 같은 EQ-25 로 냄 — 전 11차 반박 D4 의 「「호기 정보」 칸 확정」 다름 닫음). 거부 답의 EQ-25 짧은 글 · 전문 · 계기 · 원본 · sheetRefused 막힌 칸은 서버 시험이 지금 화면과 견줌. 브라우저에서 확인이 먼저 닿으면 「적용」 이 잠기는 것도 두 앱 같음(11차 after-blocked)",
    "sentence": "반입일정을 물류일정보다 앞으로 넣으면 적용 전체를 받지 않는다 — 편집기 아래 오류 글 없이 알림창 · Alarm(`EQ-25`)으로 알리고, 같은 epoch 의 편집기가 막힌 칸을 빨갛게 짚는다(고친 칸은 브라우저에 남는다).",
-   "by": "r11/sp3(11차) · w11/fx11(11차 반박 D4 — 통과 → 부분)"
+   "by": "r11/sp3(11차) · w11/fx11(11차 반박 D4 — 통과 → 부분) · r12/space(12차 — 부분 → 통과)"
   },
   {
    "owner": "space_status",
@@ -4402,6 +4403,66 @@
    "note": "가정 쌍(r2 고정) EQ-02 옮김 + 창 칸(EQ-02 투자구분 개발) 적용 → 남이 r3 에 다른 배치: 지금 화면 한 단계 단추 없음 · 「배치 변경만 버리기」, 새 서버 layoutLocked 참 · loadLatest 없음 · 머리 조각 「호기 배치 1건 · 호기 정보 칸 1건」 같음(고치기 전: 「배치 변경 버리고 최신 r3 불러오기」 가 섬)",
    "sentence": "「호기 정보」 창 칸이 함께 남은 잠김 — 불러오기가 그 칸까지 버리므로 한 단계 단추가 없고 「배치 변경만 버리기」 만 선다(지금 화면 `not sheet_count` 조건). 상자 머리 조각은 두 벌 같다.",
    "by": "w11/fx11(11차 반박 D1)"
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험(12차 space — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
+   "id": "test_web_space_sheet_edit::test_an_apply_that_waited_on_a_check_alarms_the_blocked_cell_as_the_apply_press",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌)",
+   "sentence": "판정이 닿기 전에 누른 「적용」 — 화면이 확인 답을 기다리며 그 알림을 붙들고(`held`) 적용을 보내면, 막힌 칸 거부가 그 확인이 처음 알린 칸을 지금 화면 거부와 같은 `EQ-25`(계기 「「적용」 누름」)로 싣는다 (지금 화면은 한 회차에 합쳐 확인 트리거가 사라지고 적용 거부가 알림 — 두 앱 장면 w11-sp3 after-refused). 붙들지 않은 적용(확인 답이 먼저 섬)은 이미 알린 칸을 다시 알리지 않는다. 앞 확인이 알린 칸은 붙든 확인이 아니라 다시 싣지 않는다.",
+   "by": "r12/space(12차)"
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험(12차 space — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
+   "id": "test_web_space_sheet_edit::test_a_late_check_from_before_a_refused_apply_does_not_alarm_the_cell_again",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌)",
+   "sentence": "서버만 보아도 — 막힌 칸 적용 거부가 알린 칸은 그 거부 앞에 보냈으나 늦게 닿은 확인(같은 epoch · 마운트, 거부가 기억한 seq 뒤 · 칸을 비운 자리 `base` 앞)이 다시 알리지 않는다(지금 화면은 브라우저가 「적용」 때의 seq 까지 확인 기다림을 걷음). 칸을 비운 뒤(거부 뒤 base) 다시 친 같은 막힌 값은 다시 알린다.",
+   "by": "r12/space(12차)"
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험(12차 space — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
+   "id": "test_web_space_sheet_lock::test_an_assumption_window_has_the_page_cells_and_locks",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌)",
+   "sentence": "가정 시나리오(「셋업 실무」 r2) 세션 — 창 칸 꼴 · 잠금 갈래(`locks`) · 줄마다 잠금이 지금 화면과 같다(전 — 새 공식 세션 시험뿐).",
+   "by": "r12/space(12차)"
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험(12차 space — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
+   "id": "test_web_space_sheet_lock::test_a_stale_pair_window_locks_the_schedule_cells_like_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌)",
+   "sentence": "낡은 쌍(그 시나리오에 남의 일정 저장 — 배치는 같아 편집은 선다) — 줄마다 `stale` 잠금과 그 까닭(최신 r3 불러오기 안내)이 지금 화면과 같다.",
+   "by": "r12/space(12차)"
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험(12차 space — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
+   "id": "test_web_space_sheet_lock::test_a_stale_pair_with_another_layout_opens_no_window_like_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌)",
+   "sentence": "낡은 쌍(그 시나리오에 남의 다른 배치 저장) — 지금 화면은 배치 편집 토글이 잠겨(다른 key 의 꺼진 토글) 편집기 · 창이 서지 않는다. 새 서버 편집기 창구도 편집기 없이 같은 까닭을 준다.",
+   "by": "r12/space(12차)"
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험(12차 space — 지금 화면 AppTest 벌 · 새 서버 벌을 같은 합성 저장소로 세워 견줌)",
+   "id": "test_web_space_sheet_lock::test_an_unmergeable_legacy_trace_opens_space_without_schedules_like_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌)",
+   "sentence": "일정 없이 엶 — 지금 화면은 「준비하지 못했습니다」 로 멈추지 않고 공통만 읽어 층을 연다(배치 편집 · 공식과 견주기 잠금, 창 없음) · 상태 알림 `SB-20`(사이드바 설비 시나리오 줄). 새 서버도 멈추지 않고 화면 묶음 · 층 보기 · 편집기 창구가 같은 잠금 글 · 같은 `SB-20` 을 준다(전 — 합치기 예외로 창구가 섰다).",
+   "by": "r12/space(12차)"
   }
  ]
 }

@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 485(확신 상 40 · 중 235 · 하 210) · 화면에서 찾을 것이 있는 항목 343 · 손으로 볼 항목 87 · 찾을 것 1196(화면 글 · 요소 894)
+- 항목 491(확신 상 40 · 중 241 · 하 210) · 화면에서 찾을 것이 있는 항목 348 · 손으로 볼 항목 88 · 찾을 것 1208(화면 글 · 요소 906)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1225,16 +1225,38 @@
   - 손으로 봄(위 문장으로)
 - [ ] 칸이 0개가 된 자리(`base`)보다 뒤의 판정만 「이미 알린 칸」 이다 — 비운 뒤 같은 막힌 값을 다시 치면 다시 알리고, 잇달아 친 확인(같은 base)은 두 번 알리지 않는다. — `tests/test_web_space_sheet_edit.py::test_a_check_after_the_window_emptied_alarms_the_same_blocked_cell_again` · 확신 중
   - 손으로 봄(위 문장으로)
+- [ ] 서버만 보아도 — 막힌 칸 적용 거부가 알린 칸은 그 거부 앞에 보냈으나 늦게 닿은 확인(같은 epoch · 마운트, 거부가 기억한 seq 뒤 · 칸을 비운 자리 `base` 앞)이 다시 알리지 않는다(지금 화면은 브라우저가 「적용」 때의 seq 까지 확인 기다림을 걷음). 칸을 비운 뒤(거부 뒤 base) 다시 친 같은 막힌 값은 다시 알린다. — `tests/test_web_space_sheet_edit.py::test_a_late_check_from_before_a_refused_apply_does_not_alarm_the_cell_again` · 확신 중
+  - 같음 「「적용」 누름」 차례 — cause · alerts
+  - 같음 「「호기 정보」 칸 확정」 차례 — cause · alerts
 - [ ] 같은 마운트에서 이미 받은 seq(다시 보냄)와 앞 seq(늦게 온 옛 요청)는 다시 판정 · 알리지 않고 쥔 판정을 돌려준다. 다시 선 편집기(새 마운트)는 seq 가 작아도 받고 앞 마운트 판정을 「이미 알린 칸」 으로 쓰지 않는다. 옛 epoch 요청은 버린다(판정 None). — `tests/test_web_space_sheet_edit.py::test_a_resent_or_older_check_from_the_same_mount_is_dropped_by_seq` · 확신 중
   - 같음 「m1」 — mount · verdict
   - 같음 「m2」 — mount · verdict
 - [ ] 모듈 한 줄의 같이 바뀌는 칸(투자구분)을 고치면 숨은 모듈(레이아웃표시 N)까지 따라간다 — 「묶음 형제 2줄도 함께」, 상자 머리는 따라간 칸까지 센다. 저장본에도 셋 모두 쓰이고 숨은 모듈은 N 그대로다. — `tests/test_web_space_sheet_edit.py::test_a_window_cell_on_a_module_follows_its_siblings_on_apply` · 확신 중
   - 보임 「「호기 정보」 칸 1개를 편집본에 적용했습니다. 묶음 형제 2줄도 함께 바뀝니다.」 — message
   - 같음 「N」
+- [ ] 판정이 닿기 전에 누른 「적용」 — 화면이 확인 답을 기다리며 그 알림을 붙들고(`held`) 적용을 보내면, 막힌 칸 거부가 그 확인이 처음 알린 칸을 지금 화면 거부와 같은 `EQ-25`(계기 「「적용」 누름」)로 싣는다 (지금 화면은 한 회차에 합쳐 확인 트리거가 사라지고 적용 거부가 알림 — 두 앱 장면 w11-sp3 after-refused). 붙들지 않은 적용(확인 답이 먼저 섬)은 이미 알린 칸을 다시 알리지 않는다. 앞 확인이 알린 칸은 붙든 확인이 아니라 다시 싣지 않는다. — `tests/test_web_space_sheet_edit.py::test_an_apply_that_waited_on_a_check_alarms_the_blocked_cell_as_the_apply_press` · 확신 중
+  - 같음 「「적용」 누름」 — cause
+  - 같음 「「호기 정보」 칸 확정」 차례 — cause · alerts
 - [ ] 칸 「확인만」 마다 판정이 돌아(편집본은 그대로) 답 · 다음 편집기 data `sheetVerdict`(같은 seq)로 막힌 칸을 짚고, **새로** 막힌 칸만 `EQ-25` 로 낸다. 같은 칸 · 같은 글이 다시 막히면 다시 알리지 않고, 물류를 함께 미뤄 마지막 상태가 맞으면 풀린다. — `tests/test_web_space_sheet_edit.py::test_each_window_check_is_judged_and_new_blocks_alarm` · 확신 중
   - 같음 「EQ-25」 — code · alerts
   - 같음 「「호기 정보」 칸 확정」 — cause · alerts
   - 앞이 같음 「EQ-01 반입일정 2026-08-01 — 」 — short · alerts
+
+### tests/test_web_space_sheet_lock.py
+
+- [ ] 낡은 쌍(그 시나리오에 남의 일정 저장 — 배치는 같아 편집은 선다) — 줄마다 `stale` 잠금과 그 까닭(최신 r3 불러오기 안내)이 지금 화면과 같다. — `tests/test_web_space_sheet_lock.py::test_a_stale_pair_window_locks_the_schedule_cells_like_the_page` · 확신 중
+  - 보임 「최신 r3을 불러오세요」 — stale · reasons
+- [ ] 낡은 쌍(그 시나리오에 남의 다른 배치 저장) — 지금 화면은 배치 편집 토글이 잠겨(다른 key 의 꺼진 토글) 편집기 · 창이 서지 않는다. 새 서버 편집기 창구도 편집기 없이 같은 까닭을 준다. — `tests/test_web_space_sheet_lock.py::test_a_stale_pair_with_another_layout_opens_no_window_like_the_page` · 확신 중
+  - 다름 「space_layout_edit_mode」 — toggle
+  - 다름 「edit」 — mode
+  - 보임 「r3에 다른 배치가 저장됐습니다」 — meta
+- [ ] 가정 시나리오(「셋업 실무」 r2) 세션 — 창 칸 꼴 · 잠금 갈래(`locks`) · 줄마다 잠금이 지금 화면과 같다(전 — 새 공식 세션 시험뿐). — `tests/test_web_space_sheet_lock.py::test_an_assumption_window_has_the_page_cells_and_locks` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 일정 없이 엶 — 지금 화면은 「준비하지 못했습니다」 로 멈추지 않고 공통만 읽어 층을 연다(배치 편집 · 공식과 견주기 잠금, 창 없음) · 상태 알림 `SB-20`(사이드바 설비 시나리오 줄). 새 서버도 멈추지 않고 화면 묶음 · 층 보기 · 편집기 창구가 같은 잠금 글 · 같은 `SB-20` 을 준다(전 — 합치기 예외로 창구가 섰다). — `tests/test_web_space_sheet_lock.py::test_an_unmergeable_legacy_trace_opens_space_without_schedules_like_the_page` · 확신 중
+  - 안 보임 「준비하지 못했습니다」 — value
+  - 보임 「일정 없이 연 상태라 배치 편집을 잠갔습니다」 — help · toggle
+  - 다름 「edit」 — mode
+  - 같음 「space_layout_viewer_C1_1F」 — key · editor
 
 ### tests/test_web_space_status.py
 
