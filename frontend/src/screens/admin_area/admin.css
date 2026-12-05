@@ -94,6 +94,7 @@
 .adm-input,
 .adm-select,
 .adm-textarea {
+  box-sizing: border-box;
   min-height: 38px;
   padding: 6px 10px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
@@ -111,6 +112,16 @@
 .adm-textarea {
   width: 100%;
   resize: vertical;
+}
+/* 한 줄 입력 · 고르기 칸 높이 — 지금 st.text_input · st.selectbox · st.time_input 상자 35px(2.5rem — 잰 「변경 메모」 · 범위 고르기). */
+.adm-input,
+.adm-select:not(.adm-select-multi) {
+  height: 35px;
+  min-height: 0;
+}
+/* 고르기 칸 글 자리 — 지금 st.selectbox 글은 상자 왼쪽 7px(브라우저 고르기 칸 안쪽 4px 를 뺀 몫). */
+.adm-select:not(.adm-select-multi) {
+  padding-left: 3px;
 }
 .adm-select {
   min-width: 0;
@@ -154,12 +165,13 @@
   gap: 8px;
   container-type: inline-size;
 }
+/* 제목 칸 — 지금 render_profile_heading 줄(st.container(horizontal) gap small 1rem — 제목 · 버전 줄 사이 14px). */
 .adm-heading-box {
   display: flex;
   flex: 1 1 0%;
   flex-wrap: nowrap;
   align-items: baseline;
-  gap: 10px;
+  gap: 1rem;
   min-width: min(240px, 100%);
 }
 .adm-heading {
@@ -167,6 +179,13 @@
   font-size: var(--st-heading-font-sizes-3);
   font-weight: var(--st-heading-font-weights-3);
   white-space: nowrap;
+}
+/* 제목 풍선 ⓘ — 지금 st.markdown(help=) 제목: 글 뒤 0.6rem 에 ⓘ, 칸 오른쪽 0.5rem(잰 값 「직접 편집」 칸 91.4 · ⓘ x 387.9 · 버전 줄 422.9). */
+.adm-heading > .adm-help {
+  margin-left: 0.6rem;
+}
+.adm-heading:has(> .adm-help) {
+  padding-right: 0.5rem;
 }
 .adm-version {
   flex-shrink: 1;
@@ -184,20 +203,79 @@
   gap: 8px;
   margin-left: auto;
 }
+/* 머리 줄 단추 묶음 — 지금 st.container(horizontal, horizontal_alignment="right", gap="small") 1rem 틈(Proc Rename 「보유 공정 · CSV · Excel」 —
+   팝오버 몸이 단추 왼쪽 끝에 서므로 몸 자리도 이 틈을 따른다). */
+.adm-heading-tools-end {
+  gap: 1rem;
+}
+/* 표시순서 제목 줄 — 지금 st.container(horizontal, gap="small") 에 제목 칸 · 범위 고르기 둘(폭 240 — SCOPE_PICKER_WIDTH)이 왼쪽부터
+   1rem 틈으로 서고, 제목 칸은 줄 폭에서 고르기 둘 몫(SCOPE_PICKERS_ROOM 512 — 240 × 2 + 16 × 2)을 뺀 만큼까지만 넓어진다(HEADING_ROW_CSS).
+   줄 폭이 그 몫 + 제목 칸 바닥(HEADING_MIN_WIDTH 200)보다 좁으면 제목 칸이 줄을 다 쓰고 고르기가 다음 줄로 내려앉는다. */
+.adm-heading-row-scope {
+  gap: 1rem;
+}
+.adm-heading-row-scope > .adm-heading-box {
+  flex: 0 1 auto;
+  max-width: calc(100% - 512px);
+}
+@container (max-width: 712px) {
+  .adm-heading-row-scope > .adm-heading-box {
+    max-width: 100%;
+  }
+}
+.adm-heading-row-scope > .adm-heading-tools {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 1rem;
+  min-width: 0;
+  margin-left: 0;
+}
+.adm-heading-row-scope .adm-select {
+  width: 240px;
+}
 .adm-save-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
 }
+/* Proc Rename · 표시순서 저장 줄 — 지금 st.container(horizontal, gap="small") 1rem 틈. 비운 몫보다 좁은 창(390 표시순서)에서는 지금처럼
+   단추 · 메모가 제 줄로 접혀 폭이 줄어든다(넘친 글은 칸 안에서 잘림 — 지금 단추 칸 14px). */
+.adm-save-row[data-room] {
+  gap: 1rem;
+}
+.adm-save-row[data-room] > * {
+  min-width: 0;
+}
+.adm-save-row[data-room] > .adm-help-wrap {
+  overflow: hidden;
+}
 .adm-note {
   flex: 1 1 240px;
   min-width: 0;
 }
-.adm-save-tools {
+/* 저장 줄 오른쪽 끝 비움 — 표 도구 막대 자리(지금 toolbar_room_css — TABLE_TOOLBAR_ROOM 120px), 표시순서는 그 앞 CSV · Excel 칸까지
+   (지금 ACTION_ROW_CSS — 20rem + 120px). 단추 · 메모는 그 앞까지만 늘어난다. */
+.adm-save-row[data-room='toolbar'] {
+  padding-right: 120px;
+}
+.adm-save-row[data-room='tools'] {
+  padding-right: calc(20rem + 120px);
+}
+/* 표시순서 편집 상자 — CSV · Excel 칸은 폼 상자 위 1rem · 오른쪽 1rem + 120px(지금 ACTION_ROW_CSS 의 absolute 칸). */
+.adm-edit-box {
+  position: relative;
+  min-width: 0;
+}
+.adm-edit-tools {
+  position: absolute;
+  top: 1rem;
+  right: calc(1rem + 120px);
+  z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 1rem;
 }
 .adm-row {
   display: flex;
@@ -415,23 +493,37 @@
   display: inline-flex;
 }
 /* 몸은 단추 왼쪽 끝에 맞춰 서고(지금 st.popover), 창 오른쪽을 넘으면 parts.tsx placePopoverBody 가 왼쪽으로 민다. */
+/* 몸 꼴은 지금 st.popover 몸(stPopoverBody) 잰 값 — 폭은 최소 팝업 폭 20rem(280px — 보유 공정 표 · 등급 라디오는 그 안에 들어 늘지 않는다),
+   안 여백 calc(1.5rem − 1px) = 20px, 둥글기 12px, 바탕 = 페이지 바탕, 밝게는 테가 바탕색이고 그림자 0 4px 16px 16% 검정 · 어둡게는 테가
+   테두리 색이고 그림자 없음. 단추 아래 틈 0.25rem(잰 3.3px). 좁은 창은 창 폭 − 2rem 까지. */
 .adm-popover-body {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 0.25rem);
   left: 0;
   z-index: 30;
-  width: min(420px, 90vw);
-  padding: 12px;
-  border: var(--capa-bar-outline-width) solid var(--st-border-color);
-  border-radius: var(--st-base-radius);
-  background: var(--st-secondary-background-color);
-  box-shadow: 0 6px 24px var(--capa-nav-shadow);
+  box-sizing: border-box;
+  width: 280px;
+  max-width: calc(100vw - 2rem);
+  padding: calc(1.5rem - var(--capa-bar-outline-width));
+  border: var(--capa-bar-outline-width) solid var(--st-background-color);
+  border-radius: 12px;
+  background: var(--st-background-color);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+}
+:root[data-theme='dark'] .adm-popover-body:not([data-wide]) {
+  border-color: var(--st-border-color);
+  box-shadow: none;
 }
 /* 모듈 상태 팝오버 몸 — 12칸 표의 까닭 칸이 넓게 서게 넓히되 펼친 사이드바를 덮지 않게 창 폭에서 뺀다(지금
    module_status.CONTENT_WIDTH = min(64rem, calc(100vw - 27rem)) · rem 14px). 좁은 창에서는 보통 팝오버 폭으로 물러선다. */
 .adm-popover-body[data-wide] {
   width: max(min(896px, calc(100vw - 378px)), min(420px, calc(100vw - 32px)));
   max-width: calc(100vw - 28px);
+  padding: 12px;
+  border-color: var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+  box-shadow: 0 6px 24px var(--capa-nav-shadow);
 }
 .adm-module-status {
   display: grid;
@@ -571,6 +663,15 @@
   padding: 15px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
+}
+/* Proc Rename · 표시순서 폼 상자 — 지금 st.form(border=True) 잰 값: 테 1px · 안 여백 calc(1rem − 1px) = 13px(표가 상자 안쪽 14px —
+   1440 창 표 폭 1077 · 390 창 327), 칸 사이 1rem(저장 줄 → 표 14px — 빈 결과 칸은 틈을 먹지 않는다). */
+.adm-edit-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: calc(1rem - var(--capa-bar-outline-width));
+  border-color: var(--st-border-color);
+  min-width: 0;
 }
 
 @media (max-width: 767.98px) {

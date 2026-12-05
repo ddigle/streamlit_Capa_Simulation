@@ -1,0 +1,81 @@
+// Purpose: 시험 — Admin Proc Rename · 표시순서 틀이 지금 앱 잰 값 그대로다(폼 상자 13px · 저장 줄 막대 자리 120 / 20rem + 120 · CSV · Excel 칸 차례와 자리 · 범위 고르기 240 · 칸 높이 35 · 팝오버 몸 280 — 12차 a25 · a26 · c03 · c04 · b77 · b85).
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { Blocks } from '../../api/types.ts'
+import { DisplayOrderTab, ProcessRenameTab } from './tabs.tsx'
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const CSS = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/admin.css`, 'utf8')
+
+function rule(selector: string): Record<string, string> {
+  const text = CSS.replace(/\/\*[\s\S]*?\*\//g, '')
+  const out: Record<string, string> = {}
+  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!(match[1] ?? '').split(',').map((part) => part.trim()).includes(selector)) continue
+    for (const line of (match[2] ?? '').split(';')) {
+      const at = line.indexOf(':')
+      if (at >= 0) out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+    }
+  }
+  return out
+}
+
+const PASTE = { title: 'Excel 붙여넣기', text_label: '붙여넣기', apply: '적용', opening: '열림', confirm: '확인' }
+const BLOCKS: Blocks = {
+  'admin_area/process_rename.heading': { title: '직접 편집', caption: '공용 버전 v1', version: 1, mark: null, available: null, csv: 'P.csv', save: '공용 공정 표시명 저장', placeholder: '메모', paste: PASTE },
+  'admin_area/process_rename.table': { columns: [{ name: '공정', label: '공정' }, { name: '표시명', label: '표시명' }], rows: [['DEMO-A', 'DEMO 가']] },
+  'admin_area/display_order.heading': { title: '직접 편집', caption: '공용 버전 v1', help: '범위 풍선', version: 1, csv: 'D.csv', save: '공용 표시순서 저장', placeholder: '메모', paste: PASTE },
+  'admin_area/display_order.rules': {
+    columns: ['페이지 구분', '탭 구분', '정렬우선순위', '분류컬럼', '정렬방식', '분류값', '값표시순서', '활성여부'].map((name) => ({ name, label: name })),
+    rows: [['DEMO 화면', 'DEMO 탭', 1, '공정', '사용자지정', 'DEMO-A', 1, 'Y']],
+    scopes: [{ page: 'DEMO 화면', tabs: ['DEMO 탭'] }],
+    choices: { 정렬방식: ['사용자지정', '오름차순', '내림차순'], 활성여부: ['Y', 'N'] },
+    numbers: ['정렬우선순위', '값표시순서'],
+  },
+}
+
+function mount(node: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
+}
+
+afterEach(cleanup)
+
+describe('Admin Proc Rename · 표시순서 틀 — 지금 st.form · ACTION_ROW_CSS', () => {
+  it('Proc Rename — 폼 상자 안 저장 줄(막대 자리 120) · 편집 표', () => {
+    const view = mount(<ProcessRenameTab blocks={BLOCKS} />)
+    const form = view.container.querySelector('.adm-edit-form[data-key="admin_area_process_rename_edit_form"]') as HTMLElement
+    expect(form).not.toBeNull()
+    expect(form.querySelector('form.adm-save-row')?.getAttribute('data-room')).toBe('toolbar')
+    expect(form.querySelector('[data-testid="cg-local"], .adm-editor')).not.toBeNull()
+  })
+
+  it('표시순서 — CSV · Excel 칸은 폼 상자 앞(문서 차례 범위 → CSV → Excel → 저장), 저장 줄은 그 칸 · 막대 자리만큼 비움, 범위 고르기는 제목 곁', () => {
+    const view = mount(<DisplayOrderTab blocks={BLOCKS} />)
+    const box = view.container.querySelector('.adm-edit-box') as HTMLElement
+    const tools = box.firstElementChild as HTMLElement
+    expect(tools.getAttribute('data-key')).toBe('display_order_edit_tools')
+    expect([...tools.querySelectorAll('a, button')].map((node) => node.querySelector('span:last-child')?.textContent)).toEqual(['CSV 다운로드', 'Excel 붙여넣기'])
+    expect(tools.nextElementSibling?.classList.contains('adm-edit-form')).toBe(true)
+    expect(box.querySelector('form.adm-save-row')?.getAttribute('data-room')).toBe('tools')
+    expect(box.querySelector('form.adm-save-row .adm-save-tools')).toBeNull()
+    expect(view.container.querySelector('.adm-heading-row-scope .adm-heading-tools')?.querySelectorAll('select')).toHaveLength(2)
+  })
+
+  it('꼴 값 — 폼 상자 13px · 1rem, 막대 자리 120 / 20rem + 120, CSV · Excel 칸 위 1rem · 오른쪽 1rem + 120, 고르기 240, 칸 35, 팝오버 몸 280 · 20px', () => {
+    expect(rule('.adm-edit-form').padding).toBe('calc(1rem - var(--capa-bar-outline-width))')
+    expect(rule('.adm-edit-form').gap).toBe('1rem')
+    expect(rule(".adm-save-row[data-room='toolbar']")['padding-right']).toBe('120px')
+    expect(rule(".adm-save-row[data-room='tools']")['padding-right']).toBe('calc(20rem + 120px)')
+    expect(rule('.adm-edit-tools').top).toBe('1rem')
+    expect(rule('.adm-edit-tools').right).toBe('calc(1rem + 120px)')
+    expect(rule('.adm-heading-row-scope .adm-select').width).toBe('240px')
+    expect(CSS).toContain('max-width: calc(100% - 512px);')
+    expect(rule('.adm-select:not(.adm-select-multi)').height).toBe('35px')
+    expect(rule('.adm-popover-body').width).toBe('280px')
+    expect(rule('.adm-popover-body').padding).toBe('calc(1.5rem - var(--capa-bar-outline-width))')
+    expect(rule('.adm-popover-body[data-wide]').padding).toBe('12px')
+  })
+})

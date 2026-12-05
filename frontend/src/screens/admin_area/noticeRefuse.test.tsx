@@ -28,7 +28,7 @@ function reply(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' } })
 }
 
-const fetchMock = vi.fn(async () =>
+const fetchMock = vi.fn<() => Promise<Response>>(async () =>
   reply({
     data: {
       saved: false,

@@ -207,21 +207,34 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
           <InlineMarkdown text={status.text} />
         </Notice>
       ) : null}
-      <SaveRow label={heading.save} busy={saver.busy} note={note} setNote={setNote} placeholder={heading.placeholder} onSave={save} name="admin_area_process_rename_save_row" />
-      {status && status.kind !== 'error' ? (
-        <Notice kind="info" icon="info">
-          {status.text}
-        </Notice>
-      ) : null}
-      <RowEditor
-        name="admin_area_process_rename_editor"
-        label="공정 표시명"
-        columns={columns}
-        rows={editor.rows}
-        onChange={editor.set}
-        dynamic
-        height={420}
-      />
+      {/* 지금 st.form 상자 — 저장 줄 · 결과 칸 · 편집 표를 한 테두리 안에(테 1px · 안 여백 13px · 틈 14px). 저장 줄 오른쪽 끝은 표 도구
+          막대 자리(toolbar_room_css — 120px)로 비워 막대가 표 앞 띄움 없이 그 빈 자리 위에 선다. */}
+      <div className="adm-form adm-edit-form" data-key="admin_area_process_rename_edit_form">
+        <SaveRow
+          label={heading.save}
+          busy={saver.busy}
+          note={note}
+          setNote={setNote}
+          placeholder={heading.placeholder}
+          onSave={save}
+          name="admin_area_process_rename_save_row"
+          room="toolbar"
+        />
+        {status && status.kind !== 'error' ? (
+          <Notice kind="info" icon="info">
+            {status.text}
+          </Notice>
+        ) : null}
+        <RowEditor
+          name="admin_area_process_rename_editor"
+          label="공정 표시명"
+          columns={columns}
+          rows={editor.rows}
+          onChange={editor.set}
+          dynamic
+          height={420}
+        />
+      </div>
       {pasting ? (
         <PasteDialog
           paste={heading.paste}
@@ -245,11 +258,14 @@ function SaveRow(props: {
   onSave: () => void
   name: string
   help?: string
-  tools?: React.ReactNode
+  /** 오른쪽 끝을 비우는 몫 — 'toolbar' 표 도구 막대 자리(지금 toolbar_room_css 120px), 'tools' 그 앞 CSV · Excel 칸까지(지금 표시순서
+   *  ACTION_ROW_CSS — 20rem + 120px). */
+  room?: 'toolbar' | 'tools'
 }) {
   return (
     <form
       className="adm-save-row"
+      data-room={props.room}
       data-key={props.name}
       onSubmit={(event) => {
         event.preventDefault()
@@ -264,7 +280,6 @@ function SaveRow(props: {
         value={props.note}
         onChange={(event) => props.setNote(event.target.value)}
       />
-      {props.tools ? <div className="adm-save-tools">{props.tools}</div> : null}
     </form>
   )
 }
@@ -323,7 +338,7 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
   }
   return (
     <div className="adm-tab-body" data-key="admin_area_display_order">
-      <div className="adm-heading-row" data-key="display_order_heading_row">
+      <div className="adm-heading-row adm-heading-row-scope" data-key="display_order_heading_row">
         <div className="adm-heading-box">
           <h4 className="adm-heading">
             {heading.title}
@@ -354,40 +369,46 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
           <InlineMarkdown text={status.text} />
         </Notice>
       ) : null}
-      <SaveRow
-        label={heading.save}
-        busy={saver.busy}
-        note={note}
-        setNote={setNote}
-        placeholder={heading.placeholder}
-        onSave={save}
-        name="display_order_save_row"
-        tools={
-          <>
-            <LinkButton href={csv} label="CSV 다운로드" icon="download" name="display_order_download" />
-            <Button label="Excel 붙여넣기" icon="content_paste" name="display_order_open_paste" onClick={() => setPasting(true)} />
-          </>
-        }
-      />
-      {status && status.kind === 'info' && status.text ? (
-        <Notice kind="info" icon="info">
-          {status.text}
-        </Notice>
-      ) : null}
-      {(status?.warnings ?? []).map((text) => (
-        <Notice key={text} kind="warning" icon="help">
-          {text}
-        </Notice>
-      ))}
-      <RowEditor
-        name={`display_order_editor::${scope.page}::${tab}`}
-        label="표시순서"
-        columns={columns}
-        rows={editor.rows}
-        onChange={editor.set}
-        dynamic
-        height={460}
-      />
+      {/* 지금 편집 상자(EDIT_BOX_KEY) — CSV · Excel 칸(폼 바로 앞 · 문서 차례가 앞이라 Tab 은 범위 → CSV → Excel → 저장 → 메모 → 표)을
+          ACTION_ROW_CSS 처럼 저장 줄 높이(폼 위 1rem)의 막대 자리(오른쪽 1rem + 120px) 앞에 얹고, st.form 상자 안 저장 줄은 그 폭과 막대
+          자리만큼(20rem + 120px) 오른쪽을 비운다 — 표 도구 막대는 표 앞 띄움 없이 저장 줄 끝 빈 자리 위에 선다. */}
+      <div className="adm-edit-box" data-key="display_order_edit_box">
+        <div className="adm-edit-tools" data-key="display_order_edit_tools">
+          <LinkButton href={csv} label="CSV 다운로드" icon="download" name="display_order_download" />
+          <Button label="Excel 붙여넣기" icon="content_paste" name="display_order_open_paste" onClick={() => setPasting(true)} />
+        </div>
+        <div className="adm-form adm-edit-form" data-key="display_order_edit_form">
+          <SaveRow
+            label={heading.save}
+            busy={saver.busy}
+            note={note}
+            setNote={setNote}
+            placeholder={heading.placeholder}
+            onSave={save}
+            name="display_order_save_row"
+            room="tools"
+          />
+          {status && status.kind === 'info' && status.text ? (
+            <Notice kind="info" icon="info">
+              {status.text}
+            </Notice>
+          ) : null}
+          {(status?.warnings ?? []).map((text) => (
+            <Notice key={text} kind="warning" icon="help">
+              {text}
+            </Notice>
+          ))}
+          <RowEditor
+            name={`display_order_editor::${scope.page}::${tab}`}
+            label="표시순서"
+            columns={columns}
+            rows={editor.rows}
+            onChange={editor.set}
+            dynamic
+            height={460}
+          />
+        </div>
+      </div>
       {pasting ? (
         <PasteDialog paste={heading.paste} template={csv} templateName={heading.csv} path="/admin/display-order/paste" name="display_order" onClose={() => setPasting(false)} />
       ) : null}
