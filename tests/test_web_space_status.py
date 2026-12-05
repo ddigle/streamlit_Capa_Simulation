@@ -214,6 +214,28 @@ def test_screen_view_matches_the_page_fab_round(
     ]
 
 
+def test_floor_list_rows_carry_the_floor_they_open(edge_fleet: Path) -> None:
+    """층 목록 두 표(화면 재료 · 지문 덩이)의 줄마다 누르면 열 층 낱말(`floors`)이 그 줄의 동 · 층
+    이다 — 줄 수 · 차례가 같다. 지문은 이 열쇠 목록을 견주지 않아(표 칸만) 서버 시험이 지킨다(11차
+    반박 F5 — 화면 `FloorTable` 이 `floors[i]` 로 층을 연다)."""
+    view = _get(_api(edge_fleet), "/views/space-status")
+    tables = [
+        view["screen"]["floorList"]["active"],
+        view["screen"]["floorList"]["inactive"],
+        view["blocks"]["space_status/floors.active"],
+        view["blocks"]["space_status/floors.inactive"],
+    ]
+    for payload in tables:
+        names = [column["name"] for column in payload["columns"]]
+        building, floor = names.index("동"), names.index("층")
+        assert payload["rows"], payload
+        assert payload["floors"] == [
+            floor_param((str(row[building]), str(row[floor]))) for row in payload["rows"]
+        ]
+    assert floor_param(EDGE_INACTIVE_FLOOR) in tables[1]["floors"]
+    assert floor_param(EDGE_INACTIVE_FLOOR) not in tables[0]["floors"]
+
+
 def test_search_targets_open_the_floor_the_page_opens(
     edge_fleet: Path, captured: list[dict[str, Any]]
 ) -> None:
