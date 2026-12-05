@@ -3,12 +3,12 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 146,
+  "통과": 148,
   "장치": 91,
   "손으로": 42,
   "장면": 90,
-  "부분": 4,
   "코드": 7,
+  "부분": 2,
   "해당 없음": 2
  },
  "rows": [
@@ -914,11 +914,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저(worklog react-trial/w12-avail-undo/out/after-a.json d26 — tools/undo12.py, 두 앱 장면)",
    "id": "test_equipment_bulk_delete_page::test_one_step_undo_takes_table_steps_first_and_the_bulk_delete_under_them",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 3/6 섬 · 없음: 삭제 뒤, 되돌림: 메모1 고침 · 9차 p-aes: 표 조작 → 일괄 삭제 → 표 조작 → 되돌리기 차례 두 앱 장면은 이 판에서 세우지 못함(서버 · vitest 근거 그대로) · 10차 aes: 지금 앱 비가동 일정 표가 st.data_editor(glide 캔버스)라 줄 고르기 · 일괄 삭제 손짓을 이 판에서 짓지 못해 장면 없음(새 앱 비가동 표는 grid-local DowntimeTable 몫 — 서버 · vitest 근거 그대로) · 11차 b13: 새 앱 비가동 표가 로컬 편집 표가 되어 두 앱 칸 폭이 같다(w11-b13 final 장면). 같은 칸 자리 손짓으로 비가동 표 고침 적용 → 일괄 삭제 → 고침 적용 → 「한 단계 되돌리기」 두 번을 해 봤으나(w11-b13/out/undo1.json) 지금 앱 쪽은 「선택 ▾」 단추를 찾지 못해 멈춰 견주지 못했고, 새 앱 쪽은 첫 되돌리기가 지운 줄을 되살리고 둘째는 바뀜 없음(이 문장의 표 단계는 설비 마스터 표 조작이라 같은 차례가 아님) — 판정 그대로",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "12차 avail-undo: 통과 — 두 앱 같은 차례 장면(지금 시험 차례 그대로 — DEMO-FTS-001 을 불러와 호기 상세 메모1 「삭제 전」 → 비가동 일정 「표 보기」 설비명 거름 · 「모두 선택」 · 「선택 ▾」 · 「선택 행 삭제」 · 「삭제 확정」 → 메모1 「삭제 뒤」 → 「저장 전 변경」 「한 단계 되돌리기」 세 번). 두 앱 모두 삭제 뒤 「표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다」, 되돌리기 ① 「되돌림: 메모1 고침」(메모1 삭제 뒤 → 삭제 전, 비가동 일정 1행 바뀜 그대로) ② 「방금 지운 행을 편집본에 되살렸습니다.」(비가동 줄 되살림 · 메모1 삭제 전 남음) ③ 「되돌릴 고침이 없습니다」(메모1 삭제 전). 고친 것: 되살림 알림 꼴(새 앱 FL-01 성공 → 지금처럼 FL-02 안내, a90770684), 되살린 뒤 「표 보기」 거름이 적용 보기가 됨(지금 「표 보기 · 필터」 1줄 ↔ 새 37줄 → 같음, cca9ae1f1). 지금 앱 쪽 「선택 ▾」 를 못 찾던 까닭은 접근 이름에 아이콘 글자가 붙은 것(「check_box 선택 expand_more」 — probe1) — key 로 고름 · 앞 처분: 부분 — 3/6 섬 · 없음: 삭제 뒤, 되돌림: 메모1 고침 · 9차 p-aes: 표 조작 → 일괄 삭제 → 표 조작 → 되돌리기 차례 두 앱 장면은 이 판에서 세우지 못함(서버 · vitest 근거 그대로) · 10차 aes: 지금 앱 비가동 일정 표가 st.data_editor(glide 캔버스)라 줄 고르기 · 일괄 삭제 손짓을 이 판에서 짓지 못해 장면 없음(새 앱 비가동 표는 grid-local DowntimeTable 몫 — 서버 · vitest 근거 그대로) · 11차 b13: 새 앱 비가동 표가 로컬 편집 표가 되어 두 앱 칸 폭이 같다(w11-b13 final 장면). 같은 칸 자리 손짓으로 비가동 표 고침 적용 → 일괄 삭제 → 고침 적용 → 「한 단계 되돌리기」 두 번을 해 봤으나(w11-b13/out/undo1.json) 지금 앱 쪽은 「선택 ▾」 단추를 찾지 못해 멈춰 견주지 못했고, 새 앱 쪽은 첫 되돌리기가 지운 줄을 되살리고 둘째는 바뀜 없음(이 문장의 표 단계는 설비 마스터 표 조작이라 같은 차례가 아님) — 판정 그대로",
    "sentence": "표 조작 → 일괄 삭제 → 표 조작 뒤 — 일괄 삭제가 그 앞 표 단계를 비워 삭제가 맨 위이고, 그 뒤 쌓인 표 조작부터 되돌린 다음 삭제를 되살린다. 그 앞 고침은 값이 남고 되돌리지 않는다."
   },
   {
@@ -1859,11 +1859,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog w5-policy/out/r8-after.json · r8-narrow-dark.json — tools/check_r8.py) · vitest(state/localEdits.test.ts · state/localEditsKeep.test.tsx)",
+   "evidence": "브라우저(worklog w5-policy/out/r8-after.json · r8-narrow-dark.json — tools/check_r8.py) · vitest(state/localEdits.test.ts · state/localEditsKeep.test.tsx) · 브라우저(worklog react-trial/w12-avail-undo/out/f02.json — 두 앱 장면)",
    "id": "test_equipment_master_tab::test_small_editor_edits_mark_the_tab_and_the_leave_question",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과 — 비가동 일정 작은 편집표의 적용 전 편집이 화면 탭 점(풍선 「적용 전 편집: 가용설비 현황 · 비가동 일정」) · 머리 칩 「가용설비 적용 전」 · 화면 탭 × 확인(「적용하지 않은 편집이 사라집니다 — 가용설비 현황 · 비가동 일정 / 이 화면을 떠날까요?」 — 지금 leave_notice 목록과 같은 글)에 선다. 바깥 · 안쪽 탭을 옮겨 숨어도 남고(끝 검토 R8 — 앞 판은 숨으면 걷혔다), 「편집본에 적용」 하면 적용 전 표지가 걷혀 × 가 묻지 않는다(설비 미저장 표지로 바뀜). 390 · 어두운 테마 같음 · 11차 b13: 비가동 일정 표를 로컬 편집 표(지금 st.data_editor 꼴)로 바꾼 뒤 새 앱 장면 다시(worklog react-trial/w11-b13/out/dirty1.json) — 칸 고침이 머리 칩 「가용설비 적용 전」 을 세우고 「선택」 칸만 고르면 서지 않음(지금 _undo_lines_up 뜻), Summary 를 다녀와도 고친 칸이 남고 「편집본에 적용」 이면 걷힘, 콘솔 0 — 판정 그대로",
+   "note": "12차 avail-undo: 통과 그대로 — 비가동 일정 빈 필수 새 줄 두 앱 장면(f02, 빈 설비 DB 에 새 호기 둘을 넣은 뒤): 끝 줄 더하기 · 필수 아닌 칸(상세사유)만 친 새 줄은 두 앱 모두 머리 칩 「가용설비 적용 전」 · 「적용 전」 글이 서지 않고(11차 반박 D6 — 앞 판은 vitest 근거뿐), 「편집본에 적용」 은 그 줄을 보내지 않아 표 0줄 · 앞 처분: 통과 — 비가동 일정 작은 편집표의 적용 전 편집이 화면 탭 점(풍선 「적용 전 편집: 가용설비 현황 · 비가동 일정」) · 머리 칩 「가용설비 적용 전」 · 화면 탭 × 확인(「적용하지 않은 편집이 사라집니다 — 가용설비 현황 · 비가동 일정 / 이 화면을 떠날까요?」 — 지금 leave_notice 목록과 같은 글)에 선다. 바깥 · 안쪽 탭을 옮겨 숨어도 남고(끝 검토 R8 — 앞 판은 숨으면 걷혔다), 「편집본에 적용」 하면 적용 전 표지가 걷혀 × 가 묻지 않는다(설비 미저장 표지로 바뀜). 390 · 어두운 테마 같음 · 11차 b13: 비가동 일정 표를 로컬 편집 표(지금 st.data_editor 꼴)로 바꾼 뒤 새 앱 장면 다시(worklog react-trial/w11-b13/out/dirty1.json) — 칸 고침이 머리 칩 「가용설비 적용 전」 을 세우고 「선택」 칸만 고르면 서지 않음(지금 _undo_lines_up 뜻), Summary 를 다녀와도 고친 칸이 남고 「편집본에 적용」 이면 걷힘, 콘솔 0 — 판정 그대로",
    "sentence": "작은 편집표의 적용 전 편집 — 탭 ① 점, 화면 탭 줄 떠나기 확인(`page_tabs.leave_notice`). 대역은 브라우저처럼 폼 안 편집을 제출 전에는 보내지 않는다(`forms=True`) — 편집표가 폼 안이면 적용 전 편집이 서버에 오지 않아 점도 확인도 서지 않는다(리뷰 rs-b1y 재현)."
   },
   {
@@ -1994,11 +1994,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저(worklog react-trial/w12-avail-undo/out/after-c.json d27 — tools/undo12.py, 빈 설비 DB 두 앱 장면)",
    "id": "test_equipment_master_tab::test_undo_that_changes_the_downtime_table_keeps_its_unapplied_edits",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: 점검 · 9차 p-aes: 되살린 비가동 줄 · 적용 전 편집 두 앱 장면은 이 판에서 세우지 못함 · 10차 aes: 지금 앱 비가동 일정 표(glide 캔버스) 적용 전 칸 고침을 이 판에서 짓지 못해 장면 없음(새 앱 비가동 표는 grid-local 몫) · 11차 b13: 새 앱 비가동 표가 로컬 편집 표(적용 전 편집은 표 값 — 「한 단계 되돌리기」 앞 넣기 flushRef 그대로, vitest tables.test)로 바뀜, 지운 새 호기 비가동 되살림 두 앱 장면은 이 갈래 몫 밖이라 세우지 않음 — 판정 그대로",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "12차 avail-undo: 통과 — 두 앱 같은 차례 장면(빈 설비 DB · 지금 시험 차례 — 「엑셀·CSV로 한꺼번에」 로 새 호기 DA-01 · DA-02 → 비가동 일정 끝 줄 둘(설비명 · 비가동유형 · 시작일 붙여넣기) → 「편집본에 적용」 → 설비 마스터 DA-02 「이 호기 지우기」(그 비가동도 빠짐 — 1줄) → 비가동 일정 · 「저장 전 변경」 → DA-01 상세사유 「점검」(적용 전) → 「한 단계 되돌리기」). 두 앱 모두 「되돌림: 호기 지움」, 호기 둘 · 비가동 둘(DA-01 「점검」 · DA-02)이 되살고 오른쪽 칸 새 호기 2 · 비가동 일정 2행 바뀜, 표 고르기를 다녀와도(적용 전 편집은 걷히는 길) 「점검」 이 남아 편집본에 든 것을 확인 — 고친 것 없음 · 앞 처분: 부분 — 1/2 섬 · 없음: 점검 · 9차 p-aes: 되살린 비가동 줄 · 적용 전 편집 두 앱 장면은 이 판에서 세우지 못함 · 10차 aes: 지금 앱 비가동 일정 표(glide 캔버스) 적용 전 칸 고침을 이 판에서 짓지 못해 장면 없음(새 앱 비가동 표는 grid-local 몫) · 11차 b13: 새 앱 비가동 표가 로컬 편집 표(적용 전 편집은 표 값 — 「한 단계 되돌리기」 앞 넣기 flushRef 그대로, vitest tables.test)로 바뀜, 지운 새 호기 비가동 되살림 두 앱 장면은 이 갈래 몫 밖이라 세우지 않음 — 판정 그대로",
    "sentence": "「한 단계 되돌리기」 가 비가동 일정 표를 바꾸면(지운 새 호기의 비가동을 되살림) 그 표의 적용 전 편집이 말없이 사라졌다(X1 — 바탕부터, 편집표를 새로 세우며 버림). 적용 전 편집을 먼저 편집본에 넣고 되돌린다 — 되살린 줄과 고친 칸이 함께 남는다."
   },
   {
@@ -2525,11 +2525,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저(worklog react-trial/w12-avail-undo/out/after-b.json legs · legs3 — 두 앱 장면)",
    "id": "test_equipment_pages::test_the_filter_mark_follows_the_applied_view_not_the_picked_one",
    "confidence": "상",
    "verdict": "통과",
-   "note": "통과(브라우저 글) — 찾을 글 1개 모두 섬",
+   "note": "12차 avail-undo: 통과 그대로 — 두 앱 장면 legs: 설비명 거름을 고르기만 하면 두 앱 모두 표지 없음 · 37줄(L0), 설비 마스터 표를 다녀와도 거름 값이 남고 표지 없음(L1 — 새 앱은 고치기 전 거름이 사라졌음), 「편집본에 적용」 뒤(L2) · 같은 표에서 되살린 뒤(L3) 두 앱 모두 「표 보기 · 필터」 1줄(새 앱은 고치기 전 거르지 않았음 — cca9ae1f1, 지금 _clear_editors · _drop_changed_editors 가 적용 보기를 걷음) · 앞 처분: 통과(브라우저 글) — 찾을 글 1개 모두 섬",
    "sentence": "「표 보기 · 필터」 표지 · 잠김 풍선은 편집표에 **건** 보기를 따른다(설계 규칙 UI-DAT-11). 작은 편집표는 폼 밖이라 필터 값을 고르는 즉시 회차가 돈다 — 고르기만 하고 「보기 적용」 을 누르지 않으면 표는 아직 거르지 않고 행 추가 · 삭제도 열려 있으니 표지가 없다. 적용한 뒤 칸을 비우기만 하면 표는 아직 걸러져 잠겨 있으니 표지가 "
   },
   {
