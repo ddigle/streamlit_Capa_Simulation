@@ -1,4 +1,4 @@
-// Purpose: 시험 — 설비 마스터 다시 열기 규칙(Master reopen): 처음 열기는 비가동 일정 표를 한 번 읽고, 다시 열어(옛 번호 답 DRAFT_MOVED_EVENT · 배치 판정이 바뀐 답 layoutMoved) 같은 편집본 번호 · 판이면 다시 읽지 않아 적용 전 편집이 남으며, 번호나 판이 다르면 다시 읽고, 설비 DB 를 못 읽은 답(unreadable)은 받지 않는다.
+// Purpose: 시험 — 설비 마스터(Master 전체) 다시 열기 규칙: 처음 열기는 비가동 일정 표를 한 번 읽고, 다시 열어(옛 번호 답 DRAFT_MOVED_EVENT · 배치 판정이 바뀐 답 layoutMoved) 같은 편집본 번호 · 판이면 다시 읽지 않아 적용 전 편집이 남으며, 번호나 판이 다르면 다시 읽고, 설비 DB 를 못 읽은 답(unreadable)은 받지 않는다 — 같은 틀로 머리 표 고르기 곁 ⓘ 풍선이 마크다운인지도 본다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -229,5 +229,24 @@ describe('설비 마스터 다시 열기 규칙', () => {
     fireEvent.click(undo)
     await waitFor(() => expect(count('POST', '/d1/undo')).toBe(1))
     await waitFor(() => expect(count('POST', '/equipment/drafts')).toBe(2))
+  })
+})
+
+describe('설비 마스터 머리 ⓘ 풍선', () => {
+  it('표 고르기 곁 ⓘ 풍선은 마크다운으로 그린다(<p>) — 지금 st.caption("", help=head_help(...)) 의 Streamlit 풍선(b62c)', async () => {
+    opens = [opened('d1', 1, { layout: { mode: 'official', headHelp: '표 — **설비 마스터** 를 고릅니다.', mark: null, lock: null } })]
+    const view = mount()
+    const button = (await view.findByTestId('equipment_master_head_help')).querySelector('button') as HTMLButtonElement
+    fireEvent.pointerEnter(button, { pointerType: 'mouse' })
+    const tip = await waitFor(
+      () => {
+        const shown = [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')].find((node) => !node.hidden)
+        expect(shown).toBeTruthy()
+        return shown as HTMLElement
+      },
+      { timeout: 3000 },
+    )
+    expect(tip.querySelector('p')?.textContent).toBe('표 — 설비 마스터 를 고릅니다.')
+    expect(tip.querySelector('strong')?.textContent).toBe('설비 마스터')
   })
 })
