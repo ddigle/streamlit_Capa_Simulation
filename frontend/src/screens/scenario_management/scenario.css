@@ -860,7 +860,8 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 16px 14px;
+  /* 지금 설정 상자 안 칸 왼쪽 끝(1440 창 「확인 시각」 x 345.5 — 새 상자가 바깥 카드 안에서 1px 오른쪽이라 12). */
+  padding: 16px 12px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
 }
@@ -868,14 +869,20 @@
   border-style: none;
   padding: 0;
 }
+/* 설정 칸 줄 — 지금 st.container(horizontal) gap small 14px(1440 창 확인 시각 → 키워드 칸 사이 14). */
 .smg-au-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
+  gap: 14px;
 }
 .smg-au-bottom {
   align-items: flex-end;
+}
+/* 설정 칸 넷(확인 시각 · 키워드 · 기준 확보율 · 바꾼 사람)의 help ⓘ 는 이름 줄 오른쪽 끝 — 지금 폭을 준 st.time_input ·
+   text_input · number_input 의 이름 줄(1440 창 「확인 시각」 ⓘ x 491.5 = 칸 오른쪽 끝 − 14, 두 앱 장면 w12-screens-misc auto). */
+.smg-au-row .stl-label {
+  justify-content: space-between;
 }
 .smg-au-time {
   width: min(160px, 100%);
