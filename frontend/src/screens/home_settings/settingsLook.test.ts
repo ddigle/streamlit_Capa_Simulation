@@ -40,4 +40,10 @@ describe('「HOME 설정」 상자 꼴 — 지금 st.container(border) · st.for
     expect(rule('.hs-note')['min-width']).toBe('min(8rem, 100%)')
     expect(rule('.hs-form > .hs-row > .hs-field')['min-width']).toBe('min(8rem, 100%)')
   })
+
+  it('Past Data 「현재 n행 확인」 펼침 — 몸 안쪽은 펼침 한 벌만(표 상자 바깥 여백 없음), 몸 안 표 상자 높이 240(지금 st.dataframe(height=240))', () => {
+    expect(rule('.hs-expander-body .hs-table-tall')['max-height']).toBe('240px')
+    expect(rule('.hs-expander[data-open] .hs-table-scroll')).toEqual({})
+    expect(rule('.hs-expander-body')['padding']).toBeUndefined()
+  })
 })

@@ -120,7 +120,13 @@ function PastTableBox(props: { data: SettingsData; table: PastTable; pending: Pe
             <button type="button" className="hs-expander-head capa-exp-head" data-icon="" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
               <ExpanderHeadParts icon="preview" open={expanded} label={`현재 ${current.rows.length.toLocaleString('ko-KR')}행 확인`} />
             </button>
-            {expanded ? <PreviewTable columns={current.columns} rows={current.rows} label={table.title} /> : null}
+            {/* 몸 칸 하나 — 펼침 한 벌(.capa-exp > .capa-exp-head + *)의 위 가름줄 · 안쪽 1rem 이 테를 두른 표 상자가 아니라 몸에 든다
+                (지금 st.expander 몸 안 st.dataframe(height=240) — 머리 아래 → 표 15 · 옆 14). */}
+            {expanded ? (
+              <div className="hs-expander-body">
+                <PreviewTable columns={current.columns} rows={current.rows} label={table.title} />
+              </div>
+            ) : null}
           </div>
         )
       ) : null}

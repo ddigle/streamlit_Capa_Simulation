@@ -211,6 +211,17 @@ describe('「HOME 설정」 팝업', () => {
     await screen.findByRole('tab', { name: /Past Data/ })
     expect(screen.getByLabelText('저장 안 함')).toBeTruthy()
   })
+
+  it('「현재 n행 확인」 펼침은 머리 바로 뒤 몸 칸 안에 표 상자를 둔다 — 펼침 한 벌 몸 안쪽이 테 두른 표 상자가 아니라 몸에 든다', async () => {
+    homeSettingsStore.setState({ open: true, tab: 4, focusCase: null })
+    pastDraft.put('월별', { columns: ['생산계획년월', 'Density', 'Wafer Total'], rows: [[202312, 1, 2]] })
+    mount()
+    const head = (await screen.findByText('현재 1행 확인')).closest('button') as HTMLButtonElement
+    fireEvent.click(head)
+    const body = head.nextElementSibling as HTMLElement
+    expect(body.className).toBe('hs-expander-body')
+    expect(body.querySelector(':scope > .hs-table-scroll.hs-table-tall table')).toBeTruthy()
+  })
 })
 
 describe('「HOME 설정」 읽기 실패 · 계산 멈춤 · 붙여넣기 칸 알림', () => {
