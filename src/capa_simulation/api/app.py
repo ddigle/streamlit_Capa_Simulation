@@ -40,7 +40,7 @@ from typing import Any, Final
 
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -316,29 +316,6 @@ def static_capa_view_route(request: Request) -> JSONResponse:
     return envelope(data, versions=_versions(source))
 
 
-def static_capa_csv_route(request: Request) -> Response:
-    """Static Capa 부족 표 CSV(D02) — 화면은 표시명, 파일은 원본."""
-    from capa_simulation.api import static_capa_view
-
-    section = request.query_params.get("section", "")
-    if section not in static_capa_view.SECTIONS:
-        return refusal(422, "bad_section", "표 이름이 아닙니다(warning · secure).")
-    opened = _static_capa(request)
-    if isinstance(opened, JSONResponse):
-        return opened
-    if isinstance(opened, _NoRevisionScene):
-        return refusal(409, "no_official", "공식버전이 없어 표가 없습니다.")
-    _source, done, _selected = opened
-    if done.error is not None:
-        return refusal(409, "stopped", done.error)
-    name, body = static_capa_view.shortfall_csv(done, section)
-    return Response(
-        body,
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
-    )
-
-
 def me(request: Request) -> JSONResponse:
     """「나」 — 신원 · 실제 등급 · 화면 등급(「이 등급으로 보기」 를 따른다) · 통합인증 모드(화면은
     이 값으로 단추를 잠글 뿐, 벽은 서버다)."""
@@ -432,7 +409,6 @@ def api_app() -> ASGIApp:
         *shell_changes.ROUTES,
         *stop_panel_view.ROUTES,
         Route("/views/static-capa", static_capa_view_route, methods=["GET"]),
-        Route("/views/static-capa/shortfalls.csv", static_capa_csv_route, methods=["GET"]),
         # 바닥 셋 — 편집 표(서버 편집본) · Space 편집기 섬 · 그림. 모르는 주소 404 보다 앞에 둔다.
         *grid_drafts.routes(),
         *space_editor.routes(),

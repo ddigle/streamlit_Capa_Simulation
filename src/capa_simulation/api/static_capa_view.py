@@ -1,6 +1,7 @@
-# Purpose: Static Capa 화면 값 묶음(덩이)과 부족 표 CSV 를 세션 없이 지금 계산 함수로 짓는다.
+# Purpose: Static Capa 화면 값 묶음(덩이)을 세션 없이 지금 계산 함수로 짓는다.
 
-"""Static Capa 창구 몫(`GET /api/v1/views/static-capa` · `…/shortfalls.csv`).
+"""Static Capa 창구 몫(`GET /api/v1/views/static-capa` — 부족 표 내려받기는 표 CSV 창구
+`api/table_csv`).
 
 화면이 그리는 덩이는 지문 등록표(`scripts/fp_registry.json`)의 id 그대로다 — 새 화면은 이 덩이를
 그리기만 하고(결정 4), 지문 대조는 같은 덩이를 지금 앱 화면과 견준다. 그래서 「화면이 그린 값 = 견준
@@ -18,11 +19,8 @@
 
 from __future__ import annotations
 
-import csv
-import io
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from capa_simulation.api import cell_text
@@ -33,7 +31,6 @@ if TYPE_CHECKING:
 
 VIEW: Final = "static_capa"
 TITLE: Final = "Static Capa"
-SECTIONS: Final = ("warning", "secure")
 # 화면 글 — `app_pages/static_capa.py` 와 같은 값(시험이 묶는다).
 WARNING_EMPTY_TEXT: Final = "선택 기간에 경고 기준 미달 공정이 없습니다."
 SECURE_EMPTY_TEXT: Final = "선택 기간에 경고 이상·확보 기준 미달 공정이 없습니다."
@@ -532,37 +529,3 @@ def _error_block(done: Computed) -> dict[str, Any]:
         "next": None if state is not None else MARK_NEXT,
         "line": None if state is None else state.line,
     }
-
-
-def shortfall_csv(done: Computed, section: str) -> tuple[str, bytes]:
-    """부족 표 CSV — 지금 표 도구 막대 내려받기와 같은 바이트: 화면은 표시명, 파일은 원본.
-
-    머리는 프레임 열 이름(보이는 칸 이름이 아니다 — 「경고기준 필요대수」), 칸은 원래 값(공정 원본
-    · 확보율 원값), 줄 끝 LF · UTF-8 BOM, 파일 이름은 Streamlit 꼴 `<UTC 시각>_export.csv` 다(지금
-    앱 사본에서 받은 파일과 머리 없는 Chrome 으로 대조 — UI-DAT-10).
-    """
-    if section not in SECTIONS:
-        raise ValueError(section)
-    frame = done.warning if section == "warning" else done.secure
-    spec = BASE_COLUMNS + (WARNING_COLUMNS if section == "warning" else SECURE_COLUMNS)
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, lineterminator="\n")
-    writer.writerow([name for name, _label, _kind in spec])
-    if frame is not None and not frame.empty:
-        displayed = display_shortfalls(frame, warning_section=section == "warning")
-        for record in displayed.itertuples(index=False, name=None):
-            writer.writerow([_csv_value(value) for value in record])
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M")
-    return f"{stamp}_export.csv", ("\ufeff" + buffer.getvalue()).encode("utf-8")
-
-
-def _csv_value(value: Any) -> Any:
-    import math
-
-    if value is None:
-        return ""
-    if isinstance(value, float):
-        if math.isnan(value):
-            return ""
-        return int(value) if value.is_integer() else repr(value)
-    return value

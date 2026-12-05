@@ -272,12 +272,7 @@ def test_a_draft_number_belongs_to_its_own_tab_and_the_header_marks_it(host: Any
     status, body = _call(host, "POST", f"/plan/workspaces/{draft}/grids/pkg", {}, tab="othertab")
     assert status == 404 and body["error"] == "ws_not_found", body
     # 탭 머리를 싣지 못하는 내려받기는 사람만 견준다(표지는 달지 않는다).
-    download = _raw(
-        host,
-        "GET",
-        f"/views/static-capa/shortfalls.csv?source=draft:{draft}&section=warning",
-        tab=None,
-    )
+    download = _raw(host, "GET", f"/views/home/summary.xlsx?source=draft:{draft}", tab=None)
     assert download.status == 200
     assert _mark(download) is None
     # 남의 번호(다른 사람)는 없는 것과 같다.

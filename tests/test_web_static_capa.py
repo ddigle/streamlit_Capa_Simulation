@@ -393,7 +393,6 @@ def test_the_view_answers_the_same_for_an_explicit_revision(host: Any) -> None:
         ("/api/v1/views/static-capa?source=revision:0000", 404, "revision_not_found"),
         ("/api/v1/views/static-capa?source=nope", 422, "bad_source"),
         ("/api/v1/views/static-capa?from=2026-13", 422, "bad_month"),
-        ("/api/v1/views/static-capa/shortfalls.csv?section=both", 422, "bad_section"),
     ],
 )
 def test_the_view_refuses_with_a_readable_reason(
@@ -404,20 +403,37 @@ def test_the_view_refuses_with_a_readable_reason(
     assert body["message"]
 
 
-def test_the_csv_matches_the_current_toolbar_download(host: Any) -> None:
-    """지금 표 도구 막대 CSV 와 같은 꼴 — 머리는 프레임 열 이름, BOM · LF, `<UTC 시각>_export`."""
-    response = http(host, "GET", "/api/v1/views/static-capa/shortfalls.csv?section=warning")
-    assert response.status == 200
-    disposition = response.header("content-disposition") or ""
-    assert re.fullmatch(
-        r'attachment; filename="\d{4}-\d{2}-\d{2}T\d{2}-\d{2}_export\.csv"', disposition
-    )
-    text = response.body.decode("utf-8")
-    assert text.startswith("\ufeff") and "\r\n" not in text
-    rows = list(csv.reader(io.StringIO(text.lstrip("\ufeff"))))
-    assert rows[0] == [name for name, _label, _kind in static_capa_view.BASE_COLUMNS] + [
-        name for name, _label, _kind in static_capa_view.WARNING_COLUMNS
-    ]
+def _toolbar_csv(frame: Any, section: str) -> bytes:
+    """지금 표 도구 막대 내려받기 파일 꼴(머리는 프레임 열 이름, 칸은 원래 값 — 공정 원본 · 확보율
+    원값, BOM · LF) — 옛 창구 `shortfalls.csv` 가 짓던 바이트를 시험이 짓는다(그 창구는 걷었다)."""
+    import math
+
+    def value(item: Any) -> Any:
+        if item is None:
+            return ""
+        if isinstance(item, float):
+            if math.isnan(item):
+                return ""
+            return int(item) if item.is_integer() else repr(item)
+        return item
+
+    view = static_capa_view
+    tail = view.WARNING_COLUMNS if section == "warning" else view.SECURE_COLUMNS
+    spec = view.BASE_COLUMNS + tail
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow([name for name, _label, _kind in spec])
+    shown = static_capa_view.display_shortfalls(frame, warning_section=section == "warning")
+    for record in shown.itertuples(index=False, name=None):
+        writer.writerow([value(item) for item in record])
+    return ("\ufeff" + buffer.getvalue()).encode("utf-8")
+
+
+def test_the_old_shortfall_csv_channel_is_gone(host: Any) -> None:
+    """부족 표 내려받기는 표 CSV 창구 하나다 — 옛 창구 `/views/static-capa/shortfalls.csv` 는
+    걷었다."""
+    old = "/api/v1/views/static-capa/shortfalls.csv?section=warning"
+    assert http(host, "GET", old).status == 404
 
 
 def test_the_toolbar_csv_follows_the_screen_order_through_the_table_channel(
@@ -425,7 +441,7 @@ def test_the_toolbar_csv_follows_the_screen_order_through_the_table_channel(
 ) -> None:
     """부족 표 덩이는 표 CSV 창구 자리(`csv` · `csv_sum`)를 싣는다.
 
-    그 창구가 짓는 줄은 지금 막대 내려받기 파일(`shortfalls.csv` 와 같은 바이트)을 줄마다
+    그 창구가 짓는 줄은 지금 막대 내려받기 파일(`_toolbar_csv` 와 같은 바이트)을 줄마다
     낸다 — 화면은 제 정렬 차례로 잇는다. 시드 저장소에는 부족 줄이 없어 계산 결과에 합성
     부족 표를 끼운다(두 창구가 같은 계산을 부른다)."""
     import dataclasses
@@ -453,8 +469,7 @@ def test_the_toolbar_csv_follows_the_screen_order_through_the_table_channel(
     got, lines = _json(host, f"/api/v1/tables/csv?{query}")
     assert got == 200
     joined = lines["data"]["head"] + "".join(lines["data"]["rows"])
-    old = http(host, "GET", "/api/v1/views/static-capa/shortfalls.csv?section=warning")
-    assert joined.encode("utf-8") == old.body
+    assert joined.encode("utf-8") == _toolbar_csv(_shortfalls(), "warning")
     assert len(lines["data"]["rows"]) == len(block["rows"]) == 3
     # 줄은 덩이 줄과 같은 차례다 — 화면이 「가용대수」 내림으로 정렬해 이으면 첫 줄이
     # 가장 큰 가용대수다.
@@ -619,8 +634,6 @@ def test_the_calculation_routes_never_touch_the_streamlit_session(
     for target in (
         "/api/v1/shell/status",
         "/api/v1/views/static-capa",
-        "/api/v1/views/static-capa/shortfalls.csv?section=warning",
-        "/api/v1/views/static-capa/shortfalls.csv?section=secure",
     ):
         assert http(host, "GET", target).status == 200, target
     assert touched == []
@@ -696,10 +709,6 @@ def test_no_official_is_a_scene_not_a_refusal(
         assert rows[0]["value"] == "올라온 리비전 없음"
         assert rows[1]["status"]["text"].startswith("선택 · ")
         assert "static_capa/warning.metrics" not in blocks
-        csv_status, csv_body = _json(
-            app, "/api/v1/views/static-capa/shortfalls.csv?section=warning"
-        )
-        assert (csv_status, csv_body["error"]) == (409, "no_official")
     finally:
         settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
         calc_entry.forget_rechecks()

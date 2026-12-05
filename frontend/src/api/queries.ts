@@ -85,11 +85,6 @@ export function useStaticCapa(source: Source, enabled: boolean) {
   })
 }
 
-/** Static Capa 부족 표 CSV 주소 — 서버가 누를 때 짓는다(화면은 표시명, 파일은 원본). */
-export function staticCapaCsvHref(source: Source, section: 'warning' | 'secure'): string {
-  return `/api/v1/views/static-capa/shortfalls.csv${query(source, { section })}`
-}
-
 /** Guide 글 나무 마디 — 글자 또는 태그(서버 api/guide_text.TAGS) · 자식. 번호 목록은 시작 번호, 표 칸은 정렬을 단다. */
 export type GuideNode =
   | string
