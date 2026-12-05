@@ -30,10 +30,18 @@ export async function postJson<T>(path: string, body: unknown, source?: Source):
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   const parsed = (await response.json().catch(() => null)) as
-    | { data: T & { refused?: { code: string; message: string; status: number } }; error?: string; message?: string }
+    | {
+        data: T & { refused?: { code: string; message: string; status: number } }
+        error?: string
+        message?: string
+        failure?: { kind?: unknown; line?: unknown } | null
+      }
     | null
   if (!response.ok || !parsed) {
-    throw new ApiError(response.status, 'http', parsed?.error ?? null, parsed?.message ?? null)
+    // 창구가 처리 못 한 오류 봉투(code 'unhandled')는 그 오류 종류 · 첫 줄도 싣는다 — 목록 맞추기(POST 읽기 질의)가 그 화면 멈춤 판을 세운다.
+    const raw = parsed?.failure && typeof parsed.failure === 'object' ? parsed.failure : null
+    const failure = raw && typeof raw.kind === 'string' ? { kind: raw.kind, line: typeof raw.line === 'string' ? raw.line : '' } : null
+    throw new ApiError(response.status, 'http', parsed?.error ?? null, parsed?.message ?? null, failure)
   }
   // 사용자가 고칠 수 있는 거절은 200 + refused(곁 거부 글) — 화면은 ApiError 로 받아 그 글을 그린다.
   const refused = parsed.data?.refused

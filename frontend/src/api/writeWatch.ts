@@ -2,7 +2,10 @@
 // 머리 변경 칩 · 화면 탭
 // 점 · 떠나기 확인(state/changes.ts)이 그 수가 오를 때 「이 탭의 변경」 을 다시 묻는다 — 편집본은 쓰기로만 바뀐다(편집 표 op ·
 // 적용 · 저장 · 버리기 · Space 적용). 화면마다 쓰기 함수가 따로라(편집 표 · Space 섬 · 화면 api) 한 곳(fetch)에서 본다.
+// 같은 자리에서 「창구가 처리 못 한 오류」 봉투(500 · code 'unhandled' — 서버 UnhandledGate)를 읽어, 쓰기 · POST 읽기면 그 요청을 보낸 화면 탭에
+// 적는다(state/screenFailures — 화면 칸이 멈춤 판으로 바꾼다, 지금 page_failure_card). 봉투는 부른 쪽이 답을 받기 **전에** 읽는다.
 import { createStore } from 'zustand'
+import { noteLastFailure, noteScreenFailure, type UnhandledFailure } from '../state/screenFailures.ts'
 
 export const writeStore = createStore<{ count: number; pending: number }>()(() => ({ count: 0, pending: 0 }))
 
@@ -68,6 +71,35 @@ function gated(method: string, url: string): boolean {
   return countsAsWrite(method, url) && !url.includes('/api/v1/shell/')
 }
 
+// ---------------------------------------------------------------- 창구가 처리 못 한 오류(T12) — 그 요청을 보낸 화면 탭
+/** 바깥 틀이 꽂는 지금 탭 묻기 — 요청이 나갈 때의 탭이 그 실패의 화면이다(누름은 보이는 화면에서 온다). */
+let activeTab: (() => string) | null = null
+
+export function setActiveTab(getter: () => string): () => void {
+  activeTab = getter
+  return () => {
+    if (activeTab === getter) activeTab = null
+  }
+}
+
+/** 처리 못 한 오류 봉투를 읽을 요청인가 — 창구 아래이고 껍데기 창구(/shell/ — 멈춤 판 적기 · 변경 목록)가 아님. */
+export function watchesUnhandled(url: string): boolean {
+  return url.includes('/api/v1/') && !url.includes('/api/v1/shell/')
+}
+
+/** 봉투가 처리 못 한 오류면 그 종류 · 첫 줄 — 아니면 null. */
+export async function unhandledOf(response: Response): Promise<UnhandledFailure | null> {
+  if (response.status !== 500 || response.headers.get('X-Capa-Api') !== '1') return null
+  try {
+    const body = (await response.clone().json()) as { error?: unknown; failure?: { kind?: unknown; line?: unknown } | null }
+    if (body.error !== 'unhandled') return null
+    const raw = body.failure && typeof body.failure === 'object' ? body.failure : null
+    return { kind: typeof raw?.kind === 'string' && raw.kind ? raw.kind : 'Exception', line: typeof raw?.line === 'string' ? raw.line : '' }
+  } catch {
+    return null
+  }
+}
+
 let installed = false
 
 export function installWriteWatch(target: Window = window): void {
@@ -82,6 +114,7 @@ export function watchFetch(original: typeof fetch): typeof fetch {
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const lights = lightsRun(method, url)
+    const tab = activeTab?.() ?? null
     if (lights) writeStore.setState({ pending: writeStore.getState().pending + 1 })
     try {
       let release: (() => void) | null = null
@@ -109,6 +142,14 @@ export function watchFetch(original: typeof fetch): typeof fetch {
       }
       const response = await pending
       if (countsAsWrite(method, url)) writeStore.setState({ count: writeStore.getState().count + 1 })
+      if (watchesUnhandled(url)) {
+        const failure = await unhandledOf(response)
+        if (failure) {
+          const verb = method.toUpperCase()
+          if (verb === 'GET' || verb === 'HEAD') noteLastFailure(failure)
+          else if (tab !== null) noteScreenFailure(tab, failure)
+        }
+      }
       return response
     } finally {
       if (lights) writeStore.setState({ pending: Math.max(0, writeStore.getState().pending - 1) })

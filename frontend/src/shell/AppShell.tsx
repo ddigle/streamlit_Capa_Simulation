@@ -13,7 +13,7 @@ import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '.
 import { alertsStore, currentPage, notePage, unreadLevel, useAlerts, type AlarmPage } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { useChanges } from '../state/changes.ts'
-import { noteExpiredSeen, setWriteGate } from '../api/writeWatch.ts'
+import { noteExpiredSeen, setActiveTab, setWriteGate } from '../api/writeWatch.ts'
 import { closeAsk, localEditsStore, mergeChanges, useLocalEdits } from '../state/localEdits.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
 import { adoptEquipmentPair, forgetExpiredDrafts } from '../state/draftExpiry.ts'
@@ -229,6 +229,10 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
       }),
     [queryClient],
   )
+
+  // 쓰기 · POST 읽기가 처리 못 한 오류 봉투를 받으면 그 요청을 보낸 화면 탭이 멈춤 판으로 바뀐다(api/writeWatch → state/screenFailures —
+  // 지금 page_failure_card). 요청이 나갈 때의 지금 탭을 묻는 문.
+  useEffect(() => setActiveTab(() => store.getState().active), [store])
 
   // 고른 설비 시나리오 쌍이 남의 저장 뒤 지금 공통 대장과 합쳐지지 않아 서버가 그 요청을 옮긴 쌍으로 읽었다(state/pairMove.ts —
   // 지금 앱 세션 이동 · SB-14). 이 탭의 쌍을 옮기고 쌍을 읽는 질의(미저장 표지 포함)를 다시 받으며 알림을 한 번 띄운다(버린

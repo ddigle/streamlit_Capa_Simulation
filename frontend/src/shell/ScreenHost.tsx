@@ -1,5 +1,5 @@
 // Purpose: 열린 탭마다 하나 — 떠난 화면은 <Activity hidden> 으로 상태 · DOM 을 지킨다(effect 는 정리, 갱신은 미룸).
-// 화면마다 오류 울타리 · 늦게 받기 칸을 둔다. 화면이 넘어지거나(렌더 오류) 그 화면 몫 창구가 처리 못 한 오류로 500 을 주면(서버
+// 화면마다 오류 울타리 · 늦게 받기 칸을 둔다. 화면이 넘어지거나(렌더 오류) 그 화면 몫 창구(읽기 · 쓰기)가 처리 못 한 오류로 500 을 주면(서버
 // UnhandledGate — 지금 앱이라면 화면 본문에서 잡히지 않아 run_core_page 가 카드로 바꾸는 오류) 그 화면만 멈춤 판(StopPanel — 지금
 // page_failure_card)으로 바뀐다.
 // 화면 칸은 제 스크롤을 갖고, 스크롤 자리를 화면 값 칸에 적었다가 다시 보일 때 되돌린다 —
@@ -24,6 +24,7 @@ import { useQueryClient, type QueryCache } from '@tanstack/react-query'
 import { ApiError, UNHANDLED_CODE } from '../api/client.ts'
 import { useStore } from 'zustand'
 import { readScreenValue, writeScreenValue } from '../state/screenValues.ts'
+import { lastFailure, releaseScreenFailure, screenFailures } from '../state/screenFailures.ts'
 import { chartRetention, holdsCharts, releaseCharts, released } from './chartRetention.ts'
 import { StopPanel, failureOf, type ScreenFailure } from './StopPanel.tsx'
 
@@ -69,12 +70,13 @@ export function screenOwns(queryKey: readonly unknown[], tabKey: string): boolea
   return queryKey.includes(tabKey) || (QUERY_ROOTS[tabKey] ?? []).includes(String(queryKey[0]))
 }
 
-/** 그 화면 몫 질의 가운데 창구가 처리 못 한 오류로 끝난 것(가장 먼저 찾은 하나) — 없으면 null. */
+/** 그 화면 몫 질의 가운데 창구가 처리 못 한 오류로 끝난 것(가장 먼저 찾은 하나) — 없으면 null. 화면 api 가 봉투의 failure 를 옮기지 않은
+ *  ApiError 면 마지막으로 읽은 봉투의 종류(state/screenFailures — api/writeWatch 가 답을 넘기기 전에 적는다)를 쓴다. */
 export function unhandledIn(cache: QueryCache, tabKey: string): { hash: string; failure: { kind: string; line: string } } | null {
   for (const query of cache.findAll({ predicate: (item) => screenOwns(item.queryKey, tabKey) })) {
     const error = query.state.status === 'error' ? query.state.error : null
     if (error instanceof ApiError && error.code === UNHANDLED_CODE) {
-      return { hash: query.queryHash, failure: error.failure ?? { kind: 'Exception', line: '' } }
+      return { hash: query.queryHash, failure: error.failure ?? lastFailure() ?? { kind: 'Exception', line: '' } }
     }
   }
   return null
@@ -82,21 +84,33 @@ export function unhandledIn(cache: QueryCache, tabKey: string): { hash: string; 
 
 type EndpointFailure = { key: string; failure: ScreenFailure }
 
+const subscribeFailures = (listener: () => void) => screenFailures.subscribe(listener)
+
 /** 그 화면 몫 창구가 처리 못 한 오류로 끝났으면 판에 보낼 꼴 — 한 번 서면 「다시 시도」 까지 붙든다(화면이 내려가 그 질의를 보는 이가
- *  없어 캐시에서 걷혀도(gcTime) 판이 저절로 걷혀 다시 받고 새 참고 번호를 적지 않게 — 지금 카드는 누를 때만 다시 돈다). */
+ *  없어 캐시에서 걷혀도(gcTime) 판이 저절로 걷혀 다시 받고 새 참고 번호를 적지 않게 — 지금 카드는 누를 때만 다시 돈다). 쓰기 · POST 읽기의
+ *  실패(state/screenFailures — 그 요청을 보낸 탭)가 먼저다 — POST 읽기는 질의 캐시에도 같은 실패가 서지만 그 기록이 먼저 적힌다. 판이 선
+ *  동안 다른 실패가 와도 판을 바꾸지 않는다(새 참고 번호를 적지 않게). */
 function useEndpointFailure(tabKey: string): [EndpointFailure | null, () => void] {
   const cache = useQueryClient().getQueryCache()
   const subscribe = useCallback((listener: () => void) => cache.subscribe(listener), [cache])
   const hash = useSyncExternalStore(subscribe, () => unhandledIn(cache, tabKey)?.hash ?? null)
+  const note = useSyncExternalStore(subscribeFailures, () => screenFailures.getState().notes[tabKey] ?? null)
   const live = useMemo((): EndpointFailure | null => {
+    if (note) return { key: `write-${note.seq}`, failure: { screen: tabKey, kind: note.failure.kind, message: note.failure.line, frames: [] } }
     if (hash === null) return null
     const found = unhandledIn(cache, tabKey)
     if (!found) return null
     return { key: hash, failure: { screen: tabKey, kind: found.failure.kind, message: found.failure.line, frames: [] } }
-  }, [hash, cache, tabKey])
+  }, [note, hash, cache, tabKey])
   const [held, setHeld] = useState<EndpointFailure | null>(null)
-  if (live && held?.key !== live.key) setHeld(live)
-  return [held ?? live, () => setHeld(null)]
+  if (live && !held) setHeld(live)
+  return [
+    held ?? live,
+    () => {
+      releaseScreenFailure(tabKey)
+      setHeld(null)
+    },
+  ]
 }
 
 export function ScreenHost(props: { tabKey: string; label: string; active: boolean; children: ReactNode }) {

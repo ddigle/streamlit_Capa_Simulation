@@ -1,14 +1,16 @@
-// Purpose: 시험 — 그 화면 몫 창구가 처리 못 한 오류(500 unhandled)로 끝나면 그 화면만 멈춤 판(지금 page_failure_card)이 서고, 서버에 종류 · 첫 줄을 적고, 「다시 시도」 가 그 화면 질의를 처음 꼴로 되돌린다.
+// Purpose: 시험 — 그 화면 몫 창구(읽기 · 쓰기)가 처리 못 한 오류(500 unhandled)로 끝나면 그 화면만 멈춤 판(지금 page_failure_card)이 서고, 서버에 종류 · 첫 줄을 적고, 「다시 시도」 가 그 화면 질의를 처음 꼴로 되돌린다.
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, UNHANDLED_CODE } from '../api/client.ts'
+import { noteLastFailure, noteScreenFailure, screenFailures } from '../state/screenFailures.ts'
 import { ScreenHost, unhandledIn } from './ScreenHost.tsx'
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  screenFailures.setState({ notes: {}, last: null, seq: 0 })
 })
 
 const PANEL = {
@@ -126,5 +128,48 @@ describe('창구가 처리 못 한 오류 → 화면 멈춤 판(T12)', () => {
     expect(view.getByText(PANEL.reference)).toBeTruthy()
     expect(fetches).toBe(1)
     expect(calls).toHaveLength(1)
+  })
+
+  it('쓰기가 받은 처리 못 한 오류(그 탭 기록)도 그 화면만 판으로 — 종류는 지금 type(exc).__name__, 다시 시도가 기록을 걷는다(b51)', async () => {
+    const calls = stubServer()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const view = render(
+      wrap(
+        client,
+        <>
+          <ScreenHost tabKey="voc" label="VOC" active>
+            <Screen fail={() => false} />
+          </ScreenHost>
+          <ScreenHost tabKey="home" label="HOME" active={false}>
+            <div>홈 본문</div>
+          </ScreenHost>
+        </>,
+      ),
+    )
+    await waitFor(() => expect(view.getByText('본문')).toBeTruthy())
+    noteScreenFailure('voc', { kind: 'CatalogException', line: '표 없음' })
+    await waitFor(() => expect(view.getByText(PANEL.reference)).toBeTruthy())
+    expect(calls).toEqual([{ screen: 'voc', kind: 'CatalogException', message: '표 없음', frames: [] }])
+    expect(view.getAllByTestId('capa-screen-error')).toHaveLength(1)
+    fireEvent.click(view.getByRole('button', { name: PANEL.retry }))
+    await waitFor(() => expect(view.getByText('본문')).toBeTruthy())
+    expect(screenFailures.getState().notes.voc).toBeUndefined()
+  })
+
+  it('화면 api 가 봉투의 failure 를 옮기지 않은 ApiError 면 마지막으로 읽은 봉투의 종류를 쓴다(b54 · b55)', async () => {
+    stubServer()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    noteLastFailure({ kind: 'CatalogException', line: '' })
+    function Bare() {
+      const query = useQuery({
+        queryKey: ['voc', 'view', 'bare'],
+        queryFn: async (): Promise<string> => {
+          throw new ApiError(500, 'http', UNHANDLED_CODE, PANEL.headline)
+        },
+      })
+      return <div>{query.data ?? '받는 중'}</div>
+    }
+    render(wrap(client, <Bare />))
+    await waitFor(() => expect(unhandledIn(client.getQueryCache(), 'voc')?.failure.kind).toBe('CatalogException'))
   })
 })
