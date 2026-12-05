@@ -496,6 +496,8 @@ export function DataTable(props: {
   )
   const lead = indexShown ? 1 : 0
   const indexShare = indexShown ? (allShares[0] ?? 0) : 0
+  // 색인 칸은 붙박이다(지금 glide — 표 안에서 가로로 밀어도 색인 칸이 왼쪽에 남음, 두 앱 390 장면). 붙박이 값 칸은 그 뒤에 선다.
+  const pinnedLeft = (pinned: boolean | undefined): CSSProperties | undefined => (pinned && indexShown ? { left: indexShare } : undefined)
   const shares = table.columns.map((_, index) => (off.has(index) ? 0 : (allShares[shownIndex.indexOf(index) + lead] ?? 0)))
   const barIndex = table.bar ? table.columns.findIndex((column) => column.name === table.bar?.column) : -1
   // 막대 칸 글 자리 — glide range-cell 처럼 칸에서 가장 긴 글 폭을 모든 줄이 같이 비워 막대 길이가 줄마다 같다.
@@ -645,6 +647,7 @@ export function DataTable(props: {
                 <th
                   scope="col"
                   data-index=""
+                  data-pinned=""
                   data-align="right"
                   aria-label={INDEX_LABEL}
                   aria-sort={sort?.column === INDEX_COLUMN ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
@@ -664,6 +667,7 @@ export function DataTable(props: {
                     scope="col"
                     data-align={column.align}
                     data-pinned={column.pinned || undefined}
+                    style={pinnedLeft(column.pinned)}
                     data-help={column.help || undefined}
                     aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none'}
                     onPointerEnter={column.help ? (event) => enterHead(event, column.help ?? '') : undefined}
@@ -696,7 +700,7 @@ export function DataTable(props: {
               return (
                 <tr key={rowIndex} {...props.rowMarks?.(rowIndex)}>
                   {indexShown ? (
-                    <td data-index="" data-align="right">
+                    <td data-index="" data-pinned="" data-align="right">
                       {indexValues[rowIndex]?.text ?? String(rowIndex)}
                     </td>
                   ) : null}
@@ -724,7 +728,7 @@ export function DataTable(props: {
                       )
                     }
                     return (
-                      <td key={column?.name ?? index} data-align={column?.align} data-pinned={column?.pinned || undefined} {...mark}>
+                      <td key={column?.name ?? index} data-align={column?.align} data-pinned={column?.pinned || undefined} style={pinnedLeft(column?.pinned)} {...mark}>
                         {cell.text}
                       </td>
                     )

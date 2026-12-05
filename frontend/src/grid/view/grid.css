@@ -713,9 +713,10 @@
   box-shadow: inset 1px 1px 0 var(--capa-accent);
 }
 
-/* 색인 칸(칸 판 「(index)」 켬) — 지금 glide 색인 칸: 머리 빈칸, 줄 번호는 흐린 글(글자색 60%) · 오른쪽 맞춤. */
+/* 색인 칸(칸 판 「(index)」 켬) — 지금 glide 색인 칸: 머리 빈칸, 줄 번호는 흐린 글(글자색 50% — 읽기 표 색인 칸 잰 값 135 · 136 · 138과 같은
+   glide 색인 글색) · 오른쪽 맞춤. */
 .cg-root.is-editor-look .cg-cell.cg-index {
-  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
+  color: color-mix(in srgb, var(--capa-text) 50%, transparent);
   text-align: right;
 }
 

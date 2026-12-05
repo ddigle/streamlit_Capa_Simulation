@@ -214,6 +214,17 @@
     border-radius 0.2s cubic-bezier(0.23, 1, 0.32, 1) 0.3s,
     background-color 0.15s;
 }
+/* 펼친 상자 한 벌(지금 st.expander 열림 — 두 앱 잰 값 w12-tables-ui p4: HOME · 표준 목표 · VOC · 필요 단축 · 공정 상세 모두 같음):
+   머리 바탕 = 둘째 바탕색 50%(밝게 251, 252, 253 — 마우스를 뗀 뒤), 몸은 위 1px 가름줄(테두리 색) · 안쪽 1rem 사방 — 첫 칸은 머리 아래
+   가름줄 + 1rem. 몸 부품은 화면마다 달라(calc · stc · pcd · shk · st · hs …-body) 머리 바로 뒤 형제로 고른다. */
+.capa-exp-head[aria-expanded='true'],
+details[open] > .capa-exp-head {
+  background: color-mix(in srgb, var(--st-secondary-background-color) 50%, transparent);
+}
+.capa-exp > .capa-exp-head + * {
+  padding: 1rem;
+  border-top: 1px solid var(--st-border-color);
+}
 /* 마우스 올림 바탕 — 지금 st.expander 머리 잰 값(밝게 · 어둡게 두 벌, 0.15초 — 생성기 EXPANDER_HOVER). 펼친 머리는 아래 두 모서리가
    각진다(지금 summary 8px 8px 0 0 — 0.3초 뒤 0.2초). */
 .capa-exp-head:hover {
@@ -324,17 +335,11 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-tool .capa-icon {
   font-size: 0.9rem;
 }
-/* 올림 칠 — 지금 stElementToolbar 단추 잰 값: 바탕 밝게 rgba(150, 176, 202, 0.15) · 어둡게 rgba(172, 172, 185, 0.15)(토큰 없음 — 낱값
-   그대로) · 글색은 그대로(밝게 글자색 60% · 어둡게 글자색). */
-:root {
-  --capa-table-tool-hover: rgba(150, 176, 202, 0.15);
-}
-:root[data-theme='dark'] {
-  --capa-table-tool-hover: rgba(172, 172, 185, 0.15);
-}
+/* 올림 칠 — 지금 stElementToolbar 단추 잰 값(밝게 150 · 176 · 202 · 어둡게 172 · 172 · 185, 투명도 0.15)은 펼침 머리 올림 바탕과 같은 Streamlit
+   값(생성기 --st-expander-hover-background-color, 두 벌) — 그 토큰을 쓴다. 글색은 그대로(밝게 글자색 60% · 어둡게 글자색). */
 .capa-tool:hover,
 .capa-tool:focus-visible {
-  background: var(--capa-table-tool-hover);
+  background: var(--st-expander-hover-background-color);
   outline: none;
 }
 /* 칸 보이기 · 숨기기 판(지금 stDataFrameColumnVisibilityMenu — 막대 단추 밑 떠 있는 판: 「모두 고르기」 · 가름줄 · 칸마다 체크).

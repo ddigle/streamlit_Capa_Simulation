@@ -6,7 +6,8 @@
 // 풍선이 떠 있는 채 다른 표지에 마우스를 올리면 0.2초 이르게(0.8초) 뜬다(지금 Streamlit 풍선이 그 동안 JS 지연을 건너뛴다 — 잰 값:
 // 뗀 뒤 0.45초 안 0.86초 · 0.6초 뒤 1.06초 · Esc 뒤 0.3초 안 0.86초). 기다리는 동안 풍선은
 // hidden 이다(보이지 않고 화면 확인의 「풍선 0」 셈에도 들지 않는다). 풍선 글은 마우스를 받지 않는다(지금 앱 app_header — 곁 칸을 막지 않게).
-// 자리는 창에 고정 — 표지 위 10px(ⓘ 는 왼쪽 끝 맞춤, 단추 · 칩은 가운데), 위에 자리가 없으면 아래, 창 가장자리 안으로 당긴다.
+// 자리는 창에 고정 — 표지 위 10px(ⓘ 는 오른쪽 끝을 ⓘ 오른쪽 끝에 맞춤 — 지금 위젯 · 캡션 help 풍선 잰 값, 단추 · 칩은 가운데), 위에 자리가
+// 없으면 아래, 창 가장자리 안으로 당긴다.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Icon } from './Icon.tsx'
 import { Markdown } from './Markdown.tsx'
@@ -48,7 +49,8 @@ function enterOther(own: () => void): boolean {
   return lingering || Date.now() - lastLeftAt <= TIP_WARM_MS
 }
 
-type Align = 'start' | 'center'
+// 'start' 는 왼쪽 끝을 표지 왼쪽 끝에(표 머리 풍선), 'end' 는 오른쪽 끝을 표지 오른쪽 끝에(ⓘ — 지금 Streamlit help 풍선 TOP_RIGHT), 'center' 는 가운데.
+type Align = 'start' | 'end' | 'center'
 
 /** 풍선 하나의 시계 · 표지 — 부품마다 한 번 지어 같은 것을 쓴다(회차마다 새로 짓지 않아 「한 번에 하나」 를 가를 수 있다). */
 class TipClock {
@@ -134,7 +136,7 @@ export type Tip = {
   hide: () => void
 }
 
-/** 풍선 상태 — 표지에 `handlers` 를 달고 `TipBubble` 을 표지 곁(형제)에 둔다. `align` 은 ⓘ 표지가 'start', 단추 · 칩이 'center'. */
+/** 풍선 상태 — 표지에 `handlers` 를 달고 `TipBubble` 을 표지 곁(형제)에 둔다. `align` 은 ⓘ 표지가 'end', 단추 · 칩이 'center'. */
 export function useTip(align: Align = 'center'): Tip {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -190,7 +192,7 @@ export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | 
     if (!open || !bubble || !target) return
     const a = target.getBoundingClientRect()
     const b = bubble.getBoundingClientRect()
-    const wanted = align === 'start' ? a.left : a.left + a.width / 2 - b.width / 2
+    const wanted = align === 'start' ? a.left : align === 'end' ? a.right - b.width : a.left + a.width / 2 - b.width / 2
     const left = Math.max(EDGE_PX, Math.min(wanted, window.innerWidth - b.width - EDGE_PX))
     const above = a.top - TIP_GAP_PX - b.height
     const top = above >= EDGE_PX || a.bottom + TIP_GAP_PX + b.height > window.innerHeight ? above : a.bottom + TIP_GAP_PX
@@ -217,7 +219,9 @@ export function Help(props: {
   className?: string | undefined
   buttonClassName?: string | undefined
 }) {
-  const tip = useTip('start')
+  // 지금 위젯 · 캡션 help ⓘ 풍선은 오른쪽 끝을 ⓘ 오른쪽 끝에 맞추고 넘치면 창 가장자리(두 앱 잰 값 — 표준 목표 ⓘ 697.6 ~ 711.6 ↔
+  // 풍선 32 ~ 712, VOC 1394.5 ~ 1408.5 ↔ 983 ~ 1409, 공정 상세 744.6 ~ 758.6 ↔ 79 ~ 759).
+  const tip = useTip('end')
   if (!props.text) return null
   const markdown = props.markdown ?? true
   const button = (

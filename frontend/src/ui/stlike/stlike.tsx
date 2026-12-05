@@ -350,7 +350,10 @@ export function Dialog(props: {
               <span>{props.title}</span>
             </h2>
             <button type="button" className="stl-dialog-close" aria-label="닫기" onClick={props.onClose}>
-              <Icon name="close" />
+              {/* 지금 st.dialog 닫기 × — Streamlit 번들 그림 그대로(10px 판 · 획 2 · 둥근 끝, 글자색). 아이콘 글꼴 「close」 는 획이 가늘었다. */}
+              <svg className="stl-dialog-x" aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" focusable="false">
+                <path d="M9 1L5 5M1 9L5 5M5 5L1 1M5 5L9 9" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
+              </svg>
             </button>
           </div>
           <div className="stl-dialog-body">{props.children}</div>

@@ -258,4 +258,21 @@ describe('풍선 한 부품', () => {
     advance(1000)
     expect(visibleTip()[0]?.textContent).toBe('불러오기 · 내보내기')
   })
+
+  it('ⓘ 풍선은 오른쪽 끝을 ⓘ 오른쪽 끝에 맞추고, 넘치면 창 왼쪽 가장자리 8px 에서 멈춘다 — 지금 위젯 · 캡션 help 풍선', () => {
+    const view = render(<TipHelp text="DEMO 도움말" markdown={false} />)
+    const button = view.container.querySelector('button') as HTMLElement
+    const bubble = view.container.querySelector('[role="tooltip"]') as HTMLElement
+    const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    button.getBoundingClientRect = () => rect(697.6, 300, 14, 14)
+    bubble.getBoundingClientRect = () => rect(0, 0, 680, 40)
+    fireEvent.focus(button)
+    advance(TIP_DELAY_FALLBACK_MS)
+    expect(parseFloat(bubble.style.left)).toBeCloseTo(697.6 + 14 - 680, 3)
+    fireEvent.blur(button)
+    button.getBoundingClientRect = () => rect(200, 300, 14, 14)
+    fireEvent.focus(button)
+    advance(TIP_DELAY_FALLBACK_MS)
+    expect(bubble.style.left).toBe('8px')
+  })
 })

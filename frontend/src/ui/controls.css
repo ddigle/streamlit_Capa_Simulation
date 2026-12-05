@@ -329,6 +329,11 @@
   font-weight: var(--st-heading-font-weights-3);
   line-height: 1.4;
 }
+/* 제목 바로 아래 점선 자리(구현 중 자리 화면 · 빈 설비 DB Space) — 지금 st.markdown 제목(줄 높이 1.2 · 아래 안쪽 1rem · 칸 사이 상쇄)은 제목
+   글자 위 → 자리 위 32.2px, 공용 Heading(줄 높이 1.4) + 칸 사이 1rem 은 34.4px(두 앱 잰 값 w11-sample geo-a2) — 그 2.2px 를 당긴다. */
+.st-heading + .st-slot {
+  margin-top: -2.2px;
+}
 .st-caption {
   margin: 0;
   font-size: 0.875rem;
