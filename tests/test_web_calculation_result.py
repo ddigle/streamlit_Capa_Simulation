@@ -425,6 +425,37 @@ def test_the_exclusion_list_height_is_the_page_dataframe_default() -> None:
     assert "height=" not in call[: call.index(")\n")]
 
 
+def test_an_unhandled_tab_error_keeps_the_inner_tabs_above_the_stop_panel(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """탭 계산이 처리 못 한 오류로 끝나면 500 판 대신 200 — 안쪽 탭 줄(제목 · 탭)과 멈춤 판 재료(오류 종류 · 첫 줄)만 싣는다.
+    지금 앱은 st.tabs 를 그린 뒤 탭 본문이 넘어져 page_failure_card 가 탭 줄 아래에 선다(두 앱 장면 w12-screens-misc crash).
+    처리하는 멈춤(BOOTSTRAP_ERRORS — 데이터 Error 마크)은 그대로다."""
+    from capa_simulation.services import simulation_cache
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ArithmeticError("시험용 처리 못 한 오류")
+
+    monkeypatch.setattr(simulation_cache, "get_scenario_result_summary", broken)
+    status, body = _json(host, f"{BASE}/securement")
+    assert status == 200
+    blocks = body["data"]["blocks"]
+    assert set(blocks) == {
+        "calculation_result/title",
+        "calculation_result/tabs",
+        "calculation_result/unhandled",
+    }
+    assert blocks["calculation_result/tabs"]["open"] == view.TAB_SLUGS["securement"]
+    assert blocks["calculation_result/unhandled"]["kind"] == "ArithmeticError"
+
+    def stopped(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 처리하는 멈춤")
+
+    monkeypatch.setattr(simulation_cache, "get_scenario_result_summary", stopped)
+    status, body = _json(host, f"{BASE}/securement")
+    assert status == 200 and "calculation_result/unhandled" not in body["data"]["blocks"]
+
+
 def test_the_view_refuses_with_a_readable_reason(host: Any) -> None:
     status, body = _json(host, f"{BASE}/nothing")
     assert status == 404

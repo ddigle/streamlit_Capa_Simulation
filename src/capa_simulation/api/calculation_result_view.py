@@ -1492,6 +1492,25 @@ def calculation_result_route(request: Any) -> Any:
             return refusal(409, "no_official", "공식버전이 없어 표가 없습니다.")
         blocks = no_revision_blocks(database(), selected, TAB_SLUGS[tab])
         return envelope({"blocks": json_safe(blocks), "meta": _meta(request, selected, None)})
+    if not kind:
+        try:
+            ctx = open_context(source, selected)
+            blocks = tab_blocks(ctx, tab, query)
+        except Exception as error:  # noqa: BLE001 — 처리 못 한 오류는 판으로(아래 unhandled_blocks)
+            return envelope(
+                {
+                    "blocks": json_safe(unhandled_blocks(error, TAB_SLUGS[tab])),
+                    "meta": {**_meta(request, selected, source), "tab": TAB_SLUGS[tab]},
+                }
+            )
+        meta = {
+            **_meta(request, selected, source),
+            "applied": None
+            if ctx.error is not None and ctx.stage != "applied"
+            else [ctx.start, ctx.end],
+            "tab": TAB_SLUGS[tab],
+        }
+        return envelope({"blocks": json_safe(blocks), "meta": meta}, versions=_versions(source))
     ctx = open_context(source, selected)
     if kind:
         if ctx.error is not None:
@@ -1516,15 +1535,27 @@ def calculation_result_route(request: Any) -> Any:
                 )
             },
         )
-    blocks = tab_blocks(ctx, tab, query)
-    meta = {
-        **_meta(request, selected, source),
-        "applied": None
-        if ctx.error is not None and ctx.stage != "applied"
-        else [ctx.start, ctx.end],
-        "tab": TAB_SLUGS[tab],
+    return refusal(404, "not_found", "산출 결과 탭이 아닙니다.")
+
+
+def unhandled_blocks(error: BaseException, tab: str) -> dict[str, Any]:
+    """탭 계산이 처리 못 한 오류로 끝난 회차 — 안쪽 탭 줄(제목 · 탭)과 멈춤 판 재료(오류 종류 · 첫 줄)만.
+
+    지금 앱은 st.tabs 를 그린 뒤 탭 본문이 넘어져 page_failure_card 가 탭 줄 **아래** 에 선다(두 앱 장면
+    w12-screens-misc crash — 탭 줄 아래 28px). 새 화면이 그 자리에 공용 멈춤 판을 세운다(판 글 · 참고 번호는 바깥 틀 —
+    `stop_panel_view.record`). 원문은 서버 로그(host.UnhandledGate 와 같은 줄)."""
+    import logging
+
+    from capa_simulation.api.stop_panel_view import unhandled_body
+
+    logging.getLogger(__name__).error(
+        "창구가 처리 못 한 오류 — 산출 결과 %s", tab, exc_info=error
+    )
+    return {
+        f"{VIEW}/title": {"items": [TITLE]},
+        f"{VIEW}/tabs": _tabs_block(tab),
+        f"{VIEW}/unhandled": unhandled_body(error)["failure"],
     }
-    return envelope({"blocks": json_safe(blocks), "meta": meta}, versions=_versions(source))
 
 
 def _ascii_name(name: str) -> str:

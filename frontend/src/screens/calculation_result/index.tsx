@@ -4,12 +4,15 @@
 // 조회 조건 패널의 공용 공정 칸이 세 탭에 걸린다. 탭 본문은 표 제목 줄(제목 · 「계산 밖 n공정」 표지 + 풍선 · 「내려받기 ▾」) →
 // 계층 월 표, 소요대수 상세는 「표시 범위」 60줄씩, 확보율은 접힌 「히트맵」. 알림(HM-02 · ST-14 · ST-15 · ST-21 · ST-22 · ST-01 ·
 // ST-20)은 서버가 지어 덩이로 내리고 화면은 알림 칸에 넘기기만 한다. 그리는 값 · 글은 모두 서버 덩이(지문 등록표 id)다(결정 4).
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
 import { FIGURE_ROUTES, PlotlyFigure, figureBlock, useFigureBundle, useHeldFigure, type FigureQuery } from '../../charts/index.ts'
+import { screenOwns } from '../../shell/ScreenHost.tsx'
 import { SidebarCard } from '../../shell/slots.tsx'
+import { StopPanel } from '../../shell/StopPanel.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
@@ -216,6 +219,7 @@ export default function CalculationResult() {
   const origin = useSharedProcess((state) => state.origin)
   const conditions: TabConditions = { process: shared, origin, view, level, detail, filters, page }
   const query = useCalculationTab(source, tab, conditions, resolved)
+  const queryClient = useQueryClient()
   const data = query.data
   const blocks = data?.blocks
   const tabs = pick<TabsBlock>(blocks, 'tabs')
@@ -278,6 +282,28 @@ export default function CalculationResult() {
 
   // 다시 읽는 동안 사이드바 화면 줄 — 지금 앱은 산출 결과 계산 뒤에 사이드바 「공정」 칸을 그려 회차 동안 그 칸도 흐린다(ui/stale.ts 「다시 읽는 중」).
   useReadingNote(SCREEN, staleMark(query), 'dim')
+  // 탭 계산이 처리 못 한 오류로 끝났으면 안쪽 탭 줄 아래에 멈춤 판(지금 st.tabs 를 그린 뒤 탭 본문이 넘어져 page_failure_card 가 탭 줄 아래에
+  // 선다 — 두 앱 장면 w12-screens-misc crash). 판 글 · 참고 번호는 바깥 틀 부품(StopPanel)이 받고, 「다시 시도」 는 이 화면 몫 질의만 다시 받는다.
+  const unhandled = pick<{ kind: string; line: string }>(blocks, 'unhandled')
+  if (unhandled && tabs) {
+    return (
+      <div className="calc-screen" data-testid="calculation-result" data-tab={tab}>
+        <h1 className="capa-sr-only">{title}</h1>
+        <InnerTabs
+          tabs={tabs.items.map((item, index) => ({ label: item, icon: tabs.icons[index] ?? '' }))}
+          active={label}
+          onPick={(picked) => setTab(tabs.slugs[tabs.items.indexOf(picked)] ?? 'unit-capacity')}
+        />
+        <div className="calc-unhandled">
+          <StopPanel
+            key={`${tab}:${unhandled.kind}:${unhandled.line}:${query.dataUpdatedAt}`}
+            failure={{ screen: SCREEN, kind: unhandled.kind, message: unhandled.line, frames: [] }}
+            onRetry={() => void queryClient.resetQueries({ predicate: (item) => screenOwns(item.queryKey, SCREEN) })}
+          />
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="calc-screen" data-testid="calculation-result" data-tab={tab}>
       <h1 className="capa-sr-only">{title}</h1>

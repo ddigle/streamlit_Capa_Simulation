@@ -5,6 +5,11 @@
   min-width: 0;
 }
 
+/* 탭 계산이 처리 못 한 오류로 끝난 회차의 멈춤 판 — 지금 탭 줄 아래 → 판 위 28px(탭 칸 위 14 + 칸 사이 14, 두 앱 장면 w12-screens-misc crash). */
+.calc-unhandled {
+  padding-top: 14px;
+}
+
 /* ---------------------------------------------------------------- 안쪽 탭(st.tabs) */
 .calc-tabs {
   display: flex;
