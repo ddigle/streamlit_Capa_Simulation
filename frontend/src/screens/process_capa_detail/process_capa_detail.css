@@ -435,6 +435,11 @@
 .pcd-routes {
   margin-top: 36px;
 }
+/* 경로 표가 펼침의 첫 요소(UPEH 표지 없음)면 지금 toolbar_clearance 를 둔 자리 — 머리 아래 → 표 위 53px(process_capa_view 1941 ·
+   두 앱 장면 w12-screens-misc pcd). 표지 캡션 뒤(띄움 없음)는 위 36px 그대로(이 표본에 표지 갈래가 없어 재지 않음). */
+.pcd-routes:first-child {
+  margin-top: 53px;
+}
 
 /* ---------------------------------------------------------------- 근거 카드(evidence_cards_html 서식) */
 .pcd-cards {
