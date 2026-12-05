@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { postPrintNote } from '../../space/api.ts'
 import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
+import type { AlertNote } from '../../api/types.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
@@ -440,33 +441,44 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     [forgetFloorDraft, onFloorChange],
   )
 
-  // 아직 답을 받지 못한 「호기 정보」 창 칸 「확인만」 — 「적용」 은 그 답 뒤에 보낸다. 편집기는 「적용」 직전에 묶어 두던 확인을 먼저
-  // 보내고(같은 틱의 두 트리거), 지금 화면은 두 트리거를 한 회차에 확인 → 적용 차례로 받는다 — 확인이 판정 · 알림(EQ-25)을 세우고
-  // 적용 거부는 이미 알린 칸을 다시 알리지 않는다. 요청 둘의 서버 도착 차례가 바뀌어 같은 칸을 두 번 알리지 않게 그 차례를 지킨다.
-  const pendingCheck = useRef<Promise<void> | null>(null)
+  // 아직 답을 받지 못한 「호기 정보」 창 칸 「확인만」 — 「적용」 은 그 답 뒤에 보낸다. 요청 둘의 서버 도착 차례가 바뀌어 같은 칸을 두 번
+  // 알리지 않게 그 차례를 지킨다. 지금 화면은 판정이 닿기 전에 누른 「적용」 이 확인과 한 회차에 합쳐 확인 트리거가 사라지고 적용
+  // 거부가 「「적용」 누름」 으로 알린다(두 앱 장면 w11-sp3 after-refused) — 그래서 「적용」 이 기다린 확인의 알림(EQ-25)은 붙들었다가
+  // 적용 답을 보고 낸다: 막힌 칸으로 거부했으면 서버가 그 칸을 거부 알림으로 싣고(`held` — 붙든 확인의 마운트 · seq), 아니면 붙든
+  // 알림을 그대로 낸다(지금 화면은 다시 보낸 확인이 「「호기 정보」 칸 확정」 으로 알림).
+  const pendingCheck = useRef<{ done: Promise<void>; mount: string; seq: number } | null>(null)
+  const heldAlerts = useRef<AlertNote[] | null>(null)
 
   const apply = useCallback(
     async (payload: unknown) => {
       const drawnKey = call?.key ?? null
       const checking = pendingCheck.current
-      if (checking) await checking
+      if (checking) {
+        heldAlerts.current = heldAlerts.current ?? []
+        await checking.done
+      }
+      const held = heldAlerts.current
+      heldAlerts.current = null
+      const page = { title: PAGE_TITLE, href: SCREEN }
       try {
-        const answer = await sendJson<ApplyAnswer>('POST', applyPath(query), payload)
+        const answer = await sendJson<ApplyAnswer>('POST', applyPath(query, checking ? { mount: checking.mount, seq: checking.seq } : null), payload)
         if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt, answer.rebuiltShort, answer.draftId ? rebuiltNoticeId(answer.draftId) : null)
         const refused = record(answer.sheetRefused)
         if (refused && drawnKey && typeof refused['epoch'] === 'string') {
           // 「호기 정보」 창 칸이 막혀 받지 않은 적용 — 편집기 아래 글 · 적용 거부 글(FL-04) 없이 막힌 칸을 빨갛게 짚고 EQ-25 만 알린다(지금 화면).
           const refusedEpoch = refused['epoch']
-          setSheetBack((held) => heldSheet(held, drawnKey, refusedEpoch, { refused }))
+          setSheetBack((back) => heldSheet(back, drawnKey, refusedEpoch, { refused }))
         } else {
+          if (held?.length) alertsStore.getState().ingest(held, page)
           notify(answer.accepted ? 'success' : 'error', answer.accepted ? 'FL-01' : 'FL-04', answer.message)
         }
         // 얹은 편집본의 겹침 상태 알림(EQ-17)은 적용 답이 싣는다 — 지금 앱 적용 회차가 남기는 표지라 바로 뒤 저장 · 버리기가 화면
         // 묶음 다시 받기를 앞질러도 Alarm 줄이 선다. 뒤 묶음 답의 같은 표지는 껍데기가 지문으로 거른다.
         if (answer.accepted || answer.rebuilt) noteWrite()
-        if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
+        if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, page)
         if (answer.accepted) await refresh()
       } catch (error) {
+        if (held?.length) alertsStore.getState().ingest(held, page)
         notify('error', 'FL-04', refusalText(error))
       }
     },
@@ -481,7 +493,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       const drawnKey = call.key
       try {
         const answer = await sendJson<SheetCheckAnswer>('POST', sheetCheckPath(query, target.floor), payload)
-        if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
+        // 「적용」 이 이 답을 기다리면 알림은 붙든다(적용 답을 보고 낸다 — 위 `apply`).
+        if (answer.alerts?.length) {
+          if (heldAlerts.current) heldAlerts.current.push(...answer.alerts)
+          else alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
+        }
         const verdict = record(answer.verdict)
         if (verdict && typeof verdict['epoch'] === 'string') {
           const verdictEpoch = verdict['epoch']
@@ -532,9 +548,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       } else if (event.name === 'sheetCheck') {
         // 그린 epoch 와 다른 요청(다시 서기 전에 보낸 옛 요청)은 버린다(지금 `_dispatch_sheet_check`).
         if (!value || value['epoch'] !== epoch || target.scope !== 'floor') return
-        const checking = checkSheet(value)
+        const checking = {
+          done: checkSheet(value),
+          mount: typeof value['mount'] === 'string' ? value['mount'] : '',
+          seq: typeof value['seq'] === 'number' ? value['seq'] : 0,
+        }
         pendingCheck.current = checking
-        void checking.finally(() => {
+        void checking.done.finally(() => {
           if (pendingCheck.current === checking) pendingCheck.current = null
         })
       }

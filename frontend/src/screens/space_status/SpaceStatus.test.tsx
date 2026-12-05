@@ -764,7 +764,8 @@ describe('Space 현황 화면', () => {
     expect(view.queryByTestId('capa-space-unsaved-title')).toBeNull()
   })
 
-  it('칸 확인 답을 받기 전에 누른 「적용」 은 그 확인 답 뒤에 보낸다 — 지금 화면이 같은 틱의 확인 · 적용을 그 차례로 받는 것과 같다', async () => {
+  it('칸 확인 답을 받기 전에 누른 「적용」 은 그 확인 답 뒤에 보낸다 — 확인 알림은 붙들고, 막힌 칸 거부가 「「적용」 누름」 한 줄로 알린다(지금 화면 회차 합침)', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
     holdChecks = true
     applyRefused = true
     const { view, calls } = setup('C1-2F')
@@ -787,6 +788,33 @@ describe('Space 현황 화면', () => {
     await waitFor(() => expect(posts()).toEqual(['POST /api/v1/space/floors/C1-2F/sheet-check', 'POST /api/v1/space/floors/C1-2F/apply']))
     await waitFor(() => expect(calls.at(-1)?.data['sheetRefused']).toBeTruthy())
     expect(calls.at(-1)?.data['sheetVerdict']).toMatchObject({ seq: 1 })
+    // 적용 길이 붙든 확인(마운트 · seq)을 싣는다 — 서버가 그 확인이 처음 알린 칸을 거부 알림으로 낸다.
+    expect(requested.find((line) => line.startsWith('POST /api/v1/space/floors/C1-2F/apply'))).toContain('heldSeq=1&heldMount=m1')
+    await waitFor(() => expect(alertsStore.getState().rows.filter((row) => row.code === 'EQ-25')).toHaveLength(1))
+    expect(alertsStore.getState().rows.find((row) => row.code === 'EQ-25')).toMatchObject({ cause: '「적용」 누름', n: 1 })
+  })
+
+  it('확인 답을 기다린 「적용」 이 막힌 칸 거부가 아니면 붙든 확인 알림을 그대로 낸다(지금 화면은 다시 보낸 확인이 알림)', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    holdChecks = true
+    const { view, calls, notices } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-2F'))
+    const editor = calls.at(-1)
+    const cells = [{ id: 'U-1', col: '반입일정', text: '2026-08-01' }]
+    await act(async () => {
+      editor?.setTriggerValue('sheetCheck', { epoch: 'editor|C1-2F|1', seq: 1, base: 0, mount: 'm1', cells })
+      editor?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [], cells })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await act(async () => {
+      for (const release of heldChecks.splice(0)) release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'FL-01')).toBe(true))
+    await waitFor(() => expect(alertsStore.getState().rows.filter((row) => row.code === 'EQ-25')).toHaveLength(1))
+    expect(alertsStore.getState().rows.find((row) => row.code === 'EQ-25')).toMatchObject({ cause: '「호기 정보」 칸 확정', n: 1 })
   })
 
   it('적용 답이 실은 겹침 표지(EQ-17)는 화면 묶음 다시 받기를 기다리지 않고 Alarm 에 선다 — 바로 뒤 저장 답이 묶음 답을 앞질러도', async () => {

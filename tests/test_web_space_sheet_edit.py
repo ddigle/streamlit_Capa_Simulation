@@ -338,3 +338,76 @@ def test_a_cell_and_a_rename_in_one_apply_count_once_each_in_the_save_box(
     assert parts == _head_parts(app)
     assert "이름 바꿈 1건" in parts and "호기 정보 칸 1건" in parts
     assert not any("다른 편집" in part for part in parts)
+
+
+def _apply_held(
+    api: Api, held: tuple[str, int] | None, *cells: tuple[str, str, str]
+) -> dict[str, Any]:
+    """적용 — `held` 는 화면이 그 답을 기다리며 알림을 붙든 칸 확인(마운트, seq)이다(`heldSeq` ·
+    `heldMount`)."""
+    body: dict[str, Any] = {
+        "epoch": api.editor(FLOOR)["epoch"],
+        "cells": _cells(*cells),
+        "changes": [],
+        "ghosts": [],
+        "renames": [],
+        "canvas": None,
+        "marks": None,
+        "groupLabels": [],
+        "stack": None,
+    }
+    query = f"?heldSeq={held[1]}&heldMount={held[0]}" if held is not None else ""
+    status, answer = api.post(f"/space/floors/{FLOOR}/apply{query}", body)
+    assert status == 200, answer
+    return answer
+
+
+def test_an_apply_that_waited_on_a_check_alarms_the_blocked_cell_as_the_apply_press(
+    tmp_path: Path, editor_calls: list[dict[str, Any]]
+) -> None:
+    """판정이 닿기 전에 누른 「적용」 — 화면이 확인 답을 기다리며 그 알림을 붙들고(`held`) 적용을
+    보내면, 막힌 칸 거부가 그 확인이 처음 알린 칸을 지금 화면 거부와 같은 `EQ-25`(계기 「「적용」
+    누름」)로 싣는다 (지금 화면은 한 회차에 합쳐 확인 트리거가 사라지고 적용 거부가 알림 — 두 앱
+    장면 w11-sp3 after-refused). 붙들지 않은 적용(확인 답이 먼저 섬)은 이미 알린 칸을 다시 알리지
+    않는다. 앞 확인이 알린 칸은 붙든 확인이 아니라 다시 싣지 않는다."""
+    app, _, api = _pair(tmp_path)
+    blocked = ("EQ-01", "반입일정", "2026-08-01")
+    _cell_apply(app, editor_calls, blocked)
+    (page_event,) = events(app, "EQ-25")
+    assert page_event["cause"] == "「적용」 누름"
+
+    first = _check(api, 1, blocked, mount="m1")
+    assert [note["cause"] for note in first["alerts"]] == ["「호기 정보」 칸 확정"]
+    answer = _apply_held(api, ("m1", 1), blocked)
+
+    assert answer["accepted"] is False and answer["sheetRefused"]["blocked"]
+    (note,) = answer["alerts"]
+    for name in ("code", "short", "full", "cause", "detail", "level"):
+        assert note[name] == page_event[name], name
+
+    # 붙들지 않은 적용 — 확인이 이미 알린 칸이라 거부는 알리지 않는다(앞 차례 그대로).
+    assert not _apply_held(api, None, blocked)["alerts"]
+    # 다른 seq 를 붙든 적용(그 확인이 알린 칸이 아님) — 다시 싣지 않는다.
+    assert not _check(api, 2, blocked, ("EQ-01", "투자구분", "개발"), mount="m1")["alerts"]
+    assert not _apply_held(api, ("m1", 2), blocked)["alerts"]
+
+
+def test_a_late_check_from_before_a_refused_apply_does_not_alarm_the_cell_again(
+    tmp_path: Path,
+) -> None:
+    """서버만 보아도 — 막힌 칸 적용 거부가 알린 칸은 그 거부 앞에 보냈으나 늦게 닿은 확인(같은 epoch
+    · 마운트, 거부가 기억한 seq 뒤 · 칸을 비운 자리 `base` 앞)이 다시 알리지 않는다(지금 화면은
+    브라우저가 「적용」 때의 seq 까지 확인 기다림을 걷음). 칸을 비운 뒤(거부 뒤 base) 다시 친 같은
+    막힌 값은 다시 알린다."""
+    _, _, api = _pair(tmp_path)
+    blocked = ("EQ-01", "반입일정", "2026-08-01")
+    fine = ("EQ-01", "투자구분", "개발")
+
+    assert not _check(api, 1, fine, mount="m1")["alerts"]
+    refused = _apply_held(api, None, fine, blocked)
+    assert [note["cause"] for note in refused["alerts"]] == ["「적용」 누름"]
+
+    late = _check(api, 2, fine, blocked, mount="m1")
+    assert late["verdict"]["blocked"] and not late["alerts"]
+    again = _check(api, 4, blocked, base=3, mount="m1")
+    assert [note["cause"] for note in again["alerts"]] == ["「호기 정보」 칸 확정"]

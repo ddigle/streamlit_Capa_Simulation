@@ -1519,30 +1519,70 @@ def check_sheet_request(
         and previous.get("mount", "") == mount_id
         and int(previous.get("seq") or 0) > since
         else frozenset()
-    )
+    ) | _refused_keys(memo, editor_key, epoch, mount_id, since)
+    fresh = [
+        verdict
+        for verdict in check.blocked
+        if (verdict.cell.unit, verdict.cell.column, verdict.cell.text, verdict.rule) not in seen
+    ]
     memo["verdict"] = {
         "editor": editor_key,
         "epoch": epoch,
         "mount": mount_id,
         "seq": seq,
         **verdict_payload(check),
+        # 이 확인이 처음 알린 칸 — 화면이 이 확인 답을 기다리는 동안 「적용」 을 받아 알림을
+        # 붙들었으면(`held`) 적용 거부가 이 칸을 「「적용」 누름」 으로
+        # 알린다(`refuse_sheet_cells`).
+        "fresh": [
+            [verdict.cell.unit, verdict.cell.column, verdict.cell.text, verdict.rule]
+            for verdict in fresh
+        ],
     }
-    fresh = [
-        verdict
-        for verdict in check.blocked
-        if (verdict.cell.unit, verdict.cell.column, verdict.cell.text, verdict.rule) not in seen
-    ]
     return {
         "verdict": _sheet_verdict(memo, editor_key, epoch),
         "alerts": sheet_alerts(fresh, cause="「호기 정보」 칸 확정"),
     }
 
 
-def refuse_sheet_cells(key: FloorKey, epoch: str, check: Any) -> dict[str, Any]:
+def _refused_keys(
+    memo: Mapping[str, Any], editor_key: str, epoch: str, mount: str, since: int
+) -> frozenset[tuple[str, str, str, str]]:
+    """같은 편집기 · epoch 의 막힌 칸 적용 거부가 이미 알린 칸 — 그 거부 뒤에 닿은 앞 seq 확인(거부
+    앞에 보냈으나 늦게 온 요청)이 같은 칸을 다시 알리지 않게 「이미 알린 칸」 에 더한다. 지금 화면은
+    브라우저가 「적용」 때의 seq 까지 확인 기다림을 걷어 그 확인을 다시 보내지 않는다 — 서버만
+    보아도 같게 지킨다. 거부가 기억한 seq(그때까지 받은 마지막 확인)가 요청의 `base`(칸이 0개가 된
+    자리)보다 앞이면 그 사이에 칸을 비웠다 — 다시 친 같은 막힌 값은 다시 알린다. 다시 선 편집기(다른
+    마운트)는 견주지 않는다(거부 앞에 받은 확인이 없었으면 마운트를 모른다 — 그때는 epoch 만 본다).
+    """
+    from capa_simulation.services.space_sheet_edit import blocked_keys
+
+    refused = memo.get("refused")
+    if (
+        not isinstance(refused, Mapping)
+        or refused.get("editor") != editor_key
+        or refused.get("epoch") != epoch
+        or str(refused.get("mount") or "") not in ("", mount)
+        or int(refused.get("seq") or 0) < since
+    ):
+        return frozenset()
+    return blocked_keys(refused)
+
+
+def refuse_sheet_cells(
+    key: FloorKey, epoch: str, check: Any, held: tuple[str, int] | None = None
+) -> dict[str, Any]:
     """막힌 창 칸으로 적용을 거부한다(지금 화면 `_refuse_sheet_cells`) — 판정을 그 탭 메모에 두어
     같은 epoch 의 편집기가 막힌 칸을 빨갛게 짚고(고친 칸은 그대로), 칸 「확인만」 이 같은 칸 · 같은
     글로 이미 알린 칸은 빼고 `EQ-25` 를 낸다. 편집기 아래 글 없이 알림창 · Alarm 으로만 알린다
-    (적용 거부 `FL-04` 를 내지 않는다). 그 탭 잠금 안에서 부른다."""
+    (적용 거부 `FL-04` 를 내지 않는다). 그 탭 잠금 안에서 부른다.
+
+    `held`(마운트, seq)는 화면이 그 확인 답을 기다리는 동안 「적용」 을 받아 확인의 알림을 붙든
+    확인이다 — 그 확인이 처음 알린 칸은 「이미 알린 칸」 에서 빼 이 거부가 「「적용」 누름」 으로
+    알린다. 지금 화면은 판정이 닿기 전에 누른 「적용」 이 확인과 한 회차에 합쳐 확인 트리거가
+    사라지고 적용 거부가 알린다(두 앱 장면 w11-sp3 after-refused — 같은 글 한 줄, 계기 「「적용」
+    누름」). 거부는 그때까지 받은 마지막 확인 seq · 마운트를 기억한다(`_refused_keys` — 늦게 온 앞
+    seq 확인)."""
     import uuid
 
     from capa_simulation.api import space_draft
@@ -1550,13 +1590,35 @@ def refuse_sheet_cells(key: FloorKey, epoch: str, check: Any) -> dict[str, Any]:
 
     editor_key = floor_editor_key(key)
     memo = space_draft.STORE.sheet_memo(space_draft.who())
+    last = memo.get("seen")
+    last_seen = (
+        last
+        if isinstance(last, Mapping)
+        and last.get("editor") == editor_key
+        and last.get("epoch") == epoch
+        else {}
+    )
     memo["refused"] = {
         "editor": editor_key,
         "epoch": epoch,
         "nonce": uuid.uuid4().hex[:12],
+        "mount": str(last_seen.get("mount") or ""),
+        "seq": int(last_seen.get("seq") or 0),
         **verdict_payload(check),
     }
     seen = blocked_keys(_sheet_verdict(memo, editor_key, epoch))
+    verdict = memo.get("verdict")
+    if (
+        held is not None
+        and isinstance(verdict, Mapping)
+        and str(verdict.get("mount") or "") == held[0]
+        and int(verdict.get("seq") or 0) == held[1]
+    ):
+        seen = seen - {
+            (str(item[0]), str(item[1]), str(item[2]), str(item[3]))
+            for item in verdict.get("fresh") or ()
+            if isinstance(item, (list, tuple)) and len(item) == 4
+        }
     fresh = [
         verdict
         for verdict in check.blocked
@@ -1585,12 +1647,14 @@ def check_floor_apply(
     key: FloorKey,
     payload: Mapping[str, Any],
     draft: SpaceDraft | None = None,
+    held: tuple[str, int] | None = None,
 ) -> dict[str, Any]:
     """층 적용값을 지금 검증(`parse_editor_apply` → 잠금 → `apply_layout_edits` → 「호기 정보」
     창 칸 → 이름 바꿈 → 설비 마스터 준비 → 캔버스 안)으로 돌리고, 서버 편집본(`draft`)이 있으면
     지금 화면 적용 뒤의 반영과 같은 규칙으로 얹는다(없으면 검증만 — 어디에도 쓰지 않는다). 옛
     epoch 는 거절한다(화면의 「다시 서는 사이에 누른 적용」 과 같은 판정). 창 칸이 막히면 적용
-    전체를 받지 않고 막힌 칸 판정(`sheetRefused`)과 `EQ-25` 를 돌려준다(`refuse_sheet_cells`)."""
+    전체를 받지 않고 막힌 칸 판정(`sheetRefused`)과 `EQ-25` 를 돌려준다(`refuse_sheet_cells` —
+    `held` 는 화면이 알림을 붙든 칸 확인)."""
     from capa_simulation.components.space_layout import FLOOR_TABLE_COLUMNS
     from capa_simulation.equipment_scenario_activation import CANVAS_LOCK_REASON, ORDER_LOCK_REASON
     from capa_simulation.page_bootstrap import bootstrap_error_message
@@ -1688,7 +1752,7 @@ def check_floor_apply(
         sizes = module_group_sizes(made.inputs.items, made.inputs.ghosts)
         next_labels = next_group_labels(made.group_labels, applied, sizes)
     except _SheetCellsRefused as refused:
-        return refuse_sheet_cells(key, made.epoch, refused.check)
+        return refuse_sheet_cells(key, made.epoch, refused.check, held)
     except ValueError as error:
         return _refused(f"적용하지 못했습니다: {bootstrap_error_message(error)}")
     shape = {
@@ -2391,6 +2455,15 @@ def _apply_notes(
     return {"alerts": draft_notes(context, draft)}
 
 
+def _held_check(request: Request) -> tuple[str, int] | None:
+    """적용 요청의 `heldSeq` · `heldMount` — 화면이 답을 기다리며 알림을 붙든 칸 확인(그 확인 답
+    뒤에 적용을 보낸다). 없거나 seq 가 정수가 아니면 None."""
+    raw = request.query_params.get("heldSeq")
+    if raw is None or not raw.isdigit():
+        return None
+    return (request.query_params.get("heldMount") or "", int(raw))
+
+
 def _checked_floor_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
     from capa_simulation.api.space_draft import STORE, who
 
@@ -2401,7 +2474,7 @@ def _checked_floor_apply(request: Request, payload: Mapping[str, Any]) -> dict[s
     with STORE.tab_lock(*who()):
         draft, rebuilt = _opened(context, create=True)
         short = _rebuilt_short(draft, rebuilt)
-        answer = check_floor_apply(context, key, payload, draft)
+        answer = check_floor_apply(context, key, payload, draft, _held_check(request))
         return {
             **answer,
             "rebuilt": rebuilt,

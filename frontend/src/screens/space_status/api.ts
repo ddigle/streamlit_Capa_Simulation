@@ -441,10 +441,17 @@ export async function sendJson<T>(method: 'POST' | 'PUT', path: string, body: un
   return parsed.data
 }
 
-export function applyPath(query: DrawingQuery): string {
+/** 적용 길 — `held` 는 그 답을 기다리며 알림을 붙든 「호기 정보」 창 칸 확인(마운트 · seq)이다. 막힌 칸으로 거부하면 서버가 그 확인이
+ *  처음 알린 칸을 「「적용」 누름」 으로 알린다(지금 화면은 판정 전에 누른 「적용」 이 확인과 한 회차에 합쳐 적용 거부가 알림). */
+export function applyPath(query: DrawingQuery, held: { mount: string; seq: number } | null = null): string {
   const base =
     query.target.scope === 'fab' ? '/space/fab/apply' : `/space/floors/${encodeURIComponent(query.target.floor)}/apply`
-  return withQuery(base, conditionParams(query))
+  const params = conditionParams(query)
+  if (held && query.target.scope === 'floor') {
+    params.set('heldSeq', String(held.seq))
+    params.set('heldMount', held.mount)
+  }
+  return withQuery(base, params)
 }
 
 /** 층 편집기 「호기 정보」 창 칸 「확인만」 — 편집기 data 를 지은 것과 같은 조건(epoch 가 같아야 판정한다). */
