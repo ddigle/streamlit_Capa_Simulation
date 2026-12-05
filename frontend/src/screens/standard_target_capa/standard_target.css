@@ -532,9 +532,13 @@
   margin-top: 30px;
 }
 /* ---------------------------------------------------------------- 팝업(st.dialog — 큰 창 · 작은 창) */
+/* 지금 st.dialog — 화면 위 42px(3rem) 에 서고, 큰 창(width="large")은 1120px(좁은 창은 양옆 14). 붙여넣기 창은 손잡이로 바꾼 크기를
+   그 브라우저가 기억해 덮는다(reference_data/pasteWindow.tsx — 지금 paste_window). */
 .stc-dialog {
-  width: min(900px, calc(100vw - 32px));
+  width: min(1120px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
   max-height: calc(100vh - 64px);
+  margin-top: 3rem;
   padding: 0;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-sidebar-base-radius);
@@ -583,8 +587,10 @@
   justify-content: flex-end;
 }
 .stc-paste-text {
+  box-sizing: border-box;
   width: 100%;
-  min-height: 320px;
+  height: 220px;
+  resize: none;
   padding: 10px 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
@@ -592,7 +598,6 @@
   color: var(--capa-text);
   font-family: 'Source Code Pro', ui-monospace, Consolas, monospace;
   font-size: 13px;
-  resize: vertical;
 }
 
 /* ---------------------------------------------------------------- 주차 표(지금 Plotly 표 쌍과 같은 치수 · 면) */

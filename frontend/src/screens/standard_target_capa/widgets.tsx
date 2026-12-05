@@ -2,7 +2,7 @@
 // 글은 모두 서버가 준 값이다(결정 4). 날짜 범위 칸은 공용 부품(ui/stlike/DateRangeField — 지금
 // date_panel 의 일 격자 · 빠른 선택 · 키보드)을 쓴다. 나머지는 공용 꼴(ui/stlike)과 속성 · 생김이 달라(고르기 잠금 · 팝업 크기 ·
 // 머리 칸 · 펼침 꺾쇠 자리 · 토글 · 여러 고르기 없음) 이 화면 안에 둔다.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
@@ -265,6 +265,9 @@ export function Dialog(props: {
   children?: ReactNode
   head?: ReactNode
   testId?: string
+  /** 창 상자 서식(붙여넣기 창의 기억한 폭)과 본문 뒤에 둘 것(붙여넣기 창 크기 손잡이). */
+  style?: CSSProperties | undefined
+  tail?: ReactNode
 }) {
   // 여닫기 · 초점 · 바깥(가림막) 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 본문이 없으면(거절한 창 — 지금 본문이
   // 그리지 않고 돌아간 st.dialog) 제목 줄만 선다.
@@ -276,6 +279,7 @@ export function Dialog(props: {
       data-size={props.size}
       aria-label={props.title}
       data-testid={props.testId}
+      style={props.style}
       onClose={props.onClose}
       {...MODAL_PROPS}
     >
@@ -289,6 +293,7 @@ export function Dialog(props: {
             </button>
           </div>
           {props.children == null ? null : <div className="stc-dialog-body">{props.children}</div>}
+          {props.tail}
         </>
       ) : null}
     </dialog>
