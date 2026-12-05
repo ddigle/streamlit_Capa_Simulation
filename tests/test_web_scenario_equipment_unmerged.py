@@ -87,3 +87,34 @@ def test_an_unmergeable_trace_opens_the_equipment_tab_without_schedules() -> Non
     mark = legacy["mark"]
     assert CONTINUE_BLOCKED_LINE == f":material/{mark['icon']}: {mark['text']}", mark
     assert "이어 쓸 수 없습니다" in legacy["help"] and "백업을 복원하세요" in legacy["help"]
+
+
+def test_a_missing_revision_whose_move_also_fails_opens_unmerged_by_the_last_error() -> None:
+    """고른 쌍의 리비전이 없고(KeyError) 옮길 곳(그 시나리오 최신)도 합쳐지지 않는 옛 배포 흔적 —
+    지금 `resolve_equipment_session` 은 마지막 예외
+    (`except EquipmentScenarioIncompatible as last`)로 갈라 일정 없이 열고 알림도 그 예외로
+    짓는다. 새 서버도 같다(전에는 첫 예외 KeyError 를 내 멈춤 판이 섰다)."""
+    from capa_simulation import equipment_scenario_activation as activation
+    from capa_simulation.api import equipment_scenarios
+    from capa_simulation.persistence.equipment_cache import (
+        latest_equipment_revision_id,
+        load_equipment_scenario_catalog,
+        load_merged_equipment_snapshot,
+    )
+    from capa_simulation.persistence.equipment_repository import EquipmentScenarioIncompatible
+
+    database = str(settings.EQUIPMENT_DUCKDB_PATH)
+    catalog = load_equipment_scenario_catalog(database)
+    official = activation._default_selection(catalog)
+    assert official is not None and official[1] is not None
+    common = latest_equipment_revision_id(database)
+    assert common is not None
+    with pytest.raises(KeyError):
+        load_merged_equipment_snapshot(database, common, "no-such-revision")
+    with pytest.raises(EquipmentScenarioIncompatible) as caught:
+        load_merged_equipment_snapshot(database, common, official[1])
+
+    session = equipment_scenarios.open_session(database, (official[0], "no-such-revision"))
+    assert session.unmerged and session.snapshot is not None and session.snapshot.schedule is None
+    assert session.notice == activation.unmerged_trace_notice(caught.value)
+    assert session.schedule_revision_id == "no-such-revision"

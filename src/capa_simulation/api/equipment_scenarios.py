@@ -167,7 +167,10 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
 
     옛 배포 흔적(경계 뒤 계약 v3 공통)이 옮길 곳(그 시나리오 최신 → 공식)과도 합쳐지지 않으면
     멈추지 않고 공통만 읽어 **일정 없이** 연다(`unmerged` — 지금 `resolve_equipment_session` 의 그
-    갈래, 고른 쌍은 그대로). 흔적이 없으면 예외를 그대로 낸다(지금 화면 「준비하지 못했습니다」)."""
+    갈래, 고른 쌍은 그대로). 갈래와 알림 글은 **마지막으로 막힌 예외**로 가른다(지금
+    `except EquipmentScenarioIncompatible as last` — 고른 리비전이 없어(KeyError) 옮길 곳이 합쳐지지
+    않아도 일정 없이 엶). 흔적이 없거나 마지막 예외가 합치기 예외가 아니면 그 예외를 낸다(지금 화면
+    「준비하지 못했습니다」)."""
     from capa_simulation import equipment_scenario_activation as activation
     from capa_simulation.persistence.equipment_cache import (
         latest_equipment_revision_id,
@@ -198,21 +201,27 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
             # 최신 → 공식으로 옮겨 연다(그 탭 편집본 버림 · 화면에 알림 — `pair_move`). 공식도
             # 막히면 옛 배포 흔적일 때만 일정 없이 열고, 아니면 그대로.
             moved = None
+            failures: list[Exception] = []
             if pair is not None:
                 from capa_simulation.api import pair_move
 
-                moved = pair_move.resolve(database, catalog, common_id, selection, error)
+                moved = pair_move.resolve(
+                    database, catalog, common_id, selection, error, failures=failures
+                )
             if moved is None:
+                last = failures[-1] if failures else error
                 if not catalog.legacy_trace_count or not isinstance(
-                    error, EquipmentScenarioIncompatible
+                    last, EquipmentScenarioIncompatible
                 ):
-                    raise
+                    if last is error:
+                        raise
+                    raise last from error
                 return activation.EquipmentSession(
                     catalog=catalog,
                     scenario=catalog.scenario(selection[0]),
                     schedule_revision_id=selection[1],
                     snapshot=load_merged_equipment_snapshot(database, common_id, None),
-                    notice=activation.unmerged_trace_notice(error),
+                    notice=activation.unmerged_trace_notice(last),
                     unmerged=True,
                 )
             selection, snapshot = moved

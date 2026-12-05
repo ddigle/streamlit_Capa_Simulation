@@ -179,10 +179,14 @@ def resolve(
     common_id: str,
     pair: Pair,
     error: Exception,
+    *,
+    failures: list[Exception] | None = None,
 ) -> tuple[Pair, EquipmentSnapshot] | None:
     """합쳐지지 않은 `pair` 의 옮길 곳 — 그 시나리오 최신 → 공식(지금 차례). 찾으면 (옮긴 쌍,
     스냅샷)이고, 그 쌍이 이 요청 탭의 쌍(`requested_pair`)이면 그 탭 편집본을 버리고 옮김을 적은
-    뒤 이 요청을 옮긴 쌍으로 읽는다. 공식도 막히면 None(부르는 쪽이 첫 예외를 그대로 낸다)."""
+    뒤 이 요청을 옮긴 쌍으로 읽는다. 공식도 막히면 None — 옮길 곳마다 막힌 예외는 `failures` 에
+    차례로 담는다(부르는 쪽이 마지막 예외로 가른다 — 지금 `_move_after_incompatible` 의
+    `raise last`)."""
     from capa_simulation import equipment_scenario_activation as activation
     from capa_simulation.api import equipment_scenarios
     from capa_simulation.persistence.equipment_cache import load_merged_equipment_snapshot
@@ -201,7 +205,9 @@ def resolve(
             continue
         try:
             snapshot = load_merged_equipment_snapshot(database, common_id, candidate[1])
-        except (EquipmentScenarioIncompatible, KeyError):
+        except (EquipmentScenarioIncompatible, KeyError) as failure:
+            if failures is not None:
+                failures.append(failure)
             continue
         if equipment_scenarios.requested_pair() == pair:
             _remember(pair, candidate, error, target.scenario_name, snapshot)
