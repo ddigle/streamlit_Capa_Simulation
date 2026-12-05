@@ -494,7 +494,7 @@
 }
 /* 몸은 단추 왼쪽 끝에 맞춰 서고(지금 st.popover), 창 오른쪽을 넘으면 parts.tsx placePopoverBody 가 왼쪽으로 민다. */
 /* 몸 꼴은 지금 st.popover 몸(stPopoverBody) 잰 값 — 폭은 최소 팝업 폭 20rem(280px — 보유 공정 표 · 등급 라디오는 그 안에 들어 늘지 않는다),
-   안 여백 calc(1.5rem − 1px) = 20px, 둥글기 12px, 바탕 = 페이지 바탕, 밝게는 테가 바탕색이고 그림자 0 4px 16px 16% 검정 · 어둡게는 테가
+   안 여백 calc(1.5rem − 1px) = 20px, 둥글기 12px, 바탕 = 페이지 바탕, 밝게는 테가 바탕색이고 그림자 0 4px 16px 16% 검정(토큰 --st-dialog-shadow) · 어둡게는 테가
    테두리 색이고 그림자 없음. 단추 아래 틈 0.25rem(잰 3.3px). 좁은 창은 창 폭 − 2rem 까지. */
 .adm-popover-body {
   position: absolute;
@@ -508,7 +508,7 @@
   border: var(--capa-bar-outline-width) solid var(--st-background-color);
   border-radius: 12px;
   background: var(--st-background-color);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--st-dialog-shadow);
 }
 :root[data-theme='dark'] .adm-popover-body:not([data-wide]) {
   border-color: var(--st-border-color);
