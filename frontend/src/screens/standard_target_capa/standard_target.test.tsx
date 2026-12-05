@@ -1,6 +1,6 @@
 // Purpose: 시험 — 화면 값 → 질의.
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { conditionParams, EMPTY_CONDITIONS, queryText, targetKey, type Texts, type WeekTable as WeekPayload } from './api.ts'
 import { noteResolved, readStandardTargetPreset, useConditions } from './conditions.ts'
 import { PasteDialog } from './dialogs.tsx'
@@ -79,10 +79,21 @@ describe('부품', () => {
         onChange={() => undefined}
       />,
     )
-    // 공용 풍선 부품 — 기다리는 동안 숨은 풍선(hidden)에 글이 있고 감싼 칸이 그 풍선을 가리킨다.
-    const tooltip = screen.getByRole('tooltip', { hidden: true })
-    expect(tooltip.textContent).toBe('Weeknum 칸을 먼저 고릅니다.')
-    expect(document.querySelector(`[aria-describedby="${tooltip.id}"]`)).not.toBeNull()
+    // 공용 풍선 부품 — 지금 help= 처럼 마크다운이라 닫힌 동안 풍선 칸이 없고, 초점 0.8초 뒤 글이 서며 표지가 그 풍선을 가리킨다.
+    expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(0)
+    vi.useFakeTimers()
+    try {
+      const mark = screen.getByRole('button', { name: '도움말' })
+      fireEvent.focus(mark)
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+      const tooltip = screen.getByRole('tooltip')
+      expect(tooltip.textContent).toBe('Weeknum 칸을 먼저 고릅니다.')
+      expect(mark.getAttribute('aria-describedby')).toBe(tooltip.id)
+    } finally {
+      vi.useRealTimers()
+    }
     expect((screen.getByLabelText('공정') as HTMLSelectElement).disabled).toBe(true)
   })
 

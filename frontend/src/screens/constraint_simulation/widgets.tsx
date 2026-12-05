@@ -7,7 +7,7 @@ import { Help as TipHelp } from '../../ui/Tip.tsx'
 
 /** 라벨 끝 ⓘ — 마우스 1초 · 초점 0.8초에 연다(지금 위젯 help 풍선 — 공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 자리 · 크기는 이 화면 꼴. */
 export function Help(props: { text: string | null | undefined; label?: string }) {
-  return <TipHelp text={props.text} label={props.label} markdown={false} buttonClassName="cs-help" />
+  return <TipHelp text={props.text} label={props.label} buttonClassName="cs-help" />
 }
 
 /** 캡션 한 줄 — `**굵게**` · `:material/이름:` · 마크다운 막음(`\(`)만 푼다(지금 st.caption 의 그 몫). */

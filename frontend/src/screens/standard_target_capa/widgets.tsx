@@ -13,7 +13,7 @@ import type { Option } from './api.ts'
 export function HelpTip(props: { text: string; testId?: string }) {
   return (
     <span className="stc-help" data-testid={props.testId}>
-      <TipHelp text={props.text} markdown={false} buttonClassName="stc-help-mark" />
+      <TipHelp text={props.text} buttonClassName="stc-help-mark" />
     </span>
   )
 }

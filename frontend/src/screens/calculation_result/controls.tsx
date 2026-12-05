@@ -45,7 +45,7 @@ export function InnerTabs(props: {
 
 /** 풍선 ⓘ — 칸 이름 곁 물음표(st 위젯 help — 공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). 표지 꼴은 이 화면 것. */
 export function HelpTip(props: { text: string | null | undefined }) {
-  return <TipHelp text={props.text} markdown={false} buttonClassName="calc-help" />
+  return <TipHelp text={props.text} buttonClassName="calc-help" />
 }
 
 function Label(props: { id?: string; text: string; help?: string | null | undefined; hidden?: boolean | undefined }) {

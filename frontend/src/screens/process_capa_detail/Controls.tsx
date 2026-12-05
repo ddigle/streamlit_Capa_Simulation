@@ -9,7 +9,7 @@ import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 /** 캡션 · 위젯 곁 풍선(지금 st.caption(help=) · 위젯 help — 물음표 원 하나, 마우스 1초 · 초점 0.8초에 글). 풍선은 공용 부품(Streamlit
  *  풍선 모습 · Esc 닫힘 · 한 번에 하나), 표지 자리 · 크기는 이 화면 꼴. */
 export function Help(props: { text: string | null | undefined; label?: string }) {
-  return <TipHelp text={props.text} label={props.label} markdown={false} className="pcd-help" buttonClassName="pcd-help-mark" />
+  return <TipHelp text={props.text} label={props.label} className="pcd-help" buttonClassName="pcd-help-mark" />
 }
 
 /** 캡션 한 줄 — 아이콘 · **굵은 낱말** · 글 · 풍선. 굵은 낱말은 서버가 나눠 준다. */
