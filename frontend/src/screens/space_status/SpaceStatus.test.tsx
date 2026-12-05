@@ -562,14 +562,19 @@ describe('Space 현황 화면', () => {
     fireEvent.click(view.getByTestId('capa-space-load-latest-popover'))
     const locked = view.getByTestId('capa-space-load-latest') as HTMLButtonElement
     expect(locked.disabled).toBe(true)
-    // 까닭은 브라우저 title 이 아니라 공용 풍선(aria-describedby — 지금 st.button(help=) 의 Streamlit 풍선)이다.
+    // 까닭은 브라우저 title 이 아니라 공용 풍선(aria-describedby — 지금 st.button(help=) 의 Streamlit 풍선, Markdown 이라 뜬 동안만 선다)이다.
     expect(locked.title).toBe('')
-    expect(document.getElementById(locked.getAttribute('aria-describedby') ?? '')?.textContent?.startsWith('체크하면 풀립니다.')).toBe(true)
+    const tipText = (button: HTMLButtonElement) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent ?? ''
+    fireEvent.pointerEnter(locked, { pointerType: 'mouse' })
+    await waitFor(() => expect(tipText(locked).startsWith('체크하면 풀립니다.')).toBe(true), { timeout: 2500 })
+    fireEvent.pointerLeave(locked, { pointerType: 'mouse' })
     const box = view.getByTestId('capa-space-load-latest-popover').parentElement?.querySelector('input[type=checkbox]') as HTMLInputElement
     fireEvent.click(box)
     const open = view.getByTestId('capa-space-load-latest') as HTMLButtonElement
     expect(open.disabled).toBe(false)
-    expect(document.getElementById(open.getAttribute('aria-describedby') ?? '')?.textContent).toBe('최신 r3으로 옮깁니다.')
+    fireEvent.pointerEnter(open, { pointerType: 'mouse' })
+    await waitFor(() => expect(tipText(open)).toBe('최신 r3으로 옮깁니다.'), { timeout: 2500 })
+    fireEvent.pointerLeave(open, { pointerType: 'mouse' })
     fireEvent.click(open)
     await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SWITCH' && notice.kind === 'success')).toBe(true))
     expect(requested.some((line) => line.includes('POST') && line.includes('/equipment-scenarios/edits/discard'))).toBe(true)

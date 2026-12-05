@@ -7,9 +7,10 @@ import { usePopoverDismiss } from '../../ui/modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { fuzzyFilter } from './fuzzy.ts'
 
-/** 이름 곁 「?」 풍선 — 지금 앱 위젯 help 표지(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). */
+/** 이름 곁 「?」 풍선 — 지금 앱 위젯 help 표지(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). 글은 지금 help= 처럼
+ *  Markdown 으로 그린다(서버가 마크다운 막음 처리한 글의 역빗금이 보이지 않게 — 공용 풍선 기본). */
 export function Help(props: { text: string | null | undefined }) {
-  return <TipHelp text={props.text} markdown={false} />
+  return <TipHelp text={props.text} />
 }
 
 /** 단추(지금 st.button) — 풍선(help=)은 브라우저 title 이 아니라 공용 풍선이다(지금 Streamlit 풍선 — 마우스 1초 · 초점 0.8초 · Esc 닫힘).
@@ -32,14 +33,15 @@ export function StButton(props: {
         className={`st-button st-button-${props.kind ?? 'secondary'}${props.stretch ? ' st-stretch' : ''}`}
         onClick={props.onClick}
         disabled={props.disabled}
-        aria-describedby={props.help ? tip.id : undefined}
+        aria-describedby={props.help && tip.open ? tip.id : undefined}
         data-testid={props.testId}
         {...(props.help ? tip.handlers : {})}
       >
         {props.icon ? <Icon name={props.icon} /> : null}
         <span>{props.label}</span>
       </button>
-      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
+      {/* help= 글은 지금 Streamlit 풍선처럼 Markdown(뜬 동안만 짓는다). */}
+      {props.help ? <TipBubble tip={tip} text={props.help} markdown /> : null}
     </>
   )
 }
@@ -290,7 +292,7 @@ export function StPopover(props: {
         className="st-button st-button-secondary st-popover-button"
         aria-expanded={open}
         disabled={props.disabled}
-        aria-describedby={props.help ? tip.id : undefined}
+        aria-describedby={props.help && tip.open ? tip.id : undefined}
         data-testid={props.testId}
         onClick={() => setOpen(!open)}
         {...(props.help ? tip.handlers : {})}
@@ -299,7 +301,7 @@ export function StPopover(props: {
         <span>{props.label}</span>
         <Icon name={open ? 'expand_less' : 'expand_more'} />
       </button>
-      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
+      {props.help ? <TipBubble tip={tip} text={props.help} markdown /> : null}
       {open ? (
         <div className="st-popover-body" style={props.width ? { width: `min(${props.width}px, 92vw)` } : undefined}>
           {props.children}
