@@ -439,9 +439,6 @@
   color: var(--capa-text-muted);
   cursor: pointer;
 }
-.eq-add-row {
-  justify-self: start;
-}
 
 /* 설비 마스터 */
 .eq-master {

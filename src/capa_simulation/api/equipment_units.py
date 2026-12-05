@@ -264,7 +264,16 @@ def baseline_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict
         "readOnly": _master_lock(),
         "applyHelp": f"{small_editor_required_note(BASELINE_TARGET)} {SMALL_EDITOR_NOTE}",
         "notice": notice,
+        # 표 막대 CSV 는 설비 화면 내려받기 등급부터(지금 grade_ui.toolbar_scope("equipment.export") — 찾기 · 크게 보기는 남는다).
+        "csv": _can("equipment.export"),
     }
+
+
+def _can(action: str) -> bool:
+    """화면 등급으로 그 동작을 세우나(`grades.allowed` — 지금 `sso_identity.viewer_can`)."""
+    from capa_simulation.auth import grades
+
+    return grades.allowed(action)
 
 
 def _baseline_frame(item: EquipmentDraft, rows: Sequence[Any]) -> tuple[pd.DataFrame, int]:

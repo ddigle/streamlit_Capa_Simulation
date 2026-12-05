@@ -90,17 +90,19 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
     expect(rule(CUR_CELLS_CSS, '.emg-c.is-locked .emg-cb')['cursor']).toBe('not-allowed')
   })
 
-  it('st.data_editor 짝 작은 편집표(기존 보유대수 · 비가동 일정)는 glide 칸처럼 페이지 바탕이고, 잠긴 칸(표 전체 잠김)은 흐리지 않는다', () => {
+  it('st.data_editor 짝 작은 편집표(기존 보유대수 · 비가동 일정)는 로컬 편집 꾸러미 표 — 고칠 수 없는 등급은 같은 표의 읽기 꼴, 그릇은 막대를 자르지 않는다', () => {
     // 지금 두 표는 st.data_editor(_selectable_editor · 고칠 수 없는 등급은 locked_editor disabled=True — glide 는 표 전체가 잠기면
-    // 칸을 흐리지 않는다: 열람 장면 기존 보유대수 칸 글 24,24,27).
+    // 칸을 흐리지 않는다: 열람 장면 기존 보유대수 칸 글 24,24,27). 새 앱은 EditGrid local(readOnly — 흐린 칸 표지 is-faded 는 고정 칸만).
     expect(CUR_WORKSPACE_PY).toMatch(/def _selectable_editor\(/)
     expect(CUR_WORKSPACE_PY).toMatch(/def locked_editor\([\s\S]*?disabled=True,/)
-    expect(rule(MASTER_CSS, '.eqm-small-table .eq-grid-table td')['background']).toBe('var(--capa-surface-page)')
-    expect(rule(MASTER_CSS, '.eqm-small-table .eq-grid-table td[data-locked]')['color']).toBe('var(--capa-text)')
-    expect(rule(TABLES_CSS, '.eq-dt-scroll')['background']).toBe('var(--st-background-color, var(--capa-surface-page))')
-    expect(rule(TABLES_CSS, '.eq-dt-table td[data-locked]')['color']).toBe('var(--capa-text)')
-    // 바뀐 줄 칠은 페이지 바탕 규칙보다 앞선다(tr 이 하나 더).
-    expect(rule(MASTER_CSS, '.eqm-small-table tr[data-changed] td')['background']).toBe('var(--st-yellow-background-color)')
+    for (const name of ['Baseline.tsx', 'DowntimeTable.tsx']) {
+      const source = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/${name}`, 'utf8')
+      expect(source).toMatch(/<EditGrid[\s\S]*?local=\{\{/)
+      expect(source).not.toMatch(/<table /)
+    }
+    // 막대(.capa-table-tools — 표 위 37px)는 표 그릇 밖으로 선다 — 그릇이 넘침을 자르면 막대가 잘린다.
+    expect(rule(MASTER_CSS, '.eqm-small-table')['overflow']).toBeUndefined()
+    expect(TABLES_CSS).not.toMatch(/\.eq-dt-table|\.eq-glide-table/)
   })
 
   it('설비명 고정 칸은 고르기 칸 폭 뒤에 서고(지금 .emg-c-name left) 표는 고정 칸 폭이다', () => {

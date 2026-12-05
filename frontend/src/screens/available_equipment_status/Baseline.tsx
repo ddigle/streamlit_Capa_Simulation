@@ -1,15 +1,20 @@
 // Purpose: 표 고르기 「기존 보유대수」 의 작은 편집표 — 지금 render_small_editor(기존 보유대수 갈래)의 꼴.
 // 손대지 않은 예시 행 경고 ·
 // 「예시 행 n건 지우기」 → 작업 줄 한 줄(「편집본에 적용」(풍선 — 필수 칸 · 적용 전 편집) · 「모두 선택」 · 「선택 ▾」(선택 해제 ·
-// 선택 행 삭제) · 끝에 「표 보기 ▾」(공정 · 분류 거름 · 「보기 적용」)) → 삭제 확인 줄(값 한 줄 · 「삭제 확정」 · 「취소」) → 고르기
-// 칸 붙은 편집표(공정 · 분류 · 기존 보유대수(소수 둘째 자리 「대」) · 비고, 줄 더하기). 적용 전 편집은 이 화면 안 값이고(탭 점 ·
-// 떠나기 확인은 onDirty), 「편집본에 적용」 이 서버 편집본에 넣는다(PUT …/tables/baseline — 결정 7). 열람 등급은 같은 표를 잠근
-// 꼴(작업 줄 단추 · 예시 행 줄 · 고르기 칸 없이 「표 보기 ▾」 와 잠긴 표).
+// 선택 행 삭제) · 끝에 「표 보기 ▾」(공정 · 분류 거름 · 「보기 적용」)) → 삭제 확인 줄(값 한 줄 · 「삭제 확정」 · 「취소」) → 편집표.
+// 편집표는 지금 st.data_editor 꼴 — 편집 표 바닥의 로컬 편집 꾸러미(grid/model/local · EditGrid local): 맨 앞 「선택」 불 칸(고정 · 저장되지
+// 않음) · 공정(고정 칸 — 흐린 글) · 분류 · 기존 보유대수(「%.2f 대」, 0 이상) · 비고, 줄 표지 칸 · 표 안 끝 줄(줄 더하기) · 고른 줄 지우기 ·
+// 표에 올리면 막대(줄 더하기 ↔ 고른 줄 지우기 · 칸 보이기 · CSV(설비 내려받기 등급) · 찾기 · 전체 화면) · 높이 상한 350. 적용 전 편집은 이
+// 화면 안 값이고(탭 점 · 떠나기 확인은 onDirty), 「편집본에 적용」 이 서버 편집본에 넣는다(PUT …/tables/baseline — 결정 7) — 필수 칸을
+// 하나라도 비운 줄은 보내지 않는다(지금 st.data_editor 가 그런 새 줄을 보내지 않음). 「선택 행 삭제 → 삭제 확정」 은 남은 줄로 적용을 한 번
+// 부른다(되살리기 단계 없음 — AE2 그대로). 거름이 행을 줄인 동안은 줄 표지 · 끝 줄 · 줄 지우기가 없다(지금 num_rows fixed). 열람 등급은
+// 같은 표를 잠근 꼴(작업 줄 단추 · 예시 행 줄 · 「선택」 칸 없이 「표 보기 ▾」 와 잠긴 표).
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { ApiError } from '../../api/client.ts'
-import { EditMark } from '../../grid/view/LocalBar.tsx'
-import { useGlideWidths, type GlideColumn } from '../../grid/view/glideWidth.ts'
+import type { CellValue } from '../../grid/core/format.ts'
+import { LocalTable, type LocalColumn } from '../../grid/model/local.ts'
+import { EditGrid } from '../../grid/view/EditGrid.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
@@ -29,6 +34,8 @@ type BaselinePayload = {
   readOnly: string | null
   applyHelp: string
   notice: string | null
+  /** 표 막대 CSV 를 세우나(설비 화면 내려받기 등급 — 지금 toolbar_scope("equipment.export")). */
+  csv?: boolean
 }
 
 type ApplyReply = {
@@ -51,8 +58,30 @@ function sameRows(left: readonly Row[], right: readonly Row[]): boolean {
   return left.length === right.length && left.every((row, index) => row.every((cell, at) => cell === right[index]?.[at]))
 }
 
-function countText(value: number | null): string {
-  return value === null ? '' : `${value.toFixed(2)} 대`
+// 「선택」 칸 머리 풍선 — 지금 _selectable_editor CheckboxColumn help.
+const SELECT_HELP = '일괄 삭제할 행을 고릅니다. 필터를 걸어도 고를 수 있고, 저장되지 않습니다.'
+
+/** 표 칸 — 지금 column_config(공정 TextColumn required pinned · 분류 required · 기존보유대수 NumberColumn min 0 "%.2f 대" required · 비고). */
+function baselineColumns(editable: boolean): LocalColumn[] {
+  const data: LocalColumn[] = [
+    { name: BASELINE_COLUMNS[0], fmt: { kind: 'text' }, required: true, faded: true },
+    { name: BASELINE_COLUMNS[1], fmt: { kind: 'text' }, required: true },
+    { name: BASELINE_COLUMNS[2], fmt: { kind: 'unit', digits: 2, min: 0, suffix: ' 대' }, required: true },
+    { name: BASELINE_COLUMNS[3], fmt: { kind: 'text' } },
+  ]
+  return editable ? [{ name: '선택', fmt: { kind: 'bool' }, help: SELECT_HELP }, ...data] : data
+}
+
+/** 표의 지금 값(「선택」 칸을 뗀 네 칸) → 줄. */
+function rowOf(line: readonly CellValue[], off: number): Row {
+  const text = (value: CellValue | undefined) => (value === null || value === undefined ? '' : String(value))
+  const count = line[off + 2]
+  return [text(line[off]), text(line[off + 1]), typeof count === 'number' && Number.isFinite(count) ? count : null, text(line[off + 3])]
+}
+
+/** 필수 칸(공정 · 분류 · 기존 보유대수)을 하나라도 비운 줄. */
+function incomplete(row: Row): boolean {
+  return !row[0].trim() || !row[1].trim() || row[2] === null
 }
 
 export function Baseline(props: {
@@ -71,15 +100,39 @@ export function Baseline(props: {
     placeholderData: (previous) => previous,
   })
   const data = query.data
-  const [rows, setRows] = useState<Row[] | null>(null)
-  const [checked, setChecked] = useState<ReadonlySet<number>>(() => new Set())
+  const editable = Boolean(data && !data.readOnly)
+  const off = editable ? 1 : 0
+  // 편집표 — 받은 표(편집본 판)마다 새로 선다(적용 · 예시 행 지우기 뒤 · 다른 표 고침으로 판이 바뀌면).
+  const table = useMemo(
+    () =>
+      data
+        ? new LocalTable({
+            table: 'equipment_baseline',
+            title: '기존 보유대수',
+            columns: baselineColumns(!data.readOnly),
+            pinned: data.readOnly ? 1 : 2,
+            rows: data.rows.map((row) => (data.readOnly ? [...row] : [0, ...row])),
+          })
+        : null,
+    [data],
+  )
+  const version = useSyncExternalStore(
+    (listener) => (table ? table.store.subscribe(listener) : () => {}),
+    () => (table ? table.store.version() : 0),
+  )
   const [pendingDelete, setPendingDelete] = useState<number[] | null>(null)
   const [requested, setRequested] = useState<View>(EMPTY_VIEW)
   const [applied, setApplied] = useState<View>(EMPTY_VIEW)
-  const [editing, setEditing] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const shown = useMemo(() => rows ?? data?.rows ?? [], [rows, data])
-  const dirty = Boolean(data && rows && !sameRows(rows, data.rows))
+  // 표의 지금 값(네 칸) · 고른 줄(「선택」 칸) — 표가 바뀔 때마다 다시 읽는다.
+  const { shown, checked } = useMemo(() => {
+    void version
+    const values = table?.values() ?? []
+    return { shown: values.map((line) => rowOf(line, off)), checked: editable ? values.flatMap((line, index) => (line[0] === 1 ? [index] : [])) : [] }
+    // 표 판(version)이 바뀌면 값을 다시 읽는다(값은 표 저장소에서 읽는다).
+    // oxlint-disable-next-line react/memo-dependencies
+  }, [table, version, off, editable])
+  const dirty = Boolean(data && !sameRows(shown, data.rows))
   useEffect(() => onDirty(dirty), [dirty, onDirty])
   // 표 고르기를 옮겨 이 편집표가 사라지면 적용 전 편집도 사라진다(지금 그리지 않은 위젯) — 탭 점을 걷는다.
   useEffect(() => () => onDirty(false), [onDirty])
@@ -92,42 +145,33 @@ export function Baseline(props: {
     const read = (data?.rows ?? shown).map((row, index) => ({ row, index }))
     return viewRows(entries, read, keeps)
   }, [shown, applied, data])
+  const visibleRows = useMemo(() => (filtered ? Int32Array.from(visible.map(({ index }) => index)) : null), [filtered, visible])
   const view = viewButton(filtered)
-  // 칸 폭 — 지금 glide 자동 폭(머리 글 + 편집 표지 · 보이는 줄 글) + 남는 폭 고루(width="stretch"). 「선택」 은 불 칸(글 없음).
-  const scroll = useRef<HTMLDivElement>(null)
-  const glideColumns = useMemo((): GlideColumn[] => {
-    if (!data) return []
-    const editable = !data.readOnly
-    // 「선택」 은 고정 칸(지금 CheckboxColumn pinned).
-    const out: GlideColumn[] = editable ? [{ label: '선택', texts: [], icon: true, pinned: true }] : []
-    BASELINE_COLUMNS.forEach((name, at) =>
-      // 공정은 고정 칸(지금 TextColumn pinned) — 남는 폭을 받지 않는다.
-      out.push({ label: name, texts: visible.map(({ row }) => (at === 2 ? countText(row[2] as number | null) : String(row[at] ?? ''))), icon: editable, pinned: at === 0 }),
-    )
-    return out
-  }, [data, visible])
-  const widths = useGlideWidths(scroll, glideColumns)
   const options = (at: 0 | 1) => [...new Set(shown.map((row) => row[at]).filter(Boolean))].map((value) => ({ value, label: value }))
-  if (!data) return <p className="eqm-side-empty">…</p>
+  if (!data || !table) return <p className="eqm-side-empty">…</p>
   const readOnly = data.readOnly
 
   const adopt = (reply: ApplyReply) => {
     for (const item of reply.results) flash(item.text, item.kind)
     queryClient.setQueryData([SCREEN, 'baseline', draftId, reply.rev], reply.baseline)
-    setRows(null)
-    setChecked(new Set())
     props.onApplied(reply)
   }
   const apply = async (next: Row[]) => {
     setBusy(true)
     try {
-      adopt(await send<ApplyReply>('PUT', `/equipment/drafts/${draftId}/tables/baseline`, { rows: next }))
+      // 필수 칸을 비운 줄은 보내지 않는다(지금 st.data_editor 가 그런 새 줄을 서버에 보내지 않는다 — 단추 풍선이 미리 말한다).
+      adopt(await send<ApplyReply>('PUT', `/equipment/drafts/${draftId}/tables/baseline`, { rows: next.filter((row) => !incomplete(row)) }))
     } catch (error) {
       // 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 연다.
       if (!isDraftMoved(error)) flash(error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed, 'error')
     } finally {
       setBusy(false)
     }
+  }
+  /** 표의 지금 값 — 열린 칸 편집 · 보내는 중인 고침이 표에 닿은 뒤 읽는다. */
+  const current = async (): Promise<Row[]> => {
+    await table.sender.settled()
+    return table.values().map((line) => rowOf(line, off))
   }
   const dropExamples = async () => {
     try {
@@ -137,13 +181,7 @@ export function Baseline(props: {
       if (!isDraftMoved(error)) flash(error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed, 'error')
     }
   }
-  const setCell = (index: number, at: number, value: string | number | null) => {
-    const next = shown.map((row) => [...row] as Row)
-    const target = next[index]
-    if (!target) return
-    target[at] = value as never
-    setRows(next)
-  }
+  const pick = (rows: readonly number[], on: boolean) => table.write(rows, 0, on ? 'true' : 'false')
 
   return (
     <div className="eqm-small" data-testid="equipment_small_baseline">
@@ -162,25 +200,25 @@ export function Baseline(props: {
           <>
             {/* 단추 풍선은 지금 st.button(help=) 의 Streamlit 풍선 — 공용 풍선(title 아님). */}
             <Tipped text={data.applyHelp} className="eqm-tipwrap" focusable={busy}>
-              <button type="button" className="capa-button capa-button-primary" disabled={busy} onClick={() => void apply(shown)} data-testid="equipment_baseline_apply">
+              <button type="button" className="capa-button capa-button-primary" disabled={busy} onClick={() => void current().then(apply)} data-testid="equipment_baseline_apply">
                 <Icon name="check" /> 편집본에 적용
               </button>
             </Tipped>
             <Tipped text="「표 보기」 의 필터에 맞는 행을 모두 고릅니다.">
-              <button type="button" className="capa-button" onClick={() => setChecked(new Set(visible.map(({ index }) => index)))}>
+              <button type="button" className="capa-button" onClick={() => pick(visible.map(({ index }) => index), true)}>
                 <Icon name="checklist" /> 모두 선택
               </button>
             </Tipped>
             <Popover label="선택" icon="check_box" name="equipment_baseline_selection_menu_v1">
               {(close) => (
                 <div className="eqm-menu">
-                  <button type="button" className="capa-button" onClick={() => setChecked(new Set())}>
+                  <button type="button" className="capa-button" onClick={() => pick(checked, false)}>
                     <Icon name="deselect" /> 선택 해제
                   </button>
                   <button
                     type="button"
                     className="capa-button"
-                    disabled={checked.size === 0}
+                    disabled={checked.length === 0}
                     onClick={() => {
                       setPendingDelete([...checked])
                       close()
@@ -222,7 +260,7 @@ export function Baseline(props: {
               onClick={() => {
                 const drop = new Set(pendingDelete)
                 setPendingDelete(null)
-                void apply(shown.filter((_row, index) => !drop.has(index)))
+                void current().then((rows) => apply(rows.filter((_row, index) => !drop.has(index))))
               }}
             >
               <Icon name="delete_forever" /> 삭제 확정
@@ -233,99 +271,22 @@ export function Baseline(props: {
           </button>
         </div>
       ) : null}
-      <div className="eqm-small-table" ref={scroll}>
-        <table className="eq-grid-table eq-glide-table" style={{ width: widths.reduce((sum, width) => sum + width, 0) || undefined }}>
-          <colgroup>
-            {widths.map((width, index) => (
-              <col key={index} style={{ width }} />
-            ))}
-          </colgroup>
-          <thead>
-            <tr>
-              {!readOnly ? (
-                <th className="eqm-check-cell">
-                  <EditMark />
-                  선택
-                </th>
-              ) : null}
-              {BASELINE_COLUMNS.map((name) => (
-                <th key={name}>
-                  {readOnly ? null : <EditMark />}
-                  {name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map(({ row, index }) => (
-              <tr key={index} data-changed={(data.rows[index] && !data.rows[index]?.every((cell, at) => cell === row[at])) || index >= data.rows.length || undefined}>
-                {!readOnly ? (
-                  <td className="eqm-check-cell">
-                    <input
-                      type="checkbox"
-                      aria-label={`${row[0]} ${row[1]} 고르기`}
-                      checked={checked.has(index)}
-                      onChange={() => {
-                        const next = new Set(checked)
-                        if (next.has(index)) next.delete(index)
-                        else next.add(index)
-                        setChecked(next)
-                      }}
-                    />
-                  </td>
-                ) : null}
-                {([0, 1, 2, 3] as const).map((at) => {
-                  const id = `${index}:${at}`
-                  const value = row[at]
-                  const text = at === 2 ? countText(value as number | null) : String(value ?? '')
-                  return (
-                    <td
-                      key={at}
-                      data-locked={readOnly ? 'grade' : undefined}
-                      data-align={at === 2 ? 'right' : undefined}
-                      title={readOnly ?? undefined}
-                      onClick={() => (!readOnly ? setEditing(id) : undefined)}
-                    >
-                      {editing === id ? (
-                        <input
-                          // oxlint-disable-next-line jsx-a11y/no-autofocus -- 칸을 연 그 칸에 초점(편집표 칸 열기)
-                          autoFocus
-                          aria-label={data.columns[at] ?? ''}
-                          type={at === 2 ? 'number' : 'text'}
-                          min={at === 2 ? 0 : undefined}
-                          step="any"
-                          defaultValue={at === 2 ? (value === null ? '' : String(value)) : String(value ?? '')}
-                          onBlur={(event) => {
-                            const raw = event.currentTarget.value
-                            setCell(index, at, at === 2 ? (raw.trim() === '' ? null : Number(raw)) : raw)
-                            setEditing(null)
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') event.currentTarget.blur()
-                            if (event.key === 'Escape') setEditing(null)
-                          }}
-                        />
-                      ) : (
-                        text
-                      )}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!readOnly ? (
-          <button
-            type="button"
-            className="eqm-add-row"
-            disabled={filtered}
-            title={filtered ? '「표 보기」 필터가 걸린 동안은 줄을 더하거나 지울 수 없습니다 — 필터를 비우고 「보기 적용」 을 누릅니다' : '줄 더하기'}
-            onClick={() => setRows([...shown.map((row) => [...row] as Row), ['', '', null, '']])}
-          >
-            <Icon name="add" /> 줄 더하기
-          </button>
-        ) : null}
+      <div className="eqm-small-table" data-testid="equipment_baseline_table">
+        <EditGrid
+          store={table.store}
+          sender={readOnly ? null : table.sender}
+          readOnly={Boolean(readOnly)}
+          label="기존 보유대수"
+          visibleRows={visibleRows}
+          local={{
+            dynamic: !readOnly && !filtered,
+            onAddRow: () => table.addRow(),
+            onDeleteRows: (picked) => table.deleteRows(picked),
+            csv: data.csv ? (shownCols) => table.csv(shownCols) : null,
+            name: 'equipment_baseline_editor',
+            fullscreen: true,
+          }}
+        />
       </div>
     </div>
   )

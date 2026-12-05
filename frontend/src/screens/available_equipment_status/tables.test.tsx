@@ -1,5 +1,5 @@
-// Purpose: 비가동 일정 작은 편집표 — 적용 전 편집 표지 · 「편집본에 적용」 이 필수 칸 빈 새 줄을 빼고 보냄 · 고른 행 삭제 확인 줄 · 열람 잠금.
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+// Purpose: 비가동 일정 작은 편집표(로컬 편집 꾸러미 — 지금 st.data_editor 꼴) — 적용 전 편집 표지 · 「편집본에 적용」 이 필수 칸 빈 새 줄을 빼고 보냄 · 고른 행 삭제 확인 줄 · 열람 · 낡은 세션 잠금 · 막대.
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { createRef, type MutableRefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DowntimeTable } from './DowntimeTable.tsx'
@@ -79,13 +79,38 @@ function mount(onDirty = vi.fn<(dirty: boolean) => void>()) {
   return { view, flushRef, onDirty }
 }
 
+/** 편집표 칸 — 보기 줄 r · 칸 c(「선택」 칸 0 부터). */
+function cell(root: HTMLElement, r: number, c: number): HTMLElement {
+  return root.querySelectorAll('.cg-row:not(.cg-append)')[r]?.querySelectorAll<HTMLElement>('[role="gridcell"]')[c] as HTMLElement
+}
+
+async function settle() {
+  await act(async () => {
+    for (let k = 0; k < 8; k += 1) await Promise.resolve()
+  })
+}
+
+/** 지금 칸에서 오른쪽으로 n 칸 옮겨 글을 적고 Enter. */
+async function typeAt(root: HTMLElement, right: number, text: string) {
+  const input = root.querySelector('[data-testid="equipment_downtime_table"] textarea') as HTMLTextAreaElement
+  for (let k = 0; k < right; k += 1) fireEvent.keyDown(input, { key: 'ArrowRight' })
+  fireEvent.input(input, { target: { value: text } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await settle()
+  return input
+}
+
 describe('DowntimeTable', () => {
   it('칸을 고치면 적용 전 편집이 되고, 적용은 필수 칸 빈 새 줄을 빼고 표 통째로 보낸다', async () => {
     const { view, flushRef, onDirty } = mount()
-    const cell = await view.findByLabelText('상세사유 DEMO-01')
-    fireEvent.change(cell, { target: { value: 'DEMO 고침' } })
+    await view.findByText('DEMO-01')
+    const root = view.container
+    await typeAt(root, 5, 'DEMO 고침')
     await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(true))
-    fireEvent.click(view.getByTestId('equipment_downtime_add_row'))
+    // 표 안 끝 줄로 빈 줄을 더한다(지금 trailing row) — 필수 칸이 비어 보내지 않는다.
+    fireEvent.pointerDown(root.querySelector('.cg-append-cell') as HTMLElement, { button: 0 })
+    fireEvent.keyDown(root.querySelector('textarea') as HTMLTextAreaElement, { key: 'Escape' })
+    await settle()
     expect(flushRef.current?.()).toEqual({
       rows: [
         { at: 0, cells: ['DEMO-01', '고장', '2026-11-03', '', 'DEMO 고침', ''] },
@@ -115,17 +140,23 @@ describe('DowntimeTable', () => {
       return envelope({ table: table(renamed), ...side })
     }
     const { view, onDirty } = mount()
-    fireEvent.change(await view.findByLabelText('상세사유 DEMO-01'), { target: { value: '늦은 고침' } })
+    await view.findByText('DEMO-01')
+    await typeAt(view.container, 5, '늦은 고침')
     await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(true))
     fireEvent.click(view.getByText('편집본에 적용'))
-    expect(await view.findByLabelText('상세사유 DEMO-01-R')).toBeTruthy()
+    expect(await view.findByText('DEMO-01-R')).toBeTruthy()
     await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(false))
     expect(reads).toBe(2)
   })
 
-  it('고른 행 삭제는 확인 줄을 세우고 「삭제 확정」 이 업무 키로 보낸다', async () => {
-    const { view } = mount()
-    fireEvent.click(await view.findByLabelText('선택 DEMO-02'))
+  it('고른 행 삭제는 「선택」 불 칸으로 고르고 확인 줄을 세우며 「삭제 확정」 이 업무 키로 보낸다 — 「선택」 만 고른 것은 적용 전 편집이 아니다', async () => {
+    const { view, onDirty } = mount()
+    await view.findByText('DEMO-02')
+    const root = view.container
+    fireEvent.pointerDown(cell(root, 1, 0).querySelector('.cg-bool-box') as HTMLElement, { button: 0, clientX: 33 + 10, clientY: 32 + 31 + 10 })
+    await settle()
+    expect(cell(root, 1, 0).querySelector('.cg-bool-box')?.hasAttribute('data-on')).toBe(true)
+    expect(onDirty).not.toHaveBeenLastCalledWith(true)
     fireEvent.click(view.getByRole('button', { name: /선택/, expanded: false }))
     fireEvent.click(view.getByText('선택 행 삭제'))
     expect(view.getByText('비가동 일정 1건 지움')).toBeTruthy()
@@ -135,13 +166,60 @@ describe('DowntimeTable', () => {
     expect(sent?.keys).toEqual([['DEMO-02', '공사', '2026-11-05']])
   })
 
-  it('열람 등급은 같은 표를 잠근 채 — 작업 줄 · 고르기 칸 · 줄 더하기 없이 「표 보기」 만', async () => {
+  it('표는 지금 st.data_editor 꼴 — 줄 표지 · 끝 줄 · 머리 편집 표지, 「선택」 · 설비명 고정 칸(설비명 흐린 글), 막대(줄 더하기 · 칸 보이기 · 찾기 · 전체 화면 — CSV 는 등급 판 csv 가 켤 때만)', async () => {
+    const { view } = mount()
+    await view.findByText('DEMO-01')
+    const root = view.container
+    expect([...root.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['선택', '설비명', '비가동유형', '시작일', '종료일', '상세사유', '비고'])
+    expect(root.querySelectorAll('[role="columnheader"] .cg-edit-mark')).toHaveLength(7)
+    expect(root.querySelectorAll('.cg-row:not(.cg-append) .cg-marker').length).toBe(2)
+    expect(root.querySelector('[data-testid="cg-append"]')).not.toBeNull()
+    expect(cell(root, 0, 1).className).toContain('is-faded')
+    expect(cell(root, 0, 1).className).toContain('cg-frozen-last')
+    const labels = () => [...root.querySelectorAll('[data-testid="cg-local-bar"] button')].map((button) => button.getAttribute('aria-label'))
+    expect(labels()).toEqual(['줄 더하기', '칸 보이기 · 숨기기', '찾기', '전체 화면'])
+    cleanup()
+    reply = () => envelope({ table: table({ csv: true }), ...side })
+    const withCsv = mount()
+    await withCsv.view.findByText('DEMO-01')
+    expect([...withCsv.view.container.querySelectorAll('[data-testid="cg-local-bar"] button')].map((button) => button.getAttribute('aria-label'))).toContain('CSV 내려받기')
+  })
+
+  it('「모두 선택」 은 요청 보기에 맞는 줄의 「선택」 칸을 켜고 「보기 적용」 이면 풀린다, 거른 동안은 줄 표지 · 끝 줄이 없다', async () => {
+    const { view } = mount()
+    await view.findByText('DEMO-01')
+    const root = view.container
+    fireEvent.click(view.getByText('모두 선택'))
+    await settle()
+    expect([0, 1].map((r) => cell(root, r, 0).querySelector('.cg-bool-box')?.hasAttribute('data-on'))).toEqual([true, true])
+    fireEvent.click(view.getByRole('button', { name: /표 보기/ }))
+    fireEvent.click(view.getByText('보기 적용'))
+    await settle()
+    expect([0, 1].map((r) => cell(root, r, 0).querySelector('.cg-bool-box')?.hasAttribute('data-on'))).toEqual([false, false])
+  })
+
+  it('낡은 세션은 표 칸을 모두 잠근 흐린 글 · 줄 수 고정(줄 표지 · 끝 줄 없음) — 「선택」 칸만 고친다', async () => {
+    reply = () => envelope({ table: table({ stale: true, staleLock: '낡은 세션', deleteLock: '낡은 세션' }), ...side })
+    const { view } = mount()
+    await view.findByText('DEMO-01')
+    const root = view.container
+    expect(root.querySelector('.cg-marker')).toBeNull()
+    expect(root.querySelector('[data-testid="cg-append"]')).toBeNull()
+    expect([...root.querySelectorAll('[role="columnheader"]')].map((head) => Boolean(head.querySelector('.cg-edit-mark')))).toEqual([true, false, false, false, false, false, false])
+    expect(cell(root, 0, 4).className).toContain('is-faded')
+    const input = await typeAt(root, 5, '안 들어감')
+    expect(input.className).not.toContain('is-editing')
+    expect(cell(root, 0, 5).textContent).toBe('')
+  })
+
+  it('열람 등급은 같은 표를 잠근 채 — 작업 줄 · 「선택」 칸 · 줄 더하기 없이 「표 보기」 만', async () => {
     reply = () => envelope({ table: table({ readOnly: '실무자부터 비가동 일정을 저장할 수 있습니다' }), ...side })
     const { view } = mount()
     expect(await view.findByText('DEMO-01')).toBeTruthy()
     expect(view.queryByText('편집본에 적용')).toBeNull()
-    expect(view.queryByLabelText('선택 DEMO-01')).toBeNull()
-    expect(view.queryByTestId('equipment_downtime_add_row')).toBeNull()
+    expect([...view.container.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).not.toContain('선택')
+    expect(view.container.querySelector('.cg-marker')).toBeNull()
+    expect(view.container.querySelector('[data-testid="cg-append"]')).toBeNull()
     expect(view.getByText('표 보기')).toBeTruthy()
   })
 })

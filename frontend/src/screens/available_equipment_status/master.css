@@ -378,12 +378,6 @@
   padding: 0 6px;
   text-align: center;
 }
-/* 기존 보유대수 작은 편집표의 「선택」 칸은 그대로 34px. */
-.eq-grid-table:not(.eqm-grid-table) .eqm-check-cell {
-  width: 34px;
-  min-width: 34px;
-  max-width: 34px;
-}
 .eq-grid-table [data-sticky='check'] {
   left: 0;
 }
@@ -955,57 +949,14 @@
   justify-self: start;
 }
 
-/* 기존 보유대수 작은 편집표 */
+/* 기존 보유대수 작은 편집표 — 표는 편집 표 바닥 로컬 편집 꾸러미(EditGrid local)가 그린다(막대가 표 위 작업 줄 오른쪽 끝에 서게 그릇은 넘침을 자르지 않는다). */
 .eqm-small {
   display: grid;
   gap: 0.55rem;
   min-width: 0;
 }
 .eqm-small-table {
-  display: grid;
-  gap: 0.35rem;
   min-width: 0;
-  max-height: 560px;
-  overflow: auto;
-}
-/* 「기존 보유대수」 작은 편집표는 지금 st.data_editor(glide) — 표 글꼴 토큰(본문 글꼴 sm, 머리도 400 sm). 설비 마스터
-   표(emg)는 한글 13px · 머리 12px/700. */
-.eqm-small-table .eq-grid-table {
-  width: 100%;
-  font-family: var(--st-font);
-  font-size: var(--st-font-sizes-sm);
-}
-.eqm-small-table .eq-grid-table th {
-  font-size: inherit;
-  font-weight: 400;
-}
-/* 기존 보유대수 작은 편집표(지금 st.data_editor) 칸 바탕은 페이지 바탕(glide 칸 247,248,250). 잠긴 칸은 표 전체가 잠긴 때(열람 등급 —
-   지금 locked_editor disabled=True)뿐이라 glide 처럼 흐리지 않는다(열람 장면 칸 글 24,24,27). */
-.eqm-small-table .eq-grid-table td {
-  background: var(--capa-surface-page);
-}
-.eqm-small-table .eq-grid-table td[data-locked] {
-  color: var(--capa-text);
-}
-.eqm-small-table tr[data-changed] td {
-  background: var(--st-yellow-background-color);
-}
-.eqm-add-row {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border: 1px dashed var(--capa-border-strong);
-  border-radius: var(--st-base-radius);
-  background: transparent;
-  color: var(--capa-text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.eqm-add-row:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 
 /* 저장 이력 */

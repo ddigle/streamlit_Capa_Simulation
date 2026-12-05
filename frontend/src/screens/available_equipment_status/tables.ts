@@ -20,6 +20,8 @@ export type DowntimePayload = {
   stale: boolean
   staleLock: string | null
   deleteLock: string | null
+  /** 표 막대 CSV 를 세우나(그 표를 고치는 등급 — 지금 toolbar_scope(TABLE_ACTIONS[비가동])). */
+  csv?: boolean
   filters: Record<string, string[]>
   texts: {
     applyHelp: string

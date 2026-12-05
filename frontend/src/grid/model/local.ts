@@ -326,6 +326,19 @@ export class LocalTable {
     this.rebuild(keys, rows)
   }
 
+  /** 값 칸 하나(c)의 고른 줄(원본 줄 번호)에 같은 글을 적는다 — 표 밖 단추(「모두 선택」 · 「선택 해제」)가 표처럼 고친다(되돌리기 이력 · 줄 열쇠가 남는다). */
+  write(rows: readonly number[], c: number, text: string): void {
+    const name = this.spec.columns[c]?.name
+    if (name === undefined || !rows.length) return
+    const fmt = this.spec.columns[c]?.fmt ?? { kind: 'text' }
+    const keys = rows.map((r) => this.store.shell.keys[r] ?? '')
+    const preview = rows.map((r) => {
+      const parsed = parseInput(text, fmt, this.store.templateValue(r, c))
+      return parsed.error ? { r, vc: c, value: null, bad: { text, code: parsed.error } } : { r, vc: c, value: parsed.value, bad: null }
+    })
+    this.sender.queue({ op: 'write', rows: keys, cols: [name], values: [[text]] }, preview)
+  }
+
   /** 줄을 통째로 갈아 끼운다(채우기 · 저장 뒤 다시 세우기). */
   replace(rows: readonly (readonly CellValue[])[]): void {
     this.rebuild(

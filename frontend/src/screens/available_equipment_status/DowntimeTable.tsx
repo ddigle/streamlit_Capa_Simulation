@@ -1,18 +1,21 @@
 // Purpose: 설비 마스터 탭 표 고르기 「비가동 일정」 — 지금 render_small_editor 의 비가동 갈래.
 // 표 위 작업 줄 한 줄(「편집본에 적용」 · 「모두
 // 선택」 · 「선택 ▾」(선택 해제 · 선택 행 삭제) · 오른쪽 끝 「표 보기 ▾」(거름 · 「보기 적용」)) → 삭제 확인 줄(「삭제 확정」 · 「취소」)
-// → 맨 앞 「선택」 칸이 붙은 편집표(설비명 고정 · 비가동유형 고르기 · 시작일 · 종료일 날짜 칸). 칸 고침은 브라우저가 쥐고(적용 전
-// 편집 — 탭 점), 「편집본에 적용」 이 표 통째로 서버 편집본에 넣는다. 고르기는 업무 키(설비명 · 비가동유형 · 시작일)로 기억한다 —
-// 거름을 바꿔도 남고 「보기 적용」 이면 풀린다. 거름이 걸린 동안은 줄 더하기 · 지우기를 막는다(지금 표 보기 규칙). 열람 등급은 같은
-// 표를 모든 칸을 잠근 채(작업 줄 · 고르기 칸 없이 「표 보기 ▾」 만), 낡은 세션은 표 통째로 잠근다. 알림은 모두 알림창 · Alarm.
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+// → 편집표. 편집표는 지금 st.data_editor 꼴 — 편집 표 바닥의 로컬 편집 꾸러미(grid/model/local · EditGrid local): 맨 앞 「선택」 불 칸(고정 ·
+// 저장되지 않음) · 설비명(고정 칸 — 흐린 글) · 비가동유형(선택지 판) · 시작일 · 종료일(YYYY-MM-DD) · 상세사유 · 비고, 줄 표지 칸 · 표 안
+// 끝 줄(줄 더하기) · 고른 줄 지우기 · 표에 올리면 막대(줄 더하기 ↔ 고른 줄 지우기 · 칸 보이기 · CSV(그 표를 고치는 등급) · 찾기 · 전체 화면) ·
+// 높이 상한 350. 칸 고침은 브라우저가 쥐고(적용 전 편집 — 탭 점), 「편집본에 적용」 이 표 통째로 서버 편집본에 넣는다(필수 칸을 비운 새
+// 줄은 보내지 않음 — 지금 st.data_editor 와 같다). 「선택」 칸 값은 줄을 따라가 거름을 바꿔도 남고 「보기 적용」 이면 풀린다. 거름이 걸린
+// 동안은 줄 더하기 · 지우기를 막는다(지금 num_rows fixed). 열람 등급은 같은 표를 모든 칸을 잠근 채(작업 줄 · 「선택」 칸 없이 「표 보기 ▾」
+// 만), 낡은 세션은 표 칸을 모두 잠근다(흐린 글 · 줄 수 고정 — 「선택」 칸만 고침). 알림은 모두 알림창 · Alarm.
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
-import { EditMark } from '../../grid/view/LocalBar.tsx'
-import { useGlideWidths, type GlideColumn } from '../../grid/view/glideWidth.ts'
+import type { CellValue, Fmt } from '../../grid/core/format.ts'
+import { LocalTable, type LocalColumn } from '../../grid/model/local.ts'
+import { EditGrid } from '../../grid/view/EditGrid.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
-import { Icon } from '../../ui/Icon.tsx'
 import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
 import { filterChoices, viewButton, viewRows } from '../../ui/tableView.ts'
 import { isDraftMoved, SCREEN } from './api.ts'
@@ -31,8 +34,10 @@ import {
 import { TITLE } from './text.ts'
 import './tables.css'
 
-type Row = { id: number; at: number | null; cells: string[] }
+type Row = { index: number; at: number | null; cells: string[]; picked: boolean }
 type Filters = Record<string, string[]>
+/** 받은 표 하나의 편집표 — 줄 열쇠 → 받은 줄 자리(새 줄은 없음). */
+type Held = { payload: DowntimePayload; table: LocalTable; origin: Map<string, number>; off: number }
 
 const T = {
   apply: '편집본에 적용',
@@ -43,35 +48,47 @@ const T = {
   viewApply: '보기 적용',
   confirm: '삭제 확정',
   cancel: '취소',
-  addRow: '행 추가',
-  removeRow: '행 지우기',
   all: '전체',
   failed: '서버에 닿지 않았습니다 — 잠시 뒤 다시 합니다.',
-  blank: '(빈칸)',
-  // 날짜 칸은 지금 DateColumn 꼴(YYYY-MM-DD)로 적고 보인다 — 브라우저 날짜 칸은 그 언어 꼴로 보여 쓰지 않는다.
-  datePlaceholder: 'YYYY-MM-DD',
 } as const
 const FILTER_COLUMNS = ['설비명', '비가동유형'] as const
-// 줄 끝 휴지통 칸 폭(지금 glide 밖 칸 — 행 지우기 단추 자리).
-const TRASH_W = 38
 const KEY_COLUMNS = [0, 1, 2] as const
-
-let nextId = 1
-const newId = () => nextId++
 
 /** 업무 키(지금 `row_keys` — 앞뒤 공백을 뗀 글 · 날짜는 YYYY-MM-DD) 글자. */
 function keyOf(cells: readonly string[]): string {
   return JSON.stringify(KEY_COLUMNS.map((index) => (cells[index] ?? '').trim()))
 }
 
-function rowsOf(payload: DowntimePayload): Row[] {
-  return payload.rows.map((cells, index) => ({ id: newId(), at: index, cells: [...cells] }))
+/** 칸 형식 — 지금 column_config(SelectboxColumn · DateColumn "YYYY-MM-DD" · TextColumn). */
+function fmtOf(column: DowntimePayload['columns'][number]): Fmt {
+  if (column.kind === 'choice') return { kind: 'pick', options: column.options ?? [] }
+  if (column.kind === 'date') return { kind: 'date' }
+  return { kind: 'text' }
 }
 
-function sameRows(rows: readonly Row[], payload: DowntimePayload | null): boolean {
-  if (!payload) return true
-  if (rows.length !== payload.rows.length) return false
-  return rows.every((row, index) => row.at === index && row.cells.every((cell, column) => cell === (payload.rows[index]?.[column] ?? '')))
+/** 받은 표 → 편집표(「선택」 칸은 고칠 수 있는 등급만, 낡은 세션은 표 칸을 모두 잠근 흐린 글). */
+function hold(payload: DowntimePayload): Held {
+  const editable = payload.readOnly === null
+  const columns: LocalColumn[] = payload.columns.map((column) => ({
+    name: column.name,
+    fmt: fmtOf(column),
+    required: Boolean(column.required),
+    locked: payload.stale,
+    faded: Boolean(column.pinned) || payload.stale,
+  }))
+  const off = editable ? 1 : 0
+  const table = new LocalTable({
+    table: 'equipment_downtime',
+    title: '비가동 일정',
+    columns: editable ? [{ name: T.selection, fmt: { kind: 'bool' }, help: payload.texts.selectHelp }, ...columns] : columns,
+    pinned: off + payload.columns.filter((column) => column.pinned).length,
+    rows: payload.rows.map((cells) => [...(editable ? [0] : []), ...cells.map((cell) => (cell === '' ? null : cell))]),
+  })
+  return { payload, table, origin: new Map(table.store.shell.keys.map((key, index) => [key, index])), off }
+}
+
+function cellText(value: CellValue | undefined): string {
+  return value === null || value === undefined ? '' : String(value)
 }
 
 function matches(row: Row, filters: Filters, columns: readonly string[]): boolean {
@@ -103,8 +120,13 @@ export function DowntimeTable(props: {
 }) {
   const { draftId, epoch, onSide, onDirty, flushRef } = props
   const [payload, setPayload] = useState<DowntimePayload | null>(null)
-  const [rows, setRows] = useState<Row[]>([])
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  // 받은 표마다 편집표가 새로 선다(읽기 · 적용 · 삭제 · 되돌리기 뒤).
+  const held = useMemo(() => (payload ? hold(payload) : null), [payload])
+  const table = held?.table ?? null
+  const version = useSyncExternalStore(
+    (listener) => (table ? table.store.subscribe(listener) : () => {}),
+    () => (table ? table.store.version() : 0),
+  )
   const [applied, setApplied] = useState<Filters>({})
   const [requested, setRequested] = useState<Filters>({})
   const [pending, setPending] = useState<string[][] | null>(null)
@@ -115,6 +137,26 @@ export function DowntimeTable(props: {
   // 보일 때(<Activity> 가 효과를 다시 돌림)는 같은 값이라 읽지 않는다 — 적용 전 편집이 탭을 다녀와도 남는다.
   const seen = useRef<string | null>(null)
   const alive = useRef(true)
+  // 표의 지금 줄 — 받은 줄 자리(새 줄은 null) · 칸 글 · 「선택」.
+  const rows = useMemo((): Row[] => {
+    void version
+    if (!held) return []
+    const { table: current, origin, off } = held
+    return current.values().map((line, index) => ({
+      index,
+      at: origin.get(current.store.shell.keys[index] ?? '') ?? null,
+      cells: line.slice(off).map(cellText),
+      picked: off > 0 && line[0] === 1,
+    }))
+    // 표 판(version)이 바뀌면 값을 다시 읽는다(값은 표 저장소에서 읽는다).
+    // oxlint-disable-next-line react/memo-dependencies
+  }, [held, version])
+  const pickRows = useCallback(
+    (indexes: readonly number[], on: boolean) => {
+      if (held && held.off > 0) held.table.write(indexes, 0, on ? 'true' : 'false')
+    },
+    [held],
+  )
   // 호기 상세 「비가동 일정 표에서 고치기」 가 적은 설비명 거르기(화면 값 `master.downtimeFilter`) — 요청 보기 · 적용 보기를 그
   // 이름으로 세우고 한 번 쓰고 비운다(지금 `_on_goto` — 설비명 거르기 칸을 그 이름으로, 적용 보기는 거둬 요청 보기가 선다).
   const [gotoFilter, setGotoFilter] = useScreenValue<string[]>(SCREEN, 'master.downtimeFilter', [])
@@ -125,14 +167,18 @@ export function DowntimeTable(props: {
     // oxlint-disable-next-line react/set-state-in-effect
     setRequested(next)
     setApplied(next)
-    setSelected(new Set())
+    pickRows(
+      rows.filter((row) => row.picked).map((row) => row.index),
+      false,
+    )
     setGotoFilter([])
+    // 고른 줄은 그 순간의 표 값으로 푼다(표 값이 바뀔 때마다 다시 돌지 않는다).
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [gotoFilter, setGotoFilter])
 
   const adopt = useCallback(
     (reply: TableReply) => {
       setPayload(reply.table)
-      setRows(rowsOf(reply.table))
       onSide(reply)
       tell(reply.notices)
     },
@@ -148,7 +194,6 @@ export function DowntimeTable(props: {
         if (!alive.current) return
         seen.current = mark
         setPayload(reply.table)
-        setRows(rowsOf(reply.table))
         setPending(null)
       })
       .catch((error: unknown) => {
@@ -160,7 +205,11 @@ export function DowntimeTable(props: {
     }
   }, [draftId, epoch, reloads])
 
-  const dirty = !sameRows(rows, payload)
+  // 적용 전 편집 — 받은 표와 줄 수 · 자리 · 칸 글이 다르면(「선택」 칸만 고른 것은 아님).
+  const dirty = Boolean(
+    payload &&
+      (rows.length !== payload.rows.length || rows.some((row, index) => row.at !== index || row.cells.some((cell, column) => cell !== (payload.rows[index]?.[column] ?? '')))),
+  )
   useEffect(() => onDirty(dirty), [dirty, onDirty])
 
   const columns = useMemo(() => payload?.columns.map((column) => column.name) ?? [], [payload])
@@ -185,26 +234,12 @@ export function DowntimeTable(props: {
     () => viewRows(rows, rows.filter((row) => row.at !== null), (row) => matches(row, applied, columns)),
     [rows, applied, columns],
   )
+  const visibleRows = useMemo(() => (filtered ? Int32Array.from(visible.map((row) => row.index)) : null), [filtered, visible])
   const view = viewButton(filtered)
-  // 칸 폭 — 지금 glide 자동 폭(머리 글 + 편집 표지 · 보이는 줄 글) + 남는 폭 고루(width="stretch"). 「선택」 은 불 칸(글 없음), 줄 끝
-  // 휴지통 칸(glide 밖)은 고정 폭.
-  const scroll = useRef<HTMLDivElement>(null)
-  const glideColumns = useMemo((): GlideColumn[] => {
-    if (!payload) return []
-    const shut = payload.readOnly !== null || payload.stale
-    const out: GlideColumn[] = []
-    // 「선택」 은 고정 칸(지금 CheckboxColumn pinned) — 남는 폭을 받지 않는다.
-    if (payload.readOnly === null) out.push({ label: T.selection, texts: [], icon: !shut, pinned: true })
-    payload.columns.forEach((column, index) => out.push({ label: column.name, texts: visible.map((row) => row.cells[index] ?? ''), icon: !shut, pinned: Boolean(column.pinned) }))
-    if (!shut && !filtered) out.push({ label: '', texts: [], icon: false, fixed: TRASH_W })
-    return out
-  }, [payload, visible, filtered])
-  const widths = useGlideWidths(scroll, glideColumns)
 
-  if (!payload) return <div className="eq-dt" data-testid="equipment_small_downtime" />
+  if (!payload || !table) return <div className="eq-dt" data-testid="equipment_small_downtime" />
   const readOnly = payload.readOnly !== null
   const locked = readOnly || payload.stale
-  const growable = !locked && !filtered
   const texts = payload.texts
 
   // 거절 — 표가 그 사이 바뀌었으면(stale_table) 알리고 다시 읽는다(적용 전 편집은 버린다), 나머지는 알림만.
@@ -224,6 +259,8 @@ export function DowntimeTable(props: {
     if (busy) return
     setBusy(true)
     try {
+      // 열린 칸 편집 · 보내는 중인 고침이 표에 닿은 뒤 읽는다.
+      await table.sender.settled()
       const reply = await applyDowntime(draftId, { rows: sent(), version: payload.version })
       adopt(reply)
     } catch (error) {
@@ -233,15 +270,15 @@ export function DowntimeTable(props: {
     }
   }
 
-  const selectMatching = () => {
-    const next = new Set(selected)
-    for (const row of rows) if (matches(row, requested, columns) && KEY_COLUMNS.some((index) => (row.cells[index] ?? '').trim())) next.add(keyOf(row.cells))
-    setSelected(next)
-  }
+  const selectMatching = () =>
+    pickRows(
+      rows.filter((row) => matches(row, requested, columns) && KEY_COLUMNS.some((index) => (row.cells[index] ?? '').trim())).map((row) => row.index),
+      true,
+    )
 
   const askDelete = (close: () => void) => {
     close()
-    const chosen = rows.map((row) => row.cells).filter((cells) => selected.has(keyOf(cells)))
+    const chosen = rows.filter((row) => row.picked).map((row) => row.cells)
     if (!chosen.length) {
       tellText('info', 'FL-02', texts.nothingChosen)
       return
@@ -255,7 +292,6 @@ export function DowntimeTable(props: {
     try {
       const reply = await deleteDowntime(draftId, pending, dirty ? { rows: sent(), version: payload.version } : null)
       setPending(null)
-      setSelected(new Set())
       adopt(reply)
     } catch (error) {
       refused(error)
@@ -267,13 +303,13 @@ export function DowntimeTable(props: {
   const applyView = (close: () => void) => {
     setApplied(requested)
     // 보기를 바꾸면 고른 행이 풀린다(지금 `_apply_bulk_actions` — view_applied).
-    setSelected(new Set())
+    pickRows(
+      rows.filter((row) => row.picked).map((row) => row.index),
+      false,
+    )
     close()
   }
 
-  const update = (id: number, column: number, value: string) => {
-    setRows((current) => current.map((row) => (row.id === id ? { ...row, cells: row.cells.map((cell, index) => (index === column ? value : cell)) } : row)))
-  }
   const pendingCount = pending
     ? rows.filter((row) => pending.some((key) => JSON.stringify(key) === keyOf(row.cells))).length || pending.length
     : 0
@@ -292,7 +328,16 @@ export function DowntimeTable(props: {
             <Popover label={T.selection} icon="check_box" name="equipment_downtime_selection_menu_v1">
               {(close) => (
                 <div className="eq-dt-menu">
-                  <StButton icon="deselect" onClick={() => setSelected(new Set())} name="equipment_downtime_select_clear_v1">
+                  <StButton
+                    icon="deselect"
+                    onClick={() =>
+                      pickRows(
+                        rows.filter((row) => row.picked).map((row) => row.index),
+                        false,
+                      )
+                    }
+                    name="equipment_downtime_select_clear_v1"
+                  >
                     {T.clear}
                   </StButton>
                   <StButton
@@ -345,111 +390,23 @@ export function DowntimeTable(props: {
           </StButton>
         </div>
       ) : null}
-      <div className="eq-dt-scroll" ref={scroll}>
-        <table className="eq-dt-table eq-glide-table" data-testid="equipment_downtime_table" aria-label="비가동 일정" style={{ width: widths.reduce((sum, width) => sum + width, 0) || undefined }}>
-          <colgroup>
-            {widths.map((width, index) => (
-              <col key={index} style={{ width }} />
-            ))}
-          </colgroup>
-          <thead>
-            <tr>
-              {!readOnly ? (
-                <th scope="col" className="eq-dt-pick" title={texts.selectHelp}>
-                  {locked ? null : <EditMark />}
-                  {T.selection}
-                </th>
-              ) : null}
-              {payload.columns.map((column) => (
-                <th key={column.name} scope="col" data-pinned={column.pinned || undefined} data-required={column.required || undefined}>
-                  {locked ? null : <EditMark />}
-                  {column.name}
-                </th>
-              ))}
-              {growable ? <th scope="col" aria-label={T.removeRow} /> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((row) => {
-              const key = keyOf(row.cells)
-              return (
-                <tr key={row.id} data-new={row.at === null || undefined}>
-                  {!readOnly ? (
-                    <td className="eq-dt-pick">
-                      <input
-                        type="checkbox"
-                        aria-label={`${T.selection} ${row.cells[0] ?? ''}`}
-                        checked={selected.has(key)}
-                        onChange={(event) => {
-                          const next = new Set(selected)
-                          if (event.currentTarget.checked) next.add(key)
-                          else next.delete(key)
-                          setSelected(next)
-                        }}
-                      />
-                    </td>
-                  ) : null}
-                  {payload.columns.map((column, index) => {
-                    const value = row.cells[index] ?? ''
-                    const label = `${column.name} ${row.cells[0] ?? ''}`
-                    if (locked) {
-                      return (
-                        <td key={column.name} data-pinned={column.pinned || undefined} data-locked>
-                          {value}
-                        </td>
-                      )
-                    }
-                    return (
-                      <td key={column.name} data-pinned={column.pinned || undefined}>
-                        {column.kind === 'choice' ? (
-                          <select aria-label={label} value={value} onChange={(event) => update(row.id, index, event.currentTarget.value)}>
-                            {value === '' ? <option value="">{T.blank}</option> : null}
-                            {[...new Set([...(column.options ?? []), ...(value ? [value] : [])])].map((option) => (
-                              <option key={option} value={option}>
-                                {option}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            aria-label={label}
-                            placeholder={column.kind === 'date' ? T.datePlaceholder : undefined}
-                            inputMode={column.kind === 'date' ? 'numeric' : undefined}
-                            value={value}
-                            onChange={(event) => update(row.id, index, event.currentTarget.value)}
-                          />
-                        )}
-                      </td>
-                    )
-                  })}
-                  {growable ? (
-                    <td>
-                      <button
-                        type="button"
-                        className="eq-icon-button"
-                        aria-label={`${T.removeRow} ${row.cells[0] ?? ''}`}
-                        onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))}
-                      >
-                        <Icon name="delete" />
-                      </button>
-                    </td>
-                  ) : null}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+      <div className="eq-dt-grid" data-testid="equipment_downtime_table">
+        <EditGrid
+          store={table.store}
+          sender={readOnly ? null : table.sender}
+          readOnly={readOnly}
+          label="비가동 일정"
+          visibleRows={visibleRows}
+          local={{
+            dynamic: !locked && !filtered,
+            onAddRow: () => table.addRow(),
+            onDeleteRows: (picked) => table.deleteRows(picked),
+            csv: payload.csv ? (shown) => table.csv(shown) : null,
+            name: 'equipment_downtime_editor',
+            fullscreen: true,
+          }}
+        />
       </div>
-      {growable ? (
-        <button
-          type="button"
-          className="capa-button eq-add-row"
-          onClick={() => setRows((current) => [...current, { id: newId(), at: null, cells: payload.columns.map(() => '') }])}
-          data-testid="equipment_downtime_add_row"
-        >
-          <Icon name="add" /> {T.addRow}
-        </button>
-      ) : null}
     </div>
   )
 }
