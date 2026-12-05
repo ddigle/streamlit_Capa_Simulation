@@ -8,7 +8,8 @@
 - **덩이**(지문 등록표 id): 탭마다 알림(`<화면>[@탭]/alerts` — 지금 화면이 그 탭을 그린 회차에 내는
   상태 알림 차례 그대로), Summary › Main 의 주차 추이(제목 · 값 줄 · 자료 · 그림 — 가용대수 밖 볼
   내용 넷은 따로 창구 `equipment_main_view`), Preference 의
-  입력 비가동 표 · 버전 줄 · 저장 이력. 알림 글은 지금 함수의 글을 그대로 쓰고
+  입력 비가동 표 · 버전 줄 · 저장 이력. 화면은 보는 탭 몫만 묻는다(질의 `tab` — 지금 화면처럼 설비
+  마스터 회차에는 Summary 셈이 없다, `view_blocks`). 알림 글은 지금 함수의 글을 그대로 쓰고
   (`alerts.state_note`), 표 · 버전 줄도 지금 화면 함수(`manual_editor_frame` · `_history_frame` ·
   `profile_version_caption`)로 짓는다 — 화면 파일(`app_pages/`)은 부르지 않는다.
 - **주차 그림**은 지금 화면과 같은 Altair 막대(쌓기 · 가용 / 비가동)를 짓고 그 Vega-Lite
@@ -1422,27 +1423,59 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
 
 
 # --------------------------------------------------------------------------- 화면 값 묶음
+# 보는 탭 몫(질의 `tab`) — 지금 화면은 그 회차에 보이는 탭 본문만 셈한다(`NestedTab` · 사양
+# R23 — 설비 마스터 회차에 Summary 의 주차 가용대수 셈이 없다. 2026-12-05 아침 답 AE15 (가)
+# 「나눔」). summary 는 Summary › Main(가용대수 — 볼 내용 넷은 따로 창구 `equipment_main_view`),
+# gap 은 Summary › 「Static 대비 일정」 회차의 머리 덩이만이다(그 탭 값 · 알림은 따로 창구
+# `availability_gap_view`).
+TABS: Final = ("master", "summary", "gap", "preference")
+
+
+def requested_tab(query: Mapping[str, str]) -> str | None:
+    """질의 `tab` — 없으면 None(세 탭 모두 — 지문 도구 · 서버 시험이 한 번에 견주는 몫이고, 화면은
+    늘 싣는다). 모르는 값은 422."""
+    raw = query.get("tab")
+    if not raw:
+        return None
+    if raw not in TABS:
+        raise ViewError(422, "bad_tab", f"없는 탭입니다: {raw}")
+    return raw
+
+
 def view_blocks(opened: Opened, query: Mapping[str, str]) -> dict[str, Any]:
-    """화면 값 묶음 — 세 탭의 덩이를 한 번에(첫 그림에 요청 하나 — 갓 띄운 서버의 첫 import
-    겹침도 줄인다)."""
+    """화면 값 묶음 — 머리 덩이(제목 · 「가용설비 설정」 재료 · 글 · 등급 — 사이드바 상자는 모든
+    탭에 선다)와 질의 `tab` 이 고른 탭 몫(그 탭 알림 차례 · 본문 덩이)만 짓는다. `tab` 이 없으면
+    세 탭 모두이고, 덩이 이름 · 값 · 차례는 탭 몫을 하나씩 부른 것을 이은 것과 같다(서버 시험이
+    맞댄다)."""
     from capa_simulation.persistence.equipment_cache import load_process_cutoff
 
-    stored_cutoff = load_process_cutoff(opened.equipment_db)
-    common = common_notes(opened, stored_cutoff)
-    mode = "dark" if query.get("theme") == "dark" else "light"
-    explore = explore_blocks(opened, query, mode)
-    units = explore.pop(f"{SUMMARY}/alerts.units")
-    blocks: dict[str, Any] = {
-        f"{VIEW}/title": {"items": [TITLE]},
-        f"{VIEW}/alerts": {"items": [*common, stale_note(opened.session)]},
-        f"{SUMMARY}/alerts": {"items": [*common, *units]},
-        f"{PREFERENCE}/alerts": {"items": common},
-        f"{VIEW}/cutoff": cutoff_payload(opened),
-        f"{VIEW}/texts": screen_texts(),
-        f"{VIEW}/grades": screen_grades(),
-        **explore,
-        **manual_blocks(opened),
-    }
+    tab = requested_tab(query)
+    held: list[list[dict[str, Any]]] = []
+
+    def common() -> list[dict[str, Any]]:
+        # 세 탭이 모두 내는 머리 알림(SB-19 · SB-20 · EQ-04 · EQ-12) — 탭 몫이 부를 때 한 번만
+        # 짓는다.
+        if not held:
+            held.append(common_notes(opened, load_process_cutoff(opened.equipment_db)))
+        return held[0]
+
+    blocks: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
+    if tab in (None, "master"):
+        blocks[f"{VIEW}/alerts"] = {"items": [*common(), stale_note(opened.session)]}
+    explore: dict[str, Any] = {}
+    if tab in (None, "summary"):
+        mode = "dark" if query.get("theme") == "dark" else "light"
+        explore = explore_blocks(opened, query, mode)
+        units = explore.pop(f"{SUMMARY}/alerts.units")
+        blocks[f"{SUMMARY}/alerts"] = {"items": [*common(), *units]}
+    if tab in (None, "preference"):
+        blocks[f"{PREFERENCE}/alerts"] = {"items": common()}
+    blocks[f"{VIEW}/cutoff"] = cutoff_payload(opened)
+    blocks[f"{VIEW}/texts"] = screen_texts()
+    blocks[f"{VIEW}/grades"] = screen_grades()
+    blocks.update(explore)
+    if tab in (None, "preference"):
+        blocks.update(manual_blocks(opened))
     return blocks
 
 
@@ -1459,6 +1492,7 @@ def _meta(opened: Opened) -> dict[str, Any]:
 
 
 def view(query: Mapping[str, str]) -> dict[str, Any]:
+    requested_tab(query)
     try:
         opened = open_view(query)
     except EquipmentUnreadable as unreadable:
@@ -1529,7 +1563,8 @@ async def _body(request: Request) -> dict[str, Any]:
 
 
 async def view_route(request: Request) -> JSONResponse:
-    """GET /views/available-equipment — 세 탭 덩이 · 조건 카드 재료 · Cut-off 팝업 재료."""
+    """GET /views/available-equipment?tab=… — 머리 덩이(Cut-off 팝업 재료 포함)와 보는 탭 몫(그 탭
+    알림 · 본문 · 조건 카드 재료). `tab` 이 없으면 세 탭 모두."""
     query = dict(request.query_params)
     try:
         return _reply(await run_in_threadpool(view, query))

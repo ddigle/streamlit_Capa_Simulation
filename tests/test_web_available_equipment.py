@@ -112,6 +112,88 @@ def test_the_view_gives_each_tab_its_alerts_in_the_screen_order(app: Any) -> Non
     assert missing["page"] == "가용설비 현황" and missing["href"] == "available_equipment_status"
 
 
+HEAD_BLOCKS = [
+    "available_equipment_status/title",
+    "available_equipment_status/cutoff",
+    "available_equipment_status/texts",
+    "available_equipment_status/grades",
+]
+
+
+def test_each_tab_part_is_the_whole_bundle_cut_to_that_tab(app: Any) -> None:
+    """보는 탭 몫(질의 `tab` — AE15 (가))은 세 탭 묶음(질의 없음 — 지문 도구 · 시험 몫)을 그 탭
+    몫으로 자른 것과 같다: 머리 덩이 넷(제목 · 「가용설비 설정」 재료 · 글 · 등급 — 사이드바 상자는
+    모든 탭)에 그 탭 알림 차례 · 본문 덩이, 「Static 대비 일정」(gap)은 머리 덩이만(그 탭 값 ·
+    알림은 따로 창구). 값은 같고, 세 탭 몫을 이으면 질의 없는 묶음과 덩이 이름 · 차례까지 같다."""
+    whole = _blocks(app, "?theme=light")
+    parts = {tab: _blocks(app, f"?tab={tab}&theme=light") for tab in view.TABS}
+    summary = [key for key in whole if key.startswith("available_equipment_status@Summary/")]
+    preference = [key for key in whole if key.startswith("available_equipment_status@Preference/")]
+    assert set(parts["master"]) == {*HEAD_BLOCKS, "available_equipment_status/alerts"}
+    assert set(parts["summary"]) == {*HEAD_BLOCKS, *summary}
+    assert "available_equipment_status@Summary/weekly.figure" in parts["summary"]
+    assert set(parts["gap"]) == set(HEAD_BLOCKS)
+    assert set(parts["preference"]) == {*HEAD_BLOCKS, *preference}
+    assert "available_equipment_status@Preference/downtime.table" in parts["preference"]
+    for tab, blocks in parts.items():
+        for key, value in blocks.items():
+            assert value == whole[key], (tab, key)
+    joined = [
+        key
+        for key in whole
+        if any(key in parts[tab] for tab in ("master", "summary", "preference"))
+    ]
+    assert joined == list(whole)
+
+
+def test_the_master_tab_part_skips_the_summary_work(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """지금 앱 사양 R23(`test_equipment_pages::test_the_master_tab_run_skips_the_summary_work`) —
+    설비 마스터 회차에는 Summary 의 주차 가용대수 · 일정 미정 · 사용기준 밖 셈을 하지 않고, 입력
+    비가동 표도 짓지 않는다(보는 탭 몫만 — AE15 (가)). Summary › Main 몫만 주차 셈을, Preference
+    몫만 입력 비가동 표를 짓고, 「Static 대비 일정」 몫은 어느 셈도 하지 않는다."""
+    from capa_simulation.services import simulation_cache
+
+    calls: list[str] = []
+
+    def record(name: str, target: Any) -> Any:
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            calls.append(name)
+            return target(*args, **kwargs)
+
+        return wrapped
+
+    for name in (
+        "get_weekly_equipment_availability",
+        "get_undated_equipment",
+        "get_usage_excluded_equipment",
+    ):
+        monkeypatch.setattr(simulation_cache, name, record(name, getattr(simulation_cache, name)))
+    monkeypatch.setattr(view, "explore_blocks", record("explore", view.explore_blocks))
+    monkeypatch.setattr(view, "manual_blocks", record("manual", view.manual_blocks))
+
+    _blocks(app, "?tab=master")
+    assert calls == []
+    _blocks(app, "?tab=gap")
+    assert calls == []
+    _blocks(app, "?tab=summary&theme=light")
+    assert "explore" in calls and "get_weekly_equipment_availability" in calls
+    assert "get_undated_equipment" in calls and "manual" not in calls
+    calls.clear()
+    _blocks(app, "?tab=preference")
+    assert calls == ["manual"]
+    calls.clear()
+    # ① 로 돌아와도 다시 부르지 않는다.
+    _blocks(app, "?tab=master")
+    assert calls == []
+
+
+def test_an_unknown_tab_is_refused(app: Any) -> None:
+    status, body = _call(app, "GET", "/views/available-equipment?tab=main")
+    assert status == 422 and body["error"] == "bad_tab", body
+
+
 def test_the_weekly_trend_has_its_heading_value_long_data_and_a_stacked_bar(app: Any) -> None:
     blocks = _blocks(app)
     table = blocks["available_equipment_status@Summary/weekly.table"]
@@ -629,6 +711,9 @@ def test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_setting
     assert note["full"].startswith("설비 현황을 준비하지 못했습니다. "), note
     assert "available_equipment_status/cutoff" not in blocks
     assert not any(key.startswith("available_equipment_status@") for key in blocks), blocks.keys()
+    # 보는 탭 몫(질의 `tab`)도 같은 오류 자리 하나다.
+    for tab in view.TABS:
+        assert _blocks(app, f"?tab={tab}") == blocks, tab
     # 기억한 탭(Preference · 「Static 대비 일정」)이 같이 연 요청도 콘솔 · 둘째 알림 없이 200.
     status, body = _call(app, "POST", "/equipment/manual-downtime/draft")
     assert status == 200 and body["data"] == {"unreadable": True}, body
