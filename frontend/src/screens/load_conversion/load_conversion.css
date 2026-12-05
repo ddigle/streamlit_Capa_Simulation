@@ -8,6 +8,10 @@
   gap: var(--capa-block-gap);
   min-width: 0;
 }
+/* 빈 상태 회색 줄(「공식버전 없음」 등) — 지금 empty_state 는 sm 글 · 줄 높이 1.5(18.375px, 두 앱 장면 w12-screens-misc planno). */
+.capa-plan .capa-empty-line {
+  line-height: 1.5;
+}
 
 /* ---------------------------------------------------------------- st.tabs */
 .capa-st-tabs {
