@@ -19,8 +19,9 @@
   못 찾은 설비명은 설비명 갈래일 때만 남고 다음 불러오기 · 목록 비우기가 걷는다(지금
   `MISSING_KEY`). 「저장 전 변경」 에서 연 호기(``{ids}``) · 줄 끝 −(``{unload}``) · 목록
   비우기(``{clear}``)도 받는다.
-- **읽기 창구**(`GET /equipment/loader`): 편집본을 세우지 않고 그 쌍의 저장본으로 지은 불러오기 재료
-  (첫 화면 — 불러온 호기 없음)를 지문 덩이 `available_equipment_status/master.loader` 로 낸다. 화면
+- **읽기 창구**(`GET /equipment/loader`): 편집본을 세우지 않고 그 쌍의 저장본(없으면 빈 세 표 — 첫
+  데이터)으로 지은 불러오기 재료(첫 화면 — 불러온 호기 없음)를 지문 덩이
+  `available_equipment_status/master.loader` 로 낸다. 화면
   꾸밈 · 회차 표지 칸(base · mode · 불러온 목록 · 못 찾은 설비명 · 팝업 닫힘 수 · 메뉴 key)은 뺀다.
 """
 
@@ -264,7 +265,12 @@ def peek(query: Mapping[str, str]) -> dict[str, Any]:
     """편집본 없이 그 쌍의 저장본으로 지은 불러오기 재료(지문 덩이 — 첫 화면)."""
     from capa_simulation.api import equipment_tables, space_editor
     from capa_simulation.api.app import served_meta
-    from capa_simulation.api.equipment_drafts import _context, build_view, layout_mode
+    from capa_simulation.api.equipment_drafts import (
+        _context,
+        build_view,
+        layout_mode,
+        session_snapshot,
+    )
     from capa_simulation.services.equipment_grid import GridState
 
     equipment_tables.warm_imports()
@@ -274,10 +280,11 @@ def peek(query: Mapping[str, str]) -> dict[str, Any]:
     except space_editor.SpaceRequestError as error:
         raise DraftError(error.status, error.code, error.message) from error
     session = space_editor.open_session(database)
-    snapshot = session.snapshot
     meta = served_meta()
-    if snapshot is None:
-        return {"blocks": {}, "meta": meta}
+    # 저장본이 없으면(빈 설비 DB · 첫 데이터) 빈 세 표로 짓는다 — 지금 화면도 그때 불러오기 줄을
+    # 첫 데이터 표지로 그린다(편집본 열기와 같은 출발점 — `equipment_drafts.session_snapshot`).
+    first_data = session.snapshot is None
+    snapshot = session_snapshot(session)
     frames = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
     saved = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
     # 편집본 없이 — 찍힌 역할 없는 판정(저장본 기준).
@@ -285,7 +292,7 @@ def peek(query: Mapping[str, str]) -> dict[str, Any]:
     state = GridState(frames=frames, saved=saved)
     official = confirmation_official(database, session)
     view = build_view(state, context, canvases, today, official=official)
-    payload = view_loader(view, ())
+    payload = view_loader(view, (), first_data=first_data)
     return {
         "blocks": {LOADER_BLOCK: {name: payload[name] for name in LOADER_FP_FIELDS}},
         "meta": meta,

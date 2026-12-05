@@ -467,6 +467,25 @@ def test_the_read_route_is_the_open_drafts_loader(tmp_path: Path, serve: Serve) 
     assert block["alertIds"] and block["newEnabled"] is True and block["firstData"] is False
 
 
+def test_the_read_route_on_an_empty_database_is_the_first_data_loader(
+    tmp_path: Path, serve: Serve
+) -> None:
+    """초기화만 한 빈 설비 DB(저장본 없음)에서도 읽기 창구가 불러오기 덩이를 낸다 — 지금 화면은 그때
+    빈 세 표로 첫 데이터 불러오기 줄을 그린다(지문 빈 설비 DB 회차 master.loader). 편집본 열기의
+    불러오기 재료와 같다."""
+    from capa_simulation.api.equipment_loader import LOADER_BLOCK, LOADER_FP_FIELDS
+
+    path = tmp_path / "equipment.duckdb"
+    DuckDBEquipmentRepository(path).initialize()
+    app = serve(path)
+    read = _ok(app, "GET", "/equipment/loader")
+    block = read["blocks"][LOADER_BLOCK]
+    assert tuple(block) == LOADER_FP_FIELDS
+    assert block["firstData"] is True and block["total"] == 0 and block["names"] == []
+    opened = _ok(app, "POST", "/equipment/drafts")
+    assert block == {name: opened["loader"][name] for name in LOADER_FP_FIELDS}
+
+
 # --------------------------------------------------------------------------- 한 편집본(R2)
 def test_an_assumption_grid_layout_edit_is_reapplied_when_the_save_meets_a_common_save(
     tmp_path: Path, serve: Serve

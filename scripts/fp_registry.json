@@ -4574,6 +4574,7 @@
        "constraint_sim_modify",
        "constraint_sim_mod_days_input",
        "constraint_sim_held_units_input",
+       "constraint_sim_held_units_idle",
        "constraint_sim_owned_units",
        "constraint_sim_new_units",
        "constraint_sim_proportional",
@@ -4585,7 +4586,7 @@
        "맞춤"
       ]
      },
-     "producer": "「제약 영향」 조건 카드 고른 값(제약 제품 · 제약 시작 · 끝 · 제약 확보율 · 기준 확보율 직접 입력 · 개조 필요 · 개조 기간 · 보유 제약 호기 · 목록에 없는 보유 · 신규 설비는 개조 없이 · 비중 배분 비교 — 이름표 · 보이는 값 · 잠김) ↔ React card 의 같은 칸(수 칸은 value ?? fallback — React 가 「HOME 기준」 일 때 빈 칸 대신 fallback 을 보임, F7). 알약 줄(제약 확보율 · 기준 확보율 · 개조 기간)은 켜진 단추 글(React PresetField — 프리셋이면 「값+단위」, 「HOME 기준」, 맞춤 값이면 켜진 단추 없음 · 지금 앱 숨은 「맞춤」 단추는 보이지 않아 뺌). 견주지 않는 칸: mode(모드 단추 — 세션 값), new_since(지금 앱은 「신규 설비는 개조 없이」 를 켠 회차에만 그림)",
+     "producer": "「제약 영향」 조건 카드 고른 값(제약 제품 · 제약 시작 · 끝 · 제약 확보율 · 기준 확보율 직접 입력 · 개조 필요 · 개조 기간 · 보유 제약 호기(계획 앞에서 멈춘 회차는 잠긴 빈 칸 — 지금 render_idle_held_picker 의 따로 key) · 목록에 없는 보유 · 신규 설비는 개조 없이 · 비중 배분 비교 — 이름표 · 보이는 값 · 잠김) ↔ React card 의 같은 칸(수 칸은 value ?? fallback — React 가 「HOME 기준」 일 때 빈 칸 대신 fallback 을 보임, F7). 알약 줄(제약 확보율 · 기준 확보율 · 개조 기간)은 켜진 단추 글(React PresetField — 프리셋이면 「값+단위」, 「HOME 기준」, 맞춤 값이면 켜진 단추 없음 · 지금 앱 숨은 「맞춤」 단추는 보이지 않아 뺌). 견주지 않는 칸: mode(모드 단추 — 세션 값), new_since(지금 앱은 「신규 설비는 개조 없이」 를 켠 회차에만 그림)",
      "api": {
       "view": "constraint-simulation",
       "block": "constraint_simulation/card",
