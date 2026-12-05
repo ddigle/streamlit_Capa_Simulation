@@ -3,10 +3,10 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 145,
+  "통과": 146,
   "장치": 91,
   "손으로": 42,
-  "장면": 91,
+  "장면": 90,
   "부분": 4,
   "코드": 7,
   "해당 없음": 2
@@ -617,11 +617,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "브라우저 두 앱(worklog react-trial/w12-avail-ui/out/a2.json 전 · worklog react-trial/w12-avail-ui/out/a4.json 후 — 1440, 장면 aeq12 cutlock) · 390 어둡게 새 앱(worklog react-trial/w12-avail-ui/out/a4n.json — 지금 앱 390 은 사이드바 상자 누름을 장면 도구가 못 세움) · vitest cutoffView 잠긴 창",
    "id": "test_cutoff_tabs::test_the_locked_table_keeps_the_round_trip_csv_beside_its_lock_mark",
-   "confidence": "중",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: Cut-off 잠김",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "12차 avail-ui b27 — 가정 설비 시나리오 「셋업 가속안」 을 불러온 뒤 「가용설비 설정」(잠긴 Cut-off): 두 앱 모두 「Cut-off 잠김」 표지(ⓘ 풍선 — 지금 help= 마크다운 · 같은 글)와 왕복 양식 「CSV 다운로드」 가 한 줄(표지 왼쪽 · CSV 오른쪽 끝 — 지금 CSV 줄 위 149.1 · 표지 156.8 ↔ 새 149.4 · 157.9), 그 아래 표 앞 띄움 뒤 맨 표(표 위 236.1 ↔ 237.4 · 막대는 칸 보이기 · CSV · 찾기). 전(a2)은 새 앱 표지 한 줄 · CSV 다음 줄 · 표 255.4 였다(b27 이 고침).",
    "sentence": "잠긴 표에도 왕복 양식 CSV 단추를 둔다 — 표 도구 막대 내려받기에는 감춘 「제품구분」 칸이 없고 표가 비면 받을 길이 없었다(2026-11-08 사용자 답 d6 — 「왕복 양식은 둔다」). 단추는 잠김 표지와 한 줄 오른쪽 끝이고, 표 위 줄에 누를 것이 생겨 앞 띄움을 둔다 (`tests/test_table_toolbar.py`). 고치는 표는 같은"
   },
   {
