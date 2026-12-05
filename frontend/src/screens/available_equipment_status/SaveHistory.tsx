@@ -114,6 +114,8 @@ export function SaveHistory(props: { draftId: string }) {
       ) : null}
       {commons && data.commonLabel ? (
         <Expander label={data.commonLabel} open={commonOpen} onToggle={setCommonOpen} name="equipment_common_history_v1">
+          {/* 펼침 첫 표 앞 띄움 — 지금 _render_common_history 의 toolbar_clearance(24px — 도구 막대가 펼침 머리 오른쪽 끝을 덮지 않게). */}
+          <div className="capa-table-room" aria-hidden="true" />
           <DataTable screen={SCREEN} name="history.commons" table={commons} csv={data.export ? { src: HISTORY_PATH, ptr: blockPointer(COMMONS) } : null} />
         </Expander>
       ) : null}
