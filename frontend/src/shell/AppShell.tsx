@@ -38,7 +38,7 @@ import { adoptPair, useEquipmentUnsaved } from '../api/equipmentScenario.ts'
 import { PAIR_MOVED_EVENT, type PairMoved } from '../state/pairMove.ts'
 import { shownConditions } from './shownConditions.ts'
 import { createShellStore, MAX_TABS, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
-import { setTabGate } from './navigate.ts'
+import { announceLeaving, setTabGate } from './navigate.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { ALARM_BUTTON, AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
@@ -346,8 +346,11 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     return () => window.clearInterval(timer)
   }, [pendingGoto, active])
 
+  // 화면을 떠나는 누름(탭 줄 고르기 · 사이드바 화면 링크 · 알림 칸 「그 화면으로」 · 조건 팝업의 화면 링크)은 옮기기 전에 떠나기 신호를 쏜다
+  // (shell/navigate announceLeaving — 지금 leave.js, 머무는 누름 · 상한에 막힌 누름도 쏜다).
   const go = useCallback(
     (key: TabKey) => {
+      announceLeaving()
       const before = store.getState().active
       if (!store.getState().open(key)) return
       if (key !== before) window.history.pushState(null, '', pathOf(key))
@@ -362,6 +365,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     (key: TabKey) => {
       const state = store.getState()
       if (!state.tabs.includes(key) || state.pinned.includes(key) || state.tabs.length <= 1) return
+      // 지금 탭 닫기는 떠나는 누름 — 붙들기(떠나기 확인) 판정 전에 떠나기 신호(지금 page_tabs.js).
+      if (key === state.active) announceLeaving()
       const ask = closeAsk(key, manifest.texts.tabs.leave)
       if (ask !== null && !window.confirm(ask)) return
       const before = state.active
@@ -545,6 +550,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
               }}
               onAlarm={() => setAlarmOpen((open) => !open)}
               onTheme={() => {
+                // 지금 테마 단추는 떠나는 누름이다(떠나기 신호 — 지금 leave.js).
+                announceLeaving()
                 // 지금 앱 테마 단추는 새로고침이라 「이 등급으로 보기」 가 함께 끝난다(C20 (가)).
                 endPreviewOnTheme(queryClient)
                 appStore.getState().setTheme(theme === 'dark' ? 'light' : 'dark')

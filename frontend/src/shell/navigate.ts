@@ -12,6 +12,17 @@ export function pathFor(target: string): string | null {
   return MODULE_ADDRESS.test(target) ? `/${target}` : null
 }
 
+/** 떠나기 신호 이름 — 지금 grid_shared_assets/leave.js 의 LEAVING_EVENT 와 같은 글(지금 Space 편집기 editor.js 가 joinLeaving 으로 듣는다). */
+export const LEAVING_EVENT = 'capa-leaving'
+
+/** 화면을 떠나는 누름(탭 줄 고르기 · 지금 탭 닫기 · 사이드바 화면 링크 · 테마 단추 · 알림 칸 「그 화면으로」)이 옮기기 **전에** 쏘는 창 사건
+ *  (지금 leave.js announceLeaving) — 듣는 편집기는 처리기 안에서 묶어 둔 것(Space 칸 확인 등)을 곧바로 보낸다. 화면에 머무는 누름(지금 화면
+ *  링크 · 떠나기 확인 취소 · 상한에 막힌 링크)도 쏜다(지금과 같다 — 받은 편집기는 보낼 것이 없으면 그 자리에서 걷는다). */
+export function announceLeaving(target: Window = window): void {
+  if (typeof target.dispatchEvent !== 'function') return
+  target.dispatchEvent(new CustomEvent(LEAVING_EVENT))
+}
+
 /** 바깥 틀이 꽂는 탭 상한 문 — 열 수 있으면 참, 상한이면 TAB-01 을 내고 거짓(AppShell 이 단다). */
 let tabGate: ((key: string) => boolean) | null = null
 
