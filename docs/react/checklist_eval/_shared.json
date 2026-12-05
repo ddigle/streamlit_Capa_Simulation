@@ -3,10 +3,10 @@
  "scope": "_shared 343 가운데 static_capa 처분 기록(owner _shared)이 다룬 67 밖의 276 항목",
  "summary": {
   "해당 없음": 23,
-  "확인 안 함": 15,
+  "확인 안 함": 11,
   "장치": 99,
   "코드": 61,
-  "통과": 52,
+  "통과": 56,
   "미구현": 24,
   "부분": 2
  },
@@ -949,11 +949,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "w12-home-admin/out/refuse-w.json",
    "id": "test_paste_form::test_a_refusal_goes_to_the_alert_popup_and_not_the_window",
    "confidence": null,
-   "verdict": "확인 안 함",
-   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "verdict": "통과",
+   "note": "통과(12차 home-admin 두 앱 장면 refuse-w(scr-b refuse10 장면을 이 트리에서 다시 — Admin Proc Rename 「Excel 붙여넣기」: 연 회차 · 빈 글 · 확인 안 함 · 겹친 표시명) — 겹친 표시명 거절은 두 앱 모두 알림창 FL-04 한 줄 · 창 안 알림 칸 0, 붙여 넣은 글은 칸에 그대로)",
    "sentence": "입력 곁 거부도 창 안에 그리지 않는다 — 글은 칸에 남아 고쳐 다시 누른다."
   },
   {
@@ -976,29 +976,29 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "w12-home-admin/out/refuse-w.json",
    "id": "test_paste_form::test_every_paste_text_area_helper_has_no_tooltip_or_placeholder",
    "confidence": null,
-   "verdict": "확인 안 함",
-   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "verdict": "통과",
+   "note": "통과(12차 home-admin 두 앱 장면 refuse-w(scr-b refuse10 장면을 이 트리에서 다시 — Admin Proc Rename 「Excel 붙여넣기」: 연 회차 · 빈 글 · 확인 안 함 · 겹친 표시명) — 연 창의 글 칸에 안내 문장 · ⓘ 풍선 없음 두 앱 같음)",
    "sentence": "공통 글 칸에는 풍선도 안내 문장(placeholder)도 없다 — 칸의 규칙은 연 회차의 알림과 Guide 가 말한다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "w12-home-admin/out/refuse-w.json",
    "id": "test_paste_form::test_the_action_row_is_apply_on_the_left_and_the_template_on_the_right",
    "confidence": null,
-   "verdict": "확인 안 함",
-   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "verdict": "통과",
+   "note": "통과(12차 home-admin 두 앱 장면 refuse-w(scr-b refuse10 장면을 이 트리에서 다시 — Admin Proc Rename 「Excel 붙여넣기」: 연 회차 · 빈 글 · 확인 안 함 · 겹친 표시명) — 작업 줄 「붙여넣기 표시명 적용」 x 444 ↔ 445 · 「CSV 양식 다운로드」 x 608 두 앱 같음, 한 줄)",
    "sentence": "작업 줄은 한 줄이다 — 왼쪽 묶음에 「적용」, 그 오른쪽에 양식 내려받기(양끝 맞춤이라 좁아져 접혀도 그 차례다)."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "w12-home-admin/out/refuse-w.json",
    "id": "test_paste_form::test_the_action_row_is_named_for_where_it_stands",
    "confidence": null,
-   "verdict": "확인 안 함",
-   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "verdict": "통과",
+   "note": "통과(12차 home-admin 두 앱 장면 refuse-w(scr-b refuse10 장면을 이 트리에서 다시 — Admin Proc Rename 「Excel 붙여넣기」: 연 회차 · 빈 글 · 확인 안 함 · 겹친 표시명) — 작업 줄은 창 제목 줄(제목 y 42 · 높이 74 안, 단추 y 61)에 내용 폭으로 왼쪽부터 「적용」 · 양식 나란히 두 앱 같음)",
    "sentence": "서식이 이 이름으로 옮긴다 — 창이면 제목 줄, 표 상자 안 칸이면 그 상자 맨 위다. 내용 폭으로 왼쪽에 붙어 「적용」 과 양식이 나란하다(양끝으로 벌어지면 제목 옆에 서지 못한다)."
   },
   {
