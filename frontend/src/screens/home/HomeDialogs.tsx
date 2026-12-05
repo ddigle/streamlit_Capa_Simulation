@@ -58,7 +58,7 @@ function ProcessPicker(props: { data: ProcessFilter; onApplied: () => void }) {
         <strong>
           선택 {selected.size} / {data.options.length}
         </strong>
-        <TipHelp text={data.help} markdown={false} buttonClassName="capa-home-tip-mark capa-home-help" />
+        <TipHelp text={data.help} buttonClassName="capa-home-tip-mark capa-home-help" />
       </p>
       <div className="capa-home-picker-actions">
         {/* 지금 st.button(help=…) — 단추 풍선은 공용 풍선 부품. */}

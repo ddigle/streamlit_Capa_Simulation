@@ -53,7 +53,7 @@ export function LinkButton(props: { label: string; icon?: string; href: string; 
 
 /** 물음표 풍선(Streamlit help) — 마우스 1초 · 초점 0.8초에 연다(공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 꼴은 이 화면 것. */
 export function Help(props: { text: string | null | undefined }) {
-  return <TipHelp text={props.text} markdown={false} buttonClassName="adm-help" />
+  return <TipHelp text={props.text} buttonClassName="adm-help" />
 }
 
 /** 팝오버 몸이 창 가장자리에서 멈추는 틈(지금 st.popover 잰 값 — 390 창에서 몸 오른쪽 끝 382). */

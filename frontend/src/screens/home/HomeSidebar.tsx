@@ -181,7 +181,7 @@ function Toggle(props: { label: string; checked: boolean; disabled: boolean; hel
         <span className="capa-toggle-thumb" />
       </span>
       <span className="capa-toggle-label">{props.label}</span>
-      {props.help ? <TipHelp text={props.help} markdown={false} /> : null}
+      {props.help ? <TipHelp text={props.help} /> : null}
     </label>
   )
 }

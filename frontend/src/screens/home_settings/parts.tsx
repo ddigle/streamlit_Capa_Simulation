@@ -41,7 +41,7 @@ export function Heading(props: { icon: string; title: string; caption?: string |
 
 /** 풍선 — 「?」 에 마우스 1초 · 초점 0.8초에 글이 선다(지금 Streamlit help — 공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 꼴은 이 화면 것. */
 export function HelpTip(props: { text: string; label?: string | undefined }) {
-  return <TipHelp text={props.text} label={props.label} markdown={false} buttonClassName="hs-help" />
+  return <TipHelp text={props.text} label={props.label} buttonClassName="hs-help" />
 }
 
 /** 풍선을 단 단추 감싸개 — 꺼진 단추는 마우스 사건도 키보드 초점도 받지 않으므로 바깥 칸이 풍선을 든다. 꺼진 단추면 감싸개가
