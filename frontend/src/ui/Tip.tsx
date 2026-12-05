@@ -6,8 +6,8 @@
 // 풍선이 떠 있는 채 다른 표지에 마우스를 올리면 0.2초 이르게(0.8초) 뜬다(지금 Streamlit 풍선이 그 동안 JS 지연을 건너뛴다 — 잰 값:
 // 뗀 뒤 0.45초 안 0.86초 · 0.6초 뒤 1.06초 · Esc 뒤 0.3초 안 0.86초). 기다리는 동안 풍선은
 // hidden 이다(보이지 않고 화면 확인의 「풍선 0」 셈에도 들지 않는다). 풍선 글은 마우스를 받지 않는다(지금 앱 app_header — 곁 칸을 막지 않게).
-// 자리는 창에 고정 — 표지 위 10px(ⓘ 는 오른쪽 끝을 ⓘ 오른쪽 끝에 맞춤 — 지금 위젯 · 캡션 help 풍선 잰 값, 단추 · 칩은 가운데), 위에 자리가
-// 없으면 아래, 창 가장자리 안으로 당긴다.
+// 자리는 창에 고정 — 표지 위 10px(ⓘ 는 오른쪽 끝을 ⓘ 오른쪽 끝에 맞춤 — 지금 위젯 · 캡션 help 풍선 잰 값, 왼쪽으로 넘치면 왼쪽 끝 맞춤,
+// 단추 · 칩은 가운데), 위에 자리가 없으면 아래, 창 가장자리 안으로 당긴다.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Icon } from './Icon.tsx'
 import { Markdown } from './Markdown.tsx'
@@ -192,7 +192,9 @@ export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | 
     if (!open || !bubble || !target) return
     const a = target.getBoundingClientRect()
     const b = bubble.getBoundingClientRect()
-    const wanted = align === 'start' ? a.left : align === 'end' ? a.right - b.width : a.left + a.width / 2 - b.width / 2
+    let wanted = align === 'start' ? a.left : align === 'end' ? a.right - b.width : a.left + a.width / 2 - b.width / 2
+    // 오른쪽 끝 맞춤이 창 왼쪽으로 넘치면 왼쪽 끝 맞춤으로 뒤집는다(지금 help 풍선 — 산출 결과 「계산 밖 n공정」 ⓘ 554.9 ↔ 풍선 555 ~ 1134).
+    if (align === 'end' && wanted < EDGE_PX) wanted = a.left
     const left = Math.max(EDGE_PX, Math.min(wanted, window.innerWidth - b.width - EDGE_PX))
     const above = a.top - TIP_GAP_PX - b.height
     const top = above >= EDGE_PX || a.bottom + TIP_GAP_PX + b.height > window.innerHeight ? above : a.bottom + TIP_GAP_PX

@@ -259,7 +259,7 @@ describe('풍선 한 부품', () => {
     expect(visibleTip()[0]?.textContent).toBe('불러오기 · 내보내기')
   })
 
-  it('ⓘ 풍선은 오른쪽 끝을 ⓘ 오른쪽 끝에 맞추고, 넘치면 창 왼쪽 가장자리 8px 에서 멈춘다 — 지금 위젯 · 캡션 help 풍선', () => {
+  it('ⓘ 풍선은 오른쪽 끝을 ⓘ 오른쪽 끝에 맞추고, 창 왼쪽으로 넘치면 왼쪽 끝을 ⓘ 왼쪽 끝에 맞춘다 — 지금 위젯 · 캡션 help 풍선', () => {
     const view = render(<TipHelp text="DEMO 도움말" markdown={false} />)
     const button = view.container.querySelector('button') as HTMLElement
     const bubble = view.container.querySelector('[role="tooltip"]') as HTMLElement
@@ -270,7 +270,16 @@ describe('풍선 한 부품', () => {
     advance(TIP_DELAY_FALLBACK_MS)
     expect(parseFloat(bubble.style.left)).toBeCloseTo(697.6 + 14 - 680, 3)
     fireEvent.blur(button)
-    button.getBoundingClientRect = () => rect(200, 300, 14, 14)
+    // 지금 앱 산출 결과 「계산 밖 n공정」 ⓘ 554.9 · 풍선 폭 579 → 풍선 왼쪽 끝 555(12차 통합 probe-ttl-i12c, 1440 창). 시험 창 폭 안의 같은 꼴.
+    button.getBoundingClientRect = () => rect(300, 300, 14, 14)
+    bubble.getBoundingClientRect = () => rect(0, 0, 579, 63)
+    fireEvent.focus(button)
+    advance(TIP_DELAY_FALLBACK_MS)
+    expect(parseFloat(bubble.style.left)).toBeCloseTo(300, 3)
+    fireEvent.blur(button)
+    // 뒤집어도 창 오른쪽으로 넘치면 창 가장자리 안으로 당긴다.
+    button.getBoundingClientRect = () => rect(20, 300, 14, 14)
+    bubble.getBoundingClientRect = () => rect(0, 0, 2000, 63)
     fireEvent.focus(button)
     advance(TIP_DELAY_FALLBACK_MS)
     expect(bubble.style.left).toBe('8px')
