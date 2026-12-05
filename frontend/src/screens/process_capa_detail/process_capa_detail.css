@@ -428,8 +428,12 @@
 
 /* ---------------------------------------------------------------- 접는 상자(st.expander) */
 /* 펼침 상자 테두리 · 머리 꼴은 공용 .capa-exp · .capa-exp-head(styles/screens.css — 지금 st.expander 잰 값). */
+/* 펼침 본문 — 칸 하나를 펼침 폭으로 못박는다(minmax(0, 1fr)). 자동 칸이면 「경로별 인자」 표(칸 많은 표 ~1800px)의 최소 폭만큼 칸이 늘어 근거 패널 ·
+   카드 · 펼침 머리까지 화면 칸 밖으로 밀렸다(1440 창 화면 칸 가로 스크롤 725 · 390 창 1473 ↔ 지금 0 — 표 안에서만 가로 굴림, 두 앱 장면
+   w12-screens-misc pcdover). */
 .pcd-expander-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 0 14px 14px;
   min-width: 0;
