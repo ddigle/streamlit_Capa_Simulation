@@ -127,6 +127,8 @@ def test_the_downtime_table_carries_the_saved_schedule_and_the_editor_columns(ap
     assert table["rows"][0][0] == first["설비명"]
     assert table["rows"][0][2] == pd.Timestamp(first["시작일"]).strftime("%Y-%m-%d")
     assert table["readOnly"] is None and table["stale"] is False
+    # 표 막대 CSV 는 그 표를 고치는 등급부터(지금 grade_ui.toolbar_scope(TABLE_ACTIONS[비가동])).
+    assert table["csv"] is True
     assert data["summary"]["pending"] == 0
 
 
@@ -512,6 +514,8 @@ def test_a_viewer_sees_a_locked_table_and_cannot_write(
     monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.VIEWER))
     table = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
     assert table["readOnly"] == grades.refusal_text("equipment.downtime")
+    # 열람 등급은 막대 CSV 가 없다(찾기 · 크게 보기만 — 지금 toolbar_scope 가 CSV 단추만 감춤).
+    assert table["csv"] is False
     status, body = _call(
         app,
         "PUT",

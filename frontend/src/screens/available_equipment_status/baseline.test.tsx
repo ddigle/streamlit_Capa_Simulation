@@ -119,6 +119,31 @@ describe('Baseline — 로컬 편집 꾸러미(B13)', () => {
     expect((calls.find((call) => call.method === 'PUT')?.body as { rows: unknown[] } | undefined)?.rows).toEqual([['DEMO-P2', '물류 위탁', 1 / 3, '']])
   })
 
+  it('다른 표 고침으로 판(rev)만 오르고 받은 줄이 같으면 적용 전 편집이 남는다(지금 st.data_editor 는 받은 표가 같으면 편집 상태를 지킨다)', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const onDirty = vi.fn<(dirty: boolean) => void>()
+    const view = render(
+      <QueryClientProvider client={client}>
+        <Baseline draftId="d1" rev={1} onApplied={() => {}} onDirty={onDirty} />
+      </QueryClientProvider>,
+    )
+    await view.findByText('DEMO-P1')
+    const input = view.container.querySelector('textarea') as HTMLTextAreaElement
+    for (let k = 0; k < 4; k += 1) fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.input(input, { target: { value: 'DEMO 남김' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <Baseline draftId="d1" rev={2} onApplied={() => {}} onDirty={onDirty} />
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2))
+    await settle()
+    expect(cell(view.container, 0, 4).textContent).toBe('DEMO 남김')
+    expect(onDirty).toHaveBeenLastCalledWith(true)
+  })
+
   it('열람 등급은 같은 표를 잠근 꼴 — 작업 줄 · 「선택」 칸 · 줄 표지 · 끝 줄 없이', async () => {
     data = payload({ readOnly: '관리자부터 기존 보유대수를 고칩니다' })
     const { view } = mount()

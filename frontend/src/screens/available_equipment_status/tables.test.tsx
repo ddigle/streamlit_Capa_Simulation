@@ -198,6 +198,21 @@ describe('DowntimeTable', () => {
     expect([0, 1].map((r) => cell(root, r, 0).querySelector('.cg-bool-box')?.hasAttribute('data-on'))).toEqual([false, false])
   })
 
+  it('「편집본에 적용」 으로 표가 새로 서도 고른 줄(「선택」)은 업무 키로 남는다 — 「삭제 확정」 이면 풀린다', async () => {
+    reply = (method) => envelope({ table: table(method === 'PUT' ? { version: 'v1', rows: [['DEMO-01', '고장', '2026-11-03', '', 'DEMO 고침', ''], table().rows[1]!] } : {}), ...side })
+    const { view } = mount()
+    await view.findByText('DEMO-02')
+    const root = view.container
+    fireEvent.pointerDown(cell(root, 1, 0).querySelector('.cg-bool-box') as HTMLElement, { button: 0, clientX: 33 + 10, clientY: 32 + 31 + 10 })
+    await settle()
+    await typeAt(root, 5, 'DEMO 고침')
+    fireEvent.click(view.getByText('편집본에 적용'))
+    await view.findByText('DEMO 고침')
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true))
+    await settle()
+    expect([0, 1].map((r) => cell(root, r, 0).querySelector('.cg-bool-box')?.hasAttribute('data-on'))).toEqual([false, true])
+  })
+
   it('낡은 세션은 표 칸을 모두 잠근 흐린 글 · 줄 수 고정(줄 표지 · 끝 줄 없음) — 「선택」 칸만 고친다', async () => {
     reply = () => envelope({ table: table({ stale: true, staleLock: '낡은 세션', deleteLock: '낡은 세션' }), ...side })
     const { view } = mount()

@@ -66,8 +66,9 @@ function fmtOf(column: DowntimePayload['columns'][number]): Fmt {
   return { kind: 'text' }
 }
 
-/** 받은 표 → 편집표(「선택」 칸은 고칠 수 있는 등급만, 낡은 세션은 표 칸을 모두 잠근 흐린 글). */
-function hold(payload: DowntimePayload): Held {
+/** 받은 표 → 편집표(「선택」 칸은 고칠 수 있는 등급만, 낡은 세션은 표 칸을 모두 잠근 흐린 글). `picked` 는 앞 표에서 고른 줄의 업무 키 —
+ *  표를 다시 받아도(적용 · 다시 읽기) 고른 줄이 남는다(지금 선택은 업무 키로 세션에 남아 편집표를 다시 그려도 선다). */
+function hold(payload: DowntimePayload, picked: ReadonlySet<string>): Held {
   const editable = payload.readOnly === null
   const columns: LocalColumn[] = payload.columns.map((column) => ({
     name: column.name,
@@ -82,7 +83,7 @@ function hold(payload: DowntimePayload): Held {
     title: '비가동 일정',
     columns: editable ? [{ name: T.selection, fmt: { kind: 'bool' }, help: payload.texts.selectHelp }, ...columns] : columns,
     pinned: off + payload.columns.filter((column) => column.pinned).length,
-    rows: payload.rows.map((cells) => [...(editable ? [0] : []), ...cells.map((cell) => (cell === '' ? null : cell))]),
+    rows: payload.rows.map((cells) => [...(editable ? [picked.has(keyOf(cells)) ? 1 : 0] : []), ...cells.map((cell) => (cell === '' ? null : cell))]),
   })
   return { payload, table, origin: new Map(table.store.shell.keys.map((key, index) => [key, index])), off }
 }
@@ -120,8 +121,10 @@ export function DowntimeTable(props: {
 }) {
   const { draftId, epoch, onSide, onDirty, flushRef } = props
   const [payload, setPayload] = useState<DowntimePayload | null>(null)
+  // 고른 줄의 업무 키 — 표가 새로 서도 「선택」 을 이어 준다(「삭제 확정」 · 「보기 적용」 · 「선택 해제」 만 푼다).
+  const pickedKeys = useRef<ReadonlySet<string>>(new Set())
   // 받은 표마다 편집표가 새로 선다(읽기 · 적용 · 삭제 · 되돌리기 뒤).
-  const held = useMemo(() => (payload ? hold(payload) : null), [payload])
+  const held = useMemo(() => (payload ? hold(payload, pickedKeys.current) : null), [payload])
   const table = held?.table ?? null
   const version = useSyncExternalStore(
     (listener) => (table ? table.store.subscribe(listener) : () => {}),
@@ -151,6 +154,9 @@ export function DowntimeTable(props: {
     // 표 판(version)이 바뀌면 값을 다시 읽는다(값은 표 저장소에서 읽는다).
     // oxlint-disable-next-line react/memo-dependencies
   }, [held, version])
+  useEffect(() => {
+    pickedKeys.current = new Set(rows.filter((row) => row.picked).map((row) => keyOf(row.cells)))
+  }, [rows])
   const pickRows = useCallback(
     (indexes: readonly number[], on: boolean) => {
       if (held && held.off > 0) held.table.write(indexes, 0, on ? 'true' : 'false')
@@ -292,6 +298,8 @@ export function DowntimeTable(props: {
     try {
       const reply = await deleteDowntime(draftId, pending, dirty ? { rows: sent(), version: payload.version } : null)
       setPending(null)
+      // 지운 뒤에는 고른 줄이 풀린다(지금 _apply_bulk_actions — 삭제 확정).
+      pickedKeys.current = new Set()
       adopt(reply)
     } catch (error) {
       refused(error)

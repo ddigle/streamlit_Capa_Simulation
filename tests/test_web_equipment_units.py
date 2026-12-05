@@ -352,6 +352,13 @@ def test_a_viewer_cannot_copy_or_apply_the_baseline(
         units_app, "GET", f"/equipment/drafts/{opened['draft_id']}/tables/baseline"
     )
     assert body["data"]["readOnly"] == grades.refusal_text("equipment.save")
+    # 기존 보유대수 막대 CSV 는 설비 내려받기 등급부터(지금 toolbar_scope("equipment.export")).
+    assert body["data"]["csv"] is False
+    monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.MANAGER))
+    _status, body = _call(
+        units_app, "GET", f"/equipment/drafts/{opened['draft_id']}/tables/baseline"
+    )
+    assert body["data"]["csv"] is True
 
 
 def test_a_practitioner_sees_the_save_section_but_not_the_master_edits(

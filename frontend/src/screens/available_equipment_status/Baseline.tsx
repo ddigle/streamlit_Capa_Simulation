@@ -10,7 +10,7 @@
 // 부른다(되살리기 단계 없음 — AE2 그대로). 거름이 행을 줄인 동안은 줄 표지 · 끝 줄 · 줄 지우기가 없다(지금 num_rows fixed). 열람 등급은
 // 같은 표를 잠근 꼴(작업 줄 단추 · 예시 행 줄 · 「선택」 칸 없이 「표 보기 ▾」 와 잠긴 표).
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { CellValue } from '../../grid/core/format.ts'
 import { LocalTable, type LocalColumn } from '../../grid/model/local.ts'
@@ -79,6 +79,22 @@ function rowOf(line: readonly CellValue[], off: number): Row {
   return [text(line[off]), text(line[off + 1]), typeof count === 'number' && Number.isFinite(count) ? count : null, text(line[off + 3])]
 }
 
+/** 받은 표 → 편집표(「선택」 칸은 고칠 수 있는 등급만 — `picked` 는 앞 표에서 고른 줄의 업무 키, 표가 새로 서도 고른 줄이 남는다). */
+function baselineTable(data: BaselinePayload, picked: ReadonlySet<string>): LocalTable {
+  return new LocalTable({
+    table: 'equipment_baseline',
+    title: '기존 보유대수',
+    columns: baselineColumns(!data.readOnly),
+    pinned: data.readOnly ? 1 : 2,
+    rows: data.rows.map((row) => (data.readOnly ? [...row] : [picked.has(pickKey(row)) ? 1 : 0, ...row])),
+  })
+}
+
+/** 고른 줄을 잇는 업무 키(공정 · 분류 — 지금 row_keys 기존 보유대수). */
+function pickKey(row: Row): string {
+  return JSON.stringify([row[0].trim(), row[1].trim()])
+}
+
 /** 필수 칸(공정 · 분류 · 기존 보유대수)을 하나라도 비운 줄. */
 function incomplete(row: Row): boolean {
   return !row[0].trim() || !row[1].trim() || row[2] === null
@@ -102,20 +118,21 @@ export function Baseline(props: {
   const data = query.data
   const editable = Boolean(data && !data.readOnly)
   const off = editable ? 1 : 0
-  // 편집표 — 받은 표(편집본 판)마다 새로 선다(적용 · 예시 행 지우기 뒤 · 다른 표 고침으로 판이 바뀌면).
+  // 고른 줄의 업무 키(공정 · 분류) — 표가 새로 서도 「선택」 을 이어 준다.
+  const pickedKeys = useRef<ReadonlySet<string>>(new Set())
+  // 편집표 — 받은 표의 줄이 바뀔 때만 새로 선다(적용 · 예시 행 지우기 · 되돌리기로 줄이 바뀌면). 다른 표 고침으로 판(rev)만 오르고 줄이 같으면
+  // 적용 전 편집이 남는다(지금 st.data_editor 는 받은 표가 같으면 편집 상태를 지킨다).
+  const signature = data ? JSON.stringify([data.rows, Boolean(data.readOnly)]) : ''
   const table = useMemo(
-    () =>
-      data
-        ? new LocalTable({
-            table: 'equipment_baseline',
-            title: '기존 보유대수',
-            columns: baselineColumns(!data.readOnly),
-            pinned: data.readOnly ? 1 : 2,
-            rows: data.rows.map((row) => (data.readOnly ? [...row] : [0, ...row])),
-          })
-        : null,
-    [data],
+    // 고른 줄 키는 세우는 순간의 값만 쓴다(그 뒤 고름은 표 값이 쥔다) — 그림마다 따르는 값이 아니다.
+    // oxlint-disable-next-line react/memo-dependencies, react/refs
+    () => (data ? baselineTable(data, pickedKeys.current) : null),
+    // 받은 표는 줄 글 열쇠(signature)로 본다 — 판만 오른 새 답 객체로는 다시 세우지 않는다.
+    // oxlint-disable-next-line react/memo-dependencies, react-hooks/exhaustive-deps
+    [signature],
   )
+  // 받은 표에서 온 줄(열쇠) — 새로 더한 줄만 필수 칸이 비면 보내지 않는다.
+  const origin = useMemo(() => new Set(table?.store.shell.keys ?? []), [table])
   const version = useSyncExternalStore(
     (listener) => (table ? table.store.subscribe(listener) : () => {}),
     () => (table ? table.store.version() : 0),
@@ -132,6 +149,9 @@ export function Baseline(props: {
     // 표 판(version)이 바뀌면 값을 다시 읽는다(값은 표 저장소에서 읽는다).
     // oxlint-disable-next-line react/memo-dependencies
   }, [table, version, off, editable])
+  useEffect(() => {
+    pickedKeys.current = new Set(checked.map((index) => pickKey(shown[index] ?? ['', '', null, ''])))
+  }, [checked, shown])
   const dirty = Boolean(data && !sameRows(shown, data.rows))
   useEffect(() => onDirty(dirty), [dirty, onDirty])
   // 표 고르기를 옮겨 이 편집표가 사라지면 적용 전 편집도 사라진다(지금 그리지 않은 위젯) — 탭 점을 걷는다.
@@ -159,8 +179,7 @@ export function Baseline(props: {
   const apply = async (next: Row[]) => {
     setBusy(true)
     try {
-      // 필수 칸을 비운 줄은 보내지 않는다(지금 st.data_editor 가 그런 새 줄을 서버에 보내지 않는다 — 단추 풍선이 미리 말한다).
-      adopt(await send<ApplyReply>('PUT', `/equipment/drafts/${draftId}/tables/baseline`, { rows: next.filter((row) => !incomplete(row)) }))
+      adopt(await send<ApplyReply>('PUT', `/equipment/drafts/${draftId}/tables/baseline`, { rows: next }))
     } catch (error) {
       // 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 연다.
       if (!isDraftMoved(error)) flash(error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed, 'error')
@@ -168,10 +187,16 @@ export function Baseline(props: {
       setBusy(false)
     }
   }
-  /** 표의 지금 값 — 열린 칸 편집 · 보내는 중인 고침이 표에 닿은 뒤 읽는다. */
-  const current = async (): Promise<Row[]> => {
+  /** 표의 지금 값 — 열린 칸 편집 · 보내는 중인 고침이 표에 닿은 뒤 읽는다. 필수 칸을 하나라도 비운 새 줄은 뺀다(지금 st.data_editor 가
+   *  그런 새 줄을 서버에 보내지 않는다 — 단추 풍선이 미리 말한다). `drop` 은 지울 줄(표 줄 번호). */
+  const current = async (drop: ReadonlySet<number> = new Set()): Promise<Row[]> => {
     await table.sender.settled()
-    return table.values().map((line) => rowOf(line, off))
+    const keys = table.store.shell.keys
+    return table
+      .values()
+      .map((line, index) => ({ row: rowOf(line, off), fresh: !origin.has(keys[index] ?? ''), index }))
+      .filter(({ row, fresh, index }) => !drop.has(index) && !(fresh && incomplete(row)))
+      .map(({ row }) => row)
   }
   const dropExamples = async () => {
     try {
@@ -260,7 +285,9 @@ export function Baseline(props: {
               onClick={() => {
                 const drop = new Set(pendingDelete)
                 setPendingDelete(null)
-                void current().then((rows) => apply(rows.filter((_row, index) => !drop.has(index))))
+                // 지운 뒤에는 고른 줄이 풀린다.
+                pickedKeys.current = new Set()
+                void current(drop).then(apply)
               }}
             >
               <Icon name="delete_forever" /> 삭제 확정
