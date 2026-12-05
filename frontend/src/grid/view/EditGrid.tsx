@@ -128,6 +128,8 @@ export const HEAD_H = 32
 export const EDITOR_ROW_H = 31
 // 줄 표지 칸 폭 — 지금 glide 줄 표지 칸(선 포함 33px — 잰 값: 바탕 32 + 선 1).
 const MARKER_W = 33
+// 고르기 글 칸 선택지 판 높이 상한(grid.css .cg-pick-menu max-height 와 같다).
+const PICK_MENU_MAX_H = 248
 // 로컬 편집 표 높이 상한 — 지금 glide defaultTableHeight round(25rem) = 350px.
 const LOCAL_MAX_H = 350
 const KEY_W = 104
@@ -1710,7 +1712,12 @@ export function EditGrid(props: EditGridProps) {
       return
     }
     const box = node.getBoundingClientRect()
-    const next = { left: Math.round(box.left), top: Math.round(box.bottom), width: Math.round(box.width) }
+    // 판 높이(줄 31 · 위아래 여백 4 · 둘레 1 — 상한 248, grid.css .cg-pick-menu). 칸 아래 자리가 모자라고 위가 더 넓으면 칸 위로 연다
+    // (창 아래 끝에 잘리지 않게 — 팝업 아래쪽 확보율 보정 표 등).
+    const menuH = Math.min(PICK_MENU_MAX_H, pickOptions.length * EDITOR_ROW_H + 10)
+    const room = typeof window === 'undefined' ? Infinity : window.innerHeight - box.bottom
+    const up = room < menuH && box.top > room
+    const next = { left: Math.round(box.left), top: Math.round(up ? box.top - menuH : box.bottom), width: Math.round(box.width) }
     setPickAt((held) => (held && held.left === next.left && held.top === next.top && held.width === next.width ? held : next))
     // 편집 칸 · 굴림이 바뀌면 판 자리를 다시 잰다(값은 DOM 에서 읽는다).
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
