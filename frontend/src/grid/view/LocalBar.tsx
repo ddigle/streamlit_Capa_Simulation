@@ -12,6 +12,7 @@ export const LOCAL_TEXT = {
   remove: '고른 줄 지우기',
   columns: '칸 보이기 · 숨기기',
   allColumns: '모두 고르기',
+  index: '(index)',
   csv: 'CSV 내려받기',
   search: '찾기',
   full: '전체 화면',
@@ -78,6 +79,9 @@ export interface LocalBarProps {
   onRemove: () => void
   columns: readonly { c: number; label: string; hidden: boolean }[]
   onColumns: (hidden: readonly number[]) => void
+  /** 색인 칸을 보이나(칸 판 「(index)」 — 지금 st.data_editor hide_index=True 도 판에 있음). 없으면 판에 줄이 없다. */
+  index?: boolean
+  onIndex?: (on: boolean) => void
   onCsv: (() => void) | null
   query: string
   findCount: string
@@ -121,6 +125,10 @@ export function LocalBar(props: LocalBarProps) {
     pickToggle.current?.focus()
   }
   const hiddenNow = props.columns.filter((column) => column.hidden).map((column) => column.c)
+  const indexRow = props.onIndex !== undefined
+  // 「모두 고르기」 — 색인 칸까지 모두 보이면 고름, 모두 숨으면 비움, 그 밖은 가로줄(지금 판 — 읽기 표 칸 판과 같은 셈).
+  const allOn = hiddenNow.length === 0 && (!indexRow || Boolean(props.index))
+  const noneOn = hiddenNow.length === props.columns.length && (!indexRow || !props.index)
   const open = searching || picking
   let first: ReactNode = null
   if (props.dynamic) {
@@ -176,12 +184,16 @@ export function LocalBar(props: LocalBarProps) {
               <div className="capa-table-pick-list">
                 <PickRow
                   label={LOCAL_TEXT.allColumns}
-                  checked={hiddenNow.length === 0}
-                  mixed={hiddenNow.length > 0 && hiddenNow.length < props.columns.length}
-                  onChange={(checked) => props.onColumns(checked ? [] : props.columns.map((column) => column.c))}
+                  checked={allOn}
+                  mixed={!allOn && !noneOn}
+                  onChange={(checked) => {
+                    props.onColumns(checked ? [] : props.columns.map((column) => column.c))
+                    props.onIndex?.(checked)
+                  }}
                   onKeyDown={pickEscape}
                 />
                 <hr className="capa-table-pick-rule" />
+                {indexRow ? <PickRow label={LOCAL_TEXT.index} checked={Boolean(props.index)} onChange={(checked) => props.onIndex?.(checked)} onKeyDown={pickEscape} /> : null}
                 {props.columns.map((column) => (
                   <PickRow
                     key={column.c}

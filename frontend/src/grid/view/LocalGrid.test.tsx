@@ -29,6 +29,7 @@ function setup(rows = 3, options: Partial<LocalGridOptions> & { readOnly?: boole
       return text
     },
     name: 'demo',
+    ...(options.fixedHeight ? { fixedHeight: options.fixedHeight } : {}),
   }
   const view = render(<EditGrid store={table.store} sender={table.sender} readOnly={options.readOnly ?? false} label="데모" local={local} hiddenCols={options.hiddenCols ?? []} />)
   const input = view.container.querySelector('textarea') as HTMLTextAreaElement
@@ -47,11 +48,17 @@ async function settle() {
 afterEach(() => cleanup())
 
 describe('로컬 편집 꾸러미 꼴(EditGrid local)', () => {
-  it('줄 31px(머리 32 아래) · 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 350 가운데 작은 쪽 · 상태 줄 없음', () => {
+  it('줄 31px(머리 32 아래) · 높이는 내용(머리 + 줄 + 끝 줄 + 둘레 − 1 — glide 는 끝 줄 아래 선이 둘레 선)과 350 가운데 작은 쪽 · 상태 줄 없음', () => {
     const small = setup(3)
     const scroll = small.view.container.querySelector('.cg-scroll') as HTMLElement
     expect(rows(small.view.container).slice(0, 2).map((row) => row.style.top)).toEqual(['32px', '63px'])
-    expect(scroll.style.height).toBe(`${32 + 4 * 31 + 2}px`)
+    // 지금 glide 상자 = 31 × (줄 + 끝 줄 + 머리) + 2(잰 값 188 · 95 · 64) — 머리 32(선 포함) + 줄 31 × 4 + 둘레 2 − 1.
+    expect(scroll.style.height).toBe(`${31 * 5 + 2}px`)
+    // 끝 줄(줄 더하기)이 맨 끝 줄 — 한 줄 − 1px · 아래 선 없음(is-last), 바닥 높이도 1px 짧다.
+    const append = small.view.container.querySelector('.cg-append') as HTMLElement
+    expect(append.classList.contains('is-last')).toBe(true)
+    expect(append.style.height).toBe('30px')
+    expect((small.view.container.querySelector('.cg-sizer') as HTMLElement).style.height).toBe(`${32 + 4 * 31 - 1}px`)
     expect((small.view.container.querySelector('.cg-status') as HTMLElement).hidden).toBe(true)
     cleanup()
     const big = setup(40)
@@ -130,8 +137,9 @@ describe('로컬 편집 꾸러미 꼴(EditGrid local)', () => {
     fireEvent.click(view.container.querySelector('[data-key="demo_columns"]') as HTMLElement)
     const menu = view.container.querySelector('[data-key="demo_columns_menu"]') as HTMLElement
     // 부르는 쪽이 감춘 칸(표 보기)은 판에 없다 — 막대 판은 남은 칸만.
-    expect([...menu.querySelectorAll('.capa-table-pick-text')].map((node) => node.textContent)).toEqual(['모두 고르기', '공정', 'Cutoff일수'])
-    fireEvent.click(menu.querySelectorAll('input')[2] as HTMLInputElement)
+    // 지금 st.data_editor(hide_index=True)도 판에 「(index)」 줄이 있다(두 앱 잰 값).
+    expect([...menu.querySelectorAll('.capa-table-pick-text')].map((node) => node.textContent)).toEqual(['모두 고르기', '(index)', '공정', 'Cutoff일수'])
+    fireEvent.click(menu.querySelectorAll('input')[3] as HTMLInputElement)
     expect([...view.container.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['공정'])
   })
 
@@ -143,10 +151,12 @@ describe('로컬 편집 꾸러미 꼴(EditGrid local)', () => {
     // 판 꼴(.capa-table-pick-menu)은 창에 고정(position fixed)이라 자리를 받지 않으면 창 왼쪽 위(팝업 밖)에 선다.
     expect(menu.style.top).not.toBe('')
     expect(menu.style.left).not.toBe('')
-    expect(menu.querySelectorAll('.capa-table-pick-list .capa-table-pick-input')).toHaveLength(4)
+    // 모두 고르기 · (index) · 칸 셋 — 색인 칸은 처음 숨어 「모두 고르기」 는 가로줄(일부만 고름, 칠은 섬).
+    expect(menu.querySelectorAll('.capa-table-pick-list .capa-table-pick-input')).toHaveLength(5)
     expect(menu.querySelectorAll('.capa-table-pick-box[data-on]')).toHaveLength(4)
-    fireEvent.click(menu.querySelectorAll('input')[3] as HTMLInputElement)
     const all = menu.querySelectorAll('input')[0] as HTMLInputElement
+    expect(all.indeterminate).toBe(true)
+    fireEvent.click(menu.querySelectorAll('input')[4] as HTMLInputElement)
     expect(all.indeterminate).toBe(true)
     expect(menu.querySelector('.capa-table-pick-box svg line')).not.toBeNull()
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
@@ -162,5 +172,84 @@ describe('로컬 편집 꾸러미 꼴(EditGrid local)', () => {
     expect(view.container.querySelector('[data-key="demo_columns_menu"]')).toBeNull()
     expect(outer.reached).toBe(false)
     expect(document.activeElement).toBe(toggle)
+  })
+
+  it('높이를 못박은 표(지금 height=)는 내용 아래 빈자리에 31px 마다 빈 줄(줄 표지 칸 · 칸)을 그리고 끝 줄 아래 선을 남긴다 — 지금 glide 빈 줄', () => {
+    const { view } = setup(2, { fixedHeight: 420 })
+    const scroll = view.container.querySelector('.cg-scroll') as HTMLElement
+    expect(scroll.style.height).toBe('420px')
+    const filler = view.container.querySelector('.cg-filler') as HTMLElement
+    // 내용 = 머리 32 + (줄 2 + 끝 줄) × 31 = 125 → 빈자리 418 − 125 = 293 → 빈 줄 10(끝 줄은 잘림).
+    expect(filler.style.top).toBe('125px')
+    expect(filler.style.height).toBe('293px')
+    const blanks = [...filler.querySelectorAll<HTMLElement>('.cg-blank')]
+    expect(blanks).toHaveLength(10)
+    expect(blanks.map((row) => row.style.top).slice(0, 2)).toEqual(['0px', '31px'])
+    expect(blanks[0]?.querySelectorAll('.cg-marker')).toHaveLength(1)
+    expect(blanks[0]?.querySelectorAll('.cg-cell')).toHaveLength(3)
+    expect(view.container.querySelector('.is-last')).toBeNull()
+    expect((view.container.querySelector('.cg-sizer') as HTMLElement).style.height).toBe('125px')
+  })
+
+  it('칸 판 「(index)」 를 켜면 줄 표지 칸 뒤에 원본 줄 번호 칸(머리 빈칸 · 44px)이 서고 끄면 걷힌다', () => {
+    const { view } = setup(3)
+    expect(view.container.querySelector('.cg-index')).toBeNull()
+    fireEvent.click(view.container.querySelector('[data-key="demo_columns"]') as HTMLElement)
+    const menu = view.container.querySelector('[data-key="demo_columns_menu"]') as HTMLElement
+    fireEvent.click(menu.querySelectorAll('input')[1] as HTMLInputElement)
+    expect((menu.querySelectorAll('input')[0] as HTMLInputElement).checked).toBe(true)
+    const cells = [...view.container.querySelectorAll<HTMLElement>('.cg-row:not(.cg-append) .cg-index')]
+    expect(cells.map((cell) => cell.textContent)).toEqual(['0', '1', '2'])
+    expect(cells[0]?.style.width).toBe('44px')
+    expect(view.container.querySelectorAll('.cg-head .cg-index')).toHaveLength(1)
+    fireEvent.click(menu.querySelectorAll('input')[1] as HTMLInputElement)
+    expect(view.container.querySelector('.cg-index')).toBeNull()
+  })
+
+  it('Ctrl+Z · Ctrl+Y · Ctrl+Shift+Z 는 칸을 되돌리지 않는다 — 지금 st.data_editor(glide)는 되돌리기가 없다', async () => {
+    const { input, table } = setup(2)
+    // 첫 줄 셋째 칸으로(처음 고른 칸은 첫 줄 첫 칸).
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.input(input, { target: { value: 'DEMO 고침' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(table.values()[0]?.[2]).toBe('DEMO 고침')
+    for (const keys of [{ key: 'z', ctrlKey: true }, { key: 'y', ctrlKey: true }, { key: 'z', ctrlKey: true, shiftKey: true }]) {
+      fireEvent.keyDown(input, keys)
+      await settle()
+      expect(table.values()[0]?.[2]).toBe('DEMO 고침')
+    }
+  })
+
+  it('마지막 줄에서 Enter 확정 · ↓ 는 고른 칸이 끝 줄 같은 칸으로 가고, 거기서 글쇠는 받지 않고 Enter 는 줄을 더해 그 칸 편집기를 연다 — 지금 glide', async () => {
+    const { view, input, table } = setup(2)
+    // 마지막 줄(둘째) 둘째 칸으로.
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.input(input, { target: { value: '7' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(table.values()[1]?.[1]).toBe(7)
+    // 끝 줄 같은 칸(둘째 칸)만 칠하고 마지막 줄 지금 칸 선은 걷힌다.
+    expect(view.container.querySelector('.cg-append-sel')).not.toBeNull()
+    expect(view.container.querySelector('.cg-row:not(.cg-append) .is-active')).toBeNull()
+    fireEvent.input(input, { target: { value: 'x' } })
+    expect(input.className).not.toContain('is-editing')
+    expect(table.store.rows).toBe(2)
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    expect(view.container.querySelector('.cg-append-sel')).toBeNull()
+    expect(rows(view.container)[1]?.querySelector('.is-active')).not.toBeNull()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(view.container.querySelector('.cg-append-sel')).not.toBeNull()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(table.store.rows).toBe(3)
+    expect(input.className).toContain('is-editing')
+    fireEvent.input(input, { target: { value: '3' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(table.values()[2]).toEqual([null, 3, null])
   })
 })

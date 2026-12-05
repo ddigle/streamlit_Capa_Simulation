@@ -128,6 +128,8 @@ export const HEAD_H = 32
 export const EDITOR_ROW_H = 31
 // 줄 표지 칸 폭 — 지금 glide 줄 표지 칸(선 포함 33px — 잰 값: 바탕 32 + 선 1).
 const MARKER_W = 33
+// 색인 칸 최소 폭 — 지금 glide minColumnWidth round(3.125rem) = 44px(잰 색인 칸 44px).
+const INDEX_MIN_W = 44
 // 고르기 글 칸 선택지 판 높이 상한(grid.css .cg-pick-menu max-height 와 같다).
 const PICK_MENU_MAX_H = 248
 // 로컬 편집 표 높이 상한 — 지금 glide defaultTableHeight round(25rem) = 350px.
@@ -241,10 +243,14 @@ interface RowProps {
   markerW: number
   marked: boolean
   hidden: ReadonlySet<number> | null
+  /** glide 꼴 표의 맨 끝 줄 — 아래 선이 표 둘레 선과 겹친다(지금 glide 는 줄 사이에만 선을 긋는다): 높이 한 줄 − 1px · 아래 선 없음. */
+  last?: boolean
+  /** 색인 칸 폭(0 이면 없음) — 로컬 편집 표 칸 판 「(index)」 를 켠 동안 줄 표지 칸 뒤에 원본 줄 번호(0 부터)를 흐린 글로 보인다. */
+  indexW?: number
 }
 
 const GridRow = memo(function GridRow(props: RowProps) {
-  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, paint, edge, gridId, found, nowCell, markerW, marked, hidden } = props
+  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, paint, edge, gridId, found, nowCell, markerW, marked, hidden, last, indexW = 0 } = props
   const subscribe = useCallback((listener: () => void) => store.subscribeRow(src, listener), [store, src])
   useSyncExternalStore(subscribe, () => store.rowVersion(src))
   const cells = []
@@ -252,6 +258,13 @@ const GridRow = memo(function GridRow(props: RowProps) {
     cells.push(
       <div key="m" className="cg-marker" style={{ width: markerW }} aria-hidden="true">
         <span className="cg-check" />
+      </div>,
+    )
+  }
+  if (indexW) {
+    cells.push(
+      <div key="i" className="cg-cell cg-num cg-index" style={{ width: indexW }} aria-hidden="true">
+        {src}
       </div>,
     )
   }
@@ -314,7 +327,7 @@ const GridRow = memo(function GridRow(props: RowProps) {
   }
   return (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-    <div role="row" aria-rowindex={r + 2} className={marked ? 'cg-row is-marked' : 'cg-row'} style={{ top: headH + r * rowH, height: rowH, width: total }}>
+    <div role="row" aria-rowindex={r + 2} className={`cg-row${marked ? ' is-marked' : ''}${last ? ' is-last' : ''}`} style={{ top: headH + r * rowH, height: last ? rowH - 1 : rowH, width: total }}>
       {cells}
     </div>
   )
@@ -369,6 +382,12 @@ export function EditGrid(props: EditGridProps) {
   // 로컬 편집 표 — 줄을 더하고 지울 수 있나(읽기 전용이면 줄 표지 · 끝 줄 · 막대 더하기 · 지우기가 없다).
   const dynamic = localOn && Boolean(local?.dynamic) && !readOnly
   const markerW = dynamic ? MARKER_W : 0
+  const appendOn = dynamic && Boolean(local?.onAddRow)
+  // 색인 칸 — 지금 st.data_editor(hide_index=True)도 칸 판에 「(index)」 줄이 있고, 켜면 줄 표지 칸 뒤에 원본 줄 번호 칸(머리 빈칸 · 흐린 글 ·
+  // 오른쪽 맞춤 · glide 자동 폭 — 잰 값 44px)이 선다(로컬 편집 표만).
+  const [indexOn, setIndexOn] = useState(false)
+  const indexW = localOn && indexOn ? Math.max(INDEX_MIN_W, glideAutoWidth('', [String(Math.max(store.rows - 1, 0))], false)) : 0
+  const leadW = markerW + indexW
   // 감춘 칸 — 부르는 쪽 보기(props.hiddenCols) ∪ 막대 「칸 보이기 · 숨기기」.
   const [ownHidden, setOwnHidden] = useState<readonly number[]>([])
   const hiddenKey = [...(props.hiddenCols ?? []), ...ownHidden].join(',')
@@ -398,15 +417,15 @@ export function EditGrid(props: EditGridProps) {
     const pinnedTo = store.keyCount + (store.shell.pinnedCols ?? 0)
     return growWidths(
       shown,
-      Math.max(view.width - markerW, 0),
+      Math.max(view.width - leadW, 0),
       shown.map((_width, c) => c >= pinnedTo),
       Boolean(local?.shrink),
     )
-  }, [localBase, widthBook.widths, hidden, view.width, markerW, store.keyCount, store.shell.pinnedCols, local?.shrink])
+  }, [localBase, widthBook.widths, hidden, view.width, leadW, store.keyCount, store.shell.pinnedCols, local?.shrink])
   const { lefts, total } = useMemo(() => {
     const laid = columnLefts(widths)
-    return markerW ? { lefts: laid.lefts.map((x) => x + markerW), total: laid.total + markerW } : laid
-  }, [widths, markerW])
+    return leadW ? { lefts: laid.lefts.map((x) => x + leadW), total: laid.total + leadW } : laid
+  }, [widths, leadW])
   // 고정 칸 — 분류 칸 + 앞 값 칸 pinned(지금 column_config pinned).
   const pinnedTo = store.keyCount + (store.shell.pinnedCols ?? 0)
   const frozen = useMemo(() => frozenCount(widths, pinnedTo, view.width, FROZEN_SHARE), [widths, pinnedTo, view.width])
@@ -447,9 +466,22 @@ export function EditGrid(props: EditGridProps) {
   const rect = rectNorm(sel.anchor, sel.focus)
   const { r0: selR0, r1: selR1, c0: selC0, c1: selC1 } = rect
 
+  // 끝 줄(줄 더하기)을 고른 동안 — 지금 glide: 끝 줄에서 Enter 확정 · ArrowDown 이면 고른 칸이 끝 줄 같은 칸으로 가고, 거기서 Enter 는 줄을
+  // 더해 그 칸 편집기를 연다(글쇠 · 한글 입력은 받지 않는다 — 두 앱 잰 값). 고른 칸(anchor)은 마지막 줄에 남고 끝 줄만 칠한다.
+  const [onAppend, setOnAppendState] = useState(false)
+  const onAppendRef = useRef(false)
+  const setOnAppend = useCallback((on: boolean) => {
+    onAppendRef.current = on
+    setOnAppendState(on)
+  }, [])
   const setSelection = useCallback((next: Selection) => {
     selRef.current = next
     setSel(next)
+    // 다른 칸을 고르면 끝 줄 고름은 풀린다.
+    if (onAppendRef.current) {
+      onAppendRef.current = false
+      setOnAppendState(false)
+    }
   }, [])
 
   // 거른 보기가 줄어 고른 칸이 보기 밖으로 나가면 첫 줄로 옮긴다.
@@ -720,6 +752,16 @@ export function EditGrid(props: EditGridProps) {
     [sender, store, idle, setEdit, valueCells, preview, say, src],
   )
 
+  const toAppend = useCallback(() => {
+    setOnAppend(true)
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        const node = scroller.current
+        if (node) node.scrollTop = node.scrollHeight
+      })
+    }
+  }, [setOnAppend])
+
   const step = useCallback(
     (key: string, shift: boolean) => {
       const at = selRef.current.anchor
@@ -728,17 +770,16 @@ export function EditGrid(props: EditGridProps) {
         if (next) moveTo(next, false)
         return
       }
+      // 줄을 더할 수 있는 로컬 편집 표의 마지막 줄에서 Enter — 고른 칸이 끝 줄(줄 더하기) 같은 칸으로 가고 끝 줄이 보이게 맨 아래로 굴린다
+      // (지금 glide).
+      if (!shift && appendOn && at.r === rows - 1) {
+        toAppend()
+        return
+      }
       const next = moveCell(at, shift ? 'ArrowUp' : 'ArrowDown', {}, rows, cols, 1, 1)
       if (next) moveTo(next, false)
-      // 줄을 더할 수 있는 로컬 편집 표의 끝 줄에서 Enter — 끝 줄(줄 더하기)이 보이게 맨 아래로 굴린다(지금 glide 는 고른 칸이 끝 줄로 간다).
-      if (!shift && dynamic && at.r === rows - 1 && typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => {
-          const node = scroller.current
-          if (node) node.scrollTop = node.scrollHeight
-        })
-      }
     },
-    [cols, rows, moveTo, dynamic],
+    [cols, rows, moveTo, appendOn, toAppend],
   )
 
   const copyText = useCallback(() => {
@@ -1104,7 +1145,7 @@ export function EditGrid(props: EditGridProps) {
   /** 끝에 줄 하나 — 끝 줄 누름(edit)은 새 줄 첫 칸을 골라 편집기를 열고(지금 glide trailing row), 막대 「줄 더하기」 는 줄만 더하고 맨
    *  아래로 굴린다(지금 Add row — 편집기 · 고른 칸 없음, 초점은 단추에 남음). */
   const appendRow = useCallback(
-    (edit: boolean) => {
+    (edit: boolean, column?: number) => {
       if (!dynamic || !local?.onAddRow) return
       if (editingRef.current) finishEdit(true, false)
       const row = local.onAddRow()
@@ -1112,7 +1153,7 @@ export function EditGrid(props: EditGridProps) {
         reveal.current = 'end'
         return
       }
-      let c = 0
+      let c = column ?? 0
       while (hidden?.has(c) && c < cols - 1) c += 1
       const at = { r: row, c }
       setSelection({ anchor: at, focus: at })
@@ -1177,6 +1218,33 @@ export function EditGrid(props: EditGridProps) {
         event.preventDefault()
         return
       }
+      if (onAppendRef.current) {
+        // 끝 줄을 고른 동안 — Enter 는 줄을 더해 그 칸 편집기, ↑ 는 마지막 줄로, ← → 는 끝 줄 안에서 칸만 옮긴다(지금 glide).
+        const at = selRef.current.anchor
+        if (key === 'Enter') {
+          event.preventDefault()
+          appendRow(true, at.c)
+          return
+        }
+        if (key === 'ArrowUp') {
+          event.preventDefault()
+          setOnAppend(false)
+          return
+        }
+        if (key === 'ArrowLeft' || key === 'ArrowRight') {
+          event.preventDefault()
+          const next = moveCell(at, key, {}, rows, cols, 1, 1)
+          if (next) {
+            moveTo(next, false)
+            setOnAppend(true)
+          }
+          return
+        }
+        if (key === 'ArrowDown') {
+          event.preventDefault()
+          return
+        }
+      }
       const letter = ctrl ? shortcutLetter(key, event.code) : ''
       if (toolbarOn || localOn) {
         if (letter === 'f' && !event.altKey && !event.shiftKey) {
@@ -1198,7 +1266,9 @@ export function EditGrid(props: EditGridProps) {
       }
       if ((letter === 'z' || letter === 'y') && !event.altKey) {
         event.preventDefault()
-        history(letter === 'y' || event.shiftKey ? 'redo' : 'undo')
+        // 로컬 편집 표는 되돌리기가 없다 — 지금 st.data_editor(glide)는 Ctrl+Z · Ctrl+Y · Ctrl+Shift+Z 에 칸이 그대로다(두 앱 잰 값).
+        // 편집기가 열린 동안의 Ctrl+Z 는 입력 칸 제 되돌리기(위 편집 갈래)라 그대로.
+        if (!localOn) history(letter === 'y' || event.shiftKey ? 'redo' : 'undo')
         return
       }
       if (letter === 'a') {
@@ -1263,6 +1333,11 @@ export function EditGrid(props: EditGridProps) {
         if (marked.size) setMarks({ shell: null, rows: NO_MARKS })
         return
       }
+      if (key === 'ArrowDown' && !event.shiftKey && !ctrl && !event.altKey && appendOn && selRef.current.anchor.r === rows - 1) {
+        event.preventDefault()
+        toAppend()
+        return
+      }
       const page = Math.max(Math.floor((view.height - HEAD_H) / rowH), 1)
       const from = event.shiftKey ? selRef.current.focus : selRef.current.anchor
       const next = moveCell(from, key, { ctrl, alt: event.altKey }, rows, cols, page, 4, (r, c) => store.isBlank(src(r), c))
@@ -1271,7 +1346,7 @@ export function EditGrid(props: EditGridProps) {
         moveTo(next, event.shiftKey)
       }
     },
-    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, store, say, history, src, toolbarOn, localOn, focusFind, needle, findStep, full, removeMarked, marked, toggleBool],
+    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, store, say, history, src, toolbarOn, localOn, focusFind, needle, findStep, full, removeMarked, marked, toggleBool, appendOn, appendRow, setOnAppend, toAppend],
   )
 
   const onInput = useCallback(() => {
@@ -1285,7 +1360,7 @@ export function EditGrid(props: EditGridProps) {
       return
     }
     if (composing.current) return
-    if (readOnly) {
+    if (readOnly || onAppendRef.current) {
       idle()
       return
     }
@@ -1295,7 +1370,7 @@ export function EditGrid(props: EditGridProps) {
   const onCompositionStart = useCallback(() => {
     composing.current = true
     enterAfterComposition.current = false
-    if (!editingRef.current && !readOnly) startEdit('enter', 'keep')
+    if (!editingRef.current && !readOnly && !onAppendRef.current) startEdit('enter', 'keep')
   }, [readOnly, startEdit])
 
   const onCompositionEnd = useCallback(() => {
@@ -1553,9 +1628,20 @@ export function EditGrid(props: EditGridProps) {
   const anchor = sel.anchor
   // 범용 편집 표는 두 칸 이상 범위만 칠한다(지금 eg_select marks.multi) — st.data_editor 짝 표는 지금 glide 처럼 고른 칸 모두.
   const selPaint: SelPaint = props.editorLook || localOn ? 'all' : selR1 > selR0 || selC1 > selC0 ? 'range' : 'none'
+  // glide 꼴 표 높이(지금 glide 잰 값 — 상자 = 머리 31 + 줄 31 × n + 둘레 2): glide 는 줄 사이에만 선을 그어 맨 끝 줄 아래 선이 표 둘레
+  // 선과 겹친다 — 그래서 내용(머리 32 · 줄 31, 선 포함)은 1px 짧고 맨 끝 줄은 한 줄 − 1px · 아래 선 없음. 높이를 못박은 표(지금 height=)는
+  // 내용 아래 빈자리에 glide 처럼 빈 줄(줄 선 · 칸 선 · 줄 표지 칸 머리 바탕)을 31px 마다 그린다(그때 끝 줄 선은 빈 줄과의 사이 선).
+  const bodyRows = rows + (appendOn ? 1 : 0)
+  const contentH = HEAD_H + bodyRows * rowH
+  const fixedH = glideLook ? (local?.fixedHeight ?? null) : null
+  const fillerH = fixedH !== null ? Math.max(fixedH - 2 - hbar - contentH, 0) : 0
+  const trimLast = glideLook && bodyRows > 0 && fillerH === 0
+  const sizerH = contentH - (trimLast ? 1 : 0)
   const rowElements = []
+  const appendLeft = onAppend ? (lefts[anchor.c] ?? null) : null
+  const appendWidth = widths[anchor.c] ?? 0
   for (let r = first; r <= last; r += 1) {
-    const inRange = engaged && r >= rect.r0 && r <= rect.r1
+    const inRange = engaged && !onAppend && r >= rect.r0 && r <= rect.r1
     rowElements.push(
       <GridRow
         key={r}
@@ -1570,7 +1656,7 @@ export function EditGrid(props: EditGridProps) {
         total={total}
         selC0={inRange ? rect.c0 : -1}
         selC1={inRange ? rect.c1 : -2}
-        activeC={engaged && r === anchor.r ? anchor.c : -1}
+        activeC={engaged && !onAppend && r === anchor.r ? anchor.c : -1}
         paint={selPaint}
         edge={selPaint === 'range' && inRange ? (r === rect.r0 ? 1 : 0) | (r === rect.r1 ? 2 : 0) : 0}
         gridId={gridId}
@@ -1579,8 +1665,27 @@ export function EditGrid(props: EditGridProps) {
         markerW={markerW}
         marked={markerW > 0 && marked.has(src(r))}
         hidden={hidden}
+        last={trimLast && !appendOn && r === rows - 1}
+        indexW={indexW}
       />,
     )
+  }
+  const fillerRows = []
+  if (fillerH > 0) {
+    const cells = []
+    if (markerW) cells.push(<div key="m" className="cg-marker" style={{ width: markerW }} />)
+    if (indexW) cells.push(<div key="i" className="cg-cell" style={{ width: indexW }} />)
+    for (let c = 0; c < cols; c += 1) {
+      if (hidden?.has(c)) continue
+      cells.push(<div key={c} className={c < frozen ? 'cg-cell cg-frozen' : 'cg-cell'} style={c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }} />)
+    }
+    for (let k = 0; k * rowH < fillerH; k += 1) {
+      fillerRows.push(
+        <div key={k} className="cg-row cg-blank" style={{ top: k * rowH, height: rowH, width: total }}>
+          {cells}
+        </div>,
+      )
+    }
   }
 
   const sortHint = say('sortHint')
@@ -1590,6 +1695,7 @@ export function EditGrid(props: EditGridProps) {
   const heads = useMemo(() => {
     const out = []
     if (markerW) out.push(<div key="m" className="cg-head-cell cg-marker" style={{ width: markerW }} aria-hidden="true" />)
+    if (indexW) out.push(<div key="i" className="cg-head-cell cg-index" style={{ width: indexW }} aria-hidden="true" />)
     for (let c = 0; c < cols; c += 1) {
       if (hidden?.has(c)) continue
       const name = c < store.keyCount ? (store.shell.keyCols[c]?.label ?? store.shell.keyCols[c]?.name ?? '') : (store.shell.valueLabels?.[c - store.keyCount] ?? store.colName(c - store.keyCount))
@@ -1633,7 +1739,7 @@ export function EditGrid(props: EditGridProps) {
       )
     }
     return out
-  }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint, help, tipId, toolbarOn, resizeHint, markerW, hidden, glideLook, readOnly, engaged])
+  }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint, help, tipId, toolbarOn, resizeHint, markerW, indexW, hidden, glideLook, readOnly, engaged])
 
   // 값 칸 머리 풍선 — 올려 두면 껍데기 풍선 지연 뒤 그 칸 아래에 선다(지금 egOnHeadOver · egOnHeadOut).
   const frameRef = useRef<HTMLDivElement>(null)
@@ -1805,8 +1911,7 @@ export function EditGrid(props: EditGridProps) {
   const redoOn = !readOnly && Boolean(status?.counts.redo)
   // glide 꼴 표 — 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 상한(350) 가운데 작은 쪽(지금 glide 표 높이). glide 는 막대가 자리를 차지하지
   // 않지만 브라우저 가로 막대는 자리를 차지하므로, 가로로 넘친 표는 막대 두께만큼 더해 마지막 줄을 덮지 않는다(상한 안에서).
-  const appendOn = dynamic && Boolean(local?.onAddRow)
-  const localHeight = glideLook ? (local?.fixedHeight ?? Math.min(local?.maxHeight ?? LOCAL_MAX_H, HEAD_H + (rows + (appendOn ? 1 : 0)) * rowH + 2 + hbar)) : null
+  const localHeight = glideLook ? (fixedH ?? Math.min(local?.maxHeight ?? LOCAL_MAX_H, sizerH + 2 + hbar)) : null
   const localColumns = useMemo(() => {
     if (!localOn) return []
     const out: { c: number; label: string; hidden: boolean }[] = []
@@ -1831,6 +1936,8 @@ export function EditGrid(props: EditGridProps) {
       }}
       columns={localColumns}
       onColumns={(next) => setOwnHidden(next.filter((c) => !(props.hiddenCols ?? []).includes(c)))}
+      index={indexOn}
+      onIndex={setIndexOn}
       onCsv={
         localCsv
           ? () => {
@@ -1927,7 +2034,7 @@ export function EditGrid(props: EditGridProps) {
             aria-colcount={cols}
             aria-readonly={readOnly}
             aria-multiselectable
-            style={{ width: total, height: HEAD_H + (rows + (appendOn ? 1 : 0)) * rowH }}
+            style={{ width: total, height: sizerH }}
           >
             {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
             <div role="row" aria-rowindex={1} className="cg-head" style={{ height: HEAD_H, width: total, '--cg-head-h': `${HEAD_H}px` } as CSSProperties} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
@@ -1936,11 +2043,17 @@ export function EditGrid(props: EditGridProps) {
             {rowElements}
             {appendOn ? (
               // 끝 줄 — 누르면 줄을 더하고 그 줄 첫 칸 편집기가 열린다(지금 glide trailingRowOptions — 머리 바탕 칠 · 올리면 「+」).
-              <div className="cg-row cg-append" style={{ top: HEAD_H + rows * rowH, height: rowH, width: total }} data-testid="cg-append" aria-hidden="true">
+              <div className={trimLast ? 'cg-row cg-append is-last' : 'cg-row cg-append'} style={{ top: HEAD_H + rows * rowH, height: trimLast ? rowH - 1 : rowH, width: total }} data-testid="cg-append" aria-hidden="true">
                 <div className="cg-marker" style={{ width: markerW }} />
                 <div className="cg-cell cg-append-cell" style={{ width: total - markerW }}>
+                  {onAppend && appendLeft !== null ? <span className="cg-append-sel" style={{ left: appendLeft - markerW, width: appendWidth }} /> : null}
                   <span className="cg-append-plus">+</span>
                 </div>
+              </div>
+            ) : null}
+            {fillerRows.length ? (
+              <div className="cg-filler" style={{ top: contentH, height: fillerH, width: total }} aria-hidden="true">
+                {fillerRows}
               </div>
             ) : null}
             {previewStyle ? <div className="cg-fill-preview" style={previewStyle} aria-hidden="true" /> : null}
@@ -2000,7 +2113,7 @@ export function EditGrid(props: EditGridProps) {
         ) : null}
       </div>
       {pickMenu}
-      <div ref={statusRef} className="cg-status" aria-live="polite" hidden={localOn}>
+      <div ref={statusRef} className="cg-status" aria-live="polite" hidden={glideLook}>
         {/* 지금 그리드 상태 줄 차례 — 고른 칸 자리(표 › 분류 · 월) · 알림 · 요약 · 편집 범위(좁으면 범위 글이 먼저 준다). */}
         <span className="cg-status-where" title={where}>
           {where}

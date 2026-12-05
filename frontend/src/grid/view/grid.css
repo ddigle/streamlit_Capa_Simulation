@@ -678,13 +678,49 @@
   text-overflow: clip;
 }
 
-/* glide 는 고친 칸을 칠하지 않는다(지금 st.data_editor — 바뀐 칸 표지 없음). */
-.cg-root.is-local .cg-cell.is-dirty {
+/* glide 꼴 표 맨 끝 줄 — 아래 선은 표 둘레 선이 맡는다(지금 glide 는 줄 사이에만 선을 긋는다 — EditGrid trimLast). */
+.cg-root.is-editor-look .cg-row.is-last > .cg-cell,
+.cg-root.is-editor-look .cg-row.is-last > .cg-marker {
+  border-bottom: 0;
+}
+
+/* 높이를 못박은 glide 꼴 표의 빈자리 — 지금 glide 처럼 빈 줄(줄 선 · 칸 선 · 줄 표지 칸 머리 바탕)을 31px 마다 그린다. 보기만 하고 누름은
+   받지 않는다(누름은 표 바닥이 그대로 받는다). */
+.cg-filler {
+  position: absolute;
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* glide 는 고친 칸을 칠하지 않는다(지금 st.data_editor — 바뀐 칸 표지 없음). 로컬 편집 표와 st.data_editor 짝 editorLook 표(Preference 입력
+   비가동 · HOME 설정 월별 표) 모두. */
+.cg-root.is-editor-look .cg-cell.is-dirty {
   background-color: var(--capa-surface-page);
 }
 
-.cg-root.is-local .cg-cell.is-dirty::before {
+.cg-root.is-editor-look .cg-cell.is-dirty::before {
   content: none;
+}
+
+/* 색인 칸(칸 판 「(index)」 켬) — 지금 glide 색인 칸: 머리 빈칸, 줄 번호는 흐린 글(글자색 60%) · 오른쪽 맞춤. */
+.cg-root.is-editor-look .cg-cell.cg-index {
+  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
+  text-align: right;
+}
+
+/* 끝 줄을 고른 칸(지금 glide — 끝 줄에서 Enter · ↓): 그 칸만 강조색 10% 칠 + 1px 강조색 둘레. */
+.cg-append-cell {
+  position: relative;
+}
+
+.cg-append-sel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--capa-accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--capa-accent);
+  pointer-events: none;
 }
 
 /* 빈 필수 칸 — 지금 glide 필수 표지(Streamlit drawAttentionIndicator: 칸 오른쪽 위 1px 아래에서 8px 강조색 직각 세모). 고칠 수 있는 로컬
