@@ -796,6 +796,11 @@ a.capa-button {
   font-weight: 600;
   line-height: 1;
 }
+/* Guide · Alarm · Print 바탕 — 지금 툴바 .tb 는 바탕이 비어 머리 띠 바탕이 비친다(두 앱 잼 outerprobe — 밝게 · 어둡게 모두 rgba(0, 0, 0, 0)).
+   테마 단추는 제 칠(아래 .capa-theme-button). */
+.capa-toolbar > .capa-button:not(.capa-theme-button) {
+  background: transparent;
+}
 .capa-alarm-button {
   position: relative;
 }
