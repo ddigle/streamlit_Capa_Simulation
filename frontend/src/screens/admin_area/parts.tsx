@@ -1,11 +1,12 @@
 // Purpose: Admin Area 의 작은 부품 — 지금 Streamlit 단추 · 팝오버 · 팝업 · 알림 상자 · 풍선 · 알림창(flash) 꼴.
 // 이 화면 안에만 둔다(공용 부품으로 올리는 일은 통합 단계 몫). 꼴은 admin.css 의 토큰 변수만 쓴다.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal, usePopoverDismiss } from '../../ui/modal.ts'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
+import { dragPasteSize, loadPasteSize, PASTE_HANDLE_LABEL, PASTE_KEY_STEP, pasteSizer, savePasteSize, type Axes, type PasteSize } from './pasteSize.ts'
 
 export function Button(props: {
   label: string
@@ -162,8 +163,92 @@ export function Dialog(props: {
         </button>
       </div>
       <div className="adm-dialog-body">{props.children}</div>
+      {props.size === 'paste' ? <PasteHandles dialog={ref} /> : null}
     </dialog>
   )
+}
+
+/** 붙여넣기 창 손잡이 셋(오른쪽 변 · 아래 변 · 모서리) — 지금 paste_window 손잡이. 연 순간 그 브라우저가 기억한 크기를 입히고, 끌면 폭 · 글 칸 높이가
+ *  따르고 놓을 때 기억한다. 두 번 누르면 기본 크기(기억 지움). 모서리는 Tab 으로 닿고 방향키로 40px 씩. */
+function PasteHandles(props: { dialog: RefObject<HTMLDialogElement | null> }) {
+  const drag = useRef<{ x: number; y: number; start: PasteSize; size: PasteSize | null; axes: Axes } | null>(null)
+  // 창은 손잡이를 감싼 <dialog> — 처음 그린 회차의 layout 효과에서는 부모 창 ref 가 아직 붙지 않아 손잡이 자신에서 찾는다.
+  const cornerRef = useRef<HTMLDivElement>(null)
+  const sizer = () => {
+    const dialog = cornerRef.current?.closest<HTMLElement>('dialog') ?? props.dialog.current
+    return dialog ? pasteSizer(dialog) : null
+  }
+  useLayoutEffect(() => {
+    const it = sizer()
+    if (!it) return
+    const remembered = loadPasteSize()
+    if (remembered) it.paint(remembered)
+    else it.unpaint()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const handle = (name: 'right' | 'bottom' | 'corner', axes: Axes) => {
+    const corner = name === 'corner'
+    return (
+      // 변 손잡이 둘은 지금처럼 끌기만(키보드는 모서리 손잡이 — 단추 몫 · 이름 · Tab).
+      // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
+      <div
+        key={name}
+        ref={name === 'corner' ? cornerRef : undefined}
+        className={`adm-paste-handle adm-paste-handle-${name}`}
+        data-paste-handle={name}
+        {...(corner ? { role: 'button', tabIndex: 0, 'aria-label': PASTE_HANDLE_LABEL, title: PASTE_HANDLE_LABEL } : {})}
+        onPointerDown={(event) => {
+          const it = sizer()
+          if (event.button !== 0 || !it) return
+          event.preventDefault()
+          event.currentTarget.setPointerCapture?.(event.pointerId)
+          drag.current = { x: event.clientX, y: event.clientY, start: it.measured(), size: null, axes }
+          sizer()?.root.setAttribute('data-dragging', '')
+        }}
+        onPointerMove={(event) => {
+          const now = drag.current
+          const it = sizer()
+          if (!now || !it) return
+          now.size = it.paint(dragPasteSize(now.start, { x: event.clientX - now.x, y: event.clientY - now.y }, now.axes))
+        }}
+        onPointerUp={(event) => {
+          const now = drag.current
+          if (!now) return
+          if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+          if (now.size) savePasteSize(now.size)
+          drag.current = null
+          sizer()?.root.removeAttribute('data-dragging')
+        }}
+        onPointerCancel={() => {
+          drag.current = null
+          sizer()?.root.removeAttribute('data-dragging')
+        }}
+        onDoubleClick={() => {
+          savePasteSize(null)
+          sizer()?.unpaint()
+        }}
+        onKeyDown={
+          corner
+            ? (event) => {
+                const steps: Record<string, { x: number; y: number }> = {
+                  ArrowRight: { x: PASTE_KEY_STEP, y: 0 },
+                  ArrowLeft: { x: -PASTE_KEY_STEP, y: 0 },
+                  ArrowDown: { x: 0, y: PASTE_KEY_STEP },
+                  ArrowUp: { x: 0, y: -PASTE_KEY_STEP },
+                }
+                const step = steps[event.key]
+                const it = sizer()
+                if (!step || !it) return
+                event.preventDefault()
+                const start = it.measured()
+                savePasteSize(it.paint({ width: start.width + step.x, text: start.text + step.y }))
+              }
+            : undefined
+        }
+      />
+    )
+  }
+  return <>{[handle('right', { x: true, y: false }), handle('bottom', { x: false, y: true }), handle('corner', { x: true, y: true })]}</>
 }
 
 // ---------------------------------------------------------------- 진단 글 복사(지금 diagnostic_copy — UI-NTF-10)

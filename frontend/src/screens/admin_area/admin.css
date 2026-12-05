@@ -573,7 +573,7 @@
    제목(위아래 · 왼쪽 1.5rem, 1.5rem 600 · 줄 32px, 닫기 몫 3.25rem 비움) 뒤에 작업 단추 줄(「적용」 · 「CSV 양식 다운로드」 — 아래에
    붙고 아래 1.5rem(지금 1.375rem + 단추 줄 몫 — 잰 「적용」 61) · 왼쪽 1.5rem · 오른쪽 3.25rem, 단추 사이 14px, 넘치면 단추째 다음 줄)이 서고, 좁은 창에서는 제목 아래로 접힌다.
    글 칸 220px(PASTE_TEXT_HEIGHT · 제목 줄 바로 아래) · 확인 체크(글 칸 아래 13px) · 창 아래 20px. 닫기는 창 오른쪽 위 고정(위 22 ·
-   오른쪽 21). 창 크기 조절 손잡이(paste_window 끌기)는 새 앱 공용 붙여넣기 창에 없다(기준 정보 · 가용설비 붙여넣기와 같음). */
+   오른쪽 21). 창 크기 조절 손잡이 · 크기 기억은 아래 .adm-paste-handle(지금 paste_window — pasteSize.ts). */
 .adm-dialog[data-size='paste'] {
   position: relative;
   width: min(1120px, calc(100vw - 28px));
@@ -620,6 +620,52 @@
   box-sizing: border-box;
   height: 220px;
   resize: none;
+}
+/* 붙여넣기 창 크기 — 손잡이로 고른 폭 · 글 칸 높이(pasteSize.ts — 지금 paste_window 의 --capa-paste-w · --capa-paste-text-h 꼴: 폭은 창 안 32px 틈까지). */
+.adm-dialog[data-size='paste'][data-sized] {
+  width: min(var(--adm-paste-w), calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+}
+.adm-dialog[data-size='paste'][data-sized] .adm-paste-text {
+  height: var(--adm-paste-text-h);
+}
+.adm-dialog[data-dragging] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* 손잡이 셋 — 지금 paste_window.css 값 그대로(오른쪽 변 6px · 아래 변 6px · 모서리 18px 빗금, 흐림 0.55 → 올리면 1). */
+.adm-paste-handle {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.adm-paste-handle-right {
+  top: 0;
+  right: 0;
+  bottom: 18px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.adm-paste-handle-bottom {
+  left: 0;
+  right: 18px;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+.adm-paste-handle-corner {
+  right: 2px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  cursor: nwse-resize;
+  opacity: 0.55;
+  background-image: linear-gradient(135deg, transparent 0 58%, currentColor 58% 66%, transparent 66% 74%, currentColor 74% 82%, transparent 82%);
+}
+.adm-paste-handle-corner:hover,
+.adm-paste-handle-corner:focus-visible {
+  opacity: 1;
 }
 .adm-paste-confirm {
   min-height: 21px;
