@@ -154,7 +154,13 @@ export function Baseline(props: {
   useEffect(() => {
     pickedKeys.current = new Set(checked.map((index) => pickKey(shown[index] ?? ['', '', null, ''])))
   }, [checked, shown])
-  const dirty = Boolean(data && !sameRows(shown, data.rows))
+  // 적용 전 편집 — 보낼 줄(필수 칸을 비운 새 줄은 뺌)이 받은 표와 다를 때만. 지금 st.data_editor 는 그런 새 줄을 서버에 보내지 않아
+  // 탭 점 · 떠나기 확인 · 「적용 전」 표지가 서지 않는다.
+  const kept = useMemo(() => {
+    const keys = table?.store.shell.keys ?? []
+    return shown.filter((row, index) => origin.has(keys[index] ?? '') || !incomplete(row))
+  }, [shown, table, origin])
+  const dirty = Boolean(data && !sameRows(kept, data.rows))
   useEffect(() => onDirty(dirty), [dirty, onDirty])
   // 표 고르기를 옮겨 이 편집표가 사라지면 적용 전 편집도 사라진다(지금 그리지 않은 위젯) — 탭 점을 걷는다.
   useEffect(() => () => onDirty(false), [onDirty])

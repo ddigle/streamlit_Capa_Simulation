@@ -211,21 +211,21 @@ export function DowntimeTable(props: {
     }
   }, [draftId, epoch, reloads])
 
-  // 적용 전 편집 — 받은 표와 줄 수 · 자리 · 칸 글이 다르면(「선택」 칸만 고른 것은 아님).
+  // 보낼 줄 — 필수 칸을 하나라도 비운 새 줄은 넣지 않는다(지금 편집표가 그 줄을 보내지 않는 것과 같다 — 단추 풍선이 미리 말한다).
+  const kept = useMemo(() => {
+    const required = (payload?.columns ?? []).map((column, index) => (column.required ? index : -1)).filter((index) => index >= 0)
+    return rows.filter((row) => row.at !== null || required.every((index) => (row.cells[index] ?? '').trim()))
+  }, [rows, payload])
+  // 적용 전 편집 — 보낼 줄이 받은 표와 줄 수 · 자리 · 칸 글이 다르면(「선택」 칸만 고른 것은 아님). 보내지 않을 빈 필수 새 줄만 더한
+  // 것은 편집이 아니다(지금 st.data_editor 는 그 줄을 서버에 보내지 않아 탭 점 · 떠나기 확인이 서지 않는다).
   const dirty = Boolean(
     payload &&
-      (rows.length !== payload.rows.length || rows.some((row, index) => row.at !== index || row.cells.some((cell, column) => cell !== (payload.rows[index]?.[column] ?? '')))),
+      (kept.length !== payload.rows.length || kept.some((row, index) => row.at !== index || row.cells.some((cell, column) => cell !== (payload.rows[index]?.[column] ?? '')))),
   )
   useEffect(() => onDirty(dirty), [dirty, onDirty])
 
   const columns = useMemo(() => payload?.columns.map((column) => column.name) ?? [], [payload])
-  const sent = useCallback((): SentRow[] => {
-    const required = (payload?.columns ?? []).map((column, index) => (column.required ? index : -1)).filter((index) => index >= 0)
-    // 필수 칸을 하나라도 비운 새 줄은 넣지 않는다(지금 편집표가 그 줄을 보내지 않는 것과 같다 — 단추 풍선이 미리 말한다).
-    return rows
-      .filter((row) => row.at !== null || required.every((index) => (row.cells[index] ?? '').trim()))
-      .map((row) => ({ at: row.at, cells: row.cells }))
-  }, [rows, payload])
+  const sent = useCallback((): SentRow[] => kept.map((row) => ({ at: row.at, cells: row.cells })), [kept])
   // 「한 단계 되돌리기」 가 적용 전 편집을 먼저 넣을 때 쓴다(지금 defer_grid_undo · restore_bulk_deletion).
   useEffect(() => {
     flushRef.current = () => (dirty && payload ? { rows: sent(), version: payload.version } : null)

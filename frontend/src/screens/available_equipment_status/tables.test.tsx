@@ -1,4 +1,4 @@
-// Purpose: 비가동 일정 작은 편집표(로컬 편집 꾸러미 — 지금 st.data_editor 꼴) — 적용 전 편집 표지 · 「편집본에 적용」 이 필수 칸 빈 새 줄을 빼고 보냄 · 고른 행 삭제 확인 줄 · 열람 · 낡은 세션 잠금 · 막대.
+// Purpose: 비가동 일정 작은 편집표(로컬 편집 꾸러미 — 지금 st.data_editor 꼴) — 적용 전 편집 표지(필수 칸 빈 새 줄만이면 서지 않음) · 「편집본에 적용」 이 필수 칸 빈 새 줄을 빼고 보냄 · 고른 행 삭제 확인 줄 · 열람 · 낡은 세션 잠금 · 막대.
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { createRef, type MutableRefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -124,6 +124,19 @@ describe('DowntimeTable', () => {
     expect(put?.url).toBe('/api/v1/equipment/drafts/d1/tables/downtime')
     expect((put?.body as { rows: SentRow[] } | undefined)?.rows).toHaveLength(2)
     expect((put?.body as { version: string } | undefined)?.version).toBe('v0')
+  })
+
+  it('필수 칸이 빈 새 줄만 더한 것은 적용 전 편집이 아니다 — 탭 점 · 떠나기 확인이 서지 않는다(지금 st.data_editor 는 그 줄을 보내지 않음, 11차 반박 D6)', async () => {
+    const { view, flushRef, onDirty } = mount()
+    await view.findByText('DEMO-01')
+    const root = view.container
+    fireEvent.pointerDown(root.querySelector('.cg-append-cell') as HTMLElement, { button: 0 })
+    fireEvent.keyDown(root.querySelector('textarea') as HTMLTextAreaElement, { key: 'Escape' })
+    await typeAt(root, 3, '2026-11-20')
+    await settle()
+    expect(root.querySelectorAll('.cg-row:not(.cg-append) .cg-marker')).toHaveLength(3)
+    expect(onDirty).not.toHaveBeenCalledWith(true)
+    expect(flushRef.current?.()).toBeNull()
   })
 
   it('적용 전 편집이 나온 표가 그 사이 바뀌어 거절되면(stale_table) 표를 다시 읽고 적용 전 편집을 걷는다', async () => {

@@ -1,4 +1,4 @@
-// Purpose: 기존 보유대수 작은 편집표(로컬 편집 꾸러미 — 지금 st.data_editor 꼴) — 칸 꼴(「선택」 · 공정 고정 · 「%.2f 대」) · 막대 · 필수 칸 빈 줄 뺌 · 빈 필수 칸 표지 · 제 적용 뒤 다시 섬 · 선택 행 삭제(되살리기 단계 없음 — AE2) · 열람 잠금.
+// Purpose: 기존 보유대수 작은 편집표(로컬 편집 꾸러미 — 지금 st.data_editor 꼴) — 칸 꼴(「선택」 · 공정 고정 · 「%.2f 대」) · 막대 · 필수 칸 빈 줄 뺌 · 빈 필수 칸 표지 · 빈 필수 새 줄만이면 적용 전 아님 · 제 적용 뒤 다시 섬 · 선택 행 삭제(되살리기 단계 없음 — AE2) · 열람 잠금.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -127,6 +127,32 @@ describe('Baseline — 로컬 편집 꾸러미(B13)', () => {
     await waitFor(() => expect(root.querySelectorAll('.cg-row:not(.cg-append) .cg-marker')).toHaveLength(2))
     expect(root.querySelectorAll('.is-missing')).toHaveLength(0)
     expect(onDirty).toHaveBeenLastCalledWith(false)
+  })
+
+  it('필수 칸이 빈 새 줄만 더한 것은 적용 전 편집이 아니다 — 탭 점 · 떠나기 확인 · 「적용 전」 표지가 서지 않는다(지금 st.data_editor 는 그 줄을 보내지 않음, 11차 반박 D6)', async () => {
+    const { view, onDirty } = mount()
+    await view.findByText('DEMO-P1')
+    const root = view.container
+    const input = root.querySelector('textarea') as HTMLTextAreaElement
+    fireEvent.pointerDown(root.querySelector('.cg-append-cell') as HTMLElement, { button: 0 })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.input(input, { target: { value: 'DEMO-P3' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(cell(root, 2, 1).textContent).toBe('DEMO-P3')
+    expect(onDirty).not.toHaveBeenCalledWith(true)
+    // 필수 칸을 다 채우면 그때 적용 전 편집이다.
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.input(input, { target: { value: '기존 (대장 외)' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.input(input, { target: { value: '2' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(true))
   })
 
   it('「선택」 으로 고른 줄의 「선택 행 삭제 → 삭제 확정」 은 남은 줄로 적용을 한 번 부른다(되살리기 단계 없음 — AE2 그대로)', async () => {
