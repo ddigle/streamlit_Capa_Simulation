@@ -252,6 +252,17 @@
 .eq-settings-mark {
   color: var(--capa-text-muted);
 }
+/* 잠긴 상자 — 지금 _dialog_box_style(:disabled 흐린 글 · 표식 걷음). */
+.eq-settings-box:disabled {
+  color: var(--capa-text-muted);
+  cursor: not-allowed;
+}
+.eq-settings-box:disabled:hover {
+  border-color: var(--capa-border);
+}
+.eq-settings-box:disabled .eq-settings-mark {
+  display: none;
+}
 
 /* 결과 상자(st.container(border=True)) · 제목 줄 */
 /* Summary › Main 결과 상자 — 지금 st.container(border=True): 바탕을 칠하지 않고(쪽 바탕 그대로 — 그림 바탕과 같은 색) 제목 줄 ↔

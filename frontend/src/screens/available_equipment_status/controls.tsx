@@ -176,13 +176,16 @@ export function MultiSelect(props: {
 }
 
 /** 사이드바 「… 설정」 상자 — 상자 자체가 전폭 단추라 누르면 팝업(지금 settings_box). 조회 조건 패널 밑 · 카드 위. */
-export function SettingsBox(props: { label: string; help: string; onOpen: () => void; disabled?: boolean; children?: ReactNode }) {
+/** `emptyConditions` — 설비 DB 를 못 읽은 회차: 지금 앱은 조회 조건 제목 아래 칸 없는 조건 패널(빈 띠 — 위 · 아래 안 여백과 1px 선만)을
+ *  세운 뒤 이 상자를 둔다(설비 시나리오 칸이 서지 않음). 새 껍데기 조건 패널은 칸이 없으면 서지 않아 이 상자 자리 앞에 같은 빈 띠를 둔다. */
+export function SettingsBox(props: { label: string; help: string; onOpen: () => void; disabled?: boolean; emptyConditions?: boolean; children?: ReactNode }) {
   const slot = useContext(PageBoxSlotContext)
   // 상자 단추 풍선 — 지금 settings_box 의 st.button(help=) 풍선과 같은 공용 풍선 부품(마우스 1초 · 초점 0.8초 · Esc 닫힘, 맨 글).
   const tip = useTip('center')
   if (!slot) return null
   return createPortal(
     <>
+      {props.emptyConditions ? <div className="capa-conditions eq-empty-conditions" data-testid="equipment_empty_conditions" aria-hidden="true" /> : null}
       <button
         type="button"
         className="eq-settings-box"

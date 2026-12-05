@@ -31,5 +31,11 @@ describe('설비 DB 를 읽지 못한 회차', () => {
     // 까닭은 공용 풍선(지금 settings_box 의 st.button help= 풍선 — 9차 g-mark-tip)으로 단다.
     const tipId = box.getAttribute('aria-describedby') as string
     expect(document.getElementById(tipId)?.textContent).toContain('설비 DB 를 읽지 못해')
+    // 상자 앞 칸 없는 조회 조건 띠(지금 앱 — 설비 시나리오 칸이 서지 않은 빈 패널), 잠긴 상자는 표식 ⇕ 을 걷는다(서식).
+    const band = slot.firstElementChild as HTMLElement
+    expect(band.getAttribute('data-testid')).toBe('equipment_empty_conditions')
+    expect(band.className).toContain('capa-conditions')
+    expect(band.childElementCount).toBe(0)
+    expect(band.nextElementSibling).toBe(box)
   })
 })
