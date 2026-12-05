@@ -479,14 +479,16 @@ def test_notice_send_and_withdraw_off_the_production_server(
 
 
 def test_a_refused_notice_send_is_200_refused_but_an_unreadable_end_stays_422(host: Any) -> None:
-    """팝업 「보내기」 의 글 거부도 고칠 수 있는 거절(200 + refused)이고, 읽지 못한 끝 시각(요청 꼴)은
-    422 그대로다 — 지금 화면은 둘째 경우를 만들 수 없다(시각 칸 위젯)."""
+    """팝업 「보내기」 의 글 거부도 고칠 수 있는 거절(200 + refused)이고, 읽지 못한 끝
+    시각(요청 꼴)은 422 그대로다 — 지금 화면은 둘째 경우를 만들 수 없다(시각 칸 위젯)."""
     notice_board.reset()
     until = notice_board.default_until().isoformat()
-    status, blank = _send(host, "POST", "/admin/notice", {"text": " ", "until": until, "expected": ""})
+    blank_body = {"text": " ", "until": until, "expected": ""}
+    status, blank = _send(host, "POST", "/admin/notice", blank_body)
     assert status == 200
     assert blank["data"]["saved"] is False and blank["data"]["refused"]["status"] == 422
-    status, broken = _send(host, "POST", "/admin/notice", {"text": "DEMO", "until": "x", "expected": ""})
+    broken_body = {"text": "DEMO", "until": "x", "expected": ""}
+    status, broken = _send(host, "POST", "/admin/notice", broken_body)
     assert status == 422 and broken["message"] == "끝 시각을 읽지 못했습니다"
     assert notice_board.current() is None
 
