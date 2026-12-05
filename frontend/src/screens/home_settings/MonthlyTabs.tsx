@@ -231,6 +231,42 @@ export function executionTable(data: SettingsData, profile: Execution): Executio
   return { table, outside }
 }
 
+export type ExecutionSendRow = { month: number | null; process: string | null; delta: number | null; note: string }
+
+/** 확보율 보정 저장 본문 줄 — 보이는 글(년월 · 공정)을 값으로 되돌리고, 목록 밖 저장값을 빈칸으로 그린 칸은 손대지 않았으면 쥔 값 그대로(지금 st.data_editor).
+ *  쥔 값이 없는 표지 칸(채우기 등으로 다른 줄에 옮겨진 공백)은 빈칸으로 보고, 필수 칸이 빈 줄은 보내지 않는다(incomplete). */
+export function executionRowsToSend(
+  data: SettingsData,
+  values: readonly (readonly CellValue[])[],
+  keys: readonly string[],
+  outside: ExecutionGrid['outside'],
+  incomplete: (row: readonly CellValue[]) => boolean,
+): ExecutionSendRow[] {
+  const months = data.inputs.months
+  const monthOf = new Map(data.inputs.month_labels.map((label, at) => [label, months[at] ?? null]))
+  const processOf = new Map(data.inputs.processes.map((option) => [option.label, option.value]))
+  return values
+    .map((row, at) => {
+      const held = outside.get(keys[at] ?? '')
+      const clean = row.map((cell, c) =>
+        cell === OUTSIDE_CHOICE && !((c === 0 && held?.month !== undefined) || (c === 1 && held?.process !== undefined)) ? null : cell,
+      )
+      return { row: clean, held }
+    })
+    .filter(({ row }) => !incomplete(row))
+    .map(({ row, held }) => {
+      const month =
+        row[0] === OUTSIDE_CHOICE && held?.month !== undefined
+          ? held.month
+          : row[0] === null
+            ? null
+            : (monthOf.get(String(row[0])) ?? (Number.isFinite(Number(row[0])) ? Number(row[0]) : null))
+      const process =
+        row[1] === OUTSIDE_CHOICE && held?.process !== undefined ? held.process : row[1] === null ? null : (processOf.get(String(row[1])) ?? String(row[1]))
+      return { month, process, delta: typeof row[2] === 'number' ? row[2] : toNumber(String(row[2] ?? '')), note: row[3] === null ? '' : String(row[3]) }
+    })
+}
+
 function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
   const { data, profile } = props
   const t = texts(data, 'execution')
@@ -244,32 +280,7 @@ function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
   const save = async () => {
     // 열린 칸 편집 · 보내는 중인 고침이 표에 닿은 뒤 읽는다.
     await table.sender.settled()
-    const monthOf = new Map(data.inputs.month_labels.map((label, at) => [label, months[at] ?? null]))
-    const processOf = new Map(processes.map((option) => [option.label, option.value]))
-    const keys = table.store.shell.keys
-    const rows = table
-      .values()
-      .map((row, at) => {
-        const held = outside.get(keys[at] ?? '')
-        // 쥔 값이 없는 표지 칸(채우기 등으로 다른 줄에 옮겨진 공백)은 빈칸으로 본다 — 필수 칸이 빈 줄은 보내지 않는다.
-        const clean = row.map((cell, c) =>
-          cell === OUTSIDE_CHOICE && !((c === 0 && held?.month !== undefined) || (c === 1 && held?.process !== undefined)) ? null : cell,
-        )
-        return { row: clean, held }
-      })
-      .filter(({ row }) => !table.incomplete(row))
-      .map(({ row, held }) => {
-        // 목록 밖 저장값을 빈칸으로 그린 칸은 손대지 않았으면 그 값 그대로(지금 st.data_editor).
-        const month =
-          row[0] === OUTSIDE_CHOICE && held?.month !== undefined
-            ? held.month
-            : row[0] === null
-              ? null
-              : (monthOf.get(String(row[0])) ?? (Number.isFinite(Number(row[0])) ? Number(row[0]) : null))
-        const process =
-          row[1] === OUTSIDE_CHOICE && held?.process !== undefined ? held.process : row[1] === null ? null : (processOf.get(String(row[1])) ?? String(row[1]))
-        return { month, process, delta: typeof row[2] === 'number' ? row[2] : toNumber(String(row[2] ?? '')), note: row[3] === null ? '' : String(row[3]) }
-      })
+    const rows = executionRowsToSend(data, table.values(), table.store.shell.keys, outside, (row) => table.incomplete(row))
     void saver.run('PUT', '/profiles/execution-capacity', { rows, note, expected_version: profile.version })
   }
   return (

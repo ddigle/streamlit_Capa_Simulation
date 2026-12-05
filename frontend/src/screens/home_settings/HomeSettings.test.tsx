@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SettingsData } from './api.ts'
 import { HomeSettingsDialog } from './index.tsx'
 import { gridHeight } from './formGrid.ts'
-import { executionTable, OUTSIDE_CHOICE } from './MonthlyTabs.tsx'
+import { executionRowsToSend, executionTable, OUTSIDE_CHOICE } from './MonthlyTabs.tsx'
 import { pastDraft } from './pending.ts'
 import { homeSettingsStore } from './state.ts'
 
@@ -403,6 +403,16 @@ describe('「HOME 설정」 확보율 보정 — 고르기 목록 밖 저장값(
     const built = executionTable(data, data.execution)
     expect([...built.outside.values()]).toEqual([{ process: 'DEMO_GONE' }, { month: 202912 }])
     expect(OUTSIDE_CHOICE).toBe(' ')
+    const keys = built.table.store.shell.keys
+    const incomplete = (row: readonly (string | number | null)[]) => built.table.incomplete(row)
+    // 빈칸으로 그린 칸에서 목록 값을 고르면 고른 값이 간다.
+    const picked = built.table.values().map((row, at) => (at === 1 ? row.map((cell, c) => (c === 1 ? 'DEMO A' : cell)) : row))
+    expect(executionRowsToSend(data, picked, keys, built.outside, incomplete)[1]).toMatchObject({ month: 202602, process: 'DEMO_A' })
+    // 쥔 값이 없는 줄로 옮겨진 표지(채우기 등)는 빈칸 — 필수 칸이 빈 그 줄은 보내지 않는다.
+    const filled = [...built.table.values(), [OUTSIDE_CHOICE, OUTSIDE_CHOICE, 3, 'DEMO 채움']]
+    const kept = executionRowsToSend(data, filled, [...keys, 'DEMO-새-줄'], built.outside, incomplete)
+    expect(kept).toHaveLength(3)
+    expect(kept.some((row) => row.note === 'DEMO 채움')).toBe(false)
     await act(async () => {
       fireEvent.click(screen.getByText('확보율 보정 저장'))
       for (let k = 0; k < 10; k += 1) await Promise.resolve()
