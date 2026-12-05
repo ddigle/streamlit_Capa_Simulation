@@ -2,6 +2,7 @@
 // 거부 글은 창 안에 그리지 않고 알림창 · Alarm 으로 낸다(지금 refuse_paste). 한 번에 하나 · Esc · 바깥 누름으로 닫힌다.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { Help } from '../../ui/Tip.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import {
   pasteTable,
@@ -191,8 +192,10 @@ export function VirtualProductDialog(props: {
   return (
     <Modal title={texts.virtualTitle} size="medium" onClose={props.onClose} dataKey="virtual_product" closeLabel={texts.close}>
       {options && !options.options.length ? (
-        <p className="capa-st-caption" title={texts.virtualEmptyHelp}>
+        <p className="capa-st-caption capa-st-caption-help">
           {texts.virtualEmpty}
+          {/* 지금 st.caption(help=) — 캡션 끝 ⓘ 풍선(title 풍선 대신). */}
+          <Help text={texts.virtualEmptyHelp} />
         </p>
       ) : null}
       {options?.dropped ? <p className="capa-st-caption">{options.dropped}</p> : null}

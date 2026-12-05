@@ -285,7 +285,8 @@
   color: var(--capa-text-muted);
 }
 /* 부가 설명 글 뒤 help ⓘ — 지금 st.caption(help=) 은 글 끝에서 약 5.7px 뒤(두 앱 장면 w10-scr-a tips-a4b). */
-.capa-plan-heading-text .capa-st-caption > .st-help {
+.capa-plan-heading-text .capa-st-caption > .st-help,
+.capa-st-caption-help > .st-help {
   margin-left: 0.36rem;
 }
 .capa-st-strong {
@@ -342,9 +343,11 @@
 }
 
 /* ---------------------------------------------------------------- st.dialog */
+/* 지금 st.dialog — 화면 위 42px(3rem) 에 선다(가운데 아님 — 두 앱 장면 w12-screens-misc ttlvirtual). */
 .capa-st-dialog {
   width: min(500px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
+  margin-top: 3rem;
   padding: 0;
   border: 0;
   border-radius: var(--st-base-radius, 8px);
@@ -354,6 +357,11 @@
 }
 .capa-st-dialog[data-size='large'] {
   width: min(900px, calc(100vw - 32px));
+}
+/* st.dialog(width="medium") — 750px · 좁은 창 양옆 14(가상 제품 등록). */
+.capa-st-dialog[data-size='medium'] {
+  width: min(750px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
 }
 .capa-st-dialog::backdrop {
   background: var(--capa-nav-shadow);
