@@ -67,6 +67,13 @@
   font-size: 13px;
   white-space: pre-wrap;
 }
+/* 옛 배포 흔적 칸 — 지금 _render_legacy_trace 는 값 줄 · 표지(또는 확인 체크) · 「이대로 이어 쓰기」 를 블록마다 한 줄씩(블록 틈 1rem) 세운다. */
+.smg-legacy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
 .smg-icon-line {
   display: inline-flex;
   align-items: center;
