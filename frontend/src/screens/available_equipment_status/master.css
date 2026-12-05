@@ -534,7 +534,10 @@
   font-size: 13px;
   white-space: nowrap;
 }
-.eqm-band .capa-button {
+/* 띠 단추는 작은 단추 꼴(.capa-button-small — 안 여백 2px 10px)을 덮는다 — 지금 .emg-sel > .emg-btn 안 여백 0 12px(두 앱 잰 「값 넣기」
+   85.5 ↔ 81.5 · 「선택 2대 지우기」 112.3 ↔ 108.3). */
+.eqm-band .capa-button,
+.eqm-band .capa-button.capa-button-small {
   display: inline-flex;
   align-items: center;
   gap: 6px;
