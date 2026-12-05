@@ -270,6 +270,11 @@
   border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
   background: var(--capa-surface-subtle);
 }
+/* 묶음(에러 없이 · 가용대수에 · 도면에)마다 싼 칸은 풀어 줄들이 체크 상자 틈 6px 을 함께 쓴다 — 지금 줄은 .emg-check 의 바로 아래 칸(두 앱 잰
+   체크 상자 177.8 ↔ 171.8 — 「기본값 …」 줄 앞 틈 6). */
+.eqm-card .eqm-check > div:not([class]) {
+  display: contents;
+}
 .eqm-card .eqm-progress {
   background: var(--capa-border);
 }
