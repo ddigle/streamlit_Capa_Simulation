@@ -19,6 +19,7 @@ import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { alertsStore } from '../../state/alerts.ts'
+import { CHANGES_KEY } from '../../state/changes.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { noteFloorDraftPending } from '../../state/spaceFloorDraft.ts'
@@ -395,10 +396,14 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     seenSign.current = draftSign
     if (!first) void queries.invalidateQueries({ queryKey: ['space', 'draft'], refetchType: 'active' })
   }, [draftSign, queries])
-  // 배치 편집본이 미저장 ↔ 저장됨으로 바뀌면 사이드바 설비 시나리오 줄 배지 · 머리 띠 꼬리를 다시 묻는다(3차 eq-scenario).
+  // 배치 편집본이 미저장 ↔ 저장됨으로 바뀌면 사이드바 설비 시나리오 줄 배지 · 머리 띠 꼬리를 다시 묻는다(3차 eq-scenario). 머리 띠 변경 칩 ·
+  // 탭 점(껍데기 변경 목록 — 쓰기 수가 열쇠라 읽기 답이 편집본을 다시 세운 때는 저절로 다시 묻지 않는다)도 함께 — 남의 저장이 내 편집을
+  // 버린 회차에 지금 앱은 칩 · 탭 점이 곧바로 걷힌다(두 앱 장면 w12-space badge-s8 — 새 앱만 「변경 1 · 설비 미저장」 · 탭 점이 남았다).
   const draftPending = summary.data?.pending
   useEffect(() => {
-    if (draftPending !== undefined) noteEquipmentEdits(queries)
+    if (draftPending === undefined) return
+    noteEquipmentEdits(queries)
+    void queries.invalidateQueries({ queryKey: [CHANGES_KEY] })
   }, [draftPending, queries])
 
   const notify = useCallback(

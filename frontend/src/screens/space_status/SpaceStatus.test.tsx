@@ -822,6 +822,22 @@ describe('Space 현황 화면', () => {
     expect(alertsStore.getState().rows.find((row) => row.code === 'EQ-25')).toMatchObject({ cause: '「호기 정보」 칸 확정', n: 1 })
   })
 
+  it('배치 편집본이 미저장 ↔ 저장됨으로 바뀌면 머리 띠 변경 칩 · 탭 점(껍데기 변경 목록)도 다시 묻는다 — 남의 저장이 편집을 버린 회차에도 걷힌다', async () => {
+    const asked = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+    const changesAsked = () => asked.mock.calls.filter(([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(['shell-changes'])).length
+    const { view, calls } = setup('C1-2F')
+    await waitFor(() => expect(changesAsked()).toBe(1))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-2F'))
+    await act(async () => {
+      calls.at(-1)?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [{ id: 'U-1', x: 5, y: 5, w: 4, h: 4 }] })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(view.getByTestId('capa-space-unsaved-title')).toBeTruthy())
+    expect(changesAsked()).toBe(2)
+    asked.mockRestore()
+  })
+
   it('적용 답이 실은 겹침 표지(EQ-17)는 화면 묶음 다시 받기를 기다리지 않고 Alarm 에 선다 — 바로 뒤 저장 답이 묶음 답을 앞질러도', async () => {
     alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
     const overlapRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-17')
