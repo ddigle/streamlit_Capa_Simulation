@@ -217,11 +217,11 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "12차 screens-misc 두 앱 장면(worklog react-trial/w12-screens-misc/out/probe-g10-w.json ttloutside · probe-ttl-g9nd.json — tools/p12_probe.py, 장면 장치 CAPA_W12_OUTSIDE=\"Mold:BOX:0;AVI:PCB:1\": 두 앱의 simulation_cache.get_unimplemented_basis_processes 답을 합성 계산 밖 공정 둘로, 대당 Capa · 소요대수 · 확보율 탭 ⓘ 에 마우스 1.5초)",
+   "evidence": "합친 트리 두 앱 판(worklog react-trial/w12-integ12/lanes/screens-misc/out/probe-ttl-i12c.json · probe-ttl-i12d.json — 두 앱 모두 ttloutside 칸) · 12차 screens-misc 두 앱 장면(worklog react-trial/w12-screens-misc/out/probe-g10-w.json ttloutside · probe-ttl-g9nd.json — tools/p12_probe.py, 장면 장치 CAPA_W12_OUTSIDE=\"Mold:BOX:0;AVI:PCB:1\": 두 앱의 simulation_cache.get_unimplemented_basis_processes 답을 합성 계산 밖 공정 둘로, 대당 Capa · 소요대수 · 확보율 탭 ⓘ 에 마우스 1.5초)",
    "id": "test_calculation_result_tabs::test_the_three_result_tables_carry_an_outside_calculation_mark_with_its_balloon",
    "confidence": "중",
    "verdict": "통과",
-   "note": "12차 반박 D6 — 처분 잣대 대기: 장면 장치(두 앱 서버 프로세스에만 실은 서비스 답 · 계획 바꿔치기) 근거로 두 앱이 같은 줄은 산출 결과 23 이 통과 · 제약 33 이 부분으로 갈려 있다(셈 1502 안 장치 근거 통과 1 줄 = 산출 결과 23). 어느 잣대로 묶을지는 통합 물음 3(리드 판단) — 답 전까지 두 줄 판정 그대로. 12차 screens-misc: 통과 — 세 탭 표 제목 줄에 두 앱 모두 「계산 밖 2공정」(sm 12.25 · 글 끝 → ⓘ 5.3 · ⓘ 14) · 풍선 글 같음(「소요기준 BOX · PCB 공정은 산식이 정해질 때까지 … 이 기간: Mold (BOX — 일부 경로) · AVI (PCB)」 — 일부 경로 꼬리 · 표시명 · 빠진 소요기준). 남은 것: ⓘ x 2.4px(글 폭) · 공용 풍선 가로 맞춤 · 앞 처분(장면): 장면 — 합성 표본에 BOX · PCB 경로가 없다. 표지 · 풍선은 지금 함수(outside_calculation_mark) 그대로 세 탭 제목 줄 덩이에 싣고 화면은 글 + ⓘ 풍선으로 그린다",
+   "note": "장치 근거 — 12-06 물음 3 리드 판단(결정 기록 12-06 항목 — 사용자 답 밖)의 잣대로 통과 그대로: (ㄱ) 장치 CAPA_W12_OUTSIDE 는 입력(simulation_cache.get_unimplemented_basis_processes 의 답 — 계산 밖 공정 둘)만 바꾸고 판정 대상 화면 논리(outside_calculation_mark · 세 탭 제목 줄 표지 · 풍선 글)는 건드리지 않는다(같은 판이 함께 실은 다른 장치 — 기준 정보 CAP_CELLS · 가상 제품 빈 표 · 부대공정 판 번호 · 알림 표 상한 — 는 다른 화면이거나 이 줄이 보지 않는 자리), (ㄴ) 두 앱 서버 프로세스에 같은 PYTHONPATH 장치(tools/hook/sitecustomize.py)를 실었다(run_pair.sh start_new · start_cur — 합성 표본에 BOX · PCB 경로가 없는데 두 앱 모두 「계산 밖 2공정」 이 선 것이 그 증거), (ㄷ) 합친 트리 두 앱 판에서 두 앱이 같다(세 탭 「계산 밖 2공정」 · 같은 풍선 글) · 12차 screens-misc: 통과 — 세 탭 표 제목 줄에 두 앱 모두 「계산 밖 2공정」(sm 12.25 · 글 끝 → ⓘ 5.3 · ⓘ 14) · 풍선 글 같음(「소요기준 BOX · PCB 공정은 산식이 정해질 때까지 … 이 기간: Mold (BOX — 일부 경로) · AVI (PCB)」 — 일부 경로 꼬리 · 표시명 · 빠진 소요기준). 남은 것: ⓘ x 2.4px(글 폭) · 공용 풍선 가로 맞춤 · 앞 처분(장면): 장면 — 합성 표본에 BOX · PCB 경로가 없다. 표지 · 풍선은 지금 함수(outside_calculation_mark) 그대로 세 탭 제목 줄 덩이에 싣고 화면은 글 + ⓘ 풍선으로 그린다",
    "sentence": "조회기간에 소요기준 BOX · PCB 경로가 있는 공정이 있으면 대당 Capa · 소요대수 · 확보율 표 제목 줄에 같은 「계산 밖 n공정」 표지가 서고, 풍선이 까닭과 공정 표시명 · 빠진 소요기준을 말한다 — 경로 일부만 빠진 공정은 「— 일부 경로」. 경고 알림은 아니고(UI-NTF-05), 표는 두 계산이 그 경로를 버린 그대로다."
   },
   {
