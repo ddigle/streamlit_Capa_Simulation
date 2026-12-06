@@ -102,6 +102,21 @@ def test_registry_problems_catch_a_broken_line() -> None:
     found = fp_registry.problems(fp_registry.parse(data))
     assert any("no-today" in line and "today(depends · free)" in line for line in found)
 
+    cutoff_screen = next(
+        item for item in data["screens"] if item["id"] == "available_equipment_status"
+    )
+    cutoff = next(
+        item
+        for item in cutoff_screen["blocks"]
+        if item["id"] == "available_equipment_status/cutoff"
+    )
+    cutoff["api"]["record_kinds"] = {"Cutoff일수": "number", "없는 열": "number"}
+    found = fp_registry.problems(fp_registry.parse(data))
+    assert any("records 밖 열 ['없는 열']" in line for line in found)
+    del cutoff["api"]["records"]
+    found = fp_registry.problems(fp_registry.parse(data))
+    assert any("record_kinds 는 records 와 함께만" in line for line in found)
+
 
 # --------------------------------------------------------------------------- 오늘 얼리기
 @pytest.fixture
@@ -692,6 +707,10 @@ def test_shape_payload_reads_the_part_the_screen_draws() -> None:
         {"name": "공정", "label": "공정"},
         {"name": "Cutoff일수", "label": "Cutoff일수", "help": "풍선"},
     ]
+    kinded = {"records": ["공정", "Cutoff일수"], "record_kinds": {"Cutoff일수": "number"}}
+    assert shape(_spec(kinded), cutoff)["columns"][1] == {
+        "name": "Cutoff일수", "label": "Cutoff일수", "help": "풍선", "kind": "number",
+    }  # fmt: skip
     rules = {
         "columns": [{"name": "페이지", "label": "페이지"}, {"name": "값", "label": "값"}],
         "rows": [["A", 1], ["B", 2], ["A", 3]],
@@ -715,6 +734,31 @@ def test_shape_payload_reads_the_part_the_screen_draws() -> None:
              "fields": ["name", {"each": "dates", "sep": "→"}]}  # fmt: skip
     shaped = shape(_spec({"join": dates}, "text"), unit)
     assert shaped == {"items": ["U1 현재 27.09 → 단축 27.08"]}
+
+
+def test_an_empty_records_table_keeps_the_kind_react_hardcodes() -> None:
+    """빈 표(행 0)는 값이 없어 칸 갈래를 짐작하면 글이 된다 — 지금 앱 칸 설정(NumberColumn)은
+    수라 머리 꼴 경고가 났다(빈 설비 DB 회차 Cut-off). 등록표 `record_kinds` 가 React 가 화면
+    코드에 박은 갈래를 주면 지금 앱 쪽과 같은 머리이고, 주지 않으면 앞 판 그대로 글이다."""
+    help_text = "풍선"
+    current = fp_core.table_block(
+        pd.DataFrame({"공정": [], "Cutoff일수": []}),
+        header=[["공정", "text", "", []], ["Cutoff일수", "number", help_text, []]],
+    )
+    empty = {"rows": [], "column_help": {"Cutoff일수": help_text}}
+    records = {"records": ["공정", "Cutoff일수"]}
+
+    def served(api: dict[str, Any]) -> fp_core.Block:
+        spec = _spec(api)
+        return fp_api.block_from_payload(spec, fp_api.shape_payload(spec, empty), keep=False)
+
+    kinded = served({**records, "record_kinds": {"Cutoff일수": "number"}})
+    assert kinded["header"] == current["header"]
+    assert fp_core._compare_header("t", current, kinded, False) == []
+    guessed = served(records)
+    assert [item.code for item in fp_core._compare_header("t", current, guessed, False)] == [
+        "header"
+    ]
 
 
 def test_a_vega_figure_compares_its_spec_and_data_whatever_the_dataset_names() -> None:

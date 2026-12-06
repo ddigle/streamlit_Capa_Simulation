@@ -87,6 +87,10 @@ API_SHAPES: Final = frozenset(
     # React 가 다른 덩이의 칸이 찼을 때 이 덩이 대신 다른 꼴을 그리면 덩이 없음(`absent_when`) ·
     # 같은 자리에 이어 그리는 다른 덩이 글(`append`) — 빈 설비 DB 회차(12차 e01).
     | {"absent_when", "append"}
+    # `records` 열 가운데 React 편집 표가 칸 갈래를 자료 밖 화면 코드에 박아 둔 열(열 이름 →
+    # 갈래) — 빈 표에서도 값으로 짐작하지 않고 그 갈래로 머리 꼴을 짓는다(가용설비 Cut-off
+    # 「Cutoff일수」 · CutoffDialog cutoffColumns 의 fixed).
+    | {"record_kinds"}
 )
 # 컴포넌트 자료에서 뜨는 몫 — 그리드 껍데기 본문(`body`) · feed 의 편집 범위 글(`scope`).
 COMPONENT_PARTS: Final = frozenset({"body", "scope"})
@@ -275,6 +279,8 @@ def problems(registry: Registry) -> list[str]:
                 found.append(f"{where}: api 자리에 view · path 가 없다")
             if block.api is not None and set(block.api) - API_SHAPES:
                 found.append(f"{where}: 모르는 api 칸 {sorted(set(block.api) - API_SHAPES)}")
+            if block.api is not None and "record_kinds" in block.api:
+                found.extend(f"{where}: {text}" for text in _record_kind_problems(block.api))
             if block.api is not None and block.today not in TODAY_KINDS:
                 found.append(
                     f"{where}: 새 서버 자리가 찬 덩이는 today({' · '.join(sorted(TODAY_KINDS))})를"
@@ -282,6 +288,22 @@ def problems(registry: Registry) -> list[str]:
                 )
     found.extend(_round_problems(registry, seen))
     return found
+
+
+def _record_kind_problems(api: Mapping[str, Any]) -> list[str]:
+    """`record_kinds` 는 `records` 와 함께만, 그 열 이름만, 갈래는 비지 않은 글이다."""
+    kinds = api.get("record_kinds")
+    if not isinstance(kinds, Mapping) or not kinds:
+        return ["record_kinds 는 열 이름 → 칸 갈래 객체여야 한다"]
+    if "records" not in api:
+        return ["record_kinds 는 records 와 함께만 쓴다"]
+    out: list[str] = []
+    unknown = sorted(set(kinds) - {str(name) for name in api["records"]})
+    if unknown:
+        out.append(f"record_kinds 에 records 밖 열 {unknown[:4]}")
+    if not all(isinstance(kind, str) and kind for kind in kinds.values()):
+        out.append("record_kinds 갈래는 비지 않은 글이어야 한다")
+    return out
 
 
 def _round_problems(registry: Registry, block_ids: set[str]) -> list[str]:

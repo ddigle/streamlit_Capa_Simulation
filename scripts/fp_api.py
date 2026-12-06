@@ -683,9 +683,17 @@ def shape_payload(
         # 열 풍선은 자료의 `column_help`(열 이름 → 글)에서 — React 편집 표 머리가 쓰는 자리.
         helps = payload.get("column_help")
         helps = helps if isinstance(helps, Mapping) else {}
+        # 칸 갈래는 React 가 화면 코드에 박아 둔 열만 등록표 `record_kinds` 에서 — 나머지는 값으로
+        # 짐작한다(`fp_core.kind_class`). 빈 표는 값이 없어 짐작하면 늘 글이 된다.
+        kinds = api.get("record_kinds") or {}
         payload = {
             "columns": [
-                {"name": name, "label": name, **({"help": helps[name]} if helps.get(name) else {})}
+                {
+                    "name": name,
+                    "label": name,
+                    **({"help": helps[name]} if helps.get(name) else {}),
+                    **({"kind": str(kinds[name])} if kinds.get(name) else {}),
+                }
                 for name in names
             ],
             "rows": rows,

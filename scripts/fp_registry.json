@@ -5155,7 +5155,10 @@
        "공정",
        "Cutoff일수",
        "비고"
-      ]
+      ],
+      "record_kinds": {
+       "Cutoff일수": "number"
+      }
      },
      "today": "free",
      "normalize": {
