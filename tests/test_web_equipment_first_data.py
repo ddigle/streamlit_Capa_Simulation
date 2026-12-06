@@ -4,7 +4,8 @@
 편집본(`ensure_equipment_drafts` — `EMPTY_REVISION_TOKEN`)을 세워 설비 마스터 표에 첫 데이터
 상자(「엑셀·CSV로 한꺼번에」 · 「+ 새 호기」)를 보이고, Summary › Main 머리에 「설비 데이터 입력」
 단추와 건수 줄(`_render_first_data_checklist`)을 둔다. 새 서버는 전에 409 `no_snapshot` 으로
-편집본을 세우지 않았다."""
+편집본을 세우지 않았다. 호기 없는 Summary › Main 은 지금 화면 「샘플 데이터」 끈 모습이다(12-06
+물음 1 (가) — AppTest 화면과 맞댐)."""
 
 from __future__ import annotations
 
@@ -20,12 +21,17 @@ from asgi_driver import http
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.routing import Mount
+from streamlit.testing.v1 import AppTest
+from test_equipment_pages import _open_tab, _page_script
+from test_web_space_no_fleet import _empty_db
 
 from capa_simulation import settings
 from capa_simulation.api import available_equipment_view as view
 from capa_simulation.api import equipment_drafts, grid_drafts
 from capa_simulation.api import equipment_main_view as main
 from capa_simulation.api.identity_gate import RequestIdentityGate
+from capa_simulation.components.process_field import FIELD_KEY as PROCESS_FIELD_KEY
+from capa_simulation.components.sample_data import NO_UNITS_MARK, SAMPLE_TOGGLE_KEY
 from capa_simulation.persistence.equipment_cache import clear_equipment_repository
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
 
@@ -172,3 +178,52 @@ def test_the_first_save_from_the_empty_draft_writes_the_first_revision(empty: St
     session = space_editor.open_session(str(settings.EQUIPMENT_DUCKDB_PATH))
     assert session.snapshot is not None
     assert "DEMO-FIRST-01" in set(session.snapshot.equipment["설비명"])
+
+
+@pytest.mark.parametrize("shape", ["empty", "legacy"])
+def test_an_empty_fleet_summary_is_the_page_with_the_sample_off(tmp_path: Path, shape: str) -> None:
+    """호기 없는 설비 DB(초기화만 · 옛 배포 흔적 한 줄)의 Summary › Main — 지금 화면(「샘플 데이터」
+    끈 세션)처럼 사이드바 「설비 조회 조건」 카드에 값 한 마디 + 풍선, 본문에 「등록된 호기가
+    없습니다.」 한 줄만이고 볼 내용 줄 · 카드 칸 · 조회 조건 패널의 공용 공정 줄이 없다(12-06 물음 1
+    (가)). Main 따로 창구는 결과 덩이 없이 그 회차 알림만 낸다."""
+    from capa_simulation.api import app as api_app
+
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"])
+    try:
+        database = _empty_db(tmp_path, shape)
+        api_app.remember_data_dir(tmp_path)
+        page = AppTest.from_string(_page_script(PAGE, database), default_timeout=120)
+        page.session_state[SAMPLE_TOGGLE_KEY] = False
+        page.run()
+        page = _open_tab(page, "Main")
+        assert not page.exception, [item.message for item in page.exception]
+        (mark,) = [item for item in page.sidebar.caption if str(item.value) == NO_UNITS_MARK]
+        captions = [str(item.value) for item in page.main.caption]
+        assert not page.main.segmented_control
+        assert PROCESS_FIELD_KEY not in {button.key for button in page.sidebar.button}
+        assert not {widget.label for widget in page.sidebar.multiselect} & set(view.FILTER_COLUMNS)
+
+        clear_equipment_repository()
+        equipment_drafts.BOOK.clear()
+        server = Starlette(
+            routes=[Mount("/api/v1", app=Starlette(routes=[*view.ROUTES, *main.ROUTES]))],
+            middleware=[Middleware(RequestIdentityGate)],
+        )
+        status, body = _call(server, "GET", "/views/available-equipment?tab=summary")
+        assert status == 200, body
+        blocks = body["data"]["blocks"]
+        assert blocks[f"{view.SUMMARY}/no_units"] == {"text": mark.value, "help": mark.proto.help}
+        (line,) = blocks[f"{view.SUMMARY}/empty"]["items"]
+        assert line == view.NO_FLEET_TEXT and line in captions
+        for name in ("card", "filters", "process", "picker", "weekly.heading", "error"):
+            assert f"{view.SUMMARY}/{name}" not in blocks, name
+        asks = (("호기 현황", "호기 목록"), ("Qual 일정", None), ("단계 전환", None))
+        for question, shown in asks:
+            asked = urlencode({"question": question, **({"view": shown} if shown else {})})
+            status, body = _call(server, "GET", f"/views/available-equipment/main?{asked}")
+            assert status == 200, body
+            assert set(body["data"]["blocks"]) == {main.ASKED, main.ALERTS}, (question, body)
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"] = before
+        clear_equipment_repository()
+        equipment_drafts.BOOK.clear()

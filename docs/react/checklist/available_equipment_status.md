@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/available_equipment_status.py` · 주소 `available_equipment_status`
-- 항목 474(확신 상 56 · 중 259 · 하 159) · 화면에서 찾을 것이 있는 항목 325 · 손으로 볼 항목 100 · 찾을 것 1068(화면 글 · 요소 867)
+- 항목 475(확신 상 56 · 중 260 · 하 159) · 화면에서 찾을 것이 있는 항목 326 · 손으로 볼 항목 100 · 찾을 것 1072(화면 글 · 요소 871)
 - 기계용: [`available_equipment_status.json`](available_equipment_status.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -1377,6 +1377,14 @@
 
 - [ ] 같은 DB · 같은 날 — 지금 화면이 표 부품(`equipment_master_grid._GRID`)에 넘기는 칸 정의 · 칸 묶음 · 잠금 · 불러오기 재료와 새 서버 편집본 응답이 같다(줄은 둘 다 아직 비었다). — `tests/test_web_available_equipment.py::test_the_master_grid_and_loader_match_what_the_screen_gives_its_grid` · 확신 상
   - 손으로 봄(위 문장으로)
+
+### tests/test_web_equipment_first_data.py
+
+- [ ] 호기 없는 설비 DB(초기화만 · 옛 배포 흔적 한 줄)의 Summary › Main — 지금 화면(「샘플 데이터」 끈 세션)처럼 사이드바 「설비 조회 조건」 카드에 값 한 마디 + 풍선, 본문에 「등록된 호기가 없습니다.」 한 줄만이고 볼 내용 줄 · 카드 칸 · 조회 조건 패널의 공용 공정 줄이 없다(12-06 물음 1 (가)). Main 따로 창구는 결과 덩이 없이 그 회차 알림만 낸다. — `tests/test_web_equipment_first_data.py::test_an_empty_fleet_summary_is_the_page_with_the_sample_off` · 확신 중
+  - 안 보임 segmented_control — segmented_control · main
+  - 안 보임 「sidebar_process_field」 — button · sidebar
+  - 같음 「등록된 호기가 없습니다.」 — items · blocks · data
+  - 안 보임 「…/…」 (틀) — blocks · data
 
 ### tests/test_web_equipment_loader.py
 

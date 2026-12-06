@@ -660,3 +660,14 @@
   position: static;
   justify-self: end;
 }
+/* 호기 없는 「설비 조회 조건」 카드 값 한 마디 + ⓘ — 지금 st.caption(NO_UNITS_MARK, help=…) 줄(글 뒤 ⓘ). 글 끝 → ⓘ 는 지금 7.7px
+   (두 앱 잰 값 w12-ans12 empty-after2 — 글 왼쪽 42.5 ↔ 43 · ⓘ 134 ↔ 130, 글 폭 83.8). 12-06 물음 1 (가). */
+.eq-no-units {
+  display: flex;
+  align-items: center;
+  gap: 7.5px;
+}
+/* 호기 없는 Main 빈 줄 — 지금 st.caption 은 안쪽 탭 줄 위 → 글 줄 위 48.9px, 새 앱 탭 몸 첫 칸 자리는 50.3px(두 앱 잰 값 w12-ans12 empty-after1) — 1.4px 당긴다. */
+.eq-no-fleet {
+  margin-top: -1.4px;
+}

@@ -4,7 +4,8 @@
 // 모두 서버 덩이(결정 4)이고 고른 값은 화면 값 칸(탭을 다녀와도 남음)에 둔다. 가용대수(주차별 추이 · 공정별 내역)는 화면 값 묶음 덩이,
 // 그 밖 볼 내용 넷(호기 현황 · 비가동 호기 · Qual 일정 · 단계 전환)은 Main 따로 창구 덩이(MainUnits · SummaryMore)다. 그림은 지금 앱
 // Altair 그림 그대로(서버가 Vega-Lite 명세를 짓고 VegaFigure 가 vega-embed 로 그림 — 끝 검토 R7 (가)). 카드 칸은 고른 볼 내용 · 보기가
-// 쓰는 칸만 선다(지금 uses_period · uses_as_of · 단계 전환 거름).
+// 쓰는 칸만 선다(지금 uses_period · uses_as_of · 단계 전환 거름). 호기 없는 설비 DB 는 지금 「샘플 데이터」 끈 모습(12-06 물음 1 (가)) — 카드에
+// 값 한 마디 「조회할 호기 없음」 + 풍선, 본문에 「등록된 호기가 없습니다.」 한 줄만(볼 내용 줄 · 카드 칸 · 공용 공정 줄 없음 — 서버 @Summary/no_units).
 import { VegaFigure } from '../../charts/VegaFigure.tsx'
 import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import type { TableBlock } from '../../api/types.ts'
@@ -12,7 +13,7 @@ import { SidebarCard } from '../../shell/slots.tsx'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { Help } from '../../ui/stlike/stlike.tsx'
+import { Caption, Help } from '../../ui/stlike/stlike.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { block, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
 import { HeadingValue, MultiSelect, Segmented, Select, headingParts } from './controls.tsx'
@@ -39,12 +40,31 @@ function items(data: ViewData | undefined, name: string): string[] {
   return block<{ items: string[] }>(data, `${S}/${name}`)?.items ?? []
 }
 
+export type NoUnits = { text: string; help: string }
+
+/** 호기 없는 회차의 값 한 마디(지금 st.caption(NO_UNITS_MARK, help=NO_UNITS_HELP)) — 없으면 undefined. */
+export function noUnitsOf(data: ViewData | undefined): NoUnits | undefined {
+  return block<NoUnits>(data, `${S}/no_units`)
+}
+
 export function SummaryConditions(props: { data: ViewData | undefined } & ExploreState) {
   const { data, explore, setExplore } = props
   const [question] = useScreenValue(SCREEN, 'question', TEXT.questions[0] as string)
   const [view] = useQuestionView(question)
   const uses = mainUses(question, view)
   const card = block<Card>(data, `${S}/card`)
+  const noUnits = noUnitsOf(data)
+  if (noUnits) {
+    // 호기 없는 카드 — 고를 조건이 없어 값 한 마디 + 풍선만(지금 카드를 비워 두지 않는 갈래).
+    return (
+      <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon={CARD_ICON}>
+        <Caption className="eq-no-units">
+          <span data-key="equipment_no_units">{noUnits.text}</span>
+          <Help text={noUnits.help} />
+        </Caption>
+      </SidebarCard>
+    )
+  }
   if (!card) return null
   return (
     <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon={CARD_ICON}>
@@ -106,6 +126,14 @@ export function SummaryMain(props: {
   const processTable = block<TableBlock>(data, `${S}/process.table`)
   const isAvailability = question === TEXT.questions[0]
   const expressed = EXPRESSION_VIEWS.has(view)
+  if (noUnitsOf(data)) {
+    // 호기 없는 Main — 지금 화면은 탐색기를 부르지 않고 본문에 빈 줄 한 줄만 둔다.
+    return (
+      <div className="eq-summary" data-testid="equipment-summary-main">
+        <Caption className="eq-no-fleet">{empty}</Caption>
+      </div>
+    )
+  }
   return (
     <div className="eq-summary" data-testid="equipment-summary-main">
       <div className="eq-row" data-key="equipment_explorer_row">

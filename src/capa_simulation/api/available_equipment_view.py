@@ -232,10 +232,11 @@ def calculation_frames(opened: Opened) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
 
 def empty_fleet(opened: Opened) -> bool:
     """저장본 설비 마스터에 호기가 하나도 없나(일정 없음 호기도 셈 — 계산 사본이 아니라 저장본
-    전체 마스터) — 지금 화면 `using_dashboard_sample`(설비 편집본 마스터가 빔)이고 「샘플 데이터」
-    스위치는 새 앱에 없어 늘 끈 모습이다. 그 화면은 Summary › Main 에 「등록된 호기가 없습니다.」 만
-    그리고 탐색기(`render_equipment_explorer`)를 부르지 않아 호기 알림(`EQ-20` · `EQ-22` ·
-    `EQ-21`)을 내지도 걷지도 않는다. 이 시나리오에 일정 있는 호기만 없는 판(계산 사본은 빔)은
+    전체 마스터) — 지금 화면 `using_dashboard_sample`(저장본 사본 `EQUIPMENT_DRAFT_KEY` 마스터가
+    빔)이고 「샘플 데이터」 스위치는 새 앱에 없어 늘 끈 모습이다(12-05 SAMPLE (나) · 12-06 물음 1
+    (가)). 그 화면은 Summary › Main 에 「등록된 호기가 없습니다.」 만 그리고 탐색기
+    (`render_equipment_explorer`)를 부르지 않아 호기 알림(`EQ-20` · `EQ-22` · `EQ-21`)을 내지도
+    걷지도 않는다(`no_fleet_blocks`). 이 시나리오에 일정 있는 호기만 없는 판(계산 사본은 빔)은
     탐색기가 돈다."""
     snapshot = opened.session.snapshot
     return snapshot is None or bool(snapshot.equipment.empty)
@@ -558,6 +559,8 @@ EXPRESSIONS: Final = ("차트", "표")
 WEEKLY_HEADING: Final = "#### 주차별 설비 현황"
 PROCESS_HEADING: Final = "#### 공정소분류별 현황"
 NO_UNITS_TEXT: Final = "조건에 맞는 설비가 없습니다."
+# 호기 없는 Main 본문 한 줄 — 지금 app_pages/available_equipment_status 의 st.caption 글.
+NO_FLEET_TEXT: Final = "등록된 호기가 없습니다."
 FILTER_COLUMNS: Final = ("공정구분", "투자구분", "공정대분류")
 PERIOD_ERROR: Final = "시작일은 종료일보다 늦을 수 없습니다."
 # 읽기 표 높이 — 지금 st.dataframe 기본(`height="auto"` — 열 줄까지, 넘으면 표 안 스크롤 · 350px 은
@@ -737,13 +740,35 @@ def _options(frame: pd.DataFrame, column: str) -> list[str]:
     return sorted(frame[column].dropna().astype(str).unique().tolist())
 
 
+def no_fleet_blocks(opened: Opened) -> dict[str, Any]:
+    """호기 없는 Summary › Main — 지금 화면 「샘플 데이터」 끈 모습(12-06 물음 1 (가)). 탐색기를
+    부르지 않아 볼 내용 · 보기 · 표현 줄 · 조건 카드 칸 · 조회 조건 패널의 공용 공정 줄이 서지 않고,
+    사이드바 「설비 조회 조건」 카드에 값 한 마디 「조회할 호기 없음」 + 풍선(`NO_UNITS_HELP` —
+    지금 글 그대로 「샘플 데이터」 스위치를 가리킨다), 본문에 「등록된 호기가 없습니다.」 한 줄만
+    둔다. 저장본이 없으면 첫 데이터 안내는 그대로 선다(지금 `first_action` 은 스위치와 무관). 호기
+    알림은 싣지 않는다(해소 칸도 없음)."""
+    from capa_simulation.components.sample_data import NO_UNITS_HELP, NO_UNITS_MARK
+
+    out: dict[str, Any] = {
+        f"{SUMMARY}/no_units": {"text": NO_UNITS_MARK, "help": NO_UNITS_HELP},
+        f"{SUMMARY}/alerts.units": [],
+    }
+    first_data = first_data_block(opened)
+    if first_data is not None:
+        out[f"{SUMMARY}/first_data"] = first_data
+    out[f"{SUMMARY}/empty"] = {"items": [NO_FLEET_TEXT]}
+    return out
+
+
 def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[str, Any]:
     """Summary › Main(가용대수 — 주차별 추이 · 공정별 내역) 덩이와 조건 카드 재료(기준일 · 단계
     전환 거름 칸 재료 포함 — `equipment_explore_views.card_parts`). 가용대수 밖 볼 내용 넷은 따로
-    창구(`equipment_main_view`)다."""
+    창구(`equipment_main_view`)다. 호기가 없으면 끈 모습 덩이(`no_fleet_blocks`)만이다."""
     from capa_simulation.services.equipment_units import format_unit_count
     from capa_simulation.services.simulation_cache import get_weekly_equipment_availability
 
+    if empty_fleet(opened):
+        return no_fleet_blocks(opened)
     baseline, equipment, downtime = calculation_frames(opened)
     labels = opened.labels
     first, last = default_period(opened.today)
@@ -788,8 +813,7 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
             process_options, hits, shared, process_format, query.get("porigin") or None
         ),
         f"{SUMMARY}/picker": picker_texts(),
-        # 호기가 없으면 탐색기를 부르지 않는 지금 화면처럼 호기 알림을 싣지 않는다(해소 칸도 없음).
-        f"{SUMMARY}/alerts.units": [] if empty_fleet(opened) else unit_notes(opened, equipment),
+        f"{SUMMARY}/alerts.units": unit_notes(opened, equipment),
     }
     # 기준일 · 단계 전환 거름 칸(카드 — 고른 값과 상관없는 재료).
     from capa_simulation.api import equipment_explore_views as more

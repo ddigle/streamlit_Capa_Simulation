@@ -525,6 +525,11 @@ def main_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[str
         },
         ALERTS: {"items": notes},
     }
+    if not fleet:
+        # 호기 없는 화면(12-06 물음 1 (가))은 볼 내용 결과 · 조회일 오류 · 거름 표지가 서지 않고
+        # 그 회차 알림만이다 — 화면은 이 창구를 부르지 않는다
+        # (`available_equipment_view.no_fleet_blocks`).
+        return out
     if ask.uses_period and start > end:
         out[ERROR] = {"items": [PERIOD_ERROR]}
         return out

@@ -38,7 +38,7 @@ import { useMainAsk, useMainView } from './MainUnits.tsx'
 import { Master } from './Master.tsx'
 import { Preference } from './Preference.tsx'
 import { screenNotes } from './screenNotes.ts'
-import { SummaryConditions, SummaryMain } from './Summary.tsx'
+import { noUnitsOf, SummaryConditions, SummaryMain } from './Summary.tsx'
 import { Unreadable, type UnreadableBlock } from './Unreadable.tsx'
 import { SUMMARY_TABS, TABS, TEXT, TITLE, type SummaryTabId, type TabId } from './text.ts'
 import './equipment.css'
@@ -106,7 +106,8 @@ export default function AvailableEquipmentStatus() {
   // 고른 동안만(지금 앱도 숨은 Main 은 셈하지 않는다).
   const mainAsk = useMainAsk(explore)
   const mainVisible = tab === 'summary' && summaryTab === 'main'
-  const mainOn = mainVisible && mainAsk !== null
+  // 호기 없는 회차는 볼 내용 줄이 서지 않는다 — 따로 창구도 부르지 않는다(12-06 물음 1 (가)).
+  const mainOn = mainVisible && mainAsk !== null && !noUnitsOf(summaryData)
   const mainView = useMainView(source, asked, mainAsk, theme, resolved && mainOn)
 
   // 한 번 연 탭은 살려 둔다 — 고를 때 「본 탭」 에 더한다.
