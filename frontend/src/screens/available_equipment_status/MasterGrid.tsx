@@ -5,7 +5,7 @@
 // 「선택 n대 · 값 넣기 ▾ · 일정 밀기 ▾ · 선택 n대 지우기 · 선택 풀기」(grid/core/equip/plan.ts 판정). 칸 고침 · 붙여넣기 ·
 // 한꺼번에 고치기 · 지우기 · 되살리기는 지금 op 낱말 그대로 서버 편집본에 보낸다(결정 7). 줄은 가상 스크롤(줄 높이 고정).
 // 설비명 칸에서 붙이면 붙인 설비명으로 줄을 맞대 옆 칸부터 펴고, 못 맞대거나 넣을 칸이 없으면 볼 칸 줄 위에 한 줄(지금 grid.js onPaste · showNote).
-// 붙여넣기 op 를 보낸 뒤 답이 올 때까지 그 한 줄은 「붙여넣는 중 — n줄」.
+// 붙여넣기 op 를 보낸 뒤 답이 올 때까지 그 한 줄은 「붙여넣는 중 — n줄」. 편집 칸을 자판 · 고르기로 닫으면 초점이 표로 돌아온다.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
 import { choiceOptions } from '../../grid/core/equip/choice.ts'
 import { namePasteRefusal, parseClipboard, pasteRowsByName, planPaste } from '../../grid/core/equip/paste.ts'
@@ -127,6 +127,9 @@ export function MasterGrid(props: {
   // 진행 한 줄(붙여넣는 중)의 차례 — 0 이면 지금 한 줄은 진행 한 줄이 아니다(지금 grid.js S.noteSeq). pasteSeq 는 보낸 붙여넣기 차례.
   const noteSeq = useRef(0)
   const pasteSeq = useRef(0)
+  // 편집 칸을 Escape · Enter · 고르기로 닫으면 칸이 내려간 뒤 초점을 표로 돌린다(지금 grid.js S.wantFocus) — 자판으로 이어 옮기고 붙인다.
+  const gridRef = useRef<HTMLDivElement>(null)
+  const wantFocus = useRef(false)
   useEffect(
     () => () => {
       if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
@@ -250,6 +253,16 @@ export function MasterGrid(props: {
     if ((row.values[col] ?? '') === text) return
     onOps([{ op: 'cell', id: row.id, col: columns[col]?.name, text }])
   }
+  // 편집 칸을 자판(Escape · Enter)이나 고르기로 닫았다 — 칸이 내려간 뒤 표에 초점(지금 grid.js commitEdit · Escape 의 S.wantFocus).
+  // 칸이 선 채 초점을 옮기면 onBlur 가 한 번 더 commit 하므로 그린 뒤에 옮긴다. 다른 곳을 눌러 빠진 초점(blur)은 돌리지 않는다.
+  const closeByKey = () => {
+    wantFocus.current = true
+  }
+  useLayoutEffect(() => {
+    if (editing !== null || !wantFocus.current) return
+    wantFocus.current = false
+    gridRef.current?.focus({ preventScroll: true })
+  }, [editing])
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (editing !== null) return
@@ -511,6 +524,7 @@ export function MasterGrid(props: {
         </output>
       </div>
       <div
+        ref={gridRef}
         className="eq-grid"
         role="grid"
         aria-label="설비 마스터"
@@ -638,9 +652,15 @@ export function MasterGrid(props: {
                                 aria-label={column.name}
                                 defaultValue={row.values[col]}
                                 onBlur={(event) => commit(row, col, event.currentTarget.value)}
-                                onChange={(event) => commit(row, col, event.currentTarget.value)}
+                                onChange={(event) => {
+                                  closeByKey()
+                                  commit(row, col, event.currentTarget.value)
+                                }}
                                 onKeyDown={(event) => {
-                                  if (event.key === 'Escape') setEditing(null)
+                                  if (event.key === 'Escape') {
+                                    closeByKey()
+                                    setEditing(null)
+                                  }
                                   event.stopPropagation()
                                 }}
                               >
@@ -658,8 +678,14 @@ export function MasterGrid(props: {
                                 defaultValue={row.values[col]}
                                 onBlur={(event) => commit(row, col, event.currentTarget.value)}
                                 onKeyDown={(event) => {
-                                  if (event.key === 'Enter') commit(row, col, event.currentTarget.value)
-                                  if (event.key === 'Escape') setEditing(null)
+                                  if (event.key === 'Enter') {
+                                    closeByKey()
+                                    commit(row, col, event.currentTarget.value)
+                                  }
+                                  if (event.key === 'Escape') {
+                                    closeByKey()
+                                    setEditing(null)
+                                  }
                                   event.stopPropagation()
                                 }}
                               />

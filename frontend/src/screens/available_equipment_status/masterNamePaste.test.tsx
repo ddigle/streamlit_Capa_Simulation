@@ -1,4 +1,4 @@
-// Purpose: 시험 — 설비 마스터 설비명 칸 붙여넣기가 지금 grid.js onPaste 설비명 갈래와 같다: 붙인 설비명으로 줄 맞대기 · 거절 한 줄(표 위) · 잠긴 칸 까닭 · 넘친 칸 수가 op 에 실림 · 붙여넣는 중 한 줄 · 열람 등급.
+// Purpose: 시험 — 설비 마스터 설비명 칸 붙여넣기가 지금 grid.js onPaste 설비명 갈래와 같다: 붙인 설비명으로 줄 맞대기 · 거절 한 줄(표 위) · 잠긴 칸 까닭 · 넘친 칸 수가 op 에 실림 · 붙여넣는 중 한 줄 · 열람 등급 · 편집 칸을 닫은 뒤 초점.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MasterGrid, NOTE_MS } from './MasterGrid.tsx'
@@ -247,6 +247,47 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     expect(noteText()).toBe('붙여넣는 중 — 2줄')
     await wait.resolve()
     expect(note().hidden).toBe(true)
+  })
+
+  it('값 칸을 눌러 연 편집 칸을 Escape 로 닫으면 보내지 않고 초점이 표로 돌아와 ← 로 설비명 칸에 가 붙이면 이름으로 맞댄다(지금 S.wantFocus)', async () => {
+    const { onOps, grid } = mount()
+    const model = screen.getAllByRole('row')[1]?.querySelectorAll('td')[3] as HTMLElement
+    fireEvent.mouseDown(model)
+    fireEvent.click(model)
+    const input = screen.getByRole('textbox', { name: 'Model' })
+    expect(document.activeElement).toBe(input)
+    fireEvent.change(input, { target: { value: 'DEMO-ESC' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'Model' })).toBeNull()
+    expect(document.activeElement).toBe(grid)
+    expect(onOps).not.toHaveBeenCalled()
+    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
+    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
+    expect(!fireEvent.paste(grid, { clipboardData: { getData: () => 'EQ-2\tQ\tDEMO-JK2\n' } })).toBe(true)
+    expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-2'], cols: ['공정소분류', 'Model'], rows: [['Q', 'DEMO-JK2']], cut: 0, skipped: 0 }])
+    await flush()
+  })
+
+  it('편집 칸을 Enter 로 확정하면 한 번만 보내고 초점이 표로 돌아온다 — 다른 곳을 눌러 빠진 초점(blur)은 돌리지 않는다', () => {
+    const { onOps, grid } = mount()
+    const model = screen.getAllByRole('row')[1]?.querySelectorAll('td')[3] as HTMLElement
+    fireEvent.mouseDown(model)
+    fireEvent.click(model)
+    const input = screen.getByRole('textbox', { name: 'Model' })
+    fireEvent.change(input, { target: { value: 'DEMO-ENTER' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(document.activeElement).toBe(grid)
+    expect(onOps).toHaveBeenCalledTimes(1)
+    expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'cell', id: 's:EQ-1', col: 'Model', text: 'DEMO-ENTER' }])
+    fireEvent.mouseDown(model)
+    fireEvent.click(model)
+    const again = screen.getByRole('textbox', { name: 'Model' })
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    outside.focus()
+    fireEvent.blur(again)
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
   })
 
   it('한 줄은 새 줄이 갈고 6초 뒤 걷히며 「알림 닫기」 로 닫힌다', () => {
