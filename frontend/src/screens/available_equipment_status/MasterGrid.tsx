@@ -415,8 +415,12 @@ export function MasterGrid(props: {
       // 지금 grid.js 는 표 몸 칸(data-col)에서 일어난 붙여넣기만 받는다 — 머리 줄 · 고르기 칸 · 목록에서 빼기 칸에 초점이 있으면
       // 받지 않는다. 표 자체(초점이 표에 있음 — 커서 칸)와 설비명 칸만 설비명 갈래로 간다. 열람 등급도 이 갈래를 탄다(지금 onPaste 는
       // 등급으로 거르지 않는다) — 모든 칸이 잠겨(locked → grade) 한 칸이면 설비명 한 줄, 맞는 덩이면 등급 까닭, 못 찾은 이름이면 거절 글.
+      // 크롬은 초점이 든 표 안에 선택 영역(값 칸을 누를 때 생긴 글자 자리)이 있으면 그 시작 칸에서 사건을 쏜다 — 값 칸을 눌렀다 닫고
+      // ← 로 설비명 칸에 온 붙여넣기는 그 값 칸(TD)에서 뜬다. 표 몸 칸이면 커서(설비명 칸)를 따르고, 머리 줄 · 고르기 칸 · 빼기 칸은 받지 않는다.
       const target = event.target as HTMLElement
-      if (target !== event.currentTarget && target.closest('td[data-sticky="name"]') === null) return
+      const cell = target.closest('td')
+      const inBody = cell !== null && cell.closest('tbody') !== null && !cell.classList.contains('eqm-check-cell') && !cell.classList.contains('eqm-rm-cell')
+      if (target !== event.currentTarget && !inBody) return
       pasteOnName(event)
       return
     }

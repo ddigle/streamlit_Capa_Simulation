@@ -263,8 +263,29 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     expect(onOps).not.toHaveBeenCalled()
     fireEvent.keyDown(grid, { key: 'ArrowLeft' })
     fireEvent.keyDown(grid, { key: 'ArrowLeft' })
-    expect(!fireEvent.paste(grid, { clipboardData: { getData: () => 'EQ-2\tQ\tDEMO-JK2\n' } })).toBe(true)
+    // 크롬은 초점이 든 표 안의 선택 영역 시작 칸(누른 값 칸)에서 사건을 쏜다 — 그 칸이 대상이어도 커서(설비명 칸)를 따른다.
+    expect(!fireEvent.paste(model, { clipboardData: { getData: () => 'EQ-2\tQ\tDEMO-JK2\n' } })).toBe(true)
     expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-2'], cols: ['공정소분류', 'Model'], rows: [['Q', 'DEMO-JK2']], cut: 0, skipped: 0 }])
+    await flush()
+  })
+
+  it('잠긴 값 칸을 눌렀다(편집 칸 안 열림) ← 로 설비명 칸에 와 붙이면 사건이 그 값 칸에서 떠도 이름으로 맞댄다 — 빼기 칸 · 고르기 칸에서 뜬 붙여넣기는 받지 않는다', async () => {
+    window.localStorage.setItem('capa.equipmentGrid.colSet', 'all')
+    const rows = ROWS.map((row) => ({ ...row, locks: ['stale'] }))
+    const { onOps, grid } = mount({ rows })
+    const date = screen.getAllByRole('row')[1]?.querySelectorAll('td')[2] as HTMLElement
+    expect(date.getAttribute('data-locked')).toBe('stale')
+    fireEvent.mouseDown(date)
+    fireEvent.click(date)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
+    const text = 'EQ-2\tQ\tQ\tDEMO-LK2\n'
+    const rm = screen.getAllByRole('button', { name: '목록에서 빼기 (지우는 것이 아닙니다)' })[0] as HTMLElement
+    expect(fireEvent.paste(rm, { clipboardData: { getData: () => text } })).toBe(true)
+    expect(fireEvent.paste(screen.getByRole('checkbox', { name: 'EQ-1 고르기' }), { clipboardData: { getData: () => text } })).toBe(true)
+    expect(onOps).not.toHaveBeenCalled()
+    expect(!fireEvent.paste(date, { clipboardData: { getData: () => text } })).toBe(true)
+    expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-2'], cols: ['반입일정', '공정소분류', 'Model'], rows: [[null, 'Q', 'DEMO-LK2']], cut: 0, skipped: 1 }])
     await flush()
   })
 
