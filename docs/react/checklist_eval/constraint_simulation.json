@@ -968,7 +968,7 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "서버 시험(tests/test_web_constraint_simulation.py)",
+   "evidence": "서버 시험(tests/test_web_constraint_simulation.py) · 합성 표본 환경변수 판 통과 — 커밋 52dca6f5f · worklog react-trial/w12x-cfix12/pytest/cs-final-env.out(FP_SIM_DB · FP_EQ_DB — 조건 14 · 멈추는 갈래 5 모두 통과, 파일 37 통과. 새 서버 쪽을 지문 회차와 같은 fp_api.capture 등록표 꼴로 지음 — 고침 앞 cs-before-env.out 19 실패)",
    "id": "test_web_constraint_simulation::test_conditions_match_the_page",
    "confidence": "중",
    "verdict": "통과",
@@ -977,7 +977,7 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "서버 시험(tests/test_web_constraint_simulation.py)",
+   "evidence": "서버 시험(tests/test_web_constraint_simulation.py) · 합성 표본 환경변수 판 통과 — 커밋 52dca6f5f · worklog react-trial/w12x-cfix12/pytest/cs-final-env.out(FP_SIM_DB · FP_EQ_DB — 조건 14 · 멈추는 갈래 5 모두 통과, 파일 37 통과. 새 서버 쪽을 지문 회차와 같은 fp_api.capture 등록표 꼴로 지음 — 고침 앞 cs-before-env.out 19 실패)",
    "id": "test_web_constraint_simulation::test_stop_scenes_match_the_page",
    "confidence": "중",
    "verdict": "통과",
