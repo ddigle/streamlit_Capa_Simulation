@@ -1267,9 +1267,12 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
     card["cutoff"] = {"text": cutoff_line, "help": CUTOFF_SOURCE_HELP}
 
     def header(line_badge: str | None) -> None:
+        # 머리 줄 글은 지금 render_header 처럼 이름을 `literal_markdown` 으로 막은 마크다운이다 —
+        # React(InlineMarkdown)가 막음을 풀어 그린다. `process` 칸은 맨 이름.
         out[f"{VIEW}/header"] = {
             "items": [
-                f"**{process_label}**" + (f" :blue-badge[{line_badge}]" if line_badge else "")
+                f"**{literal_markdown(process_label)}**"
+                + (f" :blue-badge[{line_badge}]" if line_badge else "")
             ],
             "process": process_label,
             "badge": None if line_badge is None else {"text": line_badge, "color": "blue"},
@@ -1502,7 +1505,7 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
             else bootstrap_error_message(exc)
         )
         out[f"{VIEW}/header"] = {
-            "items": [f"**{process_label}** · {product}"],
+            "items": [f"**{literal_markdown(process_label)}** · {literal_markdown(product)}"],
             "process": process_label,
             "product": product,
             "badge": None,

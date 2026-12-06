@@ -156,7 +156,7 @@ def schedule_branch(  # noqa: C901, PLR0912, PLR0915 — 화면 차례 그대로
         equipment_readiness,
     )
     from capa_simulation.components.constraint_simulation_figures import chart_min_width_px
-    from capa_simulation.components.literal_markdown import markdown_safe_tildes
+    from capa_simulation.components.literal_markdown import literal_markdown, markdown_safe_tildes
     from capa_simulation.components.modification_schedule_figures import (
         ScheduleLabels,
         batch_line,
@@ -398,8 +398,12 @@ def schedule_branch(  # noqa: C901, PLR0912, PLR0915 — 화면 차례 그대로
         return finish(built)
 
     def header(badge: str | None) -> None:
+        # 지금 render_header 처럼 이름은 `literal_markdown` 으로 막은 글(React 가 풀어 그린다).
         out[f"{view_name}/header"] = {
-            "items": [f"**{process_label}**" + (f" :blue-badge[{badge}]" if badge else "")],
+            "items": [
+                f"**{literal_markdown(process_label)}**"
+                + (f" :blue-badge[{badge}]" if badge else "")
+            ],
             "process": process_label,
             "badge": None if badge is None else {"text": badge, "color": "blue"},
         }

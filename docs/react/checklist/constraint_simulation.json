@@ -6,7 +6,7 @@
  "href": "constraint_simulation",
  "source": "app_pages/constraint_simulation.py",
  "implementing": false,
- "counts": {"items": 108, "high": 4, "middle": 82, "low": 22, "with_checks": 98, "with_screen_checks": 93, "manual": 10, "checks": 361, "screen_checks": 305},
+ "counts": {"items": 109, "high": 4, "middle": 83, "low": 22, "with_checks": 99, "with_screen_checks": 93, "manual": 10, "checks": 362, "screen_checks": 305},
  "items": [
   {"id": "tests/test_constraint_simulation_holdings_page.py::test_a_broken_held_map_is_read_as_empty", "sentence": "정본 칸이 틀린 꼴이면 빈 것으로 본다 — 위젯 예외 없이 고름이 비어 선다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": null, "expect": "manual"}]},
   {"id": "tests/test_constraint_simulation_holdings_page.py::test_a_first_cover_holding_back_no_unit_says_nothing_on_the_card", "sentence": "첫 증가에서 보유(CA-01)가 다 덮었지만 신규 CA-N0(11/21)은 1월 증가(12/25)가 34일 뒤라 B1 이 없어도 붙지 않았다 — 「보유로 덮여 붙지 않은 호기」 가 아니고, 까닭은 창 안 증가 없음이다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": {"text": "개조 30일 안에 늘어날 전용이 없어"}, "expect": "equals"}]},
@@ -115,6 +115,7 @@
   {"id": "tests/test_process_capa_detail_page.py::test_the_constraint_link_is_disabled_with_its_reason_without_equipment", "sentence": "설비 일정이 서지 않는 공정이면 링크는 자리를 지킨 채 꺼지고 풍선이 까닭을 말한다(D11).", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": {"text": "설비 일정이 서야 엽니다 — 저장본 없음"}, "expect": "equals", "where": ["help"]}, {"find": {"text": "설비 일정이 서야 엽니다 — 설비 없음"}, "expect": "equals", "where": ["help"]}]},
   {"id": "tests/test_process_capa_detail_page.py::test_the_header_links_this_process_to_the_constraint_simulation", "sentence": "머리 「이 공정 제약 시뮬레이션」 — 주소 인자는 원본 공정명(+ 테마)뿐, 설비 일정이 서므로 켜져 있다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": {"text": "이 공정 제약 시뮬레이션"}, "expect": "equals", "where": ["label"]}]},
   {"id": "tests/test_web_constraint_simulation.py::test_conditions_match_the_page", "sentence": "(conditions match the page)", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": null, "expect": "manual"}]},
-  {"id": "tests/test_web_constraint_simulation.py::test_stop_scenes_match_the_page", "sentence": "멈추는 갈래 — 지금 화면 시험과 같은 흉내(계산 칸 함수를 바꿈)를 두 길에 함께 건다. 새 서버도 그 이름을 부를 때 모듈에서 찾는다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": {"text": "constraint_simulation/error"}, "expect": "present"}]}
+  {"id": "tests/test_web_constraint_simulation.py::test_stop_scenes_match_the_page", "sentence": "멈추는 갈래 — 지금 화면 시험과 같은 흉내(계산 칸 함수를 바꿈)를 두 길에 함께 건다. 새 서버도 그 이름을 부를 때 모듈에서 찾는다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": {"text": "constraint_simulation/error"}, "expect": "present"}]},
+  {"id": "tests/test_web_constraint_simulation.py::test_the_stopped_header_line_is_the_page_line", "sentence": "멈춘 갈래마다 머리 줄 덩이가 두 길에 함께 서거나 함께 없고, 서면 글 · 배지 꼴이 같다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": {"text": ":…[", "pattern": true, "code": true}, "expect": "present", "where": ["items"], "conditional": true}]}
  ]
 }

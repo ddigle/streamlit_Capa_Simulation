@@ -322,6 +322,8 @@ def _compare(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     patch: Any = None,
+    *,
+    only: frozenset[str] | None = None,
 ) -> Any:
     import fp_api
     import fp_core
@@ -352,6 +354,9 @@ def _compare(
     # 창구)는
     # 지문 도구 몫이고, 이 견주기는 같은 덩이 id(모드는 세션 칸 · 질의로)로 두 모드를 본다.
     specs = [spec for spec in registry.screen(view.VIEW).blocks if not spec.apptest.get("session")]
+    if only is not None:
+        # 덩이 몇 개만 견주는 판(머리 줄 — 아래 STOP_HEADERS).
+        specs = [spec for spec in specs if spec.id in only]
     restore = fp_today.freeze(TODAY)
     try:
         capture.RECORD.clear()
@@ -456,6 +461,39 @@ def test_stop_scenes_match_the_page(
     patch, state, query = SCENES[scene]
     built = _compare(state, query, sample, tmp_path, monkeypatch, patch)
     assert f"{view.VIEW}/error" in built.blocks, scene
+
+
+# 멈춘 갈래 머리 줄(`constraint_simulation/header` — 지금 render_header 자리) — 설비 일정 갈래는
+# 공정 · 파란 배지, 제품 갈래 · 계산 오류는 배지 없이 공정(· 제품). 공정 · 제품 이름은 지금처럼
+# `literal_markdown` 으로 막은 글이다(제품 「DEMO-H12A (DEMO_CUSTOM_A)」 처럼 구두점이 든 이름).
+STOP_HEADERS: dict[str, tuple[Any, dict[str, Any], dict[str, Any], str | None]] = {
+    **{scene: (*SCENES[scene], "blue-badge" if "설비 일정" in scene else None) for scene in SCENES},
+    **{
+        case: (None, *CASES[case], "blue-badge")
+        for case in ("설비 일정 없음(빈 상태 회색 줄)", "설비 일정 없음(Cut-off 미기재 마크)")
+    },
+    "개조 일정 — 가용보다 많은 대수(계산 오류)": (
+        None,
+        *CASES["개조 일정 — 가용보다 많은 대수(계산 오류)"],
+        None,
+    ),
+    "개조 일정 — 설비 일정 없음": (None, *CASES["개조 일정 — 설비 일정 없음"], "blue-badge"),
+}
+
+
+@pytest.mark.parametrize("scene", list(STOP_HEADERS))
+def test_the_stopped_header_line_is_the_page_line(
+    scene: str, sample: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """멈춘 갈래마다 머리 줄 덩이가 두 길에 함께 서거나 함께 없고, 서면 글 · 배지 꼴이 같다."""
+    patch, state, query, badge = STOP_HEADERS[scene]
+    name = f"{view.VIEW}/header"
+    built = _compare(state, query, sample, tmp_path, monkeypatch, patch, only=frozenset({name}))
+    header = built.blocks.get(name)
+    if badge is None:
+        assert header is None or header["badge"] is None, scene
+    else:
+        assert header is not None and f":{badge}[" in header["items"][0], scene
 
 
 # --------------------------------------------------------------------------- 주소 넘겨받기(CS-02 ·

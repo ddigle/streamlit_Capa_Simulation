@@ -431,6 +431,12 @@ def resolve(
         return _month_table(spec, where, keep)
     if source == "heading":
         return fp_core.text_block(_headings(main, int(where.get("order", 0))), keep_values=keep)
+    if source == "markdown" and where.get("after_title"):
+        # 화면 제목(`st.title`) 바로 뒤 자리 칸에 이어 선 마크다운 줄들(다른 갈래 잎에서 멈춤) —
+        # 제약 시뮬레이션 머리 줄 자리(`header_marks` — 멈춘 갈래만 채우고, 바로 뒤가 Guide 의
+        # html).
+        lines = _markdown_after_title(main)
+        return fp_core.text_block(lines, keep_values=keep) if lines else None
     if source == "markdown" and where.get("after"):
         # 보이는 글이 `after` 인 머리 마크다운 바로 뒤에 이어 선 마크다운 줄들(다른 갈래 잎에서
         # 멈춤) — 제약 시뮬레이션 「개조 일정」 차수 줄.
@@ -960,6 +966,21 @@ def _markdown_after(main: list[Leaf], head: str) -> list[str]:
             continue
         if not started:
             started = leaf.kind == "markdown" and _plain(element_text(leaf.element)) == head
+            continue
+        if leaf.kind != "markdown":
+            break
+        out.append(element_text(leaf.element))
+    return out
+
+
+def _markdown_after_title(main: list[Leaf]) -> list[str]:
+    out: list[str] = []
+    started = False
+    for leaf in main:
+        if leaf.expander is not None:
+            continue
+        if not started:
+            started = leaf.kind == "title"
             continue
         if leaf.kind != "markdown":
             break

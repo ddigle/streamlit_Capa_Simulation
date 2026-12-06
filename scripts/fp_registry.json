@@ -4376,6 +4376,20 @@
      "today": "free"
     },
     {
+     "id": "constraint_simulation/header",
+     "kind": "text",
+     "apptest": {
+      "source": "markdown",
+      "after_title": true
+     },
+     "producer": "멈춘 갈래 머리 줄(제목 바로 뒤 자리 칸 header_marks — app_pages/constraint_simulation.render_header) — 공정 표시명(굵게, literal_markdown)에 설비 일정 갈래는 파란 배지 「설비 일정 없음: …」(constraint_equipment_plan.render_equipment_plan), 제품 갈래 · 계산 오류는 배지 없이 공정(· 제품). 계산이 선 회차에는 자리가 비어 덩이가 없다",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/header"
+     },
+     "today": "free"
+    },
+    {
      "id": "constraint_simulation/card.products",
      "kind": "items",
      "apptest": {
@@ -8670,6 +8684,7 @@
    "require": [
     "required_shortening/empty",
     "constraint_simulation/error",
+    "constraint_simulation/header",
     "available_equipment_status@Summary/empty",
     "available_equipment_status@Summary/no_units",
     "available_equipment_status@Summary/no_units.help",

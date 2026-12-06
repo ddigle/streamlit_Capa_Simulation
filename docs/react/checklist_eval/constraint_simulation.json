@@ -1,10 +1,10 @@
 {
  "about": "React 판 점검표 처분 기록 — 제약 시뮬레이션(「제약 영향」 모드) 웨이브(2026-12-02). 항목마다 처분 · 근거 · 짧은 글. 처분: 통과 · 부분 · 코드(코드로 같은 함수 · 같은 인자를 확인) · 장면(합성 표본 밖 시험 흉내 장면 — 미확인, 같은 갈래 코드만 봄) · 장치(Streamlit 회차 · 위젯 장치 — React 해당 없음) · 다른 화면 · 미구현(공용 공정 칸 · 주소 넘겨받기 · UPEH 가정 앱 값).",
- "scope": "제약 시뮬레이션 108항목 전부",
+ "scope": "제약 시뮬레이션 109항목 전부",
  "summary": {
   "장치": 11,
   "장면": 15,
-  "통과": 62,
+  "통과": 63,
   "다른 화면": 7,
   "코드": 13
  },
@@ -983,6 +983,15 @@
    "verdict": "통과",
    "note": "멈추는 갈래 다섯 장면 지금 화면 = 새 서버",
    "sentence": "멈추는 갈래 — 지금 화면 시험과 같은 흉내(계산 칸 함수를 바꿈)를 두 길에 함께 건다. 새 서버도 그 이름을 부를 때 모듈에서 찾는다."
+  },
+  {
+   "owner": "constraint_simulation",
+   "evidence": "서버 시험(tests/test_web_constraint_simulation.py — FP_SIM_DB · FP_EQ_DB 합성 표본) · 지문 빈 설비 DB 회차 z · zL",
+   "id": "test_web_constraint_simulation::test_the_stopped_header_line_is_the_page_line",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "장치 근거 포함 — 아홉 장면 가운데 흉내 다섯(지금 화면 시험과 같은 계산 칸 함수 바꿈 — 입력만 바꾸고 판정 대상 머리 줄 논리는 그대로)과 조건 넷 · 지문 빈 설비 DB 회차 z · zL(바꿈 없음): 머리 줄 지금 화면 = 새 서버(막은 제품 이름 「DEMO\\-H8A」 까지) · constraint_simulation/header 두 쪽 같음",
+   "sentence": "멈춘 갈래마다 머리 줄 덩이가 두 길에 함께 서거나 함께 없고, 서면 글 · 배지 꼴이 같다."
   }
  ]
 }
