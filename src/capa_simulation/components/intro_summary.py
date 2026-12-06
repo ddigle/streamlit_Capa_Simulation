@@ -28,10 +28,10 @@ home-02 — `intro.js` 의 `<intro-window>`, −·+ 에 rerun 이 없다). 기�
 빼면 그 뒤 본문 요소의 자리가 밀려 HOME 이 다시 그려진다.
 
 **실패해도 앱은 선다.** 이 값은 모든 페이지 앞에서 보내므로 어떤 예외도 밖으로 내보내지 않는다 —
-공식버전이 없거나 계산이 멈추면 `available: false` 와 까닭을 보낸다. 입장 화면은 Summary 를 끄고
-Detail 만 남긴다. 데이터 오류로 만들지 못한 결과는 서버 캐시에 남겨 회차마다 다시 계산하지 않는다
-(고치려면 새 공식버전을 지정해야 하고 그때 키가 바뀐다). DB 잠금 같은 일시적 실패는 남기지 않고
-다음 확인 때(`RECHECK_SECONDS` 뒤) 다시 해 본다.
+공식버전이 없거나 계산이 멈추면 `available: false` 와 까닭을 보낸다. 입장 화면은 Summary 단추를
+잠그고 까닭을 풍선으로 단다(Home · Introduce 는 그대로). 데이터 오류로 만들지 못한 결과는 서버
+캐시에 남겨 회차마다 다시 계산하지 않는다 (고치려면 새 공식버전을 지정해야 하고 그때 키가 바뀐다).
+DB 잠금 같은 일시적 실패는 남기지 않고 다음 확인 때(`RECHECK_SECONDS` 뒤) 다시 해 본다.
 
 **토글 셋의 값도 함께 보낸다.** Summary 머리 줄의 「선행 B/O」·「선행 입고」·「GAP」은
 브라우저 안에서만 켜고 끈다(rerun 이 없다). 그래서 세 갈래의 값을 요약과 함께 미리 만들어
@@ -52,16 +52,8 @@ Detail 만 남긴다. 데이터 오류로 만들지 못한 결과는 서버 캐�
 테마 버튼 iframe 의 스크립트(`summary_label_script`)가 머리칸에 끼워 넣고 칠한다. 누를 수 있는지와
 눌렀을 때의 동작은 입장 화면 JS(`window.__capaIntro`)가 맡는다 — 요약 데이터와 장면을 가진 쪽이다.
 
-**Introduce 의 티저도 이 길로 보낸다.** 입장 화면 커버의 `Introduce` 는 40초 티저
-(`intro_overlay.INTRODUCE_TEASER_PATH`)를 입장 화면 안에 띄운다(2026-10-19 사용자 결정 — 외부 주소가
-아니라 내장). 값에 `teaser` 칸(티저가 있는지)을 늘 싣고, 티저 본문(약 1MB)은 입장 화면이 `teaser`
-trigger 로 달라고 한 회차에만 한 번 읽어 싣는다(`_teaser_requested`) — 모든 접속이 첫 로딩에 티저를
-받지 않게. 받은 티저는 탭이 들고 있고 다음 회차의 값에는 다시 싣지 않는다. 받은 값 JS 는 `teaser` 를
-떼어 요약과 따로 넘긴다 — 요약은 워커로 가므로 티저를 싣지 않는다. 운영 서버에서는 화면 등급
-개발자에게만 티저가 있다(`teaser_payload` — 구현 중 화면 숨김과 같은 동작 `screen.unfinished`,
-2026-11-24 정식판 마감 2-A 의 티저 몫). 그 밖의 사람에게는 `available: false` 라 커버 단추가
-Detail · Summary 둘이다. 등급 창구는 늦게 읽는 대리 `grade_hooks` 로 부른다 — `sso_identity` 가
-모듈 머리에서 `app_header` → 이 모듈을 읽어 머리에서 읽으면 고리다.
+소개 영상 목록은 이 길로 보내지 않는다 — 커버 바탕에 로딩 내내 서야 해서 입장 화면이 처음 뜰 때의 값
+(`intro_overlay._data` 의 `videos`)에 실린다.
 """
 
 from __future__ import annotations
@@ -76,11 +68,9 @@ import duckdb
 import pandas as pd
 import streamlit as st
 
-from capa_simulation.components import grade_hooks
 from capa_simulation.components.intro_overlay import (
     BRAND,
     BRAND_SUBTITLE,
-    INTRODUCE_TEASER_PATH,
     MARK_DIE_ORIGINS,
     MARK_RING_PATH,
     SUMMARY_LABEL_ARIA,
@@ -162,9 +152,6 @@ _SEEN_KEY = "intro_official_summary_seen"
 # trigger 의 rerun 에 끊겼을 수 있다(그리는 도중에 열면 Streamlit 이 그 회차를 끊고 새로 돈다).
 _REFRESH_KEY = "intro_official_summary_refresh"
 RECHECK_SECONDS = 30.0
-# 입장 화면이 Introduce 의 티저(`INTRODUCE_TEASER_PATH`)를 달라고 한 회차라는
-# 표지(`_teaser_requested`).
-_TEASER_KEY = "intro_teaser_requested"
 # 일시적일 수 있는 실패. 이것만 서버 캐시에 남기지 않고 다음 확인 때(`RECHECK_SECONDS` 뒤)
 # 다시 해 본다. 그 밖의 실패는 다시 해도 같은 결과(데이터 오류)라 「만들지 못함」을 서버
 # 캐시에 남긴다 — 고치려면 새 공식버전을 지정해야 하고 그때 키가 바뀐다.
@@ -226,29 +213,13 @@ def load_toggle_profiles(database_path: str) -> ToggleProfiles:
 # 값을 보낸다(`_refresh_requested`). 그 밖에는 아무것도 보내지 않는다 — rerun 은 첫 실행 도중이면 그
 # 실행을 끊는다.
 _REFRESH = "refresh"
-_TEASER = "teaser"
-# 값의 `teaser` 칸은 떼어 따로 넘긴다 — 요약은 워커 장면으로 가므로 티저 본문을 싣지 않는다. 티저는
-# 한 번 받으면 창에 남겨 둔다(그 뒤 회차의 값에는 다시 싣지 않는다). 요약이 그대로이면 다시 넘기지
-# 않는다 — 티저가 닿은 회차에 요약 준비(`prepared`)를 다시 하지 않게.
-_JS = (
-    """
+# 요약이 그대로이면 다시 넘기지 않는다 — 같은 값이 다시 온 회차에 요약 준비(`prepared`)를
+# 다시 하지 않게.
+_JS = """
 export default function (component) {
-  const data = component.data || null;
-  let summary = data;
-  let teaser = null;
-  if (data && typeof data === "object" && "TEASER_FIELD" in data) {
-    summary = { ...data };
-    teaser = summary.TEASER_FIELD;
-    delete summary.TEASER_FIELD;
-  }
+  const summary = component.data || null;
   window.__capaSummaryRefresh = () => component.setTriggerValue("REFRESH", Date.now());
-  window.__capaTeaserRequest = () => component.setTriggerValue("TEASER_TRIGGER", Date.now());
   const api = window.__capaIntro;
-  if (teaser) {
-    const held = window.__capaTeaser || {};
-    window.__capaTeaser = { available: !!teaser.available, html: teaser.html || held.html || null };
-    if (api && typeof api.setTeaser === "function") api.setTeaser(window.__capaTeaser);
-  }
   const json = JSON.stringify(summary);
   if (json === window.__capaSummaryJson) return;
   window.__capaSummaryJson = json;
@@ -256,9 +227,6 @@ export default function (component) {
   if (api && typeof api.setSummary === "function") api.setSummary(summary);
 }
 """.replace("REFRESH", _REFRESH)
-    .replace("TEASER_TRIGGER", _TEASER)
-    .replace("TEASER_FIELD", _TEASER)
-)
 
 _SUMMARY = st.components.v2.component("capa_intro_summary", js=_JS)
 
@@ -1036,37 +1004,8 @@ def _refresh_requested() -> None:
         st.session_state[_REFRESH_KEY] = True
 
 
-def _teaser_requested() -> None:
-    """입장 화면이 Introduce 의 티저를 달라고 했다 — 다음(이) 회차에 티저 본문을 한 번 싣는다."""
-    st.session_state[_TEASER_KEY] = True
-
-
-def teaser_payload() -> dict[str, Any]:
-    """`teaser` 칸. 티저가 있는지는 늘, 본문은 달라고 한 회차에만 싣는다(표지는 그 회차에 걷는다).
-
-    운영 서버에서는 화면 등급 개발자에게만 있다 — 구현 중 화면 숨김
-    (`sso_identity.unfinished_hidden`)과 같은 동작 `screen.unfinished` 를 할 수 없는 회차
-    (「이 등급으로 보기」 동안 포함, 운영 + 통합인증 꺼짐은 모두)는 달라고 해도 없는 것으로 보내
-    Introduce 가 서지 않는다(2026-11-24 정식판 마감 2-A 의 티저 몫 — 다른 사람의 입장 화면은
-    Detail · Summary 두 단추). 표지는 그 회차에도 걷는다 — 숨긴 동안 단 표지가 남아 뒤 회차에
-    본문을 싣지 않게. 티저를 못 읽으면(파일이 없거나 깨짐) 없는 것으로 보낸다 — Introduce 가
-    서지 않을 뿐 앱은 그대로다.
-    """
-    requested = bool(st.session_state.pop(_TEASER_KEY, False))
-    if not grade_hooks.viewer_can("screen.unfinished"):
-        return {"available": False}
-    if not INTRODUCE_TEASER_PATH.is_file():
-        return {"available": False}
-    if not requested:
-        return {"available": True}
-    try:
-        return {"available": True, "html": INTRODUCE_TEASER_PATH.read_text(encoding="utf-8")}
-    except (OSError, UnicodeDecodeError):
-        return {"available": False}
-
-
 def render_intro_summary(database_path: str) -> None:
-    """공식버전 요약과 Introduce 티저 칸을 보낸다.
+    """공식버전 요약을 보낸다.
 
     `app.py` 가 부트스트랩 뒤·페이지 앞에서 **매 회차** 한 번 부른다.
 
@@ -1074,12 +1013,10 @@ def render_intro_summary(database_path: str) -> None:
     """
     st.html(_HIDE_STYLE)
     data = official_summary_data(database_path)
-    data[_TEASER] = teaser_payload()
     _SUMMARY(
         key=INTRO_SUMMARY_KEY,
         data=data,
         on_refresh_change=_refresh_requested,
-        on_teaser_change=_teaser_requested,
     )
 
 

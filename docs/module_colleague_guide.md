@@ -198,7 +198,7 @@ git switch -c module/<id>/<주제>
 uv run --no-sync python -m streamlit run app.py --server.port 8510
 ```
 
-- 브라우저에서 `http://localhost:8510` 을 엽니다. 처음에는 입장 화면이 뜹니다 — 준비가 끝나 켜지는 「Detail」 단추를 누르면
+- 브라우저에서 `http://localhost:8510` 을 엽니다. 처음에는 입장 화면이 뜹니다 — 준비가 끝나 켜지는 「Home」 단추를 누르면
   앱으로 들어갑니다. 사이드바 「모듈」 상자에서 내 화면을 고릅니다.
 - 「Port 8510 is not available」 이 나오면 다른 번호(8511 등)로 바꿔 칩니다. 끌 때는 그 창에서 Ctrl+C 입니다.
 - **모듈을 새로 넣었거나 `module.json`(이름 · 화면 목록)을 바꿨으면 앱을 껐다 다시 띄워야 보입니다.** 그 밖에도 화면이 이상하면

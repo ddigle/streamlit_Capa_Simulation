@@ -103,7 +103,7 @@ data URI 로 스타일에 싣는 길과 비교했다(내장 시드, AppTest HOME
 - **서체는 `tokens.FONT_FAMILY`를 쓴다.** `"Malgun Gothic"` 단독 지정은 금지다. Windows
   전용 서체라 다른 OS에서 서체와 함께 **컬럼 폭 계산까지** 어긋난다. 숫자를 정렬해 보여야
   하는 자리는 `FONT_FAMILY_NUMERIC`을 쓴다. 페이지 제목·상자 제목·큰 숫자는 `FONT_FAMILY_DISPLAY`
-  (1-1 절)이고, 그 밖의 예외는 첫 접속 입장 화면의 워드마크 서체 하나다(4장).
+  (1-1 절)이고, 그 밖의 예외는 첫 접속 입장 화면의 워드마크 서체와 넓은 화면 픽셀 꼴의 고정폭 글꼴이다(4장).
 - **토큰 이름은 값이 아니라 역할이다.** `BORDER`와 `STATUS_SECURE`는 현재 둘 다 zinc-300
   이지만 확보 상태색을 조정할 때 표 테두리가 함께 바뀌면 안 되므로 따로 둔다. 값이 같다고
   합치지 않는다.
@@ -441,9 +441,10 @@ E2E). 값은 팔레트의 오류 선·면(`GRID_ERROR_LINE`·`GRID_ERROR_FILL`)�
     이상 떨어진다(그 테마의 값과 — `tests/test_design_tokens.py`). 켠 동안 지연·보관 면은 칠하지 않는다. 임박 테는
     `SPACE_SHORT_IMMINENT`(캔버스 대비 3:1), 단축 없는 호기의 흐림은 `SPACE_SHORT_DIM_OPACITY`(불투명도 글자)다.
 - **첫 접속 입장 화면과 Summary 요약 화면**(`components/intro_overlay.py`)은 앱 테마와 무관한
-  어두운 한 벌(`tokens.INTRO_PALETTE`)이고, 워드마크·타이틀·`Detail`·`Summary`·시트의 달만 Archivo
+  어두운 한 벌(`tokens.INTRO_PALETTE`)이고(넓은 화면 커버의 편마다 꼴만 그 바탕 영상의 색 — 펠트 먹색 · 민트, 픽셀 청록, 밤 능선
+  하늘색 — 을 `intro.css` 의 꼴 규칙에 적는다), 워드마크·타이틀·`Home`·`Summary`·시트의 달만 Archivo
   800·폭 75%, 요약 차트의 숫자만 Archivo 700 을 쓴다. 사내망에 외부 글꼴이 없어 이 화면이 쓰는 글자만
-  담은 부분 글꼴 둘(SIL OFL 1.1)을 저장소에 두었다. 한글은 `FONT_FAMILY` 그대로다. 제품 비중 도넛은
+  담은 부분 글꼴 둘(SIL OFL 1.1)을 저장소에 두었다. 한글은 `FONT_FAMILY` 그대로다(넓은 화면 픽셀 꼴의 상태 줄 · 영상 단추 줄만 고정폭 `D2Coding` 계열 — `intro.css`). 제품 비중 도넛은
   다크 테마의 `PRODUCT_SHARE_COLORS` 를 테마와 무관하게 쓰고, 막대 상태색은 웨이퍼 다이 셋(확보·경고·
   부족)이다. 요약 차트의 글자 크기는 한 단계로 맞춘다 — 생산계획 점 위 값(700 14px)과 그 달 이름,
   B/N 막대 밑의 공정 이름·상태(부족 대수)가 모두 14px 이고, 행 이름은 20px 다. 행 이름 아래 설명은

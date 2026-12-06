@@ -20,9 +20,7 @@
     더한 뒤 생성기를 돌려 함께 커밋한다. `tests/test_site_index.py` 가 빠뜨림을 잡는다. 공개 저장소를 거친다 — 합성 값만, 실데이터 · 사내
     식별값이 든 HTML 은 올리지 않는다(시험이 내용을 막지 못하는 손 규칙이다). `site/` 는 코어라 사내에서 직접 더하면 다음 ZIP 이 지운다 —
     사내 전용 자리는 아직 없다(`docs/TODO.md` 1장 「자료실 사내 전용 자료 자리」).
-- `src/capa_simulation/components/intro_overlay_assets/capa-teaser.html` — 입장 화면 `Introduce` 가 띄우는 40초 티저
-  (2026-10-19 사용자 결정). 원본은 쇼케이스 `contest/dist/capa-teaser.html` 이고 덱과 같은 규칙으로 CR 을
-  빼 복사한다. 외부 요청 없는 한 파일이어야 사내 오프라인에서 선다.
+- 발표 자료(덱) 원본 — `site/contest-deck/index.html` 의 원본 자리와 복사 규칙.
   - 원본·빌드·자료는 저장소 밖 `~/projects/capa-simulation-showcase`(덱 `contest`·바이블 `bible`·중간 보고
     `build`·Learning Champion 초안)가 그 폴더의 `CLAUDE.md`·메모리·세션으로 맡는다. 다른 발표 파일은 사용자가 자료실에 올리라고 할 때만 위 꼴로 더한다.
   - 원본은 쇼케이스의 `contest/dist/capa-contest.html` 이고 `capa-contest.artifact.html`(아티팩트용 변형)은 쓰지 않는다.
@@ -30,6 +28,10 @@
     (`tr -d '\r' < ~/projects/capa-simulation-showcase/contest/dist/capa-contest.html > site/contest-deck/index.html`) `site/catalog.json`
     의 `updated` 를 고치고 생성기를 돌려 커밋한다. 저장소는 `.gitattributes` 로 LF, dist 는 CRLF 라 견줄 때도 CR 을 뺀 뒤 견준다.
   - 발표자 실명은 그대로 둔다 — 다시 묻지 않는다.
+- `static/intro/<이름>.mp4` · `-poster.jpg` — 입장 화면 커버 바탕 영상(이름은 `intro_overlay.INTRO_VIDEOS`, 넓은 화면 바탕 전용
+  커버 판은 `INTRO_COVER_CUTS`). 발표 자료가 아니다 — 원본 작업은 저장소 밖 `~/projects/launch-video` 이고 저장소에는 웹용
+  MP4(`+faststart`)와 첫 장면 그림만 둔다. 합성 표본 화면만 쓴다(실데이터 화면 없음). 한 편 8MB · 합계 22MB 아래(시험이 잡는다)이고
+  배포 ZIP 에 그대로 실린다.
 
 ## 10. 로컬 파일과 보안
 
@@ -99,13 +101,11 @@ Admin)은 그 결과 파일만 읽는다. 커밋되는
 
 발표 자료 원본(혁신대회 덱 `contest`·바이블 `bible`·중간 보고 덱 `build`·Learning Champion 초안)은 저장소 밖
 `~/projects/capa-simulation-showcase` 에서 그 폴더의 CLAUDE.md·메모리와 그 폴더에서 연 세션이 맡는다(2026-10-13 사용자
-결정). 이 저장소에는 대표 발표 자료 한 파일(`site/contest-deck/index.html` — GitHub Pages 용)과 입장 화면 `Introduce` 가 띄우는 40초
-티저 한 파일(`src/capa_simulation/components/intro_overlay_assets/capa-teaser.html`, 쇼케이스 `contest/dist/capa-teaser.html`
-의 복사본 — 2026-10-19 사용자 결정)만 두고 그 밖의 발표 파일은 사용자가 자료실에 올리라고 할 때만 더한다. 원본은 쇼케이스의
+결정). 이 저장소에는 대표 발표 자료 한 파일(`site/contest-deck/index.html` — GitHub Pages 용)만 두고 그 밖의 발표 파일은
+사용자가 자료실에 올리라고 할 때만 더한다. 원본은 쇼케이스의
 `contest/dist/capa-contest.html` 이다(`capa-contest.artifact.html` 은 아티팩트용 변형이라 쓰지 않는다). 두 폴더는 서로 읽되
 쓰지 않는다 — 덱을 바꿀 때만 이 저장소 세션이 그 파일을 읽어 CR 을 뺀 뒤(`tr -d '\r'`) `site/contest-deck/index.html` 로 복사하고
 `site/catalog.json` 의 `updated` 를 고쳐 생성기(`scripts/build_site_index.py`)를 돌린 뒤 커밋하고, 견줄
-때도 CR 을 뺀 뒤 견준다. 발표자 실명은 그대로 둔다(같은 날 사용자 결정 — 다시 묻지 않는다). 티저도 같은 규칙으로 CR 을
-빼고 복사하며, 외부 파일 없이 한 파일로 서야 한다. 뿌리 `index.html` 은 Pages 첫 화면인 자료 목록으로 생성기가 쓴다(손으로
+때도 CR 을 뺀 뒤 견준다. 발표자 실명은 그대로 둔다(같은 날 사용자 결정 — 다시 묻지 않는다). 뿌리 `index.html` 은 Pages 첫 화면인 자료 목록으로 생성기가 쓴다(손으로
 고치지 않는다). 새 자료는 `site/<폴더>/index.html` · `site/catalog.json` 한 줄 · 생성기 실행이고 `tests/test_site_index.py` 가
 빠뜨림을 잡는다. 공개 저장소를 거친다 — 합성 값만, 실데이터 · 사내 식별값이 든 HTML 은 올리지 않는다. 자세한 것은 `AGENTS.md` 3장 끝.

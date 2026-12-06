@@ -19,6 +19,23 @@ from capa_simulation.design import tokens
 from capa_simulation.settings import APP_LABEL, APP_NAME, APP_SUBTITLE
 
 ASSETS = intro_overlay._ASSETS
+# 커버 바탕 영상 목록 — 파일이 다 있을 때 입장 화면이 처음 뜰 때의 값에 싣는 것
+# (`intro_overlay.intro_videos`).
+_VIDEO_NAMES = ("capa-launch", "capa-fable-dusk", "capa-fable-night", "capa-pixel")
+_VIDEO_LIST = [
+    {
+        "video": f"app/static/intro/{name}.mp4",
+        "poster": f"app/static/intro/{name}-poster.jpg",
+        "until": until,
+        "look": look,
+    }
+    for name, until, look in zip(
+        _VIDEO_NAMES,
+        (34.0, 13.1, 13.0, 26.4),
+        ("felt", "dusk", "night", "pixel"),
+        strict=True,
+    )
+]
 
 
 def _prelude_constant(js: str, name: str) -> str:
@@ -75,6 +92,18 @@ def test_every_display_string_is_covered_by_the_font_subset() -> None:
 
     assert set(shown) <= covered, sorted(set(shown) - covered)
     assert set("0123456789.%K") <= set(intro_overlay.NUMBER_FONT_SUBSET_TEXT)
+
+
+def test_the_button_into_the_app_reads_home() -> None:
+    """앱으로 들어가는 단추 이름은 `Home` 이다(2026-12-04 사용자 결정 — 전에는 `Detail`). 입장 화면
+    첫 단추 · Summary 머리 줄로 옮겨 간 단추 · 전체 화면 틀 머리 단추가 한 글자(`text.detail`)를
+    쓰고, JS 가 값이 비었을 때 쓰는 글자도 같다."""
+    js = (ASSETS / "intro.js").read_text(encoding="utf-8")
+
+    assert intro_overlay.DETAIL_LABEL == "Home"
+    assert intro_overlay._data()["text"]["detail"] == "Home"
+    assert js.count('text.detail || "Home"') == 3
+    assert '"Detail"' not in js
 
 
 def test_title_lines_are_the_app_name_label_and_subtitle() -> None:
@@ -170,9 +199,11 @@ def test_theme_reload_is_predicted_with_the_toggle_scripts_own_rule() -> None:
     # 테마 스크립트가 먼저 돌아 이미 새로고침을 걸었으면 그 표지로 안다.
     assert "window.__capaThemeReloading === true" in pending
     assert "parentWindow.__capaThemeReloading = true;" in theme_toggle._SCRIPT
-    # 저장 키를 따로 만들지 않고, 저장소에 쓰지 않는다.
+    # 테마 저장 키를 따로 만들지 않고, 테마를 저장소에 쓰지 않는다. 입장 화면이 `localStorage` 에
+    # 쓰는 것은 소개 영상의 「마지막으로 본 영상」(`LAST_CLIP_KEY`) 하나뿐이다.
     assert "stActiveTheme" not in js and "storage_prefix" not in js
-    assert not re.search(r"(capaTheme\.(sync|choose)|localStorage\.setItem)", js)
+    assert not re.search(r"capaTheme\.(sync|choose)", js)
+    assert re.findall(r"localStorage\.setItem\(([^,)]+)", js) == ["LAST_CLIP_KEY"]
     assert "theme.button_id" in js
 
 
@@ -273,9 +304,9 @@ def test_the_summary_payload_reaches_the_overlay_without_talking_back() -> None:
 
     assert "window.__capaSummary = summary;" in intro_summary._JS
     assert "api.setSummary(summary)" in intro_summary._JS
-    # 파이썬으로 가는 길은 trigger 둘뿐이다 — 「준비 중」 몫을 다시 받아 오기와 Introduce 티저
-    # 받기(각 rerun 한 번).
-    assert re.findall(r"set(State|Trigger)Value\s*\(", intro_summary._JS) == ["Trigger", "Trigger"]
+    # 파이썬으로 가는 길은 trigger 하나뿐이다 — 「준비 중」 몫을 다시 받아 오기(rerun 한 번). 바탕
+    # 영상은 정적 서빙 주소로 받아 받기 trigger 가 없다.
+    assert re.findall(r"set(State|Trigger)Value\s*\(", intro_summary._JS) == ["Trigger"]
     assert 'window.__capaSummaryRefresh = () => component.setTriggerValue("refresh"' in (
         intro_summary._JS
     )
@@ -301,9 +332,9 @@ def test_the_summary_hides_its_slot_before_it_is_drawn(monkeypatch: pytest.Monke
     assert f".st-key-{intro_summary.INTRO_SUMMARY_KEY}" in calls[0][1]
     assert calls[1][1]["key"] == intro_summary.INTRO_SUMMARY_KEY
     assert calls[1][1]["on_refresh_change"] is intro_summary._refresh_requested
-    # Introduce 티저 칸은 늘 싣고(티저가 있는지), 본문은 달라고 한 회차에만 싣는다.
-    assert calls[1][1]["on_teaser_change"] is intro_summary._teaser_requested
-    assert calls[1][1]["data"]["teaser"] == {"available": True}
+    # 소개 영상 목록은 이 칸이 아니라 입장 화면이 처음 뜰 때의 값에 실린다.
+    assert "on_teaser_change" not in calls[1][1]
+    assert "teaser" not in calls[1][1]["data"]
 
 
 def test_the_sidebar_label_is_the_wordmark_in_the_app_theme() -> None:
@@ -462,7 +493,7 @@ def test_the_sidebar_hint_stands_whole_or_drops_and_never_cuts_the_name() -> Non
 
 
 def test_the_summary_head_label_is_the_same_two_lines() -> None:
-    """입장 화면·Summary 머리 줄의 라벨도 사이드바와 같은 두 줄이다 — 위 줄 워드마크(Detail 이
+    """입장 화면·Summary 머리 줄의 라벨도 사이드바와 같은 두 줄이다 — 위 줄 워드마크(Home 이
     도킹하면 같은 글자가 된다), 아래 줄 본문 글꼴 500 · 11px 옅은 부제. 줄높이·틈도 사이드바와 같아
     (16px + 틈 없이 14px) 두 줄 사이가 같고, 합(30px)이 머리 줄 높이(34px) 안이라 머리 줄과 그 밑
     토글 둘째 줄(휴대폰)의 자리가 그대로다."""
@@ -503,7 +534,7 @@ def test_the_summary_head_label_is_the_same_two_lines() -> None:
 
 def test_the_entry_title_hands_its_name_to_the_head_label_on_leaving() -> None:
     """입장 단계에서는 타이틀이 앱 이름을 맡아 머리 줄 라벨 글자를 띄우지 않는다(같은 말이 두 번
-    보였다). Detail · Summary 를 누르면 타이틀이 작아지고 옅어지며 라벨 자리로 점점 빨라지며 날아가
+    보였다). Home · Summary 를 누르면 타이틀이 작아지고 옅어지며 라벨 자리로 점점 빨라지며 날아가
     사라지고, 잠깐 쉰 뒤 라벨이 톡 튀어나온 다음에야 본래 전환이 잇는다 — 합쳐 1초 안이다(2026-10-18
     사용자 요청). 한 번만 돌고, 움직임을 줄인 사용자에게는 날지 않고 라벨만 나타난다."""
     js = (ASSETS / "intro.js").read_text(encoding="utf-8")
@@ -518,6 +549,9 @@ def test_the_entry_title_hands_its_name_to_the_head_label_on_leaving() -> None:
     # 입장 화면이 띄우는 글자에 머리 줄 라벨은 없다.
     reveal = _between(js, "function revealEntry(delay) {", "function begin() {")
     assert '$$(".head > .logo, .main > *")' in reveal and ".brand" not in reveal
+    # 첫 로딩에 메인 스레드가 막혀도 제때 서게 시작 시각을 문서 시각에 박는다.
+    assert reveal.index("const base = document.timeline") < reveal.index("part.animate(")
+    assert 'if (typeof base === "number") animation.startTime = base;' in reveal
     hand = _between(js, "async function handOffTitle() {", "function dockDetail(animate) {")
     assert hand.index("if (handedOff) return;") < hand.index("handedOff = true;")
     reduced = hand[hand.index("if (reduce) {") : hand.index("const from = ")]
@@ -889,7 +923,7 @@ def test_summary_rows_stand_above_the_charts_on_narrow_screens() -> None:
 
 
 def test_closing_the_summary_returns_focus_to_the_sidebar_label() -> None:
-    """사이드바 라벨로 연 요약을 Esc·Detail 로 닫으면 포커스가 그 라벨로 돌아간다.
+    """사이드바 라벨로 연 요약을 Esc·Home 로 닫으면 포커스가 그 라벨로 돌아간다.
 
     돌려주지 않으면 body 에 남아 키보드 사용자가 제자리를 잃었다(2026-10-05 E2E — Guide 는
     `#capa-guide-button` 으로 돌려준다). 연 단추가 없는 입장(처음 입장 화면·거기서 연
@@ -904,7 +938,7 @@ def test_closing_the_summary_returns_focus_to_the_sidebar_label() -> None:
 
 
 def test_entering_without_an_opener_lands_focus_on_the_current_tab() -> None:
-    """처음 입장 화면에서 Detail(Enter)로 들어가거나 거기서 연 Summary 를 Esc 로 닫으면 초점이
+    """처음 입장 화면에서 Home(Enter)로 들어가거나 거기서 연 Summary 를 Esc 로 닫으면 초점이
     body 로 빠졌다(E2E — 사이드바 라벨로 연 Summary 는 라벨로 돌아오는 것과 달랐다). 연 단추가
     없으면 화면 탭 줄의 지금 탭(그림자 DOM 안), 탭 줄이 없으면 본문 첫 제목으로 초점을 둔다."""
     from capa_simulation.components import app_header
@@ -933,7 +967,7 @@ def test_entering_without_an_opener_lands_focus_on_the_current_tab() -> None:
 def test_tab_stays_inside_the_overlay_while_it_is_open() -> None:
     """덮개가 서 있으면 Tab · Shift+Tab 이 덮개 안 단추만 돈다(2026-10-06 E2E).
 
-    아래 앱(#root)은 inert 지만 덮개 호스트가 body 의 마지막이라, Detail 다음 Tab 이 페이지를
+    아래 앱(#root)은 inert 지만 덮개 호스트가 body 의 마지막이라, Home 다음 Tab 이 페이지를
     떠나 브라우저 주소창으로 나갔다. Esc 로 닫는 길과 툴바 단추로 포커스를 돌려주는 길은 그대로다.
     """
     js = (ASSETS / "intro.js").read_text(encoding="utf-8")
@@ -1069,7 +1103,7 @@ def test_the_summary_period_shifts_in_the_browser_with_reasons_at_the_ends() -> 
 
 
 def test_summary_toggles_sit_right_after_the_docked_detail() -> None:
-    """토글 셋은 머리 줄에서 Detail(도킹 자리) 바로 오른쪽이다 — Tab 차례가 Detail 다음이고, 입장
+    """토글 셋은 머리 줄에서 Home(도킹 자리) 바로 오른쪽이다 — Tab 차례가 Home 다음이고, 입장
     화면에서는 보이지 않다가 Summary 가 조립될 때 떠오른다."""
     html = (ASSETS / "intro.html").read_text(encoding="utf-8")
     head = html[html.index('<header class="head">') : html.index("</header>")]
@@ -1082,7 +1116,7 @@ def test_summary_toggles_sit_right_after_the_docked_detail() -> None:
     css = (ASSETS / "intro.css").read_text(encoding="utf-8")
     assert re.search(r"\.toggles \{[^}]*visibility: hidden;", css)
     assert re.search(r"\.stage\.summary \.toggles \{\s*visibility: visible;", css)
-    # 휴대폰 폭에서는 머리 줄 밑 둘째 줄로 내린다 — 머리 줄과 Detail 은 움직이지 않는다.
+    # 휴대폰 폭에서는 머리 줄 밑 둘째 줄로 내린다 — 머리 줄과 Home 은 움직이지 않는다.
     narrow = css[css.index("@media (max-width: 760px) {") : css.index("@keyframes slide")]
     assert re.search(r"\.toggles \{\s*position: absolute;", narrow)
     # 머리 줄이 빠듯하면 라벨은 한 줄을 지키고 기간 글자·공식버전 칩이 준다(768px 에서 라벨이
@@ -1215,18 +1249,19 @@ def test_the_entry_veil_covers_the_title_to_its_right_end() -> None:
     measure = _between(js, "function postTitleClear() {", "const onResize = () => {")
     assert 'if (mode !== "intro" || handedOff) return;' in measure
     assert "range.getBoundingClientRect().right" in measure
-    assert 'sceneHandle.post({ type: "clear", x: right });' in measure
+    assert "title: box(title), main: box(main)" in measure
+    assert 'sceneHandle.post({ type: "clear", x: right,' in measure
     resize = _between(js, "const onResize = () => {", "window.addEventListener")
     assert "postTitleClear();" in resize
     assert "document.fonts.ready.then(postTitleClear);" in js
 
 
 def test_the_summary_back_arrow_returns_to_the_entry_cover() -> None:
-    """Summary 머리 줄의 ← 단추는 Detail 바로 왼쪽에 서고 입장 화면(커버)으로 돌아간다(2026-10-19
+    """Summary 머리 줄의 ← 단추는 Home 바로 왼쪽에 서고 입장 화면(커버)으로 돌아간다(2026-10-19
     사용자 요청 — 커버로 돌아갈 길이 없었다). 입장 화면에서는 보이지 않아 Tab 차례도 없다. 돌아가면
     장면은 차트를 걷고 웨이퍼 색·그늘을 입장 모습으로 되돌리며(`summary-off`), 되살린 장면이 걷은
     요약을 다시 조립하지 않게 그 메시지가 `summary-on` 의 다시 보낼 자리를 대신한다. 타이틀이 다시
-    이름을 맡아 다음 Detail · Summary 가 넘겨주기 모션을 다시 한다."""
+    이름을 맡아 다음 Home · Summary 가 넘겨주기 모션을 다시 한다."""
     html = (ASSETS / "intro.html").read_text(encoding="utf-8")
     dock = html[html.index('data-slot="dock"') : html.index('data-slot="toggles"')]
     assert '<button type="button" class="back">' in dock
@@ -1260,160 +1295,141 @@ def test_the_summary_back_arrow_returns_to_the_entry_cover() -> None:
     assert 'm.type === "summary-off" ? "summary-on" : m.type' in js
 
 
-def test_the_introduce_deck_is_sent_only_on_the_run_that_asked_for_it(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """티저 본문(약 1MB)은 입장 화면이 `teaser` trigger 로 달라고 한 회차에만 싣는다(2026-10-19
-    사용자 결정 — Introduce 는 내장). 그 밖의 회차는 티저가 있는지만 싣고, 티저를 못 읽으면 없는
-    것으로 보낸다 — Introduce 가 서지 않을 뿐 앱은 그대로다."""
-    from capa_simulation.components import intro_summary
-
-    deck = tmp_path / "index.html"
-    deck.write_text("<title>DEMO deck</title>", encoding="utf-8")
+def _demo_videos(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, names: Any = None) -> None:
+    """시험 자리에 소개 영상 파일을 둔다 — `names` 가 없으면 목록 전부."""
+    for name in intro_overlay.INTRO_VIDEO_NAMES if names is None else names:
+        (tmp_path / f"{name}.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42")
     monkeypatch.setattr(st, "session_state", {})
-    monkeypatch.setattr(intro_summary, "INTRODUCE_TEASER_PATH", deck)
-
-    assert intro_summary.teaser_payload() == {"available": True}
-    intro_summary._teaser_requested()
-    assert intro_summary.teaser_payload() == {"available": True, "html": "<title>DEMO deck</title>"}
-    assert intro_summary.teaser_payload() == {"available": True}
-
-    monkeypatch.setattr(intro_summary, "INTRODUCE_TEASER_PATH", tmp_path / "missing.html")
-    intro_summary._teaser_requested()
-    assert intro_summary.teaser_payload() == {"available": False}
+    monkeypatch.setattr(intro_overlay, "intro_video_path", lambda name: tmp_path / f"{name}.mp4")
 
 
-def _demo_teaser(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    from capa_simulation.components import intro_summary
-
-    deck = tmp_path / "capa-teaser.html"
-    deck.write_text("<title>DEMO deck</title>", encoding="utf-8")
-    monkeypatch.setattr(st, "session_state", {})
-    monkeypatch.setattr(intro_summary, "INTRODUCE_TEASER_PATH", deck)
-
-
-def test_the_operational_server_offers_the_teaser_only_to_the_developer(
+def test_the_cover_carries_the_backdrop_videos_from_its_first_payload(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """운영 서버(통합인증 켜짐)에서 Introduce 티저(합성 수치가 든 혁신대회 사본)는 화면 등급
-    개발자에게만 있다 — 그 밖의 등급은 달라고 해도 `available` 거짓 · 본문 없음이라 커버 단추가
-    Detail · Summary 둘이다(2026-11-24 사용자 답 — 정식판 마감 2-A 의 티저 몫). 판정은 구현 중 화면
-    숨김과 같은 동작 `screen.unfinished` 이고, 숨긴 회차에 단 표지도 그 회차에 걷혀 뒤 회차(개발자로
-    보더라도)에 본문을 싣지 않는다."""
-    from grade_support import as_grade
-
-    from capa_simulation.components import intro_summary, sso_identity
-
-    _demo_teaser(tmp_path, monkeypatch)
-    for grade in (grades.VIEWER, grades.EDITOR, grades.MANAGER):
-        as_grade(monkeypatch, grade)
-        assert sso_identity.unfinished_hidden()
-        assert intro_summary.teaser_payload() == {"available": False}, grade
-        intro_summary._teaser_requested()
-        assert intro_summary.teaser_payload() == {"available": False}, grade
-        assert intro_summary._TEASER_KEY not in st.session_state
-
-    as_grade(monkeypatch, grades.DEVELOPER)
-    assert not sso_identity.unfinished_hidden()
-    assert intro_summary.teaser_payload() == {"available": True}
-    intro_summary._teaser_requested()
-    assert intro_summary.teaser_payload() == {"available": True, "html": "<title>DEMO deck</title>"}
-
-
-def test_the_teaser_follows_the_preview_and_hides_from_everyone_with_sso_off(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """「이 등급으로 보기」 동안은 보는 등급을 따라 개발자에게도 티저가 없고, 운영인데 통합인증이
-    꺼진 서버는 관리자 몫까지라 아무에게도 없다 — 구현 중 화면 숨김과 같다."""
-    from grade_support import operational_sso_off, preview
-
+    """바탕 영상 목록은 입장 화면이 처음 뜰 때의 값(`videos`)에 실린다(2026-12-03 사용자 요청 —
+    카드가 아니라 커버 바탕에) — 로딩 내내 바탕에 서야 해서 요약 칸을 기다리지 않는다. 한 편은
+    정적 서빙 주소(영상 · 첫 장면 그림)와 바탕에서 다음 편으로 넘어가는 초(`until` — 엔드 카드
+    앞)이고, 차례는 `INTRO_VIDEOS` 그대로, 파일이 없는 이름은 빠진다. 하나도 없으면 빈 목록이다 —
+    바탕은 웨이퍼 맵이고 단추 줄과 Introduce 가 서지 않을 뿐 앱은 그대로다. 받기 trigger · rerun 은
+    없다."""
     from capa_simulation.components import intro_summary
 
-    _demo_teaser(tmp_path, monkeypatch)
-    preview(monkeypatch, grades.MANAGER)
-    intro_summary._teaser_requested()
-    assert intro_summary.teaser_payload() == {"available": False}
-
-    operational_sso_off(monkeypatch)
-    intro_summary._teaser_requested()
-    assert intro_summary.teaser_payload() == {"available": False}
-
-
-def test_off_the_operational_server_the_teaser_stays(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """운영 아님(개발 `app.py` · 사내 WebIDE · 사내 PC · 시험)은 지금처럼 누구에게나 티저가 있고
-    달라고 한 회차에 본문을 싣는다 — 입장 화면 단추는 셋 그대로다. 요약 칸도 그 값을 싣는다."""
-    from grade_support import unrestricted
-
-    from capa_simulation.components import intro_summary
-
-    _demo_teaser(tmp_path, monkeypatch)
-    unrestricted(monkeypatch)
-    assert intro_summary.teaser_payload() == {"available": True}
-    intro_summary._teaser_requested()
-    assert intro_summary.teaser_payload() == {"available": True, "html": "<title>DEMO deck</title>"}
-
-    calls: list[dict[str, Any]] = []
-    monkeypatch.setattr(st, "html", lambda body: None)
-    monkeypatch.setattr(intro_summary, "_SUMMARY", lambda **kwargs: calls.append(kwargs))
-    monkeypatch.setattr(
-        intro_summary, "official_summary_data", lambda path: {"available": False, "reason": "x"}
-    )
-    intro_summary.render_intro_summary("db")
-    assert calls[0]["data"]["teaser"] == {"available": True}
-
-
-def test_the_summary_slot_carries_no_teaser_for_the_operational_editor(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """매 회차 요약 칸(`render_intro_summary`)이 운영 서버 실무자에게는 티저가 없다는 값을 싣는다 —
-    입장 화면 JS 는 그 값(`teaser.available`)만 보고 Introduce 를 세우지 않는다."""
-    from grade_support import as_grade
-
-    from capa_simulation.components import intro_summary
-
-    _demo_teaser(tmp_path, monkeypatch)
-    as_grade(monkeypatch, grades.EDITOR)
-    calls: list[dict[str, Any]] = []
-    monkeypatch.setattr(st, "html", lambda body: None)
-    monkeypatch.setattr(intro_summary, "_SUMMARY", lambda **kwargs: calls.append(kwargs))
-    monkeypatch.setattr(
-        intro_summary, "official_summary_data", lambda path: {"available": False, "reason": "x"}
-    )
-    intro_summary._teaser_requested()
-    intro_summary.render_intro_summary("db")
-    assert calls[0]["data"]["teaser"] == {"available": False}
+    names = intro_overlay.INTRO_VIDEO_NAMES
+    assert names == _VIDEO_NAMES and len(set(names)) == len(names)
+    _demo_videos(tmp_path, monkeypatch)
+    assert intro_overlay.intro_videos() == _VIDEO_LIST
+    assert intro_overlay._data()["videos"] == _VIDEO_LIST
+    (tmp_path / f"{names[0]}.mp4").unlink()
+    assert intro_overlay.intro_videos() == _VIDEO_LIST[1:]
+    for name in names[1:]:
+        (tmp_path / f"{name}.mp4").unlink()
+    assert intro_overlay._data()["videos"] == []
+    assert not hasattr(intro_summary, "teaser_payload")
+    assert "teaser" not in intro_summary._JS and "__capaTeaser" not in intro_summary._JS
     js = (ASSETS / "intro.js").read_text(encoding="utf-8")
-    assert "const showIntroduce = can && teaser.available;" in js
+    assert "setTeaser" not in js and "__capaTeaser" not in js
+    assert "let films = (Array.isArray(data.videos) ? data.videos : [])" in js
 
 
-def test_the_summary_payload_hands_the_deck_aside_from_the_worker_summary() -> None:
-    """받은 값 JS 는 `teaser` 를 떼어 따로 넘긴다 — 요약은 워커 장면으로 가므로 티저 본문을 싣지
-    않는다. 티저는 한 번 받으면 창에 남겨 두고, 요약이 그대로이면 다시 넘기지 않는다(티저가 닿은
-    회차에 요약 준비를 다시 하지 않게)."""
-    from capa_simulation.components import intro_summary
+def test_every_grade_gets_the_intro_videos_on_the_operational_server(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """운영 서버(통합인증 켜짐)에서도 등급과 상관없이 누구에게나 바탕 영상이 있다(2026-12-02 사용자
+    결정 — 2026-11-24 「운영 서버의 Introduce 는 개발자에게만」 을 거뒀다). 「이 등급으로 보기」 ·
+    운영 + 통합인증 꺼짐 · 운영 아님도 같다 — 구현 중 화면 숨김(`screen.unfinished`)과 묶이지
+    않는다."""
+    from grade_support import as_grade, operational_sso_off, preview, unrestricted
 
-    js = intro_summary._JS
-    assert "delete summary.teaser;" in js
-    assert 'component.setTriggerValue("teaser", Date.now())' in js
-    assert "html: teaser.html || held.html || null" in js
-    assert "if (json === window.__capaSummaryJson) return;" in js
-    assert js.index("api.setTeaser(window.__capaTeaser)") < js.index("api.setSummary(summary)")
+    from capa_simulation.components import sso_identity
+
+    _demo_videos(tmp_path, monkeypatch)
+    for grade in (grades.VIEWER, grades.EDITOR, grades.MANAGER, grades.DEVELOPER):
+        as_grade(monkeypatch, grade)
+        assert intro_overlay._data()["videos"] == _VIDEO_LIST, grade
+    as_grade(monkeypatch, grades.EDITOR)
+    assert sso_identity.unfinished_hidden()
+    assert intro_overlay._data()["videos"] == _VIDEO_LIST
+    preview(monkeypatch, grades.MANAGER)
+    assert intro_overlay._data()["videos"] == _VIDEO_LIST
+    operational_sso_off(monkeypatch)
+    assert intro_overlay._data()["videos"] == _VIDEO_LIST
+    unrestricted(monkeypatch)
+    assert intro_overlay._data()["videos"] == _VIDEO_LIST
+    assert "grade_hooks" not in intro_overlay.__dict__
 
 
-def test_introduce_opens_the_teaser_inside_the_overlay_and_closes_back_to_the_cover() -> None:
-    """커버의 셋째 단추 Introduce 는 40초 티저를 오버레이 안 전체 화면 틀에 띄운다(2026-10-19
-    사용자 결정 — 권장대로: 원형 펼침, 준비가 끝나면 Summary 와 함께 선다, 티저 머리 ← + Detail,
-    Admin 탭 없음). 처음 누를 때만 티저를 받아 blob 주소로 띄우고, 티저가 덮은 동안 장면은 쉰다. ← ·
-    Esc(티저 안에서 누른 것도)는 원이 그 단추로 접히며 커버로, 티저 머리 Detail 은 그 단추에서 곧장
-    앱으로 간다. 셋 모두 티저 재생을 멈춘다 — 티저는 재생 때 남은 소리를 미리 잡아 두므로 층만
-    숨기면 40초 끝까지 커버와 앱 위에서 소리가 났다."""
+_PICK_RUNNER = """
+const LAST_CLIP_KEY = "capa-intro-last-clip";
+const asked = new Set();
+const store = { value: null };
+const window = {
+  localStorage: {
+    getItem: (key) => { asked.add(key); return store.value; },
+    setItem: (key, value) => { store.value = value; },
+  },
+};
+PICK
+const list = [{ video: "a" }, { video: "b" }, { video: "c" }];
+store.value = "b";
+const seen = new Set();
+for (let i = 0; i < 300; i += 1) seen.add(pickClip(list).video);
+store.value = "a";
+const single = pickClip([{ video: "a" }]).video;
+store.value = "zz";
+const fresh = new Set();
+for (let i = 0; i < 300; i += 1) fresh.add(pickClip(list).video);
+store.value = "a";
+const next = new Set();
+for (let i = 0; i < 300; i += 1) next.add(pickClip(list, "c").video);
+window.localStorage = { getItem: () => { throw new Error("blocked"); } };
+const blocked = pickClip(list) !== null;
+console.log(JSON.stringify({
+  seen: [...seen].sort(), single, fresh: [...fresh].sort(), next: [...next].sort(), blocked,
+  empty: pickClip([]), asked: [...asked],
+}));
+"""
+
+
+def test_the_cover_picks_a_random_video_but_not_the_one_seen_last() -> None:
+    """처음 거는 편은 목록에서 무작위이되, 둘 이상이면 이 브라우저가 바로 전에 띄운 편
+    (`localStorage` `capa-intro-last-clip`)은 뺀다(2026-12-02 사용자 결정 — 권장안 「직전 제외
+    무작위」). 바탕이 다음 편으로 넘어갈 때는 지금 편(`current`)을 뺀다. 한 편뿐이면 그것을,
+    저장소를 못 쓰면 그냥 무작위로 고른다. 바탕에 거는 순간 그 편을 「봤다」 로 적는다."""
+    js = (ASSETS / "intro.js").read_text(encoding="utf-8")
+    assert 'const LAST_CLIP_KEY = "capa-intro-last-clip";' in js
+    pick = _between(js, "function pickClip(list, current) {", "// 바탕에 건 편을")
+    out = run_js_json(_PICK_RUNNER.replace("PICK", pick), what="소개 영상 고르기 시험")
+    assert out["seen"] == ["a", "c"]
+    assert out["single"] == "a"
+    assert out["fresh"] == ["a", "b", "c"]
+    assert out["next"] == ["a", "b"]
+    assert out["blocked"] is True
+    assert out["empty"] is None
+    assert out["asked"] == ["capa-intro-last-clip"]
+    load = _between(js, "function loadFilm(next) {", "function playFilm() {")
+    assert load.index("backdrop.src = cover ? film.cover : film.video;") < load.index(
+        "rememberClip();"
+    )
+    remember = _between(js, "function rememberClip() {", "function clipReady() {")
+    assert "window.localStorage.setItem(LAST_CLIP_KEY, film.video);" in remember
+    assert "pickClip(" not in remember and "setItem" not in pick
+
+
+def test_introduce_opens_the_video_inside_the_overlay_and_closes_back_to_the_cover() -> None:
+    """단추 줄의 크게 보기와 셋째 단추 Introduce 는 바탕에 건 편을 오버레이 안 전체 화면 틀에 소리와
+    함께 띄운다(2026-12-01 — 틀 · 원형 펼침 · 머리 ← + Home 은 2026-10-19 결정 그대로). 바탕이
+    돌던 자리에서 이어 보고 엔드 카드까지 끝까지 본다. 틀이 덮은 동안 장면은 쉰다. ← · Esc 는 원이
+    그 단추로 접히며 커버로, 틀 머리 Home 은 그 단추에서 곧장 앱으로 간다. 셋 모두 틀의 재생을
+    멈추고 본 자리를 바탕에 넘긴다 — 엔드 카드를 지났으면 바탕은 다음 편으로 넘어간다."""
     html = (ASSETS / "intro.html").read_text(encoding="utf-8")
     actions = html[html.index('<div class="actions">') : html.index('<p class="hint"')]
     assert actions.index("btn summary") < actions.index("btn introduce")
     assert '<div class="teaser" hidden>' in html
-    assert '<iframe class="deck" allow="fullscreen"></iframe>' in html
+    assert (
+        '<video class="deck" controls playsinline preload="none" disablepictureinpicture></video>'
+        in html
+    )
+    assert "<iframe" not in html
     head = html[html.index('<div class="teaser-head">') :]
     assert head.index("teaser-back") < head.index("teaser-detail")
     css = (ASSETS / "intro.css").read_text(encoding="utf-8")
@@ -1422,64 +1438,484 @@ def test_introduce_opens_the_teaser_inside_the_overlay_and_closes_back_to_the_co
 
     js = (ASSETS / "intro.js").read_text(encoding="utf-8")
     shown = _between(js, "// Introduce 도 들어갈 수 있을 때 선다", "let reasonText")
-    assert "const showIntroduce = can && teaser.available;" in shown
-    opener = _between(js, "async function openTeaser() {", "// 티저 → 커버.")
-    assert 'if (busy || mode !== "intro" || !teaser.available) return;' in opener
-    assert "window.__capaTeaserRequest()" in opener
-    assert 'new Blob([teaser.html], { type: "text/html" })' in opener
+    assert "const showIntroduce = can && clipReady();" in shown
+    assert "teaserDetail.disabled = !can;" in js
+    opener = _between(
+        js, "async function openTeaser(origin = introduceButton) {", "// 전체 화면 틀 → 커버."
+    )
+    assert 'if (busy || mode !== "intro" || !clipReady()) return;' in opener
+    assert "const from = backdrop.ended ? 0 : backdrop.currentTime || 0;" in opener
+    assert opener.index("pauseFilm();") < opener.index("deckVideo.play()")
+    assert "deckVideo.src = film.video;" in opener
+    assert "deckVideo.muted = false;" in opener
     assert 'mode = "teaser";' in opener
     assert "clipPath: `circle(0px at ${x}px ${y}px)`" in opener
     assert 'sceneHandle.post({ type: "pause" })' in opener
-    pauser = _between(js, "function pauseTeaser() {", "async function openTeaser() {")
-    assert "deckFrame.contentWindow.TEASER" in pauser
-    assert "deck.pause();" in pauser
+    pauser = _between(js, "function pauseTeaser() {", "async function openTeaser(")
+    assert "deckVideo.pause();" in pauser
+    assert "if (past) nextFilm();" in pauser
+    assert "backdrop.currentTime = deckVideo.currentTime;" in pauser
     closer = _between(js, "async function closeTeaser(instant = false) {", "/* ----")
     assert closer.index("pauseTeaser();") < closer.index("teaserLayer.hidden = true;")
     assert 'sceneHandle.post({ type: "resume", ...size() });' in closer
-    assert 'mode = "intro";' in closer
-    assert "introduceButton.focus({ preventScroll: true });" in closer
-    keys = _between(js, "function watchDeckKeys() {", "async function openTeaser() {")
-    assert 'event.key === "Escape" && mode === "teaser"' in keys
+    assert closer.index('mode = "intro";') < closer.index("if (!instant) resumeFilm();")
+    assert "opener.focus({ preventScroll: true });" in closer
     assert 'else if (mode === "teaser" && event.key === "Escape") closeTeaser();' in js
     assert "toDetail(teaserDetail)" in js
+    assert 'introduceButton.addEventListener("click", () => openTeaser(introduceButton));' in js
+    assert 'filmExpand.addEventListener("click", () => openTeaser(filmExpand));' in js
     leaving = _between(js, "async function toDetail(origin = detail) {", "function hide() {")
-    assert 'if (mode === "teaser") pauseTeaser();' in leaving
+    assert leaving.index("pauseFilm();") < leaving.index('if (mode === "teaser") pauseTeaser();')
     assert "const radius = holeAt(origin);" in js
     hide = _between(js, "function hide() {", "mark.cancel();")
-    assert "teaserLayer.hidden = true;" in hide
-    assert '"button, [href], input, select, textarea, iframe, [tabindex]"' in js
+    assert hide.index("pauseFilm();") < hide.index("teaserLayer.hidden = true;")
+    assert "deckVideo.pause();" in hide
+    assert '"button, [href], input, select, textarea, video[controls], [tabindex]"' in js
 
 
-def test_introduce_plays_the_bundled_teaser_not_the_pages_deck() -> None:
-    """Introduce 는 40초 티저를 띄운다 — `site/contest-deck/`(발표 덱)은 GitHub Pages 용이라
-    앱이 쓰지 않는다(2026-10-19 사용자 지적 — 처음에 덱을 띄워 의도와 달랐다). 티저는 쇼케이스
-    `contest/dist/capa-teaser.html` 의 복사본 한 파일이고 외부 요청 없이 사내 오프라인에서 서야
-    한다. 티저는 intro.js 가 걷을 때 부르는 `window.TEASER.pause` 를 내놓아야 한다 — 다시 복사할
-    때 빠지거나 이름이 바뀌면 intro.js 가 말없이 넘어가 닫은 뒤에도 40초 끝까지 소리가 난다."""
-    from capa_simulation.components import intro_summary
+def test_the_cover_backdrop_plays_the_films_behind_the_entry_and_moves_on() -> None:
+    """바탕 영상(2026-12-03 사용자 요청 — 오른쪽 카드가 아니라 커버 바탕에, 커버 인터페이스도 거기에
+    맞춰서).
 
-    teaser = intro_overlay.INTRODUCE_TEASER_PATH
-    assert teaser == ASSETS / "capa-teaser.html"
-    text = teaser.read_text(encoding="utf-8")
-    assert "\r" not in text
-    assert not re.findall(r'(?:src|href)="https?://', text)
-    pages_deck = ASSETS.parents[3] / "site" / "contest-deck" / "index.html"
-    assert text != pages_deck.read_text(encoding="utf-8")
+    - 영상은 커버 바탕 전체(`.intro-bg` 위 · 장면 캔버스 밑)이고 시작(begin) 때 드러난다 — 장면의
+      원형 펼침이 웨이퍼 맵 대신 영상을 열고 글자 자리에 그늘을 얹는다. 넓은 화면의 배치 · 모양 ·
+      그늘은 편마다다(꼴 — `test_each_film_brings_its_own_cover_look`).
+    - 소리 없이 돈다(브라우저는 누르기 전에는 소리 없는 자동재생만 허락한다). 준비가 끝나도
+      멈추지 않고, 한 편이 엔드 카드 앞(`until`)이나 끝에 닿으면 바로 전 편을 뺀 다른 편으로
+      넘어간다. 켜 둔 소리는 다음 편에도 잇는다.
+    - 단추 줄(몇째 편 점 · 소리 · 다음 영상 · 크게 보기)은 인트로 장면이 끝난 커버에서 떠오르고
+      Summary 에서는 걷힌다.
+    - 커버를 떠나면(Summary · Home · 감춤 · 전체 화면 틀) 멈추고 소리를 끈다. Summary 에서는 멈춘
+      바탕이 무채색으로 가라앉고, 커버로 돌아오면 소리 없이 이어 돈다.
+    - 동작 줄이기면 돌리지 않는다(첫 장면 그림). 받지 못한 편은 목록에서 빼고 다른 편을 걸고,
+      하나도 못 받으면 바탕을 웨이퍼 맵으로 되돌리고 단추 줄과 Introduce 를 걷는다.
+    """
+    html = (ASSETS / "intro.html").read_text(encoding="utf-8")
     assert (
-        "index.html"
-        not in intro_summary.__dict__.get("__doc__", "").split("Introduce", 1)[-1][:400]
+        '<video class="backdrop" muted playsinline preload="auto" disablepictureinpicture '
+        'aria-hidden="true" tabindex="-1"></video>' in html
     )
+    assert html.index('<div class="intro-bg">') < html.index('<video class="backdrop"')
+    assert html.index('<video class="backdrop"') < html.index('<canvas class="scene"')
+    start = html.index('<div class="film" role="group" hidden>')
+    bar = html[start : html.index('<div class="teaser"')]
+    assert bar.index("film-dots") < bar.index("film-sound") < bar.index("film-next")
+    assert bar.index("film-next") < bar.index("film-expand")
+    assert "clip" not in html
+
+    css = (ASSETS / "intro.css").read_text(encoding="utf-8")
+    assert re.search(r"\.backdrop \{[^}]*z-index: 1;[^}]*object-fit: cover;[^}]*opacity: 0;", css)
+    assert re.search(r"\.stage\.film-on \.backdrop \{\s*opacity: 1;", css)
+    assert re.search(r"\.stage\.summary \.backdrop \{\s*filter: grayscale\(1\);", css)
+    assert "data-frame" not in css
+    assert re.search(r"\.film\[hidden\],\s*\.stage\.summary \.film \{\s*display: none;", css)
+    assert ".clip" not in css
 
     js = (ASSETS / "intro.js").read_text(encoding="utf-8")
-    pauser = _between(js, "function pauseTeaser() {", "async function openTeaser() {")
-    called = re.search(r'typeof deck\.(\w+) === "function"\) deck\.\1\(\);', pauser)
-    assert called is not None, "intro.js pauseTeaser 가 티저의 멈춤 함수를 부르지 않습니다."
-    head = re.search(r"^( +)window\.TEASER = \{\n", text, flags=re.MULTILINE)
-    assert head is not None, "티저에 window.TEASER 대입이 없습니다."
-    api = text[head.end() : text.index(f"\n{head.group(1)}}};", head.end())]
-    assert re.search(rf"^\s*{called.group(1)}\b\s*[,:(]", api, flags=re.MULTILINE), (
-        f"티저 window.TEASER 에 intro.js 가 부르는 {called.group(1)} 멤버가 없습니다."
+    # 바탕은 장면이 원형 펼침을 처음 그린 프레임(`revealed`)에서 드러난다 — 워커가 막 뜨는 동안 맨
+    # 영상이 그늘 없이 비치지 않게.
+    begin = _between(js, "function begin() {", "/* ----")
+    assert "film-on" not in begin and "revealFilm" not in begin
+    reveal = _between(js, "function revealFilm() {", "// 단추 줄은")
+    assert reveal.index('stage.classList.add("film-on");') < reveal.index("playFilm();")
+    assert 'if (mode === "intro") playFilm();' in reveal
+    assert "if (!clipReady() || reduce) return;" in _between(
+        js, "function playFilm() {", "// 커버를 떠날 때"
     )
+    assert 'm.type === "revealed"' in js and "revealFilm();" in js
+    assert re.search(r"if \(rp > 0 && film && !revealSent\) \{\s*revealSent = true;", js)
+    finished = _between(js, "function introFinished() {", "/* ----")
+    assert finished.index("introDone = true;") < finished.index("showFilmBar();")
+    nxt = _between(js, "function nextFilm() {", "// 점(지금 몇째 편)")
+    assert "const next = pickClip(films, film.video);" in nxt
+    assert "loadFilm(next);" in nxt
+    assert "backdrop.muted = !audible;" in nxt
+    assert "film.until && backdrop.currentTime >= film.until) nextFilm();" in js
+    pause = _between(js, "function pauseFilm() {", "// 커버로 돌아왔을 때")
+    assert "backdrop.pause();" in pause and "backdrop.muted = true;" in pause
+    to_summary = _between(js, "async function summaryFromEntry() {", "await handOffTitle();")
+    assert "pauseFilm();" in to_summary
+    back = _between(js, "function entryFromSummary() {", "async function openFromApp(")
+    assert "resumeFilm();" in back and "showFilmBar();" in back
+    failed = _between(
+        js, 'backdrop.addEventListener("error", () => {', "if (films.length) loadFilm("
+    )
+    assert "films = films.filter((item) => item.video !== broken);" in failed
+    assert 'sceneHandle.post({ type: "film", on: false, look: "", tone: "" });' in failed
+    assert "delete stage.dataset.look;" in failed
+    assert 'stage.classList.remove("film-on");' in failed
+    # 장면은 영상이 있으면 원형 펼침 안쪽에 웨이퍼 맵 대신 그늘만 그린다.
+    assert "film: films.length > 0," in js
+    assert "dataset.frame" not in js
+    back_fn = _between(js, "function drawBack(clock) {", "function drawFilmVeil() {")
+    assert back_fn.index("if (!film) {") < back_fn.index("g.clearRect(0, 0, W, H);")
+    assert "drawMap(clock);" in back_fn
+    # 단추 줄 이름은 파이썬 한 곳(`text.film`)에서 온다.
+    film_text = intro_overlay._data()["text"]["film"]
+    assert set(film_text) == {"label", "sound_on", "sound_off", "next", "next_title", "expand"}
+    assert film_text["sound_on"] == "소리 켜기" and film_text["next"] == "다음 영상"
+    assert "clip" not in intro_overlay._data()["text"]
+
+
+def test_each_film_brings_its_own_cover_look() -> None:
+    """편마다 커버 꼴(2026-12-04 사용자 요청 「각 페이지별로 영상에 맞는 인터페이스 디자인이
+    개별적으로 필요해보임. 버튼 구성과 타이틀만 유지한상태에서 위치, 형태 등등 자유롭게 변형해도
+    좋으니 배경 영상과 어울리게」).
+
+    - 꼴은 `INTRO_VIDEOS` 셋째 칸이다 — 저녁 바다 `dusk`(위아래 띠의 극장 자막) · 밤 능선
+      `night`(지평선 아래 땅에 선 줄) · 펠트 `felt` 와 픽셀 `pixel`(커버 판이 비워 둔 자리 —
+      `test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area`). JS 는 아는 꼴만
+      받고 모르는 값은 꼴 없이(기본 배치) 선다.
+    - 꼴 규칙은 넓은 화면(761px 이상)에서 영상이 선 동안(`film-on`)만 걸린다 — 좁은 화면 · 영상 없음
+      · 받지 못한 편은 기본 배치다. HTML 은 하나라 단추 셋 · 타이틀 · 단계 막대 · 상태 줄은 꼴마다
+      같다.
+    - 판(`.plate` — 밤 능선의 눈금 선)은 `.main` 의 첫 아이라 글자와 함께 떠오르고 Summary 로 갈 때
+      옅어진다.
+    - 장면은 꼴을 받아(`film` 메시지의 `look`) 넓은 화면의 그늘을 꼴마다 그린다. 저녁 바다의 위아래
+      띠 높이는 CSS `--bar` 와 같다.
+    - 커버가 보이는 동안 꼴이 바뀌면 커버가 옅어진 뒤 편과 꼴을 함께 바꾸고 다시 선다 — 그동안
+      누름을 받지 않는다. 다른 때(틀 · Summary · 떠나는 중 · 동작 줄이기 · 같은 꼴)는 바로 바꾼다.
+    """
+    looks = [look for _, _, look in intro_overlay.INTRO_VIDEOS]
+    assert looks == ["felt", "dusk", "night", "pixel"]
+    js = (ASSETS / "intro.js").read_text(encoding="utf-8")
+    assert 'const FILM_LOOKS = ["felt", "dusk", "night", "pixel"];' in js
+    assert 'look: FILM_LOOKS.includes(item.look) ? item.look : "",' in js
+
+    html = (ASSETS / "intro.html").read_text(encoding="utf-8")
+    main = html[html.index('<section class="main">') : html.index("</section>")]
+    assert main.splitlines()[1].strip() == '<div class="plate" aria-hidden="true"></div>'
+
+    css = (ASSETS / "intro.css").read_text(encoding="utf-8")
+    assert re.search(r"\.plate \{\s*display: none;", css)
+    wide = css[
+        css.index("/* ---------------------------------------------------------------- 편마다") :
+    ]
+    wide = wide[: wide.index("@keyframes caret")]
+    assert wide.count("@media (min-width: 761px)") == 2
+    selectors = [
+        line.strip()
+        for line in wide.splitlines()
+        if line.strip().startswith(".") and line.rstrip().endswith(("{", ","))
+    ]
+    assert selectors
+    assert all(sel.startswith('.stage.film-on[data-look="') for sel in selectors), selectors
+    for look in looks:
+        assert f'[data-look="{look}"]' in wide
+    # 머리 줄은 입장 화면에서만 펠트를 따른다(Summary 머리 줄은 기본). Summary 로 옮겨 간 Home 은
+    # `.actions` 밖이다.
+    assert '.stage.film-on[data-look="felt"]:not(.summary) .head .logo {' in wide
+    assert '.stage.film-on[data-look="pixel"] .actions .btn .bg {' in wide
+    assert "--bar: clamp(40px, 7vh, 84px);" in wide
+
+    set_look = _between(js, "function setLook(look) {", "// 점(지금 몇째 편)")
+    assert "stage.dataset.look = look;" in set_look
+    assert 'sceneHandle.post({ type: "film", on: clipReady(), look: look || "",' in set_look
+    assert 'tone: film ? film.look : "" });' in set_look
+    assert "setLook(lookFor(film, cover));" in _between(
+        js, "function loadFilm(next) {", "function playFilm()"
+    )
+    nxt = _between(js, "function nextFilm() {", "function setLook(look) {")
+    assert "|| swapping) return;" in nxt
+    assert (
+        'if (reduce || busy || mode !== "intro" || !filmShown || '
+        'lookFor(next, coverFits(next)) === (stage.dataset.look || "")) {' in nxt
+    )
+    out_at = nxt.index("{ duration: LOOK_SWAP.outMs,")
+    assert nxt.index("entry.inert = true;") < out_at < nxt.index("change();", out_at)
+    # 다 옅어진 뒤 — 커버에 남아 있으면 편과 꼴을 바꾸고, 다시 서는 애니메이션을 건다.
+    tail = nxt[out_at:]
+    assert tail.index('if (mode !== "intro") {') < tail.index("change();")
+    assert tail.index("change();") < tail.index("lookSwaps = parts.map")
+    assert 'fill: "backwards"' in nxt and nxt.index("entry.inert = false;") > out_at
+    assert "const LOOK_SWAP = { outMs: 240, inMs: 520 };" in js
+    # 묶으면 초점이 걷힌다 — 커버 안에 있던 초점을 다시 선 뒤 되돌린다.
+    assert nxt.index("const focused = shadow.activeElement;") < nxt.index("entry.inert = true;")
+    assert "focused.focus({ preventScroll: true });" in nxt[nxt.index("entry.inert = false;") :]
+    # 꼴 · 영상 표지가 바뀌면 글자 묶음 상자를 다음 프레임에 다시 잰다(첫 편도 — 그늘이 기본 배치
+    # 자리에 남지 않게).
+    assert "window.requestAnimationFrame(postTitleClear);" in _between(
+        js, "function remeasure() {", "// 점(지금 몇째 편)"
+    )
+    assert "remeasure();" in set_look
+    reveal = _between(js, "function revealFilm() {", "// 단추 줄은")
+    assert reveal.index('stage.classList.add("film-on");') < reveal.index("remeasure();")
+    to_summary = _between(js, "async function summaryFromEntry() {", "function snapToSummary()")
+    assert 'anim($(".plate"), [{ opacity: 1 }, { opacity: 0 }]' in to_summary
+
+    handler = _between(js, '} else if (m.type === "film") {', '} else if (m.type === "clear") {')
+    assert 'if (typeof m.look === "string") filmLook = m.look;' in handler
+    veil = _between(js, "function drawFilmVeil() {", "function narrowVeil() {")
+    assert veil.index("if (W <= 760) narrowVeil();") < veil.index('filmLook === "felt"')
+    for look, fn in (("dusk", "duskVeil"), ("night", "nightVeil")):
+        assert f'filmLook === "{look}") {fn}();' in veil
+    # 펠트 · 픽셀은 커버 판 위에서만 걸리고, 판이 글자 자리를 비워 두고 둘레를 그려 그늘을 얹지
+    # 않는다.
+    assert 'else if (filmLook === "felt" || filmLook === "pixel") {' in veil
+    assert "else sideVeil();" in veil
+    assert "const LOOK_DIM = { felt: 0, dusk: 0.24, night: 0.1, pixel: 0 };" in js
+    assert "return Math.min(84, Math.max(40, H * 0.07));" in js
+    assert '"resize", "film", "clear"].includes(key)' in js
+
+
+_COVER_RUNNER = """
+const WIDE_QUERY = "(min-width: 761px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 12/5)";
+const LOOK_QUERY = "(min-width: 761px)";
+const COVER_LOOKS = ["felt", "pixel"];
+const media = { [WIDE_QUERY]: { matches: true }, [LOOK_QUERY]: { matches: true } };
+const asked = [];
+const window = { matchMedia: (query) => { asked.push(query); return media[query]; } };
+FITS
+const felt = { video: "a.mp4", cover: "a-cover.mp4", look: "felt" };
+const pixel = { video: "p.mp4", cover: null, look: "pixel" };
+const dusk = { video: "b.mp4", cover: null, look: "dusk" };
+const looks = () => [felt, pixel, dusk].map((f) => lookFor(f, coverFits(f)));
+const out = {};
+out.wide = [coverFits(felt), coverFits(pixel), coverFits(dusk), ...looks()];
+media[WIDE_QUERY].matches = false;
+out.tall = [coverFits(felt), ...looks()];
+media[LOOK_QUERY].matches = false;
+out.narrow = looks();
+media[WIDE_QUERY].matches = true;
+media[LOOK_QUERY].matches = true;
+coverBroken.add("a-cover.mp4");
+out.broken = [coverFits(felt), lookFor(felt, coverFits(felt))];
+out.none = [coverFits(null), lookFor(null, false)];
+out.asked = asked;
+console.log(JSON.stringify(out));
+"""
+
+
+def test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """커버 판(2026-12-05 사용자 요청 「인터페이스가 영상 내 구성요소처럼 배치되서 어우러지게끔
+    영상부터 다시 제작」 — 앞의 크림 카드 · 픽셀 창은 영상을 가리고 얹은 듯했다).
+
+    - 펠트 · 픽셀은 같은 편의 커버 판(`INTRO_COVER_CUTS`)이 있어 넓은 화면의 바탕에 그 판을 깐다 —
+      영상이 커버 글자 · 단추 자리를 비워 두고 둘레를 그린다(펠트: 편집기의 빈 미리보기 칸, 픽셀:
+      타이틀 화면 왼쪽). 전체 화면 틀(Introduce · 크게 보기)은 원래 판이다. 두 판은 시각이 같아 틀과
+      바탕이 자리를 주고받는다.
+    - 커버 판 파일이 없으면 그 편의 값에 `cover` 를 싣지 않는다.
+    - 커버 판은 넓고 5:4 보다 덜 세로로 긴 창(`WIDE_QUERY`)에서만 — 좁은 창 · 세로로 긴 창 · 이
+      문서에서 받지 못한 판은 원래 판에 기본 배치(꼴 없음)다. 창이 그 경계를 넘나들면 돌던 자리 ·
+      소리 · 재생을 이어 판을 갈아 끼운다. 커버 판을 받지 못하면 편을 빼지 않고 원래 판으로 갈아
+      끼운다.
+    - 글자 묶음과 단추 줄은 영상 좌표로 박는다 — 덮어 맞춘 영상의 그린 폭(`--fw`) · 한 영상
+      픽셀(`--u`) · 왼쪽 위(`--fx` · `--fy`)를 CSS 가 셈하고, 가로로 잘릴 때 남기는 쪽(`--ax`)이
+      영상의 `object-position` 과 같다(펠트는 오른쪽 — 미리보기 칸이 오른쪽, 픽셀은 왼쪽 — 빈자리가
+      왼쪽).
+    """
+    assert intro_overlay.INTRO_COVER_CUTS == {
+        "capa-launch": "capa-launch-cover",
+        "capa-pixel": "capa-pixel-cover",
+    }
+    assert set(intro_overlay.INTRO_COVER_CUTS) <= set(intro_overlay.INTRO_VIDEO_NAMES)
+    _demo_videos(tmp_path, monkeypatch, names=(*_VIDEO_NAMES, "capa-launch-cover"))
+    entries = {e["video"].rsplit("/", 1)[1]: e for e in intro_overlay.intro_videos()}
+    assert entries["capa-launch.mp4"]["cover"] == "app/static/intro/capa-launch-cover.mp4"
+    assert entries["capa-launch.mp4"]["cover_poster"] == (
+        "app/static/intro/capa-launch-cover-poster.jpg"
+    )
+    assert "cover" not in entries["capa-pixel.mp4"]
+    assert "cover" not in entries["capa-fable-dusk.mp4"]
+
+    js = (ASSETS / "intro.js").read_text(encoding="utf-8")
+    assert (
+        'const WIDE_QUERY = "(min-width: 761px) and (min-aspect-ratio: 5/4) and '
+        '(max-aspect-ratio: 12/5)";' in js
+    )
+    assert 'const LOOK_QUERY = "(min-width: 761px)";' in js
+    assert 'const COVER_LOOKS = ["felt", "pixel"];' in js
+    assert "cover: item.cover ? String(item.cover) : null," in js
+    assert "coverPoster: item.cover_poster ? String(item.cover_poster) : null," in js
+    fits = _between(js, "const wide = typeof window.matchMedia", "// 지금 편을 다른 판")
+    out = run_js_json(_COVER_RUNNER.replace("FITS", fits), what="커버 판 고르기 시험")
+    # 넓은 창: 펠트는 커버 판 위에 꼴, 커버 판 파일이 없는 픽셀은 꼴 없음(원래 판에 기본 배치),
+    # 지평선은 꼴.
+    assert out["wide"] == [True, False, False, "felt", "", "dusk"]
+    # 세로로 긴 · 아주 납작한 창: 커버 판 없이 원래 판 — 펠트 · 픽셀은 꼴 없음, 지평선은 꼴.
+    assert out["tall"] == [False, "", "", "dusk"]
+    # 좁은 창: 꼴과 상관없이 한 배치.
+    assert out["narrow"] == ["", "", ""]
+    assert out["broken"] == [False, ""]
+    assert out["none"] == [False, ""]
+    assert sorted(set(out["asked"])) == sorted(
+        {
+            "(min-width: 761px)",
+            "(min-width: 761px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 12/5)",
+        }
+    )
+    load = _between(js, "function loadFilm(next) {", "function playFilm()")
+    assert "const cover = coverFits(film);" in load
+    assert "setLook(lookFor(film, cover));" in load
+    assert "backdrop.src = cover ? film.cover : film.video;" in load
+    swap = _between(js, "function swapCut() {", "function playFilm()")
+    assert 'if (!clipReady() || mode !== "intro") return;' in swap
+    assert "const at = cutRestore ? cutRestore.at : backdrop.currentTime || 0;" in swap
+    assert "backdrop.src = want;" in swap and "backdrop.muted = muted;" in swap
+    # 받기 전에 다시 바뀌거나 편이 바뀌면 옛 자리 잇기를 걷는다 — 판이 다르면 잇지 않고, 커버를
+    # 떠났으면 돌리지 않는다.
+    assert "dropCutRestore();" in swap
+    assert 'if (!pending || backdrop.getAttribute("src") !== pending.want) return;' in swap
+    assert 'if (pending.playing && mode === "intro" && !busy) playFilm();' in swap
+    assert "dropCutRestore();" in load
+    assert 'query.addEventListener("change", onWide);' in js
+    assert "if (offWide) offWide();" in _between(js, "api.stop = () => {", "const anim = ")
+    resume = _between(js, "function resumeFilm() {", "// 시작(begin)에는")
+    assert resume.index("swapCut();") < resume.index("playFilm();")
+    failed = _between(js, 'backdrop.addEventListener("error", () => {', "const broken = film")
+    assert 'backdrop.getAttribute("src") === film.cover' in failed
+    assert "coverBroken.add(film.cover);" in failed and "swapCut();" in failed
+    pause = _between(js, "function pauseTeaser() {", "// 커버 → 전체 화면 틀.")
+    assert 'if (film && deckVideo.getAttribute("src") === film.video) {' in pause
+    opener = _between(js, "async function openTeaser(", "async function closeTeaser(")
+    assert "deckVideo.src = film.video;" in opener
+
+    css = (ASSETS / "intro.css").read_text(encoding="utf-8")
+    wide_css = css[
+        css.index("/* ---------------------------------------------------------------- 편마다") :
+    ]
+    assert re.search(
+        r'\.stage\.film-on\[data-look="felt"\],\s*\.stage\.film-on\[data-look="pixel"\] \{\s*'
+        r"--fw: max\(100vw, calc\(100vh \* 16 / 9\)\);\s*--u: calc\(var\(--fw\) / 1920\);\s*"
+        r"--fx: calc\(\(100vw - var\(--fw\)\) \* var\(--ax\)\);\s*"
+        r"--fy: calc\(\(100vh - var\(--fw\) \* 9 / 16\) / 2\);",
+        wide_css,
+    )
+    assert "object-position: calc(var(--ax) * 100%) 50%;" in wide_css
+    for look, ax, slot, bar in (
+        ("felt", 1, (672, 140, 1080, 684), (114, 1800)),
+        ("pixel", 0, (96, 300, 684, 620), (126, 1824)),
+    ):
+        assert f'\n  .stage.film-on[data-look="{look}"] {{\n    --ax: {ax};\n  }}' in wide_css, look
+        main = wide_css[
+            wide_css.index(f'\n  .stage.film-on[data-look="{look}"] .main {{\n    left:') :
+        ]
+        main = main.split("}", 1)[0]
+        x, y, w, h = slot
+        assert f"left: calc(var(--fx) + {x} * var(--u));" in main, look
+        assert f"top: calc(var(--fy) + {y} * var(--u));" in main, look
+        assert f"width: calc({w} * var(--u));" in main, look
+        assert f"height: calc({h} * var(--u));" in main, look
+        film = wide_css[wide_css.index(f'.stage.film-on[data-look="{look}"] .film {{') :]
+        film = film.split("}", 1)[0]
+        top, right = bar
+        assert f"top: max(8px, calc(var(--fy) + {top} * var(--u) - 17px));" in film, look
+        assert f"right: max(8px, calc(100vw - var(--fx) - {right} * var(--u)));" in film, look
+
+
+def test_the_cover_review_fixes_hold() -> None:
+    """2026-12-06 코드 검토(독립 검토자 · 반박 검증)에서 남은 결함을 고친 자리.
+
+    - 꼴이 바뀌어 옅어졌다 다시 서는 동안은 `busy` 다 — 묶인 커버에서 초점이 body 로 빠져 Enter 가
+      Home 으로 읽혔다. 그 사이 커버를 떠났으면 편을 바꾸지 않고 묶음을 푼다.
+    - 틀(Introduce · 크게 보기)을 닫으면 연 단추의 지금 자리로 접고, 커버로 돌아온 뒤 장면 그늘의
+      자리를 다시 잰다. Summary 에서 돌아올 때도 글자가 다 선 뒤 한 번 더 잰다.
+    - Summary 가 밝은 펠트 편을 짙게(0.97) 덮는 것은 배치 꼴이 아니라 그 편의 꼴(`tone`)을 본다 —
+      원래 판 · 좁은 화면에서도.
+    - 펠트 커버 판에서는 타이틀이 영상 머리 줄의 앱 이름 자리로 들어가고, 커버 라벨 · 심볼은 Summary
+      가 조립될 때 떠오른다(영상 속 앱 이름 위에 겹쳐 튀어나왔다).
+    - 픽셀 꼴의 멈춘 단계는 실패 색이고, 꼴마다 Summary · Introduce 의 올림 색이 남는다. 픽셀 단추는
+      빈자리 폭에 맞춰 영상 픽셀로 줄어든다. 밤 능선은 1400px 아래에서 쌓인다(그보다 좁으면 둘째
+      줄이 한 줄로 들지 않았다).
+    """
+    js = (ASSETS / "intro.js").read_text(encoding="utf-8")
+    nxt = _between(js, "function nextFilm() {", "function setLook(look) {")
+    assert nxt.index("busy = true;") < nxt.index("entry.inert = true;")
+    after = nxt[nxt.index("Promise.all(lookSwaps") :]
+    assert after.index('if (mode !== "intro") {') < after.index("change();")
+    assert after.count("busy = false;") == 2
+    close = _between(js, "async function closeTeaser(", "/* ----")
+    assert "teaserOpener.getBoundingClientRect()" in close
+    assert close.index('mode = "intro";') < close.index("remeasure();")
+    back = _between(js, "function entryFromSummary() {", "function holeAt(")
+    assert "revealAnimations.get(part).finished" in back
+    assert 'tone: film ? film.look : ""' in js
+    assert 'if (typeof m.tone === "string") filmTone = m.tone;' in js
+    assert '(filmTone === "felt" ? 0.97 : 0.94)' in js
+    hand = _between(js, "async function handOffTitle() {", "// Home 이 심볼")
+    assert 'const filmMark = stage.dataset.look === "felt" ? feltMarkRect() : null;' in hand
+    assert "const to = filmMark || brand.getBoundingClientRect();" in hand
+    assert "if (filmMark) return;" in hand
+    assert "if (brandLate) {" in _between(
+        js, "async function summaryFromEntry() {", "function snapToSummary()"
+    )
+
+    css = (ASSETS / "intro.css").read_text(encoding="utf-8")
+    assert '.stage.film-on[data-look="pixel"] .steps li.failed .track {' in css
+    for look, buttons in (
+        ("felt", ("summary",)),
+        ("dusk", ("summary", "introduce")),
+        ("pixel", ("summary", "introduce")),
+    ):
+        for button in buttons:
+            hover = f".actions .btn.{button}:not(:disabled):hover .bg"
+            assert f'.stage.film-on[data-look="{look}"] {hover}' in css
+    assert "min-width: max(100px, calc(148 * var(--u)));" in css
+    assert "@media (min-width: 761px) and (max-width: 1399px) {" in css
+
+
+def _mp4_seconds(data: bytes) -> float:
+    """MP4 의 `mvhd` 상자에서 길이(초)를 읽는다."""
+    at = data.index(b"mvhd") + 4
+    if data[at] == 1:
+        scale = int.from_bytes(data[at + 20 : at + 24], "big")
+        length = int.from_bytes(data[at + 24 : at + 32], "big")
+    else:
+        scale = int.from_bytes(data[at + 12 : at + 16], "big")
+        length = int.from_bytes(data[at + 16 : at + 20], "big")
+    return length / scale
+
+
+def test_the_intro_videos_are_bundled_web_mp4s_served_from_static() -> None:
+    """소개 영상은 저장소 `static/intro/` 의 MP4 와 첫 장면 그림 쌍이다 — 외부 요청 없이 사내
+    오프라인에서 서고, Streamlit 정적 서빙(`app/static/…`, 문서 기준 상대 경로)으로 받는다. 웹용으로
+    다시 묶어 `moov` 가 `mdat` 앞에 있어야(+faststart) 다 받기 전에 재생이 시작된다. 배포 ZIP 에
+    실리므로 한 편 · 전체 크기 상한을 둔다(커버 판 둘을 더해 2026-12-06 에 16MB → 22MB). 바탕에서
+    넘어가는 초(`until`)는 그 편 길이 안이고, 커버 판도 그 초보다 길다(바탕은 커버 판을 그 초까지
+    돌린다)."""
+    root = ASSETS.parents[3]
+    total = 0
+    for cut in intro_overlay.INTRO_COVER_CUTS.values():
+        data = intro_overlay.intro_video_path(cut).read_bytes()
+        assert data[4:8] == b"ftyp", cut
+        assert 0 <= data.index(b"moov") < data.index(b"mdat"), f"{cut} 가 +faststart 가 아닙니다."
+        assert len(data) < 8 * 1024 * 1024, cut
+        assert (intro_overlay.INTRO_VIDEO_DIR / f"{cut}-poster.jpg").read_bytes()[
+            :3
+        ] == b"\xff\xd8\xff"
+        total += len(data)
+    for name in intro_overlay.INTRO_VIDEO_NAMES:
+        video = intro_overlay.intro_video_path(name)
+        poster = intro_overlay.intro_poster_path(name)
+        assert video == root / "static" / "intro" / f"{name}.mp4"
+        entry = intro_overlay.intro_video_entry(name)
+        assert entry["video"] == "app/" + video.relative_to(root).as_posix()
+        assert entry["poster"] == "app/" + poster.relative_to(root).as_posix()
+        data = video.read_bytes()
+        assert data[4:8] == b"ftyp", name
+        assert 0 <= data.index(b"moov") < data.index(b"mdat"), f"{name} 가 +faststart 가 아닙니다."
+        assert len(data) < 8 * 1024 * 1024, name
+        assert 5 < entry["until"] < _mp4_seconds(data) - 1, name
+        assert poster.read_bytes()[:3] == b"\xff\xd8\xff", name
+        cover_cut = intro_overlay.INTRO_COVER_CUTS.get(name)
+        if cover_cut:
+            cut_data = intro_overlay.intro_video_path(cover_cut).read_bytes()
+            assert entry["until"] < _mp4_seconds(cut_data), cover_cut
+            assert entry["cover"] == f"app/static/intro/{cover_cut}.mp4"
+            assert entry["cover_poster"] == f"app/static/intro/{cover_cut}-poster.jpg"
+        else:
+            assert "cover" not in entry, name
+        total += len(data)
+    assert total < 22 * 1024 * 1024
+    assert sorted(p.name for p in intro_overlay.INTRO_VIDEO_DIR.iterdir()) == sorted(
+        f"{name}{tail}"
+        for name in (*intro_overlay.INTRO_VIDEO_NAMES, *intro_overlay.INTRO_COVER_CUTS.values())
+        for tail in (".mp4", "-poster.jpg")
+    )
+    assert not (ASSETS / "capa-teaser.html").exists()
+    assert not hasattr(intro_overlay, "INTRODUCE_TEASER_PATH")
 
 
 _DIALOGS_RUNNER = """
@@ -1530,7 +1966,7 @@ def _intro_block(js: str, name: str) -> str:
 
 def test_a_streamlit_dialog_under_the_cover_is_closed_so_the_first_press_enters() -> None:
     """없는 화면 주소(꺼진 모듈 화면 포함)로 처음 오면 Streamlit 의 「Page not found」 팝업이 덮개
-    밑에 열려, body 직속 덮개 호스트를 inert 로 묶었다 — 보이지 않는 팝업이 Detail 첫 누름(과
+    밑에 열려, body 직속 덮개 호스트를 inert 로 묶었다 — 보이지 않는 팝업이 Home 첫 누름(과
     키보드 Enter)을 먹었다(E2E 결함). 덮개가 보이는 동안 호스트가 묶이면 그 팝업에 Esc 를 보내
     닫는다(첫 누름이 하던 일 — 팝업 글은 전처럼 보이지 않는다). 글이 아니라 팝업 자리로 고르고,
     보낸 Esc 는 덮개 키 처리(Summary 의 Esc)가 지나친다."""
