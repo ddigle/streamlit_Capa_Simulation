@@ -15,10 +15,13 @@
 from __future__ import annotations
 
 import ast
+import dataclasses
 import datetime as real_dt
+import json
 import os
 import shutil
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -336,6 +339,7 @@ def _compare(
 
     import capa_simulation.settings as settings
     from capa_simulation.api import calc_entry
+    from capa_simulation.api.app import API_PREFIX, envelope
 
     sim, eq = tmp_path / "sim.duckdb", tmp_path / "eq.duckdb"
     shutil.copy2(sample[0], sim)
@@ -377,13 +381,28 @@ def _compare(
         source = calc_entry.open_source(str(sim.resolve()), calc_entry.parse_source(None))
         selected = calc_entry.selected_period(source, None, None)
         built = view.compute_view(source, selected, view.parse(params), theme="light")
-        right = {
-            spec.id: fp_api.block_from_payload(spec, built.blocks[spec.id], keep=True)
-            for spec in specs
-            if spec.id in built.blocks
-        }
+        # 새 서버 쪽은 지문 회차와 같은 길(`fp_api.capture`)로 짓는다 — 창구 봉투(`envelope` —
+        # 선 위 JSON 꼴) 그대로를 받아 등록표 `api` 칸(`block` · `pick` · `fields` · `picks` ·
+        # `or_block` · `absent_when`)대로 덩이를 다듬는다. 등록표는 이 판의 덩이만 실은 것(같은 줄
+        # 그대로)이다.
+        wire: Mapping[str, Any] = json.loads(
+            bytes(envelope({"blocks": built.blocks, "meta": {"resolved": built.resolved}}).body)
+        )
+        asked: list[tuple[str, dict[str, str]]] = []
+
+        def fetch(path: str, extra: Mapping[str, str]) -> Mapping[str, Any]:
+            asked.append((path, dict(extra)))
+            return wire
+
+        screen = dataclasses.replace(registry.screen(view.VIEW), blocks=tuple(specs))
+        one = dataclasses.replace(registry, screens=(screen,))
+        done = fp_api.capture(one, fetch, {}, keep=True)
+        right = done.blocks
     finally:
         restore()
+    # 이 판의 덩이는 모두 한 창구(`/api/v1/views/constraint-simulation`)에서 덧 질의 없이 온다.
+    assert asked == [(f"{API_PREFIX}{view.PATH}", {})], asked
+    assert not done.unavailable, done.unavailable
     assert {key for key, value in left.items() if value is not None} == set(right)
     head = {"header": {}}
     findings = fp_core.compare(
