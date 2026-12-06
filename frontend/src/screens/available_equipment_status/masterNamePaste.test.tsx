@@ -166,6 +166,17 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     expect(note().hidden).toBe(true)
   })
 
+  it('설비명 갈래는 표 몸 칸에서 일어난 붙여넣기만 받는다 — 머리 정렬 단추 · 고르기 칸에 초점이 있으면 받지 않고, 표 자체(Tab 으로 들어온 첫 칸)는 받는다', () => {
+    const { onOps, grid } = mount()
+    const text = 'EQ-2\tQ\nEQ-1\tR\n'
+    expect(fireEvent.paste(screen.getByRole('button', { name: /공정소분류/ }), { clipboardData: { getData: () => text } })).toBe(true)
+    expect(fireEvent.paste(screen.getByRole('checkbox', { name: 'EQ-1 고르기' }), { clipboardData: { getData: () => text } })).toBe(true)
+    expect(onOps).not.toHaveBeenCalled()
+    expect(note().hidden).toBe(true)
+    expect(fireEvent.paste(grid, { clipboardData: { getData: () => text } })).toBe(false)
+    expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-2', 's:EQ-1'], cols: ['공정소분류'], rows: [['Q'], ['R']], cut: 0, skipped: 0 }])
+  })
+
   it('(c) 설비명 밖 칸에서 붙이면 이 고침 전처럼 보이는 차례로 편다(op 꼴 그대로)', () => {
     const { onOps, grid } = mount()
     fireEvent.click(screen.getByRole('button', { name: 'EQ-1 상세 열기' }))

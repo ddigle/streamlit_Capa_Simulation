@@ -381,6 +381,10 @@ export function MasterGrid(props: {
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     if (editing !== null || readOnly) return
     if (cursor.c < 0) {
+      // 지금 grid.js 는 표 몸 칸(data-col)에서 일어난 붙여넣기만 받는다 — 머리 줄 · 고르기 칸 · 목록에서 빼기 칸에 초점이 있으면
+      // 받지 않는다. 표 자체(초점이 표에 있음 — 커서 칸)와 설비명 칸만 설비명 갈래로 간다.
+      const target = event.target as HTMLElement
+      if (target !== event.currentTarget && target.closest('td[data-sticky="name"]') === null) return
       pasteOnName(event)
       return
     }
