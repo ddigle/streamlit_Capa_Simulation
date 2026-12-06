@@ -407,6 +407,15 @@ describe('표의 Tab 차례와 붙여넣기 받는 곳 — 지금 grid.js(머리
     expect(note().hidden).toBe(true)
   })
 
+  it('설비명 단추를 누르면 초점이 표 몸 정지로 온다(지금 grid.js 는 누른 칸이 로빙 정지 — Shift+Tab 이 머리 줄로 감) · 커서는 그 줄 설비명 칸', () => {
+    const { onOps, grid } = mount()
+    fireEvent.click(screen.getByRole('button', { name: 'EQ-2 상세 열기' }))
+    expect(document.activeElement).toBe(bodyStop(grid))
+    expect(cursorAt(grid)).toEqual([1, 1])
+    expect(!fireEvent.paste(bodyStop(grid), { clipboardData: { getData: () => 'EQ-10\tQ\n' } })).toBe(true)
+    expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-10'], cols: ['공정소분류'], rows: [['Q']], cut: 0, skipped: 0 }])
+  })
+
   it('표 몸 정지에서 Tab · Shift+Tab 은 막지 않는다(브라우저가 다음 · 앞 정지로 옮김) — 커서는 그대로', () => {
     const { grid } = mount()
     const before = cursorAt(grid)

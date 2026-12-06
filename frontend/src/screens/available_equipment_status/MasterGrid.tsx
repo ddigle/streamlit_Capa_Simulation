@@ -637,6 +637,9 @@ export function MasterGrid(props: {
                         onClick={() => {
                           setCursor({ r, c: -1 })
                           props.onOpen(row.id)
+                          // 누른 설비명 칸이 Tab 차례의 표 몸 정지가 된다(지금 grid.js 는 누른 칸 단추가 로빙 정지) — 단추에 남으면 Shift+Tab 이
+                          // 머리 줄이 아니라 그 조상인 표 몸 정지에 먼저 선다. 붙여넣기 · 키는 표 몸 정지에서도 커서(이 칸)를 따른다.
+                          stopRef.current?.focus({ preventScroll: true })
                         }}
                       >
                         <span className="eqm-name-text">{name || '(설비명 없음)'}</span>
