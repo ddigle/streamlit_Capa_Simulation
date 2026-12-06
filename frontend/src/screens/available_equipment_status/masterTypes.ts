@@ -272,4 +272,6 @@ export const MT = {
   // 설비명 칸 붙여넣기 · 칸 수 상한 — 지금 grid.js NAME_PASTE_NOTE · onPaste 의 브라우저 한 줄(표 위에 뜸).
   namePaste: '설비명은 붙여 넣지 않습니다 — 이름은 오른쪽 호기 상세의 설비명 칸에서 바꿉니다',
   pasteTooMany: (limit: number) => '한 번에 ' + limit.toLocaleString() + '칸까지 붙입니다 — 더 많으면 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 를 씁니다',
+  // 붙여넣기 op 를 보내고 답을 기다리는 동안의 한 줄(지금 grid.js onPaste — n = 붙인 글 줄 수).
+  pasting: (lines: number) => '붙여넣는 중 — ' + lines.toLocaleString() + '줄',
 } as const

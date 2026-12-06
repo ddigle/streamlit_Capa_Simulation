@@ -808,15 +808,23 @@ def full_payload(
     item.pending_result = None
     carried_save = item.carried_save
     item.carried_save = None
+    editable = grades.allowed(MASTER_ACTION)
+    grid = grid_data(item.view, loaded)
+    if not editable:
+        # 열람 등급 — 지금 `equipment_master_grid.read_only_data` 처럼 잠금 갈래 grade 의 까닭을 싣는다(칸 풍선 · 설비명 칸
+        # 붙여넣기의 표 위 한 줄). 칸을 잠그는 것은 브라우저가 `editable` 로 한다.
+        from capa_simulation.components.equipment_master_grid import GRADE_LOCK
+
+        grid = {**grid, "lockReasons": {**grid["lockReasons"], GRADE_LOCK: grades.refusal_text(MASTER_ACTION)}}
     payload = {
         "draft_id": item.handle.draft_id,
         "rev": item.rev,
         "base": item.context.base,
-        "editable": grades.allowed(MASTER_ACTION),
+        "editable": editable,
         # 「저장 전 변경」 칸 · 저장 구획은 비가동 일정이라도 고치는 등급에 선다(지금 hidden_sides).
         "downtimeEditable": grades.allowed("equipment.downtime"),
         "session": item.session.label(),
-        "grid": grid_data(item.view, loaded),
+        "grid": grid,
         "loader": loader_payload(item),
         "changes": changes_data(item.view),
         "summary": _summary(item),

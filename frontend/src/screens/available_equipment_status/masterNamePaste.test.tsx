@@ -1,4 +1,4 @@
-// Purpose: 시험 — 설비 마스터 설비명 칸 붙여넣기가 지금 grid.js onPaste 설비명 갈래와 같다: 붙인 설비명으로 줄 맞대기 · 거절 한 줄(표 위) · 잠긴 칸 까닭 · 넘친 칸 수가 op 에 실림.
+// Purpose: 시험 — 설비 마스터 설비명 칸 붙여넣기가 지금 grid.js onPaste 설비명 갈래와 같다: 붙인 설비명으로 줄 맞대기 · 거절 한 줄(표 위) · 잠긴 칸 까닭 · 넘친 칸 수가 op 에 실림 · 붙여넣는 중 한 줄 · 열람 등급.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MasterGrid, NOTE_MS } from './MasterGrid.tsx'
@@ -60,8 +60,8 @@ const ROWS: MasterRow[] = [
 
 type Op = Record<string, unknown>
 
-function mount(props: { rows?: MasterRow[]; grid?: GridPayload; readOnly?: boolean } = {}) {
-  const onOps = vi.fn<(ops: Op[]) => void>()
+function mount(props: { rows?: MasterRow[]; grid?: GridPayload; readOnly?: boolean; reply?: (ops: Op[]) => unknown } = {}) {
+  const onOps = vi.fn<(ops: Op[]) => unknown>(props.reply ?? (() => undefined))
   const onRefuse = vi.fn<(text: string) => void>()
   render(
     <MasterGrid
@@ -78,24 +78,45 @@ function mount(props: { rows?: MasterRow[]; grid?: GridPayload; readOnly?: boole
   return { onOps, onRefuse, grid: screen.getByRole('grid', { name: '설비 마스터' }) }
 }
 
-/** 그 줄 설비명을 누른 뒤(커서가 설비명 칸) 붙인다 — 기본 동작을 막았으면 true. */
-function pasteOnName(grid: HTMLElement, name: string, text: string): boolean {
-  fireEvent.click(screen.getByRole('button', { name: `${name} 상세 열기` }))
-  return !fireEvent.paste(grid, { clipboardData: { getData: () => text } })
+/** 그 줄 설비명을 누른 뒤(커서가 설비명 칸) 붙인다 — 기본 동작을 막았으면 true. 사용자 길 그대로 붙여넣기는 누른 설비명 단추에서
+ * 일어나 표로 올라간다(브라우저에서 사건 대상은 BUTTON.eqm-name). 첫 인자는 표(자리만 — 쏘는 곳은 단추). */
+function pasteOnName(_grid: HTMLElement, name: string, text: string): boolean {
+  const button = screen.getByRole('button', { name: `${name} 상세 열기` })
+  fireEvent.click(button)
+  return !fireEvent.paste(button, { clipboardData: { getData: () => text } })
 }
+
+/** 답을 기다리게 한 op 창구 — resolve() 로 답이 온 것처럼 한다(Master.tsx sendOps 는 답을 덮은 뒤 풀리는 약속을 돌려준다). */
+function deferred(): { reply: () => Promise<void>; resolve: () => Promise<void> } {
+  const waits: (() => void)[] = []
+  return {
+    reply: () => new Promise<void>((done) => waits.push(done)),
+    resolve: async () => {
+      await act(async () => {
+        waits.shift()?.()
+        await Promise.resolve()
+      })
+    },
+  }
+}
+
+/** 미룬 약속(답)을 흘려보낸다. */
+const flush = () => act(async () => {})
 
 const note = () => screen.getByTestId('equipment_grid_note')
 /** 한 줄 글(닫기 단추 아이콘 글자는 뺌). */
 const noteText = () => note().querySelector(':scope > span')?.textContent ?? ''
 
 describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래', () => {
-  it('(a) 설비명 열부터 붙인 덩이는 보이는 차례가 아니라 붙인 설비명(앞뒤 빈칸 뗌)으로 줄을 맞대고 옆 칸부터 편다 — 설비명 열은 세지 않는다', () => {
+  it('(a) 설비명 열부터 붙인 덩이는 보이는 차례가 아니라 붙인 설비명(앞뒤 빈칸 뗌)으로 줄을 맞대고 옆 칸부터 편다 — 설비명 열은 세지 않는다', async () => {
     const { onOps, onRefuse, grid } = mount()
     expect(pasteOnName(grid, 'EQ-1', 'EQ-10\tQ\tX10\n  EQ-1  \tQ\tX1\nEQ-2\tQ\tX2\n')).toBe(true)
     expect(onOps).toHaveBeenCalledTimes(1)
     expect(onOps.mock.calls[0]?.[0]).toEqual([
       { op: 'paste', ids: ['s:EQ-10', 's:EQ-1', 's:EQ-2'], cols: ['공정소분류', 'Model'], rows: [['Q', 'X10'], ['Q', 'X1'], ['Q', 'X2']], cut: 0, skipped: 0 },
     ])
+    expect(noteText()).toBe('붙여넣는 중 — 3줄')
+    await flush()
     expect(note().hidden).toBe(true)
     expect(onRefuse).not.toHaveBeenCalled()
   })
@@ -159,11 +180,18 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     expect(noteText()).toBe('한 번에 3칸까지 붙입니다 — 더 많으면 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 를 씁니다')
   })
 
-  it('(d) 열람 등급(읽기 전용)은 지금 새 앱처럼 붙여넣기를 받지 않는다 — op · 한 줄 없음', () => {
-    const { onOps, grid } = mount({ readOnly: true })
-    expect(pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\nEQ-1\tQ\n')).toBe(false)
+  it('(d) 열람 등급(읽기 전용)도 설비명 갈래를 탄다(지금 onPaste 는 등급으로 거르지 않음) — 한 칸은 설비명 한 줄, 맞는 덩이 · 설비명만은 등급 까닭, 못 찾은 이름은 거절 글 · 모두 op 없이 기본 붙여넣기를 막는다', () => {
+    const reason = '관리자부터 설비 · Space 를 저장할 수 있습니다'
+    const { onOps, grid } = mount({ readOnly: true, grid: { ...GRID, lockReasons: { ...GRID.lockReasons, grade: reason } } })
+    expect(pasteOnName(grid, 'EQ-1', 'DEMO-한칸')).toBe(true)
+    expect(noteText()).toBe(MT.namePaste)
+    expect(pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\nEQ-1\tQ\n')).toBe(true)
+    expect(noteText()).toBe(reason)
+    expect(pasteOnName(grid, 'EQ-1', 'EQ-2\nEQ-10\n')).toBe(true)
+    expect(noteText()).toBe(reason)
+    expect(pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\nDEMO-없음-R\tX\n')).toBe(true)
+    expect(noteText()).toBe('붙인 설비명 1개를 표에서 찾지 못해 붙이지 않았습니다 — DEMO-없음-R · 찾기 칸으로 불러온 뒤 다시 붙입니다')
     expect(onOps).not.toHaveBeenCalled()
-    expect(note().hidden).toBe(true)
   })
 
   it('설비명 갈래는 표 몸 칸에서 일어난 붙여넣기만 받는다 — 머리 정렬 단추 · 고르기 칸에 초점이 있으면 받지 않고, 표 자체(Tab 으로 들어온 첫 칸)는 받는다', () => {
@@ -177,13 +205,47 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-2', 's:EQ-1'], cols: ['공정소분류'], rows: [['Q'], ['R']], cut: 0, skipped: 0 }])
   })
 
-  it('(c) 설비명 밖 칸에서 붙이면 이 고침 전처럼 보이는 차례로 편다(op 꼴 그대로)', () => {
+  it('(c) 설비명 밖 칸에서 붙이면 이 고침 전처럼 보이는 차례로 편다(op 꼴 그대로) — 한 줄은 지금처럼 답이 올 때까지 「붙여넣는 중」', async () => {
     const { onOps, grid } = mount()
     fireEvent.click(screen.getByRole('button', { name: 'EQ-1 상세 열기' }))
     fireEvent.keyDown(grid, { key: 'ArrowRight' })
     fireEvent.keyDown(grid, { key: 'ArrowRight' })
     expect(!fireEvent.paste(grid, { clipboardData: { getData: () => 'A\nB\n' } })).toBe(true)
     expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-1', 's:EQ-2'], cols: ['Model'], rows: [['A'], ['B']] }])
+    expect(noteText()).toBe('붙여넣는 중 — 2줄')
+    await flush()
+    expect(note().hidden).toBe(true)
+  })
+
+  it('거절 한 줄이 선 채 맞는 덩이를 붙이면 그 한 줄은 「붙여넣는 중 — n줄」(붙인 글 줄 수)로 갈리고 답이 오면 걷힌다 — 성공한 붙여넣기 위에 거절 글이 남지 않는다', async () => {
+    const wait = deferred()
+    const { onOps, grid } = mount({ reply: wait.reply })
+    pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\nDEMO-없음-ST\tX\n')
+    expect(noteText()).toContain('DEMO-없음-ST')
+    pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\tDEMO-ST2\n')
+    expect(onOps).toHaveBeenCalledTimes(1)
+    expect(noteText()).toBe('붙여넣는 중 — 1줄')
+    await flush()
+    expect(noteText()).toBe('붙여넣는 중 — 1줄')
+    await wait.resolve()
+    expect(note().hidden).toBe(true)
+  })
+
+  it('답을 기다리는 동안 새 거절 한 줄이 갈았으면 앞 붙여넣기의 답이 와도 그 거절 글은 남는다 — 두 번 붙이면 뒤 답에 걷힌다(지금 S.noteSeq <= ack.seq)', async () => {
+    const wait = deferred()
+    const { grid } = mount({ reply: wait.reply })
+    pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\n')
+    expect(noteText()).toBe('붙여넣는 중 — 1줄')
+    pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\nEQ-2\tR\n')
+    expect(noteText()).toContain('두 번')
+    await wait.resolve()
+    expect(noteText()).toContain('두 번')
+    pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\n')
+    pasteOnName(grid, 'EQ-1', 'EQ-10\tQ\nEQ-1\tQ\n')
+    expect(noteText()).toBe('붙여넣는 중 — 2줄')
+    await wait.resolve()
+    expect(noteText()).toBe('붙여넣는 중 — 2줄')
+    await wait.resolve()
     expect(note().hidden).toBe(true)
   })
 
@@ -204,8 +266,14 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     expect(note().hidden).toBe(true)
   })
 
-  it('글은 지금 grid.js 글 그대로다(NAME_PASTE_NOTE · 칸 수 상한)', () => {
+  it('글 · 때는 지금 grid.js 그대로다(NAME_PASTE_NOTE · 칸 수 상한 · 붙여넣는 중 · 6초 · 답에 걷음)', () => {
     expect(CUR_GRID_JS).toContain(`const NAME_PASTE_NOTE = '${MT.namePaste}'`)
+    const timer = /S\.noteTimer = setTimeout\(\(\) => clearNote\(S\), (\d+)\)/.exec(CUR_GRID_JS)
+    expect(Number(timer?.[1])).toBe(NOTE_MS)
+    expect(NOTE_MS).toBe(6000)
+    expect(CUR_GRID_JS).toContain("if (queued) showNote(S, '붙여넣는 중 — ' + cells.length.toLocaleString() + '줄', queued.seq)")
+    expect(CUR_GRID_JS).toContain('if (S.noteSeq && S.noteSeq <= ack.seq) clearNote(S)')
+    expect(MT.pasting(1234)).toBe('붙여넣는 중 — 1,234줄')
     expect(CUR_GRID_JS).toContain(
       "showNote(S, '한 번에 ' + (Number((S.data.limits || {}).pasteCells) || 5000).toLocaleString() + '칸까지 붙입니다 — 더 많으면 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 를 씁니다')",
     )

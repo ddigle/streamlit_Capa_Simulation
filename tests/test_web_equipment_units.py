@@ -372,6 +372,8 @@ def test_a_practitioner_sees_the_save_section_but_not_the_master_edits(
     monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.EDITOR))
     opened = _open(units_app)
     assert opened["editable"] is False and opened["downtimeEditable"] is True
+    # 표의 잠금 갈래 grade 까닭(칸 풍선 · 설비명 칸 붙여넣기 한 줄) — 지금 read_only_data 의 lockReasons.grade.
+    assert opened["grid"]["lockReasons"]["grade"] == grades.refusal_text("equipment.save")
     name = opened["loader"]["names"][0]
     status, body = _call(
         units_app,

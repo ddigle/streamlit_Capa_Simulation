@@ -5,6 +5,7 @@
 // 「선택 n대 · 값 넣기 ▾ · 일정 밀기 ▾ · 선택 n대 지우기 · 선택 풀기」(grid/core/equip/plan.ts 판정). 칸 고침 · 붙여넣기 ·
 // 한꺼번에 고치기 · 지우기 · 되살리기는 지금 op 낱말 그대로 서버 편집본에 보낸다(결정 7). 줄은 가상 스크롤(줄 높이 고정).
 // 설비명 칸에서 붙이면 붙인 설비명으로 줄을 맞대 옆 칸부터 펴고, 못 맞대거나 넣을 칸이 없으면 볼 칸 줄 위에 한 줄(지금 grid.js onPaste · showNote).
+// 붙여넣기 op 를 보낸 뒤 답이 올 때까지 그 한 줄은 「붙여넣는 중 — n줄」.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
 import { choiceOptions } from '../../grid/core/equip/choice.ts'
 import { namePasteRefusal, parseClipboard, pasteRowsByName, planPaste } from '../../grid/core/equip/paste.ts'
@@ -123,6 +124,9 @@ export function MasterGrid(props: {
   const [scroll, setScroll] = useState(0)
   const [note, setNote] = useState('')
   const noteTimer = useRef<number | null>(null)
+  // 진행 한 줄(붙여넣는 중)의 차례 — 0 이면 지금 한 줄은 진행 한 줄이 아니다(지금 grid.js S.noteSeq). pasteSeq 는 보낸 붙여넣기 차례.
+  const noteSeq = useRef(0)
+  const pasteSeq = useRef(0)
   useEffect(
     () => () => {
       if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
@@ -293,19 +297,33 @@ export function MasterGrid(props: {
     }
   }
 
-  // 표 위 한 줄(지금 grid.js showNote — 설비명 칸 붙여넣기 거절 · 칸 수 상한 · 잠긴 칸 까닭): 새 줄이 앞 줄을 갈고 6초 뒤 걷힌다.
-  const showNote = (text: string) => {
+  // 표 위 한 줄(지금 grid.js showNote — 설비명 칸 붙여넣기 거절 · 칸 수 상한 · 잠긴 칸 까닭 · 붙여넣는 중): 새 줄이 앞 줄을 갈고 6초 뒤
+  // 걷힌다. `seq` 를 주면 진행 한 줄 — 그 붙여넣기의 답이 오면 걷는다(sendPaste).
+  const showNote = (text: string, seq = 0) => {
     if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
+    noteSeq.current = seq
     setNote(text)
     noteTimer.current = window.setTimeout(() => {
       noteTimer.current = null
+      noteSeq.current = 0
       setNote('')
     }, NOTE_MS)
   }
   const closeNote = () => {
     if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
     noteTimer.current = null
+    noteSeq.current = 0
     setNote('')
+  }
+  // 붙여넣기 op 를 보낸다 — 지금 grid.js 처럼 한 줄을 「붙여넣는 중 — n줄」(n = 붙인 글 줄 수)로 갈고, 답이 오면(op 창구가 바뀐 줄을
+  // 덮은 뒤) 그 한 줄이 아직 진행 한 줄이면 걷는다. 그 사이 다른 한 줄(거절 등)이 갈았으면 둔다.
+  const sendPaste = (op: Record<string, unknown>, lines: number) => {
+    pasteSeq.current += 1
+    const seq = pasteSeq.current
+    showNote(MT.pasting(lines), seq)
+    void Promise.resolve(onOps([op])).then(() => {
+      if (noteSeq.current !== 0 && noteSeq.current <= seq) closeNote()
+    })
   }
 
   // 설비명 칸에서 붙이기 — 지금 grid.js onPaste 의 설비명 갈래. 한 칸이면 붙이지 않고 한 줄. 설비명 옆 칸까지 붙였으면(엑셀에서 설비명
@@ -375,19 +393,21 @@ export function MasterGrid(props: {
       showNote(MT.namePaste)
       return
     }
-    onOps([{ op: 'paste', ids: plan.ids, cols: plan.cols, rows: plan.rows, cut: plan.cut, skipped: plan.skipped }])
+    sendPaste({ op: 'paste', ids: plan.ids, cols: plan.cols, rows: plan.rows, cut: plan.cut, skipped: plan.skipped }, matrix.length)
   }
 
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
-    if (editing !== null || readOnly) return
+    if (editing !== null) return
     if (cursor.c < 0) {
       // 지금 grid.js 는 표 몸 칸(data-col)에서 일어난 붙여넣기만 받는다 — 머리 줄 · 고르기 칸 · 목록에서 빼기 칸에 초점이 있으면
-      // 받지 않는다. 표 자체(초점이 표에 있음 — 커서 칸)와 설비명 칸만 설비명 갈래로 간다.
+      // 받지 않는다. 표 자체(초점이 표에 있음 — 커서 칸)와 설비명 칸만 설비명 갈래로 간다. 열람 등급도 이 갈래를 탄다(지금 onPaste 는
+      // 등급으로 거르지 않는다) — 모든 칸이 잠겨(locked → grade) 한 칸이면 설비명 한 줄, 맞는 덩이면 등급 까닭, 못 찾은 이름이면 거절 글.
       const target = event.target as HTMLElement
       if (target !== event.currentTarget && target.closest('td[data-sticky="name"]') === null) return
       pasteOnName(event)
       return
     }
+    if (readOnly) return
     const matrix = parseClipboard(event.clipboardData.getData('text/plain'))
     if (!matrix) return
     event.preventDefault()
@@ -409,7 +429,7 @@ export function MasterGrid(props: {
       onRefuse(`한 번에 붙일 수 있는 칸은 ${limit.toLocaleString()}칸입니다 — 나눠 붙여넣으세요.`)
       return
     }
-    if (plan.ids.length) onOps([{ op: 'paste', ids: plan.ids, cols: plan.cols, rows: plan.rows }])
+    if (plan.ids.length) sendPaste({ op: 'paste', ids: plan.ids, cols: plan.cols, rows: plan.rows }, matrix.length)
   }
 
   const headCell = (k: number, extra?: string) => {
