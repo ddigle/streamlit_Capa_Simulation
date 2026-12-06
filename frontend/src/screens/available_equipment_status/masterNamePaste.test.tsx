@@ -201,7 +201,7 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     expect(MT.pasteTooMany(5000)).toBe('한 번에 5,000칸까지 붙입니다 — 더 많으면 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 를 씁니다')
   })
 
-  it('한 줄 꼴은 지금 .emg-note.is-float(볼 칸 줄 위에 뜸 · 강조색 테두리 · 새 호기 칠)이다', () => {
+  it('한 줄 꼴은 지금 .emg-note.is-float(볼 칸 줄 위에 뜸 · 강조색 테두리 · 새 호기 칠)이고 닫기 단추 자리는 .emg-icon 이다', () => {
     const base = rule(CUR_GRID_CSS, '.emg-note')
     const float = rule(CUR_GRID_CSS, '.emg-note.is-float')
     const mine = rule(MASTER_CSS, '.eqm-grid-note')
@@ -213,5 +213,9 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     expect(mine['background']).toBe('var(--capa-grid-new-fill)')
     expect(rule(CUR_GRID_CSS, '.emg-note span')['flex']).toBe(rule(MASTER_CSS, '.eqm-grid-note > span')['flex'])
     expect(rule(MASTER_CSS, '.eqm-barwrap')['position']).toBe('relative')
+    const CUR_CHANGES_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/grid_shared_assets/changes.css`, 'utf8')
+    const close = rule(CUR_CHANGES_CSS, '.emg-icon')
+    const mineClose = rule(MASTER_CSS, '.eqm-grid-note > .eqm-icon')
+    for (const name of ['width', 'height', 'padding', 'flex']) expect([name, mineClose[name]]).toEqual([name, close[name]])
   })
 })

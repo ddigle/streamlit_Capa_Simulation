@@ -194,6 +194,13 @@
 .eqm-grid-note > span {
   flex: 1;
 }
+/* 닫기 단추 자리는 지금 .emg-icon(28px 네모 · 안 여백 0 · 줄지 않음) — 글이 접히는 폭이 같게. */
+.eqm-grid-note > .eqm-icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: none;
+}
 .eqm-foot {
   display: flex;
   flex-wrap: wrap;
