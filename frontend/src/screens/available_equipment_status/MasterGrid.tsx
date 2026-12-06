@@ -7,7 +7,7 @@
 // 설비명 칸에서 붙이면 붙인 설비명으로 줄을 맞대 옆 칸부터 펴고, 못 맞대거나 넣을 칸이 없으면 볼 칸 줄 위에 한 줄(지금 grid.js onPaste · showNote).
 // 붙여넣기 op 를 보낸 뒤 답이 올 때까지 그 한 줄은 「붙여넣는 중 — n줄」. 편집 칸을 자판 · 고르기로 닫으면 초점이 표로 돌아온다.
 // Tab 차례는 지금 grid.js 처럼 머리 줄(모두 고르기 · 정렬 단추) 다음 표 몸 정지 하나(tbody)이고, 칸 키 · 붙여넣기는 표 몸에서 일어난 것만 받는다.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type FocusEvent, type KeyboardEvent, type UIEvent } from 'react'
 import { choiceOptions } from '../../grid/core/equip/choice.ts'
 import { namePasteRefusal, parseClipboard, pasteRowsByName, planPaste } from '../../grid/core/equip/paste.ts'
 import {
@@ -42,6 +42,24 @@ export const NARROW_MEDIA = '(max-width: 640px)'
 export const NARROW_NAME_W = 120
 // 표 위 한 줄이 걷히는 때(지금 grid.js showNote 의 6초).
 export const NOTE_MS = 6000
+
+/** 굴림 자리 하나 — 조상 요소 · 세로 · 가로. */
+type ScrollSpot = readonly [Element, number, number]
+
+/** 요소의 조상들(문서 뿌리까지) 굴림 자리. */
+function scrollSpots(from: Element | null): ScrollSpot[] {
+  const out: ScrollSpot[] = []
+  for (let el = from?.parentElement ?? null; el; el = el.parentElement) out.push([el, el.scrollTop, el.scrollLeft])
+  return out
+}
+
+/** 적어 둔 굴림 자리로 되돌린다(바뀐 것만). */
+function restoreScroll(spots: readonly ScrollSpot[]): void {
+  for (const [el, top, left] of spots) {
+    if (el.scrollTop !== top) el.scrollTop = top
+    if (el.scrollLeft !== left) el.scrollLeft = left
+  }
+}
 
 /** 창이 NARROW_MEDIA 에 드는지 — 창 폭이 바뀌면 다시 그린다. */
 function subscribeNarrow(on: () => void): () => void {
@@ -276,6 +294,28 @@ export function MasterGrid(props: {
     if (target === stop) return true
     const cell = target.closest('td')
     return cell !== null && stop.contains(cell) && !cell.classList.contains('eqm-check-cell') && !cell.classList.contains('eqm-rm-cell')
+  }
+  // Tab 으로 표 몸 정지에 들면 크롬은 초점 사건 전에 화면보다 큰 정지(tbody)를 보이려고 표 상자(첫 줄이 머리 줄 밑에 숨음)와 페이지를
+  // 굴린다 — 지금 grid.js 정지는 보이는 칸 단추 하나라 굴리지 않는다. Tab 키가 눌린 때(굴리기 전) 정지 조상들의 굴림 자리를 적어 두고 그
+  // Tab 으로 정지에 초점이 들면 같은 일 안(그리기 전)에 그 자리로 되돌린다. 마우스 · 스크립트(preventScroll) 초점은 굴리지 않아 건드리지 않는다.
+  const tabScroll = useRef<ScrollSpot[] | null>(null)
+  useEffect(() => {
+    const onTab = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Tab') return
+      const kept = scrollSpots(stopRef.current)
+      tabScroll.current = kept
+      window.setTimeout(() => {
+        if (tabScroll.current === kept) tabScroll.current = null
+      }, 0)
+    }
+    document.addEventListener('keydown', onTab, true)
+    return () => document.removeEventListener('keydown', onTab, true)
+  }, [])
+  const keepScroll = (event: FocusEvent<HTMLDivElement>) => {
+    const kept = tabScroll.current
+    if (!kept || event.target !== stopRef.current) return
+    tabScroll.current = null
+    restoreScroll(kept)
   }
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -548,6 +588,7 @@ export function MasterGrid(props: {
         tabIndex={-1}
         onKeyDown={onKey}
         onPaste={onPaste}
+        onFocus={keepScroll}
         data-testid="equipment_grid_table"
       >
         <div className="eq-grid-scroll eqm-grid-scroll" ref={body} onScroll={(event: UIEvent<HTMLDivElement>) => setScroll(event.currentTarget.scrollTop)}>

@@ -416,6 +416,32 @@ describe('표의 Tab 차례와 붙여넣기 받는 곳 — 지금 grid.js(머리
     expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-10'], cols: ['공정소분류'], rows: [['Q']], cut: 0, skipped: 0 }])
   })
 
+  it('Tab 으로 표 몸 정지에 들 때 크롬이 정지를 보이려고 굴린 표 상자 · 페이지 자리를 Tab 을 누른 때 자리로 되돌린다(지금 정지는 보이는 칸 단추 하나라 굴림 없음) — Tab 없이 든 초점은 건드리지 않는다', () => {
+    const { grid } = mount()
+    const scroller = grid.querySelector<HTMLDivElement>('.eq-grid-scroll') as HTMLDivElement
+    const page = document.documentElement
+    const lastHead = tabStops(grid).at(-2) as HTMLElement
+    scroller.scrollLeft = 120
+    // Tab 키(굴리기 전 자리를 적음) → 크롬의 초점 굴림(초점 사건 전 — 첫 줄을 머리 줄 밑으로 · 가로 · 페이지 70px) → 정지에 초점.
+    fireEvent.keyDown(lastHead, { key: 'Tab' })
+    scroller.scrollTop = 42
+    scroller.scrollLeft = 0
+    page.scrollTop = 70
+    bodyStop(grid).focus()
+    expect([scroller.scrollTop, scroller.scrollLeft, page.scrollTop]).toEqual([0, 120, 0])
+    // Tab 없이(마우스 · 스크립트) 든 초점 · 정지 안 단추에 든 초점은 굴림을 건드리지 않는다.
+    bodyStop(grid).blur()
+    scroller.scrollTop = 34
+    bodyStop(grid).focus()
+    expect(scroller.scrollTop).toBe(34)
+    bodyStop(grid).blur()
+    fireEvent.keyDown(lastHead, { key: 'Tab' })
+    scroller.scrollTop = 68
+    screen.getByRole('button', { name: 'EQ-2 상세 열기' }).focus()
+    expect(scroller.scrollTop).toBe(68)
+    page.scrollTop = 0
+  })
+
   it('표 몸 정지에서 Tab · Shift+Tab 은 막지 않는다(브라우저가 다음 · 앞 정지로 옮김) — 커서는 그대로', () => {
     const { grid } = mount()
     const before = cursorAt(grid)
