@@ -112,6 +112,15 @@ function focusOnMount(element: HTMLInputElement | HTMLSelectElement | null): voi
   element?.focus()
 }
 
+/** 초점을 문서로 떨구되 크롬의 다음 Tab · Shift+Tab 출발점은 이 칸 자리에 둔다 — 크롬은 blur 뒤 뗀 칸 자리에서 다음 · 앞 Tab 정지를
+ *  찾는다. 칸은 초점을 받지 않는 칸이라 그동안만 tabindex 를 단다(굴리지 않음). */
+function dropFocusAt(element: HTMLElement): void {
+  element.tabIndex = -1
+  element.focus({ preventScroll: true })
+  element.blur()
+  element.removeAttribute('tabindex')
+}
+
 type Ops = (ops: Record<string, unknown>[]) => unknown
 
 export function MasterGrid(props: {
@@ -150,6 +159,10 @@ export function MasterGrid(props: {
   // 초점을 이 정지로 돌린다(지금 grid.js S.wantFocus) — 자판으로 이어 옮기고 붙인다.
   const stopRef = useRef<HTMLTableSectionElement>(null)
   const wantFocus = useRef(false)
+  // 표 몸에 초점이 든 적이 있나 — 지금 grid.js S.focus(표 몸 칸(data-col)에 든 초점이 적고 지우지 않음). 줄 고르기 칸 · 목록에서 빼기
+  // 칸에 든 초점은 세지 않는다. 머리 줄 끝 빈 칸(dropRef)은 그런 적 없는 표에서 고르기 칸을 누를 때 Tab 출발점으로 쓴다(leaveCheck).
+  const bodyFocused = useRef(false)
+  const dropRef = useRef<HTMLTableCellElement>(null)
   useEffect(
     () => () => {
       if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
@@ -311,6 +324,20 @@ export function MasterGrid(props: {
     document.addEventListener('keydown', onTab, true)
     return () => document.removeEventListener('keydown', onTab, true)
   }, [])
+  const onGridFocus = (event: FocusEvent<HTMLDivElement>) => {
+    if (fromBody(event.target)) bodyFocused.current = true
+    keepScroll(event)
+  }
+  // 줄 고르기 칸을 마우스로 눌렀다 — 지금 grid.js toggleRow → paintWindow 는 표 몸을 지우고 다시 그려 초점이 고르기 칸에 남지 않는다
+  // (hadFocus). 표 몸에 초점이 든 적이 있으면(S.focus) 그 칸으로 돌린다(focusTarget — 여기서는 커서를 그린 표 몸 정지). 없으면 초점이
+  // 문서로 떨어지고 크롬의 Tab 출발점은 지운 표 몸 맨 앞에 남는다 — Tab 은 표 몸 정지, Shift+Tab 은 머리 줄 마지막 정렬 단추이고 붙여넣기는
+  // 받지 않는다. 여기서는 머리 줄 끝 빈 칸(마지막 정렬 단추와 표 몸 정지 사이)에서 초점을 떨궈 출발점을 그 자리에 둔다.
+  const leaveCheck = () => {
+    const stop = stopRef.current
+    if (!stop || !stop.contains(document.activeElement)) return
+    if (bodyFocused.current) stop.focus({ preventScroll: true })
+    else if (dropRef.current) dropFocusAt(dropRef.current)
+  }
   const keepScroll = (event: FocusEvent<HTMLDivElement>) => {
     const kept = tabScroll.current
     if (!kept || event.target !== stopRef.current) return
@@ -588,7 +615,7 @@ export function MasterGrid(props: {
         tabIndex={-1}
         onKeyDown={onKey}
         onPaste={onPaste}
-        onFocus={keepScroll}
+        onFocus={onGridFocus}
         data-testid="equipment_grid_table"
       >
         <div className="eq-grid-scroll eqm-grid-scroll" ref={body} onScroll={(event: UIEvent<HTMLDivElement>) => setScroll(event.currentTarget.scrollTop)}>
@@ -616,7 +643,7 @@ export function MasterGrid(props: {
                 </th>
                 {nameCol >= 0 ? headCell(nameCol, 'name') : null}
                 {visible.map((k) => headCell(k))}
-                <th className="eqm-rm-cell" aria-label="목록에서 빼기" />
+                <th className="eqm-rm-cell" aria-label="목록에서 빼기" ref={dropRef} />
               </tr>
             </thead>
             {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 표 몸 Tab 정지: 지금 grid.js 표 몸 로빙 정지(초점 칸 하나)처럼 머리 줄 다음에 서고 커서 칸은 aria-selected 로 그린다 */}
@@ -659,7 +686,10 @@ export function MasterGrid(props: {
                           tabIndex={-1}
                           aria-label={`${name || '새 호기'} 고르기`}
                           checked={selected.has(row.id)}
-                          onChange={(event) => toggleRow(row.id, (event.nativeEvent as MouseEvent).shiftKey === true)}
+                          onChange={(event) => {
+                            toggleRow(row.id, (event.nativeEvent as MouseEvent).shiftKey === true)
+                            leaveCheck()
+                          }}
                         />
                       )}
                     </td>

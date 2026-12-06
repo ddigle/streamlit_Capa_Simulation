@@ -1,4 +1,4 @@
-// Purpose: 시험 — 설비 마스터 설비명 칸 붙여넣기가 지금 grid.js onPaste 설비명 갈래와 같다: 붙인 설비명으로 줄 맞대기 · 거절 한 줄(표 위) · 잠긴 칸 까닭 · 넘친 칸 수가 op 에 실림 · 붙여넣는 중 한 줄 · 열람 등급 · 편집 칸을 닫은 뒤 초점 · 표의 Tab 차례(머리 줄 다음 표 몸 정지 하나)와 붙여넣기 받는 곳.
+// Purpose: 시험 — 설비 마스터 설비명 칸 붙여넣기가 지금 grid.js onPaste 설비명 갈래와 같다: 붙인 설비명으로 줄 맞대기 · 거절 한 줄(표 위) · 잠긴 칸 까닭 · 넘친 칸 수가 op 에 실림 · 붙여넣는 중 한 줄 · 열람 등급 · 편집 칸을 닫은 뒤 초점 · 표의 Tab 차례(머리 줄 다음 표 몸 정지 하나)와 붙여넣기 받는 곳 · 줄 고르기 칸을 마우스로 누른 뒤 초점(표 몸 정지 또는 문서).
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MasterGrid, NOTE_MS } from './MasterGrid.tsx'
@@ -489,5 +489,75 @@ describe('표의 Tab 차례와 붙여넣기 받는 곳 — 지금 grid.js(머리
   it('칸 커서 테두리는 표 몸 정지가 키보드 초점일 때만이고 표 몸 자체에는 테두리가 없다(지금 .emg :focus-visible — 초점 칸 하나에만)', () => {
     expect(rule(MASTER_CSS, ".eqm-grid-table tbody:focus-visible td[aria-selected='true']")['outline']).toBe('2px solid var(--capa-accent)')
     expect(rule(MASTER_CSS, '.eqm-grid-table tbody:focus-visible')['outline']).toBe('none')
+  })
+})
+
+describe('줄 고르기 칸을 마우스로 누른 뒤 초점 — 지금 grid.js toggleRow → paintWindow(고르기 칸이 지워져 초점이 남지 않음 · 반박 npv2-1)', () => {
+  /** 크롬처럼 누르기 전에 고르기 칸이 초점을 받고(마우스 누름) 누른다 — 그동안 초점이 든 곳들을 돌려준다. */
+  function clickCheck(name: string): HTMLElement[] {
+    const box = screen.getByRole('checkbox', { name: `${name} 고르기` })
+    const seen: HTMLElement[] = []
+    const onIn = (event: Event) => seen.push(event.target as HTMLElement)
+    document.addEventListener('focusin', onIn)
+    box.focus()
+    fireEvent.click(box)
+    document.removeEventListener('focusin', onIn)
+    return seen
+  }
+
+  it('표 몸에 초점이 든 적 없는 새 표: 초점은 문서로 떨어지고(지금 BODY) 크롬의 다음 Tab 출발점은 머리 줄 마지막 정렬 단추와 표 몸 정지 사이 빈 칸이다 — Tab 은 표 몸 정지 · Shift+Tab 은 그 정렬 단추 · 붙여넣기는 받지 않음', () => {
+    const { onOps, grid } = mount()
+    const seen = clickCheck('EQ-2')
+    expect((screen.getByRole('checkbox', { name: 'EQ-2 고르기' }) as HTMLInputElement).checked).toBe(true)
+    expect(document.activeElement).toBe(document.body)
+    // 고르기 칸 다음에 초점이 잠깐 든 곳(크롬이 blur 뒤 출발점으로 삼는 칸) — 머리 줄 끝 빈 칸이고 tabindex 는 다시 뗀다.
+    const anchor = seen.at(-1) as HTMLElement
+    expect(anchor.tagName).toBe('TH')
+    expect(anchor.hasAttribute('tabindex')).toBe(false)
+    // 문서 차례에서 마지막 정렬 단추 뒤 · 표 몸 정지 앞이고 그 사이에 Tab 정지가 없다.
+    const stops = tabStops(grid)
+    const lastHead = stops.at(-2) as HTMLElement
+    expect(lastHead.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(anchor.compareDocumentPosition(bodyStop(grid)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(stops.at(-1)).toBe(bodyStop(grid))
+    expect(fireEvent.paste(document.body, { clipboardData: { getData: () => 'EQ-10\tQ\n' } })).toBe(true)
+    // 고르기 칸 초점은 「표 몸에 든 적」 으로 세지 않는다 — 한 번 더 눌러도 문서로 떨어진다.
+    clickCheck('EQ-10')
+    expect(document.activeElement).toBe(document.body)
+    expect(onOps).not.toHaveBeenCalled()
+  })
+
+  it('표 몸에 초점이 든 적 있는 표(설비명 누름 · 값 칸 편집 · Tab 으로 듦): 초점은 표 몸 정지로 돌아온다(지금 S.focus 칸) — 커서 그대로 · 붙여넣기는 커서 칸(설비명 갈래)을 따른다', () => {
+    const { onOps, grid } = mount()
+    fireEvent.click(screen.getByRole('button', { name: 'EQ-2 상세 열기' }))
+    clickCheck('EQ-10')
+    expect(document.activeElement).toBe(bodyStop(grid))
+    expect(cursorAt(grid)).toEqual([1, 1])
+    expect(!fireEvent.paste(bodyStop(grid), { clipboardData: { getData: () => 'EQ-10\tQ\n' } })).toBe(true)
+    expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-10'], cols: ['공정소분류'], rows: [['Q']], cut: 0, skipped: 0 }])
+    cleanup()
+    // 값 칸을 눌러 연 편집 칸에 든 초점도 센다 — 고르기 칸을 누르면(편집 칸은 그 blur 로 닫힘) 정지로 온다.
+    const second = mount()
+    const model = screen.getAllByRole('row')[2]?.querySelectorAll('td')[3] as HTMLElement
+    fireEvent.mouseDown(model)
+    fireEvent.click(model)
+    clickCheck('EQ-1')
+    expect(document.activeElement).toBe(bodyStop(second.grid))
+    cleanup()
+    // Tab 으로 표 몸 정지에 든 적도 센다.
+    const third = mount()
+    bodyStop(third.grid).focus()
+    bodyStop(third.grid).blur()
+    clickCheck('EQ-2')
+    expect(document.activeElement).toBe(bodyStop(third.grid))
+  })
+
+  it('고르기 칸에 초점이 들지 않은 누름(초점이 표 몸 밖)은 초점을 옮기지 않는다 — 지금 hadFocus 가 거짓이면 그대로', () => {
+    const { grid } = mount()
+    const all = tabStops(grid)[0] as HTMLElement
+    all.focus()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'EQ-2 고르기' }))
+    expect((screen.getByRole('checkbox', { name: 'EQ-2 고르기' }) as HTMLInputElement).checked).toBe(true)
+    expect(document.activeElement).toBe(all)
   })
 })
