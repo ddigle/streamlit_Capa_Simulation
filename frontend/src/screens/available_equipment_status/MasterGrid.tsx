@@ -4,9 +4,10 @@
 // 머리를 누르면 정렬(설비명 자연 차례가 처음 차례 — grid/core/equip/sort.ts), 고른 줄이 있으면 불러오기 줄 자리에 띠
 // 「선택 n대 · 값 넣기 ▾ · 일정 밀기 ▾ · 선택 n대 지우기 · 선택 풀기」(grid/core/equip/plan.ts 판정). 칸 고침 · 붙여넣기 ·
 // 한꺼번에 고치기 · 지우기 · 되살리기는 지금 op 낱말 그대로 서버 편집본에 보낸다(결정 7). 줄은 가상 스크롤(줄 높이 고정).
+// 설비명 칸에서 붙이면 붙인 설비명으로 줄을 맞대 옆 칸부터 펴고, 못 맞대거나 넣을 칸이 없으면 볼 칸 줄 위에 한 줄(지금 grid.js onPaste · showNote).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
 import { choiceOptions } from '../../grid/core/equip/choice.ts'
-import { parseClipboard, planPaste } from '../../grid/core/equip/paste.ts'
+import { namePasteRefusal, parseClipboard, pasteRowsByName, planPaste } from '../../grid/core/equip/paste.ts'
 import {
   applyLockText,
   lockedShiftCell,
@@ -37,6 +38,8 @@ export const REMOVE_W = 36
 // 좁은 창에서는 설비명 칸만 좁다(지금 grid.css @media (max-width: 640px) .emg-w-name).
 export const NARROW_MEDIA = '(max-width: 640px)'
 export const NARROW_NAME_W = 120
+// 표 위 한 줄이 걷히는 때(지금 grid.js showNote 의 6초).
+export const NOTE_MS = 6000
 
 /** 창이 NARROW_MEDIA 에 드는지 — 창 폭이 바뀌면 다시 그린다. */
 function subscribeNarrow(on: () => void): () => void {
@@ -118,6 +121,14 @@ export function MasterGrid(props: {
   const [cursor, setCursor] = useState<{ r: number; c: number }>({ r: 0, c: -1 })
   const [editing, setEditing] = useState<string | null>(null)
   const [scroll, setScroll] = useState(0)
+  const [note, setNote] = useState('')
+  const noteTimer = useRef<number | null>(null)
+  useEffect(
+    () => () => {
+      if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
+    },
+    [],
+  )
   const body = useRef<HTMLDivElement>(null)
   // 쌍 옮김으로 다시 선 표 — 앞 표의 굴림 · 고른 칸을 잇는다(gridCarry). 이 표가 선 쌍은 처음 그릴 때의 쌍이다.
   const [origin] = useState<{ pair: string; carried: GridView | null }>(() => {
@@ -282,8 +293,97 @@ export function MasterGrid(props: {
     }
   }
 
+  // 표 위 한 줄(지금 grid.js showNote — 설비명 칸 붙여넣기 거절 · 칸 수 상한 · 잠긴 칸 까닭): 새 줄이 앞 줄을 갈고 6초 뒤 걷힌다.
+  const showNote = (text: string) => {
+    if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
+    setNote(text)
+    noteTimer.current = window.setTimeout(() => {
+      noteTimer.current = null
+      setNote('')
+    }, NOTE_MS)
+  }
+  const closeNote = () => {
+    if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
+    noteTimer.current = null
+    setNote('')
+  }
+
+  // 설비명 칸에서 붙이기 — 지금 grid.js onPaste 의 설비명 갈래. 한 칸이면 붙이지 않고 한 줄. 설비명 옆 칸까지 붙였으면(엑셀에서 설비명
+  // 열부터 잡은 꼴) 줄은 보이는 차례가 아니라 붙인 설비명으로 불러온 줄(지운 줄 밖)에 맞대고(pasteRowsByName) 설비명 열은 열쇠라
+  // 세지 않는다 — 하나라도 못 맞대면 보내지 않고 한 줄. 설비명만 붙였으면 설비명 칸부터 펴 넣을 칸이 없다.
+  const pasteOnName = (event: ClipboardEvent<HTMLDivElement>) => {
+    const matrix = parseClipboard(event.clipboardData.getData('text/plain'))
+    event.preventDefault()
+    if (!matrix) {
+      showNote(MT.namePaste)
+      return
+    }
+    const at = live.findIndex((row) => row.id === ordered[cursor.r]?.id)
+    if (at < 0 || nameCol < 0) return
+    const order = [nameCol, ...visible]
+    let rowIds = live.map((row) => row.id)
+    let block: (readonly string[])[] = matrix
+    let from = { row: at, col: 0 }
+    if (matrix.some((line) => line.length > 1)) {
+      const matched = pasteRowsByName(
+        matrix,
+        live.map((row) => [row.id, row.values[nameCol]] as const),
+      )
+      const refusal = namePasteRefusal(matched)
+      if (refusal) {
+        showNote(refusal)
+        return
+      }
+      rowIds = matched.ids
+      block = matrix.map((line) => line.slice(1))
+      from = { row: 0, col: 1 }
+    }
+    const byName = new Map(order.map((k) => [columns[k]?.name ?? '', k]))
+    const byId = new Map(live.map((row) => [row.id, row]))
+    const limit = grid.limits?.pasteCells ?? 5000
+    const plan = planPaste(
+      block,
+      from.row,
+      from.col,
+      rowIds,
+      order.map((k) => columns[k]?.name ?? ''),
+      (id, name) => {
+        const row = byId.get(id)
+        const k = byName.get(name)
+        return row !== undefined && k !== undefined && editable(row, k)
+      },
+      limit,
+    )
+    if (plan.tooMany) {
+      showNote(MT.pasteTooMany(limit))
+      return
+    }
+    // 넣을 칸이 하나도 없으면 보내지 않고 처음 만난 잠금의 까닭(지금 lockNote), 까닭이 없으면 설비명 한 줄.
+    if (!plan.count) {
+      for (const id of plan.ids) {
+        const row = byId.get(id)
+        for (const name of plan.cols) {
+          const k = byName.get(name)
+          const lock = row !== undefined && k !== undefined ? locked(row, k) : null
+          const why = lock ? grid.lockReasons[lock] : ''
+          if (why) {
+            showNote(why)
+            return
+          }
+        }
+      }
+      showNote(MT.namePaste)
+      return
+    }
+    onOps([{ op: 'paste', ids: plan.ids, cols: plan.cols, rows: plan.rows, cut: plan.cut, skipped: plan.skipped }])
+  }
+
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
-    if (editing !== null || readOnly || cursor.c < 0) return
+    if (editing !== null || readOnly) return
+    if (cursor.c < 0) {
+      pasteOnName(event)
+      return
+    }
     const matrix = parseClipboard(event.clipboardData.getData('text/plain'))
     if (!matrix) return
     event.preventDefault()
@@ -348,30 +448,43 @@ export function MasterGrid(props: {
           }}
         />
       ) : null}
-      <div className="eqm-bar">
-        {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 칸 묶음 단추 묶음(지금 grid.js emg-seg) */}
-        <div className="eqm-seg" role="group" aria-label="볼 칸 묶음" data-testid="equipment_master_colset">
-          {grid.colSets.map(([key, label, tip]) => (
-            <button key={key} type="button" title={tip} aria-pressed={key === (set?.[0] ?? '')} onClick={() => pickColSet(key)}>
-              {label}
-            </button>
-          ))}
+      {/* 볼 칸 줄과 그 위에 뜨는 한 줄(지금 .emg-note.is-float — 흐름 밖이라 표를 밀지 않는다). */}
+      <div className="eqm-barwrap">
+        <div className="eqm-bar">
+          {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 칸 묶음 단추 묶음(지금 grid.js emg-seg) */}
+          <div className="eqm-seg" role="group" aria-label="볼 칸 묶음" data-testid="equipment_master_colset">
+            {grid.colSets.map(([key, label, tip]) => (
+              <button key={key} type="button" title={tip} aria-pressed={key === (set?.[0] ?? '')} onClick={() => pickColSet(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="eqm-legend">
+            <span className="eqm-scope" data-scope="scenario" title={`${grid.scenario.name || '지금 설비 시나리오'}에만 저장`}>
+              시나리오
+            </span>
+            <span
+              className="eqm-scope"
+              data-scope="layout"
+              title={grid.scenario.official === false ? `${grid.scenario.name || '지금 설비 시나리오'}에만 저장(공식과 다른 것만)` : '공식 배치에 저장'}
+            >
+              배치
+            </span>
+            <span className="eqm-scope" title="모든 설비 시나리오에 함께 저장">
+              공통
+            </span>
+          </div>
         </div>
-        <div className="eqm-legend">
-          <span className="eqm-scope" data-scope="scenario" title={`${grid.scenario.name || '지금 설비 시나리오'}에만 저장`}>
-            시나리오
-          </span>
-          <span
-            className="eqm-scope"
-            data-scope="layout"
-            title={grid.scenario.official === false ? `${grid.scenario.name || '지금 설비 시나리오'}에만 저장(공식과 다른 것만)` : '공식 배치에 저장'}
-          >
-            배치
-          </span>
-          <span className="eqm-scope" title="모든 설비 시나리오에 함께 저장">
-            공통
-          </span>
-        </div>
+        <output className="eqm-grid-note" hidden={!note} data-testid="equipment_grid_note">
+          {note ? (
+            <>
+              <span>{note}</span>
+              <button type="button" className="eqm-icon" aria-label={MT.closeNote} title={MT.closeNote} onClick={closeNote}>
+                <Icon name="close" />
+              </button>
+            </>
+          ) : null}
+        </output>
       </div>
       <div
         className="eq-grid"

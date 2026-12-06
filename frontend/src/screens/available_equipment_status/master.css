@@ -167,6 +167,33 @@
   border: 0;
   border-radius: 0;
 }
+/* 볼 칸 줄 위에 뜨는 한 줄 — 지금 grid.css .emg-note.is-float(흐름 밖 · 볼 칸 줄 자리 덮음 · 강조색 테두리 · 새 호기 칠, 위 모서리만 둥긂).
+   설비명 칸 붙여넣기 거절 · 칸 수 상한 · 잠긴 칸 까닭이 선다. 감싸개가 자리 잣대다(표 상자는 고른 줄 띠의 자리라 잣대로 두지 않는다). */
+.eqm-barwrap {
+  position: relative;
+}
+.eqm-grid-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 8;
+  min-height: 51px;
+  box-sizing: border-box;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 10px;
+  border: 1px solid var(--capa-accent);
+  border-radius: 8px 8px 0 0;
+  background: var(--capa-grid-new-fill);
+}
+.eqm-grid-note[hidden] {
+  display: none;
+}
+.eqm-grid-note > span {
+  flex: 1;
+}
 .eqm-foot {
   display: flex;
   flex-wrap: wrap;

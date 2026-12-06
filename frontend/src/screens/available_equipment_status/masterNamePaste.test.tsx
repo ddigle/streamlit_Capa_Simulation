@@ -1,0 +1,217 @@
+// Purpose: 시험 — 설비 마스터 설비명 칸 붙여넣기가 지금 grid.js onPaste 설비명 갈래와 같다: 붙인 설비명으로 줄 맞대기 · 거절 한 줄(표 위) · 잠긴 칸 까닭 · 넘친 칸 수가 op 에 실림.
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MasterGrid, NOTE_MS } from './MasterGrid.tsx'
+import { MT, type GridPayload, type MasterRow } from './masterTypes.ts'
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const repoRoot = here.slice(0, here.lastIndexOf('/frontend/src/screens/available_equipment_status/'))
+const CUR_GRID_JS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/equipment_master_grid_assets/grid.js`, 'utf8')
+const CUR_GRID_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/equipment_master_grid_assets/grid.css`, 'utf8')
+const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/master.css`, 'utf8')
+
+/** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음 — masterLook.test.ts rule 과 같은 셈, 그 파일 시험이 여기서 다시 돌지 않게 따로 둔다). */
+function rule(css: string, selector: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const match of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!(match[1] ?? '').split(',').map((part) => part.trim()).includes(selector)) continue
+    for (const line of (match[2] ?? '').split(';')) {
+      const at = line.indexOf(':')
+      if (at >= 0) out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+    }
+  }
+  return out
+}
+
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+  vi.useRealTimers()
+})
+
+// 설비명 · 공정소분류 · Model(기본 묶음) · 반입일정(전체 묶음 — 낡은 세션이면 잠김). 표는 설비명 자연 차례(EQ-1 · EQ-2 · EQ-10).
+const GRID: GridPayload = {
+  base: 'b#1',
+  columns: [
+    { name: '설비명', kind: 'name', scope: 'common', width: 'name', help: '공통' },
+    { name: '공정소분류', kind: 'text', scope: 'common', width: 'text', help: '공통' },
+    { name: 'Model', kind: 'text', scope: 'common', width: 'text', help: '공통' },
+    { name: '반입일정', kind: 'date', scope: 'scenario', width: 'date', help: '시나리오' },
+  ],
+  colSets: [
+    ['basic', '기본', '공정', [1, 2]],
+    ['all', '전체 39칸', '모든 칸', [3, 1, 2]],
+  ],
+  lockSets: { stale: [3] },
+  lockReasons: { stale: '일정 없이 연 상태라 일정 칸을 잠갔습니다', module: '모듈 묶음 좌표·크기는 Space 배치 편집기에서 고칩니다' },
+  rows: [],
+  counts: { loaded: 3, total: 3, limit: 1000 },
+  newRowsLocked: false,
+  deleteLock: null,
+  scenario: { name: '운영 일정', official: true },
+}
+
+const ROWS: MasterRow[] = [
+  { id: 's:EQ-10', values: ['EQ-10', 'P', 'M-10', ''] },
+  { id: 's:EQ-2', values: ['EQ-2', 'P', 'M-2', ''] },
+  { id: 's:EQ-1', values: ['EQ-1', 'P', 'M-1', ''] },
+]
+
+type Op = Record<string, unknown>
+
+function mount(props: { rows?: MasterRow[]; grid?: GridPayload; readOnly?: boolean } = {}) {
+  const onOps = vi.fn<(ops: Op[]) => void>()
+  const onRefuse = vi.fn<(text: string) => void>()
+  render(
+    <MasterGrid
+      grid={props.grid ?? GRID}
+      rows={props.rows ?? ROWS}
+      onOps={onOps}
+      readOnly={props.readOnly ?? false}
+      openId={null}
+      onOpen={vi.fn<(id: string) => void>()}
+      onUnload={vi.fn<(ids: string[]) => void>()}
+      onRefuse={onRefuse}
+    />,
+  )
+  return { onOps, onRefuse, grid: screen.getByRole('grid', { name: '설비 마스터' }) }
+}
+
+/** 그 줄 설비명을 누른 뒤(커서가 설비명 칸) 붙인다 — 기본 동작을 막았으면 true. */
+function pasteOnName(grid: HTMLElement, name: string, text: string): boolean {
+  fireEvent.click(screen.getByRole('button', { name: `${name} 상세 열기` }))
+  return !fireEvent.paste(grid, { clipboardData: { getData: () => text } })
+}
+
+const note = () => screen.getByTestId('equipment_grid_note')
+/** 한 줄 글(닫기 단추 아이콘 글자는 뺌). */
+const noteText = () => note().querySelector(':scope > span')?.textContent ?? ''
+
+describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래', () => {
+  it('(a) 설비명 열부터 붙인 덩이는 보이는 차례가 아니라 붙인 설비명(앞뒤 빈칸 뗌)으로 줄을 맞대고 옆 칸부터 편다 — 설비명 열은 세지 않는다', () => {
+    const { onOps, onRefuse, grid } = mount()
+    expect(pasteOnName(grid, 'EQ-1', 'EQ-10\tQ\tX10\n  EQ-1  \tQ\tX1\nEQ-2\tQ\tX2\n')).toBe(true)
+    expect(onOps).toHaveBeenCalledTimes(1)
+    expect(onOps.mock.calls[0]?.[0]).toEqual([
+      { op: 'paste', ids: ['s:EQ-10', 's:EQ-1', 's:EQ-2'], cols: ['공정소분류', 'Model'], rows: [['Q', 'X10'], ['Q', 'X1'], ['Q', 'X2']], cut: 0, skipped: 0 },
+    ])
+    expect(note().hidden).toBe(true)
+    expect(onRefuse).not.toHaveBeenCalled()
+  })
+
+  it('(a) 잠긴 칸 · 볼 칸 밖으로 넘친 칸은 넣지 못한 칸(skipped)으로 op 에 실린다 — 서버 결과 글 「넣지 못한 칸 n개」 의 재료', () => {
+    window.localStorage.setItem('capa.equipmentGrid.colSet', 'all')
+    const rows = ROWS.map((row) => (row.id === 's:EQ-2' ? { ...row, locks: ['stale'] } : row))
+    const { onOps, grid } = mount({ rows })
+    pasteOnName(grid, 'EQ-1', 'EQ-2\t2027-01-02\tQ\nEQ-1\t2027-01-01\tQ\tX1\textra\n')
+    expect(onOps.mock.calls[0]?.[0]).toEqual([
+      { op: 'paste', ids: ['s:EQ-2', 's:EQ-1'], cols: ['반입일정', '공정소분류', 'Model'], rows: [[null, 'Q', null], ['2027-01-01', 'Q', 'X1']], cut: 0, skipped: 2 },
+    ])
+  })
+
+  it('(b) 표에 없는 이름(대소문자만 다름 · 없는 이름)이 하나라도 있으면 보내지 않고 표 위 한 줄 — 알림창으로 보내지 않는다', () => {
+    const { onOps, onRefuse, grid } = mount()
+    expect(pasteOnName(grid, 'EQ-2', 'EQ-2\tQ\neq-1\tQ\nEQ-99\tQ\n')).toBe(true)
+    expect(onOps).not.toHaveBeenCalled()
+    expect(onRefuse).not.toHaveBeenCalled()
+    expect(note().hidden).toBe(false)
+    expect(noteText()).toBe('붙인 설비명 2개를 표에서 찾지 못해 붙이지 않았습니다 — eq-1, EQ-99 · 찾기 칸으로 불러온 뒤 다시 붙입니다')
+  })
+
+  it('(b) 지운 줄(불러온 줄 밖)의 이름 · 머리 줄 「설비명」 도 표에서 찾지 못한 이름이다', () => {
+    const rows = [...ROWS, { id: 's:EQ-3', values: ['EQ-3', 'P', 'M-3', ''], tag: 'deleted' }]
+    const { onOps, grid } = mount({ rows })
+    pasteOnName(grid, 'EQ-1', '설비명\t공정소분류\nEQ-3\tQ\n')
+    expect(onOps).not.toHaveBeenCalled()
+    expect(noteText()).toBe('붙인 설비명 2개를 표에서 찾지 못해 붙이지 않았습니다 — 설비명, EQ-3 · 찾기 칸으로 불러온 뒤 다시 붙입니다')
+  })
+
+  it('(b) 붙인 글에 같은 설비명이 두 번이면 보내지 않고 한 줄', () => {
+    const { onOps, grid } = mount()
+    pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\nEQ-2\tR\n')
+    expect(onOps).not.toHaveBeenCalled()
+    expect(noteText()).toBe('붙인 글에 같은 설비명이 두 번 있어 붙이지 않았습니다 — EQ-2')
+  })
+
+  it('(b) 설비명만 붙였거나(여러 줄) 한 칸이면 붙이지 않고 「설비명은 붙여 넣지 않습니다」 — 기본 붙여넣기도 막는다', () => {
+    const { onOps, grid } = mount()
+    expect(pasteOnName(grid, 'EQ-1', 'EQ-2\nEQ-10\n')).toBe(true)
+    expect(noteText()).toBe(MT.namePaste)
+    expect(pasteOnName(grid, 'EQ-2', 'DEMO-한칸')).toBe(true)
+    expect(noteText()).toBe(MT.namePaste)
+    expect(onOps).not.toHaveBeenCalled()
+  })
+
+  it('(d) 넣을 칸이 모두 잠겼으면 보내지 않고 처음 만난 잠금의 까닭(서버 lockReasons)', () => {
+    window.localStorage.setItem('capa.equipmentGrid.colSet', 'all')
+    const rows = ROWS.map((row) => ({ ...row, locks: ['stale'] }))
+    const { onOps, grid } = mount({ rows })
+    pasteOnName(grid, 'EQ-1', 'EQ-2\t2027-01-02\nEQ-1\t2027-01-01\n')
+    expect(onOps).not.toHaveBeenCalled()
+    expect(noteText()).toBe('일정 없이 연 상태라 일정 칸을 잠갔습니다')
+  })
+
+  it('칸 수 상한을 넘으면 보내지 않고 지금 문장 그대로 한 줄', () => {
+    const { onOps, grid } = mount({ grid: { ...GRID, limits: { pasteCells: 3 } } })
+    pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\tX\nEQ-1\tQ\tX\n')
+    expect(onOps).not.toHaveBeenCalled()
+    expect(noteText()).toBe('한 번에 3칸까지 붙입니다 — 더 많으면 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 를 씁니다')
+  })
+
+  it('(d) 열람 등급(읽기 전용)은 지금 새 앱처럼 붙여넣기를 받지 않는다 — op · 한 줄 없음', () => {
+    const { onOps, grid } = mount({ readOnly: true })
+    expect(pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\nEQ-1\tQ\n')).toBe(false)
+    expect(onOps).not.toHaveBeenCalled()
+    expect(note().hidden).toBe(true)
+  })
+
+  it('(c) 설비명 밖 칸에서 붙이면 이 고침 전처럼 보이는 차례로 편다(op 꼴 그대로)', () => {
+    const { onOps, grid } = mount()
+    fireEvent.click(screen.getByRole('button', { name: 'EQ-1 상세 열기' }))
+    fireEvent.keyDown(grid, { key: 'ArrowRight' })
+    fireEvent.keyDown(grid, { key: 'ArrowRight' })
+    expect(!fireEvent.paste(grid, { clipboardData: { getData: () => 'A\nB\n' } })).toBe(true)
+    expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-1', 's:EQ-2'], cols: ['Model'], rows: [['A'], ['B']] }])
+    expect(note().hidden).toBe(true)
+  })
+
+  it('한 줄은 새 줄이 갈고 6초 뒤 걷히며 「알림 닫기」 로 닫힌다', () => {
+    vi.useFakeTimers()
+    const { grid } = mount()
+    pasteOnName(grid, 'EQ-1', 'EQ-2\tQ\nEQ-2\tR\n')
+    expect(noteText()).toContain('두 번')
+    act(() => vi.advanceTimersByTime(NOTE_MS - 1000))
+    pasteOnName(grid, 'EQ-1', 'DEMO-한칸')
+    expect(noteText()).toBe(MT.namePaste)
+    act(() => vi.advanceTimersByTime(NOTE_MS - 1))
+    expect(note().hidden).toBe(false)
+    act(() => vi.advanceTimersByTime(1))
+    expect(note().hidden).toBe(true)
+    pasteOnName(grid, 'EQ-1', 'DEMO-한칸')
+    fireEvent.click(screen.getByRole('button', { name: MT.closeNote }))
+    expect(note().hidden).toBe(true)
+  })
+
+  it('글은 지금 grid.js 글 그대로다(NAME_PASTE_NOTE · 칸 수 상한)', () => {
+    expect(CUR_GRID_JS).toContain(`const NAME_PASTE_NOTE = '${MT.namePaste}'`)
+    expect(CUR_GRID_JS).toContain(
+      "showNote(S, '한 번에 ' + (Number((S.data.limits || {}).pasteCells) || 5000).toLocaleString() + '칸까지 붙입니다 — 더 많으면 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 를 씁니다')",
+    )
+    expect(MT.pasteTooMany(5000)).toBe('한 번에 5,000칸까지 붙입니다 — 더 많으면 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 를 씁니다')
+  })
+
+  it('한 줄 꼴은 지금 .emg-note.is-float(볼 칸 줄 위에 뜸 · 강조색 테두리 · 새 호기 칠)이다', () => {
+    const base = rule(CUR_GRID_CSS, '.emg-note')
+    const float = rule(CUR_GRID_CSS, '.emg-note.is-float')
+    const mine = rule(MASTER_CSS, '.eqm-grid-note')
+    for (const name of ['position', 'left', 'right', 'top', 'z-index', 'min-height', 'box-sizing', 'border-radius']) expect([name, mine[name]]).toEqual([name, float[name]])
+    for (const name of ['display', 'gap', 'align-items', 'padding']) expect([name, mine[name]]).toEqual([name, base[name]])
+    expect(float['border']).toBe('1px solid var(--emg-accent)')
+    expect(mine['border']).toBe('1px solid var(--capa-accent)')
+    expect(base['background']).toBe('var(--emg-new-fill)')
+    expect(mine['background']).toBe('var(--capa-grid-new-fill)')
+    expect(rule(CUR_GRID_CSS, '.emg-note span')['flex']).toBe(rule(MASTER_CSS, '.eqm-grid-note > span')['flex'])
+    expect(rule(MASTER_CSS, '.eqm-barwrap')['position']).toBe('relative')
+  })
+})

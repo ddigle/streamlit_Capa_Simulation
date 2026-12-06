@@ -269,4 +269,7 @@ export const MT = {
   ] as const,
   tierTags: { required: '필수', calc: '가용대수', map: '도면' } as Record<string, string>,
   closeNote: '알림 닫기',
+  // 설비명 칸 붙여넣기 · 칸 수 상한 — 지금 grid.js NAME_PASTE_NOTE · onPaste 의 브라우저 한 줄(표 위에 뜸).
+  namePaste: '설비명은 붙여 넣지 않습니다 — 이름은 오른쪽 호기 상세의 설비명 칸에서 바꿉니다',
+  pasteTooMany: (limit: number) => '한 번에 ' + limit.toLocaleString() + '칸까지 붙입니다 — 더 많으면 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 를 씁니다',
 } as const
