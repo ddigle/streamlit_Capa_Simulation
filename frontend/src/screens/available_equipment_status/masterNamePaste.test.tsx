@@ -1,4 +1,4 @@
-// Purpose: 시험 — 설비 마스터 설비명 칸 붙여넣기가 지금 grid.js onPaste 설비명 갈래와 같다: 붙인 설비명으로 줄 맞대기 · 거절 한 줄(표 위) · 잠긴 칸 까닭 · 넘친 칸 수가 op 에 실림 · 붙여넣는 중 한 줄 · 열람 등급 · 편집 칸을 닫은 뒤 초점.
+// Purpose: 시험 — 설비 마스터 설비명 칸 붙여넣기가 지금 grid.js onPaste 설비명 갈래와 같다: 붙인 설비명으로 줄 맞대기 · 거절 한 줄(표 위) · 잠긴 칸 까닭 · 넘친 칸 수가 op 에 실림 · 붙여넣는 중 한 줄 · 열람 등급 · 편집 칸을 닫은 뒤 초점 · 표의 Tab 차례(머리 줄 다음 표 몸 정지 하나)와 붙여넣기 받는 곳.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MasterGrid, NOTE_MS } from './MasterGrid.tsx'
@@ -76,6 +76,26 @@ function mount(props: { rows?: MasterRow[]; grid?: GridPayload; readOnly?: boole
     />,
   )
   return { onOps, onRefuse, grid: screen.getByRole('grid', { name: '설비 마스터' }) }
+}
+
+/** 표 몸의 Tab 정지(tbody) — 지금 grid.js 의 표 몸 로빙 정지(초점 칸 하나)처럼 머리 줄 고르기 칸 · 정렬 단추 다음에 선다. */
+function bodyStop(grid: HTMLElement): HTMLElement {
+  return grid.querySelector('tbody') as HTMLElement
+}
+
+/** 표 상자 안에서 Tab 이 서는 것들(문서 차례) — jsdom 은 Tab 을 누르지 못해 tabIndex 로 센다. */
+function tabStops(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>('*')).filter((el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled)
+}
+
+/** 커서가 놓인 칸(aria-selected) — 줄 · 칸 차례 [줄 번호, 칸 번호(td 차례)]. */
+function cursorAt(grid: HTMLElement): [number, number] {
+  const rows = Array.from(bodyStop(grid).querySelectorAll('tr'))
+  for (const [r, tr] of rows.entries()) {
+    const at = Array.from(tr.querySelectorAll('td')).findIndex((td) => td.getAttribute('aria-selected') === 'true')
+    if (at >= 0) return [r, at]
+  }
+  return [-1, -1]
 }
 
 /** 그 줄 설비명을 누른 뒤(커서가 설비명 칸) 붙인다 — 기본 동작을 막았으면 true. 사용자 길 그대로 붙여넣기는 누른 설비명 단추에서
@@ -194,23 +214,24 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     expect(onOps).not.toHaveBeenCalled()
   })
 
-  it('설비명 갈래는 표 몸 칸에서 일어난 붙여넣기만 받는다 — 머리 정렬 단추 · 고르기 칸에 초점이 있으면 받지 않고, 표 자체(Tab 으로 들어온 첫 칸)는 받는다', () => {
+  it('설비명 갈래는 표 몸에서 일어난 붙여넣기만 받는다 — 머리 정렬 단추 · 고르기 칸 · 표 상자 자체는 받지 않고, 표 몸 Tab 정지(tbody)는 받는다', () => {
     const { onOps, grid } = mount()
     const text = 'EQ-2\tQ\nEQ-1\tR\n'
     expect(fireEvent.paste(screen.getByRole('button', { name: /공정소분류/ }), { clipboardData: { getData: () => text } })).toBe(true)
     expect(fireEvent.paste(screen.getByRole('checkbox', { name: 'EQ-1 고르기' }), { clipboardData: { getData: () => text } })).toBe(true)
+    expect(fireEvent.paste(grid, { clipboardData: { getData: () => text } })).toBe(true)
     expect(onOps).not.toHaveBeenCalled()
     expect(note().hidden).toBe(true)
-    expect(fireEvent.paste(grid, { clipboardData: { getData: () => text } })).toBe(false)
+    expect(fireEvent.paste(bodyStop(grid), { clipboardData: { getData: () => text } })).toBe(false)
     expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-2', 's:EQ-1'], cols: ['공정소분류'], rows: [['Q'], ['R']], cut: 0, skipped: 0 }])
   })
 
   it('(c) 설비명 밖 칸에서 붙이면 이 고침 전처럼 보이는 차례로 편다(op 꼴 그대로) — 한 줄은 지금처럼 답이 올 때까지 「붙여넣는 중」', async () => {
     const { onOps, grid } = mount()
     fireEvent.click(screen.getByRole('button', { name: 'EQ-1 상세 열기' }))
-    fireEvent.keyDown(grid, { key: 'ArrowRight' })
-    fireEvent.keyDown(grid, { key: 'ArrowRight' })
-    expect(!fireEvent.paste(grid, { clipboardData: { getData: () => 'A\nB\n' } })).toBe(true)
+    fireEvent.keyDown(bodyStop(grid), { key: 'ArrowRight' })
+    fireEvent.keyDown(bodyStop(grid), { key: 'ArrowRight' })
+    expect(!fireEvent.paste(bodyStop(grid), { clipboardData: { getData: () => 'A\nB\n' } })).toBe(true)
     expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-1', 's:EQ-2'], cols: ['Model'], rows: [['A'], ['B']] }])
     expect(noteText()).toBe('붙여넣는 중 — 2줄')
     await flush()
@@ -259,10 +280,10 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     fireEvent.change(input, { target: { value: 'DEMO-ESC' } })
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(screen.queryByRole('textbox', { name: 'Model' })).toBeNull()
-    expect(document.activeElement).toBe(grid)
+    expect(document.activeElement).toBe(bodyStop(grid))
     expect(onOps).not.toHaveBeenCalled()
-    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
-    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
+    fireEvent.keyDown(bodyStop(grid), { key: 'ArrowLeft' })
+    fireEvent.keyDown(bodyStop(grid), { key: 'ArrowLeft' })
     // 크롬은 초점이 든 표 안의 선택 영역 시작 칸(누른 값 칸)에서 사건을 쏜다 — 그 칸이 대상이어도 커서(설비명 칸)를 따른다.
     expect(!fireEvent.paste(model, { clipboardData: { getData: () => 'EQ-2\tQ\tDEMO-JK2\n' } })).toBe(true)
     expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'paste', ids: ['s:EQ-2'], cols: ['공정소분류', 'Model'], rows: [['Q', 'DEMO-JK2']], cut: 0, skipped: 0 }])
@@ -278,7 +299,7 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     fireEvent.mouseDown(date)
     fireEvent.click(date)
     expect(screen.queryByRole('textbox')).toBeNull()
-    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
+    fireEvent.keyDown(bodyStop(grid), { key: 'ArrowLeft' })
     const text = 'EQ-2\tQ\tQ\tDEMO-LK2\n'
     const rm = screen.getAllByRole('button', { name: '목록에서 빼기 (지우는 것이 아닙니다)' })[0] as HTMLElement
     expect(fireEvent.paste(rm, { clipboardData: { getData: () => text } })).toBe(true)
@@ -297,7 +318,7 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     const input = screen.getByRole('textbox', { name: 'Model' })
     fireEvent.change(input, { target: { value: 'DEMO-ENTER' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(document.activeElement).toBe(grid)
+    expect(document.activeElement).toBe(bodyStop(grid))
     expect(onOps).toHaveBeenCalledTimes(1)
     expect(onOps.mock.calls[0]?.[0]).toEqual([{ op: 'cell', id: 's:EQ-1', col: 'Model', text: 'DEMO-ENTER' }])
     fireEvent.mouseDown(model)
@@ -358,5 +379,80 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     const close = rule(CUR_CHANGES_CSS, '.emg-icon')
     const mineClose = rule(MASTER_CSS, '.eqm-grid-note > .eqm-icon')
     for (const name of ['width', 'height', 'padding', 'flex']) expect([name, mineClose[name]]).toEqual([name, close[name]])
+  })
+})
+
+describe('표의 Tab 차례와 붙여넣기 받는 곳 — 지금 grid.js(머리 줄 다음 표 몸 정지 하나 · 표 몸 칸만 붙여넣기 · 반박 F5)', () => {
+  it('표 안 Tab 정지는 머리 「불러온 호기 모두 고르기」 → 머리 정렬 단추(설비명 · 볼 칸) → 표 몸 정지 하나 차례이고 표 상자 자체는 정지가 아니다', () => {
+    const { grid } = mount()
+    const stops = tabStops(grid)
+    const label = (el: HTMLElement) => (el.tagName === 'TBODY' ? 'TBODY' : (el.getAttribute('aria-label') ?? el.querySelector('span')?.textContent ?? el.tagName))
+    expect(stops.map(label)).toEqual(['불러온 호기 모두 고르기', '설비명', '공정소분류', 'Model', 'TBODY'])
+    expect(stops.at(-1)).toBe(bodyStop(grid))
+    expect(grid.tabIndex).toBe(-1)
+  })
+
+  it('Tab 으로 든 첫 정지(모두 고르기) · 둘째 정지(정렬 단추)에서 붙이면 받지 않는다 — 커서가 설비명 칸이든 값 칸이든 op · 한 줄 없음', () => {
+    const { onOps, grid } = mount()
+    const [all, sortName] = tabStops(grid)
+    const block = 'EQ-2\tQ\tDEMO-T1\n'
+    expect(fireEvent.paste(all as HTMLElement, { clipboardData: { getData: () => block } })).toBe(true)
+    expect(fireEvent.paste(sortName as HTMLElement, { clipboardData: { getData: () => block } })).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'EQ-1 상세 열기' }))
+    fireEvent.keyDown(bodyStop(grid), { key: 'ArrowRight' })
+    expect(cursorAt(grid)[1]).toBe(2)
+    expect(fireEvent.paste(all as HTMLElement, { clipboardData: { getData: () => 'A\tB\nC\tD\n' } })).toBe(true)
+    expect(fireEvent.paste(sortName as HTMLElement, { clipboardData: { getData: () => 'A\tB\nC\tD\n' } })).toBe(true)
+    expect(onOps).not.toHaveBeenCalled()
+    expect(note().hidden).toBe(true)
+  })
+
+  it('표 몸 정지에서 Tab · Shift+Tab 은 막지 않는다(브라우저가 다음 · 앞 정지로 옮김) — 커서는 그대로', () => {
+    const { grid } = mount()
+    const before = cursorAt(grid)
+    expect(fireEvent.keyDown(bodyStop(grid), { key: 'Tab' })).toBe(true)
+    expect(fireEvent.keyDown(bodyStop(grid), { key: 'Tab', shiftKey: true })).toBe(true)
+    expect(cursorAt(grid)).toEqual(before)
+  })
+
+  it('머리 줄 고르기 칸 · 정렬 단추에서 누른 키(Space · Enter · 화살표)는 칸 손짓으로 가지 않는다 — 커서 줄을 고르거나 상세를 열지 않는다', () => {
+    const onOpen = vi.fn<(id: string) => void>()
+    const onOps = vi.fn<(ops: Op[]) => unknown>()
+    render(<MasterGrid grid={GRID} rows={ROWS} onOps={onOps} readOnly={false} openId={null} onOpen={onOpen} onUnload={vi.fn<(ids: string[]) => void>()} onRefuse={vi.fn<(text: string) => void>()} />)
+    const grid = screen.getByRole('grid', { name: '설비 마스터' })
+    const [all, sortName] = tabStops(grid) as [HTMLElement, HTMLElement]
+    const before = cursorAt(grid)
+    expect(fireEvent.keyDown(all, { key: ' ' })).toBe(true)
+    expect(fireEvent.keyDown(all, { key: 'ArrowDown' })).toBe(true)
+    expect(fireEvent.keyDown(sortName, { key: 'Enter' })).toBe(true)
+    expect(fireEvent.keyDown(sortName, { key: 'ArrowRight' })).toBe(true)
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(onOps).not.toHaveBeenCalled()
+    expect(cursorAt(grid)).toEqual(before)
+    expect((screen.getByRole('checkbox', { name: 'EQ-1 고르기' }) as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('반박 F4 길은 그대로 받는다 — 값 칸 편집 칸을 Escape 로 닫으면 초점이 표 몸 정지로 오고 ← 로 설비명 칸에 가 붙이면(사건이 그 값 칸 TD · 표 몸 정지 어디서 떠도) 이름으로 맞댄다', async () => {
+    const { onOps, grid } = mount()
+    const model = screen.getAllByRole('row')[1]?.querySelectorAll('td')[3] as HTMLElement
+    fireEvent.mouseDown(model)
+    fireEvent.click(model)
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Model' }), { key: 'Escape' })
+    expect(document.activeElement).toBe(bodyStop(grid))
+    fireEvent.keyDown(bodyStop(grid), { key: 'ArrowLeft' })
+    fireEvent.keyDown(bodyStop(grid), { key: 'ArrowLeft' })
+    expect(cursorAt(grid)).toEqual([0, 1])
+    expect(!fireEvent.paste(bodyStop(grid), { clipboardData: { getData: () => 'EQ-2\tQ\tDEMO-F4a\n' } })).toBe(true)
+    expect(!fireEvent.paste(model, { clipboardData: { getData: () => 'EQ-1\tQ\tDEMO-F4b\n' } })).toBe(true)
+    expect(onOps.mock.calls.map((call) => call[0])).toEqual([
+      [{ op: 'paste', ids: ['s:EQ-2'], cols: ['공정소분류', 'Model'], rows: [['Q', 'DEMO-F4a']], cut: 0, skipped: 0 }],
+      [{ op: 'paste', ids: ['s:EQ-1'], cols: ['공정소분류', 'Model'], rows: [['Q', 'DEMO-F4b']], cut: 0, skipped: 0 }],
+    ])
+    await flush()
+  })
+
+  it('칸 커서 테두리는 표 몸 정지가 키보드 초점일 때만이고 표 몸 자체에는 테두리가 없다(지금 .emg :focus-visible — 초점 칸 하나에만)', () => {
+    expect(rule(MASTER_CSS, ".eqm-grid-table tbody:focus-visible td[aria-selected='true']")['outline']).toBe('2px solid var(--capa-accent)')
+    expect(rule(MASTER_CSS, '.eqm-grid-table tbody:focus-visible')['outline']).toBe('none')
   })
 })

@@ -180,7 +180,9 @@ describe('설비 마스터 줄 · 칸 칠 — 지금 cells.css · grid.css', () 
   it('칸 커서 테두리는 키보드 초점일 때만(지금 .emg :focus-visible)', () => {
     expect(rule(CUR_CELLS_CSS, '.emg :focus-visible')['outline']).toBe('2px solid var(--emg-accent)')
     expect(rule(MASTER_CSS, ".eq-grid-table.eqm-grid-table td[aria-selected='true']")['outline']).toBe('none')
-    expect(rule(MASTER_CSS, ".eq-grid:focus-visible .eqm-grid-table td[aria-selected='true']")['outline']).toBe('2px solid var(--capa-accent)')
+    // 키보드 초점은 표 몸 Tab 정지(tbody)에 든다(지금 grid.js 처럼 머리 줄 다음 정지 하나) — 표 몸 자체에는 테두리가 없다.
+    expect(rule(MASTER_CSS, ".eqm-grid-table tbody:focus-visible td[aria-selected='true']")['outline']).toBe('2px solid var(--capa-accent)')
+    expect(rule(MASTER_CSS, '.eqm-grid-table tbody:focus-visible')['outline']).toBe('none')
   })
 })
 

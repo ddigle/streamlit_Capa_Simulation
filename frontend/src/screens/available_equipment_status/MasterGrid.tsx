@@ -6,6 +6,7 @@
 // 한꺼번에 고치기 · 지우기 · 되살리기는 지금 op 낱말 그대로 서버 편집본에 보낸다(결정 7). 줄은 가상 스크롤(줄 높이 고정).
 // 설비명 칸에서 붙이면 붙인 설비명으로 줄을 맞대 옆 칸부터 펴고, 못 맞대거나 넣을 칸이 없으면 볼 칸 줄 위에 한 줄(지금 grid.js onPaste · showNote).
 // 붙여넣기 op 를 보낸 뒤 답이 올 때까지 그 한 줄은 「붙여넣는 중 — n줄」. 편집 칸을 자판 · 고르기로 닫으면 초점이 표로 돌아온다.
+// Tab 차례는 지금 grid.js 처럼 머리 줄(모두 고르기 · 정렬 단추) 다음 표 몸 정지 하나(tbody)이고, 칸 키 · 붙여넣기는 표 몸에서 일어난 것만 받는다.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
 import { choiceOptions } from '../../grid/core/equip/choice.ts'
 import { namePasteRefusal, parseClipboard, pasteRowsByName, planPaste } from '../../grid/core/equip/paste.ts'
@@ -127,8 +128,9 @@ export function MasterGrid(props: {
   // 진행 한 줄(붙여넣는 중)의 차례 — 0 이면 지금 한 줄은 진행 한 줄이 아니다(지금 grid.js S.noteSeq). pasteSeq 는 보낸 붙여넣기 차례.
   const noteSeq = useRef(0)
   const pasteSeq = useRef(0)
-  // 편집 칸을 Escape · Enter · 고르기로 닫으면 칸이 내려간 뒤 초점을 표로 돌린다(지금 grid.js S.wantFocus) — 자판으로 이어 옮기고 붙인다.
-  const gridRef = useRef<HTMLDivElement>(null)
+  // 표 몸의 Tab 정지(tbody — 지금 grid.js 표 몸 로빙 정지처럼 머리 줄 다음). 편집 칸을 Escape · Enter · 고르기로 닫으면 칸이 내려간 뒤
+  // 초점을 이 정지로 돌린다(지금 grid.js S.wantFocus) — 자판으로 이어 옮기고 붙인다.
+  const stopRef = useRef<HTMLTableSectionElement>(null)
   const wantFocus = useRef(false)
   useEffect(
     () => () => {
@@ -253,7 +255,7 @@ export function MasterGrid(props: {
     if ((row.values[col] ?? '') === text) return
     onOps([{ op: 'cell', id: row.id, col: columns[col]?.name, text }])
   }
-  // 편집 칸을 자판(Escape · Enter)이나 고르기로 닫았다 — 칸이 내려간 뒤 표에 초점(지금 grid.js commitEdit · Escape 의 S.wantFocus).
+  // 편집 칸을 자판(Escape · Enter)이나 고르기로 닫았다 — 칸이 내려간 뒤 표 몸 정지에 초점(지금 grid.js commitEdit · Escape 의 S.wantFocus).
   // 칸이 선 채 초점을 옮기면 onBlur 가 한 번 더 commit 하므로 그린 뒤에 옮긴다. 다른 곳을 눌러 빠진 초점(blur)은 돌리지 않는다.
   const closeByKey = () => {
     wantFocus.current = true
@@ -261,8 +263,20 @@ export function MasterGrid(props: {
   useLayoutEffect(() => {
     if (editing !== null || !wantFocus.current) return
     wantFocus.current = false
-    gridRef.current?.focus({ preventScroll: true })
+    stopRef.current?.focus({ preventScroll: true })
   }, [editing])
+
+  // 칸 키 · 붙여넣기를 받는 곳 — 지금 grid.js 는 표 몸(body)에 귀를 달고 칸(data-col)에서 일어난 것만 받는다. 표 몸 정지(tbody) 자체와
+  // 표 몸 칸이면 받고, 머리 줄(모두 고르기 · 정렬 단추) · 줄 고르기 칸 · 목록에서 빼기 칸 · 표 상자 자체는 받지 않는다(브라우저 기본 —
+  // Space 고름 · Enter 정렬 · Tab 옮김). 크롬은 초점이 든 표 안에 선택 영역(값 칸을 누를 때 생긴 글자 자리)이 있으면 그 시작 칸에서
+  // 붙여넣기를 쏜다 — 값 칸을 눌렀다 닫고 ← 로 설비명 칸에 온 붙여넣기는 그 값 칸(TD)에서 뜬다.
+  const fromBody = (target: EventTarget) => {
+    const stop = stopRef.current
+    if (!stop || !(target instanceof Element)) return false
+    if (target === stop) return true
+    const cell = target.closest('td')
+    return cell !== null && stop.contains(cell) && !cell.classList.contains('eqm-check-cell') && !cell.classList.contains('eqm-rm-cell')
+  }
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (editing !== null) return
@@ -271,8 +285,10 @@ export function MasterGrid(props: {
       props.onUndo?.()
       return
     }
+    if (!fromBody(event.target)) return
     const at = visible.indexOf(cursor.c)
-    const moves: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1], Tab: [0, 1] }
+    // 칸 옮김은 화살표만 — Tab · Shift+Tab 은 지금 grid.js 처럼 막지 않아 표 몸 정지에서 다음 · 앞 Tab 정지로 나간다.
+    const moves: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] }
     const step = moves[event.key]
     if (step) {
       event.preventDefault()
@@ -411,16 +427,12 @@ export function MasterGrid(props: {
 
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     if (editing !== null) return
+    // 지금 grid.js 는 표 몸 칸(data-col)에서 일어난 붙여넣기만 받는다 — 머리 줄 · 고르기 칸 · 목록에서 빼기 칸 · 표 상자에서 뜬 것은
+    // 받지 않는다(fromBody). 받으면 사건이 뜬 칸이 아니라 커서 칸을 따른다(표 몸 정지 · 선택 영역 시작 칸에서 떠도).
+    if (!fromBody(event.target)) return
     if (cursor.c < 0) {
-      // 지금 grid.js 는 표 몸 칸(data-col)에서 일어난 붙여넣기만 받는다 — 머리 줄 · 고르기 칸 · 목록에서 빼기 칸에 초점이 있으면
-      // 받지 않는다. 표 자체(초점이 표에 있음 — 커서 칸)와 설비명 칸만 설비명 갈래로 간다. 열람 등급도 이 갈래를 탄다(지금 onPaste 는
-      // 등급으로 거르지 않는다) — 모든 칸이 잠겨(locked → grade) 한 칸이면 설비명 한 줄, 맞는 덩이면 등급 까닭, 못 찾은 이름이면 거절 글.
-      // 크롬은 초점이 든 표 안에 선택 영역(값 칸을 누를 때 생긴 글자 자리)이 있으면 그 시작 칸에서 사건을 쏜다 — 값 칸을 눌렀다 닫고
-      // ← 로 설비명 칸에 온 붙여넣기는 그 값 칸(TD)에서 뜬다. 표 몸 칸이면 커서(설비명 칸)를 따르고, 머리 줄 · 고르기 칸 · 빼기 칸은 받지 않는다.
-      const target = event.target as HTMLElement
-      const cell = target.closest('td')
-      const inBody = cell !== null && cell.closest('tbody') !== null && !cell.classList.contains('eqm-check-cell') && !cell.classList.contains('eqm-rm-cell')
-      if (target !== event.currentTarget && !inBody) return
+      // 커서가 설비명 칸이면 설비명 갈래. 열람 등급도 이 갈래를 탄다(지금 onPaste 는 등급으로 거르지 않는다) — 모든 칸이 잠겨
+      // (locked → grade) 한 칸이면 설비명 한 줄, 맞는 덩이면 등급 까닭, 못 찾은 이름이면 거절 글.
       pasteOnName(event)
       return
     }
@@ -527,13 +539,13 @@ export function MasterGrid(props: {
           ) : null}
         </output>
       </div>
+      {/* 키 · 붙여넣기 귀는 표에 달고 받는 곳은 fromBody 가 가린다. Tab 정지는 표 상자가 아니라(-1 — 초점은 받되 Tab 이 서지 않음) 머리 줄 다음의 표 몸(tbody)이다. */}
       <div
-        ref={gridRef}
         className="eq-grid"
         role="grid"
         aria-label="설비 마스터"
         aria-rowcount={ordered.length + 1}
-        tabIndex={0}
+        tabIndex={-1}
         onKeyDown={onKey}
         onPaste={onPaste}
         data-testid="equipment_grid_table"
@@ -566,7 +578,8 @@ export function MasterGrid(props: {
                 <th className="eqm-rm-cell" aria-label="목록에서 빼기" />
               </tr>
             </thead>
-            <tbody>
+            {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 표 몸 Tab 정지: 지금 grid.js 표 몸 로빙 정지(초점 칸 하나)처럼 머리 줄 다음에 서고 커서 칸은 aria-selected 로 그린다 */}
+            <tbody ref={stopRef} tabIndex={0}>
               {start > 0 ? (
                 <tr style={{ height: start * ROW_PX }} aria-hidden="true">
                   {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- 가상 스크롤 자리 메움 줄(보이지 않음) */}

@@ -452,11 +452,15 @@
 .eq-grid-table.eqm-grid-table tr[data-tag='deleted'] .eqm-name-text {
   text-decoration: line-through;
 }
-/* 칸 커서 테두리는 키보드 초점일 때만(지금 cells.css .emg :focus-visible — 마우스로 고른 칸 · 처음 그린 표에는 테두리가 없다). */
+/* 칸 커서 테두리는 키보드 초점일 때만(지금 cells.css .emg :focus-visible — 마우스로 고른 칸 · 처음 그린 표에는 테두리가 없다).
+   키보드 초점은 머리 줄 다음의 표 몸 Tab 정지(tbody)에 들고, 지금처럼 테두리는 커서 칸 하나에만 선다(표 몸 자체에는 없음). */
 .eq-grid-table.eqm-grid-table td[aria-selected='true'] {
   outline: none;
 }
-.eq-grid:focus-visible .eqm-grid-table td[aria-selected='true'] {
+.eqm-grid-table tbody:focus-visible {
+  outline: none;
+}
+.eqm-grid-table tbody:focus-visible td[aria-selected='true'] {
   outline: 2px solid var(--capa-accent);
   outline-offset: -2px;
 }
