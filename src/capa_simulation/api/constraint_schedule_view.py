@@ -27,6 +27,39 @@ if TYPE_CHECKING:
 SUBJECT: Final = "개조 일정"
 
 
+# 「개조 달 최저 여유」 칸 key — 지금 컴포넌트(render_schedule_kpis)가 그 칸에 다는 위젯 key.
+TIGHTEST_KPI_KEY: Final = "constraint_sim_sched_kpi_lowest"
+
+
+def tightest_kpi_extras(
+    result: Any, *, general_value: float | None, thresholds: Any
+) -> dict[str, Any]:
+    """「개조 달 최저 여유」 칸의 개편 판정 글자 · 비교(views-19 ① ② — 리드 L21 D1).
+
+    그 칸은 확보율을 싣는 칸(값 = 그 달 개조 뒤 확보율의 기준 대비 여유, 회색 줄 = 그 달 ·
+    확보율)이라 제약 영향 요약 「기존 제품 최저 확보율」 칸
+    (`constraint_simulation_view._lowest_kpi_extras`)과 같은 꼴을 새 열쇠(verdict · compare)로
+    더 싣는다 — 이름 · 값 · 회색 줄 · tone 은 받아 적은 그대로. 판정 글자는 그 칸 색 띠와 같은
+    판정이다 — 칸 tone 이 그 달 개조 뒤 확보율을 기준 확보율(판정 경계)에 견준 두 단계
+    (`ScheduleMonth.secure_after` — 확보면 neutral, 아니면 critical)라 글자도 「확보」 · 「부족」
+    둘이다(색만으로 말하지 않음 — UI-ACC-03). 비교 「확보 기준 대비」 는 칸 값과 같은 여유
+    (`threshold_margin` — 반올림으로 겨우 든 달은 0.0%)이고 「경고 기준 대비」 는 기준이 HOME 일
+    때만(그 달 경고 기준). 비가동이 든 달이 없으면(칸 값 「—」) 싣지 않는다."""
+    from capa_simulation.api.process_detail_view import kpi_compare, kpi_verdict
+    from capa_simulation.components.constraint_simulation_figures import signed_points
+
+    month = result.tightest_month
+    rate = result.tightest_rate
+    margin = result.tightest_margin
+    if month is None or rate is None or margin is None:
+        return {}
+    compare: list[dict[str, Any]] = [{"label": "확보 기준 대비", "value": signed_points(margin)}]
+    if general_value is None:
+        compare.append(kpi_compare("경고 기준 대비", float(rate) - thresholds.warning_for(month)))
+    status = "secure" if result.month(month).secure_after else "shortage"
+    return {"verdict": kpi_verdict(status), "compare": compare}
+
+
 class ScheduleRequestError(Exception):
     """질의 꼴이 틀림 — 창구가 422 로 낸다."""
 
@@ -526,9 +559,13 @@ def schedule_branch(  # noqa: C901, PLR0912, PLR0915 — 화면 차례 그대로
         return finish(built)
 
     labels = ScheduleLabels(process_label=process_label, general_percent=general_value)
-    out[f"{view_name}/kpis"] = {
-        "items": kpi_items(schedule_view, "render_schedule_kpis", result, labels)
-    }
+    items = kpi_items(schedule_view, "render_schedule_kpis", result, labels)
+    extras = tightest_kpi_extras(result, general_value=general_value, thresholds=thresholds)
+    if extras:
+        for item in items:
+            if item.get("key") == TIGHTEST_KPI_KEY:
+                item.update(extras)
+    out[f"{view_name}/kpis"] = {"items": items}
     lines = shortfall_lines(result)
     if lines:
         out[f"{view_name}/schedule.shortfall"] = {
