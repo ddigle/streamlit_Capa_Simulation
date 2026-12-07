@@ -1430,9 +1430,12 @@ def _rate_kpi_extras(done: Done) -> dict[str, Any]:
         ]
     secure, warning = done.thresholds.for_month(month)
     compare: list[dict[str, Any]] = []
-    months = [m for m, _v in series]
-    if month in months and months.index(month) > 0:
-        previous = series[months.index(month) - 1][1]
+    # 「앞 달 대비」 는 바로 앞 달(달력으로 한 달 앞 — YYYY01 이면 앞 해 12월)의 확보율이 있을
+    # 때만 — 그 달이 비었으면(소요 0 등 NaN) 두 달 앞과 견준 값에 「앞 달」 이름을 붙이지 않고
+    # 줄을 뺀다.
+    previous_month = month - 1 if month % 100 > 1 else month - 89
+    previous = dict(series).get(previous_month)
+    if previous is not None:
         compare.append(kpi_compare("앞 달 대비", rate - previous, good=GOOD_DIRECTION["rate"]))
     compare.append(kpi_compare("확보 기준 대비", rate - secure))
     compare.append(kpi_compare("경고 기준 대비", rate - warning))
