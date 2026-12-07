@@ -3,14 +3,14 @@
 // Tab 으로 닿음)은 기다리지 않고 곧바로 뜨고(개편 kbd-tip (가)), 누른 초점은 0.2초 이르게(0.8초 — 지금 Streamlit 풍선이 초점이면 JS 지연
 // 없이 글 상자를 세우고 CSS 나머지만 기다림 · UI-NAV-04 예외 · 6-44 ①) 뜬다. 꺼진 단추는 지금처럼 감싼 칸이 Tab 을 받는다.
 // 마우스를 떼면 0.3초 뒤 닫히고(Streamlit closeDelay), 초점을 잃거나 Esc 면 곧바로 닫힌다. 한 번에 하나만 뜬다 — 다른 표지에 마우스가
-// 들어오면 닫힘을 기다리던 앞 풍선은 곧바로 걷힌다. 따뜻한 풍선: 뜬 풍선을 떠나거나(마우스) 닫은(Esc · 초점 잃음) 지 0.5초 안에, 또는 앞
-// 풍선이 떠 있는 채 다른 표지에 마우스를 올리면 0.2초 이르게(0.8초) 뜬다(지금 Streamlit 풍선이 그 동안 JS 지연을 건너뛴다 — 잰 값:
-// 뗀 뒤 0.45초 안 0.86초 · 0.6초 뒤 1.06초 · Esc 뒤 0.3초 안 0.86초). 기다리는 동안 풍선은
+// 들어오면 닫힘을 기다리던 앞 풍선은 곧바로 걷힌다. 이어 가기(개편 shell-14 — 레퍼런스 값 0.3초 · 검수 전): 공용 풍선이 떠 있거나
+// 닫힌 지(떼면 0.3초 뒤 닫힘 · Esc · 초점 잃음 · 다른 풍선) 0.3초 안에 다른 표지에 마우스를 올리면 기다리지 않고 곧바로 뜬다 — 처음
+// 지나가는 마우스는 그대로 1초다. 기다리는 동안 풍선은
 // hidden 이다(보이지 않고 화면 확인의 「풍선 0」 셈에도 들지 않는다). 풍선 글은 마우스를 받지 않는다(지금 앱 app_header — 곁 칸을 막지 않게).
 // 자리는 창에 고정 — 표지 위 10px(ⓘ 는 오른쪽 끝을 ⓘ 오른쪽 끝에 맞춤 — 지금 위젯 · 캡션 help 풍선 잰 값, 왼쪽으로 넘치면 왼쪽 끝 맞춤,
 // 단추 · 칩은 가운데), 위에 자리가 없으면 아래, 창 가장자리 안으로 당긴다.
 // 모은 두 갈래(표 부품 잠긴 단추 'grid' · HOME 공정 타일 'tile' — 따로 지었던 풍선)는 시계만 이 부품을 쓰고 꼴 · 자리 · 여는 길은 지금
-// 그대로다: 마우스는 앱 전체 지연 뒤 · 떼면 곧바로 닫힘 · Esc · 한 번에 하나 · 따뜻한 풍선과 무관, 'grid' 는 키보드 초점이면 곧바로(지금
+// 그대로다: 마우스는 앱 전체 지연 뒤 · 떼면 곧바로 닫힘 · Esc · 한 번에 하나 · 이어 가기와 무관, 'grid' 는 키보드 초점이면 곧바로(지금
 // :focus-visible — 누른 초점은 열지 않음), 'tile' 은 초점과 무관(마우스만). 상자 꼴 · 자리는 부르는 쪽 CSS 가 맡는다(TipBubble className).
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Icon } from './Icon.tsx'
@@ -25,9 +25,9 @@ export const TIP_FOCUS_LEAD_MS = 200
 export const TIP_CLOSE_MS = 300
 /** 표지와 풍선 사이 — Streamlit 풍선 offset(지금 앱 잰 틈 10.3 ~ 10.4px). */
 export const TIP_GAP_PX = 10
-/** 따뜻한 풍선 창 — 뜬 풍선을 떠나거나 닫은 뒤 이 안에 다른 풍선에 마우스를 올리면 초점과 같이 0.2초 이르게 뜬다(지금 Streamlit
- *  풍선 — tip_delay 대가 넷 가운데 첫째 「닫히고 0.5초 안에 다른 풍선으로 가면 0.8초」). */
-export const TIP_WARM_MS = 500
+/** 이어 가기 창 — 공용 풍선이 닫힌 뒤 이 안에 다른 표지에 마우스를 올리면 곧바로 뜬다(떠 있는 동안도 곧바로 — Radix skipDelayDuration
+ *  300 · 12-04 레퍼런스 흡수 「이어 가기 지연」). */
+export const TIP_CHAIN_MS = 300
 /** 창 가장자리에서 당겨 두는 틈. */
 const EDGE_PX = 8
 const TIP_VARIABLE = '--capa-tip-delay'
@@ -71,15 +71,15 @@ function keyboardFocus(target: EventTarget): boolean {
 
 // 한 번에 하나 — 새 풍선이 뜨면 앞 풍선을 닫는다(Streamlit 풍선과 같다).
 let closeShown: (() => void) | null = null
-// 뜬 풍선을 마지막으로 떠난(마우스) · 닫은(Esc · 초점 잃음) 시각 — 따뜻한 풍선 창을 잰다(Date — 시험의 가짜 시계가 함께 간다).
-let lastLeftAt = Number.NEGATIVE_INFINITY
+// 공용 풍선이 마지막으로 닫힌 시각 — 이어 가기 창을 잰다(Date — 시험의 가짜 시계가 함께 간다).
+let lastClosedAt = Number.NEGATIVE_INFINITY
 
-/** 다른 표지에 마우스가 들어옴 — 따뜻한가(앞 풍선이 떠 있거나, 떠나고 닫은 지 TIP_WARM_MS 안)를 가리고, 닫힘을 기다리던 앞 풍선은
- *  곧바로 걷는다(지금 Streamlit — 다른 표지에 올리면 앞 풍선이 곧바로 사라진다). */
+/** 다른 표지에 마우스가 들어옴 — 이어 가는가(앞 풍선이 떠 있거나, 닫힌 지 TIP_CHAIN_MS 안)를 가리고, 떠 있던 앞 풍선은 곧바로
+ *  걷는다(다른 표지에 올리면 앞 풍선이 곧바로 사라진다 — 지금 Streamlit 풍선과 같음). */
 function enterOther(own: () => void): boolean {
   const lingering = closeShown !== null && closeShown !== own
   if (lingering) closeShown?.()
-  return lingering || Date.now() - lastLeftAt <= TIP_WARM_MS
+  return lingering || Date.now() - lastClosedAt <= TIP_CHAIN_MS
 }
 
 // 'start' 는 왼쪽 끝을 표지 왼쪽 끝에(표 머리 풍선), 'end' 는 오른쪽 끝을 표지 오른쪽 끝에(ⓘ — 지금 Streamlit help 풍선 TOP_RIGHT), 'center' 는 가운데.
@@ -100,7 +100,7 @@ class TipClock {
   private hovering = false
   private held = false
   private readonly setOpen: (open: boolean) => void
-  /** 공용 갈래('help')만 한 번에 하나 · 따뜻한 풍선 · Esc 에 든다. */
+  /** 공용 갈래('help')만 한 번에 하나 · 이어 가기 · Esc 에 든다. */
   readonly shared: boolean
 
   constructor(setOpen: (open: boolean) => void, kind: TipKind) {
@@ -119,12 +119,11 @@ class TipClock {
     this.closeTimer = null
   }
 
-  readonly hide = () => this.close(false)
+  readonly hide = () => this.close()
 
-  /** 닫는다 — 떠 있던 풍선을 곧바로 닫으면(Esc · 초점 잃음 · 다른 풍선) 그때가 따뜻한 창의 시작이다. 마우스를 뗀 뒤 지연으로 닫는 몫은
-   *  뗀 때(leave)가 시작이라 다시 적지 않는다. */
-  private close(fromTimer: boolean) {
-    if (this.shared && this.shown && !fromTimer && this.closeTimer === null) lastLeftAt = Date.now()
+  /** 닫는다 — 떠 있던 공용 풍선이 닫힌 때(뗀 뒤 0.3초 · Esc · 초점 잃음 · 다른 풍선)가 이어 가기 창의 시작이다. */
+  private close() {
+    if (this.shared && this.shown) lastClosedAt = Date.now()
     this.clearOpen()
     this.clearClose()
     if (closeShown === this.hide) closeShown = null
@@ -177,22 +176,21 @@ class TipClock {
   release() {
     if (!this.held) return
     this.held = false
-    if (!this.hovering) this.close(true)
+    if (!this.hovering) this.close()
   }
 
-  /** 마우스가 떠남 — 기다리던 것은 걷고, 뜬 것은 0.3초 뒤 닫는다(떠난 때가 따뜻한 창의 시작). 모은 갈래는 곧바로 닫는다(지금 :hover
-   *  꼴) — 키보드 초점으로 연 채면 둔다. */
+  /** 마우스가 떠남 — 기다리던 것은 걷고, 뜬 것은 0.3초 뒤 닫는다(닫힌 때가 이어 가기 창의 시작). 모은 갈래는 곧바로 닫는다(지금
+   *  :hover 꼴) — 키보드 초점으로 연 채면 둔다. */
   leave() {
     this.hovering = false
     this.clearOpen()
     if (!this.shown || this.held) return
     if (!this.shared) {
-      this.close(true)
+      this.close()
       return
     }
-    lastLeftAt = Date.now()
     this.clearClose()
-    this.closeTimer = window.setTimeout(() => this.close(true), TIP_CLOSE_MS)
+    this.closeTimer = window.setTimeout(() => this.close(), TIP_CLOSE_MS)
   }
 }
 
@@ -244,8 +242,7 @@ export function useTip(align: Align = 'center', options: { kind?: TipKind } = {}
           clock.hover(tipDelayMs(), event.currentTarget)
           return
         }
-        const warm = enterOther(clock.hide)
-        clock.schedule(warm ? Math.max(0, tipDelayMs() - TIP_FOCUS_LEAD_MS) : tipDelayMs(), event.currentTarget)
+        clock.schedule(enterOther(clock.hide) ? 0 : tipDelayMs(), event.currentTarget)
       },
       onPointerLeave: (event) => {
         if (event.pointerType !== 'touch') clock.leave()
