@@ -491,6 +491,71 @@ export function ChangesDrawer(props: DrawerProps) {
       )}
       {rest > 0 ? <div className="cg-drawer-more">{tbFill(t('changesMore', '외 {n}개'), { n: tbNumber(rest) })}</div> : null}
       {props.total === 0 ? <div className="cg-drawer-empty">{t('changesEmpty', '적용 전 변경이 없습니다')}</div> : null}
+      <AppliedLog texts={texts} store={store} />
+    </section>
+  )
+}
+
+/** 서랍 「적용한 것」 묶음(grid-17 — 1단계): 이 탭 편집본에서 적용한 것마다 카드 「적용 n칸 · 시각」(펼치면 칸마다 앞 → 새, 읽기만) — 「적용 전
+ *  (n)」 셈 밖. 기록은 서버 껍데기 appliedLog(최근이 위 — 적용 되돌리기를 하면 그 카드가 빠짐). */
+function AppliedLog(props: { texts: GridTexts | null; store: GridStore }) {
+  const { texts, store } = props
+  const t = (name: string, fallback: string) => tbText(texts, name, fallback)
+  const log = store.shell.appliedLog ?? []
+  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set())
+  if (!log.length) return null
+  const title = t('appliedTitle', '적용한 것')
+  const valueOf = (value: CellValue, month: string) => {
+    const col = store.shell.valueCols.indexOf(month)
+    return valueText(texts, store, value, Math.max(col, 0))
+  }
+  return (
+    <section className="cg-applied" aria-label={title} data-testid="cg-applied">
+      <div className="cg-applied-title">{title}</div>
+      <ul className="cg-drawer-list cg-cards">
+        {log.map((entry, at) => {
+          const shown = open.has(at)
+          return (
+            // oxlint-disable-next-line react/no-array-index-key -- 기록은 최근이 위인 목록 — 자리 번호가 곧 열쇠(서버가 통째로 갈아 줌)
+            <li key={`${at}:${entry.at}`} className="cg-card" data-kind="applied" data-testid="cg-applied-card">
+              <div className="cg-card-head">
+                <span className="cg-card-title">{tbFill(t('card.applied', '적용 {n}칸 · {at}'), { n: tbNumber(entry.cells.length), at: entry.at })}</span>
+                <button
+                  type="button"
+                  className="cg-tb-btn cg-card-toggle"
+                  aria-expanded={shown}
+                  onClick={() =>
+                    setOpen((held) => {
+                      const next = new Set(held)
+                      if (next.has(at)) next.delete(at)
+                      else next.add(at)
+                      return next
+                    })
+                  }
+                >
+                  {t('cardCells', '칸 보기')}
+                </button>
+              </div>
+              {shown ? (
+                <ul className="cg-drawer-list cg-card-cells">
+                  {entry.cells.map(([where, month, before, after]) => (
+                    <li key={`${where}:${month}`} className="cg-chg is-applied">
+                      <span className="cg-chg-go">
+                        <span className="cg-chg-where">{`${where} · ${month}`}</span>
+                        <span className="cg-chg-val">
+                          <span className="cg-chg-old">{valueOf(before, month)}</span>
+                          <span className="cg-chg-arrow"> → </span>
+                          <span className="cg-chg-new">{valueOf(after, month)}</span>
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

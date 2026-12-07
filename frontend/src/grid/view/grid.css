@@ -647,6 +647,22 @@
   overflow: visible;
 }
 
+/* 서랍 「적용한 것」 묶음(grid-17) — 적용 전 카드 아래, 제목 한 줄 + 적용 카드(칸 줄은 읽기만 — ✕ 없음). */
+.cg-applied {
+  border-top: 2px solid var(--capa-border-strong);
+}
+
+.cg-applied-title {
+  padding: 6px 8px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--capa-text-muted);
+}
+
+.cg-chg.is-applied .cg-chg-go {
+  cursor: default;
+}
+
 .cg-card[data-kind='pending'] .cg-card-title {
   color: var(--capa-text-muted);
 }
