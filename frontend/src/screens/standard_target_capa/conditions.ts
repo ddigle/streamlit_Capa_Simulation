@@ -48,17 +48,52 @@ export function readStandardTargetPreset(revision: string | null): PresetFields 
   return value && value.revision === revision ? value.resolved : null
 }
 
-/** 주차 표 새 열 뼈대 판정의 화면 조회일(리드 L21 D9) — 고른 값(없으면 지금 답 값)을 지금 답의 조회일 범위 끝(min · max — 서버가 조회일을
- *  조회기간 안으로 맞춤)으로 자르고, 지금 표가 그린 답의 조회일 · 범위 끝(귀속 달이 그 밖인 주는 뼈대를 세우지 않음)과 함께 넘긴다. 답이
- *  없으면 판정하지 않는다. */
+const pad = (value: number) => String(value).padStart(2, '0')
+const monthOf = (day: string) => Number(day.slice(0, 4)) * 100 + Number(day.slice(5, 7))
+const firstDay = (month: number) => `${Math.floor(month / 100)}-${pad(month % 100)}-01`
+const lastDay = (month: number) => `${Math.floor(month / 100)}-${pad(month % 100)}-${pad(new Date(Date.UTC(Math.floor(month / 100), month % 100, 0)).getUTCDate())}`
+
+/** 다시 받는 동안 이번 요청의 조회일을 가늠할 재료 — 지금 앱 조회기간(`period` — 이번 요청이 싣는 값), 지금 표가 그린 답이 쓴 조회기간
+ *  (`answered` — 답의 meta.period, 모르면 null), 그 리비전 프리셋 조회일(`preset` — 답의 view.preset). */
+export type WeekContext = {
+  period: readonly [number, number] | null | undefined
+  answered: readonly [number, number] | null | undefined
+  preset?: { start: string | null; end: string | null } | null | undefined
+}
+
+/** 이번 요청의 조회일 범위 끝(서버 open_view 의 lower · upper = 조회기간 ∩ 자료 달) — 조회기간이 그대로면 지금 답의 min · max, 바뀌었으면
+ *  새 조회기간 끝으로 옮기되 지금 답이 자료 달로 잘려 있던 쪽(답의 min · max 가 그 답 조회기간 끝 안쪽)은 그 자료 끝을 넘지 않는다. 자료
+ *  끝을 모르는 쪽은 조회기간 끝까지(받은 뒤 서버 열로 갈아 낌). 범위가 비면 null(서버도 표를 짓지 않음). */
+function nextBounds(dates: { min: string; max: string }, context: WeekContext | undefined): { bounds: DayRange | null; moved: boolean } {
+  const period = context?.period
+  const answered = context?.answered
+  const kept: DayRange = [dates.min, dates.max]
+  if (!period || !answered || (period[0] === answered[0] && period[1] === answered[1])) return { bounds: kept, moved: false }
+  const shownLow = monthOf(dates.min)
+  const shownHigh = monthOf(dates.max)
+  const low = shownLow > answered[0] ? Math.max(period[0], shownLow) : period[0]
+  const high = shownHigh < answered[1] ? Math.min(period[1], shownHigh) : period[1]
+  return { bounds: low <= high ? [firstDay(low), lastDay(high)] : null, moved: true }
+}
+
+/** 주차 표 새 열 뼈대 판정의 화면 조회일(리드 L21 D9 · grid-04) — 이번 요청이 쓸 조회일(asked)을 서버와 같은 길로 가늠한다: 고른 값, 없으면
+ *  (조회기간이 그대로면) 지금 답 값 · (조회기간이 바뀌었으면) 프리셋 값 → 범위 끝 차례로 고르고, 범위 끝(`nextBounds`) 안으로 맞춘다
+ *  (서버 fit_dates — 양쪽을 범위 안으로, 시작이 끝보다 늦으면 끝 = 시작). 지금 표가 그린 답의 조회일(shown) · 범위 끝(bounds — 귀속 달이 그
+ *  밖인 주는 뼈대를 세우지 않음)과 함께 넘긴다. 답이 없으면 판정하지 않는다. `context` 를 주지 않으면 조회기간이 그대로인 판정이다. */
 export function weekDates(
   values: Pick<Conditions, 'start' | 'end'>,
   dates: { start: string; end: string; min: string; max: string } | undefined,
+  context?: WeekContext,
 ): { asked: DayRange | null; shown: DayRange | null; bounds: DayRange } | undefined {
   if (!dates) return undefined
-  const start = values.start ?? dates.start
-  const end = values.end ?? dates.end
-  const low = start < dates.min ? dates.min : start
-  const high = end > dates.max ? dates.max : end
-  return { asked: low <= high ? [low, high] : null, shown: [dates.start, dates.end], bounds: [dates.min, dates.max] }
+  const shown: DayRange = [dates.start, dates.end]
+  const { bounds, moved } = nextBounds(dates, context)
+  if (!bounds) return { asked: null, shown, bounds: [dates.min, dates.max] }
+  const preset = moved ? context?.preset : null
+  const start = values.start ?? (moved ? (preset?.start ?? bounds[0]) : dates.start)
+  const end = values.end ?? (moved ? (preset?.end ?? bounds[1]) : dates.end)
+  const fit = (day: string) => (day < bounds[0] ? bounds[0] : day > bounds[1] ? bounds[1] : day)
+  const low = fit(start)
+  const high = fit(end)
+  return { asked: [low, high < low ? low : high], shown, bounds }
 }
