@@ -859,6 +859,7 @@ def lob_table_texts(
     baseline_lob_summary: pd.DataFrame | None = None,
     comparison_density: pd.DataFrame | None = None,
     comparison_wafer: pd.DataFrame | None = None,
+    comparison_percent: bool = False,
 ) -> LobTableTexts:
     """`Capa LOB 현황` 표 세 줄(Density · Wafer 계획 · Wafer Capa)의 칸 글과 증감 글.
 
@@ -866,6 +867,38 @@ def lob_table_texts(
     (`year_totals`)에서 꺼내고, 증감은 결측이라 자연히 빈다(합계 칸에 전월 대비를 적을 자리는
     없다). Wafer Capa 는 연간 Total 을 적지 않는다 — 월별 Capa 의 단순 합은 연간 Capa 가 아니다.
     """
+    if comparison_percent:
+        # 「% 차이」 보기(개편 home-diff-view (나) — React 판 서버만 켬): 값 아래 글만
+        # (현재 ÷ 비교 − 1) × 100 으로 바꾸고 나머지 글은 같은 함수 그대로다. 기준은 증감과 같은
+        # 선행 전 값이다.
+        texts = lob_table_texts(
+            lob_summary,
+            month_labels,
+            year_totals=year_totals,
+            baseline_lob_summary=baseline_lob_summary,
+            comparison_density=comparison_density,
+            comparison_wafer=comparison_wafer,
+        )
+        percent_summary = _aligned_by_label(baseline_lob_summary, month_labels)
+        if percent_summary is None:
+            percent_summary = _aligned_by_label(lob_summary, month_labels)
+        assert percent_summary is not None
+        return texts._replace(
+            density_comparison=plan_gap_texts(
+                percent_summary,
+                _aligned_by_label(comparison_density, month_labels),
+                "부하량",
+                DENSITY_GAP_FORMAT,
+                percent=True,
+            ),
+            wafer_plan_comparison=plan_gap_texts(
+                percent_summary,
+                _aligned_by_label(comparison_wafer, month_labels),
+                "Wafer 부하량",
+                WAFER_GAP_FORMAT,
+                percent=True,
+            ),
+        )
     if "년월" not in lob_summary.columns:
         raise ValueError("LOB 요약에 월 축을 맞출 `년월` 컬럼이 없습니다.")
     totals = dict(year_totals or {})
@@ -938,6 +971,7 @@ def build_lob_summary_figures(
     product_share_cells: Mapping[str, ProductShareCell] | None = None,
     product_share_basis: str = PRODUCT_SHARE_BASIS_WAFER,
     advance_shipment_notes: Sequence[tuple[str, str]] | None = None,
+    comparison_percent: bool = False,
 ) -> tuple[go.Figure, go.Figure]:
     """생산계획·Wafer Capa·Bottleneck·제품별 비중 요약 Figure 한 쌍을 만든다.
 
@@ -976,6 +1010,7 @@ def build_lob_summary_figures(
         baseline_lob_summary=baseline_lob_summary,
         comparison_density=comparison_density,
         comparison_wafer=comparison_wafer,
+        comparison_percent=comparison_percent,
     )
     assert aligned_summary is not None
     month_positions = list(range(len(month_labels)))

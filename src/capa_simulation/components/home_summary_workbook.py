@@ -121,6 +121,8 @@ COMPARISON_SHEET: Final = "시나리오 비교"
 LOB_TITLE: Final = "Capa LOB 현황"
 BOTTLENECK_TITLE: Final = "상세 B/N 공정"
 COMPARISON_TITLE: Final = "시나리오 비교 · 차이 큰 분류"
+# 「% 차이」 판 끝 칸 머리(개편 home-diff-view (나)).
+PERCENT_DIFFERENCE_COLUMN: Final = "% 차이"
 FILE_PREFIX: Final = "Home_Summary"
 # 과거 구간 열 머리 위 띠 글.
 PAST_BAND_TEXT: Final = "과거 구간"
@@ -174,6 +176,8 @@ class LobTables:
     comparison_density: pd.DataFrame | None = None
     comparison_wafer: pd.DataFrame | None = None
     advance_shipment_notes: Sequence[tuple[str, str]] | None = None
+    # 비교 증감을 「% 차이」 글로(개편 home-diff-view (나) — React 판 서버만 켬).
+    comparison_percent: bool = False
 
 
 @dataclass(frozen=True, eq=False)
@@ -193,6 +197,8 @@ class PlanDetailTables:
     # 한쪽 시나리오에만 있는 줄 표지(`home_plan_detail_figures.SIDE_*` — 개편 one-side-rows
     # (나), React 판 서버만 넘김). None 이면 지금 꼴 그대로다.
     row_sides: tuple[str | None, ...] | None = None
+    # 「└ 비교 GAP」 줄 · 「시나리오 비교」 시트를 「% 차이」 글로(개편 home-diff-view (나)).
+    percent: bool = False
 
 
 @dataclass(frozen=True, eq=False)
@@ -537,6 +543,7 @@ def _lob_summary_sheet(request: HomeSummaryRequest) -> Sheet:
         baseline_lob_summary=lob.baseline_lob_summary,
         comparison_density=lob.comparison_density,
         comparison_wafer=lob.comparison_wafer,
+        comparison_percent=lob.comparison_percent,
     )
     shipment = (
         [text for text, _ in lob.advance_shipment_notes] if lob.advance_shipment_notes else None
@@ -884,6 +891,7 @@ def _plan_detail_sheet(request: HomeSummaryRequest) -> Sheet:
         year_total_labels=request.year_total_labels,
         gap_month_labels=request.gap_month_labels,
         row_sides=tables.row_sides,
+        percent=tables.percent,
     )
     rows, heights = _top_rows(request, PLAN_DETAIL_SHEET, first=False)
     axis = _Axis(request, len(dimensions))
@@ -1042,6 +1050,8 @@ def _comparison_sheet(request: HomeSummaryRequest) -> Sheet:
     """`시나리오 비교` — 덤벨 줄(차이 큰 순)의 분류 · 현재 · 비교 · 차이(기간 합계, 「K」). 반올림한
     현재 − 비교가 반올림한 차이와 다르면 차이 칸 앞에 「≈」(검산 — 설계 규칙 UI-DAT-07). 한쪽에만
     있는 분류의 없는 쪽(합계가 실제 0)은 빈칸이다 — 반올림해 0 이 된 합계는 「0K」."""
+    if request.plan_detail.percent:
+        return _comparison_percent_sheet(request)
     rows, heights = _top_rows(request, COMPARISON_TITLE, first=False)
     rows.append(
         [
@@ -1076,6 +1086,71 @@ def _comparison_sheet(request: HomeSummaryRequest) -> Sheet:
                         difference,
                         _with_format(number, f'{mark}+#,##0"K";{mark}-#,##0"K";{mark}0"K"'),
                     ),
+                ]
+            )
+        rows.append(
+            [
+                XlsxCell(
+                    COMPARISON_CAPTION.format(top_n=DEFAULT_TOP_N),
+                    Style(color=_hex(tokens.TEXT_MUTED), size=SMALL_SIZE),
+                )
+            ]
+        )
+    return Sheet(
+        name=COMPARISON_SHEET,
+        rows=rows,
+        widths={
+            0: COMPARISON_LABEL_WIDTH,
+            1: MONTH_WIDTH + 2,
+            2: MONTH_WIDTH + 2,
+            3: MONTH_WIDTH + 2,
+        },
+        heights=heights,
+    )
+
+
+def _comparison_percent_sheet(request: HomeSummaryRequest) -> Sheet:
+    """`시나리오 비교` 의 「% 차이」 판(개편 home-diff-view (나) — 화면 계획 세부수량 보기를
+    따름). 줄 · 현재 · 비교 칸은 같고 끝 칸이 기간 합계의 (현재 ÷ 비교 − 1) × 100
+    (`plan_gap.percent_gap_text` — 비교가 0 이면 빈칸)이다."""
+    from capa_simulation.services.plan_gap import percent_gap_text
+
+    rows, heights = _top_rows(request, COMPARISON_TITLE, first=False)
+    rows.append(
+        [
+            XlsxCell(text, _header_style(left=index > 0))
+            for index, text in enumerate(
+                (ROW_LABEL_COLUMN, CURRENT_NAME, COMPARISON_NAME, PERCENT_DIFFERENCE_COLUMN)
+            )
+        ]
+    )
+    table = request.plan_detail.comparison_rows
+    if table is None or table.empty:
+        rows.append([XlsxCell(COMPARISON_SAME, Style(color=_hex(tokens.TEXT_MUTED)))])
+    else:
+        body = Style(color=_hex(tokens.TEXT), bottom=_grid())
+        number = Style(color=_hex(tokens.TEXT), horizontal="right", left=_grid(), bottom=_grid())
+        total = _with_format(number, TOTAL_FORMAT)
+        columns = [ROW_LABEL_COLUMN, CURRENT_NAME, COMPARISON_NAME]
+        for label, current_total, comparison_total in table[columns].itertuples(
+            index=False, name=None
+        ):
+            current = float(cast(Any, current_total))
+            before = float(cast(Any, comparison_total))
+            rows.append(
+                [
+                    XlsxCell(str(label), body),
+                    XlsxCell(
+                        None if _zero_or_missing(current_total) else _total_value(current_total),
+                        total,
+                    ),
+                    XlsxCell(
+                        None
+                        if _zero_or_missing(comparison_total)
+                        else _total_value(comparison_total),
+                        total,
+                    ),
+                    XlsxCell(percent_gap_text(current, before) or None, number),
                 ]
             )
         rows.append(
