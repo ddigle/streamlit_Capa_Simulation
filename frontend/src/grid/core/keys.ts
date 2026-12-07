@@ -57,6 +57,8 @@ export const GRID_KEYS: readonly GridKeyRow[] = [
   { id: 'find', mode: 'cell', keys: ['Control+F'], flavors: BOTH, match: (e) => ctrlLetter(e) === 'f' && !e.altKey && !e.shiftKey },
   { id: 'findNext', mode: 'cell', keys: ['F3', 'Shift+F3'], flavors: BOTH, match: (e) => e.key === 'F3' },
   { id: 'escape', mode: 'cell', keys: ['Escape'], flavors: BOTH, match: (e) => e.key === 'Escape' },
+  // 칸 작은 메뉴(grid-18 「이 칸 바뀐 것」) — 고른 칸 기준, 표 도구 막대가 선 범용 그리드만.
+  { id: 'cellMenu', mode: 'cell', keys: ['ContextMenu', 'Shift+F10'], flavors: GENERIC, match: (e) => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey) },
   { id: 'undo', mode: 'cell', keys: ['Control+Z'], flavors: GENERIC, match: (e) => ctrlLetter(e) === 'z' && !e.altKey && !e.shiftKey },
   {
     id: 'redo',
@@ -203,6 +205,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'shell/AlertCenter.tsx',
       'shell/HeaderChips.tsx',
       'ui/DataTable.tsx',
+      'ui/ContextMenu.tsx',
       'ui/Tip.tsx',
       'ui/controls.tsx',
       'ui/modal.ts',
@@ -212,7 +215,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   {
     key: 'Tab',
     does: '다음 칸 · 팝업 안 돌리기(Shift 는 앞)',
-    where: [...GRID_FILES, 'screens/available_equipment_status/MasterGrid.tsx', 'shell/AlertCenter.tsx', 'shell/HeaderChips.tsx', 'ui/modal.ts', 'ui/stlike/DateRangeField.tsx'],
+    where: [...GRID_FILES, 'screens/available_equipment_status/MasterGrid.tsx', 'shell/AlertCenter.tsx', 'shell/HeaderChips.tsx', 'ui/ContextMenu.tsx', 'ui/modal.ts', 'ui/stlike/DateRangeField.tsx'],
   },
   {
     key: 'ArrowDown',
@@ -223,13 +226,14 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/calculation_result/ProcessPicker.tsx',
       'screens/scenario_management/ListGrid.tsx',
       'screens/space_status/widgets.tsx',
+      'ui/ContextMenu.tsx',
       'ui/controls.tsx',
     ],
   },
   {
     key: 'ArrowUp',
     does: '위 칸 · 앞 선택지(Alt 는 목록 줄 옮김)',
-    where: ['grid/core/keys.ts', 'screens/available_equipment_status/Loader.tsx', 'screens/scenario_management/ListGrid.tsx', 'screens/space_status/widgets.tsx', 'ui/controls.tsx'],
+    where: ['grid/core/keys.ts', 'screens/available_equipment_status/Loader.tsx', 'screens/scenario_management/ListGrid.tsx', 'screens/space_status/widgets.tsx', 'ui/ContextMenu.tsx', 'ui/controls.tsx'],
   },
   {
     key: 'ArrowLeft',
@@ -243,8 +247,8 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   },
   { key: 'PageUp', does: '한 화면 위(Alt 는 왼쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'PageDown', does: '한 화면 아래(Alt 는 오른쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
-  { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸)', where: ['grid/core/nav.ts'] },
-  { key: 'End', does: '줄 끝 칸(Ctrl 은 표 끝 칸)', where: ['grid/core/nav.ts'] },
+  { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸) · 메뉴 첫 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx'] },
+  { key: 'End', does: '줄 끝 칸(Ctrl 은 표 끝 칸) · 메뉴 끝 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx'] },
   { key: 'F2', does: '칸 · 줄 이름 편집 열기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx', 'screens/scenario_management/ListGrid.tsx'] },
   { key: 'F3', does: '찾기 다음 일치(Shift 는 이전)', where: ['grid/core/keys.ts', 'grid/view/GridToolbar.tsx'] },
   { key: 'Delete', does: '고른 칸 · 고른 줄 지우기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx'] },
@@ -265,8 +269,8 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   { key: 'Ctrl+Z', does: '되돌리기(Shift 는 다시 실행)', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx'] },
   // 다른 갈래가 지을 처리를 답대로 미리 적은 줄(F22) — shell-15 F8(f8 (가)) · shell-03 탭 메뉴 키(close-many (가)).
   { key: 'F8', does: 'Alarm 판 열고 가장 새 줄로', where: [], ahead: { 'shell/AppShell.tsx': 'shell-alerts-tabs' } },
-  { key: 'ContextMenu', does: '메뉴 키 — 탭 · 칸 작은 메뉴 열기', where: [], ahead: { 'shell/PageTabs.tsx': 'shell-alerts-tabs' } },
-  { key: 'F10', does: 'Shift+F10 — 탭 · 칸 작은 메뉴 열기', where: [], ahead: { 'shell/PageTabs.tsx': 'shell-alerts-tabs' } },
+  { key: 'ContextMenu', does: '메뉴 키 — 탭 · 칸 작은 메뉴 열기', where: ['grid/core/keys.ts'], ahead: { 'shell/PageTabs.tsx': 'shell-alerts-tabs' } },
+  { key: 'F10', does: 'Shift+F10 — 탭 · 칸 작은 메뉴 열기', where: ['grid/core/keys.ts'], ahead: { 'shell/PageTabs.tsx': 'shell-alerts-tabs' } },
 ]
 
 /**

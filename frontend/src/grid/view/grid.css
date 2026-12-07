@@ -597,6 +597,24 @@
   border-bottom: 1px solid var(--capa-border);
 }
 
+/* 서랍 거름 표지(grid-18 「이 칸 바뀐 것」) — 머리 제목 곁 칸 이름 + ✕(풂). */
+.cg-drawer-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 0 0 6px;
+  border: 1px solid var(--capa-border);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.cg-drawer-filter-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 서랍 카드(grid-16 — 12-04 R09): 동작 한 번이 카드 하나(머리 「붙여넣기 6칸」 + 「칸 보기」 펼침), 펼치면 칸 줄(.cg-chg 그대로). 최근 동작이
    위. 카드 안 칸 줄 목록은 바깥 목록이 굴린다(제 굴림 없음). */
 .cg-card {

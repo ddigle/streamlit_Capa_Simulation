@@ -88,6 +88,7 @@ KEYS_TEXTS: Final[Mapping[str, str]] = {
     "keyDo.find": "찾기 칸으로",
     "keyDo.findNext": "다음 일치(Shift 는 이전)",
     "keyDo.escape": "고른 범위 풀기 · 전체 화면 닫기",
+    "keyDo.cellMenu": "칸 메뉴(이 칸 바뀐 것)",
     "keyDo.undo": "되돌리기",
     "keyDo.redo": "다시 실행",
     "keyDo.selectAll": "표 전체 고르기",
@@ -128,6 +129,13 @@ CARD_TEXTS: Final[Mapping[str, str]] = {
     "card.pending": "보내는 중 {n}칸",
     "cardCells": "칸 보기",
 }
+# 칸 작은 메뉴(오른쪽 누름 · 메뉴 키 · Shift+F10 — grid-18 R09) · 서랍 거름 표지.
+MENU_TEXTS: Final[Mapping[str, str]] = {
+    "cellMenu": "칸 메뉴",
+    "cellChanges": "이 칸 바뀐 것",
+    "cellNoChange": "이 칸은 적용 전 바뀐 것이 없습니다",
+    "changesFilterClear": "거름 풀기",
+}
 # 작업 줄 「열 n개 숨김」 단추 · 판(grid-21 toolbar-lang (가) — 숨긴 칸은 이 브라우저에
 # 표마다 기억).
 HIDE_TEXTS: Final[Mapping[str, str]] = {
@@ -145,6 +153,7 @@ SEND_TEXTS: Final[Mapping[str, str]] = {
     **INVALID_TEXTS,
     **HIDE_TEXTS,
     **CARD_TEXTS,
+    **MENU_TEXTS,
 }
 TABLES: Final[Mapping[str, TableSource]] = {
     "RQ_UPEH": TableSource("RQ_UPEH", "UPEH", None, eg.ValueFormat("sig", 6), "UPEH"),

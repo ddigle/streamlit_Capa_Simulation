@@ -336,6 +336,9 @@ export interface DrawerProps {
   onClose: () => void
   /** 서버 서랍 카드(store.cards()) — 없거나 null 이면 칸 줄 목록(grid-16). */
   cards?: readonly GridCard[] | null
+  /** 거름 — 이 칸(원본 줄 · 값 칸)이 든 카드만(카드를 모르면 그 칸 줄만, grid-18). 머리에 칸 이름 + ✕ 표지. */
+  filter?: { row: number; col: number } | null
+  onClearFilter?: () => void
 }
 
 function valueText(texts: GridTexts | null, store: GridStore, value: CellValue, col: number): string {
@@ -429,13 +432,26 @@ export function ChangesDrawer(props: DrawerProps) {
   const t = (name: string, fallback: string) => tbText(texts, name, fallback)
   const label = t('changes', '적용 전 변경')
   const rest = props.total - props.entries.length
-  const cards = drawerCards(props.entries, props.cards ?? null, store.valueCount)
+  const filter = props.filter ?? null
+  const hit = (entry: DrawerEntry) => filter !== null && entry.row === filter.row && entry.col === filter.col
+  const allCards = drawerCards(props.entries, props.cards ?? null, store.valueCount)
+  const cards = allCards && filter ? allCards.filter((card) => card.entries.some(hit)) : allCards
+  const flat = filter ? props.entries.filter(hit) : props.entries
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
+  const filterLabel = filter ? `${props.rowLabel(filter.row)} · ${store.colName(filter.col)}` : ''
   const row = (entry: DrawerEntry) => <ChangeRow key={`${entry.row}:${entry.col}`} texts={texts} store={store} entry={entry} rowLabel={props.rowLabel} onGo={props.onGo} onRevert={props.onRevert} />
   return (
     <section className="cg-drawer" aria-label={label} data-testid="cg-drawer">
       <div className="cg-drawer-head">
         <span className="cg-drawer-title">{tbFill(t('changesTitle', '{label} {n}칸'), { label, n: tbNumber(props.total) })}</span>
+        {filter ? (
+          <span className="cg-drawer-filter" data-testid="cg-drawer-filter">
+            <span className="cg-drawer-filter-text">{filterLabel}</span>
+            <button type="button" className="cg-tb-btn cg-tb-icon" aria-label={t('changesFilterClear', '거름 풀기')} title={t('changesFilterClear', '거름 풀기')} onClick={() => props.onClearFilter?.()}>
+              ✕
+            </button>
+          </span>
+        ) : null}
         <button type="button" className="cg-tb-btn cg-tb-icon cg-drawer-close" aria-label={t('changesClose', '닫기')} title={t('changesClose', '닫기')} onClick={props.onClose}>
           ✕
         </button>
@@ -443,7 +459,8 @@ export function ChangesDrawer(props: DrawerProps) {
       {cards ? (
         <ul className="cg-drawer-list cg-cards">
           {cards.map((card) => {
-            const shown = open.has(card.key)
+            // 거름으로 남은 카드는 펼친 채.
+            const shown = open.has(card.key) || filter !== null
             return (
               <li key={card.key} className="cg-card" data-kind={card.kind} data-testid="cg-card">
                 <div className="cg-card-head">
@@ -470,7 +487,7 @@ export function ChangesDrawer(props: DrawerProps) {
           })}
         </ul>
       ) : (
-        <ul className="cg-drawer-list">{props.entries.map(row)}</ul>
+        <ul className="cg-drawer-list">{flat.map(row)}</ul>
       )}
       {rest > 0 ? <div className="cg-drawer-more">{tbFill(t('changesMore', '외 {n}개'), { n: tbNumber(rest) })}</div> : null}
       {props.total === 0 ? <div className="cg-drawer-empty">{t('changesEmpty', '적용 전 변경이 없습니다')}</div> : null}

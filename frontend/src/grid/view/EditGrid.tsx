@@ -44,6 +44,7 @@ import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
 import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyAction, GridToolbar, tbFill, tbNumber, tbText, useColumnWidths, type DrawerEntry } from './GridToolbar.tsx'
 import { glideAutoWidth, growWidths, useFontsReady } from './glideWidth.ts'
 import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
+import { ContextMenu } from '../../ui/ContextMenu.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import './grid.css'
 
@@ -957,6 +958,10 @@ export function EditGrid(props: EditGridProps) {
   const [needle, setNeedle] = useState('')
   const [findTarget, setFindTarget] = useState<{ row: number; c: number } | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // 서랍 거름 — 칸 작은 메뉴 「이 칸 바뀐 것」 으로 고른 칸(원본 줄 · 값 칸)이 든 카드만(grid-18). 서랍을 닫으면 풀린다.
+  const [drawerCell, setDrawerCell] = useState<{ row: number; col: number } | null>(null)
+  // 칸 작은 메뉴 — 연 점 · 고른 칸(보기 좌표).
+  const [cellMenu, setCellMenu] = useState<{ x: number; y: number; cell: Cell } | null>(null)
   const [full, setFull] = useState(false)
   // 「틀린 값 모두 표시」 — 서버가 범위 밖 칸 목록을 실은 표(기준 정보 효율 · Lot · WF 측정률)에만 막대 단추가 선다(grid-14).
   const outOn = toolbarOn && store.shell.outOfRange !== undefined
@@ -1139,6 +1144,42 @@ export function EditGrid(props: EditGridProps) {
     },
     [readOnly, sender, store],
   )
+  // ---------------------------------------------------------------- 칸 작은 메뉴(grid-18 — 오른쪽 누름 · 메뉴 키 · Shift+F10, 표 도구 막대가 선 범용 그리드)
+  const openCellMenu = useCallback(
+    (cell: Cell, at: { x: number; y: number }) => {
+      if (!toolbarOn) return false
+      const held = selRef.current
+      const inside = cell.r >= Math.min(held.anchor.r, held.focus.r) && cell.r <= Math.max(held.anchor.r, held.focus.r) && cell.c >= Math.min(held.anchor.c, held.focus.c) && cell.c <= Math.max(held.anchor.c, held.focus.c)
+      if (!inside) setSelection({ anchor: cell, focus: cell })
+      setCellMenu({ ...at, cell })
+      return true
+    },
+    [toolbarOn, setSelection],
+  )
+
+  /** 메뉴 키 · Shift+F10 — 고른 칸 아래에 연다. */
+  const openCellMenuAtSelection = useCallback(() => {
+    const at = selRef.current.anchor
+    const node = document.getElementById(`${gridId}-r${at.r}-c${at.c}`) ?? scroller.current
+    const place = node?.getBoundingClientRect()
+    return openCellMenu(at, { x: place?.left ?? 0, y: place?.bottom ?? 0 })
+  }, [gridId, openCellMenu])
+
+  const pickCellChanges = useCallback(
+    (cell: Cell) => {
+      const vc = cell.c - store.keyCount
+      const row = src(cell.r)
+      // 고른 때 판정(메뉴 줄은 잠그지 않음 — UI-INP-07): 바뀐 것이 없으면 상태 줄 한 마디.
+      if (vc < 0 || !store.isDirty(row, vc)) {
+        setNote(say('cellNoChange'))
+        return
+      }
+      setDrawerCell({ row, col: vc })
+      setDrawerOpen(true)
+    },
+    [store, src, say],
+  )
+
 
   // 막대 단추를 마우스로 누르면 초점을 표로 돌린다 — 이어 누르는 Ctrl+Z · 화살표가 표에 간다(자판으로 누르면 단추에 남는다 — 지금 tbGridCommand).
   const gridCommand = useCallback(
@@ -1295,6 +1336,11 @@ export function EditGrid(props: EditGridProps) {
           event.preventDefault()
           focusFind()
           return
+        case 'cellMenu':
+          if (!toolbarOn) return
+          event.preventDefault()
+          openCellMenuAtSelection()
+          return
         case 'findNext':
           if (!(toolbarOn || localOn)) return
           event.preventDefault()
@@ -1388,7 +1434,7 @@ export function EditGrid(props: EditGridProps) {
           return
       }
     },
-    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, headH, store, say, history, src, toolbarOn, localOn, focusFind, needle, findStep, full, removeMarked, marked, toggleBool, appendOn, appendRow, setOnAppend, toAppend],
+    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, headH, store, say, history, src, toolbarOn, localOn, focusFind, needle, findStep, full, removeMarked, marked, toggleBool, appendOn, appendRow, setOnAppend, toAppend, openCellMenuAtSelection],
   )
 
   const onInput = useCallback(() => {
@@ -1503,6 +1549,23 @@ export function EditGrid(props: EditGridProps) {
     },
     [rowH, headH, frozenWidth, lefts, cols, rows],
   )
+  const onContextMenu = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>) => {
+      // 표 안 칸 · 편집기가 닫힌 때만 — 표 밖 · 머리 · 편집기 안 오른쪽 누름은 브라우저 메뉴 그대로.
+      if (!toolbarOn || editingRef.current) return
+      const target = event.target as HTMLElement
+      const hitCell = target.closest('.cg-row .cg-cell')
+      if (!hitCell || target.closest('.cg-append')) return
+      // 누른 칸 — 칸 id(보기 좌표)가 정본, 없으면 누른 자리로 잰다.
+      const named = /-r(\d+)-c(\d+)$/.exec(hitCell.id)
+      const cell = named ? { r: Number(named[1]), c: Number(named[2]) } : cellAt(event.clientX, event.clientY)
+      if (!cell || cell.r < 0) return
+      event.preventDefault()
+      openCellMenu(cell, { x: event.clientX, y: event.clientY })
+    },
+    [toolbarOn, cellAt, openCellMenu],
+  )
+
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -2098,6 +2161,7 @@ export function EditGrid(props: EditGridProps) {
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onDoubleClick={onDoubleClick}
+          onContextMenu={onContextMenu}
         >
           <div
             className="cg-sizer"
@@ -2188,11 +2252,14 @@ export function EditGrid(props: EditGridProps) {
             entries={drawer.entries}
             total={drawer.total}
             cards={store.cards()}
+            filter={drawerCell}
+            onClearFilter={() => setDrawerCell(null)}
             rowLabel={rowLabel}
             onGo={goChange}
             onRevert={revertChange}
             onClose={() => {
               setDrawerOpen(false)
+              setDrawerCell(null)
               focusInput()
             }}
           />
@@ -2204,6 +2271,19 @@ export function EditGrid(props: EditGridProps) {
         ) : null}
       </div>
       {pickMenu}
+      {cellMenu ? (
+        <ContextMenu
+          label={tbText(texts, 'cellMenu', '칸 메뉴')}
+          at={cellMenu}
+          dataKey="cg-cell-menu"
+          items={[{ key: 'cg-cell-changes', label: tbText(texts, 'cellChanges', '이 칸 바뀐 것'), onPick: () => pickCellChanges(cellMenu.cell) }]}
+          onClose={() => {
+            setCellMenu(null)
+            // 메뉴가 닫히면 초점은 연 칸(표 입력 칸)으로.
+            focusInput()
+          }}
+        />
+      ) : null}
       <div ref={statusRef} className="cg-status" aria-live="polite" hidden={glideLook}>
         {/* 지금 그리드 상태 줄 차례 — 고른 칸 자리(표 › 분류 · 월) · 알림 · 요약 · 편집 범위(좁으면 범위 글이 먼저 준다). */}
         <span className="cg-status-where" title={where}>
