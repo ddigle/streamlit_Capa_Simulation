@@ -161,7 +161,14 @@
    "verdict": "통과",
    "note": "상한 10 — 열지 않고 TAB-01 알림 · 지금 화면 그대로",
    "sentence": "(an eleventh page is refused and the previous page stays)",
-   "by": "r3/shell(3차 바깥 틀) · r8/t-alert(장면 다시 처분)"
+   "by": "r3/shell(3차 바깥 틀) · r8/t-alert(장면 다시 처분)",
+   "reform": {
+    "ledger": "shell-01",
+    "card": "tab-limit",
+    "note": "TAB-01 짧은 글이 닫을 후보 이름을 짚는 새 틀(「탭은 10개까지 엽니다 — 오래 안 본 「VOC」 탭을 닫고 「기준 정보」 화면을 열어 주세요.」 ↔ 지금 앱 「…화면을 열려면 안 쓰는 탭을 닫아 주세요.」) — 열지 않음 · 지금 화면 그대로 · 같은 후보 「×n」 은 같고 글만 다르다",
+    "by": "r1/shell-alerts-tabs",
+    "sha": "14483709884fb152ad1ce7f548834ad2ba363ccd"
+   }
   },
   {
    "owner": "capa_chatbot",

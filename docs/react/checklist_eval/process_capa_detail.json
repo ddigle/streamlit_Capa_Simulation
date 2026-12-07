@@ -746,7 +746,14 @@
    "verdict": "통과",
    "note": "상한은 옮기기 전에 본다 — HOME 칸 · 화면 안 링크가 pushState 앞에 바깥 틀 탭 문(shell/navigate mayOpen)을 묻고 상한이면 TAB-01 만(주소 · 기록 그대로, 9차)",
    "sentence": "HOME 칸은 옮기기 **전에** 상한을 본다 — 공정 Capa 상세로 옮겼다가 `app.py` 가 되돌리면 브라우저 기록에 두 화면이 쌓여 뒤로가기가 그 화면에 갇힌다. 전달 칸도 적지 않는다.",
-   "by": "r9/p-calc-pcd(9차)"
+   "by": "r9/p-calc-pcd(9차)",
+   "reform": {
+    "ledger": "shell-01",
+    "card": "tab-limit",
+    "note": "HOME 칸 · 화면 링크의 상한 문도 같은 상한 효과를 타서 TAB-01 글이 후보를 짚는 새 틀이다 — 옮기기 전에 막음 · 주소 · 기록 그대로, 글만 다르다",
+    "by": "r1/shell-alerts-tabs",
+    "sha": "14483709884fb152ad1ce7f548834ad2ba363ccd"
+   }
   },
   {
    "owner": "process_capa_detail",

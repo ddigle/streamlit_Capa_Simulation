@@ -2619,7 +2619,14 @@
    "confidence": "하",
    "verdict": "장치",
    "note": "장치 — 머리 띠 진행 막대는 바깥 틀이 창구가 도는 동안 세운다",
-   "sentence": "막대 자리는 제목 줄 컬럼이 아니라 키를 단 컨테이너다(2026-10-08 사용자 결정 — 머리 띠로). 머리 띠 CSS(`app_header.STATUS_SLOT_SELECTOR`)가 그 키로 자리를 찾아 띠 안에 고정한다. 제목은 다른 페이지와 같은 `st.title` 이고(화면에서 숨기는 키 칸 `PAGE_TITLE_KEY` 안에 하나), 막대는 St"
+   "sentence": "막대 자리는 제목 줄 컬럼이 아니라 키를 단 컨테이너다(2026-10-08 사용자 결정 — 머리 띠로). 머리 띠 CSS(`app_header.STATUS_SLOT_SELECTOR`)가 그 키로 자리를 찾아 띠 안에 고정한다. 제목은 다른 페이지와 같은 `st.title` 이고(화면에서 숨기는 키 칸 `PAGE_TITLE_KEY` 안에 하나), 막대는 St",
+   "reform": {
+    "ledger": "progress-stop",
+    "card": "progress-stop",
+    "note": "React 판이 HOME 받는 동안 머리 띠 툴바 단추 바로 왼쪽(회차 표지 자리)에 단계 글 · 퍼센트 막대를 세운다(단계 글은 지금 HOME_LOADING_STAGES 그대로, 막대 동안 Stop 감춤) — 키 단 Streamlit 컨테이너 자체는 React 판에 해당 없음(장치 판정 그대로)",
+    "by": "r1/shell-alerts-tabs",
+    "sha": "14483709884fb152ad1ce7f548834ad2ba363ccd"
+   }
   },
   {
    "owner": "home",
@@ -3129,7 +3136,14 @@
    "confidence": "상",
    "verdict": "통과",
    "note": "통과 — 7차 장면: 탭 열 개(HOME + 아홉)에서 HOME 주요공정 칸 누름 → 공정 Capa 상세 안 열림 · 탭 그대로 · TAB-01 알림(「탭은 10개까지 … 「공정 Capa 상세」 …」) → 탭 하나 닫고 EDP 토글을 두 번(다른 조작) 해도 거절한 칸이 되살아나지 않음(상세 탭 없음 · 주소 그대로) → 칸을 새로 누르면 /process_capa_detail? 로 열림. 새 앱은 칸 누름이 사건이라 값이 남는 그림 선택 위젯(지금 앱 결함 원인)이 없다",
-   "sentence": "상한(10개)에서 거절된 HOME 칸 누름은 아무것도 남기지 않는다. 그림 선택은 값이 남는 위젯이고 브라우저는 거절된 뒤에도 그 선택을 들고 있다가 다음 조작마다 되보낸다. 상한을 본문에서 거르면 그 `st.rerun()` 이 그림을 그리기 전에 끊어 서버가 선택 값을 걷고, 탭 하나를 닫은 다음 회차에 되보낸 선택이 「바뀐 값」으로 다시 들어와 거절했던"
+   "sentence": "상한(10개)에서 거절된 HOME 칸 누름은 아무것도 남기지 않는다. 그림 선택은 값이 남는 위젯이고 브라우저는 거절된 뒤에도 그 선택을 들고 있다가 다음 조작마다 되보낸다. 상한을 본문에서 거르면 그 `st.rerun()` 이 그림을 그리기 전에 끊어 서버가 선택 값을 걷고, 탭 하나를 닫은 다음 회차에 되보낸 선택이 「바뀐 값」으로 다시 들어와 거절했던",
+   "reform": {
+    "ledger": "shell-01",
+    "card": "tab-limit",
+    "note": "note 가 옮긴 TAB-01 글이 후보 이름을 짚는 새 틀로 바뀐다 — 거절된 칸이 다음 조작에 되살아나지 않음은 같다(process_capa_detail.json 의 같은 id 줄은 「다른 화면」 이라 표지 없음)",
+    "by": "r1/shell-alerts-tabs",
+    "sha": "14483709884fb152ad1ce7f548834ad2ba363ccd"
+   }
   },
   {
    "owner": "home",
