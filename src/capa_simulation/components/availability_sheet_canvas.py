@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import collections.abc
 import html
 from collections.abc import Mapping
 from typing import Final, NamedTuple
@@ -162,6 +163,7 @@ def build_availability_sheet_canvas(
     selected: tuple[int, str] | None = None,
     generation: int = 0,
     scope: str = "",
+    rows_hook: collections.abc.Callable[[list[Row]], None] | None = None,
 ) -> AvailabilitySheetCanvas:
     """9행 시트의 라벨 Figure · 월 Figure.
 
@@ -170,11 +172,15 @@ def build_availability_sheet_canvas(
     - `selected` 는 고른 칸 (YYYYMM, 행 id)이다. 축에 없으면 테두리를 그리지 않는다.
     - `generation` 은 칸 누름 세대, `scope` 는 범위 지문 — 둘 다 그림의 `layout.meta` 에
       싣는다(그리는 것은 바꾸지 않는다).
+    - `rows_hook` 은 행 모델을 쌓기 전에 덧칠하는 갈고리다(기본 없음 = 지금 그림 그대로). 칸 글 ·
+      줄 이름만 고치고 행 · 칸 수와 행 id 는 바꾸지 않는다(새 화면 시트의 셈 부호 덧칠이 쓴다).
     """
     axis = [int(month) for month in view.months]
     rows = build_availability_sheet_rows(
         view=view, process_label=process_label, schedule_detail=schedule_detail, selected=selected
     )
+    if rows_hook is not None:
+        rows_hook(rows)
     height = stack_rows(rows)
     position = {month: index for index, month in enumerate(axis)}
     cell = (
