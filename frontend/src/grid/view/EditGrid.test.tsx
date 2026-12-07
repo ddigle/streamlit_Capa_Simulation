@@ -774,7 +774,7 @@ describe('편집 표 부품 — 공용 사례 파일의 누름 몸짓(지금 그
     const got: Record<string, unknown> = { range: selectedRange(view), editing: input.className.includes('is-editing'), ops: server.ops().length }
     if (c.want.write) {
       const op = server.ops().at(-1)
-      got.write = op && op.op === 'write' ? { rows: op.rows.length, cols: op.cols, values: op.values } : null
+      got.write = op && op.op === 'write' ? { rows: (op.rows ?? []).length, cols: op.cols, values: op.values } : null
     }
     if (c.want.note !== undefined) got.note = view.container.querySelector('.cg-status-note')?.textContent ?? ''
     expect(got).toEqual(c.want)
