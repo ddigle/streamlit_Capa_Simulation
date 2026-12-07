@@ -1312,6 +1312,10 @@ def steps_block(done: Done) -> dict[str, Any] | None:
 # 말하지 않음, UI-ACC-03). 판정은 `SecurementThresholds.status` 한 길(views-22)이고 화면은 이
 # 글 · 갈래만 칠한다.
 VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
+# 지표마다 좋은 방향(개편 views-21) — 「앞 달 대비」 비교의 ▲ · ▼ 와 유불리 tone 을 정한다.
+# tone 낱말은 필요 단축 진척 비교와 같다(`increase` = 불리 · `accent` = 유리 —
+# screens/required_shortening/progress.tsx Tone).
+GOOD_DIRECTION: Final = {"rate": "higher", "days": "lower"}
 _KPI_MINUS: Final = "\u2212"
 
 
@@ -1326,15 +1330,34 @@ def signed_percent(delta: float) -> str:
     return f"+{text}" if value > 0 else f"{_KPI_MINUS}{text}"
 
 
+def direction_mark(delta: float, good: str) -> tuple[str | None, str | None]:
+    """앞 달 대비 차이의 방향 표지 · 유불리 tone.
+
+    늘면 ▲ · 줄면 ▼, 좋은 방향이면 `accent` · 반대면 `increase`. 같으면(소수 한 자리에서
+    0.0%) 표지 · tone 이 없다. `good` 은 `GOOD_DIRECTION` 값(higher · lower)."""
+    if signed_percent(delta) == "0.0%":
+        return None, None
+    rising = delta > 0
+    favourable = rising if good == "higher" else not rising
+    return ("\u25b2" if rising else "\u25bc"), ("accent" if favourable else "increase")
+
+
 def kpi_verdict(status: str | None) -> dict[str, str] | None:
     """판정 갈래 → KPI 칸 판정 글자 덩이(`{text, tone}`) — 판정이 없으면 None."""
     word = VERDICT_WORDS.get(status or "")
     return None if word is None else {"text": word, "tone": str(status)}
 
 
-def kpi_compare(label: str, delta: float) -> dict[str, Any]:
-    """비교 줄 하나 — 이름 · 부호 붙은 차이(소수 한 자리 %)."""
-    return {"label": label, "value": signed_percent(delta)}
+def kpi_compare(label: str, delta: float, *, good: str | None = None) -> dict[str, Any]:
+    """비교 줄 하나 — 이름 · 부호 붙은 차이(소수 한 자리 %).
+
+    `good` 을 주면 방향 표지 · 유불리 tone 도 싣는다."""
+    item: dict[str, Any] = {"label": label, "value": signed_percent(delta)}
+    if good is not None:
+        mark, tone = direction_mark(delta, good)
+        item["mark"] = mark
+        item["tone"] = tone
+    return item
 
 
 def _rate_kpi_extras(done: Done) -> dict[str, Any]:
@@ -1363,7 +1386,7 @@ def _rate_kpi_extras(done: Done) -> dict[str, Any]:
     months = [m for m, _v in series]
     if month in months and months.index(month) > 0:
         previous = series[months.index(month) - 1][1]
-        compare.append(kpi_compare("앞 달 대비", rate - previous))
+        compare.append(kpi_compare("앞 달 대비", rate - previous, good=GOOD_DIRECTION["rate"]))
     compare.append(kpi_compare("확보 기준 대비", rate - secure))
     compare.append(kpi_compare("경고 기준 대비", rate - warning))
     return {

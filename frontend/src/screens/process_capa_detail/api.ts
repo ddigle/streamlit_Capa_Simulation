@@ -19,7 +19,7 @@ export type KpiItem = {
   tone: string
   note: string | null
   help: string | null
-  /** 개편 views-19 — 최저 확보율 칸의 판정 글자 · 비교 셋(앞 달 · 확보 기준 · 경고 기준). */
+  /** 개편 views-19 · 21 — 최저 확보율 칸의 판정 글자 · 비교 셋(앞 달 ▲▼ · 확보 기준 · 경고 기준). */
   verdict?: KpiVerdict | null
   compare?: KpiCompare[] | null
 }

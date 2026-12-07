@@ -1,13 +1,13 @@
-// Purpose: 공용 KPI 칸 부품 — 이름 · 큰 값 · 판정 글자(■ 부족 · 경고 · 확보) · 값 아래 회색 줄 · 비교 최대 셋(부호 붙은 차이)을 한 부품이 그린다(개편 views-19).
-// 글 · 판정 · 비교는 모두 서버 덩이 그대로이고(결정 4 — 판정 한 길 views-22) 부품은 그리기만 한다. 겉꼴은 공용 .capa-metric(지금
+// Purpose: 공용 KPI 칸 부품 — 이름 · 큰 값 · 판정 글자(■ 부족 · 경고 · 확보) · 값 아래 회색 줄 · 비교 최대 셋(▲▼ · 부호 · 유불리 색)을 한 부품이 그린다(개편 views-19 · views-21).
+// 글 · 판정 · 방향은 모두 서버 덩이 그대로이고(결정 4 — 판정 한 길 views-22) 부품은 그리기만 한다. 겉꼴은 공용 .capa-metric(지금
 // st.metric(border=True) 잰 꼴 — styles/screens.css)이고, 지금 st.metric 꼴 그대로인 자리(가져오기 창 · 시나리오 관리 시프트 판 — stl ·
 // 표준 목표 — stc)는 같은 부품을 그 자리 겉꼴 이름으로 부른다(꼴 바뀜 0).
 import type { ReactNode } from 'react'
 
 /** 판정 글자 — 서버가 실은 낱말(부족 · 경고 · 확보)과 판정 갈래(색). 색 없이도 「■ 부족」 글로 읽힌다(UI-ACC-03). */
 export type KpiVerdict = { text: string; tone: 'shortage' | 'warning' | 'secure' | string }
-/** 비교 줄 하나 — 이름 · 부호 붙은 차이(소수 한 자리 %). */
-export type KpiCompare = { label: string; value: string }
+/** 비교 줄 하나 — 이름 · 부호 붙은 차이(소수 한 자리 %) · 방향 표지(▲ · ▼ — 앞 달 대비만) · 유불리 tone(increase = 불리 · accent = 유리). */
+export type KpiCompare = { label: string; value: string; mark?: string | null; tone?: 'increase' | 'accent' | string | null }
 
 export type KpiData = {
   label: string
@@ -88,7 +88,10 @@ export function KpiCard(props: {
           {compare.map((line) => (
             <li key={line.label}>
               <span className="capa-metric-compare-label">{line.label}</span>{' '}
-              <span className="capa-delta">{line.value}</span>
+              <span className="capa-delta" data-tone={line.tone ?? undefined}>
+                {line.mark ? `${line.mark} ` : ''}
+                {line.value}
+              </span>
             </li>
           ))}
         </ul>

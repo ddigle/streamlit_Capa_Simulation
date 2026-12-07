@@ -182,9 +182,10 @@
   color: var(--st-metric-delta-color);
   line-height: 1.5;
 }
-/* 공용 KPI 칸 개편 몫(ui/KpiCard — views-19). 판정 글자는 큰 값 곁 「■ 부족」(네모 색 = 판정 갈래, 글이 뜻을 나름 — UI-ACC-03),
-   값 줄은 그때만 줄을 바꿀 수 있는 줄(좁은 창에서 값 · 글자가 잘리지 않고 아래로). 비교 셋은 회색 줄 아래 작은 글 줄마다 하나(이름 +
-   부호 붙은 차이). */
+/* 공용 KPI 칸 개편 몫(ui/KpiCard — views-19 · views-21). 판정 글자는 큰 값 곁 「■ 부족」(네모 색 = 판정 갈래, 글이 뜻을 나름 —
+   UI-ACC-03), 값 줄은 그때만 줄을 바꿀 수 있는 줄(좁은 창에서 값 · 글자가 잘리지 않고 아래로). 비교 셋은 회색 줄 아래 작은 글 줄마다
+   하나(이름 + 부호 붙은 차이), 앞 달 대비의 ▲▼ 는 유불리 tone 칠(필요 단축 진척 비교 .shk-prog-delta 와 같은 토큰 — 판정 3색은 쓰지
+   않음). */
 .capa-metric-value[data-verdict-row] {
   display: flex;
   flex-wrap: wrap;
@@ -223,6 +224,15 @@
   font-size: var(--st-font-sizes-sm);
   line-height: 1.5;
   white-space: nowrap;
+}
+.capa-delta[data-tone] {
+  font-weight: 700;
+}
+.capa-delta[data-tone='increase'] {
+  color: var(--capa-delta-increase);
+}
+.capa-delta[data-tone='accent'] {
+  color: var(--capa-accent);
 }
 
 /* ---------------------------------------------------------------- 펼침 상자(st.expander) 한 벌 — ui/ExpanderHead.tsx

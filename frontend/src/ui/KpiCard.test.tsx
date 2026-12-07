@@ -1,4 +1,4 @@
-// Purpose: 시험 — 공용 KPI 칸(개편 views-19): 화면 KPI 자리가 한 부품을 쓰고(.capa-metric JSX 사본 0), 판정 칸은 색과 함께 「■ 부족」 글자, 비교는 최대 셋, 좁은 창에서 잘리지 않고, st.metric 꼴 자리는 그 꼴 그대로.
+// Purpose: 시험 — 공용 KPI 칸(개편 views-19 · views-21): 화면 KPI 자리가 한 부품을 쓰고(.capa-metric JSX 사본 0), 판정 칸은 색과 함께 「■ 부족」 글자, 비교는 최대 셋 · 앞 달 ▲▼ 는 유불리 tone(판정 3색 아님), 좁은 창에서 잘리지 않고, st.metric 꼴 자리는 그 꼴 그대로.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { KpiCard, type KpiData } from './KpiCard.tsx'
@@ -31,7 +31,7 @@ const LOWEST: KpiData = {
   note: '28.02',
   verdict: { text: '부족', tone: 'shortage' },
   compare: [
-    { label: '앞 달 대비', value: `${MINUS}7.5%` },
+    { label: '앞 달 대비', value: `${MINUS}7.5%`, mark: '▼', tone: 'increase' },
     { label: '확보 기준 대비', value: `${MINUS}16.3%` },
     { label: '경고 기준 대비', value: `${MINUS}6.2%` },
   ],
@@ -82,14 +82,25 @@ describe('판정 칸 — 색과 함께 글자', () => {
   })
 })
 
-describe('비교 셋', () => {
+describe('비교 셋 · 방향', () => {
   it('비교는 앞 달 · 확보 기준 · 경고 기준 셋까지(넷째는 그리지 않음)', () => {
     const item = { ...LOWEST, compare: [...(LOWEST.compare ?? []), { label: '넷째', value: '+1.0%' }] }
     const view = render(<KpiCard item={item} />)
     const lines = [...view.container.querySelectorAll('.capa-metric-compare li')].map((li) => li.textContent)
-    expect(lines).toEqual([`앞 달 대비 ${MINUS}7.5%`, `확보 기준 대비 ${MINUS}16.3%`, `경고 기준 대비 ${MINUS}6.2%`])
+    expect(lines).toEqual([`앞 달 대비 ▼ ${MINUS}7.5%`, `확보 기준 대비 ${MINUS}16.3%`, `경고 기준 대비 ${MINUS}6.2%`])
   })
 
+  it('앞 달 대비는 ▲▼ · 부호 글이 남고(색 없이도 읽힘) tone 은 유불리 — 칠은 판정 3색 토큰을 쓰지 않음', () => {
+    const view = render(<KpiCard item={LOWEST} />)
+    const delta = view.container.querySelector('.capa-delta[data-tone]') as HTMLElement
+    expect(delta.dataset.tone).toBe('increase')
+    expect(delta.textContent).toBe(`▼ ${MINUS}7.5%`)
+    const worse = rule(CSS, ".capa-delta[data-tone='increase']").color ?? ''
+    const better = rule(CSS, ".capa-delta[data-tone='accent']").color ?? ''
+    expect(worse).toBe('var(--capa-delta-increase)')
+    expect(better).toBe('var(--capa-accent)')
+    for (const color of [worse, better]) expect(color).not.toMatch(/status-(shortage|warning|secure)/)
+  })
 })
 
 describe('좁은 창', () => {
