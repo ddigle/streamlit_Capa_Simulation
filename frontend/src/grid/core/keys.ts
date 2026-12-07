@@ -154,7 +154,7 @@ const GRID_FILES = ['grid/core/keys.ts', 'grid/view/EditGrid.tsx'] as const
 export const APP_KEYS: readonly AppKeyRow[] = [
   {
     key: 'Enter',
-    does: '확정 · 열기 · 고르기(칸 편집 · 팝업 확인 · 목록 고름 · 날짜 판)',
+    does: '확정 · 열기 · 고르기(칸 편집 · 팝업 확인 · 목록 고름 · 날짜 판 · Alarm 줄 「그 화면으로」 · ⓘ 풍선 고정)',
     where: [
       ...GRID_FILES,
       'grid/core/list/ime.ts',
@@ -168,6 +168,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/process_capa_detail/ConditionCard.tsx',
       'screens/required_shortening/dialogs.tsx',
       'screens/required_shortening/index.tsx',
+      'screens/required_shortening/parts.tsx',
       'screens/required_shortening/qual.tsx',
       'screens/required_shortening/upeh.tsx',
       'screens/scenario_management/AutoUpdateTab.tsx',
@@ -175,6 +176,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/space_status/FloorList.tsx',
       'screens/space_status/FloorTable.tsx',
       'screens/space_status/widgets.tsx',
+      'shell/AlertCenter.tsx',
       'ui/DataTable.tsx',
       'ui/stlike/DateRangeField.tsx',
       'ui/stlike/MonthRangePicker.tsx',
@@ -254,8 +256,16 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   { key: 'Backspace', does: '칸 비우고 편집 · 고른 줄 지우기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx'] },
   {
     key: ' ',
-    does: 'Space — 체크 · 고르기 · 단추(Shift 는 줄 · Ctrl 은 칸 고르기)',
-    where: ['grid/core/keys.ts', 'grid/core/list/ime.ts', 'screens/available_equipment_status/MasterGrid.tsx', 'screens/scenario_management/ListGrid.tsx', 'screens/space_status/FloorTable.tsx', 'screens/space_status/widgets.tsx'],
+    does: 'Space — 체크 · 고르기 · 단추 · ⓘ 풍선 고정(Shift 는 줄 · Ctrl 은 칸 고르기)',
+    where: [
+      'grid/core/keys.ts',
+      'grid/core/list/ime.ts',
+      'screens/available_equipment_status/MasterGrid.tsx',
+      'screens/required_shortening/parts.tsx',
+      'screens/scenario_management/ListGrid.tsx',
+      'screens/space_status/FloorTable.tsx',
+      'screens/space_status/widgets.tsx',
+    ],
   },
   { key: 'Process', does: '한글 조합 중 글쇠 — 칸 동작으로 쓰지 않음', where: ['grid/core/list/ime.ts'] },
   { key: 'Ctrl+A', does: '표 전체 고르기', where: ['grid/core/keys.ts'] },
@@ -266,10 +276,10 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   { key: 'Ctrl+X', does: '잘라내기 없음 알림', where: ['grid/core/keys.ts'] },
   { key: 'Ctrl+Y', does: '다시 실행', where: [...GRID_FILES] },
   { key: 'Ctrl+Z', does: '되돌리기(Shift 는 다시 실행)', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx'] },
-  // 다른 갈래가 지을 처리를 답대로 미리 적은 줄(F22) — shell-15 F8(f8 (가)) · shell-03 탭 메뉴 키(close-many (가)).
-  { key: 'F8', does: 'Alarm 판 열고 가장 새 줄로', where: [], ahead: { 'shell/AppShell.tsx': 'shell-alerts-tabs' } },
-  { key: 'ContextMenu', does: '메뉴 키 — 탭 · 칸 작은 메뉴 열기', where: ['grid/core/keys.ts'], ahead: { 'shell/PageTabs.tsx': 'shell-alerts-tabs' } },
-  { key: 'F10', does: 'Shift+F10 — 탭 · 칸 작은 메뉴 열기', where: ['grid/core/keys.ts'], ahead: { 'shell/PageTabs.tsx': 'shell-alerts-tabs' } },
+  // shell-15 F8(f8 (가)) · shell-03 탭 메뉴 키(close-many (가)) — 갈래 A 에서 미리 적은 줄(F22)을 통합이 처리 파일로 옮김(이음매 S1).
+  { key: 'F8', does: 'Alarm 판 열고 가장 새 줄로', where: ['shell/alarmKey.ts'] },
+  { key: 'ContextMenu', does: '메뉴 키 — 탭 · 칸 작은 메뉴 열기', where: ['grid/core/keys.ts', 'shell/PageTabs.tsx'] },
+  { key: 'F10', does: 'Shift+F10 — 탭 · 칸 작은 메뉴 열기', where: ['grid/core/keys.ts', 'shell/PageTabs.tsx'] },
 ]
 
 /**
