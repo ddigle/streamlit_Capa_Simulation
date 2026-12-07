@@ -437,7 +437,7 @@ def save_default(opened: Any, body: Mapping[str, Any]) -> dict[str, Any]:
     )
     from capa_simulation.services.month_columns import month_label
 
-    start, end, selected = body.get("start"), body.get("end"), body.get("processes")
+    start, end, selected = body["start"], body["end"], body["processes"]
     visible = list(opened.ordered)
     months_ok = start in opened.month_options and end in opened.month_options
     if (
