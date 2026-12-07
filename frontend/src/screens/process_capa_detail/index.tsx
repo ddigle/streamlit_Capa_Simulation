@@ -16,7 +16,7 @@ import { mayOpen } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useHome } from '../../state/home.ts'
-import { askReturn } from '../../state/returnFocus.ts'
+import { askReturn, withdrawReturn } from '../../state/returnFocus.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
@@ -87,12 +87,13 @@ function withHome(ask: Ask | null): Ask | null {
 }
 
 /** 다른 화면으로 — 탭 상한을 먼저 보고(상한이면 TAB-01 만 · 주소를 쌓지 않음) 주소를 바꾼 뒤 껍데기 뒤로 · 앞으로 귀(popstate)가 그
- *  탭을 연다. */
-function go(href: string): void {
+ *  탭을 연다. 옮겼으면 참. */
+function go(href: string): boolean {
   const target = href.split('?')[0]?.replace(/^\/+|\/+$/g, '') || HOME_SCREEN
-  if (!mayOpen(target)) return
+  if (!mayOpen(target)) return false
   window.history.pushState(null, '', href)
   window.dispatchEvent(new PopStateEvent('popstate'))
+  return true
 }
 
 /** KPI 칸 — 공용 KPI 칸 부품(개편 views-19 — 최저 확보율 칸은 판정 글자 · 비교 셋 · 꺾은선을 서버 덩이 그대로). */
@@ -421,9 +422,10 @@ export default function ProcessCapaDetail() {
             onClick={() => {
               const screen = blocks.bands?.route?.back.screen
               if (!screen) return
-              // 돌아가면 떠난 줄 · 칸에 초점(state/returnFocus — 개편 views-23 · F38).
+              // 돌아가면 떠난 줄 · 칸에 초점(state/returnFocus — 개편 views-23 · F38). 탭 상한에 막혀 옮기지 못하면 청을 거둔다 — 뒤에
+              // 다른 길로 그 화면을 열 때 초점이 옮겨지지 않게.
               askReturn(screen)
-              go(hrefFor(screen))
+              if (!go(hrefFor(screen))) withdrawReturn(screen)
             }}
           />
         </div>
