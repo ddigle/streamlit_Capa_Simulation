@@ -2169,7 +2169,7 @@ def stage_key(request: Request) -> str:
 
 
 @contextmanager
-def staged(key: str) -> Iterator[None]:
+def stage_scope(key: str) -> Iterator[None]:
     """그 안의 계산이 넘기는 단계를 `key` 로 적는다 — 들어서면 첫 단계, 끝나면(무엇이 지나가도)
     걷는다."""
 
@@ -2274,7 +2274,7 @@ def _no_revision_blocks(database: str, opened: _Opened) -> dict[str, Any]:
 def view_route(request: Request) -> JSONResponse:
     """`GET /api/v1/views/home` — HOME 화면 값 묶음(그림 여덟 · 덤벨 · 사이드바 칸 · 카드 ·
     알림). 짓는 동안 계산 단계를 이 탭 · 이 질의 열쇠로 적는다(`progress_route`)."""
-    with staged(stage_key(request)):
+    with stage_scope(stage_key(request)):
         return _view(request)
 
 

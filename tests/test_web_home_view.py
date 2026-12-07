@@ -385,7 +385,7 @@ def test_progress_reads_the_stage_of_the_same_tab_and_query_only() -> None:
     with request_context.bound(tab):
         key = home_view.stage_key(_request(query))
         assert _progress(query) is None
-        with home_view.staged(key):
+        with home_view.stage_scope(key):
             assert _progress(query) == {
                 "index": 0,
                 "label": "기준정보와 활성 시나리오를 확인하는 중",
