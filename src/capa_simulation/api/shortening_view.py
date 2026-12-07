@@ -50,6 +50,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api import calc_entry
+from capa_simulation.api.space_no_fleet import NO_UNITS_HELP
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -62,12 +63,9 @@ TITLE: Final = "필요 단축 일정"
 CARD_LABEL: Final = "필요 단축 일정 조건"
 CARD_ICON: Final = "tune"
 NO_UNITS_LINE: Final = "등록된 호기가 없습니다."
-# 호기 없는 설비 DB 의 조건 카드 「조회할 호기 없음」 표지 풍선 — 새 앱에는 「샘플 데이터」
-# 스위치가 없어 그 구절을 뺀 글이다(12-07 개편 보드 stale-texts (가)). 지금 앱 글
-# (`sample_data.NO_UNITS_HELP`)은 그대로 둔다.
-NO_UNITS_HELP: Final = (
-    "가용설비 현황 「설비 마스터」 탭에서 호기를 입력하면 화면을 살펴볼 수 있습니다."
-)
+# 호기 없는 설비 DB 의 조건 카드 「조회할 호기 없음」 표지 풍선은 새 앱 공용 글 하나
+# (`NO_UNITS_HELP` — `space_no_fleet` 에서 들임: 새 앱에는 「샘플 데이터」 스위치가 없어 그 구절을
+# 뺀 글, 12-07 개편 보드 stale-texts (가) · F14). 지금 앱 글(`sample_data.NO_UNITS_HELP`)은 그대로.
 # 「공용 설정」 묶음 — 고른 기간 · 공정은 먼저 그 사람 화면에만 걸고, 모두의 기본은 조건 카드의
 # 저장 단추(관리자부터)로만 바뀐다(12-07 개편 보드 shared-default (가)). 지금 앱 풍선
 # (`required_shortening_panel.SHARED_FILTER_HELP`)은 그대로 둔다.
