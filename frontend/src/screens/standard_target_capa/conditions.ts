@@ -8,6 +8,7 @@
 import { useCallback } from 'react'
 import { useStore } from 'zustand'
 import { screenValueKey, screenValues } from '../../state/screenValues.ts'
+import type { DayRange } from '../../ui/newColumns.ts'
 import { EMPTY_CONDITIONS, SCREEN, type Conditions, type PresetFields } from './api.ts'
 
 type Held = { revision: string | null; values: Conditions; resolved: PresetFields | null }
@@ -45,4 +46,18 @@ export function noteResolved(revision: string | null, resolved: PresetFields): v
 export function readStandardTargetPreset(revision: string | null): PresetFields | null {
   const value = held()
   return value && value.revision === revision ? value.resolved : null
+}
+
+/** 주차 표 새 열 뼈대 판정의 화면 조회일(리드 L21 D9) — 고른 값(없으면 지금 답 값)을 지금 답의 조회일 범위 끝(min · max — 서버가 조회일을
+ *  조회기간 안으로 맞춤)으로 자르고, 지금 표가 그린 답의 조회일과 함께 넘긴다. 답이 없으면 판정하지 않는다. */
+export function weekDates(
+  values: Pick<Conditions, 'start' | 'end'>,
+  dates: { start: string; end: string; min: string; max: string } | undefined,
+): { asked: DayRange | null; shown: DayRange | null } | undefined {
+  if (!dates) return undefined
+  const start = values.start ?? dates.start
+  const end = values.end ?? dates.end
+  const low = start < dates.min ? dates.min : start
+  const high = end > dates.max ? dates.max : end
+  return { asked: low <= high ? [low, high] : null, shown: [dates.start, dates.end] }
 }

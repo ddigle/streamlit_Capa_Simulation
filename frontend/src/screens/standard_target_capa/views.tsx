@@ -5,6 +5,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { KpiCard } from '../../ui/KpiCard.tsx'
+import type { DayRange } from '../../ui/newColumns.ts'
 import { SCREEN, type Body, type ErrorBlock, type MetricItem, type SmallTable, type Texts } from './api.ts'
 import { WeekTable } from './WeekTable.tsx'
 import { Expander } from './widgets.tsx'
@@ -57,6 +58,8 @@ export function WeeklyBody(props: {
   csvHref: string
   texts: Texts
   onPage: (page: number) => void
+  /** 화면 조회일 — 고른 값 · 지금 답의 값(주차 표 새 열 뼈대 판정 — 리드 L21 D9). */
+  dates?: { asked: DayRange | null; shown: DayRange | null } | undefined
 }) {
   const { body } = props
   const [missingOpen, setMissingOpen] = useScreenValue(SCREEN, 'missing.open', false)
@@ -98,7 +101,7 @@ export function WeeklyBody(props: {
       {body.table.empty ? (
         <p className="stc-caption">{body.table.empty}</p>
       ) : (
-        <WeekTable screen={SCREEN} name="weekly" table={body.table} label={body.heading} />
+        <WeekTable screen={SCREEN} name="weekly" table={body.table} label={body.heading} dates={props.dates} />
       )}
     </>
   )

@@ -74,6 +74,61 @@ export function newWeekColumns(present: readonly string[], period: readonly [num
   return periodWeeks(period).filter((name) => name < first || name > last)
 }
 
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+function dayMs(text: string): number | null {
+  const match = DAY.exec(text)
+  if (!match) return null
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+}
+
+/** 날 범위(YYYY-MM-DD 둘 — 화면 조회일) → 그 첫날 ~ 끝날과 겹치는 월요일 시작 주차 목록(services/iso_week_calendar
+ *  build_iso_week_calendar 와 같은 셈). 꼴이 틀리거나 뒤집혔으면 빈 목록. */
+export function rangeWeeks(start: string, end: string): string[] {
+  const first = dayMs(start)
+  const last = dayMs(end)
+  if (first === null || last === null || first > last) return []
+  const monday = first - ((new Date(first).getUTCDay() + 6) % 7) * DAY_MS
+  const out: string[] = []
+  for (let at = monday; at <= last; at += 7 * DAY_MS) out.push(isoWeekLabel(new Date(at)))
+  return out
+}
+
+/** 날 범위(YYYY-MM-DD 둘) → 그 사이 달 목록(YYYYMM 글). */
+export function rangeMonths(start: string, end: string): string[] {
+  const first = DAY.exec(start)
+  const last = DAY.exec(end)
+  if (!first || !last) return []
+  return periodMonths([Number(`${first[1]}${first[2]}`), Number(`${last[1]}${last[2]}`)])
+}
+
+export type DayRange = readonly [string, string]
+
+/**
+ * 화면 조회일로 판정한 새 열(grid-04 · 리드 L21 D9 — 주차 표처럼 열이 앱 조회기간이 아니라 화면 조회일을 따르는 표) — 받는 중일 때만, 앞
+ * 답 열이 주차(또는 달)이면 고른 조회일(`asked`)의 열 가운데 앞 답이 그린 조회일(`shown`)의 열 밖인 것을, 앞 답 첫 열보다 이른 것(before
+ * — 분류 칸 뒤 · 열 앞 자리)과 나머지(after — 끝)로 가른다. 앞 답 열과 견주지 않고 앞 답 조회일과 견주므로 자료가 없어 빈 앞 답 열(범위
+ * 안의 빈 주)은 뼈대가 되지 않고, 고른 조회일 밖(앱 조회기간 끝까지 등)의 열도 서지 않는다.
+ */
+export function newRangeColumns(
+  present: readonly string[],
+  asked: DayRange | null | undefined,
+  shown: DayRange | null | undefined,
+  fetching: boolean,
+): { before: string[]; after: string[] } {
+  const none = { before: [], after: [] }
+  if (!fetching || !asked || !shown || !present.length) return none
+  const weeks = present.every((name) => WEEK.test(name))
+  if (!weeks && !present.every((name) => MONTH.test(name))) return none
+  const cover = weeks ? rangeWeeks : rangeMonths
+  const held = cover(shown[0], shown[1])
+  const first = held[0]
+  if (first === undefined) return none
+  const known = new Set(held)
+  const fresh = cover(asked[0], asked[1]).filter((name) => !known.has(name))
+  return { before: fresh.filter((name) => name < first), after: fresh.filter((name) => name > first) }
+}
+
 /** 새 달 열 이름 → 화면 머리 글(YY.MM — 지금 month_label 꼴). 뼈대 머리는 글 없이 막대지만 접근성 이름으로 쓴다. */
 export function monthText(name: string): string {
   return MONTH.test(name) ? `${name.slice(2, 4)}.${name.slice(4, 6)}` : name

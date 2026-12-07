@@ -32,7 +32,7 @@ import {
   type TargetData,
   type WriteAnswer,
 } from './api.ts'
-import { noteResolved, useConditions } from './conditions.ts'
+import { noteResolved, useConditions, weekDates } from './conditions.ts'
 import { ClearDialog, PasteDialog } from './dialogs.tsx'
 import './standard_target.css'
 import { asTable, ErrorMark, LogicBody, WeeklyBody } from './views.tsx'
@@ -308,6 +308,7 @@ export default function StandardTarget() {
               texts={texts}
               csvHref={weeklyCsvHref(source, values)}
               onPage={(page) => update({ page })}
+              dates={weekDates(values, shown?.dates)}
             />
           ) : null}
           {body?.kind === 'logic' ? <LogicBody body={body} /> : null}
