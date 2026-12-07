@@ -175,6 +175,10 @@
   gap: 2px;
   color: var(--capa-text);
 }
+/* 요약 넷은 공용 KPI 칸(.capa-metric — 바탕 없음)으로 그리되 바탕은 이 화면 칸 꼴 그대로(지금 .shk-kpi — 어두운 테마 surface). */
+.shk-kpis > .capa-metric {
+  background: var(--capa-surface);
+}
 .shk-kpi-label {
   font-size: 12px;
   color: var(--capa-text-muted);
