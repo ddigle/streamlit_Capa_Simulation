@@ -147,8 +147,9 @@ export interface EditGridProps {
   /** 감춘 칸(전체 칸 번호 — 보기만, 값은 그대로). */
   hiddenCols?: readonly number[]
   /**
-   * 다시 여는 동안 새로 생길 값 칸(달 이름 — ui/newColumns) — 표 오른쪽 끝에 움직이지 않는 회색 뼈대 칸으로 먼저 세운다(grid-04 reload-look
-   * (가)). 있던 칸은 부르는 쪽 흐림 그대로, 줄 높이 · 칸 폭 · 있던 칸 자리 그대로. 새 표를 받으면 부르는 쪽이 비운다.
+   * 다시 여는 동안 새로 생길 값 칸(달 이름 — ui/newColumns) — 움직이지 않는 회색 뼈대 칸으로 먼저 세운다(grid-04 reload-look (가)). 자리는
+   * 달 차례 — 있던 값 칸보다 뒤 달이면 표 오른쪽 끝, 앞 달(조회기간 시작을 앞당김)이면 고정 칸 뒤 그 달 자리에 끼우고 뒤 칸을 그만큼 민다(L17 X3).
+   * 있던 칸은 부르는 쪽 흐림 그대로, 줄 높이 · 칸 폭 그대로. 새 표를 받으면 부르는 쪽이 비운다.
    */
   pendingCols?: readonly string[] | undefined
   /**
@@ -175,6 +176,11 @@ const MARKER_W = 33
 const INDEX_MIN_W = 44
 // 고르기 글 칸 선택지 판 높이 상한(grid.css .cg-pick-menu max-height 와 같다).
 const PICK_MENU_MAX_H = 248
+// 새로 생길 값 칸 뼈대 무리 — 끼우는 자리(전체 칸 번호 — 그 칸 앞, 끝이면 칸 수) · 뼈대 왼쪽 끝(px) · 달 이름들.
+type SkeletonGroup = { c: number; left: number; names: string[] }
+const NO_SKELETON: readonly SkeletonGroup[] = []
+// 줄 흐름 안 뼈대 자리(빈 칸 — 줄 높이 그대로, 늘거나 줄지 않음).
+const GAP_STYLE = (width: number): CSSProperties => ({ width, flex: 'none', height: '100%' })
 // 서버 편집본 표 막대의 쌓임 — 로컬 편집 표 막대(.cg-root.is-local > .capa-table-tools 9)와 같이 표 안 쌓임 위(칸 판이 머리 밑에 갇히지 않게).
 const BAR_LAYER = 9
 // 로컬 편집 표 높이 상한 — 지금 glide defaultTableHeight round(25rem) = 350px.
@@ -296,10 +302,12 @@ interface RowProps {
   rowMark?: boolean
   /** 막대 「틀린 값 모두 표시」 를 켠 동안 — 불러온 값이 범위 밖인 칸에 칠(grid-14, 보기만). */
   showOut?: boolean
+  /** 그 칸 앞에 끼운 새 달 뼈대 자리(전체 칸 번호 → 폭 — grid-04 · L17 X3). 자리만 비우고 뼈대는 표가 위에 그린다. */
+  gaps?: ReadonlyMap<number, number> | null
 }
 
 const GridRow = memo(function GridRow(props: RowProps) {
-  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, paint, edge, gridId, found, nowCell, markerW, marked, hidden, last, indexW = 0, rowMark = false, showOut = false } = props
+  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, paint, edge, gridId, found, nowCell, markerW, marked, hidden, last, indexW = 0, rowMark = false, showOut = false, gaps = null } = props
   const subscribe = useCallback((listener: () => void) => store.subscribeRow(src, listener), [store, src])
   useSyncExternalStore(subscribe, () => store.rowVersion(src))
   const cells = []
@@ -324,6 +332,8 @@ const GridRow = memo(function GridRow(props: RowProps) {
     )
   }
   for (let c = 0; c < store.colCount; c += 1) {
+    const gap = gaps?.get(c)
+    if (gap) cells.push(<div key={`g${c}`} className="cg-gap" style={GAP_STYLE(gap)} aria-hidden="true" />)
     if (hidden?.has(c)) continue
     const isKey = c < store.keyCount
     const vc = c - store.keyCount
@@ -487,12 +497,45 @@ export function EditGrid(props: EditGridProps) {
       Boolean(local?.shrink),
     )
   }, [localBase, widthBook.widths, hidden, view.width, leadW, store.keyCount, store.shell.pinnedCols, local?.shrink])
-  const { lefts, total } = useMemo(() => {
-    const laid = columnLefts(widths)
-    return leadW ? { lefts: laid.lefts.map((x) => x + leadW), total: laid.total + leadW } : laid
-  }, [widths, leadW])
   // 고정 칸 — 분류 칸 + 앞 값 칸 pinned(지금 column_config pinned).
   const pinnedTo = store.keyCount + (store.shell.pinnedCols ?? 0)
+  // 새로 생길 값 칸 뼈대(grid-04) — 달 차례 자리(전체 칸 번호 c — 그 칸 앞에 끼움, 끝이면 칸 수). 고정 칸 안으로는 끼우지 않는다(L17 X3).
+  const skeletonCellW = props.valueWidth ?? VALUE_W
+  const pendingKey = toolbarOn ? (props.pendingCols ?? []).join('|') : ''
+  const pendingAt = useMemo(() => {
+    const names = store.shell.valueCols
+    return (pendingKey ? pendingKey.split('|') : [])
+      .map((name) => {
+        let k = 0
+        while (k < names.length && (names[k] ?? '') < name) k += 1
+        return { name, c: Math.max(store.keyCount + k, pinnedTo) }
+      })
+      .sort((a, b) => a.c - b.c || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  }, [pendingKey, store.shell.valueCols, store.keyCount, pinnedTo])
+  const { lefts, total, skeleton } = useMemo(() => {
+    const laid = columnLefts(widths)
+    const base = leadW ? laid.lefts.map((x) => x + leadW) : laid.lefts
+    const baseTotal = laid.total + leadW
+    if (!pendingAt.length) return { lefts: base, total: baseTotal, skeleton: NO_SKELETON }
+    // 끼운 자리 뒤 칸은 그 앞에 선 뼈대 수만큼 민다.
+    const shifted = base.map((x, c) => x + skeletonCellW * pendingAt.filter((p) => p.c <= c).length)
+    const groups: SkeletonGroup[] = []
+    for (const p of pendingAt) {
+      const last = groups.at(-1)
+      if (last && last.c === p.c) {
+        last.names.push(p.name)
+        continue
+      }
+      const before = pendingAt.filter((q) => q.c < p.c).length
+      groups.push({ c: p.c, left: (p.c < base.length ? (base[p.c] ?? baseTotal) : baseTotal) + skeletonCellW * before, names: [p.name] })
+    }
+    return { lefts: shifted, total: baseTotal + skeletonCellW * pendingAt.length, skeleton: groups }
+  }, [widths, leadW, pendingAt, skeletonCellW])
+  // 줄 · 머리 흐름에 비울 자리 — 표 끝 뒤 무리는 자리가 이미 비어 있어 뺀다.
+  const skeletonGaps = useMemo(() => {
+    const inner = skeleton.filter((group) => group.c < store.colCount)
+    return inner.length ? new Map(inner.map((group) => [group.c, group.names.length * skeletonCellW])) : null
+  }, [skeleton, store.colCount, skeletonCellW])
   const frozen = useMemo(() => frozenCount(widths, pinnedTo, view.width, FROZEN_SHARE), [widths, pinnedTo, view.width])
   const frozenWidth = frozen > 0 ? (lefts[frozen - 1] ?? 0) + (widths[frozen - 1] ?? 0) : markerW
   const visibleRows = props.visibleRows ?? null
@@ -1834,19 +1877,20 @@ export function EditGrid(props: EditGridProps) {
   const trimLast = glideLook && bodyRows > 0 && fillerH === 0
   const sizerH = contentH - (trimLast ? 1 : 0)
   const rowElements = []
-  // 새로 생길 값 칸 뼈대 — 값 칸 폭(VALUE_W)으로 표 끝 뒤에 붙는다(보이는 줄만 — 줄 가상 스크롤과 같은 범위).
-  const pendingCols = toolbarOn ? (props.pendingCols ?? []) : []
-  const skeletonW = pendingCols.length * (props.valueWidth ?? VALUE_W)
+  // 새로 생길 값 칸 뼈대 — 값 칸 폭(VALUE_W)으로 달 차례 자리에 선다(무리마다 — 앞 달은 고정 칸 뒤, 뒤 달은 표 끝 · 보이는 줄만 — 줄 가상
+  // 스크롤과 같은 범위). 자리 · 민 칸은 위 lefts 셈(pendingAt).
+  const skeletonCells = (names: readonly string[]) =>
+    names.map((name) => (
+      <span key={name} className="cg-skeleton-cell capa-skeleton-cell" style={{ width: skeletonCellW }}>
+        <span className="capa-skeleton-bar" />
+      </span>
+    ))
   const skeletonRows = []
-  if (skeletonW) {
+  for (const group of skeleton) {
     for (let r = first; r <= last; r += 1) {
       skeletonRows.push(
-        <div key={r} className="cg-skeleton-row" style={{ top: headH + r * rowH, height: rowH, left: total, width: skeletonW }}>
-          {pendingCols.map((name) => (
-            <span key={name} className="cg-skeleton-cell capa-skeleton-cell" style={{ width: props.valueWidth ?? VALUE_W }}>
-              <span className="capa-skeleton-bar" />
-            </span>
-          ))}
+        <div key={`${group.c}-${r}`} className="cg-skeleton-row" style={{ top: headH + r * rowH, height: rowH, left: group.left, width: group.names.length * skeletonCellW }}>
+          {skeletonCells(group.names)}
         </div>,
       )
     }
@@ -1882,6 +1926,7 @@ export function EditGrid(props: EditGridProps) {
         hidden={hidden}
         last={trimLast && !appendOn && r === rows - 1}
         indexW={indexW}
+        gaps={skeletonGaps}
       />,
     )
   }
@@ -1891,6 +1936,8 @@ export function EditGrid(props: EditGridProps) {
     if (markerW) cells.push(<div key="m" className="cg-marker" style={{ width: markerW }} />)
     if (indexW) cells.push(<div key="i" className="cg-cell" style={{ width: indexW }} />)
     for (let c = 0; c < cols; c += 1) {
+      const gap = skeletonGaps?.get(c)
+      if (gap) cells.push(<div key={`g${c}`} className="cg-gap" style={GAP_STYLE(gap)} aria-hidden="true" />)
       if (hidden?.has(c)) continue
       cells.push(<div key={c} className={c < frozen ? 'cg-cell cg-frozen' : 'cg-cell'} style={c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }} />)
     }
@@ -1912,6 +1959,8 @@ export function EditGrid(props: EditGridProps) {
     if (markerW) out.push(<div key="m" className="cg-head-cell cg-marker" style={{ width: markerW }} aria-hidden="true" />)
     if (indexW) out.push(<div key="i" className="cg-head-cell cg-index" style={{ width: indexW }} aria-hidden="true" />)
     for (let c = 0; c < cols; c += 1) {
+      const gap = skeletonGaps?.get(c)
+      if (gap) out.push(<div key={`g${c}`} className="cg-head-cell cg-gap" style={GAP_STYLE(gap)} aria-hidden="true" />)
       if (hidden?.has(c)) continue
       const name = c < store.keyCount ? (store.shell.keyCols[c]?.label ?? store.shell.keyCols[c]?.name ?? '') : (store.shell.valueLabels?.[c - store.keyCount] ?? store.colName(c - store.keyCount))
       let className = c < store.keyCount ? 'cg-head-cell cg-key' : 'cg-head-cell cg-num'
@@ -1955,7 +2004,7 @@ export function EditGrid(props: EditGridProps) {
       )
     }
     return out
-  }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint, help, tipId, toolbarOn, resizeHint, markerW, indexW, hidden, glideLook, readOnly, engaged])
+  }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint, help, tipId, toolbarOn, resizeHint, markerW, indexW, hidden, glideLook, readOnly, engaged, skeletonGaps])
 
   // 값 칸 머리 풍선 — 올려 두면 껍데기 풍선 지연 뒤 그 칸 아래에 선다(지금 egOnHeadOver · egOnHeadOut).
   const frameRef = useRef<HTMLDivElement>(null)
@@ -2262,22 +2311,20 @@ export function EditGrid(props: EditGridProps) {
             aria-colcount={cols}
             aria-readonly={readOnly}
             aria-multiselectable
-            style={{ width: total + skeletonW, height: sizerH }}
+            style={{ width: total, height: sizerH }}
           >
             {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
             <div role="row" aria-rowindex={1} className="cg-head" style={{ height: headH, width: total, '--cg-head-h': `${headH}px` } as CSSProperties} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
               {heads}
             </div>
             {rowElements}
-            {skeletonW ? (
+            {skeleton.length ? (
               <div className="cg-skeleton" aria-hidden="true" data-testid="cg-skeleton">
-                <div className="cg-skeleton-row cg-skeleton-head" style={{ top: 0, height: headH, left: total, width: skeletonW }}>
-                  {pendingCols.map((name) => (
-                    <span key={name} className="cg-skeleton-cell capa-skeleton-cell" style={{ width: props.valueWidth ?? VALUE_W }}>
-                      <span className="capa-skeleton-bar" />
-                    </span>
-                  ))}
-                </div>
+                {skeleton.map((group) => (
+                  <div key={group.c} className="cg-skeleton-row cg-skeleton-head" style={{ top: 0, height: headH, left: group.left, width: group.names.length * skeletonCellW }}>
+                    {skeletonCells(group.names)}
+                  </div>
+                ))}
                 {skeletonRows}
               </div>
             ) : null}
