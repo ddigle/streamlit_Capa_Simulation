@@ -781,3 +781,11 @@
   z-index: 2;
   min-height: 0;
 }
+/* 저장 줄 높이(35px) 안에 띠 단추가 들게 — 띠 안 여백 · 단추 높이만 줄인다(꼴은 공용 띠 그대로). */
+.adm-save-row > .capa-sel-band {
+  padding: 0 10px;
+}
+.adm-save-row > .capa-sel-band .capa-button {
+  height: 27px;
+  min-height: 27px;
+}
