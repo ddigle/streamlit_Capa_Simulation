@@ -414,10 +414,26 @@ function attract(node: HTMLElement, level: string, look: Attention): void {
     .catch(() => frame.remove())
 }
 
+/** 칸 하나의 시계 — 건 차례(serial) · 걷힐 때(due) · 걸린 setTimeout(멈춘 동안 null) · 멈춘 동안 남은 시간(left — 멈춤이 아니면
+ *  null). */
+type ToastClock = { timer: number | null; serial: number; due: number; left: number | null }
+
+/** 이 자리(문서 좌표)가 든 알림창 칸 — 칸은 누름을 받지 않으므로(pointer-events:none) 마우스 자리를 칸 사각형과 견준다. 넓이가 없는
+ *  칸(그리기 전 · 숨은 칸)은 잡지 않는다. */
+export function toastAt(nodes: ReadonlyMap<string, HTMLElement>, x: number, y: number): string | null {
+  for (const [id, node] of nodes) {
+    const box = node.getBoundingClientRect()
+    if (box.width > 0 && box.height > 0 && x >= box.left && x < box.right && y >= box.top && y < box.bottom) return id
+  }
+  return null
+}
+
 /** 알림창 — 지금 alert_center 규칙: 칸마다 제 단계 시간(안내 8초 · 그 밖 15초) 뒤 걷히고, 새 칸이 와도 앞 칸의 시계를 다시
  *  세우지 않는다. 한꺼번에 서는 칸은 상한(3)까지 — 넘치면 단계가 가장 낮은 칸, 같은 단계면 먼저 선 칸부터 걷고(UI-NTF-01), 방금
  *  누른 동작의 결과 칸은 제 시간 동안 넷째 칸으로 남는다(좁은 창에서도 같은 상한). 같은 사건 알림이 반복 창 안에 다시 나면 앞 칸이
- *  구석으로 옮아 「×n」 을 달고 그 칸의 시계만 다시 서며 시선을 한 번 끈다(UI-NTF-07). */
+ *  구석으로 옮아 「×n」 을 달고 그 칸의 시계만 다시 서며 시선을 한 번 끈다(UI-NTF-07).
+ *  마우스가 칸 위에 있는 동안은 그 칸 시계를 멈추고(남은 시간을 듦) 떠나면 남은 만큼 더 선다 — 칸은 누름을 받지 않은 채(문서
+ *  pointermove 를 칸 사각형과 견줌), 칸 자리를 누르면 밑의 것이 눌리고 그 칸은 곧바로 걷힌다(개편 shell-07 — toast-timer (가)). */
 export function AlertToasts(props: { levels: Record<string, string>; popups?: PopupRules | undefined }) {
   const rows = useAlerts((state) => state.rows)
   const toasts = useAlerts((state) => state.toasts)
@@ -427,9 +443,42 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
   const repeatMs = props.popups?.repeat_ms
   const look = props.popups?.attention
   // 칸마다 걸어 둔 시계와 그 시계를 건 차례(serial) — 칸이 다시 서면(차례가 오르면) 시계를 다시 건다.
-  const [timers] = useState(() => new Map<string, { timer: number; serial: number; due: number }>())
+  const [timers] = useState(() => new Map<string, ToastClock>())
   const nodes = useRef(new Map<string, HTMLElement>())
   const attracted = useRef(new Map<string, number>())
+  // 마우스가 든 칸 · 마지막 마우스 자리(창 밖으로 나가면 null) — 칸이 걷히거나 자리를 옮기면 이 자리로 다시 잰다.
+  const hovered = useRef<string | null>(null)
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  const [clock] = useState(() => {
+    const arm = (id: string, ms: number) =>
+      window.setTimeout(() => {
+        timers.delete(id)
+        alertsStore.getState().dismiss(id)
+      }, Math.max(0, ms))
+    const pause = (id: string) => {
+      const held = timers.get(id)
+      if (!held || held.left !== null) return
+      if (held.timer !== null) window.clearTimeout(held.timer)
+      timers.set(id, { ...held, timer: null, left: Math.max(0, held.due - Date.now()) })
+    }
+    const resume = (id: string) => {
+      const held = timers.get(id)
+      if (!held || held.left === null) return
+      timers.set(id, { ...held, due: Date.now() + held.left, timer: arm(id, held.left), left: null })
+    }
+    const hover = (next: string | null) => {
+      const before = hovered.current
+      if (next === before) return
+      if (before !== null) resume(before)
+      hovered.current = next
+      if (next !== null) pause(next)
+    }
+    const recheck = () => {
+      const at = pointer.current
+      hover(at ? toastAt(nodes.current, at.x, at.y) : null)
+    }
+    return { arm, hover, recheck }
+  })
   // 상한 · 반복 창은 서버 값 — 넘침은 칸을 세울 때마다 저장소가 걷는다(지금 showPopup 의 overflowVictim).
   useEffect(() => {
     alertsStore.getState().configure(repeatMs, limit)
@@ -439,30 +488,59 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
       const serial = live[id]?.serial ?? 0
       const held = timers.get(id)
       if (held && held.serial === serial) continue
-      if (held) window.clearTimeout(held.timer)
+      if (held?.timer != null) window.clearTimeout(held.timer)
       const level = rows.find((row) => row.id === id)?.level ?? 'info'
       const ms = rules?.[level] ?? TOAST_MS
       // 같은 상태 열쇠의 떠 있던 앞 칸을 걷고 선 칸은 그 앞 칸이 걷힐 때를 잇는다(지금 showPopup — 앞 칸 시계가 새 칸을 걷음).
       const inherited = live[id]?.inherit ? timers.get(live[id]?.inherit ?? '') : undefined
       const due = inherited ? inherited.due : Date.now() + ms
-      timers.set(id, {
-        serial,
-        due,
-        timer: window.setTimeout(
-          () => {
-            timers.delete(id)
-            alertsStore.getState().dismiss(id)
-          },
-          Math.max(0, due - Date.now()),
-        ),
-      })
+      const left = Math.max(0, due - Date.now())
+      // 마우스가 든 채 다시 선 칸은 멈춘 채로 시계를 건다 — 구석으로 옮아 마우스를 떠났으면 아래 다시 재기가 풀어 준다.
+      timers.set(
+        id,
+        hovered.current === id ? { serial, due, timer: null, left } : { serial, due, timer: clock.arm(id, left), left: null },
+      )
     }
     for (const [id, held] of timers) {
       if (toasts.includes(id)) continue
-      window.clearTimeout(held.timer)
+      if (held.timer !== null) window.clearTimeout(held.timer)
       timers.delete(id)
     }
-  }, [toasts, rows, rules, timers, live])
+    // 칸이 걷히거나 · 서거나 · 구석으로 옮으면 쌓인 자리가 바뀐다 — 그린 뒤 마지막 마우스 자리로 다시 잰다.
+    const frame = window.requestAnimationFrame(clock.recheck)
+    return () => window.cancelAnimationFrame(frame)
+  }, [toasts, rows, rules, timers, live, clock])
+  // 마우스 자리 · 칸 자리 누름은 문서에서 잡는다(칸은 누름을 받지 않음). 누름은 막지 않아 밑의 것이 그대로 눌린다.
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      pointer.current = { x: event.clientX, y: event.clientY }
+      clock.recheck()
+    }
+    const onDown = (event: PointerEvent) => {
+      pointer.current = { x: event.clientX, y: event.clientY }
+      const id = toastAt(nodes.current, event.clientX, event.clientY)
+      if (id === null) return
+      const held = timers.get(id)
+      if (held?.timer != null) window.clearTimeout(held.timer)
+      timers.delete(id)
+      if (hovered.current === id) hovered.current = null
+      alertsStore.getState().dismiss(id)
+    }
+    // 마우스가 창 밖으로 나가면 어느 칸에도 없다(구석 칸이 멈춘 채 남지 않게).
+    const onOut = (event: PointerEvent) => {
+      if (event.relatedTarget !== null) return
+      pointer.current = null
+      clock.hover(null)
+    }
+    document.addEventListener('pointermove', onMove, { passive: true })
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('pointerout', onOut)
+    return () => {
+      document.removeEventListener('pointermove', onMove)
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('pointerout', onOut)
+    }
+  }, [timers, clock])
   // 반복으로 다시 선 칸만 시선을 끈다 — 칸이 구석으로 옮아 자리를 잡은 뒤(두 그림 뒤).
   useEffect(() => {
     if (!look) return
@@ -483,7 +561,7 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
   }, [toasts, live, rows, look])
   useEffect(
     () => () => {
-      for (const held of timers.values()) window.clearTimeout(held.timer)
+      for (const held of timers.values()) if (held.timer !== null) window.clearTimeout(held.timer)
       timers.clear()
     },
     [timers],
