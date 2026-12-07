@@ -10,6 +10,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type
 import { ApiError, getJson } from '../api/client.ts'
 import type { Cell, TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
+import { noteLeft } from '../state/returnFocus.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { FindBox } from './FindBox.tsx'
 import { Icon } from './Icon.tsx'
@@ -317,18 +318,29 @@ async function saveCsv(
 }
 
 /** 줄 링크 속성 — 누름 · Enter(그 줄 자체에서만 — 줄 안 다른 조작은 가로채지 않음) · Tab 닿음 · 표지(data-link — 손 모양 · 초점 테는
- *  styles/screens.css). 갈 곳이 없으면 빈 속성(지금 꼴). */
-function rowLinkProps(open: (() => void) | null, label: string | undefined): HTMLAttributes<HTMLTableRowElement> & { 'data-link'?: string } {
+ *  styles/screens.css). 갈 곳이 없으면 빈 속성(지금 꼴). 열 때 그 화면 · 줄 열쇠(`data-return-key` — 표 이름:원래 줄 차례)를 적어 두어 갈 곳의
+ *  「← 그 화면」 으로 돌아오면 이 줄에 초점이 돌아온다(state/returnFocus — 개편 views-23 · F38). */
+function rowLinkProps(
+  open: (() => void) | null,
+  label: string | undefined,
+  screen: string,
+  key: string,
+): HTMLAttributes<HTMLTableRowElement> & { 'data-link'?: string; 'data-return-key'?: string } {
   if (!open) return {}
+  const leave = () => {
+    noteLeft(screen, key)
+    open()
+  }
   return {
     'data-link': '',
+    'data-return-key': key,
     tabIndex: 0,
     'aria-label': label,
-    onClick: () => open(),
+    onClick: () => leave(),
     onKeyDown: (event: ReactKeyboardEvent<HTMLTableRowElement>) => {
       if (event.key !== 'Enter' || event.target !== event.currentTarget) return
       event.preventDefault()
-      open()
+      leave()
     },
   }
 }
@@ -761,7 +773,7 @@ export function DataTable(props: {
               const row = table.rows[rowIndex] ?? []
               const position = slice.start + offset
               return (
-                <tr key={rowIndex} {...props.rowMarks?.(rowIndex)} {...rowLinkProps(props.rowLink?.(rowIndex) ?? null, props.rowLinkLabel?.(rowIndex))}>
+                <tr key={rowIndex} {...props.rowMarks?.(rowIndex)} {...rowLinkProps(props.rowLink?.(rowIndex) ?? null, props.rowLinkLabel?.(rowIndex), screen, `${name}:${rowIndex}`)}>
                   {indexShown ? (
                     <td data-index="" data-pinned="" data-align="right">
                       {indexValues[rowIndex]?.text ?? String(rowIndex)}

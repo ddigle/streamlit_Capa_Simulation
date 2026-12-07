@@ -16,6 +16,7 @@ import { mayOpen } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useHome } from '../../state/home.ts'
+import { askReturn } from '../../state/returnFocus.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
@@ -419,7 +420,10 @@ export default function ProcessCapaDetail() {
             dataKey="process_detail_back_to_route"
             onClick={() => {
               const screen = blocks.bands?.route?.back.screen
-              if (screen) go(hrefFor(screen))
+              if (!screen) return
+              // 돌아가면 떠난 줄 · 칸에 초점(state/returnFocus — 개편 views-23 · F38).
+              askReturn(screen)
+              go(hrefFor(screen))
             }}
           />
         </div>

@@ -10,6 +10,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type UIEvent } from 'react
 import { hrefFor } from '../../router/router.ts'
 import { mayOpen } from '../../shell/navigate.ts'
 import { useApp } from '../../state/app.ts'
+import { noteLeft } from '../../state/returnFocus.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
@@ -158,7 +159,7 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
                     ))}
                     {tail ? (
                       <td className="calc-mt-c calc-mt-tail" data-kind={tail.kind} data-last="" data-bound={changed !== undefined ? '' : undefined}>
-                        <TailText text={tail.cells[rowIndex]?.text ?? ''} link={tail.links?.[rowIndex] ?? null} label={row[table.classes - 1]?.text ?? ''} />
+                        <TailText text={tail.cells[rowIndex]?.text ?? ''} link={tail.links?.[rowIndex] ?? null} label={row[table.classes - 1]?.text ?? ''} screen={screen} returnKey={`${name}:${rowIndex}`} />
                       </td>
                     ) : null}
                   </tr>
@@ -222,12 +223,23 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
   )
 }
 
-/** 「미달 첫 달」 칸 글 — 갈 곳이 있으면 링크 단추(Tab 이 닿고 Enter · Space 는 단추 기본), 빈칸 · 갈 곳 없음은 글만. */
-function TailText(props: { text: string; link: { process: string; month: number } | null; label: string }) {
+/** 「미달 첫 달」 칸 글 — 갈 곳이 있으면 링크 단추(Tab 이 닿고 Enter · Space 는 단추 기본), 빈칸 · 갈 곳 없음은 글만. 누르면 그 화면 · 칸 열쇠를
+ *  적어 두어 상세의 「← 산출 결과」 로 돌아오면 이 단추에 초점이 돌아온다(state/returnFocus — 개편 views-23 · F38). */
+function TailText(props: { text: string; link: { process: string; month: number } | null; label: string; screen: string; returnKey: string }) {
   const { link } = props
   if (!link || !props.text) return <>{props.text}</>
   return (
-    <button type="button" className="calc-mt-tail-link" data-key="calc_first_short_link" aria-label={`${props.label} ${props.text} 공정 Capa 상세 열기`} onClick={() => openDetail(link)}>
+    <button
+      type="button"
+      className="calc-mt-tail-link"
+      data-key="calc_first_short_link"
+      data-return-key={props.returnKey}
+      aria-label={`${props.label} ${props.text} 공정 Capa 상세 열기`}
+      onClick={() => {
+        noteLeft(props.screen, props.returnKey)
+        openDetail(link)
+      }}
+    >
       {props.text}
     </button>
   )
