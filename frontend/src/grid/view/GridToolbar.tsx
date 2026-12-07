@@ -353,18 +353,22 @@ function errorWhy(texts: GridTexts | null, code: string, vc: number): string {
   return typeof picked === 'string' ? picked : code
 }
 
-/** 서랍 카드 하나(grid-16) — 동작 이름 · 그 동작이 고친 칸 줄(보기 차례). */
+/** 서랍 카드 하나(grid-16) — 동작 이름 · 그 동작이 고친 칸 수(머리 n) · 서랍에 실린 칸 줄(보기 차례). */
 export interface DrawerCard {
   key: string
   kind: string
+  /** 머리 「붙여넣기 n칸」 의 n — 그 동작이 고친 칸 수. 서랍 줄이 CHANGES_LIMIT 로 잘렸으면 서버 카드의 칸 수(줄은 잘려도 셈은 그대로). */
+  count: number
   entries: DrawerEntry[]
 }
 
 /**
  * 서랍 줄을 동작 카드로 묶는다 — 서버 카드(최근이 위)의 칸 차례로 줄을 나누고, 아직 답을 못 받은 미리보기 줄은 맨 위 「보내는 중」, 어느 카드에도
  * 없는 줄은 끝 「앞 고침」. 카드를 모르면(로컬 · 데모 운반) null — 서랍은 칸 줄 목록 그대로.
+ * `truncated` — 서랍 줄이 앞 CHANGES_LIMIT 줄에서 잘렸음(total > entries). 그때 카드 머리 n 은 실린 줄 수가 아니라 서버 카드의 칸 수이고, 실린 줄이
+ * 하나도 없는 카드도 머리는 선다(줄은 아래 「외 n개」 몫). 잘리지 않았으면 n 은 실린 줄 수 그대로(답을 기다리는 ✕ 되돌림이 곧바로 셈에 듦).
  */
-export function drawerCards(entries: readonly DrawerEntry[], cards: readonly GridCard[] | null, valueCount: number): DrawerCard[] | null {
+export function drawerCards(entries: readonly DrawerEntry[], cards: readonly GridCard[] | null, valueCount: number, truncated = false): DrawerCard[] | null {
   if (!cards) return null
   const owner = new Map<number, number>()
   cards.forEach((card, at) => {
@@ -383,14 +387,21 @@ export function drawerCards(entries: readonly DrawerEntry[], cards: readonly Gri
     else grouped[at]?.push(entry)
   }
   const out: DrawerCard[] = []
-  if (pending.length) out.push({ key: 'pending', kind: 'pending', entries: pending })
+  if (pending.length) out.push({ key: 'pending', kind: 'pending', count: pending.length, entries: pending })
+  const orphans = earlier.length
+  let earlierCells = 0
   cards.forEach((card, at) => {
     const list = grouped[at] ?? []
-    if (!list.length) return
-    if (card.kind === 'earlier') earlier.unshift(...list)
-    else out.push({ key: `${at}:${card.kind}:${card.cells[0]?.join(',') ?? ''}`, kind: card.kind, entries: list })
+    if (card.kind === 'earlier') {
+      earlier.unshift(...list)
+      earlierCells = card.cells.length
+      return
+    }
+    if (!list.length && !(truncated && card.cells.length)) return
+    out.push({ key: `${at}:${card.kind}:${card.cells[0]?.join(',') ?? ''}`, kind: card.kind, count: truncated ? Math.max(list.length, card.cells.length) : list.length, entries: list })
   })
-  if (earlier.length) out.push({ key: 'earlier', kind: 'earlier', entries: earlier })
+  const earlierCount = truncated ? Math.max(earlier.length, earlierCells + orphans) : earlier.length
+  if (earlierCount) out.push({ key: 'earlier', kind: 'earlier', count: earlierCount, entries: earlier })
   return out
 }
 
@@ -435,7 +446,7 @@ export function ChangesDrawer(props: DrawerProps) {
   const rest = props.total - props.entries.length
   const filter = props.filter ?? null
   const hit = (entry: DrawerEntry) => filter !== null && entry.row === filter.row && entry.col === filter.col
-  const allCards = drawerCards(props.entries, props.cards ?? null, store.valueCount)
+  const allCards = drawerCards(props.entries, props.cards ?? null, store.valueCount, rest > 0)
   const cards = allCards && filter ? allCards.filter((card) => card.entries.some(hit)) : allCards
   const flat = filter ? props.entries.filter(hit) : props.entries
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
@@ -467,7 +478,7 @@ export function ChangesDrawer(props: DrawerProps) {
             return (
               <li key={card.key} className="cg-card" data-kind={card.kind} data-testid="cg-card">
                 <div className="cg-card-head">
-                  <span className="cg-card-title">{tbFill(t(`card.${card.kind}`, `${card.kind} {n}칸`), { n: tbNumber(card.entries.length) })}</span>
+                  <span className="cg-card-title">{tbFill(t(`card.${card.kind}`, `${card.kind} {n}칸`), { n: tbNumber(card.count) })}</span>
                   <button
                     type="button"
                     className="cg-tb-btn cg-card-toggle"
