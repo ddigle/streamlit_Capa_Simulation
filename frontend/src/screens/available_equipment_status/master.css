@@ -1034,8 +1034,9 @@
 .eqm-filters > [data-testid='equipment_history_period'] {
   flex-basis: 100%;
 }
-/* 좁은 창 — 두 칸을 쌓는다(오른쪽 칸은 아래, 칸막이 없음) */
-@media (max-width: 767.98px) {
+/* 좁은 창 — 두 칸을 쌓는다(오른쪽 칸은 아래, 칸막이 없음). 문턱은 지금 앱 side_panel SIDE_STACK_MAX_PX 640(@media (width <= 640px) —
+   개편 master-stack-width (가)) — 641 ~ 767px 창은 두 칸 나란히 · 접기 단추. */
+@media (max-width: 640px) {
   .eqm-frame {
     flex-direction: column;
   }

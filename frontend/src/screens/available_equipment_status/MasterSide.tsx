@@ -33,8 +33,9 @@ function writeHeld(held: Held): void {
   }
 }
 
-/** 두 칸이 쌓이는 좁은 창(master.css @media (max-width: 767.98px)) — 접힘은 넓은 창에서만(지금 side_panel 좁은 창은 펼친 꼴). */
-export const STACK_MEDIA = '(max-width: 767.98px)'
+/** 두 칸이 쌓이는 좁은 창(master.css @media (max-width: 640px) — 지금 side_panel SIDE_STACK_MAX_PX, 개편 master-stack-width (가)) — 접힘은
+ *  넓은 창에서만(지금 side_panel 좁은 창은 펼친 꼴). */
+export const STACK_MEDIA = '(max-width: 640px)'
 
 function useStacked(): boolean {
   const subscribe = useCallback((listener: () => void) => {

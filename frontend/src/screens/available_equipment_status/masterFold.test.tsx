@@ -63,7 +63,7 @@ describe('오른쪽 칸 접기 · 펴기 — 지금 splitter.js', () => {
 
   it('쌓인 좁은 창에는 접기 단추가 없다(지금 좁은 창 칸막이 마운트 숨김)', () => {
     expect(CUR_SIDE).toMatch(/f"\{splitter\} \{\{ display: none; \}\} ",/)
-    const narrow = /@media \(max-width: 767\.98px\) \{([\s\S]*?)\n\}/.exec(MASTER_CSS)?.[1] ?? ''
+    const narrow = [...MASTER_CSS.matchAll(/@media \(max-width: 640px\) \{([\s\S]*?)\n\}/g)].map((match) => match[1] ?? '').join('\n')
     expect(rule(narrow, '.eqm-fold')['display']).toBe('none')
   })
 
@@ -74,5 +74,25 @@ describe('오른쪽 칸 접기 · 펴기 — 지금 splitter.js', () => {
     expect(container.querySelector('.eqm-frame')?.hasAttribute('data-folded')).toBe(false)
     expect(screen.getByText('본문')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /오른쪽 칸 펼치기/ })).toBeNull()
+  })
+})
+
+describe('두 칸이 쌓이는 창 폭 — 지금 앱처럼 640px 아래(개편 master-stack-width (가))', () => {
+  it('쌓임 문턱은 지금 side_panel SIDE_STACK_MAX_PX 와 같은 값 — CSS · 화면 판정 둘 다', () => {
+    const stack = /^SIDE_STACK_MAX_PX: Final = (\d+)$/m.exec(CUR_SIDE)?.[1]
+    expect(stack).toBe('640')
+    expect(STACK_MEDIA).toBe(`(max-width: ${stack}px)`)
+    const blocks = [...MASTER_CSS.matchAll(/@media \(max-width: (\d+(?:\.\d+)?)px\) \{([\s\S]*?)\n\}/g)]
+    const stacking = blocks.filter((match) => rule(match[2] ?? '', '.eqm-frame')['flex-direction'] === 'column')
+    expect(stacking.map((match) => match[1])).toEqual([stack])
+    expect(MASTER_CSS.includes('767.98')).toBe(false)
+  })
+
+  it('641 ~ 767px 창(예 700px)에서는 두 칸 나란히 · 접기 단추가 선다', () => {
+    const media = (query: string) => ({ matches: query === '(max-width: 767.98px)', media: query, addEventListener: () => undefined, removeEventListener: () => undefined })
+    vi.stubGlobal('matchMedia', media)
+    const { container } = render(<Frame folded />)
+    expect(container.querySelector('.eqm-frame')?.hasAttribute('data-folded')).toBe(true)
+    expect(screen.getByRole('button', { name: /오른쪽 칸 펼치기/ })).toBeTruthy()
   })
 })
