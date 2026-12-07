@@ -649,7 +649,16 @@
 
 /* 서랍 「적용한 것」 묶음(grid-17) — 적용 전 카드 아래, 제목 한 줄 + 적용 카드(칸 줄은 읽기만 — ✕ 없음). */
 .cg-applied {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   border-top: 2px solid var(--capa-border-strong);
+}
+
+/* 「적용한 것」 이 선 서랍은 위 목록 · 빈 글이 늘어나지 않고 위에서부터 쌓인다(묶음이 눌려 잘리지 않게). */
+.cg-drawer:has(.cg-applied) > .cg-drawer-list,
+.cg-drawer:has(.cg-applied) > .cg-drawer-empty {
+  flex: 0 0 auto;
 }
 
 .cg-applied-title {
