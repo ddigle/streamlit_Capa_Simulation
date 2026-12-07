@@ -350,7 +350,7 @@ def _request(query: str) -> Any:
 
 
 def _progress(query: str) -> Any:
-    return json.loads(home_view.progress_route(_request(query)).body)["data"]["stage"]
+    return json.loads(bytes(home_view.progress_route(_request(query)).body))["data"]["stage"]
 
 
 def test_the_stages_are_the_current_loading_stages_with_the_completed_percent() -> None:
