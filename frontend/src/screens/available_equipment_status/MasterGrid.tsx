@@ -20,6 +20,7 @@ import {
   shiftIso,
   shiftLockText,
 } from '../../grid/core/equip/plan.ts'
+import { holdOrder } from '../../grid/core/equip/hold.ts'
 import { nextSort, sortOrder, type ColSort } from '../../grid/core/equip/sort.ts'
 import { appStore } from '../../state/app.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
@@ -142,6 +143,9 @@ export function MasterGrid(props: {
   /** 이 줄을 보이는 맨 위로 굴린다 — 「호기 추가」 뒤 넣은 호기(지금 grid.js — 표를 그 줄로 굴려 열림 · 새 호기 표지 줄이 맨 위).
    *  `seq` 가 오를 때마다 한 번. */
   reveal?: { id: string; seq: number } | null
+  /** 정렬해 둔 줄 차례를 다시 지을 때마다 오른다 — 불러오기 · 저장 · 다시 열기(쌍 옮김 · 남의 저장) · 모두 버리기 · 가져오기(편집본 전체를
+   *  들인 때). 칸 고침 · 되돌리기 · 「저장 전 변경」 고르기는 올리지 않는다(grid-25 master-row-hold (가) — 줄 차례 붙듦). */
+  orderGen?: number
 }) {
   const { grid, rows, onOps, readOnly, onRefuse, onSelecting, reveal } = props
   const columns = grid.columns
@@ -186,6 +190,12 @@ export function MasterGrid(props: {
     () => (set ? set[3] : columns.map((_column, k) => k)).filter((k) => columns[k] && columns[k]?.kind !== 'name'),
     [set, columns],
   )
+  // 정렬해 둔 줄 차례(grid-25 master-row-hold (가)) — 머리를 누른 때 · 불러오기 · 저장 · 다시 열기(orderGen)에 짓고, 그 사이 칸을 고쳐도
+  // 줄 차례 · ▲ 표지 그대로(범용 편집 표 ViewState 꼴). 붙든 차례에 없는 줄(새 호기 · 이름을 바꿔 id 가 바뀐 줄)만 그 정렬로 셈한 자리에
+  // 끼운다(holdOrder). 정렬하지 않은 처음 차례(설비명 자연 차례)는 지금 그대로 — 설비명은 표에서 고칠 수 없어 칸 고침에 줄이 뛰지 않는다.
+  const orderGen = props.orderGen ?? 0
+  const holdKey = sort ? `${orderGen}|${sort.col}|${sort.dir}` : null
+  const [held, setHeld] = useState<{ key: string; ids: readonly string[] } | null>(null)
   const ordered = useMemo(() => {
     const names = nameCol >= 0 ? rows.map((row) => String(row.values[nameCol] ?? '')) : null
     let order = rows.map((_row, index) => index)
@@ -195,8 +205,20 @@ export function MasterGrid(props: {
       const values = sort.col === nameCol && names ? names : rows.map((row) => String(row.values[sort.col] ?? ''))
       order = sortOrder(values, sort.dir, kind, names)
     } else if (names) order = sortOrder(names, null, 'name', names)
-    return order.map((index) => rows[index]).filter((row): row is MasterRow => Boolean(row))
-  }, [rows, sort, columns, nameCol])
+    const fresh = order.map((index) => rows[index]).filter((row): row is MasterRow => Boolean(row))
+    if (!holdKey || !held || held.key !== holdKey) return fresh
+    const byId = new Map(fresh.map((row) => [row.id, row]))
+    return holdOrder(held.ids, fresh.map((row) => row.id))
+      .map((id) => byId.get(id))
+      .filter((row): row is MasterRow => Boolean(row))
+  }, [rows, sort, columns, nameCol, holdKey, held])
+  // 보인 차례를 붙든 차례로 적는다 — 다음 칸 고침 답이 이 차례를 지킨다(머리 누름 · orderGen 이 열쇠를 바꾸면 새로 셈한 차례가 적힘).
+  // 그리는 동안 고침(앞 그림 정보 지키기 — React 의 상태 맞춤 꼴): 같은 차례면 다시 적지 않아 한 번에 멈춘다.
+  if (holdKey) {
+    if (!held || held.key !== holdKey || held.ids.length !== ordered.length || held.ids.some((id, k) => id !== ordered[k]?.id)) {
+      setHeld({ key: holdKey, ids: ordered.map((row) => row.id) })
+    }
+  } else if (held) setHeld(null)
   const live = useMemo(() => ordered.filter((row) => row.tag !== 'deleted'), [ordered])
   // 이은 자리 — 줄이 서면(다시 연 편집본의 불러온 목록) 한 번 그 줄 · 칸으로(그리는 동안 고침 — 앞 값으로 다시 맞춤), 굴림은 그린 뒤.
   const carried = origin.carried

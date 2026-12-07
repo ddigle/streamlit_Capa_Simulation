@@ -180,7 +180,11 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     return true
   }, [])
 
-  const adopt = useCallback((payload: Opened) => {
+  // 정렬해 둔 설비 마스터 줄 차례를 다시 지을 때(편집본 전체를 들인 때 — 불러오기 · 저장 · 다시 열기 · 모두 버리기 · 가져오기)마다 오른다.
+  // 「저장 전 변경」 고르기의 다시 받기는 올리지 않는다(grid-25 — 칸 고침 · 되돌리기와 함께 줄 차례 붙듦).
+  const [orderGen, setOrderGen] = useState(0)
+  const adopt = useCallback((payload: Opened, keepOrder = false) => {
+    if (!keepOrder) setOrderGen((value) => value + 1)
     setDraft(payload)
     setRows(payload.grid.rows)
     setChanges(payload.changes)
@@ -304,7 +308,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       void queue.current.then(async () => {
         try {
           const payload = await send<Opened>('GET', `/equipment/drafts/${id}`)
-          adopt(payload)
+          // 고른 칸의 다시 받기는 정렬해 둔 줄 차례를 다시 짓지 않는다(grid-25).
+          adopt(payload, true)
           if (payload.result) flash(payload.result.text, payload.result.kind)
         } catch {
           // 거절은 다시 열기 길(DRAFT_MOVED_EVENT)이 맡는다 — 고른 칸은 그대로.
@@ -604,6 +609,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
             onSelecting={setSelecting}
             onUndo={undo}
             reveal={reveal}
+            orderGen={orderGen}
           />
         ) : null}
       </>
