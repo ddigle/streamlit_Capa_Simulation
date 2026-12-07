@@ -309,7 +309,9 @@ def _plain_weekly(theme: str = "light") -> dict[str, Any]:
     payload: dict[str, Any] = figures.build_in_mode(
         theme,  # type: ignore[arg-type]
         lambda: figures.figure_payload(
-            weekly_figure(log, {}, label=str), mode=theme, config=hover_chart_config()
+            weekly_figure(log, {}, label=str),
+            mode=theme,  # type: ignore[arg-type]
+            config=hover_chart_config(),
         ),
     )
     return payload
