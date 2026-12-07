@@ -12,7 +12,7 @@ import { keyLabel, panelRows } from '../core/keys.ts'
 import { defaultWidths } from '../core/layout.ts'
 import { shortcutLetter } from '../core/nav.ts'
 import { fitWidth, readWidths, widthNames, widthStoreKey, writeWidths, type Measure, type WidthStorage } from '../core/width.ts'
-import type { GridStore, GridTexts } from '../model/store.ts'
+import type { GridCard, GridStore, GridTexts } from '../model/store.ts'
 
 // 지금 eg_toolbar.js 상수 그대로.
 export const FIT_LOW = 40
@@ -334,6 +334,8 @@ export interface DrawerProps {
   onGo: (entry: DrawerEntry) => void
   onRevert: (entry: DrawerEntry) => void
   onClose: () => void
+  /** 서버 서랍 카드(store.cards()) — 없거나 null 이면 칸 줄 목록(grid-16). */
+  cards?: readonly GridCard[] | null
 }
 
 function valueText(texts: GridTexts | null, store: GridStore, value: CellValue, col: number): string {
@@ -347,12 +349,89 @@ function errorWhy(texts: GridTexts | null, code: string, vc: number): string {
   return typeof picked === 'string' ? picked : code
 }
 
-/** 적용 전 변경 서랍 — 줄마다 「분류 · 월」 과 「옛 값 → 새 값」, 누르면 그 칸으로, ✕ 는 그 칸 되돌리기(revert op). */
+/** 서랍 카드 하나(grid-16) — 동작 이름 · 그 동작이 고친 칸 줄(보기 차례). */
+export interface DrawerCard {
+  key: string
+  kind: string
+  entries: DrawerEntry[]
+}
+
+/**
+ * 서랍 줄을 동작 카드로 묶는다 — 서버 카드(최근이 위)의 칸 차례로 줄을 나누고, 아직 답을 못 받은 미리보기 줄은 맨 위 「보내는 중」, 어느 카드에도
+ * 없는 줄은 끝 「앞 고침」. 카드를 모르면(로컬 · 데모 운반) null — 서랍은 칸 줄 목록 그대로.
+ */
+export function drawerCards(entries: readonly DrawerEntry[], cards: readonly GridCard[] | null, valueCount: number): DrawerCard[] | null {
+  if (!cards) return null
+  const owner = new Map<number, number>()
+  cards.forEach((card, at) => {
+    for (const [r, c] of card.cells) if (!owner.has(r * valueCount + c)) owner.set(r * valueCount + c, at)
+  })
+  const pending: DrawerEntry[] = []
+  const grouped: DrawerEntry[][] = cards.map(() => [])
+  const earlier: DrawerEntry[] = []
+  for (const entry of entries) {
+    if (entry.pending) {
+      pending.push(entry)
+      continue
+    }
+    const at = owner.get(entry.row * valueCount + entry.col)
+    if (at === undefined) earlier.push(entry)
+    else grouped[at]?.push(entry)
+  }
+  const out: DrawerCard[] = []
+  if (pending.length) out.push({ key: 'pending', kind: 'pending', entries: pending })
+  cards.forEach((card, at) => {
+    const list = grouped[at] ?? []
+    if (!list.length) return
+    if (card.kind === 'earlier') earlier.unshift(...list)
+    else out.push({ key: `${at}:${card.kind}:${card.cells[0]?.join(',') ?? ''}`, kind: card.kind, entries: list })
+  })
+  if (earlier.length) out.push({ key: 'earlier', kind: 'earlier', entries: earlier })
+  return out
+}
+
+/** 서랍 칸 줄 하나 — 「분류 · 월」 · 「옛 값 → 새 값」, 누르면 그 칸으로, ✕ 는 그 칸 되돌리기(revert op). */
+function ChangeRow(props: { texts: GridTexts | null; store: GridStore; entry: DrawerEntry; rowLabel: (row: number) => string; onGo: (entry: DrawerEntry) => void; onRevert: (entry: DrawerEntry) => void }) {
+  const { texts, store, entry } = props
+  const t = (name: string, fallback: string) => tbText(texts, name, fallback)
+  const where = `${props.rowLabel(entry.row)} · ${store.colName(entry.col)}`
+  let className = 'cg-chg'
+  if (entry.bad) className += ' is-bad'
+  if (entry.pending) className += ' is-pending'
+  return (
+    <li className={className}>
+      <button type="button" className="cg-chg-go" title={where} onClick={() => props.onGo(entry)}>
+        <span className="cg-chg-where">{where}</span>
+        <span className="cg-chg-val">
+          <span className="cg-chg-old">{valueText(texts, store, entry.before, entry.col)}</span>
+          <span className="cg-chg-arrow"> → </span>
+          <span className="cg-chg-new" title={entry.bad ? errorWhy(texts, entry.bad.code, entry.col) : undefined}>
+            {entry.bad ? entry.bad.text : valueText(texts, store, entry.after, entry.col)}
+          </span>
+        </span>
+      </button>
+      <button
+        type="button"
+        className="cg-tb-btn cg-tb-icon cg-chg-x"
+        aria-label={tbFill(t('revertHint', '{where} 되돌리기'), { where })}
+        title={tbFill(t('revertHint', '{where} 되돌리기'), { where })}
+        onClick={() => props.onRevert(entry)}
+      >
+        ✕
+      </button>
+    </li>
+  )
+}
+
+/** 적용 전 변경 서랍 — 서버가 카드를 주면 동작 한 번이 카드 하나(머리 「붙여넣기 6칸」 · 펼침 「칸 보기」 에 칸 줄), 모르면 칸 줄 목록. */
 export function ChangesDrawer(props: DrawerProps) {
   const { texts, store } = props
   const t = (name: string, fallback: string) => tbText(texts, name, fallback)
   const label = t('changes', '적용 전 변경')
   const rest = props.total - props.entries.length
+  const cards = drawerCards(props.entries, props.cards ?? null, store.valueCount)
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
+  const row = (entry: DrawerEntry) => <ChangeRow key={`${entry.row}:${entry.col}`} texts={texts} store={store} entry={entry} rowLabel={props.rowLabel} onGo={props.onGo} onRevert={props.onRevert} />
   return (
     <section className="cg-drawer" aria-label={label} data-testid="cg-drawer">
       <div className="cg-drawer-head">
@@ -361,37 +440,38 @@ export function ChangesDrawer(props: DrawerProps) {
           ✕
         </button>
       </div>
-      <ul className="cg-drawer-list">
-        {props.entries.map((entry) => {
-          const where = `${props.rowLabel(entry.row)} · ${store.colName(entry.col)}`
-          let className = 'cg-chg'
-          if (entry.bad) className += ' is-bad'
-          if (entry.pending) className += ' is-pending'
-          return (
-            <li key={`${entry.row}:${entry.col}`} className={className}>
-              <button type="button" className="cg-chg-go" title={where} onClick={() => props.onGo(entry)}>
-                <span className="cg-chg-where">{where}</span>
-                <span className="cg-chg-val">
-                  <span className="cg-chg-old">{valueText(texts, store, entry.before, entry.col)}</span>
-                  <span className="cg-chg-arrow"> → </span>
-                  <span className="cg-chg-new" title={entry.bad ? errorWhy(texts, entry.bad.code, entry.col) : undefined}>
-                    {entry.bad ? entry.bad.text : valueText(texts, store, entry.after, entry.col)}
-                  </span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="cg-tb-btn cg-tb-icon cg-chg-x"
-                aria-label={tbFill(t('revertHint', '{where} 되돌리기'), { where })}
-                title={tbFill(t('revertHint', '{where} 되돌리기'), { where })}
-                onClick={() => props.onRevert(entry)}
-              >
-                ✕
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+      {cards ? (
+        <ul className="cg-drawer-list cg-cards">
+          {cards.map((card) => {
+            const shown = open.has(card.key)
+            return (
+              <li key={card.key} className="cg-card" data-kind={card.kind} data-testid="cg-card">
+                <div className="cg-card-head">
+                  <span className="cg-card-title">{tbFill(t(`card.${card.kind}`, `${card.kind} {n}칸`), { n: tbNumber(card.entries.length) })}</span>
+                  <button
+                    type="button"
+                    className="cg-tb-btn cg-card-toggle"
+                    aria-expanded={shown}
+                    onClick={() =>
+                      setOpen((held) => {
+                        const next = new Set(held)
+                        if (next.has(card.key)) next.delete(card.key)
+                        else next.add(card.key)
+                        return next
+                      })
+                    }
+                  >
+                    {t('cardCells', '칸 보기')}
+                  </button>
+                </div>
+                {shown ? <ul className="cg-drawer-list cg-card-cells">{card.entries.map(row)}</ul> : null}
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <ul className="cg-drawer-list">{props.entries.map(row)}</ul>
+      )}
       {rest > 0 ? <div className="cg-drawer-more">{tbFill(t('changesMore', '외 {n}개'), { n: tbNumber(rest) })}</div> : null}
       {props.total === 0 ? <div className="cg-drawer-empty">{t('changesEmpty', '적용 전 변경이 없습니다')}</div> : null}
     </section>

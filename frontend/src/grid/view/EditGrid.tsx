@@ -2187,6 +2187,7 @@ export function EditGrid(props: EditGridProps) {
             store={store}
             entries={drawer.entries}
             total={drawer.total}
+            cards={store.cards()}
             rowLabel={rowLabel}
             onGo={goChange}
             onRevert={revertChange}

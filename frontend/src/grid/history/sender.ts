@@ -5,7 +5,7 @@
 // 칠한 뒤, 아직 ack 가 오지 않은 op 의 미리보기만 그 위에 다시 칠한다 — 서버가 버린 op(다른 세대 · 꼴 틀림 · 잠긴 줄)의
 // 미리보기는 그렇게 서버 값으로 돌아간다.
 import { boxAck, boxQueue, createBox, type Box, type GridOp, type QueuedOp } from '../core/outbox.ts'
-import type { DraftCells, GridStore, LocalCell, PatchCell } from '../model/store.ts'
+import type { DraftCells, GridCard, GridStore, LocalCell, PatchCell } from '../model/store.ts'
 
 export interface Counts {
   cells: number
@@ -23,6 +23,8 @@ export interface OpsReply {
   full: { rev: number; gen: string; draft: DraftCells; counts: Counts } | null
   counts: Counts
   toasts: string[]
+  /** 서랍 카드(grid-16 — 서버 이력 걸음마다) — 카드를 모르는 운반은 싣지 않는다. */
+  cards?: GridCard[]
 }
 
 export interface OpsBody {
@@ -197,6 +199,7 @@ export class OpSender {
     this.store.clearOverlay()
     if (reply.full) this.store.replaceDraft(reply.full.draft)
     if (reply.patch.length) this.store.applyPatch(reply.patch)
+    if (reply.cards) this.store.setCards(reply.cards)
     // 아직 답을 못 받은 op 의 미리보기는 서버 값 위에 다시 칠한다.
     for (const preview of this.previews.values()) this.store.paintLocal(preview)
     this.set({

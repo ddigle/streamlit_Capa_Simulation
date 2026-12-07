@@ -46,9 +46,17 @@ export interface GridShell {
   outOfRange?: [number, number][]
 }
 
+/** 「적용 전」 서랍 카드 하나(grid-16 — 서버 이력 걸음 하나) — 동작 이름(paste · fill · clear · write · rows · earlier)과 지금 남은 칸 [줄, 값 칸]. */
+export interface GridCard {
+  kind: string
+  cells: [number, number][]
+}
+
 export interface DraftCells {
   cells: [number, number, CellValue][]
   bad: [number, number, string, string][]
+  /** 서랍 카드 — 최근 동작이 위(서버 grid_drafts.cards_payload). 없으면 카드를 모르는 운반(로컬 · 데모)이다. */
+  cards?: GridCard[]
 }
 
 /** 서버 답의 바뀐 칸 — v 는 보일 값(초안이 없으면 양식 값). */
@@ -102,6 +110,19 @@ export class GridStore {
   }
 
   private outCells: ReadonlySet<number>
+  private cardList: readonly GridCard[] | null = null
+
+  /** 서랍 카드(서버가 준 것) — 모르면 null(서랍은 칸 줄 목록). */
+  cards(): readonly GridCard[] | null {
+    return this.cardList
+  }
+
+  /** 서버 답의 카드로 갈아 끼운다(칸 꼴은 그대로 — 서랍만 다시 그린다). */
+  setCards(cards: readonly GridCard[] | null): void {
+    this.cardList = cards
+    this.stamp += 1
+    for (const listener of this.allListeners) listener()
+  }
 
   private outSet(shell: GridShell): ReadonlySet<number> {
     return new Set((shell.outOfRange ?? []).map(([r, vc]) => r * shell.valueCols.length + vc))
@@ -126,6 +147,7 @@ export class GridStore {
     this.rows = shell.rows
     this.template = shell.values.flat()
     this.outCells = this.outSet(shell)
+    this.cardList = null
     this.draft.clear()
     this.badCells.clear()
     this.overlay.clear()
@@ -302,6 +324,7 @@ export class GridStore {
 
   /** 서버 전체 초안으로 갈아 끼운다(판이 어긋났을 때). */
   replaceDraft(draft: DraftCells): void {
+    if (draft.cards !== undefined) this.cardList = draft.cards
     this.draft.clear()
     this.badCells.clear()
     for (const [r, c, v] of draft.cells) this.draft.set(this.cellIndex(r, c), v)

@@ -597,6 +597,42 @@
   border-bottom: 1px solid var(--capa-border);
 }
 
+/* 서랍 카드(grid-16 — 12-04 R09): 동작 한 번이 카드 하나(머리 「붙여넣기 6칸」 + 「칸 보기」 펼침), 펼치면 칸 줄(.cg-chg 그대로). 최근 동작이
+   위. 카드 안 칸 줄 목록은 바깥 목록이 굴린다(제 굴림 없음). */
+.cg-card {
+  border-bottom: 1px solid var(--capa-border-strong);
+}
+
+.cg-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--capa-surface-subtle);
+}
+
+.cg-card-title {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cg-card-toggle {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.cg-card-cells {
+  flex: none;
+  overflow: visible;
+}
+
+.cg-card[data-kind='pending'] .cg-card-title {
+  color: var(--capa-text-muted);
+}
+
 .cg-chg.is-pending {
   opacity: 0.5;
 }

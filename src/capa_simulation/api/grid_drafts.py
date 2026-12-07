@@ -117,6 +117,17 @@ INVALID_TEXTS: Final[Mapping[str, str]] = {
     "showInvalid": "틀린 값 모두 표시",
     "outOfRangeCount": "범위 밖 {n}칸",
 }
+# 「적용 전 (n)」 서랍 카드 머리 글(grid-16 — 동작 한 번이 카드 하나, {n} 은 칸 수) · 펼침 단추.
+CARD_TEXTS: Final[Mapping[str, str]] = {
+    "card.paste": "붙여넣기 {n}칸",
+    "card.fill": "채우기 {n}칸",
+    "card.clear": "지우기 {n}칸",
+    "card.write": "고침 {n}칸",
+    "card.rows": "줄 고침 {n}칸",
+    "card.earlier": "앞 고침 {n}칸",
+    "card.pending": "보내는 중 {n}칸",
+    "cardCells": "칸 보기",
+}
 # 작업 줄 「열 n개 숨김」 단추 · 판(grid-21 toolbar-lang (가) — 숨긴 칸은 이 브라우저에
 # 표마다 기억).
 HIDE_TEXTS: Final[Mapping[str, str]] = {
@@ -133,6 +144,7 @@ SEND_TEXTS: Final[Mapping[str, str]] = {
     **KEYS_TEXTS,
     **INVALID_TEXTS,
     **HIDE_TEXTS,
+    **CARD_TEXTS,
 }
 TABLES: Final[Mapping[str, TableSource]] = {
     "RQ_UPEH": TableSource("RQ_UPEH", "UPEH", None, eg.ValueFormat("sig", 6), "UPEH"),
@@ -173,6 +185,10 @@ class GridDraft:
     rev: int = 0
     applied: int = 0
     lock: threading.Lock = field(default_factory=threading.Lock)
+    # 이력 걸음마다 그 걸음을 지은 동작 이름(id(걸음) → paste · fill · clear · write · rows —
+    # grid-16 서랍 카드). 걸음 꼴(eg.Step)은 지금 앱과 함께 쓰는 꼴이라 곁에 둔다 — 되돌리기 ·
+    # 다시 실행은 같은 걸음 객체를 옮기므로 이름이 따라간다.
+    kinds: dict[int, str] = field(default_factory=dict)
 
 
 class GridDraftBook:
@@ -417,7 +433,9 @@ def _cells(item: GridDraft) -> dict[str, Any]:
                 col = item.index.cols.get(month)
                 if row is not None and col is not None:
                     bad.append([row, col, text, code])
-    return {"cells": cells, "bad": bad}
+    # 서랍 카드(grid-16)는 초안과 함께 — 초안을 갈아 끼우는 자리(열기 · 다시 받기 · full)가
+    # 함께 받는다.
+    return {"cells": cells, "bad": bad, "cards": cards_payload(item)}
 
 
 def _counts(item: GridDraft) -> dict[str, Any]:
@@ -429,6 +447,79 @@ def _counts(item: GridDraft) -> dict[str, Any]:
         "undo": len(item.history["undo"]),
         "redo": len(item.history["redo"]),
     }
+
+
+def _op_kind(op: eg.Op) -> str:
+    """op 하나의 서랍 카드 이름 — 붙여넣기(값 판이 한 칸보다 큼) · 채우기 · 지우기 · 고침 · 줄."""
+    if op.kind == "write":
+        wide = len(op.values) > 1 or any(len(line) > 1 for line in op.values)
+        return "paste" if wide else "write"
+    if op.kind in ("fill", "clear"):
+        return op.kind
+    if op.kind in ("remove", "restore"):
+        return "rows"
+    return "write"
+
+
+def _name_steps(
+    item: GridDraft, before: set[int], picked: Sequence[eg.Op], history: eg.HistoryState
+) -> None:
+    """이번에 새로 선 걸음(이력에 처음 보는 걸음)에 그 걸음을 지은 op 이름을 단다 — 바뀐 op 만
+    걸음을 남기므로 op 차례대로, 걸음 줄 · 칸이 그 op 범위 안이면 그 op 로 본다. 이력에 없는 걸음
+    이름은 걷는다."""
+    fresh = [step for step in history["undo"] if id(step) not in before]
+    ops = [op for op in picked if op.kind not in ("undo", "redo", "bad")]
+    at = 0
+    for op in ops:
+        if at >= len(fresh):
+            break
+        step = fresh[at]
+        rows_ok = set(step["rows"]) <= set(op.rows)
+        cols_ok = not op.cols or set(step["cols"]) <= set(op.cols)
+        if rows_ok and cols_ok:
+            item.kinds[id(step)] = _op_kind(op)
+            at += 1
+    for step in fresh[at:]:
+        item.kinds[id(step)] = "write"
+    live = {id(step) for step in history["undo"]} | {id(step) for step in history["redo"]}
+    item.kinds = {key: value for key, value in item.kinds.items() if key in live}
+
+
+def cards_payload(item: GridDraft) -> list[dict[str, Any]]:
+    """「적용 전」 서랍 카드 — 동작(되돌리기 목록의 걸음) 한 번이 카드 하나, 최근 동작이 위. 칸은
+    지금 초안에 남은 칸만이고 같은 칸을 두 동작이 고쳤으면 나중 카드에. 이력 상한으로 잘린 걸음의
+    칸(초안에는 있는데 어느 걸음에도 없는 칸)은 「앞 고침」 카드 하나로 모은다. 칸은 [줄, 값 칸]."""
+    live = _touched(item.draft)
+    if not live:
+        return []
+    steps = item.history["undo"]
+    owner: dict[tuple[str, str], int] = {}
+    for at, step in enumerate(steps):
+        for key, old_line, new_line in zip(
+            step["rows"], step["before"], step["after"], strict=False
+        ):
+            for month, old, new in zip(step["cols"], old_line, new_line, strict=False):
+                if old != new:
+                    owner[(key, month)] = at
+
+    def place(spots: Sequence[tuple[str, str]]) -> list[list[int]]:
+        out: list[list[int]] = []
+        for key, month in spots:
+            row, col = item.index.rows.get(key), item.index.cols.get(month)
+            if row is not None and col is not None:
+                out.append([row, col])
+        return sorted(out)
+
+    cards: list[dict[str, Any]] = []
+    for at in range(len(steps) - 1, -1, -1):
+        spots = [spot for spot, owned in owner.items() if owned == at and spot in live]
+        cells = place(spots)
+        if cells:
+            cards.append({"kind": item.kinds.get(id(steps[at]), "write"), "cells": cells})
+    earlier = place([spot for spot in live if spot not in owner])
+    if earlier:
+        cards.append({"kind": "earlier", "cells": earlier})
+    return cards
 
 
 def state_payload(item: GridDraft, *, with_shell: bool) -> dict[str, Any]:
@@ -510,10 +601,14 @@ def apply_ops(
         stale = known_rev != item.rev
         picked, memory = eg.new_ops({"grid": {"mount": mount, "ops": stamped}}, item.seen)
         before = item.draft
+        known = {id(step) for step in item.history["undo"]} | {
+            id(step) for step in item.history["redo"]
+        }
         result = eg.apply_ops(item.index, item.spec, item.draft, item.history, picked)
         item.seen = memory
         item.draft = result.draft
         item.history = result.history
+        _name_steps(item, known, picked, result.history)
         if result.changed:
             item.rev += 1
         acks = dict(result.acks)
@@ -526,6 +621,7 @@ def apply_ops(
             "full": state_payload(item, with_shell=False) if stale else None,
             "counts": _counts(item),
             "toasts": result.toasts,
+            "cards": cards_payload(item),
         }
 
 
@@ -535,6 +631,7 @@ def discard(item: GridDraft) -> dict[str, Any]:
         before = item.draft
         item.draft = None
         item.history = eg.new_history()
+        item.kinds = {}
         item.rev += 1
         payload = state_payload(item, with_shell=False)
         payload["patch"] = patch_cells(item.index, before, None)
@@ -560,6 +657,7 @@ def apply_draft(item: GridDraft, expected_rev: object) -> dict[str, Any]:
             item.applied += 1
         item.draft = None
         item.history = eg.new_history()
+        item.kinds = {}
         item.rev += 1
         payload = state_payload(item, with_shell=True)
         payload["applied_cells"] = changed
