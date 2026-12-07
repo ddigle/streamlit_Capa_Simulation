@@ -75,7 +75,8 @@ const STRIP_SELECTOR = '[data-key="shortening_cumulative_strip_box"]'
 function closedStripHeight(root: HTMLElement | null): number | null {
   const box = root?.querySelector<HTMLElement>(STRIP_SELECTOR)
   const line = box?.querySelector<HTMLElement>(':scope > .shk-cum-line')
-  if (!box || !line) return null
+  // 숨은 탭(살려 둔 화면 — display:none)은 상자가 없다 — 잰 값을 덮지 않는다.
+  if (!box || !line || box.getClientRects().length === 0) return null
   const style = getComputedStyle(box)
   const height = line.getBoundingClientRect().bottom - box.getBoundingClientRect().top + parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth)
   return height > 0 ? Math.round(height) : null
