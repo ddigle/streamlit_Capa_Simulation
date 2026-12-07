@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { CHECK_W, HEAD_PX, NARROW_MEDIA, NARROW_NAME_W, REMOVE_W, ROW_PX, WIDTHS } from './MasterGrid.tsx'
 import { MT } from './masterTypes.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
+import { TIP_DELAY_FALLBACK_MS } from '../../ui/Tip.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -19,6 +20,8 @@ const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_e
 const CUR_SIDE_PY = fs.readFileSync(`${CUR}/side_panel.py`, 'utf8')
 const CARD_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/card.css`, 'utf8')
 const GRID_TIP_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/gridTip.css`, 'utf8')
+// 공용 풍선 시계가 읽는 앱 전체 지연 변수(ui/Tip.tsx TIP_VARIABLE 과 같은 이름 — 토큰 tokens.css).
+const TIP_VARIABLE = '--capa-tip-delay'
 
 /** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
 export function rule(css: string, selector: string): Record<string, string> {
@@ -283,7 +286,10 @@ describe('오른쪽 칸 호기 상세 · 새 호기 카드 — 지금 grid.js .e
     const cur = rule(base(CUR_CELLS_CSS), '.emg-tip')
     const mine = rule(base(GRID_TIP_CSS), '.eqm-tip')
     for (const name of ['right', 'bottom', 'padding', 'border-radius', 'font-size', 'line-height', 'max-width', 'visibility']) expect([name, mine[name]]).toEqual([name, cur[name]])
-    expect(rule(base(GRID_TIP_CSS), '.eqm-tip-host:hover > .eqm-tip')['transition']).toBe(rule(base(CUR_CELLS_CSS), '.emg-tip-host:hover > .emg-tip')['transition'])
+    // 여닫기는 공용 풍선 시계(ui/Tip 'grid' 갈래 — 앱 전체 지연 --capa-tip-delay, 못 읽으면 TIP_DELAY_FALLBACK_MS)가 맡는다(shell-13) — 지금
+    // cells.css 의 :hover 지연은 같은 값이고, 이 화면 CSS 에는 여닫기를 맡지 않는 :hover 기록이 남지 않는다(L17 X4).
+    expect(rule(base(CUR_CELLS_CSS), '.emg-tip-host:hover > .emg-tip')['transition']).toBe(`visibility 0s linear var(${TIP_VARIABLE}, ${TIP_DELAY_FALLBACK_MS}ms)`)
+    expect(rule(base(GRID_TIP_CSS), '.eqm-tip-host:hover > .eqm-tip')).toEqual({})
   })
 })
 
