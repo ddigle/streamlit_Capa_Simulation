@@ -885,3 +885,86 @@ def test_react_row_steps_reach_the_generated_css_in_the_theme_free_block() -> No
         line = f"  --capa-row-step-{name}: {value}px;\n"
         assert line in root, name
         assert f"--capa-row-step-{name}:" not in themed, name
+
+
+# ------------------------------------------------------ React 판 그림 색 역할 네 벌(views-05)
+def test_react_chart_roles_name_four_sets_with_the_current_values_in_both_themes() -> None:
+    """그림 색 역할 네 벌(분류 · 순차 · 발산 · 판정)은 지금 값 그대로다 — 앞 셋은 새 서버 그림 견본
+    값(어두운 쪽 순차는 뒤집힌 차례), 판정은 확보율 세 계단 토큰(부족 → 경고 → 확보)."""
+    from capa_simulation.api import react_tokens
+
+    assert react_tokens.CHART_ROLE_NAMES == ("categorical", "sequential", "diverging", "status")
+    for mode in ("light", "dark"):
+        roles = react_tokens.chart_roles(mode)
+        theme = tokens.STREAMLIT_CHART_THEMES[mode]
+        assert list(roles) == list(react_tokens.CHART_ROLE_NAMES)
+        for role in ("categorical", "sequential", "diverging"):
+            assert roles[role] == tuple(theme[role]), (mode, role)
+        assert roles["status"] == tuple(
+            tokens._PALETTES[mode][name]
+            for name in ("STATUS_SHORTAGE", "STATUS_WARNING", "STATUS_SECURE")
+        )
+    light, dark = (react_tokens.chart_roles(mode)["sequential"] for mode in ("light", "dark"))
+    assert dark == tuple(reversed(light))
+
+
+def test_react_colorscales_match_the_scales_the_current_heatmaps_build() -> None:
+    """판정 계단 눈금은 지금 앱 확보율 히트맵 눈금(`securement_heatmap._discrete_colorscale`)과,
+    증감 발산 눈금은 효율 실적 Gap 히트맵이 짓는 세 점(감소 · 면 · 증가)과 두 테마 모두 같다 —
+    지금 앱 그림 코드는 손대지 않고 리터럴 = 역할 값만 맞댄다(장부 F11)."""
+    from capa_simulation.api import react_tokens
+    from capa_simulation.components import securement_heatmap
+    from capa_simulation.design import theme
+
+    for mode in ("light", "dark"):
+        with theme.pinned_mode(mode):
+            assert react_tokens.status_step_colorscale(mode) == (
+                securement_heatmap._discrete_colorscale()
+            ), mode
+            assert react_tokens.delta_diverging_colorscale(mode) == [
+                [0.0, tokens.DELTA_DECREASE],
+                [0.5, tokens.SURFACE],
+                [1.0, tokens.DELTA_INCREASE],
+            ], mode
+    source = (
+        PROJECT_ROOT / "src" / "capa_simulation" / "components" / "performance_actual_screen.py"
+    ).read_text(encoding="utf-8")
+    assert (
+        "[0.0, tokens.DELTA_DECREASE],\n"
+        "                [0.5, tokens.SURFACE],\n"
+        "                [1.0, tokens.DELTA_INCREASE],"
+    ) in source
+
+
+def test_placeholder_colours_read_the_role_names_and_stay_the_same() -> None:
+    """새 서버 그림 견본의 자리표시 색 바꿈은 역할 이름(범주 · 연속 · 발산)으로 읽고, 결과는 견본
+    값을 열 칸씩 펼친 지금 표와 같다."""
+    from capa_simulation.api import figures
+
+    for mode in ("light", "dark"):
+        theme_values = tokens.STREAMLIT_CHART_THEMES[mode]
+        want: dict[str, str] = {}
+        for offset, key in ((1, "categorical"), (11, "sequential"), (21, "diverging")):
+            values = theme_values[key]
+            for index in range(10):
+                want[f"#{offset + index:06d}"] = (
+                    values[index] if index < len(values) else "undefined"
+                )
+        tail = (
+            "increasing",
+            "decreasing",
+            "total",
+            "grid",
+            "faded",
+            "legend",
+            "background",
+            "faded_05",
+            "background_mix",
+        )
+        want.update({f"#{32 + index:06d}": theme_values[key] for index, key in enumerate(tail)})
+        assert figures.placeholder_colors(figures.STREAMLIT_THEMES[mode]) == want, mode
+    assert [role for role, _offset in figures._ROLE_SLOTS] == [
+        "categorical",
+        "sequential",
+        "diverging",
+    ]

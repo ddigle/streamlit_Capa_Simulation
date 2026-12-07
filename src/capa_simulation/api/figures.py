@@ -117,11 +117,17 @@ class _StreamlitThemes(Mapping[Mode, StreamlitTheme]):
 
     def _themes(self) -> dict[Mode, StreamlitTheme]:
         if self._built is None:
+            from capa_simulation.api.react_tokens import chart_roles
             from capa_simulation.design import tokens
 
-            self._built = {
-                mode: StreamlitTheme(**dict(tokens.STREAMLIT_CHART_THEMES[mode])) for mode in MODES
-            }
+            built: dict[Mode, StreamlitTheme] = {}
+            for mode in MODES:
+                # 범주 · 연속 · 발산 칸은 그림 색 역할 벌(`react_tokens.chart_roles`)에서 — 같은 값.
+                roles = chart_roles(mode)
+                values = dict(tokens.STREAMLIT_CHART_THEMES[mode])
+                values.update({role: roles[role] for role, _offset in _ROLE_SLOTS})
+                built[mode] = StreamlitTheme(**values)
+            self._built = built
         return self._built
 
     def __getitem__(self, mode: Mode) -> StreamlitTheme:
@@ -135,6 +141,11 @@ class _StreamlitThemes(Mapping[Mode, StreamlitTheme]):
 
 
 STREAMLIT_THEMES: Final[Mapping[Mode, StreamlitTheme]] = _StreamlitThemes()
+
+
+# 자리표시 색 번호 첫 칸 — 그림 색 역할 이름과 Streamlit 프런트의 자리표시 차례(범주 · 연속 · 발산
+# 열 칸씩).
+_ROLE_SLOTS: Final = (("categorical", 1), ("sequential", 11), ("diverging", 21))
 
 
 def _placeholder(number: int) -> str:
@@ -151,11 +162,8 @@ def placeholder_colors(palette: StreamlitTheme) -> dict[str, str]:
 
     """
     colors: dict[str, str] = {}
-    for offset, values in (
-        (1, palette.categorical),
-        (11, palette.sequential),
-        (21, palette.diverging),
-    ):
+    for role, offset in _ROLE_SLOTS:
+        values: tuple[str, ...] = getattr(palette, role)
         for index in range(10):
             colors[_placeholder(offset + index)] = (
                 values[index] if index < len(values) else "undefined"
