@@ -6,7 +6,8 @@
 // 들어오면 닫힘을 기다리던 앞 풍선은 곧바로 걷힌다. 이어 가기(개편 shell-14 — 레퍼런스 값 0.3초 · 검수 전): 공용 풍선이 떠 있거나
 // 닫힌 지(떼면 0.3초 뒤 닫힘 · Esc · 초점 잃음 · 다른 풍선) 0.3초 안에 다른 표지에 마우스를 올리면 기다리지 않고 곧바로 뜬다 — 처음
 // 지나가는 마우스는 그대로 1초다. 줄 끝 ⓘ(Help · 필요 단축 ⓘ — press)는 누르거나 Enter · Space 면 곧바로 열려 고정된다(개편 shell-09):
-// 마우스가 떠나도 남고 Esc · 바깥 누름 · 다시 누름 · 초점을 잃음(Tab 으로 떠남)에 닫힌다. 꺼진 단추 까닭 · 칩은 고정하지 않는다
+// 마우스가 떠나도 남고 Esc · 바깥 누름 · 다시 누름 · 초점을 잃음(Tab 으로 떠남)에 닫힌다 — 고정한 풍선의 Esc 는 풍선만 닫고 멈춰
+// 둘레 팝업(HOME 공정 필터 팝업 · 팝오버)은 남고, 표지가 굴려져 창 밖으로 나가면 닫힌다. 꺼진 단추 까닭 · 칩은 고정하지 않는다
 // (누른 초점 0.8초 그대로). 기다리는 동안 풍선은
 // hidden 이다(보이지 않고 화면 확인의 「풍선 0」 셈에도 들지 않는다). 풍선 글은 마우스를 받지 않는다(지금 앱 app_header — 곁 칸을 막지 않게).
 // 자리는 창에 고정 — 표지 위 10px(ⓘ 는 오른쪽 끝을 ⓘ 오른쪽 끝에 맞춤 — 지금 위젯 · 캡션 help 풍선 잰 값, 왼쪽으로 넘치면 왼쪽 끝 맞춤,
@@ -254,6 +255,21 @@ export function useTip(align: Align = 'center', options: { kind?: TipKind } = {}
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
   }, [open, clock])
+  // 고정한 동안 Esc 는 풍선만 닫고 멈춘다 — 둘레 팝업(HOME 공정 필터 팝업 · 팝오버 · 머리 칩 판)이 같은 Esc 로 닫혀 초안을 잃지 않게
+  // 창 잡기 단계에서 문서 · 팝업 듣기보다 먼저 받고 브라우저 <dialog> 기본 닫기도 막는다. 고정하지 않은 풍선은 위 그대로 Esc 를 흘린다.
+  useEffect(() => {
+    if (!pinned) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      // 멈춘 Esc 는 문서의 입력 갈래 듣기에 닿지 않으므로 여기서 적는다.
+      keyboardLast = true
+      clock.hide()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [pinned, clock])
   // 고정한 동안 표지 밖을 누르면 닫는다(표지를 다시 누르는 것은 press 가 받는다).
   useEffect(() => {
     if (!pinned) return
@@ -334,11 +350,19 @@ export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | 
     bubble.setAttribute('data-placed', '')
     return () => bubble.removeAttribute('data-placed')
   }, [placed, open, clock, align])
-  // 고정한 풍선은 오래 남으므로 굴리거나 창을 바꾸면 표지를 따라 다시 잰다(마우스 풍선은 그 사이 떠남으로 닫힌다 — 그대로).
+  // 고정한 풍선은 오래 남으므로 굴리거나 창을 바꾸면 표지를 따라 다시 잰다(마우스 풍선은 그 사이 떠남으로 닫힌다 — 그대로). 표지가
+  // 창 밖으로 다 나가면 닫는다 — 창 가장자리 안으로 당긴 풍선이 표지 없이 가장자리에 붙어 남지 않게.
   useEffect(() => {
     if (!placed || !open || !pinned) return
     const follow = () => {
-      if (box.current && clock.anchor) placeBubble(box.current, clock.anchor, align)
+      const target = clock.anchor
+      if (!box.current || !target) return
+      const a = target.getBoundingClientRect()
+      if (a.bottom < 0 || a.top > window.innerHeight || a.right < 0 || a.left > window.innerWidth) {
+        clock.hide()
+        return
+      }
+      placeBubble(box.current, target, align)
     }
     window.addEventListener('scroll', follow, { capture: true, passive: true })
     window.addEventListener('resize', follow)
