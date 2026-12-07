@@ -158,7 +158,10 @@ export type Manifest = {
   }
   screens: ScreenDecl[]
   texts: {
-    tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip' | 'dirty' | 'leave', string>
+    /** 탭 줄 글 — 지금 열쇠 여덟(page_tabs.TEXT)은 늘 있고, React 전용 새 글(api/shell_texts.py — 상한 닫을 후보 · 탭 메뉴 · 여럿
+     *  닫기)은 옛 목록에 없을 수 있다(없으면 지금 글로 물러선다 — shell/tabTexts.ts). */
+    tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip' | 'dirty' | 'leave', string> &
+      Partial<Record<'limit_pick' | 'menu' | 'close_others' | 'close_all', string>>
     alarm: Record<string, string>
     levels: Record<string, string>
     missing: { code: string; level: AlertNote['level']; short: string; full: string }
