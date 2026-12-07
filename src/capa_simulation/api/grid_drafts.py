@@ -48,6 +48,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from capa_simulation.api import scenario_edits
 from capa_simulation.api.drafts import DraftHandle, DraftHandles, DraftKey
 from capa_simulation.services import edit_grid as eg
 from capa_simulation.services.edit_grid_texts import texts as grid_texts
@@ -837,6 +838,19 @@ def forget_applied(edit_id: str) -> None:
     with _APPLIED_LOCK:
         for key in [key for key in _APPLIED if key[0] == edit_id]:
             del _APPLIED[key]
+
+
+def _forget_applied_of(edit: Any) -> None:
+    """시나리오 편집본이 끝나는 모든 길(저장 · 「변경을 버리고 불러오기」 · 복제 · 다른 화면 저장 ·
+    discard 로 다시 열기 · 탭 하루 수명 정리 — `scenario_edits.FORGET_HOOKS`)에서 그 편집본의 적용
+    기록 · 적용 되돌리기를 함께 걷는다. 편집본 번호는 다시 쓰이지 않아(uuid4) 걷지 않으면 끝난
+    편집본의 적용 전 표가 서버가 사는 동안 쌓인다. 훅은 장부에서 빠진(끝난) 편집본에만 불린다 —
+    살아 있는 편집본의 적용 되돌리기는 그대로."""
+    forget_applied(edit.edit_id)
+
+
+if not any(getattr(hook, "__module__", "") == __name__ for hook in scenario_edits.FORGET_HOOKS):
+    scenario_edits.FORGET_HOOKS.append(_forget_applied_of)
 
 
 def apply_shell(edit_id: str, table: str, epoch: int, grid: GridDraft | None) -> dict[str, Any]:
