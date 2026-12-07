@@ -297,6 +297,8 @@ const GridRow = memo(function GridRow(props: RowProps) {
     let className = isKey ? 'cg-cell cg-key' : kind === 'bool' ? 'cg-cell cg-bool' : TEXT_KINDS.includes(kind) ? 'cg-cell cg-text' : 'cg-cell cg-num'
     // 지금 glide 가 흐리는 칸(고정 칸 · disabled=[칸] 갈래) — 글자색 60%.
     if (!isKey && store.shell.fadedCols?.[vc]) className += ' is-faded'
+    // 잠긴 값 칸(lockedCols) — 칠 · 흐린 글 · 못 누름 커서(grid-30 lock-cell-look — 꼴은 grid.css, 표 전체 잠김은 root 표지로 걷힘).
+    if (!isKey && store.shell.lockedCols?.[vc]) className += ' is-locked'
     if (c < frozen) className += c === frozen - 1 ? ' cg-frozen cg-frozen-last' : ' cg-frozen'
     if (dirty) className += ' is-dirty'
     else if (showOut && !isKey && store.isOutOfRange(src, vc)) className += ' is-out'

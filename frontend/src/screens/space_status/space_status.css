@@ -603,9 +603,12 @@
 .st-widgets .st-data-editor {
   max-height: none;
 }
-/* 고칠 수 없는 칸(동 · 층 · 대수 셋 — 지금 disabled 칸) 글은 60% — glide 「faded」(글자색 60%). */
+/* 고칠 수 없는 칸(동 · 층 · 대수 셋 — 지금 disabled 칸) = 잠긴 값 칸 꼴 한 벌(grid-30 lock-cell-look (가) — 편집 표 grid.css .cg-cell.is-locked
+   와 같은 칠 · 흐린 글 · 못 누름 커서, 지금 glide 60% 흐림을 덮음). */
 .st-widgets .st-data-editor td[data-locked] {
-  color: color-mix(in srgb, var(--st-text-color) 60%, transparent);
+  background-color: var(--capa-grid-lock-fill);
+  color: var(--capa-text-muted);
+  cursor: not-allowed;
 }
 .st-widgets .st-df-input {
   box-sizing: border-box;

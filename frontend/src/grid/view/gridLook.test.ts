@@ -119,7 +119,7 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(rule(NEW_CSS, '.cg-scroll')['border-radius']).toBe(rule(CUR_CSS, '.eg-scroll')['border-radius'])
   })
 
-  it('st.data_editor 짝 표(Preference · HOME 설정 월별 표)는 glide 칸처럼 분류 칸도 페이지 바탕이고, Preference 의 disabled=[분류 칸] 갈래만 그 칸 글을 60% 로 흐린다', () => {
+  it('st.data_editor 짝 표(Preference · HOME 설정 월별 표)는 glide 칸처럼 분류 칸 기본 바탕이 페이지 바탕이다(칸만 잠긴 갈래 60% 흐림은 grid-30 이 걷음 — 칠은 lockLook.test)', () => {
     // Preference 는 분류 칸만 disabled(표 전체가 잠기면 disabled=True) — glide 는 칸만 잠긴 갈래에서 그 칸을 「faded」(글 60%)로,
     // 표 전체가 잠긴 갈래는 흐리지 않고 그리며, 칸 바탕은 늘 페이지 바탕이다. HOME 설정 월별 표 「구분」 칸은 같은 disabled 목록인데도
     // 지금 화면에서 흐리지 않는다(10차 잰 값 24,24,33 — w10-grid-local small_pair) — 잰 값대로 흐리지 않는 꼴(whole)로 그린다.
@@ -131,7 +131,8 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     // 줄임꼴(background)을 쓰지 않는다 — 특이성이 높아 고른 칸 칠(.cg-cell.is-sel background-image)을 지운다.
     expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['background']).toBeUndefined()
     expect(rule(NEW_CSS, '.cg-cell.is-sel')['background-image']).toMatch(/^linear-gradient/)
-    expect(rule(NEW_CSS, '.cg-root.is-editor-partial .cg-cell.cg-key')['color']).toBe('color-mix(in srgb, var(--capa-text) 60%, transparent)')
+    // grid-30 lock-cell-look (가)가 뒤집음 — 칸만 잠긴 갈래 분류 칸의 60% 흐림을 걷고 보통 글(칠은 잠긴 칸 토큰 — lockLook.test).
+    expect(rule(NEW_CSS, '.cg-root.is-editor-partial .cg-cell.cg-key')['color']).toBeUndefined()
     expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['color']).toBeUndefined()
   })
 

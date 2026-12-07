@@ -101,15 +101,24 @@
   background: var(--capa-grid-lock-fill);
 }
 
-/* st.data_editor 짝 표(EditGrid editorLook — Preference · HOME 설정 월별 표): 지금 glide 칸은 분류 칸(disabled 칸)도 페이지 바탕이다.
-   disabled=[분류 칸] 갈래(partial)면 glide 가 그 칸 글을 60% 로 흐리고(「faded」 — 화소 114,115,117 = 글자색 60% · 페이지 바탕 40%),
-   disabled=True 갈래(whole — 표 전체 잠김)면 흐리지 않는다(열람 장면 — 기존 보유대수 칸 글 24,24,27). 바탕은 background-color 만 —
-   줄임꼴은 고른 칸 칠(.cg-cell.is-sel 의 background-image)을 지운다. */
+/* st.data_editor 짝 표(EditGrid editorLook — Preference · HOME 설정 월별 표 · 로컬 편집 표): 못 고치는 칸 꼴 한 벌(grid-30 lock-cell-look
+   (가) — 작은 표도 같이): 분류(열쇠) 칸 = 잠긴 칸 칠 + 보통 글(지금 glide 의 페이지 바탕 · partial 60% 흐림을 걷음). 표 전체가 잠긴 때
+   (읽기 전용 — 열람 등급 Preference whole · 기존 보유대수 · 낡은 세션)는 카드 그림 밖이라 지금 꼴 그대로(페이지 바탕 · 보통 글 — held_part).
+   HOME 설정 월별 표는 고칠 수 있는 채 whole 꼴(잰 화소대로 흐리지 않음)이라 구분 칸에 칠이 선다. 바탕은 background-color
+   만 — 줄임꼴은 고른 칸 칠(.cg-cell.is-sel 의 background-image)을 지운다. */
 .cg-root.is-editor-look .cg-cell.cg-key {
   background-color: var(--capa-surface-page);
 }
-.cg-root.is-editor-partial .cg-cell.cg-key {
-  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
+.cg-root.is-editor-look:not(.is-readonly) .cg-cell.cg-key {
+  background-color: var(--capa-grid-lock-fill);
+}
+
+/* 잠긴 값 칸(shell.lockedCols — 로컬 표는 칸 명세 locked) = 칠 + 흐린 글 + 못 누름 커서(grid-30 — 범용 · 작은 표 같은 꼴, 새 색 없음).
+   흐린 칸(fadedCols — 고정 칸 · 낡은 세션)은 「못 고침」 이 아니라 이 규칙 밖(아래 is-faded 그대로). 표 전체 잠김은 지금 꼴 그대로. */
+.cg-root:not(.is-readonly) .cg-cell.is-locked {
+  background-color: var(--capa-grid-lock-fill);
+  color: var(--capa-text-muted);
+  cursor: not-allowed;
 }
 
 .cg-frozen {
