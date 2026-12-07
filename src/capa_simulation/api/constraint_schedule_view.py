@@ -27,9 +27,9 @@ if TYPE_CHECKING:
 SUBJECT: Final = "개조 일정"
 
 
-# 「개조 달 최저 여유」 칸을 받아 적은 KPI 목록에서 찾는 표 — 지금 컴포넌트(render_schedule_kpis)가 그 칸에
-# 단 위젯 key 를 받아 적은 값과 맞댄다. api 는 세션 값을 만들지 않으므로 세션 키 상수(`*_KEY`)로 두지 않는다
-# (`constraint_simulation_view.LOWEST_KPI_ITEM` 과 같은 꼴).
+# 「개조 달 최저 여유」 칸을 받아 적은 KPI 목록에서 찾는 표 — 지금 컴포넌트
+# (render_schedule_kpis)가 그 칸에 단 위젯 key 를 받아 적은 값과 맞댄다. api 는 세션 값을
+# 만들지 않으므로 세션 키 상수(`*_KEY`)로 두지 않는다(`LOWEST_KPI_ITEM` 과 같은 꼴).
 TIGHTEST_KPI_ITEM: Final = "constraint_sim_sched_kpi_lowest"
 
 
