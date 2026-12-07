@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 from capa_simulation.design import tokens
 
@@ -352,3 +353,53 @@ LOB_PANEL_BOTTOM_Y = -LOB_BOTTOM_MARGIN_PX / LOB_PLOT_AREA_HEIGHT_PX
 
 # `제품별 비중` 행의 위 경계(paper). 행은 그림 영역 맨 아래에 붙는다.
 LOB_PRODUCT_SHARE_TOP_Y = LOB_PRODUCT_SHARE_ROW_HEIGHT_PX / LOB_PLOT_AREA_HEIGHT_PX
+
+
+# B/N Top 5 눕힌 막대 목록(개편 views-33 — React 판 서버만 켠다, 지금 앱은 세운 막대
+# 그대로). 막대 띠(`LOB_TOP5_HEIGHT_PX`)와 공정명 띠(`LOB_TOP5_LABEL_ZONE_PX`)를 합친 칸에
+# 순위마다 한 줄을 두고, 한 줄은 달 칸 폭의 이름(윗단) · 막대와 값(아랫단)이다. 칸 전체 높이는
+# 세운 막대 판과 같아 라벨 칸 · 월 칸 줄 맞춤과 아래 구획 자리가 그대로다.
+TOP5_LIST_ROWS = 5
+TOP5_LIST_INSET_PX = 4
+TOP5_LIST_GAP_PX = 2
+TOP5_LIST_VALUE_PX = 34
+TOP5_LIST_FONT_SIZE_PX = 11
+# 한 줄 안 자리(줄 높이 비율, 줄 위 끝에서) — 이름 가운데 · 막대 가운데, 막대 굵기, 확보 기준
+# 점선이 막대 가운데에서 위아래로 뻗는 길이(이름 단에 닿지 않는다).
+TOP5_LIST_NAME_OFFSET = 0.27
+TOP5_LIST_BAR_OFFSET = 0.66
+TOP5_LIST_BAR_THICKNESS = 0.26
+TOP5_LIST_RULE_HALF = 0.2
+
+
+def top5_list_zone_px() -> float:
+    """눕힌 목록이 쓰는 칸 높이(px) — 세운 판의 막대 띠 + 공정명 띠."""
+    return LOB_TOP5_HEIGHT_PX + LOB_TOP5_LABEL_ZONE_PX
+
+
+def top5_list_name_px() -> float:
+    """이름 단 폭(px) — 달 칸 폭에서 양쪽 여백을 뺀 폭."""
+    return tokens.MONTH_COLUMN_WIDTH_PX - 2 * TOP5_LIST_INSET_PX
+
+
+def top5_list_bar_px() -> float:
+    """막대 자리 폭(px) — 이름 단 폭에서 값 자리 · 틈을 뺀 폭."""
+    return top5_list_name_px() - TOP5_LIST_VALUE_PX - TOP5_LIST_GAP_PX
+
+
+def fit_name_front(text: str, unit_budget: float, width: Callable[[str], float]) -> str:
+    """이름이 폭 예산(글자 크기 1px 기준 단위)에 들면 그대로, 넘으면 **앞을** 줄여 끝을 남긴다
+    (「…-공정 B」 — 공정 이름은 끝 글자로 갈린다). 말줄임 폭도 같은 폭 모형(`width`)으로 잰다."""
+    ellipsis = "…"
+    if width(text) <= unit_budget:
+        return text
+    budget = unit_budget - width(ellipsis)
+    kept: list[str] = []
+    used = 0.0
+    for character in reversed(text):
+        character_units = width(character)
+        if used + character_units > budget:
+            break
+        kept.append(character)
+        used += character_units
+    return ellipsis + "".join(reversed(kept)).lstrip()
