@@ -1,5 +1,6 @@
 // Purpose: 줄 · 칸 링크로 다른 화면(공정 Capa 상세)에 갔다가 출처 띠 「← 그 화면」 으로 돌아오면 떠난 줄 · 칸에 키보드 초점을 한 번 돌려준다(개편 views-23 · 장부 F38).
-// 떠날 때 링크 요소가 `data-return-key`(표 이름:줄)와 `data-return-to`(갈 곳 — 그 줄 · 칸이 여는 공정 · 달)를 달고 `noteLeft` 로 그 화면 · 열쇠 ·
+// 떠날 때 링크 요소가 `data-return-key`(표 이름:줄)와 `data-return-to`(갈 곳 — 그 줄의 정체: 달이 줄 정체의 일부인 Static Capa 경고 표는 공정 · 달,
+// 한 줄이 공정 하나인 산출 결과 확보율 「미달 첫 달」 칸은 공정만)를 달고 `noteLeft` 로 그 화면 · 열쇠 ·
 // 갈 곳을 적는다. 「←」 단추가 `askReturn` 으로 그 화면에 돌려주기를 청하면, 그 화면 칸(shell/ScreenHost)이 다시 보일 때 `takeReturnPlace` 로
 // 떠난 자리를 받아 `returnFocusTo` 가 초점을 준다(스크롤은 그대로 — preventScroll). 탭 줄 등 다른 길로 돌아오면 청이 없어 초점을 옮기지 않는다
 // (「←」 가 탭 상한에 막혀 옮기지 못하면 `withdrawReturn` 으로 청을 거둔다). 한 번 쓰면 걷힌다.
@@ -12,7 +13,7 @@ export type ReturnPlace = { key: string; to: string | null }
 const left = new Map<string, ReturnPlace>()
 const asked = new Set<string>()
 
-/** 줄 · 칸 링크의 갈 곳 글(`data-return-to`) — 여는 원본 공정 · 달. */
+/** 달이 줄 정체의 일부인 표(Static Capa 경고 표 — 표 덩이 links)의 갈 곳 글(`data-return-to`) — 여는 원본 공정 · 달. */
 export function returnTo(link: { process: string; month: number }): string {
   return `${link.process}|${link.month}`
 }

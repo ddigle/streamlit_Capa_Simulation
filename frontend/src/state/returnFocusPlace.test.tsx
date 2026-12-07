@@ -1,4 +1,4 @@
-// Purpose: 시험 — 「← 그 화면」 으로 돌아올 때 떠난 자리를 열쇠(표 이름:줄 차례)와 갈 곳(공정 · 달)으로 함께 찾는다: 상세에 있는 동안 표가 새 답으로 바뀌어도 같은 차례의 다른 줄에 초점을 주지 않고, 옮겨 간 그 줄이나(없으면) 아무 데도 주지 않는다 — 앞 답(흐림)을 보이다 새 답이 서는 길 포함(개편 views-23 · 장부 F38 — 고침 3바퀴 Δ2-3).
+// Purpose: 시험 — 「← 그 화면」 으로 돌아올 때 떠난 자리를 열쇠(표 이름:줄 차례)와 갈 곳(줄 정체 — Static Capa 는 공정 · 달, 산출 결과 「미달 첫 달」 은 공정)으로 함께 찾는다: 상세에 있는 동안 표가 새 답으로 바뀌어도 같은 차례의 다른 줄에 초점을 주지 않고, 옮겨 간 그 줄이나(없으면) 아무 데도 주지 않는다 — 앞 답(흐림)을 보이다 새 답이 서는 길 포함(개편 views-23 · 장부 F38 — 고침 3바퀴 Δ2-3 · 보드 뒤 고침 Δ3-1).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -204,7 +204,7 @@ describe('산출 결과 「미달 첫 달」 칸 — 같은 꼴', () => {
     ])
     const view = render(tree(before, true))
     const links = () => [...view.container.querySelectorAll<HTMLButtonElement>('button[data-key=calc_first_short_link]')]
-    expect(links()[1]?.dataset.returnTo).toBe('DEMO-공정 B|202701')
+    expect(links()[1]?.dataset.returnTo).toBe('DEMO-공정 B')
     fireEvent.click(links()[1] as HTMLButtonElement)
     await act(() => view.rerender(tree(before, false)))
     outside.focus()
@@ -212,6 +212,87 @@ describe('산출 결과 「미달 첫 달」 칸 — 같은 꼴', () => {
     askReturn('calculation_result')
     await act(() => view.rerender(tree(after, true)))
     expect(document.activeElement).toBe(links()[0])
-    expect(links()[0]?.dataset.returnTo).toBe('DEMO-공정 B|202701')
+    expect(links()[0]?.dataset.returnTo).toBe('DEMO-공정 B')
+  })
+})
+
+/** 산출 결과 칸 — 화면처럼 표를 흐림 표지(data-stale='parts') 그릇(calc-body)에 담는다. */
+function calcHost(first: MonthTableBlock) {
+  window.history.replaceState(null, '', '/calculation_result')
+  const client = new QueryClient()
+  const tree = (block: MonthTableBlock, active: boolean, stale = false): ReactNode => (
+    <QueryClientProvider client={client}>
+      <ScreenHost tabKey="calculation_result" label="calculation_result" active={active}>
+        <section data-stale={stale ? 'parts' : undefined}>
+          <MonthTable screen="calculation_result" name="확보율_monthly_table" table={block} />
+        </section>
+      </ScreenHost>
+    </QueryClientProvider>
+  )
+  const view = render(tree(first, true))
+  const draw = (block: MonthTableBlock, active: boolean, stale = false) => act(() => view.rerender(tree(block, active, stale)))
+  const links = () => [...view.container.querySelectorAll<HTMLButtonElement>('button[data-key=calc_first_short_link]')]
+  return { draw, links }
+}
+
+describe('산출 결과 「미달 첫 달」 칸 — 갈 곳은 줄 정체(공정)만: 같은 공정 줄에서 미달 첫 달만 바뀌어도 그 줄 단추에 초점', () => {
+  // 상세에 있는 동안 조회기간이 바뀌어 DEMO-공정 B 의 미달 첫 달이 27.01 → 27.03(줄 차례 그대로).
+  const before = months([
+    ['DEMO-공정 D', '27.02', 202702],
+    ['DEMO-공정 B', '27.01', 202701],
+  ])
+  const after = months([
+    ['DEMO-공정 D', '27.02', 202702],
+    ['DEMO-공정 B', '27.03', 202703],
+  ])
+
+  it('숨은 동안 새 답이 서면 — 돌아올 때 B 줄 단추에 초점(달이 바뀌어도 같은 줄)', async () => {
+    const { draw, links } = calcHost(before)
+    expect(links()[1]?.dataset.returnTo).toBe('DEMO-공정 B')
+    fireEvent.click(links()[1] as HTMLButtonElement)
+    await draw(before, false)
+    outside.focus()
+    await draw(after, false)
+    askReturn('calculation_result')
+    await draw(after, true)
+    expect(links()[1]?.textContent).toBe('27.03')
+    expect(document.activeElement).toBe(links()[1])
+  })
+
+  it('앞 답(흐림)을 보이며 돌아와 B 단추에 준 초점 — 새 답에서 B 의 미달 첫 달만 바뀌면 놓지 않고 그대로', async () => {
+    const { draw, links } = calcHost(before)
+    fireEvent.click(links()[1] as HTMLButtonElement)
+    await draw(before, false)
+    outside.focus()
+    askReturn('calculation_result')
+    await draw(before, true, true)
+    expect(document.activeElement).toBe(links()[1])
+    await draw(after, true, false)
+    await act(async () => undefined)
+    expect(links()[1]?.textContent).toBe('27.03')
+    expect(document.activeElement).toBe(links()[1])
+  })
+
+  it('새 답에서 그 차례에 다른 공정이 서면(B 가 빠짐) 그 단추에는 주지 않는다', async () => {
+    const { draw, links } = calcHost(before)
+    fireEvent.click(links()[1] as HTMLButtonElement)
+    await draw(before, false)
+    outside.focus()
+    await draw(
+      months([
+        ['DEMO-공정 D', '27.02', 202702],
+        ['DEMO-공정 E', '27.01', 202701],
+      ]),
+      false,
+    )
+    askReturn('calculation_result')
+    await draw(
+      months([
+        ['DEMO-공정 D', '27.02', 202702],
+        ['DEMO-공정 E', '27.01', 202701],
+      ]),
+      true,
+    )
+    expect(document.activeElement).toBe(outside)
   })
 })

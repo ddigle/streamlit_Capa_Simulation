@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type UIEvent } from 'react
 import { hrefFor } from '../../router/router.ts'
 import { mayOpen } from '../../shell/navigate.ts'
 import { useApp } from '../../state/app.ts'
-import { noteLeft, returnTo } from '../../state/returnFocus.ts'
+import { noteLeft } from '../../state/returnFocus.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
@@ -224,8 +224,9 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
 }
 
 /** 「미달 첫 달」 칸 글 — 갈 곳이 있으면 링크 단추(Tab 이 닿고 Enter · Space 는 단추 기본), 빈칸 · 갈 곳 없음은 글만. 누르면 그 화면 · 칸 열쇠와
- *  갈 곳(`data-return-to` — 공정 · 달)을 적어 두어 상세의 「← 산출 결과」 로 돌아오면 이 단추에 초점이 돌아온다 — 그 사이 표가 새 답으로 바뀌어
- *  이 차례에 다른 공정이 서면 그 단추에는 주지 않는다(state/returnFocus — 개편 views-23 · F38). */
+ *  갈 곳(`data-return-to` — 줄 정체 = 공정. 이 표는 한 줄이 공정 하나이고 달은 그 칸 값일 뿐이라 달은 넣지 않는다)을 적어 두어 상세의 「← 산출
+ *  결과」 로 돌아오면 이 단추에 초점이 돌아온다 — 그 사이 표가 새 답으로 바뀌어 이 차례에 다른 공정이 서면 그 단추에는 주지 않고, 같은 공정 줄은
+ *  미달 첫 달만 바뀌어도(조회기간 · 리비전) 그 줄 단추에 준다(state/returnFocus — 개편 views-23 · F38). */
 function TailText(props: { text: string; link: { process: string; month: number } | null; label: string; screen: string; returnKey: string }) {
   const { link } = props
   if (!link || !props.text) return <>{props.text}</>
@@ -235,10 +236,10 @@ function TailText(props: { text: string; link: { process: string; month: number 
       className="calc-mt-tail-link"
       data-key="calc_first_short_link"
       data-return-key={props.returnKey}
-      data-return-to={returnTo(link)}
+      data-return-to={link.process}
       aria-label={`${props.label} ${props.text} 공정 Capa 상세 열기`}
       onClick={() => {
-        noteLeft(props.screen, props.returnKey, returnTo(link))
+        noteLeft(props.screen, props.returnKey, link.process)
         openDetail(link)
       }}
     >
