@@ -13,6 +13,7 @@ import { defaultWidths } from '../core/layout.ts'
 import { shortcutLetter } from '../core/nav.ts'
 import { fitWidth, readWidths, widthNames, widthStoreKey, writeWidths, type Measure, type WidthStorage } from '../core/width.ts'
 import type { GridCard, GridStore, GridTexts } from '../model/store.ts'
+import { shortRowName } from './rowName.ts'
 
 // 지금 eg_toolbar.js 상수 그대로.
 export const FIT_LOW = 40
@@ -438,8 +439,9 @@ export function ChangesDrawer(props: DrawerProps) {
   const cards = allCards && filter ? allCards.filter((card) => card.entries.some(hit)) : allCards
   const flat = filter ? props.entries.filter(hit) : props.entries
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
-  // 거름 표지 칸 이름은 짧게 — 첫 분류 칸(편집 표가 그리는 글 — 공정은 표시명) + 달(「DEMO-PKG-C · 202612」). 분류 칸이 없거나 비면 줄 이름.
-  const filterLabel = filter ? `${(store.keyCount ? store.keyText(filter.row, 0) : '') || props.rowLabel(filter.row)} · ${store.colName(filter.col)}` : ''
+  // 거름 표지 칸 이름은 짧게 — 첫 식별 분류 칸(「구분」 으로 끝나는 칸은 건너뜀 — 편집 표가 그리는 글, 공정은 표시명) + 달(「DEMO-PKG-C ·
+  // 202612」 — 리드 L21 D8). 분류 칸이 없거나 비면 줄 이름.
+  const filterLabel = filter ? `${shortRowName(store, filter.row) || props.rowLabel(filter.row)} · ${store.colName(filter.col)}` : ''
   const row = (entry: DrawerEntry) => <ChangeRow key={`${entry.row}:${entry.col}`} texts={texts} store={store} entry={entry} rowLabel={props.rowLabel} onGo={props.onGo} onRevert={props.onRevert} />
   return (
     <section className="cg-drawer" aria-label={label} data-testid="cg-drawer">

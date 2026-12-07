@@ -461,10 +461,11 @@ describe('편집 표 부품 — 상태 줄 · 높이(B4)', () => {
   it('상태 줄 왼쪽은 고른 칸 자리 「표 › 분류 · 월」 이다(지금 egWhere — 표 이름은 껍데기 title)', () => {
     const { input, view } = setup()
     const where = () => view.container.querySelector('.cg-status-where')?.textContent ?? ''
-    expect(where()).toBe('데모 › DEMO_P0 · 양산 · 202701')
+    // 줄 몫은 첫 식별 분류 칸 — 「구분」 칸(양산)은 건너뜀(리드 L21 D8 — 서랍 거름 표지와 같은 짧은 이름).
+    expect(where()).toBe('데모 › DEMO_P0 · 202701')
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'ArrowRight' })
-    expect(where()).toBe('데모 › DEMO_P1 · 양산 · 202702')
+    expect(where()).toBe('데모 › DEMO_P1 · 202702')
   })
 
   it('fitHeight 면 높이를 화면 아래 끝까지(창 높이 − 위 끝 − 상태 줄 − 24px, 최소 360px) 맞춘다', () => {

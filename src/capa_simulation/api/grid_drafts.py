@@ -739,12 +739,30 @@ _APPLIED: dict[tuple[str, str], list[AppliedRecord]] = {}
 _APPLIED_LOCK = threading.Lock()
 
 
+# 「구분」 으로 끝나는 분류 칸(양산구분 · 수율 구분 · WF 구분)은 같은 값이 많은 갈래 칸이라 줄을
+# 가리지 못한다 — 짧은 줄 이름은 그 칸을 건너뛴 첫 「식별」 칸이다(리드 L21 D8 — 화면
+# grid/view/rowName.ts 와 같은 규칙).
+KIND_COLUMN_SUFFIX: Final = "구분"
+
+
+def id_key_index(keys: Sequence[str]) -> int | None:
+    """첫 식별 분류 칸 자리 — 이름이 「구분」 으로 끝나는 칸은 건너뛴다(모두 그러면 첫 칸). 분류
+    칸이 없으면 None."""
+    if not keys:
+        return None
+    for at, name in enumerate(keys):
+        if not str(name).strip().endswith(KIND_COLUMN_SUFFIX):
+            return at
+    return 0
+
+
 def _first_key_labels(item: GridDraft) -> Mapping[str, str] | None:
-    """첫 분류 칸이 공정이면 공용 표시명 매핑 — 기준 정보 편집 표 분류 칸 글
-    (`reference_data._key_text` — 공정은 표시명)과 같은 매핑. 생산 계획 표처럼 첫 칸이 공정이
+    """첫 식별 분류 칸이 공정이면 공용 표시명 매핑 — 기준 정보 편집 표 분류 칸 글
+    (`reference_data._key_text` — 공정은 표시명)과 같은 매핑. 생산 계획 표처럼 그 칸이 공정이
     아니면 · DB 폴더 없이 뜬 서버면 None(원본 글 그대로 — 그 표가 그리는 분류 칸 글과 같다)."""
     keys = item.spec.key_columns
-    if not keys or keys[0] != PROCESS_COLUMN:
+    at = id_key_index(keys)
+    if at is None or keys[at] != PROCESS_COLUMN:
         return None
     from capa_simulation.api import calc_entry
     from capa_simulation.api.static_capa_view import process_labels
@@ -758,19 +776,21 @@ def _first_key_labels(item: GridDraft) -> Mapping[str, str] | None:
 
 
 def applied_cells(item: GridDraft) -> list[list[Any]]:
-    """적용 직전 초안의 칸 — [줄 글(첫 분류 칸 — 공정은 표시명), 달, 앞 값, 새 값]. 줄 글은 서랍
-    「적용한 것」 칸 줄 · 거름 표지와 같은 짧은 꼴(「DEMO-PKG-C · 202612」 의 앞 몫)이다."""
+    """적용 직전 초안의 칸 — [줄 글(첫 식별 분류 칸 — 「구분」 칸은 건너뜀, 공정은 표시명), 달, 앞
+    값, 새 값]. 줄 글은 서랍 「적용한 것」 칸 줄 · 거름 표지와 같은 짧은 꼴(「DEMO-PKG-C · 202612」
+    의 앞 몫)이다 — 생산 계획 PKG PLAN 은 양산구분을 건너뛰어 제품정보."""
     draft = item.draft
     if draft is None:
         return []
     out: list[list[Any]] = []
     keys = list(item.spec.key_columns)
+    at = id_key_index(keys)
     mapping = _first_key_labels(item)
     for key, row_cells in draft["cells"].items():
         row = item.index.rows.get(key)
         if row is None:
             continue
-        first = _text(item.template[keys[0]].iloc[row]) if keys else None
+        first = _text(item.template[keys[at]].iloc[row]) if at is not None else None
         where = "" if first is None else str(mapping.get(first, first) if mapping else first)
         for month, value in row_cells.items():
             col = item.index.cols.get(month)

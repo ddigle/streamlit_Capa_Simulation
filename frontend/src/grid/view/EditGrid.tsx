@@ -45,6 +45,7 @@ import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
 import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyAction, GridToolbar, tbFill, tbNumber, tbText, useColumnWidths, type DrawerEntry } from './GridToolbar.tsx'
 import { glideAutoWidth, growWidths, useFontsReady } from './glideWidth.ts'
 import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
+import { shortRowName } from './rowName.ts'
 import { ContextMenu } from '../../ui/ContextMenu.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import './grid.css'
@@ -2132,7 +2133,8 @@ export function EditGrid(props: EditGridProps) {
     ) : null
 
   const activeName = anchor.c < store.keyCount ? (store.shell.keyCols[anchor.c]?.label ?? store.shell.keyCols[anchor.c]?.name ?? '') : store.colName(anchor.c - store.keyCount)
-  const activeRowName = store.keyCount ? store.keyText(src(anchor.r), 0) : String(anchor.r + 1)
+  // 활성 칸 줄 이름 — 첫 식별 분류 칸(「구분」 으로 끝나는 칸은 건너뜀 — 리드 L21 D8), 비면 줄 이름.
+  const activeRowName = store.keyCount ? shortRowName(store, src(anchor.r)) || rowLabel(src(anchor.r)) : String(anchor.r + 1)
 
   const summary = useMemo(() => {
     void storeVersion
@@ -2154,11 +2156,13 @@ export function EditGrid(props: EditGridProps) {
     // oxlint-disable-next-line react/memo-dependencies
   }, [selR0, selR1, selC0, selC1, store, texts, storeVersion, say, src])
 
-  // 상태 줄 왼쪽 — 「표 › 분류 · 월」(지금 egWhere — 표 이름은 그리드 모델 title, 새 서버 껍데기는 같은 GridSpec.title). 보일 줄이
+  // 상태 줄 왼쪽 — 「표 › 줄 · 월」(지금 egWhere — 표 이름은 그리드 모델 title, 새 서버 껍데기는 같은 GridSpec.title). 줄은 서랍 거름 표지와
+  // 같은 짧은 이름(첫 식별 분류 칸 — 「구분」 으로 끝나는 칸은 건너뜀, 리드 L21 D8 — 「DEMO-PKG-C · 202612」), 비면 분류 칸 전부. 보일 줄이
   // 없으면 빈 글.
+  const whereRow = rows > 0 ? src(Math.min(anchor.r, rows - 1)) : -1
   const where =
     rows > 0
-      ? `${store.shell.title || props.label} › ${rowLabel(src(Math.min(anchor.r, rows - 1)))}${anchor.c >= store.keyCount ? ` · ${store.colName(anchor.c - store.keyCount)}` : ''}`
+      ? `${store.shell.title || props.label} › ${shortRowName(store, whereRow) || rowLabel(whereRow)}${anchor.c >= store.keyCount ? ` · ${store.colName(anchor.c - store.keyCount)}` : ''}`
       : ''
   const counts = status?.counts ?? store.counts()
   const sendWord = status && status.state !== 'idle' ? say(status.state) : ''
