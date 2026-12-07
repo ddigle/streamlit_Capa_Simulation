@@ -58,13 +58,17 @@ export type TableViewsBlock = {
   stopped: boolean
 }
 
+/** 계획 세부수량 거르기 두 줄(api/home_view.plan_filters — 개편 views-12). 잠김이면 `help` 가 까닭. */
+export type FilterItem = { key: 'changed' | 'over'; label: string; value: boolean; disabled: boolean; help: string | null }
+export type PlanFiltersBlock = { changed: FilterItem; over: FilterItem & { unit: string; k: number } }
+
 export type ViewCard = {
   items: string[]
   label: string
   icon: string
   chips: ChipField | null
   line_class: LineClass | null
-  toggles: { items: ToggleItem[]; basis: { label: string; options: string[]; value: string } }
+  toggles: { items: ToggleItem[]; filters?: PlanFiltersBlock | undefined; basis: { label: string; options: string[]; value: string } }
 }
 
 export type BoardLayout = {

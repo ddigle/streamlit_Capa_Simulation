@@ -212,6 +212,8 @@ export function HomeBoard(props: {
   figures: BoardFigures
   toggles: Record<string, boolean>
   sheet: ReactNode
+  /** 거른 결과가 빈 계획 세부수량 — 표 자리(머리 아래 빈 줄)에 얹는 빈 결과 한 줄(개편 views-12 · UI-STA-03). */
+  planEmpty?: { items: string[]; top: number; height: number } | undefined
   /** 표 보기 덩이와 고른 값 — 없으면(옛 응답) 단추 줄을 세우지 않는다. */
   views?: { block: TableViewsBlock; lob: TableView; plan: TableView; onChange: (table: 'lob' | 'plan', view: TableView) => void } | undefined
 }) {
@@ -256,7 +258,20 @@ export function HomeBoard(props: {
               />
             ) : null}
           </SectionTitle>
-          <PlotlyFigure figure={figures.planLabels ?? null} label={`${sections.plan_detail} 라벨`} />
+          {props.planEmpty ? (
+            <div className="capa-home-plan-empty-wrap">
+              <PlotlyFigure figure={figures.planLabels ?? null} label={`${sections.plan_detail} 라벨`} />
+              <p
+                className="capa-home-plan-empty"
+                data-key="home_plan_detail_empty"
+                style={{ top: props.planEmpty.top, height: props.planEmpty.height, lineHeight: `${props.planEmpty.height}px` }}
+              >
+                {props.planEmpty.items[0]}
+              </p>
+            </div>
+          ) : (
+            <PlotlyFigure figure={figures.planLabels ?? null} label={`${sections.plan_detail} 라벨`} />
+          )}
           <SectionTitle text={sections.key_process} band name="key_process_title_row" />
           <PlotlyFigure figure={figures.keyLabels ?? null} label={`${sections.key_process} 라벨`} />
           <SectionTitle text={sections.bottleneck} band mark={sections.bottleneck_mark} name="bottleneck_title_row" />

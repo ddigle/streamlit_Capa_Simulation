@@ -1,13 +1,22 @@
-// Purpose: HOME 사이드바 몫 — 조회 조건 패널 안 칸 둘(공정 필터 · 주요공정 히트맵, 지금 page_condition_slot 0 · 1)과 「LOB 표시 조건」 카드(주요 Case 칩 · 라인 그룹 줄 · 토글 일곱 · 제품별 비중 단위).
+// Purpose: HOME 사이드바 몫 — 조회 조건 패널 안 칸 둘(공정 필터 · 주요공정 히트맵, 지금 page_condition_slot 0 · 1)과 「LOB 표시 조건」 카드(주요 Case 칩 · 라인 그룹 줄 · 토글 여섯 · 계획 세부수량 거르기 둘 · 제품별 비중 단위).
 // 글 · 잠금 · 칠함은 서버 덩이 그대로이고, 누르면 브라우저 값만
 // 바꾼다(토글 · 판정 대상 · 리비전) — 화면이 그 값으로 다시 받는다. 「HOME 설정」 상자와 팝업은 설정 갈래 몫이다.
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'
 import { homeStore, useHome } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
-import { applyDialogSelection, SCREEN, type Chip, type ChipField, type LineClass, type PageField, type ViewCard } from './types.ts'
+import {
+  applyDialogSelection,
+  SCREEN,
+  type Chip,
+  type ChipField,
+  type LineClass,
+  type PageField,
+  type PlanFiltersBlock,
+  type ViewCard,
+} from './types.ts'
 
 function ConditionField(props: { field: PageField; onOpen?: (() => void) | undefined; stale?: 'true' | undefined }) {
   const { field } = props
@@ -186,6 +195,61 @@ function Toggle(props: { label: string; checked: boolean; disabled: boolean; hel
   )
 }
 
+/** 계획 세부수량 거르기 두 줄(개편 views-12 — 12-04 M6 (가): 줄을 거르는 조건은 사이드바 한 곳 · UI-LAY-02). 켠 토글 · 숫자가
+ *  걸린 조건 표지다. 숫자 칸은 Enter · 칸을 떠날 때 걸린다(치는 동안 글자마다 다시 받지 않게). 값은 이 탭 값(결정 7). */
+function PlanFilterRows(props: { block: PlanFiltersBlock }) {
+  const filters = useHome((state) => state.filters)
+  const { changed, over } = props.block
+  // 치는 중인 글 — 걸린 문턱(base)이 바뀌면(리비전 불러오기로 풀림 등) 버리고 걸린 값을 보인다.
+  const [draft, setDraft] = useState<{ base: number; text: string } | null>(null)
+  const text = draft && draft.base === filters.k ? draft.text : String(filters.k)
+  const commit = () => {
+    const value = Number(text)
+    setDraft(null)
+    if (text.trim() === '' || !Number.isFinite(value) || value < 0) return
+    homeStore.getState().setFilter({ k: value })
+  }
+  return (
+    <>
+      <Toggle
+        name="home_plan_changed_only"
+        label={changed.label}
+        checked={filters.changed}
+        disabled={changed.disabled}
+        help={changed.help}
+        onChange={(value) => homeStore.getState().setFilter({ changed: value })}
+      />
+      <div className="capa-home-filter-over" data-key="home_plan_over_row">
+        <Toggle
+          name="home_plan_over"
+          label={over.label}
+          checked={filters.over}
+          disabled={over.disabled}
+          help={over.help}
+          onChange={(value) => homeStore.getState().setFilter({ over: value })}
+        />
+        <input
+          type="number"
+          className="capa-home-filter-k"
+          data-key="home_plan_over_k"
+          min={0}
+          step={1}
+          inputMode="decimal"
+          aria-label={`${over.label} 문턱(K)`}
+          value={text}
+          disabled={over.disabled}
+          onChange={(event) => setDraft({ base: filters.k, text: event.currentTarget.value })}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commit()
+          }}
+        />
+        <span className="capa-home-filter-unit">{over.unit}</span>
+      </div>
+    </>
+  )
+}
+
 export function HomeViewCard(props: { card: ViewCard; onCase: (index: number, chip: Chip) => void }) {
   const { card } = props
   const toggles = useHome((state) => state.toggles)
@@ -208,6 +272,7 @@ export function HomeViewCard(props: { card: ViewCard; onCase: (index: number, ch
             onChange={(value) => homeStore.getState().setToggle(item.key, value)}
           />
         ))}
+        {card.toggles.filters ? <PlanFilterRows block={card.toggles.filters} /> : null}
         <fieldset className="capa-segmented-field" data-key="home_product_share_basis">
           <legend className="capa-segmented-label">{card.toggles.basis.label}</legend>
           <div className="capa-segmented">

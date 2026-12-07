@@ -19,6 +19,9 @@
   「Capa LOB 현황」 · 「계획 세부수량」 제목 줄의 「값 · 차이 · % 차이」). 카드 GAP 토글은 걷었다 —
   React 화면은 `gap` 을 싣지 않고 표 보기를 싣는다. 표 보기가 없는 질의(지문 도구 · 옛 주소)는
   `gap=1` 을 두 표 「차이」 로 읽는다(지금 GAP 켬과 같은 그림).
+- 계획 세부수량 거르기 둘(개편 views-12 — `changed` 「바뀐 줄만」 · `over` 「차이 n K 넘는 것만」
+  `1` · `0`, `k` 문턱 n — 비우면 5). 걸리면 비교 계획을 읽어(표 보기가 「값」 이어도) 맞춘 뒤
+  거른다.
 - 공정 필터 판정 대상(`include` — JSON 목록)과 이 브라우저가 이미 본 공정(`seen` — JSON 목록).
   `include` 가 없으면 리비전 프리셋을 막 건 세션(`apply_pending_scenario_preset` — 본 공정 기억
   없음)과 같다. 서버가 고친 값(새 공정 포함 · 본 공정)은 `resolved` 로 돌려준다 — 브라우저가 덮는다.
@@ -119,6 +122,17 @@ TABLE_VIEWS: Final = (
 )
 TABLE_VIEW_PARAMS: Final = (("lob_view", "lob"), ("plan_view", "plan"))
 TABLE_VIEW_HEADING: Final = "차이 보기"
+# 계획 세부수량 거르기(개편 views-12 — 12-04 M6 (가) · one-side-rows (나)). 문턱 단위는 칸 글과
+# 같은 K.
+FILTER_CHANGED_LABEL: Final = "바뀐 줄만"
+FILTER_OVER_BEFORE: Final = "차이"
+FILTER_OVER_AFTER: Final = "K 넘는 것만"
+FILTER_K_DEFAULT: Final = 5.0
+FILTER_HEADING: Final = "거르기"
+FILTER_EMPTY_TEXT: Final = "조건에 맞는 줄이 없습니다."
+# 「바뀐 줄」 의 문턱 — 칸 증감 글이 서는 문턱(0.5K — `home_plan_detail_figures`)과 같아 증감이
+# 하나도 적히지 않은 줄이 「같은 줄」 이다.
+FILTER_CHANGED_EPSILON: Final = 0.5
 
 
 class HomeQueryError(calc_entry.SourceError):
@@ -139,14 +153,26 @@ class HomeQuery:
     mode: Literal["light", "dark"] = "light"
     lob_view: str = TABLE_VIEW_VALUE
     plan_view: str = TABLE_VIEW_VALUE
+    changed_only: bool = False
+    over_on: bool = False
+    over_k: float = FILTER_K_DEFAULT
 
     def toggle(self, key: str) -> bool:
         return bool(self.toggles[key])
 
     @property
+    def filters_on(self) -> bool:
+        """계획 세부수량 거르기가 하나라도 걸렸나."""
+        return self.changed_only or self.over_on
+
+    @property
     def wants_comparison(self) -> bool:
-        """비교 계획을 읽어야 하는 보기인가 — 표 보기 하나라도 「값」 이 아니면."""
-        return self.lob_view != TABLE_VIEW_VALUE or self.plan_view != TABLE_VIEW_VALUE
+        """비교 계획을 읽어야 하나 — 표 보기 하나라도 「값」 이 아니거나 거르기가 걸렸으면."""
+        return (
+            self.lob_view != TABLE_VIEW_VALUE
+            or self.plan_view != TABLE_VIEW_VALUE
+            or self.filters_on
+        )
 
 
 def _json_list(raw: str | None, name: str) -> list[Any] | None:
@@ -217,6 +243,22 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
         if raw not in known_views:
             raise HomeQueryError(422, "bad_query", f"{name} 칸은 value · diff · pct 이어야 합니다.")
         views[name] = raw
+    flags: dict[str, bool] = {}
+    for name in ("changed", "over"):
+        raw = query.get(name)
+        if raw in (None, "", "0", "false"):
+            flags[name] = False
+        elif raw in ("1", "true"):
+            flags[name] = True
+        else:
+            raise HomeQueryError(422, "bad_query", f"{name} 칸은 1 · 0 이어야 합니다.")
+    raw_k = query.get("k")
+    try:
+        over_k = FILTER_K_DEFAULT if raw_k in (None, "") else float(str(raw_k))
+    except ValueError as error:
+        raise HomeQueryError(422, "bad_query", "k 칸은 0 이상 수여야 합니다.") from error
+    if not over_k >= 0:
+        raise HomeQueryError(422, "bad_query", "k 칸은 0 이상 수여야 합니다.")
     return HomeQuery(
         toggles=toggles,
         basis=basis,
@@ -227,6 +269,9 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
         mode=mode,
         lob_view=views["lob_view"],
         plan_view=views["plan_view"],
+        changed_only=flags["changed"],
+        over_on=flags["over"],
+        over_k=over_k,
     )
 
 
@@ -919,11 +964,27 @@ class Frames:
         dimensions = done.plan_detail_dimensions
         plan_view = applied_view(done, "plan")
 
+        filtering = done.comparison_detail is not None and done.query.filters_on
+
         def build() -> Any:
             displayed_detail = done.production_detail
             aligned = None
             comparison_rows = None
             row_sides = None
+            if filtering and plan_view == TABLE_VIEW_VALUE:
+                # 「값」 보기에서도 거르기는 비교와 맞대 고른다 — 보이는 줄은 현재 줄 그대로
+                # (비교에만 있는 줄은 「값」 보기에 서지 않는다).
+                matched, against = align_detail_with_comparison(
+                    done.production_detail,
+                    done.comparison_detail,
+                    dimensions,
+                    self.source.reference_tables["RQ_DISPLAY_ORDER"],
+                )
+                kept = matched.loc[
+                    plan_filter_mask(matched, against, done.gap_month_labels, done.query),
+                    dimensions,
+                ]
+                displayed_detail = _rows_with_keys(done.production_detail, kept, dimensions)
             if done.comparison_detail is not None and plan_view != TABLE_VIEW_VALUE:
                 displayed_detail, aligned = align_detail_with_comparison(
                     done.production_detail,
@@ -931,6 +992,12 @@ class Frames:
                     dimensions,
                     self.source.reference_tables["RQ_DISPLAY_ORDER"],
                 )
+                if filtering:
+                    keep = plan_filter_mask(
+                        displayed_detail, aligned, done.gap_month_labels, done.query
+                    )
+                    displayed_detail = displayed_detail.loc[keep].reset_index(drop=True)
+                    aligned = aligned.loc[keep].reset_index(drop=True)
                 comparison_rows = plan_comparison_rows(
                     done.production_detail,
                     done.comparison_detail,
@@ -963,6 +1030,53 @@ class Frames:
             ),
         )
         return held
+
+
+def plan_filter_mask(
+    current: pd.DataFrame, comparison: pd.DataFrame, months: Collection[str], q: HomeQuery
+) -> list[bool]:
+    """맞춘 두 세부수량 표(같은 줄 차례)의 줄마다 거르기를 지나는가(개편 views-12).
+
+    견주는 달(DB 계산 구간)마다 차이 = 현재 − 비교, 한쪽에만 있는 줄은 없는 쪽을 0 으로 센다
+    (one-side-rows (나)). 「바뀐 줄만」 = 차이가 0.5K(증감 글이 서는 문턱) 이상인 달이 있는 줄,
+    「차이 n K 넘는 것만」 = |차이| 가 n K 를 넘는 달이 있는 줄. 둘 다 걸리면 둘 다 지나야 한다."""
+    import pandas as pd
+
+    columns = [month for month in months if month in current.columns]
+    if not columns:
+        return [not q.filters_on] * len(current)
+
+    def numbers(frame: pd.DataFrame) -> pd.DataFrame:
+        held = pd.DataFrame(index=frame.index)
+        for column in columns:
+            held[column] = (
+                pd.to_numeric(frame[column], errors="coerce")
+                if column in frame.columns
+                else pd.Series(0.0, index=frame.index)
+            )
+        return held.fillna(0.0)
+
+    difference = (numbers(current) - numbers(comparison).set_axis(current.index)).abs()
+    keep = pd.Series(True, index=current.index)
+    if q.changed_only:
+        keep &= difference.ge(FILTER_CHANGED_EPSILON).any(axis=1)
+    if q.over_on:
+        keep &= difference.gt(q.over_k).any(axis=1)
+    return [bool(flag) for flag in keep]
+
+
+def _rows_with_keys(
+    frame: pd.DataFrame, keys: pd.DataFrame, dimensions: Sequence[str]
+) -> pd.DataFrame:
+    """`frame` 에서 분류 칸이 `keys` 의 한 줄과 같은 줄만(차례 그대로 — 빈 분류 값끼리도 같다)."""
+
+    def tuples(source: pd.DataFrame) -> list[tuple[object, ...]]:
+        part = source[list(dimensions)].astype(object)
+        part = part.where(part.notna(), "\0")
+        return [tuple(row) for row in part.itertuples(index=False)]
+
+    wanted = set(tuples(keys))
+    return frame.loc[[row in wanted for row in tuples(frame)]].reset_index(drop=True)
 
 
 def one_side_rows(
@@ -1252,7 +1366,9 @@ def line_class(
     }
 
 
-def toggles(q: HomeQuery, *, comparison_ready: bool) -> dict[str, Any]:
+def toggles(
+    q: HomeQuery, *, comparison_ready: bool, filters_stopped: bool = False
+) -> dict[str, Any]:
     """「LOB 표시 조건」 토글 여섯 · 제품별 비중 단위(카드 차례).
 
     GAP 토글은 카드에서 걷었다 — 「Capa LOB 현황」 · 「계획 세부수량」 제목 줄의 표 보기
@@ -1275,10 +1391,52 @@ def toggles(q: HomeQuery, *, comparison_ready: bool) -> dict[str, Any]:
     ]
     return {
         "items": items,
+        "filters": plan_filters(q, comparison_ready=comparison_ready, stopped=filters_stopped),
         "basis": {
             "label": SHARE_BASIS_LABEL,
             "options": list(PRODUCT_SHARE_BASES),
             "value": q.basis,
+        },
+    }
+
+
+def filters_text(q: HomeQuery) -> str:
+    """걸린 거르기 글(요약 엑셀 머리 줄) — 예 「바뀐 줄만 · 차이 5K 넘는 것만」."""
+    parts: list[str] = []
+    if q.changed_only:
+        parts.append(FILTER_CHANGED_LABEL)
+    if q.over_on:
+        parts.append(f"{FILTER_OVER_BEFORE} {q.over_k:g}{FILTER_OVER_AFTER}")
+    return " · ".join(parts)
+
+
+def plan_filters(q: HomeQuery, *, comparison_ready: bool, stopped: bool = False) -> dict[str, Any]:
+    """「LOB 표시 조건」 카드의 계획 세부수량 거르기 두 줄(개편 views-12 — M6 (가) 사이드바 한 곳).
+
+    비교 시나리오가 없으면 잠그고 GAP 잠김 풍선과 같은 까닭, 계산이 멈춘 회차(비교 때문이 아닌)는
+    「라인 그룹」 과 같은 멈춤 까닭으로 잠근다. 켠 토글 · 숫자가 걸린 조건 표지다."""
+    from capa_simulation.components.home_preference import GAP_LOCKED_HELP
+
+    help_text = (
+        GAP_LOCKED_HELP if not comparison_ready else (LINE_CLASS_STOPPED_HELP if stopped else None)
+    )
+    locked = help_text is not None
+    return {
+        "changed": {
+            "key": "changed",
+            "label": FILTER_CHANGED_LABEL,
+            "value": q.changed_only,
+            "disabled": locked,
+            "help": help_text,
+        },
+        "over": {
+            "key": "over",
+            "label": FILTER_OVER_BEFORE,
+            "unit": FILTER_OVER_AFTER,
+            "value": q.over_on,
+            "k": q.over_k,
+            "disabled": locked,
+            "help": help_text,
         },
     }
 
@@ -1312,6 +1470,7 @@ def view_card(
     group_rows: Sequence[tuple[str, str]],
     options: Sequence[str] | None,
     applied: Collection[str],
+    filters_stopped: bool = False,
 ) -> dict[str, Any]:
     """「LOB 표시 조건」 카드 덩이.
 
@@ -1334,7 +1493,7 @@ def view_card(
         "icon": VIEW_CARD_ICON,
         "chips": chip_field,
         "line_class": row,
-        "toggles": toggles(q, comparison_ready=comparison_ready),
+        "toggles": toggles(q, comparison_ready=comparison_ready, filters_stopped=filters_stopped),
     }
 
 
@@ -1597,6 +1756,8 @@ def stopped_blocks(
             group_rows=group_rows,
             options=None,
             applied=(),
+            # 비교 때문에 멈춘 회차는 거르기를 끌 수 있어야 한다(거르기도 비교 계획을 읽게 한다).
+            filters_stopped=not (done is not None and done.values.get("comparing")),
         ),
         f"{VIEW}/error": {
             "code": "HM-01",
@@ -1693,7 +1854,28 @@ def blocks(
             "caption": f"조회 기간 합계 · 차이 큰 순 최대 {DEFAULT_TOP_N}개",
         }
     if with_figures:
-        out.update(build_figures(source, done, Frames(source, done)))
+        frames = Frames(source, done)
+        out.update(build_figures(source, done, frames))
+        if (
+            done.query.filters_on
+            and done.applied_comparison_revision_id
+            and frames.plan_detail().detail.empty
+        ):
+            from capa_simulation.components.home_dimensions import (
+                lower_delta_row_height,
+                table_row_height,
+            )
+            from capa_simulation.components.home_plan_detail_figures import (
+                DETAIL_HEADER_FONT_SIZE_PX,
+                DETAIL_VALUE_FONT_SIZE_PX,
+            )
+
+            # 거른 결과가 비면 표 자리(머리 아래 빈 줄)에 빈 결과 한 줄(UI-STA-03).
+            out[f"{VIEW}/plan_detail.empty"] = {
+                "items": [FILTER_EMPTY_TEXT],
+                "top": table_row_height(DETAIL_HEADER_FONT_SIZE_PX),
+                "height": lower_delta_row_height(DETAIL_VALUE_FONT_SIZE_PX),
+            }
     return out
 
 
@@ -1873,6 +2055,11 @@ def summary_workbook(source: calc_entry.CalcSource, done: HomeComputed) -> tuple
         ("주요공정 프리셋", done.key_process_preset or "없음"),
         ("표시 조건", " · ".join(shown) if shown else "없음"),
         (TABLE_VIEW_HEADING, views_line),
+        *(
+            ((FILTER_HEADING, filters_text(done.query)),)
+            if done.query.filters_on and done.applied_comparison_revision_id
+            else ()
+        ),
         ("제품별 비중 단위", done.query.basis),
         (
             "판정 기준",

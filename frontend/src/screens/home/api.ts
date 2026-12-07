@@ -5,7 +5,15 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, getJson } from '../../api/client.ts'
 import type { Source, ViewData } from '../../api/queries.ts'
 import { RECHECK_MS } from '../../api/queries.ts'
-import { TABLE_VIEW_DEFAULTS, type HomeResolved, type HomeState, type HomeToggleKey, type TableViews } from '../../state/home.ts'
+import {
+  PLAN_FILTER_DEFAULTS,
+  TABLE_VIEW_DEFAULTS,
+  type HomeResolved,
+  type HomeState,
+  type HomeToggleKey,
+  type PlanFilters,
+  type TableViews,
+} from '../../state/home.ts'
 import { sourceText } from '../../state/draftSource.ts'
 
 /** 질의 이름 → 토글 키(api/home_view.py TOGGLE_PARAMS 와 같은 짝 — GAP 은 표 보기 질의로 옮겨 싣지 않는다). */
@@ -21,6 +29,8 @@ export const TOGGLE_PARAMS: Readonly<Record<HomeToggleKey, string>> = {
 export type HomeView = Pick<HomeState, 'toggles' | 'basis' | 'preset' | 'include' | 'seen' | 'comparison'> & {
   /** 표 보기 둘 — 비우면 둘 다 「값」(팝업 재료 질의처럼 보기가 상관없는 부름). */
   views?: TableViews | undefined
+  /** 계획 세부수량 거르기 — 비우면 끔. */
+  filters?: PlanFilters | undefined
   theme: 'light' | 'dark'
 }
 
@@ -40,6 +50,11 @@ export function homeSearch(source: Source, view: HomeView): string {
   const views = view.views ?? TABLE_VIEW_DEFAULTS
   params.set('lob_view', views.lob)
   params.set('plan_view', views.plan)
+  // 거르기 둘(api/home_view.py changed · over · k) — 문턱은 「차이 n K」 를 켰을 때만 싣는다.
+  const filters = view.filters ?? PLAN_FILTER_DEFAULTS
+  params.set('changed', filters.changed ? '1' : '0')
+  params.set('over', filters.over ? '1' : '0')
+  if (filters.over) params.set('k', String(filters.k))
   if (view.basis) params.set('basis', view.basis)
   if (view.preset) params.set('preset', view.preset)
   if (view.include) params.set('include', JSON.stringify(view.include))
@@ -50,12 +65,18 @@ export function homeSearch(source: Source, view: HomeView): string {
   return text ? `?${text}` : ''
 }
 
+/** 질의 키의 거르기 몫 — 문턱은 「차이 n K」 를 켰을 때만 든다(끈 채 숫자만 고쳐 다시 받지 않게). */
+function filterKey(filters: PlanFilters): unknown {
+  return { changed: filters.changed, over: filters.over, k: filters.over ? filters.k : null }
+}
+
 function viewKey(source: Source, view: HomeView): unknown[] {
   return [
     source.revision,
     source.period,
     view.toggles,
     view.views ?? TABLE_VIEW_DEFAULTS,
+    filterKey(view.filters ?? PLAN_FILTER_DEFAULTS),
     view.basis,
     view.preset,
     view.include,

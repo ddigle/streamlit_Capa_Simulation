@@ -149,6 +149,48 @@
   display: flex;
   margin: 0 0 8px;
 }
+/* 계획 세부수량 거르기(개편 views-12) — 「차이 [n] K 넘는 것만」 한 줄: 토글 · 숫자 칸 · 단위 글. */
+.capa-home-filter-over {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.capa-home-filter-over > .capa-toggle {
+  flex: none;
+}
+.capa-home-filter-k {
+  flex: none;
+  width: 3.5rem;
+  height: 1.75rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--st-sidebar-border-color, var(--capa-line));
+  border-radius: var(--st-button-radius, 4px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--st-font-sizes-sm);
+}
+.capa-home-filter-unit {
+  flex: none;
+  font-size: var(--st-font-sizes-sm);
+  white-space: nowrap;
+}
+/* 거른 결과가 빈 계획 세부수량 — 라벨 그림 머리 아래 빈 줄 자리에 얹는 한 줄. */
+.capa-home-plan-empty-wrap {
+  position: relative;
+}
+.capa-home-plan-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0 8px;
+  color: var(--capa-text-muted);
+  font-size: var(--st-font-sizes-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
 /* 「요약 엑셀 만들기」 — 지금 표 도구 줄 단추 높이 28px(위아래 안 여백 0 — table_toolbar 의 메뉴 높이와 같은 줄). */
 .capa-home-sheet {
   flex: none;

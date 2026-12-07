@@ -278,3 +278,166 @@ def test_a_comparison_stop_offers_the_view_buttons_above_the_mark(scene: Scene) 
     ]
     assert "home/error" not in again
     assert again["home/table_views"]["stopped"] is False
+
+
+# --------------------------------------------------------------------------- views-12 거르기
+def _eight_rows() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """합성 DEMO 8줄 — E · H 는 두 시나리오가 같고, F 는 현재에만(3K), G 는 비교에만(4K), 나머지는
+    조금 · 많이 다르다."""
+    names = [f"DEMO-PKG-{letter}" for letter in "ABCDEFGH"]
+    current = pd.DataFrame(
+        {"제품정보": names, "26.01": [120.0, 50.0, 30.0, 10.0, 7.0, 3.0, None, 9.0]}
+    )
+    comparison = pd.DataFrame(
+        {"제품정보": names, "26.01": [100.0, 44.0, 26.0, 9.0, 7.0, None, 4.0, 9.0]}
+    )
+    return current, comparison
+
+
+def _query(**params: str) -> home_view.HomeQuery:
+    return home_view.parse_query(params)
+
+
+def test_the_filters_drop_equal_rows_then_small_differences_counting_the_missing_side_as_zero() -> (
+    None
+):
+    current, comparison = _eight_rows()
+    months = {"26.01"}
+    changed = home_view.plan_filter_mask(current, comparison, months, _query(changed="1"))
+    assert sum(changed) == 6
+    assert [name for name, keep in zip(current["제품정보"], changed, strict=True) if not keep] == [
+        "DEMO-PKG-E",
+        "DEMO-PKG-H",
+    ]
+    both = home_view.plan_filter_mask(
+        current, comparison, months, _query(changed="1", over="1", k="3")
+    )
+    # |차이| > 3K — A(20) · B(6) · C(4) · G(4, 비교에만 — 없는 쪽 0) · F 는 3 이라 빠짐 · D 는 1.
+    assert [name for name, keep in zip(current["제품정보"], both, strict=True) if keep] == [
+        "DEMO-PKG-A",
+        "DEMO-PKG-B",
+        "DEMO-PKG-C",
+        "DEMO-PKG-G",
+    ]
+    five = home_view.plan_filter_mask(current, comparison, months, _query(over="1", k="5"))
+    assert sum(five) == 2
+    assert home_view.plan_filter_mask(current, comparison, months, _query()) == [True] * 8
+
+
+def test_filter_query_values_are_read_and_bad_ones_refused() -> None:
+    import pytest
+
+    q = _query(changed="1", over="1", k="2.5")
+    assert (q.changed_only, q.over_on, q.over_k, q.filters_on, q.wants_comparison) == (
+        True,
+        True,
+        2.5,
+        True,
+        True,
+    )
+    assert _query().over_k == home_view.FILTER_K_DEFAULT
+    for bad in ({"changed": "yes"}, {"k": "-1"}, {"k": "many"}):
+        with pytest.raises(home_view.HomeQueryError):
+            home_view.parse_query(bad)
+    assert home_view.filters_text(q) == "바뀐 줄만 · 차이 2.5K 넘는 것만"
+
+
+def _plan_height(blocks: dict[str, Any]) -> float:
+    return float(blocks["home/plan_detail.months"]["layout"]["height"])
+
+
+def test_changed_only_keeps_just_the_rows_that_moved(scene: Scene) -> None:
+    """내장 시드는 조회기간에 계획 줄이 하나 — 같은 계획과 견주면 「바뀐 줄만」 이 그 줄을 숨기고,
+    계획 절반과 견주면 남긴다."""
+    _bootstrapped(scene)
+    same = _comparison_revision(scene, factor=1.0)
+    hidden = _view(scene.app, cmp=same, plan_view="diff", changed="1")["blocks"]
+    assert hidden["home/plan_detail.empty"]["items"] == [home_view.FILTER_EMPTY_TEXT]
+    assert _plan_gaps(hidden) == []
+    # 「값」 보기에서도 거른다(비교와 맞대 고름).
+    assert "home/plan_detail.empty" in _view(scene.app, cmp=same, changed="1")["blocks"]
+    halved = _comparison_revision(scene, factor=0.5)
+    full = _view(scene.app, cmp=halved, plan_view="diff")["blocks"]
+    kept = _view(scene.app, cmp=halved, plan_view="diff", changed="1")["blocks"]
+    assert "home/plan_detail.empty" not in kept
+    assert kept["home/plan_detail.months"] == full["home/plan_detail.months"]
+    plain = _view(scene.app, cmp=halved, changed="1")["blocks"]
+    assert _plan_height(plain) == _plan_height(kept)
+    assert _plan_gaps(plain) == []
+
+
+def test_filters_off_leave_the_plan_detail_as_it_was(scene: Scene) -> None:
+    _bootstrapped(scene)
+    pair = _comparison_revision(scene, factor=0.5)
+    plain = _view(scene.app, cmp=pair, plan_view="diff")["blocks"]
+    off = _view(scene.app, cmp=pair, plan_view="diff", changed="0", over="0", k="9")["blocks"]
+    for name in ("plan_detail.labels", "plan_detail.months", "card.view"):
+        if name == "card.view":
+            continue
+        assert off[f"home/{name}"] == plain[f"home/{name}"], name
+
+
+def test_an_empty_filter_result_leaves_one_empty_line_in_place_of_the_table(scene: Scene) -> None:
+    _bootstrapped(scene)
+    pair = _comparison_revision(scene, factor=0.5)
+    blocks = _view(scene.app, cmp=pair, plan_view="diff", over="1", k="999999")["blocks"]
+    empty = blocks["home/plan_detail.empty"]
+    assert empty["items"] == [home_view.FILTER_EMPTY_TEXT]
+    assert empty["top"] > 0 and empty["height"] > 0
+    assert _plan_height(blocks) == empty["top"] + empty["height"]
+    card = blocks["home/card.view"]["toggles"]["filters"]
+    assert card["over"]["value"] is True and card["over"]["k"] == 999999
+
+
+def test_the_filters_lock_without_a_comparison_and_in_a_stop(
+    scene: Scene, monkeypatch: Any
+) -> None:
+    from capa_simulation.components.home_preference import GAP_LOCKED_HELP
+    from capa_simulation.services import simulation_cache
+
+    _bootstrapped(scene)
+    filters = _view(scene.app, cmp=[])["blocks"]["home/card.view"]["toggles"]["filters"]
+    assert filters["changed"]["disabled"] and filters["over"]["disabled"]
+    assert filters["changed"]["help"] == GAP_LOCKED_HELP
+    assert [filters["changed"]["label"], filters["over"]["label"], filters["over"]["unit"]] == [
+        "바뀐 줄만",
+        "차이",
+        "K 넘는 것만",
+    ]
+    pair = _comparison_revision(scene, factor=0.5)
+    open_filters = _view(scene.app, cmp=pair)["blocks"]["home/card.view"]["toggles"]["filters"]
+    assert not open_filters["changed"]["disabled"] and open_filters["changed"]["help"] is None
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 계산 오류")
+
+    monkeypatch.setattr(simulation_cache, "get_home_simulation", broken)
+    stopped = _view(scene.app, cmp=pair)["blocks"]
+    assert stopped["home/error"]["code"] == "HM-01"
+    locked = stopped["home/card.view"]["toggles"]["filters"]
+    assert (
+        locked["changed"]["disabled"]
+        and locked["changed"]["help"] == home_view.LINE_CLASS_STOPPED_HELP
+    )
+
+
+def test_the_summary_writes_the_filters_and_the_filtered_rows(scene: Scene) -> None:
+    _bootstrapped(scene)
+    same = _comparison_revision(scene, factor=1.0)
+    sheets = _summary(scene, cmp=same, plan_view="diff", changed="1")
+    lob = sheets["LOB 요약"]
+    heading = {
+        lob.cells[(row, 0)].value: lob.cells.get((row, 1)) and lob.cells[(row, 1)].value
+        for row in range(1, 14)
+        if (row, 0) in lob.cells
+    }
+    assert heading["거르기"] == "바뀐 줄만"
+    plan = sheets["계획 세부수량"]
+    full = _summary(scene, cmp=same, plan_view="diff")["계획 세부수량"]
+    assert len([row for row in range(200) if full.row(row)]) > len(
+        [row for row in range(200) if plan.row(row)]
+    )
+    unfiltered = _summary(scene, cmp=same, plan_view="diff")["LOB 요약"]
+    assert "거르기" not in {
+        unfiltered.cells[(row, 0)].value for row in range(1, 14) if (row, 0) in unfiltered.cells
+    }

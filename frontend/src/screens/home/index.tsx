@@ -120,6 +120,7 @@ export default function Home() {
   const theme = useApp((state) => state.theme)
   const toggles = useHome((state) => state.toggles)
   const views = useHome((state) => state.views)
+  const filters = useHome((state) => state.filters)
   const basis = useHome((state) => state.basis)
   const preset = useHome((state) => state.preset)
   const include = useHome((state) => state.include)
@@ -127,7 +128,7 @@ export default function Home() {
   const comparison = useHome((state) => state.comparison)
   const openDialog = useHome((state) => state.openDialog)
   const source: Source = { revision, period }
-  const view: HomeView = { toggles, views, basis, preset, include, seen, comparison, theme }
+  const view: HomeView = { toggles, views, filters, basis, preset, include, seen, comparison, theme }
   const query = useHomeView(source, view, resolved)
   const data = query.data
   // 받는 동안 계산 단계를 머리 띠 단계 막대로(지금 HOME 진행 막대 — 개편 progress-stop).
@@ -147,6 +148,7 @@ export default function Home() {
     const nextView: HomeView = {
       toggles: held.toggles,
       views: held.views,
+      filters: held.filters,
       basis: held.basis,
       preset: settled.preset ?? held.preset,
       include: settled.include ?? held.include,
@@ -182,6 +184,7 @@ export default function Home() {
   const dumbbellLabel = block<{ items: string[]; caption: string }>(data, 'dumbbell.label')
   const figure = (name: string) => block<FigurePayload>(data, name)
   const tableViews = block<TableViewsBlock>(data, 'table_views')
+  const planEmpty = block<{ items: string[]; top: number; height: number }>(data, 'plan_detail.empty')
   // 고른 보기는 이 탭의 값이 먼저다 — 잠긴 판(비교 시나리오 없음)은 서버가 「값」 으로 푼 값.
   const shownViews = tableViews?.locked ? { lob: tableViews.lob, plan: tableViews.plan } : views
 
@@ -270,6 +273,7 @@ export default function Home() {
           monthLabels={axis.month_labels}
           leadingPast={axis.leading_past}
           toggles={toggles}
+          planEmpty={planEmpty}
           views={
             tableViews
               ? {
