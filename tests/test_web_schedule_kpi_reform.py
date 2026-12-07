@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -88,9 +89,25 @@ def test_no_downtime_month_carries_nothing() -> None:
 # --------------------------------------------------------------------------- 창구(합성 표본)
 @pytest.fixture(scope="module")
 def sample_host(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    """합성 표본 사본 — 지문 도구 · 창구 견주기(`test_web_constraint_simulation`)와 같은 「오늘」
+    2026-11-02 로 얼려 연다. 창구의 요약 받아 적기(`constraint_simulation_view.kpi_items`)는 지금
+    컴포넌트 모듈의 카드 함수를 처음 부를 때 갈아 끼우므로, 끝에 그 둘을 되돌리고 캐시를 비운다 —
+    같은 프로세스에서 뒤에 도는 지금 앱 견주기(AppTest 상태색 받아 적기)가 갈아 끼운 함수를 만나지
+    않게."""
+    import fp_today
+    import streamlit as st
+
     from capa_simulation import settings
     from capa_simulation.api import calc_entry
     from capa_simulation.api.host import create_host
+    from capa_simulation.components import constraint_simulation_view as constraint_view
+    from capa_simulation.components import modification_schedule_view as schedule_view
+
+    kept = [
+        (module, name, getattr(module, name))
+        for module in (schedule_view, constraint_view)
+        for name in ("render_status_metric", "metric_row")
+    ]
 
     sim, eq = os.environ.get("FP_SIM_DB"), os.environ.get("FP_EQ_DB")
     if not sim or not eq:
@@ -99,11 +116,18 @@ def sample_host(tmp_path_factory: pytest.TempPathFactory) -> Any:
     shutil.copy(sim, folder / "capa_simulation.duckdb")
     shutil.copy(eq, folder / "equipment_availability.duckdb")
     before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    restore = fp_today.freeze(date(2026, 11, 2))
+    st.cache_data.clear()
     calc_entry.forget_rechecks()
-    app = create_host(tmp_path_factory.mktemp("www"), data_dir=Path(folder))
-    yield app
-    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
-    calc_entry.forget_rechecks()
+    try:
+        yield create_host(tmp_path_factory.mktemp("www"), data_dir=Path(folder))
+    finally:
+        for module, name, value in kept:
+            setattr(module, name, value)
+        restore()
+        st.cache_data.clear()
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+        calc_entry.forget_rechecks()
 
 
 def _schedule_kpis(app: Any, query: str = "") -> list[dict[str, Any]]:
