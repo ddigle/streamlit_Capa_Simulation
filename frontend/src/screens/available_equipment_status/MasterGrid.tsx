@@ -522,9 +522,10 @@ export function MasterGrid(props: {
       return
     }
     if (freshOp) {
-      // 새 호기 줄 + 맞댄 줄 펴기를 한 요청에(새 줄 먼저 — 되돌리기 단계는 op 마다).
+      // 맞댄 줄 펴기 + 새 호기 줄을 한 요청에(새 줄을 뒤에 — 한 답의 결과 글은 끝 op 의 것이라 「새 호기 n대를 붙여 넣었습니다」 가 선다,
+      // 되돌리기 단계는 op 마다).
       const pasteOp = plan.count ? [{ op: 'paste', ids: plan.ids, cols: plan.cols, rows: plan.rows, cut: plan.cut, skipped: plan.skipped }] : []
-      sendPasteOps([freshOp, ...pasteOp], matrix.length)
+      sendPasteOps([...pasteOp, freshOp], matrix.length)
       return
     }
     // 넣을 칸이 하나도 없으면 보내지 않고 처음 만난 잠금의 까닭(지금 lockNote), 까닭이 없으면 설비명 한 줄.

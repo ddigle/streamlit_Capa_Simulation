@@ -69,9 +69,10 @@ describe('설비명 칸 붙여넣기 — 없는 이름은 새 줄(views-18)', ()
     expect(pasteOnName('DEMO-AVI-007', 'DEMO-AVI-007\tAVI\tSub\nDEMO-AVI-099\t\tMain\n')).toBe(true)
     expect(onOps).toHaveBeenCalledTimes(1)
     const ops = onOps.mock.calls[0]?.[0] ?? []
-    expect(ops.map((op) => op['op'])).toEqual(['paste_new', 'paste'])
-    expect(ops[0]).toEqual({ op: 'paste_new', drafts: [['DEMO-AVI-099', '', 'Main', '']] })
-    expect(ops[1]).toMatchObject({ op: 'paste', ids: ['s:DEMO-AVI-007'], cols: ['공정소분류', 'Area Code'], rows: [['AVI', 'Sub']] })
+    // 새 줄 op 는 뒤에 — 한 답의 결과 글(끝 op)이 「새 호기 n대를 붙여 넣었습니다」.
+    expect(ops.map((op) => op['op'])).toEqual(['paste', 'paste_new'])
+    expect(ops[1]).toEqual({ op: 'paste_new', drafts: [['DEMO-AVI-099', '', 'Main', '']] })
+    expect(ops[0]).toMatchObject({ op: 'paste', ids: ['s:DEMO-AVI-007'], cols: ['공정소분류', 'Area Code'], rows: [['AVI', 'Sub']] })
     // 거절 한 줄은 서지 않는다.
     expect(note()).not.toContain('찾지 못해')
   })
