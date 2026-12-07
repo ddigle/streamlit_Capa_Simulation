@@ -254,13 +254,21 @@ interface RowProps {
   last?: boolean
   /** 색인 칸 폭(0 이면 없음) — 로컬 편집 표 칸 판 「(index)」 를 켠 동안 줄 표지 칸 뒤에 원본 줄 번호(0 부터)를 흐린 글로 보인다. */
   indexW?: number
+  /** 고친 줄 표지 — 바뀐 칸이 있는 줄의 보이는 첫 칸 왼쪽에 막대(범용 편집 그리드만 — 로컬 · editorLook 표는 끔, grid-07). */
+  rowMark?: boolean
 }
 
 const GridRow = memo(function GridRow(props: RowProps) {
-  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, paint, edge, gridId, found, nowCell, markerW, marked, hidden, last, indexW = 0 } = props
+  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, paint, edge, gridId, found, nowCell, markerW, marked, hidden, last, indexW = 0, rowMark = false } = props
   const subscribe = useCallback((listener: () => void) => store.subscribeRow(src, listener), [store, src])
   useSyncExternalStore(subscribe, () => store.rowVersion(src))
   const cells = []
+  // 고친 줄 표지가 설 칸 — 보이는 첫 칸(감춘 칸 뒤 첫 칸). 줄에 바뀐 칸이 없으면 -1.
+  let markAt = -1
+  if (rowMark && store.rowDirty(src)) {
+    markAt = 0
+    while (markAt < store.colCount && hidden?.has(markAt)) markAt += 1
+  }
   if (markerW) {
     cells.push(
       <div key="m" className="cg-marker" style={{ width: markerW }} aria-hidden="true">
@@ -305,6 +313,7 @@ const GridRow = memo(function GridRow(props: RowProps) {
       if (c === selC1) className += ' sel-r'
     }
     if (c === activeC) className += ' is-active'
+    if (c === markAt) className += ' has-row-mark'
     if (found.length) {
       const cellNo = r * store.colCount + c
       if (searchIndex(found, cellNo) >= 0) className += cellNo === nowCell ? ' is-match is-match-now' : ' is-match'
@@ -1692,6 +1701,7 @@ export function EditGrid(props: EditGridProps) {
         src={src(r)}
         rowH={rowH}
         headH={HEAD_H}
+        rowMark={!glideLook}
         widths={widths}
         lefts={lefts}
         frozen={frozen}

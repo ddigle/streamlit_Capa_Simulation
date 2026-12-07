@@ -128,6 +128,12 @@ export class GridStore {
     return this.dirtyAt(this.cellIndex(r, vc))
   }
 
+  /** 이 줄에 바뀐 칸(초안 · 못 읽은 칸 · 미리보기)이 하나라도 있나 — 고친 줄 표지(grid-07). 줄 판(rowVersion) 구독은 칸과 같다. */
+  rowDirty(r: number): boolean {
+    for (let vc = 0; vc < this.valueCount; vc += 1) if (this.isDirty(r, vc)) return true
+    return false
+  }
+
   badOf(r: number, vc: number): BadCell | null {
     const cell = this.cellIndex(r, vc)
     const local = this.overlay.get(cell)
