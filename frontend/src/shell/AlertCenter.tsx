@@ -297,12 +297,16 @@ function Row(props: {
   const page = row.page && row.tab ? `${row.page} › ${row.tab}` : row.page
   const tables = row.tables.filter((table) => table && Array.isArray(table.rows))
   return (
+    // 줄은 F8 이 초점을 두는 자리(tabIndex -1 — Tab 차례에는 들지 않음). 줄 자체에 초점이 있을 때 Enter 면 「그 화면으로」(판이 문서에서
+    // 잡음 — 개편 shell-15).
     <li
       className="capa-alarm-row"
       data-level={row.level}
       data-code={row.code}
+      data-row={row.id}
       data-unread={props.unread || undefined}
       data-logopen={(hasLog && props.logOpen) || undefined}
+      tabIndex={-1}
     >
       <div className="capa-alarm-line">
         <span className="capa-level" data-level={row.level}>
@@ -634,8 +638,9 @@ export const ALARM_BUTTON = '[data-key="alert_center_alarm"]'
  *  (`markRead` — 거르기만 바꾼 때는 바꾸지 않는다), 머리 안 읽음 수는 판을 그린 때의 수다(지금 paintList 뒤 markRead). */
 export function AlarmPanel(props: {
   open: boolean
-  /** 닫기 — `refocus` 면 Alarm 단추로 초점을 돌린다(「×」 · Esc · Tab), 판 밖 누름은 거짓. */
-  onClose: (refocus: boolean) => void
+  /** 닫기 — `refocus` 면 초점을 돌린다(「×」 · Esc · Tab), 판 밖 누름은 거짓. `escape` 는 Esc 로 닫은 때만 참 — F8 로 연 판은 Esc 면 F8
+   *  앞 자리로 돌아간다(바깥 틀 shell/alarmKey). */
+  onClose: (refocus: boolean, escape?: boolean) => void
   onGo: (href: string, row?: AlarmRow) => void
   levels: Record<string, string>
   texts: Record<string, string>
@@ -643,6 +648,9 @@ export function AlarmPanel(props: {
   here?: string
   /** 찾을 줄(「정본 아님」 표지 — 지금 openAlarmAt): 차례가 바뀌면 거르기를 풀고 그 코드의 가장 새 줄로 굴려 1.6초 빛낸다. */
   focus?: { code: string; serial: number } | null
+  /** 가장 새 줄 초점 차례(F8 — 개편 shell-15): 오르면 판 초점 뒤 지금 보이는 줄 가운데 맨 위(가장 새 줄)에 초점을 둔다. 줄이 없으면
+   *  판 자체 그대로. */
+  rowFocus?: number
 }) {
   const rows = useAlerts((state) => state.rows)
   const rev = useAlerts((state) => state.rev)
@@ -703,14 +711,18 @@ export function AlarmPanel(props: {
     window.setTimeout(() => item.classList.remove('is-flash'), FLASH_MS)
   }, [focusing])
   const closeRef = useRef(props.onClose)
+  const goRef = useRef(props.onGo)
+  const hereRef = useRef(props.here ?? '')
   useEffect(() => {
     closeRef.current = props.onClose
+    goRef.current = props.onGo
+    hereRef.current = props.here ?? ''
   })
   const { open } = props
   // 판 밖 누름(Alarm 단추 빼고) · Esc · 판 끝을 넘는 Tab 으로 닫는다 — 문서에 잡는다(모달이 아니다). 열면 판에 초점.
   useEffect(() => {
     if (!open) return
-    const onClose = (refocus: boolean) => closeRef.current(refocus)
+    const onClose = (refocus: boolean, escape = false) => closeRef.current(refocus, escape)
     const onDown = (event: PointerEvent) => {
       const target = event.target as Element | null
       if (!target || panel.current?.contains(target) || target.closest?.(ALARM_BUTTON)) return
@@ -719,7 +731,17 @@ export function AlarmPanel(props: {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        onClose(true)
+        onClose(true, true)
+        return
+      }
+      // 줄 자체에 초점(F8)이 있을 때 Enter 면 그 줄 「그 화면으로」 — 줄 안 글 단추의 Enter 는 그 단추 몫이다.
+      if (event.key === 'Enter') {
+        const active = document.activeElement
+        if (!(active instanceof HTMLElement) || !active.matches('.capa-alarm-row') || !panel.current?.contains(active)) return
+        const row = shownRef.current.find((item) => item.id === active.dataset.row)
+        if (!row || !showsGo(row.href, row.tab, hereRef.current)) return
+        event.preventDefault()
+        goRef.current(row.href, row)
         return
       }
       if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return
@@ -740,6 +762,17 @@ export function AlarmPanel(props: {
       document.removeEventListener('keydown', onKey, true)
     }
   }, [open])
+  // F8 — 판을 연 초점(위 효과) 뒤에 가장 새 줄로 옮긴다(같은 그림의 효과는 적은 차례로 돈다).
+  const rowFocus = props.rowFocus ?? 0
+  const rowSeen = useRef(rowFocus)
+  useEffect(() => {
+    if (!open || rowFocus === rowSeen.current) return
+    rowSeen.current = rowFocus
+    const row = panel.current?.querySelector<HTMLElement>('.capa-alarm-row')
+    if (!row) return
+    row.focus({ preventScroll: true })
+    row.scrollIntoView?.({ block: 'nearest' })
+  }, [open, rowFocus])
   if (!props.open) return null
   const levels = ['all', ...Object.keys(props.levels)]
   return (

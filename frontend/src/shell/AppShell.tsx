@@ -40,7 +40,8 @@ import { shownConditions } from './shownConditions.ts'
 import { createShellStore, MAX_TABS, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { announceLeaving, setTabGate } from './navigate.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
-import { ALARM_BUTTON, AlarmPanel, AlertToasts } from './AlertCenter.tsx'
+import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
+import { useAlarmKey } from './alarmKey.ts'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
 import { GuideDialog, GuideSettingsTrigger } from './GuideDialog.tsx'
 import { openGuideWindow } from './guideWindow.ts'
@@ -198,6 +199,13 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const [alarmOpen, setAlarmOpen] = useState(false)
   // 「정본 아님」 표지가 연 Alarm 판의 찾을 줄(코드 · 누른 차례 — 지금 openAlarmAt).
   const [alarmFocus, setAlarmFocus] = useState<{ code: string; serial: number } | null>(null)
+  // F8 — 어느 화면에서든 판을 열고 가장 새 줄에 초점(줄 초점 차례), F8 로 연 판은 Esc 면 F8 앞 자리로(개편 shell-15 · shell/alarmKey).
+  const [alarmRow, setAlarmRow] = useState(0)
+  const alarmClosed = useAlarmKey(
+    alarmOpen,
+    () => setAlarmOpen(true),
+    () => setAlarmRow((serial) => serial + 1),
+  )
   const [guide, setGuide] = useState<string | null>(null)
   const [condition, setCondition] = useState<ConditionSlug | null>(null)
   const [cardSlot, setCardSlot] = useCardSlot()
@@ -586,10 +594,10 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           </div>
           <AlarmPanel
             open={alarmOpen}
-            onClose={(refocus) => {
+            onClose={(refocus, escape) => {
               setAlarmOpen(false)
-              // 「×」 · Esc · 판 끝 Tab 은 Alarm 단추로 초점을 돌린다(지금 closePanel(C, true)).
-              if (refocus) document.querySelector<HTMLElement>(ALARM_BUTTON)?.focus({ preventScroll: true })
+              // 「×」 · Esc · 판 끝 Tab 은 Alarm 단추로 초점을 돌린다(지금 closePanel(C, true)) — F8 로 연 판의 Esc 만 F8 앞 자리로.
+              alarmClosed(refocus, escape ?? false)
             }}
             // 「그 화면으로」 — 줄의 화면 주소(href)를 지금 앱 주소 그대로 탭 길로 열고, 줄이 든 안쪽 탭 · 대상까지 잇는다(대상은
             // 길 끝에서 그 화면 값 칸 goto_target 에 — 받는 화면이 한 번 쓰고 비운다, 지금 alert_center `_on_goto`).
@@ -602,6 +610,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             // 지금 보는 화면 주소(지금 alerts.note_page 의 href — HOME 은 빈 글).
             here={decl?.default ? '' : here}
             focus={alarmFocus}
+            rowFocus={alarmRow}
           />
           <AlertToasts levels={manifest.texts.levels} popups={manifest.popups} />
           <GuideDialog screen={guide} onClose={() => setGuide(null)} />
