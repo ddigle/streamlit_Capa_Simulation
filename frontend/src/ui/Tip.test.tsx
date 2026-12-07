@@ -413,4 +413,30 @@ describe('줄 끝 ⓘ 누름 고정', () => {
     advance(1)
     expect(visibleTip()).toHaveLength(1)
   })
+
+  it('고정한 풍선은 굴리면 표지를 따라 다시 선다 — 고정하지 않은 풍선 자리는 연 때 한 번만 잰다', () => {
+    const view = render(<TipHelp text="DEMO 도움말" markdown={false} />)
+    const button = view.getByRole('button', { name: '도움말' })
+    const bubble = view.container.querySelector('[role="tooltip"]') as HTMLElement
+    const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    bubble.getBoundingClientRect = () => rect(0, 0, 200, 40)
+    button.getBoundingClientRect = () => rect(400, 300, 14, 14)
+    fireEvent.click(button)
+    expect(bubble.style.top).toBe(`${300 - 10 - 40}px`)
+    button.getBoundingClientRect = () => rect(400, 200, 14, 14)
+    act(() => {
+      window.dispatchEvent(new Event('scroll'))
+    })
+    expect(bubble.style.top).toBe(`${200 - 10 - 40}px`)
+    expect(bubble.style.left).toBe(`${400 + 14 - 200}px`)
+    fireEvent.click(button)
+    // 마우스 · 초점 풍선은 굴려도 다시 재지 않는다(지금 그대로 — 떠남으로 닫힘).
+    fireEvent.pointerEnter(button, { pointerType: 'mouse' })
+    advance(TIP_DELAY_FALLBACK_MS)
+    button.getBoundingClientRect = () => rect(400, 100, 14, 14)
+    act(() => {
+      window.dispatchEvent(new Event('scroll'))
+    })
+    expect(bubble.style.top).toBe(`${200 - 10 - 40}px`)
+  })
 })

@@ -305,30 +305,48 @@ export function useTip(align: Align = 'center', options: { kind?: TipKind } = {}
   }
 }
 
+/** 창에 고정한 풍선 상자를 표지 곁에 둔다 — 표지 위 10px(ⓘ 는 오른쪽 끝 맞춤 · 넘치면 왼쪽 끝), 위에 자리가 없으면 아래, 창 가장자리 안. */
+function placeBubble(bubble: HTMLElement, target: HTMLElement, align: Align): void {
+  const a = target.getBoundingClientRect()
+  const b = bubble.getBoundingClientRect()
+  let wanted = align === 'start' ? a.left : align === 'end' ? a.right - b.width : a.left + a.width / 2 - b.width / 2
+  // 오른쪽 끝 맞춤이 창 왼쪽으로 넘치면 왼쪽 끝 맞춤으로 뒤집는다(지금 help 풍선 — 산출 결과 「계산 밖 n공정」 ⓘ 554.9 ↔ 풍선 555 ~ 1134).
+  if (align === 'end' && wanted < EDGE_PX) wanted = a.left
+  const left = Math.max(EDGE_PX, Math.min(wanted, window.innerWidth - b.width - EDGE_PX))
+  const above = a.top - TIP_GAP_PX - b.height
+  const top = above >= EDGE_PX || a.bottom + TIP_GAP_PX + b.height > window.innerHeight ? above : a.bottom + TIP_GAP_PX
+  bubble.style.top = `${Math.max(EDGE_PX, top)}px`
+  bubble.style.left = `${left}px`
+}
+
 /** 풍선 상자 — 뜬 동안만 보인다. `markdown` 이면 글을 Markdown 으로 그리고(help= 글) 뜬 동안만 짓는다 — 아니면 맨 글을 늘 두고
  *  숨겨(읽기 도구가 aria-describedby 로 읽는다) 뜰 때 보인다. 자리는 그리기 전(레이아웃 효과)에 재어 상자에 바로 적는다.
  *  `className` 을 주면 그 꼴 · 자리를 부르는 쪽 CSS 가 맡는다(모은 갈래 — 표지 안에 붙은 상자, 창 고정 자리를 재지 않는다). */
 export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | undefined; className?: string | undefined }) {
-  const { open, clock, align } = props.tip
+  const { open, pinned, clock, align } = props.tip
   const placed = props.className === undefined
   const box = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const bubble = box.current
     const target = clock.anchor
     if (!placed || !open || !bubble || !target) return
-    const a = target.getBoundingClientRect()
-    const b = bubble.getBoundingClientRect()
-    let wanted = align === 'start' ? a.left : align === 'end' ? a.right - b.width : a.left + a.width / 2 - b.width / 2
-    // 오른쪽 끝 맞춤이 창 왼쪽으로 넘치면 왼쪽 끝 맞춤으로 뒤집는다(지금 help 풍선 — 산출 결과 「계산 밖 n공정」 ⓘ 554.9 ↔ 풍선 555 ~ 1134).
-    if (align === 'end' && wanted < EDGE_PX) wanted = a.left
-    const left = Math.max(EDGE_PX, Math.min(wanted, window.innerWidth - b.width - EDGE_PX))
-    const above = a.top - TIP_GAP_PX - b.height
-    const top = above >= EDGE_PX || a.bottom + TIP_GAP_PX + b.height > window.innerHeight ? above : a.bottom + TIP_GAP_PX
-    bubble.style.top = `${Math.max(EDGE_PX, top)}px`
-    bubble.style.left = `${left}px`
+    placeBubble(bubble, target, align)
     bubble.setAttribute('data-placed', '')
     return () => bubble.removeAttribute('data-placed')
   }, [placed, open, clock, align])
+  // 고정한 풍선은 오래 남으므로 굴리거나 창을 바꾸면 표지를 따라 다시 잰다(마우스 풍선은 그 사이 떠남으로 닫힌다 — 그대로).
+  useEffect(() => {
+    if (!placed || !open || !pinned) return
+    const follow = () => {
+      if (box.current && clock.anchor) placeBubble(box.current, clock.anchor, align)
+    }
+    window.addEventListener('scroll', follow, { capture: true, passive: true })
+    window.addEventListener('resize', follow)
+    return () => {
+      window.removeEventListener('scroll', follow, { capture: true })
+      window.removeEventListener('resize', follow)
+    }
+  }, [placed, open, pinned, clock, align])
   if (props.markdown && !open) return null
   return (
     <span ref={box} className={props.className ?? 'capa-tip'} role="tooltip" id={props.tip.id} hidden={!open}>
