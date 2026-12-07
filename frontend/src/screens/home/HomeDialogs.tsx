@@ -7,7 +7,7 @@ import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
+import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
@@ -40,6 +40,31 @@ function Modal(props: { open: boolean; title: string; icon: string; size: 'large
 function tileIcon(enabled: boolean, marked: boolean): string {
   if (enabled) return 'check'
   return marked ? 'auto_mode' : 'remove'
+}
+
+/** 공정 타일 하나 — 누르면 켬 · 끔. 풍선은 지금 process_picker 제 풍선 꼴(타일 폭 · 위 6px · 여러 줄)이고 시계는 공용 풍선 부품
+ *  'tile' 갈래(마우스만 — 앱 전체 지연 뒤 · 떼면 곧바로 닫힘 · 초점 · Esc 와 무관, 다시 그려도 마우스가 남으면 그대로). 닫힌 동안
+ *  풍선 글은 그리지 않는다(지금 :hover::after 와 같음). */
+function ProcessTile(props: { item: PickerItem; enabled: boolean; onToggle: () => void }) {
+  const { item, enabled } = props
+  const tip = useTip('start', { kind: 'tile' })
+  return (
+    <button
+      type="button"
+      className="capa-home-tile"
+      data-kind={enabled ? 'primary' : 'secondary'}
+      data-key={`home_bn_process_tile_${item.process}`}
+      aria-pressed={enabled}
+      onClick={props.onToggle}
+      onPointerEnter={tip.handlers.onPointerEnter}
+      onPointerLeave={tip.handlers.onPointerLeave}
+    >
+      <Icon name={tileIcon(enabled, item.mark !== null)} />
+      <span className="capa-home-tile-label">{item.label}</span>
+      {item.rate ? <span className="capa-home-tile-rate">{item.rate}</span> : null}
+      {tip.open ? <TipBubble tip={tip} text={enabled ? item.tip_on : item.tip_off} className="capa-home-tile-tip" /> : null}
+    </button>
+  )
 }
 
 function ProcessPicker(props: { data: ProcessFilter; onApplied: () => void }) {
@@ -131,25 +156,9 @@ function ProcessPicker(props: { data: ProcessFilter; onApplied: () => void }) {
               </strong>
             </p>
             <div className="capa-home-tiles">
-              {members.map((item: PickerItem) => {
-                const enabled = selected.has(item.process)
-                return (
-                  <button
-                    key={item.process}
-                    type="button"
-                    className="capa-home-tile"
-                    data-kind={enabled ? 'primary' : 'secondary'}
-                    data-key={`home_bn_process_tile_${item.process}`}
-                    data-tip={enabled ? item.tip_on : item.tip_off}
-                    aria-pressed={enabled}
-                    onClick={() => toggle(item.process)}
-                  >
-                    <Icon name={tileIcon(enabled, item.mark !== null)} />
-                    <span className="capa-home-tile-label">{item.label}</span>
-                    {item.rate ? <span className="capa-home-tile-rate">{item.rate}</span> : null}
-                  </button>
-                )
-              })}
+              {members.map((item: PickerItem) => (
+                <ProcessTile key={item.process} item={item} enabled={selected.has(item.process)} onToggle={() => toggle(item.process)} />
+              ))}
             </div>
           </div>
         )

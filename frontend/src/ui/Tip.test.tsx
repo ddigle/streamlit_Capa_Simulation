@@ -1,4 +1,4 @@
-// Purpose: 시험 — 풍선 한 부품(마우스 1초 · 초점 0.8초 · 뗀 뒤 0.3초 닫힘 · Esc · 한 번에 하나 · 잠긴 단추 까닭 · 앱 전체 값 하나).
+// Purpose: 시험 — 풍선 한 부품(마우스 1초 · 키보드 초점 곧바로 · 누른 초점 0.8초 · 뗀 뒤 0.3초 닫힘 · Esc · 한 번에 하나 · 잠긴 단추 까닭 · 앱 전체 값 하나).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { vi } from 'vitest'
@@ -26,6 +26,18 @@ function advance(ms: number) {
   act(() => {
     vi.advanceTimersByTime(ms)
   })
+}
+
+/** 키보드로 닿은 초점(Tab) — 마지막 입력이 키이고 요소가 정말 초점을 받는다(:focus-visible). */
+function keyboardFocus(node: HTMLElement) {
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  act(() => node.focus())
+}
+
+/** 누른 초점 — 마지막 입력이 누름이다. */
+function pressFocus(node: HTMLElement) {
+  fireEvent.pointerDown(node, { pointerType: 'mouse' })
+  act(() => node.focus())
 }
 
 describe('풍선 한 부품', () => {
@@ -83,24 +95,24 @@ describe('풍선 한 부품', () => {
     expect(visibleTip()).toHaveLength(0)
   })
 
-  it('초점은 0.2초 이르게(0.8초) 뜨고 Esc · 초점 잃음이면 곧바로 닫힌다', () => {
+  it('키보드 초점은 곧바로, 누른 초점은 0.2초 이르게(0.8초) 뜨고 Esc · 초점 잃음이면 곧바로 닫힌다', () => {
     const view = render(<TipHelp text="맨 글 설명" markdown={false} />)
     const mark = view.getByRole('button', { name: '도움말' })
     // 맨 글 꼴(화면이 서버 글을 그대로 넘기는 자리)은 숨긴 채 늘 있어 읽기 도구가 aria-describedby 로 읽는다.
     const bubble = document.getElementById(mark.getAttribute('aria-describedby') ?? '')
     expect(bubble?.hidden).toBe(true)
     expect(bubble?.textContent).toBe('맨 글 설명')
-    fireEvent.focus(mark)
+    keyboardFocus(mark)
+    expect(visibleTip()).toHaveLength(1)
+    fireEvent.keyDown(mark, { key: 'Escape' })
+    expect(visibleTip()).toHaveLength(0)
+    act(() => mark.blur())
+    pressFocus(mark)
     advance(TIP_DELAY_FALLBACK_MS - TIP_FOCUS_LEAD_MS - 1)
     expect(visibleTip()).toHaveLength(0)
     advance(1)
     expect(visibleTip()).toHaveLength(1)
-    fireEvent.keyDown(mark, { key: 'Escape' })
-    expect(visibleTip()).toHaveLength(0)
-    fireEvent.focus(mark)
-    advance(TIP_DELAY_FALLBACK_MS)
-    expect(visibleTip()).toHaveLength(1)
-    fireEvent.blur(mark)
+    act(() => mark.blur())
     expect(visibleTip()).toHaveLength(0)
   })
 
@@ -205,7 +217,7 @@ describe('풍선 한 부품', () => {
     expect(visibleTip()).toHaveLength(0)
   })
 
-  it('잠긴 단추 까닭 — 감싼 칸이 마우스(1초) · 초점(0.8초)을 받는다', () => {
+  it('잠긴 단추 까닭 — 감싼 칸이 마우스(1초) · 키보드 초점(곧바로) · 누른 초점(0.8초)을 받는다', () => {
     const view = render(
       <StButton disabled help="아직 저장할 수 없습니다">
         저장
@@ -222,8 +234,14 @@ describe('풍선 한 부품', () => {
     fireEvent.pointerLeave(wrap, { pointerType: 'mouse' })
     advance(TIP_CLOSE_MS)
     expect(visibleTip()).toHaveLength(0)
-    fireEvent.focus(button)
-    advance(800)
+    keyboardFocus(button)
+    expect(visibleTip()[0]?.textContent).toBe('아직 저장할 수 없습니다')
+    act(() => button.blur())
+    expect(visibleTip()).toHaveLength(0)
+    pressFocus(button)
+    advance(799)
+    expect(visibleTip()).toHaveLength(0)
+    advance(1)
     expect(visibleTip()).toHaveLength(1)
   })
 

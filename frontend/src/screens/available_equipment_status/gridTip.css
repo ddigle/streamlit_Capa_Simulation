@@ -1,5 +1,7 @@
 /* 표 부품 안 잠긴 단추의 까닭 풍선 — 지금 grid_shared cells.css .emg-tip-host · .emg-tip(어두운 상자 · 밝은 글 12px/1.45 · 안 여백 6 8 ·
-   둥글기 6 · 단추 오른쪽 끝 맞춤 · 위 6px · 너비 글만큼(최대 360px · 칸 폭 − 24px) · 마우스는 앱 전체 풍선 지연 뒤 · 초점은 곧바로). */
+   둥글기 6 · 단추 오른쪽 끝 맞춤 · 위 6px · 너비 글만큼(최대 360px · 칸 폭 − 24px) · 마우스는 앱 전체 풍선 지연 뒤 · 키보드 초점은 곧바로).
+   여닫기는 공용 풍선 시계(ui/Tip.tsx 'grid' 갈래)가 hidden 으로 맡는다 — 닫힌 상자는 자리를 두지 않고, 열린 상자는 보인다.
+   아래 :hover 규칙은 지금 cells.css 와 같은 지연 값 기록(masterLook 시험이 맞댐)이고 열린 상자에만 닿아 따로 보이는 몫이 없다. */
 .eqm-tip-host {
   position: relative;
   display: inline-flex;
@@ -29,15 +31,14 @@
   pointer-events: none;
   visibility: hidden;
 }
-.eqm-tip:empty {
+.eqm-tip:empty,
+.eqm-tip[hidden] {
   display: none;
+}
+.eqm-tip:not([hidden]) {
+  visibility: visible;
 }
 .eqm-tip-host:hover > .eqm-tip {
   visibility: visible;
   transition: visibility 0s linear var(--capa-tip-delay, 1000ms);
-}
-.eqm-tip-host:focus-visible > .eqm-tip,
-.eqm-tip-host > :focus-visible + .eqm-tip {
-  visibility: visible;
-  transition: none;
 }

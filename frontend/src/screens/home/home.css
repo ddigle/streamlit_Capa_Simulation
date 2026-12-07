@@ -552,9 +552,9 @@
   font-size: 0.65rem;
   white-space: nowrap;
 }
-/* 풍선은 CSS :hover 로 띄운다(지금 process_picker — 다시 그려져도 열린 채 남지 않는다). */
-.capa-home-tile:hover::after {
-  content: attr(data-tip);
+/* 풍선은 공용 풍선 시계(ui/Tip.tsx 'tile' 갈래 — 마우스를 앱 전체 지연(UI-NAV-04) 올린 뒤 · 떼면 곧바로 닫힘 · 초점 · Esc 와 무관)가
+   연다. 꼴은 지금 process_picker 의 제 풍선 그대로(Streamlit 풍선이 아니다 — 타일 폭 · 위 6px · 나타남 0.12초 ease-out). */
+.capa-home-tile-tip {
   position: absolute;
   left: 0;
   right: 0;
@@ -572,9 +572,7 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
   pointer-events: none;
-  /* 마우스를 1초 올린 뒤 뜬다(앱 전체 풍선 지연 — UI-NAV-04). 지금 process_picker 의 제 풍선 그대로(Streamlit 풍선이 아니다 — 다시 그려져도
-     남지 않는 :hover, 초점 · Esc 와 무관, 나타남 0.12초 ease-out). */
-  animation: capa-tip-in 120ms ease-out var(--capa-tip-delay, 1000ms) both;
+  animation: capa-tip-in 120ms ease-out both;
 }
 .capa-home-radio {
   display: grid;

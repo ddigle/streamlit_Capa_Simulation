@@ -1,14 +1,14 @@
 # Purpose: 새 화면 풍선 지연 · 나타남이 지금 앱 tip_delay 값과 같고 화면 CSS 가 그 값을 읽는지 본다.
 
 """새 화면의 풍선은 공용 풍선 부품 하나(`frontend/src/ui/Tip.tsx` · `tip.css`)가 짓는다(시험
-빌드 틈 T9 — 결정 9).
+빌드 틈 T9 — 결정 9, 개편 shell-13 이 표 부품 잠긴 단추 · HOME 공정 타일까지 모음).
 
-값은 지금 앱 `components/tip_delay.py` 와 같아야 한다 — 마우스 지연(`TIP_DELAY_MS`), 초점이
+값은 지금 앱 `components/tip_delay.py` 와 같아야 한다 — 마우스 지연(`TIP_DELAY_MS`), 누른 초점이
 그만큼 이르게 뜨는 몫(`STREAMLIT_TIP_OPEN_MS` — 지금 Streamlit 도움말 풍선이 초점으로 열면
-0.8초), 나타남(`TIP_KEYFRAMES` · `TIP_FADE_MS`). 새 화면 CSS 에 손으로 지은 풍선(공정 Capa
-상세 · 표준 목표 · HOME 설정 · 제약 시뮬레이션 · HOME 공정 단추)도 같은 사용자 정의 속성과
-애니메이션을 읽는다. 브라우저에서 0.9초엔 없고 1.1초엔 있는지는 두 앱 사본으로 잰다(갈래 기록 —
-vitest 는 가짜 시계로 부품의 시각을 본다).
+0.8초 · 키보드 초점은 개편 kbd-tip (가)로 곧바로), 나타남(`TIP_KEYFRAMES` · `TIP_FADE_MS`). 새 화면
+CSS 에 손으로 지은 풍선(공정 Capa 상세 · 표준 목표 · HOME 설정 · 제약 시뮬레이션 · HOME 공정
+단추)도 같은 사용자 정의 속성과 애니메이션을 읽는다. 브라우저에서 0.9초엔 없고 1.1초엔 있는지는
+두 앱 사본으로 잰다(갈래 기록 — vitest 는 가짜 시계로 부품의 시각을 본다).
 """
 
 from __future__ import annotations
@@ -111,11 +111,44 @@ def _rule(css: str, head: str) -> str:
 
 
 def test_the_home_process_tile_tooltip_waits_the_app_delay() -> None:
+    # HOME 공정 단추 풍선은 공용 풍선 부품의 'tile' 갈래(앱 전체 지연을 시계가 잼 — tipDelayMs)로
+    # 모았다(개편 shell-13). 꼴은 지금 process_picker 의 제 풍선 그대로 — 나타남 0.12초 ease-out,
+    # 손으로 지은 :hover::after 풍선은 없다.
     css = _read(SCREENS / "home" / "home.css")
-    rule = _rule(css, ".capa-home-tile:hover::after {")
-    # 지금 process_picker 의 제 풍선 — 나타남 0.12초 ease-out.
+    assert ".capa-home-tile:hover::after" not in css and "attr(data-tip)" not in css
+    rule = _rule(css, ".capa-home-tile-tip {")
     fade = f"{tip_delay.TIP_KEYFRAMES} {tip_delay.TIP_FADE_MS}ms ease-out"
-    assert f"animation: {fade} var({tip_delay.TIP_DELAY_VARIABLE}, {DELAY}ms) both;" in rule
+    assert f"animation: {fade} both;" in rule
+    code = _read(SCREENS / "home" / "HomeDialogs.tsx")
+    assert "useTip('start', { kind: 'tile' })" in code and 'className="capa-home-tile-tip"' in code
+    assert "data-tip=" not in code
+
+
+# 따로 지은 풍선(role="tooltip" 을 제 손으로 짓는 부품)은 머리 풍선 둘만 남는다 — 편집 표 값 칸 머리 ·
+# 읽기 표 칸 머리(개편 shell-13 의 미룬 몫 〔F09〕 — 머리 지연 0.53초 · 공용 꼴 새 물음 뒤). 표 부품
+# 잠긴 단추(GridTip) · HOME 공정 타일은 공용 부품을 부른다.
+_HELD_HEAD_TIPS = ("grid/view/EditGrid.tsx", "ui/DataTable.tsx")
+
+
+def test_the_only_hand_built_tooltips_left_are_the_two_held_head_tips() -> None:
+    src = PROJECT_ROOT / "frontend" / "src"
+    built = sorted(
+        path.relative_to(src).as_posix()
+        for path in src.rglob("*.tsx")
+        if not path.name.endswith(".test.tsx")
+        and path.relative_to(src).as_posix() != "ui/Tip.tsx"
+        and re.search(r"role=[\"'{]+tooltip", _read(path))
+    )
+    assert built == sorted(_HELD_HEAD_TIPS)
+    grid_tip = _read(SCREENS / "available_equipment_status" / "GridTip.tsx")
+    assert "useTip('end', { kind: 'grid' })" in grid_tip and "<TipBubble " in grid_tip
+    # 손으로 지은 CSS 풍선(속성 글을 ::after 로 띄움)도 없다.
+    hover = [
+        path.relative_to(src).as_posix()
+        for path in src.rglob("*.css")
+        if "gen" not in path.parts and re.search(r"content:\s*attr\(data-tip", _read(path))
+    ]
+    assert hover == []
 
 
 # 브라우저 title 로 뜨던 풍선 자리 — 지금 앱은 Streamlit 풍선(위젯 · 단추 · 팝오버 help=)이라 공용
