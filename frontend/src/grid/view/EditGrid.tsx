@@ -134,6 +134,11 @@ export interface EditGridProps {
    * (가)). 있던 칸은 부르는 쪽 흐림 그대로, 줄 높이 · 칸 폭 · 있던 칸 자리 그대로. 새 표를 받으면 부르는 쪽이 비운다.
    */
   pendingCols?: readonly string[] | undefined
+  /**
+   * 적용 되돌리기(grid-09 apply-undo (가)) — 되돌릴 칸 고침이 없을 때의 Ctrl+Z · 막대 「되돌리기」 를 화면이 받는다(서버 껍데기 applyUndo 가
+   * 있을 때만). 화면이 되돌리지 못하면(서버 거절) false — 「되돌릴 편집이 없습니다」.
+   */
+  onUndoApply?: (() => Promise<boolean>) | undefined
 }
 
 // 화면 끝까지 맞춘 높이의 아래 여백 · 최소 높이 — 지금 그리드 EG_BOTTOM_GAP · EG_MIN_HEIGHT.
@@ -926,12 +931,20 @@ export function EditGrid(props: EditGridProps) {
       if (readOnly || !sender) return
       const counts = sender.snapshot().counts
       if (!counts[name] && !(name === 'undo' && sender.hasPendingEdits())) {
+        // 빈 이력의 되돌리기 — 바로 앞 적용을 되돌릴 수 있으면 화면 손잡이로(grid-09).
+        const undoApply = props.onUndoApply
+        if (name === 'undo' && undoApply && store.shell.applyUndo) {
+          void undoApply().then((done) => {
+            if (!done) setNote(say('undoEmpty'))
+          })
+          return
+        }
         setNote(say(name === 'undo' ? 'undoEmpty' : 'redoEmpty'))
         return
       }
       if (name === 'undo' ? sender.undo() : sender.redo()) setNote(say(name === 'undo' ? 'undone' : 'redone'))
     },
-    [readOnly, sender, say],
+    [readOnly, sender, say, props.onUndoApply, store],
   )
 
   // 머리 누름 = 정렬(오름 → 내림 → 풂, 보기만). 지금 칸은 같은 원본 줄을 따라간다(지금 egSort 와 같다).
@@ -2077,7 +2090,7 @@ export function EditGrid(props: EditGridProps) {
     .filter(Boolean)
     .join(' · ')
 
-  const undoOn = !readOnly && (Boolean(status?.counts.undo) || Boolean(sender?.hasPendingEdits()))
+  const undoOn = !readOnly && (Boolean(status?.counts.undo) || Boolean(sender?.hasPendingEdits()) || (Boolean(props.onUndoApply) && Boolean(store.shell.applyUndo)))
   const redoOn = !readOnly && Boolean(status?.counts.redo)
   // glide 꼴 표 — 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 상한(350) 가운데 작은 쪽(지금 glide 표 높이). glide 는 막대가 자리를 차지하지
   // 않지만 브라우저 가로 막대는 자리를 차지하므로, 가로로 넘친 표는 막대 두께만큼 더해 마지막 줄을 덮지 않는다(상한 안에서).

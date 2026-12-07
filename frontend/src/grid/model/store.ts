@@ -44,6 +44,10 @@ export interface GridShell {
    * 표시」 가 선다(기준 정보 효율 · Lot · WF 측정률). 보기만 — 고칠 칸 셈 · 적용 막힘에 들지 않는다.
    */
   outOfRange?: [number, number][]
+  /** 이 표의 적용 기록(최근이 위 — grid-17): 시각 · 칸 [줄 글, 달, 앞 값, 새 값]. 「적용 전 (n)」 셈 밖. */
+  appliedLog?: { at: string; cells: [string, string, CellValue, CellValue][] }[]
+  /** 적용 되돌리기 있음(grid-09 — 서버가 판정): 빈 이력의 되돌리기가 화면 손잡이로 간다. */
+  applyUndo?: boolean
 }
 
 /** 「적용 전」 서랍 카드 하나(grid-16 — 서버 이력 걸음 하나) — 동작 이름(paste · fill · clear · write · rows · earlier)과 지금 남은 칸 [줄, 값 칸]. */

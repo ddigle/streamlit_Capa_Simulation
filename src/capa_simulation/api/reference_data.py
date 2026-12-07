@@ -929,6 +929,8 @@ def _shell(ctx: Context, item: grid_drafts.GridDraft) -> dict[str, Any]:
     fmt = GRID_FORMATS.get(item.spec.table)
     if fmt is not None and fmt.max_value is not None:
         shell["outOfRange"] = grid_drafts.out_of_range(item)
+    # 적용 기록 · 적용 되돌리기 있음(grid-09 · grid-17 — 이 탭 편집본 안).
+    shell.update(grid_drafts.apply_shell(ctx.edit.edit_id, item.spec.table, ctx.edit.epoch, item))
     return shell
 
 
@@ -1217,7 +1219,10 @@ def apply_grid(draft_id: str, expected_rev: object) -> dict[str, Any]:
             raise ReferenceError(409, "bad_cells", blocked)
         assert item.draft is not None
         merged = eg.merge_into_template(item.template, item.spec, item.draft)
+        # 적용 되돌리기 · 적용 기록(grid-09 · grid-17) — 칸과 적용 전 양식을 같은 길로 지은 줄.
+        applied = grid_drafts.applied_cells(item)
         try:
+            before = to_rows(ctx, table, item.template)
             rows = to_rows(ctx, table, merged)
             scenario_edits.replace_months(ctx.edit, {table: rows}, *ctx.effective)
         except (KeyError, ValueError) as exc:
@@ -1225,9 +1230,44 @@ def apply_grid(draft_id: str, expected_rev: object) -> dict[str, Any]:
         text = edit_flash(table, imported=False)
         _refresh(ctx, item, table)
         item.applied += 1
+        grid_drafts.record_apply(
+            ctx.edit.edit_id,
+            table,
+            grid_drafts.AppliedRecord(
+                at=time.strftime("%H:%M"),
+                cells=applied,
+                restore=(before, ctx.effective),
+                epoch=ctx.edit.epoch,
+                draft_id=item.handle.draft_id,
+                rev=item.rev,
+            ),
+        )
         payload = _state(ctx, item)
     payload["applied_now"] = True
     payload["notes"] = [flash_note(text, origin=f"{rules()[table].editor_key}_apply_flash")]
+    return payload
+
+
+def undo_apply_grid(draft_id: str) -> dict[str, Any]:
+    """적용 되돌리기(grid-09 apply-undo (가)) — 빈 이력에서 온 되돌리기. 그 표 마지막 적용 뒤
+    편집본 · 편집 표가 그대로면 앞 줄을 다시 적용(적용과 같은 차례 — replace_months)하고 새 편집
+    표 · 알림을 돌려준다. 아니면 「되돌릴 편집이 없습니다」."""
+    ctx, item, table = _linked(draft_id)
+    with ctx.edit.lock, item.lock:
+        record = grid_drafts.undo_target(ctx.edit.edit_id, table, ctx.edit.epoch, item)
+        if record is None:
+            raise ReferenceError(409, "nothing", grid_drafts.UNDO_EMPTY)
+        before, effective = record.restore
+        try:
+            scenario_edits.replace_months(ctx.edit, {table: before}, *effective)
+        except (KeyError, ValueError) as exc:
+            raise ReferenceError(409, "refused", _message(exc)) from exc
+        grid_drafts.pop_apply(ctx.edit.edit_id, table)
+        _refresh(ctx, item, table)
+        text = grid_drafts.APPLY_UNDONE.format(title=rules()[table].title, n=len(record.cells))
+        payload = _state(ctx, item)
+    payload["applied_now"] = True
+    payload["notes"] = [flash_note(text, origin=f"{rules()[table].editor_key}_undo_apply_flash")]
     return payload
 
 
@@ -1534,6 +1574,11 @@ async def apply_grid_route(request: Request) -> JSONResponse:
     return await _call(apply_grid, str(request.path_params["draft_id"]), body.get("expected_rev"))
 
 
+async def undo_apply_route(request: Request) -> JSONResponse:
+    """POST /reference-data/grids/{번호}/undo-apply {} — 그 표 마지막 적용을 되돌린다(grid-09)."""
+    return await _call(undo_apply_grid, str(request.path_params["draft_id"]))
+
+
 async def paste_route(request: Request) -> JSONResponse:
     """POST /reference-data/paste/{표} {text, source?, from?, to?} — 붙여넣기 적용."""
     try:
@@ -1591,6 +1636,7 @@ def routes() -> list[Route]:
         Route(f"/views/{VIEW_PATH}/{{dataset}}", view_dataset_route, methods=["GET"]),
         Route("/reference-data/grids", open_grid_route, methods=["POST"]),
         Route("/reference-data/grids/{draft_id}/apply", apply_grid_route, methods=["POST"]),
+        Route("/reference-data/grids/{draft_id}/undo-apply", undo_apply_route, methods=["POST"]),
         Route("/reference-data/paste/{table}", paste_route, methods=["POST"]),
         Route("/reference-data/template/{table}.csv", template_csv_route, methods=["GET"]),
         Route("/reference-data/steps", steps_route, methods=["POST"]),

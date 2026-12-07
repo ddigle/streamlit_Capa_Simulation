@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { AlertNote } from '../../api/types.ts'
 import { draftTransport, EditGrid, GridStore, OpSender, type DraftState } from '../../grid/index.ts'
 import { HideColumnsButton, useHiddenColumns } from '../../grid/view/HideColumns.tsx'
+import { GridServerError, postScreen } from '../../grid/model/server.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
@@ -21,6 +22,7 @@ import {
   PLAN,
   PlanApiError,
   SCREEN,
+  TABLE_PATH,
   YIELD,
   type GridReply,
   type Notice,
@@ -215,6 +217,31 @@ export function GridTab(props: {
     }
   }, [loaded, busy, ws.ws, ws.epoch, table, period, take, fail, onWs, texts.title])
 
+  // 적용 되돌리기(grid-09 apply-undo (가)) — 적용한 바로 뒤 빈 이력의 되돌리기. 서버가 그 적용 칸을 앞 값으로 다시 적용하고 새 편집 표를 준다
+  // (알림창 한 줄). 그 사이 칸 고침 · 다른 적용이 끼었으면 거절 — 「되돌릴 편집이 없습니다」(false).
+  const undoApply = useCallback(async (): Promise<boolean> => {
+    if (!loaded || busy) return false
+    await loaded.sender.settled()
+    setBusy(true)
+    try {
+      const reply = await postScreen<GridReply>(`/plan/workspaces/${ws.ws}/grids/${TABLE_PATH[table]}/undo-apply`, {
+        draft_id: loaded.draftId,
+        expected_epoch: ws.epoch,
+        ...(period ? { from: String(period[0]), to: String(period[1]) } : {}),
+      })
+      take(reply)
+      setNotice(null)
+      if (reply.notice) flashAlert(reply.notice, texts.title)
+      return true
+    } catch (error) {
+      if (error instanceof GridServerError && error.code === 'nothing') return false
+      fail(error)
+      return true
+    } finally {
+      setBusy(false)
+    }
+  }, [loaded, busy, ws.ws, ws.epoch, table, period, take, fail, texts.title])
+
   const discard = useCallback(async () => {
     if (!loaded || busy) return
     await loaded.sender.settled()
@@ -366,6 +393,7 @@ export function GridTab(props: {
             toolbar
             widthHost={GRID_HOSTS[table]}
             hiddenCols={columns.hidden}
+            onUndoApply={undoApply}
             pendingCols={reopening ? newMonthColumns(loaded.store.shell.valueCols, period, true) : undefined}
           />
         ) : null}

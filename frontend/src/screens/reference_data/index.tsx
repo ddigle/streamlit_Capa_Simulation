@@ -9,6 +9,7 @@ import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
 import { EditGrid } from '../../grid/view/EditGrid.tsx'
 import { HideColumnsButton, useHiddenColumns } from '../../grid/view/HideColumns.tsx'
+import { GridServerError, postScreen } from '../../grid/model/server.ts'
 import { discardDraft } from '../../grid/model/server.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
@@ -22,7 +23,7 @@ import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
 import { newMonthColumns } from '../../ui/newColumns.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
-import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceView, type TableInfo } from './api.ts'
+import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceDraft, type ReferenceView, type TableInfo } from './api.ts'
 import { editMarkMoved, GridBook, type EditMark, type LoadedGrid } from './grids.ts'
 import { MultiPick, ProcessDialog } from './pickers.tsx'
 import { PasteDialog } from './PasteDialog.tsx'
@@ -236,6 +237,26 @@ export default function ReferenceData() {
     }
   }, [grid, book, ingest, changed])
 
+  // 적용 되돌리기(grid-09 apply-undo (가)) — 그 표 바로 앞 적용을 서버가 앞 값으로 다시 적용한다(알림창 한 줄). 거절이면 false.
+  const undoApply = useCallback(
+    async (item: LoadedGrid): Promise<boolean> => {
+      await item.sender.settled()
+      try {
+        const state = await postScreen<ReferenceDraft>(`/reference-data/grids/${item.draftId}/undo-apply`, {})
+        book.applied(item.table, state)
+        setNotice(null)
+        ingest(state.notes)
+        changed()
+        return true
+      } catch (error) {
+        if (error instanceof GridServerError && error.code === 'nothing') return false
+        setNotice({ kind: 'error', text: errorText(error, SHELL_TEXT.failed) })
+        return true
+      }
+    },
+    [book, ingest, changed],
+  )
+
   const discard = useCallback(async () => {
     if (!grid) return
     await grid.sender.settled()
@@ -327,6 +348,7 @@ export default function ReferenceData() {
                 stale={item.table === dataset ? reading : undefined}
                 held={book.stale(item)}
                 period={period}
+                onUndoApply={undoApply}
               />
             </Activity>
           ))
@@ -538,6 +560,8 @@ function GridHost(props: {
   held: boolean
   /** 지금 조회기간 — 다시 여는 동안 늘어난 달 칸을 뼈대로 먼저 세운다(ui/newColumns). */
   period?: readonly [number, number] | null | undefined
+  /** 적용 되돌리기(grid-09) — 그 표 편집본으로 화면이 서버에 청한다. */
+  onUndoApply?: ((item: LoadedGrid) => Promise<boolean>) | undefined
 }) {
   const { item, table } = props
   const process = useMemo(
@@ -579,6 +603,7 @@ function GridHost(props: {
         valueHelp={table?.valueHelp ?? null}
         widthHost={GRID_HOST}
         hiddenCols={columns.hidden}
+        onUndoApply={props.onUndoApply ? () => props.onUndoApply?.(item) ?? Promise.resolve(false) : undefined}
         pendingCols={props.held ? newMonthColumns(item.store.shell.valueCols, props.period, true) : undefined}
       />
     </div>

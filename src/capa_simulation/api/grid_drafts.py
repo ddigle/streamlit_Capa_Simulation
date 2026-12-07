@@ -144,6 +144,11 @@ HIDE_TEXTS: Final[Mapping[str, str]] = {
     "hideColsAll": "모두 고르기",
     "hideColsLocked": "첫 고정 칸은 줄을 읽는 기준이라 숨기지 않습니다",
 }
+# 서랍 「적용한 것」 묶음 글(grid-17) — 카드 머리 「적용 n칸 · 시각」.
+APPLIED_TEXTS: Final[Mapping[str, str]] = {
+    "appliedTitle": "적용한 것",
+    "card.applied": "적용 {n}칸 · {at}",
+}
 SEND_TEXTS: Final[Mapping[str, str]] = {
     "sending": "보내는 중",
     "retrying": "서버에 닿지 않아 다시 보내는 중",
@@ -154,6 +159,7 @@ SEND_TEXTS: Final[Mapping[str, str]] = {
     **HIDE_TEXTS,
     **CARD_TEXTS,
     **MENU_TEXTS,
+    **APPLIED_TEXTS,
 }
 TABLES: Final[Mapping[str, TableSource]] = {
     "RQ_UPEH": TableSource("RQ_UPEH", "UPEH", None, eg.ValueFormat("sig", 6), "UPEH"),
@@ -671,6 +677,103 @@ def apply_draft(item: GridDraft, expected_rev: object) -> dict[str, Any]:
         payload = state_payload(item, with_shell=True)
         payload["applied_cells"] = changed
         return payload
+
+
+# ------------------------------------------------------------------ 적용 기록 · 되돌리기
+# grid-09 · grid-17 — 그 사람 · 그 탭 편집본(시나리오 편집본 — 생산 계획 · 기준 정보가 한 벌)
+# 안에서만 산다: 열쇠는 편집본 번호 · 표, 남에게 보이지 않고 잠금 · 표지 · 남에게 가는 알림이
+# 없다(다중 사용자 2단계는 held_part).
+
+UNDO_EMPTY: Final = "되돌릴 편집이 없습니다"
+APPLY_UNDONE: Final = "{title} 적용을 되돌렸습니다 — {n}칸을 적용 전 값으로 돌렸습니다."
+APPLY_LOG_LIMIT: Final = 20
+
+
+@dataclass
+class AppliedRecord:
+    """적용 한 번 — 칸(줄 글 · 달 · 앞 값 · 새 값)과 그 적용을 되돌릴 앞 값(화면마다 꼴이 다름).
+    `epoch` · `draft_id` · `rev` 는 적용 바로 뒤 편집본 판과 그 표 편집 표 — 셋이 그대로일 때만
+    되돌린다(그 사이 다른 적용 · 칸 고침 · 편집 취소가 끼면 되돌리지 않음)."""
+
+    at: str
+    cells: list[list[Any]]
+    restore: Any
+    epoch: int = -1
+    draft_id: str = ""
+    rev: int = -1
+
+
+_APPLIED: dict[tuple[str, str], list[AppliedRecord]] = {}
+_APPLIED_LOCK = threading.Lock()
+
+
+def applied_cells(item: GridDraft) -> list[list[Any]]:
+    """적용 직전 초안의 칸 — [줄 글(분류 칸을 「 · 」 로 이음), 달, 앞 값, 새 값]."""
+    draft = item.draft
+    if draft is None:
+        return []
+    out: list[list[Any]] = []
+    keys = list(item.spec.key_columns)
+    for key, row_cells in draft["cells"].items():
+        row = item.index.rows.get(key)
+        if row is None:
+            continue
+        where = " · ".join(
+            str(text) for text in (_text(item.template[name].iloc[row]) for name in keys) if text
+        )
+        for month, value in row_cells.items():
+            col = item.index.cols.get(month)
+            if col is None:
+                continue
+            before = _number(item.index.template_value(row, col))
+            out.append([where, month, before, _number(value)])
+    return out
+
+
+def record_apply(edit_id: str, table: str, record: AppliedRecord) -> None:
+    """적용 한 번을 남긴다(표마다 최근 APPLY_LOG_LIMIT 개)."""
+    with _APPLIED_LOCK:
+        held = _APPLIED.setdefault((edit_id, table), [])
+        held.append(record)
+        del held[:-APPLY_LOG_LIMIT]
+
+
+def undo_target(
+    edit_id: str, table: str, epoch: int, grid: GridDraft | None
+) -> AppliedRecord | None:
+    """되돌릴 적용 — 그 표 마지막 적용이고, 그 뒤 편집본 판 · 편집 표 판이 그대로이며 초안이 비었을
+    때만(다음 칸을 고치기 전까지 한 번 — apply-undo (가))."""
+    with _APPLIED_LOCK:
+        held = _APPLIED.get((edit_id, table)) or []
+        last = held[-1] if held else None
+    if last is None or grid is None or last.epoch != epoch:
+        return None
+    if grid.handle.draft_id != last.draft_id or grid.rev != last.rev or grid.draft is not None:
+        return None
+    return last
+
+
+def pop_apply(edit_id: str, table: str) -> None:
+    """되돌린 적용의 기록을 걷는다(그 카드만 빠짐 — grid-17)."""
+    with _APPLIED_LOCK:
+        held = _APPLIED.get((edit_id, table))
+        if held:
+            held.pop()
+
+
+def forget_applied(edit_id: str) -> None:
+    """편집본이 끝나면(리비전 저장 등) 그 편집본의 적용 기록을 모두 걷는다."""
+    with _APPLIED_LOCK:
+        for key in [key for key in _APPLIED if key[0] == edit_id]:
+            del _APPLIED[key]
+
+
+def apply_shell(edit_id: str, table: str, epoch: int, grid: GridDraft | None) -> dict[str, Any]:
+    """껍데기 덧칸 — 적용 기록(최근이 위 · 「적용 전 (n)」 셈 밖)과 적용 되돌리기 있음 표지."""
+    with _APPLIED_LOCK:
+        held = list(_APPLIED.get((edit_id, table)) or [])
+    log = [{"at": record.at, "cells": record.cells} for record in reversed(held)]
+    return {"appliedLog": log, "applyUndo": undo_target(edit_id, table, epoch, grid) is not None}
 
 
 # ------------------------------------------------------------------ 창구

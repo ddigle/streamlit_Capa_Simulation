@@ -593,6 +593,8 @@ def _grid_state(item: pw.PlanWorkspace, table: str, tables: view.PlanTables) -> 
     with grid.lock:
         state = gd.state_payload(grid, with_shell=True)
     state["shell"]["keyCols"] = view.key_columns(grid.spec)
+    # 적용 기록 · 적용 되돌리기 있음(grid-09 · grid-17 — 이 탭 편집본 안).
+    state["shell"].update(gd.apply_shell(item.edit_id, table, item.epoch, grid))
     state["table"] = table
     # 양식 차례 지문 — 같은 편집본 번호에서 이 값이 바뀌면 화면이 껍데기를 갈아 끼운다.
     state["stamp"] = view.template_digest(grid.template)
@@ -749,7 +751,29 @@ def apply_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) -> d
                 if grid.draft is not None
                 else grid.template
             )
+            # 적용 되돌리기 · 적용 기록(grid-09 · grid-17) — 칸을 고쳐 「변경사항 적용」 한 길만
+            # (붙여넣기 대기 표가 낀 적용은 held_part). 앞 값은 적용 전 양식을 같은 길로 지은 표.
+            applied = gd.applied_cells(grid) if not staged else []
+            before = grid.template
         try:
+            restore: dict[str, Any] | None = None
+            if applied and table == view.PLAN_TABLE:
+                restore = {
+                    view.PLAN_TABLE: attach_plan_attributes(
+                        plan_from_edit_table(before), tables.plan_rows
+                    )
+                }
+            elif applied:
+                from capa_simulation.services.load_calculator import (
+                    restore_locked_yield_rows,
+                    yield_from_edit_table,
+                )
+
+                restore = {
+                    view.YIELD_TABLE: restore_locked_yield_rows(
+                        yield_from_edit_table(before), tables.locked
+                    )
+                }
             if table == view.PLAN_TABLE:
                 updated = attach_plan_attributes(plan_from_edit_table(merged), tables.plan_rows)
                 pw.month_updates(item, {view.PLAN_TABLE: updated}, tables.start, tables.end)
@@ -770,7 +794,68 @@ def apply_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) -> d
                 )
         except ValueError as error:
             raise PlanError(422, "refused", bootstrap_error_message(error)) from error
+        if restore is not None:
+            _record_apply(item, table, period, applied, (restore, tables.start, tables.end))
         return _after_change(item, table, period, _notice(text))
+
+
+def _record_apply(
+    item: pw.PlanWorkspace,
+    table: str,
+    period: tuple[int, int],
+    cells: list[list[Any]],
+    restore: tuple[dict[str, Any], int, int],
+) -> None:
+    """적용 한 번을 남긴다 — 적용 뒤 그 표의 새 편집 표(양식 지문이 바뀌어 새로 섬)를 먼저 세워 그
+    번호 · 판과 편집본 판을 함께 적는다(그대로일 때만 되돌림)."""
+    from capa_simulation.api import grid_drafts as gd
+
+    tables = _tables(item, period)
+    if table == view.YIELD_TABLE and tables.yield_template is None:
+        return
+    grid = _grid_draft(item, table, tables)
+    record = gd.AppliedRecord(
+        at=time.strftime("%H:%M"),
+        cells=cells,
+        restore=restore,
+        epoch=item.epoch,
+        draft_id=grid.handle.draft_id,
+        rev=grid.rev,
+    )
+    gd.record_apply(item.edit_id, table, record)
+
+
+def undo_apply_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) -> dict[str, Any]:
+    """적용 되돌리기(grid-09 apply-undo (가)) — 빈 이력에서 온 되돌리기. 그 표 마지막 적용 뒤
+    편집본 · 편집 표가 그대로면 앞 값을 다시 적용(적용과 같은 차례 — pw.month_updates)하고 새
+    편집 표 · 알림을 돌려준다. 아니면 「되돌릴 편집이 없습니다」."""
+    from capa_simulation.api import grid_drafts as gd
+
+    with item.lock:
+        _check_epoch(item, body)
+        period = _period(item.base, _text(body.get("from")), _text(body.get("to")))
+        grid = _settled_grid(item, table, body)
+        record = gd.undo_target(item.edit_id, table, item.epoch, grid)
+        if record is None:
+            raise PlanError(409, "nothing", gd.UNDO_EMPTY)
+        restore, start, end = record.restore
+        pw.month_updates(item, restore, start, end)
+        gd.pop_apply(item.edit_id, table)
+        title = view.PKG_PLAN_TAB_NAME if table == view.PLAN_TABLE else view.YIELD_TAB_NAME
+        text = gd.APPLY_UNDONE.format(title=title, n=len(record.cells))
+        return _after_change(item, table, period, _notice(text, kind="info", icon=None))
+
+
+async def undo_apply_route(request: Request) -> JSONResponse:
+    """POST …/grids/{pkg|yield}/undo-apply {draft_id, expected_epoch, from, to}."""
+    try:
+        item = _workspace(request)
+        table = _table(request)
+        body = await _body(request)
+        data = await run_in_threadpool(_refusable, item, lambda: undo_apply_sync(item, table, body))
+    except Exception as error:  # noqa: BLE001
+        return _guarded(error)
+    return _reply(data)
 
 
 def _after_change(
@@ -1238,6 +1323,10 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
         # `activate_saved_revision` — 두 화면 그리드 초안 · 붙여넣기 대기도 함께 비워진다:
         # 편집본을 버리면 `FORGET_HOOKS` 가 그 초안을 닫는다).
         pw.BOOK.close(item.ws_id, item.user)
+        # 그 편집본의 적용 기록 · 적용 되돌리기도 함께 걷는다(grid-17 — 리비전 저장 뒤 비움).
+        from capa_simulation.api import grid_drafts as gd
+
+        gd.forget_applied(item.edit_id)
         calc_entry.forget_rechecks()
         new_base = calc_entry.open_source(
             database, calc_entry.SourceRef("revision", saved.revision.revision_id)
@@ -1294,6 +1383,7 @@ def routes() -> list[Route]:
         Route(base + "/grids/{table}", grid_open_route, methods=["POST"]),
         Route(base + "/grids/{table}/apply", apply_route, methods=["POST"]),
         Route(base + "/grids/{table}/discard", discard_route, methods=["POST"]),
+        Route(base + "/grids/{table}/undo-apply", undo_apply_route, methods=["POST"]),
         Route(base + "/paste/{table}", paste_route, methods=["POST"]),
         Route(base + "/paste/{table}/template.csv", template_csv_route, methods=["GET"]),
         Route(base + "/virtual-product", virtual_options_route, methods=["GET"]),
