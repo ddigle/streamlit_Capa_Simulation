@@ -43,6 +43,7 @@ from capa_simulation.api import production_plan_view as view
 from capa_simulation.api import scenario_edits, scenario_save
 from capa_simulation.api.drafts import DraftKey
 from capa_simulation.api.write_gate import grade_refusal, idempotent
+from capa_simulation.korea_time import kst_clock
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -815,7 +816,7 @@ def _record_apply(
         return
     grid = _grid_draft(item, table, tables)
     record = gd.AppliedRecord(
-        at=time.strftime("%H:%M"),
+        at=kst_clock(time.time(), "%H:%M"),
         cells=cells,
         restore=restore,
         epoch=item.epoch,

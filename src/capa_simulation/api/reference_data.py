@@ -43,6 +43,7 @@ from starlette.routing import Route
 
 from capa_simulation.api import grid_drafts, scenario_edits
 from capa_simulation.api.drafts import DraftHandle, DraftKey
+from capa_simulation.korea_time import kst_clock
 from capa_simulation.reference_grid_keys import DATASETS, DEFAULT_DATASET, EDIT_TABLES, STEP_VIEW
 from capa_simulation.services import edit_grid as eg
 
@@ -1234,7 +1235,7 @@ def apply_grid(draft_id: str, expected_rev: object) -> dict[str, Any]:
             ctx.edit.edit_id,
             table,
             grid_drafts.AppliedRecord(
-                at=time.strftime("%H:%M"),
+                at=kst_clock(time.time(), "%H:%M"),
                 cells=applied,
                 restore=(before, ctx.effective),
                 epoch=ctx.edit.epoch,
