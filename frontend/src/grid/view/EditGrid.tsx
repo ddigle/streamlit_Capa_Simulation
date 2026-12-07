@@ -990,6 +990,17 @@ export function EditGrid(props: EditGridProps) {
     [readOnly, sender, store, say, sendFill],
   )
 
+  // 적용 되돌리기 표지(grid-09)는 서버가 껍데기에 실은 그 판에서만 산다 — 서버 undo_target 이 편집 표 판(rev)이 그대로일 때만
+  // 되돌리듯, 이 표가 칸 op 를 하나라도 보내면(보내는 중 · 판이 바뀜) 화면도 표지를 걷는다(「다음 칸 고친 뒤 Ctrl+Z 는 지금과 같음」 —
+  // 고침을 되돌려 이력이 비어도 막대 「되돌리기」 는 꺼짐). 껍데기가 새로 오면(적용 뒤 replaceShell · 새 편집 표) 그때 판을 다시 잡는다.
+  const shellAt = useMemo(() => ({ applyUndo: Boolean(store.shell.applyUndo), rev: sender ? sender.snapshot().rev : null }), [sender, store.shell])
+  const applyUndoLive = useCallback(
+    () => shellAt.applyUndo && Boolean(sender) && !sender?.hasPendingEdits() && sender?.snapshot().rev === shellAt.rev,
+    [sender, shellAt],
+  )
+  // 적용 되돌리기를 보내 답을 기다리는 동안의 둘째 Ctrl+Z 는 조용히 넘긴다(「되돌릴 편집이 없습니다」 가 먼저 뜨지 않게).
+  const undoingApply = useRef(false)
+
   // 되돌리기 · 다시 실행 — 서버 이력이 정본. 할 것이 없으면(서버 수가 0 이고 보내지 않은 고침도 없으면) 보내지 않고 알린다
   // (지금 egHistory 와 같다).
   const history = useCallback(
@@ -999,10 +1010,16 @@ export function EditGrid(props: EditGridProps) {
       if (!counts[name] && !(name === 'undo' && sender.hasPendingEdits())) {
         // 빈 이력의 되돌리기 — 바로 앞 적용을 되돌릴 수 있으면 화면 손잡이로(grid-09).
         const undoApply = props.onUndoApply
-        if (name === 'undo' && undoApply && store.shell.applyUndo) {
-          void undoApply().then((done) => {
-            if (!done) setNote(say('undoEmpty'))
-          })
+        if (name === 'undo' && undoApply && undoingApply.current) return
+        if (name === 'undo' && undoApply && applyUndoLive()) {
+          undoingApply.current = true
+          void undoApply()
+            .then((done) => {
+              if (!done) setNote(say('undoEmpty'))
+            })
+            .finally(() => {
+              undoingApply.current = false
+            })
           return
         }
         setNote(say(name === 'undo' ? 'undoEmpty' : 'redoEmpty'))
@@ -1010,7 +1027,7 @@ export function EditGrid(props: EditGridProps) {
       }
       if (name === 'undo' ? sender.undo() : sender.redo()) setNote(say(name === 'undo' ? 'undone' : 'redone'))
     },
-    [readOnly, sender, say, props.onUndoApply, store],
+    [readOnly, sender, say, props.onUndoApply, applyUndoLive],
   )
 
   // 머리 누름 = 정렬(오름 → 내림 → 풂, 보기만). 지금 칸은 같은 원본 줄을 따라간다(지금 egSort 와 같다).
@@ -2177,7 +2194,7 @@ export function EditGrid(props: EditGridProps) {
     .filter(Boolean)
     .join(' · ')
 
-  const undoOn = !readOnly && (Boolean(status?.counts.undo) || Boolean(sender?.hasPendingEdits()) || (Boolean(props.onUndoApply) && Boolean(store.shell.applyUndo)))
+  const undoOn = !readOnly && (Boolean(status?.counts.undo) || Boolean(sender?.hasPendingEdits()) || (Boolean(props.onUndoApply) && applyUndoLive()))
   const redoOn = !readOnly && Boolean(status?.counts.redo)
   // glide 꼴 표 — 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 상한(350) 가운데 작은 쪽(지금 glide 표 높이). glide 는 막대가 자리를 차지하지
   // 않지만 브라우저 가로 막대는 자리를 차지하므로, 가로로 넘친 표는 막대 두께만큼 더해 마지막 줄을 덮지 않는다(상한 안에서).
