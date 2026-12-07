@@ -27,8 +27,10 @@ if TYPE_CHECKING:
 SUBJECT: Final = "개조 일정"
 
 
-# 「개조 달 최저 여유」 칸 key — 지금 컴포넌트(render_schedule_kpis)가 그 칸에 다는 위젯 key.
-TIGHTEST_KPI_KEY: Final = "constraint_sim_sched_kpi_lowest"
+# 「개조 달 최저 여유」 칸을 받아 적은 KPI 목록에서 찾는 표 — 지금 컴포넌트(render_schedule_kpis)가 그 칸에
+# 단 위젯 key 를 받아 적은 값과 맞댄다. api 는 세션 값을 만들지 않으므로 세션 키 상수(`*_KEY`)로 두지 않는다
+# (`constraint_simulation_view.LOWEST_KPI_ITEM` 과 같은 꼴).
+TIGHTEST_KPI_ITEM: Final = "constraint_sim_sched_kpi_lowest"
 
 
 def tightest_kpi_extras(
@@ -563,7 +565,7 @@ def schedule_branch(  # noqa: C901, PLR0912, PLR0915 — 화면 차례 그대로
     extras = tightest_kpi_extras(result, general_value=general_value, thresholds=thresholds)
     if extras:
         for item in items:
-            if item.get("key") == TIGHTEST_KPI_KEY:
+            if item.get("key") == TIGHTEST_KPI_ITEM:
                 item.update(extras)
     out[f"{view_name}/kpis"] = {"items": items}
     lines = shortfall_lines(result)

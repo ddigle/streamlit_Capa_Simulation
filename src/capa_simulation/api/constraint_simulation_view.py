@@ -266,8 +266,10 @@ def kpi_items(view: Any, render: str, *args: Any) -> list[dict[str, Any]]:
     return sink
 
 
-# 「기존 제품 최저 확보율」 칸 key — 지금 컴포넌트(render_constraint_kpis)가 그 칸에 다는 위젯 key.
-LOWEST_KPI_KEY: Final = "constraint_sim_kpi_lowest"
+# 「기존 제품 최저 확보율」 칸을 받아 적은 KPI 목록에서 찾는 표 — 지금 컴포넌트(render_constraint_kpis)가
+# 그 칸에 단 위젯 key 를 받아 적은 값과 맞댄다. api 는 이 key 로 세션 값을 만들지 않고 읽어 맞대기만 하므로
+# 세션 키 상수(`*_KEY` — 세션 키를 만드는 자리의 꼴, tests/test_session_key_collisions.py)로 두지 않는다.
+LOWEST_KPI_ITEM: Final = "constraint_sim_kpi_lowest"
 
 
 def _kpi_items(result: Any, labels: Any, thresholds: Any = None) -> list[dict[str, Any]]:
@@ -283,7 +285,7 @@ def _kpi_items(result: Any, labels: Any, thresholds: Any = None) -> list[dict[st
     extras = _lowest_kpi_extras(result, labels, thresholds)
     if extras:
         for item in items:
-            if item.get("key") == LOWEST_KPI_KEY:
+            if item.get("key") == LOWEST_KPI_ITEM:
                 item.update(extras)
     return items
 

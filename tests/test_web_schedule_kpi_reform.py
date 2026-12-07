@@ -27,7 +27,7 @@ from typing import Any
 import pytest
 from asgi_driver import http
 
-from capa_simulation.api.constraint_schedule_view import TIGHTEST_KPI_KEY, tightest_kpi_extras
+from capa_simulation.api.constraint_schedule_view import TIGHTEST_KPI_ITEM, tightest_kpi_extras
 from capa_simulation.services.securement_threshold import SecurementThresholds
 
 MINUS = "−"
@@ -140,7 +140,7 @@ def _schedule_kpis(app: Any, query: str = "") -> list[dict[str, Any]]:
 
 def test_the_tightest_card_carries_a_verdict_that_matches_its_stripe(sample_host: Any) -> None:
     items = _schedule_kpis(sample_host)
-    card = next(item for item in items if item.get("key") == TIGHTEST_KPI_KEY)
+    card = next(item for item in items if item.get("key") == TIGHTEST_KPI_ITEM)
     assert card["label"] == "개조 달 최저 여유"
     verdict = card["verdict"]
     assert verdict["text"] in ("확보", "부족")
@@ -153,11 +153,11 @@ def test_the_tightest_card_carries_a_verdict_that_matches_its_stripe(sample_host
         line["value"].endswith("%") and "%p" not in line["value"] for line in card["compare"]
     )
     # 다른 세 칸에는 새 열쇠가 없다(판정 칸이 아님 — 값 + 회색 줄만).
-    others = [item for item in items if item.get("key") != TIGHTEST_KPI_KEY]
+    others = [item for item in items if item.get("key") != TIGHTEST_KPI_ITEM]
     assert len(others) == 3 and all("verdict" not in item for item in others)
 
 
 def test_a_direct_basis_drops_the_warning_comparison(sample_host: Any) -> None:
     items = _schedule_kpis(sample_host, "&general=110")
-    card = next(item for item in items if item.get("key") == TIGHTEST_KPI_KEY)
+    card = next(item for item in items if item.get("key") == TIGHTEST_KPI_ITEM)
     assert [line["label"] for line in card["compare"]] == ["확보 기준 대비"]
