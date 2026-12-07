@@ -70,8 +70,8 @@ NO_UNITS_LINE: Final = "등록된 호기가 없습니다."
 # 저장 단추(관리자부터)로만 바뀐다(12-07 개편 보드 shared-default (가)). 지금 앱 풍선
 # (`required_shortening_panel.SHARED_FILTER_HELP`)은 그대로 둔다.
 SHARED_DEFAULT_HELP: Final = (
-    "고른 기간 · 공정은 내 화면에만 걸립니다. 모든 사용자의 기본 조회 조건은 관리자가 "
-    "「모두의 기본으로 저장」 을 눌러야 바뀝니다."
+    "고른 기간 · 공정은 내 화면에만 걸립니다. 모든 사용자의 기본 조회 조건은 관리자 이상 "
+    "등급이 「모두의 기본으로 저장」 을 눌러야 바뀝니다."
 )
 SHARED_DEFAULT_SAVE: Final = "모두의 기본으로 저장"
 # 저장하지 않은 시나리오 편집으로 기준선 · 넣기를 막는 글 — 지금 `_save_context` 의 글 그대로(시험이
