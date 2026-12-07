@@ -308,7 +308,7 @@ export default function StandardTarget() {
               texts={texts}
               csvHref={weeklyCsvHref(source, values)}
               onPage={(page) => update({ page })}
-              dates={weekDates(values, shown?.dates, { period, answered: placeholder ? data?.meta.period : period, preset: shown?.preset })}
+              dates={weekDates(values, shown?.dates, { period, answered: placeholder ? data?.meta.period : period, preset: shown?.preset, data: shown?.data_months })}
             />
           ) : null}
           {body?.kind === 'logic' ? <LogicBody body={body} /> : null}

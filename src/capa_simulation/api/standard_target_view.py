@@ -604,6 +604,7 @@ class Opened:
     dates: FittedDates | None = None
     wanted: tuple[date, date] | None = None
     bounds: tuple[date, date] | None = None
+    data_months: tuple[int, int] | None = None
     scenario_key: Any = None
     run_day: pd.DataFrame | None = None
     process_options: list[str] = field(default_factory=list)
@@ -716,6 +717,7 @@ def open_view(
     opened.pkg = params.pkg
     try:
         first, last = available_month_range(active["tables"]["RQ_UPEH"], "RQ_UPEH")
+        opened.data_months = (int(first), int(last))
         effective = (max(selected[0], first), min(selected[1], last))
         if effective[0] > effective[1]:
             opened.stage = "unavailable"
@@ -903,6 +905,10 @@ def compute_view(
             "min": opened.bounds[0].isoformat(),
             "max": opened.bounds[1].isoformat(),
         }
+        if opened.data_months is not None:
+            # 자료 달 범위(RQ_UPEH — 조회일 범위 끝 = 조회기간 ∩ 이 범위). 조회기간을 바꿔 다시 받는
+            # 동안 화면이 새 범위 끝을 가늠해 늘어날 주차 열만 뼈대로 세운다(grid-04 · 지문 밖).
+            view["data_months"] = list(opened.data_months)
     if opened.error is not None and not opened.process_options:
         # 공정 선택지 전에 멈춤 — 카드는 조회일까지만(지금 화면도 조회일 칸 뒤 `st.stop()`). 조회일
         # 앞(유효 기간 · 설비 DB)에서 멈추면 지금 화면은 카드를 만들기 전에 멈춘다 — 카드 없음.

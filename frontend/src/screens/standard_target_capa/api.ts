@@ -125,6 +125,8 @@ export type TargetView = {
   card?: { label: string; icon: string }
   texts: Texts
   dates?: { label: string; start: string; end: string; min: string; max: string }
+  /** 자료 달 범위(YYYYMM 둘 — RQ_UPEH). 조회일 범위 끝 = 조회기간 ∩ 이 범위 — 다시 받는 동안 새 주차 열 뼈대 판정(conditions.weekDates)이 쓴다. */
+  data_months?: [number, number]
   filter?: {
     label: string
     placeholder: string

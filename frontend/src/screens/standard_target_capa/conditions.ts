@@ -54,25 +54,28 @@ const firstDay = (month: number) => `${Math.floor(month / 100)}-${pad(month % 10
 const lastDay = (month: number) => `${Math.floor(month / 100)}-${pad(month % 100)}-${pad(new Date(Date.UTC(Math.floor(month / 100), month % 100, 0)).getUTCDate())}`
 
 /** 다시 받는 동안 이번 요청의 조회일을 가늠할 재료 — 지금 앱 조회기간(`period` — 이번 요청이 싣는 값), 지금 표가 그린 답이 쓴 조회기간
- *  (`answered` — 답의 meta.period, 모르면 null), 그 리비전 프리셋 조회일(`preset` — 답의 view.preset). */
+ *  (`answered` — 답의 meta.period, 모르면 null), 그 리비전 프리셋 조회일(`preset` — 답의 view.preset), 자료 달 범위(`data` — 답의
+ *  view.data_months, RQ_UPEH). */
 export type WeekContext = {
   period: readonly [number, number] | null | undefined
   answered: readonly [number, number] | null | undefined
   preset?: { start: string | null; end: string | null } | null | undefined
+  data?: readonly [number, number] | null | undefined
 }
 
 /** 이번 요청의 조회일 범위 끝(서버 open_view 의 lower · upper = 조회기간 ∩ 자료 달) — 조회기간이 그대로면 지금 답의 min · max, 바뀌었으면
- *  새 조회기간 끝으로 옮기되 지금 답이 자료 달로 잘려 있던 쪽(답의 min · max 가 그 답 조회기간 끝 안쪽)은 그 자료 끝을 넘지 않는다. 자료
- *  끝을 모르는 쪽은 조회기간 끝까지(받은 뒤 서버 열로 갈아 낌). 범위가 비면 null(서버도 표를 짓지 않음). */
+ *  새 조회기간 ∩ 자료 달 범위(`data`). 자료 달 범위를 모르면(옛 답) 지금 답이 자료 달로 잘려 있던 쪽(답의 min · max 가 그 답 조회기간 끝
+ *  안쪽)만 그 끝에서 멈추고 나머지는 조회기간 끝까지. 범위가 비면 null(서버도 표를 짓지 않음). */
 function nextBounds(dates: { min: string; max: string }, context: WeekContext | undefined): { bounds: DayRange | null; moved: boolean } {
   const period = context?.period
   const answered = context?.answered
   const kept: DayRange = [dates.min, dates.max]
   if (!period || !answered || (period[0] === answered[0] && period[1] === answered[1])) return { bounds: kept, moved: false }
+  const data = context?.data
   const shownLow = monthOf(dates.min)
   const shownHigh = monthOf(dates.max)
-  const low = shownLow > answered[0] ? Math.max(period[0], shownLow) : period[0]
-  const high = shownHigh < answered[1] ? Math.min(period[1], shownHigh) : period[1]
+  const low = data ? Math.max(period[0], data[0]) : shownLow > answered[0] ? Math.max(period[0], shownLow) : period[0]
+  const high = data ? Math.min(period[1], data[1]) : shownHigh < answered[1] ? Math.min(period[1], shownHigh) : period[1]
   return { bounds: low <= high ? [firstDay(low), lastDay(high)] : null, moved: true }
 }
 

@@ -43,6 +43,15 @@ describe('이번 요청의 조회일 가늠(weekDates 의 context)', () => {
     expect(weekDates({ start: null, end: null }, JAN, { period: [202611, 202701], answered: null })).toEqual(weekDates({ start: null, end: null }, JAN))
   })
 
+  it('답이 자료 달 범위(data_months)를 실으면 새 범위 끝 = 새 조회기간 ∩ 자료 달 — 자료가 27.01 에서 끝나면 27.02 로 늘려도 뼈대 없음', () => {
+    const ends = weekDates({ start: null, end: null }, JAN, { period: [202611, 202702], answered: [202611, 202701], preset: NO_PRESET, data: [202601, 202701] })
+    expect(ends).toEqual({ asked: ['2026-11-01', '2027-01-31'], shown: ['2026-11-01', '2027-01-31'], bounds: ['2026-11-01', '2027-01-31'] })
+    const covers = weekDates({ start: null, end: null }, JAN, { period: [202610, 202702], answered: [202611, 202701], preset: NO_PRESET, data: [202611, 202812] })
+    // 앞쪽(26.10)은 자료 밖이라 26.11.01 에서, 뒤쪽은 27.02.28 까지.
+    expect(covers?.bounds).toEqual(['2026-11-01', '2027-02-28'])
+    expect(covers?.asked).toEqual(['2026-11-01', '2027-02-28'])
+  })
+
   it('늘린 쪽이 자료 밖이라 범위가 비면 판정하지 않는다(서버도 표를 짓지 않음)', () => {
     const shown = { start: '2027-01-01', end: '2027-01-31', min: '2027-01-01', max: '2027-01-31' }
     // 앞 답은 조회기간 26.11 ~ 27.03 에서 자료가 27.01 한 달 — 조회기간을 26.11 ~ 26.12 로 옮기면 자료 달과 겹치지 않음.
@@ -89,10 +98,10 @@ function weekly(start: string, end: string, period: [number, number]) {
   }
 }
 
-function reply(period: [number, number], dates: typeof JAN, preset: { start: string | null; end: string | null }): Response {
+function reply(period: [number, number], dates: typeof JAN, preset: { start: string | null; end: string | null }, data: [number, number] | null = null): Response {
   const body = {
     blocks: { 'standard_target_capa/alerts': { items: [] } },
-    view: { texts: TEXTS, preset: { ...preset, processes: [], show_detail: false, detail_level: '공정', output_metric: '대당 일 Capa' }, dates: { label: '조회일', ...dates }, body: weekly(dates.start, dates.end, period) },
+    view: { texts: TEXTS, preset: { ...preset, processes: [], show_detail: false, detail_level: '공정', output_metric: '대당 일 Capa' }, dates: { label: '조회일', ...dates }, ...(data ? { data_months: data } : {}), body: weekly(dates.start, dates.end, period) },
     meta: { today: '2026-11-02', period, revision: 'r1', source: null },
   }
   return new Response(JSON.stringify({ data: body, alerts: [], versions: {} }), {
@@ -102,9 +111,11 @@ function reply(period: [number, number], dates: typeof JAN, preset: { start: str
 }
 
 let preset: { start: string | null; end: string | null } = NO_PRESET
+let dataMonths: [number, number] | null = null
 
 beforeEach(() => {
   preset = NO_PRESET
+  dataMonths = null
   appStore.setState({ revision: 'r1', period: [202611, 202701], resolved: true })
   // 앞 조회기간(…to=202701)만 답하고, 늘린 조회기간 · 표시 항목을 바꾼 다시 받기는 끝나지 않는다 — 받는 동안의 화면을 본다.
   vi.stubGlobal(
@@ -114,7 +125,7 @@ beforeEach(() => {
       if (url.searchParams.get('to') === '202701' && !url.searchParams.has('metric')) {
         const end = url.searchParams.get('end')
         // 서버 fit_dates — 고른 끝날(27.03.31)은 조회기간 끝 27.01.31 로 맞춰 답한다.
-        return reply([202611, 202701], end ? { ...JAN, end: end > JAN.max ? JAN.max : end } : JAN, preset)
+        return reply([202611, 202701], end ? { ...JAN, end: end > JAN.max ? JAN.max : end } : JAN, preset, dataMonths)
       }
       return new Promise<Response>(() => undefined)
     }),
@@ -154,6 +165,18 @@ describe('화면 — 조회기간을 늘린 다시 받기 동안 늘어난 주�
   it('고른 끝날이 앞 조회기간에 잘려 있던 탭(27.03.31 → 27.01.31): 늘린 조회기간 끝까지 뼈대가 선다', async () => {
     const view = await mountAndWiden({ start: null, end: '2027-03-31', processes: null, metric: null, detail: null, level: null, pkg: false, page: 0, logic: [] })
     await waitFor(() => expect(skeletonHeads(view.container)).toEqual(FEBRUARY_WEEKS))
+  })
+
+  it('자료 달이 27.01 에서 끝나는 답(data_months)이면 조회기간을 27.02 로 늘려도 자료 밖 주는 뼈대로 서지 않는다 — 자료 안이면 선다', async () => {
+    dataMonths = [202601, 202701]
+    const ended = await mountAndWiden()
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(skeletonHeads(ended.container)).toEqual([])
+    cleanup()
+    appStore.setState({ period: [202611, 202701] })
+    dataMonths = [202601, 202812]
+    const covered = await mountAndWiden()
+    await waitFor(() => expect(skeletonHeads(covered.container)).toEqual(FEBRUARY_WEEKS))
   })
 
   it('조회기간이 그대로인 다시 받기(표시 항목만 바꿈)는 뼈대를 세우지 않는다 — 고른 조회일(~26.12.31)이 조회기간(~27.01)보다 좁아도 화면 밖 뒤쪽 뼈대 없음(D9)', async () => {
