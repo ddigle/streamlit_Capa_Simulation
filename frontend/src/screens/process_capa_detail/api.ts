@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, equipmentPairParam, getJson } from '../../api/client.ts'
 import type { AlertNote, Conditions, Meta, TableBlock } from '../../api/types.ts'
 import type { FigurePayload } from '../../charts/types.ts'
+import type { KpiCompare, KpiVerdict } from '../../ui/KpiCard.tsx'
 import { SCREEN } from './state.ts'
 
 const BASE = '/views/process-capa-detail'
@@ -12,7 +13,16 @@ export const RECHECK_MS = 30_000
 
 export type Badge = { color: string; text: string }
 export type Step = { label: string; help: string; disabled: boolean; process?: string; month?: number | null; name?: string }
-export type KpiItem = { label: string; value: string; tone: string; note: string | null; help: string | null }
+export type KpiItem = {
+  label: string
+  value: string
+  tone: string
+  note: string | null
+  help: string | null
+  /** 개편 views-19 — 최저 확보율 칸의 판정 글자 · 비교 셋(앞 달 · 확보 기준 · 경고 기준). */
+  verdict?: KpiVerdict | null
+  compare?: KpiCompare[] | null
+}
 export type Picker = { label: string; options: [string, string][]; value: string; help: string | null }
 export type EvidenceCard = { title: string; formula: string; notes: string[]; reference: boolean }
 export type EvidenceMonth = {

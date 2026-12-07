@@ -12,6 +12,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { KpiCard } from '../../ui/KpiCard.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 
@@ -23,15 +24,6 @@ type Heading = { icon: string; text: string; badge: { text: string; color: strin
 
 function block<T>(data: ViewData, name: string): T | undefined {
   return data.blocks[`${SCREEN}/${name}`] as T | undefined
-}
-
-function MetricCard(props: { metric: Metric; name: string }) {
-  return (
-    <div className="capa-metric" data-tone={props.metric.tone} data-key={props.name}>
-      <div className="capa-metric-label">{props.metric.label}</div>
-      <div className="capa-metric-value">{props.metric.value}</div>
-    </div>
-  )
 }
 
 function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }) {
@@ -53,7 +45,8 @@ function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }
       ) : null}
       <div className="capa-metric-row" data-key={`static_capa_${section}_metrics`}>
         {metrics.map((metric) => (
-          <MetricCard key={metric.label} metric={metric} name={`static_capa_${section}_${metric.label}`} />
+          // 건수 칸 — 이름이 판정을 말해 값 + 색 띠만(공용 KPI 칸 — 건수 규칙 그대로, 개편 views-19 ③).
+          <KpiCard key={metric.label} item={metric} dataKey={`static_capa_${section}_${metric.label}`} />
         ))}
       </div>
       {table ? (

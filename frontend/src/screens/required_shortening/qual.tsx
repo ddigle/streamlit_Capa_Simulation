@@ -13,6 +13,7 @@ import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { Badge, Button, Expander, Help, TextArea } from '../../ui/controls.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { KpiCard } from '../../ui/KpiCard.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { sendJson } from './api.ts'
 import { Modal } from './dialogs.tsx'
@@ -424,13 +425,14 @@ function Kpis(props: { items: Kpi[] }) {
   return (
     <div className="capa-metric-row qcalc-kpis" data-key="equipment_qualcalc_kpis">
       {props.items.map((item) => (
-        <div className="capa-metric" data-tone={item.tone === 'critical' ? 'critical' : undefined} key={item.label}>
-          <div className="capa-metric-label">
-            {item.label} <Help text={item.help ?? null} />
-          </div>
-          <div className="capa-metric-value">{item.value}</div>
-          {item.note ? <div className="qcalc-metric-note">{item.note}</div> : null}
-        </div>
+        // 공용 KPI 칸 부품(개편 views-19 ③ — 값 + 회색 줄, 덩이 꼴 그대로). 띠는 부족(critical)만, 회색 줄은 알약이 아닌 그 화면 줄.
+        <KpiCard
+          key={item.label}
+          item={{ ...item, tone: item.tone === 'critical' ? 'critical' : null }}
+          help={<Help text={item.help ?? null} />}
+          noteClass="qcalc-metric-note"
+          plainNote
+        />
       ))}
     </div>
   )

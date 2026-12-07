@@ -47,6 +47,7 @@ import {
 import { useDraftMarkText } from '../../state/draftSource.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
+import { KpiCard, type KpiCompare, type KpiVerdict } from '../../ui/KpiCard.tsx'
 
 const SCREEN = 'constraint_simulation'
 const TITLE = '제약 시뮬레이션'
@@ -119,7 +120,17 @@ type Card = {
 }
 type ScheduleList = { title: string; help: string; lines: string[]; empty: string | null }
 type Shortfall = { title: string; lines: string[] }
-type Kpi = { label: string; value: string; note: string | null; tone: string; help: string | null; key: string }
+type Kpi = {
+  label: string
+  value: string
+  note: string | null
+  tone: string
+  help: string | null
+  key: string
+  /** 개편 views-19 — 기존 제품 최저 확보율 칸의 판정 글자 · 비교(확보 기준 · 경고 기준 대비). */
+  verdict?: KpiVerdict | null
+  compare?: KpiCompare[] | null
+}
 type Frame = { title: string; help: string; min_width: number }
 type SheetFrame = {
   title: string
@@ -169,18 +180,10 @@ function useConstraintView(search: string, enabled: boolean) {
   })
 }
 
+/** 요약 칸 — 공용 KPI 칸 부품(개편 views-19). */
 function Metric(props: { item: Kpi }) {
   const { item } = props
-  return (
-    <div className="capa-metric cs-metric" data-tone={item.tone} data-key={item.key}>
-      <div className="capa-metric-label cs-metric-label">
-        <span>{item.label}</span>
-        <Help text={item.help} />
-      </div>
-      <div className="capa-metric-value">{item.value}</div>
-      {item.note ? <div className="capa-metric-note cs-metric-note">{item.note}</div> : null}
-    </div>
-  )
+  return <KpiCard item={item} dataKey={item.key} className="cs-metric" labelClass="cs-metric-label" noteClass="cs-metric-note" help={<Help text={item.help} />} labelSpan />
 }
 
 function SheetCanvas(props: {

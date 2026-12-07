@@ -262,10 +262,47 @@ def kpi_items(view: Any, render: str, *args: Any) -> list[dict[str, Any]]:
     return sink
 
 
-def _kpi_items(result: Any, labels: Any) -> list[dict[str, Any]]:
+# 「기존 제품 최저 확보율」 칸 key — 지금 컴포넌트(render_constraint_kpis)가 그 칸에 다는 위젯 key.
+LOWEST_KPI_KEY: Final = "constraint_sim_kpi_lowest"
+
+
+def _kpi_items(result: Any, labels: Any, thresholds: Any = None) -> list[dict[str, Any]]:
+    """요약 넷(지금 컴포넌트를 받아 적음).
+
+    「기존 제품 최저 확보율」 칸에는 개편 판정 글자 · 비교(확보 기준 · 경고 기준 대비)를 새
+    열쇠로 더 싣는다(views-19 ① ② — 이름 · 값 · 회색 줄 · tone 은 받아 적은 그대로).
+    `thresholds` 는 기준이 HOME 일 때만 준다(경고 기준이 있는 세 단계 판정 — 직접 넣은 기준은
+    확보 · 부족 둘)."""
     from capa_simulation.components import constraint_simulation_view as view
 
-    return kpi_items(view, "render_constraint_kpis", result, labels)
+    items = kpi_items(view, "render_constraint_kpis", result, labels)
+    extras = _lowest_kpi_extras(result, labels, thresholds)
+    if extras:
+        for item in items:
+            if item.get("key") == LOWEST_KPI_KEY:
+                item.update(extras)
+    return items
+
+
+def _lowest_kpi_extras(result: Any, labels: Any, thresholds: Any) -> dict[str, Any]:
+    """기존 제품 최저 확보율 — 판정(계산표 · 그래프 점과 같은 `general_status`) 글자와 기준
+    대비 차이."""
+    from capa_simulation.api.process_detail_view import kpi_compare, kpi_verdict
+    from capa_simulation.components.constraint_simulation_figures import general_status
+
+    kpis = result.kpis
+    month = kpis.lowest_existing_month
+    rate = kpis.lowest_existing_rate
+    if month is None or rate is None:
+        return {}
+    row = result.month(month)
+    compare = [kpi_compare("확보 기준 대비", float(rate) - float(row.general_target))]
+    if thresholds is not None:
+        compare.append(kpi_compare("경고 기준 대비", float(rate) - thresholds.warning_for(month)))
+    return {
+        "verdict": kpi_verdict(general_status(rate, row, dict(labels.warning_targets))),
+        "compare": compare,
+    }
 
 
 # --------------------------------------------------------------------------- 입력 묶기
@@ -1599,7 +1636,9 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
     )
 
     # ---- 요약 넷 · 고른 달 · 그림
-    out[f"{VIEW}/kpis"] = {"items": _kpi_items(result, labels_)}
+    out[f"{VIEW}/kpis"] = {
+        "items": _kpi_items(result, labels_, thresholds if general_value is None else None)
+    }
     _figures(built, result, labels_, asked=asked, proportional=proportional, theme=kw["mode_theme"])
     return _finish(built)
 

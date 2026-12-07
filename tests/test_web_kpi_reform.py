@@ -1,0 +1,125 @@
+# Purpose: 개편 공용 KPI 칸 서버 몫(views-19)의 판정 글자 · 비교 셋을 지킨다.
+
+"""공정 Capa 상세 「최저 확보율」 · 제약 시뮬레이션 「기존 제품 최저 확보율」 칸이 새 열쇠
+(verdict · compare)로 판정 글자 · 비교(소수 한 자리 %)를 싣는지 본다. 지문은 이름 · 값 ·
+회색 줄 · tone 만 보므로(scripts/fp_api.py metrics) 그 넷은 그대로여야 한다.
+"""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from asgi_driver import http
+
+from capa_simulation import settings
+from capa_simulation.api import calc_entry, constraint_simulation_view
+from capa_simulation.api.host import create_host
+from capa_simulation.api.process_detail_view import (
+    VERDICT_WORDS,
+    kpi_compare,
+    kpi_verdict,
+    signed_percent,
+)
+
+VIEW = "/api/v1/views/process-capa-detail"
+MINUS = "−"
+
+
+# --------------------------------------------------------------------------- 순수 함수
+def test_signed_percent_is_one_decimal_with_a_true_minus() -> None:
+    assert signed_percent(0.9375 - 1.0) == f"{MINUS}6.2%"
+    assert signed_percent(0.05) == "+5.0%"
+    assert signed_percent(0.00001) == "0.0%"
+    assert "%p" not in signed_percent(-0.1)
+
+
+def test_verdict_words_and_compare_lines() -> None:
+    assert VERDICT_WORDS == {"shortage": "부족", "warning": "경고", "secure": "확보"}
+    assert kpi_verdict("shortage") == {"text": "부족", "tone": "shortage"}
+    assert kpi_verdict(None) is None
+    line = kpi_compare("확보 기준 대비", -0.1)
+    assert line == {"label": "확보 기준 대비", "value": f"{MINUS}10.0%"}
+
+
+# --------------------------------------------------------------------------- 공정 Capa 상세 창구
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    """빈 저장소 — 첫 계산 요청이 내장 시드를 공식버전으로 세운다(설비 DB 는 비어 있음)."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("kpidb")
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    app = create_host(tmp_path_factory.mktemp("www"), data_dir=folder)
+    yield app
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+
+
+def _kpis(app: Any) -> list[dict[str, Any]]:
+    response = http(app, "GET", VIEW)
+    assert response.status == 200, response.body
+    items: list[dict[str, Any]] = json.loads(response.body)["data"]["blocks"][
+        "process_capa_detail/kpis"
+    ]["items"]
+    return items
+
+
+def test_the_lowest_rate_kpi_carries_a_verdict_and_three_comparisons(host: Any) -> None:
+    items = _kpis(host)
+    lowest = items[0]
+    assert lowest["label"] == "최저 확보율"
+    verdict = lowest["verdict"]
+    # 판정 글자는 색 띠(tone)와 같은 판정 — 부족 = critical · 경고 = attention · 확보 = neutral.
+    assert verdict["text"] == VERDICT_WORDS[verdict["tone"]]
+    tones = {"shortage": "critical", "warning": "attention", "secure": "neutral"}
+    assert tones[verdict["tone"]] == lowest["tone"]
+    labels = [line["label"] for line in lowest["compare"]]
+    assert labels[-2:] == ["확보 기준 대비", "경고 기준 대비"]
+    assert len(labels) <= 3 and set(labels) <= {"앞 달 대비", "확보 기준 대비", "경고 기준 대비"}
+    for line in lowest["compare"]:
+        assert line["value"] == "0.0%" or line["value"][0] in "+" + MINUS
+        assert line["value"].endswith("%") and "." in line["value"]
+    # 다른 칸에는 새 열쇠가 없다(판정 칸이 아님 — 건수 · 원인 · 대책).
+    for item in items[1:]:
+        assert "verdict" not in item and "compare" not in item
+
+
+def test_the_fingerprinted_strings_are_the_same_as_without_the_new_keys(host: Any) -> None:
+    items = _kpis(host)
+    for item in items:
+        rest = set(item) - {"verdict", "compare"}
+        assert rest == {"label", "value", "tone", "note", "help"}
+
+
+# --------------------------------------------------------------------------- 제약 시뮬레이션 요약
+def _fake(rate: float | None, month: int | None, target: float, warnings: dict[int, float]) -> Any:
+    row = SimpleNamespace(month=month, general_target=target)
+    result = SimpleNamespace(
+        kpis=SimpleNamespace(lowest_existing_month=month, lowest_existing_rate=rate),
+        month=lambda _m: row,
+    )
+    labels = SimpleNamespace(warning_targets=tuple(warnings.items()))
+    return result, labels
+
+
+def test_the_constraint_lowest_kpi_adds_verdict_and_threshold_gaps() -> None:
+    result, labels = _fake(0.98, 202702, 1.10, {202702: 0.995})
+    thresholds = SimpleNamespace(warning_for=lambda _m: 1.0)
+    extras = constraint_simulation_view._lowest_kpi_extras(result, labels, thresholds)
+    assert extras["verdict"] == {"text": "부족", "tone": "shortage"}
+    assert [line["label"] for line in extras["compare"]] == ["확보 기준 대비", "경고 기준 대비"]
+    assert extras["compare"][0]["value"] == f"{MINUS}12.0%"
+    assert extras["compare"][1]["value"] == f"{MINUS}2.0%"
+    # 직접 넣은 기준(경고 기준 없음)은 확보 · 부족 두 단계 — 경고 기준 대비가 없다.
+    result, labels = _fake(1.12, 202702, 1.10, {})
+    extras = constraint_simulation_view._lowest_kpi_extras(result, labels, None)
+    assert extras["verdict"] == {"text": "확보", "tone": "secure"}
+    assert [line["label"] for line in extras["compare"]] == ["확보 기준 대비"]
+    # 값이 없으면 새 열쇠도 없다.
+    result, labels = _fake(None, None, 1.10, {})
+    assert constraint_simulation_view._lowest_kpi_extras(result, labels, None) == {}

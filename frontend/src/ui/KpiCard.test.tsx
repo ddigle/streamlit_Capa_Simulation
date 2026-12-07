@@ -1,0 +1,119 @@
+// Purpose: 시험 — 공용 KPI 칸(개편 views-19): 화면 KPI 자리가 한 부품을 쓰고(.capa-metric JSX 사본 0), 판정 칸은 색과 함께 「■ 부족」 글자, 비교는 최대 셋, 좁은 창에서 잘리지 않고, st.metric 꼴 자리는 그 꼴 그대로.
+import { cleanup, render } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { KpiCard, type KpiData } from './KpiCard.tsx'
+
+afterEach(cleanup)
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const src = here.slice(0, here.lastIndexOf('/ui/'))
+const CSS = fs.readFileSync(`${src}/styles/screens.css`, 'utf8')
+
+function rule(css: string, selector: string): Record<string, string> {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const out: Record<string, string> = {}
+  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!(match[1] ?? '').split(',').map((part) => part.trim()).includes(selector)) continue
+    for (const line of (match[2] ?? '').split(';')) {
+      const at = line.indexOf(':')
+      if (at >= 0) out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+    }
+  }
+  return out
+}
+
+const MINUS = '−'
+const LOWEST: KpiData = {
+  label: '최저 확보율',
+  value: '93.8%',
+  tone: 'critical',
+  note: '28.02',
+  verdict: { text: '부족', tone: 'shortage' },
+  compare: [
+    { label: '앞 달 대비', value: `${MINUS}7.5%` },
+    { label: '확보 기준 대비', value: `${MINUS}16.3%` },
+    { label: '경고 기준 대비', value: `${MINUS}6.2%` },
+  ],
+}
+
+describe('공용 KPI 칸 — 화면 자리가 한 부품', () => {
+  // 개편 전 KPI JSX 일곱 자리 + 필요 단축 일정 요약 넷(views-19 landing).
+  const SITES = [
+    'screens/static_capa/index.tsx',
+    'screens/process_capa_detail/index.tsx',
+    'screens/constraint_simulation/index.tsx',
+    'screens/required_shortening/qual.tsx',
+    'screens/required_shortening/parts.tsx',
+    'screens/standard_target_capa/views.tsx',
+    'screens/available_equipment_status/SummaryMore.tsx',
+    'ui/stlike/stlike.tsx',
+  ]
+  it.each(SITES)('%s 는 KpiCard 를 부르고 지표 칸 JSX 사본이 없다', (file) => {
+    const source = fs.readFileSync(`${src}/${file}`, 'utf8')
+    expect(source).toMatch(/import \{[^}]*\bKpiCard\b[^}]*\} from '[./]+(ui\/)?KpiCard\.tsx'/)
+    for (const name of ['capa-metric-label', 'capa-metric-value', 'stc-metric-label', 'stl-metric-label', 'shk-kpi-label']) {
+      expect(source.includes(`className="${name}`)).toBe(false)
+    }
+    expect(/className="capa-metric[" ]/.test(source)).toBe(false)
+  })
+})
+
+describe('판정 칸 — 색과 함께 글자', () => {
+  it('판정 글자는 「■ 부족」 — 네모는 꾸밈(aria-hidden), 낱말이 뜻을 나른다', () => {
+    const view = render(<KpiCard item={LOWEST} dataKey="kpi_0" />)
+    const verdict = view.container.querySelector('.capa-metric-verdict') as HTMLElement
+    expect(verdict.dataset.verdict).toBe('shortage')
+    expect(verdict.textContent).toBe('■부족')
+    expect(verdict.querySelector('[aria-hidden=true]')?.textContent).toBe('■')
+    // 색 변수를 빼도(스타일 없이) 값 곁 글자로 읽힌다.
+    expect(view.container.querySelector('[data-verdict-row]')?.textContent).toBe('93.8%■부족')
+    // 판정 칸의 네모 색은 판정 토큰.
+    expect(rule(CSS, ".capa-metric-verdict[data-verdict='shortage'] .capa-metric-verdict-mark").color).toBe('var(--capa-status-shortage)')
+    expect(rule(CSS, ".capa-metric-verdict[data-verdict='warning'] .capa-metric-verdict-mark").color).toBe('var(--capa-status-warning)')
+  })
+
+  it('판정이 없는 칸(건수 · 원인)은 값 + 회색 줄만 — 판정 글자 · 비교 줄 없음', () => {
+    const view = render(<KpiCard item={{ label: '미달 공정', value: '3개', tone: 'attention' }} />)
+    expect(view.container.querySelector('.capa-metric-verdict')).toBeNull()
+    expect(view.container.querySelector('.capa-metric-compare')).toBeNull()
+    expect(view.container.querySelector('.capa-metric-value')?.textContent).toBe('3개')
+    expect(view.container.querySelector('.capa-metric')?.getAttribute('data-tone')).toBe('attention')
+  })
+})
+
+describe('비교 셋', () => {
+  it('비교는 앞 달 · 확보 기준 · 경고 기준 셋까지(넷째는 그리지 않음)', () => {
+    const item = { ...LOWEST, compare: [...(LOWEST.compare ?? []), { label: '넷째', value: '+1.0%' }] }
+    const view = render(<KpiCard item={item} />)
+    const lines = [...view.container.querySelectorAll('.capa-metric-compare li')].map((li) => li.textContent)
+    expect(lines).toEqual([`앞 달 대비 ${MINUS}7.5%`, `확보 기준 대비 ${MINUS}16.3%`, `경고 기준 대비 ${MINUS}6.2%`])
+  })
+
+})
+
+describe('좁은 창', () => {
+  it('좁은 창에서 값 · 글자가 잘리지 않고 줄을 바꾼다(값 줄은 감김, 낱말은 끊기지 않음)', () => {
+    expect(rule(CSS, '.capa-metric-value[data-verdict-row]')['flex-wrap']).toBe('wrap')
+    expect(rule(CSS, '.capa-metric-number')['white-space']).toBe('nowrap')
+    expect(rule(CSS, '.capa-metric-verdict')['white-space']).toBe('nowrap')
+    expect(rule(CSS, '.capa-metric-compare')['white-space']).toBe('nowrap')
+    expect(rule(CSS, '.capa-metric')['min-width']).toBe('min-content')
+  })
+})
+
+describe('st.metric 꼴 자리 — 같은 부품 · 꼴 그대로', () => {
+  it('stl(가져오기 창 · 시프트 판)은 stl-metric 이름만', () => {
+    const view = render(<KpiCard item={{ label: '바꾸기 전', value: '3' }} look="stl" />)
+    const root = view.container.firstElementChild as HTMLElement
+    expect(root.className).toBe('stl-metric')
+    expect([...root.children].map((child) => child.className)).toEqual(['stl-metric-label', 'stl-metric-value'])
+  })
+
+  it('stc(표준 목표)는 stc-metric 이름 · 시험 표지', () => {
+    const view = render(<KpiCard item={{ label: '목표', value: '1,200' }} look="stc" testId="stc-metric" />)
+    const root = view.container.firstElementChild as HTMLElement
+    expect(root.className).toBe('stc-metric')
+    expect(root.dataset.testid).toBe('stc-metric')
+  })
+})

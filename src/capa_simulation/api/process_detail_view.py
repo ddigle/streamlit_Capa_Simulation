@@ -1307,8 +1307,76 @@ def steps_block(done: Done) -> dict[str, Any] | None:
     }
 
 
+# --------------------------------------------------------------------------- 공용 KPI 칸 덩이(개편)
+# 판정 글자 — 확보율을 값으로 싣는 KPI 칸이 색 띠와 함께 쓰는 낱말(개편 views-19 — 색만으로
+# 말하지 않음, UI-ACC-03). 판정은 `SecurementThresholds.status` 한 길(views-22)이고 화면은 이
+# 글 · 갈래만 칠한다.
+VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
+_KPI_MINUS: Final = "\u2212"
+
+
+def signed_percent(delta: float) -> str:
+    """퍼센트 차이 한 자리 — 「+1.2%」 · 「−6.2%」 · 「0.0%」.
+
+    차이도 「%」 이고(UI-DAT-01) 빼기는 U+2212 다."""
+    value = round(delta * 100, 6)
+    text = f"{abs(value):.1f}%"
+    if text == "0.0%":
+        return text
+    return f"+{text}" if value > 0 else f"{_KPI_MINUS}{text}"
+
+
+def kpi_verdict(status: str | None) -> dict[str, str] | None:
+    """판정 갈래 → KPI 칸 판정 글자 덩이(`{text, tone}`) — 판정이 없으면 None."""
+    word = VERDICT_WORDS.get(status or "")
+    return None if word is None else {"text": word, "tone": str(status)}
+
+
+def kpi_compare(label: str, delta: float) -> dict[str, Any]:
+    """비교 줄 하나 — 이름 · 부호 붙은 차이(소수 한 자리 %)."""
+    return {"label": label, "value": signed_percent(delta)}
+
+
+def _rate_kpi_extras(done: Done) -> dict[str, Any]:
+    """「최저 확보율」 칸의 판정 글자 · 비교 셋(앞 달 · 확보 기준 · 경고 기준).
+
+    KPI 와 같은 요약 표(UPEH 가정이면 가정 요약)를 읽는다."""
+    import pandas as pd
+
+    from capa_simulation.services.process_capa_detail import MONTH
+
+    kpis = done.kpis
+    rate, month = kpis.lowest_rate, kpis.lowest_rate_month
+    if rate is None or month is None:
+        return {}
+    summary = done.assumed_summary if done.assumed_summary is not None else done.summary
+    series: list[tuple[int, float]] = []
+    if summary is not None and not summary.empty:
+        values = pd.to_numeric(summary["확보율"], errors="coerce")
+        series = [
+            (int(m), float(v))
+            for m, v in zip(summary[MONTH].tolist(), values.tolist(), strict=True)
+            if v == v
+        ]
+    secure, warning = done.thresholds.for_month(month)
+    compare: list[dict[str, Any]] = []
+    months = [m for m, _v in series]
+    if month in months and months.index(month) > 0:
+        previous = series[months.index(month) - 1][1]
+        compare.append(kpi_compare("앞 달 대비", rate - previous))
+    compare.append(kpi_compare("확보 기준 대비", rate - secure))
+    compare.append(kpi_compare("경고 기준 대비", rate - warning))
+    return {
+        "verdict": kpi_verdict(done.thresholds.status(rate, month)),
+        "compare": compare,
+    }
+
+
 def kpi_block(done: Done) -> dict[str, Any]:
-    """KPI 넷 — `render_process_kpis` 와 같은 글 · tone · 회색 줄 · 풍선."""
+    """KPI 넷 — `render_process_kpis` 와 같은 글 · tone · 회색 줄 · 풍선.
+
+    「최저 확보율」 칸에는 개편 판정 글자 · 비교 셋을 새 열쇠(verdict · compare)로 더 싣는다 —
+    이름 · 값 · 회색 줄 · tone 은 그대로."""
     from capa_simulation.components.process_capa_view import (
         _EMPTY,
         _MINUS,
@@ -1349,6 +1417,7 @@ def kpi_block(done: Done) -> dict[str, Any]:
                 else (lowest_note.removeprefix(" · ") or None)
             ),
             "help": None,
+            **_rate_kpi_extras(done),
         },
         {
             "label": "확보 기준 미달",

@@ -4,6 +4,7 @@
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { KpiCard } from '../../ui/KpiCard.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
@@ -62,14 +63,12 @@ function ChipView(props: { chip: Chip | null | undefined }) {
   )
 }
 
+/** 요약 넷 — 겉꼴만 공용 KPI 칸(개편 views-19 — 라벨 · 값만 그대로, 회색 줄 · 판정 글자 없음). */
 export function Kpis(props: { items: { label: string; value: string }[] }) {
   return (
     <section className="shk-kpis" aria-label="필요 단축 일정 요약" data-key="shk-kpis">
       {props.items.map((item) => (
-        <div className="shk-kpi" key={item.label}>
-          <span className="shk-kpi-label">{item.label}</span>
-          <span className="shk-kpi-value">{item.value}</span>
-        </div>
+        <KpiCard key={item.label} item={{ label: item.label, value: item.value }} />
       ))}
     </section>
   )

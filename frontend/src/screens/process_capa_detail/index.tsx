@@ -19,6 +19,7 @@ import { useHome } from '../../state/home.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
+import { KpiCard } from '../../ui/KpiCard.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { fileHref, screenBlocks, useProcessDetail, type KpiItem, type Tools } from './api.ts'
 import { Canvas } from './Canvas.tsx'
@@ -80,17 +81,20 @@ function go(href: string): void {
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
+/** KPI 칸 — 공용 KPI 칸 부품(개편 views-19 — 최저 확보율 칸은 판정 글자 · 비교 셋 · 꺾은선을 서버 덩이 그대로). */
 function Kpi(props: { item: KpiItem; index: number }) {
   const { item } = props
   return (
-    <div className="capa-metric pcd-kpi" data-tone={item.tone} data-key={`process_detail_kpi_${props.index}`}>
-      <div className="capa-metric-label pcd-kpi-label">
-        <span>{item.label}</span>
-        <Help text={item.help} />
-      </div>
-      <div className="capa-metric-value pcd-kpi-value">{item.value}</div>
-      {item.note ? <div className="capa-metric-note pcd-kpi-note">{item.note}</div> : null}
-    </div>
+    <KpiCard
+      item={item}
+      dataKey={`process_detail_kpi_${props.index}`}
+      className="pcd-kpi"
+      labelClass="pcd-kpi-label"
+      valueClass="pcd-kpi-value"
+      noteClass="pcd-kpi-note"
+      help={<Help text={item.help} />}
+      labelSpan
+    />
   )
 }
 

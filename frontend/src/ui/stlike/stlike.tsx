@@ -4,6 +4,7 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../ExpanderHead.tsx'
 import { Icon } from '../Icon.tsx'
+import { KpiCard } from '../KpiCard.tsx'
 import { MODAL_PROPS, useModal, usePopoverDismiss } from '../modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../Tip.tsx'
 import './stlike.css'
@@ -447,14 +448,9 @@ export function Caption(props: { children: ReactNode; className?: string | undef
   return <p className={`stl-caption${props.className ? ` ${props.className}` : ''}`}>{props.children}</p>
 }
 
-/** 값 지표(st.metric) — 이름 위 · 값 아래. */
+/** 값 지표(st.metric) — 이름 위 · 값 아래. 공용 KPI 칸 부품을 st.metric 꼴 이름으로 부른다(개편 views-19 ③ — 꼴 그대로). */
 export function Metric(props: { label: string; value: string }) {
-  return (
-    <div className="stl-metric">
-      <div className="stl-metric-label">{props.label}</div>
-      <div className="stl-metric-value">{props.value}</div>
-    </div>
-  )
+  return <KpiCard item={{ label: props.label, value: props.value }} look="stl" />
 }
 
 export type TabSpec = { key: string; label: string; icon?: string | null | undefined }

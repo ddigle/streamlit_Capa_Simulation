@@ -7,6 +7,7 @@ import { VegaFigure } from '../../charts/VegaFigure.tsx'
 import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import type { Metric, TableBlock } from '../../api/types.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { KpiCard } from '../../ui/KpiCard.tsx'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import { block, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
 import { HeadingValue, MultiSelect, Select, headingParts } from './controls.tsx'
@@ -190,10 +191,8 @@ export function MoreResult(props: { data: ViewData | undefined; question: string
         <>
           <div className="capa-metric-row" data-key="equipment_transition_metrics">
             {metrics.map((metric) => (
-              <div key={metric.label} className="capa-metric" data-key={`equipment_transition_${metric.label}`}>
-                <div className="capa-metric-label">{metric.label}</div>
-                <div className="capa-metric-value">{metric.value}</div>
-              </div>
+              // 공용 KPI 칸 부품(개편 views-19 ③ — 전환 지표는 값만, 덩이 꼴 그대로 · 띠 없음).
+              <KpiCard key={metric.label} item={{ label: metric.label, value: metric.value }} dataKey={`equipment_transition_${metric.label}`} />
             ))}
           </div>
           <Expressed

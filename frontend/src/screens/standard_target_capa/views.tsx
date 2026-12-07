@@ -4,6 +4,7 @@ import type { TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { KpiCard } from '../../ui/KpiCard.tsx'
 import { SCREEN, type Body, type ErrorBlock, type MetricItem, type SmallTable, type Texts } from './api.ts'
 import { WeekTable } from './WeekTable.tsx'
 import { Expander } from './widgets.tsx'
@@ -46,13 +47,9 @@ export function inlineCode(text: string) {
   )
 }
 
+/** 지표 — 공용 KPI 칸 부품을 지금 st.metric(테두리 없음) 꼴 이름으로(개편 views-19 ③ — 값만, 꼴 그대로). */
 function Metric(props: { item: MetricItem }) {
-  return (
-    <div className="stc-metric" data-testid="stc-metric">
-      <div className="stc-metric-label">{props.item.label}</div>
-      <div className="stc-metric-value">{props.item.value}</div>
-    </div>
-  )
+  return <KpiCard item={props.item} look="stc" testId="stc-metric" />
 }
 
 export function WeeklyBody(props: {
