@@ -10,7 +10,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type
 import { ApiError, getJson } from '../api/client.ts'
 import type { Cell, TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
-import { noteLeft } from '../state/returnFocus.ts'
+import { noteLeft, returnTo } from '../state/returnFocus.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { FindBox } from './FindBox.tsx'
 import { Icon } from './Icon.tsx'
@@ -318,22 +318,25 @@ async function saveCsv(
 }
 
 /** 줄 링크 속성 — 누름 · Enter(그 줄 자체에서만 — 줄 안 다른 조작은 가로채지 않음) · Tab 닿음 · 표지(data-link — 손 모양 · 초점 테는
- *  styles/screens.css). 갈 곳이 없으면 빈 속성(지금 꼴). 열 때 그 화면 · 줄 열쇠(`data-return-key` — 표 이름:원래 줄 차례)를 적어 두어 갈 곳의
- *  「← 그 화면」 으로 돌아오면 이 줄에 초점이 돌아온다(state/returnFocus — 개편 views-23 · F38). */
+ *  styles/screens.css). 갈 곳이 없으면 빈 속성(지금 꼴). 열 때 그 화면 · 줄 열쇠(`data-return-key` — 표 이름:원래 줄 차례)와 갈 곳
+ *  (`data-return-to` — 표 덩이 links 의 공정 · 달, 없으면 줄 이름)을 적어 두어 갈 곳의 「← 그 화면」 으로 돌아오면 이 줄에 초점이 돌아온다 —
+ *  그 사이 표가 새 답으로 바뀌어 이 차례에 다른 줄이 서면 그 줄에는 주지 않는다(state/returnFocus — 개편 views-23 · F38). */
 function rowLinkProps(
   open: (() => void) | null,
   label: string | undefined,
   screen: string,
   key: string,
-): HTMLAttributes<HTMLTableRowElement> & { 'data-link'?: string; 'data-return-key'?: string } {
+  to: string | undefined,
+): HTMLAttributes<HTMLTableRowElement> & { 'data-link'?: string; 'data-return-key'?: string; 'data-return-to'?: string | undefined } {
   if (!open) return {}
   const leave = () => {
-    noteLeft(screen, key)
+    noteLeft(screen, key, to ?? null)
     open()
   }
   return {
     'data-link': '',
     'data-return-key': key,
+    'data-return-to': to,
     tabIndex: 0,
     'aria-label': label,
     onClick: () => leave(),
@@ -367,6 +370,12 @@ export function DataTable(props: {
   rowLinkLabel?: (row: number) => string
 }) {
   const { screen, name, table } = props
+  // 줄 링크 속성(원래 줄 차례로) — 돌아올 자리 열쇠 · 갈 곳(표 덩이 links, 없으면 줄 이름 — state/returnFocus).
+  const rowLinkRow = (rowIndex: number) => {
+    const label = props.rowLinkLabel?.(rowIndex)
+    const link = table.links?.[rowIndex]
+    return rowLinkProps(props.rowLink?.(rowIndex) ?? null, label, screen, `${name}:${rowIndex}`, link ? returnTo(link) : label)
+  }
   const rowPx = props.rowPx ?? ROW_PX
   // 머리 줄 높이 — 줄 높이를 준 표는 그 높이(머리 = 줄 — views-02), 기본 표는 지금 glide 머리 32.
   const headPx = props.rowPx ?? HEADER_PX
@@ -773,7 +782,7 @@ export function DataTable(props: {
               const row = table.rows[rowIndex] ?? []
               const position = slice.start + offset
               return (
-                <tr key={rowIndex} {...props.rowMarks?.(rowIndex)} {...rowLinkProps(props.rowLink?.(rowIndex) ?? null, props.rowLinkLabel?.(rowIndex), screen, `${name}:${rowIndex}`)}>
+                <tr key={rowIndex} {...props.rowMarks?.(rowIndex)} {...rowLinkRow(rowIndex)}>
                   {indexShown ? (
                     <td data-index="" data-pinned="" data-align="right">
                       {indexValues[rowIndex]?.text ?? String(rowIndex)}

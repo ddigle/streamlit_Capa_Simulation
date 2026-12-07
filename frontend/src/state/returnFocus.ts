@@ -1,15 +1,25 @@
 // Purpose: 줄 · 칸 링크로 다른 화면(공정 Capa 상세)에 갔다가 출처 띠 「← 그 화면」 으로 돌아오면 떠난 줄 · 칸에 키보드 초점을 한 번 돌려준다(개편 views-23 · 장부 F38).
-// 떠날 때 링크 요소가 `data-return-key`(표 이름:줄)를 달고 `noteLeft` 로 그 화면 · 열쇠를 적는다. 「←」 단추가 `askReturn` 으로 그 화면에 돌려주기를
-// 청하면, 그 화면 칸(shell/ScreenHost)이 다시 보일 때 `takeReturn` 으로 열쇠를 받아 같은 열쇠를 단 요소에 초점을 준다(스크롤은 그대로 —
-// preventScroll). 탭 줄 등 다른 길로 돌아오면 청이 없어 초점을 옮기지 않는다(「←」 가 탭 상한에 막혀 옮기지 못하면 `withdrawReturn` 으로 청을
-// 거둔다). 한 번 쓰면 걷힌다.
+// 떠날 때 링크 요소가 `data-return-key`(표 이름:줄)와 `data-return-to`(갈 곳 — 그 줄 · 칸이 여는 공정 · 달)를 달고 `noteLeft` 로 그 화면 · 열쇠 ·
+// 갈 곳을 적는다. 「←」 단추가 `askReturn` 으로 그 화면에 돌려주기를 청하면, 그 화면 칸(shell/ScreenHost)이 다시 보일 때 `takeReturnPlace` 로
+// 떠난 자리를 받아 `returnFocusTo` 가 초점을 준다(스크롤은 그대로 — preventScroll). 탭 줄 등 다른 길로 돌아오면 청이 없어 초점을 옮기지 않는다
+// (「←」 가 탭 상한에 막혀 옮기지 못하면 `withdrawReturn` 으로 청을 거둔다). 한 번 쓰면 걷힌다.
+// 떠난 자리는 열쇠와 갈 곳이 함께 맞는 요소다 — 상세에 있는 동안 조회기간 · 리비전이 바뀌어 표가 새 답으로 바뀌면 같은 차례의 다른 줄에는
+// 주지 않고, 갈 곳이 같은 줄이 같은 표의 다른 차례로 옮겨 갔으면(하나뿐일 때) 그 줄에 준다. 맞는 것이 없으면 아무것도 하지 않는다.
 
-const left = new Map<string, string>()
+/** 떠난 자리 — 열쇠(표 이름:원래 줄 차례)와 갈 곳(없으면 열쇠만 본다). */
+export type ReturnPlace = { key: string; to: string | null }
+
+const left = new Map<string, ReturnPlace>()
 const asked = new Set<string>()
 
-/** 그 화면에서 이 열쇠의 줄 · 칸 링크로 떠난다 — 앞 기록 · 앞 청은 걷는다. */
-export function noteLeft(screen: string, key: string): void {
-  left.set(screen, key)
+/** 줄 · 칸 링크의 갈 곳 글(`data-return-to`) — 여는 원본 공정 · 달. */
+export function returnTo(link: { process: string; month: number }): string {
+  return `${link.process}|${link.month}`
+}
+
+/** 그 화면에서 이 열쇠(· 갈 곳)의 줄 · 칸 링크로 떠난다 — 앞 기록 · 앞 청은 걷는다. */
+export function noteLeft(screen: string, key: string, to: string | null = null): void {
+  left.set(screen, { key, to })
   asked.delete(screen)
 }
 
@@ -23,19 +33,48 @@ export function withdrawReturn(screen: string): void {
   asked.delete(screen)
 }
 
-/** 청이 있으면 떠난 열쇠를 돌려주고 기록 · 청을 걷는다. 청이 없으면 null(기록은 둔다). */
-export function takeReturn(screen: string): string | null {
+/** 청이 있으면 떠난 자리를 돌려주고 기록 · 청을 걷는다. 청이 없으면 null(기록은 둔다). */
+export function takeReturnPlace(screen: string): ReturnPlace | null {
   if (!asked.has(screen)) return null
   asked.delete(screen)
-  const key = left.get(screen) ?? null
+  const place = left.get(screen) ?? null
   left.delete(screen)
-  return key
+  return place
 }
 
-/** 그 칸 안에서 열쇠를 단 요소에 초점을 준다 — 없으면(줄이 바뀌거나 빠짐) 아무것도 하지 않는다. */
-export function focusReturnKey(root: HTMLElement, key: string): boolean {
-  const target = [...root.querySelectorAll<HTMLElement>('[data-return-key]')].find((element) => element.dataset.returnKey === key)
-  if (!target) return false
-  target.focus({ preventScroll: true })
-  return true
+/** takeReturnPlace 의 열쇠만. */
+export function takeReturn(screen: string): string | null {
+  return takeReturnPlace(screen)?.key ?? null
+}
+
+/** 그 칸 안에서 떠난 자리 요소 — 열쇠 · 갈 곳이 함께 맞는 것, 없으면 같은 표에서 갈 곳이 맞는 하나(줄이 다른 차례로 옮겨 감). */
+function findPlace(root: HTMLElement, place: ReturnPlace): HTMLElement | null {
+  const marked = [...root.querySelectorAll<HTMLElement>('[data-return-key]')]
+  const goes = (element: HTMLElement) => place.to === null || element.dataset.returnTo === place.to
+  const exact = marked.find((element) => element.dataset.returnKey === place.key && goes(element))
+  if (exact || place.to === null) return exact ?? null
+  const table = place.key.slice(0, place.key.lastIndexOf(':') + 1)
+  const moved = marked.filter((element) => (element.dataset.returnKey ?? '').startsWith(table) && goes(element))
+  return moved.length === 1 ? (moved[0] ?? null) : null
+}
+
+/** 떠난 자리에 초점을 준다. 그 자리가 앞 답(흐림 — data-stale)이라 새 답을 받는 중이면, 새 답이 선 뒤 초점이 아직 그 요소에 있고 그 요소가
+ *  다른 갈 곳을 그리게 됐으면 갈 곳이 맞는 요소로 옮기고 없으면 초점을 놓는다(같은 줄 칸이 다른 공정을 그린 채 초점을 쥐지 않게). 돌려준
+ *  함수는 지켜보기를 걷는다(화면 칸이 숨거나 내려갈 때). */
+export function returnFocusTo(root: HTMLElement, place: ReturnPlace): () => void {
+  const held = findPlace(root, place)
+  if (!held) return () => undefined
+  held.focus({ preventScroll: true })
+  if (place.to === null || !held.closest('[data-stale]')) return () => undefined
+  const observer = new MutationObserver(() => {
+    if (held.isConnected && held.closest('[data-stale]')) return
+    observer.disconnect()
+    // 그 사이 사용자가 초점을 옮겼거나 줄이 빠져 초점이 이미 놓였으면 손대지 않는다.
+    if (document.activeElement !== held || held.dataset.returnTo === place.to) return
+    const moved = findPlace(root, place)
+    if (moved) moved.focus({ preventScroll: true })
+    else held.blur()
+  })
+  observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-stale', 'data-return-to'] })
+  return () => observer.disconnect()
 }

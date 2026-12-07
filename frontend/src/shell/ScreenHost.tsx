@@ -23,7 +23,7 @@ import {
 import { useQueryClient, type QueryCache } from '@tanstack/react-query'
 import { ApiError, UNHANDLED_CODE } from '../api/client.ts'
 import { useStore } from 'zustand'
-import { focusReturnKey, takeReturn } from '../state/returnFocus.ts'
+import { returnFocusTo, takeReturnPlace } from '../state/returnFocus.ts'
 import { readScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { lastFailure, releaseScreenFailure, screenFailures } from '../state/screenFailures.ts'
 import { chartRetention, holdsCharts, releaseCharts, released } from './chartRetention.ts'
@@ -131,10 +131,12 @@ export function ScreenHost(props: { tabKey: string; label: string; active: boole
   }, [props.active, props.tabKey])
 
   // 「← 그 화면」 으로 돌아오면 떠난 줄 · 칸에 초점(개편 views-23 · F38) — 그 단추가 청했을 때만 한 번, 스크롤은 위에서 되돌린 그대로.
+  // 앞 답(흐림)을 보이며 새 답을 받는 중이면 새 답이 설 때까지 지켜 본다(state/returnFocus — 숨거나 내려가면 걷음).
   useLayoutEffect(() => {
-    if (!props.active || !section.current) return
-    const key = takeReturn(props.tabKey)
-    if (key !== null) focusReturnKey(section.current, key)
+    const root = section.current
+    if (!props.active || !root) return undefined
+    const place = takeReturnPlace(props.tabKey)
+    return place ? returnFocusTo(root, place) : undefined
   }, [props.active, props.tabKey])
 
   // 그림 예산 — 보이면 줄에서 빠지고, 그린 그림을 든 채 숨으면 줄 맨 앞에 선다. 탭을 닫으면(이 집이 내려가면) 빠진다.
