@@ -1,4 +1,4 @@
-# Purpose: 개편 1차 필요 단축 일정 창구 — 모두의 기본 저장 단추 · 카드 표지 글을 본다.
+# Purpose: 개편 1차 필요 단축 일정 창구 — 모두의 기본 저장 단추 · 카드 표지 글 · 이번 주 띠를 본다.
 
 """개편 1차(12-07 보드 답) 필요 단축 일정 창구 몫(`api/shortening_view.py` ·
 `api/shortening_writes.py`).
@@ -251,3 +251,109 @@ def test_the_no_units_mark_help_no_longer_points_at_the_sample_switch(empty_host
         shortening_view.CARD_LABEL,
         NO_UNITS_MARK,
     ]
+
+
+# --------------------------------------------------------------------------- views-26 이번 주 띠
+WEEKLY = f"{VIEW}/weekly"
+
+
+def _log_weeks(goal: tuple[int, int] | None = None) -> list[Any]:
+    """합성 기록 넷(26-W08 ~ W11: 826 · 838 · 815 · 803일)과 고른 최종 목표."""
+    from capa_simulation.persistence.equipment_cache import clear_shortening_progress_cache
+    from capa_simulation.services.shortening_progress_log import ProgressGoal, ProgressWeek
+
+    repository = _equipment()
+    weeks = [ProgressWeek(2026, week) for week in (8, 9, 10, 11)]
+    for week, days in zip(weeks, (826, 838, 815, 803), strict=True):
+        repository.save_shortening_progress_entry(week, days, expected_days=None)
+    if goal is not None:
+        repository.save_shortening_progress_goal(
+            ProgressGoal(goal[0], ProgressWeek(2026, goal[1])), expected_version=0
+        )
+    clear_shortening_progress_cache()
+    return weeks
+
+
+def _weekly(app: Any, today: str, theme: str = "light") -> dict[str, Any]:
+    status, body = _get(app, f"{WEEKLY}?theme={theme}&today={today}")
+    assert status == 200, body
+    return dict(body["data"]["blocks"]["required_shortening/weekly"])
+
+
+def _plain_weekly(theme: str = "light") -> dict[str, Any]:
+    """같은 입력의 지금 앱 그림(`weekly_figure`) — 띠 없이."""
+    from capa_simulation.api import figures
+    from capa_simulation.components.plotly_layout import hover_chart_config
+    from capa_simulation.components.shortening_cumulative import weekly_figure
+    from capa_simulation.persistence.equipment_cache import load_shortening_progress_log
+
+    log = load_shortening_progress_log(str(settings.EQUIPMENT_DUCKDB_PATH.resolve()))
+    payload: dict[str, Any] = figures.build_in_mode(
+        theme,  # type: ignore[arg-type]
+        lambda: figures.figure_payload(
+            weekly_figure(log, {}, label=str), mode=theme, config=hover_chart_config()
+        ),
+    )
+    return payload
+
+
+def _bands(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    return [shape for shape in payload["layout"].get("shapes", []) if shape.get("type") == "rect"]
+
+
+def _words(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        item
+        for item in payload["layout"].get("annotations", [])
+        if item.get("text") == shortening_view.WEEK_BAND_TEXT
+    ]
+
+
+def test_only_this_weeks_slot_gets_the_in_progress_band_and_the_traces_stay(host: Any) -> None:
+    from capa_simulation.design import theme, tokens
+
+    _blocks(host)
+    _log_weeks()
+    drawn = _weekly(host, "2026-03-04")  # 26-W10 — 축 자리 2(W08 · W09 · W10 · W11)
+    plain = _plain_weekly()
+    # 지금 앱 그림의 trace 는 그대로 — 띠는 shape · 글 하나씩만 더한다.
+    assert drawn["data"] == plain["data"]
+    assert len(drawn["layout"].get("shapes", [])) == len(plain["layout"].get("shapes", [])) + 1
+    (band,) = _bands(drawn)
+    assert (band["x0"], band["x1"]) == (1.5, 2.5)
+    assert band["layer"] == "below" and band["line"]["width"] == 0
+    assert band["yref"].startswith("y") and band["xref"] == "x"
+    (word,) = _words(drawn)
+    assert word["x"] == 2 and word["yref"] == "paper" and word["showarrow"] is False
+    with theme.pinned_mode("light"):
+        # 판정 · 강조 색이 아닌 중립 면 · 흐린 글자 — 흑백에서도 낱말로 읽힌다.
+        assert band["fillcolor"] == tokens.BORDER
+        assert word["font"]["color"] == tokens.TEXT_MUTED
+    assert _bands(plain) == [] and _words(plain) == []
+
+
+def test_the_band_follows_the_week_and_leaves_when_today_is_off_the_axis(host: Any) -> None:
+    _blocks(host)
+    _log_weeks()
+    assert [(b["x0"], b["x1"]) for b in _bands(_weekly(host, "2026-03-09"))] == [(2.5, 3.5)]
+    assert [(b["x0"], b["x1"]) for b in _bands(_weekly(host, "2026-02-16"))] == [(-0.5, 0.5)]
+    for off in ("2026-02-15", "2026-03-16", "2026-06-01"):
+        drawn = _weekly(host, off)
+        assert _bands(drawn) == [] and _words(drawn) == [], off
+        assert drawn["layout"] == _plain_weekly()["layout"], off
+
+
+def test_a_goal_week_extends_the_axis_so_a_week_without_a_record_still_gets_the_band(
+    host: Any,
+) -> None:
+    _blocks(host)
+    _log_weeks(goal=(720, 14))  # 축 W08 ~ W14
+    (band,) = _bands(_weekly(host, "2026-03-25"))  # 26-W13 — 기록 없는 주
+    assert (band["x0"], band["x1"]) == (4.5, 5.5)
+    dark = _weekly(host, "2026-03-25", theme="dark")
+    from capa_simulation.design import theme, tokens
+
+    with theme.pinned_mode("dark"):
+        assert _bands(dark)[0]["fillcolor"] == tokens.BORDER
+        assert _words(dark)[0]["font"]["color"] == tokens.TEXT_MUTED
+    assert dark["data"] == _plain_weekly("dark")["data"]

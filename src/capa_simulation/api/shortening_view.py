@@ -2638,9 +2638,72 @@ def files_view_route(request: Request) -> JSONResponse | Response:
     return _answer(build)
 
 
+# 「주차별」 그림 오늘 주 칸 띠의 낱말 — 아직 바뀔 값임을 흑백에서도 낱말로 읽게(12-07 views-26).
+WEEK_BAND_TEXT: Final = "진행 중"
+# 띠 면 — 중립 옅은 면(판정 · 강조 색 아님): 테두리 토큰을 반쯤 비친 면, 선은 없음.
+_WEEK_BAND_OPACITY: Final = 0.5
+
+
+def request_today(query: Mapping[str, str]) -> date:
+    """요청의 업무 오늘 — 시험 판 스위치(`TODAY_QUERY_ENV`)가 켜졌으면 질의 `today`(`parse_ask` 와
+    같은 규칙), 아니면 요청 문맥의 업무 오늘(`business_today`)."""
+    from capa_simulation.api.app import business_today
+
+    if os.environ.get(TODAY_QUERY_ENV, "").strip() == "1" and query.get("today"):
+        try:
+            return date.fromisoformat(str(query.get("today")))
+        except ValueError as error:
+            raise ViewRequestError(422, "bad_today", "오늘 꼴이 아닙니다.") from error
+    return business_today()
+
+
+def this_week_band(figure: Any, log: Any, today: date) -> bool:
+    """「주차별」 그림에 오늘이 든 주 칸의 옅은 세로 띠 + 「진행 중」 을 덧그린다(12-07 views-26 ·
+    보드 weekly-bars (가) — 꺾은선 · 세로축 · 꼬리표는 그대로). 지금 앱 그림 함수(`weekly_figure`)는
+    고치지 않고 새 서버가 받은 그림에만 shape · 글 하나씩을 더한다(trace 는 그대로).
+
+    가로축은 첫 기록(또는 목표 주)부터 마지막 기록 · 목표 주까지 모든 주의 차례 자리(0, 1, …)다
+    (`weekly_figure` 의 축과 같은 셈 — 공개 `ProgressWeek` 차례로 센다). 오늘 주가 그 밖이면 띠가
+    없다. 글은 그림 칸 위 여백(띠 머리 위)에 흐린 글자로 선다. 띠를 그렸으면 참."""
+    from capa_simulation.design import tokens
+    from capa_simulation.services.shortening_progress_log import ProgressWeek
+
+    weeks = [entry.week for entry in log.entries]
+    if log.goal.goal is not None:
+        weeks.append(log.goal.goal.week)
+    if not weeks:
+        return False
+    first, last = min(weeks), max(weeks)
+    current = ProgressWeek.of(today)
+    if not first <= current <= last:
+        return False
+    position = first.weeks_until(current)
+    figure.add_vrect(
+        x0=position - 0.5,
+        x1=position + 0.5,
+        fillcolor=tokens.BORDER,
+        opacity=_WEEK_BAND_OPACITY,
+        layer="below",
+        line_width=0,
+    )
+    figure.add_annotation(
+        x=position,
+        y=1,
+        xref="x",
+        yref="paper",
+        text=WEEK_BAND_TEXT,
+        showarrow=False,
+        xanchor="center",
+        yanchor="bottom",
+        font={"color": tokens.TEXT_MUTED, "size": 12},
+    )
+    return True
+
+
 def weekly_route(request: Request) -> JSONResponse | Response:
     """「주차별」 그림 — 기록 · 목표 · 넣기 스냅숏 까닭으로 지금 화면과 같은 그림(`weekly_figure`)을
-    요청 테마로 굽는다. 기록이 없으면 덩이 없이 답한다."""
+    요청 테마로 굽고 오늘 주 칸 「진행 중」 띠를 덧그린다(`this_week_band`). 기록이 없으면 덩이 없이
+    답한다."""
     from capa_simulation.api import figures
     from capa_simulation.api.app import envelope, refusal, served_meta
 
@@ -2674,12 +2737,14 @@ def weekly_route(request: Request) -> JSONResponse | Response:
             label = (
                 _process_labels(source.database).label if changes and source is not None else str
             )
-            out[f"{VIEW}/weekly"] = figures.build_in_mode(
-                mode,
-                lambda: figures.figure_payload(
-                    weekly_figure(log, changes, label=label), mode=mode, config=hover_chart_config()
-                ),
-            )
+            today = request_today(request.query_params)
+
+            def themed() -> dict[str, Any]:
+                figure = weekly_figure(log, changes, label=label)
+                this_week_band(figure, log, today)
+                return figures.figure_payload(figure, mode=mode, config=hover_chart_config())
+
+            out[f"{VIEW}/weekly"] = figures.build_in_mode(mode, themed)
         return envelope({"blocks": out, "meta": served_meta()})
 
     return _answer(build)
