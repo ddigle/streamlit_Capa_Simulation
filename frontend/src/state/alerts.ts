@@ -32,6 +32,8 @@ export type AlarmRow = {
   /** 「그 화면으로」 가 닿은 뒤 그 화면에 넘길 대상(지금 alerts.GotoTarget — 줄이 들고 다닌다). 없으면 null. */
   target: GotoTarget | null
   tables: NonNullable<AlertNote['tables']>
+  /** 딸린 표에 든 공정(개편 views-14 — 서버 `processes`). 없으면 딸린 표의 「공정」 칸에서 같은 셈으로 뽑는다(`rowProcesses`). */
+  processes?: ProcessHit[]
   key: string
   /** 마지막 시각(지금 row.last) — 같은 사건이 다시 나면 그 시각으로 오르고 줄은 맨 앞(가장 새 것)으로 간다. */
   at: number
@@ -88,8 +90,66 @@ type AlertsState = {
   markRead: (ids: readonly string[]) => void
 }
 
-/** Alarm 판 거르기(지금 alert_center `C.filter`) — 단계('all' 이면 모두) · 화면 이름('' 이면 모든 화면) · 닫힌 것 숨김. */
-export type AlarmFilter = { level: string; page: string; hideResolved: boolean }
+/** Alarm 판 거르기(지금 alert_center `C.filter`) — 단계('all' 이면 모두) · 화면 이름('' 이면 모든 화면) · 닫힌 것 숨김, 공정 이름
+ *  (개편 views-14 — 없거나 '' 이면 모든 공정). */
+export type AlarmFilter = { level: string; page: string; hideResolved: boolean; process?: string }
+
+/** 알림 줄에 걸린 공정 하나(개편 views-14) — 원래 이름 · 표시명 · 딸린 표의 그 공정 줄 수(서버 api/alert_capture.py `note_processes`). */
+export type ProcessHit = { name: string; label: string; rows: number }
+
+/** 공정을 넓힌 표지 꼴 — 서버가 받은 표지에 단 `processes`(api/types.ts AlertNote 는 그대로 두고 여기서 넓힌다). */
+export type ProcessNote = AlertNote & { processes?: ProcessHit[] }
+
+/** 딸린 표의 공정 칸 이름(서버 `alert_capture.PROCESS_COLUMN` · 지금 알림 표와 같은 글 — 표시명은 표의 `shown`). */
+export const PROCESS_COLUMN = '공정'
+
+/** 딸린 표들에 든 공정 — 서버 `note_processes` 와 같은 셈(공정 칸 값마다 표시명 · 줄 수, 처음 나온 차례, 빈 값은 뺌). */
+export function tableProcesses(tables: readonly NonNullable<AlertNote['tables']>[number][]): ProcessHit[] {
+  const found = new Map<string, ProcessHit>()
+  for (const table of tables) {
+    const at = table && Array.isArray(table.columns) ? table.columns.indexOf(PROCESS_COLUMN) : -1
+    if (at < 0 || !Array.isArray(table.rows)) continue
+    const shown = table.shown?.[PROCESS_COLUMN] ?? {}
+    for (const row of table.rows) {
+      const value = row[at]
+      if (value === null || value === undefined || !String(value).trim()) continue
+      const name = String(value)
+      const hit = found.get(name) ?? { name, label: shown[name] ?? name, rows: 0 }
+      hit.rows += 1
+      found.set(name, hit)
+    }
+  }
+  return [...found.values()]
+}
+
+/** 줄에 걸린 공정 — 서버가 실은 것, 없으면 딸린 표에서 뽑은 것. */
+export function rowProcesses(row: AlarmRow): ProcessHit[] {
+  return row.processes ?? tableProcesses(row.tables)
+}
+
+/** 공정 거르기 고를 거리 — 줄에 있는 공정마다 그 공정이 걸린 줄 수(「DEMO-공정 B (3)」), 가장 새 줄의 것부터. */
+export function alarmProcesses(rows: readonly AlarmRow[]): { name: string; label: string; count: number }[] {
+  const found = new Map<string, { name: string; label: string; count: number }>()
+  for (const row of [...rows].reverse()) {
+    for (const hit of rowProcesses(row)) {
+      const held = found.get(hit.name) ?? { name: hit.name, label: hit.label, count: 0 }
+      held.count += 1
+      found.set(hit.name, held)
+    }
+  }
+  return [...found.values()]
+}
+
+/** 고른 공정이 그 줄의 딸린 표에 든 줄 수(공정 거르기 동안 줄마다 「(n)」) — 고른 공정이 없으면 null. */
+export function processRows(row: AlarmRow, process: string | undefined): number | null {
+  if (!process) return null
+  return rowProcesses(row).find((hit) => hit.name === process)?.rows ?? 0
+}
+
+function processesOf(note: AlertNote): { processes?: ProcessHit[] } {
+  const processes = (note as ProcessNote).processes
+  return Array.isArray(processes) ? { processes } : {}
+}
 
 export const NO_FILTER: AlarmFilter = { level: 'all', page: '', hideResolved: false }
 
@@ -102,6 +162,7 @@ export function visibleRows(rows: readonly AlarmRow[], filter: AlarmFilter): Ala
       (row) =>
         (filter.level === 'all' || row.level === filter.level) &&
         (!filter.page || row.page === filter.page) &&
+        (!filter.process || rowProcesses(row).some((hit) => hit.name === filter.process)) &&
         !(filter.hideResolved && row.kind === 'state' && row.resolvedAt !== null),
     )
     .sort((a, b) => b.at - a.at)
@@ -291,6 +352,7 @@ export function createAlertsStore(storage = true) {
               tab: note.tab ?? '',
               target: note.target ?? null,
               tables: note.tables ?? [],
+              ...processesOf(note),
               cause: note.cause ?? '',
               detail: note.detail ?? '',
               opened,
@@ -343,6 +405,8 @@ export function createAlertsStore(storage = true) {
             ...before,
             ...fresh,
             tables: note.tables?.length ? note.tables : before.tables,
+            // 공정은 딸린 표를 따른다 — 새 알림이 표를 갈 때만 그 알림의 공정으로(표를 두면 앞 공정 그대로).
+            ...(note.tables?.length ? { processes: (note as ProcessNote).processes } : {}),
             target: note.target ?? before.target,
             at: now,
             n: before.n + 1,
@@ -359,6 +423,7 @@ export function createAlertsStore(storage = true) {
             scopeLabel: note.scope_label ?? '',
             target: note.target ?? null,
             tables: note.tables ?? [],
+            ...processesOf(note),
             key,
             at: now,
             first: now,

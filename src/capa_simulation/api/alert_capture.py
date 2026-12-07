@@ -12,16 +12,46 @@ Capa 선례) 함수를 그대로 부르고 표지만 받는다 — 글 · 지문
 - `current_page` 는 이 화면 이름 · 주소를 돌려준다 — 지금 앱은 `app.py` 가 회차마다 세션에 적는
   값이다(`alerts.note_page`). 전문 첫머리(「산출 결과 › 대당 Capa — …」)가 이 값에서 나온다.
 - 나간 뒤에는 늘 원래 함수로 되돌린다(시험이 그 사이 다른 대역을 끼웠어도 그 대역으로).
+- 받은 표지마다 딸린 표(`tables`)의 공정 칸에 든 공정을 뽑아 `processes` 로 붙인다(개편 1차
+  views-14 — Alarm 판 「공정」 거르기). 공정 칸이 없는 표지에는 붙이지 않는다. 지금 알림 함수 ·
+  지금 앱 알림 칸은 그대로다(지문 알림 견줄 칸 밖).
 """
 
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Final
 
 _LOCK = threading.Lock()
+# 딸린 표의 공정 칸 이름(지금 알림 표 `components/state_alerts.alert_table` 의 `PROCESS_COLUMN` 과
+# 같은 글 — 표시명은 표의 `shown` 칸).
+PROCESS_COLUMN: Final = "공정"
+
+
+def note_processes(note: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """표지의 딸린 표들에 든 공정 — 공정 칸 값마다 `{"name": 원래 이름, "label": 표시명,
+    "rows": 그 공정 줄 수}`, 처음 나온 차례. 앞부분만 실은 표는 실은 줄만 센다. 빈 값은 뺀다."""
+    found: dict[str, dict[str, Any]] = {}
+    for table in note.get("tables") or ():
+        if not isinstance(table, Mapping):
+            continue
+        columns = list(table.get("columns") or ())
+        if PROCESS_COLUMN not in columns:
+            continue
+        at = columns.index(PROCESS_COLUMN)
+        shown = (table.get("shown") or {}).get(PROCESS_COLUMN) or {}
+        for row in table.get("rows") or ():
+            value = row[at] if at < len(row) else None
+            if value is None or not str(value).strip():
+                continue
+            name = str(value)
+            hit = found.setdefault(
+                name, {"name": name, "label": str(shown.get(name, name)), "rows": 0}
+            )
+            hit["rows"] += 1
+    return list(found.values())
 
 
 @contextmanager
@@ -57,3 +87,6 @@ def captured(page: str, href: str) -> Iterator[list[dict[str, Any]]]:
     for note in bucket:
         if not note.get("page"):
             note["page"], note["href"] = page, href
+        processes = note_processes(note)
+        if processes:
+            note["processes"] = processes

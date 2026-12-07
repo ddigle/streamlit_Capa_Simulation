@@ -1,4 +1,4 @@
-// Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음 · 같은 알림은 「×n」 · 상태 열쇠 하나에 한 칸) · 머리 Alarm 패널(지금 alert_center 판 꼴 — 줄 · 안 읽음 띠 · 로그 펼침과 복사 · 딸린 표와 CSV · 단계 · 화면 거르기 · 닫힌 것 숨김 · 모두 읽음 · 「정본 아님」 표지의 줄 찾기).
+// Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음 · 같은 알림은 「×n」 · 상태 열쇠 하나에 한 칸) · 머리 Alarm 패널(지금 alert_center 판 꼴 — 줄 · 안 읽음 띠 · 로그 펼침과 복사 · 딸린 표와 CSV · 단계 · 화면 · 공정 거르기 · 닫힌 것 숨김 · 모두 읽음 · 「정본 아님」 표지의 줄 찾기).
 // 글은 서버가 지은 그대로(alerts 표지)이고 칸 글은 지금 알림 칸 글 표다.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { AlertTable } from '../api/types.ts'
@@ -6,7 +6,9 @@ import {
   NO_FILTER,
   TOAST_MS,
   alarmPages,
+  alarmProcesses,
   alertsStore,
+  processRows,
   useAlerts,
   visibleRows,
   type AlarmFilter,
@@ -289,6 +291,8 @@ function Row(props: {
   manual: boolean
   onManual: (on: boolean) => void
   onGo: (href: string, row?: AlarmRow) => void
+  /** 공정 거르기 동안 그 공정이 이 줄의 딸린 표에 든 줄 수(개편 views-14 — 「(n)」). 거르지 않으면 null. */
+  processRows?: number | null
 }) {
   const { row, texts } = props
   // 안내 줄은 로그가 없다(지금 row.level !== 'info'). 펼치면 윗줄 전문을 끝까지 보인다(자리에 마크만 남은 오류는 여기가 글을 읽는 자리).
@@ -315,6 +319,9 @@ function Row(props: {
         <span className="capa-alarm-tx" title={row.full}>
           {row.full}
         </span>
+        {props.processRows !== null && props.processRows !== undefined ? (
+          <span className="capa-alarm-proc" data-testid="capa-alarm-proc">{`(${props.processRows})`}</span>
+        ) : null}
       </div>
       <div className="capa-alarm-meta">
         {page ? <span>{page}</span> : null}
@@ -618,6 +625,9 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
   )
 }
 
+/** 공정 거르기 칸 글(개편 views-14) — 서버 알림 칸 글 표(texts)에 아직 없어 여기 둔다(있으면 서버 글). */
+const PROCESS_TEXTS = { process_filter: '공정 거르기', all_processes: '모든 공정' } as const
+
 /** 판 안 탭 자리(지금 alert_center PANEL_TABBABLE). */
 const PANEL_TABBABLE = 'button:enabled, input:enabled, textarea:enabled, a[href], [tabindex="0"], select:enabled'
 
@@ -677,8 +687,11 @@ export function AlarmPanel(props: {
   const pages = useMemo(() => alarmPages(rows), [rows])
   // 고른 화면의 줄이 모두 보관에서 걷히면 「모든 화면」 으로 돌아간다(지금 paintList).
   if (filter.page && !pages.includes(filter.page)) setFilter({ ...filter, page: '' })
+  // 공정 거르기(개편 views-14) — 고를 거리는 줄에 걸린 공정마다 줄 수. 고른 공정의 줄이 모두 걷히면 「모든 공정」 으로 돌아간다.
+  const processes = useMemo(() => alarmProcesses(rows), [rows])
+  if (filter.process && !processes.some((hit) => hit.name === filter.process)) setFilter({ ...filter, process: '' })
   const shown = useMemo(() => visibleRows(rows, filter), [rows, filter])
-  const paintKey = props.open ? `${rev}|${filter.level}|${filter.page}|${filter.hideResolved}|${readTick}` : ''
+  const paintKey = props.open ? `${rev}|${filter.level}|${filter.page}|${filter.hideResolved}|${filter.process ?? ''}|${readTick}` : ''
   // 판을 그린 때의 안 읽은 줄 — 머리 수와 줄 왼쪽 안 읽음 띠가 이 값이다(지금 paintList 가 markRead 앞에 그림). 띠는 다음에 그릴
   // 때까지(줄이 들어옴 · 거르기 · 모두 읽음 · 다시 열기) 남고 판을 닫으면 걷힌다(지금 closePanel).
   const [painted, setPainted] = useState<{ key: string; unread: ReadonlySet<string> }>({ key: '', unread: new Set() })
@@ -826,6 +839,20 @@ export function AlarmPanel(props: {
             </option>
           ))}
         </select>
+        <select
+          aria-label={props.texts.process_filter ?? PROCESS_TEXTS.process_filter}
+          data-testid="capa-alarm-process"
+          value={filter.process ?? ''}
+          disabled={!processes.length && !filter.process}
+          onChange={(event) => setFilter({ ...filter, process: event.target.value })}
+        >
+          <option value="">{props.texts.all_processes ?? PROCESS_TEXTS.all_processes}</option>
+          {processes.map((hit) => (
+            <option key={hit.name} value={hit.name}>
+              {`${hit.label} (${hit.count})`}
+            </option>
+          ))}
+        </select>
         <label>
           <input type="checkbox" checked={filter.hideResolved} onChange={(event) => setFilter({ ...filter, hideResolved: event.target.checked })} />
           {` ${props.texts.hide_resolved ?? ''}`}
@@ -848,6 +875,7 @@ export function AlarmPanel(props: {
               manual={manualCopy === row.id}
               onManual={(on) => setManualCopy((held) => (on ? row.id : held === row.id ? null : held))}
               onGo={props.onGo}
+              processRows={processRows(row, filter.process)}
             />
           ))
         ) : (
