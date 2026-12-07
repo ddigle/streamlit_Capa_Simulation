@@ -256,10 +256,12 @@ interface RowProps {
   indexW?: number
   /** 고친 줄 표지 — 바뀐 칸이 있는 줄의 보이는 첫 칸 왼쪽에 막대(범용 편집 그리드만 — 로컬 · editorLook 표는 끔, grid-07). */
   rowMark?: boolean
+  /** 막대 「틀린 값 모두 표시」 를 켠 동안 — 불러온 값이 범위 밖인 칸에 칠(grid-14, 보기만). */
+  showOut?: boolean
 }
 
 const GridRow = memo(function GridRow(props: RowProps) {
-  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, paint, edge, gridId, found, nowCell, markerW, marked, hidden, last, indexW = 0, rowMark = false } = props
+  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, paint, edge, gridId, found, nowCell, markerW, marked, hidden, last, indexW = 0, rowMark = false, showOut = false } = props
   const subscribe = useCallback((listener: () => void) => store.subscribeRow(src, listener), [store, src])
   useSyncExternalStore(subscribe, () => store.rowVersion(src))
   const cells = []
@@ -297,6 +299,7 @@ const GridRow = memo(function GridRow(props: RowProps) {
     if (!isKey && store.shell.fadedCols?.[vc]) className += ' is-faded'
     if (c < frozen) className += c === frozen - 1 ? ' cg-frozen cg-frozen-last' : ' cg-frozen'
     if (dirty) className += ' is-dirty'
+    else if (showOut && !isKey && store.isOutOfRange(src, vc)) className += ' is-out'
     if (bad) className += ' is-bad'
     // 빈 필수 칸(지금 required=True · 고칠 수 있는 칸) — glide 가 오른쪽 위에 강조색 세모를 그린다(로컬 편집 표 몫은 grid.css).
     else if (!isKey && store.shell.requiredCols?.[vc] && !store.shell.lockedCols?.[vc]) {
@@ -949,6 +952,9 @@ export function EditGrid(props: EditGridProps) {
   const [findTarget, setFindTarget] = useState<{ row: number; c: number } | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [full, setFull] = useState(false)
+  // 「틀린 값 모두 표시」 — 서버가 범위 밖 칸 목록을 실은 표(기준 정보 효율 · Lot · WF 측정률)에만 막대 단추가 선다(grid-14).
+  const outOn = toolbarOn && store.shell.outOfRange !== undefined
+  const [showOut, setShowOut] = useState(false)
   // 로컬 편집 표 막대의 찾기 칸 — 찾기 단추 · Ctrl+F 로 연다(지금 st.data_editor 막대).
   const [searching, setSearching] = useState(false)
   const findInput = useRef<HTMLInputElement | null>(null)
@@ -1702,6 +1708,7 @@ export function EditGrid(props: EditGridProps) {
         rowH={rowH}
         headH={HEAD_H}
         rowMark={!glideLook}
+        showOut={outOn && showOut}
         widths={widths}
         lefts={lefts}
         frozen={frozen}
@@ -2069,6 +2076,8 @@ export function EditGrid(props: EditGridProps) {
           }
           onChanges={(event) => gridCommand(event, () => setDrawerOpen((open) => !open))}
           onFull={toggleFull}
+          showOut={outOn ? showOut : null}
+          onShowOut={(event) => gridCommand(event, () => setShowOut((on) => !on))}
         />
       ) : null}
       <div ref={frameRef} className={drawer ? 'cg-frame has-drawer' : 'cg-frame'}>
@@ -2194,6 +2203,12 @@ export function EditGrid(props: EditGridProps) {
         </span>
         <span className="cg-status-note">{activeBad ? `${activeBad.text} — ${errorText(activeBad.code, anchor.c - store.keyCount)}` : note}</span>
         <span className="cg-status-summary">{summary}</span>
+        {outOn && showOut ? (
+          // 켠 동안 범위 밖 칸 수 — 색만으로 말하지 않는다(grid-14).
+          <span className="cg-status-out" data-testid="cg-status-out">
+            {say('outOfRangeCount', store.outOfRangeCount())}
+          </span>
+        ) : null}
         {props.scope ? (
           <span className="cg-status-scope" title={props.scope}>
             {props.scope}

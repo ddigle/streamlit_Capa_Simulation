@@ -111,12 +111,19 @@ KEYS_TEXTS: Final[Mapping[str, str]] = {
     "keyDo.findStep": "찾기 칸 — 다음 일치(Shift 는 이전)",
     "keyDo.findClear": "찾기 칸 — 지우기",
 }
+# 막대 「틀린 값 모두 표시」 · 상태 줄 범위 밖 칸 수(grid-14 show-invalid (가) — 범위 밖
+# 칸 목록을 싣는 표만 단추가 선다).
+INVALID_TEXTS: Final[Mapping[str, str]] = {
+    "showInvalid": "틀린 값 모두 표시",
+    "outOfRangeCount": "범위 밖 {n}칸",
+}
 SEND_TEXTS: Final[Mapping[str, str]] = {
     "sending": "보내는 중",
     "retrying": "서버에 닿지 않아 다시 보내는 중",
     "refused": "서버가 고침을 받지 않아 읽기 전용으로 바꿨습니다 — 표를 다시 여세요",
     "errorCount": "고칠 칸 {n}",
     **KEYS_TEXTS,
+    **INVALID_TEXTS,
 }
 TABLES: Final[Mapping[str, TableSource]] = {
     "RQ_UPEH": TableSource("RQ_UPEH", "UPEH", None, eg.ValueFormat("sig", 6), "UPEH"),
@@ -364,6 +371,23 @@ def shell_payload(item: GridDraft) -> dict[str, Any]:
         # 보내기 장치가 한 요청을 이 안으로 나눈다(넘으면 413 — 그 뒤 고침이 모두 막힌다).
         "limits": {"opsPerRequest": OPS_PER_REQUEST, "bodyBytes": BODY_LIMIT},
     }
+
+
+def out_of_range(item: GridDraft) -> list[list[int]]:
+    """불러온 값(양식 — 원본 · 저장해 둔 값) 가운데 그 표 형식 하한 · 상한 밖인 칸 [줄, 값 칸].
+    지금 「원본과 같은 값은 범위 검사 안 함」(편집 표 명세 12)으로 보통 칸인 칸을 막대 「틀린
+    값 모두 표시」 가 한 번에 칠하게 서버가 짓는다(grid-14 — 결정 4). 칸 검증 규칙은 그대로."""
+    fmt = item.spec.fmt
+    low, high = fmt.min_value, fmt.max_value
+    out: list[list[int]] = []
+    for row, values in enumerate(item.index.values.tolist()):
+        for col, value in enumerate(values):
+            number = _number(value)
+            if not isinstance(number, float):
+                continue
+            if (high is not None and number > high) or (low is not None and number < low):
+                out.append([row, col])
+    return out
 
 
 def _cells(item: GridDraft) -> dict[str, Any]:

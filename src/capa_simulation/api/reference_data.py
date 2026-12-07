@@ -924,6 +924,11 @@ def _shell(ctx: Context, item: grid_drafts.GridDraft) -> dict[str, Any]:
         {"name": COLUMN_LABELS.get(column, column)} for column in item.spec.key_columns
     ]
     shell["keyText"] = _key_text(ctx, item.spec.table, item.template)
+    # 상한이 있는 표(효율 · Lot · WF 측정률)만 — 범위 밖 칸 목록을 껍데기 칸으로(지문 덩이
+    # build_base 본문 밖 · 막대 「틀린 값 모두 표시」 가 이 칸이 있는 표에만 선다 — grid-14).
+    fmt = GRID_FORMATS.get(item.spec.table)
+    if fmt is not None and fmt.max_value is not None:
+        shell["outOfRange"] = grid_drafts.out_of_range(item)
     return shell
 
 

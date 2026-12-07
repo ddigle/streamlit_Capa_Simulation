@@ -1,6 +1,6 @@
 // Purpose: 편집 표 바닥 — 표 도구 막대 · 적용 전 변경 서랍 · 칸 폭 장치.
 // 지금 범용 그리드 eg_toolbar.js 와 같은 차례 · 같은 글이다:
-// [찾기 칸 ▲ ▼ 찾은 수] | [되돌리기] [다시 실행] | [칸 폭 맞춤] [적용 전 (n)] [단축키] [전체 화면]. 글은 서버 글 표(edit_grid_texts.texts —
+// [찾기 칸 ▲ ▼ 찾은 수] | [되돌리기] [다시 실행] | [칸 폭 맞춤] [틀린 값 모두 표시 — 범위 밖 칸 목록을 실은 표만] [적용 전 (n)] [단축키] [전체 화면]. 글은 서버 글 표(edit_grid_texts.texts —
 // 결정 4)에서 읽고 브라우저는 `{n}` 같은 칸만 채운다. 그림 단추는 Material Symbols 글자(지금 TB_GLYPH)이고 이름은 풍선 · aria-label 이다.
 // 순수 셈(찾기 · 변경 목록 · 폭)은 core/ 의 쌍둥이 모듈(search · changes · width)이 맡는다. 「단축키」 단추는 막대가 여는 판 한 곳에
 // 키 등록부(core/keys)의 범용 갈래 줄을 「키 · 하는 일」 로 싣는다(UI-INP-02 — 하는 일 글은 서버 KEYS_TEXTS).
@@ -23,7 +23,7 @@ const CELL_PAD = 16
 const HEAD_PAD = 30
 export const FIND_MS = 120
 export const CHANGES_LIMIT = 500
-const GLYPH = { undo: 'undo', redo: 'redo', fit: 'fit_width', keys: 'keyboard', full: 'fullscreen', fullExit: 'fullscreen_exit' } as const
+const GLYPH = { undo: 'undo', redo: 'redo', fit: 'fit_width', out: 'rule', keys: 'keyboard', full: 'fullscreen', fullExit: 'fullscreen_exit' } as const
 // 값이 글인 형식 — 폭을 잴 때 수 칸 규칙(가장 긴 글보다 두 글자 넘게 짧은 글은 재지 않음)을 쓰지 않는다.
 const TEXT_KINDS: readonly string[] = ['text', 'suggest']
 
@@ -175,6 +175,9 @@ export interface ToolbarProps {
   onFit: (event: ReactMouseEvent) => void
   onChanges: (event: ReactMouseEvent) => void
   onFull: () => void
+  /** 「틀린 값 모두 표시」 켬 상태 — null 이면 단추 없음(범위 밖 칸 목록을 싣지 않는 표 — grid-14). */
+  showOut?: boolean | null
+  onShowOut?: (event: ReactMouseEvent) => void
 }
 
 /** 도구 막대 한 줄 — 지금 tbInit 의 차례 그대로. */
@@ -240,6 +243,19 @@ export function GridToolbar(props: ToolbarProps) {
       >
         {GLYPH.fit}
       </button>
+      {props.showOut === null || props.showOut === undefined ? null : (
+        <button
+          type="button"
+          className="cg-tb-btn cg-tb-glyph"
+          aria-label={t('showInvalid', '틀린 값 모두 표시')}
+          title={t('showInvalid', '틀린 값 모두 표시')}
+          aria-pressed={props.showOut}
+          data-key="cg-show-invalid"
+          onClick={(event) => props.onShowOut?.(event)}
+        >
+          {GLYPH.out}
+        </button>
+      )}
       <button type="button" className="cg-tb-btn cg-tb-changes" title={t('changes', '적용 전 변경')} aria-pressed={drawerOpen} onClick={onChanges}>
         {`${t('changesButton', '적용 전')} (${tbNumber(cells)})`}
       </button>

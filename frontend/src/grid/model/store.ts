@@ -39,6 +39,11 @@ export interface GridShell {
   texts?: GridTexts
   /** 서버 창구 상한 — 한 요청의 op 수 · 본문 바이트(서버 OPS_PER_REQUEST · BODY_LIMIT 그대로). */
   limits?: { opsPerRequest?: number; bodyBytes?: number }
+  /**
+   * 불러온 값 가운데 그 칸 형식 하한 · 상한 밖인 칸 [줄, 값 칸](grid-14 show-invalid — 서버가 짓는다). 이 칸이 있는 표에만 막대 「틀린 값 모두
+   * 표시」 가 선다(기준 정보 효율 · Lot · WF 측정률). 보기만 — 고칠 칸 셈 · 적용 막힘에 들지 않는다.
+   */
+  outOfRange?: [number, number][]
 }
 
 export interface DraftCells {
@@ -93,6 +98,26 @@ export class GridStore {
     this.rows = shell.rows
     this.template = shell.values.flat()
     this.versions = new Uint32Array(Math.max(shell.rows, 1))
+    this.outCells = this.outSet(shell)
+  }
+
+  private outCells: ReadonlySet<number>
+
+  private outSet(shell: GridShell): ReadonlySet<number> {
+    return new Set((shell.outOfRange ?? []).map(([r, vc]) => r * shell.valueCols.length + vc))
+  }
+
+  /** 불러온 값이 형식 범위 밖이고 아직 고치지 않은 칸인가(고쳐 바뀐 칸은 칸 검증이 맡는다 — 범위 안 값으로 고치면 걷힘). */
+  isOutOfRange(r: number, vc: number): boolean {
+    const cell = this.cellIndex(r, vc)
+    return this.outCells.has(cell) && !this.dirtyAt(cell)
+  }
+
+  /** 지금 범위 밖으로 칠할 칸 수(상태 줄 「범위 밖 n칸」). */
+  outOfRangeCount(): number {
+    let n = 0
+    for (const cell of this.outCells) if (!this.dirtyAt(cell)) n += 1
+    return n
   }
 
   /** 적용 뒤 — 양식을 갈아 끼우고 초안을 비운다(줄 · 칸 꼴은 같다는 전제). */
@@ -100,6 +125,7 @@ export class GridStore {
     this.shell = shell
     this.rows = shell.rows
     this.template = shell.values.flat()
+    this.outCells = this.outSet(shell)
     this.draft.clear()
     this.badCells.clear()
     this.overlay.clear()
