@@ -374,8 +374,9 @@ def test_no_cutoff_stops_with_one_grey_line(tmp_path: Path) -> None:
         # 저장본이 없다 — 호기 없음 표지(값 한 마디 + 풍선)가 본문 머리에 선다(샘플 스위치는
         # 없다 — AE11).
         assert blocks[f"{G}.mark"]["text"] == "조회할 호기 없음"
-        assert blocks[f"{G}.mark"]["help"].startswith(
-            "가용설비 현황 「설비 마스터」 탭에서 호기를 입력하거나"
+        # 풍선은 새 앱 글 — 「샘플 데이터」 스위치 구절 없음(stale-texts (가)).
+        assert blocks[f"{G}.mark"]["help"] == (
+            "가용설비 현황 「설비 마스터」 탭에서 호기를 입력하면 화면을 살펴볼 수 있습니다."
         )
         line = blocks[f"{G}.lines"]["items"][0]
         assert line["text"] == "공정별 Cut-off 가 없습니다."
