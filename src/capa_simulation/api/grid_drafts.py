@@ -408,6 +408,10 @@ def shell_payload(item: GridDraft) -> dict[str, Any]:
         "table": spec.table,
         "title": spec.title,
         "keyCols": [{"name": name} for name in spec.key_columns],
+        # 첫 식별 분류 칸 자리(원본 칸 이름으로 가름 — 적용 기록 칸 줄 글과 같은 수). 화면이
+        # 칸 이름을 짧은 머리 글로 받는 표(기준 정보)에서도 서랍 거름 표지 · 상태 줄 이름이
+        # 같은 칸을 쓴다.
+        "idKey": id_key_index(spec.key_columns),
         "valueCols": list(spec.value_columns),
         "fmt": eg.format_payload(spec.fmt),
         "rows": len(item.index.keys),

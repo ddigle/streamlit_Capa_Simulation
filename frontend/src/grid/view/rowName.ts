@@ -17,8 +17,11 @@ export function idKeyIndex(names: readonly string[]): number {
 
 /** 그 줄의 짧은 이름 — 첫 식별 분류 칸 글. 분류 칸이 없거나 그 칸이 비면 빈 글(부르는 쪽이 물러섬). */
 export function shortRowName(store: GridStore, row: number): string {
-  // 원본 칸 이름(name — 「양산구분」)으로 가른다 — 머리 글(label)은 짧은 이름(「양산」)일 수 있다.
+  // 서버가 실은 자리(idKey — 원본 칸 이름으로 가른 수)를 먼저 쓴다: 기준 정보 편집 표 껍데기는 칸 이름(name)이 짧은 머리 글(「양산」 ·
+  // 「속성」)이라 화면에서 다시 가르면 서버 적용 기록 칸 줄 글과 다른 칸을 고를 수 있다. 없으면(로컬 편집 표 등) 원본 칸 이름(name —
+  // 「양산구분」)으로 가른다 — 머리 글(label)은 짧은 이름(「양산」)일 수 있다.
   const names = store.shell.keyCols.slice(0, store.keyCount).map((column) => column.name)
-  const at = idKeyIndex(names)
+  const given = store.shell.idKey
+  const at = typeof given === 'number' && given >= 0 && given < names.length ? given : idKeyIndex(names)
   return at < 0 ? '' : store.keyText(row, at)
 }

@@ -14,6 +14,8 @@ export interface GridShell {
   title: string
   /** label 은 머리 글(없으면 name — 지금 그리드 eg_core egHead 와 같다). */
   keyCols: { name: string; label?: string; width?: number }[]
+  /** 첫 식별 분류 칸 자리(서버 api/grid_drafts.id_key_index — 원본 칸 이름으로 가름). 없으면 화면이 칸 이름으로 가른다(view/rowName). */
+  idKey?: number | null
   valueCols: string[]
   /** 값 칸 머리에 보일 이름(없으면 칸 이름 — 예 입력 비가동 「26.01」). */
   valueLabels?: string[]
