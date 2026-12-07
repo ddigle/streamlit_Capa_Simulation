@@ -21,7 +21,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
 import { filterChoices, viewButton, viewRows } from '../../ui/tableView.ts'
-import { isDraftMoved, SCREEN } from './api.ts'
+import { isDraftMoved, reopenedRefusal, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 import {
   applyDowntime,
@@ -272,6 +272,12 @@ export function DowntimeTable(props: {
 
   // 거절 — 표가 그 사이 바뀌었으면(stale_table) 알리고 다시 읽는다(적용 전 편집은 버린다), 나머지는 알림만.
   const refused = (error: unknown) => {
+    // 남의 저장 뒤 첫 「편집본에 적용」 — 넣지 않았다는 지금 거절 글을 이 표 자리에(others-save (나)). 다시 연 편집본은 설비 마스터가 들인다.
+    const reopened = reopenedRefusal(error)
+    if (reopened) {
+      tellText('error', 'FL-04', reopened)
+      return
+    }
     // 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 열고 이 표도 새 번호로 다시 읽는다.
     if (isDraftMoved(error)) return
     if (staleTable(error)) {

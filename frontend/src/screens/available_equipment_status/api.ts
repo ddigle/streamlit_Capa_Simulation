@@ -156,8 +156,32 @@ export function isDraftMoved(error: unknown): error is DraftMovedError {
   return error instanceof DraftMovedError
 }
 
+// 남의 저장(같은 설비 쌍의 저장본이 옮음) 뒤 이 탭의 첫 조작(설비 마스터 칸 고침 · 불러오기 · 작은 편집표 「편집본에 적용」)의 답 —
+// 서버는 그 누름을 얹지 않고 최신 저장본으로 다시 연 편집본 전체를 싣는다(200 `{draftReopened: 편집본}` — others-save (나), 지금 앱은
+// 다음 조작 때 다시 세움). 설비 마스터가 그 편집본을 들이고 알린다(event detail — 다시 묻지 않음). 부른 자리는 옛 번호 답처럼 그치고,
+// 작은 편집표는 거절 글(`refusal` — 지금 「…이번 제출은 반영하지 않았습니다…」)을 제 자리에 알린다.
+export const DRAFT_REOPENED_EVENT = 'capa-equipment-draft-reopened'
+
+/** 남의 저장 뒤 다시 연 편집본 답 — 옛 번호 답의 한 갈래(`isDraftMoved` 도 참)라 부른 자리는 알리지 않고 그친다. */
+export class DraftReopenedError extends DraftMovedError {
+  readonly refusal: string | null
+  constructor(refusal: string | null) {
+    super()
+    this.refusal = refusal
+  }
+}
+
+/** 작은 편집표가 제 자리에 알릴 거절 글(남의 저장 뒤 다시 연 편집본 답에 실린 것) — 없으면 null. */
+export function reopenedRefusal(error: unknown): string | null {
+  return error instanceof DraftReopenedError ? error.refusal : null
+}
+
 function movedAnswer(data: unknown): boolean {
   return typeof data === 'object' && data !== null && (data as { draftMoved?: unknown }).draftMoved === true
+}
+
+function reopenedAnswer(data: unknown): data is { draftReopened: unknown; refusal?: unknown } {
+  return typeof data === 'object' && data !== null && typeof (data as { draftReopened?: unknown }).draftReopened === 'object' && (data as { draftReopened?: unknown }).draftReopened !== null
 }
 
 /** 쓰기 창구 — 봉투를 풀고, 거절이면 서버가 지은 글을 실은 ApiError, 옛 번호 요청의 답이면 DraftMovedError(다시 열라는 신호를 낸 뒤). */
@@ -175,6 +199,11 @@ export async function send<T>(method: string, path: string, body?: unknown, quer
   if (movedAnswer(payload.data)) {
     window.dispatchEvent(new Event(DRAFT_MOVED_EVENT))
     throw new DraftMovedError()
+  }
+  if (reopenedAnswer(payload.data)) {
+    const refusal = typeof payload.data.refusal === 'string' ? payload.data.refusal : null
+    window.dispatchEvent(new CustomEvent(DRAFT_REOPENED_EVENT, { detail: payload.data.draftReopened }))
+    throw new DraftReopenedError(refusal)
   }
   return payload.data
 }

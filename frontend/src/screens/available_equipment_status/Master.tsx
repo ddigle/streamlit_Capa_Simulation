@@ -23,7 +23,7 @@ import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge, Notice, Help as StlHelp } from '../../ui/stlike/stlike.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
-import { DRAFT_MOVED_EVENT, isDraftMoved, SCREEN, send, type ViewData } from './api.ts'
+import { DRAFT_MOVED_EVENT, DRAFT_REOPENED_EVENT, isDraftMoved, SCREEN, send, type ViewData } from './api.ts'
 import { Baseline } from './Baseline.tsx'
 import { Segmented } from './controls.tsx'
 import { DataMenu } from './DataMenu.tsx'
@@ -237,12 +237,26 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     let alive = true
     void reopen(() => alive)
     const onMoved = () => void reopen(() => alive)
+    // 남의 저장 뒤 첫 조작의 답이 실은 다시 연 편집본(others-save (나)) — 다시 묻지 않고 들인다. 옛 번호는 닫혔으니 줄에 선 뒤 요청을
+    // 보내지 않게 걷고(retired), 비가동 일정 작은 편집표도 새 번호로 다시 읽는다. 알림은 들이는 길 그대로 — 버린 편집이 있으면 EQ-05
+    // (Space 와 한 id), 없으면 「… 다시 열었습니다」 결과 글 한 번.
+    const onReopened = (event: Event) => {
+      const payload = (event as CustomEvent<Opened>).detail
+      if (!alive || !payload) return
+      const before = held.current.id
+      if (before && before !== payload.draft_id) retired.current.add(before)
+      adoptWithResult(payload, adopt)
+      setTableEpoch((value) => value + 1)
+      openedOnce.current = true
+    }
     window.addEventListener(DRAFT_MOVED_EVENT, onMoved)
+    window.addEventListener(DRAFT_REOPENED_EVENT, onReopened)
     return () => {
       alive = false
       window.removeEventListener(DRAFT_MOVED_EVENT, onMoved)
+      window.removeEventListener(DRAFT_REOPENED_EVENT, onReopened)
     }
-  }, [reopen])
+  }, [reopen, adopt])
   // 이 표가 편집본을 바꾸면(op · 작은 편집표 · 가져오기 · 버리기 · 저장) Space 현황이 다음에 보일 때 편집본 상자 · 도면 · 편집기를 다시
   // 받게 한다 — 같은 편집본이라 「설비 마스터 다른 편집 n건」 · 편집기 세대가 바뀐다(살려 둔 화면은 보일 때 낡은 질의를 다시 받는다).
   const seenRev = useRef<number | null>(null)

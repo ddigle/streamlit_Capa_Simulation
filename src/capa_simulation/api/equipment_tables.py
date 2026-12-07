@@ -605,8 +605,18 @@ def read_table(item: EquipmentDraft) -> dict[str, Any]:
 
 
 def put_table(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
+    from capa_simulation.api.equipment_drafts import (
+        SMALL_EDITOR_REOPENED,
+        reopen_after_others_save,
+    )
+
     _require(_action_of(TARGET_DOWNTIME))
     with item.lock:
+        # 남의 저장 뒤 첫 「편집본에 적용」 은 넣지 않고 다시 연 편집본 + 지금 거절 글(others-save
+        # (나)).
+        reopened = reopen_after_others_save(item, refusal=SMALL_EDITOR_REOPENED)
+        if reopened is not None:
+            return reopened
         changed, notices = _apply_rows(item, body)
         return {"changed": changed, "notices": notices, "table": table_payload(item), **_side(item)}
 
@@ -667,6 +677,11 @@ def undo(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     has_rows = "rows" in body
     held = lane(item.handle.draft_id)
     with item.lock:
+        # 남의 저장 뒤 첫 「한 단계 되돌리기」 도 칸 고침처럼 얹지 않고 다시 연 편집본
+        # 답(others-save (나) — 적용 전 편집도 넣지 않는다).
+        reopened = equipment_drafts.reopen_after_others_save(item)
+        if reopened is not None:
+            return reopened
         before = equipment_drafts._rows_by_id(item.view, item.state.loaded)
         notices: list[dict[str, Any]] = []
         steps = item.state.undo

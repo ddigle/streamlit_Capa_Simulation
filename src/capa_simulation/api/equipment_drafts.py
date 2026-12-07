@@ -28,6 +28,10 @@
   `draftMoved`)을 낸다 — 화면은 편집본을 다시 열 뿐 따로 알리지 않고(알림은 쌍 옮김 SB-14 · 다시
   세운 알림 하나 — 지금 앱은 그 회차 편집을 버린 알림 하나로 끝낸다), 다시 선 표는 앞 표의 불러온
   목록을 잇는다(`_carried` — 지금 `GRID_LOADED_KEY` 는 편집본을 다시 세워도 남는다).
+- **남의 저장 뒤 첫 조작**(칸 op · 불러오기 · 작은 편집표 「편집본에 적용」): 같은 쌍의
+  저장본 토큰이 옮았으면 그 누름을 얹지 않고 최신 저장본으로 다시 연 편집본을 200
+  `draftReopened` 로 싣는다(`reopen_after_others_save` — 지금 앱이 다음 조작에 다시 세우는 것과
+  같은 때, 버림 알림 · 「다시 열었습니다」 한 번 · 작은 편집표 거절 글).
 - **op**(`POST /equipment/drafts/{id}/ops`): `apply_ops` 의 op 낱말(cell · paste · set · shift ·
   delete · restore · revert · official · add · undo) 그대로 받고, 응답은 **바뀐 줄만**(줄 payload ·
   사라진 줄 · 옮김 지도 · 결과 글 · 수)이다(screens-equip 2-1 ⑨ — 칸마다 표 전체를 받지 않는다).
@@ -76,6 +80,19 @@ UNSAVED_SWITCH_REFUSAL: Final = (
 MOVED: Final = "draft_moved"
 MOVED_ANSWER: Final = "draftMoved"
 MOVED_REFUSAL: Final = "설비 편집본이 새 저장본에서 다시 섰습니다 — 설비 마스터를 다시 엽니다."
+# 남의 저장(같은 쌍의 저장본 토큰이 옮음) 뒤 이 탭의 첫 조작(칸 고침 · 불러오기 · 작은 편집표
+# 「편집본에 적용」)이 받는 답 — 그 누름은 옛 편집본 위의 것이라 얹지 않고 최신 저장본으로 다시 연
+# 편집본 전체를 `{REOPENED_ANSWER: <편집본 전체>}` 로 싣는다(others-save (나) — 지금
+# `ensure_equipment_drafts` 가 회차마다 저장본 토큰을 보고 다음 조작에 다시 세움). 화면은 그
+# 편집본을 들이고 알린다(버린 편집이 있으면 EQ-05, 없으면 「… 다시 열었습니다」 한 번).
+REOPENED_ANSWER: Final = "draftReopened"
+# 작은 편집표 「편집본에 적용」 이 남의 저장을 처음 알아챘을 때의 거절 글 — 지금
+# `render_small_editor` submit 의 drafts_replaced 갈래 글 그대로(지금 앱 파일은 글을 상수로 두지
+# 않아 여기 둔다).
+SMALL_EDITOR_REOPENED: Final = (
+    "다른 사용자가 먼저 저장해 이번 제출은 반영하지 않았습니다. 최신 저장본으로 다시 "
+    "열었으니 확인한 뒤 다시 고치세요."
+)
 
 
 def session_snapshot(session: Any) -> Any:
@@ -1033,9 +1050,14 @@ def _rows_by_id(view: GridView, loaded: Sequence[str]) -> dict[str, Any]:
 
 
 def load(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
-    """불러오기 — 지금 표 트리거 `load` 꼴 그대로(`equipment_loader.load`)."""
+    """불러오기 — 지금 표 트리거 `load` 꼴 그대로(`equipment_loader.load`). 남의 저장 뒤 첫 조작이면
+    불러오지 않고 다시 연 편집본 답(`reopen_after_others_save` — others-save (나))."""
     from capa_simulation.api import equipment_loader
 
+    with item.lock:
+        reopened = reopen_after_others_save(item)
+        if reopened is not None:
+            return reopened
     return equipment_loader.load(item, body)
 
 
@@ -1067,6 +1089,11 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
     from capa_simulation.services.equipment_grid import draft_seq_of, draft_texts, kept_draft
 
     with item.lock:
+        # 남의 저장 뒤 첫 칸 고침은 얹지 않고 최신 저장본으로 다시 연 편집본 답(others-save (나) —
+        # 그 누름은 옛 편집본 위의 것이다, 지금 base 대조처럼).
+        reopened = reopen_after_others_save(item)
+        if reopened is not None:
+            return reopened
         # 바뀐 줄은 표 밖 · 세션 변화(낡은 세션 잠금 등)까지 견준다 — 따라잡기 앞의 표 모양에서.
         before = _rows_by_id(item.view, item.state.loaded)
         follow_today(item)
@@ -1282,6 +1309,57 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
         with again.lock:
             again.carried_save = {"kind": "error", "text": message}
     return {"saved": False, "kind": "error", "message": message, "draft": reopened}
+
+
+def reopen_after_others_save(
+    item: EquipmentDraft, *, refusal: str | None = None
+) -> dict[str, Any] | None:
+    """남의 저장 뒤 이 탭의 첫 조작이면 그 누름을 얹지 않고 최신 저장본으로 다시 연 편집본 답 —
+    `{REOPENED_ANSWER: <편집본 전체>}`(작은 편집표는 `refusal` 글을 함께). 지금 앱은 회차마다
+    `ensure_equipment_drafts` 가 저장본 토큰을 보고 바뀌었으면 편집본을 다시 세운다 — 저장 안 한
+    편집이 있었으면 버림 알림(그 탭 설비 편집본의 `rebuilt_note` — Space 와 한 벌, EQ-05)을,
+    없었으면 「… 최신 저장본으로 다시 열었습니다 · 이름 바뀐 호기 n대」 한 번(`reopened_notice` —
+    결과 글)을 낸다. 불러온 목록은 남긴다(이름이 바뀐 저장본 호기는 새 이름 id 로 — 지금
+    `renamed_saved_ids`). 쌍이 옮은 탭(남의 저장 뒤 합쳐지지 않음 — `pair_move`)은 지금
+    길(`draft_moved` — 화면이 다시 열고 SB-14) 그대로 둔다. 알아챌 것이 없으면 None. 부르는 쪽이
+    item.lock 을 든다(다시 들어가도 되는 잠금)."""
+    from capa_simulation.api import pair_move, space_draft, space_editor
+    from capa_simulation.components.equipment_data_workspace import (
+        _replaced_by_words,
+        reopened_notice,
+    )
+    from capa_simulation.services.equipment_grid import move_ids, renamed_saved_ids
+
+    if item.pair is not None and pair_move.moved_from(item.pair) is not None:
+        return None
+    if not same_pair(item):
+        return None
+    held = space_draft.peek(item.user, item.tab)
+    if held is not None and held.token != item.token:
+        # 같은 탭의 다른 요청(Space 화면 등)이 먼저 새 저장본으로 다시 세웠다 — 지금 길
+        # (`draft_moved` — 화면이 다시 열고, 버림 알림은 다시 연 답이 한 번).
+        return None
+    session = space_editor.open_session(item.database)
+    if item.pair is not None and pair_move.moved_from(item.pair) is not None:
+        # 이 요청이 세션을 열며 쌍이 합쳐지지 않음을 알아채 옮겼다(`pair_move.resolve`) — 지금 길
+        # (`draft_moved` · SB-14) 그대로.
+        return None
+    snapshot = session_snapshot(session)
+    if snapshot.token == item.token:
+        return None
+    before = session_snapshot(item.session)
+    renamed = renamed_saved_ids(before.unit_key_pairs, snapshot.unit_key_pairs)
+    reopened = _reopened(item, move_ids(item.loaded, renamed))
+    if not reopened.get("notice"):
+        number = _replaced_by_words(item.token, snapshot)
+        reopened["result"] = {
+            "kind": "info",
+            "text": reopened_notice(number, renamed=len(renamed)),
+        }
+    answer: dict[str, Any] = {REOPENED_ANSWER: reopened}
+    if refusal is not None:
+        answer["refusal"] = refusal
+    return answer
 
 
 def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:

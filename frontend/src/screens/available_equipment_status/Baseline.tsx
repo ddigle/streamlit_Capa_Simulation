@@ -19,7 +19,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { viewButton, viewRows } from '../../ui/tableView.ts'
-import { isDraftMoved, send, SCREEN } from './api.ts'
+import { isDraftMoved, reopenedRefusal, send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 import { flash, MT, type ChangesPayload, type FlashKind, type Summary } from './masterTypes.ts'
 
@@ -190,8 +190,11 @@ export function Baseline(props: {
     try {
       adopt(await send<ApplyReply>('PUT', `/equipment/drafts/${draftId}/tables/baseline`, { rows: next }))
     } catch (error) {
+      // 남의 저장 뒤 첫 「편집본에 적용」 — 넣지 않았다는 지금 거절 글(others-save (나)). 다시 연 편집본은 설비 마스터가 들인다.
+      const reopened = reopenedRefusal(error)
+      if (reopened) flash(reopened, 'error')
       // 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 연다.
-      if (!isDraftMoved(error)) flash(error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed, 'error')
+      else if (!isDraftMoved(error)) flash(error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed, 'error')
     } finally {
       setBusy(false)
     }

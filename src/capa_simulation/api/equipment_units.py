@@ -39,11 +39,13 @@ from starlette.routing import Route
 from capa_simulation.api.equipment_drafts import (
     BOOK,
     MASTER_ACTION,
+    SMALL_EDITOR_REOPENED,
     DraftError,
     EquipmentDraft,
     follow_today,
     full_payload,
     rebuild_view,
+    reopen_after_others_save,
 )
 from capa_simulation.api.write_gate import refusal_parts
 
@@ -339,6 +341,11 @@ def apply_baseline(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, A
     if not isinstance(rows, list):
         raise DraftError(422, "bad_rows", "기존 보유대수 줄이 없습니다.")
     with item.lock:
+        # 남의 저장 뒤 첫 「편집본에 적용」 은 넣지 않고 다시 연 편집본 + 지금 거절 글(others-save
+        # (나)).
+        reopened = reopen_after_others_save(item, refusal=SMALL_EDITOR_REOPENED)
+        if reopened is not None:
+            return reopened
         frame, dropped = _baseline_frame(item, rows)
         results: list[dict[str, str]] = []
         if not same_frame_content(item.state.frames[0], frame):
