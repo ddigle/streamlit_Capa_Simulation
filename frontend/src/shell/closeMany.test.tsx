@@ -6,10 +6,10 @@ import { localEditsStore } from '../state/localEdits.ts'
 import { createShellStore, useShell, type ShellStore } from '../state/shell.ts'
 import { closingTabs, runCloseMany } from './closeMany.ts'
 import { PageTabs } from './PageTabs.tsx'
-import type { ReformTabTexts } from './tabTexts.ts'
+import type { Manifest } from '../api/types.ts'
 
 // 지금 탭 줄 글(page_tabs.TEXT) + React 전용 새 글(api/shell_texts.py) — 껍데기 목록이 싣는 그 글.
-const TEXTS: ReformTabTexts = {
+const TEXTS: Manifest['texts']['tabs'] = {
   nav: '열린 화면',
   close: '{label} 닫기',
   pin: '{label} 고정',

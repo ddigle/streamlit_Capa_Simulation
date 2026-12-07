@@ -7,10 +7,10 @@
 // Shift+F10(개편 shell-03 · close-many (가)). 고정 탭은 남고 「다른 탭」 은 누른 탭도 남는다 — 닫을지 묻는 것은 바깥 틀 몫.
 // 메뉴는 공용 작은 메뉴(ui/ContextMenu — 이음매 S2)에 탭 메뉴 꼴(.capa-tab-menu · 흐린 줄 · body 포털 · 바깥 누름은 닫기만)을 준다.
 import { useEffect, useRef, useState } from 'react'
+import type { Manifest } from '../api/types.ts'
 import { ContextMenu } from '../ui/ContextMenu.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { Funnel } from './HeaderChips.tsx'
-import type { ReformTabTexts } from './tabTexts.ts'
 
 /** 메뉴 자리 — 누른 자리(마우스) 또는 탭 아래 왼쪽 끝(키보드). 창 밖으로 나가면 부품이 안으로 들인다. */
 type MenuAt = { x: number; y: number }
@@ -59,7 +59,7 @@ export type CloseManyMode = 'others' | 'all'
 export function PageTabs(props: {
   tabs: readonly TabView[]
   active: string
-  texts: TabTexts | ReformTabTexts
+  texts: TabTexts | Manifest['texts']['tabs']
   onGo: (key: string) => void
   onClose: (key: string) => void
   onPin: (key: string) => void
@@ -89,7 +89,7 @@ export function PageTabs(props: {
     return () => observer.disconnect()
   }, [props.active, props.tabs])
 
-  const texts: ReformTabTexts = props.texts
+  const texts: Manifest['texts']['tabs'] = props.texts
   const menuOn = Boolean(props.onCloseMany && texts.close_others && texts.close_all)
   // 열린 탭 메뉴 — 누른 탭과 자리. 같은 탭에 거듭 열려도(키 · 오른쪽 누름 둘 다 오는 브라우저) 한 번만 선다.
   const [menu, setMenu] = useState<{ key: string; at: MenuAt } | null>(null)

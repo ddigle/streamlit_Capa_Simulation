@@ -53,7 +53,7 @@ import { ChangesChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
 import { screenLabelOf } from '../state/processLabels.ts'
 import { LoginGate } from './LoginGate.tsx'
 import { fill, PageTabs, shortText, type CloseManyMode } from './PageTabs.tsx'
-import { limitNotice, type ReformTabTexts } from './tabTexts.ts'
+import { limitNotice } from './tabTexts.ts'
 import { Placeholder } from './Placeholder.tsx'
 import { RunStatus } from './RunStatus.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
@@ -284,7 +284,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     const spec = manifest.texts.tab_limit
     const label = manifest.screens.find((screen) => screen.id === refused)?.tab_label ?? refused
     const pick = limitPick(store.getState(), (key) => Boolean(tabMarks.current[key]))
-    const full = limitNotice(manifest.texts.tabs as ReformTabTexts, {
+    const full = limitNotice(manifest.texts.tabs, {
       label,
       max: manifest.max_tabs,
       pick: pick === null ? null : tabLabel.current(pick),

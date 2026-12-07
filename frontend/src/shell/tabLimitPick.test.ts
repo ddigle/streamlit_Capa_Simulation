@@ -4,13 +4,14 @@ import { HOME_SCREEN } from '../router/router.ts'
 import { createAlertsStore } from '../state/alerts.ts'
 import { createShellStore, limitPick, MAX_TABS } from '../state/shell.ts'
 import { shortText, type TabTexts } from './PageTabs.tsx'
-import { limitNotice, type ReformTabTexts } from './tabTexts.ts'
+import type { Manifest } from '../api/types.ts'
+import { limitNotice } from './tabTexts.ts'
 
 // 지금 탭 줄 글(page_tabs_state.LIMIT_NOTICE) · React 전용 새 글(api/shell_texts.py TAB_TEXT) — 껍데기 목록이 싣는 그 글.
 const LIMIT = '탭은 {max}개까지 엽니다 — 「{label}」 화면을 열려면 안 쓰는 탭을 닫아 주세요.'
 const PICK = '탭은 {max}개까지 엽니다 — 오래 안 본 「{pick}」 탭을 닫고 「{label}」 화면을 열어 주세요.'
 const BASE = { nav: '', close: '', pin: '', limit: LIMIT, moved: '', wip: '', dirty: '', leave: '' } satisfies TabTexts
-const TEXTS: ReformTabTexts = { ...BASE, limit_pick: PICK }
+const TEXTS: Manifest['texts']['tabs'] = { ...BASE, limit_pick: PICK }
 
 /** HOME(고정) + 화면 아홉 = 상한 10 — 연 차례가 곧 본 차례. */
 function full() {
