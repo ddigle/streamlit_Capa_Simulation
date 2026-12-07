@@ -47,6 +47,7 @@
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
@@ -257,7 +258,7 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
         over_k = FILTER_K_DEFAULT if raw_k in (None, "") else float(str(raw_k))
     except ValueError as error:
         raise HomeQueryError(422, "bad_query", "k 칸은 0 이상 수여야 합니다.") from error
-    if not over_k >= 0:
+    if not (math.isfinite(over_k) and over_k >= 0):
         raise HomeQueryError(422, "bad_query", "k 칸은 0 이상 수여야 합니다.")
     return HomeQuery(
         toggles=toggles,

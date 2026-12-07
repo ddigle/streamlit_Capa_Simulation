@@ -336,7 +336,7 @@ def test_filter_query_values_are_read_and_bad_ones_refused() -> None:
         True,
     )
     assert _query().over_k == home_view.FILTER_K_DEFAULT
-    for bad in ({"changed": "yes"}, {"k": "-1"}, {"k": "many"}):
+    for bad in ({"changed": "yes"}, {"k": "-1"}, {"k": "many"}, {"k": "inf"}, {"k": "nan"}):
         with pytest.raises(home_view.HomeQueryError):
             home_view.parse_query(bad)
     assert home_view.filters_text(q) == "바뀐 줄만 · 차이 2.5K 넘는 것만"

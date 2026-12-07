@@ -128,6 +128,17 @@ def test_the_label_figure_does_not_change() -> None:
     assert _figures()[0].to_json() == _figures(top5_horizontal=True)[0].to_json()
 
 
+def test_the_figure_height_and_the_rows_below_stay_aligned() -> None:
+    """칸 높이가 세운 판과 같아 라벨 칸 · 월 칸 행 높이와 아래 구획(제품별 비중) 자리가 그대로다."""
+    standing_labels, standing = _figures()
+    lying_labels, lying = _figures(top5_horizontal=True)
+    assert lying.layout.height == standing.layout.height == lying_labels.layout.height
+    assert list(lying.layout.yaxis.domain) == list(standing.layout.yaxis.domain)
+    assert lying.layout.yaxis2.domain[1] == standing.layout.yaxis2.domain[1]
+    pies = [trace.domain.y for trace in lying.data if trace.type == "pie"]
+    assert pies == [trace.domain.y for trace in standing.data if trace.type == "pie"]
+
+
 def test_five_names_shorten_from_the_front_and_stay_apart_in_a_100px_month() -> None:
     _labels, months = _figures(top5_horizontal=True)
     notes = _name_notes(months)
