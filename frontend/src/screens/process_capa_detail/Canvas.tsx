@@ -9,7 +9,7 @@ import type { FigurePayload } from '../../charts/types.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import type { Frame } from './api.ts'
-import { SCREEN } from './state.ts'
+import { fitScroll, SCREEN } from './state.ts'
 
 function SelectedMark(props: { frame: Frame; index: number }) {
   const { frame, index } = props
@@ -42,6 +42,8 @@ export function Canvas(props: {
   /** 스크롤 시작 달이 바뀔 때만(새 방문 · 밖에서 들어옴 · 공정을 바꿈) 가로 위치를 다시 건다. */
   anchor: string
   anchorPx: number
+  /** 시작 달 자리(축 안 차례 — 모르면 -1) — 펼친 옆 판으로 좁아진 폭에서도 그 달 칸이 다 보이게 시작 위치를 맞춘다(fitScroll). */
+  anchorIndex?: number
   onMonth: (month: number | null) => void
   pressedMonth: (press: ChartPress) => number | null
 }) {
@@ -55,10 +57,10 @@ export function Canvas(props: {
     const element = scroller.current
     if (!element) return
     const held = readScreenValue<{ anchor: string; left: number } | null>(SCREEN, 'canvas.scroll', null)
-    const left = held && held.anchor === props.anchor ? held.left : props.anchorPx
+    const left = held && held.anchor === props.anchor ? held.left : fitScroll(props.anchorPx, props.anchorIndex ?? -1, frame.column_px, element.clientWidth)
     element.scrollLeft = left
     if (!held || held.anchor !== props.anchor) writeScreenValue(SCREEN, 'canvas.scroll', { anchor: props.anchor, left })
-  }, [props.anchor, props.anchorPx])
+  }, [props.anchor, props.anchorPx, props.anchorIndex, frame.column_px])
 
   const remember = useCallback(() => {
     const element = scroller.current

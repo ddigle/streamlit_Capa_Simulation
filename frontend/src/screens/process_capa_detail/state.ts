@@ -204,6 +204,20 @@ export function initialScroll(months: readonly number[], month: number | null | 
   return index < 0 ? 0 : Math.max(0, index - 1) * columnPx
 }
 
+/**
+ * 시작 위치를 보이는 폭에 맞춘다(grid-26 — 산출 근거 옆 판이 펼친 채 서면 좁은 창에서 달 칸 폭이 두 칸보다 좁아진다). 고른 달 칸 전체가
+ * 보이는 범위 [(index + 1) · 칸 − 폭, index · 칸] 안으로 `preferred` 를 당긴다 — 폭이 두 칸 이상이면 범위가 `preferred` 를 품어 그대로(넓은
+ * 캔버스 시작 위치 그대로), 한 칸 이상 두 칸 미만이면 고른 달이 오른쪽 끝에 붙고, 한 칸보다 좁으면 고른 달 왼쪽 끝에서 시작한다.
+ * 달을 모르거나(index < 0) 폭을 모르면(0) `preferred` 그대로.
+ */
+export function fitScroll(preferred: number, index: number, columnPx: number, width: number): number {
+  if (index < 0 || width <= 0) return preferred
+  const start = index * columnPx
+  const low = start + columnPx - width
+  if (low > start) return Math.max(0, start)
+  return Math.max(0, Math.min(Math.max(preferred, low), start))
+}
+
 /** 월 그림 누름 — 표적 막대 customdata 의 (달, 행 id) 가운데 첫 점의 달(month_sheet_canvas.canvas_point). 축 밖 · 표적이
  *  아닌 점이면 null(보던 달 그대로). */
 export function pressedMonth(points: readonly { customdata?: unknown }[], months: readonly number[]): number | null {

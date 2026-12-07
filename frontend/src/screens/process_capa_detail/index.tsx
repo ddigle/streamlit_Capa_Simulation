@@ -457,6 +457,7 @@ export default function ProcessCapaDetail() {
                 month={shownMonth}
                 anchor={anchor.key}
                 anchorPx={initialScroll(months, anchor.month, frame.column_px)}
+                anchorIndex={anchor.month === null || anchor.month === undefined ? -1 : months.indexOf(anchor.month)}
                 pressedMonth={onPress}
                 onMonth={(picked) => {
                   if (picked !== null) setMonth(picked)
