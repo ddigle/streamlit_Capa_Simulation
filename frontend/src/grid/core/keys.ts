@@ -82,7 +82,7 @@ export const GRID_KEYS: readonly GridKeyRow[] = [
   {
     id: 'move',
     mode: 'cell',
-    keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Shift+ArrowDown', 'Control+ArrowDown', 'PageUp', 'PageDown', 'Alt+PageDown', 'Home', 'End', 'Control+Home', 'Control+End'],
+    keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'],
     flavors: BOTH,
     match: (e) => MOVE_KEYS.includes(e.key),
   },

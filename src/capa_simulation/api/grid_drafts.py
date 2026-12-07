@@ -102,7 +102,7 @@ KEYS_TEXTS: Final[Mapping[str, str]] = {
     "keyDo.edit": "칸 편집 열기",
     "keyDo.clear": "고른 칸 지우기",
     "keyDo.editEmpty": "칸 비우고 편집",
-    "keyDo.move": "칸 옮기기(Shift 는 범위 · Ctrl 은 끝까지)",
+    "keyDo.move": "칸 옮기기(Shift 는 범위 · Ctrl 은 끝까지 · Alt+PgUp/PgDn 은 옆 칸 묶음)",
     "keyDo.pickMove": "선택지 옮기기",
     "keyDo.commit": "편집 확정(Ctrl 은 고른 칸 모두)",
     "keyDo.commitTab": "확정 후 옆 칸",

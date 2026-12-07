@@ -415,8 +415,7 @@
   z-index: 8;
   top: calc(100% + 4px);
   right: 0;
-  width: max-content;
-  max-width: min(440px, 90vw);
+  width: min(420px, 90vw);
   max-height: 60vh;
   overflow: auto;
   box-sizing: border-box;
@@ -437,7 +436,12 @@
 }
 
 .cg-keys-table {
+  width: 100%;
   border-collapse: collapse;
+}
+
+.cg-keys-table th {
+  width: 48%;
 }
 
 .cg-keys-table th,
