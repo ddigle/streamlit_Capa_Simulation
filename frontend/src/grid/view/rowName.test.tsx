@@ -1,4 +1,4 @@
-// Purpose: 시험 — 편집 표 줄의 짧은 이름(리드 L21 D8): 첫 「식별」 분류 칸(「구분」 으로 끝나는 칸은 건너뜀)을 서랍 거름 표지 · 상태 줄 줄 이름이 함께 쓰고, 생산 계획 PKG PLAN 줄이 모두 「양산 · 달」 로 같아지지 않는다.
+// Purpose: 시험 — 편집 표 줄의 짧은 이름(리드 L21 D8 · 장부 F39): 첫 「식별」 분류 칸(「구분」 으로 끝나는 칸은 건너뜀)을 서랍 거름 표지 · 상태 줄 · 칸 편집기 접근성 이름의 줄 이름이 함께 쓰고, 생산 계획 PKG PLAN 줄이 모두 「양산 · 달」 로 같아지지 않는다.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { GridStore, type GridShell } from '../model/store.ts'
@@ -82,5 +82,13 @@ describe('쓰는 자리', () => {
     const store = new GridStore(plan())
     const view = render(<EditGrid store={store} label="PKG PLAN" height={300} />)
     expect(view.container.querySelector('.cg-status-where')?.textContent).toBe('PKG PLAN › DEMO-PKG-C · 202611')
+  })
+
+  it('칸 편집기(textarea) 접근성 이름의 줄 이름도 같은 짧은 이름 — 「PKG PLAN — DEMO-PKG-C · 202611」(장부 F39)', () => {
+    const store = new GridStore(plan())
+    const view = render(<EditGrid store={store} label="PKG PLAN" height={300} />)
+    const name = view.container.querySelector('textarea')?.getAttribute('aria-label') ?? ''
+    expect(name).toBe('PKG PLAN — DEMO-PKG-C · 202611')
+    expect(name).not.toContain('양산 ·')
   })
 })
