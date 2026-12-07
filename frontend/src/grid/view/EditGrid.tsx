@@ -1009,6 +1009,11 @@ export function EditGrid(props: EditGridProps) {
   const [drawerCell, setDrawerCell] = useState<{ row: number; col: number } | null>(null)
   // 칸 작은 메뉴 — 연 점 · 고른 칸(보기 좌표).
   const [cellMenu, setCellMenu] = useState<{ x: number; y: number; cell: Cell } | null>(null)
+  // 열린 칸 메뉴 — 표 입력 칸이 받은 Esc 가 메뉴를 닫게 글쇠 처리(의존 목록 밖)에서 읽는다(L17 X1).
+  const cellMenuOpen = useRef(false)
+  useEffect(() => {
+    cellMenuOpen.current = cellMenu !== null
+  }, [cellMenu])
   const [full, setFull] = useState(false)
   // 「틀린 값 모두 표시」 — 서버가 범위 밖 칸 목록을 실은 표(기준 정보 효율 · Lot · WF 측정률)에만 막대 단추가 선다(grid-14).
   const outOn = toolbarOn && store.shell.outOfRange !== undefined
@@ -1425,6 +1430,12 @@ export function EditGrid(props: EditGridProps) {
           return
         case 'escape':
           event.preventDefault()
+          // 칸 메뉴가 열린 채 초점이 표 입력 칸에 있으면(오른쪽 누름의 pointerdown 이 입력 칸에 초점을 둠) Esc 는 메뉴만 닫는다 — 초점은 연 칸
+          // (표 입력 칸) 그대로(L17 X1).
+          if (cellMenuOpen.current) {
+            setCellMenu(null)
+            return
+          }
           if ((toolbarOn || localBarOn) && full) {
             setFull(false)
             return
@@ -2361,6 +2372,9 @@ export function EditGrid(props: EditGridProps) {
             // 메뉴가 닫히면 초점은 연 칸(표 입력 칸)으로.
             focusInput()
           }}
+          // 바깥 누름은 pointerdown 으로 듣는다(L17 X1) — 칸 pointerdown 이 preventDefault 라 브라우저가 mousedown 을 내지 않아 표 안 다른 칸을
+          // 눌러도 메뉴가 남았다. 닫기만 하고 초점은 누른 곳 그대로(표 안 칸이면 그 칸 누름이 표 입력 칸으로 가져간다).
+          onOutside={() => setCellMenu(null)}
         />
       ) : null}
       <div ref={statusRef} className="cg-status" aria-live="polite" hidden={glideLook}>
