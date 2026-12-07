@@ -137,15 +137,15 @@ describe('알림창', () => {
     expect(toasts()).toEqual(['X'])
   })
 
-  it('같은 상태 열쇠의 떠 있던 칸을 걷고 선 새 칸은 앞 칸이 걷힐 때 함께 걷힌다 — 앞 칸이 이미 걷혔으면 제 시간(지금 showPopup 의 앞 칸 시계)', () => {
+  it('새 칸은 제 시간을 새로 센다 — 같은 상태 열쇠의 떠 있던 칸을 걷고 선 새 칸도 앞 칸 시계를 잇지 않고 15초를 다 선다(개편 toast-timer (가))', () => {
     const view = render(<AlertToasts levels={{}} popups={RULES} />)
     const state = (fp: string): AlertNote => ({ code: 'ST-09', kind: 'state', level: 'check', short: `상태 ${fp}`, full: fp, scope: 's', fp, active: true })
     const shown = () => [...view.container.querySelectorAll('.capa-toast-text')].map((node) => node.textContent)
     act(() => alertsStore.getState().ingest([state('a')], { title: '', href: '' }))
-    act(() => vi.advanceTimersByTime(5000))
+    act(() => vi.advanceTimersByTime(10_000))
     act(() => alertsStore.getState().ingest([state('b')], { title: '', href: '' }))
     expect(shown()).toEqual(['상태 b'])
-    act(() => vi.advanceTimersByTime(9900))
+    act(() => vi.advanceTimersByTime(14_900))
     expect(shown()).toEqual(['상태 b'])
     act(() => vi.advanceTimersByTime(200))
     expect(shown()).toEqual([])

@@ -490,11 +490,9 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
       if (held && held.serial === serial) continue
       if (held?.timer != null) window.clearTimeout(held.timer)
       const level = rows.find((row) => row.id === id)?.level ?? 'info'
-      const ms = rules?.[level] ?? TOAST_MS
-      // 같은 상태 열쇠의 떠 있던 앞 칸을 걷고 선 칸은 그 앞 칸이 걷힐 때를 잇는다(지금 showPopup — 앞 칸 시계가 새 칸을 걷음).
-      const inherited = live[id]?.inherit ? timers.get(live[id]?.inherit ?? '') : undefined
-      const due = inherited ? inherited.due : Date.now() + ms
-      const left = Math.max(0, due - Date.now())
+      // 칸마다 제 시계 — 같은 상태 열쇠의 앞 칸을 갈아 선 칸도 제 단계 시간(8 · 15초)을 새로 센다(개편 toast-timer (가)).
+      const left = rules?.[level] ?? TOAST_MS
+      const due = Date.now() + left
       // 마우스가 든 채 다시 선 칸은 멈춘 채로 시계를 건다 — 구석으로 옮아 마우스를 떠났으면 아래 다시 재기가 풀어 준다.
       timers.set(
         id,
