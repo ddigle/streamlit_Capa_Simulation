@@ -1,9 +1,9 @@
-// Purpose: Alarm 판 — 지금 alert_center 판의 단계 · 화면 거르기 · 닫힌 것 숨김 · 모두 읽음과 읽음 규칙(보인 줄만 · 거르기만 바꾸면 그대로)을 맞춘다(T8).
+// Purpose: Alarm 판 — 지금 alert_center 판의 단계 · 화면 거르기 · 닫힌 것 숨김 · 모두 읽음과 읽음 규칙(보인 줄만 · 거르기만 바꾸면 그대로)을 맞춘다(T8) · 공정 거르기(개편 views-14) · 알림창 읽기 구역 aria-atomic(X6).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AlertNote } from '../api/types.ts'
-import { alertsStore, alarmPages, visibleRows, NO_FILTER, type AlarmRow } from '../state/alerts.ts'
-import { AlarmPanel } from './AlertCenter.tsx'
+import type { AlertNote, AlertTable } from '../api/types.ts'
+import { alertsStore, alarmPages, visibleRows, NO_FILTER, type AlarmRow, type ProcessNote } from '../state/alerts.ts'
+import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 
 const LEVELS = { info: '알림', check: '확인 필요', action: '조치 필요', error: '오류' }
 // 지금 alert_center.TEXT 의 그 글(껍데기 목록이 싣는 것).
@@ -518,5 +518,85 @@ describe('「정본 아님」 표지 — 지금 openAlarmAt', () => {
       <HeaderBand lines={undefined} alarm={{ label: 'Alarm', aria: 'Alarm', unread: 0 }} canon={null} theme="light" guide onGuide={() => {}} onAlarm={() => {}} onTheme={() => {}} onSidebar={() => {}} />,
     )
     expect(view.container.querySelector('.capa-canon-mark')).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------- 공정 거르기(개편 views-14 · 12-04 M6 (가))
+
+function processTable(processes: string[]): AlertTable {
+  return { title: '딸린 표', columns: ['호기', '공정'], rows: processes.map((p, k) => [`DEMO-EQ-${k}`, p]), total: processes.length, file: 'demo.csv', shown: {}, help: {} }
+}
+
+const processNote = (code: string, extra: Partial<ProcessNote> = {}): ProcessNote => ({ code, kind: 'event', level: 'check', short: `${code} 글`, full: `${code} 글`, page: 'HOME', href: '', ...extra })
+
+function processSeed(): void {
+  const at = 5_000_000
+  alertsStore.getState().ingest([processNote('DEMO-01', { tables: [processTable(['DEMO-공정 B', 'DEMO-공정 B', 'DEMO-공정 A'])] })], { title: '', href: '' }, at)
+  alertsStore.getState().ingest([processNote('DEMO-02', { processes: [{ name: 'DEMO-공정 B', label: 'DEMO-공정 B', rows: 4 }] })], { title: '', href: '' }, at + 1)
+  alertsStore.getState().ingest([processNote('DEMO-03', { tables: [processTable(['DEMO-공정 B'])] })], { title: '', href: '' }, at + 2)
+  alertsStore.getState().ingest([processNote('PAGE-ERR', { level: 'error' })], { title: '', href: '' }, at + 3)
+}
+
+describe('Alarm 판 공정 거르기(개편 views-14)', () => {
+  it('거르기 줄에 공정 고르기 하나 — 「모든 공정」 과 공정마다 걸린 줄 수', () => {
+    processSeed()
+    const view = render(panel())
+    const select = view.getByTestId('capa-alarm-process') as HTMLSelectElement
+    expect(select.closest('.capa-alarm-filters')).not.toBeNull()
+    expect(select.getAttribute('aria-label')).toBe('공정 거르기')
+    expect([...select.options].map((option) => option.textContent)).toEqual(['모든 공정', 'DEMO-공정 B (3)', 'DEMO-공정 A (1)'])
+    expect(select.value).toBe('')
+    expect(codes(view.container)).toEqual(['PAGE-ERR', 'DEMO-03', 'DEMO-02', 'DEMO-01'])
+    expect(view.queryAllByTestId('capa-alarm-proc')).toHaveLength(0)
+  })
+
+  it('공정을 고르면 그 공정 줄만 남고 줄마다 딸린 표의 그 공정 줄 수 「(n)」, 고른 조건은 거르기 줄에 보이고 「모든 공정」 으로 돌아온다', () => {
+    processSeed()
+    const view = render(panel())
+    const select = view.getByTestId('capa-alarm-process') as HTMLSelectElement
+    fireEvent.change(select, { target: { value: 'DEMO-공정 B' } })
+    expect(codes(view.container)).toEqual(['DEMO-03', 'DEMO-02', 'DEMO-01'])
+    expect(view.getAllByTestId('capa-alarm-proc').map((node) => node.textContent)).toEqual(['(1)', '(4)', '(2)'])
+    expect(select.value).toBe('DEMO-공정 B')
+    expect(select.selectedOptions[0]?.textContent).toBe('DEMO-공정 B (3)')
+    fireEvent.change(select, { target: { value: 'DEMO-공정 A' } })
+    expect(codes(view.container)).toEqual(['DEMO-01'])
+    expect(view.getAllByTestId('capa-alarm-proc').map((node) => node.textContent)).toEqual(['(1)'])
+    fireEvent.change(select, { target: { value: '' } })
+    expect(codes(view.container)).toEqual(['PAGE-ERR', 'DEMO-03', 'DEMO-02', 'DEMO-01'])
+    expect(view.queryAllByTestId('capa-alarm-proc')).toHaveLength(0)
+  })
+
+  it('공정이 걸린 줄이 없으면 고르기는 「모든 공정」 하나로 잠긴다', () => {
+    act(() => alertsStore.getState().ingest([processNote('PAGE-ERR', { level: 'error' })], { title: '', href: '' }, 1))
+    const view = render(panel())
+    const select = view.getByTestId('capa-alarm-process') as HTMLSelectElement
+    expect([...select.options].map((option) => option.textContent)).toEqual(['모든 공정'])
+    expect(select.disabled).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------- 알림창 읽기 구역 aria-atomic(X6 · L17 — shell-08 남은 몫)
+
+describe('알림창 읽기 구역 aria-atomic(X6)', () => {
+  it('두 구역 모두 aria-atomic="false" — 칸이 없을 때도 · 칸이 들어 줄이 늘어도 그대로, 구역의 다른 칸도 그대로', () => {
+    vi.useFakeTimers()
+    try {
+      const rules = { ms: { info: 8000, check: 15000, action: 15000, error: 15000 }, limit: 3, repeat_ms: 60000 }
+      const view = render(<AlertToasts levels={LEVELS} popups={rules} />)
+      const status = view.getByTestId('capa-toasts-status')
+      const urgent = view.getByTestId('capa-toasts-alert')
+      expect([status.getAttribute('aria-atomic'), urgent.getAttribute('aria-atomic')]).toEqual(['false', 'false'])
+      act(() => alertsStore.getState().ingest([processNote('A')], { title: '', href: '' }))
+      act(() => alertsStore.getState().ingest([processNote('FL-01', { level: 'info' })], { title: '', href: '' }))
+      act(() => alertsStore.getState().ingest([processNote('B', { level: 'error' })], { title: '', href: '' }))
+      expect(urgent.querySelectorAll('.capa-alert-said')).toHaveLength(2)
+      expect(status.querySelectorAll('.capa-alert-said')).toHaveLength(1)
+      expect([status.getAttribute('aria-atomic'), urgent.getAttribute('aria-atomic')]).toEqual(['false', 'false'])
+      expect([status.tagName, status.getAttribute('aria-live'), urgent.getAttribute('role')]).toEqual(['OUTPUT', 'polite', 'alert'])
+      expect([status.className, urgent.className]).toEqual(['capa-sr-only', 'capa-sr-only'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
