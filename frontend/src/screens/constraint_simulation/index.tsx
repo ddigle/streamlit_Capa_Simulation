@@ -86,6 +86,8 @@ type Card = {
     edited: boolean
     disabled: boolean
     moved?: string
+    /** 기본값을 떠난 칸 표지(개편 grid-31) — 시작(제품 첫 소요 달) · 끝(보이는 마지막 달)과 다르게 보낸 칸. */
+    reset?: { start: boolean; end: boolean; help: string }
   }
   session?: { text: string; help: string }
   target?: Preset
@@ -530,6 +532,8 @@ function ConditionCard(props: {
               value={card.period.start}
               disabled={card.period.disabled}
               onChange={(value) => props.set(pickStart(conditions, value, card.period?.end ?? value))}
+              // ↺ — 시작 칸만 비워 그 제품 첫 소요 달을 다시 따라감(개편 grid-31).
+              reset={card.period.reset?.start ? { help: card.period.reset.help, onReset: () => update({ start: undefined }) } : null}
             />
             <SelectField
               name="constraint_sim_period_end"
@@ -538,6 +542,7 @@ function ConditionCard(props: {
               value={card.period.end}
               disabled={card.period.disabled}
               onChange={(value) => props.set(pickEnd(conditions, value, card.period?.start ?? value))}
+              reset={card.period.reset?.end ? { help: card.period.reset.help, onReset: () => update({ end: undefined }) } : null}
             />
           </div>
           {card.period.moved ? <Caption text={card.period.moved} /> : null}
@@ -551,6 +556,7 @@ function ConditionCard(props: {
             name="constraint_sim_target"
             field={card.target}
             onChange={(value) => update({ target: value ?? undefined })}
+            onReset={() => update({ target: undefined })}
           />
         </>
       ) : null}
@@ -559,6 +565,7 @@ function ConditionCard(props: {
           name="constraint_sim_general"
           field={card.general}
           onChange={(value) => update({ general: value === null ? 'home' : value })}
+          onReset={() => update({ general: undefined })}
         />
       ) : null}
       {card.home_caption ? <Caption text={card.home_caption} /> : null}
@@ -579,6 +586,7 @@ function ConditionCard(props: {
           name="constraint_sim_mod_days"
           field={card.mod_days}
           onChange={(value) => update({ modDays: value ?? undefined })}
+          onReset={() => update({ modDays: undefined })}
         />
       ) : null}
       {card.held ? (

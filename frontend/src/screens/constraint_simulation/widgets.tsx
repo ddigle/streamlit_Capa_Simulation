@@ -3,7 +3,7 @@
 // 글(라벨 · 풍선)은 모두 서버 덩이에서 온다(결정 4).
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
-import { Help as TipHelp } from '../../ui/Tip.tsx'
+import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
 /** 라벨 끝 ⓘ — 마우스 1초 · 초점 0.8초에 연다(지금 위젯 help 풍선 — 공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 자리 · 크기는 이 화면 꼴. */
 export function Help(props: { text: string | null | undefined; label?: string }) {
@@ -48,11 +48,42 @@ export function InlineMarkdown(props: { text: string }) {
   )
 }
 
-function FieldLabel(props: { id: string; label: string; help?: string | null | undefined; hidden?: boolean | undefined }) {
+/** 기본값을 떠난 칸 표지(개편 grid-31 · default-reset (가)) — 칸 이름 곁 점 + ↺. ↺ 를 누르면 그 칸만 비워(보내지 않음 — 서버 기본값을
+ *  다시 따라감) 초점을 그 칸으로 돌린다. ↺ 풍선 글은 서버(「기본값으로」), 공용 풍선(마우스 1초 · 키보드 초점 곧바로 — kbd-tip (가)).
+ *  점은 꾸밈이고 뜻은 ↺ 단추 이름(「<칸 이름> 기본값으로」)이 나른다(색만으로 말하지 않음). */
+export type ResetSpec = { help: string; onReset: () => void; focus: () => void }
+
+export function ResetMark(props: { name: string; label: string; reset: ResetSpec | null | undefined; disabled?: boolean | undefined }) {
+  const { reset } = props
+  if (!reset) return null
+  return (
+    <span className="cs-reset" data-key={`${props.name}_reset`}>
+      <span className="cs-reset-dot" aria-hidden="true" />
+      <Tipped text={reset.help} className="cs-reset-tip" markdown={false}>
+        <button
+          type="button"
+          className="cs-reset-button"
+          aria-label={`${props.label} ${reset.help}`}
+          disabled={props.disabled}
+          onClick={() => {
+            reset.onReset()
+            // 다시 그린 뒤 그 칸으로(↺ 단추는 표지가 걷히며 사라진다).
+            window.requestAnimationFrame(() => reset.focus())
+          }}
+        >
+          <span aria-hidden="true">↺</span>
+        </button>
+      </Tipped>
+    </span>
+  )
+}
+
+function FieldLabel(props: { id: string; label: string; help?: string | null | undefined; hidden?: boolean | undefined; name?: string; reset?: ResetSpec | null | undefined }) {
   return (
     <div className={`cs-label cs-label-end${props.hidden ? ' capa-sr-only' : ''}`}>
       <label htmlFor={props.id}>{props.label}</label>
       <Help text={props.help} />
+      <ResetMark name={props.name ?? props.id} label={props.label} reset={props.reset} />
     </div>
   )
 }
@@ -67,12 +98,15 @@ export function SelectField<T extends string | number>(props: {
   value: T | null
   disabled?: boolean | undefined
   onChange: (value: T) => void
+  /** 기본값을 떠난 칸이면 이름 곁 점 · ↺(개편 grid-31) — 그 칸을 비우는 일 · 풍선 글. 초점은 이 고르기 칸으로 돌아온다. */
+  reset?: { help: string; onReset: () => void } | null | undefined
 }) {
   const id = useId()
   const index = props.options.findIndex((option) => option.value === props.value)
+  const reset = props.reset ? { ...props.reset, focus: () => document.getElementById(id)?.focus() } : null
   return (
     <div className="cs-field" data-key={props.name}>
-      <FieldLabel id={id} label={props.label} help={props.help} />
+      <FieldLabel id={id} label={props.label} help={props.help} name={props.name} reset={reset} />
       <div className="cs-select" data-disabled={props.disabled || undefined}>
         <select
           id={id}
@@ -249,16 +283,26 @@ export function PresetNumber(props: {
     min: number
     max: number
     disabled?: boolean | undefined
+    /** 기본값을 떠난 칸이면 서버가 싣는 표지(개편 grid-31 — 풍선 글). */
+    reset?: { help: string } | null | undefined
   }
   onChange: (value: number | null) => void
+  /** ↺ 를 누르면 — 그 칸을 비워 서버 기본값을 다시 따라감(applyPatch undefined). 없으면 ↺ 를 두지 않는다(개조 일정 칸 — held_part). */
+  onReset?: (() => void) | undefined
 }) {
   const { field } = props
   const label = (preset: number | null) => (preset === null ? (field.none_label ?? '') : `${preset}${field.unit}`)
+  const box = useRef<HTMLDivElement>(null)
+  const reset =
+    field.reset && props.onReset
+      ? { help: field.reset.help, onReset: props.onReset, focus: () => box.current?.querySelector<HTMLInputElement>('input')?.focus() }
+      : null
   return (
-    <div className="cs-field" data-key={props.name}>
+    <div className="cs-field" data-key={props.name} ref={box}>
       <div className="cs-label">
         <span>{field.label}</span>
         <Help text={field.help} />
+        <ResetMark name={props.name} label={field.label} reset={reset} disabled={field.disabled} />
       </div>
       <fieldset className="cs-pills" data-tone={field.tone}>
         <legend className="capa-sr-only">{field.label}</legend>

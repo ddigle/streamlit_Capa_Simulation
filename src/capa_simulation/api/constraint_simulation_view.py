@@ -48,7 +48,11 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from capa_simulation.api import calc_entry
-from capa_simulation.api.constraint_simulation_text import locked_arrival_full, locked_arrival_short
+from capa_simulation.api.constraint_simulation_text import (
+    RESET_HELP,
+    locked_arrival_full,
+    locked_arrival_short,
+)
 
 if TYPE_CHECKING:
     from capa_simulation.api.calc_entry import CalcSource
@@ -1141,16 +1145,16 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
 
     period: tuple[int, int] | None = None
     moved = edited = False
+    default_period: tuple[int, int] | None = None
     if months:
+        default_start = first_demand_month(
+            None if product is None else product_choice_map.get(str(product))
+        )
         start, end, moved, edited = settle_period(
-            months,
-            default_start=first_demand_month(
-                None if product is None else product_choice_map.get(str(product))
-            ),
-            start=asked.start,
-            end=asked.end,
+            months, default_start=default_start, start=asked.start, end=asked.end
         )
         period = (start, end)
+        default_period = (default_start if default_start in months else months[0], months[-1])
     card["period"] = {
         **PERIOD_FIELDS,
         "options": _month_options(months),
@@ -1159,6 +1163,14 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
         "edited": edited,
         "disabled": not months,
     }
+    if period is not None and default_period is not None:
+        # 기본값을 떠난 칸 표지(개편 grid-31 — 점 · ↺): 시작은 그 제품 첫 소요 달, 끝은 보이는
+        # 마지막 달을 따라감 — 보낸 칸이 그 값과 다를 때만.
+        card["period"]["reset"] = {
+            "start": asked.start is not None and period[0] != default_period[0],
+            "end": asked.end is not None and period[1] != default_period[1],
+            "help": RESET_HELP,
+        }
     if period is not None and moved:
         captions.append(PERIOD_MOVED)
         card["period"]["moved"] = PERIOD_MOVED
@@ -1179,6 +1191,8 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
         "min": TARGET_RANGE[0] * 100,
         "max": TARGET_RANGE[1] * 100,
     }
+    if target_value != DEFAULT_TARGET_PERCENT:
+        card["target"]["reset"] = {"help": RESET_HELP}
     captions.append("% 직접 입력")
     home_percent = threshold_percent(thresholds.default_secure)
     general_value: float | None
@@ -1202,6 +1216,9 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
         "min": round(GENERAL_INPUT_RANGE[0] * 100),
         "max": round(GENERAL_INPUT_RANGE[1] * 100),
     }
+    if general_value is not None:
+        # 기본값은 HOME 판정 기준(달마다) — 직접 넣은 값이면 표지.
+        card["general"]["reset"] = {"help": RESET_HELP}
     captions.append("% 직접 입력")
     home_caption = "HOME · " + securement_threshold_caption(
         thresholds, start_month=page_inputs.effective_start, end_month=page_inputs.effective_end
@@ -1226,6 +1243,8 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
         "max": MODIFICATION_DAYS_RANGE[1],
         "disabled": not modify,
     }
+    if modification_days != DEFAULT_MOD_DAYS:
+        card["mod_days"]["reset"] = {"help": RESET_HELP}
     captions.append("일 직접 입력")
     held_index = len(captions)
     owned_units = DEFAULT_OWNED_UNITS if asked.owned is None else int(asked.owned)

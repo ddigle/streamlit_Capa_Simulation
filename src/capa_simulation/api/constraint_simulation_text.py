@@ -14,6 +14,9 @@ from typing import Any, Final
 CARD_LABEL: Final = "제약 시뮬레이션 조건"
 NO_PRODUCT_MARK: Final = "제품 · 읽지 못함"
 PERIOD_MOVED: Final = "조회기간이 바뀌어 제약 기간을 보이는 달로 옮겼습니다."
+# 기본값을 떠난 칸 이름 곁 ↺ 풍선(개편 grid-31 · default-reset (가) — 「제약 영향」 조건 칸에만).
+# 새 서버 전용 글(지금 화면 파일에 없는 표지)이라 화면 파일과 견주지 않는다.
+RESET_HELP: Final = "기본값으로"
 
 HELD_LABEL: Final = "보유 제약 호기"
 HELD_HELP: Final = (

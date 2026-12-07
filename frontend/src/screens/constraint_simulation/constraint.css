@@ -549,3 +549,46 @@
 [data-key^='condition_card_'] .cs-toggle[aria-checked='false'] {
   box-shadow: inset 0 0 0 1px var(--capa-text-muted);
 }
+
+/* 기본값을 떠난 칸 표지(개편 grid-31 · default-reset (가)) — 칸 이름 곁 작은 점 + ↺ 단추(풍선 「기본값으로」 — 공용 풍선). 점은 꾸밈(강조색),
+   뜻은 ↺ 단추 이름이 나른다. ↺ 단추는 ⓘ 표지와 같은 크기 · 흐린 글, 올리면 강조색. */
+.cs-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+}
+.cs-reset-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--capa-accent);
+}
+.cs-reset-tip {
+  display: inline-flex;
+}
+.cs-reset-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--capa-text-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+.cs-reset-button:hover:not(:disabled) {
+  color: var(--capa-accent);
+}
+.cs-reset-button:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}
+.cs-reset-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
