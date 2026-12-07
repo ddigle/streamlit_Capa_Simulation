@@ -6,6 +6,8 @@
 // 테마를 바꾸면 서버가 새 그림을 주고(색이 구워짐) 감싸개는 그것을 다시 그린다.
 // 그림 칸 높이는 그림 값 높이로 늘 잡는다 — 앞 그림을 두고 새 그림을 기다리는 동안(stale)과 그리지 못한 동안(오류 · 바깥이 알린 문제)에도
 // 앞 그림을 흐리게 남기고(지금 앱 낡음 흐림 — ui/stale.ts) 문제 글은 그 위에 얹어 높이를 바꾸지 않는다(UI-PRF-03).
+// 서버가 그림 자리(slot — api/figures.py figure_slot, views-25)를 먼저 실으면 그림이 오기 전(처음 열기) · 받은 답에 그림이 없음 · 받지 못함도
+// 그 높이로 자리를 잡는다(그림 상자 안 상태 그릇 — SlotState). 자리를 주지 않으면 지금 꼴 그대로(그림이 없으면 높이 없음).
 // 바깥 틀은 떠난 탭을 <Activity hidden> 으로 살려 둔다 — 숨길 때 effect 가 정리되지만 DOM 은 문서에 남는다. 그래서 그린 상태는
 // effect 밖(ref)에 두고, 정리 때는 관찰과 귀 기울이기만 뗀다. 그림을 걷는(purge) 것은 상자가 문서에서 빠졌을 때(진짜 떠남)뿐이고,
 // 다시 보이면 처음부터 그리지 않고 한 번만 다시 맞춘다(설계 frontend 4-2 셋째 · 8-4). 그림 예산(shell/chartRetention — L05)이
@@ -16,7 +18,8 @@ import './charts.css'
 import { firstHomeCellLink, type HomeCellLink } from './click.ts'
 import { loadPlotly } from './loader.ts'
 import { figureHeight, figureWidth, prepareFigure, unknownTraces } from './prepare.ts'
-import type { ChartPoint, FigurePayload, PlotlyEngine, PlotlyRoot } from './types.ts'
+import { SlotState } from './SlotState.tsx'
+import type { ChartPoint, FigurePayload, FigureSlot, PlotlyEngine, PlotlyRoot, SlotPhase } from './types.ts'
 
 export const CHART_TEXT = {
   unknownTraces: (kinds: readonly string[]) => `그림을 그릴 수 없습니다 — 그림 묶음에 없는 종류: ${kinds.join(', ')}`,
@@ -36,6 +39,10 @@ export type PlotlyFigureProps = {
   stale?: boolean | undefined
   /** 바깥(그림 창구)이 알린 문제 한 줄 — 그림 칸 위에 얹는다(높이 그대로). */
   problem?: string | null | undefined
+  /** 서버가 먼저 실은 그림 자리(높이 · 빈 글 · 마크 글) — 주면 그림이 없는 동안에도 그 높이로 선다(views-25). */
+  slot?: FigureSlot | null | undefined
+  /** 그림이 없는 동안 자리의 상태(기본 받는 중) — slot 을 줄 때만 쓴다. */
+  phase?: SlotPhase | undefined
   onPress?: (press: ChartPress) => void
   onDrawn?: (drawn: ChartDrawn) => void
   /** 시험이 엔진을 바꿔 끼운다. */
@@ -271,7 +278,8 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
     current.sync()
   }, [figure])
 
-  const height = figure ? figureHeight(figure) : undefined
+  const slot = props.slot ?? null
+  const height = figure ? figureHeight(figure) : slot?.height
   // 그림이 폭을 정했으면(가로 스크롤 그림) 그림 상자도 그 폭이다 — 바깥이 가로로 스크롤한다(지금 앱 width="content").
   const fixedWidth = typeof figure?.layout.width === 'number' && figure.layout.width > 0 ? figure.layout.width : undefined
   const notice = problem ?? props.problem ?? null
@@ -289,6 +297,7 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
           {notice}
         </div>
       ) : null}
+      {!figure && slot ? <SlotState slot={slot} phase={props.phase ?? 'loading'} /> : null}
       <div
         ref={rootRef}
         className="capa-chart-plot"

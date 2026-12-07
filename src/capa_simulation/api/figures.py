@@ -436,6 +436,24 @@ def build_in_mode(mode: Mode, build: Any) -> Any:
         return build()
 
 
+def figure_slot(height: int, *, code: str, empty: str | None = None) -> dict[str, Any]:
+    """그림 자리 — 그림 덩이와 따로 먼저 싣는 높이(px) · 빈 글 · 못 그림 마크 두 칸 글(12-07
+    개편 views-25). 브라우저 그림 그릇(`PlotlyFigure` · `VegaFigure` 의 `slot`)이 처음 열기(그림이
+    오기 전) · 빈 · 못 그림 · 채움 넷을 이 높이 하나로 세운다 — 그림이 없는 답에도 싣는다. 높이는
+    그 그림 함수가 쓰는 높이와 같은 값을 넘긴다(그림 값 높이 = 자리 높이). 빈 글은 지금 앱 글
+    그대로, 마크 글은 서버 `MARK_LABEL` · `MARK_NEXT`(까닭 글 없음 — 까닭은 알림창 · Alarm),
+    `code` 는 그 화면 마크의 알림 코드(마크 `data-code`)."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
+
+    return {
+        "height": int(height),
+        "empty": empty,
+        "code": code,
+        "mark": MARK_LABEL,
+        "next": MARK_NEXT,
+    }
+
+
 # ------------------------------------------------------------------- 산출 결과 확보율 히트맵
 @dataclass(frozen=True)
 class HeatmapResult:

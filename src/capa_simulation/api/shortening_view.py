@@ -1855,7 +1855,22 @@ def strip(log: Any, headline: Any) -> dict[str, Any]:
         "goal": goal_view,
         "weeksDisabled": not entries,
         "weeksHelp": None if entries else "기록이 없습니다 — 「누적 진척 설정」 에서 적습니다.",
+        "weeksSlot": weekly_slot(),
     }
+
+
+# 「주차별」 그림 자리의 빈 글 — 지금 앱 「누적 진척 설정」 기록 표의 빈 글(`_render_records`)
+# 그대로.
+WEEKLY_EMPTY: Final = "기록이 없습니다."
+
+
+def weekly_slot() -> dict[str, Any]:
+    """「주차별」 그림 자리(views-25) — 화면 값 묶음(띠)과 그림 창구 답 모두에 먼저 싣는 높이 ·
+    빈 글 · 마크 글. 높이는 `weekly_figure` 가 쓰는 그림 높이 그대로(지금 앱 상수 — 읽기만)."""
+    from capa_simulation.api import figures
+    from capa_simulation.components.shortening_cumulative import _CHART_HEIGHT_PX
+
+    return figures.figure_slot(_CHART_HEIGHT_PX, code=STOP_CODE, empty=WEEKLY_EMPTY)
 
 
 def screen_total(opened: Opened, level_plan: Any, *, refusal: str | None) -> dict[str, Any]:
@@ -2725,7 +2740,8 @@ def weekly_route(request: Request) -> JSONResponse | Response:
             log = load_shortening_progress_log(database)
         except BOOTSTRAP_ERRORS as exc:
             raise ViewRequestError(500, "log_unread", str(exc)) from exc
-        out: dict[str, Any] = {}
+        # 그림 자리 높이는 그림이 없는 답에도 먼저 싣는다(views-25).
+        out: dict[str, Any] = {f"{VIEW}/weekly.slot": weekly_slot()}
         if log.entries:
             changes: Any = {}
             if len(log.entries) >= 2:

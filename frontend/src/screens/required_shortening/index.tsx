@@ -6,12 +6,12 @@
 // UPEH 가정)를 꽂는다. 수 · 글은 모두 서버 덩이 그대로다(결정 4). 화면 값은 브라우저가 화면 값 칸에 들고(결정 7) 요청마다
 // 싣는다 — 탭을 다녀와도 남는다. 쓰기는 서버 창구(결정 1)이고 「보인 계획 = 얼린 계획」 은 서버가 지문으로 지킨다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
-import { PlotlyFigure, useDocumentTheme, useHeldFigure, type FigurePayload } from '../../charts/index.ts'
+import { PlotlyFigure, useDocumentTheme, useHeldFigure, type FigurePayload, type SlotPhase } from '../../charts/index.ts'
 import { PageBoxSlotContext, SidebarCard } from '../../shell/slots.tsx'
 import { openAddress } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -58,12 +58,28 @@ import {
 import { DEFAULT_UPEH, UPEH_NAME, UPEH_SCREEN, type Upeh } from '../process_capa_detail/state.ts'
 import './shortening.css'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { StateBox } from '../../ui/StateBox.tsx'
 
 const SCREEN = 'required_shortening'
 const TITLE = '필요 단축 일정'
 const LEVEL_SLUG = 'equipment_shortening_level'
 const QUAL_TITLE = 'Qual 마감 계산기'
 const QUAL_HELP = 'Cut-off · 월별 목표 가용대수 · 신규 호기로 호기마다 Qual 완료 마감을 내는 계산기입니다. 설비 데이터와 잇지 않습니다.'
+/** 누적 진척 띠(접힌 「주차별」)를 이 화면에서 아직 그리지 않은 회차의 띠 자리 높이(px) — 넓은 창 접힌 띠를 잰 값(합성 표본 · 1400 창 64px).
+ *  띠를 한 번 그렸으면 그 접힌 높이를 잰 값으로 바꾼다(좁은 창은 띠 안쪽이 줄을 바꿔 더 높다). 기록을 못 읽은 회차의 마크 그릇이 이 높이를
+ *  지켜 아래 KPI 줄이 올라오지 않는다(views-25). */
+const STRIP_FALLBACK_HEIGHT = 64
+const STRIP_SELECTOR = '[data-key="shortening_cumulative_strip_box"]'
+
+/** 그린 누적 진척 띠의 접힌 높이 — 「주차별」 을 편 채면 그림을 뺀 첫 줄 몫(첫 줄 아래 끝 + 아래 안 여백 · 테두리). */
+function closedStripHeight(root: HTMLElement | null): number | null {
+  const box = root?.querySelector<HTMLElement>(STRIP_SELECTOR)
+  const line = box?.querySelector<HTMLElement>(':scope > .shk-cum-line')
+  if (!box || !line) return null
+  const style = getComputedStyle(box)
+  const height = line.getBoundingClientRect().bottom - box.getBoundingClientRect().top + parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth)
+  return height > 0 ? Math.round(height) : null
+}
 
 type DownloadsBlock = { label: string; items: { key: string; label: string; fileName: string }[] }
 type StopBlock = { kind: string; mark: string | null; next: string | null; line?: string | null; basis: string | null; goto?: { title: string; href: string } | null }
@@ -214,13 +230,33 @@ export default function RequiredShortening() {
     weeksOn ? ((weekly.data?.blocks['required_shortening/weekly'] as FigurePayload | undefined) ?? null) : null,
     weeksOn && (weekly.isFetching || weeklyFailure !== null),
   )
+  // 그림 자리(views-25) — 띠 덩이가 먼저 실은 「주차별」 그림 높이로, 그림이 오기 전(처음 펼침) · 받은 답에 그림이 없음 · 받지 못함을 같은 높이로 세운다.
+  const weeklySlot = weeksOn ? (cumulative?.strip?.weeksSlot ?? null) : null
+  const weeklyPhase: SlotPhase = weeklyFailure !== null ? 'error' : weekly.isFetching || !weekly.data ? 'loading' : 'empty'
+
+  // 띠 자리 높이(views-25) — 띠를 그린 회차마다 접힌 높이를 재 두고, 기록을 못 읽은 회차의 마크 그릇이 그 높이를 지킨다.
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [stripHeight, setStripHeight] = useState(STRIP_FALLBACK_HEIGHT)
+  const stripShown = Boolean(cumulative?.strip)
+  useLayoutEffect(() => {
+    if (!stripShown) return
+    const measure = () => {
+      const measured = closedStripHeight(rootRef.current)
+      if (measured !== null) setStripHeight(measured)
+    }
+    measure()
+    const box = rootRef.current?.querySelector(STRIP_SELECTOR)
+    const observer = typeof ResizeObserver === 'undefined' || !box ? null : new ResizeObserver(measure)
+    if (box) observer?.observe(box)
+    return () => observer?.disconnect()
+  }, [stripShown])
 
   // 다시 읽는 동안 사이드바 화면 줄 — 지금 앱은 사이드바 화면 줄(설비 시나리오 · 단축 수준)을 계산 앞에 그려 회차 동안 진하다 — 앞 줄만 남긴다(ui/stale.ts 「다시 읽는 중」).
   useReadingNote(SCREEN, staleMark(view), 'keep')
   return (
     // 다시 읽는 동안(조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
     // 다시 읽는 동안 맏칸마다 0.3초 뒤 흐리고 펼침 머리는 천천히(parts — screens.css · ui/stale.ts).
-    <div className="shk-screen" data-testid="required-shortening" aria-busy={view.isFetching || undefined} data-stale={staleMark(view) && 'parts'}>
+    <div ref={rootRef} className="shk-screen" data-testid="required-shortening" aria-busy={view.isFetching || undefined} data-stale={staleMark(view) && 'parts'}>
       <h1 className="capa-sr-only">{title}</h1>
       <SidebarBoxes>
         <SettingsBox title={QUAL_TITLE} icon="calculate" tooltip={QUAL_HELP} name="qual_calculator" onClick={() => setQualOpen(true)} />
@@ -255,19 +291,22 @@ export default function RequiredShortening() {
 
       {cumulative?.strip ? (
         <CumulativeStrip strip={cumulative.strip} open={weeksOpen} onToggle={() => setWeeksOpen(!weeksOpen)}>
-          {weeklyFigure.figure ? (
+          {weeklyFigure.figure || weeklySlot ? (
             // 누적 진척 띠는 진한 채(keep) 그 안 주차별 그림은 화면을 다시 읽는 동안에도 흐린다 — 지금 앱은 띠를 계산 앞에, 그림을 계산
-            // 뒤에 다시 그린다(띠 진함 · 그림 낡음).
+            // 뒤에 다시 그린다(띠 진함 · 그림 낡음). 그림이 없는 동안은 자리 그릇이 같은 높이로 서고, 못 받음은 마크 둘뿐(까닭 글 없음).
             <PlotlyFigure
               figure={weeklyFigure.figure}
               stale={weeklyFigure.stale || Boolean(staleMark(view))}
-              problem={weeklyFailure}
+              problem={weeklyFigure.figure ? weeklyFailure : null}
+              slot={weeklySlot}
+              phase={weeklyPhase}
               label="주차별 누적 진척"
             />
           ) : null}
         </CumulativeStrip>
       ) : cumulative?.error ? (
-        <DataErrorMark code="RS-01" text={cumulative.mark} next={cumulative.next} dataKey={null} />
+        // 기록을 못 읽은 회차 — 마크를 띠 높이 그릇에 담아 아래 KPI 줄 자리를 지킨다(views-25 — 상태 그릇 grid-05).
+        <StateBox state="error" height={stripHeight} mark={{ code: 'RS-01', text: cumulative.mark, next: cumulative.next, dataKey: null }} />
       ) : null}
 
       {stop ? (

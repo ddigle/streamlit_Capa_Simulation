@@ -31,6 +31,20 @@ export type FigurePayload = {
   }
 }
 
+/** 그림 자리(api/figures.py figure_slot — views-25) — 서버가 그림 덩이와 따로 먼저 싣는 높이(px) · 빈 글 · 못 그림 마크 두 칸 글.
+ *  그림 그릇이 처음 열기 · 빈 · 못 그림 · 채움 넷을 이 높이 하나로 세운다. */
+export type FigureSlot = {
+  height: number
+  empty: string | null
+  /** 못 그림 마크의 알림 코드(data-code — 그 화면 마크와 같은 코드). */
+  code: string
+  mark: string
+  next: string
+}
+
+/** 그림이 없는 동안 자리의 상태 — 받는 중(처음 열기) · 받은 답에 그림이 없음 · 받지 못함. */
+export type SlotPhase = 'loading' | 'empty' | 'error'
+
 /** plotly_click 의 점 하나에서 감싸개가 넘기는 값. */
 export type ChartPoint = {
   curveNumber: number

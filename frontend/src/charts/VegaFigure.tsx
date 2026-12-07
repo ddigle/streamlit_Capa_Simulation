@@ -12,6 +12,8 @@ import { chartReleases } from '../shell/chartRetention.ts'
 import './charts.css'
 import { CHART_TEXT, type ChartDrawn } from './PlotlyFigure.tsx'
 import { loadVega } from './vegaLoader.ts'
+import { SlotState } from './SlotState.tsx'
+import type { FigureSlot, SlotPhase } from './types.ts'
 import { prepareVegaSpec, vegaHeight } from './vegaPrepare.ts'
 import type { VegaEngine, VegaPayload, VegaResult } from './vegaTypes.ts'
 
@@ -21,6 +23,10 @@ export type VegaFigureProps = {
   payload: VegaPayload | null
   /** 그림 이름(읽기 도구가 읽는다). */
   label: string
+  /** 서버가 먼저 실은 그림 자리(높이 · 빈 글 · 마크 글) — 주면 그림이 없는 동안에도 그 높이로 선다(views-25 — PlotlyFigure 와 같음). */
+  slot?: FigureSlot | null | undefined
+  /** 그림이 없는 동안 자리의 상태(기본 받는 중) — slot 을 줄 때만 쓴다. */
+  phase?: SlotPhase | undefined
   onDrawn?: (drawn: ChartDrawn) => void
   /** 시험이 엔진을 바꿔 끼운다. */
   loadEngine?: () => Promise<VegaEngine>
@@ -231,7 +237,8 @@ export function VegaFigure(props: VegaFigureProps) {
     current.sync()
   }, [payload])
 
-  const height = vegaHeight(payload)
+  const slot = props.slot ?? null
+  const height = payload ? vegaHeight(payload) : slot?.height
   return (
     <figure
       ref={boxRef}
@@ -247,6 +254,7 @@ export function VegaFigure(props: VegaFigureProps) {
           {problem}
         </div>
       ) : null}
+      {!payload && slot ? <SlotState slot={slot} phase={props.phase ?? 'loading'} /> : null}
       <div ref={rootRef} className="capa-vega-plot" data-stale={state === 'error' ? 'true' : undefined} />
     </figure>
   )

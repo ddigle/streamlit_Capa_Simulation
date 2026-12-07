@@ -10,7 +10,8 @@ export { PLOTLY_JS_VERSION } from './version.ts'
 export { loadPlotly } from './loader.ts'
 export { VegaFigure, type VegaFigureProps } from './VegaFigure.tsx'
 export { loadVega, VEGA_VERSIONS } from './vegaLoader.ts'
-export type { ChartPoint, FigurePayload, Theme } from './types.ts'
+export type { ChartPoint, FigurePayload, FigureSlot, SlotPhase, Theme } from './types.ts'
+export { SlotState } from './SlotState.tsx'
 export type { VegaPayload } from './vegaTypes.ts'
 
 /** 서버 그림 창구(api/figures.py ROUTES)와 덩이 id. */

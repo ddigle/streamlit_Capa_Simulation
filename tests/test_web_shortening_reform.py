@@ -357,3 +357,29 @@ def test_a_goal_week_extends_the_axis_so_a_week_without_a_record_still_gets_the_
         assert _bands(dark)[0]["fillcolor"] == tokens.BORDER
         assert _words(dark)[0]["font"]["color"] == tokens.TEXT_MUTED
     assert dark["data"] == _plain_weekly("dark")["data"]
+
+
+# --------------------------------------------------------------------------- views-25 그림 자리
+def test_the_weekly_slot_height_comes_first_and_equals_the_figure_height(host: Any) -> None:
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
+
+    blocks = _blocks(host)
+    slot = blocks["required_shortening/cumulative"]["strip"]["weeksSlot"]
+    assert slot == {
+        "height": 340,
+        "empty": shortening_view.WEEKLY_EMPTY,
+        "code": shortening_view.STOP_CODE,
+        "mark": MARK_LABEL,
+        "next": MARK_NEXT,
+    }
+    assert shortening_view.WEEKLY_EMPTY == "기록이 없습니다."
+    # 기록이 없는 답에도 그림 창구는 자리 높이를 먼저 싣는다(그림 덩이는 없음).
+    status, body = _get(host, f"{WEEKLY}?theme=light&{DAY}")
+    assert status == 200, body
+    assert body["data"]["blocks"] == {"required_shortening/weekly.slot": slot}
+    # 그림이 있는 답 — 자리 높이 = 그림 값 높이(그림 함수 상수 하나).
+    _log_weeks()
+    status, body = _get(host, f"{WEEKLY}?theme=dark&today=2026-03-04")
+    blocks = body["data"]["blocks"]
+    assert blocks["required_shortening/weekly.slot"] == slot
+    assert blocks["required_shortening/weekly"]["layout"]["height"] == slot["height"]

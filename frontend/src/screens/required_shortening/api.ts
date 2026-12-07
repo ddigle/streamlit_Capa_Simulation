@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, equipmentPairParam, getJson, tabMark } from '../../api/client.ts'
 import { RECHECK_MS, type Source } from '../../api/queries.ts'
 import type { AlertNote, Blocks, Conditions, Meta, TableBlock } from '../../api/types.ts'
+import type { FigureSlot } from '../../charts/types.ts'
 import { sourceText } from '../../state/draftSource.ts'
 import { clampPercent, DEFAULT_UPEH, type Upeh } from '../process_capa_detail/state.ts'
 
@@ -146,6 +147,8 @@ export type Strip = {
   } | null
   weeksDisabled: boolean
   weeksHelp: string | null
+  /** 「주차별」 그림 자리(높이 · 빈 글 · 마크 글 — 서버가 그림과 따로 먼저 싣는다, views-25). */
+  weeksSlot?: FigureSlot
 }
 export type Cumulative = {
   title: string
