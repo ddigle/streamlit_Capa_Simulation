@@ -14,6 +14,16 @@ export type EditorAssets = { html: string; css: string; digest: string; module: 
 
 export type EditorData = Record<string, unknown>
 
+/** React 판 주인이 섬에 넘기는 켬 깃발 — data `reactFlags`(창구 `api/space_editor.py` `ISLAND_FLAGS`, 개편 1차 views-35 · 36 · 38).
+ *  창구 보기 · 편집 응답의 data 에 실려 오고 섬 덮개는 data 를 그대로 넘긴다. 지금 앱 부품은 이 칸을 넘기지 않아 섬이 지금 꼴이다. */
+export type IslandFlags = { evenGap?: boolean; selectPane?: boolean; distance?: boolean }
+
+/** data 의 켬 깃발(없으면 빈 묶음 — 모두 꺼짐). */
+export function islandFlags(data: EditorData): IslandFlags {
+  const raw = data['reactFlags']
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as IslandFlags) : {}
+}
+
 /** 진입 함수 한 번이 부품에 넘긴 것 — 창구 `editor` 칸 꼴. */
 export type EditorCall = { key: string; data: EditorData; events: string[] }
 
