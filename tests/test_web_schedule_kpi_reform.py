@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,6 +30,11 @@ from asgi_driver import http
 
 from capa_simulation.api.constraint_schedule_view import TIGHTEST_KPI_ITEM, tightest_kpi_extras
 from capa_simulation.services.securement_threshold import SecurementThresholds
+
+# 지문 도구 모듈(fp_today — 「오늘」 얼림)은 scripts/ 에 있다 — 창구 견주기
+# (`test_web_constraint_simulation`)와 같은 꼴로 길을 더해, 이 파일이 혼자 · 다른 묶음에서
+# 돌아도 들임이 같은 차례로 선다.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 MINUS = "−"
 
@@ -94,6 +100,9 @@ def sample_host(tmp_path_factory: pytest.TempPathFactory) -> Any:
     컴포넌트 모듈의 카드 함수를 처음 부를 때 갈아 끼우므로, 끝에 그 둘을 되돌리고 캐시를 비운다 —
     같은 프로세스에서 뒤에 도는 지금 앱 견주기(AppTest 상태색 받아 적기)가 갈아 끼운 함수를 만나지
     않게."""
+    sim, eq = os.environ.get("FP_SIM_DB"), os.environ.get("FP_EQ_DB")
+    if not sim or not eq:
+        pytest.skip("합성 표본(FP_SIM_DB · FP_EQ_DB)이 없다 — 지문 도구와 함께 돈다")
     import fp_today
     import streamlit as st
 
@@ -109,9 +118,6 @@ def sample_host(tmp_path_factory: pytest.TempPathFactory) -> Any:
         for name in ("render_status_metric", "metric_row")
     ]
 
-    sim, eq = os.environ.get("FP_SIM_DB"), os.environ.get("FP_EQ_DB")
-    if not sim or not eq:
-        pytest.skip("합성 표본(FP_SIM_DB · FP_EQ_DB)이 없다 — 지문 도구와 함께 돈다")
     folder = tmp_path_factory.mktemp("scheduledb")
     shutil.copy(sim, folder / "capa_simulation.duckdb")
     shutil.copy(eq, folder / "equipment_availability.duckdb")
