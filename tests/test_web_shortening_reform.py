@@ -214,10 +214,10 @@ def test_the_single_field_bodies_still_write_quietly(host: Any) -> None:
 def test_saving_an_empty_board_drops_stored_processes_this_scenario_cannot_offer(
     host: Any,
 ) -> None:
-    """붙든 거동(리드 물음): 공용 설정 공정이 모두 이 시나리오에 없어(「고를 수 없는 공용
-    설정 공정 n개」) 판이 빈 채 「모두의 기본으로 저장」 을 누르면 보인 그대로(빈 = 목표 미달
-    공정 전체) 저장해 그 공정이 공용 설정에서 빠진다 — 저장소 `merge_filter_processes` 의
-    「모두 비우면 빈 목록」 규칙 그대로."""
+    """리드 답(L21 D7 — 붙든 거동을 뒤집음): 공용 설정 공정이 모두 이 시나리오에 없어(「고를
+    수 없는 공용 설정 공정 n개」) 판이 빈 채 「모두의 기본으로 저장」 을 누르면, 이 화면이 공정을
+    고르지 않았으므로(화면 값 질의에 공정 없음) 공정 몫은 쓰지 않는다 — 빈 판 저장으로 공용 설정
+    공정이 지워지지 않는다(기간은 쓴다)."""
     first = _blocks(host)["required_shortening/card.values"]
     ordered = [item["value"] for item in first["processes"]]
     _equipment().save_shortening_filter_processes(["DEMO_GONE"], visible=ordered, source="test")
@@ -226,7 +226,7 @@ def test_saving_an_empty_board_drops_stored_processes_this_scenario_cannot_offer
     assert seeded["selected"] == [] and seeded["absent"] is not None
     status, body = _put(host, {"start": seeded["start"], "end": seeded["end"], "processes": []})
     assert status == 200 and body["data"]["result"] == "saved", body
-    assert _profile().processes == ()
+    assert _profile().processes == ("DEMO_GONE",)
 
 
 # --------------------------------------------------------------------------- F14 카드 표지

@@ -399,7 +399,7 @@ def save_filter(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
         return _done("skipped", "")
     opened = _reopen(request)
     if "processes" in body and "start" in body and "end" in body:
-        return save_default(opened, body)
+        return save_default(opened, body, picked=_picked_processes(request))
     database = opened.equipment_db
     try:
         repository = get_equipment_repository(database)
@@ -423,14 +423,30 @@ def save_filter(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
     return _done("saved" if wrote else "unchanged", "")
 
 
-def save_default(opened: Any, body: Mapping[str, Any]) -> dict[str, Any]:
+def _picked_processes(request: Request) -> bool:
+    """이 화면(세션)이 공정을 골랐나 — 화면 값 질의에 `processes` 가 실렸나(빈 목록 = 판을 비워
+    「적용」 한 것도 고른 것). 고르지 않은 화면의 카드 공정은 공용 프로필에서 읽은 값이다."""
+    from capa_simulation.api import shortening_view
+
+    try:
+        return shortening_view.parse_ask(request.query_params).processes is not None
+    except shortening_view.ViewRequestError:
+        return True
+
+
+def save_default(opened: Any, body: Mapping[str, Any], *, picked: bool = True) -> dict[str, Any]:
     """「모두의 기본으로 저장」 — 화면에 보인 기간과 공정을 함께 공용 조회 조건으로 쓴다(지금
     콜백 `_save_month_range` · `_save_processes` 가 부르는 같은 저장소 함수 둘, 같은 출처 글).
     둘 다 지금 고를 수 있는 값이고 같은 질의(화면 값)로 다시 연 카드의 기간 · 공정과 같아야
     하며, 아니면 아무것도 쓰지 않는다(그 사이 시나리오 · 설비가 바뀜 · 새 카드가 오기 전 누름).
     결과는 지금 저장 단추처럼 알림 글로 답한다 — 창구가 사건 알림(FL)으로 싣는다. 공정을
     비우면 「미선택 = 목표 미달 공정 전체」 라 공용 설정 공정도 빈다(저장소
-    `merge_filter_processes` 규칙 그대로)."""
+    `merge_filter_processes` 규칙 그대로).
+
+    이 화면이 공정을 고르지 않았으면(`picked` 거짓 — 화면 값 질의에 공정이 없음) 공정 몫은 쓰지
+    않는다(리드 L21 D7) — 카드 공정은 공용 프로필에서 읽은 값이라, 그 공정이 이 시나리오에서 모두
+    고를 수 없어 판이 빈 채 누르면 빈 판 저장으로 공용 설정 공정이 지워진다. 그때 결과 글의 공정
+    몫은 공용 설정에 남은 공정이다."""
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.persistence.equipment_cache import (
         clear_shortening_filter_cache,
@@ -457,7 +473,7 @@ def save_default(opened: Any, body: Mapping[str, Any]) -> dict[str, Any]:
     try:
         repository = get_equipment_repository(opened.equipment_db)
         wrote_months = repository.save_shortening_filter_months(start, end, source=_MONTHS_SOURCE)
-        wrote_processes = repository.save_shortening_filter_processes(
+        wrote_processes = picked and repository.save_shortening_filter_processes(
             chosen, visible=visible, source=_PROCESSES_SOURCE
         )
     except BOOTSTRAP_ERRORS as exc:
@@ -470,7 +486,8 @@ def save_default(opened: Any, body: Mapping[str, Any]) -> dict[str, Any]:
         return _done("unchanged", "바뀐 것이 없습니다 — 모두의 기본 조회 조건이 그대로입니다.")
     clear_shortening_filter_cache()
     low, high = sorted((int(start), int(end)))
-    scope = f"공정 {len(chosen)}개" if chosen else "공정 전체"
+    kept = chosen if picked else [str(v) for v in getattr(opened.profile, "processes", ())]
+    scope = f"공정 {len(kept)}개" if kept else "공정 전체"
     period = f"{month_label(low)} ~ {month_label(high)}"
     return _done("saved", f"모두의 기본 조회 조건을 저장했습니다 — {period} · {scope}.")
 
