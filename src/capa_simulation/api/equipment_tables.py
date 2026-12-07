@@ -630,6 +630,10 @@ def put_table(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
 def delete_rows(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     """「삭제 확정」 — 적용 전 편집을 먼저 넣고(지금 제출 차례) 고른 키의 행을
     뺀다(`_apply_bulk_actions`)."""
+    from capa_simulation.api.equipment_drafts import (
+        SMALL_EDITOR_REOPENED,
+        reopen_after_others_save,
+    )
     from capa_simulation.components.equipment_data_workspace import DELETE_CONFIRM_HELP
     from capa_simulation.services.equipment_bulk_delete import apply_deletion, plan_deletion
 
@@ -643,6 +647,12 @@ def delete_rows(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]
         if isinstance(key, list) and len(key) == 3
     ]
     with item.lock:
+        # 남의 저장 뒤 첫 「삭제 확정」 은 적용 전 편집 · 삭제 모두 넣지 않고 다시 연 편집본 + 지금
+        # 거절 글(others-save (나) — 지금 삭제 확정은 작은 편집표 제출과 같은 submit 이라 같은 거절,
+        # 리드 L21 D3).
+        reopened = reopen_after_others_save(item, refusal=SMALL_EDITOR_REOPENED)
+        if reopened is not None:
+            return reopened
         if item.context.delete_lock:
             raise TableError(409, "delete_lock", item.context.delete_lock)
         notices: list[dict[str, Any]] = []
@@ -975,7 +985,7 @@ def preview(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
 def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     """「편집본에 넣기」 — 미리본 후보가 입력 · 표 · 편집본 그대로면 넣고, 아니면 미리보기를 새로
     짓는다(지금 차례)."""
-    from capa_simulation.api.equipment_drafts import full_payload
+    from capa_simulation.api.equipment_drafts import full_payload, reopen_after_others_save
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.services.equipment_csv import import_preview_changed_rows
     from capa_simulation.services.equipment_grid import grid_index, load_ids, whole_step
@@ -984,6 +994,13 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
     _require(_action_of(given.target))
     held = lane(item.handle.draft_id)
     with item.lock:
+        # 남의 저장 뒤 첫 「편집본에 넣기」 는 넣지 않고 다시 연 편집본 + 지금 「미리보기를
+        # 갱신했습니다」 글(others-save (나) — 지금 앱은 다시 세운 편집본으로 미리보기를 새로
+        # 짓고 그 글을 낸다. 새 편집본 위 미리보기는 화면이 같은 입력으로 다시 부른다, L21 D3).
+        reopened = reopen_after_others_save(item, refusal=REVIEW_REFRESHED)
+        if reopened is not None:
+            held.review, held.token = None, ""
+            return reopened
         state = item.state
         frames = state.frames
         review = held.review

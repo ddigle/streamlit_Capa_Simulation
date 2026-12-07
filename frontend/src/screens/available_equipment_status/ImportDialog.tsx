@@ -10,7 +10,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Checkbox, Dialog, Metric, Select, StButton, TextArea } from '../../ui/stlike/stlike.tsx'
-import { isDraftMoved, SCREEN } from './api.ts'
+import { isDraftMoved, reopenedRefusal, SCREEN } from './api.ts'
 import {
   applyImport,
   fileBase64,
@@ -48,6 +48,10 @@ function tellError(text: string): void {
   tell([{ id: `FL-04-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, code: 'FL-04', kind: 'event', level: 'error', short: text, full: text }])
 }
 
+function tellInfo(text: string): void {
+  tell([{ id: `FL-02-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, code: 'FL-02', kind: 'event', level: 'info', short: text, full: text }])
+}
+
 /** 지금 equipment_import_dialog IMPORT_SIZE_KEY — 이 브라우저가 창 크기를 기억하는 칸(capa-paste-size:import). */
 export const PASTE_SIZE_KEY = 'import'
 
@@ -61,6 +65,9 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
   const [review, setReview] = useState<ImportReview | null>(null)
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  // 남의 저장 뒤 첫 「편집본에 넣기」 답(다시 연 편집본 + 「미리보기를 갱신했습니다」 글 — others-save (나), 리드 L21 D3): 설비 마스터가 새
+  // 편집본을 들여 번호가 바뀌면 같은 입력으로 미리보기를 새로 짓고 그 글을 알린다(지금 앱은 다시 세운 편집본으로 미리보기를 새로 짓는다).
+  const refresh = useRef<string | null>(null)
   const pasteBox = useRef<HTMLDivElement>(null)
   const pasteArea = useCallback(() => pasteBox.current?.querySelector('textarea') ?? null, [])
 
@@ -124,12 +131,25 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
       }
     } catch (error) {
       setReview(null)
+      const reopened = reopenedRefusal(error)
+      // 남의 저장 뒤 첫 넣기 — 넣지 않았다. 새 번호가 오면 미리보기를 새로 짓는다(아래 효과).
+      if (reopened) refresh.current = reopened
       // 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 연다.
-      if (!isDraftMoved(error)) tellError(error instanceof ApiError ? (error.detail ?? T.failed) : T.failed)
+      else if (!isDraftMoved(error)) tellError(error instanceof ApiError ? (error.detail ?? T.failed) : T.failed)
     } finally {
       setBusy(false)
     }
   }
+
+  // 다시 연 편집본(새 번호)으로 같은 입력의 미리보기를 새로 짓고 「미리보기를 갱신했습니다」 를 알린다 — 한 번만.
+  useEffect(() => {
+    const notice = refresh.current
+    if (notice === null || !draftId) return
+    refresh.current = null
+    if (!open) return
+    void run(false).then(() => tellInfo(notice))
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- 새 번호가 올 때만 다시 짓는다(입력 · 미리보기는 그때 값)
+  }, [draftId, open])
 
   const texts = context?.texts
   const locked = review === null

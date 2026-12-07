@@ -117,6 +117,11 @@ def detail(item: EquipmentDraft, row_id: str) -> dict[str, Any]:
     from capa_simulation.services.equipment_grid import detail_data
 
     with item.lock:
+        # 남의 저장 뒤 첫 「호기 상세」 도 다시 연 편집본 답(others-save (나) — 지금 앱은 그 회차에
+        # 편집본을 다시 세운다, 리드 L21 D3). 화면은 새 번호로 상세를 다시 받는다.
+        reopened = reopen_after_others_save(item)
+        if reopened is not None:
+            return reopened
         data = detail_data(item.view, row_id)
         data["readOnly"] = _master_lock()
         data["rev"] = item.rev
@@ -374,6 +379,11 @@ def drop_examples(item: EquipmentDraft) -> dict[str, Any]:
 
     _require_master()
     with item.lock:
+        # 남의 저장 뒤 첫 「예시 행 지우기」 도 편집본을 쓰는 조작이라 다시 연 편집본 답(others-save
+        # (나), 리드 L21 D3).
+        reopened = reopen_after_others_save(item)
+        if reopened is not None:
+            return reopened
         removed = _example_row_count(item.state.frames)
         results: list[dict[str, str]] = []
         if removed:

@@ -28,8 +28,9 @@
   `draftMoved`)을 낸다 — 화면은 편집본을 다시 열 뿐 따로 알리지 않고(알림은 쌍 옮김 SB-14 · 다시
   세운 알림 하나 — 지금 앱은 그 회차 편집을 버린 알림 하나로 끝낸다), 다시 선 표는 앞 표의 불러온
   목록을 잇는다(`_carried` — 지금 `GRID_LOADED_KEY` 는 편집본을 다시 세워도 남는다).
-- **남의 저장 뒤 첫 조작**(칸 op · 불러오기 · 작은 편집표 「편집본에 적용」): 같은 쌍의
-  저장본 토큰이 옮았으면 그 누름을 얹지 않고 최신 저장본으로 다시 연 편집본을 200
+- **남의 저장 뒤 첫 조작**(칸 op · 불러오기 · 되돌리기 · 작은 편집표 「편집본에 적용」 · 엑셀 ·
+  CSV 「편집본에 넣기」 · 비가동 「삭제 확정」 · 모두 버리기 · 호기 상세 · 예시 행 지우기): 같은
+  쌍의 저장본 토큰이 옮았으면 그 누름을 얹지 않고 최신 저장본으로 다시 연 편집본을 200
   `draftReopened` 로 싣는다(`reopen_after_others_save` — 지금 앱이 다음 조작에 다시 세우는 것과
   같은 때, 버림 알림 · 「다시 열었습니다」 한 번 · 작은 편집표 거절 글).
 - **op**(`POST /equipment/drafts/{id}/ops`): `apply_ops` 의 op 낱말(cell · paste · set · shift ·
@@ -1211,6 +1212,11 @@ def discard(item: EquipmentDraft) -> dict[str, Any]:
     from capa_simulation.api import space_draft
 
     with item.lock:
+        # 남의 저장 뒤 첫 「모두 버리기」 는 다시 연 편집본 답(others-save (나) — 버린 편집이 있으면
+        # EQ-05, 없으면 「다시 열었습니다」 한 번, 리드 L21 D3).
+        reopened = reopen_after_others_save(item)
+        if reopened is not None:
+            return reopened
         item.buffer()
         space_draft.reset(item.user, item.tab, keep_fab=True)
         follow_today(item)
