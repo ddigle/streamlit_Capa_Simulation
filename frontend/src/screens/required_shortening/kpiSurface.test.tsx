@@ -1,4 +1,4 @@
-// Purpose: 시험 — 필요 단축 일정 요약 넷이 공용 KPI 칸(.capa-metric — 바탕 없음)으로 그려도 칸 바탕은 이 화면 꼴(surface — 어두운 테마 rgb(28,28,33))을 지킨다(개편 views-19 · 리드 L21 D2).
+// Purpose: 시험 — 필요 단축 일정 요약 넷이 공용 KPI 칸(.capa-metric — 바탕 없음)으로 그려도 칸 바탕은 이 화면 꼴(surface 토큰 — 어두운 테마에서 페이지보다 밝은 칸 바탕)을 지킨다(개편 views-19 · 리드 L21 D2).
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Kpis } from './parts.tsx'
