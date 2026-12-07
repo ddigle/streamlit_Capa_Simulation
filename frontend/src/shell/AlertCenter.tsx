@@ -565,31 +565,51 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
     [timers],
   )
   const shown = toasts.map((id) => rows.find((row) => row.id === id)).filter((row): row is AlarmRow => !!row)
+  // 읽기 구역에 실을 글 — 칸이 다시 설 때마다(차례가 오름) 새 줄로 넣어 다시 읽힌다.
+  const spoken = (row: AlarmRow) => {
+    const burst = live[row.id]?.burst ?? 1
+    return (
+      <span key={`${row.id}:${live[row.id]?.serial ?? 0}`} className="capa-alert-said">
+        {`${props.levels[row.level] ?? row.level} ${row.short}${burst > 1 ? ` ×${burst}` : ''}`}
+      </span>
+    )
+  }
   return (
-    // 글자 언어는 문서(index.html — 지금 앱 Streamlit 문서와 같은 en)를 따른다.
-    <div className="capa-toasts" aria-live="polite" data-testid="capa-toasts">
-      {shown.map((row) => {
-        const burst = live[row.id]?.burst ?? 1
-        return (
-          <div
-            key={row.id}
-            ref={(node) => {
-              if (node) nodes.current.set(row.id, node)
-              else nodes.current.delete(row.id)
-            }}
-            className="capa-toast"
-            data-level={row.level}
-            data-code={row.code}
-          >
-            <span className="capa-level" data-level={row.level}>
-              {props.levels[row.level] ?? row.level}
-            </span>
-            <span className="capa-toast-text">{row.short}</span>
-            <span className="capa-toast-times">{burst > 1 ? `×${burst}` : ''}</span>
-          </div>
-        )
-      })}
-    </div>
+    <>
+      {/* 화면 읽기는 아래 두 구역이 맡는다 — 보이는 쌓임은 읽기에서 빼 같은 글이 두 번 읽히지 않게 한다(개편 shell-08). */}
+      {/* 글자 언어는 문서(index.html — 지금 앱 Streamlit 문서와 같은 en)를 따른다. */}
+      <div className="capa-toasts" aria-hidden="true" data-testid="capa-toasts">
+        {shown.map((row) => {
+          const burst = live[row.id]?.burst ?? 1
+          return (
+            <div
+              key={row.id}
+              ref={(node) => {
+                if (node) nodes.current.set(row.id, node)
+                else nodes.current.delete(row.id)
+              }}
+              className="capa-toast"
+              data-level={row.level}
+              data-code={row.code}
+            >
+              <span className="capa-level" data-level={row.level}>
+                {props.levels[row.level] ?? row.level}
+              </span>
+              <span className="capa-toast-text">{row.short}</span>
+              <span className="capa-toast-times">{burst > 1 ? `×${burst}` : ''}</span>
+            </div>
+          )
+        })}
+      </div>
+      {/* 읽기 구역 둘(늘 서 있음 — 처음부터 있어야 더한 글이 읽힌다): 안내는 차례(<output> = role status · polite), 확인 필요 · 조치
+          필요 · 오류는 곧바로(role=alert). 보이는 쌓임 · 차례 · 꼴은 위 한 줄 그대로다. */}
+      <output className="capa-sr-only" aria-live="polite" data-testid="capa-toasts-status">
+        {shown.filter((row) => row.level === 'info').map(spoken)}
+      </output>
+      <div className="capa-sr-only" role="alert" data-testid="capa-toasts-alert">
+        {shown.filter((row) => row.level !== 'info').map(spoken)}
+      </div>
+    </>
   )
 }
 
