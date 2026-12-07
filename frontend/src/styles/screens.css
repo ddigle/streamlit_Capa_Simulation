@@ -740,6 +740,22 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-table tbody td.capa-bar-cell {
   text-overflow: clip;
 }
+/* 산출 결과 확보율 표 「미달 첫 달」 칸 글 링크(개편 views-08 — MonthTable) — 칸 글 꼴 그대로 링크색 · 밑줄, 키보드 초점 테. */
+.calc-mt-tail-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--capa-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.calc-mt-tail-link:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
 /* 줄 링크(개편 views-23 — DataTable rowLink) — 누르면 그 공정 · 그 달 상세로. 손 모양 · 올린 줄 옅은 바탕 · 키보드 초점 테(줄 안쪽). */
 .capa-table tbody tr[data-link] {
   cursor: pointer;

@@ -1330,7 +1330,10 @@ def securement_blocks(ctx: Context, *, shared: Sequence[str], origin: str | None
         # 분류 칸 표 끝 붙박이 칸 「미달 첫 달」(개편 views-07) — 표 덩이 밖 새 키(지문 · CSV
         # 그대로).
         tail = month_table.first_short_tail(
-            table, classification_columns=list(SECUREMENT_DIMENSIONS), thresholds=ctx.thresholds
+            table,
+            classification_columns=list(SECUREMENT_DIMENSIONS),
+            thresholds=ctx.thresholds,
+            process_column=PROCESS_COLUMN,
         )
         if tail is not None:
             block["tail"] = tail

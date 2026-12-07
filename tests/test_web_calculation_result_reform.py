@@ -59,3 +59,23 @@ def test_an_empty_table_has_no_tail() -> None:
         )
         is None
     )
+
+
+def test_only_cells_with_a_month_carry_a_detail_destination() -> None:
+    """칸 글 링크(개편 views-08) — 그 칸에만 갈 곳(원본 공정 · 그 달), 빈칸은 null."""
+    tail = month_table.first_short_tail(
+        _table(),
+        classification_columns=["공정"],
+        thresholds=SecurementThresholds(1.10, 1.00),
+        process_column="공정",
+    )
+    assert tail is not None
+    assert tail["links"] == [
+        None,
+        {"process": "DEMO-공정 B", "month": 202701},
+        {"process": "DEMO-공정 C", "month": 202701},
+    ]
+    plain = month_table.first_short_tail(
+        _table(), classification_columns=["공정"], thresholds=SecurementThresholds(1.10, 1.00)
+    )
+    assert plain is not None and "links" not in plain

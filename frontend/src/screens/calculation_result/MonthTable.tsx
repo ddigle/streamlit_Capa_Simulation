@@ -7,6 +7,8 @@
 // 분류 칸부터 깊을수록 가는 선, 분기가 바뀌는 달 경계는 굵은 선. 칸 글은 서버 글 그대로다(결정 4). 달 칸 가로 자리는 화면 값 칸에 두어
 // 탭을 다녀와도 남는다.
 import { useLayoutEffect, useRef, type CSSProperties, type UIEvent } from 'react'
+import { hrefFor } from '../../router/router.ts'
+import { mayOpen } from '../../shell/navigate.ts'
 import { useApp } from '../../state/app.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
@@ -15,8 +17,17 @@ import { monthText, newMonthColumns, useScreenFetching } from '../../ui/newColum
 
 export type MonthCell = { value: string | number | null; text: string }
 
-/** 분류 칸 표 끝 붙박이 칸(개편 views-07 — 확보율 표 「미달 첫 달」, kind first_short) — 줄은 표 줄 차례, 글은 서버 판정 그대로. */
-export type MonthTableTail = { label: string; kind: 'first_short'; px: number; cells: MonthCell[] }
+/** 분류 칸 표 끝 붙박이 칸(개편 views-07 — 확보율 표 「미달 첫 달」, kind first_short) — 줄은 표 줄 차례, 글은 서버 판정 그대로.
+ *  `links` 는 그 칸 글의 갈 곳(원본 공정 · 그 달, 빈칸은 null — views-08). */
+export type MonthTableTail = { label: string; kind: 'first_short'; px: number; cells: MonthCell[]; links?: ({ process: string; month: number } | null)[] }
+
+/** 「미달 첫 달」 칸 글을 누르면 공정 Capa 상세를 그 공정 · 그 달로 연다(개편 views-08 — 갈 곳 하나라 메뉴 없이 곧바로, 주소 `from=calc`
+ *  가 출처 띠 · 「← 산출 결과」 를 세운다). 탭 상한이면 TAB-01 만 — 이 화면은 살아 있어 돌아오면 가로 스크롤 · 접힘 그대로. */
+function openDetail(link: { process: string; month: number }): void {
+  if (!mayOpen('process_capa_detail')) return
+  window.history.pushState(null, '', hrefFor('process_capa_detail', { process: link.process, month: String(link.month), from: 'calc' }))
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
 
 export type MonthTableBlock = {
   columns: { name: string; label: string; kind: 'class' | 'month' }[]
@@ -147,7 +158,7 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
                     ))}
                     {tail ? (
                       <td className="calc-mt-c calc-mt-tail" data-kind={tail.kind} data-last="" data-bound={changed !== undefined ? '' : undefined}>
-                        {tail.cells[rowIndex]?.text ?? ''}
+                        <TailText text={tail.cells[rowIndex]?.text ?? ''} link={tail.links?.[rowIndex] ?? null} label={row[table.classes - 1]?.text ?? ''} />
                       </td>
                     ) : null}
                   </tr>
@@ -208,6 +219,17 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
         </div>
       </div>
     </div>
+  )
+}
+
+/** 「미달 첫 달」 칸 글 — 갈 곳이 있으면 링크 단추(Tab 이 닿고 Enter · Space 는 단추 기본), 빈칸 · 갈 곳 없음은 글만. */
+function TailText(props: { text: string; link: { process: string; month: number } | null; label: string }) {
+  const { link } = props
+  if (!link || !props.text) return <>{props.text}</>
+  return (
+    <button type="button" className="calc-mt-tail-link" data-key="calc_first_short_link" aria-label={`${props.label} ${props.text} 공정 Capa 상세 열기`} onClick={() => openDetail(link)}>
+      {props.text}
+    </button>
   )
 }
 

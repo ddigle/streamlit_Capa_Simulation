@@ -89,10 +89,12 @@ BACK_TO_SHORTENING_HELP: Final = (
     "필요 단축 일정으로 돌아가 이 공정 카드를 맨 위에 강조합니다(공정 필터는 그대로)."
 )
 CLOSING_LINK_LABEL: Final = "필요 단축 일정에서 전체 공정·진척 비교 보기"
-# 개편 들어오는 길(views-23) — 목록 줄을 누르면 그 공정 · 그 달로 열리는 길의 주소 `from` 낱말 ·
-# 출처 띠 머리 · 돌아가기 단추(지금 앱 process_detail_state 는 고치지 않고 이 서버에만 둔다). 다시
-# 펴는 구획은 지금 HOME 칸 길처럼 ① Static(Static 확보율 판정 목록).
+# 개편 들어오는 길(views-23 Static Capa 줄 · views-08 산출 결과 「미달 첫 달」 칸) — 목록 줄 · 칸을
+# 누르면 그 공정 · 그 달로 열리는 길의 주소 `from` 낱말 · 출처 띠 머리 · 돌아가기 단추(지금 앱
+# process_detail_state 는 고치지 않고 이 서버에만 둔다). 다시 펴는 구획은 지금 HOME 칸 길처럼
+# ① Static(두 목록 모두 Static 확보율 판정).
 FROM_STATIC: Final = "static"
+FROM_CALC: Final = "calc"
 ROUTE_BANDS: Final[Mapping[str, tuple[str, str, str, str]]] = {
     FROM_STATIC: (
         "Static Capa 에서 열었습니다",
@@ -100,8 +102,14 @@ ROUTE_BANDS: Final[Mapping[str, tuple[str, str, str, str]]] = {
         "static_capa",
         "Static Capa 로 돌아갑니다 — 표 정렬 · 스크롤은 떠날 때 그대로입니다.",
     ),
+    FROM_CALC: (
+        "산출 결과에서 열었습니다",
+        "산출 결과",
+        "calculation_result",
+        "산출 결과로 돌아갑니다 — 가로 스크롤 · 접힘은 떠날 때 그대로입니다.",
+    ),
 }
-ROUTE_SECTIONS: Final[Mapping[str, str]] = {FROM_STATIC: "summary"}
+ROUTE_SECTIONS: Final[Mapping[str, str]] = {FROM_STATIC: "summary", FROM_CALC: "summary"}
 ERROR_CODE: Final = "PD-01"
 ERROR_TEXT: Final = "공정 Capa 상세를 준비하지 못했습니다"
 # 질의 값 꼴.

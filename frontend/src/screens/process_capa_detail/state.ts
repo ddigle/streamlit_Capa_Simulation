@@ -9,8 +9,8 @@ export const SCREEN = 'process_capa_detail'
 export const TITLE = '공정 Capa 상세'
 export const SECTION_IDS = ['summary', 'dynamic', 'downtime_effect', 'units', 'downtime'] as const
 /** 밖에서 들어온 길이 다시 펴는 구획(process_capa_view.ENTRY_SECTIONS — 서버가 entry.reopen 으로 싣는다). static(Static Capa 줄 —
- *  개편 views-23)은 새 서버 쪽 길(process_detail_view.ROUTE_BANDS)이다. */
-export const ENTRY_WORDS = ['home', 'gap', 'shortening', 'static'] as const
+ *  개편 views-23) · calc(산출 결과 「미달 첫 달」 칸 — views-08)은 새 서버 쪽 길(process_detail_view.ROUTE_BANDS)이다. */
+export const ENTRY_WORDS = ['home', 'gap', 'shortening', 'static', 'calc'] as const
 const CARD_WORDS = ['target', 'period', 'shortened', 'new', 'eq'] as const
 
 /** 무엇을 열지 — 지금 앱의 전달 칸 · 주소 인자 · 공정 칸 고름 몫. 빈 값이면 서버 기본값(최저 확보율 공정). */

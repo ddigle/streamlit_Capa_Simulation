@@ -1,8 +1,9 @@
-# Purpose: 개편 공정 Capa 상세 들어오는 길(views-23 Static Capa 줄)의 출처 띠 · 돌아가기를 지킨다.
+# Purpose: 개편 공정 Capa 상세 들어오는 길(views-23 · views-08)의 출처 띠 · 돌아가기를 지킨다.
 
-"""주소 `from=static` 으로 들어오면 출처 띠(그 화면에서 + 공정 · 달)와 돌아가기 단추(그 화면
-id)를 새 열쇠(`bands.route`)로 싣고, ① Static 구획을 다시 펴며, 기존 길(HOME · 필요 단축 카드)
-띠 덩이는 그대로인지 본다. 지금 앱 process_detail_state 는 고치지 않는다(새 서버 쪽 글).
+"""주소 `from=static`(Static Capa 줄) · `from=calc`(산출 결과 「미달 첫 달」 칸)로 들어오면
+출처 띠(그 화면에서 + 공정 · 달)와 돌아가기 단추(그 화면 id)를 새 열쇠(`bands.route`)로 싣고,
+① Static 구획을 다시 펴며, 기존 길(HOME · 필요 단축 카드) 띠 덩이는 그대로인지 본다. 지금 앱
+process_detail_state 는 고치지 않는다(새 서버 쪽 글).
 """
 
 from __future__ import annotations
@@ -59,6 +60,7 @@ def _another(app: Any) -> tuple[str, int]:
     ("word", "head", "label", "screen"),
     [
         ("static", "Static Capa 에서 열었습니다", "Static Capa", "static_capa"),
+        ("calc", "산출 결과에서 열었습니다", "산출 결과", "calculation_result"),
     ],
 )
 def test_a_list_road_opens_that_process_and_month_with_its_band_and_back_button(

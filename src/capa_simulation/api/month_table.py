@@ -152,14 +152,20 @@ FIRST_SHORT_PX: Final = 84
 
 
 def first_short_tail(
-    data: pd.DataFrame, *, classification_columns: Sequence[str], thresholds: Any
+    data: pd.DataFrame,
+    *,
+    classification_columns: Sequence[str],
+    thresholds: Any,
+    process_column: str | None = None,
 ) -> dict[str, Any] | None:
     """분류 칸 표 끝 붙박이 칸 「미달 첫 달」 덩이(줄은 표 덩이 줄 차례 그대로).
 
     값은 그 줄이 처음 확보 기준 아래로 내려간 달(판정은 공정 Capa 상세가 여는 달과 같은 한 길 —
     `process_detail_state.first_shortfall_month` · `SecurementThresholds.status`, views-22)을
     「27.01」 꼴 글로, 그런 달이 없으면 빈칸이다. 빈 표면 None. 칸 글은 표 덩이 밖 새 키라 표
-    지문(칸 · 줄 · 머리)과 확보율 CSV(원본 프레임)는 그대로다."""
+    지문(칸 · 줄 · 머리)과 확보율 CSV(원본 프레임)는 그대로다. `process_column` 을 주면 그 칸에만
+    갈 곳(`links` — 원본 공정 · 그 달, 빈칸은 null)을 싣는다(개편 views-08 — 누르면 공정 Capa
+    상세가 그 공정 · 그 달로)."""
     from capa_simulation.process_detail_state import first_shortfall_month
     from capa_simulation.services.month_columns import month_label
 
@@ -168,14 +174,22 @@ def first_short_tail(
     if data.empty or not months:
         return None
     cells: list[dict[str, Any]] = []
+    links: list[dict[str, Any] | None] = []
     for _index, row in data.iterrows():
         month = first_shortfall_month(
             ((int(str(column)), _number(row[column])) for column in months), thresholds
         )
         cells.append({"value": month, "text": "" if month is None else month_label(month)})
-    return {
+        process = _plain(row[process_column]) if process_column is not None else None
+        links.append(
+            None if month is None or process is None else {"process": str(process), "month": month}
+        )
+    out: dict[str, Any] = {
         "label": FIRST_SHORT_LABEL,
         "kind": FIRST_SHORT_KIND,
         "px": FIRST_SHORT_PX,
         "cells": cells,
     }
+    if process_column is not None:
+        out["links"] = links
+    return out
