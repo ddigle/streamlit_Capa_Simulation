@@ -146,8 +146,13 @@ def shortfall_table(
     warning_section: bool,
     label_of: Callable[[Any], str],
     secure_threshold: float,
+    thresholds: Any = None,
 ) -> dict[str, Any]:
-    """부족 표 덩이 — 칸마다 {원래 값, 보일 글}. 막대 끝 · 높이 규칙도 싣는다."""
+    """부족 표 덩이 — 칸마다 {원래 값, 보일 글}. 막대 끝 · 높이 규칙도 싣는다.
+
+    `thresholds`(판정 기준)를 주면 막대 뒤 판정 세 구간 띠의 경계를 줄마다 싣는다(개편 views-32 —
+    `bar.bands` = 줄마다 [경고 경계, 확보 경계], 그 달 `boundary_for` — 판정 한 길 views-22).
+    화면은 자리만 놓는다(경계 너머가 확보 · 사이가 경고 · 아래가 부족, 확보 경계에 표지)."""
     displayed = display_shortfalls(data, warning_section=warning_section)
     spec = BASE_COLUMNS + (WARNING_COLUMNS if warning_section else SECURE_COLUMNS)
     rows = [
@@ -157,6 +162,19 @@ def shortfall_table(
         ]
         for record in displayed.itertuples(index=False, name=None)
     ]
+    bar: dict[str, Any] = {
+        "column": "확보율",
+        "min": 0.0,
+        "max": bar_top(displayed["확보율"], secure_threshold=secure_threshold),
+        "tone": "shortage" if warning_section else "warning",
+    }
+    if thresholds is not None:
+        bar["bands"] = [
+            [round(warning, 6), round(secure, 6)]
+            for secure, warning in (
+                thresholds.boundary_for(int(month)) for month in data["생산계획년월"].tolist()
+            )
+        ]
     return {
         "columns": [
             {
@@ -169,12 +187,7 @@ def shortfall_table(
             for name, label, kind in spec
         ],
         "rows": rows,
-        "bar": {
-            "column": "확보율",
-            "min": 0.0,
-            "max": bar_top(displayed["확보율"], secure_threshold=secure_threshold),
-            "tone": "shortage" if warning_section else "warning",
-        },
+        "bar": bar,
         "height": (
             "content"
             if len(displayed) <= SHORTFALL_TABLE_CONTENT_ROWS
@@ -493,6 +506,7 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
                     warning_section=section == "warning",
                     label_of=label_of,
                     secure_threshold=secure_threshold,
+                    thresholds=done.thresholds,
                 ),
                 display_shortfalls(frame, warning_section=section == "warning"),
             )

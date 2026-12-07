@@ -773,6 +773,36 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-bar-cell[data-tone='warning'] .capa-bar-fill {
   background: var(--capa-status-warning);
 }
+/* 판정 세 구간 띠 + 확보 기준 표지(개편 views-32 · static-bar-band (가)) — 막대 뒤에 부족(경고 경계 아래) · 경고(경고 ~ 확보 경계) ·
+   확보(확보 경계 위) 띠를 판정 토큰 옅은 색으로 깔고(새 판정 색 없음 — 섞는 몫을 달리해 흑백에서도 명도로 갈림: 부족이 가장 짙고 확보가
+   가장 옅음), 그 위 값 막대(지금 꼴 · 지금 tone), 확보 경계에 짧은 세로 표지. 높이는 지금 막대 5px 안(줄 높이 그대로). */
+.capa-bar-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.capa-bar-band[data-band='shortage'] {
+  background: color-mix(in srgb, var(--capa-status-shortage) 43%, var(--capa-surface));
+}
+.capa-bar-band[data-band='warning'] {
+  background: color-mix(in srgb, var(--capa-status-warning) 35%, var(--capa-surface));
+}
+.capa-bar-band[data-band='secure'] {
+  background: color-mix(in srgb, var(--capa-status-secure) 25%, var(--capa-surface));
+}
+.capa-bar[data-banded] .capa-bar-fill {
+  position: relative;
+  z-index: 1;
+}
+.capa-bar-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--capa-text);
+}
 .capa-bar-text {
   flex: none;
   display: inline-grid;

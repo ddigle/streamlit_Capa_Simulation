@@ -29,7 +29,9 @@ export type TableCsv = { src: string; ptr: string; sum?: string }
 export type TableBlock = {
   columns: Column[]
   rows: Cell[][]
-  bar?: { column: string; min: number; max: number; tone: 'shortage' | 'warning' }
+  /** 칸 안 막대 — 끝(max) · 값 막대 칠(tone). `bands` 는 줄마다(원래 줄 차례) [경고 경계, 확보 경계](그 달 판정 경계 —
+   *  서버 boundary_for)이고, 있으면 막대 뒤에 판정 세 구간 띠 · 확보 기준 표지를 깐다(개편 views-32 — Static Capa). */
+  bar?: { column: string; min: number; max: number; tone: 'shortage' | 'warning'; bands?: [number, number][] }
   height: 'content' | number
   /** 표 도구 막대 CSV — 서버가 원본 프레임을 건넨 표는 내려받기를 세우나(참 · 거짓, 화면 등급)를 싣고, `getJson` 이 참을 그 응답
    *  주소 · 자리로 바꾼다(`markTableCsv`). */

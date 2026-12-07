@@ -122,3 +122,35 @@ def test_only_the_warning_table_is_reordered_and_its_csv_follows(
     assert got == 200
     first = next(csv.reader(io.StringIO(lines["data"]["rows"][0])))
     assert first[1] == "DEMO-공정 C"
+
+
+def test_the_bar_bands_follow_each_month_threshold() -> None:
+    """막대 띠 경계(개편 views-32)는 줄마다 그 달 판정 경계다.
+
+    달별 기준이 다른 두 줄은 경계가 다르다."""
+    from capa_simulation.services.securement_threshold import SecurementThresholds
+
+    thresholds = SecurementThresholds(1.10, 1.00, monthly=((202802, 1.20, 1.05),))
+    frame = _frame()
+    block = static_capa_view.shortfall_table(
+        frame,
+        warning_section=True,
+        label_of=str,
+        secure_threshold=1.10,
+        thresholds=thresholds,
+    )
+    bands = block["bar"]["bands"]
+    assert len(bands) == len(block["rows"]) == len(frame)
+    months = frame["생산계획년월"].tolist()
+    for (warning, secure), month in zip(bands, months, strict=True):
+        boundary = thresholds.boundary_for(month)
+        assert (secure, warning) == (round(boundary[0], 6), round(boundary[1], 6))
+    special = bands[months.index(202802)]
+    usual = bands[months.index(202804)]
+    assert special != usual and special[1] > usual[1]
+    # 막대 끝 · 칠은 그대로(띠는 새 열쇠).
+    plain = static_capa_view.shortfall_table(
+        frame, warning_section=True, label_of=str, secure_threshold=1.10
+    )
+    assert "bands" not in plain["bar"]
+    assert {k: v for k, v in block["bar"].items() if k != "bands"} == plain["bar"]

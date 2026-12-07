@@ -755,11 +755,24 @@ export function DataTable(props: {
                     }
                     if (index === barIndex && table.bar) {
                       const fill = barFill(cell.value, table.bar.min, table.bar.max)
+                      const band = table.bar.bands?.[rowIndex]
+                      // 판정 세 구간 띠(부족 · 경고 · 확보 — 옅은 판정색) · 확보 기준 표지(개편 views-32). 경계는 서버가 줄마다 실은 그
+                      // 달 판정 경계 — 화면은 자리만 놓는다.
+                      const warnAt = band ? barFill(band[0], table.bar.min, table.bar.max) * 100 : null
+                      const secureAt = band ? barFill(band[1], table.bar.min, table.bar.max) * 100 : null
                       return (
                         <td key={column?.name ?? index} className="capa-bar-cell" data-tone={table.bar.tone} {...mark}>
                           <span className="capa-bar-line">
-                            <span className="capa-bar" aria-hidden="true">
+                            <span className="capa-bar" aria-hidden="true" data-banded={band ? '' : undefined}>
+                              {warnAt !== null && secureAt !== null ? (
+                                <>
+                                  <span className="capa-bar-band" data-band="shortage" style={{ left: 0, width: `${warnAt.toFixed(2)}%` }} />
+                                  <span className="capa-bar-band" data-band="warning" style={{ left: `${warnAt.toFixed(2)}%`, width: `${Math.max(0, secureAt - warnAt).toFixed(2)}%` }} />
+                                  <span className="capa-bar-band" data-band="secure" style={{ left: `${secureAt.toFixed(2)}%`, right: 0 }} />
+                                </>
+                              ) : null}
                               <span className="capa-bar-fill" style={{ width: `${(fill * 100).toFixed(2)}%` }} />
+                              {secureAt !== null ? <span className="capa-bar-mark" style={{ left: `${secureAt.toFixed(2)}%` }} /> : null}
                             </span>
                             <span className="capa-bar-text" data-measure={barMeasure}>
                               {cell.text}
