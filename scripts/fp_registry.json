@@ -8622,6 +8622,14 @@
    ]
   }
  ],
+ "new_only": {
+  "home/table_views": "두 표 제목 줄 「값 · 차이 · % 차이」 보기 단추 재료(개편 views-11 — 지금 앱은 카드 GAP 토글, 짝 없음). 보기를 따르는 표 · 그림 글은 home/lob.months · home/plan_detail.months · home/dumbbell 이 견주고, 단추 · 잠김 · 풍선은 서버 시험 tests/test_web_home_compare.py 가 본다",
+  "home/top5.keys": "눕힌 B/N Top 5 줄마다 키보드 자리 · 공정 Capa 상세 이동 정보(개편 views-33 — 지금 앱 짝 없음). 눕힌 막대 그림 글은 home/lob.labels · home/lob.months 가 견주고, 자리 · 이동은 tests/test_lob_top5_list.py 가 본다",
+  "home/plan_detail.empty": "거른 결과가 빈 계획 세부수량의 빈 결과 한 줄(개편 views-12 — 거르기를 걸었을 때만, 지금 앱 짝 없음). tests/test_web_home_compare.py 가 본다",
+  "available_equipment_status@Summary/need.lock": "가용설비 보기 「가용 대 필요」 의 잠김 표지(개편 views-17 — React 단독, 지금 앱 짝 없음). 잠김 까닭 · 풍선은 tests/test_web_equipment_need_view.py 가 본다",
+  "available_equipment_status@Summary/need.figure": "가용설비 보기 「가용 대 필요」 그림(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). 계단 · 부족 세모는 tests/test_web_equipment_need_view.py 가 본다",
+  "available_equipment_status@Summary/need.short": "가용설비 보기 「가용 대 필요」 부족 달 목록(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). tests/test_web_equipment_need_view.py 가 본다"
+ },
  "covered": {
   "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(필터 · 기간 · 기간 범위 끝). 지금 앱 공정 고르기는 조회 조건 패널 공용 공정 칸(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다(새 서버 @Summary/process 줄). 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
   "available_equipment_status@Summary/process": "조회 조건 공용 공정 줄(지금 render_process_filter — 위젯이 아니라 공용 값 칸 · 팝업 문맥 글이라 AppTest 지문 뜨기 밖). 글 · 강조 · 출처 · 없는 공정 아이콘은 서버 시험 test_web_available_equipment::test_the_process_is_the_shared_condition_field 가, 두 앱 칸 글은 9차 브라우저 장면(w9-p-aes proc0)이 본다",
