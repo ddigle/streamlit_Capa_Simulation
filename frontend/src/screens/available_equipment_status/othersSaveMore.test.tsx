@@ -137,8 +137,8 @@ describe('엑셀 · CSV 「편집본에 넣기」 — 남의 저장 뒤', () => 
     // 설비 마스터가 새 편집본을 들인 뒤(번호 d2) — 같은 입력으로 미리보기를 새로 짓는다.
     view.rerender(draw('d2'))
     await waitFor(() => expect(count('POST', '/d2/import/preview')).toBe(1))
-    const again = calls.filter((call) => call.method === 'POST' && call.path.endsWith('/d2/import/preview'))[0]
-    expect((again?.body as { text: string }).text).toBe('설비명\tModel\nDEMO-EQ-07\tDEMO-MDL-1')
+    const again = calls.find((call) => call.method === 'POST' && call.path.endsWith('/d2/import/preview'))
+    expect(again?.body).toMatchObject({ text: '설비명\tModel\nDEMO-EQ-07\tDEMO-MDL-1' })
     await waitFor(() => expect(view.container.querySelector('[data-testid="equipment_import_review"]')).not.toBeNull())
     expect(rows('FL-02').map((row) => row.short)).toEqual([REFRESHED])
     // 넣기는 다시 부르지 않았다(사용자가 새 미리보기를 보고 다시 누른다).
