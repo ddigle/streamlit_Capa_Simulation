@@ -19,6 +19,7 @@ const TEXTS = {
   pasteSkipped: '분류 칸 {n}칸은 건너뛰었습니다',
   clipped: '표 끝을 넘은 {n}칸은 버렸습니다',
   filled: '{n}칸 채움',
+  filledAll: '{n}칸에 같은 값을 넣음',
   fillNoSource: '채울 원본이 없습니다 — 두 줄(칸) 이상 고르거나, 바로 위(Ctrl+D)·왼쪽(Ctrl+R)에 값 칸이 있어야 합니다',
   changesButton: '적용 전',
   errorCount: '고칠 칸 {n}',
@@ -687,9 +688,16 @@ describe('편집 표 부품 — 입력 칸에 줄바꿈이 들지 않는다', ()
 interface GestureCase {
   name: string
   select: [number, number, number, number]
-  do: 'handleDoubleClick' | 'cellDoubleClick'
+  do: 'handleDoubleClick' | 'cellDoubleClick' | 'rangeCtrlEnter'
   at?: [number, number]
-  want: { range: [number, number, number, number]; editing: boolean; ops: number }
+  text?: string
+  want: {
+    range: [number, number, number, number]
+    editing: boolean
+    ops: number
+    write?: { rows: number; cols: string[]; values: string[][] }
+    note?: string
+  }
 }
 const nodeFs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const testFile = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -742,10 +750,15 @@ describe('편집 표 부품 — 공용 사례 파일의 누름 몸짓(지금 그
       fireEvent.pointerDown(target, { ...at, button: 0, pointerId: 1, shiftKey })
       fireEvent.pointerUp(scroller, { ...at, button: 0, pointerId: 1 })
     }
-    press(scroller, centre(view, r0, c0))
-    press(scroller, centre(view, r1, c1), true)
+    // 고르기 — 범위 Ctrl+Enter 는 첫 칸(편집을 여는 칸)이 at 이고 끝 칸은 맞은편 모서리, 그 밖은 (r0, c0) → (r1, c1).
+    const [ar, ac] = c.do === 'rangeCtrlEnter' && c.at ? c.at : [r0, c0]
+    press(scroller, centre(view, ar, ac))
+    press(scroller, centre(view, ar === r0 ? r1 : r0, ac === c0 ? c1 : c0), true)
     expect(selectedRange(view)).toEqual(c.select)
-    if (c.do === 'handleDoubleClick') {
+    if (c.do === 'rangeCtrlEnter') {
+      fireEvent.input(input, { target: { value: c.text ?? '' } })
+      fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
+    } else if (c.do === 'handleDoubleClick') {
       // 손잡이를 눌러 스크롤 칸에서 놓기 두 번 → 스크롤 칸 dblclick(브라우저는 pointer capture 뒤 스크롤 칸에 쏜다). 자리는 모서리 칸.
       const at = centre(view, r1, c1)
       for (let k = 0; k < 2; k += 1) press(view.getByTestId('cg-fill-handle'), at)
@@ -758,6 +771,12 @@ describe('편집 표 부품 — 공용 사례 파일의 누름 몸짓(지금 그
       fireEvent.doubleClick(scroller, at)
     }
     await settle()
-    expect({ range: selectedRange(view), editing: input.className.includes('is-editing'), ops: server.ops().length }).toEqual(c.want)
+    const got: Record<string, unknown> = { range: selectedRange(view), editing: input.className.includes('is-editing'), ops: server.ops().length }
+    if (c.want.write) {
+      const op = server.ops().at(-1)
+      got.write = op && op.op === 'write' ? { rows: op.rows.length, cols: op.cols, values: op.values } : null
+    }
+    if (c.want.note !== undefined) got.note = view.container.querySelector('.cg-status-note')?.textContent ?? ''
+    expect(got).toEqual(c.want)
   })
 })

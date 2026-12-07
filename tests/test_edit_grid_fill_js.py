@@ -849,22 +849,38 @@ def test_the_grid_answers_the_shared_gesture_cases(case: dict[str, Any]) -> None
         + json.dumps(case, ensure_ascii=False)
         + r"""
   const s = C.select
-  pick(s[0], s[2], s[1], s[3])
-  const at = C.do === 'handleDoubleClick' ? [s[1], s[3]] : C.at
-  const x = xOf(at[1])
-  const y = yOf(at[0])
-  for (let k = 0; k < 2; k += 1) {
-    const down = C.do === 'handleDoubleClick' ? handle() : scroller
-    fire(down, 'pointerdown', { clientX: x, clientY: y, pointerId: 1 })
-    fire(scroller, 'pointerup', { clientX: x, clientY: y, pointerId: 1 })
+  if (C.do === 'rangeCtrlEnter') {
+    // 첫 칸(편집을 여는 칸)이 at, 끝 칸은 맞은편 모서리 — 친 글을 편집기에 넣고 Ctrl+Enter.
+    const a = C.at
+    pick(a[0], a[1], a[0] === s[0] ? s[1] : s[0], a[1] === s[2] ? s[3] : s[2])
+    key(C.text.slice(0, 1))
+    q('.eg-ed').value = C.text
+    fire(q('.eg-ed'), 'keydown', { key: 'Enter', ctrlKey: true })
+  } else {
+    pick(s[0], s[2], s[1], s[3])
+    const at = C.do === 'handleDoubleClick' ? [s[1], s[3]] : C.at
+    const x = xOf(at[1])
+    const y = yOf(at[0])
+    for (let k = 0; k < 2; k += 1) {
+      const down = C.do === 'handleDoubleClick' ? handle() : scroller
+      fire(down, 'pointerdown', { clientX: x, clientY: y, pointerId: 1 })
+      fire(scroller, 'pointerup', { clientX: x, clientY: y, pointerId: 1 })
+    }
+    fire(scroller, 'dblclick', { clientX: x, clientY: y })
   }
-  fire(scroller, 'dblclick', { clientX: x, clientY: y })
   const got = range()
   R.got = {
     range: [got.r0, got.r1, got.c0, got.c1],
     editing: Boolean(S.edit),
     ops: S.box.ops.length,
   }
+  if (C.want.write) {
+    const op = lastOp()
+    R.got.write = op && op.op === 'write'
+      ? { rows: op.rows.length, cols: op.cols, values: op.values }
+      : null
+  }
+  if ('note' in C.want) R.got.note = note()
   process.stdout.write(JSON.stringify(R))
 """
     )
