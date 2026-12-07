@@ -1189,13 +1189,15 @@ def sheet_sum_signs(rows: Sequence[Any], view: SheetView) -> None:
     설비 일정 기준 · GAP) 가용 줄 이름을 「= 가용」 으로, 그 줄 칸은 화면에 적힌 두 자리 수로
     보유 + 대여를 다시 셈해 적힌 가용과 다르면(반올림) 값 앞 「≈」, 기준정보 가용 ≠ 보유 + 대여인 달
     (`view.mismatch` — Static 가용 칸은 이미 ⚠)은 GAP 가용 칸에도 ⚠(그 달 Static · GAP 은 「≈」 를
-    두지 않음 — ⚠ 가 까닭). 값이 없는 칸(「—」)은 그대로. 풍선 · 줄 id 는 그대로다."""
+    두지 않음 — ⚠ 가 까닭). 설비 일정 기준 줄은 기준정보와 따로 셈하는 줄이라 그 달에도 「≈」 판정을
+    그대로 한다. 값이 없는 칸(「—」)은 그대로. 풍선 · 줄 id 는 그대로다."""
     from capa_simulation.components.availability_sheet_canvas import sheet_value_text
     from capa_simulation.components.formula_text import APPROX, equals_mark, written_total
     from capa_simulation.components.month_sheet_canvas import EMPTY
     from capa_simulation.services.availability_sheet import (
         GAP_ROWS,
         ROW_GAP_AVAILABLE,
+        ROW_SCHEDULE_AVAILABLE,
         ROW_STATIC_AVAILABLE,
         SCHEDULE_ROWS,
         STATIC_ROWS,
@@ -1211,7 +1213,9 @@ def sheet_sum_signs(rows: Sequence[Any], view: SheetView) -> None:
             if not text or text == EMPTY:
                 continue
             month = months[index] if index < len(months) else None
-            if month is not None and month in view.mismatch:
+            # 원천 다른 달 — Static · GAP 만 ⚠ 로 가름(설비 일정 기준은 아래 「≈」 판정으로 흐름).
+            static_side = available_id != ROW_SCHEDULE_AVAILABLE
+            if static_side and month is not None and month in view.mismatch:
                 if available_id == ROW_GAP_AVAILABLE and not text.endswith(" ⚠"):
                     cell.text = f"{text} ⚠"
                 continue
