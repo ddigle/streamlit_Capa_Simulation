@@ -15,6 +15,10 @@
 - 토글 일곱(`advance` · `shipment` · `execution` · `gap` · `customer` · `edp` · `past` — `1` · `0`,
   비우면 `home_state.HOME_TOGGLE_DEFAULTS`) · 제품별 비중 단위(`basis`) · 볼 히트맵
   프리셋(`preset` — 비우거나 지워졌으면 첫 프리셋).
+- 표 보기 둘(`lob_view` · `plan_view` — `value` · `diff` · `pct`, 개편 home-diff-view (나) —
+  「Capa LOB 현황」 · 「계획 세부수량」 제목 줄의 「값 · 차이 · % 차이」). 카드 GAP 토글은 걷었다 —
+  React 화면은 `gap` 을 싣지 않고 표 보기를 싣는다. 표 보기가 없는 질의(지문 도구 · 옛 주소)는
+  `gap=1` 을 두 표 「차이」 로 읽는다(지금 GAP 켬과 같은 그림).
 - 공정 필터 판정 대상(`include` — JSON 목록)과 이 브라우저가 이미 본 공정(`seen` — JSON 목록).
   `include` 가 없으면 리비전 프리셋을 막 건 세션(`apply_pending_scenario_preset` — 본 공정 기억
   없음)과 같다. 서버가 고친 값(새 공정 포함 · 본 공정)은 `resolved` 로 돌려준다 — 브라우저가 덮는다.
@@ -103,6 +107,20 @@ TOGGLE_PARAMS: Final = (
 )
 
 
+# 표 보기(개편 home-diff-view (나)) — 질의 값 · 단추 글. 「값」 은 지금 GAP 끔, 「차이」 는 지금
+# GAP 켬 그림 그대로, 「% 차이」 는 값 아래 글이 (현재 ÷ 비교 − 1) × 100 이다.
+TABLE_VIEW_VALUE: Final = "value"
+TABLE_VIEW_DIFF: Final = "diff"
+TABLE_VIEW_PERCENT: Final = "pct"
+TABLE_VIEWS: Final = (
+    (TABLE_VIEW_VALUE, "값"),
+    (TABLE_VIEW_DIFF, "차이"),
+    (TABLE_VIEW_PERCENT, "% 차이"),
+)
+TABLE_VIEW_PARAMS: Final = (("lob_view", "lob"), ("plan_view", "plan"))
+TABLE_VIEW_HEADING: Final = "차이 보기"
+
+
 class HomeQueryError(calc_entry.SourceError):
     """질의 꼴이 틀렸다(422)."""
 
@@ -119,9 +137,16 @@ class HomeQuery:
     seen: tuple[str, ...] | None
     comparison: tuple[str, str] | tuple[()] | None
     mode: Literal["light", "dark"] = "light"
+    lob_view: str = TABLE_VIEW_VALUE
+    plan_view: str = TABLE_VIEW_VALUE
 
     def toggle(self, key: str) -> bool:
         return bool(self.toggles[key])
+
+    @property
+    def wants_comparison(self) -> bool:
+        """비교 계획을 읽어야 하는 보기인가 — 표 보기 하나라도 「값」 이 아니면."""
+        return self.lob_view != TABLE_VIEW_VALUE or self.plan_view != TABLE_VIEW_VALUE
 
 
 def _json_list(raw: str | None, name: str) -> list[Any] | None:
@@ -148,6 +173,7 @@ def _text_tuple(raw: str | None, name: str) -> tuple[str, ...] | None:
 def parse_query(query: Mapping[str, str]) -> HomeQuery:
     """질의를 읽는다 — 비운 칸은 지금 화면의 새 세션 값과 같다."""
     from capa_simulation.home_state import (
+        COMPARISON_TOGGLE_KEY,
         HOME_TOGGLE_DEFAULTS,
         PRODUCT_SHARE_BASIS_DEFAULT,
     )
@@ -183,6 +209,14 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
     mode = parse_mode(query.get("theme"))
     if mode is None:
         raise HomeQueryError(422, "bad_theme", "테마 값이 아닙니다(light · dark).")
+    known_views = {value for value, _label in TABLE_VIEWS}
+    legacy = TABLE_VIEW_DIFF if toggles[COMPARISON_TOGGLE_KEY] else TABLE_VIEW_VALUE
+    views: dict[str, str] = {}
+    for name, _table in TABLE_VIEW_PARAMS:
+        raw = query.get(name) or legacy
+        if raw not in known_views:
+            raise HomeQueryError(422, "bad_query", f"{name} 칸은 value · diff · pct 이어야 합니다.")
+        views[name] = raw
     return HomeQuery(
         toggles=toggles,
         basis=basis,
@@ -191,6 +225,8 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
         seen=_text_tuple(query.get("seen"), "seen"),
         comparison=comparison,
         mode=mode,
+        lob_view=views["lob_view"],
+        plan_view=views["plan_view"],
     )
 
 
@@ -300,7 +336,6 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
     from capa_simulation.home_state import (
         ADVANCE_SHIPMENT_TOGGLE_KEY,
         ADVANCE_TOGGLE_KEY,
-        COMPARISON_TOGGLE_KEY,
         EDP_TOGGLE_KEY,
         EXECUTION_TOGGLE_KEY,
         PAST_DATA_TOGGLE_KEY,
@@ -378,7 +413,8 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
     plan_detail_customer = q.toggle(PLAN_DETAIL_CUSTOMER_KEY)
     pair = _comparison_pair(database, q.comparison)
     comparison_ready = bool(pair and pair[0] and pair[1])
-    show_comparison = q.toggle(COMPARISON_TOGGLE_KEY) and comparison_ready
+    # 비교 계획은 표 보기가 「값」 이 아닐 때만 읽는다(개편 views-11 — 지금 GAP 토글 자리).
+    show_comparison = q.wants_comparison and comparison_ready
     plan_detail_dimensions = (
         PRODUCTION_DETAIL_CUSTOMER_DIMENSIONS
         if plan_detail_customer
@@ -489,6 +525,8 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         applied_comparison_revision_id: str | None = None
         if show_comparison:
             assert pair
+            # 이 안에서 멈추면 비교 때문에 멈춘 회차다(멈춘 화면에 표 보기 단추 줄을 세운다).
+            done.values["comparing"] = True
             try:
                 owned = scenario_has_revision(database, pair[0], pair[1])
             except BOOTSTRAP_ERRORS:
@@ -515,6 +553,7 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
                     detail_dimensions=tuple(plan_detail_dimensions),
                 )
                 applied_comparison_revision_id = owned_revision_id
+            done.values["comparing"] = False
         calculated_months = {int(value) for value in monthly_density["생산계획년월"]}
         monthly_density = merge_past_months(
             monthly_density,
@@ -766,6 +805,13 @@ def _resolve_view(source: calc_entry.CalcSource, done: HomeComputed) -> None:
     )
 
 
+def applied_view(done: HomeComputed, table: str) -> str:
+    """그 표에 실제로 걸린 보기 — 비교가 붙지 않았으면(잠김 · 비교 리비전 없음) 늘 「값」."""
+    if not done.values.get("applied_comparison_revision_id"):
+        return TABLE_VIEW_VALUE
+    return done.query.lob_view if table == "lob" else done.query.plan_view
+
+
 # --------------------------------------------------------------------------- 프레임(그림 · 엑셀)
 class Frames:
     """그림 묶음과 요약 엑셀이 같은 프레임 함수로 같은 프레임을 받는다(한 요청에 한 번만 짓는다)."""
@@ -810,6 +856,9 @@ class Frames:
 
         done = self.done
 
+        lob_view = applied_view(done, "lob")
+        compared = lob_view != TABLE_VIEW_VALUE
+
         def build() -> Any:
             ranking = self.ranking()
             monthly_bottlenecks = build_monthly_bottlenecks_from_ranking(ranking)
@@ -846,8 +895,9 @@ class Frames:
                 ),
                 product_share_basis=done.query.basis,
                 baseline_lob_summary=baseline_lob_summary,
-                comparison_density=done.comparison_density,
-                comparison_wafer=done.comparison_wafer,
+                comparison_density=done.comparison_density if compared else None,
+                comparison_wafer=done.comparison_wafer if compared else None,
+                comparison_percent=lob_view == TABLE_VIEW_PERCENT,
                 advance_shipment_notes=(
                     advance_shipment_notes(done.advance_shipment_profile.rows, done.month_labels)
                     if done.show_advance_shipment
@@ -867,13 +917,14 @@ class Frames:
 
         done = self.done
         dimensions = done.plan_detail_dimensions
+        plan_view = applied_view(done, "plan")
 
         def build() -> Any:
             displayed_detail = done.production_detail
             aligned = None
             comparison_rows = None
             row_sides = None
-            if done.comparison_detail is not None:
+            if done.comparison_detail is not None and plan_view != TABLE_VIEW_VALUE:
                 displayed_detail, aligned = align_detail_with_comparison(
                     done.production_detail,
                     done.comparison_detail,
@@ -893,6 +944,7 @@ class Frames:
                 comparison_detail=aligned,
                 comparison_rows=comparison_rows,
                 row_sides=row_sides,
+                percent=plan_view == TABLE_VIEW_PERCENT,
             )
 
         return self._once("plan_detail", build)
@@ -1009,6 +1061,7 @@ def build_figures(
             product_share_cells=lob.product_share_cells,
             product_share_basis=lob.product_share_basis,
             advance_shipment_notes=lob.advance_shipment_notes,
+            comparison_percent=lob.comparison_percent,
         )
         detail = frames.plan_detail()
         detail_labels, detail_months = build_plan_detail_figures(
@@ -1020,6 +1073,7 @@ def build_figures(
             gap_month_labels=done.gap_month_labels,
             past_month_labels=done.past_month_labels,
             row_sides=detail.row_sides,
+            percent=detail.percent,
         )
         dumbbell = (
             plan_comparison_figure(detail.comparison_rows)
@@ -1070,7 +1124,8 @@ def build_figures(
         out[f"{VIEW}/{name}"] = figure_payload(
             built[name], mode=mode, config=configs[config], click=click if clickable else None
         )
-    if done.applied_comparison_revision_id:
+    # 「시나리오 비교 · 차이 큰 분류」 는 계획 세부수량 보기가 차이 · % 차이일 때만(개편 views-11).
+    if done.applied_comparison_revision_id and applied_view(done, "plan") != TABLE_VIEW_VALUE:
         if built["dumbbell"] is None:
             out[f"{VIEW}/dumbbell.empty"] = {"items": [DUMBBELL_SAME_TEXT]}
         else:
@@ -1198,25 +1253,26 @@ def line_class(
 
 
 def toggles(q: HomeQuery, *, comparison_ready: bool) -> dict[str, Any]:
-    """「LOB 표시 조건」 토글 일곱 · 제품별 비중 단위(카드 차례)."""
-    from capa_simulation.components.home_preference import GAP_LOCKED_HELP
+    """「LOB 표시 조건」 토글 여섯 · 제품별 비중 단위(카드 차례).
+
+    GAP 토글은 카드에서 걷었다 — 「Capa LOB 현황」 · 「계획 세부수량」 제목 줄의 표 보기
+    (`table_views`)가 맡는다(개편 views-11 · home-diff-view (나))."""
     from capa_simulation.home_state import COMPARISON_TOGGLE_KEY, HOME_TOGGLE_LABELS
     from capa_simulation.services.product_share import PRODUCT_SHARE_BASES
 
     names = {key: name for name, key in TOGGLE_PARAMS}
-    items = []
-    for key, label in HOME_TOGGLE_LABELS.items():
-        locked = key == COMPARISON_TOGGLE_KEY and not comparison_ready
-        items.append(
-            {
-                "key": key,
-                "param": names[key],
-                "label": label,
-                "value": q.toggle(key),
-                "disabled": locked,
-                "help": GAP_LOCKED_HELP if locked else None,
-            }
-        )
+    items = [
+        {
+            "key": key,
+            "param": names[key],
+            "label": label,
+            "value": q.toggle(key),
+            "disabled": False,
+            "help": None,
+        }
+        for key, label in HOME_TOGGLE_LABELS.items()
+        if key != COMPARISON_TOGGLE_KEY
+    ]
     return {
         "items": items,
         "basis": {
@@ -1224,6 +1280,26 @@ def toggles(q: HomeQuery, *, comparison_ready: bool) -> dict[str, Any]:
             "options": list(PRODUCT_SHARE_BASES),
             "value": q.basis,
         },
+    }
+
+
+def table_views(q: HomeQuery, *, comparison_ready: bool, stopped: bool = False) -> dict[str, Any]:
+    """두 표 제목 줄의 「값 · 차이 · % 차이」(개편 views-11 · home-diff-view (나) — 표마다 따로).
+
+    비교 시나리오가 없으면 「차이 · % 차이」 를 잠그고 지금 GAP 잠김 풍선 글을 싣는다(보기는
+    「값」).
+    `stopped` 는 비교 계획을 읽다 멈춘 회차 — 그림 틀이 서지 않으므로 화면은 멈춘 마크 위에 같은
+    단추 줄 하나를 세워 「값」 으로 돌아가게 한다(임시 자리 — 다음 보드)."""
+    from capa_simulation.components.home_preference import GAP_LOCKED_HELP
+
+    locked = not comparison_ready
+    return {
+        "options": [{"value": value, "label": label} for value, label in TABLE_VIEWS],
+        "lob": TABLE_VIEW_VALUE if locked else q.lob_view,
+        "plan": TABLE_VIEW_VALUE if locked else q.plan_view,
+        "locked": locked,
+        "help": GAP_LOCKED_HELP if locked else None,
+        "stopped": stopped,
     }
 
 
@@ -1531,6 +1607,11 @@ def stopped_blocks(
         },
         f"{VIEW}/alerts": {"items": [note]},
         f"{VIEW}/layout": layout(),
+        f"{VIEW}/table_views": table_views(
+            q,
+            comparison_ready=comparison_ready,
+            stopped=bool(done is not None and done.values.get("comparing")),
+        ),
     }
 
 
@@ -1578,6 +1659,7 @@ def blocks(
         ),
         f"{VIEW}/alerts": {"items": alerts(source, done)},
         f"{VIEW}/layout": layout(),
+        f"{VIEW}/table_views": table_views(done.query, comparison_ready=done.comparison_ready),
         f"{VIEW}/axis": {
             "month_labels": done.month_labels,
             "leading_past": done.leading_past_months,
@@ -1602,7 +1684,7 @@ def blocks(
     note = str(done.summary_profile.note)
     if note.strip():
         out[f"{VIEW}/summary_note"] = {"items": [note], "label": SUMMARY_NOTE_LABEL}
-    if done.applied_comparison_revision_id:
+    if done.applied_comparison_revision_id and applied_view(done, "plan") != TABLE_VIEW_VALUE:
         from capa_simulation.components.plan_comparison_dumbbell import DEFAULT_TOP_N
 
         out[f"{VIEW}/dumbbell.label"] = {
@@ -1740,16 +1822,25 @@ def summary_workbook(source: calc_entry.CalcSource, done: HomeComputed) -> tuple
     chip_field = chips(source, source.database, settings_ready=True)
     painted = None if chip_field is None else chip_field["painted"]
     outside = bool(chip_field and chip_field["outside"])
+    # GAP 은 카드에서 걷었다 — 표 보기 한 줄(「차이 보기」)이 따로 선다(개편 views-11).
     toggles_on = {
         ADVANCE_TOGGLE_KEY: done.show_advance,
         ADVANCE_SHIPMENT_TOGGLE_KEY: done.show_advance_shipment,
         EXECUTION_TOGGLE_KEY: done.show_execution,
-        COMPARISON_TOGGLE_KEY: bool(done.applied_comparison_revision_id),
         PLAN_DETAIL_CUSTOMER_KEY: done.plan_detail_customer,
         EDP_TOGGLE_KEY: done.include_edp,
         PAST_DATA_TOGGLE_KEY: done.include_past,
     }
-    shown = [label for key, label in HOME_TOGGLE_LABELS.items() if toggles_on[key]]
+    shown = [
+        label
+        for key, label in HOME_TOGGLE_LABELS.items()
+        if key != COMPARISON_TOGGLE_KEY and toggles_on[key]
+    ]
+    view_names = dict(TABLE_VIEWS)
+    views_line = (
+        f"{LOB_TITLE} {view_names[applied_view(done, 'lob')]} · "
+        f"{PLAN_DETAIL_TITLE} {view_names[applied_view(done, 'plan')]}"
+    )
     top, _bottom = header_lines(
         ActiveScenarioLabel(
             scenario_id=source.scenario_id,
@@ -1781,6 +1872,7 @@ def summary_workbook(source: calc_entry.CalcSource, done: HomeComputed) -> tuple
         (PROCESS_FIELD_LABEL, process_field_value(len(set(included) & set(options)), len(options))),
         ("주요공정 프리셋", done.key_process_preset or "없음"),
         ("표시 조건", " · ".join(shown) if shown else "없음"),
+        (TABLE_VIEW_HEADING, views_line),
         ("제품별 비중 단위", done.query.basis),
         (
             "판정 기준",
@@ -1844,7 +1936,8 @@ def summary_workbook(source: calc_entry.CalcSource, done: HomeComputed) -> tuple
             key_process_title=done.key_process_title,
             key_process_empty_notice=done.key_process_empty_notice,
             bottleneck_details=frames.bottleneck_details(),
-            comparison=bool(done.applied_comparison_revision_id),
+            comparison=bool(done.applied_comparison_revision_id)
+            and applied_view(done, "plan") != TABLE_VIEW_VALUE,
         )
     )
     name = home_summary_file_name(*effective)

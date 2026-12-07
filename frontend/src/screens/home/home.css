@@ -103,6 +103,52 @@
   border-radius: 3px;
   border: 1px solid var(--capa-line);
 }
+/* 표 보기 「값 · 차이 · % 차이」(개편 views-11) — 제목 줄(title_line 24px) 안에 드는 낮은 칸 고르기. 칸 꼴은 사이드바 「제품별
+   비중 단위」(.capa-segmented)와 같고 높이 · 글 크기 · 안 여백만 줄인다. 본문 색이라 테두리 · 글은 본문 토큰. 「계획 세부수량」 은
+   라벨 칸(260px) 안이라 제목과의 틈을 좁힌다. */
+.capa-home-view-switch.capa-segmented {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.capa-home-view-switch.capa-segmented > .capa-segment {
+  flex: none;
+  min-height: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-color: var(--capa-line);
+  color: var(--capa-text);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.capa-home-view-switch.capa-segmented > .capa-segment[data-active] {
+  border-color: var(--st-primary-color);
+  color: var(--st-primary-color);
+}
+.capa-home-view-switch.capa-segmented > .capa-segment:disabled {
+  color: var(--capa-text-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.capa-home-view-switch-tip {
+  display: inline-flex;
+  flex: none;
+}
+.capa-home-title-row[data-key='plan_detail_title_row'] {
+  gap: 8px;
+}
+.capa-home-title-row[data-band] .capa-home-view-switch.capa-segmented > .capa-segment {
+  padding: 0 5px;
+  font-size: 11.5px;
+}
+.capa-home-stopped-views {
+  display: flex;
+  margin: 0 0 8px;
+}
 /* 「요약 엑셀 만들기」 — 지금 표 도구 줄 단추 높이 28px(위아래 안 여백 0 — table_toolbar 의 메뉴 높이와 같은 줄). */
 .capa-home-sheet {
   flex: none;

@@ -20,7 +20,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { checkChip, homeSearch, homeViewKey, summaryHref, useHomeView, type ChipCheck, type HomeData, type HomeView } from './api.ts'
 import { useHomeStages } from './stages.ts'
-import { HomeBoard } from './HomeBoard.tsx'
+import { HomeBoard, ViewSwitch } from './HomeBoard.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
 import { HomeConditionFields, HomeViewCard } from './HomeSidebar.tsx'
 import { HomeSettingsBox } from '../home_settings/index.tsx'
@@ -34,6 +34,7 @@ import {
   type ErrorBlock,
   type PageField,
   type Sections,
+  type TableViewsBlock,
   type ViewCard,
 } from './types.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
@@ -118,6 +119,7 @@ export default function Home() {
   const resolved = useApp((state) => state.resolved)
   const theme = useApp((state) => state.theme)
   const toggles = useHome((state) => state.toggles)
+  const views = useHome((state) => state.views)
   const basis = useHome((state) => state.basis)
   const preset = useHome((state) => state.preset)
   const include = useHome((state) => state.include)
@@ -125,7 +127,7 @@ export default function Home() {
   const comparison = useHome((state) => state.comparison)
   const openDialog = useHome((state) => state.openDialog)
   const source: Source = { revision, period }
-  const view: HomeView = { toggles, basis, preset, include, seen, comparison, theme }
+  const view: HomeView = { toggles, views, basis, preset, include, seen, comparison, theme }
   const query = useHomeView(source, view, resolved)
   const data = query.data
   // 받는 동안 계산 단계를 머리 띠 단계 막대로(지금 HOME 진행 막대 — 개편 progress-stop).
@@ -144,6 +146,7 @@ export default function Home() {
     const nextSource: Source = { revision: app.revision, period: app.period ?? data.meta.period }
     const nextView: HomeView = {
       toggles: held.toggles,
+      views: held.views,
       basis: held.basis,
       preset: settled.preset ?? held.preset,
       include: settled.include ?? held.include,
@@ -178,6 +181,9 @@ export default function Home() {
   const dumbbellEmpty = block<{ items: string[] }>(data, 'dumbbell.empty')
   const dumbbellLabel = block<{ items: string[]; caption: string }>(data, 'dumbbell.label')
   const figure = (name: string) => block<FigurePayload>(data, name)
+  const tableViews = block<TableViewsBlock>(data, 'table_views')
+  // 고른 보기는 이 탭의 값이 먼저다 — 잠긴 판(비교 시나리오 없음)은 서버가 「값」 으로 푼 값.
+  const shownViews = tableViews?.locked ? { lob: tableViews.lob, plan: tableViews.plan } : views
 
   // 칩 = 사이드바에서 그 리비전을 불러온 것과 같다(지금 칩 콜백 `_open_slot` 차례). 누르는 순간 서버가 그린 짝을 지금 짝과 다시
   // 견주고(낡은 칩 · 보관된 시나리오 · 새 공식버전 — 알림만), 미지정이면 「HOME 설정」 비교 · 주요 Case 탭(그 Case 칸 강조), 저장하지
@@ -235,6 +241,19 @@ export default function Home() {
           {(query.error instanceof ApiError ? query.error.detail : null) ?? SHELL_TEXT.failed}
         </div>
       ) : null}
+      {error && tableViews?.stopped ? (
+        // 비교 계획을 읽다 멈춘 회차 — 그림 틀이 서지 않아 표 위 단추 줄이 없으므로 멈춘 마크 위에 같은 단추 줄 하나를 세워
+        // 「값」 으로 돌아가게 한다(두 표 함께 — 임시 자리, 개편 views-11 held_part (2) 다음 보드).
+        <div className="capa-home-stopped-views">
+          <ViewSwitch
+            block={tableViews}
+            value={views.lob === views.plan ? views.lob : null}
+            name="home_stopped_view"
+            label="표 보기"
+            onChange={(next) => homeStore.getState().setViews(next)}
+          />
+        </div>
+      ) : null}
       {error?.mark ? (
         <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
@@ -251,6 +270,16 @@ export default function Home() {
           monthLabels={axis.month_labels}
           leadingPast={axis.leading_past}
           toggles={toggles}
+          views={
+            tableViews
+              ? {
+                  block: tableViews,
+                  lob: shownViews.lob,
+                  plan: shownViews.plan,
+                  onChange: (table, next) => homeStore.getState().setView(table, next),
+                }
+              : undefined
+          }
           figures={{
             lobLabels: figure('lob.labels'),
             lobMonths: figure('lob.months'),

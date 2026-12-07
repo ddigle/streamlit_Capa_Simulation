@@ -1,5 +1,5 @@
 // Purpose: HOME 덩이 꼴 — 서버 api/home_view.py 가 싣는 그대로(화면은 그리기만 한다 — 결정 4).
-import type { HomeToggleKey } from '../../state/home.ts'
+import type { HomeToggleKey, TableView } from '../../state/home.ts'
 
 export const SCREEN = 'home'
 
@@ -45,6 +45,17 @@ export type ToggleItem = {
   value: boolean
   disabled: boolean
   help: string | null
+}
+
+/** 두 표 제목 줄의 「값 · 차이 · % 차이」(api/home_view.table_views — 개편 views-11). `locked` 면 「차이 · % 차이」 를 잠그고
+ *  `help` 가 까닭(지금 GAP 잠김 풍선 글), `stopped` 는 비교 계획을 읽다 멈춘 회차(멈춘 마크 위 단추 줄). */
+export type TableViewsBlock = {
+  options: { value: TableView; label: string }[]
+  lob: TableView
+  plan: TableView
+  locked: boolean
+  help: string | null
+  stopped: boolean
 }
 
 export type ViewCard = {

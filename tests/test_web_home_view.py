@@ -100,16 +100,25 @@ def test_process_field_value_matches_the_page(included: int, total: int) -> None
 
 
 def test_toggle_params_cover_the_toggle_contract_and_the_browser_pairs() -> None:
-    from capa_simulation.home_state import HOME_TOGGLE_DEFAULTS, HOME_TOGGLE_LABELS
+    from capa_simulation.home_state import (
+        COMPARISON_TOGGLE_KEY,
+        HOME_TOGGLE_DEFAULTS,
+        HOME_TOGGLE_LABELS,
+    )
 
     keys = [key for _name, key in home_view.TOGGLE_PARAMS]
     assert set(keys) == set(HOME_TOGGLE_DEFAULTS) == set(HOME_TOGGLE_LABELS)
     front = dict(re.findall(r"^\s+(home_[a-z_]+): '([a-z]+)',$", FRONT_API.read_text(), re.M))
-    assert front == {key: name for name, key in home_view.TOGGLE_PARAMS}
+    # 브라우저는 GAP 토글을 들지 않는다 — 표 보기 둘(lob_view · plan_view)이 맡는다(개편 views-11).
+    assert front == {
+        key: name for name, key in home_view.TOGGLE_PARAMS if key != COMPARISON_TOGGLE_KEY
+    }
     defaults = dict(
         re.findall(r"^\s+(home_[a-z_]+): (true|false),$", FRONT_STATE.read_text(), re.M)
     )
-    assert {key: value == "true" for key, value in defaults.items()} == dict(HOME_TOGGLE_DEFAULTS)
+    assert {key: value == "true" for key, value in defaults.items()} == {
+        key: value for key, value in HOME_TOGGLE_DEFAULTS.items() if key != COMPARISON_TOGGLE_KEY
+    }
 
 
 def test_parse_query_reads_defaults_and_refuses_other_shapes() -> None:
@@ -214,7 +223,6 @@ def test_the_view_serves_registry_blocks_from_a_seeded_store(host: Any) -> None:
         "선행 B/O",
         "선행 입고",
         "확보율 보정",
-        "GAP",
         "상세 계획",
         "EDP 포함",
         "Past Data 포함",
@@ -283,7 +291,7 @@ def test_a_stop_draws_the_locked_scene_with_hm01(
     period = next(row for row in blocks["home/conditions"]["rows"] if row["slug"] == "period")
     assert period["status"]["text"] == "계산 멈춤"
     # 카드(토글)는 멈춘 회차에도 선다 — 오류가 시키는 조작을 하게.
-    assert len(blocks["home/card.view"]["toggles"]["items"]) == 7
+    assert len(blocks["home/card.view"]["toggles"]["items"]) == 6
     assert "home/lob.months" not in blocks
     assert _beyond_known_page_read(session_touches) == [], "멈춤 장면도 세션에 닿지 않는다"
 

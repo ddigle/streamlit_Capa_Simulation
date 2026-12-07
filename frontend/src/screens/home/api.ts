@@ -5,21 +5,22 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, getJson } from '../../api/client.ts'
 import type { Source, ViewData } from '../../api/queries.ts'
 import { RECHECK_MS } from '../../api/queries.ts'
-import type { HomeResolved, HomeState, HomeToggleKey } from '../../state/home.ts'
+import { TABLE_VIEW_DEFAULTS, type HomeResolved, type HomeState, type HomeToggleKey, type TableViews } from '../../state/home.ts'
 import { sourceText } from '../../state/draftSource.ts'
 
-/** 질의 이름 → 토글 키(api/home_view.py TOGGLE_PARAMS 와 같은 짝). */
+/** 질의 이름 → 토글 키(api/home_view.py TOGGLE_PARAMS 와 같은 짝 — GAP 은 표 보기 질의로 옮겨 싣지 않는다). */
 export const TOGGLE_PARAMS: Readonly<Record<HomeToggleKey, string>> = {
   home_show_advance: 'advance',
   home_show_advance_shipment: 'shipment',
   home_show_execution: 'execution',
-  home_show_comparison: 'gap',
   home_preference_plan_detail_customer: 'customer',
   home_preference_include_edp: 'edp',
   home_preference_include_past: 'past',
 }
 
 export type HomeView = Pick<HomeState, 'toggles' | 'basis' | 'preset' | 'include' | 'seen' | 'comparison'> & {
+  /** 표 보기 둘 — 비우면 둘 다 「값」(팝업 재료 질의처럼 보기가 상관없는 부름). */
+  views?: TableViews | undefined
   theme: 'light' | 'dark'
 }
 
@@ -35,6 +36,10 @@ export function homeSearch(source: Source, view: HomeView): string {
   for (const [key, name] of Object.entries(TOGGLE_PARAMS) as [HomeToggleKey, string][]) {
     params.set(name, view.toggles[key] ? '1' : '0')
   }
+  // 표 보기 둘(api/home_view.py TABLE_VIEW_PARAMS) — 늘 싣는다(서버는 「값」 이 아닐 때만 비교 계획을 읽는다).
+  const views = view.views ?? TABLE_VIEW_DEFAULTS
+  params.set('lob_view', views.lob)
+  params.set('plan_view', views.plan)
   if (view.basis) params.set('basis', view.basis)
   if (view.preset) params.set('preset', view.preset)
   if (view.include) params.set('include', JSON.stringify(view.include))
@@ -50,6 +55,7 @@ function viewKey(source: Source, view: HomeView): unknown[] {
     source.revision,
     source.period,
     view.toggles,
+    view.views ?? TABLE_VIEW_DEFAULTS,
     view.basis,
     view.preset,
     view.include,

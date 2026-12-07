@@ -1,8 +1,10 @@
-// Purpose: HOME 보는 조건(결정 7 — 브라우저 · 이 탭) — 토글 일곱 · 제품별 비중 단위 · 볼 히트맵 프리셋 · 공정 필터 판정 대상(포함 목록 + 본 공정) · 비교 짝 · 「라인 그룹」 기준값.
+// Purpose: HOME 보는 조건(결정 7 — 브라우저 · 이 탭) — 토글 여섯 · 표 보기 둘 · 제품별 비중 단위 · 볼 히트맵 프리셋 · 공정 필터 판정 대상(포함 목록 + 본 공정) · 비교 짝 · 「라인 그룹」 기준값.
 // HOME 지역 값이 아니다 — 공정 Capa 상세 · 필요 단축 일정이 토글을 읽으므로 화면 밖 저장소에 둔다.
 // 토글 키는 파이썬 세션 계약 이름 그대로다(home_state.py — 다른 화면이 같은 이름으로 읽는다).
-// 리비전을 불러오면(칩 · 사이드바 불러오기) 토글 일곱만 기본값으로 · 판정 대상 · 본 공정 · 기준값을 비운다(scenario_activation 의
+// 리비전을 불러오면(칩 · 사이드바 불러오기) 토글 여섯 · 표 보기 둘을 기본값으로 · 판정 대상 · 본 공정 · 기준값을 비운다(scenario_activation 의
 // 「활성 시나리오 바뀜」 규칙 — 제품별 비중 단위 · 프리셋 · 비교 짝은 남는다). 「HOME 설정」 팝업 열림 · 탭은 설정 갈래가 읽는 이음매다.
+// 지금 카드 GAP 토글(home_show_comparison)은 걷었다 — 「Capa LOB 현황」 · 「계획 세부수량」 제목 줄의 표 보기(값 · 차이 · % 차이)가
+// 표마다 따로 맡고, 지금 GAP 토글과 같은 기억이다(화면 왕복 남음 · 리비전 불러오기에 풀림 — 개편 views-11 · home-diff-view (나)).
 import { createStore, useStore } from 'zustand'
 import { appStore } from './app.ts'
 
@@ -10,7 +12,6 @@ export const HOME_TOGGLE_DEFAULTS = {
   home_show_advance: false,
   home_show_advance_shipment: false,
   home_show_execution: false,
-  home_show_comparison: false,
   home_preference_plan_detail_customer: false,
   home_preference_include_edp: false,
   home_preference_include_past: true,
@@ -19,11 +20,19 @@ export const HOME_TOGGLE_DEFAULTS = {
 export type HomeToggleKey = keyof typeof HOME_TOGGLE_DEFAULTS
 export type HomeToggles = Record<HomeToggleKey, boolean>
 
+/** 표 보기 — 질의 값(api/home_view.py TABLE_VIEWS): 값 · 차이 · % 차이. */
+export type TableView = 'value' | 'diff' | 'pct'
+/** 표마다 따로(「Capa LOB 현황」 · 「계획 세부수량」). */
+export type TableViews = { lob: TableView; plan: TableView }
+export const TABLE_VIEW_DEFAULTS: TableViews = { lob: 'value', plan: 'value' }
+
 /** 「HOME 설정」 팝업 · 공정 필터 · 주요공정 히트맵 — 지금 앱 열림 칸(home_open_dialog) 하나처럼 한 번에 하나. */
 export type HomeDialog = 'settings' | 'process_filter' | 'key_process' | null
 
 export type HomeState = {
   toggles: HomeToggles
+  /** 두 표 제목 줄의 보기(지금 GAP 토글 자리). */
+  views: TableViews
   /** 제품별 비중 단위(Wafer · PKG) — null 이면 서버 기본. */
   basis: string | null
   /** 볼 히트맵 프리셋 — null 이면 서버가 첫 프리셋(기본)으로 푼다. */
@@ -40,6 +49,10 @@ export type HomeState = {
   /** 「HOME 설정」 팝업의 탭(설정 갈래 몫) — 칩 「지정 안 함」 이 'cases' 로 연다. */
   settingsTab: string | null
   setToggle: (key: HomeToggleKey, value: boolean) => void
+  /** 한 표의 보기를 바꾼다. */
+  setView: (table: keyof TableViews, view: TableView) => void
+  /** 두 표의 보기를 함께(비교 때문에 멈춘 화면의 단추 줄). */
+  setViews: (view: TableView) => void
   setBasis: (basis: string) => void
   setPreset: (preset: string) => void
   /** 서버가 고친 값(새 공정 포함 · 본 공정 · 풀린 프리셋 · 심은 비교 짝)으로 덮는다. 같으면 그대로. */
@@ -67,6 +80,7 @@ function same(a: readonly string[] | null, b: readonly string[] | null): boolean
 export function createHomeStore() {
   return createStore<HomeState>()((set, get) => ({
     toggles: { ...HOME_TOGGLE_DEFAULTS },
+    views: { ...TABLE_VIEW_DEFAULTS },
     basis: null,
     preset: null,
     include: null,
@@ -78,6 +92,15 @@ export function createHomeStore() {
     setToggle: (key, value) => {
       if (get().toggles[key] === value) return
       set({ toggles: { ...get().toggles, [key]: value } })
+    },
+    setView: (table, view) => {
+      if (get().views[table] === view) return
+      set({ views: { ...get().views, [table]: view } })
+    },
+    setViews: (view) => {
+      const held = get().views
+      if (held.lob === view && held.plan === view) return
+      set({ views: { lob: view, plan: view } })
     },
     setBasis: (basis) => set({ basis }),
     setPreset: (preset) => set({ preset }),
@@ -101,7 +124,13 @@ export function createHomeStore() {
     open: (dialog, tab = null) => set({ openDialog: dialog, settingsTab: tab ?? get().settingsTab }),
     close: () => set({ openDialog: null }),
     resetForScenario: () =>
-      set({ toggles: { ...HOME_TOGGLE_DEFAULTS }, include: null, seen: null, lineClassBase: null }),
+      set({
+        toggles: { ...HOME_TOGGLE_DEFAULTS },
+        views: { ...TABLE_VIEW_DEFAULTS },
+        include: null,
+        seen: null,
+        lineClassBase: null,
+      }),
   }))
 }
 

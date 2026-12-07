@@ -113,3 +113,168 @@ def test_one_side_rows_reads_only_the_compared_months() -> None:
     assert home_view.one_side_rows(
         past_only, past_only.iloc[:, :1].assign(**{"26.02": [None]}), {"26.02"}
     ) == (None,)
+
+
+# --------------------------------------------------------------------------- views-11 표 보기 셋
+def _summary(scene: Scene, **params: Any) -> dict[str, Any]:
+    from asgi_driver import http
+    from test_web_home_scenes import _q
+    from xlsx_read import read_workbook
+
+    response = http(scene.app, "GET", f"/api/v1/views/home/summary.xlsx?{_q(**params)}")
+    assert response.status == 200, response.body[:300]
+    return read_workbook(response.body)
+
+
+def _lob_gaps(blocks: dict[str, Any]) -> list[str]:
+    return [
+        str(item.get("text", "")).strip()
+        for item in _annotations(blocks, "lob.months")
+        if str(item.get("text", "")).strip().startswith(("+", "-"))
+    ]
+
+
+def test_the_card_drops_the_gap_toggle_and_the_titles_carry_the_view_buttons(scene: Scene) -> None:
+    blocks = _bootstrapped(scene)
+    labels = [item["label"] for item in blocks["home/card.view"]["toggles"]["items"]]
+    assert "GAP" not in labels and len(labels) == 6
+    views = blocks["home/table_views"]
+    assert [option["label"] for option in views["options"]] == ["값", "차이", "% 차이"]
+    assert (views["lob"], views["plan"], views["stopped"]) == ("value", "value", False)
+
+
+def test_the_diff_view_draws_exactly_the_gap_on_figures(scene: Scene) -> None:
+    """「차이」 는 지금 GAP 켬 그림 그대로 — 옛 질의 `gap=1`(두 표 차이로 읽음)과 덩이가 같다."""
+    _bootstrapped(scene)
+    pair = _comparison_revision(scene, factor=0.5)
+    legacy = _view(scene.app, cmp=pair, gap=1)["blocks"]
+    both = _view(scene.app, cmp=pair, lob_view="diff", plan_view="diff")["blocks"]
+    for name in ("lob.months", "plan_detail.months", "plan_detail.labels", "dumbbell"):
+        assert both[f"home/{name}"] == legacy[f"home/{name}"], name
+    assert _lob_gaps(both) and _plan_gaps(both)
+
+
+def test_each_table_follows_its_own_view(scene: Scene) -> None:
+    _bootstrapped(scene)
+    pair = _comparison_revision(scene, factor=0.5)
+    off = _view(scene.app, cmp=pair)["blocks"]
+    lob_only = _view(scene.app, cmp=pair, lob_view="diff", plan_view="value")["blocks"]
+    assert _lob_gaps(lob_only) and not _plan_gaps(lob_only)
+    assert lob_only["home/plan_detail.months"] == off["home/plan_detail.months"]
+    # 「시나리오 비교 · 차이 큰 분류」 는 계획 세부수량 보기가 차이 · % 차이일 때만.
+    assert "home/dumbbell.label" not in lob_only and "home/dumbbell" not in lob_only
+    plan_only = _view(scene.app, cmp=pair, lob_view="value", plan_view="pct")["blocks"]
+    assert not _lob_gaps(plan_only)
+    assert plan_only["home/lob.months"] == off["home/lob.months"]
+    assert "home/dumbbell.label" in plan_only
+
+
+def test_the_percent_view_writes_two_decimal_signed_percents(scene: Scene) -> None:
+    """계획 절반과 견주면 차이 · % 차이 모두 증가 — % 는 (현재 ÷ 비교 − 1) × 100 = +100.00%."""
+    _bootstrapped(scene)
+    pair = _comparison_revision(scene, factor=0.5)
+    blocks = _view(scene.app, cmp=pair, lob_view="pct", plan_view="pct")["blocks"]
+    plan = _plan_gaps(blocks)
+    assert plan and all(text.endswith("%") for text in plan), plan
+    assert all(len(text.split(".")[-1]) == 3 for text in plan), plan
+    assert "+100.00%" in plan
+    lob = _lob_gaps(blocks)
+    assert lob and all(text.endswith("%") for text in lob), lob
+
+
+def test_the_value_view_never_reads_the_comparison_plan(scene: Scene, monkeypatch: Any) -> None:
+    from capa_simulation.services import simulation_cache
+
+    _bootstrapped(scene)
+    pair = _comparison_revision(scene, factor=0.5)
+    calls: list[object] = []
+    real = simulation_cache.get_home_comparison_plan
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        calls.append(kwargs.get("comparison_revision_id"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(simulation_cache, "get_home_comparison_plan", counted)
+    _view(scene.app, cmp=pair, lob_view="value", plan_view="value")
+    assert calls == []
+    _view(scene.app, cmp=pair, lob_view="value", plan_view="diff")
+    assert calls
+
+
+def test_without_a_comparison_scenario_the_views_lock_with_the_gap_reason(scene: Scene) -> None:
+    from capa_simulation.components.home_preference import GAP_LOCKED_HELP
+
+    _bootstrapped(scene)
+    blocks = _view(scene.app, cmp=[], lob_view="diff", plan_view="pct")["blocks"]
+    views = blocks["home/table_views"]
+    assert views["locked"] is True and views["help"] == GAP_LOCKED_HELP
+    assert (views["lob"], views["plan"]) == ("value", "value")
+    assert not _lob_gaps(blocks) and not _plan_gaps(blocks)
+
+
+def test_a_bad_view_is_refused() -> None:
+    import pytest
+
+    with pytest.raises(home_view.HomeQueryError):
+        home_view.parse_query({"lob_view": "gap"})
+    assert home_view.parse_query({"gap": "1"}).plan_view == "diff"
+    assert home_view.parse_query({"gap": "1", "plan_view": "value"}).plan_view == "value"
+    assert home_view.parse_query({}).lob_view == "value"
+
+
+def test_the_summary_names_the_views_and_its_sheets_follow_them(scene: Scene) -> None:
+    _bootstrapped(scene)
+    pair = _comparison_revision(scene, factor=0.5)
+    sheets = _summary(scene, cmp=pair, lob_view="pct", plan_view="value")
+    lob = sheets["LOB 요약"]
+    heading = {
+        lob.cells[(row, 0)].value: lob.cells.get((row, 1)) and lob.cells[(row, 1)].value
+        for row in range(1, 12)
+        if (row, 0) in lob.cells
+    }
+    assert heading["차이 보기"] == "Capa LOB 현황 % 차이 · 계획 세부수량 값"
+    assert "GAP" not in str(heading["표시 조건"])
+    assert "시나리오 비교" not in sheets
+    # 화면 글 「+100.00%」 는 칸 값 1.0 · % 숫자 꼴로 적힌다(`_text_value` — 화면 글을 수로).
+    gap_rows = [row for row in range(60) if lob.row(row)[1:2] == ["비교 GAP"]]
+    assert gap_rows
+    assert all(
+        "%" in str(lob.cells[(row, column)].number_format)
+        for row in gap_rows
+        for column in range(2, len(lob.row(row)))
+        if (row, column) in lob.cells and lob.cells[(row, column)].value is not None
+    )
+
+    percent = _summary(scene, cmp=pair, lob_view="value", plan_view="pct")
+    assert percent["시나리오 비교"].row(_header_row(percent["시나리오 비교"]))[-1] == "% 차이"
+    plan = percent["계획 세부수량"]
+    subs = [row for row in range(80) if "└ 비교 GAP" in plan.row(row)]
+    filled = [
+        plan.cells[(row, column)]
+        for row in subs
+        for column in range(len(plan.row(row)))
+        if (row, column) in plan.cells and isinstance(plan.cells[(row, column)].value, float)
+    ]
+    assert filled and all("%" in str(cell.number_format) for cell in filled)
+
+
+def _header_row(sheet: Any) -> int:
+    return next(row for row in range(40) if sheet.row(row)[:1] == ["분류"])
+
+
+def test_a_comparison_stop_offers_the_view_buttons_above_the_mark(scene: Scene) -> None:
+    from test_home_page import _save_plan_with_blank_product_type
+
+    _bootstrapped(scene)
+    scenario_id, revision_id = _save_plan_with_blank_product_type(scene.database, publish=False)
+    blocks = _view(scene.app, cmp=[scenario_id, revision_id], lob_view="diff", plan_view="diff")[
+        "blocks"
+    ]
+    assert blocks["home/error"]["code"] == "HM-01"
+    assert set(blocks["home/error"]) == {"code", "message", "mark", "next", "line"}
+    assert blocks["home/table_views"]["stopped"] is True
+    again = _view(scene.app, cmp=[scenario_id, revision_id], lob_view="value", plan_view="value")[
+        "blocks"
+    ]
+    assert "home/error" not in again
+    assert again["home/table_views"]["stopped"] is False

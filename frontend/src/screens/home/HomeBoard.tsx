@@ -1,12 +1,13 @@
-// Purpose: 「Capa LOB 현황」 상자 — 제목 줄(제목 · 판정 색 범례 · 요약 엑셀) + 두 칸 그림 틀(왼쪽 라벨 칸 고정 폭 · 오른쪽 월 칸 가로 스크롤 · 위에 얹은 스크롤바 · 열면 DB 계산 구간 첫 달이 왼쪽), 사이에 구획 제목 줄 셋(높이 못박음 — 한 줄이라도 빠지면 그 아래 행이 어긋난다, home_rendering.dashboard_title_row_style).
+// Purpose: 「Capa LOB 현황」 상자 — 제목 줄(제목 · 표 보기 · 판정 색 범례 · 요약 엑셀) + 두 칸 그림 틀(왼쪽 라벨 칸 고정 폭 · 오른쪽 월 칸 가로 스크롤 · 위에 얹은 스크롤바 · 열면 DB 계산 구간 첫 달이 왼쪽), 사이에 구획 제목 줄 셋(높이 못박음 — 한 줄이라도 빠지면 그 아래 행이 어긋난다, home_rendering.dashboard_title_row_style).
 // 치수는 서버 덩이(home/layout — home_dimensions · tokens)에서 읽는다.
 // 월 칸 그림 셋(LOB B/N · Top5 막대 · 주요공정 칸 · 상세 B/N 막대)을 누르면 그 공정 · 그 달로 공정 Capa 상세가 열린다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { PlotlyFigure, processDetailHref, type ChartPress, type FigurePayload } from '../../charts/index.ts'
 import { mayOpen } from '../../shell/navigate.ts'
+import type { TableView } from '../../state/home.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
-import { Help as TipHelp } from '../../ui/Tip.tsx'
-import { SCREEN, type BoardLayout, type Sections } from './types.ts'
+import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
+import { SCREEN, type BoardLayout, type Sections, type TableViewsBlock } from './types.ts'
 
 const LEGEND: readonly [string, string][] = [
   ['var(--capa-status-secure)', '확보'],
@@ -31,6 +32,45 @@ export function SectionTitle(props: { text: string; mark?: { caption: string; he
       ) : null}
       {props.children}
     </div>
+  )
+}
+
+/** 표 보기 「값 · 차이 · % 차이」(개편 views-11 · home-diff-view (나) — 표 위마다 따로, 지금 사이드바 GAP 토글 자리). 비교
+ *  시나리오가 없으면 「차이 · % 차이」 를 잠그고 그 까닭을 단추 줄 풍선(지금 GAP 잠김 풍선 글)으로 보인다. 줄 높이는 제목 줄
+ *  (title_line) 안이다 — 제목 줄 높이가 바뀌면 아래 행이 어긋난다. */
+export function ViewSwitch(props: {
+  block: TableViewsBlock
+  value: TableView | null
+  name: string
+  label: string
+  onChange: (view: TableView) => void
+}) {
+  const { block } = props
+  const row = (
+    <fieldset className="capa-segmented capa-home-view-switch" aria-label={props.label} data-key={props.name}>
+      {block.options.map((option) => {
+        const active = option.value === props.value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            className="capa-segment"
+            aria-pressed={active}
+            data-active={active || undefined}
+            disabled={block.locked && option.value !== 'value'}
+            onClick={() => props.onChange(option.value)}
+          >
+            {option.label}
+          </button>
+        )
+      })}
+    </fieldset>
+  )
+  if (!block.locked || !block.help) return row
+  return (
+    <Tipped text={block.help} className="capa-home-view-switch-tip" focusable>
+      {row}
+    </Tipped>
   )
 }
 
@@ -172,6 +212,8 @@ export function HomeBoard(props: {
   figures: BoardFigures
   toggles: Record<string, boolean>
   sheet: ReactNode
+  /** 표 보기 덩이와 고른 값 — 없으면(옛 응답) 단추 줄을 세우지 않는다. */
+  views?: { block: TableViewsBlock; lob: TableView; plan: TableView; onChange: (table: 'lob' | 'plan', view: TableView) => void } | undefined
 }) {
   const { layout, sections, figures } = props
   const width = props.monthLabels.length * layout.month_width
@@ -188,13 +230,32 @@ export function HomeBoard(props: {
   return (
     <section className="capa-home-panel" data-key="home_dashboard_panel" style={{ gap: layout.panel_gap, ...grid }}>
       <SectionTitle text={sections.lob} name="lob_title_row">
+        {props.views ? (
+          <ViewSwitch
+            block={props.views.block}
+            value={props.views.lob}
+            name="home_lob_view"
+            label={`${sections.lob} 보기`}
+            onChange={(view) => props.views?.onChange('lob', view)}
+          />
+        ) : null}
         <StatusLegend />
         {props.sheet}
       </SectionTitle>
       <div className="capa-home-board" style={grid}>
         <div className="capa-home-labels" data-key="production_lob_label_canvas" style={{ paddingTop: layout.scrollbar }}>
           <PlotlyFigure figure={figures.lobLabels ?? null} label={`${sections.lob} 라벨`} />
-          <SectionTitle text={sections.plan_detail} band name="plan_detail_title_row" />
+          <SectionTitle text={sections.plan_detail} band name="plan_detail_title_row">
+            {props.views ? (
+              <ViewSwitch
+                block={props.views.block}
+                value={props.views.plan}
+                name="home_plan_detail_view"
+                label={`${sections.plan_detail} 보기`}
+                onChange={(view) => props.views?.onChange('plan', view)}
+              />
+            ) : null}
+          </SectionTitle>
           <PlotlyFigure figure={figures.planLabels ?? null} label={`${sections.plan_detail} 라벨`} />
           <SectionTitle text={sections.key_process} band name="key_process_title_row" />
           <PlotlyFigure figure={figures.keyLabels ?? null} label={`${sections.key_process} 라벨`} />

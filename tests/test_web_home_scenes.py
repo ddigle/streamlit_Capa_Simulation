@@ -87,9 +87,14 @@ def _gap_annotations(blocks: dict[str, Any]) -> list[str]:
 
 
 def _gap_toggle(blocks: dict[str, Any]) -> dict[str, Any]:
-    items = blocks["home/card.view"]["toggles"]["items"]
-    toggle: dict[str, Any] = next(item for item in items if item["param"] == "gap")
-    return toggle
+    """지금 카드 GAP 토글 자리 — 개편 views-11 로 두 표 제목 줄의 표 보기(`home/table_views`)가
+    맡는다: 켬 = 표 보기가 「값」 이 아님 · 잠김 = 「차이 · % 차이」 잠김 · 풍선 = 잠긴 까닭."""
+    views = blocks["home/table_views"]
+    return {
+        "value": "value" not in (views["lob"], views["plan"]),
+        "disabled": views["locked"],
+        "help": views["help"],
+    }
 
 
 def _post(app: Any, path: str, payload: dict[str, Any], method: str = "POST") -> dict[str, Any]:
