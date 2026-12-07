@@ -19,10 +19,9 @@ import json
 from typing import Any
 from urllib.parse import quote
 
+from test_web_required_shortening import _blocks, _equipment
 from test_web_required_shortening import host as shortening_host  # noqa: F401 — 준비(host)
 from test_web_shortening_reform import (
-    _blocks,
-    _equipment,
     _profile,
     _put,
     host,  # noqa: F401 — 준비(기존 창구 시험 표본)
