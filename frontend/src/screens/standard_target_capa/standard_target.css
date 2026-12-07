@@ -658,7 +658,7 @@
   color: var(--capa-text);
 }
 .stc-week thead th {
-  height: var(--capa-table-header-height);
+  height: var(--capa-row-step-compact);
   padding: 0 6px;
   background: var(--capa-header-background);
   border-bottom: var(--capa-outer-border-width) solid var(--capa-border-strong);
@@ -670,7 +670,7 @@
 }
 .stc-week tbody th,
 .stc-week tbody td {
-  height: var(--capa-table-row-height);
+  height: var(--capa-row-step-compact);
   padding: 0 6px;
   border-right: var(--capa-grid-line-width) solid var(--capa-border);
   font-weight: 400;

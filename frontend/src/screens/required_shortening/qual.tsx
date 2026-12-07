@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import type { TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
+import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { Badge, Button, Expander, Help, TextArea } from '../../ui/controls.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
@@ -25,8 +26,8 @@ const INPUTS_BOX_PX = 420
 const EDITOR_COLUMN_PX = { month: 46, target: 114, units: 106 }
 const UNIT_COLUMN_PX: Record<string, number> = { 호기: 80, '쓰이는 달': 72, '그 달 기여': 80, 'Qual 완료 마감': 108, '기여 시작': 96, 메모: 250 }
 const MAX_VISIBLE_UNIT_ROWS = 15
-/** 결과 표 줄 높이 — 지금 row_height(tokens.MONTH_GRID_ROW_HEIGHT_PX 30). */
-const RESULT_ROW_PX = 30
+/** 결과 표 줄 높이 — 보통 단계(토큰 rowSteps.regular 30px — 지금 row_height 와 같은 값). */
+const RESULT_ROW_PX = TOKENS.rowSteps.regular
 const DIALOG_WIDTH = 'min(1400px, calc(100vw - 48px))'
 
 export type QualMonth = { target: number | null; units: string }

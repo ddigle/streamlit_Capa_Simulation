@@ -1,4 +1,4 @@
-/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 8d5bec7a4712c2ee */
+/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 d5c2ef85d98577a5 */
 :root {
   --capa-bar-corner-radius-medium: 5px;
   --capa-bar-corner-radius-narrow: 3px;
@@ -79,6 +79,9 @@
   --capa-type-heading-one-weight: 800;
   --capa-type-heading-weight: 700;
   --capa-tip-delay: 1000ms;
+  --capa-row-step-compact: 27px;
+  --capa-row-step-regular: 30px;
+  --capa-row-step-relaxed: 34px;
 }
 :root,
 :root[data-theme="light"] {

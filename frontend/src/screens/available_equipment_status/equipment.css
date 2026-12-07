@@ -458,7 +458,6 @@
 }
 .eq-grid-table th,
 .eq-grid-table td {
-  height: 30px;
   padding: 0 8px;
   border-right: var(--capa-grid-line-width) solid var(--capa-border);
   border-bottom: var(--capa-grid-line-width) solid var(--capa-border);

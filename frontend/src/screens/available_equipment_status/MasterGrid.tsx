@@ -22,15 +22,16 @@ import {
 } from '../../grid/core/equip/plan.ts'
 import { nextSort, sortOrder, type ColSort } from '../../grid/core/equip/sort.ts'
 import { appStore } from '../../state/app.ts'
+import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { keepGridView, takeGridView, type GridView } from './gridCarry.ts'
 import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
 import { GridTip } from './GridTip.tsx'
 
-// 줄 높이 34px · 머리 42px — 지금 grid.js ROW_H 34 · ensureVisible headH 42(cells.css .emg-row 34px · .emg-head 42px, 아래 선 포함).
+// 줄 높이 · 머리 높이 모두 넉넉 단계(토큰 rowSteps.relaxed 34px — 아래 선 포함, 머리 = 줄 · UI-ACC-01).
 // 표 상자 높이 끝은 지금 .emg-box max-height min(70vh, 640px)(master.css) — 그 안에 많아야 VIEW_ROWS 줄이 보인다.
-export const ROW_PX = 34
-export const HEAD_PX = 42
+export const ROW_PX = TOKENS.rowSteps.relaxed
+export const HEAD_PX = ROW_PX
 const VIEW_ROWS = Math.ceil(640 / ROW_PX)
 // 칸 폭 — 지금 equipment_master_grid_assets/grid.css 의 .emg-w-<칸 꼴>(서버 GridColumn.width 낱말 그대로) · 고르기 칸 .emg-w-chk ·
 // 목록에서 빼기 칸 .emg-w-rm. 표는 고정 칸 폭(table-layout fixed + colgroup)이라 글이 길어도 칸이 늘지 않는다(지금 flex: none).

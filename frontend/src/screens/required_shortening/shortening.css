@@ -1044,10 +1044,8 @@
   min-width: 266px;
 }
 .qcalc-editor th,
-.qcalc-editor td,
-.qcalc-table th,
-.qcalc-table td {
-  height: 30px;
+.qcalc-editor td {
+  height: var(--capa-row-step-regular);
   padding: 0 8px;
   border-bottom: var(--capa-bar-outline-width, 1px) solid var(--st-dataframe-border-color, var(--capa-border));
   border-right: var(--capa-bar-outline-width, 1px) solid var(--st-dataframe-border-color, var(--capa-border));
@@ -1056,12 +1054,11 @@
   text-overflow: ellipsis;
   text-align: left;
 }
-.qcalc-editor thead th,
-.qcalc-table thead th {
+.qcalc-editor thead th {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 35px;
+  height: var(--capa-row-step-regular);
   background: var(--st-dataframe-header-background-color, var(--capa-surface-classification));
   color: var(--capa-text-muted);
   font-weight: 400;

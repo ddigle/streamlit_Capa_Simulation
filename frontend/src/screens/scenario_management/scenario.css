@@ -165,7 +165,7 @@
   min-width: 0;
 }
 
-/* ---------------------------------------------------------------- 목록 표(list.js 꼴 — 줄 34px) */
+/* ---------------------------------------------------------------- 목록 표(list.js 꼴 — 줄 · 머리 넉넉 단계 34px) */
 .smg-grid {
   position: relative;
   min-width: 0;
@@ -197,7 +197,7 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  height: 34px;
+  height: var(--capa-row-step-relaxed);
   padding: 0 8px;
   border-bottom: 1px solid var(--st-border-color);
   background: var(--st-dataframe-header-background-color, var(--st-secondary-background-color));
@@ -210,7 +210,7 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  height: 34px;
+  height: var(--capa-row-step-relaxed);
   padding: 0 8px;
   border-bottom: 1px solid var(--st-border-color);
   overflow: hidden;
@@ -777,7 +777,7 @@
 .smg-upload-add {
   margin-left: 8px;
 }
-/* 코드 목록(st.dataframe 한 행 고르기 — 줄 30px · 높이 350 까지). */
+/* 코드 목록(st.dataframe 한 행 고르기 — 줄 · 머리 보통 단계 30px · 높이 350 까지). */
 .smg-pick {
   max-height: 350px;
   overflow: auto;
@@ -791,7 +791,7 @@
 }
 .smg-pick th,
 .smg-pick td {
-  height: 30px;
+  height: var(--capa-row-step-regular);
   padding: 0 10px;
   border-bottom: 1px solid var(--st-border-color);
   text-align: left;

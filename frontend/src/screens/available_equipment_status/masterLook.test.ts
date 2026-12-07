@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { CHECK_W, HEAD_PX, NARROW_MEDIA, NARROW_NAME_W, REMOVE_W, ROW_PX, WIDTHS } from './MasterGrid.tsx'
 import { MT } from './masterTypes.ts'
+import { TOKENS } from '../../tokens/gen/tokens.ts'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -62,15 +63,15 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
     for (const kind of Object.keys(WIDTHS).filter((name) => name !== 'name')) expect(rule(narrow, `.emg-w-${kind}`)['width']).toBeUndefined()
   })
 
-  it('줄 높이 34 · 머리 42(지금 grid.js ROW_H · ensureVisible headH · cells.css .emg-row · .emg-head)이고 표 상자 높이 끝은 지금 .emg-box 다', () => {
+  it('줄 · 머리 높이는 넉넉 단계(토큰 rowSteps.relaxed — 줄은 지금 grid.js ROW_H · cells.css .emg-row 와 같고 머리 = 줄)이고 표 상자 높이 끝은 지금 .emg-box 다', () => {
+    expect(ROW_PX).toBe(TOKENS.rowSteps.relaxed)
+    expect(HEAD_PX).toBe(ROW_PX)
     expect(CUR_GRID_JS).toMatch(new RegExp(`const ROW_H = ${ROW_PX}\\n`))
-    expect(CUR_GRID_JS).toMatch(new RegExp(`const headH = ${HEAD_PX}\\n`))
     expect(px(rule(CUR_CELLS_CSS, '.emg-row')['height'])).toBe(ROW_PX)
-    expect(px(rule(CUR_CELLS_CSS, '.emg-head')['height'])).toBe(HEAD_PX)
-    expect(px(rule(MASTER_CSS, '.eq-grid-table.eqm-grid-table td')['height'])).toBe(ROW_PX)
-    // 공용 작은 편집표 칸 높이(.eq-grid-table td — 30px)보다 앞서는 선택자다(빌드 차례와 상관없이).
-    expect(rule(EQUIPMENT_CSS, '.eq-grid-table td')['height']).toBe('30px')
-    expect(px(rule(MASTER_CSS, '.eqm-grid-table thead th')['height'])).toBe(HEAD_PX)
+    expect(rule(MASTER_CSS, '.eq-grid-table.eqm-grid-table td')['height']).toBe('var(--capa-row-step-relaxed)')
+    // 공용 작은 편집표 규칙(.eq-grid-table th · td)에는 높이 줄이 없다 — 설비 마스터 칸 규칙이 덮던 30px 줄을 걷었다.
+    expect(rule(EQUIPMENT_CSS, '.eq-grid-table td')['height']).toBeUndefined()
+    expect(rule(MASTER_CSS, '.eqm-grid-table thead th')['height']).toBe('var(--capa-row-step-relaxed)')
     expect(rule(MASTER_CSS, '.eqm-grid-scroll')['max-height']).toBe(rule(CUR_GRID_CSS, '.emg-box')['max-height'])
   })
 

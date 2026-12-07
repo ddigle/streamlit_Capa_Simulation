@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 8d5bec7a4712c2ee
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 d5c2ef85d98577a5
 export const TOKENS = {
   "palettes": {
     "light": {
@@ -633,6 +633,11 @@ export const TOKENS = {
   },
   "tip": {
     "tipDelay": "1000ms"
+  },
+  "rowSteps": {
+    "compact": 27,
+    "regular": 30,
+    "relaxed": 34
   }
 } as const
 

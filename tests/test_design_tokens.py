@@ -843,3 +843,45 @@ def test_the_shortening_buckets_read_on_the_canvas_and_stay_apart_in_both_themes
             failures.append(f"{mode} 임박 테")
         assert 0 < float(palette["SPACE_SHORT_DIM_OPACITY"]) < 1, mode
     assert not failures, "필요 단축 구간 색:" + _bullets(failures)
+
+
+# ------------------------------------------------------------- React 판 표 줄 높이 단계(views-01)
+def test_react_row_steps_name_the_three_densities_from_the_token_values() -> None:
+    """표 줄 높이 단계 셋(촘촘 27 · 보통 30 · 넉넉 34 — UI-ACC-01)은 React 판 이름 모듈에만 있고,
+    값은 지금 토큰 상수를 읽는다(촘촘 = 월별 Plotly 표 줄 · 보통 = 편집 그리드 줄). 넉넉은 지금
+    토큰에 상수가 없어 지금 앱 설비 마스터 그리드 줄(`grid.js` 의 `ROW_H`)과 같은 값을 둔다."""
+    from capa_simulation.api import react_tokens
+
+    steps = react_tokens.row_steps()
+    assert list(steps) == list(react_tokens.ROW_STEP_NAMES) == ["compact", "regular", "relaxed"]
+    assert steps == {"compact": 27, "regular": 30, "relaxed": 34}
+    assert steps["compact"] == tokens.TABLE_ROW_HEIGHT_PX
+    assert steps["regular"] == tokens.MONTH_GRID_ROW_HEIGHT_PX
+    grid_js = (
+        PROJECT_ROOT
+        / "src"
+        / "capa_simulation"
+        / "components"
+        / "equipment_master_grid_assets"
+        / "grid.js"
+    ).read_text(encoding="utf-8")
+    assert f"const ROW_H = {steps['relaxed']}\n" in grid_js
+    # 지금 이름은 값 그대로다(지금 앱 · HOME 월 축 표 · 그림 시트가 읽는다).
+    assert (tokens.TABLE_ROW_HEIGHT_PX, tokens.MONTH_GRID_ROW_HEIGHT_PX) == (27, 30)
+    assert tokens.TABLE_HEADER_HEIGHT_PX == 36
+
+
+def test_react_row_steps_reach_the_generated_css_in_the_theme_free_block() -> None:
+    """생성물 `tokens.css` 의 테마 무관 칸(`:root`)에 단계 이름 셋이 px 로 선다 — 두 테마 칸에는
+    없다."""
+    from capa_simulation.api import react_tokens
+
+    css = (PROJECT_ROOT / "frontend" / "src" / "tokens" / "gen" / "tokens.css").read_text(
+        encoding="utf-8"
+    )
+    root = css[css.index(":root {") : css.index("}", css.index(":root {"))]
+    themed = css[css.index("}", css.index(":root {")) :]
+    for name, value in react_tokens.row_steps().items():
+        line = f"  --capa-row-step-{name}: {value}px;\n"
+        assert line in root, name
+        assert f"--capa-row-step-{name}:" not in themed, name

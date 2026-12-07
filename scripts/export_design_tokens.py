@@ -29,6 +29,9 @@
 
 생성물(`frontend/src/tokens/gen/` — 손대지 않음):
 
+- 표 줄 높이 단계 셋(`rowSteps`) — React 판 토큰 이름 모듈 `api/react_tokens.row_steps` 의 촘촘 ·
+  보통 · 넉넉(값은 `tokens.py` 상수를 읽는다). 테마 무관 칸에 `--capa-row-step-<단계>`(px)로 —
+  표 부품은 줄 높이 낱값 대신 이 단계를 읽는다(UI-ACC-01).
 - 풍선 지연(`tip`) — 지금 앱 `components/tip_delay.TIP_DELAY_MS` 를 단위 붙은 값 하나로
   (`--capa-tip-delay: 1000ms` — 공용 풍선 · 편집 그리드 머리 풍선이 읽는 앱 전체 지연, 설계 규칙
   UI-NAV-04). 지금 앱 껍데기 스타일 `:root` 의 같은 이름 · 같은 값이다.
@@ -386,6 +389,14 @@ def tip_values() -> dict[str, str]:
     return {"tipDelay": f"{tip_delay.TIP_DELAY_MS}ms"}
 
 
+def row_step_values() -> dict[str, int]:
+    """표 줄 높이 단계 셋 — React 판 토큰 이름 모듈(`api/react_tokens`)의 단계 차례 그대로."""
+    from capa_simulation.api import react_tokens
+
+    steps = react_tokens.row_steps()
+    return {name: steps[name] for name in react_tokens.ROW_STEP_NAMES}
+
+
 def collect() -> dict[str, Any]:
     """두 원천에서 뽑은 원값 한 벌(`tokens.json` 의 몸통)."""
     from capa_simulation.design import tokens
@@ -441,6 +452,7 @@ def collect() -> dict[str, Any]:
         "streamlitSizes": dict(STREAMLIT_SIZES),
         "appType": dict(APP_TYPE),
         "tip": tip_values(),
+        "rowSteps": row_step_values(),
     }
 
 
@@ -521,6 +533,8 @@ def css_sections(payload: Mapping[str, Any]) -> dict[str, list[tuple[str, str]]]
         constants.extend(css_pairs("capa-type", name, value))
     for name, value in payload["tip"].items():
         constants.extend(css_pairs("capa", name, value))
+    for name, value in payload["rowSteps"].items():
+        constants.extend(css_pairs("capa-row-step", name, value, "px"))
     modes: dict[str, list[tuple[str, str]]] = {}
     for mode, sidebar in (("light", "sidebar"), ("dark", "darkSidebar")):
         pairs: list[tuple[str, str]] = []

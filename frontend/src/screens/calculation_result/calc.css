@@ -218,7 +218,7 @@
 }
 .calc-mt th {
   box-sizing: border-box;
-  height: var(--capa-table-header-height);
+  height: var(--capa-row-step-compact);
   padding: 0 4px;
   border-bottom: var(--capa-outer-border-width) solid var(--capa-border-strong);
   background: var(--capa-header-background);
@@ -229,7 +229,7 @@
 }
 .calc-mt td {
   box-sizing: border-box;
-  height: var(--capa-table-row-height);
+  height: var(--capa-row-step-compact);
   padding: 0 4px;
   overflow: hidden;
   text-align: center;
