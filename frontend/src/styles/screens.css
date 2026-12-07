@@ -758,3 +758,12 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   color: var(--capa-text);
   font-weight: 600;
 }
+
+/* 상태 그릇(ui/StateBox — 12-04 R05) — 읽는 중 · 못 그림 상태가 부르는 쪽이 준 높이(min-height)를 지킨다. 빈 상태는 부르는 쪽 꼴 그대로라
+   여기 규칙이 없다. 못 그림은 마크를 그릇 맨 위 왼쪽에(지금 마크 자리 그대로 — 그 아래가 표 자리 높이만큼 빈다). */
+.capa-state-box {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}

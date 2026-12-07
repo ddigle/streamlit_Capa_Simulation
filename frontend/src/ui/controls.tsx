@@ -5,6 +5,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ExpanderHeadParts } from './ExpanderHead.tsx'
 import { Icon } from './Icon.tsx'
+import { StateBox } from './StateBox.tsx'
 import { Help as TipHelp, TipBubble, useTip } from './Tip.tsx'
 import './controls.css'
 
@@ -444,11 +445,12 @@ export function Slot(props: {
   printMinHeight?: string | undefined
   dataKey?: string | undefined
 }) {
-  const style = { minHeight: props.minHeight, '--st-slot-print-min-height': props.printMinHeight ?? '240px' } as CSSProperties
+  // 상태 그릇(ui/StateBox)의 빈 상태 — 같은 태그 · 클래스 · 글 · 높이(그릇이 minHeight 를 앞에 둔다 — 지금 style 차례 그대로).
+  const style = { '--st-slot-print-min-height': props.printMinHeight ?? '240px' } as CSSProperties
   return (
-    <section className="st-slot" aria-label={props.title} data-key={props.dataKey} style={style}>
+    <StateBox state="empty" as="section" className="st-slot" label={props.title} dataKey={props.dataKey} height={props.minHeight} style={style}>
       <strong>{props.title}</strong>
       <span>{props.text ?? ''}</span>
-    </section>
+    </StateBox>
   )
 }

@@ -26,7 +26,7 @@ import { MultiPick, ProcessDialog } from './pickers.tsx'
 import { PasteDialog } from './PasteDialog.tsx'
 import { StepDialog } from './StepDialog.tsx'
 import './reference.css'
-import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { StateBox } from '../../ui/StateBox.tsx'
 
 const TITLE = '기준 정보'
 const STEP = 'STEP'
@@ -36,6 +36,8 @@ const KEY_SEPARATOR = '\u001f'
 const DUPLICATE_SEPARATOR = '\u001e'
 // 표 도구 막대 칸 폭 저장 열쇠의 호스트(지금 reference_grid_keys.GRID_HOST).
 const GRID_HOST = 'reference_grid'
+// 편집 표 상자 높이(재기 전 첫 값 — fitHeight) · 상태 그릇(빈 · 읽는 중 · 못 그림)이 지키는 그 자리 높이.
+const GRID_BOX_HEIGHT = 520
 // 작업 칸과 그리드 칸 사이(.capa-reference 의 gap).
 const ONE_LINE_GAP = 12
 
@@ -285,8 +287,9 @@ export default function ReferenceData() {
         </div>
       ) : null}
       {error?.mark ? (
-        // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
-        <DataErrorMark code={error.code} text={error.mark} next={error.next} />
+        // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark). 편집 표 자리면 상태 그릇의 못 그림 상태로
+        // 그 표 상자 높이 안에 선다(STEP 구성 · 화면 멈춤은 높이를 주지 않음 — 지금 꼴).
+        <StateBox state="error" height={isTable ? GRID_BOX_HEIGHT : undefined} mark={{ code: error.code, text: error.mark, next: error.next }} />
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {isTable && table && !error ? (
@@ -305,6 +308,10 @@ export default function ReferenceData() {
           onPaste={() => setPasteOpen(true)}
           actionRow={actionRow}
         />
+      ) : null}
+      {isTable && table && !error && !grid && !heldShown && !loadError ? (
+        // 처음 읽기 — 편집 표 자리 높이의 빈 자리(상태 그릇 — 스피너 없음).
+        <StateBox state="loading" height={GRID_BOX_HEIGHT} dataKey="reference_grid_state" />
       ) : null}
       {/* 표를 바꿔도 앞 표의 그리드는 살려 둔다(보기 상태 · 스크롤이 표마다 남는다). */}
       {!error
@@ -555,7 +562,7 @@ function GridHost(props: {
         store={item.store}
         sender={item.sender}
         label={table?.title ?? item.store.shell.title}
-        height={520}
+        height={GRID_BOX_HEIGHT}
         fitHeight
         visibleRows={visible}
         scope={scope}

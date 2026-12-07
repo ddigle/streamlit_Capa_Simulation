@@ -30,7 +30,7 @@ import {
   uncountedDemand,
 } from './api.ts'
 import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.tsx'
-import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { StateBox } from '../../ui/StateBox.tsx'
 import { staleMark } from '../../ui/stale.ts'
 
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
@@ -254,7 +254,8 @@ export function GridTab(props: {
               {stopped.failed}
             </div>
           ) : stopped.mark ? (
-            <DataErrorMark code="ST-20" text={stopped.mark} next={stopped.next} dataKey={null} />
+            // 상태 그릇의 못 그림 상태 — 마크 둘이 그 표 상자 높이 그릇 안에 선다(수율 표가 서지 못할 때 — 아래 자리가 표가 설 때와 같다).
+            <StateBox state="error" height={GRID_HEIGHT} dataKey={`${prefix}_state`} mark={{ code: 'ST-20', text: stopped.mark, next: stopped.next, dataKey: null }} />
           ) : (
             <p className="capa-empty-line">{stopped.line}</p>
           )
@@ -342,6 +343,7 @@ export function GridTab(props: {
         {counting ? <output className="capa-st-spinner" aria-label={texts.counting} /> : null}
       </div>
       <div className="capa-plan-grid-box" data-key={`${prefix}_grid_box`} data-one-line={oneLine ? true : undefined} style={oneLine}>
+        {!loaded && !stopped ? <StateBox state="loading" height={GRID_HEIGHT} dataKey={`${prefix}_state`} /> : null}
         {loaded ? (
           <EditGrid
             store={loaded.store}

@@ -44,6 +44,7 @@ import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
 import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyAction, GridToolbar, tbFill, tbNumber, tbText, useColumnWidths, type DrawerEntry } from './GridToolbar.tsx'
 import { glideAutoWidth, growWidths, useFontsReady } from './glideWidth.ts'
 import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
+import { StateBox } from '../../ui/StateBox.tsx'
 import './grid.css'
 
 /**
@@ -2114,7 +2115,12 @@ export function EditGrid(props: EditGridProps) {
           </div>
         </div>
         {/* 보이는 줄이 없으면 표 아래 점선 상자 한 줄(지금 그리드 eg-empty — 표가 있고 보기 줄이 0 일 때만, 글은 서버 texts.empty). */}
-        {rows === 0 ? <div className="cg-empty">{tbText(texts, 'empty', '')}</div> : null}
+        {rows === 0 ? (
+          // 상태 그릇의 빈 상태 — 지금 빈 표 상자 꼴 그대로(높이 · 자리는 grid.css .cg-empty).
+          <StateBox state="empty" className="cg-empty">
+            {tbText(texts, 'empty', '')}
+          </StateBox>
+        ) : null}
         {drawer ? (
           <ChangesDrawer
             texts={texts}
