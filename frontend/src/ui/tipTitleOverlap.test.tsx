@@ -1,5 +1,5 @@
 // Purpose: 시험 — 우리 풍선(role=tooltip)과 브라우저 title 풍선이 한 표지에 함께 뜨지 않는다(개편 shell-23 · R04 흡수 — 걸리면 그 title 을 걷음).
-// 두 그물: (1) 화면 그림 — 공용 풍선 부품 · 표 부품 잠긴 단추 · 편집 표(값 칸 머리 풍선 · 도구 막대)를 그려 요소마다 마우스를 올려 보고,
+// 두 그물: (1) 화면 그림 — 공용 풍선 부품 · 표 부품 잠긴 단추 · 편집 표(값 칸 머리 풍선 · 도구 막대) · 읽기 표(칸 머리 풍선 · 막대)를 그려 요소마다 마우스를 올려 보고,
 // 우리 풍선이 선 자리에서 브라우저가 띄울 title(자신 · 조상 가운데 가장 안쪽)이 있으면 걸린다(마크다운 풍선은 연 뒤에만 서므로 연 채로
 // 본다). title 을 가진 요소가 우리 풍선을 가리켜도(aria-describedby) 걸린다. (2) 앱 소스 — <Tipped> · <GridTip> 안 title, 공용 풍선
 // handlers 를 편 표지의 title. 「최신 rN」 처럼 우리 풍선이 없는 자리의 title 은 겹침이 아니다. 걸린 자리가 남의 갈래 파일이면 그
@@ -13,7 +13,9 @@ import { GridStore, type GridShell } from '../grid/model/store.ts'
 import { EditGrid } from '../grid/view/EditGrid.tsx'
 import { GridToolbar } from '../grid/view/GridToolbar.tsx'
 import { GridTip } from '../screens/available_equipment_status/GridTip.tsx'
+import type { TableBlock } from '../api/types.ts'
 import { Button as ControlsButton, Help as ControlsHelp } from './controls.tsx'
+import { DataTable } from './DataTable.tsx'
 import { Help as StlHelp, Popover, StButton } from './stlike/stlike.tsx'
 import { Help as TipHelp, Tipped } from './Tip.tsx'
 
@@ -153,6 +155,31 @@ describe('우리 풍선과 title 이 한 표지에 함께 뜨지 않는다 — �
     render(<EditGrid store={store} sender={sender} label="데모 표" height={200} toolbar valueHelp="값 칸 — DEMO 값입니다" widthHost="demo_overlap_grid" />)
     expect(document.querySelectorAll('[role="columnheader"][title]').length).toBeGreaterThan(0)
     expect(document.querySelectorAll('[role="columnheader"][aria-describedby]').length).toBeGreaterThan(0)
+    expect(overlaps()).toEqual([])
+  })
+
+  it('읽기 표 — 칸 머리 풍선(help) · 막대 단추 풍선이 선 자리에 title 이 없다', () => {
+    const table: TableBlock = {
+      columns: [
+        { name: '공정', label: '공정', kind: 'text', align: 'left', help: '**공정** — DEMO 뜻' },
+        { name: '수', label: '수', kind: 'number', align: 'right' },
+      ],
+      rows: [
+        [
+          { value: 'DEMO_A', text: 'DEMO_A' },
+          { value: 1, text: '1' },
+        ],
+      ],
+      height: 'content',
+    }
+    render(<DataTable screen="demo" name="overlap" table={table} />)
+    const head = document.querySelector<HTMLElement>('thead th[data-help]') as HTMLElement
+    fireEvent.pointerEnter(head, { pointerType: 'mouse' })
+    act(() => {
+      vi.advanceTimersByTime(1100)
+    })
+    expect(shownTips()).toHaveLength(1)
+    fireEvent.pointerLeave(head, { pointerType: 'mouse' })
     expect(overlaps()).toEqual([])
   })
 

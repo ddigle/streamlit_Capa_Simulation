@@ -6,9 +6,10 @@
 값은 지금 앱 `components/tip_delay.py` 와 같아야 한다 — 마우스 지연(`TIP_DELAY_MS`), 누른 초점이
 그만큼 이르게 뜨는 몫(`STREAMLIT_TIP_OPEN_MS` — 지금 Streamlit 도움말 풍선이 초점으로 열면
 0.8초 · 키보드 초점은 개편 kbd-tip (가)로 곧바로), 나타남(`TIP_KEYFRAMES` · `TIP_FADE_MS`). 새 화면
-CSS 에 손으로 지은 풍선(공정 Capa 상세 · 표준 목표 · HOME 설정 · 제약 시뮬레이션 · HOME 공정
-단추)도 같은 사용자 정의 속성과 애니메이션을 읽는다. 브라우저에서 0.9초엔 없고 1.1초엔 있는지는
-두 앱 사본으로 잰다(갈래 기록 — vitest 는 가짜 시계로 부품의 시각을 본다).
+CSS 에 손으로 지었던 풍선(공정 Capa 상세 · 표준 목표 · HOME 설정 · 제약 시뮬레이션)은 공용 부품을
+부르고, HOME 공정 단추는 공용 부품 'tile' 갈래(지금 process_picker 꼴 · 나타남 ease-out)다.
+브라우저에서 0.9초엔 없고 1.1초엔 있는지는 두 앱 사본으로 잰다(갈래 기록 — vitest 는 가짜 시계로
+부품의 시각을 본다).
 """
 
 from __future__ import annotations
@@ -77,8 +78,8 @@ def test_the_two_old_tooltip_parts_are_callers_of_the_one_part() -> None:
 
 
 # 화면 CSS 에 손으로 지은 풍선이 있던 자리 — 모두 공용 풍선 부품(ui/Tip.tsx — Streamlit 풍선 모습 ·
-# Esc 닫힘 · 한 번에 하나 · 따뜻한 풍선)을 부른다. HOME 공정 단추는 지금 앱도 제 :hover 풍선
-# (process_picker)이라 그 꼴로 남는다.
+# Esc 닫힘 · 한 번에 하나 · 이어 가기)을 부른다. HOME 공정 단추는 지금 앱도 제 풍선(process_picker)
+# 이라 그 꼴 그대로 공용 부품 'tile' 갈래로 모았다(아래 시험).
 _SCREEN_TIP_SOURCES = (
     ("process_capa_detail/Controls.tsx", "process_capa_detail/process_capa_detail.css", "pcd-tip"),
     (
