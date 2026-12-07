@@ -331,7 +331,7 @@ export default function (component) {
   }
   if (DISTANCE) {
     // Alt 를 누른 동안(끌지 않을 때)과 마우스 아래 호기 — 듣는 쪽은 칸마다 한 번 달고(편집기 칸이 내려가면 함께 사라진다) 실행마다
-    // 판단 함수만 새로 건다. 마우스 움직임의 Alt 도 본다(초점이 편집기 밖이어도 누른 채 움직이면 선다).
+    // 판단 함수만 새로 건다. 마우스 움직임의 Alt 도 본다(초점이 도면 밖이어도 누른 채 움직이면 선다).
     S.distanceEvent = (event) => {
       if (event.type === 'keydown' || event.type === 'keyup') {
         if (event.key !== 'Alt') return
@@ -347,11 +347,12 @@ export default function (component) {
       }
       showDistance()
     }
+    // 키는 도면(svg — 누르면 초점이 가는 자리)의 on 속성(회차마다 다시 달아도 덧쌓이지 않는다 — 도면 키 처리 `host.onkeydown` 은
+    // 그대로 위로 받는다), 마우스는 지금 `svg.onpointermove` 곁 듣기 하나(칸마다 한 번).
+    svg.onkeydown = svg.onkeyup = (event) => S.distanceEvent(event)
     if (!S.distanceBound) {
       S.distanceBound = true
       const relay = (event) => S.distanceEvent(event)
-      host.addEventListener('keydown', relay)
-      host.addEventListener('keyup', relay)
       svg.addEventListener('pointermove', relay)
       svg.addEventListener('pointerleave', relay)
     }
