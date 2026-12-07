@@ -39,10 +39,8 @@ afterEach(() => {
 })
 
 /** 그물에 걸렸으나 걷는 손이 남의 갈래 파일인 자리(지금 트리 통과 — 갈래 결과 open_points 로 넘김). */
-const KNOWN = [
-  // 편집 표 값 칸 머리 풍선 칸 안 경계 손잡이 title(grid/view/EditGrid.tsx cg-edge) — 손잡이에 올리면 칸 머리 풍선과 함께 뜬다(grid-floor).
-  'span.cg-edge · 끌어 칸 폭 바꾸기 · 두 번 눌러 맞춤',
-]
+// 편집 표 값 칸 머리 풍선 칸 안 경계 손잡이 title(grid/view/EditGrid.tsx cg-edge)은 걷었다(L17 X2 — aria-label 로 이름만 남김) — 지금 걸리는 자리 없음.
+const KNOWN: readonly string[] = []
 
 const label = (node: HTMLElement) => `${node.tagName.toLowerCase()}${[...node.classList].map((name) => `.${name}`).join('')} · ${node.title}`
 const shownTips = () => [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((node) => !node.hidden)
@@ -200,18 +198,28 @@ describe('우리 풍선과 title 이 한 표지에 함께 뜨지 않는다 — �
     expect(overlaps()).toEqual([fit])
   })
 
-  it('이름 붙인 목록은 지금 걸리는 자리만 — 편집 표 경계 손잡이는 그물에 걸린다(남의 갈래 몫)', () => {
+  it('이름 붙인 목록은 비었다 — 머리 풍선이 있는 값 칸의 경계 손잡이는 title 없이 aria-label 만(L17 X2), 머리 풍선 없는 칸 손잡이는 title 그대로', () => {
     const store = new GridStore(shell())
     const sender = new OpSender(store, new LocalTransport(store.shell), { rev: 0, gen: 'g1', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
     render(<EditGrid store={store} sender={sender} label="데모 표" height={200} toolbar valueHelp="값 칸 — DEMO 값입니다" widthHost="demo_overlap_grid_known" />)
     const edge = document.querySelector<HTMLElement>('[role="columnheader"][aria-describedby] .cg-edge')
-    expect(edge?.title).toBe(TEXTS.resizeHint)
+    expect(edge?.hasAttribute('title')).toBe(false)
+    expect(edge?.getAttribute('aria-label')).toBe(TEXTS.resizeHint)
     fireEvent.pointerEnter(edge as HTMLElement, { pointerType: 'mouse' })
     act(() => {
       vi.advanceTimersByTime(1100)
     })
     expect(shownTips()).toHaveLength(1)
-    expect(KNOWN).toEqual([label(edge as HTMLElement)])
+    fireEvent.pointerLeave(edge as HTMLElement, { pointerType: 'mouse' })
+    act(() => {
+      vi.advanceTimersByTime(1100)
+    })
+    expect(overlaps()).toEqual([])
+    expect(KNOWN).toEqual([])
+    // 분류 칸(머리 풍선 없음 — 「이름 · 눌러서 정렬」 title)의 손잡이는 title 그대로.
+    const keyEdge = document.querySelector<HTMLElement>('[role="columnheader"]:not([aria-describedby]) .cg-edge')
+    expect(keyEdge?.title).toBe(TEXTS.resizeHint)
+    expect(label(keyEdge as HTMLElement)).toBe('span.cg-edge · 끌어 칸 폭 바꾸기 · 두 번 눌러 맞춤')
   })
 })
 

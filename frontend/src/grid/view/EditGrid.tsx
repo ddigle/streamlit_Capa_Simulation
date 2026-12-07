@@ -1949,7 +1949,8 @@ export function EditGrid(props: EditGridProps) {
         >
           <span className="cg-head-label">{name}</span>
           {sorted ? <span className="cg-sort">{sorted === 'asc' ? '▲' : '▼'}</span> : null}
-          {toolbarOn ? <span className="cg-edge" data-edge={c} title={resizeHint} /> : null}
+          {/* 값 칸 머리 풍선이 있는 칸은 손잡이 title 을 걷는다 — 올리면 머리 풍선과 브라우저 풍선이 함께 떴다(L17 X2 · shell-23). 이름은 aria-label 로 남긴다. */}
+          {toolbarOn ? help && c >= store.keyCount ? <span className="cg-edge" data-edge={c} aria-label={resizeHint} /> : <span className="cg-edge" data-edge={c} title={resizeHint} /> : null}
         </div>,
       )
     }
