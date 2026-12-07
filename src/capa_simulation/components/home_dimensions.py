@@ -364,7 +364,7 @@ TOP5_LIST_ROWS = 5
 TOP5_LIST_INSET_PX = 4
 TOP5_LIST_GAP_PX = 2
 TOP5_LIST_VALUE_PX = 34
-TOP5_LIST_WAFER_PX = 26
+TOP5_LIST_WAFER_PX = 30
 TOP5_LIST_FONT_SIZE_PX = 11
 # 한 줄 안 자리(줄 높이 비율, 줄 위 끝에서) — 이름 가운데 · 막대 가운데, 막대 굵기, 확보 기준
 # 점선이 막대 가운데에서 위아래로 뻗는 길이(이름 단에 닿지 않는다).
