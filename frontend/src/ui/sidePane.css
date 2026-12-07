@@ -29,6 +29,7 @@
   border-left: var(--capa-bar-outline-width) solid var(--capa-border);
 }
 .capa-side-frame[data-folded] .capa-side-right {
+  position: static;
   flex: 0 0 0;
   width: 0;
   margin-left: 0;
@@ -90,8 +91,10 @@
   border-color: var(--capa-accent);
   color: var(--capa-accent);
 }
+/* 접힌 동안 펴기 단추가 왼쪽 본문(캔버스 머리)을 덮지 않게 그 높이만큼 위 자리를 둔다(설비 마스터는 불러오기 줄 끝을 비워 둠 — 같은 뜻). */
 .capa-side-frame[data-folded] {
   position: relative;
+  padding-top: 35px;
 }
 .capa-side-frame[data-folded] .capa-side-rail {
   position: absolute;

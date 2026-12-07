@@ -65,6 +65,9 @@ describe('공용 옆 판 그릇', () => {
     // 접힌 칸은 자리 0(폭 0 · 경계선 걷음).
     const folded = rule('.capa-side-frame[data-folded] .capa-side-right')
     expect([folded.flex, folded.width, folded['border-left']]).toEqual(['0 0 0', '0', '0'])
+    // 떠 있는 펴기 단추(높이 27px)는 왼쪽 본문을 덮지 않게 그 위 자리(35px)에 선다.
+    expect(rule('.capa-side-frame[data-folded]')['padding-top']).toBe('35px')
+    expect(rule('.capa-side-frame[data-folded] .capa-side-rail').top).toBe('0')
   })
 
   it('← → 로 폭을 바꾸고(24px 씩, 360px · 40% ~ 760px · 60%) 그 폭이 이 브라우저에 남는다', () => {

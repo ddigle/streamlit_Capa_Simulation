@@ -495,7 +495,8 @@ export default function ProcessCapaDetail() {
           <SidePane
             left={left}
             head={<EvidenceHead data={evidence} onStep={step} />}
-            railLabel={evidence.heading}
+            // 접힌 동안 떠 있는 펴기 단추 이름 — 근거 제목의 앞 낱말(「산출 근거」 — 달 · 공정은 펼친 머리에).
+            railLabel={evidence.heading.split(' · ')[0] ?? evidence.heading}
             folded={sideFolded}
             onFold={setSideFolded}
             store={SIDE_STORE}
