@@ -220,9 +220,12 @@ function PlanFilterRows(props: { block: PlanFiltersBlock }) {
         help={changed.help}
         onChange={(value) => homeStore.getState().setFilter({ changed: value })}
       />
+      {/* noValidate — 숫자 칸 step(1)은 화살표 한 칸 몫이고 문턱은 소수도 받는다(서버 float). 브라우저 step 검증이 Enter 보내기만 막으면 떠남과
+          거동이 갈리므로(영어 검증 풍선) 검증은 commit 이 한다(빈 글 · 음수 · 숫자 아님은 걸지 않음). */}
       <form
         className="capa-home-filter-over"
         data-key="home_plan_over_row"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault()
           commit()
