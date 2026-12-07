@@ -40,6 +40,7 @@ import { summaryAdd, summaryStart, summaryText, type SummaryTexts } from '../cor
 import { nextSort, viewOrder, viewRank, type SortState } from '../core/view.ts'
 import { dragWidth } from '../core/width.ts'
 import type { OpSender, SenderStatus } from '../history/sender.ts'
+import { gridCsv } from '../model/local.ts'
 import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
 import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyAction, GridToolbar, tbFill, tbNumber, tbText, useColumnWidths, type DrawerEntry } from './GridToolbar.tsx'
 import { glideAutoWidth, growWidths, useFontsReady } from './glideWidth.ts'
@@ -77,6 +78,20 @@ export interface LocalGridOptions {
    * 「고른 줄 지우기」 는 띠로 옮겨 막대에서 빠진다. 띠는 부르는 쪽이 작업 줄 자리에 그린다(ui/SelectionBand).
    */
   band?: ((state: LocalBand | null) => void) | undefined
+}
+
+/**
+ * 서버 편집본 표(st.data_editor 짝 editorLook — Preference 입력 비가동)의 표 위 막대(preference-like-now (가) — 지금 st.data_editor 막대
+ * 「칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면」). 줄이 정해진 표라 줄 더하기는 없다. 막대 꼴 · 자리 · 단추는 로컬 편집 표 막대
+ * (LocalBar)와 같다.
+ */
+export interface EditorBarOptions {
+  /** 막대 단추 data-key 앞머리. */
+  name: string
+  /** CSV 내려받기(보이는 칸 원본 — gridCsv). 거짓이면 단추 없음(내려받기 등급 밖 — 지금 toolbar_scope). */
+  csv?: boolean
+  /** 「전체 화면」 단추. */
+  fullscreen?: boolean
 }
 
 /** 고른 줄 띠 상태 — 고른 수 · 고른 줄 지우기 · 선택 풀기(초점은 표로). */
@@ -127,6 +142,8 @@ export interface EditGridProps {
   editorLook?: 'partial' | 'whole'
   /** 로컬 편집 꾸러미 꼴(LocalGridOptions) — 없으면 범용 편집 그리드 · editorLook 꼴 그대로. */
   local?: LocalGridOptions | null
+  /** 서버 편집본 표의 표 위 막대(EditorBarOptions — local 표는 local 이 막대를 정한다). 없으면 막대 없음(지금 꼴). */
+  bar?: EditorBarOptions | null
   /** 감춘 칸(전체 칸 번호 — 보기만, 값은 그대로). */
   hiddenCols?: readonly number[]
   /**
@@ -158,6 +175,8 @@ const MARKER_W = 33
 const INDEX_MIN_W = 44
 // 고르기 글 칸 선택지 판 높이 상한(grid.css .cg-pick-menu max-height 와 같다).
 const PICK_MENU_MAX_H = 248
+// 서버 편집본 표 막대의 쌓임 — 로컬 편집 표 막대(.cg-root.is-local > .capa-table-tools 9)와 같이 표 안 쌓임 위(칸 판이 머리 밑에 갇히지 않게).
+const BAR_LAYER = 9
 // 로컬 편집 표 높이 상한 — 지금 glide defaultTableHeight round(25rem) = 350px.
 const LOCAL_MAX_H = 350
 const KEY_W = 104
@@ -422,6 +441,9 @@ export function EditGrid(props: EditGridProps) {
   const readOnly = Boolean(props.readOnly) || !sender || status?.state === 'refused'
 
   const toolbarOn = Boolean(props.toolbar) && !localOn
+  // 서버 편집본 표의 표 위 막대(preference-like-now) — 로컬 편집 표 막대와 같은 부품 · 찾기 · 칸 보이기 · 전체 화면.
+  const barOn = !localOn && !toolbarOn && Boolean(props.bar)
+  const localBarOn = localOn || barOn
   // 로컬 편집 표 — 줄을 더하고 지울 수 있나(읽기 전용이면 줄 표지 · 끝 줄 · 막대 더하기 · 지우기가 없다).
   const dynamic = localOn && Boolean(local?.dynamic) && !readOnly
   const markerW = dynamic ? MARKER_W : 0
@@ -429,7 +451,7 @@ export function EditGrid(props: EditGridProps) {
   // 색인 칸 — 지금 st.data_editor(hide_index=True)도 칸 판에 「(index)」 줄이 있고, 켜면 줄 표지 칸 뒤에 원본 줄 번호 칸(머리 빈칸 · 흐린 글 ·
   // 오른쪽 맞춤 · glide 자동 폭 — 잰 값 44px)이 선다(로컬 편집 표만).
   const [indexOn, setIndexOn] = useState(false)
-  const indexW = localOn && indexOn ? Math.max(INDEX_MIN_W, glideAutoWidth('', [String(Math.max(store.rows - 1, 0))], false)) : 0
+  const indexW = localBarOn && indexOn ? Math.max(INDEX_MIN_W, glideAutoWidth('', [String(Math.max(store.rows - 1, 0))], false)) : 0
   const leadW = markerW + indexW
   // 감춘 칸 — 부르는 쪽 보기(props.hiddenCols) ∪ 막대 「칸 보이기 · 숨기기」.
   const [ownHidden, setOwnHidden] = useState<readonly number[]>([])
@@ -1003,10 +1025,10 @@ export function EditGrid(props: EditGridProps) {
   )
   const found = useMemo(() => {
     void storeVersion
-    return toolbarOn || localOn ? matchesOf(needle) : NO_MATCH
+    return toolbarOn || localBarOn ? matchesOf(needle) : NO_MATCH
     // 칸 값이 바뀌면(storeVersion) 다시 찾는다 — 저장소는 같은 객체라 판 수로 알린다.
     // oxlint-disable-next-line react/memo-dependencies
-  }, [toolbarOn, localOn, needle, matchesOf, storeVersion])
+  }, [toolbarOn, localBarOn, needle, matchesOf, storeVersion])
   const findIndex = useMemo(() => {
     if (!findTarget) return -1
     const vr = findTarget.row < rank.length ? (rank[findTarget.row] ?? -1) : -1
@@ -1041,12 +1063,12 @@ export function EditGrid(props: EditGridProps) {
   const focusFind = useCallback(() => {
     const node = findInput.current
     if (!node) {
-      if (localOn) setSearching(true)
+      if (localBarOn) setSearching(true)
       return
     }
     node.focus()
     node.select()
-  }, [localOn])
+  }, [localBarOn])
 
   const onQuery = useCallback((text: string) => {
     setQuery(text)
@@ -1386,7 +1408,7 @@ export function EditGrid(props: EditGridProps) {
       }
       switch (gridKeyAction(event, 'cell', flavor)) {
         case 'find':
-          if (!(toolbarOn || localOn)) return
+          if (!(toolbarOn || localBarOn)) return
           event.preventDefault()
           focusFind()
           return
@@ -1396,14 +1418,14 @@ export function EditGrid(props: EditGridProps) {
           openCellMenuAtSelection()
           return
         case 'findNext':
-          if (!(toolbarOn || localOn)) return
+          if (!(toolbarOn || localBarOn)) return
           event.preventDefault()
           if (needle) findStep(event.shiftKey ? -1 : 1)
           else focusFind()
           return
         case 'escape':
           event.preventDefault()
-          if ((toolbarOn || localOn) && full) {
+          if ((toolbarOn || localBarOn) && full) {
             setFull(false)
             return
           }
@@ -1488,7 +1510,7 @@ export function EditGrid(props: EditGridProps) {
           return
       }
     },
-    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, headH, store, say, history, src, toolbarOn, localOn, focusFind, needle, findStep, full, removeMarked, marked, toggleBool, appendOn, appendRow, setOnAppend, toAppend, openCellMenuAtSelection],
+    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, headH, store, say, history, src, toolbarOn, localOn, localBarOn, focusFind, needle, findStep, full, removeMarked, marked, toggleBool, appendOn, appendRow, setOnAppend, toAppend, openCellMenuAtSelection],
   )
 
   const onInput = useCallback(() => {
@@ -2096,7 +2118,7 @@ export function EditGrid(props: EditGridProps) {
   // 않지만 브라우저 가로 막대는 자리를 차지하므로, 가로로 넘친 표는 막대 두께만큼 더해 마지막 줄을 덮지 않는다(상한 안에서).
   const localHeight = glideLook ? (fixedH ?? Math.min(local?.maxHeight ?? LOCAL_MAX_H, sizerH + 2 + hbar)) : null
   const localColumns = useMemo(() => {
-    if (!localOn) return []
+    if (!localBarOn) return []
     const out: { c: number; label: string; hidden: boolean }[] = []
     const fixed = new Set(props.hiddenCols ?? [])
     for (let c = 0; c < cols; c += 1) {
@@ -2105,11 +2127,13 @@ export function EditGrid(props: EditGridProps) {
       out.push({ c, label: name, hidden: ownHidden.includes(c) })
     }
     return out
-  }, [localOn, cols, store, props.hiddenCols, ownHidden])
-  const localCsv = local?.csv ?? null
-  const localBar = localOn ? (
+  }, [localBarOn, cols, store, props.hiddenCols, ownHidden])
+  const localCsv = local?.csv ?? (barOn && props.bar?.csv ? (shown: readonly number[]) => gridCsv(store, shown) : null)
+  const barFull = localOn ? Boolean(local?.fullscreen) : barOn && Boolean(props.bar?.fullscreen)
+  const localBar = localBarOn ? (
     <LocalBar
-      name={local?.name ?? store.shell.table}
+      name={local?.name ?? props.bar?.name ?? store.shell.table}
+      layer={barOn ? BAR_LAYER : undefined}
       dynamic={dynamic}
       marked={marked.size}
       bandOn={Boolean(local?.band)}
@@ -2158,10 +2182,10 @@ export function EditGrid(props: EditGridProps) {
       searching={searching}
       onSearch={() => (searching ? (clearFind(), setSearching(false)) : setSearching(true))}
       full={full}
-      onFull={local?.fullscreen ? () => setFull((on) => !on) : null}
+      onFull={barFull ? () => setFull((on) => !on) : null}
     />
   ) : null
-  const rootClass = `cg-root${readOnly ? ' is-readonly' : ''}${props.editorLook ? ` is-editor-look is-editor-${props.editorLook}` : ''}${localOn ? ' is-editor-look is-local capa-table' : ''}${glideLook && focused ? ' is-focused' : ''}`
+  const rootClass = `cg-root${readOnly ? ' is-readonly' : ''}${props.editorLook ? ` is-editor-look is-editor-${props.editorLook}` : ''}${localOn ? ' is-editor-look is-local capa-table' : ''}${barOn ? ' capa-table' : ''}${glideLook && focused ? ' is-focused' : ''}`
   const body = (
     <div className={rootClass} data-testid={localOn ? 'cg-local' : undefined}>
       {localBar}
@@ -2361,7 +2385,7 @@ export function EditGrid(props: EditGridProps) {
       </div>
     </div>
   )
-  if (!toolbarOn && !(localOn && local?.fullscreen)) return body
+  if (!toolbarOn && !barFull) return body
   return (
     <dialog
       ref={dialog}

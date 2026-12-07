@@ -111,6 +111,8 @@ export interface LocalBarProps {
   /** 전체 화면(팝업 밖 표만 — 지금 st.data_editor 막대 끝 단추). 없으면 단추 없음. */
   onFull?: (() => void) | null
   full?: boolean
+  /** 막대 쌓임(z-index) — 서버 편집본 표 막대(EditGrid bar)가 로컬 편집 표 막대와 같은 층에 서게. 없으면 CSS 그대로. */
+  layer?: number | undefined
 }
 
 /** 표 위 막대 — 지금 stElementToolbar 차례. */
@@ -157,7 +159,7 @@ export function LocalBar(props: LocalBarProps) {
   return (
     <>
     {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
-    <div className="capa-table-tools cg-local-bar" role="toolbar" aria-label={LOCAL_TEXT.toolbar} data-open={open || undefined} data-testid="cg-local-bar">
+    <div className="capa-table-tools cg-local-bar" role="toolbar" aria-label={LOCAL_TEXT.toolbar} data-open={open || undefined} data-testid="cg-local-bar" style={props.layer ? { zIndex: props.layer } : undefined}>
       {first}
       {props.columns.length ? (
         <span className="capa-table-pick" ref={pickBox}>

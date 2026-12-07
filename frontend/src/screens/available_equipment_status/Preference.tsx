@@ -2,7 +2,9 @@
 // 지금 manual_downtime_tab 과 같은 꼴: 제목 줄(제목 · 곁 ⓘ 풍선 · 바로 뒤 공용 버전 줄) → (잠김이면 자물쇠 표지) → 테두리 상자[저장 줄
 // (「입력 비가동 저장」 · 「되돌리기」 · 저장자 · 변경 메모 — 라벨 없이 칸 안 자리 글) → 알림 칸 → 편집 표] → 저장 이력(테두리 펼침).
 // 칸 고침은 편집 표 바닥(EditGrid)이 서버 편집본(결정 7 — 번호 뒤 초안)으로 보내고, 저장은 그 편집본의 보이는 칸을 버전 대조로 쓴다.
-// 가정 설비 시나리오면 잠근다(지금처럼 상자는 남고 단추 · 칸이 잠김). 「되돌리기」 는 초안이 있을 때만 선다(가정 AE8 — 초안 수명).
+// 가정 설비 시나리오면 잠근다(지금처럼 상자는 남고 단추 · 칸이 잠김). 「되돌리기」 는 고친 칸이 없어도 늘 선다(지금 앱처럼 —
+// preference-like-now (가), 칸 없음 갈래만 남은 초안이 있을 때). 표에 올리면 표 위 막대(칸 보이기 · 숨기기 · CSV · 찾기 · 전체 화면 —
+// 지금 st.data_editor 막대, 열람 등급은 CSV 없음 — 지금 toolbar_scope)가 선다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { ApiError } from '../../api/client.ts'
@@ -161,7 +163,7 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
     )
   }
   const table = loaded ? (
-    <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked) || !editable} label={parts.text} height={420} keyWidth={200} valueWidth={76} editorLook={locked ? 'whole' : 'partial'} />
+    <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked) || !editable} label={parts.text} height={420} keyWidth={200} valueWidth={76} editorLook={locked ? 'whole' : 'partial'} bar={{ name: 'equipment_manual_downtime', csv: editable, fullscreen: true }} />
   ) : null
   const notice = flash ? (
     <output className="eq-flash" data-kind={flash.kind}>
@@ -179,11 +181,10 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
             <StButton kind="primary" icon="save" help={locked ?? meta?.save_help} disabled={!loaded || busy || Boolean(locked)} testId="equipment_manual_downtime_save" onClick={() => void save()}>
               {TEXT.manualSave}
             </StButton>
-            {dirty ? (
-              <StButton icon="undo" help={meta?.revert_help} testId="equipment_manual_downtime_revert" onClick={() => void revert()}>
-                {TEXT.manualRevert}
-              </StButton>
-            ) : null}
+            {/* 고친 칸이 없어도 늘 선다(지금 앱 — 누르면 빈 초안을 버리는 일 · 알림 없음). */}
+            <StButton icon="undo" help={meta?.revert_help} testId="equipment_manual_downtime_revert" onClick={() => void revert()}>
+              {TEXT.manualRevert}
+            </StButton>
             <span className="eq-pref-field" data-testid="equipment_manual_downtime_saved_by">
               <TextInput label={TEXT.savedBy} labelHidden placeholder={savedByPlaceholder} value={savedBy} onChange={setSavedBy} disabled={Boolean(locked)} />
             </span>
