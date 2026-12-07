@@ -53,21 +53,17 @@ export function ContextMenu(props: ContextMenuProps) {
     menu.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true })
   }, [props.at.x, props.at.y])
 
-  // 바깥 누름은 닫는다(초점은 연 자리로 — onOutside 를 주면 그것만). pointerdown · mousedown 가운데 먼저 온 것 한 번.
+  // 바깥 누름은 닫는다(초점은 연 자리로 — onOutside 를 주면 그것만). 듣는 사건은 부르는 쪽마다 지은 그대로: 편집 표 칸 메뉴는 mousedown(grid-18),
+  // 탭 메뉴(onOutside)는 pointerdown(shell-03 자리 부품 그대로).
   useEffect(() => {
-    let done = false
+    const type = onOutside ? 'pointerdown' : 'mousedown'
     const onDown = (event: Event) => {
-      if (done || !box.current || box.current.contains(event.target as Node)) return
-      done = true
+      if (!box.current || box.current.contains(event.target as Node)) return
       if (onOutside) onOutside()
       else onClose(false)
     }
-    document.addEventListener('pointerdown', onDown, true)
-    document.addEventListener('mousedown', onDown, true)
-    return () => {
-      document.removeEventListener('pointerdown', onDown, true)
-      document.removeEventListener('mousedown', onDown, true)
-    }
+    document.addEventListener(type, onDown, true)
+    return () => document.removeEventListener(type, onDown, true)
   }, [onClose, onOutside])
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
