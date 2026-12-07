@@ -131,7 +131,9 @@ def test_a_downtime_apply_after_their_save_is_not_applied_and_says_the_refusal(w
     status, table, _ = _call(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")
     assert status == 200, table
     payload = table["data"]["table"]
-    rows = [{"at": index, "cells": list(row)} for index, row in enumerate(payload["rows"])]
+    rows: list[dict[str, Any]] = [
+        {"at": index, "cells": list(row)} for index, row in enumerate(payload["rows"])
+    ]
     rows[0]["cells"][4] = "남의 저장 뒤 사유"
     _their_save(repository, OPERATIONS, "담당자", "B 담당")
 

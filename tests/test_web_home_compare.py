@@ -110,8 +110,9 @@ def test_one_side_rows_reads_only_the_compared_months() -> None:
     )
     # 과거 달(26.01)에만 있는 줄은 표지가 없다.
     past_only = pd.DataFrame({"제품정보": ["P"], "26.01": [9.0], "26.02": [None]})
+    empty_month: dict[str, Any] = {"26.02": [None]}
     assert home_view.one_side_rows(
-        past_only, past_only.iloc[:, :1].assign(**{"26.02": [None]}), {"26.02"}
+        past_only, past_only.iloc[:, :1].assign(**empty_month), {"26.02"}
     ) == (None,)
 
 

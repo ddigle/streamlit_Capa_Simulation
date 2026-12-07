@@ -54,7 +54,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from urllib.parse import urlencode
 
 from starlette.requests import Request
@@ -1101,7 +1101,9 @@ def one_side_rows(
         held = [column for column in columns if column in frame.columns]
         if not held:
             return [False] * len(frame)
-        numeric = frame[held].apply(lambda column: pd.to_numeric(column, errors="coerce"))
+        numeric = cast(
+            "pd.DataFrame", frame[held].apply(lambda column: pd.to_numeric(column, errors="coerce"))
+        )
         return [bool(flag) for flag in numeric.fillna(0.0).ne(0.0).any(axis=1)]
 
     sides: list[str | None] = []
