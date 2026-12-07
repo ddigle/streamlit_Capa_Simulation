@@ -25,7 +25,8 @@ from typing import Any
 from space_editor_js import JS
 from space_editor_js import between as _between
 from space_editor_js import block as _block
-from test_space_module_group import _node
+from test_space_editor_tools import _GUIDE_DECLS, _TOOLS
+from test_space_module_group import _js_decl, _node
 
 from capa_simulation.components import space_layout_editor
 
@@ -189,6 +190,77 @@ def test_the_select_pane_keys_move_one_row_and_stop_at_the_ends() -> None:
         }
     )
     assert result["steps"] == [0, 2, 0, 0, 2, 0, None, None]
+
+
+_DRAG_RUNNER = """
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+const SCALE = 10
+const S = { items: new Map(), ghosts: new Map(), original: new Map(), view: input.view, step: 0.5 }
+const W = () => input.canvas.w
+const H = () => input.canvas.h
+const viewW = () => input.viewSize.w
+const viewH = () => input.viewSize.h
+const unitsPerPx = () => input.upp
+%s
+%s
+%s
+for (const raw of input.items) {
+  const m = { kind: 'unit', placed: true, moveTo: null, group: null, ...raw }
+  S.items.set(m.id, m)
+}
+// pointermove 차례 — alignDrag(정렬선) 다음 evenGapDrag(같은 간격), 그 뒤 격자.
+const step = (drag, dx, dTop) => {
+  const aligned = alignDrag(drag, dx, dTop, false)
+  const guide = { ...aligned }
+  evenGapDrag(aligned, drag, dx, dTop)
+  return { guide, aligned }
+}
+const box = (m) => ({ minX: m.x, minY: m.y, maxR: m.x + m.w, maxT: m.y + m.h })
+const item = (id) => S.items.get(id)
+process.stdout.write(JSON.stringify({
+  across: step({ mode: 'move', ids: ['M'], box: box(item('M')) }, input.across.dx, 0),
+  down: step({ mode: 'move', ids: ['M2'], box: box(item('M2')) }, 0, input.down.dTop),
+  resize: step({ mode: 'resize', id: 'M', ids: ['M'], dir: 'e',
+    befores: new Map([['M', { ...item('M') }]]) }, input.across.dx, 0),
+}))
+"""
+
+
+def test_a_drag_fills_only_the_axis_the_guides_left_open() -> None:
+    """끄는 중(편집기 둘레 그대로 — alignDrag · evenGapDrag): DEMO-EQ-07(10~15) · 08(16.7~21.7)
+    사이 1.7, DEMO-EQ-09(폭 5.3)를 왼 변 23.6 까지 끌면 정렬선(허용 1.2)에 닿는 x 선이 없어 정렬선은
+    dx 를 비우고, 같은 간격이 23.4 에 붙인다(dx = 손 그대로 −0.2). y 는 07 · 08 의 선에 이미 붙어
+    (dTop 0) 같은 간격이 건드리지 않는다. 세로 — 위로 끈 상자가 이웃 둘 사이 1.7 에 붙는 dTop(데이터
+    Y 는 위로 · dTop 은 화면 아래로)의 부호, 크기 바꾸기는 그대로."""
+    decls = "\n".join(_js_decl(head) for head in _GUIDE_DECLS)
+    glue = _js_decl("function evenGapDrag(")
+    source = _DRAG_RUNNER % (_block(_TOOLS) + "\n" + _block(_REFORM), decls, glue)
+    payload = {
+        "canvas": {"w": 200, "h": 100},
+        "view": {"x": -5, "top": -5, "z": 1},
+        "viewSize": {"w": 160, "h": 110},
+        "upp": 0.2,
+        "items": [
+            {"id": "E07", "x": 10, "y": 40, "w": 5, "h": 4},
+            {"id": "E08", "x": 16.7, "y": 40, "w": 5, "h": 4},
+            {"id": "M", "x": 50, "y": 40, "w": 5.3, "h": 4},
+            {"id": "F1", "x": 100, "y": 10, "w": 6, "h": 3},
+            {"id": "F2", "x": 100, "y": 14.7, "w": 6, "h": 3},
+            {"id": "M2", "x": 100, "y": 60, "w": 6, "h": 2.6},
+        ],
+        "across": {"dx": 23.6 - 50},
+        "down": {"dTop": 60 - 19.6},
+    }
+    out = _node(source, payload)
+    across, down, resize = out["across"], out["down"], out["resize"]
+    assert across["guide"]["dx"] is None and abs(across["guide"]["dTop"]) < 1e-9
+    assert abs(across["aligned"]["dx"] - (23.6 - 50 - 0.2)) < 1e-9
+    assert abs(across["aligned"]["dTop"]) < 1e-9
+    # 세로: 손 그대로 아래 변 19.6 → 이웃 F1 · F2 사이 1.7 을 이어 19.4(dTop 은 0.2 더 큼).
+    assert down["guide"]["dTop"] is None and abs(down["guide"]["dx"]) < 1e-9
+    assert abs(down["aligned"]["dTop"] - (60 - 19.6 + 0.2)) < 1e-9
+    assert abs(60 - down["aligned"]["dTop"] - 19.4) < 1e-9
+    assert resize["aligned"] == resize["guide"]
 
 
 _SHORTCUT_RUNNER = """
