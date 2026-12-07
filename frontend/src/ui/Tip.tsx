@@ -5,7 +5,9 @@
 // 마우스를 떼면 0.3초 뒤 닫히고(Streamlit closeDelay), 초점을 잃거나 Esc 면 곧바로 닫힌다. 한 번에 하나만 뜬다 — 다른 표지에 마우스가
 // 들어오면 닫힘을 기다리던 앞 풍선은 곧바로 걷힌다. 이어 가기(개편 shell-14 — 레퍼런스 값 0.3초 · 검수 전): 공용 풍선이 떠 있거나
 // 닫힌 지(떼면 0.3초 뒤 닫힘 · Esc · 초점 잃음 · 다른 풍선) 0.3초 안에 다른 표지에 마우스를 올리면 기다리지 않고 곧바로 뜬다 — 처음
-// 지나가는 마우스는 그대로 1초다. 기다리는 동안 풍선은
+// 지나가는 마우스는 그대로 1초다. 줄 끝 ⓘ(Help · 필요 단축 ⓘ — press)는 누르거나 Enter · Space 면 곧바로 열려 고정된다(개편 shell-09):
+// 마우스가 떠나도 남고 Esc · 바깥 누름 · 다시 누름 · 초점을 잃음(Tab 으로 떠남)에 닫힌다. 꺼진 단추 까닭 · 칩은 고정하지 않는다
+// (누른 초점 0.8초 그대로). 기다리는 동안 풍선은
 // hidden 이다(보이지 않고 화면 확인의 「풍선 0」 셈에도 들지 않는다). 풍선 글은 마우스를 받지 않는다(지금 앱 app_header — 곁 칸을 막지 않게).
 // 자리는 창에 고정 — 표지 위 10px(ⓘ 는 오른쪽 끝을 ⓘ 오른쪽 끝에 맞춤 — 지금 위젯 · 캡션 help 풍선 잰 값, 왼쪽으로 넘치면 왼쪽 끝 맞춤,
 // 단추 · 칩은 가운데), 위에 자리가 없으면 아래, 창 가장자리 안으로 당긴다.
@@ -99,12 +101,14 @@ class TipClock {
   // 모은 갈래('grid' · 'tile') 몫 — 마우스가 표지 위에 있는가 · 키보드 초점으로 연 채인가(지금 :hover · :focus-visible 이 따로 연다).
   private hovering = false
   private held = false
-  private readonly setOpen: (open: boolean) => void
+  // 누름으로 고정한 채인가(줄 끝 ⓘ).
+  private pinned = false
+  private readonly report: (open: boolean, pinned: boolean) => void
   /** 공용 갈래('help')만 한 번에 하나 · 이어 가기 · Esc 에 든다. */
   readonly shared: boolean
 
-  constructor(setOpen: (open: boolean) => void, kind: TipKind) {
-    this.setOpen = setOpen
+  constructor(report: (open: boolean, pinned: boolean) => void, kind: TipKind) {
+    this.report = report
     this.shared = kind === 'help'
   }
 
@@ -129,7 +133,8 @@ class TipClock {
     if (closeShown === this.hide) closeShown = null
     this.shown = false
     this.held = false
-    this.setOpen(false)
+    this.pinned = false
+    this.report(false, false)
   }
 
   private readonly show = () => {
@@ -140,7 +145,7 @@ class TipClock {
       closeShown = this.hide
     }
     this.shown = true
-    this.setOpen(true)
+    this.report(true, this.pinned)
   }
 
   /** `ms` 뒤에 띄운다(0 이면 곧바로) — 늦게 뜨는 쪽이 이미 걸린 이른 쪽을 밀어내지 않는다(마우스 1초를 건 뒤 누른 초점은 0.8초로 당긴다). */
@@ -158,6 +163,20 @@ class TipClock {
     this.clearOpen()
     this.openDue = due
     this.openTimer = window.setTimeout(this.show, ms)
+  }
+
+  /** 누름(줄 끝 ⓘ) — 고정한 채면 닫고, 아니면 곧바로 열어 고정한다(떠 있던 것도 고정). */
+  press(target: HTMLElement) {
+    if (this.pinned) {
+      this.close()
+      return
+    }
+    this.pinned = true
+    this.anchor = target
+    this.clearClose()
+    this.clearOpen()
+    if (this.shown) this.report(true, true)
+    else this.show()
   }
 
   /** 모은 갈래 — 마우스가 들어옴(앱 전체 지연 뒤). */
@@ -184,7 +203,7 @@ class TipClock {
   leave() {
     this.hovering = false
     this.clearOpen()
-    if (!this.shown || this.held) return
+    if (!this.shown || this.held || this.pinned) return
     if (!this.shared) {
       this.close()
       return
@@ -197,6 +216,8 @@ class TipClock {
 export type Tip = {
   id: string
   open: boolean
+  /** 누름으로 고정한 채(줄 끝 ⓘ). */
+  pinned: boolean
   align: Align
   clock: TipClock
   /** 표지(또는 표지를 감싼 칸)에 펼쳐 단다 — 마우스 · 초점 · Esc. */
@@ -208,6 +229,8 @@ export type Tip = {
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
   }
   hide: () => void
+  /** 누름 — 줄 끝 ⓘ 만 단다(표지의 누름 · Enter · Space). 공용 `handlers` 에는 넣지 않는다(부르는 쪽 누름 처리를 덮지 않게). */
+  press: (target: HTMLElement) => void
 }
 
 /** 풍선 상태 — 표지에 `handlers` 를 달고 `TipBubble` 을 표지 곁(형제)에 둔다. `align` 은 ⓘ 표지가 'end', 단추 · 칩이 'center'.
@@ -215,8 +238,11 @@ export type Tip = {
 export function useTip(align: Align = 'center', options: { kind?: TipKind } = {}): Tip {
   const kind = options.kind ?? 'help'
   const id = useId()
-  const [open, setOpen] = useState(false)
-  const [clock] = useState(() => new TipClock(setOpen, kind))
+  const [state, setState] = useState({ open: false, pinned: false })
+  const [clock] = useState(
+    () => new TipClock((open, pinned) => setState((prev) => (prev.open === open && prev.pinned === pinned ? prev : { open, pinned })), kind),
+  )
+  const { open, pinned } = state
 
   useEffect(() => clock.hide, [clock])
   // 뜬 동안 Esc 는 어디서 눌러도 닫는다(Streamlit 풍선 — 문서 keydown). 모은 갈래는 지금 :hover 꼴이라 Esc 와 무관하다.
@@ -228,13 +254,26 @@ export function useTip(align: Align = 'center', options: { kind?: TipKind } = {}
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
   }, [open, clock])
+  // 고정한 동안 표지 밖을 누르면 닫는다(표지를 다시 누르는 것은 press 가 받는다).
+  useEffect(() => {
+    if (!pinned) return
+    const onDown = (event: globalThis.PointerEvent) => {
+      const anchor = clock.anchor
+      if (anchor && event.target instanceof Node && anchor.contains(event.target)) return
+      clock.hide()
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  }, [pinned, clock])
 
   return {
     id,
     open,
+    pinned,
     align,
     clock,
     hide: clock.hide,
+    press: (target) => clock.press(target),
     handlers: {
       onPointerEnter: (event) => {
         if (event.pointerType === 'touch') return
@@ -298,7 +337,8 @@ export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | 
   )
 }
 
-/** 풍선(help=) — 물음표 표지. 마우스를 1초 올리거나 키보드 초점(곧바로) · 누른 초점(0.8초)을 두면 글이 선다. 표지는 초점을 받는 단추다.
+/** 풍선(help=) — 물음표 표지. 마우스를 1초 올리거나 키보드 초점(곧바로) · 누른 초점(0.8초)을 두면 글이 서고, 누르거나 Enter · Space 면
+ *  곧바로 열려 고정된다(Esc · 바깥 누름 · 다시 누름 · Tab 으로 떠남에 닫힘). 표지는 초점을 받는 단추다.
  *  `markdown` 이 거짓이면 글을 맨 글로 싣는다(부르는 쪽이 서버 글을 그대로 넘기는 자리). `buttonClassName` 은 표지 단추 꼴
  *  (기본 st-help — 화면이 제 ⓘ 자리 · 크기를 지키며 풍선만 이 부품으로 쓸 때). */
 export function Help(props: {
@@ -321,6 +361,7 @@ export function Help(props: {
       aria-describedby={markdown && !tip.open ? undefined : tip.id}
       data-help=""
       {...tip.handlers}
+      onClick={(event) => tip.press(event.currentTarget)}
     >
       <Icon name="help" />
     </button>

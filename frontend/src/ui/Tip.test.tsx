@@ -1,4 +1,4 @@
-// Purpose: 시험 — 풍선 한 부품(마우스 1초 · 키보드 초점 곧바로 · 누른 초점 0.8초 · 뗀 뒤 0.3초 닫힘 · 이어 가기 0.3초 · Esc · 한 번에 하나 · 잠긴 단추 까닭 · 앱 전체 값 하나).
+// Purpose: 시험 — 풍선 한 부품(마우스 1초 · 키보드 초점 곧바로 · 누른 초점 0.8초 · 뗀 뒤 0.3초 닫힘 · 이어 가기 0.3초 · 줄 끝 ⓘ 누름 고정 · Esc · 한 번에 하나 · 잠긴 단추 까닭 · 앱 전체 값 하나).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { vi } from 'vitest'
@@ -318,5 +318,99 @@ describe('풍선 한 부품', () => {
     fireEvent.focus(button)
     advance(TIP_DELAY_FALLBACK_MS)
     expect(bubble.style.left).toBe('8px')
+  })
+})
+
+describe('줄 끝 ⓘ 누름 고정', () => {
+  it('누르면 곧바로 열려 마우스가 떠나도 남고, 다시 누르면 닫힌다', () => {
+    const view = render(<ControlsHelp text="설명" />)
+    const mark = view.getByRole('button', { name: '도움말' })
+    fireEvent.pointerEnter(mark, { pointerType: 'mouse' })
+    fireEvent.pointerDown(mark, { pointerType: 'mouse' })
+    fireEvent.click(mark)
+    expect(visibleTip()).toHaveLength(1)
+    fireEvent.pointerLeave(mark, { pointerType: 'mouse' })
+    advance(5000)
+    expect(visibleTip()).toHaveLength(1)
+    fireEvent.pointerDown(mark, { pointerType: 'mouse' })
+    expect(visibleTip()).toHaveLength(1)
+    fireEvent.click(mark)
+    expect(visibleTip()).toHaveLength(0)
+    // 1초를 기다려 뜬 풍선을 누르면 닫지 않고 고정한다.
+    fireEvent.pointerEnter(mark, { pointerType: 'mouse' })
+    advance(TIP_DELAY_FALLBACK_MS)
+    fireEvent.click(mark)
+    fireEvent.pointerLeave(mark, { pointerType: 'mouse' })
+    advance(TIP_CLOSE_MS * 2)
+    expect(visibleTip()).toHaveLength(1)
+  })
+
+  it('고정한 풍선은 Esc(초점은 ⓘ 에 남음) · 바깥 누름에 닫힌다', () => {
+    const view = render(
+      <div>
+        <ControlsHelp text="설명" />
+        <button type="button">바깥</button>
+      </div>,
+    )
+    const mark = view.getByRole('button', { name: '도움말' })
+    pressFocus(mark)
+    fireEvent.click(mark)
+    expect(visibleTip()).toHaveLength(1)
+    fireEvent.keyDown(mark, { key: 'Escape' })
+    expect(visibleTip()).toHaveLength(0)
+    expect(document.activeElement).toBe(mark)
+    fireEvent.click(mark)
+    expect(visibleTip()).toHaveLength(1)
+    fireEvent.pointerDown(view.getByRole('button', { name: '바깥' }), { pointerType: 'mouse' })
+    expect(visibleTip()).toHaveLength(0)
+  })
+
+  it('Tab 으로 닿아 떠 있는 ⓘ 에서 Enter 면 고정 · 다시 Enter 면 닫힘, Tab 으로 떠나면 닫힌다', () => {
+    const view = render(<TipHelp text="DEMO 도움말" markdown={false} />)
+    const mark = view.getByRole('button', { name: '도움말' })
+    keyboardFocus(mark)
+    expect(visibleTip()).toHaveLength(1)
+    // 단추의 Enter 는 브라우저가 누름(click)으로 잇는다.
+    fireEvent.keyDown(mark, { key: 'Enter' })
+    fireEvent.click(mark)
+    fireEvent.pointerEnter(mark, { pointerType: 'mouse' })
+    fireEvent.pointerLeave(mark, { pointerType: 'mouse' })
+    advance(TIP_CLOSE_MS * 2)
+    expect(visibleTip()).toHaveLength(1)
+    fireEvent.keyDown(mark, { key: 'Enter' })
+    fireEvent.click(mark)
+    expect(visibleTip()).toHaveLength(0)
+    fireEvent.keyDown(mark, { key: 'Enter' })
+    fireEvent.click(mark)
+    expect(visibleTip()).toHaveLength(1)
+    fireEvent.keyDown(mark, { key: 'Tab' })
+    act(() => mark.blur())
+    expect(visibleTip()).toHaveLength(0)
+  })
+
+  it('고정은 ⓘ 에만 — 잠긴 단추 까닭은 눌러도 누른 초점 0.8초 그대로 · 마우스만 올리면 ⓘ 도 1초', () => {
+    const view = render(
+      <div>
+        <StButton disabled help="아직 저장할 수 없습니다">
+          저장
+        </StButton>
+        <ControlsHelp text="설명" />
+      </div>,
+    )
+    const button = view.getByRole('button', { name: '저장' })
+    pressFocus(button)
+    fireEvent.click(button)
+    advance(799)
+    expect(visibleTip()).toHaveLength(0)
+    advance(1)
+    expect(visibleTip()[0]?.textContent).toBe('아직 저장할 수 없습니다')
+    act(() => button.blur())
+    advance(1000)
+    const mark = view.getByRole('button', { name: '도움말' })
+    fireEvent.pointerEnter(mark, { pointerType: 'mouse' })
+    advance(TIP_DELAY_FALLBACK_MS - 1)
+    expect(visibleTip()).toHaveLength(0)
+    advance(1)
+    expect(visibleTip()).toHaveLength(1)
   })
 })

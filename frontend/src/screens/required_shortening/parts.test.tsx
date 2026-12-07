@@ -134,6 +134,54 @@ describe('필요 단축 일정 부품', () => {
     }
   })
 
+  it('라벨 안 ⓘ 를 누르면 곧바로 열려 고정되고(라벨이 칸으로 초점을 옮기지 않음) 마우스가 떠나도 남으며, Enter · Space · Esc · 다시 누름에 닫힌다', () => {
+    vi.useFakeTimers()
+    try {
+      render(
+        <div>
+          <label>
+            <span>
+              진척 비교 <Help text="**기준선** 을 고르면 비교합니다" />
+            </span>
+            <select>
+              <option>비교 안 함</option>
+            </select>
+          </label>
+          <button type="button">바깥</button>
+        </div>,
+      )
+      const mark = document.querySelector('.shk-help') as HTMLElement
+      const shown = () => [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((node) => !node.hidden)
+      fireEvent.pointerEnter(mark, { pointerType: 'mouse' })
+      fireEvent.pointerDown(mark, { pointerType: 'mouse' })
+      act(() => mark.focus())
+      // 누름은 라벨에 넘기지 않는다(넘기면 고르기 칸으로 초점이 가 풍선이 닫힌다).
+      expect(fireEvent.click(mark)).toBe(false)
+      expect(shown().map((node) => node.textContent)).toEqual(['기준선 을 고르면 비교합니다'])
+      fireEvent.pointerLeave(mark, { pointerType: 'mouse' })
+      act(() => vi.advanceTimersByTime(3000))
+      expect(shown()).toHaveLength(1)
+      fireEvent.click(mark)
+      expect(shown()).toHaveLength(0)
+      // 키보드 — Enter · Space 로 고정 · 닫음, Esc 로 닫음(초점은 ⓘ 에).
+      fireEvent.keyDown(mark, { key: 'Enter' })
+      expect(shown()).toHaveLength(1)
+      fireEvent.keyDown(mark, { key: ' ' })
+      expect(shown()).toHaveLength(0)
+      fireEvent.keyDown(mark, { key: ' ' })
+      expect(shown()).toHaveLength(1)
+      fireEvent.keyDown(mark, { key: 'Escape' })
+      expect(shown()).toHaveLength(0)
+      expect(document.activeElement).toBe(mark)
+      // 바깥 누름에 닫힘.
+      fireEvent.click(mark)
+      fireEvent.pointerDown(screen.getByRole('button', { name: '바깥' }), { pointerType: 'mouse' })
+      expect(shown()).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('팝오버는 누르면 펴지고 Esc 로 닫힌다', () => {
     render(
       <Popover label="내려받기" name="dl">

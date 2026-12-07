@@ -1,7 +1,7 @@
 // Purpose: 필요 단축 일정 그리는 부품 — 지금 화면이 파이썬으로 짓던 HTML 조각(KPI · LOB 요약 · 공정 카드 · 호기 줄 · 누적 진척 띠)을 같은 모습의 부품으로 다시 지은 판(나중 물음 L29 권장 「첫 판부터 부품」).
 // 수 · 글 · 자리 백분율은 모두 서버 값이고(결정 4)
 // 부품은 그리기만 한다. 색은 상태 이름 → 토큰 변수(shortening.css)라 테마를 바꿔도 다시 묻지 않는다.
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
@@ -21,17 +21,31 @@ export function gridStyle(count: number) {
   }
 }
 
-/** 풍선 ⓘ — 지금 Streamlit help(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). 글은 지금 help= 처럼
- *  마크다운이다 — 앱 글의 **굵게**(「현재 일정」 풍선의 **Static** · **설비 마스터**)는 굵게 서고, 서버가 이름을 막아 보낸 역빗금
- *  (literal_names — 「Die\-Attach」)은 걷힌다(ui/markdown). 이 화면은 ⓘ 를 고르기 · 칸을 감싼 <label> 안 칸 앞에 두므로 표지는 단추가
- *  아닌 칸이다 — 단추면 라벨이 칸 대신 그 단추를 가리킨다. 초점은 받는다(Tab — 키보드로 풍선). 표지 꼴은 이 화면 것. */
+/** 풍선 ⓘ — 지금 Streamlit help(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 키보드 초점 곧바로 · 누른 초점 0.8초 · Esc 닫힘).
+ *  글은 지금 help= 처럼 마크다운이다 — 앱 글의 **굵게**(「현재 일정」 풍선의 **Static** · **설비 마스터**)는 굵게 서고, 서버가 이름을
+ *  막아 보낸 역빗금(literal_names — 「Die\-Attach」)은 걷힌다(ui/markdown). 이 화면은 ⓘ 를 고르기 · 칸을 감싼 <label> 안 칸 앞에 두므로
+ *  표지는 단추가 아닌 칸이다 — 단추면 라벨이 칸 대신 그 단추를 가리킨다. 초점은 받는다(Tab — 키보드로 풍선). 표지 꼴은 이 화면 것.
+ *  누르거나 Enter · Space 면 곧바로 열려 고정된다(공용 Help 와 같은 줄 끝 ⓘ — 개편 shell-09) — 누름이 라벨을 거쳐 칸으로 초점을
+ *  옮기면 고정이 곧바로 풀리므로 ⓘ 누름은 라벨에 넘기지 않는다. */
 export function Help(props: { text: string | null | undefined }) {
   const tip = useTip('start')
   if (!props.text) return null
+  const press = {
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      event.preventDefault()
+      tip.press(event.currentTarget)
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      tip.handlers.onKeyDown(event)
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      tip.press(event.currentTarget)
+    },
+  }
   return (
     <>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 라벨 안 ⓘ 는 단추가 될 수 없어(라벨이 가리킬 칸을 빼앗음) 칸이 초점을 받는다 */}
-      <span className="shk-help" tabIndex={0} aria-label="도움말" aria-describedby={tip.open ? tip.id : undefined} data-help="" {...tip.handlers}>
+      <span className="shk-help" tabIndex={0} aria-label="도움말" aria-describedby={tip.open ? tip.id : undefined} data-help="" {...tip.handlers} {...press}>
         <Icon name="help" />
       </span>
       <TipBubble tip={tip} text={props.text} markdown />
