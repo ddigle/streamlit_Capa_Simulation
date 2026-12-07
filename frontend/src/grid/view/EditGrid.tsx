@@ -2001,6 +2001,7 @@ export function EditGrid(props: EditGridProps) {
         focusInput()
       }}
       columns={localColumns}
+      lockedCol={pinnedTo > 0 && localColumns[0] && localColumns[0].c < pinnedTo ? localColumns[0].c : null}
       onColumns={(next) => setOwnHidden(next.filter((c) => !(props.hiddenCols ?? []).includes(c)))}
       index={indexOn}
       onIndex={setIndexOn}

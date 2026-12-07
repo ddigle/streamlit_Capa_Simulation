@@ -123,6 +123,7 @@ HIDE_TEXTS: Final[Mapping[str, str]] = {
     "hideCols": "열 {n}개 숨김",
     "hideColsTitle": "열 보이기 · 숨기기",
     "hideColsAll": "모두 고르기",
+    "hideColsLocked": "첫 고정 칸은 줄을 읽는 기준이라 숨기지 않습니다",
 }
 SEND_TEXTS: Final[Mapping[str, str]] = {
     "sending": "보내는 중",

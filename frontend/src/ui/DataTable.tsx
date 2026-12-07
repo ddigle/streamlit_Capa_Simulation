@@ -15,7 +15,7 @@ import { FindBox } from './FindBox.tsx'
 import { Icon } from './Icon.tsx'
 import { Markdown } from './Markdown.tsx'
 import { usePopoverDismiss } from './modal.ts'
-import { TipBubble, useTip } from './Tip.tsx'
+import { TipBubble, Tipped, useTip } from './Tip.tsx'
 import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, indexCells, nextSort, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
@@ -71,6 +71,8 @@ const FULL_LABEL = '전체 화면'
 const FULL_EXIT_LABEL = '전체 화면 닫기'
 /** 지금 st.dataframe 막대 맨 앞 「Show/hide columns」 · 그 판 맨 위 「Select all」. */
 const COLUMNS_LABEL = '칸 보이기 · 숨기기'
+/** 칸 판에서 첫 고정 칸 줄을 잠근 까닭(grid-23 — 제안 · 검수 전). 편집 그리드 판은 서버 글 표 hideColsLocked 로 같은 글. */
+export const FIRST_PINNED_LOCKED = '첫 고정 칸은 줄을 읽는 기준이라 숨기지 않습니다'
 const ALL_COLUMNS_LABEL = '모두 고르기'
 /** 지금 칸 판의 색인 줄 글(Streamlit 「(index)」 — 그대로 둔다). 지금 앱 표는 모두 색인을 감춘 채(hide_index) 서서 처음은 꺼져 있다. */
 const INDEX_LABEL = '(index)'
@@ -182,13 +184,36 @@ export function PickRow(props: {
   mixed?: boolean
   onChange: (checked: boolean) => void
   onKeyDown: (event: ReactKeyboardEvent) => void
+  /** 켜진 채 잠근 줄(첫 고정 칸 — grid-23)의 까닭 글. 주면 체크가 꺼지지 않고 까닭 풍선이 선다(title 없이 공용 풍선). */
+  locked?: string | undefined
+}) {
+  const mixed = Boolean(props.mixed)
+  if (props.locked) {
+    return (
+      <Tipped text={props.locked} className="capa-table-pick-lock" focusable dataKey="capa-table-pick-lock">
+        <PickRowBody {...props} checked locked={undefined} disabled />
+      </Tipped>
+    )
+  }
+  return <PickRowBody {...props} mixed={mixed} />
+}
+
+function PickRowBody(props: {
+  label: string
+  checked: boolean
+  mixed?: boolean | undefined
+  onChange: (checked: boolean) => void
+  onKeyDown: (event: ReactKeyboardEvent) => void
+  locked?: string | undefined
+  disabled?: boolean
 }) {
   const mixed = Boolean(props.mixed)
   return (
-    <label className="capa-table-pick-row">
+    <label className="capa-table-pick-row" data-locked={props.disabled || undefined}>
       <input
         type="checkbox"
         className="capa-table-pick-input"
+        disabled={props.disabled}
         checked={props.checked}
         ref={(box) => {
           if (box) box.indeterminate = mixed
@@ -333,8 +358,10 @@ export function DataTable(props: {
   // 막대 「(index)」 — 켜면 표 앞에 색인 칸(머리 빈칸 · 오른쪽 맞춤 · 반 흐린 글)이 서고 내려받기에도 앞 칸으로 실린다.
   const [indexShown, setIndexShown] = useScreenValue<boolean>(screen, `${name}.index`, false)
   const indexValues = useMemo(() => indexCells(table.rows.length, table.frame_index), [table.rows.length, table.frame_index])
+  // 첫 고정 칸(덩이가 pinned 를 단 칸 가운데 첫 칸) — 판에서 켜진 채 잠긴다(grid-23). 없으면 -1(판 그대로).
+  const firstPinned = table.columns.findIndex((column) => column.pinned)
   const allShown = off.size === 0 && indexShown
-  const noneShown = off.size === table.columns.length && !indexShown
+  const noneShown = off.size === table.columns.length - (firstPinned >= 0 ? 1 : 0) && !indexShown
   const [picking, setPicking] = useState(false)
   const pickBox = useRef<HTMLSpanElement>(null)
   const { pickToggle, pickMenu } = usePickMenu(picking)
@@ -550,7 +577,8 @@ export function DataTable(props: {
                     checked={allShown}
                     mixed={!allShown && !noneShown}
                     onChange={(checked) => {
-                      setHiddenNames(checked ? [] : table.columns.map((column) => column.name))
+                      // 첫 고정 칸은 「모두 고르기」 를 꺼도 남는다(grid-23).
+                      setHiddenNames(checked ? [] : table.columns.filter((_column, index) => index !== firstPinned).map((column) => column.name))
                       setIndexShown(checked)
                     }}
                     onKeyDown={pickEscape}
@@ -562,6 +590,7 @@ export function DataTable(props: {
                       key={column.name}
                       label={column.label}
                       checked={!off.has(index)}
+                      locked={index === firstPinned ? FIRST_PINNED_LOCKED : undefined}
                       onChange={(checked) => setHiddenNames(checked ? hiddenNames.filter((item) => item !== column.name) : [...hiddenNames, column.name])}
                       onKeyDown={pickEscape}
                     />

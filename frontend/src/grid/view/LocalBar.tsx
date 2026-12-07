@@ -3,7 +3,7 @@
 // 찾기 · 전체 화면(팝업 밖 표만 — 팝업 안 표는 지금 Streamlit 처럼 없다). 막대는 표에 올리거나 표 안에 초점이 있을 때 표 오른쪽 위에 선다(읽기 표
 // DataTable 과 같은 막대 꼴 `.capa-table-tools`). 단추 이름은 지금 Streamlit 풍선(공용 풍선 — title 아님)으로 보인다.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
-import { PickRow, usePickMenu } from '../../ui/DataTable.tsx'
+import { FIRST_PINNED_LOCKED, PickRow, usePickMenu } from '../../ui/DataTable.tsx'
 import { FindBox } from '../../ui/FindBox.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
@@ -84,6 +84,8 @@ export interface LocalBarProps {
   onAdd: () => void
   onRemove: () => void
   columns: readonly { c: number; label: string; hidden: boolean }[]
+  /** 판에서 켜진 채 잠글 첫 고정 칸(전체 칸 번호 — spec.pinned · 분류 칸이 있는 표, grid-23). 없으면 판 그대로. */
+  lockedCol?: number | null | undefined
   onColumns: (hidden: readonly number[]) => void
   /** 색인 칸을 보이나(칸 판 「(index)」 — 지금 st.data_editor hide_index=True 도 판에 있음). 없으면 판에 줄이 없다. */
   index?: boolean
@@ -134,8 +136,10 @@ export function LocalBar(props: LocalBarProps) {
   const hiddenNow = props.columns.filter((column) => column.hidden).map((column) => column.c)
   const indexRow = props.onIndex !== undefined
   // 「모두 고르기」 — 색인 칸까지 모두 보이면 고름, 모두 숨으면 비움, 그 밖은 가로줄(지금 판 — 읽기 표 칸 판과 같은 셈).
+  const locked = props.lockedCol ?? null
+  const lockable = props.columns.filter((column) => column.c !== locked)
   const allOn = hiddenNow.length === 0 && (!indexRow || Boolean(props.index))
-  const noneOn = hiddenNow.length === props.columns.length && (!indexRow || !props.index)
+  const noneOn = hiddenNow.length === lockable.length && (!indexRow || !props.index)
   const open = searching || picking
   let first: ReactNode = null
   if (props.dynamic) {
@@ -171,7 +175,8 @@ export function LocalBar(props: LocalBarProps) {
                   checked={allOn}
                   mixed={!allOn && !noneOn}
                   onChange={(checked) => {
-                    props.onColumns(checked ? [] : props.columns.map((column) => column.c))
+                    // 첫 고정 칸은 「모두 고르기」 를 꺼도 남는다(grid-23).
+                    props.onColumns(checked ? [] : lockable.map((column) => column.c))
                     props.onIndex?.(checked)
                   }}
                   onKeyDown={pickEscape}
@@ -183,6 +188,7 @@ export function LocalBar(props: LocalBarProps) {
                     key={column.c}
                     label={column.label}
                     checked={!column.hidden}
+                    locked={column.c === locked ? FIRST_PINNED_LOCKED : undefined}
                     onChange={(checked) => props.onColumns(checked ? hiddenNow.filter((c) => c !== column.c) : [...hiddenNow, column.c])}
                     onKeyDown={pickEscape}
                   />

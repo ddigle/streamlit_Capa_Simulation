@@ -1,9 +1,9 @@
 // Purpose: 범용 편집 그리드 열 숨김 — 작업 줄 글 단추 「열 n개 숨김」 과 그 판(분류 칸 · 달 칸 체크 목록), 숨긴 칸 이름을 이 브라우저에 표마다 기억하는 훅(grid-21 toolbar-lang (가)).
 // 단추 · 판은 화면의 작업 줄(생산 계획 GridTab · 기준 정보 작업 줄)에 서고, 편집 표(EditGrid hiddenCols)와 같은 기억을 함께 읽는다(같은 열쇠면 한
 // 저장소 — 한쪽을 바꾸면 다른 쪽이 따라 그린다). 기억 열쇠는 칸 폭 장부와 같은 꼴(core/width hiddenStoreKey — 다른 브라우저는 모두 보임). 판 줄 ·
-// 「모두 고르기」 는 읽기 표 칸 판과 같은 줄(ui/DataTable PickRow). 글은 서버 껍데기 글 표(grid_drafts HIDE_TEXTS — 결정 4).
+// 「모두 고르기」 는 읽기 표 칸 판과 같은 줄(ui/DataTable PickRow). 첫 칸(늘 고정인 첫 열쇠 칸)은 켜진 채 잠기고 까닭 풍선(grid-23). 글은 서버 껍데기 글 표(grid_drafts HIDE_TEXTS — 결정 4).
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { PickRow, usePickMenu } from '../../ui/DataTable.tsx'
+import { FIRST_PINNED_LOCKED, PickRow, usePickMenu } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { hiddenStoreKey, readHidden, writeHidden } from '../core/width.ts'
@@ -75,14 +75,15 @@ export function useHiddenColumns(host: string, store: GridStore | null): HiddenC
   )
   const names = useSyncExternalStore(subscribe, () => (key ? snapshot(key) : NONE))
   const all = useMemo(() => (store ? columnNames(store) : []), [store])
+  // 첫 칸(늘 고정인 첫 열쇠 칸 — core/layout frozen-first-always)은 숨기지 않는다(grid-23) — 기억에 있어도 보인다.
   const hidden = useMemo(() => {
     const picked = new Set(names)
-    return all.flatMap((name, c) => (picked.has(name) ? [c] : []))
+    return all.flatMap((name, c) => (c > 0 && picked.has(name) ? [c] : []))
   }, [all, names])
   const setHidden = useCallback(
     (cols: readonly number[]) => {
       if (!key) return
-      const mine = new Set(cols.map((c) => all[c]).filter((name): name is string => name !== undefined))
+      const mine = new Set(cols.filter((c) => c > 0).map((c) => all[c]).filter((name): name is string => name !== undefined))
       // 이 표에 지금 없는 이름(다른 조회기간 달)은 남긴다.
       const kept = names.filter((name) => !all.includes(name))
       save(key, [...kept, ...all.filter((name) => mine.has(name))])
@@ -106,7 +107,8 @@ export function HideColumnsButton(props: { store: GridStore; texts: GridTexts | 
   const title = t('hideColsTitle', '열 보이기 · 숨기기')
   const hiddenSet = new Set(columns.hidden)
   const allOn = count === 0
-  const noneOn = count === store.colCount
+  // 첫 칸은 잠김 — 「모두 고르기」 를 꺼도 남는다.
+  const noneOn = count === store.colCount - 1
   return (
     <span className="capa-table-pick cg-hide-cols" ref={box}>
       <button
@@ -138,6 +140,7 @@ export function HideColumnsButton(props: { store: GridStore; texts: GridTexts | 
                 key={c}
                 label={columnLabel(store, c)}
                 checked={!hiddenSet.has(c)}
+                locked={c === 0 ? t('hideColsLocked', FIRST_PINNED_LOCKED) : undefined}
                 onChange={(checked) => columns.setHidden(checked ? columns.hidden.filter((item) => item !== c) : [...columns.hidden, c])}
                 onKeyDown={() => undefined}
               />
