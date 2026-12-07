@@ -8,6 +8,7 @@ import { Activity, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
 import { EditGrid } from '../../grid/view/EditGrid.tsx'
+import { HideColumnsButton, useHiddenColumns } from '../../grid/view/HideColumns.tsx'
 import { discardDraft } from '../../grid/model/server.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
@@ -457,6 +458,8 @@ function TableArea(props: {
   const { table, grid, counts, notice, actionRow } = props
   const texts = table.texts
   const pendingCells = counts?.cells ?? 0
+  // 열 숨김 — 작업 줄 「열 n개 숨김」 과 편집 표(GridHost)가 같은 기억(이 브라우저 · 표마다 — grid-21).
+  const columns = useHiddenColumns(GRID_HOST, grid?.store ?? null)
   const outside = grid && pendingCells ? outsideCount(grid, props.process) : 0
   return (
     <div className="capa-reference-actions" data-key="reference_actions" data-stale={props.stale} aria-busy={props.stale ? true : undefined}>
@@ -480,6 +483,7 @@ function TableArea(props: {
           <Icon name="content_paste" />
           {texts.paste}
         </button>
+        {grid ? <HideColumnsButton store={grid.store} texts={grid.store.shell.texts ?? null} columns={columns} dataKey={`${table.editorKey}_hide_cols`} /> : null}
         {pendingCells ? (
           /* 편집 취소 아이콘은 지금 edit_grid.DISCARD_ICON(delete_sweep) — 생산 계획 편집 취소와 같은 표지. */
           <TipButton
@@ -552,6 +556,7 @@ function GridHost(props: {
     [item, table, process, card],
   )
   const filtered = visible !== null && visible.length !== item.store.rows
+  const columns = useHiddenColumns(GRID_HOST, item.store)
   const scope = table?.scope ? `${table.scope}${filtered && visible ? fill(table.texts.scopeFiltered, { n: visible.length }) : ''}` : null
   return (
     <div
@@ -573,6 +578,7 @@ function GridHost(props: {
         toolbar
         valueHelp={table?.valueHelp ?? null}
         widthHost={GRID_HOST}
+        hiddenCols={columns.hidden}
         pendingCols={props.held ? newMonthColumns(item.store.shell.valueCols, props.period, true) : undefined}
       />
     </div>

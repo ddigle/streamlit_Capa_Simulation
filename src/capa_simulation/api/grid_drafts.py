@@ -117,6 +117,13 @@ INVALID_TEXTS: Final[Mapping[str, str]] = {
     "showInvalid": "틀린 값 모두 표시",
     "outOfRangeCount": "범위 밖 {n}칸",
 }
+# 작업 줄 「열 n개 숨김」 단추 · 판(grid-21 toolbar-lang (가) — 숨긴 칸은 이 브라우저에
+# 표마다 기억).
+HIDE_TEXTS: Final[Mapping[str, str]] = {
+    "hideCols": "열 {n}개 숨김",
+    "hideColsTitle": "열 보이기 · 숨기기",
+    "hideColsAll": "모두 고르기",
+}
 SEND_TEXTS: Final[Mapping[str, str]] = {
     "sending": "보내는 중",
     "retrying": "서버에 닿지 않아 다시 보내는 중",
@@ -124,6 +131,7 @@ SEND_TEXTS: Final[Mapping[str, str]] = {
     "errorCount": "고칠 칸 {n}",
     **KEYS_TEXTS,
     **INVALID_TEXTS,
+    **HIDE_TEXTS,
 }
 TABLES: Final[Mapping[str, TableSource]] = {
     "RQ_UPEH": TableSource("RQ_UPEH", "UPEH", None, eg.ValueFormat("sig", 6), "UPEH"),

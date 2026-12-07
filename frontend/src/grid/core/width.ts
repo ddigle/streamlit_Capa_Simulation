@@ -36,6 +36,32 @@ export function dragWidth(startWidth: number, startX: number, x: number, low: nu
   return clampNum(Math.round(startWidth + x - startX), low, high)
 }
 
+/** 숨긴 칸 기억 열쇠 — 칸 폭 장부와 같은 꼴(표마다 · 이 브라우저만, grid-21). 값은 숨긴 칸 이름 목록. */
+export function hiddenStoreKey(host: string, table: string): string {
+  return 'capa-edit-grid-v1:' + host + ':' + table + ':hidden'
+}
+
+/** 숨긴 칸 이름 읽기 — 없거나 깨졌으면 빈 목록. */
+export function readHidden(store: WidthStorage | null, key: string): string[] {
+  try {
+    const raw = store?.getItem(key)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** 숨긴 칸 이름 쓰기 — 빈 목록이면 지운다. 저장소를 못 쓰면 조용히 넘긴다(그 회차 메모리만). */
+export function writeHidden(store: (WidthStorage & { removeItem?: (key: string) => void }) | null, key: string, names: readonly string[]): void {
+  try {
+    if (!names.length) store?.removeItem?.(key)
+    else store?.setItem(key, JSON.stringify(names))
+  } catch {
+    // 저장 막힘(사생활 창 등) — 그 회차만.
+  }
+}
+
 export function widthStoreKey(host: string, table: string): string {
   return 'capa-edit-grid-v1:' + host + ':' + table + ':widths'
 }

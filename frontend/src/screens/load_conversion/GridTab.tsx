@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { draftTransport, EditGrid, GridStore, OpSender, type DraftState } from '../../grid/index.ts'
+import { HideColumnsButton, useHiddenColumns } from '../../grid/view/HideColumns.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
@@ -241,6 +242,8 @@ export function GridTab(props: {
   // 다시 여는 동안(조회기간 · 편집본 판이 바뀜) 작업 줄 · 표를 0.3초 뒤 흐린다 — 지금 앱은 회차 동안 PKG PLAN · 수율 작업 줄 · 편집 표가
   // 낡음으로 흐린 채 같은 자리에 선다(ui/stale.ts). 처음 열기는 흐릴 앞 표가 없다.
   const reopening = loaded !== null && readStamp !== stamp
+  // 열 숨김 — 작업 줄 「열 n개 숨김」 과 편집 표가 같은 기억(이 브라우저 · 표마다 — grid-21).
+  const columns = useHiddenColumns(GRID_HOSTS[table], loaded?.store ?? null)
   return (
     <div
       className="capa-plan-grid"
@@ -319,6 +322,7 @@ export function GridTab(props: {
                 ) : null}
               </div>
             ) : null}
+            {loaded ? <HideColumnsButton store={loaded.store} texts={loaded.store.shell.texts ?? null} columns={columns} dataKey={`${prefix}_hide_cols`} /> : null}
             {pending ? (
               <Tipped text={texts.discardHelp[table] ?? ''}>
                 <button
@@ -354,6 +358,7 @@ export function GridTab(props: {
             fitHeight
             toolbar
             widthHost={GRID_HOSTS[table]}
+            hiddenCols={columns.hidden}
             pendingCols={reopening ? newMonthColumns(loaded.store.shell.valueCols, period, true) : undefined}
           />
         ) : null}

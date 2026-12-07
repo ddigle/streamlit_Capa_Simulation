@@ -43,6 +43,8 @@ function BarButton({
   dataKey?: string
   onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
   ref?: Ref<HTMLButtonElement>
+  /** 값 표지(눈 단추 — 숨긴 칸 수, grid-21). 0 · 없으면 없음. */
+  count?: number
 }) {
   const tip = useTip('center')
   return (
@@ -63,6 +65,11 @@ function BarButton({
         onKeyDown={props.onKeyDown}
       >
         <Icon name={props.icon} />
+        {props.count ? (
+          <span className="capa-tool-count" data-testid="capa-tool-count">
+            {props.count}
+          </span>
+        ) : null}
       </button>
       <TipBubble tip={tip} text={props.label} />
     </span>
@@ -148,6 +155,7 @@ export function LocalBar(props: LocalBarProps) {
           <BarButton
             label={LOCAL_TEXT.columns}
             icon="visibility"
+            count={hiddenNow.length}
             expanded={picking}
             dataKey={`${props.name}_columns`}
             onClick={() => setPicking((on) => !on)}

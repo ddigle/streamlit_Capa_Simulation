@@ -788,3 +788,23 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   background: var(--capa-border);
   animation: none;
 }
+
+/* 막대 눈 단추의 숨긴 칸 수(grid-21 toolbar-lang (가) — 읽기 표 · 로컬 편집 표 막대 단추 하나에 값 표지). 숨긴 칸이 없으면 서지 않는다.
+   단추 오른쪽 위 작은 수(단추 폭 · 막대 자리 그대로 — 수는 단추 상자 밖으로 겹쳐 선다). */
+.capa-tool:has(.capa-tool-count) {
+  position: relative;
+}
+.capa-tool-count {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.4rem;
+  min-width: 0.8rem;
+  padding: 0 0.15rem;
+  border-radius: 0.4rem;
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+  font-size: 0.6rem;
+  line-height: 0.8rem;
+  text-align: center;
+  pointer-events: none;
+}

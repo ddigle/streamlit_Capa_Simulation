@@ -93,6 +93,7 @@ export function ToolButton({
   expanded,
   onClick,
   onKeyDown,
+  count,
 }: {
   ref?: Ref<HTMLButtonElement>
   label: string
@@ -101,6 +102,8 @@ export function ToolButton({
   expanded?: boolean
   onClick: () => void
   onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
+  /** 단추에 붙이는 값 표지(눈 단추 — 숨긴 칸 수, grid-21). 0 · 없으면 표지 없음. */
+  count?: number
 }) {
   const tip = useTip('center')
   const { onPointerEnter, onPointerLeave, onFocus, onBlur, onKeyDown: tipKeyDown } = tip.handlers
@@ -127,6 +130,11 @@ export function ToolButton({
         }}
       >
         <Icon name={icon} />
+        {count ? (
+          <span className="capa-tool-count" data-testid="capa-tool-count">
+            {count}
+          </span>
+        ) : null}
       </button>
       <TipBubble tip={tip} text={label} />
     </>
@@ -528,6 +536,7 @@ export function DataTable(props: {
               ref={pickToggle}
               label={COLUMNS_LABEL}
               icon="visibility"
+              count={off.size}
               expanded={picking}
               dataKey={`${screen}_${name}_columns`}
               onClick={() => setPicking((on) => !on)}
