@@ -9,6 +9,9 @@ import { Icon } from '../../ui/Icon.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
 export const LOCAL_TEXT = {
+  /** 고른 줄 띠(views-04 — 띠를 켠 표): 고른 수 · 풀기. */
+  bandCount: '고른 {n}줄',
+  bandClear: '선택 풀기',
   add: '줄 더하기',
   remove: '고른 줄 지우기',
   columns: '칸 보이기 · 숨기기',
@@ -79,8 +82,10 @@ function BarButton({
 export interface LocalBarProps {
   /** 줄을 더하고 지울 수 있는 표(지금 num_rows="dynamic"). */
   dynamic: boolean
-  /** 고른 줄 수 — 있으면 「줄 더하기」 자리에 「고른 줄 지우기」. */
+  /** 고른 줄 수 — 있으면 「줄 더하기」 자리에 「고른 줄 지우기」(띠를 켠 표는 띠로 옮겨 막대는 「줄 더하기」 그대로 — views-04). */
   marked: number
+  /** 고른 줄 띠를 켠 표(LocalGridOptions band) — 「고른 줄 지우기」 는 띠 한 곳에. */
+  bandOn?: boolean
   onAdd: () => void
   onRemove: () => void
   columns: readonly { c: number; label: string; hidden: boolean }[]
@@ -143,7 +148,7 @@ export function LocalBar(props: LocalBarProps) {
   const open = searching || picking
   let first: ReactNode = null
   if (props.dynamic) {
-    first = props.marked ? (
+    first = props.marked && !props.bandOn ? (
       <BarButton label={LOCAL_TEXT.remove} icon="delete" onClick={props.onRemove} dataKey={`${props.name}_remove`} />
     ) : (
       <BarButton label={LOCAL_TEXT.add} icon="add" onClick={props.onAdd} dataKey={`${props.name}_add`} />

@@ -206,6 +206,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'shell/HeaderChips.tsx',
       'ui/DataTable.tsx',
       'ui/ContextMenu.tsx',
+      'ui/SelectionBand.tsx',
       'ui/Tip.tsx',
       'ui/controls.tsx',
       'ui/modal.ts',

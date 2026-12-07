@@ -2,7 +2,7 @@
 // 그리는 값 · 글은 서버 덩이 그대로다(결정 4). 쓰기는 창구로 보내고, 결과는 알림창(성공) · 저장 줄 아래 칸
 // (거부 · 바뀐 것 없음)에 낸다. 고친 값 · 고른 범위 · 쓰다 만 글은 화면 값 칸이라 탭을 다녀와도 남는다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { AlertNote, Blocks, Cell, TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
@@ -10,6 +10,9 @@ import { ADMIN_KEY, block, fileHref, invalidateAfterWrite, send, SCREEN, type Ra
 import { Button, Dialog, flash, flashNote, HeadingRow, Help, InlineMarkdown, LinkButton, Notice, Popover } from './parts.tsx'
 import { seedOf, staleSeed, type SeedValue } from './noticeSeed.ts'
 import { RowEditor, sendableRows, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
+import type { LocalBand } from '../../grid/view/EditGrid.tsx'
+import { LOCAL_TEXT } from '../../grid/view/LocalBar.tsx'
+import { SelectionBand } from '../../ui/SelectionBand.tsx'
 
 const B = (name: string) => `${SCREEN}/${name}`
 
@@ -159,6 +162,8 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
   const editor = useEditorRows(SCREEN, 'process_rename', heading?.version ?? 0, initial)
   const [note, setNote] = useScreenValue(SCREEN, 'process_rename.note', '')
   const [status, setStatus] = useState<SaveState>(null)
+  // 고른 줄 띠(views-04) — 표가 알린 고른 수 · 지우기 · 풀기.
+  const [band, setBand] = useState<LocalBand | null>(null)
   const [pasting, setPasting] = useScreenValue(SCREEN, 'process_rename.pasting', false)
   const saver = useSaver()
   if (!heading || !table) return null
@@ -219,6 +224,7 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
           onSave={save}
           name="admin_area_process_rename_save_row"
           room="toolbar"
+          band={<RowBand band={band} name="admin_area_process_rename" />}
         />
         {status && status.kind !== 'error' ? (
           <Notice kind="info" icon="info">
@@ -233,6 +239,7 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
           onChange={editor.set}
           dynamic
           height={420}
+          onBand={setBand}
         />
       </div>
       {pasting ? (
@@ -261,11 +268,14 @@ function SaveRow(props: {
   /** 오른쪽 끝을 비우는 몫 — 'toolbar' 표 도구 막대 자리(지금 toolbar_room_css 120px), 'tools' 그 앞 CSV · Excel 칸까지(지금 표시순서
    *  ACTION_ROW_CSS — 20rem + 120px). */
   room?: 'toolbar' | 'tools'
+  /** 고른 줄 띠(views-04) — 서면 저장 줄(표시순서는 같은 줄 CSV · Excel 칸까지)을 같은 높이로 덮는다. 적어 둔 메모는 띠 아래 그대로. */
+  band?: ReactNode
 }) {
   return (
     <form
       className="adm-save-row"
       data-room={props.room}
+      data-band={props.band ? true : undefined}
       data-key={props.name}
       onSubmit={(event) => {
         event.preventDefault()
@@ -280,7 +290,21 @@ function SaveRow(props: {
         value={props.note}
         onChange={(event) => props.setNote(event.target.value)}
       />
+      {props.band}
     </form>
+  )
+}
+
+/** 고른 줄 띠 — 고른 수 · 「고른 줄 지우기」 · 「선택 풀기」(Esc 도) — 초점은 표로(LocalBand). */
+function RowBand(props: { band: LocalBand | null; name: string }) {
+  const { band } = props
+  if (!band) return null
+  return (
+    <SelectionBand countText={LOCAL_TEXT.bandCount.replace('{n}', band.count.toLocaleString('ko-KR'))} clearLabel={LOCAL_TEXT.bandClear} onClear={band.clear} dataKey={`${props.name}_band`}>
+      <button type="button" className="capa-button" data-danger="" data-key={`${props.name}_band_remove`} onClick={band.remove}>
+        {LOCAL_TEXT.remove}
+      </button>
+    </SelectionBand>
   )
 }
 
@@ -304,6 +328,8 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
   const editor = useEditorRows(SCREEN, `display_order.${scope?.page ?? ''}.${tab}`, heading?.version ?? 0, initial)
   const [note, setNote] = useScreenValue(SCREEN, 'display_order.note', '')
   const [status, setStatus] = useState<{ kind: 'error' | 'info'; text: string; warnings?: string[] } | null>(null)
+  // 고른 줄 띠(views-04) — 표가 알린 고른 수 · 지우기 · 풀기.
+  const [band, setBand] = useState<LocalBand | null>(null)
   const [pasting, setPasting] = useScreenValue(SCREEN, 'display_order.pasting', false)
   const saver = useSaver()
   if (!rules || !heading || !scope) return null
@@ -387,6 +413,7 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
             onSave={save}
             name="display_order_save_row"
             room="tools"
+            band={<RowBand band={band} name="display_order" />}
           />
           {status && status.kind === 'info' && status.text ? (
             <Notice kind="info" icon="info">
@@ -406,6 +433,7 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
             onChange={editor.set}
             dynamic
             height={460}
+            onBand={setBand}
           />
         </div>
       </div>

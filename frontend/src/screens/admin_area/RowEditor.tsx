@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { CellValue, Fmt } from '../../grid/core/format.ts'
 import { LocalTable, type LocalColumn } from '../../grid/model/local.ts'
-import { EditGrid } from '../../grid/view/EditGrid.tsx'
+import { EditGrid, type LocalBand } from '../../grid/view/EditGrid.tsx'
 import { useScreenValue } from '../../state/screenValues.ts'
 
 export type EditColumn = {
@@ -76,6 +76,8 @@ export function RowEditor(props: {
   /** 표 높이(px — 지금 st.data_editor height=: 내용이 적어도 그 높이). 없으면 내용 높이와 지금 기본 상한 350 가운데 작은 쪽. */
   height?: number
   name: string
+  /** 고른 줄 띠를 켠다(views-04 — Proc Rename · 표시순서) — 고른 줄이 바뀔 때마다 띠 상태(없으면 null). 막대 「고른 줄 지우기」 는 띠로. */
+  onBand?: (state: LocalBand | null) => void
 }) {
   const { columns, rows, onChange } = props
   const readOnly = Boolean(props.readOnly)
@@ -141,6 +143,7 @@ export function RowEditor(props: {
           ...(props.height ? { fixedHeight: props.height } : {}),
           name: props.name.replace(/[^\w]+/g, '_'),
           fullscreen: true,
+          ...(props.onBand ? { band: props.onBand } : {}),
         }}
       />
     </div>

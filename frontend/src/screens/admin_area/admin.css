@@ -766,3 +766,18 @@
   font-family: 'Source Code Pro', ui-monospace, Consolas, monospace;
   font-size: 0.75em;
 }
+
+/* 고른 줄 띠(views-04 — ui/SelectionBand): 줄을 고르는 동안 저장 줄(표시순서는 같은 줄 CSV · Excel 칸까지)을 같은 높이로 덮는다 — 저장 줄 상자
+   안 absolute(inset 0 · 오른쪽 표 도구 막대 자리 120px 는 비움)라 표 윗선 0px. 좁은 상자(CSV · Excel 칸이 제 줄로 내려간 때)도 저장 줄을 덮는다. */
+.adm-save-row[data-band] {
+  position: relative;
+}
+.adm-save-row > .capa-sel-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 120px;
+  z-index: 2;
+  min-height: 0;
+}

@@ -72,6 +72,18 @@ export interface LocalGridOptions {
   name?: string
   /** 막대에 「전체 화면」 을 둔다(지금 st.data_editor 막대 — 팝업 밖 표만, 팝업 안 표는 없다). */
   fullscreen?: boolean
+  /**
+   * 고른 줄 띠(views-04 — Admin Proc Rename · 표시순서): 주면 줄을 고를 때마다 고른 수 · 지우기 · 풀기를 알리고(고른 줄이 없으면 null), 막대
+   * 「고른 줄 지우기」 는 띠로 옮겨 막대에서 빠진다. 띠는 부르는 쪽이 작업 줄 자리에 그린다(ui/SelectionBand).
+   */
+  band?: ((state: LocalBand | null) => void) | undefined
+}
+
+/** 고른 줄 띠 상태 — 고른 수 · 고른 줄 지우기 · 선택 풀기(초점은 표로). */
+export interface LocalBand {
+  count: number
+  remove: () => void
+  clear: () => void
 }
 
 export interface EditGridProps {
@@ -1209,6 +1221,35 @@ export function EditGrid(props: EditGridProps) {
     setMarks({ shell: null, rows: NO_MARKS })
     return true
   }, [dynamic, local, marked, finishEdit])
+  // 고른 줄 띠(views-04) — 고른 수가 바뀔 때마다 부르는 쪽에 알린다(없으면 null). 표가 걷히면 띠도 걷는다.
+  // 알림 손잡이 · 지우기 손잡이는 부르는 쪽이 그릴 때마다 새로 지을 수 있어 참조로 읽는다 — 알림은 띠를 켠 표에서 고른 수가 바뀔 때만.
+  const bandOn = Boolean(local?.band)
+  const markedCount = marked.size
+  const bandRef = useRef(local?.band)
+  const removeRef = useRef(removeMarked)
+  useLayoutEffect(() => {
+    bandRef.current = local?.band
+    removeRef.current = removeMarked
+  })
+  useEffect(() => {
+    if (!bandOn) return
+    bandRef.current?.(
+      markedCount
+        ? {
+            count: markedCount,
+            remove: () => {
+              removeRef.current()
+              input.current?.focus({ preventScroll: true })
+            },
+            clear: () => {
+              setMarks({ shell: null, rows: NO_MARKS })
+              input.current?.focus({ preventScroll: true })
+            },
+          }
+        : null,
+    )
+  }, [bandOn, markedCount])
+  useEffect(() => () => bandRef.current?.(null), [])
   // 줄을 더한 뒤 그 줄이 보이게 — 표가 새 줄 높이로 다시 그려진 다음에 굴린다('cell' 은 고른 칸까지, 'end' 는 맨 아래까지).
   const reveal = useRef<'cell' | 'end' | null>(null)
   /** 끝에 줄 하나 — 끝 줄 누름(edit)은 새 줄 첫 칸을 골라 편집기를 열고(지금 glide trailing row), 막대 「줄 더하기」 는 줄만 더하고 맨
@@ -2058,6 +2099,7 @@ export function EditGrid(props: EditGridProps) {
       name={local?.name ?? store.shell.table}
       dynamic={dynamic}
       marked={marked.size}
+      bandOn={Boolean(local?.band)}
       onAdd={() => appendRow(false)}
       onRemove={() => {
         removeMarked()

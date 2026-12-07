@@ -1,0 +1,50 @@
+/* 고른 줄 띠(ui/SelectionBand — views-04) — 설비 마스터 띠(master.css .eqm-band)와 같은 꼴: 최소 높이 42 · 2px 강조 테두리 · 고른 칸 칠 · 띠
+   단추 32px · 안 여백 0 12px. 자리(덮는 상자)는 부르는 쪽 CSS 가 정한다. */
+.capa-sel-band {
+  box-sizing: border-box;
+  min-height: 42px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 3px 10px;
+  border: 2px solid var(--capa-accent);
+  border-radius: 8px;
+  background: var(--capa-grid-selected-fill);
+  font-family: var(--capa-font-family);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.capa-sel-band-count {
+  margin-right: 4px;
+  color: var(--capa-accent);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.capa-sel-band .capa-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.capa-sel-band .capa-button:hover:not(:disabled) {
+  background: var(--capa-surface-subtle);
+}
+.capa-sel-band .capa-button[data-danger] {
+  border-color: var(--capa-grid-error-line);
+  color: var(--capa-grid-error-line);
+}
+.capa-sel-band .capa-sel-band-clear {
+  border-color: transparent;
+  background: transparent;
+}
