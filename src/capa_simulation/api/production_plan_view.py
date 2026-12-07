@@ -13,6 +13,10 @@ CSV(`build_grouped_monthly_export`). 화면 파일은 import 하면 화면을 �
 파일의 같은 이름과 묶는다(Static Capa 와 같은 꼴 — 보일 값 떼기 아침 물음 m3 「ㄴ」 이 정해지면 한
 벌로 합친다).
 
+환산 월 표 그림만 줄 · 머리 높이가 지금 화면과 다르다 — React 판은 같은 화면 PKG PLAN · 수율 편집
+그리드와 같은 보통 단계(30px — `api/react_tokens.row_steps`, 12-07 density (가))로 그림을 다시 잰다
+(`sized_table_spec`). 지금 앱 월 표 짓는 함수는 그대로 27 · 36 이다.
+
 덩이 id 는 지문 등록표(`scripts/fp_registry.json`)의 id 그대로다. 계산 함수 import 는 함수 안에 둔다
 (`calc_entry` 머리말 — Streamlit 몫).
 """
@@ -614,7 +618,8 @@ def conversion(
 
 @dataclass(frozen=True)
 class SplitTable:
-    """월 표 그림 한 쌍(분류 칸 · 월 칸)과 자리 값(분류 폭 · 바닥 폭 · 월 칸 수)."""
+    """월 표 그림 한 쌍(분류 칸 · 월 칸 — `figure_payload` 가 받는 spec)과 자리 값(분류 폭 · 바닥
+    폭 · 월 칸 수)."""
 
     labels: Any
     months: Any
@@ -623,9 +628,55 @@ class SplitTable:
     month_count: int
 
 
+def sized_table_spec(
+    figure: Any, *, row_count: int, row_px: float, header_px: float
+) -> dict[str, Any]:
+    """월 표 그림 하나를 줄 높이 `row_px` · 머리 높이 `header_px` 로 다시 잰 spec.
+
+    지금 앱 짓는 함수(`build_split_table_figures` + `_add_table_grid`)는 줄 · 머리 높이가 모듈
+    상수(27 · 36)라 그 그림을 받아 세로 자리만 옮긴다. 세로로 높이에 매인 것은 넷이다 — 그림 높이 ·
+    표 머리 · 칸 높이, 머리 글자 축 범위(그림 위에서 잰 px — 글자 자리는 칸 위 모서리에서 재므로
+    그대로), 종이 좌표 도형(머리 띠 · 머리 밑줄 · 묶음 가로선 · 테두리 · 세로선)의 y. 도형 y 는
+    머리 안은 머리 높이 비율로, 본문은 줄 높이 비율로 옮긴다 — 줄 경계에 선 선은 같은 줄 경계로
+    간다. 높이를 상수 그대로 넘기면 받은 그림과 같다."""
+    from capa_simulation.api.figures import spec_of
+    from capa_simulation.components.monthly_table_base import HEADER_HEIGHT_PX, ROW_HEIGHT_PX
+
+    spec = spec_of(figure)
+    rows = max(row_count, 1)
+    before = HEADER_HEIGHT_PX + rows * ROW_HEIGHT_PX
+    after = header_px + rows * row_px
+
+    def moved(y: float) -> float:
+        top = (1 - y) * before
+        if top <= HEADER_HEIGHT_PX:
+            top = top * header_px / HEADER_HEIGHT_PX
+        else:
+            top = header_px + (top - HEADER_HEIGHT_PX) * row_px / ROW_HEIGHT_PX
+        return 1 - top / after
+
+    layout = spec.setdefault("layout", {})
+    layout["height"] = after
+    if isinstance(layout.get("yaxis"), dict) and "range" in layout["yaxis"]:
+        layout["yaxis"]["range"] = [after, 0]
+    for trace in spec.get("data") or []:
+        if trace.get("type") == "table":
+            trace.setdefault("header", {})["height"] = header_px
+            trace.setdefault("cells", {})["height"] = row_px
+    for shape in layout.get("shapes") or []:
+        if shape.get("yref") != "paper":
+            continue
+        for key in ("y0", "y1"):
+            if isinstance(shape.get(key), int | float):
+                shape[key] = moved(float(shape[key]))
+    return spec
+
+
 def split_table(done: Conversion) -> SplitTable | None:
     """`render_grouped_monthly_table` 의 짓는 몫 그대로(그리는 몫 `render_split_scroll_table` 은
-    브라우저가 한다). 빈 결과면 None — 화면은 그 자리에 캡션 한 줄."""
+    브라우저가 한다)에 줄 · 머리 높이만 보통 단계(`react_tokens.row_steps` — 같은 화면 PKG PLAN ·
+    수율 편집 그리드 줄과 같은 간격)로 다시 잰다. 빈 결과면 None — 화면은 그 자리에 캡션 한 줄."""
+    from capa_simulation.api.react_tokens import row_steps
     from capa_simulation.components import grouped_monthly_table as grouped
     from capa_simulation.components.monthly_table_base import (
         COLUMN_LABELS,
@@ -665,9 +716,15 @@ def split_table(done: Conversion) -> SplitTable | None:
         grand_total_row=display.grand_total_row,
         row_count=len(display.row_types),
     )
+    step = row_steps()["regular"]
+    sized = {
+        "row_count": len(display.row_types),
+        "row_px": step,
+        "header_px": step,
+    }
     return SplitTable(
-        label_figure,
-        month_figure,
+        sized_table_spec(label_figure, **sized),
+        sized_table_spec(month_figure, **sized),
         [float(width) for width in widths],
         int(classification_floor_px(widths)),
         len(months),

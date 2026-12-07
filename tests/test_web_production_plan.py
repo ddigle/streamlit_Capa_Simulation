@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -742,3 +743,184 @@ def test_a_display_order_change_reaches_the_open_workspace_and_its_grid(host: An
         assert again["draft"]["cells"] == [[keys_after.index(edited), c, 555.0]]
     finally:
         _flip_plan_products(descending=False)
+
+
+# ------------------------------------- 환산 표 줄 · 머리 = 보통 단계(views-10 · density (가))
+def _conversion() -> view.Conversion:
+    """제품 소계 · 생산 합계가 서는 작은 환산 결과(합성 DEMO 값)."""
+    months = ["202701", "202702", "202703"]
+    monthly = pd.DataFrame(
+        {
+            "양산구분": ["양산"] * 4 + ["ER"] * 2,
+            "제품정보": ["DEMO_A", "DEMO_A", "DEMO_B", "DEMO_B", "DEMO_C", "DEMO_C"],
+            "Stack": ["8H", "12H", "8H", "12H", "8H", "16H"],
+            **{
+                month: [float((row + index) % 5) * 10.0 for row in range(6)]
+                for index, month in enumerate(months)
+            },
+        }
+    )
+    return view.Conversion(
+        start=202701,
+        end=202703,
+        choice=view.ConversionChoice(),
+        monthly=monthly,
+        classification=["양산구분", "제품정보", "Stack"],
+        excluded=pd.DataFrame(),
+        csv_name="",
+        csv=b"",
+        excluded_name="",
+        unit="",
+        decimals=0,
+        caption="",
+        caption_help=None,
+    )
+
+
+def _built_now(done: view.Conversion) -> tuple[Any, Any, int, Any]:
+    """지금 앱 짓는 몫(`build_split_table_figures` + `_add_table_grid`) 그대로 — 다시 재기 전
+    그림."""
+    from capa_simulation.components import grouped_monthly_table as grouped
+    from capa_simulation.components.monthly_table_base import (
+        COLUMN_LABELS,
+        build_split_table_figures,
+        classification_widths,
+        header_label,
+        month_label,
+    )
+
+    months = [column for column in done.monthly.columns if column not in done.classification]
+    display = grouped._build_display_rows(done.monthly, done.classification, months, None)
+    widths = classification_widths(
+        display.classification_values, done.classification, COLUMN_LABELS
+    )
+    label, month = build_split_table_figures(
+        classification_headers=[
+            header_label(COLUMN_LABELS.get(column, column)) for column in done.classification
+        ],
+        classification_values=display.classification_values,
+        classification_fill_colors=grouped._classification_fill_colors(
+            display, done.classification
+        ),
+        column_widths=widths,
+        month_headers=[header_label(month_label(value)) for value in months],
+        month_values=grouped._formatted_month_values(display, len(months), done.decimals),
+        month_row_colors=grouped._month_fill_colors(display),
+        row_count=len(display.row_types),
+    )
+    grouped._add_table_grid(
+        label_figure=label,
+        month_figure=month,
+        classification_widths=widths,
+        month_columns=months,
+        product_total_rows=display.product_total_rows,
+        production_total_rows=display.production_total_rows,
+        grand_total_row=display.grand_total_row,
+        row_count=len(display.row_types),
+    )
+    return label, month, len(display.row_types), display
+
+
+def _close(got: Any, want: Any, where: str = "") -> None:
+    """두 JSON 값이 같다(수는 1e-9 안)."""
+    if isinstance(want, dict):
+        assert isinstance(got, dict) and sorted(got) == sorted(want), where
+        for key in want:
+            _close(got[key], want[key], f"{where}.{key}")
+    elif isinstance(want, list):
+        assert isinstance(got, list) and len(got) == len(want), where
+        for index, (one, other) in enumerate(zip(got, want, strict=True)):
+            _close(one, other, f"{where}[{index}]")
+    elif isinstance(want, float) or isinstance(got, float):
+        assert got == pytest.approx(want, abs=1e-9), where
+    else:
+        assert got == want, where
+
+
+def test_the_conversion_table_rows_and_head_are_the_regular_step() -> None:
+    """환산 표 그림 칸 · 머리 30 · 그림 높이 = 30 + 30 × 줄 수, 머리 띠 · 굵은 선 자리도 30 셈 —
+    같은 화면 PKG PLAN · 수율 편집 그리드 줄(보통 단계)과 같은 간격."""
+    from capa_simulation.api.react_tokens import row_steps
+
+    done = _conversion()
+    split = view.split_table(done)
+    assert split is not None
+    *_, rows, display = _built_now(done)
+    step = row_steps()["regular"]
+    assert step == 30
+    height = step + step * rows
+    for spec in (split.labels, split.months):
+        table = spec["data"][0]
+        assert table["type"] == "table"
+        assert table["header"]["height"] == step
+        assert table["cells"]["height"] == step
+        assert spec["layout"]["height"] == height
+        assert spec["layout"]["yaxis"]["range"] == [height, 0]
+        ys = {round(shape["y0"], 9) for shape in spec["layout"]["shapes"]}
+        # 머리 띠 아랫변(머리 30) · 생산 합계 · 제품 소계 · 총합 줄 아래 가로선(줄 30 셈).
+        band = next(s for s in spec["layout"]["shapes"] if s.get("type") == "rect")
+        assert band["y0"] == pytest.approx(1 - step / height)
+        for total in (
+            *display.product_total_rows,
+            *display.production_total_rows,
+            display.grand_total_row,
+        ):
+            assert round(1 - (step + (total + 1) * step) / height, 9) in ys
+    # 표 자리 값(분류 폭 · 바닥 폭 · 월 칸 수)은 높이와 무관 — 덩이 table.layout 그대로.
+    assert split.month_count == 3
+
+
+def test_the_resized_table_is_what_the_builder_draws_at_those_heights(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """다시 잰 그림은 지금 앱 짓는 몫을 줄 · 머리 30 상수로 돌린 그림과 같다 — 짓는 몫에 높이에 매인
+    자리가 새로 생기면 여기서 갈린다."""
+    from capa_simulation.api.figures import spec_of
+    from capa_simulation.components import grouped_monthly_table, monthly_table_base
+
+    done = _conversion()
+    split = view.split_table(done)
+    assert split is not None
+    for module in (monthly_table_base, grouped_monthly_table):
+        monkeypatch.setattr(module, "ROW_HEIGHT_PX", 30)
+        monkeypatch.setattr(module, "HEADER_HEIGHT_PX", 30)
+    label, month, *_ = _built_now(done)
+    _close(split.labels, spec_of(label), "labels")
+    _close(split.months, spec_of(month), "months")
+
+
+def test_the_current_app_month_table_heights_stay_27_and_36() -> None:
+    """지금 앱 길(생산 계획 · 다른 월 표)은 그대로 — 짓는 몫은 27 · 36 이고, 같은 높이로 다시 재면
+    받은 그림과 같다."""
+    from capa_simulation.api.figures import spec_of
+    from capa_simulation.components import grouped_monthly_table, monthly_table_base
+    from capa_simulation.design import tokens
+
+    assert monthly_table_base.ROW_HEIGHT_PX == grouped_monthly_table.ROW_HEIGHT_PX == 27
+    assert monthly_table_base.HEADER_HEIGHT_PX == grouped_monthly_table.HEADER_HEIGHT_PX == 36
+    assert (tokens.TABLE_ROW_HEIGHT_PX, tokens.TABLE_HEADER_HEIGHT_PX) == (27, 36)
+    label, month, rows, _ = _built_now(_conversion())
+    for figure in (label, month):
+        spec = spec_of(figure)
+        assert spec["data"][0]["cells"]["height"] == 27
+        assert spec["data"][0]["header"]["height"] == 36
+        assert spec["layout"]["height"] == 36 + 27 * rows
+        _close(view.sized_table_spec(figure, row_count=rows, row_px=27, header_px=36), spec)
+
+
+def test_the_three_plan_tabs_share_one_row_pitch() -> None:
+    """생산 계획 세 탭(환산 · PKG PLAN · 수율)을 오가도 줄 간격이 같다 — 환산 그림 칸 높이 = 편집
+    그리드 줄 높이(보통 단계 토큰 — `EditGrid.tsx` 의 `ROW_H`)."""
+    from capa_simulation.api.react_tokens import row_steps
+    from capa_simulation.design import tokens
+
+    split = view.split_table(_conversion())
+    assert split is not None
+    edit_grid = (
+        Path(__file__).resolve().parents[1] / "frontend" / "src" / "grid" / "view" / "EditGrid.tsx"
+    ).read_text(encoding="utf-8")
+    row_h = r"const ROW_H = TOKENS\.(constants\.MONTH_GRID_ROW_HEIGHT_PX|rowSteps\.regular)\n"
+    assert re.search(row_h, edit_grid)
+    assert row_steps()["regular"] == tokens.MONTH_GRID_ROW_HEIGHT_PX
+    assert split.labels["data"][0]["cells"]["height"] == tokens.MONTH_GRID_ROW_HEIGHT_PX
+    assert split.months["data"][0]["cells"]["height"] == tokens.MONTH_GRID_ROW_HEIGHT_PX
