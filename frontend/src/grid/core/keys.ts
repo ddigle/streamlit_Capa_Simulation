@@ -238,13 +238,13 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   },
   {
     key: 'ArrowLeft',
-    does: '왼쪽 칸 · 앞 탭 · 앞 달(Ctrl+Shift 는 탭 옮김)',
-    where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterSide.tsx', 'screens/calculation_result/controls.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx'],
+    does: '왼쪽 칸 · 앞 탭 · 앞 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김)',
+    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'ui/SidePane.tsx'],
   },
   {
     key: 'ArrowRight',
-    does: '오른쪽 칸 · 다음 탭 · 다음 달(Ctrl+Shift 는 탭 옮김)',
-    where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterSide.tsx', 'screens/calculation_result/controls.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx'],
+    does: '오른쪽 칸 · 다음 탭 · 다음 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김)',
+    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'ui/SidePane.tsx'],
   },
   { key: 'PageUp', does: '한 화면 위(Alt 는 왼쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'PageDown', does: '한 화면 아래(Alt 는 오른쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
