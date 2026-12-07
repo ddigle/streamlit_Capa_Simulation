@@ -1,6 +1,7 @@
 // Purpose: 공정 Capa 상세가 쓰는 작은 조작 부품 — 지금 Streamlit 위젯 꼴(tertiary 단추 · pills · segmented_control · toggle · 팝오버 메뉴 · 접는 상자 · 캡션 풍선 ⓘ · 배지)을 이 화면 안에서 같은 모습으로 짓는다(결정 9).
 // 글은 서버가 준다.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import { usePopoverDismiss } from '../../ui/modal.ts'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
@@ -146,24 +147,13 @@ export function Toggle(props: { label: string; on: boolean; disabled?: boolean; 
 export function Menu(props: { label: string; icon?: string; dataKey: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDown = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const toggle = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  // 바깥 누름 · Esc 로 닫고, Esc 면 판 안 초점을 연 단추로 돌린다(공용 팝오버 손잡이 — shell-17).
+  usePopoverDismiss(open, close, box, toggle)
   return (
     <span className="pcd-menu" ref={box} data-key={props.dataKey}>
-      <button type="button" className="pcd-secondary capa-popover-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={toggle} type="button" className="pcd-secondary capa-popover-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {props.icon ? <Icon name={props.icon} /> : null}
         <span>{props.label}</span>
         <Icon name={open ? 'expand_less' : 'expand_more'} />

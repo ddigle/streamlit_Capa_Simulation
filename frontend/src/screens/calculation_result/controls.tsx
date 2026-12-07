@@ -1,6 +1,7 @@
 // Purpose: 산출 결과 화면의 입력 부품 — 지금 Streamlit 위젯(탭 · 표시 방식 고름 · 고르기 상자 · 토글 · 여러 고름 · 풍선 · 「내려받기 ▾」 · 접는 상자)과 같은 꼴 · 같은 낱말로 그린다(결정 9).
 // 글은 모두 서버 덩이에서 받는다(결정 4) — 여기는 꼴과 키보드 동작만.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { usePopoverDismiss } from '../../ui/modal.ts'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
@@ -224,24 +225,13 @@ export function MultiSelect(props: {
 export function DownloadMenu(props: { label: string; items: { label: string; href: string; file: string }[]; name: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+  const toggle = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  // 바깥 누름 · Esc 로 닫고, Esc 면 판 안 초점을 연 단추로 돌린다(공용 팝오버 손잡이 — shell-17).
+  usePopoverDismiss(open, close, box, toggle)
   return (
     <div className="calc-download" ref={box} data-key={props.name}>
-      <button type="button" className="calc-button calc-button-small capa-popover-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={toggle} type="button" className="calc-button calc-button-small capa-popover-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="download" />
         <span>{props.label}</span>
         <Icon name="expand_more" />

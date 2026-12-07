@@ -3,7 +3,8 @@
 // 가용대수 그림 / 9행 시트 캔버스 + 근거 카드 / 호기 목록 / 확보율 교차검증 표)과 사이드바 「설비 조회 조건」 카드 몫(조회일 · 공정 ·
 // 호기 필터 · 분류). 값 · 글 · 그림은 모두 서버 덩이(결정 4 — /views/available-equipment/gap)이고, 고른 값은 화면 값 칸이라 탭을
 // 다녀와도 남는다. 시트 칸을 누르면 (범위 지문 · 달 · 행)을 적어 창구를 다시 부르고, 같은 칸을 다시 누르면 닫는다(닫기 단추 없음).
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { usePopoverDismiss } from '../../ui/modal.ts'
 import type { TableBlock } from '../../api/types.ts'
 import type { ChartPress } from '../../charts/index.ts'
 import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
@@ -180,24 +181,13 @@ function UnitValues(props: { column: string; options: string[]; picked: string[]
 function DownloadMenu(props: { label: string; items: { label: string; href: string; file: string }[]; name: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+  const toggle = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  // 바깥 누름 · Esc 로 닫고, Esc 면 판 안 초점을 연 단추로 돌린다(공용 팝오버 손잡이 — shell-17).
+  usePopoverDismiss(open, close, box, toggle)
   return (
     <div className="eqg-download" ref={box} data-key={props.name}>
-      <button type="button" className="eqg-download-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={toggle} type="button" className="eqg-download-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="download" />
         <span>{props.label}</span>
         <Icon name="expand_more" />

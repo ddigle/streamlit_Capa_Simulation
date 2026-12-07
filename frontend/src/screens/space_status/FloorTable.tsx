@@ -10,7 +10,7 @@ import type { Cell, TableCsv } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { PickRow, ToolButton, usePickMenu } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { usePopoverDismiss } from '../../ui/modal.ts'
+import { closeInPlace, openInPlace, usePopoverDismiss } from '../../ui/modal.ts'
 import {
   columnShares,
   glideAutoPx,
@@ -255,20 +255,20 @@ export function FloorTableView(props: {
   const shares = columnShares([...lead, ...basePx], boxWidth, [...lead.map(() => false), ...basePx.map(() => true)])
 
   // 전체 화면 — 표를 싼 <dialog> 를 showModal()(공용 읽기 표와 같은 길 — 바깥은 inert, Esc 로 닫힘).
+  // 초점은 열면 팝업 칸, 닫으면 「전체 화면」 단추로(shell-17 fullscreen-trap (나) — 공용 읽기 표와 같은 길).
   const fullBefore = useRef(full)
+  const fullToggle = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     const node = dialog.current
     if (!node || fullBefore.current === full) return
     fullBefore.current = full
     if (full && !node.open && typeof node.showModal === 'function') {
       try {
-        node.showModal()
+        openInPlace(node)
       } catch {
         // 흉내 환경 — 열지 못하면 제자리 그대로.
       }
-    } else if (!full && node.open && typeof node.close === 'function') node.close()
-    const active = document.activeElement
-    if (active instanceof HTMLElement && active !== document.body && node.contains(active)) active.blur()
+    } else if (!full) closeInPlace(node, fullToggle.current)
   }, [full])
   useEffect(() => {
     if (!full) return
@@ -409,7 +409,7 @@ export function FloorTableView(props: {
             <ToolButton label={SEARCH_LABEL} icon="search" onClick={() => setSearching(true)} />
           )}
           {fullscreenOn ? (
-            <ToolButton label={full ? FULL_EXIT_LABEL : FULL_LABEL} icon={full ? 'fullscreen_exit' : 'fullscreen'} onClick={() => setFull((on) => !on)} />
+            <ToolButton ref={fullToggle} label={full ? FULL_EXIT_LABEL : FULL_LABEL} icon={full ? 'fullscreen_exit' : 'fullscreen'} onClick={() => setFull((on) => !on)} />
           ) : null}
         </div>
         <div className={`st-dataframe${props.className ? ` ${props.className}` : ''}`} data-testid={props.testId} aria-label={props.label} ref={scroller}>

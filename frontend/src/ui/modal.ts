@@ -2,7 +2,8 @@
 // 팝업: 열면 초점이 팝업 칸 자신에 서고(브라우저 기본은 첫 단추), Tab · Shift+Tab 은 팝업 안에서만 돌고(브라우저 기본은 한 번 창 밖으로
 // 나간다), Esc · 바깥(가림막) 누름 · × 로 닫히며, 닫으면 연 자리로 초점이 돌아간다 — 팝업이 닫히지 않고 통째로 걷혀도 같다.
 // 팝오버: 바깥 누름 · Esc 로 닫히고, Esc 면 안에 있던 초점이 연 단추로 돌아간다(바깥 누름은 누른 곳에 초점을 둔다 — 브라우저 기본).
-// 여닫기는 부르는 쪽이 쥔다 — 이 파일은 브라우저 <dialog> 를 열고 닫고 초점만 옮긴다.
+// 여닫기는 부르는 쪽이 쥔다 — 이 파일은 브라우저 <dialog> 를 열고 닫고 초점만 옮긴다. 읽기 표 · Space 층 표 전체 화면(표를 싼 <dialog>)은
+// openInPlace · closeInPlace — 열면 팝업 칸, 닫으면 「전체 화면」 단추로(shell-17 fullscreen-trap (나)). 편집 표 전체 화면은 표로 가는 지금 꼴(예외).
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import './modal.css'
 
@@ -26,6 +27,23 @@ export function openModal(dialog: HTMLDialogElement): void {
   dialog.showModal?.()
   dialog.focus({ preventScroll: true })
   dialog.addEventListener('close', () => restoreFocus(dialog), { once: true })
+}
+
+/**
+ * 제자리 전체 화면(shell-17) — 표를 싼 <dialog>(여는 「전체 화면」 단추가 그 안에 있음)를 모달로 열고 팝업 칸 자신에 초점을 둔다(가둠은
+ * showModal 의 바깥 inert 그대로). 닫기는 closeInPlace.
+ */
+export function openInPlace(dialog: HTMLDialogElement): void {
+  if (dialog.open) return
+  if (!dialog.hasAttribute('tabindex')) dialog.tabIndex = -1
+  dialog.showModal?.()
+  dialog.focus({ preventScroll: true })
+}
+
+/** 제자리 전체 화면을 닫고 초점을 연 단추(「전체 화면」)로 돌린다 — 단추가 없으면 문서에 둔다(shell-17). */
+export function closeInPlace(dialog: HTMLDialogElement, back: HTMLElement | null): void {
+  if (dialog.open) dialog.close?.()
+  if (back?.isConnected) back.focus({ preventScroll: true })
 }
 
 /** 닫는다 — 연 자리로 초점. */

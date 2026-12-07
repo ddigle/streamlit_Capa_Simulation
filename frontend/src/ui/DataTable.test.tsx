@@ -233,7 +233,8 @@ describe('읽기 표 도구 막대', () => {
     expect(view.container.querySelector('[data-testid=table-full]')?.hasAttribute('data-full')).toBe(false)
   })
 
-  it('전체 화면을 열고 닫으면 초점은 어느 칸에도 없다(지금 Streamlit 전체 화면 — 두 앱 잰 값)', () => {
+  // shell-17 fullscreen-trap (나)가 뒤집음 — 결정 9(지금 Streamlit — 초점이 문서로 빠짐)에서 벗어나 열면 팝업 칸 · 닫으면 「전체 화면」 단추.
+  it('전체 화면을 열면 초점은 팝업 칸(dialog), 닫으면 「전체 화면」 단추로 돌아온다(shell-17)', () => {
     // 브라우저처럼 showModal 은 첫 단추에, close 는 연 단추에 초점을 둔다.
     const opened = new WeakMap<HTMLDialogElement, Element | null>()
     const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
@@ -249,9 +250,9 @@ describe('읽기 표 도구 막대', () => {
     const button = view.getByLabelText('전체 화면')
     button.focus()
     fireEvent.click(button)
-    expect(document.activeElement).toBe(document.body)
+    expect(document.activeElement).toBe(view.container.querySelector('dialog.capa-table-dialog'))
     fireEvent.click(view.getByLabelText('전체 화면 닫기'))
-    expect(document.activeElement).toBe(document.body)
+    expect(document.activeElement).toBe(view.getByLabelText('전체 화면'))
     showModal.mockRestore()
     close.mockRestore()
   })

@@ -34,6 +34,7 @@ import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.ts
 import { StateBox } from '../../ui/StateBox.tsx'
 import { newMonthColumns } from '../../ui/newColumns.ts'
 import { staleMark } from '../../ui/stale.ts'
+import { usePopoverDismiss } from '../../ui/modal.ts'
 
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
 type GridStop = NonNullable<GridReply['stopMark']> | { failed: string }
@@ -96,6 +97,11 @@ export function GridTab(props: {
   const [menu, setMenu] = useState(false)
   // 「···」 단추 풍선(지금 st.popover(help=MORE_HELP)) — 공용 풍선 부품(마우스 1초 · 초점 0.8초 · Esc 닫힘).
   const moreTip = useTip('center')
+  // 「⋯」 팝오버 — 바깥 누름 · Esc 로 닫고 Esc 면 연 단추로(공용 팝오버 손잡이 — shell-17).
+  const moreBox = useRef<HTMLDivElement>(null)
+  const moreToggle = useRef<HTMLButtonElement>(null)
+  const closeMore = useCallback(() => setMenu(false), [])
+  usePopoverDismiss(menu, closeMore, moreBox, moreToggle)
   const [busy, setBusy] = useState(false)
   const [counting, setCounting] = useState(false)
   const seen = useRef<string | null>(null)
@@ -287,9 +293,10 @@ export function GridTab(props: {
               {texts.paste.label}
             </button>
             {table === PLAN ? (
-              <div className="capa-st-popover">
+              <div className="capa-st-popover" ref={moreBox}>
                 {/* 지금 st.popover("", icon=more_horiz) — 아이콘 뒤 펼침 세모(열면 expand_less)가 붙는 팝오버 단추(공용 .capa-popover-toggle 자리). */}
                 <button
+                  ref={moreToggle}
                   type="button"
                   className="capa-button capa-popover-toggle"
                   aria-label={texts.more.help}

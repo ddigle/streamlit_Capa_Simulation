@@ -14,7 +14,7 @@ import { readScreenValue, useScreenValue, writeScreenValue } from '../state/scre
 import { FindBox } from './FindBox.tsx'
 import { Icon } from './Icon.tsx'
 import { Markdown } from './Markdown.tsx'
-import { usePopoverDismiss } from './modal.ts'
+import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
 import { TipBubble, Tipped, useTip } from './Tip.tsx'
 import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, indexCells, nextSort, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
 
@@ -477,22 +477,20 @@ export function DataTable(props: {
 
   // 전체 화면 — 표를 싼 <dialog> 를 showModal()(top layer — 머리 띠 · 사이드바에 묻히지 않고 바깥은 inert, 편집 그리드와 같은 길).
   // 표는 제자리 그대로라 찾기 · 정렬 · 스크롤이 남는다. Esc(cancel) · 닫힘은 같은 길로 접는다.
-  // 초점은 열 때 · 닫을 때 모두 어느 칸에도 두지 않는다 — 지금 Streamlit 전체 화면은 막대 단추를 다시 그려 초점이 문서로 빠진다
-  // (두 앱 잰 값 — showModal 은 첫 단추에, close 는 연 단추에 초점을 돌려 그 자리를 걷는다).
+  // 초점은 열면 팝업 칸(dialog), 닫으면 「전체 화면」 단추로 돌린다(shell-17 fullscreen-trap (나) — 결정 9 의 「문서로 빠짐」 에서 벗어남).
   const fullBefore = useRef(full)
+  const fullToggle = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     const node = dialog.current
     if (!node || fullBefore.current === full) return
     fullBefore.current = full
     if (full && !node.open && typeof node.showModal === 'function') {
       try {
-        node.showModal()
+        openInPlace(node)
       } catch {
         // 흉내 환경 — 열지 못하면 제자리 그대로.
       }
-    } else if (!full && node.open && typeof node.close === 'function') node.close()
-    const active = document.activeElement
-    if (active instanceof HTMLElement && active !== document.body && node.contains(active)) active.blur()
+    } else if (!full) closeInPlace(node, fullToggle.current)
   }, [full])
   // 전체 화면 동안 바깥 쪽 스크롤을 멈춘다(지금 Streamlit 전체 화면 — body overflow hidden).
   useEffect(() => {
@@ -628,6 +626,7 @@ export function DataTable(props: {
         )}
         {fullscreenOn ? (
           <ToolButton
+            ref={fullToggle}
             label={full ? FULL_EXIT_LABEL : FULL_LABEL}
             icon={full ? 'fullscreen_exit' : 'fullscreen'}
             dataKey={`${screen}_${name}_full`}
