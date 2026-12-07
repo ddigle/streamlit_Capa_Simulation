@@ -607,10 +607,11 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
       </div>
       {/* 읽기 구역 둘(늘 서 있음 — 처음부터 있어야 더한 글이 읽힌다): 안내는 차례(<output> = role status · polite), 확인 필요 · 조치
           필요 · 오류는 곧바로(role=alert). 보이는 쌓임 · 차례 · 꼴은 위 한 줄 그대로다. */}
-      <output className="capa-sr-only" aria-live="polite" data-testid="capa-toasts-status">
+      {/* aria-atomic="false" — 새 칸이 들 때 구역 글 전체를 다시 읽지 않고 더한 줄만 읽는다(role=alert 의 암묵 참을 끔 — L17 shell-08). */}
+      <output className="capa-sr-only" aria-live="polite" aria-atomic="false" data-testid="capa-toasts-status">
         {shown.filter((row) => row.level === 'info').map(spoken)}
       </output>
-      <div className="capa-sr-only" role="alert" data-testid="capa-toasts-alert">
+      <div className="capa-sr-only" role="alert" aria-atomic="false" data-testid="capa-toasts-alert">
         {shown.filter((row) => row.level !== 'info').map(spoken)}
       </div>
     </>
