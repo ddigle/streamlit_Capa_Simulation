@@ -31,6 +31,7 @@ import {
 } from './api.ts'
 import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
+import { newMonthColumns } from '../../ui/newColumns.ts'
 import { staleMark } from '../../ui/stale.ts'
 
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
@@ -353,6 +354,7 @@ export function GridTab(props: {
             fitHeight
             toolbar
             widthHost={GRID_HOSTS[table]}
+            pendingCols={reopening ? newMonthColumns(loaded.store.shell.valueCols, period, true) : undefined}
           />
         ) : null}
       </div>

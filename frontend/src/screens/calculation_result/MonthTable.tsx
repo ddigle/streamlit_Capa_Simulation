@@ -7,9 +7,11 @@
 // 분류 칸부터 깊을수록 가는 선, 분기가 바뀌는 달 경계는 굵은 선. 칸 글은 서버 글 그대로다(결정 4). 달 칸 가로 자리는 화면 값 칸에 두어
 // 탭을 다녀와도 남는다.
 import { useLayoutEffect, useRef, type CSSProperties, type UIEvent } from 'react'
+import { useApp } from '../../state/app.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
+import { monthText, newMonthColumns, useScreenFetching } from '../../ui/newColumns.ts'
 
 export type MonthCell = { value: string | number | null; text: string }
 
@@ -67,7 +69,17 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
   const labels = useRef<HTMLDivElement>(null)
   const classWidth = table.widths.reduce((sum, width) => sum + width, 0)
   const monthColumns = table.columns.slice(table.classes)
-  const monthWidth = monthColumns.length * MONTH_COLUMN_PX
+  // 다시 받는 동안(조회기간을 늘림) 새로 생길 달 열 — 회색 뼈대로 앞뒤에 먼저 세우고, 받으면 서버 열로 갈아 낀다(있던 칸은 흐림 그대로).
+  const fetching = useScreenFetching(screen)
+  const period = useApp((state) => state.period)
+  const skeleton = newMonthColumns(
+    monthColumns.map((column) => column.name),
+    period,
+    fetching,
+  )
+  const before = skeleton.filter((month) => month < (monthColumns[0]?.name ?? ''))
+  const after = skeleton.filter((month) => !before.includes(month))
+  const monthWidth = (monthColumns.length + skeleton.length) * MONTH_COLUMN_PX
   const bounds = new Map(table.bounds.map(([row, column]) => [row, column]))
   const quarters = monthColumns.map((column) => quarterKey(column.name))
 
@@ -133,26 +145,44 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
         <div className="calc-mt-scroll capa-hscroll-target" ref={months} onScroll={onMonths} data-key={`${name}_month_scroll`}>
           <table className="calc-mt-mtable" style={{ width: monthWidth }}>
             <colgroup>
+              {before.map((month) => (
+                <col key={`s${month}`} style={{ width: MONTH_COLUMN_PX }} />
+              ))}
               {monthColumns.map((column) => (
                 <col key={column.name} style={{ width: MONTH_COLUMN_PX }} />
+              ))}
+              {after.map((month) => (
+                <col key={`s${month}`} style={{ width: MONTH_COLUMN_PX }} />
               ))}
             </colgroup>
             <thead>
               <tr>
+                {before.map((month) => (
+                  <SkeletonHead key={`s${month}`} month={month} />
+                ))}
                 {monthColumns.map((column, index) => (
                   <th key={column.name} scope="col" className="calc-mt-m" data-quarter={quarterEdge(quarters, index) || undefined}>
                     {column.label}
                   </th>
+                ))}
+                {after.map((month) => (
+                  <SkeletonHead key={`s${month}`} month={month} />
                 ))}
               </tr>
             </thead>
             <tbody>
               {table.rows.map((row, rowIndex) => (
                 <tr key={rowIndex} data-odd={(table.groups[rowIndex] ?? 0) % 2 === 1 || undefined} style={rowStyle(rowIndex)}>
+                  {before.map((month) => (
+                    <SkeletonCell key={`s${month}`} />
+                  ))}
                   {row.slice(table.classes).map((cell, index) => (
                     <td key={index} className="calc-mt-m" data-quarter={quarterEdge(quarters, index) || undefined} data-bound={bounds.has(rowIndex) ? '' : undefined}>
                       {cell.text}
                     </td>
+                  ))}
+                  {after.map((month) => (
+                    <SkeletonCell key={`s${month}`} />
                   ))}
                 </tr>
               ))}
@@ -161,6 +191,23 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
         </div>
       </div>
     </div>
+  )
+}
+
+/** 새로 생길 달 열 머리 — 글 없이 옅은 막대(접근성 이름은 그 달). */
+function SkeletonHead(props: { month: string }) {
+  return (
+    <th scope="col" className="calc-mt-m capa-skeleton-cell" data-skeleton="" aria-label={monthText(props.month)}>
+      <span className="capa-skeleton-bar" />
+    </th>
+  )
+}
+
+function SkeletonCell() {
+  return (
+    <td className="calc-mt-m capa-skeleton-cell" data-skeleton="" aria-hidden="true">
+      <span className="capa-skeleton-bar" />
+    </td>
   )
 }
 

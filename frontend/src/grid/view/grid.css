@@ -1055,3 +1055,27 @@
 .cg-pick-option.is-hi {
   background: color-mix(in srgb, var(--capa-accent) 10%, transparent);
 }
+
+/* 다시 여는 동안 새로 생길 값 칸 뼈대(EditGrid pendingCols — grid-04) — 표 끝 뒤에 값 칸 폭 · 줄 높이 그대로, 칸마다 옅은 막대(ui 공용
+   .capa-skeleton-bar — screens.css), 움직임 없음. 칸 선은 값 칸과 같은 선. */
+.cg-skeleton-row {
+  position: absolute;
+  display: flex;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.cg-skeleton-head {
+  z-index: 3;
+  background: var(--capa-header-background);
+  border-bottom: var(--capa-grid-line-width) solid var(--capa-border-strong);
+}
+
+.cg-skeleton-cell {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  border-right: var(--capa-grid-line-width) solid var(--capa-border);
+  border-bottom: var(--capa-grid-line-width) solid var(--capa-border);
+}

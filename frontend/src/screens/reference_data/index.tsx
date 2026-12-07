@@ -19,6 +19,7 @@ import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
+import { newMonthColumns } from '../../ui/newColumns.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceView, type TableInfo } from './api.ts'
 import { editMarkMoved, GridBook, type EditMark, type LoadedGrid } from './grids.ts'
@@ -324,6 +325,7 @@ export default function ReferenceData() {
                 oneLine={item.table === dataset ? oneLine : undefined}
                 stale={item.table === dataset ? reading : undefined}
                 held={book.stale(item)}
+                period={period}
               />
             </Activity>
           ))
@@ -530,6 +532,8 @@ function GridHost(props: {
   stale: 'true' | undefined
   /** 다시 여는 동안 남긴 앞 그리드 — 흐린 채 두고 누름 · 입력은 받지 않는다(그 보내기 장치는 앞 기간 편집본을 겨눈다). */
   held: boolean
+  /** 지금 조회기간 — 다시 여는 동안 늘어난 달 칸을 뼈대로 먼저 세운다(ui/newColumns). */
+  period?: readonly [number, number] | null | undefined
 }) {
   const { item, table } = props
   const process = useMemo(
@@ -569,6 +573,7 @@ function GridHost(props: {
         toolbar
         valueHelp={table?.valueHelp ?? null}
         widthHost={GRID_HOST}
+        pendingCols={props.held ? newMonthColumns(item.store.shell.valueCols, props.period, true) : undefined}
       />
     </div>
   )

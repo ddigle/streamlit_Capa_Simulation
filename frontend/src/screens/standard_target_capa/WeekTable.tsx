@@ -4,7 +4,9 @@
 // 가로 스크롤 자리는 화면 값 칸에 두어 탭을 다녀와도 남는다. 주차 칸 위에는 지금 표와 같은 손수 가로 막대(horizontal_scrollbar —
 // 높이 SCROLLBAR_HEIGHT_PX 10px)를 얹고 상자 자체 막대는 숨긴다 — 표가 길어도 막대가 표 끝에 떨어지지 않는다.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useApp } from '../../state/app.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { newMonthColumns, newWeekColumns, useScreenFetching } from '../../ui/newColumns.ts'
 import type { WeekTable as WeekTablePayload } from './api.ts'
 
 const WEEK_PX = 100
@@ -163,7 +165,12 @@ export function WeekTable(props: { screen: string; name: string; table: WeekTabl
     return acc
   }, [])
   const frozen = table.widths.reduce((sum, width) => sum + width, 0)
-  const total = frozen + table.weeks.length * WEEK_PX
+  // 다시 받는 동안(조회기간을 늘림) 새로 생길 주차 · 달 열 — 회색 뼈대로 끝에 먼저 세운다(있던 칸은 흐림 그대로 · 받으면 서버 열로).
+  const fetching = useScreenFetching(props.screen)
+  const period = useApp((state) => state.period)
+  const names = table.weeks.map((week) => week.name)
+  const skeleton = [...newWeekColumns(names, period, fetching), ...newMonthColumns(names, period, fetching)].filter((name) => name > (names[names.length - 1] ?? ''))
+  const total = frozen + (table.weeks.length + skeleton.length) * WEEK_PX
   const last = table.columns.length - 1
 
   return (
@@ -175,6 +182,9 @@ export function WeekTable(props: { screen: string; name: string; table: WeekTabl
           ))}
           {table.weeks.map((week) => (
             <col key={week.name} style={{ width: WEEK_PX }} />
+          ))}
+          {skeleton.map((name) => (
+            <col key={`s${name}`} style={{ width: WEEK_PX }} />
           ))}
         </colgroup>
         <thead>
@@ -193,6 +203,11 @@ export function WeekTable(props: { screen: string; name: string; table: WeekTabl
             {table.weeks.map((week) => (
               <th key={week.name} scope="col">
                 {week.label}
+              </th>
+            ))}
+            {skeleton.map((name) => (
+              <th key={`s${name}`} scope="col" className="capa-skeleton-cell" data-skeleton="" aria-label={name}>
+                <span className="capa-skeleton-bar" />
               </th>
             ))}
           </tr>
@@ -224,6 +239,11 @@ export function WeekTable(props: { screen: string; name: string; table: WeekTabl
                     style={line !== null ? boundary(line) : undefined}
                   >
                     {value}
+                  </td>
+                ))}
+                {skeleton.map((name) => (
+                  <td key={`s${name}`} className="capa-skeleton-cell" data-skeleton="" aria-hidden="true" style={line !== null ? boundary(line) : undefined}>
+                    <span className="capa-skeleton-bar" />
                   </td>
                 ))}
               </tr>

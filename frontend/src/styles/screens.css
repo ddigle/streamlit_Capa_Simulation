@@ -767,3 +767,19 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   flex-direction: column;
   align-items: flex-start;
 }
+
+/* 다시 읽는 동안 새로 생길 열의 회색 뼈대(ui/newColumns — grid-04 reload-look (가)) — 칸마다 옅은 막대 하나, 움직임 없음(반짝임 ·
+   애니메이션 없음 — 움직임 줄이기 설정에서도 같은 그림). 칸 폭 · 줄 높이는 그 표 칸 그대로(자리 흔들림 0). 기존 토큰만. */
+.capa-skeleton-cell {
+  animation: none;
+}
+
+.capa-skeleton-bar {
+  display: block;
+  width: 60%;
+  height: 8px;
+  margin: 0 auto;
+  border-radius: 4px;
+  background: var(--capa-border);
+  animation: none;
+}

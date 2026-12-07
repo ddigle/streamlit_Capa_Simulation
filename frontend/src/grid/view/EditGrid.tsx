@@ -116,6 +116,11 @@ export interface EditGridProps {
   local?: LocalGridOptions | null
   /** 감춘 칸(전체 칸 번호 — 보기만, 값은 그대로). */
   hiddenCols?: readonly number[]
+  /**
+   * 다시 여는 동안 새로 생길 값 칸(달 이름 — ui/newColumns) — 표 오른쪽 끝에 움직이지 않는 회색 뼈대 칸으로 먼저 세운다(grid-04 reload-look
+   * (가)). 있던 칸은 부르는 쪽 흐림 그대로, 줄 높이 · 칸 폭 · 있던 칸 자리 그대로. 새 표를 받으면 부르는 쪽이 비운다.
+   */
+  pendingCols?: readonly string[] | undefined
 }
 
 // 화면 끝까지 맞춘 높이의 아래 여백 · 최소 높이 — 지금 그리드 EG_BOTTOM_GAP · EG_MIN_HEIGHT.
@@ -1658,6 +1663,23 @@ export function EditGrid(props: EditGridProps) {
   const trimLast = glideLook && bodyRows > 0 && fillerH === 0
   const sizerH = contentH - (trimLast ? 1 : 0)
   const rowElements = []
+  // 새로 생길 값 칸 뼈대 — 값 칸 폭(VALUE_W)으로 표 끝 뒤에 붙는다(보이는 줄만 — 줄 가상 스크롤과 같은 범위).
+  const pendingCols = toolbarOn ? (props.pendingCols ?? []) : []
+  const skeletonW = pendingCols.length * (props.valueWidth ?? VALUE_W)
+  const skeletonRows = []
+  if (skeletonW) {
+    for (let r = first; r <= last; r += 1) {
+      skeletonRows.push(
+        <div key={r} className="cg-skeleton-row" style={{ top: HEAD_H + r * rowH, height: rowH, left: total, width: skeletonW }}>
+          {pendingCols.map((name) => (
+            <span key={name} className="cg-skeleton-cell capa-skeleton-cell" style={{ width: props.valueWidth ?? VALUE_W }}>
+              <span className="capa-skeleton-bar" />
+            </span>
+          ))}
+        </div>,
+      )
+    }
+  }
   const appendLeft = onAppend ? (lefts[anchor.c] ?? null) : null
   const appendWidth = widths[anchor.c] ?? 0
   for (let r = first; r <= last; r += 1) {
@@ -2059,13 +2081,25 @@ export function EditGrid(props: EditGridProps) {
             aria-colcount={cols}
             aria-readonly={readOnly}
             aria-multiselectable
-            style={{ width: total, height: sizerH }}
+            style={{ width: total + skeletonW, height: sizerH }}
           >
             {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
             <div role="row" aria-rowindex={1} className="cg-head" style={{ height: HEAD_H, width: total, '--cg-head-h': `${HEAD_H}px` } as CSSProperties} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
               {heads}
             </div>
             {rowElements}
+            {skeletonW ? (
+              <div className="cg-skeleton" aria-hidden="true" data-testid="cg-skeleton">
+                <div className="cg-skeleton-row cg-skeleton-head" style={{ top: 0, height: HEAD_H, left: total, width: skeletonW }}>
+                  {pendingCols.map((name) => (
+                    <span key={name} className="cg-skeleton-cell capa-skeleton-cell" style={{ width: props.valueWidth ?? VALUE_W }}>
+                      <span className="capa-skeleton-bar" />
+                    </span>
+                  ))}
+                </div>
+                {skeletonRows}
+              </div>
+            ) : null}
             {appendOn ? (
               // 끝 줄 — 누르면 줄을 더하고 그 줄 첫 칸 편집기가 열린다(지금 glide trailingRowOptions — 머리 바탕 칠 · 올리면 「+」).
               <div className={trimLast ? 'cg-row cg-append is-last' : 'cg-row cg-append'} style={{ top: HEAD_H + rows * rowH, height: trimLast ? rowH - 1 : rowH, width: total }} data-testid="cg-append" aria-hidden="true">
