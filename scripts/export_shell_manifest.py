@@ -29,6 +29,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from capa_simulation import alerts, navigation  # noqa: E402
+from capa_simulation.api import shell_texts  # noqa: E402
 from capa_simulation.components import (  # noqa: E402
     alert_center,
     change_summary,
@@ -169,6 +170,17 @@ def app_constants() -> dict[str, str]:
     return found
 
 
+def tab_texts() -> dict[str, str]:
+    """탭 줄 글 — 지금 탭 줄 글 표에서 고른 열쇠에 React 전용 새 글 표(`api.shell_texts.TAB_TEXT`
+    — 닫을 후보 · 탭 메뉴)를 합친다. 새 열쇠가 지금 글 열쇠와 겹치면 멈춘다(지금 글을 덮지
+    않는다)."""
+    picked = {key: page_tabs.TEXT[key] for key in TAB_TEXT_KEYS}
+    clash = sorted(set(picked) & set(shell_texts.TAB_TEXT))
+    if clash:
+        raise SystemExit(f"React 탭 줄 새 글 열쇠가 지금 글과 겹친다 — {clash}")
+    return {**picked, **shell_texts.TAB_TEXT}
+
+
 def screen_id(spec: navigation.PageSpec) -> str:
     return Path(spec.path).stem
 
@@ -299,7 +311,7 @@ def build() -> dict[str, Any]:
             "attention": alerts.attention_payload(),
         },
         "texts": {
-            "tabs": {key: page_tabs.TEXT[key] for key in TAB_TEXT_KEYS},
+            "tabs": tab_texts(),
             "alarm": {key: alert_center.TEXT[key] for key in ALARM_TEXT_KEYS},
             "levels": dict(alerts.LEVEL_LABELS),
             # 변경 칩 판 묶음(차례 · 머리 글 — `change_summary.GROUPS`).

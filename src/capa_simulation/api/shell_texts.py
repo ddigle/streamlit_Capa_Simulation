@@ -1,0 +1,22 @@
+# Purpose: React 판 탭 줄 새 글 표 — 지금 탭 줄 글 표에 없는 새 앱 몫 글을 둔다.
+
+"""React 탭 줄 새 글(개편 shell-01 · shell-03 — 장부 F10).
+
+지금 앱 파일(`components/page_tabs.py`)은 고치지 않고 새 앱에만 있는 글은 여기 둔다.
+`scripts/export_shell_manifest.py` 가 지금 `page_tabs.TEXT` 에서 고른 글에 이 표를 합쳐 껍데기
+목록 `texts.tabs` 로 싣는다(열쇠가 지금 글과 겹치면 생성기가 멈춘다). 낱말은 이 한 곳에서
+정한다(UI-TXT-06).
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+TAB_TEXT: Final[dict[str, str]] = {
+    # 탭 상한(TAB-01)에서 닫을 후보 하나를 짚는 글(tab-limit (가) — 고정 · 지금 탭 · 주황 점 탭을
+    # 뺀 가장 오래 안 본 탭). 후보 이름을 앞쪽에 두어 알림창 짧은 글(60자)이 끝을 잘라도 이름이
+    # 남는다. 후보가 없으면(모두 점) 지금 글 `limit` 그대로.
+    "limit_pick": (
+        "탭은 {max}개까지 엽니다 — 오래 안 본 「{pick}」 탭을 닫고 「{label}」 화면을 열어 주세요."
+    ),
+}

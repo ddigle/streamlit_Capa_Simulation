@@ -3,6 +3,7 @@
 // HOME 은 고정으로 시작 · 고정 탭은 왼쪽에 모이고 닫기가 없음 · 마지막 탭은 닫지 않음 · 상한 10 은 옮기기 전에 막는다.
 // 고정하지 않은 탭만 끌어서(키보드 Ctrl+Shift+←/→) 차례를 바꾸고, 고정 묶음 앞으로 가지 못한다.
 // 탭 목록은 메모리에만 둔다 — 새로고침하면 HOME 과 주소의 화면만 남는다(받은 답 2026-10-24 · 10-26).
+// 탭마다 마지막으로 본 차례도 메모리에 — 상한 알림이 닫을 후보(가장 오래 안 본 탭)를 짚는다(개편 shell-01 · tab-limit (가)).
 import { createStore, useStore } from 'zustand'
 import { HOME_SCREEN } from '../router/router.ts'
 
@@ -17,6 +18,8 @@ export type ShellState = {
   active: TabKey
   /** 상한에 걸려 열지 못한 화면(탭 줄이 알림 한 줄을 띄운다). */
   refused: TabKey | null
+  /** 탭마다 마지막으로 지금 탭이 된 차례(클수록 최근, 한 번도 안 본 탭은 없음 = 0). 지금 탭이 바뀔 때만 오른다(메모리만). */
+  seen: Readonly<Record<TabKey, number>>
   /** 열거나 고른다. 상한에 걸려 못 열면 거짓(목록은 그대로 두고 refused 만 적음). */
   open: (key: TabKey) => boolean
   /** 닫는다. 고정 탭 · 마지막 탭은 닫지 않는다. 지금 탭을 닫으면 오른쪽(없으면 왼쪽) 이웃이 지금 탭. */
@@ -43,6 +46,37 @@ export function movedIndex(
   return Math.min(Math.max(index, first), tabs.length - 1)
 }
 
+/** 본 차례에 `key` 를 가장 최근으로 적는다(닫힌 탭은 `tabs` 밖이라 걷는다). */
+function viewed(seen: Readonly<Record<TabKey, number>>, key: TabKey, tabs: readonly TabKey[]): Record<TabKey, number> {
+  const next: Record<TabKey, number> = {}
+  let top = 0
+  for (const item of tabs) {
+    const at = seen[item]
+    if (at === undefined) continue
+    next[item] = at
+    top = Math.max(top, at)
+  }
+  for (const at of Object.values(seen)) top = Math.max(top, at)
+  next[key] = top + 1
+  return next
+}
+
+/** 탭 상한에서 닫을 후보(개편 shell-01 · tab-limit (가)) — 고정 · 지금 탭 · 주황 점(저장 · 적용하지 않은 것 — `marked`) 탭을 뺀 가장
+ *  오래 안 본 탭(같으면 왼쪽). 모두 빠지면 null — 알림은 지금 글 그대로. */
+export function limitPick(state: Pick<ShellState, 'tabs' | 'pinned' | 'active' | 'seen'>, marked: (key: TabKey) => boolean): TabKey | null {
+  let pick: TabKey | null = null
+  let oldest = Infinity
+  for (const key of state.tabs) {
+    if (state.pinned.includes(key) || key === state.active || marked(key)) continue
+    const at = state.seen[key] ?? 0
+    if (at < oldest) {
+      pick = key
+      oldest = at
+    }
+  }
+  return pick
+}
+
 export function createShellStore(first: TabKey) {
   const startTabs = first === HOME_SCREEN ? [HOME_SCREEN] : [HOME_SCREEN, first]
   return createStore<ShellState>()((set, get) => ({
@@ -50,17 +84,19 @@ export function createShellStore(first: TabKey) {
     pinned: [HOME_SCREEN],
     active: first,
     refused: null,
+    seen: { [first]: 1 },
     open: (key) => {
       const state = get()
       if (state.tabs.includes(key)) {
-        if (state.active !== key) set({ active: key })
+        if (state.active !== key) set({ active: key, seen: viewed(state.seen, key, state.tabs) })
         return true
       }
       if (state.tabs.length >= MAX_TABS) {
         set({ refused: key })
         return false
       }
-      set({ tabs: [...state.tabs, key], active: key, refused: null })
+      const tabs = [...state.tabs, key]
+      set({ tabs, active: key, refused: null, seen: viewed(state.seen, key, tabs) })
       return true
     },
     close: (key) => {
@@ -70,7 +106,9 @@ export function createShellStore(first: TabKey) {
       const tabs = state.tabs.filter((item) => item !== key)
       // 지금 탭을 닫으면 오른쪽 이웃, 없으면 왼쪽 이웃(지금 앱 page_tabs_state.closed — rest[min(index, len-1)]).
       const active = state.active === key ? (tabs[Math.min(index, tabs.length - 1)] ?? HOME_SCREEN) : state.active
-      set({ tabs, active })
+      // 닫은 탭의 본 차례는 걷고, 지금 탭이 바뀌었으면 새 지금 탭을 가장 최근으로 적는다.
+      const seen = active !== state.active ? viewed(state.seen, active, tabs) : Object.fromEntries(tabs.flatMap((item) => (item in state.seen ? [[item, state.seen[item] ?? 0]] : [])))
+      set({ tabs, active, seen })
     },
     togglePin: (key) => {
       const state = get()

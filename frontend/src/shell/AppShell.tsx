@@ -2,7 +2,7 @@
 // 주소는 지금 앱 주소 그대로: 탭을 고르면 pushState,
 // 뒤로 · 앞으로는 그 주소의 탭을 다시 고른다(상한 거름 뒤). 껍데기 목록 · 상태 · 화면 값은 서버 창구에서 받는다.
 import { useQueryClient } from '@tanstack/react-query'
-import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { useMe } from '../api/client.ts'
 import { endPreviewOnTheme, useGradePreview } from '../state/gradePreview.ts'
@@ -37,7 +37,7 @@ import { withEquipmentUnsaved } from './equipmentUnsaved.ts'
 import { adoptPair, useEquipmentUnsaved } from '../api/equipmentScenario.ts'
 import { PAIR_MOVED_EVENT, type PairMoved } from '../state/pairMove.ts'
 import { shownConditions } from './shownConditions.ts'
-import { createShellStore, MAX_TABS, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
+import { createShellStore, limitPick, MAX_TABS, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { announceLeaving, setTabGate } from './navigate.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
@@ -51,6 +51,7 @@ import { ChangesChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
 import { screenLabelOf } from '../state/processLabels.ts'
 import { LoginGate } from './LoginGate.tsx'
 import { fill, PageTabs, shortText } from './PageTabs.tsx'
+import { limitNotice, type ReformTabTexts } from './tabTexts.ts'
 import { Placeholder } from './Placeholder.tsx'
 import { RunStatus } from './RunStatus.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
@@ -192,6 +193,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const serverChanges = useChanges()
   const localEdits = useLocalEdits()
   const changes = useMemo(() => mergeChanges(serverChanges, localEdits), [serverChanges, localEdits])
+  // 상한 알림이 닫을 후보를 고를 때 읽는 주황 점 · 탭 이름(그린 뒤 적어 둠 — 개편 shell-01).
+  const tabMarks = useRef<Readonly<Record<string, string | undefined>>>({})
+  const tabLabel = useRef<(key: string) => string>((key) => key)
   const shared = useSharedProcess((state) => state)
   useLatestRecheck(status.dataUpdatedAt, status.isFetching)
   const unread = useAlerts((state) => state.rows.filter((row) => !row.read).length)
@@ -271,12 +275,18 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   }, [status.data])
 
   // 탭 상한 — 열지 못한 화면을 알림 칸에 사건 알림 TAB-01(조치 필요)로 낸다. 화면 칸은 지금 탭(지금 탭 줄
-  // flash('limit') — 알림창이 뜨고 Alarm 에 줄이 남는다, 2026-11-03 보드 D3).
+  // flash('limit') — 알림창이 뜨고 Alarm 에 줄이 남는다, 2026-11-03 보드 D3). 글은 닫을 후보 하나를 짚는다 — 고정 · 지금 탭 · 주황 점
+  // 탭을 뺀 가장 오래 안 본 탭, 모두 빠지면 지금 글 그대로(개편 shell-01 · tab-limit (가)). 후보가 바뀌면 짧은 글이 달라 「×2」 대신 새 칸.
   useEffect(() => {
     if (!refused) return
     const spec = manifest.texts.tab_limit
     const label = manifest.screens.find((screen) => screen.id === refused)?.tab_label ?? refused
-    const full = fill(manifest.texts.tabs.limit, { label, max: manifest.max_tabs })
+    const pick = limitPick(store.getState(), (key) => Boolean(tabMarks.current[key]))
+    const full = limitNotice(manifest.texts.tabs as ReformTabTexts, {
+      label,
+      max: manifest.max_tabs,
+      pick: pick === null ? null : tabLabel.current(pick),
+    })
     const current = store.getState().active
     const here = manifest.screens.find((screen) => screen.id === current)
     alertsStore.getState().ingest(
@@ -400,6 +410,10 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
 
   const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
   const { labels: moduleLabels, icons: moduleIcons, titles: moduleTitles } = useModuleTabs()
+  useEffect(() => {
+    tabMarks.current = changes?.marks ?? {}
+    tabLabel.current = (key) => manifest.screens.find((screen) => screen.id === key)?.tab_label ?? moduleLabels.get(key) ?? key
+  })
   const moduleWip = useModuleWip()
   const moduleBox = useModuleBox().data
   // 지금 보는 화면을 적는다 — 바깥 틀이 넣는 알림(쌍 옮김 · 껍데기 상태 · 사이드바 팝업 · 표 도구 막대 · 없는 화면)이 그 화면에 달려 Alarm
