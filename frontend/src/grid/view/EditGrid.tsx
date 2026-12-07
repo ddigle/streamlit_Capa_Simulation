@@ -145,10 +145,10 @@ export interface EditGridProps {
 const FIT_BOTTOM_GAP = 24
 const FIT_MIN_HEIGHT = 360
 
-// 줄 높이 — 범용 편집 그리드 30px(tokens MONTH_GRID_ROW_HEIGHT_PX — 지금 토큰 이름 그대로, 단계 이름 갈음은 views-01 뒤 고를 몫 · 이음매 S3).
+// 줄 높이 — 범용 편집 그리드 30px(줄 높이 단계 「보통」 TOKENS.rowSteps.regular — views-01 단계 이름, 값은 지금 MONTH_GRID_ROW_HEIGHT_PX 와 같음 · 이음매 S3).
 // 머리 줄 — 범용 편집 그리드는 본문 줄 높이를 따른다(views-02 — 표 머리 줄 = 본문 줄, 12-04 M6 (가) · 9차 B25 의 32 를 내림). glide 꼴 표
 // (st.data_editor 짝 — 로컬 편집 표 · editorLook)는 지금 glide 머리 32px 그대로(EDITOR_HEAD_H — formGrid 표 높이 셈도 이 값).
-const ROW_H = TOKENS.constants.MONTH_GRID_ROW_HEIGHT_PX
+const ROW_H = TOKENS.rowSteps.regular
 export const EDITOR_HEAD_H = 32
 // st.data_editor 짝 표 줄 높이 — 지금 glide defaultRowHeight round(2.1875rem) = 31px(줄 선 1px 포함 — 잰 줄 간격 31).
 export const EDITOR_ROW_H = 31

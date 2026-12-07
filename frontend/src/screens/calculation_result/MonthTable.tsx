@@ -3,7 +3,7 @@
 // 위에 손수 가로 막대(ui/HScrollbar — 지금 horizontal_scrollbar, 높이 10px · 넘치지 않으면 길만 숨고 칸 높이는 남아 두 표 첫 행이 맞음)를
 // 얹고 상자 자체 막대는 숨긴다. 분류 칸 폭은 px 로 못박되, 본문이 분류 폭 + 달 두 칸(200px)보다 좁으면 같은 비율로 주고(바닥 = 가장 넓은
 // 칸이 좌우 여백을 다 내준 폭), 달 칸이 80px 만 남으면 분류 칸이 더 좁아지며 제 칸 안에서 바닥 폭을 지킨 채 제 막대로 스크롤한다
-// (지금 split_scroll_columns_style · min_width_scroll_rules). 머리 36px 띠 · 줄 27px, 맨 앞 분류가 바뀔 때마다 줄무늬, 묶음 경계는 바뀐
+// (지금 split_scroll_columns_style · min_width_scroll_rules). 머리 = 줄 27px(줄 높이 촘촘 단계 — views-01), 맨 앞 분류가 바뀔 때마다 줄무늬, 묶음 경계는 바뀐
 // 분류 칸부터 깊을수록 가는 선, 분기가 바뀌는 달 경계는 굵은 선. 칸 글은 서버 글 그대로다(결정 4). 달 칸 가로 자리는 화면 값 칸에 두어
 // 탭을 다녀와도 남는다.
 import { useLayoutEffect, useRef, type CSSProperties, type UIEvent } from 'react'

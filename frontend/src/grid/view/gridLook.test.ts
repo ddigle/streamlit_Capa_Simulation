@@ -86,9 +86,10 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     // views-02 가 바꿈 — 머리 높이를 둘로 가른다: 막대가 선 범용 그리드 = 줄 높이(ROW_H 30), glide 꼴 표 = EDITOR_HEAD_H 32.
     expect(EDIT_GRID_TSX).toMatch(/export const EDITOR_HEAD_H = 32\n/)
     expect(EDIT_GRID_TSX).toMatch(/const headH = !glideLook && props\.toolbar \? rowH : EDITOR_HEAD_H/)
-    expect(EDIT_GRID_TSX).toMatch(/const ROW_H = TOKENS\.constants\.MONTH_GRID_ROW_HEIGHT_PX/)
-    expect(TOKENS.constants.MONTH_GRID_ROW_HEIGHT_PX).toBe(30)
-    expect(rule(NEW_CSS, '.cg-cell')['line-height']).toBe('var(--capa-month-grid-row-height)')
+    // 이음매 S3 — 줄 높이는 views-01 단계 이름(보통)을 읽는다(값은 지금 MONTH_GRID_ROW_HEIGHT_PX 30 과 같음 — rowSteps.test).
+    expect(EDIT_GRID_TSX).toMatch(/const ROW_H = TOKENS\.rowSteps\.regular/)
+    expect(TOKENS.rowSteps.regular).toBe(30)
+    expect(rule(NEW_CSS, '.cg-cell')['line-height']).toBe('var(--capa-row-step-regular)')
     expect(rule(CUR_CSS, '.eg-head')['height']).toBe('var(--eg-head-h, 32px)')
     expect(rule(NEW_CSS, '.cg-head-cell')['line-height']).toBe('var(--cg-head-h, 32px)')
     expect(rule(CUR_CSS, '.eg-hc')['line-height']).toBe('var(--eg-head-h, 32px)')
