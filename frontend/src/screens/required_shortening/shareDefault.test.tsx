@@ -54,7 +54,7 @@ function card(canShare: boolean): CardValues {
   }
 }
 
-function body(props: { canShare: boolean; patch?: (next: Partial<Ask>) => void; onShare?: () => Promise<unknown> }) {
+function body(props: { canShare: boolean; patch?: (next: Partial<Ask>) => void; onShare?: () => Promise<unknown>; locked?: boolean }) {
   return render(
     <ConditionsBody
       card={card(props.canShare)}
@@ -64,6 +64,7 @@ function body(props: { canShare: boolean; patch?: (next: Partial<Ask>) => void; 
       upeh={DEFAULT_UPEH}
       setUpeh={() => undefined}
       onShare={props.onShare}
+      shareLocked={props.locked}
     />,
   )
 }
@@ -122,6 +123,15 @@ describe('조건 카드 「공용 설정」 묶음 끝 저장 단추', () => {
     expect(button.disabled).toBe(false)
   })
 
+  it('화면 값으로 다시 읽는 동안(shareLocked)은 단추가 잠긴다 — 카드가 앞 값인 채 눌리지 않게', () => {
+    const onShare = vi.fn<() => Promise<void>>(() => Promise.resolve())
+    const view = body({ canShare: true, onShare, locked: true })
+    const button = view.container.querySelector('button[data-key="equipment_shortening_share_default"]') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    fireEvent.click(button)
+    expect(onShare).not.toHaveBeenCalled()
+  })
+
   it('아래 등급(canShare 거짓)에는 단추가 없다 — 지금처럼 화면 값만', () => {
     const view = body({ canShare: false, onShare: () => Promise.resolve() })
     expect(view.container.querySelector('[data-key="equipment_shortening_share_default"]')).toBeNull()
@@ -156,6 +166,54 @@ describe('조건 카드 「공용 설정」 묶음 끝 저장 단추', () => {
 })
 
 describe('필요 단축 일정 화면 — 고름은 내 화면만 · 저장 단추로 모두에게', () => {
+  it('고른 뒤 새 카드가 오기 전(다시 읽는 중)에는 단추가 잠겨 앞 카드 값이 PUT 되지 않는다', async () => {
+    const methods: string[] = []
+    let release: () => void = () => undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>((input, init) => {
+        const method = init?.method ?? 'GET'
+        methods.push(method)
+        const answer = () =>
+          envelope({
+            blocks: {
+              'required_shortening/title': { items: ['필요 단축 일정'] },
+              'required_shortening/card.conditions': { items: ['필요 단축 일정 조건', '공용 설정'], icon: 'tune' },
+              'required_shortening/card.values': card(true),
+            },
+            meta: { revision: 'r1', level: 1.1, basis: 'Static', months: [] },
+          })
+        if (method === 'PUT') return Promise.resolve(envelope({ result: 'saved', message: '' }))
+        if (String(input).includes('start=202612')) return new Promise<Response>((resolve) => (release = () => resolve(answer())))
+        return Promise.resolve(answer())
+      }),
+    )
+    act(() => appStore.getState().resolve('r1', [202611, 202701]))
+    const slot = document.createElement('div')
+    document.body.appendChild(slot)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        {createElement(CardSlotContext.Provider, { value: slot }, <RequiredShortening />)}
+      </QueryClientProvider>,
+    )
+    const start = await waitFor(() => {
+      const found = slot.querySelector('select[data-key="equipment_shortening_start_month_v1"]')
+      expect(found).not.toBeNull()
+      return found as HTMLSelectElement
+    })
+    fireEvent.change(start, { target: { value: '202612' } })
+    const button = await waitFor(() => {
+      const found = slot.querySelector('button[data-key="equipment_shortening_share_default"]') as HTMLButtonElement
+      expect(found.disabled).toBe(true)
+      return found
+    })
+    fireEvent.click(button)
+    expect(methods.filter((method) => method === 'PUT')).toEqual([])
+    await act(async () => release())
+    await waitFor(() => expect((slot.querySelector('button[data-key="equipment_shortening_share_default"]') as HTMLButtonElement).disabled).toBe(false))
+  })
+
   it('기간을 고르면 창구 쓰기 없이 화면 값(같은 탭 Space 「필요 단축」 이 읽는 칸)에만 · 단추를 누르면 보인 기간 · 공정을 함께 PUT 하고 결과를 알림창에', async () => {
     const calls: { method: string; url: string; body: unknown }[] = []
     let shown = card(true)

@@ -279,6 +279,7 @@ export default function RequiredShortening() {
             upeh={upeh}
             setUpeh={setUpeh}
             onShare={shareDefault}
+            shareLocked={view.isFetching}
           />
         </SidebarCard>
       ) : null}
@@ -523,6 +524,8 @@ export function ConditionsBody(props: {
   setUpeh: (next: Upeh) => void
   /** 「모두의 기본으로 저장」 단추가 부른다 — 관리자부터(card.canShare)만 단추가 선다. */
   onShare?: (() => Promise<unknown>) | undefined
+  /** 화면 값으로 다시 읽는 동안 단추를 잠근다 — 카드가 아직 앞 값이라 고른 값과 다른 몸이 가지 않게. */
+  shareLocked?: boolean | undefined
 }) {
   const { card, baselines, ask } = props
   if (!card) return null
@@ -637,21 +640,21 @@ export function ConditionsBody(props: {
           {card.absent.text} <Help text={card.absent.help} />
         </p>
       ) : null}
-      {card.canShare && props.onShare ? <ShareDefault label={card.shareLabel} onShare={props.onShare} /> : null}
+      {card.canShare && props.onShare ? <ShareDefault label={card.shareLabel} onShare={props.onShare} locked={props.shareLocked ?? false} /> : null}
       <UpehControls field={card.upeh} upeh={props.upeh} setUpeh={props.setUpeh} />
     </div>
   )
 }
 
 /** 「공용 설정」 묶음 끝 저장 단추 — 누르는 동안 잠가 두 번 누름을 막는다(쓰기는 부르는 쪽). */
-function ShareDefault(props: { label: string; onShare: () => Promise<unknown> }) {
+function ShareDefault(props: { label: string; onShare: () => Promise<unknown>; locked: boolean }) {
   const [busy, setBusy] = useState(false)
   return (
     <Button
       label={props.label}
       icon="save"
       busy={busy}
-      disabled={busy}
+      disabled={busy || props.locked}
       dataKey="equipment_shortening_share_default"
       onClick={() => {
         setBusy(true)

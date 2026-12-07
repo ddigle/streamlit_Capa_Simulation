@@ -173,6 +173,24 @@ def test_a_choice_no_longer_offered_writes_nothing(host: Any) -> None:
     assert _profile() == before
 
 
+def test_a_press_with_the_previous_card_values_writes_nothing(host: Any) -> None:
+    """보인 값 = 저장 값 — 고른 뒤 새 카드가 오기 전에 누른 몸(앞 카드 기간)은 같은 질의로 다시 연
+    카드와 달라 409 로 거절하고 아무것도 쓰지 않는다."""
+    first = _blocks(host)["required_shortening/card.values"]
+    options = [item["value"] for item in first["monthOptions"]]
+    before = _profile()
+    picked = f"start={options[1]}&end={first['end']}"
+    status, answer = _put(
+        host, {"start": first["start"], "end": first["end"], "processes": first["selected"]}, picked
+    )
+    assert (status, answer["error"]) == (409, "filter_changed"), answer
+    assert _profile() == before
+    status, answer = _put(
+        host, {"start": options[1], "end": first["end"], "processes": first["selected"]}, picked
+    )
+    assert status == 200 and answer["data"]["result"] == "saved", answer
+
+
 def test_a_lower_grade_press_writes_nothing(host: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     first = _blocks(host)["required_shortening/card.values"]
     options = [item["value"] for item in first["monthOptions"]]
