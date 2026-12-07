@@ -60,8 +60,9 @@ function findPlace(root: HTMLElement, place: ReturnPlace): HTMLElement | null {
 }
 
 /** 떠난 자리에 초점을 준다. 그 자리가 앞 답(흐림 — data-stale)이라 새 답을 받는 중이면, 새 답이 선 뒤 초점이 아직 그 요소에 있고 그 요소가
- *  다른 갈 곳을 그리게 됐으면 갈 곳이 맞는 요소로 옮기고 없으면 초점을 놓는다(같은 줄 칸이 다른 공정을 그린 채 초점을 쥐지 않게). 돌려준
- *  함수는 지켜보기를 걷는다(화면 칸이 숨거나 내려갈 때). */
+ *  다른 갈 곳을 그리게 됐으면 갈 곳이 맞는 요소로 옮기고 없으면 초점을 놓는다(같은 줄 칸이 다른 공정을 그린 채 초점을 쥐지 않게). 새 답의 표가
+ *  줄어 그 요소가 빠지고 초점이 body 로 떨어졌으면 옮겨 간 같은 줄을 한 번 다시 찾아 준다. 돌려준 함수는 지켜보기를 걷는다(화면 칸이 숨거나
+ *  내려갈 때). */
 export function returnFocusTo(root: HTMLElement, place: ReturnPlace): () => void {
   const held = findPlace(root, place)
   if (!held) return () => undefined
@@ -70,11 +71,19 @@ export function returnFocusTo(root: HTMLElement, place: ReturnPlace): () => void
   const observer = new MutationObserver(() => {
     if (held.isConnected && held.closest('[data-stale]')) return
     observer.disconnect()
-    // 그 사이 사용자가 초점을 옮겼거나 줄이 빠져 초점이 이미 놓였으면 손대지 않는다.
-    if (document.activeElement !== held || held.dataset.returnTo === place.to) return
+    const active = document.activeElement
+    if (held.isConnected) {
+      // 그 사이 사용자가 초점을 옮겼거나 그 요소가 같은 갈 곳을 그리면 손대지 않는다.
+      if (active !== held || held.dataset.returnTo === place.to) return
+    } else if (active !== null && active !== document.body) {
+      // 줄 요소가 빠졌는데 초점이 다른 데 있으면 사용자가 옮긴 것 — 손대지 않는다.
+      return
+    }
+    // 그 요소가 다른 갈 곳을 그리게 됐거나, 새 답의 표가 줄어 그 줄 요소(key = 원래 차례)가 빠져 초점이 떨어졌으면(body · null — 사용자가
+    // 옮긴 것이 아님) 옮겨 간 같은 줄을 한 번 다시 찾는다. 없으면 초점을 놓는다(빠진 요소는 이미 놓였다).
     const moved = findPlace(root, place)
     if (moved) moved.focus({ preventScroll: true })
-    else held.blur()
+    else if (held.isConnected) held.blur()
   })
   observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-stale', 'data-return-to'] })
   return () => observer.disconnect()

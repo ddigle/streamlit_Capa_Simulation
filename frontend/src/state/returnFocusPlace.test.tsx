@@ -156,6 +156,44 @@ describe('떠난 자리 = 열쇠 + 갈 곳 — 표가 새 답으로 바뀌었을
   })
 })
 
+describe('앞 답(흐림) 따라가기 — 새 답의 표가 줄어 떠난 차례의 줄 요소가 빠지면', () => {
+  it('초점이 body 로 떨어진 것이라 옮겨 간 같은 줄을 다시 찾는다 — 흐림 [C, A] 의 A 줄 → 새 답 [A] 의 A 줄(차례 0)', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    expect(document.activeElement).toBe(rows(view.container)[1])
+    await draw(table([A]), true, false)
+    await waitFor(() => expect(focusedName()).toBe('26.12 · DEMO-공정 A'))
+    expect(document.activeElement).toBe(rows(view.container)[0])
+  })
+
+  it('새 답에 그 줄이 없으면(C 만) 남은 다른 공정 줄에 주지 않는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    expect(document.activeElement).toBe(rows(view.container)[1])
+    await draw(table([C]), true, false)
+    await act(async () => undefined)
+    expect(rows(view.container).includes(document.activeElement as HTMLTableRowElement)).toBe(false)
+  })
+
+  it('흐림 동안 사용자가 초점을 옮겼으면 줄 요소가 빠져도 건드리지 않는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    outside.focus()
+    await draw(table([A]), true, false)
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(outside)
+  })
+})
+
 // 합성 확보율 표 — 미달 첫 달 링크(DEMO-공정 B 27.01 · DEMO-공정 D 27.02).
 function months(order: [string, string, number][]): MonthTableBlock {
   return {
