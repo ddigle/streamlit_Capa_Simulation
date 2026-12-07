@@ -1240,44 +1240,25 @@ def signed_sheet_canvas(
     generation: int,
     scope: str,
 ) -> Any:
-    """셈 부호를 단 시트 그림 한 쌍(grid-28) — 지금 `build_availability_sheet_canvas` 와 같은
-    차례(행 모델 → 쌓기 → 라벨 · 월 Figure → 배치 비움 · 고르지 않은 칸 불투명)에
-    `sheet_sum_signs` 덧칠만 더한다(그림 함수는 지금 앱 것 그대로 — 지킴 후보 파일 손 없음)."""
+    """셈 부호를 단 시트 그림 한 쌍(grid-28) — 지금 앱 그림 함수 `build_availability_sheet_canvas`
+    를 그대로 부르고 행 모델 갈고리(`rows_hook`)로 `sheet_sum_signs` 덧칠만 얹는다. 쌓기 · 라벨 ·
+    월 Figure · 배치 비움 · 고르지 않은 칸 불투명은 그 함수 몫이라 월 시트 엔진을 직접 부르지
+    않는다(엔진 `month_figure` 를 쓰는 곳은 지금 앱 셋 그대로)."""
     from capa_simulation.components.availability_sheet_canvas import (
-        AvailabilitySheetCanvas,
-        build_availability_sheet_rows,
+        build_availability_sheet_canvas,
     )
-    from capa_simulation.components.home_figure_common import keep_unselected_opaque
-    from capa_simulation.components.month_sheet_canvas import label_figure, month_figure, stack_rows
-    from capa_simulation.components.plotly_layout import flush_layout_items
 
-    axis = [int(month) for month in view.months]
-    rows = build_availability_sheet_rows(
-        view=view, process_label=process_label, schedule_detail=schedule_detail, selected=selected
-    )
-    sheet_sum_signs(rows, view)
-    height = stack_rows(rows)
-    position = {month: index for index, month in enumerate(axis)}
-    cell = (
-        (position[selected[0]], selected[1])
-        if selected is not None and selected[0] in position
-        else None
-    )
-    labels = label_figure(rows, height)
-    months = month_figure(
-        rows,
-        axis,
-        height,
-        selected_cell=cell,
-        meta={"generation": generation, "scope": scope},
-    )
-    flush_layout_items(labels, months)
-    keep_unselected_opaque(months)
-    return AvailabilitySheetCanvas(
-        labels=labels,
-        months=months,
-        height=height,
-        row_ids=tuple(row.row_id for row in rows),
+    def signs(rows: list[Any]) -> None:
+        sheet_sum_signs(rows, view)
+
+    return build_availability_sheet_canvas(
+        view=view,
+        process_label=process_label,
+        schedule_detail=schedule_detail,
+        selected=selected,
+        generation=generation,
+        scope=scope,
+        rows_hook=signs,
     )
 
 
