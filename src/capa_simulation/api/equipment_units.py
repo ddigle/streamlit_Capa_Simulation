@@ -238,8 +238,8 @@ def _number(value: Any) -> float | None:
 
 def baseline_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str, Any]:
     """작은 편집표 재료 — 편집본 기존 보유대수 네 칸 · 예시 행 수 · 잠금 까닭 · 안내 글."""
+    from capa_simulation.api.equipment_tables import SMALL_EDITOR_APPLY_NOTE
     from capa_simulation.components.equipment_data_workspace import (
-        SMALL_EDITOR_NOTE,
         _example_row_count,
         small_editor_required_note,
     )
@@ -260,7 +260,7 @@ def baseline_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict
         "examples": examples,
         "examplesWarning": EXAMPLES_WARNING.format(count=examples) if examples else None,
         "readOnly": _master_lock(),
-        "applyHelp": f"{small_editor_required_note(BASELINE_TARGET)} {SMALL_EDITOR_NOTE}",
+        "applyHelp": f"{small_editor_required_note(BASELINE_TARGET)} {SMALL_EDITOR_APPLY_NOTE}",
         "notice": notice,
         # 표 막대 CSV 는 설비 화면 내려받기 등급부터(지금 grade_ui.toolbar_scope("equipment.export")
         # — 찾기 · 크게 보기는 남는다).

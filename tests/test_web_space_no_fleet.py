@@ -154,7 +154,9 @@ def test_conditions_heading_and_toggle_texts_match_the_page(
     database = _empty_db(tmp_path, shape)
     page = _page(database)
     (caption,) = [item for item in page.sidebar.caption if item.value == NO_UNITS_MARK]
-    assert caption.proto.help == space_no_fleet.space_no_units_help()
+    # 새 앱 풍선은 스위치 구절을 뺀 새 글 + 지금 꼬리(stale-texts (가)) — 지금 앱 글은 그대로.
+    assert caption.proto.help.endswith(space_no_fleet.SPACE_NO_UNITS_TAIL)
+    assert caption.proto.help != space_no_fleet.space_no_units_help()
     assert not [item for item in page.radio if item.label == "색 기준"]
     (heading,) = [
         item for item in page.markdown if "Space 현황" in item.value and "pending" in item.value
@@ -167,7 +169,10 @@ def test_conditions_heading_and_toggle_texts_match_the_page(
     view = api.get("/views/space-status")
     screen = view["screen"]
     assert screen["noFleet"] is True and view["process"] is None
-    assert screen["card"]["noUnits"] == {"text": NO_UNITS_MARK, "help": caption.proto.help}
+    assert screen["card"]["noUnits"] == {
+        "text": NO_UNITS_MARK,
+        "help": space_no_fleet.space_no_units_help(),
+    }
     assert screen["card"]["options"] == [] and screen["card"]["groups"] == []
     pending = screen["pending"]
     assert pending["heading"]["help"] == heading.proto.help
@@ -176,7 +181,8 @@ def test_conditions_heading_and_toggle_texts_match_the_page(
     assert screen["search"]["targets"] == {}
     fab = api.get("/space/fab/view")["meta"]["toggles"]
     assert fab["edit"]["lock"] is None and not edit.proto.disabled
-    assert fab["compare"]["lock"] == compare.proto.help == space_no_fleet.SAMPLE_COMPARE_LOCK
+    # 견주기 잠김 글은 새 글(stale-texts (가) — 지금 「샘플 데이터에는 …」 은 그대로).
+    assert fab["compare"]["lock"] == space_no_fleet.SAMPLE_COMPARE_LOCK != compare.proto.help
     assert compare.proto.disabled
     floor_page = _page(database, floor="C1-1F")
     locked = _toggle(floor_page, space_editor.EDIT_LABEL)

@@ -6,11 +6,12 @@ import type { EditorModule } from '../../space/bridge.ts'
 import { readScreenValue, screenValues, writeScreenValue } from '../../state/screenValues.ts'
 import { SpaceStatusScreen } from './SpaceStatusScreen.tsx'
 
+// 새 앱 글(stale-texts (가) — 서버 space_no_fleet.NO_UNITS_HELP · SAMPLE_COMPARE_LOCK, 「샘플 데이터」 스위치 구절 없음).
 const NO_UNITS_HELP =
-  '가용설비 현황 「설비 마스터」 탭에서 호기를 입력하거나 「샘플 데이터」 스위치를 켜면 화면을 살펴볼 수 있습니다. 호기가 없어도 본문의 S.PKG FAB 전체 배치(층 블록·영역·글자)는 고치고 저장할 수 있습니다.'
+  '가용설비 현황 「설비 마스터」 탭에서 호기를 입력하면 화면을 살펴볼 수 있습니다. 호기가 없어도 본문의 S.PKG FAB 전체 배치(층 블록·영역·글자)는 고치고 저장할 수 있습니다.'
 const TOGGLES = {
   edit: { label: '배치 편집', help: '층 블록·영역·글자를 끌어 놓아', lock: null, visible: true },
-  compare: { label: '공식과 견주기', help: '견줍니다', lock: '샘플 데이터에는 공식과 견줄 배치가 없습니다.' },
+  compare: { label: '공식과 견주기', help: '견줍니다', lock: '설비 저장본이 없어 공식과 견줄 배치가 없습니다.' },
   arrival: { label: '반입 일정', help: '반입 일정', lock: '층 도면에서 씁니다.' },
 }
 const FLOORS = [{ label: 'C1 1F', param: 'C1-1F', inactive: false, selectable: true }]

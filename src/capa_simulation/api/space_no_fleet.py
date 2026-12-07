@@ -38,12 +38,21 @@ if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession, SpaceEditMode
     from capa_simulation.persistence.equipment_repository import EquipmentSnapshot
 
+# 「조회할 호기 없음」 풍선 — 새 앱 글(stale-texts (가) — 지금 `sample_data.NO_UNITS_HELP` 는 「샘플
+# 데이터」 스위치를 가리키는데 새 앱에는 스위치가 없어 그 구절을 뺀다, 지금 앱 글은 그대로).
+# 가용설비 Summary 카드 · Static 대비 일정 표지 · Space 카드 풍선(뒤에 `SPACE_NO_UNITS_TAIL`)과 필요
+# 단축 일정 카드 표지가 함께 쓴다.
+NO_UNITS_HELP: Final = (
+    "가용설비 현황 「설비 마스터」 탭에서 호기를 입력하면 화면을 살펴볼 수 있습니다."
+)
 # 지금 화면 글(`app_pages/space_status.py`).
 SPACE_NO_UNITS_TAIL: Final = (
     " 호기가 없어도 본문의 S.PKG FAB 전체 배치(층 블록·영역·글자)는 고치고 저장할 수 있습니다."
 )
 NO_FLEET_LAYOUT_LOCK: Final = "설비 마스터를 저장한 뒤 배치를 편집합니다."
-SAMPLE_COMPARE_LOCK: Final = "샘플 데이터에는 공식과 견줄 배치가 없습니다."
+# 호기 없는 화면의 「공식과 견주기」 잠김 글 — 새 앱 글(stale-texts (가) — 지금 「샘플 데이터에는
+# …」 은 없는 스위치를 가리킨다). 이름의 'sample' 은 보이지 않는 열쇠 낱말이라 그대로.
+SAMPLE_COMPARE_LOCK: Final = "설비 저장본이 없어 공식과 견줄 배치가 없습니다."
 FAB_DISCARD_ALL_HELP: Final = (
     "저장 안 한 S.PKG FAB 전체 배치를 버리고 저장본(없으면 기본 배치)으로 돌아갑니다."
 )
@@ -83,10 +92,8 @@ def no_fleet(context: SpaceContext) -> bool:
 
 
 def space_no_units_help() -> str:
-    """「조회할 호기 없음」 풍선 — 공용 글(`NO_UNITS_HELP` — 지금 글 그대로 「샘플 데이터」 스위치를
-    가리킨다) 뒤에 이 화면 한 마디(지금 `SPACE_NO_UNITS_HELP`)."""
-    from capa_simulation.components.sample_data import NO_UNITS_HELP
-
+    """「조회할 호기 없음」 풍선 — 새 앱 공용 글(`NO_UNITS_HELP` — 스위치 구절 없음) 뒤에 이 화면 한
+    마디(지금 `SPACE_NO_UNITS_HELP` 꼬리 그대로)."""
     return NO_UNITS_HELP + SPACE_NO_UNITS_TAIL
 
 
@@ -193,6 +200,7 @@ __all__ = [
     "FAB_DISCARD_ALL_HELP",
     "NOTHING_TO_SAVE",
     "NO_FLEET_LAYOUT_LOCK",
+    "NO_UNITS_HELP",
     "SAMPLE_COMPARE_LOCK",
     "card",
     "fab_only",

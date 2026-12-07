@@ -84,6 +84,13 @@ TABLE_BODY_LIMIT: Final = 8_000_000
 DATE_REFUSAL: Final = "{column} 칸은 YYYY-MM-DD 날짜로 적습니다: {examples}"
 ROWS_REFUSAL: Final = "비가동 일정 줄 꼴이 맞지 않습니다 — 칸 {count}개씩 보냅니다."
 UNDO_CLEARED: Final = "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다"
+# 작은 편집표 「편집본에 적용」 풍선 뒤 글 — 새 앱 글(stale-texts (가) — 지금 `SMALL_EDITOR_NOTE` 의
+# 「탭이나 화면을 옮기면 사라집니다 …」 는 새 앱 거동(옮겨도 남음 — R8)과 반대로 읽혀 「새로고침하면
+# 사라집니다」 로, 저장 자리 글은 그대로). 지금 앱 글은 그대로 둔다. 기존 보유대수 작은
+# 편집표(`equipment_units`)도 이 글을 쓴다.
+SMALL_EDITOR_APPLY_NOTE: Final = (
+    "적용하지 않은 편집은 새로고침하면 사라집니다. 저장은 오른쪽 「저장 전 변경」 한 곳입니다."
+)
 RESTORED: Final = "방금 지운 행을 편집본에 되살렸습니다."
 RESTORED_SKIPPED: Final = " 그 사이 같은 키가 다시 생긴 {count:,}행은 건너뛰었습니다."
 NOTHING_CHOSEN: Final = (
@@ -299,7 +306,6 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
     """작은 편집표 한 벌(비가동 일정) — 지금 `render_small_editor` 의 비가동 갈래가 그리는 재료."""
     from capa_simulation.components.equipment_data_workspace import (
         DELETE_CONFIRM_HELP,
-        SMALL_EDITOR_NOTE,
         small_editor_required_note,
     )
     from capa_simulation.services.equipment_bulk_delete import row_keys
@@ -349,7 +355,7 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
         "csv": _can_csv(),
         "filters": {"설비명": values("설비명"), "비가동유형": values("비가동유형")},
         "texts": {
-            "applyHelp": f"{small_editor_required_note(TARGET_DOWNTIME)} {SMALL_EDITOR_NOTE}",
+            "applyHelp": f"{small_editor_required_note(TARGET_DOWNTIME)} {SMALL_EDITOR_APPLY_NOTE}",
             "deleteHelp": DELETE_CONFIRM_HELP,
             "selectHelp": SELECT_HELP,
             "matchingHelp": SELECT_MATCHING_HELP,

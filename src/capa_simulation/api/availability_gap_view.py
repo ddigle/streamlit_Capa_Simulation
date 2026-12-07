@@ -757,6 +757,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
 
     from capa_simulation import settings
     from capa_simulation.api import figures
+    from capa_simulation.api.space_no_fleet import NO_UNITS_HELP
     from capa_simulation.auth import grades
     from capa_simulation.components.availability_gap_figure import build_availability_gap_figure
     from capa_simulation.components.availability_gap_panel import (
@@ -782,7 +783,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     )
     from capa_simulation.components.literal_markdown import markdown_safe_tildes
     from capa_simulation.components.plotly_layout import hover_chart_config, static_chart_config
-    from capa_simulation.components.sample_data import NO_UNITS_HELP, NO_UNITS_MARK
+    from capa_simulation.components.sample_data import NO_UNITS_MARK
     from capa_simulation.design import tokens
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.persistence.equipment_cache import (

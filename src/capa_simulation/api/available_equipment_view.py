@@ -743,11 +743,12 @@ def _options(frame: pd.DataFrame, column: str) -> list[str]:
 def no_fleet_blocks(opened: Opened) -> dict[str, Any]:
     """호기 없는 Summary › Main — 지금 화면 「샘플 데이터」 끈 모습(12-06 물음 1 (가)). 탐색기를
     부르지 않아 볼 내용 · 보기 · 표현 줄 · 조건 카드 칸 · 조회 조건 패널의 공용 공정 줄이 서지 않고,
-    사이드바 「설비 조회 조건」 카드에 값 한 마디 「조회할 호기 없음」 + 풍선(`NO_UNITS_HELP` —
-    지금 글 그대로 「샘플 데이터」 스위치를 가리킨다), 본문에 「등록된 호기가 없습니다.」 한 줄만
-    둔다. 저장본이 없으면 첫 데이터 안내는 그대로 선다(지금 `first_action` 은 스위치와 무관). 호기
-    알림은 싣지 않는다(해소 칸도 없음)."""
-    from capa_simulation.components.sample_data import NO_UNITS_HELP, NO_UNITS_MARK
+    사이드바 「설비 조회 조건」 카드에 값 한 마디 「조회할 호기 없음」 + 풍선(새 앱 글
+    `space_no_fleet.NO_UNITS_HELP` — 스위치 구절 없음, stale-texts), 본문에 「등록된 호기가
+    없습니다.」 한 줄만 둔다. 저장본이 없으면 첫 데이터 안내는 그대로 선다(지금 `first_action` 은
+    스위치와 무관). 호기 알림은 싣지 않는다(해소 칸도 없음)."""
+    from capa_simulation.api.space_no_fleet import NO_UNITS_HELP
+    from capa_simulation.components.sample_data import NO_UNITS_MARK
 
     out: dict[str, Any] = {
         f"{SUMMARY}/no_units": {"text": NO_UNITS_MARK, "help": NO_UNITS_HELP},

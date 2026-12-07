@@ -30,6 +30,7 @@ from capa_simulation.api import available_equipment_view as view
 from capa_simulation.api import equipment_drafts, grid_drafts
 from capa_simulation.api import equipment_main_view as main
 from capa_simulation.api.identity_gate import RequestIdentityGate
+from capa_simulation.api.space_no_fleet import NO_UNITS_HELP
 from capa_simulation.components.process_field import FIELD_KEY as PROCESS_FIELD_KEY
 from capa_simulation.components.sample_data import NO_UNITS_MARK, SAMPLE_TOGGLE_KEY
 from capa_simulation.persistence.equipment_cache import clear_equipment_repository
@@ -212,7 +213,9 @@ def test_an_empty_fleet_summary_is_the_page_with_the_sample_off(tmp_path: Path, 
         status, body = _call(server, "GET", "/views/available-equipment?tab=summary")
         assert status == 200, body
         blocks = body["data"]["blocks"]
-        assert blocks[f"{view.SUMMARY}/no_units"] == {"text": mark.value, "help": mark.proto.help}
+        # 풍선은 새 앱 글(스위치 구절 없음 — stale-texts (가)), 지금 앱 글은 그대로.
+        assert blocks[f"{view.SUMMARY}/no_units"] == {"text": mark.value, "help": NO_UNITS_HELP}
+        assert mark.proto.help != NO_UNITS_HELP
         (line,) = blocks[f"{view.SUMMARY}/empty"]["items"]
         assert line == view.NO_FLEET_TEXT and line in captions
         for name in ("card", "filters", "process", "picker", "weekly.heading", "error"):
