@@ -211,7 +211,7 @@ def test_the_single_field_bodies_still_write_quietly(host: Any) -> None:
     assert (_profile().start_month, _profile().end_month) == (options[0], options[1])
 
 
-def test_saving_an_empty_board_drops_stored_processes_this_scenario_cannot_offer(
+def test_saving_an_empty_board_keeps_stored_processes_this_scenario_cannot_offer(
     host: Any,
 ) -> None:
     """리드 답(L21 D7 — 붙든 거동을 뒤집음): 공용 설정 공정이 모두 이 시나리오에 없어(「고를
