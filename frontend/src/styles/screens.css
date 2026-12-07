@@ -604,6 +604,11 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   font-weight: 400;
   color: var(--capa-text-muted);
 }
+/* 줄 높이를 준 표(DataTable rowPx — 필요 단축 일정 Qual 결과 표 30)는 머리 줄도 그 높이(views-02 — 표 머리 줄 = 본문 줄, 12-04 M6 (가)).
+   기본 31px 표 머리 32 는 views-01 줄 단계 답과 함께 옮긴다(held_part). */
+.capa-table[data-row-px] thead th {
+  height: var(--capa-table-row);
+}
 .capa-th {
   display: flex;
   align-items: center;

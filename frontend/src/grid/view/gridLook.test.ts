@@ -1,6 +1,7 @@
 // Purpose: 편집 표 · 설비 마스터 칸 꼴을 지금 그리드 CSS(eg_core.css · grid_shared cells.css)와 맞댄다 — 바뀐 칸(칠 + 왼쪽 위 세모)과 분류 칸 · 잠긴 칸 바탕(잠긴 칸 한 토큰)이 같은 선언이다(결정 9).
 // 지금 그리드의 --eg-* · --emg-* 칠 이름은 서버 팔레트(edit_grid.palette · grid_shared)가 같은 파이썬 토큰으로 채우므로 --capa-grid-* 로 옮겨 견준다.
 import { describe, expect, it } from 'vitest'
+import { TOKENS } from '../../tokens/gen/tokens.ts'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -78,13 +79,16 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(rule(NEW_CSS, '.cg-key')['background']).toBeUndefined()
   })
 
-  it('머리 줄은 32px(지금 eg_core.js headH 기본값 — 부르는 쪽이 headHeight 를 넘기지 않음)이고 머리 칸 줄 높이도 같으며, 머리 아래 선은 진한 선 하나다', () => {
+  it('머리 줄 — 범용 편집 그리드(막대)는 본문 줄 높이 30 을 따르고(views-02 머리 = 줄 — 지금 eg_core.js headH 32 와 일부러 다름), glide 꼴 표는 32 · 머리 칸 줄 높이도 같으며, 머리 아래 선은 진한 선 하나다', () => {
     expect(CUR_CORE_JS).toMatch(/headH: 32,/)
     expect(CUR_CORE_JS).toMatch(/S\.headH = Number\(data\.headHeight\) \|\| 32/)
     expect(CUR_GRID_PY).not.toMatch(/head_?[hH]eight/)
-    expect(EDIT_GRID_TSX).toMatch(/export const HEAD_H = 32\n/)
-    // 머리 높이는 줄 높이(rowHeight)를 따르지 않는다 — 모든 자리가 HEAD_H 를 쓴다.
-    expect(EDIT_GRID_TSX).not.toMatch(/headH = rowH/)
+    // views-02 가 바꿈 — 머리 높이를 둘로 가른다: 막대가 선 범용 그리드 = 줄 높이(ROW_H 30), glide 꼴 표 = EDITOR_HEAD_H 32.
+    expect(EDIT_GRID_TSX).toMatch(/export const EDITOR_HEAD_H = 32\n/)
+    expect(EDIT_GRID_TSX).toMatch(/const headH = !glideLook && props\.toolbar \? rowH : EDITOR_HEAD_H/)
+    expect(EDIT_GRID_TSX).toMatch(/const ROW_H = TOKENS\.constants\.MONTH_GRID_ROW_HEIGHT_PX/)
+    expect(TOKENS.constants.MONTH_GRID_ROW_HEIGHT_PX).toBe(30)
+    expect(rule(NEW_CSS, '.cg-cell')['line-height']).toBe('var(--capa-month-grid-row-height)')
     expect(rule(CUR_CSS, '.eg-head')['height']).toBe('var(--eg-head-h, 32px)')
     expect(rule(NEW_CSS, '.cg-head-cell')['line-height']).toBe('var(--cg-head-h, 32px)')
     expect(rule(CUR_CSS, '.eg-hc')['line-height']).toBe('var(--eg-head-h, 32px)')

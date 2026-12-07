@@ -301,6 +301,8 @@ export function DataTable(props: {
 }) {
   const { screen, name, table } = props
   const rowPx = props.rowPx ?? ROW_PX
+  // 머리 줄 높이 — 줄 높이를 준 표는 그 높이(머리 = 줄 — views-02), 기본 표는 지금 glide 머리 32.
+  const headPx = props.rowPx ?? HEADER_PX
   // 표가 바뀌어 내려받지 못했을 때 그 화면 값을 다시 받는다(질의 칸 밖 — 시험 판에서는 없음).
   const queryClient = useContext(QueryClientContext)
   const carried = table.csv
@@ -393,7 +395,7 @@ export function DataTable(props: {
   const maxHeight = table.height === 'content' ? undefined : table.height
   // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
   const slice = virtual
-    ? rowWindow(order.length, scrollTop, (full && viewport ? viewport : (maxHeight ?? 560)) - HEADER_PX, rowPx)
+    ? rowWindow(order.length, scrollTop, (full && viewport ? viewport : (maxHeight ?? 560)) - headPx, rowPx)
     : { start: 0, end: order.length }
   const empty = table.rows.length === 0
 
@@ -476,7 +478,7 @@ export function DataTable(props: {
     const element = scroller.current
     if (!target || !element) return
     const top = target.position * rowPx
-    const room = element.clientHeight - HEADER_PX
+    const room = element.clientHeight - headPx
     if (top < element.scrollTop) element.scrollTop = top
     else if (top + rowPx > element.scrollTop + room) element.scrollTop = top + rowPx - room
   }
@@ -514,6 +516,8 @@ export function DataTable(props: {
       data-key={`${screen}_${name}`}
       data-testid={`table-${name}`}
       data-full={full || undefined}
+      // 줄 높이를 준 표(rowPx)는 머리 줄도 그 높이(views-02 — 표 머리 = 줄, screens.css [data-row-px]). 기본 31px 표 머리 32 는 그대로.
+      data-row-px={props.rowPx ? true : undefined}
       style={props.rowPx ? ({ '--capa-table-row': `${props.rowPx}px` } as CSSProperties) : undefined}
     >
       <div className="capa-table-tools" data-open={searching || full || picking || undefined}>

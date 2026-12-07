@@ -8,7 +8,7 @@ import type { Fmt } from '../../grid/core/format.ts'
 import type { OpSender } from '../../grid/history/sender.ts'
 import { LocalTable } from '../../grid/model/local.ts'
 import type { GridStore } from '../../grid/model/store.ts'
-import { EDITOR_ROW_H, HEAD_H } from '../../grid/view/EditGrid.tsx'
+import { EDITOR_HEAD_H, EDITOR_ROW_H } from '../../grid/view/EditGrid.tsx'
 
 // 칸 글 — 지금 그리드 글 표(services/edit_grid_texts)의 머리 몇 줄. 표 도구가 없어 요약 · 오류 글만 쓴다.
 const TEXTS = {
@@ -71,5 +71,5 @@ export function readRows(grid: FormGrid): { rows: (number | null)[][]; bad: numb
 /** 표 높이 — 지금 glide 월별 표(머리 32 + 줄 31 + 둘레 2 — 잰 상자 95 ~ 96px). 편집 표 glide 꼴(editorLook)은 이 높이를 내용 높이와
  *  상한 350 으로 스스로 셈한다. */
 export function gridHeight(rows: number): number {
-  return HEAD_H + EDITOR_ROW_H * rows + 2
+  return EDITOR_HEAD_H + EDITOR_ROW_H * rows + 2
 }
