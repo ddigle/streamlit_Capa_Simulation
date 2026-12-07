@@ -51,6 +51,10 @@
 .capa-home-title-row:not([data-band]) .capa-home-title {
   flex: 0 1 auto;
 }
+/* 제목 + 표 보기 단추 줄 묶음(views-11) — 넓은 창은 상자 없이 제목 줄의 칸 그대로(지금 줄 꼴 · 28px 틈), 좁은 창 규칙은 아래 640px 묶음. */
+.capa-home-title-head {
+  display: contents;
+}
 .capa-home-title-bar {
   display: inline-block;
   flex: none;
@@ -713,6 +717,17 @@
   }
   .capa-home-title-row:not([data-band]) .capa-home-title {
     flex: 1 0 100%;
+  }
+  /* 표 보기 단추 줄이 있는 제목 줄(views-11)은 제목 + 단추 줄이 첫 줄 — 범례 · 요약 엑셀은 지금처럼 둘째 줄에 함께(셋째 줄로 밀리지 않음). */
+  .capa-home-title-row:not([data-band]) .capa-home-title-head {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    gap: 28px;
+    min-width: 0;
+  }
+  .capa-home-title-row:not([data-band]) .capa-home-title-head .capa-home-title {
+    flex: 0 1 auto;
   }
 }
 /* 사이드바 조건 카드 안 꺼진 토글 길 1px 윤곽(지금 sidebar_style condition_switch_off — TEXT_MUTED). */

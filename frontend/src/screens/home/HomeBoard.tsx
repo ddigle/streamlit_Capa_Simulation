@@ -17,13 +17,25 @@ const LEGEND: readonly [string, string][] = [
 ]
 const SCROLL_KEY = 'board.scroll'
 
-export function SectionTitle(props: { text: string; mark?: { caption: string; help: string } | null; band?: boolean; name: string; children?: ReactNode }) {
+export function SectionTitle(props: { text: string; mark?: { caption: string; help: string } | null; band?: boolean; name: string; head?: ReactNode; children?: ReactNode }) {
+  const title = (
+    <h2 className="capa-home-title" title={props.text}>
+      <span aria-hidden="true" className="capa-home-title-bar" />
+      <span className="capa-home-title-text">{props.text}</span>
+    </h2>
+  )
   return (
     <div className="capa-home-title-row" data-band={props.band || undefined} data-key={props.name}>
-      <h2 className="capa-home-title" title={props.text}>
-        <span aria-hidden="true" className="capa-home-title-bar" />
-        <span className="capa-home-title-text">{props.text}</span>
-      </h2>
+      {/* 제목 곁 표 보기 단추 줄(views-11)은 제목과 한 묶음 — 넓은 창은 묶음 상자 없이(display: contents) 지금 줄 그대로, 좁은 창(640 이하)은
+          묶음이 첫 줄(제목 + 단추 줄)이 되어 범례 · 요약 엑셀이 지금처럼 둘째 줄에 함께 선다(셋째 줄로 밀리지 않음). */}
+      {props.head ? (
+        <div className="capa-home-title-head">
+          {title}
+          {props.head}
+        </div>
+      ) : (
+        title
+      )}
       {props.mark ? (
         // 제목 줄 끝 회색 표지 — 지금 st.caption(mark, help=mark_help): 글 뒤 물음표 ⓘ 에 Streamlit 풍선(공용 풍선 부품).
         <span className="capa-home-title-mark">
@@ -253,16 +265,21 @@ export function HomeBoard(props: {
   }
   return (
     <section className="capa-home-panel" data-key="home_dashboard_panel" style={{ gap: layout.panel_gap, ...grid }}>
-      <SectionTitle text={sections.lob} name="lob_title_row">
-        {props.views ? (
-          <ViewSwitch
-            block={props.views.block}
-            value={props.views.lob}
-            name="home_lob_view"
-            label={`${sections.lob} 보기`}
-            onChange={(view) => props.views?.onChange('lob', view)}
-          />
-        ) : null}
+      <SectionTitle
+        text={sections.lob}
+        name="lob_title_row"
+        head={
+          props.views ? (
+            <ViewSwitch
+              block={props.views.block}
+              value={props.views.lob}
+              name="home_lob_view"
+              label={`${sections.lob} 보기`}
+              onChange={(view) => props.views?.onChange('lob', view)}
+            />
+          ) : null
+        }
+      >
         <StatusLegend />
         {props.sheet}
       </SectionTitle>
