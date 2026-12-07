@@ -70,6 +70,10 @@ GAP_FILE_PATH: Final = "/views/available-equipment/gap/{name}"
 GAP: Final = f"{SUMMARY}/gap"
 # 「그 화면으로」 가 열 탭 길 — 지금 `tab_name(EQUIPMENT_SUMMARY_TAB, EQUIPMENT_GAP_TAB)`.
 GAP_TAB_PATH: Final = "Summary › Static 대비 일정"
+# 시트 셈 부호(grid-28 sheet-sum-signs (가)) — 세 묶음 가용 줄 이름. 「+」 는 달지 않는다(대여 값이
+# 음수라 「+ 대여」 가 거꾸로 읽힘 — UI-DAT-05). 줄 이름은 시트 그림 라벨 칸에만(근거 카드 제목 ·
+# 시트 CSV 「항목」 · 시트 엑셀은 지금 「가용」 그대로).
+SHEET_SUM_LABEL: Final = "= 가용"
 ALL_PROCESSES: Final = "전체 합계"
 RESULT_VIEWS: Final = ("가용대수 비교", "분류별 내역", "확보율 교차검증")
 DETAIL_MODES: Final = ("시트", "호기 목록")
@@ -775,7 +779,6 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         _unit_filtered_sheet,
         _unit_table,
     )
-    from capa_simulation.components.availability_sheet_canvas import build_availability_sheet_canvas
     from capa_simulation.components.home_dimensions import (
         DASHBOARD_LABEL_COLUMN_WIDTH_PX,
         NARROW_LABEL_COLUMN_WIDTH_PX,
@@ -1145,7 +1148,10 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         cell = (ask.cell[1], ask.cell[2])
 
     def draw() -> Any:
-        return build_availability_sheet_canvas(
+        # 시트 그림은 셈 부호를 단 꼴(grid-28) — 지금 앱 그림
+        # 함수(build_availability_sheet_canvas)와 같은 행 모델 · 그림 함수를 쓰고 행 모델에만
+        # 덧칠한다(지금 앱 그림 · 시트 엑셀 · CSV 는 그대로).
+        return signed_sheet_canvas(
             view=view,
             process_label=process_label,
             schedule_detail=sheet.schedule_detail,
@@ -1176,6 +1182,99 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     }
     gap.blocks[f"{GAP}.evidence"] = _evidence(sheet, cell, opened, view.months)
     return gap
+
+
+def sheet_sum_signs(rows: Sequence[Any], view: SheetView) -> None:
+    """시트 행 모델에 셈 부호를 덧칠한다(grid-28 sheet-sum-signs (가)) — 세 묶음(Static · 기준정보 ·
+    설비 일정 기준 · GAP) 가용 줄 이름을 「= 가용」 으로, 그 줄 칸은 화면에 적힌 두 자리 수로
+    보유 + 대여를 다시 셈해 적힌 가용과 다르면(반올림) 값 앞 「≈」, 기준정보 가용 ≠ 보유 + 대여인 달
+    (`view.mismatch` — Static 가용 칸은 이미 ⚠)은 GAP 가용 칸에도 ⚠(그 달 Static · GAP 은 「≈」 를
+    두지 않음 — ⚠ 가 까닭). 값이 없는 칸(「—」)은 그대로. 풍선 · 줄 id 는 그대로다."""
+    from capa_simulation.components.availability_sheet_canvas import sheet_value_text
+    from capa_simulation.components.formula_text import APPROX, equals_mark, written_total
+    from capa_simulation.components.month_sheet_canvas import EMPTY
+    from capa_simulation.services.availability_sheet import (
+        GAP_ROWS,
+        ROW_GAP_AVAILABLE,
+        ROW_STATIC_AVAILABLE,
+        SCHEDULE_ROWS,
+        STATIC_ROWS,
+    )
+
+    by_id = {row.row_id: row for row in rows}
+    months = [int(month) for month in view.months]
+    for owned_id, lent_id, available_id in (STATIC_ROWS, SCHEDULE_ROWS, GAP_ROWS):
+        owned, lent, available = by_id[owned_id], by_id[lent_id], by_id[available_id]
+        available.label = SHEET_SUM_LABEL
+        for index, cell in available.cells.items():
+            text = cell.text
+            if not text or text == EMPTY:
+                continue
+            month = months[index] if index < len(months) else None
+            if month is not None and month in view.mismatch:
+                if available_id == ROW_GAP_AVAILABLE and not text.endswith(" ⚠"):
+                    cell.text = f"{text} ⚠"
+                continue
+            if available_id == ROW_STATIC_AVAILABLE and text.endswith(" ⚠"):
+                continue
+            owned_cell, lent_cell = owned.cells.get(index), lent.cells.get(index)
+            if owned_cell is None or lent_cell is None:
+                continue
+            total = written_total(owned_cell.text, lent_cell.text)
+            if total is None:
+                continue
+            if equals_mark(text, sheet_value_text(available_id, total)) == APPROX:
+                cell.text = f"{APPROX} {text}"
+
+
+def signed_sheet_canvas(
+    *,
+    view: SheetView,
+    process_label: str,
+    schedule_detail: str,
+    selected: tuple[int, str] | None,
+    generation: int,
+    scope: str,
+) -> Any:
+    """셈 부호를 단 시트 그림 한 쌍(grid-28) — 지금 `build_availability_sheet_canvas` 와 같은
+    차례(행 모델 → 쌓기 → 라벨 · 월 Figure → 배치 비움 · 고르지 않은 칸 불투명)에
+    `sheet_sum_signs` 덧칠만 더한다(그림 함수는 지금 앱 것 그대로 — 지킴 후보 파일 손 없음)."""
+    from capa_simulation.components.availability_sheet_canvas import (
+        AvailabilitySheetCanvas,
+        build_availability_sheet_rows,
+    )
+    from capa_simulation.components.home_figure_common import keep_unselected_opaque
+    from capa_simulation.components.month_sheet_canvas import label_figure, month_figure, stack_rows
+    from capa_simulation.components.plotly_layout import flush_layout_items
+
+    axis = [int(month) for month in view.months]
+    rows = build_availability_sheet_rows(
+        view=view, process_label=process_label, schedule_detail=schedule_detail, selected=selected
+    )
+    sheet_sum_signs(rows, view)
+    height = stack_rows(rows)
+    position = {month: index for index, month in enumerate(axis)}
+    cell = (
+        (position[selected[0]], selected[1])
+        if selected is not None and selected[0] in position
+        else None
+    )
+    labels = label_figure(rows, height)
+    months = month_figure(
+        rows,
+        axis,
+        height,
+        selected_cell=cell,
+        meta={"generation": generation, "scope": scope},
+    )
+    flush_layout_items(labels, months)
+    keep_unselected_opaque(months)
+    return AvailabilitySheetCanvas(
+        labels=labels,
+        months=months,
+        height=height,
+        row_ids=tuple(row.row_id for row in rows),
+    )
 
 
 def _chart_config(config: Mapping[str, Any], can_export: bool) -> dict[str, Any]:
