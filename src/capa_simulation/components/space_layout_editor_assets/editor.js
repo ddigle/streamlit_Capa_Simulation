@@ -39,6 +39,14 @@ export default function (component) {
   // FAB 전체 도면. 층 블록(kind 'block')은 이 범위에만 있고, 보기 전용에서 누르면 연결된 층이 열린다.
   const FAB = SCOPE === 'fab'
   host.classList.toggle('is-fab', FAB)
+  // React 판 주인이 넘기는 켬 깃발(`data.reactFlags` — 개편 1차 views-35 · 36 · 38, 창구 `api/space_editor.py` `ISLAND_FLAGS`).
+  // 지금 앱(Streamlit 부품)은 넘기지 않아 모두 꺼지고 아래 깃발 갈래는 하나도 서지 않는다(지금 꼴 그대로). 켠 판만 — 끄는 호기가
+  // 이웃 둘 사이와 같은 간격에 붙고 간격 수치를 보임(편집), 층 편집 왼쪽 칸 「선택 창」, Alt 누른 동안 · 「↔ 거리」 단추로 두 호기
+  // 사이 거리(층 보기 · 편집).
+  const REACT_FLAGS = data.reactFlags && typeof data.reactFlags === 'object' ? data.reactFlags : {}
+  const EVEN_GAP = REACT_FLAGS.evenGap === true && !VIEW
+  const SELECT_PANE = REACT_FLAGS.selectPane === true && !VIEW && !FAB
+  const DISTANCE = REACT_FLAGS.distance === true && !FAB
   // 블록 글자(배치·미배치 대수, 점유율). epoch 밖이라 같은 epoch 회차에도 새 값으로 다시 쓴다.
   const LINK_STATS = data.linkStats || {}
   // 층을 열기 전 확인 창 글(`{target}` 자리 — 「C1 3F」). 버려질 층 사용 편집이 있을 때만 오고 epoch 밖이다.
@@ -270,6 +278,115 @@ export default function (component) {
   const badgesLayer = svg.querySelector('.sle-short-badges')
   const overlay = svg.querySelector('.sle-overlay')
   const guidesLayer = svg.querySelector('.sle-guides')
+  // 개편 1차 켬 깃발 갈래의 자리(켠 판만 — 꺼지면 아무것도 세우지 않아 지금 꼴 그대로다). 층 편집 왼쪽 칸 맨 아래 접는 구획
+  // 「선택 창」(views-36), 도구 줄 「고른 곳 보기」 곁 「↔ 거리」 단추와 도면 맨 위 거리 층(views-38)을 한 번만 세운다(같은 칸에
+  // 다시 불리면 그대로 쓴다). 접힘은 다른 구획처럼 `applySections` 가 단다. 꼴은 `adoptReformCss` 의 서식표다.
+  if (SELECT_PANE && !q('.sle-sec[data-sec="select-pane"]')) {
+    const section = document.createElement('section')
+    section.className = 'sle-sec sle-edit-only'
+    section.dataset.sec = 'select-pane'
+    const head = document.createElement('button')
+    head.type = 'button'
+    head.className = 'sle-sec-head'
+    head.setAttribute('aria-expanded', 'true')
+    head.textContent = '선택 창'
+    const body = document.createElement('div')
+    body.className = 'sle-sec-body sle-selpane'
+    const note = document.createElement('div')
+    note.className = 'sle-selpane-note'
+    note.textContent = '겹친 차례 · 위 → 아래'
+    const list = document.createElement('div')
+    list.className = 'sle-selpane-list'
+    list.setAttribute('role', 'listbox')
+    list.setAttribute('aria-label', '선택 창 — 도면 위 것을 겹친 차례(위 → 아래)로. 줄을 누르거나 ↑ · ↓ 로 옮겨 Enter 로 고릅니다')
+    body.append(note, list)
+    section.append(head, body)
+    q('.sle-side-scroll').append(section)
+  }
+  if (DISTANCE && !q('.sle-distance-toggle')) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'sle-distance-toggle'
+    button.setAttribute('aria-pressed', 'false')
+    button.title = '두 호기 사이 거리 — 켠 동안(Alt 를 누른 동안도) 고른 호기에서 마우스 아래 호기까지 가로 · 세로 거리를 칸으로 보입니다'
+    button.textContent = '↔ 거리'
+    q('.sle-zoom').after(button)
+  }
+  if (DISTANCE && !svg.querySelector('.sle-distance')) {
+    const measure = document.createElementNS(NS, 'g')
+    measure.setAttribute('class', 'sle-distance')
+    measure.setAttribute('aria-hidden', 'true')
+    svg.append(measure)
+  }
+  const selectPaneList = SELECT_PANE ? q('.sle-selpane-list') : null
+  const distanceButton = DISTANCE ? q('.sle-distance-toggle') : null
+  const distanceLayer = DISTANCE ? svg.querySelector('.sle-distance') : null
+  if (distanceButton) {
+    distanceButton.setAttribute('aria-pressed', String(Boolean(S.distanceButton)))
+    distanceButton.onclick = () => {
+      S.distanceButton = !S.distanceButton
+      distanceButton.setAttribute('aria-pressed', String(S.distanceButton))
+      showDistance()
+    }
+  }
+  if (DISTANCE) {
+    // Alt 를 누른 동안(끌지 않을 때)과 마우스 아래 호기 — 듣는 쪽은 칸마다 한 번 달고(편집기 칸이 내려가면 함께 사라진다) 실행마다
+    // 판단 함수만 새로 건다. 마우스 움직임의 Alt 도 본다(초점이 편집기 밖이어도 누른 채 움직이면 선다).
+    S.distanceEvent = (event) => {
+      if (event.type === 'keydown' || event.type === 'keyup') {
+        if (event.key !== 'Alt') return
+        S.distanceAlt = event.type === 'keydown'
+        // Alt 를 떼어도 브라우저 메뉴로 초점이 가지 않게(편집기 안에서만 — 장부 views-38).
+        if (event.type === 'keyup') event.preventDefault()
+      } else if (event.type === 'pointerleave') {
+        S.distanceHover = null
+      } else {
+        S.distanceAlt = event.altKey
+        const node = event.target && event.target.closest ? event.target.closest('.sle-item') : null
+        S.distanceHover = node && svg.contains(node) ? node.dataset.id : null
+      }
+      showDistance()
+    }
+    if (!S.distanceBound) {
+      S.distanceBound = true
+      const relay = (event) => S.distanceEvent(event)
+      host.addEventListener('keydown', relay)
+      host.addEventListener('keyup', relay)
+      svg.addEventListener('pointermove', relay)
+      svg.addEventListener('pointerleave', relay)
+    }
+  }
+  if (selectPaneList) {
+    // 선택 창 줄을 누르거나 ↑ · ↓(Home · End)로 옮겨 Enter · Space 로 고른다 — 도면 누름과 같은 고름(`select`)이라 겹친 순서 ·
+    // 「적용」 표지는 바뀌지 않는다. 다룬 키는 도면 키 처리(`host.onkeydown` — 방향키는 고른 것 옮기기)로 올려 보내지 않는다.
+    const rowOf = (node) => (node && node.closest ? node.closest('.sle-selpane-row') : null)
+    selectPaneList.onclick = (event) => {
+      const row = rowOf(event.target)
+      if (!row || !S.items.has(row.dataset.id)) return
+      S.paneFocus = row.dataset.id
+      select(row.dataset.id)
+      row.focus({ preventScroll: true })
+    }
+    selectPaneList.onkeydown = (event) => {
+      const rows = [...selectPaneList.children]
+      const at = rows.indexOf(rowOf(event.target))
+      if (event.key === 'Enter' || event.key === ' ') {
+        if (at < 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        S.paneFocus = rows[at].dataset.id
+        if (S.items.has(rows[at].dataset.id)) select(rows[at].dataset.id)
+        return
+      }
+      const next = paneStep(event.key, at, rows.length)
+      if (next === null) return
+      event.preventDefault()
+      event.stopPropagation()
+      S.paneFocus = rows[next].dataset.id
+      for (const node of rows) node.tabIndex = node === rows[next] ? 0 : -1
+      rows[next].focus({ preventScroll: true })
+    }
+  }
   const stage = q('.sle-stage')
   const resizeHandle = q('.sle-resize')
   const bodyBox = q('.sle-body')
@@ -965,6 +1082,125 @@ export default function (component) {
     return out
   }
   // </edit-tools>
+
+  // 개편 1차 켬 깃발 갈래의 판정(순수 함수) — 같은 간격 붙임(views-35) · 두 호기 사이 거리(views-38) · 선택 창 줄(views-36). 켬
+  // 깃발(`REACT_FLAGS`)이 꺼진 지금 앱 판에서는 부르지 않는다. `tests/test_space_editor_reform_js.py` 가 아래 두 표시 줄 사이를
+  // 떼어 node 로 돌린다 — 바깥 이름을 쓰지 않는다.
+  // <reform-tools>
+  // 두 상자({x, y, w, h})가 axis 축과 다른 축에서 넓이로 겹치는가 — 가로(x) 간격이면 같은 줄(y 범위가 겹침), 세로(y)면 같은 칸.
+  function sameLane(a, b, axis) {
+    const e = 1e-6
+    return axis === 'x' ? a.y < b.y + b.h - e && b.y < a.y + a.h - e : a.x < b.x + b.w - e && b.x < a.x + a.w - e
+  }
+  // 같은 간격 붙임 — 움직이는 상자 raw 를 axis 축(x 가로 · y 세로 — 데이터 Y 는 위로 간다)에서 옮겨 이웃 둘 사이와 같은 간격에
+  // 서게 하는 이동량. 이웃은 같은 줄에 선 상자(boxes — 끄는 상자와 겹친 것은 뺌)이고, 짝(앞 p · 뒤 q)은 사이에 다른 상자가 끼지
+  // 않은 것만 본다(이웃을 품은 영역은 낀 것이 아니다). 꼴 셋 —
+  // 뒤로 이음(q 다음에 p·q 간격), 앞으로 이음(p 앞에 같은 간격), 사이(p 와 q 사이 한가운데 — 두 간격이 같게). 이은 자리와 이웃
+  // 사이에도 다른 상자가 끼지 않아야 한다. tol 안에서 가장 가까운 것(같으면 먼저 본 것), 없으면 null. 결과 {d, gap, spans} —
+  // d 는 이동량, gap 은 간격, spans 는 그 축 좌표의 두 간격 [{from, to, at}](앞 → 뒤, at 은 다른 축의 가운데 — 수치 자리).
+  function evenGapSnap(raw, boxes, tol, axis) {
+    const e = 1e-6
+    const lo = (b) => (axis === 'x' ? b.x : b.y)
+    const len = (b) => (axis === 'x' ? b.w : b.h)
+    const hi = (b) => lo(b) + len(b)
+    const cross = (a, b) => (axis === 'x'
+      ? (Math.max(a.y, b.y) + Math.min(a.y + a.h, b.y + b.h)) / 2
+      : (Math.max(a.x, b.x) + Math.min(a.x + a.w, b.x + b.w)) / 2)
+    const meet = (a, b) => a.x < b.x + b.w - e && b.x < a.x + a.w - e && a.y < b.y + b.h - e && b.y < a.y + a.h - e
+    // 끄는 상자와 넓이로 겹친 상자(그것을 품은 영역 등)는 이웃이 아니다.
+    const lane = boxes.filter((b) => sameLane(raw, b, axis) && !meet(raw, b)).sort((a, b) => lo(a) - lo(b) || hi(a) - hi(b))
+    // from ~ to 사이에 skip 밖의 상자가 걸치는가 — skip 과 넓이로 겹친 상자(이웃을 품은 영역 등)는 사이에 낀 것으로 치지 않는다.
+    const clear = (from, to, skip) => !lane.some((o) => !skip.includes(o) && !skip.some((k) => meet(k, o))
+      && lo(o) < to - e && hi(o) > from + e)
+    const size = len(raw)
+    let best = null
+    const offer = (start, gap, spans) => {
+      const d = start - lo(raw)
+      if (!(gap > e) || Math.abs(d) > tol + e) return
+      if (best === null || Math.abs(d) < Math.abs(best.d) - e) best = { d, gap, spans }
+    }
+    for (const p of lane) {
+      for (const q of lane) {
+        if (p === q || lo(q) < hi(p) - e || !clear(hi(p), lo(q), [p, q])) continue
+        const gap = lo(q) - hi(p)
+        const at = (start) => ({ ...raw, x: axis === 'x' ? start : raw.x, y: axis === 'x' ? raw.y : start })
+        const after = hi(q) + gap
+        if (clear(hi(q), after, [q])) {
+          offer(after, gap, [{ from: hi(p), to: lo(q), at: cross(p, q) }, { from: hi(q), to: after, at: cross(q, at(after)) }])
+        }
+        const before = lo(p) - gap - size
+        if (clear(before + size, lo(p), [p])) {
+          offer(before, gap, [{ from: before + size, to: lo(p), at: cross(at(before), p) }, { from: hi(p), to: lo(q), at: cross(p, q) }])
+        }
+        const middle = (gap - size) / 2
+        if (middle > e) {
+          const start = hi(p) + middle
+          offer(start, middle, [
+            { from: hi(p), to: start, at: cross(p, at(start)) },
+            { from: start + size, to: lo(q), at: cross(at(start), q) },
+          ])
+        }
+      }
+    }
+    return best
+  }
+  // 두 호기 사이 거리(R18 칸 3 — 변 → 변): 고른 상자 a 에서 b 까지 가로(마주 보는 세로 변 사이)와 세로(마주 보는 가로 변 사이).
+  // 그 축에서 둘이 겹치면(같은 열 · 같은 줄) 그 축은 뺀다 — 한 줄로 늘어선 둘이면 수 하나, 포개지면 빈 목록. [{axis, from, to,
+  // at, value, ext}] — axis 'x' 는 가로 거리(from · to 는 x, 선은 a 의 가운데 y = at), 'y' 는 세로 거리(y, 선은 a 의 가운데
+  // x). ext 는 b 쪽 변을 따라 선 끝까지 잇는 보조선 {pos, from, to}(pos 는 b 의 그 변, from · to 는 다른 축 — at 이 b 의 범위 안이면
+  // null).
+  function edgeGaps(a, b) {
+    const out = []
+    const ax = a.x + a.w / 2
+    const ay = a.y + a.h / 2
+    const near = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+    if (b.x >= a.x + a.w || a.x >= b.x + b.w) {
+      const right = b.x >= a.x + a.w
+      const from = right ? a.x + a.w : b.x + b.w
+      const to = right ? b.x : a.x
+      const pos = right ? b.x : b.x + b.w
+      const edge = near(ay, b.y, b.y + b.h)
+      out.push({ axis: 'x', from, to, at: ay, value: to - from, ext: edge === ay ? null : { pos, from: ay, to: edge } })
+    }
+    if (b.y >= a.y + a.h || a.y >= b.y + b.h) {
+      const up = b.y >= a.y + a.h
+      const from = up ? a.y + a.h : b.y + b.h
+      const to = up ? b.y : a.y
+      const pos = up ? b.y : b.y + b.h
+      const edge = near(ax, b.x, b.x + b.w)
+      out.push({ axis: 'y', from, to, at: ax, value: to - from, ext: edge === ax ? null : { pos, from: ax, to: edge } })
+    }
+    return out
+  }
+  // 도면 단위 수 글 — 선택 칸 X · Y 와 같은 「칸」(소수 decimals 자리까지, 끝 0 은 뺌).
+  function unitsText(value, decimals) {
+    const scale = 10 ** decimals
+    return String(Math.round(value * scale) / scale)
+  }
+  // 선택 창 줄 — 도면 위 것(items — 겹 tier 'below' · 'unit' · 'above', 겹 안은 그리는 차례 = 받은 차례)을 겹친 차례 위 → 아래로.
+  // 위에 그린 것과 넓이로 겹치면 「가려짐」(covered). 이름은 호기 이름, 도면 요소는 종류 이름 + 이름(빈 이름이면 종류만).
+  // [{id, text, covered}].
+  function paneRows(items, kindNames) {
+    const e = 1e-6
+    const rank = { above: 2, unit: 1, below: 0 }
+    const meet = (p, q) => p.x < q.x + q.w - e && q.x < p.x + p.w - e && p.y < q.y + q.h - e && q.y < p.y + p.h - e
+    const order = items.map((item, k) => ({ item, k })).sort((a, b) => (rank[b.item.tier] ?? 0) - (rank[a.item.tier] ?? 0) || b.k - a.k)
+    return order.map(({ item }, i) => {
+      const label = String(item.label ?? '').trim()
+      const text = item.tier === 'unit' ? label : [kindNames[item.kind] || item.kind, label].filter(Boolean).join(' ')
+      return { id: item.id, text, covered: order.slice(0, i).some((above) => meet(above.item, item)) }
+    })
+  }
+  // 선택 창 키 — 줄 수 count 에서 지금 줄 at(-1 = 없음)의 다음 자리. ↑ · ↓ 한 줄(끝에서 멈춤), Home · End 끝, 그 밖은 null.
+  function paneStep(key, at, count) {
+    if (!count) return null
+    if (key === 'ArrowDown') return Math.min(count - 1, at + 1)
+    if (key === 'ArrowUp') return Math.max(0, at < 0 ? 0 : at - 1)
+    if (key === 'Home') return 0
+    if (key === 'End') return count - 1
+    return null
+  }
+  // </reform-tools>
 
   // ---------------------------------------------------------------- 영역 이름표·Main 설비명 자리(순수 함수)
   // 영역 이름표 정렬과 Main 설비 모듈 묶음 이름표 위치(2026-10-23 사용자 요청)의 자리 계산이다. `tests/test_space_editor_tools.py`
@@ -2377,6 +2613,20 @@ export default function (component) {
   function isDoublePress(last, id, now) {
     return Boolean(last) && last.id === id && now - last.at <= DOUBLE_PRESS_MS
   }
+  // React 판 켬 깃발 판의 줄(개편 1차 views-35 · 38) — evenGap 이면 「Alt 누른 채 끌기」 줄 글이 정렬선과 같은 간격 붙임을 함께
+  // 끈다고 적고, distance 면 층 화면(vf · ef)에 거리 줄 하나를 더한다(편집은 Alt 줄 다음, 보기는 끝). 깃발이 없으면 `shortcutRows`
+  // 그대로다(지금 앱 판).
+  const FLAGGED_ALT_TEXT = '정렬선 · 같은 간격에 붙이지 않기'
+  const DISTANCE_ROW = ['Alt 누른 채(끌지 않을 때)', '두 호기 사이 거리', 'vf ef']
+  function flaggedShortcutRows(screen, flags) {
+    const on = flags || {}
+    const rows = shortcutRows(screen).map(([combo, does]) => [combo, on.evenGap && combo === 'Alt 누른 채 끌기' ? FLAGGED_ALT_TEXT : does])
+    if (on.distance && DISTANCE_ROW[2].split(' ').includes(screen)) {
+      const at = rows.findIndex((row) => row[0] === 'Alt 누른 채 끌기')
+      rows.splice(at < 0 ? rows.length : at + 1, 0, [DISTANCE_ROW[0], DISTANCE_ROW[1]])
+    }
+    return rows
+  }
   // </shortcuts>
 
   // 두 옆 칸·스크롤 고정의 판정(순수 함수). `tests/test_space_editor_panels_js.py` 가 아래 두 표시 줄 사이를 떼어 node 로
@@ -3634,6 +3884,7 @@ export default function (component) {
     if (!standing.length) { clearGuides(); return }
     const edges = drag.mode === 'move' ? { x: [0, 1, 2], y: [0, 1, 2] } : edgeLines(drag.dir)
     drawGuides(guideSegments(boxRect(bbox(standing)), dragGuides(drag).boxes, GUIDE_EPS, edges.x, edges.y))
+    if (EVEN_GAP && drag.mode === 'move') drawEvenGaps(boxRect(bbox(standing)), dragGuides(drag).boxes)
   }
   // 서랍·팔레트·붙여넣기로 놓을 자리(왼쪽 아래 {x, y, w, h, segments}) — 점 p(화면 좌표 {x, top})가 가운데인 w×h 상자를 격자에
   // 맞추고, 정렬선에 닿는 축은 그 선에 붙인다(free 면 붙이지 않는다). 영역 안으로 민다.
@@ -3650,6 +3901,153 @@ export default function (component) {
     }
     const spot = { x: roundTo(clamp(x, 0, W() - w)), y: roundTo(clamp(y, 0, H() - h)), w, h }
     return { ...spot, segments: g ? guideSegments(spot, g.boxes, GUIDE_EPS) : [] }
+  }
+
+  // ---------------------------------------------------------------- 개편 켬 깃발 갈래(React 판 — views-35 · 36 · 38)
+  // 깃발을 켠 판에서만 부른다(`EVEN_GAP` · `SELECT_PANE` · `DISTANCE`). 꼴은 지금 앱 판 `editor.css` 를 그대로 두고 여기 서식표
+  // 하나로 단다 — 그림자 뿌리에 만든 서식표(지원하지 않으면 칸 안 <style>).
+  const REFORM_CSS = `
+.sle-selpane-note { color: var(--sle-muted); font-size: 0.74rem; margin-bottom: 4px; }
+.sle-selpane-list { display: flex; flex-direction: column; gap: 1px; max-height: 280px; overflow-y: auto; }
+.sle-selpane-row { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 4px; cursor: pointer; line-height: 1.5; }
+.sle-selpane-row:hover { background: var(--sle-stage); }
+.sle-selpane-row[aria-selected="true"] { background: var(--sle-accent); color: var(--sle-on-accent); font-weight: 600; }
+.sle-selpane-row[aria-selected="true"] .sle-selpane-covered { color: inherit; }
+.sle-selpane-row:focus-visible { outline: 2px solid var(--sle-accent); outline-offset: -2px; }
+.sle-selpane-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sle-selpane-covered { flex: none; color: var(--sle-muted); font-size: 0.72rem; }
+.sle button.sle-distance-toggle[aria-pressed="true"] { background: var(--sle-accent); color: var(--sle-on-accent); border-color: var(--sle-accent); }
+.sle-distance { pointer-events: none; }
+.sle-measure-line { stroke: var(--sle-guide); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sle-measure-ext { stroke: var(--sle-guide); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.sle-measure-tag rect { fill: var(--sle-guide); }
+.sle-measure-tag text { fill: var(--sle-surface); font-weight: 600; }
+`
+  if (EVEN_GAP || SELECT_PANE || DISTANCE) adoptReformCss()
+  function adoptReformCss() {
+    if (parentElement.__sleReformCss) return
+    parentElement.__sleReformCss = true
+    try {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(REFORM_CSS)
+      parentElement.adoptedStyleSheets = [...parentElement.adoptedStyleSheets, sheet]
+    } catch {
+      const style = document.createElement('style')
+      style.textContent = REFORM_CSS
+      host.append(style)
+    }
+  }
+  // 잰 선 하나와 수치 꼬리표 — axis 'x' 는 가로(from · to 는 x, at 은 데이터 y), 'y' 는 세로. 꼬리표는 선 가운데이고 글자 크기는
+  // 화면 px 로 둔다(확대해도 같은 크기 · 같은 수).
+  function measureNodes(axis, from, to, at, text) {
+    const upp = unitsPerPx()
+    const line = axis === 'x'
+      ? el('line', { class: 'sle-measure-line', x1: from, x2: to, y1: H() - at, y2: H() - at })
+      : el('line', { class: 'sle-measure-line', x1: at, x2: at, y1: H() - from, y2: H() - to })
+    const cx = axis === 'x' ? (from + to) / 2 : at
+    const cy = axis === 'x' ? H() - at : H() - (from + to) / 2
+    const fs = 11 * upp
+    const w = emWidth(text) * fs + 8 * upp
+    const h = fs * 1.55
+    const tag = el('g', { class: 'sle-measure-tag' })
+    tag.append(el('rect', { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 3 * upp }))
+    const label = el('text', { x: cx, y: cy, 'font-size': fs, 'text-anchor': 'middle', 'dominant-baseline': 'central' })
+    label.textContent = text
+    tag.append(label)
+    return [line, tag]
+  }
+  // 같은 간격 수치(views-35) — 끈 뒤 자리 box 가 이웃 둘 사이와 같은 간격이면(눈금 반 칸 안) 두 간격마다 선과 수치를 정렬선 층에
+  // 더한다(끄는 동안만 — 놓거나 취소하면 `clearGuides` 가 함께 걷는다).
+  function drawEvenGaps(box, boxes) {
+    const nodes = []
+    for (const axis of ['x', 'y']) {
+      const hit = evenGapSnap(box, boxes, GUIDE_EPS, axis)
+      if (!hit) continue
+      for (const span of hit.spans) nodes.push(...measureNodes(axis, span.from, span.to, span.at, unitsText(span.to - span.from, DECIMALS)))
+    }
+    if (nodes.length) guidesLayer.append(...nodes)
+  }
+  // 끄는 중의 같은 간격 붙임(views-35) — `alignDrag` 가 정렬선에 붙이지 못한 축(null)만 이웃 둘 사이와 같은 간격에 붙인 이동량으로
+  // 채운다(정렬선 다음 · 격자 앞). 옮기기만 본다 — 크기 바꾸기 · 범위는 그대로다.
+  function evenGapDrag(aligned, drag, rawDx, rawDTop) {
+    if (drag.mode !== 'move' || !drag.box || (aligned.dx !== null && aligned.dTop !== null)) return
+    const g = dragGuides(drag)
+    const raw = { ...boxRect(drag.box), x: drag.box.minX + rawDx, y: drag.box.minY - rawDTop }
+    if (aligned.dx === null) {
+      const hit = evenGapSnap(raw, g.boxes, guideTol(), 'x')
+      if (hit) aligned.dx = rawDx + hit.d
+    }
+    if (aligned.dTop === null) {
+      const hit = evenGapSnap(raw, g.boxes, guideTol(), 'y')
+      if (hit) aligned.dTop = rawDTop - hit.d
+    }
+  }
+  // 두 호기 사이 거리(views-38) — 거리 단추를 켰거나 Alt 를 누른 동안(끄는 중이 아닐 때만), 고른 호기에서 마우스 아래 호기까지
+  // 가로 · 세로 거리(`edgeGaps`)를 도면 맨 위 거리 층에 그린다. 조건이 풀리면 지운다.
+  function showDistance() {
+    if (!distanceLayer) return
+    const a = S.selected ? S.items.get(S.selected) : null
+    const b = S.distanceHover ? S.items.get(S.distanceHover) : null
+    const on = !S.drag && (S.distanceAlt || S.distanceButton)
+    if (!on || !a || !b || a.id === b.id || !isUnit(a) || !isUnit(b) || !onCanvas(a) || !onCanvas(b)) {
+      if (distanceLayer.firstChild) distanceLayer.replaceChildren()
+      return
+    }
+    const nodes = []
+    for (const gap of edgeGaps(a, b)) {
+      if (gap.ext) {
+        const ext = gap.ext
+        nodes.push(gap.axis === 'x'
+          ? el('line', { class: 'sle-measure-ext', x1: ext.pos, x2: ext.pos, y1: H() - ext.from, y2: H() - ext.to })
+          : el('line', { class: 'sle-measure-ext', x1: ext.from, x2: ext.to, y1: H() - ext.pos, y2: H() - ext.pos }))
+      }
+      nodes.push(...measureNodes(gap.axis, gap.from, gap.to, gap.at, unitsText(gap.value, DECIMALS)))
+    }
+    distanceLayer.replaceChildren(...nodes)
+  }
+  // 선택 창(views-36) — 도면에 선 것을 겹친 차례로 다시 쓴다(줄이 같으면 고른 것 표지 · 초점 자리만). 한 화면 그림에 한 번.
+  const PANE_KIND_NAMES = Object.fromEntries(Object.entries(MARK_KINDS).map(([kind, spec]) => [kind, spec.name]))
+  function schedulePane() {
+    if (!selectPaneList || S.paneFrame) return
+    S.paneFrame = requestAnimationFrame(() => {
+      S.paneFrame = 0
+      paintSelectPane()
+    })
+  }
+  function paintSelectPane() {
+    if (!selectPaneList) return
+    const items = [...S.items.values()]
+      .filter((m) => onCanvas(m) && S.groups.has(m.id))
+      .map((m) => ({ id: m.id, kind: m.kind, label: m.label, x: m.x, y: m.y, w: m.w, h: m.h, tier: tierOf(m) }))
+    const rows = paneRows(items, PANE_KIND_NAMES)
+    const key = JSON.stringify(rows)
+    if (S.paneKey !== key || selectPaneList.childElementCount !== rows.length) {
+      S.paneKey = key
+      selectPaneList.replaceChildren(...rows.map((row) => {
+        const node = document.createElement('div')
+        node.className = 'sle-selpane-row'
+        node.setAttribute('role', 'option')
+        node.dataset.id = row.id
+        const name = document.createElement('span')
+        name.className = 'sle-selpane-name'
+        name.textContent = row.text
+        node.append(name)
+        if (row.covered) {
+          const mark = document.createElement('small')
+          mark.className = 'sle-selpane-covered'
+          mark.textContent = '가려짐'
+          node.append(mark)
+        }
+        return node
+      }))
+    }
+    const focusId = S.paneFocus && S.items.has(S.paneFocus) ? S.paneFocus : S.selected
+    const nodes = [...selectPaneList.children]
+    const tabbed = nodes.find((node) => node.dataset.id === focusId) || nodes[0]
+    for (const node of nodes) {
+      node.setAttribute('aria-selected', String(S.selection.has(node.dataset.id)))
+      node.tabIndex = node === tabbed ? 0 : -1
+    }
   }
 
   // ---------------------------------------------------------------- 확대·축소
@@ -3682,6 +4080,7 @@ export default function (component) {
     lockWith(zoomOut, S.view.z <= 1 ? '전체 보기보다 줄일 수 없음' : '')
     lockWith(zoomIn, S.view.z >= MAX_ZOOM ? '최대 배율' : '')
     svg.classList.toggle('is-zoomed', S.view.z > 1)
+    if (DISTANCE) showDistance()
     // 손잡이 크기·글자 숨김은 화면 px 로 정하므로 배율이 바뀌면 다시 맞춘다.
     if (!reposition) return
     for (const [id, group] of S.groups) position(group, S.items.get(id))
@@ -4937,6 +5336,8 @@ export default function (component) {
     svg.classList.toggle('is-multi', S.selection.size > 1)
     for (const chip of trayList.children) chip.classList.toggle('is-selected', Boolean(chip.__ids?.some((id) => S.selection.has(id))))
     drawSelectionBox()
+    if (SELECT_PANE) schedulePane()
+    if (DISTANCE) showDistance()
   }
 
   const overlaps = (p, q2) => p.x < roundTo(q2.x + q2.w) && q2.x < roundTo(p.x + p.w)
@@ -6279,6 +6680,7 @@ export default function (component) {
     for (const m of shown) position(S.groups.get(m.id), m)
     drawSelectionBox()
     markOverlaps()
+    if (SELECT_PANE) schedulePane()
   }
 
   // ---------------------------------------------------------------- 서식 복사·붙여넣기(엑셀 서식 붓)
@@ -7337,6 +7739,8 @@ export default function (component) {
     }
     // 이동량은 격자에 맞추되, 정렬선에 닿는 축은 그 선에 붙인 이동량이 이긴다(Alt 를 누른 채면 붙이지 않는다).
     const aligned = alignDrag(drag, p.x - drag.startX, p.top - drag.startTop, event.altKey)
+    // 같은 간격 붙임(React 판 켬 깃발 — views-35): 정렬선에 닿지 않은 축만 이웃 둘 사이 간격에 — 격자보다 먼저, Alt 면 붙지 않는다.
+    if (EVEN_GAP && !event.altKey) evenGapDrag(aligned, drag, p.x - drag.startX, p.top - drag.startTop)
     const dx = aligned.dx ?? snapDelta(p.x - drag.startX)
     const dTop = aligned.dTop ?? snapDelta(p.top - drag.startTop)
     if (drag.mode === 'move') {
@@ -8396,6 +8800,22 @@ export default function (component) {
       row.append(key, text)
       return row
     }))
+  }
+  // React 판 켬 깃발(views-35 · 38) — 켠 판만 Alt 줄 글을 바꾸고 거리 줄을 더한 표로 다시 쓴다(꺼지면 위 지금 판 줄 그대로).
+  if (EVEN_GAP || DISTANCE) {
+    const flaggedKey = `${keysScreen}|${EVEN_GAP ? 'gap' : ''}|${DISTANCE ? 'distance' : ''}`
+    if (keysList.dataset.reform !== flaggedKey) {
+      keysList.dataset.reform = flaggedKey
+      keysList.replaceChildren(...flaggedShortcutRows(keysScreen, { evenGap: EVEN_GAP, distance: DISTANCE }).map(([combo, does]) => {
+        const row = document.createElement('li')
+        const key = document.createElement('b')
+        key.textContent = combo
+        const text = document.createElement('span')
+        text.textContent = `: ${does}`
+        row.append(key, text)
+        return row
+      }))
+    }
   }
   keysToggle.onclick = () => setKeysOpen(!keysOpen(), false)
   q('.sle-keys-close').onclick = () => setKeysOpen(false, true)
