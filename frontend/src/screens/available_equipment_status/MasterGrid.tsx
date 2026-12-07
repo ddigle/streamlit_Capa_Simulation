@@ -146,6 +146,9 @@ export function MasterGrid(props: {
   /** 정렬해 둔 줄 차례를 다시 지을 때마다 오른다 — 불러오기 · 저장 · 다시 열기(쌍 옮김 · 남의 저장) · 모두 버리기 · 가져오기(편집본 전체를
    *  들인 때). 칸 고침 · 되돌리기 · 「저장 전 변경」 고르기는 올리지 않는다(grid-25 master-row-hold (가) — 줄 차례 붙듦). */
   orderGen?: number
+  /** 설비 마스터 편집본의 모든 설비명(불러오기 재료 names) — 설비명 칸에 붙인 표에 없는 이름이 마스터 어디에도 없는지(새 호기 줄 —
+   *  views-18) · 불러오지 않았을 뿐인지(지금 거절 한 줄) 가른다. 없으면 모든 없는 이름을 지금처럼 거절한다. */
+  masterNames?: readonly string[] | undefined
 }) {
   const { grid, rows, onOps, readOnly, onRefuse, onSelecting, reveal } = props
   const columns = grid.columns
@@ -437,14 +440,16 @@ export function MasterGrid(props: {
   }
   // 붙여넣기 op 를 보낸다 — 지금 grid.js 처럼 한 줄을 「붙여넣는 중 — n줄」(n = 붙인 글 줄 수)로 갈고, 답이 오면(op 창구가 바뀐 줄을
   // 덮은 뒤) 그 한 줄이 아직 진행 한 줄이면 걷는다. 그 사이 다른 한 줄(거절 등)이 갈았으면 둔다.
-  const sendPaste = (op: Record<string, unknown>, lines: number) => {
+  const sendPasteOps = (ops: Record<string, unknown>[], lines: number) => {
     pasteSeq.current += 1
     const seq = pasteSeq.current
     showNote(MT.pasting(lines), seq)
-    void Promise.resolve(onOps([op])).then(() => {
+    void Promise.resolve(onOps(ops)).then(() => {
       if (noteSeq.current !== 0 && noteSeq.current <= seq) closeNote()
     })
   }
+  const sendPaste = (op: Record<string, unknown>, lines: number) => sendPasteOps([op], lines)
+  const knownNames = useMemo(() => (props.masterNames ? new Set(props.masterNames.map((name) => name.trim())) : null), [props.masterNames])
 
   // 설비명 칸에서 붙이기 — 지금 grid.js onPaste 의 설비명 갈래. 한 칸이면 붙이지 않고 한 줄. 설비명 옆 칸까지 붙였으면(엑셀에서 설비명
   // 열부터 잡은 꼴) 줄은 보이는 차례가 아니라 붙인 설비명으로 불러온 줄(지운 줄 밖)에 맞대고(pasteRowsByName) 설비명 열은 열쇠라
@@ -462,20 +467,40 @@ export function MasterGrid(props: {
     let rowIds = live.map((row) => row.id)
     let block: (readonly string[])[] = matrix
     let from = { row: at, col: 0 }
+    // 붙인 새 이름 줄(views-18 paste-new-unit (가)) — 설비 마스터 어디에도 없는 이름은 거절하지 않고 새 호기 줄로(서버 paste_new op —
+    // 「호기 추가」 와 같은 이름 판정, 필수 칸이 빈 줄은 오류 칸으로 남아 저장을 막음). 마스터에는 있으나 불러오지 않은 이름은 지금
+    // 거절 한 줄 그대로(「찾기 칸으로 불러온 뒤 다시」 — held_part).
+    let fresh: (readonly string[])[] = []
     if (matrix.some((line) => line.length > 1)) {
       const matched = pasteRowsByName(
         matrix,
         live.map((row) => [row.id, row.values[nameCol]] as const),
       )
-      const refusal = namePasteRefusal(matched)
+      const freshNames = new Set(matched.missing.filter((name) => Boolean(name) && knownNames !== null && !knownNames.has(name)))
+      const refusal = namePasteRefusal({ ...matched, missing: matched.missing.filter((name) => !freshNames.has(name)) })
       if (refusal) {
         showNote(refusal)
         return
       }
+      const isFresh = (line: readonly string[]) => freshNames.has(String(line[0] ?? '').trim())
+      fresh = matrix.filter(isFresh)
       rowIds = matched.ids
-      block = matrix.map((line) => line.slice(1))
+      block = matrix.filter((line) => !isFresh(line)).map((line) => line.slice(1))
       from = { row: 0, col: 1 }
     }
+    // 새 호기 줄 초안 — 39칸 글(계약 차례 = 표 칸 차례), 붙인 칸은 설비명 열부터 보이는 칸 차례로.
+    const freshOp = fresh.length
+      ? {
+          op: 'paste_new',
+          drafts: fresh.map((line) => {
+            const texts = columns.map(() => '')
+            order.forEach((k, index) => {
+              if (index < line.length) texts[k] = String(line[index] ?? '').trim()
+            })
+            return texts
+          }),
+        }
+      : null
     const byName = new Map(order.map((k) => [columns[k]?.name ?? '', k]))
     const byId = new Map(live.map((row) => [row.id, row]))
     const limit = grid.limits?.pasteCells ?? 5000
@@ -494,6 +519,12 @@ export function MasterGrid(props: {
     )
     if (plan.tooMany) {
       showNote(MT.pasteTooMany(limit))
+      return
+    }
+    if (freshOp) {
+      // 새 호기 줄 + 맞댄 줄 펴기를 한 요청에(새 줄 먼저 — 되돌리기 단계는 op 마다).
+      const pasteOp = plan.count ? [{ op: 'paste', ids: plan.ids, cols: plan.cols, rows: plan.rows, cut: plan.cut, skipped: plan.skipped }] : []
+      sendPasteOps([freshOp, ...pasteOp], matrix.length)
       return
     }
     // 넣을 칸이 하나도 없으면 보내지 않고 처음 만난 잠금의 까닭(지금 lockNote), 까닭이 없으면 설비명 한 줄.

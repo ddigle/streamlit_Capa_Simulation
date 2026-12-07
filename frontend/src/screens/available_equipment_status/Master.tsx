@@ -610,6 +610,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
             onUndo={undo}
             reveal={reveal}
             orderGen={orderGen}
+            masterNames={loader?.names}
           />
         ) : null}
       </>
