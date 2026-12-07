@@ -403,4 +403,42 @@ describe('산출 결과 「미달 첫 달」 칸 — 갈 곳은 줄 정체(공�
     )
     expect(document.activeElement).toBe(outside)
   })
+
+  // 흐림 길 × 표가 줄거나 차례가 바뀜 — 갈 곳 = 공정(Δ3-1)과 빠진 요소 다시 찾기(Δ3-2)가 겹치는 길(보드 뒤 고침 2바퀴 E1-3).
+  it('앞 답(흐림)에서 B 단추(차례 1)에 준 초점 — 새 답의 표가 줄어 [B] 가 되고 그 차례 단추가 빠지면 B 단추(차례 0)에 다시 준다', async () => {
+    const { draw, links } = calcHost(before)
+    fireEvent.click(links()[1] as HTMLButtonElement)
+    await draw(before, false)
+    outside.focus()
+    askReturn('calculation_result')
+    await draw(before, true, true)
+    expect(document.activeElement).toBe(links()[1])
+    await draw(months([['DEMO-공정 B', '27.03', 202703]]), true, false)
+    await act(async () => undefined)
+    expect(links()).toHaveLength(1)
+    expect(links()[0]?.dataset.returnTo).toBe('DEMO-공정 B')
+    expect(document.activeElement).toBe(links()[0])
+  })
+
+  it('앞 답(흐림)에서 B 단추(차례 1)에 준 초점 — 새 답이 [B, D] 로 차례가 바뀌면 같은 차례의 D 가 아니라 B 단추로 따라간다', async () => {
+    const { draw, links } = calcHost(before)
+    fireEvent.click(links()[1] as HTMLButtonElement)
+    await draw(before, false)
+    outside.focus()
+    askReturn('calculation_result')
+    await draw(before, true, true)
+    expect(document.activeElement).toBe(links()[1])
+    await draw(
+      months([
+        ['DEMO-공정 B', '27.03', 202703],
+        ['DEMO-공정 D', '27.02', 202702],
+      ]),
+      true,
+      false,
+    )
+    await act(async () => undefined)
+    expect(links()[1]?.dataset.returnTo).toBe('DEMO-공정 D')
+    expect(links()[0]?.dataset.returnTo).toBe('DEMO-공정 B')
+    expect(document.activeElement).toBe(links()[0])
+  })
 })
