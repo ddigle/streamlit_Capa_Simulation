@@ -36,6 +36,9 @@ PLAN_CHANGED: Final = (
     "화면을 연 뒤 계획이 바뀌었습니다(다른 사용자의 설비 · Cut-off · 시나리오 저장이나 날짜가 "
     "바뀜) — 새로 그린 화면을 보고 다시 누르세요."
 )
+DEFAULT_CHANGED: Final = (
+    "화면을 연 뒤 고를 수 있는 기간 · 공정이 바뀌었습니다 — 새로 그린 화면을 보고 다시 누르세요."
+)
 _MONTHS_SOURCE: Final = "필요 단축 일정 조회 기간"
 _PROCESSES_SOURCE: Final = "필요 단축 일정 공정 선택"
 
@@ -381,7 +384,10 @@ def save_goal(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
 # --------------------------------------------------------------------------- 공용 조회 조건
 def save_filter(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
     """공용 조회 조건 — 기간(`start` · `end`) 또는 공정(`processes`). 관리자부터, 아래 등급은 쓰지
-    않고 `skipped` 로 답한다(지금 화면은 세션에만 남긴다 — 화면 값은 브라우저가 든다)."""
+    않고 `skipped` 로 답한다(지금 화면은 세션에만 남긴다 — 화면 값은 브라우저가 든다).
+
+    셋을 함께 실으면 조건 카드 「모두의 기본으로 저장」 단추다(`save_default`) — 새 화면은
+    고르는 순간에는 이 창구를 부르지 않는다(12-07 개편 보드 shared-default (가))."""
     from capa_simulation.auth import grades
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.persistence.equipment_cache import (
@@ -392,6 +398,8 @@ def save_filter(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
     if not grades.allowed("shortening.filter_default"):
         return _done("skipped", "")
     opened = _reopen(request)
+    if "processes" in body and "start" in body and "end" in body:
+        return save_default(opened, body)
     database = opened.equipment_db
     try:
         repository = get_equipment_repository(database)
@@ -413,6 +421,49 @@ def save_filter(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
     if wrote:
         clear_shortening_filter_cache()
     return _done("saved" if wrote else "unchanged", "")
+
+
+def save_default(opened: Any, body: Mapping[str, Any]) -> dict[str, Any]:
+    """「모두의 기본으로 저장」 — 화면에 보인 기간과 공정을 함께 공용 조회 조건으로 쓴다(지금
+    콜백 `_save_month_range` · `_save_processes` 가 부르는 같은 저장소 함수 둘, 같은 출처 글).
+    둘 다 지금 고를 수 있는 값이어야 하고 하나라도 밖이면 아무것도 쓰지 않는다(그 사이
+    시나리오 · 설비가 바뀜). 결과는 지금 저장 단추처럼 알림 글로 답한다 — 창구가 사건
+    알림(FL)으로 싣는다. 공정을 비우면 「미선택 = 목표 미달 공정 전체」 라 공용 설정 공정도
+    빈다(저장소 `merge_filter_processes` 규칙 그대로)."""
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.persistence.equipment_cache import (
+        clear_shortening_filter_cache,
+        get_equipment_repository,
+    )
+    from capa_simulation.services.month_columns import month_label
+
+    start, end, selected = body.get("start"), body.get("end"), body.get("processes")
+    visible = list(opened.ordered)
+    months_ok = start in opened.month_options and end in opened.month_options
+    if (
+        not months_ok
+        or not isinstance(selected, list)
+        or any(str(v) not in visible for v in selected)
+    ):
+        raise WriteRefused(409, "filter_changed", DEFAULT_CHANGED)
+    chosen = [str(v) for v in selected]
+    try:
+        repository = get_equipment_repository(opened.equipment_db)
+        wrote_months = repository.save_shortening_filter_months(start, end, source=_MONTHS_SOURCE)
+        wrote_processes = repository.save_shortening_filter_processes(
+            chosen, visible=visible, source=_PROCESSES_SOURCE
+        )
+    except BOOTSTRAP_ERRORS as exc:
+        raise WriteRefused(
+            500, "save_failed", f"모두의 기본 조회 조건을 저장하지 못했습니다 — {_error_text(exc)}"
+        ) from exc
+    if not (wrote_months or wrote_processes):
+        return _done("unchanged", "바뀐 것이 없습니다 — 모두의 기본 조회 조건이 그대로입니다.")
+    clear_shortening_filter_cache()
+    low, high = sorted((int(start), int(end)))
+    scope = f"공정 {len(chosen)}개" if chosen else "공정 전체"
+    period = f"{month_label(low)} ~ {month_label(high)}"
+    return _done("saved", f"모두의 기본 조회 조건을 저장했습니다 — {period} · {scope}.")
 
 
 # --------------------------------------------------------------------------- 창구

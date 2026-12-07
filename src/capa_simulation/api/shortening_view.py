@@ -62,6 +62,20 @@ TITLE: Final = "필요 단축 일정"
 CARD_LABEL: Final = "필요 단축 일정 조건"
 CARD_ICON: Final = "tune"
 NO_UNITS_LINE: Final = "등록된 호기가 없습니다."
+# 호기 없는 설비 DB 의 조건 카드 「조회할 호기 없음」 표지 풍선 — 새 앱에는 「샘플 데이터」
+# 스위치가 없어 그 구절을 뺀 글이다(12-07 개편 보드 stale-texts (가)). 지금 앱 글
+# (`sample_data.NO_UNITS_HELP`)은 그대로 둔다.
+NO_UNITS_HELP: Final = (
+    "가용설비 현황 「설비 마스터」 탭에서 호기를 입력하면 화면을 살펴볼 수 있습니다."
+)
+# 「공용 설정」 묶음 — 고른 기간 · 공정은 먼저 그 사람 화면에만 걸고, 모두의 기본은 조건 카드의
+# 저장 단추(관리자부터)로만 바뀐다(12-07 개편 보드 shared-default (가)). 지금 앱 풍선
+# (`required_shortening_panel.SHARED_FILTER_HELP`)은 그대로 둔다.
+SHARED_DEFAULT_HELP: Final = (
+    "고른 기간 · 공정은 내 화면에만 걸립니다. 모든 사용자의 기본 조회 조건은 관리자가 "
+    "「모두의 기본으로 저장」 을 눌러야 바뀝니다."
+)
+SHARED_DEFAULT_SAVE: Final = "모두의 기본으로 저장"
 # 저장하지 않은 시나리오 편집으로 기준선 · 넣기를 막는 글 — 지금 `_save_context` 의 글 그대로(시험이
 # 원문과 맞댄다).
 UNSAVED_SCENARIO_REFUSAL: Final = (
@@ -2052,7 +2066,6 @@ def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
         PROCESS_CLEAR_LABEL,
         PROCESS_FIELD_EMPTY,
         PROCESS_FIELD_NAME,
-        SHARED_FILTER_HELP,
     )
     from capa_simulation.components.shortening_basis_switch import BASIS_SWITCH_HELP
     from capa_simulation.services.month_columns import month_label
@@ -2066,8 +2079,9 @@ def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
         "basis": opened.basis,
         "bases": list(BASES),
         "basisHelp": BASIS_SWITCH_HELP,
-        "sharedHelp": SHARED_FILTER_HELP,
+        "sharedHelp": SHARED_DEFAULT_HELP,
         "canShare": grades.allowed("shortening.filter_default"),
+        "shareLabel": SHARED_DEFAULT_SAVE,
         "monthOptions": [{"value": m, "label": month_label(m)} for m in opened.month_options],
         "start": months[0] if months else None,
         "end": months[-1] if months else None,
@@ -2155,9 +2169,15 @@ def card_items(opened: Opened) -> dict[str, Any]:
 
         items.append(NO_PROCESS_MARK)
     else:
+        from capa_simulation.auth import grades
+
         items.append("공용 설정")
         if opened.absent:
             items.append(f"고를 수 없는 공용 설정 공정 {len(opened.absent)}개")
+        # 「공용 설정」 묶음 끝 저장 단추 — 관리자부터만 선다(shared-default (가)). 화면 차례
+        # 그대로 공정 판 · 고를 수 없는 공정 줄 뒤, UPEH 가정 묶음 앞.
+        if grades.allowed("shortening.filter_default"):
+            items.append(SHARED_DEFAULT_SAVE)
         items.append("**이 세션만** · UPEH 가정")
         field = upeh_field(opened)
         for line in (field["none"], field["swapped"]):
@@ -2245,7 +2265,7 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
         _short_processes,
         basis_text,
     )
-    from capa_simulation.components.sample_data import NO_UNITS_HELP, NO_UNITS_MARK
+    from capa_simulation.components.sample_data import NO_UNITS_MARK
     from capa_simulation.components.shortening_source import ShorteningStop
 
     out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}

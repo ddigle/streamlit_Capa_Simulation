@@ -174,7 +174,10 @@ export type CardValues =
       bases: string[]
       basisHelp: string
       sharedHelp: string
+      /** 「모두의 기본으로 저장」 단추가 서나(관리자부터 — grades shortening.filter_default). */
       canShare: boolean
+      /** 그 단추 글(서버 글 — 결정 4). */
+      shareLabel: string
       monthOptions: { value: number; label: string }[]
       start: number | null
       end: number | null

@@ -43,7 +43,7 @@ import {
   readHighlight,
   type Extra,
 } from './api.ts'
-import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, ProcessPicker, type LevelField } from './dialogs.tsx'
+import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, ProcessPicker, write, type LevelField } from './dialogs.tsx'
 import { QualDialog } from './qual.tsx'
 import { CumulativeStrip, Expander, Help, Kpis, Lob, ProcessCard } from './parts.tsx'
 import { UpehControls } from './upeh.tsx'
@@ -234,16 +234,15 @@ export default function RequiredShortening() {
       </SidebarBoxes>
       {cardLabel ? (
         <SidebarCard screen={SCREEN} name="shortening" label={cardLabel.items[0] ?? ''} icon={cardLabel.icon}>
+          {/* 고른 기간 · 공정은 이 화면 값에만 건다(shared-default (가)) — 모두의 기본은 카드 「모두의 기본으로 저장」 단추로만. */}
           <ConditionsBody
             card={card}
             baselines={baselines}
             ask={ask}
-            patch={(next) => {
-              patch(next)
-              void shareFilter(next)
-            }}
+            patch={patch}
             upeh={upeh}
             setUpeh={setUpeh}
+            onShare={shareDefault}
           />
         </SidebarCard>
       ) : null}
@@ -468,21 +467,11 @@ export default function RequiredShortening() {
     </div>
   )
 
-  /** 공용 조회 조건 쓰기(관리자부터 — 아래 등급은 서버가 쓰지 않고 넘긴다). 기간 · 공정을 고르는 순간이다(지금 화면). */
-  async function shareFilter(next: Partial<Ask>) {
+  /** 「모두의 기본으로 저장」 — 카드에 보인 기간 · 공정을 함께 공용 조회 조건으로 쓴다(관리자부터 — 창구 · 등급은 그대로, 부르는 때만
+   *  단추 누름으로). 결과 · 거절 글은 서버가 짓고 알림창으로 간다(지금 저장 단추 결). */
+  async function shareDefault() {
     if (!card || 'mark' in card) return
-    const body =
-      next.processes !== undefined
-        ? { processes: next.processes }
-        : next.start !== undefined || next.end !== undefined
-          ? { start: next.start ?? card.start, end: next.end ?? card.end }
-          : null
-    if (!body) return
-    try {
-      await sendJson('PUT', '/shortening/filter-profile', askParams(source, { ...ask, ...next }), body)
-    } catch {
-      // 지금 화면과 같다 — 남기지 못해도 화면은 멈추지 않는다(세션 값으로 이미 동작).
-    }
+    await write(() => sendJson('PUT', '/shortening/filter-profile', query(), { start: card.start, end: card.end, processes: card.selected }), notify)
   }
 }
 
@@ -493,6 +482,8 @@ export function ConditionsBody(props: {
   patch: (next: Partial<Ask>) => void
   upeh: Upeh
   setUpeh: (next: Upeh) => void
+  /** 「모두의 기본으로 저장」 단추가 부른다 — 관리자부터(card.canShare)만 단추가 선다. */
+  onShare?: (() => Promise<unknown>) | undefined
 }) {
   const { card, baselines, ask } = props
   if (!card) return null
@@ -607,7 +598,26 @@ export function ConditionsBody(props: {
           {card.absent.text} <Help text={card.absent.help} />
         </p>
       ) : null}
+      {card.canShare && props.onShare ? <ShareDefault label={card.shareLabel} onShare={props.onShare} /> : null}
       <UpehControls field={card.upeh} upeh={props.upeh} setUpeh={props.setUpeh} />
     </div>
+  )
+}
+
+/** 「공용 설정」 묶음 끝 저장 단추 — 누르는 동안 잠가 두 번 누름을 막는다(쓰기는 부르는 쪽). */
+function ShareDefault(props: { label: string; onShare: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button
+      label={props.label}
+      icon="save"
+      busy={busy}
+      disabled={busy}
+      dataKey="equipment_shortening_share_default"
+      onClick={() => {
+        setBusy(true)
+        void props.onShare().finally(() => setBusy(false))
+      }}
+    />
   )
 }
