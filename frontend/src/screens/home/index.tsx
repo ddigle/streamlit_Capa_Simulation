@@ -35,6 +35,7 @@ import {
   type PageField,
   type Sections,
   type TableViewsBlock,
+  type Top5Key,
   type ViewCard,
 } from './types.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
@@ -185,6 +186,7 @@ export default function Home() {
   const figure = (name: string) => block<FigurePayload>(data, name)
   const tableViews = block<TableViewsBlock>(data, 'table_views')
   const planEmpty = block<{ items: string[]; top: number; height: number }>(data, 'plan_detail.empty')
+  const top5Keys = block<{ items: Top5Key[] }>(data, 'top5.keys')?.items
   // 고른 보기는 이 탭의 값이 먼저다 — 잠긴 판(비교 시나리오 없음)은 서버가 「값」 으로 푼 값.
   const shownViews = tableViews?.locked ? { lob: tableViews.lob, plan: tableViews.plan } : views
 
@@ -274,6 +276,7 @@ export default function Home() {
           leadingPast={axis.leading_past}
           toggles={toggles}
           planEmpty={planEmpty}
+          top5Keys={top5Keys}
           views={
             tableViews
               ? {

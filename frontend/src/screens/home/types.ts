@@ -62,6 +62,9 @@ export type TableViewsBlock = {
 export type FilterItem = { key: 'changed' | 'over'; label: string; value: boolean; disabled: boolean; help: string | null }
 export type PlanFiltersBlock = { changed: FilterItem; over: FilterItem & { unit: string; k: number } }
 
+/** 눕힌 B/N Top 5 한 줄의 키보드 자리(월 그림 왼쪽 위 기준 px) · 이동 정보(customdata 꼬리와 같은 일곱 칸 — 개편 views-33). */
+export type Top5Key = { label: string; left: number; top: number; width: number; height: number; link: unknown[] }
+
 export type ViewCard = {
   items: string[]
   label: string

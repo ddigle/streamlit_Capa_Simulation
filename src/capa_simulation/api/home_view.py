@@ -1176,6 +1176,8 @@ def build_figures(
             product_share_basis=lob.product_share_basis,
             advance_shipment_notes=lob.advance_shipment_notes,
             comparison_percent=lob.comparison_percent,
+            # B/N Top 5 는 눕힌 막대 목록(개편 views-33 — 지금 앱은 세운 막대 그대로).
+            top5_horizontal=True,
         )
         detail = frames.plan_detail()
         detail_labels, detail_months = build_plan_detail_figures(
@@ -1232,7 +1234,11 @@ def build_figures(
         "hover": hover_chart_config(),
         "lob": dict(LOB_MONTHS_CONFIG),
     }
+    from capa_simulation.components.home_lob_figures import top5_list_targets
+
     out: dict[str, Any] = {}
+    # 눕힌 Top 5 줄마다 키보드 자리 · 이동 정보(화면이 줄 위에 단추를 얹어 Tab · Enter 로 연다).
+    out[f"{VIEW}/top5.keys"] = {"items": top5_list_targets(built["lob.months"])}
     click = home_cell_click()
     for name, config, clickable in FIGURE_BLOCKS:
         out[f"{VIEW}/{name}"] = figure_payload(
