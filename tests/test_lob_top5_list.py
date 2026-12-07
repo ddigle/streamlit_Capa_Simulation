@@ -22,7 +22,7 @@ from capa_simulation.components.home_dimensions import (
     TOP5_LIST_ROWS,
     TOP5_LIST_RULE_HALF,
     fit_name_front,
-    top5_list_name_px,
+    top5_list_label_px,
     top5_list_zone_px,
 )
 from capa_simulation.components.home_figure_common import _calibri_width_units, _capacity_color
@@ -134,12 +134,29 @@ def test_five_names_shorten_from_the_front_and_stay_apart_in_a_100px_month() -> 
     first_month = [str(note.text) for note in notes if float(note.x) < 0.5]
     assert len(first_month) == 5
     assert len(set(first_month)) == 5
-    budget = top5_list_name_px() / TOP5_LIST_FONT_SIZE_PX
+    budget = top5_list_label_px() / TOP5_LIST_FONT_SIZE_PX
     for text, full in zip(first_month, NAMES, strict=True):
         assert _calibri_width_units(text) <= budget + 1e-9
         assert text == full or (text.startswith("…") and full.endswith(text[1:])), text
     hovers = {str(note.hovertext) for note in notes if note.hovertext}
     assert hovers <= set(NAMES)
+
+
+def test_each_row_keeps_the_wafer_capa_text_of_the_standing_bars() -> None:
+    """세운 판 막대 밑 Wafer Capa 글(천 매 「1K」)은 눕힌 줄 윗단 오른쪽에 같은 글로 남는다 — 값 ·
+    풍선(Wafer Capa 매)은 같은 프레임에서 난다(점검표 Wafer Capa 줄 그대로)."""
+    _labels, standing = _figures()
+    _labels, lying = _figures(top5_horizontal=True)
+
+    def wafer_texts(figure: go.Figure, anchor: str) -> list[str]:
+        return [
+            str(note.text)
+            for note in figure.layout.annotations
+            if note.xref == "x2" and str(note.text).endswith("K") and note.xanchor == anchor
+        ]
+
+    assert sorted(wafer_texts(lying, "right")) == sorted(wafer_texts(standing, "center"))
+    assert "Wafer Capa" in _top5_trace(lying).hovertemplate
 
 
 def test_fit_name_front_keeps_the_end_and_whole_names_that_fit() -> None:

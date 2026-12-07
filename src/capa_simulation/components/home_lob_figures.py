@@ -1816,8 +1816,8 @@ def add_horizontal_top5(
     views-33).
 
     - 칸: 세운 판의 막대 띠 + 공정명 띠(`top5_list_zone_px`) — `yaxis2` 를 그 높이로 넓히고 순위
-      1 이 맨 위다. 한 줄은 윗단 이름(달 칸 폭) · 아랫단 막대와 값. 그림 높이 · 다른 구획 자리는
-      그대로다.
+      1 이 맨 위다. 한 줄은 윗단 이름 · Wafer Capa 글(세운 판 막대 밑 글과 같은 글), 아랫단 막대 ·
+      확보율 값. 그림 높이 · 다른 구획 자리는 그대로다.
     - 막대 길이: 지금처럼 Top5 구간(HOME 설정 하한 · 상한)으로 자른 확보율 ÷ 상한
       (`_banded_rate_heights`).
     - 막대 색: 서버 판정 하나(`_capacity_color` — 세운 판 · 표 칸과 같은 정의, views-22).
@@ -1840,7 +1840,7 @@ def add_horizontal_top5(
         TOP5_LIST_RULE_HALF,
         fit_name_front,
         top5_list_bar_px,
-        top5_list_name_px,
+        top5_list_label_px,
     )
 
     labels = process_labels or ProcessLabels()
@@ -1865,7 +1865,7 @@ def add_horizontal_top5(
         height / top5_rate_band[1] * bar_px * unit
         for height in _banded_rate_heights(monthly_top5, "확보율", top5_rate_band)
     ]
-    name_budget = top5_list_name_px() / TOP5_LIST_FONT_SIZE_PX
+    name_budget = top5_list_label_px() / TOP5_LIST_FONT_SIZE_PX
     shown_names = [labels.label(process) for process in monthly_top5["공정"]]
     fitted = [fit_name_front(name, name_budget, _calibri_width_units) for name in shown_names]
     by_month: dict[int, list[int]] = {}
@@ -1879,8 +1879,14 @@ def add_horizontal_top5(
     starts: list[float] = []
     centers: list[float] = []
     annotations: list[dict[str, Any]] = []
-    for index, (month, rank, rate) in enumerate(
-        zip(monthly_top5["생산계획년월"], monthly_top5["순위"], monthly_top5["확보율"], strict=True)
+    for index, (month, rank, rate, wafer_capa) in enumerate(
+        zip(
+            monthly_top5["생산계획년월"],
+            monthly_top5["순위"],
+            monthly_top5["확보율"],
+            monthly_top5["Wafer Capa"],
+            strict=True,
+        )
     ):
         left = position_by_month[int(month)] - 0.5
         row_top = TOP5_LIST_ROWS - int(rank) + 1
@@ -1899,6 +1905,21 @@ def add_horizontal_top5(
                 "yanchor": "middle",
                 "showarrow": False,
                 "font": {**font, "color": tokens.TEXT_MUTED},
+            }
+        )
+        annotations.append(
+            {
+                "x": left + 1 - inset,
+                "y": row_top - TOP5_LIST_NAME_OFFSET,
+                "xref": "x2",
+                "yref": "y2",
+                "text": ""
+                if pd.isna(wafer_capa)
+                else WAFER_TEXT_FORMAT.format(wafer_capa / WAFER_TEXT_SCALE),
+                "xanchor": "right",
+                "yanchor": "middle",
+                "showarrow": False,
+                "font": {**font, "color": tokens.TEXT},
             }
         )
         annotations.append(

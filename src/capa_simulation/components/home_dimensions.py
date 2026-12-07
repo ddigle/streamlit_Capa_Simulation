@@ -357,12 +357,14 @@ LOB_PRODUCT_SHARE_TOP_Y = LOB_PRODUCT_SHARE_ROW_HEIGHT_PX / LOB_PLOT_AREA_HEIGHT
 
 # B/N Top 5 눕힌 막대 목록(개편 views-33 — React 판 서버만 켠다, 지금 앱은 세운 막대
 # 그대로). 막대 띠(`LOB_TOP5_HEIGHT_PX`)와 공정명 띠(`LOB_TOP5_LABEL_ZONE_PX`)를 합친 칸에
-# 순위마다 한 줄을 두고, 한 줄은 달 칸 폭의 이름(윗단) · 막대와 값(아랫단)이다. 칸 전체 높이는
+# 순위마다 한 줄을 두고, 한 줄은 윗단 이름 · Wafer Capa(세운 판 막대 밑 글 그대로), 아랫단 막대 ·
+# 확보율 값이다. 칸 전체 높이는
 # 세운 막대 판과 같아 라벨 칸 · 월 칸 줄 맞춤과 아래 구획 자리가 그대로다.
 TOP5_LIST_ROWS = 5
 TOP5_LIST_INSET_PX = 4
 TOP5_LIST_GAP_PX = 2
 TOP5_LIST_VALUE_PX = 34
+TOP5_LIST_WAFER_PX = 26
 TOP5_LIST_FONT_SIZE_PX = 11
 # 한 줄 안 자리(줄 높이 비율, 줄 위 끝에서) — 이름 가운데 · 막대 가운데, 막대 굵기, 확보 기준
 # 점선이 막대 가운데에서 위아래로 뻗는 길이(이름 단에 닿지 않는다).
@@ -380,6 +382,11 @@ def top5_list_zone_px() -> float:
 def top5_list_name_px() -> float:
     """이름 단 폭(px) — 달 칸 폭에서 양쪽 여백을 뺀 폭."""
     return tokens.MONTH_COLUMN_WIDTH_PX - 2 * TOP5_LIST_INSET_PX
+
+
+def top5_list_label_px() -> float:
+    """윗단 이름 자리 폭(px) — 이름 단 폭에서 Wafer Capa 글 자리 · 틈을 뺀 폭."""
+    return top5_list_name_px() - TOP5_LIST_WAFER_PX - TOP5_LIST_GAP_PX
 
 
 def top5_list_bar_px() -> float:
