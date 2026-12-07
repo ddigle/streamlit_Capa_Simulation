@@ -2193,6 +2193,12 @@ export function EditGrid(props: EditGridProps) {
     }
     return out
   }, [localBarOn, cols, store, props.hiddenCols, ownHidden])
+  // 판에서 잠글 첫 고정 칸(grid-23) — spec.pinned 앞 칸 가운데 첫 칸이되, 고칠 수 있는 등급에서 앞에 붙는 「선택」 체크 칸(bool 고름 칸)은
+  // 줄을 읽는 기준이 아니라 건너뛴다(비가동 일정 설비명 · 기존 보유대수 공정이 잠김). 고정 칸이 없으면 잠글 칸 없음.
+  const localLocked = useMemo(() => {
+    const first = localColumns.find((column) => column.c < pinnedTo && !(column.c >= store.keyCount && store.fmtOf(column.c - store.keyCount).kind === 'bool'))
+    return first ? first.c : null
+  }, [localColumns, pinnedTo, store])
   const localCsv = local?.csv ?? (barOn && props.bar?.csv ? (shown: readonly number[]) => gridCsv(store, shown) : null)
   const barFull = localOn ? Boolean(local?.fullscreen) : barOn && Boolean(props.bar?.fullscreen)
   const localBar = localBarOn ? (
@@ -2208,7 +2214,7 @@ export function EditGrid(props: EditGridProps) {
         focusInput()
       }}
       columns={localColumns}
-      lockedCol={pinnedTo > 0 && localColumns[0] && localColumns[0].c < pinnedTo ? localColumns[0].c : null}
+      lockedCol={localLocked}
       onColumns={(next) => setOwnHidden(next.filter((c) => !(props.hiddenCols ?? []).includes(c)))}
       index={indexOn}
       onIndex={setIndexOn}
