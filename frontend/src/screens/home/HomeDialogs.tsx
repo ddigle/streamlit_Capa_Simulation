@@ -2,6 +2,9 @@
 // 지금 앱 팝업 호스트처럼 한 번에 하나(homeStore.openDialog). 여는 것만으로 HOME 을 다시 계산하지 않는다(UI-PRF-01).
 // 공정 필터 재료는 여는 동안만 받는다(api/home_view.process_filter — 구역 · 최저 확보율 · 풍선 · 자동 갱신 · 계산 밖 · 그룹 단추).
 // 주요공정 히트맵 프리셋은 열 때마다 다시 받는다(지금 팝업은 열 때 공용 프리셋을 다시 읽는다 — 남이 바꾼 이름이 옛 이름으로 남지 않게).
+// 두 번째 열기부터는 받는 동안 앞서 받은 목록을 흐리게 먼저 보이고(0.3초 뒤 0.33 — 화면 낡음 흐림과 같은 표지) 받으면 갈아 끼운다
+// (개편 reload-look (가)) — 흐린 목록은 aria-busy 이고 고르기를 받지 않는다(남이 바꿨을 낡은 이름을 적용하지 않게). 처음 열기는
+// 앞 목록이 없어 「불러오는 중…」.
 import { useState, type ReactNode } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
@@ -9,16 +12,18 @@ import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { staleMark } from '../../ui/stale.ts'
 import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
 
 function Modal(props: { open: boolean; title: string; icon: string; size: 'large' | 'small'; name: string; children: ReactNode }) {
-  // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
+  // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 팝업은 HOME 뿌리의 낡음 흐림(data-stale='parts')을
+  // 받지 않고(capa-stale-keep — 맏칸 팝업은 흐리지 않음 그대로), 안의 제 표지 칸(다시 여는 프리셋 목록)만 제대로 흐린다.
   const dialog = useModal(props.open)
   return (
     <dialog
       ref={dialog}
-      className="capa-dialog capa-home-dialog"
+      className="capa-dialog capa-home-dialog capa-stale-keep"
       data-size={props.size}
       data-key={props.name}
       onClose={() => homeStore.getState().close()}
@@ -199,6 +204,8 @@ export function KeyProcessDialog(props: { open: boolean; source: Source; view: H
   const opened = useOpenCount(props.open)
   const query = useKeyProcessPresets(props.source, props.view, opened, props.open)
   const presets = query.data?.blocks[`${SCREEN}/key_process.presets`] as Presets | undefined
+  // 앞서 받은 목록을 둔 채 다시 받는 중(두 번째 열기부터).
+  const stale = staleMark(query)
   return (
     <Modal open={props.open} title={presets?.title ?? '주요공정 히트맵'} icon="dataset" size="small" name="home_key_process_dialog">
       {query.isError ? (
@@ -206,7 +213,14 @@ export function KeyProcessDialog(props: { open: boolean; source: Source; view: H
       ) : !presets ? (
         <p className="capa-caption">불러오는 중…</p>
       ) : (
-        <div className="capa-home-radio" role="radiogroup" aria-label="프리셋" data-key="home_key_process_preset_pick">
+        <div
+          className="capa-home-radio"
+          role="radiogroup"
+          aria-label="프리셋"
+          aria-busy={stale ? true : undefined}
+          data-key="home_key_process_preset_pick"
+          data-stale={stale}
+        >
           {presets.items.map((item) => (
             <label key={item.name} className="capa-home-radio-item">
               <input
@@ -215,7 +229,8 @@ export function KeyProcessDialog(props: { open: boolean; source: Source; view: H
                 aria-label={item.name}
                 checked={item.name === presets.applied}
                 onChange={() => {
-                  // 고르면 곧바로 적용하고 닫힌다.
+                  // 고르면 곧바로 적용하고 닫힌다 — 흐린 앞 목록은 받지 않는다(받은 뒤 새 이름으로).
+                  if (stale) return
                   if (item.name !== presets.applied) homeStore.getState().setPreset(item.name)
                   homeStore.getState().close()
                 }}
