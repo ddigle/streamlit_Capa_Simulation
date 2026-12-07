@@ -53,6 +53,8 @@ if TYPE_CHECKING:
     import pandas as pd
     import plotly.graph_objects as go
 
+    from capa_simulation.api.react_tokens import ChartRole
+
 Mode = Literal["light", "dark"]
 MODES: Final[tuple[Mode, ...]] = ("light", "dark")
 FIGURE_SCHEMA: Final = "capa-figure/1"
@@ -145,7 +147,11 @@ STREAMLIT_THEMES: Final[Mapping[Mode, StreamlitTheme]] = _StreamlitThemes()
 
 # 자리표시 색 번호 첫 칸 — 그림 색 역할 이름과 Streamlit 프런트의 자리표시 차례(범주 · 연속 · 발산
 # 열 칸씩).
-_ROLE_SLOTS: Final = (("categorical", 1), ("sequential", 11), ("diverging", 21))
+_ROLE_SLOTS: Final[tuple[tuple[ChartRole, int], ...]] = (
+    ("categorical", 1),
+    ("sequential", 11),
+    ("diverging", 21),
+)
 
 
 def _placeholder(number: int) -> str:

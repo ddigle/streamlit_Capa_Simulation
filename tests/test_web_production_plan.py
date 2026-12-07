@@ -896,8 +896,9 @@ def test_the_current_app_month_table_heights_stay_27_and_36() -> None:
     from capa_simulation.components import grouped_monthly_table, monthly_table_base
     from capa_simulation.design import tokens
 
-    assert monthly_table_base.ROW_HEIGHT_PX == grouped_monthly_table.ROW_HEIGHT_PX == 27
-    assert monthly_table_base.HEADER_HEIGHT_PX == grouped_monthly_table.HEADER_HEIGHT_PX == 36
+    grouped_names = vars(grouped_monthly_table)
+    assert monthly_table_base.ROW_HEIGHT_PX == grouped_names["ROW_HEIGHT_PX"] == 27
+    assert monthly_table_base.HEADER_HEIGHT_PX == grouped_names["HEADER_HEIGHT_PX"] == 36
     assert (tokens.TABLE_ROW_HEIGHT_PX, tokens.TABLE_HEADER_HEIGHT_PX) == (27, 36)
     label, month, rows, _ = _built_now(_conversion())
     for figure in (label, month):
