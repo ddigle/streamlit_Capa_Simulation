@@ -59,7 +59,7 @@ export function WeeklyBody(props: {
   texts: Texts
   onPage: (page: number) => void
   /** 화면 조회일 — 고른 값 · 지금 답의 값(주차 표 새 열 뼈대 판정 — 리드 L21 D9). */
-  dates?: { asked: DayRange | null; shown: DayRange | null } | undefined
+  dates?: { asked: DayRange | null; shown: DayRange | null; bounds?: DayRange | null } | undefined
 }) {
   const { body } = props
   const [missingOpen, setMissingOpen] = useScreenValue(SCREEN, 'missing.open', false)

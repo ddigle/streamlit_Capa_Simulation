@@ -91,6 +91,14 @@ describe('화면 조회일 판정 도우미', () => {
     expect(rangeWeeks('2026-12-01', '2026-11-01')).toEqual([])
   })
 
+  it('범위 끝(자료 달)을 주면 귀속 달이 그 밖인 주는 뼈대가 아니다 — 26-W44(10.26 ~ 11.01, 목요일 10.29 → 10월)는 11월부터인 범위에서 빠짐', () => {
+    const shown: DayRange = ['2026-12-01', '2027-03-31']
+    const asked: DayRange = ['2026-11-01', '2027-03-31']
+    const present = rangeWeeks(shown[0], shown[1])
+    expect(newRangeColumns(present, asked, shown, true).before).toEqual(['26-W44', '26-W45', '26-W46', '26-W47', '26-W48'])
+    expect(newRangeColumns(present, asked, shown, true, ['2026-11-01', '2028-12-31']).before).toEqual(['26-W45', '26-W46', '26-W47', '26-W48'])
+  })
+
   it('받는 중이 아니면 · 답이 없으면 빈 판정', () => {
     expect(newRangeColumns(NOVEMBER, ['2026-10-01', '2026-11-30'], SHOWN, false)).toEqual({ before: [], after: [] })
     expect(newRangeColumns(NOVEMBER, ['2026-10-01', '2026-11-30'], null, true)).toEqual({ before: [], after: [] })
@@ -98,8 +106,8 @@ describe('화면 조회일 판정 도우미', () => {
 
   it('고른 조회일은 답의 조회일 범위 끝(min · max)으로 자른다 — 서버가 조회기간 안으로 맞추는 몫', () => {
     const dates = { start: '2026-11-01', end: '2026-11-30', min: '2026-10-15', max: '2026-12-10' }
-    expect(weekDates({ start: '2026-09-01', end: '2027-03-31' }, dates)).toEqual({ asked: ['2026-10-15', '2026-12-10'], shown: SHOWN })
-    expect(weekDates({ start: null, end: null }, dates)).toEqual({ asked: SHOWN, shown: SHOWN })
+    expect(weekDates({ start: '2026-09-01', end: '2027-03-31' }, dates)).toEqual({ asked: ['2026-10-15', '2026-12-10'], shown: SHOWN, bounds: ['2026-10-15', '2026-12-10'] })
+    expect(weekDates({ start: null, end: null }, dates)).toEqual({ asked: SHOWN, shown: SHOWN, bounds: ['2026-10-15', '2026-12-10'] })
     expect(weekDates({ start: null, end: null }, undefined)).toBeUndefined()
   })
 })

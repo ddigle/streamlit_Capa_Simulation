@@ -180,8 +180,9 @@ export function WeekTable(props: {
   table: WeekTablePayload
   label: string
   /** 화면 조회일(stc-dates) — 고른 조회일(asked) · 지금 표가 그린 답의 조회일(shown). 주면 새 열 뼈대를 앱 조회기간이 아니라 이 범위로
-   *  판정한다(리드 L21 D9 — 앞쪽 뼈대는 분류 칸 뒤 · 주차 앞, 고른 조회일 밖 뒤쪽 뼈대는 서지 않음). 주지 않으면 지금 꼴(앱 조회기간 · 끝 뒤만). */
-  dates?: { asked: DayRange | null; shown: DayRange | null } | undefined
+   *  판정한다(리드 L21 D9 — 앞쪽 뼈대는 분류 칸 뒤 · 주차 앞, 고른 조회일 밖 뒤쪽 뼈대는 서지 않음). bounds(답의 조회일 범위 끝)를 주면 귀속
+   *  달이 그 밖인 주는 세우지 않는다. 주지 않으면 지금 꼴(앱 조회기간 · 끝 뒤만). */
+  dates?: { asked: DayRange | null; shown: DayRange | null; bounds?: DayRange | null } | undefined
 }) {
   const { table } = props
   const key = `${props.name}.scrollLeft`
@@ -196,7 +197,7 @@ export function WeekTable(props: {
   const fetching = useScreenFetching(props.screen)
   const period = useApp((state) => state.period)
   const names = table.weeks.map((week) => week.name)
-  const ranged = props.dates ? newRangeColumns(names, props.dates.asked, props.dates.shown, fetching) : null
+  const ranged = props.dates ? newRangeColumns(names, props.dates.asked, props.dates.shown, fetching, props.dates.bounds) : null
   const before = ranged ? ranged.before : []
   const skeleton = ranged
     ? ranged.after
