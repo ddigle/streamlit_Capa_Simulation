@@ -124,9 +124,9 @@ def test_the_home_process_tile_tooltip_waits_the_app_delay() -> None:
     assert "data-tip=" not in code
 
 
-# 따로 지은 풍선(role="tooltip" 을 제 손으로 짓는 부품)은 머리 풍선 둘만 남는다 — 편집 표 값 칸 머리 ·
-# 읽기 표 칸 머리(개편 shell-13 의 미룬 몫 〔F09〕 — 머리 지연 0.53초 · 공용 꼴 새 물음 뒤). 표 부품
-# 잠긴 단추(GridTip) · HOME 공정 타일은 공용 부품을 부른다.
+# 따로 지은 풍선(role="tooltip" 을 제 손으로 짓는 부품)은 머리 풍선 둘만 남는다 — 편집 표 값 칸
+# 머리 · 읽기 표 칸 머리(개편 shell-13 의 미룬 몫 〔F09〕 — 머리 지연 0.53초 · 공용 꼴 새 물음
+# 뒤). 표 부품 잠긴 단추(GridTip) · HOME 공정 타일은 공용 부품을 부른다.
 _HELD_HEAD_TIPS = ("grid/view/EditGrid.tsx", "ui/DataTable.tsx")
 
 
