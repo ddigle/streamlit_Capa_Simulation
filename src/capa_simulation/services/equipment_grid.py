@@ -3316,6 +3316,82 @@ def _undo_op(work: _Work) -> None:
     work.say(f"되돌림: {step.label}")
 
 
+# 「붙인 새 이름은 새 줄로」(개편 views-18 paste-new-unit (가) — React 판 설비 마스터만 보낸다, 지금
+# grid.js 는 이 op 를 보내지 않아 지금 앱 그대로). 설비명 열부터 붙인 덩이 가운데 설비 마스터
+# 어디에도 없는 이름의 줄.
+PASTE_NEW_TOAST: Final = "새 호기 {count:,}대를 붙여 넣었습니다 (리비전 저장 때 함께 저장)"
+PASTE_NEW_REFUSED: Final = "붙인 새 설비명 {count:,}개는 넣지 않았습니다 — {names}"
+
+
+def _paste_new_op(work: _Work, op: Mapping[str, Any]) -> UndoStep | None:
+    """붙인 새 이름 줄을 새 호기 줄로 넣는다(`{"op": "paste_new", "drafts": [[39칸 글], …]}` —
+    views-18). 줄마다 「호기 추가」 와 같은 판정(`new_unit_check`)으로 보되, 설비명 규칙(빈 이름 ·
+    겹침 · 대소문자만 다름 — `check_new_unit_name`)에 걸린 줄만 넣지 않고(그 이름을 한 줄로 알림),
+    필수 칸(공정소분류 · Y/N 칸)이 빈 줄이나 칸 오류가 있는 줄은 **거절하지 않고** 넣는다 — 저장
+    검사의 오류 칸(빨간 칸 · 「고칠 칸」 · 「리비전 저장」 막음)으로 남는다(「호기 추가」 는 막힌
+    초안을 거절한다). 새 호기를 막는 회차(`new_rows_locked`)면 하나도 넣지 않는다. 넣은 줄은 편집본
+    설비 마스터 끝에 잇고 불러온 목록 맨 위에 둔다(「호기 추가」 와 같음). 되돌리기 한 단계."""
+    raw = op.get("drafts")
+    drafts = [draft_texts(item) for item in raw] if isinstance(raw, list) else []
+    if not drafts:
+        work.refused += 1
+        return None
+    if work.context.new_rows_locked:
+        work.refused += len(drafts)
+        work.say(work.context.stale_lock or NEW_ROWS_LOCK_REASON)
+        return None
+    positions: list[int] = []
+    refused: list[str] = []
+    for texts in drafts:
+        if texts is None:
+            work.refused += 1
+            continue
+        check = new_unit_check(
+            texts,
+            frames=(work.baseline, work.master, work.downtime),
+            saved_master=work.saved[1],
+            renames=work.renames,
+            context=work.context,
+        )
+        name = check.values[NAME_INDEX].strip()
+        if EQUIPMENT_ID_COLUMN in check.errors:
+            work.refused += 1
+            refused.append(name or "빈 설비명")
+            continue
+        row = check.row
+        if row is None:
+            cells: dict[str, Any] = {}
+            for column in EQUIPMENT_COLUMNS:
+                if column == EQUIPMENT_ID_COLUMN:
+                    continue
+                parsed = coerce_master_cell(column, check.values[COLUMN_INDEX[column]])
+                cells[column] = None if isinstance(parsed, CellParseError) else parsed
+            row = _draft_row(work.master, {**cells, EQUIPMENT_ID_COLUMN: name})
+        position = len(work.master)
+        work.master = _insert_row(work.master, position, row.astype(work.master.dtypes.to_dict()))
+        positions.append(position)
+        row_id = work.index().ids[position]
+        work.loaded = [row_id, *(item for item in work.loaded if item != row_id)]
+        work.added.append((row_id, name))
+    texts_out: list[str] = []
+    if positions:
+        work.changed[1] = True
+        work.touched.add(_ROWS)
+        texts_out.append(PASTE_NEW_TOAST.format(count=len(positions)))
+    if refused:
+        shown = ", ".join(refused[:3]) + (f" 외 {len(refused) - 3:,}개" if len(refused) > 3 else "")
+        texts_out.append(PASTE_NEW_REFUSED.format(count=len(refused), names=shown))
+    if texts_out:
+        work.say(" · ".join(texts_out))
+    if not positions:
+        return None
+    return UndoStep(
+        label=f"새 호기 {len(positions):,}대 붙여넣기",
+        kind="rows",
+        master_added=tuple(positions),
+    )
+
+
 _OPS = {
     "cell": _cell_op,
     "paste": _paste_op,
@@ -3326,6 +3402,7 @@ _OPS = {
     "revert": _revert_op,
     "official": _official_op,
     "add": _add_op,
+    "paste_new": _paste_new_op,
 }
 OP_NAMES: Final = frozenset({*_OPS, "undo"})
 
