@@ -192,6 +192,25 @@ describe('앞 답(흐림) 따라가기 — 새 답의 표가 줄어 떠난 차�
     await act(async () => undefined)
     expect(document.activeElement).toBe(outside)
   })
+
+  it('흐림 중에 화면을 숨기면 지켜보기를 걷는다 — 숨은 동안 새 답이 서고 탭 줄로 돌아와도 초점을 옮기지 않는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    expect(document.activeElement).toBe(rows(view.container)[1])
+    // 받는 중에 다른 탭으로 — 숨은 칸의 초점은 body 로 떨어진다(브라우저가 숨은 요소의 초점을 놓음).
+    await draw(before, false, true)
+    ;(document.activeElement as HTMLElement).blur()
+    await draw(table([A]), false, false)
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(document.body)
+    // 탭 줄로 돌아옴(「←」 청 없음) — 숨은 동안 선 새 답이 초점을 옮기지 않았고 지금도 옮기지 않는다.
+    await draw(table([A]), true, false)
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(document.body)
+  })
 })
 
 // 합성 확보율 표 — 미달 첫 달 링크(DEMO-공정 B 27.01 · DEMO-공정 D 27.02).
