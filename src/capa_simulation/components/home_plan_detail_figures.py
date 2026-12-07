@@ -80,6 +80,20 @@ DETAIL_LABEL_INSET_PX = 4
 # 여백)이 그림 폭 안이면 풍선을 그림 안으로 밀어 넣는다.
 DETAIL_HOVER_LINE_MAX_PX = DASHBOARD_LABEL_COLUMN_WIDTH_PX - 9
 
+# 한쪽 시나리오에만 있는 줄(개편 one-side-rows (나) — React 판 서버만 넘긴다, 지금 앱은 넘기지 않아
+# 그림이 그대로다). 줄마다 `SIDE_CURRENT_ONLY` · `SIDE_COMPARISON_ONLY` · None.
+SIDE_CURRENT_ONLY = "current"
+SIDE_COMPARISON_ONLY = "comparison"
+# 줄 이름 곁 글자 알약(색만으로 뜻을 나르지 않는다 — UI-ACC-03).
+SIDE_PILL_TEXTS = {SIDE_CURRENT_ONLY: "현재만", SIDE_COMPARISON_ONLY: "비교만"}
+SIDE_PILL_FONT_SIZE_PX = 11
+# 알약이 제품 칸 오른쪽 끝에서 띄우는 틈 · 알약 테 안 여백.
+SIDE_PILL_INSET_PX = 3
+SIDE_PILL_PAD_PX = 2
+# 알약 한 개가 먹는 폭(글자 셋 + 테 · 여백 · 틈). 제품 이름은 칸 가운데에 서므로 양쪽에서 이만큼 뺀
+# 폭으로 줄인다 — 이름이 알약에 닿지 않는다.
+SIDE_PILL_ROOM_PX = 46
+
 
 def _detail_month_cell_values(
     displayed_detail: pd.DataFrame,
@@ -171,9 +185,21 @@ def plan_detail_month_cells(
     comparison_detail: pd.DataFrame | None = None,
     year_total_labels: Sequence[str] = (),
     gap_month_labels: Collection[str] | None = None,
+    row_sides: Sequence[str | None] | None = None,
+    percent: bool = False,
 ) -> list[tuple[list[str], list[str]]]:
     """월 축 칸마다 (행별 값 글, 행별 증감 글) — 그림과 HOME 요약 엑셀이 같은 글을 쓴다. `detail` 은
     분류 칸을 맞춘 세부수량(비교와 행을 맞춘 것)이고, 비교가 없으면 증감 글은 모두 빈 글이다."""
+    if row_sides is not None or percent:
+        return compared_month_cells(
+            detail,
+            month_labels,
+            comparison_detail=comparison_detail,
+            year_total_labels=year_total_labels,
+            gap_month_labels=gap_month_labels,
+            row_sides=row_sides,
+            percent=percent,
+        )
     return [
         _detail_month_cell_values(
             detail,
@@ -189,6 +215,138 @@ def plan_detail_month_cells(
             ),
         )
         for month in month_labels
+    ]
+
+
+def _compared_amounts(
+    displayed_detail: pd.DataFrame,
+    comparison_detail: pd.DataFrame,
+    month: str,
+    *,
+    gap_month_labels: Collection[str] | None,
+    year_total_labels: Sequence[str],
+) -> tuple[list[float], list[float]] | None:
+    """그 칸의 행별 (현재, 비교) 수량 — `_detail_gap_amounts` 와 같은 칸 규칙(과거 구간 · 계산
+    밖 달은 `None`, 연간 Total 은 DB 계산 구간의 달만 더함, 없는 쪽 · 결측은 0)이고 차이 대신 두
+    값을 준다(「% 차이」 는 비교 값으로 나눈다)."""
+
+    def amounts(frame: pd.DataFrame, column: str) -> list[float]:
+        if column not in frame.columns:
+            return [0.0] * len(displayed_detail)
+        numeric = pd.to_numeric(frame[column], errors="coerce").fillna(0.0)
+        return [float(value) for value in numeric]
+
+    if month in year_total_labels:
+        members = _gap_months_of_year(
+            month,
+            displayed_detail.columns,
+            gap_month_labels=gap_month_labels,
+        )
+        if not members:
+            return None
+        current = [0.0] * len(displayed_detail)
+        before = [0.0] * len(displayed_detail)
+        for label in members:
+            current = [
+                total + value
+                for total, value in zip(current, amounts(displayed_detail, label), strict=True)
+            ]
+            before = [
+                total + value
+                for total, value in zip(before, amounts(comparison_detail, label), strict=True)
+            ]
+        return current, before
+    if gap_month_labels is not None and month not in gap_month_labels:
+        return None
+    return amounts(displayed_detail, month), amounts(comparison_detail, month)
+
+
+def compared_month_cells(
+    detail: pd.DataFrame,
+    month_labels: Sequence[str],
+    *,
+    comparison_detail: pd.DataFrame | None = None,
+    year_total_labels: Sequence[str] = (),
+    gap_month_labels: Collection[str] | None = None,
+    row_sides: Sequence[str | None] | None = None,
+    percent: bool = False,
+) -> list[tuple[list[str], list[str]]]:
+    """`plan_detail_month_cells` 의 견주기 판(개편 — React 판 서버만 부른다).
+
+    값 글은 같고(`_detail_month_cell_values`), 증감 글은 두 가지가 다르다.
+
+    - 비교에만 있는 줄(`row_sides` 가 `SIDE_COMPARISON_ONLY`)은 값 칸이 비어도 없는 쪽을 0 으로 셈한
+      차이를 적는다(one-side-rows (나) — 비교 15K 면 `-15K`). 현재에만 있는 줄은 지금도 `+23K` 다.
+    - `percent` 면 증감 대신 「% 차이」(`plan_gap.percent_gap_text` — 비교가 0 이면 빈칸이라 현재만
+      줄은 빈칸, 비교만 줄은 `-100.00%`).
+
+    차이가 0.5K 아래인 칸은 지금처럼 적지 않는다. 비교가 없으면 증감 글은 모두 빈 글이다."""
+    from capa_simulation.services.plan_gap import percent_gap_text
+
+    sides = list(row_sides) if row_sides is not None else [None] * len(detail)
+    cells: list[tuple[list[str], list[str]]] = []
+    for month in month_labels:
+        values, _blank = _detail_month_cell_values(detail, month)
+        compared = (
+            None
+            if comparison_detail is None
+            else _compared_amounts(
+                detail,
+                comparison_detail,
+                month,
+                gap_month_labels=gap_month_labels,
+                year_total_labels=year_total_labels,
+            )
+        )
+        if compared is None:
+            cells.append((values, [""] * len(values)))
+            continue
+        gaps: list[str] = []
+        for value, current, before, side in zip(values, *compared, sides, strict=True):
+            difference = current - before
+            if (not value and side != SIDE_COMPARISON_ONLY) or abs(difference) < 0.5:
+                gaps.append("")
+            elif percent:
+                gaps.append(percent_gap_text(current, before))
+            else:
+                gaps.append(f"{difference:+,.0f}K")
+        cells.append((values, gaps))
+    return cells
+
+
+def _side_pill_annotations(
+    row_sides: Sequence[str | None],
+    *,
+    product_boundary: float,
+    header_height: float,
+    row_height: float,
+    figure_height: float,
+) -> list[dict[str, Any]]:
+    """줄 이름 곁 글자 알약 「현재만」 · 「비교만」 — 제품 칸 오른쪽 끝에 붙인 주석(테 · 바탕이
+    있는 글)."""
+    inset = SIDE_PILL_INSET_PX / DASHBOARD_LABEL_COLUMN_WIDTH_PX
+    return [
+        {
+            "x": product_boundary - inset,
+            "y": 1 - (header_height + (row_index + 0.5) * row_height) / figure_height,
+            "xref": "paper",
+            "yref": "paper",
+            "text": SIDE_PILL_TEXTS[side],
+            "showarrow": False,
+            "xanchor": "right",
+            "yanchor": "middle",
+            "bgcolor": tokens.SURFACE,
+            "bordercolor": tokens.BORDER_STRONG,
+            "borderwidth": 1,
+            "borderpad": SIDE_PILL_PAD_PX,
+            "font": {
+                "color": tokens.TEXT_MUTED,
+                "size": SIDE_PILL_FONT_SIZE_PX,
+                "family": tokens.FONT_FAMILY,
+            },
+        }
+        for row_index, side in enumerate(row_sides)
+        if side in SIDE_PILL_TEXTS
     ]
 
 
@@ -340,6 +498,8 @@ def build_plan_detail_figures(
     year_total_labels: Sequence[str] = (),
     gap_month_labels: Collection[str] | None = None,
     past_month_labels: Collection[str] | None = None,
+    row_sides: Sequence[str | None] | None = None,
+    percent: bool = False,
 ) -> tuple[go.Figure, go.Figure]:
     """분류별 계획 세부수량 Figure 한 쌍을 만든다.
 
@@ -469,6 +629,17 @@ def build_plan_detail_figures(
             return _fit_label(product, column_px, part, product_parts.get(product, ()))
         return _fit_label(value, column_px)
 
+    pill_full_names: dict[int, str] = {}
+    if row_sides is not None and grouped_dimension_values:
+        # 알약이 서는 줄의 제품 이름은 알약 자리를 양쪽에서 뺀 폭으로 미리 줄인다(가운데 정렬이라).
+        # 전체 이름은 아래 풍선 막대가 보도록 그 앞에서 되돌린다.
+        for row_index, side in enumerate(row_sides):
+            shown_name = grouped_dimension_values[0][row_index]
+            if side in SIDE_PILL_TEXTS and shown_name:
+                pill_full_names[row_index] = shown_name
+                grouped_dimension_values[0][row_index] = _fit_label(
+                    shown_name, label_column_px[0] - 2 * SIDE_PILL_ROOM_PX
+                )
     label_value_texts = TableText(
         cells=[
             (
@@ -492,6 +663,10 @@ def build_plan_detail_figures(
     )
     # 자르는 축 다음 번호 — 뒤 번호 축의 영역이 위에 놓여 칸 어디서든 풍선 막대가 마우스를 받는다.
     label_hover_axis = 1 + sum(name.startswith("xaxis") for name in label_text_layout)
+    for row_index, full_name in pill_full_names.items():
+        if grouped_dimension_values[0][row_index] != full_name:
+            grouped_dimension_values[0][row_index] = full_name
+            # 줄인 이름도 풍선으로 전체 이름을 보인다(넘침 판정이 전체 이름을 본다).
     label_hover_bar = _label_hover_bar(
         grouped_dimension_values,
         column_widths=detail_dimension_widths,
@@ -531,6 +706,8 @@ def build_plan_detail_figures(
         comparison_detail=comparison_detail,
         year_total_labels=year_total_labels,
         gap_month_labels=gap_month_labels,
+        row_sides=row_sides,
+        percent=percent,
     )
     # GAP 이 꺼져 있으면 월 칸에도 증감이 오지 않으므로 값을 분류 칸처럼 한가운데에 세운다.
     # 켜면 값이 위로 붙고 그 아래가 증감 주석 자리다. 행 높이는 어느 쪽이든 같아서 토글에
@@ -705,5 +882,16 @@ def build_plan_detail_figures(
     # 같은 굵기로 읽혀 계층이 사라진다. 월 칸에는 나눌 분류가 없으므로 전폭이다.
     append_layout_items(detail_label_figure, shapes=_detail_group_shapes(detail_product_boundary))
     append_layout_items(detail_month_figure, shapes=_detail_group_shapes(0.0))
+    if row_sides is not None:
+        append_layout_items(
+            detail_label_figure,
+            annotations=_side_pill_annotations(
+                row_sides,
+                product_boundary=detail_product_boundary,
+                header_height=detail_header_height,
+                row_height=detail_row_height,
+                figure_height=detail_figure_height,
+            ),
+        )
     flush_layout_items(detail_label_figure, detail_month_figure)
     return detail_label_figure, detail_month_figure

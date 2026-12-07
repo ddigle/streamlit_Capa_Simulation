@@ -61,11 +61,14 @@ def plan_gap_texts(
     number_format: str,
     *,
     scale: float = 1.0,
+    percent: bool = False,
 ) -> list[str] | None:
     """칸마다 적을 증감 문구. 기준이 없거나 달라진 칸이 없으면 `None` 이다.
 
     두 프레임은 같은 칸 차례로 맞춰 둔 것이어야 한다(행 차례로 뺀다).
     """
+    if percent:
+        return plan_gap_percent_texts(current, baseline, column)
     if baseline is None or column not in current.columns or column not in baseline.columns:
         return None
     differences = (
@@ -74,6 +77,49 @@ def plan_gap_texts(
     )
     gaps = [format_gap(float(value), number_format, scale=scale) for value in differences]
     return gaps if any(gaps) else None
+
+
+# 「% 차이」 글의 소수 자리(표 % 칸과 같은 둘째 자리 — 설계 규칙 UI-DAT-12).
+PERCENT_GAP_DIGITS: Final = 2
+
+
+def percent_gap_text(current: float | None, baseline: float | None) -> str:
+    """「% 차이」 글 하나 — (현재 ÷ 비교 − 1) × 100 을 소수 둘째 자리 · 부호로(예 `-3.70%`).
+
+    반올림 전 값으로 센다. 비교 값이 없거나 0 이면(나눌 수 없음) 빈 글, 그 자릿수에서 0 으로
+    보이면(`0.00%`) 적지 않는다(`visible_gap` 과 같은 규칙). 글은 표 % 도우미
+    (`edit_grid.fixed_percent_text`) 꼴이고 늘어난 쪽에 `+` 를 붙인다 — 증감 글(`+14K`)과 같은
+    부호 규칙이라 색(`delta_color`)이 같다. HOME 표 보기 「% 차이」(개편 home-diff-view (나) —
+    React 판만 부른다)."""
+    from capa_simulation.services.edit_grid import fixed_percent_text
+
+    if current is None or baseline is None:
+        return ""
+    now, before = float(current), float(baseline)
+    if math.isnan(now) or math.isnan(before) or before == 0:
+        return ""
+    ratio = now / before - 1
+    text = visible_gap(fixed_percent_text(ratio, PERCENT_GAP_DIGITS))
+    if text and ratio > 0:
+        return f"+{text}"
+    return text
+
+
+def plan_gap_percent_texts(
+    current: pd.DataFrame,
+    baseline: pd.DataFrame | None,
+    column: str,
+) -> list[str] | None:
+    """`plan_gap_texts` 의 「% 차이」 판 — 칸마다 `percent_gap_text`. 기준이 없거나 적을 칸이 없으면
+    `None`(같은 규칙). 두 프레임은 같은 칸 차례로 맞춰 둔 것이어야 한다."""
+    if baseline is None or column not in current.columns or column not in baseline.columns:
+        return None
+    now = pd.to_numeric(current[column], errors="coerce").to_numpy()
+    before = pd.to_numeric(baseline[column], errors="coerce").to_numpy()
+    texts = [
+        percent_gap_text(float(value), float(base)) for value, base in zip(now, before, strict=True)
+    ]
+    return texts if any(texts) else None
 
 
 # 비교 계획 행을 다시 짝짓는 두 단계의 키. 첫째는 현재 계획의 같은 Capa Code, 둘째는 현재 표의 제품.

@@ -190,6 +190,9 @@ class PlanDetailTables:
     dimensions: tuple[str, ...]
     comparison_detail: pd.DataFrame | None = None
     comparison_rows: pd.DataFrame | None = None
+    # 한쪽 시나리오에만 있는 줄 표지(`home_plan_detail_figures.SIDE_*` — 개편 one-side-rows
+    # (나), React 판 서버만 넘김). None 이면 지금 꼴 그대로다.
+    row_sides: tuple[str | None, ...] | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -880,6 +883,7 @@ def _plan_detail_sheet(request: HomeSummaryRequest) -> Sheet:
         comparison_detail=tables.comparison_detail,
         year_total_labels=request.year_total_labels,
         gap_month_labels=request.gap_month_labels,
+        row_sides=tables.row_sides,
     )
     rows, heights = _top_rows(request, PLAN_DETAIL_SHEET, first=False)
     axis = _Axis(request, len(dimensions))
