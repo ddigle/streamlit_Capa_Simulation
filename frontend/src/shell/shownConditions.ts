@@ -5,6 +5,8 @@
 // 시나리오 · 조회기간은 껍데기 줄(새 값)로, 화면 줄(공정 · 설비 시나리오 등)은 알린 앞 줄을 그 자리에 남기고, 화면이 흐리라 하면 흐린다.
 // 껍데기 조회기간 줄의 표지는 중립 「선택 · …」 이지만, 지금 앱이 계산 앞에 「✓ 적용 · …」 을 먼저 적는 화면(서버 period_early —
 // resolve_effective_months 를 계산 앞에서 부르는 페이지)은 그 표지로 바꿔 둔다(지금 회차 중 글).
+// 「Stop」 으로 새 계산을 멈춘 화면(stopped — 누른 때의 값 그대로)은 화면에 남은 앞 결과의 줄을 시나리오 줄까지 그대로 보인다 — 사이드바
+// 「✓ 적용」 기간 · 리비전이 화면 결과와 맞는다(개편 progress-stop (가) ⑥ — 지금 앱은 멈춘 회차의 화면과 사이드바가 같음). 다시 읽는 동안은 지금처럼.
 import type { ConditionRow, Conditions } from '../api/types.ts'
 import type { ReadingRows } from '../ui/stale.ts'
 
@@ -43,6 +45,7 @@ export function shownConditions(
   common?: CommonRows,
   reading?: ReadingRows | null,
   early?: ConditionRow['status'],
+  stopped?: boolean,
 ): Conditions | undefined {
   const fresh = noted && noted.revision === revision && samePeriod(noted.period, period) ? noted.conditions : undefined
   const shared = (slug: ConditionRow['slug']): boolean => slug === 'scenario' || slug === 'period'
@@ -52,6 +55,10 @@ export function shownConditions(
     if (slug === 'scenario') return common ? common.scenario : (decl?.reads_scenario ?? false)
     if (slug === 'period') return common ? common.period : (decl?.reads_period ?? false)
     return true
+  }
+  if (!fresh && stopped && noted && !reading) {
+    const rows = noted.conditions.rows.filter((row) => !common || reads(row.slug))
+    return withEquipment({ ...noted.conditions, rows }, equipment, decl)
   }
   if (!fresh) {
     if (!base || !decl) return undefined

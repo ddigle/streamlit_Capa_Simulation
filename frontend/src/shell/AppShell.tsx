@@ -466,6 +466,15 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   // 화면이 알린 줄이 그 사이 앞 조회기간과 어긋나 껍데기 줄로 떨어져도(생산 계획 — 두 앱 잼 earlyscene) 계산 앞 표지(period_early)는 앞 상태의
   // 것(앞 조회기간 · 앞 리비전과 한 벌)을 그대로 쓴다.
   const previous = status.isPlaceholderData ? status.data?.meta : undefined
+  // 「Stop」 을 누른 때의 리비전 · 조회기간 그대로면 사이드바는 화면에 남은 앞 결과의 줄(개편 progress-stop ⑥).
+  const stoppedAt = useApp((state) => state.stopped[active])
+  const stoppedHere = Boolean(
+    stoppedAt &&
+      stoppedAt.revision === revision &&
+      (stoppedAt.period === null || period === null
+        ? stoppedAt.period === period
+        : stoppedAt.period[0] === period[0] && stoppedAt.period[1] === period[1]),
+  )
   const shown = shownConditions(
     screenConditions[active],
     status.data?.conditions,
@@ -476,6 +485,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     screenCommon[active],
     reading,
     status.data?.period_early?.[active],
+    stoppedHere,
   )
   // 설비 편집 미저장 표지 — 설비 시나리오 줄 배지 「미저장 변경」 · 머리 띠 꼬리(지금 render_equipment_scenario_row).
   const equipmentPair = useApp((state) => state.equipment)

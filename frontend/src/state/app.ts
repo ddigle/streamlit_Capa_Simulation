@@ -68,6 +68,10 @@ export type AppState = {
   /** HOME 이 제 값을 받는 동안의 계산 단계 — 머리 띠 단계 막대(개편 progress-stop). 받기가 끝나면 null. */
   homeStage: HomeStage | null
   setHomeStage: (stage: HomeStage | null) => void
+  /** 화면마다 「Stop」 을 누른 때의 리비전 · 조회기간 — 그 값 그대로인 동안 사이드바는 화면에 남은 앞 결과의 조회 조건 줄(「✓ 적용」 기간 ·
+   *  리비전)을 보인다(개편 progress-stop (가) ⑥). 그 화면이 지금 값으로 새 줄을 알리면 걷힌다. */
+  stopped: Readonly<Record<string, { revision: string | null; period: readonly [number, number] | null }>>
+  noteStopped: (screen: string) => void
   enter: () => void
   noteConditions: (screen: string, conditions: Conditions) => void
   /** 화면이 알린 조회 조건 줄을 걷는다 — 껍데기 상태 줄(화면 표 선언)로 돌아간다(가용설비 현황: 공용 공정 줄은 Summary › Main 을
@@ -88,6 +92,11 @@ export function createAppStore() {
     bumpEdits: () => set({ editsGen: get().editsGen + 1 }),
     equipment: null,
     loads: 0,
+    stopped: {},
+    noteStopped: (screen) => {
+      const { revision, period } = get()
+      set({ stopped: { ...get().stopped, [screen]: { revision, period: period ? [period[0], period[1]] : null } } })
+    },
     homeStage: null,
     setHomeStage: (stage) => {
       const held = get().homeStage
@@ -136,6 +145,12 @@ export function createAppStore() {
     noteConditions: (screen, conditions) => {
       const state = get()
       const noted: NotedConditions = { conditions, revision: state.revision, period: state.period }
+      // 지금 값으로 새 줄을 알렸으면 「Stop」 표지는 할 일을 마쳤다.
+      if (screen in state.stopped) {
+        const stopped = { ...state.stopped }
+        delete stopped[screen]
+        set({ stopped })
+      }
       const held = state.screenConditions[screen]
       if (held && JSON.stringify(held) === JSON.stringify(noted)) return
       set({ screenConditions: { ...state.screenConditions, [screen]: noted } })

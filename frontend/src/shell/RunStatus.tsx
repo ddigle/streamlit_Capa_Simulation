@@ -5,12 +5,13 @@
 // 구역 회차라 아님 — api/writeWatch lightsRun). HOME 이 제 화면 값을 받는 동안은 지금 HOME 진행 막대가 그 자리를 써 표지를 감춘다.
 // 「Stop」 은 보이는 화면 몫 질의를 걷어(cancelQueries) 앞 답을 남긴다 — 지금 회차 멈춤의 가까운 짝(돌던 쓰기는 서버에서 끝난다).
 // HOME 단계 막대(shell/HomeProgress — 개편 progress-stop)가 선 동안은 서지 않는다(지금 앱 — 막대와 Stop 은 함께 서지 않음).
+// 「Stop」 은 누른 때의 리비전 · 조회기간을 그 화면에 적어 둔다 — 사이드바가 화면에 남은 앞 결과의 조회 조건 줄을 보인다(개편 progress-stop ⑥).
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { writeStore } from '../api/writeWatch.ts'
 import { HOME_SCREEN } from '../router/router.ts'
-import { useApp } from '../state/app.ts'
+import { appStore, useApp } from '../state/app.ts'
 import { screenOwns } from './ScreenHost.tsx'
 
 /** 표지가 서기까지(지금 StatusWidget — 회차 시작 뒤 500ms). */
@@ -130,6 +131,7 @@ export function RunStatus(props: { active: string }) {
             disabled={stopping}
             onClick={() => {
               setStopping(true)
+              appStore.getState().noteStopped(props.active)
               void client.cancelQueries({ predicate: (query) => screenOwns(query.queryKey, props.active) })
             }}
           >
