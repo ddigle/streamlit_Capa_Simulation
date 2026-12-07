@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TableBlock } from '../api/types.ts'
 import { MonthTable, type MonthTableBlock } from '../screens/calculation_result/MonthTable.tsx'
 import { ScreenHost } from '../shell/ScreenHost.tsx'
@@ -210,6 +210,57 @@ describe('앞 답(흐림) 따라가기 — 새 답의 표가 줄어 떠난 차�
     await draw(table([A]), true, false)
     await act(async () => undefined)
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('흐림 동안 사용자가 빈 자리를 눌러 초점이 body 로 갔으면 줄 요소가 빠져도 다시 찾지 않는다(누름 없이 떨어진 초점과 가름)', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    expect(document.activeElement).toBe(rows(view.container)[1])
+    // 브라우저에서 빈 자리를 누르면 — pointerdown · mousedown 뒤 요소는 남은 채 초점이 body 로.
+    fireEvent.pointerDown(document.body)
+    fireEvent.mouseDown(document.body)
+    ;(document.activeElement as HTMLElement).blur()
+    expect(document.activeElement).toBe(document.body)
+    await draw(table([A]), true, false)
+    await act(async () => undefined)
+    expect(rows(view.container)[0]?.getAttribute('aria-label')).toBe('26.12 · DEMO-공정 A')
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('지켜보기가 끝나면(새 답이 섬 · 흐림 중에 숨김) 화면 누름 듣기도 걷는다', async () => {
+    const added = vi.spyOn(document, 'addEventListener')
+    const removed = vi.spyOn(document, 'removeEventListener')
+    const presses = (calls: unknown[][]) => calls.filter((call) => call[0] === 'pointerdown').map((call) => call[1])
+    // 단 듣기마다 걷었는가(정리 함수가 끝난 지켜보기를 한 번 더 걷어도 해 없음 — 같은 듣기를 두 번 걷는 것은 셈에서 뺀다).
+    const lingering = () => presses(added.mock.calls).filter((onPress) => !presses(removed.mock.calls).includes(onPress))
+    try {
+      const before = table([C, A])
+      const { view, draw } = staticHost(before)
+      await leaveFromA(view, draw, before)
+      askReturn('static_capa')
+      await draw(before, true, true)
+      expect(presses(added.mock.calls)).toHaveLength(1)
+      expect(lingering()).toHaveLength(1)
+      // 새 답이 서서 지켜보기가 스스로 끝남.
+      await draw(table([A]), true, false)
+      await act(async () => undefined)
+      expect(lingering()).toHaveLength(0)
+      // 다시 떠나 흐림으로 돌아온 뒤 받는 중에 숨김 — 정리 함수가 끝냄.
+      fireEvent.click(rows(view.container)[0]?.querySelector('td') as HTMLElement)
+      await draw(table([A]), false)
+      askReturn('static_capa')
+      await draw(table([A]), true, true)
+      expect(presses(added.mock.calls)).toHaveLength(2)
+      expect(lingering()).toHaveLength(1)
+      await draw(table([A]), false, true)
+      expect(lingering()).toHaveLength(0)
+    } finally {
+      added.mockRestore()
+      removed.mockRestore()
+    }
   })
 })
 

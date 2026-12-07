@@ -7,7 +7,8 @@
 // 떠난 자리는 열쇠와 갈 곳이 함께 맞는 요소다 — 상세에 있는 동안 조회기간 · 리비전이 바뀌어 표가 새 답으로 바뀌면 같은 차례의 다른 줄에는
 // 주지 않고, 갈 곳이 같은 줄이 같은 표의 다른 차례로 옮겨 갔으면(하나뿐일 때) 그 줄에 준다. 맞는 것이 없으면 초점을 옮기지 않는다.
 // 앞 답(흐림)을 보이며 돌아오면 그 자리에 초점을 준 뒤 새 답이 설 때까지 지켜 보고, 새 답에서 같은 줄이 옮겨 갔으면 그 줄로 따라간다 —
-// 앞 답(흐림)에 준 초점은 새 답에 맞는 것이 없으면 놓는다. 그 사이 사용자가 초점을 옮겼으면 손대지 않고, 화면 칸이 숨거나 내려가면 지켜보기를 걷는다.
+// 앞 답(흐림)에 준 초점은 새 답에 맞는 것이 없으면 놓는다. 그 사이 사용자가 초점을 옮겼으면 손대지 않고(새 답에 그 줄 요소가 빠져 초점이
+// body 면 그 사이 화면을 누른 적이 있을 때 사용자가 옮긴 것으로 본다 — 빈 자리 누름), 화면 칸이 숨거나 내려가면 지켜보기를 걷는다.
 
 /** 떠난 자리 — 열쇠(표 이름:원래 줄 차례)와 갈 곳(없으면 열쇠만 본다). */
 export type ReturnPlace = { key: string; to: string | null }
@@ -63,16 +64,23 @@ function findPlace(root: HTMLElement, place: ReturnPlace): HTMLElement | null {
 
 /** 떠난 자리에 초점을 준다. 그 자리가 앞 답(흐림 — data-stale)이라 새 답을 받는 중이면, 새 답이 선 뒤 초점이 아직 그 요소에 있고 그 요소가
  *  다른 갈 곳을 그리게 됐으면 갈 곳이 맞는 요소로 옮기고 없으면 초점을 놓는다(같은 줄 칸이 다른 공정을 그린 채 초점을 쥐지 않게). 새 답의 표가
- *  줄어 그 요소가 빠지고 초점이 body 로 떨어졌으면 옮겨 간 같은 줄을 한 번 다시 찾아 준다. 돌려준 함수는 지켜보기를 걷는다(화면 칸이 숨거나
- *  내려갈 때). */
+ *  줄어 그 요소가 빠지고 초점이 body 로 떨어졌으면, 지켜보는 동안 사용자가 화면을 누르지 않았을 때만 옮겨 간 같은 줄을 한 번 다시 찾아 준다.
+ *  돌려준 함수는 지켜보기를 걷는다(화면 칸이 숨거나 내려갈 때). */
 export function returnFocusTo(root: HTMLElement, place: ReturnPlace): () => void {
   const held = findPlace(root, place)
   if (!held) return () => undefined
   held.focus({ preventScroll: true })
   if (place.to === null || !held.closest('[data-stale]')) return () => undefined
+  // 지켜보는 동안 사용자가 화면을 눌렀는가 — 빈 자리를 누르면 초점이 body 로 가서, 줄 요소가 빠져 떨어진 초점(body)과 activeElement 만으로는
+  // 가를 수 없다. 요소가 빠질 때 blur 가 오는지는 브라우저마다 달라 그것에는 기대지 않는다. 키 입력은 초점을 body 로 보내지 않으므로(Tab 은
+  // 다른 요소로, 화살표 · PageDown 은 그 요소에 둔 채 스크롤) 세지 않는다.
+  let pressed = false
+  const onPress = () => {
+    pressed = true
+  }
   const observer = new MutationObserver(() => {
     if (held.isConnected && held.closest('[data-stale]')) return
-    observer.disconnect()
+    stop()
     const active = document.activeElement
     if (held.isConnected) {
       // 그 사이 사용자가 초점을 옮겼거나 그 요소가 같은 갈 곳을 그리면 손대지 않는다.
@@ -80,13 +88,21 @@ export function returnFocusTo(root: HTMLElement, place: ReturnPlace): () => void
     } else if (active !== null && active !== document.body) {
       // 줄 요소가 빠졌는데 초점이 다른 데 있으면 사용자가 옮긴 것 — 손대지 않는다.
       return
+    } else if (pressed) {
+      // 줄 요소가 빠졌고 초점은 body 지만 그 사이 사용자가 화면을 눌렀다 — 빈 자리를 눌러 놓은 초점일 수 있어 손대지 않는다.
+      return
     }
-    // 그 요소가 다른 갈 곳을 그리게 됐거나, 새 답의 표가 줄어 그 줄 요소(key = 원래 차례)가 빠져 초점이 떨어졌으면(body · null — 사용자가
-    // 옮긴 것이 아님) 옮겨 간 같은 줄을 한 번 다시 찾는다. 없으면 초점을 놓는다(빠진 요소는 이미 놓였다).
+    // 그 요소가 다른 갈 곳을 그리게 됐거나, 새 답의 표가 줄어 그 줄 요소(key = 원래 차례)가 빠져 초점이 떨어졌으면(body · null — 누름 없이
+    // 떨어짐) 옮겨 간 같은 줄을 한 번 다시 찾는다. 없으면 초점을 놓는다(빠진 요소는 이미 놓였다).
     const moved = findPlace(root, place)
     if (moved) moved.focus({ preventScroll: true })
     else if (held.isConnected) held.blur()
   })
+  function stop() {
+    observer.disconnect()
+    document.removeEventListener('pointerdown', onPress, { capture: true })
+  }
+  document.addEventListener('pointerdown', onPress, { capture: true, passive: true })
   observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-stale', 'data-return-to'] })
-  return () => observer.disconnect()
+  return stop
 }
