@@ -196,7 +196,8 @@ function Toggle(props: { label: string; checked: boolean; disabled: boolean; hel
 }
 
 /** 계획 세부수량 거르기 두 줄(개편 views-12 — 12-04 M6 (가): 줄을 거르는 조건은 사이드바 한 곳 · UI-LAY-02). 켠 토글 · 숫자가
- *  걸린 조건 표지다. 숫자 칸은 Enter · 칸을 떠날 때 걸린다(치는 동안 글자마다 다시 받지 않게). 값은 이 탭 값(결정 7). */
+ *  걸린 조건 표지다. 숫자 칸은 Enter(줄이 폼이라 브라우저 기본 보내기 — 키를 따로 견주지 않음) · 칸을 떠날 때 걸린다(치는 동안
+ *  글자마다 다시 받지 않게). 값은 이 탭 값(결정 7). */
 function PlanFilterRows(props: { block: PlanFiltersBlock }) {
   const filters = useHome((state) => state.filters)
   const { changed, over } = props.block
@@ -219,7 +220,14 @@ function PlanFilterRows(props: { block: PlanFiltersBlock }) {
         help={changed.help}
         onChange={(value) => homeStore.getState().setFilter({ changed: value })}
       />
-      <div className="capa-home-filter-over" data-key="home_plan_over_row">
+      <form
+        className="capa-home-filter-over"
+        data-key="home_plan_over_row"
+        onSubmit={(event) => {
+          event.preventDefault()
+          commit()
+        }}
+      >
         <Toggle
           name="home_plan_over"
           label={over.label}
@@ -240,12 +248,9 @@ function PlanFilterRows(props: { block: PlanFiltersBlock }) {
           disabled={over.disabled}
           onChange={(event) => setDraft({ base: filters.k, text: event.currentTarget.value })}
           onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') commit()
-          }}
         />
         <span className="capa-home-filter-unit">{over.unit}</span>
-      </div>
+      </form>
     </>
   )
 }

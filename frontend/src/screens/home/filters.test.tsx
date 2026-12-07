@@ -88,7 +88,7 @@ describe('거르기 질의', () => {
 })
 
 describe('카드 두 줄', () => {
-  it('「바뀐 줄만」 토글 · 「차이 [n] K 넘는 것만」 토글과 숫자 칸 — 숫자는 Enter 에 걸린다', () => {
+  it('「바뀐 줄만」 토글 · 「차이 [n] K 넘는 것만」 토글과 숫자 칸 — 숫자는 Enter(폼 보내기)에 걸린다', () => {
     const slot = mountCard(OPEN)
     const changed = slot.querySelector('[data-key=home_plan_changed_only] input') as HTMLInputElement
     fireEvent.click(changed)
@@ -100,7 +100,7 @@ describe('카드 두 줄', () => {
     expect(k.value).toBe('5')
     fireEvent.change(k, { target: { value: '12' } })
     expect(homeStore.getState().filters.k).toBe(5)
-    fireEvent.keyDown(k, { key: 'Enter' })
+    fireEvent.submit(slot.querySelector('form[data-key=home_plan_over_row]') as HTMLFormElement)
     expect(homeStore.getState().filters.k).toBe(12)
     expect(slot.querySelector('[data-key=home_plan_over_row]')?.textContent).toContain('K 넘는 것만')
   })
