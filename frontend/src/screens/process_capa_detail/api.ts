@@ -108,6 +108,8 @@ export type Blocks = {
   bands?: {
     origin: { icon: string; text: string } | null
     card: { icon: string; text: string; help: string; back: { label: string; help: string } } | null
+    /** 목록에서 들어온 길(개편 views-23 Static Capa) — 출처 띠 + 돌아가기(그 화면 id). */
+    route?: { icon: string; text: string; back: { label: string; screen: 'static_capa'; help: string } }
   }
   kpis?: { items: KpiItem[] }
   tools?: Tools

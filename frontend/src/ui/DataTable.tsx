@@ -6,7 +6,7 @@
 // 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6).
 // 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 표본 줄(첫 아홉 + 끝 — 튀는 값 뺌) 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref, type RefObject } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref, type RefObject } from 'react'
 import { ApiError, getJson } from '../api/client.ts'
 import type { Cell, TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
@@ -316,6 +316,23 @@ async function saveCsv(
   saveText(lines.head + picked.join(''), lines.name)
 }
 
+/** 줄 링크 속성 — 누름 · Enter(그 줄 자체에서만 — 줄 안 다른 조작은 가로채지 않음) · Tab 닿음 · 표지(data-link — 손 모양 · 초점 테는
+ *  styles/screens.css). 갈 곳이 없으면 빈 속성(지금 꼴). */
+function rowLinkProps(open: (() => void) | null, label: string | undefined): HTMLAttributes<HTMLTableRowElement> & { 'data-link'?: string } {
+  if (!open) return {}
+  return {
+    'data-link': '',
+    tabIndex: 0,
+    'aria-label': label,
+    onClick: () => open(),
+    onKeyDown: (event: ReactKeyboardEvent<HTMLTableRowElement>) => {
+      if (event.key !== 'Enter' || event.target !== event.currentTarget) return
+      event.preventDefault()
+      open()
+    },
+  }
+}
+
 export function DataTable(props: {
   screen: string
   name: string
@@ -331,6 +348,11 @@ export function DataTable(props: {
   /** 줄 · 칸 표지(data-* — 원래 줄 차례로 묻는다, 정렬해도 그 줄을 따른다) — 지금 Styler 로 칠한 표의 칠 갈래(화면 CSS 가 그린다). */
   rowMarks?: (row: number) => Record<string, string | undefined>
   cellMarks?: (row: number, column: number) => Record<string, string | undefined>
+  /** 줄 링크(개편 views-23) — 원래 줄 차례로 그 줄을 열 일을 돌려준다(갈 곳이 없는 줄은 null). 주면 줄을 누르거나 줄에 초점을 두고
+   *  Enter 로 연다(손 모양 · 초점 테 · Tab 이 닿음, 갈 곳 하나라 메뉴 없이 곧바로 — views-24). 주지 않은 표는 지금 꼴(누름 · Enter
+   *  무반응). `rowLinkLabel` 은 줄 이름(읽기 도구). */
+  rowLink?: (row: number) => (() => void) | null
+  rowLinkLabel?: (row: number) => string
 }) {
   const { screen, name, table } = props
   const rowPx = props.rowPx ?? ROW_PX
@@ -739,7 +761,7 @@ export function DataTable(props: {
               const row = table.rows[rowIndex] ?? []
               const position = slice.start + offset
               return (
-                <tr key={rowIndex} {...props.rowMarks?.(rowIndex)}>
+                <tr key={rowIndex} {...props.rowMarks?.(rowIndex)} {...rowLinkProps(props.rowLink?.(rowIndex) ?? null, props.rowLinkLabel?.(rowIndex))}>
                   {indexShown ? (
                     <td data-index="" data-pinned="" data-align="right">
                       {indexValues[rowIndex]?.text ?? String(rowIndex)}

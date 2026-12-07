@@ -154,3 +154,17 @@ def test_the_bar_bands_follow_each_month_threshold() -> None:
     )
     assert "bands" not in plain["bar"]
     assert {k: v for k, v in block["bar"].items() if k != "bands"} == plain["bar"]
+
+
+def test_each_row_carries_its_detail_destination_in_row_order() -> None:
+    """줄마다 갈 곳(개편 views-23) — 원본 공정 · 년월, 처음 차례를 세운 뒤의 줄 차례와 같다."""
+    frame = static_capa_view.worst_first(_frame())
+    block = static_capa_view.shortfall_table(
+        frame, warning_section=True, label_of=lambda name: f"표시 {name}", secure_threshold=1.10
+    )
+    assert block["links"][0] == {"process": "DEMO-공정 C", "month": 202802}
+    assert [link["process"] for link in block["links"]] == [
+        row[1]["value"] for row in block["rows"]
+    ]
+    # 보이는 글은 표시명이어도 갈 곳은 원본 공정.
+    assert block["rows"][0][1]["text"] == "표시 DEMO-공정 C"

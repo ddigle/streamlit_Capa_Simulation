@@ -89,6 +89,19 @@ BACK_TO_SHORTENING_HELP: Final = (
     "필요 단축 일정으로 돌아가 이 공정 카드를 맨 위에 강조합니다(공정 필터는 그대로)."
 )
 CLOSING_LINK_LABEL: Final = "필요 단축 일정에서 전체 공정·진척 비교 보기"
+# 개편 들어오는 길(views-23) — 목록 줄을 누르면 그 공정 · 그 달로 열리는 길의 주소 `from` 낱말 ·
+# 출처 띠 머리 · 돌아가기 단추(지금 앱 process_detail_state 는 고치지 않고 이 서버에만 둔다). 다시
+# 펴는 구획은 지금 HOME 칸 길처럼 ① Static(Static 확보율 판정 목록).
+FROM_STATIC: Final = "static"
+ROUTE_BANDS: Final[Mapping[str, tuple[str, str, str, str]]] = {
+    FROM_STATIC: (
+        "Static Capa 에서 열었습니다",
+        "Static Capa",
+        "static_capa",
+        "Static Capa 로 돌아갑니다 — 표 정렬 · 스크롤은 떠날 때 그대로입니다.",
+    ),
+}
+ROUTE_SECTIONS: Final[Mapping[str, str]] = {FROM_STATIC: "summary"}
 ERROR_CODE: Final = "PD-01"
 ERROR_TEXT: Final = "공정 Capa 상세를 준비하지 못했습니다"
 # 질의 값 꼴.
@@ -2204,6 +2217,18 @@ def bands_block(done: Done) -> dict[str, Any]:
     entry = done.entry
     if entry is None:
         return out
+    route = ROUTE_BANDS.get(entry.source or "")
+    if route is not None and entry.process is not None and done.ask.process == entry.process:
+        head, label, screen, help_text = route
+        month = done.ask.month if done.ask.month is not None else entry.month
+        parts = [head, plain(literal_markdown(done.labels.label(str(entry.process)))) or ""]
+        if month is not None:
+            parts.append(month_label(month))
+        out["route"] = {
+            "icon": "call_received",
+            "text": " · ".join(parts),
+            "back": {"label": label, "screen": screen, "help": help_text},
+        }
     if entry.origin is not None:
         month = entry.origin.month
         band = origin_band_text(entry.origin, month_text=month_label(month) if month else "-")
@@ -2337,7 +2362,8 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
         "month": done.month,
         "scroll_month": done.entry.scroll_month,
         "source": done.entry.source,
-        "reopen": ENTRY_SECTIONS.get(done.entry.source or ""),
+        "reopen": ENTRY_SECTIONS.get(done.entry.source or "")
+        or ROUTE_SECTIONS.get(done.entry.source or ""),
         "options": [[name, option_text(name)] for name in done.process_options],
         "shortening_link_help": done.shortening_link_help,
     }

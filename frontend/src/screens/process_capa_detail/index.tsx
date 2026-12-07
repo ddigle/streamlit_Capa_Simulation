@@ -388,6 +388,23 @@ export default function ProcessCapaDetail() {
       ) : null}
       {blocks.effect ? <Caption icon={blocks.effect.icon} text={blocks.effect.text} help={blocks.effect.help} dataKey="process_detail_effect" /> : null}
       {blocks.bands?.origin ? <Caption icon={blocks.bands.origin.icon} text={blocks.bands.origin.text} dataKey="process_detail_origin_band" /> : null}
+      {blocks.bands?.route ? (
+        // 목록 줄에서 들어온 길(개편 views-23) — 출처 띠 + 「← 그 화면」(필요 단축 카드 띠와 같은 꼴). 떠난 화면은 살아 있어 돌아가면
+        // 표 정렬 · 스크롤 그대로.
+        <div className="pcd-row" data-key="process_detail_route_band">
+          <Caption icon={blocks.bands.route.icon} text={blocks.bands.route.text} className="pcd-inline" />
+          <TertiaryButton
+            label={blocks.bands.route.back.label}
+            icon="arrow_back"
+            help={blocks.bands.route.back.help}
+            dataKey="process_detail_back_to_route"
+            onClick={() => {
+              const screen = blocks.bands?.route?.back.screen
+              if (screen) go(hrefFor(screen))
+            }}
+          />
+        </div>
+      ) : null}
       {blocks.bands?.card ? (
         <div className="pcd-row" data-key="process_detail_card_band">
           <Caption icon={blocks.bands.card.icon} text={blocks.bands.card.text} help={blocks.bands.card.help} className="pcd-inline" />

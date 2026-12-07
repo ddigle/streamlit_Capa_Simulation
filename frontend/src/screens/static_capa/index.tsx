@@ -6,6 +6,8 @@ import { useEffect } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { useStaticCapa, type Source, type ViewData } from '../../api/queries.ts'
 import type { AlertNote, Conditions, Metric, TableBlock } from '../../api/types.ts'
+import { hrefFor } from '../../router/router.ts'
+import { mayOpen } from '../../shell/navigate.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
@@ -24,6 +26,14 @@ type Heading = { icon: string; text: string; badge: { text: string; color: strin
 
 function block<T>(data: ViewData, name: string): T | undefined {
   return data.blocks[`${SCREEN}/${name}`] as T | undefined
+}
+
+/** 공정 Capa 상세를 그 공정 · 그 달로 연다(개편 views-23 — 갈 곳 하나라 메뉴 없이 곧바로, 주소 `from=static` 이 출처 띠 ·
+ *  「← Static Capa」 를 세운다). 탭 상한이면 TAB-01 만(주소를 쌓지 않음) — 이 화면은 살아 있어 돌아오면 표 정렬 · 스크롤 그대로. */
+function openDetail(link: { process: string; month: number }): void {
+  if (!mayOpen('process_capa_detail')) return
+  window.history.pushState(null, '', hrefFor('process_capa_detail', { process: link.process, month: String(link.month), from: 'static' }))
+  window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
 function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }) {
@@ -51,7 +61,17 @@ function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }
       </div>
       {table ? (
         // 내려받기는 표 덩이가 실은 CSV 자리다 — 서버가 칸 고른 프레임을 표 CSV 창구에 건네 지금 막대 내려받기처럼 화면 정렬 차례를 따른다.
-        <DataTable screen={SCREEN} name={`${section}_shortfalls`} table={table} label={heading?.text ?? section} />
+        <DataTable
+          screen={SCREEN}
+          name={`${section}_shortfalls`}
+          table={table}
+          label={heading?.text ?? section}
+          rowLink={(row) => {
+            const link = table.links?.[row]
+            return link ? () => openDetail(link) : null
+          }}
+          rowLinkLabel={(row) => table.rows[row]?.slice(0, 2).map((cell) => cell.text).join(' · ') ?? ''}
+        />
       ) : null}
       {empty ? <p className="capa-empty-line">{empty}</p> : null}
     </section>

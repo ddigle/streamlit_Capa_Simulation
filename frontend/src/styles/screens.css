@@ -740,6 +740,17 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-table tbody td.capa-bar-cell {
   text-overflow: clip;
 }
+/* 줄 링크(개편 views-23 — DataTable rowLink) — 누르면 그 공정 · 그 달 상세로. 손 모양 · 올린 줄 옅은 바탕 · 키보드 초점 테(줄 안쪽). */
+.capa-table tbody tr[data-link] {
+  cursor: pointer;
+}
+.capa-table tbody tr[data-link]:hover td {
+  background: color-mix(in srgb, var(--capa-accent) 6%, transparent);
+}
+.capa-table tbody tr[data-link]:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: -2px;
+}
 /* 막대와 글이 한 칸에 선다 — 지금 ProgressColumn(glide range-cell)처럼 글이 제 폭으로 오른쪽에 서고 막대가 남은 폭을
    채운다(사이 0.5rem). 막대는 바탕(보조 바탕색) 위에 값만큼 칠하고 끝은 둥글게, 테두리는 주 색 10% 한 줄, 높이는 글
    높이의 반(11px 글 — 5px). 칸이 좁으면 막대가 준다. */

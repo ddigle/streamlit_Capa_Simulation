@@ -152,7 +152,9 @@ def shortfall_table(
 
     `thresholds`(판정 기준)를 주면 막대 뒤 판정 세 구간 띠의 경계를 줄마다 싣는다(개편 views-32 —
     `bar.bands` = 줄마다 [경고 경계, 확보 경계], 그 달 `boundary_for` — 판정 한 길 views-22).
-    화면은 자리만 놓는다(경계 너머가 확보 · 사이가 경고 · 아래가 부족, 확보 경계에 표지)."""
+    화면은 자리만 놓는다(경계 너머가 확보 · 사이가 경고 · 아래가 부족, 확보 경계에 표지).
+    줄마다 갈 곳(`links` — 원본 공정 · 년월)도 싣는다(개편 views-23 — 줄을 누르면 공정 Capa 상세가
+    그 공정 · 그 달로, 표 지문은 칸 · 줄 · 머리만 봄)."""
     displayed = display_shortfalls(data, warning_section=warning_section)
     spec = BASE_COLUMNS + (WARNING_COLUMNS if warning_section else SECURE_COLUMNS)
     rows = [
@@ -175,6 +177,10 @@ def shortfall_table(
                 thresholds.boundary_for(int(month)) for month in data["생산계획년월"].tolist()
             )
         ]
+    links = [
+        {"process": str(process), "month": int(month)}
+        for process, month in zip(data["공정"].tolist(), data["생산계획년월"].tolist(), strict=True)
+    ]
     return {
         "columns": [
             {
@@ -187,6 +193,7 @@ def shortfall_table(
             for name, label, kind in spec
         ],
         "rows": rows,
+        "links": links,
         "bar": bar,
         "height": (
             "content"
