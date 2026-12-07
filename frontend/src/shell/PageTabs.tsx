@@ -2,10 +2,14 @@
 // 탭마다 화면 아이콘 · 이름 · 고정 단추 · 닫기(고정 탭은 없음). 고정하지 않은
 // 탭은 끌거나 Ctrl+Shift+←/→ 로 차례를 바꾼다. 탭을 옮길 때는 묻지 않는다(살려 두어 잃을 것이 없다 —
 // UI-STA-02). 상한(10)에 걸린 화면은 열지 않고 알림 칸에 TAB-01 을 낸다(바깥 틀 — 지금 탭 줄 flash('limit')).
-// 글은 지금 탭 줄 글 표(page_tabs.TEXT).
+// 글은 지금 탭 줄 글 표(page_tabs.TEXT) — 탭 메뉴 글은 React 전용 새 글 표(api/shell_texts.py).
+// 탭을 오른쪽 누르면(탭 줄 안만 — 밖은 브라우저 메뉴 그대로) 탭 메뉴 「다른 탭 모두 닫기」 · 「모두 닫기」, 키보드는 탭 이름 단추에서 메뉴 키 ·
+// Shift+F10(개편 shell-03 · close-many (가)). 고정 탭은 남고 「다른 탭」 은 누른 탭도 남는다 — 닫을지 묻는 것은 바깥 틀 몫.
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { Funnel } from './HeaderChips.tsx'
+import { TabMenu, type MenuAt } from './TabMenu.tsx'
+import type { ReformTabTexts } from './tabTexts.ts'
 
 export type TabView = {
   key: string
@@ -45,19 +49,23 @@ export function revealScroll(left: number, right: number, scrollLeft: number, cl
   return scrollLeft
 }
 
+/** 탭 메뉴 여럿 닫기 — 「다른 탭 모두 닫기」(누른 탭 · 고정 탭 남음) · 「모두 닫기」(고정 탭 남음). */
+export type CloseManyMode = 'others' | 'all'
+
 export function PageTabs(props: {
   tabs: readonly TabView[]
   active: string
-  texts: TabTexts
+  texts: TabTexts | ReformTabTexts
   onGo: (key: string) => void
   onClose: (key: string) => void
   onPin: (key: string) => void
   onMove: (key: string, index: number) => number | null
+  /** 탭 메뉴의 여럿 닫기(개편 shell-03). 없거나 메뉴 글이 없으면 탭 메뉴를 세우지 않는다(브라우저 메뉴 그대로). */
+  onCloseMany?: (key: string, mode: CloseManyMode) => void
 }) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [announce, setAnnounce] = useState('')
   const list = useRef<HTMLDivElement>(null)
-
   // 지금 탭이 늘 보이게 목록의 가로 위치만 맞춘다(scrollIntoView 는 본문 세로 스크롤까지 움직인다) — 탭을 옮길 때와
   // 목록 폭이 바뀔 때(창 · 사이드바). 지금 탭 줄 S.reveal 과 같다.
   useEffect(() => {
@@ -77,10 +85,31 @@ export function PageTabs(props: {
     return () => observer.disconnect()
   }, [props.active, props.tabs])
 
+  const texts: ReformTabTexts = props.texts
+  const menuOn = Boolean(props.onCloseMany && texts.close_others && texts.close_all)
+  // 열린 탭 메뉴 — 누른 탭과 자리. 같은 탭에 거듭 열려도(키 · 오른쪽 누름 둘 다 오는 브라우저) 한 번만 선다.
+  const [menu, setMenu] = useState<{ key: string; at: MenuAt } | null>(null)
+  const openMenu = (key: string, at: MenuAt | null) => {
+    if (!menuOn) return
+    if (menu?.key === key) return
+    const item = list.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(key)}"]`)
+    const box = item?.getBoundingClientRect()
+    setMenu({ key, at: at ?? { x: box?.left ?? 0, y: box?.bottom ?? 0 } })
+  }
+  const labelButton = (key: string) =>
+    list.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(key)}"] .capa-page-tab-label`) ?? null
+  const closeMenu = (refocus: boolean) => {
+    const opener = menu?.key ?? null
+    setMenu(null)
+    if (refocus && opener !== null) labelButton(opener)?.focus({ preventScroll: true })
+  }
+
   const moved = (label: string, target: number | null) => {
     if (target !== null) setAnnounce(fill(props.texts.moved, { label, index: target + 1 }))
   }
 
+  const menuTab = menu ? props.tabs.find((tab) => tab.key === menu.key) : undefined
+  const closable = (key: string) => props.tabs.some((tab) => tab.key !== key && !tab.pinned)
   return (
     // 글자 언어 ko — 지금 탭 줄 부품 뿌리(page_tabs.html <nav class="capa-tabs" lang="ko">)와 같다(문서는 en).
     <div className="capa-page-tabs" lang="ko" data-testid="capa-shell-tabs">
@@ -100,6 +129,13 @@ export function PageTabs(props: {
               event.dataTransfer.setData('text/plain', tab.key)
             }}
             onDragEnd={() => setDragging(null)}
+            // 탭 위 오른쪽 누름만 가로챈다 — 탭 줄 빈 곳 · 탭 줄 밖은 브라우저 메뉴 그대로. 키보드가 쏜 오른쪽 누름(자리 0 · 0)은 탭 아래에 연다.
+            onContextMenu={(event) => {
+              if (!menuOn) return
+              event.preventDefault()
+              const pointed = event.clientX !== 0 || event.clientY !== 0
+              openMenu(tab.key, pointed ? { x: event.clientX, y: event.clientY } : null)
+            }}
             onDragOver={(event) => {
               if (dragging && dragging !== tab.key) event.preventDefault()
             }}
@@ -121,6 +157,13 @@ export function PageTabs(props: {
               data-dirty={tab.dirty ? true : undefined}
               onClick={() => props.onGo(tab.key)}
               onKeyDown={(event) => {
+                // 메뉴 키 · Shift+F10 — 탭 메뉴(UI-INP-02 마우스 대안).
+                if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey)) {
+                  if (!menuOn) return
+                  event.preventDefault()
+                  openMenu(tab.key, null)
+                  return
+                }
                 if (!event.ctrlKey || !event.shiftKey || tab.pinned) return
                 if (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight') return
                 event.preventDefault()
@@ -174,6 +217,26 @@ export function PageTabs(props: {
       <div className="capa-sr-only" aria-live="polite">
         {announce}
       </div>
+      {menu && menuTab && props.onCloseMany ? (
+        <TabMenu
+          label={fill(texts.menu ?? '{label}', { label: menuTab.label })}
+          at={menu.at}
+          onClose={closeMenu}
+          items={(['others', 'all'] as const).map((mode) => ({
+            key: mode,
+            label: (mode === 'others' ? texts.close_others : texts.close_all) ?? '',
+            // 닫을 탭이 없으면 흐린 항목(고정 · 누른 탭만 남은 줄).
+            disabled: mode === 'others' ? !closable(menu.key) : !props.tabs.some((tab) => !tab.pinned),
+            onPick: () => {
+              const key = menu.key
+              setMenu(null)
+              props.onCloseMany?.(key, mode)
+              // 닫은 뒤 초점은 누른 탭 단추(남았으면), 아니면 지금 탭 단추로.
+              window.requestAnimationFrame(() => (labelButton(key) ?? list.current?.querySelector<HTMLElement>('[data-active] .capa-page-tab-label'))?.focus({ preventScroll: true }))
+            },
+          }))}
+        />
+      ) : null}
     </div>
   )
 }

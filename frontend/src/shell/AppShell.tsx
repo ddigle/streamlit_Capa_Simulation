@@ -42,6 +42,7 @@ import { announceLeaving, setTabGate } from './navigate.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { useAlarmKey } from './alarmKey.ts'
+import { runCloseMany } from './closeMany.ts'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
 import { GuideDialog, GuideSettingsTrigger } from './GuideDialog.tsx'
 import { openGuideWindow } from './guideWindow.ts'
@@ -50,7 +51,7 @@ import { HeaderBand } from './HeaderBand.tsx'
 import { ChangesChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
 import { screenLabelOf } from '../state/processLabels.ts'
 import { LoginGate } from './LoginGate.tsx'
-import { fill, PageTabs, shortText } from './PageTabs.tsx'
+import { fill, PageTabs, shortText, type CloseManyMode } from './PageTabs.tsx'
 import { limitNotice, type ReformTabTexts } from './tabTexts.ts'
 import { Placeholder } from './Placeholder.tsx'
 import { RunStatus } from './RunStatus.tsx'
@@ -396,6 +397,18 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     [store, manifest],
   )
 
+  // 탭 메뉴 여럿 닫기(개편 shell-03 · close-many (가) — shell/closeMany.ts): 닫을 탭들에 적용 전 편집이 있으면 한 번만 묻고, 지금 탭이
+  // 바뀌었으면 주소를 그 탭으로.
+  const closeMany = useCallback(
+    (target: TabKey, mode: CloseManyMode) => {
+      const before = store.getState().active
+      if (!runCloseMany(store, target, mode, manifest.texts.tabs.leave)) return
+      const after = store.getState().active
+      if (after !== before) window.history.replaceState(null, '', pathOf(after))
+    },
+    [store, manifest],
+  )
+
   // 알림 줄 · 변경 칩 줄의 「그 화면으로」 — 그 화면을 탭 길로 열고(상한 거름), 줄이 든 안쪽 탭 · 대상을 맡긴다. 열지 못하면
   // (상한) 맡기지 않는다 — 뒤에 손으로 그 화면에 가도 탭을 누르지 않는다.
   const goWithTab = useCallback(
@@ -588,6 +601,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
               texts={manifest.texts.tabs}
               onGo={go}
               onClose={close}
+              onCloseMany={closeMany}
               onPin={(key) => store.getState().togglePin(key)}
               onMove={(key, index) => store.getState().move(key, index)}
             />

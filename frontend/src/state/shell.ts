@@ -24,6 +24,9 @@ export type ShellState = {
   open: (key: TabKey) => boolean
   /** 닫는다. 고정 탭 · 마지막 탭은 닫지 않는다. 지금 탭을 닫으면 오른쪽(없으면 왼쪽) 이웃이 지금 탭. */
   close: (key: TabKey) => void
+  /** 여럿을 한 번에 닫는다(탭 메뉴 「다른 탭 모두 닫기」 · 「모두 닫기」 — 개편 shell-03). 고정 탭은 남고, 다 닫히면 지금 탭 하나를
+   *  남긴다(마지막 탭은 닫지 않음). 지금 탭이 닫히면 `keep`(누른 탭 — 남으면), 없으면 옛 자리 왼쪽에 남은 탭(없으면 첫 탭)이 지금 탭. */
+  closeMany: (keys: readonly TabKey[], keep?: TabKey | null) => void
   togglePin: (key: TabKey) => void
   /** 고정하지 않은 탭을 보이는 차례 `index`(0부터)로 옮긴다 — 고정 묶음 안으로는 못 간다. */
   move: (key: TabKey, index: number) => number | null
@@ -107,7 +110,28 @@ export function createShellStore(first: TabKey) {
       // 지금 탭을 닫으면 오른쪽 이웃, 없으면 왼쪽 이웃(지금 앱 page_tabs_state.closed — rest[min(index, len-1)]).
       const active = state.active === key ? (tabs[Math.min(index, tabs.length - 1)] ?? HOME_SCREEN) : state.active
       // 닫은 탭의 본 차례는 걷고, 지금 탭이 바뀌었으면 새 지금 탭을 가장 최근으로 적는다.
-      const seen = active !== state.active ? viewed(state.seen, active, tabs) : Object.fromEntries(tabs.flatMap((item) => (item in state.seen ? [[item, state.seen[item] ?? 0]] : [])))
+      const seen =
+        active !== state.active
+          ? viewed(state.seen, active, tabs)
+          : Object.fromEntries(tabs.flatMap((item) => (item in state.seen ? [[item, state.seen[item] ?? 0]] : [])))
+      set({ tabs, active, seen })
+    },
+    closeMany: (keys, keep = null) => {
+      const state = get()
+      const closing = new Set(keys.filter((key) => state.tabs.includes(key) && !state.pinned.includes(key)))
+      if (!closing.size) return
+      let tabs = state.tabs.filter((key) => !closing.has(key))
+      if (!tabs.length) tabs = [state.active]
+      let active = state.active
+      if (!tabs.includes(active)) {
+        const at = state.tabs.indexOf(active)
+        const left = state.tabs.slice(0, at).filter((key) => tabs.includes(key))
+        active = keep !== null && tabs.includes(keep) ? keep : (left.at(-1) ?? tabs[0] ?? HOME_SCREEN)
+      }
+      const seen =
+        active !== state.active
+          ? viewed(state.seen, active, tabs)
+          : Object.fromEntries(tabs.flatMap((item) => (item in state.seen ? [[item, state.seen[item] ?? 0]] : [])))
       set({ tabs, active, seen })
     },
     togglePin: (key) => {

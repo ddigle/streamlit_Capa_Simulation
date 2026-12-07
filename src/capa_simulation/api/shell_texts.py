@@ -19,4 +19,10 @@ TAB_TEXT: Final[dict[str, str]] = {
     "limit_pick": (
         "탭은 {max}개까지 엽니다 — 오래 안 본 「{pick}」 탭을 닫고 「{label}」 화면을 열어 주세요."
     ),
+    # 탭 오른쪽 누름 메뉴(close-many (가) — 고정 탭은 남고 「다른 탭」 은 누른 탭도 남김). 메뉴
+    # 이름은 읽기 도구 몫이다. 여럿 닫기 확인 글은 지금 떠나기 틀(`page_tabs.TEXT["leave"]`)에
+    # 닫을 탭들의 목록을 잇는다(새 글 없음).
+    "menu": "{label} 탭 메뉴",
+    "close_others": "다른 탭 모두 닫기",
+    "close_all": "모두 닫기",
 }
