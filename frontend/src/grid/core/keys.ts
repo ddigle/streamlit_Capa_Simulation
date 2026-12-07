@@ -130,3 +130,204 @@ export function keyLabel(combo: string): string {
     .map((part) => names[part] ?? part)
     .join('+')
 }
+
+// ---------------------------------------------------------------- 앱 전체 단축키 등록표(shell-16 — 위 편집 표 등록부를 넓힘)
+// 키(키 이름 · Ctrl+글자) → 하는 일 · 쓰는 파일(화면). 소스 훑기 시험(keyScan.test)이 keydown 리터럴과 이 표를 두 쪽으로 맞댄다 — 표에 없는
+// 키를 쓰면 실패, 표 줄의 파일이 그 키를 쓰지 않으면 실패(`ahead` 는 다른 갈래가 지을 처리를 미리 적은 자리 — 통합이 합친 뒤 걷는다).
+// Space 편집기(섬 editor.js)의 표는 그 섬 안 한 곳(tests/test_space_editor_shortcuts_js.py) — 이 표는 frontend/src 만 본다.
+
+export interface AppKeyRow {
+  /** 키 이름(KeyboardEvent.key · code) 또는 'Ctrl+<글자>'. */
+  key: string
+  /** 하는 일 — 등록표 풀이(화면 글이 아니다). */
+  does: string
+  /** 그 키를 처리하는 파일(frontend/src 기준). */
+  where: readonly string[]
+  /** 다른 갈래가 지을 처리를 미리 적은 파일 → 갈래 이름(역방향 맞댐에서 뺀다). */
+  ahead?: Readonly<Record<string, string>>
+}
+
+const GRID_FILES = ['grid/core/keys.ts', 'grid/view/EditGrid.tsx'] as const
+
+export const APP_KEYS: readonly AppKeyRow[] = [
+  {
+    key: 'Enter',
+    does: '확정 · 열기 · 고르기(칸 편집 · 팝업 확인 · 목록 고름 · 날짜 판)',
+    where: [
+      ...GRID_FILES,
+      'grid/core/list/ime.ts',
+      'grid/view/GridToolbar.tsx',
+      'screens/available_equipment_status/Loader.tsx',
+      'screens/available_equipment_status/MasterGrid.tsx',
+      'screens/available_equipment_status/NewUnit.tsx',
+      'screens/available_equipment_status/UnitDetail.tsx',
+      'screens/calculation_result/ProcessPicker.tsx',
+      'screens/constraint_simulation/widgets.tsx',
+      'screens/process_capa_detail/ConditionCard.tsx',
+      'screens/required_shortening/dialogs.tsx',
+      'screens/required_shortening/index.tsx',
+      'screens/required_shortening/qual.tsx',
+      'screens/required_shortening/upeh.tsx',
+      'screens/scenario_management/AutoUpdateTab.tsx',
+      'screens/scenario_management/ListGrid.tsx',
+      'screens/space_status/FloorList.tsx',
+      'screens/space_status/FloorTable.tsx',
+      'screens/space_status/widgets.tsx',
+      'ui/DataTable.tsx',
+      'ui/stlike/DateRangeField.tsx',
+      'ui/stlike/MonthRangePicker.tsx',
+      'ui/stlike/stlike.tsx',
+    ],
+  },
+  {
+    key: 'Escape',
+    does: '닫기 · 취소 · 풀기(팝업 · 팝오버 · 편집기 · 찾기 · 전체 화면 · Alarm 판)',
+    where: [
+      ...GRID_FILES,
+      'grid/view/GridToolbar.tsx',
+      'grid/view/LocalBar.tsx',
+      'screens/available_equipment_status/CutoffDialog.tsx',
+      'screens/available_equipment_status/Gap.tsx',
+      'screens/available_equipment_status/Loader.tsx',
+      'screens/available_equipment_status/MasterGrid.tsx',
+      'screens/available_equipment_status/UnitDetail.tsx',
+      'screens/calculation_result/controls.tsx',
+      'screens/constraint_simulation/widgets.tsx',
+      'screens/process_capa_detail/Controls.tsx',
+      'screens/required_shortening/dialogs.tsx',
+      'screens/scenario_management/ListGrid.tsx',
+      'screens/space_status/FloorList.tsx',
+      'screens/space_status/FloorTable.tsx',
+      'screens/space_status/widgets.tsx',
+      'screens/standard_target_capa/widgets.tsx',
+      'shell/AlertCenter.tsx',
+      'shell/HeaderChips.tsx',
+      'ui/DataTable.tsx',
+      'ui/Tip.tsx',
+      'ui/controls.tsx',
+      'ui/modal.ts',
+      'ui/stlike/DateRangeField.tsx',
+    ],
+  },
+  {
+    key: 'Tab',
+    does: '다음 칸 · 팝업 안 돌리기(Shift 는 앞)',
+    where: [...GRID_FILES, 'screens/available_equipment_status/MasterGrid.tsx', 'shell/AlertCenter.tsx', 'shell/HeaderChips.tsx', 'ui/modal.ts', 'ui/stlike/DateRangeField.tsx'],
+  },
+  {
+    key: 'ArrowDown',
+    does: '아래 칸 · 다음 선택지(Alt 는 목록 줄 옮김)',
+    where: [
+      ...GRID_FILES,
+      'screens/available_equipment_status/Loader.tsx',
+      'screens/calculation_result/ProcessPicker.tsx',
+      'screens/scenario_management/ListGrid.tsx',
+      'screens/space_status/widgets.tsx',
+      'ui/controls.tsx',
+    ],
+  },
+  {
+    key: 'ArrowUp',
+    does: '위 칸 · 앞 선택지(Alt 는 목록 줄 옮김)',
+    where: ['grid/core/keys.ts', 'screens/available_equipment_status/Loader.tsx', 'screens/scenario_management/ListGrid.tsx', 'screens/space_status/widgets.tsx', 'ui/controls.tsx'],
+  },
+  {
+    key: 'ArrowLeft',
+    does: '왼쪽 칸 · 앞 탭 · 앞 달(Ctrl+Shift 는 탭 옮김)',
+    where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterSide.tsx', 'screens/calculation_result/controls.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx'],
+  },
+  {
+    key: 'ArrowRight',
+    does: '오른쪽 칸 · 다음 탭 · 다음 달(Ctrl+Shift 는 탭 옮김)',
+    where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterSide.tsx', 'screens/calculation_result/controls.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx'],
+  },
+  { key: 'PageUp', does: '한 화면 위(Alt 는 왼쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
+  { key: 'PageDown', does: '한 화면 아래(Alt 는 오른쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
+  { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸)', where: ['grid/core/nav.ts'] },
+  { key: 'End', does: '줄 끝 칸(Ctrl 은 표 끝 칸)', where: ['grid/core/nav.ts'] },
+  { key: 'F2', does: '칸 · 줄 이름 편집 열기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx', 'screens/scenario_management/ListGrid.tsx'] },
+  { key: 'F3', does: '찾기 다음 일치(Shift 는 이전)', where: ['grid/core/keys.ts', 'grid/view/GridToolbar.tsx'] },
+  { key: 'Delete', does: '고른 칸 · 고른 줄 지우기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx'] },
+  { key: 'Backspace', does: '칸 비우고 편집 · 고른 줄 지우기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx'] },
+  {
+    key: ' ',
+    does: 'Space — 체크 · 고르기 · 단추(Shift 는 줄 · Ctrl 은 칸 고르기)',
+    where: ['grid/core/keys.ts', 'grid/core/list/ime.ts', 'screens/available_equipment_status/MasterGrid.tsx', 'screens/scenario_management/ListGrid.tsx', 'screens/space_status/FloorTable.tsx', 'screens/space_status/widgets.tsx'],
+  },
+  { key: 'Process', does: '한글 조합 중 글쇠 — 칸 동작으로 쓰지 않음', where: ['grid/core/list/ime.ts'] },
+  { key: 'Ctrl+A', does: '표 전체 고르기', where: ['grid/core/keys.ts'] },
+  { key: 'Ctrl+D', does: '아래로 채우기', where: [...GRID_FILES] },
+  // Ctrl+F 는 예외 줄 — 브라우저 찾기를 가져온다(표 도구 막대 찾기 칸 · 로컬 표 찾기만, 그 밖은 브라우저 찾기 그대로).
+  { key: 'Ctrl+F', does: '표 찾기 칸(예외 — 브라우저 찾기 대신, 막대 · 로컬 표에서만)', where: ['grid/core/keys.ts', 'grid/view/GridToolbar.tsx'] },
+  { key: 'Ctrl+R', does: '오른쪽으로 채우기', where: ['grid/core/keys.ts'] },
+  { key: 'Ctrl+X', does: '잘라내기 없음 알림', where: ['grid/core/keys.ts'] },
+  { key: 'Ctrl+Y', does: '다시 실행', where: [...GRID_FILES] },
+  { key: 'Ctrl+Z', does: '되돌리기(Shift 는 다시 실행)', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx'] },
+  // 다른 갈래가 지을 처리를 답대로 미리 적은 줄(F22) — shell-15 F8(f8 (가)) · shell-03 탭 메뉴 키(close-many (가)).
+  { key: 'F8', does: 'Alarm 판 열고 가장 새 줄로', where: [], ahead: { 'shell/AppShell.tsx': 'shell-alerts-tabs' } },
+  { key: 'ContextMenu', does: '메뉴 키 — 탭 · 칸 작은 메뉴 열기', where: [], ahead: { 'shell/PageTabs.tsx': 'shell-alerts-tabs' } },
+  { key: 'F10', does: 'Shift+F10 — 탭 · 칸 작은 메뉴 열기', where: [], ahead: { 'shell/PageTabs.tsx': 'shell-alerts-tabs' } },
+]
+
+/**
+ * 예약 조합 — 브라우저 · OS 가 먼저 가져가는 조합이라 앱이 쓰지 않는다(UI-INP-02): Ctrl+Tab · Ctrl+PgUp/PgDn(탭 바꿈) · Ctrl+1~9(탭 고름) ·
+ * Alt+←(뒤로). 소스 한 줄에 그 수식키(부정 없이)와 그 키 같음 비교가 함께 서면 실패.
+ */
+export const RESERVED_COMBOS: readonly { combo: string; mod: RegExp; key: RegExp }[] = [
+  { combo: 'Ctrl+Tab', mod: /(?<![!\w.])(?:\w+\.)?(?:ctrlKey|metaKey)\b|(?<![!\w.])ctrl\b/, key: /(?:\bkey|\.key|\.code)\s*===?\s*'Tab'/ },
+  { combo: 'Ctrl+PageUp/PageDown', mod: /(?<![!\w.])(?:\w+\.)?(?:ctrlKey|metaKey)\b|(?<![!\w.])ctrl\b/, key: /(?:\bkey|\.key|\.code)\s*===?\s*'Page(?:Up|Down)'/ },
+  { combo: 'Ctrl+1~9', mod: /(?<![!\w.])(?:\w+\.)?(?:ctrlKey|metaKey)\b|(?<![!\w.])ctrl\b/, key: /(?:\bkey|\.key|\.code)\s*===?\s*'(?:Digit)?[1-9]'/ },
+  { combo: 'Alt+ArrowLeft', mod: /(?<![!\w.])(?:\w+\.)?altKey\b|(?<![!\w.])alt\b/, key: /(?:\bkey|\.key|\.code)\s*===?\s*'ArrowLeft'/ },
+]
+
+const KEY_NAMES: ReadonlySet<string> = new Set([
+  'Enter',
+  'Escape',
+  'Tab',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  'Delete',
+  'Backspace',
+  ' ',
+  'ContextMenu',
+  'Insert',
+  'Process',
+  ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+])
+
+/** 소스 한 파일이 키로 견주는 키 이름 · Ctrl 글자 — `key|.key|.code ===/!== '<키>'` · `[…].includes(key)` · `case '<키>':` · 단축키 글자 비교. */
+export function scanKeyUses(source: string): string[] {
+  const found = new Set<string>()
+  for (const match of source.matchAll(/(?:\bkey|\.key|\.code)\s*[!=]==?\s*'([^']*)'/g)) if (KEY_NAMES.has(match[1] as string)) found.add(match[1] as string)
+  for (const match of source.matchAll(/\[([^\]]*)\]\.includes\((?:[a-z]+\.)?key\)/g)) {
+    for (const lit of (match[1] as string).matchAll(/'([^']*)'/g)) if (KEY_NAMES.has(lit[1] as string)) found.add(lit[1] as string)
+  }
+  for (const match of source.matchAll(/case '([^']*)':/g)) if (KEY_NAMES.has(match[1] as string)) found.add(match[1] as string)
+  for (const match of source.matchAll(/(?:\bletter|shortcutLetter\([^)]*\)|ctrlLetter\([^)]*\)|toLowerCase\(\))\s*===?\s*'([a-z])'/g)) found.add(`Ctrl+${(match[1] as string).toUpperCase()}`)
+  return [...found].sort()
+}
+
+/** 소스 한 파일에서 예약 조합을 쓰는 줄 — [조합, 줄 번호(1 부터)]. */
+export function scanReserved(source: string): [string, number][] {
+  const out: [string, number][] = []
+  source.split('\n').forEach((line, index) => {
+    for (const rule of RESERVED_COMBOS) if (rule.mod.test(line) && rule.key.test(line)) out.push([rule.combo, index + 1])
+  })
+  return out
+}
+
+/** 등록부의 Ctrl 글자 줄 — nav.shortcutLetter 풀이의 글자 목록은 여기서 뽑는다. */
+export function ctrlLetters(): string[] {
+  const letters = new Set<string>()
+  for (const row of GRID_KEYS) for (const combo of row.keys) {
+    const match = /^Control\+(?:Shift\+)?([A-Z])$/.exec(combo)
+    if (match?.[1]) letters.add(match[1].toLowerCase())
+  }
+  return [...letters].sort()
+}

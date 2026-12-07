@@ -92,7 +92,7 @@ export function tabMove(pos: Cell, back: boolean, cols: number): Cell | null {
 
 /**
  * 단축키 글자(소문자 라틴) — key 가 라틴 글자면 그 글자, 아니면 자판 자리(code 'KeyZ' → 'z'). 한글 자판의 Ctrl 조합은
- * key 가 「ㅋ」 로 오므로 Ctrl+Z · Y · A · C · X · D · R · F 판정은 모두 이 한 길을 탄다. 글자 키가 아니면 빈 글.
+ * key 가 「ㅋ」 로 오므로 편집 표 키 등록부의 Ctrl 글자 줄(keys.ts GRID_KEYS — 글자 목록은 ctrlLetters())은 모두 이 한 길을 탄다. 글자 키가 아니면 빈 글.
  */
 export function shortcutLetter(key: unknown, code: unknown): string {
   const text = String(key === null || key === undefined ? '' : key)
