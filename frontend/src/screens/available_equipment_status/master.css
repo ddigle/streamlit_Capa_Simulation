@@ -362,7 +362,7 @@
   border-width: 0 8px 8px 0;
   border-color: transparent var(--capa-grid-changed-mark) transparent transparent;
 }
-/* 줄 · 머리 모두 넉넉 단계(--capa-row-step-relaxed 34px — 아래 선 포함, 머리 = 줄 · UI-ACC-01), 표 상자 높이 끝은 지금 .emg-box.
+/* 줄은 넉넉 단계(--capa-row-step-relaxed 34px — 아래 선 포함, UI-ACC-01), 머리는 두 줄 머리라 42px(지금 cells.css .emg-head), 표 상자 높이 끝은 지금 .emg-box.
    MasterGrid ROW_PX · HEAD_PX 와 같은 값. 칸 높이는 두 갈래 이름으로 고른다(작은 편집표 공용 규칙 equipment.css .eq-grid-table 보다 앞서게). */
 .eqm-grid-scroll {
   max-height: min(70vh, 640px);
@@ -371,7 +371,7 @@
   height: var(--capa-row-step-relaxed);
 }
 .eqm-grid-table thead th {
-  height: var(--capa-row-step-relaxed);
+  height: 42px;
   border-bottom-color: var(--capa-border-strong);
   background: var(--capa-header-background);
 }

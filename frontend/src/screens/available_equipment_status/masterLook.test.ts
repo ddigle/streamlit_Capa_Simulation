@@ -63,15 +63,16 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
     for (const kind of Object.keys(WIDTHS).filter((name) => name !== 'name')) expect(rule(narrow, `.emg-w-${kind}`)['width']).toBeUndefined()
   })
 
-  it('줄 · 머리 높이는 넉넉 단계(토큰 rowSteps.relaxed — 줄은 지금 grid.js ROW_H · cells.css .emg-row 와 같고 머리 = 줄)이고 표 상자 높이 끝은 지금 .emg-box 다', () => {
+  it('줄 높이는 넉넉 단계(토큰 rowSteps.relaxed — 지금 grid.js ROW_H · cells.css .emg-row 와 같음) · 머리 42(지금 grid.js ensureVisible headH · cells.css .emg-head)이고 표 상자 높이 끝은 지금 .emg-box 다', () => {
     expect(ROW_PX).toBe(TOKENS.rowSteps.relaxed)
-    expect(HEAD_PX).toBe(ROW_PX)
     expect(CUR_GRID_JS).toMatch(new RegExp(`const ROW_H = ${ROW_PX}\\n`))
+    expect(CUR_GRID_JS).toMatch(new RegExp(`const headH = ${HEAD_PX}\\n`))
     expect(px(rule(CUR_CELLS_CSS, '.emg-row')['height'])).toBe(ROW_PX)
+    expect(px(rule(CUR_CELLS_CSS, '.emg-head')['height'])).toBe(HEAD_PX)
     expect(rule(MASTER_CSS, '.eq-grid-table.eqm-grid-table td')['height']).toBe('var(--capa-row-step-relaxed)')
     // 공용 작은 편집표 규칙(.eq-grid-table th · td)에는 높이 줄이 없다 — 설비 마스터 칸 규칙이 덮던 30px 줄을 걷었다.
     expect(rule(EQUIPMENT_CSS, '.eq-grid-table td')['height']).toBeUndefined()
-    expect(rule(MASTER_CSS, '.eqm-grid-table thead th')['height']).toBe('var(--capa-row-step-relaxed)')
+    expect(px(rule(MASTER_CSS, '.eqm-grid-table thead th')['height'])).toBe(HEAD_PX)
     expect(rule(MASTER_CSS, '.eqm-grid-scroll')['max-height']).toBe(rule(CUR_GRID_CSS, '.emg-box')['max-height'])
   })
 

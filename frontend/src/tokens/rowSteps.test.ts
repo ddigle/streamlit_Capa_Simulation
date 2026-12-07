@@ -106,16 +106,15 @@ describe('표 줄 높이 단계 토큰', () => {
       ['screens/scenario_management/scenario.css', '.smg-pick td', 'regular'],
       ['screens/required_shortening/shortening.css', '.qcalc-editor td', 'regular'],
       ['screens/required_shortening/shortening.css', '.qcalc-editor thead th', 'regular'],
-      // 넉넉 — 설비 마스터(머리 = 줄) · 시나리오 관리 목록.
+      // 넉넉 — 설비 마스터 줄(머리는 두 줄 머리라 42 그대로 — 리드 L15) · 시나리오 관리 목록.
       ['screens/available_equipment_status/master.css', '.eq-grid-table.eqm-grid-table td', 'relaxed'],
-      ['screens/available_equipment_status/master.css', '.eqm-grid-table thead th', 'relaxed'],
       ['screens/scenario_management/scenario.css', '.smg-th', 'relaxed'],
       ['screens/scenario_management/scenario.css', '.smg-td', 'relaxed'],
     ]
     for (const [path, selector, step] of steps) expect([path, selector, rule(read(path), selector)['height']]).toEqual([path, selector, `var(--capa-row-step-${step})`])
     const master = read('screens/available_equipment_status/MasterGrid.tsx')
     expect(master).toMatch(/export const ROW_PX = TOKENS\.rowSteps\.relaxed\n/)
-    expect(master).toMatch(/export const HEAD_PX = ROW_PX\n/)
+    expect(master).toMatch(/export const HEAD_PX = 42\n/)
     expect(read('screens/required_shortening/qual.tsx')).toMatch(/const RESULT_ROW_PX = TOKENS\.rowSteps\.regular\n/)
   })
 
