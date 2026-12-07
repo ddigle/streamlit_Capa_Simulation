@@ -130,9 +130,7 @@ def visible_month_table(
     columns = [
         {"name": str(column), "label": column_labels.get(column, column), "kind": "class"}
         for column in classes
-    ] + [
-        {"name": str(month), "label": month_label(str(month)), "kind": "month"} for month in months
-    ]
+    ] + [{"name": str(month), "label": month_label(month), "kind": "month"} for month in months]
     return {
         "columns": columns,
         "rows": rows,
@@ -142,4 +140,42 @@ def visible_month_table(
         "bounds": [[row, column] for row, column in display.group_boundaries],
         "format": {"decimals": decimal_places, "kind": value_format},
         "page": page,
+    }
+
+
+# 확보율 표 분류 칸 끝 붙박이 칸(개편 views-07 · shortfall-name (가)) — 그 줄이 처음 확보 기준
+# 아래로 내려간 달. 낱말 「미달」 은 공정 고르기 판 「확보 기준 미달」 · 공정 Capa 상세 ◀▶ 와 같다.
+FIRST_SHORT_LABEL: Final = "미달 첫 달"
+FIRST_SHORT_KIND: Final = "first_short"
+# 칸 폭(px) — 머리 글(「미달 첫 달」)과 달 글(「27.01」)이 분류 칸 글 크기로 잘리지 않는 폭.
+FIRST_SHORT_PX: Final = 84
+
+
+def first_short_tail(
+    data: pd.DataFrame, *, classification_columns: Sequence[str], thresholds: Any
+) -> dict[str, Any] | None:
+    """분류 칸 표 끝 붙박이 칸 「미달 첫 달」 덩이(줄은 표 덩이 줄 차례 그대로).
+
+    값은 그 줄이 처음 확보 기준 아래로 내려간 달(판정은 공정 Capa 상세가 여는 달과 같은 한 길 —
+    `process_detail_state.first_shortfall_month` · `SecurementThresholds.status`, views-22)을
+    「27.01」 꼴 글로, 그런 달이 없으면 빈칸이다. 빈 표면 None. 칸 글은 표 덩이 밖 새 키라 표
+    지문(칸 · 줄 · 머리)과 확보율 CSV(원본 프레임)는 그대로다."""
+    from capa_simulation.process_detail_state import first_shortfall_month
+    from capa_simulation.services.month_columns import month_label
+
+    classes = list(classification_columns)
+    months = [column for column in data.columns if column not in classes]
+    if data.empty or not months:
+        return None
+    cells: list[dict[str, Any]] = []
+    for _index, row in data.iterrows():
+        month = first_shortfall_month(
+            ((int(str(column)), _number(row[column])) for column in months), thresholds
+        )
+        cells.append({"value": month, "text": "" if month is None else month_label(month)})
+    return {
+        "label": FIRST_SHORT_LABEL,
+        "kind": FIRST_SHORT_KIND,
+        "px": FIRST_SHORT_PX,
+        "cells": cells,
     }

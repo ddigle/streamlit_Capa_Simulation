@@ -15,6 +15,9 @@ import { monthText, newMonthColumns, useScreenFetching } from '../../ui/newColum
 
 export type MonthCell = { value: string | number | null; text: string }
 
+/** 분류 칸 표 끝 붙박이 칸(개편 views-07 — 확보율 표 「미달 첫 달」, kind first_short) — 줄은 표 줄 차례, 글은 서버 판정 그대로. */
+export type MonthTableTail = { label: string; kind: 'first_short'; px: number; cells: MonthCell[] }
+
 export type MonthTableBlock = {
   columns: { name: string; label: string; kind: 'class' | 'month' }[]
   rows: MonthCell[][]
@@ -24,6 +27,7 @@ export type MonthTableBlock = {
   bounds: [number, number][]
   format: { decimals: number; kind: 'number' | 'percent' }
   page: { size: number; index: number; total: number; options: string[] } | null
+  tail?: MonthTableTail
 }
 
 export const MONTH_COLUMN_PX = 100
@@ -67,7 +71,10 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
   const { screen, name, table } = props
   const months = useRef<HTMLDivElement>(null)
   const labels = useRef<HTMLDivElement>(null)
-  const classWidth = table.widths.reduce((sum, width) => sum + width, 0)
+  const tail = table.tail
+  // 붙박이 끝 칸(개편 views-07)은 분류 칸 표 안 마지막 칸 — 그 폭만큼 분류 칸 자리가 넓어지고 달 칸 표가 좁아진다.
+  const widths = tail ? [...table.widths, tail.px] : table.widths
+  const classWidth = widths.reduce((sum, width) => sum + width, 0)
   const monthColumns = table.columns.slice(table.classes)
   // 다시 받는 동안(조회기간을 늘림) 새로 생길 달 열 — 회색 뼈대로 앞뒤에 먼저 세우고, 받으면 서버 열로 갈아 낀다(있던 칸은 흐림 그대로).
   const fetching = useScreenFetching(screen)
@@ -98,23 +105,28 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
   }
 
   return (
-    <div className="calc-mt" data-testid={`month-table-${name}`} data-key={name} style={{ ['--calc-mt-label' as string]: labelColumnCss(table.widths) }}>
+    <div className="calc-mt" data-testid={`month-table-${name}`} data-key={name} style={{ ['--calc-mt-label' as string]: labelColumnCss(widths) }}>
       <div className="calc-mt-labels" data-key={`${name}_label_canvas`}>
         <HScrollbar target={labels} label={LABEL_SCROLL_LABEL} dataKey={`${name}_label_scrollbar`} />
         <div className="calc-mt-lscroll capa-hscroll-target" ref={labels} data-key={`${name}_label_scroll`}>
-          <table className="calc-mt-ltable" style={{ minWidth: classificationFloorPx(table.widths) }}>
+          <table className="calc-mt-ltable" style={{ minWidth: classificationFloorPx(widths) }}>
             <colgroup>
-              {table.widths.map((width, index) => (
+              {widths.map((width, index) => (
                 <col key={`c${index}`} style={{ width: `${(width / Math.max(classWidth, 1)) * 100}%` }} />
               ))}
             </colgroup>
             <thead>
               <tr>
                 {table.columns.slice(0, table.classes).map((column, index) => (
-                  <th key={column.name} scope="col" className="calc-mt-c" data-last={index === table.classes - 1 || undefined}>
+                  <th key={column.name} scope="col" className="calc-mt-c" data-last={(!tail && index === table.classes - 1) || undefined}>
                     {column.label}
                   </th>
                 ))}
+                {tail ? (
+                  <th scope="col" className="calc-mt-c calc-mt-tail" data-kind={tail.kind} data-last="">
+                    {tail.label}
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -126,13 +138,18 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
                       <td
                         key={index}
                         className="calc-mt-c"
-                        data-last={index === table.classes - 1 || undefined}
+                        data-last={(!tail && index === table.classes - 1) || undefined}
                         data-bound={changed !== undefined && index >= changed ? '' : undefined}
                         title={cell.text || undefined}
                       >
                         {cell.text}
                       </td>
                     ))}
+                    {tail ? (
+                      <td className="calc-mt-c calc-mt-tail" data-kind={tail.kind} data-last="" data-bound={changed !== undefined ? '' : undefined}>
+                        {tail.cells[rowIndex]?.text ?? ''}
+                      </td>
+                    ) : null}
                   </tr>
                 )
               })}

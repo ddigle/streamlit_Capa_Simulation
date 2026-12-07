@@ -1323,13 +1323,18 @@ def securement_blocks(ctx: Context, *, shared: Sequence[str], origin: str | None
         ctx,
         {"csv": file_name(ctx.source, f"Capa_Securement_Rate_{ctx.start}_{ctx.end}.csv")},
     )
-    _put_table(
-        out,
-        tab,
-        _month_block(
-            table, list(SECUREMENT_DIMENSIONS), ctx.labels, decimals=2, value_format="percent"
-        ),
+    block = _month_block(
+        table, list(SECUREMENT_DIMENSIONS), ctx.labels, decimals=2, value_format="percent"
     )
+    if "empty" not in block and ctx.thresholds is not None:
+        # 분류 칸 표 끝 붙박이 칸 「미달 첫 달」(개편 views-07) — 표 덩이 밖 새 키(지문 · CSV
+        # 그대로).
+        tail = month_table.first_short_tail(
+            table, classification_columns=list(SECUREMENT_DIMENSIONS), thresholds=ctx.thresholds
+        )
+        if tail is not None:
+            block["tail"] = tail
+    _put_table(out, tab, block)
     out[f"{VIEW}@{tab}/heatmap.box"] = {"items": [HEATMAP_LABEL], "processes": hits}
     return out
 
