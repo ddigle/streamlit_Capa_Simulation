@@ -81,6 +81,26 @@ def display_shortfalls(data: pd.DataFrame, *, warning_section: bool) -> pd.DataF
     return result[columns]
 
 
+def worst_first(data: pd.DataFrame) -> pd.DataFrame:
+    """경고 기준 미달 표의 처음 차례 — 모자란 대수(가용 − 소요) 큰 순(개편 views-15).
+
+    static-worst-first (가) — 가장 모자란 줄이 첫 줄이고, 같으면 받은 차례(지금 앱 차례 년월 ·
+    확보율 · 공정 — `build_securement_shortfall_tables`) 그대로다(안정 정렬). 표 덩이와 표 CSV
+    프레임이 같은 차례를 받도록 둘을 짓기 전에 한 번 세운다. 기본 색인(0 ~ n-1)이면 새 차례로
+    다시 매겨 지금처럼 색인을 싣지 않는다. 지금 앱 `services/securement_rate.py` 는 그대로다."""
+    import pandas as pd
+
+    if data.empty:
+        return data
+    gap = pd.to_numeric(data["가용대수"], errors="coerce") - pd.to_numeric(
+        data["소요대수"], errors="coerce"
+    )
+    positions = gap.reset_index(drop=True).sort_values(kind="stable", na_position="last").index
+    ordered = data.iloc[list(positions)]
+    default = isinstance(data.index, pd.RangeIndex) and data.index.equals(pd.RangeIndex(len(data)))
+    return ordered.reset_index(drop=True) if default else ordered
+
+
 def monthly_peak(data: pd.DataFrame, value_column: str) -> int:
     """`_monthly_peak` 와 같다 — 달마다 더한 값의 최댓값(빈 표는 0)."""
     if data.empty:
@@ -460,6 +480,10 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
         if frame.empty:
             out[f"{VIEW}/{section}.empty"] = {"items": [empty]}
         else:
+            # 경고 기준 미달 표만 처음 차례를 모자란 대수 큰 순으로(개편 views-15) — 덩이 · CSV
+            # 프레임이 같은 차례를 받는다(화면 정렬 차례로 잇는 CSV 가 줄 번호로 맞춤).
+            if section == "warning":
+                frame = worst_first(frame)
             # 표 도구 막대 CSV — 지금 앱이 `st.dataframe` 에 넘기는 칸 고른 프레임(원본
             # 공정 · 원값)을 표 CSV 창구에 건넨다. 화면 정렬 차례를 따르는 내려받기는
             # 그 창구가 짓는다(B21).

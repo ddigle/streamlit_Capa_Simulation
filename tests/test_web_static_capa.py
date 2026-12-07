@@ -469,7 +469,9 @@ def test_the_toolbar_csv_follows_the_screen_order_through_the_table_channel(
     got, lines = _json(host, f"/api/v1/tables/csv?{query}")
     assert got == 200
     joined = lines["data"]["head"] + "".join(lines["data"]["rows"])
-    assert joined.encode("utf-8") == _toolbar_csv(_shortfalls(), "warning")
+    # 경고 표 처음 차례는 모자란 대수 큰 순(개편 views-15 — 「정렬 없음」 내려받기도 그 차례).
+    first_order = static_capa_view.worst_first(_shortfalls())
+    assert joined.encode("utf-8") == _toolbar_csv(first_order, "warning")
     assert len(lines["data"]["rows"]) == len(block["rows"]) == 3
     # 줄은 덩이 줄과 같은 차례다 — 화면이 「가용대수」 내림으로 정렬해 이으면 첫 줄이
     # 가장 큰 가용대수다.
