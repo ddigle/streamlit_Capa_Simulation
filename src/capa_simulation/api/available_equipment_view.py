@@ -581,6 +581,18 @@ def glide_sized(table: dict[str, Any], rows: int) -> dict[str, Any]:
 
 # 지금 Altair 막대 높이(`equipment_explorer._availability` 의 `.properties(height=300)`).
 WEEKLY_HEIGHT_PX: Final = 300
+# 「가용 대 필요」 보기(views-17 — 12-04 아침 M6 (가), React 판 단독) — 공정 하나를 고른 동안 주차별
+# 가용 선 + 필요 선(소요대수는 생산계획년월 단위라 달 값을 그 달 주차에 편 계단). 공정이 하나가
+# 아니거나 소요대수를 읽지 못하면 보기를 잠그고 까닭(UI-INP-07). 「주차별 추이」 그림(weekly_chart ·
+# weekly.figure)은 그대로.
+NEED_VIEW: Final = "가용 대 필요"
+NEED_AVAILABLE: Final = "가용대수"
+NEED_REQUIRED: Final = "필요대수"
+NEED_LOCK_ONE: Final = "공정을 하나만 고르면 가용 대 필요를 봅니다 — 필요 대수는 공정마다 다릅니다."
+NEED_LOCK_UNREAD: Final = (
+    "시나리오 소요대수를 읽지 못해 가용 대 필요를 그리지 않습니다 — 「Static 대비 일정」 탭이 "
+    "까닭을 알립니다."
+)
 
 
 def default_period(today: date) -> tuple[date, date]:
@@ -861,6 +873,8 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
         frame_table(trend.assign(주차시작일=_iso(trend["주차시작일"]))), len(trend)
     )
     out[f"{SUMMARY}/weekly.figure"] = weekly_figure(trend, mode)
+    # 「가용 대 필요」(views-17) — 공정 하나일 때만 그림, 아니면 잠김 까닭.
+    out.update(need_blocks(opened, processes, trend, mode))
     from capa_simulation.services.equipment_contract import STATUS_COUNT_COLUMNS
 
     process_rows = latest.loc[
@@ -955,6 +969,152 @@ def weekly_figure(trend: pd.DataFrame, mode: str) -> dict[str, Any]:
     picked: figures.Mode = "dark" if mode == "dark" else "light"
     chart = figures.build_in_mode(picked, lambda: weekly_chart(trend))
     return vega_charts.altair_payload(chart, mode=picked)
+
+
+def required_by_month(opened: Opened, process: str) -> dict[int, float] | None:
+    """그 공정의 달 소요대수(생산계획년월 → 대수) — 같은 화면 「Static 대비 일정」 탭이 읽는
+    시나리오 소요대수(`simulation_cache.scenario_required_equipment` — 같은 시뮬레이션 DB · 시나리오
+    · 조회기간 `CalcSource`)를 그 공정 · 달로 더한다(확보율 셈 `calculate_securement_rate` 와 같은
+    묶음). 소요대수가 없는 달은 빠진다(그 주는 필요 선이 끊김 — 0 아님, UI-DAT-06). 읽지 못하면
+    None(보기를 잠금 — Summary 덩이는 그대로 선다)."""
+    import pandas as pd
+
+    from capa_simulation.api.shortening_view import page_context
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.services.simulation_cache import (
+        scenario_cache_key,
+        scenario_required_equipment,
+    )
+
+    if opened.source is None:
+        return None
+    try:
+        context = page_context(opened.source, opened.selected)
+        key = scenario_cache_key(
+            context.reference_version,
+            context.active_scenario,
+            context.selected_start_month,
+            context.selected_end_month,
+            route_exceptions=context.route_exceptions.declaration,
+        )
+        frame = scenario_required_equipment(
+            key,
+            scenario_tables=context.active_scenario["tables"],
+            reference_tables=context.reference_tables,
+        )()
+    except (*BOOTSTRAP_ERRORS, KeyError, TypeError, ValueError):
+        return None
+    if not {"공정", "생산계획년월", "소요대수"} <= set(frame.columns):
+        return None
+    rows = frame.loc[frame["공정"].astype("string").str.strip().eq(process)]
+    months = pd.to_numeric(rows["생산계획년월"], errors="coerce")
+    values = pd.to_numeric(rows["소요대수"], errors="coerce")
+    sums = values.groupby(months).sum(min_count=1)
+    return {
+        int(month): float(value)
+        for month, value in sums.items()
+        if pd.notna(month) and pd.notna(value)
+    }
+
+
+def need_points(trend: pd.DataFrame, required: Mapping[int, float]) -> pd.DataFrame:
+    """주차마다 가용 · 필요 — 필요는 그 주가 귀속되는 달(`iso_week_calendar.owning_month` — 일수가
+    더 많은 달)의 달 값(계단), 그 달 값이 없으면 빈 값. 부족 = 필요 > 가용."""
+    import pandas as pd
+
+    from capa_simulation.services.iso_week_calendar import owning_month
+
+    rows = []
+    for start, week, available in zip(
+        trend["주차시작일"], trend["Weeknum"], trend["가용대수"], strict=True
+    ):
+        day = start.date() if hasattr(start, "date") else date.fromisoformat(str(start)[:10])
+        need = required.get(owning_month(day))
+        rows.append(
+            {
+                "주차시작일": day.isoformat(),
+                "Weeknum": str(week),
+                NEED_AVAILABLE: float(available),
+                NEED_REQUIRED: None if need is None else float(need),
+                "부족": need is not None and float(need) > float(available),
+            }
+        )
+    return pd.DataFrame(
+        rows, columns=["주차시작일", "Weeknum", NEED_AVAILABLE, NEED_REQUIRED, "부족"]
+    )
+
+
+def need_chart(points: pd.DataFrame) -> Any:
+    """「가용 대 필요」 그림 — 주차별 가용 선(실선 · 점) + 필요 선(달 값 계단 · 끊은 선), 필요가
+    가용을 넘는 주는 필요 선 위 채운 세모 표지(색만으로 말하지 않음 — UI-ACC-03). 값 풍선(React 판
+    곧바로 — B18 (나))에 그 주 두 값. 「주차별 추이」 그림과 같은 vega 묶음 · 토큰 색 · 높이."""
+    import altair as alt
+
+    from capa_simulation.design import tokens
+
+    weeks = points["Weeknum"].tolist()
+    # 두 값을 한 풍선에 — 상태 줄마다 그 주 가용 · 필요 칸(「가용」 · 「필요」)을 함께 든다.
+    wide = points.assign(가용=points[NEED_AVAILABLE], 필요=points[NEED_REQUIRED])
+    long = wide.melt(
+        id_vars=["주차시작일", "Weeknum", "부족", "가용", "필요"],
+        value_vars=[NEED_AVAILABLE, NEED_REQUIRED],
+        var_name="상태",
+        value_name="대수",
+    )
+    tooltip = [
+        alt.Tooltip("Weeknum:N", title="주차"),
+        alt.Tooltip("가용:Q", title=NEED_AVAILABLE, format=",.2~f"),
+        alt.Tooltip("필요:Q", title=NEED_REQUIRED, format=",.2~f"),
+    ]
+    x = alt.X("Weeknum:N", sort=weeks, axis=alt.Axis(title=None, labelAngle=0))
+    color = alt.Color(
+        "상태:N",
+        scale=alt.Scale(
+            domain=[NEED_AVAILABLE, NEED_REQUIRED], range=[tokens.ACCENT, tokens.STATUS_WARNING]
+        ),
+        legend=alt.Legend(title=None, orient="top"),
+    )
+    base = alt.Chart(long).encode(x=x, color=color, tooltip=tooltip)
+    available = (
+        base.transform_filter(alt.datum.상태 == NEED_AVAILABLE)
+        .mark_line(point=True)
+        .encode(y=alt.Y("대수:Q", title="설비 (대)"))
+    )
+    required = (
+        base.transform_filter(alt.datum.상태 == NEED_REQUIRED)
+        .mark_line(interpolate="step-after", strokeDash=[6, 3])
+        .encode(y=alt.Y("대수:Q"))
+    )
+    short = (
+        base.transform_filter((alt.datum.상태 == NEED_REQUIRED) & alt.datum.부족)
+        .mark_point(shape="triangle-up", filled=True, size=70)
+        .encode(y=alt.Y("대수:Q"))
+    )
+    return alt.layer(available, required, short).properties(height=WEEKLY_HEIGHT_PX)
+
+
+def need_blocks(
+    opened: Opened, processes: Sequence[str], trend: pd.DataFrame, mode: str
+) -> dict[str, Any]:
+    """「가용 대 필요」 덩이 — 공정 하나면 그림(`need.figure` — Vega-Lite 꼴)과 부족
+    주(`need.short`), 아니면 잠김 까닭(`need.lock`). 소요대수를 읽지 못해도 잠김 까닭으로
+    그친다(Summary 덩이는 그대로)."""
+    from capa_simulation.api import figures, vega_charts
+
+    if len(processes) != 1:
+        return {f"{SUMMARY}/need.lock": {"text": NEED_LOCK_ONE}}
+    required = required_by_month(opened, str(processes[0]))
+    if required is None:
+        return {f"{SUMMARY}/need.lock": {"text": NEED_LOCK_UNREAD}}
+    points = need_points(trend, required)
+    picked: figures.Mode = "dark" if mode == "dark" else "light"
+    chart = figures.build_in_mode(picked, lambda: need_chart(points))
+    return {
+        f"{SUMMARY}/need.figure": vega_charts.altair_payload(chart, mode=picked),
+        f"{SUMMARY}/need.short": {
+            "items": [str(week) for week in points.loc[points["부족"], "Weeknum"]]
+        },
+    }
 
 
 # --------------------------------------------------------------------------- Preference

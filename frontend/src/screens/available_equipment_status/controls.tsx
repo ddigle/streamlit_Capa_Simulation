@@ -67,13 +67,15 @@ export function Segmented(props: {
   )
 }
 
-/** 고르기(st.selectbox — 라벨 줄 없이 접근성 이름만). */
+/** 고르기(st.selectbox — 라벨 줄 없이 접근성 이름만). `locked` 는 잠근 선택지 → 까닭(그 줄을 흐리게 막고 까닭을 풍선 이름으로 —
+ *  UI-INP-07, 고른 채 잠기면 부르는 쪽이 결과 자리에 까닭을 적는다). */
 export function Select(props: {
   options: readonly string[]
   value: string
   onChange: (value: string) => void
   label: string
   testId: string
+  locked?: Readonly<Record<string, string>> | undefined
 }) {
   return (
     <select
@@ -83,11 +85,14 @@ export function Select(props: {
       data-testid={props.testId}
       onChange={(event) => props.onChange(event.currentTarget.value)}
     >
-      {props.options.map((option) => (
-        <option key={option} value={option}>
-          {option}
-        </option>
-      ))}
+      {props.options.map((option) => {
+        const reason = props.locked?.[option]
+        return (
+          <option key={option} value={option} disabled={Boolean(reason)} title={reason}>
+            {option}
+          </option>
+        )
+      })}
     </select>
   )
 }

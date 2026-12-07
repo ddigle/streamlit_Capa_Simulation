@@ -23,7 +23,8 @@ export const TEXT = {
   view: '보기',
   expression: '표현',
   questions: ['가용대수', '호기 현황', '비가동 호기', 'Qual 일정', '단계 전환'],
-  availabilityViews: ['주차별 추이', '공정별 내역'],
+  // 셋째 「가용 대 필요」 — 공정 하나를 고른 동안 주차별 가용 선 + 필요 선(views-17 — React 판 단독, 지금 앱 짝 없음).
+  availabilityViews: ['주차별 추이', '공정별 내역', '가용 대 필요'],
   unitViews: ['상태 분포', '호기 목록', '생애주기 일정'],
   inactiveViews: ['기준일 시점', '그 달 전체'],
   expressions: ['차트', '표'],

@@ -122,6 +122,10 @@ export function SummaryMain(props: {
   const value = items(data, 'weekly.value')[0] ?? null
   const figure = block<VegaPayload>(data, `${S}/weekly.figure`) ?? null
   const trend = block<TableBlock>(data, `${S}/weekly.trend`)
+  // 「가용 대 필요」(views-17) — 공정 하나일 때만 그림, 아니면 잠김 까닭(보기 고르기 줄을 막고 고른 채면 결과 자리에 까닭).
+  const needFigure = block<VegaPayload>(data, `${S}/need.figure`) ?? null
+  const needLock = block<{ text: string }>(data, `${S}/need.lock`)?.text ?? null
+  const needView = TEXT.availabilityViews[2] as string
   const processHeading = items(data, 'process.heading')[0]
   const processTable = block<TableBlock>(data, `${S}/process.table`)
   const isAvailability = question === TEXT.questions[0]
@@ -152,6 +156,7 @@ export function SummaryMain(props: {
             onChange={setView}
             label={TEXT.view}
             testId={QUESTION_VIEWS[question]?.testId ?? 'equipment_explorer_view'}
+            locked={question === TEXT.questions[0] && needLock ? { [needView]: needLock } : undefined}
           />
         ) : null}
         {expressed ? (
@@ -196,6 +201,19 @@ export function SummaryMain(props: {
               <DataTable screen={SCREEN} name="weekly_trend" table={trend} label={headingParts(weekly ?? '').text} />
             ) : null}
           </>
+        ) : view === needView ? (
+          needFigure && !needLock ? (
+            <>
+              {weekly ? <HeadingValue {...headingParts(weekly)} title={headingParts(weekly).text} value={value} push /> : null}
+              <VegaFigure payload={needFigure} label={needView} />
+            </>
+          ) : (
+            <p className="capa-caption eq-need-lock" data-testid="equipment_explorer_need_lock">
+              <Icon name="lock" />
+              <span>{needView}</span>
+              <Help text={needLock ?? ''} />
+            </p>
+          )
         ) : processHeading ? (
           <>
             <HeadingValue title={headingParts(processHeading).text} value={value} push />
