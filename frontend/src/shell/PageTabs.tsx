@@ -5,11 +5,15 @@
 // 글은 지금 탭 줄 글 표(page_tabs.TEXT) — 탭 메뉴 글은 React 전용 새 글 표(api/shell_texts.py).
 // 탭을 오른쪽 누르면(탭 줄 안만 — 밖은 브라우저 메뉴 그대로) 탭 메뉴 「다른 탭 모두 닫기」 · 「모두 닫기」, 키보드는 탭 이름 단추에서 메뉴 키 ·
 // Shift+F10(개편 shell-03 · close-many (가)). 고정 탭은 남고 「다른 탭」 은 누른 탭도 남는다 — 닫을지 묻는 것은 바깥 틀 몫.
+// 메뉴는 공용 작은 메뉴(ui/ContextMenu — 이음매 S2)에 탭 메뉴 꼴(.capa-tab-menu · 흐린 줄 · body 포털 · 바깥 누름은 닫기만)을 준다.
 import { useEffect, useRef, useState } from 'react'
+import { ContextMenu } from '../ui/ContextMenu.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { Funnel } from './HeaderChips.tsx'
-import { TabMenu, type MenuAt } from './TabMenu.tsx'
 import type { ReformTabTexts } from './tabTexts.ts'
+
+/** 메뉴 자리 — 누른 자리(마우스) 또는 탭 아래 왼쪽 끝(키보드). 창 밖으로 나가면 부품이 안으로 들인다. */
+type MenuAt = { x: number; y: number }
 
 export type TabView = {
   key: string
@@ -218,10 +222,19 @@ export function PageTabs(props: {
         {announce}
       </div>
       {menu && menuTab && props.onCloseMany ? (
-        <TabMenu
+        <ContextMenu
           label={fill(texts.menu ?? '{label}', { label: menuTab.label })}
           at={menu.at}
-          onClose={closeMenu}
+          className="capa-tab-menu"
+          itemClassName=""
+          testId="capa-tab-menu"
+          lang="ko"
+          portal
+          // 고른 줄은 onPick 이 닫고 초점을 옮긴다 — 여기는 Esc · Tab(연 탭 단추로)만, 바깥 누름은 닫기만(누른 곳 초점 그대로).
+          onClose={(picked) => {
+            if (!picked) closeMenu(true)
+          }}
+          onOutside={() => closeMenu(false)}
           items={(['others', 'all'] as const).map((mode) => ({
             key: mode,
             label: (mode === 'others' ? texts.close_others : texts.close_all) ?? '',
