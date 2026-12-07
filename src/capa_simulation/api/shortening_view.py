@@ -50,7 +50,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api import calc_entry
-from capa_simulation.api.space_no_fleet import NO_UNITS_HELP
+from capa_simulation.api.space_no_fleet import NO_UNITS_HELP as NO_UNITS_HELP
 
 if TYPE_CHECKING:
     import pandas as pd
