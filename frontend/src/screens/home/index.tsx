@@ -18,7 +18,8 @@ import { homeStore, useHome } from '../../state/home.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
-import { checkChip, homeViewKey, summaryHref, useHomeView, type ChipCheck, type HomeData, type HomeView } from './api.ts'
+import { checkChip, homeSearch, homeViewKey, summaryHref, useHomeView, type ChipCheck, type HomeData, type HomeView } from './api.ts'
+import { useHomeStages } from './stages.ts'
 import { HomeBoard } from './HomeBoard.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
 import { HomeConditionFields, HomeViewCard } from './HomeSidebar.tsx'
@@ -127,6 +128,8 @@ export default function Home() {
   const view: HomeView = { toggles, basis, preset, include, seen, comparison, theme }
   const query = useHomeView(source, view, resolved)
   const data = query.data
+  // 받는 동안 계산 단계를 머리 띠 단계 막대로(지금 HOME 진행 막대 — 개편 progress-stop).
+  useHomeStages(homeSearch(source, view), query.isFetching)
 
   // 서버가 고친 보는 조건을 브라우저 값에 덮고, 이번 계산의 조회 조건 줄 · 알림을 껍데기에 알린다(HOME 칸 둘은 이 화면이 패널 안
   // 화면 칸에 직접 그린다 — 껍데기 줄에서는 뺀다). 리비전을 칩으로 바꾼 뒤 첫 응답이면 그 프리셋 조회기간으로 세운다.

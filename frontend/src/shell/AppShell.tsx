@@ -48,6 +48,7 @@ import { GuideDialog, GuideSettingsTrigger } from './GuideDialog.tsx'
 import { openGuideWindow } from './guideWindow.ts'
 import { AppSignal, IntroIsland } from './intro/IntroIsland.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
+import { HomeProgress } from './HomeProgress.tsx'
 import { ChangesChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
 import { screenLabelOf } from '../state/processLabels.ts'
 import { LoginGate } from './LoginGate.tsx'
@@ -558,7 +559,13 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                 unread,
                 level: badgeLevel,
               }}
-              runStatus={<RunStatus active={active} />}
+              runStatus={
+                <>
+                  {/* HOME 계산 단계 막대(개편 progress-stop) — 선 동안 회차 표지는 서지 않는다. */}
+                  <HomeProgress active={active} />
+                  <RunStatus active={active} />
+                </>
+              }
               processChip={<ProcessChip chip={processChip} texts={alarmTexts} onClear={() => sharedProcessStore.getState().clear()} />}
               changesChip={
                 <ChangesChip

@@ -28,16 +28,26 @@
 로 싣는다. 「HOME 설정」 팝업(쓰기)은 다른 갈래 몫이고 여기서는 읽기만 한다 — 팝업을 그리는 회차가
 하던 자동 쓰기 셋(Q9)도 하지 않는다.
 
+**계산 단계**(`GET …/views/home/progress` — 개편 progress-stop (가)): 화면 값 묶음을 짓는 동안
+지금 화면 진행 막대의 단계 다섯(`home_rendering.HOME_LOADING_STAGES` — 같은 자리에서 넘김)을 이
+탭 · 이 질의 열쇠로 적어 두고, 브라우저가 같은 질의로 그 창구를 짧게 거듭 물어 머리 띠에 단계
+글 · 퍼센트를 그린다. 덩이는 그대로다(단계는 새 창구). 서버는 일꾼 하나
+(`scripts/run_web_server.py`)라 적어 둔 단계를 같은 프로세스가 읽는다.
+
 계산 · 그림 함수 import 는 함수 안에 둔다(`calc_entry` 머리말 — Streamlit 몫).
 """
 
 from __future__ import annotations
 
 import json
+import threading
 import time
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final, Literal
+from urllib.parse import urlencode
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -423,6 +433,8 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         else:
             done.period_state = "applied"
         done.values.update(effective_start=effective_start, effective_end=effective_end)
+        # 지금 화면 `loading.advance()` 첫째 자리(기준정보 · 시나리오 뒤) — 「Capa 를 계산하는 중」.
+        _stage(1)
         # 부하 예외 선언 판 — 공용 프로필(`page_bootstrap.route_exceptions_of` 의 읽기만. 세션에
         # 적어 두는 편집본 칸 걷기 몫은 세션이 없는 서버에 없다).
         route_exceptions = load_global_route_load_exceptions(database)
@@ -623,6 +635,8 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         bottleneck_mark = outside_calculation_mark(
             outside_processes, label=labels.label, order=outside_order
         )
+        # 지금 화면 둘째 자리(HOME 계산 파이프라인 뒤) — 「B/N 순위를 집계하는 중」.
+        _stage(2)
     except BOOTSTRAP_ERRORS as exc:
         if done.period_state == "applied" or done.period_state == "past_outside":
             # 범위는 읽었지만 계산 · 그 뒤 단계에서 멈췄다 — 화면과 같이 「✓ 적용」 은 그대로 둔다
@@ -935,6 +949,10 @@ def build_figures(
     thresholds = done.thresholds
 
     def build() -> dict[str, Any]:
+        # B/N 단일 순위(같은 요청 칸 — 아래 표들이 다시 쓴다) 뒤가 지금 화면 셋째 자리 —
+        # 「차트를 그리는 중」.
+        frames.ranking()
+        _stage(3)
         lob = frames.lob()
         lob_labels, lob_months = build_lob_summary_figures(
             monthly_density=done.monthly_density,
@@ -1000,6 +1018,8 @@ def build_figures(
         }
 
     built = build_in_mode(mode, build)
+    # 지금 화면 넷째 자리(그림 뒤) — 「화면에 전달하는 중」.
+    _stage(4)
     configs = {
         "static": static_chart_config(),
         "hover": hover_chart_config(),
@@ -1794,6 +1814,77 @@ def summary_workbook(source: calc_entry.CalcSource, done: HomeComputed) -> tuple
     return name, body
 
 
+# --------------------------------------------------------------------------- 계산 단계
+# 이 요청이 단계를 적는 자리(화면 값 묶음 창구만 담는다 — 팝업 재료 · 요약 엑셀의 같은 계산은
+# 적지 않음).
+_STAGE_SINK: ContextVar[Callable[[int], None] | None] = ContextVar("home_stage_sink", default=None)
+_STAGES: dict[str, int] = {}
+_STAGES_LOCK: Final = threading.Lock()
+
+
+def _stage(index: int) -> None:
+    """지금 계산이 `index` 단계에 들었다(`HOME_LOADING_STAGES` 차례 — 단계를 적는 요청이 아니면
+    아무것도 하지 않는다)."""
+    sink = _STAGE_SINK.get()
+    if sink is not None:
+        sink(index)
+
+
+def stage_key(request: Request) -> str:
+    """같은 탭이 같은 질의로 부른 계산의 열쇠 — 브라우저 탭 표지(`request_context` 의 tab — 신원
+    아님) + 질의(이름 차례 무관). 다른 탭 · 다른 사람의 계산은 서로 보이지 않는다."""
+    from capa_simulation.auth import request_context
+
+    held = request_context.current()
+    tab = held.tab if held is not None and held.tab else ""
+    return f"{tab}\n{urlencode(sorted(request.query_params.multi_items()))}"
+
+
+@contextmanager
+def staged(key: str) -> Iterator[None]:
+    """그 안의 계산이 넘기는 단계를 `key` 로 적는다 — 들어서면 첫 단계, 끝나면(무엇이 지나가도)
+    걷는다."""
+
+    def sink(index: int) -> None:
+        with _STAGES_LOCK:
+            _STAGES[key] = index
+
+    token = _STAGE_SINK.set(sink)
+    sink(0)
+    try:
+        yield
+    finally:
+        _STAGE_SINK.reset(token)
+        with _STAGES_LOCK:
+            _STAGES.pop(key, None)
+
+
+def stages() -> list[tuple[str, int]]:
+    """단계 글과 그 단계에 든 때의 막대 퍼센트 — 지금 `LoadingProgress` 처럼 앞 단계까지의 누적(첫
+    단계 0)이다(0 · 5 · 25 · 32 · 95)."""
+    from capa_simulation.components.home_rendering import HOME_LOADING_STAGES
+
+    out: list[tuple[str, int]] = []
+    completed = 0
+    for stage in HOME_LOADING_STAGES:
+        out.append((stage.label, completed))
+        completed = stage.percent
+    return out
+
+
+def progress_route(request: Request) -> JSONResponse:
+    """`GET /api/v1/views/home/progress` — 같은 탭 · 같은 질의의 HOME 계산이 든 단계(없으면 null).
+    질의는 화면 값 묶음과 같은 것을 그대로 싣는다(읽기만 — 계산하지 않음)."""
+    from capa_simulation.api.app import envelope
+
+    with _STAGES_LOCK:
+        index = _STAGES.get(stage_key(request))
+    if index is None:
+        return envelope({"stage": None})
+    label, percent = stages()[index]
+    return envelope({"stage": {"index": index, "label": label, "percent": percent}})
+
+
 # --------------------------------------------------------------------------- 창구
 class _Opened:
     def __init__(
@@ -1854,7 +1945,13 @@ def _no_revision_blocks(database: str, opened: _Opened) -> dict[str, Any]:
 
 def view_route(request: Request) -> JSONResponse:
     """`GET /api/v1/views/home` — HOME 화면 값 묶음(그림 여덟 · 덤벨 · 사이드바 칸 · 카드 ·
-    알림)."""
+    알림). 짓는 동안 계산 단계를 이 탭 · 이 질의 열쇠로 적는다(`progress_route`)."""
+    with staged(stage_key(request)):
+        return _view(request)
+
+
+def _view(request: Request) -> JSONResponse:
+    """화면 값 묶음을 짓는다(단계 적기는 부르는 쪽 몫)."""
     from capa_simulation.api.app import _meta, _versions, database, envelope, refusal
     from capa_simulation.api.figures import FigureError
 
@@ -1969,6 +2066,7 @@ def _chip_routes() -> tuple[Route, ...]:
 ROUTES: Final[tuple[Route, ...]] = (
     *_chip_routes(),
     Route(VIEW_PATH, view_route, methods=["GET"]),
+    Route(f"{VIEW_PATH}/progress", progress_route, methods=["GET"]),
     Route(f"{VIEW_PATH}/process-filter", process_filter_route, methods=["GET"]),
     Route(f"{VIEW_PATH}/key-process-presets", key_process_route, methods=["GET"]),
     Route(f"{VIEW_PATH}/summary.xlsx", summary_route, methods=["GET"]),

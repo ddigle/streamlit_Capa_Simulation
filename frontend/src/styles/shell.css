@@ -1976,6 +1976,79 @@ a.capa-button {
    몫 — 툴바 사이 6px 를 걷음), 안 상자 왼쪽 0.5rem · 높이 1.6rem · 모서리 4px, 아이콘 1.6rem(오른쪽 −0.5rem · 글자색 60% · 기다림 손),
    「Stop」 은 머리 단추(0.875rem · 보통 굵기 · 안쪽 0 0.5rem · 바깥 0 0.125rem · 높이 1.75rem · 모서리 8px, 앞 0.75rem). 0.2초에 서고
    0.2초에 걷힌다. */
+/* HOME 계산 단계 막대(개편 progress-stop — 지금 app_header 진행 막대 자리 · 꼴): 툴바 단추 바로 왼쪽, 넓이 15rem, 글 0.72rem 흐린 글자 · 막대 4px
+   (바탕 테두리 색 · 찬 몫 강조색). 좁은 창(900px 아래)은 넓이 6.5rem — 글은 읽기 도구 몫으로 숨기고 막대 뒤에 퍼센트만. */
+.capa-home-progress {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.3rem;
+  align-self: center;
+  width: 15rem;
+  min-width: 0;
+  margin-right: 4px;
+}
+.capa-home-progress-text {
+  overflow: hidden;
+  color: var(--capa-text-muted);
+  font-family: var(--capa-font-family);
+  font-size: 0.72rem;
+  line-height: 1.1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capa-home-progress-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.capa-home-progress-track {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--capa-border);
+  appearance: none;
+  overflow: hidden;
+}
+.capa-home-progress-track::-webkit-progress-bar {
+  border-radius: 2px;
+  background: var(--capa-border);
+}
+.capa-home-progress-track::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--capa-accent);
+}
+.capa-home-progress-track::-moz-progress-bar {
+  border-radius: 2px;
+  background: var(--capa-accent);
+}
+.capa-home-progress-percent {
+  display: none;
+  flex: none;
+  color: var(--capa-text);
+  font-family: var(--capa-font-family);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.1rem;
+}
+@media (max-width: 899.98px) {
+  .capa-home-progress {
+    width: 6.5rem;
+    gap: 0;
+  }
+  .capa-home-progress-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .capa-home-progress-percent {
+    display: inline;
+  }
+}
 .capa-run-status {
   display: flex;
   align-self: center;

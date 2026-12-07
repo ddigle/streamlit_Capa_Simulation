@@ -4,11 +4,13 @@
 // screenOwns — 껍데기 질의 · 숨은 화면 · 바탕 확인은 아님)과 이 문서가 보낸 창구 쓰기가 도는 동안이다(편집 표 칸 고침은 지금 편집기
 // 구역 회차라 아님 — api/writeWatch lightsRun). HOME 이 제 화면 값을 받는 동안은 지금 HOME 진행 막대가 그 자리를 써 표지를 감춘다.
 // 「Stop」 은 보이는 화면 몫 질의를 걷어(cancelQueries) 앞 답을 남긴다 — 지금 회차 멈춤의 가까운 짝(돌던 쓰기는 서버에서 끝난다).
+// HOME 단계 막대(shell/HomeProgress — 개편 progress-stop)가 선 동안은 서지 않는다(지금 앱 — 막대와 Stop 은 함께 서지 않음).
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { writeStore } from '../api/writeWatch.ts'
 import { HOME_SCREEN } from '../router/router.ts'
+import { useApp } from '../state/app.ts'
 import { screenOwns } from './ScreenHost.tsx'
 
 /** 표지가 서기까지(지금 StatusWidget — 회차 시작 뒤 500ms). */
@@ -63,7 +65,8 @@ export type RunPhase = 'hidden' | 'shown' | 'leaving'
 export function useRunBusy(active: string): boolean {
   const reading = useIsFetching({ predicate: (query) => screenOwns(query.queryKey, active) }) > 0
   const writing = useStore(writeStore, (state) => state.pending) > 0
-  if (active === HOME_SCREEN && reading) return false
+  const staged = useApp((state) => state.homeStage !== null)
+  if (active === HOME_SCREEN && (reading || staged)) return false
   return reading || writing
 }
 

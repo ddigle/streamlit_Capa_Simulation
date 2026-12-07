@@ -10,6 +10,9 @@ import { releaseOnLoad } from './scenarioRelease.ts'
 
 export type Theme = 'light' | 'dark'
 
+/** HOME 계산 단계(새 서버 단계 창구 — 지금 HOME 진행 막대의 단계 글 · 그 단계에 든 때의 누적 퍼센트). */
+export type HomeStage = { label: string; percent: number }
+
 const THEME_KEY = 'capa-theme' // 지금 앱 키(theme_toggle.THEME_APP_KEY) — 값은 Light · Dark
 const ENTERED_KEY = 'capa-dev-entered' // 개발 로그인을 지난 이 브라우저 탭(sessionStorage)
 
@@ -62,6 +65,9 @@ export type AppState = {
   equipment: { scenario: string; revision: string | null } | null
   setEquipment: (pair: { scenario: string; revision: string | null }) => void
   setTheme: (theme: Theme) => void
+  /** HOME 이 제 값을 받는 동안의 계산 단계 — 머리 띠 단계 막대(개편 progress-stop). 받기가 끝나면 null. */
+  homeStage: HomeStage | null
+  setHomeStage: (stage: HomeStage | null) => void
   enter: () => void
   noteConditions: (screen: string, conditions: Conditions) => void
   /** 화면이 알린 조회 조건 줄을 걷는다 — 껍데기 상태 줄(화면 표 선언)로 돌아간다(가용설비 현황: 공용 공정 줄은 Summary › Main 을
@@ -82,6 +88,12 @@ export function createAppStore() {
     bumpEdits: () => set({ editsGen: get().editsGen + 1 }),
     equipment: null,
     loads: 0,
+    homeStage: null,
+    setHomeStage: (stage) => {
+      const held = get().homeStage
+      if (held === stage || (held && stage && held.label === stage.label && held.percent === stage.percent)) return
+      set({ homeStage: stage })
+    },
     activate: (revision, period) => {
       set({ revision, period: [period[0], period[1]], resolved: true, loads: get().loads + 1 })
       releaseOnLoad()

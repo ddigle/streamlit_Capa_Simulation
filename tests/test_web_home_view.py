@@ -333,3 +333,92 @@ def test_no_official_is_a_scene_not_a_refusal(
     assert fields and all(row["disabled"] for row in fields)
     assert fields[0]["value"] == blocks["home/error"]["line"]
     assert _beyond_known_page_read(session_touches) == [], "공식버전 없음 장면도 세션에 닿지 않는다"
+
+
+# ------------------------------------------------------------------- 계산 단계(개편 progress-stop)
+def _request(query: str) -> Any:
+    from starlette.requests import Request
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/api/v1/views/home/progress",
+        "query_string": query.encode(),
+        "headers": [],
+    }
+    return Request(scope)
+
+
+def _progress(query: str) -> Any:
+    return json.loads(home_view.progress_route(_request(query)).body)["data"]["stage"]
+
+
+def test_the_stages_are_the_current_loading_stages_with_the_completed_percent() -> None:
+    """단계 다섯은 지금 화면 진행 막대(`HOME_LOADING_STAGES`)의 글 그대로, 퍼센트는 지금
+    `LoadingProgress` 처럼 그 단계에 든 때까지의 누적(첫 단계 0)이다."""
+    from capa_simulation.components.home_rendering import HOME_LOADING_STAGES
+
+    assert home_view.stages() == [
+        ("기준정보와 활성 시나리오를 확인하는 중", 0),
+        ("Capa 를 계산하는 중", 5),
+        ("B/N 순위를 집계하는 중", 25),
+        ("차트를 그리는 중", 32),
+        ("화면에 전달하는 중", 95),
+    ]
+    assert [label for label, _ in home_view.stages()] == [s.label for s in HOME_LOADING_STAGES]
+
+
+def test_progress_reads_the_stage_of_the_same_tab_and_query_only() -> None:
+    from capa_simulation.auth import request_context
+
+    query = "theme=dark&edp=1"
+    tab = request_context.RequestIdentity(identity=None, tab="tab-a")
+    other = request_context.RequestIdentity(identity=None, tab="tab-b")
+    with request_context.bound(tab):
+        key = home_view.stage_key(_request(query))
+        assert _progress(query) is None
+        with home_view.staged(key):
+            assert _progress(query) == {
+                "index": 0,
+                "label": "기준정보와 활성 시나리오를 확인하는 중",
+                "percent": 0,
+            }
+            home_view._stage(3)
+            # 질의 이름 차례가 달라도 같은 계산이다.
+            assert _progress("edp=1&theme=dark") == {
+                "index": 3,
+                "label": "차트를 그리는 중",
+                "percent": 32,
+            }
+            assert _progress("theme=light") is None
+            with request_context.bound(other):
+                assert _progress(query) is None
+        assert _progress(query) is None
+    # 단계를 적는 요청 밖의 계산(팝업 재료 · 요약 엑셀)은 적지 않는다.
+    home_view._stage(2)
+    assert home_view._STAGES == {}
+
+
+def test_the_view_walks_the_five_stages_in_order_and_clears_them(
+    host: Any, monkeypatch: pytest.MonkeyPatch, session_touches: list[str]
+) -> None:
+    walked: list[int] = []
+
+    class Recording(dict[str, int]):
+        def __setitem__(self, key: str, value: int) -> None:
+            walked.append(value)
+            super().__setitem__(key, value)
+
+    monkeypatch.setattr(home_view, "_STAGES", Recording())
+    status, body = _json(host, "/api/v1/views/home?theme=dark&gap=0")
+    assert status == 200, body
+    assert walked == [0, 1, 2, 3, 4]
+    assert home_view._STAGES == {}
+    # 같은 계산을 부르는 팝업 재료 · 요약 엑셀은 단계를 적지 않는다.
+    walked.clear()
+    assert http(host, "GET", "/api/v1/views/home/process-filter").status == 200
+    assert http(host, "GET", "/api/v1/views/home/summary.xlsx").status == 200
+    assert walked == []
+    status, body = _json(host, "/api/v1/views/home/progress?theme=dark&gap=0")
+    assert status == 200 and body["data"] == {"stage": None}
+    assert _beyond_known_page_read(session_touches) == []
