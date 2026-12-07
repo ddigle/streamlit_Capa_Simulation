@@ -108,7 +108,8 @@ export default function AvailableEquipmentStatus() {
   const mainVisible = tab === 'summary' && summaryTab === 'main'
   // 호기 없는 회차는 볼 내용 줄이 서지 않는다 — 따로 창구도 부르지 않는다(12-06 물음 1 (가)).
   const mainOn = mainVisible && mainAsk !== null && !noUnitsOf(summaryData)
-  const mainView = useMainView(source, asked, mainAsk, theme, resolved && mainOn)
+  // Main 탭이 숨었다 다시 보이면 볼 내용 결과를 한 번 다시 묻는다(avail-split (가)) — 볼 내용을 가용대수로 바꿔 창구가 쉬는 것은 숨음이 아니다.
+  const mainView = useMainView(source, asked, mainAsk, theme, resolved && mainOn, resolved && mainVisible)
 
   // 한 번 연 탭은 살려 둔다 — 고를 때 「본 탭」 에 더한다.
   const setTab = useCallback(

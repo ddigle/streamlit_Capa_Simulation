@@ -1,8 +1,10 @@
 // Purpose: 가용설비 현황 창구 — 화면 값 묶음(보는 탭 몫) · Cut-off 팝업 재료 · 저장 · 입력 비가동 서버 편집본 · 저장.
 // 질의 키는 [화면, 무엇, 인자](frontend 5-2). 화면 값 묶음은 보는 탭 몫만 묻고(질의 tab — 지금 화면처럼 설비 마스터 회차에 Summary
 // 셈 없음, AE15 (가)) 키에는 그 탭 몫이 쓴 조건(리비전 · 조회기간, Summary 는 더해 조회일 · 거름 · 테마)을 싣는다 — 그림 색이 테마마다
-// 구워져 오므로 테마도 키에 든다(8-3). 저장 뒤에는 이 화면 키 앞머리를 비운다(남의 화면 공용 값도 이 키다).
-import { useQuery } from '@tanstack/react-query'
+// 구워져 오므로 테마도 키에 든다(8-3). 저장 뒤에는 이 화면 키 앞머리를 비운다(남의 화면 공용 값도 이 키다). 숨은 탭 몫은 다시 보일 때 늘
+// 한 번 다시 묻는다(avail-split (가) — 30초 문턱 없이, useStaleWhenHidden).
+import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { API_PREFIX, ApiError, capaHeaders, equipmentPairParam, type Envelope, getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { Blocks, Meta } from '../../api/types.ts'
@@ -76,9 +78,23 @@ export function viewKey(tab: BundleTab, source: Source, explore: ExploreQuery, t
   return [SCREEN, 'view', tab === 'summary' ? { ...base, explore: bundleExplore(explore), theme } : base] as const
 }
 
+/** 숨은 탭 몫은 다시 보일 때 늘 한 번 다시 묻는다(avail-split (가) — 지금 앱은 탭 왕복이 한 회차라 두 탭이 늘 같은 저장본을 본다).
+ * 숨는 때(visible 이 거짓) 그 몫 질의(앞머리 `prefix` 에 걸리는 것 모두)에 낡힘 표지만 하고 묻지 않는다 — 숨은 동안은 enabled 가 꺼져
+ * 묻지 않고, 다시 보이면 질의가 켜지며 낡은 답을 한 번 다시 받는다(앞 답은 placeholderData 로 든 채 — 받는 동안 흐림). 보이는 동안
+ * 조건(「볼 내용」 · 고른 값)을 바꾸는 거동은 그대로다(staleTime 30초 — 숨지 않았으니 표지가 없다). */
+export function useStaleWhenHidden(prefix: QueryKey, visible: boolean): void {
+  const client = useQueryClient()
+  const keyText = JSON.stringify(prefix)
+  useEffect(() => {
+    if (visible) return
+    void client.invalidateQueries({ queryKey: JSON.parse(keyText) as QueryKey, refetchType: 'none' })
+  }, [client, keyText, visible])
+}
+
 /** 보는 탭 몫 하나 — 그 탭이 보이는 동안만 묻는다(enabled). 숨은 탭은 마지막 답을 그대로 들고(살려 둔 탭이 그 값으로 남음), 다시
- * 보일 때 낡았으면(30초 · 저장 뒤 비움) 다시 묻는다. */
+ * 보일 때 늘 한 번 다시 묻는다(useStaleWhenHidden — 저장 뒤 비움도 같은 길). */
 export function useEquipmentView(tab: BundleTab, source: Source, explore: ExploreQuery, theme: string, enabled: boolean) {
+  useStaleWhenHidden([SCREEN, 'view', { tab }], enabled)
   return useQuery({
     queryKey: viewKey(tab, source, explore, theme),
     queryFn: () => getJson<ViewData>(`/views/available-equipment${viewSearch(tab, source, explore, theme)}`),
@@ -235,8 +251,10 @@ export function gapSearch(source: Source, explore: ExploreQuery, picks: GapPicks
   return `?${params.toString()}`
 }
 
-/** 「Static 대비 일정」 덩이 — 이 탭을 볼 때만 부른다(시뮬레이션 DB 를 읽는 탭). 조건을 바꾸는 동안 앞 결과를 둔다. */
+/** 「Static 대비 일정」 덩이 — 이 탭을 볼 때만 부른다(시뮬레이션 DB 를 읽는 탭). 조건을 바꾸는 동안 앞 결과를 둔다. 탭이 다시 보일
+ * 때는 늘 한 번 다시 묻는다(useStaleWhenHidden — 고른 값마다의 답 모두). */
 export function useGapView(query: string, enabled: boolean) {
+  useStaleWhenHidden([SCREEN, 'gap'], enabled)
   return useQuery({
     queryKey: [SCREEN, 'gap', query],
     queryFn: () => getJson<ViewData>(`/views/available-equipment/gap${query}`),

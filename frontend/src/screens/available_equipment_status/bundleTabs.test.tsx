@@ -1,4 +1,4 @@
-// Purpose: 시험 — 가용설비 화면 값 묶음을 보는 탭 몫으로 나눠 묻는다(AE15 (가)): 탭마다 키 · 질의, 숨은 몫은 묻지 않고 마지막 답을 들며, 낡힘은 다시 보일 때 한 번.
+// Purpose: 시험 — 가용설비 화면 값 묶음을 보는 탭 몫으로 나눠 묻는다(AE15 (가)): 탭마다 키 · 질의, 숨은 몫은 묻지 않고 마지막 답을 들며, 다시 보일 때 늘 한 번(avail-split (가)).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render } from '@testing-library/react'
 import { useEffect } from 'react'
@@ -116,7 +116,7 @@ async function settle(): Promise<void> {
 }
 
 describe('보는 탭 몫만 묻는다', () => {
-  it('설비 마스터 회차에는 Summary 몫을 묻지 않고, 돌아와도 다시 묻지 않으며, 숨은 몫은 마지막 답을 든다', async () => {
+  it('설비 마스터 회차에는 Summary 몫을 묻지 않고, 돌아오면 한 번 다시 물으며, 숨은 몫은 마지막 답을 든다', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const view = render(
       <QueryClientProvider client={client}>
@@ -146,9 +146,9 @@ describe('보는 탭 몫만 묻는다', () => {
       </QueryClientProvider>,
     )
     await settle()
-    // 30초 안 — 받은 답이 낡지 않아 묻지 않는다. 숨은 Summary · gap 몫은 받은 답 그대로(살려 둔 탭이 그 값으로 남음).
-    expect(asked).toEqual([])
-    expect(seen.master).toBe('master#1')
+    // 30초 안이어도 다시 보인 몫은 한 번 다시 묻는다(avail-split (가)). 숨은 Summary · gap 몫은 받은 답 그대로(살려 둔 탭이 그 값으로 남음).
+    expect(asked).toEqual(['master'])
+    expect(seen.master).toBe('master#4')
     expect(seen.summary).toBe('summary#2')
     expect(seen.gap).toBe('gap#3')
     expect(seen.preference).toBeUndefined()
@@ -182,11 +182,11 @@ describe('보는 탭 몫만 묻는다', () => {
     await settle()
     view.rerender(mount('summary'))
     await settle()
-    // 다시 받은 뒤 30초 안 왕복은 묻지 않는다.
-    expect(asked).toEqual(['summary'])
+    // 다시 받은 뒤 30초 안 왕복도 다시 보일 때마다 한 번 묻는다(avail-split (가)).
+    expect(asked).toEqual(['summary', 'master', 'summary'])
     view.rerender(mount('preference'))
     await settle()
-    expect(asked).toEqual(['summary', 'preference'])
+    expect(asked).toEqual(['summary', 'master', 'summary', 'preference'])
   })
 
   it('30초가 지나 다시 보이는 몫은 앞 답을 든 채 한 번 다시 묻는다', async () => {

@@ -17,7 +17,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { Help } from '../../ui/controls.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { block, RECHECK_MS, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
+import { block, RECHECK_MS, SCREEN, useStaleWhenHidden, type ExploreQuery, type ViewData } from './api.ts'
 import { headingParts } from './controls.tsx'
 import { MORE_QUESTIONS, MoreResult, QUAL, QUAL_VIEWS, TRANSITION, TRANSITION_VIEWS } from './SummaryMore.tsx'
 import { TEXT } from './text.ts'
@@ -100,8 +100,11 @@ export function mainSearch(source: Source, explore: ExploreQuery, ask: MainAsk, 
   return `?${params.toString()}`
 }
 
-/** Main 의 가용대수 밖 볼 내용 한 결과 — 그 볼 내용을 볼 때만 부르고, 고르는 동안 앞 결과를 둔다(지금 회차처럼). */
-export function useMainView(source: Source, explore: ExploreQuery, ask: MainAsk | null, theme: string, enabled: boolean) {
+/** Main 의 가용대수 밖 볼 내용 한 결과 — 그 볼 내용을 볼 때만 부르고, 고르는 동안 앞 결과를 둔다(지금 회차처럼). `shown` 은 Main
+ * 탭이 보이나 — 탭이 숨었다 다시 보이면 볼 내용 결과를 늘 한 번 다시 묻는다(avail-split (가) · useStaleWhenHidden). 「볼 내용」 을
+ * 바꾸는 것은 탭을 숨기지 않아 그 거동은 그대로(그 볼 내용 몫 — staleTime 30초). */
+export function useMainView(source: Source, explore: ExploreQuery, ask: MainAsk | null, theme: string, enabled: boolean, shown: boolean = enabled) {
+  useStaleWhenHidden([SCREEN, 'main'], shown)
   const query = ask ? mainSearch(source, explore, ask, theme) : ''
   return useQuery({
     queryKey: [SCREEN, 'main', query],
