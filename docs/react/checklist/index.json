@@ -12,8 +12,8 @@
   "with_checks": 2577,
   "with_screen_checks": 2262,
   "manual": 630,
-  "checks": 7899,
-  "screen_checks": 6233,
+  "checks": 7901,
+  "screen_checks": 6235,
   "with_rule_id": 349,
   "rules": 75,
   "rules_without_item": 26
@@ -223,8 +223,8 @@
    "with_checks": 375,
    "with_screen_checks": 326,
    "manual": 100,
-   "checks": 1072,
-   "screen_checks": 871
+   "checks": 1073,
+   "screen_checks": 872
   },
   {
    "screen": "space_status",
@@ -238,8 +238,8 @@
    "with_checks": 404,
    "with_screen_checks": 349,
    "manual": 88,
-   "checks": 1210,
-   "screen_checks": 907
+   "checks": 1211,
+   "screen_checks": 908
   },
   {
    "screen": "actual_efficiency",

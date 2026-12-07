@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/available_equipment_status.py` · 주소 `available_equipment_status`
-- 항목 475(확신 상 56 · 중 260 · 하 159) · 화면에서 찾을 것이 있는 항목 326 · 손으로 볼 항목 100 · 찾을 것 1072(화면 글 · 요소 871)
+- 항목 475(확신 상 56 · 중 260 · 하 159) · 화면에서 찾을 것이 있는 항목 326 · 손으로 볼 항목 100 · 찾을 것 1073(화면 글 · 요소 872)
 - 기계용: [`available_equipment_status.json`](available_equipment_status.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -1383,6 +1383,7 @@
 - [ ] 호기 없는 설비 DB(초기화만 · 옛 배포 흔적 한 줄)의 Summary › Main — 지금 화면(「샘플 데이터」 끈 세션)처럼 사이드바 「설비 조회 조건」 카드에 값 한 마디 + 풍선, 본문에 「등록된 호기가 없습니다.」 한 줄만이고 볼 내용 줄 · 카드 칸 · 조회 조건 패널의 공용 공정 줄이 없다(12-06 물음 1 (가)). Main 따로 창구는 결과 덩이 없이 그 회차 알림만 낸다. — `tests/test_web_equipment_first_data.py::test_an_empty_fleet_summary_is_the_page_with_the_sample_off` · 확신 중
   - 안 보임 segmented_control — segmented_control · main
   - 안 보임 「sidebar_process_field」 — button · sidebar
+  - 다름 「가용설비 현황 「설비 마스터」 탭에서 호기를 입력하면 화면을 살펴볼 수 있습니다.」 — help · caption · sidebar · value
   - 같음 「등록된 호기가 없습니다.」 — items · blocks · data
   - 안 보임 「…/…」 (틀) — blocks · data
 

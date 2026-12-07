@@ -790,8 +790,14 @@
     {
      "layer": "서비스",
      "module": "services.plan_gap",
+     "function": "percent_gap_text",
+     "sites": 2
+    },
+    {
+     "layer": "서비스",
+     "module": "services.plan_gap",
      "function": "plan_gap_texts",
-     "sites": 4
+     "sites": 6
     },
     {
      "layer": "서비스",

@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 492(확신 상 40 · 중 242 · 하 210) · 화면에서 찾을 것이 있는 항목 349 · 손으로 볼 항목 88 · 찾을 것 1210(화면 글 · 요소 907)
+- 항목 492(확신 상 40 · 중 242 · 하 210) · 화면에서 찾을 것이 있는 항목 349 · 손으로 볼 항목 88 · 찾을 것 1211(화면 글 · 요소 908)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1133,6 +1133,7 @@
 ### tests/test_web_space_no_fleet.py
 
 - [ ] 「Space 조건」 카드는 값 한 마디 + 풍선만(색 기준 라디오 · 그룹 · 공정 줄 없음), 본문 머리는 제목(풍선) + 점선 「설비 운영 DB 연결 대기」, 「Space 도면」 상자 토글 잠김 글(FAB 「배치 편집」 은 켜짐 · 견주기는 샘플 갈래 글 · 층 「배치 편집」 은 편집본이 서지 않는 까닭)이 지금 화면과 같다. — `tests/test_web_space_no_fleet.py::test_conditions_heading_and_toggle_texts_match_the_page` · 확신 중
+  - 끝이 같음 「 호기가 없어도 본문의 S.PKG FAB 전체 배치(층 블록·영역·글자)는 고치고 저장할 수 있습니다.」 — help · caption · sidebar · value
   - 보임 「:material/…: …」 (틀) — value · markdown
   - 같음 「설비 운영 DB 연결 대기」 — title · slot · pending · screen
   - 같음 「설비 마스터를 저장한 뒤 배치를 편집합니다.」 — help
