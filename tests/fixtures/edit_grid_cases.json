@@ -14466,6 +14466,136 @@
     }
    ],
    "want": false
+  },
+  {
+   "name": "eg-nav/shift-down-twice-extends-b2-to-b4",
+   "sections": [
+    "eg-nav",
+    "eg-rect"
+   ],
+   "steps": [
+    {
+     "fn": "moveCell",
+     "args": [
+      {
+       "r": 1,
+       "c": 1
+      },
+      "ArrowDown",
+      {
+       "shift": true
+      },
+      10,
+      6,
+      10,
+      4
+     ],
+     "as": "once",
+     "want": {
+      "r": 2,
+      "c": 1
+     }
+    },
+    {
+     "fn": "moveCell",
+     "args": [
+      {
+       "$var": "once"
+      },
+      "ArrowDown",
+      {
+       "shift": true
+      },
+      10,
+      6,
+      10,
+      4
+     ],
+     "as": "twice",
+     "want": {
+      "r": 3,
+      "c": 1
+     }
+    },
+    {
+     "fn": "rectNorm",
+     "args": [
+      {
+       "r": 1,
+       "c": 1
+      },
+      {
+       "$var": "twice"
+      }
+     ],
+     "want": {
+      "r0": 1,
+      "r1": 3,
+      "c0": 1,
+      "c1": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "eg-clip/range-2x3-copies-as-two-crlf-tsv-lines",
+   "sections": [
+    "eg-rect",
+    "eg-clip"
+   ],
+   "steps": [
+    {
+     "fn": "rectNorm",
+     "args": [
+      {
+       "r": 2,
+       "c": 3
+      },
+      {
+       "r": 1,
+       "c": 1
+      }
+     ],
+     "as": "rect",
+     "want": {
+      "r0": 1,
+      "r1": 2,
+      "c0": 1,
+      "c1": 3
+     }
+    },
+    {
+     "fn": "rectSize",
+     "args": [
+      {
+       "$var": "rect"
+      }
+     ],
+     "want": {
+      "h": 2,
+      "w": 3,
+      "cells": 6
+     }
+    },
+    {
+     "fn": "toTsv",
+     "args": [
+      [
+       [
+        "DEMO_P01",
+        "10",
+        "11"
+       ],
+       [
+        "DEMO_P02",
+        "20",
+        ""
+       ]
+      ]
+     ],
+     "want": "DEMO_P01\t10\t11\r\nDEMO_P02\t20\t"
+    }
+   ]
   }
  ],
  "gesture": [
