@@ -1010,11 +1010,11 @@ def required_by_month(opened: Opened, process: str) -> dict[int, float] | None:
     months = pd.to_numeric(rows["생산계획년월"], errors="coerce")
     values = pd.to_numeric(rows["소요대수"], errors="coerce")
     sums = values.groupby(months).sum(min_count=1)
-    return {
-        int(month): float(value)
-        for month, value in sums.items()
-        if pd.notna(month) and pd.notna(value)
-    }
+    out: dict[int, float] = {}
+    for month, value in zip(sums.index.tolist(), sums.tolist(), strict=True):
+        if pd.notna(month) and pd.notna(value):
+            out[int(month)] = float(value)
+    return out
 
 
 def need_points(trend: pd.DataFrame, required: Mapping[int, float]) -> pd.DataFrame:
