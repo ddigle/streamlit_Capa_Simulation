@@ -1360,12 +1360,38 @@ def kpi_compare(label: str, delta: float, *, good: str | None = None) -> dict[st
     return item
 
 
+def rate_spark(
+    rates: Sequence[tuple[int, float]], goal: float | None, *, alt: str
+) -> dict[str, Any] | None:
+    """달별 확보율 → 옅은 꺾은선 덩이(개편 views-20).
+
+    필요 단축 누적 진척 띠 꺾은선과 같은 꼴 — 점은 0~1 · y 는 위가 0. 목표 점선은 그 확보
+    기준. 점이 둘 미만이면 None(선이 서지 않음)."""
+    points = [(month, rate) for month, rate in rates if rate == rate]
+    if len(points) < 2:
+        return None
+    values = [rate for _month, rate in points] + ([goal] if goal is not None else [])
+    low, high = min(values), max(values)
+    span = high - low
+
+    def y(value: float) -> float:
+        return 0.5 if span <= 0 else round(1 - (value - low) / span, 4)
+
+    last = len(points) - 1
+    return {
+        "points": [[round(index / last, 4), y(rate)] for index, (_m, rate) in enumerate(points)],
+        "goal": None if goal is None else y(goal),
+        "alt": alt,
+    }
+
+
 def _rate_kpi_extras(done: Done) -> dict[str, Any]:
-    """「최저 확보율」 칸의 판정 글자 · 비교 셋(앞 달 · 확보 기준 · 경고 기준).
+    """「최저 확보율」 칸의 판정 글자 · 비교 셋(앞 달 · 확보 기준 · 경고 기준) · 뒤 꺾은선.
 
     KPI 와 같은 요약 표(UPEH 가정이면 가정 요약)를 읽는다."""
     import pandas as pd
 
+    from capa_simulation.services.month_columns import month_label
     from capa_simulation.services.process_capa_detail import MONTH
 
     kpis = done.kpis
@@ -1389,17 +1415,20 @@ def _rate_kpi_extras(done: Done) -> dict[str, Any]:
         compare.append(kpi_compare("앞 달 대비", rate - previous, good=GOOD_DIRECTION["rate"]))
     compare.append(kpi_compare("확보 기준 대비", rate - secure))
     compare.append(kpi_compare("경고 기준 대비", rate - warning))
+    first, last = (month_label(series[0][0]), month_label(series[-1][0])) if series else ("", "")
+    alt = f"{first}–{last} 달별 확보율 꺾은선 · 최저 {rate:.1%}({month_label(month)})"
     return {
         "verdict": kpi_verdict(done.thresholds.status(rate, month)),
         "compare": compare,
+        "spark": rate_spark(series, secure, alt=alt),
     }
 
 
 def kpi_block(done: Done) -> dict[str, Any]:
     """KPI 넷 — `render_process_kpis` 와 같은 글 · tone · 회색 줄 · 풍선.
 
-    「최저 확보율」 칸에는 개편 판정 글자 · 비교 셋을 새 열쇠(verdict · compare)로 더 싣는다 —
-    이름 · 값 · 회색 줄 · tone 은 그대로."""
+    「최저 확보율」 칸에는 개편 판정 글자 · 비교 셋 · 꺾은선을 새 열쇠(verdict · compare ·
+    spark)로 더 싣는다 — 이름 · 값 · 회색 줄 · tone 은 그대로."""
     from capa_simulation.components.process_capa_view import (
         _EMPTY,
         _MINUS,

@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, equipmentPairParam, getJson } from '../../api/client.ts'
 import type { AlertNote, Conditions, Meta, TableBlock } from '../../api/types.ts'
 import type { FigurePayload } from '../../charts/types.ts'
-import type { KpiCompare, KpiVerdict } from '../../ui/KpiCard.tsx'
+import type { KpiCompare, KpiSpark, KpiVerdict } from '../../ui/KpiCard.tsx'
 import { SCREEN } from './state.ts'
 
 const BASE = '/views/process-capa-detail'
@@ -19,9 +19,10 @@ export type KpiItem = {
   tone: string
   note: string | null
   help: string | null
-  /** 개편 views-19 · 21 — 최저 확보율 칸의 판정 글자 · 비교 셋(앞 달 ▲▼ · 확보 기준 · 경고 기준). */
+  /** 개편 views-19 · 21 · 20 — 최저 확보율 칸의 판정 글자 · 비교 셋(앞 달 ▲▼ · 확보 기준 · 경고 기준) · 뒤 꺾은선. */
   verdict?: KpiVerdict | null
   compare?: KpiCompare[] | null
+  spark?: KpiSpark | null
 }
 export type Picker = { label: string; options: [string, string][]; value: string; help: string | null }
 export type EvidenceCard = { title: string; formula: string; notes: string[]; reference: boolean }

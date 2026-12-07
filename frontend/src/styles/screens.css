@@ -182,10 +182,30 @@
   color: var(--st-metric-delta-color);
   line-height: 1.5;
 }
-/* 공용 KPI 칸 개편 몫(ui/KpiCard — views-19 · views-21). 판정 글자는 큰 값 곁 「■ 부족」(네모 색 = 판정 갈래, 글이 뜻을 나름 —
+/* 공용 KPI 칸 개편 몫(ui/KpiCard — views-19 · views-21 · views-20). 판정 글자는 큰 값 곁 「■ 부족」(네모 색 = 판정 갈래, 글이 뜻을 나름 —
    UI-ACC-03), 값 줄은 그때만 줄을 바꿀 수 있는 줄(좁은 창에서 값 · 글자가 잘리지 않고 아래로). 비교 셋은 회색 줄 아래 작은 글 줄마다
    하나(이름 + 부호 붙은 차이), 앞 달 대비의 ▲▼ 는 유불리 tone 칠(필요 단축 진척 비교 .shk-prog-delta 와 같은 토큰 — 판정 3색은 쓰지
-   않음). */
+   않음). 꺾은선은 칸 오른쪽 위 옅은 그림 — 칸 안 절대 자리 그릇이 컨테이너라 칸 폭이 문턱 아래면 꺾은선만 숨는다. */
+.capa-metric[data-spark] {
+  position: relative;
+}
+.capa-metric-spark-box {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.capa-metric-spark {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  opacity: 0.5;
+}
+@container (max-width: 200px) {
+  .capa-metric-spark {
+    display: none;
+  }
+}
 .capa-metric-value[data-verdict-row] {
   display: flex;
   flex-wrap: wrap;

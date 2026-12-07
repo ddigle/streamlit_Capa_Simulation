@@ -1,7 +1,7 @@
-// Purpose: 시험 — 공용 KPI 칸(개편 views-19 · views-21): 화면 KPI 자리가 한 부품을 쓰고(.capa-metric JSX 사본 0), 판정 칸은 색과 함께 「■ 부족」 글자, 비교는 최대 셋 · 앞 달 ▲▼ 는 유불리 tone(판정 3색 아님), 좁은 창에서 잘리지 않고, st.metric 꼴 자리는 그 꼴 그대로.
+// Purpose: 시험 — 공용 KPI 칸(개편 views-19 · views-21 · views-20): 화면 KPI 자리가 한 부품을 쓰고(.capa-metric JSX 사본 0), 판정 칸은 색과 함께 「■ 부족」 글자, 비교는 최대 셋 · 앞 달 ▲▼ 는 유불리 tone(판정 3색 아님), 꺾은선은 대체 글만 · 좁으면 꺾은선만 숨고, st.metric 꼴 자리는 그 꼴 그대로.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { KpiCard, type KpiData } from './KpiCard.tsx'
+import { KpiCard, Sparkline, type KpiData } from './KpiCard.tsx'
 
 afterEach(cleanup)
 
@@ -35,6 +35,7 @@ const LOWEST: KpiData = {
     { label: '확보 기준 대비', value: `${MINUS}16.3%` },
     { label: '경고 기준 대비', value: `${MINUS}6.2%` },
   ],
+  spark: { points: [[0, 0.2], [0.5, 1], [1, 0.4]], goal: 0.1, alt: '26.01–26.03 달별 확보율 꺾은선' },
 }
 
 describe('공용 KPI 칸 — 화면 자리가 한 부품', () => {
@@ -103,13 +104,41 @@ describe('비교 셋 · 방향', () => {
   })
 })
 
-describe('좁은 창', () => {
+describe('뒤 옅은 꺾은선', () => {
+  it('꺾은선은 모양만 — 값 글자 · 풍선 · title 없이 대체 글(role=img)', () => {
+    const view = render(<KpiCard item={LOWEST} />)
+    const svg = view.container.querySelector('svg.capa-metric-spark') as SVGElement
+    expect(svg.getAttribute('role')).toBe('img')
+    expect(svg.getAttribute('aria-label')).toBe('26.01–26.03 달별 확보율 꺾은선')
+    expect(svg.querySelector('text')).toBeNull()
+    expect(svg.querySelector('title')).toBeNull()
+    expect(view.container.querySelector('.capa-tip')).toBeNull()
+  })
+
+  it('칸 폭이 문턱 아래면 꺾은선만 숨는다 — 그릇이 컨테이너, 값 · 판정 글자 규칙은 숨기지 않음', () => {
+    expect(rule(CSS, '.capa-metric-spark-box')['container-type']).toBe('inline-size')
+    expect(rule(CSS, '.capa-metric-spark-box').position).toBe('absolute')
+    const query = /@container \(max-width: (\d+)px\) \{\s*\.capa-metric-spark \{\s*display: none;\s*\}\s*\}/.exec(CSS)
+    expect(query).not.toBeNull()
+    expect(CSS).not.toMatch(/@container[^{]*\{[^}]*\.capa-metric-(verdict|number|value)/)
+    // 칸 자체는 컨테이너가 아니다(내용 폭으로 줄을 바꾸는 지금 꼴 그대로 — 잘리지 않음).
+    expect(rule(CSS, '.capa-metric')['container-type']).toBeUndefined()
+    expect(rule(CSS, '.capa-metric')['min-width']).toBe('min-content')
+  })
+
   it('좁은 창에서 값 · 글자가 잘리지 않고 줄을 바꾼다(값 줄은 감김, 낱말은 끊기지 않음)', () => {
     expect(rule(CSS, '.capa-metric-value[data-verdict-row]')['flex-wrap']).toBe('wrap')
     expect(rule(CSS, '.capa-metric-number')['white-space']).toBe('nowrap')
     expect(rule(CSS, '.capa-metric-verdict')['white-space']).toBe('nowrap')
     expect(rule(CSS, '.capa-metric-compare')['white-space']).toBe('nowrap')
-    expect(rule(CSS, '.capa-metric')['min-width']).toBe('min-content')
+  })
+
+  it('필요 단축 누적 진척 띠는 같은 꺾은선 부품을 제 크기 · 이름으로 부른다', () => {
+    const view = render(<Sparkline spark={LOWEST.spark as NonNullable<KpiData['spark']>} width={150} height={32} className="shk-cum-spark" />)
+    const svg = view.container.querySelector('svg') as SVGElement
+    expect(svg.getAttribute('class')).toBe('shk-cum-spark')
+    expect(svg.getAttribute('width')).toBe('150')
+    expect(svg.querySelector('line')?.getAttribute('stroke-dasharray')).toBe('3 3')
   })
 })
 

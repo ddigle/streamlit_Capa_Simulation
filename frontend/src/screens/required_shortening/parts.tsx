@@ -4,7 +4,7 @@
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { KpiCard } from '../../ui/KpiCard.tsx'
+import { KpiCard, Sparkline } from '../../ui/KpiCard.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
@@ -323,23 +323,6 @@ function CardRow(props: { label: string; cells: Cell[] }) {
   )
 }
 
-function Sparkline(props: { spark: NonNullable<Strip['spark']> }) {
-  const { spark } = props
-  const point = ([x, y]: [number, number]) => [2 + (SPARK_W - 4) * x, 3 + (SPARK_H - 6) * y] as const
-  const points = spark.points.map(point)
-  const end = points[points.length - 1]
-  const goalY = spark.goal === null ? null : 3 + (SPARK_H - 6) * spark.goal
-  return (
-    <svg className="shk-cum-spark" width={SPARK_W} height={SPARK_H} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} role="img" aria-label={spark.alt}>
-      {goalY !== null ? (
-        <line x1="2" y1={goalY} x2={SPARK_W - 2} y2={goalY} stroke="var(--capa-text-muted)" strokeDasharray="3 3" />
-      ) : null}
-      <polyline fill="none" stroke="var(--capa-accent)" strokeWidth="2" points={points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')} />
-      {end ? <circle cx={end[0]} cy={end[1]} r="3.5" fill="var(--capa-accent)" stroke="var(--capa-surface)" strokeWidth="1.5" /> : null}
-    </svg>
-  )
-}
-
 export function CumulativeStrip(props: { strip: Strip; open: boolean; onToggle: () => void; children?: ReactNode }) {
   const { strip } = props
   const goal = strip.goal
@@ -349,7 +332,8 @@ export function CumulativeStrip(props: { strip: Strip; open: boolean; onToggle: 
       <div className="shk-cum-line">
         <section className="shk-cum" aria-label={strip.label}>
           <span className="shk-cum-label">{strip.label}</span>
-          {strip.spark ? <Sparkline spark={strip.spark} /> : null}
+          {/* 공용 꺾은선 부품(ui/KpiCard — 개편 views-20)을 이 띠 크기 · 이름으로 — 꼴 그대로. */}
+          {strip.spark ? <Sparkline spark={strip.spark} width={SPARK_W} height={SPARK_H} className="shk-cum-spark" /> : null}
           {strip.latest ? (
             <span className="shk-cum-now">
               <span className="shk-cum-days">{strip.latest.days}</span>

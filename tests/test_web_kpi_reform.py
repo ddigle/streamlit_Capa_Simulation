@@ -1,8 +1,9 @@
-# Purpose: 개편 공용 KPI 칸 서버 몫(views-19 · 21)의 판정 · 비교 · 방향을 지킨다.
+# Purpose: 개편 공용 KPI 칸 서버 몫(views-19 · 21 · 20)의 판정 · 비교 · 방향 · 꺾은선을 지킨다.
 
 """공정 Capa 상세 「최저 확보율」 · 제약 시뮬레이션 「기존 제품 최저 확보율」 칸이 새 열쇠
-(verdict · compare)로 판정 글자 · 비교(소수 한 자리 %) · 지표별 좋은 방향을 싣는지 본다.
-지문은 이름 · 값 · 회색 줄 · tone 만 보므로(scripts/fp_api.py metrics) 그 넷은 그대로여야 한다.
+(verdict · compare · spark)로 판정 글자 · 비교(소수 한 자리 %) · 지표별 좋은 방향 · 꺾은선 점을
+싣는지 본다. 지문은 이름 · 값 · 회색 줄 · tone 만 보므로(scripts/fp_api.py metrics) 그 넷은
+그대로여야 한다.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from capa_simulation.api.process_detail_view import (
     direction_mark,
     kpi_compare,
     kpi_verdict,
+    rate_spark,
     signed_percent,
 )
 
@@ -64,6 +66,18 @@ def test_verdict_words_and_compare_lines() -> None:
     assert line["mark"] == "▼" and line["tone"] == "increase" and line["value"] == f"{MINUS}7.5%"
 
 
+def test_the_sparkline_points_stay_in_the_unit_box_and_carry_only_an_alt_text() -> None:
+    spark = rate_spark([(202601, 1.0), (202602, 0.9), (202603, 1.2)], 1.1, alt="달별 확보율")
+    assert spark is not None
+    assert set(spark) == {"points", "goal", "alt"}
+    for x, y in spark["points"]:
+        assert 0 <= x <= 1 and 0 <= y <= 1
+    # y 는 위가 0 — 가장 높은 달(1.2)이 0, 가장 낮은 달(0.9)이 1.
+    assert spark["points"][2][1] == 0.0 and spark["points"][1][1] == 1.0
+    assert 0 < spark["goal"] < 1
+    assert rate_spark([(202601, 1.0)], 1.1, alt="") is None
+
+
 # --------------------------------------------------------------------------- 공정 Capa 상세 창구
 @pytest.fixture(scope="module")
 def host(tmp_path_factory: pytest.TempPathFactory) -> Any:
@@ -89,7 +103,7 @@ def _kpis(app: Any) -> list[dict[str, Any]]:
     return items
 
 
-def test_the_lowest_rate_kpi_carries_a_verdict_and_three_comparisons(host: Any) -> None:
+def test_the_lowest_rate_kpi_carries_a_verdict_three_comparisons_and_a_sparkline(host: Any) -> None:
     items = _kpis(host)
     lowest = items[0]
     assert lowest["label"] == "최저 확보율"
@@ -108,15 +122,17 @@ def test_the_lowest_rate_kpi_carries_a_verdict_and_three_comparisons(host: Any) 
         first = lowest["compare"][0]
         assert first["mark"] in ("▲", "▼", None)
         assert first["tone"] in ("accent", "increase", None)
+    spark = lowest["spark"]
+    assert spark is None or (spark["alt"] and spark["points"])
     # 다른 칸에는 새 열쇠가 없다(판정 칸이 아님 — 건수 · 원인 · 대책).
     for item in items[1:]:
-        assert "verdict" not in item and "compare" not in item
+        assert "verdict" not in item and "compare" not in item and "spark" not in item
 
 
 def test_the_fingerprinted_strings_are_the_same_as_without_the_new_keys(host: Any) -> None:
     items = _kpis(host)
     for item in items:
-        rest = set(item) - {"verdict", "compare"}
+        rest = set(item) - {"verdict", "compare", "spark"}
         assert rest == {"label", "value", "tone", "note", "help"}
 
 
