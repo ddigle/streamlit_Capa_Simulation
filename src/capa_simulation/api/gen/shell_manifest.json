@@ -814,7 +814,9 @@
    "process_panel": "공정 거름 {n}개",
    "process_absent_row": "이 화면에 없음",
    "process_pick": "공정 고르기",
-   "process_clear": "모든 화면에서 해제"
+   "process_clear": "모든 화면에서 해제",
+   "process_filter": "공정 거르기",
+   "all_processes": "모든 공정"
   },
   "levels": {
    "info": "알림",

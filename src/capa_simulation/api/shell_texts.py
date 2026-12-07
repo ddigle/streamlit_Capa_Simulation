@@ -1,11 +1,11 @@
-# Purpose: React 판 탭 줄 새 글 표 — 지금 탭 줄 글 표에 없는 새 앱 몫 글을 둔다.
+# Purpose: React 판 바깥 틀 새 글 표 — 지금 탭 줄 · 알림 칸 글 표에 없는 새 앱 몫 글을 둔다.
 
-"""React 탭 줄 새 글(개편 shell-01 · shell-03 — 장부 F10).
+"""React 바깥 틀 새 글 — 탭 줄(개편 shell-01 · shell-03 — 장부 F10) · Alarm 판(views-14).
 
-지금 앱 파일(`components/page_tabs.py`)은 고치지 않고 새 앱에만 있는 글은 여기 둔다.
-`scripts/export_shell_manifest.py` 가 지금 `page_tabs.TEXT` 에서 고른 글에 이 표를 합쳐 껍데기
-목록 `texts.tabs` 로 싣는다(열쇠가 지금 글과 겹치면 생성기가 멈춘다). 낱말은 이 한 곳에서
-정한다(UI-TXT-06).
+지금 앱 파일(`components/page_tabs.py` · `components/alert_center.py`)은 고치지 않고 새 앱에만 있는
+글은 여기 둔다. `scripts/export_shell_manifest.py` 가 지금 `page_tabs.TEXT` · `alert_center.TEXT`
+에서 고른 글에 이 표들을 합쳐 껍데기 목록 `texts.tabs` · `texts.alarm` 으로 싣는다(열쇠가 지금 글과
+겹치면 생성기가 멈춘다). 낱말은 이 한 곳에서 정한다(UI-TXT-06).
 """
 
 from __future__ import annotations
@@ -25,4 +25,11 @@ TAB_TEXT: Final[dict[str, str]] = {
     "menu": "{label} 탭 메뉴",
     "close_others": "다른 탭 모두 닫기",
     "close_all": "모두 닫기",
+}
+
+ALARM_TEXT: Final[dict[str, str]] = {
+    # Alarm 판 거르기 줄의 공정 고르기(개편 views-14 — 공정을 고르면 그 공정이 걸린 줄만 남는다).
+    # 고르기 이름은 읽기 도구 몫이고, 첫 선택지는 거르지 않음이다.
+    "process_filter": "공정 거르기",
+    "all_processes": "모든 공정",
 }

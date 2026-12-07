@@ -181,6 +181,17 @@ def tab_texts() -> dict[str, str]:
     return {**picked, **shell_texts.TAB_TEXT}
 
 
+def alarm_texts() -> dict[str, str]:
+    """알림 칸 글 — 지금 알림 칸 글 표에서 고른 열쇠에 React 전용 새 글 표
+    (`api.shell_texts.ALARM_TEXT` — Alarm 판 공정 고르기)를 합친다. 새 열쇠가 지금 글 열쇠와
+    겹치면 멈춘다(지금 글을 덮지 않는다)."""
+    picked = {key: alert_center.TEXT[key] for key in ALARM_TEXT_KEYS}
+    clash = sorted(set(picked) & set(shell_texts.ALARM_TEXT))
+    if clash:
+        raise SystemExit(f"React 알림 칸 새 글 열쇠가 지금 글과 겹친다 — {clash}")
+    return {**picked, **shell_texts.ALARM_TEXT}
+
+
 def screen_id(spec: navigation.PageSpec) -> str:
     return Path(spec.path).stem
 
@@ -312,7 +323,7 @@ def build() -> dict[str, Any]:
         },
         "texts": {
             "tabs": tab_texts(),
-            "alarm": {key: alert_center.TEXT[key] for key in ALARM_TEXT_KEYS},
+            "alarm": alarm_texts(),
             "levels": dict(alerts.LEVEL_LABELS),
             # 변경 칩 판 묶음(차례 · 머리 글 — `change_summary.GROUPS`).
             "change_groups": [[group, label] for group, label in change_summary.GROUPS],
