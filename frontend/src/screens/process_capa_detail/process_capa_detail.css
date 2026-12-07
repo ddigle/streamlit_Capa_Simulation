@@ -719,3 +719,33 @@
 [data-key^='condition_card_'] .pcd-toggle input:not(:checked) + .pcd-switch {
   box-shadow: inset 0 0 0 1px var(--capa-text-muted);
 }
+
+/* ---------------------------------------------------------------- 산출 근거 옆 판(개편 grid-26 — 공용 옆 판 그릇 ui/SidePane · sidePane.css)
+   머리 = 근거 제목(그 달) + ◀ ▶(지금 근거 패널 달 넘김 단추 그대로), 본문 = 근거 카드(옆 판 폭이면 한 줄에 하나) · 다음 화면 · 경로별 인자. */
+.pcd-side-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.pcd-side-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: var(--st-font-sizes-sm);
+  font-weight: 600;
+  line-height: 1.6;
+}
+.pcd-side-steps {
+  display: inline-flex;
+  gap: 4px;
+}
+.capa-side-body .pcd-evidence {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}

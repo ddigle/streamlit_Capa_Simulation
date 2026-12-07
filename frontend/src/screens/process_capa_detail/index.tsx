@@ -20,12 +20,13 @@ import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { KpiCard } from '../../ui/KpiCard.tsx'
+import { readSideHeld, SidePane, writeSideHeld } from '../../ui/SidePane.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { fileHref, screenBlocks, useProcessDetail, type KpiItem, type Tools } from './api.ts'
 import { Canvas } from './Canvas.tsx'
 import { ConditionCard } from './ConditionCard.tsx'
 import { Badge, Caption, Download, ErrorMark, Help, Menu, PageLink, Pills, Segmented, TertiaryButton, Toggle } from './Controls.tsx'
-import { Evidence } from './Evidence.tsx'
+import { EvidenceBody, EvidenceHead } from './Evidence.tsx'
 import { ProcessPicker } from './ProcessPicker.tsx'
 import './process_capa_detail.css'
 import {
@@ -48,6 +49,18 @@ import {
   type ViewState,
 } from './state.ts'
 import { useDraftMarkText } from '../../state/draftSource.ts'
+
+/** 산출 근거 옆 판(개편 grid-26) — 폭 · 접힘을 기억하는 이 브라우저 칸 · 위아래로 쌓이는 창 폭(지금 side_panel 640 — master-stack-width
+ *  (가) 와 같은 값 · ui/sidePane.css). */
+const SIDE_STORE = 'capa-process-detail-side-v1'
+const SIDE_STACK_MEDIA = '(max-width: 640px)'
+const SIDE_KEYS = {
+  frame: 'process_detail_side_frame',
+  left: 'process_detail_side_left',
+  right: 'process_detail_side_right',
+  splitter: 'process_detail_side_splitter',
+  body: 'process_detail_side_body',
+}
 
 /** 가용설비 현황 화면 id — 그 화면 index.tsx 의 탭 값 칸(`tab` · `summaryTab`)과 같은 칸에 적는다. */
 const GAP_SCREEN = 'available_equipment_status'
@@ -228,7 +241,13 @@ export default function ProcessCapaDetail() {
   const [anchor, setAnchor] = useState<{ key: string; month: number | null }>({ key: '', month: null })
   // 보기 조건 · 근거 상자 — 화면 값 칸(탭을 닫아도 남는다).
   const [view, setView] = useScreenValue<ViewState>(SCREEN, 'view', DEFAULT_VIEW)
-  const [evidenceOpen, setEvidenceOpen] = useScreenValue(SCREEN, 'evidence.open', false)
+  // 산출 근거 옆 판 접힘 — 이 브라우저에 기억(개편 grid-26, 공용 옆 판 그릇과 같은 칸 꼴). 달 칸을 누르면 편다.
+  const [sideFolded, setSideFolded] = useState(() => readSideHeld(SIDE_STORE).folded)
+  const unfoldSide = () => {
+    if (!sideFolded) return
+    setSideFolded(false)
+    writeSideHeld(SIDE_STORE, { ...readSideHeld(SIDE_STORE), folded: false })
+  }
   const [upeh, setUpeh] = useScreenValue<Upeh>(UPEH_SCREEN, UPEH_NAME, DEFAULT_UPEH)
 
   // 지금 HOME 토글 — HOME 표시 확보율 줄(확보율 보정 · 선행 B/O)을 HOME 과 같은 조건으로 짓는다(지금 home_view_flags).
@@ -425,65 +444,82 @@ export default function ProcessCapaDetail() {
         </div>
       ) : null}
       {tools ? <ToolRow tools={tools} view={view} setView={setView} search={search} /> : null}
-      {frame ? (
-        <Canvas
-          labels={blocks['canvas.labels'] ?? null}
-          months={blocks['canvas.months'] ?? null}
-          frame={frame}
-          month={shownMonth}
-          anchor={anchor.key}
-          anchorPx={initialScroll(months, anchor.month, frame.column_px)}
-          pressedMonth={onPress}
-          onMonth={(picked) => {
-            if (picked !== null) setMonth(picked)
-            // 칸을 누르면 접힌 산출 근거를 편다(2026-11-12 k-c5) — 축 밖 점이면 달은 그대로.
-            setEvidenceOpen(true)
-          }}
-        />
-      ) : null}
-      {tools?.more.length ? (
-        <div className="pcd-row pcd-more">
-          {tools.more.map((item) => (
-            <Toggle
-              key={item.key}
-              label={item.label}
-              on={item.on}
-              dataKey={`process_detail_${item.key}`}
-              onChange={(on) => setView(item.key === 'show_all_units' ? { ...view, showAllUnits: on } : { ...view, showAllArrows: on })}
+      {(() => {
+        // 캔버스 · 더 보기 · (설비 일정 없음 자리)는 옆 판 그릇 왼쪽, 산출 근거는 오른쪽 옆 판(개편 grid-26 — 근거가 캔버스 아래 접힌 상자 →
+        // 캔버스 곁). 달 칸을 누르면 캔버스는 제자리, 옆 판에 그 달 근거 · 머리 ◀ ▶ 로 달 옮김. 근거가 없는 회차는 왼쪽 몫만 그대로.
+        const left = (
+          <>
+            {frame ? (
+              <Canvas
+                labels={blocks['canvas.labels'] ?? null}
+                months={blocks['canvas.months'] ?? null}
+                frame={frame}
+                month={shownMonth}
+                anchor={anchor.key}
+                anchorPx={initialScroll(months, anchor.month, frame.column_px)}
+                pressedMonth={onPress}
+                onMonth={(picked) => {
+                  if (picked !== null) setMonth(picked)
+                  // 칸을 누르면 접힌 산출 근거 옆 판을 편다(2026-11-12 k-c5 — 옆 판으로) — 축 밖 점이면 달은 그대로.
+                  unfoldSide()
+                }}
+              />
+            ) : null}
+            {tools?.more.length ? (
+              <div className="pcd-row pcd-more">
+                {tools.more.map((item) => (
+                  <Toggle
+                    key={item.key}
+                    label={item.label}
+                    on={item.on}
+                    dataKey={`process_detail_${item.key}`}
+                    onChange={(on) => setView(item.key === 'show_all_units' ? { ...view, showAllUnits: on } : { ...view, showAllArrows: on })}
+                  />
+                ))}
+              </div>
+            ) : null}
+            {blocks.absent ? (
+              <div className="pcd-absent" data-key="process_detail_dynamic_absent">
+                {blocks.absent.mark ? <ErrorMark text={blocks.absent.mark} next={blocks.absent.next} /> : null}
+                {blocks.absent.line ? <Caption text={blocks.absent.line} help={blocks.absent.help} /> : null}
+              </div>
+            ) : null}
+          </>
+        )
+        if (!evidence || shownMonth === null) return left
+        const step = (by: 1 | -1) => {
+          setMonth(steppedMonth(months, shownMonth, by))
+          unfoldSide()
+        }
+        return (
+          <SidePane
+            left={left}
+            head={<EvidenceHead data={evidence} onStep={step} />}
+            railLabel={evidence.heading}
+            folded={sideFolded}
+            onFold={setSideFolded}
+            store={SIDE_STORE}
+            stackMedia={SIDE_STACK_MEDIA}
+            keys={SIDE_KEYS}
+          >
+            <EvidenceBody
+              month={shownMonth}
+              data={evidence}
+              search={search}
+              shorteningHelp={entry?.shortening_link_help ?? null}
+              onGo={go}
+              onShortening={openShortening}
+              onGap={() => {
+                // 「Static 대비 일정」 은 Summary 안쪽 탭이다 — 가용설비 현황의 바깥 · 안쪽 탭 기억 칸을 함께 적고 옮긴다(지금
+                // remembered_tab_key(EQUIPMENT_TAB_KEY · EQUIPMENT_SUMMARY_TAB_KEY) — 그 화면의 고르기 · 거르기는 건드리지 않는다).
+                writeScreenValue(GAP_SCREEN, 'tab', 'summary')
+                writeScreenValue(GAP_SCREEN, 'summaryTab', 'gap')
+                go(hrefFor(GAP_SCREEN))
+              }}
             />
-          ))}
-        </div>
-      ) : null}
-      {blocks.absent ? (
-        <div className="pcd-absent" data-key="process_detail_dynamic_absent">
-          {blocks.absent.mark ? <ErrorMark text={blocks.absent.mark} next={blocks.absent.next} /> : null}
-          {blocks.absent.line ? <Caption text={blocks.absent.line} help={blocks.absent.help} /> : null}
-        </div>
-      ) : null}
-      {evidence && shownMonth !== null ? (
-        <Evidence
-          months={months}
-          month={shownMonth}
-          data={evidence}
-          search={search}
-          open={evidenceOpen}
-          setOpen={setEvidenceOpen}
-          onStep={(step) => {
-            setMonth(steppedMonth(months, shownMonth, step))
-            setEvidenceOpen(true)
-          }}
-          shorteningHelp={entry?.shortening_link_help ?? null}
-          onGo={go}
-          onShortening={openShortening}
-          onGap={() => {
-            // 「Static 대비 일정」 은 Summary 안쪽 탭이다 — 가용설비 현황의 바깥 · 안쪽 탭 기억 칸을 함께 적고 옮긴다(지금
-            // remembered_tab_key(EQUIPMENT_TAB_KEY · EQUIPMENT_SUMMARY_TAB_KEY) — 그 화면의 고르기 · 거르기는 건드리지 않는다).
-            writeScreenValue(GAP_SCREEN, 'tab', 'summary')
-            writeScreenValue(GAP_SCREEN, 'summaryTab', 'gap')
-            go(hrefFor(GAP_SCREEN))
-          }}
-        />
-      ) : null}
+          </SidePane>
+        )
+      })()}
       {blocks.closing ? (
         <div className="pcd-closing" data-key="process_detail_closing">
           {blocks.closing.marks.map((mark) => (

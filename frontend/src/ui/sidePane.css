@@ -1,0 +1,139 @@
+/* 공용 옆 판 그릇(ui/SidePane — 개편 grid-26 · UI-LAY-09) 기본 이름(capa-side-*) — 설비 마스터 두 칸 틀(master.css eqm-*)과 같은 움직임:
+   왼쪽 본문이 남는 폭을 다 쓰고 오른쪽 칸은 clamp(min(360px, 40%), 기억한 폭(처음 30% − 28px), min(760px, 60%)), 칸막이 끌기 · ← →,
+   접으면 자리 0 · 경계선 걷음 · 영역 오른쪽 위에 떠 있는 이름 단추 하나, 오른쪽 칸 본문은 창 높이 상한 안에서만 굴림(붙어 있음),
+   640px 아래에서는 위아래로 쌓임(지금 side_panel SIDE_STACK_MAX_PX — master-stack-width (가) 와 같은 값). */
+.capa-side-frame {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+}
+.capa-side-left {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.capa-side-right {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  flex: 0 0 clamp(min(360px, 40%), var(--capa-side-w, calc(30% - 28px)), min(760px, 60%));
+  min-width: 0;
+  margin-left: 12px;
+  padding: 0 0 0 12px;
+  border-left: var(--capa-bar-outline-width) solid var(--capa-border);
+}
+.capa-side-frame[data-folded] .capa-side-right {
+  flex: 0 0 0;
+  width: 0;
+  margin-left: 0;
+  padding: 0;
+  border-left: 0;
+}
+.capa-side-splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 16px;
+}
+.capa-side-frame[data-folded] .capa-side-splitter {
+  position: static;
+  width: auto;
+}
+.capa-side-grip {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+}
+.capa-side-grip:hover,
+.capa-side-grip:focus-visible {
+  background: linear-gradient(var(--capa-accent), var(--capa-accent)) center / 2px 100% no-repeat;
+  outline: none;
+}
+.capa-side-frame[data-folded] .capa-side-grip {
+  display: none;
+}
+.capa-side-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.capa-side-top > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.capa-side-fold {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 8px;
+  background: var(--capa-surface);
+  color: var(--capa-text-muted);
+  font: 700 16px/1 var(--capa-font-family);
+  cursor: pointer;
+}
+.capa-side-fold:hover {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+.capa-side-frame[data-folded] {
+  position: relative;
+}
+.capa-side-frame[data-folded] .capa-side-rail {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 7;
+  width: auto;
+  height: 27px;
+  gap: 4px;
+  padding: 0 10px;
+  color: var(--capa-text);
+  font: 600 13px/1 var(--capa-font-family);
+  white-space: nowrap;
+}
+.capa-side-body {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  max-height: max(360px, calc(100vh - 220px));
+  overflow: auto;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .capa-side-frame {
+    flex-direction: column;
+  }
+  .capa-side-right {
+    flex: 1 1 auto;
+    margin: 12px 0 0;
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: var(--capa-bar-outline-width) solid var(--capa-border);
+  }
+  .capa-side-splitter,
+  .capa-side-fold {
+    display: none;
+  }
+  .capa-side-body {
+    position: static;
+    max-height: none;
+  }
+}

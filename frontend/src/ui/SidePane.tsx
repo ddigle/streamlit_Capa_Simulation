@@ -1,0 +1,182 @@
+// Purpose: 공용 옆 판 그릇(개편 grid-26 · UI-LAY-09) — 왼쪽 본문 · 오른쪽 칸 두 칸 틀: 칸막이 끌기 · ← → · 머리 접기 단추 · 접힌 동안 떠 있는 이름 단추 · 폭 · 접힘을 이 브라우저에 기억 · 좁은 창에서 위아래로 쌓임.
+// 설비 마스터 두 칸 틀(screens/available_equipment_status/MasterSide.tsx MasterFrame — 지금 side_panel.split_frame 꼴)을 떼어 공용으로 둔 것이다.
+// 그 화면은 지금 DOM · 이름(eqm-*) · 저장 칸 그대로 이 그릇을 부르고(꼴 바뀜 0), 공정 Capa 상세 「산출 근거」 옆 판은 공용 이름(capa-side-* —
+// ui/sidePane.css)으로 부른다. 폭은 360px · 40% 와 760px · 60% 사이(지금 SIDE_MIN · SIDE_MAX), 처음 폭은 옛 7:3 의 오른쪽(30% − 28px).
+import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import './sidePane.css'
+
+const MIN_PX = 360
+const MIN_SHARE = 0.4
+const MAX_PX = 760
+const MAX_SHARE = 0.6
+
+export type SideHeld = { width: number | null; folded: boolean }
+
+export function readSideHeld(store: string): SideHeld {
+  try {
+    const raw = window.localStorage.getItem(store)
+    const value = raw ? (JSON.parse(raw) as Partial<SideHeld>) : {}
+    return { width: typeof value.width === 'number' ? value.width : null, folded: value.folded === true }
+  } catch {
+    return { width: null, folded: false }
+  }
+}
+
+export function writeSideHeld(store: string, held: SideHeld): void {
+  try {
+    window.localStorage.setItem(store, JSON.stringify(held))
+  } catch {
+    // 막힌 저장소 — 이 문서 동안만 남는다.
+  }
+}
+
+export function clampSide(width: number, frame: number): number {
+  const low = Math.min(MIN_PX, frame * MIN_SHARE)
+  const high = Math.min(MAX_PX, frame * MAX_SHARE)
+  return Math.round(Math.min(Math.max(width, low), Math.max(low, high)))
+}
+
+/** 두 칸이 쌓이는 좁은 창인가(매체 질의 — 접힘은 넓은 창에서만, 좁은 창에는 펴기 단추가 없다). */
+export function useStacked(media: string): boolean {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
+      const list = window.matchMedia(media)
+      list.addEventListener('change', listener)
+      return () => list.removeEventListener('change', listener)
+    },
+    [media],
+  )
+  return useSyncExternalStore(
+    subscribe,
+    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(media).matches,
+    () => false,
+  )
+}
+
+/** 그릇 부분 이름(CSS 이름 · 폭 변수) — 설비 마스터는 지금 eqm-* 그대로, 공용 기본은 capa-side-*. */
+export type SidePaneNames = {
+  frame: string
+  left: string
+  right: string
+  splitter: string
+  grip: string
+  top: string
+  fold: string
+  rail: string
+  railLabel: string
+  body: string
+  widthVar: string
+}
+
+export const SIDE_PANE_NAMES: SidePaneNames = {
+  frame: 'capa-side-frame',
+  left: 'capa-side-left',
+  right: 'capa-side-right',
+  splitter: 'capa-side-splitter',
+  grip: 'capa-side-grip',
+  top: 'capa-side-top',
+  fold: 'capa-side-fold',
+  rail: 'capa-side-rail',
+  railLabel: 'capa-side-rail-label',
+  body: 'capa-side-body',
+  widthVar: '--capa-side-w',
+}
+
+/** data-key 표지 — 부르는 화면 이름으로(지문 · 걷기 도구가 읽는 자리). */
+export type SidePaneKeys = { frame: string; left: string; right: string; splitter: string; body: string }
+
+export function SidePane(props: {
+  left: ReactNode
+  /** 오른쪽 칸 머리(접기 단추 앞) — 펼친 동안만 선다. */
+  head: ReactNode
+  /** 접힌 동안 떠 있는 펴기 단추의 이름(지금 칸 이름). */
+  railLabel: string
+  folded: boolean
+  onFold: (folded: boolean) => void
+  /** 폭 · 접힘을 기억하는 이 브라우저 저장소 칸. */
+  store: string
+  /** 두 칸이 쌓이는 좁은 창 매체 질의(CSS 의 쌓임 문턱과 같은 값). */
+  stackMedia: string
+  names?: SidePaneNames
+  keys: SidePaneKeys
+  /** 오른쪽 칸 본문 글자 언어(없으면 문서 언어). */
+  bodyLang?: string | undefined
+  children: ReactNode
+}) {
+  const names = props.names ?? SIDE_PANE_NAMES
+  const frame = useRef<HTMLDivElement>(null)
+  const [width, setWidthState] = useState<number | null>(() => readSideHeld(props.store).width)
+  const widthRef = useRef(width)
+  const setWidth = (value: number | null) => {
+    widthRef.current = value
+    setWidthState(value)
+  }
+  const box = () => frame.current?.getBoundingClientRect().width ?? 1200
+  const current = () => widthRef.current ?? box() * 0.3 - 28
+
+  const startDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const rect = frame.current?.getBoundingClientRect()
+    if (!rect) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const onMove = (moveEvent: PointerEvent) => setWidth(clampSide(rect.right - moveEvent.clientX, rect.width))
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      writeSideHeld(props.store, { width: widthRef.current, folded: props.folded })
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+  const style = width !== null ? { [names.widthVar]: `${width}px` } : undefined
+  // 넓은 창에서 접어 둔 채(기억한 값) 좁은 창으로 오면 펼친 꼴로 그린다 — 좁은 창에는 펴기 단추가 없어 막히지 않게(지금 side_panel).
+  const stacked = useStacked(props.stackMedia)
+  const folded = props.folded && !stacked
+  return (
+    <div className={names.frame} ref={frame} data-key={props.keys.frame} data-folded={folded || undefined} style={style}>
+      <div className={names.left} data-key={props.keys.left}>
+        {props.left}
+      </div>
+      <div className={names.right} data-key={props.keys.right}>
+        <div className={names.splitter} data-key={props.keys.splitter}>
+          <button
+            type="button"
+            className={names.grip}
+            aria-label="칸막이 — 끌거나 ← → 로 폭 바꾸기"
+            onPointerDown={startDrag}
+            onKeyDown={(event) => {
+              const step = event.key === 'ArrowLeft' ? 24 : event.key === 'ArrowRight' ? -24 : 0
+              if (!step) return
+              event.preventDefault()
+              const next = clampSide(current() + step, box())
+              setWidth(next)
+              writeSideHeld(props.store, { width: next, folded: props.folded })
+            }}
+          />
+        </div>
+        <div className={names.top}>
+          {!folded ? props.head : null}
+          {/* 지금 side_panel splitter.js — 편 동안 「›」 접기 단추(28×28), 접힌 동안 영역 오른쪽 위에 뜬 「<지금 칸 이름>」 펴기 단추(ess-rail). */}
+          <button
+            type="button"
+            className={folded ? `${names.fold} ${names.rail}` : names.fold}
+            title={folded ? '오른쪽 칸 펼치기' : '오른쪽 칸 접기'}
+            aria-label={folded ? `오른쪽 칸 펼치기 — ${props.railLabel}` : '오른쪽 칸 접기'}
+            aria-expanded={!folded}
+            onClick={() => {
+              props.onFold(!props.folded)
+              writeSideHeld(props.store, { width: widthRef.current, folded: !props.folded })
+            }}
+          >
+            {folded ? <span className={names.railLabel}>{props.railLabel}</span> : '›'}
+          </button>
+        </div>
+        {!folded ? (
+          <div className={names.body} lang={props.bodyLang} data-key={props.keys.body}>
+            {props.children}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
