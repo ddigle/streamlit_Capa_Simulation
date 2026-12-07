@@ -3,7 +3,7 @@
 // 열쇠(key)가 바뀌면(층 · FAB · 보기 ↔ 편집) 부모가 새 섬을 세운다 — 지금 화면의 부품 열쇠와 같은 경계다.
 // 숨길 때(<Activity hidden>) · StrictMode 가 다시 세울 때는 마지막 정리 함수를 부르고, 다시 보일 때 같은 칸에 기본 내보내기를
 // 다시 부른다 — 편집기 상태(host.__sle: 배율 · 고른 것 · 편집)는 그 칸 DOM 에 매달려 있어 그대로 이어진다.
-// 창구 응답 data 에 실린 React 판 켬 깃발(`reactFlags` — bridge.ts `IslandFlags`)도 data 그대로 섬에 넘긴다(덮개는 고치지 않는다).
+// React 판 켬 깃발(`reactFlags` — bridge.ts `IslandFlags`)은 기본 모듈 부르기(`loadEditorModule`)가 창구에서 한 번 받아 섬 data 에 얹는다.
 import { useEffect, useRef, useState } from 'react'
 import {
   IslandBridge,

@@ -194,10 +194,11 @@ FAB_EDIT_HELP: Final = (
 )
 FLOOR_JUMP_LABEL: Final = "층 바로 가기"
 # React 판 주인이 섬(editor.js)에 넘기는 켬 깃발 — 섬 data `reactFlags`
-# (개편 1차 views-35 · 36 · 38). 지금 앱(Streamlit 부품)은 이 칸을 넘기지 않아
-# 섬이 지금 꼴 그대로다. 깃발은 층 · FAB 보기 · 편집 창구 응답에만 싣고
-# (`_island_payload`), 화면 재료(`/views/space-status` 의 FAB 보기 부품 data —
-# 지문 덩이 `space_status/fab.viewer`)에는 싣지 않는다.
+# (개편 1차 views-35 · 36 · 38). 창구 `/space/editor/flags` 가 내고 React 판 섬
+# 덮개(frontend/src/space/bridge.ts `loadEditorModule`)가 섬 data 에 얹는다. 지금 앱
+# (Streamlit 부품)은 이 칸을 넘기지 않아 섬이 지금 꼴 그대로다. 보기 · 편집 응답의
+# 부품 data(지금 앱 부품 data 와 통째로 견주는 값 · 지문 덩이 `space_status/fab.viewer`)
+# 에는 싣지 않는다.
 # evenGap = 끄는 호기가 이웃 둘 사이와 같은 간격에 붙음 · 간격 수치,
 # selectPane = 층 배치 편집 왼쪽 칸 「선택 창」, distance = 층 보기 · 배치
 # 편집에서 Alt 누른 동안 · 「↔ 거리」 단추로 두 호기 사이 거리.
@@ -293,15 +294,6 @@ def _captured(render: Callable[..., Any], **kwargs: Any) -> EditorCall:
 
 def _ignore(*_args: object, **_kwargs: object) -> None:
     """콜백 자리 — 섬에서는 이벤트가 창구 요청으로 바뀌어 콜백을 부르지 않는다."""
-
-
-def _island_payload(call: EditorCall) -> dict[str, Any]:
-    """창구 응답의 `editor` 칸 — 진입 함수가 넘긴 data 에 React 판 켬 깃발
-    (`ISLAND_FLAGS`)을 더한 것. 진입 함수의 data(지금 앱과 견주는 값)는 그대로
-    두고 응답 사본에만 더한다."""
-    payload = call.payload()
-    payload["data"] = {**payload["data"], "reactFlags": dict(ISLAND_FLAGS)}
-    return payload
 
 
 # --------------------------------------------------------------------------- 입력 정리
@@ -2186,6 +2178,16 @@ def assets_route(request: Request) -> JSONResponse:
     return _answer(handle, request)
 
 
+def flags_route(request: Request) -> JSONResponse:
+    """React 판 섬 켬 깃발(`ISLAND_FLAGS`) — 섬 덮개가 모듈을 부를 때 한 번 받아 섬 data 에
+    얹는다(DB 를 열지 않는다)."""
+
+    def handle(_request: Request) -> dict[str, Any]:
+        return dict(ISLAND_FLAGS)
+
+    return _answer(handle, request)
+
+
 # 지문 붙은 주소의 글은 바뀌지 않는다 — 브라우저가 오래 쥔다(창구 기본 `no-store` 대신).
 MODULE_CACHE_CONTROL: Final = "public, max-age=31536000, immutable"
 
@@ -2305,7 +2307,7 @@ def floor_view_route(request: Request) -> JSONResponse:
         )
         meta = _meta(context, scope="floor", editing=False, floor=key)
         return {
-            "editor": _island_payload(call),
+            "editor": call.payload(),
             "meta": {
                 **meta,
                 **_draft_meta(draft, rebuilt),
@@ -2346,7 +2348,7 @@ def fab_view_route(request: Request) -> JSONResponse:
             open_confirm=_open_confirm(request),
         )
         meta = _meta(context, scope="fab", editing=False)
-        return {"editor": _island_payload(call), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
+        return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
 
     return _answer(handle, request)
 
@@ -2379,7 +2381,7 @@ def floor_editor_route(request: Request) -> JSONResponse:
         # `:material/lock_clock:` 캡션 — 이름은 맨 글)이 그 까닭이다.
         new_unit_lock = None if mode.new_units else mode.new_unit_reason
         return {
-            "editor": _island_payload(call),
+            "editor": call.payload(),
             "meta": {
                 **meta,
                 **_draft_meta(draft, rebuilt),
@@ -2399,7 +2401,7 @@ def fab_editor_route(request: Request) -> JSONResponse:
         draft, rebuilt = _opened(context, create=False)
         call = fab_editor(context, draft, open_confirm=_open_confirm(request))
         meta = _meta(context, scope="fab", editing=True)
-        return {"editor": _island_payload(call), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
+        return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
 
     return _answer(handle, request)
 
@@ -2587,6 +2589,7 @@ def routes() -> list[Route]:
 
     return [
         Route("/space/editor/assets", assets_route, methods=["GET"]),
+        Route("/space/editor/flags", flags_route, methods=["GET"]),
         Route("/space/stamp", stamp_route, methods=["GET"]),
         Route("/space/editor/module/{digest}.js", module_route, methods=["GET"]),
         Route("/space/fab/view", fab_view_route, methods=["GET"]),

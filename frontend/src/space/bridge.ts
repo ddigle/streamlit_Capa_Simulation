@@ -7,15 +7,16 @@
 // 두 군데만 Streamlit 과 다르게 싣는다 — 화면 묶음 머리 권고 `Content-Security-Policy: default-src 'self'`(창구 설계 12장)
 // 아래에서도 서게: js 는 Blob 주소 대신 같은 출처 파일(창구가 지문 붙은 주소로 냄)로 부르고, css 는 <style> 대신 만든
 // 서식표(adoptedStyleSheets — 지원하지 않는 브라우저만 <style>)로 단다. 편집기가 받는 것(뿌리 · data · 콜백)은 같다.
-import { API_PREFIX } from '../api/client.ts'
+import { API_PREFIX, getJson } from '../api/client.ts'
 
 /** 창구 등록 글 — html · css · 지문 · 모듈 주소(`/api/v1` 아래, 지문이 들어 있다). */
 export type EditorAssets = { html: string; css: string; digest: string; module: string }
 
 export type EditorData = Record<string, unknown>
 
-/** React 판 주인이 섬에 넘기는 켬 깃발 — data `reactFlags`(창구 `api/space_editor.py` `ISLAND_FLAGS`, 개편 1차 views-35 · 36 · 38).
- *  창구 보기 · 편집 응답의 data 에 실려 오고 섬 덮개는 data 를 그대로 넘긴다. 지금 앱 부품은 이 칸을 넘기지 않아 섬이 지금 꼴이다. */
+/** React 판 주인이 섬에 넘기는 켬 깃발 — data `reactFlags`(창구 `/space/editor/flags` — `api/space_editor.py` `ISLAND_FLAGS`, 개편 1차
+ *  views-35 · 36 · 38). 기본 모듈 부르기(`loadEditorModule`)가 한 번 받아 섬 data 에 얹는다. 지금 앱 부품은 이 칸을 넘기지 않아 섬이 지금
+ *  꼴이다(보기 · 편집 응답의 부품 data 는 지금 앱과 통째로 같다). */
 export type IslandFlags = { evenGap?: boolean; selectPane?: boolean; distance?: boolean }
 
 /** data 의 켬 깃발(없으면 빈 묶음 — 모두 꺼짐). */
@@ -78,8 +79,33 @@ export function sameOriginLoader(importer: ModuleImporter = browserImport): Modu
   }
 }
 
-/** 기본 모듈 부르기 — 같은 출처 파일. */
-export const loadEditorModule: ModuleLoader = sameOriginLoader()
+/** 켬 깃발을 섬 data 에 얹은 모듈 — 기본 내보내기를 부를 때마다 data 에 `reactFlags` 를 더한다. 깃발이 비면 모듈 그대로다. */
+export function flaggedModule(module: EditorModule, flags: IslandFlags): EditorModule {
+  if (!Object.keys(flags).length) return module
+  return { default: (component) => module.default({ ...component, data: { ...component.data, reactFlags: flags } }) }
+}
+
+/** 모듈 부르기에 켬 깃발 받기를 잇는다 — 둘 다 오면 깃발을 얹은 모듈. */
+export function withIslandFlags(load: ModuleLoader, flags: () => Promise<IslandFlags>): ModuleLoader {
+  return (assets) => Promise.all([load(assets), flags()]).then(([module, on]) => flaggedModule(module, on))
+}
+
+let flagsOnce: Promise<IslandFlags> | null = null
+
+/** 창구 켬 깃발을 한 번 받는다 — 못 받으면 빈 묶음(섬은 지금 꼴)이고 다음 부르기에 다시 묻는다. */
+export function fetchIslandFlags(): Promise<IslandFlags> {
+  flagsOnce ??= getJson<unknown>('/space/editor/flags').then(
+    (flags) => islandFlags({ reactFlags: flags }),
+    () => {
+      flagsOnce = null
+      return {}
+    },
+  )
+  return flagsOnce
+}
+
+/** 기본 모듈 부르기 — 같은 출처 파일 + 창구 켬 깃발(React 판 주인). */
+export const loadEditorModule: ModuleLoader = withIslandFlags(sameOriginLoader(), fetchIslandFlags)
 
 /** 그림자 뿌리에 등록 css 를 단다 — 만든 서식표(CSP style-src 'self' 아래에서도 선다), 못 쓰면 <style>. */
 function adoptCss(root: ShadowRoot, shell: HTMLElement, css: string): void {

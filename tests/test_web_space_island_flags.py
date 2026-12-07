@@ -1,11 +1,12 @@
-# Purpose: Space 창구가 섬 켬 깃발(reactFlags)을 보기 · 편집 응답에만 싣는지 본다.
+# Purpose: Space 창구가 섬 켬 깃발을 깃발 창구로만 내고 보기 · 편집 data 는 그대로 두는지 본다.
 
 """개편 1차 views-35 · 36 · 38 — 섬(editor.js)의 새 갈래는 React 판 주인이 넘기는 깃발로만
 선다.
 
-깃발은 층 · FAB 보기 · 편집 창구 응답의 `editor.data.reactFlags` 에만 실린다. 진입 함수
-(`floor_view` · `fab_view` …)의 data 는 지금 앱 부품 data 와 견주는 값이라 그대로 두고, 화면
-재료의 FAB 보기 부품 data(지문 덩이 `space_status/fab.viewer`)에도 싣지 않는다.
+깃발은 창구 `/space/editor/flags`(`ISLAND_FLAGS`)가 내고 React 판 섬 덮개가 모듈을 부를 때 한 번
+받아 섬 data 에 얹는다. 층 · FAB 보기 · 편집 응답의 부품 data 는 지금 앱 부품 data 와 통째로
+견주는 값이라 깃발을 싣지 않고(지문 덩이 `space_status/fab.viewer` 도 그대로), 진입 함수 data 도
+그대로다.
 """
 
 from __future__ import annotations
@@ -44,11 +45,14 @@ def fleet(tmp_path: Path) -> Path:
     )
 
 
-def test_view_and_editor_answers_carry_the_island_flags(fleet: Path) -> None:
-    """층 · FAB 보기 · 편집 네 응답 모두 같은 깃발(같은 간격 · 선택 창 · 거리 — 모두 켬)을
-    싣는다."""
+def test_flags_route_answers_the_island_flags_and_views_stay_like_the_page(fleet: Path) -> None:
+    """깃발 창구는 깃발(같은 간격 · 선택 창 · 거리 — 모두 켬)을 봉투에 싣고, 층 · FAB 보기 · 편집 네
+    응답의 부품 data 에는 깃발이 없다."""
     assert space_editor.ISLAND_FLAGS == {"evenGap": True, "selectPane": True, "distance": True}
     app = _api(fleet)
+    answer = http(app, "GET", "/api/v1/space/editor/flags")
+    assert answer.status == 200 and answer.header("x-capa-api") == "1"
+    assert json.loads(answer.body)["data"] == space_editor.ISLAND_FLAGS
     floor = _floors_with_units(fleet)[0]
     for path in (
         f"/space/floors/{floor}/view",
@@ -58,19 +62,16 @@ def test_view_and_editor_answers_carry_the_island_flags(fleet: Path) -> None:
     ):
         answer = http(app, "GET", f"/api/v1{path}")
         assert answer.status == 200, path
-        data = json.loads(answer.body)["data"]["editor"]["data"]
-        assert data["reactFlags"] == space_editor.ISLAND_FLAGS, path
+        assert "reactFlags" not in json.loads(answer.body)["data"]["editor"]["data"], path
 
 
 def test_entry_data_compared_with_the_current_page_has_no_flags(fleet: Path) -> None:
-    """진입 함수 data(지금 앱 부품과 견주는 값)와 화면 재료 FAB 보기 data 에는 깃발이 없다 —
-    응답 사본만 더한다(한 응답이 다음 응답의 깃발을 바꾸지 않는다)."""
+    """진입 함수 data(지금 앱 부품과 견주는 값)와 화면 재료 FAB 보기 data 에는 깃발이 없고, 깃발
+    창구 답을 고쳐도 깃발 표는 그대로다."""
     context = space_editor.open_context(str(fleet), today=None, as_of=None, basis=None)
     floor = space_editor.parse_floor(_floors_with_units(fleet)[0])
-    view = space_editor.floor_view(context, floor)
-    fab = space_editor.fab_view(context)
-    assert "reactFlags" not in view.data and "reactFlags" not in fab.data
-    payload = space_editor._island_payload(view)
-    payload["data"]["reactFlags"]["evenGap"] = False
-    assert "reactFlags" not in view.data
+    assert "reactFlags" not in space_editor.floor_view(context, floor).data
+    assert "reactFlags" not in space_editor.fab_view(context).data
+    answer = json.loads(http(_api(fleet), "GET", "/api/v1/space/editor/flags").body)["data"]
+    answer["evenGap"] = False
     assert space_editor.ISLAND_FLAGS["evenGap"] is True
