@@ -872,6 +872,7 @@ class Frames:
             displayed_detail = done.production_detail
             aligned = None
             comparison_rows = None
+            row_sides = None
             if done.comparison_detail is not None:
                 displayed_detail, aligned = align_detail_with_comparison(
                     done.production_detail,
@@ -885,11 +886,13 @@ class Frames:
                     dimensions=dimensions,
                     months=done.gap_month_labels,
                 )
+                row_sides = one_side_rows(displayed_detail, aligned, done.gap_month_labels)
             return PlanDetailTables(
                 detail=add_detail_year_totals(displayed_detail, dimensions, done.year_total_labels),
                 dimensions=tuple(dimensions),
                 comparison_detail=aligned,
                 comparison_rows=comparison_rows,
+                row_sides=row_sides,
             )
 
         return self._once("plan_detail", build)
@@ -908,6 +911,41 @@ class Frames:
             ),
         )
         return held
+
+
+def one_side_rows(
+    current: pd.DataFrame, comparison: pd.DataFrame, months: Collection[str]
+) -> tuple[str | None, ...]:
+    """맞춘 두 세부수량 표(같은 줄 차례)의 줄마다 한쪽 표지(개편 views-13 — one-side-rows (나)).
+
+    견주는 달(DB 계산 구간 — `gap_month_labels`)에서 수량이 한쪽에만 있으면 그쪽 표지다 — 현재에만
+    있으면 「현재만」, 비교에만 있으면 「비교만」. 과거 구간은 공용 프로필이라 보지 않는다(과거에만
+    있는 줄은 표지 없음). 둘 다 없거나 둘 다 있으면 None."""
+    import pandas as pd
+
+    from capa_simulation.components.home_plan_detail_figures import (
+        SIDE_COMPARISON_ONLY,
+        SIDE_CURRENT_ONLY,
+    )
+
+    columns = [month for month in months if month in current.columns]
+
+    def present(frame: pd.DataFrame) -> list[bool]:
+        held = [column for column in columns if column in frame.columns]
+        if not held:
+            return [False] * len(frame)
+        numeric = frame[held].apply(lambda column: pd.to_numeric(column, errors="coerce"))
+        return [bool(flag) for flag in numeric.fillna(0.0).ne(0.0).any(axis=1)]
+
+    sides: list[str | None] = []
+    for now, before in zip(present(current), present(comparison), strict=True):
+        if now and not before:
+            sides.append(SIDE_CURRENT_ONLY)
+        elif before and not now:
+            sides.append(SIDE_COMPARISON_ONLY)
+        else:
+            sides.append(None)
+    return tuple(sides)
 
 
 # 그림 자리 → (덩이 이름, config 갈래, 누름 이동). config 는 `home_rendering.render_home_figures` 의
@@ -981,6 +1019,7 @@ def build_figures(
             year_total_labels=done.year_total_labels,
             gap_month_labels=done.gap_month_labels,
             past_month_labels=done.past_month_labels,
+            row_sides=detail.row_sides,
         )
         dumbbell = (
             plan_comparison_figure(detail.comparison_rows)
