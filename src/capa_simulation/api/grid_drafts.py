@@ -78,11 +78,45 @@ RUN_RATE_DIMENSIONS: Final = ("공정", "양산구분")
 CHANGES_LABEL: Final = "적용 전 변경"
 # 새 편집 표만의 글(지금 그리드에는 없는 보내기 상태 · 고칠 칸 수). 그 밖의 칸 글은 지금 그리드
 # 글 표 그대로(`edit_grid_texts.texts`) — 문장은 서버가 짓고 브라우저는 `{n}` 만 채운다(결정 4).
+# 표 도구 막대 「단축키」 판 글 — 단추 이름 · 판 제목 · 줄마다 하는 일(`keyDo.<등록부 줄 id>` —
+# 줄은 frontend `grid/core/keys.ts` 의 범용 갈래 줄, 시험이 맞댄다). 키 조합 글은 브라우저가
+# 등록부에서 그린다.
+KEYS_TEXTS: Final[Mapping[str, str]] = {
+    "keys": "단축키",
+    "keysTitle": "단축키",
+    "keysClose": "닫기",
+    "keyDo.find": "찾기 칸으로",
+    "keyDo.findNext": "다음 일치(Shift 는 이전)",
+    "keyDo.escape": "고른 범위 풀기 · 전체 화면 닫기",
+    "keyDo.undo": "되돌리기",
+    "keyDo.redo": "다시 실행",
+    "keyDo.selectAll": "표 전체 고르기",
+    "keyDo.fillDown": "위 칸 값으로 아래 채우기",
+    "keyDo.fillRight": "왼쪽 칸 값으로 오른쪽 채우기",
+    "keyDo.cut": "잘라내기는 없음 — 복사 뒤 Delete",
+    "keyDo.clipboard": "복사 · 붙여넣기",
+    "keyDo.toggle": "체크 칸 바꾸기",
+    "keyDo.selectRow": "줄 전체 고르기",
+    "keyDo.selectCol": "칸 전체 고르기",
+    "keyDo.tab": "오른쪽 칸(Shift 는 왼쪽)",
+    "keyDo.edit": "칸 편집 열기",
+    "keyDo.clear": "고른 칸 지우기",
+    "keyDo.editEmpty": "칸 비우고 편집",
+    "keyDo.move": "칸 옮기기(Shift 는 범위 · Ctrl 은 끝까지)",
+    "keyDo.pickMove": "선택지 옮기기",
+    "keyDo.commit": "편집 확정(Ctrl 은 고른 칸 모두)",
+    "keyDo.commitTab": "확정 후 옆 칸",
+    "keyDo.cancel": "편집 취소",
+    "keyDo.commitMove": "확정 후 칸 옮기기",
+    "keyDo.findStep": "찾기 칸 — 다음 일치(Shift 는 이전)",
+    "keyDo.findClear": "찾기 칸 — 지우기",
+}
 SEND_TEXTS: Final[Mapping[str, str]] = {
     "sending": "보내는 중",
     "retrying": "서버에 닿지 않아 다시 보내는 중",
     "refused": "서버가 고침을 받지 않아 읽기 전용으로 바꿨습니다 — 표를 다시 여세요",
     "errorCount": "고칠 칸 {n}",
+    **KEYS_TEXTS,
 }
 TABLES: Final[Mapping[str, TableSource]] = {
     "RQ_UPEH": TableSource("RQ_UPEH", "UPEH", None, eg.ValueFormat("sig", 6), "UPEH"),

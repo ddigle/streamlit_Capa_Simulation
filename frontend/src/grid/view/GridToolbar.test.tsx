@@ -105,12 +105,12 @@ afterEach(() => {
 })
 
 describe('표 도구 막대', () => {
-  it('지금 그리드와 같은 차례 · 같은 이름으로 선다(찾기 · ▲ · ▼ | 되돌리기 · 다시 실행 | 칸 폭 맞춤 · 적용 전 (n) · 전체 화면)', () => {
+  it('지금 그리드와 같은 차례 · 같은 이름으로 선다(찾기 · ▲ · ▼ | 되돌리기 · 다시 실행 | 칸 폭 맞춤 · 적용 전 (n) · 단축키 · 전체 화면 — 단축키는 grid-01)', () => {
     const { view } = setup()
     const bar = view.getByTestId('cg-toolbar')
     expect(bar.getAttribute('aria-label')).toBe('데모 표 도구')
     const names = [...bar.querySelectorAll('input,button')].map((node) => node.getAttribute('aria-label') ?? node.textContent)
-    expect(names).toEqual([TEXTS.findHint, TEXTS.findPrev, TEXTS.findNext, '되돌리기', '다시 실행', '칸 폭 맞춤', '적용 전 (0)', '전체 화면'])
+    expect(names).toEqual([TEXTS.findHint, TEXTS.findPrev, TEXTS.findNext, '되돌리기', '다시 실행', '칸 폭 맞춤', '적용 전 (0)', '단축키', '전체 화면'])
     expect(bar.querySelectorAll('.cg-tb-sep')).toHaveLength(2)
     // 고칠 것이 없으면 되돌리기 · 다시 실행은 꺼진 꼴(누를 수는 있다 — 지금 is-off).
     expect(bar.querySelector('[aria-label="되돌리기"]')?.getAttribute('aria-disabled')).toBe('true')

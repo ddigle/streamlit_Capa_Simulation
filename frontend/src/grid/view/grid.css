@@ -404,6 +404,62 @@
   background: var(--capa-border);
 }
 
+/* 「단축키」 판 — 막대 단추 아래에 서는 판 한 곳(UI-INP-02): 줄마다 키 조합 · 하는 일. 판은 단추 오른쪽 끝에 맞춰 왼쪽으로 편다. */
+.cg-tb-keys {
+  position: relative;
+  display: inline-flex;
+}
+
+.cg-keys {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  max-width: min(440px, 90vw);
+  max-height: 60vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--capa-surface-page);
+  color: var(--capa-text);
+  font-family: var(--capa-font-family);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.cg-keys-title {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.cg-keys-table {
+  border-collapse: collapse;
+}
+
+.cg-keys-table th,
+.cg-keys-table td {
+  padding: 2px 8px 2px 0;
+  vertical-align: top;
+  font-weight: 400;
+  text-align: left;
+}
+
+.cg-keys-table kbd {
+  display: inline-block;
+  margin: 0 4px 2px 0;
+  padding: 0 4px;
+  border: 1px solid var(--capa-border);
+  border-radius: 3px;
+  background: var(--capa-surface-subtle);
+  font-family: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .cg-frame {
   position: relative;
   min-width: 0;

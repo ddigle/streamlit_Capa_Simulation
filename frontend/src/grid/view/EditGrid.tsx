@@ -30,8 +30,9 @@ import { fillByHandle, fillByKey, type FillPlan } from '../core/fill.ts'
 import { formatValue, parseInput } from '../core/format.ts'
 import { LOCAL_TEXT_KINDS } from '../core/localKinds.ts'
 import { colAtX, columnLefts, frozenCount } from '../core/layout.ts'
+import { ctrlLetter, gridKeyAction } from '../core/keys.ts'
 import { composingKey, remembersEnter } from '../core/list/ime.ts'
-import { moveCell, shortcutLetter, tabMove, type Cell } from '../core/nav.ts'
+import { moveCell, tabMove, type Cell } from '../core/nav.ts'
 import { planPaste } from '../core/paste.ts'
 import { rectNorm, rectSpan, rectSize, type Rect } from '../core/rect.ts'
 import { searchCells, searchHas, searchIndex, searchNeedle, searchStep } from '../core/search.ts'
@@ -1180,39 +1181,48 @@ export function EditGrid(props: EditGridProps) {
         if (editingRef.current && remembersEnter(native)) enterAfterComposition.current = true
         return
       }
+      // 키 → 등록부 줄(grid/core/keys — 줄 차례가 가르는 차례). 아래 case 하나가 등록부 줄 하나다(그물 시험 keysMatch.test 가 맞댄다).
       const key = event.key
       const ctrl = event.ctrlKey || event.metaKey
+      const flavor = localOn ? 'local' : 'generic'
       const current = editingRef.current
       if (current) {
         const options = pickList.current
-        if (options && (key === 'ArrowDown' || key === 'ArrowUp')) {
-          // 선택지 판 — 화살표는 밝힌 줄을 옮긴다(지금 glide 고르기 편집기).
-          event.preventDefault()
-          setPickHi((at) => (options.length ? (at + (key === 'ArrowDown' ? 1 : -1) + options.length) % options.length : 0))
-          return
+        switch (gridKeyAction(event, 'edit', flavor, { pick: Boolean(options), enter: current.mode === 'enter' })) {
+          case 'pickMove':
+            // 선택지 판 — 화살표는 밝힌 줄을 옮긴다(지금 glide 고르기 편집기).
+            event.preventDefault()
+            if (options) setPickHi((at) => (options.length ? (at + (key === 'ArrowDown' ? 1 : -1) + options.length) % options.length : 0))
+            return
+          case 'commit': {
+            if (options && options.length && input.current) {
+              const chosen = options[pickHiRef.current]
+              if (chosen !== undefined) input.current.value = chosen
+            }
+            event.preventDefault()
+            finishEdit(true, ctrl)
+            if (!ctrl) step('Enter', event.shiftKey)
+            return
+          }
+          case 'commitTab':
+            event.preventDefault()
+            finishEdit(true, false)
+            step('Tab', event.shiftKey)
+            return
+          case 'cancel':
+            event.preventDefault()
+            finishEdit(false, false)
+            return
+          case 'commitMove': {
+            event.preventDefault()
+            finishEdit(true, false)
+            const next = moveCell(selRef.current.anchor, key, {}, rows, cols, 1, 1)
+            if (next) moveTo(next, false)
+            return
+          }
+          default:
+            return
         }
-        if (options && key === 'Enter' && options.length && input.current) {
-          const chosen = options[pickHiRef.current]
-          if (chosen !== undefined) input.current.value = chosen
-        }
-        if (key === 'Enter') {
-          event.preventDefault()
-          finishEdit(true, ctrl)
-          if (!ctrl) step('Enter', event.shiftKey)
-        } else if (key === 'Tab') {
-          event.preventDefault()
-          finishEdit(true, false)
-          step('Tab', event.shiftKey)
-        } else if (key === 'Escape') {
-          event.preventDefault()
-          finishEdit(false, false)
-        } else if (current.mode === 'enter' && key.startsWith('Arrow') && !event.shiftKey) {
-          event.preventDefault()
-          finishEdit(true, false)
-          const next = moveCell(selRef.current.anchor, key, {}, rows, cols, 1, 1)
-          if (next) moveTo(next, false)
-        }
-        return
       }
       if (key === 'Enter' && performance.now() < swallowEnterUntil.current) {
         event.preventDefault()
@@ -1221,136 +1231,134 @@ export function EditGrid(props: EditGridProps) {
       if (onAppendRef.current) {
         // 끝 줄을 고른 동안 — Enter 는 줄을 더해 그 칸 편집기, ↑ 는 마지막 줄로, ← → 는 끝 줄 안에서 칸만 옮긴다(지금 glide).
         const at = selRef.current.anchor
-        if (key === 'Enter') {
-          event.preventDefault()
-          appendRow(true, at.c)
-          return
-        }
-        if (key === 'ArrowUp') {
-          event.preventDefault()
-          setOnAppend(false)
-          return
-        }
-        if (key === 'ArrowLeft' || key === 'ArrowRight') {
-          event.preventDefault()
-          const next = moveCell(at, key, {}, rows, cols, 1, 1)
-          if (next) {
-            moveTo(next, false)
-            setOnAppend(true)
+        switch (gridKeyAction(event, 'append', 'local')) {
+          case 'appendAdd':
+            event.preventDefault()
+            appendRow(true, at.c)
+            return
+          case 'appendLeave':
+            event.preventDefault()
+            setOnAppend(false)
+            return
+          case 'appendMove': {
+            event.preventDefault()
+            const next = moveCell(at, key, {}, rows, cols, 1, 1)
+            if (next) {
+              moveTo(next, false)
+              setOnAppend(true)
+            }
+            return
           }
-          return
-        }
-        if (key === 'ArrowDown') {
-          event.preventDefault()
-          return
-        }
-        // 그 밖의 칸 동작(Delete · Backspace · F2 · Space · Ctrl+D/R/X/Z/Y 등)은 받지 않는다 — 끝 줄은 칸이 없고, 고른 칸(anchor)은 가려진
-        // 마지막 줄이라 거기로 번지면 안 된다. Tab(표 밖으로) · Ctrl+C(복사 — 아래 onCopy) · Ctrl+F(찾기)만 그대로 지나간다.
-        const passLetter = ctrl ? shortcutLetter(key, event.code) : ''
-        if (key !== 'Tab' && !(ctrl && (passLetter === 'c' || passLetter === 'f')) && !['Shift', 'Control', 'Alt', 'Meta'].includes(key)) {
-          if (key !== 'Escape') event.preventDefault()
-          return
+          case 'appendStay':
+            event.preventDefault()
+            return
+          case 'appendPass':
+            // Tab(표 밖으로) · Ctrl+C(복사 — 아래 onCopy) · Ctrl+F(찾기)만 그대로 지나간다.
+            break
+          default:
+            // 그 밖의 칸 동작(Delete · Backspace · F2 · Space · Ctrl+D/R/X/Z/Y 등)은 받지 않는다 — 끝 줄은 칸이 없고, 고른 칸(anchor)은 가려진
+            // 마지막 줄이라 거기로 번지면 안 된다.
+            if (key !== 'Escape') event.preventDefault()
+            return
         }
       }
-      const letter = ctrl ? shortcutLetter(key, event.code) : ''
-      if (toolbarOn || localOn) {
-        if (letter === 'f' && !event.altKey && !event.shiftKey) {
+      switch (gridKeyAction(event, 'cell', flavor)) {
+        case 'find':
+          if (!(toolbarOn || localOn)) return
           event.preventDefault()
           focusFind()
           return
-        }
-        if (key === 'F3') {
+        case 'findNext':
+          if (!(toolbarOn || localOn)) return
           event.preventDefault()
           if (needle) findStep(event.shiftKey ? -1 : 1)
           else focusFind()
           return
-        }
-        if (key === 'Escape' && full) {
+        case 'escape':
           event.preventDefault()
-          setFull(false)
+          if ((toolbarOn || localOn) && full) {
+            setFull(false)
+            return
+          }
+          setSelection({ anchor: selRef.current.anchor, focus: selRef.current.anchor })
+          if (marked.size) setMarks({ shell: null, rows: NO_MARKS })
+          return
+        case 'undo':
+        case 'redo':
+          event.preventDefault()
+          history(event.shiftKey || ctrlLetter(event) === 'y' ? 'redo' : 'undo')
+          return
+        case 'noHistory':
+          // 로컬 편집 표는 되돌리기가 없다 — 지금 st.data_editor(glide)는 Ctrl+Z · Ctrl+Y · Ctrl+Shift+Z 에 칸이 그대로다(두 앱 잰 값).
+          // 편집기가 열린 동안의 Ctrl+Z 는 입력 칸 제 되돌리기(위 편집 갈래)라 그대로.
+          event.preventDefault()
+          return
+        case 'selectAll': {
+          event.preventDefault()
+          const span = rectSpan('all', selRef.current.anchor, selRef.current.focus, rows, cols)
+          if (span) setSelection({ anchor: span.origin, focus: span.focus })
           return
         }
-      }
-      if ((letter === 'z' || letter === 'y') && !event.altKey) {
-        event.preventDefault()
-        // 로컬 편집 표는 되돌리기가 없다 — 지금 st.data_editor(glide)는 Ctrl+Z · Ctrl+Y · Ctrl+Shift+Z 에 칸이 그대로다(두 앱 잰 값).
-        // 편집기가 열린 동안의 Ctrl+Z 는 입력 칸 제 되돌리기(위 편집 갈래)라 그대로.
-        if (!localOn) history(letter === 'y' || event.shiftKey ? 'redo' : 'undo')
-        return
-      }
-      if (letter === 'a') {
-        event.preventDefault()
-        const span = rectSpan('all', selRef.current.anchor, selRef.current.focus, rows, cols)
-        if (span) setSelection({ anchor: span.origin, focus: span.focus })
-        return
-      }
-      if (letter === 'd' || letter === 'r') {
-        event.preventDefault()
-        fill(letter === 'd' ? 'down' : 'right')
-        return
-      }
-      if (letter === 'x' && !event.altKey && !event.shiftKey) {
-        event.preventDefault()
-        setNote(say('cut'))
-        return
-      }
-      if (letter === 'c' || letter === 'v' || letter === 'x') return
-      if (key === ' ' && !event.shiftKey && !ctrl && toggleBool()) {
-        event.preventDefault()
-        return
-      }
-      if (key === ' ' && (event.shiftKey || ctrl)) {
-        event.preventDefault()
-        const span = rectSpan(event.shiftKey ? 'row' : 'col', selRef.current.anchor, selRef.current.focus, rows, cols)
-        if (span) setSelection({ anchor: span.origin, focus: span.focus })
-        return
-      }
-      if (key === 'Tab') {
-        // 줄 끝 · 첫 칸에서는 막지 않는다 — 초점이 표 밖으로 나간다(키보드만 쓰는 사람이 표를 빠져나갈 길).
-        const next = tabMove(selRef.current.anchor, event.shiftKey, cols)
-        if (next) {
+        case 'fillDown':
+        case 'fillRight':
           event.preventDefault()
-          moveTo(next, false)
+          fill(ctrlLetter(event) === 'd' ? 'down' : 'right')
+          return
+        case 'cut':
+          event.preventDefault()
+          setNote(say('cut'))
+          return
+        case 'clipboard':
+          return
+        case 'toggle':
+          if (toggleBool()) event.preventDefault()
+          return
+        case 'selectRow':
+        case 'selectCol': {
+          event.preventDefault()
+          const span = rectSpan(event.shiftKey ? 'row' : 'col', selRef.current.anchor, selRef.current.focus, rows, cols)
+          if (span) setSelection({ anchor: span.origin, focus: span.focus })
+          return
         }
-        return
-      }
-      if (key === 'Enter' || key === 'F2') {
-        event.preventDefault()
-        startEdit('edit', 'value')
-        return
-      }
-      // 고른 줄이 있으면 Delete · Backspace 는 그 줄을 지운다(지금 glide onDelete — 줄 고름이 칸보다 먼저).
-      if ((key === 'Delete' || key === 'Backspace') && removeMarked()) {
-        event.preventDefault()
-        return
-      }
-      if (key === 'Delete') {
-        event.preventDefault()
-        clearSelection()
-        return
-      }
-      if (key === 'Backspace') {
-        event.preventDefault()
-        startEdit('enter', 'empty')
-        return
-      }
-      if (key === 'Escape') {
-        event.preventDefault()
-        setSelection({ anchor: selRef.current.anchor, focus: selRef.current.anchor })
-        if (marked.size) setMarks({ shell: null, rows: NO_MARKS })
-        return
-      }
-      if (key === 'ArrowDown' && !event.shiftKey && !ctrl && !event.altKey && appendOn && selRef.current.anchor.r === rows - 1) {
-        event.preventDefault()
-        toAppend()
-        return
-      }
-      const page = Math.max(Math.floor((view.height - HEAD_H) / rowH), 1)
-      const from = event.shiftKey ? selRef.current.focus : selRef.current.anchor
-      const next = moveCell(from, key, { ctrl, alt: event.altKey }, rows, cols, page, 4, (r, c) => store.isBlank(src(r), c))
-      if (next) {
-        event.preventDefault()
-        moveTo(next, event.shiftKey)
+        case 'tab': {
+          // 줄 끝 · 첫 칸에서는 막지 않는다 — 초점이 표 밖으로 나간다(키보드만 쓰는 사람이 표를 빠져나갈 길).
+          const next = tabMove(selRef.current.anchor, event.shiftKey, cols)
+          if (next) {
+            event.preventDefault()
+            moveTo(next, false)
+          }
+          return
+        }
+        case 'edit':
+          event.preventDefault()
+          startEdit('edit', 'value')
+          return
+        case 'clear':
+          // 고른 줄이 있으면 Delete · Backspace 는 그 줄을 지운다(지금 glide onDelete — 줄 고름이 칸보다 먼저).
+          event.preventDefault()
+          if (!removeMarked()) clearSelection()
+          return
+        case 'editEmpty':
+          event.preventDefault()
+          if (!removeMarked()) startEdit('enter', 'empty')
+          return
+        case 'move': {
+          if (key === 'ArrowDown' && !event.shiftKey && !ctrl && !event.altKey && appendOn && selRef.current.anchor.r === rows - 1) {
+            event.preventDefault()
+            toAppend()
+            return
+          }
+          const page = Math.max(Math.floor((view.height - HEAD_H) / rowH), 1)
+          const from = event.shiftKey ? selRef.current.focus : selRef.current.anchor
+          const next = moveCell(from, key, { ctrl, alt: event.altKey }, rows, cols, page, 4, (r, c) => store.isBlank(src(r), c))
+          if (next) {
+            event.preventDefault()
+            moveTo(next, event.shiftKey)
+          }
+          return
+        }
+        default:
+          return
       }
     },
     [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, store, say, history, src, toolbarOn, localOn, focusFind, needle, findStep, full, removeMarked, marked, toggleBool, appendOn, appendRow, setOnAppend, toAppend],
