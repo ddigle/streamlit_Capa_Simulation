@@ -119,6 +119,8 @@ INVALID_TEXTS: Final[Mapping[str, str]] = {
     "outOfRangeCount": "범위 밖 {n}칸",
 }
 # 「적용 전 (n)」 서랍 카드 머리 글(grid-16 — 동작 한 번이 카드 하나, {n} 은 칸 수) · 펼침 단추.
+# 「card.cells」 는 걸음을 지은 op 가 하나로 정해지지 않은 카드(이름 없이 칸 묶음만 —
+# `_name_steps`).
 CARD_TEXTS: Final[Mapping[str, str]] = {
     "card.paste": "붙여넣기 {n}칸",
     "card.fill": "채우기 {n}칸",
@@ -127,8 +129,14 @@ CARD_TEXTS: Final[Mapping[str, str]] = {
     "card.rows": "줄 고침 {n}칸",
     "card.earlier": "앞 고침 {n}칸",
     "card.pending": "보내는 중 {n}칸",
+    "card.cells": "{n}칸",
     "cardCells": "칸 보기",
 }
+# 이름 없는 카드 갈래 — 걸음 ↔ op 가 하나로 정해지지 않을 때.
+UNNAMED_CARD: Final = "cells"
+# 공정 분류 칸 이름 — `components.process_labels.PROCESS_COLUMN` 과 같다(시험이 맞댄다 — 그 모듈은
+# Streamlit 을 끌고 와 첫 칸이 공정인 표에서만 표시명을 읽을 때 들인다).
+PROCESS_COLUMN: Final = "공정"
 # 칸 작은 메뉴(오른쪽 누름 · 메뉴 키 · Shift+F10 — grid-18 R09) · 서랍 거름 표지.
 MENU_TEXTS: Final[Mapping[str, str]] = {
     "cellMenu": "칸 메뉴",
@@ -476,26 +484,49 @@ def _op_kind(op: eg.Op) -> str:
     return "write"
 
 
+def _could_make(step: eg.Step, op: eg.Op) -> bool:
+    """그 op 가 그 걸음을 지을 수 있었나 — 걸음 줄 · 칸이 op 범위 안(줄 op 는 칸 없음)."""
+    return set(step["rows"]) <= set(op.rows) and (not op.cols or set(step["cols"]) <= set(op.cols))
+
+
 def _name_steps(
     item: GridDraft, before: set[int], picked: Sequence[eg.Op], history: eg.HistoryState
 ) -> None:
-    """이번에 새로 선 걸음(이력에 처음 보는 걸음)에 그 걸음을 지은 op 이름을 단다 — 바뀐 op 만
-    걸음을 남기므로 op 차례대로, 걸음 줄 · 칸이 그 op 범위 안이면 그 op 로 본다. 이력에 없는 걸음
-    이름은 걷는다."""
+    """이번에 새로 선 걸음(이력에 처음 보는 걸음)에 그 걸음을 지은 op 이름을 단다. 바뀐 op 만 걸음을
+    하나씩 op 차례대로 남기므로 걸음 차례 ↔ op 차례를 맞추되, 걸음을 지을 수 있었던 op(걸음 줄 ·
+    칸이 그 op 범위 안 · 차례가 맞음)가 **하나로 정해질 때만** 그 op 이름을 단다 — 안 바뀐 넓은
+    op 뒤 그 범위 안 좁은 op 처럼 둘 이상이면 이름 없이(칸 묶음만 — `UNNAMED_CARD`). 이력에 없는
+    걸음 이름은 걷는다."""
     fresh = [step for step in history["undo"] if id(step) not in before]
-    ops = [op for op in picked if op.kind not in ("undo", "redo", "bad")]
+    ops = [
+        op
+        for op in picked
+        if op.kind not in ("undo", "redo", "bad")
+        and op.table == item.spec.table
+        and op.gen == history["gen"]
+    ]
+    # 차례를 지키는 맞춤에서 걸음마다 가장 이른 op(앞에서 채움) · 가장 늦은 op(뒤에서 채움) — 걸음을
+    # 지을 수 있었던 op 는 그 사이에 있고 범위가 걸음을 품는 op 다.
+    lo: list[int] = []
     at = 0
-    for op in ops:
-        if at >= len(fresh):
-            break
-        step = fresh[at]
-        rows_ok = set(step["rows"]) <= set(op.rows)
-        cols_ok = not op.cols or set(step["cols"]) <= set(op.cols)
-        if rows_ok and cols_ok:
-            item.kinds[id(step)] = _op_kind(op)
+    for step in fresh:
+        while at < len(ops) and not _could_make(step, ops[at]):
             at += 1
-    for step in fresh[at:]:
-        item.kinds[id(step)] = "write"
+        lo.append(at)
+        at += 1
+    hi = [-1] * len(fresh)
+    at = len(ops) - 1
+    for pos in range(len(fresh) - 1, -1, -1):
+        while at >= 0 and not _could_make(fresh[pos], ops[at]):
+            at -= 1
+        hi[pos] = at
+        at -= 1
+    matched = bool(fresh) and lo[-1] < len(ops) and hi[0] >= 0
+    for pos, step in enumerate(fresh):
+        owners = (
+            [op for op in ops[lo[pos] : hi[pos] + 1] if _could_make(step, op)] if matched else []
+        )
+        item.kinds[id(step)] = _op_kind(owners[0]) if len(owners) == 1 else UNNAMED_CARD
     live = {id(step) for step in history["undo"]} | {id(step) for step in history["redo"]}
     item.kinds = {key: value for key, value in item.kinds.items() if key in live}
 
@@ -530,7 +561,8 @@ def cards_payload(item: GridDraft) -> list[dict[str, Any]]:
         spots = [spot for spot, owned in owner.items() if owned == at and spot in live]
         cells = place(spots)
         if cells:
-            cards.append({"kind": item.kinds.get(id(steps[at]), "write"), "cells": cells})
+            kind = item.kinds.get(id(steps[at]), UNNAMED_CARD)
+            cards.append({"kind": kind, "cells": cells})
     earlier = place([spot for spot in live if spot not in owner])
     if earlier:
         cards.append({"kind": "earlier", "cells": earlier})
@@ -707,20 +739,39 @@ _APPLIED: dict[tuple[str, str], list[AppliedRecord]] = {}
 _APPLIED_LOCK = threading.Lock()
 
 
+def _first_key_labels(item: GridDraft) -> Mapping[str, str] | None:
+    """첫 분류 칸이 공정이면 공용 표시명 매핑 — 기준 정보 편집 표 분류 칸 글
+    (`reference_data._key_text` — 공정은 표시명)과 같은 매핑. 생산 계획 표처럼 첫 칸이 공정이
+    아니면 · DB 폴더 없이 뜬 서버면 None(원본 글 그대로 — 그 표가 그리는 분류 칸 글과 같다)."""
+    keys = item.spec.key_columns
+    if not keys or keys[0] != PROCESS_COLUMN:
+        return None
+    from capa_simulation.api import calc_entry
+    from capa_simulation.api.static_capa_view import process_labels
+
+    try:
+        labels = process_labels(_database())
+    except calc_entry.SourceError:
+        return None
+    mapping = (labels.value_labels() or {}).get(PROCESS_COLUMN)
+    return mapping or None
+
+
 def applied_cells(item: GridDraft) -> list[list[Any]]:
-    """적용 직전 초안의 칸 — [줄 글(분류 칸을 「 · 」 로 이음), 달, 앞 값, 새 값]."""
+    """적용 직전 초안의 칸 — [줄 글(첫 분류 칸 — 공정은 표시명), 달, 앞 값, 새 값]. 줄 글은 서랍
+    「적용한 것」 칸 줄 · 거름 표지와 같은 짧은 꼴(「DEMO-PKG-C · 202612」 의 앞 몫)이다."""
     draft = item.draft
     if draft is None:
         return []
     out: list[list[Any]] = []
     keys = list(item.spec.key_columns)
+    mapping = _first_key_labels(item)
     for key, row_cells in draft["cells"].items():
         row = item.index.rows.get(key)
         if row is None:
             continue
-        where = " · ".join(
-            str(text) for text in (_text(item.template[name].iloc[row]) for name in keys) if text
-        )
+        first = _text(item.template[keys[0]].iloc[row]) if keys else None
+        where = "" if first is None else str(mapping.get(first, first) if mapping else first)
         for month, value in row_cells.items():
             col = item.index.cols.get(month)
             if col is None:

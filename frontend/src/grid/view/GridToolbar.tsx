@@ -438,7 +438,8 @@ export function ChangesDrawer(props: DrawerProps) {
   const cards = allCards && filter ? allCards.filter((card) => card.entries.some(hit)) : allCards
   const flat = filter ? props.entries.filter(hit) : props.entries
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
-  const filterLabel = filter ? `${props.rowLabel(filter.row)} · ${store.colName(filter.col)}` : ''
+  // 거름 표지 칸 이름은 짧게 — 첫 분류 칸(편집 표가 그리는 글 — 공정은 표시명) + 달(「DEMO-PKG-C · 202612」). 분류 칸이 없거나 비면 줄 이름.
+  const filterLabel = filter ? `${(store.keyCount ? store.keyText(filter.row, 0) : '') || props.rowLabel(filter.row)} · ${store.colName(filter.col)}` : ''
   const row = (entry: DrawerEntry) => <ChangeRow key={`${entry.row}:${entry.col}`} texts={texts} store={store} entry={entry} rowLabel={props.rowLabel} onGo={props.onGo} onRevert={props.onRevert} />
   return (
     <section className="cg-drawer" aria-label={label} data-testid="cg-drawer">
@@ -497,7 +498,7 @@ export function ChangesDrawer(props: DrawerProps) {
 }
 
 /** 서랍 「적용한 것」 묶음(grid-17 — 1단계): 이 탭 편집본에서 적용한 것마다 카드 「적용 n칸 · 시각」(펼치면 칸마다 앞 → 새, 읽기만) — 「적용 전
- *  (n)」 셈 밖. 기록은 서버 껍데기 appliedLog(최근이 위 — 적용 되돌리기를 하면 그 카드가 빠짐). */
+ *  (n)」 셈 밖. 기록은 서버 껍데기 appliedLog(최근이 위 — 적용 되돌리기를 하면 그 카드가 빠짐). 칸 줄 글은 서버가 지은 첫 분류 칸(공정은 표시명) + 달. */
 function AppliedLog(props: { texts: GridTexts | null; store: GridStore }) {
   const { texts, store } = props
   const t = (name: string, fallback: string) => tbText(texts, name, fallback)
@@ -538,8 +539,9 @@ function AppliedLog(props: { texts: GridTexts | null; store: GridStore }) {
               </div>
               {shown ? (
                 <ul className="cg-drawer-list cg-card-cells">
-                  {entry.cells.map(([where, month, before, after]) => (
-                    <li key={`${where}:${month}`} className="cg-chg is-applied">
+                  {entry.cells.map(([where, month, before, after], index) => (
+                    // oxlint-disable-next-line react/no-array-index-key -- 줄 글은 첫 분류 칸뿐이라 같은 달 두 줄이 겹칠 수 있다 — 서버가 통째로 갈아 주는 읽기 목록
+                    <li key={`${index}:${where}:${month}`} className="cg-chg is-applied">
                       <span className="cg-chg-go">
                         <span className="cg-chg-where">{`${where} · ${month}`}</span>
                         <span className="cg-chg-val">
