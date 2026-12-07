@@ -366,7 +366,8 @@ export function FloorTableView(props: {
           ) : null}
           {empty ? null : (
             <span className="capa-table-pick" ref={pickBox}>
-              <ToolButton ref={pickToggle} label={COLUMNS_LABEL} icon="visibility" expanded={picking} onClick={() => setPicking((on) => !on)} onKeyDown={pickEscape} />
+              {/* 숨긴 칸 수(색인 칸 뺌 — 공용 읽기 표 off.size 와 같은 셈, 숨긴 것이 없으면 수 없음 — grid-21). */}
+              <ToolButton ref={pickToggle} label={COLUMNS_LABEL} icon="visibility" count={hidden.length} expanded={picking} onClick={() => setPicking((on) => !on)} onKeyDown={pickEscape} />
               {picking ? (
                 <fieldset ref={pickMenu} className="capa-table-pick-menu" aria-label={COLUMNS_LABEL}>
                   <div className="capa-table-pick-list">
