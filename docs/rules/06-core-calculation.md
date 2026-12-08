@@ -889,29 +889,31 @@ HOME 표시 확보율 줄도 같은 함수(`home_display_rates`)를 쓴다.
   필요 단축 일정 「Wafer 계획」 줄(2026-11-22 답 Q5 — `required_shortening_panel._lob_rows` 가 셋째 원소를 읽는다)이 쓰고,
   같은 HOME 표의 `Wafer Capa` · 연간 Total · B/N Top 5 · 상세 B/N 의 Wafer Capa 도 그 월 합에서 낸다 — 거르지 않은 합을
   곱하면 확보율 100% 에서 Wafer Capa 가 Wafer 계획을 넘어 표가 스스로 어긋난다(2026-11-22 사용자 답 Q10, `docs/TODO.md`).
-  HOME 계산 함수(`get_home_simulation` · `get_home_lob_without_edp` · `get_home_comparison_plan`)가 거른 프레임만 내고
-  거르지 않은 월 합은 따로 내지 않는다. 그대로 두는 자리 — 소요대수 · 확보율 · B/N 순위.
-  과거 구간 `Wafer Total` 손 입력은 코드가 다시 거르지 않고 그대로 받으므로 원천 집계 기준(Dummy 계열을 뺀 합)으로 넣는다 — 계산 구간 `Wafer 계획` 과 같은 정의라 경계 달이 이어진다(Guide home 「월별 Density · Wafer Total」). 선행 B/O 변동률은 월별 Density 로 내므로(`advance_load.build_advance_load_ratio`) Dummy 계열을 빼도 확보율은 그대로다.
+  HOME 계산 함수(`get_home_simulation` · `get_home_lob_without_edp` · `get_home_comparison_plan`)는 거른 프레임만
+  낸다. 그대로 두는 자리 — 소요대수 · 확보율 · B/N 순위.
+  과거 구간 `Wafer Total` 손 입력은 다시 거르지 않으므로 같은 정의(Dummy 계열을 뺀 합)로 넣어 경계 달이 잇는다(Guide home 「월별 Density · Wafer Total」). 선행 B/O 변동률은 월별 Density 로 내므로(`build_advance_load_ratio`) Dummy 계열을 빼도 확보율은 그대로다.
 
 - **`EDP 포함` 끄기는 LOB 값에만 건다.** `확보율 × 부하량` 꼴 값(Density·Wafer 계획·Wafer Capa·B/N Capa·Top 5)과
-  계획 세부수량만 EDP 를 빼고, 소요대수·확보율·B/N 공정 순위는 EDP 를 포함한 전체 계획 그대로다 — 설비가 받는 부하는
-  전체 계획이다.
+  계획 세부수량만 EDP 를 빼고, 소요대수·확보율·B/N 공정 순위는 설비가 받는 부하인 EDP 포함 전체 계획 그대로다.
 - **확보율 보정은 퍼센트포인트 덧셈이고 선행 B/O 보다 먼저다.** `조정 확보율 = 기준 확보율 + 증감/100`(105% 에 −10
   이면 95%, 음수는 0 에서 자른다)이고 선행 B/O 변동률은 그 위에 곱하며 `기준 확보율` 도 같은 변동률로 곱한다. B/N 순위는
   조정된 확보율로 다시 매기고 가용·소요대수는 그대로라 `확보율 = 가용 ÷ 소요` 항등식은 깨진다(차이는 hover 가 밝힌다).
   계산 결과에 짝이 없는 보정 행은 막지 않고 알린다(공용 프로필이라 다른 시나리오에서는 맞을 수 있다).
+- **그 달 미적용 공정은 그 달 B/N 순위에서만 뺀다**(`dashboard.unapplied_process_months`) — 가용대수 0 · 소요대수 > 0 ·
+  순위에 드는 확보율(보정 · 선행 B/O 뒤) 0 인 (달, 공정). 대수가 빈 과거 구간 줄 · 보정으로 0 이 아닌 줄은 들고, 모두 빠진
+  달은 B/N 이 빈다. 공정별 화면은 0% 그대로다.
 - **선행 B/O 는 월 총량(Density·Wafer·확보율)에만 걸고 Capa 를 바꾸지 않는다.** `변동률 = 기존 계획 ÷ 선행 반영 계획`
   을 확보율에 곱하고 Wafer 는 나눠 `계획 × 확보율` 인 Capa 가 그대로이고, 한 달의 모든 공정에 같은 수라 B/N 순위도
-  그대로다. 계획 세부수량에는 걸지 않아 둘의 합이 어긋나는 것이 맞는 상태다. 변동률은 화면이 지금 쓰는 계획(EDP 를 뺀
+  그대로다. 계획 세부수량에는 걸지 않아 둘의 합이 어긋나는 것이 맞다. 변동률은 화면이 지금 쓰는 계획(EDP 를 뺀
   화면이면 뺀 계획) 기준이고, 선행을 넣은 달 가운데 선행 반영 계획이 0 이하인 달만 미적용으로 두고 알린다(부하량 0 인
-  달이라도 넣지 않았으면 알리지 않는다). `선행 입고` 는 계산을 바꾸지 않고 값 옆에 적기만 한다.
-  변동률 표에 없는 달(월별 부하량에 없는 과거 구간 달 등)은 변동률 1(그대로)로 둔다 — Density · Wafer · 확보율 정방향과 선행 전 되돌리기(`revert_advance_from_securement`)가 모두 같아, 결측으로 곱하거나 나눠 그 달 값이 빈칸이 되지 않는다.
-- 과거 구간(Past Data) 달에는 EDP 제외와 비교 GAP 이 걸리지 않는다 — 입력값 하나뿐이라 EDP 를 뗄 수도, 비교할 계획도
-  없다. 확보율 보정과 선행 B/O 는 계산 구간 달처럼 걸린다 — 보정은 과거 확보율 행을 합친(`merge_past_frame`) 뒤에 얹고,
-  Preference 의 입력 표 년월에도 과거 달이 든다(`tests/test_home_page.py` 가 화면 칸 값과 짝 없는 행 안내로 묶는다).
+  달이어도 넣지 않았으면 알리지 않는다). `선행 입고` 는 계산을 바꾸지 않고 값 옆에 적기만 한다.
+  변동률 표에 없는 달(과거 구간 달 등)은 변동률 1 이다 — 정방향과 선행 전 되돌리기(`revert_advance_from_securement`)가 같아 그 달 값이 빈칸이 되지 않는다.
+- 과거 구간(Past Data) 달에는 EDP 제외와 비교 GAP 이 걸리지 않는다 — 입력값 하나뿐이라 뗄 EDP 도 비교할 계획도
+  없다. 확보율 보정과 선행 B/O 는 계산 구간 달처럼 걸린다 — 보정은 과거 확보율 행을 합친(`merge_past_frame`) 뒤이고,
+  Preference 의 입력 표 년월에도 과거 달이 든다(`tests/test_home_page.py`).
 - **비교 GAP 은 선행 전 원데이터끼리 잰다**(`baseline_lob_summary`). 비교 리비전에서는 계획 한 장만 읽고 환산 표(수율·
   Chip)는 현재 것을 쓴다 — 기준정보 변화는 계획 변동이 아니다. 비교 시나리오에만 있는 분류 조합도 행으로 남긴다.
 - **HOME 과 입장 화면 Summary 는 같은 함수로 같은 말을 한다.** Summary 의 B/N 순위·선행 B/O 반영·GAP·증감 글자·판정·
   과거 구간 병합·달 범위는 HOME 과 같은 함수(`official_summary` 의 순위·`apply_advance_to_*`, `plan_gap`,
-  `SecurementThresholds.status`, `simulation_cache.get_home_comparison_plan`, `past_data.merge_past_months`·`merge_past_frame`·
+  `SecurementThresholds.status`, `get_home_comparison_plan`, `past_data.merge_past_months`·`merge_past_frame`·
   `display_month_range`)로 낸다 — HOME 쪽 규칙을 바꾸면 Summary 도 함께 본다.
