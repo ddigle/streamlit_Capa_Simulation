@@ -555,7 +555,7 @@ describe('산출 결과 「미달 첫 달」 칸 — 갈 곳은 줄 정체(공�
     expect(document.activeElement).toBe(outside)
   })
 
-  // 흐림 길 × 표가 줄거나 차례가 바뀜 — 갈 곳 = 공정(Δ3-1)과 빠진 요소 다시 찾기(Δ3-2)가 겹치는 길(보드 뒤 고침 2바퀴 E1-3).
+  // 흐림 길 × 표가 줄거나 차례가 바뀜 — 갈 곳 = 공정과 빠진 요소 다시 찾기가 겹치는 길.
   it('앞 답(흐림)에서 B 단추(차례 1)에 준 초점 — 새 답의 표가 줄어 [B] 가 되고 그 차례 단추가 빠지면 B 단추(차례 0)에 다시 준다', async () => {
     const { draw, links } = calcHost(before)
     fireEvent.click(links()[1] as HTMLButtonElement)
