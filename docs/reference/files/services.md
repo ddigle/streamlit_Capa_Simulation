@@ -258,9 +258,10 @@
   등록 탭 DB 목록이 부름), 원천 CSV 처음 시나리오명 꼬리(`BRIDGE_NAME_TAIL`)를 둔다. 시험 `tests/test_source_bridge.py`.
 - `src/capa_simulation/services/auto_official_update.py` — 공식버전 자동 갱신의 규칙(주차·후보·판정·설정·예약·표지)을
   정하는 순수 함수다(차례·기록은 `auto_official_update_runner.py`).
-  - 후보(`select_candidate`)는 키워드가 맞고 주차(`W##`)가 더 크거나 같은 주차에서 더 늦게 생긴 코드다(생긴 시각 = 가장
-    이른 원천 등록시각). 판정은 공정별 최저 원 확보율이 기준 **미만**이면 off 다(`falls_below_threshold`).
-    키워드는 설정 값이고 기본은 `PSM`(`DEFAULT_KEYWORD`)이다 — 시뮬레이션명에 그 글자가 들어 있고(대소문자 무시, `has_keyword`) 주차 `W##` 도 함께 든 코드만 후보다.
+  - 후보(`select_candidate`)는 시뮬레이션명에 키워드(설정, 기본 `PSM`(`DEFAULT_KEYWORD`), 대소문자 무시)와 주차 `W##`
+    가 함께 들고 주차가 더 크거나 같은 주차에서 늦게 생긴 코드다(생긴 시각 = 첫 원천 등록시각). 판정은
+    공정별 최저 원 확보율(그 달 미적용 달 뺌 — HOME 순위의 `unapplied_process_months`, 다 빠지면 켬)이 기준
+    **미만**이면 off 다(`falls_below_threshold`).
 - `src/capa_simulation/services/core_data_derivation.py` — 원천 78컬럼에서 RQ 파생용 정규화 작업 프레임을 만든다.
   - CS → 양산구분은 `CS_PRODUCTION_CLASSES` 한 곳이고 규칙 밖 코드는 등록을 막는다(7장). CS 가 빈 행은 막지 않고
     `derive_q_core_data` 가 빼며 그 수(`BlankCsDrop` — 계획 행·경로 행·경로 일부 빠진 남은 계획 줄)를 돌려준다 —
