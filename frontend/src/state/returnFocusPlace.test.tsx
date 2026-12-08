@@ -124,6 +124,26 @@ describe('떠난 자리 = 열쇠 + 갈 곳 — 표가 새 답으로 바뀌었을
     expect(document.activeElement).toBe(rows(view.container)[0])
   })
 
+  it('앞 답(흐림)에 준 초점 — 받는 중에 누름(초점은 그 줄에 남음)이 있었어도 같은 칸이 C 를 그리게 되면 옮겨 간 A 줄로 따라간다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    const row = rows(view.container)[1]
+    expect(document.activeElement).toBe(row)
+    const screen = view.container.querySelector('section.capa-screen') as HTMLElement
+    fireEvent.pointerDown(screen)
+    fireEvent.mouseDown(screen)
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(row)
+    await draw(table([A, C]), true, false)
+    // 떠난 차례(1)의 요소는 남아 C 를 그린다 — 누름 판정은 요소가 빠진 길에만 걸려, 여기서는 C 줄이 초점을 쥐지 않고 A 줄로 따라간다.
+    expect(rows(view.container)[1]).toBe(row)
+    await waitFor(() => expect(focusedName()).toBe('26.12 · DEMO-공정 A'))
+    expect(document.activeElement).toBe(rows(view.container)[0])
+  })
+
   it('앞 답(흐림)에 준 초점 — 새 답에 그 줄이 없으면 초점을 놓는다(다른 공정 줄에 남지 않음)', async () => {
     const before = table([C, A])
     const { view, draw } = staticHost(before)
@@ -210,6 +230,23 @@ describe('앞 답(흐림) 따라가기 — 새 답의 표가 줄어 떠난 차�
     await draw(table([A]), true, false)
     await act(async () => undefined)
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('흐림 동안 그 줄에서 키로 스크롤만 했으면(PageDown — 누름으로 세지 않음) 줄 요소가 빠질 때 옮겨 간 같은 줄을 다시 찾는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    const row = rows(view.container)[1] as HTMLTableRowElement
+    expect(document.activeElement).toBe(row)
+    fireEvent.keyDown(row, { key: 'PageDown' })
+    fireEvent.keyUp(row, { key: 'PageDown' })
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(row)
+    await draw(table([A]), true, false)
+    await waitFor(() => expect(focusedName()).toBe('26.12 · DEMO-공정 A'))
+    expect(document.activeElement).toBe(rows(view.container)[0])
   })
 
   it('흐림 동안 사용자가 빈 자리를 눌러 초점이 body 로 갔으면 줄 요소가 빠져도 다시 찾지 않는다(누름 없이 떨어진 초점과 가름)', async () => {
