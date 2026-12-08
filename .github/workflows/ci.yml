@@ -8,6 +8,7 @@
 # Windows 는 끝난 적이 없어 합계를 모른다(120분을 넘겼다). 480분까지는 가장 무거운 조각도 80분 안이다.
 # 조각 수는 matrix 목록 하나로 정하고 두 작업이 같은 수를 쓴다 — 같은 번호가 같은 파일이라 Windows 빨간
 # 조각을 Linux 같은 번호와 그대로 견준다. 러너 동시 사용 상한 20 안이다(8 + 8 + 판정 1).
+# 새 화면 결과물 작업(`frontend`) 하나를 더해 18 이다 — 그래도 상한 안이다.
 #
 # 병행 개발에서 이 파일이 하는 일은 하나다 — 두 후보 브랜치 중 **무엇이 진짜 통과했는지**를
 # 사람이 아니라 기계가 말하게 하는 것. `main` 에 브랜치 보호를 걸지 않아 「통과해야만 병합」을
@@ -138,6 +139,77 @@ jobs:
           else
             echo "## 검증에서 멈췄습니다 — 빨간 조각을 엽니다" >> "$GITHUB_STEP_SUMMARY"
             exit 1
+          fi
+
+  # **새 화면 결과물을 잠금 파일로 다시 지어 커밋과 바이트가 같은지 본다**(장부 A4 · ops 2-6). 결과물(`frontend/release/`)은
+  # 사외 개발 PC 에서 지어 커밋하고, 사내 · 이미지에는 Node 가 없다 — 소스 · 잠금 파일에서 같은 결과물이 다시 나오는지는 여기서만
+  # 본다. 같은 PC 안에서만 같았던 지문이 러너에서도 같은지가 첫 판의 시험이다(갈리면 결과물 정본을 CI 빌드로 옮기는 물음 M9).
+  # Linux 한 곳에서만 돈다 — 결과물은 Linux 에서 짓고, Windows 에서만 바이트가 갈린 선례가 있다. 사외 저장소 가드는 위 작업과
+  # 같다(사내 러너는 인터넷이 없어 설치에서 죽는다). 대조 · 정책이 빨가면 까닭 첫 줄을 공개로 읽히는 주석(`::error`)으로 남긴다.
+  # `continue-on-error` 를 두지 않는다 — 이 작업이 빨가면 판 결론도 빨갛다(`windows-pytest` 와 같은 꼴). 후보 판정
+  # `verify-result` 는 지금처럼 Linux 조각만 모은다(이 파일은 지금 앱 운영 파일이라 더하기만 한다).
+  frontend:
+    if: github.repository == 'ddigle/streamlit_Capa_Simulation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # 판 파일 하나(`frontend/.nvmrc`)가 개발 PC 와 CI 의 정본이다. `.npmrc` 의 `engine-strict=true` 가 판이 어긋나면 멈춘다.
+      - name: Node 고정
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 1/6 설치
+        working-directory: frontend
+        run: npm ci
+
+      - name: 2/6 타입
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: 3/6 린트
+        working-directory: frontend
+        run: npm run lint
+
+      - name: 4/6 시험
+        working-directory: frontend
+        run: npm test
+
+      - name: 5/6 결과물 다시 짓기
+        working-directory: frontend
+        run: npm run build
+
+      # `git diff --exit-code` 는 새로 생긴 지문 이름 파일을 못 본다 — 추적 밖 파일까지 보는 `git status` 로 본다.
+      - name: 6/6 결과물 대조
+        run: |
+          git status --porcelain --untracked-files=all -- frontend/release frontend/release.sha256 > "$RUNNER_TEMP/release-status.txt"
+          if [ -s "$RUNNER_TEMP/release-status.txt" ]; then
+            cat "$RUNNER_TEMP/release-status.txt"
+            echo "::error title=결과물 다름::다시 지은 결과물이 커밋과 다릅니다 — $(head -n 1 "$RUNNER_TEMP/release-status.txt")"
+            exit 1
+          fi
+          python3 scripts/check_frontend_release.py > "$RUNNER_TEMP/release-check.txt" || {
+            cat "$RUNNER_TEMP/release-check.txt"
+            echo "::error title=결과물 정책::$(head -n 1 "$RUNNER_TEMP/release-check.txt")"
+            exit 1
+          }
+          python3 scripts/export_frontend_licenses.py --check > "$RUNNER_TEMP/license-check.txt" || {
+            cat "$RUNNER_TEMP/license-check.txt"
+            echo "::error title=라이선스::$(head -n 1 "$RUNNER_TEMP/license-check.txt")"
+            exit 1
+          }
+
+      - name: 결과 한 줄
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "## 새 화면 결과물 — 다시 지어 같음" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## 새 화면 결과물에서 멈췄습니다 — 위 단계 중 빨간 것을 엽니다" >> "$GITHUB_STEP_SUMMARY"
           fi
 
   # **Windows 에서도 pytest 를 돌린다**(사용자 결정 A7 · 남은 결정 보드 r7). 사내는 Windows 에서 4관문을

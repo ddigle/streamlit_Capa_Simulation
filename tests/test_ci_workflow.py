@@ -28,6 +28,7 @@ WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.y
 LINUX_JOB = "verify"
 WINDOWS_JOB = "windows-pytest"
 VERDICT_JOB = "verify-result"
+FRONTEND_JOB = "frontend"
 JOB_HEAD = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
 JUNIT_FILE = "${{ runner.temp }}/junit-shard.xml"
 SHARD_RUN = (
@@ -145,7 +146,7 @@ def _steps_guarded_to_the_first_shard(block: list[str]) -> list[str]:
 
 def test_the_workflow_has_a_windows_pytest_job_whose_red_reddens_the_run() -> None:
     jobs = _jobs()
-    assert set(jobs) == {LINUX_JOB, WINDOWS_JOB, VERDICT_JOB}
+    assert set(jobs) == {LINUX_JOB, WINDOWS_JOB, VERDICT_JOB, FRONTEND_JOB}
 
     linux, windows = _job_keys(jobs[LINUX_JOB]), _job_keys(jobs[WINDOWS_JOB])
     assert windows["runs-on"] == "windows-latest"
@@ -299,3 +300,35 @@ def test_a_red_test_step_leaves_its_failures_as_public_annotations() -> None:
     assert "PYTEST_ADDOPTS" not in WORKFLOW.read_text(encoding="utf-8")
     # 주석 단계는 판정을 바꾸지 않는다 — 판정 작업은 Linux 조각만 기다린다.
     assert ANNOTATION_STEP not in "\n".join(jobs[VERDICT_JOB])
+
+
+def test_the_frontend_job_rebuilds_the_release_from_the_lock_file_and_compares() -> None:
+    """새 화면 결과물은 사외에서 지어 커밋한다(사내 · 이미지에 Node 없음) — CI 가 잠금 파일로
+    다시 지어 커밋과 같은지(추적 밖 파일까지 — `git status`) · Node 없는 결과물 검사 · 라이선스를
+    본다. Linux 한 곳 · 사외 저장소에서만 돈다(장부 A4)."""
+    jobs = _jobs()
+    frontend = jobs[FRONTEND_JOB]
+    keys = _job_keys(frontend)
+
+    assert keys["runs-on"] == "ubuntu-latest"
+    assert keys["if"] == _job_keys(jobs[LINUX_JOB])["if"]
+    assert "strategy" not in keys, "조각 없이 한 곳에서만"
+    text = [line.strip() for line in frontend]
+    assert "node-version-file: frontend/.nvmrc" in text
+    assert "cache-dependency-path: frontend/package-lock.json" in text
+    runs = _run_lines(frontend)
+    for command in ("npm ci", "npm run typecheck", "npm run lint", "npm test", "npm run build"):
+        assert f"run: {command}" in runs, command
+    assert "run: npm install" not in runs, "잠금 파일을 다시 풀지 않는다"
+    steps = _step_names(frontend)
+    assert steps.index("5/6 결과물 다시 짓기") < steps.index("6/6 결과물 대조")
+    compare = "\n".join(frontend[frontend.index("      - name: 6/6 결과물 대조") :])
+    assert (
+        "git status --porcelain --untracked-files=all -- frontend/release frontend/release.sha256"
+        in compare
+    )
+    assert "python3 scripts/check_frontend_release.py" in compare
+    assert "python3 scripts/export_frontend_licenses.py --check" in compare
+    assert "::error title=" in compare
+    assert not any("continue-on-error" in line for line in frontend)
+    assert not any("npm" in line for line in jobs[WINDOWS_JOB])
