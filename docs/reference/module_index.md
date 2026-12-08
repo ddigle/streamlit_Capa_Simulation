@@ -42,6 +42,7 @@
 - `src/capa_simulation/api/available_equipment_view.py`
 - `src/capa_simulation/api/calc_entry.py`
 - `src/capa_simulation/api/calculation_result_view.py`
+- `src/capa_simulation/api/cdep_entry.py`
 - `src/capa_simulation/api/cell_text.py`
 - `src/capa_simulation/api/condition_popups.py`
 - `src/capa_simulation/api/constraint_schedule_view.py`

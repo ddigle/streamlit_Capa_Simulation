@@ -1808,3 +1808,22 @@ def test_a_choice_that_breaks_still_starts_the_current_entry(
     cell = report[container_start.ENTRY_CELL]
     assert isinstance(cell, dict)
     assert (cell["reason"], cell["detail"]) == ("choose_failed", "RuntimeError")
+
+
+def test_the_new_entry_imports_in_a_real_child_process() -> None:
+    """이 저장소의 새 입구는 실제 하위 프로세스에서 import 된다(이미지와 같은 `PYTHONPATH=src`)."""
+    env = {**os.environ, "PYTHONPATH": str(PROJECT_ROOT / "src"), "PYTHONIOENCODING": "utf-8"}
+
+    assert container_start.probe_new_entry(container_start.run_command, env) is None
+
+
+def test_the_new_entry_script_is_in_the_image() -> None:
+    """새 입구 줄이 부르는 스크립트와 진입 모듈이 이미지에 실린다(`.dockerignore` 가 빼지 않음)."""
+    patterns = _dockerignore_patterns()
+    for path in (
+        container_start.NEW_ENTRY_SCRIPT,
+        "src/capa_simulation/api/cdep_entry.py",
+        "src/capa_simulation/api/host.py",
+    ):
+        assert (PROJECT_ROOT / path).is_file(), path
+        assert not _dockerignore_excludes(path, patterns), path
