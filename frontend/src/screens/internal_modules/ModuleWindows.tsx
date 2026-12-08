@@ -11,12 +11,32 @@
 // 숨은 창은 자동 새로 고침(st.fragment run_every)도 멈춘다(C24 (가)) — 창 문서가 제 시계를 창 요소의 hidden 동안 거르고
 // (서버 module_window.PAUSE_SCRIPT), 창이 다시 보이면 여기서 창 문서의 capaShown() 을 불러 거른 시계를 한 번 바로 돌린 뒤 제
 // 간격대로 잇는다 — 지금 앱이 떠난 화면을 돌리지 않다가 돌아온 회차에서 이어 세는 것과 같다. 세션은 그대로라 값(C21)은 남는다.
+// 운영 꼴(장부 I1 — 통합인증 켜짐): 창 문서의 사람 입력은 부모 문서까지 오르지 않으므로 창 문서의 입력(pointerdown · keydown ·
+// wheel · touchstart, 사람 입력만)을 들어 이 문서에 MODULE_INPUT_EVENT 로 알린다 — 바깥 틀의 로그인 연장 판정이 그것도 센다. 창 안
+// Streamlit 은 제 오류 창을 띄우지 않고(서버 host-config blockErrorDialogs) 연결 끊김 · 다시 붙음 · 오류 창 메시지를 부모에게
+// 보낸다 — 그것을 MODULE_CONNECTION_EVENT 로 알려 바깥 틀 띠 하나가 맡는다(창마다 띠를 세우지 않는다).
 import { useEffect, useRef, useState } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useModuleBox, type ModulePage } from './api.ts'
 
 const MARKER = 'data-capa-alerts'
+
+/** 창 안 사람 입력 — 이 문서(window)에 내는 사건 이름. detail 은 { module }. 바깥 틀의 로그인 연장 판정이 사람 입력으로 센다. */
+export const MODULE_INPUT_EVENT = 'capa:module-input'
+/** 창 연결 · 오류 창 — 이 문서(window)에 내는 사건 이름. detail 은 ModuleConnectionDetail. 바깥 틀 띠가 맡는다. */
+export const MODULE_CONNECTION_EVENT = 'capa:module-connection'
+/** 듣는 사람 입력 — 지금 앱 로그인 연장(components/sso_refresh.USE_EVENTS)과 같은 넷. */
+export const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
+/** 창 안 입력을 알리는 가장 짧은 사이 — 굴림처럼 잦은 입력을 다 알리지 않는다(연장 차례는 바깥 판정이 정한다). */
+export const INPUT_FORWARD_GAP_MS = 1000
+
+/** 창 연결 사건 — lost(연결 끊김 · retrying 이면 다시 붙는 중), back(끊겼다 다시 붙음), error(창 안 Streamlit 이 띄우려던 오류 창 —
+ *  제목 error · 글 message, 「Connection error」 는 다시 붙기를 그만둔 것). */
+export type ModuleConnectionDetail =
+  | { module: string; state: 'lost'; retrying: boolean }
+  | { module: string; state: 'back' }
+  | { module: string; state: 'error'; error: string; message: string }
 
 /** 창 주소 — 이 앱 테마를 싣는다(파이썬 색 ?theme= · Streamlit 위젯 색 embed_options=<테마>_theme — [theme] · [theme.dark]).
  *  위젯 테마를 늘 못박는다 — 비우면 Streamlit 이 운영체제 테마를 따라 앱과 갈릴 수 있다. */
@@ -74,6 +94,9 @@ type GuestMessage = {
   appPages?: GuestPage[]
   currentPageName?: string
   scriptRunState?: string
+  attemptingToReconnect?: boolean
+  error?: unknown
+  message?: unknown
 }
 
 /** 창 하나를 모는 것 — 손님 메시지 · 화면 바꾸기 · 알림 표지 읽기. 화면이 주는 값(want · visible …)은 그림마다 옮겨 둔다. */
@@ -91,17 +114,43 @@ export class FrameDriver {
   visible = false
   pages: ReadonlyMap<string, ModulePage> = new Map()
   follow: (address: string) => void = () => {}
+  /** 이 창의 모듈 id — 바깥에 알리는 사건의 detail. */
+  module = ''
+  /** 사람 입력인가 — 브라우저가 낸 입력만(isTrusted). 시험이 바꿔 끼운다. */
+  trusted: (event: Event) => boolean = (event) => event.isTrusted
+  /** 지금 시각(ms) — 시험이 바꿔 끼운다. */
+  now: () => number = () => Date.now()
 
   private observer: MutationObserver | null = null
   private timer: number | null = null
   /** 숨은 동안 읽은 상태 알림(코드 | 범위 → 마지막 표지) — 창이 다시 보일 때 싣는다. */
   private held = new Map<string, AlertNote>()
+  /** 입력을 듣는 창 문서 — 창이 다시 읽히면 새 문서로 옮긴다. */
+  private inputDoc: Document | null = null
+  private lastInput = Number.NEGATIVE_INFINITY
+  /** 연결이 끊겼다고 알린 뒤인가 — 다시 붙을 때만 back 을 알린다(처음 붙음은 알리지 않는다). */
+  private lost = false
 
-  /** 창 문서가 바뀌면(표지가 그려지면) 조금 뒤 표지를 다시 읽는다 — 회차 끝 메시지가 표지를 그리기 전에 올 때가 있다. */
+  private readonly onInput = (event: Event): void => {
+    if (!this.trusted(event)) return
+    const now = this.now()
+    if (now - this.lastInput < INPUT_FORWARD_GAP_MS) return
+    this.lastInput = now
+    window.dispatchEvent(new CustomEvent(MODULE_INPUT_EVENT, { detail: { module: this.module } }))
+  }
+
+  private tell(detail: ModuleConnectionDetail): void {
+    window.dispatchEvent(new CustomEvent<ModuleConnectionDetail>(MODULE_CONNECTION_EVENT, { detail }))
+  }
+
+  /** 창 문서가 바뀌면(표지가 그려지면) 조금 뒤 표지를 다시 읽는다 — 회차 끝 메시지가 표지를 그리기 전에 올 때가 있다. 창 문서의
+   *  사람 입력도 듣는다(로그인 연장 — MODULE_INPUT_EVENT). */
   watch(): void {
     this.stop()
     const doc = this.frame?.contentDocument
     if (!doc?.documentElement) return
+    for (const name of INPUT_EVENTS) doc.addEventListener(name, this.onInput, { capture: true, passive: true })
+    this.inputDoc = doc
     const view = doc.defaultView ?? window
     this.observer = new view.MutationObserver(() => {
       if (this.timer !== null) window.clearTimeout(this.timer)
@@ -114,6 +163,8 @@ export class FrameDriver {
   }
 
   stop(): void {
+    for (const name of INPUT_EVENTS) this.inputDoc?.removeEventListener(name, this.onInput, { capture: true })
+    this.inputDoc = null
     this.observer?.disconnect()
     this.observer = null
     if (this.timer !== null) window.clearTimeout(this.timer)
@@ -177,6 +228,14 @@ export class FrameDriver {
       else this.ask(this.want)
     } else if (data.type === 'SCRIPT_RUN_STATE_CHANGED' && data.scriptRunState !== 'running') {
       this.scan()
+    } else if (data.type === 'WEBSOCKET_DISCONNECTED') {
+      this.lost = true
+      this.tell({ module: this.module, state: 'lost', retrying: data.attemptingToReconnect !== false })
+    } else if (data.type === 'WEBSOCKET_CONNECTED' && this.lost) {
+      this.lost = false
+      this.tell({ module: this.module, state: 'back' })
+    } else if (data.type === 'CLIENT_ERROR_DIALOG') {
+      this.tell({ module: this.module, state: 'error', error: String(data.error ?? ''), message: String(data.message ?? '') })
     }
   }
 }
@@ -202,6 +261,7 @@ function ModuleFrame(props: {
     held.visible = visible
     held.pages = pages
     held.follow = onFollow
+    held.module = props.module
   })
 
   useEffect(() => {

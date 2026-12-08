@@ -40,19 +40,46 @@
 
 창 안 모양 — `WINDOW_STYLE` 은 창 문서의 본문 칸 여백을 새 화면 칸(`.capa-screen`)과 같게 둔다.
 그 밖(위젯 · 색 · 글꼴)은 지금 앱과 같은 Streamlit 이 그린다.
+
+**운영 꼴(통합인증 켜짐 — 장부 I1).** 손님은 새 서버와 같은 프로세스 · 같은 포트라 따로 문을 달지
+않는다.
+
+- **문지기는 바깥 하나다.** 통합인증 문지기(`auth.gate.SsoGate`)는 새 서버 앱 전체를 감싸므로
+  `/m` 아래 http(화면 문서 · host-config · 정적 · `_stcore`)와 websocket(`/m/_stcore/stream`)을
+  함께 덮는다. 공개 경로는 `/_stcore/health` 정확 일치뿐이라 `/m/_stcore/*` 도 쿠키가 있어야
+  지나고, 창은 같은 출처라 쿠키가 실린다. 문지기가 websocket 메시지마다 신원을 다시 보므로 손님에
+  둘째 벽을 두지 않는다(`tests/test_module_window_ops.py` 가 문지기를 감싼 꼴로 잰다).
+- **손님 회차의 감사 행위자**(`guest_actor`). 새 서버의 행위자 해석기는 요청 칸(`ContextVar`)을
+  읽는데, 손님 회차는 Streamlit 스크립트 스레드라 그 칸이 비어 모듈 올리기 · 조회 줄의 「누가」
+  가 빈다. 손님 회차일 때만 지금 앱 해석기(`components/audit_actor.resolve` — 이 연결의 쿠키를
+  지금 다시 검증)를 부른다. 새 서버가 꽂는 해석기를 `with_guest` 로 감싸면 된다 — 요청 칸이
+  먼저다. Streamlit 이 아직 서지 않았으면(손님이 뜨기 전) 아무것도 들이지 않고 None 이다.
+- **세션 시작 줄은 창마다 남기지 않는다.** 창(iframe)마다 Streamlit 세션이 서지만 그 창은 바깥 탭
+  안이다 — 「세션 시작」 은 바깥 탭이 한 번 남긴다. 지금 앱도 모듈 화면은 앱 세션 하나 안이라 줄이
+  하나다.
+- **띠는 바깥 틀 하나다.** host-config 의 `blockErrorDialogs` 를 켜 창 안 Streamlit 이 제 오류
+  창(영어 「Connection error」 등)을 띄우지 않고 부모에게 알리게 한다(`CLIENT_ERROR_DIALOG` ·
+  연결 끊김 · 다시 붙음 메시지). 바깥 틀이 그것을 받아 제 띠로 넘긴다(`ModuleWindows.tsx`).
+- **창 안 입력도 로그인 연장에 센다.** 창 문서의 사람 입력은 부모 문서까지 오르지 않는다 — 바깥
+  틀이 창 문서의 입력을 듣고 제 연장 판정에 넘긴다(`ModuleWindows.tsx` `MODULE_INPUT_EVENT`).
 """
 
 from __future__ import annotations
 
 import json
 import re
+import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from starlette.responses import HTMLResponse
 from starlette.types import Receive, Scope, Send
 
 from capa_simulation import settings
+
+if TYPE_CHECKING:
+    from capa_simulation.audit.recorder import Actor
 
 PREFIX: Final = "/m"
 SCRIPT: Final = settings.PROJECT_ROOT / "src" / "capa_simulation" / "module_window_page.py"
@@ -207,13 +234,40 @@ class Guest:
 
 
 def host_config(origin: str) -> dict[str, Any]:
-    """손님 host-config 답 — 지금 Streamlit 답의 칸 그대로에 출처만 `origin` 하나로 좁힌다."""
+    """손님 host-config 답 — 지금 Streamlit 답의 칸 그대로에 출처만 `origin` 하나로 좁히고, 창 안
+    오류 창은 띄우지 않고 부모에게 알린다(`blockErrorDialogs` — 띠는 바깥 틀 하나)."""
     return {
         "allowedOrigins": [origin],
         "useExternalAuthToken": False,
         "enableCustomParentMessages": False,
         "enforceDownloadInNewTab": False,
         "metricsUrl": "",
-        "blockErrorDialogs": False,
+        "blockErrorDialogs": True,
         "resourceCrossOriginMode": None,
     }
+
+
+def guest_actor() -> Actor | None:
+    """손님 회차(모듈 화면 본문 · 콜백)의 감사 행위자 — 이 연결의 쿠키를 지금 다시 검증한 사람.
+
+    손님 회차가 아니면(요청 처리 · 배경 스레드 · 같은 프로세스의 다른 Streamlit 회차) None 이다.
+    Streamlit 이 아직 들어오지 않았으면 손님 회차도 없으므로 아무것도 들이지 않고 None 이다 — 새
+    서버 껍데기 · 창구는 Streamlit 없이 선다. 검증은 지금 앱 해석기
+    (`components/audit_actor.resolve`) 그대로다(통합인증 켜짐이 아니거나 쿠키가 유효하지 않으면
+    None)."""
+    if "streamlit" not in sys.modules or not _guest_run():
+        return None
+    from capa_simulation.components import audit_actor
+
+    return audit_actor.resolve()
+
+
+def with_guest(resolver: Callable[[], Actor | None]) -> Callable[[], Actor | None]:
+    """새 서버 해석기 `resolver`(요청 칸)에 손님 회차 행위자를 잇는다 — `resolver` 가 None 일 때만
+    `guest_actor` 를 묻는다. 감사 기록기에 꽂는 자리(`recorder.set_resolver`)는 새 서버 기동이다."""
+
+    def resolve() -> Actor | None:
+        found = resolver()
+        return found if found is not None else guest_actor()
+
+    return resolve
