@@ -445,7 +445,27 @@ def test_a_malformed_value_fails_the_row_and_raises_ad01_without_the_value(
     note = active_state(app, container_start_check.START_CHECK_ALERT_CODE)
     assert note is not None
     assert note["short"] == f"서버 시작 점검 실패 — {KEY_EXPIRY_STEP_LABEL}"
+    assert note["full"] == container_start_check.start_check_failed_full(
+        f"{KEY_EXPIRY_STEP_LABEL}: {reason}"
+    )
     title, steps = _start_check(app)
     assert title == "서버 시작 점검 · 실패 있음"
     assert value not in json.dumps(note, ensure_ascii=False)
     assert value not in steps.to_csv()
+
+
+def test_the_ad01_full_text_empties_uploads_before_the_table_is_edited() -> None:
+    """`AD-01` 이 「환경변수를 고친다」 고만 하면 표를 고쳐 pod 가 다시 떠 올리지 못한 저장 · 감사
+    줄이 사라진다 — `SY-02` · 런북 6-4 · 7-6 과 같은 비우기 차례(올릴 것 없음 · 감사 미전송 0)와
+    못 비울 때의 갈래(올리기가 이어서 거절 — `SY-07` 의 차례)를 함께 싣는다. 표를 고치면 다시 뜨므로
+    「고친 뒤 CI/CD 를 다시 누르세요」 는 걷었다."""
+    full = container_start_check.start_check_failed_full("S3 키 기한: 꼴이 틀림")
+
+    assert full.startswith("서버 시작 점검에 실패한 단계가 있습니다 — S3 키 기한: 꼴이 틀림. ")
+    assert "어느 칸이든 고치면 pod 가 다시 떠(CI/CD 와 같다)" in full
+    assert (
+        "고치기 전에 Admin 「DB 동기화」 가 「올릴 것 없음」 · 「감사 미전송」 0 인지 봅니다"
+        in full
+    )
+    assert f"「{object_sync_status.KEY_DENIED_SHORT}」 의 차례를 먼저" in full
+    assert "CI/CD 를 다시 누르세요" not in full

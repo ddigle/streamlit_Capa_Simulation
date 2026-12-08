@@ -108,7 +108,11 @@ from capa_simulation.components.diagnostic_copy import (
 from capa_simulation.components.literal_markdown import literal_markdown
 from capa_simulation.components.load_diagnostic import load_lines, load_signal
 from capa_simulation.components.memory_diagnostic import memory_limit_step, memory_lines
-from capa_simulation.components.object_sync_status import key_expiry, key_expiry_step
+from capa_simulation.components.object_sync_status import (
+    KEY_DENIED_SHORT,
+    key_expiry,
+    key_expiry_step,
+)
 from capa_simulation.components.sso_status import (
     CLOCK_FORMAT,
     sso_start_step,
@@ -566,6 +570,21 @@ def start_check_alert_possible() -> bool:
     return report_file_exists() or missing_report_notice() is not None
 
 
+def start_check_failed_full(reasons: str) -> str:
+    """`AD-01` 실패 전문 — 고칠 곳은 배포 서버 환경변수 표다. 그 표는 어느 칸이든 고치면 pod 가
+    다시 떠(CI/CD 와 같다) 올리지 못한 저장과 감사 줄이 사라지므로, 고치기 전 비우기 차례(런북
+    6-4 · 7-6 · `SY-02` 와 같은 꼴)와 못 비울 때의 갈래(올리기가 이어서 거절 — `SY-07` 의 차례)를
+    함께 싣는다."""
+    return (
+        f"서버 시작 점검에 실패한 단계가 있습니다 — {reasons}. Admin 「서버 시작 점검」 단계 표를 "
+        "보고 배포 서버 환경변수를 고칩니다. C-DEP 환경변수 표는 어느 칸이든 고치면 pod 가 다시 떠"
+        "(CI/CD 와 같다) 올리지 못한 저장과 「감사 미전송」 줄이 사라지니, 고치기 전에 Admin "
+        "「DB 동기화」 가 「올릴 것 없음」 · 「감사 미전송」 0 인지 봅니다. 못 비우면 그 저장과 "
+        "감사 줄은 사라집니다 — 올리기가 이어서 「저장소가 거절」 이면 개발자 알림 "
+        f"「{KEY_DENIED_SHORT}」 의 차례를 먼저 합니다."
+    )
+
+
 def render_start_check_alert() -> None:
     """서버 시작 점검 개발자 알림(`AD-01`) — `app.py` 가 회차마다 조건 없이 부른다(모듈 설명).
 
@@ -591,10 +610,7 @@ def render_start_check_alert() -> None:
             names = " · ".join(name for name, _ in failed)
             text = f"서버 시작 점검 실패 — {names}"
             reasons = " · ".join(f"{name}: {reason}" for name, reason in failed)
-            full = (
-                f"서버 시작 점검에 실패한 단계가 있습니다 — {reasons}. Admin 「서버 시작 점검」 "
-                "단계 표를 보고 배포 서버 환경변수를 고친 뒤 CI/CD 를 다시 누르세요."
-            )
+            full = start_check_failed_full(reasons)
             content = ["실패 있음", [name for name, _ in failed]]
     active = text is not None and developer_alerts_visible()
     alerts.state(
