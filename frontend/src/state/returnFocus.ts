@@ -8,8 +8,9 @@
 // 주지 않고, 갈 곳이 같은 줄이 같은 표의 다른 차례로 옮겨 갔으면(하나뿐일 때) 그 줄에 준다. 맞는 것이 없으면 초점을 옮기지 않는다.
 // 앞 답(흐림)을 보이며 돌아오면 그 자리에 초점을 준 뒤 새 답이 설 때까지 지켜 보고, 새 답에서 같은 줄이 옮겨 갔으면 그 줄로 따라간다 —
 // 앞 답(흐림)에 준 초점은 새 답에 맞는 것이 없으면 놓는다. 그 사이 사용자가 초점을 옮겼으면 손대지 않고(새 답에 그 줄 요소가 빠져 초점이
-// body 면, 그 사이 화면을 눌러 그 요소가 붙은 채 초점을 잃었을 때만 사용자가 옮긴 것으로 본다 — 빈 자리 누름. 스크롤 막대 · 터치 끌기처럼
-// 초점을 옮기지 않는 누름은 세지 않는다), 화면 칸이 숨거나 내려가면 지켜보기를 걷는다.
+// body 면, 그 사이 누름이 초점을 뺐을 때만 — 누른 그 일 안에서 초점 쥔 요소가 붙은 채 초점을 잃음: 빈 자리 · 다른 요소 누름 — 사용자가
+// 옮긴 것으로 본다. 스크롤 막대 · 터치 끌기처럼 초점을 옮기지 않는 누름과 키보드로 옮긴 초점은 세지 않는다), 화면 칸이 숨거나 내려가면
+// 지켜보기를 걷는다.
 
 /** 떠난 자리 — 열쇠(표 이름:원래 줄 차례)와 갈 곳(없으면 열쇠만 본다). */
 export type ReturnPlace = { key: string; to: string | null }
@@ -65,29 +66,39 @@ function findPlace(root: HTMLElement, place: ReturnPlace): HTMLElement | null {
 
 /** 떠난 자리에 초점을 준다. 그 자리가 앞 답(흐림 — data-stale)이라 새 답을 받는 중이면, 새 답이 선 뒤 초점이 아직 그 요소에 있고 그 요소가
  *  다른 갈 곳을 그리게 됐으면 갈 곳이 맞는 요소로 옮기고 없으면 초점을 놓는다(같은 줄 칸이 다른 공정을 그린 채 초점을 쥐지 않게). 새 답의 표가
- *  줄어 그 요소가 빠지고 초점이 body 로 떨어졌으면, 지켜보는 동안 사용자가 화면을 눌러 초점을 옮기지(그 요소가 붙은 채 초점을 잃음) 않았을
- *  때 옮겨 간 같은 줄을 한 번 다시 찾아 준다.
+ *  줄어 그 요소가 빠지고 초점이 body 로 떨어졌으면, 지켜보는 동안 누름이 초점을 빼지(누른 그 일 안에서 초점 쥔 요소가 붙은 채 초점을 잃음)
+ *  않았을 때 옮겨 간 같은 줄을 한 번 다시 찾아 준다.
  *  돌려준 함수는 지켜보기를 걷는다(화면 칸이 숨거나 내려갈 때). */
 export function returnFocusTo(root: HTMLElement, place: ReturnPlace): () => void {
   const held = findPlace(root, place)
   if (!held) return () => undefined
   held.focus({ preventScroll: true })
   if (place.to === null || !held.closest('[data-stale]')) return () => undefined
-  // 지켜보는 동안 사용자가 화면을 눌러 초점을 옮겼는가 — 빈 자리를 누르면 초점이 body 로 가서, 줄 요소가 빠져 떨어진 초점(body)과
-  // activeElement 만으로는 가를 수 없다. 그래서 누름(pressed)과 「그 요소가 붙은 채 초점을 잃음」(away)이 둘 다 있을 때만 사용자가 옮긴 것으로
-  // 본다 — 스크롤 막대 누름 · 터치 끌기처럼 초점을 그 요소에 둔 누름도, 누름 없이 떨어진 초점도 세지 않는다. 요소를 떼는 도중 아직 붙은 채로
-  // focusout 을 내는 브라우저(Chrome)가 있어 붙음은 그 자리가 아니라 그 일이 끝난 뒤(미세과제)에 본다. 창을 떠날 때의 focusout 은
-  // activeElement 가 그 요소로 남아 세지 않고, 그 요소로 초점이 돌아오면 다시 「잃지 않음」 으로 본다. 키 입력은 누름으로 세지 않는다(Tab 은
-  // 다른 요소로, 화살표 · PageDown 은 그 요소에 둔 채 스크롤).
-  let pressed = false
+  // 지켜보는 동안 누름이 초점을 뺐는가(away) — 빈 자리를 누르면 초점이 body 로 가서, 줄 요소가 빠져 떨어진 초점(body)과 activeElement
+  // 만으로는 가를 수 없다. 그래서 누름 표지(pressing)를 그 누름 일(task) 안에서만 살리고 — 누름이 세우고 다음 일(setTimeout 0)에 걷는다 —
+  // 표지가 선 동안 온 focusout 만 본다: 초점을 잃은 요소가 그 일이 끝난 뒤(미세과제)에도 붙은 채 초점을 쥐지 않았으면 누름이 초점을 뺀 것이다.
+  // 그 요소는 지켜보는 줄이든(빈 자리 누름) 키보드로 옮겨 간 다른 요소든(그 뒤 빈 자리 누름) 같다. 스크롤 막대 누름 · 터치 끌기처럼 초점을
+  // 옮기지 않는 누름은 focusout 이 없어, 누름 없이 떨어진 초점 · 키보드로 옮긴 초점(Tab · 화살표 · PageDown)은 표지가 없어 세지 않는다 — 앞서
+  // 누름이 있었어도 그 일이 지나면 표지는 없다. 터치 누름은 초점을 pointerdown 이 아니라 그 뒤 mousedown 일에서 옮기므로 둘 다 표지를 세운다.
+  // 요소를 떼는 도중 아직 붙은 채로 focusout 을 내는 브라우저(Chrome)가 있어 붙음은 그 자리가 아니라 그 일이 끝난 뒤에 보고, 창을 떠날 때의
+  // focusout 은 activeElement 가 그 요소로 남아 세지 않는다. 지켜보는 줄로 초점이 돌아오면 다시 「빼지 않음」 으로 본다(다른 요소로 들어온
+  // 초점은 그대로 둔다).
+  let pressing = false
+  let pressEnd: ReturnType<typeof setTimeout> | undefined
   let away = false
   const onPress = () => {
-    pressed = true
+    pressing = true
+    clearTimeout(pressEnd)
+    pressEnd = setTimeout(() => {
+      pressing = false
+      pressEnd = undefined
+    }, 0)
   }
   const onLeave = (event: FocusEvent) => {
-    if (event.target !== held) return
+    const lost = event.target
+    if (!pressing || !(lost instanceof Element)) return
     queueMicrotask(() => {
-      if (held.isConnected && document.activeElement !== held) away = true
+      if (lost.isConnected && document.activeElement !== lost) away = true
     })
   }
   const onBack = (event: FocusEvent) => {
@@ -103,23 +114,26 @@ export function returnFocusTo(root: HTMLElement, place: ReturnPlace): () => void
     } else if (active !== null && active !== document.body) {
       // 줄 요소가 빠졌는데 초점이 다른 데 있으면 사용자가 옮긴 것 — 손대지 않는다.
       return
-    } else if (pressed && away) {
-      // 줄 요소가 빠졌고 초점은 body 지만 그 사이 사용자가 화면을 눌러 그 요소에서 초점을 뺐다 — 빈 자리를 눌러 놓은 초점이라 손대지 않는다.
+    } else if (away) {
+      // 줄 요소가 빠졌고 초점은 body 지만 그 사이 누름이 초점을 뺐다 — 빈 자리를 눌러 놓은 초점이라 손대지 않는다.
       return
     }
-    // 그 요소가 다른 갈 곳을 그리게 됐거나, 새 답의 표가 줄어 그 줄 요소(key = 원래 차례)가 빠져 초점이 떨어졌으면(body · null — 누름으로
-    // 옮긴 것이 아님) 옮겨 간 같은 줄을 한 번 다시 찾는다. 없으면 초점을 놓는다(빠진 요소는 이미 놓였다).
+    // 그 요소가 다른 갈 곳을 그리게 됐거나, 새 답의 표가 줄어 그 줄 요소(key = 원래 차례)가 빠져 초점이 떨어졌으면(body · null — 누름이
+    // 뺀 것이 아님) 옮겨 간 같은 줄을 한 번 다시 찾는다. 없으면 초점을 놓는다(빠진 요소는 이미 놓였다).
     const moved = findPlace(root, place)
     if (moved) moved.focus({ preventScroll: true })
     else if (held.isConnected) held.blur()
   })
   function stop() {
     observer.disconnect()
+    clearTimeout(pressEnd)
     document.removeEventListener('pointerdown', onPress, { capture: true })
+    document.removeEventListener('mousedown', onPress, { capture: true })
     document.removeEventListener('focusout', onLeave, { capture: true })
     document.removeEventListener('focusin', onBack, { capture: true })
   }
   document.addEventListener('pointerdown', onPress, { capture: true, passive: true })
+  document.addEventListener('mousedown', onPress, { capture: true, passive: true })
   document.addEventListener('focusout', onLeave, { capture: true })
   document.addEventListener('focusin', onBack, { capture: true })
   observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-stale', 'data-return-to'] })
