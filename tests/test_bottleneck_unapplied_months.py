@@ -27,6 +27,7 @@ from capa_simulation.components.home_lob_figures import build_lob_summary_figure
 from capa_simulation.components.home_preference import HOME_SUMMARY_MAKE_KEY
 from capa_simulation.components.home_rendering import HOME_DRAWN_CONDITIONS_KEY
 from capa_simulation.components.home_summary_workbook import CAPA_LABEL, LOB_SHEET
+from capa_simulation.components.process_labels import ProcessLabels
 from capa_simulation.home_state import HOME_SUMMARY_SHEET_MEMO_KEY
 from capa_simulation.services.advance_load import (
     apply_advance_to_securement,
@@ -199,17 +200,26 @@ def test_a_month_without_any_bottleneck_draws_blank_through_every_builder() -> N
     assert 202603 not in set(top5["생산계획년월"])
     assert 202603 not in set(details["생산계획년월"])
 
-    build_lob_summary_figures(
+    # 표시명이 있는 화면 — 빈 달 B/N 막대 풍선 자료(customdata)의 공정 칸에 결측 글자가 새지 않는다.
+    labels = ProcessLabels(version=1, labels={"DEMO_A": "DEMO_Alpha"})
+    figures = build_lob_summary_figures(
         monthly_density=density,
         monthly_top5=top5,
         bottleneck_capacity=capacity,
         lob_summary=summary,
         month_labels=LABELS,
         thresholds=THRESHOLDS,
+        process_labels=labels,
     )
-    build_bottleneck_detail_figures(
-        monthly_bottleneck_details=details, month_labels=LABELS, thresholds=THRESHOLDS
+    figures += build_bottleneck_detail_figures(
+        monthly_bottleneck_details=details,
+        month_labels=LABELS,
+        thresholds=THRESHOLDS,
+        process_labels=labels,
     )
+    for figure in figures:
+        texts = _figure_texts(figure)
+        assert texts and not [text for text in texts if NAN.search(text)]
 
     official = build_official_summary(
         months=MONTHS,
@@ -330,7 +340,8 @@ finally:
     )
 
 
-NAN = re.compile(r"\b(?:nan|NaN|None|<NA>)\b")
+# `<NA>` 는 앞뒤가 글자 칸이 아니라 `\b` 로 묶으면 잡히지 않는다.
+NAN = re.compile(r"\b(?:nan|NaN|None)\b|<NA>")
 
 
 def _figure_texts(figure: Any) -> list[str]:
