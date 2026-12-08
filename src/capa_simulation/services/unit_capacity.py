@@ -42,7 +42,8 @@ UNIT_CAPACITY_DIMENSIONS = [
     "MCP_SEQ",
 ]
 CAPACITY_EXCLUSIONS_ATTR = "excluded_capacity_rows"
-# 측정률 행이 없어 중립값 1.0 으로 이어 간 건수. **세지 않고 메우면 조용히 틀린다.**
+# 측정률 행이 없어 중립값 1.0 으로 이어 간 건수 — 다른 측정률이 값 0 인 경로는 소요가 어차피 0 이라
+# 빼고 센다. **세지 않고 메우면 조용히 틀린다.**
 # 측정률은 분모라 실제가 1 보다 작으면 대당 Capa 과소 → 소요대수 과대 → 확보율 과소(보수 쪽),
 # 1 보다 크면 그 반대(낙관 쪽)로 틀린다.
 CAPACITY_ASSUMPTIONS_ATTR = "assumed_capacity_defaults"
@@ -100,10 +101,28 @@ NEGATIVE_EXCLUDED_COLUMNS = (
     ("Lot 측정률", "Lot 측정률 음수"),
 )
 
-# 측정률 0 은 측정 대상이 아닌 경로로 보고 빈 값과 같이 1.0 을 적용한다. 분모라서 0 을
-# 그대로 두면 나눌 수 없어 예전에는 행을 통째로 뺐지만, 원천에서 0 과 빈 값이 같은 뜻으로
-# 들어오는 것이 확인돼 같은 규칙으로 맞췄다. 음수는 입력 오류라 그대로 제외한다.
-MEASUREMENT_RATIO_ZERO_DEFAULT = 1.0
+# 측정률의 빈 값과 행 없음에 쓰는 중립값 — 「측정으로 깎이지 않는다」. 지어낸 수가 아니다.
+MEASUREMENT_RATIO_NEUTRAL = 1.0
+# 측정률 **값 0** 은 「측정 0%」 — 그 경로는 그 STEP 을 지나지 않아 소요가 0 이다(원천과 같다,
+# 2026-12-08 사용자 결정 — 사내 리뷰 202612011100 발견 4). 분모가 0 이라 대당 Capa 는 수가 없다.
+# 그래서 경로를 빼지 않고 남기되 대당 Capa 칸을 비우고, 소요대수가 그 경로를 0 으로
+# 센다(`required_equipment`). 빼면 「대당 Capa 없음」 으로 세어 고칠 것이 없는 경고가 늘 뜨고,
+# 1.0 으로 메우면 그 경로 소요가 원천보다 크다. 빈 값 · 행 없음은 중립값 그대로다. 소요가 늘 0 이라
+# 그 경로의 다른 칸(효율 · 편중률 …)은 빈 값 · 0 이하 검사를 받지 않는다(계산을 멈추지 않는다).
+MEASUREMENT_RATIO_COLUMNS = ("Lot 측정률", "WF측정률")
+
+
+def zero_measured(frame: pd.DataFrame) -> pd.Series:
+    """두 측정률 가운데 하나라도 값 0 인 행 — 대당 Capa 칸이 비고 그 경로 소요가 0 이다.
+
+    빈 값(NaN)은 0 이 아니다 — 계산은 빈 값 · 행 없음을 중립값으로 메운 뒤에 부른다. 공정 Capa
+    상세의 경로 인자 검산(`process_capa_detail.route_factor_product`)도 같은 판정을 쓴다.
+    """
+    mask = pd.Series(False, index=frame.index)
+    for column in MEASUREMENT_RATIO_COLUMNS:
+        mask |= pd.to_numeric(frame[column], errors="coerce").eq(0).fillna(False).astype(bool)
+    return mask
+
 
 # Main 행 UPEH 가 0 이하면 대당 Capa 도 0 이 된다. 예전에는 `대당 Capa 0 이하` 로만 적혀
 # 분모·분자 어느 쪽이 문제인지 알 수 없었다. 원천 접힘으로 0 이 저장되는 일이 실제로 있어
@@ -125,6 +144,9 @@ RUN_RATE_EXCLUSION_REASON = "CAPA_RUN_RATE 0 이하"
 # 상태(`_VALUE_OK` …)와, 숫자가 아닌 값이 있는 표만 원래 적힌 값.
 _CHECK_STATUS = "_검사상태:"
 _CHECK_RAW = "_검사원래값:"
+# 행이 없어 중립값으로 이은 행 표지(측정률 표만 — 그런 행이 있을 때만). 가정 셈은 두 측정률을 다
+# 붙인 뒤에 센다 — 다른 측정률이 값 0 인 경로는 소요가 어차피 0 이라 가정이 숫자를 바꾸지 않는다.
+_CHECK_UNMATCHED = "_행없음:"
 _JOINED = "_연결"
 # 붙은 칸의 상태. 제외 마스크 뒤에 남은 행에서만 본다(`_raise_on_unusable_values`).
 _VALUE_OK = 0
@@ -252,8 +274,6 @@ def calculate_unit_capacity(
         empty_result.attrs[CAPACITY_ASSUMED_MONTHS_ATTR] = {}
         return empty_result
 
-    assumed: dict[str, int] = {}
-    assumed_months: dict[str, set[int]] = {}
     result = performance
     pending: list[_PendingCheck] = []
     for reference, keys, value_column, table_name, neutral in (
@@ -261,8 +281,8 @@ def calculate_unit_capacity(
         (vital, VITAL_KEYS, "편중률", "RQ_VITAL", None),
         (module, MODULE_KEYS, "모듈수", "RQ_MODULE", None),
         (run_day, RUN_DAY_KEYS, "RUN_DAY", "RQ_RUN_DAY", None),
-        (lot_ratio, PERFORMANCE_KEYS, "Lot 측정률", "RQ_LOT_RATIO", 1.0),
-        (wf_ratio, PERFORMANCE_KEYS, "WF측정률", "RQ_WF_RATIO", 1.0),
+        (lot_ratio, PERFORMANCE_KEYS, "Lot 측정률", "RQ_LOT_RATIO", MEASUREMENT_RATIO_NEUTRAL),
+        (wf_ratio, PERFORMANCE_KEYS, "WF측정률", "RQ_WF_RATIO", MEASUREMENT_RATIO_NEUTRAL),
     ):
         result, check = _join_reference(
             result,
@@ -271,16 +291,15 @@ def calculate_unit_capacity(
             value_column,
             table_name,
             missing_value_default=neutral,
-            assumed=assumed if neutral is not None else None,
-            assumed_months=assumed_months if neutral is not None else None,
         )
         pending.append(check)
+    assumed, assumed_months = _count_assumed(result, pending)
     check_columns = [column for check in pending for column in check.columns]
 
     # 계산 대상 행을 먼저 확정한다. 어차피 빠질 행의 다른 기준값 때문에 화면 전체가 멈추면 그 값을
-    # 고칠 편집기조차 열리지 않는다. 0 을 1.0 으로 올리는 것이 먼저다 — 뒤에 두면 이미 뺀 행을
-    # 되살릴 수 없다. 빈 값·숫자 아님·연결값 없음 칸은 비교가 거짓이라(NaN) 그 칸으로는 빠지지
-    # 않는다 — 다른 칸으로 빠지지 않으면 아래 검사가 멈춘다.
+    # 고칠 편집기조차 열리지 않는다. 측정률 0 인 경로는 빠지지 않지만(대당 Capa 칸이 빈 채 결과에
+    # 남는다) 소요가 늘 0 이라 아래 검사에서는 뺀다. 빈 값·숫자 아님·연결값 없음 칸은 비교가
+    # 거짓이라(NaN) 그 칸으로는 빠지지 않는다 — 다른 칸으로 빠지지 않으면 아래 검사가 멈춘다.
     excluded_frames: list[pd.DataFrame] = []
     nonpositive_upeh = result["환산_UPEH"].le(0)
     excluded_frames.append(
@@ -295,7 +314,6 @@ def calculate_unit_capacity(
     result = result.loc[~nonpositive_run_rate].copy()
 
     for column, reason in NEGATIVE_EXCLUDED_COLUMNS:
-        result[column] = result[column].mask(result[column].eq(0), MEASUREMENT_RATIO_ZERO_DEFAULT)
         negative_ratio = result[column].lt(0)
         excluded_frames.append(_exclusion_rows(result, negative_ratio, reason, check_columns))
         result = result.loc[~negative_ratio].copy()
@@ -303,18 +321,24 @@ def calculate_unit_capacity(
     # 빈 값·숫자 아님·연결값 없음은 **제외 뒤에 남은 행에서만** 본다(2026-11-01 사용자 결정 —
     # `docs/TODO.md` 3장, 0655 결정 7). 어차피 빠질 경로에만 붙은 빈 칸 하나가 공정 전체의 계산을
     # 멈추면, 고칠 수 없는 저장 리비전(append-only)은 다시 등록하는 길밖에 없었다. 같은 칸의 0 이
-    # 아래 0 이하 검사에서 통과하던 것과도 이제 같다.
+    # 아래 0 이하 검사에서 통과하던 것과도 이제 같다. 측정률 0 경로(`zero_measured`)도 두 검사에서
+    # 함께 뺀다 — 소요가 늘 0 이라 그 경로의 다른 칸은 숫자를 바꾸지 않는다(같은 결정의 취지).
+    zero = zero_measured(result)
+    checked = result.loc[~zero]
     for check in pending:
-        _raise_on_unusable_values(result, check)
+        _raise_on_unusable_values(checked, check)
     result = result.drop(columns=check_columns)
+    checked = checked.drop(columns=check_columns)
 
     for column, table_name, keys in (
         ("편중률", "RQ_VITAL", VITAL_KEYS),
         ("모듈수", "RQ_MODULE", MODULE_KEYS),
         ("RUN_DAY", "RQ_RUN_DAY", RUN_DAY_KEYS),
     ):
-        _assert_positive(result, column, table_name, keys)
+        _assert_positive(checked, column, table_name, keys)
 
+    # 측정률 0 경로는 대당 Capa 칸이 빈다(`MEASUREMENT_RATIO_COLUMNS` 위 주석) — 0 으로 나누지
+    # 않는다. 그 경로의 다른 인자가 비거나 0 이하여도 칸은 빈 그대로다.
     result["대당 Capa"] = (
         result["환산_UPEH"]
         * 24.0
@@ -322,12 +346,13 @@ def calculate_unit_capacity(
         / result["편중률"]
         * result["모듈수"]
         * result["RUN_DAY"]
-        / result["Lot 측정률"]
-        / result["WF측정률"]
+        / result["Lot 측정률"].mask(zero)
+        / result["WF측정률"].mask(zero)
     )
-    # 여기까지 온 행은 모든 인자가 양수다(UPEH·CAPA_RUN_RATE 는 위에서 뺐고, 편중률·모듈수·
-    # RUN_DAY 는 하드 오류, 측정률은 0 → 1.0). 그래서 이 제외는 언더플로 같은 경우만 받는
-    # 마지막 안전망이다 — 사유를 보고 원인을 찾을 수 없으니 여기 걸리는 것이 정상은 아니다.
+    # 측정률 0 이 아닌 행은 모든 인자가 양수다(UPEH·CAPA_RUN_RATE 는 위에서 뺐고, 편중률·모듈수·
+    # RUN_DAY 는 하드 오류, 측정률은 양수). 0 경로는 칸이 비어 이 비교에 걸리지 않는다.
+    # 그래서 이 제외는 언더플로 같은 경우만 받는 마지막 안전망이다 — 사유를 보고 원인을 찾을 수
+    # 없으니 여기 걸리는 것이 정상은 아니다.
     nonpositive_capacity = result["대당 Capa"].le(0)
     excluded_frames.append(_exclusion_rows(result, nonpositive_capacity, "대당 Capa 0 이하", []))
     result = result.loc[~nonpositive_capacity].copy()
@@ -339,9 +364,7 @@ def calculate_unit_capacity(
     )
     output.attrs[CAPACITY_EXCLUSIONS_ATTR] = pd.concat(excluded_frames, ignore_index=True)
     output.attrs[CAPACITY_ASSUMPTIONS_ATTR] = assumed
-    output.attrs[CAPACITY_ASSUMED_MONTHS_ATTR] = {
-        table: tuple(sorted(months)) for table, months in assumed_months.items()
-    }
+    output.attrs[CAPACITY_ASSUMED_MONTHS_ATTR] = assumed_months
     return output
 
 
@@ -503,11 +526,12 @@ class _PendingCheck(NamedTuple):
     keys: list[str]
     status: str
     raw: str | None
+    unmatched: str | None = None
 
     @property
     def columns(self) -> list[str]:
         """검사가 끝나면 지울, 붙이며 더한 칸."""
-        return [self.status] if self.raw is None else [self.status, self.raw]
+        return [column for column in (self.status, self.raw, self.unmatched) if column is not None]
 
 
 def _join_reference(
@@ -518,22 +542,22 @@ def _join_reference(
     table_name: str,
     *,
     missing_value_default: float | None = None,
-    assumed: dict[str, int] | None = None,
-    assumed_months: dict[str, set[int]] | None = None,
 ) -> tuple[pd.DataFrame, _PendingCheck]:
     """기준정보 한 표를 붙인다. **연결값이 없을 때의 처리가 표마다 다르다.**
 
     `missing_value_default` 가 **선언된 표만** 행이 없어도 그 값으로 이어 간다. 측정률
     둘이 그렇고, 1.0 은 「측정으로 깎이지 않는다」는 중립값이지 지어낸 수가 아니다 —
-    빈 값과 `0` 은 이미 같은 결정을 받고 있다(`MEASUREMENT_RATIO_ZERO_DEFAULT`,
-    `reference_transformer` 의 파생 단계, AGENTS.md 측정률 절). 행 부재만 하드 오류로
-    남아 있던 것을 같은 선 안으로 들인다.
+    빈 값은 이미 같은 결정을 받고 있다(`MEASUREMENT_RATIO_NEUTRAL`, `reference_transformer` 의
+    파생 단계, 규칙 6장 측정률 절). 값 `0` 은 중립값이 아니라 「측정 0%」 라 메우지 않는다 —
+    그 경로는 대당 Capa 칸이 비고 소요가 0 이다(`zero_measured`). 행이 없어 메운 경로는 칸
+    (`_PendingCheck.unmatched`)에 적어 두고, 가정 건수는 두 측정률을 다 붙인 뒤 `_count_assumed` 가
+    센다 — 다른 측정률이 값 0 인 경로는 소요가 어차피 0 이라 세지 않는다.
 
     **나머지 표는 그대로 멈춘다.** 가동률·편중률·모듈수·가동일수에는 중립값이 없다.
     1.0 을 넣으면 「가동률 100%」 같은 거짓 주장이 되고, 기준정보가 통째로 빠진 배포에서도
     숫자가 나와 버린다.
 
-    가정한 건수는 `assumed` 에 쌓아 화면이 말하게 한다. **세지 않고 메우면 (c) 가 아니라
+    가정한 건수는 attrs 에 실어 화면이 말하게 한다. **세지 않고 메우면 (c) 가 아니라
     (b) 가 된다** — 조용히 틀리는 경로를 하나 더 여는 것이다. 측정률은 분모라 실제가
     1 보다 작으면(표본은 모두 그렇다) 대당 Capa 과소 → 소요대수 과대 → 확보율 과소로
     **보수 쪽**이고, 1 보다 큰 경로에서만 낙관 쪽이다.
@@ -542,9 +566,10 @@ def _join_reference(
     숫자로 검사하면 BOX·PCB 공정이나 UPEH 가 없는 달처럼 어느 경로에도 붙지 않는 행의 빈 칸 하나가
     계산 전체를 멈추고, 그 값을 고칠 편집기조차 못 연다. 그래서 붙은 칸의 상태(빈 값·숫자
     아님·연결값 없음)만 칸에 적어 들고 가고(`_PendingCheck`), 뒤에서 제외될 경로(UPEH·
-    `CAPA_RUN_RATE` 0 이하, 측정률 음수)를 뺀 뒤 남은 행에서 `_raise_on_unusable_values` 가 멈춘다 —
-    0 이하 검사(`_assert_positive`)와 같은 자리다. 표 자체가 깨진 것(컬럼·월 형식·연결 키)은 어느
-    행이 남든 붙일 수 없으므로 여기서 바로 멈춘다.
+    `CAPA_RUN_RATE` 0 이하, 측정률 음수)와 소요가 늘 0 인 측정률 0 경로를 뺀 뒤 남은 행에서
+    `_raise_on_unusable_values` 가 멈춘다 — 0 이하 검사(`_assert_positive`)와 같은 자리 · 같은
+    행이다. 표 자체가 깨진 것(컬럼·월 형식·연결 키)은 어느 행이 남든 붙일 수 없으므로 여기서 바로
+    멈춘다.
     """
     prepared = _prepared_reference(reference, keys, value_column, table_name)
     raw_values = prepared[value_column]
@@ -587,12 +612,31 @@ def _join_reference(
     # 행이 없는 경로만 중립값으로 잇는다. 붙은 칸의 숫자 아님(NaN)은 그대로 둔다 — 그 경로가 다른
     # 까닭으로 빠지면 제외 목록에 지어낸 1.0 이 아니라 빈 칸으로 보인다.
     result.loc[unmatched, value_column] = missing_value_default
-    if assumed is not None:
-        assumed[table_name] = assumed.get(table_name, 0) + int(unmatched.sum())
-    if assumed_months is not None and "생산계획년월" in result.columns:
-        months = pd.to_numeric(result.loc[unmatched, "생산계획년월"], errors="coerce").dropna()
-        assumed_months.setdefault(table_name, set()).update(int(month) for month in months)
-    return result, check
+    unmatched_column = f"{_CHECK_UNMATCHED}{table_name}"
+    result[unmatched_column] = unmatched.to_numpy()
+    return result, check._replace(unmatched=unmatched_column)
+
+
+def _count_assumed(
+    joined: pd.DataFrame, pending: list[_PendingCheck]
+) -> tuple[dict[str, int], dict[str, tuple[int, ...]]]:
+    """측정률 행이 없어 중립값으로 이은 경로 수와 그 달(표마다, 있는 표만) — 두 측정률을 다 붙인
+    뒤에 센다. 다른 측정률이 값 0 인 경로(`zero_measured` — 메운 쪽은 1.0 이라 0 이면 다른 쪽이다)는
+    소요가 어차피 0 이라 가정이 숫자를 바꾸지 않으므로 세지 않는다."""
+    counts: dict[str, int] = {}
+    months: dict[str, tuple[int, ...]] = {}
+    zero = zero_measured(joined)
+    for check in pending:
+        if check.unmatched is None:
+            continue
+        assumed = joined[check.unmatched].astype(bool) & ~zero
+        if not bool(assumed.any()):
+            continue
+        counts[check.table_name] = int(assumed.sum())
+        if "생산계획년월" in joined.columns:
+            found = pd.to_numeric(joined.loc[assumed, "생산계획년월"], errors="coerce").dropna()
+            months[check.table_name] = tuple(sorted({int(month) for month in found}))
+    return counts, months
 
 
 def _raise_on_unusable_values(joined: pd.DataFrame, check: _PendingCheck) -> None:

@@ -75,7 +75,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 7,
     },
     "docs/rules/09-streamlit-implementation.md": {
-        "날짜": 147,
+        "날짜": 146,
         "사용자 결정": 10,
         "가지 이름": 0,
         "보드 답": 4,
@@ -87,8 +87,8 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/rules/10-local-files-security.md": {
-        "날짜": 10,
-        "사용자 결정": 7,
+        "날짜": 8,
+        "사용자 결정": 5,
         "가지 이름": 0,
         "보드 답": 1,
     },
@@ -124,13 +124,13 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/reference/files/app-and-ui.md": {
-        "날짜": 201,
+        "날짜": 199,
         "사용자 결정": 37,
         "가지 이름": 0,
         "보드 답": 29,
     },
     "docs/reference/files/components.md": {
-        "날짜": 257,
+        "날짜": 255,
         "사용자 결정": 42,
         "가지 이름": 0,
         "보드 답": 15,
@@ -153,7 +153,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "가지 이름": 0,
         "보드 답": 8,
     },
-    "docs/TODO.md": {"날짜": 655, "사용자 결정": 75, "가지 이름": 68, "보드 답": 80},
+    "docs/TODO.md": {"날짜": 605, "사용자 결정": 70, "가지 이름": 65, "보드 답": 79},
 }
 
 GROWN = (

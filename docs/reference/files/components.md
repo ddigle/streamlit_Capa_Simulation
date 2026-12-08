@@ -168,8 +168,8 @@
     전체로 오르는 자리는 셋이다 — ① 받기 콜백 · 「한 단계 되돌리기」 는 끝에서 머리 표지(`master_head`)가 바뀌었으면
     올린다(`fragment_scope.escalates` — 깨끗한 편집본의 첫 칸 · 저장본으로 돌아온 칸 · 끊긴 제 저장 뒤 칸은 그
     상호작용이 앱 전체 회차가 되어 ack 가 그 회차에 실린다). 작은 편집표 칸도 적용 전 편집이 서거나 걷히면 편집표
-    `on_change` 끝에서 올린다(`render_small_editor(rise=…)` — 편집표는 떠나기 명부 밖이라 탭 줄 붙들기가 새 data 를
-    0.4초만 기다려, 본문 뒤에서 올리면 구역 회차가 그보다 길 때 그 뒤 앱 전체 회차와의 틈에 놓인다 — 9장 R8. 같은 요청에
+    `on_change` 끝에서 올린다(`render_small_editor(rise=…)` — 편집표는 떠나기 명부 밖이라 본문 뒤에서 올리면 구역 회차가
+    끝난 뒤에야 떠나기 글이 탭 줄에 선다 — 9장 R8. 같은 요청에
     그 표의 작업 줄 · 삭제 확인 단추 누름이 실리면 콜백 끝 올리기가 그 누름을 버리므로 올리지 않고 ③ 이 올린다),
     ② 「리비전 저장」 · 「모두 버리기」 · 「엑셀·CSV로 한꺼번에」
     팝업 열기(메뉴 · 첫 화면) · 「최신 rN 불러오기(변경 버림)」(옮겼을 때 — `equipment_scenario_status._load_latest`)는 하는
@@ -600,7 +600,8 @@
       들어가기라 이 창에 걸리지 않는다 — 편집을 남긴 채 같은 쪽에서 `goto`·`reload` 하는 드라이버는 `dialog` 를 받아 넘겨야 한다.
     - 묻기는 앞 회차 data 의 `leave` 로 정하므로, 편집표 칸을 쓰는 중이거나 막 적용(Enter)한 직후의 누름은 그 편집을 실은
       회차가 돌아올 때까지 붙든다(`page_tabs.js` 의 순수 구획 `<tabs-hold>` — 누를 때 포커스가 편집표였거나 마지막 편집표
-      입력이 5초 안이면, 앱 회차가 끝나고 새 data 가 오거나 0.4초가 지날 때까지, 최대 `BUSY_MS`). 붙들지 않으면 확인
+      입력이 5초 안이거나 glide 편집이 부른 회차가 돌면, 앱 회차가 끝나고(그 회차는 조용함도) 새 data 가 오거나
+      0.4초가 지날 때까지, 최대 `BUSY_MS`). 붙들지 않으면 확인
       없이 옮기고 편집이 말없이 사라졌다(E2E 결함). 편집표는 glide 격자(`stDataFrame`)와 칸 편집기 틀(`gdg-clip-region`),
       그리고 그림자 DOM Components v2 편집 칸(가용설비 현황 설비 마스터 표·오른쪽 칸과 기준 정보 · 생산 계획 · 접속 명단 편집 그리드
       `reference_grid_keys.GRID_HOST` · `plan_grid_keys.HOSTS` · `page_tabs.ACCESS_LIST_GRID_HOST`, 시나리오 목록 표 — `page_tabs.EDIT_HOST_KEYS`, 탭 줄 data
@@ -901,25 +902,29 @@
   함께 보낸다(자리를 먹지 않는다). 시험은 `tests/test_boot_stop.py`.
   개발자가 참고 줄과 짝을 맞출 자리로 Admin 「통합인증 점검」 최근 사건 고리에 사건 `boot_fail`(사유 코드 = 갈래 키 · `kind` = 오류 종류 — 표의 사유 코드 칸은 「<갈래> · <종류>」)을 한 줄 남긴다(`auth.runtime.note_boot_failure`, 보드 boot-record — C-DEP 에는 서버 로그 창구가 없다). 같은 갈래가 이어지면 처음 한 번만(회차 · 「다시 시도」 · 다른 사람의 새 탭마다 쌓지 않는다)이고 `app.py` 가 부트스트랩이 저장소를 열고 끝낸 회차(공식버전이 없어도 — 「해 봤다」 표지 `OFFICIAL_BOOTSTRAP_ATTEMPTED_KEY` 가 그 회차에 새로 선다. 이미 올라온 세션 · 해 본 세션의 회차는 저장소를 열지 않아 끊지 않는다)에 `note_boot_success` 로 이어짐을 끊는다. 이어짐 표지는 통합인증 프로세스 상태(`runtime.reset` 이 비운다)에 있다. 새 알림 번호 · 감사 대응은 없다.
 - `src/capa_simulation/components/intro_overlay.py` — 탭을 처음 연 사용자의 첫 로딩을 덮는 입장 화면이다. 다
-  그려지면 `Detail`(원래 화면)·`Summary`(최신 공식버전 여섯 달 요약)로 들이고 같은 탭에서는 다시 띄우지 않는다.
+  그려지면 `Home`(원래 화면)·`Summary`(최신 공식버전 여섯 달 요약)로 들이고 같은 탭에서는 다시 띄우지 않는다.
   실행이 끝났을 때 앱 시작 실패 표지(`boot_stop.BOOT_STOP_ATTRIBUTE`)가 있으면 「준비 완료」 대신 상태 낱말 「열지 못함」, 끝낸
   단계까지만 끝남 · 멈춘 칸은 실패 색(`die-short`) + 「멈춤」, 상태 줄 아래 까닭 한 줄(풍선이 아니라 글)이다. Summary 단추는
   잠근 채 까닭 풍선(경고 한 줄 — 요약이 오지 않는다, UI-INP-07)이고, 장면에는 끝남 대신 멈춤(`progress.halted` — 신호로 끝낸
   단계만큼만 덮고 검사 원을 멈춤)을 보낸다. 표지는 그릴 때마다 다시 읽는다(「다시 시도」 로 붙으면 걷혀 풍선 · 펼침이 돌아온다).
-  Summary 머리 줄 Detail 왼쪽의 ← 가 입장 화면(커버)으로 되돌린다 — 장면 메시지 `summary-off` 가 차트를 걷고 웨이퍼
-  색·그늘을 입장 모습으로 돌리며, 다시 보낼 자리에서 `summary-on` 을 대신한다. 커버 셋째 단추 `Introduce` 는 40초
-  티저(`intro_overlay_assets/capa-teaser.html`, `INTRODUCE_TEASER_PATH`)를 오버레이 안 전체 화면 틀(blob 주소)에 띄운다
-  — 단추에서 원이 퍼지고 ←·Esc 는 그 단추로 접히며, 티저 머리 `Detail` 은 곧장 앱이다. 셋 모두 티저의 `TEASER.pause()`
-  로 재생을 멈춘다 — 티저는 재생 때 남은 소리를 미리 잡아 두므로 층만 숨기면 40초 끝까지 소리가 난다. 다시 열면 멈춘 자리에
-  서 있고 티저 안 `Space` 로 잇는다. 티저가 덮은 동안 장면 워커는 쉬고, Summary 처럼 들어갈 준비가 끝나면 선다.
-  운영 서버에서는 `Introduce` 단추가 화면 등급 개발자에게만 선다 — 다른 사람의 커버는 `Detail` · `Summary` 두 단추다
-  (2026-11-24 정식판 마감 2-A 의 티저 몫 — 합성 수치가 든 대회 사본, 판정은 `intro_summary.teaser_payload` · JS 는
-  `teaser.available` 만 본다).
+  Summary 머리 줄 Home 왼쪽의 ← 가 입장 화면(커버)으로 되돌린다 — 장면 메시지 `summary-off` 가 차트를 걷고 웨이퍼
+  색·그늘을 입장 모습으로 돌리며, 다시 보낼 자리에서 `summary-on` 을 대신한다. 커버 바탕(`.backdrop` — 장면 캔버스 밑)에는 소개
+  영상 여러 편(`INTRO_VIDEOS` — 이름 · 초 · 꼴, `static/intro/<이름>.mp4` · `-poster.jpg`, 목록은 처음 뜰 때의
+  `data.videos` = `intro_videos()`)이 소리 없이 돈다. 장면은 영상이 있으면 원형 펼침 안쪽에 웨이퍼 맵 대신 구멍과 그늘
+  (`drawFilmVeil`)을 그리고, 펼침을 처음 그린 프레임에 `revealed` 로 바탕을 드러낸다. 넓은 화면은 편마다 꼴(`data-look`),
+  펠트 · 픽셀은 자리를 비운 커버 판(`INTRO_COVER_CUTS`)을 깔아 글자를 영상 좌표로 박는다(5:4~12:5 밖은 원래 판). 처음 편은
+  무작위이되 바로 전에 띄운 편(`localStorage` `capa-intro-last-clip`)은 빼고, 한 편이 `until`(엔드 카드 앞)이나
+  끝에 닿으면 로딩 중엔 다른 편, `Home` 이 켜진 뒤엔 처음부터. 단추 줄(`.film` — 몇째 편 점 ·
+  `소리 켜기` · `다음 영상` · `크게 보기`)은 인트로가 끝나면 뜨고 Summary 에서는 걷힌다. 커버를 떠나면 멈추고 소리를
+  끄며, Summary 에선 무채색으로 가라앉고 돌아오면 이어 돈다. 동작 줄이기면 첫 장면 그림이다. `크게 보기` · `Introduce` 는 지금 편 원래 판을 전체 화면 틀(`<video controls>`)에 바탕이 돌던 자리부터
+  소리와 함께 끝까지 띄우고(원형 펼침, ←·Esc 는 접힘, 틀 머리 `Home` 은 곧장 앱 — 로딩 중엔 「준비 중」), 닫으면 본 자리를
+  바탕에 넘긴다(엔드 카드를 지났으면 끝). 못 받은 편은 빼고, 하나도 못 받으면 바탕을 웨이퍼 맵으로 되돌리고 단추 줄과
+  `Introduce` 를 걷는다. 등급과 상관없다. `localStorage` 에 쓰는 것은 그 키 하나다.
   `site/contest-deck/index.html`(GitHub Pages 발표 덱)은 앱이 쓰지 않는다.
   - Components v2 하나이고 자산은 `intro_overlay_assets/`(`intro.html`·`intro.css`·`intro.js`)다. 움직임은 워커
     OffscreenCanvas 에서 돈다 — 워커로 가는 `scene()`·`summaryGrid()` 는 그 파일의 다른 이름을 쓰지 않는다.
   - 등록 JS·`data` 는 회차마다 같고 색은 테마와 무관한 `tokens.INTRO_PALETTE` 다. 파이썬으로 가는 길은
-    `intro_summary` 의 trigger 둘뿐이다 — 「준비 중」 GAP 다시 받기(`refresh`)와 Introduce 티저 받기(`teaser`).
+    `intro_summary` 의 trigger 하나뿐이다 — 「준비 중」 GAP 다시 받기(`refresh`). 바탕 영상은 정적 서빙 주소로 받는다.
   - 부분 글꼴 둘(`archivo-capa.woff2`·`archivo-capa-number.woff2`, `OFL.txt`)에 없는 글자를 쓰면
     `FONT_SUBSET_TEXT` 를 고치고 다시 만든다. 심볼 넷(`static/icons/capa_mark.svg` 포함)은 `test_intro_overlay` 가 맞춘다.
   - 입장 화면 타이틀(앱 이름 두 줄 `TITLE_LINES`)은 `intro.css` `.title` 의 `text-transform: uppercase` 로 대문자(「S.PKG CAPA / AX MANAGEMENT」)로 보인다 — 글자는 앱 이름 표기 그대로이고 부분 글꼴에 대문자도 든다. 사이드바 · 머리 줄 앱 이름 라벨은 표기 그대로다.
@@ -931,7 +936,7 @@
   - 덮개 밑에 뜬 Streamlit 팝업은 덮개가 닫는다(순수 구획 `<intro-dialogs>`). 없는 화면 주소(꺼진 모듈 화면·주소를 바꾼 옛
     화면)로 처음 오면 Streamlit 이 「Page not found」 팝업을 연다. 1.63 팝업(react-aria 모달)은 body 의 다른 자식을 inert 로
     묶어, body 직속인 덮개 호스트가 눈으로는 맨 위인데 누름을 받지 못했다 — 첫 누름이 보이지 않는 팝업 바탕으로 가 팝업만
-    닫고 Detail 을 두 번 눌러야 들어갔다(키보드 Enter 는 팝업에 갇혔다, E2E 결함). 덮개가 보이는 동안은 앱이 inert 라 사람이 연
+    닫고 Home 을 두 번 눌러야 들어갔다(키보드 Enter 는 팝업에 갇혔다, E2E 결함). 덮개가 보이는 동안은 앱이 inert 라 사람이 연
     팝업일 수 없으므로, 호스트에 inert·aria-hidden 이 붙으면(`MutationObserver`) 팝업(`stDialog`)마다 그 대화 상자에 Esc 를
     보내 닫는다 — 첫 누름이 하던 일이라 팝업 글은 전처럼 보이지 않고 HOME 이 열린다. 보낸 Esc 는 덮개 키 처리(Summary 의
     Esc)가 지나친다. 덮개를 감춘 문서(같은 탭에서 이미 들어간 뒤)에서는 건드리지 않는다 — 그때 팝업은 보이고 사람이 닫는다.
@@ -958,13 +963,8 @@
   `<tabs-history-install>`)을 떼어 입장 화면 등록 JS 앞에 싣는 글로 낸다. 글은 탭 줄 자산 한 벌이다(옮기지 않는다 — 두 벌이면
   한쪽만 고쳐 다른 지킴이가 먼저 걸린다). 컴포넌트를 등록하지 않아 `page_tabs` 를 불러오지 않는 모듈이 쓸 수 있다.
 - `src/capa_simulation/components/intro_summary.py` — 입장 화면 Summary 의 값(최신 공식버전 요약 + 토글 셋
-  `toggles`)과 Introduce 티저 칸(`teaser`)을 `capa_intro_summary` 로 보내고 사이드바 앱 이름 라벨을 세운다. 계산은
-  `services/official_summary.py`.
-  - 티저 본문(약 1MB)은 입장 화면이 `teaser` trigger 로 달라고 한 회차에만 읽어 싣는다(`teaser_payload`) — 받은 값
-    JS 가 `teaser` 를 떼어 따로 넘기므로 워커로 가는 요약에는 티저가 없다. Streamlit 정적 경로는 HTML 을 글자로 보내
-    쓸 수 없어 이 길이다. 운영 서버에서는 구현 중 화면 숨김(`sso_identity.unfinished_hidden`)과 같은 동작
-    `screen.unfinished` 를 할 수 없는 회차에 달라고 해도 `available: false` 다(표지는 그 회차에 걷음 — 2026-11-24 정식판 마감
-    2-A 의 티저 몫). 등급 창구는 늦게 읽는 대리 `grade_hooks` 로 부른다(`sso_identity` → `app_header` → 이 모듈 고리).
+  `toggles`)을 `capa_intro_summary` 로 보내고 사이드바 앱 이름 라벨을 세운다. 계산은 `services/official_summary.py`. 바탕 영상
+  목록은 이 칸이 아니라 입장 화면이 처음 뜰 때의 값에 실린다(`intro_overlay.intro_videos`).
   - 모든 페이지 앞에서 돌므로 어떤 예외도 내보내지 않는다(`available: false` 와 까닭). 공식 리비전의 결정적
     키로 HOME 과 같은 캐시를 쓰고, 판정 기준은 공용 프로필(`load_global_securement_threshold`)이다.
   - 값은 공식버전의 **모든 달**이다 — HOME 기본 조회기간(`settings.MONTH_SELECTION_*`)으로 `display_month_range`(HOME 과 같은
@@ -1243,7 +1243,7 @@
   - 사내 실데이터는 분포·개수로만 가른다(`difference_distribution`·`ratio_groups`·`scaling_check`·
     `fold_route_cells` 등 → `scripts/inspect_real_data_checks.py`).
   - 사내 확인 스크립트의 정보 줄(원인은 정하지 않고 수 · 비만): Chip 차이율 > 1% 키의 꼴 `chip_outlier_shape`(`8-2C` · `8-2C2`)와
-    덧칸 `chip_tail_mix`(`8-2C3` · `8-2C4`), 소요대수 「기존 0·신규 있음」 가름 `zero_legacy_split`(`8-2Z`), 공정 빈 행의 생산수량
+    덧칸 `chip_tail_mix`(`8-2C3` ~ `8-2C5`), 소요대수 「기존 0·신규 있음」 가름 `zero_legacy_split`(`8-2Z`), 공정 빈 행의 생산수량
     `blank_process_volume`(`8-2P2`).
   - 지표를 더하면 두 스크립트의 계산 사전(`LOAD_BUILDERS`)도 더하고, 산식이 바뀌면 `FORMULA_INPUTS` 도 고친다.
     환산 UPEH(`hourly_rate`) · `time_agreement` 는 `unit_capacity` 의 식 · 상수를 부른다 — 복제하지 않는다.

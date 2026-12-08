@@ -4016,7 +4016,7 @@ def test_the_closeout_2c_2d_marks_and_alerts_are_judged_in_6_46() -> None:
     document = _text()
     assert "6-46 에 있다" in _chapter(document, 1)
     section = _chapter(document, 6)
-    record = section[section.index("\n### 6-46. ") :]
+    record = section[section.index("\n### 6-46. ") : section.index("\n### 6-47. ")]
     intro = record.split("\n- ", 1)[0]
     assert "「2번 선택은 권장안 그대로」" in intro and "갈래는 `next/marks-1124` 다" in intro
     lines = [line for line in record.splitlines() if line.startswith("- ")]
@@ -4087,9 +4087,8 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
 def test_the_heaviest_bundle_look_is_a_ui_acc_04_print_rule_in_v1_52() -> None:
     """v1.52 — 12-02 배포 점검 보드 D2 (다): 줄인 배율 한 객체 묶음의 상자 꼴은 모듈 가운데 가장
     무거운 상태(차례는 `print_fit.js` 표 한 곳). 크기 상한을 올리지 않고 같은 규칙의 인쇄 글을
-    다듬어 넣었다 — 판 기록이 다듬은 곳과 규칙 수를 적는다(판 머리는 v1.51 시험에서 옮김)."""
+    다듬어 넣었다 — 판 기록이 다듬은 곳과 규칙 수를 적는다(판 머리는 v1.53 시험으로 옮김)."""
     document = _text()
-    assert "판 v1.52" in document.split("\n## 1. ")[0]
     rule = {rule.id: rule for rule in _rules()}["UI-ACC-04"]
     assert "줄인 배율의 모듈 묶음은 한 객체(가장 무거운 상태)" in rule.fields["예외"][0]
     code = (
@@ -4205,3 +4204,185 @@ def test_the_closeout_2a_teaser_line_withdraws_the_bundled_decision_on_the_serve
     history = _chapter(_text(), 8)
     v146 = history[history.index("- **v1.46 — 2026-11-24.**") :]
     assert "test_the_operational_server_offers_the_teaser_only_to_the_developer" in v146
+
+
+INTRO_VIDEOS_LINES = {
+    "intro-videos-everyone": (
+        "거둔다 — 운영 서버에서도 등급과 상관없이 누구에게나 카드와 Introduce 를 세운다"
+    ),
+    "intro-videos-pick": "무작위이되 이 브라우저가 카드에서 바로 전에 본 영상은 뺀다",
+}
+
+
+def test_the_intro_videos_withdraw_the_screens_teaser_line_in_6_47() -> None:
+    """v1.53 — 6-47 은 2026-12-02 입장 화면 소개 영상(세 편 · 직전 제외 무작위 · 누구에게나)의
+    판정이다 — 줄마다 줄 id · 무엇, 굵은 글이 고른 꼴, 끝은 「(2026-12-02 · 규칙 id)」 이고 권장이
+    아닌 답은 노출 줄 하나다. 그 답이 거둔 6-42 screens-teaser 줄은 6-47 을 가리키고, 8장 판 기록이
+    함께 선다(판 머리는 v1.54 시험으로 옮김). 1장 안내 줄은 규칙집 분량 상한이 차 있어 더하지
+    않았다(상한 올리기는 사용자 승인)."""
+    document = _text()
+    section = _chapter(document, 6)
+    record = section[section.index("\n### 6-47. ") : section.index("\n### 6-48. ")]
+    intro = record.split("\n- ", 1)[0]
+    assert "「모든 영상을 모두에게」" in intro and "갈래는 `feat/intro-launch-video` 다" in intro
+    lines = [line for line in record.splitlines() if line.startswith("- ")]
+    known = {rule.id for rule in _rules()}
+    found: list[str] = []
+    for line in lines:
+        match = re.match(r"^- ([\w-]+) · .+ → \*\*([^*]+)\*\*.*\((2026-12-02) · ([^()]+)\)$", line)
+        assert match, line[:120]
+        card = match.group(1)
+        found.append(card)
+        assert match.group(2) == INTRO_VIDEOS_LINES[card], card
+        cited = RULE_TOKEN.findall(match.group(4))
+        assert cited and set(cited) <= known, line[:120]
+        assert ("권장이 아닌 답" in line) == (card == "intro-videos-everyone"), card
+    assert tuple(found) == tuple(INTRO_VIDEOS_LINES)
+    closeout = section[section.index("\n### 6-42. ") : section.index("\n### 6-43. ")]
+    teaser = next(item for item in closeout.splitlines() if item.startswith("- screens-teaser · "))
+    assert "이 줄은 6-47 에서 거뒀다" in teaser
+    history = _chapter(document, 8)
+    v153 = history[history.index("- **v1.53 — 2026-12-02.**") :]
+    assert "6-47" in v153 and "screens-teaser" in v153
+    assert "test_every_grade_gets_the_intro_videos_on_the_operational_server" in v153
+    assert "test_the_intro_videos_withdraw_the_screens_teaser_line_in_6_47" in v153
+
+
+INTRO_FILM_LINES = {
+    "intro-film-backdrop": "커버 바탕 전체에 소리 없이 깔고, 오른쪽 카드는 거둔다",
+    "intro-film-cover": (
+        "글자 단 그늘 + 오른쪽 아래 단추 줄(몇째 편 점 · 소리 켜기 · 다음 영상 · 크게 보기)"
+    ),
+}
+
+
+def test_the_intro_film_moves_from_the_card_to_the_cover_backdrop_in_6_48() -> None:
+    """v1.54 — 6-48 은 2026-12-03 입장 화면 소개 영상을 커버 오른쪽 카드에서 커버 바탕으로 옮기고
+    커버 인터페이스를 그 바탕에 맞춘 사용자 요청의 판정이다 — 줄마다 줄 id · 무엇, 굵은 글이 고른
+    꼴, 끝은 「(2026-12-03 · 규칙 id)」 다. 6-47 의 편수 · 고르기 · 누구에게나는 그대로라고 적고,
+    8장 판 기록이 함께 선다(판 머리는 v1.55 시험으로 옮김)."""
+    document = _text()
+    section = _chapter(document, 6)
+    record = section[section.index("\n### 6-48. ") : section.index("\n### 6-49. ")]
+    intro = record.split("\n- ", 1)[0]
+    assert "6-47 의 편수 · 고르기 · 누구에게나는 그대로" in intro
+    lines = [line for line in record.splitlines() if line.startswith("- ")]
+    known = {rule.id for rule in _rules()}
+    found: list[str] = []
+    for line in lines:
+        match = re.match(r"^- ([\w-]+) · .+ → \*\*([^*]+)\*\*.*\((2026-12-03) · ([^()]+)\)$", line)
+        assert match, line[:120]
+        card = match.group(1)
+        found.append(card)
+        assert match.group(2) == INTRO_FILM_LINES[card], card
+        cited = RULE_TOKEN.findall(match.group(4))
+        assert cited and set(cited) <= known, line[:120]
+    assert tuple(found) == tuple(INTRO_FILM_LINES)
+    history = _chapter(document, 8)
+    v154 = history[history.index("- **v1.54 — 2026-12-03.**") :]
+    assert "6-48" in v154
+    assert "test_the_cover_backdrop_plays_the_films_behind_the_entry_and_moves_on" in v154
+    assert "test_the_intro_film_moves_from_the_card_to_the_cover_backdrop_in_6_48" in v154
+
+
+COVER_LOOK_LINES = {
+    "intro-cover-looks": (
+        "꼴 넷 — 저녁 바다는 위아래 띠의 극장 자막, 밤 능선은 지평선 아래 땅에 선 줄, "
+        "펠트 · 픽셀은 커버 판의 빈자리"
+    ),
+    "intro-cover-cuts": (
+        "영상부터 다시 — 같은 편의 바탕 전용 판(커버 판)이 커버 자리를 비우고 둘레를 그린다"
+    ),
+    "intro-home-label": "Detail 대신 Home",
+}
+
+
+def test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49() -> None:
+    """v1.55 — 6-49 는 입장 화면 커버를 편마다 다른 꼴로 짜고(2026-12-04 사용자 요청) 펠트 · 픽셀 두
+    편은 영상부터 다시 만든(2026-12-05) 시안 2 를 2026-12-07 사용자가 확정한 판정과, 앱으로 들어가는
+    단추 이름 Detail → Home(2026-12-04)이다 — 줄마다 줄 id · 무엇, 굵은 글이 고른 꼴, 끝은 「(날짜 ·
+    규칙 id)」 다. 6-48 의 바탕 · 돌기 · 누구에게나는 그대로이고 커버 인터페이스 줄만 대신한다고
+    적고, 8장 판 기록이 함께 선다(판 머리는 v1.56 시험으로 옮김)."""
+    document = _text()
+    section = _chapter(document, 6)
+    record = section[section.index("\n### 6-49. ") :]
+    intro = record.split("\n- ", 1)[0]
+    assert "6-48 의 바탕 · 돌기 · 누구에게나는 그대로" in intro
+    assert "intro-film-cover" in intro
+    lines = [line for line in record.splitlines() if line.startswith("- ")]
+    known = {rule.id for rule in _rules()}
+    found: list[str] = []
+    for line in lines:
+        match = re.match(
+            r"^- ([\w-]+) · .+ → \*\*([^*]+)\*\*.*\((2026-12-0[47]) · ([^()]+)\)$", line
+        )
+        assert match, line[:120]
+        card = match.group(1)
+        found.append(card)
+        assert match.group(2) == COVER_LOOK_LINES[card], card
+        cited = RULE_TOKEN.findall(match.group(4))
+        assert cited and set(cited) <= known, line[:120]
+    assert tuple(found) == tuple(COVER_LOOK_LINES)
+    history = _chapter(document, 8)
+    v155 = history[history.index("- **v1.55 — 2026-12-07.**") :]
+    assert "6-49" in v155
+    assert "test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area" in v155
+    assert "test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49" in v155
+
+
+def test_the_film_repeats_after_loading_in_6_49() -> None:
+    """v1.56 — 결정 보드 12-08 2번 (나)(권장이 아닌 답): 입장 화면 바탕 영상은 로딩이 끝난 뒤
+    (`Home` 이 켜진 뒤)에는 지금 편을 처음부터 다시 돌고 다른 편은 「다음 영상」 으로만 본다. 답은
+    6-49 intro-cover-looks 줄 끝에 적고(전에는 「답이 없어 6-48 대로」), 6-48 intro-film-backdrop
+    줄과 6-49 머리가 그 줄을 가리킨다. 8장 판 기록이 함께 선다(판 머리는 v1.55 시험에서 옮겨
+    왔고 v1.57 시험으로 옮김). 1장 안내에는 합치는 날 6-47 · 6-48 · 6-49 를 가리키는 한 문장을
+    넣었다(같은 보드 5번 (가) — 규칙집 크기 상한을 그만큼 올림, 사용자 승인)."""
+    document = _text()
+    guide = _chapter(document, 1)
+    assert "6-46 에 있다. 입장 화면 소개 영상을 세 편 · 무작위 · 누구에게나로 둔" in guide
+    assert "6-47 에, " in guide and "6-48 에, " in guide and "6-49 에 있다" in guide
+    section = _chapter(document, 6)
+    backdrop_record = section[section.index("\n### 6-48. ") : section.index("\n### 6-49. ")]
+    backdrop = next(
+        line for line in backdrop_record.splitlines() if line.startswith("- intro-film-backdrop · ")
+    )
+    assert "로딩이 끝난 뒤 몫은 6-49 intro-cover-looks 에서 바꿨다" in backdrop
+    record = section[section.index("\n### 6-49. ") :]
+    intro = record.split("\n- ", 1)[0]
+    assert "2026-12-08 결정 보드 2번 답으로 바꿈" in intro
+    assert "2026-12-08 · 2026-12-07 · 2026-12-04 줄" in intro
+    looks = next(line for line in record.splitlines() if line.startswith("- intro-cover-looks · "))
+    assert "답이 없어 6-48 대로) (" not in looks
+    assert "지금 편을 처음부터 다시 돌아 꼴이 바뀌지 않고" in looks
+    assert "2026-12-08 결정 보드 2번 (나)" in looks
+    assert "권장 「그대로 계속 넘어감」 이 아닌 답" in looks
+    history = _chapter(document, 8)
+    v156 = history[history.index("- **v1.56 — 2026-12-08.**") :]
+    assert "6-49" in v156 and "5번 (가)" in v156
+    assert "test_after_loading_the_backdrop_repeats_the_film_instead_of_moving_on" in v156
+    assert "test_the_film_repeats_after_loading_in_6_49" in v156
+
+
+def test_the_closeout_pictures_were_received_in_v1_57() -> None:
+    """v1.57 — 그다음 판 물음 · 오래된 답 대기 보드(2026-12-08)의 그림 카드 일곱(6-42 넷 ·
+    6-46 셋)이 모두 (가) 「좋음」 이라 두 절 머리의 「그림 확인 전」 을 「그림 보드에서 받음」
+    으로 고쳐 썼다(PRC-07). 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.56 시험에서 옮김)."""
+    document = _text()
+    head = document.split("\n## 1. ")[0]
+    assert "판 v1.57" in head and "마지막 갱신일: 2026-12-08" in head
+    section = _chapter(document, 6)
+    cards = {
+        "6-42": ("6-43", ("screens-hide", "screens-address", "screens-exec-head", "screens-rest")),
+        "6-46": ("6-47", ("marks-outside", "marks-home-title", "marks-rest")),
+    }
+    for number, (following, names) in cards.items():
+        record = section[section.index(f"\n### {number}. ") : section.index(f"\n### {following}. ")]
+        intro = record.split("\n- ", 1)[0]
+        assert "그림 확인 전" not in intro, number
+        assert "2026-12-08 그림 보드에서 받음" in intro, number
+        for name in names:
+            assert name in intro, (number, name)
+    history = _chapter(document, 8)
+    v157 = history[history.index("- **v1.57 — 2026-12-08.**") :]
+    for phrase in ("6-42", "6-46", "PRC-07", "test_the_closeout_pictures_were_received_in_v1_57"):
+        assert phrase in v157, phrase

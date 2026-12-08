@@ -18,7 +18,7 @@ Core_Data (BigDataQuery / 원천 CSV 올림 / data/input/Core_Data.csv / 내장 
   (시나리오 컨트롤·조회기간)를 만든다. 페이지 간 공유 위젯은 여기서만 만든다(화면 하나의 조작 상자 —
   `sidebar_status.PAGE_BOX_PREFIX`, 지금은 Space 「Space 도면」 하나 — 는 그 페이지가 조건 카드보다 먼저 세운다, AGENTS 9장). 부트스트랩보다
   먼저 첫 접속 입장 화면(`components/intro_overlay.py`)을 매 회차 걸고, 부트스트랩 바로 뒤·페이지
-  앞에서 그 화면 Summary 가 그릴 공식버전 요약과 `Introduce` 티저 칸(`components/intro_summary.py`)을 보낸다.
+  앞에서 그 화면 Summary 가 그릴 공식버전 요약(`components/intro_summary.py`)을 보낸다(영상 목록은 입장 화면 값).
   페이지 바로 앞에는 머리 띠 아래 연 화면 탭 줄(`components/page_tabs.py`, 상태 `page_tabs_state.py`)을 그리고
   `st.navigation()` 바로 뒤에서 탭이 적어 둔 이동을 한다.
 - `src/capa_simulation/alerts.py` · `components/alert_center.py` — 알림 한 꼴(2026-11-03 D1 ~ D6). 등록부·사건/상태 표지 API 와,

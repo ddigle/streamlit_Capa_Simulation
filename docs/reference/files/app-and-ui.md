@@ -129,7 +129,7 @@
     「이 등급으로 보기」 를 따름)를 화면 등급으로 할 수 없으면 참이고, `app.py` 가 그 값으로 사이드바에서 구현 중 화면
     (`navigation.PageSpec.unfinished`)을 빼고 주소 · 탭 · 알림으로 연 회차를 멈추며, 실행 관리 머리가 같은 값으로 목차의 그 화면
     카드와 이행 현황판 자리를 걷는다(2026-11-24 정식판 마감 2-A — 9장 「접속 등급」, 시험 `tests/test_grade_ui_core.py`). 입장 화면
-    Introduce 티저도 같은 동작으로 가린다(`intro_summary.teaser_payload` — 가져오기 고리라 `grade_hooks.viewer_can` 으로).
+    소개 영상(커버 바탕 · Introduce)은 이 판정 밖이다 — 운영 서버에서도 누구에게나 선다.
   - `components/sso_reconnect.py` — 끊긴 탭의 띠 스크립트 하나(같은 틱 · 같은 물음 — `probeKind`). 툴바 iframe(`render_theme_toggle` 의
     `extra_scripts`)에 늘 싣는다 — 연결 상태 표지가 끊김인 채 3초가 지나면 같은 출처 host-config 를 묻고, 401 이면(통합인증이 켜진 서버만)
     「다시 로그인」 띠 + 같은 탭 링크(지금 경로 · 질의로 돌아옴 — 띠 글은 문지기가 그 401 에 단 까닭 낱말 머리(`names.REASON_HEADER` —
@@ -185,8 +185,7 @@
     `admin_view.diagnostic_message`)를 부를 때 쓰는 늦게 읽는 얇은 대리. `sso_identity` 가 모듈 머리에서 `app_header` 를 읽고 그 길이 입장 화면 →
     HOME 그리기 → `home_preference` · `home_main_cases` · `past_data_management` 까지 닿아, 그 부품이 머리에서 창구 이름을 꺼내면 덜 읽힌
     모듈로 앱이 서지 않는다. 이 모듈은 머리에서 화면 모듈을 읽지 않고 부르는 순간 창구를 읽어 넘긴다 — 동작 · 데코레이터 이름이 창구와 같아
-    받는 자리 그물(`grade_support.assert_refusals_caught`)이 그대로 본다. 시험 `tests/test_grade_ui_calc.py`. 입장 화면 요약
-    (`intro_summary` — `app_header` 가 머리에서 읽는다)도 티저 값의 판정을 이것으로 부른다(2026-11-24 정식판 마감 2-A).
+    받는 자리 그물(`grade_support.assert_refusals_caught`)이 그대로 본다. 시험 `tests/test_grade_ui_calc.py`.
   - `components/sso_status.py` — Admin Area 「통합인증 점검」 펼침(꺼짐이고 운영이 아니면 그리지 않음 — `APP_ENV=prod` 면 꺼짐이어도
     선다. 다만 운영 서버의 Admin Area 는 개발자 전용이라 꺼진 운영 서버에서는 화면에 닿지 않는다 — 켜기 전 미리 보기 길은 없고 켜려다 막히면 설정 화면이 같은 표로 말한다, `docs/sso_setup.md` 5장. 운영인데 꺼짐 `AD-02` 는 이 펼침이 아니라 Admin Area 가 잠금 판정 앞에서 낸다 — `render_off_in_production_alert`, 잠긴 회차에도 Alarm 으로 닿게)과 「서버 시작 점검」 표 넷째 줄 「통합인증」(결과 파일이 아니라 지금 설정에서 판정). 비밀값 · client id 값은 싣지 않는다
     (비밀값은 검사 통과 여부, client id 는 있음/없음, 계정은 앞 두 글자). **예외로 글자 그대로 싣는 것** — redirect_uri
@@ -818,8 +817,7 @@
     「사이드바·조건 카드·본문」 의 화면 조작 상자): 조회 조건 패널 바로 밑 · `Space 조건` 카드 **위**에 이 화면을 볼 때만 선다
     (`page_box_key("space")` — `render_equipment_scenario_row` 바로 뒤, 첫 `condition_card` 보다 먼저 자리만 세우고 안은 옛 경로 줄
     자리에서 `with space_box:` 로 채운다 — 호기 없는 화면도 같다). 안은 제목 「Space 도면」 · 자리 줄 `FAB 전체`
-    (`space_status_fab_breadcrumb`, FAB 이면 primary)·`층 바로 가기`(`space_status_floor_jump_<fab|C1-1F>`) · FAB 만 그 밑
-    `설비 찾기`(`space_status_unit_search` — `_find_unit` 이 연 층의 첫 회차 도면만 `focus` 를 받는다) · 도면 줄
+    (`space_status_fab_breadcrumb`, FAB 이면 primary)·`층 바로 가기`(`space_status_floor_jump_<fab|C1-1F>`) · 도면 줄
     `배치 편집`(층 `space_layout_edit_mode`·잠기거나 설비 저장본이 없는 층이면 꺼진 짝 `space_layout_edit_mode_locked` — 풍선이
     까닭 / FAB `space_fab_edit_mode`, 줄마다 위젯 하나 · 가로 줄은 자리 줄 하나 — 2026-11-12 Space 보드 답 1-4 「캔버스 편집버튼은
     지우고 · 간격 일정하게」, 캔버스는 배치 편집 왼쪽 칸 「캔버스」) · FAB·가정이면 `공식으로 바꾸기`(세션 옮기기라 모든 등급 — `equipment_session.is_assumption` 으로 가르고 `edit_mode.fab` 은 보지 않는다) · 잠금 줄(`_render_edit_lock_line` —
@@ -1356,7 +1354,7 @@
     남지만(위) 같은 화면 안에서 다른 층 열기는 그대로 먼저 묻는다(2026-11-19 사용자
     요청 — 앱에 있던 꼴만, 보드 m19-guard-floor 「좋음」): FAB 뷰어 · 편집기는 data `openConfirm`(`floor_open_confirm` — 초안이 있을 때만
     `FLOOR_OPEN_CONFIRM`, 탭 줄 떠나기 확인과 같은 꼴의 브라우저 확인 창, epoch 밖)으로 블록 누름 · 선택 칸 [열기] 앞에
-    묻고 「확인」 을 `navigate` 의 `discard` 로 함께 보내며, 사이드바 `층 바로 가기` 는 팝오버 안 「변경을 버리고 열기」
+    묻고 「확인」 을 `navigate` · `find` 의 `discard` 로 함께 보내며, 사이드바 `층 바로 가기` 는 팝오버 안 「변경을 버리고 열기」
     체크(`FLOOR_OPEN_DISCARD_LABEL` — 「변경을 버리고 불러오기」 와 같은 꼴) 뒤에만 고른다. 서버 거름은
     `floor_open_allowed`(`space_status._open_floor` 첫머리) — 묻지 않고 온 열기(확인 글이 닿기 전 누른 블록)는 초안을 두고
     열지 않으며 층 목록 알림 칸에 경고 한 줄. 주소로 여는 층(새 문서 — 새로고침 확인이 묻는다)은 이 거름을 지나지 않는다(층 열기는
@@ -1445,7 +1443,7 @@
     「키조합 : 기능」, `tests/test_space_editor_shortcuts_js.py` — 키를 더하거나 고치면 표도 고친다, 검수 equip-61). 상태 줄(`updateStatus`)은
     값 · 표지만이고 하는 법은 그 판 · 풍선 · Guide 다. 꺼진 도구 줄 단추는 감싼 칸 `.sle-tiphost` 와 풍선 `.sle-tip`(`lockWith` · `setTip`)이 잠긴 동안 까닭을 말하고
     키보드 초점도 칸과 단추 사이를 따라간다 — 「적용」 의 sticky 는 감싼 칸 `.sle-apply-host` 쪽이다. 호기에 덮인 영역 이름표는 호기 위 겹 `sle-zone-tags`(`sle-marks` 와 `sle-group-names` 사이)에 다시 세운다 — 위 변 바로 바깥, 도면 위 끝이면 제자리(`zoneTagLift`), 누르기 안 받음 · 얇은 테, 영역 겹의 제 이름표는 숨김(UI-ACC-04). 도구 줄 제목(`sle-title`)은 보기에도
-    서서 지금 층(FAB 은 `FAB_TITLE`)을 말한다. 도구 줄이 넘치면 `fitToolbar` 가 창 폭으로만 정하는 접는 차례를 더한다 — FAB 보기
+    서서 지금 층(FAB 은 `FAB_TITLE`)을 말하고, FAB 은 그 오른쪽에 「설비 찾기」 칸(`.sle-find` — data `find`, 거름 `// <unit-find>`, 고르면 `find` → `_find_unit`, 줄어드는 칸은 이것 하나)이 선다. 도구 줄이 넘치면 `fitToolbar` 가 창 폭으로만 정하는 접는 차례를 더한다 — FAB 보기
     ①~③ 다음 ⑥(둘째 줄 — ④ · ⑤ 의 말줄임 단계는 없다, 2026-11-07 답 narrow), 층 보기 ⑥, 편집 `is-efit1`(「호기 정보」·「단축키」·「화면 고정」 아이콘만 · 기준일 칩 날짜만 — 낭독기 글은 남김) → ⑥(빈 칸 뒤 「호기
     정보」·「화면 고정」·「적용」 을 둘째 줄로, 글 다시 섬). 무대 높이를 재기 전에 접는다(둘째 줄이 무대를 내린다 — 검토 browser-1:
     사이드바를 연 1100px 창 층 편집에서 「화면 고정」 이 줄 밖이라 화면 고정을 켤 수 없었다). 편집은 무대 기본 높이를 영역 비율로 줄이지 않는다(옆 칸이 무대 높이를 같이 쓴다).
@@ -1889,17 +1887,17 @@
     `required_exclusion_table_memo`, `EXCLUSION_MEMO_LIMIT` 여덟 벌)에 두며 꺼낸 표는 겉 dict 를 새로 낸다. 키를 주는 곳은 산출
     결과(결과 키 · 지문 — 소요대수 `ST-15` · `ST-21` · `ST-22` · 대당 Capa `ST-14`)뿐이고 생산 계획 `ST-04` · Static Capa `ST-01` 은 주지 않아 늘
     짓는다. 알림을 내는 일(`alerts.state`)은 기억하지 않는다 — 회차마다 제 이벤트 칸을 쓴다.
-- `src/capa_simulation/components/object_sync_status.py` — Admin 「DB 동기화」 펼침(올릴 것 · 마지막 올림 · 세대 · 갈래 — 기준 세대가 시작 펜스면 세대 번호 뒤 `(시작 펜스)`, 일꾼 상태의 `origin` 으로 — 펼침이 서 있는 동안 늘 `run_every` 프래그먼트(`LIVE_FRAGMENT_KEY` · 5초)로 갱신하고, 판정 제목 · 「지금 올리기」 잠금이 그린 때와 달라지면 앱 회차로 돌아가 함께 고친다 — 그린 순간 값에 머물면 연 채 둔 화면이 다른 회차의 저장 뒤에도 초록 「CI/CD 눌러도 됨」 을 보였다(E2E C-11), 그 페이지의 여닫기는 앱 전체로 돈다(`note_periodic_fragment` — 9장 「여닫을 때…」))과 개발자용 「지금 올리기」, 동기화 상태 알림 `SY-01` ~ `SY-06`(`app.py` 가 `GL-02` 곁 한 자리에서 부른다 — 짧은 글은 누구나 꼴(`SY-02` · `SY-03` 일반 사용자는 「— 개발자에게 알려 주세요」), 개발자 지시 · 런북 · 갈래는 개발자 몫 전문에만, 개발자 줄의 「그 화면으로」 는 Admin 이 펼침까지(줄이 대상을 들고 가 다른 화면에서 눌려도 연다 — `open_sync_panel` · 알림 칸 받는 쪽 `object_sync`, 설계 규칙 UI-NAV-01), `SY-06` 은 개발자 몫에만, 일꾼이 없으면 개발자 전문 끝 `WORKER_ABSENT_LINE`)과 머리 띠 「정본 아님」 표지의 코드(`not_canonical_code` — 9장 「알림 칸」). 펼침 제목 끝은 CI/CD 판정 배지 하나(`CICD_VERDICTS` — 일꾼 판정 제목마다 초록 「CI/CD 눌러도 됨」 · 주황 「기다리세요」 · 빨강 「누르면 저장 잃음」, 복사 글은 평문 낱말 — 2026-11-14 보드 카드 p2-sync). `managed` 가 아니면 Streamlit 호출이 없다.
+- `src/capa_simulation/components/object_sync_status.py` — Admin 「DB 동기화」 펼침(올릴 것 · 마지막 올림 · 세대 · 갈래 — 기준 세대가 시작 펜스면 세대 번호 뒤 `(시작 펜스)`, 일꾼 상태의 `origin` 으로 — 펼침이 서 있는 동안 늘 `run_every` 프래그먼트(`LIVE_FRAGMENT_KEY` · 5초)로 갱신하고, 판정 제목 · 「지금 올리기」 잠금이 그린 때와 달라지면 앱 회차로 돌아가 함께 고친다(그린 순간 값에 머물면 남의 저장 뒤에도 초록 배지 — E2E C-11), 그 페이지의 여닫기는 앱 전체로 돈다(`note_periodic_fragment` — 9장 「여닫을 때…」))과 개발자용 「지금 올리기」, 동기화 상태 알림 `SY-01` ~ `SY-08`(`app.py` 가 `GL-02` 곁 한 자리에서 부른다 — 짧은 글은 누구나 꼴(`SY-02` · `SY-03` 일반 사용자는 「— 개발자에게 알려 주세요」), 개발자 지시 · 런북 · 갈래는 개발자 몫 전문에만, 개발자 줄의 「그 화면으로」 는 Admin 이 펼침까지(줄이 대상을 들고 가 다른 화면에서 눌려도 연다 — `open_sync_panel` · 알림 칸 받는 쪽 `object_sync`, 설계 규칙 UI-NAV-01), `SY-06` · `SY-07`(거절 이어짐 — 키 만료 의심) · `SY-08`(키 기한 7일 안 · 지남) 은 개발자 몫에만, 일꾼이 없으면 개발자 전문 끝 `WORKER_ABSENT_LINE`)과 머리 띠 「정본 아님」 표지의 코드(`not_canonical_code` — 9장 「알림 칸」). 펼침 제목 끝은 CI/CD 판정 배지 하나(`CICD_VERDICTS` — 일꾼 판정 제목마다 초록 「CI/CD 눌러도 됨」 · 주황 「기다리세요」 · 빨강 「누르면 저장 잃음」, 복사 글은 평문 낱말). `managed` 가 아니면 Streamlit 호출이 없다.
 - `src/capa_simulation/components/admin_view.py` — 개발자 몫 알림 · 전문 · 접힌 「개발자용 진단」 을 이 회차에 보일지 한 곳(`developer_notes_visible` — 개발자(`sso_identity.viewer_is_developer`)면 참, 아니면 통합인증이 켜짐이 아니고 운영 서버(`SsoConfig.operational` — Admin Area 잠금 `admin_area_locked` 와 한 뿌리)가 아닐 때만 누구에게나). 그래서 운영 서버에서 통합인증이 꺼진 동안은 아무에게도 서지 않고(Admin Area 가 모두에게 잠긴 것과 같다 — 참인 회차에는 Admin Area 가 늘 열려 「그 화면으로」 가 잠긴 화면을 가리키지 않는다), 개발 `app.py` · 사내 WebIDE · 사내 PC 는 누구에게나다. 이것을 부르는 자리 — 시작 점검 `AD-01` · 접속 명단 `AD-08` · `AD-09` · `AD-19` · 로그인 갱신 거절 `AD-21` · 코어 화면 오류 `AD-22` · 동기화 `SY-*` 개발자 전문 · DB 실패 전문(`data_error_mark`) · DB 등록 BigDataQuery 실패 곁 글 · `AD-04` 전문 · CUSTOM 원천 표 잠금 풍선(`bigdataquery_registration`) · 코어 화면 오류 카드 · 앱 시작 실패 판 · 문지기 없이 뜬 앱 판(`sso_identity`)의 「개발자용 진단」. 아래 등급에게도 한 줄을 남기는 자리(설비 저장 실패 · 자동 갱신 진단 「마지막 확인」 · 실행 기록 「사유」 칸 · DB 등록 조회 · 저장 실패 곁 글)는 `diagnostic_message` 로 짓는다 — 개발자 몫이면 원문, 아니면 DB 실패 글은 `page_bootstrap.screen_error_public`, BigDataQuery 실패 글은 `company_bigdataquery_adapter.public_failure_text` 로 줄인 꼴이다. DB 등록 `AD-04` 전문은 개발자가 아니면 CUSTOM 원천 표 줄 · 서버 시작 점검 단락을 빼고 지문(`content`)은 그대로다(「이 등급으로 보기」 를 켜고 꺼도 다시 뜨지 않게). BigDataQuery 토큰 알림(`AD-10` · `AD-11` · `AD-23`)은 밖이다 — 통합인증이 꺼진 C-DEP 에서는 아무에게도 띄우지 않는다(규칙집 결정 ad10-nosso, `viewer_is_developer` 그대로). 보이기만 가르고 쓰기 · 개발자 단추의 두 번째 벽은 그 자리 판정(`viewer_is_developer`) 그대로다(2026-11-14 보드 리뷰 반영 「개발자 회차에만 은 꺼진 서버에서 아무도 못 본다」). 그 가운데 서버 상태 알림(`AD-01` · `AD-08` · `AD-09` · `AD-19` · `AD-21` · `AD-22` · `AD-25` · `AD-26` · `SY-*` 전문)을 세울지는 `developer_alerts_visible` 이다 — 같은 판정이되 「이 등급으로 보기」 를 따르지 않는다(켜고 끄는 사이 서 있던 알림이 해소 · 다시 뜸으로 흔들리지 않게 — 감사 `AD-12` · `AD-13` 도 실제 개발자 `viewer_is_developer`, 시험 `tests/test_grade_ui_core.py`). 시험은 `tests/test_admin_view.py`(설정 × 개발자 진리표 · Admin Area 잠금과 맞댐). 개발자에게만 서는 상태 알림(이 판정의 `AD-01` · `AD-08` · `AD-09` · `AD-19` · `AD-21` · `AD-22` · `AD-26` · `SY-06`, 토큰 셋, 감사 `AD-12` · `AD-13`)은 그 밖의 회차를 해소(`active=False`)로 부르고 짧은 글 · 전문을 싣지 않는다 — 숨은 표지(`[data-capa-alerts]`)에는 등록부 이름만 실린다(시험 `tests/test_admin_alert_resolved_markers.py` 가 앱 정보 카드 · 동기화 알림의 일곱 — `AD-08` · `AD-09` · `AD-19` · `AD-12` · `AD-13` · `AD-21` · `SY-06` — 을 본다). 누구에게나 서는 운영인데 꺼짐 `AD-02` 도 해소 표지에는 글을 싣지 않는다 — Admin Area 가 잠금 앞에서 부르므로 켜진 서버에서 주소로 Admin Area 를 연 일반 회차에도 그 표지가 실린다(시험 `tests/test_sso_status.py`).
 - `src/capa_simulation/components/container_start_check.py` — Admin Area 탭 위 「서버 시작 점검」 펼침. C-DEP CD 시작
   스크립트의 결과 파일(`io/container_start_report.py`)이 있을 때만 단계 표(설치·로그인 토큰 파일·요청자 계정 + 넷째 줄 「통합인증」
   — 결과 파일이 아니라 지금 설정에서 `sso_status.sso_start_step` 으로 판정, client id 발급 전의 「건너뜀」 은 정상 + `managed` 서버의 「BDQ 자동
   로그인」 줄 `login_rows`(시작 때 결과 — `container_start_report.login_step`) + 동기화 줄
-  `sync_rows`(S3 키도 모드도 없으면 시각대만) — AWS 프로필 · aws CLI · ECS 연결 · 버킷 목록 · DB 받기 · 시각대(UTC+9 아니면 실패) + 「CUSTOM 원천 표」 — 이 프로세스의 지금 환경변수
+  `sync_rows`(S3 키도 모드도 없으면 시각대만) — AWS 프로필 · aws CLI · ECS 연결 · 버킷 목록 · DB 받기 · 시각대(UTC+9 아니면 실패) + 「S3 키 기한」(`key_expiry_rows` · `object_sync_status.key_expiry_step` — S3 점검 서버 · 칸을 적은 서버, 지금 환경, 틀린 꼴만 실패) + 「CUSTOM 원천 표」 — 이 프로세스의 지금 환경변수
   `CAPA_BDQ_CUSTOM_TABLE` 을 상세 조회와 같은 판정 `company_bigdataquery_adapter.custom_source_problem` 으로 본 줄 `custom_table_step`, 없거나
   꼴이 틀리면 「실패」(까닭은 변수 이름과 막히는 것뿐 — 값 없음), CUSTOM 원천 끄개(`CAPA_BDQ_CUSTOM_SOURCE=off`)를 내렸으면 변수와 상관없이
   「건너뜀」(`CUSTOM_SOURCE_SKIPPED_REASON` — 실패가 아니라 `AD-01` 에 들지 않는다), 시작 스크립트 결과 파일에는 칸을 두지 않는다 + 끝 줄 「DuckDB 메모리 한도」
-  — 지금 연결 설정의 한도 칸 판정 `memory_diagnostic.memory_limit_step`. 지금 판정한 두 줄(`live_steps`)이 「실패」 면 제목 판정
+  — 지금 연결 설정의 한도 칸 판정 `memory_diagnostic.memory_limit_step`. 지금 판정한 줄(`live_steps` · 키 기한)이 「실패」 면 제목 판정
   `start_verdict` 와 `AD-01` 에 든다)와 「시작 때 있던
   통합인증 환경변수」 캡션(이름만)·디스크 · pod · 한도 · DuckDB 기본값 · 다운 시간 값(`sync_fact_lines`)·깔린 판·
   토큰 파일 수정 시각·자리·실행 사용자·HOME·시작 자동 로그인이 하위 프로세스를 띄웠으면 그 진단 값 줄(「BDQ 자동 로그인 진단」 —

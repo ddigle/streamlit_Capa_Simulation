@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import tempfile
 import threading
 import time
@@ -48,6 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Final
 
+from capa_simulation.file_replace import replace_file
 from capa_simulation.services.object_storage_manifest import DATASET_NAMES, DatasetName
 
 SIDECAR_SUFFIX: Final = ".sync.json"
@@ -376,7 +376,9 @@ def _dirty_counters(payload: Mapping[str, Any]) -> tuple[bool, int, int]:
 
 
 def _write_json_atomically(path: Path, text: str) -> None:
-    """임시파일에 쓰고 바꿔치기한다. 중간에 죽어도 반쪽 파일이 남지 않는다."""
+    """임시파일에 쓰고 바꿔치기한다. 중간에 죽어도 반쪽 파일이 남지 않는다. 상태 파일은 짧은 사이에
+    여러 번 새 파일로 바뀌어 Windows 의 남이 쥔 파일 거절에 걸리기 쉽다 — 바꿔치기는 다시 시도하는
+    `file_replace.replace_file` 이다."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = tempfile.NamedTemporaryFile(
         "w", encoding="utf-8", dir=str(path.parent), prefix=path.name + ".", delete=False
@@ -384,7 +386,7 @@ def _write_json_atomically(path: Path, text: str) -> None:
     try:
         with handle:
             handle.write(text)
-        os.replace(handle.name, path)
+        replace_file(handle.name, path)
     except OSError:
         Path(handle.name).unlink(missing_ok=True)
         raise

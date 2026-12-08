@@ -30,9 +30,12 @@ FAB 도면의 층 블록을 누르면(또는 초점을 두고 Enter) 브라우�
 호기를 누르면 같은 꼴로 `pick` 을 보내고 `on_pick_change` 콜백이 받는다(색 기준 「필요 단축」 을 켠
 동안만 — 그 칸의 누른 호기 상세).
 
-FAB 전체 「설비 찾기」 로 연 층은 층 도면(보기 · 배치 편집)이 data `focus` ``{"id", "token"}``(epoch
-밖)를 한 번 받아 그 호기를 고르고 둘레가 보이게 맞춰 확대한다(`_clean_focus` — 토큰마다 한 번, 없는
-id 는 조용히 둔다). 보기에서 그 날 숨은 호기(겹친 반입 예정)면 맞추지 않고 `focusHidden` 을 보낸다.
+FAB 도면(보기 · 편집)의 도구 줄 제목 오른쪽에는 「설비 찾기」 칸이 선다 — 후보는 data
+`find`(epoch 밖 — `_find_payload`), 거름은 브라우저(`// <unit-find>`)이고 고르면 `find` 를
+보내 `on_find_change` 콜백이 받는다(`_dispatch_find`). 그 칸으로 연 층은 층 도면(보기 · 배치
+편집)이 data `focus` ``{"id", "token"}``(epoch 밖)를 한 번 받아 그 호기를 고르고 둘레가 보이게
+맞춰 확대한다(`_clean_focus` — 토큰마다 한 번, 없는 id 는 조용히 둔다). 보기에서 그 날 숨은
+호기(겹친 반입 예정)면 맞추지 않고 `focusHidden` 을 보낸다.
 
 **「호기 정보」 창**(층 보기·편집, 2026-11-03 사용자 요청)도 브라우저 몫이다 — 도면 위에 뜨는 창에
 고른 호기의 칸(`space_layout.FLOOR_TABLE_COLUMNS` 21칸)과, 칸마다 엑셀 자동 필터 꼴로 거른 호기
@@ -932,6 +935,14 @@ def _sheet_check_is_new(key: str, epoch: str, mount: object, seq: int) -> bool:
     return True
 
 
+def _trigger_value(key: str, name: str) -> object:
+    """편집기 결과 객체(`st.session_state[key]`)의 트리거 값 `name` — 콜백은 결과 객체를 받지
+    못해 세션에서 읽는다. 결과가 아직 없거나 그 값이 없으면 None 이다(블록 열기 · 설비 찾기가
+    함께 쓴다)."""
+    state = st.session_state.get(key)
+    return state.get(name) if isinstance(state, Mapping) else getattr(state, name, None)
+
+
 def _dispatch_navigate(key: str, epoch: str, on_open: Callable[[FloorKey, bool], None]) -> None:
     """`on_navigate_change` 콜백. 누른 블록의 연결(「C1 1F」)이 FAB 의 층이면 연다.
 
@@ -939,15 +950,53 @@ def _dispatch_navigate(key: str, epoch: str, on_open: Callable[[FloorKey, bool],
     잘못됐으면 조용히 둔다(FAB 그대로). 뷰어를 그린 epoch 와 다른 값(도면이 다시 서기 전에 누른
     옛 블록)은 버린다 — 적용(`apply`)의 옛 epoch 거절과 같은 규칙이다. 둘째 인자는 JS 가 층 열기
     확인 창(`openConfirm`)에 「확인」 을 받았는가(`discard`)다 — 받은 쪽이 버릴 편집을 거른다."""
-    state = st.session_state.get(key)
-    payload = (
-        state.get("navigate") if isinstance(state, Mapping) else getattr(state, "navigate", None)
-    )
+    payload = _trigger_value(key, "navigate")
     if not isinstance(payload, Mapping) or payload.get("epoch") != epoch:
         return
     target = floor_from_label(payload.get("target"))
     if target is not None:
         on_open(target, payload.get("discard") is True)
+
+
+def _find_payload(find: Mapping[str, FloorKey] | None) -> dict[str, Any]:
+    """FAB 도구 줄 「설비 찾기」 후보(data `find` — epoch 밖) — 설비명(받은 차례 — 자연 정렬) → 층을
+    층 이름 목록 `floors` 와 ``[설비명, 층 번호]`` 줄 `units` 로 싣는다(층 이름을 줄마다 거듭
+    싣지 않는다). 층 이름은 층 열기 확인 창 `{target}` 자리다. 빈 이름은 버린다."""
+    floors: list[str] = []
+    index: dict[FloorKey, int] = {}
+    units: list[list[Any]] = []
+    for name, floor in (find or {}).items():
+        if not isinstance(name, str) or not name:
+            continue
+        if floor not in index:
+            index[floor] = len(floors)
+            floors.append(floor_label(floor))
+        units.append([name, index[floor]])
+    return {"floors": floors, "units": units}
+
+
+def _dispatch_find(key: str, epoch: str, on_find: Callable[[str, bool], None]) -> None:
+    """`on_find_change` 콜백. FAB 도구 줄 「설비 찾기」 에서 고른 설비명을
+    `on_find(설비명, discard)` 로 넘긴다 — 값은 `st.session_state[key].find` 다. 그린 epoch 와
+    다른 값 · 빈 이름은 버린다(`_dispatch_navigate` 와 같은 규칙). 둘째 인자는 층 열기 확인 창에
+    「확인」 을 받았는가다."""
+    payload = _trigger_value(key, "find")
+    if not isinstance(payload, Mapping) or payload.get("epoch") != epoch:
+        return
+    name = payload.get("name")
+    if isinstance(name, str) and name:
+        on_find(name, payload.get("discard") is True)
+
+
+def _find_callback(
+    key: str, epoch: str, on_find: Callable[[str, bool], None] | None
+) -> Callable[[], None]:
+    """`on_find_change` 에 걸 콜백 — 받는 쪽이 없으면 아무것도 하지 않는다."""
+    return partial(_dispatch_find, key, epoch, on_find) if on_find is not None else _ignore
+
+
+def _ignore() -> None:
+    """받는 쪽이 없는 트리거 콜백."""
 
 
 def render_fab_layout_viewer(
@@ -966,6 +1015,8 @@ def render_fab_layout_viewer(
     on_as_of: Callable[[date], None],
     pending_save: bool = False,
     open_confirm: str = "",
+    find: Mapping[str, FloorKey] | None = None,
+    on_find: Callable[[str, bool], None] | None = None,
 ) -> None:
     """FAB 전체 **뷰어**. 층 도면과 같은 편집기의 보기 전용(`scope="fab"`)이다.
 
@@ -978,7 +1029,11 @@ def render_fab_layout_viewer(
 
     FAB 에는 페이더가 없다. 도구 줄 요약 앞에 「기준일 YYYY-MM-DD」(블록 대수의 기준일)와, 오늘이
     아니면 「오늘로」 단추(누르면 `asOf` = 오늘 → `on_as_of`), 그리고 `unconfirmed`(오늘 기준 미확인
-    설비 수)가 0 보다 크면 「! 미확인 N대」를 단다. 기준일·대수는 epoch 밖이다."""
+    설비 수)가 0 보다 크면 「! 미확인 N대」를 단다. 기준일·대수는 epoch 밖이다.
+
+    도구 줄 제목 오른쪽 「설비 찾기」 칸의 후보는 `find`(설비명 → 층, epoch 밖 —
+    `_find_payload`)이고, 고르면 `on_find(설비명, discard)` 가 콜백에서 돈다(`discard` 는 블록
+    열기와 같은 확인 창의 답)."""
     _EDITOR(
         key=key,
         data={
@@ -1004,10 +1059,12 @@ def render_fab_layout_viewer(
             "legend": None,
             "pendingSave": bool(pending_save),
             "openConfirm": open_confirm,
+            "find": _find_payload(find),
             "sheet": None,
         },
         on_apply_change=lambda: None,
         on_navigate_change=partial(_dispatch_navigate, key, epoch, on_open),
+        on_find_change=_find_callback(key, epoch, on_find),
         on_asOf_change=partial(_dispatch_as_of, key, on_as_of),
         width="stretch",
     )
@@ -1023,6 +1080,8 @@ def render_fab_layout_editor(
     on_open: Callable[[FloorKey, bool], None],
     pending_save: bool = False,
     open_confirm: str = "",
+    find: Mapping[str, FloorKey] | None = None,
+    on_find: Callable[[str, bool], None] | None = None,
 ) -> EditorSubmission | None:
     """FAB 전체 **편집기**(`scope="fab"`). 층 편집기와 같은 컴포넌트이고 범위 표시로 나눈다.
 
@@ -1030,7 +1089,8 @@ def render_fab_layout_editor(
     블록이다(반입구·문·기둥은 층 도면 요소). 블록을 누르면 고르기이고(열지 않는다), 선택 칸에서 연결
     층(`linkTargets`, 30개 층)·색(기본 + 영역 색)을 고르며 [열기] 로 그 층을 연다 — 적용하지 않은
     편집이 있으면 잠긴다. 블록 대수(`link_stats`)와 층 열기 확인 글(`open_confirm` — 뷰어와 같다)은
-    보기와 같이 epoch 밖이다.
+    보기와 같이 epoch 밖이다. 도구 줄 「설비 찾기」(`find` · `on_find`)도 뷰어와 같다 — 적용하지
+    않은 편집이 있는 동안은 브라우저가 잠근다.
 
     `적용` 이 눌린 회차에만 받은 값(``{"epoch", "changes": [], "canvas", "marks"}``)을 돌려준다."""
     result = _EDITOR(
@@ -1055,10 +1115,12 @@ def render_fab_layout_editor(
             "legend": None,
             "pendingSave": bool(pending_save),
             "openConfirm": open_confirm,
+            "find": _find_payload(find),
             "sheet": None,
         },
         on_apply_change=lambda: None,
         on_navigate_change=partial(_dispatch_navigate, key, epoch, on_open),
+        on_find_change=_find_callback(key, epoch, on_find),
         width="stretch",
     )
     payload = getattr(result, "apply", None)

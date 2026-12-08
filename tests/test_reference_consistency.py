@@ -269,7 +269,7 @@ def _required_tables(
 
 
 def _calculation_halts(upeh: pd.DataFrame, tables: dict[str, pd.DataFrame]) -> bool:
-    """그 표들로 대당 Capa 를 돌리면 멈추는가. 측정률은 비워 1.0 가정으로 둔다."""
+    """그 표들로 대당 Capa 를 돌리면 멈추는가. 측정률 표가 없으면 비워 1.0 가정으로 둔다."""
     from capa_simulation.services.unit_capacity import calculate_unit_capacity
 
     ratio = pd.DataFrame(columns=PERFORMANCE_KEYS)
@@ -280,8 +280,8 @@ def _calculation_halts(upeh: pd.DataFrame, tables: dict[str, pd.DataFrame]) -> b
             tables["RQ_VITAL"],
             pd.DataFrame({"공정": ["Process-A"], "모듈수": [1.0]}),
             tables["RQ_RUN_DAY"],
-            ratio.assign(**{"Lot 측정률": pd.Series(dtype="float64")}),
-            ratio.assign(**{"WF측정률": pd.Series(dtype="float64")}),
+            tables.get("RQ_LOT_RATIO", ratio.assign(**{"Lot 측정률": pd.Series(dtype="float64")})),
+            tables.get("RQ_WF_RATIO", ratio.assign(**{"WF측정률": pd.Series(dtype="float64")})),
         )
     except ValueError:
         return True
@@ -642,6 +642,8 @@ def test_clearing_a_zero_run_rate_revives_its_route_and_is_still_blocked() -> No
         pytest.param({"RQ_RUN_RATE": {"Process-B": 0.0}}, id="효율 0"),
         pytest.param({"RQ_WF_RATIO": {"Process-B": -0.5}}, id="WF측정률 음수"),
         pytest.param({"RQ_LOT_RATIO": {"Process-B": -0.5}}, id="Lot 측정률 음수"),
+        pytest.param({"RQ_WF_RATIO": {"Process-B": 0.0}}, id="WF측정률 0"),
+        pytest.param({"RQ_LOT_RATIO": {"Process-B": 0.0}}, id="Lot 측정률 0"),
         pytest.param({"RQ_UPEH": {"Process-B": 0.0}}, id="Main UPEH 0"),
     ],
 )
@@ -655,7 +657,7 @@ def test_a_zero_or_cleared_vital_on_a_route_that_is_dropped_anyway_is_allowed(
     for table_name, column in (("RQ_LOT_RATIO", "Lot 측정률"), ("RQ_WF_RATIO", "WF측정률")):
         if table_name in dropping:
             ratio = _ratio([_row(202608), _row(202608, "Process-B")], column)
-            ratio.loc[1, column] = -0.5
+            ratio.loc[1, column] = dropping[table_name]["Process-B"]
             tables[table_name] = ratio
     before = _vital({(202608, "Process-A"): 1.0, (202608, "Process-B"): 1.0})
     zeroed = _vital({(202608, "Process-A"): 1.0, (202608, "Process-B"): 0.0})
@@ -670,6 +672,29 @@ def test_a_zero_or_cleared_vital_on_a_route_that_is_dropped_anyway_is_allowed(
     live = {"RQ_UPEH": _two_process_upeh()}
     assert not nonpositive_keys_in_use("RQ_VITAL", before, zeroed, "편중률", live).empty
     assert _halts(live["RQ_UPEH"], {"RQ_VITAL": zeroed})
+
+
+def test_a_new_route_whose_ratio_is_zero_needs_no_run_rate_row() -> None:
+    """측정률 0 인 새 경로는 소요가 늘 0 이라 계산이 그 경로의 효율·여유율·일수를 보지 않는다 —
+    UPEH 0 경로와 같이 세 표의 행이 없어도 선다(편집 검사는 계산보다 엄하지 않다 — 규칙 7장).
+    0 이 아니면 지금처럼 세 표를 기다리고, 계산도 멈춘다."""
+    before = _upeh([_row(202608)])
+    after = _upeh([_row(202608), _row(202609)])
+    tables = {
+        **_required_tables(run_rate={202608: 0.9}, vital={202608: 1.0}, run_day={202608: 30.0}),
+        **_tables([_row(202608), _row(202609)], [_row(202608), _row(202609)]),
+    }
+    tables["RQ_WF_RATIO"].loc[1, "WF측정률"] = 0.0
+
+    assert missing_required_rows(before, after, tables) == {}
+    assert not _calculation_halts(after, tables)
+    tables["RQ_WF_RATIO"].loc[1, "WF측정률"] = 0.5
+    assert set(missing_required_rows(before, after, tables)) == {
+        "RQ_RUN_RATE",
+        "RQ_VITAL",
+        "RQ_RUN_DAY",
+    }
+    assert _calculation_halts(after, tables)
 
 
 def test_a_new_route_with_zero_upeh_needs_no_run_rate_row() -> None:

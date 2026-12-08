@@ -67,9 +67,19 @@ DEFAULT_REGION: Final = "us-east-1"
 
 # 켜는 스위치. `managed` 면 시작 때 두 DB 를 받고 저장하면 올린다.
 MODE_ENV: Final = "CAPA_S3_SYNC_MODE"
-# 이 경계의 설정을 바꾸는 환경변수 전부. 시험이 사내 PC 의 사용자 환경변수 · 창에 넣은 모드를 읽지
-# 않게 지운다(`tests/conftest.py`).
-SETTINGS_ENVIRONMENT: Final = (ENDPOINT_ENV, BUCKET_ENV, PROFILE_ENV, REGION_ENV, MODE_ENV)
+# 사람이 적어 두는 S3 키가 끝나는 날(KST `YYYY-MM-DD`). 이 경계는 읽지 않고 Admin 「서버 시작 점검」
+# 줄 · 개발자 알림이 남은 날을 보인다(`components/object_sync_status.key_expiry`).
+KEY_EXPIRES_ENV: Final = "CAPA_S3_KEY_EXPIRES"
+# 이 경계의 설정을 바꾸는 환경변수 전부(키 기한 칸 포함). 시험이 사내 PC 의 사용자 환경변수 · 창에
+# 넣은 모드를 읽지 않게 지운다(`tests/conftest.py`).
+SETTINGS_ENVIRONMENT: Final = (
+    ENDPOINT_ENV,
+    BUCKET_ENV,
+    PROFILE_ENV,
+    REGION_ENV,
+    MODE_ENV,
+    KEY_EXPIRES_ENV,
+)
 MODE_MANAGED: Final = "managed"
 # 끈 값 — 빈 칸도 이 값으로 읽는다(`load_settings`).
 MODE_LOCAL: Final = "local"

@@ -174,7 +174,7 @@
   - 빈 열은 `drop_empty_unnamed_columns` 가 빼고, 못 읽는 값·범위 밖 값(`assert_edit_value_range`)은 막고 빈 칸은 센다.
 - `src/capa_simulation/services/reference_consistency.py` — 기준정보 편집이 다른 표의 행을 빠뜨렸는지 저장 전에 가린다
   (`validate_upeh_edit`·`validate_required_edit`). 줄이는 규칙은 `unit_capacity._join_reference` 와 같아야 한다.
-  「경로가 쓰는 칸」 은 제외(Main UPEH 0 이하 · 효율 0 이하 · 측정률 음수) 뒤에도 남는 경로의 칸이다(`_live_upeh` — 계산과 같은
+  「경로가 쓰는 칸」 은 제외(Main UPEH 0 이하 · 효율 0 이하 · 측정률 0 이하) 뒤에도 남는 경로의 칸이다(`_live_upeh` — 계산과 같은
   자리에서 멈추게). 그래서 두 검증은 `RQ_UPEH` 와 효율·측정률이 든 시나리오 표 묶음을 받는다. 빠지던 경로를 살리는 편집
   (UPEH·효율 0 이하 → 0 보다 큼)은 새 경로로 센다(`revived_route_rows` — 7장 「검사는 계산이 멈추는 조건과 같게」).
   거절 글(`describe_missing_path_rows`)이 괄호에 인용하는 멈춤 글은 계산이 실제로 낼 글이다 — 결손 줄마다 행 없음 ·
@@ -199,8 +199,8 @@
     바이트로도 센다 — ZIP 폭탄). 넘거나 지원하지 않는 압축 방식이면 V-01 이다.
   - 폴더 이름은 무시하고 파일 이름으로 찾고, UTF-8(BOM 허용)이 안 되면 CP949 로 한 번 더 읽는다. 글자 칸은 앞뒤 공백 ·
     `="..."` 가드를 벗기고 제품정보는 원천과 같은 `core_data_derivation.normalize_product_names` 를 지난다. V-01(파일 · 인코딩 ·
-    NUL 이 든 장 · csv 가 받지 않는 장 — 탭 예외가 아니라 거절 · 머리 칸 · 칸 수)이 어긋나면 뒤 검사를 하지 않는다. 측정률 빈칸 · 0 은 거절하지 않고 1.0 으로 센 칸 수만 센다(D23 (나) —
-    0 은 0 그대로 싣고 계산이 1.0 으로 읽는다). `WF 구분` 은 대소문자를 무시해 덮임 · 겹침을 본다. RUN_DAY 는 `달력` 또는 정수다
+    NUL 이 든 장 · csv 가 받지 않는 장 — 탭 예외가 아니라 거절 · 머리 칸 · 칸 수)이 어긋나면 뒤 검사를 하지 않는다. 측정률 빈칸(→ 1.0) · 0(→ 소요 0)은 거절하지 않고 칸 수만 센다(D23 (나) —
+    0 은 0 그대로 싣는다). `WF 구분` 은 대소문자를 무시해 덮임 · 겹침을 본다. RUN_DAY 는 `달력` 또는 정수다
     (계약 `integer` — 설계 V-11 을 좁힘).
     공정 장(`01_process.csv`)에 공정이 한 줄도 없는 판은 V-03(「공정이 하나도 없음」)으로 거절한다.
   - 판 번호 판정 `judge_pack` — 활성 판과 sha 같음 = 바뀐 것 없음, 끈 동안 마지막 판과 sha 같음 = 다시 켜기, 판 번호 > 적용한
@@ -258,9 +258,10 @@
   등록 탭 DB 목록이 부름), 원천 CSV 처음 시나리오명 꼬리(`BRIDGE_NAME_TAIL`)를 둔다. 시험 `tests/test_source_bridge.py`.
 - `src/capa_simulation/services/auto_official_update.py` — 공식버전 자동 갱신의 규칙(주차·후보·판정·설정·예약·표지)을
   정하는 순수 함수다(차례·기록은 `auto_official_update_runner.py`).
-  - 후보(`select_candidate`)는 키워드가 맞고 주차(`W##`)가 더 크거나 같은 주차에서 더 늦게 생긴 코드다(생긴 시각 = 가장
-    이른 원천 등록시각). 판정은 공정별 최저 원 확보율이 기준 **미만**이면 off 다(`falls_below_threshold`).
-    키워드는 설정 값이고 기본은 `PSM`(`DEFAULT_KEYWORD`)이다 — 시뮬레이션명에 그 글자가 들어 있고(대소문자 무시, `has_keyword`) 주차 `W##` 도 함께 든 코드만 후보다.
+  - 후보(`select_candidate`)는 시뮬레이션명에 키워드(설정, 기본 `PSM`(`DEFAULT_KEYWORD`), 대소문자 무시)와 주차 `W##`
+    가 함께 들고 주차가 더 크거나 같은 주차에서 늦게 생긴 코드다(생긴 시각 = 첫 원천 등록시각). 판정은
+    공정별 최저 원 확보율(그 달 미적용 달 뺌 — HOME 순위의 `unapplied_process_months`, 다 빠지면 켬)이 기준
+    **미만**이면 off 다(`falls_below_threshold`).
 - `src/capa_simulation/services/core_data_derivation.py` — 원천 78컬럼에서 RQ 파생용 정규화 작업 프레임을 만든다.
   - CS → 양산구분은 `CS_PRODUCTION_CLASSES` 한 곳이고 규칙 밖 코드는 등록을 막는다(7장). CS 가 빈 행은 막지 않고
     `derive_q_core_data` 가 빼며 그 수(`BlankCsDrop` — 계획 행·경로 행·경로 일부 빠진 남은 계획 줄)를 돌려준다 —

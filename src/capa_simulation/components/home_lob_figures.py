@@ -1220,10 +1220,12 @@ def build_lob_summary_figures(
             corner_radius=tokens.BAR_CORNER_RADIUS_WIDE_PX,
             x=bottleneck_positions,
             y=bottleneck_delta.drawn,
+            # B/N 이 없는 달도 높이 0 인 점으로 남으므로 공정 칸의 결측은 빈 글자로 채워 넘긴다 —
+            # 그대로 넘기면 표시명 매핑이 `<NA>` 글자로 바꾼다.
             customdata=pd.concat(
                 [
                     bottleneck_capacity[["년월", "확보율"]].assign(
-                        공정=labels.series(bottleneck_capacity["공정"])
+                        공정=labels.series(bottleneck_capacity["공정"].fillna(""))
                     ),
                     bottleneck_links,
                 ],

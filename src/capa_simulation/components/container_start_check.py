@@ -26,6 +26,12 @@ S3 키나 `managed` 가 있는 서버는 표에 동기화 줄(aws CLI · ECS 연
 끄개(`CAPA_BDQ_CUSTOM_SOURCE=off`)를 내렸으면 변수를 판정하지 않고 「건너뜀」 이다 — 실패가 아니라
 `AD-01` 에 들지 않고, 운영자는 이 줄로 끄개가 먹었는지 본다(`of` 같은 오타는 켬이라 서지 않는다).
 
+**S3 키 기한** — 동기화 줄 뒤 · CUSTOM 원천 표 줄 앞 「S3 키 기한」 줄(`key_expiry_rows`)은 S3
+점검을 돈 서버(결과 파일 동기화 칸에 프로필 줄이 있다)나 키 기한 칸(`CAPA_S3_KEY_EXPIRES`)을 적은
+서버에만 선다. 이 프로세스의 지금 환경에서 남은 날을 판정한다
+(`object_sync_status.key_expiry_step` — 결과 파일은 시작 때 굳는다). 꼴이 틀릴 때만 「실패」 라 제목
+판정과 `AD-01` 에 들고, 기한이 가까운 것은 「정상」 그대로 개발자 알림 `SY-08` 이 남은 날을 알린다.
+
 **메모리** — 표 끝 「DuckDB 메모리 한도」 줄(지금 연결 설정의 한도 칸 판정 — 틀린 값이면
 「실패」 라 제목 판정 `start_verdict` 와 `AD-01` 에 든다)과 사실 줄 끝 메모리 값 줄(RSS · 세션 ·
 `cache_data` · DB 마다 DuckDB 회차 끝 표본)은 `memory_diagnostic` 이 짓는다. 둘 다 결과 파일이
@@ -102,6 +108,11 @@ from capa_simulation.components.diagnostic_copy import (
 from capa_simulation.components.literal_markdown import literal_markdown
 from capa_simulation.components.load_diagnostic import load_lines, load_signal
 from capa_simulation.components.memory_diagnostic import memory_limit_step, memory_lines
+from capa_simulation.components.object_sync_status import (
+    KEY_DENIED_SHORT,
+    key_expiry,
+    key_expiry_step,
+)
 from capa_simulation.components.sso_status import (
     CLOCK_FORMAT,
     sso_start_step,
@@ -128,6 +139,7 @@ from capa_simulation.io.container_start_report import (
     STEP_TOKEN,
     STEPS,
     SYNC_STEP_LABELS,
+    SYNC_STEP_PROFILE,
     SYNC_STEPS,
     UNREADABLE_REPORT_DETAIL,
     UNREADABLE_REPORT_NOTICE,
@@ -312,6 +324,17 @@ def sync_rows(report: ContainerStartReport) -> list[tuple[str, str, str]]:
     ]
 
 
+def key_expiry_rows(report: ContainerStartReport) -> list[tuple[str, str, str]]:
+    """표에 더하는 「S3 키 기한」 줄 — S3 점검을 돈 서버(동기화 칸에 프로필 줄)나 키 기한 칸을 적은
+    서버만. 키 없는 서버에 「건너뜀」 줄을 세우지 않는다. 판정은 지금 환경이다
+    (`key_expiry_step`)."""
+    sync = report.sync
+    checked = sync is not None and SYNC_STEP_PROFILE in sync.steps
+    if not checked and key_expiry() is None:
+        return []
+    return [key_expiry_step()]
+
+
 def _gib(value: int) -> str:
     return f"{value / _GIB:.1f} GiB"
 
@@ -425,10 +448,18 @@ def render_container_start_check() -> None:
         return
     title = f"서버 시작 점검 · {start_verdict(report)}"
     # 넷째 줄 「통합인증」 은 결과 파일이 아니라 이 프로세스의 지금 설정에서 판정한다 — 시작
-    # 스크립트는 통합인증 값을 검증하지 않고 앱에 넘긴다(이름만 결과 파일에 남긴다). 끝 두 줄
-    # 「CUSTOM 원천 표」 · 「DuckDB 메모리 한도」 도 지금 환경 · 연결 설정의 판정이다(`live_steps`).
+    # 스크립트는 통합인증 값을 검증하지 않고 앱에 넘긴다(이름만 결과 파일에 남긴다). 동기화 줄
+    # 뒤 「S3 키 기한」 과 끝 두 줄 「CUSTOM 원천 표」 · 「DuckDB 메모리 한도」 도 지금 환경 · 연결
+    # 설정의 판정이다(`key_expiry_rows` · `live_steps`).
     steps = build_step_table(
-        report, (sso_start_step(), *login_rows(report), *sync_rows(report), *live_steps())
+        report,
+        (
+            sso_start_step(),
+            *login_rows(report),
+            *sync_rows(report),
+            *key_expiry_rows(report),
+            *live_steps(),
+        ),
     )
     # 사실 줄 끝의 메모리 · 부하 값 줄은 「지금 토큰」 처럼 이 프로세스의 지금 값이다
     # (`memory_diagnostic` · `load_diagnostic`).
@@ -454,8 +485,8 @@ def render_container_start_check() -> None:
 
 def start_verdict(report: ContainerStartReport) -> str:
     """펼침 제목 끝 판정 — 결과 파일의 판정(`report_verdict`)에, 지금 환경 · 연결 설정에서 판정한
-    줄(CUSTOM 원천 표 환경변수 · DuckDB 한도 칸)이 실패면 「실패 있음」 을 더한다(그 줄은 `AD-01`
-    에도 든다 — `live_failed_steps`)."""
+    줄(S3 키 기한 칸 · CUSTOM 원천 표 환경변수 · DuckDB 한도 칸)이 실패면 「실패 있음」 을 더한다(그
+    줄은 `AD-01` 에도 든다 — `live_failed_steps`)."""
     return "실패 있음" if live_failed_steps() else report_verdict(report)
 
 
@@ -523,11 +554,13 @@ def failed_start_steps(report: ContainerStartReport) -> list[tuple[str, str]]:
 
 
 def live_failed_steps() -> list[tuple[str, str]]:
-    """결과 파일이 아니라 이 프로세스의 지금 설정에서 실패한 단계의 (이름, 까닭) — 표 차례로 CUSTOM
-    원천 표 환경변수가 없거나 꼴이 틀림, DuckDB 메모리 한도 칸이 틀려 기본으로 물러섬. 「건너뜀」
-    (끄개 · 한도 칸 없음)은 들지 않는다."""
+    """결과 파일이 아니라 이 프로세스의 지금 설정에서 실패한 단계의 (이름, 까닭) — 표 차례로 S3 키
+    기한 칸의 꼴이 틀림, CUSTOM 원천 표 환경변수가 없거나 꼴이 틀림, DuckDB 메모리 한도 칸이 틀려
+    기본으로 물러섬. 「건너뜀」(키 기한 칸 없음 · 끄개 · 한도 칸 없음)과 기한이 가까운 「정상」 은
+    들지 않는다 — 키 기한 줄은 표에 서지 않는 서버(키 없음)에서도 칸을 적었으면 여기서 본다."""
     failed = STATUS_LABELS[STATUS_FAILED]
-    return [(name, reason) for name, status, reason in live_steps() if status == failed]
+    rows = (key_expiry_step(), *live_steps())
+    return [(name, reason) for name, status, reason in rows if status == failed]
 
 
 def start_check_alert_possible() -> bool:
@@ -535,6 +568,22 @@ def start_check_alert_possible() -> bool:
     들어왔다. 둘 다 시작 스크립트 · 실행 환경이 정해 프로세스 동안 그대로라 이벤트 칸 수가 회차마다
     같다."""
     return report_file_exists() or missing_report_notice() is not None
+
+
+def start_check_failed_full(reasons: str) -> str:
+    """`AD-01` 실패 전문 — 고칠 곳은 배포 서버 환경변수 표이고 그 뒤 CI/CD 다. 표는 어느 칸이든
+    고치면 pod 가 다시 떠(CI/CD 와 같다) 올리지 못한 저장과 감사 줄이 사라지므로, 표 고침 · CI/CD
+    앞에 비우기 차례(런북 6-4 · 7-6 · `SY-02` 와 같은 꼴)와 못 비울 때의 갈래(올리기가 이어서 거절 —
+    `SY-07` 의 차례)를 싣는다."""
+    return (
+        f"서버 시작 점검에 실패한 단계가 있습니다 — {reasons}. Admin 「서버 시작 점검」 단계 "
+        "표를 보고, 배포 서버 환경변수 표를 고치거나 CI/CD 를 누르기 전에 Admin 「DB 동기화」 가 "
+        "「올릴 것 없음」 · 「감사 미전송」 0 인지 봅니다 — C-DEP 환경변수 표는 어느 칸이든 고치면 "
+        "pod 가 다시 떠(CI/CD 와 같다) 올리지 못한 저장과 「감사 미전송」 줄이 사라집니다. 못 "
+        "비우면 그 저장과 감사 줄은 사라집니다 — 올리기가 이어서 「저장소가 거절」 이면 개발자 "
+        f"알림 「{KEY_DENIED_SHORT}」 의 차례를 먼저 합니다. 그 뒤 환경변수를 고치고 CI/CD 를 다시 "
+        "누르세요."
+    )
 
 
 def render_start_check_alert() -> None:
@@ -562,10 +611,7 @@ def render_start_check_alert() -> None:
             names = " · ".join(name for name, _ in failed)
             text = f"서버 시작 점검 실패 — {names}"
             reasons = " · ".join(f"{name}: {reason}" for name, reason in failed)
-            full = (
-                f"서버 시작 점검에 실패한 단계가 있습니다 — {reasons}. Admin 「서버 시작 점검」 "
-                "단계 표를 보고 배포 서버 환경변수를 고친 뒤 CI/CD 를 다시 누르세요."
-            )
+            full = start_check_failed_full(reasons)
             content = ["실패 있음", [name for name, _ in failed]]
     active = text is not None and developer_alerts_visible()
     alerts.state(

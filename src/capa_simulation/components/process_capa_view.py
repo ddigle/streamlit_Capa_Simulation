@@ -1571,7 +1571,9 @@ def demand_card(
     if evidence.assumed_ratio_routes:
         notes.append(f"측정률 행 없음 → 1.0 가정 {evidence.assumed_ratio_routes}경로")
     if evidence.blank_ratio_routes:
-        notes.append(f"측정률 빈칸·0 → 1.0 {evidence.blank_ratio_routes}경로")
+        notes.append(f"측정률 빈칸 → 1.0 {evidence.blank_ratio_routes}경로")
+    if evidence.zero_ratio_routes:
+        notes.append(f"측정률 0 → 소요 0 {evidence.zero_ratio_routes}경로")
     if assumed_note:
         notes.append(assumed_note)
     return EvidenceCard("① 소요", formula, tuple(notes))

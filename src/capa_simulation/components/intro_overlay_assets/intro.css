@@ -1,5 +1,6 @@
 /* 입장 화면과 Summary 요약 화면. 이 규칙은 컴포넌트 칸이 아니라 intro.js 가 document.body 에 붙인
-   호스트의 shadow root 안에 들어간다. 색은 모두 변수다 — 값은 data.palette(tokens.INTRO_PALETTE)에서 온다.
+   호스트의 shadow root 안에 들어간다. 색은 변수다 — 값은 data.palette(tokens.INTRO_PALETTE)에서 온다. 넓은 화면 커버의 편마다
+   꼴(`.stage[data-look]`)만 그 바탕 영상에 맞춘 색을 적는다.
    심볼·워드마크·원형 펼침·웨이퍼 맵·글자 쪽 그늘과 Summary 의 차트는 .scene 캔버스 하나에 워커가
    그린다(intro.js). 여기 HTML 글자·단추·행 이름은 투명도·이동만 움직인다 — 합성기가 돌려 끊기지 않는다. */
 :host {
@@ -21,7 +22,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Detail 로 들어갈 때는 누른 단추에서 구멍이 퍼지고, 사이드바 라벨로 돌아올 때는 그 라벨로 구멍이
+/* Home 로 들어갈 때는 누른 단추에서 구멍이 퍼지고, 사이드바 라벨로 돌아올 때는 그 라벨로 구멍이
    좁혀진다. 구멍 반지름은 intro.js 가 등록한 `--capa-hole` 이다. */
 .stage.masked {
   -webkit-mask-image: radial-gradient(
@@ -170,7 +171,7 @@
 }
 
 /* 심볼 옆 라벨의 위 줄·메인 타이틀·단추·인트로 워드마크는 한 서체(Archivo 800 · 폭 75%)다.
-   머리 줄로 옮겨 온 Detail 은 라벨 위 줄과 크기·자간까지 같다(.btn.docked). */
+   머리 줄로 옮겨 온 Home 은 라벨 위 줄과 크기·자간까지 같다(.btn.docked). */
 .brand-word,
 .btn.docked {
   font: 800 18px/1 var(--display);
@@ -181,7 +182,7 @@
 /* 라벨은 앱 이름 두 줄이다 — 위 줄 워드마크(`S.PKG CAPA`), 아래 줄 작은 부제(`AX Management` — 본문 글꼴
    500 · 11px · 옅은 글자색, 사이드바 라벨과 같다). 위 줄 줄높이 16px(대문자뿐이라 아래 꼬리가 없다) + 틈 없이
    14px 에 위 2px 를 띄워 32px 라 머리 줄(34px)이 높아지지 않는다. 위 2px 는 글자 묶음(위 줄 대문자 윗선 ~ 부제
-   기준선)의 가운데를 심볼·Detail 의 가운데에 맞춘다 — 줄 상자 가운데로 맞추면 부제 아래 꼬리 몫만큼 글자가 1px
+   기준선)의 가운데를 심볼·Home 의 가운데에 맞춘다 — 줄 상자 가운데로 맞추면 부제 아래 꼬리 몫만큼 글자가 1px
    남짓 위로 떠 보였다(2026-10-18 사용자 지적). 두 줄 사이는 사이드바 라벨과 같은 약 3.5px 다(intro_summary 의
    `_LABEL_CSS`). 입장 단계에서는 이 라벨을 띄우지 않는다 — 타이틀이 같은 이름을 맡고, 떠날 때 타이틀이 이
    자리로 들어가며 라벨이 톡 선다(intro.js `handOffTitle`). 부제가 위 줄보다
@@ -216,9 +217,9 @@
   margin-left: 4px;
 }
 
-/* Summary 머리 줄의 ← 단추 — Detail 왼쪽. 누르면 입장 화면(커버)으로 돌아간다(intro.js `entryFromSummary`,
+/* Summary 머리 줄의 ← 단추 — Home 왼쪽. 누르면 입장 화면(커버)으로 돌아간다(intro.js `entryFromSummary`,
    2026-10-19 사용자 요청 — 커버로 돌아갈 길이 없었다). Summary 에서만 서고 입장 화면에서는 Tab 차례도 없다.
-   모양은 Summary 단추와 같은 계열의 윤곽 원이고 높이는 머리 줄 Detail(30px)과 같다. */
+   모양은 Summary 단추와 같은 계열의 윤곽 원이고 높이는 머리 줄 Home(30px)과 같다. */
 .back {
   display: none;
   align-items: center;
@@ -257,8 +258,8 @@
 }
 
 /* ---------------------------------------------------------------- 보는 조건 토글(Summary 머리 줄) */
-/* Detail 오른쪽에 조금 띄워 선다. 입장 화면에서는 보이지 않고(Tab 차례도 없다) Summary 가 조립될 때 하나씩
-   떠오른다(intro.js revealToggles). 모양은 Detail 과 같은 계열의 작은 알약이고 크기는 켜고 꺼도 같다 — 머리
+/* Home 오른쪽에 조금 띄워 선다. 입장 화면에서는 보이지 않고(Tab 차례도 없다) Summary 가 조립될 때 하나씩
+   떠오른다(intro.js revealToggles). 모양은 Home 과 같은 계열의 작은 알약이고 크기는 켜고 꺼도 같다 — 머리
    줄이 흔들리지 않는다. 켜지면 면·테두리가 강조색으로 물들고 글자가 밝아지며 왼쪽 표식이 차오른다
    (aria-pressed). 표식 색은 그 토글이 그림에 쓰는 색이라 범례를 겸한다(선행 B/O 강조색 · 선행 입고 글자색 ·
    GAP 늘림/줄임 두 색). 글자는 본문 글꼴이다 — 부분 글꼴에 한글이 없다. */
@@ -474,6 +475,11 @@
   flex-direction: column;
   gap: 20px;
   max-width: min(700px, 100%);
+}
+
+/* 꼴의 판(밤 능선의 눈금 선) — 꼴이 없으면 서지 않는다. `.main` 의 첫 아이라 글자와 함께 떠오른다(`revealEntry`). */
+.plate {
+  display: none;
 }
 
 /* 타이틀은 대문자로 보인다(「S.PKG CAPA / AX MANAGEMENT」 — 2026-10-18 사용자 결정, 앱 이름 표기 그대로의
@@ -730,7 +736,7 @@
 }
 
 /* Introduce 의 티저 — 오버레이 맨 위 전체 화면 틀. 누른 단추에서 원이 퍼지며 드러나고 원이 그 단추로 접히며
-   닫힌다(clip-path). 머리 줄은 ←(커버로)·Detail(앱으로) 둘이고 티저 위에 떠 있다. */
+   닫힌다(clip-path). 머리 줄은 ←(커버로)·Home(앱으로) 둘이고 티저 위에 떠 있다. */
 .teaser {
   position: absolute;
   inset: 0;
@@ -747,6 +753,602 @@
   width: 100%;
   height: 100%;
   border: 0;
+  background: #000;
+  object-fit: contain;
+}
+
+.teaser .deck:focus-visible {
+  outline: none;
+}
+
+/* ---------------------------------------------------------------- 바탕 영상
+   소개 영상이 커버 바탕 전체에 깔린다(.intro-bg 위 · 장면 캔버스 밑). 장면이 원형 펼침으로 구멍을 열면 그
+   구멍으로 영상이 보이고, 장면이 글자 쪽 · 머리 줄 · 바닥에 그늘을 얹어 글자가 읽힌다. 시작(begin) 전에는
+   감춘다 — 테마 새로고침을 기다리는 동안 장면이 아무것도 그리지 않아 비치지 않게. Summary 에서는 무채색으로
+   바뀌고(장면이 그 위를 바탕색으로 덮는다) 멈춘다. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--surface);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s linear, filter 0.85s linear;
+}
+
+.stage.film-on .backdrop {
+  opacity: 1;
+}
+
+.stage.summary .backdrop {
+  filter: grayscale(1);
+}
+
+/* 영상 위 글자 — 밝은 장면에서도 읽히게 옅은 그림자를 둔다(장면 그늘과 함께). */
+.stage.film-on .main,
+.stage.film-on .head {
+  text-shadow: 0 1px 14px rgb(0 0 0 / 45%), 0 0 2px rgb(0 0 0 / 35%);
+}
+
+/* 바탕 영상 단추 줄 — 오른쪽 아래. 지금 몇째 편인지 점으로, 소리 · 다음 영상 · 크게 보기. Summary 에서는
+   걷힌다. 좁은 화면(760px 이하)은 머리 줄 밑 오른쪽에 그림만 둔다 — 글자 묶음이 아래에 있다. */
+.film {
+  position: absolute;
+  z-index: 5;
+  right: clamp(16px, 4.5vw, 64px);
+  bottom: clamp(16px, 5vh, 48px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.film[hidden],
+.stage.summary .film {
+  display: none;
+}
+
+.film-dots {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: 6px;
+}
+
+.film-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 38%, transparent);
+  transition: background-color 0.3s, width 0.3s;
+}
+
+.film-dots i[data-on] {
+  width: 18px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.film-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px 0 11px;
+  border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+  font: 600 13px/1 var(--body);
+  cursor: pointer;
+  transition: background-color 0.25s, border-color 0.25s, translate 0.2s;
+}
+
+.film-btn:hover {
+  border-color: color-mix(in srgb, var(--text) 48%, transparent);
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  translate: 0 -1px;
+}
+
+.film-btn svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.film-sound .audible,
+.film-sound[data-audible="true"] .muted {
+  display: none;
+}
+
+.film-sound[data-audible="true"] .audible {
+  display: block;
+}
+
+.film-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .film {
+    top: 64px;
+    bottom: auto;
+  }
+
+  .film-btn {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .film-btn .txt {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- 편마다 커버 꼴(넓은 화면)
+   바탕 영상 편마다 커버의 배치 · 모양이 다르다(`.stage[data-look]` — intro_overlay.INTRO_VIDEOS 셋째 칸, 2026-12-04
+   사용자 요청 「버튼 구성과 타이틀만 유지한상태에서 위치, 형태 등등 자유롭게」). 영상이 선 동안(`film-on`) 넓은 화면에만
+   걸린다 — 좁은 화면 · 영상 없음 · 받지 못한 편은 위의 한 배치다. 장면(워커)의 그늘도 꼴마다 다르다(intro.js
+   `drawFilmVeil`). 글자와 단추는 자리를 격자 · 정렬로만 옮긴다 — 떠오르기 · 넘겨주기 애니메이션이 transform 을 쓴다.
+   Summary 머리 줄로 옮겨 간 Home(`.dock` 안)과 머리 줄은 꼴을 따르지 않는다(펠트의 어두운 심볼만 입장 화면에서). */
+@media (min-width: 761px) {
+  /* 커버 판 위의 꼴(펠트 · 픽셀) — 영상이 커버 글자 · 단추 자리를 비워 두고 둘레를 그렸다(intro_overlay.INTRO_COVER_CUTS,
+     2026-12-05 사용자 요청 「인터페이스가 영상 내 구성요소처럼 배치되서 어우러지게끔 영상부터 다시 제작」). 글자 묶음과 단추
+     줄을 그 자리에 영상 좌표로 박는다 — 영상은 1920×1080 을 덮어 맞추므로(`object-fit: cover`) 화면 폭에서 그린 폭
+     `--fw` · 한 영상 픽셀 `--u` · 영상 왼쪽 위 `--fx` · `--fy` 를 셈한다. `--ax` 는 가로로 잘릴 때 어느 쪽을 남기나(0 왼쪽 ·
+     1 오른쪽)이고 영상의 `object-position` 과 같다. 이 꼴은 JS 가 커버 판을 깔 때만 건다(761px 이상이고 가로세로 5:4~12:5 인 창 — intro.js `WIDE_QUERY`). */
+  .stage.film-on[data-look="felt"],
+  .stage.film-on[data-look="pixel"] {
+    --fw: max(100vw, calc(100vh * 16 / 9));
+    --u: calc(var(--fw) / 1920);
+    --fx: calc((100vw - var(--fw)) * var(--ax));
+    --fy: calc((100vh - var(--fw) * 9 / 16) / 2);
+  }
+
+  .stage.film-on[data-look="felt"] .backdrop,
+  .stage.film-on[data-look="pixel"] .backdrop {
+    object-position: calc(var(--ax) * 100%) 50%;
+  }
+
+  .stage.film-on[data-look="felt"] .main,
+  .stage.film-on[data-look="pixel"] .main {
+    position: absolute;
+    justify-content: center;
+    max-width: none;
+  }
+
+  /* felt — 펠트 크루 편집기의 빈 미리보기 칸(영상 x 600–1816 · y 140–824). 캐릭터들이 입장 화면을 만드는 중인 것처럼
+     그 칸에 먹색 타이틀(첫 줄 민트 형광펜) · 단계 막대 · 단추(검은 알약 Home · 민트 Introduce)가 선다. 영상 단추 줄은
+     미리보기 머리 줄(y 88–140) 오른쪽, 영상 머리 줄의 앱 이름 · 심볼이 커버 머리 심볼을 대신한다. 오른쪽을 남긴다. */
+  .stage.film-on[data-look="felt"] {
+    --ax: 1;
+  }
+
+  .stage.film-on[data-look="felt"] .main {
+    left: calc(var(--fx) + 672 * var(--u));
+    top: calc(var(--fy) + 140 * var(--u));
+    width: calc(1080 * var(--u));
+    height: calc(684 * var(--u));
+    gap: clamp(12px, calc(20 * var(--u)), 20px);
+    --text: #17181b;
+    --muted: #5d5b56;
+    --track: rgb(23 24 27 / 12%);
+    --accent: #13a892;
+    --button: #111312;
+    --button-text: #fff;
+    --button-off-line: rgb(23 24 27 / 22%);
+    --ghost-line: rgb(23 24 27 / 24%);
+    --ghost-hover: rgb(23 24 27 / 6%);
+    color: var(--text);
+    text-shadow: none;
+  }
+
+  .stage.film-on[data-look="felt"] .title {
+    font-size: max(38px, calc(84 * var(--u)));
+  }
+
+  .stage.film-on[data-look="felt"] .title::first-line {
+    background: linear-gradient(transparent 60%, #4cf0e4 60% 88%, transparent 88%);
+  }
+
+  .stage.film-on[data-look="felt"] .gap {
+    height: calc(10 * var(--u));
+  }
+
+  .stage.film-on[data-look="felt"] .load {
+    max-width: calc(640 * var(--u));
+  }
+
+  .stage.film-on[data-look="felt"] .actions .btn.summary .bg {
+    background: #fff;
+  }
+
+  .stage.film-on[data-look="felt"] .actions .btn.summary:not(:disabled):hover .bg {
+    background: #f1eee6;
+  }
+
+  .stage.film-on[data-look="felt"] .actions .btn.introduce .bg {
+    border-color: transparent;
+    background: #4cf0e4;
+  }
+
+  .stage.film-on[data-look="felt"] .actions .btn.introduce .tx {
+    color: #0b2a26;
+  }
+
+  .stage.film-on[data-look="felt"] .actions .btn.introduce:not(:disabled):hover .bg {
+    background: #74f4eb;
+  }
+
+  .stage.film-on[data-look="felt"]:not(.summary) .head .logo {
+    visibility: hidden;
+  }
+
+  .stage.film-on[data-look="felt"] .film {
+    top: max(8px, calc(var(--fy) + 114 * var(--u) - 17px));
+    right: max(8px, calc(100vw - var(--fx) - 1800 * var(--u)));
+    bottom: auto;
+  }
+
+  .stage.film-on[data-look="felt"] .film-btn {
+    border-color: transparent;
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px #ddd7cb;
+    color: #121313;
+    text-shadow: none;
+  }
+
+  .stage.film-on[data-look="felt"] .film-btn:hover {
+    background: #fff;
+    box-shadow: 0 0 0 1px #b9b2a4;
+  }
+
+  .stage.film-on[data-look="felt"] .film-dots i {
+    background: rgb(18 19 19 / 22%);
+  }
+
+  .stage.film-on[data-look="felt"] .film-dots i[data-on] {
+    background: #121313;
+  }
+
+  /* dusk — 저녁 바다 지평선 영상. 위아래 검은 띠(장면이 그린다 — 높이 `--bar`)를 두른 극장 자막: 타이틀은 지평선 위
+     가운데, 단계와 단추는 지평선 아래 가운데, 단추 줄은 아래 띠 안. 지평선과 걷는 사람이 그 사이에 늘 보인다. */
+  .stage.film-on[data-look="dusk"] {
+    --bar: clamp(40px, 7vh, 84px);
+  }
+
+  .stage.film-on[data-look="dusk"] .entry {
+    padding-bottom: calc(var(--bar) + clamp(16px, 3vh, 32px));
+  }
+
+  .stage.film-on[data-look="dusk"] .main {
+    align-self: stretch;
+    justify-self: center;
+    align-items: center;
+    width: min(760px, 100%);
+    max-width: none;
+    padding-top: clamp(12px, 8vh, 110px);
+    text-align: center;
+  }
+
+  .stage.film-on[data-look="dusk"] .title {
+    letter-spacing: 0.015em;
+  }
+
+  .stage.film-on[data-look="dusk"] .gap {
+    flex: 1;
+  }
+
+  .stage.film-on[data-look="dusk"] .load {
+    align-items: center;
+    width: min(500px, 100%);
+  }
+
+  .stage.film-on[data-look="dusk"] .steps .track {
+    height: 2px;
+  }
+
+  .stage.film-on[data-look="dusk"] .actions {
+    align-self: center;
+  }
+
+  .stage.film-on[data-look="dusk"] .actions .btn {
+    min-width: 136px;
+    height: 46px;
+  }
+
+  .stage.film-on[data-look="dusk"] .actions .btn.summary .bg,
+  .stage.film-on[data-look="dusk"] .actions .btn.introduce .bg {
+    border-color: rgb(255 255 255 / 42%);
+    background: rgb(255 255 255 / 7%);
+  }
+
+  .stage.film-on[data-look="dusk"] .actions .btn.summary:not(:disabled):hover .bg,
+  .stage.film-on[data-look="dusk"] .actions .btn.introduce:not(:disabled):hover .bg {
+    background: rgb(255 255 255 / 16%);
+  }
+
+  .stage.film-on[data-look="dusk"] .film {
+    bottom: calc((var(--bar) - 34px) / 2);
+    gap: 2px;
+  }
+
+  .stage.film-on[data-look="dusk"] .film-btn {
+    border-color: transparent;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: rgb(255 255 255 / 72%);
+  }
+
+  .stage.film-on[data-look="dusk"] .film-btn:hover {
+    border-color: transparent;
+    background: rgb(255 255 255 / 10%);
+    color: #fff;
+  }
+
+  .stage.film-on[data-look="dusk"] .film-dots i {
+    width: 10px;
+    height: 2px;
+    border-radius: 0;
+  }
+
+  .stage.film-on[data-look="dusk"] .film-dots i[data-on] {
+    width: 22px;
+    border-radius: 0;
+    background: #fff;
+  }
+
+  /* night — 밤 능선 영상. 하늘은 비우고 지평선 아래 땅에 한 줄로 선다: 왼쪽 큰 타이틀, 오른쪽 단계 · 단추. 그 위에 머리
+     선 한 줄(판), 단추는 모서리가 거의 없는 네모, 강조는 별빛 하늘색. 단추 줄은 오른쪽 위 하늘에 선만 두른다. 1400px
+     아래에서는 셋이 위아래로 쌓인다(그보다 좁으면 타이틀 칸에 둘째 줄이 한 줄로 들지 않는다). */
+  .stage.film-on[data-look="night"] .main {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 520px);
+    grid-template-areas:
+      "title load"
+      "title actions"
+      "hint hint";
+    align-self: end;
+    align-items: end;
+    justify-content: space-between;
+    gap: 18px 56px;
+    max-width: none;
+    padding-top: 30px;
+    --accent: #a9cdfa;
+  }
+
+  .stage.film-on[data-look="night"] .plate {
+    display: block;
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 9px;
+    background:
+      linear-gradient(rgb(255 255 255 / 30%), rgb(255 255 255 / 30%)) 0 0 / 100% 1px no-repeat,
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 30%) 0 1px, transparent 1px 64px) 0 0 / 100% 9px no-repeat;
+  }
+
+  .stage.film-on[data-look="night"] .title {
+    grid-area: title;
+  }
+
+  .stage.film-on[data-look="night"] .gap {
+    display: none;
+  }
+
+  .stage.film-on[data-look="night"] .load {
+    grid-area: load;
+  }
+
+  .stage.film-on[data-look="night"] .actions {
+    grid-area: actions;
+  }
+
+  .stage.film-on[data-look="night"] .hint {
+    grid-area: hint;
+    margin: 0;
+  }
+
+  .stage.film-on[data-look="night"] .steps .track {
+    height: 2px;
+    border-radius: 0;
+  }
+
+  .stage.film-on[data-look="night"] .actions .btn,
+  .stage.film-on[data-look="night"] .actions .btn .bg {
+    border-radius: 4px;
+  }
+
+  .stage.film-on[data-look="night"] .actions .btn.summary .bg,
+  .stage.film-on[data-look="night"] .actions .btn.introduce .bg {
+    border-color: rgb(255 255 255 / 36%);
+  }
+
+  .stage.film-on[data-look="night"] .film {
+    top: clamp(18px, 3vw, 36px);
+    bottom: auto;
+  }
+
+  .stage.film-on[data-look="night"] .film-btn {
+    border-color: rgb(255 255 255 / 30%);
+    border-radius: 4px;
+    background: rgb(4 6 12 / 35%);
+  }
+
+  .stage.film-on[data-look="night"] .film-dots i,
+  .stage.film-on[data-look="night"] .film-dots i[data-on] {
+    border-radius: 0;
+  }
+
+  .stage.film-on[data-look="night"] .film-dots i[data-on] {
+    background: var(--text);
+  }
+
+  /* pixel — 픽셀 타이틀 화면의 왼쪽 빈자리(영상 x 96–780 · y 300–920 — 오른쪽 창에서 원래 장면이 돈다). 그 자리에 딱딱한
+     그림자의 타이틀 · 칸으로 끊긴 단계 막대 · 깜빡이는 커서의 고정폭 상태 줄 · 네모 단추가 선다. 영상 단추 줄은 창 제목
+     띠(y 106–146) 오른쪽. 왼쪽을 남긴다. */
+  .stage.film-on[data-look="pixel"] {
+    --ax: 0;
+  }
+
+  .stage.film-on[data-look="pixel"] .main {
+    left: calc(var(--fx) + 96 * var(--u));
+    top: calc(var(--fy) + 300 * var(--u));
+    width: calc(684 * var(--u));
+    height: calc(620 * var(--u));
+    --accent: #5fb8ac;
+    --track: rgb(95 184 172 / 20%);
+    --button: #5fb8ac;
+    --button-text: #04080e;
+    --button-off-line: rgb(95 184 172 / 55%);
+    --ghost-line: #5fb8ac;
+    --ghost-hover: rgb(95 184 172 / 14%);
+    text-shadow: none;
+  }
+
+  .stage.film-on[data-look="pixel"] .title {
+    font-size: max(38px, calc(80 * var(--u)));
+    text-shadow: 4px 4px 0 #1b4842;
+  }
+
+  .stage.film-on[data-look="pixel"] .steps .track {
+    height: 8px;
+    border-radius: 0;
+    background: repeating-linear-gradient(90deg, var(--track) 0 6px, transparent 6px 8px);
+  }
+
+  .stage.film-on[data-look="pixel"] .steps li.done .track {
+    background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 8px);
+  }
+
+  .stage.film-on[data-look="pixel"] .steps li.failed .track {
+    background: repeating-linear-gradient(90deg, var(--fail) 0 6px, transparent 6px 8px);
+  }
+
+  .stage.film-on[data-look="pixel"] .steps li.active .track::after {
+    background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 8px);
+    animation-timing-function: steps(6);
+  }
+
+  .stage.film-on[data-look="pixel"] .status {
+    font-family: "D2Coding", Consolas, Menlo, ui-monospace, monospace;
+    color: var(--accent);
+  }
+
+  .stage.film-on[data-look="pixel"] .status::after {
+    content: "";
+    display: inline-block;
+    width: 0.55em;
+    height: 1.05em;
+    margin-left: 4px;
+    vertical-align: -0.18em;
+    background: var(--accent);
+    animation: caret 1s steps(1) infinite;
+  }
+
+  .stage.film-on[data-look="pixel"] .actions .btn,
+  .stage.film-on[data-look="pixel"] .actions .btn .bg {
+    border-radius: 0;
+  }
+
+  .stage.film-on[data-look="pixel"] .actions .btn .bg {
+    border-width: 2px;
+    box-shadow: 4px 4px 0 #000;
+  }
+
+  .stage.film-on[data-look="pixel"] .actions .btn.detail:disabled .bg {
+    border-style: dashed;
+    box-shadow: none;
+  }
+
+  .stage.film-on[data-look="pixel"] .actions .btn.summary .bg,
+  .stage.film-on[data-look="pixel"] .actions .btn.introduce .bg {
+    background: #04080e;
+  }
+
+  .stage.film-on[data-look="pixel"] .actions .btn.summary:not(:disabled):hover .bg,
+  .stage.film-on[data-look="pixel"] .actions .btn.introduce:not(:disabled):hover .bg {
+    background: #0e2a2a;
+  }
+
+  /* 빈자리 폭(684 영상 픽셀)이 단추 셋보다 좁아지는 창(영상 폭 1375px 아래)에서도 줄이 빈자리 안에 들게 단추를 영상
+     픽셀로 줄인다(바닥 있음). */
+  .stage.film-on[data-look="pixel"] .actions {
+    gap: max(8px, calc(12 * var(--u)));
+  }
+
+  .stage.film-on[data-look="pixel"] .actions .btn {
+    min-width: max(100px, calc(148 * var(--u)));
+    height: max(40px, calc(52 * var(--u)));
+    padding: 0 max(12px, calc(30 * var(--u)));
+    font-size: max(16px, calc(20 * var(--u)));
+  }
+
+  .stage.film-on[data-look="pixel"] .film {
+    top: max(8px, calc(var(--fy) + 126 * var(--u) - 17px));
+    right: max(8px, calc(100vw - var(--fx) - 1824 * var(--u)));
+    bottom: auto;
+  }
+
+  .stage.film-on[data-look="pixel"] .film-btn {
+    border: 2px solid #5fb8ac;
+    border-radius: 0;
+    background: #04080e;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 3px 3px 0 #000;
+    font-family: "D2Coding", Consolas, Menlo, ui-monospace, monospace;
+  }
+
+  .stage.film-on[data-look="pixel"] .film-dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 0;
+  }
+
+  .stage.film-on[data-look="pixel"] .film-dots i[data-on] {
+    width: 16px;
+    border-radius: 0;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1399px) {
+  /* 픽셀 타이틀 화면의 창 제목 띠가 좁아지면 영상 단추 줄이 띠의 글자를 덮는다 — 그림만 남긴다. */
+  .stage.film-on[data-look="pixel"] .film-btn {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .stage.film-on[data-look="pixel"] .film-btn .txt {
+    display: none;
+  }
+
+  .stage.film-on[data-look="night"] .main {
+    grid-template-columns: minmax(0, 560px);
+    grid-template-areas:
+      "title"
+      "load"
+      "actions"
+      "hint";
+    justify-content: start;
+  }
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
 }
 
 .teaser-head {
@@ -902,7 +1504,7 @@
   }
 
   /* 휴대폰 폭에는 머리 줄 한 줄에 들어가지 않는다. 머리 줄 바로 밑(요약 첫 줄 이름 띠 위의 빈 자리)에 둘째
-     줄로 내려 온전한 이름으로 선다 — 머리 줄과 Detail 은 움직이지 않는다. */
+     줄로 내려 온전한 이름으로 선다 — 머리 줄과 Home 은 움직이지 않는다. */
   .toggles {
     position: absolute;
     top: 40px;
@@ -1051,6 +1653,12 @@
     animation: none;
   }
 
+  .film-btn,
+  .film-dots i,
+  .backdrop {
+    transition: none;
+  }
+
   .tg,
   .tg .sw {
     transition: none;
@@ -1058,5 +1666,9 @@
 
   .tg[data-pending] .sw {
     animation: none;
+  }
+
+  .status::after {
+    animation: none !important;
   }
 }

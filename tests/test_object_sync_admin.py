@@ -65,7 +65,7 @@ st.checkbox(
 )
 run.finish()
 """
-SY_CODES = ("SY-01", "SY-02", "SY-03", "SY-04", "SY-05", "SY-06")
+SY_CODES = ("SY-01", "SY-02", "SY-03", "SY-04", "SY-05", "SY-06", "SY-07", "SY-08")
 ADMIN = "demo.admin"
 USER = "demo.user"
 
@@ -702,7 +702,7 @@ def test_an_unchecked_canon_is_for_the_admin_only(
     app = AppTest.from_string(ALERTS).run()
 
     assert (active_state(app, "SY-06") is not None) is admin
-    assert len([note for note in alert_notes(app) if note["code"] in SY_CODES]) == 6
+    assert len([note for note in alert_notes(app) if note["code"] in SY_CODES]) == len(SY_CODES)
 
 
 @pytest.mark.parametrize(

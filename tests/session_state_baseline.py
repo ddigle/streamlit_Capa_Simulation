@@ -64,7 +64,7 @@ SESSION_STATE_SITES: dict[str, int] = {
     "src/capa_simulation/components/home_preference.py": 39,
     "src/capa_simulation/components/home_rendering.py": 3,
     "src/capa_simulation/components/home_settings.py": 6,
-    "src/capa_simulation/components/intro_summary.py": 14,
+    "src/capa_simulation/components/intro_summary.py": 12,
     "src/capa_simulation/components/missing_page.py": 2,
     "src/capa_simulation/components/modification_schedule_view.py": 5,
     "src/capa_simulation/components/notice_admin.py": 15,

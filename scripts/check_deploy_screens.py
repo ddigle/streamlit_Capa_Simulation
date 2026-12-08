@@ -184,8 +184,8 @@ DEFAULT_BUDGET_MINUTES: Final = 15.0
 # 확인용 앱은 이 PC 안에서만 듣는다.
 APP_ADDRESS: Final = "127.0.0.1"
 VIEWPORT: Final = (1600, 1000)
-# 앱이 health 에 답할 때까지, 입장 화면의 `Detail` 이 눌릴 수 있을 때까지(공식버전 요약을 다
-# 받은 뒤다 — 사외 합성 표본에서 18초). 사내 실데이터는 더 걸린다.
+# 앱이 health 에 답할 때까지, 입장 화면의 `Home`(`.btn.detail`) 이 눌릴 수 있을 때까지(공식버전
+# 요약을 다 받은 뒤다 — 사외 합성 표본에서 18초). 사내 실데이터는 더 걸린다.
 START_TIMEOUT_SECONDS: Final = 180.0
 INTRO_TIMEOUT_SECONDS: Final = 180.0
 STOP_TIMEOUT_SECONDS: Final = 15.0
@@ -1606,7 +1606,7 @@ class Screen:
             return "reloading"
 
     def enter(self, timeout: float = INTRO_TIMEOUT_SECONDS) -> float:
-        """첫 화면을 열고 입장 화면의 `Detail` 로 들어간다. 걸린 초."""
+        """첫 화면을 열고 입장 화면의 `Home` 으로 들어간다. 걸린 초."""
         began = time.monotonic()
         try:
             self.page.goto(self.base_url, wait_until="domcontentloaded", timeout=timeout * 1000)
@@ -1630,7 +1630,7 @@ class Screen:
 
     def close_overlay(self) -> None:
         """Summary 덮개가 열려 있으면 닫는다. 여는 움직임 중에는 `Esc` 를 놓칠 수 있어 몇 번
-        누르고, 그래도 서 있으면 머리 줄의 `Detail` 을 누른다(둘 다 같은 일을 한다)."""
+        누르고, 그래도 서 있으면 머리 줄의 `Home` 을 누른다(둘 다 같은 일을 한다)."""
         for _ in range(3):
             if _overlay_closed(self.intro_state()):
                 return
@@ -2245,8 +2245,8 @@ _LABEL_NARROW_JS = f"""async ({{id, widths}}) => {{
   return rows;
 }}"""
 # Summary 머리 줄: 심볼 크기와 라벨 두 줄. 두 줄은 머리 줄 높이 안이고 오른쪽 이웃 단추를
-# 덮지 않는다. 이웃은 dock 의 첫 보이는 단추다 — Summary 에서는 Detail 왼쪽의 ← 단추(입장 화면으로
-# 돌아가기), 그것이 없는 판이면 Detail 이다. Detail 만 보면 라벨이 ← 를 덮어도 「다 보임」이다.
+# 덮지 않는다. 이웃은 dock 의 첫 보이는 단추다 — Summary 에서는 Home 왼쪽의 ← 단추(입장 화면으로
+# 돌아가기), 그것이 없는 판이면 Home 이다. Home 만 보면 라벨이 ← 를 덮어도 「다 보임」이다.
 _SUMMARY_MARK_JS = f"""(id) => {{
   const host = document.getElementById(id);
   if (!host || getComputedStyle(host).display === "none" || !host.shadowRoot) return null;

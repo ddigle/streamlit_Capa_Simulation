@@ -37,3 +37,5 @@
 # 부분 글꼴(components/intro_overlay_assets, static/fonts). 줄바꿈 정규화가 닿으면 글꼴이 깨진다.
 *.woff2 binary
 *.woff binary
+# 입장 화면 소개 영상(static/intro). 줄바꿈 정규화가 닿으면 영상이 깨진다.
+*.mp4 binary

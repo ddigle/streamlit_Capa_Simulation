@@ -99,6 +99,7 @@ NAMED_TARGETS: Final[dict[str, bool]] = {
     "PROC_HEAD": False,
     "PROC_MONTH_CANVAS": False,
     "PF_TILES": False,
+    "SPACE_FIND": False,
     "MAIN_LINK": True,
     "MAIN_ALERT": True,
     "HEAD_BOX": True,

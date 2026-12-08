@@ -38,7 +38,8 @@
 // `HOLD_QUIET_MS` 동안 「돌지 않음」 이어야 놓는다 — ack 를 그린 구역 회차가 본문 뒤에서 앱 전체로 올라가면 두 회차 사이(회차 끝
 // GC)도 「돌지 않음」 이고, 그 틈에 놓으면 머리 띠 · 탭 줄이 아직 옛 떠나기 표지라 묻지 않고 떠난다. 「새 data 가 올 때까지
 // 0.4초」 는 기다리지 않는다(편집기만 다시 도는 구역 회차는 탭 줄 data 를 다시 보내지 않는다). 명부에 오르지 않는 편집표(glide
-// `st.data_editor`)는 새 data 를 0.4초(`HOLD_MS`) 기다린다.
+// `st.data_editor`)는 새 data 를 0.4초(`HOLD_MS`) 기다리고, 손댄 뒤 선 회차 줄이 있으면 칸 입력 창이 지나도 그 줄이 끝나고
+// 조용함이 찰 때까지 붙든다(`<tabs-hold>` 의 `glideRunPending`).
 // 닫기·고정은 누르자마자 목록을 움직이므로, 그 뒤 같은 자리로 온 더블클릭의 둘째 누름이 다른 탭에 닿으면 버린다(`<tabs-press>`).
 // 테마 단추·새로고침은 새 세션이라 세션이 든 설비 시나리오가 공식으로 돌아간다. 문서를 떠날 때 띠 CSS 변수(테마 단추면 공식
 // 발행 쌍이 아니던 설비 시나리오, 새로고침이면 가정 설비 시나리오의 이름)를 이 탭의 `sessionStorage` 에 적고, 새로 읽은
@@ -192,8 +193,24 @@ function installHistoryGuard() {
 // 대기)면 기다린다. 붙든 동안 busy 였다가 걷혔으면(`seen`) 편집 회차가 ack 를 싣고 돌아왔다 — 누른 지 얼마가 지났든 회차 표지가
 // `quietMs` 동안 「돌지 않음」(`quiet`) 이어야 보낸다(그 회차가 앱 전체로 올라가는 두 회차 사이에 놓지 않는다). 새 data 는
 // 기다리지 않는다(편집기만 도는 구역 회차는 탭 줄 data 를 다시 보내지 않는다).
+// `glideRunSeen` — glide 격자(`st.data_editor` — 명부 밖)에 손댄 때(`glideAt` — 키 · 누름, 초점 옮김은 빼고) 뒤 `ms` 안에 선
+// 회차 줄이 있다(`run.chainAt`). 그 붙들기는 줄 끝 뒤 조용함이 찰 때까지 더 기다린다(부르는 쪽이 busy 로 싣는다 — 그 뒤는 새
+// data · `minMs` 판정 그대로) — 작은 편집표 회차는 구역에서 앱 전체로 올라가 두 회차 사이가 비고, 그 틈에 놓으면 옛 data(떠나기
+// 글 없음)로 묻지 않고 떠났다. `glideRunPending` 은 그 줄이 아직 돌거나 조용함(`quietMs`)이 차지 않았다 — 칸 입력 창
+// (`EDIT_MS`)이 지나도 붙든다. 편집 회차가 그 창보다 길면(무거운 데이터) 창이 먼저 닫혀 붙들지 않고 묻지 않고 떠났다.
+// `glideTouched` 는 새 손댄 때다 — 그 줄이 남은 동안의 손댐(격자 안 키 · 누름, 편집표 초점에서 떠나는 누름)은 옮기지 않는다
+// (옮기면 남은 줄이 손댄 때보다 앞서 보여 놓쳤다).
 function editPending(now, editAt, focused, ms) {
   return Boolean(focused) || now - editAt < ms
+}
+function glideRunSeen(run, glideAt, ms) {
+  return run.chainAt > glideAt && run.chainAt - glideAt < ms
+}
+function glideRunPending(run, glideAt, now, quietMs, ms) {
+  return glideRunSeen(run, glideAt, ms) && (run.running || now - run.changedAt < quietMs)
+}
+function glideTouched(run, glideAt, at, quietMs, ms) {
+  return glideRunPending(run, glideAt, at, quietMs, ms) ? glideAt : at
 }
 function holdVerdict(hold, now, running, data, minMs, maxMs, path, editors = null) {
   if (hold.path !== path) return 'drop'
@@ -263,11 +280,13 @@ function scriptRunning(state) {
   return state === 'running' || state === 'rerunRequested'
 }
 function createRunMark(running) {
-  return { running: Boolean(running), startedAt: -Infinity, changedAt: -Infinity }
+  return { running: Boolean(running), startedAt: -Infinity, changedAt: -Infinity, chainAt: -Infinity }
 }
-// 회차 표지가 바뀌었다 — 「돈다」 · 「돌지 않음」 이 바뀐 때만 적는다.
-function markRun(run, running, now) {
+// 회차 표지가 바뀌었다 — 「돈다」 · 「돌지 않음」 이 바뀐 때만 적는다. `chainAt` 은 이어 선 회차들의 첫 시작이다 — 앞 회차가 끝난
+// 뒤 `quietMs` 안에 다시 선 회차(구역 회차가 앱 전체로 올라감)는 같은 줄로 본다(`<tabs-hold>` 의 `glideRunSeen`).
+function markRun(run, running, now, quietMs = 0) {
   if (run.running === Boolean(running)) return
+  if (running && now - run.changedAt >= quietMs) run.chainAt = now
   run.running = Boolean(running)
   run.changedAt = now
   if (run.running) run.startedAt = now
@@ -925,7 +944,7 @@ export default function (component) {
   const S = nav.__capaTabs || (nav.__capaTabs = {
     items: new Map(), noticeId: null, busyTimer: 0, lastActive: null, onFonts: null, onOpenPage: null,
     onLink: null, linkFlight: null, linkReplay: null, linkOpened: null, queue: createSelectQueue(), waitOpen: null, settleTimer: 0, lastPress: null,
-    onEdit: null, editAt: -Infinity, editGlide: false, gridFocused: false, pressFromGrid: false, hold: null, holdTimer: 0, gridSelector: GRID,
+    onEdit: null, editAt: -Infinity, editGlide: false, glideAt: -Infinity, gridFocused: false, pressFromGrid: false, hold: null, holdTimer: 0, gridSelector: GRID,
     onScroll: null, resizer: null, reveal: null, onInput: null, inputAt: -Infinity, keyPressAt: null, focusTimer: 0,
     drag: null, endDrag: null, dragEndAt: null, onTouchMove: null, heldPointer: null, onRelease: null,
     moves: createMoveBatch(), moveTimer: 0, dataOrder: null, dataSeen: null,
@@ -949,7 +968,7 @@ export default function (component) {
     if (S.runWatch) S.runWatch.disconnect()
     const readRun = () => scriptRunning(appRoot.getAttribute('data-test-script-state'))
     S.run = createRunMark(readRun())
-    S.runWatch = new MutationObserver(() => markRun(S.run, readRun(), Date.now()))
+    S.runWatch = new MutationObserver(() => markRun(S.run, readRun(), Date.now(), HOLD_QUIET_MS))
     S.runWatch.observe(appRoot, { attributes: true, attributeFilter: ['data-test-script-state'] })
     S.runRoot = appRoot
   }
@@ -1310,7 +1329,10 @@ export default function (component) {
     }
     const sinceRun = S.run.running ? 0 : now - S.run.changedAt
     const quiet = hold.clearedAt == null ? sinceRun : Math.min(sinceRun, now - hold.clearedAt)
-    return { busy: busyNow, seen: Boolean(hold.seen) && !S.editGlide, quiet, quietMs: HOLD_QUIET_MS }
+    // glide 편집 뒤 선 회차 줄은 기다림만 더한다 — 줄 끝 뒤 조용함이 차기 전에는 놓지 않고(busy 처럼), 찬 뒤에는 새 data · 0.4초
+    // 판정 그대로다(줄 끝 조용함 안에 고친 둘째 칸의 회차가 아직 서지 않았을 수 있다).
+    const settling = glideRunSeen(S.run, S.glideAt, EDIT_MS) && quiet < HOLD_QUIET_MS
+    return { busy: busyNow || settling, seen: Boolean(hold.seen) && !S.editGlide, quiet, quietMs: HOLD_QUIET_MS }
   }
   function release() {
     clearTimeout(S.holdTimer)
@@ -1328,9 +1350,14 @@ export default function (component) {
     if (held) setAttr(held.__parts.tab, 'aria-busy', null)
     if (verdict === 'go') hold.go()
   }
-  // 이 누름이 편집표에서 막 손을 뗀 누름이 아닌가 — 아니면 곧바로 묻고 보낸다.
+  // 이 누름이 편집표에서 막 손을 뗀 누름이 아닌가 — 아니면 곧바로 묻고 보낸다. glide 편집이 부른 회차가 아직 돌면 칸 입력 창이
+  // 지났어도 막 손을 뗀 누름이다(`glideRunPending`). glide 격자 초점에서 떠나는 누름은 열린 칸 편집기를 지금 확정한다(바깥
+  // 누름) — 그 편집이 부를 회차를 잇도록 손댄 때를 지금으로 적는다.
   const fresh = () => {
-    const pending = editPending(Date.now(), S.editAt, S.pressFromGrid, EDIT_MS)
+    const now = Date.now()
+    const running = glideRunPending(S.run, S.glideAt, now, HOLD_QUIET_MS, EDIT_MS)
+    if (S.pressFromGrid && S.editGlide) S.glideAt = glideTouched(S.run, S.glideAt, now, HOLD_QUIET_MS, EDIT_MS)
+    const pending = editPending(now, S.editAt, S.pressFromGrid, EDIT_MS) || running
     S.pressFromGrid = false
     return !pending
   }
@@ -1777,8 +1804,11 @@ export default function (component) {
       if (event.type === 'focusin') S.gridFocused = inGrid(event.target)
       if (inGrid(event.target)) {
         S.editAt = Date.now()
-        // glide 격자(`st.data_editor`)는 떠나기 명부에 오르지 않는다 — 그 편집 뒤 붙들기는 0.4초를 기다린다(`<tabs-hold>`).
+        // glide 격자(`st.data_editor`)는 떠나기 명부에 오르지 않는다 — 그 편집 뒤 붙들기는 새 data 를 0.4초 기다리거나 그 편집이
+        // 부른 회차 줄을 본다(`<tabs-hold>`). 손댄 때(`glideAt`)는 초점 옮김을 뺀다 — 회차가 서면 glide 가 격자 안에서 초점을 옮겨
+        // 그 회차보다 늦은 focusin 이 온다.
         S.editGlide = Boolean(event.target.closest(GRID))
+        if (S.editGlide && event.type !== 'focusin') S.glideAt = glideTouched(S.run, S.glideAt, S.editAt, HOLD_QUIET_MS, EDIT_MS)
       }
     }
     for (const type of ['focusin', 'keydown', 'paste', 'cut', 'input']) document.addEventListener(type, S.onEdit, true)
@@ -1790,6 +1820,8 @@ export default function (component) {
       // 사이드바 링크의 click 때는 초점이 이미 표를 떠났다 — 누르는 순간을 적는다(`S.onLink` 의 붙들기).
       const target = event.type === 'pointerdown' ? event.target : null
       if (target && target.closest && target.closest(PAGE_LINK)) S.pressFromGrid = S.gridFocused
+      // glide 칸 누름(고르기 칸 체크 등 — 키 없이 값을 바꾼다)도 손댄 때다(`<tabs-hold>` 의 `glideRunSeen`).
+      if (target && target.closest && target.closest(GRID)) S.glideAt = glideTouched(S.run, S.glideAt, S.inputAt, HOLD_QUIET_MS, EDIT_MS)
     }
     for (const type of ['keydown', 'pointerdown']) document.addEventListener(type, S.onInput, true)
   }

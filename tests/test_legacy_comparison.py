@@ -56,6 +56,7 @@ from capa_simulation.services.legacy_comparison import (
     attach_formula_inputs,
     blank_process_volume,
     chip_outlier_shape,
+    chip_tail_keys_with,
     chip_tail_mix,
     compare_metric,
     describe_ratios,
@@ -868,7 +869,8 @@ def test_route_factors_are_read_per_key_from_the_source_route_rows() -> None:
 
 
 def test_measured_wafer_load_moves_the_measurement_ratios_onto_the_load() -> None:
-    """측정률은 대당 Capa 의 분모다. 비었거나 0 이면 계산과 같이 1.0 이다."""
+    """측정률은 대당 Capa 의 분모다. 비었거나 행이 없으면 계산과 같이 1.0, 값 0 이면 그 경로
+    소요가 0 이라 이 값도 0 이다."""
     keys = ratio_groups(_sixty_fold_paths()).frame.loc[:, REQB_COLUMNS].iloc[:3]
     required = keys.assign(부하량=[10.0, 10.0, 10.0])
     performance = [key for key in REQB_COLUMNS if key not in {"Capa Code", "Customer", "CS"}]
@@ -880,7 +882,8 @@ def test_measured_wafer_load_moves_the_measurement_ratios_onto_the_load() -> Non
 
     load = measured_wafer_load(required, tables)
 
-    assert load.tolist() == pytest.approx([2.0, 10.0, 10.0])
+    # 첫 키 0.5 × 0.4, 둘째 키 Lot 0(→ 0), 셋째 키 행 없음 둘(→ 1.0 · 1.0).
+    assert load.tolist() == pytest.approx([2.0, 0.0, 10.0])
 
 
 # ------------------------------------------------------------------ 계획 행으로 접음
@@ -1620,7 +1623,8 @@ def _yield_table(rows: Sequence[tuple[dict[str, object], float]]) -> pd.DataFram
 
 def test_the_chip_tail_mix_counts_divisions_eds_ratio_and_custom_split() -> None:
     """꼬리는 차이율 > 1% 인 맞대진 키다(`chip_outlier_shape` 와 같은 키). `WF 구분` 은 계약
-    어휘만 이름으로, 기존 ÷ 신규 ≈ (1 − EDS) ÷ EDS(±0.1%) 는 EDS 0~1 · 신규 양수인 키만, `CUSTOM`
+    어휘만 이름으로, 기존 ÷ 신규 ≈ (1 − EDS) ÷ EDS(±0.1%) 는 EDS 0~1 · 신규 양수인 키만 — 견주지
+    못한 꼬리 키(EDS 1 · 수율 행 없음)는 따로, 그 가운데 수율 행이 없는 키도 따로 센다. `CUSTOM`
     갈림은 같은 월 × 제품 × Stack × `WF 구분` 에 맞대진 `CUSTOM` 이 둘 이상인 꼬리 키다 — 등록이
     `Capa Code` 하나에 `CUSTOM` 하나만 받으므로 갈린 부품은 `Capa Code` 도 다르다."""
     core = _chip_key(제품정보="DEMO_P1")
@@ -1662,11 +1666,51 @@ def test_the_chip_tail_mix_counts_divisions_eds_ratio_and_custom_split() -> None
         other=1,
         other_kinds=1,
         eds_ratio=1,
+        eds_unusable=2,  # split_a(EDS 1) · odd(수율 행 없음)
+        eds_missing=1,  # odd
         custom_split=1,
     )
     assert mix.without_custom_split == 4
-    assert chip_tail_mix(comparison, {}, ("Core",)).eds_ratio is None
+    bare = chip_tail_mix(comparison, {}, ("Core",))
+    assert (bare.eds_ratio, bare.eds_unusable, bare.eds_missing) == (None, None, None)
     assert chip_tail_mix(comparison, {"RQ_YLD": yields}, ("Core",), tolerance=0.05).eds_ratio == 2
+
+
+def test_the_tail_keys_with_marked_rows_meet_the_core_on_the_plan_line_key() -> None:
+    """`chip_tail_keys_with` 는 꼬리 키(맞대진 키 · 차이율 > 1%) 가운데 표시된 파생 행을 하나라도
+    가진 키만 센다 — 파생 행의 키 글자 앞뒤 공백 · 월 글자는 대조 키 꼴로 맞춘다. 꼬리 밖 키 · 값
+    불일치 키의 행은 표시돼도 들지 않고, 표시가 없으면 0 이다."""
+    tail_a = _chip_key(제품정보="DEMO_P1", **{"WF 구분": "DEMO DUMMY"})
+    tail_b = _chip_key(제품정보="DEMO_P2", **{"WF 구분": "DEMO DUMMY"})
+    tail_c = _chip_key(제품정보="DEMO_P3")
+    calm = _chip_key(제품정보="DEMO_P4", **{"WF 구분": "DEMO DUMMY"})
+    clash = _chip_key(제품정보="DEMO_P5", **{"WF 구분": "DEMO DUMMY"})
+    comparison = _route_comparison(
+        [
+            (tail_a, 1.0, 10.0, False),
+            (tail_b, 1.0, 10.0, False),
+            (tail_c, 1.0, 10.0, False),
+            (calm, 10.0, 10.0, False),
+            (clash, 1.0, 10.0, True),
+        ]
+    )
+    core = pd.DataFrame.from_records(
+        [
+            {**tail_a, "제품정보": " DEMO_P1 ", "생산계획년월": "202701"},
+            {**tail_a, "Pack Code": "DEMO_PK2"},
+            tail_b,
+            tail_c,
+            calm,
+            clash,
+        ]
+    )
+    # 공백 붙은 제품 · 글자 월인 tail_a 행 하나와 꼬리 밖 · 값 불일치 키의 행만 표시한다.
+    marked = pd.Series(core.index.isin([0, 4, 5]), index=core.index)
+
+    assert chip_tail_keys_with(core, comparison, marked) == 1
+    assert chip_tail_keys_with(core, comparison, core["WF 구분"].eq("DEMO DUMMY")) == 2
+    assert chip_tail_keys_with(core, comparison, pd.Series(False, index=core.index)) == 0
+    assert chip_tail_keys_with(core, comparison, marked, threshold=10.0) == 0
 
 
 def test_the_blank_process_volume_counts_producing_rows_by_plan_flag_kind() -> None:

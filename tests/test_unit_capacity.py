@@ -365,8 +365,12 @@ def test_a_negative_run_rate_is_excluded_for_the_same_reason() -> None:
     assert _exclusion_records(result) == [{"공정": "Process-B", "제외사유": "CAPA_RUN_RATE 0 이하"}]
 
 
-def test_zero_measurement_ratios_apply_one_instead_of_excluding_the_row() -> None:
-    """측정률 0 은 빈 값과 같은 뜻이라 1.0 을 적용한다. 행을 빼지 않는다."""
+def test_a_zero_measurement_ratio_keeps_the_route_with_a_blank_unit_capacity() -> None:
+    """측정률 값 0 은 「측정 0%」 다 — 경로는 빼지 않고 대당 Capa 칸만 비운다(그 경로 소요 0).
+
+    2026-09-15 ~ 12-08 에는 빈 값처럼 1.0 을 써서 소요가 원천보다 컸다(사내 리뷰 202612011100
+    발견 4). 빼면 소요대수가 「대당 Capa 없음」 으로 세어 고칠 것이 없는 경고가 된다.
+    """
     inputs = _capacity_inputs(
         ["Process-A", "Process-B", "Process-C"],
         lot_ratio=[1.0, 0.0, 1.0],
@@ -376,19 +380,115 @@ def test_zero_measurement_ratios_apply_one_instead_of_excluding_the_row() -> Non
     result = calculate_unit_capacity(**inputs)
 
     assert result["공정"].tolist() == ["Process-A", "Process-B", "Process-C"]
-    # 1.0 으로 나눈 것과 같으므로 세 줄의 대당 Capa 가 서로 같다.
-    assert result["대당 Capa"].tolist() == pytest.approx([EXPECTED_UNIT_CAPACITY] * 3)
+    assert result["대당 Capa"].iloc[0] == pytest.approx(EXPECTED_UNIT_CAPACITY)
+    assert result["대당 Capa"].iloc[1:].isna().all()
     assert _exclusion_records(result) == []
+    # 0 은 메운 값이 아니다 — 측정률 가정(`HM-02`)이 세지 않는다.
+    assert capacity_assumptions(result).counts == {}
 
 
-def test_zero_on_both_measurement_ratios_of_one_row_still_applies_one() -> None:
-    """한 행에서 두 측정률이 모두 0 이어도 제외하지 않는다."""
+def test_zero_on_both_measurement_ratios_of_one_row_still_keeps_the_route() -> None:
+    """한 행에서 두 측정률이 모두 0 이어도 제외하지 않는다 — 대당 Capa 칸만 빈다."""
     inputs = _capacity_inputs(["Process-A"], lot_ratio=[0.0], wf_ratio=[0.0])
 
     result = calculate_unit_capacity(**inputs)
 
-    assert result["대당 Capa"].tolist() == pytest.approx([EXPECTED_UNIT_CAPACITY])
+    assert result["공정"].tolist() == ["Process-A"]
+    assert result["대당 Capa"].isna().all()
     assert _exclusion_records(result) == []
+
+
+def test_a_negative_ratio_still_excludes_the_route_when_the_other_ratio_is_zero() -> None:
+    """음수는 입력 오류라 그대로 뺀다 — 다른 측정률이 0 이어도 음수 사유가 먼저다."""
+    inputs = _capacity_inputs(
+        ["Process-A", "Process-B"], lot_ratio=[1.0, 0.0], wf_ratio=[1.0, -0.5]
+    )
+
+    result = calculate_unit_capacity(**inputs)
+
+    assert result["공정"].tolist() == ["Process-A"]
+    assert _exclusion_records(result) == [{"공정": "Process-B", "제외사유": "WF측정률 음수"}]
+
+
+def _zero_route_with(table: str, value: float | str | None) -> dict[str, pd.DataFrame]:
+    """A 는 정상, B 는 Lot 측정률 0 경로이고 그 경로의 `table` 칸만 `value` 로 바꾼 입력(`None` 이면
+    그 행을 지운다 — 행 없음)."""
+    inputs = _capacity_inputs(["Process-A", "Process-B"], lot_ratio=[1.0, 0.0])
+    column = {
+        "run_rate": "CAPA_RUN_RATE",
+        "vital": "편중률",
+        "module": "모듈수",
+        "run_day": "RUN_DAY",
+        "wf_ratio": "WF측정률",
+    }[table]
+    frame = inputs[table]
+    if value is None:
+        inputs[table] = frame.loc[frame["공정"].ne("Process-B")].reset_index(drop=True)
+    else:
+        frame = frame.astype({column: object})
+        frame.loc[frame["공정"].eq("Process-B"), column] = value
+        inputs[table] = frame
+    return inputs
+
+
+@pytest.mark.parametrize(
+    ("table", "value"),
+    [
+        ("run_rate", float("nan")),
+        ("run_rate", None),
+        ("vital", float("nan")),
+        ("vital", 0.0),
+        ("vital", None),
+        ("module", -1.0),
+        ("module", None),
+        ("run_day", "  "),
+        ("run_day", 0.0),
+        ("wf_ratio", "숫자아님"),
+    ],
+    ids=[
+        "효율 빈 값",
+        "효율 행 없음",
+        "편중률 빈 값",
+        "편중률 0",
+        "편중률 행 없음",
+        "모듈수 음수",
+        "모듈수 행 없음",
+        "일수 빈 글자",
+        "일수 0",
+        "WF측정률 숫자 아님",
+    ],
+)
+def test_a_zero_ratio_route_does_not_stop_on_its_other_unusable_reference(
+    table: str, value: float | str | None
+) -> None:
+    """측정률 0 경로는 소요가 늘 0 이라 다른 칸(효율 · 편중률 · 모듈수 · 일수 · 다른 측정률)이
+    비거나 행이 없거나 0 이하 · 숫자 아님이어도 계산 전체를 멈추지 않는다 — 어차피 빠질 경로의 빈
+    칸 하나로 공정 전체를 멈추지 않는 2026-11-01 결정과 같다. 그 경로는 대당 Capa 칸이 빈 채 남고
+    제외 목록에 들지 않는다. 같은 칸이 0 이 아닌 경로에 붙으면 지금처럼 멈춘다."""
+    result = calculate_unit_capacity(**_zero_route_with(table, value))
+
+    assert result["공정"].tolist() == ["Process-A", "Process-B"]
+    assert result["대당 Capa"].iloc[0] == pytest.approx(EXPECTED_UNIT_CAPACITY)
+    assert pd.isna(result["대당 Capa"].iloc[1])
+    assert _exclusion_records(result) == []
+    assert capacity_assumptions(result).counts == {}
+
+
+def test_the_same_unusable_reference_on_a_measured_route_still_stops() -> None:
+    """0 이 아닌 경로의 빈 효율 · 0 편중률은 지금처럼 멈춘다(빈 값 → `JOIN_BLANK_VALUE`, 0 이하 →
+    「0보다 커야」)."""
+    blank = _capacity_inputs(["Process-A", "Process-B"], lot_ratio=[1.0, 0.5])
+    blank["run_rate"] = blank["run_rate"].assign(CAPA_RUN_RATE=[0.8, float("nan")])
+    zero_vital = _capacity_inputs(["Process-A", "Process-B"], lot_ratio=[1.0, 0.5])
+    zero_vital["vital"] = zero_vital["vital"].assign(편중률=[1.0, 0.0])
+
+    with pytest.raises(ReferenceJoinError) as caught:
+        calculate_unit_capacity(**blank)
+    with pytest.raises(ValueError, match="RQ_VITAL의 편중률 값은 0보다 커야 합니다"):
+        calculate_unit_capacity(**zero_vital)
+
+    assert caught.value.problem.table == "RQ_RUN_RATE"
+    assert caught.value.problem.shape == JOIN_BLANK_VALUE
 
 
 def test_negative_lot_ratio_excludes_the_row_instead_of_stopping_the_page() -> None:
@@ -613,8 +713,8 @@ def test_exclusions_survive_the_cache_round_trip_at_the_end_of_the_pipeline() ->
 def test_a_missing_ratio_row_no_longer_stops_the_whole_page() -> None:
     """빈 UPEH 를 채우면 측정률 짝이 없어 화면이 통째로 섰다(2026-09-23 사내).
 
-    측정률은 **중립값이 있는** 기준정보다. 빈 값과 `0` 은 이미 1.0 으로 결정돼 있고
-    (`MEASUREMENT_RATIO_ZERO_DEFAULT`), 행 부재만 하드 오류로 남아 있었다. 같은 선 안으로
+    측정률은 **중립값이 있는** 기준정보다. 빈 값은 이미 1.0 으로 결정돼 있고
+    (`MEASUREMENT_RATIO_NEUTRAL`), 행 부재만 하드 오류로 남아 있었다. 같은 선 안으로
     들인다 — 어차피 빠질 행 하나 때문에 그 값을 고칠 편집기조차 못 여는 쪽이 더 나쁘다.
     """
     inputs = _capacity_inputs(["Process-A", "Process-B"])
@@ -655,6 +755,32 @@ def test_the_assumed_months_are_kept_so_the_screen_can_name_them() -> None:
 
     assert result.attrs[CAPACITY_ASSUMED_MONTHS_ATTR] == {"RQ_LOT_RATIO": (202608,)}
     assert capacity_assumptions(result).counts == {"RQ_LOT_RATIO": 1}
+
+
+def test_a_missing_ratio_row_on_a_zero_ratio_route_is_not_an_assumption() -> None:
+    """한쪽 측정률이 값 0 이면 그 경로 소요는 어차피 0 이라 다른 쪽 행 없음을 1.0 으로 메워도 숫자가
+    바뀌지 않는다 — 측정률 가정(`HM-02`)이 「확보율이 실제보다 낮게」 라고 세지 않는다. 0 이 아닌
+    경로의 행 없음은 그대로 센다(건수 · 달)."""
+    inputs = _capacity_inputs(
+        ["Process-A", "Process-B", "Process-C", "Process-D"],
+        lot_ratio=[1.0, 0.0, 1.0, 1.0],
+        wf_ratio=[1.0, 1.0, 1.0, 0.0],
+    )
+    # B 는 Lot 0 · WF 행 없음, D 는 Lot 행 없음 · WF 0 — 둘 다 소요 0 이라 세지 않는다.
+    # C 만 WF 를 메웠다.
+    inputs["lot_ratio"] = inputs["lot_ratio"].iloc[[0, 1, 2]]
+    inputs["wf_ratio"] = inputs["wf_ratio"].iloc[[0, 3]]
+
+    result = calculate_unit_capacity(**inputs)
+
+    assert capacity_assumptions(result).counts == {"RQ_WF_RATIO": 1}
+    assert result.attrs[CAPACITY_ASSUMED_MONTHS_ATTR] == {"RQ_WF_RATIO": (202608,)}
+    assert result.set_index("공정")["대당 Capa"].isna().to_dict() == {
+        "Process-A": False,
+        "Process-B": True,
+        "Process-C": False,
+        "Process-D": True,
+    }
 
 
 def test_no_missing_rows_leaves_the_assumption_report_empty() -> None:

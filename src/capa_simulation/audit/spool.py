@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from capa_simulation.audit import chain, layout, recorder, text
+from capa_simulation.file_replace import replace_file
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -225,7 +226,7 @@ def mark_shipped(path: Path, seq: int) -> None:
     marker = path.with_name(path.name + SHIPPED_SUFFIX)
     temporary = marker.with_name(marker.name + ".tmp")
     temporary.write_text(str(seq), encoding="ascii")
-    os.replace(temporary, marker)
+    replace_file(temporary, marker)
     parsed = parse_spool_name(path)
     if parsed is not None and parsed[1] == recorder.instance_id():
         with _LOCK:

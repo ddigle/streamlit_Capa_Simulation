@@ -330,6 +330,7 @@
 - `src/capa_simulation/equipment_scenario_activation.py`
 - `src/capa_simulation/extra_process_drive.py`
 - `src/capa_simulation/extra_process_intake.py`
+- `src/capa_simulation/file_replace.py`
 - `src/capa_simulation/frame_sharing.py`
 - `src/capa_simulation/home_state.py`
 - `src/capa_simulation/io/bdq_login.py`

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from object_store_fakes import windows_refusal
 
+from capa_simulation import file_replace
 from capa_simulation.persistence import sync_state
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -462,3 +466,128 @@ def test_generation_file_path_sits_beside_the_databases_and_is_gitignored(
     )
 
     assert result.returncode == 0
+
+
+def _write_generation(database: Path, seq: int) -> tuple[Path, str]:
+    path = sync_state.generation_path(database)
+    sync_state.write_generation(path, sync_state.GenerationState(base_seq=seq))
+    return path, "base_seq"
+
+
+def _write_sidecar(database: Path, seq: int) -> tuple[Path, str]:
+    sync_state.write_state(database, sync_state.SyncState(dataset="simulation", dirty_seq=seq))
+    return sync_state.sidecar_path(database), "dirty_seq"
+
+
+STATE_FILE_WRITES = pytest.mark.parametrize(
+    "write", [_write_generation, _write_sidecar], ids=["generation", "sidecar"]
+)
+
+
+def _refuse_replace(
+    monkeypatch: pytest.MonkeyPatch, times: int, make: Callable[[str, str], OSError]
+) -> tuple[list[OSError], list[float]]:
+    """바꿔치기의 앞 `times` 번을 `make` 가 만든 예외로 막고, 그 뒤는 진짜 `os.replace` 에 넘긴다.
+    낸 예외와 쉼(초)을 모은다 — 쉼은 실제로 자지 않는다."""
+    refused: list[OSError] = []
+    pauses: list[float] = []
+    real_replace = os.replace
+
+    def held(source: str, target: str) -> None:
+        if len(refused) < times:
+            refused.append(make(source, target))
+            raise refused[-1]
+        real_replace(source, target)
+
+    monkeypatch.setattr(os, "replace", held)
+    monkeypatch.setattr(file_replace, "_pause", pauses.append)
+    return refused, pauses
+
+
+def _seq_in(path: Path, key: str) -> object:
+    return json.loads(path.read_text(encoding="utf-8"))[key]
+
+
+def _leftovers(path: Path) -> list[Path]:
+    return [item for item in path.parent.iterdir() if item.name.startswith(path.name + ".")]
+
+
+def _permission_error(winerror: int, target: str) -> PermissionError:
+    """Windows 는 넷째 인자로 `winerror` 를 세우고, Linux 는 그 인자를 버려 그때만 칸을 단다."""
+    error = PermissionError(13, "denied", target, winerror)
+    if getattr(error, "winerror", None) is None:
+        vars(error)["winerror"] = winerror
+    return error
+
+
+@pytest.mark.parametrize("winerror", [5, 32])
+@STATE_FILE_WRITES
+def test_a_state_file_replace_held_by_another_program_on_windows_is_retried(
+    database: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    winerror: int,
+    write: Callable[[Path, int], tuple[Path, str]],
+) -> None:
+    """막 쓴 파일을 백신 · 색인 프로그램이 잠깐 쥐면 Windows 는 바꿔치기를 거절한다
+    (WinError 5 · 32). 쉼을 두고 다시 시도해 새 내용이 서고 임시 파일은 남지 않는다. 쉼의 합은
+    1초 아래다."""
+    retries = len(file_replace.RETRY_PAUSES)
+    refused, pauses = _refuse_replace(
+        monkeypatch, retries, lambda source, target: windows_refusal(winerror, source, target)
+    )
+
+    path, key = write(database, 2)
+
+    assert len(refused) == retries
+    assert pauses == list(file_replace.RETRY_PAUSES)
+    assert 0 < sum(pauses) < 1.0
+    assert _seq_in(path, key) == 2
+    assert _leftovers(path) == []
+
+
+@STATE_FILE_WRITES
+def test_a_state_file_replace_refused_to_the_end_raises_the_refusal_itself(
+    database: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    write: Callable[[Path, int], tuple[Path, str]],
+) -> None:
+    """끝까지 거절되면 마지막 거절을 감싸지 않고 올린다 — 앞 내용은 그대로, 임시 파일은 지운다."""
+    path, key = write(database, 1)
+    refused, pauses = _refuse_replace(
+        monkeypatch, 99, lambda source, target: windows_refusal(5, source, target)
+    )
+
+    with pytest.raises(PermissionError) as caught:
+        write(database, 2)
+
+    assert caught.value is refused[-1]
+    assert getattr(caught.value, "winerror", None) == 5
+    assert len(refused) == len(file_replace.RETRY_PAUSES) + 1
+    assert pauses == list(file_replace.RETRY_PAUSES)
+    assert _seq_in(path, key) == 1
+    assert _leftovers(path) == []
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda source, target: PermissionError(13, "Permission denied", target),
+        lambda source, target: _permission_error(1224, target),
+        lambda source, target: OSError(28, "No space left on device", target),
+    ],
+    ids=["no-winerror", "other-winerror", "not-permission"],
+)
+def test_other_replace_failures_are_raised_at_once(
+    database: Path, monkeypatch: pytest.MonkeyPatch, make: Callable[[str, str], OSError]
+) -> None:
+    """다시 시도는 Windows 의 남이 쥔 파일 거절뿐이다 — 다른 OS 의 권한 거절(`winerror` 칸 없음) ·
+    다른 Windows 번호 · 권한 거절이 아닌 예외는 첫 실패를 그대로 올리고 쉬지 않는다."""
+    refused, pauses = _refuse_replace(monkeypatch, 99, make)
+
+    with pytest.raises(OSError) as caught:
+        _write_generation(database, 2)
+
+    assert caught.value is refused[0]
+    assert len(refused) == 1
+    assert pauses == []
+    assert _leftovers(sync_state.generation_path(database)) == []

@@ -257,11 +257,29 @@ def _passthrough(frame: pd.DataFrame) -> list[str]:
     return [column for column in BOTTLENECK_PASSTHROUGH_COLUMNS if column in frame.columns]
 
 
+def unapplied_process_months(prepared: pd.DataFrame) -> pd.Series:
+    """그 달 미적용으로 보는 (달, 공정) 줄 — 가용대수 0 · 소요대수 > 0 · 확보율 0 이 모두 맞는 줄.
+
+    확보율은 순위에 드는 값(확보율 보정 · 선행 B/O 를 얹은 뒤)이다 — 보정으로 0 이 아니게 된 줄과
+    가용대수가 있는데 보정으로 0 이 된 줄은 그대로 든다. 대수 칸이 없는 프레임과 대수가 빈 줄(과거
+    구간)은 빼지 않는다. 숫자로 바꾼 프레임을 받는다.
+    """
+    if not {"가용대수", "소요대수"} <= set(prepared.columns):
+        return pd.Series(False, index=prepared.index, dtype=bool)
+    unapplied = prepared["가용대수"].eq(0) & prepared["소요대수"].gt(0) & prepared["확보율"].eq(0)
+    return unapplied.fillna(False).astype(bool)
+
+
 def build_monthly_bottleneck_ranking(
     securement_rate: pd.DataFrame,
     included_processes: list[str] | None = None,
 ) -> pd.DataFrame:
-    """Normalize and rank each month's valid processes once for all HOME views."""
+    """Normalize and rank each month's valid processes once for all HOME views.
+
+    그 달 미적용인 줄(`unapplied_process_months`)은 그 달 순위에서만 뺀다 — 같은 공정도 다른 달은
+    그대로 들고, 한 달의 공정이 모두 빠지면 그 달은 B/N 이 없다(그리는 쪽이 빈 달로 그린다). 공정별
+    확보율 표는 이 함수를 거치지 않아 0% 그대로다.
+    """
     required = ["생산계획년월", "공정", "확보율"]
     require_columns(securement_rate, required, "확보율")
     detail_columns = _passthrough(securement_rate)
@@ -275,6 +293,7 @@ def build_monthly_bottleneck_ranking(
         prepared[column] = pd.to_numeric(prepared[column], errors="coerce")
     prepared["공정"] = prepared["공정"].astype("string").str.strip()
     prepared = prepared.dropna(subset=["생산계획년월", "공정", "확보율"])
+    prepared = prepared.loc[~unapplied_process_months(prepared)]
     if included_processes is not None:
         prepared = prepared.loc[prepared["공정"].isin(included_processes)]
     prepared = prepared.sort_values(["생산계획년월", "확보율", "공정"], kind="stable").reset_index(

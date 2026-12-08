@@ -71,8 +71,9 @@ from capa_simulation.services.securement_rate import (
 from capa_simulation.services.securement_threshold import SecurementThresholds
 from capa_simulation.services.unit_capacity import (
     CAPACITY_EXCLUSIONS_ATTR,
-    MEASUREMENT_RATIO_ZERO_DEFAULT,
+    MEASUREMENT_RATIO_NEUTRAL,
     PERFORMANCE_KEYS,
+    zero_measured,
 )
 from capa_simulation.services.weighted_unit_capacity import DEMAND_ID_COLUMNS
 
@@ -139,10 +140,13 @@ ROUTE_KEYS: Final = [
 ]
 REQB_ROW_COUNT_COLUMN: Final = "REQB 행 수"
 RATIO_BASIS_SUFFIX: Final = " 근거"
-# 측정률이 1.0 인 두 꼴. 행이 없어 이어 간 가정(`unit_capacity` 의 assumed)과, 행은 있으나 빈칸·0
-# 이라 1.0 을 쓴 것(`MEASUREMENT_RATIO_ZERO_DEFAULT`)은 뜻이 다르다 — 앞의 것은 기준정보 누락이다.
+# 측정률 칸의 세 꼴. 행이 없어 이어 간 가정(`unit_capacity` 의 assumed)과, 행은 있으나 빈칸이라
+# 1.0 을 쓴 것(`MEASUREMENT_RATIO_NEUTRAL`)은 뜻이 다르다 — 앞의 것은 기준정보 누락이다. 값 0 은
+# 「측정 0%」 라 그대로 0 이고 그 경로는 대당 Capa 칸이 비며 소요가 0 이다
+# (`unit_capacity.zero_measured`).
 RATIO_ASSUMED_MISSING_ROW: Final = "행 없음 → 1.0 가정"
-RATIO_BLANK_OR_ZERO: Final = "빈칸·0 → 1.0"
+RATIO_BLANK: Final = "빈칸 → 1.0"
+RATIO_ZERO: Final = "0 → 소요 0"
 RATIO_COLUMNS: Final = (("Lot 측정률", "RQ_LOT_RATIO"), ("WF측정률", "RQ_WF_RATIO"))
 # 측정률을 잇는 키 — 대당 Capa 계산의 `PERFORMANCE_KEYS` 에서 이미 거른 달·공정을 뺀 것이다.
 RATIO_ROUTE_KEYS: Final = tuple(key for key in PERFORMANCE_KEYS if key not in (MONTH, "공정"))
@@ -638,6 +642,8 @@ class MonthEvidence(NamedTuple):
 
     assumed_ratio_routes: int
     blank_ratio_routes: int
+    zero_ratio_routes: int = 0
+    """측정률 값 0 인 경로 — 대당 Capa 칸이 비고 소요가 0 이다(`RATIO_ZERO`)."""
 
 
 class ProcessMonthTrace(NamedTuple):
@@ -667,7 +673,8 @@ def build_process_month_trace(
     - 인자는 `capacity_tables`(`CAPACITY_INPUT_TABLES` — 대당 Capa 계산에 넣은 표, `RQ_MODULE` 은
       기준정보 쪽)를 공정·달로 거른 뒤 대당 Capa 계산과 같은 키로 붙인다. 환산 UPEH 는 대당 Capa
       결과에서 받는다.
-    - 측정률이 1.0 인 경로는 `… 근거` 칸에 「행 없음 → 1.0 가정」 또는 「빈칸·0 → 1.0」을 적는다.
+    - 측정률이 1.0 인 경로는 `… 근거` 칸에 「행 없음 → 1.0 가정」 또는 「빈칸 → 1.0」을, 값 0 인
+      경로는 「0 → 소요 0」 을 적는다(그 경로는 대당 Capa 칸이 비고 소요대수가 0 이다).
     - 원수요 부하량은 STEP 이 여럿이어도 한 번만 센다(원수요 키 `DEMAND_ID_COLUMNS` 로 중복을 뺀
       합 — `effective_process_capacity_long` 과 같은 값이되 그 검증을 다시 하지 않는다. 본 계산이
       강제하지 않는 규칙 위반 데이터에서 근거 패널만 멈추지 않게 한다).
@@ -735,7 +742,10 @@ def route_factor_product(routes: pd.DataFrame) -> pd.Series:
     와 같다.
 
     `대당 Capa = 환산_UPEH × 24 × CAPA_RUN_RATE ÷ 편중률 × 모듈수 × RUN_DAY ÷ Lot 측정률 ÷ WF측정률`
+
+    측정률 값 0 인 경로는 계산처럼 빈 값이다(`unit_capacity.zero_measured`).
     """
+    zero = zero_measured(routes)
     return (
         routes["환산_UPEH"]
         * 24.0
@@ -743,8 +753,8 @@ def route_factor_product(routes: pd.DataFrame) -> pd.Series:
         / routes["편중률"]
         * routes["모듈수"]
         * routes["RUN_DAY"]
-        / routes["Lot 측정률"]
-        / routes["WF측정률"]
+        / routes["Lot 측정률"].mask(zero)
+        / routes["WF측정률"].mask(zero)
     )
 
 
@@ -829,16 +839,16 @@ def _first_value(rows: pd.DataFrame, column: str) -> float | None:
 
 
 def _attach_ratio(routes: pd.DataFrame, ratio_rows: pd.DataFrame, column: str) -> pd.DataFrame:
-    """측정률을 경로 키(`PERFORMANCE_KEYS`)로 붙이고 1.0 의 꼴을 적는다. 값 규칙은 대당 Capa
-    와 같다.
+    """측정률을 경로 키(`PERFORMANCE_KEYS`)로 붙이고 그 꼴을 적는다. 값 규칙은 대당 Capa 와 같다.
 
-    행이 없으면 1.0(가정), 빈칸·0 이면 1.0, 그 밖은 그 값이다. 음수 경로는 대당 Capa 에서 빠졌으므로
-    여기 오지 않는다. 표는 이미 공정·달로 걸렀으므로 그 둘은 키에서 뺀다.
+    행이 없으면 1.0(가정), 빈칸이면 1.0, 값 0 은 0 그대로(그 경로 소요 0), 그 밖은 그 값이다. 음수
+    경로는 대당 Capa 에서 빠졌으므로 여기 오지 않는다. 표는 이미 공정·달로 걸렀으므로 그 둘은 키에서
+    뺀다.
     """
     basis_column = f"{column}{RATIO_BASIS_SUFFIX}"
     if ratio_rows.empty or column not in ratio_rows.columns:
         assumed = routes.copy()
-        assumed[column] = MEASUREMENT_RATIO_ZERO_DEFAULT
+        assumed[column] = MEASUREMENT_RATIO_NEUTRAL
         assumed[basis_column] = RATIO_ASSUMED_MISSING_ROW
         return assumed
     keys = list(RATIO_ROUTE_KEYS)
@@ -846,24 +856,17 @@ def _attach_ratio(routes: pd.DataFrame, ratio_rows: pd.DataFrame, column: str) -
     raw = prepared[column]
     blank = raw.isna() | raw.astype("string").str.strip().eq("").fillna(False).astype("bool")
     numeric = _float(raw.mask(blank))
-    prepared["_blank_or_zero"] = blank | numeric.eq(0).fillna(False).astype("bool")
-    prepared[column] = numeric.mask(prepared["_blank_or_zero"], MEASUREMENT_RATIO_ZERO_DEFAULT)
+    prepared["_basis"] = [
+        RATIO_BLANK if is_blank else RATIO_ZERO if value == 0 else ""
+        for is_blank, value in zip(blank, numeric, strict=True)
+    ]
+    prepared[column] = numeric.mask(blank, MEASUREMENT_RATIO_NEUTRAL)
     prepared["_matched"] = True
     merged = routes.merge(prepared, on=keys, how="left")
     matched = merged["_matched"].eq(True)
-    blank_or_zero = merged["_blank_or_zero"].eq(True)
-    merged[column] = merged[column].where(matched, MEASUREMENT_RATIO_ZERO_DEFAULT).astype("float64")
-    merged[basis_column] = [
-        _ratio_basis(is_matched, is_blank)
-        for is_matched, is_blank in zip(matched, blank_or_zero, strict=True)
-    ]
-    return merged.drop(columns=["_blank_or_zero", "_matched"])
-
-
-def _ratio_basis(matched: bool, blank_or_zero: bool) -> str:
-    if not matched:
-        return RATIO_ASSUMED_MISSING_ROW
-    return RATIO_BLANK_OR_ZERO if blank_or_zero else ""
+    merged[column] = merged[column].where(matched, MEASUREMENT_RATIO_NEUTRAL).astype("float64")
+    merged[basis_column] = merged["_basis"].where(matched, RATIO_ASSUMED_MISSING_ROW)
+    return merged.drop(columns=["_basis", "_matched"])
 
 
 def _excluded_routes(
@@ -949,7 +952,8 @@ def _evidence(
         product_count=len(products),
         top_products=top_products,
         assumed_ratio_routes=int(bases.isin([RATIO_ASSUMED_MISSING_ROW]).any(axis=1).sum()),
-        blank_ratio_routes=int(bases.isin([RATIO_BLANK_OR_ZERO]).any(axis=1).sum()),
+        blank_ratio_routes=int(bases.isin([RATIO_BLANK]).any(axis=1).sum()),
+        zero_ratio_routes=int(bases.isin([RATIO_ZERO]).any(axis=1).sum()),
     )
 
 

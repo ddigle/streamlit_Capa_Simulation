@@ -42,7 +42,8 @@ from capa_simulation.services.process_capa_detail import (
     PRODUCT_DEMAND_SPLITS,
     PRODUCT_LABEL_COLUMN,
     RATIO_ASSUMED_MISSING_ROW,
-    RATIO_BLANK_OR_ZERO,
+    RATIO_BLANK,
+    RATIO_ZERO,
     ROUTE_COLUMNS,
     ROUTE_LOAD_BASIS_COLUMN,
     RULE_EXCLUDED_COLUMN,
@@ -818,21 +819,27 @@ def _with_ratio_gaps(tables: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]
 
 
 def test_measurement_ratio_defaults_are_marked_by_kind(tables: dict[str, pd.DataFrame]) -> None:
-    """측정률 1.0 의 두 꼴 — 행이 없어 이어 간 가정과, 빈칸·0 을 1.0 으로 쓴 것 — 을 가른다."""
+    """측정률 칸의 세 꼴 — 행이 없어 이어 간 가정 · 빈칸을 1.0 으로 쓴 것 · 값 0(그 경로 소요 0) —
+    을 가른다. 값 0 경로는 대당 Capa 칸이 비고 검산도 같은 빈 값이다."""
     trace = _trace(_with_ratio_gaps(tables), WAFER_PROCESS, TRACE_MONTH)
     routes = trace.routes.set_index("제품정보")
 
     assert routes.loc["DEMO PRODUCT A", "Lot 측정률"] == 1.0
     assert routes.loc["DEMO PRODUCT A", "Lot 측정률 근거"] == RATIO_ASSUMED_MISSING_ROW
     assert routes.loc["DEMO PRODUCT A", "WF측정률"] == 1.0
-    assert routes.loc["DEMO PRODUCT A", "WF측정률 근거"] == RATIO_BLANK_OR_ZERO
-    assert routes.loc["DEMO PRODUCT B", "WF측정률"] == 1.0
-    assert routes.loc["DEMO PRODUCT B", "WF측정률 근거"] == RATIO_BLANK_OR_ZERO
+    assert routes.loc["DEMO PRODUCT A", "WF측정률 근거"] == RATIO_BLANK
+    assert routes.loc["DEMO PRODUCT B", "WF측정률"] == 0.0
+    assert routes.loc["DEMO PRODUCT B", "WF측정률 근거"] == RATIO_ZERO
     assert routes.loc["DEMO PRODUCT B", "Lot 측정률 근거"] == ""
+    assert pd.isna(routes.loc["DEMO PRODUCT B", "대당 Capa"])
+    assert routes.loc["DEMO PRODUCT B", "소요대수"] == 0.0
+    assert routes.loc["DEMO PRODUCT A", "소요대수"] > 0
     assert trace.evidence.assumed_ratio_routes == 1
-    assert trace.evidence.blank_ratio_routes == 2
+    assert trace.evidence.blank_ratio_routes == 1
+    assert trace.evidence.zero_ratio_routes == 1
+    assert trace.evidence.excluded_route_count == 0
     assert route_factor_product(trace.routes).tolist() == pytest.approx(
-        trace.routes["대당 Capa"].tolist(), rel=1e-12
+        trace.routes["대당 Capa"].tolist(), rel=1e-12, nan_ok=True
     )
 
 
