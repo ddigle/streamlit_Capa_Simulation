@@ -130,7 +130,12 @@ def read_limit(raw: str | None) -> int:
     try:
         value = int(text)
     except ValueError:
-        _LOGGER.warning("%s 값 %r 을 읽지 못해 기본 %d 로 둡니다.", LIMIT_ENV, text, DEFAULT_LIMIT)
+        _LOGGER.warning(
+            "%s 값을 읽지 못해 기본값으로 둡니다 — 받은 값 %r · 기본 %d",
+            LIMIT_ENV,
+            text,
+            DEFAULT_LIMIT,
+        )
         return DEFAULT_LIMIT
     return max(value, 0)
 
@@ -143,7 +148,7 @@ def read_wait(raw: str | None) -> float | None:
     try:
         value = float(text)
     except ValueError:
-        _LOGGER.warning("%s 값 %r 을 읽지 못해 기다림 상한 없이 둡니다.", WAIT_ENV, text)
+        _LOGGER.warning("%s 값을 읽지 못해 기다림 상한 없이 둡니다 — 받은 값 %r", WAIT_ENV, text)
         return None
     return value if math.isfinite(value) and value > 0 else None
 

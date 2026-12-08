@@ -451,12 +451,14 @@ def _free(port: int) -> bool:
 def check_launch(data_dir: Path, port: int) -> str | None:
     """띄우는 판에서 멈출 까닭(없으면 None)."""
     if port in RESERVED_PORTS:
-        return f"포트 {port} 는 사람이 쓰는 앱 자리(8501 ~ 8519)입니다 — 다른 포트를 줍니다."
+        return (
+            f"사람이 쓰는 앱 자리(8501 ~ 8519)의 포트입니다 — 다른 포트를 줍니다(받은 포트 {port})."
+        )
     folder = data_dir.expanduser().resolve()
     if folder == LIVE_DATA_DIR.resolve():
         return "지금 앱 DB 자리(data/)는 받지 않습니다 — 사본 폴더를 줍니다."
     if not (folder / DB_FILES[0]).is_file():
-        return f"DB 폴더에 {DB_FILES[0]} 가 없습니다: {folder}"
+        return f"DB 폴더에 시뮬레이션 DB 파일이 없습니다(찾은 이름 {DB_FILES[0]}): {folder}"
     return None
 
 
@@ -551,7 +553,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         reason = check_launch(args.data_dir, args.port)
         if reason is None and not _free(args.port):
-            reason = f"포트 {args.port} 가 이미 열려 있습니다."
+            reason = f"이미 열린 포트입니다: {args.port}"
         if reason is not None:
             print(reason, file=sys.stderr)
             return 2
