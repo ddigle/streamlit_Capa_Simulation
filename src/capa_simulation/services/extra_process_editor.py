@@ -11,9 +11,11 @@ Streamlit 을 import 하지 않는다. 화면은 이 모듈의 모형(`EditorMod
 **공정은 둘로 가른다**(`carried_processes`).
 
 - **편집기 몫** — 01 줄 하나 + 따라가기 꼴 경로(02) 정확히 하나, 그 공정의 03 이 모두 공통
-  행(제품 칸 셋 빈칸)이고 키 (STEP_SEQ, MCP_SEQ) 가 그 경로와 같다, 측정률이 모두 빈칸 · 0 ·
-  1(빈칸은 합치기가 1.0 으로, 0 은 대당 Capa 가 「측정 0%」 — 그 경로 소요 0 으로 읽는다. 편집기는
-  그 값을 잇는다), 04 RUN_DAY 가 모두 `달력`.
+  행(제품 칸 셋 빈칸)이고 키 (STEP_SEQ, MCP_SEQ) 가 그 경로와 같다, 측정률이 모두 빈칸 · 1
+  (빈칸은 합치기가 1.0 으로 읽는다 — 편집기는 측정률 칸을 보이지 않고 그 값을 잇는다), 04
+  RUN_DAY 가 모두 `달력`. 측정률 `0` 은 중립이 아니다 — 대당 Capa 가 「측정 0%」(그 경로 소요
+  0)로 읽어 숨기면 안 되는 값이라 그 공정은 통째 옮김이다(`CARRY_RATIO`). 그래서 늘린 달의
+  측정률(`_ratio_form`)도 빈칸 · 1 사이에서만 갈려 소요가 바탕 달과 갈리지 않는다.
 - **통째 옮김** — 그 밖 전부. 02 ~ 05 의 그 공정 줄을 글자 그대로 다시 내보내고 편집기는 공정째
   지우기만 한다(이름 · Area · 값을 고치지 않는다).
 
@@ -269,7 +271,9 @@ def _carry_reason(pack: ExtraProcessPack, name: str) -> str | None:
 
 
 def _ratio_neutral(value: float | None) -> bool:
-    return value is None or value in (0.0, 1.0)
+    """편집기가 숨겨도 되는 측정률 — 빈칸(합치기가 1.0) · 1. 값 0 은 「측정 0%」(그 경로 소요
+    0)라 아니다."""
+    return value is None or value == 1.0
 
 
 def model_from_pack(pack: ExtraProcessPack | None) -> EditorModel:
@@ -580,7 +584,8 @@ def _layer(
 
 
 def _ratio_form(base: _BaseRows | None) -> tuple[float | None, float | None]:
-    """다시 지은 03 의 바탕 없는 달 측정률 — 바탕 03 이 한 꼴이면 그 꼴, 아니면 1 · 1."""
+    """다시 지은 03 의 바탕 없는 달 측정률 — 바탕 03 이 한 꼴이면 그 꼴, 아니면 1 · 1. 편집기 몫의
+    측정률은 빈칸 · 1 뿐이라(`_ratio_neutral`) 어느 쪽이든 1.0 으로 읽혀 바탕 달과 소요가 같다."""
     if base is not None:
         forms = {(row.lot_ratio, row.wf_ratio) for row in base.productivity}
         if len(forms) == 1:

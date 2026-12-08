@@ -266,11 +266,11 @@ def _longer_values(files: Files) -> Files:
 
 
 def _neutral_ratios(files: Files) -> Files:
-    """측정률 빈칸 · 0(편집기가 값 그대로 잇는 꼴), 대여 빈칸."""
+    """측정률 빈칸 · 1(편집기가 숨기고 값 그대로 잇는 꼴), 대여 빈칸."""
     files = edited(
         files, P03, lambda rows: set_cell(rows, lambda r: r[0] == BOND, "Lot 측정률", "")
     )
-    files = edited(files, P03, lambda rows: set_cell(rows, lambda r: r[0] == BOND, "WF측정률", "0"))
+    files = edited(files, P03, lambda rows: set_cell(rows, lambda r: r[0] == BOND, "WF측정률", "1"))
     return edited(
         files,
         P04,
@@ -281,7 +281,7 @@ def _neutral_ratios(files: Files) -> Files:
 
 
 def _carried_variants() -> dict[str, Files]:
-    """Bond 를 통째 옮김으로 만드는 사본 다섯 — 관문은 모두 받는다."""
+    """Bond 를 통째 옮김으로 만드는 사본 여섯 — 관문은 모두 받는다."""
     editor = _editor_files()
     two_follow = _append(
         editor, P02, [[BOND, "DEMO_Wire_Bond", "", "", "", "DEMO-P150", "DEMO-1A", "202601", ""]]
@@ -342,6 +342,9 @@ def _carried_variants() -> dict[str, Files]:
     run_day = edited(
         editor, P04, lambda rows: set_cell(rows, lambda r: r[0] == BOND, "RUN_DAY", "25")
     )
+    zero_ratio = edited(
+        editor, P03, lambda rows: set_cell(rows, lambda r: r[0] == BOND, "WF측정률", "0")
+    )
 
     return {
         "따라가기 둘 E7": two_follow,
@@ -349,6 +352,7 @@ def _carried_variants() -> dict[str, Files]:
         "고아 03 E2": orphan,
         "제품 행 고아 03": product_orphan,
         "숫자 RUN_DAY E9": run_day,
+        "측정률 0": zero_ratio,
     }
 
 
@@ -403,7 +407,7 @@ def _packs() -> dict[str, ExtraProcessPack]:
         "경계가 창 밖": _pack(_outside_window(editor)),
         "닫힌 경로": _pack(_closed(editor)),
         "값이 경로보다 김 E5": _pack(_longer_values(editor)),
-        "측정률 빈칸 · 0": _pack(_neutral_ratios(editor)),
+        "측정률 빈칸 · 1": _pack(_neutral_ratios(editor)),
         "편집기가 만든 판": _editor_made(),
         **{f"통째 옮김 {name}": _pack(files) for name, files in _carried_variants().items()},
     }
@@ -482,8 +486,8 @@ def test_the_stock_template_is_all_carried_and_neutral_ratios_stay_editable() ->
         AOI: CARRY_ROUTES,
     }
     assert carried_processes(PACKS["편집기 몫 Bond"]) == {AOI: CARRY_ROUTES}
-    # 빈칸은 합치기가 1.0 으로 읽고 0 은 편집기가 값 그대로 잇는다 — 편집기 몫이다.
-    assert carried_processes(PACKS["측정률 빈칸 · 0"]) == {AOI: CARRY_ROUTES}
+    # 빈칸은 합치기가 1.0 으로 읽어 1 과 같다 — 편집기 몫이다(0 은 통째 옮김 — 아래 시험).
+    assert carried_processes(PACKS["측정률 빈칸 · 1"]) == {AOI: CARRY_ROUTES}
     assert MI_NAME not in carried_processes(PACKS["MI 더함"])
 
 
@@ -496,7 +500,22 @@ def test_routes_product_rows_other_keys_and_numeric_run_days_are_carried() -> No
         "고아 03 E2": CARRY_OTHER_KEY,
         "제품 행 고아 03": CARRY_PRODUCT_ROWS,
         "숫자 RUN_DAY E9": CARRY_RUN_DAY,
+        "측정률 0": CARRY_RATIO,
     }
+
+
+def test_a_zero_ratio_process_is_carried_whole_and_keeps_its_zero() -> None:
+    """측정률 0 은 대당 Capa 가 「측정 0%」(그 경로 소요 0)로 읽는다 — 편집기가 숨기는 중립값이
+    아니다. 그 공정은 통째 옮김이라 경로 칸이 비고(늘릴 수 없다 — 늘린 새 달이 1 · 1 로 갈리지
+    않는다), 접은 판에 0 칸이 글자 그대로 남는다."""
+    base = _pack(_carried_variants()["측정률 0"])
+    model = model_from_pack(base)
+    bond = next(line for line in model.lines if line.base_name == BOND)
+
+    assert bond.carried == CARRY_RATIO
+    assert (bond.fields.start, bond.fields.end, bond.fields.step) == (None, None, "")
+    made = _made(model)
+    assert {row.wf_ratio for row in made.productivity if row.process == BOND} == {0.0}
 
 
 # --------------------------------------------------------------------------- I1 · I2 · I7
@@ -550,7 +569,7 @@ def test_mi_shows_rounded_upeh_and_keeps_the_raw_st_when_the_shown_text_is_rewri
 
 
 def test_a_lent_blank_and_zero_are_the_same() -> None:
-    base = PACKS["측정률 빈칸 · 0"]
+    base = PACKS["측정률 빈칸 · 1"]
     model = model_from_pack(base)
     row = (_line_id(model, BOND), EQUIPMENT, "", LENT_COLUMN)
 
