@@ -1,5 +1,9 @@
 # TODO 1장 · 2장 · 4장 — 구현 사항
 
+- ~~**HOME 그 달 미적용 공정 빼기가 닿지 않은 길 ① 공식버전 자동 갱신의 자동 off**~~ — 2026-12-08 닫음(사용자 답 「0% 달 빼고
+  판정」 — 결정 기록 「계산」 같은 날 HOME Capa LOB 줄): 자동 off 판정도 HOME 순위와 같은 `unapplied_process_months` 로 그 달 미적용
+  달(가용 0 · 소요 > 0 · 확보율 0)을 빼고 공정의 최저 확보율을 센다 — 모든 달이 빠진 공정은 끄지 않는다. ② 필요 단축 일정 「일정 기준
+  B/N 확보율」 줄은 TODO 4장 같은 항목에 열린 채. 옛 글은 git 이력에 있다.
 - ~~**값 글 도우미 셋**~~ — 2026-11-11 닫음: 가용설비 `_heading_with_value` · 시나리오 관리 오른쪽 정렬 칸 · 필요 단축 일정 `_render_basis` · Proc Rename
   `render_profile_heading(mark=)` 를 `profile_caption.render_row_value` · `render_heading_value` 한 벌로 모았다(`night/caption-1110` `bd8e989` — 3장 「화면」 같은 날).
   TODO 4장 「상단 정리 네 가지 통합이 남긴 물음」 아래 줄에서 옮겼다(그 항목의 「띠 다시 재기」 는 열린 채).
