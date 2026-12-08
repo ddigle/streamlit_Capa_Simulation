@@ -46,7 +46,7 @@ def _targets() -> list[str]:
 def test_every_old_screen_address_falls_back_to_the_shell(www: Path) -> None:
     app = host.create_host(www)
     for target in _targets():
-        response = http(app, "GET", target)  # type: ignore[arg-type]
+        response = http(app, "GET", target)
         assert response.status == 200, target
         assert response.text == INDEX, target
         assert response.header("cache-control") == "no-cache", target
