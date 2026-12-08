@@ -224,10 +224,108 @@ describe('앞 답(흐림) 따라가기 — 새 답의 표가 줄어 떠난 차�
     fireEvent.mouseDown(document.body)
     ;(document.activeElement as HTMLElement).blur()
     expect(document.activeElement).toBe(document.body)
+    // 누름과 새 답은 브라우저에서 따로 도는 일이라 그 사이 미세과제가 돈다 — 그 경계를 한 번 기다린다.
+    await act(async () => undefined)
     await draw(table([A]), true, false)
     await act(async () => undefined)
     expect(rows(view.container)[0]?.getAttribute('aria-label')).toBe('26.12 · DEMO-공정 A')
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('흐림 동안 초점을 옮기지 않는 누름(스크롤 막대 끌기 — 초점은 그 줄에 남음)만 있었으면 줄 요소가 빠질 때 옮겨 간 같은 줄을 다시 찾는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    const row = rows(view.container)[1]
+    expect(document.activeElement).toBe(row)
+    // 브라우저에서 화면 칸 스크롤 막대를 누르면 — pointerdown · mousedown 은 화면 칸에 오고 초점은 그 줄에 남는다.
+    const screen = view.container.querySelector('section.capa-screen') as HTMLElement
+    fireEvent.pointerDown(screen)
+    fireEvent.mouseDown(screen)
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(row)
+    await draw(table([A]), true, false)
+    await waitFor(() => expect(focusedName()).toBe('26.12 · DEMO-공정 A'))
+    expect(document.activeElement).toBe(rows(view.container)[0])
+  })
+
+  it('흐림 동안 스크롤 막대를 누른 뒤 새 답이 그 줄 요소를 떼며 blur · focusout 을 내도(떼는 도중 아직 붙은 채) 옮겨 간 같은 줄을 다시 찾는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    const row = rows(view.container)[1] as HTMLTableRowElement
+    expect(document.activeElement).toBe(row)
+    const screen = view.container.querySelector('section.capa-screen') as HTMLElement
+    fireEvent.pointerDown(screen)
+    fireEvent.mouseDown(screen)
+    await act(async () => undefined)
+    // Chrome 은 초점 쥔 요소를 뗄 때 같은 일 안에서 그 요소가 아직 붙은 채 blur · focusout 을 낸다 — 그 꼴: 기다림 없이 blur 뒤 곧바로 새 답.
+    row.blur()
+    await draw(table([A]), true, false)
+    await waitFor(() => expect(focusedName()).toBe('26.12 · DEMO-공정 A'))
+    expect(document.activeElement).toBe(rows(view.container)[0])
+  })
+
+  it('흐림 동안 누름 없이 초점이 body 로 떨어졌으면(사용자가 옮긴 것이 아님) 줄 요소가 빠질 때 옮겨 간 같은 줄을 다시 찾는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    expect(document.activeElement).toBe(rows(view.container)[1])
+    ;(document.activeElement as HTMLElement).blur()
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(document.body)
+    await draw(table([A]), true, false)
+    await waitFor(() => expect(focusedName()).toBe('26.12 · DEMO-공정 A'))
+    expect(document.activeElement).toBe(rows(view.container)[0])
+  })
+
+  it('흐림 동안 누른 뒤 창을 떠나 그 줄이 focusout 을 받아도(activeElement 는 그 줄에 남음) 줄 요소가 빠질 때 옮겨 간 같은 줄을 다시 찾는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    const row = rows(view.container)[1] as HTMLTableRowElement
+    expect(document.activeElement).toBe(row)
+    const screen = view.container.querySelector('section.capa-screen') as HTMLElement
+    fireEvent.pointerDown(screen)
+    fireEvent.mouseDown(screen)
+    // 브라우저에서 다른 창으로 가면 — 초점 쥔 요소가 blur · focusout 을 받지만 document.activeElement 는 그 요소로 남는다.
+    fireEvent.blur(row)
+    fireEvent.focusOut(row)
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(row)
+    await draw(table([A]), true, false)
+    await waitFor(() => expect(focusedName()).toBe('26.12 · DEMO-공정 A'))
+    expect(document.activeElement).toBe(rows(view.container)[0])
+  })
+
+  it('흐림 동안 빈 자리를 눌러 초점을 뺐다가 그 줄로 다시 돌아왔으면 줄 요소가 빠질 때 옮겨 간 같은 줄을 다시 찾는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    const row = rows(view.container)[1] as HTMLTableRowElement
+    expect(document.activeElement).toBe(row)
+    fireEvent.pointerDown(document.body)
+    fireEvent.mouseDown(document.body)
+    row.blur()
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(document.body)
+    // 키보드로 그 줄에 다시 옴(Shift+Tab 등).
+    row.focus()
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(row)
+    await draw(table([A]), true, false)
+    await waitFor(() => expect(focusedName()).toBe('26.12 · DEMO-공정 A'))
+    expect(document.activeElement).toBe(rows(view.container)[0])
   })
 
   it('지켜보기가 끝나면(새 답이 섬 · 흐림 중에 숨김) 화면 누름 듣기도 걷는다', async () => {
