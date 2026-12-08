@@ -1,5 +1,12 @@
 # TODO 1장 · 2장 · 4장 — 구현 사항
 
+- ~~**정식판 1.0 사내 관문이 남긴 물음 ② 사내 관문 s2 흔들림의 원인**~~ — 2026-12-08 닫음(사내 리뷰 `202612011100` 의 관문 실패 블록 · 사용자
+  물음 2 (가) — 결정 기록 「운영·배포」 같은 날): 이번 흔들림은 1.0 의 그 시험(`test_object_storage_roundtrip.py::…drops_only_the_fence_tail[no-seq]`)이
+  아니라 다른 s2 시험(`test_object_sync_worker.py::test_worker_prune_spares_a_pinned_generation`)이고, 실패 글이 갈래를 바꿔치기로 갈랐다 — 게시 상태 파일
+  `sync_generation.json` 의 `os.replace` 를 Windows 가 거절(`PermissionError` WinError 5). 1.0 그 시험의 갈래는 실패 글이 없어 여전히 모른다(다시 나면
+  기록 장치의 첫 `E` 줄로 가른다). 고침 — `persistence/sync_state._replace_file` 이 Windows 의 `PermissionError`(`winerror` 5 · 32)일 때만 쉼 합 0.75초 · 모두
+  다섯 번 다시 시도하고 끝내 거절되면 마지막 거절을 그대로 올린다(다른 OS · 다른 예외는 그대로, 사이드카 `<db>.sync.json` 도 같은 길). 시험 둘 · 기록 장치는
+  그대로이고, 보류 갈래 `review/gate1126-b` 의 지우기 고침(954a0a72 · b3f34bc0)은 지우기 갈래가 나올 때까지 계속 보류다. 옛 글은 git 이력에 있다.
 - ~~**HOME 그 달 미적용 공정 빼기가 닿지 않은 길 ① 공식버전 자동 갱신의 자동 off**~~ — 2026-12-08 닫음(사용자 답 「0% 달 빼고
   판정」 — 결정 기록 「계산」 같은 날 HOME Capa LOB 줄): 자동 off 판정도 HOME 순위와 같은 `unapplied_process_months` 로 그 달 미적용
   달(가용 0 · 소요 > 0 · 확보율 0)을 빼고 공정의 최저 확보율을 센다 — 모든 달이 빠진 공정은 끄지 않는다. ② 필요 단축 일정 「일정 기준
