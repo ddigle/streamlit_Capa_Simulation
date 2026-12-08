@@ -321,6 +321,23 @@ export function useTip(align: Align = 'center', options: { kind?: TipKind } = {}
   }
 }
 
+/** 표지가 보일 수 있는 사각 — 창 안이고, 가장 가까운 스크롤 조상(overflow auto · scroll)이 있으면 그 사각 안. 화면 칸이 굴러 표지가 칸 위
+ *  머리 띠(머리 · 탭 줄) 밑으로 들어가면 창 안이어도 칸 사각 밖이라 가려진 것이다. 창에 붙박은 조상(position fixed — 팝업 · 모달 창)을
+ *  넘어서는 찾지 않는다(그 밖 스크롤 상자는 붙박은 것을 자르지 않음). 크기를 재지 못한 조상(크기 0)은 보지 않는다. */
+function visibleBox(target: HTMLElement): { top: number; right: number; bottom: number; left: number } {
+  const box = { top: 0, right: window.innerWidth, bottom: window.innerHeight, left: 0 }
+  for (let node = target.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+    const style = getComputedStyle(node)
+    if (/(auto|scroll|overlay)/.test(`${style.overflow} ${style.overflowX} ${style.overflowY}`)) {
+      const r = node.getBoundingClientRect()
+      if (r.width === 0 && r.height === 0) break
+      return { top: Math.max(box.top, r.top), right: Math.min(box.right, r.right), bottom: Math.min(box.bottom, r.bottom), left: Math.max(box.left, r.left) }
+    }
+    if (style.position === 'fixed') break
+  }
+  return box
+}
+
 /** 창에 고정한 풍선 상자를 표지 곁에 둔다 — 표지 위 10px(ⓘ 는 오른쪽 끝 맞춤 · 넘치면 왼쪽 끝), 위에 자리가 없으면 아래, 창 가장자리 안. */
 function placeBubble(bubble: HTMLElement, target: HTMLElement, align: Align): void {
   const a = target.getBoundingClientRect()
@@ -351,14 +368,16 @@ export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | 
     return () => bubble.removeAttribute('data-placed')
   }, [placed, open, clock, align])
   // 고정한 풍선은 오래 남으므로 굴리거나 창을 바꾸면 표지를 따라 다시 잰다(마우스 풍선은 그 사이 떠남으로 닫힌다 — 그대로). 표지가
-  // 창 밖으로 다 나가면 닫는다 — 창 가장자리 안으로 당긴 풍선이 표지 없이 가장자리에 붙어 남지 않게.
+  // 보일 수 있는 사각(창 · 가장 가까운 스크롤 조상) 밖으로 다 나가면 닫는다 — 창 가장자리 안으로 당긴 풍선이 표지 없이 가장자리에 붙어
+  // 남거나, 칸 위 머리 띠 밑에 가려진 표지 대신 본문을 가린 채 남지 않게.
   useEffect(() => {
     if (!placed || !open || !pinned) return
     const follow = () => {
       const target = clock.anchor
       if (!box.current || !target) return
       const a = target.getBoundingClientRect()
-      if (a.bottom < 0 || a.top > window.innerHeight || a.right < 0 || a.left > window.innerWidth) {
+      const view = visibleBox(target)
+      if (a.bottom < view.top || a.top > view.bottom || a.right < view.left || a.left > view.right) {
         clock.hide()
         return
       }
