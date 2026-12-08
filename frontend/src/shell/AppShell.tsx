@@ -68,6 +68,7 @@ import { useScreenReading } from '../ui/stale.ts'
 import { noticeWanted, startNoticePoll, useNotice } from '../state/notice.ts'
 import { noteSignedOut } from '../api/sessionBand.ts'
 import { SessionBand } from './SessionBand.tsx'
+import { refreshWanted, startSsoRefresh } from '../state/ssoRefresh.ts'
 import { SESSION } from '../text/gen/session.ts'
 
 // 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다. Space 현황은 화면 폴더가 편집기 섬(지금 editor.js 그대로)을 얹는다.
@@ -198,7 +199,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const status = useShellStatus({ revision, period })
   // 공지 받기(장부 D2 — 지금 툴바 공지 물음): 통합인증이 켜진 서버면 열린 탭마다 곧바로 한 번 · 그 뒤 10초마다 `/capa/notice` 를 묻고
   // 판이 오른 공지를 알림 칸(GL-09) · 공지 칩에 싣는다(state/notice).
-  const polls = noticeWanted(useMe().data)
+  const meData = useMe().data
+  const polls = noticeWanted(meData)
   // 공지 물음의 401 은 세션 끝이다 — 세션 띠가 그 까닭 글로 선다(api/sessionBand).
   useEffect(() => (polls ? startNoticePoll({
             onEnded: (code, reason) => {
@@ -206,6 +208,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             },
           }) : undefined), [polls])
   const notice = useNotice()
+  // 쓰는 동안 로그인 늘리기(장부 D1 — 지금 sso_refresh): 통합인증 켜짐이면 사람 입력 뒤 다음 차례에 POST /auth/sso/refresh.
+  const refreshes = refreshWanted(meData)
+  useEffect(() => (refreshes ? startSsoRefresh() : undefined), [refreshes])
   // 서버 변경에 브라우저만 아는 적용 전 편집(작은 편집표)을 더한 한 벌 — 칩 · 탭 점 · 떠나기가 함께 읽는다.
   const serverChanges = useChanges()
   const localEdits = useLocalEdits()
