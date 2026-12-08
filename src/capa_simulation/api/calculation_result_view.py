@@ -31,6 +31,7 @@
 from __future__ import annotations
 
 import datetime
+import logging
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -41,6 +42,9 @@ from capa_simulation.api.calc_entry import CalcSource
 
 if TYPE_CHECKING:
     import pandas as pd
+
+# 처리 못 한 오류의 원문은 서버 로그로(`unhandled_blocks` — host.UnhandledGate 와 같은 줄).
+_LOGGER = logging.getLogger(__name__)
 
 VIEW: Final = "calculation_result"
 TITLE: Final = "산출 결과"
@@ -1555,11 +1559,9 @@ def unhandled_blocks(error: BaseException, tab: str) -> dict[str, Any]:
     (두 앱 장면 w12-screens-misc crash — 탭 줄 아래 28px). 새 화면이 그 자리에 공용 멈춤 판을
     세운다(판 글 · 참고 번호는 바깥 틀 — `stop_panel_view.record`). 원문은 서버 로그
     (host.UnhandledGate 와 같은 줄)."""
-    import logging
-
     from capa_simulation.api.stop_panel_view import unhandled_body
 
-    logging.getLogger(__name__).error("창구가 처리 못 한 오류 — 산출 결과 %s", tab, exc_info=error)
+    _LOGGER.error("창구가 처리 못 한 오류 — 산출 결과 %s", tab, exc_info=error)
     return {
         f"{VIEW}/title": {"items": [TITLE]},
         f"{VIEW}/tabs": _tabs_block(tab),
