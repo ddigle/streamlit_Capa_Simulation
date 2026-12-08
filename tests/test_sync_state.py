@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from object_store_fakes import windows_refusal
 
+from capa_simulation import file_replace
 from capa_simulation.persistence import sync_state
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -499,7 +500,7 @@ def _refuse_replace(
         real_replace(source, target)
 
     monkeypatch.setattr(os, "replace", held)
-    monkeypatch.setattr(sync_state, "_pause", pauses.append)
+    monkeypatch.setattr(file_replace, "_pause", pauses.append)
     return refused, pauses
 
 
@@ -530,7 +531,7 @@ def test_a_state_file_replace_held_by_another_program_on_windows_is_retried(
     """막 쓴 파일을 백신 · 색인 프로그램이 잠깐 쥐면 Windows 는 바꿔치기를 거절한다
     (WinError 5 · 32). 쉼을 두고 다시 시도해 새 내용이 서고 임시 파일은 남지 않는다. 쉼의 합은
     1초 아래다."""
-    retries = len(sync_state._REPLACE_RETRY_PAUSES)
+    retries = len(file_replace.RETRY_PAUSES)
     refused, pauses = _refuse_replace(
         monkeypatch, retries, lambda source, target: windows_refusal(winerror, source, target)
     )
@@ -538,7 +539,7 @@ def test_a_state_file_replace_held_by_another_program_on_windows_is_retried(
     path, key = write(database, 2)
 
     assert len(refused) == retries
-    assert pauses == list(sync_state._REPLACE_RETRY_PAUSES)
+    assert pauses == list(file_replace.RETRY_PAUSES)
     assert 0 < sum(pauses) < 1.0
     assert _seq_in(path, key) == 2
     assert _leftovers(path) == []
@@ -561,8 +562,8 @@ def test_a_state_file_replace_refused_to_the_end_raises_the_refusal_itself(
 
     assert caught.value is refused[-1]
     assert getattr(caught.value, "winerror", None) == 5
-    assert len(refused) == len(sync_state._REPLACE_RETRY_PAUSES) + 1
-    assert pauses == list(sync_state._REPLACE_RETRY_PAUSES)
+    assert len(refused) == len(file_replace.RETRY_PAUSES) + 1
+    assert pauses == list(file_replace.RETRY_PAUSES)
     assert _seq_in(path, key) == 1
     assert _leftovers(path) == []
 

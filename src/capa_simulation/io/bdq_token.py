@@ -47,6 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Final, Literal
 
+from capa_simulation.file_replace import replace_file
 from capa_simulation.io import bdq_login_store
 from capa_simulation.io.container_start_report import BDQ_USER_NAME_ENV
 
@@ -133,7 +134,7 @@ def write_private(target: Path, content: bytes) -> None:
         with os.fdopen(descriptor, "wb") as handle:
             handle.write(content)
         os.chmod(temporary, 0o600)
-        os.replace(temporary, target)
+        replace_file(temporary, target)
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise

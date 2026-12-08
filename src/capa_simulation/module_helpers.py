@@ -48,6 +48,7 @@ import pandas as pd
 
 from capa_simulation import module_registry
 from capa_simulation.audit import recorder as audit_recorder
+from capa_simulation.file_replace import replace_file
 from capa_simulation.io import s3_small
 
 if TYPE_CHECKING:
@@ -409,7 +410,7 @@ def _replace_atomically(place: Path, body: bytes) -> None:
     try:
         with os.fdopen(handle, "wb") as stream:
             stream.write(body)
-        os.replace(staged, place)
+        replace_file(staged, place)
     except BaseException:
         staged.unlink(missing_ok=True)
         raise
