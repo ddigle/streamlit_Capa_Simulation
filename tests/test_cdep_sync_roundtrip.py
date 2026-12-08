@@ -7,8 +7,9 @@
 
 1. 사내 PC 의 첫 올리기(`init`) — 빈 두 DB 를 마이그레이션해 세대를 하나 낸다.
 2. pod A 시작 스크립트의 받기(`boot-pull` — 앱과 다른 프로세스, 펜스로 세대 +1).
-3. pod A 새 서버 — C-DEP 표지 · `managed` 로 `start_object_sync` → 새 서버(`data/`, 꽂기 연습) →
-   창구로 VOC 글 하나 저장 → 「지금 올리기」 → 원격 머리가 오른다.
+3. pod A 새 서버 — C-DEP 표지 · `managed` 로 `start_object_sync` → `install_drive_source`(장부
+   G3) → 새 서버(`data/`, 꽂기 연습) → 창구로 VOC 글 하나 저장 → 「지금 올리기」 → 원격 머리가
+   오른다. 꽂힌 Drive 원천은 누를 때 놓는 자리(`extra_process/`)에 닿는다.
 4. pod B(새 빈 디스크)의 받기 → 그 글이 있다.
 
 실제 `aws` 왕복은 `test_object_storage_real_aws.py`(CI 밖)가 본다.
@@ -31,6 +32,7 @@ from capa_simulation import settings, sync_boot
 from capa_simulation.api import data_place, host
 from capa_simulation.api.app import remember_data_dir
 from capa_simulation.auth import names
+from capa_simulation.extra_process_drive import DRIVE_KEYS
 from capa_simulation.io import object_storage
 from capa_simulation.persistence import sync_state
 
@@ -53,7 +55,14 @@ def bucket() -> Iterator[SimpleNamespace]:
         server.server_close()
 
 
-def _pod(bucket: SimpleNamespace, base: Path, role: str, name: str, *extra: str) -> dict[str, Any]:
+def _pod(
+    bucket: SimpleNamespace,
+    base: Path,
+    role: str,
+    name: str,
+    *extra: str,
+    more_env: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """pod 하나의 한 걸음 — 그 pod 의 `data/` 는 `base/name`, 임시 · 홈은 그 옆."""
     store = bucket.store
     scratch = base / f"{name}-tmp"
@@ -80,6 +89,7 @@ def _pod(bucket: SimpleNamespace, base: Path, role: str, name: str, *extra: str)
         object_storage.REGION_ENV: store.region,
         names.ENV_CDEP_CONTAINER: names.CDEP_CONTAINER_VALUE,
         names.ENV_SSO: "off",
+        **(more_env or {}),
     }
     result = subprocess.run(
         [sys.executable, str(POD), role, str(base / name), *extra],
@@ -113,7 +123,13 @@ def test_a_save_on_the_cdep_server_reaches_the_bucket_and_the_next_pod(
     assert pulled["code"] == 0 and pulled["seq"] > seeded["seq"]
     assert _pod(bucket, tmp_path, "read", "pod-a")["titles"] == []
 
-    served = _pod(bucket, tmp_path, "serve", "pod-a", str(www))
+    bucket.store.put(DRIVE_KEYS[0], b"demo")
+    # S3 명단 키(앱이 기동 때 읽는 접속 정보) — Drive 원천이 누를 때 닿을 곳을 고르는 조건.
+    access = {
+        names.ENV_S3_ACCESS_KEY: bucket.store.access_key,
+        names.ENV_S3_SECRET_KEY: bucket.store.secret_key,
+    }
+    served = _pod(bucket, tmp_path, "serve", "pod-a", str(www), more_env=access)
     assert served["worker"] is True
     assert served["post"] == 200
     assert served["dirty"] > 0
@@ -121,6 +137,10 @@ def test_a_save_on_the_cdep_server_reaches_the_bucket_and_the_next_pod(
     assert served["served"] == str((tmp_path / "pod-a").resolve())
     assert served["before"] >= pulled["seq"]
     assert served["after"] > served["before"]
+    # C-DEP 차례로 꽂은 Drive 원천이 같은 프로세스에서 놓는 자리(`extra_process/`)에 닿는다.
+    assert served["source"] == "DriveSource"
+    assert str(served["drive"]).startswith("set-")
+    assert ("HEAD", f"/{bucket.store.bucket}/{DRIVE_KEYS[0]}") in bucket.store.requests
 
     next_pod = _pod(bucket, tmp_path, "pull", "pod-b")
     assert next_pod["code"] == 0 and next_pod["seq"] > served["after"]

@@ -22,8 +22,9 @@
 - `seed` — 사내 PC 의 첫 올리기 흉내: 빈 `data/` 에 두 DB 마이그레이션 →
   `sync_object_storage.py init`.
 - `pull` — 시작 스크립트의 받기(`sync_object_storage.py boot-pull`) — 앱과 다른 프로세스다.
-- `serve` — C-DEP 입구 흉내: `start_object_sync` → 새 서버(`data/`) → VOC 글 하나 저장(창구) →
-  「지금 올리기」(일꾼 `request_now`) → 원격 머리가 오를 때까지.
+- `serve` — C-DEP 입구 흉내: `start_object_sync` → `install_drive_source` → 새 서버(`data/`) →
+  VOC 글 하나 저장(창구) → 「지금 올리기」(일꾼 `request_now`) → 원격 머리가 오를 때까지 → 꽂힌
+  Drive 원천의 머리 보기(Admin 「S3 Drive 에서 가져오기」 가 누를 때 하는 일) 한 번.
 - `read` — 받은 DB 의 VOC 글 제목들.
 """
 
@@ -182,12 +183,15 @@ def _serve(www: Path) -> dict[str, Any]:
 
     from capa_simulation import settings
     from capa_simulation.api import data_place, host
+    from capa_simulation.extra_process_drive import install_drive_source
+    from capa_simulation.extra_process_intake import installed_source
     from capa_simulation.object_sync_worker import start_object_sync
     from capa_simulation.persistence import sync_state
 
     _rehearse_host_plug()
-    # C-DEP 입구의 차례(capa_server.py 와 같다) — 일꾼을 앱(첫 DB 쓰기)보다 먼저 세운다.
+    # C-DEP 입구의 차례(capa_server.py 와 같다) — 일꾼 · Drive 원천을 앱보다 먼저 세운다.
     worker = start_object_sync()
+    install_drive_source()
     app = host.create_host(www, data_dir=data_place.entry_data_dir())
     before = _remote_seq()
     response = http(
@@ -210,9 +214,13 @@ def _serve(www: Path) -> dict[str, Any]:
                 break
             time.sleep(POLL_SECONDS)
         worker.stop(timeout=10)
+    source = installed_source()
+    drive = None if source is None else source.head().etag
     return {
         "worker": worker is not None,
         "title": SAVED_TITLE,
+        "source": None if source is None else type(source).__name__,
+        "drive": drive,
         "post": response.status,
         "dirty": dirty,
         "panel": data_place.sync_panel_applies(),
