@@ -95,6 +95,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
@@ -6503,6 +6504,611 @@ ITEMS: tuple[Item, ...] = (
 )
 
 
+# ---------------------------------------------------------------------------------- 새 화면 판
+#
+# 새 화면(React — 새 서버 `scripts/run_web_server.py`)을 보는 항목 묶음이다(초안 — 바꾸는 날
+# 전후로 두 화면을 함께 보는 시절의 몫). **지금 화면 판(`ITEMS` · `Screen` · `StreamlitApp`)은
+# 그대로다** — `--ui web` 을 주지 않으면 항목 수 · 결과 · `--list` 가 지금과 같다. 새 판은 아래만
+# 다르다.
+#
+# - **앱.** 새 서버를 `127.0.0.1:--port` 에 띄운다. 새 서버는 저장소 `data/` 를 열지 않으므로
+#   (결정 1) DB 사본 폴더(`--web-data-dir` — 저장소 밖, 런북 6-3 의 사본 `data\`)를 꼭 받는다.
+#   띄우기 · 끄기 · 콘솔 세기 · Job 묶기는 지금 판 `StreamlitApp` 그대로 쓰고 명령만 바꿔
+#   끼운다(`web_app`).
+# - **사용자 앱 살피기.** 지금 판의 두 진입(`app.py` · `capa_server.py`)에 새 진입
+#   (`run_web_server.py`)을 더해 센다. DB 잠금은 사본 폴더의 두 DB 를 본다.
+# - **표지.** 새 화면이 이미 다는 표지만 읽는다 — 사이드바 링크 `a[data-nav]` · 화면 칸
+#   `[data-testid=capa-screen-<id>]` · 멈춤 판 `[data-testid=capa-screen-error]` · 탭 줄
+#   `[data-testid=capa-shell-tabs] [data-tab]` · 개발 로그인 `[data-key=dev_login_enter]` ·
+#   입장 화면 `#capa-intro-host .btn.detail`. 결과 칸은 지금 판처럼 수 · 있음/없음 ·
+#   같음/다름만 둔다.
+# - **항목.** 상태 검사 계약 · 창구 판 머리 · 사이드바 화면 열기 · 탭 줄 · 콘솔 오류(아래
+#   `WEB_ITEMS`). 지금 판 항목을 새 화면 낱말로 옮기는 것은 화면을 옮길 때마다 더한다(ops 5-4).
+
+UI_STREAMLIT: Final = "streamlit"
+UI_WEB: Final = "web"
+UI_CHOICES: Final = (UI_STREAMLIT, UI_WEB)
+WEB_ENTRY: Final = "run_web_server.py"
+WEB_SIMULATION_DB: Final = "capa_simulation.duckdb"
+WEB_EQUIPMENT_DB: Final = "equipment_availability.duckdb"
+WEB_BLOCK_TITLE: Final = "### 화면 확인 — 새 화면 (스크립트 · `check_deploy_screens.py --ui web`)"
+# 새 서버 창구 답의 판 머리 — 없으면 화면이 「서버가 바뀌었습니다」 로 읽는다(ops 4-6).
+WEB_API_HEADER: Final = "x-capa-api"
+# 시작 임시 응답의 머리 — 상태 검사 답에 있으면 앱이 아니라 임시 응답이다(ops 4-5).
+WEB_STAGE_HEADER: Final = "x-capa-stage"
+WEB_HEALTH_PATH: Final = "/_stcore/health"
+WEB_API_PROBE_PATH: Final = "/api/v1/me"
+WEB_SCREEN_TIMEOUT_SECONDS: Final = 120.0
+# 사이드바가 선 뒤 입장 화면 호스트를 기다리는 초 — 그동안 없으면 입장 화면이 없는 것으로 본다.
+WEB_INTRO_GRACE_SECONDS: Final = 5.0
+WEB_HOME: Final = "home"
+WEB_MODULE_PREFIX: Final = "mod-"
+_WEB_APP_COMMAND = re.compile(r"\brun_web_server\.py\b", re.IGNORECASE)
+_WEB_WINDOWS_PROCESS_QUERY: Final = (
+    "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
+    "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*run_web_server*' } | "
+    r"ForEach-Object { $_.CommandLine -replace '\s+', ' ' }"
+)
+
+
+def web_command(port: int, data_dir: Path, root: Path = PROJECT_ROOT) -> list[str]:
+    """새 서버 확인용 앱 명령. 이 PC 안에서만 듣는다(`--host 127.0.0.1`)."""
+    return [
+        sys.executable,
+        str(root / "scripts" / WEB_ENTRY),
+        "--port",
+        str(port),
+        "--host",
+        APP_ADDRESS,
+        "--data-dir",
+        str(data_dir),
+    ]
+
+
+def is_web_app_command(command_line: str) -> bool:
+    """파이썬이 새 서버 진입(`run_web_server.py`)을 돌리는 명령줄인가."""
+    return bool(
+        _APP_PROGRAM.fullmatch(_program(command_line)) and _WEB_APP_COMMAND.search(command_line)
+    )
+
+
+def _same_web_app(command_line: str, cwd: str | None, root: Path) -> bool:
+    """그 명령줄의 새 서버 진입이 이 저장소의 것인가. 작업 폴더를 모르면 같다고 본다(보수적으로)."""
+    target = os.path.normcase(str((root / "scripts" / WEB_ENTRY).resolve()))
+    for token in re.split(r"[\s\"']+", command_line):
+        if not token or Path(token).name.lower() != WEB_ENTRY:
+            continue
+        candidate = Path(token)
+        if not candidate.is_absolute():
+            if cwd is None:
+                return True
+            candidate = Path(cwd) / candidate
+        if os.path.normcase(str(candidate.resolve())) == target:
+            return True
+    return False
+
+
+def _web_proc_commands() -> list[tuple[str, str | None]]:
+    """Linux `/proc` 의 새 서버 명령줄 (명령줄, 작업 폴더)."""
+    found: list[tuple[str, str | None]] = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            continue
+        try:
+            raw = (entry / "cmdline").read_bytes()
+        except OSError:
+            continue
+        command = raw.replace(b"\0", b" ").decode("utf-8", "replace").strip()
+        if not is_web_app_command(command):
+            continue
+        try:
+            cwd: str | None = os.readlink(entry / "cwd")
+        except OSError:
+            cwd = None
+        found.append((command, cwd))
+    return found
+
+
+def _web_windows_commands() -> list[tuple[str, str | None]]:
+    completed = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", _WEB_WINDOWS_PROCESS_QUERY],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        check=True,
+    )
+    return [(line.strip(), None) for line in completed.stdout.splitlines() if line.strip()]
+
+
+def running_web_app_count(
+    root: Path = PROJECT_ROOT,
+    *,
+    list_commands: Callable[[], list[tuple[str, str | None]]] | None = None,
+) -> int | None:
+    """이 저장소의 새 서버로 보이는 다른 프로세스 수. 살피지 못하면 None."""
+    if list_commands is None:
+        list_commands = _web_windows_commands if sys.platform == "win32" else _web_proc_commands
+    try:
+        commands = list_commands()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return sum(
+        1
+        for command, cwd in commands
+        if is_web_app_command(command) and _same_web_app(command, cwd, root)
+    )
+
+
+def web_data_paths(folder: Path) -> tuple[Path, Path]:
+    """사본 폴더의 두 DB 자리(시뮬레이션, 설비) — 새 서버 `--data-dir` 와 같은 이름."""
+    resolved = folder.expanduser().resolve()
+    return resolved / WEB_SIMULATION_DB, resolved / WEB_EQUIPMENT_DB
+
+
+def refused_web_data_dir(folder: Path | None, root: Path = PROJECT_ROOT) -> str | None:
+    """`--web-data-dir` 를 받지 않는 까닭(고정 글자) — 없음 · 저장소 안(운영 `data/` 포함) ·
+    장치·UNC · 폴더 아님 · 시뮬레이션 DB 없음. 받으면 None."""
+    if folder is None:
+        return "새 화면 판은 DB 사본 폴더를 --web-data-dir 로 줍니다(저장소 밖)"
+    if _device_or_unc(str(folder)) or inside_repository(folder, root):
+        return "--web-data-dir 는 저장소 밖 드라이브 경로만 받습니다(운영 data 는 받지 않음)"
+    if not folder.expanduser().is_dir():
+        return "--web-data-dir 가 폴더가 아닙니다"
+    if not web_data_paths(folder)[0].is_file():
+        return f"--web-data-dir 에 {WEB_SIMULATION_DB} 가 없습니다"
+    return None
+
+
+def web_app(
+    port: int,
+    data_dir: Path,
+    *,
+    start_timeout: float = START_TIMEOUT_SECONDS,
+    console: ConsoleCounter | None = None,
+    popen: Callable[..., Process] = subprocess.Popen,
+    root: Path = PROJECT_ROOT,
+) -> StreamlitApp:
+    """새 서버 확인용 앱 한 벌 — 지금 판 `StreamlitApp` 의 수명(환경 · 끄기 · Job · 콘솔)에 명령만
+    새 서버 진입으로 바꿔 끼운다. DB 경로 견줌은 사본 폴더 두 자리다(새 서버가 그 폴더를 연다)."""
+    command = web_command(port, data_dir, root)
+    paths = web_data_paths(data_dir)
+
+    def launch(_streamlit_command: Sequence[str], **options: Any) -> Process:
+        return popen(command, **options)
+
+    return StreamlitApp(
+        port,
+        root=root,
+        expected_paths=paths,
+        popen=launch,
+        path_probe=lambda env, where: paths,
+        start_timeout=start_timeout,
+        console=console,
+    )
+
+
+_WEB_ENTRY_STATE_JS: Final = """() => {
+  const login = !!document.querySelector('[data-key=dev_login_enter]')
+  const host = document.getElementById('capa-intro-host')
+  let intro = 'none'
+  if (host) {
+    if (getComputedStyle(host).display === 'none') intro = 'hidden'
+    else {
+      const detail = host.shadowRoot && host.shadowRoot.querySelector('.btn.detail')
+      intro = detail && !detail.disabled ? 'ready' : 'waiting'
+    }
+  }
+  return { login, intro, nav: document.querySelectorAll('a[data-nav]').length }
+}"""
+_WEB_NAV_JS: Final = "() => [...document.querySelectorAll('a[data-nav]')].map(a => a.dataset.nav)"
+_WEB_SCREEN_JS: Final = """(id) => {
+  const section = document.querySelector(`[data-testid="capa-screen-${id}"]`)
+  if (!section) return { section: false, visible: false, chars: 0, error: false }
+  const style = getComputedStyle(section)
+  return {
+    section: true,
+    visible: style.display !== 'none' && section.getClientRects().length > 0,
+    chars: section.innerText.trim().length,
+    error: !!section.querySelector('[data-testid=capa-screen-error]'),
+  }
+}"""
+_WEB_EXPAND_JS: Final = """() => {
+  let opened = 0
+  for (const head of document.querySelectorAll('.capa-nav-box-head[aria-expanded=false]')) {
+    head.click()
+    opened += 1
+  }
+  return opened
+}"""
+_WEB_TABS_JS: Final = (
+    "() => document.querySelectorAll('[data-testid=capa-shell-tabs] [data-tab]').length"
+)
+_WEB_DIALOG_JS: Final = "() => document.querySelectorAll('[role=dialog]').length"
+
+
+class WebScreen(Screen):
+    """새 화면 판 뼈대 — 지금 판 `Screen` 의 기다림 · 단계 · 스크린샷을 쓰고, 입장 · 정리 · 이동만
+    새 화면 표지로 한다. 콘솔 오류 · 페이지 예외는 수만 센다(글은 남기지 않는다)."""
+
+    def __init__(self, page: Any, base_url: str, *, shots: Path | None = None) -> None:
+        super().__init__(page, base_url, shots=shots)
+        self.console_errors = 0
+        self.page_errors = 0
+        page.on("console", self._on_console)
+        page.on("pageerror", self._on_page_error)
+
+    def _on_console(self, message: Any) -> None:
+        if getattr(message, "type", "") == "error":
+            self.console_errors += 1
+
+    def _on_page_error(self, _error: Any) -> None:
+        self.page_errors += 1
+
+    def enter(self, timeout: float = INTRO_TIMEOUT_SECONDS) -> float:
+        """첫 화면을 열고(개발 로그인이 서면 누르고) 입장 화면의 Detail 로 들어간다. 걸린 초.
+
+        사이드바 링크는 입장 화면 호스트보다 먼저 설 수 있다 — 호스트가 없는 채로
+        `WEB_INTRO_GRACE_SECONDS` 동안 그대로일 때만 입장 화면이 없는 것으로 본다(같은 탭에서 이미
+        들어갔을 때). 누른 뒤에는 덮개가 걷힐 때까지 기다린다(두 번 누르지 않는다)."""
+        began = time.monotonic()
+        try:
+            self.page.goto(self.base_url, wait_until="domcontentloaded", timeout=timeout * 1000)
+        except Exception:  # noqa: BLE001 — 아래가 기다린다
+            pass
+        deadline = began + timeout
+        quiet_since: float | None = None
+        while time.monotonic() < deadline:
+            state = self.js(_WEB_ENTRY_STATE_JS)
+            now = time.monotonic()
+            if state["login"]:
+                quiet_since = None
+                self.page.locator("[data-key=dev_login_enter]").click()
+            elif state["intro"] == "ready":
+                quiet_since = None
+                self.page.locator("#capa-intro-host .btn.detail").click()
+                self.poll(
+                    lambda: self.js(_WEB_ENTRY_STATE_JS)["intro"],
+                    timeout=15,
+                    accept=lambda intro: intro in ("none", "hidden"),
+                )
+            elif state["intro"] == "hidden" and state["nav"] > 0:
+                return now - began
+            elif state["intro"] == "none" and state["nav"] > 0:
+                quiet_since = now if quiet_since is None else quiet_since
+                if now - quiet_since >= WEB_INTRO_GRACE_SECONDS:
+                    return now - began
+            else:
+                quiet_since = None
+            time.sleep(0.3)
+        raise TimeoutError("새 화면에 들어가지 못했다")
+
+    def app_problem(self, timeout: float = 15.0) -> str | None:
+        """사이드바 링크가 서지 않으면 앱 문제다(새 화면은 껍데기가 서야 링크를 그린다)."""
+        nav = self.poll(
+            lambda: self.js(_WEB_ENTRY_STATE_JS)["nav"], timeout=timeout, accept=lambda n: n > 0
+        )
+        return None if nav > 0 else "사이드바 메뉴 없음"
+
+    def settle(self) -> None:
+        """항목 사이 정리 — 열린 팝업을 `Esc` 로 닫는다."""
+        if self.js(_WEB_DIALOG_JS):
+            self.page.keyboard.press("Escape")
+
+    def nav_ids(self) -> list[str]:
+        """사이드바 링크의 화면 키(차례) — 접힌 상자를 먼저 편다."""
+        for _ in range(12):
+            if not self.js(_WEB_EXPAND_JS):
+                break
+            time.sleep(0.1)
+        return [str(key) for key in self.js(_WEB_NAV_JS) if key]
+
+    def screen_state(self, key: str) -> dict[str, Any]:
+        return dict(self.js(_WEB_SCREEN_JS, key))
+
+    def open_screen(self, key: str, timeout: float = WEB_SCREEN_TIMEOUT_SECONDS) -> dict[str, Any]:
+        """사이드바 링크로 그 화면을 열고 화면 칸이 보이고 글이 멈출 때(또는 멈춤 판)까지
+        기다린다."""
+        self.step(f"화면 열기 {key}")
+        self.nav_ids()
+        self.page.locator(f"a[data-nav='{key}']").first.click()
+        deadline = time.monotonic() + timeout
+        last, steady = -1, 0
+        state: dict[str, Any] = {}
+        while time.monotonic() < deadline:
+            state = self.screen_state(key)
+            if state["error"]:
+                return state
+            if state["visible"] and state["chars"] > 0 and state["chars"] == last:
+                steady += 1
+                if steady >= 4:
+                    return state
+            else:
+                steady = 0
+            last = state["chars"]
+            time.sleep(0.3)
+        return {**state, "timed_out": True}
+
+    def close_tab(self, key: str) -> None:
+        close = self.page.locator(f"[data-tab='{key}'] .capa-page-tab-close")
+        if close.count():
+            close.first.click()
+
+    def tab_count(self) -> int:
+        return int(self.js(_WEB_TABS_JS))
+
+    def http_get(self, path: str) -> tuple[int, Mapping[str, str], bytes]:
+        """같은 앱에 브라우저 밖 GET 하나(프록시 없이) — (상태, 머리(소문자 이름), 본문)."""
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        url = self.base_url.rstrip("/") + path
+        try:
+            with opener.open(url, timeout=10.0) as response:
+                headers = {name.lower(): value for name, value in response.headers.items()}
+                return int(response.status), headers, response.read()
+        except urllib.error.HTTPError as error:
+            headers = {name.lower(): value for name, value in error.headers.items()}
+            return int(error.code), headers, error.read()
+
+
+def _web(screen: Screen) -> WebScreen:
+    if not isinstance(screen, WebScreen):
+        raise TypeError("새 화면 판 항목은 WebScreen 에서만 돈다")
+    return screen
+
+
+def summarize_web_health(status: int, headers: Mapping[str, str], body: bytes) -> str:
+    """상태 검사 계약 — 200 · 본문 `ok` · 임시 응답 머리 없음(ops 4-5)."""
+    if status == 200 and body.strip() == b"ok" and WEB_STAGE_HEADER not in headers:
+        return "같음(200 · ok · 임시 머리 없음)"
+    stage = "있음" if WEB_STAGE_HEADER in headers else "없음"
+    return f"다름(상태 {status} · 임시 머리 {stage})"
+
+
+def check_web_health(screen: Screen) -> str:
+    web = _web(screen)
+    web.step("상태 검사")
+    return summarize_web_health(*web.http_get(WEB_HEALTH_PATH))
+
+
+def summarize_web_api_mark(status: int, headers: Mapping[str, str]) -> str:
+    """창구 판 머리 — 있으면 새 화면이 창구 답으로 읽는다(없으면 「서버가 바뀌었습니다」)."""
+    mark = "있음" if WEB_API_HEADER in headers else "없음"
+    kind = "JSON" if "json" in headers.get("content-type", "") else "JSON 아님"
+    return f"판 머리 {mark} · {kind} · 상태 {status}"
+
+
+def check_web_api_mark(screen: Screen) -> str:
+    web = _web(screen)
+    web.step("창구 판 머리")
+    status, headers, _body = web.http_get(WEB_API_PROBE_PATH)
+    return summarize_web_api_mark(status, headers)
+
+
+def summarize_web_screens(states: Mapping[str, Mapping[str, Any]]) -> str:
+    """화면마다의 상태(보임 · 글 수 · 멈춤 판 · 시간 넘김) → 수만."""
+    total = len(states)
+    stood = sum(
+        1
+        for state in states.values()
+        if state.get("visible") and state.get("chars") and not state.get("error")
+    )
+    errors = sum(1 for state in states.values() if state.get("error"))
+    empty = sum(1 for state in states.values() if state.get("visible") and not state.get("chars"))
+    late = sum(1 for state in states.values() if state.get("timed_out"))
+    return f"화면 {total} · 선 화면 {stood} · 멈춤 판 {errors} · 빈 화면 {empty} · 시간 넘김 {late}"
+
+
+def check_web_screens(screen: Screen) -> str:
+    """사이드바 차례로 화면을 하나씩 열고(모듈 화면 · HOME 빼고) 서는지 본 뒤 그 탭을 닫는다."""
+    web = _web(screen)
+    states: dict[str, dict[str, Any]] = {}
+    for key in web.nav_ids():
+        if key == WEB_HOME or key.startswith(WEB_MODULE_PREFIX) or key in states:
+            continue
+        states[key] = web.open_screen(key)
+        web.close_tab(key)
+    return summarize_web_screens(states)
+
+
+def check_web_tab_strip(screen: Screen) -> str:
+    """화면 하나를 열면 탭 줄에 탭이 하나 늘고, 닫으면 돌아온다."""
+    web = _web(screen)
+    keys = [
+        key for key in web.nav_ids() if key != WEB_HOME and not key.startswith(WEB_MODULE_PREFIX)
+    ]
+    if not keys:
+        return "열 화면 없음"
+    before = web.tab_count()
+    web.open_screen(keys[0])
+    opened = web.tab_count()
+    web.close_tab(keys[0])
+    after = web.poll(web.tab_count, timeout=5, accept=lambda n: n == before)
+    grew = "늘어남" if opened == before + 1 else "안 늘어남"
+    back = "돌아옴" if after == before else "안 돌아옴"
+    return f"탭 {before} → 열면 {grew} · 닫으면 {back}"
+
+
+def check_web_console(screen: Screen) -> str:
+    """여기까지 돈 동안의 콘솔 오류 · 페이지 예외 수(글은 남기지 않는다)."""
+    web = _web(screen)
+    return f"콘솔 오류 {web.console_errors} · 페이지 예외 {web.page_errors}"
+
+
+WEB_ITEMS: tuple[Item, ...] = (
+    Item("web_health", "상태 검사 답(새 서버)", check_web_health),
+    Item("web_api_mark", "창구 판 머리", check_web_api_mark),
+    Item("web_screens", "사이드바 화면 열기", check_web_screens),
+    Item("web_tab_strip", "화면 탭 줄 열기 · 닫기", check_web_tab_strip),
+    Item("web_console", "콘솔 오류 · 페이지 예외", check_web_console),
+)
+
+
+def items_for(ui: str) -> tuple[Item, ...]:
+    """`--ui` 로 고른 항목 묶음 — 지금 화면(기본)은 `ITEMS` 그대로."""
+    return WEB_ITEMS if ui == UI_WEB else ITEMS
+
+
+def web_preflight(args: argparse.Namespace, paths: tuple[Path, Path]) -> tuple[int, str] | None:
+    """새 판 띄우기 전 확인 — 사용자 앱(지금 진입 둘 · 새 진입)과 사본 DB 잠금 · 포트."""
+    if not args.ignore_other_apps:
+        current = running_app_count()
+        web = running_web_app_count()
+        if current is None or web is None:
+            print(SCAN_FAILED_MESSAGE)
+            return EXIT_DEFERRED, "미룸 — 프로세스를 살피지 못했습니다"
+        if current or web:
+            print(DEFERRED_MESSAGE)
+            return EXIT_DEFERRED, "미룸 — 사용자 앱이 떠 있습니다"
+    try:
+        locked = locked_databases(paths)
+    except duckdb.Error as exc:
+        print(f"DB 를 열지 못했습니다 — {type(exc).__name__}")
+        return EXIT_NOT_READY, f"멈춤 — DB 를 열지 못했습니다({type(exc).__name__})"
+    if locked:
+        print(DEFERRED_MESSAGE)
+        return EXIT_DEFERRED, "미룸 — 사본 DB 를 누가 쥐고 있습니다"
+    if port_in_use(args.port):
+        taken = with_object_particle(str(args.port))
+        print(f"포트 {taken} 이미 누가 쓰고 있습니다 — --port 로 빈 포트를 줍니다")
+        return EXIT_NOT_READY, f"멈춤 — 포트 {taken} 이미 누가 쓰고 있습니다"
+    return None
+
+
+def _web_migration_snapshot(paths: tuple[Path, Path]) -> tuple[frozenset[int], ...] | None:
+    """사본 두 DB 에 걸린 마이그레이션 번호(파일이 없으면 빈 묶음). 못 읽으면 None."""
+    tables = [table for _, table, _ in migration_targets()]
+    try:
+        return tuple(
+            applied_versions(path, table) for path, table in zip(paths, tables, strict=True)
+        )
+    except duckdb.Error:
+        return None
+
+
+def _web_pending(snapshot: tuple[frozenset[int], ...]) -> tuple[int, int]:
+    counts = [
+        len(code - applied)
+        for (_, _, code), applied in zip(migration_targets(), snapshot, strict=True)
+    ]
+    return counts[0], counts[1]
+
+
+def run_web(args: argparse.Namespace, began: float) -> int:
+    """새 화면 판 한 번 — 지금 판 `run` · `_check` 와 같은 차례(목록 · 경로 · 사전 확인 · 앱 · 입장
+    · 항목 · 블록). 블록 꼴도 같고 제목만 새 판 것이다."""
+    if args.list:
+        print(render_item_list(WEB_ITEMS))
+        return EXIT_OK
+    items = select_items(args.items, WEB_ITEMS)
+    if items is None:
+        known = ", ".join(item.key for item in WEB_ITEMS)
+        print(f"모르는 항목: {args.items} — 고를 수 있는 키: {known}")
+        return EXIT_NOT_READY
+    refused = refused_paths(args)
+    if refused:
+        print(
+            "저장소 안이거나 장치·UNC·스트림·하드 링크 경로라 받지 않습니다 — "
+            f"{', '.join(refused)} 에 저장소 밖 드라이브 경로를 줍니다"
+        )
+        return EXIT_NOT_READY
+    data_refused = refused_web_data_dir(args.web_data_dir)
+    if data_refused is not None:
+        print(data_refused)
+        return EXIT_NOT_READY
+    if not _prepare_folders(args):
+        return EXIT_NOT_READY
+    output = OutputFile(args.output)
+    output.note("확인 시작(새 화면) — 아직 항목 없음")
+    try:
+        return _check_web(args, items, began, output)
+    except Exception as exc:  # noqa: BLE001 — 문구 대신 종류만
+        print(f"예상 밖 오류로 멈췄습니다 — {type(exc).__name__}")
+        output.note(f"멈춤 — 예상 밖 오류({type(exc).__name__})")
+        return EXIT_NOT_READY
+
+
+def _check_web(
+    args: argparse.Namespace, items: list[Item], began: float, output: OutputFile
+) -> int:
+    sync_api = load_playwright(args.playwright_dir) if args.playwright_dir is not None else None
+    if sync_api is None:
+        print(INSTALL_HINT)
+        output.note("멈춤 — Playwright 없음")
+        return EXIT_NOT_READY
+    data_dir = Path(args.web_data_dir)
+    paths = web_data_paths(data_dir)
+    blocked = web_preflight(args, paths)
+    if blocked is not None:
+        code, line = blocked
+        output.note(line)
+        return code
+    deadline = began + args.budget_minutes * 60
+    before = _web_migration_snapshot(paths)
+    facts = RunFacts(
+        channel=args.channel,
+        stamp=applied_stamp(),
+        allow_writes=args.allow_writes,
+        process_scan="무시" if args.ignore_other_apps else "봄",
+        pending_migrations=None if before is None else _web_pending(before),
+    )
+    outcomes: list[Outcome] = []
+
+    def emit() -> str:
+        facts.elapsed_seconds = time.monotonic() - began
+        block = render_block(outcomes, total=len(items), facts=facts)
+        block = block.replace(BLOCK_TITLE, WEB_BLOCK_TITLE, 1)
+        output.write_block(block)
+        return block
+
+    def record(outcome: Outcome) -> None:
+        outcomes.append(outcome)
+        _progress(f"· {outcome.item.title} — {outcome.seconds:.1f}초")
+        emit()
+
+    code = EXIT_OK
+    _progress(f"새 서버 확인용 앱을 {APP_ADDRESS}:{args.port} 에 띄웁니다 …")
+    console = ConsoleCounter(CONSOLE_NEEDLES)
+    try:
+        with web_app(args.port, data_dir, start_timeout=args.start_timeout, console=console) as app:
+            facts.started_seconds = app.started_seconds
+            emit()
+            try:
+                with open_browser(sync_api, args.channel) as page:
+                    screen = WebScreen(page, app.base_url, shots=args.shots)
+                    screen.console = console
+                    facts.entered_seconds = screen.enter()
+                    facts.app_problem = screen.app_problem()
+                    if facts.app_problem is not None:
+                        for item in items:
+                            record(Outcome(item, f"{UNRECORDED} — {facts.app_problem}"))
+                        code = EXIT_NOT_READY
+                    else:
+                        run_items(
+                            screen,
+                            items,
+                            allow_writes=args.allow_writes,
+                            deadline=deadline,
+                            on_outcome=record,
+                        )
+            except Exception as exc:  # noqa: BLE001 — 브라우저·입장 실패는 까닭 종류만 알린다
+                print(f"브라우저로 들어가지 못했습니다 — {type(exc).__name__}")
+                facts.stop_reason = f"멈춤 — 브라우저로 들어가지 못했습니다({type(exc).__name__})"
+                code = EXIT_NOT_READY
+    except AppStartError as exc:
+        print(f"앱이 뜨지 않았습니다 — {exc}")
+        output.note(f"멈춤 — 앱이 뜨지 않았습니다: {exc}")
+        return EXIT_NOT_READY
+    if over_budget_count(outcomes):
+        code = EXIT_NOT_READY
+    after = _web_migration_snapshot(paths)
+    if before is not None and after is not None:
+        applied = [len(now - then) for now, then in zip(after, before, strict=True)]
+        facts.applied_migrations = (applied[0], applied[1])
+    print(emit())
+    return code
+
+
 # ---------------------------------------------------------------------------------- 실행
 
 
@@ -6555,6 +7161,18 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
             "개발 PC 에서만 — "
             "쓰면 블록 머리에 「프로세스 무시」가 찍힌다"
         ),
+    )
+    parser.add_argument(
+        "--ui",
+        choices=UI_CHOICES,
+        default=UI_STREAMLIT,
+        help="볼 화면 — streamlit(기본 · 지금 화면) 또는 web(새 화면 판 — --web-data-dir 와 함께)",
+    )
+    parser.add_argument(
+        "--web-data-dir",
+        type=Path,
+        default=None,
+        help="새 화면 판이 여는 DB 사본 폴더(저장소 밖 — 그 안 capa_simulation.duckdb)",
     )
     return parser.parse_args(argv)
 
@@ -6685,6 +7303,8 @@ class OutputFile:
 def run(argv: Sequence[str] | None = None) -> int:
     began = time.monotonic()
     args = parse_args(argv)
+    if args.ui == UI_WEB:
+        return run_web(args, began)
     if args.list:
         print(render_item_list(ITEMS))
         return EXIT_OK
