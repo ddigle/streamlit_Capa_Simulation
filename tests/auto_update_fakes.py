@@ -4,7 +4,9 @@
 
 사외에서는 BigDataQuery 를 부를 수 없다 — 목록·상세 조회는 가짜를, 원천은 내장 합성 시드의
 78컬럼을 쓴다(공정 셋, 확보율 245~1,270% — 샘플 관측, `services/builtin_seed.py` 의 리터럴).
-확보율을 낮추려면 그 달의 `설비보유` 를 `설비대여평가` 와 같게 해 가용을 0 으로 만든다.
+확보율을 낮추려면 그 달의 가용을 0 이 아닌 아주 작은 값 `LOW_AVAILABLE` 로 둔다
+(`low_available` — 확보율이 0% 에 가깝다). 가용을 0 으로 두면(`zero_available`) 그 달은 그 달
+미적용이라 자동 off 판정에서 빠진다.
 """
 
 from __future__ import annotations
@@ -37,6 +39,9 @@ FINAL = "DEMO_Final_Test"
 ALL_PROCESSES = (CHIP, FINAL, WAFER)
 SEED_SOURCE = build_builtin_seed_dataset().source_data
 DISPLAY_ORDER = load_builtin_display_order()
+# 0 이 아니라 그 달 미적용이 아니고, 시드 소요대수(가장 작은 (공정, 달)도 0.01 대 — 샘플 관측)
+# 보다 훨씬 작아 확보율 표지가 내린 0.1% 단위로 「0%」 다.
+LOW_AVAILABLE = 1e-6
 
 
 def fixed_clock() -> datetime:
@@ -46,11 +51,13 @@ def fixed_clock() -> datetime:
 def source_frame(
     *,
     zero_available: Sequence[tuple[str, int]] = (),
+    low_available: Sequence[tuple[str, int]] = (),
     missing_available: Sequence[tuple[str, int]] = (),
     broken_run_rate_month: int | None = None,
     blank_first_plan: bool = False,
 ) -> pd.DataFrame:
-    """내장 시드 원천의 사본. 고른 (공정, 달)의 가용을 0 으로 만들거나 비우고, 가동률을 깨뜨린다.
+    """내장 시드 원천의 사본. 고른 (공정, 달)의 가용을 0 · 아주 작은 값으로 만들거나 비우고,
+    가동률을 깨뜨린다.
 
     `blank_first_plan` 은 첫 계획 행(계획기초정보여부 Y)의 생산수량을 비운다 — 계산은 서고, 그
     계획은 「생산수량이 비어 계획 없음으로 본 계획」으로 소요대수에 들지 않는다(발행은 막지 않고
@@ -69,6 +76,9 @@ def source_frame(
     for process, month in zero_available:
         mask = frame["공정"].eq(process) & frame["생산계획년월"].eq(month)
         frame.loc[mask, "설비보유"] = frame.loc[mask, "설비대여평가"]
+    for process, month in low_available:
+        mask = frame["공정"].eq(process) & frame["생산계획년월"].eq(month)
+        frame.loc[mask, "설비보유"] = frame.loc[mask, "설비대여평가"] + LOW_AVAILABLE
     for process, month in missing_available:
         mask = frame["공정"].eq(process) & frame["생산계획년월"].eq(month)
         frame.loc[mask, ["설비보유", "설비대여평가"]] = pd.NA

@@ -748,7 +748,7 @@ def test_an_invalid_keyword_is_reported_without_saving(database: Path) -> None:
 def test_run_now_registers_judges_publishes_and_lists_the_round(database: Path) -> None:
     repository = _with_w40(database)
     fake = FakeBigDataQuery(
-        W41_CATALOG, frames={"SIM-W41": source_frame(zero_available=[(WAFER, 202603)])}
+        W41_CATALOG, frames={"SIM-W41": source_frame(low_available=[(WAFER, 202603)])}
     )
     SOURCES.append(fake.sources)
     app = _tab(database)
@@ -875,7 +875,7 @@ def test_run_now_with_nothing_new_lists_a_skip(database: Path) -> None:
 def test_marks_follow_the_filtered_revision_and_its_children(tmp_path: Path) -> None:
     repository = _with_w40(tmp_path / "marks.duckdb")
     fake = FakeBigDataQuery(
-        W41_CATALOG, frames={"SIM-W41": source_frame(zero_available=[(WAFER, 202603)])}
+        W41_CATALOG, frames={"SIM-W41": source_frame(low_available=[(WAFER, 202603)])}
     )
     result = run_auto_official_update(
         repository, trigger=TRIGGER_MANUAL, sources=fake.sources, clock=fixed_clock

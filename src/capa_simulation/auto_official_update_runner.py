@@ -566,8 +566,8 @@ def _execute(
     # 사유에는 `finish` 가 같은 차례로 따로 붙인다.
     notes = (memo, log.source_memo, log.blank_cs_memo, log.extra_memo, log.route_memo)
     saved_note = " · ".join(part for part in notes if part)
-    # 확보율이 있어 판정할 수 있는 포함 공정. `RQ_REQB` 에만 있고 확보율 행이 없는 공정은 B/N 에
-    # 나오지 않으므로, 그것만 남으면 B/N 이 빈 공식버전이 된다.
+    # 확보율이 있어 판정할 수 있는 포함 공정. `RQ_REQB` 에만 있고 확보율 행이 없는 공정과 모든 달이
+    # 그 달 미적용인 공정은 B/N 에 나오지 않으므로, 그것만 남으면 B/N 이 빈 공식버전이 된다.
     judged_included = [process for process in included if process in minimums]
     if not judged_included:
         repository.record_auto_official_update_exclusions(exclusions)
@@ -575,7 +575,7 @@ def _execute(
             "공정 필터에 남는 공정이 없어"
             if not included
             else f"공정 필터에 남는 공정 {len(included)}개가 모두 확보율로 판정할 수 없는 "
-            "공정(확보율 행 없음)이라"
+            "공정(확보율 행 없음 · 모든 달 그 달 미적용)이라"
         )
         log.finish(
             STATUS_PUBLISH_SKIPPED,

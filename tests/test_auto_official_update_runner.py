@@ -191,7 +191,7 @@ def test_a_new_week_is_registered_judged_and_published(
             ("PSM W41", "SIM-W41", "2026-10-11 09:00:00"),
             ("PSM W41", "SIM-W41", "2026-10-12 09:00:00"),
         ),
-        frames={"SIM-W41": _source(zero_available=[(WAFER, 202603)])},
+        frames={"SIM-W41": _source(low_available=[(WAFER, 202603)])},
     )
     published: list[str] = []
 
@@ -242,9 +242,11 @@ def test_a_new_week_is_registered_judged_and_published(
     assert filtered.scenario.active_revision_id == filtered.revision.revision_id
 
     exclusions = repository.list_auto_official_update_exclusions(run_ids=[run.run_id])
-    assert [(row.process, row.kind, row.min_rate, row.min_month) for row in exclusions] == [
-        (WAFER, "AUTO", 0.0, 202603)
+    assert [(row.process, row.kind, row.min_month) for row in exclusions] == [
+        (WAFER, "AUTO", 202603)
     ]
+    # 가용이 아주 작은 양수라(0 이면 그 달 미적용으로 판정에서 빠진다) 최저 확보율도 0 에 가깝다.
+    assert exclusions[0].min_rate is not None and 0 < exclusions[0].min_rate < 0.001
     assert exclusions[0].filtered_revision_id == run.filtered_revision_id
 
 
@@ -315,7 +317,7 @@ def test_a_manual_off_on_the_previous_official_is_inherited(
     fake = FakeBigDataQuery(
         _catalog(("PSM W41", "SIM-W41", "2026-10-12 09:00:00")),
         # 손으로 뺀 공정이 이번에 기준 미만이어도 이어받은 수동 off 로 남는다.
-        frames={"SIM-W41": _source(zero_available=[(FINAL, 202605), (WAFER, 202603)])},
+        frames={"SIM-W41": _source(low_available=[(FINAL, 202605), (WAFER, 202603)])},
     )
 
     run = _run(repository, fake)
@@ -343,7 +345,7 @@ def test_an_earlier_auto_off_is_judged_again_and_a_later_manual_off_is_kept(
         repository,
         FakeBigDataQuery(
             _catalog(("PSM W41", "SIM-W41", "2026-10-12 09:00:00")),
-            frames={"SIM-W41": _source(zero_available=[(WAFER, 202603)])},
+            frames={"SIM-W41": _source(low_available=[(WAFER, 202603)])},
         ),
     )
     auto_revision = repository.load_revision(str(first.filtered_revision_id))
@@ -487,7 +489,7 @@ def test_when_every_process_is_off_nothing_is_published(
     _official_w40(repository)
     fake = FakeBigDataQuery(
         _catalog(("PSM W41", "SIM-W41", "2026-10-12 09:00:00")),
-        frames={"SIM-W41": _source(zero_available=[(name, 202604) for name in ALL_PROCESSES])},
+        frames={"SIM-W41": _source(low_available=[(name, 202604) for name in ALL_PROCESSES])},
     )
 
     run = _run(repository, fake)
@@ -1062,7 +1064,7 @@ def test_the_keyword_and_threshold_come_from_the_saved_settings(
             ("PSM W43", "SIM-PSM", "2026-10-14 09:00:00"),
             ("weekly W41", "SIM-WEEKLY", "2026-10-12 09:00:00"),
         ),
-        frames={"SIM-WEEKLY": _source(zero_available=[(WAFER, 202603)])},
+        frames={"SIM-WEEKLY": _source(low_available=[(WAFER, 202603)])},
     )
 
     run = _run(repository, fake)
@@ -1126,7 +1128,7 @@ def test_an_auto_off_carried_into_a_clone_is_judged_again(
         repository,
         FakeBigDataQuery(
             _catalog(("PSM W41", "SIM-W41", "2026-10-12 09:00:00")),
-            frames={"SIM-W41": _source(zero_available=[(WAFER, 202603)])},
+            frames={"SIM-W41": _source(low_available=[(WAFER, 202603)])},
         ),
     )
     clone = _clone(repository, repository.load_revision(str(first.filtered_revision_id)))
@@ -1156,7 +1158,7 @@ def test_a_manual_off_in_a_clone_is_still_inherited(repository: DuckDBScenarioRe
         repository,
         FakeBigDataQuery(
             _catalog(("PSM W41", "SIM-W41", "2026-10-12 09:00:00")),
-            frames={"SIM-W41": _source(zero_available=[(WAFER, 202603)])},
+            frames={"SIM-W41": _source(low_available=[(WAFER, 202603)])},
         ),
     )
     auto_revision = repository.load_revision(str(first.filtered_revision_id))
@@ -1266,7 +1268,7 @@ def test_only_processes_without_a_rate_left_is_not_published(
     monkeypatch.setattr(runner, "process_minimum_rates", without_final)
     fake = FakeBigDataQuery(
         _catalog(("PSM W41", "SIM-W41", "2026-10-12 09:00:00")),
-        frames={"SIM-W41": _source(zero_available=[(CHIP, 202603), (WAFER, 202603)])},
+        frames={"SIM-W41": _source(low_available=[(CHIP, 202603), (WAFER, 202603)])},
     )
 
     run = _run(repository, fake)

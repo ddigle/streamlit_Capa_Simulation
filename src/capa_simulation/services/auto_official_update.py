@@ -19,7 +19,8 @@
   코드의 **가장 이른** 원천 등록시각이다 — 옛 코드에 나중에 적재된 줄(재적재·PLAN 추가)이 있어도
   그 코드가 새 코드로 둔갑하지 않는다.
 - **판정**: 리비전 전체 기간의 원 확보율(가용 ÷ 소요). 소요가 0 인 달은 확보율이 없어 보지
-  않는다. 한 달이라도 기준 확보율 **미만**이면 그 공정은 공정 필터 off 다(같으면 남는다).
+  않고, 그 달 미적용인 달(가용 0 · 소요 > 0 · 확보율 0 — HOME B/N 순위와 같은 판정)도 보지 않는다.
+  한 달이라도 기준 확보율 **미만**이면 그 공정은 공정 필터 off 다(같으면 남는다).
 - **포함 공정**: `RQ_REQB` 공정 − 자동 off − 이어받은 수동 off. 수동 off 는 직전 공식버전
   프리셋에서 빠진 공정 가운데 자동 갱신이 뺀 것(`AUTO` 기록)이 아닌 것이다.
 - **예약**: 매일 지정 시각에 한 번. 앱이 그 시각에 떠 있지 않았으면(멈췄거나 잠들었으면)
@@ -47,6 +48,7 @@ from capa_simulation.services.bigdataquery_catalog_view import (
     format_registered_at,
     normalize_catalog,
 )
+from capa_simulation.services.dashboard import unapplied_process_months
 from capa_simulation.services.month_columns import month_label
 
 DEFAULT_KEYWORD: Final = "PSM"
@@ -544,17 +546,27 @@ def auto_off_mark(min_rate: float | None, month: int | None) -> str:
 def process_minimum_rates(securement_rate: pd.DataFrame) -> tuple[ProcessMinimum, ...]:
     """원 확보율 프레임(`생산계획년월`·`공정`·`확보율`)에서 공정별 최저 확보율. 공정 이름 차례.
 
-    확보율이 없는 행(소요 0 → NaN)과 무한값은 보지 않는다. 그런 달만 있는 공정은 결과에 없다 —
-    판정할 수 없는 공정은 빼지 않는다.
+    확보율이 없는 행(소요 0 → NaN)과 무한값, 그 달 미적용인 행(`dashboard.unapplied_process_months`
+    — HOME B/N 순위와 같은 판정, `가용대수`·`소요대수` 칸이 없으면 빼지 않음)은 보지 않는다. 그런
+    달만 있는 공정은 결과에 없다 — 판정할 수 없는 공정은 빼지 않는다.
     """
+    counts = [column for column in ("가용대수", "소요대수") if column in securement_rate.columns]
+    numeric = pd.DataFrame(
+        {
+            column: pd.to_numeric(securement_rate[column], errors="coerce").astype("float64")
+            for column in ("확보율", *counts)
+        },
+        index=securement_rate.index,
+    )
     frame = pd.DataFrame(
         {
             "month": pd.to_numeric(securement_rate["생산계획년월"], errors="coerce"),
             "process": securement_rate["공정"].astype("string").str.strip(),
-            "rate": pd.to_numeric(securement_rate["확보율"], errors="coerce").astype("float64"),
+            "rate": numeric["확보율"],
         }
     )
     valid = frame["rate"].map(math.isfinite) & frame["month"].notna() & frame["process"].notna()
+    valid &= ~unapplied_process_months(numeric)
     frame = frame.loc[valid & frame["process"].ne("")]
     if frame.empty:
         return ()
@@ -578,7 +590,8 @@ def auto_off_processes(
     threshold: float,
     processes: Collection[str],
 ) -> tuple[ProcessMinimum, ...]:
-    """기준 미만인 달이 하나라도 있는 공정. 공정 필터에 둘 수 있는 공정(`processes`)만 본다."""
+    """기준 미만인 달이 하나라도 있는 공정(그 달 미적용 달은 `process_minimum_rates` 가 이미 뺐다).
+    공정 필터에 둘 수 있는 공정(`processes`)만 본다."""
     allowed = set(processes)
     return tuple(
         minimum
