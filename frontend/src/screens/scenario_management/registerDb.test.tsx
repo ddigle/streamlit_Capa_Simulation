@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { screenValues } from '../../state/screenValues.ts'
 import { RegisterTab, savingWindow } from './RegisterTab.tsx'
 
 const FIELDS = {
@@ -134,6 +135,8 @@ function route(path: string, body: Record<string, unknown> | null): Response {
 
 beforeEach(() => {
   calls.length = 0
+  // 목록 · 등록 칸은 화면 값 칸(화면 밖 저장소)에 있다 — 시험마다 비운다.
+  screenValues.setState({ values: {} })
   saveAnswer = () => envelope({ refused: { code: 'same_name', message: '같은 이름의 시나리오가 이미 있습니다. 이름을 바꿔 저장하세요.', status: 409 } })
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
     run(0)
@@ -246,6 +249,19 @@ describe('「DB 등록」 DB 조회 길', () => {
     expect(view.container.querySelector('.smg-reg-value')).toBeNull()
     expect(view.container.querySelector('[data-key="bigdataquery_form_detail"] .capa-date-field-text')?.textContent).toBe('비어 있음')
     expect((view.container.querySelector('[data-key="bigdataquery_registration_form_submit"]') as HTMLButtonElement).getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('탭이 내려놓였다 다시 서도(새 리비전을 받는 동안) 목록 · 고름 · 등록 칸이 남는다', async () => {
+    const view = mount()
+    await queried(view)
+    fireEvent.click(view.getByText('DEMO-SIM-41'))
+    await waitFor(() => expect(field(view, 'code').value).toBe('DEMO-SIM-41'))
+    view.unmount()
+    const again = mount()
+    expect(await again.findByText('2026-08-01 ~ 2026-09-30 · 10:00:00 조회 · 코드·PLAN 기준 2건')).toBeTruthy()
+    expect(field(again, 'code').value).toBe('DEMO-SIM-41')
+    expect(again.container.querySelector('[data-key="bigdataquery_catalog_rows"] tr[data-picked]')?.textContent).toContain('DEMO-SIM-41')
+    expect(again.container.querySelector('[data-key="bigdataquery_form_detail"] .capa-date-field-text')?.textContent).toBe('26.08.23 → 26.09.05')
   })
 
   it('고른 행을 다시 누르면 고름만 풀린다 — 등록 칸은 그대로', async () => {

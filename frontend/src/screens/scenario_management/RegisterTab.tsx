@@ -12,7 +12,7 @@ import { forgetEditCopies } from '../../api/scenarioEdits.ts'
 import { postJson } from '../../api/scenarioMgmt.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
-import { useScreenValue } from '../../state/screenValues.ts'
+import { readScreenValue, useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
@@ -23,6 +23,9 @@ import { inspectCsv, useRegisterTab, type Inspected, type Listing, type Picked, 
 import { useRevealNotice } from './revealNotice.ts'
 
 type Form = { code?: string; source_name: string; scenario_name: string; revision_name: string; registered_at: string; note: string }
+
+const NO_SEARCH = { keyword: '', scope: '' }
+const NO_DETAIL: [string, string] = ['', '']
 
 /** 지금 QueryWindow.label — 「2026-10-06 ~ 2026-11-05」. */
 function windowLabel(start: string, end: string): string {
@@ -364,17 +367,19 @@ export function RegisterTab(props: { active: boolean }) {
   // 저장하지 못한 까닭이 선 누름마다 그 칸이 화면 밖이면 본문을 옮긴다(지금 REVEAL_NOTICE_SCRIPT — 같은 글이어도 누름마다).
   const [resultStamp, setResultStamp] = useState(0)
   const resultSlot = useRevealNotice<HTMLDivElement>(result, resultStamp)
-  // DB 길 — 조회일 · 목록(서버가 그 탭마다 쥔 조회 결과를 찾기 · 표시 범위로 좁혀 낸 한 벌) · 찾기 · 표시 범위 · 실패 · 고른 행의
-  // 저장 가능 · 고른 코드의 원천 등록일 줄 · 상세 조회 기간 · 등록 칸 · 저장 중.
-  const [catalogWindow, setCatalogWindow] = useState<[string, string] | null>(null)
-  const [listing, setListing] = useState<Listing | null>(null)
-  const [search, setSearch] = useState<{ keyword: string; scope: string }>({ keyword: '', scope: '' })
+  // DB 길 — 조회일 · 목록(서버가 그 탭마다 쥔 조회 결과를 찾기 · 표시 범위로 좁혀 낸 한 벌) · 찾기 · 표시 범위 · 고른 행의 저장 가능 ·
+  // 고른 코드의 원천 등록일 줄 · 상세 조회 기간 · 등록 칸은 화면 값 칸에 둔다 — 저장이 새 리비전을 불러오는 동안 이 탭이 내려놓여도
+  // (시나리오 관리 화면이 새 리비전 값을 받는 동안) 목록 · 친 글자가 남는다(지금 세션이 쥔 조회 결과 · 폼 값과 같은 꼴). 실패 · 조회 중 ·
+  // 저장 중은 이 탭 안에만.
+  const [catalogWindow, setCatalogWindow] = useScreenValue<[string, string] | null>(SCREEN, 'register_db_window', null)
+  const [listing, setListing] = useScreenValue<Listing | null>(SCREEN, 'register_db_listing', null)
+  const [search, setSearch] = useScreenValue<{ keyword: string; scope: string }>(SCREEN, 'register_db_search', NO_SEARCH)
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const [querying, setQuerying] = useState(false)
-  const [pickSavable, setPickSavable] = useState<boolean | null>(null)
-  const [spanLine, setSpanLine] = useState<string | null>(null)
-  const [detail, setDetail] = useState<[string, string]>(['', ''])
-  const [dbForm, setDbForm] = useState<Form | null>(null)
+  const [pickSavable, setPickSavable] = useScreenValue<boolean | null>(SCREEN, 'register_db_pick_savable', null)
+  const [spanLine, setSpanLine] = useScreenValue<string | null>(SCREEN, 'register_db_span', null)
+  const [detail, setDetail] = useScreenValue<[string, string]>(SCREEN, 'register_db_detail', NO_DETAIL)
+  const [dbForm, setDbForm] = useScreenValue<Form | null>(SCREEN, 'register_db_form', null)
   const [saving, setSaving] = useState(false)
 
   // 이 탭이 열렸을 때만 상태 알림(AD-04)을 낸다(지금 open_tab_name — 닫힌 탭은 알리지 않음).
@@ -527,7 +532,7 @@ export function RegisterTab(props: { active: boolean }) {
       setPickSavable(chosen ? chosen.savable : null)
       if (chosen?.fresh && chosen.prefill) {
         setDbForm({ ...fromPrefill(chosen.prefill), code: chosen.prefill.simulation_code })
-        setDetail(chosen.detail ?? ['', ''])
+        setDetail(chosen.detail ?? NO_DETAIL)
         setSpanLine(chosen.span_line ?? null)
       }
     } catch (error) {
@@ -537,10 +542,11 @@ export function RegisterTab(props: { active: boolean }) {
 
   // 「선택 해제 · 폼 초기화」 — 목록은 두고 고름 · 등록 칸 · 상세 조회 기간 · 등록일 줄을 비운다(지금 _consume_reset_request).
   const clearPick = () => {
-    setListing((before) => (before ? { ...before, picked: null, hidden: false } : before))
+    const before = readScreenValue<Listing | null>(SCREEN, 'register_db_listing', null)
+    if (before) setListing({ ...before, picked: null, hidden: false })
     setPickSavable(null)
     setSpanLine(null)
-    setDetail(['', ''])
+    setDetail(NO_DETAIL)
     setDbForm(null)
   }
   const resetPick = async () => {
