@@ -4,7 +4,7 @@
 // process_securement)는 지금 앱에서도 「없는 화면 주소」(HOME + 알림)이고 새 라우터도 같다.
 import { describe, expect, it } from 'vitest'
 import { DROPPED_PARAMS, LINK_PARAMS, SCREENS } from './links.gen.ts'
-import { cleanSearch, HOME_SCREEN, parseLocation } from './router.ts'
+import { cleanSearch, HOME_SCREEN, parseLocation, trimmedPath } from './router.ts'
 
 describe('옛 화면 주소 걷기', () => {
   it('지금 앱의 화면 주소마다 같은 화면에 선다 — 끝 빗금 · 대문자 아닌 그대로', () => {
@@ -16,6 +16,14 @@ describe('옛 화면 주소 걷기', () => {
       // HOME 은 뿌리 말고도 화면 낱말(`/home`)로 선다.
       expect({ href: screen.href, ...parseLocation(`/${screen.href}`, '') }).toMatchObject({ kind: 'screen', screen: screen.id })
     }
+  })
+
+  it('끝 빗금 주소는 그리기 전에 빗금을 뗀다(뿌리는 그대로)', () => {
+    expect(trimmedPath('/static_capa/')).toBe('/static_capa')
+    expect(trimmedPath('/static_capa//')).toBe('/static_capa')
+    expect(trimmedPath('/static_capa')).toBe('/static_capa')
+    expect(trimmedPath('/')).toBe('/')
+    expect(trimmedPath('//')).toBe('/')
   })
 
   it('화면 사이 링크 인자는 그대로 받고(질의 그대로) 모르는 낱말은 화면이 읽지 않는다', () => {

@@ -77,3 +77,10 @@ export function cleanSearch(search: string): string {
   const text = query.toString()
   return text ? `?${text}` : ''
 }
+
+/** 끝 빗금을 뗀 주소 경로(뿌리는 그대로) — 옛 즐겨찾기 `/static_capa/` 가 `/static_capa` 로 선다. 화면 안 상대 주소(입장 화면 영상 ·
+ *  지금 intro_overlay 의 `app/static/intro/…`)가 빗금 밑(`/static_capa/app/static/…` — 404)으로 풀리지 않게 그리기 전에 뗀다(main.tsx). */
+export function trimmedPath(pathname: string): string {
+  if (pathname.length <= 1) return pathname
+  return pathname.replace(/\/+$/, '') || '/'
+}

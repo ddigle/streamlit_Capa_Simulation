@@ -11,6 +11,7 @@ import './styles/screens.css'
 import { settleTabMark } from './api/client.ts'
 import { installWriteWatch } from './api/writeWatch.ts'
 import { DevRoutes, isDevPath } from './dev/DevRoutes.tsx'
+import { trimmedPath } from './router/router.ts'
 import { AppShell } from './shell/AppShell.tsx'
 import { watchDraftSource } from './state/draftSource.ts'
 import { installResumeNote } from './state/resume.ts'
@@ -26,6 +27,13 @@ installResumeNote()
 
 // 창구 쓰기를 한 곳에서 센다 — 「이 탭의 변경」(변경 칩 · 탭 점 · 떠나기 확인)을 쓰기 뒤에만 다시 묻는다(api/writeWatch.ts).
 installWriteWatch()
+
+// 끝 빗금 주소(옛 즐겨찾기 `/static_capa/`)는 그리기 전에 빗금을 뗀다 — 화면 안 상대 주소가 빗금 밑으로 풀리지 않게(router.trimmedPath).
+if (!isDevPath(window.location.pathname)) {
+  const { pathname, search, hash } = window.location
+  const trimmed = trimmedPath(pathname)
+  if (trimmed !== pathname) window.history.replaceState(null, '', `${trimmed}${search}${hash}`)
+}
 
 const container = document.getElementById('root')
 // 첫 요청 전에 탭 표지를 가른다(브라우저 「탭 복제」 가 sessionStorage 를 베껴 같은 편집본 열쇠를 쥐지 않게 — api/client.ts).
