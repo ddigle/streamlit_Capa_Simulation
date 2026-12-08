@@ -4334,12 +4334,10 @@ def test_the_film_repeats_after_loading_in_6_49() -> None:
     """v1.56 — 결정 보드 12-08 2번 (나)(권장이 아닌 답): 입장 화면 바탕 영상은 로딩이 끝난 뒤
     (`Home` 이 켜진 뒤)에는 지금 편을 처음부터 다시 돌고 다른 편은 「다음 영상」 으로만 본다. 답은
     6-49 intro-cover-looks 줄 끝에 적고(전에는 「답이 없어 6-48 대로」), 6-48 intro-film-backdrop
-    줄과 6-49 머리가 그 줄을 가리킨다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.55 시험에서
-    옮김). 1장 안내에는 합치는 날 6-47 · 6-48 · 6-49 를 가리키는 한 문장을 넣었다(같은 보드 5번
-    (가) — 규칙집 크기 상한을 그만큼 올림, 사용자 승인)."""
+    줄과 6-49 머리가 그 줄을 가리킨다. 8장 판 기록이 함께 선다(판 머리는 v1.55 시험에서 옮겨
+    왔고 v1.57 시험으로 옮김). 1장 안내에는 합치는 날 6-47 · 6-48 · 6-49 를 가리키는 한 문장을
+    넣었다(같은 보드 5번 (가) — 규칙집 크기 상한을 그만큼 올림, 사용자 승인)."""
     document = _text()
-    head = document.split("\n## 1. ")[0]
-    assert "판 v1.56" in head and "마지막 갱신일: 2026-12-08" in head
     guide = _chapter(document, 1)
     assert "6-46 에 있다. 입장 화면 소개 영상을 세 편 · 무작위 · 누구에게나로 둔" in guide
     assert "6-47 에, " in guide and "6-48 에, " in guide and "6-49 에 있다" in guide
@@ -4363,3 +4361,28 @@ def test_the_film_repeats_after_loading_in_6_49() -> None:
     assert "6-49" in v156 and "5번 (가)" in v156
     assert "test_after_loading_the_backdrop_repeats_the_film_instead_of_moving_on" in v156
     assert "test_the_film_repeats_after_loading_in_6_49" in v156
+
+
+def test_the_closeout_pictures_were_received_in_v1_57() -> None:
+    """v1.57 — 그다음 판 물음 · 오래된 답 대기 보드(2026-12-08)의 그림 카드 일곱(6-42 넷 ·
+    6-46 셋)이 모두 (가) 「좋음」 이라 두 절 머리의 「그림 확인 전」 을 「그림 보드에서 받음」
+    으로 고쳐 썼다(PRC-07). 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.56 시험에서 옮김)."""
+    document = _text()
+    head = document.split("\n## 1. ")[0]
+    assert "판 v1.57" in head and "마지막 갱신일: 2026-12-08" in head
+    section = _chapter(document, 6)
+    cards = {
+        "6-42": ("6-43", ("screens-hide", "screens-address", "screens-exec-head", "screens-rest")),
+        "6-46": ("6-47", ("marks-outside", "marks-home-title", "marks-rest")),
+    }
+    for number, (following, names) in cards.items():
+        record = section[section.index(f"\n### {number}. ") : section.index(f"\n### {following}. ")]
+        intro = record.split("\n- ", 1)[0]
+        assert "그림 확인 전" not in intro, number
+        assert "2026-12-08 그림 보드에서 받음" in intro, number
+        for name in names:
+            assert name in intro, (number, name)
+    history = _chapter(document, 8)
+    v157 = history[history.index("- **v1.57 — 2026-12-08.**") :]
+    for phrase in ("6-42", "6-46", "PRC-07", "test_the_closeout_pictures_were_received_in_v1_57"):
+        assert phrase in v157, phrase
