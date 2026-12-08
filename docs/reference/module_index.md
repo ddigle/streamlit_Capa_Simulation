@@ -37,6 +37,7 @@
 - `src/capa_simulation/api/admin_walls.py`
 - `src/capa_simulation/api/alert_capture.py`
 - `src/capa_simulation/api/app.py`
+- `src/capa_simulation/api/audit_hooks.py`
 - `src/capa_simulation/api/auto_update_view.py`
 - `src/capa_simulation/api/availability_gap_view.py`
 - `src/capa_simulation/api/available_equipment_view.py`
