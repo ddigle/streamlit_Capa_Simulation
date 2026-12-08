@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/app/static/icons/capa_mark.svg" />
+    <title>S.PKG CAPA AX Management</title>
+    <!-- 문서 언어는 지금 앱(Streamlit 문서 <html lang="en">)과 같은 en — 글꼴 줄에 없는 글자(한글 · 「—」 · 「×」 · 숫자 등)를 브라우저가
+         문서 언어별 대체 글꼴로 그린다. 지금 앱이 lang="ko" 를 단 부품 뿌리(탭 줄 · 공정 판 · 날짜 · 달 판 · 설비 마스터 · 시나리오 목록 ·
+         Space 편집기)는 새 앱 짝 뿌리에도 ko 를 단다. -->
+    <script>
+      // 첫 그림 전에 테마를 단다 — 지금 앱 키(capa-theme, 값 Light · Dark)를 그대로 읽는다. 비었거나 그 밖이면 밝게.
+      ;(function () {
+        try {
+          var chosen = window.localStorage.getItem('capa-theme')
+          document.documentElement.setAttribute('data-theme', chosen === 'Dark' ? 'dark' : 'light')
+        } catch (error) {
+          document.documentElement.setAttribute('data-theme', 'light')
+        }
+      })()
+    </script>
+    <script type="module" crossorigin src="/assets/index-ByGxNg87.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-XKyaHtl9.js">
+    <link rel="modulepreload" crossorigin href="/assets/DataErrorMark-BSf-rcFA.js">
+    <link rel="modulepreload" crossorigin href="/assets/alerts-BVTUpE1B.js">
+    <link rel="modulepreload" crossorigin href="/assets/app-CqRftxlv.js">
+    <link rel="modulepreload" crossorigin href="/assets/router-CqulQPWo.js">
+    <link rel="modulepreload" crossorigin href="/assets/write-C6A9KOs_.js">
+    <link rel="modulepreload" crossorigin href="/assets/Tip-Ccx7WZ9M.js">
+    <link rel="modulepreload" crossorigin href="/assets/ExpanderHead-Bh3VpRFE.js">
+    <link rel="modulepreload" crossorigin href="/assets/StateBox-CuRRT2Le.js">
+    <link rel="stylesheet" crossorigin href="/assets/Tip-GhSCNQAR.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-BpNFAYv0.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

@@ -38,6 +38,11 @@ ZIP · 송장 · 태그는 건드리지 않고 git · 런북도 보지 않는다
 
 사외 빌드 자리는 데스크탑 WSL 이다 — 런북 수치 재기부터 ZIP 전달까지는
 `docs/wsl_dev_environment.md` 5장.
+
+**새 화면 결과물(`frontend/release/`)을 싣는 판은 빌드 전에 결과물 검사를 한 번 더 본다**
+(`check_frontend_release.problems` — 지문 목록 = 디스크 · 바깥 주소 · 소스 지도 · 라이선스 · 접두).
+CI 는 병합을 막지 않고 이 빌더는 CI 를 보지 않으므로 ZIP 을 만드는 순간의 마지막 문이 여기다.
+결과물도 지문 목록도 없는 판(지금 앱만 싣는 main)은 볼 것이 없어 그대로 지난다.
 """
 
 from __future__ import annotations
@@ -319,6 +324,13 @@ def hygiene_report(root: Path, paths: Sequence[str]) -> dict[str, object]:
             for path, count in sorted(lines.items(), key=lambda item: -item[1])[:5]
         ],
     }
+
+
+def frontend_release_problems(root: Path) -> list[str]:
+    """새 화면 결과물 검사(Node 없음) — 빈 목록이면 통과(결과물이 없는 판도 빈 목록)."""
+    from check_frontend_release import problems
+
+    return problems(root)
 
 
 def internal_only_entries(paths: Iterable[str]) -> list[str]:
@@ -691,6 +703,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         for path in intruding:
             print(f"  - {path}", file=sys.stderr)
         print(f"  ({', '.join(INTERNAL_ONLY_PREFIXES)} 경로는 사내만 씁니다)", file=sys.stderr)
+        return 1
+
+    # 새 화면 결과물이 지문 목록 · 정책과 어긋난 채로 나가지 않게 한다(사내에는 Node 가 없다).
+    release = frontend_release_problems(PROJECT_ROOT)
+    if release:
+        print("빌드를 멈춥니다 — 새 화면 결과물이 지문 목록 · 정책과 다릅니다:", file=sys.stderr)
+        for line in release[:10]:
+            print(f"  - {line}", file=sys.stderr)
+        print(
+            "  frontend 에서 npm run build 뒤 scripts/check_frontend_release.py --write 로"
+            " 지문 목록을 다시 쓰고 함께 커밋합니다.",
+            file=sys.stderr,
+        )
         return 1
 
     if args.list_only:

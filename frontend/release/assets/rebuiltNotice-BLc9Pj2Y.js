@@ -1,0 +1,1 @@
+function e(e){return`EQ-05:${e}`}export{e as t};

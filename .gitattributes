@@ -39,3 +39,7 @@
 *.woff binary
 # 입장 화면 소개 영상(static/intro). 줄바꿈 정규화가 닿으면 영상이 깨진다.
 *.mp4 binary
+# 새 화면 결과물(frontend/release — 사외에서 지어 커밋, 사내 · 이미지에 Node 없음)은 빌드한 바이트 그대로 간다 —
+# 지문 목록(frontend/release.sha256) · 배포 송장이 맞으려면 줄끝을 바꾸지 않는다. **맨 끝에 둔다** — 위의 `*.json` ·
+# `*.md` 줄보다 앞에 두면 그 둘이 다시 text 가 되어 줄끝이 바뀐다(.vite/manifest.json · .vite/license.md).
+frontend/release/** -text -diff

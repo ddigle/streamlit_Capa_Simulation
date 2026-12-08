@@ -119,7 +119,8 @@ def test_build_settings_are_pinned_in_the_config_file() -> None:
     assert "license: true" in config and "manifest: true" in config
     assert "sourcemap: false" in config
     ignored = (FRONTEND / ".gitignore").read_text(encoding="utf-8").splitlines()
-    assert "node_modules/" in ignored and "release/" in ignored
+    # 결과물(release/)은 커밋한다 — 사외에서 지어 배포 ZIP 에 싣는다(`test_frontend_release.py`).
+    assert "node_modules/" in ignored and "release/" not in ignored
 
 
 def test_the_browser_title_and_theme_key_match_the_current_app() -> None:

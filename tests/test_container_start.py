@@ -981,6 +981,9 @@ IMAGE_NEEDS = (
     # 앱 진입 파일(통합인증 경로 · 문지기)과 그것이 감싸는 앱.
     "capa_server.py",
     "app.py",
+    # 새 입구가 내주는 새 화면 결과물 — 이미지에는 Node 가 없어 커밋한 결과물이 그대로 실려야 한다.
+    "frontend/release/index.html",
+    "frontend/release.sha256",
 )
 
 

@@ -1,4 +1,4 @@
-# 꾸러미 · 빌드 결과물 · 타입 검사 캐시 — 커밋하지 않는다(결과물 커밋은 배포에 싣는 날 정한다).
+# 꾸러미 · 타입 검사 캐시 — 커밋하지 않는다. 결과물(release/)은 커밋한다 — 사외에서 지어 배포 ZIP 에 싣고
+# 사내 · 이미지에는 Node 가 없다(지문 목록 release.sha256 · 결과물 검사 scripts/check_frontend_release.py).
 node_modules/
-release/
 *.tsbuildinfo
