@@ -473,6 +473,13 @@ class _Held:
     at: float
 
 
+@dataclass(frozen=True)
+class Unkept:
+    """기억하지 말 답(짓는 쪽이 고른다 — 계산이 멈춘 장면처럼 다음 요청이 다시 지어야 할 것)."""
+
+    response: Response
+
+
 @dataclass
 class _Pending:
     event: threading.Event = field(default_factory=threading.Event)
@@ -544,8 +551,9 @@ class ResponseMemory:
             _key, dropped = self._items.popitem(last=False)
             self._bytes -= len(dropped.body)
 
-    def serve(self, key: Hashable, build: Callable[[], Response]) -> Response:
-        """기억한 답(또는 같은 열쇠를 짓는 중인 답)을 주고, 없으면 지어 기억한다."""
+    def serve(self, key: Hashable, build: Callable[[], Response | Unkept]) -> Response:
+        """기억한 답(또는 같은 열쇠를 짓는 중인 답)을 주고, 없으면 지어 기억한다(`Unkept` 로 감싼
+        답은 그 요청에만 준다)."""
         with self._lock:
             held = self._fresh(key)
             if held is not None:
@@ -562,13 +570,15 @@ class ResponseMemory:
             pending.event.wait()
             if pending.held is not None:
                 return _answer(pending.held)
-            # 앞선 짓기가 기억할 답을 내지 못했다(거절 · 오류) — 스스로 짓는다.
-            return build()
+            # 앞선 짓기가 기억할 답을 내지 못했다(거절 · 오류 · 기억하지 말 답) — 스스로 짓는다.
+            return _unwrapped(build())
         made: _Held | None = None
         try:
-            response = build()
-            made = _storable(response, self._clock())
-            return response
+            built = build()
+            if isinstance(built, Unkept):
+                return built.response
+            made = _storable(built, self._clock())
+            return built
         finally:
             with self._lock:
                 self._flights.pop(key, None)
@@ -589,6 +599,10 @@ def _storable(response: Response, now: float) -> _Held | None:
     if any(bytes(name).lower() not in _PLAIN_HEADERS for name, _value in response.raw_headers):
         return None
     return _Held(body=bytes(response.body), media_type=media_type, at=now)
+
+
+def _unwrapped(built: Response | Unkept) -> Response:
+    return built.response if isinstance(built, Unkept) else built
 
 
 def _answer(held: _Held) -> Response:

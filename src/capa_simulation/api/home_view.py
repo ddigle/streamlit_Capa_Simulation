@@ -62,6 +62,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api import calc_entry
+from capa_simulation.api.heavy_gate import ResponseMemory, Unkept
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -2213,6 +2214,71 @@ def progress_route(request: Request) -> JSONResponse:
     return envelope({"stage": {"index": index, "label": label, "percent": percent}})
 
 
+# --------------------------------------------------------------------------- 같은 내용 응답 기억
+# 화면 값 묶음(767KB JSON — 그림 여덟 · 표)을 요청마다 다시 짓지 않는다(장부 J3). 같은 공식 리비전
+# HOME 을 탭 스물이 한꺼번에 부르면 계산 칸은 적중해도 덩이 짓기를 스물이 다투어 마지막 답이 11.7초
+# 였다 `[샘플 관측 — perf-mem]`. 지금 앱이 세션끼리 HOME 그림을 나누는 저장소
+# (`simulation_cache.shared_home_figure_store` — 편집 없는 리비전만)와 같은 갈래다.
+# 값 하나가 합성 표본 약 0.77MB — 32MB 면 마흔 남짓. 수명은 열쇠가 놓친 입력이 있어도 낡은 답이
+# 머무는 때를 묶는 띠다(열쇠가 내용을 말하므로 보통은 수명 전에 열쇠가 바뀐다).
+MEMORY_BYTES: Final = 32 * 1024 * 1024
+MEMORY_SECONDS: Final = 300.0
+MEMORY: Final = ResponseMemory(max_bytes=MEMORY_BYTES, seconds=MEMORY_SECONDS)
+
+
+def store_generation() -> tuple[Any, ...]:
+    """공용 프로필 · 스냅샷 · 비교 계획 쓰기 세대 — 저장이 캐시를 비울 때마다 오른다
+    (`persistence.cache._bump_write_generation`). 읽기만 한다."""
+    from capa_simulation.persistence import cache as store
+
+    with store._GENERATION_LOCK:
+        return (store._MODULE_EPOCH, tuple(sorted(store._write_generations.items())))
+
+
+def memory_key(
+    request: Request, source: calc_entry.CalcSource, selected: tuple[int, int]
+) -> tuple[Any, ...] | None:
+    """같은 내용 HOME 응답의 열쇠 — 기억하지 않을 요청이면 None.
+
+    무거운 계산 창구 앞 문(`heavy_gate.HeavyGate`)을 지난 요청만 기억을 쓴다 — 문을 연(0) 서버 ·
+    문을 꽂지 않은 앱은 지금처럼 요청마다 짓는다. 기억하는 것은 편집 없는 저장 리비전(공식 ·
+    `revision:<id>`)뿐이다 — 편집본(`draft:<번호>`)은 그 탭만 쓰므로 남에게 줄 일이 없다(지금 앱
+    공용 그림 저장소와 같은 규칙). 표 CSV 다시 부름(`table_csv` 가 원본 프레임을 잡는 요청)도
+    기억을 건너뛴다.
+
+    열쇠는 응답을 바꾸는 입력 모두다: 질의(보는 조건 · 테마 · 조회기간 — 이름 차례 무관), 연
+    리비전 · 내용 토큰 · 기준정보 판, 30초 확인 칸의 공식버전 · 더 새 리비전 번호(머리 칩 · 배지),
+    고른 조회기간, 업무 오늘, 공용 프로필 쓰기 세대(`store_generation`), 등급 둘(실제 · 화면
+    판정)."""
+    from capa_simulation.api import table_csv
+    from capa_simulation.api.app import business_today
+    from capa_simulation.api.heavy_gate import gated
+    from capa_simulation.auth import grades
+    from capa_simulation.scenario_state import is_pristine_content_token
+
+    if not gated(request.scope):
+        return None
+    if source.source.kind == "draft" or not is_pristine_content_token(source.content_token):
+        return None
+    if table_csv._CAPTURE.get() is not None:
+        return None
+    real, screen = grades.caller(), grades.screen_caller()
+    return (
+        source.database,
+        urlencode(sorted(request.query_params.multi_items())),
+        source.revision_id,
+        source.content_token,
+        source.reference_version,
+        source.official,
+        source.newer_revision_no,
+        tuple(selected),
+        business_today().isoformat(),
+        store_generation(),
+        (real.grade, real.unrestricted, real.ended),
+        (screen.grade, screen.unrestricted, screen.ended),
+    )
+
+
 # --------------------------------------------------------------------------- 창구
 class _Opened:
     def __init__(
@@ -2271,17 +2337,16 @@ def _no_revision_blocks(database: str, opened: _Opened) -> dict[str, Any]:
     )
 
 
-def view_route(request: Request) -> JSONResponse:
+def view_route(request: Request) -> Response:
     """`GET /api/v1/views/home` — HOME 화면 값 묶음(그림 여덟 · 덤벨 · 사이드바 칸 · 카드 ·
     알림). 짓는 동안 계산 단계를 이 탭 · 이 질의 열쇠로 적는다(`progress_route`)."""
     with stage_scope(stage_key(request)):
         return _view(request)
 
 
-def _view(request: Request) -> JSONResponse:
-    """화면 값 묶음을 짓는다(단계 적기는 부르는 쪽 몫)."""
-    from capa_simulation.api.app import _meta, _versions, database, envelope, refusal
-    from capa_simulation.api.figures import FigureError
+def _view(request: Request) -> Response:
+    """화면 값 묶음을 짓는다(단계 적기는 부르는 쪽 몫). 같은 내용이면 기억한 바이트를 준다."""
+    from capa_simulation.api.app import _meta, database, envelope
 
     opened = _open(request)
     if isinstance(opened, JSONResponse):
@@ -2294,6 +2359,21 @@ def _view(request: Request) -> JSONResponse:
         }
         return envelope(data)
     source = opened.source
+    key = memory_key(request, source, opened.selected)
+    if key is None:
+        built = _built(request, opened, source)
+        return built.response if isinstance(built, Unkept) else built
+    return MEMORY.serve(key, lambda: _built(request, opened, source))
+
+
+def _built(
+    request: Request, opened: _Opened, source: calc_entry.CalcSource
+) -> JSONResponse | Unkept:
+    """계산해 화면 값 묶음 봉투를 짓는다. 계산이 멈춘 장면은 기억하지 않는다(`Unkept` — 지금 화면도
+    다음 회차에 다시 계산한다)."""
+    from capa_simulation.api.app import _meta, _versions, envelope, refusal
+    from capa_simulation.api.figures import FigureError
+
     done = compute(source, opened.selected, opened.q)
     try:
         made = blocks(source, done)
@@ -2308,9 +2388,10 @@ def _view(request: Request) -> JSONResponse:
             else [done.effective_start, done.effective_end]
         ),
     }
-    return envelope(
+    response = envelope(
         {"blocks": made, "meta": meta, "resolved": _resolved(done)}, versions=_versions(source)
     )
+    return response if done.error is None else Unkept(response)
 
 
 def process_filter_route(request: Request) -> JSONResponse:

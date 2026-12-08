@@ -30,7 +30,7 @@ from starlette.routing import Route
 from starlette.types import Message, Receive, Scope, Send
 
 from capa_simulation.api import heavy_gate
-from capa_simulation.api.heavy_gate import HeavyGate, ResponseMemory
+from capa_simulation.api.heavy_gate import HeavyGate, ResponseMemory, Unkept
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 ROOT = "/api/v1"
@@ -498,6 +498,20 @@ def test_only_plain_200_json_is_kept() -> None:
     cookie.set_cookie("a", "b")
     for index, response in enumerate((refused, cookie, PlainTextResponse("x"))):
         assert memory.serve(index, _given(response)) is response
+    assert memory.snapshot()["entries"] == 0
+
+
+def test_an_unkept_answer_goes_to_its_request_only() -> None:
+    memory = ResponseMemory(max_bytes=1 << 20, seconds=60)
+    built: list[int] = []
+
+    def build() -> Unkept:
+        built.append(1)
+        return Unkept(_json("stopped"))
+
+    assert memory.serve("k", build).body == b'{"data":"stopped"}'
+    assert memory.serve("k", build).body == b'{"data":"stopped"}'
+    assert built == [1, 1]
     assert memory.snapshot()["entries"] == 0
 
 
