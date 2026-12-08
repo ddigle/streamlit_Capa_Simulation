@@ -475,6 +475,10 @@ SPECS: Final[tuple[AlertSpec, ...]] = (
     # 회차(`components/object_sync_status.py`). 키가 끝났거나 바뀌었을 수 있고, C-DEP 환경변수 표를
     # 고치면 pod 가 다시 떠 올리지 못한 저장이 사라지므로 표를 고치기 전 할 차례를 전문에 싣는다.
     AlertSpec("SY-07", "action", "state", "올리기가 이어서 저장소에 거절됨 — 키 만료 의심"),
+    # 정본 버킷 동기화 — C-DEP 표에 적어 둔 S3 키 기한(`CAPA_S3_KEY_EXPIRES`)까지 며칠 남았거나 지난
+    # 서버의 개발자 회차(`components/object_sync_status.py`). 지문에 남은 날이 들어 하루에 한 번 새
+    # 줄이 선다.
+    AlertSpec("SY-08", "action", "state", "S3 키 기한이 가까움 · 지남 — 새 키로 바꿀 차례"),
 )
 
 

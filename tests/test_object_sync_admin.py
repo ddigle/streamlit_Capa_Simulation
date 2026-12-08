@@ -65,7 +65,7 @@ st.checkbox(
 )
 run.finish()
 """
-SY_CODES = ("SY-01", "SY-02", "SY-03", "SY-04", "SY-05", "SY-06", "SY-07")
+SY_CODES = ("SY-01", "SY-02", "SY-03", "SY-04", "SY-05", "SY-06", "SY-07", "SY-08")
 ADMIN = "demo.admin"
 USER = "demo.user"
 

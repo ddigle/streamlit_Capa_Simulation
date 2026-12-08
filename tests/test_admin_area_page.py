@@ -1146,6 +1146,7 @@ def test_the_server_start_check_adds_the_sync_lines_when_the_server_has_them(
         "ECS 연결",
         "버킷 목록",
         "DB 받기",
+        "S3 키 기한",
         "CUSTOM 원천 표",
         "DuckDB 메모리 한도",
     ]

@@ -1,4 +1,4 @@
-# Purpose: Admin 「DB 동기화」 펼침과 동기화 상태 알림(`SY-*`)을 그린다.
+# Purpose: Admin 「DB 동기화」 펼침과 동기화 상태 알림(`SY-*`)을 그리고 S3 키 기한 칸을 판정한다.
 
 """DB 동기화.
 
@@ -32,12 +32,24 @@ Alarm 의 그 줄). 저장은 막지 않는다(2026-11-07 결정 그대로).
 못한 저장 · 감사 미전송 줄이 사라진다 — 그래서 표를 고치기 전 할 차례를 개발자 몫 전문에 싣는다
 (일반 사용자는 할 일이 없어 `SY-06` 처럼 개발자 몫에만). `SY-02` 전문도 CI/CD 와 함께 표 고침을
 말한다.
+
+**키 기한**(`SY-08`). 사람이 C-DEP 표에 키가 끝나는 날(`CAPA_S3_KEY_EXPIRES` — KST `YYYY-MM-DD`)을
+적어 두면 `KEY_EXPIRY_WARNING_DAYS` 일 전부터(지난 뒤도) 개발자에게 남은 날을 알린다 — 끝나기 전이라
+올리기가 되므로 「올릴 것 없음」 · 감사 미전송 0 을 본 뒤 키 둘과 그 칸을 한 번에 바꾸는 차례다.
+지문은 (기한, 남은 날)이라 하루에 한 번 새 줄이 선다(그날 남은 날이 Alarm 글과 맞게). 같은 판정
+(`key_expiry_step`)이 Admin 「서버 시작 점검」 의 「S3 키 기한」 줄이다(이 프로세스의 지금 환경 —
+결과 파일은 시작 때 굳어 남은 날이 흐르지 않는다). 꼴이 틀리면 그 줄만 「실패」(`AD-01`)이고 값은
+싣지 않는다 — 칸을 잘못 붙여 넣으면 값이 키일 수 있다.
 """
 
 from __future__ import annotations
 
+import os
+import re
 import time
-from datetime import datetime
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Final
 
 import streamlit as st
@@ -55,7 +67,14 @@ from capa_simulation.components.diagnostic_copy import (
     render_diagnostic_copy,
 )
 from capa_simulation.components.flash import queue_flash, render_flash
-from capa_simulation.korea_time import kst_clock
+from capa_simulation.io.container_start_report import (
+    STATUS_FAILED,
+    STATUS_LABELS,
+    STATUS_OK,
+    STATUS_SKIPPED,
+)
+from capa_simulation.io.object_storage import KEY_EXPIRES_ENV
+from capa_simulation.korea_time import KST, kst_clock
 from capa_simulation.navigation import ADMIN_AREA
 from capa_simulation.object_sync_worker import (
     TITLE_BLOCKED,
@@ -99,6 +118,13 @@ HANDED_OVER_CODE: Final = "SY-04"
 HEAD_IGNORED_CODE: Final = "SY-05"
 HEAD_UNCHECKED_CODE: Final = "SY-06"
 KEY_DENIED_CODE: Final = "SY-07"
+KEY_EXPIRY_CODE: Final = "SY-08"
+# 키 기한 알림을 세우는 날 수 — 기한까지 이만큼 남았을 때부터(지난 뒤도). 시간 상수는 코드에 둔다.
+KEY_EXPIRY_WARNING_DAYS: Final = 7
+# Admin 「서버 시작 점검」 표의 줄 이름(`key_expiry_step`).
+KEY_EXPIRY_STEP_LABEL: Final = "S3 키 기한"
+# 기한 칸의 꼴 — 반각 숫자만(전각 숫자 · 다른 구분자는 틀린 꼴).
+_KEY_EXPIRY_FORM: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # 알림의 「그 화면으로」 가 Admin Area 에 닿은 뒤 이 펼침을 여는 받는 쪽의 이름
 # (`alerts.GotoTarget`).
 SYNC_TARGET_KIND: Final = "object_sync"
@@ -190,9 +216,83 @@ def key_denied_full(last_success_utc: str | None) -> str:
         "C-DEP 환경변수 표는 어느 칸이든 고치면 pod 가 다시 떠, 마지막 올림"
         f"({last}) 뒤의 저장과 「감사 미전송」 줄이 사라집니다. 표를 고치기 전에 ① Admin 「DB "
         "동기화」 를 「복사」 해 두고 ② 마지막 올림 뒤에 저장한 사람에게 그 내용을 CSV 로 내려받아 "
-        "두게 하고 ③ 새 키를 사내 PC 프로필에 넣어 사본 받기로 먼저 시험한 뒤 ④ 표의 키 둘을 한 "
-        "번에 바꿉니다. 다시 뜬 뒤 내려받아 둔 것을 다시 저장합니다(docs/objectstore_setup.md 2장)."
+        "두게 하고 ③ 새 키를 사내 PC 프로필에 넣어 사본 받기로 먼저 시험한 뒤 ④ 표의 키 둘과 키 "
+        f"기한 칸({KEY_EXPIRES_ENV})을 한 번에 바꿉니다. 다시 뜬 뒤 내려받아 둔 것을 다시 "
+        "저장합니다(docs/objectstore_setup.md 2장)."
     )
+
+
+@dataclass(frozen=True)
+class KeyExpiry:
+    """키 기한 칸 판정 — 꼴이 틀리면 두 칸이 None 이다. `days_left` 는 KST 오늘에서 기한까지 날 수
+    (그날이면 0, 지났으면 음수)."""
+
+    until: date | None
+    days_left: int | None
+
+
+def key_expiry(
+    environ: Mapping[str, str] | None = None, *, today: date | None = None
+) -> KeyExpiry | None:
+    """`CAPA_S3_KEY_EXPIRES` 판정. 없거나 비면 None, 반각 `YYYY-MM-DD` 꼴의 있는 날이 아니면 틀린
+    꼴."""
+    text = (os.environ if environ is None else environ).get(KEY_EXPIRES_ENV, "").strip()
+    if not text:
+        return None
+    if _KEY_EXPIRY_FORM.fullmatch(text) is None:
+        return KeyExpiry(None, None)
+    try:
+        until = date.fromisoformat(text)
+    except ValueError:
+        return KeyExpiry(None, None)
+    day = datetime.now(KST).date() if today is None else today
+    return KeyExpiry(until, (until - day).days)
+
+
+def _days_text(days: int) -> str:
+    """남은 날 낱말 — 「남은 날 n일」 · 「오늘 만료」 · 「만료 n일 지남」."""
+    if days > 0:
+        return f"남은 날 {days}일"
+    return "오늘 만료" if days == 0 else f"만료 {-days}일 지남"
+
+
+def key_expiry_step(
+    environ: Mapping[str, str] | None = None, *, today: date | None = None
+) -> tuple[str, str, str]:
+    """Admin 「서버 시작 점검」 표의 「S3 키 기한」 줄 `(단계, 결과, 까닭)` — 이 프로세스의 지금
+    환경에서 판정한다. 없으면 「건너뜀」, 틀린 꼴이면 「실패」(값은 싣지 않는다), 아니면 「정상」
+    과 기한 · 남은 날이다. 기한이 가까워도 「정상」 이다 — 그 알림은 `SY-08` 몫이고, 실패로 두면
+    `AD-01` 이 「표를 고치고 CI/CD」 를 말해 올릴 것을 비우기 전에 표를 고치게 한다."""
+    found = key_expiry(environ, today=today)
+    if found is None:
+        reason = f"{KEY_EXPIRES_ENV} 없음 — 키 기한을 보지 않음"
+        return KEY_EXPIRY_STEP_LABEL, STATUS_LABELS[STATUS_SKIPPED], reason
+    if found.until is None or found.days_left is None:
+        reason = f"{KEY_EXPIRES_ENV} 꼴이 틀림(YYYY-MM-DD) — 키 기한을 보지 않음"
+        return KEY_EXPIRY_STEP_LABEL, STATUS_LABELS[STATUS_FAILED], reason
+    reason = f"기한 {found.until.isoformat()} · {_days_text(found.days_left)}"
+    return KEY_EXPIRY_STEP_LABEL, STATUS_LABELS[STATUS_OK], reason
+
+
+def key_expiry_alert(found: KeyExpiry | None) -> tuple[list[object], str, str] | None:
+    """`SY-08` 의 (지문, 짧은 글, 전문) — 기한까지 `KEY_EXPIRY_WARNING_DAYS` 일 안이거나 지났을
+    때만, 아니면 None."""
+    if found is None or found.until is None or found.days_left is None:
+        return None
+    days = found.days_left
+    if days > KEY_EXPIRY_WARNING_DAYS:
+        return None
+    until = found.until.isoformat()
+    short = f"S3 키 기한 {until} — {_days_text(days)} · 새 키로 바꿀 차례"
+    full = (
+        f"C-DEP 환경변수 표의 {KEY_EXPIRES_ENV} 에 적은 S3 키 기한은 {until}(KST)입니다 — "
+        f"{_days_text(days)}({KEY_EXPIRY_WARNING_DAYS}일 전부터 알립니다). 키가 끝나면 저장이 "
+        "정본에 올라가지 못하고, 그 뒤 키를 바꾸려 표를 고치면 pod 가 다시 떠 올리지 못한 저장이 "
+        "사라집니다. 끝나기 전에 새 키를 받아 사내 PC 프로필에 넣어 사본 받기로 시험하고, Admin "
+        "「DB 동기화」 가 「올릴 것 없음」 · 「감사 미전송」 0 일 때 표의 키 둘과 이 칸을 한 번에 "
+        "바꿉니다 — 표는 어느 칸이든 고치면 pod 가 다시 뜹니다(docs/objectstore_setup.md 2장)."
+    )
+    return [until, days], short, full
 
 
 # 누구나 읽는 짧은 글(카드 p1-not-canonical).
@@ -201,7 +301,7 @@ HEAD_IGNORED_SHORT: Final = "정본이 아닌 데이터 — 여기 저장은 다
 
 
 def render_object_sync_alerts() -> None:
-    """동기화 상태 알림 일곱. `app.py` 가 회차마다 조건 없이 부른다.
+    """동기화 상태 알림 여덟. `app.py` 가 회차마다 조건 없이 부른다.
 
     알릴 일이 있을 수 없는 프로세스(`sync_alerts_possible` 이 거짓 — 프로세스에 한 번 정한 값)에서는
     표지도 쓰지 않는다. 개발 PC · 시험의 요소 순번이 그대로다. 개발자 몫 판정은 한 번 본다 —
@@ -354,6 +454,19 @@ def render_object_sync_alerts() -> None:
         ),
         goto=to_panel if denied else None,
         target=panel_target if denied else None,
+    )
+    # 키 기한 — 적어 둔 날까지 며칠 남았을 때부터. 개발자 몫에만 서고 「그 화면으로」 는 표를 고치기
+    # 전에 볼 「DB 동기화」 펼침이다.
+    expiring = key_expiry_alert(key_expiry()) if admin else None
+    alerts.state(
+        KEY_EXPIRY_CODE,
+        scope=None,
+        content=None if expiring is None else expiring[0],
+        active=expiring is not None,
+        text=None if expiring is None else expiring[1],
+        full=None if expiring is None else expiring[2],
+        goto=to_panel if expiring is not None else None,
+        target=panel_target if expiring is not None else None,
     )
 
 
