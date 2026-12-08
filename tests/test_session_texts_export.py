@@ -48,3 +48,40 @@ def test_the_refresh_request_and_notice_path_are_the_current_ones() -> None:
     # 공지는 10초마다 · 늘리기는 5분마다(지금 툴바 스크립트 값 그대로).
     assert data["times"]["noticePollMs"] == 10_000
     assert data["times"]["refreshGapMs"] == 5 * 60 * 1000
+
+
+def test_the_notice_fixture_has_the_shape_of_the_board_payload() -> None:
+    """React 공지 받기 시험의 견본(`frontend/src/state/notice.fixture.json`)은 공지판 꼴 그대로다 —
+    손으로 지은 꼴이 시험만 지나고 실제 꼴에서 깨지지 않게(열쇠 · 알림 표지 칸 · 코드)."""
+    import json
+    from datetime import datetime, timedelta
+
+    from capa_simulation import notice_board
+    from capa_simulation.korea_time import KST
+
+    fixture = json.loads(
+        (PROJECT_ROOT / "frontend" / "src" / "state" / "notice.fixture.json").read_text("utf-8")
+    )
+    now = datetime(2026, 11, 17, 17, 40, tzinfo=KST)
+    notice_board.reset()
+    try:
+        live = {"none": notice_board.payload(now)}
+        sent = notice_board.send("합성 공지", now + timedelta(minutes=40), now=now)
+        live["standing"] = notice_board.payload(now)
+        notice_board.withdraw(sent.id, now=now)
+        live["withdrawn"] = notice_board.payload(now)
+    finally:
+        notice_board.reset()
+    assert set(fixture) == set(live)
+    for name, payload in live.items():
+        held = fixture[name]
+        assert set(held) == set(payload), name
+        assert held["rev"] == payload["rev"], name
+        assert set(held["note"]) == set(payload["note"]), name
+        assert held["note"]["code"] == payload["note"]["code"] == notice_board.NOTICE_CODE
+        assert held["note"]["active"] == payload["note"]["active"], name
+        assert held["note"]["scope"] == payload["note"]["scope"], name
+        if payload["notice"] is None:
+            assert held["notice"] is None, name
+        else:
+            assert set(held["notice"]) == set(payload["notice"]), name

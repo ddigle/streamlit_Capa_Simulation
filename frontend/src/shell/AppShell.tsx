@@ -49,7 +49,7 @@ import { openGuideWindow } from './guideWindow.ts'
 import { AppSignal, IntroIsland } from './intro/IntroIsland.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
 import { HomeProgress } from './HomeProgress.tsx'
-import { ChangesChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
+import { ChangesChip, NoticeChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
 import { screenLabelOf } from '../state/processLabels.ts'
 import { LoginGate } from './LoginGate.tsx'
 import { fill, PageTabs, shortText, type CloseManyMode } from './PageTabs.tsx'
@@ -64,6 +64,8 @@ import { useModuleBox } from '../screens/internal_modules/api.ts'
 import { PENDING_SCREENS } from '../screens/pending/screens.ts'
 import { CardSlotContext, PageBoxSlotContext, PageConditionSlotContext, useCardSlot } from './slots.tsx'
 import { useScreenReading } from '../ui/stale.ts'
+import { noticeWanted, startNoticePoll, useNotice } from '../state/notice.ts'
+import { SESSION } from '../text/gen/session.ts'
 
 // 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다. Space 현황은 화면 폴더가 편집기 섬(지금 editor.js 그대로)을 얹는다.
 const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
@@ -191,6 +193,11 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const screenConditions = useApp((state) => state.screenConditions)
   const screenCommon = useApp((state) => state.screenCommon)
   const status = useShellStatus({ revision, period })
+  // 공지 받기(장부 D2 — 지금 툴바 공지 물음): 통합인증이 켜진 서버면 열린 탭마다 곧바로 한 번 · 그 뒤 10초마다 `/capa/notice` 를 묻고
+  // 판이 오른 공지를 알림 칸(GL-09) · 공지 칩에 싣는다(state/notice).
+  const polls = noticeWanted(useMe().data)
+  useEffect(() => (polls ? startNoticePoll() : undefined), [polls])
+  const notice = useNotice()
   // 서버 변경에 브라우저만 아는 적용 전 편집(작은 편집표)을 더한 한 벌 — 칩 · 탭 점 · 떠나기가 함께 읽는다.
   const serverChanges = useChanges()
   const localEdits = useLocalEdits()
@@ -586,6 +593,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                   onGo={(href, tab) => goWithTab(href, tab, null)}
                 />
               }
+              noticeChip={<NoticeChip notice={notice} texts={{ ...SESSION.notice, close: alarmTexts.close }} />}
               changes={(changes?.items.length ?? 0) > 0}
               canon={status.data?.canon ? { label: alarmTexts.canon ?? '', title: alarmTexts.canon_title ?? '' } : null}
               onCanon={() => {

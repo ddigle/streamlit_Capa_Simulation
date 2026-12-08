@@ -1,6 +1,6 @@
 // Purpose: 머리 띠 — 앱 전체의 것만 선다(UI-LAY-05).
 // 왼쪽은 지금 적용 중인 시나리오 두 줄(서버가 지은 글 —
-// app_header.header_lines), 오른쪽은 툴바(지금 TOOLBAR_BUTTON_ORDER — 공정 칩 · 「정본 아님」 표지 · 변경 칩 · Guide · Alarm · Print · 테마).
+// app_header.header_lines), 오른쪽은 툴바(지금 TOOLBAR_BUTTON_ORDER — 공정 칩 · 「정본 아님」 표지 · 변경 칩 · 공지 칩 · Guide · Alarm · Print · 테마).
 // 진행 막대는 창구가 도는 동안 띠 위에 선다 — HOME 단계 막대(개편 progress-stop)가 선 동안의 HOME 값 받기는 그 막대 몫이라 빼고, 그 밖 읽기 몫으로 그대로.
 import { useIsFetching } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -22,6 +22,8 @@ export function HeaderBand(props: {
   /** 공용 공정 칩(맨 왼쪽) · 변경 칩(Guide 왼쪽). */
   processChip?: ReactNode
   changesChip?: ReactNode
+  /** 공지 칩(공지가 서 있는 동안 — 변경 칩과 Guide 사이, 지금 TOOLBAR_BUTTON_ORDER). */
+  noticeChip?: ReactNode
   /** 「정본 아님」 표지(정본이 아닌 데이터로 뜬 서버만 — 글 · 풍선은 지금 알림 칸 글). 누르면 Alarm 판이 그 코드 줄을 연다. */
   canon?: { label: string; title: string } | null
   onCanon?: () => void
@@ -76,6 +78,7 @@ export function HeaderBand(props: {
           </button>
         ) : null}
         {props.changesChip}
+        {props.noticeChip}
         {props.guide ? (
           <button
             type="button"

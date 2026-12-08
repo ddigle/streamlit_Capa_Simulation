@@ -1156,6 +1156,59 @@ a.capa-button {
     display: none;
   }
 }
+/* 공지 칩(지금 알림 칸 .notice — 공지 보드 q-look): 「정본 아님」 표지와 같은 네모 꼴, 색은 공지 알림 단계(알림) 색 · 확성기 아이콘,
+   닫기 없음. 좁은 창(900px 미만)에서는 아이콘만(공지 확인 보드 q-narrow — 글은 풍선 · 읽기 이름에). */
+.capa-notice-mark {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--capa-alert-info) 70%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--capa-alert-info) 8%, var(--capa-surface));
+  color: var(--capa-alert-info);
+  font-family: var(--capa-font-family);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.capa-notice-mark:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 2px;
+}
+.capa-notice-horn {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+@media (max-width: 899.98px) {
+  .capa-notice-word {
+    display: none;
+  }
+}
+/* 공지 판(지금 .panel.notices · .nbody · .nfoot) — 글은 개발자가 쓴 평문이라 줄바꿈을 그대로 두고 긴 낱말은 꺾는다. */
+.capa-chip-panel.capa-chip-panel-notice {
+  width: min(22rem, calc(100vw - 1.5rem));
+}
+.capa-chip-nbody {
+  max-height: min(40vh, 18rem);
+  margin: 0;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.capa-chip-nfoot {
+  margin: 0;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--capa-border);
+  color: var(--capa-text-muted);
+  font-size: 0.8rem;
+}
 
 /* ---------------------------------------------------------------- 알림 칸 */
 /* 알림창 — 지금 alert_center 의 .stack · .pop 꼴: 오른쪽 아래, 칸은 글 폭만큼, 단계 색 옅은 테두리, 닫기 단추 없이 제 시간 뒤

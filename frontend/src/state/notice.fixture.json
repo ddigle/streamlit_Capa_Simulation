@@ -1,0 +1,54 @@
+{
+ "none": {
+  "mark": "3b04fa04",
+  "rev": 0,
+  "notice": null,
+  "note": {
+   "code": "GL-09",
+   "kind": "state",
+   "level": "info",
+   "short": "공지",
+   "full": "공지",
+   "scope": "e0f6847918463bcf",
+   "fp": "",
+   "active": false
+  }
+ },
+ "standing": {
+  "mark": "3b04fa04",
+  "rev": 1,
+  "notice": {
+   "id": "a67893b6",
+   "text": "합성 공지 — 18:00 에 서버를 다시 시작합니다",
+   "sender": "개발자",
+   "sent": "17:40",
+   "until": "18:20",
+   "until_ms": 1794907200000
+  },
+  "note": {
+   "code": "GL-09",
+   "kind": "state",
+   "level": "info",
+   "short": "공지 · 합성 공지 — 18:00 에 서버를 다시 시작합니다",
+   "full": "합성 공지 — 18:00 에 서버를 다시 시작합니다\n개발자 · 17:40 보냄 · 18:20 까지",
+   "scope": "e0f6847918463bcf",
+   "fp": "cf2860b0d7ddb4a0",
+   "active": true
+  }
+ },
+ "withdrawn": {
+  "mark": "3b04fa04",
+  "rev": 2,
+  "notice": null,
+  "note": {
+   "code": "GL-09",
+   "kind": "state",
+   "level": "info",
+   "short": "공지",
+   "full": "공지",
+   "scope": "e0f6847918463bcf",
+   "fp": "",
+   "active": false
+  }
+ }
+}

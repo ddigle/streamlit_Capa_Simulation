@@ -1,8 +1,9 @@
-// Purpose: 머리 툴바 칩 둘(지금 alert_center 의 공정 칩 · 변경 칩 — 2026-11-09 보드 C1 (라) · 2026-11-03 보드 D5 (가)).
+// Purpose: 머리 툴바 칩 셋(지금 alert_center 의 공정 칩 · 변경 칩 · 공지 칩 — 2026-11-09 보드 C1 (라) · 2026-11-03 보드 D5 (가) · 2026-11-17 공지 보드).
 // - 공용 공정 칩: 공용 공정 값이 있을 때만 툴바 맨 왼쪽 — 깔때기 · 「공정」 · 수 · 「Mold 외 2개」 · 이 화면이 따라가는데 없는 공정이
 //   있으면 주황 「n개 이 화면 없음」. 이 화면에 걸리면 강조색, 아니면 흐린 테두리(풍선 「이 화면엔 안 걸림」). 누르면 판 — 공정마다
 //   ✓ / – 「이 화면에 없음」, 「공정 고르기」(이 화면에 사이드바 공정 칸이 있을 때만), 「모든 화면에서 해제」.
 // - 변경 칩: 이 탭에 바꾼 것이 있을 때만 Guide 왼쪽 — 「● 변경 n · 맨 위 한 줄」. 누르면 묶음별 줄 판(「그 화면으로」 는 그 화면 안 탭까지).
+// - 공지 칩: 개발자가 보낸 공지가 서 있는 동안 Guide 왼쪽 「공지」. 누르면 머리 · 글 · 끝 시각 판(state/notice — 공지 받기).
 // 판은 브라우저 안에서만 열고 닫는다. 판에는 설명 글을 두지 않는다(alarm-02 · alarm-11).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { chipOf, type ChangeItem } from '../state/changes.ts'
@@ -367,6 +368,63 @@ export function ChangesChip(props: {
             props.onGo(href, tab)
           }}
         />
+      </Panel>
+    </span>
+  )
+}
+
+/** 공지 칩 아이콘 — 머티리얼 campaign(지금 알림 칸 CAMPAIGN_PATH). */
+const CAMPAIGN_PATH =
+  'M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z'
+
+/** 공지 칩(지금 alert_center 공지 칩 — 2026-11-17 공지 보드 q-look): 공지가 서 있는 동안 Guide 바로 왼쪽 「공지」(닫기 없음). 누르면 작은
+ *  판 — 머리 「공지 · 개발자 · 17:40」 · 글 · 끝 줄 「18:20 까지」 · 닫기. 판은 브라우저 안에서만 열고 닫는다. 글은 개발자가 쓴 평문이라
+ *  글로만 그린다. 칩 풍선 · 읽기 이름은 고정 글이다(개발자 글을 싣지 않는다). */
+export function NoticeChip(props: {
+  notice: { text: string; sender: string; sent: string; until: string } | null
+  texts: { notice: string; notice_title: string; notice_head: string; notice_until: string; close?: string | undefined }
+}) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const { notice, texts } = props
+  if (!notice && open) setOpen(false)
+  if (!notice) return null
+  return (
+    <span className="capa-chip-host" data-key="capa-notice-chip">
+      <button
+        ref={button}
+        type="button"
+        className="capa-notice-mark"
+        data-key="alert_center_notice"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={texts.notice_title}
+        title={texts.notice_title}
+        onClick={() => setOpen((before) => !before)}
+      >
+        <svg className="capa-notice-horn" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d={CAMPAIGN_PATH} />
+        </svg>
+        <span className="capa-notice-word">{texts.notice}</span>
+      </button>
+      <Panel open={open} label={texts.notice} onClose={() => setOpen(false)} chip={button} className="capa-chip-panel-notice">
+        <div className="capa-chip-panel-head">
+          <h2>{fill(texts.notice_head, { sender: notice.sender, sent: notice.sent })}</h2>
+          <span className="capa-chip-panel-grow" />
+          <button
+            type="button"
+            className="capa-chip-panel-x"
+            aria-label={texts.close ?? ''}
+            onClick={() => {
+              setOpen(false)
+              button.current?.focus({ preventScroll: true })
+            }}
+          >
+            ×
+          </button>
+        </div>
+        <p className="capa-chip-nbody">{notice.text}</p>
+        <p className="capa-chip-nfoot">{fill(texts.notice_until, { until: notice.until })}</p>
       </Panel>
     </span>
   )
