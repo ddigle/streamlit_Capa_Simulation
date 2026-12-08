@@ -33,6 +33,8 @@ export function toTable(raw: RawTable, height: TableBlock['height'] = 'content')
       kind: numeric ? 'number' : 'text',
       align: numeric ? ('right' as const) : ('left' as const),
       ...(column.help ? { help: column.help } : {}),
+      // 칸 폭(px) — 지금 column_config 의 수 폭을 준 표(「통합인증 점검」 환경변수 표).
+      ...(column.px ? { px: column.px } : {}),
     }
   })
   // 표 도구 막대 CSV 자리(getJson 이 바꾼 것)는 그대로 넘긴다.

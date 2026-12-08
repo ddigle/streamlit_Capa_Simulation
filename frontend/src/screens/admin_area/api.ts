@@ -9,10 +9,11 @@ import { invalidateSharedData } from '../../api/queries.ts'
 export const SCREEN = 'admin_area'
 export const ADMIN_KEY = [SCREEN, 'view'] as const
 export const DIAG_KEY = [SCREEN, 'diag'] as const
+export const SSO_KEY = [SCREEN, 'sso_status'] as const
 
 export type RawTable = {
   /** 머리 풍선(help) · 고름 선택지(options)는 서버가 지금 표 칸 설정과 같은 글로 싣는다(있을 때만). */
-  columns: { name: string; label: string; help?: string; options?: string[] }[]
+  columns: { name: string; label: string; help?: string; options?: string[]; px?: number }[]
   rows: (string | number | null | { value: string | number | null; text: string })[][]
   /** 표 도구 막대 CSV 자리 — 서버가 원본 프레임을 건넨 표(getJson 이 바꾼 것). */
   csv?: TableBlock['csv']
@@ -39,6 +40,40 @@ export function useAdminDiag(enabled: () => boolean) {
   return useQuery({
     queryKey: DIAG_KEY,
     queryFn: () => getJson<Diag>('/admin/diag'),
+    staleTime: 30_000,
+    enabled: () => enabled(),
+    retry: false,
+  })
+}
+
+/** 캡션 한 줄(서버가 지금 st.caption 에 넘기는 마크다운 글) · 그 곁 풍선. */
+export type CaptionLine = { text: string; help?: string | null }
+
+/** 「통합인증 점검」 펼침 값(GET /admin/sso-status — 지금 sso_status.render_sso_status 차례). 보이지 않는 서버는 visible 만. */
+export type SsoSection =
+  | { visible: false }
+  | {
+      visible: true
+      title: string
+      copy: string
+      conclusion: { kind: 'caption' | 'error'; text: string; icon?: string; help?: string }
+      readiness: string | null
+      environment: RawTable
+      redirect: CaptionLine
+      facts: string[]
+      flow: CaptionLine | null
+      refresh: CaptionLine | null
+      claims: string | null
+      events: { empty: string | null; caption: string | null; table: RawTable | null } | null
+      boot: string | null
+      denied: { text: string; table: RawTable | null } | null
+      anonymous: { text: string; help: string; table: RawTable } | null
+    }
+
+export function useAdminSso(enabled: () => boolean) {
+  return useQuery({
+    queryKey: SSO_KEY,
+    queryFn: () => getJson<{ blocks: Record<string, SsoSection> }>('/admin/sso-status'),
     staleTime: 30_000,
     enabled: () => enabled(),
     retry: false,

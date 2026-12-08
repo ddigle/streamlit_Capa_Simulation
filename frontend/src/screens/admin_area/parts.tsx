@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
+import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal, usePopoverDismiss } from '../../ui/modal.ts'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
@@ -313,6 +314,24 @@ export function DiagnosticCopy(props: { text: string; name: string }) {
       ) : null}
       {manual ? <textarea ref={area} className="adm-diag-copy-area" rows={8} readOnly aria-label="복사할 글" value={props.text} /> : null}
     </div>
+  )
+}
+
+/** 화면 값 칸에 열림을 기억하는 펼침(지금 remembered_expander — 다녀와도 그대로). 열림 칸은 `expander.<name>` 이라 「그 화면으로」 가
+ *  대상(goto_target)을 받으면 그 칸을 켜 연다(index.tsx — UI-NAV-01). */
+export const EXPANDER_SCREEN = 'admin_area'
+
+export function Expander(props: { title: string; icon: string; name: string; children: ReactNode }) {
+  const [open, setOpen] = useScreenValue(EXPANDER_SCREEN, `expander.${props.name}`, false)
+  return (
+    <section className="adm-expander" data-key={props.name} data-open={open || undefined}>
+      <button type="button" className="adm-expander-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name={props.icon} />
+        <span>{props.title}</span>
+        <Icon name={open ? 'expand_less' : 'expand_more'} className="adm-expander-chevron" />
+      </button>
+      {open ? <div className="adm-expander-body">{props.children}</div> : null}
+    </section>
   )
 }
 

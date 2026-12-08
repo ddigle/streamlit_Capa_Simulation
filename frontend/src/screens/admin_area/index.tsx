@@ -9,15 +9,16 @@ import type { AlertNote } from '../../api/types.ts'
 import { openAddress } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { previewGrade, useGradePreview } from '../../state/gradePreview.ts'
-import { useScreenValue } from '../../state/screenValues.ts'
+import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import './admin.css'
-import { alertsOf, block, SCREEN, send, useAdminDiag, useAdminView, type RawTable, type Section } from './api.ts'
+import { alertsOf, block, SCREEN, send, useAdminDiag, useAdminSso, useAdminView, type RawTable, type Section } from './api.ts'
 import { useAdminModules, type InlinePart } from '../internal_modules/api.ts'
 import { GradePreviewPopover } from './GradePreview.tsx'
-import { Button, DiagnosticCopy, flash, Help, Notice, Popover, useFlashCodes } from './parts.tsx'
+import { SsoPanel } from './SsoStatus.tsx'
+import { Button, DiagnosticCopy, Expander, flash, Help, Notice, Popover, useFlashCodes } from './parts.tsx'
 import {
   DisplayOrderTab,
   ExtraProcessTab,
@@ -32,6 +33,13 @@ import {
 const TITLE = 'Admin Area'
 const HOME_LABEL = 'HOME 으로'
 const LOG_TAB = '접속 · 작업 기록'
+/** 「그 화면으로」 대상 종류 → 여는 펼침(지금 open_sso_status · open_access_list · 동기화 펼침 받는 쪽 — UI-NAV-01). 종류 이름은
+ *  서버(api/admin_access · object_sync_status.SYNC_TARGET_KIND)와 같다. */
+const GOTO_EXPANDERS: Record<string, string> = {
+  sso_status: 'sso_status',
+  access_list: 'access_list',
+  object_sync: 'object_sync_status',
+}
 
 type TabItem = { label: string; icon: string }
 /** 그 탭을 읽지 못한 표지(서버 tab_errors — AD-07): 탭 안 「데이터 Error」 마크 · 열린 탭에서만 내는 알림. */
@@ -60,20 +68,6 @@ function Locked(props: { text: string }) {
         <span>{HOME_LABEL}</span>
       </a>
     </div>
-  )
-}
-
-function Expander(props: { title: string; icon: string; name: string; children: React.ReactNode }) {
-  const [open, setOpen] = useScreenValue(SCREEN, `expander.${props.name}`, false)
-  return (
-    <section className="adm-expander" data-key={props.name} data-open={open || undefined}>
-      <button type="button" className="adm-expander-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name={props.icon} />
-        <span>{props.title}</span>
-        <Icon name={open ? 'expand_less' : 'expand_more'} className="adm-expander-chevron" />
-      </button>
-      {open ? <div className="adm-expander-body">{props.children}</div> : null}
-    </section>
   )
 }
 
@@ -220,6 +214,16 @@ export default function AdminArea() {
   const locked = view.error instanceof ApiError && view.error.status === 403
   const diag = useAdminDiag(() => Boolean(blocks) && !blocked())
   const sections = diag.data?.blocks['admin_area/diag']
+  // 「통합인증 점검」 — 꺼짐 + 개발(개발 PC · 이 시험 빌드)은 visible 거짓이라 그리지 않는다.
+  const sso = useAdminSso(() => Boolean(blocks) && !blocked()).data?.blocks['admin_area/sso_status']
+  // 「그 화면으로」 가 실은 대상 — 그 펼침을 열고 한 번 쓰고 비운다(지금 알림 칸 _on_goto → open_* 콜백).
+  const [arrival, setArrival] = useScreenValue<{ kind?: string } | null>(SCREEN, 'goto_target', null)
+  useEffect(() => {
+    const name = arrival?.kind ? GOTO_EXPANDERS[arrival.kind] : undefined
+    if (!name) return
+    setArrival(null)
+    writeScreenValue(SCREEN, `expander.${name}`, true)
+  }, [arrival, setArrival])
   const tabs = block<{ items: TabItem[] }>(blocks, `${SCREEN}/tabs`)?.items ?? []
   const [picked, setPicked] = useScreenValue(SCREEN, 'tab', 'Proc Rename')
   const active = tabs.some((item) => item.label === picked) ? picked : (tabs[0]?.label ?? picked)
@@ -284,8 +288,12 @@ export default function AdminArea() {
           {(view.error instanceof ApiError ? view.error.detail : null) ?? '화면 값을 받지 못했습니다'}
         </div>
       ) : null}
+      {/* 자리(지금 app_pages/admin_area.py 차례): 「서버 시작 점검」(W2 — StartCheck 조각을 통합 때 여기 맨 앞에 꽂는다) →
+          BigDataQuery 자동 로그인(+ BDQ 알림 판정은 W4 가 통합 때 꽂는다) → DB 동기화(펼침 판정은 W3 가 통합 때 꽂는다) →
+          통합인증 점검 → 접속 명단 → 탭. */}
       {sections?.bdq.visible ? <BdqPanel section={sections.bdq} /> : null}
       {sections?.sync.visible ? <SyncPanel section={sections.sync} /> : null}
+      {sso?.visible ? <SsoPanel section={sso} /> : null}
       {tabs.length ? (
         <div
           className="adm-tabs-box"
