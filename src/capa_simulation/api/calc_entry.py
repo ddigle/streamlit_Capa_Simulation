@@ -17,7 +17,7 @@
   값은 첫 접속 기본값 · 표지에만 쓰고, 브라우저가 고른 리비전을 바꾸지 않는다(`spike.md` 5-4).
 - 빈 저장소면 운영 서버가 아닐 때만 내장 합성 시드를 첫 공식버전으로 세운다 — 지금 첫 세션의
   부트스트랩(`scenario_activation.bootstrap_latest_official_scenario`)과 같은 규칙 · 같은 때(첫 계산
-  요청)다.
+  요청)다. 그 결과(실패 갈래 · 성공)는 지금 앱처럼 통합인증 점검 최근 사건 고리에 한 줄 남긴다.
 
 **Streamlit 몫.** 계산 함수(`persistence.cache` · `services.simulation_cache` 등)가 `st.cache_data`
 때문에 Streamlit 을 import 한다(실행 문맥 없이 돈다 — `spike.md` 5-3). 그래서 이 모듈은 그 import 를
@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
 import time
@@ -43,6 +44,7 @@ if TYPE_CHECKING:
 # 지금 앱이 공식버전 · 최신 리비전을 다시 보는 주기(`intro_summary.RECHECK_SECONDS` ·
 # `scenario_activation.LATEST_RECHECK_SECONDS` — 둘 다 30초).
 RECHECK_SECONDS: Final = 30.0
+_LOGGER = logging.getLogger(__name__)
 _SOURCE: Final = re.compile(r"^(?P<kind>revision|draft):(?P<ident>[A-Za-z0-9_-]{1,64})$")
 
 
@@ -168,7 +170,15 @@ def forget_rechecks() -> None:
 
 
 def _ensure_bootstrapped(database: str) -> None:
-    """빈 저장소의 내장 시드(운영 서버가 아닐 때만) — 프로세스마다 DB 하나에 한 번."""
+    """빈 저장소의 내장 시드(운영 서버가 아닐 때만) — 프로세스마다 DB 하나에 한 번.
+
+    처음 저장소를 연 결과를 통합인증 점검 최근 사건 고리에 남긴다 — 지금 앱 첫 회차 부트스트랩
+    자리(`app.py`)와 같은 규칙이다. 실패면 `note_boot_failure`(갈래 · 오류 종류 — 같은 갈래가
+    이어지면 처음 한 번) 뒤 같은 예외를 그대로 올리고(응답은 그대로), 성공이면 `note_boot_success`
+    로 이어짐을 끊는다. C-DEP 에는 서버 로그 창구가 없어 이 한 줄이 개발자가 참고 줄과 맞출 자리다.
+    """
+    from capa_simulation.auth import runtime
+
     with _BOOT_LOCK:
         if database in _BOOTSTRAPPED:
             return
@@ -176,8 +186,26 @@ def _ensure_bootstrapped(database: str) -> None:
         from capa_simulation.persistence.cache import get_scenario_repository
         from capa_simulation.scenario_activation import builtin_seed_allowed
 
-        ensure_initial_scenario(get_scenario_repository(database), seed=builtin_seed_allowed())
+        try:
+            ensure_initial_scenario(get_scenario_repository(database), seed=builtin_seed_allowed())
+        except Exception as error:
+            _note_boot_failure(error)
+            raise
         _BOOTSTRAPPED.add(database)
+    runtime.note_boot_success()
+
+
+def _note_boot_failure(error: BaseException) -> None:
+    """첫 저장소 열기 실패 한 줄(`runtime.note_boot_failure`) — 갈래는 지금 앱 시작 실패 판의
+    판정(`boot_stop.classify_boot_failure` · `kind_name`)이다. 적다 넘어져도 원래 예외를 가리지
+    않는다."""
+    try:
+        from capa_simulation.auth import runtime
+        from capa_simulation.components.boot_stop import classify_boot_failure, kind_name
+
+        runtime.note_boot_failure(classify_boot_failure(error).code, kind_name(error))
+    except Exception:  # noqa: BLE001 — 사건 한 줄이 처음 실패를 가리면 안 된다
+        _LOGGER.exception("앱 시작 실패 사건을 남기지 못했습니다.")
 
 
 def latest_official_release(database: str) -> Any | None:
