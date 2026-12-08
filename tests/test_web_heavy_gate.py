@@ -198,6 +198,18 @@ def test_the_two_settings_read_from_the_environment() -> None:
     assert heavy_gate.snapshot() == gate.snapshot()
 
 
+def test_the_admin_lines_say_open_or_the_counts() -> None:
+    held = HeavyGate(HeldApp(), limit=0)
+    heavy_gate._GATES["current"] = held
+    lines = heavy_gate.diag_lines()
+    assert lines[0] == "무거운 계산 문 — 열림(상한 없음 · 응답 기억 안 씀)"
+    assert lines[1].startswith("HOME 응답 기억 — ")
+    gate = heavy_gate.wrap(HeldApp(), {heavy_gate.WAIT_ENV: "45"})
+    first = heavy_gate.diag_lines()[0]
+    assert first.startswith(f"무거운 계산 문 — 동시 0/{gate.limit} · 줄 0(최고 0)")
+    assert "기다림 상한 45초" in first
+
+
 # --------------------------------------------------------------------------- 상한 · 줄
 def test_light_reads_and_writes_pass_straight_through() -> None:
     inner = HeldApp()

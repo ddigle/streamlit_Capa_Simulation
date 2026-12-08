@@ -203,7 +203,9 @@ class _Slots:
         self.counts = counts
 
     def queued(self) -> int:
-        return sum(1 for ticket in self.waiting if not ticket.done())
+        """줄 길이 — 다른 스레드(Admin 진단)가 읽어도 되게 줄을 훑지 않고 길이만 본다(빠진 표는
+        그 자리에서 줄에서 지운다)."""
+        return len(self.waiting)
 
     async def acquire(self, timeout: float | None) -> bool:
         """자리를 얻으면 참, 기다림 상한을 넘기면 거짓. 취소되면 줄에서 빠진다."""
@@ -465,6 +467,30 @@ def snapshot() -> dict[str, Any] | None:
     """지금 문의 셈(감싼 문이 없으면 None)."""
     gate = _GATES.get("current")
     return None if gate is None else gate.snapshot()
+
+
+def diag_lines() -> list[str]:
+    """Admin 진단에 보일 두 줄 — 문 셈 · HOME 응답 기억 셈(문을 꽂지 않은 서버는 그렇다고 한 줄)."""
+    from capa_simulation.api.home_view import MEMORY
+
+    shot = snapshot()
+    if shot is None or shot["limit"] <= 0:
+        gate = "무거운 계산 문 — 열림(상한 없음 · 응답 기억 안 씀)"
+    else:
+        wait = "없음" if shot["wait_seconds"] is None else f"{shot['wait_seconds']:g}초"
+        gate = (
+            f"무거운 계산 문 — 동시 {shot['active']}/{shot['limit']}"
+            f" · 줄 {shot['queued']}(최고 {shot['queued_peak']}) · 합류 {shot['joined']}"
+            f" · 끊겨 뺌 {shot['dropped']} · 바쁨 {shot['busy']} · 기다림 상한 {wait}"
+            f" · 가장 긴 기다림 {shot['wait_max_seconds']:.1f}초"
+        )
+    held = MEMORY.snapshot()
+    memory = (
+        f"HOME 응답 기억 — {held['entries']}개 {held['bytes'] / 2**20:.1f}MB"
+        f"/{held['max_bytes'] / 2**20:.0f}MB · 적중 {held['hits']} · 지음 {held['misses']}"
+        f" · 합류 {held['joined']}"
+    )
+    return [gate, memory]
 
 
 # --------------------------------------------------------------------------- 같은 내용 응답 기억
