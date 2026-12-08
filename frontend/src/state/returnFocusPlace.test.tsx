@@ -365,12 +365,22 @@ describe('앞 답(흐림) 따라가기 — 새 답의 표가 줄어 떠난 차�
     expect(document.activeElement).toBe(rows(view.container)[0])
   })
 
-  it('지켜보기가 끝나면(새 답이 섬 · 흐림 중에 숨김) 화면 누름 듣기도 걷는다', async () => {
+  it('지켜보기가 끝나면(새 답이 섬 · 흐림 중에 숨김) 화면 누름 · 초점 듣기도 단 때와 같은 capture 로 걷는다', async () => {
     const added = vi.spyOn(document, 'addEventListener')
     const removed = vi.spyOn(document, 'removeEventListener')
     const presses = (calls: unknown[][]) => calls.filter((call) => call[0] === 'pointerdown').map((call) => call[1])
     // 단 듣기마다 걷었는가(정리 함수가 끝난 지켜보기를 한 번 더 걷어도 해 없음 — 같은 듣기를 두 번 걷는 것은 셈에서 뺀다).
     const lingering = () => presses(added.mock.calls).filter((onPress) => !presses(removed.mock.calls).includes(onPress))
+    // 지켜보기가 다는 듣기 셋(누름 · 초점 잃음 · 초점 돌아옴) — 브라우저는 종류 · 함수 · capture 가 모두 같아야 걷으므로(capture 를 빼고 걷으면
+    // capture 로 단 듣기가 남음) 셋을 함께 맞댄다.
+    const kinds = ['pointerdown', 'focusout', 'focusin']
+    const captured = (options: unknown) => (typeof options === 'boolean' ? options : (options as { capture?: boolean } | undefined)?.capture === true)
+    const watching = (calls: unknown[][]) => calls.filter((call) => kinds.includes(call[0] as string))
+    const unremoved = () =>
+      watching(added.mock.calls).filter(
+        ([kind, listener, options]) =>
+          !watching(removed.mock.calls).some(([k, l, o]) => k === kind && l === listener && captured(o) === captured(options)),
+      )
     try {
       const before = table([C, A])
       const { view, draw } = staticHost(before)
@@ -379,10 +389,14 @@ describe('앞 답(흐림) 따라가기 — 새 답의 표가 줄어 떠난 차�
       await draw(before, true, true)
       expect(presses(added.mock.calls)).toHaveLength(1)
       expect(lingering()).toHaveLength(1)
+      expect(watching(added.mock.calls).map((call) => call[0])).toEqual(kinds)
+      expect(watching(added.mock.calls).every((call) => captured(call[2]))).toBe(true)
+      expect(unremoved()).toHaveLength(3)
       // 새 답이 서서 지켜보기가 스스로 끝남.
       await draw(table([A]), true, false)
       await act(async () => undefined)
       expect(lingering()).toHaveLength(0)
+      expect(unremoved()).toHaveLength(0)
       // 다시 떠나 흐림으로 돌아온 뒤 받는 중에 숨김 — 정리 함수가 끝냄.
       fireEvent.click(rows(view.container)[0]?.querySelector('td') as HTMLElement)
       await draw(table([A]), false)
@@ -390,8 +404,10 @@ describe('앞 답(흐림) 따라가기 — 새 답의 표가 줄어 떠난 차�
       await draw(table([A]), true, true)
       expect(presses(added.mock.calls)).toHaveLength(2)
       expect(lingering()).toHaveLength(1)
+      expect(unremoved()).toHaveLength(3)
       await draw(table([A]), false, true)
       expect(lingering()).toHaveLength(0)
+      expect(unremoved()).toHaveLength(0)
     } finally {
       added.mockRestore()
       removed.mockRestore()
