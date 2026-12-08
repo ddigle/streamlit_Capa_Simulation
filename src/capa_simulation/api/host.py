@@ -41,7 +41,8 @@
 (`cdep_entry` — `capa_server.py` 의 짝)는 그 가운데 기동 차례를 `capa_server.py` 와 같게 세운다 —
 판정(`prepare_host`)을 비밀값을 빼기 전에, 앱 세우기(`build_host`)를 기동 차례 뒤에.
 
-미들웨어 차례(바깥 → 안): 압축 → (통합인증 문지기 자리) → 신원 칸.
+미들웨어 차례(바깥 → 안): 본문 상한(`BodyLimit` — 지금 앱과 같은 200MB) → 압축 → (통합인증 문지기
+자리) → 신원 칸.
 """
 
 from __future__ import annotations
@@ -94,6 +95,12 @@ DEFAULT_WWW: Final = settings.PROJECT_ROOT / "frontend" / "release"
 STATIC_DIR: Final = settings.PROJECT_ROOT / "static"
 ASSET_CACHE: Final = "public, max-age=31536000, immutable"
 GZIP_MINIMUM_BYTES: Final = 500
+# 요청 본문 전체 상한 — 지금 앱(Streamlit `server.maxUploadSize = 200` MB,
+# `.streamlit/config.toml`)과 같은 값. Starlette 에는 전체 상한이 없어 `request.body()` 가 본문을
+# 통째로 메모리에 읽는다 — 먼저 `Content-Length` 를 보고, 흘려 읽으며 세어 넘으면 413 이다
+# (`BodyLimit`).
+MAX_REQUEST_BYTES: Final = 200 * 1024 * 1024
+TOO_LARGE_TEXT: Final = "요청이 너무 큽니다 — 200MB 를 넘는 파일은 올릴 수 없습니다."
 MISSING_BUILD_TEXT: Final = (
     "새 화면 결과물이 없습니다 — frontend 에서 npm run build 뒤 다시 띄웁니다."
 )
@@ -332,6 +339,89 @@ def _check_startable() -> None:
         )
 
 
+class BodyTooLarge(Exception):
+    """흘려 읽던 본문이 상한을 넘었다 — `BodyLimit` 가 413 으로 바꾼다(창구 봉투 500 이 아니다)."""
+
+
+class BodyLimit:
+    """요청 본문 전체 상한(순수 ASGI — 압축보다 바깥, 모든 경로).
+
+    `Content-Length` 가 상한을 넘으면 본문을 읽지 않고 413 이다. 머리가 없거나 거짓이면 앱이 읽는
+    만큼 세어 넘는 순간 `BodyTooLarge` 를 올리고, 응답을 열기 전이면 413 으로 바꾼다(창구는 JSON
+    봉투 `too_large`, 그 밖은 글 한 줄). 안쪽 Starlette 의 오류 미들웨어가 평문 500 을 먼저 보내고
+    다시 던지므로 500 응답은 붙들었다가, 상한 넘침이 따라오면 버린다(`UnhandledGate` 와 같은 꼴). 그
+    밖의 응답을 이미 열었으면 그대로 올린다(연결이 끊긴다)."""
+
+    def __init__(self, app: ASGIApp, limit: int = MAX_REQUEST_BYTES) -> None:
+        self.app = app
+        self.limit = limit
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        declared = _content_length(scope)
+        if declared is not None and declared > self.limit:
+            await _too_large(scope)(scope, receive, send)
+            return
+        seen = 0
+        started = False
+        held: list[Message] = []
+
+        async def counted() -> Message:
+            nonlocal seen
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body", b""))
+                if seen > self.limit:
+                    raise BodyTooLarge
+            return message
+
+        async def watch(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start" and message.get("status") == 500:
+                held.append(message)
+                return
+            if held:
+                held.append(message)
+                return
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, counted, watch)
+        except BodyTooLarge:
+            if started:
+                raise
+            await _too_large(scope)(scope, receive, send)
+            return
+        except BaseException:
+            for message in held:
+                await send(message)
+            raise
+        for message in held:
+            await send(message)
+
+
+def _content_length(scope: Scope) -> int | None:
+    for key, value in scope.get("headers", []):
+        if bytes(key).lower() == b"content-length":
+            try:
+                return int(bytes(value).decode("latin-1").strip())
+            except ValueError:
+                return None
+    return None
+
+
+def _too_large(scope: Scope) -> Response:
+    path = str(scope.get("path", ""))
+    if path == "/api" or path.startswith("/api/"):
+        body: dict[str, object] = {"data": None, "alerts": [], "versions": {}, "error": "too_large"}
+        return JSONResponse(body, status_code=413)
+    return PlainTextResponse(TOO_LARGE_TEXT, status_code=413)
+
+
 class UnhandledGate:
     """창구가 처리 못 한 오류(응답을 열기 전)를 봉투 500 으로 바꾼다(순수 ASGI).
 
@@ -368,6 +458,9 @@ class UnhandledGate:
 
         try:
             await self.app(scope, receive, watch)
+        except BodyTooLarge:
+            # 본문 상한은 바깥 `BodyLimit` 가 413 으로 바꾼다 — 붙든 500 은 버린다.
+            raise
         except Exception as error:
             if started:
                 raise
@@ -470,6 +563,8 @@ def build_host(
     routes.extend(module_window_routes())
     routes.append(Mount("/", app=ScreenFiles(www or DEFAULT_WWW)))
     middleware = [
+        # 본문 상한이 맨 바깥 — 압축 · 문지기 · 창구 어느 것도 상한 넘는 본문을 읽지 않게.
+        Middleware(BodyLimit, limit=MAX_REQUEST_BYTES),
         Middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES),
         # 통합인증 문지기(`auth.server.sso_middleware()`)가 설 자리 — 신원 칸보다 바깥.
         *sso_middleware,
