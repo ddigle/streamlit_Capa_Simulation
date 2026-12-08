@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/admin_area.py` · 주소 `admin_area`
-- 항목 501(확신 상 16 · 중 170 · 하 315) · 화면에서 찾을 것이 있는 항목 358 · 손으로 볼 항목 113 · 찾을 것 1215(화면 글 · 요소 1048)
+- 항목 510(확신 상 16 · 중 170 · 하 324) · 화면에서 찾을 것이 있는 항목 363 · 손으로 볼 항목 117 · 찾을 것 1235(화면 글 · 요소 1068)
 - 기계용: [`admin_area.json`](admin_area.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -436,7 +436,7 @@
   - 안 보임 「라인 그룹 저장」 — label · button
 - [ ] S3 키나 `managed` 가 있는 서버는 동기화 줄이 표에 더해지고 값이 캡션에 선다. 옛 파일은 `test_the_server_start_check_shows_the_container_report` 가 본다. — `tests/test_admin_area_page.py::test_the_server_start_check_adds_the_sync_lines_when_the_server_has_them` · 확신 중
   - 보임 「실패」
-  - 같음 「통합인증 · AWS 프로필 · aws CLI · ECS 연결 · 버킷 목록 · DB 받기 · CUSTOM 원천 표 · DuckDB 메모리 한도」 차례 — value
+  - 같음 「통합인증 · AWS 프로필 · aws CLI · ECS 연결 · 버킷 목록 · DB 받기 · S3 키 기한 · CUSTOM 원천 표 · DuckDB 메모리 한도」 차례 — value
   - 같음 「판 다름 2.36.8」 — value
   - 같음 「서버 시작 점검 실패 — aws CLI」 — short
   - 보임 「aws CLI: 판 다름 2.36.8」 — full
@@ -721,7 +721,7 @@
   - 같음 「DB 동기화 · 올릴 것 없음 :green-badge[CI/CD 눌러도 됨]」 차례
   - 같음 「DB 동기화 · 올릴 것 있음 :orange-badge[기다리세요]」 차례
 - [ ] 정본 점검을 못 한 서버(`SY-06`)는 일반 사용자가 할 일이 없어 관리자 몫에만 선다. 관리자가 아닌 회차도 같은 수의 표지를 쓴다(조건만 거짓). — `tests/test_object_sync_admin.py::test_an_unchecked_canon_is_for_the_admin_only` · 확신 중
-  - 수 code = `6` — alert · code
+  - 손으로 봄(위 문장으로)
 - [ ] `SY-02` · `SY-03` 짧은 글은 일반 사용자에게 「— 개발자에게 알려 주세요」 이고, 관리자 몫은 갈래 · 런북 · 「그 화면으로」 Admin 「DB 동기화」 다. 일꾼이 서지 않은 서버의 관리자 전문에는 CI/CD 를 누르면 저장이 사라진다는 한 줄이 붙는다(카드 p2-sync). — `tests/test_object_sync_admin.py::test_an_upload_that_cannot_reach_the_canon_asks_the_user_to_tell_the_admin` · 확신 중
   - 같음 「저장이 정본에 올라가지 못함 — 동기화 일꾼이 돌지 않음」 (조건부) — short
   - 끝이 같음 「일꾼이 돌지 않음 — CI/CD 를 누르면 이 서버의 저장은 사라짐.」 (조건부) — full
@@ -1400,7 +1400,7 @@ ERROR: No matching」 (소스 조각)
   - 손으로 봄(위 문장으로)
 - [ ] (a fake source imports previews and applies a pack) — `tests/test_extra_process_admin.py::test_a_fake_source_imports_previews_and_applies_a_pack` · 확신 하 · 파일 단위 규칙 UI-DAT-12
   - 보임 「가짜 적용 전 판 1」
-  - 보임 「측정률 빈칸 → 1.0 2칸 · 0 → 1.0 으로 셈 0칸」
+  - 보임 「측정률 빈칸 → 1.0 2칸 · 0 → 소요 0 0칸」
   - 앞이 같음 「더한 공정 2 · 뺀 공정 0 · 바뀐 칸 」
   - 보임 「앞 판 값으로 되돌리는 칸 0」
   - 같음 「합침 · 합침」 차례 — value · dataframe
@@ -1418,7 +1418,7 @@ ERROR: No matching」 (소스 조각)
   - 보임 「결과」 — value · dataframe
   - 안 보임 「결과」 — value · dataframe
 - [ ] (a zero ratio pack is accepted with its cell count) — `tests/test_extra_process_admin.py::test_a_zero_ratio_pack_is_accepted_with_its_cell_count` · 확신 하 · 파일 단위 규칙 UI-DAT-12
-  - 보임 「0 → 1.0 으로 셈 1칸」
+  - 보임 「0 → 소요 0 1칸」
 - [ ] (off and resume toggle on the same button) — `tests/test_extra_process_admin.py::test_off_and_resume_toggle_on_the_same_button` · 확신 하 · 파일 단위 규칙 UI-DAT-12
   - 같음 「끄기」 button `admin_extra_process_toggle` — label · button
   - 같음 「다시 켜기」 button `admin_extra_process_toggle` — label · button
@@ -1661,6 +1661,39 @@ ERROR: No matching」 (소스 조각)
   - 같음 「공지 거둠」 차례 — value · button
   - 안 보임 text — text · button
   - 다름 「notice_admin_withdraw」 — button
+- [ ] 칸을 잘못 붙여 넣으면 값이 키일 수 있다 — 줄 · 제목 판정 · `AD-01` 이 이름만 대고 값은 싣지 않는다. — `tests/test_object_sync_key_alerts.py::test_a_malformed_value_fails_the_row_and_raises_ad01_without_the_value` · 확신 하
+  - 같음 「실패 있음」
+  - 같음 「서버 시작 점검 실패 — S3 키 기한」 — short
+  - 같음 「서버 시작 점검 · 실패 있음」
+- [ ] 적어 둔 날까지 사흘 — 개발자에게 남은 날과 차례가 서고 「그 화면으로」 는 「DB 동기화」 다. 멀면 서지 않는다. — `tests/test_object_sync_key_alerts.py::test_a_near_expiry_tells_the_admin_the_days_left` · 확신 하
+  - 같음 「S3 키 기한 … — 남은 날 3일 · 새 키로 바꿀 차례」 (틀) — short
+  - 보임 「「올릴 것 없음」 · 「감사 미전송」 0 일 때」 — full
+  - 같음 「admin_area」 — href
+  - 같음 「object_sync」 — kind · target
+- [ ] (a server without s3 has no row until the variable is written) — `tests/test_object_sync_key_alerts.py::test_a_server_without_s3_has_no_row_until_the_variable_is_written` · 확신 하
+  - 안 보임 「S3 키 기한」
+  - 보임 「S3 키 기한」
+- [ ] (a user gets no expiry alert) — `tests/test_object_sync_key_alerts.py::test_a_user_gets_no_expiry_alert` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 일반 사용자는 할 일이 없다 — 같은 수의 표지(해소)이고 표 · 키 낱말이 실리지 않는다. — `tests/test_object_sync_key_alerts.py::test_a_user_gets_no_key_alert_and_no_admin_words` · 확신 하
+  - 보임 「서버 설정을 바꾸면 그 저장은 사라집니다」 — full
+  - 안 보임 「C-DEP」 — full
+- [ ] S3 점검을 돈 서버는 칸이 없어도 「건너뜀」 줄이 동기화 줄 뒤 · 끝 두 줄 앞에 선다 — 칸을 적어 두라는 자리다. 적으면 남은 날이고, 가까워도 제목 판정 · `AD-01` 은 그대로다. — `tests/test_object_sync_key_alerts.py::test_an_s3_server_shows_the_row_before_the_two_tail_rows` · 확신 하
+  - 같음 「S3 키 기한 · CUSTOM 원천 표 · DuckDB 메모리 한도」 차례
+  - 같음 「S3 키 기한 · 건너뜀 · CAPA_S3_KEY_EXPIRES 없음 — 키 기한을 보지 않음」 차례
+  - 같음 「서버 시작 점검 · 모두 정상」
+- [ ] 세 번 이어진 「저장소가 거절」 — `SY-02` 는 그 갈래로, `SY-07` 은 키 만료 의심과 표를 고치기 전 할 차례로 선다. 마지막 올림은 KST 분까지이고 「그 화면으로」 는 Admin 「DB 동기화」 펼침이다. — `tests/test_object_sync_key_alerts.py::test_denials_that_keep_coming_raise_the_key_alert_for_the_admin` · 확신 하
+  - 같음 「저장이 정본에 올라가지 못함 — …」 (틀) — short
+  - 같음 「키 만료 의심 — 표를 고치기 전 할 차례」 — short
+  - 보임 「어느 칸이든 고치면 pod 가 다시 떠」 — full
+  - 보임 「마지막 올림(2026-12-02 00:04)」 — full
+  - 보임 「사본 받기로 먼저 시험」 — full
+  - 같음 「admin_area」 — href
+  - 같음 「object_sync」 — kind · target
+- [ ] 「이어지면」 은 `SY-02` 의 문턱(세 번 · 5분)이다 — 한 번의 거절이나 다른 갈래의 실패에는 서지 않는다. — `tests/test_object_sync_key_alerts.py::test_fewer_denials_or_another_kind_do_not_raise_it` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (the key alert clears once an upload goes through) — `tests/test_object_sync_key_alerts.py::test_the_key_alert_clears_once_an_upload_goes_through` · 확신 하
+  - 손으로 봄(위 문장으로)
 - [ ] HOME 은 기본 화면이라 주소가 빈 글자다 — 그래도 「그 화면으로」 는 HOME 을 가리킨다(빈 주소로 빼면 줄이 관리자가 지금 보는 화면을 가리켰다). — `tests/test_page_failure_card.py::test_a_broken_home_still_offers_its_screen` · 확신 하
   - 같음 「HOME · 」 차례 — page · href
 - [ ] 처리한 실패는 멈춤으로 끝난다 — 정상으로 돌아오면 Streamlit 이 끝까지 돈 회차로 보고 오류 자리 아래에서 이번에 그리지 못한 위젯의 미저장 값을 지웠다(감싸기 없이 예외가 밖으로 나가던 꼴은 남겼다). 카드 · 프래그먼트 실패 둘 다 실패한 회차 뒤에도 그 값이 세션에 그대로다. — `tests/test_page_failure_card.py::test_a_failed_run_keeps_unsaved_widget_values_below_it` · 확신 하

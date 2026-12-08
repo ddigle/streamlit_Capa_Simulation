@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 492(확신 상 40 · 중 242 · 하 210) · 화면에서 찾을 것이 있는 항목 349 · 손으로 볼 항목 88 · 찾을 것 1211(화면 글 · 요소 908)
+- 항목 493(확신 상 40 · 중 243 · 하 210) · 화면에서 찾을 것이 있는 항목 349 · 손으로 볼 항목 88 · 찾을 것 1212(화면 글 · 요소 903)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -133,6 +133,12 @@
   - 같음 「저장자(선택)」 text_input `space_layout_save_fields_saved_by` — label · text_input
   - 보임 「가정 배치를 저장했습니다(공식과 다른 호기 2대)」
   - 안 보임 화면 값 `equipment_layout_role_v1`
+- [ ] 층 사용 편집 초안이 있는 동안은 블록 열기와 같은 확인 창 글이 FAB 도면 data 에 실리고(설계 규칙 UI-STA-02 · UI-NTF-09), 「확인」 을 받은 고르기(`discard`)만 연다 — 묻지 않고 온 값은 초안을 두고 열지 않는다. — `tests/test_space_unit_search.py::test_the_search_asks_like_a_block_while_a_floor_draft_waits` · 확신 중 · 규칙 UI-NTF-09, UI-STA-02
+  - 손으로 봄 — 못 푼 기대 `FLOOR_OPEN_CONFIRM`(코어 글을 풀지 못함)
+  - 보임 「{target}」 (소스 조각)
+  - 안 보임 화면 값 `space_status_selected_floor`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 같음 「EQ-01」 차례 — id
 
 ## UI-PRF-01 · 데이터가 안 바뀌는 조작은 다시 돌지 않는다
 
@@ -174,7 +180,10 @@
   - 보임 「최신 r3 불러오기」
   - 앞이 같음 「「변경을 버리고 불러오기」 를 체크하면 풀립니다.」 — help · button
   - 보임 「그 시나리오의 최신 r3으로 옮깁니다」 — help · button
-- [ ] 층 사용 편집 초안이 있는 동안은 바로 가기와 같은 팝오버 — 「변경을 버리고 열기」 체크 전에는 고르기가 잠긴다(설계 규칙 UI-STA-02). 체크한 뒤 고르면 연다(버리겠다고 답한 열기). — `tests/test_space_unit_search.py::test_the_search_asks_in_a_popover_while_a_floor_draft_waits` · 확신 중 · 규칙 UI-STA-02
+- [ ] 층 사용 편집 초안이 있는 동안은 블록 열기와 같은 확인 창 글이 FAB 도면 data 에 실리고(설계 규칙 UI-STA-02 · UI-NTF-09), 「확인」 을 받은 고르기(`discard`)만 연다 — 묻지 않고 온 값은 초안을 두고 열지 않는다. — `tests/test_space_unit_search.py::test_the_search_asks_like_a_block_while_a_floor_draft_waits` · 확신 중 · 규칙 UI-NTF-09, UI-STA-02
+  - 손으로 봄 — 못 푼 기대 `FLOOR_OPEN_CONFIRM`(코어 글을 풀지 못함)
+  - 보임 「{target}」 (소스 조각)
+  - 안 보임 화면 값 `space_status_selected_floor`
   - 같음 화면 값 `space_status_selected_floor` = `1F`
   - 같음 「EQ-01」 차례 — id
 
@@ -992,10 +1001,13 @@
   - 같음 「EQ-02」 — id · focus
   - 안 보임 화면 값 `space_status_unit_focus`
   - 안 보임 화면 값 `space_status_picked_unit`
-- [ ] 층 열기가 거절된 고르기(층 사용 초안이 있는데 체크 없이 온 옛 브라우저의 값 — 거름 `floor_open_allowed` 가 거짓)는 층을 열지 않고 맞춤 대상 · 고른 호기를 남기지 않으며 칸은 비운다. — `tests/test_space_unit_search.py::test_a_refused_open_leaves_no_focus_and_still_clears_the_box` · 확신 중
+- [ ] 층 열기가 거절된 고르기(층 사용 초안이 있는데 확인 창 글이 data 에 닿기 전 고른 값 — 거름 `floor_open_allowed` 가 거짓)는 층을 열지 않고 맞춤 대상 · 고른 호기를 남기지 않는다. — `tests/test_space_unit_search.py::test_a_refused_open_leaves_no_focus` · 확신 중
   - 안 보임 화면 값 `space_status_selected_floor`
   - 안 보임 화면 값 `space_status_unit_focus`
   - 안 보임 화면 값 `space_status_picked_unit`
+- [ ] 그린 epoch 와 다른 값(도면이 다시 서기 전에 고른 옛 칸) · 후보 밖 이름 · 빈 이름은 층을 열지 않고 맞춤 대상을 두지 않는다. — `tests/test_space_unit_search.py::test_a_stale_or_unknown_pick_is_quiet` · 확신 중
+  - 안 보임 화면 값 `space_status_selected_floor`
+  - 안 보임 화면 값 `space_status_unit_focus`
 - [ ] 도면에 서지 않은 호기 — 그 층은 열고 맞추지 않으며, 알림창 · Alarm 에 안내 한 마디(무엇을 · 어디서 · 까닭 — 까닭이 이름 · 층 바로 뒤라 알림창 짧은 글에 남는다)다. 버튼 곁 칸에는 그리지 않는다. — `tests/test_space_unit_search.py::test_a_unit_off_the_drawing_opens_its_floor_and_says_why_in_the_alarm` · 확신 중
   - 같음 화면 값 `space_status_selected_floor` = `1F`
   - 보임 「「…」 C1 1F · 」 (틀) — value
@@ -1005,28 +1017,25 @@
   - 안 보임 info — info
   - 안 보임 「「EQ-02」」 — value
 - [ ] 비활성 층도 연다(층 목록 표 「비활성 층」 길과 같다 — 배너가 말한다). — `tests/test_space_unit_search.py::test_an_inactive_floor_still_opens_and_takes_the_focus` · 확신 중
-  - 보임 「UP-01」 selectbox `space_status_unit_search` — options · selectbox
+  - 보임 「UP-01」
   - 같음 화면 값 `space_status_selected_floor` = `2F`
   - 같음 「UP-01」 차례 — id
   - 보임 「비활성 층」 — value · caption
 - [ ] 층 배치 편집 토글은 FAB 회차에 걷혀(위젯 상태) 찾기로 연 층은 늘 보기로 선다 — 그래도 맞춤 대상이 편집 회차에 닿으면 배치 편집기 data 에도 한 번만 실린다. — `tests/test_space_unit_search.py::test_the_layout_editor_takes_the_same_one_time_focus` · 확신 중
   - 다름 「view」 — mode
   - 안 보임 화면 값 `space_status_unit_focus`
-- [ ] 콜백이 고르기 칸을 비운다 — FAB 에 돌아와 같은 설비를 다시 골라도 새 토큰으로 다시 맞춘다. 모듈은 제 설비명으로 찾는다(브라우저가 묶음째 맞춘다). — `tests/test_space_unit_search.py::test_the_same_name_again_moves_again_with_a_new_token` · 확신 중
+- [ ] FAB 에 돌아와 같은 설비를 다시 골라도 새 토큰으로 다시 맞춘다(칸은 브라우저가 고를 때마다 비운다). 모듈은 제 설비명으로 찾는다(브라우저가 묶음째 맞춘다). — `tests/test_space_unit_search.py::test_the_same_name_again_moves_again_with_a_new_token` · 확신 중
   - 같음 「MOD-1B」 차례 — id
 - [ ] 색 기준 「필요 단축」 이면 연 층은 오늘로 선다 — FAB 배치 편집 중(필요 단축이 쉬어 FAB 은 세션 기준일)에 찾아도 후보의 자리 · 알림 날은 연 층이 그릴 날이다. 맞춤은 그 도면이 그 날 그리는 호기에만 실리고, 그 날 빠진 호기는 그 날로 알린다(세션 기준일은 반출일 너머). — `tests/test_space_unit_search.py::test_the_search_judges_a_unit_on_the_day_the_opened_floor_draws` · 확신 중
   - 보임 「반출/이설」 (조건부) — value
   - 안 보임 화면 값 `space_status_picked_unit` (조건부)
-- [ ] FAB 전체에만 — 자리 줄 바로 밑, 배치 편집 토글 위 한 줄. 라벨은 접고 자리 글이 「설비 찾기」 이며 값은 비어 선다. 선택지는 층이 정해진 설비명(층 미정 FLOAT-01 은 없다)이고 층 · 상태를 붙이지 않는다. 층 상세에는 서지 않는다. — `tests/test_space_unit_search.py::test_the_search_stands_only_on_the_fab_right_under_the_place_row` · 확신 중
-  - 같음 「설비 찾기」 — placeholder · selectbox
-  - 같음 「EQ-01 · EQ-02 · MOD-1A · MOD-1B · MOD-1C · N-01 · OUT-01 · TRAY-01 · UP-01」 차례 — options · selectbox
-  - 같음 「space_status_floor_jump_fab」
+- [ ] 후보는 FAB 도면 data `find` — 층이 정해진 설비명(층 미정 FLOAT-01 은 없다)을 자연 정렬로, 층 이름은 따로 한 번씩 싣는다(층 열기 확인 창 `{target}`). 사이드바 「Space 도면」 상자에는 찾기 줄이 없어 자리 줄 바로 다음이 배치 편집 토글이고, 층 상세 도면에는 후보가 없다. — `tests/test_space_unit_search.py::test_the_search_rides_the_fab_drawing_head_and_not_the_sidebar_box` · 확신 중
+  - 같음 「C1 1F · C1 2F」 차례 — floors
+  - 안 보임 「space_status_unit_search」 (소스 조각)
   - 같음 「space_fab_edit_mode」
-  - 안 보임 「space_status_unit_search」 — selectbox
-- [ ] FAB 배치 편집을 켠 동안에도 자리 줄 밑에 서고, 고르면 그 층이 열려 첫 회차 도면이 맞춘다 (FAB 편집 토글은 층에서 걷혀 층은 보기로 선다). — `tests/test_space_unit_search.py::test_the_search_works_while_the_fab_layout_is_being_edited` · 확신 중
-  - 같음 「fab」 — scope
-  - 다름 「view」 — mode
-  - 같음 「space_fab_edit_mode」
+  - 안 보임 「find」 (소스 조각)
+- [ ] FAB 배치 편집기 도구 줄에도 같은 후보로 서고, 고르면 그 층이 열려 첫 회차 도면이 맞춘다 (FAB 편집 토글은 층에서 걷혀 층은 보기로 선다). 적용하지 않은 편집이 있는 동안의 잠금은 브라우저 몫이다(자산 글자 시험). — `tests/test_space_unit_search.py::test_the_search_works_while_the_fab_layout_is_being_edited` · 확신 중
+  - 보임 「EQ-01」 — units · find · scope · mode
   - 같음 화면 값 `space_status_selected_floor` = `1F`
   - 같음 「view」 — mode
   - 같음 「EQ-01」 차례 — id

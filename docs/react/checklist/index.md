@@ -3,15 +3,15 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓고, `tests/test_react_checklist.py` 가 낡음을 막는다.
 
 - **무엇.** 지금 앱의 화면 시험(AppTest)이 지키던 「무엇이 보이면 정상」 을 화면마다 모았다. React 로 옮긴 화면의 끝 조건(머리 없는 브라우저 확인 · 검수)으로 쓴다. 판정 문장이 몸통, 설계 규칙 id 는 묶음 머리다.
-- **범위.** AppTest 에 닿는 `test_` 함수 전부 3207개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2860개(확신 상 · 중이 하나라도 있는 것 1750 · 하뿐인 것 1110 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 347개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
-- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7901개 — 그 가운데 화면에서 찾을 글 · 요소 6235개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2262개 · 손으로(문장으로) 볼 항목 630개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
+- **범위.** AppTest 에 닿는 `test_` 함수 전부 3218개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2871개(확신 상 · 중이 하나라도 있는 것 1751 · 하뿐인 것 1120 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 347개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
+- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7929개 — 그 가운데 화면에서 찾을 글 · 요소 6255개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2268개 · 손으로(문장으로) 볼 항목 634개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
 - **꼴.** 화면마다 `<화면 id>.json`(기계용 — 머리 없는 브라우저 확인이 읽음) · `<화면 id>.md`(사람용). 칸 뜻은 `index.json` 의 `fields`. 줄 번호 · 펼친 수 · 날짜는 싣지 않는다.
 
 ## 화면
 
 | 화면 id | 이름 | 항목 | 상 | 중 | 하 | 화면에서 찾을 것 있음 | 손으로 | 파일 |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| `home` | HOME | 607 | 24 | 246 | 337 | 387 | 142 | [home.md](home.md) · [home.json](home.json) |
+| `home` | HOME | 608 | 24 | 246 | 338 | 388 | 142 | [home.md](home.md) · [home.json](home.json) |
 | `capa_chatbot` | Capa Chatbot (구현중) | 23 | 5 | 13 | 5 | 12 | 6 | [capa_chatbot.md](capa_chatbot.md) · [capa_chatbot.json](capa_chatbot.json) |
 | `scenario_management` | 시나리오 관리 | 417 | 24 | 96 | 297 | 294 | 87 | [scenario_management.md](scenario_management.md) · [scenario_management.json](scenario_management.json) |
 | `static_capa` | Static Capa | 21 | 2 | 9 | 10 | 18 | 2 | [static_capa.md](static_capa.md) · [static_capa.json](static_capa.json) |
@@ -24,7 +24,7 @@
 | `required_shortening` | 필요 단축 일정 | 124 | 4 | 80 | 40 | 85 | 27 | [required_shortening.md](required_shortening.md) · [required_shortening.json](required_shortening.json) |
 | `constraint_simulation` | 제약 시뮬레이션 | 109 | 4 | 83 | 22 | 93 | 10 | [constraint_simulation.md](constraint_simulation.md) · [constraint_simulation.json](constraint_simulation.json) |
 | `available_equipment_status` | 가용설비 현황 | 475 | 56 | 260 | 159 | 326 | 100 | [available_equipment_status.md](available_equipment_status.md) · [available_equipment_status.json](available_equipment_status.json) |
-| `space_status` | Space 현황 | 492 | 40 | 242 | 210 | 349 | 88 | [space_status.md](space_status.md) · [space_status.json](space_status.json) |
+| `space_status` | Space 현황 | 493 | 40 | 243 | 210 | 349 | 88 | [space_status.md](space_status.md) · [space_status.json](space_status.json) |
 | `actual_efficiency` | 효율 실적 (구현중) | 14 | 3 | 0 | 11 | 7 | 7 | [actual_efficiency.md](actual_efficiency.md) · [actual_efficiency.json](actual_efficiency.json) |
 | `actual_upeh` | UPEH 실적 (구현중) | 13 | 2 | 0 | 11 | 7 | 6 | [actual_upeh.md](actual_upeh.md) · [actual_upeh.json](actual_upeh.json) |
 | `yield_actual` | 수율 실적 (구현중) | 12 | 1 | 0 | 11 | 7 | 5 | [yield_actual.md](yield_actual.md) · [yield_actual.json](yield_actual.json) |
@@ -35,7 +35,7 @@
 | `reference_integrity` | Dynamic Capa | 42 | 7 | 21 | 14 | 24 | 13 | [reference_integrity.md](reference_integrity.md) · [reference_integrity.json](reference_integrity.json) |
 | `wip_status` | 표준 대비 재공 현황 (구현중) | 9 | 3 | 5 | 1 | 4 | 5 | [wip_status.md](wip_status.md) · [wip_status.json](wip_status.json) |
 | `internal_modules` | 모듈 | 8 | 1 | 4 | 3 | 8 | 0 | [internal_modules.md](internal_modules.md) · [internal_modules.json](internal_modules.json) |
-| `admin_area` | Admin Area | 501 | 16 | 170 | 315 | 358 | 113 | [admin_area.md](admin_area.md) · [admin_area.json](admin_area.json) |
+| `admin_area` | Admin Area | 510 | 16 | 170 | 324 | 363 | 117 | [admin_area.md](admin_area.md) · [admin_area.json](admin_area.json) |
 | `voc` | VOC | 61 | 3 | 33 | 25 | 39 | 12 | [voc.md](voc.md) · [voc.json](voc.json) |
 | `_shared` | 공용 부품 · 껍데기 | 347 | 0 | 0 | 0 | 209 | 73 | [_shared.md](_shared.md) · [_shared.json](_shared.json) |
 
@@ -61,7 +61,7 @@
 | UI-NTF-06 | 알림 짧은 글은 무엇을 · 어디서 | SHOULD · 확정 | 6 | `home` · `scenario_management` · `reference_data` · `required_shortening` · `available_equipment_status` · `space_status` | 이 짧은 글만 읽고 어디로 갈지 아나? |
 | UI-NTF-07 | 반복된 같은 알림은 묶고 그때만 시선을 끈다 | MUST · 확정 | 3 | `process_capa_detail` · `constraint_simulation` · `available_equipment_status` | 이 알림이 1분에 열 번 나면 화면은 어떻게 되나? |
 | UI-NTF-08 | 데이터 때문에 못 그린 자리는 「데이터 Error」 마크 | MUST · 확정 | 14 | `home` · `scenario_management` · `static_capa` · `reference_data` · `standard_target_capa` · `calculation_result` · `process_capa_detail` · `constraint_simulation` · `available_equipment_status` · `space_status` · `admin_area` | 이 오류가 나면 이 화면 · 구획을 그리지 못하나? 볼 것이 없을 뿐이면 평문, 곁에 고칠 입력이 있으면 곁 거부다 — 못 그린 자리에 마크 말고 오류 글이 남았나? |
-| UI-NTF-09 | 되돌릴 수 없는 결과는 누르기 전에 보이게 | SHOULD · 확정 | 15 | `home` · `scenario_management` · `static_capa` · `load_conversion` · `standard_target_capa` · `available_equipment_status` · `space_status` · `reference_integrity` · `admin_area` · `voc` | 이 단추를 잘못 눌렀을 때 되돌릴 길이 있나? 없다면 그 결과가 누르기 전에 보이나(풍선 · 확인 창 · 곁 한 줄)? 확인 창 글이 값 줄 · 체크 글의 수를 넘어 문장을 늘어놓지 않나? |
+| UI-NTF-09 | 되돌릴 수 없는 결과는 누르기 전에 보이게 | SHOULD · 확정 | 16 | `home` · `scenario_management` · `static_capa` · `load_conversion` · `standard_target_capa` · `available_equipment_status` · `space_status` · `reference_integrity` · `admin_area` · `voc` | 이 단추를 잘못 눌렀을 때 되돌릴 길이 있나? 없다면 그 결과가 누르기 전에 보이나(풍선 · 확인 창 · 곁 한 줄)? 확인 창 글이 값 줄 · 체크 글의 수를 넘어 문장을 늘어놓지 않나? |
 | UI-NTF-10 | 진단 글에도 복사 단추 | SHOULD · 확정 | 1 | `home` | 이 글을 사람이 손으로 옮겨 적게 되나? |
 | UI-LAY-01 | 설정은 사이드바 설정 상자 | MUST · 확정 | 2 | `available_equipment_status` · `_shared` | 이 단추는 공용 값을 고치는 팝업을 여나? 그렇다면 사이드바 설정 상자다. |
 | UI-LAY-02 | 조건은 사이드바 조회 조건 패널 하나 | MUST · 확정 | 4 | `actual_efficiency` · `actual_upeh` · `yield_actual` · `reference_integrity` · `wip_status` | 이 조건을 바꾸면 이 화면 결과가 바뀌나? 아니면 줄을 세우지 않는다. 공정이면 이 화면은 보내나 · 받나 · 따라가나(다섯 규칙 가운데 어디)? 공용 값을 이 두 모듈 밖에서 만지지 않나? |

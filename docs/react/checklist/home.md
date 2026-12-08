@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/home.py` · 주소 `home`
-- 항목 607(확신 상 24 · 중 246 · 하 337) · 화면에서 찾을 것이 있는 항목 387 · 손으로 볼 항목 142 · 찾을 것 1281(화면 글 · 요소 862)
+- 항목 608(확신 상 24 · 중 246 · 하 338) · 화면에서 찾을 것이 있는 항목 388 · 손으로 볼 항목 142 · 찾을 것 1288(화면 글 · 요소 867)
 - 기계용: [`home.json`](home.json)
 
 ## UI-CON-04 · 같은 꼴은 공용 부품 하나
@@ -1424,6 +1424,14 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
   - 보임 「아직 돈 회차가 없습니다.」 — value · caption
 - [ ] (turning on without an official week is refused) — `tests/test_auto_official_update_tab.py::test_turning_on_without_an_official_week_is_refused` · 확신 하
   - 보임 「공식버전에 n주차(W##) 표시가 있어야 합니다」 — value · error
+- [ ] (home leaves the unapplied month out of every lob view) — `tests/test_bottleneck_unapplied_months.py::test_home_leaves_the_unapplied_month_out_of_every_lob_view` · 확신 하
+  - 같음 「DEMO_Chip_Attach」
+  - 같음 「DEMO_Wafer_Inspect」
+  - 안 보임 「DEMO_Wafer_Inspect」 (소스 조각) — seen_lob · session_state
+  - 안 보임 「DEMO_Wafer_Inspect」 (소스 조각) — seen_detail · session_state
+  - 같음 「0.0%」
+  - 같음 「DEMO_Chip_Attach」 — value · session_state
+  - 같음 「DEMO_Wafer_Inspect」 — value · session_state
 - [ ] 콜백은 `app.py` 의 실행 핀 밖(스크립트 본문 전)에서 돈다. 유효성 확인·프로필 읽기·쓰기가 연결마다 인스턴스를 새로 만들지 않게 콜백이 스스로 핀을 잡는다 — 「읽기 N + 핀 1」. — `tests/test_comparison_profile_writeback.py::test_a_comparison_callback_builds_the_database_instance_once` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] 메우는 것은 **같은 시나리오**의 빈 리비전뿐이다. 남의 시나리오는 채워 주지 않는다. — `tests/test_comparison_profile_writeback.py::test_a_different_scenario_with_a_blank_revision_is_left_alone` · 확신 하

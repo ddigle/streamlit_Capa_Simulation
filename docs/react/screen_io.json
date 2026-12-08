@@ -17,21 +17,21 @@
  "totals": {
   "groups": 29,
   "screens": 26,
-  "session_sites": 1442,
-  "session_slots": 96,
+  "session_sites": 1440,
+  "session_slots": 94,
   "unclassified": 0,
   "by_bucket": {
    "S": 137,
    "B": 574,
    "R": 139,
-   "X": 592,
+   "X": 590,
    "?": 0
   },
   "slots_by_bucket": {
    "S": 10,
    "B": 25,
    "R": 18,
-   "X": 43,
+   "X": 41,
    "?": 0
   },
   "catalog_rows": 213,
@@ -16563,7 +16563,7 @@
      "layer": "서비스",
      "module": "services.fab_layout",
      "function": "floor_label",
-     "sites": 22
+     "sites": 23
     },
     {
      "layer": "서비스",
@@ -18913,7 +18913,7 @@
      "key": "discard_key",
      "label": "위젯 장치",
      "slot": true,
-     "sites": 2
+     "sites": 1
     },
     {
      "group": "X",
@@ -19330,13 +19330,6 @@
     },
     {
      "group": "X",
-     "key": "widget_key",
-     "label": "위젯 장치",
-     "slot": true,
-     "sites": 1
-    },
-    {
-     "group": "X",
      "key": "{DOWNTIME_EDITOR_KEY}_applied_view",
      "label": "회차 · 위젯 장치",
      "slot": false,
@@ -19364,7 +19357,7 @@
     "BF": 17,
     "BQ": 9,
     "R": 60,
-    "X": 216
+    "X": 214
    },
    "catalog": [
     {
@@ -20694,7 +20687,7 @@
      "layer": "바탕",
      "module": "alerts",
      "function": "state",
-     "sites": 23
+     "sites": 25
     },
     {
      "layer": "바탕",
@@ -24565,13 +24558,6 @@
     },
     {
      "group": "X",
-     "key": "intro_teaser_requested",
-     "label": "위젯 장치",
-     "slot": false,
-     "sites": 2
-    },
-    {
-     "group": "X",
      "key": "key",
      "label": "위젯 장치",
      "slot": true,
@@ -24709,7 +24695,7 @@
     "BT": 30,
     "BQ": 1,
     "R": 13,
-    "X": 70
+    "X": 68
    },
    "catalog": [
     {
@@ -25438,6 +25424,7 @@
     "src/capa_simulation/equipment_scenario_activation.py",
     "src/capa_simulation/extra_process_drive.py",
     "src/capa_simulation/extra_process_intake.py",
+    "src/capa_simulation/file_replace.py",
     "src/capa_simulation/frame_sharing.py",
     "src/capa_simulation/home_state.py",
     "src/capa_simulation/korea_time.py",
@@ -25558,6 +25545,12 @@
      "layer": "바탕",
      "module": "extra_process_intake",
      "function": "install_source",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "file_replace",
+     "function": "replace_file",
      "sites": 1
     },
     {
