@@ -188,8 +188,15 @@ def expiry_notes(now: int | None = None) -> list[dict[str, Any]]:
 
 
 def frame_notes() -> list[dict[str, Any]]:
-    """바깥 틀 `shell/alerts` 에 더할 운영 알림 — 상태 알림 뒤 로그인 최대 시간 알림."""
-    return [*state_notes(), *expiry_notes()]
+    """바깥 틀 `shell/alerts` 에 더할 운영 알림 — 상태 알림 뒤 로그인 최대 시간 알림. 어느 몫이
+    넘어져도(빌린 모듈을 들이다 넘어짐 등) 그 몫만 빼고 상태 창구는 선다."""
+    notes: list[dict[str, Any]] = []
+    for part in (state_notes, expiry_notes):
+        try:
+            notes.extend(part())
+        except Exception:  # noqa: BLE001 — 운영 알림이 상태 창구를 멈추지 않는다
+            _LOGGER.exception("운영 알림 %s 을 짓지 못했습니다.", part.__name__)
+    return notes
 
 
 # --------------------------------------------------------------------------- 서버 재시작

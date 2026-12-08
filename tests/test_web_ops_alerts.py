@@ -192,6 +192,18 @@ def test_a_failing_alert_branch_is_skipped(
     assert "start_check" in caplog.text
 
 
+def test_a_failure_before_any_branch_still_leaves_the_status_answer_standing(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken() -> list[Any]:
+        raise ImportError("데모 — 빌린 모듈을 들이다 넘어짐")
+
+    monkeypatch.setattr(ops_alerts, "_borrowed", broken)
+
+    assert ops_alerts.frame_notes() == []
+    assert "state_notes" in caplog.text
+
+
 def test_the_load_alert_reads_the_recent_tabs_of_api_requests(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
