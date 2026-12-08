@@ -497,8 +497,7 @@ Top_Dummy 줄  부하량 = 0 (줄은 남김)
 
 ### B/N
 
-- 월별 유효 확보율이 가장 낮은 공정이 B/N Top 1이다.
-- 동률이면 공정명 오름차순 첫 공정을 사용한다.
+- 월별 유효 확보율이 가장 낮은 공정(그 달 미적용 공정 빼기 — 「HOME 얹기」)이 B/N Top 1, 동률이면 공정명 오름차순 첫 공정이다.
 - `B/N Density Capa = Density 부하량 × 확보율`
 - `Wafer Capa = Wafer 부하량 × 확보율`
 
@@ -884,9 +883,9 @@ BDQ(Core_Data)에 공정 이름조차 없는 공정을 판 한 벌로 받아 등
 HOME 은 원데이터 계산 위에 화면 조건을 얹는다. 순서는 원데이터 확보율 → 확보율 보정 → 선행 B/O 이고, 공정 Capa 상세의
 HOME 표시 확보율 줄도 같은 함수(`home_display_rates`)를 쓴다.
 
-- **HOME `Wafer 계획` 은 Dummy 계열을 뺀 합(원천 집계 기준)이다**(2026-11-22 사용자 결정 — 6장 「부하량」). 같은
+- **HOME `Wafer 계획` 은 Dummy 계열을 뺀 합(원천 집계 기준)이다**(2026-11-22 사용자 결정 — 「부하량」). 같은
   거른 값을 공식 요약 · 입장 화면 Summary · 선행 B/O · 비교 GAP(비교 계획도 같은 정의) · 제품별 비중 Wafer 분모 ·
-  필요 단축 일정 「Wafer 계획」 줄(2026-11-22 답 Q5 — `required_shortening_panel._lob_rows` 가 셋째 원소를 읽는다)이 쓰고,
+  필요 단축 일정 「Wafer 계획」 줄(2026-11-22 답 Q5 — `required_shortening_panel._lob_rows`)이 쓰고,
   같은 HOME 표의 `Wafer Capa` · 연간 Total · B/N Top 5 · 상세 B/N 의 Wafer Capa 도 그 월 합에서 낸다 — 거르지 않은 합을
   곱하면 확보율 100% 에서 Wafer Capa 가 Wafer 계획을 넘어 표가 스스로 어긋난다(2026-11-22 사용자 답 Q10, `docs/TODO.md`).
   HOME 계산 함수(`get_home_simulation` · `get_home_lob_without_edp` · `get_home_comparison_plan`)는 거른 프레임만
