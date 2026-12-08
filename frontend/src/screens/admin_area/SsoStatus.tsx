@@ -43,11 +43,11 @@ function Caption(props: { line: CaptionLine | string; icon?: string | undefined;
   )
 }
 
-export function SsoPanel(props: { section: Extract<SsoSection, { visible: true }> }) {
+export function SsoPanel(props: { section: Extract<SsoSection, { visible: true }>; onOpen?: () => void }) {
   const { section } = props
   const { conclusion } = section
   return (
-    <Expander title={section.title} icon="verified_user" name="sso_status">
+    <Expander title={section.title} icon="verified_user" name="sso_status" {...(props.onOpen ? { onOpen: props.onOpen } : {})}>
       <DiagnosticCopy text={section.copy} name="sso_status" />
       {conclusion.kind === 'error' ? (
         <Notice kind="error" icon={conclusion.icon ?? 'gpp_bad'}>

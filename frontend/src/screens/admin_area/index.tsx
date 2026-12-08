@@ -216,9 +216,12 @@ export default function AdminArea() {
   const diag = useAdminDiag(() => Boolean(blocks) && !blocked())
   const sections = diag.data?.blocks['admin_area/diag']
   // 「통합인증 점검」 — 꺼짐 + 개발(개발 PC · 이 시험 빌드)은 visible 거짓이라 그리지 않는다.
-  const sso = useAdminSso(() => Boolean(blocks) && !blocked()).data?.blocks['admin_area/sso_status']
+  // 펼 때 다시 묻는다(onOpen) — 지금 펼침은 회차마다 다시 지어 사건 고리 · 누계가 늘 그때 값이다.
+  const ssoQuery = useAdminSso(() => Boolean(blocks) && !blocked())
+  const sso = ssoQuery.data?.blocks['admin_area/sso_status']
   // 「접속 명단」 — 통합인증 · S3 명단이 켜진 서버의 실제 개발자에게만(그 밖은 visible 거짓).
-  const access = useAdminAccess(() => Boolean(blocks) && !blocked()).data?.blocks['admin_area/access_list']
+  const accessQuery = useAdminAccess(() => Boolean(blocks) && !blocked())
+  const access = accessQuery.data?.blocks['admin_area/access_list']
   // 「그 화면으로」 가 실은 대상 — 그 펼침을 열고 한 번 쓰고 비운다(지금 알림 칸 _on_goto → open_* 콜백).
   const [arrival, setArrival] = useScreenValue<{ kind?: string } | null>(SCREEN, 'goto_target', null)
   useEffect(() => {
@@ -296,8 +299,8 @@ export default function AdminArea() {
           통합인증 점검 → 접속 명단 → 탭. */}
       {sections?.bdq.visible ? <BdqPanel section={sections.bdq} /> : null}
       {sections?.sync.visible ? <SyncPanel section={sections.sync} /> : null}
-      {sso?.visible ? <SsoPanel section={sso} /> : null}
-      {access?.visible ? <AccessListPanel section={access} /> : null}
+      {sso?.visible ? <SsoPanel section={sso} onOpen={() => void ssoQuery.refetch()} /> : null}
+      {access?.visible ? <AccessListPanel section={access} onOpen={() => void accessQuery.refetch()} /> : null}
       {tabs.length ? (
         <div
           className="adm-tabs-box"

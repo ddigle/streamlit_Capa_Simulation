@@ -18,6 +18,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import os
 import subprocess
 import sys
 import time
@@ -27,7 +28,15 @@ from typing import Any
 
 import pytest
 from asgi_driver import http
-from grade_support import DEMO_DEVELOPER, DEMO_EDITOR, current_world, operational_grades
+from grade_support import (
+    ADDED_AT,
+    DEMO_DEVELOPER,
+    DEMO_EDITOR,
+    S3_ENVIRON,
+    current_world,
+    install_fake_bucket,
+    operational_grades,
+)
 from sso_support import CLIENT_ID, LOGINID, OTHER_LOGINID, signing, sso_secret, use_config
 
 from capa_simulation import alerts, settings
@@ -191,6 +200,34 @@ def test_on_serves_the_facts_and_the_event_ring_without_any_secret(
     assert section["boot"] is None
 
 
+def test_the_environment_table_downloads_through_the_table_csv_path(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """새 창구의 표도 표 도구 막대 CSV 길(`/tables/csv` — 화면 값 창구를 다시 불러 원본 프레임을
+    잡음)로 내려받는다 — 칸 머리는 프레임 열 이름, 값에 비밀값이 없다."""
+    from urllib.parse import quote, urlencode
+
+    use_config()
+    _as(monkeypatch, LOGINID)
+    section, _raw = _section(host)
+    assert section["environment"]["csv"] is True
+    pointer = "/blocks/" + admin_access.SSO_BLOCK.replace("/", "~1") + "/environment"
+    target = f"{V}/tables/csv?" + urlencode(
+        {"src": "/admin/sso-status", "ptr": pointer}, quote_via=quote
+    )
+
+    response = http(host, "GET", target, headers={"x-capa-tab": "tab-sso"})
+
+    body = json.loads(response.body)
+    assert response.status == 200, body
+    data = body["data"]
+    assert data["head"].lstrip("\ufeff").startswith("환경변수,상태,까닭")
+    joined = "\n".join(data["rows"])
+    assert names.ENV_SECRET in joined
+    for secret in _secrets():
+        assert secret not in joined
+
+
 def test_the_copy_text_is_the_status_text_without_the_portal_values(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -269,21 +306,70 @@ def _strip(note: Mapping[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in note.items() if key not in {"page", "href"}}
 
 
-@pytest.mark.parametrize("admin", [True, False])
-def test_the_access_list_notes_are_the_current_alerts(
-    monkeypatch: pytest.MonkeyPatch, admin: bool
-) -> None:
-    """S3 명단이 켜진 서버 — 못 읽음 · 새 스스로 등록 · 등급 파일 못 읽음이 선 장면에서 지금 표지와
-    같다(개발자 회차는 글이 서고, 그 밖은 글 없는 해소 표지)."""
-    from capa_simulation.auth import grade_store
+def _scene(monkeypatch: pytest.MonkeyPatch, scene: str) -> None:
+    """접속 명단 알림이 서는 장면 넷(가짜 버킷 · 합성 명단).
 
-    cfg = operational_grades(monkeypatch)
-    world = current_world()
-    assert world is not None
-    world.bucket.fail("get", cfg.access_object_key)
-    world.bucket.fail("get", grade_store.object_key(cfg))
+    - `held` — 한 번 읽은 뒤 명단 · 등급 파일 읽기 실패(`AD-08` 지난 명단 · `AD-25` 기억해 둔 등급)
+    - `unread` — 기동 첫 읽기부터 명단 실패(`AD-08` 개발자만 들어옴)
+    - `seeded` — 명단 파일 · 표지 없음(`AD-09` 환경변수 첫 버전)
+    - `self` — 최근 30일 스스로 등록해 명단에 있는 사람(`AD-19`)
+    """
+    from capa_simulation.auth import grade_store
+    from capa_simulation.auth.access import VIA_SELF, ListChange, ListDocument, ListEntry
+
+    if scene == "held":
+        cfg = operational_grades(monkeypatch)
+        world = current_world()
+        assert world is not None
+        world.bucket.fail("get", cfg.access_object_key)
+        world.bucket.fail("get", grade_store.object_key(cfg))
+        access_store.read_at_start(cfg, now=int(time.time()))
+        grade_store.read_at_start(cfg, now=int(time.time()))
+        return
+    bucket = install_fake_bucket(monkeypatch)
+    cfg = use_config(
+        {
+            names.ENV_ACCESS_ADMINS: DEMO_DEVELOPER,
+            names.ENV_ACCESS_USERS: DEMO_EDITOR,
+            **S3_ENVIRON,
+        }
+    )
+    runtime.mark_gate_installed()
+    if scene == "unread":
+        bucket.fail("get", cfg.access_object_key)
+    elif scene == "self":
+        moment = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=2)
+        stamp = moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+        document = ListDocument(
+            revision=3,
+            entries=(
+                ListEntry(DEMO_DEVELOPER, DEMO_DEVELOPER, ADDED_AT),
+                ListEntry(DEMO_EDITOR, DEMO_EDITOR, stamp, via=VIA_SELF),
+            ),
+            changes=(ListChange(DEMO_EDITOR, stamp, access_store.CHANGE_SELF, DEMO_EDITOR),),
+        )
+        bucket.put(None, cfg.access_object_key, access_store.render_document(document))
     access_store.read_at_start(cfg, now=int(time.time()))
     grade_store.read_at_start(cfg, now=int(time.time()))
+
+
+SCENES = {
+    "held": {"AD-08", "AD-25"},
+    "unread": {"AD-08"},
+    "seeded": {"AD-09"},
+    "self": {"AD-19"},
+}
+
+
+@pytest.mark.parametrize("admin", [True, False])
+@pytest.mark.parametrize("scene", sorted(SCENES))
+def test_the_access_list_notes_are_the_current_alerts(
+    monkeypatch: pytest.MonkeyPatch, scene: str, admin: bool
+) -> None:
+    """S3 명단이 켜진 서버의 장면마다 지금 `render_access_alerts` 가 그릴 표지와 같다 — 개발자
+    회차는 그 장면의 알림이 글과 함께 서고(헛통과 막음 — 선 코드를 단언), 그 밖은 글 없는 해소
+    표지다."""
+    _scene(monkeypatch, scene)
     request_context.install_api_judge()
     now = int(time.time())
 
@@ -293,17 +379,23 @@ def test_the_access_list_notes_are_the_current_alerts(
     assert [note["code"] for note in mine] == ["AD-08", "AD-09", "AD-19", "AD-25"]
     assert [_strip(note) for note in mine] == [_strip(note) for note in current]
     assert all(note["page"] == "Admin Area" and note["href"] == "admin_area" for note in mine)
+    active = {note["code"] for note in mine if note["active"]}
     if admin:
-        assert any(note["active"] for note in mine), "헛통과 막음 — 선 알림이 있어야"
+        assert active == SCENES[scene]
         assert all(
             note["target"]["kind"] == admin_access.ACCESS_LIST_TARGET_KIND
             for note in mine
             if note["active"]
         )
+        texts = " ".join(str(note.get("short", "")) for note in mine if note["active"])
+        if scene == "unread":
+            assert "개발자만 들어옵니다" in texts
+        if scene == "held":
+            assert "지난 명단으로 판정합니다" in texts
+        for account in (DEMO_DEVELOPER, DEMO_EDITOR):
+            assert account not in json.dumps(mine, ensure_ascii=False), "알림에는 개수 · 까닭만"
     else:
-        assert not any(note["active"] for note in mine)
-        texts = [str(note.get("full", "")) for note in mine if note["active"]]
-        assert texts == []
+        assert active == set()
 
 
 def test_the_refresh_note_is_the_current_alert(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -384,13 +476,21 @@ def test_the_module_head_brings_in_no_streamlit_and_the_streamlit_entry_no_api()
         "bad = sorted(name for name in sys.modules if name.startswith('capa_simulation.api'))\n"
         "assert not bad, bad\n"
     )
+    # 통합인증 · 명단 환경변수는 빼서 꺼짐 기동(지금 `test_extra_process_drive` 의 진입 파일 시험과
+    # 같은 꼴 — 물려받은 환경 · `os.pathsep` 라 사내 관문(Windows)에서도 같다).
+    env = {
+        key: value for key, value in os.environ.items() if not key.startswith(("CAPA_", "ADFS_"))
+    }
+    env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "src"), str(ROOT)])
+    env["PYTHONIOENCODING"] = "utf-8"
     for code in (probe, entry):
         done = subprocess.run(
             [sys.executable, "-c", code],
             cwd=ROOT,
-            env={"PYTHONPATH": f"{ROOT / 'src'}:{ROOT}", "PATH": "/usr/bin:/bin"},
+            env=env,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             timeout=120,
             check=False,
         )

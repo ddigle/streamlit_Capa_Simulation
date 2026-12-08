@@ -321,11 +321,16 @@ export function DiagnosticCopy(props: { text: string; name: string }) {
  *  대상(goto_target)을 받으면 그 칸을 켜 연다(index.tsx — UI-NAV-01). */
 export const EXPANDER_SCREEN = 'admin_area'
 
-export function Expander(props: { title: string; icon: string; name: string; children: ReactNode }) {
+export function Expander(props: { title: string; icon: string; name: string; children: ReactNode; onOpen?: () => void }) {
   const [open, setOpen] = useScreenValue(EXPANDER_SCREEN, `expander.${props.name}`, false)
+  // 펼 때 값을 다시 묻는 자리(onOpen) — 지금 펼침은 회차마다 다시 짓는다(「통합인증 점검」 의 사건 고리 · 누계).
+  const toggle = () => {
+    if (!open) props.onOpen?.()
+    setOpen(!open)
+  }
   return (
     <section className="adm-expander" data-key={props.name} data-open={open || undefined}>
-      <button type="button" className="adm-expander-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="adm-expander-head" aria-expanded={open} onClick={toggle}>
         <Icon name={props.icon} />
         <span>{props.title}</span>
         <Icon name={open ? 'expand_less' : 'expand_more'} className="adm-expander-chevron" />

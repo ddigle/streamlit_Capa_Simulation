@@ -105,7 +105,7 @@ function dirty(draft: AccessDraft): boolean {
   return Object.keys(draft.grades).length > 0 || draft.removed.length > 0 || draft.added.some(filled)
 }
 
-export function AccessListPanel(props: { section: Extract<AccessSection, { visible: true }> }) {
+export function AccessListPanel(props: { section: Extract<AccessSection, { visible: true }>; onOpen?: () => void }) {
   const { section } = props
   const client = useQueryClient()
   const [draft, setDraft] = useScreenValue<AccessDraft>(SCREEN, 'access_list.draft', EMPTY_DRAFT)
@@ -175,7 +175,7 @@ export function AccessListPanel(props: { section: Extract<AccessSection, { visib
 
   if (!section.read) {
     return (
-      <Expander title={section.title} icon="group" name="access_list">
+      <Expander title={section.title} icon="group" name="access_list" {...(props.onOpen ? { onOpen: props.onOpen } : {})}>
         {actions}
         <p className="adm-caption">{section.unread}</p>
       </Expander>
@@ -192,7 +192,7 @@ export function AccessListPanel(props: { section: Extract<AccessSection, { visib
   )
 
   return (
-    <Expander title={section.title} icon="group" name="access_list">
+    <Expander title={section.title} icon="group" name="access_list" {...(props.onOpen ? { onOpen: props.onOpen } : {})}>
       {actions}
       {problem ? (
         <Notice kind="error" icon="error">

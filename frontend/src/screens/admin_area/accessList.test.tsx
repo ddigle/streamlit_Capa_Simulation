@@ -165,4 +165,66 @@ describe('접속 명단 펼침', () => {
     expect(view.container.querySelector('.adm-notice[data-kind="error"]')?.textContent).toContain('바꾸거나 지울 수 없는 줄 1개')
     expect(view.container.querySelector('[data-key="admin_area_access_list_discard"]')).not.toBeNull()
   })
+
+  it('표를 실제로 고친다 — 등급 고르기 · 「빼기」 고르고 지우기(한 항목 고르기 칸도 비워짐) · 새 사람 줄 · 저장 본문', async () => {
+    writeScreenValue('admin_area', 'expander.access_list', true)
+    const calls: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        calls.push(JSON.parse(String(init.body)))
+        const headers = new Headers({ 'Content-Type': 'application/json', 'X-Capa-Api': '1' })
+        return new Response(JSON.stringify({ data: { saved: true, level: 'success', message: '접속 명단을 저장했습니다 — 뺌 1명', done: [] }, alerts: [], versions: {} }), { status: 200, headers })
+      }),
+    )
+    const view = mount()
+    const settle = async () => {
+      await act(async () => {
+        for (let k = 0; k < 6; k += 1) await Promise.resolve()
+      })
+    }
+    const listed = view.container.querySelector('[data-key="access_list_table"]') as HTMLElement
+    const input = listed.querySelector('textarea') as HTMLTextAreaElement
+    const menu = () => document.querySelector('[data-testid="cg-pick-menu"]') as HTMLElement | null
+    const pickTyped = async (text: string) => {
+      fireEvent.keyDown(input, { key: 'Enter' })
+      fireEvent.input(input, { target: { value: text } })
+      fireEvent.pointerDown(menu()?.querySelector('[role="option"]') as HTMLElement)
+      await settle()
+    }
+    // demo.viewer(셋째 줄) 「등급」 칸 → 관리자.
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    for (let k = 0; k < 5; k += 1) fireEvent.keyDown(input, { key: 'ArrowRight' })
+    await pickTyped('관')
+    // 옆 「빼기」 칸을 골랐다가 Delete 로 비운다(한 항목 고르기 칸).
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    await pickTyped('빼')
+    fireEvent.keyDown(input, { key: 'Delete' })
+    await settle()
+    // demo.editor(둘째 줄) 「빼기」.
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    await pickTyped('빼')
+    const rows = [...listed.querySelectorAll('.cg-row:not(.cg-append)')].map((row) => [...row.querySelectorAll('[role="gridcell"]')].map((cell) => cell.textContent))
+    expect(rows[1]?.slice(5)).toEqual(['실무자', '빼기'])
+    expect(rows[2]?.slice(5)).toEqual(['관리자', ''])
+    // 새로 넣을 사람 — 끝 줄로 한 줄을 더해 계정을 친다.
+    const fresh = view.container.querySelector('[data-key="access_list_new"]') as HTMLElement
+    fireEvent.pointerDown(fresh.querySelector('.cg-append-cell') as HTMLElement, { button: 0 })
+    const freshInput = fresh.querySelector('textarea') as HTMLTextAreaElement
+    fireEvent.input(freshInput, { target: { value: 'demo.newcomer' } })
+    fireEvent.keyDown(freshInput, { key: 'Enter' })
+    await settle()
+    await act(async () => {
+      fireEvent.click(view.container.querySelector('[data-key="admin_area_access_list_save"]') as HTMLButtonElement)
+    })
+    expect(calls).toEqual([
+      {
+        grades: { 'demo.viewer': '관리자' },
+        removed: ['demo.editor'],
+        added: [{ account: 'demo.newcomer', name: '', dept: '', grade: '' }],
+        origins: { 'demo.editor': ['editor', '2026-11-20T00:10:00Z'], 'demo.viewer': ['viewer', '2026-11-20T00:10:00Z'] },
+      },
+    ])
+  })
 })
