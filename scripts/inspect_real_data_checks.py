@@ -2979,7 +2979,8 @@ def _chip_shape_section(
 # 신규 가 (1 − EDS) ÷ EDS 인 키(Dummy 식이 걸린 모양), 같은 제품(월 × 제품 × Stack × `WF 구분`)에
 # `CUSTOM` 이 갈린 키를 뺀 수다. 한 줄이면 확인 코드까지 90 자를 넘어 두 줄(`8-2C3` 무리 식 ·
 # `8-2C4` 나머지). `8-2C5` 는 `EDS비` 가 Dummy 식 갈래를 기각하지 못하는 두 자리 — 밖 키 가운데 8-2P
-# `못봄` 행을 가진 키와 `EDS비` 가 견주지 못한 키다. 판정 없음.
+# `못봄` 행을 가진 키와 `EDS비` 가 견주지 못한 키 — 와, 견주지 못한 키 가운데 EDS 를 읽지 못한
+# 키(행 없음 · 빈 칸 — 압축본만으로 「EDS 행 없음」 과 「EDS 값이 범위 밖」 을 가르게)다. 판정 없음.
 
 # 요약 `8-2C3` 에 이름째 싣는 `WF 구분` 무리 수 — 넷째부터는 `외` 한 항에 키 수만 모은다(이름은
 # 본문). 무리가 몇 개든 줄 길이가 정해진다.
@@ -3010,10 +3011,17 @@ def chip_mix_notes(mix: ChipTailMix) -> list[str]:
 
 
 def chip_miss_note(mix: ChipTailMix, unseen: int) -> str:
-    """요약 `8-2C5` 한 줄 — `못봄 d/n · EDS못견줌 u/n`(n 은 `8-2C3` 의 밖 키, d 는 8-2P `못봄` 행을
-    가진 밖 키, u 는 `ChipTailMix.eds_unusable`). `RQ_YLD` 가 없으면 `EDS못견줌 -/n` 이다."""
+    """요약 `8-2C5` 한 줄 — `못봄 d/n · EDS못견줌 u/n · EDS없음 m/n`(n 은 `8-2C3` 의 밖 키, d 는
+    8-2P `못봄` 행을 가진 밖 키, u 는 `ChipTailMix.eds_unusable`, m 은 그 가운데 EDS 를 읽지 못한 키
+    `ChipTailMix.eds_missing`). `RQ_YLD` 가 없으면 `EDS못견줌 -/n · EDS없음 -/n` 이다."""
     unusable = "-" if mix.eds_unusable is None else f"{mix.eds_unusable:,}"
-    return _note("8-2C5", f"못봄 {unseen:,}/{mix.tail:,}", f"EDS못견줌 {unusable}/{mix.tail:,}")
+    missing = "-" if mix.eds_missing is None else f"{mix.eds_missing:,}"
+    return _note(
+        "8-2C5",
+        f"못봄 {unseen:,}/{mix.tail:,}",
+        f"EDS못견줌 {unusable}/{mix.tail:,}",
+        f"EDS없음 {missing}/{mix.tail:,}",
+    )
 
 
 def _chip_mix_section(

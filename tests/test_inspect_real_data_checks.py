@@ -1423,7 +1423,7 @@ def test_the_tail_keys_count_unseen_dummy_rows_and_the_eds_they_cannot_compare(
     n = tail.group(1)
     assert (
         _summary_line(output, "8-2C5")
-        == f"- 8-2C5 못봄 {other.group(1)}/{n} · EDS못견줌 {planted}/{n}"
+        == f"- 8-2C5 못봄 {other.group(1)}/{n} · EDS못견줌 {planted}/{n} · EDS없음 0/{n}"
     )
     assert (
         "- dummy 꼴인데 앱이 Dummy 계열로 보지 않은 행(8-2P `못봄`)을 가진 밖 키 "
@@ -2709,7 +2709,7 @@ def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
     assert tail is not None
     assert _summary_line(output, "8-2C3").startswith(f"- 8-2C3 밖 {tail.group(1)} = ")
     assert _summary_line(output, "8-2C5") == (
-        f"- 8-2C5 못봄 0/{tail.group(1)} · EDS못견줌 0/{tail.group(1)}"
+        f"- 8-2C5 못봄 0/{tail.group(1)} · EDS못견줌 0/{tail.group(1)} · EDS없음 0/{tail.group(1)}"
     )
     assert "**기존 0 · 신규 있음 키**" in output and "**공정 빈 행의 생산수량**" in output
     assert output.index("**Chip 꼬리 키 덧칸**") < output.index("**Wafer `WF수(매)` 경로 값**")
@@ -2771,7 +2771,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         "- 8-2Z 키 1,234 · 몫 12.34% · L 11/22/33 · W 66/77/88",
         "- 8-2C3 밖 395 = Core 340 + Top_Dummy 30 + Buffer 12 + 외 8 + 그밖 5",
         "- 8-2C4 EDS비 31/395 · CUSTOM뺌 378/395",
-        "- 8-2C5 못봄 26/395 · EDS못견줌 44/395",
+        "- 8-2C5 못봄 26/395 · EDS못견줌 44/395 · EDS없음 2/395",
         "- 8-2P2 공정빈 4,321 · 생산 123 2.85% · N 100 · 빈칸 20 · 다른표기 3",
         "- 8-4m 묶음 57 · 어긋남 6 = 작음 4 + 큼 2 · 빈칸 1",
         "- 8-4m 실패(CatalogException)",
@@ -2799,7 +2799,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     ) == [
         "- 8-2C3 밖 0 = 그밖 0",
         "- 8-2C4 EDS비 -/0 · CUSTOM뺌 0/0",
-        "- 8-2C5 못봄 0/0 · EDS못견줌 -/0",
+        "- 8-2C5 못봄 0/0 · EDS못견줌 -/0 · EDS없음 -/0",
     ]
     # 이름이 셋 이하면 `외` 가 없고, 같은 수는 어휘 차례로 선다.
     three = replace(mix, tail=18, divisions=(("Buffer", 6), ("Core", 6), ("Top_Dummy", 6)), other=0)
@@ -2823,6 +2823,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         other=2_005,
         eds_ratio=9_998,
         eds_unusable=9_997,
+        eds_missing=9_995,
         custom_split=1_234,
     )
     widest = [

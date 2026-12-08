@@ -1381,7 +1381,7 @@
   격자 n/N · 꼬리 키 크기 · 방향 · 하위5% · 같은 계획 줄 PKG · CHIP · WF 경로 이탈 · 형제 계획 줄 합)를 두었다 — 다음 배포 8장에서 값으로 받고(그
   배포 7장 차례 5 에 「정보 줄 — 기대 없음」). 사내 리뷰 `202612011100` 은 고른 데이터셋이 원천 CSV 등록(옛 데이터셋 꼴)이라 그 꼬리 몫만 갈랐다
   — 격자 · 형제 계획 줄 나눔 · CUSTOM 갈림 기각, Chip 만 · 꼬리 키 모두 `WF 구분` 어휘 밖. **1a 등록 꼬리는 아직이다.** 다음 8장 정보 줄 `8-2C5`
-  (`못봄` · `EDS못견줌`)와 남김 `원천담당` Top_Dummy 산식 답으로 가른 뒤, C 판정을 가중 차이율 · 거친 키로 바꿀지 사용자에게 묻는다.
+  (`못봄` · `EDS못견줌` · `EDS없음`)와 남김 `원천담당` Top_Dummy 산식 답으로 가른 뒤, C 판정을 가중 차이율 · 거친 키로 바꿀지 사용자에게 묻는다.
 - [ ] **conftest 환경 지우기 준비 다섯이 함수 범위**(2026-11-13 — ⑥-3 리뷰 지적, `feat/test-env-1113`) — `_without_auto_update_opt_in` ·
   `_without_sso_environment` · `_without_object_storage_environment` · `_without_container_start_report` · `_without_internal_modules` 는 함수 범위라 모듈 ·
   세션 범위 준비가 띄우는 하위 프로세스는 창의 값을 그대로 받는다. 지금 그런 하위 프로세스는 `tests/test_review_sample.py` 의 `sample_root` 하나이고 그
