@@ -1535,7 +1535,7 @@
   세 표는 모든 등급이 같은 편집 표를 보고 권한 없는 표 · 칸만 잠근다(2026-11-18 구현 확인 보드 「고칠 것」 — 설비 마스터 표는 `read_only_data`
   잠금 갈래 `grade` + 편집 도구를 세우지 않는 `readOnly`, 작은 편집표 둘은 `locked_editor` — 같은 칸 꼴을 모든 칸 잠금 · 줄 고정 · 고르기 칸 없이). 탭
   값이 라벨 밖이면 첫 라벨로 새로 적는다(pop 하지 않음). 앞선 예 Admin Area 링크 · 「토큰 넣기」 · 「접속 명단」 도 이 판정이다. 입장 화면
-  Introduce 티저도 같다(동작 `screen.unfinished` — `intro_summary.teaser_payload` 가 `available: false` 로 보낸다, 2026-11-24 정식판 마감 2-A).
+  소개 영상(커버 바탕 · Introduce)은 이 판정 밖이다 — 운영 서버에서도 누구에게나 선다.
   Guide 옆 따라하기 창(가이드를 단 화면의 예시판 — 그림마다 「예시 화면 · 합성 샘플」)은 이 숨김 밖이다 — 운영 서버에서도 등급과 상관없이 지금처럼
   연다(`page_guide.find_howto_guide` 는 사내판 → 예시판 → md 차례만 보고 등급을 보지 않는다).
 - **판정은 동작 이름으로만 한다.** 화면 · 저장소는 등급 글자를 비교하지 않고 `grades.ACTIONS` 의 이름(`scenario.revision_save` ·

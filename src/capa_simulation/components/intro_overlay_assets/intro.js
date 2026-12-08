@@ -31,6 +31,21 @@ const SUMMARY_LABEL_ID = "capa-brand-label";
 const BOOT_STOP_ATTRIBUTE = "data-capa-boot-stop";
 // 이 탭에서 이미 들어갔다는 표시. 테마 버튼·새로고침은 새 세션을 만들지만 같은 탭이라 다시 띄우지 않는다.
 const ENTERED_KEY = "capa-intro-entered";
+// 이 브라우저가 커버 바탕에 마지막으로 건 소개 영상(원래 판) 주소 — 다음 커버는 이것을 빼고 고른다(탭을 넘어 남는다).
+const LAST_CLIP_KEY = "capa-intro-last-clip";
+// 바탕 영상 편마다의 커버 꼴(intro_overlay.INTRO_VIDEOS 셋째 칸). 모르는 값은 꼴 없이(기본 배치) 선다.
+const FILM_LOOKS = ["felt", "dusk", "night", "pixel"];
+// 커버 판 위에서만 거는 꼴 — 그 판이 커버 글자 · 단추 자리를 비워 두고 둘레를 그린다. 판이 없거나(파일이 없어 값에 `cover`
+// 가 없음) 깔리지 않으면 꼴 없이(기본 배치) 선다. 나머지 꼴(지평선 둘)은 원래 판 위에 건다.
+const COVER_LOOKS = ["felt", "pixel"];
+// 커버 판(넓은 화면의 바탕에만 까는 같은 편의 다른 판)을 쓰는 화면. 폭은 CSS 의 편마다 꼴(`@media (min-width: 761px)`)과
+// 같고, 세로로 긴 창(가로:세로 5:4 아래)과 아주 납작한 창(12:5 위)은 영상을 덮어 맞추면 비워 둔 자리가 화면 밖으로 잘려
+// 원래 판을 깐다.
+const WIDE_QUERY = "(min-width: 761px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 12/5)";
+// 편마다 꼴이 서는 화면 — CSS 의 `@media (min-width: 761px)` 와 같다. 좁은 화면은 꼴과 상관없이 한 배치라 꼴을 걸지 않는다.
+const LOOK_QUERY = "(min-width: 761px)";
+// 편이 바뀌어 커버 꼴이 바뀔 때 커버가 옅어졌다가(`outMs`) 새 꼴로 다시 서는(`inMs`) 시간.
+const LOOK_SWAP = { outMs: 240, inMs: 520 };
 const EASE = "cubic-bezier(.6,0,0,1)";
 const OUT = "cubic-bezier(.16,1,.3,1)";
 // 점점 빨라지는 곡선 — 타이틀이 라벨 자리로 빨려 들어갈 때(`handOffTitle`).
@@ -71,7 +86,7 @@ const SUMMARY_TIMING = Object.freeze({
   openChartsAt: 420,
   rows: [0, 380, 800],
 });
-// 입장 화면을 떠날 때(Detail · Summary) 타이틀이 라벨 자리로 날아가 사라지고(`flyMs`), 잠깐 쉰 뒤(`pauseMs`)
+// 입장 화면을 떠날 때(Home · Summary) 타이틀이 라벨 자리로 날아가 사라지고(`flyMs`), 잠깐 쉰 뒤(`pauseMs`)
 // 라벨이 톡 튀어나온다(`popMs`). 합쳐 1초 안이고 본래 전환은 그 뒤에 잇는다(2026-10-18 사용자 요청).
 const TITLE_HANDOFF = Object.freeze({ flyMs: 480, pauseMs: 80, popMs: 300 });
 // 요약 화면의 웨이퍼: 제자리·같은 크기·같은 속도로 돌며 20% 만 남기고 무채색이 된다(사용자 결정).
@@ -80,10 +95,8 @@ const EXIT_MS = 950;
 const FOLD_MS = 850;
 // Summary → 입장 화면(← 단추): 웨이퍼 색·그늘이 입장 모습으로 돌아가는 시간과 글자가 다시 떠오르는 시간.
 const BACK_MS = 600;
-// Introduce: 티저가 누른 단추에서 원으로 퍼지고(열기) 그 단추로 접히는(닫기) 시간. Detail 의 구멍과 같은 결이다.
+// 소개 영상 전체 화면 틀이 누른 단추에서 원으로 퍼지고(열기) 그 단추로 접히는(닫기) 시간. Home 의 구멍과 같은 결이다.
 const TEASER_MS = 850;
-// 처음 누를 때 티저를 받아 오기를 기다리는 한도. 넘기면 단추 풍선에 까닭을 달고 다시 누르게 둔다.
-const TEASER_WAIT_MS = 20000;
 // 메인 심볼 — C 링 + 3×3 다이(2026-10-07 사용자 결정, 뷰박스 100). 반지름 41 링의 오른쪽 ±35° 를 열어
 // 「C」로 두고(굵기 9 · 둥근 끝), 크기 12 · 모서리 2 다이 아홉을 28 · 44 · 60 에 둔다. 사이드바 라벨
 // (`intro_overlay.MARK_RING_PATH` · `MARK_DIE_ORIGINS`)과 탭 아이콘(`static/icons/capa_mark.svg`)이 같은
@@ -166,7 +179,7 @@ function setInert(on) {
 // 다른 자식을 inert(옛 브라우저는 aria-hidden)로 묶는다 — body 직속인 덮개 호스트도 묶여, 눈으로는 맨 위인데 누름을 받지
 // 못한다. `blockedHost` 는 호스트가 그렇게 묶였는가다. `dismissDialogs` 는 문서의 팝업(`stDialog`)마다 그 안 대화 상자에
 // Escape 를 보낸다 — 사람의 Esc 와 같은 길로 닫힌다. 닫지 못하게 연 팝업은 Escape 를 받지 않아 그대로 남는다. 보낸 키는
-// `sent` 에 적는다 — 덮개의 키 처리(Summary 의 Esc = Detail)가 그 키를 지나친다. 닫으려 한 팝업 수를 돌려준다. 고르는
+// `sent` 에 적는다 — 덮개의 키 처리(Summary 의 Esc = Home)가 그 키를 지나친다. 닫으려 한 팝업 수를 돌려준다. 고르는
 // 것은 팝업 자리이고 글(영문 「Page not found」)이 아니다.
 const STREAMLIT_DIALOG = '[data-testid="stDialog"]';
 const DIALOG_BOX = '[role="dialog"], [role="alertdialog"]';
@@ -686,6 +699,20 @@ function scene(port, gridOf) {
   let veilTween = null;
   // 입장 화면 타이틀 글자의 오른쪽 끝(CSS px, 0 이면 모른다). 그늘이 그 끝까지 짙게 덮는다(`drawVeil`).
   let titleRight = 0;
+  // 바탕 영상이 있는가. 있으면 원형 펼침이 웨이퍼 맵 대신 구멍을 열어 밑의 영상(HTML)을 보이고 그늘을 얹는다
+  // (`drawFilmVeil` — 좁은 화면은 아래 절반, 꼴 없음은 글자 쪽 왼쪽 단 · 바닥 · 머리 줄, 저녁 바다 · 밤 능선은 꼴마다,
+  // 커버 판 위 펠트 · 픽셀은 얹지 않음). 없거나 못 받으면 웨이퍼 맵이다.
+  let film = false;
+  // 원형 펼침이 처음 영상 쪽으로 열린 프레임을 메인 스레드에 한 번 알린다 — 그때 바탕 영상을 드러내고 돌린다.
+  // 장면이 아직 그리지 않는 동안(워커가 막 뜨는 중) 맨 영상이 그늘 없이 비치지 않게.
+  let revealSent = false;
+  // 바탕 영상 편의 커버 꼴(`felt` · `dusk` · `night` · `pixel`, 없으면 ""). 넓은 화면의 그늘 모양이 꼴마다 다르다.
+  // 그늘이 따라가는 자리는 메인 스레드가 보내는 타이틀 · 글자 묶음 상자다(`clear`).
+  let filmLook = "";
+  // 그 편의 꼴(배치와 상관없이 — 원래 판 · 좁은 화면에서도). Summary 가 밝은 펠트 편을 더 짙게 덮는 데 쓴다.
+  let filmTone = "";
+  let titleBox = null;
+  let mainBox = null;
   let advanceColor = [0, 0, 0, 1];
 
   // ---- 머리 줄 토글 셋(선행 B/O·선행 입고·GAP). `viewWant` 는 켜려는 모습(0·1)이다. 움직임은 달마다 하나씩의
@@ -958,6 +985,150 @@ function scene(port, gridOf) {
     g.fillStyle = grad;
     g.fillRect(0, 0, W, H);
     g.globalAlpha = 1;
+  }
+
+  // 원형 펼침 안쪽 — 바탕 영상이면 구멍(밑의 영상) + 그늘, 아니면 웨이퍼 맵 + 그늘. Summary 에서는 영상 위를
+  // 바탕색으로 덮어(look.fade 1 → 0.2 를 0 → 0.94 로) 차트가 읽히게 한다.
+  function drawBack(clock) {
+    if (!film) {
+      drawMap(clock);
+      drawVeil();
+      return;
+    }
+    g.clearRect(0, 0, W, H);
+    // 바탕 전체를 조금 가라앉힌다 — 꼴마다(`LOOK_DIM`), 꼴이 없거나 좁은 화면은 0.2. Summary 에서는 0.94 까지(밝은 펠트
+    // 편은 판 · 화면 폭과 상관없이 0.97 — 영상 속 큰 글자가 차트 밑에 비쳤다).
+    const dim = Math.max(lookDim() * veil, (filmTone === "felt" ? 0.97 : 0.94) * clamp01((1 - look.fade) / 0.8));
+    if (dim > 0.003) {
+      g.fillStyle = rgba(surface, dim);
+      g.fillRect(0, 0, W, H);
+    }
+    drawFilmVeil();
+  }
+
+  // 꼴마다 바탕 전체를 가라앉히는 몫. 펠트 · 픽셀은 커버 판(영상이 글자 자리를 비워 두고 둘레를 그린 판) 위에서만 걸려
+  // 덮지 않는다 — 펠트의 밝은 미리보기 칸에는 먹색 글자, 픽셀의 어두운 왼쪽에는 밝은 글자가 선다. 극장 자막은 조금 더.
+  const LOOK_DIM = { felt: 0, dusk: 0.24, night: 0.1, pixel: 0 };
+  function lookDim() {
+    return W > 760 && Object.prototype.hasOwnProperty.call(LOOK_DIM, filmLook) ? LOOK_DIM[filmLook] : 0.2;
+  }
+
+  // 바탕 영상 위 그늘 — 넓은 화면은 꼴마다, 좁은 화면은 꼴과 상관없이 아래 절반. 영상은 글자가 없는 쪽에서 그대로 보인다.
+  function drawFilmVeil() {
+    if (veil <= 0.003) return;
+    g.globalAlpha = veil;
+    if (W <= 760) narrowVeil();
+    else if (filmLook === "felt" || filmLook === "pixel") {
+      // 커버 판이 글자 자리를 비워 두고 둘레를 그렸다 — 그늘을 얹지 않는다.
+    } else if (filmLook === "dusk") duskVeil();
+    else if (filmLook === "night") nightVeil();
+    else sideVeil();
+    if (W <= 760 || filmLook === "night" || !filmLook) topVeil(filmLook === "night" ? 0.4 : 0.5);
+    g.globalAlpha = 1;
+  }
+
+  // 좁은 화면 — 아래 절반을 거의 덮는다(글자 묶음이 아래에 있다).
+  function narrowVeil() {
+    const up = g.createLinearGradient(0, H, 0, 0);
+    up.addColorStop(0, rgba(surface, 0.96));
+    up.addColorStop(0.3, rgba(surface, 0.9));
+    up.addColorStop(0.5, rgba(surface, 0.76));
+    up.addColorStop(0.86, rgba(surface, 0));
+    g.fillStyle = up;
+    g.fillRect(0, 0, W, H);
+  }
+
+  // 꼴 없음 — 글자 쪽 왼쪽 단(타이틀 끝 +24px 까지 거의 덮고 — 영상 속 자막이 글자 밑에 비치지 않게 — 그 뒤 화면 폭
+  // 30% 에 걸쳐 걷힘) · 바닥(단추 줄) · 왼쪽 아래 모서리.
+  function sideVeil() {
+    const hold = Math.min(0.52, Math.max(0.3, (titleRight + 24) / W));
+    const side = g.createLinearGradient(0, 0, W, 0);
+    side.addColorStop(0, rgba(surface, 0.94));
+    side.addColorStop(hold * 0.85, rgba(surface, 0.88));
+    side.addColorStop(hold + 0.06, rgba(surface, 0.66));
+    side.addColorStop(Math.min(0.97, hold + 0.36), rgba(surface, 0));
+    g.fillStyle = side;
+    g.fillRect(0, 0, W, H);
+    const foot = g.createLinearGradient(0, H, 0, H * 0.6);
+    foot.addColorStop(0, rgba(surface, 0.72));
+    foot.addColorStop(1, rgba(surface, 0));
+    g.fillStyle = foot;
+    g.fillRect(0, H * 0.6, W, H * 0.4);
+    // 왼쪽 아래 모서리 — 단추 밑 영상 속 자막(밝은 큰 글자)이 비치지 않게 한 겹 더.
+    const corner = g.createRadialGradient(0, H, 0, 0, H, W * 0.55);
+    corner.addColorStop(0, rgba(surface, 0.8));
+    corner.addColorStop(0.6, rgba(surface, 0.5));
+    corner.addColorStop(1, rgba(surface, 0));
+    g.fillStyle = corner;
+    g.fillRect(0, H * 0.3, W * 0.55, H * 0.7);
+  }
+
+  // 머리 줄(위 132px) — 심볼 · 단추 줄이 밝은 하늘에서도 읽히게.
+  function topVeil(alpha) {
+    const top = g.createLinearGradient(0, 0, 0, 132);
+    top.addColorStop(0, rgba(surface, alpha));
+    top.addColorStop(1, rgba(surface, 0));
+    g.fillStyle = top;
+    g.fillRect(0, 0, W, 132);
+  }
+
+  // 위아래 띠 높이 — CSS 의 `--bar`(`clamp(40px, 7vh, 84px)`)와 같다.
+  function duskBar() {
+    return Math.min(84, Math.max(40, H * 0.07));
+  }
+
+  // 저녁 바다(극장 자막) — 하늘 위쪽과 타이틀 뒤(밝은 하늘에서도 흰 타이틀이 읽히게), 지평선 아래 단계 · 단추 자리, 위아래
+  // 검은 띠.
+  function duskVeil() {
+    const bar = duskBar();
+    // 하늘 — 위 띠에서 타이틀 아래까지 위가 짙게(해 질 녘 하늘처럼), 타이틀 뒤에 옅은 타원 한 겹.
+    const tb = titleBox && titleBox.w > 0 && titleBox.h > 0 ? titleBox : null;
+    const reach = tb ? Math.min(H * 0.62, tb.y + tb.h + H * 0.12) : H * 0.45;
+    const sky = g.createLinearGradient(0, bar, 0, reach);
+    sky.addColorStop(0, rgba(surface, 0.6));
+    sky.addColorStop(0.55, rgba(surface, 0.42));
+    sky.addColorStop(1, rgba(surface, 0));
+    g.fillStyle = sky;
+    g.fillRect(0, bar, W, reach - bar);
+    if (tb) {
+      const rx = tb.w * 0.95;
+      const ry = tb.h * 1.5;
+      g.save();
+      g.translate(tb.x + tb.w / 2, tb.y + tb.h / 2);
+      g.scale(1, ry / rx);
+      const glow = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      glow.addColorStop(0, rgba(surface, 0.3));
+      glow.addColorStop(1, rgba(surface, 0));
+      g.fillStyle = glow;
+      g.fillRect(-rx, -rx, rx * 2, rx * 2);
+      g.restore();
+    }
+    const foot = g.createLinearGradient(0, H - bar, 0, H * 0.5);
+    foot.addColorStop(0, rgba(surface, 0.8));
+    foot.addColorStop(0.45, rgba(surface, 0.5));
+    foot.addColorStop(1, rgba(surface, 0));
+    g.fillStyle = foot;
+    g.fillRect(0, H * 0.5, W, H * 0.5 - bar);
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, W, bar);
+    g.fillRect(0, H - bar, W, bar);
+  }
+
+  // 밤 능선(땅에 선 줄) — 글자 줄이 서는 아래쪽 땅을 짙게, 오른쪽 위 단추 줄 자리를 조금.
+  function nightVeil() {
+    const top = mainBox && mainBox.h > 0 ? Math.max(H * 0.3, mainBox.y - H * 0.16) : H * 0.45;
+    const ground = g.createLinearGradient(0, H, 0, top);
+    ground.addColorStop(0, rgba(surface, 0.93));
+    ground.addColorStop(0.5, rgba(surface, 0.82));
+    ground.addColorStop(1, rgba(surface, 0));
+    g.fillStyle = ground;
+    g.fillRect(0, top, W, H - top);
+    const reach = Math.min(W * 0.4, 560);
+    const corner = g.createRadialGradient(W, 0, 0, W, 0, reach);
+    corner.addColorStop(0, rgba(surface, 0.55));
+    corner.addColorStop(1, rgba(surface, 0));
+    g.fillStyle = corner;
+    g.fillRect(W - reach, 0, reach, reach);
   }
 
   /* ------------------------------------------------------------------ Summary 차트 */
@@ -2022,6 +2193,10 @@ function scene(port, gridOf) {
     g.fillRect(0, 0, W, H);
     const L = layout();
     const rp = reduce ? 1 : clamp01((t - REVEAL_AT) / REVEAL_MS);
+    if (rp > 0 && film && !revealSent) {
+      revealSent = true;
+      port.postMessage({ type: "revealed" });
+    }
     if (rp > 0) {
       const e = reduce ? 1 : EASE(rp);
       if (e < 1) {
@@ -2031,12 +2206,10 @@ function scene(port, gridOf) {
         g.beginPath();
         g.arc(L.cx, L.cy, r0 + (R - r0) * e, 0, TAU);
         g.clip();
-        drawMap(clock);
-        drawVeil();
+        drawBack(clock);
         g.restore();
       } else {
-        drawMap(clock);
-        drawVeil();
+        drawBack(clock);
       }
     }
     drawSummary(at);
@@ -2108,6 +2281,7 @@ function scene(port, gridOf) {
       brand = m.brand || "";
       reduce = !!m.reduce;
       paused = !!m.paused;
+      film = !!m.film;
       fontStack = `"${m.family}", ${m.body || "sans-serif"}`;
       numStack = `"${m.number}", ${m.body || "sans-serif"}`;
       bodyStack = m.body || "sans-serif";
@@ -2142,8 +2316,15 @@ function scene(port, gridOf) {
     } else if (m.type === "resize") {
       resize(m.width, m.height, m.dpr);
       loop();
+    } else if (m.type === "film") {
+      film = !!m.on;
+      if (typeof m.look === "string") filmLook = m.look;
+      if (typeof m.tone === "string") filmTone = m.tone;
+      loop();
     } else if (m.type === "clear") {
       titleRight = Math.max(0, Number(m.x) || 0);
+      titleBox = m.title || null;
+      mainBox = m.main || null;
       loop();
     } else if (m.type === "summary") {
       sum = m.summary || null;
@@ -2283,7 +2464,7 @@ function startScene(canvas, init, onReply) {
       const key = m.type === "pause" || m.type === "resume" ? "run" : m.type === "summary-off" ? "summary-on" : m.type;
       // 지웠다 다시 넣어 마지막으로 받은 차례를 지킨다(Map 은 있는 키의 자리를 그대로 둔다) — 그래야
       // 되살린 장면이 resume 뒤의 resize 처럼 나중 값을 나중에 받는다.
-      if (["begin", "progress", "summary", "summary-on", "view", "run", "resize"].includes(key)) {
+      if (["begin", "progress", "summary", "summary-on", "view", "run", "resize", "film", "clear"].includes(key)) {
         replay.delete(key);
         replay.set(key, m);
       }
@@ -2316,18 +2497,9 @@ function boot(api, data) {
   registerHole();
   let overlay = null;
   let summary = null;
-  // Introduce 티저 칸(`intro_summary` 의 받은 값 JS 가 `teaser` 를 떼어 넘긴다). 오버레이를 새로 만들 때도 넘긴다.
-  let teaserState = window.__capaTeaser || null;
   const ensure = (initial) => {
-    if (!overlay) {
-      overlay = createOverlay(api, data, initial, syncToolbar);
-      if (teaserState) overlay.setTeaser(teaserState);
-    }
+    if (!overlay) overlay = createOverlay(api, data, initial, syncToolbar);
     return overlay;
-  };
-  api.setTeaser = (state) => {
-    teaserState = state;
-    if (overlay) overlay.setTeaser(state);
   };
 
   // 사이드바 앱 이름 라벨. 테마 버튼 iframe 의 스크립트가 세우고 칠한다
@@ -2351,7 +2523,7 @@ function boot(api, data) {
     summary = payload && payload.available ? payload : null;
     received = true;
     reason = payload && !payload.available && payload.reason ? String(payload.reason) : "";
-    // 요약이 없어 걷었던 오버레이(공식버전 계산 실패 뒤 Detail 등)는 새 요약이 오면 감춘 채 다시
+    // 요약이 없어 걷었던 오버레이(공식버전 계산 실패 뒤 Home 등)는 새 요약이 오면 감춘 채 다시
     // 만든다 — 그래야 새로고침 없이 사이드바 라벨이 Summary 를 다시 연다.
     if (summary && api.done) {
       api.done = false;
@@ -2440,13 +2612,40 @@ function createOverlay(api, data, initial, syncToolbar) {
   $(".btn.introduce .txt").textContent = text.introduce || "Introduce";
   introduceButton.title = text.introduce_title || "";
   const teaserLayer = $(".teaser");
-  const deckFrame = $(".teaser .deck");
-  deckFrame.title = text.introduce || "Introduce";
+  const clipText = text.film || {};
+  const deckVideo = $(".teaser .deck");
+  deckVideo.setAttribute("aria-label", clipText.label || "");
+  // 바탕 영상 — 커버 전체에 소리 없이 깔리고, 한 편이 끝나면(엔드 카드 앞) 로딩 중에는 다른 편으로 넘어가고 들어갈
+  // 수 있게 된 뒤에는 그 편을 처음부터 다시 돈다(`filmReachedEnd`). 전체 화면 틀(`deckVideo`)은 같은 편을 소리와 함께
+  // 끝까지 본다. 목록은 처음 뜰 때의 값(`data.videos`)에 실려 온다 —
+  // 로딩 내내 바탕에 선다.
+  let films = (Array.isArray(data.videos) ? data.videos : [])
+    .filter((item) => item && item.video)
+    .map((item) => ({
+      video: String(item.video),
+      poster: item.poster ? String(item.poster) : null,
+      until: Number(item.until) > 0 ? Number(item.until) : 0,
+      look: FILM_LOOKS.includes(item.look) ? item.look : "",
+      cover: item.cover ? String(item.cover) : null,
+      coverPoster: item.cover_poster ? String(item.cover_poster) : null,
+    }));
+  const backdrop = $(".backdrop");
+  const filmBar = $(".film");
+  filmBar.setAttribute("aria-label", clipText.label || "");
+  const filmDots = $(".film-dots");
+  const filmSound = $(".film-sound");
+  const filmSoundText = $(".film-sound .txt");
+  const filmNext = $(".film-next");
+  $(".film-next .txt").textContent = clipText.next || "";
+  filmNext.title = clipText.next_title || "";
+  const filmExpand = $(".film-expand");
+  $(".film-expand .txt").textContent = clipText.expand || "";
+  filmExpand.title = text.introduce_title || "";
   const teaserBack = $(".teaser-back");
   teaserBack.title = text.teaser_back_title || "";
   teaserBack.setAttribute("aria-label", text.teaser_back_title || "");
   const teaserDetail = $(".teaser-detail");
-  teaserDetail.textContent = text.detail || "Detail";
+  teaserDetail.textContent = text.detail || "Home";
   teaserDetail.title = text.teaser_detail_title || "";
   const dock = $('[data-slot="dock"]');
   const back = $(".back");
@@ -2497,6 +2696,7 @@ function createOverlay(api, data, initial, syncToolbar) {
       number: NUMBER_FAMILY,
       body: data.font_body || "sans-serif",
       frame0,
+      film: films.length > 0,
     },
     (m) => {
       if (m.type === "hits") {
@@ -2504,6 +2704,8 @@ function createOverlay(api, data, initial, syncToolbar) {
         // 도넛을 그릴 자리가 없는 화면(휴대폰 — 시트를 접는다)에서는 제품 범례도 걷는다. 장면이 도넛 자리를
         // 말풍선 자리(`seg`)로 돌려주므로 그것으로 안다 — 두 곳에서 따로 셈하지 않는다.
         labels.classList.toggle("no-mix", !hits.some((h) => h.k === "seg"));
+      } else if (m.type === "revealed") {
+        revealFilm();
       } else if (m.type === "summary-ready") {
         prepared = !!m.ok;
         preparedWaiters.splice(0).forEach((resolve) => resolve());
@@ -2526,7 +2728,12 @@ function createOverlay(api, data, initial, syncToolbar) {
       range.selectNodeContents(node);
       right = Math.max(right, range.getBoundingClientRect().right);
     }
-    sceneHandle.post({ type: "clear", x: right });
+    // 꼴마다의 그늘(`drawFilmVeil`)이 따라가는 자리 — 타이틀과 글자 묶음(`.main`) 상자.
+    const box = (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    };
+    sceneHandle.post({ type: "clear", x: right, title: box(title), main: box(main) });
   }
   const onResize = () => {
     sceneHandle.post({ type: "resize", ...size() });
@@ -2547,6 +2754,7 @@ function createOverlay(api, data, initial, syncToolbar) {
     document.removeEventListener("keydown", onKey);
     document.removeEventListener("focusin", onFocusIn);
     window.removeEventListener("resize", onResize);
+    if (offWide) offWide();
     sceneHandle.stop();
   };
   const anim = (el, keyframes, options = {}) =>
@@ -2554,7 +2762,7 @@ function createOverlay(api, data, initial, syncToolbar) {
   const revealAnimations = new Map();
 
   /* -------------------------------------------- 보는 조건 토글 셋(선행 B/O · 선행 입고 · GAP) */
-  // Summary 머리 줄에서 Detail 오른쪽에 조금 띄워 선다(입장 화면에서는 보이지 않는다). 브라우저 안에서만 켜고
+  // Summary 머리 줄에서 Home 오른쪽에 조금 띄워 선다(입장 화면에서는 보이지 않는다). 브라우저 안에서만 켜고
   // 끈다 — 파이썬으로 아무것도 보내지 않아 rerun 이 없고, 값은 요약이 미리 보낸 `toggles` 다. 장면(워커)에는
   // 켜려는 모습만 보내고 움직임은 장면이 그린다. 상태는 이 탭이 살아 있는 동안 기억한다(`api.view` — Summary
   // 를 닫았다 다시 열어도 그대로, 새로 고치면 셋 다 꺼짐). 켤 수 없는 토글은 `aria-disabled` 로 두고 풍선에
@@ -2632,10 +2840,10 @@ function createOverlay(api, data, initial, syncToolbar) {
       });
     }
   }
-  // Space · Enter 는 단추가 스스로 click 으로 바꾼다. Esc 는 지금처럼 Detail 로 나간다(`onKey`).
+  // Space · Enter 는 단추가 스스로 click 으로 바꾼다. Esc 는 지금처럼 Home 로 나간다(`onKey`).
   toggleButtons.forEach((button) => button.addEventListener("click", () => pressToggle(button)));
 
-  // Summary 가 조립될 때 Detail 옆에 하나씩 떠오른다. 원래 화면에서 다시 열 때(`snapToSummary`)는 바로 선다.
+  // Summary 가 조립될 때 Home 옆에 하나씩 떠오른다. 원래 화면에서 다시 열 때(`snapToSummary`)는 바로 선다.
   // 떠오르는 동안(아직 투명한 동안)은 `inert` 로 묶어 Tab 이 보이지 않는 단추에 닿지 않게 하고, 마지막
   // 단추가 다 선 뒤 푼다.
   // Summary 를 열 때 「준비 중」 몫(페이지 뒤에서 만드는 GAP)이 있으면 요약 값을 **한 번** 다시 받아 온다
@@ -2811,11 +3019,11 @@ function createOverlay(api, data, initial, syncToolbar) {
     reason.textContent = stopped || "";
     const can = canEnter();
     detail.disabled = !can;
-    detailText.textContent = can ? text.detail || "Detail" : text.waiting || "";
+    detailText.textContent = can ? text.detail || "Home" : text.waiting || "";
     // Summary 는 들어갈 수 있을 때 함께 선다. 요약을 만들지 못했으면 까닭을 달고 꺼 둔다.
     const appearing = can && summaryButton.hidden;
     summaryButton.hidden = !can;
-    // 준비되는 순간 Detail 옆에 살짝 떠오른다(갑자기 튀어나오지 않게). 입장 화면에서만.
+    // 준비되는 순간 Home 옆에 살짝 떠오른다(갑자기 튀어나오지 않게). 입장 화면에서만.
     if (appearing && mode === "intro" && !reduce) {
       summaryButton.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], {
         duration: 420,
@@ -2827,8 +3035,11 @@ function createOverlay(api, data, initial, syncToolbar) {
     summaryButton.disabled = failed || !canSummary();
     if (failed) summaryButton.title = stopped || text.failed || "";
     else summaryButton.title = summaryArrived && !summary ? reasonText : text.summary_title || "";
-    // Introduce 도 들어갈 수 있을 때 선다 — 티저 받기는 rerun 이라 첫 실행 도중에 누르면 그 실행을 끊는다.
-    const showIntroduce = can && teaser.available;
+    // 전체 화면 틀의 Home 도 들어갈 수 있을 때 켜진다 — 로딩 중에 단추 줄의 크게 보기로 연 틀에서는 「준비 중」이다.
+    teaserDetail.disabled = !can;
+    teaserDetail.textContent = can ? text.detail || "Home" : text.waiting || "";
+    // Introduce 도 들어갈 수 있을 때 선다 — 단추 줄이 Home · Summary 와 함께 떠오른다. 로딩 중에는 단추 줄의 크게 보기가 같은 일을 한다.
+    const showIntroduce = can && clipReady();
     const introduceAppearing = showIntroduce && introduceButton.hidden;
     introduceButton.hidden = !showIntroduce;
     if (introduceAppearing && mode === "intro" && !reduce) {
@@ -2894,6 +3105,9 @@ function createOverlay(api, data, initial, syncToolbar) {
   function introFinished() {
     if (!alive || introDone) return;
     introDone = true;
+    showFilmBar();
+    // 떠오르던 글자가 제자리에 선 뒤 한 번 더 잰다 — 떠오르는 동안 잰 상자는 16px 아래였다.
+    postTitleClear();
     render();
     if (!ready) {
       timers.push(window.setTimeout(() => {
@@ -2912,72 +3126,373 @@ function createOverlay(api, data, initial, syncToolbar) {
     arm();
   }
 
-  /* ------------------------------------------------------------ Introduce 티저 */
-  // 티저가 있는지(`available`)와 본문(`html` — 처음 누를 때 한 번 받는다). 본문은 한 번 받으면 탭이 들고 있다.
-  let teaser = { available: false, html: null };
-  let teaserWaiters = [];
-  let deckUrl = "";
+  /* ------------------------------------------------------------ 바탕 영상 · 전체 화면 틀 */
+  // 지금 바탕에 건 편(`video` · `poster` · `until`)과 그 정적 서빙 주소. 영상은 브라우저가 받는다 — 받기 rerun 이
+  // 없어 로딩 중에도 돈다.
+  let film = null;
+  let filmFailed = false;
+  // 바탕을 드러냈는가(begin 뒤). 드러내기 전에는 장면이 바탕색을 칠해 가린다.
+  let filmShown = false;
+  // 꼴을 바꾸는 중(옅어졌다 다시 서는 사이) — 다음 영상을 겹쳐 받지 않는다. 다시 서는 애니메이션은 끝나면 걷는다.
+  let swapping = false;
+  let lookSwaps = [];
   let teaserOrigin = null;
-  function setTeaser(state) {
-    teaser = { available: !!(state && state.available), html: (state && state.html) || teaser.html };
-    if (teaser.html) teaserWaiters.splice(0).forEach((resolve) => resolve());
-    render();
+  let teaserOpener = null;
+
+  // 무작위로 고르되, 둘 이상이면 바로 전 편은 뺀다 — 넘겨받은 편(`current`, 바탕이 다음 편으로 넘어갈 때)이 없으면
+  // 이 브라우저가 바로 전에 본 편(`LAST_CLIP_KEY`)이다. 저장소를 못 쓰면 그냥 무작위다.
+  function pickClip(list, current) {
+    if (!list.length) return null;
+    let last = current || null;
+    if (!last) {
+      try {
+        last = window.localStorage.getItem(LAST_CLIP_KEY);
+      } catch (error) {
+        last = null;
+      }
+    }
+    const pool = list.length > 1 ? list.filter((item) => item.video !== last) : list;
+    const from = pool.length ? pool : list;
+    return from[Math.floor(Math.random() * from.length)];
   }
 
-  // 티저 안에서 누른 Esc 는 이 문서로 올라오지 않는다 — 같은 출처(blob)라 티저 창에 직접 건다.
-  function watchDeckKeys() {
+  // 바탕에 건 편을 「봤다」 로 적는다 — 다음에 여는 탭은 이 편을 빼고 고른다.
+  function rememberClip() {
     try {
-      deckFrame.contentWindow.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && mode === "teaser") {
-          event.preventDefault();
-          closeTeaser();
-        }
-      });
+      window.localStorage.setItem(LAST_CLIP_KEY, film.video);
     } catch (error) {
-      // 다른 출처가 되면 Esc 는 머리 줄 ← 로만 닫는다.
+      // 저장소를 못 쓰면 다음에도 그냥 무작위다.
     }
   }
 
-  // 티저를 걷을 때 재생도 멈춘다. 티저는 「재생」 때 남은 소리를 미리 잡아 두므로 층만 숨기면 40초 끝까지 커버와 앱
-  // 위에서 소리가 난다. 다시 열면 멈춘 자리에 서 있고 티저 안 `Space` 로 이어 본다.
-  function pauseTeaser() {
-    try {
-      const deck = deckFrame.contentWindow && deckFrame.contentWindow.TEASER;
-      if (deck && typeof deck.pause === "function") deck.pause();
-    } catch (error) {
-      // 다른 출처가 되면 멈출 수 없다 — 티저 안 `Space` 로 멈춘다.
-    }
+  function clipReady() {
+    return !!film && !filmFailed;
   }
 
-  async function openTeaser() {
-    if (busy || mode !== "intro" || !teaser.available) return;
+  // 한 편을 바탕에 건다. 첫 장면 그림이 먼저 서고 영상이 받히는 대로 이어진다.
+  function loadFilm(next) {
+    dropCutRestore();
+    film = next;
+    const cover = coverFits(film);
+    setLook(lookFor(film, cover));
+    const poster = cover ? film.coverPoster : film.poster;
+    if (poster) backdrop.poster = poster;
+    else backdrop.removeAttribute("poster");
+    backdrop.src = cover ? film.cover : film.video;
+    rememberClip();
+    syncFilm();
+  }
+
+  // 커버 판을 깔 수 있나 — 그 편에 커버 판이 있고, 넓은 화면이고, 이 문서에서 받지 못한 적이 없다.
+  const wide = typeof window.matchMedia === "function" ? window.matchMedia(WIDE_QUERY) : null;
+  const lookWide = typeof window.matchMedia === "function" ? window.matchMedia(LOOK_QUERY) : null;
+  const coverBroken = new Set();
+  function coverFits(item) {
+    return !!(item && item.cover && wide && wide.matches && !coverBroken.has(item.cover));
+  }
+  function looksOn() {
+    return !lookWide || lookWide.matches;
+  }
+
+  // 그 편에 걸 꼴 — 좁은 화면은 꼴이 없고, 커버 판 위에서만 서는 꼴(펠트 · 픽셀)은 그 판이 깔릴 때만 건다.
+  function lookFor(item, cover) {
+    if (!item || !looksOn()) return "";
+    return COVER_LOOKS.includes(item.look) ? (cover ? item.look : "") : item.look;
+  }
+
+  // 지금 편을 다른 판(커버 판 ↔ 원래 판)으로 갈아 끼우고 꼴을 맞춘다 — 화면이 761px · 가로세로 비를 넘나들 때, 커버 판을
+  // 받지 못했을 때, 커버로 돌아올 때(`resumeFilm`). 커버 밖(Summary · 전체 화면 틀 · 감춤)에서는 하지 않고 돌아올 때 한다.
+  // 두 판은 시각이 같아 돌던 자리 · 소리 · 재생을 그대로 잇는다. 받기 전에 다시 바뀌어도 처음 잡은 자리 하나만 잇는다.
+  let cutRestore = null;
+  function dropCutRestore() {
+    if (cutRestore) backdrop.removeEventListener("loadedmetadata", cutRestore.handler);
+    cutRestore = null;
+  }
+  function swapCut() {
+    if (!clipReady() || mode !== "intro") return;
+    const cover = coverFits(film);
+    const look = lookFor(film, cover);
+    if ((stage.dataset.look || "") !== look) setLook(look);
+    const want = cover ? film.cover : film.video;
+    if (backdrop.getAttribute("src") === want) return;
+    const at = cutRestore ? cutRestore.at : backdrop.currentTime || 0;
+    const playing = cutRestore ? cutRestore.playing : !backdrop.paused;
+    dropCutRestore();
+    const muted = backdrop.muted;
+    const poster = cover ? film.coverPoster : film.poster;
+    if (poster) backdrop.poster = poster;
+    else backdrop.removeAttribute("poster");
+    backdrop.src = want;
+    backdrop.muted = muted;
+    const handler = () => {
+      const pending = cutRestore;
+      cutRestore = null;
+      if (!pending || backdrop.getAttribute("src") !== pending.want) return;
+      try {
+        backdrop.currentTime = Math.min(pending.at, Math.max(0, (backdrop.duration || pending.at) - 0.2));
+      } catch (error) {
+        // 자리를 못 옮기면 처음부터 돈다.
+      }
+      if (pending.playing && mode === "intro" && !busy) playFilm();
+    };
+    cutRestore = { want, at, playing, handler };
+    backdrop.addEventListener("loadedmetadata", handler, { once: true });
+  }
+  let offWide = null;
+  if (wide || lookWide) {
+    const onWide = () => swapCut();
+    const watch = (query, on) => {
+      if (!query) return;
+      if (on && typeof query.addEventListener === "function") query.addEventListener("change", onWide);
+      else if (on && typeof query.addListener === "function") query.addListener(onWide);
+      else if (!on && typeof query.removeEventListener === "function") query.removeEventListener("change", onWide);
+      else if (!on && typeof query.removeListener === "function") query.removeListener(onWide);
+    };
+    watch(wide, true);
+    watch(lookWide, true);
+    offWide = () => {
+      watch(wide, false);
+      watch(lookWide, false);
+    };
+  }
+
+  function playFilm() {
+    if (!clipReady() || reduce) return;
+    const started = backdrop.play();
+    if (started && typeof started.catch === "function") started.catch(() => syncFilm());
+  }
+
+  // 커버를 떠날 때(Summary · Home · 감춤 · 전체 화면 틀) — 멈추고 소리를 끈다. 오버레이는 감추기만 하므로 두면
+  // 앱 뒤에서 계속 돈다.
+  function pauseFilm() {
+    if (!backdrop.paused) backdrop.pause();
+    backdrop.muted = true;
+    syncFilm();
+  }
+
+  // 커버로 돌아왔을 때(Summary 의 ← · 전체 화면 틀 닫기) — 소리 없이 이어 돈다.
+  function resumeFilm() {
+    if (!filmShown || mode !== "intro") return;
+    swapCut();
+    playFilm();
+  }
+
+  // 시작(begin)에는 장면에 영상이 있다는 것만 알고, 바탕은 장면이 원형 펼침을 처음 그린 프레임(`revealed`)에서
+  // 드러내고 돌린다 — 그 전에는 장면이 심볼 화면으로 가린다. 동작 줄이기를 켠 브라우저는 첫 장면 그림 한 장에서
+  // 기다린다.
+  function revealFilm() {
+    if (!clipReady() || filmShown) return;
+    filmShown = true;
+    stage.classList.add("film-on");
+    remeasure();
+    if (mode === "intro") playFilm();
+  }
+
+  // 단추 줄은 인트로 장면이 끝난 커버에서 떠오른다.
+  function showFilmBar() {
+    if (!clipReady() || mode !== "intro" || !filmBar.hidden) return;
+    filmBar.hidden = false;
+    syncFilm();
+    if (!reduce) filmBar.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 520, easing: OUT });
+  }
+
+  // 바탕을 다음 편으로 — 로딩 중 한 편이 끝났을 때(`filmReachedEnd`) · 「다음 영상」. 바로 전 편은 빼고 고르고, 켜 둔
+  // 소리는 잇는다.
+  function nextFilm() {
+    if (!clipReady() || films.length < 2 || swapping) return;
+    const audible = !backdrop.muted;
+    const next = pickClip(films, film.video);
+    const change = () => {
+      loadFilm(next);
+      backdrop.muted = !audible;
+      if (mode === "intro") playFilm();
+    };
+    // 커버가 보이는 동안 꼴이 바뀌면 — 커버(글자 · 단추 · 머리 줄 · 단추 줄)가 옅어진 뒤 편과 꼴을 함께 바꾸고 다시
+    // 선다. 그동안 커버는 누름을 받지 않는다. 다른 때(전체 화면 틀 · Summary · 떠나는 중 · 동작 줄이기)는 바로 바꾼다.
+    if (reduce || busy || mode !== "intro" || !filmShown || lookFor(next, coverFits(next)) === (stage.dataset.look || "")) {
+      change();
+      return;
+    }
+    swapping = true;
+    // 옅어졌다 다시 서는 동안 다른 동작(Home · Summary · 틀 · Enter)을 받지 않는다 — 묶인 커버에서 초점이 body 로 빠져
+    // Enter 가 Home 으로 읽혔다.
     busy = true;
-    if (!teaser.html) {
-      introduceButton.disabled = true;
-      if (typeof window.__capaTeaserRequest === "function") window.__capaTeaserRequest();
-      await Promise.race([
-        new Promise((resolve) => teaserWaiters.push(resolve)),
-        new Promise((resolve) => timers.push(window.setTimeout(resolve, TEASER_WAIT_MS))),
-      ]);
-      introduceButton.disabled = false;
-      introduceButton.title = teaser.html ? text.introduce_title || "" : text.introduce_failed || "";
-      if (!teaser.html || mode !== "intro") {
+    const entry = $(".entry");
+    const parts = [main, $(".head"), filmBar];
+    // 묶으면 브라우저가 초점을 걷는다 — 커버 안에 있던 초점(예: Home · 다음 영상)을 다시 선 뒤 되돌린다.
+    const focused = shadow.activeElement;
+    entry.inert = true;
+    filmBar.inert = true;
+    lookSwaps.forEach((a) => a.cancel());
+    lookSwaps = parts.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LOOK_SWAP.outMs, easing: "linear", fill: "forwards" }));
+    Promise.all(lookSwaps.map((a) => a.finished.catch(() => {}))).then(() => {
+      if (!alive) return;
+      if (mode !== "intro") {
+        lookSwaps.forEach((a) => a.cancel());
+        lookSwaps = [];
+        entry.inert = false;
+        filmBar.inert = false;
+        swapping = false;
         busy = false;
         return;
       }
+      change();
+      lookSwaps.forEach((a) => a.cancel());
+      lookSwaps = parts.map((el) =>
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LOOK_SWAP.inMs, delay: 80, easing: OUT, fill: "backwards" }),
+      );
+      entry.inert = false;
+      filmBar.inert = false;
+      swapping = false;
+      busy = false;
+      if (focused && focused.isConnected && !shadow.activeElement) focused.focus({ preventScroll: true });
+    });
+  }
+
+  // 커버 꼴을 건다 — 무대 표지(`data-look`, CSS)와 장면(꼴마다의 그늘).
+  function setLook(look) {
+    if (look) stage.dataset.look = look;
+    else delete stage.dataset.look;
+    // `tone` 은 그 편의 꼴(배치와 상관없이) — Summary 가 밝은 펠트 편을 더 짙게 덮는다.
+    sceneHandle.post({ type: "film", on: clipReady(), look: look || "", tone: film ? film.look : "" });
+    remeasure();
+  }
+
+  // 꼴 · 영상 표지(`film-on`)가 바뀌면 글자 묶음이 옮겨 간다 — 배치가 끝난 다음 프레임에 타이틀 · 글자 묶음 상자를
+  // 다시 재어 장면에 보낸다(꼴마다의 그늘이 따라간다).
+  function remeasure() {
+    window.requestAnimationFrame(postTitleClear);
+  }
+
+  // 점(지금 몇째 편) · 소리 단추의 그림과 이름. 소리 단추는 누르면 할 일을 쓴다(「소리 켜기」 · 「소리 끄기」).
+  function syncFilm() {
+    const audible = !backdrop.muted;
+    filmSound.dataset.audible = audible ? "true" : "false";
+    filmSoundText.textContent = (audible ? clipText.sound_off : clipText.sound_on) || "";
+    filmSound.setAttribute("aria-pressed", audible ? "true" : "false");
+    const at = film ? films.findIndex((item) => item.video === film.video) : -1;
+    if (filmDots.childElementCount !== films.length) filmDots.innerHTML = films.map(() => "<i></i>").join("");
+    [...filmDots.children].forEach((dot, index) => dot.toggleAttribute("data-on", index === at));
+    filmNext.hidden = films.length < 2;
+  }
+
+  function toggleSound() {
+    if (mode !== "intro" || !clipReady()) return;
+    backdrop.muted = !backdrop.muted;
+    if (!backdrop.muted && backdrop.paused) {
+      const started = backdrop.play();
+      if (started && typeof started.catch === "function") started.catch(() => syncFilm());
     }
-    if (!deckUrl) {
-      deckUrl = URL.createObjectURL(new Blob([teaser.html], { type: "text/html" }));
-      deckFrame.addEventListener("load", watchDeckKeys);
-      deckFrame.src = deckUrl;
+    syncFilm();
+  }
+
+  // 바탕의 한 편이 끝났을 때(엔드 카드 앞 · 끝 · 틀에서 끝까지 본 때) — 들어갈 수 있게 되기 전(로딩 중)에는 다른 편으로
+  // 넘어가고, 그 뒤(Home 이 켜진 뒤)에는 지금 편을 처음부터 다시 돈다 — 누르려는 순간 꼴이 바뀌지 않게. 다른 편은 「다음
+  // 영상」 으로만 본다. 남은 편이 하나뿐이어도 다시 돈다(엔드 카드에서 멈추지 않는다).
+  function filmReachedEnd() {
+    if (!clipReady()) return;
+    if (!canEnter() && films.length > 1) {
+      nextFilm();
+      return;
     }
+    repeatFilm();
+  }
+
+  // 지금 편을 처음으로 되감는다 — 엔드 카드 앞에서 감으므로 맨 영상의 `loop` 를 쓰지 않는다. 편 · 판 · 꼴 · 소리는
+  // 그대로이고, 커버가 보일 때만 이어 돈다(틀 · Summary 에서는 돌아올 때 `resumeFilm`).
+  function repeatFilm() {
+    try {
+      backdrop.currentTime = 0;
+    } catch (error) {
+      // 자리를 못 옮기면(영상 정보를 받기 전) 그대로 둔다.
+    }
+    if (mode === "intro") playFilm();
+  }
+
+  // 바탕에서는 엔드 카드(앱 이름 · 심볼) 앞에서 끝난 것으로 본다 — 커버 타이틀이 같은 이름을 맡는다. 옮겨 가는
+  // 동안(`busy` — Summary · Home · 틀 · 꼴 바꿈)에는 받지 않는다: 멈출 때 오는 timeupdate 가 떠나는 바탕을 다시
+  // 돌리거나, 꼴을 바꾸는 중 나가는 편을 되감지 않게. 놓친 끝은 커버에서 다시 돌 때 다음 timeupdate 가 받는다.
+  backdrop.addEventListener("timeupdate", () => {
+    if (mode === "intro" && !busy && film && film.until && backdrop.currentTime >= film.until) filmReachedEnd();
+  });
+  backdrop.addEventListener("ended", () => {
+    if (mode === "intro" && !busy) filmReachedEnd();
+  });
+  backdrop.addEventListener("volumechange", syncFilm);
+  // 받지 못한 편(파일이 없거나 형식)은 목록에서 빼고 다른 편을 건다. 하나도 못 받으면 바탕을 웨이퍼 맵으로 되돌리고
+  // 단추 줄과 Introduce 를 걷는다 — 앱은 그대로다.
+  backdrop.addEventListener("error", () => {
+    // 커버 판을 받지 못하면 같은 편의 원래 판으로 갈아 끼운다(그 편은 기본 배치) — 편을 빼지 않는다.
+    if (film && film.cover && backdrop.getAttribute("src") === film.cover) {
+      coverBroken.add(film.cover);
+      swapCut();
+      return;
+    }
+    const broken = film ? film.video : null;
+    films = films.filter((item) => item.video !== broken);
+    if (films.length) {
+      loadFilm(pickClip(films, broken));
+      if (filmShown && mode === "intro") playFilm();
+      return;
+    }
+    filmFailed = true;
+    stage.classList.remove("film-on");
+    remeasure();
+    filmBar.hidden = true;
+    sceneHandle.post({ type: "film", on: false, look: "", tone: "" });
+    delete stage.dataset.look;
+    introduceButton.title = text.introduce_failed || "";
+    render();
+  });
+  if (films.length) loadFilm(pickClip(films));
+
+  // 전체 화면 틀을 걷을 때 재생도 멈추고 본 자리를 바탕에 넘긴다. 끝까지 봤으면 바탕도 그 편이 끝난 것으로 본다
+  // (`filmReachedEnd` — 로딩 중이면 다음 편, 그 뒤면 처음부터).
+  function pauseTeaser() {
+    if (!deckVideo.paused) deckVideo.pause();
+    // 틀은 늘 원래 판이고 바탕은 원래 판 또는 커버 판이다 — 둘은 시각이 같아 같은 편이면 자리를 넘긴다.
+    if (film && deckVideo.getAttribute("src") === film.video) {
+      const past = deckVideo.ended || (film && film.until && deckVideo.currentTime >= film.until);
+      if (past) filmReachedEnd();
+      else {
+        try {
+          backdrop.currentTime = deckVideo.currentTime;
+        } catch (error) {
+          // 아직 영상 정보를 받기 전이면 자리를 넘기지 않는다.
+        }
+      }
+    }
+    syncFilm();
+  }
+
+  // 커버 → 전체 화면 틀. 단추 줄의 크게 보기와 셋째 단추 Introduce 가 부른다(`origin` — 원이 퍼지고 접히는 단추).
+  // 바탕이 돌던 자리에서 소리와 함께 이어 본다 — 누른 단추가 사용자 동작이라 소리를 낼 수 있다.
+  async function openTeaser(origin = introduceButton) {
+    if (busy || mode !== "intro" || !clipReady()) return;
+    busy = true;
+    teaserOpener = origin;
+    const from = backdrop.ended ? 0 : backdrop.currentTime || 0;
+    pauseFilm();
+    if (deckVideo.getAttribute("src") !== film.video) {
+      if (film.poster) deckVideo.poster = film.poster;
+      else deckVideo.removeAttribute("poster");
+      deckVideo.src = film.video;
+    }
+    try {
+      deckVideo.currentTime = from;
+    } catch (error) {
+      // 영상 정보를 받기 전이면 처음부터 본다.
+    }
+    deckVideo.muted = false;
     mode = "teaser";
     tip.style.opacity = "0";
-    const box = introduceButton.getBoundingClientRect();
+    const box = origin.getBoundingClientRect();
     const x = box.left + box.width / 2;
     const y = box.top + box.height / 2;
     teaserOrigin = { x, y, r: Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) };
     teaserLayer.hidden = false;
+    const started = deckVideo.play();
+    if (started && typeof started.catch === "function") started.catch(() => {});
     if (reduce) await anim(teaserLayer, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "linear" });
     else {
       await anim(
@@ -2987,19 +3502,26 @@ function createOverlay(api, data, initial, syncToolbar) {
       );
     }
     cancelAll([teaserLayer]);
-    // 티저가 화면을 다 덮은 동안 커버 장면(워커)은 쉰다.
+    // 틀이 화면을 다 덮은 동안 커버 장면(워커)은 쉰다.
     if (mode === "teaser") sceneHandle.post({ type: "pause" });
-    deckFrame.focus({ preventScroll: true });
+    deckVideo.focus({ preventScroll: true });
     busy = false;
   }
 
-  // 티저 → 커버. `instant` 는 움직임 없이(Detail 로 곧장 나갈 때) 걷는다.
+  // 전체 화면 틀 → 커버. `instant` 는 움직임 없이(Home 로 곧장 나갈 때) 걷는다.
   async function closeTeaser(instant = false) {
     if (mode !== "teaser" || (busy && !instant)) return;
     busy = true;
     pauseTeaser();
     sceneHandle.post({ type: "resume", ...size() });
-    const o = teaserOrigin || { x: window.innerWidth / 2, y: window.innerHeight / 2, r: window.innerWidth };
+    let o = teaserOrigin || { x: window.innerWidth / 2, y: window.innerHeight / 2, r: window.innerWidth };
+    // 틀이 열린 사이에 편 · 꼴이 바뀌었으면 연 단추가 다른 자리에 있다 — 지금 자리로 접는다.
+    const opened = teaserOpener && teaserOpener.isConnected && teaserOpener.offsetParent ? teaserOpener.getBoundingClientRect() : null;
+    if (opened && opened.width) {
+      const x = opened.left + opened.width / 2;
+      const y = opened.top + opened.height / 2;
+      o = { x, y, r: Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) };
+    }
     if (!instant) {
       if (reduce) await anim(teaserLayer, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "linear" });
       else {
@@ -3014,7 +3536,12 @@ function createOverlay(api, data, initial, syncToolbar) {
     cancelAll([teaserLayer]);
     mode = "intro";
     busy = false;
-    if (!instant) introduceButton.focus({ preventScroll: true });
+    // 틀이 열린 사이에 꼴이 바뀌었으면 장면의 그늘이 옛 자리를 잰 채다 — 커버로 돌아온 지금 다시 잰다.
+    remeasure();
+    if (!instant) resumeFilm();
+    const opener = teaserOpener && teaserOpener.isConnected && teaserOpener.offsetParent ? teaserOpener : introduceButton;
+    teaserOpener = null;
+    if (!instant) opener.focus({ preventScroll: true });
   }
 
   /* ------------------------------------------------------------ 요약 값·행 이름·낭독용 표 */
@@ -3265,31 +3792,47 @@ function createOverlay(api, data, initial, syncToolbar) {
     elements.forEach((el) => el && el.getAnimations().forEach((a) => a.cancel()));
   }
 
-  // 입장 화면을 떠날 때(Detail · Summary) 타이틀이 작아지고 옅어지며 심볼 옆 라벨 자리로 점점 빨라지며
+  // 입장 화면을 떠날 때(Home · Summary) 타이틀이 작아지고 옅어지며 심볼 옆 라벨 자리로 점점 빨라지며
   // 빨려 들어가고, 다 투명해진 뒤 잠깐 쉬었다가 라벨(앱 이름 두 줄)이 톡 튀어나온다(2026-10-18 사용자 요청).
   // 입장 단계에서는 타이틀이 같은 이름을 맡아 라벨 글자를 띄우지 않았다(`revealEntry`). 타이틀 상자의 왼쪽
   // 위를 라벨 상자의 왼쪽 위로 옮기며 높이 비율로 줄인다 — 두 줄 대 두 줄이라 폭도 거의 맞는다. 본래
-  // 전환(Detail 의 구멍 · Summary 조립)은 이것이 끝난 뒤 잇는다.
+  // 전환(Home 의 구멍 · Summary 조립)은 이것이 끝난 뒤 잇는다.
   let handedOff = false;
+  // 펠트 커버 판에서는 영상 머리 줄이 앱 이름 · 심볼을 그린다(커버 머리 심볼은 감춘다). 타이틀은 그 영상 속 앱 이름 자리로
+  // 들어가고, 커버 라벨은 그 자리에 겹쳐 튀어나오지 않는다 — Summary 가 조립될 때 심볼과 함께 떠오른다(`brandLate`).
+  let brandLate = false;
+  function feltMarkRect() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const fw = Math.max(w, (h * 16) / 9);
+    const u = fw / 1920;
+    const fx = w - fw;
+    const fy = (h - (fw * 9) / 16) / 2;
+    const box = { left: fx + 66 * u, top: fy + 16 * u, width: 180 * u, height: 36 * u };
+    return box.left >= 0 && box.top >= 0 ? box : null;
+  }
   async function handOffTitle() {
     if (handedOff) return;
     handedOff = true;
     const brand = $(".head > .brand");
     const H = TITLE_HANDOFF;
+    const filmMark = stage.dataset.look === "felt" ? feltMarkRect() : null;
+    brandLate = !!filmMark;
     if (reduce) {
       // 떠오르기 애니메이션(채움 both)이 투명도를 쥐고 있어 먼저 걷는다.
       cancelAll([title]);
       title.style.opacity = "0";
-      await anim(brand, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "linear" });
+      if (!filmMark) await anim(brand, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "linear" });
       return;
     }
     const from = title.getBoundingClientRect();
-    const to = brand.getBoundingClientRect();
+    const to = filmMark || brand.getBoundingClientRect();
     const scale = from.height ? to.height / from.height : 1;
     const move = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${scale})`;
     title.style.transformOrigin = "0 0";
     // 투명도도 같은 곡선이라 처음에는 진하게 남아 줄어드는 것이 보이고, 라벨 자리에 닿을 때 사라진다.
     await anim(title, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: move }], { duration: H.flyMs, easing: IN });
+    if (filmMark) return;
     await new Promise((resolve) => timers.push(window.setTimeout(resolve, H.pauseMs)));
     brand.style.transformOrigin = "0 50%";
     await anim(
@@ -3303,7 +3846,7 @@ function createOverlay(api, data, initial, syncToolbar) {
     );
   }
 
-  // Detail 이 심볼·라벨 옆으로 옮겨 가며 라벨과 같은 글자가 된다. 바탕은 148×52 → 86×30(같은 비율),
+  // Home 이 심볼·라벨 옆으로 옮겨 가며 라벨과 같은 글자가 된다. 바탕은 148×52 → 86×30(같은 비율),
   // 글자는 20px → 18px 한 비율로 — 둘 다 transform 만 움직여 찌그러짐·글자 재배치가 없다.
   function dockDetail(animate) {
     if (detail.classList.contains("docked")) return;
@@ -3323,6 +3866,8 @@ function createOverlay(api, data, initial, syncToolbar) {
   async function summaryFromEntry() {
     if (busy || mode !== "intro" || !canSummary()) return;
     busy = true;
+    // 바탕 영상은 멈추고 무채색으로 가라앉는다(장면이 그 위를 바탕색으로 덮는다). 단추 줄은 걷힌다.
+    pauseFilm();
     await handOffTitle();
     mode = "summary";
     window.clearInterval(poller);
@@ -3350,14 +3895,16 @@ function createOverlay(api, data, initial, syncToolbar) {
     scheduleLabels(T.chartsAt);
     // 1) 로딩 막대가 위로 밀려나며 사라진다(타이틀은 이미 라벨 자리로 들어갔다 — `handOffTitle`).
     anim($(".load"), [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-36px)" }], { duration: reduce ? 1 : T.outMs, delay: reduce ? 0 : 60 });
-    // 2) 누른 Summary 는 Detail 아래로 겹쳐 들어가며 사라진다. Introduce 는 같은 때 옅어진다.
+    // 꼴의 판(밤 능선의 눈금 선)은 그 자리에서 옅어진다.
+    anim($(".plate"), [{ opacity: 1 }, { opacity: 0 }], { duration: reduce ? 1 : T.outMs, delay: reduce ? 0 : 60 });
+    // 2) 누른 Summary 는 Home 아래로 겹쳐 들어가며 사라진다. Introduce 는 같은 때 옅어진다.
     anim(introduceButton, [{ opacity: 1 }, { opacity: 0 }], { duration: reduce ? 1 : T.tuckMs, delay: reduce ? 0 : T.tuckDelay });
     const dx = detail.getBoundingClientRect().left - summaryButton.getBoundingClientRect().left;
     await anim(summaryButton, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${dx}px) scale(.94)` }], {
       duration: reduce ? 1 : T.tuckMs,
       delay: reduce ? 0 : T.tuckDelay,
     });
-    // 3) Detail 이 심볼·라벨 옆으로. ← 단추는 그 왼쪽에 토글과 같은 때 떠오른다.
+    // 3) Home 이 심볼·라벨 옆으로. ← 단추는 그 왼쪽에 토글과 같은 때 떠오른다.
     dockDetail(true);
     if (!reduce) {
       back.animate([{ opacity: 0, transform: "translateX(8px)" }, { opacity: 1, transform: "none" }], {
@@ -3368,6 +3915,12 @@ function createOverlay(api, data, initial, syncToolbar) {
       });
     }
     revealToggles(true);
+    if (brandLate) {
+      brandLate = false;
+      [$(".head > .brand"), $(".head > .logo")].forEach((el) =>
+        anim(el, [{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 1 : 560, delay: reduce ? 0 : T.asofDelay, easing: OUT }),
+      );
+    }
     anim(asof, [{ opacity: 0, transform: "translateX(12px)" }, { opacity: 1, transform: "none" }], { duration: reduce ? 1 : 700, delay: reduce ? 0 : T.asofDelay, easing: OUT });
     if (!reduce) {
       windowBox.animate([{ opacity: 0, transform: "translateX(12px)" }, { opacity: 1, transform: "none" }], {
@@ -3379,18 +3932,23 @@ function createOverlay(api, data, initial, syncToolbar) {
     }
     main.style.visibility = "hidden";
     detail.focus({ preventScroll: true });
-    // 그래프가 조립되는 동안에도 Detail · Esc 는 바로 받는다.
+    // 그래프가 조립되는 동안에도 Home · Esc 는 바로 받는다.
     busy = false;
   }
 
   /* ------------------------------------------------------------ 원래 화면 ↔ 요약 */
-  // 입장 화면을 거치지 않고(또는 Detail 로 나갔다가) 요약을 열 때 쓰는 끝 모습.
+  // 입장 화면을 거치지 않고(또는 Home 로 나갔다가) 요약을 열 때 쓰는 끝 모습.
   function snapToSummary() {
     cancelAll([title, $(".load"), summaryButton, introduceButton, asof, windowBox, $(".btn.detail .bg"), $(".btn.detail .tx"), ...$$(".head > *")]);
     $$(".head > .logo, .head > .brand").forEach((el) => {
       el.style.opacity = "1";
     });
     stage.classList.add("summary");
+    // 앱에서 바로 연 요약에도 바탕(멈춘 한 장면)이 무채색으로 깔린다.
+    if (clipReady()) {
+      filmShown = true;
+      stage.classList.add("film-on");
+    }
     hint.hidden = true;
     ready = true;
     introDone = true;
@@ -3402,9 +3960,9 @@ function createOverlay(api, data, initial, syncToolbar) {
   }
 
   /* ------------------------------------------------------------ 요약 → 입장 화면 */
-  // 머리 줄 Detail 왼쪽의 ← 단추(2026-10-19 사용자 요청 — 입장 화면으로 돌아갈 길이 없었다). 사이드바 라벨로 연
+  // 머리 줄 Home 왼쪽의 ← 단추(2026-10-19 사용자 요청 — 입장 화면으로 돌아갈 길이 없었다). 사이드바 라벨로 연
   // 요약에서도 같다. 장면은 차트를 걷고 웨이퍼 색·그늘을 입장 모습으로 되돌린다(`summary-off`). 글자와 단추는
-  // 입장 끝 모습으로 다시 떠오르고 머리 줄 라벨은 다시 걷힌다 — 타이틀이 이름을 맡고, 다음 Detail · Summary 가
+  // 입장 끝 모습으로 다시 떠오르고 머리 줄 라벨은 다시 걷힌다 — 타이틀이 이름을 맡고, 다음 Home · Summary 가
   // 넘겨주기 모션을 다시 한다(`handOffTitle`).
   function undockDetail() {
     if (!detail.classList.contains("docked")) return;
@@ -3420,9 +3978,13 @@ function createOverlay(api, data, initial, syncToolbar) {
     sceneHandle.post({ type: "summary-off", at: absoluteNow(), ms: reduce ? 0 : BACK_MS });
     const brand = $(".head > .brand");
     const parts = $$(".main > *");
-    cancelAll([title, brand, back, summaryButton, introduceButton, asof, windowBox, ...parts, ...$$(".sum-label")]);
+    cancelAll([title, brand, back, summaryButton, introduceButton, asof, windowBox, filmBar, ...parts, ...$$(".sum-label")]);
     stage.classList.remove("summary");
     undockDetail();
+    // 다시 연 커버의 바탕은 소리 없이 이어 돌고 단추 줄이 다시 떠오른다.
+    resumeFilm();
+    if (filmBar.hidden) showFilmBar();
+    else if (!reduce) filmBar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 120, easing: OUT, fill: "backwards" });
     // 요약에서 붙인 인라인 값을 걷어 입장 화면의 처음 값(CSS)으로 돌린다.
     brand.style.opacity = "";
     asof.style.opacity = "";
@@ -3442,6 +4004,10 @@ function createOverlay(api, data, initial, syncToolbar) {
       revealAnimations.set(part, animation);
     });
     postTitleClear();
+    // 떠오르는 동안 잰 상자는 16px 아래다 — 다 선 뒤 한 번 더 잰다(`introFinished` 와 같다).
+    Promise.all(parts.map((part) => revealAnimations.get(part).finished.catch(() => {}))).then(() => {
+      if (alive && mode === "intro") postTitleClear();
+    });
     detail.focus({ preventScroll: true });
   }
 
@@ -3498,11 +4064,12 @@ function createOverlay(api, data, initial, syncToolbar) {
     busy = false;
   }
 
-  // Detail: 누른 단추에서 구멍이 퍼지며 원래 화면이 드러난다. 오버레이는 걷지 않고 감춘다. 티저 머리의 Detail 은
+  // Home: 누른 단추에서 구멍이 퍼지며 원래 화면이 드러난다. 오버레이는 걷지 않고 감춘다. 티저 머리의 Home 은
   // 그 단추에서 퍼진다(`origin`) — 티저 화면에서는 타이틀 넘겨주기를 하지 않는다.
   async function toDetail(origin = detail) {
     if (busy || mode === "hidden" || detail.disabled) return;
     busy = true;
+    pauseFilm();
     if (mode === "teaser") pauseTeaser();
     if (mode === "intro") await handOffTitle();
     rememberEntered();
@@ -3540,6 +4107,9 @@ function createOverlay(api, data, initial, syncToolbar) {
 
   function hide() {
     mode = "hidden";
+    // 감춘 오버레이의 영상은 `display: none` 이어도 돈다 — 둘 다 멈춘다.
+    pauseFilm();
+    if (!deckVideo.paused) deckVideo.pause();
     teaserLayer.hidden = true;
     cancelAll([teaserLayer]);
     mark.cancel();
@@ -3560,10 +4130,10 @@ function createOverlay(api, data, initial, syncToolbar) {
   }
 
   // 덮개가 서 있는 동안 Tab · Shift+Tab 은 덮개 안의 단추만 돈다. 아래 앱(#root)은 inert 라
-  // 건너뛰지만 덮개 호스트가 body 의 마지막이라, Detail 다음 Tab 은 페이지를 떠나 브라우저
+  // 건너뛰지만 덮개 호스트가 body 의 마지막이라, Home 다음 Tab 은 페이지를 떠나 브라우저
   // 주소창으로 나갔다(2026-10-06 E2E). 보이지 않는 단추(접혀 들어간 Summary)는 돌지 않는다.
   function focusables() {
-    return $$("button, [href], input, select, textarea, iframe, [tabindex]").filter(
+    return $$("button, [href], input, select, textarea, video[controls], [tabindex]").filter(
       (el) =>
         !el.disabled &&
         !el.hidden &&
@@ -3604,7 +4174,10 @@ function createOverlay(api, data, initial, syncToolbar) {
   });
   summaryButton.addEventListener("click", () => summaryFromEntry());
   back.addEventListener("click", () => entryFromSummary());
-  introduceButton.addEventListener("click", () => openTeaser());
+  introduceButton.addEventListener("click", () => openTeaser(introduceButton));
+  filmExpand.addEventListener("click", () => openTeaser(filmExpand));
+  filmNext.addEventListener("click", () => nextFilm());
+  filmSound.addEventListener("click", () => toggleSound());
   teaserBack.addEventListener("click", () => closeTeaser());
   teaserDetail.addEventListener("click", () => {
     if (mode === "teaser") toDetail(teaserDetail);
@@ -3654,6 +4227,9 @@ function createOverlay(api, data, initial, syncToolbar) {
   // 단계에서는 타이틀이 같은 이름을 맡고, 떠날 때 타이틀이 그 자리로 들어가며 라벨이 선다(`handOffTitle`,
   // 2026-10-18 사용자 결정).
   function revealEntry(delay) {
+    // 시작 시각을 지금 문서 시각에 박는다 — 걸어 둔 직후 메인 스레드가 수 초 막혀도(첫 로딩) 풀리는 순간 제 자리에서
+    // 이어 간다. 박지 않으면 막힘이 풀린 뒤에야 지연을 세기 시작해 글자가 바탕 영상 · 단추 줄보다 늦게 섰다.
+    const base = document.timeline ? document.timeline.currentTime : null;
     $$(".head > .logo, .main > *").forEach((part, index) => {
       const animation = part.animate(
         reduce
@@ -3661,6 +4237,7 @@ function createOverlay(api, data, initial, syncToolbar) {
           : [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "translateY(0)" }],
         { duration: reduce ? 300 : 760, delay: delay + index * 55, easing: OUT, fill: "both" },
       );
+      if (typeof base === "number") animation.startTime = base;
       revealAnimations.set(part, animation);
     });
   }
@@ -3686,7 +4263,7 @@ function createOverlay(api, data, initial, syncToolbar) {
 
   /* ------------------------------------------------------------------------ 덮개 밑 팝업 */
   // 없는 화면 주소(꺼진 모듈 화면·이름을 바꾼 옛 화면 주소)로 처음 오면 Streamlit 이 「Page not found」 팝업을 연다. 그 팝업이
-  // 덮개 호스트를 묶어(`<intro-dialogs>`) 첫 누름이 보이지 않는 팝업 바탕으로 가 팝업만 닫았다 — Detail 을 두 번 눌러야
+  // 덮개 호스트를 묶어(`<intro-dialogs>`) 첫 누름이 보이지 않는 팝업 바탕으로 가 팝업만 닫았다 — Home 을 두 번 눌러야
   // 들어갔고 키보드 Enter 는 팝업에 갇혔다(E2E 결함). 덮개가 서 있는 동안은 앱(#root)이 inert 라 사람이 연 팝업일 수 없다.
   // 그래서 덮개가 보이는 동안 호스트가 묶이면 그 팝업을 닫는다 — 첫 누름이 하던 일을 미리 할 뿐이라 팝업 글은 전처럼 보이지
   // 않고 HOME 이 열린다. 묶임은 팝업이 덮개보다 먼저 열려도 덮개를 붙이는 순간 달린다(react-aria 가 새 body 자식을 묶는다).
@@ -3716,7 +4293,6 @@ function createOverlay(api, data, initial, syncToolbar) {
 
   return {
     setSummary,
-    setTeaser,
     openFromApp,
     get visible() {
       return mode !== "hidden";

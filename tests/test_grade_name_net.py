@@ -36,8 +36,9 @@ MODULE_FILES = (
     "scripts/module_check_rules.py",
 )
 _DOCUMENTED = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-# 발표 자료 티저(쇼케이스 원본의 복사본 — 저장소 규칙상 손대지 않는다)는 앱 글이 아니다.
-_ASSET_SKIP = ("intro_overlay_assets/capa-teaser.html",)
+# 훑지 않는 자산(앱 글이 아닌 복사본). 지금은 없다 — 옛 입장 화면 티저(쇼케이스 복사본)는 영상으로
+# 바뀌었다.
+_ASSET_SKIP: tuple[str, ...] = ()
 
 
 def _is_module_file(rel: str) -> bool:
