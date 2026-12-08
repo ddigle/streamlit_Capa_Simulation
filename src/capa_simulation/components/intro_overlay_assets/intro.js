@@ -2615,8 +2615,9 @@ function createOverlay(api, data, initial, syncToolbar) {
   const clipText = text.film || {};
   const deckVideo = $(".teaser .deck");
   deckVideo.setAttribute("aria-label", clipText.label || "");
-  // 바탕 영상 — 커버 전체에 소리 없이 깔리고, 한 편이 끝나면(엔드 카드 앞) 다른 편으로 넘어간다. 전체 화면
-  // 틀(`deckVideo`)은 같은 편을 소리와 함께 끝까지 본다. 목록은 처음 뜰 때의 값(`data.videos`)에 실려 온다 —
+  // 바탕 영상 — 커버 전체에 소리 없이 깔리고, 한 편이 끝나면(엔드 카드 앞) 로딩 중에는 다른 편으로 넘어가고 들어갈
+  // 수 있게 된 뒤에는 그 편을 처음부터 다시 돈다(`filmReachedEnd`). 전체 화면 틀(`deckVideo`)은 같은 편을 소리와 함께
+  // 끝까지 본다. 목록은 처음 뜰 때의 값(`data.videos`)에 실려 온다 —
   // 로딩 내내 바탕에 선다.
   let films = (Array.isArray(data.videos) ? data.videos : [])
     .filter((item) => item && item.video)
@@ -3295,7 +3296,8 @@ function createOverlay(api, data, initial, syncToolbar) {
     if (!reduce) filmBar.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 520, easing: OUT });
   }
 
-  // 바탕을 다음 편으로 — 끝났을 때 · 엔드 카드에 닿았을 때 · 「다음 영상」. 바로 전 편은 빼고 고르고, 켜 둔 소리는 잇는다.
+  // 바탕을 다음 편으로 — 로딩 중 한 편이 끝났을 때(`filmReachedEnd`) · 「다음 영상」. 바로 전 편은 빼고 고르고, 켜 둔
+  // 소리는 잇는다.
   function nextFilm() {
     if (!clipReady() || films.length < 2 || swapping) return;
     const audible = !backdrop.muted;
@@ -3384,12 +3386,37 @@ function createOverlay(api, data, initial, syncToolbar) {
     syncFilm();
   }
 
-  // 바탕에서는 엔드 카드(앱 이름 · 심볼) 앞에서 다음 편으로 넘어간다 — 커버 타이틀이 같은 이름을 맡는다.
+  // 바탕의 한 편이 끝났을 때(엔드 카드 앞 · 끝 · 틀에서 끝까지 본 때) — 들어갈 수 있게 되기 전(로딩 중)에는 다른 편으로
+  // 넘어가고, 그 뒤(Home 이 켜진 뒤)에는 지금 편을 처음부터 다시 돈다 — 누르려는 순간 꼴이 바뀌지 않게. 다른 편은 「다음
+  // 영상」 으로만 본다. 남은 편이 하나뿐이어도 다시 돈다(엔드 카드에서 멈추지 않는다).
+  function filmReachedEnd() {
+    if (!clipReady()) return;
+    if (!canEnter() && films.length > 1) {
+      nextFilm();
+      return;
+    }
+    repeatFilm();
+  }
+
+  // 지금 편을 처음으로 되감는다 — 엔드 카드 앞에서 감으므로 맨 영상의 `loop` 를 쓰지 않는다. 편 · 판 · 꼴 · 소리는
+  // 그대로이고, 커버가 보일 때만 이어 돈다(틀 · Summary 에서는 돌아올 때 `resumeFilm`).
+  function repeatFilm() {
+    try {
+      backdrop.currentTime = 0;
+    } catch (error) {
+      // 자리를 못 옮기면(영상 정보를 받기 전) 그대로 둔다.
+    }
+    if (mode === "intro") playFilm();
+  }
+
+  // 바탕에서는 엔드 카드(앱 이름 · 심볼) 앞에서 끝난 것으로 본다 — 커버 타이틀이 같은 이름을 맡는다. 옮겨 가는
+  // 동안(`busy` — Summary · Home · 틀 · 꼴 바꿈)에는 받지 않는다: 멈출 때 오는 timeupdate 가 떠나는 바탕을 다시
+  // 돌리거나, 꼴을 바꾸는 중 나가는 편을 되감지 않게. 놓친 끝은 커버에서 다시 돌 때 다음 timeupdate 가 받는다.
   backdrop.addEventListener("timeupdate", () => {
-    if (mode === "intro" && film && film.until && backdrop.currentTime >= film.until) nextFilm();
+    if (mode === "intro" && !busy && film && film.until && backdrop.currentTime >= film.until) filmReachedEnd();
   });
   backdrop.addEventListener("ended", () => {
-    if (mode === "intro") nextFilm();
+    if (mode === "intro" && !busy) filmReachedEnd();
   });
   backdrop.addEventListener("volumechange", syncFilm);
   // 받지 못한 편(파일이 없거나 형식)은 목록에서 빼고 다른 편을 건다. 하나도 못 받으면 바탕을 웨이퍼 맵으로 되돌리고
@@ -3419,13 +3446,14 @@ function createOverlay(api, data, initial, syncToolbar) {
   });
   if (films.length) loadFilm(pickClip(films));
 
-  // 전체 화면 틀을 걷을 때 재생도 멈추고 본 자리를 바탕에 넘긴다. 끝까지 봤으면 바탕은 다음 편으로 넘어간다.
+  // 전체 화면 틀을 걷을 때 재생도 멈추고 본 자리를 바탕에 넘긴다. 끝까지 봤으면 바탕도 그 편이 끝난 것으로 본다
+  // (`filmReachedEnd` — 로딩 중이면 다음 편, 그 뒤면 처음부터).
   function pauseTeaser() {
     if (!deckVideo.paused) deckVideo.pause();
     // 틀은 늘 원래 판이고 바탕은 원래 판 또는 커버 판이다 — 둘은 시각이 같아 같은 편이면 자리를 넘긴다.
     if (film && deckVideo.getAttribute("src") === film.video) {
       const past = deckVideo.ended || (film && film.until && deckVideo.currentTime >= film.until);
-      if (past) nextFilm();
+      if (past) filmReachedEnd();
       else {
         try {
           backdrop.currentTime = deckVideo.currentTime;

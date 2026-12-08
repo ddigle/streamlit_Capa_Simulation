@@ -4247,10 +4247,8 @@ def test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49() -> None:
     편은 영상부터 다시 만든(2026-12-05) 시안 2 를 2026-12-07 사용자가 확정한 판정과, 앱으로 들어가는
     단추 이름 Detail → Home(2026-12-04)이다 — 줄마다 줄 id · 무엇, 굵은 글이 고른 꼴, 끝은 「(날짜 ·
     규칙 id)」 다. 6-48 의 바탕 · 돌기 · 누구에게나는 그대로이고 커버 인터페이스 줄만 대신한다고
-    적고, 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.52 시험에서 옮김)."""
+    적고, 8장 판 기록이 함께 선다(판 머리는 v1.54 시험으로 옮김)."""
     document = _text()
-    assert "판 v1.53" in document.split("\n## 1. ")[0]
-    assert "마지막 갱신일: 2026-12-07" in document.split("\n## 1. ")[0]
     section = _chapter(document, 6)
     record = section[section.index("\n### 6-49. ") :]
     intro = record.split("\n- ", 1)[0]
@@ -4275,3 +4273,34 @@ def test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49() -> None:
     assert "6-49" in v153
     assert "test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area" in v153
     assert "test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49" in v153
+
+
+def test_the_film_repeats_after_loading_in_6_49() -> None:
+    """v1.54 — 결정 보드 12-08 2번 (나)(권장이 아닌 답): 입장 화면 바탕 영상은 로딩이 끝난 뒤
+    (`Home` 이 켜진 뒤)에는 지금 편을 처음부터 다시 돌고 다른 편은 「다음 영상」 으로만 본다. 답은
+    6-49 intro-cover-looks 줄 끝에 적고(전에는 「답이 없어 6-48 대로」), 6-48 intro-film-backdrop
+    줄과 6-49 머리가 그 줄을 가리킨다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.53 시험에서
+    옮김). 1장 안내 줄은 합치는 날 넣는다(같은 보드 5번 (가) — 상한을 그만큼 올림)."""
+    document = _text()
+    head = document.split("\n## 1. ")[0]
+    assert "판 v1.54" in head and "마지막 갱신일: 2026-12-08" in head
+    section = _chapter(document, 6)
+    backdrop_record = section[section.index("\n### 6-48. ") : section.index("\n### 6-49. ")]
+    backdrop = next(
+        line for line in backdrop_record.splitlines() if line.startswith("- intro-film-backdrop · ")
+    )
+    assert "로딩이 끝난 뒤 몫은 6-49 intro-cover-looks 에서 바꿨다" in backdrop
+    record = section[section.index("\n### 6-49. ") :]
+    intro = record.split("\n- ", 1)[0]
+    assert "2026-12-08 결정 보드 2번 답으로 바꿈" in intro
+    assert "2026-12-08 · 2026-12-07 · 2026-12-04 줄" in intro
+    looks = next(line for line in record.splitlines() if line.startswith("- intro-cover-looks · "))
+    assert "답이 없어 6-48 대로) (" not in looks
+    assert "지금 편을 처음부터 다시 돌아 꼴이 바뀌지 않고" in looks
+    assert "2026-12-08 결정 보드 2번 (나)" in looks
+    assert "권장 「그대로 계속 넘어감」 이 아닌 답" in looks
+    history = _chapter(document, 8)
+    v154 = history[history.index("- **v1.54 — 2026-12-08.**") :]
+    assert "6-49" in v154 and "5번 (가)" in v154
+    assert "test_after_loading_the_backdrop_repeats_the_film_instead_of_moving_on" in v154
+    assert "test_the_film_repeats_after_loading_in_6_49" in v154

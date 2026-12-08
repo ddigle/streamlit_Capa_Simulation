@@ -1307,8 +1307,8 @@ def test_the_cover_carries_the_backdrop_videos_from_its_first_payload(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """바탕 영상 목록은 입장 화면이 처음 뜰 때의 값(`videos`)에 실린다(2026-12-03 사용자 요청 —
-    카드가 아니라 커버 바탕에) — 로딩 내내 바탕에 서야 해서 요약 칸을 기다리지 않는다. 한 편은
-    정적 서빙 주소(영상 · 첫 장면 그림)와 바탕에서 다음 편으로 넘어가는 초(`until` — 엔드 카드
+    카드가 아니라 커버 바탕에) — 로딩 내내 바탕에 서야 해서 요약 칸을 기다리지 않는다. 한 편은 정적
+    서빙 주소(영상 · 첫 장면 그림)와 바탕에서 그 편이 끝난 것으로 보는 초(`until` — 엔드 카드
     앞)이고, 차례는 `INTRO_VIDEOS` 그대로, 파일이 없는 이름은 빠진다. 하나도 없으면 빈 목록이다 —
     바탕은 웨이퍼 맵이고 단추 줄과 Introduce 가 서지 않을 뿐 앱은 그대로다. 받기 trigger · rerun 은
     없다."""
@@ -1420,7 +1420,8 @@ def test_introduce_opens_the_video_inside_the_overlay_and_closes_back_to_the_cov
     함께 띄운다(2026-12-01 — 틀 · 원형 펼침 · 머리 ← + Home 은 2026-10-19 결정 그대로). 바탕이
     돌던 자리에서 이어 보고 엔드 카드까지 끝까지 본다. 틀이 덮은 동안 장면은 쉰다. ← · Esc 는 원이
     그 단추로 접히며 커버로, 틀 머리 Home 은 그 단추에서 곧장 앱으로 간다. 셋 모두 틀의 재생을
-    멈추고 본 자리를 바탕에 넘긴다 — 엔드 카드를 지났으면 바탕은 다음 편으로 넘어간다."""
+    멈추고 본 자리를 바탕에 넘긴다 — 엔드 카드를 지났으면 바탕도 그 편이 끝난 것으로 본다
+    (`filmReachedEnd` — 로딩 중이면 다음 편, 그 뒤면 처음부터)."""
     html = (ASSETS / "intro.html").read_text(encoding="utf-8")
     actions = html[html.index('<div class="actions">') : html.index('<p class="hint"')]
     assert actions.index("btn summary") < actions.index("btn introduce")
@@ -1453,7 +1454,8 @@ def test_introduce_opens_the_video_inside_the_overlay_and_closes_back_to_the_cov
     assert 'sceneHandle.post({ type: "pause" })' in opener
     pauser = _between(js, "function pauseTeaser() {", "async function openTeaser(")
     assert "deckVideo.pause();" in pauser
-    assert "if (past) nextFilm();" in pauser
+    assert "if (past) filmReachedEnd();" in pauser
+    assert "nextFilm" not in pauser
     assert "backdrop.currentTime = deckVideo.currentTime;" in pauser
     closer = _between(js, "async function closeTeaser(instant = false) {", "/* ----")
     assert closer.index("pauseTeaser();") < closer.index("teaserLayer.hidden = true;")
@@ -1473,6 +1475,85 @@ def test_introduce_opens_the_video_inside_the_overlay_and_closes_back_to_the_cov
     assert '"button, [href], input, select, textarea, video[controls], [tabindex]"' in js
 
 
+_FILM_END_RUNNER = """
+const log = [];
+const state = { enter: false, films: 2, clip: true, mode: "intro", seekFails: false };
+const backdrop = {
+  _t: 30.5,
+  get currentTime() { return this._t; },
+  set currentTime(v) {
+    if (state.seekFails) throw new Error("no metadata");
+    this._t = v;
+    log.push("seek:" + v);
+  },
+};
+let mode = "intro";
+const clipReady = () => state.clip;
+const canEnter = () => state.enter;
+const nextFilm = () => log.push("next");
+const playFilm = () => log.push("play");
+let films = [];
+END
+REPEAT
+const run = (setup) => {
+  log.length = 0;
+  backdrop._t = 30.5;
+  setup();
+  films = Array.from({ length: state.films }, (_, i) => ({ video: "v" + i }));
+  mode = state.mode;
+  filmReachedEnd();
+  return [...log];
+};
+console.log(JSON.stringify({
+  loading: run(() => Object.assign(state, { enter: false, films: 2, clip: true, mode: "intro" })),
+  entered: run(() => Object.assign(state, { enter: true })),
+  single: run(() => Object.assign(state, { enter: false, films: 1 })),
+  teaser: run(() => Object.assign(state, { enter: true, films: 2, mode: "teaser" })),
+  broken: run(() => Object.assign(state, { mode: "intro", clip: false })),
+  noSeek: run(() => Object.assign(state, { clip: true, seekFails: true })),
+}));
+"""
+
+
+def test_after_loading_the_backdrop_repeats_the_film_instead_of_moving_on() -> None:
+    """바탕의 한 편이 끝났을 때(엔드 카드 앞 `until` · 끝 · 전체 화면 틀에서 끝까지 본 때) — 들어갈
+    수 있게 되기 전(로딩 중)에는 다른 편으로 넘어가고, 그 뒤(`Home` 이 켜진 뒤 — 늦어서 먼저 들어갈
+    수 있게 된 때도)에는 지금 편을 처음부터 다시 돈다(2026-12-08 결정 보드 2번 (나) — 누르려는 순간
+    꼴이 바뀌지 않게, 다른 편은 「다음 영상」 으로만). 남은 편이 하나뿐이면 로딩 중에도 다시 돈다
+    (엔드 카드에서 멈추지 않는다). 되감기는 엔드 카드 앞에서 하므로 맨 영상의 `loop` 를 쓰지 않고,
+    커버가 보일 때만 이어 돈다(틀 · Summary 에서는 돌아올 때). 「다음 영상」 단추와 받지 못한 편의
+    갈아 끼우기는 그대로 다른 편으로 간다. 옮겨 가는 동안(`busy` — Summary · Home · 틀 · 꼴 바꿈)의
+    timeupdate · ended 는 받지 않는다 — 멈출 때 오는 timeupdate 가 떠나는 바탕을 다시 돌리거나 꼴을
+    바꾸는 중 나가는 편을 되감던 것(독립 검토)."""
+    js = (ASSETS / "intro.js").read_text(encoding="utf-8")
+    end = _between(js, "  function filmReachedEnd() {", "  // 지금 편을 처음으로 되감는다")
+    repeat = _between(js, "  function repeatFilm() {", "  // 바탕에서는 엔드 카드")
+    out = run_js_json(
+        _FILM_END_RUNNER.replace("END", end).replace("REPEAT", repeat),
+        what="바탕 한 편 끝 시험",
+    )
+    assert out["loading"] == ["next"]
+    assert out["entered"] == ["seek:0", "play"]
+    assert out["single"] == ["seek:0", "play"]
+    assert out["teaser"] == ["seek:0"]
+    assert out["broken"] == []
+    assert out["noSeek"] == ["play"]
+    assert "const canEnter = () => (ready || fallback) && introDone;" in js
+    timeupdate = _between(js, 'backdrop.addEventListener("timeupdate", () => {', "});")
+    ended = _between(js, 'backdrop.addEventListener("ended", () => {', "});")
+    for listener in (timeupdate, ended):
+        assert 'mode === "intro" && !busy' in listener and "filmReachedEnd();" in listener
+        assert "nextFilm" not in listener
+    html = (ASSETS / "intro.html").read_text(encoding="utf-8")
+    backdrop = html[html.index('<video class="backdrop"') :]
+    assert " loop" not in backdrop[: backdrop.index(">")]
+    assert 'filmNext.addEventListener("click", () => nextFilm());' in js
+    failed = _between(
+        js, 'backdrop.addEventListener("error", () => {', "if (films.length) loadFilm("
+    )
+    assert "filmReachedEnd" not in failed and "loadFilm(pickClip(films, broken));" in failed
+
+
 def test_the_cover_backdrop_plays_the_films_behind_the_entry_and_moves_on() -> None:
     """바탕 영상(2026-12-03 사용자 요청 — 오른쪽 카드가 아니라 커버 바탕에, 커버 인터페이스도 거기에
     맞춰서).
@@ -1481,8 +1562,9 @@ def test_the_cover_backdrop_plays_the_films_behind_the_entry_and_moves_on() -> N
       원형 펼침이 웨이퍼 맵 대신 영상을 열고 글자 자리에 그늘을 얹는다. 넓은 화면의 배치 · 모양 ·
       그늘은 편마다다(꼴 — `test_each_film_brings_its_own_cover_look`).
     - 소리 없이 돈다(브라우저는 누르기 전에는 소리 없는 자동재생만 허락한다). 준비가 끝나도
-      멈추지 않고, 한 편이 엔드 카드 앞(`until`)이나 끝에 닿으면 바로 전 편을 뺀 다른 편으로
-      넘어간다. 켜 둔 소리는 다음 편에도 잇는다.
+      멈추지 않는다 — 한 편이 엔드 카드 앞(`until`)이나 끝에 닿으면 로딩 중에는 바로 전 편을 뺀
+      다른 편으로 넘어가고(켜 둔 소리는 다음 편에도 잇는다), 들어갈 수 있게 된 뒤에는 그 편을
+      처음부터 다시 돈다(`test_after_loading_the_backdrop_repeats_the_film_instead_of_moving_on`).
     - 단추 줄(몇째 편 점 · 소리 · 다음 영상 · 크게 보기)은 인트로 장면이 끝난 커버에서 떠오르고
       Summary 에서는 걷힌다.
     - 커버를 떠나면(Summary · Home · 감춤 · 전체 화면 틀) 멈추고 소리를 끈다. Summary 에서는 멈춘
@@ -1530,7 +1612,8 @@ def test_the_cover_backdrop_plays_the_films_behind_the_entry_and_moves_on() -> N
     assert "const next = pickClip(films, film.video);" in nxt
     assert "loadFilm(next);" in nxt
     assert "backdrop.muted = !audible;" in nxt
-    assert "film.until && backdrop.currentTime >= film.until) nextFilm();" in js
+    assert "film.until && backdrop.currentTime >= film.until) filmReachedEnd();" in js
+    assert 'if (mode === "intro" && !busy) filmReachedEnd();' in js
     pause = _between(js, "function pauseFilm() {", "// 커버로 돌아왔을 때")
     assert "backdrop.pause();" in pause and "backdrop.muted = true;" in pause
     to_summary = _between(js, "async function summaryFromEntry() {", "await handOffTitle();")
@@ -1873,7 +1956,7 @@ def test_the_intro_videos_are_bundled_web_mp4s_served_from_static() -> None:
     오프라인에서 서고, Streamlit 정적 서빙(`app/static/…`, 문서 기준 상대 경로)으로 받는다. 웹용으로
     다시 묶어 `moov` 가 `mdat` 앞에 있어야(+faststart) 다 받기 전에 재생이 시작된다. 배포 ZIP 에
     실리므로 한 편 · 전체 크기 상한을 둔다(커버 판 둘을 더해 2026-12-06 에 16MB → 22MB). 바탕에서
-    넘어가는 초(`until`)는 그 편 길이 안이고, 커버 판도 그 초보다 길다(바탕은 커버 판을 그 초까지
+    끝으로 보는 초(`until`)는 그 편 길이 안이고, 커버 판도 그 초보다 길다(바탕은 커버 판을 그 초까지
     돌린다)."""
     root = ASSETS.parents[3]
     total = 0
