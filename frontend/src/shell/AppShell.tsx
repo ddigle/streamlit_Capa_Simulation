@@ -1,4 +1,5 @@
-// Purpose: 바깥 틀 — 개발 로그인을 지나면 머리 띠 · 사이드바 · 탭 줄이 한 번 서고, 본문에는 열린 탭마다 ScreenHost 하나를 둔다(지금 탭만 보임 — 떠난 탭은 살려 둠).
+// Purpose: 바깥 틀 — 개발 로그인(통합인증 꺼짐만)을 지나면 머리 띠 · 사이드바 · 탭 줄이 한 번 서고, 본문에는 열린 탭마다 ScreenHost 하나를 둔다(지금 탭만 보임 — 떠난 탭은 살려 둠).
+// 세션 · 연결 띠(SessionBand)는 어느 장면에서나 맨 위에 선다.
 // 주소는 지금 앱 주소 그대로: 탭을 고르면 pushState,
 // 뒤로 · 앞으로는 그 주소의 탭을 다시 고른다(상한 거름 뒤). 껍데기 목록 · 상태 · 화면 값은 서버 창구에서 받는다.
 import { useQueryClient } from '@tanstack/react-query'
@@ -65,6 +66,8 @@ import { PENDING_SCREENS } from '../screens/pending/screens.ts'
 import { CardSlotContext, PageBoxSlotContext, PageConditionSlotContext, useCardSlot } from './slots.tsx'
 import { useScreenReading } from '../ui/stale.ts'
 import { noticeWanted, startNoticePoll, useNotice } from '../state/notice.ts'
+import { noteSignedOut } from '../api/sessionBand.ts'
+import { SessionBand } from './SessionBand.tsx'
 import { SESSION } from '../text/gen/session.ts'
 
 // 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다. Space 현황은 화면 폴더가 편집기 섬(지금 editor.js 그대로)을 얹는다.
@@ -196,7 +199,12 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   // 공지 받기(장부 D2 — 지금 툴바 공지 물음): 통합인증이 켜진 서버면 열린 탭마다 곧바로 한 번 · 그 뒤 10초마다 `/capa/notice` 를 묻고
   // 판이 오른 공지를 알림 칸(GL-09) · 공지 칩에 싣는다(state/notice).
   const polls = noticeWanted(useMe().data)
-  useEffect(() => (polls ? startNoticePoll() : undefined), [polls])
+  // 공지 물음의 401 은 세션 끝이다 — 세션 띠가 그 까닭 글로 선다(api/sessionBand).
+  useEffect(() => (polls ? startNoticePoll({
+            onEnded: (code, reason) => {
+              if (code === 401) noteSignedOut(reason)
+            },
+          }) : undefined), [polls])
   const notice = useNotice()
   // 서버 변경에 브라우저만 아는 적용 전 편집(작은 편집표)을 더한 한 벌 — 칩 · 탭 점 · 떠나기가 함께 읽는다.
   const serverChanges = useChanges()
@@ -677,7 +685,17 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   )
 }
 
+/** 바깥 틀 + 세션 · 연결 띠(shell/SessionBand — 개발 로그인 · 처음 받기 · 껍데기 어느 장면에서나 맨 위에 선다). */
 export function AppShell(props: { store?: ShellStore }) {
+  return (
+    <>
+      <ShellGate store={props.store} />
+      <SessionBand />
+    </>
+  )
+}
+
+function ShellGate(props: { store?: ShellStore | undefined }) {
   const [store] = useState(() => props.store ?? createShellStore(firstTab()))
   const me = useMe()
   const entered = useApp((state) => state.entered)
@@ -685,7 +703,19 @@ export function AppShell(props: { store?: ShellStore }) {
   // 「이 등급으로 보기」 를 켜고 끄면 바깥 틀을 새로 세운다 — 화면마다 쥔 등급 재료(편집본 여닫이 · 잠금)를 보는 등급으로 다시
   // 받는다(지금 앱의 앱 전체 회차). 탭 · 화면 값 · 서버 편집본은 그대로다.
   const preview = useGradePreview()
-  if (!entered) return <LoginGate me={me.data} onEnter={() => appStore.getState().enter()} />
+  // 개발 로그인은 통합인증이 꺼진 시험 빌드의 들어가는 자리다 — 켜진 서버는 문지기가 이미 신원을 봤으므로 곧바로 들어간다(장부 D1).
+  // 「나」 를 받기 전에는 어느 쪽인지 몰라 처음 받기 글만 둔다(켜진 서버에서 개발 로그인 카드가 비치지 않게). 「나」 를 받지 못하면
+  // (세션 끝 401 등) 같은 자리에 실패 글 — 까닭은 세션 띠가 말한다.
+  if (!entered && me.data?.sso !== 'on') {
+    if (!me.data) {
+      return (
+        <output className="capa-boot" data-testid="capa-boot">
+          {me.isError ? SHELL_TEXT.failed : SHELL_TEXT.loading}
+        </output>
+      )
+    }
+    return <LoginGate me={me.data} onEnter={() => appStore.getState().enter()} />
+  }
   // 입장 화면 섬 — 들어간 첫 그림부터 덮개를 걸고, 첫 화면 창구 받기가 끝나면(앱 뿌리 표지) 단추를 켠다.
   const intro = (
     <>

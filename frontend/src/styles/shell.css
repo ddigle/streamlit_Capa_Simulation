@@ -2539,3 +2539,45 @@ a.capa-button {
   display: none;
   background: var(--capa-surface-page);
 }
+
+/* ---------------------------------------------------------------- 세션 · 연결 띠 */
+/* 지금 툴바 스크립트 띠(sso_reconnect.band_styles) 꼴 그대로 — 화면 위 12px · 양옆 12px 안에서 내용 폭으로 가운데, 강조색 바탕 · 그 위
+   글자색 · 모서리 8px · 그림자, 글은 띄어쓰기에서만 줄을 바꾼다(UI-ACC-02). 대화상자 · 알림창보다 위(맨 앞 층). 본문 흐름에 줄을 끼우지
+   않는다(UI-LAY-13). */
+.capa-session-band {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  margin-inline: auto;
+  width: fit-content;
+  z-index: 2147483647;
+  max-width: min(720px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+  font-family: var(--capa-font-family);
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 6px 24px var(--capa-nav-shadow);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.capa-session-band-link {
+  margin-left: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-accent-text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.capa-session-band-link:focus-visible {
+  outline: 2px solid var(--capa-accent-text);
+  outline-offset: 2px;
+}

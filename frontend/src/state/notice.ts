@@ -5,6 +5,7 @@
 // 묻는 조건(`noticeWanted`)은 통합인증 켜짐이다 — 켜진 새 서버는 문지기 · 로그인 경로 묶음(sso_routes)에 공지 경로가 함께 선다. 꺼진
 // 시험 빌드 서버에는 그 경로가 없어(host.py — `/capa/*` 404) 묻으면 탭마다 콘솔 오류 하나가 남는다. 404 를 받으면 이 문서는 더 묻지 않는다.
 import { createStore, useStore } from 'zustand'
+import { appPath } from '../api/root.ts'
 import type { AlertNote } from '../api/types.ts'
 import { SESSION } from '../text/gen/session.ts'
 import { alertsStore } from './alerts.ts'
@@ -84,7 +85,7 @@ async function ask(fetcher: typeof fetch): Promise<{ status: number | null; text
   const stop = new AbortController()
   const timer = window.setTimeout(() => stop.abort(), SESSION.times.probeTimeoutMs)
   try {
-    const response = await fetcher(SESSION.paths.notice, { credentials: 'same-origin', cache: 'no-store', signal: stop.signal })
+    const response = await fetcher(appPath(SESSION.paths.notice), { credentials: 'same-origin', cache: 'no-store', signal: stop.signal })
     const step = noticeStep(response.status)
     const reason = response.headers.get(SESSION.headers.reason)
     return { status: response.status, text: step === 'read' ? await response.text() : '', reason }

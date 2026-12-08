@@ -1,4 +1,5 @@
 // Purpose: 쓰기 지켜보기 — 이 문서가 보낸 창구 쓰기(GET · HEAD 밖 /api/v1/ 요청)가 답을 받을 때마다 수를 올리고, 도는 쓰기 수를 들며, 오래 둔 탭의 첫 쓰기를 껍데기 상태 확인 뒤로 미룬다.
+// 모든 창구 답은 세션 띠 표지로도 가른다(api/sessionBand — 401 · 재시작 · 끊김 · 서버 바뀜).
 // 머리 변경 칩 · 화면 탭
 // 점 · 떠나기 확인(state/changes.ts)이 그 수가 오를 때 「이 탭의 변경」 을 다시 묻는다 — 편집본은 쓰기로만 바뀐다(편집 표 op ·
 // 적용 · 저장 · 버리기 · Space 적용). 화면마다 쓰기 함수가 따로라(편집 표 · Space 섬 · 화면 api) 한 곳(fetch)에서 본다.
@@ -6,6 +7,7 @@
 // 적는다(state/screenFailures — 화면 칸이 멈춤 판으로 바꾼다, 지금 page_failure_card). 봉투는 부른 쪽이 답을 받기 **전에** 읽는다.
 import { createStore } from 'zustand'
 import { noteLastFailure, noteScreenFailure, type UnhandledFailure } from '../state/screenFailures.ts'
+import { noteFailure, noteResponse } from './sessionBand.ts'
 
 export const writeStore = createStore<{ count: number; pending: number }>()(() => ({ count: 0, pending: 0 }))
 
@@ -101,11 +103,18 @@ export async function unhandledOf(response: Response): Promise<UnhandledFailure 
 }
 
 let installed = false
+let rawFetchImpl: typeof fetch | null = null
 
 export function installWriteWatch(target: Window = window): void {
   if (installed || typeof target.fetch !== 'function') return
   installed = true
-  target.fetch = watchFetch(target.fetch.bind(target))
+  rawFetchImpl = target.fetch.bind(target)
+  target.fetch = watchFetch(rawFetchImpl)
+}
+
+/** 감싸지 않은 fetch — 세션 띠 물음이 쓴다(물음 답이 다시 띠 표지가 되어 물음을 부르지 않게). 감싸기 전이면 지금 fetch. */
+export function rawFetch(): typeof fetch {
+  return rawFetchImpl ?? ((input, init) => window.fetch(input, init))
 }
 
 /** fetch 감싸개 — 쓰기가 답을 받으면 수(count)를 올리고, 회차 표지를 켜는 쓰기는 도는 동안 pending 에 센다. */
@@ -140,7 +149,16 @@ export function watchFetch(original: typeof fetch): typeof fetch {
       } else {
         pending = original(input, init)
       }
-      const response = await pending
+      let response: Response
+      try {
+        response = await pending
+      } catch (error) {
+        // 망 끊김 — 세션 띠가 서버를 다시 물어 가른다(받기 취소는 세지 않는다 — api/sessionBand).
+        noteFailure(url, error)
+        throw error
+      }
+      // 창구 답을 세션 띠 표지로 가른다(401 · 시작 임시 응답 · 앱이 아닌 답 — api/sessionBand). 가르기만 하고 묻지 않는다.
+      noteResponse(url, response)
       if (countsAsWrite(method, url)) writeStore.setState({ count: writeStore.getState().count + 1 })
       if (watchesUnhandled(url)) {
         const failure = await unhandledOf(response)
