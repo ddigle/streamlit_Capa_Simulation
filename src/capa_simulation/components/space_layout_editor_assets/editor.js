@@ -10672,6 +10672,14 @@ export default function (component) {
     }
     return { names, floors: where }
   }
+  // 후보 판 자리(몸 `.sle-body` 기준 px) — 칸 바로 아래 4px, 왼쪽은 칸 왼쪽(판이 몸 오른쪽 8px 안에 들게). 도구 줄이 둘째 줄
+  // 이상으로 접히면 칸이 몸보다 위라 위쪽 값이 음수다 — 판은 접힌 줄 위로 겹쳐 칸 바로 아래에 뜬다(몸은 넘침을 자르지 않는다).
+  function findPlace(frame, anchor, width) {
+    return {
+      left: Math.round(Math.max(8, Math.min(anchor.left - frame.left, frame.width - width - 8))),
+      top: Math.round(anchor.bottom - frame.top + 4),
+    }
+  }
   // </unit-find>
   const FIND_CHUNK = 100
   function findOpen() {
@@ -10682,8 +10690,9 @@ export default function (component) {
     const frame = bodyBox.getBoundingClientRect()
     const anchor = findInput.getBoundingClientRect()
     findList.style.minWidth = `${Math.round(Math.max(200, anchor.width))}px`
-    const width = findList.offsetWidth
-    findList.style.left = `${Math.round(Math.max(8, Math.min(anchor.left - frame.left, frame.width - width - 8)))}px`
+    const at = findPlace(frame, anchor, findList.offsetWidth)
+    findList.style.left = `${at.left}px`
+    findList.style.top = `${at.top}px`
   }
   function findRow(at) {
     const row = document.createElement('div')

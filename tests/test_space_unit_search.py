@@ -722,6 +722,7 @@ process.stdout.write(JSON.stringify({
     const found = findUnits(raw)
     return { names: found.names, floors: [...found.floors.entries()] }
   }),
+  places: (input.places || []).map((c) => findPlace(c.frame, c.anchor, c.width)),
 }))
 """
     result: Any = _node(block.group("body") + runner, payload)
@@ -768,6 +769,39 @@ def test_the_find_data_drops_rows_of_the_wrong_shape_and_keeps_the_first_name() 
         {"names": [], "floors": []},
         {"names": [], "floors": []},
     ]
+
+
+def test_the_candidate_panel_sits_right_under_the_box_even_when_the_toolbar_wraps() -> None:
+    """후보 판 자리(몸 기준) — 칸 바로 아래 4px · 칸 왼쪽. 도구 줄이 한 줄이면 몸 위 8px 틈에
+    걸쳐(위쪽 음수 조금), 둘째 줄 이상으로 접히면 칸이 몸보다 훨씬 위라 위쪽 값이 크게 음수다 —
+    접힌 줄 위로 겹쳐 칸 바로 아래에 뜬다(390 창에서 접힌 도구 줄 밑 몸 위 끝에 떠 칸과 두 줄
+    떨어지던 것 — 반박 V8). 판이 몸 오른쪽을 넘으면 왼쪽을 당기고 몸 왼쪽 8px 밑으로는 가지
+    않는다. 화면 측정 값은 합성 사본 Chrome 1283 · 390(사이드바 연 창 · 접힌 창)에서 옮겼다."""
+    frame_wide = {"left": 318, "top": 210, "width": 985}
+    frame_1283 = {"left": 318, "top": 241, "width": 948}
+    frame_390 = {"left": 18, "top": 309, "width": 355}
+    anchor = {"left": 435, "bottom": 198}
+    places = [
+        {"frame": frame_wide, "anchor": anchor, "width": 200},
+        {"frame": frame_1283, "anchor": anchor, "width": 200},
+        {"frame": frame_390, "anchor": {"left": 135, "bottom": 198}, "width": 200},
+        {"frame": frame_390, "anchor": {"left": 300, "bottom": 198}, "width": 200},
+        {"frame": frame_390, "anchor": {"left": 10, "bottom": 198}, "width": 400},
+    ]
+
+    found = _find({"names": [], "queries": [], "units": [], "places": places})["places"]
+
+    assert found == [
+        {"left": 117, "top": -8},
+        {"left": 117, "top": -39},
+        {"left": 117, "top": -107},
+        {"left": 147, "top": -107},
+        {"left": 8, "top": -107},
+    ]
+    place = JS[JS.index("  function placeFind() {") :]
+    place = place[: place.index("\n  }\n")]
+    assert "findPlace(frame, anchor, findList.offsetWidth)" in place
+    assert "findList.style.top = `${at.top}px`" in place
 
 
 def test_the_box_sits_between_the_title_and_the_zoom_and_its_keys_stay_in_the_box() -> None:
