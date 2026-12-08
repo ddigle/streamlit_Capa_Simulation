@@ -2,28 +2,47 @@
 
 """C-DEP pod 흉내(시험이 자식으로 띄운다).
 
-    python tests/cdep_pod.py <role> <data 폴더>
+    python tests/cdep_pod.py <role> <data 폴더> [<결과물 폴더>]
 
 - **저장소 `data/` 를 tmp 로 옮긴다** — `settings` 의 `data/` 자리를 다른 무엇보다 먼저 tmp 로
-  바꾼 뒤에 나머지를 들인다. 동기화 등록 자리(`sync_boot.MANAGED_PATHS`)는 import 때 굳으므로 그
-  뒤에 들이면 tmp 를 본다.
+  바꾼 뒤에 나머지를 들인다. 동기화 등록 자리(`sync_boot.MANAGED_PATHS`)와 받기 스크립트의
+  `DATASET_PATHS` 는 import 때 굳으므로 그 뒤에 들이면 tmp 를 본다. 들인 뒤 두 자리가 tmp
+  밑인지 단언하고, 아니면 아무것도 읽고 쓰기 전에 종료 코드 3 으로 끝난다(받기가 진짜 `data/` 를
+  덮지 않게).
+- **가짜 S3** — `aws` 실행기(`SubprocessCommandRunner.run`)를 `tests/s3_mock_runner` 로 바꿔
+  부모가 띄운 가짜 S3(`scripts/s3_mock_store.py`)에 서명한 요청을 보낸다. 닿을 곳은 환경변수
+  `CDEP_POD_STORE`(JSON — 주소 · 버킷 · 영역 · 합성 키 둘)로 받는다. 받기 스크립트 · 동기화 일꾼은
+  고치지 않은 그대로 돈다.
 - 결과는 표준 출력 마지막 줄 JSON 한 줄이다.
 
 역할:
 
 - `probe` — C-DEP 입구가 들일 모듈을 미리 import 해 보고(조건 ④) 판정 · 폴더 넘기기를 부른 뒤
   `duckdb.connect` 부름 수와 `data` 폴더가 생겼는지를 낸다.
+- `seed` — 사내 PC 의 첫 올리기 흉내: 빈 `data/` 에 두 DB 마이그레이션 →
+  `sync_object_storage.py init`.
+- `pull` — 시작 스크립트의 받기(`sync_object_storage.py boot-pull`) — 앱과 다른 프로세스다.
+- `serve` — C-DEP 입구 흉내: `start_object_sync` → 새 서버(`data/`) → VOC 글 하나 저장(창구) →
+  「지금 올리기」(일꾼 `request_now`) → 원격 머리가 오를 때까지.
+- `read` — 받은 DB 의 VOC 글 제목들.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts"), str(ROOT / "tests")]
+
+SAVED_TITLE = "DEMO 왕복 저장 글"
+UPLOAD_DEADLINE_SECONDS = 60.0
+POLL_SECONDS = 0.2
+UNSAFE = 3
 
 
 def _rebind(data_dir: Path) -> None:
@@ -37,6 +56,50 @@ def _rebind(data_dir: Path) -> None:
     settings.EQUIPMENT_DUCKDB_PATH = data_dir / "equipment_availability.duckdb"
     settings.CORE_DATA_CSV_PATH = settings.INPUT_DIR / "Core_Data.csv"
     settings.CONTAINER_START_REPORT_PATH = data_dir / "temp" / "container_start.json"
+
+
+def _guard(data_dir: Path, *, script: bool) -> None:
+    """굳은 자리(동기화 등록 · 받기 스크립트)가 tmp 밑인가 — 아니면 손대기 전에 끝낸다. 받기
+    스크립트는 Streamlit 을 따라 들이므로 앱 역할(`serve`)에서는 들이지 않는다."""
+    from capa_simulation import sync_boot
+
+    frozen = list(sync_boot.MANAGED_PATHS)
+    if script:
+        import sync_object_storage
+
+        frozen.extend(sync_object_storage.DATASET_PATHS.values())
+    if any(path.parent != data_dir for path in frozen):
+        print(json.dumps({"unsafe": [str(path) for path in frozen]}), flush=True)
+        raise SystemExit(UNSAFE)
+
+
+def _use_mock_store() -> Any:
+    """`aws` 실행기를 가짜 S3 로 — 받기 · 일꾼 · 판정이 만드는 클라이언트가 모두 여기로 온다."""
+    from s3_mock_runner import MockStoreRunner
+
+    from capa_simulation.io import object_storage
+
+    store = json.loads(os.environ["CDEP_POD_STORE"])
+    runner = MockStoreRunner(
+        store["endpoint"],
+        store["bucket"],
+        store["region"],
+        store["access_key"],
+        store["secret_key"],
+    )
+
+    def run(self: object, argv: Any, env: Any, *, timeout_seconds: float) -> Any:
+        return runner.run(argv, env, timeout_seconds=timeout_seconds)
+
+    object_storage.SubprocessCommandRunner.run = run  # type: ignore[method-assign]
+    return runner
+
+
+def _remote_seq() -> int | None:
+    from capa_simulation.io.object_storage import ObjectStorageClient, load_settings
+    from capa_simulation.object_sync_engine import read_remote_head
+
+    return read_remote_head(ObjectStorageClient(settings=load_settings())).head_seq
 
 
 def _probe(data_dir: Path) -> dict[str, Any]:
@@ -64,10 +127,117 @@ def _probe(data_dir: Path) -> dict[str, Any]:
     }
 
 
+def _seed(data_dir: Path) -> dict[str, Any]:
+    import sync_object_storage
+
+    from capa_simulation import settings
+    from capa_simulation.audit.recorder import as_system
+    from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    with as_system("system:app"):
+        DuckDBScenarioRepository(settings.DUCKDB_PATH).initialize()
+        DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH).initialize()
+    code = sync_object_storage.main(["init"])
+    return {"code": code, "seq": _remote_seq()}
+
+
+def _pull() -> dict[str, Any]:
+    import sync_object_storage
+
+    from capa_simulation import sync_boot
+
+    code = sync_object_storage.main(["boot-pull"])
+    record = sync_boot.read_boot_record()
+    return {"code": code, "seq": None if record is None else record.seq}
+
+
+def _read() -> dict[str, Any]:
+    from capa_simulation import settings
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    posts = DuckDBScenarioRepository(settings.DUCKDB_PATH).list_voc_posts()
+    return {"titles": sorted(str(title) for title in posts["title"])}
+
+
+def _rehearse_host_plug() -> None:
+    """W5 가 `host.data_paths` 에 꽂을 줄의 연습 — plug spec 원문과 같은 차례다(꽂힌 뒤 지운다)."""
+    from capa_simulation.api import data_place, host
+
+    current = host.data_paths
+
+    def plugged(folder: Path) -> tuple[Path, Path]:
+        place = data_place.judge_place(folder.expanduser().resolve())
+        if place.refusal is not None:
+            raise host.HostStartError(place.refusal)
+        if place.paths is not None:
+            return place.paths
+        return current(folder)
+
+    host.data_paths = plugged
+
+
+def _serve(www: Path) -> dict[str, Any]:
+    from asgi_driver import http
+
+    from capa_simulation import settings
+    from capa_simulation.api import data_place, host
+    from capa_simulation.object_sync_worker import start_object_sync
+    from capa_simulation.persistence import sync_state
+
+    _rehearse_host_plug()
+    # C-DEP 입구의 차례(capa_server.py 와 같다) — 일꾼을 앱(첫 DB 쓰기)보다 먼저 세운다.
+    worker = start_object_sync()
+    app = host.create_host(www, data_dir=data_place.entry_data_dir())
+    before = _remote_seq()
+    response = http(
+        app,
+        "POST",
+        "/api/v1/voc/posts",
+        headers={"content-type": "application/json"},
+        body=json.dumps(
+            {"category": "질문", "title": SAVED_TITLE, "body": "합성 본문", "author": "demo"}
+        ).encode("utf-8"),
+    )
+    dirty = sync_state.read_dirty_mark(settings.DUCKDB_PATH).dirty_seq
+    after = before
+    if worker is not None:
+        worker.request_now()
+        deadline = time.monotonic() + UPLOAD_DEADLINE_SECONDS
+        while time.monotonic() < deadline:
+            after = _remote_seq()
+            if after is not None and before is not None and after > before:
+                break
+            time.sleep(POLL_SECONDS)
+        worker.stop(timeout=10)
+    return {
+        "worker": worker is not None,
+        "title": SAVED_TITLE,
+        "post": response.status,
+        "dirty": dirty,
+        "panel": data_place.sync_panel_applies(),
+        "served": str(Path(settings.DUCKDB_PATH).resolve().parent),
+        "before": before,
+        "after": after,
+    }
+
+
 def main(argv: list[str]) -> int:
     role, data_dir = argv[0], Path(argv[1]).resolve()
     if role == "probe":
-        result = _probe(data_dir)
+        print(json.dumps(_probe(data_dir), ensure_ascii=False), flush=True)
+        return 0
+    _rebind(data_dir)
+    _guard(data_dir, script=role in ("seed", "pull"))
+    _use_mock_store()
+    if role == "seed":
+        result = _seed(data_dir)
+    elif role == "pull":
+        result = _pull()
+    elif role == "serve":
+        result = _serve(Path(argv[2]))
+    elif role == "read":
+        result = _read()
     else:
         raise SystemExit(f"모르는 역할: {role}")
     print(json.dumps(result, ensure_ascii=False), flush=True)

@@ -34,7 +34,8 @@
 다르면(앞서 다른 폴더로 자리를 옮긴 프로세스) 거절한다.
 
 `host.data_paths` 가 이 판정을 부르고(공유 자리 — 입구 갈래가 꽂는다), C-DEP 진입 파일은 폴더를
-`entry_data_dir()` 로 받는다.
+`entry_data_dir()` 로 받는다. Admin 「DB 동기화」 펼침이 이 서버가 연 DB 를 말하는지는
+`sync_panel_applies()` 가 가른다(Admin 갈래가 꽂는다).
 """
 
 from __future__ import annotations
@@ -119,3 +120,25 @@ def entry_data_dir(environ: Mapping[str, str] | None = None) -> Path | None:
     """C-DEP 진입 파일이 새 서버에 넘길 DB 폴더 — 표지가 서면 저장소 `data/`, 아니면 None(폴더 없음
     → 진입 스크립트의 `require_data_dir` 가 띄우지 않는다)."""
     return settings.DATA_DIR if on_cdep(environ) else None
+
+
+def sync_panel_applies() -> bool:
+    """Admin 「DB 동기화」 펼침 · 「지금 올리기」 가 이 서버가 연 DB 를 말하는가.
+
+    `managed` 이고, 이 서버가 연 시뮬레이션 DB 가 동기화 등록 자리일 때만 참이다(C-DEP 입구의
+    data/). 사본 폴더로 뜬 새 서버(개발 · 사본 확인)는 동기화 표가 `managed` 로 섞여 있어도
+    거짓이다 — 그 펼침 · 알림은 data/ 의 동기화를 말하고 이 서버가 고친 DB 가 아니다. DB 폴더
+    없이 뜬 서버도 거짓이다. 프로세스에 한 번인 동기화 판정(`sync_boot.is_managed`)은 DB 자리를
+    확인한 뒤에 부른다.
+    """
+    from capa_simulation.api import app as api_app
+    from capa_simulation.api.calc_entry import SourceError
+
+    try:
+        served = Path(api_app.database())
+    except SourceError:
+        return False
+    from capa_simulation import sync_boot
+    from capa_simulation.persistence import sync_state
+
+    return sync_boot.is_managed() and sync_state.is_enabled(served)
