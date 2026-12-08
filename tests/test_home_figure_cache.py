@@ -378,6 +378,16 @@ def test_the_schema_moved_past_the_marker_line_in_the_legend() -> None:
     assert HOME_FIGURE_SCHEMA_VERSION >= 66
 
 
+def test_the_schema_moved_past_zero_rate_unapplied_months_in_the_ranking() -> None:
+    """67 부터 가용대수 0 · 소요대수 > 0 · 확보율 0 인 (달, 공정)은 그 달 B/N 순위에서 빠진다
+    (`dashboard.unapplied_process_months`).
+
+    같은 키에서 LOB · Top 5 · 상세 B/N 그림이 바뀌므로 번호를 올리지 않으면 떠 있는 서버의 공용 칸에
+    남은 옛 그림(0% 공정이 그 달 B/N)이 새 세션에도 나간다.
+    """
+    assert HOME_FIGURE_SCHEMA_VERSION >= 67
+
+
 def test_each_bundle_evicts_its_own_least_recently_read_entry(
     conditions: HomeFigureCacheKey,
 ) -> None:
