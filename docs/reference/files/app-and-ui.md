@@ -817,8 +817,7 @@
     「사이드바·조건 카드·본문」 의 화면 조작 상자): 조회 조건 패널 바로 밑 · `Space 조건` 카드 **위**에 이 화면을 볼 때만 선다
     (`page_box_key("space")` — `render_equipment_scenario_row` 바로 뒤, 첫 `condition_card` 보다 먼저 자리만 세우고 안은 옛 경로 줄
     자리에서 `with space_box:` 로 채운다 — 호기 없는 화면도 같다). 안은 제목 「Space 도면」 · 자리 줄 `FAB 전체`
-    (`space_status_fab_breadcrumb`, FAB 이면 primary)·`층 바로 가기`(`space_status_floor_jump_<fab|C1-1F>`) · FAB 만 그 밑
-    `설비 찾기`(`space_status_unit_search` — `_find_unit` 이 연 층의 첫 회차 도면만 `focus` 를 받는다) · 도면 줄
+    (`space_status_fab_breadcrumb`, FAB 이면 primary)·`층 바로 가기`(`space_status_floor_jump_<fab|C1-1F>`) · 도면 줄
     `배치 편집`(층 `space_layout_edit_mode`·잠기거나 설비 저장본이 없는 층이면 꺼진 짝 `space_layout_edit_mode_locked` — 풍선이
     까닭 / FAB `space_fab_edit_mode`, 줄마다 위젯 하나 · 가로 줄은 자리 줄 하나 — 2026-11-12 Space 보드 답 1-4 「캔버스 편집버튼은
     지우고 · 간격 일정하게」, 캔버스는 배치 편집 왼쪽 칸 「캔버스」) · FAB·가정이면 `공식으로 바꾸기`(세션 옮기기라 모든 등급 — `equipment_session.is_assumption` 으로 가르고 `edit_mode.fab` 은 보지 않는다) · 잠금 줄(`_render_edit_lock_line` —
@@ -1355,7 +1354,7 @@
     남지만(위) 같은 화면 안에서 다른 층 열기는 그대로 먼저 묻는다(2026-11-19 사용자
     요청 — 앱에 있던 꼴만, 보드 m19-guard-floor 「좋음」): FAB 뷰어 · 편집기는 data `openConfirm`(`floor_open_confirm` — 초안이 있을 때만
     `FLOOR_OPEN_CONFIRM`, 탭 줄 떠나기 확인과 같은 꼴의 브라우저 확인 창, epoch 밖)으로 블록 누름 · 선택 칸 [열기] 앞에
-    묻고 「확인」 을 `navigate` 의 `discard` 로 함께 보내며, 사이드바 `층 바로 가기` 는 팝오버 안 「변경을 버리고 열기」
+    묻고 「확인」 을 `navigate` · `find` 의 `discard` 로 함께 보내며, 사이드바 `층 바로 가기` 는 팝오버 안 「변경을 버리고 열기」
     체크(`FLOOR_OPEN_DISCARD_LABEL` — 「변경을 버리고 불러오기」 와 같은 꼴) 뒤에만 고른다. 서버 거름은
     `floor_open_allowed`(`space_status._open_floor` 첫머리) — 묻지 않고 온 열기(확인 글이 닿기 전 누른 블록)는 초안을 두고
     열지 않으며 층 목록 알림 칸에 경고 한 줄. 주소로 여는 층(새 문서 — 새로고침 확인이 묻는다)은 이 거름을 지나지 않는다(층 열기는
@@ -1444,7 +1443,7 @@
     「키조합 : 기능」, `tests/test_space_editor_shortcuts_js.py` — 키를 더하거나 고치면 표도 고친다, 검수 equip-61). 상태 줄(`updateStatus`)은
     값 · 표지만이고 하는 법은 그 판 · 풍선 · Guide 다. 꺼진 도구 줄 단추는 감싼 칸 `.sle-tiphost` 와 풍선 `.sle-tip`(`lockWith` · `setTip`)이 잠긴 동안 까닭을 말하고
     키보드 초점도 칸과 단추 사이를 따라간다 — 「적용」 의 sticky 는 감싼 칸 `.sle-apply-host` 쪽이다. 호기에 덮인 영역 이름표는 호기 위 겹 `sle-zone-tags`(`sle-marks` 와 `sle-group-names` 사이)에 다시 세운다 — 위 변 바로 바깥, 도면 위 끝이면 제자리(`zoneTagLift`), 누르기 안 받음 · 얇은 테, 영역 겹의 제 이름표는 숨김(UI-ACC-04). 도구 줄 제목(`sle-title`)은 보기에도
-    서서 지금 층(FAB 은 `FAB_TITLE`)을 말한다. 도구 줄이 넘치면 `fitToolbar` 가 창 폭으로만 정하는 접는 차례를 더한다 — FAB 보기
+    서서 지금 층(FAB 은 `FAB_TITLE`)을 말하고, FAB 은 그 오른쪽에 「설비 찾기」 칸(`.sle-find` — data `find`, 거름 `// <unit-find>`, 고르면 `find` → `_find_unit`, 줄어드는 칸은 이것 하나)이 선다. 도구 줄이 넘치면 `fitToolbar` 가 창 폭으로만 정하는 접는 차례를 더한다 — FAB 보기
     ①~③ 다음 ⑥(둘째 줄 — ④ · ⑤ 의 말줄임 단계는 없다, 2026-11-07 답 narrow), 층 보기 ⑥, 편집 `is-efit1`(「호기 정보」·「단축키」·「화면 고정」 아이콘만 · 기준일 칩 날짜만 — 낭독기 글은 남김) → ⑥(빈 칸 뒤 「호기
     정보」·「화면 고정」·「적용」 을 둘째 줄로, 글 다시 섬). 무대 높이를 재기 전에 접는다(둘째 줄이 무대를 내린다 — 검토 browser-1:
     사이드바를 연 1100px 창 층 편집에서 「화면 고정」 이 줄 밖이라 화면 고정을 켤 수 없었다). 편집은 무대 기본 높이를 영역 비율로 줄이지 않는다(옆 칸이 무대 높이를 같이 쓴다).

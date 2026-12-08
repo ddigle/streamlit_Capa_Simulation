@@ -19,6 +19,10 @@
   </div>
   <div class="sle-toolbar">
     <span class="sle-title"></span>
+    <span class="sle-tiphost sle-find sle-fab-only" aria-describedby="sle-tip"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" class="ico-line"/><path d="M10.4 10.4 14 14" class="ico-line"/></svg><input
+          type="text" class="sle-find-input" role="combobox" aria-label="설비 찾기" aria-autocomplete="list" aria-expanded="false"
+          aria-controls="sle-find-list" placeholder="설비 찾기" autocomplete="off" spellcheck="false"
+          title="설비명 일부를 치면 비슷한 이름이 맞는 차례로 뜹니다 — 고르면 그 층이 열리고 도면이 그 호기로 맞춥니다"></span>
     <span class="sle-pinchip sle-edit-only sle-floor-only" role="note" title="기준일은 편집하는 동안 고정입니다 — 바꾸려면 배치 편집을 끄고 도면 위 페이더를 씁니다"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h4l-.6 4 2.6 2.4V10H8.7L8 14l-.7-4H4v-1.6L6.6 6z" class="ico-fill"/></svg><b class="sle-pinchip-date"></b><span class="sle-pinchip-word">고정</span></span>
     <div class="sle-zoom" role="group" aria-label="확대·축소">
       <span class="sle-tiphost" aria-describedby="sle-tip"><button type="button" class="sle-zoom-out" aria-label="축소" title="축소 (−, Ctrl+휠)">−</button></span>
@@ -316,6 +320,7 @@
       </div>
       <div class="sle-print-foot"><span class="sle-tiphost" aria-describedby="sle-tip"><button type="button" class="sle-print-go" title="브라우저 인쇄 창이 열립니다 — 배율은 기본값, 용지는 여기서 고른 것과 같게, 머리글 · 바닥글은 끕니다">인쇄</button></span></div>
     </section>
+    <div class="sle-find-list sle-fab-only" id="sle-find-list" role="listbox" aria-label="설비 찾기 후보" hidden></div>
     <section class="sle-keys" id="sle-keys" role="dialog" aria-label="단축키" tabindex="-1" hidden>
       <div class="sle-keys-head"><b>단축키</b><button type="button" class="sle-keys-close" aria-label="단축키 판 닫기" title="닫기 (Esc)">×</button></div>
       <ul class="sle-keys-list"></ul>

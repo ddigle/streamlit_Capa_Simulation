@@ -1,22 +1,24 @@
-# Purpose: Space FAB 「설비 찾기」 의 후보 · 층 열기 · 도면 맞춤 신호 · 도면 밖 알림을 검사한다.
+# Purpose: Space FAB 「설비 찾기」 칸 · 후보 · 층 열기 · 도면 맞춤 신호 · 도면 밖 알림을 검사한다.
 
 """2026-11-27 사용자 요청 — Space 현황 FAB 전체 첫 화면에 설비명 찾기 칸을 두고, 친 글로 비슷한
-설비명을 띄워 하나를 고르면 그 설비가 있는 자리로 옮긴다.
+설비명을 띄워 하나를 고르면 그 설비가 있는 자리로 옮긴다. 2026-12-08 사용자 요청으로 칸은 사이드바
+「Space 도면」 상자에서 FAB 도면 머리(도구 줄 제목 오른쪽 · 확대 묶음 왼쪽)로 옮겼다.
 
-- 칸은 사이드바 「Space 도면」 상자의 자리 줄 바로 밑 고르기 하나이고 FAB 전체에서만 선다. 후보는
-  FAB 블록 · 층 목록 대수와 같은 표에서 층이 정해진 설비명이다(층 미정은 열 층이 없어 뺀다).
-- 고르면 콜백이 그 층을 연다(층 사용 초안 규칙은 바로 가기와 같다). **열었을 때만** 도면에 선
-  호기면 맞춤 대상을 두고, 그 층 상세를 처음 그리는 회차가 도면 data `focus` ``{"id", "token"}``
-  로 한 번 싣는다 — 뒤 회차 · FAB 에 갔다 같은 층을 블록으로 다시 열기에는 없다. 도면에 서지 않은
-  호기(미배치 · 레이아웃 제외 · 기준일에 도면 이탈)면 층을 열고 알림창 한 마디다. 고르기 칸은 늘
-  비워 같은 설비를 다시 골라도 움직인다.
-- 브라우저는 그 토큰마다 한 번 그 호기를 고르고 둘레가 보이게(`LIST_ROW_ZOOM` 까지) 맞춘다 —
-  판정은 `editor.js` 의 `// <search-focus>` 구획을 node 로 떼어 돌리고(node·bun 이 없으면 건너뛰고
-  CI 에서는 실패), 거는 자리는 자산 글자로 붙잡는다. 실제 확대는 브라우저로 본다.
+- 칸은 FAB 도면(보기 · 배치 편집) 편집기 JS 의 것이고 후보는 data `find` 다 — FAB 블록 · 층
+  목록 대수와 같은 표에서 층이 정해진 설비명(층 미정은 열 층이 없어 뺀다)과 그 층 이름. 층 상세 ·
+  사이드바 상자에는 없다.
+- 고르면 브라우저가 `find` 를 보내고 콜백이 그 층을 연다(층 사용 초안 규칙은 블록 열기와 같다 —
+  같은 확인 창의 답 `discard`). **열었을 때만** 도면에 선 호기면 맞춤 대상을 두고, 그 층 상세를
+  처음 그리는 회차가 도면 data `focus` ``{"id", "token"}`` 로 한 번 싣는다 — 뒤 회차 · FAB 에 갔다
+  같은 층을 블록으로 다시 열기에는 없다. 도면에 서지 않은 호기(미배치 · 레이아웃 제외 · 기준일에
+  도면 이탈)면 층을 열고 알림창 한 마디다. 칸은 브라우저가 고를 때마다 비운다.
+- 거름(`// <unit-find>` — Streamlit 고르기 칸 기본 퍼지를 옮김)과 맞춤 판정(`// <search-focus>`)은
+  `editor.js` 구획을 node 로 떼어 돌리고(node·bun 이 없으면 건너뛰고 CI 에서는 실패), 거는 자리 ·
+  키 · 확인 창 · 잠금은 자산 글자로 붙잡는다. 실제 칸 · 확대는 브라우저로 본다.
 
-AppTest 는 JS 를 못 돌린다 — `_EDITOR` 를 대역으로 바꿔 받은 data 를 적고, 블록 누르기는
-`navigate` 를 세션에 넣고 콜백을 부른다(대역은 그리는 자리에서 부르므로 층 상세는 다음 회차에
-선다).
+AppTest 는 JS 를 못 돌린다 — `_EDITOR` 를 대역으로 바꿔 받은 data 를 적고, 블록 누르기 · 찾기는
+`navigate` · `find` 를 세션에 넣고 콜백을 부른다(대역은 그리는 자리에서 부르므로 층 상세는 다음
+회차에 선다).
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ from test_space_shortening_layer_page import _app as _sample_app
 from test_space_sidebar_box import _box, _box_order
 
 from capa_simulation.components import space_floor_list, space_layout_editor
+from capa_simulation.components.space_floor_list import FLOOR_OPEN_CONFIRM
 from capa_simulation.components.space_layout import (
     SEARCH_EXCLUDED,
     SEARCH_EXITED,
@@ -52,14 +55,16 @@ from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepo
 
 PAGE = PROJECT_ROOT / "app_pages" / "space_status.py"
 JS = (space_layout_editor._ASSETS / "editor.js").read_text(encoding="utf-8")
-SEARCH_KEY = "space_status_unit_search"
-SEARCH_DISCARD_KEY = f"{SEARCH_KEY}_discard"
+HTML = (space_layout_editor._ASSETS / "editor.html").read_text(encoding="utf-8")
+CSS = (space_layout_editor._ASSETS / "editor.css").read_text(encoding="utf-8")
 FOCUS_KEY = "space_status_unit_focus"
 PICKED_KEY = "space_status_picked_unit"
 AS_OF_KEY = "space_status_as_of"
 NAVIGATE_KEY = "test_fake_fab_navigate"
+FIND_KEY = "test_fake_fab_find"
 HIDDEN_KEY = "test_fake_focus_hidden"
 _SEARCH_BLOCK = re.compile(r"// <search-focus>\n(?P<body>.*?)\n\s*// </search-focus>", re.S)
+_FIND_BLOCK = re.compile(r"// <unit-find>\n(?P<body>.*?)\n\s*// </unit-find>", re.S)
 
 
 # ---------------------------------------------------------------- 후보(순수 함수)
@@ -124,8 +129,9 @@ def test_a_module_off_the_drawing_leads_to_a_standing_sibling_on_its_floor() -> 
 @pytest.fixture
 def calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """`_EDITOR` 대역 — 받은 data 를 적고, `NAVIGATE_KEY` 가 있으면 FAB 블록을 누른 것처럼
-    `on_navigate_change` 를, `HIDDEN_KEY` 가 있으면 층 보기가 맞출 호기를 그 날 숨긴 것처럼
-    `on_focusHidden_change` 를 부른다."""
+    `on_navigate_change` 를, `FIND_KEY` 가 있으면 FAB 도구 줄 「설비 찾기」 에서 고른 것처럼
+    `on_find_change` 를(값에 `epoch` 가 없으면 그린 epoch), `HIDDEN_KEY` 가 있으면 층 보기가 맞출
+    호기를 그 날 숨긴 것처럼 `on_focusHidden_change` 를 부른다."""
     recorded: list[dict[str, Any]] = []
 
     def _stub(**kwargs: Any) -> None:
@@ -137,6 +143,10 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
         if payload is not None and data.get("scope") == "fab":
             st.session_state[kwargs["key"]] = {"navigate": {"epoch": data["epoch"], **payload}}
             kwargs["on_navigate_change"]()
+        found = st.session_state.pop(FIND_KEY, None)
+        if found is not None and data.get("scope") == "fab":
+            st.session_state[kwargs["key"]] = {"find": {"epoch": data["epoch"], **found}}
+            kwargs["on_find_change"]()
         hidden = st.session_state.pop(HIDDEN_KEY, None)
         if hidden is not None and data.get("mode") == "view" and data.get("scope") == "floor":
             st.session_state[kwargs["key"]] = {"focusHidden": {"epoch": data["epoch"], **hidden}}
@@ -198,9 +208,22 @@ def _floor_views(calls: list[dict[str, Any]], since: int = 0) -> list[dict[str, 
     return [data for data in calls[since:] if data.get("scope") == "floor"]
 
 
-def _search(app: AppTest, name: str) -> AppTest:
-    app.selectbox(key=SEARCH_KEY).set_value(name)
+def _search(app: AppTest, name: str, *, discard: bool = False) -> AppTest:
+    """FAB 도구 줄 칸에서 고른다 — 콜백은 FAB 도면을 그리는 자리에서 돌아 층 상세는 다음 회차다."""
+    app.session_state[FIND_KEY] = {"name": name, "discard": discard}
+    _ok(app.run())
     return _ok(app.run())
+
+
+def _fab_find(calls: list[dict[str, Any]]) -> dict[str, Any]:
+    """마지막 FAB 도면(보기 · 편집) data 의 `find`."""
+    fab = [data for data in calls if data.get("scope") == "fab"]
+    assert fab, "FAB 도면을 그리지 않았습니다"
+    return dict(fab[-1]["find"])
+
+
+def _find_names(calls: list[dict[str, Any]]) -> list[str]:
+    return [str(unit[0]) for unit in _fab_find(calls)["units"]]
 
 
 def _short(shown: Any) -> str:
@@ -212,35 +235,65 @@ def _focuses(calls: list[dict[str, Any]], since: int = 0) -> list[dict[str, Any]
     return [data["focus"] for data in _floor_views(calls, since) if "focus" in data]
 
 
-def test_the_search_stands_only_on_the_fab_right_under_the_place_row(
+def test_the_search_rides_the_fab_drawing_head_and_not_the_sidebar_box(
     tmp_path: Path, calls: list[dict[str, Any]]
 ) -> None:
-    """FAB 전체에만 — 자리 줄 바로 밑, 배치 편집 토글 위 한 줄. 라벨은 접고 자리 글이 「설비 찾기」
-    이며 값은 비어 선다. 선택지는 층이 정해진 설비명(층 미정 FLOAT-01 은 없다)이고 층 · 상태를
-    붙이지 않는다. 층 상세에는 서지 않는다."""
+    """후보는 FAB 도면 data `find` — 층이 정해진 설비명(층 미정 FLOAT-01 은 없다)을 자연 정렬로,
+    층 이름은 따로 한 번씩 싣는다(층 열기 확인 창 `{target}`). 사이드바 「Space 도면」 상자에는
+    찾기 줄이 없어 자리 줄 바로 다음이 배치 편집 토글이고, 층 상세 도면에는 후보가 없다."""
     app = _open(tmp_path)
-    box = app.selectbox(key=SEARCH_KEY)
-    assert box.value is None and box.placeholder == "설비 찾기" and not box.disabled
-    assert box.proto.label_visibility.value == box.proto.label_visibility.COLLAPSED
-    assert list(box.options) == [
-        "EQ-01",
-        "EQ-02",
-        "MOD-1A",
-        "MOD-1B",
-        "MOD-1C",
-        "N-01",
-        "OUT-01",
-        "TRAY-01",
-        "UP-01",
+    find = _fab_find(calls)
+    assert find["floors"] == ["C1 1F", "C1 2F"]
+    assert find["units"] == [
+        ["EQ-01", 0],
+        ["EQ-02", 0],
+        ["MOD-1A", 0],
+        ["MOD-1B", 0],
+        ["MOD-1C", 0],
+        ["N-01", 0],
+        ["OUT-01", 0],
+        ["TRAY-01", 0],
+        ["UP-01", 1],
     ]
     order = _box_order(_box(app))
-    at = order.index(SEARCH_KEY)
-    assert order[at - 1] == "space_status_floor_jump_fab"
+    assert "space_status_unit_search" not in order
+    at = order.index("space_status_floor_jump_fab")
     assert order[at + 1] == "space_fab_edit_mode"
+    assert not [box for box in app.selectbox if "unit_search" in str(box.key)]
 
     app.selectbox(key="space_status_floor_jump_fab").set_value("C1 1F")
     _ok(app.run())
-    assert SEARCH_KEY not in [box.key for box in app.selectbox]
+    views = _floor_views(calls)
+    assert views and all("find" not in view for view in views)
+
+
+def test_the_find_payload_names_each_floor_once_in_the_order_it_meets_them() -> None:
+    """data `find` — 층 이름은 처음 만난 차례로 한 번, 줄은 받은 차례(자연 정렬) 그대로다. 빈
+    이름은 버리고 후보가 없으면 빈 목록 둘이다."""
+    payload = space_layout_editor._find_payload(
+        {"DEMO-A": ("C2", "3F"), "": ("C1", "1F"), "DEMO-B": ("C1", "1F"), "DEMO-C": ("C2", "3F")}
+    )
+    assert payload == {
+        "floors": ["C2 3F", "C1 1F"],
+        "units": [["DEMO-A", 0], ["DEMO-B", 1], ["DEMO-C", 0]],
+    }
+    assert space_layout_editor._find_payload(None) == {"floors": [], "units": []}
+
+
+def test_a_stale_or_unknown_pick_is_quiet(tmp_path: Path, calls: list[dict[str, Any]]) -> None:
+    """그린 epoch 와 다른 값(도면이 다시 서기 전에 고른 옛 칸) · 후보 밖 이름 · 빈 이름은 층을 열지
+    않고 맞춤 대상을 두지 않는다."""
+    app = _open(tmp_path)
+    for payload in (
+        {"name": "EQ-01", "discard": False, "epoch": "old"},
+        {"name": "NOPE-01", "discard": False},
+        {"name": "", "discard": False},
+    ):
+        app.session_state[FIND_KEY] = payload
+        _ok(app.run())
+        _ok(app.run())
+        assert "space_status_selected_floor" not in app.session_state, payload
+        assert FOCUS_KEY not in app.session_state
 
 
 def test_a_placed_unit_opens_its_floor_and_the_drawing_gets_one_focus(
@@ -281,8 +334,8 @@ def test_a_placed_unit_opens_its_floor_and_the_drawing_gets_one_focus(
 def test_the_same_name_again_moves_again_with_a_new_token(
     tmp_path: Path, calls: list[dict[str, Any]]
 ) -> None:
-    """콜백이 고르기 칸을 비운다 — FAB 에 돌아와 같은 설비를 다시 골라도 새 토큰으로 다시
-    맞춘다. 모듈은 제 설비명으로 찾는다(브라우저가 묶음째 맞춘다)."""
+    """FAB 에 돌아와 같은 설비를 다시 골라도 새 토큰으로 다시 맞춘다(칸은 브라우저가 고를 때마다
+    비운다). 모듈은 제 설비명으로 찾는다(브라우저가 묶음째 맞춘다)."""
     app = _open(tmp_path)
     start = len(calls)
     _search(app, "MOD-1B")
@@ -291,7 +344,6 @@ def test_the_same_name_again_moves_again_with_a_new_token(
 
     app.button(key="space_status_fab_breadcrumb").click()
     _ok(app.run())
-    assert app.selectbox(key=SEARCH_KEY).value is None
     start = len(calls)
     _search(app, "MOD-1B")
     again = _focuses(calls, start)
@@ -374,14 +426,14 @@ def test_a_long_module_name_keeps_the_bundle_word_in_the_alarm_short_text(
 def test_the_search_works_while_the_fab_layout_is_being_edited(
     tmp_path: Path, calls: list[dict[str, Any]]
 ) -> None:
-    """FAB 배치 편집을 켠 동안에도 자리 줄 밑에 서고, 고르면 그 층이 열려 첫 회차 도면이 맞춘다
-    (FAB 편집 토글은 층에서 걷혀 층은 보기로 선다)."""
+    """FAB 배치 편집기 도구 줄에도 같은 후보로 서고, 고르면 그 층이 열려 첫 회차 도면이 맞춘다
+    (FAB 편집 토글은 층에서 걷혀 층은 보기로 선다). 적용하지 않은 편집이 있는 동안의 잠금은
+    브라우저 몫이다(자산 글자 시험)."""
     app = _open(tmp_path)
     app.toggle(key="space_fab_edit_mode").set_value(True)
     _ok(app.run())
-    assert any(data.get("scope") == "fab" and data.get("mode") != "view" for data in calls)
-    order = _box_order(_box(app))
-    assert order[order.index(SEARCH_KEY) + 1] == "space_fab_edit_mode"
+    editor = [data for data in calls if data.get("scope") == "fab" and data.get("mode") != "view"]
+    assert editor and "EQ-01" in [unit[0] for unit in editor[-1]["find"]["units"]]
     start = len(calls)
     _search(app, "EQ-01")
     assert app.session_state["space_status_selected_floor"] == "1F"
@@ -430,7 +482,7 @@ def test_the_search_judges_a_unit_on_the_day_the_opened_floor_draws(
     if fab_edit:
         app.toggle(key="space_fab_edit_mode").set_value(True)
         _ok(app.run())
-    assert name in app.selectbox(key=SEARCH_KEY).options
+    assert name in _find_names(calls)
     start = len(calls)
     _search(app, name)
     views = _floor_views(calls, start)
@@ -474,7 +526,7 @@ def test_an_inactive_floor_still_opens_and_takes_the_focus(
 ) -> None:
     """비활성 층도 연다(층 목록 표 「비활성 층」 길과 같다 — 배너가 말한다)."""
     app = _open(tmp_path, inactive={("C1", "2F"): "UNUSED"})
-    assert "UP-01" in app.selectbox(key=SEARCH_KEY).options
+    assert "UP-01" in _find_names(calls)
     start = len(calls)
     _search(app, "UP-01")
     assert app.session_state["space_status_selected_floor"] == "2F"
@@ -482,12 +534,11 @@ def test_an_inactive_floor_still_opens_and_takes_the_focus(
     assert any("비활성 층" in str(item.value) for item in app.caption)
 
 
-def test_a_refused_open_leaves_no_focus_and_still_clears_the_box(
+def test_a_refused_open_leaves_no_focus(
     tmp_path: Path, calls: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """층 열기가 거절된 고르기(층 사용 초안이 있는데 체크 없이 온 옛 브라우저의 값 — 거름
-    `floor_open_allowed` 가 거짓)는 층을 열지 않고 맞춤 대상 · 고른 호기를 남기지 않으며 칸은
-    비운다."""
+    """층 열기가 거절된 고르기(층 사용 초안이 있는데 확인 창 글이 data 에 닿기 전 고른 값 — 거름
+    `floor_open_allowed` 가 거짓)는 층을 열지 않고 맞춤 대상 · 고른 호기를 남기지 않는다."""
     asked: list[tuple[tuple[str, str], bool]] = []
 
     def _refuse(target: tuple[str, str], *, discard: bool) -> bool:
@@ -502,24 +553,23 @@ def test_a_refused_open_leaves_no_focus_and_still_clears_the_box(
     assert "space_status_selected_floor" not in app.session_state
     assert FOCUS_KEY not in app.session_state and PICKED_KEY not in app.session_state
     assert not _floor_views(calls, start)
-    assert app.selectbox(key=SEARCH_KEY).value is None
 
 
-def test_the_search_asks_in_a_popover_while_a_floor_draft_waits(
+def test_the_search_asks_like_a_block_while_a_floor_draft_waits(
     tmp_path: Path, calls: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """층 사용 편집 초안이 있는 동안은 바로 가기와 같은 팝오버 — 「변경을 버리고 열기」 체크 전에는
-    고르기가 잠긴다(설계 규칙 UI-STA-02). 체크한 뒤 고르면 연다(버리겠다고 답한 열기)."""
+    """층 사용 편집 초안이 있는 동안은 블록 열기와 같은 확인 창 글이 FAB 도면 data 에 실리고(설계
+    규칙 UI-STA-02 · UI-NTF-09), 「확인」 을 받은 고르기(`discard`)만 연다 — 묻지 않고 온 값은
+    초안을 두고 열지 않는다."""
     monkeypatch.setattr(space_floor_list, "floor_state_draft_pending", lambda: True)
     app = _open(tmp_path)
-    assert app.selectbox(key=SEARCH_KEY).disabled
-    assert not app.checkbox(key=SEARCH_DISCARD_KEY).value
+    fab = [data for data in calls if data.get("scope") == "fab"]
+    assert fab[-1]["openConfirm"] == FLOOR_OPEN_CONFIRM and "{target}" in FLOOR_OPEN_CONFIRM
 
-    app.checkbox(key=SEARCH_DISCARD_KEY).check()
-    _ok(app.run())
-    assert not app.selectbox(key=SEARCH_KEY).disabled
-    start = len(calls)
     _search(app, "EQ-01")
+    assert "space_status_selected_floor" not in app.session_state
+    start = len(calls)
+    _search(app, "EQ-01", discard=True)
     assert app.session_state["space_status_selected_floor"] == "1F"
     assert [focus["id"] for focus in _focuses(calls, start)] == ["EQ-01"]
 
@@ -659,3 +709,98 @@ def test_the_focus_selects_and_fits_the_bundle_after_the_stage_is_measured() -> 
     assert "focusSeen: new Set()," in JS
     tail = JS[JS.rindex("  S.onResize()\n") :]
     assert tail.startswith("  S.onResize()\n  applyFocus()\n")
+
+
+def _find(payload: dict[str, Any]) -> dict[str, Any]:
+    block = _FIND_BLOCK.search(JS)
+    assert block, "editor.js 에 // <unit-find> 구획이 없습니다"
+    runner = """
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+process.stdout.write(JSON.stringify({
+  matches: input.queries.map((q) => findMatches(q, input.names)),
+  units: input.units.map((raw) => {
+    const found = findUnits(raw)
+    return { names: found.names, floors: [...found.floors.entries()] }
+  }),
+}))
+"""
+    result: Any = _node(block.group("body") + runner, payload)
+    return dict(result)
+
+
+def test_the_filter_keeps_typed_letters_in_order_and_ranks_like_the_streamlit_selectbox() -> None:
+    """거름 — 친 글자가 차례대로 든 이름만(대소문자 무시, 사이 글자는 건너뜀), 맞음 점수 차례(길이가
+    같으면 맨 앞, 낱말 머리 · 붙은 글자가 앞), 같으면 받은 차례다. 빈 글은 모두 그대로 · 순서 바꾼
+    글과 없는 글자는 「결과 없음」(2026-11-27 결정 「거름은 기본 퍼지 그대로」 — Streamlit 1.63 번들
+    `fuzzyFilterSelectOptions` 와 같은 답을 무작위 3,000 경우로 견줘 옮겼다)."""
+    names = [
+        "DEMO-AVI-010",
+        "DEMO-AVI-001",
+        "DEMO-DAF-01",
+        "SMP-WB-1",
+        "demo-avi-002",
+        "DEMO-가공-01",
+        "AVI",
+    ]
+    queries = ["", "avi", "Avi", "AVI-01", "da1", "가공", "wb1", "iva", "avi "]
+    assert _find({"names": names, "queries": queries, "units": []})["matches"] == [
+        names,
+        ["AVI", "DEMO-AVI-010", "DEMO-AVI-001", "demo-avi-002"],
+        ["AVI", "DEMO-AVI-010", "DEMO-AVI-001", "demo-avi-002"],
+        ["DEMO-AVI-010", "DEMO-AVI-001"],
+        ["DEMO-DAF-01", "DEMO-AVI-010", "DEMO-AVI-001"],
+        ["DEMO-가공-01"],
+        ["SMP-WB-1"],
+        [],
+        [],
+    ]
+
+
+def test_the_find_data_drops_rows_of_the_wrong_shape_and_keeps_the_first_name() -> None:
+    """data `find` 읽기 — 층 번호가 없는 줄 · 꼴이 다른 줄 · 빈 이름은 버리고, 거듭된 이름은 앞
+    줄이 이긴다. 없거나 꼴이 다른 data 는 빈 후보다(칸이 잠긴다)."""
+    raw = {
+        "floors": ["C1 1F", "C2 3F"],
+        "units": [["A", 0], ["B", 1], ["A", 1], ["", 0], ["C", 5], ["D", "0"], "E", ["F", 1]],
+    }
+    assert _find({"names": [], "queries": [], "units": [raw, None, {"floors": "x"}]})["units"] == [
+        {"names": ["A", "B", "F"], "floors": [["A", "C1 1F"], ["B", "C2 3F"], ["F", "C2 3F"]]},
+        {"names": [], "floors": []},
+        {"names": [], "floors": []},
+    ]
+
+
+def test_the_box_sits_between_the_title_and_the_zoom_and_its_keys_stay_in_the_box() -> None:
+    """자리 — FAB 도구 줄(보기 · 편집, 층에는 없음) 제목 바로 뒤 · 확대 묶음 앞이고, 줄어드는 칸은
+    이것 하나다(넘치면 먼저 좁아짐). 후보 판은 도구 줄이 넘침을 잘라 몸 안 판(`role=listbox`)이고
+    `[hidden]` 이 선다. 칸의 키는 도면 단축키로 새지 않고(맨 앞 `stopPropagation`) 한글 조합 중
+    Enter 는 고르지 않는다. 고르면 블록 열기와 같은 확인 창(`{target}` = 그 설비의 층) 뒤에 `find`
+    를 보내고, 편집에서는 적용하지 않은 FAB 편집이 있는 동안 잠긴다(까닭 풍선 — UI-INP-07)."""
+    toolbar = HTML[HTML.index('<div class="sle-toolbar">') : HTML.index('<div class="sle-body">')]
+    title = toolbar.index('class="sle-title"')
+    box = toolbar.index('class="sle-tiphost sle-find sle-fab-only"')
+    assert title < box < toolbar.index('class="sle-zoom"')
+    assert 'class="sle-find-input" role="combobox"' in toolbar
+    assert 'placeholder="설비 찾기"' in toolbar
+    body = HTML[HTML.index('<div class="sle-body">') :]
+    assert '<div class="sle-find-list sle-fab-only" id="sle-find-list" role="listbox"' in body
+    assert ".sle-find-list[hidden] { display: none; }" in CSS
+    assert ".sle-toolbar > .sle-find { position: relative; flex: 0 1 200px;" in CSS
+    assert "min-width: 120px;" in CSS[CSS.index(".sle-toolbar > .sle-find {") :]
+
+    keys = JS[JS.index("  findInput.onkeydown = (event) => {") :]
+    keys = keys[: keys.index("\n  }\n")]
+    assert keys.index("event.stopPropagation()") < keys.index("event.isComposing")
+    assert keys.index("event.isComposing") < keys.index("pickFind(")
+    pick = JS[JS.index("  function pickFind(name) {") :]
+    pick = pick[: pick.index("\n  }\n")]
+    assert "OPEN_CONFIRM.replace('{target}', floor)" in pick
+    assert "(!VIEW && hasPendingEdits())" in pick
+    assert pick.rstrip().endswith("setTriggerValue('find', { epoch: S.epoch, name, discard })")
+    lock = JS[JS.index("  function syncFindLock() {") :]
+    lock = lock[: lock.index("\n  }\n")]
+    assert "!VIEW && hasPendingEdits()" in lock and "lockWith(findInput, reason)" in lock
+    zoom_lock = "lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))"
+    assert f"{zoom_lock}\n    syncFindLock()" in JS
+    assert "if (findOpen()) placeFind()" in JS
+    assert "const FIND = findUnits(FAB ? data.find : null)" in JS

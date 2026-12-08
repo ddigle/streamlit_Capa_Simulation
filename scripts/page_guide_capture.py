@@ -120,6 +120,7 @@ def _named(name: str, arg: str | None, last_edit: LastEdit | None) -> str:
         "PROC_HEAD": "__g.procHead()",
         "PROC_MONTH_CANVAS": "__g.procMonthCanvas()",
         "PF_TILES": "__g.pfTiles()",
+        "SPACE_FIND": "__g.spaceFind()",
     }
     if name in plain:
         return plain[name]

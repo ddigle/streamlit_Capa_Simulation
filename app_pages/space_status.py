@@ -358,12 +358,10 @@ FLOOR_PARAM = "floor"
 # 층 바로 가기의 위젯 키 앞머리. 지금 자리(FAB 은 `fab`, 층은 `C1-1F`)를 붙여 자리마다 키를 갈라 그
 # 자리의 값으로 선다. 층 목록 표의 키는 `components/space_floor_list.py` 가 갖는다.
 FLOOR_JUMP_PREFIX = "space_status_floor_jump_"
-# FAB 전체 「설비 찾기」 — 자리 줄 바로 밑 고르기 칸 하나. key 는 FAB 회차마다 같고 콜백이 값을
-# 비운다(같은 설비를 다시 골라도 움직인다). 고른 설비가 도면에 선 호기면 연 층 도면이 맞출 대상(동,
-# 층, 설비명, 토큰)을 `UNIT_FOCUS_KEY` 에 두고, 그 층 상세를 처음 그리는 회차가 꺼내 도면 data
-# `focus` 로 한 번 싣는다 — 뒤 회차 · 배치 편집 토글 · 다른 화면에 다녀오기에 다시 맞추지 않는다.
-UNIT_SEARCH_KEY = "space_status_unit_search"
-UNIT_SEARCH_LABEL = "설비 찾기"
+# FAB 전체 「설비 찾기」 — FAB 도면 도구 줄 제목 오른쪽 칸(편집기 JS — 고르면 칸을
+# 비운다). 고른 설비가 도면에 선 호기면 연 층 도면이 맞출 대상(동, 층, 설비명, 토큰)을
+# `UNIT_FOCUS_KEY` 에 두고, 그 층 상세를 처음 그리는 회차가 꺼내 도면 data `focus` 로 한 번
+# 싣는다 — 뒤 회차 · 배치 편집 토글 · 다른 화면에 다녀오기에 다시 맞추지 않는다.
 UNIT_FOCUS_KEY = "space_status_unit_focus"
 UNIT_FOCUS = SessionSlot(UNIT_FOCUS_KEY, tuple)
 FAB_VIEWER_KEY = "space_fab_viewer"
@@ -595,27 +593,24 @@ def _jump_to_floor(widget_key: str, discard_key: str | None = None) -> None:
 
 
 def _find_unit(
-    widget_key: str,
     targets: Mapping[str, UnitSearchTarget],
     as_of_day: date,
     pick: bool,
-    discard_key: str | None = None,
+    name: str,
+    discard: bool,
 ) -> None:
-    """「설비 찾기」 콜백(FAB 전체). 그린 회차의 후보(`targets` — 설비명 → 층 · 자리, 연 층이 그릴
-    날 `as_of_day` 로 가름)로 그 층을 연다(`_floor_opened` — 층 사용 초안 규칙은 바로 가기와 같다.
-    비활성 층도 연다 — 배너가 말한다).
+    """「설비 찾기」 콜백(FAB 도면 도구 줄 — `space_layout_editor._dispatch_find`). 그린 회차의
+    후보(`targets` — 설비명 → 층 · 자리, 연 층이 그릴 날 `as_of_day` 로 가름)로 그 층을
+    연다(`_floor_opened` — 층 사용 초안 규칙은 블록 열기와 같다 — `discard` 는 그 확인 창의 답.
+    비활성 층도 연다 — 배너가 말한다). 후보 밖 이름(옛 회차의 칸)은 버린다.
     실제로 열렸을 때만 다음을 둔다 — 도면에 선 호기면 맞춤 대상(`UNIT_FOCUS_KEY`)이고, 색 기준
     「필요 단축」 을 고른 회차(`pick`)면 필요 단축 칸의 고른 호기로도 쥔다(`_pick_unit` — 보기가
     서지 않으면 층 본문이 푼다). 도면에 서지 않은 호기면 알림창 한 마디이고(`_search_miss`), 그
-    호기가 같은 층 도면에 형제가 선 모듈이면 맞춤 대상은 그 형제다(묶음으로 맞춘다). 고르기 칸은 늘
-    비운다 — 같은 설비를 다시 골라도 움직이게(열기를 거절한 회차도)."""
-    search = SessionSlot(widget_key, object)
-    name = search.peek()
-    search.set(None)
-    if not isinstance(name, str) or name not in targets:
+    호기가 같은 층 도면에 형제가 선 모듈이면 맞춤 대상은 그 형제다(묶음으로 맞춘다). 칸은 브라우저가
+    고를 때마다 비운다 — 같은 설비를 다시 골라도 움직인다."""
+    if name not in targets:
         return
     target = targets[name]
-    discard = discard_key is not None and SessionSlot(discard_key, bool).peek() is True
     if not _floor_opened(target.floor, discard=discard):
         return
     if target.place != SEARCH_PLACED:
@@ -2607,12 +2602,14 @@ def _render_fab_editor(
     on_open: Callable[[FloorKey, bool], None],
     *,
     pending_save: bool = False,
+    find: Mapping[str, FloorKey] | None = None,
+    on_find: Callable[[str, bool], None] | None = None,
 ) -> None:
     """FAB 전체 배치 편집기. 대기분(없으면 저장본, 그것도 없으면 기본 배치)을 그리고, `적용` 이
     오면 검증해 세션 대기분에 얹는다(저장 전). 설비 편집본과 무관하다. 비활성 층 블록은 회색으로
     그리고(`link_stats` 의 `inactive`) 옮기기·크기·연결 바꾸기는 되며 [열기] 만 꺼진다(`on_open` 이
     서버에서도 거른다). epoch 에 층 사용 상태를 넣지 않는다 — 남이 층을 꺼도 적용 전 편집을 잃지
-    않게."""
+    않게. 도구 줄 「설비 찾기」(`find` · `on_find`)는 보기와 같다."""
     pending = pending_fab_layout()
     stored_canvas, stored_marks = effective_fab_layout(fab_profile, fab_stored_marks)
     canvas = pending.canvas if pending is not None and pending.canvas else stored_canvas
@@ -2639,6 +2636,8 @@ def _render_fab_editor(
         on_open=on_open,
         pending_save=pending_save,
         open_confirm=floor_open_confirm(),
+        find=find,
+        on_find=on_find,
     )
     if submission is None:
         return
@@ -2692,8 +2691,8 @@ def _render_fab_editor(
 # › 층 · `배치 편집` · `공식과 견주기` — 배치 줄 · 일정 없는 호기 줄은 2026-11-04 결정 보드 답으로
 # 상태 알림이다, 위 「상자의 자리」). 위젯 key 는 옮기기 전 그대로다(세션 값·화면 확인이 산다).
 # 자리를 옮기는 것은 모두 콜백이다(재실행 한 번). 안의 위젯은 범위를 따르고, FAB 에만 서는 줄은
-# 자리 줄 밑 「설비 찾기」 와 가정 설비 시나리오의 「공식으로 바꾸기」 다 — 줄 수가 바뀐 회차는
-# `page_box_reveal` 이 상자가 보이게 굴린다(결정 기록 「Space 설비 찾기」).
+# 가정 설비 시나리오의 「공식으로 바꾸기」 다 — 줄 수가 바뀐 회차는 `page_box_reveal` 이 상자가
+# 보이게 굴린다. 「설비 찾기」 는 상자가 아니라 FAB 도면 도구 줄이다(2026-12-08 사용자 요청).
 # 자리 줄 밑은 줄마다 위젯 하나이고 줄 사이는 Streamlit 기본 칸 틈 그대로다 — 토글
 # 줄끼리의 간격이 같다(2026-11-12 Space 보드 답 1-4 「각 버튼의 간격 일정하게」). 캔버스 폭 ·
 # 높이는 상자가 아니라 「배치 편집」 왼쪽 칸 「캔버스」 다(같은 답 — 「캔버스 편집 버튼은
@@ -2763,70 +2762,6 @@ with space_box:
                 label_visibility="collapsed",
                 width="stretch",
                 disabled=not floor_labels,
-            )
-    if selected is None:
-        # 설비 찾기 — 자리 줄 바로 밑 한 줄(FAB 전체만). 후보는 FAB 블록 · 층 목록 대수와 같은
-        # 표에서 층이 정해진 설비명이다(층 미정은 열 층이 없어 뺀다). 글자는 설비명 그대로다 — 층 ·
-        # 상태를 넣으면 남이 바꿀 때 브라우저가 옛 글자를 되보낸다(AGENTS 9장). 비슷한 이름은
-        # Streamlit 기본 거름(퍼지 — 친 글자가 차례대로 든 이름을 맞음 점수 차례로)이 띄운다. 층
-        # 사용 편집 초안이 있는 동안은 바로 가기와 같은 팝오버 꼴이다(설계 규칙 UI-STA-02 ·
-        # UI-NTF-09).
-        # 후보의 자리는 연 층이 그릴 날로 가른다 — 층 배치 편집 토글은 FAB 회차에 걷혀 연 층은 늘
-        # 보기이므로 「필요 단축」 이면 오늘이다. 이 회차와 날이 다른 것은 FAB 배치 편집 중(필요
-        # 단축이 쉬어 세션 기준일)뿐이고, 그때만 그날 표를 한 번 더 낸다(같은 캐시 함수).
-        search_as_of = today if layer_requested and not no_fleet else as_of
-        search_targets = _search_targets(
-            space_rows
-            if search_as_of == as_of
-            else _space_rows(
-                get_space_equipment_status(
-                    equipment,
-                    downtime,
-                    as_of=search_as_of,
-                    equipment_digest=space_equipment_digest,
-                )
-            )
-        )
-        search_names = list(search_targets)
-        search_args = (
-            UNIT_SEARCH_KEY,
-            search_targets,
-            search_as_of,
-            layer_requested and not no_fleet,
-        )
-        if floor_state_draft_pending():
-            search_discard_key = f"{UNIT_SEARCH_KEY}_discard"
-            with st.popover(
-                UNIT_SEARCH_LABEL,
-                icon=":material/warning:",
-                key=f"{UNIT_SEARCH_KEY}_popover",
-                width="stretch",
-            ):
-                search_discard = st.checkbox(FLOOR_OPEN_DISCARD_LABEL, key=search_discard_key)
-                st.selectbox(
-                    UNIT_SEARCH_LABEL,
-                    options=search_names,
-                    index=None,
-                    placeholder=UNIT_SEARCH_LABEL,
-                    key=UNIT_SEARCH_KEY,
-                    on_change=_find_unit,
-                    args=(*search_args, search_discard_key),
-                    label_visibility="collapsed",
-                    width="stretch",
-                    disabled=not search_names or not search_discard,
-                )
-        else:
-            st.selectbox(
-                UNIT_SEARCH_LABEL,
-                options=search_names,
-                index=None,
-                placeholder=UNIT_SEARCH_LABEL,
-                key=UNIT_SEARCH_KEY,
-                on_change=_find_unit,
-                args=search_args,
-                label_visibility="collapsed",
-                width="stretch",
-                disabled=not search_names,
             )
     # 도면 줄 — 「배치 편집」 토글 하나. 설비 · Space 저장 등급이 아니면 세우지 않는다(숨김).
     if not can_edit_layout:
@@ -3097,11 +3032,37 @@ if selected is None:
     )
     # 비활성 층 블록은 눌러도 열지 않는다(브라우저가 거르고 서버도 거른다 — 그린 회차의 집합).
     open_active_floor = partial(_open_unless_inactive, frozenset(inactive_floors))
+    # 「설비 찾기」 — FAB 도면 도구 줄 제목 오른쪽 칸(보기 · 편집, 2026-12-08 사용자 요청 — 사이드바
+    # 상자에서 옮김). 후보는 FAB 블록 · 층 목록 대수와 같은 표에서 층이 정해진 설비명이다(층 미정은
+    # 열 층이 없어 뺀다). 후보의 자리는 연 층이 그릴 날로 가른다 — 층 배치 편집 토글은 FAB 회차에
+    # 걷혀 연 층은 늘 보기이므로 「필요 단축」 이면 오늘이다. 이 회차와 날이 다른 것은 FAB 배치 편집
+    # 중(필요 단축이 쉬어 세션 기준일)뿐이고, 그때만 그날 표를 한 번 더 낸다(같은 캐시 함수).
+    search_as_of = today if layer_requested and not no_fleet else as_of
+    search_targets = _search_targets(
+        space_rows
+        if search_as_of == as_of
+        else _space_rows(
+            get_space_equipment_status(
+                equipment,
+                downtime,
+                as_of=search_as_of,
+                equipment_digest=space_equipment_digest,
+            )
+        )
+    )
+    find_units = {name: target.floor for name, target in search_targets.items()}
+    find_unit = partial(_find_unit, search_targets, search_as_of, layer_requested and not no_fleet)
     # FAB 도면 — 테두리 상자·머리 줄 없이 편집기/뷰어가 본문 폭을 쓴다(2026-11-03 사용자 요청).
     # 제목은 도구 줄 제목, 배치 편집은 사이드바 「Space 도면」 상자다. 자리는 늘 서는 칸이다.
     with st.container(key="space_fab_stage"):
         if fab_editing:
-            _render_fab_editor(block_stats, open_active_floor, pending_save=pending_save)
+            _render_fab_editor(
+                block_stats,
+                open_active_floor,
+                pending_save=pending_save,
+                find=find_units,
+                on_find=find_unit,
+            )
         else:
             render_fab_layout_viewer(
                 key=FAB_VIEWER_KEY,
@@ -3126,8 +3087,10 @@ if selected is None:
                 unconfirmed=_unconfirmed_count(),
                 on_as_of=_set_space_as_of,
                 pending_save=pending_save,
-                # 층 사용 편집 초안이 있으면 블록을 열기 전에 묻는다(epoch 밖).
+                # 층 사용 편집 초안이 있으면 블록 · 「설비 찾기」 로 열기 전에 묻는다(epoch 밖).
                 open_confirm=floor_open_confirm(),
+                find=find_units,
+                on_find=find_unit,
             )
     # 필요 단축 요약·추가 호기 상자 — 자리는 늘 선다(켜고 끌 때 아래 key 있는 층 목록 표가 밀리지
     # 않게).

@@ -109,6 +109,8 @@ g.listOpenRow = ()=>{ const r=g.listRoot('scenario_list_table'); return r ? r.qu
 g.listHead = (label)=>{ const r=g.listRoot('scenario_list_table'); return r ? [...r.querySelectorAll('.sgl-head .emg-c')].find(c=>g.norm(c.textContent)===String(label)) || null : null; };
 g.listOpenCell = (label)=>{ const r=g.listRoot('scenario_list_table'); const row=g.listOpenRow(); if(!r||!row) return null; const at=[...r.querySelectorAll('.sgl-head .emg-c')].findIndex(c=>g.norm(c.textContent)===String(label)); return at<0 ? null : row.children[at] || null; };
 g.listRowCell = (name)=>{ const r=g.listRoot('scenario_list_table'); if(!r) return null; const row=[...r.querySelectorAll('.sgl-body .sgl-row')].find(l=>{ const c=l.querySelector('.sgl-w-name'); return c && g.norm(c.textContent)===String(name); }); const cell=row && row.querySelector('.sgl-w-latest'); if(!cell) return null; if(!g.inView(cell)) cell.scrollIntoView({block:'center'}); return g.R(cell); };
+// Space FAB 도면 머리 「설비 찾기」 칸(편집기 그림자 DOM — 제목 오른쪽 · 확대 묶음 왼쪽).
+g.spaceFind = ()=>{ const host=document.querySelector('[data-testid="stMain"] .st-key-space_fab_stage'); const sh=host && [...host.querySelectorAll('*')].find(e=>e.shadowRoot && e.shadowRoot.querySelector('.sle-find')); const e=sh && sh.shadowRoot.querySelector('.sle-find'); return e && g.vis(e) ? e : null; };
 g.grid = ()=> [...document.querySelectorAll('[data-testid="stDataFrame"]')].filter(g.vis)[0] || null;
 g.lastGrid = ()=> [...document.querySelectorAll('[data-testid="stMain"] [data-testid="stDataFrame"]')].filter(g.vis).pop() || null;
 // 지금 화면의 이름 — 화면 탭 줄(그림자 DOM)의 지금 탭. 큰 제목(h1)은 화면에서 숨어(sr-only) 1px 칸이라 표적이 못 된다 —

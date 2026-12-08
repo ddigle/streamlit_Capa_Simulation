@@ -43,6 +43,8 @@ export default function (component) {
   const LINK_STATS = data.linkStats || {}
   // 층을 열기 전 확인 창 글(`{target}` 자리 — 「C1 3F」). 버려질 층 사용 편집이 있을 때만 오고 epoch 밖이다.
   const OPEN_CONFIRM = typeof data.openConfirm === 'string' ? data.openConfirm : ''
+  // FAB 도구 줄 「설비 찾기」 후보 — 설비명(받은 차례 — 자연 정렬)과 그 층 이름(확인 창 `{target}`). epoch 밖이고 층 범위에는 없다.
+  const FIND = findUnits(FAB ? data.find : null)
   const palette = data.palette || {}
   // 팔레트(테마)는 바뀐 회차에만 다시 단다 — 같은 값을 다시 달아도 도면 전체의 스타일 계산이 다시 돌 수 있다.
   const paletteKey = JSON.stringify(palette)
@@ -469,6 +471,9 @@ export default function (component) {
   const zoomLabel = q('.sle-zoom-label')
   const zoomFit = q('.sle-zoom-fit')
   const zoomSel = q('.sle-zoom-sel')
+  // FAB 도구 줄 「설비 찾기」 칸과 몸 안 후보 판(아래 「설비 찾기」 칸 구획) — 편집 상태 줄(`updateStatus`)이 잠금을 맞춘다.
+  const findInput = q('.sle-find-input')
+  const findList = q('.sle-find-list')
   const addToggle = q('.sle-addunit-toggle')
   const addForm = q('.sle-addunit-form')
   const newId = q('.sle-new-id')
@@ -5748,6 +5753,7 @@ export default function (component) {
     lockWith(undoButton, S.undo.length === 0 ? '되돌릴 것 없음' : '')
     lockWith(unplaceButton, chosen.some((m) => onCanvas(m) || m.created) ? '' : noPickReason(chosen))
     lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))
+    syncFindLock()
     for (const b of host.querySelectorAll('.sle-steps button')) b.setAttribute('aria-pressed', String(Number(b.dataset.step) === S.step))
     areaNote.textContent = S.note
     syncInspector()
@@ -10576,6 +10582,262 @@ export default function (component) {
     event.stopPropagation()
   }
 
+  // ---------------------------------------------------------------- 「설비 찾기」 칸(FAB 도구 줄 — 보기 · 편집)
+  // 도면 머리 — 제목 오른쪽 · 확대 묶음 왼쪽(2026-12-08 사용자 요청 — 사이드바 「Space 도면」 상자 자리 줄 밑에서 옮김, 보이게).
+  // 후보는 data `find`(epoch 밖 — 파이썬 `_find_payload`), 거름은 `// <unit-find>`. 칸을 누르거나 치면 몸 안 판에 후보가 뜨고
+  // 첫 후보가 고른 줄이다(Streamlit 고르기 칸처럼 Enter 가 첫 후보를 고른다). ↑/↓ 로 옮기고 Enter · 누르기로 고르면 `find`
+  // ({epoch, name, discard})를 보낸다 — 파이썬이 그 층을 열고 맞춤 대상을 둔다. 칸은 고를 때마다 비운다(같은 설비를 다시 골라도
+  // 움직인다). 버려질 층 사용 편집이 있으면 블록 열기와 같은 확인 창을 먼저 띄운다(`openConfirm` — `{target}` 은 그 설비의 층).
+  // 편집에서는 적용하지 않은 FAB 편집이 있는 동안 잠긴다(선택 칸 [열기] 와 같다 — 열면 이 편집기가 내려가 그 편집이 사라진다).
+  // 칸의 키는 도면 단축키(− 축소 · 0 · 방향키 · Esc · Delete)로 새지 않고, 한글 조합 중 Enter 는 고르지 않는다. 판 열림 · 친 글은
+  // 보기 상태라 보내지 않는다. 후보가 많으면 판은 앞 `FIND_CHUNK` 줄만 그리고 굴리거나 ↓ 로 내려가면 더 그린다.
+  // <unit-find>
+  // 거름은 Streamlit 1.63 고르기 칸의 기본 퍼지 거름(번들 `fuzzyFilterSelectOptions` — fzy 점수)을 옮겼다(2026-11-27 결정 「거름은
+  // 기본 퍼지 그대로」). 친 글자가 차례대로 든 이름만 남기고(대소문자 무시), 맞음 점수가 높은 차례 — 같으면 받은 차례다. 점수는
+  // 낱말 머리(이름 처음 · / · - · _ · 빈칸 · . 뒤 · 소문자 뒤 대문자)와 붙은 글자에 더 주고 사이 빈 글자마다 조금 깎는다.
+  function findBonus(name) {
+    const bonus = new Array(name.length)
+    let last = '/'
+    for (let i = 0; i < name.length; i += 1) {
+      const ch = name[i]
+      if (last === '/') bonus[i] = 0.9
+      else if (last === '-' || last === '_' || last === ' ') bonus[i] = 0.8
+      else if (last === '.') bonus[i] = 0.6
+      else if (last.toLowerCase() === last && ch.toUpperCase() === ch) bonus[i] = 0.7
+      else bonus[i] = 0
+      last = ch
+    }
+    return bonus
+  }
+  function findHas(query, name) {
+    const needle = query.toLowerCase()
+    const hay = name.toLowerCase()
+    for (let i = 0, at = 0; i < needle.length; i += 1) {
+      at = hay.indexOf(needle[i], at) + 1
+      if (at === 0) return false
+    }
+    return true
+  }
+  function findScore(query, name) {
+    const n = query.length
+    const m = name.length
+    if (!n || !m) return -Infinity
+    if (query === name || n === m) return Infinity
+    if (m > 1024) return -Infinity
+    const needle = query.toLowerCase()
+    const hay = name.toLowerCase()
+    const bonus = findBonus(name)
+    const D = []
+    const M = []
+    for (let i = 0; i < n; i += 1) {
+      D[i] = new Array(m)
+      M[i] = new Array(m)
+      let best = -Infinity
+      const gap = i === n - 1 ? -0.005 : -0.01
+      for (let j = 0; j < m; j += 1) {
+        if (needle[i] === hay[j]) {
+          let score = -Infinity
+          if (!i) score = j * -0.005 + bonus[j]
+          else if (j) score = Math.max(M[i - 1][j - 1] + bonus[j], D[i - 1][j - 1] + 1)
+          D[i][j] = score
+          M[i][j] = best = Math.max(score, best + gap)
+        } else {
+          D[i][j] = -Infinity
+          M[i][j] = best += gap
+        }
+      }
+    }
+    return M[n - 1][m - 1]
+  }
+  function findMatches(query, names) {
+    const text = String(query || '')
+    if (!text) return names.slice()
+    const hits = []
+    names.forEach((name, at) => { if (findHas(text, name)) hits.push([-findScore(text, name), at, name]) })
+    hits.sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] < b[0] ? -1 : 1))
+    return hits.map((hit) => hit[2])
+  }
+  // data `find`({floors: [층 이름], units: [[설비명, 층 번호]]}) → {names, floors: Map(설비명 → 층 이름)}. 꼴이 다른 줄 · 거듭된
+  // 이름은 버린다(앞 줄이 이긴다).
+  function findUnits(raw) {
+    const floors = raw && Array.isArray(raw.floors) ? raw.floors.map((floor) => (typeof floor === 'string' ? floor : '')) : []
+    const names = []
+    const where = new Map()
+    for (const unit of raw && Array.isArray(raw.units) ? raw.units : []) {
+      if (!Array.isArray(unit) || typeof unit[0] !== 'string' || !unit[0] || where.has(unit[0])) continue
+      const floor = Number.isInteger(unit[1]) ? floors[unit[1]] : ''
+      if (!floor) continue
+      names.push(unit[0])
+      where.set(unit[0], floor)
+    }
+    return { names, floors: where }
+  }
+  // </unit-find>
+  const FIND_CHUNK = 100
+  function findOpen() {
+    return !findList.hidden
+  }
+  function placeFind() {
+    findList.style.left = ''
+    const frame = bodyBox.getBoundingClientRect()
+    const anchor = findInput.getBoundingClientRect()
+    findList.style.minWidth = `${Math.round(Math.max(200, anchor.width))}px`
+    const width = findList.offsetWidth
+    findList.style.left = `${Math.round(Math.max(8, Math.min(anchor.left - frame.left, frame.width - width - 8)))}px`
+  }
+  function findRow(at) {
+    const row = document.createElement('div')
+    row.className = 'sle-find-opt'
+    row.id = `sle-find-opt-${at}`
+    row.setAttribute('role', 'option')
+    row.setAttribute('aria-selected', 'false')
+    row.dataset.index = String(at)
+    row.textContent = S.findHits[at]
+    return row
+  }
+  function moreFindRows(upTo) {
+    const end = Math.min(S.findHits.length, Math.max(upTo + 1, S.findShown + FIND_CHUNK))
+    for (let at = S.findShown; at < end; at += 1) findList.append(findRow(at))
+    S.findShown = end
+  }
+  function markFindActive(reveal) {
+    for (const row of findList.querySelectorAll('.sle-find-opt.is-active')) {
+      row.classList.remove('is-active')
+      row.setAttribute('aria-selected', 'false')
+    }
+    const row = S.findActive >= 0 ? findList.querySelector(`#sle-find-opt-${S.findActive}`) : null
+    if (!row) { findInput.removeAttribute('aria-activedescendant'); return }
+    row.classList.add('is-active')
+    row.setAttribute('aria-selected', 'true')
+    findInput.setAttribute('aria-activedescendant', row.id)
+    if (!reveal) return
+    // 판 안에서만 굴린다(`scrollIntoView` 는 페이지까지 굴린다).
+    if (row.offsetTop < findList.scrollTop) findList.scrollTop = row.offsetTop
+    else if (row.offsetTop + row.offsetHeight > findList.scrollTop + findList.clientHeight) {
+      findList.scrollTop = row.offsetTop + row.offsetHeight - findList.clientHeight
+    }
+  }
+  // 친 글로 다시 거른다. `keep` 이면 고른 줄을 이름으로 이어 쥔다(회차가 와 후보가 바뀐 때), 아니면 첫 후보다.
+  function renderFind(keep) {
+    const before = keep && S.findHits && S.findActive >= 0 ? S.findHits[S.findActive] : null
+    S.findHits = findMatches(findInput.value, FIND.names)
+    S.findShown = Math.min(S.findHits.length, FIND_CHUNK)
+    const again = before === null ? -1 : S.findHits.indexOf(before)
+    S.findActive = S.findHits.length ? Math.max(again, 0) : -1
+    if (S.findActive >= S.findShown) S.findShown = Math.min(S.findHits.length, S.findActive + 1)
+    const rows = []
+    if (!S.findHits.length) {
+      const none = document.createElement('div')
+      none.className = 'sle-find-opt'
+      none.setAttribute('role', 'option')
+      none.setAttribute('aria-disabled', 'true')
+      none.textContent = '결과 없음'
+      rows.push(none)
+    }
+    for (let at = 0; at < S.findShown; at += 1) rows.push(findRow(at))
+    findList.replaceChildren(...rows)
+    findList.scrollTop = 0
+    markFindActive(true)
+  }
+  function setFindOpen(open) {
+    const opened = Boolean(open) && !findInput.disabled && FIND.names.length > 0
+    findList.hidden = !opened
+    findInput.setAttribute('aria-expanded', String(opened))
+    if (!opened) {
+      findInput.removeAttribute('aria-activedescendant')
+      findList.replaceChildren()
+      S.findHits = null
+      return
+    }
+    renderFind(false)
+    placeFind()
+  }
+  function pickFind(name) {
+    const floor = FIND.floors.get(name)
+    setFindOpen(false)
+    findInput.value = ''
+    if (!floor || findInput.disabled || (!VIEW && hasPendingEdits())) return
+    const discard = Boolean(OPEN_CONFIRM)
+    if (discard && !window.confirm(OPEN_CONFIRM.replace('{target}', floor))) return
+    findInput.blur()
+    if (VIEW) {
+      pickBox.textContent = `${floor} 여는 중…`
+      pickBox.title = pickBox.textContent
+    } else {
+      S.note = `${floor} 여는 중…`
+      updateStatus()
+    }
+    setTriggerValue('find', { epoch: S.epoch, name, discard })
+  }
+  // 잠금 — 찾을 설비가 없거나(공정 필터 안에 동 · 층이 정해진 설비가 없음), 편집에서 적용하지 않은 FAB 편집이 있을 때. 까닭은 감싼
+  // 칸 풍선이다(설계 규칙 UI-INP-07). 층 범위에는 칸이 없다.
+  function syncFindLock() {
+    if (!FAB) return
+    const reason = !FIND.names.length
+      ? '찾을 설비가 없습니다 — 지금 공정 필터 안에 동 · 층이 정해진 설비가 없습니다'
+      : !VIEW && hasPendingEdits()
+        ? '먼저 적용하세요 — 적용하지 않은 FAB 편집이 있습니다'
+        : ''
+    if (reason && findOpen()) setFindOpen(false)
+    lockWith(findInput, reason)
+  }
+  findInput.onclick = () => { if (!findOpen()) setFindOpen(true) }
+  findInput.oninput = () => {
+    if (!findOpen()) setFindOpen(true)
+    else renderFind(false)
+  }
+  findInput.onblur = () => setFindOpen(false)
+  findInput.onkeyup = (event) => event.stopPropagation()
+  findInput.onkeydown = (event) => {
+    event.stopPropagation()
+    if (event.isComposing || event.keyCode === 229) return
+    const open = findOpen()
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!open) { setFindOpen(true); return }
+      if (!S.findHits.length) return
+      const next = clamp(S.findActive + (event.key === 'ArrowDown' ? 1 : -1), 0, S.findHits.length - 1)
+      if (next >= S.findShown) moreFindRows(next)
+      S.findActive = next
+      markFindActive(true)
+    } else if (event.key === 'Enter') {
+      if (!open || S.findActive < 0) return
+      event.preventDefault()
+      pickFind(S.findHits[S.findActive])
+    } else if (event.key === 'Escape') {
+      if (!open && !findInput.value) return
+      event.preventDefault()
+      if (open) setFindOpen(false)
+      else findInput.value = ''
+    } else if (event.key === 'Tab' && open) setFindOpen(false)
+  }
+  // 판을 누르면 초점은 칸에 남는다(칸이 초점을 잃으면 판이 닫힌다).
+  findList.onpointerdown = (event) => event.preventDefault()
+  findList.onmousedown = (event) => event.preventDefault()
+  findList.onclick = (event) => {
+    const row = event.target.closest('.sle-find-opt')
+    if (!row || row.getAttribute('aria-disabled') === 'true' || !S.findHits) return
+    pickFind(S.findHits[Number(row.dataset.index)])
+  }
+  findList.onpointermove = (event) => {
+    const row = event.target.closest('.sle-find-opt')
+    if (!row || row.getAttribute('aria-disabled') === 'true') return
+    const at = Number(row.dataset.index)
+    if (at === S.findActive) return
+    S.findActive = at
+    markFindActive(false)
+  }
+  findList.onscroll = () => {
+    if (!S.findHits || S.findShown >= S.findHits.length) return
+    if (findList.scrollTop + findList.clientHeight >= findList.scrollHeight - 40) moreFindRows(S.findShown)
+  }
+  // 회차마다 — 후보가 바뀌었을 수 있다(기준일 · 공정 필터). 열린 판은 친 글 그대로 다시 거르고 고른 줄을 이어 쥔다.
+  syncFindLock()
+  if (findOpen()) {
+    renderFind(true)
+    placeFind()
+  }
+
   // ---------------------------------------------------------------- 「설비 찾기」 맞춤(층 도면 — 토큰마다 한 번)
   // FAB 전체 「설비 찾기」 로 연 층의 첫 회차에 data `focus`({id, token} — epoch 밖, 파이썬 `_clean_focus`)가 온다. 무대 크기를 잰
   // 뒤(`S.onResize` 다음 — 새 층은 위에서 전체 보기로 섰다) 그 호기를 고르고 둘레가 보이게 맞춘다 — 배율은 「호기 정보」 목록 줄
@@ -10634,6 +10896,7 @@ export default function (component) {
     layoutSheet()
     if (keysOpen()) placeKeys()
     if (printOpen()) placePrint()
+    if (findOpen()) placeFind()
     if (S.tipFor) placeTip(S.tipFor)
     if (S.lock) alignLock()
     else {

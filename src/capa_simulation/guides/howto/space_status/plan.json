@@ -35,7 +35,7 @@
         "space_box": "key:sidebar_page_box_space",
         "fab_stage": "key:space_fab_stage",
         "fab_edit": "key:space_fab_edit_mode",
-        "unit_search": "key:space_status_unit_search",
+        "unit_search": "named:SPACE_FIND",
         "floor_jump": "key:space_status_floor_jump_fab"
       }
     },
@@ -108,17 +108,17 @@
     {
       "id": "05_space_search_open",
       "page": "Space 현황",
-      "note": "사이드바 「설비 찾기」 칸을 눌러 설비명 목록을 편 모습",
+      "note": "FAB 도면 머리(제목 오른쪽) 「설비 찾기」 칸을 눌러 설비명 목록을 편 모습",
       "from": "01_space_main",
       "writes": "none",
       "ops": [
         {
           "op": "click",
-          "target": "key:space_status_unit_search"
+          "target": "named:SPACE_FIND"
         }
       ],
       "targets": {
-        "unit_search": "key:space_status_unit_search"
+        "unit_search": "named:SPACE_FIND"
       }
     },
     {
@@ -190,6 +190,11 @@
       "from": "08_space_floor",
       "writes": "none",
       "ops": [
+        {
+          "op": "scroll",
+          "target": "named:EXPANDER(condition_card_space)",
+          "block": "center"
+        },
         {
           "op": "click",
           "target": "named:EXPANDER(condition_card_space)"
