@@ -102,6 +102,7 @@
 - `src/capa_simulation/api/space_no_fleet.py`
 - `src/capa_simulation/api/space_status.py`
 - `src/capa_simulation/api/standard_target_view.py`
+- `src/capa_simulation/api/start_check_view.py`
 - `src/capa_simulation/api/static_capa_view.py`
 - `src/capa_simulation/api/stop_panel_view.py`
 - `src/capa_simulation/api/table_csv.py`

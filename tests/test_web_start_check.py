@@ -1,0 +1,238 @@
+# Purpose: 새 서버 Admin 「서버 시작 점검」 창구가 지금 펼침과 같은 갈래 · 글을 싣고 부하 재기가
+# 서는지 본다.
+
+"""새 서버 「서버 시작 점검」(`api.start_check_view` — 장부 E3).
+
+- 견본 결과 파일(합성 값)을 시험 자리에 두고 창구를 끝까지 부른다 — 단계 표 · 판정 · 사실 줄 ·
+  「복사」 글이 지금 펼침의 같은 함수에서 나온 글과 같다(두 벌의 그물). 이 시험 프로세스에는
+  Streamlit 실행 문맥이 없다 — 늦게 들이는 순수 함수가 문맥 없이 도는지도 여기서 본다.
+- 결과 파일 없음(개발 PC) · 못 읽음 · CD 서버인데 없음의 세 갈래.
+- 메모리 줄의 세션 칸은 탭 칸, 부하는 창구 요청이 넣는다(`RequestLoad`).
+- 이 모듈은 Streamlit 을 들이지 않는다(하위 프로세스).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from asgi_driver import http
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
+from starlette.routing import Route
+
+from capa_simulation import load_metrics, settings
+from capa_simulation.api import admin_walls, start_check_view
+from capa_simulation.api.app import ApiHeaders
+from capa_simulation.auth import grades, request_context
+from capa_simulation.io.container_start_report import CD_ONLY_ENVIRONMENT
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+V = "/api/v1"
+
+REPORT: dict[str, Any] = {
+    "version": 1,
+    "written_at": "2026-12-09T09:00:00+09:00",
+    "steps": {
+        "install": {"status": "failed", "reason": "설치 시도 실패 — pip 종료 코드 1"},
+        "token": {"status": "ok", "reason": "토큰 파일을 씀"},
+        "user_name": {"status": "ok", "reason": "있음"},
+    },
+    "bigdataquery_version": None,
+    "token_file": {"exists": True, "modified_at": "2026-12-09T09:00:00+09:00"},
+    "user_name": {"present": True, "masked": "de***"},
+    "missing_environment": ["CAPA_DEMO_EMPTY"],
+    "pip_tail": ["ERROR: No matching distribution found for bigdataquery==9.9.9"],
+}
+
+
+@pytest.fixture(autouse=True)
+def _fresh() -> Iterator[None]:
+    request_context.install_api_judge()
+    start_check_view.reset()
+    yield
+    start_check_view.reset()
+
+
+def _app() -> Any:
+    return ApiHeaders(Starlette(routes=start_check_view.routes()))
+
+
+def _get(app: Any) -> tuple[int, dict[str, Any]]:
+    response = http(app, "GET", "/admin/start-check")
+    return response.status, json.loads(response.body)
+
+
+def _section(app: Any) -> dict[str, Any]:
+    status, body = _get(app)
+    assert status == 200, body
+    return dict(body["data"]["blocks"][start_check_view.BLOCK])
+
+
+def _write_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> Path:
+    path = tmp_path / "container_start.json"
+    path.write_text(body, encoding="utf-8")
+    monkeypatch.setattr(settings, "CONTAINER_START_REPORT_PATH", path)
+    return path
+
+
+def _text(parts: list[dict[str, str]]) -> str:
+    return "".join(part["text"] for part in parts)
+
+
+def test_a_development_pc_has_no_start_check() -> None:
+    assert _section(_app()) == {"visible": False}
+
+
+def test_the_report_is_shown_with_the_same_steps_and_copy_as_the_current_panel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from capa_simulation.components import container_start_check as screen
+    from capa_simulation.io.container_start_report import read_container_start_report
+
+    _write_report(tmp_path, monkeypatch, json.dumps(REPORT, ensure_ascii=False))
+
+    shown = _section(_app())
+
+    report = read_container_start_report()
+    assert report is not None
+    assert shown["visible"] is True
+    assert shown["title"] == f"서버 시작 점검 · {screen.start_verdict(report)}"
+    assert "실패" in shown["title"]
+    rows = shown["steps"]["rows"]
+    assert [row[1] for row in rows] == ["실패", "정상", "정상", "건너뜀", "정상", "건너뜀"]
+    assert [row[0] for row in rows][3:] == ["통합인증", "CUSTOM 원천 표", "DuckDB 메모리 한도"]
+    widths = {column["name"]: column.get("px") for column in shown["steps"]["columns"]}
+    assert widths == {"단계": 150, "결과": 70, "까닭": 690}
+    assert _text(shown["caption"]) == "시작 기록 · 2026-12-09 09:00:00 · scripts/container_start.py"
+    facts = [_text(line) for line in shown["facts"]]
+    assert facts[: len(screen.report_fact_lines(report))] == [
+        _text(start_check_view.line_parts(line)) for line in screen.report_fact_lines(report)
+    ]
+    assert any(line.startswith("메모리 지금 · RSS ") and "편집본 쥔 탭 " in line for line in facts)
+    assert any(line.startswith("cgroup 메모리 지금 · ") for line in facts)
+    assert [line.split(" · ")[0] for line in facts[-3:]] == ["화면 응답", "CPU", "동시 세션"]
+    assert shown["token"]["button"] is None
+    assert _text(shown["token"]["line"]).startswith("지금 토큰 · ")
+    assert _text(shown["missing"]) == "시작 때 비어 있던 CD 환경변수 · CAPA_DEMO_EMPTY"
+    assert shown["pip"]["lines"] == REPORT["pip_tail"]
+    copy = shown["copy"]
+    assert copy.startswith(shown["title"] + "\n\n")
+    assert "단계\t결과\t까닭" in copy
+    assert "설치 시도 실패 — pip 종료 코드 1" in copy
+    assert "지금 토큰 · " in copy
+    assert "No matching distribution found for bigdataquery==9.9.9" in copy
+
+
+def test_the_token_button_is_offered_to_a_real_developer_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_report(tmp_path, monkeypatch, json.dumps(REPORT, ensure_ascii=False))
+    monkeypatch.setattr(admin_walls, "real_developer", lambda: True)
+
+    button = _section(_app())["token"]["button"]
+
+    assert button["label"] == "토큰 넣기"
+    assert button["apply"] == "넣기"
+    assert isinstance(button["disabled"], bool) and button["help"]
+
+
+def test_an_unreadable_report_is_its_own_branch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_report(tmp_path, monkeypatch, "{ 반쯤 쓰다 끊긴 글")
+
+    shown = _section(_app())
+
+    assert shown["title"] == "서버 시작 점검 · 결과 파일을 읽지 못함"
+    assert "읽지 못했습니다" in _text(shown["notice"])
+    assert shown["copy"].startswith(shown["title"] + "\n\n")
+    assert "steps" not in shown
+
+
+def test_a_cd_server_without_a_report_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(CD_ONLY_ENVIRONMENT[0], "demo-value")
+
+    shown = _section(_app())
+
+    assert shown["visible"] is True
+    assert shown["title"] == "서버 시작 점검 · 결과 없음"
+    assert "demo-value" not in json.dumps(shown, ensure_ascii=False)
+
+
+def test_a_locked_admin_area_refuses_the_start_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_report(tmp_path, monkeypatch, json.dumps(REPORT, ensure_ascii=False))
+    grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
+
+    status, body = _get(_app())
+
+    assert status == 403
+    assert body["error"] == "admin_locked"
+    assert body["data"] is None
+
+
+def test_line_parts_keep_labels_codes_and_escaped_text_as_letters() -> None:
+    parts = start_check_view.line_parts("**자리** · `CAPA_X` · de\\*\\*\\* \\(합성\\)")
+
+    assert parts == [
+        {"kind": "strong", "text": "자리"},
+        {"kind": "text", "text": " · "},
+        {"kind": "code", "text": "CAPA_X"},
+        {"kind": "text", "text": " · de*** (합성)"},
+    ]
+
+
+def test_api_requests_feed_the_load_lines_and_the_tab_count() -> None:
+    async def ok(request: Request) -> PlainTextResponse:
+        return PlainTextResponse("ok")
+
+    app = Starlette(
+        routes=[Route("/api/v1/me", ok), Route("/assets/x.js", ok)],
+        middleware=[Middleware(start_check_view.RequestLoad)],
+    )
+
+    for tab in ("tab-a", "tab-b", "tab-a", "bad mark!"):
+        assert http(app, "GET", f"{V}/me", headers={"x-capa-tab": tab}).status == 200
+    assert http(app, "GET", "/assets/x.js", headers={"x-capa-tab": "tab-c"}).status == 200
+
+    assert start_check_view.recent_tabs() == 2
+    assert load_metrics.response_view().runs == 4
+    assert start_check_view.load_lines()[0].startswith("**화면 응답** · 최근 1시간 4회")
+    assert start_check_view.load_lines()[2].startswith("**동시 세션** · 지금 2")
+    later = start_check_view.TAB_WINDOW_SECONDS + 1
+    assert start_check_view.recent_tabs(time.monotonic() + later) == 0
+
+
+def test_the_start_check_view_does_not_bring_streamlit() -> None:
+    env = {
+        key: value for key, value in os.environ.items() if not key.startswith(("CAPA_", "ADFS_"))
+    }
+    env["PYTHONPATH"] = str(PROJECT_ROOT / "src")
+    code = (
+        "import json, sys\n"
+        "import capa_simulation.api.start_check_view\n"
+        "print(json.dumps(sorted(n for n in sys.modules if n.split('.')[0] == 'streamlit')))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        cwd=PROJECT_ROOT,
+        timeout=120,
+        check=True,
+    )
+
+    assert json.loads(done.stdout.strip().splitlines()[-1]) == []
