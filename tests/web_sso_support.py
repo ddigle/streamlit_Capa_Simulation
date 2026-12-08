@@ -1,9 +1,13 @@
-# Purpose: 새 서버 통합인증 시험 도우미 — 운영 + 켜짐 등급 한 벌 · 등급 쿠키 · 창구 머리.
+# Purpose: 새 서버 통합인증 시험 도우미 — 문지기를 꽂은 새 서버 · 운영 + 켜짐 등급 · 쿠키 · 머리.
 
 """새 서버(`capa_simulation.api`) 통합인증 시험 재료.
 
+- `plugged` — 새 서버 앱(`host.create_host`)에 통합인증 묶음(`api/session_gate`)을 **꽂을 줄과 같은
+  차례**로 두른다: 경로 여섯 · 공지 물음이 새 서버의 `/auth/*` · `/capa/*` 평문 404 보다 앞, 문지기
+  `SessionGate` 가 맨 바깥(그 안쪽에 새 서버의 압축 · 신원 칸). `host.py` 에 꽂는 줄은 입구 갈래가
+  쓰므로, 그 전에는 이 두름으로 같은 길을 잰다.
 - `start_operational` — 운영(`APP_ENV=prod`) + 통합인증 켜짐 + S3 명단(가짜 버킷)에 명단 · 등급 파일
-  한 벌을 올린 환경변수로 **실제 기동 함수**(`auth.server.start_sso`)를 부르고, 새 서버 판정기를
+  한 벌을 올린 환경변수로 **실제 기동 함수**(`session_gate.start_sso`)를 부르고, 새 서버 판정기를
   꽂는다. 넷 계정(`grade_support.GRADE_ACCOUNTS` — 합성 `demo.*`)의 등급 · 판정기 꽂힘 · 비밀값이
   환경에서 빠진 것을 단언한다(헛돌기 막음 — 환경변수 명단이면 실무자 · 관리자가 열람으로 읽힌다).
 - `session_cookie` · `api_headers` — 그 계정의 세션 쿠키와 같은 출처 화면이 싣는 창구 머리 한 벌.
@@ -29,9 +33,11 @@ from grade_support import (
     install_fake_bucket,
 )
 from sso_support import AUTHORIZE_URL, CLIENT_ID, ISSUER, PUBLIC_URL, signing, sso_secret
+from starlette.applications import Starlette
+from starlette.routing import Mount
 
+from capa_simulation.api import session_gate
 from capa_simulation.auth import access_store, grade_store, grades, names, request_context
-from capa_simulation.auth import server as auth_server
 from capa_simulation.auth.config import SsoConfig, SsoMode, load_config
 from capa_simulation.auth.tokens import issue_session
 
@@ -45,6 +51,14 @@ def write_www(root: Path) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / "index.html").write_text(INDEX, encoding="utf-8")
     return root
+
+
+def plugged(host_app: Any) -> Starlette:
+    """새 서버 앱에 통합인증 묶음을 꽂은 꼴(모듈 설명) — 바깥 → 안: 문지기 → 압축 → 신원 칸."""
+    return Starlette(
+        routes=[*session_gate.sso_routes(), Mount("/", app=host_app)],
+        middleware=session_gate.sso_middleware(),
+    )
 
 
 def operational_environ(overrides: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -70,7 +84,7 @@ def start_operational(
     *,
     gate_built: bool = True,
 ) -> SsoConfig:
-    """명단 · 등급 파일을 가짜 버킷에 올리고 환경변수를 세운 뒤 `auth.server.start_sso()` 로
+    """명단 · 등급 파일을 가짜 버킷에 올리고 환경변수를 세운 뒤 `session_gate.start_sso()` 로
     기동한다(모듈 설명의 단언까지).
 
     `gate_built` 면 「문지기 있음」 표지를 다시 세운다 — 실제 서버는 기동 뒤 첫 요청에서 문지기를
@@ -89,7 +103,7 @@ def start_operational(
     for name, value in environ.items():
         monkeypatch.setenv(name, value)
     runtime.reset()
-    cfg = auth_server.start_sso()
+    cfg = session_gate.start_sso()
     request_context.install_api_judge()
     assert cfg.operational and cfg.mode is SsoMode.ON, "운영 + 통합인증 켜짐이어야 한다"
     assert access_store.is_on(cfg), "S3 명단이 켜져야 등급 파일을 읽는다"
