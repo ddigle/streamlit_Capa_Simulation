@@ -155,13 +155,16 @@ export function clearCut(): void {
 
 type Ask = { status: number | null; staged: boolean; api: boolean; reason: string | null; text: string }
 
+/** 물음 하나 — 옮김은 따라가지 않는다(`redirect: 'manual'`). 문지기는 Sec-Fetch-* 머리가 없는 GET 을 탐색으로 보고 IdP 로 302 를 낸다
+ *  (auth/gate.is_navigation — 앞단이 그 머리를 떼는 사내 길). 따라가면 교차 출처 실패(TypeError)라 「답 없음」 으로 읽혀 로그인 띠가
+ *  서지 못한다 — 옮김 답(opaqueredirect)은 세션 끝(까닭 머리 없음 → 옛 글)으로 읽는다. */
 async function ask(fetcher: typeof fetch, path: string, withText = false, method = 'GET'): Promise<Ask> {
   const stop = new AbortController()
   const timer = window.setTimeout(() => stop.abort(), SESSION.times.probeTimeoutMs)
   try {
-    const response = await fetcher(path, { method, credentials: 'same-origin', cache: 'no-store', signal: stop.signal })
+    const response = await fetcher(path, { method, credentials: 'same-origin', cache: 'no-store', redirect: 'manual', signal: stop.signal })
     return {
-      status: response.status,
+      status: response.type === 'opaqueredirect' ? 401 : response.status,
       staged: response.headers.has(SESSION.headers.stage),
       api: response.headers.get('X-Capa-Api') === '1',
       reason: response.headers.get(SESSION.headers.reason),

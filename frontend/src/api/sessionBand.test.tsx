@@ -205,6 +205,15 @@ describe('다시 묻기', () => {
     expect(await probeOnce(server({ '/api/v1/me': () => reply(200, '{}', API), '/assets/index-old.js': () => reply(200, '') }), { entry })).toBe(true)
   })
 
+  it('문지기가 IdP 로 옮기면(앞단이 Sec-Fetch-* 를 뗀 길) 따라가지 않고 세션 끝(옛 글)으로 읽는다', async () => {
+    bandStore.setState({ suspect: 'network' })
+    const redirected = { type: 'opaqueredirect', status: 0, headers: new Headers() } as Response
+    const fetcher = vi.fn<typeof fetch>(async () => redirected)
+    await probeOnce(fetcher)
+    expect(fetcher.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' })
+    expect(bandStore.getState().band).toEqual({ kind: 'login', reason: 'legacy' })
+  })
+
   it('화면 조각을 못 받았는데 서버가 떠 있으면 새로고침 띠', async () => {
     bandStore.setState({ suspect: 'chunk' })
     await probeOnce(server({ '/api/v1/me': () => reply(200, '{}', API) }))
