@@ -4087,9 +4087,8 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
 def test_the_heaviest_bundle_look_is_a_ui_acc_04_print_rule_in_v1_52() -> None:
     """v1.52 — 12-02 배포 점검 보드 D2 (다): 줄인 배율 한 객체 묶음의 상자 꼴은 모듈 가운데 가장
     무거운 상태(차례는 `print_fit.js` 표 한 곳). 크기 상한을 올리지 않고 같은 규칙의 인쇄 글을
-    다듬어 넣었다 — 판 기록이 다듬은 곳과 규칙 수를 적는다(판 머리는 v1.51 시험에서 옮김)."""
+    다듬어 넣었다 — 판 기록이 다듬은 곳과 규칙 수를 적는다(판 머리는 v1.53 시험으로 옮김)."""
     document = _text()
-    assert "판 v1.52" in document.split("\n## 1. ")[0]
     rule = {rule.id: rule for rule in _rules()}["UI-ACC-04"]
     assert "줄인 배율의 모듈 묶음은 한 객체(가장 무거운 상태)" in rule.fields["예외"][0]
     code = (
@@ -4216,11 +4215,11 @@ INTRO_VIDEOS_LINES = {
 
 
 def test_the_intro_videos_withdraw_the_screens_teaser_line_in_6_47() -> None:
-    """v1.51 — 6-47 은 2026-12-02 입장 화면 소개 영상(세 편 · 직전 제외 무작위 · 누구에게나)의
+    """v1.53 — 6-47 은 2026-12-02 입장 화면 소개 영상(세 편 · 직전 제외 무작위 · 누구에게나)의
     판정이다 — 줄마다 줄 id · 무엇, 굵은 글이 고른 꼴, 끝은 「(2026-12-02 · 규칙 id)」 이고 권장이
-    아닌 답은 노출 줄 하나다. 그 답이 거둔 6-42 screens-teaser 줄은 6-47 을 가리키고, 판 머리 · 8장
-    판 기록이 함께 선다. 1장 안내 줄은 규칙집 분량 상한이 차 있어 더하지 않았다(상한 올리기는
-    사용자 승인)."""
+    아닌 답은 노출 줄 하나다. 그 답이 거둔 6-42 screens-teaser 줄은 6-47 을 가리키고, 8장 판 기록이
+    함께 선다(판 머리는 v1.54 시험으로 옮김). 1장 안내 줄은 규칙집 분량 상한이 차 있어 더하지
+    않았다(상한 올리기는 사용자 승인)."""
     document = _text()
     section = _chapter(document, 6)
     record = section[section.index("\n### 6-47. ") : section.index("\n### 6-48. ")]
@@ -4243,10 +4242,10 @@ def test_the_intro_videos_withdraw_the_screens_teaser_line_in_6_47() -> None:
     teaser = next(item for item in closeout.splitlines() if item.startswith("- screens-teaser · "))
     assert "이 줄은 6-47 에서 거뒀다" in teaser
     history = _chapter(document, 8)
-    v151 = history[history.index("- **v1.51 — 2026-12-02.**") :]
-    assert "6-47" in v151 and "screens-teaser" in v151
-    assert "test_every_grade_gets_the_intro_videos_on_the_operational_server" in v151
-    assert "test_the_intro_videos_withdraw_the_screens_teaser_line_in_6_47" in v151
+    v153 = history[history.index("- **v1.53 — 2026-12-02.**") :]
+    assert "6-47" in v153 and "screens-teaser" in v153
+    assert "test_every_grade_gets_the_intro_videos_on_the_operational_server" in v153
+    assert "test_the_intro_videos_withdraw_the_screens_teaser_line_in_6_47" in v153
 
 
 INTRO_FILM_LINES = {
@@ -4258,10 +4257,10 @@ INTRO_FILM_LINES = {
 
 
 def test_the_intro_film_moves_from_the_card_to_the_cover_backdrop_in_6_48() -> None:
-    """v1.52 — 6-48 은 2026-12-03 입장 화면 소개 영상을 커버 오른쪽 카드에서 커버 바탕으로 옮기고
+    """v1.54 — 6-48 은 2026-12-03 입장 화면 소개 영상을 커버 오른쪽 카드에서 커버 바탕으로 옮기고
     커버 인터페이스를 그 바탕에 맞춘 사용자 요청의 판정이다 — 줄마다 줄 id · 무엇, 굵은 글이 고른
     꼴, 끝은 「(2026-12-03 · 규칙 id)」 다. 6-47 의 편수 · 고르기 · 누구에게나는 그대로라고 적고,
-    8장 판 기록이 함께 선다(판 머리는 v1.53 시험으로 옮김)."""
+    8장 판 기록이 함께 선다(판 머리는 v1.55 시험으로 옮김)."""
     document = _text()
     section = _chapter(document, 6)
     record = section[section.index("\n### 6-48. ") : section.index("\n### 6-49. ")]
@@ -4280,10 +4279,10 @@ def test_the_intro_film_moves_from_the_card_to_the_cover_backdrop_in_6_48() -> N
         assert cited and set(cited) <= known, line[:120]
     assert tuple(found) == tuple(INTRO_FILM_LINES)
     history = _chapter(document, 8)
-    v152 = history[history.index("- **v1.52 — 2026-12-03.**") :]
-    assert "6-48" in v152
-    assert "test_the_cover_backdrop_plays_the_films_behind_the_entry_and_moves_on" in v152
-    assert "test_the_intro_film_moves_from_the_card_to_the_cover_backdrop_in_6_48" in v152
+    v154 = history[history.index("- **v1.54 — 2026-12-03.**") :]
+    assert "6-48" in v154
+    assert "test_the_cover_backdrop_plays_the_films_behind_the_entry_and_moves_on" in v154
+    assert "test_the_intro_film_moves_from_the_card_to_the_cover_backdrop_in_6_48" in v154
 
 
 COVER_LOOK_LINES = {
@@ -4299,11 +4298,11 @@ COVER_LOOK_LINES = {
 
 
 def test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49() -> None:
-    """v1.53 — 6-49 는 입장 화면 커버를 편마다 다른 꼴로 짜고(2026-12-04 사용자 요청) 펠트 · 픽셀 두
+    """v1.55 — 6-49 는 입장 화면 커버를 편마다 다른 꼴로 짜고(2026-12-04 사용자 요청) 펠트 · 픽셀 두
     편은 영상부터 다시 만든(2026-12-05) 시안 2 를 2026-12-07 사용자가 확정한 판정과, 앱으로 들어가는
     단추 이름 Detail → Home(2026-12-04)이다 — 줄마다 줄 id · 무엇, 굵은 글이 고른 꼴, 끝은 「(날짜 ·
     규칙 id)」 다. 6-48 의 바탕 · 돌기 · 누구에게나는 그대로이고 커버 인터페이스 줄만 대신한다고
-    적고, 8장 판 기록이 함께 선다(판 머리는 v1.54 시험으로 옮김)."""
+    적고, 8장 판 기록이 함께 선다(판 머리는 v1.56 시험으로 옮김)."""
     document = _text()
     section = _chapter(document, 6)
     record = section[section.index("\n### 6-49. ") :]
@@ -4325,21 +4324,21 @@ def test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49() -> None:
         assert cited and set(cited) <= known, line[:120]
     assert tuple(found) == tuple(COVER_LOOK_LINES)
     history = _chapter(document, 8)
-    v153 = history[history.index("- **v1.53 — 2026-12-07.**") :]
-    assert "6-49" in v153
-    assert "test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area" in v153
-    assert "test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49" in v153
+    v155 = history[history.index("- **v1.55 — 2026-12-07.**") :]
+    assert "6-49" in v155
+    assert "test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area" in v155
+    assert "test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49" in v155
 
 
 def test_the_film_repeats_after_loading_in_6_49() -> None:
-    """v1.54 — 결정 보드 12-08 2번 (나)(권장이 아닌 답): 입장 화면 바탕 영상은 로딩이 끝난 뒤
+    """v1.56 — 결정 보드 12-08 2번 (나)(권장이 아닌 답): 입장 화면 바탕 영상은 로딩이 끝난 뒤
     (`Home` 이 켜진 뒤)에는 지금 편을 처음부터 다시 돌고 다른 편은 「다음 영상」 으로만 본다. 답은
     6-49 intro-cover-looks 줄 끝에 적고(전에는 「답이 없어 6-48 대로」), 6-48 intro-film-backdrop
-    줄과 6-49 머리가 그 줄을 가리킨다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.53 시험에서
+    줄과 6-49 머리가 그 줄을 가리킨다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.55 시험에서
     옮김). 1장 안내 줄은 합치는 날 넣는다(같은 보드 5번 (가) — 상한을 그만큼 올림)."""
     document = _text()
     head = document.split("\n## 1. ")[0]
-    assert "판 v1.54" in head and "마지막 갱신일: 2026-12-08" in head
+    assert "판 v1.56" in head and "마지막 갱신일: 2026-12-08" in head
     section = _chapter(document, 6)
     backdrop_record = section[section.index("\n### 6-48. ") : section.index("\n### 6-49. ")]
     backdrop = next(
@@ -4356,7 +4355,7 @@ def test_the_film_repeats_after_loading_in_6_49() -> None:
     assert "2026-12-08 결정 보드 2번 (나)" in looks
     assert "권장 「그대로 계속 넘어감」 이 아닌 답" in looks
     history = _chapter(document, 8)
-    v154 = history[history.index("- **v1.54 — 2026-12-08.**") :]
-    assert "6-49" in v154 and "5번 (가)" in v154
-    assert "test_after_loading_the_backdrop_repeats_the_film_instead_of_moving_on" in v154
-    assert "test_the_film_repeats_after_loading_in_6_49" in v154
+    v156 = history[history.index("- **v1.56 — 2026-12-08.**") :]
+    assert "6-49" in v156 and "5번 (가)" in v156
+    assert "test_after_loading_the_backdrop_repeats_the_film_instead_of_moving_on" in v156
+    assert "test_the_film_repeats_after_loading_in_6_49" in v156
