@@ -935,6 +935,14 @@ def _sheet_check_is_new(key: str, epoch: str, mount: object, seq: int) -> bool:
     return True
 
 
+def _trigger_value(key: str, name: str) -> object:
+    """편집기 결과 객체(`st.session_state[key]`)의 트리거 값 `name` — 콜백은 결과 객체를 받지
+    못해 세션에서 읽는다. 결과가 아직 없거나 그 값이 없으면 None 이다(블록 열기 · 설비 찾기가
+    함께 쓴다)."""
+    state = st.session_state.get(key)
+    return state.get(name) if isinstance(state, Mapping) else getattr(state, name, None)
+
+
 def _dispatch_navigate(key: str, epoch: str, on_open: Callable[[FloorKey, bool], None]) -> None:
     """`on_navigate_change` 콜백. 누른 블록의 연결(「C1 1F」)이 FAB 의 층이면 연다.
 
@@ -942,10 +950,7 @@ def _dispatch_navigate(key: str, epoch: str, on_open: Callable[[FloorKey, bool],
     잘못됐으면 조용히 둔다(FAB 그대로). 뷰어를 그린 epoch 와 다른 값(도면이 다시 서기 전에 누른
     옛 블록)은 버린다 — 적용(`apply`)의 옛 epoch 거절과 같은 규칙이다. 둘째 인자는 JS 가 층 열기
     확인 창(`openConfirm`)에 「확인」 을 받았는가(`discard`)다 — 받은 쪽이 버릴 편집을 거른다."""
-    state = st.session_state.get(key)
-    payload = (
-        state.get("navigate") if isinstance(state, Mapping) else getattr(state, "navigate", None)
-    )
+    payload = _trigger_value(key, "navigate")
     if not isinstance(payload, Mapping) or payload.get("epoch") != epoch:
         return
     target = floor_from_label(payload.get("target"))
@@ -975,8 +980,7 @@ def _dispatch_find(key: str, epoch: str, on_find: Callable[[str, bool], None]) -
     `on_find(설비명, discard)` 로 넘긴다 — 값은 `st.session_state[key].find` 다. 그린 epoch 와
     다른 값 · 빈 이름은 버린다(`_dispatch_navigate` 와 같은 규칙). 둘째 인자는 층 열기 확인 창에
     「확인」 을 받았는가다."""
-    state = st.session_state.get(key)
-    payload = state.get("find") if isinstance(state, Mapping) else getattr(state, "find", None)
+    payload = _trigger_value(key, "find")
     if not isinstance(payload, Mapping) or payload.get("epoch") != epoch:
         return
     name = payload.get("name")
