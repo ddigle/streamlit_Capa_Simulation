@@ -107,7 +107,8 @@ MEASUREMENT_RATIO_NEUTRAL = 1.0
 # 2026-12-08 사용자 결정 — 사내 리뷰 202612011100 발견 4). 분모가 0 이라 대당 Capa 는 수가 없다.
 # 그래서 경로를 빼지 않고 남기되 대당 Capa 칸을 비우고, 소요대수가 그 경로를 0 으로
 # 센다(`required_equipment`). 빼면 「대당 Capa 없음」 으로 세어 고칠 것이 없는 경고가 늘 뜨고,
-# 1.0 으로 메우면 그 경로 소요가 원천보다 크다. 빈 값 · 행 없음은 중립값 그대로다.
+# 1.0 으로 메우면 그 경로 소요가 원천보다 크다. 빈 값 · 행 없음은 중립값 그대로다. 소요가 늘 0 이라
+# 그 경로의 다른 칸(효율 · 편중률 …)은 빈 값 · 0 이하 검사를 받지 않는다(계산을 멈추지 않는다).
 MEASUREMENT_RATIO_COLUMNS = ("Lot 측정률", "WF측정률")
 
 
@@ -296,9 +297,9 @@ def calculate_unit_capacity(
     check_columns = [column for check in pending for column in check.columns]
 
     # 계산 대상 행을 먼저 확정한다. 어차피 빠질 행의 다른 기준값 때문에 화면 전체가 멈추면 그 값을
-    # 고칠 편집기조차 열리지 않는다. 측정률 0 인 경로는 빠지지 않는다 — 남은 경로라 아래 검사를
-    # 그대로 받는다. 빈 값·숫자 아님·연결값 없음 칸은 비교가 거짓이라(NaN) 그 칸으로는 빠지지
-    # 않는다 — 다른 칸으로 빠지지 않으면 아래 검사가 멈춘다.
+    # 고칠 편집기조차 열리지 않는다. 측정률 0 인 경로는 빠지지 않지만(대당 Capa 칸이 빈 채 결과에
+    # 남는다) 소요가 늘 0 이라 아래 검사에서는 뺀다. 빈 값·숫자 아님·연결값 없음 칸은 비교가
+    # 거짓이라(NaN) 그 칸으로는 빠지지 않는다 — 다른 칸으로 빠지지 않으면 아래 검사가 멈춘다.
     excluded_frames: list[pd.DataFrame] = []
     nonpositive_upeh = result["환산_UPEH"].le(0)
     excluded_frames.append(
@@ -320,21 +321,24 @@ def calculate_unit_capacity(
     # 빈 값·숫자 아님·연결값 없음은 **제외 뒤에 남은 행에서만** 본다(2026-11-01 사용자 결정 —
     # `docs/TODO.md` 3장, 0655 결정 7). 어차피 빠질 경로에만 붙은 빈 칸 하나가 공정 전체의 계산을
     # 멈추면, 고칠 수 없는 저장 리비전(append-only)은 다시 등록하는 길밖에 없었다. 같은 칸의 0 이
-    # 아래 0 이하 검사에서 통과하던 것과도 이제 같다.
+    # 아래 0 이하 검사에서 통과하던 것과도 이제 같다. 측정률 0 경로(`zero_measured`)도 두 검사에서
+    # 함께 뺀다 — 소요가 늘 0 이라 그 경로의 다른 칸은 숫자를 바꾸지 않는다(같은 결정의 취지).
+    zero = zero_measured(result)
+    checked = result.loc[~zero]
     for check in pending:
-        _raise_on_unusable_values(result, check)
+        _raise_on_unusable_values(checked, check)
     result = result.drop(columns=check_columns)
+    checked = checked.drop(columns=check_columns)
 
     for column, table_name, keys in (
         ("편중률", "RQ_VITAL", VITAL_KEYS),
         ("모듈수", "RQ_MODULE", MODULE_KEYS),
         ("RUN_DAY", "RQ_RUN_DAY", RUN_DAY_KEYS),
     ):
-        _assert_positive(result, column, table_name, keys)
+        _assert_positive(checked, column, table_name, keys)
 
     # 측정률 0 경로는 대당 Capa 칸이 빈다(`MEASUREMENT_RATIO_COLUMNS` 위 주석) — 0 으로 나누지
-    # 않는다.
-    zero = zero_measured(result)
+    # 않는다. 그 경로의 다른 인자가 비거나 0 이하여도 칸은 빈 그대로다.
     result["대당 Capa"] = (
         result["환산_UPEH"]
         * 24.0
@@ -345,8 +349,8 @@ def calculate_unit_capacity(
         / result["Lot 측정률"].mask(zero)
         / result["WF측정률"].mask(zero)
     )
-    # 여기까지 온 행은 모든 인자가 양수다(UPEH·CAPA_RUN_RATE 는 위에서 뺐고, 편중률·모듈수·
-    # RUN_DAY 는 하드 오류, 측정률은 양수이거나 0 — 0 이면 칸이 비어 이 비교에 걸리지 않는다).
+    # 측정률 0 이 아닌 행은 모든 인자가 양수다(UPEH·CAPA_RUN_RATE 는 위에서 뺐고, 편중률·모듈수·
+    # RUN_DAY 는 하드 오류, 측정률은 양수). 0 경로는 칸이 비어 이 비교에 걸리지 않는다.
     # 그래서 이 제외는 언더플로 같은 경우만 받는 마지막 안전망이다 — 사유를 보고 원인을 찾을 수
     # 없으니 여기 걸리는 것이 정상은 아니다.
     nonpositive_capacity = result["대당 Capa"].le(0)
@@ -562,9 +566,10 @@ def _join_reference(
     숫자로 검사하면 BOX·PCB 공정이나 UPEH 가 없는 달처럼 어느 경로에도 붙지 않는 행의 빈 칸 하나가
     계산 전체를 멈추고, 그 값을 고칠 편집기조차 못 연다. 그래서 붙은 칸의 상태(빈 값·숫자
     아님·연결값 없음)만 칸에 적어 들고 가고(`_PendingCheck`), 뒤에서 제외될 경로(UPEH·
-    `CAPA_RUN_RATE` 0 이하, 측정률 음수)를 뺀 뒤 남은 행에서 `_raise_on_unusable_values` 가 멈춘다 —
-    0 이하 검사(`_assert_positive`)와 같은 자리다. 표 자체가 깨진 것(컬럼·월 형식·연결 키)은 어느
-    행이 남든 붙일 수 없으므로 여기서 바로 멈춘다.
+    `CAPA_RUN_RATE` 0 이하, 측정률 음수)와 소요가 늘 0 인 측정률 0 경로를 뺀 뒤 남은 행에서
+    `_raise_on_unusable_values` 가 멈춘다 — 0 이하 검사(`_assert_positive`)와 같은 자리 · 같은
+    행이다. 표 자체가 깨진 것(컬럼·월 형식·연결 키)은 어느 행이 남든 붙일 수 없으므로 여기서 바로
+    멈춘다.
     """
     prepared = _prepared_reference(reference, keys, value_column, table_name)
     raw_values = prepared[value_column]

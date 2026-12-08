@@ -410,13 +410,82 @@ def test_a_negative_ratio_still_excludes_the_route_when_the_other_ratio_is_zero(
     assert _exclusion_records(result) == [{"공정": "Process-B", "제외사유": "WF측정률 음수"}]
 
 
-def test_a_zero_ratio_route_still_stops_on_its_other_blank_reference() -> None:
-    """측정률 0 경로는 남은 경로라 다른 칸의 검사를 그대로 받는다 — 빈 효율이면 멈춘다."""
+def _zero_route_with(table: str, value: float | str | None) -> dict[str, pd.DataFrame]:
+    """A 는 정상, B 는 Lot 측정률 0 경로이고 그 경로의 `table` 칸만 `value` 로 바꾼 입력(`None` 이면
+    그 행을 지운다 — 행 없음)."""
     inputs = _capacity_inputs(["Process-A", "Process-B"], lot_ratio=[1.0, 0.0])
-    inputs["run_rate"] = inputs["run_rate"].assign(CAPA_RUN_RATE=[0.8, float("nan")])
+    column = {
+        "run_rate": "CAPA_RUN_RATE",
+        "vital": "편중률",
+        "module": "모듈수",
+        "run_day": "RUN_DAY",
+        "wf_ratio": "WF측정률",
+    }[table]
+    frame = inputs[table]
+    if value is None:
+        inputs[table] = frame.loc[frame["공정"].ne("Process-B")].reset_index(drop=True)
+    else:
+        frame = frame.astype({column: object})
+        frame.loc[frame["공정"].eq("Process-B"), column] = value
+        inputs[table] = frame
+    return inputs
+
+
+@pytest.mark.parametrize(
+    ("table", "value"),
+    [
+        ("run_rate", float("nan")),
+        ("run_rate", None),
+        ("vital", float("nan")),
+        ("vital", 0.0),
+        ("vital", None),
+        ("module", -1.0),
+        ("module", None),
+        ("run_day", "  "),
+        ("run_day", 0.0),
+        ("wf_ratio", "숫자아님"),
+    ],
+    ids=[
+        "효율 빈 값",
+        "효율 행 없음",
+        "편중률 빈 값",
+        "편중률 0",
+        "편중률 행 없음",
+        "모듈수 음수",
+        "모듈수 행 없음",
+        "일수 빈 글자",
+        "일수 0",
+        "WF측정률 숫자 아님",
+    ],
+)
+def test_a_zero_ratio_route_does_not_stop_on_its_other_unusable_reference(
+    table: str, value: float | str | None
+) -> None:
+    """측정률 0 경로는 소요가 늘 0 이라 다른 칸(효율 · 편중률 · 모듈수 · 일수 · 다른 측정률)이
+    비거나 행이 없거나 0 이하 · 숫자 아님이어도 계산 전체를 멈추지 않는다 — 어차피 빠질 경로의 빈
+    칸 하나로 공정 전체를 멈추지 않는 2026-11-01 결정과 같다. 그 경로는 대당 Capa 칸이 빈 채 남고
+    제외 목록에 들지 않는다. 같은 칸이 0 이 아닌 경로에 붙으면 지금처럼 멈춘다."""
+    result = calculate_unit_capacity(**_zero_route_with(table, value))
+
+    assert result["공정"].tolist() == ["Process-A", "Process-B"]
+    assert result["대당 Capa"].iloc[0] == pytest.approx(EXPECTED_UNIT_CAPACITY)
+    assert pd.isna(result["대당 Capa"].iloc[1])
+    assert _exclusion_records(result) == []
+    assert capacity_assumptions(result).counts == {}
+
+
+def test_the_same_unusable_reference_on_a_measured_route_still_stops() -> None:
+    """0 이 아닌 경로의 빈 효율 · 0 편중률은 지금처럼 멈춘다(빈 값 → `JOIN_BLANK_VALUE`, 0 이하 →
+    「0보다 커야」)."""
+    blank = _capacity_inputs(["Process-A", "Process-B"], lot_ratio=[1.0, 0.5])
+    blank["run_rate"] = blank["run_rate"].assign(CAPA_RUN_RATE=[0.8, float("nan")])
+    zero_vital = _capacity_inputs(["Process-A", "Process-B"], lot_ratio=[1.0, 0.5])
+    zero_vital["vital"] = zero_vital["vital"].assign(편중률=[1.0, 0.0])
 
     with pytest.raises(ReferenceJoinError) as caught:
-        calculate_unit_capacity(**inputs)
+        calculate_unit_capacity(**blank)
+    with pytest.raises(ValueError, match="RQ_VITAL의 편중률 값은 0보다 커야 합니다"):
+        calculate_unit_capacity(**zero_vital)
 
     assert caught.value.problem.table == "RQ_RUN_RATE"
     assert caught.value.problem.shape == JOIN_BLANK_VALUE
