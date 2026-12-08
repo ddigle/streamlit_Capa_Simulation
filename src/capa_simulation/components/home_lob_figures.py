@@ -1827,6 +1827,9 @@ def add_horizontal_top5(
       이름끼리 같아지면 그 달 그 이름들은 앞을 남긴 꼴로 갈라 본다. 전체 이름 · Capa 는 풍선.
     - 누름: 세운 판과 같은 이동 정보(`_link_columns` — customdata 끝)라 공정 Capa 상세 길이
       그대로다.
+    - 확보율 보정(실행 조정 — `기준 확보율` ≠ `확보율`): 세운 판(`build_execution_delta_bars`)과
+      같은 뜻 · 같은 토큰이다(`_horizontal_top5_deltas`). 보정이 한 건도 없으면 그림은 보정 전과
+      같다.
     """
     from collections import Counter
 
@@ -1861,10 +1864,24 @@ def add_horizontal_top5(
     position_by_month = {
         int(month): index for index, month in enumerate(aligned["생산계획년월"]) if pd.notna(month)
     }
+    value_rates = _banded_rate_heights(monthly_top5, "확보율", top5_rate_band)
+    baseline_rates = (
+        _banded_rate_heights(monthly_top5, "기준 확보율", top5_rate_band)
+        if "기준 확보율" in monthly_top5.columns
+        else list(value_rates)
+    )
+
+    def bar_length(rate: float) -> float:
+        return rate / top5_rate_band[1] * bar_px * unit
+
+    # 값 막대는 두 값 가운데 짧은 쪽까지다(세운 판 `ExecutionDeltaBars.drawn` — 보정이
+    # 없으면 확보율 그대로).
     lengths = [
-        height / top5_rate_band[1] * bar_px * unit
-        for height in _banded_rate_heights(monthly_top5, "확보율", top5_rate_band)
+        bar_length(min(value, base))
+        for value, base in zip(value_rates, baseline_rates, strict=True)
     ]
+    grew = [base < value for value, base in zip(value_rates, baseline_rates, strict=True)]
+    adjusted = [value != base for value, base in zip(value_rates, baseline_rates, strict=True)]
     name_budget = top5_list_label_px() / TOP5_LIST_FONT_SIZE_PX
     shown_names = [labels.label(process) for process in monthly_top5["공정"]]
     fitted = [fit_name_front(name, name_budget, _calibri_width_units) for name in shown_names]
@@ -1936,6 +1953,17 @@ def add_horizontal_top5(
             }
         )
     links = _link_columns(monthly_top5, past_month_labels)
+    colors = [
+        _capacity_color(rate, thresholds=thresholds, month=int(month))
+        for rate, month in zip(monthly_top5["확보율"], monthly_top5["생산계획년월"], strict=True)
+    ]
+    # 늘어난 줄은 값 막대 테를 걷고 결과값 전체에 테를 두른다(세운 판과 같음). 보정이
+    # 없으면 테 굵기는 한 값 그대로라 그림이 보정 전과 같다.
+    line_widths: float | list[float] = (
+        [0.0 if up else TOP5_BAR_OUTLINE_WIDTH_PX for up in grew]
+        if any(adjusted)
+        else TOP5_BAR_OUTLINE_WIDTH_PX
+    )
     month_figure.add_trace(
         go.Bar(
             name=TOP5_LIST_TRACE_NAME,
@@ -1956,13 +1984,8 @@ def add_horizontal_top5(
                 axis=1,
             ).to_numpy(dtype=object),
             marker={
-                "color": [
-                    _capacity_color(rate, thresholds=thresholds, month=int(month))
-                    for rate, month in zip(
-                        monthly_top5["확보율"], monthly_top5["생산계획년월"], strict=True
-                    )
-                ],
-                "line": {"color": tokens.BORDER_STRONG, "width": TOP5_BAR_OUTLINE_WIDTH_PX},
+                "color": colors,
+                "line": {"color": tokens.BORDER_STRONG, "width": line_widths},
                 "cornerradius": tokens.BAR_CORNER_RADIUS_NARROW_PX,
             },
             hovertemplate=(
@@ -1975,6 +1998,30 @@ def add_horizontal_top5(
             showlegend=False,
         )
     )
+    if any(adjusted):
+        for trace in _horizontal_top5_deltas(
+            starts=starts,
+            centers=centers,
+            lengths=lengths,
+            gaps=[
+                bar_length(abs(value - base))
+                for value, base in zip(value_rates, baseline_rates, strict=True)
+            ],
+            full=[bar_length(value) for value in value_rates],
+            grew=grew,
+            adjusted=adjusted,
+            colors=colors,
+            notes=[
+                _execution_delta_note(delta, note)
+                for delta, note in zip(
+                    monthly_top5.get("확보율 증감", pd.Series(0.0, index=monthly_top5.index)),
+                    monthly_top5.get("실행 비고", pd.Series("", index=monthly_top5.index)),
+                    strict=True,
+                )
+            ],
+            links=links.to_numpy(dtype=object).tolist(),
+        ):
+            month_figure.add_trace(trace)
     shapes: list[dict[str, Any]] = []
     for index, month in enumerate(aligned["생산계획년월"]):
         if pd.isna(month):
@@ -2003,6 +2050,100 @@ def add_horizontal_top5(
     append_layout_items(month_figure, shapes=shapes, annotations=annotations)
     flush_layout_items(month_figure)
     keep_unselected_opaque(month_figure)
+
+
+# 눕힌 Top 5 보정 달 값 막대의 네모 머리 덮개 trace 이름 — 키보드 자리 · 누름은 값
+# 막대(TOP5_LIST_TRACE_NAME) 몫이라 이 trace 는 hover · 누름을 받지 않는다.
+TOP5_LIST_SQUARE_TRACE_NAME = "B/N Capa Top 5 보정 머리"
+
+
+def _horizontal_top5_deltas(
+    *,
+    starts: Sequence[float],
+    centers: Sequence[float],
+    lengths: Sequence[float],
+    gaps: Sequence[float],
+    full: Sequence[float],
+    grew: Sequence[bool],
+    adjusted: Sequence[bool],
+    colors: Sequence[str],
+    notes: Sequence[str],
+    links: Sequence[Sequence[object]],
+) -> list[go.Bar]:
+    """눕힌 Top 5 의 확보율 보정 조각 — 세운 판 `build_execution_delta_bars` 와 같은 뜻 ·
+    같은 토큰을 눕혀 그린다(개편 views-33 · F36).
+
+    - 값 막대(`lengths` — 두 값 가운데 짧은 쪽)는 부르는 쪽이 그린다. 보정한 줄은 그 위에 같은 색 ·
+      같은 테의 네모 머리 막대를 덮는다 — 둥근 머리가 이어 선 증감 조각과 만나는 모서리에서 파여
+      보이지 않게(세운 판 `value_bar_traces` 가 보정 달 값 막대를 네모로 두는 뜻). 이 덮개는 hover ·
+      누름을 받지 않는다(밑의 값 막대가 받음).
+    - 증감 조각: 값 막대 끝에서 두 값의 차(`gaps`)만큼 — 늘었으면 증가색, 줄었으면 감소색
+      (`DELTA_AREA_INCREASE` · `DELTA_AREA_DECREASE`), 테 없음. hover 는 「확보율 보정 ±n% ·
+      비고」 · customdata 끝은 그 줄 이동 정보라 조각을 눌러도 그 막대를 누른 것과 같다.
+    - 결과 윤곽: 늘어난 줄은 결과값 전체(`full`)에 테만 두른다(값 막대 테는 걷혀 있음) — 테 색 ·
+      굵기는 이 목록 값 막대 테와 같다.
+    """
+    from capa_simulation.components.home_dimensions import TOP5_LIST_BAR_THICKNESS
+
+    picked = [index for index, moved in enumerate(adjusted) if moved]
+    up = [index for index in picked if grew[index]]
+    common: dict[str, Any] = {
+        "orientation": "h",
+        "width": TOP5_LIST_BAR_THICKNESS,
+        "xaxis": "x2",
+        "yaxis": "y2",
+        "showlegend": False,
+    }
+    traces = [
+        go.Bar(
+            name=TOP5_LIST_SQUARE_TRACE_NAME,
+            x=[lengths[index] for index in picked],
+            y=[centers[index] for index in picked],
+            base=[starts[index] for index in picked],
+            marker={
+                "color": [colors[index] for index in picked],
+                "line": {
+                    "color": tokens.BORDER_STRONG,
+                    "width": [
+                        0.0 if grew[index] else TOP5_BAR_OUTLINE_WIDTH_PX for index in picked
+                    ],
+                },
+                "cornerradius": 0,
+            },
+            hoverinfo="skip",
+            **common,
+        ),
+        go.Bar(
+            x=[gaps[index] for index in picked],
+            y=[centers[index] for index in picked],
+            base=[starts[index] + lengths[index] for index in picked],
+            marker={
+                "color": [
+                    tokens.DELTA_AREA_INCREASE if grew[index] else tokens.DELTA_AREA_DECREASE
+                    for index in picked
+                ],
+                "line": {"width": 0},
+            },
+            customdata=[[notes[index], *links[index]] for index in picked],
+            hovertemplate="%{customdata[0]}<extra></extra>",
+            **common,
+        ),
+    ]
+    if up:
+        traces.append(
+            go.Bar(
+                x=[full[index] for index in up],
+                y=[centers[index] for index in up],
+                base=[starts[index] for index in up],
+                marker={
+                    "color": tokens.TRANSPARENT,
+                    "line": {"color": tokens.BORDER_STRONG, "width": TOP5_BAR_OUTLINE_WIDTH_PX},
+                },
+                hoverinfo="skip",
+                **common,
+            )
+        )
+    return traces
 
 
 def top5_list_targets(month_figure: go.Figure) -> list[dict[str, Any]]:
