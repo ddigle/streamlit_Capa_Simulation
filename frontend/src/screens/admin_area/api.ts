@@ -10,6 +10,7 @@ export const SCREEN = 'admin_area'
 export const ADMIN_KEY = [SCREEN, 'view'] as const
 export const DIAG_KEY = [SCREEN, 'diag'] as const
 export const SSO_KEY = [SCREEN, 'sso_status'] as const
+export const ACCESS_KEY = [SCREEN, 'access_list'] as const
 
 export type RawTable = {
   /** 머리 풍선(help) · 고름 선택지(options)는 서버가 지금 표 칸 설정과 같은 글로 싣는다(있을 때만). */
@@ -74,6 +75,51 @@ export function useAdminSso(enabled: () => boolean) {
   return useQuery({
     queryKey: SSO_KEY,
     queryFn: () => getJson<{ blocks: Record<string, SsoSection> }>('/admin/sso-status'),
+    staleTime: 30_000,
+    enabled: () => enabled(),
+    retry: false,
+  })
+}
+
+type AccessTexts = {
+  title: string
+  save: string
+  save_help: string
+  discard: string
+  discard_help: string
+  reread: string
+  new_title: string
+  recent: string
+}
+
+/** 「접속 명단」 펼침 값(GET /admin/access-list — 지금 access_list_admin.render_access_list_admin). 통합인증 · S3 명단이 켜진 서버의 실제
+ *  개발자에게만 선다. 명단 표 줄마다 업무 키(keys)와 편집을 시작할 때의 (등급, 등록 시각)(origins — 「그 사이 바뀐 줄」 대조), 바꿀 수 없는
+ *  줄의 까닭(locked)을 싣는다. */
+export type AccessSection =
+  | { visible: false }
+  | ({ visible: true; read: false; unread: string } & AccessTexts)
+  | ({
+      visible: true
+      read: true
+      caption: string
+      revision: number
+      columns: string[]
+      listed_locked: string[]
+      grade_options: string[]
+      remove_mark: string
+      new_columns: string[]
+      keys: string[]
+      origins: [string, string][]
+      locked: Record<string, string>
+      rows: (string | null)[][]
+      recent_table: RawTable | null
+      recent_empty: string | null
+    } & AccessTexts)
+
+export function useAdminAccess(enabled: () => boolean) {
+  return useQuery({
+    queryKey: ACCESS_KEY,
+    queryFn: () => getJson<{ blocks: Record<string, AccessSection> }>('/admin/access-list'),
     staleTime: 30_000,
     enabled: () => enabled(),
     retry: false,

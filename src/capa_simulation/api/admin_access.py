@@ -48,6 +48,11 @@ ENVIRONMENT_WIDTHS: Final = {"환경변수": 220, "상태": 70, "까닭": 620}
 # `access_list_admin.ACCESS_LIST_TARGET_KIND` 와 같은 값(시험이 묶는다). 받는 쪽은 그 펼침을 연다.
 SSO_STATUS_TARGET_KIND: Final = "sso_status"
 ACCESS_LIST_TARGET_KIND: Final = "access_list"
+ACCESS_BLOCK: Final = f"{VIEW}/access_list"
+# 명단 사람 줄의 「빼기」 칸 표지 — 지금 편집 표의 줄 지우기(`edit_grid` ROW_REMOVED)의 짝. 새 화면
+# 편집 표는 칸 단위 잠금만 있어 줄 지우기 대신 이 고르기 칸으로 뺄 사람을 고른다.
+REMOVE_COLUMN: Final = "빼기"
+REMOVE_MARK: Final = "빼기"
 
 
 def _table(frame: pd.DataFrame, widths: dict[str, int] | None = None) -> dict[str, Any]:
@@ -342,7 +347,355 @@ def shell_notes(now: int | None = None) -> list[AlertNote]:
     return [*access_notes(admin=admin, now=moment), *refresh_note(admin=admin)]
 
 
+# --------------------------------------------------------------------------- 접속 명단
+class AccessRefused(Exception):
+    """접속 명단 창구 거절(상태 코드 · 코드 · 글)."""
+
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def _verified() -> Any:
+    """요청 신원(문지기가 검증해 넘긴 것) — 없으면 None. 지금 `sso_identity.verified_identity` 의
+    짝."""
+    from capa_simulation.auth import request_context
+
+    held = request_context.current()
+    return None if held is None else held.identity
+
+
+def _developer(cfg: Any) -> Any:
+    """명단을 고칠 실제 개발자의 신원 — 아니면 None(「이 등급으로 보기」 를 따르지 않는다)."""
+    from capa_simulation.auth import access_store
+
+    identity = _verified()
+    if identity is None or not access_store.is_admin(cfg, identity.loginid):
+        return None
+    return identity
+
+
+def _listed(cfg: Any, document: Any) -> tuple[dict[str, str], dict[str, str]]:
+    """명단 사람(견주는 꼴 loginid → 지금 등급) · 등록 시각 글 — 지금 `access_list_grid.build_table`
+    과 같은 읽기."""
+    from capa_simulation.auth import grade_store
+
+    listed: dict[str, str] = {}
+    added: dict[str, str] = {}
+    for entry in document.entries:
+        listed[entry.loginid] = grade_store.grade_of(cfg, entry.loginid)
+        added[entry.loginid] = entry.added_at
+    return listed, added
+
+
+def _locked(cfg: Any, document: Any, own: str | None) -> dict[str, str]:
+    """등급 · 줄을 바꿀 수 없는 사람 → 까닭(나 자신 · 환경변수 개발자 — 지금 표의 줄 규칙)."""
+    from capa_simulation.auth import access_store
+    from capa_simulation.components import access_list_grid as grid
+
+    env = access_store.env_admins(cfg)
+    out: dict[str, str] = {}
+    for entry in document.entries:
+        if entry.loginid == own:
+            out[entry.loginid] = grid.SELF_WHY
+        elif entry.loginid in env:
+            out[entry.loginid] = grid.ENV_WHY
+    return out
+
+
+def access_section(now: int | None = None) -> dict[str, Any]:
+    """「접속 명단」 펼침 값 — 지금 `access_list_admin.render_access_list_admin` 과 같은 보임
+    (통합인증 · S3 명단이 켜진 서버의 실제 개발자)과 값(작업 줄 끝 캡션 · 명단 표 · 최근 등록 ·
+    빼기).
+
+    명단 표 줄마다 업무 키(`keys` — 견주는 꼴 loginid)와 편집을 시작할 때의 (등급, 등록 시각)
+    (`origins` — 저장 판의 「그 사이 바뀐 줄」 대조), 바꿀 수 없는 줄의 까닭(`locked`)을 싣는다.
+    """
+    import time
+
+    from capa_simulation.auth import access_store, grade_store, grades, runtime
+    from capa_simulation.auth.access import entry_key
+
+    cfg = runtime.config()
+    if not access_store.is_on(cfg):
+        return {"visible": False}
+    identity = _developer(cfg)
+    if identity is None:
+        return {"visible": False}
+    from capa_simulation.components import access_list_admin as screen
+    from capa_simulation.components import access_list_grid as grid
+    from capa_simulation.services import access_list_plan as plan
+
+    source = runtime.access_source()
+    document = None if source is None else source.document
+    texts = {
+        "title": screen.EXPANDER_LABEL,
+        "save": screen.SAVE_LABEL,
+        "save_help": screen.SAVE_HELP,
+        "discard": "편집 취소",
+        "discard_help": screen.DISCARD_HELP,
+        "reread": "다시 읽기",
+        "new_title": "새로 넣을 사람",
+        "recent": screen.RECENT_LABEL,
+    }
+    if document is None:
+        return {"visible": True, "read": False, "unread": "접속 명단 읽지 못함", **texts}
+    own = entry_key(identity.loginid)
+    listed, added = _listed(cfg, document)
+    locked = _locked(cfg, document, own)
+    access = runtime.current_access(cfg)
+    caption = screen.list_caption(
+        document.revision,
+        len(document.entries),
+        access.admin_count,
+        len(access_store.env_admins(cfg)),
+        unread=grade_store.read_problem(cfg) is not None,
+    )
+    rows = [
+        [
+            entry.loginid,
+            entry.name or None,
+            entry.dept or None,
+            grid.date_text(entry.added_at) or None,
+            grid.via_label(entry),
+            grades.label_of(listed[entry.loginid]),
+            None,
+        ]
+        for entry in document.entries
+    ]
+    recent = screen.recent_changes_table(document, now=int(time.time()) if now is None else now)
+    columns = [*plan.VALUE_COLUMNS, REMOVE_COLUMN]
+    return {
+        "visible": True,
+        "read": True,
+        **texts,
+        "caption": caption,
+        "revision": int(document.revision),
+        "columns": columns,
+        "listed_locked": list(plan.LISTED_LOCKED_COLUMNS),
+        "grade_options": list(plan.GRADE_OPTIONS),
+        "remove_mark": REMOVE_MARK,
+        "new_columns": [plan.ACCOUNT_COLUMN, plan.NAME_COLUMN, plan.DEPT_COLUMN, plan.GRADE_COLUMN],
+        "keys": [entry.loginid for entry in document.entries],
+        "origins": [[listed[entry.loginid], added[entry.loginid]] for entry in document.entries],
+        "locked": locked,
+        "rows": rows,
+        "recent_table": None if recent.empty else _table(recent),
+        "recent_empty": "없음" if recent.empty else None,
+    }
+
+
+def _origins(raw: Any) -> dict[str, tuple[str, str]]:
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, tuple[str, str]] = {}
+    for key, value in raw.items():
+        if isinstance(value, list) and len(value) == 2 and all(isinstance(v, str) for v in value):
+            out[str(key)] = (value[0], value[1])
+    return out
+
+
+def _grade_index(label: Any) -> float | None:
+    """「등급」 칸 글(열람 · 실무자 · 관리자 · 개발자) → 고르기 칸 차례 번호(저장 판의 값 꼴)."""
+    from capa_simulation.services import access_list_plan as plan
+
+    if not isinstance(label, str) or label not in plan.GRADE_OPTIONS:
+        return None
+    return float(plan.GRADE_OPTIONS.index(label))
+
+
+def _profile(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value)
+    return text if text.strip() else None
+
+
+def draft_of(body: dict[str, Any]) -> tuple[Any, tuple[str, ...]]:
+    """창구 본문 → 저장 판의 초안(`edit_grid.DraftState`)과 새 줄 키. 등급 바꿈은 「등급」 칸,
+    빼기는 줄 지우기 표지, 새 사람은 새 줄(`+1` …)의 칸이다 — 지금 표가 세션 칸에 쥐는 초안과 같은
+    꼴."""
+    from capa_simulation.services import access_list_plan as plan
+    from capa_simulation.services.edit_grid import ROW_REMOVED
+
+    cells: dict[str, dict[str, Any]] = {}
+    changed = body.get("grades")
+    if isinstance(changed, dict):
+        for key, label in changed.items():
+            cells.setdefault(str(key), {})[plan.GRADE_COLUMN] = _grade_index(label)
+    removed = body.get("removed")
+    if isinstance(removed, list):
+        for key in removed:
+            cells.setdefault(str(key), {})[ROW_REMOVED] = 1.0
+    fresh: list[str] = []
+    added = body.get("added")
+    if isinstance(added, list):
+        for number, person in enumerate(
+            (item for item in added if isinstance(item, dict)), start=1
+        ):
+            key = plan.fresh_key(number)
+            fresh.append(key)
+            row = {
+                plan.ACCOUNT_COLUMN: _profile(person.get("account")),
+                plan.NAME_COLUMN: _profile(person.get("name")),
+                plan.DEPT_COLUMN: _profile(person.get("dept")),
+                plan.GRADE_COLUMN: _grade_index(person.get("grade")),
+            }
+            if any(value is not None for value in row.values()):
+                cells[key] = row
+    draft = {"cells": cells, "bad": {}} if cells else None
+    return draft, tuple(fresh)
+
+
+def save_access_list(body: dict[str, Any]) -> dict[str, Any]:
+    """「저장」 — 보낸 고침을 저장 판으로 읽어(`access_list_plan.plan_changes`) 문제가 없으면 지금
+    저장 함수 차례(빼기 → 등급 → 넣기 — `access_list_admin._write_plan`)로 쓴다. 결과 글은 지금
+    알림 글 그대로이고, 쓴 줄 키(`done`)를 돌려준다(화면이 그 고침만 걷는다)."""
+    from capa_simulation.auth import access_store, runtime
+    from capa_simulation.auth.access import entry_key
+    from capa_simulation.components import access_list_admin as screen
+    from capa_simulation.services import access_list_plan as plan
+
+    cfg = runtime.config()
+    if not access_store.is_on(cfg):
+        raise AccessRefused(404, "access_list_off", "접속 명단을 쓰지 않는 서버입니다")
+    identity = _developer(cfg)
+    if identity is None:
+        raise AccessRefused(403, "not_admin", screen.NOT_ADMIN_MESSAGE)
+    source = runtime.access_source()
+    document = None if source is None else source.document
+    if document is None:
+        return {"saved": False, "level": "error", "message": screen.UNREAD_MESSAGE, "done": []}
+    draft, fresh = draft_of(body)
+    if draft is None:
+        return {"saved": False, "level": "info", "message": screen.NOTHING_CHANGED, "done": []}
+    own = entry_key(identity.loginid)
+    listed, added = _listed(cfg, document)
+    changes = plan.plan_changes(
+        draft,
+        listed=listed,
+        fresh=fresh,
+        locked=frozenset(_locked(cfg, document, own)),
+        added_at=added,
+        origins=_origins(body.get("origins")),
+    )
+    if changes.problems.any:
+        message = screen.PROBLEMS_LEAD + changes.problems.text()
+        return {
+            "saved": False,
+            "message": message,
+            "refused": {"code": "invalid", "message": message, "status": 422},
+        }
+    if changes.empty:
+        return {"saved": False, "level": "info", "message": screen.NOTHING_CHANGED, "done": []}
+    saved = screen._write_plan(cfg, identity, changes)
+    parts = saved.parts()
+    done = sorted(saved.done)
+    if saved.refusal is not None:
+        before = f" — 앞서 저장: {' · '.join(parts)}" if parts else ""
+        return {
+            "saved": bool(parts),
+            "level": "error",
+            "message": saved.refusal + before,
+            "done": done,
+        }
+    if saved.warnings:
+        return {
+            "saved": True,
+            "level": "error",
+            "message": " · ".join([*saved.warnings, *parts]),
+            "done": done,
+        }
+    return {
+        "saved": True,
+        "level": "success",
+        "message": f"접속 명단을 저장했습니다 — {' · '.join(parts)} · 버전 {saved.revision}",
+        "done": done,
+    }
+
+
+def reread_access_list(body: dict[str, Any]) -> dict[str, Any]:
+    """「다시 읽기」 — 명단과 등급 파일을 함께(`grade_store.reread`). 실패해도 메모리 한 벌은
+    그대로다. 보낸 고침의 처음 값(`origins`)이 새로 읽은 명단과 다른 줄 키(`stale`)를 돌려준다 —
+    화면이 그 줄의 고침을 걷는다(지금 `access_list_grid.drop_stale`)."""
+    from capa_simulation.auth import access_store, grade_store, runtime
+    from capa_simulation.auth.access import ListDocument
+    from capa_simulation.components import access_list_admin as screen
+    from capa_simulation.components.sso_status import access_problem_text
+    from capa_simulation.services import access_list_plan as plan
+
+    cfg = runtime.config()
+    if not access_store.is_on(cfg):
+        raise AccessRefused(404, "access_list_off", "접속 명단을 쓰지 않는 서버입니다")
+    try:
+        listed_problem, graded_problem = grade_store.reread(cfg, _verified())
+    except access_store.NotAdminError as error:
+        raise AccessRefused(403, "not_admin", screen.NOT_ADMIN_MESSAGE) from error
+    problem = listed_problem or graded_problem
+    if problem is not None:
+        lead = screen.LIST_READ_FAILED if listed_problem is not None else screen.GRADES_READ_FAILED
+        return {
+            "saved": False,
+            "level": "error",
+            "message": f"{lead} — {access_problem_text(problem)}",
+            "stale": [],
+        }
+    source = runtime.access_source()
+    document = ListDocument() if source is None else source.document or ListDocument()
+    listed, added = _listed(cfg, document)
+    origins = _origins(body.get("origins"))
+    stale = sorted(key for key in origins if plan.is_stale(key, listed, added, origins))
+    return {
+        "saved": False,
+        "level": "success",
+        "message": (
+            f"접속 명단을 다시 읽었습니다 — 명단 {len(document.entries)} · 버전 {document.revision}"
+            + (f" · 그 사이 바뀐 줄 {len(stale)}개의 고침을 걷었습니다" if stale else "")
+        ),
+        "stale": stale,
+    }
+
+
+def access_view(request: Request) -> JSONResponse:
+    """GET /admin/access-list — 「접속 명단」 펼침 값(Admin Area 잠금 — 막힌 읽기는 감사 한 줄)."""
+    from capa_simulation.api import admin_area
+    from capa_simulation.api.app import envelope, refusal
+
+    if read_gate.refused("admin.area"):
+        return refusal(403, "admin_locked", admin_area._admin_only_text())
+    return envelope({"blocks": {ACCESS_BLOCK: access_section()}})
+
+
+def _access_write(work: Any) -> Any:
+    """접속 명단 쓰기 창구 한 벌 — 본문 · Admin 잠금(거절 감사 한 줄) 뒤 S3 쓰기를 스레드 풀에서."""
+
+    async def route(request: Request) -> JSONResponse:
+        from starlette.concurrency import run_in_threadpool
+
+        from capa_simulation.api import admin_area
+        from capa_simulation.api.app import refusal
+
+        try:
+            body = await admin_area._body(request)
+            admin_area._require_open_write()
+            data = await run_in_threadpool(work, body)
+        except admin_area.AdminError as error:
+            return admin_area._refuse(error)
+        except AccessRefused as error:
+            return refusal(error.status, error.code, error.message)
+        return admin_area._reply(data)
+
+    return route
+
+
 # --------------------------------------------------------------------------- 창구
 def routes() -> list[Route]:
     """`api/admin_diag.py` 가 진단 창구와 함께 꽂는 접속 운영 창구들."""
-    return [Route("/admin/sso-status", sso_view, methods=["GET"])]
+    return [
+        Route("/admin/sso-status", sso_view, methods=["GET"]),
+        Route("/admin/access-list", access_view, methods=["GET"]),
+        Route("/admin/access-list", _access_write(save_access_list), methods=["PUT"]),
+        Route("/admin/access-list/reread", _access_write(reread_access_list), methods=["POST"]),
+    ]

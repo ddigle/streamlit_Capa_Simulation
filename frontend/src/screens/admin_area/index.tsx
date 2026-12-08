@@ -14,9 +14,10 @@ import { DataTable } from '../../ui/DataTable.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import './admin.css'
-import { alertsOf, block, SCREEN, send, useAdminDiag, useAdminSso, useAdminView, type RawTable, type Section } from './api.ts'
+import { alertsOf, block, SCREEN, send, useAdminAccess, useAdminDiag, useAdminSso, useAdminView, type RawTable, type Section } from './api.ts'
 import { useAdminModules, type InlinePart } from '../internal_modules/api.ts'
 import { GradePreviewPopover } from './GradePreview.tsx'
+import { AccessListPanel } from './AccessList.tsx'
 import { SsoPanel } from './SsoStatus.tsx'
 import { Button, DiagnosticCopy, Expander, flash, Help, Notice, Popover, useFlashCodes } from './parts.tsx'
 import {
@@ -216,6 +217,8 @@ export default function AdminArea() {
   const sections = diag.data?.blocks['admin_area/diag']
   // 「통합인증 점검」 — 꺼짐 + 개발(개발 PC · 이 시험 빌드)은 visible 거짓이라 그리지 않는다.
   const sso = useAdminSso(() => Boolean(blocks) && !blocked()).data?.blocks['admin_area/sso_status']
+  // 「접속 명단」 — 통합인증 · S3 명단이 켜진 서버의 실제 개발자에게만(그 밖은 visible 거짓).
+  const access = useAdminAccess(() => Boolean(blocks) && !blocked()).data?.blocks['admin_area/access_list']
   // 「그 화면으로」 가 실은 대상 — 그 펼침을 열고 한 번 쓰고 비운다(지금 알림 칸 _on_goto → open_* 콜백).
   const [arrival, setArrival] = useScreenValue<{ kind?: string } | null>(SCREEN, 'goto_target', null)
   useEffect(() => {
@@ -294,6 +297,7 @@ export default function AdminArea() {
       {sections?.bdq.visible ? <BdqPanel section={sections.bdq} /> : null}
       {sections?.sync.visible ? <SyncPanel section={sections.sync} /> : null}
       {sso?.visible ? <SsoPanel section={sso} /> : null}
+      {access?.visible ? <AccessListPanel section={access} /> : null}
       {tabs.length ? (
         <div
           className="adm-tabs-box"
