@@ -11,6 +11,7 @@ Capa LOB 의 B/N 순위(Top 1 · Top 5 · 상세 B/N · 요약 엑셀 · 입장 
 
 from __future__ import annotations
 
+import re
 import textwrap
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,7 @@ from capa_simulation.components.home_bottleneck_figures import build_bottleneck_
 from capa_simulation.components.home_lob_figures import build_lob_summary_figures
 from capa_simulation.components.home_preference import HOME_SUMMARY_MAKE_KEY
 from capa_simulation.components.home_rendering import HOME_DRAWN_CONDITIONS_KEY
-from capa_simulation.components.home_summary_workbook import LOB_SHEET
+from capa_simulation.components.home_summary_workbook import CAPA_LABEL, LOB_SHEET
 from capa_simulation.home_state import HOME_SUMMARY_SHEET_MEMO_KEY
 from capa_simulation.services.advance_load import (
     apply_advance_to_securement,
@@ -329,6 +330,30 @@ finally:
     )
 
 
+NAN = re.compile(r"\b(?:nan|NaN|None|<NA>)\b")
+
+
+def _figure_texts(figure: Any) -> list[str]:
+    """그림이 화면에 쓰는 글 — trace 의 글 · 풍선 · customdata 와 표지(annotation)."""
+    texts: list[str] = []
+
+    def collect(value: Any) -> None:
+        if hasattr(value, "tolist"):
+            value = value.tolist()
+        if isinstance(value, str):
+            texts.append(value)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                collect(item)
+
+    for trace in figure.data:
+        for name in ("text", "hovertext", "customdata", "texttemplate"):
+            collect(getattr(trace, name, None))
+    for annotation in figure.layout.annotations or ():
+        collect(annotation.text)
+    return texts
+
+
 def _bottlenecks(app: AppTest) -> dict[int, tuple[Any, Any]]:
     capacity = app.session_state["seen_lob"]["bottleneck_capacity"]
     return {
@@ -367,6 +392,11 @@ def test_home_leaves_the_unapplied_month_out_of_every_lob_view(tmp_path: Path) -
     details = app.session_state["seen_detail"]["monthly_bottleneck_details"]
     assert 202605 not in set(details["생산계획년월"])
     assert BOTTLENECK not in set(details.loc[details["생산계획년월"].eq(202603), "공정"])
+    # 빈 달을 그린 그림 글(막대 글 · 풍선 · 표지)에 결측이 글자로 새지 않는다.
+    for key in ("production_lob_labels", "production_lob_months", "bottleneck_detail_months"):
+        texts = _figure_texts(app.session_state["spy_figures"][key])
+        leaked = [text for text in texts if NAN.search(text)]
+        assert texts and not leaked, (key, leaked[:5])
     # 공정별 화면(주요공정 확보율)은 0% 그대로다.
     assert _key_process_cell(app, "26.03")[2] == "0.0%"
     assert _key_process_cell(app, "26.05")[2] == "0.0%"
@@ -383,13 +413,23 @@ def test_home_leaves_the_unapplied_month_out_of_every_lob_view(tmp_path: Path) -
     # 값 칸은 셋째 칸부터 HOME 월 축(연간 Total 칸 포함) 차례다.
     labels = list(app.session_state[HOME_DRAWN_CONDITIONS_KEY].month_labels)
 
-    def name_of(label: str) -> object:
-        cell = sheet.cells.get((name_row, 2 + labels.index(label)))
+    def value_of(row: int, label: str) -> object:
+        cell = sheet.cells.get((row, 2 + labels.index(label)))
         return None if cell is None else cell.value
 
-    assert name_of("26.03") == "DEMO_Chip_Attach"
-    assert name_of("26.04") == BOTTLENECK
-    assert name_of("26.05") in (None, "")
+    assert value_of(name_row, "26.03") == "DEMO_Chip_Attach"
+    assert value_of(name_row, "26.04") == BOTTLENECK
+    # 빈 달은 B/N 공정 · 확보율 · B/N Capa 칸이 모두 빈칸이다(「nan」 글자가 찍히지 않는다).
+    (capa_row,) = [
+        row
+        for row in sorted({row for row, _ in sheet.cells})
+        if row > name_row
+        and (cell := sheet.cells.get((row, 1))) is not None
+        and cell.value == CAPA_LABEL
+    ][:1]
+    for row in (name_row, name_row + 1, capa_row):
+        assert value_of(row, "26.05") in (None, ""), row
+    assert value_of(name_row + 1, "26.04") not in (None, "")
 
     # 확보율 보정을 켜면 보정 뒤 확보율로 다시 가른다 — 26.03 은 10% 가 되어 다시 B/N 이고, 가용이
     # 있는데 보정으로 0 이 된 26.04 는 0% 로 그대로 B/N 이다. 그림 키(보정 프로필 판)가 바뀌어 옛
