@@ -241,6 +241,7 @@ from capa_simulation.services.legacy_comparison import (  # noqa: E402
     attach_formula_inputs,
     blank_process_volume,
     chip_outlier_shape,
+    chip_tail_keys_with,
     chip_tail_mix,
     compare_metric,
     describe_ratios,
@@ -2972,12 +2973,13 @@ def _chip_shape_section(
     return [*lines, *body]
 
 
-# ---------------------------------------------------------------------------------- 8-2C3 · 8-2C4
+# ---------------------------------------------------------------------------- 8-2C3 · 8-2C4 · 8-2C5
 #
 # Chip 꼬리 키(위 8-2C 의 밖 키)의 덧칸(`legacy_comparison.chip_tail_mix`) — `WF 구분` 무리, 기존 ÷
 # 신규 가 (1 − EDS) ÷ EDS 인 키(Dummy 식이 걸린 모양), 같은 제품(월 × 제품 × Stack × `WF 구분`)에
 # `CUSTOM` 이 갈린 키를 뺀 수다. 한 줄이면 확인 코드까지 90 자를 넘어 두 줄(`8-2C3` 무리 식 ·
-# `8-2C4` 나머지). 판정 없음.
+# `8-2C4` 나머지). `8-2C5` 는 `EDS비` 가 Dummy 식 갈래를 기각하지 못하는 두 자리 — 밖 키 가운데 8-2P
+# `못봄` 행을 가진 키와 `EDS비` 가 견주지 못한 키다. 판정 없음.
 
 # 요약 `8-2C3` 에 이름째 싣는 `WF 구분` 무리 수 — 넷째부터는 `외` 한 항에 키 수만 모은다(이름은
 # 본문). 무리가 몇 개든 줄 길이가 정해진다.
@@ -3007,19 +3009,30 @@ def chip_mix_notes(mix: ChipTailMix) -> list[str]:
     ]
 
 
+def chip_miss_note(mix: ChipTailMix, unseen: int) -> str:
+    """요약 `8-2C5` 한 줄 — `못봄 d/n · EDS못견줌 u/n`(n 은 `8-2C3` 의 밖 키, d 는 8-2P `못봄` 행을
+    가진 밖 키, u 는 `ChipTailMix.eds_unusable`). `RQ_YLD` 가 없으면 `EDS못견줌 -/n` 이다."""
+    unusable = "-" if mix.eds_unusable is None else f"{mix.eds_unusable:,}"
+    return _note("8-2C5", f"못봄 {unseen:,}/{mix.tail:,}", f"EDS못견줌 {unusable}/{mix.tail:,}")
+
+
 def _chip_mix_section(
+    core: pd.DataFrame,
     chip: ComparisonResult | None,
     tables: dict[str, pd.DataFrame],
+    contract: CoreDataContract,
     notes: list[str],
 ) -> list[str]:
-    """Chip 꼬리 키 덧칸(요약 `8-2C3` · `8-2C4`). Chip 대조가 없으면 서지 않는다(8-2C 가 까닭을
-    싣는다). 멈춰도 블록의 나머지는 잰다."""
+    """Chip 꼬리 키 덧칸(요약 `8-2C3` · `8-2C4` · `8-2C5`). Chip 대조가 없으면 서지 않는다(8-2C 가
+    까닭을 싣는다). 덧칸이 멈추면 `8-2C5` 도 서지 않고, `8-2C5` 만 멈추면 그 칸에 종류만 남는다.
+    멈춰도 블록의 나머지는 잰다."""
     if chip is None or chip.comparison is None:
         return []
     lines = [
         "**Chip 꼬리 키 덧칸** — 위 밖 키를 `WF 구분` 으로 가르고, 기존 ÷ 신규 가 (1 − EDS) ÷ EDS "
         f"의 ±{TIGHT_TOLERANCE:.1%} 안인 키(EDS 는 `RQ_YLD`)와 같은 월 × 제품 × Stack × `WF 구분` "
-        "에 `CUSTOM` 이 둘 이상 맞대진 키(한 제품이 부품으로 갈림)를 센다(정보 — 판정 없음).",
+        "에 `CUSTOM` 이 둘 이상 맞대진 키(한 제품이 부품으로 갈림)를 센다. 밖 키 가운데 8-2P "
+        "`못봄` 행을 가진 키와 그 비를 견주지 못한 키도 센다(정보 — 판정 없음).",
         "",
     ]
     try:
@@ -3035,10 +3048,27 @@ def _chip_mix_section(
             f"{mix.other_kinds:,}종(이름은 찍지 않는다)",
             f"- 기존 ÷ 신규 ≈ (1 − EDS) ÷ EDS {eds} · `CUSTOM` 이 갈린 키 {mix.custom_split:,} "
             f"(뺀 수 {mix.without_custom_split:,})",
-            "",
         ]
     )
     _noted(notes, "8-2C3", lambda: chip_mix_notes(mix))
+    try:
+        unseen = chip_tail_keys_with(core, chip.comparison, unrecognized_dummy_rows(core), contract)
+    except Exception as exc:  # 이 칸이 멈춰도 8-2C3 · 8-2C4 와 Wafer 경로 절은 잰다
+        notes.append(_note("8-2C5", _failure(exc)))
+        return [*lines, f"- 밖 키의 못봄 · EDS 못 견줌 — {_failure(exc)}", ""]
+    if mix.eds_unusable is None or mix.eds_missing is None:
+        unusable = "-(`RQ_YLD` 없음)"
+    else:
+        unusable = f"{mix.eds_unusable:,}(그 가운데 EDS 를 읽지 못한 키 {mix.eds_missing:,})"
+    lines.extend(
+        [
+            f"- dummy 꼴인데 앱이 Dummy 계열로 보지 않은 행(8-2P `못봄`)을 가진 밖 키 {unseen:,} · "
+            f"(1 − EDS) ÷ EDS 를 견주지 못한 밖 키(EDS 못 읽음 · 0 이하 · 1 이상 · 신규 0 이하) "
+            f"{unusable}",
+            "",
+        ]
+    )
+    _noted(notes, "8-2C5", lambda: [chip_miss_note(mix, unseen)])
     return lines
 
 
@@ -3093,18 +3123,25 @@ class DummyRows:
     unrecognized: int
 
 
+def unrecognized_dummy_rows(core: pd.DataFrame) -> pd.Series:
+    """원천 `WF 구분` 이 dummy 꼴(`DUMMY_STEM`)인데 앱이 Dummy 계열(`_dummy_series`)로 보지 않은
+    행 — 요약 `8-2P` 의 `못봄` 행이고 `8-2C5` 의 `못봄` 이 이 행을 가진 꼬리 키를 센다. EDP-TSV 의
+    「Dummy」 이름 행은 뺀다(EDP-TSV 에는 Dummy 계열이 없다)."""
+    folded = match_key(core[WF_DIVISION_COLUMN]).str.replace(_DIVISION_SEPARATORS, "", regex=True)
+    dummy_like = folded.str.contains(DUMMY_STEM, regex=False).fillna(False).astype(bool)
+    edp_dummy = _edp_rows(core) & folded.eq(DUMMY_STEM).fillna(False).astype(bool)
+    return dummy_like & ~_dummy_series(core) & ~edp_dummy
+
+
 def dummy_series_rows(core: pd.DataFrame) -> DummyRows:
     """`DummyRows` 를 센다 — `core` 는 파생 프레임(등록과 같은 행)이다."""
     series = _dummy_series(core)
     division = match_key(core[WF_DIVISION_COLUMN])
     top = series & division.eq(scalar_match_key(TOP_DUMMY_DIVISION)).fillna(False).astype(bool)
-    folded = division.str.replace(_DIVISION_SEPARATORS, "", regex=True)
-    dummy_like = folded.str.contains(DUMMY_STEM, regex=False).fillna(False).astype(bool)
-    edp_dummy = _edp_rows(core) & folded.eq(DUMMY_STEM).fillna(False).astype(bool)
     return DummyRows(
         dummy=int((series & ~top).sum()),
         top_dummy=int(top.sum()),
-        unrecognized=int((dummy_like & ~series & ~edp_dummy).sum()),
+        unrecognized=int(unrecognized_dummy_rows(core).sum()),
     )
 
 
@@ -3654,7 +3691,7 @@ def check_legacy(session: Session) -> list[str]:
     required = source.required or _calculate_required(tables, session.route_exceptions())
     chip = next((r for m, r in zip(COMPARISONS, load_results, strict=True) if m.plan_line), None)
     lines.extend(_chip_shape_section(core, chip, required, contract, notes))
-    lines.extend(_chip_mix_section(chip, tables, notes))
+    lines.extend(_chip_mix_section(core, chip, tables, contract, notes))
     try:
         lines.extend(_wafer_route_section(core, tables, required, grain, contract, notes))
     except Exception as exc:  # 이 절이 멈춰도 소요대수·PCB 절과 다음 블록은 잰다

@@ -420,15 +420,21 @@ def _legacy_totals(
     return grouped
 
 
-def _normalized(frame: pd.DataFrame, keys: list[str], value_column: str) -> pd.DataFrame:
-    prepared = frame.loc[:, [*keys, value_column]].copy()
+def _normalized_keys(frame: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
+    """키 칸만 대조 꼴로 — 글자는 앞뒤 공백을 떼고 월은 정수. 대조 결과의 키 칸과 맞댈 수 있다."""
+    prepared = frame.loc[:, keys].copy()
     for key in keys:
         if key != "생산계획년월":
             prepared[key] = prepared[key].astype("string").str.strip()
     prepared["생산계획년월"] = pd.to_numeric(prepared["생산계획년월"], errors="coerce").astype(
         "Int64"
     )
-    prepared[value_column] = pd.to_numeric(prepared[value_column], errors="coerce")
+    return prepared
+
+
+def _normalized(frame: pd.DataFrame, keys: list[str], value_column: str) -> pd.DataFrame:
+    prepared = _normalized_keys(frame, keys)
+    prepared[value_column] = pd.to_numeric(frame[value_column], errors="coerce").to_numpy()
     return prepared.dropna(subset=[value_column])
 
 
@@ -1752,6 +1758,11 @@ class ChipTailMix:
       (키 수)와 `other_kinds`(종류 수 — 이름은 담지 않는다).
     - `eds_ratio` — 기존 ÷ 신규 가 (1 − EDS) ÷ EDS 의 ±`tolerance` 안인 꼬리 키(Dummy 식이 걸린
       모양). `RQ_YLD` 가 없으면 None. EDS 가 0 초과 1 미만이고 신규가 양수인 키만 견준다.
+    - `eds_unusable` — `eds_ratio` 가 견주지 못한 꼬리 키(EDS 를 읽지 못함 · EDS 가 0 이하 · 1
+      이상 · 신규가 양수가 아님 — 요약 `8-2C5`). `eds_ratio` 는 이 키를 분모에만 센다.
+      `eds_missing` 은 그 가운데 EDS 를 읽지 못한 키(`RQ_YLD` 에 같은 `YIELD_KEYS` 행이 없거나
+      `EDS_수율` 이 빈 키)다 — 계산이 수율 행이 없거나 빈 계획 행을 빼므로 맞대진 꼬리 키에서는
+      보통 0 이다. 둘 다 `RQ_YLD` 가 없으면 None.
     - `custom_split` — 같은 월 × 제품 × Stack × `WF 구분`(`COMPARISON_KEYS` 에서 `CUSTOM` 만 뺀
       것)에 맞대진 `CUSTOM` 이 둘 이상인 꼬리 키(한 제품이 부품으로 갈린 꼴). `without_custom_split`
       이 그 키를 뺀 수다.
@@ -1762,6 +1773,8 @@ class ChipTailMix:
     other: int
     other_kinds: int
     eds_ratio: int | None
+    eds_unusable: int | None
+    eds_missing: int | None
     custom_split: int
 
     @property
@@ -1780,8 +1793,7 @@ def chip_tail_mix(
     """`chip_comparison` 은 Chip 대조(계획 줄 키 — `COMPARISONS` 의 Chip), `tables` 는 리비전 표
     (`RQ_YLD` 의 `EDS_수율` 을 `YIELD_KEYS` 로 읽는다), `divisions` 는 `WF 구분` 계약 어휘다."""
     matched = _matched_rows(chip_comparison)
-    rate = pd.to_numeric(matched["차이율"], errors="coerce").astype("float64")
-    tail = matched.loc[rate.gt(threshold).fillna(False)]
+    tail = _chip_tail(chip_comparison, threshold)
 
     raw_division = _match_column(tail, "WF 구분")
     named = _contract_names(raw_division, divisions)
@@ -1790,6 +1802,8 @@ def chip_tail_mix(
 
     yields = tables.get("RQ_YLD")
     eds_ratio: int | None = None
+    eds_unusable: int | None = None
+    eds_missing: int | None = None
     if yields is not None and all(column in yields.columns for column in [*YIELD_KEYS, "EDS_수율"]):
         eds = _lookup(tail, yields, YIELD_KEYS, "EDS_수율")
         legacy = pd.to_numeric(tail["기존값"], errors="coerce").astype("float64")
@@ -1799,6 +1813,8 @@ def chip_tail_mix(
         ratio = (legacy / fresh).where(usable)
         near = ((ratio / target) - 1.0).abs().le(tolerance)
         eds_ratio = int((near & usable).fillna(False).sum())
+        eds_unusable = int(len(tail) - usable.fillna(False).sum())
+        eds_missing = int(eds.isna().sum())
 
     # `Capa Code` 하나는 `CUSTOM` 하나라(등록이 막는다) 계획 줄 키로 묶으면 갈림이 늘 0 이다 — 대조
     # 키(월 × 제품 × Stack × `WF 구분`)로 묶어 한 제품이 부품으로 갈린 꼴을 본다.
@@ -1815,8 +1831,40 @@ def chip_tail_mix(
         other=int(named.eq("").sum()),
         other_kinds=int(raw_division.loc[named.eq("")].nunique()),
         eds_ratio=eds_ratio,
+        eds_unusable=eds_unusable,
+        eds_missing=eds_missing,
         custom_split=int(split.sum()),
     )
+
+
+def _chip_tail(chip_comparison: pd.DataFrame, threshold: float) -> pd.DataFrame:
+    """Chip 대조의 꼬리 키 — 맞대진 키(`_matched_rows`) 가운데 차이율이 `threshold` 를 넘는 행."""
+    matched = _matched_rows(chip_comparison)
+    rate = pd.to_numeric(matched["차이율"], errors="coerce").astype("float64")
+    return matched.loc[rate.gt(threshold).fillna(False)]
+
+
+def chip_tail_keys_with(
+    core: pd.DataFrame,
+    chip_comparison: pd.DataFrame,
+    rows: pd.Series,
+    contract: CoreDataContract | None = None,
+    *,
+    threshold: float = CHIP_TAIL_RATE,
+) -> int:
+    """Chip 꼬리 키(`chip_tail_mix` 와 같은 키) 가운데 `rows` 가 참인 파생 행을 하나라도 가진 키 수.
+
+    `core` 는 `compare_metric` 에 넘긴 파생 프레임, `rows` 는 그 행 차례대로의 참 · 거짓이다.
+    키는 계획 줄 키(`plan_line_keys`)로 대조 결과의 키 칸과 같은 꼴(`_normalized_keys`)에 맞댄다 —
+    `chip_outlier_shape` 가 기존 칸을 꼬리 키에 잇는 것과 같다. 요약 `8-2C5` 의 `못봄` 칸이 쓴다.
+    """
+    keys = plan_line_keys(contract or load_core_data_contract())
+    marked = core.loc[rows.to_numpy(dtype=bool)]
+    if marked.empty:
+        return 0
+    found = set(_key_tags(_normalized_keys(marked, keys), keys))
+    tail = _chip_tail(chip_comparison, threshold)
+    return int(_key_tags(tail, keys).isin(found).sum())
 
 
 @dataclass(frozen=True)

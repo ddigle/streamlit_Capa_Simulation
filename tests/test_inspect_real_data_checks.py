@@ -1363,6 +1363,84 @@ def test_dummy_rows_of_the_source_reach_the_plan_row_line(
         f"- `WF 구분` Dummy 계열(앱 목록) — Dummy {dummy}행 · Top_Dummy {top}행 · dummy 꼴인데 "
         f"앱이 Dummy 계열로 보지 않은 행 {missed}(EDP 의 Dummy 이름 행 뺌)"
     ) in output
+    # 원천만 바꿔 그 키는 한쪽에만 남는다 — 맞대진 꼬리 키가 아니라 8-2C5 `못봄` 에는 들지 않는다.
+    assert _summary_line(output, "8-2C5").startswith("- 8-2C5 못봄 0/")
+
+
+def test_the_tail_keys_count_unseen_dummy_rows_and_the_eds_they_cannot_compare(
+    simulation_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """요약 `8-2C5` — 원천 · 리비전 표 모두에서 한 `WF 구분` 을 앱 목록 밖 dummy 꼴(표지 +
+    ` DUMMY`)로 바꾸면 그 계획 줄 키는 맞대진 채 꼬리에 남고 그 파생 행은 8-2P `못봄` 이라,
+    `못봄` 이 그 꼬리 키 수(8-2C3 `그밖`)만큼 선다. 다른 `WF 구분` 의 첫 세 달 EDS 를 1 로
+    두면 Chip 신규는 그대로이고(일반 산식은 EDS 를 쓰지 않는다) (1 − EDS) ÷ EDS 를 견줄 수
+    없어 `EDS못견줌` 이 그 키 수다. 이름 · 값은 새지 않고 확인 코드 · `--check-summary` 가
+    선다."""
+    path = _seed_copy(simulation_db, tmp_path, "unseen-tail")
+    with duckdb.connect(str(path)) as connection:
+        # 계약 어휘 밖 `WF 구분` 을 dummy 꼴로 바꾼다 — 8-2C3 `그밖` 이 곧 바꾼 꼬리 키다.
+        vocabulary = {name.casefold() for name in (*checks.DECLARED_DIVISIONS, TOP_DUMMY_DIVISION)}
+        divisions = [
+            str(row[0])
+            for row in connection.execute(
+                'SELECT DISTINCT "WF 구분" FROM raw_data.core_data ORDER BY 1'
+            ).fetchall()
+        ]
+        (renamed,) = [name for name in divisions if name.casefold() not in vocabulary]
+        (kept,) = [name for name in divisions if name.casefold() in vocabulary]
+        tables = connection.execute(
+            "SELECT table_schema, table_name FROM information_schema.columns WHERE column_name = "
+            "'WF 구분' AND table_schema IN ('raw_data', 'rev_data', 'ref_data')"
+        ).fetchall()
+        for schema, table in tables:
+            connection.execute(
+                f'UPDATE {schema}.{table} SET "WF 구분" = ? WHERE "WF 구분" = ?',
+                [f"{SENTINEL} DUMMY", renamed],
+            )
+        first = 'SELECT min("생산계획년월") + 2 FROM raw_data.core_data'
+        connection.execute(
+            'UPDATE rev_data.rq_yld SET "EDS_수율" = 1.0 WHERE "WF 구분" = ? '
+            f'AND "생산계획년월" <= ({first})',
+            [kept],
+        )
+        row = connection.execute(
+            'SELECT count(DISTINCT "생산계획년월") FROM raw_data.core_data WHERE "WF 구분" = ? '
+            f'AND "생산계획년월" <= ({first})',
+            [kept],
+        ).fetchone()
+    assert row is not None
+    planted = int(row[0])
+
+    code, output = _run(capsys, "--only", "legacy", "--database", str(path))
+
+    assert code == 0
+    _assert_no_leak(output)
+    tail = re.search(r"· 밖 (\d+) ·", _summary_line(output, "8-2C"))
+    other = re.search(r" \+ 그밖 (\d+)$", _summary_line(output, "8-2C3"))
+    missed = re.search(r" · 못봄 (\d+)$", _summary_line(output, "8-2P"))
+    assert tail is not None and other is not None and missed is not None
+    assert int(missed.group(1)) > 0 and int(other.group(1)) not in {0, planted}
+    n = tail.group(1)
+    assert (
+        _summary_line(output, "8-2C5")
+        == f"- 8-2C5 못봄 {other.group(1)}/{n} · EDS못견줌 {planted}/{n}"
+    )
+    assert (
+        "- dummy 꼴인데 앱이 Dummy 계열로 보지 않은 행(8-2P `못봄`)을 가진 밖 키 "
+        f"{other.group(1)} · (1 − EDS) ÷ EDS 를 견주지 못한 밖 키(EDS 못 읽음 · 0 이하 · 1 이상 · "
+        "신규 0 이하) "
+        f"{planted}(그 가운데 EDS 를 읽지 못한 키 0)"
+    ) in output
+
+    (line,) = [line for line in _summary(output) if line.startswith("- 8-2C5 ")]
+    assert not _self_check_pattern().search(line)
+    transcript = tmp_path / "transcript.md"
+    transcript.write_text(line, encoding="utf-8")
+    assert checks.main(["--check-summary", str(transcript)]) == 0
+    assert capsys.readouterr().out.splitlines() == ["확인 코드가 있는 줄 1 · 맞지 않는 것 0"]
+    slipped = line.replace(f"못봄 {other.group(1)}/", f"못봄 {int(other.group(1)) + 1}/", 1)
+    transcript.write_text(slipped, encoding="utf-8")
+    assert checks.main(["--check-summary", str(transcript)]) == 1
 
 
 def test_the_conflict_line_puts_out_of_key_groups_before_the_rest(
@@ -2610,6 +2688,7 @@ def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
     for before, after in (
         ("8-2C2", "8-2C3"),
         ("8-2C3", "8-2C4"),
+        ("8-2C4", "8-2C5"),
         ("8-2R", "8-2Z"),
         ("8-2P", "8-2P2"),
     ):
@@ -2629,30 +2708,33 @@ def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
     tail = re.search(r"· 밖 (\d+) ·", _summary_line(output, "8-2C"))
     assert tail is not None
     assert _summary_line(output, "8-2C3").startswith(f"- 8-2C3 밖 {tail.group(1)} = ")
+    assert _summary_line(output, "8-2C5") == (
+        f"- 8-2C5 못봄 0/{tail.group(1)} · EDS못견줌 0/{tail.group(1)}"
+    )
     assert "**기존 0 · 신규 있음 키**" in output and "**공정 빈 행의 생산수량**" in output
     assert output.index("**Chip 꼬리 키 덧칸**") < output.index("**Wafer `WF수(매)` 경로 값**")
 
     carried = [
         line
         for line in lines
-        if line.split(" ", 2)[1] in {"8-2C3", "8-2C4", "8-2Z", "8-2P2", "8-2R"}
+        if line.split(" ", 2)[1] in {"8-2C3", "8-2C4", "8-2C5", "8-2Z", "8-2P2", "8-2R"}
     ]
     assert checks.check_transcript(carried) == []
     transcript = tmp_path / "transcript.md"
     transcript.write_text("\n".join(carried), encoding="utf-8")
     assert checks.main(["--check-summary", str(transcript)]) == 0
-    assert capsys.readouterr().out.splitlines() == ["확인 코드가 있는 줄 5 · 맞지 않는 것 0"]
+    assert capsys.readouterr().out.splitlines() == ["확인 코드가 있는 줄 6 · 맞지 않는 것 0"]
     slipped = [line.replace("공정빈 7", "공정빈 1", 1) for line in carried]
     transcript.write_text("\n".join(slipped), encoding="utf-8")
     assert checks.main(["--check-summary", str(transcript)]) == 1
-    assert capsys.readouterr().out.splitlines()[0] == "확인 코드가 있는 줄 5 · 맞지 않는 것 1"
+    assert capsys.readouterr().out.splitlines()[0] == "확인 코드가 있는 줄 6 · 맞지 않는 것 1"
 
 
 def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     """칸마다 제 수를 싣는다(모든 수가 서로 달라 칸끼리 바뀌면 잡는다). 줄 안 식은 스스로 서고 한
-    항을 바꾸면 잡힌다. 확인 코드까지 90 자 안 — 8-2Z · 8-4m 은 네 자리, 8-2P2 는 다섯 자리,
-    8-2C3 은 무리 여덟이 다 있을 때 네 자리 키 · 가장 긴 이름 셋 + 외 + 그밖까지 잰다(이름은
-    셋까지만 서고 나머지는 `외` 로 모이므로 무리 수는 줄 길이를 바꾸지 않는다)."""
+    항을 바꾸면 잡힌다. 확인 코드까지 90 자 안 — 8-2Z · 8-4m · 8-2C4 · 8-2C5 는 네 자리, 8-2P2 는
+    다섯 자리, 8-2C3 은 무리 여덟이 다 있을 때 네 자리 키 · 가장 긴 이름 셋 + 외 + 그밖까지
+    잰다(이름은 셋까지만 서고 나머지는 `외` 로 모이므로 무리 수는 줄 길이를 바꾸지 않는다)."""
     split = ZeroLegacySplit(
         keys=1_234,
         share=0.1234,
@@ -2667,6 +2749,8 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         other=5,
         other_kinds=2,
         eds_ratio=31,
+        eds_unusable=44,
+        eds_missing=2,
         custom_split=17,
     )
     blank = BlankProcessVolume(
@@ -2676,6 +2760,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     notes = [
         checks.zero_legacy_note(split),
         *checks.chip_mix_notes(mix),
+        checks.chip_miss_note(mix, 26),
         checks.blank_process_note(blank),
         checks.module_sum_note(sums),
         checks.module_sum_note("실패(CatalogException)"),
@@ -2686,6 +2771,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         "- 8-2Z 키 1,234 · 몫 12.34% · L 11/22/33 · W 66/77/88",
         "- 8-2C3 밖 395 = Core 340 + Top_Dummy 30 + Buffer 12 + 외 8 + 그밖 5",
         "- 8-2C4 EDS비 31/395 · CUSTOM뺌 378/395",
+        "- 8-2C5 못봄 26/395 · EDS못견줌 44/395",
         "- 8-2P2 공정빈 4,321 · 생산 123 2.85% · N 100 · 빈칸 20 · 다른표기 3",
         "- 8-4m 묶음 57 · 어긋남 6 = 작음 4 + 큼 2 · 빈칸 1",
         "- 8-4m 실패(CatalogException)",
@@ -2693,15 +2779,28 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     broken = [line.replace("작음 4", "작음 5", 1) for line in lines if "8-4m 묶음" in line]
     assert checks.check_transcript(broken) != []
     bare_mix = ChipTailMix(
-        tail=0, divisions=(), other=0, other_kinds=0, eds_ratio=None, custom_split=0
+        tail=0,
+        divisions=(),
+        other=0,
+        other_kinds=0,
+        eds_ratio=None,
+        eds_unusable=None,
+        eds_missing=None,
+        custom_split=0,
     )
     assert _uncoded(
         [
             line
-            for line in checks.summary_lines(checks.chip_mix_notes(bare_mix))
+            for line in checks.summary_lines(
+                [*checks.chip_mix_notes(bare_mix), checks.chip_miss_note(bare_mix, 0)]
+            )
             if line.startswith("- 8-")
         ]
-    ) == ["- 8-2C3 밖 0 = 그밖 0", "- 8-2C4 EDS비 -/0 · CUSTOM뺌 0/0"]
+    ) == [
+        "- 8-2C3 밖 0 = 그밖 0",
+        "- 8-2C4 EDS비 -/0 · CUSTOM뺌 0/0",
+        "- 8-2C5 못봄 0/0 · EDS못견줌 -/0",
+    ]
     # 이름이 셋 이하면 `외` 가 없고, 같은 수는 어휘 차례로 선다.
     three = replace(mix, tail=18, divisions=(("Buffer", 6), ("Core", 6), ("Top_Dummy", 6)), other=0)
     assert _uncoded(
@@ -2722,7 +2821,9 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         tail=9_999,
         divisions=tuple((name, longest.get(name, 400)) for name in every),
         other=2_005,
-        eds_ratio=999,
+        eds_ratio=9_998,
+        eds_unusable=9_997,
+        custom_split=1_234,
     )
     widest = [
         line
@@ -2746,6 +2847,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
             )
         ),
         *checks.chip_mix_notes(widest_mix),
+        checks.chip_miss_note(widest_mix, 9_996),
         checks.blank_process_note(
             BlankProcessVolume(
                 rows=99_999,
@@ -2758,7 +2860,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         ),
     ]
     coded = [line for line in checks.summary_lines(wide) if line.startswith("- 8-")]
-    assert len(coded) == 5 and max(len(line) for line in coded) <= 90, coded
+    assert len(coded) == 6 and max(len(line) for line in coded) <= 90, coded
     # 무리 이름은 계약 어휘 전부 · Top_Dummy 를 실어도 런북 5장 자가 점검 그물에 걸리지 않는다 — 한
     # 줄에 셋까지 서므로 셋씩 나눠 모든 이름이 한 번은 찍히게 한다.
     size = checks.CHIP_MIX_SUMMARY_NAMES
@@ -2779,6 +2881,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     [
         ("zero_legacy_split", "8-2Z"),
         ("chip_tail_mix", "8-2C3"),
+        ("chip_tail_keys_with", "8-2C5"),
         ("blank_process_volume", "8-2P2"),
     ],
 )
@@ -2790,7 +2893,8 @@ def test_a_failing_info_line_stays_inside_its_cell(
     key: str,
 ) -> None:
     """정보 칸 하나가 멈춰도 그 실패는 그 키 칸에 종류만 남고(문구는 찍지 않는다) 8-2R · 8-2P ·
-    8-2K 와 Wafer 경로 · 소요대수 절은 그대로다."""
+    8-2K 와 Wafer 경로 · 소요대수 절은 그대로다. 덧칸(8-2C3)이 멈추면 8-2C4 · 8-2C5 는 서지 않고,
+    8-2C5 만 멈추면 8-2C3 · 8-2C4 는 선다."""
 
     def broken(*_args: object, **_kwargs: object) -> object:
         raise ValueError(f"{SENTINEL} 문구")
@@ -2808,7 +2912,10 @@ def test_a_failing_info_line_stays_inside_its_cell(
     assert any(line.startswith("- 8-2K 종류 ") for line in bare)
     assert "**Wafer `WF수(매)` 경로 값**" in output and "**PCB수(K매)**" in output
     if key == "8-2C3":
-        assert not any(line.startswith("- 8-2C4 ") for line in bare)
+        assert not any(line.startswith(("- 8-2C4 ", "- 8-2C5 ")) for line in bare)
+    if key == "8-2C5":
+        assert any(line.startswith("- 8-2C3 밖 ") for line in bare)
+        assert any(line.startswith("- 8-2C4 EDS비 ") for line in bare)
 
 
 def test_the_module_sum_line_splits_the_off_groups(
@@ -4955,6 +5062,7 @@ def test_the_summary_is_short_ordered_by_block_and_its_check_lines_add_up(
         "8-2C2",
         "8-2C3",
         "8-2C4",
+        "8-2C5",
         "8-2W",
         "8-2T",
         "8-2R",
@@ -4983,26 +5091,26 @@ def test_the_summary_is_short_ordered_by_block_and_its_check_lines_add_up(
     assert max(len(line) for line in lines) <= 90, lines
     bare = _uncoded(lines)
     assert re.fullmatch(r"- 8-1 S (\d+)/\1 · E (\d+)/\2 · R 1 · O 1", bare[0]), bare[0]
-    assert bare[8].startswith("- 8-2R 100.00% · ")
-    assert bare[11] == "- 8-2B 0"
+    assert bare[9].startswith("- 8-2R 100.00% · ")
+    assert bare[12] == "- 8-2B 0"
     # 합성 표본은 CUSTOM 이 빈 값 하나 · Dummy 계열 없음 · 충돌 없음이라 그 칸이 0 · 1 이다.
     assert re.fullmatch(
         r"- 8-2P 종류 1 · 불일치 0 · 달 [\d.]+% · 넘음 \d+ · G (\d+)/\1 · 총 (\d+)/\2 · D 0 · T 0 "
         r"· 못봄 0",
-        bare[12],
-    ), bare[12]
-    assert bare[14] == "- 8-2K 종류 1 · 충돌 0 · Capa둘이상 0"
+        bare[13],
+    ), bare[13]
+    assert bare[15] == "- 8-2K 종류 1 · 충돌 0 · Capa둘이상 0"
     # 합성 표본 사본에는 부하 예외 선언이 없다.
-    assert bare[15] == "- 8-2E 선언 없음"
-    assert bare[19] == "- 8-4s S1 · L1/1 · O v1→r1 · X0 · U0 · G0 · Y0"
-    assert bare[20] == "- 8-4u 행 9 = H 6 + E 1 + 앞 0 + 다른 1 + 빈 1 · 뺌 2/6"
-    assert bare[21] == "- 8-10 활성 1 · 모두 0 (12/12)"
-    assert re.fullmatch(OBJECT_SUMMARY.format(hit=0, seen=1), bare[22]), bare[22]
+    assert bare[16] == "- 8-2E 선언 없음"
+    assert bare[20] == "- 8-4s S1 · L1/1 · O v1→r1 · X0 · U0 · G0 · Y0"
+    assert bare[21] == "- 8-4u 행 9 = H 6 + E 1 + 앞 0 + 다른 1 + 빈 1 · 뺌 2/6"
+    assert bare[22] == "- 8-10 활성 1 · 모두 0 (12/12)"
+    assert re.fullmatch(OBJECT_SUMMARY.format(hit=0, seen=1), bare[23]), bare[23]
     assert re.fullmatch(
         GRID_SUMMARY_IN_RANGE,
-        bare[23],
-    ), bare[23]
-    assert bare[24] == "- 8-12 전부 1 · 걸림 0"
+        bare[24],
+    ), bare[24]
+    assert bare[25] == "- 8-12 전부 1 · 걸림 0"
     assert checks.check_transcript(lines) == []
     assert (
         sum(1 for line in lines if " = " in line) == 7

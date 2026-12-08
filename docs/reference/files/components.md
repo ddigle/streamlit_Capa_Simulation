@@ -1243,7 +1243,7 @@
   - 사내 실데이터는 분포·개수로만 가른다(`difference_distribution`·`ratio_groups`·`scaling_check`·
     `fold_route_cells` 등 → `scripts/inspect_real_data_checks.py`).
   - 사내 확인 스크립트의 정보 줄(원인은 정하지 않고 수 · 비만): Chip 차이율 > 1% 키의 꼴 `chip_outlier_shape`(`8-2C` · `8-2C2`)와
-    덧칸 `chip_tail_mix`(`8-2C3` · `8-2C4`), 소요대수 「기존 0·신규 있음」 가름 `zero_legacy_split`(`8-2Z`), 공정 빈 행의 생산수량
+    덧칸 `chip_tail_mix`(`8-2C3` ~ `8-2C5`), 소요대수 「기존 0·신규 있음」 가름 `zero_legacy_split`(`8-2Z`), 공정 빈 행의 생산수량
     `blank_process_volume`(`8-2P2`).
   - 지표를 더하면 두 스크립트의 계산 사전(`LOAD_BUILDERS`)도 더하고, 산식이 바뀌면 `FORMULA_INPUTS` 도 고친다.
     환산 UPEH(`hourly_rate`) · `time_agreement` 는 `unit_capacity` 의 식 · 상수를 부른다 — 복제하지 않는다.
