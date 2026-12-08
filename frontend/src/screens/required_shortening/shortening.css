@@ -25,6 +25,36 @@
   align-items: center;
   gap: 8px;
 }
+/* 띠 접힌 높이(views-25) — 띠를 이 화면에서 아직 그리지 않은 회차에 기록을 못 읽으면 마크 그릇(StripErrorSlot)이 이 높이를 지켜 아래 KPI
+   줄이 올라오지 않는다(띠를 한 번 그렸으면 그 접힌 높이를 잰 값). 띠 안쪽은 상자 폭에 따라 줄을 바꿔 높이가 계단으로 바뀌므로 감싼 칸
+   폭(= 띠 상자 폭)으로 고른다 — 합성 표본 누적 기록(일곱 주 + 최종 목표)으로 띠 상자 폭마다 잰 값(사이드바를 편 1440 창 상자 1105 → 64 ·
+   1024 창 689 → 96 · 390 창 358 → 133 · 360 창 328 → 160 · 320 창 288 → 185). */
+.shk-strip-slot {
+  container-type: inline-size;
+}
+.shk-strip-slot > .capa-state-box {
+  --shk-strip-closed-height: 64px;
+}
+@container (max-width: 822px) {
+  .shk-strip-slot > .capa-state-box {
+    --shk-strip-closed-height: 96px;
+  }
+}
+@container (max-width: 437.98px) {
+  .shk-strip-slot > .capa-state-box {
+    --shk-strip-closed-height: 133px;
+  }
+}
+@container (max-width: 356.98px) {
+  .shk-strip-slot > .capa-state-box {
+    --shk-strip-closed-height: 160px;
+  }
+}
+@container (max-width: 309.98px) {
+  .shk-strip-slot > .capa-state-box {
+    --shk-strip-closed-height: 185px;
+  }
+}
 .shk-cum {
   flex: 1 1 auto;
   min-width: 0;

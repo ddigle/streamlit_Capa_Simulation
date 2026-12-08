@@ -45,7 +45,7 @@ import {
 } from './api.ts'
 import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, ProcessPicker, write, type LevelField } from './dialogs.tsx'
 import { QualDialog } from './qual.tsx'
-import { CumulativeStrip, Expander, Help, Kpis, Lob, ProcessCard } from './parts.tsx'
+import { CumulativeStrip, Expander, Help, Kpis, Lob, ProcessCard, StripErrorSlot } from './parts.tsx'
 import { UpehControls } from './upeh.tsx'
 import {
   ProgressCard,
@@ -58,17 +58,12 @@ import {
 import { DEFAULT_UPEH, UPEH_NAME, UPEH_SCREEN, type Upeh } from '../process_capa_detail/state.ts'
 import './shortening.css'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
-import { StateBox } from '../../ui/StateBox.tsx'
 
 const SCREEN = 'required_shortening'
 const TITLE = '필요 단축 일정'
 const LEVEL_SLUG = 'equipment_shortening_level'
 const QUAL_TITLE = 'Qual 마감 계산기'
 const QUAL_HELP = 'Cut-off · 월별 목표 가용대수 · 신규 호기로 호기마다 Qual 완료 마감을 내는 계산기입니다. 설비 데이터와 잇지 않습니다.'
-/** 누적 진척 띠(접힌 「주차별」)를 이 화면에서 아직 그리지 않은 회차의 띠 자리 높이(px) — 넓은 창 접힌 띠를 잰 값(합성 표본 · 1400 창 64px).
- *  띠를 한 번 그렸으면 그 접힌 높이를 잰 값으로 바꾼다(좁은 창은 띠 안쪽이 줄을 바꿔 더 높다). 기록을 못 읽은 회차의 마크 그릇이 이 높이를
- *  지켜 아래 KPI 줄이 올라오지 않는다(views-25). */
-const STRIP_FALLBACK_HEIGHT = 64
 const STRIP_SELECTOR = '[data-key="shortening_cumulative_strip_box"]'
 
 /** 그린 누적 진척 띠의 접힌 높이 — 「주차별」 을 편 채면 그림을 뺀 첫 줄 몫(첫 줄 아래 끝 + 아래 안 여백 · 테두리). */
@@ -235,9 +230,10 @@ export default function RequiredShortening() {
   const weeklySlot = weeksOn ? (cumulative?.strip?.weeksSlot ?? null) : null
   const weeklyPhase: SlotPhase = weeklyFailure !== null ? 'error' : weekly.isFetching || !weekly.data ? 'loading' : 'empty'
 
-  // 띠 자리 높이(views-25) — 띠를 그린 회차마다 접힌 높이를 재 두고, 기록을 못 읽은 회차의 마크 그릇이 그 높이를 지킨다.
+  // 띠 자리 높이(views-25) — 띠를 그린 회차마다 접힌 높이를 재 두고, 기록을 못 읽은 회차의 마크 그릇이 그 높이를 지킨다(아직 재지 않았으면
+  // 띠 상자 폭에 따른 접힌 높이 CSS 변수 — StripErrorSlot).
   const rootRef = useRef<HTMLDivElement>(null)
-  const [stripHeight, setStripHeight] = useState(STRIP_FALLBACK_HEIGHT)
+  const [stripHeight, setStripHeight] = useState<number | null>(null)
   const stripShown = Boolean(cumulative?.strip)
   useLayoutEffect(() => {
     if (!stripShown) return
@@ -308,7 +304,7 @@ export default function RequiredShortening() {
         </CumulativeStrip>
       ) : cumulative?.error ? (
         // 기록을 못 읽은 회차 — 마크를 띠 높이 그릇에 담아 아래 KPI 줄 자리를 지킨다(views-25 — 상태 그릇 grid-05).
-        <StateBox state="error" height={stripHeight} mark={{ code: 'RS-01', text: cumulative.mark, next: cumulative.next, dataKey: null }} />
+        <StripErrorSlot measured={stripHeight} mark={cumulative.mark} next={cumulative.next} />
       ) : null}
 
       {stop ? (

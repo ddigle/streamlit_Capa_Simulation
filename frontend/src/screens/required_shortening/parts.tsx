@@ -5,6 +5,7 @@ import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEve
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { KpiCard, Sparkline } from '../../ui/KpiCard.tsx'
+import { StateBox } from '../../ui/StateBox.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
@@ -320,6 +321,20 @@ function CardRow(props: { label: string; cells: Cell[] }) {
         <CardCell key={index} cell={cell} />
       ))}
     </>
+  )
+}
+
+/** 누적 진척 띠 자리의 접힌 높이 CSS 변수 — 띠를 이 화면에서 아직 그리지 않은 회차의 높이(shortening.css 가 띠 상자 폭마다 정함). */
+export const STRIP_CLOSED_HEIGHT = 'var(--shk-strip-closed-height)'
+
+/** 누적 진척 기록을 못 읽은 회차의 띠 자리 — 마크(「데이터 Error | Alarm 확인 필요」)를 띠 접힌 높이 그릇에 담아 아래 KPI 줄 자리를 지킨다
+ *  (views-25 — 상태 그릇 grid-05). 띠를 그린 적이 있으면 그 접힌 높이를 잰 값(`measured`), 없으면 띠 상자 폭에 따른 접힌 높이 CSS 변수 —
+ *  감싼 칸(.shk-strip-slot)이 그 폭을 재는 컨테이너다. */
+export function StripErrorSlot(props: { measured: number | null; mark: string | null | undefined; next: string | null | undefined }) {
+  return (
+    <div className="shk-strip-slot">
+      <StateBox state="error" height={props.measured ?? STRIP_CLOSED_HEIGHT} mark={{ code: 'RS-01', text: props.mark, next: props.next, dataKey: null }} />
+    </div>
   )
 }
 
