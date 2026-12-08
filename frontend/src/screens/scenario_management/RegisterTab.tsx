@@ -396,6 +396,18 @@ export function RegisterTab(props: { active: boolean }) {
     if (heldId && !file) void postJson('/scenario-mgmt/register/csv/drop', {}).catch(() => undefined)
   }, [heldId, file])
 
+  // 서버가 이 탭의 DB 목록(새로고침 앞 조회)을 쥐었는데 화면 값 칸에 목록이 없으면(새로고침 — 메모리 칸이 비었다) 놓는다 — 화면에 없는
+  // 고름 · 딸린 값으로 저장이 거부되지 않게(지금 앱은 새로고침이면 세션이 새로 서 아무것도 쥐지 않는다). 처음 받은 탭 값에서 한 번만 본다 —
+  // 그 뒤의 탭 값은 이 화면이 조회한 목록이다.
+  const dropChecked = useRef(false)
+  useEffect(() => {
+    if (!data || dropChecked.current) return
+    dropChecked.current = true
+    if (data.listed && !readScreenValue<Listing | null>(SCREEN, 'register_db_listing', null)) {
+      void postJson('/scenario-mgmt/register/catalog/drop', {}).catch(() => undefined)
+    }
+  }, [data])
+
   if (!data || !texts) {
     if (tab.isError) return <Place kind="error">{errorText(tab.error)}</Place>
     return tab.isPending ? <Spinner text="불러오는 중…" /> : null

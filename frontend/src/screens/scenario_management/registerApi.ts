@@ -81,6 +81,8 @@ export type RegisterTab = {
   texts: RegisterTexts
   extra_chip: { text: string; help: string } | null
   held: Inspected | null
+  /** 서버가 이 탭의 DB 목록 칸을 쥐었나(새로고침 앞 조회가 남았나). */
+  listed?: boolean
 }
 
 /** DB 목록 한 벌 — 서버가 그 탭의 조회 결과를 쥐고 검색 · 표시 범위로 좁혀 낸다(지금 _render_catalog_list). */

@@ -29,6 +29,7 @@ from asgi_driver import http
 from capa_simulation import settings
 from capa_simulation.api import calc_entry, scenario_register
 from capa_simulation.api.host import create_host
+from capa_simulation.auth import grades, request_context
 from capa_simulation.components import bigdataquery_registration as bq
 from capa_simulation.components.source_csv_registration import SAME_NAME_TEXT
 from capa_simulation.io import bigdataquery_catalog, company_bigdataquery_adapter
@@ -505,6 +506,59 @@ def test_a_switched_off_custom_source_raises_sc06_with_the_switch_and_the_code(
         "DEMO-SIM-55"
     )
     assert "tables" not in notice or not notice["tables"]
+
+
+def test_the_tab_marks_a_held_list_and_drop_lets_it_go(
+    host: Any, fake: FakeBigDataQuery, tab: dict[str, str]
+) -> None:
+    """새로고침으로 화면이 목록을 잃으면 화면이 놓는다 — 탭 값이 「쥔 목록 있음」 을 싣고, 놓은
+    뒤에는 목록도 고름도 없다(화면에 없는 고름으로 저장을 거부하지 않게)."""
+
+    def listed() -> bool:
+        response = http(host, "GET", BASE, headers=tab)
+        return bool(json.loads(response.body)["data"]["listed"])
+
+    assert listed() is False
+    _listed(host, tab)
+    signature = _signature("DEMO SIM 43", "PLAN-A", "2026-09-06 09:00:00")
+    assert _post(host, "/catalog/pick", {"signature": signature}, tab)[0] == 200
+    assert listed() is True
+    assert _post(host, "/catalog/drop", {}, tab)[1] == {"dropped": True}
+    assert listed() is False
+    assert _post(host, "/catalog/view", {}, tab)[1]["listing"] is None
+    # 고른 저장 불가 행이 남지 않았다 — 손으로 적은 코드는 그 까닭으로 막히지 않는다.
+    form = _form("DEMO-SIM-56", "DEMO 56", registered_at="2026-09-02 10:00:00")
+    status, data = _post(host, "/db/save", form, tab)
+    assert status == 200, data
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/catalog", WINDOW),
+        ("/catalog/view", {}),
+        ("/catalog/pick", {"signature": ""}),
+        ("/catalog/reset", {}),
+        ("/db/save", {"code": "DEMO-SIM-57"}),
+    ],
+)
+def test_every_db_route_except_drop_is_walled_for_the_viewer(
+    host: Any, fake: FakeBigDataQuery, tab: dict[str, str], path: str, payload: dict[str, Any]
+) -> None:
+    """숨김만으로는 막히지 않는다 — DB 조회 길 창구는 모두 「DB 등록」 등급(실무자부터) 벽이다."""
+    grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
+    try:
+        response = http(
+            host,
+            "POST",
+            f"{BASE}{path}",
+            headers={"content-type": "application/json", **tab},
+            body=json.dumps(payload).encode("utf-8"),
+        )
+    finally:
+        request_context.install_api_judge()
+    assert response.status == 403, (path, response.status)
+    assert fake.catalog_windows == [] and fake.fetched == []
 
 
 def test_the_refusal_texts_are_the_current_screen_texts() -> None:

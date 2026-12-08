@@ -404,7 +404,8 @@ def tab_route(request: Request) -> Response:
         return _refusal(403, "grade", grades.refusal_text("scenario.db_register"))
     repository = _repository()
     config = configuration()
-    held = UPLOADS.get(_who())
+    who = _who()
+    held = UPLOADS.get(who)
     return _envelope(
         {
             "meta": app.served_meta(),
@@ -412,6 +413,9 @@ def tab_route(request: Request) -> Response:
             "texts": tab_texts(config),
             "extra_chip": _extra_chip(repository),
             "held": None if held is None else inspect_payload(repository, held),
+            # 이 탭이 DB 목록 칸을 쥐었나 — 새로고침으로 화면이 목록을 잃었으면 화면이 놓는다
+            # (`…/catalog/drop` — 화면에 없는 고름 · 딸린 값으로 저장을 거부하지 않게).
+            "listed": CATALOGS.get(who) is not None,
         }
     )
 
@@ -552,6 +556,10 @@ def catalog_route(request: Request, body: Mapping[str, Any]) -> Response:
 def catalog_view_route(request: Request, body: Mapping[str, Any]) -> Response:
     """검색 · 표시 범위를 바꾼 목록(지금 찾기 칸 · 표시 범위가 회차를 다시 돌린 것). 쥔 목록이
     없으면 `listing` None(「조회한 시뮬레이션 코드 목록이 없습니다.」)."""
+    from capa_simulation.auth import grades
+
+    # 숨김만으로는 막히지 않는다 — 목록 칸을 읽는 창구도 조회와 같은 등급 벽(실무자부터).
+    grades.require("scenario.db_register")
     listed = CATALOGS.get(_who())
     if listed is None:
         return _envelope({"listing": None})
@@ -575,6 +583,7 @@ def catalog_pick_route(request: Request, body: Mapping[str, Any]) -> Response:
     계속 골라져 있으면 처음 값을 내지 않는다(사용자가 고친 값을 덮지 않음). 풀면(`signature` 빈
     글) 고름만 버린다 — 등록 칸 · 딸린 값 · 등록일 줄은 그대로다."""
     from capa_simulation.api.app import business_today
+    from capa_simulation.auth import grades
     from capa_simulation.components import bigdataquery_registration as bq
     from capa_simulation.io.company_bigdataquery_adapter import registration_detail_window
     from capa_simulation.services.bigdataquery_catalog_view import (
@@ -583,6 +592,7 @@ def catalog_pick_route(request: Request, body: Mapping[str, Any]) -> Response:
         row_position,
     )
 
+    grades.require("scenario.db_register")
     who = _who()
     listed = CATALOGS.get(who)
     if listed is None:
@@ -641,11 +651,20 @@ def catalog_pick_route(request: Request, body: Mapping[str, Any]) -> Response:
 def catalog_reset_route(request: Request, body: Mapping[str, Any]) -> Response:
     """「선택 해제 · 폼 초기화」 — 목록은 두고 고름 · 딸린 값 · 등록일 줄을 비운다(지금
     `_consume_reset_request` — 등록 칸 · 상세 조회 기간은 화면이 처음 값으로 되돌린다)."""
+    from capa_simulation.auth import grades
+
+    grades.require("scenario.db_register")
     who = _who()
     listed = CATALOGS.get(who)
     if listed is not None:
         CATALOGS.put(who, replace(listed, pick=None, picked=None, span=None))
     return _envelope({"reset": listed is not None})
+
+
+def catalog_drop_route(request: Request, body: Mapping[str, Any]) -> Response:
+    """그 탭의 DB 목록 칸을 놓는다 — 새로고침으로 화면이 목록 · 고름을 잃은 때(지금 앱은
+    새로고침이면 세션이 새로 서 아무것도 쥐지 않는다). 올린 파일 놓기(`…/csv/drop`)와 같은 꼴."""
+    return _envelope({"dropped": CATALOGS.drop(_who())})
 
 
 def _optional_day(body: Mapping[str, Any], name: str) -> date | None:
@@ -1175,6 +1194,9 @@ def routes() -> list[Route]:
             "/scenario-mgmt/register/catalog/reset",
             _posting(catalog_reset_route),
             methods=["POST"],
+        ),
+        Route(
+            "/scenario-mgmt/register/catalog/drop", _posting(catalog_drop_route), methods=["POST"]
         ),
         Route("/scenario-mgmt/register/db/save", _posting(db_save_route), methods=["POST"]),
         Route("/scenario-mgmt/register/csv/inspect", inspect_route, methods=["POST"]),

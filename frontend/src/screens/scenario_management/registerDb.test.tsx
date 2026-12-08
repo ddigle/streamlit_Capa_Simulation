@@ -111,8 +111,11 @@ function envelope(data: unknown, status = 200): Response {
   })
 }
 
+let serverListed = false
+
 function route(path: string, body: Record<string, unknown> | null): Response {
-  if (path === '/api/v1/scenario-mgmt/register') return envelope({ blocks: {}, texts: TEXTS, extra_chip: null, held: null })
+  if (path === '/api/v1/scenario-mgmt/register') return envelope({ blocks: {}, texts: TEXTS, extra_chip: null, held: null, listed: serverListed })
+  if (path.endsWith('/catalog/drop')) return envelope({ dropped: true })
   if (path.endsWith('/register/catalog')) return envelope({ listing: listing() })
   if (path.endsWith('/catalog/view')) {
     const keyword = String(body?.keyword ?? '')
@@ -135,6 +138,7 @@ function route(path: string, body: Record<string, unknown> | null): Response {
 
 beforeEach(() => {
   calls.length = 0
+  serverListed = false
   // 목록 · 등록 칸은 화면 값 칸(화면 밖 저장소)에 있다 — 시험마다 비운다.
   screenValues.setState({ values: {} })
   saveAnswer = () => envelope({ refused: { code: 'same_name', message: '같은 이름의 시나리오가 이미 있습니다. 이름을 바꿔 저장하세요.', status: 409 } })
@@ -262,6 +266,18 @@ describe('「DB 등록」 DB 조회 길', () => {
     expect(field(again, 'code').value).toBe('DEMO-SIM-41')
     expect(again.container.querySelector('[data-key="bigdataquery_catalog_rows"] tr[data-picked]')?.textContent).toContain('DEMO-SIM-41')
     expect(again.container.querySelector('[data-key="bigdataquery_form_detail"] .capa-date-field-text')?.textContent).toBe('26.08.23 → 26.09.05')
+  })
+
+  it('새로고침 뒤(화면 값 칸이 빔) 서버가 옛 목록을 쥐었으면 놓는다 — 화면에 목록이 있으면 놓지 않는다', async () => {
+    serverListed = true
+    const view = mount()
+    expect(await view.findByText('조회한 시뮬레이션 코드 목록이 없습니다.')).toBeTruthy()
+    await waitFor(() => expect(posted('/catalog/drop')).toHaveLength(1))
+    await queried(view)
+    view.unmount()
+    const again = mount()
+    await again.findByText('2026-08-01 ~ 2026-09-30 · 10:00:00 조회 · 코드·PLAN 기준 2건')
+    expect(posted('/catalog/drop')).toHaveLength(1)
   })
 
   it('고른 행을 다시 누르면 고름만 풀린다 — 등록 칸은 그대로', async () => {
