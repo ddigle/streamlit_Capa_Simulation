@@ -26,6 +26,12 @@ CI/CD · 설정 파일)는 개발자 몫 전문에만 싣는다(`admin_view.deve
 세운다 — 정본이 아닌 것이 확인되면 `SY-05` 가 선다. 정본이 아닌 데이터로 뜬 서버(`SY-05` ·
 `SY-01`)는 머리 띠에 상시 표지 「정본 아님」 이 선다(`not_canonical_code` — 알림 칸이 그린다, 누르면
 Alarm 의 그 줄). 저장은 막지 않는다(2026-11-07 결정 그대로).
+
+**거절이 이어지면 — 키 만료 의심**(`SY-07`). `SY-02` 의 갈래가 「저장소가 거절」 이면 키가 끝났거나
+바뀐 것일 수 있다. 키는 C-DEP 환경변수 표에 있고 그 표는 어느 칸이든 고치면 pod 가 다시 떠, 올리지
+못한 저장 · 감사 미전송 줄이 사라진다 — 그래서 표를 고치기 전 할 차례를 개발자 몫 전문에 싣는다
+(일반 사용자는 할 일이 없어 `SY-06` 처럼 개발자 몫에만). `SY-02` 전문도 CI/CD 와 함께 표 고침을
+말한다.
 """
 
 from __future__ import annotations
@@ -67,6 +73,7 @@ from capa_simulation.persistence import sync_state
 from capa_simulation.services.object_storage_manifest import (
     DATASET_LABELS,
     DATASET_NAMES,
+    FAILURE_DENIED,
     FAILURE_LABELS,
     FAILURE_WORKER_ABSENT,
     PushDecision,
@@ -91,6 +98,7 @@ BLOCKED_CODE: Final = "SY-03"
 HANDED_OVER_CODE: Final = "SY-04"
 HEAD_IGNORED_CODE: Final = "SY-05"
 HEAD_UNCHECKED_CODE: Final = "SY-06"
+KEY_DENIED_CODE: Final = "SY-07"
 # 알림의 「그 화면으로」 가 Admin Area 에 닿은 뒤 이 펼침을 여는 받는 쪽의 이름
 # (`alerts.GotoTarget`).
 SYNC_TARGET_KIND: Final = "object_sync"
@@ -153,17 +161,38 @@ WORKER_ABSENT_LINE: Final = "일꾼이 돌지 않음 — CI/CD 를 누르면 이
 
 
 def _overdue_full(overdue: str, *, admin: bool) -> str:
-    """`SY-02` 전문 — 개발자 몫은 갈래 · 할 일 · (일꾼이 없으면) 그 한 줄, 아니면 누구나 꼴."""
+    """`SY-02` 전문 — 개발자 몫은 갈래 · 할 일 · (일꾼이 없으면) 그 한 줄, 아니면 누구나 꼴. C-DEP
+    환경변수 표는 어느 칸이든 고치면 pod 가 다시 떠 CI/CD 와 같이 그 저장을 지운다."""
     if not admin:
         return (
-            "저장이 정본에 올라가지 못했습니다 — 이대로 배포하면 그 저장은 사라집니다. 개발자에게 "
-            "알려 주세요."
+            "저장이 정본에 올라가지 못했습니다 — 이대로 배포하거나 서버 설정을 바꾸면 그 저장은 "
+            "사라집니다. 개발자에게 알려 주세요."
         )
     text = (
-        f"저장이 정본에 올라가지 못했습니다 — {failure_label(overdue)}. 이대로 CI/CD 를 누르면 그 "
-        "저장은 사라집니다. Admin 「DB 동기화」 를 보세요."
+        f"저장이 정본에 올라가지 못했습니다 — {failure_label(overdue)}. 이대로 CI/CD 를 누르거나 "
+        "C-DEP 환경변수 표를 고치면(어느 칸이든 pod 가 다시 뜸) 그 저장은 사라집니다. Admin 「DB "
+        "동기화」 를 보세요."
     )
     return f"{text} {WORKER_ABSENT_LINE}" if overdue == FAILURE_WORKER_ABSENT else text
+
+
+# 올리기가 이어서 「저장소가 거절」 인 개발자 회차의 짧은 글(`SY-07`).
+KEY_DENIED_SHORT: Final = "키 만료 의심 — 표를 고치기 전 할 차례"
+
+
+def key_denied_full(last_success_utc: str | None) -> str:
+    """`SY-07` 전문 — 키가 이미 거절되는 동안의 차례다. 올리기가 되지 않아 「올릴 것 없음」 을
+    기다릴 수 없으므로, 표를 고쳐 사라질 저장을 먼저 남기고 새 키를 사내 PC 에서 시험한 뒤 한 번에
+    바꾼다. 마지막 올림은 KST 분까지(없으면 「없음」)."""
+    last = "없음" if last_success_utc is None else _kst_minute(last_success_utc)
+    return (
+        "올리기가 이어서 「저장소가 거절」 로 실패합니다 — S3 키가 끝났거나 바뀌었을 수 있습니다. "
+        "C-DEP 환경변수 표는 어느 칸이든 고치면 pod 가 다시 떠, 마지막 올림"
+        f"({last}) 뒤의 저장과 「감사 미전송」 줄이 사라집니다. 표를 고치기 전에 ① Admin 「DB "
+        "동기화」 를 「복사」 해 두고 ② 마지막 올림 뒤에 저장한 사람에게 그 내용을 CSV 로 내려받아 "
+        "두게 하고 ③ 새 키를 사내 PC 프로필에 넣어 사본 받기로 먼저 시험한 뒤 ④ 표의 키 둘을 한 "
+        "번에 바꿉니다. 다시 뜬 뒤 내려받아 둔 것을 다시 저장합니다(docs/objectstore_setup.md 2장)."
+    )
 
 
 # 누구나 읽는 짧은 글(카드 p1-not-canonical).
@@ -172,7 +201,7 @@ HEAD_IGNORED_SHORT: Final = "정본이 아닌 데이터 — 여기 저장은 다
 
 
 def render_object_sync_alerts() -> None:
-    """동기화 상태 알림 여섯. `app.py` 가 회차마다 조건 없이 부른다.
+    """동기화 상태 알림 일곱. `app.py` 가 회차마다 조건 없이 부른다.
 
     알릴 일이 있을 수 없는 프로세스(`sync_alerts_possible` 이 거짓 — 프로세스에 한 번 정한 값)에서는
     표지도 쓰지 않는다. 개발 PC · 시험의 요소 순번이 그대로다. 개발자 몫 판정은 한 번 본다 —
@@ -203,7 +232,7 @@ def render_object_sync_alerts() -> None:
         ),
     )
     managed = sync_boot.is_managed()
-    health = current_health()[1] if managed else None
+    status, health = current_health() if managed else (None, None)
     # 개발자 몫 줄의 「그 화면으로」 — Admin 「DB 동기화」 펼침까지(줄이 대상을 들고 간다). 개발자가
     # 아닌 회차는 그 화면이 없을 수 있어 달지 않는다.
     to_panel = (tab_label(ADMIN_AREA), ADMIN_AREA.href) if admin else None
@@ -310,6 +339,21 @@ def render_object_sync_alerts() -> None:
                 "사라집니다. 표에 넣고 CI/CD 를 다시 누르세요(Admin 「서버 시작 점검」 동기화 줄)."
             )
         ),
+    )
+    # 거절이 이어짐(`SY-02` 의 갈래가 「저장소가 거절」) — 키 만료 의심. 일반 사용자는 할 일이 없어
+    # 개발자 몫에만 서고, 지문은 갈래 하나다(마지막 올림 시각은 전문에만 — 회차마다 같다).
+    denied = overdue == FAILURE_DENIED and admin
+    alerts.state(
+        KEY_DENIED_CODE,
+        scope=None,
+        content=FAILURE_DENIED if denied else None,
+        active=denied,
+        text=KEY_DENIED_SHORT if denied else None,
+        full=(
+            key_denied_full(None if status is None else status.last_success_utc) if denied else None
+        ),
+        goto=to_panel if denied else None,
+        target=panel_target if denied else None,
     )
 
 
