@@ -794,7 +794,8 @@ def test_the_lost_select_check_watches_the_run_mark_and_resends_without_asking_a
     assert "sendSelect(chosen, opened, lost.leave, target.again), lost.at)" in resend
     watch = JS[JS.index("const appRoot = document.querySelector(APP_ROOT)") :]
     watch = watch[: watch.index("\n  }\n")]
-    assert "new MutationObserver(() => markRun(S.run, readRun(), Date.now()))" in watch
+    observer = "new MutationObserver(() => markRun(S.run, readRun(), Date.now(), HOLD_QUIET_MS))"
+    assert observer in watch
     assert "attributeFilter: ['data-test-script-state']" in watch
     cleanup = JS[JS.rindex("return () => {") :]
     assert "if (S.runWatch) S.runWatch.disconnect()" in cleanup
@@ -2871,8 +2872,8 @@ _BUSY_GATE_RUNNER = """
     const tab = { dataset: { id: 'b' }, hidden: false, __parts: parts }
     const S = {
       items: new Map([['b', tab]]), queue: createSelectQueue(), data: { active: 'a' },
-      editAt: -Infinity, editGlide: false, gridFocused: false, pressFromGrid: false, hold: null,
-      holdTimer: 0, run: createRunMark(false), t0,
+      editAt: -Infinity, editGlide: false, glideAt: -Infinity, gridFocused: false,
+      pressFromGrid: false, hold: null, holdTimer: 0, run: createRunMark(false), t0,
     }
     return { S, tab, ...mount(S, log) }
   }
@@ -2972,14 +2973,15 @@ _BUSY_GATE_RUNNER = """
   out.foldedAfter = log.slice()
   E.handle.drop()
 
-  // glide 격자(`st.data_editor`) 편집 뒤 누름 — 명부가 busy 를 봤어도 새 data 를 0.4초
-  // 기다린다.
+  // glide 격자(`st.data_editor`) 편집(키 — 손댄 때) 뒤 누름 — 그 뒤 선 회차 줄이 끝나고
+  // 조용함이 차야 잇는다(새 data 0.4초 대신).
   log = []
   T = strip(log, 3000)
   E = editor(log)
   E.queued = 1
   T.S.editAt = 3000
   T.S.editGlide = true
+  T.S.glideAt = 3000
   T.gate.go(at(log, 3000)('theme'))
   scopeRun(T, E, 3020, 3160)
   advance(3600)
@@ -3017,7 +3019,8 @@ def test_a_leaving_press_flushes_batched_edits_and_waits_for_their_ack() -> None
     손을 뗀 지 오래된 누름도 붙든다. 그 편집 회차(구역 회차 — 탭 줄 data 는 그대로)가 ack 를 싣고
     끝나면 조용함(`HOLD_QUIET_MS`) 뒤에 잇는다(새 data 를 기다리지 않는다). 그 회차가 본문 뒤에서
     앱 전체로 올라가면 두 회차 사이에 놓지 않고 올라간 회차가 끝난 뒤 조용함을 기다린다. glide 격자
-    편집 뒤는 새 data 를 0.4초 기다리고, ack 가 끝내 오지 않으면 `BUSY_MS` 에서 놓는다."""
+    편집 뒤도 그 편집 뒤 선 회차 줄의 끝 뒤 조용함을 기다리고, ack 가 끝내 오지 않으면 `BUSY_MS`
+    에서 놓는다."""
     names = ("GRID", "BUSY_MS", "SETTLE_POLL_MS", "HOLD_MS", "HOLD_QUIET_MS", "EDIT_MS", "APP_ROOT")
     lines = [re.search(rf"^const {name} = .+$", JS, re.M) for name in names]
     constants = "\n".join(line.group(0) for line in lines if line is not None)
@@ -3036,10 +3039,321 @@ def test_a_leaving_press_flushes_batched_edits_and_waits_for_their_ack() -> None
     assert out["afterApp"] == ["flush", "theme@1100"]
     assert out["foldedGap"] == ["flush"], "회차 표지가 바뀌지 않아도 ack 직후 틈에 놓지 않는다"
     assert out["foldedAfter"] == ["flush", "theme@800"]
-    assert out["glide"] == ["flush", "theme@400"]
+    assert out["glide"] == ["flush", "theme@500"]
     assert out["capEarly"] == ["flush"]
     assert out["capLate"] == ["flush", "theme"]
     assert out["dropped"] == ["theme@0"]
+
+
+_GLIDE_RUN_RUNNER = """
+const out = {}
+// 회차 줄 — 앞 회차가 끝난 뒤 조용함(300ms) 안에 다시 선 회차(구역 회차가 앱 전체로
+// 올라감)는 같은 줄이다.
+let run = createRunMark(false)
+markRun(run, true, 200, 300)
+markRun(run, false, 7300, 300)
+markRun(run, true, 7350, 300)
+out.chain = [run.chainAt, run.startedAt]
+markRun(run, false, 7500, 300)
+markRun(run, true, 9000, 300)
+out.newChain = run.chainAt
+// 넷째 인자가 없으면 회차마다 새 줄이다.
+const plain = createRunMark(false)
+markRun(plain, true, 5)
+markRun(plain, false, 9)
+markRun(plain, true, 10)
+out.plain = plain.chainAt
+// glide 격자에 손댄 때(0) 뒤 5초 안에 선 줄(200)이 아직 돈다 — 칸 입력 창이 지나도(6초) 붙든다.
+run = createRunMark(false)
+markRun(run, true, 200, 300)
+out.running = [
+  glideRunPending(run, 0, 6000, 300, 5000),
+  glideRunPending(run, -Infinity, 6000, 300, 5000),
+  glideRunPending(run, 250, 6000, 300, 5000),
+]
+// 줄이 끝난 뒤 조용함이 차기 전(구역 회차와 앱 전체 회차 사이)에도 붙들고, 차면 놓는다.
+markRun(run, false, 7300, 300)
+out.quiet = [glideRunPending(run, 0, 7350, 300, 5000), glideRunPending(run, 0, 7600, 300, 5000)]
+// 손댄 뒤 5초 넘어 선 줄은 그 편집이 부른 회차가 아니다.
+out.seen = [
+  glideRunSeen(run, 0, 5000),
+  glideRunSeen(run, 300, 5000),
+  glideRunSeen(run, -6000, 5000),
+]
+// 새 손댄 때 — 줄이 남은 동안(7350)은 옮기지 않고, 조용해진 뒤(7600)는 옮긴다.
+out.touched = [glideTouched(run, 0, 7350, 300, 5000), glideTouched(run, 0, 7600, 300, 5000)]
+process.stdout.write(JSON.stringify(out))
+"""
+
+
+def test_the_run_chain_marks_whether_a_glide_edit_run_is_still_pending() -> None:
+    """glide 격자(`st.data_editor` — 떠나기 명부 밖) 편집이 부른 회차를 알아보는 순수 판정.
+    회차 표지는 앞 회차가 끝난 뒤 조용함 안에 다시 선 회차를 같은 줄로 잇는다(`chainAt` — 구역
+    회차가 앱 전체로 올라가는 두 회차). 손댄 때 뒤 칸 입력 창 안에 선 줄이 아직 돌거나 조용함이
+    차지 않았으면 그 편집의 회차가 남았다(`glideRunPending`)."""
+    out = _node(_GLIDE_RUN_RUNNER)
+
+    assert out["chain"] == [200, 7350]
+    assert out["newChain"] == 9000
+    assert out["plain"] == 10
+    assert out["running"] == [True, False, False]
+    assert out["quiet"] == [True, False]
+    assert out["seen"] == [True, False, False]
+    assert out["touched"] == [0, 7600]
+
+
+_GLIDE_RUN_GATE_RUNNER = """
+(() => {
+  let now = 0
+  Date.now = () => now
+  const timers = []
+  const setTimeout = (fn, ms) => {
+    timers.push({ fn, at: now + (ms || 0), live: true })
+    return timers.length
+  }
+  const clearTimeout = (id) => { if (id && timers[id - 1]) timers[id - 1].live = false }
+  const advance = (to) => {
+    for (;;) {
+      const due = timers.filter((t) => t.live && t.at <= to).sort((a, b) => a.at - b.at)[0]
+      if (!due) break
+      due.live = false
+      now = Math.max(now, due.at)
+      due.fn()
+    }
+    now = to
+  }
+  let scriptState = 'notRunning'
+  let listeners = []
+  const document = {
+    querySelector: () => ({ getAttribute: () => scriptState }),
+    addEventListener: (type, fn) => listeners.push([type, fn]),
+  }
+  const window = new EventTarget()
+  window.location = { pathname: '/list' }
+  window.CustomEvent = globalThis.CustomEvent || class extends Event {}
+  %(constants)s
+  const node = (...marks) => ({
+    closest: (selector) =>
+      selector.split(',').some((part) => marks.includes(part.trim())) ? {} : null,
+  })
+  const glide = node('.gdg-clip-region')
+  const button = node()
+  const fire = (type, target) => {
+    for (const [kind, fn] of listeners) if (kind === type) fn({ type, target })
+  }
+  const mount = (S, log) => {
+    const setAttr = (element, name, value) => { if (element) element[name] = value }
+    const busy = (item) => setAttr(item.__parts.tab, 'aria-busy', 'true')
+    const sendSelect = (item) => log.push('tab:' + item.dataset.id + '@' + (now - S.t0))
+    %(slice)s
+    if (!S.onEdit) {
+%(edit)s
+    }
+    if (!S.onInput) {
+%(input)s
+    }
+    return { gate, select }
+  }
+  const strip = (log, t0) => {
+    timers.length = 0
+    listeners = []
+    now = t0
+    scriptState = 'notRunning'
+    const parts = { tab: {}, close: { hidden: false } }
+    const tab = { dataset: { id: 'b' }, hidden: false, __parts: parts }
+    const S = {
+      items: new Map([['b', tab]]), queue: createSelectQueue(), data: { active: 'a' },
+      editAt: -Infinity, editGlide: false, glideAt: -Infinity, gridFocused: false,
+      pressFromGrid: false, hold: null, holdTimer: 0, run: createRunMark(false), t0,
+      gridSelector: gridSelector(GRID, []), inputAt: -Infinity,
+    }
+    return { S, tab, ...mount(S, log) }
+  }
+  // 회차 표지 — 탭 줄 MutationObserver 처럼 조용함으로 줄을 잇는다.
+  const mark = (T, state) => {
+    scriptState = state
+    markRun(T.S.run, state === 'running', now, HOLD_QUIET_MS)
+  }
+  const at = (log, t0) => (label) => () => log.push(label + '@' + (now - t0))
+  // 작은 편집표 칸을 고쳐 Enter(0) — 무거운 편집 회차가 200 에 서서 7.25초 돌고(구역
+  // 회차) 70ms 틈 뒤 앱 전체로 올라가 0.2초 더 돈다. 회차가 서면 glide 가 격자 안에서
+  // 초점을 옮긴다(focusin). `touch` 는 그 회차가 도는 동안의 손댐(격자 안 키 · 누름),
+  // `press` 는 떠나는 누름이다.
+  const slow = (pressAt, touch, press) => {
+    const log = []
+    const T = strip(log, 0)
+    fire('focusin', glide)
+    fire('keydown', glide)
+    advance(200)
+    mark(T, 'running')
+    advance(230)
+    fire('focusin', glide)
+    touch(T)
+    advance(pressAt)
+    press(T, log)
+    const held = [log.slice(), T.S.hold !== null]
+    advance(7250)
+    mark(T, 'notRunning')
+    advance(7319)
+    const gap = log.slice()
+    mark(T, 'running')
+    advance(7520)
+    mark(T, 'notRunning')
+    advance(8200)
+    return [held, gap, log.slice()]
+  }
+  const none = () => {}
+  const theme = (T, log) => {
+    fire('focusin', button)
+    T.gate.go(at(log, 0)('theme'))
+  }
+  const out = {}
+  // 칸 입력 창을 넘긴 6초 뒤 누름 — 붙들고, 두 회차 사이 틈에 놓지 않고 줄 끝 뒤 조용함
+  // 뒤에 잇는다.
+  out.theme = slow(6000, none, theme)
+  out.tab = slow(6000, none, (T) => T.select(T.tab))
+  // 회차가 도는 동안 격자 안 키(1초) · 누름(1.5초) — 손댄 때를 옮기지 않아 6.5초 뒤 누름도 붙든다.
+  out.touched = slow(6500, () => {
+    advance(1000)
+    fire('keydown', glide)
+    advance(1500)
+    fire('pointerdown', glide)
+  }, theme)
+  // 편집표에 초점이 남은 채 누름(테마 · 탭) — 떠나는 누름이 손댄 때를 옮겨 틈에 놓지 않는다.
+  out.fromGrid = slow(6000, none, (T, log) => {
+    T.gate.press()
+    theme(T, log)
+  })
+  out.tabFromGrid = slow(6000, none, (T) => {
+    T.S.pressFromGrid = T.S.gridFocused
+    T.select(T.tab)
+  })
+
+  // 그 편집 회차가 이미 끝나 조용한 뒤(칸 입력 창 안) 누름 — 전처럼 새 data 를 0.4초 기다린다.
+  let log = []
+  let T = strip(log, 20000)
+  fire('keydown', glide)
+  advance(20200)
+  mark(T, 'running')
+  advance(20400)
+  mark(T, 'notRunning')
+  advance(21000)
+  T.gate.go(at(log, 20000)('theme'))
+  advance(21600)
+  out.settled = log.slice()
+
+  // 첫 칸 회차(50200 ~ 50400)의 줄 끝 조용함 안에 둘째 칸을 고치고(50600) 초점을 빼 곧바로
+  // 누름(50720) — 둘째 칸 회차(50860 ~ 51060)가 서기 전에 놓지 않는다.
+  log = []
+  T = strip(log, 50000)
+  fire('focusin', glide)
+  fire('keydown', glide)
+  advance(50200)
+  mark(T, 'running')
+  advance(50400)
+  mark(T, 'notRunning')
+  advance(50600)
+  fire('keydown', glide)
+  advance(50700)
+  fire('focusin', button)
+  advance(50720)
+  T.gate.go(at(log, 50000)('theme'))
+  advance(50860)
+  mark(T, 'running')
+  advance(51060)
+  mark(T, 'notRunning')
+  advance(51600)
+  out.second = log.slice()
+
+  // 쉬는 편집기(손댄 뒤 그 회차가 끝난 지 오래) — 붙들지 않고 곧바로 잇는다.
+  log = []
+  T = strip(log, 30000)
+  fire('keydown', glide)
+  advance(30200)
+  mark(T, 'running')
+  advance(30400)
+  mark(T, 'notRunning')
+  advance(38000)
+  T.gate.go(at(log, 30000)('theme'))
+  out.idle = [log.slice(), T.S.hold]
+
+  // 앞 회차 줄이 끝나 조용해진 뒤의 새 편집은 손댄 때를 옮긴다 — 그 편집의 긴 회차도 붙든다.
+  log = []
+  T = strip(log, 40000)
+  fire('keydown', glide)
+  advance(40200)
+  mark(T, 'running')
+  advance(40400)
+  mark(T, 'notRunning')
+  advance(41000)
+  fire('keydown', glide)
+  advance(41200)
+  mark(T, 'running')
+  advance(47000)
+  T.gate.go(at(log, 40000)('theme'))
+  const again = [log.slice(), T.S.hold !== null]
+  advance(47500)
+  mark(T, 'notRunning')
+  advance(48000)
+  out.again = [again, log.slice()]
+  process.stdout.write(JSON.stringify(out))
+})()
+"""
+
+
+def test_a_leaving_press_waits_for_a_slow_glide_edit_run_past_the_typing_window() -> None:
+    """가용설비 현황 작은 편집표(glide `st.data_editor` — 떠나기 명부 밖)를 고친 뒤 그 편집
+    회차가 칸 입력 창(`EDIT_MS` 5초)보다 길면, 창이 닫힌 뒤의 떠나는 누름(브라우저 뒤로 ·
+    탭 · 테마)을 붙들지 않아 옛 data(떠나기 글 없음)로 묻지 않고 떠나 편집이 사라졌다(사내
+    리뷰 202612011100 발견 3 — 합성 사본에서 편집 회차를 늦춰 재현). 손댄 때 뒤에 선 회차
+    줄이 돌면 붙들고, 구역 회차와 앱 전체 회차 사이 틈에 놓지 않고 줄이 끝난 뒤
+    조용함(`HOLD_QUIET_MS`)이 차야 잇는다. 그 줄이 도는 동안의 손댐 · 편집표 초점에서 떠나는
+    누름은 손댄 때를 옮기지 않는다. 그 규칙은 기다림만 더한다 — 줄 끝 조용함 뒤에는 새 data ·
+    0.4초 판정 그대로라 그 사이 고친 둘째 칸의 회차도 기다린다. 쉬는 편집기는 붙들지 않는다."""
+    names = (
+        "GRID",
+        "PAGE_LINK",
+        "BUSY_MS",
+        "SETTLE_POLL_MS",
+        "HOLD_MS",
+        "HOLD_QUIET_MS",
+        "EDIT_MS",
+        "APP_ROOT",
+    )
+    lines = [re.search(rf"^const {name} = .+$", JS, re.M) for name in names]
+    constants = "\n".join(line.group(0) for line in lines if line is not None)
+    assert len(constants.splitlines()) == len(lines)
+    start = JS.index("  const appRunning = () => {")
+    end = JS.index("  window.__capaLeaveGate = gate")
+    edit_start = JS.index("    const inGrid = (node) =>")
+    edit_listen = (
+        "    for (const type of ['focusin', 'keydown', 'paste', 'cut', 'input'])"
+        " document.addEventListener(type, S.onEdit, true)"
+    )
+    input_start = JS.index("    S.onInput = (event) => {")
+    input_listen = (
+        "    for (const type of ['keydown', 'pointerdown'])"
+        " document.addEventListener(type, S.onInput, true)"
+    )
+    runner = _GLIDE_RUN_GATE_RUNNER % {
+        "constants": constants,
+        "slice": JS[start:end],
+        "edit": JS[edit_start : JS.index(edit_listen, edit_start) + len(edit_listen)],
+        "input": JS[input_start : JS.index(input_listen, input_start) + len(input_listen)],
+    }
+
+    out = _node(runner)
+
+    held = [[[], True], [], ["theme@7900"]]
+    assert out["theme"] == held, "칸 입력 창이 지나도 붙들고 틈에 놓지 않는다"
+    assert out["tab"] == [[[], True], [], ["tab:b@7900"]]
+    assert out["touched"] == held, "회차가 도는 동안의 손댐은 손댄 때를 옮기지 않는다"
+    assert out["fromGrid"] == held, "편집표 초점에서 떠나는 누름도 틈에 놓지 않는다"
+    assert out["tabFromGrid"] == [[[], True], [], ["tab:b@7900"]]
+    assert out["settled"] == ["theme@1400"]
+    assert out["second"] == ["theme@1420"], "줄 끝 조용함 안에 고친 둘째 칸의 회차를 기다린다"
+    assert out["idle"] == [["theme@8000"], None]
+    assert out["again"] == [[[], True], ["theme@7800"]]
 
 
 _QUEUED_LEAVE_RUNNER = """

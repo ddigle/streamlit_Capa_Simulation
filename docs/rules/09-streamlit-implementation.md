@@ -679,8 +679,8 @@
   단추를 둔 편집기 하나다(기준 정보 그리드 「변경사항 적용」 — 3장) — 출납 콜백 끝 올리기(`st.rerun()`)가 같은 상호작용의
   그 누름을 버리므로 첫 칸의 표지도 본문 뒤에서 올리고, 그 두 회차 사이 틈은 `HOLD_QUIET_MS` 조용함만 가린다. 적용을
   콜백으로 옮기면(생산 계획 꼴 — 단추 콜백이 출납을 먼저 받는다) 예외가 걷힌다. 명부에 오르지 않는 편집표(glide
-  격자 `st.data_editor`)는 새 data 를 0.4초(`HOLD_MS`) 기다린다. 공용 조각을 잇지 않는 등록은
-  `grid_shared.leave_js()` 글을 제 등록 글 앞에 잇는다.
+  격자 `st.data_editor`)는 새 data 를 0.4초(`HOLD_MS`) 기다리고, 손댄 뒤 선 회차 줄이 있으면 칸 입력 창이 지나도 그
+  줄이 끝나고 조용함이 찰 때까지 붙든다. 공용 조각을 잇지 않는 등록은 `grid_shared.leave_js()` 글을 제 등록 글 앞에 잇는다.
 - **보이는 로딩.** 편집기 구역 본문은 구역 칸(`fragment_scope.box_key(key)` — key 접두 `SCOPE_BOX_PREFIX` `capa_scope_`)
   안에 그린다(`editor_scope(box=True)` 기본, 손수 두면 `scope_box`). 회차 표지가 「돈다」 로 바뀐 순간 구역 밖 화면 탭
   줄이 낡음이 아니고 구역 칸 안만 낡음이면 `leave.js` 지킴이(`watchScopeRuns` — 탭 줄이 건다)가 문서 뿌리에
