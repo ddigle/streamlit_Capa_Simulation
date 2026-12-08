@@ -629,3 +629,21 @@ def test_an_unexpected_error_prints_a_masked_traceback(tmp_path: Path) -> None:
     assert "Traceback" in err and "IndexError: 코드 결함 <주소> <버킷> <프로필>" in err, err
     _assert_no_value(out, "stdout", endpoint, home)
     _assert_no_value(err, "stderr", endpoint, home)
+
+
+@pytest.mark.parametrize("operation", ["list-objects-v2", "get-object"])
+def test_a_copy_refused_by_the_store_ends_with_the_store_word(
+    rig: SimpleNamespace, tmp_path_factory: pytest.TempPathFactory, operation: str
+) -> None:
+    """런북 6-4 「사본 받기」 의 거절 갈래가 기대는 끝 줄 — PC 프로필의 키가 끝나 목록 · 받기가
+    거절되면 `fetch-copy 멈춤 저장소가 거절` 이다(스크립트가 받지 않은 요청의 「요청 거절」 이
+    아니다)."""
+    assert _run(rig, "init", "--keep-writer")[0] == 0
+    _fail(rig, operation)
+
+    code, printed = _run(rig, "fetch-copy", "--to", str(tmp_path_factory.mktemp("copy") / "f"))
+
+    assert code == 1
+    _assert_hidden(printed, operation)
+    last = printed.splitlines()[-1]
+    assert last.startswith("전송용 요약: fetch-copy 멈춤 저장소가 거절; 종료 1"), last
