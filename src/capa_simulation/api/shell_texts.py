@@ -1,11 +1,13 @@
 # Purpose: React 판 바깥 틀 새 글 표 — 지금 탭 줄 · 알림 칸 글 표에 없는 새 앱 몫 글을 둔다.
 
-"""React 바깥 틀 새 글 — 탭 줄(개편 shell-01 · shell-03 — 장부 F10) · Alarm 판(views-14).
+"""React 바깥 틀 새 글 — 탭 줄(개편 shell-01 · shell-03 — 장부 F10) · Alarm 판 · 세션 띠.
 
 지금 앱 파일(`components/page_tabs.py` · `components/alert_center.py`)은 고치지 않고 새 앱에만 있는
 글은 여기 둔다. `scripts/export_shell_manifest.py` 가 지금 `page_tabs.TEXT` · `alert_center.TEXT`
 에서 고른 글에 이 표들을 합쳐 껍데기 목록 `texts.tabs` · `texts.alarm` 으로 싣는다(열쇠가 지금 글과
-겹치면 생성기가 멈춘다). 낱말은 이 한 곳에서 정한다(UI-TXT-06).
+겹치면 생성기가 멈춘다). 세션 띠 글(`SESSION_TEXT`)은 서버에 닿지 않을 때도 서야 해서 껍데기 목록이
+아니라 `scripts/export_session_texts.py` 가 화면 생성물(`frontend/src/text/gen/session.ts`)로
+싣는다. 낱말은 이 한 곳에서 정한다(UI-TXT-06).
 """
 
 from __future__ import annotations
@@ -32,4 +34,13 @@ ALARM_TEXT: Final[dict[str, str]] = {
     # 고르기 이름은 읽기 도구 몫이고, 첫 선택지는 거르지 않음이다.
     "process_filter": "공정 거르기",
     "all_processes": "모든 공정",
+}
+
+SESSION_TEXT: Final[dict[str, str]] = {
+    # 앞단이 오래 걸린 요청 하나를 끊었고(504 등 — 창구 머리 없는 5xx) 다시 물은 서버는 떠 있을
+    # 때의 띠 글(장부 D3 — 새 앱 몫, 지금 앱에는 회차가 앞단에 끊기는 자리가 없다). 지금 재시작 ·
+    # 기다림 띠와 같은 자리 · 같은 꼴이고, 단추는 그 화면 값을 다시 받는다(쓰기는 다시 보내지
+    # 않는다).
+    "cut": "응답이 오래 걸려 요청이 중간에 끊겼습니다 — 서버는 떠 있습니다.",
+    "retry": "다시 시도",
 }
