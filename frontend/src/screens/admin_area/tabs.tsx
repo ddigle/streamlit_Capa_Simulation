@@ -605,14 +605,19 @@ export function RouteExceptionsTab(props: { blocks: Blocks }) {
   const history = block<RawTable>(props.blocks, B('route_exceptions.history'))
   const [picks, setPicks] = useScreenValue<{ seq: number; picks: Record<string, string[]> } | null>(SCREEN, 'route_exceptions.picks', null)
   const saver = useSaver()
+  // 저장한 새 판 — 묶음이 그 판을 다시 실어 올 때까지 단추를 잠근다. 그 사이의 둘째 누름은 지난 판이라 창구가 409 로 거절한다
+  // (지금 탭은 제 저장 짝을 알아봐 성공을 다시 알린다 — 새 화면은 누름이 서지 않게 막는다).
+  const [awaiting, setAwaiting] = useState<number | null>(null)
   if (!route) return null
   const held = picks && picks.seq === route.seq ? picks.picks : Object.fromEntries(route.formulas.map((item) => [item.id, item.picked]))
   const locked = route.lock !== null
+  const settling = awaiting !== null && route.seq < awaiting
   const save = async () => {
     const answer = await saver.run('POST', '/admin/route-exceptions', { picks: held, expected_seq: route.seq })
     if (!answer) return
     flash(answer.message, answer.ok ? (answer.data?.saved ? 'success' : 'info') : 'error')
     if (answer.ok) setPicks(null)
+    if (answer.ok && answer.data?.saved && typeof answer.data.seq === 'number') setAwaiting(answer.data.seq)
   }
   return (
     <div className="adm-tab-body" data-key="admin_area_route_exceptions">
@@ -646,7 +651,14 @@ export function RouteExceptionsTab(props: { blocks: Blocks }) {
         </fieldset>
       ))}
       <div className="adm-row">
-        <Button label={route.save} icon="save" disabled={locked || saver.busy} help={route.lock ?? route.save_help} onClick={save} name="admin_route_exception_save" />
+        <Button
+          label={route.save}
+          icon="save"
+          disabled={locked || saver.busy || settling}
+          help={route.lock ?? route.save_help}
+          onClick={save}
+          name="admin_route_exception_save"
+        />
       </div>
       {history ? <DataTable screen={SCREEN} name="route_exceptions_history" table={toTable(history)} label="부하 예외 판 이력" /> : null}
     </div>
