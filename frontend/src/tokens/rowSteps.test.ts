@@ -125,4 +125,15 @@ describe('표 줄 높이 단계 토큰', () => {
     expect(sized.filter(([heads]) => /\.qcalc-table/.test(heads))).toEqual([])
     expect(walk().filter((name) => /\.tsx?$/.test(name) && read(name).includes('qcalc-table'))).toEqual([])
   })
+
+  it('쓰는 곳 없는 .qcalc-table 선택자는 필요 단축 서식 어디에도 남지 않는다 — 판정 · 마감 칸 칠과 붙박은 칸은 .qcalc-result · .qcalc-editor 몫', () => {
+    const css = read('screens/required_shortening/shortening.css')
+    expect(rules(css).filter(([heads]) => /\.qcalc-table\b/.test(heads))).toEqual([])
+    expect(walk().filter((name) => read(name).includes('qcalc-table'))).toEqual([])
+    for (const tone of ["td[data-tone='ok']", "td[data-tone='warn']", "td[data-tone='bad']", "td[data-deadline='past']", "td[data-deadline='due']"]) {
+      const body = rule(css, `.qcalc-result ${tone}`)
+      expect(body['background'] ?? body['color']).toBeTruthy()
+    }
+    expect(rule(css, '.qcalc-editor tbody th')['position']).toBe('sticky')
+  })
 })

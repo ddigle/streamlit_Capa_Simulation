@@ -1029,21 +1029,17 @@
 .qcalc-clearance {
   height: 28px;
 }
-.qcalc-editor,
-.qcalc-table {
+.qcalc-editor {
   overflow: auto;
   border: var(--capa-bar-outline-width, 1px) solid var(--st-dataframe-border-color, var(--capa-border));
   border-radius: var(--st-base-radius, 8px);
 }
-.qcalc-editor table,
-.qcalc-table table {
+.qcalc-editor table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
-}
-.qcalc-editor table {
   table-layout: fixed;
   min-width: 266px;
 }
@@ -1067,26 +1063,19 @@
   color: var(--capa-text-muted);
   font-weight: 400;
 }
-.qcalc-editor tr > :last-child,
-.qcalc-table tr > :last-child {
+.qcalc-editor tr > :last-child {
   border-right: 0;
 }
-.qcalc-editor tbody tr:last-child > *,
-.qcalc-table tbody tr:last-child > * {
+.qcalc-editor tbody tr:last-child > * {
   border-bottom: 0;
 }
 /* 읽기만 하는 「월」 · 호기 이름은 붙박은 칸(색인처럼 흐린 글자). */
-.qcalc-editor tbody th,
-.qcalc-table [data-pinned] {
+.qcalc-editor tbody th {
   position: sticky;
   left: 0;
   background: var(--capa-surface);
   color: var(--capa-text-muted);
   font-weight: 400;
-}
-.qcalc-table thead [data-pinned] {
-  z-index: 2;
-  background: var(--st-dataframe-header-background-color, var(--capa-surface-classification));
 }
 .qcalc-editor td {
   padding: 0;
@@ -1101,8 +1090,7 @@
   color: var(--capa-text);
   font: inherit;
 }
-.qcalc-editor td[data-align='right'] input,
-.qcalc-table td[data-align='right'] {
+.qcalc-editor td[data-align='right'] input {
   text-align: right;
 }
 .qcalc-editor input:focus-visible {
@@ -1136,28 +1124,22 @@
   color: var(--capa-text-muted);
 }
 /* 판정 · 마감 칸 — 상태색을 표 면에 섞은 옅은 면(지금 _tint: 충족 0.16 · 목표 없음 0.28 · 부족 0.26). */
-.qcalc-table td[data-tone='ok'],
 .qcalc-result td[data-tone='ok'] {
   background: color-mix(in srgb, var(--capa-accent) 16%, var(--capa-surface));
   color: var(--capa-text);
 }
-.qcalc-table td[data-tone='warn'],
 .qcalc-result td[data-tone='warn'] {
   background: color-mix(in srgb, var(--capa-status-warning) 28%, var(--capa-surface));
   color: var(--capa-text);
 }
-.qcalc-table td[data-tone='bad'],
-.qcalc-table td[data-deadline='past'],
 .qcalc-result td[data-tone='bad'],
 .qcalc-result td[data-deadline='past'] {
   background: color-mix(in srgb, var(--capa-status-shortage) 26%, var(--capa-surface));
   color: var(--capa-text);
 }
-.qcalc-table td[data-deadline='due'],
 .qcalc-result td[data-deadline='due'] {
   color: var(--capa-accent);
 }
-.qcalc-table tr[data-mark='leftover'] td,
 .qcalc-result tr[data-mark='leftover'] td {
   color: var(--capa-text-muted);
 }
