@@ -249,6 +249,24 @@ describe('앞 답(흐림) 따라가기 — 새 답의 표가 줄어 떠난 차�
     expect(document.activeElement).toBe(rows(view.container)[0])
   })
 
+  it('흐림 동안 키 입력 뒤 누름 없이 초점이 body 로 떨어졌으면 키를 누름으로 세지 않아 줄 요소가 빠질 때 옮겨 간 같은 줄을 다시 찾는다', async () => {
+    const before = table([C, A])
+    const { view, draw } = staticHost(before)
+    await leaveFromA(view, draw, before)
+    askReturn('static_capa')
+    await draw(before, true, true)
+    const row = rows(view.container)[1] as HTMLTableRowElement
+    expect(document.activeElement).toBe(row)
+    fireEvent.keyDown(row, { key: 'PageDown' })
+    fireEvent.keyUp(row, { key: 'PageDown' })
+    row.blur()
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(document.body)
+    await draw(table([A]), true, false)
+    await waitFor(() => expect(focusedName()).toBe('26.12 · DEMO-공정 A'))
+    expect(document.activeElement).toBe(rows(view.container)[0])
+  })
+
   it('흐림 동안 사용자가 빈 자리를 눌러 초점이 body 로 갔으면 줄 요소가 빠져도 다시 찾지 않는다(누름 없이 떨어진 초점과 가름)', async () => {
     const before = table([C, A])
     const { view, draw } = staticHost(before)
