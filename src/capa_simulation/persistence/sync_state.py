@@ -56,6 +56,10 @@ GENERATION_FILENAME: Final = "sync_generation.json"
 GENERATION_SCHEMA_VERSION: Final = 1
 HEARTBEAT_INTERVAL_SECONDS: Final = 10.0
 HEARTBEAT_STALE_SECONDS: Final = 90.0
+# 상태 파일 바꿔치기가 Windows 의 남이 쥔 파일 거절(접근 거부 5 · 공유 위반 32)일 때 다시
+# 시도하기 전 쉼(초). 합이 1초 아래다 — 표시 쓰기는 `_STATE_LOCK` 을 쥔 채 저장 경로에서 돈다.
+_REPLACE_RETRY_PAUSES: Final = (0.05, 0.1, 0.2, 0.4)
+_WINDOWS_HELD_FILE_ERRORS: Final = frozenset({5, 32})
 
 # managed 모드에서 boot 가 한 번 등록한다. 비어 있으면 이 모듈은 아무 일도 하지 않는다.
 _ENABLED: dict[Path, DatasetName] = {}
@@ -375,6 +379,33 @@ def _dirty_counters(payload: Mapping[str, Any]) -> tuple[bool, int, int]:
     return flag or dirty_seq > cleared_seq, dirty_seq, cleared_seq
 
 
+def _pause(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def _held_by_another_program(error: PermissionError) -> bool:
+    """Windows 가 남이 쥔 파일에 내는 거절인가. `winerror` 칸은 Windows 의 `OSError` 에만 있다."""
+    return getattr(error, "winerror", None) in _WINDOWS_HELD_FILE_ERRORS
+
+
+def _replace_file(source: str, target: Path) -> None:
+    """`os.replace` 를 Windows 의 남이 쥔 파일 거절일 때만 쉼을 두고 다시 시도한다.
+
+    백신 · 색인 프로그램은 막 쓰고 닫은 파일을 잠깐 쥔다 — 상태 파일은 짧은 사이에 여러 번 새 파일로
+    바뀌어 그 쥠에 걸리기 쉽다. 다른 OS · 다른 예외는 첫 실패를, 끝까지 거절되면 마지막 거절을
+    감싸지 않고 그대로 올린다.
+    """
+    for pause in _REPLACE_RETRY_PAUSES:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError as error:
+            if not _held_by_another_program(error):
+                raise
+        _pause(pause)
+    os.replace(source, target)
+
+
 def _write_json_atomically(path: Path, text: str) -> None:
     """임시파일에 쓰고 바꿔치기한다. 중간에 죽어도 반쪽 파일이 남지 않는다."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -384,7 +415,7 @@ def _write_json_atomically(path: Path, text: str) -> None:
     try:
         with handle:
             handle.write(text)
-        os.replace(handle.name, path)
+        _replace_file(handle.name, path)
     except OSError:
         Path(handle.name).unlink(missing_ok=True)
         raise
