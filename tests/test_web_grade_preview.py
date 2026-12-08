@@ -321,18 +321,14 @@ def test_screen_texts_and_the_diagnostic_fold_follow_the_preview(signed_in: list
         assert production_plan._revision_tail("적용했습니다.").endswith(REVISION_SAVE_TAIL)
 
 
-def test_the_teaser_follows_the_preview(host: Any, signed_in: list[str]) -> None:
-    """지금 `test_the_teaser_follows_the_preview_and_hides_from_everyone_with_sso_off` — 운영 서버의
-    개발자에게 서는 입장 화면 티저(구현 중 화면 몫)가 「이 등급으로 보기」 동안은 없다."""
-    from capa_simulation.components.intro_overlay import INTRODUCE_TEASER_PATH
-
-    assert INTRODUCE_TEASER_PATH.is_file()
-    _status, body = _get(host, "/intro/summary")
-    assert body["data"]["teaser"] == {"available": True}
-    _status, body = _get(host, "/intro/summary", preview=grades.MANAGER)
-    assert body["data"]["teaser"] == {"available": False}
+def test_the_teaser_is_gone_for_every_grade_and_preview(host: Any, signed_in: list[str]) -> None:
+    """지금 입장 화면은 40초 티저를 걷었다(Introduce 는 바탕 영상 — 운영 서버에서도
+    누구에게나) — 운영 서버의 개발자도 「이 등급으로 보기」 동안도 티저 칸 · 창구가 없다."""
+    for preview in (None, grades.MANAGER):
+        _status, body = _get(host, "/intro/summary", preview=preview)
+        assert body["data"]["teaser"] == {"available": False}
     shown = http(host, "GET", V + "/intro/teaser", headers={"x-capa-tab": "tab-preview"})
-    assert shown.status == 200 and str(shown.header("content-type")).startswith("text/html")
+    assert shown.status == 404 and json.loads(shown.body)["error"] == "no_teaser"
     hidden = http(
         host, "GET", V + "/intro/teaser", headers={"x-capa-tab": "tab-preview", PREVIEW: "manager"}
     )

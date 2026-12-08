@@ -299,7 +299,18 @@ def test_a_stop_draws_the_locked_scene_with_hm01(
 # 알려진 예외 하나 — 오류 · 빈 상태 알림 표지(`data_error_mark.data_error_note` → `alerts._base`)가
 # 화면 칸(`alerts.current_page`)을 세션에서 읽는다(읽기만 — Static Capa 멈춤 장면과 같은 공용
 # 길). 공용 함수를 고치는 일은 이 갈래 밖이라 남긴다(open point). 그 밖의 닿음은 없어야 한다.
-KNOWN_PAGE_READ = "alerts.py:671"
+# 줄 번호는 `current_page` 의 세션 읽기 줄에서 센다 — alerts.py 앞쪽이 늘어도 같은 자리를 가리킨다.
+def _known_page_read() -> str:
+    import inspect
+
+    from capa_simulation import alerts
+
+    lines, start = inspect.getsourcelines(alerts.current_page)
+    offset = next(i for i, line in enumerate(lines) if "st.session_state.get(PAGE_KEY)" in line)
+    return f"alerts.py:{start + offset}"
+
+
+KNOWN_PAGE_READ = _known_page_read()
 
 
 def _beyond_known_page_read(touched: list[str]) -> list[str]:

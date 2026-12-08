@@ -31,9 +31,9 @@ found」 거름 ·
   같은 함수 · 같은 서버 캐시, GAP 까지 미루지 않고 짓는다) + 티저 칸(`teaser.available`). 지문 덩이
   `home/intro.summary` 는 그 값에서 서버 날짜에 기대는 기본 창 첫 달(`start`)을 뺀
   칸들이다(`SUMMARY_PICK`).
-- `GET /intro/teaser` — 40초 티저 본문(`text/html`). 운영 서버에서는 화면 등급 개발자에게만(지금
-  `intro_summary.teaser_payload` — 구현 중 화면 숨김과 같은 동작 `screen.unfinished`). 없거나 못
-  읽으면 404.
+- `GET /intro/teaser` — 늘 404. 지금 입장 화면이 40초 티저(`capa-teaser.html` · `teaser` trigger)를
+  걷고 Introduce 를 바탕 영상(`static/intro/` — 섬 data `videos`)으로 바꿔 티저 본문이 없다. 막힌
+  등급(`screen.unfinished` 밖)의 읽기는 감사 한 줄을 그대로 남긴다(`read_gate`).
 
 **Streamlit 몫.** 요약 재료가 `st.cache_data` · 세션 조각 때문에 Streamlit 을 import 하므로(계산
 입구
@@ -182,11 +182,9 @@ def label_parts() -> dict[str, Any]:
 
 
 def teaser_available() -> bool:
-    """티저가 있는가 — 운영 서버에서는 화면 등급 개발자에게만(지금 `teaser_payload` 의 판정)."""
-    from capa_simulation.auth import grades
-    from capa_simulation.components.intro_overlay import INTRODUCE_TEASER_PATH
-
-    return grades.allowed("screen.unfinished") and INTRODUCE_TEASER_PATH.is_file()
+    """티저가 있는가 — 늘 거짓. 지금 입장 화면은 40초 티저를 걷었다(Introduce 는 섬이 그리는 바탕
+    영상). 칸은 새 화면이 읽는 꼴 그대로 둔다(`teaser.available`)."""
+    return False
 
 
 def summary_payload(database: str) -> dict[str, Any]:
@@ -261,20 +259,14 @@ def summary_route(request: Request) -> JSONResponse:
 
 
 def teaser_route(request: Request) -> Response:
-    """티저 본문 — 지금 화면이 `teaser` trigger 로 달라고 한 회차에 싣던 글 그대로(`text/html`)."""
+    """티저 본문 — 지금 입장 화면에 티저가 없어 늘 404(`no_teaser`)."""
     from capa_simulation.api import read_gate
     from capa_simulation.api.app import refusal
-    from capa_simulation.components.intro_overlay import INTRODUCE_TEASER_PATH
 
     # 등급으로 막힌 읽기는 감사 한 줄(`read_gate` — 끝 검토 R6). 답은 앞 판 그대로 404 다(있는지도
     # 말하지 않음). 화면은 `teaser.available` 일 때만 부르므로 주소를 친 때에만 선다.
-    if read_gate.refused("screen.unfinished") or not INTRODUCE_TEASER_PATH.is_file():
-        return refusal(404, "no_teaser", "소개 자료가 없습니다.")
-    try:
-        text = INTRODUCE_TEASER_PATH.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return refusal(404, "no_teaser", "소개 자료가 없습니다.")
-    return Response(text, media_type="text/html; charset=utf-8")
+    read_gate.refused("screen.unfinished")
+    return refusal(404, "no_teaser", "소개 자료가 없습니다.")
 
 
 def routes() -> list[Route]:

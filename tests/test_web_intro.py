@@ -138,26 +138,21 @@ def test_the_summary_is_the_first_run_summary_with_its_fingerprint_block(host: A
         key: summary.get(key) for key in intro_view.SUMMARY_PICK
     }
     assert "start" in summary and "start" not in data["blocks"][intro_view.SUMMARY_BLOCK]
-    assert data["teaser"] == {"available": True}
+    assert data["teaser"] == {"available": False}
     assert set(data["meta"]) >= {"today", "input"}
 
 
-def test_the_teaser_is_served_to_a_developer_only(
-    host: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_teaser_is_gone_and_the_films_ride_the_island_data(host: Any) -> None:
+    """지금 입장 화면은 40초 티저를 걷고 Introduce 를 바탕 영상으로 바꿨다 — 티저 창구는
+    개발자에게도 404 이고, 섬 data 의 영상 목록(`videos`)은 지금 `intro_overlay._data()` 와
+    같으며 그 파일은 새 서버가 `/app/static/…` 으로 내준다."""
     response = http(host, "GET", "/api/v1/intro/teaser")
-    assert response.status == 200
-    assert (response.header("content-type") or "").startswith("text/html")
-    assert response.body.decode("utf-8") == intro_overlay.INTRODUCE_TEASER_PATH.read_text(
-        encoding="utf-8"
-    )
-    # 운영 서버의 개발자 아래 등급 — 티저 칸도 창구도 없다(지금 teaser_payload 와 같은 판정).
-    from capa_simulation.auth import grades
-
-    real = grades.allowed
-    monkeypatch.setattr(
-        grades, "allowed", lambda action: False if action == "screen.unfinished" else real(action)
-    )
-    assert http(host, "GET", "/api/v1/intro/teaser").status == 404
+    assert response.status == 404 and json.loads(response.body)["error"] == "no_teaser"
     data = json.loads(http(host, "GET", "/api/v1/intro/summary").body)["data"]
     assert data["teaser"] == {"available": False}
+    shell = json.loads(http(host, "GET", "/api/v1/intro/shell").body)["data"]
+    assert shell["data"]["videos"] == intro_overlay._data()["videos"] != []
+    first = shell["data"]["videos"][0]
+    for key in ("video", "poster"):
+        served = http(host, "GET", "/" + first[key])
+        assert served.status == 200, first[key]

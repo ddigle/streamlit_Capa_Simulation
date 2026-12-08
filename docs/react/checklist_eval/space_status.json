@@ -3,10 +3,10 @@
  "scope": "Space 현황 477항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 198,
-  "통과": 183,
+  "통과": 182,
   "코드": 58,
-  "장치": 17,
-  "장면": 23,
+  "장치": 16,
+  "장면": 22,
   "부분": 1,
   "확인 안 함": 9,
   "해당 없음": 3
@@ -3637,15 +3637,6 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
-   "id": "test_space_unit_search::test_a_refused_open_leaves_no_focus_and_still_clears_the_box",
-   "confidence": "중",
-   "verdict": "장치",
-   "note": "세션 칸 · 회차 장치 — React 는 화면 값 · 서버 편집본으로 지킨다",
-   "sentence": "층 열기가 거절된 고르기(층 사용 초안이 있는데 체크 없이 온 옛 브라우저의 값 — 거름 `floor_open_allowed` 가 거짓)는 층을 열지 않고 맞춤 대상 · 고른 호기를 남기지 않으며 칸은 비운다."
-  },
-  {
-   "owner": "space_status",
    "evidence": "서버 시험(tests/test_web_space_texts.py::test_the_search_miss_notice_is_the_page_text[TRAY-01 · N-01 · OUT-01] — 지금 화면과 같은 합성 fleet)",
    "id": "test_space_unit_search::test_a_unit_off_the_drawing_opens_its_floor_and_says_why_in_the_alarm",
    "confidence": "중",
@@ -3691,30 +3682,12 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
-   "id": "test_space_unit_search::test_the_search_asks_in_a_popover_while_a_floor_draft_waits",
-   "confidence": "중",
-   "verdict": "장면",
-   "note": "찾을 글이 시험의 합성 id · 위젯 key 뿐 — 기본 표본 화면에 서지 않음",
-   "sentence": "층 사용 편집 초안이 있는 동안은 바로 가기와 같은 팝오버 — 「변경을 버리고 열기」 체크 전에는 고르기가 잠긴다(설계 규칙 UI-STA-02). 체크한 뒤 고르면 연다(버리겠다고 답한 열기)."
-  },
-  {
-   "owner": "space_status",
    "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_search_judges_on_the_day_the_opened_floor_draws_while_the_fab_is_edited — 바탕 코드에서 짐) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄) · 두 앱 브라우저 장면(10차 — worklog react-trial/w10-space/out/search-a.json: 색 기준 「필요 단축」 · FAB 에서 「설비 찾기」 DEMO-WSO-021 Enter → C1 1F 가 열리고 층 칸 누른 호기 상세 「DEMO-WSO-021 · Wafer Sorter · DEMO-MDL-15 · C1 1F −22일 여유 Qual 일정 2027-09-20 → 2027-08-29 …」 가 두 앱 같은 글 — 지금 _pick_unit)",
    "id": "test_space_unit_search::test_the_search_judges_a_unit_on_the_day_the_opened_floor_draws",
    "confidence": "중",
    "verdict": "통과",
    "note": "9차 고침: 「필요 단축」 · FAB 배치 편집 중 찾기의 후보 자리 · 알림 날을 연 층이 그릴 날(오늘)로 가름(지금 search_as_of) — SOON-OUT 맞춤만 · PAST-OUT 「오늘에 반출/이설 마침」 지금 화면과 같은 글. 「필요 단축」 찾기는 맞춘 호기를 층 칸 누른 호기로도 쥠(지금 _pick_unit — vitest)",
    "sentence": "색 기준 「필요 단축」 이면 연 층은 오늘로 선다 — FAB 배치 편집 중(필요 단축이 쉬어 FAB 은 세션 기준일)에 찾아도 후보의 자리 · 알림 날은 연 층이 그릴 날이다. 맞춤은 그 도면이 그 날 그리는 호기에만 실리고, 그 날 빠진 호기는 그 날로 알린다(세션 기준일은 반출일 너머)."
-  },
-  {
-   "owner": "space_status",
-   "evidence": "화면 글",
-   "id": "test_space_unit_search::test_the_search_stands_only_on_the_fab_right_under_the_place_row",
-   "confidence": "중",
-   "verdict": "통과",
-   "note": "찾을 글이 새 앱 화면 · 풍선 · 창구 글에 섰다(corpus)",
-   "sentence": "FAB 전체에만 — 자리 줄 바로 밑, 배치 편집 토글 위 한 줄. 라벨은 접고 자리 글이 「설비 찾기」 이며 값은 비어 선다. 선택지는 층이 정해진 설비명(층 미정 FLOAT-01 은 없다)이고 층 · 상태를 붙이지 않는다. 층 상세에는 서지 않는다."
   },
   {
    "owner": "space_status",
