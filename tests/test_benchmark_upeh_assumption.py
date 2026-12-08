@@ -164,8 +164,13 @@ def test_a_migrated_copy_says_so_only_when_it_was_needed(copy_folder: Path) -> N
 
 
 def _counts(result: dict[str, object]) -> dict[str, object]:
-    """초를 뺀 결과 — 같은 표를 두 번 잰 결과를 견준다."""
-    return {key: value for key, value in result.items() if not str(key).endswith("_seconds")}
+    """초와 초로 정하는 판정(`verdict` — 1초 문턱)을 뺀 결과 — 같은 표를 두 번 잰 결과를 견준다.
+    판정까지 견주면 관문처럼 무거운 때 한쪽만 1초를 넘어 갈린다."""
+    return {
+        key: value
+        for key, value in result.items()
+        if not str(key).endswith("_seconds") and key != "verdict"
+    }
 
 
 def _rewound_folder(copy_folder: Path, target: Path, rewind: Callable[[Path, Path], Path]) -> Path:
