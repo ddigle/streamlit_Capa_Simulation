@@ -868,7 +868,8 @@ def test_route_factors_are_read_per_key_from_the_source_route_rows() -> None:
 
 
 def test_measured_wafer_load_moves_the_measurement_ratios_onto_the_load() -> None:
-    """측정률은 대당 Capa 의 분모다. 비었거나 0 이면 계산과 같이 1.0 이다."""
+    """측정률은 대당 Capa 의 분모다. 비었거나 행이 없으면 계산과 같이 1.0, 값 0 이면 그 경로
+    소요가 0 이라 이 값도 0 이다."""
     keys = ratio_groups(_sixty_fold_paths()).frame.loc[:, REQB_COLUMNS].iloc[:3]
     required = keys.assign(부하량=[10.0, 10.0, 10.0])
     performance = [key for key in REQB_COLUMNS if key not in {"Capa Code", "Customer", "CS"}]
@@ -880,7 +881,8 @@ def test_measured_wafer_load_moves_the_measurement_ratios_onto_the_load() -> Non
 
     load = measured_wafer_load(required, tables)
 
-    assert load.tolist() == pytest.approx([2.0, 10.0, 10.0])
+    # 첫 키 0.5 × 0.4, 둘째 키 Lot 0(→ 0), 셋째 키 행 없음 둘(→ 1.0 · 1.0).
+    assert load.tolist() == pytest.approx([2.0, 0.0, 10.0])
 
 
 # ------------------------------------------------------------------ 계획 행으로 접음

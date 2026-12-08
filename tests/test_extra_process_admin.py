@@ -188,7 +188,7 @@ def test_a_fake_source_imports_previews_and_applies_a_pack(database: Path) -> No
     app.button(key=IMPORT_BUTTON_KEY).click().run()
     assert not app.exception, [item.message for item in app.exception]
     assert any("가짜 적용 전 판 1" in text for text in _captions(app))
-    assert any("측정률 빈칸 → 1.0 2칸 · 0 → 1.0 으로 셈 0칸" in text for text in _captions(app))
+    assert any("측정률 빈칸 → 1.0 2칸 · 0 → 소요 0 0칸" in text for text in _captions(app))
     # 지금 판과의 차이 · 되돌리는 칸은 시험 계산 없이 「적용」 위 값 줄에 선다(설계 3-4 의 5 · 6).
     assert any(
         text.startswith("더한 공정 2 · 뺀 공정 0 · 바뀐 칸 ")
@@ -264,7 +264,7 @@ def test_a_zero_ratio_pack_is_accepted_with_its_cell_count(database: Path) -> No
 
     app.button(key=IMPORT_BUTTON_KEY).click().run()
 
-    assert any("0 → 1.0 으로 셈 1칸" in text for text in _captions(app))
+    assert any("0 → 소요 0 1칸" in text for text in _captions(app))
     assert not app.button(key=APPLY_BUTTON_KEY).disabled
 
 

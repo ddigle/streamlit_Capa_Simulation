@@ -100,10 +100,27 @@ NEGATIVE_EXCLUDED_COLUMNS = (
     ("Lot 측정률", "Lot 측정률 음수"),
 )
 
-# 측정률 0 은 측정 대상이 아닌 경로로 보고 빈 값과 같이 1.0 을 적용한다. 분모라서 0 을
-# 그대로 두면 나눌 수 없어 예전에는 행을 통째로 뺐지만, 원천에서 0 과 빈 값이 같은 뜻으로
-# 들어오는 것이 확인돼 같은 규칙으로 맞췄다. 음수는 입력 오류라 그대로 제외한다.
-MEASUREMENT_RATIO_ZERO_DEFAULT = 1.0
+# 측정률의 빈 값과 행 없음에 쓰는 중립값 — 「측정으로 깎이지 않는다」. 지어낸 수가 아니다.
+MEASUREMENT_RATIO_NEUTRAL = 1.0
+# 측정률 **값 0** 은 「측정 0%」 — 그 경로는 그 STEP 을 지나지 않아 소요가 0 이다(원천과 같다,
+# 2026-12-08 사용자 결정 — 사내 리뷰 202612011100 발견 4). 분모가 0 이라 대당 Capa 는 수가 없다.
+# 그래서 경로를 빼지 않고 남기되 대당 Capa 칸을 비우고, 소요대수가 그 경로를 0 으로
+# 센다(`required_equipment`). 빼면 「대당 Capa 없음」 으로 세어 고칠 것이 없는 경고가 늘 뜨고,
+# 1.0 으로 메우면 그 경로 소요가 원천보다 크다. 빈 값 · 행 없음은 중립값 그대로다.
+MEASUREMENT_RATIO_COLUMNS = ("Lot 측정률", "WF측정률")
+
+
+def zero_measured(frame: pd.DataFrame) -> pd.Series:
+    """두 측정률 가운데 하나라도 값 0 인 행 — 대당 Capa 칸이 비고 그 경로 소요가 0 이다.
+
+    빈 값(NaN)은 0 이 아니다 — 계산은 빈 값 · 행 없음을 중립값으로 메운 뒤에 부른다. 공정 Capa
+    상세의 경로 인자 검산(`process_capa_detail.route_factor_product`)도 같은 판정을 쓴다.
+    """
+    mask = pd.Series(False, index=frame.index)
+    for column in MEASUREMENT_RATIO_COLUMNS:
+        mask |= pd.to_numeric(frame[column], errors="coerce").eq(0).fillna(False).astype(bool)
+    return mask
+
 
 # Main 행 UPEH 가 0 이하면 대당 Capa 도 0 이 된다. 예전에는 `대당 Capa 0 이하` 로만 적혀
 # 분모·분자 어느 쪽이 문제인지 알 수 없었다. 원천 접힘으로 0 이 저장되는 일이 실제로 있어
@@ -261,8 +278,8 @@ def calculate_unit_capacity(
         (vital, VITAL_KEYS, "편중률", "RQ_VITAL", None),
         (module, MODULE_KEYS, "모듈수", "RQ_MODULE", None),
         (run_day, RUN_DAY_KEYS, "RUN_DAY", "RQ_RUN_DAY", None),
-        (lot_ratio, PERFORMANCE_KEYS, "Lot 측정률", "RQ_LOT_RATIO", 1.0),
-        (wf_ratio, PERFORMANCE_KEYS, "WF측정률", "RQ_WF_RATIO", 1.0),
+        (lot_ratio, PERFORMANCE_KEYS, "Lot 측정률", "RQ_LOT_RATIO", MEASUREMENT_RATIO_NEUTRAL),
+        (wf_ratio, PERFORMANCE_KEYS, "WF측정률", "RQ_WF_RATIO", MEASUREMENT_RATIO_NEUTRAL),
     ):
         result, check = _join_reference(
             result,
@@ -278,8 +295,8 @@ def calculate_unit_capacity(
     check_columns = [column for check in pending for column in check.columns]
 
     # 계산 대상 행을 먼저 확정한다. 어차피 빠질 행의 다른 기준값 때문에 화면 전체가 멈추면 그 값을
-    # 고칠 편집기조차 열리지 않는다. 0 을 1.0 으로 올리는 것이 먼저다 — 뒤에 두면 이미 뺀 행을
-    # 되살릴 수 없다. 빈 값·숫자 아님·연결값 없음 칸은 비교가 거짓이라(NaN) 그 칸으로는 빠지지
+    # 고칠 편집기조차 열리지 않는다. 측정률 0 인 경로는 빠지지 않는다 — 남은 경로라 아래 검사를
+    # 그대로 받는다. 빈 값·숫자 아님·연결값 없음 칸은 비교가 거짓이라(NaN) 그 칸으로는 빠지지
     # 않는다 — 다른 칸으로 빠지지 않으면 아래 검사가 멈춘다.
     excluded_frames: list[pd.DataFrame] = []
     nonpositive_upeh = result["환산_UPEH"].le(0)
@@ -295,7 +312,6 @@ def calculate_unit_capacity(
     result = result.loc[~nonpositive_run_rate].copy()
 
     for column, reason in NEGATIVE_EXCLUDED_COLUMNS:
-        result[column] = result[column].mask(result[column].eq(0), MEASUREMENT_RATIO_ZERO_DEFAULT)
         negative_ratio = result[column].lt(0)
         excluded_frames.append(_exclusion_rows(result, negative_ratio, reason, check_columns))
         result = result.loc[~negative_ratio].copy()
@@ -315,6 +331,9 @@ def calculate_unit_capacity(
     ):
         _assert_positive(result, column, table_name, keys)
 
+    # 측정률 0 경로는 대당 Capa 칸이 빈다(`MEASUREMENT_RATIO_COLUMNS` 위 주석) — 0 으로 나누지
+    # 않는다.
+    zero = zero_measured(result)
     result["대당 Capa"] = (
         result["환산_UPEH"]
         * 24.0
@@ -322,12 +341,13 @@ def calculate_unit_capacity(
         / result["편중률"]
         * result["모듈수"]
         * result["RUN_DAY"]
-        / result["Lot 측정률"]
-        / result["WF측정률"]
+        / result["Lot 측정률"].mask(zero)
+        / result["WF측정률"].mask(zero)
     )
     # 여기까지 온 행은 모든 인자가 양수다(UPEH·CAPA_RUN_RATE 는 위에서 뺐고, 편중률·모듈수·
-    # RUN_DAY 는 하드 오류, 측정률은 0 → 1.0). 그래서 이 제외는 언더플로 같은 경우만 받는
-    # 마지막 안전망이다 — 사유를 보고 원인을 찾을 수 없으니 여기 걸리는 것이 정상은 아니다.
+    # RUN_DAY 는 하드 오류, 측정률은 양수이거나 0 — 0 이면 칸이 비어 이 비교에 걸리지 않는다).
+    # 그래서 이 제외는 언더플로 같은 경우만 받는 마지막 안전망이다 — 사유를 보고 원인을 찾을 수
+    # 없으니 여기 걸리는 것이 정상은 아니다.
     nonpositive_capacity = result["대당 Capa"].le(0)
     excluded_frames.append(_exclusion_rows(result, nonpositive_capacity, "대당 Capa 0 이하", []))
     result = result.loc[~nonpositive_capacity].copy()
@@ -525,9 +545,10 @@ def _join_reference(
 
     `missing_value_default` 가 **선언된 표만** 행이 없어도 그 값으로 이어 간다. 측정률
     둘이 그렇고, 1.0 은 「측정으로 깎이지 않는다」는 중립값이지 지어낸 수가 아니다 —
-    빈 값과 `0` 은 이미 같은 결정을 받고 있다(`MEASUREMENT_RATIO_ZERO_DEFAULT`,
-    `reference_transformer` 의 파생 단계, AGENTS.md 측정률 절). 행 부재만 하드 오류로
-    남아 있던 것을 같은 선 안으로 들인다.
+    빈 값은 이미 같은 결정을 받고 있다(`MEASUREMENT_RATIO_NEUTRAL`, `reference_transformer` 의
+    파생 단계, 규칙 6장 측정률 절). 값 `0` 은 중립값이 아니라 「측정 0%」 라 메우지 않는다 —
+    그 경로는 대당 Capa 칸이 비고 소요가 0 이다(`zero_measured`). 가정 건수(`assumed`)는 행이
+    없어 메운 경로만 센다.
 
     **나머지 표는 그대로 멈춘다.** 가동률·편중률·모듈수·가동일수에는 중립값이 없다.
     1.0 을 넣으면 「가동률 100%」 같은 거짓 주장이 되고, 기준정보가 통째로 빠진 배포에서도

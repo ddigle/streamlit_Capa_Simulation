@@ -266,7 +266,7 @@ def _longer_values(files: Files) -> Files:
 
 
 def _neutral_ratios(files: Files) -> Files:
-    """측정률 빈칸 · 0(1 과 같은 뜻), 대여 빈칸."""
+    """측정률 빈칸 · 0(편집기가 값 그대로 잇는 꼴), 대여 빈칸."""
     files = edited(
         files, P03, lambda rows: set_cell(rows, lambda r: r[0] == BOND, "Lot 측정률", "")
     )
@@ -482,7 +482,7 @@ def test_the_stock_template_is_all_carried_and_neutral_ratios_stay_editable() ->
         AOI: CARRY_ROUTES,
     }
     assert carried_processes(PACKS["편집기 몫 Bond"]) == {AOI: CARRY_ROUTES}
-    # 빈칸은 합치기가, 0 은 대당 Capa 가 1.0 으로 읽는다 — 편집기 몫이다.
+    # 빈칸은 합치기가 1.0 으로 읽고 0 은 편집기가 값 그대로 잇는다 — 편집기 몫이다.
     assert carried_processes(PACKS["측정률 빈칸 · 0"]) == {AOI: CARRY_ROUTES}
     assert MI_NAME not in carried_processes(PACKS["MI 더함"])
 

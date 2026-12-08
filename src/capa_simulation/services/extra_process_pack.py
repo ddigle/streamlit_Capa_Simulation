@@ -17,8 +17,9 @@ ZIP 하나다 — 낱장 한 벌은 `bundle_pack_files` 가 `pack_to_zip` 과 �
 칸 · 칸 수)이 어긋나면 뒤 검사를 하지 않고 거절한다. 판 번호 · sha 를 DB 의 판 이력과 견주는 V-02
 뒷부분은 `judge_pack` 이 따로 한다(순수 함수 — 가져오기 원천과 상관없이 같은 판정).
 
-**측정률**은 빈칸 · 0 을 1.0 으로 센다(원천과 같은 뜻 — 설계 D23 (나)). 거절하지 않고 칸 수를
-센다(`RatioCounts`) — 0 은 0 그대로 둔다(계산이 1.0 으로 읽는다).
+**측정률**은 빈칸을 1.0 으로 센다(설계 D23 (나)). 거절하지 않고 칸 수를 센다(`RatioCounts`) —
+0 은 0 그대로 둔다(계산이 「측정 0%」 로 읽어 그 경로 소요가 0 이다 — 원천과 같은 뜻, 규칙 6장
+측정률 절).
 
 **대소문자.** `WF 구분` 은 견줄 때 대소문자를 무시한다(02 `buffer` 와 03 `BUFFER` 는 같은 경로) —
 데이터 쪽 글자로 맞추는 것은 합치기(`extra_process_merge`)다. 공정 이름은 대소문자를 가른다(계산도
@@ -148,13 +149,13 @@ class PackProblem:
 
 @dataclass(frozen=True)
 class RatioCounts:
-    """측정률을 1.0 으로 센 칸 수 — 빈칸 · 0(설계 D23 (나) — 미리보기가 보인다)."""
+    """측정률 빈칸(1.0 으로 셈)과 0(그 경로 소요 0)의 칸 수 — 미리보기가 보인다(설계 D23 (나))."""
 
     blank: int = 0
     zero: int = 0
 
     def text(self) -> str:
-        return f"측정률 빈칸 → 1.0 {self.blank}칸 · 0 → 1.0 으로 셈 {self.zero}칸"
+        return f"측정률 빈칸 → 1.0 {self.blank}칸 · 0 → 소요 0 {self.zero}칸"
 
 
 @dataclass(frozen=True)
@@ -980,7 +981,7 @@ class _Checker:
                         file,
                         line_no,
                         column,
-                        "측정률 음수 — 빈칸 · 0(→ 1.0) · 0 보다 큰 수만",
+                        "측정률 음수 — 빈칸(→ 1.0) · 0(→ 소요 0) · 0 보다 큰 수만",
                     )
             period = self.period(file, line_no, cells)
             # 값이 틀린 줄도 꼴(제품 칸 · 양산구분)이 맞고 기간이 읽히면 남겨 덮임(V-13)이 한 번 더

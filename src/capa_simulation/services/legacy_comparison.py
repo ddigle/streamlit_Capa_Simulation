@@ -976,7 +976,8 @@ def attach_formula_inputs(
 ) -> pd.DataFrame:
     """키마다 산식 인자 값을 붙인다(칸 이름은 `label`). 표나 칸이 없으면 빈 칸이다.
 
-    값은 계산이 받는 리비전 표 그대로다 — 계산이 빈 측정률·0 을 1.0 으로 메우는 것은 하지 않는다.
+    값은 계산이 받는 리비전 표 그대로다 — 계산이 빈 측정률 · 행 없음을 1.0 으로 메우는 것은 하지
+    않는다.
     """
     result = frame.copy()
     for item in inputs:
@@ -1409,14 +1410,15 @@ def measured_wafer_load(required: pd.DataFrame, tables: dict[str, pd.DataFrame])
 
     측정률은 부하가 아니라 대당 Capa 의 분모로 들지만, 곱으로 옮기면 이 값이 된다.
 
-    측정률이 비었거나 0 이면 계산과 같이 1.0 이다. 음수 행은 계산이 이미 뺐다.
+    측정률이 비었거나 행이 없으면 계산과 같이 1.0 이고, 값 0 이면 그 경로 소요가 0 이라 이 값도
+    0 이다(`unit_capacity.zero_measured`). 음수 행은 계산이 이미 뺐다.
     """
     measured = [item for item in FORMULA_INPUTS if item.label in {"Lot 측정률", "WF측정률"}]
     inputs = attach_formula_inputs(required, required, tables, measured)
     load = pd.to_numeric(required["부하량"], errors="coerce").astype("float64")
     for item in measured:
         ratio = pd.to_numeric(inputs[item.label], errors="coerce").astype("float64")
-        load = load * ratio.where(ratio.gt(0), 1.0)
+        load = load * ratio.where(ratio.ge(0), 1.0)
     return load
 
 
@@ -1687,7 +1689,7 @@ def zero_legacy_split(
     divisions: Sequence[str],
 ) -> ZeroLegacySplit:
     """`comparison` 은 소요대수를 경로 키(`REQB_COLUMNS`)로 맞댄 `compare_metric` 결과, `tables` 는
-    계산이 받는 리비전 표(측정률 두 표를 읽는다 — 계산이 빈 값 · 0 을 1.0 으로 메우기 전 값),
+    계산이 받는 리비전 표(측정률 두 표를 읽는다 — 계산이 빈 값 · 행 없음을 1.0 으로 메우기 전 값),
     `divisions` 는 이름을 담아도 되는 `WF 구분` 계약 어휘다."""
     zero = _zero_based_rows(comparison)
     frame = comparison.loc[zero]

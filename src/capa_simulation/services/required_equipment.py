@@ -13,7 +13,6 @@ from capa_simulation.services.frame_contracts import (
     normalize_month_column,
     require_columns,
     scalar_match_key,
-    to_numeric_strict,
     validate_demand_basis,
 )
 from capa_simulation.services.load_calculator import (
@@ -366,7 +365,11 @@ def _calculate_required_equipment_from_prepared(
     excluded_rows["제외사유"] = "대당 Capa 없음"
     excluded_rows.loc[nonpositive_capacity.loc[excluded_capacity], "제외사유"] = "대당 Capa 0 이하"
     result = result.loc[~excluded_capacity].copy()
-    result["소요대수"] = result["부하량"] / result["대당 Capa"]
+    # 대당 Capa 칸이 빈 경로는 측정률 값 0 인 경로다(`unit_capacity.MEASUREMENT_RATIO_COLUMNS` 위
+    # 주석) — 그 STEP 을 지나지 않아 소요 0 이다(원천과 같다). 빼지 않는다 — 빼면 「대당 Capa
+    # 없음」 으로 세어 고칠 것이 없는 경고가 되고, 원천 대조에서도 그 키가 「기존에만」 으로 갈린다.
+    unmeasured = result["대당 Capa"].isna()
+    result["소요대수"] = (result["부하량"] / result["대당 Capa"]).mask(unmeasured, 0.0)
     output = result[[*REQB_COLUMNS, "부하량", "대당 Capa", "소요대수"]]
     exclusions = [
         frame for frame in (uncounted_rows, basis_missing_rows, excluded_rows) if not frame.empty
@@ -568,6 +571,11 @@ def _prepare_capacities(data: pd.DataFrame) -> pd.DataFrame:
     )
     result["Area_Name"] = normalize_area_name(result["Area_Name"], "대당 Capa")
     result["소요기준"] = validate_demand_basis(result["소요기준"], "대당 Capa")
-    result["대당 Capa"] = to_numeric_strict(result["대당 Capa"], "대당 Capa")
+    # 빈 칸은 측정률 0 경로라 받는다(그 경로 소요 0 —
+    # 위 `_calculate_required_equipment_from_prepared`). 숫자로 읽히지 않는 글자만 멈춘다.
+    raw = result["대당 Capa"]
+    result["대당 Capa"] = pd.to_numeric(raw, errors="coerce").astype("float64")
+    if bool((result["대당 Capa"].isna() & raw.notna()).any()):
+        raise ValueError("대당 Capa에 숫자가 아닌 값이 있습니다.")
     assert_unique_keys(result, CAPACITY_KEYS, "대당 Capa 연결 키가")
     return result

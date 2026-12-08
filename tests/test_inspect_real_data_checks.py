@@ -2554,9 +2554,10 @@ def test_the_chip_tail_lines_without_a_tail_or_a_chip_comparison() -> None:
 
 
 def _shapes_copy(simulation_db: Path, tmp_path: Path) -> Path:
-    """한 공정의 경로 행 기존 소요대수를 0 으로, 그 공정의 Lot 측정률을 0 으로, WF측정률 행을 지운
-    사본 — 계획 행 일곱의 `계획기초정보여부` 를 N 셋 · 빈칸 둘 · 다른표기 하나 · (생산 0 인) N
-    하나로 바꾼다."""
+    """한 공정의 경로 행 기존 소요대수를 0 으로, 그 공정의 Lot 측정률을 빈 값으로, WF측정률 행을
+    지운 사본 — 계획 행 일곱의 `계획기초정보여부` 를 N 셋 · 빈칸 둘 · 다른표기 하나 · (생산 0 인) N
+    하나로 바꾼다. 측정률 값 0 은 계산이 그 경로 소요 0 으로 세어 「기존 0 · 신규 있음」 에 들지
+    않으므로 빈 값(→ 1.0)으로 심는다."""
     path = _seed_copy(simulation_db, tmp_path, "info-shapes")
     blank = "nullif(trim(\"공정\"), '') IS NULL"
     with duckdb.connect(str(path)) as connection:
@@ -2564,7 +2565,7 @@ def _shapes_copy(simulation_db: Path, tmp_path: Path) -> Path:
             'UPDATE raw_data.core_data SET "소요대수" = 0 WHERE "공정" LIKE \'%Final_Test\''
         )
         connection.execute(
-            'UPDATE rev_data.rq_lot_ratio SET "Lot 측정률" = 0 WHERE "공정" LIKE \'%Final_Test\''
+            'UPDATE rev_data.rq_lot_ratio SET "Lot 측정률" = NULL WHERE "공정" LIKE \'%Final_Test\''
         )
         connection.execute("DELETE FROM rev_data.rq_wf_ratio WHERE \"공정\" LIKE '%Final_Test'")
         rows = [
@@ -2595,9 +2596,9 @@ def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
     simulation_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """8-2Z 는 8-2R 바로 뒤, 8-2C3 · 8-2C4 는 8-2C2 뒤, 8-2P2 는 8-2P 뒤에 선다. 8-2Z 키는 경로 키
-    표의 「기존 0·신규 있음」 과 같고 심은 측정률 꼴(Lot 0 · WF 행 없음)이 칸을 옮긴다. 8-2R 끝 칸은
-    표의 Σ신규÷Σ기존 이다. 8-2P2 는 심은 표기 갈래 그대로다. 확인 코드 · 줄 안 식이 서고 값은 새지
-    않는다."""
+    표의 「기존 0·신규 있음」 과 같고 심은 측정률 꼴(Lot 빈 값 · WF 행 없음)이 칸을 옮긴다. 8-2R 끝
+    칸은 표의 Σ신규÷Σ기존 이다. 8-2P2 는 심은 표기 갈래 그대로다. 확인 코드 · 줄 안 식이 서고 값은
+    새지 않는다."""
     path = _shapes_copy(simulation_db, tmp_path)
 
     code, output = _run(capsys, "--only", "legacy", "--database", str(path))
@@ -2620,7 +2621,7 @@ def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
     )
     assert zero is not None
     assert zero.group("n") == route[8] and int(route[8].replace(",", "")) > 0
-    assert (zero.group("lot"), zero.group("wf")) == (f"{route[8]}/0/0", f"0/0/{route[8]}")
+    assert (zero.group("lot"), zero.group("wf")) == (f"0/{route[8]}/0", f"0/0/{route[8]}")
     assert _summary_line(output, "8-2R").endswith(f" · Σ {route[7]}")
     assert _summary_line(output, "8-2P2") == (
         "- 8-2P2 공정빈 7 · 생산 6 85.71% · N 3 · 빈칸 2 · 다른표기 1"
