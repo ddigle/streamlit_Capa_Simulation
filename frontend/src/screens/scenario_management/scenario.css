@@ -679,6 +679,21 @@
 .smg-reg-value {
   margin-bottom: -8px;
 }
+/* DB 목록 찾기 칸 폭(지금 st.text_input(width=360)) · 행 수 표지 값(:orange[…]) · 숨은 고름 표지(값 뒤 풍선) · 초기화 단추 줄. */
+.smg-search {
+  width: min(360px, 100%);
+}
+.smg-busy {
+  color: var(--st-orange-text-color);
+}
+.smg-hidden-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.smg-reg-reset {
+  display: flex;
+}
 /* 날짜 칸 폭 — 지금 bigdataquery_registration.DATE_FIELD_WIDTH_PX 300(칸과 판은 공용 기간 판 ui/stlike/DateRangeField). */
 .smg-date {
   width: min(300px, 100%);

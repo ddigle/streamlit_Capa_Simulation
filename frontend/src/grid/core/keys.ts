@@ -173,6 +173,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/required_shortening/upeh.tsx',
       'screens/scenario_management/AutoUpdateTab.tsx',
       'screens/scenario_management/ListGrid.tsx',
+      'screens/scenario_management/RegisterTab.tsx',
       'screens/space_status/FloorList.tsx',
       'screens/space_status/FloorTable.tsx',
       'screens/space_status/widgets.tsx',

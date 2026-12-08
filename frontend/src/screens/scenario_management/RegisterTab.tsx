@@ -1,11 +1,12 @@
 // Purpose: 「DB 등록」 탭 — 지금 bigdataquery_registration · source_csv_registration 의 모습.
 // 작업 줄 맨 앞 원천 종류 단추(DB 조회 ·
-// CSV 파일)가 길을 가른다. DB 조회 길은 조회일 · 「시뮬레이션 코드 조회」 · 목록 자리 · 상세 조회 기간 · 등록 칸(사내
-// BigDataQuery 가 없는 이 시험 빌드에서는 조회 실패 거부 · 잠긴 저장까지), CSV 파일 길은 올림 칸 → (못 읽으면 거부 한 줄) →
+// CSV 파일)가 길을 가른다. DB 조회 길은 조회일 · 「시뮬레이션 코드 조회」 → (조회 뒤) 작업 줄 찾기 칸 · 표시 범위 → 목록 줄 · 코드
+// 목록(한 행 고르기) · 「선택 해제 · 폼 초기화」 → 고른 코드의 원천 등록일 줄 · 상세 조회 기간 → 등록 칸 · 저장 단추 → 저장 결과 칸
+// (목록 · 고름은 서버가 그 탭마다 쥔다 — 거부 글 · 처음 값도 서버가 짓는다), CSV 파일 길은 올림 칸 → (못 읽으면 거부 한 줄) →
 // 값 줄 · 코드 목록(한 행 고르기) → 등록 칸 · 저장 단추 → 저장 결과 칸. BigDataQuery 설정 상태 알림 AD-04 는 이 탭이 열린
 // 때만 낸다(두 길 모두). 저장하면 새 시나리오의 초기 리비전을 불러온다(지금 finish_registration 의 활성화).
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { forgetEditCopies } from '../../api/scenarioEdits.ts'
 import { postJson } from '../../api/scenarioMgmt.ts'
@@ -16,15 +17,47 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import { freeLimits } from '../../ui/stlike/dateRange.ts'
-import { Badge, Caption, Notice as Place, Segmented, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
+import { Badge, Caption, Help, Notice as Place, Segmented, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN, TITLE } from './common.ts'
-import { inspectCsv, useRegisterTab, type Inspected, type Prefill, type RegisterTexts, type Saved } from './registerApi.ts'
+import { inspectCsv, useRegisterTab, type Inspected, type Listing, type Picked, type Prefill, type RegisterTexts, type Saved } from './registerApi.ts'
 import { useRevealNotice } from './revealNotice.ts'
 
 type Form = { code?: string; source_name: string; scenario_name: string; revision_name: string; registered_at: string; note: string }
 
-function shortDay(day: string): string {
-  return day ? `${day.slice(2, 4)}.${day.slice(5, 7)}.${day.slice(8, 10)}` : ''
+/** 지금 QueryWindow.label — 「2026-10-06 ~ 2026-11-05」. */
+function windowLabel(start: string, end: string): string {
+  return `${start} ~ ${end}`
+}
+
+function dayOf(text: string): Date | null {
+  const found = /^(\d{4})-(\d{2})-(\d{2})/.exec(text.trim())
+  if (!found) return null
+  const day = new Date(Date.UTC(Number(found[1]), Number(found[2]) - 1, Number(found[3])))
+  return Number.isNaN(day.getTime()) ? null : day
+}
+
+function isoDay(day: Date): string {
+  return day.toISOString().slice(0, 10)
+}
+
+/** DB 저장 중 글의 상세 조회 기간 — 칸이 차 있으면 그 기간, 비었으면 원천 DB 등록시점 앞 · 뒤 날 수(지금 registration_detail_window —
+ *  끝은 오늘을 넘지 않는다). 기간을 정할 수 없으면 null(저장 창구가 곧바로 거부한다). 판정은 서버가 하고 이것은 글만 짓는다. */
+export function savingWindow(detail: [string, string], registeredAt: string, days: [number, number], today: string): { label: string; days: number } | null {
+  let start = detail[0] ? dayOf(detail[0]) : null
+  let end = detail[1] ? dayOf(detail[1]) : null
+  if (!start || !end) {
+    if (detail[0] || detail[1]) return null
+    const registered = dayOf(registeredAt)
+    const cap = dayOf(today)
+    if (!registered || !cap) return null
+    const back = new Date(registered.getTime() - days[0] * 86_400_000)
+    const forth = new Date(registered.getTime() + days[1] * 86_400_000)
+    start = back < cap ? back : cap
+    const capped = forth < cap ? forth : cap
+    end = capped > start ? capped : start
+  }
+  if (start > end) return null
+  return { label: windowLabel(isoDay(start), isoDay(end)), days: Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1 }
 }
 
 function sizeText(bytes: number): string {
@@ -130,12 +163,19 @@ function UploadBox(props: { texts: RegisterTexts['csv']; file: { name: string; s
   )
 }
 
-/** 코드 목록(지금 st.dataframe 한 행 고르기 — 고른 행은 체크 · 바탕색). */
-function PickTable(props: { table: NonNullable<Inspected['table']>; picked: number | null; onPick: (row: number | null) => void }) {
+/** 코드 목록(지금 st.dataframe 한 행 고르기 — 고른 행은 체크 · 바탕색). DB 목록은 표 높이(지금 CATALOG_LIST_HEIGHT_PX)를 준다. */
+function PickTable(props: {
+  table: NonNullable<Inspected['table']>
+  picked: number | null
+  onPick: (row: number | null) => void
+  name?: string
+  label?: string
+  height?: number
+}) {
   const numeric = props.table.columns.map((_, index) => props.table.rows.every((row) => typeof row[index]?.value === 'number'))
   return (
-    <div className="smg-pick" data-key="source_csv_rows">
-      <table aria-label="원천 CSV 코드 목록">
+    <div className="smg-pick" data-key={props.name ?? 'source_csv_rows'} style={props.height ? { maxHeight: `${props.height}px` } : undefined}>
+      <table aria-label={props.label ?? '원천 CSV 코드 목록'}>
         <thead>
           <tr>
             <th className="smg-pick-check" aria-label="고르기" />
@@ -170,6 +210,39 @@ function PickTable(props: { table: NonNullable<Inspected['table']>; picked: numb
           })}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** 목록 찾기 칸(지금 st.text_input(type="search", width=360) — 친 글자는 Enter · 칸을 떠날 때 서버로 가고, 지우기 단추로 비우면 곧바로).
+ *  한글 조합 중 Enter 는 보내지 않는다. 칸 글은 이 칸이 쥐고(지금 persist_state — 다시 조회해도 남는다) `value` 는 서버에 보낸 값이다. */
+export function SearchField(props: { label: string; help: string; value: string; onCommit: (value: string) => void; name: string }) {
+  const id = useId()
+  const [draft, setDraft] = useState(props.value)
+  const commit = (value: string) => {
+    if (value !== props.value) props.onCommit(value)
+  }
+  return (
+    <div className="stl-field smg-search" data-key={props.name}>
+      <div className="stl-label">
+        <label htmlFor={id}>{props.label}</label>
+        <Help text={props.help} />
+      </div>
+      <input
+        id={id}
+        className="stl-input"
+        type="search"
+        value={draft}
+        autoComplete="off"
+        onChange={(event) => {
+          setDraft(event.target.value)
+          if (event.target.value === '') commit('')
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) commit(draft)
+        }}
+        onBlur={() => commit(draft)}
+      />
     </div>
   )
 }
@@ -291,13 +364,18 @@ export function RegisterTab(props: { active: boolean }) {
   // 저장하지 못한 까닭이 선 누름마다 그 칸이 화면 밖이면 본문을 옮긴다(지금 REVEAL_NOTICE_SCRIPT — 같은 글이어도 누름마다).
   const [resultStamp, setResultStamp] = useState(0)
   const resultSlot = useRevealNotice<HTMLDivElement>(result, resultStamp)
-  // DB 길 — 조회일 · 조회 결과 글 · 실패 · 상세 조회 기간 · 등록 칸(이 판은 저장이 잠긴다).
+  // DB 길 — 조회일 · 목록(서버가 그 탭마다 쥔 조회 결과를 찾기 · 표시 범위로 좁혀 낸 한 벌) · 찾기 · 표시 범위 · 실패 · 고른 행의
+  // 저장 가능 · 고른 코드의 원천 등록일 줄 · 상세 조회 기간 · 등록 칸 · 저장 중.
   const [catalogWindow, setCatalogWindow] = useState<[string, string] | null>(null)
-  const [catalog, setCatalog] = useState<string | null>(null)
+  const [listing, setListing] = useState<Listing | null>(null)
+  const [search, setSearch] = useState<{ keyword: string; scope: string }>({ keyword: '', scope: '' })
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const [querying, setQuerying] = useState(false)
+  const [pickSavable, setPickSavable] = useState<boolean | null>(null)
+  const [spanLine, setSpanLine] = useState<string | null>(null)
   const [detail, setDetail] = useState<[string, string]>(['', ''])
   const [dbForm, setDbForm] = useState<Form | null>(null)
+  const [saving, setSaving] = useState(false)
 
   // 이 탭이 열렸을 때만 상태 알림(AD-04)을 낸다(지금 open_tab_name — 닫힌 탭은 알리지 않음).
   useEffect(() => {
@@ -405,16 +483,103 @@ export function RegisterTab(props: { active: boolean }) {
     }
   }
 
+  // 사내 조회가 실패하면 껍데기 상태를 다시 묻는다 — 토큰 갈래 실패의 개발자 알림(AD-10 · AD-23 · AD-24)이 그 자리에서 다시 선다(지금
+  // render_token_alert_late — 회차 끝 다시 내기).
+  const refreshShell = () => void queryClient.invalidateQueries({ queryKey: ['shell'] })
+
+  // 「시뮬레이션 코드 조회」 — 결과셋이 바뀌었으니 고름만 버린다. 등록 칸 · 상세 조회 기간 · 등록일 줄은 그대로다(지금 _clear_pick).
+  // 실패하면 직전 목록을 그대로 둔다.
   const runCatalog = async () => {
     setQuerying(true)
     setCatalogError(null)
     try {
-      const done = await postJson<{ caption: string }>('/scenario-mgmt/register/catalog', { start: dbWindow[0], end: dbWindow[1] })
-      setCatalog(done.caption)
+      const done = await postJson<{ listing: Listing }>('/scenario-mgmt/register/catalog', { start: dbWindow[0], end: dbWindow[1], ...search })
+      setListing(done.listing)
+      setPickSavable(null)
     } catch (error) {
       setCatalogError(errorText(error, '조회하지 못했습니다.'))
+      refreshShell()
     } finally {
       setQuerying(false)
+    }
+  }
+
+  // 찾기 칸 · 표시 범위 — 서버가 쥔 목록을 다시 좁힌다(사내 조회를 다시 하지 않는다).
+  const viewList = async (next: { keyword: string; scope: string }) => {
+    setSearch(next)
+    try {
+      const done = await postJson<{ listing: Listing | null }>('/scenario-mgmt/register/catalog/view', next)
+      setListing(done.listing)
+    } catch (error) {
+      setCatalogError(errorText(error, '목록을 다시 읽지 못했습니다.'))
+    }
+  }
+
+  // 행 고르기 · 풀기(같은 행을 다시 누름) — 새로 고른 행이면 등록 칸 · 상세 조회 기간 · 등록일 줄을 그 행의 처음 값으로(지금 _apply_pick).
+  // 풀면 고름만 버린다(등록 칸 · 기간 · 등록일 줄은 그대로 — 지금 _clear_pick).
+  const pickRow = async (row: number | null) => {
+    if (!listing) return
+    const signature = row === null ? '' : (listing.signatures[row] ?? '')
+    try {
+      const done = await postJson<{ pick: Picked | null }>('/scenario-mgmt/register/catalog/pick', { signature })
+      const chosen = done.pick
+      setListing({ ...listing, picked: chosen ? row : null, hidden: false })
+      setPickSavable(chosen ? chosen.savable : null)
+      if (chosen?.fresh && chosen.prefill) {
+        setDbForm({ ...fromPrefill(chosen.prefill), code: chosen.prefill.simulation_code })
+        setDetail(chosen.detail ?? ['', ''])
+        setSpanLine(chosen.span_line ?? null)
+      }
+    } catch (error) {
+      setCatalogError(errorText(error, '행을 고르지 못했습니다.'))
+    }
+  }
+
+  // 「선택 해제 · 폼 초기화」 — 목록은 두고 고름 · 등록 칸 · 상세 조회 기간 · 등록일 줄을 비운다(지금 _consume_reset_request).
+  const clearPick = () => {
+    setListing((before) => (before ? { ...before, picked: null, hidden: false } : before))
+    setPickSavable(null)
+    setSpanLine(null)
+    setDetail(['', ''])
+    setDbForm(null)
+  }
+  const resetPick = async () => {
+    try {
+      await postJson('/scenario-mgmt/register/catalog/reset', {})
+      clearPick()
+    } catch (error) {
+      setCatalogError(errorText(error, '선택을 풀지 못했습니다.'))
+    }
+  }
+
+  const dbLocked = db.save_locked ?? (pickSavable === false ? db.unsavable : null)
+  const dbFormValue = dbForm ?? blankForm(texts)
+  const dbSaving = saving ? savingWindow(detail, dbFormValue.registered_at, db.detail_days, db.default_window[1]) : null
+
+  // 「DB 조회 후 시나리오 저장」 — 저장하면 새 시나리오의 초기 리비전을 불러오고, 목록은 남긴 채 고름 · 등록 칸을 비운다(지금
+  // _request_reset). 저장한 코드가 「등록됨」 으로 서도록 목록을 다시 받는다.
+  const saveDb = async () => {
+    setSaving(true)
+    setResult(null)
+    try {
+      const done = await postJson<Saved>('/scenario-mgmt/register/db/save', {
+        ...dbFormValue,
+        code: dbFormValue.code ?? '',
+        detail_start: detail[0],
+        detail_end: detail[1],
+      })
+      announce(done.notices)
+      appStore.getState().activate(done.revision_id, done.period)
+      if (done.discarded_edit) forgetEditCopies(queryClient, done.revision_id)
+      clearPick()
+      if (listing) await viewList(search)
+      await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
+    } catch (error) {
+      setResult(error instanceof ApiError ? (error.detail ?? '저장하지 못했습니다.') : '저장하지 못했습니다.')
+      setResultStamp((before) => before + 1)
+      refreshShell()
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -428,6 +593,8 @@ export function RegisterTab(props: { active: boolean }) {
           onChange={(value) => {
             // DB 조회 길로 바꾸면 올린 원천 CSV 를 놓는다(지금 forget_source_csv — 돌아오면 올림 칸이 비어 있다).
             if (value !== texts.routes[1]) forget()
+            // 저장 결과 칸은 두 길이 함께 쓴다 — 길을 바꾸면 앞 길의 까닭을 걷는다.
+            setResult(null)
             setRoute(value)
           }}
           name="bigdataquery_source_route"
@@ -447,6 +614,25 @@ export function RegisterTab(props: { active: boolean }) {
             <StButton kind="primary" icon="search" busy={querying} disabled={db.query_locked !== null} help={db.query_locked} name="bigdataquery_catalog_query" onClick={() => void runCatalog()}>
               {db.query}
             </StButton>
+            {/* 조회 결과에 행이 있으면 같은 줄에 찾기 칸 · 표시 범위(지금 _render_catalog_list 의 toolbar). */}
+            {listing?.searchable ? (
+              <>
+                <SearchField
+                  label={db.search_label}
+                  help={db.search_help}
+                  value={search.keyword}
+                  onCommit={(keyword) => void viewList({ ...search, keyword })}
+                  name="bigdataquery_catalog_keyword"
+                />
+                <Segmented
+                  label={db.scope_label}
+                  options={db.scopes}
+                  value={search.scope || (db.scopes[0] ?? '')}
+                  onChange={(scope) => void viewList({ ...search, scope })}
+                  name="bigdataquery_catalog_scope"
+                />
+              </>
+            ) : null}
           </>
         )}
       </div>
@@ -487,8 +673,44 @@ export function RegisterTab(props: { active: boolean }) {
       ) : (
         <>
           {catalogError ? <Place kind="error">{catalogError}</Place> : null}
-          {querying ? <Spinner text={`DB에서 ${shortDay(dbWindow[0])} → ${shortDay(dbWindow[1])} 구간의 시뮬레이션 코드를 조회하는 중입니다...`} /> : null}
-          <Caption>{catalog ?? db.empty}</Caption>
+          {querying ? <Spinner text={db.query_spinner.replace('{label}', windowLabel(dbWindow[0], dbWindow[1]))} /> : null}
+          <Caption>{listing ? listing.caption : db.empty}</Caption>
+          {listing?.empty ? <Caption>{listing.empty}</Caption> : null}
+          {listing?.table ? (
+            <>
+              {/* 행이 많으면 행 수 표지(좁히는 법은 찾기 칸 풍선), 고른 행이 검색에 가려졌으면 그 표지 + 풍선 — 표 바로 위. */}
+              {listing.busy ? (
+                <Caption>
+                  <strong>{db.busy_label}</strong> · <span className="smg-busy">{listing.busy}</span>
+                </Caption>
+              ) : null}
+              {listing.hidden ? (
+                <Caption className="smg-hidden-pick">
+                  <strong>{db.hidden_label}</strong> · {db.hidden_value}
+                  <Help text={db.hidden_help} />
+                </Caption>
+              ) : null}
+              <PickTable
+                table={listing.table}
+                picked={listing.picked}
+                onPick={(row) => void pickRow(row)}
+                name="bigdataquery_catalog_rows"
+                label="시뮬레이션 코드 목록"
+                height={db.list_height}
+              />
+              <div className="smg-reg-reset">
+                <StButton kind="secondary" icon="undo" name="bigdataquery_catalog_reset" onClick={() => void resetPick()}>
+                  {db.reset}
+                </StButton>
+              </div>
+            </>
+          ) : null}
+          {/* 고른 코드의 원천 등록일(상세 조회 기간을 채운 근거) — 기간 칸 바로 위 값 줄. */}
+          {spanLine ? (
+            <Caption className="smg-reg-value">
+              <ValueLine text={spanLine} />
+            </Caption>
+          ) : null}
           <RegisterDateField
             label={db.detail_label}
             start={detail[0]}
@@ -505,16 +727,21 @@ export function RegisterTab(props: { active: boolean }) {
             labels={db.fields}
             code=""
             codeDisabled={false}
-            form={dbForm ?? blankForm(texts)}
+            form={dbFormValue}
             setForm={setDbForm}
             chip={data.extra_chip}
             save={db.save}
             saveIcon="cloud_download"
-            locked={db.save_locked}
-            busy={false}
-            onSave={() => undefined}
+            locked={dbLocked}
+            busy={saving}
+            onSave={() => void saveDb()}
             name="bigdataquery_registration_form"
           />
+          {dbSaving ? <Spinner text={db.spinner.replace('{label}', dbSaving.label).replace('{days}', String(dbSaving.days))} /> : null}
+          {/* 저장 결과 칸 — 두 원천 길이 같은 칸(지금 registration_result_slot)이다. */}
+          <div ref={resultSlot} data-key="bigdataquery_registration_result">
+            {result ? <Place kind="error">{result}</Place> : null}
+          </div>
         </>
       )}
     </div>

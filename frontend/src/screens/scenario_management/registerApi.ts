@@ -1,4 +1,4 @@
-// Purpose: 시나리오 관리 「DB 등록」 탭 창구 부르기 — 탭 값(원천 종류 · 칸 글 · AD-04) · DB 목록 조회 · 원천 CSV 올림(본문 = 파일 바이트) · 놓기 · 저장.
+// Purpose: 시나리오 관리 「DB 등록」 탭 창구 부르기 — 탭 값(원천 종류 · 칸 글 · AD-04) · DB 목록 조회 · 검색 · 고르기 · DB 저장 · 원천 CSV 올림(본문 = 파일 바이트) · 놓기 · 저장.
 // 글 · 표 칸은 서버가 짓는다(결정 4).
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'
@@ -15,13 +15,31 @@ export type RegisterTexts = {
     default_window: [string, string]
     query: string
     query_locked: string | null
+    /** 조회 중 글 — `{label}` 자리에 「시작 ~ 끝」(지금 QueryWindow.label). */
+    query_spinner: string
     empty: string
+    search_label: string
+    search_help: string
+    scope_label: string
+    scopes: string[]
+    busy_label: string
+    hidden_label: string
+    hidden_value: string
+    hidden_help: string
+    list_height: number
+    row_height: number
+    reset: string
     detail_label: string
     detail_help: string
     detail_empty: string
+    /** 상세 조회 기간이 빈 저장의 기본 창 — 원천 DB 등록시점 앞 · 뒤 날 수(저장 중 글의 기간만 짓는다). */
+    detail_days: [number, number]
     fields: RegisterFields
     save: string
     save_locked: string | null
+    unsavable: string
+    /** 저장 중 글 — `{label}` · `{days}`. */
+    spinner: string
   }
   csv: {
     upload_label: string
@@ -63,6 +81,36 @@ export type RegisterTab = {
   texts: RegisterTexts
   extra_chip: { text: string; help: string } | null
   held: Inspected | null
+}
+
+/** DB 목록 한 벌 — 서버가 그 탭의 조회 결과를 쥐고 검색 · 표시 범위로 좁혀 낸다(지금 _render_catalog_list). */
+export type Listing = {
+  caption: string
+  window: [string, string]
+  keyword: string
+  scope: string
+  /** 찾기 칸 · 표시 범위가 작업 줄에 서나(조회 결과에 행이 있을 때). */
+  searchable: boolean
+  /** 빈 목록 글(기간에 없음 · 검색 결과 없음) — 표 대신. */
+  empty: string | null
+  table: { columns: { name: string; label: string }[]; rows: Cell[][] } | null
+  signatures: string[]
+  savable: boolean[]
+  /** 행이 많을 때 행 수 표지 값(「3,001행 — 많음」). */
+  busy: string | null
+  /** 고른 행의 지금 자리 — 검색에 가려졌으면 null 이고 `hidden`. */
+  picked: number | null
+  hidden: boolean
+}
+
+/** 행 고르기 답 — 새로 고른 행(`fresh`)이면 등록 칸 처음 값 · 상세 조회 기본 창 · 등록일 값 줄. */
+export type Picked = {
+  signature: string
+  savable: boolean
+  fresh: boolean
+  prefill?: Prefill
+  detail?: [string, string] | null
+  span_line?: string | null
 }
 
 export const REGISTER_KEY = ['scenario_management', 'register'] as const
