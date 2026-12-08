@@ -688,6 +688,32 @@ def test_the_assumed_months_are_kept_so_the_screen_can_name_them() -> None:
     assert capacity_assumptions(result).counts == {"RQ_LOT_RATIO": 1}
 
 
+def test_a_missing_ratio_row_on_a_zero_ratio_route_is_not_an_assumption() -> None:
+    """한쪽 측정률이 값 0 이면 그 경로 소요는 어차피 0 이라 다른 쪽 행 없음을 1.0 으로 메워도 숫자가
+    바뀌지 않는다 — 측정률 가정(`HM-02`)이 「확보율이 실제보다 낮게」 라고 세지 않는다. 0 이 아닌
+    경로의 행 없음은 그대로 센다(건수 · 달)."""
+    inputs = _capacity_inputs(
+        ["Process-A", "Process-B", "Process-C", "Process-D"],
+        lot_ratio=[1.0, 0.0, 1.0, 1.0],
+        wf_ratio=[1.0, 1.0, 1.0, 0.0],
+    )
+    # B 는 Lot 0 · WF 행 없음, D 는 Lot 행 없음 · WF 0 — 둘 다 소요 0 이라 세지 않는다.
+    # C 만 WF 를 메웠다.
+    inputs["lot_ratio"] = inputs["lot_ratio"].iloc[[0, 1, 2]]
+    inputs["wf_ratio"] = inputs["wf_ratio"].iloc[[0, 3]]
+
+    result = calculate_unit_capacity(**inputs)
+
+    assert capacity_assumptions(result).counts == {"RQ_WF_RATIO": 1}
+    assert result.attrs[CAPACITY_ASSUMED_MONTHS_ATTR] == {"RQ_WF_RATIO": (202608,)}
+    assert result.set_index("공정")["대당 Capa"].isna().to_dict() == {
+        "Process-A": False,
+        "Process-B": True,
+        "Process-C": False,
+        "Process-D": True,
+    }
+
+
 def test_no_missing_rows_leaves_the_assumption_report_empty() -> None:
     """없는 날에 자리를 차지하면 다음에는 아무도 안 읽는다."""
     result = calculate_unit_capacity(**_capacity_inputs(["Process-A"]))
