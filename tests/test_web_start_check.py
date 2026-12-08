@@ -169,6 +169,66 @@ def test_a_cd_server_without_a_report_says_so(monkeypatch: pytest.MonkeyPatch) -
     assert "demo-value" not in json.dumps(shown, ensure_ascii=False)
 
 
+def test_a_sync_server_adds_the_sync_rows_key_expiry_and_downtime_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S3 키나 `managed` 가 있는 서버(결과 파일 동기화 칸) — 동기화 줄 · S3 키 기한 줄이 표에,
+    cgroup 한도 · 다운 시간 · 앞 pod 올림 간격이 사실 줄에 선다(지금 펼침과 같은 글 — 합성 값)."""
+    ok = {"status": "ok", "reason": "정상"}
+    report = {
+        **REPORT,
+        "steps": {"install": ok, "token": ok, "user_name": ok},
+        "pip_tail": [],
+        "missing_environment": [],
+        "sync": {
+            "steps": {
+                "aws_profile": {"status": "ok", "reason": "씀"},
+                "aws_cli": {"status": "failed", "reason": "판 다름 2.36.8"},
+                "ecs": {"status": "ok", "reason": "HTTP 403 닿음"},
+                "bucket": ok,
+                "boot_pull": {"status": "ok", "reason": "세대 7 · 받음"},
+            },
+            "started_at_utc": "2026-12-09T00:00:00Z",
+            "disk_free_bytes": 42949672960,
+            "disk_total_bytes": 107374182400,
+            "pod": "demo-pod-0",
+            "memory_limit_bytes": 1073741824,
+            "cpu_limit": 2.0,
+            "logical_cores": 8,
+            "duckdb_memory_limit": "800.0 MiB",
+            "duckdb_threads": "2",
+            "pull_seconds": 2.5,
+            "previous_upload_utc": "2026-12-08T23:59:00Z",
+        },
+    }
+    path = _write_report(tmp_path, monkeypatch, json.dumps(report, ensure_ascii=False))
+    (path.parent / "container_app_ready.json").write_text(
+        json.dumps({"ready_at_utc": "2026-12-09T00:00:45Z"}), encoding="utf-8"
+    )
+
+    shown = _section(_app())
+
+    assert shown["title"] == "서버 시작 점검 · 실패 있음"
+    assert [row[0] for row in shown["steps"]["rows"]][3:] == [
+        "통합인증",
+        "AWS 프로필",
+        "aws CLI",
+        "ECS 연결",
+        "버킷 목록",
+        "DB 받기",
+        "S3 키 기한",
+        "CUSTOM 원천 표",
+        "DuckDB 메모리 한도",
+    ]
+    facts = [_text(line) for line in shown["facts"]]
+    assert "/project 디스크 · 여유 40.0 GiB · 전체 100.0 GiB" in facts
+    assert "한도 · 메모리 1.0 GiB · CPU 2 · 논리 코어 8" in facts
+    assert "받기 2.5초 · 앱 응답까지 45초" in facts
+    assert "앞 pod 마지막 올림 → 이번 앱 준비 · 105초" in facts
+    assert "pod 끝 · pod-0" in facts
+    assert "aws CLI\t실패\t판 다름 2.36.8" in shown["copy"]
+
+
 def test_a_locked_admin_area_refuses_the_start_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

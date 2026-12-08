@@ -114,6 +114,37 @@ describe('서버 시작 점검 펼침', () => {
     expect(input.value).toBe('')
   })
 
+  it('펼칠 때 다시 읽고, 토큰을 넣으면 펼침 값을 다시 받는다(지금 토큰 줄 · 복사 글이 새 값)', async () => {
+    const button = { label: '토큰 넣기', help: '풍선', disabled: false, title: 'BigDataQuery 토큰 넣기', input: '로그인 토큰', apply: '넣기' }
+    const section = { ...SECTION, token: { line: SECTION.token!.line, button } }
+    const reads: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const headers = new Headers({ 'Content-Type': 'application/json', 'X-Capa-Api': '1' })
+        if (init?.method === 'PUT') {
+          return new Response(JSON.stringify({ data: { message: 'BigDataQuery 토큰을 넣었습니다 · 만료 모름' }, alerts: [], versions: {} }), { status: 200, headers })
+        }
+        reads.push(url)
+        return answer(section)
+      }),
+    )
+    const view = mount(<StartCheckPanel />)
+    const head = await waitFor(() => {
+      const found = view.container.querySelector(`[data-key="${START_CHECK_NAME}"] .adm-expander-head`)
+      expect(found).not.toBeNull()
+      return found as HTMLElement
+    })
+    expect(reads).toEqual(['/api/v1/admin/start-check'])
+    fireEvent.click(head)
+    await waitFor(() => expect(reads.length).toBe(2))
+    fireEvent.click(view.getByRole('button', { name: '토큰 넣기' }))
+    fireEvent.change(view.getByLabelText('로그인 토큰'), { target: { value: 'demo-token' } })
+    fireEvent.click(view.getByRole('button', { name: '넣기' }))
+    await waitFor(() => expect(reads.length).toBe(3))
+    expect(view.queryByLabelText('로그인 토큰')).toBeNull()
+  })
+
   it('보이지 않는 서버(개발 PC)는 아무것도 그리지 않는다', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => answer({ visible: false })))
     const view = mount(<StartCheckPanel />)

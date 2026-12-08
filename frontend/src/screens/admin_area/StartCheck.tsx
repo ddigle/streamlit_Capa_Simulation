@@ -3,7 +3,7 @@
 // 이 조각은 스스로 묻는다 — Admin Area 몸(index.tsx)에 꽂는 한 줄(BdqPanel 앞 — 지금 admin_area.py 차례)은 그 화면 주인이 쓴다.
 // 알림 AD-01 · AD-26 의 「그 화면으로」 대상(start_check)이 오면 펼침을 연다(지금 open_start_check — UI-NAV-01).
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getJson } from '../../api/client.ts'
 import type { Column, TableBlock } from '../../api/types.ts'
 import { GOTO_TARGET, gotoTarget } from '../../state/goto.ts'
@@ -44,9 +44,12 @@ export type StartCheck =
     }
 type StartCheckAnswer = { blocks: Record<string, StartCheck> }
 
+/** 질의 키 — 토큰을 넣으면 낡게 한다(「지금 토큰」 줄 · 복사 글이 새 토큰을 싣게). */
+export const START_CHECK_KEY = [SCREEN, 'start_check'] as const
+
 export function useStartCheck(enabled: boolean) {
   return useQuery({
-    queryKey: [SCREEN, 'start_check'],
+    queryKey: START_CHECK_KEY,
     queryFn: () => getJson<StartCheckAnswer>('/admin/start-check'),
     staleTime: 30_000,
     enabled,
@@ -89,6 +92,7 @@ export function stepTable(raw: StepTable): TableBlock {
 }
 
 function TokenRow(props: { line: Part[]; button: TokenButton | null }) {
+  const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState('')
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -107,6 +111,8 @@ function TokenRow(props: { line: Part[]; button: TokenButton | null }) {
     }
     close()
     flash(answer.message)
+    // 넣은 토큰을 「지금 토큰」 줄 · 복사 글에 곧바로 — 지금 앱은 넣은 뒤 회차가 다시 읽는다.
+    void client.invalidateQueries({ queryKey: START_CHECK_KEY })
   }
   const button = props.button
   return (
@@ -201,6 +207,12 @@ export function StartCheckPanel(props: { enabled?: boolean }) {
   const section = answer.data?.blocks[START_CHECK_BLOCK]
   const [open, setOpen] = useScreenValue(SCREEN, `expander.${START_CHECK_NAME}`, false)
   const [held] = useScreenValue<unknown>(SCREEN, GOTO_TARGET, null)
+  const { refetch } = answer
+  // 펼칠 때마다 다시 읽는다 — 메모리 · 부하 · 지금 토큰은 이 프로세스의 지금 값이다(지금 앱은 회차마다 다시 짓는다). 「복사」 가
+  // 화면을 연 때의 낡은 값을 넘기지 않게.
+  useEffect(() => {
+    if (open) void refetch()
+  }, [open, refetch])
   // 알림 「그 화면으로」 가 이 펼침을 대상으로 들고 왔으면 연다 — 대상 칸은 한 번 쓰고 비운다(takeGotoTarget 과 같은 뜻).
   useEffect(() => {
     const target = gotoTarget(held)
