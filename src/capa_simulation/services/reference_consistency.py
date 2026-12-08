@@ -21,11 +21,14 @@ reference_from_edit_table` 가 빈 칸을 `dropna` 로 버린다). 그래서 칸
   2차 리뷰). `missing_required_rows` — 측정률 결손과 **한 오류문**으로 알린다
   (`describe_missing_path_rows`).
 - **「경로가 쓰는 칸」 은 제외 뒤에도 남는 경로가 쓰는 칸이다**(`_live_upeh`). 대당 Capa 는
-  Main UPEH 0 이하 · 효율 0 이하 · 측정률 음수인 경로를 먼저 빼고 남은 경로에서만 빈 값 · 행 없음 ·
-  0 이하로 멈춘다(2026-11-01 사용자 결정 — 0655 결정 7). 빠질 경로에만 붙은 칸을 막으면 계산이
-  받는 편집을 편집기만 막는다. 거꾸로 **빠지던 경로를 살리는 편집**(UPEH·효율 0 이하 → 0 보다
-  큼)은 새 경로와 같다 — 빠지는 동안 멈추지 않던 그 경로의 빈 칸 · 행 없음이 살아나면 계산을
-  멈추므로 세 표의 행을 먼저 갖추게 한다(`missing_required_rows`·`revived_route_rows`).
+  Main UPEH 0 이하 · 효율 0 이하 · 측정률 0 이하(0 은 결과에 남지만 소요가 늘 0)인 경로를 먼저
+  빼고 남은 경로에서만 빈 값 · 행 없음 · 0 이하로 멈춘다(2026-11-01 사용자 결정 — 0655 결정 7).
+  빠질 경로에만 붙은 칸을 막으면 계산이 받는 편집을 편집기만 막는다. 거꾸로 **빠지던 경로를
+  살리는 편집**(UPEH·효율 0 이하 → 0 보다 큼)은 새 경로와 같다 — 빠지는 동안 멈추지 않던 그
+  경로의 빈 칸 · 행 없음이 살아나면 계산을 멈추므로 세 표의 행을 먼저 갖추게 한다
+  (`missing_required_rows`·`revived_route_rows`). 측정률 편집에는 이 검사가 없다 — 0 이하
+  측정률을 양수 · 빈칸으로 고쳐 살린 경로의 빈 칸은 적용 뒤 계산을 멈출 수 있다(`docs/TODO.md`
+  2장 「발견 1 후속」 (1-2)).
 - **UPEH 의 MI 행 ST** — 0 이하면 계산 전체가 멈추는데 편집기 하한은 0 이다.
   `nonpositive_mi_st_rows`.
 
@@ -211,8 +214,8 @@ def _calculated_upeh(upeh: pd.DataFrame) -> pd.DataFrame:
     return upeh.loc[~bases.isin(UNIMPLEMENTED_BASES).fillna(False)]
 
 
-# 제외를 가리는 표와 그 값 칸 — `unit_capacity.calculate_unit_capacity` 가 효율 0 이하·측정률 음수로
-# 경로를 뺀다.
+# 제외를 가리는 표와 그 값 칸 — `unit_capacity.calculate_unit_capacity` 가 효율 0 이하·측정률 0
+# 이하로 경로를 뺀다.
 _RATIO_VALUE_COLUMNS: dict[str, str] = {"RQ_LOT_RATIO": "Lot 측정률", "RQ_WF_RATIO": "WF측정률"}
 
 
@@ -250,10 +253,11 @@ def _live_upeh(upeh: pd.DataFrame, tables: Mapping[str, pd.DataFrame]) -> pd.Dat
     """제외 뒤에도 계산이 쓰는 `RQ_UPEH` 행 — 「경로가 쓰는 칸」 을 가리는 기준이다.
 
     계산이 쓰지 않는 소요기준(`_calculated_upeh`)에 더해 `unit_capacity.calculate_unit_capacity` 가
-    빼는 경로 — Main 행 UPEH 0 이하, 붙는 효율(`RQ_RUN_RATE`) 0 이하, 붙는 Lot·WF 측정률 음수 — 를
-    뺀다. 그런 경로에만 붙은 칸은 비거나 행이 없거나 0 이하여도 계산이 멈추지 않는다(2026-11-01
-    사용자 결정 — 0655 결정 7). `tables` 에 없는 표로는 빼지 않는다. 행 차례·컬럼은 받은 `upeh`
-    그대로다.
+    빼는 경로 — Main 행 UPEH 0 이하, 붙는 효율(`RQ_RUN_RATE`) 0 이하, 붙는 Lot·WF 측정률 0
+    이하(0 은 결과에 남되 소요가 늘 0 이라 값 검사 밖) — 를 뺀다. 그런 경로에만 붙은 칸은 비거나
+    행이 없거나 0 이하여도 계산이 멈추지 않는다(2026-11-01 사용자 결정 — 0655 결정 7). `tables` 에
+    없는 표로는 빼지 않는다. 측정률 빈 값 · 행 없음은 1.0 이라 빼지 않는다. 행 차례·컬럼은 받은
+    `upeh` 그대로다.
     """
     calculated = _calculated_upeh(upeh)
     if calculated.empty:
@@ -269,7 +273,7 @@ def _live_upeh(upeh: pd.DataFrame, tables: Mapping[str, pd.DataFrame]) -> pd.Dat
         ratio = tables.get(table_name)
         if ratio is not None and not ratio.empty:
             ratios = _joined_values(routes, ratio, PERFORMANCE_KEYS, value_column)
-            dropped |= ratios.lt(0).fillna(False).to_numpy(bool)
+            dropped |= ratios.le(0).fillna(False).to_numpy(bool)
     return calculated.loc[~dropped]
 
 
@@ -446,7 +450,7 @@ def missing_required_rows(
       경로만 제외 목록으로 빠지므로 행이 있으면 있는 것이다.
     - 값이 숫자가 아닌 행은 없는 것으로 본다. 다만 거절 글이 인용하는 멈춤 글은 계산과 같이
       행 없음 · 값이 빈 행 · 숫자 아님을 가른다(`_missing_required_for`).
-    - 새 경로가 뒤에서 빠질 경로(넣은 UPEH 0 이하 · 그 달 효율 0 이하 · 측정률 음수 —
+    - 새 경로가 뒤에서 빠질 경로(넣은 UPEH 0 이하 · 그 달 효율 0 이하 · 측정률 0 이하 —
       `_live_upeh`)면 세 표의 행이 없어도 계산이 멈추지 않으므로 세지 않는다.
     - 거꾸로 **빠지던 경로를 살린 것**(Main UPEH 0 이하 → 0 보다 큼)은 새 경로로 센다. 빠지는
       동안은 그 경로의 빈 칸 · 행 없음이 계산을 멈추지 않았으니(0655 결정 7) 살리는 이 편집이 만든
@@ -748,7 +752,8 @@ def revived_route_rows(
     멈추지 않는다(2026-11-01 사용자 결정 — 0655 결정 7). 그 효율을 0 보다 크게 고치면 경로가 살아나
     멈추므로, 이 편집이 만든 멈춤으로 막는다. `before` 는 편집표를 만든 같은 기간의 원본, `after` 는
     적용할 행, `tables` 는 적용 전 활성 시나리오의 표다(`validate_required_edit` 와 같다). 살아나는
-    경로는 그 기간 안의 칸만이다 — 다른 측정률 음수 · Main UPEH 0 이하로 여전히 빠지면 세지 않는다.
+    경로는 그 기간 안의 칸만이다 — 다른 측정률 0 이하 · Main UPEH 0 이하로 여전히 빠지면 세지
+    않는다.
     """
     if table_name != "RQ_RUN_RATE" or before.empty or after.empty:
         return {}
