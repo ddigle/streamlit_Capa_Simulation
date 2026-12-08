@@ -2247,9 +2247,10 @@ def memory_key(
     기억을 건너뛴다.
 
     열쇠는 응답을 바꾸는 입력 모두다: 질의(보는 조건 · 테마 · 조회기간 — 이름 차례 무관), 연
-    리비전 · 내용 토큰 · 기준정보 판, 30초 확인 칸의 공식버전 · 더 새 리비전 번호(머리 칩 · 배지),
-    고른 조회기간, 업무 오늘, 공용 프로필 쓰기 세대(`store_generation`), 등급 둘(실제 · 화면
-    판정)."""
+    리비전 · 내용 토큰 · 기준정보 판 · 응답에 싣는 이름표(시나리오 이름 · 리비전 이름 · 번호), 30초
+    확인 칸의 공식버전 · 더 새 리비전 번호(머리 칩 · 배지), 고른 조회기간, 업무 오늘, 공용 프로필
+    쓰기 세대(`store_generation`), 등급 둘(실제 · 화면 판정). 공용 프로필 · 스냅샷 세대와 표 CSV
+    잡기 칸은 그 모듈의 내부 이름을 읽는다(`persistence.cache` · `table_csv` — 시험이 붙든다)."""
     from capa_simulation.api import table_csv
     from capa_simulation.api.app import business_today
     from capa_simulation.api.heavy_gate import gated
@@ -2269,6 +2270,7 @@ def memory_key(
         source.revision_id,
         source.content_token,
         source.reference_version,
+        (source.scenario_name, source.revision_name, source.revision_no),
         source.official,
         source.newer_revision_no,
         tuple(selected),

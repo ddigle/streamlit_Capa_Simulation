@@ -189,6 +189,9 @@ def _source(kind: str, token: str) -> Any:
         content_token=token,
         database="/x/capa_simulation.duckdb",
         revision_id="r1",
+        scenario_name="DEMO 시나리오",
+        revision_name="DEMO r1",
+        revision_no=1,
         reference_version=3,
         official=("r1", 1),
         newer_revision_no=None,
@@ -230,3 +233,5 @@ def test_the_key_reads_the_query_in_any_order_and_the_period_and_official() -> N
     assert one != home_view.memory_key(_request(b"edp=0&theme=dark"), source, (202601, 202611))
     moved: Any = SimpleNamespace(**{**vars(source), "official": ("r2", 2)})
     assert one != home_view.memory_key(_request(b"edp=0&theme=dark"), moved, (202601, 202612))
+    renamed: Any = SimpleNamespace(**{**vars(source), "revision_name": "DEMO r1 고침"})
+    assert one != home_view.memory_key(_request(b"edp=0&theme=dark"), renamed, (202601, 202612))
