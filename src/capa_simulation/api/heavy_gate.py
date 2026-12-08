@@ -65,10 +65,11 @@ _LOGGER = logging.getLogger(__name__)
 
 LIMIT_ENV: Final = "CAPA_WEB_HEAVY_LIMIT"
 WAIT_ENV: Final = "CAPA_WEB_HEAVY_WAIT_SECONDS"
-# 동시에 안쪽 앱에 드는 무거운 요청 수. 합성 표본(탭마다 다른 편집본 HOME 20 동시)에서 문을 열면
-# 마지막 답 42초 · 순간 메모리 684MB, 4 는 41초 · 414MB, 2 는 34초 · 362MB, 1 은 28초 · 345MB 였다
+# 동시에 안쪽 앱에 드는 무거운 요청 수. 합성 표본(편집본마다 다른 HOME 20 동시)에서 문을 열면
+# 마지막 답 40초 · 순간 메모리 691MB, 2 는 31초 · 364MB, 1 은 20초 · 337MB 였다
 # `[샘플 관측 — perf-mem-w10]`. 1 이 가장 빠르지만 긴 계산 하나가 모든 무거운 요청을 막는다 — 2 는
-# 하나가 길어도 다른 하나(기억한 HOME 등)가 지나간다. 사내 데이터로 다시 잰다(`measure_web_server`).
+# 하나가 길어도 다른 하나(기억한 HOME 등)가 지나간다. 사내 데이터로 1 · 2 를 다시 잰다
+# (`scripts/measure_web_server.py --heavy-limit`).
 DEFAULT_LIMIT: Final = 2
 HEAVY_METHODS: Final = frozenset({"GET", "HEAD"})
 HEAVY_PREFIXES: Final = ("/views/", "/figures/")
