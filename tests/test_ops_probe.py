@@ -643,3 +643,62 @@ runWatch(deps, watch, () => {}).then((done) => {
     assert out["done"] is True
     assert out["verdict"]["overlap"] == "없음"
     assert out["verdict"]["grace"] == "약 18초"
+
+
+def test_the_watch_rearms_a_cut_hold_until_the_old_server_stops() -> None:
+    """앞단이 기다림을 60초마다 끊어도 옛 서버가 답하는 동안 다시 걸어, 신호 뒤 산 초를 잰다.
+
+    옛 서버 a 는 150초까지 답하고, 그 뒤 끊김이다가 172초부터 새 서버 b 가 답한다. 옛 서버는
+    176초에 내려가며 그때 걸려 있던 기다림이 끊긴다 — 유예는 176 − 150 = 26초다."""
+    runner = """
+let clock = 0
+let polls = 0
+const asked = []
+const marked = (body) => ({
+  status: 200,
+  headers: { get: (name) => (name === MARK_HEADER ? '1' : null) },
+  text: async () => JSON.stringify(body),
+})
+const deps = {
+  root: 'https://app.test',
+  now: () => clock,
+  stopped: () => false,
+  sleep: (ms) => new Promise((resolve) => {
+    clock += ms
+    setTimeout(resolve, 0)
+  }),
+  fetch: async () => {
+    polls += 1
+    if (polls === 1 || clock <= 150000) return marked({ probe: 'instance', mark: 'a' })
+    if (clock < 172000) throw Object.assign(new Error('x'), { name: 'TypeError' })
+    return marked({ probe: 'instance', mark: 'b' })
+  },
+  hold: (path) => new Promise((resolve) => {
+    asked.push(path)
+    const start = clock
+    const tick = () => {
+      const killed = { status: null, marked: false, json: null, error: 'TypeError' }
+      const cut = { status: 504, marked: false, json: null, error: null }
+      if (clock >= 176000) resolve(killed)
+      else if (clock - start >= 60000) resolve(cut)
+      else setTimeout(tick, 0)
+    }
+    tick()
+  }),
+  release: () => {},
+}
+const watch = { t0: 0, inst0: null, samples: [], held: null, done: false }
+runWatch(deps, watch, () => {}, holdSeconds(null)).then((done) => {
+  process.stdout.write(JSON.stringify({
+    arms: done.arms,
+    asked: [...new Set(asked)],
+    verdict: watchVerdict(done, null),
+    holds: [holdSeconds(null), holdSeconds(60), holdSeconds(8), holdSeconds(900)],
+  }))
+})
+"""
+    out = _node(runner)
+    assert out["arms"] == 3
+    assert out["asked"] == [f"{ops_probe.WAIT_PATH}?s={ops_probe.WAIT_LIMIT_SECONDS}"]
+    assert out["verdict"] == {"overlap": "없음", "gap": 22, "grace": "약 26초"}
+    assert out["holds"] == [ops_probe.WAIT_LIMIT_SECONDS, 55, 5, ops_probe.WAIT_LIMIT_SECONDS]

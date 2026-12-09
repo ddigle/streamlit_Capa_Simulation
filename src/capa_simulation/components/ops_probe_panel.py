@@ -54,7 +54,7 @@ CUT_PLAN: Final = (30, 60, 90, 120, 180, 300)
 # 한 줄 「검사」 칸에 싣는 묶음 수(많이 온 차례).
 CHECK_GROUPS: Final = 3
 CLOCK: Final = "%m-%d %H:%M:%S"
-NO_CHECK_LINE: Final = "**HTTP 상태 검사** · 안 옴 — 포트 검사만이거나 검사 없음"
+NO_CHECK_LINE: Final = "**HTTP 상태 검사** · 안 옴"
 HIT_COLUMNS: Final = ("경로", "UA 꼴", "횟수", "간격(초)", "응답", "실패", "마지막")
 SOURCE_COLUMN: Final = "보낸 곳"
 WAIT_COLUMNS: Final = ("시각", "청한 초", "기다린 초", "끝")
@@ -231,6 +231,7 @@ _TITLES: Final = {
     "watch": (
         "누른 뒤 CI/CD 를 돌리세요. 2초마다 서버 표지를 물어 겹침 · 빈틈을 보고 옛 서버가 신호 뒤"
         " 산 초를 잽니다. 지켜보는 동안 옛 서버는 끝내기를 유예 끝까지 미룹니다(최대 10분)."
+        " 못 잰 칸은 「모름 — 사용자가 C-DEP 화면에서 보는 차례」 입니다."
     ),
     "stop": "지금 재기를 멈춥니다. 잰 데까지는 남습니다.",
     "copy": "터미널로 알려 줄 한 줄을 복사합니다.",
@@ -325,8 +326,8 @@ const POLL_MS = 2000
 const POLL_TIMEOUT_MS = 4000
 const HEAD_TIMEOUT_MS = 10000
 const SETTLE_MS = 30000
-const WATCH_MAX_MS = 1200000
-const MAX_SAMPLES = 900
+const WATCH_MAX_MS = 2700000
+const MAX_SAMPLES = 1500
 const SHORT = {
   'x-forwarded-for': 'XFF',
   'x-forwarded-proto': 'XFP',
@@ -433,9 +434,11 @@ function watchVerdict(watch, cutS) {
   if (firstNew && held && held.end != null) {
     const after = seconds(held.end - lastOld)
     const span = seconds(held.end - held.start)
-    if (held.end <= lastOld) out.grace = '모름(신호 전 끝남)'
+    const gone = (watch.samples || []).find((sample) => sample[0] > lastOld)
+    if (held.end <= (gone ? gone[0] : lastOld)) out.grace = '모름(신호 전 끝남)'
     else if (held.mark && held.mark !== watch.inst0) out.grace = '모름(새 서버가 받음)'
     else if (held.aborted || (held.status === 200 && held.marked)) out.grace = after + '초 넘음'
+    else if (span < 3) out.grace = '모름(기다림을 못 걺)'
     else if (cutS != null && Math.abs(span - cutS) <= 3) out.grace = '모름(앞단 끊김과 같음)'
     else out.grace = '약 ' + after + '초'
   }
@@ -519,7 +522,16 @@ async function runHead(deps) {
     ws,
   }
 }
-async function runWatch(deps, watch, onChange) {
+function rearm(watch, mark) {
+  const held = watch.held
+  if (!held || held.end == null || firstNewSample(watch) || mark !== watch.inst0) return false
+  if (held.aborted || [401, 403, 409].includes(held.status)) return false
+  return !(held.mark && held.mark !== watch.inst0)
+}
+function holdSeconds(cutS) {
+  return cutS == null ? HOLD_SECONDS : Math.max(5, Math.min(HOLD_SECONDS, cutS - 5))
+}
+async function runWatch(deps, watch, onChange, holdS) {
   const first = await probeFetch(deps, PATHS.instance, POLL_TIMEOUT_MS)
   watch.t0 = deps.now()
   if (!first.marked) {
@@ -532,7 +544,8 @@ async function runWatch(deps, watch, onChange) {
   const arm = () => {
     const held = { start: deps.now(), end: null }
     watch.held = held
-    deps.hold(PATHS.wait + '?s=' + HOLD_SECONDS).then((answer) => {
+    watch.arms = (watch.arms || 0) + 1
+    deps.hold(PATHS.wait + '?s=' + (holdS || HOLD_SECONDS)).then((answer) => {
       held.end = deps.now()
       held.status = answer.status
       held.marked = answer.marked
@@ -550,9 +563,7 @@ async function runWatch(deps, watch, onChange) {
     if (watch.samples.length > MAX_SAMPLES) {
       watch.samples.splice(1, watch.samples.length - MAX_SAMPLES)
     }
-    const held = watch.held
-    const holdDone = held.end != null && held.status === 200 && held.mark === watch.inst0
-    if (!firstNewSample(watch) && holdDone) arm()
+    if (rearm(watch, mark)) arm()
     onChange()
     if (settled(watch, deps.now())) break
     if (deps.now() - watch.t0 > WATCH_MAX_MS) break
@@ -715,7 +726,8 @@ function paint(root, G, data) {
       const verdict = watchVerdict(G.watch, cutSeconds(G.cut))
       const marks = [...new Set((G.watch.samples || []).map((sample) => sample[1]).filter(Boolean))]
       const asked = (G.watch.samples || []).length + '번 물음'
-      line(rows, '지켜보기', asked + ' · 서버 표지 ' + (marks.join(' → ') || '-'))
+      const arms = ' · 기다림 ' + (G.watch.arms || 0) + '번'
+      line(rows, '지켜보기', asked + arms + ' · 서버 표지 ' + (marks.join(' → ') || '-'))
       line(rows, '겹침', overlapToken(verdict) + ' · 유예 ' + verdict.grace)
       if (G.watch.error) line(rows, '지켜보기 못 함', G.watch.error)
       if (G.watch.interrupted) line(rows, '지켜보기', '새로고침으로 끊김')
@@ -767,8 +779,8 @@ function start(win, G, kind, root, data) {
     })
   } else {
     G.watch = { t0: Date.now(), inst0: null, samples: [], held: null, done: false }
-    G.status = 'CI/CD 지켜보기 — CI/CD 를 돌리세요'
-    job = runWatch(deps, G.watch, refresh)
+    G.status = 'CI/CD 지켜보는 중'
+    job = runWatch(deps, G.watch, refresh, holdSeconds(cutSeconds(G.cut)))
   }
   refresh()
   job.then(
