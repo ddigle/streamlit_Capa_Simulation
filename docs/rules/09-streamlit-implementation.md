@@ -1049,9 +1049,9 @@
   않고, 폼·팝오버 key 에도 같은 세대를 붙인다(같은 key 면 옛 누름이 새 폼의 인자로 콜백된다). **세대 대조와 쓰기는
   `components/widget_generation`(`write_once_value` — 아래 `write_once` 위에 그 세대·입력 지문 쓰기의 결과를 든다)으로만 한다**(뒷정리에
   결과가 필요 없는 VOC 는 `write_once` 를 바로 부른다) — 덧붙이기 쓰기(새 리비전·새 시나리오·복제·기준선·가용설비 붙여넣기·
-  VOC)는 그 길이다(`api/` 는 입력 지문 몫을 `once_per_body` 로). DB 등록만 쓰기 앞 사내 조회가 길어 아직 같은 이름
+  VOC)는 그 길이다(`api/` 는 앞 넷만 `once_per_body`, 뒤 둘은 열쇠). DB 등록만 쓰기 앞 사내 조회가 길어 아직 같은 이름
   거절이 막는다(`docs/TODO.md` 코드 정리). 화면 · `api/` 의 저장소 쓰기 호출은 (파일, 함수, 쓰기)마다 두 번 누름을 무엇으로
-  거르는지 `tests/test_write_entry_points.py` 의 장부에 한 줄씩 적는다(없으면 실패 — `api/` 거름 · 화면이 실을 것은 장부
+  거르는지 `tests/test_write_entry_points.py` 의 장부에 적는다(없으면 실패 — `api/` 거름 · 화면이 실을 것은 장부
   머리). write_once 줄의 쓰기 호출은 모두
   거름의 `write` 인자(람다·이름으로 넘긴 안쪽 함수) 안에 있어야 한다(밖에서 먼저 쓰거나 같은 쓰기를 밖에 더 두면 실패). 출발점 대조 줄
   (설비 편집본 저장·FAB 배치)의 쓰기도 같은 꼴로 `write_guard.save_once` 의 `save` 인자 안에 있어야 한다.
