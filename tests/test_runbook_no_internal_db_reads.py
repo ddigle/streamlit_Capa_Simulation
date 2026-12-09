@@ -489,8 +489,10 @@ def test_every_first_argument_of_the_two_partly_open_scripts_has_a_deny_pair() -
 
 
 # 실데이터 · 사본 · 백업 폴더 읽기 막음(2026-11-12 사용자 답 ⑤-5 (가)) — 막는 폴더 이름과 셸의
-# 읽는 꼴.
-DATA_FOLDERS = ("data", "e2e_copy", "capa-copy", "deploy_backup")
+# 읽는 꼴. 지문 대조(런북 7-46 ③)의 사본 폴더 `fp_work` 와 결과 `fp-*.json` 도 같은 꼴로 막는다 —
+# 결과 json 은 행 칸에 공정 · 제품 이름이 들 수 있어 에이전트가 열지 않는다(머리 한 줄만 옮김).
+FINGERPRINT_PLACES = ("fp_work", "fp-*.json")
+DATA_FOLDERS = ("data", "e2e_copy", "capa-copy", "deploy_backup", *FINGERPRINT_PLACES)
 READ_VERBS = {"Bash": ("cat", "head", "tail"), "PowerShell": ("Get-Content", "gc", "cat", "type")}
 
 
@@ -533,7 +535,7 @@ def _shell_rule_matches(rule: str, command: str) -> bool:
 
 def test_the_settings_template_denies_reading_the_data_copy_and_backup_folders() -> None:
     """`Read` 도구와 셸의 읽는 꼴 모두 — 저장소 `data/`, 사본(`e2e_copy` · `capa-copy`),
-    백업(`deploy_backup`)."""
+    백업(`deploy_backup`), 지문 대조 사본(`fp_work`)과 결과(`fp-*.json`)."""
     deny = _permissions()["deny"]
     reads = [rule for rule in deny if rule.startswith("Read(")]
     blocked_files = (
@@ -544,6 +546,10 @@ def test_the_settings_template_denies_reading_the_data_copy_and_backup_folders()
         _windows_path("C:\\Users\\someone\\e2e_copy\\pr-202611121200\\data\\x.duckdb"),
         _windows_path("C:\\capa-copy\\generation.json"),
         _windows_path("C:\\Users\\someone\\deploy_backup\\202611121200\\Core_Data.csv"),
+        _windows_path("C:\\Users\\someone\\fp_work\\n\\capa_simulation.duckdb"),
+        _windows_path("C:\\Users\\someone\\fp_work\\s\\run\\x.duckdb"),
+        _windows_path("C:\\Users\\someone\\fp-now.json"),
+        _windows_path("C:\\Users\\someone\\fp-diff.json"),
     )
     for path in blocked_files:
         assert any(_read_rule_matches(rule, path) for rule in reads), path
@@ -553,6 +559,8 @@ def test_the_settings_template_denies_reading_the_data_copy_and_backup_folders()
             "head -5 /c/Users/someone/e2e_copy/1/data/input/a.csv",
             "tail -n 3 /c/Users/someone/deploy_backup/202611121200/a.csv",
             "cat /c/capa-copy/generation.json",
+            "cat /c/Users/someone/fp-diff.json",
+            "head -3 /c/Users/someone/fp_work/n/x.duckdb",
         ),
         "PowerShell": (
             "Get-Content data\\input\\Core_Data.csv",
@@ -561,6 +569,10 @@ def test_the_settings_template_denies_reading_the_data_copy_and_backup_folders()
             "type C:\\capa-copy\\generation.json",
             "cat ./data/temp/container_start.json",
             "Select-String -Path C:\\Users\\someone\\e2e_copy\\1\\data\\input\\a.csv -Pattern x",
+            "Get-Content $HOME\\fp-diff.json | ConvertFrom-Json",
+            "gc $HOME\\fp_work\\n\\capa_simulation.duckdb -TotalCount 1",
+            "type C:\\Users\\someone\\fp-now.json",
+            "Select-String -Path $HOME\\fp-new.json -Pattern x",
         ),
     }
     for shell, lines in commands.items():
@@ -598,6 +610,7 @@ def test_the_result_files_the_user_hands_over_stay_readable() -> None:
     shells = _new_read_denies()
 
     assert len(outputs) >= 5, outputs
+    assert "$HOME/screens-web.md" in outputs, "새 화면 판 결과(7-46 ②)는 에이전트가 읽는다"
     for output in sorted(outputs):
         windows = output.replace("$HOME", "C:\\Users\\someone").replace("/", "\\")
         assert not [rule for rule in reads if _read_rule_matches(rule, _windows_path(windows))]
@@ -618,3 +631,24 @@ def test_no_runbook_line_is_caught_by_the_folder_read_denies() -> None:
     ]
 
     assert caught == []
+
+
+def test_the_fingerprint_results_are_moved_as_the_head_line_not_opened() -> None:
+    """런북 6-2 · 7-46 ③ — 지문 도구의 결과 json 은 에이전트가 열지 않고 사용자가 알려 준 머리 한
+    줄 · 종료 코드만 옮긴다. 「결과 파일을 옮긴다」 로 읽히는 옛 꼴이 돌아오지 않고, 7-46 ③ 펜스가
+    만드는 사본 폴더 · 결과 json 이 모두 막는 꼴 안이다."""
+    text = RUNBOOK.read_text(encoding="utf-8")
+    screens = _section(text, "## 6-2. ", "## 6-3. ")
+    third = _section(text, "③ **지문 대조 — L2**", "### 7-47. ")
+    fence = next(block for language, block in _pieces(third) if language == "powershell")
+
+    assert "결과 파일과 사용자가 알려 준 끝줄" not in screens
+    assert "결과 json(`$HOME\\fp-*.json`)을 열지 않는다" in screens
+    assert "에이전트는 결과 json 을 열지 않는다" in third
+    assert '$w = "$HOME\\fp_work"' in fence
+    outputs = set(re.findall(r"\$HOME\\(fp-[\w-]+\.json)", fence))
+    assert outputs == {"fp-now.json", "fp-new.json", "fp-diff.json"}, outputs
+    reads = [rule for rule in _permissions()["deny"] if rule.startswith("Read(")]
+    for name in sorted(outputs):
+        path = _windows_path(f"C:\\Users\\someone\\{name}")
+        assert any(_read_rule_matches(rule, path) for rule in reads), name

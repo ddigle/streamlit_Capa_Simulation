@@ -1489,7 +1489,12 @@ allow 를 두지 않고 런북 꼴의 줄을 deny 로 막는다(2026-11-11 — �
 같음/다름만 적은 Markdown 블록을 낸다. 화면에서 읽은 이름은 판정에만 쓰고 옮기지 않으며 DB 에 쓰지 않는다. 끝나면(멈춰도) 띄운
 앱을 스스로 끈다. 스크립트 밖 항목은 사용자가 화면에서 보고 에이전트가 값을 받아 적는다(확인자 「사용자」 — 6장 표).
 
-**새 화면 판 · 지문 도구도 같다** — 화면 확인 도구의 새 화면 판(`--ui web`) · 새 화면 사본 서버(`run_web_server.py`) · 지문 도구 셋(`fp_screens.py` · `fp_api.py` · `fp_compare.py`)도 사용자가 별도 PowerShell 창에서 치고, 에이전트는 결과 파일과 사용자가 알려 준 끝줄 · 종료 코드만 옮긴다(7장이 부를 때 — 권한 템플릿이 런북 꼴을 deny 로 막는다).
+**새 화면 판 · 지문 도구도 사용자가 별도 PowerShell 창에서 친다**(7장이 부를 때 — 권한 템플릿이 런북 꼴을 deny 로 막는다). 에이전트가 옮기는 것은 도구마다 다르다.
+
+- 화면 확인 도구의 새 화면 판(`--ui web`) — 위와 같이 `--output` 파일만 읽어 옮긴다.
+- 새 화면 사본 서버(`run_web_server.py`) — 결과 파일이 없다. 사용자가 알려 준 낱말(뜬 초 · 거절 한 줄 · 화면에서 본 것)만 옮긴다.
+- 지문 도구 셋(`fp_screens.py` · `fp_api.py` · `fp_compare.py`) — **결과 json(`$HOME\fp-*.json`)을 열지 않는다.** 사용자가 알려 준 마지막 줄의 머리 한 줄과 종료 코드(실패면 덩이 id)만 옮긴다(7-46 ③).
+  권한 템플릿이 그 json 과 지문 대조 사본 폴더(`$HOME\fp_work`)를 읽지 못하게 막는다.
 
 **사용자 앱이 꺼져 있어야 한다.** 스크립트는 `streamlit run … app.py` 프로세스와 두 DB 잠금을 먼저 보고, 떠 있으면 미룬다(종료 3).
 사용자에게 꺼 달라고 요청한다 — 에이전트가 끄지 않는다(0장 · 1-1).
@@ -2055,7 +2060,7 @@ C-DEP 환경변수 표의 `CAPA_BDQ_SECRET_KEY`(BigDataQuery 자동 로그인 �
    단독에서도 실패한 조각이 있으면 누르지 않고 정본 개발 에이전트에게 먼저 알립니다.
 4. **권한 템플릿이 바뀌었습니다.** 권한 템플릿은 Claude 가 스스로 칠 수 있는 명령을 정한 설정 파일입니다. 적용(2-3)이 끝나면 사용자가 PowerShell 창에서
    `Copy-Item docs\internal_claude_settings.json .claude\settings.json` 을 치고 **이 Claude 세션을 닫았다 다시 엽니다** — 새 설정은 다시 연 세션부터 듣습니다.
-   **복사 · 다시 열기는 관문(4-3)을 시작하기 전에 합니다.** 새 설정은 화면 확인 도구의 새 화면 판(`--ui` · `--web-data-dir`) · 새 화면 사본 서버(`run_web_server.py`) · 지문 도구 셋(`fp_screens.py` · `fp_api.py` · `fp_compare.py`)을 Claude 가 스스로 치지 못하게 막습니다(7-46 — 그 줄은 사용자가 별도 창에서 칩니다).
+   **복사 · 다시 열기는 관문(4-3)을 시작하기 전에 합니다.** 새 설정은 화면 확인 도구의 새 화면 판(`--ui` · `--web-data-dir`) · 새 화면 사본 서버(`run_web_server.py`) · 지문 도구 셋(`fp_screens.py` · `fp_api.py` · `fp_compare.py`)을 Claude 가 스스로 치지 못하게 막고, 지문 대조의 사본 폴더(`$HOME\fp_work`)와 결과 json(`$HOME\fp-*.json`)을 Claude 가 열지 못하게 막습니다(7-46 — 그 줄은 사용자가 별도 창에서 칩니다).
 5. **사내 PC 앱은 4-2 에서 HOME 한 번만 띄워 보고 끕니다.** 이관 뒤라 그 앱으로 저장해도 정본에 닿지 않습니다(`SY-04` 가 뜨는 것이 기대). 새 마이그레이션이 없어 걸리는 것은 없습니다.
    입장 화면의 첫 단추 이름이 `Home` 이고 바탕에 소개 영상이 돕니다(7-5). 앱 정보 카드 두 줄도 봅니다.
 6. **pytest 판정은 넷 동시 한 번입니다** — 사용자가 저장소 뿌리의 별도 PowerShell 창에서 4-3 의 펜스를 치고 끝줄 넷을 붙여 줍니다(조각마다 걸리는 시간은 지난 리뷰 전문의 `pytest4` 분이 어림입니다).
@@ -2248,9 +2253,10 @@ B 줄 `B 4 = 기록 <n> + 미기록 <4-n>; u<u>; na칸 <m>; 빈칸 <k>` 와 항�
   새 화면 입구 칸은 이 판에서 넣지 않으므로 칸 걷기(7-47)는 이 판의 되돌림이 아니다.
 - **최상위 선언** — 새 최상위 `frontend/` 가 선다. 시험의 선언 목록(`tests/test_repository_hygiene.py`)이 이미 그 이름을 들고 있어 3-2 를 깨지 않는다 — 3-2 의 시험이 `frontend` 로 실패하면 발견이다.
 - **권한 템플릿이 바뀌었다 — 2-3 뒤 1-2 대조에 줄이 찍히는 것이 기대다.** 사용자가 복사하고(맨 앞 4) 세션을 다시 연 뒤 1-2 대조를 한 번 더 쳐 빈 줄을 본다(1-2 끝).
-  찍히는 것은 열아홉 줄이다 — `=>` 열여섯(화면 확인 도구의 새 화면 판 첫 인자를 막는 deny 넷 `Bash(uv run --no-sync python scripts/check_deploy_screens.py --ui:*)` · `--web-data-dir:*` 와 같은 꼴의 `PowerShell(…)`,
-  새 화면 사본 서버 · 지문 도구 셋을 막는 deny 아홉(`run_web_server.py` 의 두 셸 `uv run` 꼴 둘과 `& $py` 꼴 하나 · `fp_screens.py` · `fp_api.py` · `fp_compare.py` 의 두 셸 쌍 여섯), `_설명` 의 고친 두 줄,
-  끝에 쉼표가 붙은 옛 마지막 줄)과 `<=` 셋(`_설명` 의 옛 두 줄 · 쉼표 없는 옛 마지막 줄). {APPLY_FACTS}
+  찍히는 것은 서른아홉 줄이다 — `=>` 서른다섯(화면 확인 도구의 새 화면 판 첫 인자를 막는 deny 넷 `Bash(uv run --no-sync python scripts/check_deploy_screens.py --ui:*)` · `--web-data-dir:*` 와 같은 꼴의 `PowerShell(…)`,
+  새 화면 사본 서버 · 지문 도구 셋을 막는 deny 아홉(`run_web_server.py` 의 두 셸 `uv run` 꼴 둘과 `& $py` 꼴 하나 · `fp_screens.py` · `fp_api.py` · `fp_compare.py` 의 두 셸 쌍 여섯),
+  지문 대조 사본 폴더 · 결과 json 읽기를 막는 deny 열여덟(`Read(//**/fp_work/**)` · `Read(//**/fp-*.json)` 둘과 셸의 읽는 꼴 여덟 — Bash `cat` · `head` · `tail`, PowerShell `Get-Content` · `gc` · `cat` · `type` · `Select-String -Path` — 마다 `*fp_work*` · `*fp-*.json*` 둘),
+  `_설명` 의 고친 세 줄, 끝에 쉼표가 붙은 옛 마지막 줄)과 `<=` 넷(`_설명` 의 옛 세 줄 · 쉼표 없는 옛 마지막 줄). {APPLY_FACTS}
 - **4-3 네 관문.** `mypy` 끝줄은 「Success: no issues found in {APPLY_FACTS} source files」, `ruff format --check` 는 「{APPLY_FACTS} files already formatted」 꼴이다. pytest 는 약 {APPLY_FACTS} 개(정본 개발 쪽
   WSL {APPLY_FACTS} 통과 · 실패 0 · 오류 0) — 건너뜀 · xfail 수는 PC 마다 다르다(node · bun 이 없는 PC 는 JS 시험을 건너뛴다 — 맨 앞 6). mypy · ruff 두 수가 같고 pytest 넷 동시의 **네 조각 모두 실패 0 · 오류 0** 이면 판정 줄이 `관문 ok` 이고
   (통과 · 건너뜀 수는 견주지 않는다), 다르면 `관문수` 줄에 적는다(5장 차례 2). 남은 실패는 고치지 않고 **처음 깨진 시험 이름 · 오류 종류 · 수만** 「발견」 에 적는다.
@@ -2994,7 +3000,7 @@ CUSTOM 원천 표 · 자동 로그인은 `docs/bigdataquery_webide_setup.md` 다
 ### 7-46. 새 화면 잠자는 파일 — 칸이 없으면 지금 앱 · 사내 PC 사본 미리 써 보기(L1) · 지문 대조(L2)
 
 **이 판에서 C-DEP 환경변수 표에 CAPA_FRONTEND 를 넣지 않는다(바꾸는 날 몫 — 정본 개발 에이전트의 지시 전).** 이 절은 그 칸 없이 하는 셋이다 — ① 칸이 없으면 지금 앱이 그대로 뜨는지 ② 새 화면을 사내 PC 사본으로 띄워 보기 ③ 실 DB 사본으로 두 화면의 수가 같은지.
-② · ③ 은 실데이터 사본을 여는 줄이라 **모두 사용자가 Claude 밖의 별도 PowerShell 창에서 친다**(`!` 아님 — 0장). 에이전트는 줄을 건네고 결과 파일 · 낱말만 옮긴다. 사내 PC 에 Node 는 없어도 된다 — 결과물은 지어서 왔다.
+② · ③ 은 실데이터 사본을 여는 줄이라 **모두 사용자가 Claude 밖의 별도 PowerShell 창에서 친다**(`!` 아님 — 0장). 에이전트는 줄을 건네고, ② 는 `--output` 파일 · 사용자가 알려 준 낱말을, ③ 은 사용자가 알려 준 머리 한 줄 · 종료 코드만 옮긴다(③ 의 결과 json 은 열지 않는다). 사내 PC 에 Node 는 없어도 된다 — 결과물은 지어서 왔다.
 
 ① **칸이 없으면 지금 앱이다**(7-0 차례 0 · 1). C-DEP 시작 스크립트(`scripts/container_start.py`)는 표에 `CAPA_FRONTEND` 가 없거나 비면 앞 판과 같은 줄(`streamlit run capa_server.py --server.port <포트>`)로 지금 앱을 띄우고 결과 파일에 입구 칸을 쓰지 않는다
 (`streamlit` 이나 모르는 값이어도 지금 앱이지만 결과 파일 `entry` 칸에 남는다 — C-DEP 에는 셸이 없어 그 칸은 보이지 않는다. 그래서 칸은 없어야 한다). 사내에서 보는 길은 셋이다.
@@ -3045,7 +3051,7 @@ uv run --no-sync python scripts/fp_compare.py $HOME\fp-now.json $HOME\fp-new.jso
 
 - 두 뜨기는 「오늘」 을 같은 날로 얼린다(두 도구 기본 `--today` 가 같다). `CAPA_WEB_DATA_DIR` 는 이 줄에서만 잠깐 세운다 — **운영 C-DEP 표에는 넣지 않는다**(시험 입구 · 지문 도구 몫이다).
 - 사용자가 마지막 줄이 찍은 머리 한 줄(`견준 덩이 n · 두 쪽 모두 n · … · 실패 n · 경고 n · 정보 n · 엄격(경고도 실패)`)과 `$LASTEXITCODE` 를 알려 준다. 종료 0 = 어긋남 없음.
-  1 이면 실패 줄의 덩이 id 만 함께 옮긴다 — **열 · 행 칸은 옮기지 않는다**(행 칸에 공정 · 제품 이름이 들 수 있다). 2 는 파일을 못 읽음이다. 에이전트는 결과 json 을 열지 않는다.
+  1 이면 실패 줄의 덩이 id 만 함께 옮긴다 — **열 · 행 칸은 옮기지 않는다**(행 칸에 공정 · 제품 이름이 들 수 있다). 2 는 파일을 못 읽음이다. 에이전트는 결과 json 을 열지 않는다(권한 템플릿이 `$HOME\fp-*.json` · `$HOME\fp_work` 읽기를 막는다 — 6-2).
 - 끝나면 사용자가 `$w` 와 `$HOME\fp-*.json` · `$HOME\screens-web.md` 를 지운다(실데이터 사본 · 결과). 이 차례가 그 사본의 마지막 일이면 사본 폴더도 6-3 끝대로 지운다.
 - 압축본 `지문 종료 <코드>; <머리 한 줄 그대로>[; 실패 덩이 <id …>]`(제안).
 
