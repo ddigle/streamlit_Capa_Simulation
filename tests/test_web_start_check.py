@@ -324,3 +324,46 @@ def test_the_start_check_view_does_not_bring_streamlit() -> None:
     )
 
     assert json.loads(done.stdout.strip().splitlines()[-1]) == []
+
+
+def test_the_heavy_gate_and_home_memory_counts_sit_between_memory_and_load_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """무거운 계산 문(`heavy_gate.diag_lines`)의 두 줄이 메모리 줄 뒤 · 부하 줄 앞의 사실 줄(굵게
+    라벨 · 값)로 서고 「복사」 에도 든다 — 문이 감싼 서버는 상한 · 기다림 상한까지."""
+    from capa_simulation.api import heavy_gate
+
+    async def inner(scope: Any, receive: Any, send: Any) -> None:  # 감쌀 앱 — 부르지 않는다
+        raise AssertionError("부르지 않는다")
+
+    monkeypatch.setattr(heavy_gate, "_GATES", type(heavy_gate._GATES)())
+    held = heavy_gate.wrap(inner, {heavy_gate.WAIT_ENV: "45"})  # 약한 참조 — 시험 동안 쥔다
+    _write_report(tmp_path, monkeypatch, json.dumps(REPORT, ensure_ascii=False))
+
+    shown = _section(_app())
+
+    facts = [_text(line) for line in shown["facts"]]
+    labels = [line.split(" · ")[0] for line in facts]
+    at = labels.index("HOME 응답 기억")
+    assert labels[at + 1] == "무거운 계산 문"
+    assert labels[at + 2 :] == ["화면 응답", "CPU", "동시 세션"]
+    assert labels[at - 1].startswith("DuckDB")
+    gate = facts[at + 1]
+    assert gate.startswith(f"무거운 계산 문 · 동시 0/{heavy_gate.DEFAULT_LIMIT} · 줄 0(최고 0)")
+    assert "기다림 상한 45초" in gate
+    assert shown["facts"][at + 1][0] == {"kind": "strong", "text": "무거운 계산 문"}
+    assert gate in shown["copy"] and facts[at] in shown["copy"]
+    assert held.limit == heavy_gate.DEFAULT_LIMIT
+
+
+def test_a_server_without_the_gate_says_the_gate_is_open() -> None:
+    from capa_simulation.api import heavy_gate
+
+    saved = dict(heavy_gate._GATES)
+    heavy_gate._GATES.clear()
+    try:
+        memory, gate = start_check_view.gate_lines()
+    finally:
+        heavy_gate._GATES.update(saved)
+    assert memory.startswith("**HOME 응답 기억** · ")
+    assert gate == "**무거운 계산 문** · 열림(상한 없음 · 응답 기억 안 씀)"

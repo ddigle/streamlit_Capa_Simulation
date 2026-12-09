@@ -22,6 +22,8 @@ Streamlit 을 들인다 — 떼어 내기는 지킴 밖 몫). 이 모듈 자체�
 - **부하**: 「화면 응답」 은 회차 대신 창구 요청 한 번의 시간이다 — `RequestLoad`(순수 ASGI)가
   `/api/v1/` 요청마다 `load_metrics.finish_run` 에 넣고, 「동시 세션」 칸은 최근 요청한 탭 수다.
   문턱 · 판정(`load_diagnostic.signal_of`)은 그대로다.
+- **무거운 계산 문**(새 서버만 — `heavy_gate.diag_lines`): 메모리 줄 뒤 · 부하 줄 앞에 HOME 응답
+  기억 셈과 문 셈(동시 · 줄 · 합류 · 끊겨 뺌 · 바쁨 · 기다림 상한) 두 줄 — 「복사」 에도 든다.
 - **입구 줄**(새 서버만): 시작 스크립트가 입구 칸(`CAPA_FRONTEND`)을 보고 남긴 결과 파일 `entry`
   칸 — 뜬 입구 · 칸 값 · 몇 번째 시도에 떴나 · 실패한 기동 단계. 바꾸는 날 런북이 이 줄로 새
   화면으로 떴는지 본다. 칸이 없으면(입구 칸 없이 띄움) 줄도 없다. 사실 줄 끝(메모리 줄 앞)에 둔다.
@@ -207,6 +209,23 @@ def load_lines() -> list[str]:
     ]
 
 
+def gate_lines() -> list[str]:
+    """무거운 계산 문 · HOME 응답 기억 값 줄(`heavy_gate.diag_lines` — 「이름 — 값」)을 사실 줄
+    꼴(굵게 라벨 · 값)로 — HOME 응답 기억(메모리 줄 곁)이 먼저, 문(부하 줄 곁)이 뒤. 넘어지면 빈
+    목록(진단 줄 하나가 펼침을 막지 않는다)."""
+    from capa_simulation.api import heavy_gate
+
+    try:
+        gate, memory = heavy_gate.diag_lines()
+    except Exception:  # noqa: BLE001 — 진단 값 줄 — 못 지으면 줄 없이 선다
+        return []
+    lines: list[str] = []
+    for text in (memory, gate):
+        label, _, value = text.partition(" — ")
+        lines.append(f"**{label}** · {value}" if value else text)
+    return lines
+
+
 def load_signal() -> Any:
     """`AD-26` 판정(`load_diagnostic.signal_of`) — 동시 세션 칸은 최근 탭 수."""
     from capa_simulation import load_metrics
@@ -290,7 +309,13 @@ def section(*, developer: bool) -> dict[str, Any]:
             *screen.live_steps(),
         ),
     )
-    facts = [*screen.report_fact_lines(report), *entry_lines(), *memory_lines(), *load_lines()]
+    facts = [
+        *screen.report_fact_lines(report),
+        *entry_lines(),
+        *memory_lines(),
+        *gate_lines(),
+        *load_lines(),
+    ]
     token = token_part(developer=developer)
     caption = screen.report_origin_caption(report)
     missing = screen.missing_environment_line(report)
