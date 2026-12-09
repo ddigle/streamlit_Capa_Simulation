@@ -9,7 +9,8 @@
 //   sheetCheck(「호기 정보」 창 칸 「확인만」) → 서버 판정을 같은 epoch 편집기 data `sheetVerdict` 로 · 새로 막힌 칸 EQ-25 는 알림 칸으로 ·
 //   focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음) ·
 //   printNote(층 보기 「레이아웃 인쇄」 — 빠진 설비명 · 인쇄 실패) → 그린 epoch 값만 서버가 지은 글로 알림(지금 `_print_note`).
-// 쓰기 결과 글은 알림 칸(알림창 · Alarm)으로, 저장 거절 · 층 사용 충돌은 그 자리 알림 상자로 낸다(지금 화면과 같다).
+// 쓰기 결과 글은 알림 칸(알림창 · Alarm)으로, 층 사용 저장 거절 · 충돌 · 층 열기 거절은 층 목록 알림 상자에 남기고 알림창 · Alarm 에도
+// 한 번 낸다(지금 `space_floor_list._notice` → `render_flash` — 안내는 알림창으로만).
 // 색 기준 「필요 단축」(지금 space_shortening_view): 카드에 현재 일정 기준 전환 · 흐리게 · 기준 달 줄, 조회 조건 패널에 목표 확보율
 // 줄(누르면 필요 단축 일정과 같은 팝업), FAB 아래 요약 · 추가 호기, 층 아래 칸(칩 · 누른 호기 · 목록). 배치 편집 중에는 쉰다.
 // 필요 단축 일정 「도면에서 보기」 주소(?layer=short&floor=&proc=&target=)는 받는 즉시 색 기준 · 목표 · 칩 · 층을 적고 걷는다.
@@ -80,6 +81,9 @@ const STAMP_GAP_MS = 1_000
 
 /** 알림 하나 — `short` 는 알림창 짧은 글(없으면 `text`), `text` 는 Alarm 전문. `id` 가 있으면 이 탭에서 한 번만 띄운다. */
 export type SpaceNotice = { kind: 'info' | 'warning' | 'error' | 'success'; code: string; text: string; short?: string; id?: string }
+
+// 층 목록 알림 칸의 알림창 코드 — 지금 화면 `queue_flash` 의 종류별 기본(`alerts.FLASH_CODES`).
+const FLOOR_NOTICE_CODES = { info: 'FL-02', warning: 'FL-03', error: 'FL-04' } as const
 
 export { rebuiltNoticeId }
 
@@ -190,7 +194,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const [focus, setFocus] = useState<{ floor: string; id: string; token: string } | null>(null)
   const [floorEditing, setFloorEditing] = useScreenValue(SCREEN, 'floorState.editing', false)
   const [floorDraft, setFloorDraft] = useScreenValue<FloorDraft | null>(SCREEN, 'floorState.draft', null)
-  const [floorNotice, setFloorNotice] = useState<{ kind: 'warning' | 'error' | 'info'; text: string } | null>(null)
+  const [floorNotice, setFloorNotice] = useState<{ kind: 'warning' | 'error'; text: string } | null>(null)
   const [floorConfirm, setFloorConfirm] = useState<FloorStateAnswer['confirm'] | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -413,6 +417,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       onNotice?.({ kind, code, text, ...(short ? { short } : {}), ...(id ? { id } : {}) }),
     [onNotice],
   )
+  // 층 목록 알림 칸 — 알림창 · Alarm 에 한 번 내고 경고 · 오류만 층 목록 곁에도 남긴다(지금 `render_flash` 의 곁 칸 · 설계 규칙
+  // UI-NTF-03). 안내(「바뀐 층이 없습니다.」)는 알림창으로만 간다.
+  const showFloorNotice = useCallback(
+    (kind: keyof typeof FLOOR_NOTICE_CODES, text: string) => {
+      notify(kind, FLOOR_NOTICE_CODES[kind], text)
+      setFloorNotice(kind === 'info' ? null : { kind, text })
+    },
+    [notify],
+  )
   // 도면 답이 남의 저장으로 다시 세운 편집본을 실으면(`rebuilt` — 다음 적용 · 버리기 · 저장까지 모든 답이 싣는다) 알림창 ·
   // Alarm 에 사건 알림 EQ-05 를 한 번 낸다(지금 앱은 편집본을 다시 세운 회차에 낸다 — ensure_equipment_drafts). 다시 세운
   // 편집본 번호를 id 로 실어 같은 편집본의 다른 답 · 적용 답이 또 띄우지 않는다.
@@ -533,14 +546,14 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       const discard = value['discard'] === true
       if (floorPending && !discard) {
         const refused = refusedTexts?.[found.floor]
-        if (refused) setFloorNotice({ kind: 'warning', text: refused })
+        if (refused) showFloorNotice('warning', refused)
         return
       }
       if (found.message) notify('info', 'SP-SEARCH', found.message)
       openTarget({ scope: 'floor', floor: found.floor }, { discard, focus: found.focus ? { id: found.focus } : null })
       if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
     },
-    [epoch, target, targets, floorPending, refusedTexts, notify, openTarget, readsCommon, setPicked],
+    [epoch, target, targets, floorPending, refusedTexts, notify, showFloorNotice, openTarget, readsCommon, setPicked],
   )
 
   const onEvent = useCallback(
@@ -567,7 +580,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         const discard = value['discard'] === true
         if (floorPending && !discard) {
           const refused = refusedTexts?.[param]
-          if (refused) setFloorNotice({ kind: 'warning', text: refused })
+          if (refused) showFloorNotice('warning', refused)
           return
         }
         openTarget({ scope: 'floor', floor: param }, { discard })
@@ -602,7 +615,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         })
       }
     },
-    [apply, checkSheet, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, target],
+    [apply, checkSheet, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, showFloorNotice, target],
   )
 
   // 필요 단축 일정 「도면에서 보기」 도착 — 색 기준 = 필요 단축, 목표 = target(받을 수 있는 값만), 그 층의 칩 = proc, 누른
@@ -734,7 +747,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           forgetFloorDraft()
           await refresh()
         } else if (answer.message && answer.kind) {
-          setFloorNotice({ kind: answer.kind, text: answer.message })
+          showFloorNotice(answer.kind, answer.message)
           if (answer.restart) {
             setFloorDraft(null)
             await queries.invalidateQueries({ queryKey: ['space', 'floor-states'] })
@@ -742,13 +755,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         }
         return answer
       } catch (error) {
-        setFloorNotice({ kind: 'error', text: refusalText(error) })
+        showFloorNotice('error', refusalText(error))
         return null
       } finally {
         setBusy(false)
       }
     },
-    [floorDraft, floorEditor.data, forgetFloorDraft, notify, queries, refresh, setFloorDraft],
+    [floorDraft, floorEditor.data, forgetFloorDraft, notify, queries, refresh, setFloorDraft, showFloorNotice],
   )
 
   // 층 사용을 고칠 수 없게 되면(등급이 내려감 · 가정 설비 시나리오로 옮김) 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를
@@ -764,8 +777,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     // 서버가 알린 등급 · 설비 시나리오(바깥 상태)에 맞춰 초안을 걷는 동기화다 — 렌더에서 셀 값이 아니다.
     // oxlint-disable-next-line react/set-state-in-effect
     forgetFloorDraft()
-    if (count > 0 && floorToggle.dropped) setFloorNotice({ kind: 'warning', text: floorToggle.dropped.replace('{count}', String(count)) })
-  }, [floorToggle, floorEditing, floorDraft, floorEditor.data, floorEditor.isFetching, forgetFloorDraft])
+    if (count > 0 && floorToggle.dropped) showFloorNotice('warning', floorToggle.dropped.replace('{count}', String(count)))
+  }, [floorToggle, floorEditing, floorDraft, floorEditor.data, floorEditor.isFetching, forgetFloorDraft, showFloorNotice])
 
   const floors = meta?.floors ?? []
   const jumpOptions = floors.filter((floor) => floor.selectable).map((floor) => floor.label)

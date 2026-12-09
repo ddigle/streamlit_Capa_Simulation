@@ -177,6 +177,8 @@ let heldViews: (() => void)[] = []
 let applyRefused = false
 // 칸 확인 답을 붙든다(풀 함수들) — 확인이 닿기 전에 누른 「적용」 장면.
 let holdChecks = false
+// 층 사용 저장 답을 바꿔 줄 때(충돌 경고 · 「바뀐 층이 없습니다.」 안내) — 비면 저장됨.
+let floorAnswers: unknown[] = []
 let heldChecks: (() => void)[] = []
 
 function envelope(data: unknown, status = 200): Response {
@@ -248,6 +250,7 @@ beforeEach(() => {
   applyRefused = false
   holdChecks = false
   heldChecks = []
+  floorAnswers = []
   requested = []
   bodies = {}
   screenValues.setState({ values: {} })
@@ -385,6 +388,7 @@ beforeEach(() => {
         )
       }
       if (url.includes('/space/floor-states') && method === 'GET') return Promise.resolve(envelope(EDITOR))
+      if (url.includes('/space/floor-states') && floorAnswers.length > 0) return Promise.resolve(envelope(floorAnswers.shift()))
       if (url.includes('/space/floor-states')) return Promise.resolve(envelope({ saved: true, message: '층 사용 설정을 저장했습니다 — 비활성 2개', version: 2 }))
       if (url.includes('/print-note')) {
         const sent = JSON.parse(String(init?.body)) as { hidden?: number; failed?: boolean }
@@ -735,8 +739,8 @@ describe('Space 현황 화면', () => {
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
   })
 
-  it('FAB 블록 누름 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 누름(discard)만 열고 초안을 버린다, 묻지 않고 온 누름은 초안을 두고 열지 않고 경고 한 줄을 낸다', async () => {
-    const { view, calls, floors } = setup()
+  it('FAB 블록 누름 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 누름(discard)만 열고 초안을 버린다, 묻지 않고 온 누름은 초안을 두고 열지 않고 경고 한 줄을 층 목록 알림 칸과 알림창(FL-03)에 한 번 낸다', async () => {
+    const { view, calls, floors, notices } = setup()
     await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
     fireEvent.click(view.getByTestId('capa-space-floor-edit'))
     await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
@@ -753,12 +757,39 @@ describe('Space 현황 화면', () => {
     expect(floors.filter((floor) => floor !== null)).toEqual([])
     expect(view.getByText('바뀐 층 1개')).toBeTruthy()
     expect(view.getByTestId('capa-space-floor-notice').textContent).toContain(EDITOR.openRefused['C1-2F'])
+    const refused = notices.filter((notice) => notice.code === 'FL-03')
+    expect(refused).toHaveLength(1)
+    expect(refused[0]).toMatchObject({ kind: 'warning', text: EDITOR.openRefused['C1-2F'] })
     await act(async () => {
       calls.at(-1)?.setTriggerValue('navigate', { epoch: 'fab|1', target: 'C1 2F', discard: true })
       await Promise.resolve()
     })
     await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
+    expect(notices.filter((notice) => notice.code === 'FL-03')).toHaveLength(1)
+  })
+
+  it('층 목록 알림 칸 — 층 사용 저장 충돌 경고는 곁에 남기고 알림창(FL-03)에도 한 번, 「바뀐 층이 없습니다.」 안내는 알림창(FL-02)으로만 낸다', async () => {
+    const conflict = '다른 사용자가 먼저 저장했습니다. 편집표를 최신 저장본으로 다시 세웠습니다 — 다시 고친 뒤 저장하세요.'
+    floorAnswers = [
+      { saved: false, kind: 'warning', message: conflict },
+      { saved: false, kind: 'info', message: '바뀐 층이 없습니다.' },
+    ]
+    const { view, notices } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-floor-edit'))
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
+    const box = view.getByTestId('capa-space-floor-editor').querySelector('tr[data-floor=C1-2F] input[type=checkbox]') as HTMLInputElement
+    fireEvent.click(box)
+    await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-floor-save'))
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain(conflict))
+    expect(notices.filter((notice) => notice.code === 'FL-03').map((notice) => [notice.kind, notice.text])).toEqual([['warning', conflict]])
+    fireEvent.click(view.getByTestId('capa-space-floor-save'))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'FL-02')).toBe(true))
+    expect(notices.filter((notice) => notice.code === 'FL-02').map((notice) => [notice.kind, notice.text])).toEqual([['info', '바뀐 층이 없습니다.']])
+    expect(view.queryByTestId('capa-space-floor-notice')).toBeNull()
+    expect(notices.filter((notice) => notice.code === 'FL-03')).toHaveLength(1)
   })
 
   it('색 기준 「필요 단축」 에서 설비 찾기 — 맞춘 호기를 그 층 칸의 누른 호기(이번 누름)로도 쥔다(지금 _pick_unit)', async () => {
