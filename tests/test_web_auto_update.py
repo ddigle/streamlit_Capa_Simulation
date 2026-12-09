@@ -110,6 +110,43 @@ def test_the_enabled_help_is_the_tab_toggle_help(host: Any) -> None:
     assert served == expected and "`" in served
 
 
+@pytest.mark.parametrize(
+    ("key", "func", "label"),
+    [
+        ("time", "time_input", "확인 시각"),
+        ("keyword", "text_input", "시뮬레이션명 키워드"),
+        ("threshold", "number_input", "기준 확보율(%)"),
+        ("changed_by", "text_input", "바꾼 사람(선택)"),
+    ],
+)
+def test_the_settings_helps_are_the_tab_field_helps(
+    host: Any, key: str, func: str, label: str
+) -> None:
+    """설정 칸 풍선 글은 지금 탭 칸의 help= 글 그대로다 — 기준 확보율은 자동 off 판정이 그 달
+    미적용 달(소요 > 0 · 가용 0)도 보지 않는다는 글이고 「미만」 을 굵게(Markdown) 쓴다."""
+    import ast
+    import inspect
+
+    from capa_simulation.components import auto_official_update_tab as tab
+
+    calls = [
+        node
+        for node in ast.walk(ast.parse(inspect.getsource(tab)))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == func
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == label
+    ]
+    assert len(calls) == 1
+    shown = next(item.value for item in calls[0].keywords if item.arg == "help")
+    expected = eval(compile(ast.Expression(shown), "help", "eval"), vars(tab))  # noqa: S307
+    assert _get(host, TAB)[1]["data"]["settings"]["helps"][key] == expected
+    if key == "threshold":
+        assert "**미만**" in expected and "그 달 미적용" in expected
+
+
 def test_the_settings_save_follows_the_seen_version_and_refuses_a_stale_one(host: Any) -> None:
     data = _get(host, TAB)[1]["data"]["settings"]
     version = data["version"]
