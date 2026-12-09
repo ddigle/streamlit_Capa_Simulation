@@ -652,3 +652,34 @@ def test_the_fingerprint_results_are_moved_as_the_head_line_not_opened() -> None
     for name in sorted(outputs):
         path = _windows_path(f"C:\\Users\\someone\\{name}")
         assert any(_read_rule_matches(rule, path) for rule in reads), name
+
+
+def test_a_health_check_the_probe_could_not_sort_goes_from_the_user_straight_to_the_dev_agent() -> (
+    None
+):
+    """런북 7-47 문 2 — 탐침이 못 가른 상태 검사(`기타경로` · 다시 재도 `검사 모름` · `탐침 na …`)는
+    사용자가 C-DEP 설정 화면에서 보고 정본 개발 에이전트에게 직접 알린다(2026-12-09 사용자 결정 —
+    탐침이 못 잰 것은 사용자가 화면에서 본다). 사내 에이전트는 경로 · 방식을 리뷰에 옮기지 않고,
+    「정본 개발 에이전트에게 돌려준다」 로만 끝나는 옛 꼴이 돌아오지 않는다."""
+    text = RUNBOOK.read_text(encoding="utf-8")
+    door = _section(text, "2. **문 2 — ", "3. **문 3 — ")
+    unsorted = [
+        line
+        for line in door.splitlines()
+        if line.lstrip().startswith(
+            ("- `기타경로`", "- `검사 모름`", "- 이 판 리뷰의 줄이 `탐침 na")
+        )
+    ]
+
+    assert len(unsorted) == 3, unsorted
+    assert all("「탐침이 못 가른 때」 차례로 간다" in line for line in unsorted), unsorted
+    assert "돌려준" not in door
+    assert (
+        "**탐침이 못 가른 때 — 사용자가 C-DEP 화면에서 보고 정본 개발 에이전트에게 직접 알린다**"
+        in door
+    )
+    assert (
+        "> HTTP 면 그 경로를 정본 개발 에이전트에게 직접 알려 주세요. 리뷰 파일에는 적지 않습니다."
+        in door
+    )
+    assert "사내 에이전트는 사용자가 본 경로 · 방식을 받아 적지 않는다" in door
