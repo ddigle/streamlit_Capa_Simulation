@@ -19,24 +19,15 @@ import { useEffect, useRef, useState } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useModuleBox, type ModulePage } from './api.ts'
+import { MODULE_CONNECTION_EVENT, MODULE_INPUT_EVENT, type ModuleConnectionDetail } from '../../state/moduleEvents.ts'
 
 const MARKER = 'data-capa-alerts'
 
-/** 창 안 사람 입력 — 이 문서(window)에 내는 사건 이름. detail 은 { module }. 바깥 틀의 로그인 연장 판정이 사람 입력으로 센다. */
-export const MODULE_INPUT_EVENT = 'capa:module-input'
-/** 창 연결 · 오류 창 — 이 문서(window)에 내는 사건 이름. detail 은 ModuleConnectionDetail. 바깥 틀 띠가 맡는다. */
-export const MODULE_CONNECTION_EVENT = 'capa:module-connection'
+export { MODULE_CONNECTION_EVENT, MODULE_INPUT_EVENT, type ModuleConnectionDetail } from '../../state/moduleEvents.ts'
 /** 듣는 사람 입력 — 지금 앱 로그인 연장(components/sso_refresh.USE_EVENTS)과 같은 넷. */
 export const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
 /** 창 안 입력을 알리는 가장 짧은 사이 — 굴림처럼 잦은 입력을 다 알리지 않는다(연장 차례는 바깥 판정이 정한다). */
 export const INPUT_FORWARD_GAP_MS = 1000
-
-/** 창 연결 사건 — lost(연결 끊김 · retrying 이면 다시 붙는 중), back(끊겼다 다시 붙음), error(창 안 Streamlit 이 띄우려던 오류 창 —
- *  제목 error · 글 message, 「Connection error」 는 다시 붙기를 그만둔 것). */
-export type ModuleConnectionDetail =
-  | { module: string; state: 'lost'; retrying: boolean }
-  | { module: string; state: 'back' }
-  | { module: string; state: 'error'; error: string; message: string }
 
 /** 창 주소 — 이 앱 테마를 싣는다(파이썬 색 ?theme= · Streamlit 위젯 색 embed_options=<테마>_theme — [theme] · [theme.dark]).
  *  위젯 테마를 늘 못박는다 — 비우면 Streamlit 이 운영체제 테마를 따라 앱과 갈릴 수 있다. */

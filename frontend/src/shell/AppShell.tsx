@@ -13,6 +13,7 @@ import type { ScreenId } from '../router/links.gen.ts'
 import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '../router/router.ts'
 import { alertsStore, currentPage, notePage, unreadLevel, useAlerts, type AlarmPage } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
+import { bootChanged } from '../state/bootMark.ts'
 import { useChanges } from '../state/changes.ts'
 import { noteExpiredSeen, setActiveTab, setWriteGate } from '../api/writeWatch.ts'
 import { closeAsk, localEditsStore, mergeChanges, useLocalEdits } from '../state/localEdits.ts'
@@ -293,7 +294,10 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
 
   useEffect(() => {
     const notes = (status.data?.blocks['shell/alerts'] as { items: AlertNote[] } | undefined)?.items ?? []
-    alertsStore.getState().ingest(notes, currentPage())
+    // 서버 재시작(GL-07) — 이 탭이 앞서 받은 부트 표지와 다르면 그 알림을 함께 낸다(지금 알림 칸 JS 의 boot 칸과 같은 뜻).
+    const boot = status.data?.boot
+    const restarted = boot && bootChanged(boot.mark) ? [boot.notice] : []
+    alertsStore.getState().ingest([...notes, ...restarted], currentPage())
   }, [status.data])
 
   // 탭 상한 — 열지 못한 화면을 알림 칸에 사건 알림 TAB-01(조치 필요)로 낸다. 화면 칸은 지금 탭(지금 탭 줄

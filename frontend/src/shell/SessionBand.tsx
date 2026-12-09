@@ -5,8 +5,9 @@
 // 서버가 다시 서면 화면 값을 다시 받는다(모든 질의를 낡힘 — 서버가 든 편집본은 재시작에 사라졌고, 화면은 그 장면을 서버에서 받는다).
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { clearCut, loginHref, startBandWatch, useBand, type Band } from '../api/sessionBand.ts'
+import { clearCut, loginHref, noteSuspect, startBandWatch, useBand, type Band } from '../api/sessionBand.ts'
 import { rawFetch } from '../api/writeWatch.ts'
+import { MODULE_CONNECTION_EVENT, type ModuleConnectionDetail } from '../state/moduleEvents.ts'
 import { SESSION } from '../text/gen/session.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 
@@ -47,6 +48,16 @@ export function SessionBand() {
   const band = useBand()
   const queryClient = useQueryClient()
   useEffect(() => startBandWatch({ fetcher: rawFetch(), onBack: () => void queryClient.invalidateQueries() }), [queryClient])
+  useEffect(() => {
+    // 모듈 창(iframe) 안 Streamlit 은 제 오류 창을 띄우지 않고 끊김 · 오류를 바깥 틀에 알린다(장부 I1) — 띠 하나가 맡는다: 서버를 곧 다시
+    // 물어 401 이면 다시 로그인 띠, 시작 임시 응답이면 재시작 띠, 앱이 답하면 아무 띠도 세우지 않는다.
+    const onConnection = (event: Event) => {
+      const detail = (event as CustomEvent<ModuleConnectionDetail>).detail
+      if (detail?.state === 'lost' || detail?.state === 'error') noteSuspect('network')
+    }
+    window.addEventListener(MODULE_CONNECTION_EVENT, onConnection)
+    return () => window.removeEventListener(MODULE_CONNECTION_EVENT, onConnection)
+  }, [])
   const view = bandView(band, window.location)
   if (!view) return null
   return (

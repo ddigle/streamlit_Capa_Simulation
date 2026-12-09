@@ -1,6 +1,7 @@
 // Purpose: 쓰는 동안 로그인 늘리기(장부 D1)가 지금 툴바 스크립트(sso_refresh)와 같은 판정 · 같은 요청 · 같은 차례로 도는지 본다.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SESSION } from '../text/gen/session.ts'
+import { MODULE_INPUT_EVENT } from './moduleEvents.ts'
 import { countsAsUse, nextRefreshAt, refreshDue, refreshWanted, startSsoRefresh } from './ssoRefresh.ts'
 
 const G = SESSION.times.refreshGapMs
@@ -112,5 +113,27 @@ describe('요청', () => {
     use(document.body)
     expect(fetcher).toHaveBeenCalledTimes(2)
     stop()
+  })
+})
+
+describe('모듈 창 입력(장부 I1)', () => {
+  it('창 조각이 알린 입력도 사람 입력으로 세어 늘리기를 보낸다', async () => {
+    const sent: string[] = []
+    const fetcher = ((input: RequestInfo | URL) => {
+      sent.push(String(input))
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }) as typeof fetch
+    const stop = startSsoRefresh({ fetcher, now: () => 1_000_000 })
+    try {
+      window.dispatchEvent(new CustomEvent(MODULE_INPUT_EVENT, { detail: { module: 'demo' } }))
+      expect(sent).toHaveLength(1)
+      // 보낸 뒤 답을 기다리는 동안은 다시 보내지 않는다(같은 차례 판정).
+      window.dispatchEvent(new CustomEvent(MODULE_INPUT_EVENT, { detail: { module: 'demo' } }))
+      expect(sent).toHaveLength(1)
+    } finally {
+      stop()
+    }
+    window.dispatchEvent(new CustomEvent(MODULE_INPUT_EVENT, { detail: { module: 'demo' } }))
+    expect(sent).toHaveLength(1)
   })
 })

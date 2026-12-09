@@ -3,7 +3,7 @@
 // staleTime 을 지금 앱의 30초 확인 주기와 같게 둔다(<Activity> 가 effect 를 걷어 돌아오면 다시 구독한다).
 import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query'
 import { getJson } from './client.ts'
-import type { Blocks, ConditionRow, Conditions, Manifest, Meta } from './types.ts'
+import type { AlertNote, Blocks, ConditionRow, Conditions, Manifest, Meta } from './types.ts'
 import { sourceText } from '../state/draftSource.ts'
 import { resumeQuery } from '../state/resume.ts'
 import type { ShellDrafts } from '../state/draftExpiry.ts'
@@ -52,6 +52,8 @@ export type ShellStatus = ViewData & {
   process_labels?: Record<string, string>
   /** 계산 앞에 조회기간을 정하는 화면(화면 id → 조회기간 줄 표지 「✓ 적용 · …」 · 「데이터 없음」) — 그 화면이 다시 읽는 동안 쓴다. */
   period_early?: Record<string, ConditionRow['status']>
+  /** 서버 재시작 표지(GL-07 — api/ops_alerts.restart_payload): 프로세스마다 한 번 정한 부트 표지와 그 알림 표지. */
+  boot?: { mark: string; notice: AlertNote }
 }
 
 export type CreditLine = {

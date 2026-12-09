@@ -70,6 +70,7 @@ from capa_simulation import settings
 from capa_simulation.api import heavy_gate, session_gate
 from capa_simulation.api.app import (
     ALL_METHODS,
+    API_HEADERS,
     API_PREFIX,
     ApiHeaders,
     api_app,
@@ -415,10 +416,21 @@ def _content_length(scope: Scope) -> int | None:
 
 
 def _too_large(scope: Scope) -> Response:
+    """413 — 창구는 거절 봉투(`too_large` · 글)에 창구 공통 머리를 단다. 화면은 머리 없는 답을
+    「서버가 바뀌었다」 로 읽으므로(`frontend/src/api/client.ts`) 머리가 있어야 거절 글을 그린다."""
     path = str(scope.get("path", ""))
     if path == "/api" or path.startswith("/api/"):
-        body: dict[str, object] = {"data": None, "alerts": [], "versions": {}, "error": "too_large"}
-        return JSONResponse(body, status_code=413)
+        body: dict[str, object] = {
+            "data": None,
+            "alerts": [],
+            "versions": {},
+            "error": "too_large",
+            "message": TOO_LARGE_TEXT,
+        }
+        response = JSONResponse(body, status_code=413)
+        for raw_name, raw_value in API_HEADERS:
+            response.headers[raw_name.decode("latin-1")] = raw_value.decode("latin-1")
+        return response
     return PlainTextResponse(TOO_LARGE_TEXT, status_code=413)
 
 

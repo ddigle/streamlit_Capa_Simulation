@@ -60,6 +60,9 @@ def test_a_declared_size_over_the_limit_is_refused_before_reading(tmp_path: Path
 
     assert api.status == 413
     assert json.loads(api.body)["error"] == "too_large"
+    # 화면이 창구 거절로 읽게(머리 없는 답은 「서버가 바뀌었다」) — 창구 공통 머리와 글을 싣는다.
+    assert api.header("x-capa-api") == "1"
+    assert json.loads(api.body)["message"] == host.TOO_LARGE_TEXT
     assert page.status == 413 and page.text == host.TOO_LARGE_TEXT
 
 

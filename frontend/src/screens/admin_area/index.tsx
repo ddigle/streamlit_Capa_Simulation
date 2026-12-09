@@ -19,6 +19,7 @@ import { useAdminModules, type InlinePart } from '../internal_modules/api.ts'
 import { GradePreviewPopover } from './GradePreview.tsx'
 import { AccessListPanel } from './AccessList.tsx'
 import { SsoPanel } from './SsoStatus.tsx'
+import { StartCheckPanel } from './StartCheck.tsx'
 import { Button, DiagnosticCopy, Expander, flash, Help, Notice, Popover, useFlashCodes } from './parts.tsx'
 import {
   DisplayOrderTab,
@@ -34,12 +35,14 @@ import {
 const TITLE = 'Admin Area'
 const HOME_LABEL = 'HOME 으로'
 const LOG_TAB = '접속 · 작업 기록'
-/** 「그 화면으로」 대상 종류 → 여는 펼침(지금 open_sso_status · open_access_list · 동기화 펼침 받는 쪽 — UI-NAV-01). 종류 이름은
- *  서버(api/admin_access · object_sync_status.SYNC_TARGET_KIND)와 같다. */
+/** 「그 화면으로」 대상 종류 → 여는 펼침(지금 open_sso_status · open_access_list · open_bdq_login · 동기화 펼침 받는 쪽 —
+ *  UI-NAV-01). 종류 이름은 서버(api/admin_access · bdq_login_admin.BDQ_LOGIN_TARGET_KIND ·
+ *  object_sync_status.SYNC_TARGET_KIND)와 같다. 「서버 시작 점검」 대상은 그 조각(StartCheck)이 스스로 받는다. */
 const GOTO_EXPANDERS: Record<string, string> = {
   sso_status: 'sso_status',
   access_list: 'access_list',
   object_sync: 'object_sync_status',
+  bdq_login: 'bdq_login_admin',
 }
 
 type TabItem = { label: string; icon: string }
@@ -294,9 +297,9 @@ export default function AdminArea() {
           {(view.error instanceof ApiError ? view.error.detail : null) ?? '화면 값을 받지 못했습니다'}
         </div>
       ) : null}
-      {/* 자리(지금 app_pages/admin_area.py 차례): 「서버 시작 점검」(W2 — StartCheck 조각을 통합 때 여기 맨 앞에 꽂는다) →
-          BigDataQuery 자동 로그인(+ BDQ 알림 판정은 W4 가 통합 때 꽂는다) → DB 동기화(펼침 판정은 W3 가 통합 때 꽂는다) →
-          통합인증 점검 → 접속 명단 → 탭. */}
+      {/* 차례(지금 app_pages/admin_area.py): 「서버 시작 점검」 → BigDataQuery 자동 로그인 → DB 동기화 → 통합인증 점검 →
+          접속 명단 → 탭. 시작 점검은 잠김이 정해진 뒤에만 묻는다(결과 파일이 없는 서버는 그리지 않는다). */}
+      <StartCheckPanel enabled={Boolean(blocks) && !blocked()} />
       {sections?.bdq.visible ? <BdqPanel section={sections.bdq} /> : null}
       {sections?.sync.visible ? <SyncPanel section={sections.sync} /> : null}
       {sso?.visible ? <SsoPanel section={sso} onOpen={() => void ssoQuery.refetch()} /> : null}
