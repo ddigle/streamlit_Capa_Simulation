@@ -57,6 +57,8 @@ DROPPED_ENV = ("ADFS_CLIENT_ID", "CAPA_SSO", "APP_ENV")
 MODULES_ENV = "CAPA_MODULES_ROOT"
 HEAVY_LIMIT_ENV = "CAPA_WEB_HEAVY_LIMIT"
 TAB_HEADER = "X-Capa-Tab"
+# 재는 서버는 루프백이다 — 환경변수 프록시를 지나지 않게 프록시 없는 요청기로 보낸다.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 API = "/api/v1"
 EDIT_TABLE = "RQ_RUN_RATE"
 BOOT_SECONDS = 180.0
@@ -105,7 +107,7 @@ def call(
     request = urllib.request.Request(url, data=payload, headers=headers, method=method)
     started = time.perf_counter()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _DIRECT.open(request, timeout=timeout) as response:
             status, wire, encoding = response.status, response.read(), response.headers
     except urllib.error.HTTPError as error:
         status, wire, encoding = error.code, error.read(), error.headers

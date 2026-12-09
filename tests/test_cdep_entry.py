@@ -487,7 +487,9 @@ def test_the_stage_answers_the_health_check_while_the_entry_decides(
 
     def deciding(_environ: object) -> object:
         url = f"http://127.0.0.1:{port}{host.HEALTH_PATH}"
-        with urllib.request.urlopen(url, timeout=5) as answer:  # noqa: S310 — 시험의 루프백
+        # 루프백 — 프록시 없는 요청기로.
+        direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with direct.open(url, timeout=5) as answer:
             seen.append((answer.status, answer.read().decode(), answer.headers.get("X-Capa-Stage")))
         raise host.HostStartError("시험 — 판정 거절")
 

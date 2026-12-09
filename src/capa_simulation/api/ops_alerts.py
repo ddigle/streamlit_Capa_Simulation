@@ -150,7 +150,7 @@ def state_notes() -> list[dict[str, Any]]:
             with captured("", "") as bucket, _judged_by_request():
                 render()
         except Exception:  # noqa: BLE001 — 알림 한 갈래가 상태 창구를 멈추지 않는다
-            _LOGGER.exception("운영 알림 %s 을 짓지 못했습니다.", name)
+            _LOGGER.exception("운영 알림을 짓지 못했습니다(%s).", name)
             continue
         notes.extend(_without_blank_page(note) for note in bucket)
     return notes
@@ -195,7 +195,7 @@ def frame_notes() -> list[dict[str, Any]]:
         try:
             notes.extend(part())
         except Exception:  # noqa: BLE001 — 운영 알림이 상태 창구를 멈추지 않는다
-            _LOGGER.exception("운영 알림 %s 을 짓지 못했습니다.", part.__name__)
+            _LOGGER.exception("운영 알림을 짓지 못했습니다(%s).", part.__name__)
     return notes
 
 

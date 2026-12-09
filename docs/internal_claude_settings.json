@@ -234,7 +234,11 @@
       "Bash(uv run --no-sync python scripts/check_deploy_screens.py --start-timeout:*)",
       "PowerShell(uv run --no-sync python scripts/check_deploy_screens.py --start-timeout:*)",
       "Bash(uv run --no-sync python scripts/check_deploy_screens.py --ignore-other-apps:*)",
-      "PowerShell(uv run --no-sync python scripts/check_deploy_screens.py --ignore-other-apps:*)"
+      "PowerShell(uv run --no-sync python scripts/check_deploy_screens.py --ignore-other-apps:*)",
+      "Bash(uv run --no-sync python scripts/check_deploy_screens.py --ui:*)",
+      "PowerShell(uv run --no-sync python scripts/check_deploy_screens.py --ui:*)",
+      "Bash(uv run --no-sync python scripts/check_deploy_screens.py --web-data-dir:*)",
+      "PowerShell(uv run --no-sync python scripts/check_deploy_screens.py --web-data-dir:*)"
     ],
     "allow": [
       "Read",

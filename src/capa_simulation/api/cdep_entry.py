@@ -100,7 +100,8 @@ def data_place(environ: Mapping[str, str]) -> DataPlace:
         return DataPlace(folder)
     raise HostStartError(
         "C-DEP 표지(CAPA_CDEP_CONTAINER)가 없어 새 입구의 데이터 자리를 정하지 못했습니다 — C-DEP"
-        f" 입구는 시작 스크립트가 띄웁니다(사본 폴더 {DATA_DIR_ENV} 는 시험 빌드 입구가 받습니다)."
+        " 입구는 시작 스크립트가 띄웁니다"
+        f"(사본 폴더 칸 {DATA_DIR_ENV} — 시험 빌드 입구만 받습니다)."
     )
 
 

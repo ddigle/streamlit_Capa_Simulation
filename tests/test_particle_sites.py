@@ -113,6 +113,7 @@ _JOSA_BLOCK = re.compile(r"// <josa>\n(?P<body>.*?)\n\s*// </josa>", re.S)
 # 도우미가 읽지 못하는 끝(영문)으로 끝나는 상수의 끝 낱말 읽기. 상수 글이 바뀌면 이 표에서 빠져
 # 시험이 실패한다 — 새 글의 읽기를 적거나 조사를 도우미로 고른다.
 _READINGS = {
+    "/assets/": "에셋츠",
     ".deploy/applied.json": "제이슨",
     "Area Code": "코드",
     "BIGDATAQUERY_LOGIN_TOKEN": "토큰",
@@ -123,6 +124,7 @@ _READINGS = {
     "DEPLOY_MANIFEST.json": "제이슨",
     "HBM·EDP": "이디피",
     "_open_dialog": "다이얼로그",
+    "capa_simulation.duckdb": "디비",
     "catalog.json": "제이슨",
     "download_menu_": "메뉴",
     "index.html": "에이치티엠엘",
