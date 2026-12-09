@@ -1,13 +1,16 @@
-# Purpose: 화면의 저장소 쓰기 호출마다 두 번 누름을 무엇으로 거르는지 장부로 묶고 겹친 저장을 잰다.
+# Purpose: 화면 · 새 서버 창구의 저장소 쓰기마다 두 번 누름 거름을 장부로 묶고 겹친 저장을 잰다.
 
 """화면 쓰기 장부와 겹친 저장(2026-10-26 쓰기 단추 세대 정리).
 
-**장부** — 화면 모듈(`app.py`·`app_pages/`·`components/`)이 부르는 저장소 쓰기를 (파일, 바깥 함수,
-쓰기 이름)마다 그 쓰기가 빠른 두 번 누름을 무엇으로 거르는지 하나로 적는다. 쓰기 이름은 저장소
-클래스에서 쓰기 트랜잭션(`_write_transaction`)을 여는 메서드와, 화면 밖 모듈에서 그것을 부르는 공개
-함수다. 장부에 없는 쓰기 호출이 생기면 실패한다 — 새 쓰기마다 한 줄을 요구하는 일부러 둔 마찰이다.
-세대 대조 없이 덧붙이기만 하는 쓰기가 남지 않게 한다(AGENTS 9장 「쓰기 콜백은 빠른 두 번 누름을
-거른다」).
+**장부** — 화면 모듈(`app.py`·`app_pages/`·`components/`)과 새 서버 쓰기 창구(`api/`)가 부르는
+저장소 쓰기를 (파일, 바깥 함수, 쓰기 이름)마다 그 쓰기가 빠른 두 번 누름을 무엇으로 거르는지 하나로
+적는다. 쓰기 이름은 저장소 클래스에서 쓰기 트랜잭션(`_write_transaction`)을 여는 메서드와, 화면 밖
+모듈에서 그것을 부르는 공개 함수다. 장부에 없는 쓰기 호출이 생기면 실패한다 — 새 쓰기마다 한 줄을
+요구하는 일부러 둔 마찰이다. 세대 대조 없이 덧붙이기만 하는 쓰기가 남지 않게 한다(AGENTS 9장 「쓰기
+콜백은 빠른 두 번 누름을 거른다」). 새 서버 창구는 세션 · 회차가 없어 세대 거름 대신 요청 열쇠로
+거르거나(`SAME_KEY` · `KEY_AND_TEXT` — 시험이 그 거름을 지나는지 본다) 저장소 · 처리기의 대조로
+받는다. 창구 함수는 화면 쪽이라 쓰기 이름(감싼 공개 함수)으로 세지 않는다 — 세면 `publish` ·
+`clone` · `restore` 같은 짧은 창구 이름이 쓰기 이름이 되어 화면의 모든 같은 이름 부름이 쓰기가 된다.
 
 **겹친 저장** — 스피너 도는 저장 중 둘째 누름이 닿으면 Streamlit 은 돌던 회차에 멈춤을 걸고 둘째
 회차를 세운다. 첫 회차는 쓰기를 마친 뒤 다음 세션 칸 접근에서 끊겨 알림·세대 올리기를 하지
@@ -78,9 +81,27 @@ START_POINT = (
     "출발점 대조 — save_once 가 같은 출발점(설비 편집본)·같은 입력(버전 대조가 없는 공용 저장 "
     "폼)의 겹친·빠른 둘째 누름에 첫 결과를 돌려준다"
 )
+# 새 서버(`api/`) 쓰기 창구만 — 세션 · 회차가 없어 세대 거름 대신 요청 열쇠로 거른다.
+SAME_KEY = (
+    "같은 요청 열쇠 — 새 서버 write_gate(idempotent · BOOK.run)가 같은 사람·탭·경로의 같은 "
+    "Idempotency-Key 둘째 요청에 쓰지 않고 첫 응답을 돌려준다"
+)
+KEY_AND_TEXT = (
+    "열쇠 + 입력 지문 — 같은 본문 열쇠·같은 글의 둘째 요청은 쓰지 않고 든 결과를 돌려준다(새 서버 "
+    "표준 목표 `ONCE` — 지금 write_once_value 의 몫)"
+)
 
 _PAGES = "app_pages"
 _PARTS = "src/capa_simulation/components"
+_API = "src/capa_simulation/api"
+
+
+def _api(module: str) -> str:
+    """새 서버 창구 파일 — 이름만 적고 `.py` 는 여기서 붙인다. 「<화면>.py」 글은 점검표 생성기
+    (`scripts/build_react_checklist.py`)가 화면 파일 언급으로 읽어, 화면과 이름이 같은 창구
+    (`admin_area` · `space_status`)를 적으면 이 파일 시험들의 화면 가름이 바뀐다."""
+    return f"{_API}/{module}.py"
+
 
 LEDGER: dict[tuple[str, str, str], str] = {
     ("app.py", "<module>", "bootstrap_latest_official_scenario"): BOOTSTRAP,
@@ -317,6 +338,96 @@ LEDGER: dict[tuple[str, str, str], str] = {
     # 누름 — 저장소는 바뀐 것이 없다고 돌려준다)은 `save_once` 가 첫 결과로 성공을 다시
     # 알린다(2026-10-27 리뷰).
     (f"{_PARTS}/manual_downtime_tab.py", "_render_editor", "save_manual_downtime"): START_POINT,
+    # ---- 새 서버 쓰기 창구(`api/`). 화면은 저장 중 단추를 쥐어 둘째 누름을 보내지 않고, 서버는
+    # 아래 거름으로 받는다. 창구 표에서 write_gate 감싸개(`idempotent` · `_posting` · `_writing` ·
+    # VOC `_write`)를 지나는 쓰기는 `SAME_KEY` 다(시험이 감싸개를 지나는지 본다).
+    # 관리 영역 — 편집 시작 version · 판 대조, 붙여넣기는 확인받은 통째 교체(같은 표면 쓰지 않음).
+    (_api("admin_area"), "save_process_rename", "replace_global_process_rename"): VERSION_CHECK,
+    (_api("admin_area"), "paste_process_rename", "replace_global_process_rename"): SAME_REPLACE,
+    (_api("admin_area"), "save_display_order", "replace_global_display_order"): VERSION_CHECK,
+    (_api("admin_area"), "paste_display_order", "replace_global_display_order"): SAME_REPLACE,
+    (_api("admin_area"), "save_process_group", "replace_global_process_group"): VERSION_CHECK,
+    (_api("admin_area"), "save_route_exceptions", "append_route_load_exceptions"): VERSION_CHECK,
+    (_api("admin_area"), "toggle_extra_process", "resume_extra_process"): VERSION_CHECK,
+    (_api("admin_area"), "toggle_extra_process", "turn_off_extra_process"): VERSION_CHECK,
+    (_api("auto_update_view"), "settings_route", "replace_auto_official_update_settings"): (
+        SAME_KEY
+    ),
+    (_api("auto_update_view"), "run_route", "run_auto_official_update"): SAME_KEY,
+    # 가용설비 — Cut-off 는 본 version, 수동 비가동은 표 초안 차례 · 본 version 대조.
+    (_api("available_equipment_view"), "save_cutoff", "save_process_cutoff"): VERSION_CHECK,
+    (_api("available_equipment_view"), "save_manual", "save_manual_downtime"): VERSION_CHECK,
+    (_api("calc_entry"), "_ensure_bootstrapped", "ensure_initial_scenario"): BOOTSTRAP,
+    (_api("equipment_scenario_tools"), "rename_scenario", "rename_equipment_scenario"): SAME_KEY,
+    (_api("equipment_scenario_tools"), "rename_revision", "rename_schedule_revision"): SAME_KEY,
+    (_api("equipment_scenario_tools"), "clone", "clone_equipment_scenario"): SAME_KEY,
+    (_api("equipment_scenario_tools"), "restore", "restore_schedule_revision"): SAME_KEY,
+    (_api("equipment_scenario_tools"), "clear_layout", "clear_layout_overlay"): SAME_KEY,
+    (_api("equipment_scenario_tools"), "publish", "publish_equipment_release"): SAME_KEY,
+    (_api("equipment_scenario_tools"), "legacy_ack", "acknowledge_legacy_trace"): SAME_KEY,
+    # HOME 설정 — 본 version 대조. 저장소에 대조 자리가 없던 셋(선행 둘 · Past Data)은 처리기가
+    # 한 잠금 안에서 다시 읽어 견준 뒤 쓴다. 비교 대상은 같은 짝이면 쓰지 않는다.
+    (_api("home_settings"), "save_threshold", "replace_global_securement_threshold"): (
+        VERSION_CHECK
+    ),
+    (_api("home_settings"), "save_advance_load", "replace_global_advance_load"): VERSION_CHECK,
+    (_api("home_settings"), "save_advance_shipment", "replace_global_advance_shipment"): (
+        VERSION_CHECK
+    ),
+    (_api("home_settings"), "save_execution", "replace_global_execution_capacity"): VERSION_CHECK,
+    (_api("home_settings"), "save_summary", "replace_global_summary_note"): VERSION_CHECK,
+    (_api("home_settings"), "save_top5", "replace_global_top5_band"): VERSION_CHECK,
+    (_api("home_settings"), "save_key_process", "replace_global_key_process_presets"): (
+        VERSION_CHECK
+    ),
+    (_api("home_settings"), "save_process_group", "replace_global_process_group"): VERSION_CHECK,
+    (_api("home_settings"), "save_comparison", "replace_global_comparison_scenario"): (
+        SAME_REPLACE
+    ),
+    (_api("home_settings"), "save_main_case", "replace_global_main_case"): VERSION_CHECK,
+    (_api("home_settings"), "save_past", "replace_global_past_data"): VERSION_CHECK,
+    (_api("production_plan"), "revision_save_sync", "save_revision"): SAME_KEY,
+    (_api("scenario_derive"), "_save", "create_scenario"): SAME_KEY,
+    (_api("scenario_mgmt"), "list_save_route", "apply_scenario_list_edits"): SAME_KEY,
+    (_api("scenario_mgmt"), "archive_route", "archive_scenario"): SAME_KEY,
+    (_api("scenario_mgmt"), "restore_route", "restore_scenario"): SAME_KEY,
+    (_api("scenario_mgmt"), "delete_route", "delete_scenario"): SAME_KEY,
+    (_api("scenario_mgmt"), "official_route", "publish_official_revision"): SAME_KEY,
+    (_api("scenario_mgmt"), "clone_route", "create_scenario"): SAME_KEY,
+    (_api("scenario_mgmt"), "shift_save_route", "create_scenario"): SAME_KEY,
+    (_api("scenario_register"), "db_save_route", "save_bigdataquery_scenario"): SAME_KEY,
+    (_api("scenario_register"), "csv_save_route", "save_bigdataquery_scenario"): SAME_KEY,
+    # 필요 단축 일정 — 기준선은 같은 이름 거절, 기록은 본 값, 목표는 본 version, 공용 조건은 같은
+    # 값이면 쓰지 않는다(모듈 머리말).
+    (_api("shortening_writes"), "save_baseline", "save_shortening_baseline"): NAME_UNIQUE,
+    (_api("shortening_writes"), "delete_baseline", "delete_shortening_baseline"): STATE_CHANGE,
+    (_api("shortening_writes"), "save_record", "save_shortening_progress_entry"): VERSION_CHECK,
+    (_api("shortening_writes"), "delete_record", "delete_shortening_progress_entry"): (
+        VERSION_CHECK
+    ),
+    (_api("shortening_writes"), "save_goal", "save_shortening_progress_goal"): VERSION_CHECK,
+    (_api("shortening_writes"), "save_filter", "save_shortening_filter_months"): SAME_REPLACE,
+    (_api("shortening_writes"), "save_filter", "save_shortening_filter_processes"): SAME_REPLACE,
+    (_api("shortening_writes"), "save_default", "save_shortening_filter_months"): SAME_REPLACE,
+    (_api("shortening_writes"), "save_default", "save_shortening_filter_processes"): SAME_REPLACE,
+    # 설비 편집본 저장 — 탭 잠금 안에서 편집본의 출발 리비전 · 공식 번호 · 층 본 값(FAB 는 본
+    # 값)을 저장소가 대조하고, 저장한 편집본은 걷어 겹친 둘째 요청은 쓸 편집본이 없다(세 창구
+    # 가운데 Space 「배치 저장」 은 열쇠가 없어 이 대조가 거름이다).
+    (_api("space_draft"), "_save_fab", "save_fab_layout"): VERSION_CHECK,
+    (_api("space_draft"), "_save_locked", "save_equipment"): VERSION_CHECK,
+    (_api("space_status"), "save_floor_states", "save_floor_states"): VERSION_CHECK,
+    (_api("standard_target_view"), "save_availability", "save_standard_target_availability"): (
+        KEY_AND_TEXT
+    ),
+    (
+        _api("standard_target_view"),
+        "clear_availability",
+        "clear_standard_target_availability",
+    ): KEY_AND_TEXT,
+    (_api("voc_view"), "create_post", "create_voc_post"): SAME_KEY,
+    (_api("voc_view"), "create_reply", "create_voc_reply"): SAME_KEY,
+    (_api("voc_view"), "set_resolved", "set_voc_post_resolved"): SAME_KEY,
+    (_api("voc_view"), "delete_post", "remove_voc_post"): SAME_KEY,
 }
 
 
@@ -365,6 +476,7 @@ def _ui_paths() -> list[Path]:
         ROOT / "app.py",
         *sorted((ROOT / "app_pages").glob("*.py")),
         *sorted((SOURCE / "components").rglob("*.py")),
+        *sorted((SOURCE / "api").rglob("*.py")),
     ]
 
 
@@ -398,7 +510,7 @@ def _write_calls() -> dict[tuple[str, str, str], ast.AST]:
     def visit(node: ast.AST, path: str, outer: ast.AST, label: str) -> None:
         for child in ast.iter_child_nodes(node):
             scope, scope_label = outer, label
-            if label == "<module>" and isinstance(child, ast.FunctionDef):
+            if label == "<module>" and isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
                 scope, scope_label = child, child.name
             if isinstance(child, ast.Call):
                 func = child.func
@@ -518,6 +630,287 @@ def test_start_point_entries_go_through_save_once() -> None:
             assert not outside, f"{key} 의 쓰기가 save_once 의 save 인자 밖에 있다(줄 {outside})"
         elif through:
             assert LEDGER.get(key) == START_POINT, f"{key} 는 save_once 를 지난다 — 장부를 고친다"
+
+
+# ------------------------------------------------------------------ 새 서버 요청 열쇠 거름
+#
+# 새 서버 창구에는 세대 칸이 없다. `SAME_KEY` 줄은 그 쓰기를 든 창구 함수가 **모든 부르는 자리에서**
+# write_gate 감싸개 — `write_gate.idempotent` 를 부르거나 `write_gate.BOOK.run` 에 일을 맡기는 함수
+# (모듈 안 정의 · 다른 창구 모듈에서 들인 이름) — 의 인자 안에 있어야 한다. 창구 표의
+# `_posting(official_route)` · VOC `_write(request, create_post)` 꼴, 또는 그렇게 감싼 다른 창구
+# 함수 안에서만 부르는 꼴(`_save` ← `merge_save_route` ← `_posting(...)`). 감싸지 않은 길이
+# 하나라도 있으면(창구 표에 맨 이름으로 꽂힘 · 감싸지 않은 다른 창구가 부름) 그 쓰기는 열쇠 거름을
+# 건너뛴다.
+
+_FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
+_API_PACKAGE = "capa_simulation.api"
+
+
+def _gate_reference(node: ast.AST) -> bool:
+    """`idempotent(...)` 부름이나 `BOOK.run` 참조(일을 맡기는 자리)."""
+    if isinstance(node, ast.Call) and _call_name(node) == "idempotent":
+        return True
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "run"
+        and (
+            (isinstance(node.value, ast.Attribute) and node.value.attr == "BOOK")
+            or (isinstance(node.value, ast.Name) and node.value.id == "BOOK")
+        )
+    )
+
+
+def _api_trees() -> dict[str, ast.Module]:
+    """새 서버 창구 모듈(점 이름 → 나무)."""
+    base = SOURCE / "api"
+    return {
+        ".".join(path.relative_to(base).with_suffix("").parts): _parse(path)
+        for path in sorted(base.rglob("*.py"))
+    }
+
+
+class _GateMap:
+    """창구 모듈들의 감싸개 이름 · 부모 지도 · 들인 이름을 한 번 지어 두고 묻는다."""
+
+    def __init__(self, trees: dict[str, ast.Module]) -> None:
+        self.trees = trees
+        self.parents = {
+            module: {
+                id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)
+            }
+            for module, tree in trees.items()
+        }
+        # (들인 모듈, 들인 곳 모듈, 이름) → 들인 곳의 이름 · 모듈 → 그 모듈을 가리키는 이름.
+        self.imports: dict[tuple[str, str], dict[str, set[str]]] = {}
+        self.aliases: dict[tuple[str, str], set[str]] = {}
+        for module, tree in trees.items():
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module == _API_PACKAGE:
+                    for item in node.names:
+                        key = (module, item.name)
+                        self.aliases.setdefault(key, set()).add(item.asname or item.name)
+                elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
+                    _API_PACKAGE + "."
+                ):
+                    source = str(node.module).removeprefix(_API_PACKAGE + ".")
+                    held = self.imports.setdefault((module, source), {})
+                    for item in node.names:
+                        held.setdefault(item.name, set()).add(item.asname or item.name)
+        # 감싸개 = `idempotent` 자신과, 일(인자)을 받아 감싸개를 여는 모듈 수준 함수(인자 없는 창구
+        # 표 함수 `routes()` 는 아니다).
+        self.wrappers = {
+            module: {"idempotent"}
+            | {
+                node.name
+                for node in tree.body
+                if isinstance(node, _FunctionNode)
+                and node.args.args
+                and any(map(_gate_reference, ast.walk(node)))
+            }
+            for module, tree in trees.items()
+        }
+        grown = True
+        while grown:
+            grown = False
+            for module in trees:
+                for source, names in list(self.wrappers.items()):
+                    held = self.imports.get((module, source), {})
+                    added = {alias for name in names for alias in held.get(name, ())}
+                    if added - self.wrappers[module]:
+                        self.wrappers[module] |= added
+                        grown = True
+        # 모듈마다 읽는 이름 → 마디, (모듈 이름, 속성) → 마디(`space_draft.save` 꼴).
+        self.loads: dict[str, dict[str, list[ast.AST]]] = {}
+        self.dotted: dict[str, dict[tuple[str, str], list[ast.AST]]] = {}
+        for module, tree in trees.items():
+            loads = self.loads.setdefault(module, {})
+            dotted = self.dotted.setdefault(module, {})
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                    loads.setdefault(node.id, []).append(node)
+                elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                    dotted.setdefault((node.value.id, node.attr), []).append(node)
+        self._memo: dict[tuple[str, str], bool] = {}
+
+    def _places(self, home: str, target: str) -> list[tuple[str, ast.AST, str]]:
+        """`home` 의 `target` 을 가리키는 자리 — (모듈, 마디, 그 자리에서의 이름)."""
+        places: list[tuple[str, ast.AST, str]] = []
+        for other in self.trees:
+            if other == home:
+                names = {target}
+            else:
+                names = self.imports.get((other, home), {}).get(target, set())
+            for name in names:
+                places.extend((other, node, name) for node in self.loads[other].get(name, ()))
+            for alias in self.aliases.get((other, home), set()):
+                places.extend(
+                    (other, node, target) for node in self.dotted[other].get((alias, target), ())
+                )
+        return places
+
+    def served(
+        self, home: str, target: str, seen: frozenset[tuple[str, str]] = frozenset()
+    ) -> bool:
+        """`home` 의 함수 `target` 을 부르는 자리가 있고 모두 write_gate 감싸개를 지난다."""
+        if (home, target) in self._memo:
+            return self._memo[(home, target)]
+        if (home, target) in seen:
+            return False
+        seen = seen | {(home, target)}
+        found = False
+        for other, node, name in self._places(home, target):
+            parents = self.parents[other]
+            child, parent = node, parents.get(id(node))
+            outer: ast.AST | None = None
+            local = False
+            gated = False
+            while parent is not None:
+                if (
+                    isinstance(parent, ast.Call)
+                    and child is not parent.func
+                    and _call_name(parent) in self.wrappers[other]
+                ):
+                    gated = True
+                    break
+                if isinstance(parent, _FunctionNode | ast.Lambda) and _binds(parent, name):
+                    local = True  # 그 자리의 지역 이름 — 창구 함수가 아니다
+                    break
+                if isinstance(parent, _FunctionNode) and isinstance(
+                    parents.get(id(parent)), ast.Module
+                ):
+                    outer = parent
+                    break
+                child, parent = parent, parents.get(id(parent))
+            if gated or local:
+                found = found or gated
+                continue
+            if outer is None:
+                self._memo[(home, target)] = False
+                return False
+            assert isinstance(outer, _FunctionNode)
+            if other == home and outer.name == target:
+                continue  # 제 몸 안의 다시 부름
+            if not self.served(other, outer.name, seen):
+                self._memo[(home, target)] = False
+                return False
+            found = True
+        self._memo[(home, target)] = found
+        return found
+
+
+def _binds(function: ast.AST, name: str) -> bool:
+    """`function` 의 인자이거나 그 몸에서 대입하는 이름이다."""
+    arguments = getattr(function, "args", None)
+    if arguments is not None and any(
+        item.arg == name
+        for item in [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
+    ):
+        return True
+    return any(
+        isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Store)
+        for node in ast.walk(function)
+    )
+
+
+def _api_module(path: str) -> str:
+    return path.removeprefix(f"{_API}/").removesuffix(".py").replace("/", ".")
+
+
+def test_same_key_entries_are_served_only_through_the_write_gate() -> None:
+    """`SAME_KEY` 줄의 창구 함수는 모든 부르는 자리가 write_gate 감싸개를 지나고, 감싸개를 지나는
+    새 서버 쓰기는 그 줄이다."""
+    gates = _GateMap(_api_trees())
+    for key in _write_calls():
+        if not key[0].startswith(f"{_API}/"):
+            continue
+        gated = gates.served(_api_module(key[0]), key[1])
+        if LEDGER.get(key) == SAME_KEY:
+            assert gated, f"{key} 는 SAME_KEY 줄인데 write_gate 를 지나지 않는 길이 있다"
+        else:
+            assert not gated, f"{key} 는 write_gate 를 지난다 — 장부를 고친다"
+
+
+def _once_lines(scope: ast.AST, method: str) -> list[int]:
+    return [
+        node.lineno
+        for node in ast.walk(scope)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == method
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "ONCE"
+    ]
+
+
+def test_key_and_text_entries_check_the_book_before_and_fill_it_after_the_write() -> None:
+    """`KEY_AND_TEXT` 줄의 쓰기는 같은 함수에서 `ONCE.get`(든 결과면 쓰지 않음) 뒤 · `ONCE.put` 앞에
+    있고, `ONCE` 를 보는 새 서버 쓰기는 그 줄이다."""
+    for key, scope in _write_calls().items():
+        if not key[0].startswith(f"{_API}/"):
+            continue
+        looks, fills = _once_lines(scope, "get"), _once_lines(scope, "put")
+        writes = _unguarded_writes(scope, key[2], guards=set())
+        if LEDGER.get(key) == KEY_AND_TEXT:
+            assert looks and fills and writes, key
+            order = (looks, writes, fills)
+            assert min(looks) < min(writes) and max(writes) < min(fills), (key, order)
+        else:
+            assert not looks, f"{key} 는 ONCE 를 본다 — 장부를 고친다"
+
+
+def test_the_gate_net_catches_a_route_that_skips_the_gate() -> None:
+    """감싸개 그물이 맨 이름으로 꽂힌 창구 · 감싸지 않은 창구 안의 부름 · 다른 모듈의 맨 부름을
+    잡고, 감싼 창구 안의 부름 · 들인 감싸개는 지나게 둔다."""
+    gated = """
+def _posting(handler):
+    return idempotent(handler)
+
+def _save(body):
+    repository.create_scenario(body)
+
+def merge_route(request, body):
+    return _save(body)
+
+def routes():
+    return [Route("/merge", _posting(merge_route))]
+"""
+    bare = gated.replace(
+        'Route("/merge", _posting(merge_route))]',
+        'Route("/merge", _posting(merge_route)), Route("/again", merge_route)]',
+    )
+    voc = """
+def _write(request, work):
+    return run_in_threadpool(BOOK.run, scope, key, work)
+
+def create_post(body):
+    repository.create_voc_post(body)
+
+def post_route(request):
+    return _write(request, lambda body: create_post(body))
+"""
+    other = """
+from capa_simulation.api.one import create_post
+
+def side_route(request):
+    return create_post({})
+"""
+    imported = """
+from capa_simulation.api.one import _write, create_post
+
+def side_route(request):
+    return _write(request, create_post)
+"""
+
+    def served(sources: dict[str, str], module: str, name: str) -> bool:
+        return _GateMap({key: ast.parse(text) for key, text in sources.items()}).served(
+            module, name
+        )
+
+    assert served({"one": gated}, "one", "_save")
+    assert not served({"one": bare}, "one", "_save")
+    assert served({"one": voc}, "one", "create_post")
+    assert not served({"one": voc, "two": other}, "one", "create_post")
+    assert served({"one": voc, "two": imported}, "one", "create_post")
 
 
 def test_the_guard_placement_net_catches_a_write_outside_the_guard() -> None:
