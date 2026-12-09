@@ -72,7 +72,7 @@ import json
 import re
 import sys
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any, Final
 
 from starlette.responses import HTMLResponse
@@ -145,12 +145,17 @@ def ensure_modules_importable() -> None:
 
 def rooted_page(page: object) -> object:
     """모듈 코드가 `st.page_link` 에 준 저장소 상대 경로(`modules/<id>/…`)를 저장소 뿌리 기준 절대
-    경로로 — 주소(`http…`) · 절대 경로 · 경로가 아닌 값은 그대로다."""
-    if isinstance(page, Path):
+    경로로 — 주소(`http…`) · 뿌리가 붙은 경로 · 경로가 아닌 값은 그대로다.
+
+    뿌리가 붙었는지는 저장소 뿌리와 같은 꼴의 경로로 읽은 `anchor` 로 본다. Windows 에서
+    `/abs/page.py` 는 드라이브가 없어 `is_absolute()` 가 거짓이라 뿌리 쪽 드라이브(`D:\\abs\\…`)로
+    옮겨 붙었다 — 저장소 상대 경로가 아니므로 Streamlit 이 푸는 대로 둔다."""
+    root: PurePath = settings.PROJECT_ROOT
+    if isinstance(page, PurePath):
         page = str(page)
-    if not isinstance(page, str) or "://" in page or Path(page).is_absolute():
+    if not isinstance(page, str) or "://" in page or type(root)(page).anchor:
         return page
-    return str(settings.PROJECT_ROOT / page)
+    return str(root / page)
 
 
 def _guest_run() -> bool:

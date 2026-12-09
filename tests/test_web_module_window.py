@@ -37,7 +37,7 @@ from child_env import narrow_child_env
 from js_runner import run_js_json
 from streamlit.testing.v1 import AppTest
 
-from capa_simulation import module_registry, module_window
+from capa_simulation import module_registry, module_window, settings
 from capa_simulation.api import host, internal_modules_view
 from capa_simulation.components import diagnostic_copy
 
@@ -344,6 +344,35 @@ def test_module_page_links_resolve_from_the_repository_root(
         "app_pages/home.py",
     ]
     assert "root_page_links()" in GUEST_SCRIPT.read_text(encoding="utf-8")
+
+
+def test_rooted_page_leaves_windows_anchored_paths_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows 꼴 저장소 뿌리(`D:\\…`)에서 — 저장소 상대 경로(나눔 `/` · `\\` 둘 다)만 뿌리에 붙이고
+    뿌리가 붙은 경로(`/abs` · `\\abs` · 드라이브 · UNC)와 주소는 그대로 둔다. Windows 의
+    `Path("/abs/page.py").is_absolute()` 는 드라이브가 없어 거짓이다 — 리눅스에서 그 꼴을
+    흉내 낸다."""
+    from pathlib import PureWindowsPath
+
+    monkeypatch.setattr(settings, "PROJECT_ROOT", PureWindowsPath("D:/a/_temp/repo"))
+    anchored = [
+        "/abs/page.py",
+        r"\abs\page.py",
+        r"C:\other\page.py",
+        "C:page.py",
+        r"\\server\share\page.py",
+        "https://example.com/x",
+    ]
+    assert [module_window.rooted_page(page) for page in anchored] == anchored
+    pages = r"D:\a\_temp\repo\modules\demo_ok"
+    assert module_window.rooted_page("modules/demo_ok/demo_ok_second.py") == (
+        pages + r"\demo_ok_second.py"
+    )
+    assert module_window.rooted_page(r"modules\demo_ok\demo_ok_page.py") == (
+        pages + r"\demo_ok_page.py"
+    )
+    assert module_window.rooted_page(PureWindowsPath("modules/demo_ok/demo_ok_page.py")) == (
+        pages + r"\demo_ok_page.py"
+    )
 
 
 # ------------------------------------------------------------------ 모듈 상자 답
