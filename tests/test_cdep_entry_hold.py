@@ -189,10 +189,15 @@ def test_each_hold_has_its_own_title_and_carries_the_code(
     assert (view.tone, view.chip) == (container_stage.TONE_CHECK, container_stage.CHIP_MAINTENANCE)
     assert (view.title, view.reasons) == (title, (why,))
     assert view.reference == f"{reason} · {code}"
+    rollback = (
+        container_stage.ENTRY_MIGRATION_ROLLBACK
+        if screen == "migration"
+        else container_stage.ENTRY_ROLLBACK
+    )
     assert view.diagnostics == (
         f"{label} · {reason}",
         f"까닭 코드 {code}",
-        container_stage.ENTRY_ROLLBACK,
+        rollback,
         container_stage.ENTRY_HEALTH,
         "시도 1회",
     )
@@ -201,6 +206,18 @@ def test_each_hold_has_its_own_title_and_carries_the_code(
         replace(_state(container_stage.EntryHold(reason, code)), attempt=2, trying=True)
     )
     assert trying.progress == "다시 확인하는 중" and trying.title == title
+
+
+def test_the_migration_hold_does_not_send_the_operator_to_the_entry_field() -> None:
+    """마이그레이션 멈춤은 입구 칸을 걷어도 풀리지 않는다 — 지금 화면도 첫 접속 때 같은
+    마이그레이션을 건다. 그 판은 「걷고 CI/CD 하면 지금 화면」 줄 대신 「고친 판 필요」 줄을
+    싣는다."""
+    hold = container_stage.EntryHold("start_refused", "migration:simulation-0041")
+    view = container_stage.stage_view(_state(hold))
+
+    assert container_stage.ENTRY_ROLLBACK not in view.diagnostics
+    assert container_stage.ENTRY_MIGRATION_ROLLBACK in view.diagnostics
+    assert container_stage.ENTRY_HEALTH in view.diagnostics
 
 
 def test_the_three_titles_differ_from_each_other_and_from_the_setting_screen() -> None:
@@ -420,6 +437,31 @@ def test_a_migration_stop_is_its_own_screen_with_the_database_and_number(
     assert view.title == container_stage.ENTRY_SCREENS["migration"][0]
     cell = json.loads(report.read_text(encoding="utf-8"))["entry"]
     assert (cell["reason"], cell["code"]) == ("start_refused", code)
+
+
+def test_a_real_changed_migration_carries_the_database_and_file_number(tmp_path: Path) -> None:
+    """진짜 판 올리기 길(`initialize` 를 바꾸지 않음) — 적용된 파일의 체크섬을 바꾸면 그 파일 번호가
+    코드에 실린다(예외 글 끝 `: <파일 이름>` 을 읽는다)."""
+    simulation = tmp_path / host.SIMULATION_DB_NAME
+    equipment = tmp_path / host.EQUIPMENT_DB_NAME
+    DuckDBScenarioRepository(simulation).initialize()
+    with duckdb.connect(str(simulation)) as connection:
+        first = connection.execute(
+            "SELECT version, name FROM app_meta.schema_migration ORDER BY version LIMIT 1"
+        ).fetchone()
+        assert first is not None
+        connection.execute(
+            "UPDATE app_meta.schema_migration SET checksum = 'zz' WHERE version = ?", [first[0]]
+        )
+
+    with pytest.raises(host.HostStartError) as caught:
+        host.migrate_databases(simulation, equipment)
+
+    number = str(first[1]).split("_", 1)[0]
+    assert caught.value.code == f"migration:simulation-{number}-changed"
+    assert container_stage.EntryHold("start_refused", caught.value.code).checked() == (
+        container_stage.EntryHold("start_refused", caught.value.code)
+    )
 
 
 def test_the_migration_screen_words_are_the_streamlit_boot_stop_words() -> None:

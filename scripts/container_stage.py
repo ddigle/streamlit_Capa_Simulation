@@ -245,6 +245,10 @@ _ENTRY_CODE: Final = re.compile(r"[a-z][a-z_]{0,31}(?::[A-Za-z0-9_.\-]{1,80}){0,
 # 접힌 진단의 두 줄 — 되돌리는 손(보드 1 (다) · 보드 4)과, 이 동안 상태 검사가 200 이라 CI/CD 가
 # 성공으로 보인다는 것.
 ENTRY_ROLLBACK: Final = "입구 칸 CAPA_FRONTEND 를 걷고 CI/CD 하면 지금 화면으로 뜸"
+# 마이그레이션 멈춤 판의 되돌리는 줄 — 칸을 걷어도 지금 화면이 첫 접속 때 같은 마이그레이션을 건다.
+ENTRY_MIGRATION_ROLLBACK: Final = (
+    "입구 칸을 걷어도 지금 화면이 같은 마이그레이션을 다시 건다 — 고친 판 필요"
+)
 ENTRY_HEALTH: Final = "이 동안 상태 검사는 200 — CI/CD 는 성공으로 보임"
 _ENV_NAME: Final = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 _DATASET_WORDS: Final[Mapping[str, str]] = {
@@ -736,7 +740,7 @@ def _entry_view(state: StageState) -> StageView:
         diagnostics=(
             f"{label} · {hold.reason}",
             f"까닭 코드 {hold.code}",
-            ENTRY_ROLLBACK,
+            ENTRY_MIGRATION_ROLLBACK if hold.screen == ENTRY_MIGRATION else ENTRY_ROLLBACK,
             ENTRY_HEALTH,
             f"시도 {state.failures}회",
         ),
