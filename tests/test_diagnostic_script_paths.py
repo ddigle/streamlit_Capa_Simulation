@@ -38,6 +38,7 @@ def _point_at(monkeypatch: pytest.MonkeyPatch, script: ModuleType, tmp_path: Pat
     monkeypatch.setattr(script, "DUCKDB_PATH", path)
     # 사용자 앱 프로세스 훑기(`inspect_wf_division`)는 이 기계에 무엇이 떠 있는지에 달렸다 — 막는다.
     monkeypatch.setattr(check_deploy_screens, "running_app_count", lambda *_a, **_k: 0)
+    monkeypatch.setattr(check_deploy_screens, "running_web_app_count", lambda *_a, **_k: 0)
     return path
 
 
@@ -123,6 +124,33 @@ def test_a_resting_user_app_stops_the_wf_division_count_before_it_opens_the_data
     assert out.splitlines() == [
         "사용자 앱이 떠 있습니다 — DB 는 열지 않았습니다. 앱을 끈 뒤 다시 칩니다(런북 1-1)."
     ]
+
+
+def test_a_resting_new_entry_app_stops_the_division_count_with_the_same_line(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """새 진입(`run_web_server.py` — 바꾼 뒤의 새 화면)도 사용자 앱이다 — 화면 확인 스크립트의 같은
+    함수로 세고 같은 한 줄로 멈춘다. 사본은 그것도 보지 않는다."""
+    path = _point_at(monkeypatch, inspect_wf_division, tmp_path / "live")
+    path.parent.mkdir()
+    duckdb.connect(str(path)).close()
+    monkeypatch.setattr(check_deploy_screens, "running_web_app_count", lambda *_a, **_k: 1)
+
+    assert inspect_wf_division.main() == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "사용자 앱이 떠 있습니다 — DB 는 열지 않았습니다. 앱을 끈 뒤 다시 칩니다(런북 1-1)."
+    ]
+
+    def must_not_look(*_args: object, **_kwargs: object) -> int:
+        raise AssertionError("사본만 열 때는 사용자 앱 프로세스를 훑지 않는다")
+
+    monkeypatch.setattr(check_deploy_screens, "running_web_app_count", must_not_look)
+    copy = tmp_path / "copy" / DB_NAME
+    copy.parent.mkdir()
+    duckdb.connect(str(copy)).close()
+    assert inspect_wf_division.main(["--database", str(copy)]) == 0
 
 
 def test_a_copy_given_with_database_is_counted_while_the_user_app_runs(

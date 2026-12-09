@@ -136,6 +136,7 @@ def _no_user_app(monkeypatch: pytest.MonkeyPatch) -> None:
     막고, 그 갈래를 보는 시험만 바꾼다. `--only env` 처럼 설비 DB 를 기본 경로로 두는 시험도
     훑기를 탄다."""
     monkeypatch.setattr(check_deploy_screens, "running_app_count", lambda *_a, **_k: 0)
+    monkeypatch.setattr(check_deploy_screens, "running_web_app_count", lambda *_a, **_k: 0)
 
 
 @pytest.fixture(autouse=True)
@@ -3259,6 +3260,70 @@ def test_with_no_app_seen_the_run_goes_on_and_says_when_it_could_not_look(
     assert code == 0
     assert "### 8-1." in output
     assert ("DB 잠금만 봤다" in output) is (scan is None)
+
+
+def test_a_resting_new_entry_app_also_stops_the_run_before_any_database_opens(
+    simulation_db: Path,
+    equipment_db: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """새 진입(`run_web_server.py` — 바꾼 뒤의 새 화면)도 사용자 앱이다 — 화면 확인 스크립트의
+    같은 함수(`running_web_app_count`)로 세고, 지금 진입과 같은 줄로 멈춘다."""
+    _point_defaults_at(monkeypatch, simulation_db, equipment_db)
+    monkeypatch.setattr(check_deploy_screens, "running_web_app_count", lambda *_a, **_k: 1)
+    opened = _record_opens(monkeypatch)
+
+    code, output = _run(capsys)
+
+    assert code == 1
+    assert "사용자 앱이 떠 있습니다" in output
+    assert "### 8-" not in output
+    assert opened == []
+
+
+@pytest.mark.parametrize(
+    ("current", "web", "noted"),
+    [(0, None, True), (None, None, True), (None, 0, True), (0, 0, False)],
+    ids=["web-scan-failed", "both-failed", "current-failed", "none"],
+)
+def test_the_could_not_look_line_is_said_once_for_either_entry(
+    current: int | None,
+    web: int | None,
+    noted: bool,
+    simulation_db: Path,
+    equipment_db: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _point_defaults_at(monkeypatch, simulation_db, equipment_db)
+    monkeypatch.setattr(check_deploy_screens, "running_app_count", lambda *_a, **_k: current)
+    monkeypatch.setattr(check_deploy_screens, "running_web_app_count", lambda *_a, **_k: web)
+
+    code, output = _run(capsys, "--only", "env")
+
+    assert code == 0
+    assert "### 8-1." in output
+    assert output.count("DB 잠금만 봤다") == (1 if noted else 0)
+
+
+def test_copies_do_not_look_for_the_new_entry_either(
+    simulation_db: Path,
+    equipment_db: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _point_defaults_at(monkeypatch, tmp_path / "app.duckdb", tmp_path / "app_equipment.duckdb")
+
+    def must_not_look(*_args: object, **_kwargs: object) -> int:
+        raise AssertionError("사본만 볼 때는 앱 프로세스를 훑지 않는다")
+
+    monkeypatch.setattr(check_deploy_screens, "running_web_app_count", must_not_look)
+    argv = ("--only", "env", "--database", str(simulation_db))
+    code, _ = _run(capsys, *argv, "--equipment-database", str(equipment_db))
+
+    assert code == 0
 
 
 @pytest.mark.parametrize(

@@ -31,6 +31,8 @@
 - **앱을 끄고 돌린다.** 운영 DB 자리(`settings.is_operational_database_place`)를 열면 사용자 앱
   프로세스를 먼저 보고, 보이면 DB 를 열지 않고 멈춘다(코드 1). `--database` · `--equipment-database`
   로 사본만 주면 앱을 보지 않는다(런북 6-4 「사본 받기」).
+  새 진입(`run_web_server.py` — 바꾼 뒤의 새 화면)도 사용자 앱으로 센다(화면 확인 스크립트와
+  같은 함수).
 - **읽기만 한다.** 두 DB 를 `read_only=True` 로 연다. 저장소(Repository)를 만들지 않는다.
 - **값을 찍지 않는다.** 수 · 크기와 코드가 정한 표 이름만 찍는다 — 제품 · 공정 · 설비 이름, 좌표,
   층 번호, 경로, 예외 문구는 찍지 않는다(실패는 예외 종류 이름만). 출력은 리뷰를 거쳐 사외로 나간다.
@@ -284,6 +286,13 @@ def _run(args: argparse.Namespace) -> int:
         from check_deploy_screens import running_app_count
 
         if running_app_count():
+            print(_APP_RUNNING_MESSAGE)
+            return 1
+        # 새 진입(`run_web_server.py` — 바꾼 뒤의 새 화면)도 사용자 앱이다 — 화면 확인 스크립트의
+        # 같은 함수로 센다(살피지 못하면 None — 잠금만 본다).
+        from check_deploy_screens import running_web_app_count
+
+        if running_web_app_count():
             print(_APP_RUNNING_MESSAGE)
             return 1
     # 줄 3 의 gzip 은 DB 를 열기 전에 파일 바이트를 읽는다.

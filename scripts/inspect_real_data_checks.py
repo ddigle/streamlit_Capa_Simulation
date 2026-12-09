@@ -47,6 +47,8 @@
   (`streamlit run … app.py`)를 먼저 보고, 보이거나 DB 가 잠겨 있으면 그렇게 알린 뒤 멈춘다
   (코드 1). 프로세스를 살피지 못하면 잠금만 보고 그 사실을 한 줄 찍는다 — 런북 1-1 로 앱이
   꺼진 것을 먼저 본다. 사본만 열면 앱을 보지 않는다.
+  새 진입(`run_web_server.py` — 바꾼 뒤의 새 화면)도 사용자 앱으로 센다(화면 확인 스크립트와
+  같은 함수).
 - **읽기만 한다.** 두 DB 를 `read_only=True` 로 열고 저장소(Repository)를 만들지 않는다 —
   저장소의 `initialize()` 는 마이그레이션을 건다(쓰기다). 그래서 시뮬레이션 사본이 `0039`(CUSTOM
   칸) 전이면 리비전 표를 0039 와 같은 뜻 — CUSTOM 키 표의 모든 행이 빈 값 표지 — 으로 채워 읽고
@@ -8061,6 +8063,16 @@ def _run(args: argparse.Namespace, sink: _Sink, *, probe: BigDataQueryProbe | No
             sink.emit(_APP_RUNNING_MESSAGE)
             return 1
         if running is None:
+            sink.emit(_SCAN_FAILED_NOTE)
+        # 새 진입(`run_web_server.py` — 바꾼 뒤의 새 화면)도 사용자 앱이다 — 같은 함수로 센다.
+        # 살피지 못한 줄은 한 번만 찍는다.
+        from check_deploy_screens import running_web_app_count
+
+        web_running = running_web_app_count()
+        if web_running:
+            sink.emit(_APP_RUNNING_MESSAGE)
+            return 1
+        if web_running is None and running is not None:
             sink.emit(_SCAN_FAILED_NOTE)
     if needs_simulation:
         session.simulation, session.simulation_failure, locked = _open_read_only(

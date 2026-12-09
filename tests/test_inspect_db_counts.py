@@ -424,6 +424,33 @@ def test_the_operational_place_waits_for_the_app_to_stop(
     assert opened == []
 
 
+def test_a_resting_new_entry_app_also_waits_with_the_same_line(
+    databases: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """새 진입(`run_web_server.py` — 바꾼 뒤의 새 화면)도 사용자 앱이다 — 화면 확인 스크립트의 같은
+    함수로 세고 지금 진입과 같은 한 줄로 멈춘다. 둘 다 없으면 연다."""
+    simulation, equipment = databases
+    monkeypatch.setattr(script, "DUCKDB_PATH", simulation)
+    monkeypatch.setattr(script, "EQUIPMENT_DUCKDB_PATH", equipment)
+    monkeypatch.setattr(check_deploy_screens, "running_app_count", lambda *_a, **_k: 0)
+    monkeypatch.setattr(check_deploy_screens, "running_web_app_count", lambda *_a, **_k: 1)
+    opened: list[str] = []
+    connect = duckdb.connect
+    monkeypatch.setattr(
+        duckdb, "connect", lambda *a, **k: (opened.append(str(a)), connect(*a, **k))[1]
+    )
+
+    code, lines = _run([], tmp_path)
+
+    assert code == 1
+    assert lines == [script._APP_RUNNING_MESSAGE]
+    assert opened == []
+
+    monkeypatch.setattr(check_deploy_screens, "running_web_app_count", lambda *_a, **_k: 0)
+    code, _ = _run(["--only", "counts"], tmp_path)
+    assert code == 0 and opened
+
+
 def test_a_copy_does_not_look_at_the_app(
     databases: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

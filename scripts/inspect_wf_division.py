@@ -41,6 +41,8 @@ EDP-TSV 제품의 PKG 행이 어떤 WF 구분을 싣는지는 사외가 모른�
 파일 · 운영 `data/` 아래 · git 저장소 안 — `settings.is_operational_database_place`)를 열 때만
 사용자 앱이 떠 있는지 먼저 보고 멈춘다 — `inspect_real_data_checks.py` 와 같은 판정이다.
 사본이면 사용자 앱을 끄지 않아도 된다(운영 DB 는 앱을 끈 뒤 돌린다).
+새 진입(`run_web_server.py` — 바꾼 뒤의 새 화면)도 사용자 앱으로 센다(화면 확인 스크립트와 같은
+함수).
 """
 
 from __future__ import annotations
@@ -259,6 +261,14 @@ def _run(args: argparse.Namespace) -> int:
         from check_deploy_screens import running_app_count
 
         if running_app_count():
+            print(
+                "사용자 앱이 떠 있습니다 — DB 는 열지 않았습니다. 앱을 끈 뒤 다시 칩니다(런북 1-1)."
+            )
+            return 1
+        # 새 진입(`run_web_server.py` — 바꾼 뒤의 새 화면)도 사용자 앱이다 — 같은 함수 · 같은 줄.
+        from check_deploy_screens import running_web_app_count
+
+        if running_web_app_count():
             print(
                 "사용자 앱이 떠 있습니다 — DB 는 열지 않았습니다. 앱을 끈 뒤 다시 칩니다(런북 1-1)."
             )
