@@ -294,7 +294,7 @@
       ],
       "components": [
         {
-          "bom-ref": "d3-delaunay@6.0.6/bundled/delaunator",
+          "bom-ref": "d3-delaunay@6.0.6/bundled/delaunator@5.1.0",
           "type": "library",
           "name": "delaunator",
           "version": "5.1.0",
@@ -322,7 +322,7 @@
           ]
         },
         {
-          "bom-ref": "d3-delaunay@6.0.6/bundled/robust-predicates",
+          "bom-ref": "d3-delaunay@6.0.6/bundled/robust-predicates@3.0.3",
           "type": "library",
           "name": "robust-predicates",
           "version": "3.0.3",
@@ -1092,9 +1092,11 @@
       ],
       "components": [
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/buffer",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/buffer@5.7.1",
           "type": "library",
           "name": "buffer",
+          "version": "5.7.1",
+          "purl": "pkg:npm/buffer@5.7.1",
           "licenses": [
             {
               "license": {
@@ -1113,14 +1115,76 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/buffer.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "06bafa45fdad2579ba0e43b0c9b2c6290287c99c4203c300254a462b38a307f6"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/buffer/-/buffer-5.7.1.tgz 의 package/LICENSE"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "plotly.js v3.7.0 태그 stackgl_modules/package-lock.json — 미리 묶은 stackgl 파일 안 사본. 그 사본은 babel 로 바뀌어 코드 대조는 5.x 까지만 맞음(6.x 의 BigInt 읽기 없음). 6.0.3 과 LICENSE 바이트 같음"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/ieee754",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/buffer@6.0.3",
+          "type": "library",
+          "name": "buffer",
+          "version": "6.0.3",
+          "purl": "pkg:npm/buffer@6.0.3",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/buffer.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "06bafa45fdad2579ba0e43b0c9b2c6290287c99c4203c300254a462b38a307f6"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/buffer/-/buffer-6.0.3.tgz 의 package/LICENSE"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "plotly.js v3.7.0 태그 package-lock.json(개발 항목 — 빌드가 브라우저용으로 묶음). plotly.min.js 에 6.x 의 readBigUInt64LE 가 있음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/ieee754@1.2.1",
           "type": "library",
           "name": "ieee754",
+          "version": "1.2.1",
+          "purl": "pkg:npm/ieee754@1.2.1",
           "licenses": [
             {
               "license": {
@@ -1139,14 +1203,16 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/is-buffer",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/is-buffer@1.1.6",
           "type": "library",
           "name": "is-buffer",
+          "version": "1.1.6",
+          "purl": "pkg:npm/is-buffer@1.1.6",
           "licenses": [
             {
               "license": {
@@ -1165,14 +1231,32 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/is-buffer.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/is-buffer/-/is-buffer-1.1.6.tgz 의 package/LICENSE"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "plotly.js v3.7.0 태그 stackgl_modules/package-lock.json — 묶인 코드가 그 판 index.js 와 같음"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/pad-left",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/pad-left@1.0.2",
           "type": "library",
           "name": "pad-left",
+          "version": "1.0.2",
+          "purl": "pkg:npm/pad-left@1.0.2",
           "licenses": [
             {
               "license": {
@@ -1191,14 +1275,32 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/pad-left.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "daca23d50b0f54d36d6da1b16c82dfea6461e2ae20de0e869957e44cc6d34781"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/pad-left/-/pad-left-1.0.2.tgz 의 package/LICENSE"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "plotly.js v3.7.0 태그 stackgl_modules/package-lock.json — 묶인 코드가 그 판 index.js 와 같음"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/repeat-string",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/repeat-string@1.6.1",
           "type": "library",
           "name": "repeat-string",
+          "version": "1.6.1",
+          "purl": "pkg:npm/repeat-string@1.6.1",
           "licenses": [
             {
               "license": {
@@ -1217,12 +1319,28 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/repeat-string.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "3672fb6ef1c214578dfee689643516c2685f61ab08d130517ca8ea24f383a840"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/repeat-string/-/repeat-string-1.6.1.tgz 의 package/LICENSE"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "plotly.js v3.7.0 태그 stackgl_modules/package-lock.json — 묶인 코드가 그 판 index.js 와 같음(LICENSE 의 해는 2014-2016, 묶인 법적 주석은 2014-2015 — 원본 그대로)"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/native-promise-only",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/native-promise-only@0.8.1",
           "type": "library",
           "name": "native-promise-only",
           "version": "0.8.1",
@@ -1245,14 +1363,32 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/native-promise-only.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "9bb0e52c0c21ea627e2b52942855783cb41203b9008ca99069b1f9e0bdb675cf"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/native-promise-only/-/native-promise-only-0.8.1.tgz 의 package/README.md 끝 절 「## License」"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "법적 주석 v0.8.1 · plotly.js v3.7.0 태그 package-lock.json 같음. 꾸러미 · 원본 저장소에 LICENSE 파일이 없어 README 의 License 절(MIT · getify.mit-license.org)을 그대로 옮김 — MIT 전문 아님"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/polybooljs",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/polybooljs@1.2.2",
           "type": "library",
           "name": "polybooljs",
+          "version": "1.2.2",
+          "purl": "pkg:npm/polybooljs@1.2.2",
           "licenses": [
             {
               "license": {
@@ -1271,14 +1407,32 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/polybooljs.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "6a3969e97bc3b992c17bfdcd6fcabd9b5688650cc0078235d512c014e86b716e"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/polybooljs/-/polybooljs-1.2.2.tgz 의 package/LICENSE"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "plotly.js v3.7.0 태그 package-lock.json"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/safe-buffer",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/safe-buffer@5.2.1",
           "type": "library",
           "name": "safe-buffer",
+          "version": "5.2.1",
+          "purl": "pkg:npm/safe-buffer@5.2.1",
           "licenses": [
             {
               "license": {
@@ -1297,14 +1451,32 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/safe-buffer.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.2.1.tgz 의 package/LICENSE"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "plotly.js v3.7.0 태그 package-lock.json — 법적 주석 머리(「safe-buffer. MIT License.」)는 5.2.x 에만 있음. 같은 잠금 파일의 겹친 판 5.1.2 도 주석 없이 함께 들었을 수 있음(LICENSE 바이트 같음)"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/assert",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/assert@2.1.0",
           "type": "library",
           "name": "assert",
+          "version": "2.1.0",
+          "purl": "pkg:npm/assert@2.1.0",
           "licenses": [
             {
               "license": {
@@ -1323,14 +1495,32 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/assert.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "6239c6144c31e58cf925c34483606969c555574d64ffa96518ab5d7f45c75d43"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/assert/-/assert-2.1.0.tgz 의 package/LICENSE"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "plotly.js v3.7.0 태그 package-lock.json(개발 항목 — 빌드가 브라우저용으로 묶음) · stackgl 잠금 파일도 같은 판"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/object-assign",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/object-assign@4.1.1",
           "type": "library",
           "name": "object-assign",
+          "version": "4.1.1",
+          "purl": "pkg:npm/object-assign@4.1.1",
           "licenses": [
             {
               "license": {
@@ -1349,12 +1539,28 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            },
+            {
+              "name": "capa:license-text",
+              "value": "docs/react/import_pack/licenses/object-assign.txt"
+            },
+            {
+              "name": "capa:license-text.sha256",
+              "value": "6fb9754611c20f6649f68805e8c990e83261f29316e29de9e6cedae607b8634c"
+            },
+            {
+              "name": "capa:license-text.origin",
+              "value": "https://registry.npmjs.org/object-assign/-/object-assign-4.1.1.tgz 의 package/license"
+            },
+            {
+              "name": "capa:version-basis",
+              "value": "plotly.js v3.7.0 태그 package-lock.json"
             }
           ]
         },
         {
-          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/maplibre-gl",
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/maplibre-gl@4.7.1",
           "type": "library",
           "name": "maplibre-gl",
           "version": "4.7.1",
@@ -1377,7 +1583,7 @@
             },
             {
               "name": "capa:version-note",
-              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
             }
           ]
         }
@@ -1717,7 +1923,7 @@
       ],
       "components": [
         {
-          "bom-ref": "vega-embed@7.1.0/bundled/fast-json-patch",
+          "bom-ref": "vega-embed@7.1.0/bundled/fast-json-patch@3.1.2",
           "type": "library",
           "name": "fast-json-patch",
           "version": "3.1.2",
@@ -1745,7 +1951,7 @@
           ]
         },
         {
-          "bom-ref": "vega-embed@7.1.0/bundled/semver",
+          "bom-ref": "vega-embed@7.1.0/bundled/semver@7.8.6",
           "type": "library",
           "name": "semver",
           "version": "7.8.6",
@@ -3150,8 +3356,8 @@
     {
       "ref": "d3-delaunay@6.0.6",
       "dependsOn": [
-        "d3-delaunay@6.0.6/bundled/delaunator",
-        "d3-delaunay@6.0.6/bundled/robust-predicates"
+        "d3-delaunay@6.0.6/bundled/delaunator@5.1.0",
+        "d3-delaunay@6.0.6/bundled/robust-predicates@3.0.3"
       ]
     },
     {
@@ -3260,17 +3466,18 @@
     {
       "ref": "plotly.js-dist-min@3.7.0",
       "dependsOn": [
-        "plotly.js-dist-min@3.7.0/bundled/assert",
-        "plotly.js-dist-min@3.7.0/bundled/buffer",
-        "plotly.js-dist-min@3.7.0/bundled/ieee754",
-        "plotly.js-dist-min@3.7.0/bundled/is-buffer",
-        "plotly.js-dist-min@3.7.0/bundled/maplibre-gl",
-        "plotly.js-dist-min@3.7.0/bundled/native-promise-only",
-        "plotly.js-dist-min@3.7.0/bundled/object-assign",
-        "plotly.js-dist-min@3.7.0/bundled/pad-left",
-        "plotly.js-dist-min@3.7.0/bundled/polybooljs",
-        "plotly.js-dist-min@3.7.0/bundled/repeat-string",
-        "plotly.js-dist-min@3.7.0/bundled/safe-buffer"
+        "plotly.js-dist-min@3.7.0/bundled/assert@2.1.0",
+        "plotly.js-dist-min@3.7.0/bundled/buffer@5.7.1",
+        "plotly.js-dist-min@3.7.0/bundled/buffer@6.0.3",
+        "plotly.js-dist-min@3.7.0/bundled/ieee754@1.2.1",
+        "plotly.js-dist-min@3.7.0/bundled/is-buffer@1.1.6",
+        "plotly.js-dist-min@3.7.0/bundled/maplibre-gl@4.7.1",
+        "plotly.js-dist-min@3.7.0/bundled/native-promise-only@0.8.1",
+        "plotly.js-dist-min@3.7.0/bundled/object-assign@4.1.1",
+        "plotly.js-dist-min@3.7.0/bundled/pad-left@1.0.2",
+        "plotly.js-dist-min@3.7.0/bundled/polybooljs@1.2.2",
+        "plotly.js-dist-min@3.7.0/bundled/repeat-string@1.6.1",
+        "plotly.js-dist-min@3.7.0/bundled/safe-buffer@5.2.1"
       ]
     },
     {
@@ -3346,8 +3553,8 @@
       "ref": "vega-embed@7.1.0",
       "dependsOn": [
         "json-stringify-pretty-compact@4.0.0",
-        "vega-embed@7.1.0/bundled/fast-json-patch",
-        "vega-embed@7.1.0/bundled/semver",
+        "vega-embed@7.1.0/bundled/fast-json-patch@3.1.2",
+        "vega-embed@7.1.0/bundled/semver@7.8.6",
         "vega-interpreter@2.3.2",
         "vega-schema-url-parser@3.0.2",
         "vega-themes@3.0.0",

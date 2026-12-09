@@ -24,6 +24,8 @@
   `docs/react/import_pack/`(`sbom.cdx.json` CycloneDX 1.5 · `packages.md`)에 짓는 생성기. 원천은 커밋한 파일뿐이다 — 잠금 파일 ·
   `package.json` · 결과물 고지 파일 `frontend/release/.vite/license.md`(라이선스 전문 — 꾸러미에는 sha256 만) · 지문 목록
   `frontend/release.sha256`. 짓기는 사외에서 결과물을 지은 뒤 함께 커밋하고(사내에서 돌려 쓰지 않음), `--check` 는 Node 없이
-  낡음과 라이선스 빨간 줄(허용 목록 · 고지와 잠금 파일 맞댐 · 결과물 JS · CSS · HTML 낱말 · 한 파일 안 묶인 꾸러미 표)을 본다.
-  허용 목록과 꾸러미 밖 결과물 파일 목록의 주인은 `scripts/export_frontend_licenses.py`(`frontend/third-party/licenses.json`)
+  낡음과 라이선스 빨간 줄(허용 목록 · 고지와 잠금 파일 맞댐 · 결과물 JS · CSS · HTML 낱말 · 한 파일 안 묶인 꾸러미 표 · 원본 전문
+  파일)을 본다. 결과물 고지에 짧은 고지만 든 묶인 꾸러미는 원본 npm 꾸러미의 라이선스 파일을 바이트 그대로
+  `docs/react/import_pack/licenses/` 에 손으로 옮겨 두고(생성기는 짓지도 지우지도 않음), 생성기 `INNER` 가 판 · 판 근거 · sha256 을
+  쥐어 빠짐 · 바뀜 · 묶은 꾸러미 판 바뀜을 빨간 줄로 본다(표 B-1). 허용 목록과 꾸러미 밖 결과물 파일 목록의 주인은 `scripts/export_frontend_licenses.py`(`frontend/third-party/licenses.json`)
   이고 이 생성기는 그것을 부른다. 시험 `tests/test_frontend_import_pack.py`, 사외 CI `frontend` 작업 「7/8」 단계.

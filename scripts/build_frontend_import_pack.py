@@ -6,7 +6,11 @@
 그 결정의 조건 하나가 「배포마다 꾸러미 목록(CycloneDX SBOM) · 사람이 읽는 표 · 라이선스
 전문을 그 판과 함께 저장소에 남긴다」 이다. 이 스크립트가 앞의 둘을
 `docs/react/import_pack/` 에 짓는다. 라이선스 전문은 빌드가 결과물과 함께 내는 고지 파일
-`frontend/release/.vite/license.md` 다(커밋 · 배포 ZIP 에 실림 — 꾸러미에는 sha256 만).
+`frontend/release/.vite/license.md` 다(커밋 · 배포 ZIP 에 실림 — 꾸러미에는 sha256 만). 그 고지에
+짧은 고지(라이선스 이름 · 저작자)만 든 꾸러미 — 다른 꾸러미 한 파일 안에 묶인 것 — 의 전문은
+원본 npm 꾸러미의 라이선스 파일을 바이트 그대로 `docs/react/import_pack/licenses/` 에 옮겨
+커밋한다(손으로 받음 — 이 스크립트는 그 파일을 짓지도 지우지도 않고 `INNER` 에 쥔 sha256 으로
+본다).
 
 **사외 전용 — 사내에서 돌려 쓰지 않는다.** 결과물은 사외에서만 짓고(Node) 이 꾸러미도 그
 뒤 사외에서 다시 지어 함께 커밋한다. `--check` 는 커밋한 파일만 읽고(Node ·
@@ -30,6 +34,8 @@
 2. 결과물 고지 파일이 적은 꾸러미가 잠금 파일에 같은 판 · 라이선스의 런타임 항목이다.
 3. 결과물 JS · CSS · HTML 에 GPL 계열 · 상용 제한 낱말이 없다(고지는 1 · 2 가 본다).
 4. 한 파일 안에 묶인 꾸러미 표(`INNER`)가 `BUNDLED_FILES` 의 그 줄과 맞는다.
+5. 묶은 꾸러미의 잠금 파일 판이 안에 든 꾸러미 판을 찾은 판(`InnerFile.host_version`)과 같고,
+   `licenses/` 의 전문 파일이 모두 있고 sha256 이 `INNER` 에 쥔 값과 같다(빠짐 · 바뀜).
 
 잠금 파일 · 결과물이 바뀌면 꾸러미가 낡아 `--check` 가 실패한다(일련번호 · 머리에 두
 지문). 공개 취약점 검사(`npm audit`)는 Node 몫이라 사외 CI `frontend` 작업에서 돈다(막지
@@ -63,6 +69,8 @@ GENERATOR: Final = "scripts/build_frontend_import_pack.py"
 PACK_DIR: Final = "docs/react/import_pack"
 SBOM_NAME: Final = f"{PACK_DIR}/sbom.cdx.json"
 TABLE_NAME: Final = f"{PACK_DIR}/packages.md"
+# 짧은 고지만 든 꾸러미의 원본 라이선스 파일 자리(`LicenseText.file` 은 `PACK_DIR` 아래 상대 경로).
+LICENSE_DIR: Final = f"{PACK_DIR}/licenses"
 LOCK_NAME: Final = "frontend/package-lock.json"
 PACKAGE_NAME: Final = "frontend/package.json"
 NVMRC_NAME: Final = "frontend/.nvmrc"
@@ -100,21 +108,52 @@ USE: Final[Mapping[str, str]] = {
 
 
 @dataclass(frozen=True)
+class LicenseText:
+    """짧은 고지만 든 꾸러미의 라이선스 전문 — 원본 npm 꾸러미 안 파일을 바이트 그대로 옮긴 것.
+    `file` 은 `PACK_DIR` 아래 상대 경로, `origin` 은 받은 꾸러미와 그 안 파일, `basis` 는 판 근거
+    (판이 정확히 안 맞으면 그 사실도 여기 적는다). 같은 파일을 두 판이 함께 쓸 수 있다."""
+
+    file: str
+    sha256: str
+    origin: str
+    basis: str
+
+
+@dataclass(frozen=True)
 class InnerItem:
     """한 파일 안에 묶인 꾸러미 하나. `from_lock` 이면 잠금 파일의 같은 이름 꾸러미 판을 쓰고,
-    판이 없으면 판 표기 없음이다. `full_text` 는 고지 파일에 전문이 있는가."""
+    판이 없으면 판 표기 없음이다. `full_text` 는 고지 파일에 전문이 있는가, `text` 는 고지에
+    짧은 고지만 들 때 이 꾸러미 폴더에 둔 원본 라이선스 파일이다."""
 
     name: str
     license: str
     version: str | None = None
     from_lock: bool = False
     full_text: bool = False
+    text: LicenseText | None = None
 
 
 @dataclass(frozen=True)
 class InnerFile:
+    """`host_version` 은 안에 든 꾸러미 판 · 전문을 찾은 묶은 꾸러미 판 — 잠금 파일 판이 이와
+    다르면 빨간 줄이다(묶은 꾸러미를 올리면 안의 판 · 전문을 다시 찾는다)."""
+
     items: tuple[InnerItem, ...]
     version_note: str
+    host_version: str | None = None
+
+
+_NPM: Final = "https://registry.npmjs.org"
+# plotly.min.js 안 꾸러미 판의 근거 — plotly.js 원본 저장소 태그의 잠금 파일 둘. stackgl 쪽은
+# 저장소에 커밋된 미리 묶은 파일(stackgl_modules/index.js)의 잠금 파일이다.
+_PLOTLY_TAG: Final = "plotly.js v3.7.0 태그"
+_PLOTLY_LOCK: Final = f"{_PLOTLY_TAG} package-lock.json"
+_STACKGL_LOCK: Final = f"{_PLOTLY_TAG} stackgl_modules/package-lock.json"
+_BUFFER_SHA: Final = "06bafa45fdad2579ba0e43b0c9b2c6290287c99c4203c300254a462b38a307f6"
+
+
+def _npm_origin(name: str, version: str, member: str = "package/LICENSE") -> str:
+    return f"{_NPM}/{name}/-/{name}-{version}.tgz 의 {member}"
 
 
 # 한 파일 안에 묶여 잠금 파일 · Vite 목록에 안 보이는 꾸러미. 열쇠는 `BUNDLED_FILES` 의
@@ -122,19 +161,136 @@ class InnerFile:
 INNER: Final[Mapping[str, InnerFile]] = {
     "frontend/node_modules/plotly.js-dist-min/plotly.min.js": InnerFile(
         items=(
-            InnerItem("buffer", "MIT"),
-            InnerItem("ieee754", "BSD-3-Clause", full_text=True),
-            InnerItem("is-buffer", "MIT"),
-            InnerItem("pad-left", "MIT"),
-            InnerItem("repeat-string", "MIT"),
-            InnerItem("native-promise-only", "MIT", version="0.8.1"),
-            InnerItem("polybooljs", "MIT"),
-            InnerItem("safe-buffer", "MIT"),
-            InnerItem("assert", "MIT"),
-            InnerItem("object-assign", "MIT"),
+            InnerItem(
+                "buffer",
+                "MIT",
+                version="5.7.1",
+                text=LicenseText(
+                    "licenses/buffer.txt",
+                    _BUFFER_SHA,
+                    _npm_origin("buffer", "5.7.1"),
+                    f"{_STACKGL_LOCK} — 미리 묶은 stackgl 파일 안 사본. 그 사본은 babel 로"
+                    " 바뀌어 코드 대조는 5.x 까지만 맞음(6.x 의 BigInt 읽기 없음). 6.0.3 과"
+                    " LICENSE 바이트 같음",
+                ),
+            ),
+            InnerItem(
+                "buffer",
+                "MIT",
+                version="6.0.3",
+                text=LicenseText(
+                    "licenses/buffer.txt",
+                    _BUFFER_SHA,
+                    _npm_origin("buffer", "6.0.3"),
+                    f"{_PLOTLY_LOCK}(개발 항목 — 빌드가 브라우저용으로 묶음). plotly.min.js 에"
+                    " 6.x 의 readBigUInt64LE 가 있음",
+                ),
+            ),
+            InnerItem("ieee754", "BSD-3-Clause", version="1.2.1", full_text=True),
+            InnerItem(
+                "is-buffer",
+                "MIT",
+                version="1.1.6",
+                text=LicenseText(
+                    "licenses/is-buffer.txt",
+                    "c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac",
+                    _npm_origin("is-buffer", "1.1.6"),
+                    f"{_STACKGL_LOCK} — 묶인 코드가 그 판 index.js 와 같음",
+                ),
+            ),
+            InnerItem(
+                "pad-left",
+                "MIT",
+                version="1.0.2",
+                text=LicenseText(
+                    "licenses/pad-left.txt",
+                    "daca23d50b0f54d36d6da1b16c82dfea6461e2ae20de0e869957e44cc6d34781",
+                    _npm_origin("pad-left", "1.0.2"),
+                    f"{_STACKGL_LOCK} — 묶인 코드가 그 판 index.js 와 같음",
+                ),
+            ),
+            InnerItem(
+                "repeat-string",
+                "MIT",
+                version="1.6.1",
+                text=LicenseText(
+                    "licenses/repeat-string.txt",
+                    "3672fb6ef1c214578dfee689643516c2685f61ab08d130517ca8ea24f383a840",
+                    _npm_origin("repeat-string", "1.6.1"),
+                    f"{_STACKGL_LOCK} — 묶인 코드가 그 판 index.js 와 같음(LICENSE 의 해는"
+                    " 2014-2016, 묶인 법적 주석은 2014-2015 — 원본 그대로)",
+                ),
+            ),
+            InnerItem(
+                "native-promise-only",
+                "MIT",
+                version="0.8.1",
+                text=LicenseText(
+                    "licenses/native-promise-only.txt",
+                    "9bb0e52c0c21ea627e2b52942855783cb41203b9008ca99069b1f9e0bdb675cf",
+                    _npm_origin(
+                        "native-promise-only", "0.8.1", "package/README.md 끝 절 「## License」"
+                    ),
+                    f"법적 주석 v0.8.1 · {_PLOTLY_LOCK} 같음. 꾸러미 · 원본 저장소에 LICENSE 파일이"
+                    " 없어 README 의 License 절(MIT · getify.mit-license.org)을 그대로 옮김 — MIT"
+                    " 전문 아님",
+                ),
+            ),
+            InnerItem(
+                "polybooljs",
+                "MIT",
+                version="1.2.2",
+                text=LicenseText(
+                    "licenses/polybooljs.txt",
+                    "6a3969e97bc3b992c17bfdcd6fcabd9b5688650cc0078235d512c014e86b716e",
+                    _npm_origin("polybooljs", "1.2.2"),
+                    _PLOTLY_LOCK,
+                ),
+            ),
+            InnerItem(
+                "safe-buffer",
+                "MIT",
+                version="5.2.1",
+                text=LicenseText(
+                    "licenses/safe-buffer.txt",
+                    "c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac",
+                    _npm_origin("safe-buffer", "5.2.1"),
+                    f"{_PLOTLY_LOCK} — 법적 주석 머리(「safe-buffer. MIT License.」)는 5.2.x 에만"
+                    " 있음. 같은 잠금 파일의 겹친 판 5.1.2 도 주석 없이 함께 들었을 수 있음(LICENSE"
+                    " 바이트 같음)",
+                ),
+            ),
+            InnerItem(
+                "assert",
+                "MIT",
+                version="2.1.0",
+                text=LicenseText(
+                    "licenses/assert.txt",
+                    "6239c6144c31e58cf925c34483606969c555574d64ffa96518ab5d7f45c75d43",
+                    _npm_origin("assert", "2.1.0"),
+                    f"{_PLOTLY_LOCK}(개발 항목 — 빌드가 브라우저용으로 묶음) · stackgl 잠금 파일도"
+                    " 같은 판",
+                ),
+            ),
+            InnerItem(
+                "object-assign",
+                "MIT",
+                version="4.1.1",
+                text=LicenseText(
+                    "licenses/object-assign.txt",
+                    "6fb9754611c20f6649f68805e8c990e83261f29316e29de9e6cedae607b8634c",
+                    _npm_origin("object-assign", "4.1.1", "package/license"),
+                    _PLOTLY_LOCK,
+                ),
+            ),
             InnerItem("maplibre-gl", "BSD-3-Clause", version="4.7.1", full_text=True),
         ),
-        version_note="plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음",
+        version_note=(
+            f"판은 {_PLOTLY_TAG}의 잠금 파일 둘(package-lock.json · stackgl_modules/"
+            "package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은"
+            " native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+        ),
+        host_version="3.7.0",
     ),
     "frontend/node_modules/vega-embed/build/embed.js": InnerFile(
         items=(
@@ -326,6 +482,50 @@ def red_lines(root: Path, facts: Facts) -> list[str]:
         for inner in INNER[path].items:
             if inner.from_lock and _inner_version(inner, facts.lock) is None:
                 problems.append(f"묶인 꾸러미 {inner.name} 의 판을 잠금 파일에서 하나로 못 찾음")
+            if not inner.full_text and inner.text is None:
+                problems.append(
+                    f"묶인 꾸러미 {inner.name} 의 라이선스 전문 없음(고지는 짧은 고지뿐 ·"
+                    " licenses/ 에 원본 파일 없음)"
+                )
+        expected = INNER[path].host_version
+        if expected is not None:
+            found = sorted(
+                {
+                    str(entry.get("version"))
+                    for key, entry in facts.lock.items()
+                    if _name(key) == host
+                }
+            )
+            if found != [expected]:
+                problems.append(
+                    f"묶은 꾸러미 {host} 의 잠금 파일 판({' · '.join(found) or '없음'})이 안에 든"
+                    f" 꾸러미 판 · 전문을 찾은 판({expected})과 다름"
+                )
+    return problems + license_text_problems(root)
+
+
+def license_texts() -> dict[str, set[str]]:
+    """`INNER` 가 쥔 전문 파일 — 저장소 경로 → 쥔 sha256(같은 파일을 두 판이 쓰면 한 줄)."""
+    pinned: dict[str, set[str]] = defaultdict(set)
+    for inner_file in INNER.values():
+        for inner in inner_file.items:
+            if inner.text is not None:
+                pinned[f"{PACK_DIR}/{inner.text.file}"].add(inner.text.sha256)
+    return dict(pinned)
+
+
+def license_text_problems(root: Path) -> list[str]:
+    """빨간 줄 5 의 뒤쪽 — 전문 파일이 빠지거나 바이트가 바뀌었다(받은 원본을 손대지 않는다)."""
+    problems: list[str] = []
+    for path, pinned in sorted(license_texts().items()):
+        file = root / path
+        if not file.is_file():
+            problems.append(f"라이선스 전문 파일 빠짐 {path}")
+            continue
+        actual = _sha256(file.read_bytes())
+        if pinned != {actual}:
+            expected = " · ".join(sorted(pinned))
+            problems.append(f"라이선스 전문 파일 바뀜 {path} sha256 {actual} ≠ {expected}")
     return problems
 
 
@@ -361,12 +561,20 @@ def _fonts(root: Path, facts: Facts) -> list[dict[str, Any]]:
     return rows
 
 
+def _inner_ref(host: str, inner: InnerItem, lock: Mapping[str, Any]) -> str:
+    """안에 든 꾸러미의 bom-ref(`host` 는 묶은 꾸러미의 「이름@판」) — 판을 알면 판까지(같은
+    이름 두 판이 한 파일에 들 수 있다)."""
+    version = _inner_version(inner, lock)
+    suffix = f"@{version}" if version else ""
+    return f"{host}/bundled/{inner.name}{suffix}"
+
+
 def _inner_components(package: Bundled, path: str, facts: Facts) -> list[dict[str, Any]]:
     notice = next(row["notice"] for row in licenses.BUNDLED_FILES if row["path"] == path)
     subs: list[dict[str, Any]] = []
     for inner in INNER[path].items:
         sub: dict[str, Any] = {
-            "bom-ref": f"{package.name}@{package.version}/bundled/{inner.name}",
+            "bom-ref": _inner_ref(f"{package.name}@{package.version}", inner, facts.lock),
             "type": "library",
             "name": inner.name,
         }
@@ -380,6 +588,13 @@ def _inner_components(package: Bundled, path: str, facts: Facts) -> list[dict[st
             {"name": "capa:notice-file", "value": notice},
             {"name": "capa:version-note", "value": INNER[path].version_note},
         ]
+        if inner.text is not None:
+            sub["properties"] += [
+                {"name": "capa:license-text", "value": f"{PACK_DIR}/{inner.text.file}"},
+                {"name": "capa:license-text.sha256", "value": inner.text.sha256},
+                {"name": "capa:license-text.origin", "value": inner.text.origin},
+                {"name": "capa:version-basis", "value": inner.text.basis},
+            ]
         subs.append(sub)
     return subs
 
@@ -453,7 +668,9 @@ def _dependencies(facts: Facts) -> list[dict[str, Any]]:
         }
         path = _inner_of(name)
         if path is not None:
-            on |= {f"{name}@{version}/bundled/{inner.name}" for inner in INNER[path].items}
+            on |= {
+                _inner_ref(f"{name}@{version}", inner, facts.lock) for inner in INNER[path].items
+            }
         found.append({"ref": f"{name}@{version}", "dependsOn": sorted(on)})
     return found
 
@@ -558,7 +775,8 @@ def _head(facts: Facts) -> list[str]:
         f"- **라이선스 전문.** 결과물 고지 파일 `{NOTICE_NAME}`(빌드가 냄 — 결과물과 함께"
         f" 커밋 · 배포 ZIP 에 실림, sha256 `{facts.notice_sha}`). A 는 그 파일의"
         " 「## 이름 - 판」 절, B · C 는 끝의 「꾸러미가 아닌 결과물 파일 · 꾸러미 한 파일"
-        " 안에 묶인 꾸러미」 절이다.",
+        " 안에 묶인 꾸러미」 절이다. B 가운데 그 절에 짧은 고지만 든 꾸러미는 원본 npm"
+        " 꾸러미의 라이선스 파일을 바이트 그대로 [`licenses/`](licenses/) 에 둔다(B-1).",
         f"- **지문.** 잠금 파일 sha256 `{facts.lock_sha}` · 결과물 {len(facts.release)}파일"
         f" · 지문 목록 `{LISTING_NAME}` sha256 `{facts.listing_sha}`. 어느 하나가 바뀌면"
         " 이 표가 낡는다(`--check`).",
@@ -619,14 +837,47 @@ def _table_b(facts: Facts) -> list[str]:
         for inner in inner_file.items:
             version = _inner_version(inner, facts.lock) or "판 표기 없음"
             kind = "전문" if inner.full_text else "짧은 고지(라이선스 이름 · 저작자)"
+            text = "" if inner.text is None else " · 원본 전문 B-1"
             lines.append(
                 f"| {where} | `{inner.name}` | {version} | {inner.license}"
-                f" | {kind} — `{notices.get(path, '')}` |"
+                f" | {kind} — `{notices.get(path, '')}`{text} |"
             )
     lines.append("")
     lines += [
         f"- 판 칸: `{_host_name(path)}` — {item.version_note}" for path, item in INNER.items()
     ]
+    return lines + _table_b1(facts)
+
+
+def _table_b1(facts: Facts) -> list[str]:
+    rows = [
+        (path, inner, inner.text)
+        for path, item in INNER.items()
+        for inner in item.items
+        if inner.text is not None
+    ]
+    if not rows:
+        return []
+    lines = [
+        "",
+        f"### B-1. 짧은 고지만 든 꾸러미의 원본 라이선스 전문 — {len(rows)}줄 · 파일"
+        f" {len(license_texts())}개",
+        "",
+        "결과물 고지에는 묶은 파일의 법적 주석(라이선스 이름 · 저작자)만 남는다. 그 꾸러미 원본의"
+        " 라이선스 파일을 공개 npm 레지스트리 꾸러미에서 바이트 그대로 옮겨"
+        " [`licenses/`](licenses/) 에 둔다 — 생성물이 아니고 손대지 않는다. sha256 은 생성기가"
+        " 쥐고 있어 파일이 빠지거나 바뀌면 `--check` 빨간 줄이다. 판은 묶은 꾸러미 원본 저장소의"
+        " 잠금 파일에서 찾았고, 정확히 안 맞는 것은 판 근거 칸에 적는다.",
+        "",
+        "| 묶은 꾸러미 | 안에 든 꾸러미 | 판 | 전문 파일 | sha256 | 원본 | 판 근거 |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for path, inner, text in rows:
+        version = _inner_version(inner, facts.lock) or "판 표기 없음"
+        lines.append(
+            f"| `{_host_name(path)}` | `{inner.name}` | {version}"
+            f" | [`{text.file}`]({text.file}) | `{text.sha256}` | {text.origin} | {text.basis} |"
+        )
     return lines
 
 
@@ -749,7 +1000,8 @@ def main(argv: Sequence[str] | None = None, root: Path = PROJECT_ROOT) -> int:
         for path, text in outputs.items()
         if not (root / path).is_file() or (root / path).read_text(encoding="utf-8") != text
     )
-    extra = sorted(present - set(outputs))
+    # 전문 파일은 손으로 받은 원본이라 짓지도 지우지도 않는다(빠짐 · 바뀜은 빨간 줄 5).
+    extra = sorted(present - set(outputs) - set(license_texts()))
     if args.check:
         if stale or extra:
             print(

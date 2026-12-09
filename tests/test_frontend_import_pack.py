@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import base64
+import dataclasses
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -71,6 +73,54 @@ def test_a_dropped_inner_row_is_a_red_line(monkeypatch: pytest.MonkeyPatch) -> N
     problems = pack.red_lines(PROJECT_ROOT, pack.read_facts(PROJECT_ROOT))
 
     assert problems == [f"묶인 꾸러미 표와 BUNDLED_FILES 가 다름 {path}"]
+
+
+_PLOTLY_FILE = "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+# plotly.min.js 안에서 결과물 고지에 짧은 고지(라이선스 이름 · 저작자)만 든 MIT 꾸러미 아홉.
+_SHORT_NOTICE_NINE = {
+    "buffer",
+    "is-buffer",
+    "pad-left",
+    "repeat-string",
+    "native-promise-only",
+    "polybooljs",
+    "safe-buffer",
+    "assert",
+    "object-assign",
+}
+
+
+def test_the_nine_short_notice_packages_carry_a_pinned_original_license_text() -> None:
+    """결정 조건 ① 「라이선스 전문을 저장소에」 — 짧은 고지만 든 아홉은 원본 꾸러미의 라이선스
+    파일을 `licenses/` 에 두고 생성기가 sha256 을 쥔다. 그 폴더에 쥐지 않은 파일은 없다."""
+    items = pack.INNER[_PLOTLY_FILE].items
+    with_text = {inner.name for inner in items if inner.text is not None}
+    short = {inner.name for inner in items if not inner.full_text}
+
+    assert with_text == short == _SHORT_NOTICE_NINE
+    assert all(inner.version for inner in items), "판은 plotly 가 실은 판을 찾아 적는다"
+    assert pack.license_text_problems(PROJECT_ROOT) == []
+    folder = PROJECT_ROOT / pack.LICENSE_DIR
+    present = {p.relative_to(PROJECT_ROOT).as_posix() for p in folder.iterdir()}
+    assert present == set(pack.license_texts())
+    assert all(len(shas) == 1 for shas in pack.license_texts().values())
+
+
+def test_the_plotly_inner_versions_follow_the_host_version_they_were_found_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """plotly 를 올리면 안에 든 꾸러미 판 · 전문을 다시 찾는다 — 찾은 판과 잠금 파일 판이 다르면
+    빨간 줄이다."""
+    moved = dict(pack.INNER)
+    moved[_PLOTLY_FILE] = dataclasses.replace(moved[_PLOTLY_FILE], host_version="3.6.0")
+    monkeypatch.setattr(pack, "INNER", moved)
+
+    problems = pack.red_lines(PROJECT_ROOT, pack.read_facts(PROJECT_ROOT))
+
+    assert problems == [
+        "묶은 꾸러미 plotly.js-dist-min 의 잠금 파일 판(3.7.0)이 안에 든 꾸러미 판 · 전문을 찾은"
+        " 판(3.6.0)과 다름"
+    ]
 
 
 # ---------------------------------------------------------------- 합성 입력
@@ -258,3 +308,122 @@ def test_the_notice_reader_stops_at_the_other_section() -> None:
         ("@demo/gamma", "3.0.0", "(MIT OR Apache-2.0)", False),
         ("alpha", "1.0.0", "MIT", True),
     ]
+
+
+# ---------------------------------------------------------------- 합성 입력 — 원본 라이선스 전문
+_INNER_PATH = "frontend/node_modules/alpha/dist/alpha.js"
+_OMEGA_TEXT = b"MIT License\n\nCopyright (c) demo omega\n"
+_OMEGA_FILE = f"{pack.LICENSE_DIR}/omega.txt"
+
+
+def _inner(*, host_version: str | None = "1.0.0", text: bool = True) -> dict[str, Any]:
+    pinned = pack.LicenseText(
+        "licenses/omega.txt",
+        hashlib.sha256(_OMEGA_TEXT).hexdigest(),
+        "합성 원본 omega-2.0.0.tgz 의 package/LICENSE",
+        "합성 근거",
+    )
+    item = pack.InnerItem("omega", "MIT", version="2.0.0", text=pinned if text else None)
+    return {
+        _INNER_PATH: pack.InnerFile(items=(item,), version_note="합성", host_version=host_version)
+    }
+
+
+@pytest.fixture
+def with_text(synthetic: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """alpha 의 묶은 파일 안에 omega(짧은 고지 · 원본 전문 파일 하나)가 든 합성 꾸러미."""
+    row = {
+        "path": _INNER_PATH,
+        "name": "alpha 1.0.0 안에 묶인 꾸러미(omega)",
+        "license": "MIT",
+        "notice": "frontend/src/demo-notices.txt",
+        "source": "합성",
+    }
+    monkeypatch.setattr(licenses, "BUNDLED_FILES", (row,))
+    monkeypatch.setattr(pack, "INNER", _inner())
+    (synthetic / pack.LICENSE_DIR).mkdir(parents=True)
+    (synthetic / _OMEGA_FILE).write_bytes(_OMEGA_TEXT)
+    return synthetic
+
+
+def test_a_pinned_license_text_is_listed_and_neither_written_nor_removed(with_text: Path) -> None:
+    assert pack.main([], root=with_text) == 0
+    assert pack.main(["--check"], root=with_text) == 0
+
+    assert (with_text / _OMEGA_FILE).read_bytes() == _OMEGA_TEXT, "받은 원본은 바이트 그대로"
+    sha = hashlib.sha256(_OMEGA_TEXT).hexdigest()
+    table = (with_text / pack.TABLE_NAME).read_text(encoding="utf-8")
+    assert "### B-1. 짧은 고지만 든 꾸러미의 원본 라이선스 전문 — 1줄 · 파일 1개" in table
+    assert f"| [`licenses/omega.txt`](licenses/omega.txt) | `{sha}` |" in table
+    document = json.loads((with_text / pack.SBOM_NAME).read_text(encoding="utf-8"))
+    alpha = next(c for c in document["components"] if c["name"] == "alpha")
+    (omega,) = alpha["components"]
+    assert omega["bom-ref"] == "alpha@1.0.0/bundled/omega@2.0.0"
+    properties = {p["name"]: p["value"] for p in omega["properties"]}
+    assert properties["capa:license-text"] == _OMEGA_FILE
+    assert properties["capa:license-text.sha256"] == sha
+    alpha_row = next(r for r in document["dependencies"] if r["ref"] == "alpha@1.0.0")
+    assert omega["bom-ref"] in alpha_row["dependsOn"]
+
+
+def test_a_missing_license_text_is_a_red_line(
+    with_text: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert pack.main([], root=with_text) == 0
+    (with_text / _OMEGA_FILE).unlink()
+
+    assert pack.main(["--check"], root=with_text) == 1
+    assert f"라이선스 전문 파일 빠짐 {_OMEGA_FILE}" in capsys.readouterr().out
+    assert pack.main([], root=with_text) == 1, "빨간 줄이면 짓지 않는다"
+
+
+def test_a_changed_license_text_is_a_red_line_and_is_not_restored(
+    with_text: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert pack.main([], root=with_text) == 0
+    edited = _OMEGA_TEXT.replace(b"demo omega", b"someone else")
+    (with_text / _OMEGA_FILE).write_bytes(edited)
+
+    assert pack.main(["--check"], root=with_text) == 1
+    out = capsys.readouterr().out
+    assert (
+        f"라이선스 전문 파일 바뀜 {_OMEGA_FILE} sha256 {hashlib.sha256(edited).hexdigest()}" in out
+    )
+    assert pack.main([], root=with_text) == 1
+    assert (with_text / _OMEGA_FILE).read_bytes() == edited, "생성기는 원본을 고쳐 쓰지 않는다"
+
+
+def test_an_unlisted_file_in_the_license_folder_is_left_over(
+    with_text: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert pack.main([], root=with_text) == 0
+    (with_text / pack.LICENSE_DIR / "stray.txt").write_text("옛", encoding="utf-8")
+
+    assert pack.main(["--check"], root=with_text) == 1
+    assert f"남음: {pack.LICENSE_DIR}/stray.txt" in capsys.readouterr().out
+    assert pack.main([], root=with_text) == 0
+    assert not (with_text / pack.LICENSE_DIR / "stray.txt").exists()
+    assert (with_text / _OMEGA_FILE).read_bytes() == _OMEGA_TEXT
+
+
+@pytest.mark.parametrize(
+    ("inner", "expected"),
+    [
+        (
+            _inner(text=False),
+            "묶인 꾸러미 omega 의 라이선스 전문 없음(고지는 짧은 고지뿐 · licenses/ 에 원본 파일"
+            " 없음)",
+        ),
+        (
+            _inner(host_version="0.9.0"),
+            "묶은 꾸러미 alpha 의 잠금 파일 판(1.0.0)이 안에 든 꾸러미 판 · 전문을 찾은 판(0.9.0)과"
+            " 다름",
+        ),
+    ],
+)
+def test_a_short_notice_without_text_or_a_moved_host_is_a_red_line(
+    with_text: Path, monkeypatch: pytest.MonkeyPatch, inner: dict[str, Any], expected: str
+) -> None:
+    monkeypatch.setattr(pack, "INNER", inner)
+
+    assert pack.red_lines(with_text, pack.read_facts(with_text)) == [expected]

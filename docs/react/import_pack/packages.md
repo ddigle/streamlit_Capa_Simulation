@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_frontend_import_pack.py` 로 다시 짓고(사외 — 결과물을 지은 뒤), `tests/test_frontend_import_pack.py` 가 낡음을 막는다. 기계용 꾸러미 목록은 [`sbom.cdx.json`](sbom.cdx.json)(CycloneDX 1.5).
 
 - **무엇.** 사외에서 지어 배포 ZIP 에 싣는 새 화면 결과물(`frontend/release/`)에 드는 오픈소스와 그 라이선스. 반입은 선례 근거 사용자 결정이고(결정 기록 「운영·배포」 2026-12-09), 조건대로 배포마다 이 표 · 꾸러미 목록 · 라이선스 전문을 그 판과 함께 남긴다.
-- **라이선스 전문.** 결과물 고지 파일 `frontend/release/.vite/license.md`(빌드가 냄 — 결과물과 함께 커밋 · 배포 ZIP 에 실림, sha256 `1f81f63e6dbab4be5853ea175afd7c97b9e747d6755d283a65fcb79f4047e484`). A 는 그 파일의 「## 이름 - 판」 절, B · C 는 끝의 「꾸러미가 아닌 결과물 파일 · 꾸러미 한 파일 안에 묶인 꾸러미」 절이다.
+- **라이선스 전문.** 결과물 고지 파일 `frontend/release/.vite/license.md`(빌드가 냄 — 결과물과 함께 커밋 · 배포 ZIP 에 실림, sha256 `1f81f63e6dbab4be5853ea175afd7c97b9e747d6755d283a65fcb79f4047e484`). A 는 그 파일의 「## 이름 - 판」 절, B · C 는 끝의 「꾸러미가 아닌 결과물 파일 · 꾸러미 한 파일 안에 묶인 꾸러미」 절이다. B 가운데 그 절에 짧은 고지만 든 꾸러미는 원본 npm 꾸러미의 라이선스 파일을 바이트 그대로 [`licenses/`](licenses/) 에 둔다(B-1).
 - **지문.** 잠금 파일 sha256 `8450e317cc8b78d88b479bc6533340f8a98ea4355fd7e47da0138e119b459143` · 결과물 85파일 · 지문 목록 `frontend/release.sha256` sha256 `174399bab856b74f5bbdfdf2945bfced445d8b0acb391d9fe299156022b3f62d`. 어느 하나가 바뀌면 이 표가 낡는다(`--check`).
 - **빨간 줄(GPL 계열 · 상용 제한).** 없음 — 잠금 파일 · 꾸러미 밖 결과물 파일이 허용 목록 안(`scripts/export_frontend_licenses.py`), 결과물 고지의 꾸러미가 잠금 파일의 런타임 항목과 같은 판 · 라이선스, 결과물 JS · CSS · HTML 의 GPL 계열 · 상용 제한 낱말 0. 있으면 이 표를 짓지 않는다.
 - **공개 취약점.** `npm audit` 는 사외 CI `frontend` 작업이 빌드마다 돌려 기록한다(막지 않음). 한 파일 안에 묶인 꾸러미(B)는 그 파일을 실은 꾸러미의 판으로만 본다.
@@ -83,31 +83,49 @@
 | 66 | `vega-wordcloud` | 5.1.3 | BSD-3-Clause | ← vega | 있음 |
 | 67 | `zustand` | 5.1.0 | MIT | 직접 — 화면 상태(고른 값 · 열린 탭) 기억 | 있음 |
 
-## B. 다른 꾸러미 한 파일 안에 미리 묶여 드는 것 — 15개
+## B. 다른 꾸러미 한 파일 안에 미리 묶여 드는 것 — 16개
 
 잠금 파일 · Vite 목록에는 묶은 꾸러미 한 줄로만 보인다. 고지는 저장소 고지 파일에서 결과물 고지 파일 끝에 붙는다.
 
 | 묶은 꾸러미(파일) | 안에 든 꾸러미 | 판 | 라이선스 | 고지 |
 |---|---|---|---|---|
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `buffer` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `ieee754` | 판 표기 없음 | BSD-3-Clause | 전문 — `frontend/src/charts/plotly-notices.txt` |
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `is-buffer` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `pad-left` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `repeat-string` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `native-promise-only` | 0.8.1 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `polybooljs` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `safe-buffer` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `assert` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
-| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `object-assign` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `buffer` | 5.7.1 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `buffer` | 6.0.3 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `ieee754` | 1.2.1 | BSD-3-Clause | 전문 — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `is-buffer` | 1.1.6 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `pad-left` | 1.0.2 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `repeat-string` | 1.6.1 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `native-promise-only` | 0.8.1 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `polybooljs` | 1.2.2 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `safe-buffer` | 5.2.1 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `assert` | 2.1.0 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `object-assign` | 4.1.1 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` · 원본 전문 B-1 |
 | `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `maplibre-gl` | 4.7.1 | BSD-3-Clause | 전문 — `frontend/src/charts/plotly-notices.txt` |
 | `vega-embed` (`vega-embed/build/embed.js`) | `fast-json-patch` | 3.1.2 | MIT | 전문 — `frontend/src/charts/vega-notices.txt` |
 | `vega-embed` (`vega-embed/build/embed.js`) | `semver` | 7.8.6 | ISC | 전문 — `frontend/src/charts/vega-notices.txt` |
 | `d3-delaunay` (`d3-delaunay/dist/d3-delaunay.mjs`) | `delaunator` | 5.1.0 | ISC | 전문 — `frontend/src/charts/vega-notices.txt` |
 | `d3-delaunay` (`d3-delaunay/dist/d3-delaunay.mjs`) | `robust-predicates` | 3.0.3 | Unlicense | 전문 — `frontend/src/charts/vega-notices.txt` |
 
-- 판 칸: `plotly.js-dist-min` — plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음
+- 판 칸: `plotly.js-dist-min` — 판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1
 - 판 칸: `vega-embed` — 판은 잠금 파일의 같은 이름 꾸러미 판(묶은 파일 안에는 판 표기 없음)
 - 판 칸: `d3-delaunay` — 판은 잠금 파일의 같은 이름 꾸러미 판(묶은 파일 안에는 판 표기 없음)
+
+### B-1. 짧은 고지만 든 꾸러미의 원본 라이선스 전문 — 10줄 · 파일 9개
+
+결과물 고지에는 묶은 파일의 법적 주석(라이선스 이름 · 저작자)만 남는다. 그 꾸러미 원본의 라이선스 파일을 공개 npm 레지스트리 꾸러미에서 바이트 그대로 옮겨 [`licenses/`](licenses/) 에 둔다 — 생성물이 아니고 손대지 않는다. sha256 은 생성기가 쥐고 있어 파일이 빠지거나 바뀌면 `--check` 빨간 줄이다. 판은 묶은 꾸러미 원본 저장소의 잠금 파일에서 찾았고, 정확히 안 맞는 것은 판 근거 칸에 적는다.
+
+| 묶은 꾸러미 | 안에 든 꾸러미 | 판 | 전문 파일 | sha256 | 원본 | 판 근거 |
+|---|---|---|---|---|---|---|
+| `plotly.js-dist-min` | `buffer` | 5.7.1 | [`licenses/buffer.txt`](licenses/buffer.txt) | `06bafa45fdad2579ba0e43b0c9b2c6290287c99c4203c300254a462b38a307f6` | https://registry.npmjs.org/buffer/-/buffer-5.7.1.tgz 의 package/LICENSE | plotly.js v3.7.0 태그 stackgl_modules/package-lock.json — 미리 묶은 stackgl 파일 안 사본. 그 사본은 babel 로 바뀌어 코드 대조는 5.x 까지만 맞음(6.x 의 BigInt 읽기 없음). 6.0.3 과 LICENSE 바이트 같음 |
+| `plotly.js-dist-min` | `buffer` | 6.0.3 | [`licenses/buffer.txt`](licenses/buffer.txt) | `06bafa45fdad2579ba0e43b0c9b2c6290287c99c4203c300254a462b38a307f6` | https://registry.npmjs.org/buffer/-/buffer-6.0.3.tgz 의 package/LICENSE | plotly.js v3.7.0 태그 package-lock.json(개발 항목 — 빌드가 브라우저용으로 묶음). plotly.min.js 에 6.x 의 readBigUInt64LE 가 있음 |
+| `plotly.js-dist-min` | `is-buffer` | 1.1.6 | [`licenses/is-buffer.txt`](licenses/is-buffer.txt) | `c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac` | https://registry.npmjs.org/is-buffer/-/is-buffer-1.1.6.tgz 의 package/LICENSE | plotly.js v3.7.0 태그 stackgl_modules/package-lock.json — 묶인 코드가 그 판 index.js 와 같음 |
+| `plotly.js-dist-min` | `pad-left` | 1.0.2 | [`licenses/pad-left.txt`](licenses/pad-left.txt) | `daca23d50b0f54d36d6da1b16c82dfea6461e2ae20de0e869957e44cc6d34781` | https://registry.npmjs.org/pad-left/-/pad-left-1.0.2.tgz 의 package/LICENSE | plotly.js v3.7.0 태그 stackgl_modules/package-lock.json — 묶인 코드가 그 판 index.js 와 같음 |
+| `plotly.js-dist-min` | `repeat-string` | 1.6.1 | [`licenses/repeat-string.txt`](licenses/repeat-string.txt) | `3672fb6ef1c214578dfee689643516c2685f61ab08d130517ca8ea24f383a840` | https://registry.npmjs.org/repeat-string/-/repeat-string-1.6.1.tgz 의 package/LICENSE | plotly.js v3.7.0 태그 stackgl_modules/package-lock.json — 묶인 코드가 그 판 index.js 와 같음(LICENSE 의 해는 2014-2016, 묶인 법적 주석은 2014-2015 — 원본 그대로) |
+| `plotly.js-dist-min` | `native-promise-only` | 0.8.1 | [`licenses/native-promise-only.txt`](licenses/native-promise-only.txt) | `9bb0e52c0c21ea627e2b52942855783cb41203b9008ca99069b1f9e0bdb675cf` | https://registry.npmjs.org/native-promise-only/-/native-promise-only-0.8.1.tgz 의 package/README.md 끝 절 「## License」 | 법적 주석 v0.8.1 · plotly.js v3.7.0 태그 package-lock.json 같음. 꾸러미 · 원본 저장소에 LICENSE 파일이 없어 README 의 License 절(MIT · getify.mit-license.org)을 그대로 옮김 — MIT 전문 아님 |
+| `plotly.js-dist-min` | `polybooljs` | 1.2.2 | [`licenses/polybooljs.txt`](licenses/polybooljs.txt) | `6a3969e97bc3b992c17bfdcd6fcabd9b5688650cc0078235d512c014e86b716e` | https://registry.npmjs.org/polybooljs/-/polybooljs-1.2.2.tgz 의 package/LICENSE | plotly.js v3.7.0 태그 package-lock.json |
+| `plotly.js-dist-min` | `safe-buffer` | 5.2.1 | [`licenses/safe-buffer.txt`](licenses/safe-buffer.txt) | `c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac` | https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.2.1.tgz 의 package/LICENSE | plotly.js v3.7.0 태그 package-lock.json — 법적 주석 머리(「safe-buffer. MIT License.」)는 5.2.x 에만 있음. 같은 잠금 파일의 겹친 판 5.1.2 도 주석 없이 함께 들었을 수 있음(LICENSE 바이트 같음) |
+| `plotly.js-dist-min` | `assert` | 2.1.0 | [`licenses/assert.txt`](licenses/assert.txt) | `6239c6144c31e58cf925c34483606969c555574d64ffa96518ab5d7f45c75d43` | https://registry.npmjs.org/assert/-/assert-2.1.0.tgz 의 package/LICENSE | plotly.js v3.7.0 태그 package-lock.json(개발 항목 — 빌드가 브라우저용으로 묶음) · stackgl 잠금 파일도 같은 판 |
+| `plotly.js-dist-min` | `object-assign` | 4.1.1 | [`licenses/object-assign.txt`](licenses/object-assign.txt) | `6fb9754611c20f6649f68805e8c990e83261f29316e29de9e6cedae607b8634c` | https://registry.npmjs.org/object-assign/-/object-assign-4.1.1.tgz 의 package/license | plotly.js v3.7.0 태그 package-lock.json |
 
 ## C. 꾸러미가 아닌 결과물 파일(글꼴) — 4개
 

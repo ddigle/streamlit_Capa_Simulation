@@ -1,0 +1,5 @@
+## License
+
+The code and all the documentation are released under the MIT license.
+
+http://getify.mit-license.org/
