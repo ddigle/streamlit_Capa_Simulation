@@ -146,6 +146,7 @@ class FakeStage(container_stage.Stage):
         *,
         wait_seconds: float,
         facts: container_stage.StageFacts | None = None,
+        entry: container_stage.EntryHold | None = None,
     ) -> None:
         self.shown.append(("fail", number, kind, wait_seconds))
         self.facts.append(facts)
