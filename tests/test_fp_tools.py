@@ -1304,6 +1304,82 @@ def test_screen_capture_with_the_modules_on_draws_the_module_blocks(
     assert not [page for page, info in report["pages"].items() if info["error"]]
 
 
+def _runbook_fingerprint_fence() -> list[str]:
+    """런북 7-46 ③(지문 대조 L2) 펜스의 줄(빈 줄 뺌)."""
+    text = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
+    third = text[text.index("③ **지문 대조 — L2**") : text.index("### 7-47. ")]
+    fence = third.split("```powershell\n", 1)[1].split("```", 1)[0]
+    return [line.strip() for line in fence.splitlines() if line.strip()]
+
+
+def test_the_runbook_fingerprint_fence_turns_the_modules_off_on_the_new_screen_side(
+    seed_copy: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """런북 7-46 ③(L2) — 사내 저장소에는 `modules/` 가 있다. 지금 화면 쪽(`fp_screens` → pytest)은
+    시험 바탕(conftest)이 모듈 뿌리를 없는 자리로 돌려 머리 `modules` 가 None 이고, 새 화면 쪽
+    (`fp_api --app`, `--modules` 없음)은 저장소 `modules/` 를 읽어 머리가 달라 견주기 전에 멈춘다.
+    펜스가 `fp_api` 줄 앞에 `CAPA_MODULES_ROOT=off` 를 세우면 두 머리가 같고, 끝에서 그 칸을
+    걷는다."""
+    import re
+    import shutil
+
+    from capa_simulation import module_registry, settings
+    from capa_simulation.api import app as api_app
+    from capa_simulation.api import internal_modules_view
+
+    lines = _runbook_fingerprint_fence()
+    screens_at = next(i for i, line in enumerate(lines) if "scripts/fp_screens.py" in line)
+    api_at = next(i for i, line in enumerate(lines) if "scripts/fp_api.py" in line)
+    [(set_at, value)] = [
+        (i, found.group(1))
+        for i, line in enumerate(lines)
+        if (found := re.search(r'\$env:CAPA_MODULES_ROOT = "([^"]*)"', line))
+    ]
+    assert screens_at < set_at < api_at and value == module_registry.ROOT_OFF
+    removed = "Remove-Item Env:CAPA_MODULES_ROOT -ErrorAction Ignore"
+    assert [i for i, line in enumerate(lines) if removed in line][0] > api_at
+
+    now_side = internal_modules_view.root_identity()  # fp_screens 가 부르는 시험의 바탕 그대로
+    assert now_side is None
+    folder = tmp_path / "n"
+    folder.mkdir()
+    for source in seed_copy:
+        shutil.copy2(source, folder / source.name)
+    monkeypatch.setenv("CAPA_WEB_DATA_DIR", str(folder))
+    monkeypatch.setattr(settings, "DUCKDB_PATH", settings.DUCKDB_PATH)
+    monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", settings.EQUIPMENT_DUCKDB_PATH)
+    for key in ("data_dir", "input"):
+        monkeypatch.setitem(api_app._SERVED, key, api_app._SERVED[key])
+    fetch = fp_api.asgi_fetcher(fp_api.load_app("capa_simulation.api.host:create_host_from_env"))
+    data = json.loads(fp_registry.REGISTRY_PATH.read_text(encoding="utf-8"))
+    data["screens"] = [item for item in data["screens"] if item["id"] == "internal_modules"]
+    registry = fp_registry.parse(data)
+    header = {"input": fp_service.input_identity(*seed_copy), "today": fp_service.DEFAULT_TODAY}
+    blocks = {"a": fp_core.text_block(["1"])}
+    now = fp_core.manifest({**header, "modules": now_side}, blocks)
+
+    def new_side() -> dict[str, Any]:
+        done = fp_api.capture(registry, fetch, {"today": fp_service.DEFAULT_TODAY})
+        served = fp_api.served_header(
+            registry, done, expected_input=header["input"], today=header["today"]
+        )
+        return fp_core.manifest({**header, "modules": served["modules"]}, blocks)
+
+    # 사내 저장소처럼 modules/ 가 있고, 사용자 창에는 그 칸이 없다.
+    monkeypatch.setattr(settings, "MODULES_DIR", FIXTURE_MODULES)
+    monkeypatch.delenv(module_registry.ROOT_ENV_VAR)
+    module_registry.clear_discovery_cache()
+    plain = new_side()
+    assert plain["header"]["modules"] is not None
+    assert [finding.code for finding in fp_core.compare(now, plain)] == ["header"]
+
+    monkeypatch.setenv(module_registry.ROOT_ENV_VAR, value)
+    turned_off = new_side()
+    assert turned_off["header"]["modules"] == now_side
+    assert fp_core.compare(now, turned_off) == []
+    module_registry.clear_discovery_cache()
+
+
 # --------------------------------------------------------------------------- 멈춘 회차 · 변형 표본
 def _broken_seed(seed_copy: tuple[Path, Path], tmp_path: Path, *sql: str) -> tuple[Path, Path]:
     """내장 시드 사본에 SQL 몇 줄을 얹은 사본(멈춘 회차 장면 — 합성 행만 고친다)."""

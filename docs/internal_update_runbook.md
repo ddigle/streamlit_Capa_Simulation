@@ -3047,13 +3047,13 @@ uv run --no-sync python scripts/check_deploy_screens.py --ui web --web-data-dir 
 ```powershell
 $w = "$HOME\fp_work"; $d = "$e2e\data"
 uv run --no-sync python scripts/fp_screens.py --sim "$d\capa_simulation.duckdb" --eq "$d\equipment_availability.duckdb" --work "$w\s" --out $HOME\fp-now.json --tabs
-$env:CAPA_WEB_DATA_DIR = "$w\n"; New-Item -ItemType Directory -Force "$w\n" | Out-Null; Copy-Item "$d\*.duckdb" "$w\n\"
+$env:CAPA_WEB_DATA_DIR = "$w\n"; $env:CAPA_MODULES_ROOT = "off"; New-Item -ItemType Directory -Force "$w\n" | Out-Null; Copy-Item "$d\*.duckdb" "$w\n\"
 uv run --no-sync python scripts/fp_api.py --app capa_simulation.api.host:create_host_from_env --sim "$d\capa_simulation.duckdb" --eq "$d\equipment_availability.duckdb" --out $HOME\fp-new.json
-Remove-Item Env:CAPA_WEB_DATA_DIR
+Remove-Item Env:CAPA_WEB_DATA_DIR; Remove-Item Env:CAPA_MODULES_ROOT -ErrorAction Ignore
 uv run --no-sync python scripts/fp_compare.py $HOME\fp-now.json $HOME\fp-new.json --json $HOME\fp-diff.json --strict
 ```
 
-- 두 뜨기는 「오늘」 을 같은 날로 얼린다(두 도구 기본 `--today` 가 같다). `CAPA_WEB_DATA_DIR` 는 이 줄에서만 잠깐 세운다 — **운영 C-DEP 표에는 넣지 않는다**(시험 입구 · 지문 도구 몫이다).
+- 두 뜨기는 「오늘」 을 같은 날로 얼린다(두 도구 기본 `--today` 가 같다). `CAPA_WEB_DATA_DIR` · `CAPA_MODULES_ROOT=off` 는 새 화면 쪽 줄에서만 잠깐 세운다 — 모듈 끔은 지금 화면 쪽(`fp_screens` — 시험 바탕이 모듈을 끈다)과 머리 `modules` 를 맞춘다(사내 저장소에 `modules/` 가 있어도). **운영 C-DEP 표에는 넣지 않는다**(시험 입구 · 지문 도구 몫이다).
 - 사용자가 마지막 줄이 찍은 머리 한 줄(`견준 덩이 n · 두 쪽 모두 n · … · 실패 n · 경고 n · 정보 n · 엄격(경고도 실패)`)과 `$LASTEXITCODE` 를 알려 준다. 종료 0 = 어긋남 없음.
   1 이면 실패 줄의 덩이 id 만 함께 옮긴다 — **열 · 행 칸은 옮기지 않는다**(행 칸에 공정 · 제품 이름이 들 수 있다). 2 는 파일을 못 읽음이다. 에이전트는 결과 json 을 열지 않는다(권한 템플릿이 `$HOME\fp-*.json` · `$HOME\fp_work` 읽기를 막는다 — 6-2).
 - 끝나면 사용자가 `$w` 와 `$HOME\fp-*.json` · `$HOME\screens-web.md` 를 지운다(실데이터 사본 · 결과). 이 차례가 그 사본의 마지막 일이면 사본 폴더도 6-3 끝대로 지운다.
