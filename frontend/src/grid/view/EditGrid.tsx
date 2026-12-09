@@ -41,7 +41,7 @@ import { nextSort, viewOrder, viewRank, type SortState } from '../core/view.ts'
 import { dragWidth } from '../core/width.ts'
 import type { OpSender, SenderStatus } from '../history/sender.ts'
 import { gridCsv } from '../model/local.ts'
-import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
+import { cellLocked, type GridStore, type GridTexts, type LocalCell } from '../model/store.ts'
 import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyAction, GridToolbar, tbFill, tbNumber, tbText, useColumnWidths, type DrawerEntry } from './GridToolbar.tsx'
 import { glideAutoWidth, growWidths, useFontsReady } from './glideWidth.ts'
 import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
@@ -79,6 +79,8 @@ export interface LocalGridOptions {
    * 「고른 줄 지우기」 는 띠로 옮겨 막대에서 빠진다. 띠는 부르는 쪽이 작업 줄 자리에 그린다(ui/SelectionBand).
    */
   band?: ((state: LocalBand | null) => void) | undefined
+  /** 표 아래 상태 줄을 둔다(지금 범용 그리드 꼴 표 — 접속 명단: 고른 칸 자리 · 잠긴 칸 까닭 · 못 읽은 칸 까닭). 기본은 glide 꼴대로 없음. */
+  status?: boolean
 }
 
 /**
@@ -346,14 +348,14 @@ const GridRow = memo(function GridRow(props: RowProps) {
     let className = isKey ? 'cg-cell cg-key' : kind === 'bool' ? 'cg-cell cg-bool' : TEXT_KINDS.includes(kind) ? 'cg-cell cg-text' : 'cg-cell cg-num'
     // 지금 glide 가 흐리는 칸(고정 칸 · disabled=[칸] 갈래) — 글자색 60%.
     if (!isKey && store.shell.fadedCols?.[vc]) className += ' is-faded'
-    // 잠긴 값 칸(lockedCols) — 칠 · 흐린 글 · 못 누름 커서(grid-30 lock-cell-look — 꼴은 grid.css, 표 전체 잠김은 root 표지로 걷힘).
-    if (!isKey && store.shell.lockedCols?.[vc]) className += ' is-locked'
+    // 잠긴 값 칸(lockedCols · 줄 잠금 rowLocks) — 칠 · 흐린 글 · 못 누름 커서(grid-30 lock-cell-look — 꼴은 grid.css, 표 전체 잠김은 root 표지로 걷힘).
+    if (!isKey && cellLocked(store.shell, src, vc)) className += ' is-locked'
     if (c < frozen) className += c === frozen - 1 ? ' cg-frozen cg-frozen-last' : ' cg-frozen'
     if (dirty) className += ' is-dirty'
     else if (showOut && !isKey && store.isOutOfRange(src, vc)) className += ' is-out'
     if (bad) className += ' is-bad'
     // 빈 필수 칸(지금 required=True · 고칠 수 있는 칸) — glide 가 오른쪽 위에 강조색 세모를 그린다(로컬 편집 표 몫은 grid.css).
-    else if (!isKey && store.shell.requiredCols?.[vc] && !store.shell.lockedCols?.[vc]) {
+    else if (!isKey && store.shell.requiredCols?.[vc] && !cellLocked(store.shell, src, vc)) {
       const value = store.value(src, vc)
       if (value === null || value === '') className += ' is-missing'
     }
@@ -772,12 +774,13 @@ export function EditGrid(props: EditGridProps) {
     if (readOnly || !sender) return false
     const at = selRef.current.anchor
     const vc = at.c - store.keyCount
-    if (vc < 0 || store.fmtOf(vc).kind !== 'bool' || store.shell.lockedCols?.[vc]) return false
+    if (vc < 0 || store.fmtOf(vc).kind !== 'bool' || cellLocked(store.shell, src(at.r), vc)) return false
     const next = store.value(src(at.r), vc) === 1 ? 'false' : 'true'
     const area = rectNorm(selRef.current.anchor, selRef.current.focus)
     const rowsList: string[] = []
     const cells: LocalCell[] = []
     for (let r = area.r0; r <= area.r1; r += 1) {
+      if (cellLocked(store.shell, src(r), vc)) continue
       rowsList.push(store.rowKey(src(r)))
       cells.push(preview(src(r), vc, next))
     }
@@ -797,8 +800,9 @@ export function EditGrid(props: EditGridProps) {
       if (readOnly) return false
       const at = selRef.current.anchor
       const vcAt = at.c - store.keyCount
-      if (at.c < store.keyCount || store.shell.lockedCols?.[vcAt]) {
-        setNote(say('locked'))
+      if (at.c < store.keyCount || cellLocked(store.shell, src(at.r), vcAt)) {
+        // 줄 잠금은 그 줄의 까닭(지금 줄 규칙 reason), 칸 잠금 · 분류 칸은 공용 글.
+        setNote((at.c >= store.keyCount && store.shell.rowWhy?.[src(at.r)]) || say('locked'))
         // 조합 중에는 입력 칸 글을 건드리지 않는다(조합이 끝나면 비운다).
         if (!composing.current) idle()
         return false
@@ -2273,7 +2277,7 @@ export function EditGrid(props: EditGridProps) {
       onFull={barFull ? () => setFull((on) => !on) : null}
     />
   ) : null
-  const rootClass = `cg-root${readOnly ? ' is-readonly' : ''}${props.editorLook ? ` is-editor-look is-editor-${props.editorLook}` : ''}${localOn ? ' is-editor-look is-local capa-table' : ''}${barOn ? ' capa-table' : ''}${glideLook && focused ? ' is-focused' : ''}`
+  const rootClass = `cg-root${readOnly ? ' is-readonly' : ''}${props.editorLook ? ` is-editor-look is-editor-${props.editorLook}` : ''}${localOn ? ' is-editor-look is-local capa-table' : ''}${localOn && local?.status ? ' has-status' : ''}${barOn ? ' capa-table' : ''}${glideLook && focused ? ' is-focused' : ''}`
   const body = (
     <div className={rootClass} data-testid={localOn ? 'cg-local' : undefined}>
       {localBar}
@@ -2452,7 +2456,7 @@ export function EditGrid(props: EditGridProps) {
           onOutside={() => setCellMenu(null)}
         />
       ) : null}
-      <div ref={statusRef} className="cg-status" aria-live="polite" hidden={glideLook}>
+      <div ref={statusRef} className="cg-status" aria-live="polite" hidden={glideLook && !local?.status}>
         {/* 지금 그리드 상태 줄 차례 — 고른 칸 자리(표 › 분류 · 월) · 알림 · 요약 · 편집 범위(좁으면 범위 글이 먼저 준다). */}
         <span className="cg-status-where" title={where}>
           {where}

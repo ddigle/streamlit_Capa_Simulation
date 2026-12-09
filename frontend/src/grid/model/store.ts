@@ -26,6 +26,12 @@ export interface GridShell {
   valueHelps?: (string | null)[]
   /** 잠긴 값 칸(로컬 편집 꾸러미 — 지금 disabled=[칸] · column_config disabled). 칸 편집 · 붙여 넣기 · 지우기 · 채우기가 그 칸을 건너뛴다. */
   lockedCols?: boolean[]
+  /**
+   * 줄마다 잠긴 값 칸(지금 범용 그리드 줄 규칙 LockKind — 접속 명단 「나 자신」 · 「환경변수 개발자」 · 명단 사람 줄): 원본 줄 번호 → 값 칸마다
+   * 잠김. 없거나 그 줄이 null 이면 칸 단위 잠금(lockedCols)만 본다. 고칠 때 보일 까닭은 rowWhy(줄마다 — 없으면 공용 「잠긴 칸」 글).
+   */
+  rowLocks?: (readonly boolean[] | null)[]
+  rowWhy?: (string | null)[]
   /** 필수 값 칸(지금 required=True) — 값이 든 칸을 비우는 고침을 받지 않는다(로컬 보내기 자리). */
   requiredCols?: boolean[]
   /** 글을 흐리게(60%) 보일 값 칸 — 지금 glide 가 흐리는 칸(고정 칸 pinned · disabled=[칸] 갈래). */
@@ -50,6 +56,11 @@ export interface GridShell {
   appliedLog?: { at: string; cells: [string, string, CellValue, CellValue][] }[]
   /** 적용 되돌리기 있음(grid-09 — 서버가 판정): 빈 이력의 되돌리기가 화면 손잡이로 간다. */
   applyUndo?: boolean
+}
+
+/** 잠긴 값 칸인가 — 칸 단위 잠금(lockedCols) 또는 그 줄(원본 줄 번호)의 줄 잠금(rowLocks). */
+export function cellLocked(shell: GridShell, r: number, vc: number): boolean {
+  return Boolean(shell.lockedCols?.[vc] || shell.rowLocks?.[r]?.[vc])
 }
 
 /** 「적용 전」 서랍 카드 하나(grid-16 — 서버 이력 걸음 하나) — 동작 이름(paste · fill · clear · write · rows · earlier)과 지금 남은 칸 [줄, 값 칸]. */

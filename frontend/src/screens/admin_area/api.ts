@@ -114,6 +114,17 @@ export type AccessSection =
       rows: (string | null)[][]
       recent_table: RawTable | null
       recent_empty: string | null
+      /** 표 하나의 꼴(지금 access_list_grid) — 분류 칸 · 새 줄 수 · 줄 규칙(명단 줄 · 새 줄 잠긴 칸 · 까닭) · 칸 형식 · 표 글. */
+      key_column: string
+      fresh_rows: number
+      fresh_label: string
+      listed_why: string
+      fresh_locked: string[]
+      fresh_why: string
+      formats: Record<string, { pattern?: string; max_length?: number }>
+      grid_texts: Record<string, unknown>
+      errors_text: string
+      problems_lead: string
     } & AccessTexts)
 
 export function useAdminAccess(enabled: () => boolean) {

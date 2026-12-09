@@ -44,6 +44,7 @@ from capa_simulation.components import access_list_admin as screen
 from capa_simulation.components import access_list_grid as grid
 from capa_simulation.components.sso_status import access_problem_text
 from capa_simulation.io import s3_small
+from capa_simulation.services import access_list_plan as plan
 
 V = "/api/v1"
 NEWCOMER = "demo.newcomer"
@@ -169,6 +170,31 @@ def test_the_developer_sees_the_list_with_its_locks_and_caption(
     assert section["grade_options"] == ["열람", "실무자", "관리자", "개발자"]
     assert section["recent_empty"] == "없음" and section["recent_table"] is None
     assert section["save_help"] == screen.SAVE_HELP
+
+
+def test_the_list_carries_the_one_table_shape_of_the_grid(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """표 하나의 꼴은 지금 `access_list_grid` 값 그대로 — 분류 칸 · 새 줄 수 · 줄 규칙 까닭 ·
+    계정 꼴 · 글자 수 · 못 읽은 칸 글 · 「고칠 칸 n개」 · 저장 판 머리 글."""
+    _signed_in(monkeypatch)
+
+    section = _section(host)
+
+    assert section["key_column"] == grid.KEY_COLUMN
+    assert section["fresh_rows"] == grid.FRESH_ROWS
+    assert section["listed_why"] == grid.LISTED_WHY and section["fresh_why"] == grid.FRESH_WHY
+    assert section["listed_locked"] == list(grid.RULE_KINDS[grid.LISTED].cols)
+    assert section["fresh_locked"] == list(grid.RULE_KINDS[grid.FRESH].cols)
+    assert section["formats"][plan.ACCOUNT_COLUMN] == {
+        "pattern": grid.ACCOUNT_PATTERN,
+        "max_length": 64,
+    }
+    assert set(section["formats"]) == {plan.ACCOUNT_COLUMN, plan.NAME_COLUMN, plan.DEPT_COLUMN}
+    assert section["grid_texts"]["errors"]["pattern"] == grid.ACCOUNT_PATTERN_ERROR
+    assert section["grid_texts"]["changesButton"] == grid.CHANGES_BUTTON
+    assert section["errors_text"].format(n=3) == "고칠 칸 3개"
+    assert section["problems_lead"] == screen.PROBLEMS_LEAD
 
 
 def test_another_developer_sees_the_environment_lock_on_the_first_row(

@@ -1,4 +1,4 @@
-// Purpose: 로컬 편집 꾸러미 — 칸마다 형식 · glide 꼴 거절(strict) · 줄 더하기 · 지우기(지금 값을 구워 갈아 끼움) · 옛 세대 op 버림 · CSV 를 본다.
+// Purpose: 로컬 편집 꾸러미 — 칸마다 형식 · glide 꼴 거절(strict) · 줄 더하기 · 지우기(지금 값을 구워 갈아 끼움) · 옛 세대 op 버림 · CSV · 줄 잠금을 본다.
 import { describe, expect, it } from 'vitest'
 import { LocalTable, LocalTransport } from './local.ts'
 
@@ -94,5 +94,41 @@ describe('로컬 편집 꾸러미 — 채우기(Ctrl+D · 손잡이)', () => {
     t.sender.queue({ op: 'fill', rows: [key(1), key(0)], cols: ['v'], src: { rows: [key(2), key(3)], cols: ['v'] }, dir: 'up' })
     await t.sender.settled()
     expect(t.values().map((row) => row[0])).toEqual([1, 2, 1, 2, 1])
+  })
+})
+
+describe('로컬 편집 꾸러미 — 줄 잠금(지금 범용 그리드 줄 규칙)', () => {
+  it('줄마다 잠긴 칸은 쓰기 · 채우기가 건너뛰고, 다른 줄 같은 칸은 고친다 — 분류 칸 글 · 잠금을 바꾸면 값은 그대로 다시 굽는다', async () => {
+    const t = new LocalTable({
+      table: 'DEMO_ACCESS',
+      title: '접속 명단',
+      columns: COLUMNS,
+      rows: [
+        ['DEMO-A', 1, null],
+        [null, null, null],
+      ],
+      keyColumns: [{ name: 'No.', texts: ['1', '새 1'] }],
+      rowLocks: [[true, false, false], null],
+      rowWhy: ['명단 줄', null],
+    })
+    expect(t.store.shell.rowLocks).toEqual([[true, false, false], null])
+    expect(t.store.shell.rowWhy).toEqual(['명단 줄', null])
+    await write(t, 0, 0, 'DEMO-X')
+    await write(t, 1, 0, 'DEMO-B')
+    expect(t.values().map((row) => row[0])).toEqual(['DEMO-A', 'DEMO-B'])
+    const key = (r: number) => t.store.rowKey(r)
+    t.sender.queue({ op: 'fill', rows: [key(0)], cols: ['공정'], src: { rows: [key(1)], cols: ['공정'] }, dir: 'up' })
+    await t.sender.settled()
+    expect(t.values()[0]?.[0]).toBe('DEMO-A')
+    // 같은 꾸밈은 바뀜 없음 · 바꾸면 껍데기만 다시(같은 줄 열쇠 · 값 그대로).
+    expect(t.decorate({ keyColumns: [{ name: 'No.', texts: ['1', '새 1'] }], rowLocks: [[true, false, false], null], rowWhy: ['명단 줄', null] })).toBe(false)
+    const keys = [...t.store.shell.keys]
+    expect(t.decorate({ keyColumns: [{ name: 'No.', texts: ['1', '2'] }], rowLocks: [[true, false, false], [true, false, false]], rowWhy: ['명단 줄', '명단 줄'] })).toBe(true)
+    t.refresh()
+    expect(t.store.shell.keys).toEqual(keys)
+    expect(t.store.keyText(1, 0)).toBe('2')
+    expect(t.values().map((row) => row[0])).toEqual(['DEMO-A', 'DEMO-B'])
+    await write(t, 1, 0, 'DEMO-C')
+    expect(t.values()[1]?.[0]).toBe('DEMO-B')
   })
 })

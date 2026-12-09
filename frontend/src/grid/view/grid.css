@@ -882,6 +882,11 @@
   content: none;
 }
 
+/* 상태 줄을 둔 로컬 편집 표(접속 명단 — 지금 범용 그리드 꼴, 읽지 못한 글을 칸에 남김)는 못 읽은 칸을 오류 칠로 — 위 고친 칸 칠 걷음보다 앞. */
+.cg-root.is-local.has-status .cg-cell.is-bad {
+  background-color: var(--capa-grid-error-fill);
+}
+
 /* 찾은 칸 — 지금 glide 찾기 칠은 강조색 10%(잰 화소 223, 234, 235), 지금 찾은 칸은 고른 칸 선(강조색 1px)이라 경고색 둘레가 없다. */
 .cg-root.is-editor-look .cg-cell.is-match:not(.is-sel) {
   background-color: color-mix(in srgb, var(--capa-accent) 10%, var(--capa-surface-page));

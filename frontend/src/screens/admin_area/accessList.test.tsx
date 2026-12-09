@@ -1,11 +1,26 @@
 // Purpose: 시험 — Admin 「접속 명단」 초안이 업무 키 단위로 붙고(명단이 다시 와도 제 줄) · 저장 본문 · 쓴 줄 걷기 · 그 사이 바뀐 줄 걷기가 맞고,
-// 펼침이 지금 차례(작업 줄 → 곁 거절 상자 → 명단 표 → 새 사람 표 → 최근 등록 · 빼기)로 서며 저장 판 문제는 곁 상자에 남는지 본다.
+// 펼침이 지금 차례(작업 줄 → 곁 거절 상자 → 표 하나 → 최근 등록 · 빼기)로 서며, 표가 지금 access_list_grid 꼴(「No.」 · 새 줄 10 · 줄 규칙 잠금과
+// 까닭 · 못 읽은 칸 「고칠 칸 n개」 · 저장 막음)이고 저장 판 문제는 곁 상자에 남는지 본다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { writeScreenValue } from '../../state/screenValues.ts'
 import type { AccessSection } from './api.ts'
-import { AccessListPanel, draftFrom, dropStale, EMPTY_DRAFT, forgetDone, listedRows, saveBody, type AccessDraft } from './AccessList.tsx'
+import {
+  AccessListPanel,
+  draftErrors,
+  draftFrom,
+  draftFromTable,
+  dropStale,
+  EMPTY_DRAFT,
+  forgetDone,
+  freshCount,
+  listedRows,
+  saveBody,
+  tableRows,
+  tableShape,
+  type AccessDraft,
+} from './AccessList.tsx'
 
 type Listed = Extract<AccessSection, { read: true }>
 
@@ -41,6 +56,16 @@ const SECTION: Listed = {
   ],
   recent_table: null,
   recent_empty: '없음',
+  key_column: 'No.',
+  fresh_rows: 10,
+  fresh_label: '새 {n}',
+  listed_why: '명단에 든 사람의 계정 · 이름 · 부서 · 등록일 · 등록 길은 고칠 수 없습니다',
+  fresh_locked: ['등록일', '등록 길'],
+  fresh_why: '등록일 · 등록 길은 저장할 때 적힙니다',
+  formats: { 계정: { pattern: '(?=.*[A-Za-z0-9])[A-Za-z0-9._@-]{1,64}', max_length: 64 }, 이름: { max_length: 100 }, 부서: { max_length: 100 } },
+  grid_texts: { errors: { pattern: 'loginid 꼴이 아닙니다 — 영문 · 숫자 · . _ @ - 만 씁니다' }, colErrors: {}, locked: '분류 칸은 고칠 수 없습니다', changesButton: '저장 전' },
+  errors_text: '고칠 칸 {n}개',
+  problems_lead: '저장하지 않았습니다 — ',
 }
 
 afterEach(() => {
@@ -85,6 +110,36 @@ describe('접속 명단 초안', () => {
     expect(back.origins).toEqual({})
   })
 
+  it('표 하나 — 명단 줄 뒤 새 줄(채운 가장 뒤 새 줄 + 10), 줄 규칙(나 자신 · 명단 줄 · 새 줄), 새 줄 고침은 새 사람 칸만 초안에', () => {
+    expect(freshCount(SECTION, EMPTY_DRAFT)).toBe(10)
+    const rows = tableRows(SECTION, EMPTY_DRAFT)
+    expect(rows).toHaveLength(13)
+    expect(rows[3]).toEqual([null, null, null, null, null, null, null])
+    const next = rows.map((row) => [...row])
+    ;(next[5] as (string | null)[])[0] = 'demo.third'
+    ;(next[5] as (string | null)[])[5] = '실무자'
+    const draft = draftFromTable(SECTION, EMPTY_DRAFT, next)
+    expect(draft.added).toEqual([
+      [null, null, null, null],
+      [null, null, null, null],
+      ['demo.third', null, null, '실무자'],
+    ])
+    expect(freshCount(SECTION, draft)).toBe(13)
+    expect(tableRows(SECTION, draft)[5]).toEqual(['demo.third', null, null, null, null, '실무자', null])
+    const shape = tableShape(SECTION, 13)
+    expect(shape.keyColumn.texts.slice(0, 5)).toEqual(['1', '2', '3', '새 1', '새 2'])
+    expect(shape.locks[0]).toEqual([true, true, true, true, true, true, true])
+    expect(shape.why[0]).toBe(SECTION.locked['demo.dev'])
+    expect(shape.locks[1]).toEqual([true, true, true, true, true, false, false])
+    expect(shape.why[1]).toBe(SECTION.listed_why)
+    expect(shape.locks[3]).toEqual([false, false, false, true, true, false, true])
+    expect(shape.why[3]).toBe(SECTION.fresh_why)
+    // 고칠 칸 — 계정 꼴 · 글자 수 상한 · 등급 목록 밖(받은 값은 그대로 둔다).
+    expect(draftErrors(SECTION, draft)).toBe(0)
+    const bad: AccessDraft = { ...draft, added: [['가나다', 'x'.repeat(101), null, '없는 등급']] }
+    expect(draftErrors(SECTION, bad)).toBe(3)
+  })
+
   it('저장 본문은 빈 새 줄을 빼고, 쓴 줄(done)만 걷고, 그 사이 바뀐 줄(stale)의 고침을 걷는다', () => {
     const draft: AccessDraft = {
       grades: { 'demo.viewer': '관리자', 'demo.editor': '열람' },
@@ -120,7 +175,7 @@ describe('접속 명단 펼침', () => {
     )
   }
 
-  it('지금 차례 — 작업 줄(저장 · 다시 읽기 · 끝 캡션) → 명단 표 → 새 사람 표 → 최근 등록 · 빼기', () => {
+  it('지금 차례 — 작업 줄(저장 · 다시 읽기 · 끝 캡션) → 표 하나 → 최근 등록 · 빼기', () => {
     writeScreenValue('admin_area', 'expander.access_list', true)
     const view = mount()
     const body = view.container.querySelector('[data-key="access_list"] .adm-expander-body') as HTMLElement
@@ -128,14 +183,18 @@ describe('접속 명단 펼침', () => {
     expect([...row.querySelectorAll('button')].map((node) => node.textContent)).toEqual(['save저장', 'refresh다시 읽기'])
     expect(row.textContent).toContain('버전 1 · 명단 3 · 개발자 1(환경변수 1)')
     const keys = [...body.querySelectorAll(':scope > [data-key]')].map((node) => node.getAttribute('data-key'))
-    expect(keys).toEqual(['admin_area_access_action_row', 'access_list_table', 'access_list_new', 'access_list_recent'])
+    expect(keys).toEqual(['admin_area_access_action_row', 'access_list_table', 'access_list_recent'])
+    // 분류 칸 「No.」 — 명단 줄 1…3 뒤 빈 새 줄 「새 1」…「새 10」.
+    const table = body.querySelector('[data-key="access_list_table"]') as HTMLElement
+    const keyTexts = [...table.querySelectorAll('.cg-row:not(.cg-append) .cg-key')].map((cell) => cell.textContent)
+    expect(keyTexts).toEqual(['1', '2', '3', ...Array.from({ length: 10 }, (_none, at) => `새 ${at + 1}`)])
   })
 
   it('못 읽은 명단은 표 없이 「접속 명단 읽지 못함」', () => {
     writeScreenValue('admin_area', 'expander.access_list', true)
     const view = mount({ ...SECTION, read: false, unread: '접속 명단 읽지 못함' } as Extract<AccessSection, { visible: true }>)
     expect(view.container.textContent).toContain('접속 명단 읽지 못함')
-    expect(view.container.querySelector('[data-key="access_list_new"]')).toBeNull()
+    expect(view.container.querySelector('[data-key="access_list_table"]')).toBeNull()
   })
 
   it('고친 것 없는 저장은 보내지 않고, 저장 판 문제(200 + refused)는 곁 상자에 남고 초안은 그대로', async () => {
@@ -166,7 +225,36 @@ describe('접속 명단 펼침', () => {
     expect(view.container.querySelector('[data-key="admin_area_access_list_discard"]')).not.toBeNull()
   })
 
-  it('표를 실제로 고친다 — 등급 고르기 · 「빼기」 고르고 지우기(한 항목 고르기 칸도 비워짐) · 새 사람 줄 · 저장 본문', async () => {
+  function grid(view: ReturnType<typeof mount>) {
+    const table = view.container.querySelector('[data-key="access_list_table"]') as HTMLElement
+    const input = table.querySelector('textarea') as HTMLTextAreaElement
+    const settle = async () => {
+      await act(async () => {
+        for (let k = 0; k < 6; k += 1) await Promise.resolve()
+      })
+    }
+    const key = (name: string, times = 1) => {
+      for (let k = 0; k < times; k += 1) fireEvent.keyDown(input, { key: name })
+    }
+    const menu = () => document.querySelector('[data-testid="cg-pick-menu"]') as HTMLElement | null
+    const pickTyped = async (text: string) => {
+      key('Enter')
+      fireEvent.input(input, { target: { value: text } })
+      fireEvent.pointerDown(menu()?.querySelector('[role="option"]') as HTMLElement)
+      await settle()
+    }
+    const typed = async (text: string) => {
+      key('Enter')
+      fireEvent.input(input, { target: { value: text } })
+      key('Enter')
+      await settle()
+    }
+    const rows = () => [...table.querySelectorAll('.cg-row:not(.cg-append)')].map((row) => [...row.querySelectorAll('[role="gridcell"]')].map((cell) => cell.textContent))
+    const note = () => table.querySelector('.cg-status-note')?.textContent ?? ''
+    return { table, key, pickTyped, typed, rows, note, settle }
+  }
+
+  it('표를 실제로 고친다 — 등급 고르기 · 「빼기」 고르고 지우기(한 항목 고르기 칸도 비워짐) · 새 줄에 새 사람 · 저장 본문', async () => {
     writeScreenValue('admin_area', 'expander.access_list', true)
     const calls: unknown[] = []
     vi.stubGlobal(
@@ -178,43 +266,27 @@ describe('접속 명단 펼침', () => {
       }),
     )
     const view = mount()
-    const settle = async () => {
-      await act(async () => {
-        for (let k = 0; k < 6; k += 1) await Promise.resolve()
-      })
-    }
-    const listed = view.container.querySelector('[data-key="access_list_table"]') as HTMLElement
-    const input = listed.querySelector('textarea') as HTMLTextAreaElement
-    const menu = () => document.querySelector('[data-testid="cg-pick-menu"]') as HTMLElement | null
-    const pickTyped = async (text: string) => {
-      fireEvent.keyDown(input, { key: 'Enter' })
-      fireEvent.input(input, { target: { value: text } })
-      fireEvent.pointerDown(menu()?.querySelector('[role="option"]') as HTMLElement)
-      await settle()
-    }
-    // demo.viewer(셋째 줄) 「등급」 칸 → 관리자.
-    fireEvent.keyDown(input, { key: 'ArrowDown' })
-    fireEvent.keyDown(input, { key: 'ArrowDown' })
-    for (let k = 0; k < 5; k += 1) fireEvent.keyDown(input, { key: 'ArrowRight' })
-    await pickTyped('관')
-    // 옆 「빼기」 칸을 골랐다가 Delete 로 비운다(한 항목 고르기 칸).
-    fireEvent.keyDown(input, { key: 'ArrowRight' })
-    await pickTyped('빼')
-    fireEvent.keyDown(input, { key: 'Delete' })
-    await settle()
+    const g = grid(view)
+    // demo.viewer(셋째 줄) 「등급」 칸 → 관리자(처음 칸은 분류 칸 「No.」 뒤 첫 값 칸 「계정」).
+    g.key('ArrowDown', 2)
+    g.key('ArrowRight', 5)
+    await g.pickTyped('관')
+    // 옆 「빼기」 칸을 골랐다가 Delete 로 비운다(한 항목 고르기 칸 — 되살림).
+    g.key('ArrowRight')
+    await g.pickTyped('빼')
+    g.key('Delete')
+    await g.settle()
     // demo.editor(둘째 줄) 「빼기」.
-    fireEvent.keyDown(input, { key: 'ArrowUp' })
-    await pickTyped('빼')
-    const rows = [...listed.querySelectorAll('.cg-row:not(.cg-append)')].map((row) => [...row.querySelectorAll('[role="gridcell"]')].map((cell) => cell.textContent))
-    expect(rows[1]?.slice(5)).toEqual(['실무자', '빼기'])
-    expect(rows[2]?.slice(5)).toEqual(['관리자', ''])
-    // 새로 넣을 사람 — 끝 줄로 한 줄을 더해 계정을 친다.
-    const fresh = view.container.querySelector('[data-key="access_list_new"]') as HTMLElement
-    fireEvent.pointerDown(fresh.querySelector('.cg-append-cell') as HTMLElement, { button: 0 })
-    const freshInput = fresh.querySelector('textarea') as HTMLTextAreaElement
-    fireEvent.input(freshInput, { target: { value: 'demo.newcomer' } })
-    fireEvent.keyDown(freshInput, { key: 'Enter' })
-    await settle()
+    g.key('ArrowUp')
+    await g.pickTyped('빼')
+    expect(g.rows()[1]?.slice(6)).toEqual(['실무자', '빼기'])
+    expect(g.rows()[2]?.slice(6)).toEqual(['관리자', ''])
+    // 「새 1」 줄 계정 칸에 새 사람 — 채우면 새 줄이 그 뒤로 10줄 남게 는다.
+    g.key('ArrowDown', 2)
+    g.key('ArrowLeft', 6)
+    await g.typed('demo.newcomer')
+    expect(g.rows()).toHaveLength(3 + 11)
+    expect(g.rows()[3]?.slice(0, 2)).toEqual(['새 1', 'demo.newcomer'])
     await act(async () => {
       fireEvent.click(view.container.querySelector('[data-key="admin_area_access_list_save"]') as HTMLButtonElement)
     })
@@ -226,5 +298,85 @@ describe('접속 명단 펼침', () => {
         origins: { 'demo.editor': ['editor', '2026-11-20T00:10:00Z'], 'demo.viewer': ['viewer', '2026-11-20T00:10:00Z'] },
       },
     ])
+  })
+
+  it('줄 규칙 — 명단 줄 계정 · 나 자신 줄 등급 · 새 줄 등록일은 고치지 못하고 상태 줄에 그 까닭이 선다', async () => {
+    writeScreenValue('admin_area', 'expander.access_list', true)
+    const view = mount()
+    const g = grid(view)
+    // demo.editor(둘째 줄) 계정.
+    g.key('ArrowDown')
+    await g.typed('demo.other')
+    expect(g.rows()[1]?.[1]).toBe('demo.editor')
+    expect(g.note()).toBe(SECTION.listed_why)
+    // demo.dev(첫 줄 — 나 자신) 등급 · 빼기.
+    g.key('ArrowUp')
+    g.key('ArrowRight', 5)
+    g.key('Enter')
+    await g.settle()
+    expect(document.querySelector('[data-testid="cg-pick-menu"]')).toBeNull()
+    expect(g.rows()[0]?.[6]).toBe('개발자')
+    expect(g.note()).toBe(SECTION.locked['demo.dev'])
+    // 「새 1」 등록일.
+    g.key('ArrowDown', 3)
+    g.key('ArrowLeft', 2)
+    await g.typed('2026-12-09')
+    expect(g.rows()[3]?.[4]).toBe('')
+    expect(g.note()).toBe(SECTION.fresh_why)
+    expect(view.container.querySelectorAll('[data-key="access_list_table"] .cg-row:not(.cg-append) .is-locked').length).toBe(
+      // 나 자신 7 + 명단 줄 둘 × 5 + 새 줄 10 × 3(등록일 · 등록 길 · 빼기).
+      7 + 2 * 5 + 10 * 3,
+    )
+  })
+
+  it('읽지 못한 계정은 칸에 빨갛게 남아 「고칠 칸 n개」 로 세고, 저장은 보내지 않고 곁 상자에 「저장하지 않았습니다 — 고칠 칸 1개」', async () => {
+    writeScreenValue('admin_area', 'expander.access_list', true)
+    const calls: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        calls.push(init.body)
+        return new Response('{}', { status: 200 })
+      }),
+    )
+    const view = mount()
+    const g = grid(view)
+    g.key('ArrowDown', 3)
+    await g.typed('가나다')
+    expect(g.rows()[3]?.[1]).toBe('가나다')
+    expect(g.rows()).toHaveLength(3 + 11)
+    expect(g.table.querySelectorAll('.cg-root.is-local.has-status .is-bad')).toHaveLength(1)
+    // 커밋하면 아래 줄로 내려간다 — 그 칸으로 돌아가면 상태 줄에 까닭.
+    g.key('ArrowUp')
+    expect(g.note()).toContain('가나다 — loginid 꼴이 아닙니다')
+    const errors = view.container.querySelector('[data-key="admin_area_access_list_errors"]') as HTMLElement
+    expect(errors.textContent).toBe('고칠 칸 1개')
+    // 작업 줄 차례 — 저장 · 편집 취소 · 다시 읽기 · 고칠 칸 · 캡션.
+    const row = view.container.querySelector('[data-key="admin_area_access_action_row"]') as HTMLElement
+    expect([...row.children].map((node) => node.getAttribute('data-key') ?? node.querySelector('[data-key]')?.getAttribute('data-key') ?? node.className)).toEqual([
+      'admin_area_access_list_save',
+      'admin_area_access_list_discard',
+      'admin_area_access_list_reread',
+      'admin_area_access_list_errors',
+      'adm-caption',
+    ])
+    await act(async () => {
+      fireEvent.click(view.container.querySelector('[data-key="admin_area_access_list_save"]') as HTMLButtonElement)
+    })
+    expect(calls).toEqual([])
+    expect(view.container.querySelector('.adm-notice[data-kind="error"]')?.textContent).toContain('저장하지 않았습니다 — 고칠 칸 1개')
+    // 펼침을 접었다 열어 표를 새로 세워도 못 읽은 칸은 빨간 칸 · 까닭으로 다시 선다(초안 글을 다시 쓴다).
+    const head = view.container.querySelector('[data-key="access_list"] .adm-expander-head') as HTMLElement
+    fireEvent.click(head)
+    await g.settle()
+    expect(view.container.querySelector('[data-key="access_list_table"]')).toBeNull()
+    fireEvent.click(head)
+    await g.settle()
+    const again = grid(view)
+    expect(again.rows()[3]?.[1]).toBe('가나다')
+    expect(again.table.querySelectorAll('.is-bad')).toHaveLength(1)
+    again.key('ArrowDown', 3)
+    expect(again.note()).toContain('가나다 — loginid 꼴이 아닙니다')
+    expect(view.container.querySelector('[data-key="admin_area_access_list_errors"]')?.textContent).toBe('고칠 칸 1개')
   })
 })

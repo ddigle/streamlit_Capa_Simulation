@@ -796,3 +796,9 @@
   height: 27px;
   min-height: 27px;
 }
+
+/* 접속 명단 작업 줄 「고칠 칸 n개」 — 지금 :red[…] 글(빨간 글 · 캡션과 같은 크기). */
+.adm-access-errors {
+  color: var(--st-red-text-color);
+  font-size: var(--st-font-sizes-sm);
+}

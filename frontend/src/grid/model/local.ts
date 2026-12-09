@@ -10,7 +10,7 @@ import '../core/localKinds.ts'
 import { parseInput, type CellValue, type Fmt } from '../core/format.ts'
 import type { GridOp } from '../core/outbox.ts'
 import { OpSender, type Counts, type OpsBody, type OpsReply, type Transport } from '../history/sender.ts'
-import { GridStore, type GridShell, type GridTexts, type PatchCell } from './store.ts'
+import { cellLocked, GridStore, type GridShell, type GridTexts, type PatchCell } from './store.ts'
 
 type Step = { r: number; c: number; before: PatchCell; after: PatchCell }
 
@@ -67,7 +67,7 @@ export class LocalTransport implements Transport {
       const r = this.rowOf.get(key)
       ;(op.cols ?? []).forEach((name, j) => {
         const c = this.colOf.get(name)
-        if (r === undefined || c === undefined || this.shell.lockedCols?.[c]) return
+        if (r === undefined || c === undefined || cellLocked(this.shell, r, c)) return
         const line = values[i % values.length] ?? []
         const raw = clear ? '' : line[j % Math.max(line.length, 1)]
         if (raw === null || raw === undefined) return
@@ -105,7 +105,7 @@ export class LocalTransport implements Transport {
     const pick = (k: number, size: number) => (forward ? k % size : size - 1 - (k % size))
     rows.forEach((r, i) => {
       cols.forEach((c, j) => {
-        if (r === undefined || c === undefined || this.shell.lockedCols?.[c]) return
+        if (r === undefined || c === undefined || cellLocked(this.shell, r, c)) return
         const sr = vertical ? srcRows[pick(i, srcRows.length)] : srcRows[i]
         const sc = vertical ? srcCols[j] : srcCols[pick(j, srcCols.length)]
         if (sr === undefined || sc === undefined) return
@@ -210,6 +210,9 @@ export interface LocalTableSpec {
   pinned?: number
   /** 앞에 붙는 분류 칸(줄 수가 고정인 표 — 라인 그룹 「공정」 처럼 지금 disabled 칸). */
   keyColumns?: readonly LocalKeyColumn[]
+  /** 줄마다 잠긴 값 칸 · 그 까닭(줄 수가 고정인 표 — GridShell.rowLocks · rowWhy). */
+  rowLocks?: readonly (readonly boolean[] | null)[]
+  rowWhy?: readonly (string | null)[]
 }
 
 /** 붙여 넣은 글 · 내려받을 글 — 불 칸은 true/false(지금 CheckboxColumn CSV), 그 밖은 값 그대로. */
@@ -227,7 +230,7 @@ export class LocalTable {
   readonly store: GridStore
   readonly sender: OpSender
   private readonly transport: LocalTransport
-  private readonly spec: LocalTableSpec
+  private spec: LocalTableSpec
   private serial = 0
   private generation = 0
 
@@ -271,7 +274,25 @@ export class LocalTable {
       keyText: keyColumns.map((column) => rows.map((_row, r) => column.texts[r] ?? '')),
       values: rows.map((row) => columns.map((_column, c) => row[c] ?? null)),
       ...(this.spec.texts ? { texts: this.spec.texts } : {}),
+      ...(this.spec.rowLocks ? { rowLocks: rows.map((_row, r) => this.spec.rowLocks?.[r] ?? null) } : {}),
+      ...(this.spec.rowWhy ? { rowWhy: rows.map((_row, r) => this.spec.rowWhy?.[r] ?? null) } : {}),
     }
+  }
+
+  /**
+   * 줄마다 붙는 것(분류 칸 글 · 줄 잠금 · 까닭)을 바꾼다 — 같으면 false. 바뀌면 다음 굽기(replace · refresh)가 새 것으로 선다(부르는 쪽이
+   * 줄도 바꾸면 replace 하나로, 줄은 그대로면 refresh 로).
+   */
+  decorate(next: Pick<LocalTableSpec, 'keyColumns' | 'rowLocks' | 'rowWhy'>): boolean {
+    const now = { keyColumns: this.spec.keyColumns, rowLocks: this.spec.rowLocks, rowWhy: this.spec.rowWhy }
+    if (JSON.stringify(now) === JSON.stringify({ keyColumns: next.keyColumns, rowLocks: next.rowLocks, rowWhy: next.rowWhy })) return false
+    this.spec = { ...this.spec, ...next }
+    return true
+  }
+
+  /** 지금 보이는 값 그대로 껍데기만 다시 굽는다(같은 줄 열쇠 — decorate 뒤). */
+  refresh(): void {
+    this.rebuild([...this.store.shell.keys], this.values())
   }
 
   /** 칸 이름 차례. */

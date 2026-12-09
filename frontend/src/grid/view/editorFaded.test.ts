@@ -48,7 +48,7 @@ describe('st.data_editor 짝 작은 편집표 — 흐린 칸은 glide faded(60%)
   it('표 전체 잠김은 지금 꼴(보통 글 · 칠 없음) — 흐림은 흐린 칸 표지(is-faded)를 단 칸만, 잠긴 값 칸(is-locked) 꼴은 표 전체 잠김 표지에서 걷힌다', () => {
     expect(read('frontend/src/grid/view/EditGrid.tsx')).toMatch(/store\.shell\.fadedCols\?\.\[vc\]\) className \+= ' is-faded'/)
     // grid-30 이 뒤집음 — 잠긴 값 칸 규칙이 선다(표 전체 잠김 whole · readonly 밖).
-    expect(read('frontend/src/grid/view/EditGrid.tsx')).toMatch(/store\.shell\.lockedCols\?\.\[vc\]\) className \+= ' is-locked'/)
+    expect(read('frontend/src/grid/view/EditGrid.tsx')).toMatch(/cellLocked\(store\.shell, src, vc\)\) className \+= ' is-locked'/)
     expect(read('frontend/src/grid/view/grid.css')).toMatch(/\.cg-root:not\(\.is-readonly\) \.cg-cell\.is-locked/)
   })
 

@@ -49,10 +49,12 @@ ENVIRONMENT_WIDTHS: Final = {"환경변수": 220, "상태": 70, "까닭": 620}
 SSO_STATUS_TARGET_KIND: Final = "sso_status"
 ACCESS_LIST_TARGET_KIND: Final = "access_list"
 ACCESS_BLOCK: Final = f"{VIEW}/access_list"
-# 명단 사람 줄의 「빼기」 칸 표지 — 지금 편집 표의 줄 지우기(`edit_grid` ROW_REMOVED)의 짝. 새 화면
-# 편집 표는 칸 단위 잠금만 있어 줄 지우기 대신 이 고르기 칸으로 뺄 사람을 고른다.
+# 명단 사람 줄의 「빼기」 칸 표지 — 지금 편집 표의 줄 지우기 · 되살리기(`edit_grid` ROW_REMOVED)의
+# 짝. 새 화면 편집 표에는 줄 지우기 op 가 없어 이 고르기 칸으로 뺄 사람을 고른다(비우면 되살림).
 REMOVE_COLUMN: Final = "빼기"
 REMOVE_MARK: Final = "빼기"
+# 작업 줄 「고칠 칸 n개」 — 지금 `access_list_admin._render_actions` 의 빨간 글과 같은 글.
+ERRORS_TEXT: Final = "고칠 칸 {n}개"
 
 
 def _table(frame: pd.DataFrame, widths: dict[str, int] | None = None) -> dict[str, Any]:
@@ -390,6 +392,44 @@ def _listed(cfg: Any, document: Any) -> tuple[dict[str, str], dict[str, str]]:
     return listed, added
 
 
+def _grid_parts() -> dict[str, Any]:
+    """표 하나(지금 `access_list_grid` — 명단 줄 · 새 줄)의 꼴: 분류 칸 「No.」 · 새 줄 수 · 줄 규칙
+    (명단 줄 · 새 줄의 잠긴 칸과 까닭 — 나 자신 · 환경변수 개발자 줄은 `locked`) · 칸 형식(계정 꼴 ·
+    글자 수) · 못 읽은 칸 까닭 글(지금 표 글 `errors` · `colErrors` · `locked`)."""
+    from capa_simulation.components import access_list_grid as grid
+    from capa_simulation.services import edit_grid_texts
+
+    texts = edit_grid_texts.texts(grid.SPEC, changes_label=grid.CHANGES_LABEL)
+    formats: dict[str, dict[str, Any]] = {}
+    for column in grid.SPEC.value_columns:
+        fmt = grid.SPEC.format_of(column)
+        if fmt.kind != "text":
+            continue
+        own = {
+            key: value
+            for key, value in (("pattern", fmt.pattern), ("max_length", fmt.max_length))
+            if value
+        }
+        if own:
+            formats[column] = own
+    return {
+        "key_column": grid.KEY_COLUMN,
+        "fresh_rows": grid.FRESH_ROWS,
+        "fresh_label": "새 {n}",
+        "listed_why": grid.LISTED_WHY,
+        "fresh_locked": list(grid.RULE_KINDS[grid.FRESH].cols),
+        "fresh_why": grid.FRESH_WHY,
+        "formats": formats,
+        "grid_texts": {
+            "errors": {**texts["errors"], "pattern": grid.ACCOUNT_PATTERN_ERROR},
+            "colErrors": texts.get("colErrors", {}),
+            "locked": texts.get("locked", ""),
+            "changesButton": grid.CHANGES_BUTTON,
+        },
+        "errors_text": ERRORS_TEXT,
+    }
+
+
 def _locked(cfg: Any, document: Any, own: str | None) -> dict[str, str]:
     """등급 · 줄을 바꿀 수 없는 사람 → 까닭(나 자신 · 환경변수 개발자 — 지금 표의 줄 규칙)."""
     from capa_simulation.auth import access_store
@@ -484,6 +524,8 @@ def access_section(now: int | None = None) -> dict[str, Any]:
         "rows": rows,
         "recent_table": None if recent.empty else _table(recent),
         "recent_empty": "없음" if recent.empty else None,
+        "problems_lead": screen.PROBLEMS_LEAD,
+        **_grid_parts(),
     }
 
 
