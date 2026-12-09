@@ -1107,6 +1107,21 @@ def _demo_custom_table() -> None:
     os.environ.pop(adapter.BDQ_CUSTOM_SOURCE_ENV, None)
 
 
+# 공식버전 자동 갱신 예약의 실행 줄 허락(`capa_simulation.auto_update_scheduler.ENV_VAR` — 그 모듈은
+# Streamlit 캐시 모듈을 들여 여기서 읽지 않고 이름만 둔다. 시험이 맞댄다).
+AUTO_UPDATE_ENV_VAR: Final = "CAPA_AUTO_OFFICIAL_UPDATE"
+
+
+def without_auto_update() -> None:
+    """손 안 ASGI 판(`--app`)에서 공식버전 자동 갱신 예약의 실행 줄 허락
+    (`auto_update_scheduler.ENV_VAR`)을 이 프로세스 환경에서 뺀다. 새 서버는 첫 계산 요청에서 예약을
+    세우므로, 사용자 앱을 띄운 창(그 칸이 남은 창)에서 지문을 떠도 사본 위에 예약 스레드가 서서 뜨는
+    도중에 공식버전을 지정하지 않게(`check_deploy_screens.app_environment` · `benchmark_home` 과
+    같다). 띄운 서버(`--base-url`)의 환경은 이 도구가 고르지 못한다 — 그 서버는 허락 칸이 없는
+    창에서 띄운다."""
+    os.environ.pop(AUTO_UPDATE_ENV_VAR, None)
+
+
 def early_data_dir() -> None:
     """손 안 ASGI 판(`--app`)의 DB 폴더(`CAPA_WEB_DATA_DIR`)를 화면 쪽 모듈을 들이기 **전에**
     적용한다 — 운영 입구(`run_web_server` → `create_host`)와 같은 차례. `page_bootstrap` 처럼
@@ -1143,6 +1158,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         import fp_today  # 손 안 ASGI 는 이 프로세스라 서버가 얼린 날을 본다
 
+        without_auto_update()
         _demo_custom_table()
         if args.modules:
             use_modules(Path(args.modules), args.modules_disabled)

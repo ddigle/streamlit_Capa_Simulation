@@ -441,6 +441,39 @@ def test_api_main_keeps_going_when_a_view_is_missing(
     assert manifest["header"]["today_applied"] is True
 
 
+def test_api_main_in_process_drops_the_auto_update_opt_in_before_the_app_loads(
+    seed_copy: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """손 안 ASGI 판(`--app`)은 앱을 들이기 전에 자동 갱신 예약 허락 칸을 뺀다 — 사용자 앱을 띄운
+    창에서 지문을 떠도 새 서버가 첫 계산 요청에서 사본 위에 예약 스레드를 세우지 않는다(지금 앱 쪽
+    `check_deploy_screens` · `benchmark_home` 과 같다). 이름은 예약 모듈이 읽는 그 칸이다."""
+    import os
+
+    from capa_simulation.auto_update_scheduler import ENV_VAR
+
+    assert fp_api.AUTO_UPDATE_ENV_VAR == ENV_VAR
+    sim, eq = seed_copy
+    seen: list[str | None] = []
+
+    class Loaded(Exception):
+        pass
+
+    def load(target: str) -> Any:
+        seen.append(os.environ.get(ENV_VAR))
+        raise Loaded(target)
+
+    monkeypatch.setenv(ENV_VAR, "1")
+    monkeypatch.setattr(fp_api, "load_app", load)
+    monkeypatch.setattr(fp_api, "_demo_custom_table", lambda: None)
+    monkeypatch.setattr(fp_today, "freeze", lambda day: lambda: None)
+    argv = ["--app", "x:y", "--sim", str(sim), "--eq", str(eq), "--out", str(tmp_path / "a.json")]
+
+    with pytest.raises(Loaded):
+        fp_api.main(argv)
+
+    assert seen == [None]
+
+
 def test_api_main_stops_when_the_server_opened_another_db_or_did_not_say(
     seed_copy: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

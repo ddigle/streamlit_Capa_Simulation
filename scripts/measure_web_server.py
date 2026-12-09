@@ -9,9 +9,13 @@
 - **띄우는 판**(`--data-dir`): 두 DB 파일을 임시 폴더로 복사하고 그 복사로
   `scripts/run_web_server.py` 를 띄운다 — 준 폴더는 열지 않는다. 지금 앱 DB 자리(저장소 `data/`)는
   받지 않는다(쓰는 중인 DuckDB 를 복사하면 깨진 사본이 될 수 있다). 통합인증 · 운영 표지 ·
-  모듈 칸은 띄우는 서버 환경에서 뺀다(새 서버 시험 빌드는 그 설정으로 뜨지 않는다). 끝나면 끄고
-  임시 폴더를 지운다.
+  모듈 칸은 띄우는 서버 환경에서 뺀다(새 서버 시험 빌드는 그 설정으로 뜨지 않는다). 공식버전 자동
+  갱신 예약의 허락 칸(`CAPA_AUTO_OFFICIAL_UPDATE`)도 뺀다 — 새 서버는 첫 계산 요청에서 예약을
+  세우므로, 사용자 앱을 띄운 창(그 칸이 남은 창)에서 돌려도 사본 위에 예약 스레드가 서지 않게
+  (`check_deploy_screens.app_environment` · `benchmark_home` 과 같다). 끝나면 끄고 임시 폴더를
+  지운다.
 - **붙는 판**(`--base` · `--pid`): 이미 떠 있는 새 서버를 잰다. `--pid` 를 주면 메모리도 잰다.
+  그 서버의 환경은 이 도구가 고르지 못한다 — 사본 서버는 자동 갱신 허락 칸이 없는 창에서 띄운다.
 - **장면**(차례대로): 뜨는 시간 → 첫 껍데기 상태 → 첫 HOME(차가움) · 다시 HOME → 무거운 화면 값
   창구 첫 요청 → 새 편집본 HOME → 같은 리비전 HOME 동시 N(늘 있는 장면) → 탭마다 다른 편집본 HOME
   동시 N(가장 나쁜 장면). 동시 장면 동안 상태 검사(`/_stcore/health`) · 껍데기 상태
@@ -52,8 +56,10 @@ LIVE_DATA_DIR = PROJECT_ROOT / "data"
 DB_FILES = ("capa_simulation.duckdb", "equipment_availability.duckdb")
 # 사람이 쓰는 앱 자리(8501 ~ 8519)는 받지 않는다.
 RESERVED_PORTS = range(8501, 8520)
-# 띄우는 서버 환경에서 빼는 칸 — 통합인증 · 운영 표지(새 서버 시험 빌드는 그 설정으로 뜨지 않는다).
-DROPPED_ENV = ("ADFS_CLIENT_ID", "CAPA_SSO", "APP_ENV")
+# 띄우는 서버 환경에서 빼는 칸 — 통합인증 · 운영 표지(새 서버 시험 빌드는 그 설정으로 뜨지 않는다)와
+# 공식버전 자동 갱신 예약의 실행 줄 허락(`capa_simulation.auto_update_scheduler.ENV_VAR` — 사본 위에
+# 예약 스레드가 서지 않게).
+DROPPED_ENV = ("ADFS_CLIENT_ID", "CAPA_SSO", "APP_ENV", "CAPA_AUTO_OFFICIAL_UPDATE")
 MODULES_ENV = "CAPA_MODULES_ROOT"
 HEAVY_LIMIT_ENV = "CAPA_WEB_HEAVY_LIMIT"
 TAB_HEADER = "X-Capa-Tab"
@@ -465,7 +471,7 @@ def check_launch(data_dir: Path, port: int) -> str | None:
 
 
 def server_env(base_env: dict[str, str], work: Path, heavy_limit: str | None) -> dict[str, str]:
-    """띄우는 서버의 환경 — 통합인증 · 운영 표지를 빼고 모듈 칸을 끈다."""
+    """띄우는 서버의 환경 — 통합인증 · 운영 표지 · 자동 갱신 허락을 빼고 모듈 칸을 끈다."""
     env = {name: value for name, value in base_env.items() if name not in DROPPED_ENV}
     env["PYTHONPATH"] = str(PROJECT_ROOT / "src")
     env["TMPDIR"] = str(work / "tmp")

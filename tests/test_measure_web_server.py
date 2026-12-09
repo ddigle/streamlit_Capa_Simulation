@@ -34,15 +34,28 @@ def test_the_launch_refuses_people_ports_the_live_db_and_a_folder_without_the_db
 def test_the_launched_server_runs_without_sign_in_operation_marks_or_modules(
     tmp_path: Path,
 ) -> None:
-    given = {"ADFS_CLIENT_ID": "x", "CAPA_SSO": "on", "APP_ENV": "prod", "KEEP": "1"}
+    given = {
+        "ADFS_CLIENT_ID": "x",
+        "CAPA_SSO": "on",
+        "APP_ENV": "prod",
+        "CAPA_AUTO_OFFICIAL_UPDATE": "1",
+        "KEEP": "1",
+    }
     env = tool.server_env(given, tmp_path, None)
-    assert not {"ADFS_CLIENT_ID", "CAPA_SSO", "APP_ENV"} & set(env)
+    assert not {"ADFS_CLIENT_ID", "CAPA_SSO", "APP_ENV", "CAPA_AUTO_OFFICIAL_UPDATE"} & set(env)
     assert env["KEEP"] == "1"
     assert env[tool.MODULES_ENV] == "off"
     assert env["PYTHONPATH"] == str(PROJECT_ROOT / "src")
     assert env["TMPDIR"] == str(tmp_path / "tmp")
     assert tool.HEAVY_LIMIT_ENV not in env
     assert tool.server_env(given, tmp_path, "1")[tool.HEAVY_LIMIT_ENV] == "1"
+
+
+def test_the_dropped_opt_in_is_the_scheduler_cell() -> None:
+    """빼는 자동 갱신 허락 칸은 예약 모듈이 읽는 그 이름이다(사본 위에 예약 스레드가 서지 않게)."""
+    from capa_simulation.auto_update_scheduler import ENV_VAR
+
+    assert ENV_VAR in tool.DROPPED_ENV
 
 
 def test_each_tab_edits_a_slightly_different_value_inside_the_range() -> None:
