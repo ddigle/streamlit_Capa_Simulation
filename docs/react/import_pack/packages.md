@@ -1,0 +1,300 @@
+# 새 화면 반입 꾸러미 — 결과물에 드는 오픈소스 표
+
+> 생성물 — 손대지 않는다. `scripts/build_frontend_import_pack.py` 로 다시 짓고(사외 — 결과물을 지은 뒤), `tests/test_frontend_import_pack.py` 가 낡음을 막는다. 기계용 꾸러미 목록은 [`sbom.cdx.json`](sbom.cdx.json)(CycloneDX 1.5).
+
+- **무엇.** 사외에서 지어 배포 ZIP 에 싣는 새 화면 결과물(`frontend/release/`)에 드는 오픈소스와 그 라이선스. 반입은 선례 근거 사용자 결정이고(결정 기록 「운영·배포」 2026-12-09), 조건대로 배포마다 이 표 · 꾸러미 목록 · 라이선스 전문을 그 판과 함께 남긴다.
+- **라이선스 전문.** 결과물 고지 파일 `frontend/release/.vite/license.md`(빌드가 냄 — 결과물과 함께 커밋 · 배포 ZIP 에 실림, sha256 `1f81f63e6dbab4be5853ea175afd7c97b9e747d6755d283a65fcb79f4047e484`). A 는 그 파일의 「## 이름 - 판」 절, B · C 는 끝의 「꾸러미가 아닌 결과물 파일 · 꾸러미 한 파일 안에 묶인 꾸러미」 절이다.
+- **지문.** 잠금 파일 sha256 `8450e317cc8b78d88b479bc6533340f8a98ea4355fd7e47da0138e119b459143` · 결과물 85파일 · 지문 목록 `frontend/release.sha256` sha256 `174399bab856b74f5bbdfdf2945bfced445d8b0acb391d9fe299156022b3f62d`. 어느 하나가 바뀌면 이 표가 낡는다(`--check`).
+- **빨간 줄(GPL 계열 · 상용 제한).** 없음 — 잠금 파일 · 꾸러미 밖 결과물 파일이 허용 목록 안(`scripts/export_frontend_licenses.py`), 결과물 고지의 꾸러미가 잠금 파일의 런타임 항목과 같은 판 · 라이선스, 결과물 JS · CSS · HTML 의 GPL 계열 · 상용 제한 낱말 0. 있으면 이 표를 짓지 않는다.
+- **공개 취약점.** `npm audit` 는 사외 CI `frontend` 작업이 빌드마다 돌려 기록한다(막지 않음). 한 파일 안에 묶인 꾸러미(B)는 그 파일을 실은 꾸러미의 판으로만 본다.
+- 출처는 모두 공개 npm 레지스트리다. 받은 파일의 무결성 값(SHA-512)은 꾸러미 목록의 `hashes` 칸에 있다.
+
+## A. 결과물에 드는 npm 꾸러미 — 67개
+
+라이선스 갈래: BSD-3-Clause 37 · ISC 22 · MIT 8
+
+| # | 꾸러미 | 판 | 라이선스 | 누가 들이나 · 쓰임 | 전문 |
+|---|---|---|---|---|---|
+| 1 | `@tanstack/query-core` | 5.107.1 | MIT | ← @tanstack/react-query — 위 꾸러미의 바탕 | 있음 |
+| 2 | `@tanstack/react-query` | 5.107.1 | MIT | 직접 — 서버 창구 응답 받기 · 잠깐 기억 | 있음 |
+| 3 | `d3-array` | 3.2.4 | ISC | ← vega-selections (겹친 판 — `node_modules/vega-selections/node_modules/d3-array`) | 있음 |
+| 4 | `d3-array` | 3.2.5 | ISC | ← d3-geo, d3-geo-projection, d3-scale 외 12 | 있음 |
+| 5 | `d3-color` | 3.1.1 | ISC | ← d3-interpolate, d3-scale-chromatic, vega-functions 외 1 | 있음 |
+| 6 | `d3-delaunay` | 6.0.6 | ISC | ← vega-voronoi | 있음 |
+| 7 | `d3-dispatch` | 3.0.2 | ISC | ← d3-force | 있음 |
+| 8 | `d3-dsv` | 3.0.2 | ISC | ← vega-loader | 있음 |
+| 9 | `d3-ease` | 3.0.2 | BSD-3-Clause | ← vega-functions | 있음 |
+| 10 | `d3-force` | 3.0.1 | ISC | ← vega-force | 있음 |
+| 11 | `d3-format` | 3.1.3 | ISC | ← d3-scale, vega-format | 있음 |
+| 12 | `d3-geo` | 3.1.2 | ISC | ← d3-geo-projection, vega-functions, vega-geo 외 1 | 있음 |
+| 13 | `d3-geo-projection` | 4.0.1 | ISC | ← vega-projection | 있음 |
+| 14 | `d3-hierarchy` | 3.1.3 | ISC | ← vega-hierarchy | 있음 |
+| 15 | `d3-interpolate` | 3.0.2 | ISC | ← d3-scale, d3-scale-chromatic, vega-encode 외 1 | 있음 |
+| 16 | `d3-path` | 3.1.1 | ISC | ← d3-shape, vega-scenegraph | 있음 |
+| 17 | `d3-quadtree` | 3.0.2 | ISC | ← d3-force | 있음 |
+| 18 | `d3-scale` | 4.0.3 | ISC | ← d3-scale-chromatic, vega-scale | 있음 |
+| 19 | `d3-scale-chromatic` | 3.1.1 | ISC | ← vega-scale | 있음 |
+| 20 | `d3-shape` | 3.2.1 | ISC | ← vega-scenegraph | 있음 |
+| 21 | `d3-time` | 3.1.1 | ISC | ← d3-scale, d3-time-format, vega-time | 있음 |
+| 22 | `d3-time-format` | 4.1.1 | ISC | ← d3-scale, vega-format | 있음 |
+| 23 | `d3-timer` | 3.0.2 | ISC | ← d3-force, vega-view | 있음 |
+| 24 | `internmap` | 2.0.3 | ISC | ← d3-array | 있음 |
+| 25 | `json-stringify-pretty-compact` | 4.0.0 | MIT | ← vega-embed, vega-lite | 있음 |
+| 26 | `plotly.js-dist-min` | 3.7.0 | MIT | 직접 — 그림(지금 앱 plotly 그림과 같은 엔진) | 있음 |
+| 27 | `react` | 19.3.1 | MIT | 직접 — 화면 틀(React) | 있음 |
+| 28 | `react-dom` | 19.3.1 | MIT | 직접 — 화면 틀(React 를 브라우저에 그림) | 있음 |
+| 29 | `scheduler` | 0.28.0 | MIT | ← react-dom — React 의 작업 차례(react-dom 이 들임) | 있음 |
+| 30 | `topojson-client` | 3.1.0 | ISC | ← vega-loader | 있음 |
+| 31 | `vega` | 6.4.0 | BSD-3-Clause | 직접 — 그림(지금 앱 Altair 그림과 같은 엔진) | 있음 |
+| 32 | `vega-canvas` | 2.0.0 | BSD-3-Clause | ← vega-geo, vega-label, vega-scenegraph 외 1 | 있음 |
+| 33 | `vega-crossfilter` | 5.1.3 | BSD-3-Clause | ← vega | 있음 |
+| 34 | `vega-dataflow` | 6.1.3 | BSD-3-Clause | ← vega, vega-crossfilter, vega-encode 외 13 | 있음 |
+| 35 | `vega-embed` | 7.1.0 | BSD-3-Clause | 직접 — 그림(vega 그림을 화면에 붙임) | 있음 |
+| 36 | `vega-encode` | 5.2.2 | BSD-3-Clause | ← vega | 있음 |
+| 37 | `vega-event-selector` | 4.0.0 | BSD-3-Clause | ← vega, vega-lite, vega-parser 외 1 | 있음 |
+| 38 | `vega-expression` | 6.1.0 | BSD-3-Clause | ← vega-lite (겹친 판 — `node_modules/vega-lite/node_modules/vega-expression`) | 있음 |
+| 39 | `vega-expression` | 6.2.2 | BSD-3-Clause | ← vega, vega-functions, vega-selections 외 1 | 있음 |
+| 40 | `vega-force` | 5.1.3 | BSD-3-Clause | ← vega | 있음 |
+| 41 | `vega-format` | 2.1.3 | BSD-3-Clause | ← vega, vega-dataflow, vega-loader 외 1 | 있음 |
+| 42 | `vega-functions` | 6.2.1 | BSD-3-Clause | ← vega, vega-parser, vega-view | 있음 |
+| 43 | `vega-geo` | 5.1.3 | BSD-3-Clause | ← vega | 있음 |
+| 44 | `vega-hierarchy` | 5.1.3 | BSD-3-Clause | ← vega | 있음 |
+| 45 | `vega-interpreter` | 2.3.2 | BSD-3-Clause | ← vega-embed | 있음 |
+| 46 | `vega-label` | 2.1.3 | BSD-3-Clause | ← vega | 있음 |
+| 47 | `vega-lite` | 6.4.3 | BSD-3-Clause | 직접 — 그림(Altair 그림 명세 → vega) | 있음 |
+| 48 | `vega-loader` | 5.1.3 | BSD-3-Clause | ← vega, vega-dataflow, vega-scenegraph | 있음 |
+| 49 | `vega-parser` | 7.1.3 | BSD-3-Clause | ← vega | 있음 |
+| 50 | `vega-projection` | 2.1.3 | BSD-3-Clause | ← vega, vega-geo | 있음 |
+| 51 | `vega-regression` | 2.1.3 | BSD-3-Clause | ← vega | 있음 |
+| 52 | `vega-runtime` | 7.1.3 | BSD-3-Clause | ← vega, vega-view | 있음 |
+| 53 | `vega-scale` | 8.1.3 | BSD-3-Clause | ← vega, vega-encode, vega-functions 외 4 | 있음 |
+| 54 | `vega-scenegraph` | 5.3.0 | BSD-3-Clause | ← vega, vega-functions, vega-label 외 2 | 있음 |
+| 55 | `vega-schema-url-parser` | 3.0.2 | BSD-3-Clause | ← vega-embed | 있음 |
+| 56 | `vega-selections` | 6.1.5 | BSD-3-Clause | ← vega-functions | 있음 |
+| 57 | `vega-statistics` | 2.0.0 | BSD-3-Clause | ← vega, vega-functions, vega-geo 외 3 | 있음 |
+| 58 | `vega-themes` | 3.0.0 | BSD-3-Clause | ← vega-embed | 있음 |
+| 59 | `vega-time` | 3.3.0 | BSD-3-Clause | ← vega, vega-format, vega-functions 외 2 | 있음 |
+| 60 | `vega-tooltip` | 1.0.0 | BSD-3-Clause | ← vega-embed | 있음 |
+| 61 | `vega-transforms` | 5.2.2 | BSD-3-Clause | ← vega | 있음 |
+| 62 | `vega-util` | 2.1.3 | BSD-3-Clause | ← vega, vega-crossfilter, vega-dataflow 외 25 | 있음 |
+| 63 | `vega-view` | 6.2.0 | BSD-3-Clause | ← vega | 있음 |
+| 64 | `vega-view-transforms` | 5.2.2 | BSD-3-Clause | ← vega | 있음 |
+| 65 | `vega-voronoi` | 5.1.3 | BSD-3-Clause | ← vega | 있음 |
+| 66 | `vega-wordcloud` | 5.1.3 | BSD-3-Clause | ← vega | 있음 |
+| 67 | `zustand` | 5.1.0 | MIT | 직접 — 화면 상태(고른 값 · 열린 탭) 기억 | 있음 |
+
+## B. 다른 꾸러미 한 파일 안에 미리 묶여 드는 것 — 15개
+
+잠금 파일 · Vite 목록에는 묶은 꾸러미 한 줄로만 보인다. 고지는 저장소 고지 파일에서 결과물 고지 파일 끝에 붙는다.
+
+| 묶은 꾸러미(파일) | 안에 든 꾸러미 | 판 | 라이선스 | 고지 |
+|---|---|---|---|---|
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `buffer` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `ieee754` | 판 표기 없음 | BSD-3-Clause | 전문 — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `is-buffer` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `pad-left` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `repeat-string` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `native-promise-only` | 0.8.1 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `polybooljs` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `safe-buffer` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `assert` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `object-assign` | 판 표기 없음 | MIT | 짧은 고지(라이선스 이름 · 저작자) — `frontend/src/charts/plotly-notices.txt` |
+| `plotly.js-dist-min` (`plotly.js-dist-min/plotly.min.js`) | `maplibre-gl` | 4.7.1 | BSD-3-Clause | 전문 — `frontend/src/charts/plotly-notices.txt` |
+| `vega-embed` (`vega-embed/build/embed.js`) | `fast-json-patch` | 3.1.2 | MIT | 전문 — `frontend/src/charts/vega-notices.txt` |
+| `vega-embed` (`vega-embed/build/embed.js`) | `semver` | 7.8.6 | ISC | 전문 — `frontend/src/charts/vega-notices.txt` |
+| `d3-delaunay` (`d3-delaunay/dist/d3-delaunay.mjs`) | `delaunator` | 5.1.0 | ISC | 전문 — `frontend/src/charts/vega-notices.txt` |
+| `d3-delaunay` (`d3-delaunay/dist/d3-delaunay.mjs`) | `robust-predicates` | 3.0.3 | Unlicense | 전문 — `frontend/src/charts/vega-notices.txt` |
+
+- 판 칸: `plotly.js-dist-min` — plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음
+- 판 칸: `vega-embed` — 판은 잠금 파일의 같은 이름 꾸러미 판(묶은 파일 안에는 판 표기 없음)
+- 판 칸: `d3-delaunay` — 판은 잠금 파일의 같은 이름 꾸러미 판(묶은 파일 안에는 판 표기 없음)
+
+## C. 꾸러미가 아닌 결과물 파일(글꼴) — 4개
+
+| 결과물 안 이름 | 무엇 | 라이선스 | 크기(KB) | 출처 |
+|---|---|---|---|---|
+| `assets/archivo-700-DBjDfEMk.woff2` | Archivo (부분 글꼴 700) | OFL-1.1 | 8.4 | 저장소 static/fonts/archivo-700.woff2 사본(지금 앱 글꼴) |
+| `assets/archivo-800-BWYwc9nB.woff2` | Archivo (부분 글꼴 800) | OFL-1.1 | 7.9 | 저장소 static/fonts/archivo-800.woff2 사본(지금 앱 글꼴) |
+| `assets/source-sans-vf-upright-BsWL4Kly.woff2` | Source Sans 3 (본문 글꼴 3.052 가변 · 바로 선 꼴) | OFL-1.1 | 166.2 | streamlit 1.63.0 꾸러미 static/static/media/SourceSansVF-Upright.ttf.BsWL4Kly.woff2 사본 · 고지는 adobe-fonts/source-sans LICENSE.md |
+| `assets/material-symbols-rounded-Bc71WqoX.woff2` | Material Symbols Rounded (아이콘 글꼴) | Apache-2.0 | 361.7 | streamlit 1.63.0 꾸러미 static/static/media/MaterialSymbols-Rounded.Bc71WqoX.woff2 사본 |
+
+## D. 우리 화면 코드
+
+- `frontend/src`(이 저장소 코드 — 오픈소스 꾸러미 아님). 결과물 CSS 는 우리 코드에서 나오고, 그림 엔진이 JS 안에서 넣는 자기 모양 글은 그 꾸러미 몫이다.
+
+## E. 잠금 파일의 런타임 항목이지만 결과물에 들지 않는 것 — 29개
+
+반입 대상이 아니다(결과물에 코드가 없다). 잠금 파일을 읽는 사람이 「왜 A 에 없나」 를 물을 수 있어 적는다.
+
+| 꾸러미 | 판 | 라이선스 | 들이는 꾸러미 | 까닭 |
+|---|---|---|---|---|
+| `@types/estree` | 1.0.11 | MIT | estree-walker, vega-expression | 타입 정의(코드 검사용 글 — 브라우저 코드 없음) |
+| `@types/geojson` | 7946.0.16 | MIT | vega-typings | 타입 정의(코드 검사용 글 — 브라우저 코드 없음) |
+| `@types/react` | 19.3.0 | MIT | (앱) | 타입 정의(코드 검사용 글 — 브라우저 코드 없음) |
+| `cliui` | 9.0.1 | ISC | yargs | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `commander` | 7.2.0 | MIT | d3-dsv, d3-geo-projection | 명령줄 도구 쪽 의존(d3-dsv · d3-geo-projection 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `csstype` | 3.2.4 | MIT | @types/react | 타입 정의(코드 검사용 글 — 브라우저 코드 없음) |
+| `delaunator` | 5.1.0 | ISC | d3-delaunay | 결과물에는 d3-delaunay 의 묶은 파일 안 사본으로 든다(B 표) |
+| `emoji-regex` | 10.6.0 | MIT | string-width | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `escalade` | 3.2.0 | MIT | yargs | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `fast-json-patch` | 3.1.2 | MIT | vega-embed | 결과물에는 vega-embed 의 묶은 파일 안 사본으로 든다(B 표) |
+| `get-caller-file` | 2.0.5 | ISC | yargs | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `get-east-asian-width` | 1.7.0 | MIT | string-width | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `iconv-lite` | 0.6.3 | MIT | d3-dsv | 명령줄 도구 쪽 의존(d3-dsv 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `robust-predicates` | 3.0.3 | Unlicense | delaunator | 결과물에는 d3-delaunay 의 묶은 파일 안 사본으로 든다(B 표) |
+| `rw` | 1.3.3 | BSD-3-Clause | d3-dsv | 명령줄 도구 쪽 의존(d3-dsv 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `safer-buffer` | 2.1.2 | MIT | iconv-lite | 명령줄 도구 쪽 의존(d3-dsv 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `semver` | 7.8.6 | ISC | vega-embed | 결과물에는 vega-embed 의 묶은 파일 안 사본으로 든다(B 표) |
+| `string-width` | 7.2.0 | MIT | cliui, wrap-ansi, yargs | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `strip-ansi` | 7.2.0 | MIT | cliui, string-width, wrap-ansi | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `ansi-regex` | 6.6.0 | MIT | strip-ansi | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `commander` | 2.20.3 | MIT | topojson-client | 명령줄 도구 쪽 의존(topojson-client 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `tslib` | 2.9.1 | 0BSD | @emnapi/core, @emnapi/runtime, @emnapi/wasi-threads | 결과물에 코드가 묶이지 않음(결과물 고지 파일에 없음) |
+| `tslib` | 2.8.1 | 0BSD | vega-lite | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `vega-typings` | 2.3.0 | BSD-3-Clause | vega | 타입 정의(코드 검사용 글 — 브라우저 코드 없음) |
+| `wrap-ansi` | 9.0.2 | MIT | cliui | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `ansi-styles` | 6.2.3 | MIT | wrap-ansi | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `y18n` | 5.0.8 | ISC | yargs | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `yargs` | 18.0.0 | MIT | vega-lite | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+| `yargs-parser` | 22.0.0 | ISC | yargs | 명령줄 도구 쪽 의존(vega-lite 의 명령줄 실행 파일이 씀) — 결과물에 코드가 묶이지 않음 |
+
+## F. 개발 도구 — 결과물에 들지 않음 · 반입 대상 아님 — 132개
+
+사외에서만 쓴다. 꾸러미 폴더(`node_modules/`)는 커밋하지 않아 배포 ZIP 에 실리지 않고, 사내에는 설치 · 빌드가 없다. Node.js 22.22.1 · npm@10.9.11 도 사외(개발 PC · 사외 CI)에서만 쓴다.
+
+라이선스 갈래: Apache-2.0 24 · BSD-2-Clause 1 · BSD-3-Clause 1 · ISC 1 · MIT 93 · MPL-2.0 12
+
+| 꾸러미 | 판 | 라이선스 | 플랫폼 한정 |
+|---|---|---|---|
+| `@babel/code-frame` | 7.29.7 | MIT |  |
+| `@babel/helper-validator-identifier` | 7.29.7 | MIT |  |
+| `@babel/runtime` | 7.29.16 | MIT |  |
+| `@emnapi/core` | 2.0.0-beta.2 | MIT |  |
+| `@emnapi/runtime` | 2.0.0-beta.2 | MIT |  |
+| `@emnapi/wasi-threads` | 2.2.0 | MIT |  |
+| `@jridgewell/resolve-uri` | 3.1.3 | MIT |  |
+| `@jridgewell/sourcemap-codec` | 1.6.0 | MIT |  |
+| `@jridgewell/trace-mapping` | 0.3.31 | MIT |  |
+| `@napi-rs/wasm-runtime` | 1.2.6 | MIT |  |
+| `@oxc-project/types` | 0.156.0 | MIT |  |
+| `@oxlint/binding-android-arm-eabi` | 1.94.0 | MIT | android/arm |
+| `@oxlint/binding-android-arm64` | 1.94.0 | MIT | android/arm64 |
+| `@oxlint/binding-darwin-arm64` | 1.94.0 | MIT | darwin/arm64 |
+| `@oxlint/binding-darwin-x64` | 1.94.0 | MIT | darwin/x64 |
+| `@oxlint/binding-freebsd-x64` | 1.94.0 | MIT | freebsd/x64 |
+| `@oxlint/binding-linux-arm-gnueabihf` | 1.94.0 | MIT | linux/arm |
+| `@oxlint/binding-linux-arm-musleabihf` | 1.94.0 | MIT | linux/arm |
+| `@oxlint/binding-linux-arm64-gnu` | 1.94.0 | MIT | linux/arm64 |
+| `@oxlint/binding-linux-arm64-musl` | 1.94.0 | MIT | linux/arm64 |
+| `@oxlint/binding-linux-ppc64-gnu` | 1.94.0 | MIT | linux/ppc64 |
+| `@oxlint/binding-linux-riscv64-gnu` | 1.94.0 | MIT | linux/riscv64 |
+| `@oxlint/binding-linux-riscv64-musl` | 1.94.0 | MIT | linux/riscv64 |
+| `@oxlint/binding-linux-s390x-gnu` | 1.94.0 | MIT | linux/s390x |
+| `@oxlint/binding-linux-x64-gnu` | 1.94.0 | MIT | linux/x64 |
+| `@oxlint/binding-linux-x64-musl` | 1.94.0 | MIT | linux/x64 |
+| `@oxlint/binding-openharmony-arm64` | 1.94.0 | MIT | openharmony/arm64 |
+| `@oxlint/binding-win32-arm64-msvc` | 1.94.0 | MIT | win32/arm64 |
+| `@oxlint/binding-win32-ia32-msvc` | 1.94.0 | MIT | win32/ia32 |
+| `@oxlint/binding-win32-x64-msvc` | 1.94.0 | MIT | win32/x64 |
+| `@rolldown/binding-android-arm-eabi` | 1.2.19 | MIT | android/arm |
+| `@rolldown/binding-android-arm64` | 1.2.19 | MIT | android/arm64 |
+| `@rolldown/binding-darwin-arm64` | 1.2.19 | MIT | darwin/arm64 |
+| `@rolldown/binding-darwin-x64` | 1.2.19 | MIT | darwin/x64 |
+| `@rolldown/binding-freebsd-x64` | 1.2.19 | MIT | freebsd/x64 |
+| `@rolldown/binding-linux-arm-gnueabihf` | 1.2.19 | MIT | linux/arm |
+| `@rolldown/binding-linux-arm64-gnu` | 1.2.19 | MIT | linux/arm64 |
+| `@rolldown/binding-linux-arm64-musl` | 1.2.19 | MIT | linux/arm64 |
+| `@rolldown/binding-linux-ppc64-gnu` | 1.2.19 | MIT | linux/ppc64 |
+| `@rolldown/binding-linux-s390x-gnu` | 1.2.19 | MIT | linux/s390x |
+| `@rolldown/binding-linux-x64-gnu` | 1.2.19 | MIT | linux/x64 |
+| `@rolldown/binding-linux-x64-musl` | 1.2.19 | MIT | linux/x64 |
+| `@rolldown/binding-openharmony-arm64` | 1.2.19 | MIT | openharmony/arm64 |
+| `@rolldown/binding-wasm32-wasi` | 1.2.19 | MIT | wasm32 |
+| `@rolldown/binding-win32-arm64-msvc` | 1.2.19 | MIT | win32/arm64 |
+| `@rolldown/binding-win32-x64-msvc` | 1.2.19 | MIT | win32/x64 |
+| `@rolldown/pluginutils` | 1.1.1 | MIT |  |
+| `@testing-library/dom` | 10.4.2 | MIT |  |
+| `@testing-library/react` | 16.3.3 | MIT |  |
+| `@tybys/wasm-util` | 0.10.5 | MIT |  |
+| `@types/aria-query` | 5.0.4 | MIT |  |
+| `@types/chai` | 5.2.3 | MIT |  |
+| `@types/deep-eql` | 4.0.2 | MIT |  |
+| `@types/node` | 26.6.11 | MIT |  |
+| `@types/react-dom` | 19.3.0 | MIT |  |
+| `@types/whatwg-mimetype` | 3.0.2 | MIT |  |
+| `@types/ws` | 8.18.2 | MIT |  |
+| `@typescript/typescript-aix-ppc64` | 7.0.2 | Apache-2.0 | aix/ppc64 |
+| `@typescript/typescript-darwin-arm64` | 7.0.2 | Apache-2.0 | darwin/arm64 |
+| `@typescript/typescript-darwin-x64` | 7.0.2 | Apache-2.0 | darwin/x64 |
+| `@typescript/typescript-freebsd-arm64` | 7.0.2 | Apache-2.0 | freebsd/arm64 |
+| `@typescript/typescript-freebsd-x64` | 7.0.2 | Apache-2.0 | freebsd/x64 |
+| `@typescript/typescript-linux-arm` | 7.0.2 | Apache-2.0 | linux/arm |
+| `@typescript/typescript-linux-arm64` | 7.0.2 | Apache-2.0 | linux/arm64 |
+| `@typescript/typescript-linux-loong64` | 7.0.2 | Apache-2.0 | linux/loong64 |
+| `@typescript/typescript-linux-mips64el` | 7.0.2 | Apache-2.0 | linux/mips64el |
+| `@typescript/typescript-linux-ppc64` | 7.0.2 | Apache-2.0 | linux/ppc64 |
+| `@typescript/typescript-linux-riscv64` | 7.0.2 | Apache-2.0 | linux/riscv64 |
+| `@typescript/typescript-linux-s390x` | 7.0.2 | Apache-2.0 | linux/s390x |
+| `@typescript/typescript-linux-x64` | 7.0.2 | Apache-2.0 | linux/x64 |
+| `@typescript/typescript-netbsd-arm64` | 7.0.2 | Apache-2.0 | netbsd/arm64 |
+| `@typescript/typescript-netbsd-x64` | 7.0.2 | Apache-2.0 | netbsd/x64 |
+| `@typescript/typescript-openbsd-arm64` | 7.0.2 | Apache-2.0 | openbsd/arm64 |
+| `@typescript/typescript-openbsd-x64` | 7.0.2 | Apache-2.0 | openbsd/x64 |
+| `@typescript/typescript-sunos-x64` | 7.0.2 | Apache-2.0 | sunos/x64 |
+| `@typescript/typescript-win32-arm64` | 7.0.2 | Apache-2.0 | win32/arm64 |
+| `@typescript/typescript-win32-x64` | 7.0.2 | Apache-2.0 | win32/x64 |
+| `@vitejs/plugin-react` | 6.3.0 | MIT |  |
+| `@vitest/mocker` | 5.1.2 | MIT |  |
+| `@vitest/spy` | 5.1.2 | MIT |  |
+| `ansi-regex` | 5.0.1 | MIT |  |
+| `ansi-styles` | 5.2.0 | MIT |  |
+| `aria-query` | 5.3.0 | Apache-2.0 |  |
+| `assertion-error` | 2.0.1 | MIT |  |
+| `buffer-image-size` | 0.6.4 | MIT |  |
+| `chai` | 6.3.0 | MIT |  |
+| `dequal` | 2.0.3 | MIT |  |
+| `detect-libc` | 2.1.2 | Apache-2.0 |  |
+| `dom-accessibility-api` | 0.5.16 | MIT |  |
+| `entities` | 7.0.1 | BSD-2-Clause |  |
+| `es-module-lexer` | 2.3.2 | MIT |  |
+| `estree-walker` | 3.0.3 | MIT |  |
+| `expect-type` | 1.4.0 | Apache-2.0 |  |
+| `fdir` | 6.5.0 | MIT |  |
+| `fsevents` | 2.3.3 | MIT | darwin |
+| `happy-dom` | 21.0.4 | MIT |  |
+| `js-tokens` | 4.0.0 | MIT |  |
+| `lightningcss` | 1.33.0 | MPL-2.0 |  |
+| `lightningcss-android-arm64` | 1.33.0 | MPL-2.0 | android/arm64 |
+| `lightningcss-darwin-arm64` | 1.33.0 | MPL-2.0 | darwin/arm64 |
+| `lightningcss-darwin-x64` | 1.33.0 | MPL-2.0 | darwin/x64 |
+| `lightningcss-freebsd-x64` | 1.33.0 | MPL-2.0 | freebsd/x64 |
+| `lightningcss-linux-arm-gnueabihf` | 1.33.0 | MPL-2.0 | linux/arm |
+| `lightningcss-linux-arm64-gnu` | 1.33.0 | MPL-2.0 | linux/arm64 |
+| `lightningcss-linux-arm64-musl` | 1.33.0 | MPL-2.0 | linux/arm64 |
+| `lightningcss-linux-x64-gnu` | 1.33.0 | MPL-2.0 | linux/x64 |
+| `lightningcss-linux-x64-musl` | 1.33.0 | MPL-2.0 | linux/x64 |
+| `lightningcss-win32-arm64-msvc` | 1.33.0 | MPL-2.0 | win32/arm64 |
+| `lightningcss-win32-x64-msvc` | 1.33.0 | MPL-2.0 | win32/x64 |
+| `lz-string` | 1.5.0 | MIT |  |
+| `magic-string` | 1.4.5 | MIT |  |
+| `nanoid` | 3.3.20 | MIT |  |
+| `obug` | 3.0.0 | MIT |  |
+| `oxlint` | 1.94.0 | MIT |  |
+| `picocolors` | 1.1.1 | ISC |  |
+| `picomatch` | 4.0.7 | MIT |  |
+| `postcss` | 8.5.34 | MIT |  |
+| `pretty-format` | 27.5.1 | MIT |  |
+| `react-is` | 17.0.2 | MIT |  |
+| `rolldown` | 1.2.19 | MIT |  |
+| `source-map-js` | 1.3.0 | BSD-3-Clause |  |
+| `std-env` | 4.3.0 | MIT |  |
+| `tinybench` | 6.2.5 | MIT |  |
+| `tinyexec` | 1.4.0 | MIT |  |
+| `tinyglobby` | 0.2.17 | MIT |  |
+| `typescript` | 7.0.2 | Apache-2.0 |  |
+| `undici-types` | 8.9.0 | MIT |  |
+| `vite` | 8.3.8 | MIT |  |
+| `vitest` | 5.1.2 | MIT |  |
+| `whatwg-mimetype` | 3.0.0 | MIT |  |
+| `why-is-node-running` | 3.2.1 | MIT |  |
+| `ws` | 8.23.1 | MIT |  |

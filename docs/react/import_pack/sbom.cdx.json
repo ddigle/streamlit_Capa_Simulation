@@ -1,0 +1,3622 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:0c3d211f-8303-5a4a-a88a-15d075cc2818",
+  "version": 1,
+  "metadata": {
+    "lifecycles": [
+      {
+        "phase": "build"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "node",
+          "version": "22.22.1"
+        },
+        {
+          "type": "application",
+          "name": "npm",
+          "version": "10.9.11"
+        },
+        {
+          "type": "application",
+          "name": "vite",
+          "version": "8.3.8"
+        }
+      ]
+    },
+    "component": {
+      "bom-ref": "capa-simulation-frontend",
+      "type": "application",
+      "name": "capa-simulation-frontend",
+      "version": "0.0.0",
+      "description": "새 화면 결과물(frontend/release) — 사외에서 빌드한 정적 파일(JS · CSS · 글꼴 · HTML)"
+    },
+    "properties": [
+      {
+        "name": "capa:scope",
+        "value": "결과물에 실제로 묶인 것만(결과물 고지 파일 기준) — 개발 도구와 잠금 파일에만 있는 항목은 뺌(사람이 읽는 표 E · F)"
+      },
+      {
+        "name": "capa:generator",
+        "value": "scripts/build_frontend_import_pack.py"
+      },
+      {
+        "name": "capa:package-lock.sha256",
+        "value": "8450e317cc8b78d88b479bc6533340f8a98ea4355fd7e47da0138e119b459143"
+      },
+      {
+        "name": "capa:release.file-count",
+        "value": "85"
+      },
+      {
+        "name": "capa:release.listing.sha256",
+        "value": "174399bab856b74f5bbdfdf2945bfced445d8b0acb391d9fe299156022b3f62d"
+      },
+      {
+        "name": "capa:license-text",
+        "value": "frontend/release/.vite/license.md"
+      },
+      {
+        "name": "capa:license-text.sha256",
+        "value": "1f81f63e6dbab4be5853ea175afd7c97b9e747d6755d283a65fcb79f4047e484"
+      },
+      {
+        "name": "capa:serial",
+        "value": "일련번호는 잠금 파일 · 지문 목록 sha256 의 UUIDv5, 시각은 적지 않음 — 같은 입력이면 같은 바이트"
+      }
+    ]
+  },
+  "components": [
+    {
+      "bom-ref": "@tanstack/query-core@5.107.1",
+      "type": "library",
+      "name": "@tanstack/query-core",
+      "version": "5.107.1",
+      "scope": "required",
+      "purl": "pkg:npm/%40tanstack/query-core@5.107.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3d2c808a4d75a1004454e895cb98636561e6a14a8e5ea2b5598cb8bf9e66731a3311f29a420a5432c8275e15a3b844b34a1b7c25fcea312d66e8cffd0a9360be"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.107.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/@tanstack/query-core"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "@tanstack/react-query@5.107.1",
+      "type": "library",
+      "name": "@tanstack/react-query",
+      "version": "5.107.1",
+      "scope": "required",
+      "purl": "pkg:npm/%40tanstack/react-query@5.107.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b9d08e38ba7764085e52b2072c27be65981eea7af6654ac631259c0ae5ec8d8d417f625e784d3da31b2df7b3c82e2098e8df31a3fedb228dc7bf3d77ce1d3a14"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tanstack/react-query/-/react-query-5.107.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/@tanstack/react-query"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-array@3.2.4",
+      "type": "library",
+      "name": "d3-array",
+      "version": "3.2.4",
+      "scope": "required",
+      "purl": "pkg:npm/d3-array@3.2.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b5d4009b2035f22e09ef0a6ba58abc0a5731672dd20b7d5031e072c8217246dec1547751110679969ce87b998511865459efa8abc1c1be4f498e989bc8457826"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-array/-/d3-array-3.2.4.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-selections/node_modules/d3-array"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-array@3.2.5",
+      "type": "library",
+      "name": "d3-array",
+      "version": "3.2.5",
+      "scope": "required",
+      "purl": "pkg:npm/d3-array@3.2.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4e1f2a197a016a5996b2cb6992e86606e4ec050205a98389b63941bcd56f05f27c137b98bac054c1447c1d4db4534a8a2909200af2b24756238a8cd669d93940"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-array/-/d3-array-3.2.5.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-array"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-color@3.1.1",
+      "type": "library",
+      "name": "d3-color",
+      "version": "3.1.1",
+      "scope": "required",
+      "purl": "pkg:npm/d3-color@3.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "95f69bf31d018f450eed236c63c75949b34803a8a96e41375f4346f67aa30aee827c21d9b1eb839ce48963b86274aae3a4ffbe8b5336a93f8594074f29846294"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-color/-/d3-color-3.1.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-color"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-delaunay@6.0.6",
+      "type": "library",
+      "name": "d3-delaunay",
+      "version": "6.0.6",
+      "scope": "required",
+      "purl": "pkg:npm/d3-delaunay@6.0.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0cc40812f489859081ea9c1e75c5da02543e31e294e4b94cd976a42ad73bddbfd533e441888d52457c9c38438a8368ec2a3e3367d174286606ea7086c305aefe"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-delaunay/-/d3-delaunay-6.0.6.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-delaunay"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ],
+      "components": [
+        {
+          "bom-ref": "d3-delaunay@6.0.6/bundled/delaunator",
+          "type": "library",
+          "name": "delaunator",
+          "version": "5.1.0",
+          "purl": "pkg:npm/delaunator@5.1.0",
+          "licenses": [
+            {
+              "license": {
+                "id": "ISC"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/d3-delaunay/dist/d3-delaunay.mjs"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/vega-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "판은 잠금 파일의 같은 이름 꾸러미 판(묶은 파일 안에는 판 표기 없음)"
+            }
+          ]
+        },
+        {
+          "bom-ref": "d3-delaunay@6.0.6/bundled/robust-predicates",
+          "type": "library",
+          "name": "robust-predicates",
+          "version": "3.0.3",
+          "purl": "pkg:npm/robust-predicates@3.0.3",
+          "licenses": [
+            {
+              "license": {
+                "id": "Unlicense"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/d3-delaunay/dist/d3-delaunay.mjs"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/vega-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "판은 잠금 파일의 같은 이름 꾸러미 판(묶은 파일 안에는 판 표기 없음)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-dispatch@3.0.2",
+      "type": "library",
+      "name": "d3-dispatch",
+      "version": "3.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/d3-dispatch@3.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b00cc7e18e27b0ba3c792ab0e632a266df8b536c1998bfea4be3a4c501a38706b307f0fb4d8df847f40ad5eb217c6afb71910aca6299fc769e9bb9be96ef7c4a"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-dispatch/-/d3-dispatch-3.0.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-dispatch"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-dsv@3.0.2",
+      "type": "library",
+      "name": "d3-dsv",
+      "version": "3.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/d3-dsv@3.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1549d7857ec8e3f017c91099cf07d94c3192abc3c6678a11d2d88206a34639932c0eb43eeac2163509c1cdc08687324a67ab82bc27b34f07e552a236d3d45189"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-dsv/-/d3-dsv-3.0.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-dsv"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-ease@3.0.2",
+      "type": "library",
+      "name": "d3-ease",
+      "version": "3.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/d3-ease@3.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "079ce72aa466291380378a07590e745bfaa2b158c0f465e1d9632c54a745569e03c5699caceb307aa81439456cbf9b61f7a930699968914e92955e09de06a4d7"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-ease/-/d3-ease-3.0.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-ease"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-force@3.0.1",
+      "type": "library",
+      "name": "d3-force",
+      "version": "3.0.1",
+      "scope": "required",
+      "purl": "pkg:npm/d3-force@3.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "90069a1cb15e6c1630822e5c6015c023cbcaad014c083d8c12cc23d90b8f28a6dd535c182dcf165ed4bb3bc17f6fa3ce0887b78098d8ea1903b2d1e2d723044d"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-force/-/d3-force-3.0.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-force"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-format@3.1.3",
+      "type": "library",
+      "name": "d3-format",
+      "version": "3.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/d3-format@3.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f85fbfe3db30aa61ae4099922a754c2031ff424105579962f50463d319bf2a1c80501bf4f7d3b93ebbe9405c41a76e0f629875ecc9efb7d9a32905748a2d2730"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-format/-/d3-format-3.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-format"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-geo@3.1.2",
+      "type": "library",
+      "name": "d3-geo",
+      "version": "3.1.2",
+      "scope": "required",
+      "purl": "pkg:npm/d3-geo@3.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e51f19803428ac8c666aebfb47a82913f9ddcfe674a8066cb2282ad1a5c576f3c7758e3546ab56d368eb4544002fbdb835d3c00585e8d7e810106041afbb8a36"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-geo/-/d3-geo-3.1.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-geo"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-geo-projection@4.0.1",
+      "type": "library",
+      "name": "d3-geo-projection",
+      "version": "4.0.1",
+      "scope": "required",
+      "purl": "pkg:npm/d3-geo-projection@4.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "94644a4ecee05070730a31aeb175142af31075d5e2155a553b512df27ef51377cf35bf1253b73ed6f1a1b6e88bfdca9985c3b39aa324d76e9f2a913c574a42e3"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-geo-projection/-/d3-geo-projection-4.0.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-geo-projection"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-hierarchy@3.1.3",
+      "type": "library",
+      "name": "d3-hierarchy",
+      "version": "3.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/d3-hierarchy@3.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1916a337965c9c4c18156aaa773846d6a277f9f0e0e965b3938ed3260ede3d8ef2bd802045f0f6af5994c7ec2f881396b82c1a9825338f031275ab68e378db18"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-hierarchy/-/d3-hierarchy-3.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-hierarchy"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-interpolate@3.0.2",
+      "type": "library",
+      "name": "d3-interpolate",
+      "version": "3.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/d3-interpolate@3.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "211cc653ad83b7186fb2749358c408767a19ea003e0425b00689f510923a4a3a0de7de7bf7d6facff4110735df16113c8aea543e9df4e36c81368d124cfaa7cd"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-interpolate/-/d3-interpolate-3.0.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-interpolate"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-path@3.1.1",
+      "type": "library",
+      "name": "d3-path",
+      "version": "3.1.1",
+      "scope": "required",
+      "purl": "pkg:npm/d3-path@3.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8ec6e057ccc84f7f11781f4eed7ee070b9dd4d044e352a8d35dfa818869305d52e838af98c59a9d0de9163d4791966dd503b9c9f4aa84c6c9f8daa53e2d0e172"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-path/-/d3-path-3.1.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-path"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-quadtree@3.0.2",
+      "type": "library",
+      "name": "d3-quadtree",
+      "version": "3.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/d3-quadtree@3.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f4bbbd9aa24a45b224d1dea62838e9bcf51168f7701d52b90986dc75dd3fe2f060cf895dcffed320eb1ede434446c07218d7e5779f0a11ca39d3b033b495b24d"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-quadtree/-/d3-quadtree-3.0.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-quadtree"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-scale@4.0.3",
+      "type": "library",
+      "name": "d3-scale",
+      "version": "4.0.3",
+      "scope": "required",
+      "purl": "pkg:npm/d3-scale@4.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "eba716a1b08dcdc32f95fa1a0c70b1b88bfd4c15161b504b39676ff641c716e0abd4976a0163ef4e6b1a1180c3e4d44cc96679fbbbb41aa8820df31732a87786"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-scale/-/d3-scale-4.0.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-scale"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-scale-chromatic@3.1.1",
+      "type": "library",
+      "name": "d3-scale-chromatic",
+      "version": "3.1.1",
+      "scope": "required",
+      "purl": "pkg:npm/d3-scale-chromatic@3.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "940e607cddb232f98286e6e6a6d9c38817de1a91c3ed86f511bbc2cf44d91345875e1c91e96d9a9653ee84ab7357920b411a9e39d79f174a98b4445178b5010e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-scale-chromatic/-/d3-scale-chromatic-3.1.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-scale-chromatic"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-shape@3.2.1",
+      "type": "library",
+      "name": "d3-shape",
+      "version": "3.2.1",
+      "scope": "required",
+      "purl": "pkg:npm/d3-shape@3.2.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "766da8fa56ca77383db58ec611a83f741f6171ba1d2dfc2413f0e4bea6c42c95da333d322b3596859aa16c8ec22ae6ee900ec79d1cb3d1abddb6f8bb10fc4fbf"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-shape/-/d3-shape-3.2.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-shape"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-time@3.1.1",
+      "type": "library",
+      "name": "d3-time",
+      "version": "3.1.1",
+      "scope": "required",
+      "purl": "pkg:npm/d3-time@3.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "65eeeb8eb84ccdd7ae961d3f86371f163ed72c01ce7e8c2d10c7eca06e8353ceba1cfca740d5bb59f7a7ea1cd772a293bfc5f3c6f17a1f3af95c3e9b307af6ba"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-time/-/d3-time-3.1.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-time"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-time-format@4.1.1",
+      "type": "library",
+      "name": "d3-time-format",
+      "version": "4.1.1",
+      "scope": "required",
+      "purl": "pkg:npm/d3-time-format@4.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "db65daaa3c828e9aa075adb47ab86c3a31a60b7bef6304cd62788a01de395b95162c3178de6a1e3ae57da98a51aa86c896c9cad148672998d45099b756039150"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-time-format/-/d3-time-format-4.1.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-time-format"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "d3-timer@3.0.2",
+      "type": "library",
+      "name": "d3-timer",
+      "version": "3.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/d3-timer@3.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d489756a58aba15484aebbf96ae951071018fbbf839daa0b21619dd42e92b014d60dea1b5a23ff57af6fc1bf2f4fa69b47590ac1a35ed75f7aa66690d5f2bdd0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/d3-timer/-/d3-timer-3.0.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/d3-timer"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "internmap@2.0.3",
+      "type": "library",
+      "name": "internmap",
+      "version": "2.0.3",
+      "scope": "required",
+      "purl": "pkg:npm/internmap@2.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e4787b635c106ef639a281a03db0da2f98982c03f331352b8ccba5b241cb1fac27bff03ed6ae6b8046a2baa12307ea3119721566cd4517e47f28f37765241862"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/internmap/-/internmap-2.0.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/internmap"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "json-stringify-pretty-compact@4.0.0",
+      "type": "library",
+      "name": "json-stringify-pretty-compact",
+      "version": "4.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/json-stringify-pretty-compact@4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dc2359d839eba41c86f4daa3e97a3cbea6e34f817a37eb5be066f6f04480663619e72aaf99ce7a27efe4b88c2468030ec9b953421516ecfc4c9146fc437e8ddd"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/json-stringify-pretty-compact/-/json-stringify-pretty-compact-4.0.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/json-stringify-pretty-compact"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "plotly.js-dist-min@3.7.0",
+      "type": "library",
+      "name": "plotly.js-dist-min",
+      "version": "3.7.0",
+      "scope": "required",
+      "purl": "pkg:npm/plotly.js-dist-min@3.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "21158d9c125998ab2cdd44439e27012b69efb7f5534a2fcc0f51a752c7006058f04ae37a83f09375ee51d540b4458b5b95e863f2b913e012fcaf4e5efdcf23e5"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/plotly.js-dist-min/-/plotly.js-dist-min-3.7.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/plotly.js-dist-min"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ],
+      "components": [
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/buffer",
+          "type": "library",
+          "name": "buffer",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/ieee754",
+          "type": "library",
+          "name": "ieee754",
+          "licenses": [
+            {
+              "license": {
+                "id": "BSD-3-Clause"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/is-buffer",
+          "type": "library",
+          "name": "is-buffer",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/pad-left",
+          "type": "library",
+          "name": "pad-left",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/repeat-string",
+          "type": "library",
+          "name": "repeat-string",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/native-promise-only",
+          "type": "library",
+          "name": "native-promise-only",
+          "version": "0.8.1",
+          "purl": "pkg:npm/native-promise-only@0.8.1",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/polybooljs",
+          "type": "library",
+          "name": "polybooljs",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/safe-buffer",
+          "type": "library",
+          "name": "safe-buffer",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/assert",
+          "type": "library",
+          "name": "assert",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/object-assign",
+          "type": "library",
+          "name": "object-assign",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        },
+        {
+          "bom-ref": "plotly.js-dist-min@3.7.0/bundled/maplibre-gl",
+          "type": "library",
+          "name": "maplibre-gl",
+          "version": "4.7.1",
+          "purl": "pkg:npm/maplibre-gl@4.7.1",
+          "licenses": [
+            {
+              "license": {
+                "id": "BSD-3-Clause"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/plotly.js-dist-min/plotly.min.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/plotly-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "plotly.min.js 안 법적 주석에 판이 적힌 것만 판을 적음"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bom-ref": "react@19.3.1",
+      "type": "library",
+      "name": "react",
+      "version": "19.3.1",
+      "scope": "required",
+      "purl": "pkg:npm/react@19.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "40d85676dee7ae05565901b9f10b86b004778efdc76dee266f8bf3ef0d9cb271dabdc89926075ad423cd6a5745e9e571bfdd2e7778d45e92a51cbebd80edfccb"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/react/-/react-19.3.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/react"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "react-dom@19.3.1",
+      "type": "library",
+      "name": "react-dom",
+      "version": "19.3.1",
+      "scope": "required",
+      "purl": "pkg:npm/react-dom@19.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6346c0473e77961102d4d302012b34fe3f9f681ff3aaddd1f21a6f8357bcfbad59549e142f451d0b87016d77d931c22e86b7e07882d32def9978109abd03ed29"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/react-dom"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "scheduler@0.28.0",
+      "type": "library",
+      "name": "scheduler",
+      "version": "0.28.0",
+      "scope": "required",
+      "purl": "pkg:npm/scheduler@0.28.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8eea2b7c2988908c3cb53fa9e415d29ba3c98d017fc9c11898acb3511088b7f45a64884bf8fba56d0f58bb6cf51dd3890dda834e5c40d7ec4a0661d726c73303"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/scheduler"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "topojson-client@3.1.0",
+      "type": "library",
+      "name": "topojson-client",
+      "version": "3.1.0",
+      "scope": "required",
+      "purl": "pkg:npm/topojson-client@3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "eb4e6ec52e9b718c465f0f6a8bad97cab57a437c706e776369c866371bbc1d64ed54fc597c424df5f77f4994b5439e129f6cb44ccc8cc458ff70920da861eb2b"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/topojson-client/-/topojson-client-3.1.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/topojson-client"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega@6.4.0",
+      "type": "library",
+      "name": "vega",
+      "version": "6.4.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega@6.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ac75c2ab62e911608b3235c1123ee1a1c63d1b4fe2e5319845ac861928f4e954c5e3e976206d99ee87992828d66d487fee14c4fe65616da38f07bdb0084961ea"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega/-/vega-6.4.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-canvas@2.0.0",
+      "type": "library",
+      "name": "vega-canvas",
+      "version": "2.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-canvas@2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f71fb84d3c3f5126124f99f1e32376ef6b32f5672a4918c0474b64418649e1c4087a89fbb95b27a21be83d02b5259bbb2b5417194ab38f4f33d2efd47a005530"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-canvas/-/vega-canvas-2.0.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-canvas"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-crossfilter@5.1.3",
+      "type": "library",
+      "name": "vega-crossfilter",
+      "version": "5.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-crossfilter@5.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8281ae970aeb6e6bfd998e196bc1d08a2164ed6575393cab495673acc47429e7a2cb387d7279314461755b67c084c340dc749a45a068c561c6afb1fd7efa2fb9"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-crossfilter/-/vega-crossfilter-5.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-crossfilter"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-dataflow@6.1.3",
+      "type": "library",
+      "name": "vega-dataflow",
+      "version": "6.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-dataflow@6.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "69ce7514b7584fc5c0703687b776d0b55011dd415d29f3cc401863bc1317a7af6675eab61117ccd6ef425320d0015649ca59086d61300e7b29ef6b48c1e9cf50"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-dataflow/-/vega-dataflow-6.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-dataflow"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-embed@7.1.0",
+      "type": "library",
+      "name": "vega-embed",
+      "version": "7.1.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-embed@7.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6661089f95c9ad0b7b7d2876970b527571bff6e7f7c88a999ef5c5130049469a62060ac45997196e3e952b7c67f2c353150fac4035d6e6c97fea499b016dece4"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-embed/-/vega-embed-7.1.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-embed"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ],
+      "components": [
+        {
+          "bom-ref": "vega-embed@7.1.0/bundled/fast-json-patch",
+          "type": "library",
+          "name": "fast-json-patch",
+          "version": "3.1.2",
+          "purl": "pkg:npm/fast-json-patch@3.1.2",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/vega-embed/build/embed.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/vega-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "판은 잠금 파일의 같은 이름 꾸러미 판(묶은 파일 안에는 판 표기 없음)"
+            }
+          ]
+        },
+        {
+          "bom-ref": "vega-embed@7.1.0/bundled/semver",
+          "type": "library",
+          "name": "semver",
+          "version": "7.8.6",
+          "purl": "pkg:npm/semver@7.8.6",
+          "licenses": [
+            {
+              "license": {
+                "id": "ISC"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "capa:bundled-in",
+              "value": "frontend/node_modules/vega-embed/build/embed.js"
+            },
+            {
+              "name": "capa:notice-file",
+              "value": "frontend/src/charts/vega-notices.txt"
+            },
+            {
+              "name": "capa:version-note",
+              "value": "판은 잠금 파일의 같은 이름 꾸러미 판(묶은 파일 안에는 판 표기 없음)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-encode@5.2.2",
+      "type": "library",
+      "name": "vega-encode",
+      "version": "5.2.2",
+      "scope": "required",
+      "purl": "pkg:npm/vega-encode@5.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "626ae21b7e3d56326c2315c4d609311e3e9f3c5f3b4f6b7f7d8980514946cd319aad2cb7285f77b7c16a73a10fba9b209c20c485edfed0db1259357188e2753b"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-encode/-/vega-encode-5.2.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-encode"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-event-selector@4.0.0",
+      "type": "library",
+      "name": "vega-event-selector",
+      "version": "4.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-event-selector@4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "09c585e26e0a2ff6a5d4e6b9a92cd9e51efbeaaf254710a3dc869f087b39c62a68107ae482ed4159aec5fc81f91eb0cd5de2039ea3a9495d6916c01645a93881"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-event-selector/-/vega-event-selector-4.0.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-event-selector"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-expression@6.1.0",
+      "type": "library",
+      "name": "vega-expression",
+      "version": "6.1.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-expression@6.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "84780dc7f7d0d559f5bbabc749a987ee544cb0e6bfc9078718671656687c7d969f2ddc1d84233dd64643f69efe02578da60c22c337c6a20b6901315a3260c562"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-expression/-/vega-expression-6.1.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-lite/node_modules/vega-expression"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-expression@6.2.2",
+      "type": "library",
+      "name": "vega-expression",
+      "version": "6.2.2",
+      "scope": "required",
+      "purl": "pkg:npm/vega-expression@6.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f724e94016039e5e320b6ee219b5310d49d101e3be95afe57f303959200b07420dbc0d80d8d571228ac16a47ea2243bb9f028cf5b4f7ae63517e3f19de18dbee"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-expression/-/vega-expression-6.2.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-expression"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-force@5.1.3",
+      "type": "library",
+      "name": "vega-force",
+      "version": "5.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-force@5.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9e30659cf79e318d2ecf515b76a6b98e73ac494ad4a36b37cff11be2aa38f3a861af036d36999e0ac37ee0f05ab286e57ffe293a96ef2942f3a256661be47b40"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-force/-/vega-force-5.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-force"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-format@2.1.3",
+      "type": "library",
+      "name": "vega-format",
+      "version": "2.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-format@2.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "54ad3287706d2b9314a06eda017bb06faefcaf6c0377290050520a1ddf4c5af5cda3ce7b52a37365f622c5fc978bcc5704ad80577f11e0889098d294ad704c50"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-format/-/vega-format-2.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-format"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-functions@6.2.1",
+      "type": "library",
+      "name": "vega-functions",
+      "version": "6.2.1",
+      "scope": "required",
+      "purl": "pkg:npm/vega-functions@6.2.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8803606b57fb5908c03df97cedcd5ef5e5c9ec10b633a89851bee7f99c1742bf2a8f233e329bd95619d371769c7ec9b4fbb4ac71b5cb0db535d08c9efeff1775"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-functions/-/vega-functions-6.2.1.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-functions"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-geo@5.1.3",
+      "type": "library",
+      "name": "vega-geo",
+      "version": "5.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-geo@5.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "51f4d53d5f8efbb7a517252cc3c14b8e20ce2641745596a70b9b472da492b9ee61fb12f31ba483290ef110121049a4c113c9cb481b479b8e50bded1216320b55"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-geo/-/vega-geo-5.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-geo"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-hierarchy@5.1.3",
+      "type": "library",
+      "name": "vega-hierarchy",
+      "version": "5.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-hierarchy@5.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6c3583346b9403859c383e42321f4c6a1b370b02b1494dd6d570270c60a90307c95685a9eef95532dd696a84dcccf1535ed5c6c486b7bc9bbde31586988dffa2"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-hierarchy/-/vega-hierarchy-5.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-hierarchy"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-interpreter@2.3.2",
+      "type": "library",
+      "name": "vega-interpreter",
+      "version": "2.3.2",
+      "scope": "required",
+      "purl": "pkg:npm/vega-interpreter@2.3.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2430288b7b5a15c0832ee8d91bce1334d517764019e56b121ecb31f2559561ac5bf5296c8e4eefecfb512185e94a55302da286441aa827d283b37e99d1e30423"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-interpreter/-/vega-interpreter-2.3.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-interpreter"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-label@2.1.3",
+      "type": "library",
+      "name": "vega-label",
+      "version": "2.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-label@2.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "51c68682b56bd866f4b148f88f72f9b59b8be863a7eedc9ab98b1f5ec4b485446821b1c27d02384a746af3dbe5e6e6f90cbd521166894ca6a0e067409b585c1b"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-label/-/vega-label-2.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-label"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-lite@6.4.3",
+      "type": "library",
+      "name": "vega-lite",
+      "version": "6.4.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-lite@6.4.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "77fee13e37f3e7ad14111690b9398680855f5c07b783684959e0be8a00de686a2151d12836b1cb5e047fc933814fcbd5fe522eb8a9f0fb4ff15966e5903c2431"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-lite/-/vega-lite-6.4.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-lite"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-loader@5.1.3",
+      "type": "library",
+      "name": "vega-loader",
+      "version": "5.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-loader@5.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8091a8236eb6079104506445458da61fe4896d573e6f831341f012358a72201a86c47aa68ef350a93c81fbb6e345e4582631318d72ff3272899891cbe9d00ec0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-loader/-/vega-loader-5.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-loader"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-parser@7.1.3",
+      "type": "library",
+      "name": "vega-parser",
+      "version": "7.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-parser@7.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6d3d299b33c5efd10216294aa2d828f763948b6e4c18682b123f4cd298a22292595d0c1c176c6c09ffb9611343d51d33778ce874da6aa49b48c34b25e936aa32"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-parser/-/vega-parser-7.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-parser"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-projection@2.1.3",
+      "type": "library",
+      "name": "vega-projection",
+      "version": "2.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-projection@2.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2181819d3fbc6b7647d9b38ce3c736a926409ee3f2c984ee6bf90c7978f0c45288d7f063ce572143d4022b119e06a246746da9a7d60c5b6a12fc5d5dc3f2105f"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-projection/-/vega-projection-2.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-projection"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-regression@2.1.3",
+      "type": "library",
+      "name": "vega-regression",
+      "version": "2.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-regression@2.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "aacb028dce8a115f295101049626524d1bf872e865e43d8c8327db2a72186c933b07f956fefb9b08f06bf281b3c5510625ddc3e64c44b5724e44f8a96b075510"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-regression/-/vega-regression-2.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-regression"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-runtime@7.1.3",
+      "type": "library",
+      "name": "vega-runtime",
+      "version": "7.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-runtime@7.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dbb89df4d19f9c6874bbf36940c6a00264b9c036bb10b283bf5498cac889a74e473983ee2c3f574f73526e53e36610e1ca4d5e029cd6240a1e814a28b0926d90"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-runtime/-/vega-runtime-7.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-runtime"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-scale@8.1.3",
+      "type": "library",
+      "name": "vega-scale",
+      "version": "8.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-scale@8.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e93c7fd57333d84b633999b6cc438da897d819f516c126ae844c8c087e575a99eaa068c741f0f30c216d054143b3fe8dfa7362de57710ac86b68c882e170972e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-scale/-/vega-scale-8.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-scale"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-scenegraph@5.3.0",
+      "type": "library",
+      "name": "vega-scenegraph",
+      "version": "5.3.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-scenegraph@5.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b096eb0f11a1cb0f0a1600bc34810f06c64165a38700ee18b45723c3bd5ba88c15cba9081e5cdce48f9bbaf26411c04a9124dbb0874a453d6350e1cf0db0442b"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-scenegraph/-/vega-scenegraph-5.3.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-scenegraph"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-schema-url-parser@3.0.2",
+      "type": "library",
+      "name": "vega-schema-url-parser",
+      "version": "3.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/vega-schema-url-parser@3.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c409d1eca02f34f61ec08dced25e5019d4fc4efd3e1826508ea7cfdfd716fe16defdbdda60c010dfdbe6f0edb07d7507ce6d38c537bb9e895cb31f1640d54b45"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-schema-url-parser/-/vega-schema-url-parser-3.0.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-schema-url-parser"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-selections@6.1.5",
+      "type": "library",
+      "name": "vega-selections",
+      "version": "6.1.5",
+      "scope": "required",
+      "purl": "pkg:npm/vega-selections@6.1.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7af628095d70b84d24ba20eb287d9d555c1e314bb3d2934deeb61360a052343a9aed30630d4e3eb5b5859bf0a0a30a1a02a8c2e8e99dfa3119cfd970a60784df"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-selections/-/vega-selections-6.1.5.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-selections"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-statistics@2.0.0",
+      "type": "library",
+      "name": "vega-statistics",
+      "version": "2.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-statistics@2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7463df0d79c19605db645de8c6d91bf097de4577794d81f1db967fb48a1a6bd8d6b9ae157ff0285b6c3087c275aa6332f09d37ff6f5aa30929d729380ce3dacd"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-statistics/-/vega-statistics-2.0.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-statistics"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-themes@3.0.0",
+      "type": "library",
+      "name": "vega-themes",
+      "version": "3.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-themes@3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d6216223704d996f45aec2e70cbc7464a11d76c0a2b516375e6500c29eaa9a9fa9f885f225873da5f8e5563f44e8a5c13df9b8710c94fbeb34b2628d896ccee2"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-themes/-/vega-themes-3.0.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-themes"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-time@3.3.0",
+      "type": "library",
+      "name": "vega-time",
+      "version": "3.3.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-time@3.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6e6f6e30fac620f439da30f72edafa814b29a200ed3b41bca44ccb2af2f2497f38ade7928474c7ea339df585f021235fb92e0b4fe7263ebf42b7a4cc82f3cc38"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-time/-/vega-time-3.3.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-time"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-tooltip@1.0.0",
+      "type": "library",
+      "name": "vega-tooltip",
+      "version": "1.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-tooltip@1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3f547424fdbdbf4aa74eec33090d123c99648c0cebeaa7b28fe1f85605054b2907987735381c5d6bffd705a14397f6d9808b1c10cbe32928d9a5777ce31dda65"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-tooltip/-/vega-tooltip-1.0.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-tooltip"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-transforms@5.2.2",
+      "type": "library",
+      "name": "vega-transforms",
+      "version": "5.2.2",
+      "scope": "required",
+      "purl": "pkg:npm/vega-transforms@5.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d2f96eff7eac05b1cac3874dffb04a0943cecd7736a1839b47118c7113852e4f81c1f8c4fdcaad7ee5db2c7cce8a75ed7cb3a16e5993d00831f814985cdf24fd"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-transforms/-/vega-transforms-5.2.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-transforms"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-util@2.1.3",
+      "type": "library",
+      "name": "vega-util",
+      "version": "2.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-util@2.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6678f4d468f95d5530fd4ed0bf08cc865f97086b34f54179283c8c5d9cfd36d8e1a0a3f4e1a9d68dc6c0ee1aa8547f9e12280ef762a54e2f986a2e91a28d67d0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-util/-/vega-util-2.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-util"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-view@6.2.0",
+      "type": "library",
+      "name": "vega-view",
+      "version": "6.2.0",
+      "scope": "required",
+      "purl": "pkg:npm/vega-view@6.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7b4ee3226f416cb0279923c2bacc42358b2d7e531713caa94142aa7c298272846813a4c59df19b8cb2c3b31795a50b4e9c28fb3e0971430dc5c7dfc9e0811569"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-view/-/vega-view-6.2.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-view"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-view-transforms@5.2.2",
+      "type": "library",
+      "name": "vega-view-transforms",
+      "version": "5.2.2",
+      "scope": "required",
+      "purl": "pkg:npm/vega-view-transforms@5.2.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "66c7eacb4033092b55484a12da57f8d7a85e590a74950a60f4bc4986a2c95592e94e1f54cdc4ddc4fe613303754adac1da058293b4c47c18090bd141073c6264"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-view-transforms/-/vega-view-transforms-5.2.2.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-view-transforms"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-voronoi@5.1.3",
+      "type": "library",
+      "name": "vega-voronoi",
+      "version": "5.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-voronoi@5.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d4461fd8a144fe8b599a3c904b0db18ac9d3e900d7a2eca87c7048f68f42d7339f34cdbce3ec26274a9bbcbe3ac17f6311ab87f91286e6a9f1d1e0d640756363"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-voronoi/-/vega-voronoi-5.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-voronoi"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "vega-wordcloud@5.1.3",
+      "type": "library",
+      "name": "vega-wordcloud",
+      "version": "5.1.3",
+      "scope": "required",
+      "purl": "pkg:npm/vega-wordcloud@5.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0f1821a94d54f553d22969af6adc90883352873d577cabff5e720695159875f4cc9d9bc3dd8e3a99daf13c186a14c17a4d02a364ac9eab3e46b6e900fd1687e5"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vega-wordcloud/-/vega-wordcloud-5.1.3.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/vega-wordcloud"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "zustand@5.1.0",
+      "type": "library",
+      "name": "zustand",
+      "version": "5.1.0",
+      "scope": "required",
+      "purl": "pkg:npm/zustand@5.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "72225994fe3c3353d341b550abcd421951711d32e964dac58caab08ed094df8016b974d94ff8eb177a7df9f23ce027f579208c2daa71a81cbf48d4dfc0e06ea8"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/zustand/-/zustand-5.1.0.tgz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/zustand"
+        },
+        {
+          "name": "capa:license-text",
+          "value": "frontend/release/.vite/license.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "file:archivo-700.woff2",
+      "type": "file",
+      "name": "archivo-700.woff2",
+      "description": "Archivo (부분 글꼴 700)",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b35cd6a6bf9c68c5031c767e3d32d2d164f8fe04eb816146f2b65ab6f75ae934"
+        }
+      ],
+      "properties": [
+        {
+          "name": "capa:source-path",
+          "value": "frontend/src/assets/fonts/archivo-700.woff2"
+        },
+        {
+          "name": "capa:release-file",
+          "value": "assets/archivo-700-DBjDfEMk.woff2"
+        },
+        {
+          "name": "capa:notice-file",
+          "value": "frontend/src/assets/fonts/OFL.txt"
+        },
+        {
+          "name": "capa:origin",
+          "value": "저장소 static/fonts/archivo-700.woff2 사본(지금 앱 글꼴)"
+        }
+      ]
+    },
+    {
+      "bom-ref": "file:archivo-800.woff2",
+      "type": "file",
+      "name": "archivo-800.woff2",
+      "description": "Archivo (부분 글꼴 800)",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "beb8440c5e6735fd95f7203b6fa1fb35f064b663b0f3ec1bb1d9d8f24e9f6397"
+        }
+      ],
+      "properties": [
+        {
+          "name": "capa:source-path",
+          "value": "frontend/src/assets/fonts/archivo-800.woff2"
+        },
+        {
+          "name": "capa:release-file",
+          "value": "assets/archivo-800-BWYwc9nB.woff2"
+        },
+        {
+          "name": "capa:notice-file",
+          "value": "frontend/src/assets/fonts/OFL.txt"
+        },
+        {
+          "name": "capa:origin",
+          "value": "저장소 static/fonts/archivo-800.woff2 사본(지금 앱 글꼴)"
+        }
+      ]
+    },
+    {
+      "bom-ref": "file:source-sans-vf-upright.woff2",
+      "type": "file",
+      "name": "source-sans-vf-upright.woff2",
+      "description": "Source Sans 3 (본문 글꼴 3.052 가변 · 바로 선 꼴)",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5f16566f7a40d39b339ad26be151fa5a1ab1f0c2574c7a2e619765584a1acbd8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "capa:source-path",
+          "value": "frontend/src/assets/fonts/source-sans-vf-upright.woff2"
+        },
+        {
+          "name": "capa:release-file",
+          "value": "assets/source-sans-vf-upright-BsWL4Kly.woff2"
+        },
+        {
+          "name": "capa:notice-file",
+          "value": "frontend/src/assets/fonts/SourceSans-OFL.txt"
+        },
+        {
+          "name": "capa:origin",
+          "value": "streamlit 1.63.0 꾸러미 static/static/media/SourceSansVF-Upright.ttf.BsWL4Kly.woff2 사본 · 고지는 adobe-fonts/source-sans LICENSE.md"
+        }
+      ]
+    },
+    {
+      "bom-ref": "file:material-symbols-rounded.woff2",
+      "type": "file",
+      "name": "material-symbols-rounded.woff2",
+      "description": "Material Symbols Rounded (아이콘 글꼴)",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "07e1957db2cb7881417a1507e03a21468ae31dd52069dffc4fa63d27fab7554d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "capa:source-path",
+          "value": "frontend/src/assets/fonts/material-symbols-rounded.woff2"
+        },
+        {
+          "name": "capa:release-file",
+          "value": "assets/material-symbols-rounded-Bc71WqoX.woff2"
+        },
+        {
+          "name": "capa:notice-file",
+          "value": "frontend/src/assets/fonts/MaterialSymbols-LICENSE.txt"
+        },
+        {
+          "name": "capa:origin",
+          "value": "streamlit 1.63.0 꾸러미 static/static/media/MaterialSymbols-Rounded.Bc71WqoX.woff2 사본"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "capa-simulation-frontend",
+      "dependsOn": [
+        "@tanstack/react-query@5.107.1",
+        "plotly.js-dist-min@3.7.0",
+        "react-dom@19.3.1",
+        "react@19.3.1",
+        "vega-embed@7.1.0",
+        "vega-lite@6.4.3",
+        "vega@6.4.0",
+        "zustand@5.1.0"
+      ]
+    },
+    {
+      "ref": "@tanstack/query-core@5.107.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "@tanstack/react-query@5.107.1",
+      "dependsOn": [
+        "@tanstack/query-core@5.107.1"
+      ]
+    },
+    {
+      "ref": "d3-array@3.2.4",
+      "dependsOn": [
+        "internmap@2.0.3"
+      ]
+    },
+    {
+      "ref": "d3-array@3.2.5",
+      "dependsOn": [
+        "internmap@2.0.3"
+      ]
+    },
+    {
+      "ref": "d3-color@3.1.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "d3-delaunay@6.0.6",
+      "dependsOn": [
+        "d3-delaunay@6.0.6/bundled/delaunator",
+        "d3-delaunay@6.0.6/bundled/robust-predicates"
+      ]
+    },
+    {
+      "ref": "d3-dispatch@3.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "d3-dsv@3.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "d3-ease@3.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "d3-force@3.0.1",
+      "dependsOn": [
+        "d3-dispatch@3.0.2",
+        "d3-quadtree@3.0.2",
+        "d3-timer@3.0.2"
+      ]
+    },
+    {
+      "ref": "d3-format@3.1.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "d3-geo@3.1.2",
+      "dependsOn": [
+        "d3-array@3.2.5"
+      ]
+    },
+    {
+      "ref": "d3-geo-projection@4.0.1",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "d3-geo@3.1.2"
+      ]
+    },
+    {
+      "ref": "d3-hierarchy@3.1.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "d3-interpolate@3.0.2",
+      "dependsOn": [
+        "d3-color@3.1.1"
+      ]
+    },
+    {
+      "ref": "d3-path@3.1.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "d3-quadtree@3.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "d3-scale@4.0.3",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "d3-format@3.1.3",
+        "d3-interpolate@3.0.2",
+        "d3-time-format@4.1.1",
+        "d3-time@3.1.1"
+      ]
+    },
+    {
+      "ref": "d3-scale-chromatic@3.1.1",
+      "dependsOn": [
+        "d3-color@3.1.1",
+        "d3-interpolate@3.0.2",
+        "d3-scale@4.0.3"
+      ]
+    },
+    {
+      "ref": "d3-shape@3.2.1",
+      "dependsOn": [
+        "d3-path@3.1.1"
+      ]
+    },
+    {
+      "ref": "d3-time@3.1.1",
+      "dependsOn": [
+        "d3-array@3.2.5"
+      ]
+    },
+    {
+      "ref": "d3-time-format@4.1.1",
+      "dependsOn": [
+        "d3-time@3.1.1"
+      ]
+    },
+    {
+      "ref": "d3-timer@3.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "internmap@2.0.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "json-stringify-pretty-compact@4.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "plotly.js-dist-min@3.7.0",
+      "dependsOn": [
+        "plotly.js-dist-min@3.7.0/bundled/assert",
+        "plotly.js-dist-min@3.7.0/bundled/buffer",
+        "plotly.js-dist-min@3.7.0/bundled/ieee754",
+        "plotly.js-dist-min@3.7.0/bundled/is-buffer",
+        "plotly.js-dist-min@3.7.0/bundled/maplibre-gl",
+        "plotly.js-dist-min@3.7.0/bundled/native-promise-only",
+        "plotly.js-dist-min@3.7.0/bundled/object-assign",
+        "plotly.js-dist-min@3.7.0/bundled/pad-left",
+        "plotly.js-dist-min@3.7.0/bundled/polybooljs",
+        "plotly.js-dist-min@3.7.0/bundled/repeat-string",
+        "plotly.js-dist-min@3.7.0/bundled/safe-buffer"
+      ]
+    },
+    {
+      "ref": "react@19.3.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "react-dom@19.3.1",
+      "dependsOn": [
+        "scheduler@0.28.0"
+      ]
+    },
+    {
+      "ref": "scheduler@0.28.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "topojson-client@3.1.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "vega@6.4.0",
+      "dependsOn": [
+        "vega-crossfilter@5.1.3",
+        "vega-dataflow@6.1.3",
+        "vega-encode@5.2.2",
+        "vega-event-selector@4.0.0",
+        "vega-expression@6.2.2",
+        "vega-force@5.1.3",
+        "vega-format@2.1.3",
+        "vega-functions@6.2.1",
+        "vega-geo@5.1.3",
+        "vega-hierarchy@5.1.3",
+        "vega-label@2.1.3",
+        "vega-loader@5.1.3",
+        "vega-parser@7.1.3",
+        "vega-projection@2.1.3",
+        "vega-regression@2.1.3",
+        "vega-runtime@7.1.3",
+        "vega-scale@8.1.3",
+        "vega-scenegraph@5.3.0",
+        "vega-statistics@2.0.0",
+        "vega-time@3.3.0",
+        "vega-transforms@5.2.2",
+        "vega-util@2.1.3",
+        "vega-view-transforms@5.2.2",
+        "vega-view@6.2.0",
+        "vega-voronoi@5.1.3",
+        "vega-wordcloud@5.1.3"
+      ]
+    },
+    {
+      "ref": "vega-canvas@2.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "vega-crossfilter@5.1.3",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "vega-dataflow@6.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-dataflow@6.1.3",
+      "dependsOn": [
+        "vega-format@2.1.3",
+        "vega-loader@5.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-embed@7.1.0",
+      "dependsOn": [
+        "json-stringify-pretty-compact@4.0.0",
+        "vega-embed@7.1.0/bundled/fast-json-patch",
+        "vega-embed@7.1.0/bundled/semver",
+        "vega-interpreter@2.3.2",
+        "vega-schema-url-parser@3.0.2",
+        "vega-themes@3.0.0",
+        "vega-tooltip@1.0.0"
+      ]
+    },
+    {
+      "ref": "vega-encode@5.2.2",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "d3-interpolate@3.0.2",
+        "vega-dataflow@6.1.3",
+        "vega-scale@8.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-event-selector@4.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "vega-expression@6.1.0",
+      "dependsOn": [
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-expression@6.2.2",
+      "dependsOn": [
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-force@5.1.3",
+      "dependsOn": [
+        "d3-force@3.0.1",
+        "vega-dataflow@6.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-format@2.1.3",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "d3-format@3.1.3",
+        "d3-time-format@4.1.1",
+        "vega-time@3.3.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-functions@6.2.1",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "d3-color@3.1.1",
+        "d3-ease@3.0.2",
+        "d3-geo@3.1.2",
+        "vega-dataflow@6.1.3",
+        "vega-expression@6.2.2",
+        "vega-scale@8.1.3",
+        "vega-scenegraph@5.3.0",
+        "vega-selections@6.1.5",
+        "vega-statistics@2.0.0",
+        "vega-time@3.3.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-geo@5.1.3",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "d3-color@3.1.1",
+        "d3-geo@3.1.2",
+        "vega-canvas@2.0.0",
+        "vega-dataflow@6.1.3",
+        "vega-projection@2.1.3",
+        "vega-statistics@2.0.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-hierarchy@5.1.3",
+      "dependsOn": [
+        "d3-hierarchy@3.1.3",
+        "vega-dataflow@6.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-interpreter@2.3.2",
+      "dependsOn": [
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-label@2.1.3",
+      "dependsOn": [
+        "vega-canvas@2.0.0",
+        "vega-dataflow@6.1.3",
+        "vega-scenegraph@5.3.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-lite@6.4.3",
+      "dependsOn": [
+        "json-stringify-pretty-compact@4.0.0",
+        "vega-event-selector@4.0.0",
+        "vega-expression@6.1.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-loader@5.1.3",
+      "dependsOn": [
+        "d3-dsv@3.0.2",
+        "topojson-client@3.1.0",
+        "vega-format@2.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-parser@7.1.3",
+      "dependsOn": [
+        "vega-dataflow@6.1.3",
+        "vega-event-selector@4.0.0",
+        "vega-functions@6.2.1",
+        "vega-scale@8.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-projection@2.1.3",
+      "dependsOn": [
+        "d3-geo-projection@4.0.1",
+        "d3-geo@3.1.2",
+        "vega-scale@8.1.3"
+      ]
+    },
+    {
+      "ref": "vega-regression@2.1.3",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "vega-dataflow@6.1.3",
+        "vega-statistics@2.0.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-runtime@7.1.3",
+      "dependsOn": [
+        "vega-dataflow@6.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-scale@8.1.3",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "d3-interpolate@3.0.2",
+        "d3-scale-chromatic@3.1.1",
+        "d3-scale@4.0.3",
+        "vega-time@3.3.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-scenegraph@5.3.0",
+      "dependsOn": [
+        "d3-path@3.1.1",
+        "d3-shape@3.2.1",
+        "vega-canvas@2.0.0",
+        "vega-loader@5.1.3",
+        "vega-scale@8.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-schema-url-parser@3.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "vega-selections@6.1.5",
+      "dependsOn": [
+        "d3-array@3.2.4",
+        "vega-expression@6.2.2",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-statistics@2.0.0",
+      "dependsOn": [
+        "d3-array@3.2.5"
+      ]
+    },
+    {
+      "ref": "vega-themes@3.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "vega-time@3.3.0",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "d3-time@3.1.1",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-tooltip@1.0.0",
+      "dependsOn": [
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-transforms@5.2.2",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "vega-dataflow@6.1.3",
+        "vega-statistics@2.0.0",
+        "vega-time@3.3.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-util@2.1.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "vega-view@6.2.0",
+      "dependsOn": [
+        "d3-array@3.2.5",
+        "d3-timer@3.0.2",
+        "vega-dataflow@6.1.3",
+        "vega-format@2.1.3",
+        "vega-functions@6.2.1",
+        "vega-runtime@7.1.3",
+        "vega-scenegraph@5.3.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-view-transforms@5.2.2",
+      "dependsOn": [
+        "vega-dataflow@6.1.3",
+        "vega-scenegraph@5.3.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-voronoi@5.1.3",
+      "dependsOn": [
+        "d3-delaunay@6.0.6",
+        "vega-dataflow@6.1.3",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "vega-wordcloud@5.1.3",
+      "dependsOn": [
+        "vega-canvas@2.0.0",
+        "vega-dataflow@6.1.3",
+        "vega-scale@8.1.3",
+        "vega-statistics@2.0.0",
+        "vega-util@2.1.3"
+      ]
+    },
+    {
+      "ref": "zustand@5.1.0",
+      "dependsOn": []
+    }
+  ]
+}
