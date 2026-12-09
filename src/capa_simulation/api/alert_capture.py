@@ -77,12 +77,12 @@ def captured(page: str, href: str) -> Iterator[list[dict[str, Any]]]:
                 return original_page()
             return page, href
 
-        alerts.emit = emit  # type: ignore[assignment]
+        alerts.emit = emit
         alerts.current_page = current_page
         try:
             yield bucket
         finally:
-            alerts.emit = original_emit  # type: ignore[assignment]
+            alerts.emit = original_emit
             alerts.current_page = original_page
     for note in bucket:
         if not note.get("page"):
