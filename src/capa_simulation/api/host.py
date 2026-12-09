@@ -10,6 +10,9 @@
 - `/assets/…` — 빌드 결과물의 지문 이름 파일. 1년 캐시, 없으면 진짜 404.
 - `/app/static/…` — 저장소 `static/`(글꼴 · 가이드 예시판 — 지금 주소 그대로).
 - 그 밖의 GET(점 없는 화면 주소) — `index.html`(`no-cache`). 라우터가 주소를 푼다.
+- 짝 없는 websocket(바꾸는 날 열려 있던 옛 Streamlit 탭이 다시 붙는 `/_stcore/stream` 등) — 받고
+  곧바로 닫는다(`close_stale_socket` — close 코드 1012 「서버 바뀜, 다시 붙어도 됨」). 오류 · 로그
+  traceback 없이 닫히고, 그 탭을 새로 읽으면 점 없는 주소라 새 화면(`index.html`)이 선다.
 
 **화면 껍데기로 떨어지지 않는 앞머리**(`NO_FALLBACK_PREFIXES`)는 시험이 못박는다 — Streamlit 이
 모르는 GET 에 `index.html` 200 을 내서 생긴 혼선을 되풀이하지 않는다. `/.vite/`(이름표 · 라이선스
@@ -70,6 +73,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import BaseRoute, Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.websockets import WebSocket
 
 from capa_simulation import settings
 from capa_simulation.api import heavy_gate, session_gate
@@ -103,6 +107,10 @@ NO_FALLBACK_PREFIXES: Final = (
     "/m/",
 )
 DEFAULT_WWW: Final = settings.PROJECT_ROOT / "frontend" / "release"
+# 짝 없는 websocket 을 닫는 코드 — 1012 Service Restart(서버가 바뀌었고 다시 붙어도 됨). 까닭 글은
+# 브라우저 개발 도구에만 보인다(125 바이트 아래 ASCII).
+STALE_SOCKET_CLOSE: Final = 1012
+STALE_SOCKET_REASON: Final = "capa: server changed - reload the page"
 STATIC_DIR: Final = settings.PROJECT_ROOT / "static"
 ASSET_CACHE: Final = "public, max-age=31536000, immutable"
 GZIP_MINIMUM_BYTES: Final = 500
@@ -280,14 +288,27 @@ def _no_fallback(path: str) -> bool:
     )
 
 
+async def close_stale_socket(scope: Scope, receive: Receive, send: Send) -> None:
+    """짝 없는 websocket 을 받고 곧바로 닫는다(모듈 설명 경로 표) — 파일 내주기(`StaticFiles`)는
+    http 만 받아 그대로 두면 단언 오류로 넘어지고 uvicorn 로그에 traceback 이 쌓인다. 수락 전 닫기
+    (핸드셰이크 403)는 close 코드가 브라우저에 닿지 않아 받은 뒤 닫는다."""
+    socket = WebSocket(scope, receive, send)
+    await socket.accept()
+    await socket.close(code=STALE_SOCKET_CLOSE, reason=STALE_SOCKET_REASON)
+
+
 class ScreenFiles(StaticFiles):
-    """빌드 결과물 내주기 — 점 없는 화면 주소는 `index.html`, 지문 자산은 오래 캐시."""
+    """빌드 결과물 내주기 — 점 없는 화면 주소는 `index.html`, 지문 자산은 오래 캐시. 뿌리 마운트라
+    짝 없는 websocket 도 여기로 온다(`close_stale_socket`)."""
 
     def __init__(self, directory: Path) -> None:
         super().__init__(directory=directory, html=True, check_dir=False)
         self.root = directory
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":
+            await close_stale_socket(scope, receive, send)
+            return
         if not (self.root / "index.html").is_file():
             response: Response = PlainTextResponse(MISSING_BUILD_TEXT, status_code=503)
             await response(scope, receive, send)
