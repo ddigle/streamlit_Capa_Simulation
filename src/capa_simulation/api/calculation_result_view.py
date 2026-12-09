@@ -14,8 +14,9 @@
 - **탭마다 창구 하나**(`unit-capacity` · `required` · `securement`) — 지금 화면처럼 열린 탭의 몫만
   짓는다. 세 창구 모두 공통 덩이(제목 · 조회 조건 줄 · 계산 밖 표지 · 멈춤)를 함께 싣는다.
 - **알림**은 지금 함수(`render_capacity_assumption_notice` · `alert_capacity_exclusions` ·
-  `alert_required_exclusions` · `alert_uncounted_demand`)를 그대로 부르고 표지만 받는다
-  (`alert_capture`). 범위 이름표 · 파일 고침 꼬리는 세션 대신 계산 대상에서 짓는다.
+  `alert_uncounted_demand`)를 그대로 부르고 표지만 받는다(`alert_capture`). 소요대수 제외 목록
+  셋 · 계획 쪽 둘은 세션 칸 없는 쌍둥이(`api/exclusion_lists`)로 짓는다. 범위 이름표 · 파일 고침
+  꼬리는 세션 대신 계산 대상에서 짓는다.
 - **공용 공정 칸**은 질의 `process`(여러 번 — 원본 이름) · `origin`(값을 보낸 화면 이름)이다.
   화면이 거는 공정은 「이 화면 선택지에 있는 것」 만이다(`shared_process.applied` 와 같은 규칙).
 - **소요대수 표 조건 카드 거름**은 질의 `f.<칸 이름>`(여러 번)이다. 선택지에 없는 값은 버린다
@@ -1120,7 +1121,7 @@ def required_alerts(ctx: Context) -> tuple[list[dict[str, Any]], list[dict[str, 
 def _required_lists(ctx: Context) -> tuple[list[Any], list[Any]]:
     """소요대수 탭 제외 목록 — (경로 쪽, 계획 쪽). 경로 쪽은 알림(ST-15 · ST-21 · ST-22)을 함께
     내므로 부르는 쪽이 `alert_capture.captured` 안에서 부른다. 본문 펼침 번호는 둘을 이은 차례다."""
-    from capa_simulation.components.required_exclusion_notice import (
+    from capa_simulation.api.exclusion_lists import (
         alert_required_exclusions,
         plan_exclusion_lists,
     )

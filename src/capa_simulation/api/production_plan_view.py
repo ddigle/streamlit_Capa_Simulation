@@ -1009,13 +1009,13 @@ def uncounted_demand_note(base: CalcSource, active: Mapping[str, Any]) -> dict[s
     데운다)과 같은 알림 `ST-04`(`alert_uncounted_demand` 의 몸을 `state_note` 로 — 안 그림). 계산이
     멈추면 그 오류는 계산 화면들이 말하므로 None 이다."""
     from capa_simulation import alerts
+    from capa_simulation.api.exclusion_lists import plan_exclusion_lists
     from capa_simulation.api.static_capa_view import process_labels
     from capa_simulation.components.required_exclusion_notice import (
         FULL_SCOPE,
         REQUIRED_LIST_NOTE_ON_PAGE,
         REQUIRED_LIST_NOTE_THIS_ROW,
         REQUIRED_LIST_PLACE,
-        plan_exclusion_lists,
         plan_side_counts,
         required_exclusion_message,
     )

@@ -423,7 +423,7 @@ def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
         counts = count_required_exclusions(
             summary.load_exclusions, summary.unrouted_loads, summary.required_exclusions
         )
-        from capa_simulation.components.required_exclusion_notice import plan_exclusion_lists
+        from capa_simulation.api.exclusion_lists import plan_exclusion_lists
 
         lists = plan_exclusion_lists(
             summary.load_exclusions,

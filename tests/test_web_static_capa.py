@@ -640,8 +640,8 @@ def test_the_calculation_routes_never_touch_the_streamlit_session(
         assert http(host, "GET", target).status == 200, target
     assert touched == []
     # 편집본처럼 저장 판이 아닌 계산 대상이면 서버가 꼬리를 정해 넘긴다(세션 칸 없이).
+    from capa_simulation.api.exclusion_lists import plan_exclusion_lists
     from capa_simulation.components.process_labels import ProcessLabels
-    from capa_simulation.components.required_exclusion_notice import plan_exclusion_lists
 
     rows = pd.DataFrame(
         [
