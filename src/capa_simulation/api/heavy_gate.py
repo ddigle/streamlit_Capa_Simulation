@@ -1,5 +1,5 @@
-# Purpose: 새 서버 무거운 계산 창구 앞 문 — 동시 상한 · 기다림 줄 · 같은 요청 합류 · 끊긴 요청
-# 빼기와 같은 내용 응답 기억.
+# Purpose: 새 서버 무거운 계산 창구 앞 문 — 동시 상한 · 기다림 줄(줄 차례 묻기) · 같은 요청 합류 ·
+# 끊긴 요청 빼기와 같은 내용 응답 기억.
 
 """무거운 계산 창구의 앞 문(장부 J2 · J3 — 긴 요청 · 메모리).
 
@@ -28,6 +28,10 @@
 - **기다림 상한**(`wait_seconds` — 기본 없음): 주면 자리를 그만큼 기다려도 못 얻은 요청에 503
   봉투(`error: busy` · `Retry-After`)로 답한다 — 앞단 끊김 값(장부 J1 — 사내 답 대기)보다 짧게
   두면 화면이 앞단의 HTML 504 대신 읽을 수 있는 거절을 받는다. 없으면 지금 앱처럼 끝까지 기다린다.
+- **줄 차례 묻기**(`GET …/gate/line` — 문이 스스로 답한다): 탭 표지(`X-Capa-Tab`)가 같은 요청
+  가운데 줄에서 가장 앞에 선 것의 차례(1부터 — 줄에 없으면 0)와 머리 띠 표지 글(「줄 n번째」)을
+  준다. 화면은 보이는 화면 몫 받기가 길어질 때만 짧게 거듭 묻는다(보드 7 (가) — 동시 상한 · 줄
+  안내). 문을 연(0) 서버도 「줄 없음」 으로 답한다.
 - 설정은 환경 변수 두 칸(`CAPA_WEB_HEAVY_LIMIT` — 0 이면 문을 연다(그대로 지남) ·
   `CAPA_WEB_HEAVY_WAIT_SECONDS`)이고 `wrap` 이 읽는다. 셈(`snapshot`)은 Admin 진단 · 재기 도구가
   읽는다.
@@ -81,6 +85,12 @@ BUSY_STATUS: Final = 503
 BUSY_CODE: Final = "busy"
 BUSY_TEXT: Final = "요청이 몰려 기다림이 길어졌습니다 — 잠시 뒤 다시 엽니다."
 BUSY_RETRY_SECONDS: Final = 5
+# 줄 차례 묻기(문이 스스로 답하는 가벼운 읽기 — 화면 값 창구 앞머리 밖) · 탭 표지 머리(화면
+# `api/client.ts` 가 모든 창구 요청에 싣는 `X-Capa-Tab` — `identity_gate.TAB_HEADER` 와 같은 이름) ·
+# 머리 띠 표지 글.
+LINE_PATH: Final = "/gate/line"
+TAB_HEADER: Final = b"x-capa-tab"
+LINE_TEXT: Final = "줄 {n}번째"
 # 문을 지난 요청 표지(요청 범위 칸) — 화면 쪽 응답 기억(`ResponseMemory`)은 이 표지가 든 요청에만
 # 쓴다. 문을 연(0) 서버 · 문을 꽂지 않은 앱은 지금처럼 요청마다 짓는다(물러서기 한 칸).
 GATED_KEY: Final = "capa.heavy_gate"
@@ -154,6 +164,34 @@ def read_wait(raw: str | None) -> float | None:
     return value if math.isfinite(value) and value > 0 else None
 
 
+def tab_of(scope: Scope) -> str:
+    """요청의 탭 표지(머리 값 — 없으면 빈 글). 줄 차례를 가르는 표지일 뿐 신원이 아니다."""
+    for name, value in scope.get("headers", []):
+        if bytes(name).lower() == TAB_HEADER:
+            return bytes(value).decode("latin-1").strip()
+    return ""
+
+
+def line_messages(position: int) -> list[Message]:
+    """줄 차례 답(봉투 꼴 200 — 바깥 `ApiHeaders` 가 창구 머리를 단다). 0 이면 표지 글 없음."""
+    data = {"position": position, "text": LINE_TEXT.format(n=position) if position else None}
+    body = json.dumps(
+        {"data": data, "alerts": [], "versions": {}}, ensure_ascii=False, separators=(",", ":")
+    ).encode("utf-8")
+    return [
+        {
+            "type": "http.response.start",
+            "status": 200,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode("ascii")),
+                (b"cache-control", b"no-store"),
+            ],
+        },
+        {"type": "http.response.body", "body": body},
+    ]
+
+
 def busy_messages() -> list[Message]:
     """기다림 상한을 넘긴 요청의 503 봉투(머리 `Retry-After`)."""
     body = json.dumps(
@@ -206,6 +244,8 @@ class _Slots:
         self.limit = limit
         self.active = 0
         self.waiting: deque[asyncio.Future[None]] = deque()
+        # 줄에 선 표 → 그 요청의 탭 표지(줄 차례 묻기 몫 — 표가 줄을 떠나면 함께 지운다).
+        self.tags: dict[asyncio.Future[None], str] = {}
         self.counts = counts
 
     def queued(self) -> int:
@@ -213,13 +253,27 @@ class _Slots:
         그 자리에서 줄에서 지운다)."""
         return len(self.waiting)
 
-    async def acquire(self, timeout: float | None) -> bool:
+    def position(self, tag: str) -> int:
+        """그 탭 표지 요청 가운데 줄에서 가장 앞에 선 것의 차례(1부터) — 줄에 없으면 0."""
+        if not tag:
+            return 0
+        at = 0
+        for ticket in list(self.waiting):
+            if ticket.done():
+                continue
+            at += 1
+            if self.tags.get(ticket) == tag:
+                return at
+        return 0
+
+    async def acquire(self, timeout: float | None, tag: str = "") -> bool:
         """자리를 얻으면 참, 기다림 상한을 넘기면 거짓. 취소되면 줄에서 빠진다."""
         if self.active < self.limit and not self.waiting:
             self.active += 1
             return True
         ticket: asyncio.Future[None] = asyncio.get_running_loop().create_future()
         self.waiting.append(ticket)
+        self.tags[ticket] = tag
         self.counts.queued_peak = max(self.counts.queued_peak, self.queued())
         try:
             await asyncio.wait({ticket}, timeout=timeout)
@@ -232,6 +286,7 @@ class _Slots:
         return False
 
     def _leave(self, ticket: asyncio.Future[None]) -> None:
+        self.tags.pop(ticket, None)
         if ticket.done() and not ticket.cancelled():
             # 빠지려는 순간 자리를 넘겨받았다 — 다음 차례로 넘긴다.
             self.release()
@@ -245,6 +300,7 @@ class _Slots:
     def release(self) -> None:
         while self.waiting:
             ticket = self.waiting.popleft()
+            self.tags.pop(ticket, None)
             if not ticket.done():
                 ticket.set_result(None)
                 return
@@ -257,6 +313,7 @@ class _Flight:
 
     key: tuple[Any, ...]
     request: Message
+    tag: str = ""
     done: asyncio.Event = field(default_factory=asyncio.Event)
     messages: list[Message] = field(default_factory=list)
     error: Exception | None = None
@@ -334,7 +391,23 @@ class HeavyGate:
             "wait_max_seconds": round(counts.wait_max_seconds, 3),
         }
 
+    def line_position(self, tag: str) -> int:
+        """이 이벤트 루프의 줄에서 그 탭 요청의 차례(문을 열었거나 줄이 없으면 0)."""
+        state = self._state
+        if self.limit <= 0 or state is None or state.loop is not asyncio.get_running_loop():
+            return 0
+        return state.slots.position(tag)
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope.get("type") == "http"
+            and str(scope.get("method", "")).upper() in HEAVY_METHODS
+            and route_path(scope) == LINE_PATH
+        ):
+            # 줄 차례 묻기 — 문을 연 서버도 답한다(「줄 없음」).
+            for message in line_messages(self.line_position(tab_of(scope))):
+                await send(message)
+            return
         if self.limit <= 0 or not is_heavy(scope):
             await self.app(scope, receive, send)
             return
@@ -348,7 +421,7 @@ class HeavyGate:
         key = request_key(scope)
         flight = state.flights.get(key)
         if flight is None:
-            flight = _Flight(key=key, request=dict(first))
+            flight = _Flight(key=key, request=dict(first), tag=tab_of(scope))
             state.flights[key] = flight
             inner = {**scope, GATED_KEY: True}
             flight.task = asyncio.ensure_future(self._fly(state, flight, inner))
@@ -384,7 +457,7 @@ class HeavyGate:
         """자리를 얻어 안쪽 앱을 한 번 부르고 보낸 메시지를 적는다(합류한 요청 모두가 받는다)."""
         slots = state.slots
         try:
-            got = await slots.acquire(self.wait_seconds)
+            got = await slots.acquire(self.wait_seconds, flight.tag)
         except asyncio.CancelledError:
             flight.done.set()
             raise

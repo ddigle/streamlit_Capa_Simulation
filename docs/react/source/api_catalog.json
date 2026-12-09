@@ -196,6 +196,20 @@
    ]
   },
   {
+   "id": "A15",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/gate/line",
+   "kind": "읽기(문이 스스로 답함)",
+   "long": "",
+   "used_by": "전부(머리 띠 줄 차례 표지)",
+   "functions": [
+    "line_position"
+   ],
+   "modules": [
+    "api.heavy_gate"
+   ]
+  },
+  {
    "id": "B01",
    "section": "B. 시나리오 · 리비전",
    "route": "GET /api/scenarios(보관본은 ?archived=)",

@@ -8,7 +8,7 @@ import './tokens/gen/tokens.css'
 import './styles/fonts.css'
 import './styles/shell.css'
 import './styles/screens.css'
-import { settleTabMark } from './api/client.ts'
+import { busyRetryDelay, retryBusy, settleTabMark } from './api/client.ts'
 import { installWriteWatch } from './api/writeWatch.ts'
 import { DevRoutes, isDevPath } from './dev/DevRoutes.tsx'
 import { trimmedPath } from './router/router.ts'
@@ -16,8 +16,9 @@ import { AppShell } from './shell/AppShell.tsx'
 import { watchDraftSource } from './state/draftSource.ts'
 import { installResumeNote } from './state/resume.ts'
 
+// 다시 받기는 무거운 계산 문의 바쁨 거절(503 busy)만 — 서버가 준 Retry-After 뒤 상한까지(api/client retryBusy). 그 밖 오류는 지금처럼 그대로 선다.
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: retryBusy, retryDelay: busyRetryDelay, refetchOnWindowFocus: false } },
 })
 // 탭 편집본 표지(저장 전 적용 편집)가 바뀌면 계산 질의를 낡힌다 — 지금 앱처럼 HOME 등이 편집본으로 다시 계산한다.
 watchDraftSource(queryClient)

@@ -20,6 +20,8 @@ export class ApiError extends Error {
   readonly detail: string | null
   /** 창구가 처리 못 한 오류(code 'unhandled' — 서버 UnhandledGate)의 오류 종류 · 첫 줄(개발자 몫만 — 아니면 빈 글). */
   readonly failure: { kind: string; line: string } | null
+  /** 거절 머리 `Retry-After`(초)를 ms 로 — 없거나 꼴이 틀리면 null(무거운 계산 문의 바쁨 거절이 단다). */
+  readonly retryAfterMs: number | null
 
   constructor(
     status: number,
@@ -27,6 +29,7 @@ export class ApiError extends Error {
     code: string | null = null,
     detail: string | null = null,
     failure: { kind: string; line: string } | null = null,
+    retryAfterMs: number | null = null,
   ) {
     super(`${kind}:${status}`)
     this.status = status
@@ -34,7 +37,37 @@ export class ApiError extends Error {
     this.code = code
     this.detail = detail
     this.failure = failure
+    this.retryAfterMs = retryAfterMs
   }
+}
+
+/** 무거운 계산 문의 바쁨 거절 코드(서버 heavy_gate.BUSY_CODE — 503 · `Retry-After`). */
+export const BUSY_CODE = 'busy'
+/** 바쁨 거절을 받은 읽기를 저절로 다시 받는 횟수 상한 — 넘으면 그 읽기는 오류로 서고 띠의 「다시 시도」 를 기다린다(오래 둔 탭이
+ *  끝없이 묻지 않게 — 받기는 창이 가려지면 react-query 가 멈춘다). */
+export const BUSY_RETRIES = 3
+/** `Retry-After` 가 없을 때 다시 받기까지(ms — 서버 BUSY_RETRY_SECONDS 와 같은 값). */
+export const BUSY_RETRY_FALLBACK_MS = 5_000
+
+export function isBusy(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.code === BUSY_CODE
+}
+
+/** 질의 다시 받기 판정(QueryClient 기본) — 바쁨 거절만 상한까지 다시 받는다(그 밖 오류는 지금처럼 다시 받지 않음). */
+export function retryBusy(failureCount: number, error: unknown): boolean {
+  return isBusy(error) && failureCount < BUSY_RETRIES
+}
+
+/** 다시 받기까지 — 서버가 준 `Retry-After` 를 따른다. */
+export function busyRetryDelay(_failureCount: number, error: unknown): number {
+  return isBusy(error) ? Math.max(0, error.retryAfterMs ?? BUSY_RETRY_FALLBACK_MS) : 0
+}
+
+/** `Retry-After` 머리(초 수만 — 날짜 꼴은 읽지 않음) → ms. */
+export function retryAfterOf(response: Response): number | null {
+  const raw = response.headers.get('Retry-After')
+  if (raw === null || !/^\s*\d+\s*$/.test(raw)) return null
+  return Number(raw.trim()) * 1000
 }
 
 /** 창구가 처리 못 한 오류의 봉투 코드(서버 stop_panel_view.UNHANDLED_CODE) — 바깥 틀이 그 화면 멈춤 판을 세운다(ScreenHost). */
@@ -149,7 +182,7 @@ export async function getJson<T>(path: string): Promise<T> {
     const { code, detail, failure } = await refusalOf(response)
     // 서버가 그 편집본 번호를 모른다(다시 섬 · 버림) — 표지를 비워 저장된 리비전으로 다시 묻는다.
     if (code === 'draft_not_found') forgetDraft()
-    throw new ApiError(response.status, 'http', code, detail, failure)
+    throw new ApiError(response.status, 'http', code, detail, failure, retryAfterOf(response))
   }
   const body = (await response.json()) as Envelope<T>
   markTableCsv(body.data, path)

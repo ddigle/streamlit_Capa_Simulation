@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_session_texts.py · 값 지문 1d652c3998728f8f
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_session_texts.py · 값 지문 444931b97bb75caa
 export const SESSION = {
   "paths": {
     "login": "/auth/sso/login",
@@ -57,7 +57,8 @@ export const SESSION = {
     "refreshLabel": "새로고침",
     "refreshTip": "이 탭에서 저장하지 않은 편집은 사라집니다",
     "cut": "응답이 오래 걸려 요청이 중간에 끊겼습니다 — 서버는 떠 있습니다.",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "busyStopped": "요청이 몰려 화면 값을 받지 못했습니다 — 서버는 떠 있습니다."
   },
   "notice": {
     "notice": "공지",

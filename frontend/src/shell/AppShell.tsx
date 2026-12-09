@@ -57,6 +57,7 @@ import { LoginGate } from './LoginGate.tsx'
 import { fill, PageTabs, shortText, type CloseManyMode } from './PageTabs.tsx'
 import { limitNotice } from './tabTexts.ts'
 import { Placeholder } from './Placeholder.tsx'
+import { QueueMark } from './QueueMark.tsx'
 import { RunStatus } from './RunStatus.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -595,6 +596,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
               }}
               runStatus={
                 <>
+                  {/* 무거운 계산 줄 차례(보드 7 (가)) — 받기가 길어지는 동안 줄에 섰으면 「줄 n번째」. */}
+                  <QueueMark active={active} />
                   {/* HOME 계산 단계 막대(개편 progress-stop) — 선 동안 회차 표지는 서지 않는다. */}
                   <HomeProgress active={active} />
                   <RunStatus active={active} />

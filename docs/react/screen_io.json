@@ -34,8 +34,8 @@
    "X": 41,
    "?": 0
   },
-  "catalog_rows": 215,
-  "catalog_rows_linked": 215
+  "catalog_rows": 216,
+  "catalog_rows_linked": 216
  },
  "groups": [
   {
@@ -24829,6 +24829,14 @@
      "by": [
       "화면",
       "components.intro_overlay"
+     ]
+    },
+    {
+     "id": "A15",
+     "route": "GET /api/gate/line",
+     "kind": "읽기(문이 스스로 답함)",
+     "by": [
+      "화면"
      ]
     },
     {

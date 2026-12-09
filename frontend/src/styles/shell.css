@@ -2106,6 +2106,15 @@ a.capa-button {
     display: inline;
   }
 }
+/* 줄 차례 표지(보드 7 (가) — 새 서버 무거운 계산 줄): 회차 표지 · HOME 단계 막대 바로 왼쪽, 단계 막대 글과 같은 0.72rem 흐린 글자 한 줄. */
+.capa-queue-mark {
+  align-self: center;
+  color: var(--capa-text-muted);
+  font-family: var(--capa-font-family);
+  font-size: 0.72rem;
+  line-height: 1.1rem;
+  white-space: nowrap;
+}
 .capa-run-status {
   display: flex;
   align-self: center;

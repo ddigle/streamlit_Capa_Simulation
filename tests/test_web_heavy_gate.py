@@ -636,3 +636,94 @@ def test_the_gate_never_imports_streamlit() -> None:
         env=narrow_child_env({"PYTHONPATH": str(PROJECT_ROOT / "src")}),
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+# --------------------------------------------------------------------------- 줄 차례 묻기
+async def _place(gate: HeavyGate, tab: str) -> tuple[int, str | None]:
+    call = await Call(heavy_gate.LINE_PATH, tab=tab).run(gate)
+    assert call.status == 200
+    assert call.header("cache-control") == "no-store"
+    data = json.loads(call.body)["data"]
+    return int(data["position"]), data["text"]
+
+
+def test_the_line_tells_each_tab_its_first_place_in_the_queue() -> None:
+    """줄 차례 묻기 — 탭마다 줄에서 가장 앞에 선 제 요청의 차례(1부터)와 표지 글, 자리를 얻었거나
+    줄에 없으면 0. 묻기는 문을 지나지 않고(무거운 셈 그대로) 안쪽 앱에 닿지 않는다."""
+    inner = HeldApp()
+    gate = HeavyGate(inner, limit=1)
+
+    async def go() -> list[tuple[int, str | None]]:
+        tasks = [asyncio.ensure_future(Call("/views/home?n=0", tab="t1").run(gate))]
+        await inner.wait_entered("/views/home?n=0")
+        for name, tab in (("n=1", "t2"), ("n=2", "t3"), ("n=3", "t2")):
+            tasks.append(asyncio.ensure_future(Call(f"/views/home?{name}", tab=tab).run(gate)))
+            await _settle()
+        seen = [await _place(gate, tab) for tab in ("t1", "t2", "t3", "t9")]
+        inner.let_go("/views/home?n=0")
+        await inner.wait_entered("/views/home?n=1")
+        seen += [await _place(gate, tab) for tab in ("t2", "t3")]
+        for name in ("n=1", "n=2", "n=3"):
+            await inner.wait_entered(f"/views/home?{name}")
+            inner.let_go(f"/views/home?{name}")
+            await _settle()
+        await asyncio.gather(*tasks)
+        seen.append(await _place(gate, "t2"))
+        return seen
+
+    seen = _run(go())
+    assert seen == [
+        (0, None),
+        (1, "줄 1번째"),
+        (2, "줄 2번째"),
+        (0, None),
+        (2, "줄 2번째"),
+        (1, "줄 1번째"),
+        (0, None),
+    ]
+    assert heavy_gate.LINE_PATH not in "".join(inner.calls)
+    assert gate.counts.heavy == 4
+    assert gate._state is not None and gate._state.slots.tags == {}
+
+
+def test_a_dropped_or_busy_request_leaves_the_line_and_its_tab_mark() -> None:
+    inner = HeldApp()
+    gate = HeavyGate(inner, limit=1, wait_seconds=0.05)
+
+    async def go() -> tuple[int, int]:
+        first = asyncio.ensure_future(Call("/views/home?n=0", tab="t1").run(gate))
+        await inner.wait_entered("/views/home?n=0")
+        leaving = Call("/views/home?n=1", tab="t2")
+        left = asyncio.ensure_future(leaving.run(gate))
+        await _settle()
+        before, _ = await _place(gate, "t2")
+        leaving.leave.set()
+        await left
+        busy = await Call("/views/home?n=2", tab="t3").run(gate)
+        assert busy.status == heavy_gate.BUSY_STATUS
+        after, _ = await _place(gate, "t2")
+        inner.let_go("/views/home?n=0")
+        await first
+        return before, after
+
+    assert _run(go()) == (1, 0)
+    assert gate._state is not None and gate._state.slots.tags == {}
+
+
+def test_an_open_gate_still_answers_the_line_with_no_place() -> None:
+    inner = HeldApp()
+    gate = HeavyGate(inner, limit=0)
+    assert _run(_place(gate, "t1")) == (0, None)
+    assert inner.calls == {}
+
+
+def test_the_line_inside_the_api_mount_carries_the_api_mark(gated_host: Any) -> None:
+    from asgi_driver import http
+
+    app, gate = gated_host
+    before = gate.snapshot()["heavy"]
+    line = http(app, "GET", f"/api/v1{heavy_gate.LINE_PATH}", headers={"x-capa-tab": "tab-a"})
+    assert line.status == 200, line.text
+    assert line.header("x-capa-api") == "1"
+    assert json.loads(line.body)["data"] == {"position": 0, "text": None}
+    assert gate.snapshot()["heavy"] == before
