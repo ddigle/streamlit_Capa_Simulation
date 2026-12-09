@@ -42,7 +42,7 @@ from capa_simulation.api import plan_workspace as pw
 from capa_simulation.api import production_plan_view as view
 from capa_simulation.api import scenario_edits, scenario_save
 from capa_simulation.api.drafts import DraftKey
-from capa_simulation.api.write_gate import grade_refusal, idempotent
+from capa_simulation.api.write_gate import grade_refusal, idempotent, once_per_body
 from capa_simulation.korea_time import kst_clock
 
 if TYPE_CHECKING:
@@ -1412,6 +1412,6 @@ def routes() -> list[Route]:
         Route(base + "/paste/{table}/template.csv", template_csv_route, methods=["GET"]),
         Route(base + "/virtual-product", virtual_options_route, methods=["GET"]),
         Route(base + "/virtual-product", virtual_register_route, methods=["POST"]),
-        Route(base + "/revision", idempotent(revision_save_route), methods=["POST"]),
+        Route(base + "/revision", once_per_body(idempotent(revision_save_route)), methods=["POST"]),
         Route(base + "/uncounted-demand", uncounted_route, methods=["GET"]),
     ]

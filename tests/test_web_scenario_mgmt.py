@@ -253,7 +253,9 @@ def test_clone_shift_archive_restore_and_delete(host: Any) -> None:
     clone_id = cloned["data"]["scenario_id"]
     assert cloned["data"]["notices"][0]["text"] == "시험 복제본을 저장했습니다."
     assert clone_id in {item.scenario_id for item in _repository().list_scenarios()}
-    status, again = _post(host, f"/api/v1/scenario-mgmt/clone{source}", fields)
+    # 같은 이름의 다른 본문은 새 쓰기라 저장소의 이름 유일이 받는다.
+    other = {**fields, "revision_name": "다른 초기 리비전"}
+    status, again = _post(host, f"/api/v1/scenario-mgmt/clone{source}", other)
     assert status == 409 and again["error"] == "create_refused"
     # 새 시나리오의 초기 리비전을 불러올 수 있다(막힘 없음 · 프리셋 조회기간).
     status, activation = _get(
@@ -500,9 +502,10 @@ def test_store_wall_refusals_come_back_as_a_403_with_the_grade_text(host: Any) -
 def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) -> None:
     """화면(`frontend/src/api/scenarioMgmt.ts` 의 `postJson`)은 누름마다 새 요청 열쇠를 싣는다 —
     같은 열쇠 거름(write_gate)은 이 창구들의 둘째 요청을 거르지 않는다. 장부
-    (`test_write_entry_points.LEDGER`)에 적은 실제 거름이 같은 본문의 둘째 요청을 막는다: 이름 유일
-    (복제 · 연도 Shift), 버전 대조(목록 저장 · 공식 지정), 상태 바꾸기(보관 · 되돌리기 · 영구
-    삭제). 저장소는 한 번만 바뀐다."""
+    (`test_write_entry_points.LEDGER`)에 적은 거름이 같은 본문의 둘째 요청을 막는다: 같은 본문
+    (복제 · 연도 Shift — 첫 성공 답을 그대로 받는다), 버전 대조(목록 저장 · 공식 지정), 상태
+    바꾸기(보관 · 되돌리기 · 영구 삭제). 저장소는 한 번만 바뀐다. 같은 이름의 다른 본문은 새 쓰기라
+    이름 유일이 받고, 다른 이름은 따로 선다."""
     repository = _repository()
     _status, body = _get(host, VIEW)
     loaded = body["data"]["loaded"]
@@ -514,7 +517,7 @@ def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) 
             if item.scenario_name == name
         )
 
-    # 이름 유일 — 복제 · 연도 Shift.
+    # 같은 본문 — 복제 · 연도 Shift. 둘째는 첫 성공 답, 같은 이름의 다른 본문은 이름 유일.
     clone = {
         "scenario_name": "두 번 누른 복제본",
         "source_code": "DEMO-PRESS-01",
@@ -527,12 +530,23 @@ def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) 
     assert status == 200, first
     clone_id = first["data"]["scenario_id"]
     status, again = _post(host, target, clone, key="press-clone-2")
-    assert (status, again["error"]) == (409, "create_refused")
+    assert status == 200 and again == first, again
     assert named("두 번 누른 복제본") == 1
+    status, again = _post(host, target, {**clone, "note": "고친 메모"}, key="press-clone-3")
+    assert (status, again["error"]) == (409, "create_refused")
+    status, other = _post(
+        host, target, {**clone, "scenario_name": "다른 이름 복제본"}, key="press-clone-4"
+    )
+    assert status == 200 and other["data"]["scenario_id"] != clone_id, other
+    assert named("두 번 누른 복제본") == 1 and named("다른 이름 복제본") == 1
     shift = {"revision_id": loaded["revision_id"], "years": 1, "name": "두 번 누른 Shift"}
     status, first = _post(host, "/api/v1/scenario-mgmt/shift", shift, key="press-shift-1")
     assert status == 200, first
     status, again = _post(host, "/api/v1/scenario-mgmt/shift", shift, key="press-shift-2")
+    assert status == 200 and again == first, again
+    status, again = _post(
+        host, "/api/v1/scenario-mgmt/shift", {**shift, "note": "고친 메모"}, key="press-shift-3"
+    )
     assert (status, again["error"]) == (409, "create_refused")
     assert named("두 번 누른 Shift") == 1
 

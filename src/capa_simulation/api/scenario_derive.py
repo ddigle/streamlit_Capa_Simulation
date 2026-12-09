@@ -49,6 +49,7 @@ from capa_simulation.api.scenario_mgmt import (
     _repository,
     _text,
 )
+from capa_simulation.api.write_gate import once_per_body
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -736,7 +737,7 @@ def routes() -> list[Route]:
     """`scenario_mgmt.routes()` 가 함께 싣는다."""
     return [
         Route("/scenario-mgmt/merge/preview", merge_preview_route, methods=["GET"]),
-        Route("/scenario-mgmt/merge", _posting(merge_save_route), methods=["POST"]),
+        Route("/scenario-mgmt/merge", once_per_body(_posting(merge_save_route)), methods=["POST"]),
         Route("/scenario-mgmt/extra/preview", extra_preview_route, methods=["GET"]),
-        Route("/scenario-mgmt/extra", _posting(extra_save_route), methods=["POST"]),
+        Route("/scenario-mgmt/extra", once_per_body(_posting(extra_save_route)), methods=["POST"]),
     ]

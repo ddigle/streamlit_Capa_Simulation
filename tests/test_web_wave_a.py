@@ -496,6 +496,103 @@ def test_a_double_press_running_together_writes_once(app: Any) -> None:
     assert sorted(replayed for _s, _p, replayed in results) == [False, True]
 
 
+def _answer(data: dict[str, Any]) -> Any:
+    from starlette.responses import JSONResponse
+
+    return JSONResponse({"data": data, "alerts": [], "versions": {}})
+
+
+def test_the_key_books_keep_only_written_answers() -> None:
+    """요청 열쇠 거름은 쓴 답만 남긴다 — 200 답이라도 업무 거절(`refusal` · `refused`)이면 열쇠를
+    지워 같은 열쇠로 다시 보낸 요청(「변경 버림」 체크 뒤 등)은 다시 시도한다. `"refused": 0` ·
+    `"refusal": None` 처럼 거절이 아닌 칸은 쓴 답이다."""
+    import asyncio
+
+    assert write_gate.refused_answer(200, {"refusal": {"code": "pending", "text": "x"}})
+    assert write_gate.refused_answer(200, _answer({"refused": {"code": "c", "message": "m"}}))
+    assert write_gate.refused_answer(200, _answer({"refusal": "글 거절"}))
+    assert write_gate.refused_answer(409, {"ok": True})
+    assert not write_gate.refused_answer(200, _answer({"refused": 0, "refusal": None}))
+    assert not write_gate.refused_answer(200, {"post_id": "p1"})
+
+    def retried(refusal: Any) -> tuple[int, Any, Any]:
+        book = write_gate.IdempotencyBook()
+        answers = iter([refusal, {"ok": True}])
+        calls: list[int] = []
+
+        def work() -> tuple[int, Any]:
+            calls.append(1)
+            return 200, next(answers)
+
+        book.run("s", "key-12345678", work)
+        again = book.run("s", "key-12345678", work)
+        replay = book.run("s", "key-12345678", work)
+        return len(calls), again, replay
+
+    for refusal in (
+        {"refusal": {"code": "pending", "text": "적용 전 편집"}},
+        _answer({"refused": {"code": "pending", "message": "적용 전 편집", "status": 409}}),
+    ):
+        calls, again, replay = retried(refusal)
+        assert calls == 2 and again == (200, {"ok": True}, False)
+        assert replay == (200, {"ok": True}, True)
+
+    async def keyed() -> list[Any]:
+        book = write_gate.AsyncIdempotency()
+        calls: list[int] = []
+
+        async def work() -> Any:
+            calls.append(1)
+            refused = {"refusal": {"code": "seen_missing", "text": "x"}}
+            return _answer(refused if len(calls) == 1 else {"saved": True})
+
+        slot = ("s", "key-12345678")
+        answers = [await book.run(slot, work) for _ in range(3)]
+        return [len(calls), *(json.loads(bytes(item.body))["data"] for item in answers)]
+
+    calls, *bodies = asyncio.run(keyed())
+    assert calls == 2 and bodies[1] == bodies[2] == {"saved": True}
+
+
+def test_the_same_body_book_writes_a_body_once_and_retries_a_refusal() -> None:
+    """같은 본문 거름 — 같은 칸 둘째 요청은 처리기를 부르지 않고 첫 성공 답을 받고(겹치면 기다림),
+    다른 본문은 따로 쓰고, 거절 답 · 창이 지난 칸은 다시 시도한다."""
+    import asyncio
+    import time
+
+    book = write_gate.SameBody()
+    calls: list[str] = []
+
+    def worker(name: str, answer: dict[str, Any], hold: float = 0.0) -> Any:
+        async def work() -> Any:
+            calls.append(name)
+            await asyncio.sleep(hold)
+            return _answer(answer)
+
+        return work
+
+    async def both() -> tuple[Any, Any]:
+        first = asyncio.create_task(book.run(("s", "a"), worker("a", {"saved": True}, 0.2)))
+        await asyncio.sleep(0.05)
+        second = asyncio.create_task(book.run(("s", "a"), worker("a2", {"saved": True})))
+        return await first, await second
+
+    first, second = asyncio.run(both())
+    assert calls == ["a"] and second is first
+    again = asyncio.run(book.run(("s", "a"), worker("a3", {"saved": True})))
+    assert calls == ["a"] and again is first
+    asyncio.run(book.run(("s", "b"), worker("b", {"saved": True})))
+    assert calls == ["a", "b"]
+    refused = {"refusal": {"code": "name_taken", "text": "같은 이름"}}
+    asyncio.run(book.run(("s", "c"), worker("c", refused)))
+    asyncio.run(book.run(("s", "c"), worker("c2", {"saved": True})))
+    assert calls == ["a", "b", "c", "c2"]
+    book.keep_seconds = 0.01
+    time.sleep(0.05)
+    asyncio.run(book.run(("s", "a"), worker("a4", {"saved": True})))
+    assert calls == ["a", "b", "c", "c2", "a4"]
+
+
 def test_execution_management_hides_unfinished_cards_for_a_non_developer(
     app: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

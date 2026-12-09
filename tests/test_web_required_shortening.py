@@ -427,6 +427,24 @@ def test_a_baseline_freezes_the_plan_it_was_shown_and_refuses_a_changed_one(host
     assert load_shortening_baselines(database) == ()
 
 
+def test_a_second_baseline_save_with_the_same_body_gets_the_first_answer(host: Any) -> None:
+    """화면은 누름마다 새 요청을 보낸다 — 같은 질의 · 본문의 둘째 기준선 저장은 쓰지 않고 첫 성공
+    답을 받는다(같은 본문 거름 — 장부 `SAME_BODY`, 지금 앱 `write_once` 의 입력 지문 몫). 이름이
+    다르면 따로 선다."""
+    from capa_simulation.persistence.equipment_cache import load_shortening_baselines
+
+    database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
+    token = _blocks(host)["required_shortening/save"]["token"]
+    target = f"/api/v1/shortening/baselines?{DAY}"
+    status, first = _send(host, "POST", target, {"name": "B", "token": token})
+    assert status == 200 and first["data"]["result"] == "saved", first
+    status, again = _send(host, "POST", target, {"name": "B", "token": token})
+    assert status == 200 and again == first, again
+    status, other = _send(host, "POST", target, {"name": "C", "token": token})
+    assert status == 200 and other["data"]["result"] == "saved", other
+    assert sorted(summary.name for summary in load_shortening_baselines(database)) == ["B", "C"]
+
+
 def test_records_and_the_goal_check_what_was_seen(host: Any) -> None:
     from capa_simulation.persistence.equipment_cache import (
         load_shortening_progress_log,

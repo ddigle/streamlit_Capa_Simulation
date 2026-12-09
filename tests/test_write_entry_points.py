@@ -7,10 +7,11 @@
 적는다. 쓰기 이름은 저장소 클래스에서 쓰기 트랜잭션(`_write_transaction`)을 여는 메서드와, 화면 밖
 모듈에서 그것을 부르는 공개 함수다. 장부에 없는 쓰기 호출이 생기면 실패한다 — 새 쓰기마다 한 줄을
 요구하는 일부러 둔 마찰이다. 세대 대조 없이 덧붙이기만 하는 쓰기가 남지 않게 한다(AGENTS 9장 「쓰기
-콜백은 빠른 두 번 누름을 거른다」). 새 서버 창구는 세션 · 회차가 없어 세대 거름 대신 요청 열쇠로
-거르거나(`SAME_KEY` · `KEY_AND_TEXT` — 시험이 그 거름을 지나는지 본다) 저장소 · 처리기의 대조로
-받는다. 창구 함수는 화면 쪽이라 쓰기 이름(감싼 공개 함수)으로 세지 않는다 — 세면 `publish` ·
-`clone` · `restore` 같은 짧은 창구 이름이 쓰기 이름이 되어 화면의 모든 같은 이름 부름이 쓰기가 된다.
+콜백은 빠른 두 번 누름을 거른다」). 새 서버 창구는 세션 · 회차가 없어 세대 거름 대신 요청 열쇠 ·
+본문 지문으로 거르거나(`SAME_KEY` · `KEY_AND_TEXT` · `SAME_BODY` — 시험이 그 거름을 지나는지 본다)
+저장소 · 처리기의 대조로 받는다. 창구 함수는 화면 쪽이라 쓰기 이름(감싼 공개 함수)으로 세지 않는다 —
+세면 `publish` · `clone` · `restore` 같은 짧은 창구 이름이 쓰기 이름이 되어 화면의 모든 같은 이름
+부름이 쓰기가 된다.
 
 **겹친 저장** — 스피너 도는 저장 중 둘째 누름이 닿으면 Streamlit 은 돌던 회차에 멈춤을 걸고 둘째
 회차를 세운다. 첫 회차는 쓰기를 마친 뒤 다음 세션 칸 접근에서 끊겨 알림·세대 올리기를 하지
@@ -93,6 +94,13 @@ KEY_AND_TEXT = (
     "열쇠 + 입력 지문 — 같은 본문 열쇠·같은 글의 둘째 요청은 쓰지 않고 든 결과를 돌려준다(새 서버 "
     "표준 목표 `ONCE` — 지금 write_once_value 의 몫). 화면은 창 세대마다 열쇠 하나를 싣고, 열쇠 "
     "없는 요청은 422 로 쓰지 않는다"
+)
+# 화면이 누름마다 새 열쇠를 싣는 덧붙이는 쓰기(복제 · 파생 · 연도 Shift · 기준선 · 신규 리비전
+# 저장)는 열쇠 대신 본문 지문으로 거른다 — 지금 write_once 의 입력 지문 몫(규칙 9장).
+SAME_BODY = (
+    "같은 본문 — 새 서버 write_gate `once_per_body` 가 같은 사람·탭·경로의 같은 질의·본문 둘째 "
+    "요청에 쓰지 않고 첫 성공 답을 돌려준다(첫 요청이 돌면 기다림 · 끝난 뒤 SAME_BODY_SECONDS 창). "
+    "창 밖은 저장소의 이름 유일 · 본 최신 대조가 받는다"
 )
 
 _PAGES = "app_pages"
@@ -344,9 +352,9 @@ LEDGER: dict[tuple[str, str, str], str] = {
     (f"{_PARTS}/manual_downtime_tab.py", "_render_editor", "save_manual_downtime"): START_POINT,
     # ---- 새 서버 쓰기 창구(`api/`). 화면은 저장 중 단추를 쥐어 둘째 누름을 보내지 않고, 서버는
     # 아래 거름으로 받는다. `SAME_KEY` 줄은 write_gate 감싸개(`idempotent` · `_posting` ·
-    # `_writing` · VOC `_write`)를 모든 길이 지나야 한다(시험이 본다). 감싸개를 지나도 화면이
-    # 누름마다 새 열쇠를 싣는 창구(시나리오 관리 · 사이드바 저장 · 등록 · 자동 갱신)는 실제
-    # 거름으로 적고, 다른 열쇠 둘째 요청이 한 번만 쓰거나 거절되는지 거동 시험이 본다
+    # `_writing` · VOC `_write`)를, `SAME_BODY` 줄은 `once_per_body` 를 모든 길이 지나야 한다(시험이
+    # 본다). 감싸개를 지나도 화면이 누름마다 새 열쇠를 싣는 그 밖의 창구(시나리오 관리 · 등록 · 자동
+    # 갱신)는 실제 거름으로 적고, 다른 열쇠 둘째 요청이 한 번만 쓰거나 거절되는지 거동 시험이 본다
     # (`tests/test_web_scenario_{mgmt,derive,save,register,register_db}.py` ·
     # `tests/test_web_auto_update.py` 의 둘째 요청 · 같은 이름 시험).
     # 관리 영역 — 편집 시작 version · 판 대조, 붙여넣기는 확인받은 통째 교체(같은 표면 쓰지 않음).
@@ -395,25 +403,27 @@ LEDGER: dict[tuple[str, str, str], str] = {
     ),
     (_api("home_settings"), "save_main_case", "replace_global_main_case"): VERSION_CHECK,
     (_api("home_settings"), "save_past", "replace_global_past_data"): VERSION_CHECK,
-    # 신규 리비전 저장 — 그 탭이 불러올 때 본 최신(모르면 거절 — 저장소가 쓰기 잠금 안에서 대조)과
-    # 생산 계획 화면의 편집본 판. 같은 누름의 둘째 요청은 탭이 새 리비전으로 옮겨 거절된다.
-    (_api("production_plan"), "revision_save_sync", "save_revision"): VERSION_CHECK,
-    # 새 시나리오를 짓는 넷(머지 · 덧씌우기 · 복제 · 연도 Shift · 원천 등록)은 저장소가 같은 이름을
-    # 거절한다. 목록 저장은 본 이름 · 차례, 공식 지정은 본 공식 번호를 대조한다. 보관 · 되돌리기 ·
-    # 영구 삭제는 대상 상태가 이미 바뀌었으면 「없음」 으로 거절한다.
-    (_api("scenario_derive"), "_save", "create_scenario"): NAME_UNIQUE,
+    # 신규 리비전 저장(사이드바 · 생산 계획 화면) — 같은 본문의 둘째 요청은 첫 답이다. 창 밖은 그
+    # 탭이 불러올 때 본 최신(모르면 거절 — 저장소가 쓰기 잠금 안에서 대조)과 생산 계획 화면의 편집본
+    # 판.
+    (_api("production_plan"), "revision_save_sync", "save_revision"): SAME_BODY,
+    # 새 시나리오를 짓는 넷(머지 · 덧씌우기 · 복제 · 연도 Shift)은 같은 본문의 둘째 요청이 첫 답이고
+    # 창 밖은 저장소가 같은 이름을 거절한다. 원천 등록은 같은 이름 거절이다(규칙 9장 — 쓰기 앞 사내
+    # 조회). 목록 저장은 본 이름 · 차례, 공식 지정은 본 공식 번호를 대조한다. 보관 · 되돌리기 · 영구
+    # 삭제는 대상 상태가 이미 바뀌었으면 「없음」 으로 거절한다.
+    (_api("scenario_derive"), "_save", "create_scenario"): SAME_BODY,
     (_api("scenario_mgmt"), "list_save_route", "apply_scenario_list_edits"): VERSION_CHECK,
     (_api("scenario_mgmt"), "archive_route", "archive_scenario"): STATE_CHANGE,
     (_api("scenario_mgmt"), "restore_route", "restore_scenario"): STATE_CHANGE,
     (_api("scenario_mgmt"), "delete_route", "delete_scenario"): STATE_CHANGE,
     (_api("scenario_mgmt"), "official_route", "publish_official_revision"): VERSION_CHECK,
-    (_api("scenario_mgmt"), "clone_route", "create_scenario"): NAME_UNIQUE,
-    (_api("scenario_mgmt"), "shift_save_route", "create_scenario"): NAME_UNIQUE,
+    (_api("scenario_mgmt"), "clone_route", "create_scenario"): SAME_BODY,
+    (_api("scenario_mgmt"), "shift_save_route", "create_scenario"): SAME_BODY,
     (_api("scenario_register"), "db_save_route", "save_bigdataquery_scenario"): NAME_UNIQUE,
     (_api("scenario_register"), "csv_save_route", "save_bigdataquery_scenario"): NAME_UNIQUE,
-    # 필요 단축 일정 — 기준선은 같은 이름 거절, 기록은 본 값, 목표는 본 version, 공용 조건은 같은
-    # 값이면 쓰지 않는다(모듈 머리말).
-    (_api("shortening_writes"), "save_baseline", "save_shortening_baseline"): NAME_UNIQUE,
+    # 필요 단축 일정 — 기준선은 같은 본문의 둘째 요청이 첫 답(창 밖은 같은 이름 거절), 기록은 본 값,
+    # 목표는 본 version, 공용 조건은 같은 값이면 쓰지 않는다(모듈 머리말).
+    (_api("shortening_writes"), "save_baseline", "save_shortening_baseline"): SAME_BODY,
     (_api("shortening_writes"), "delete_baseline", "delete_shortening_baseline"): STATE_CHANGE,
     (_api("shortening_writes"), "save_record", "save_shortening_progress_entry"): VERSION_CHECK,
     (_api("shortening_writes"), "delete_record", "delete_shortening_progress_entry"): (
@@ -712,10 +722,23 @@ def _api_trees() -> dict[str, ast.Module]:
     }
 
 
-class _GateMap:
-    """창구 모듈들의 감싸개 이름 · 부모 지도 · 들인 이름을 한 번 지어 두고 묻는다."""
+def _body_gate_reference(node: ast.AST) -> bool:
+    """`once_per_body(...)` 부름(같은 본문 거름)."""
+    return isinstance(node, ast.Call) and _call_name(node) == "once_per_body"
 
-    def __init__(self, trees: dict[str, ast.Module]) -> None:
+
+class _GateMap:
+    """창구 모듈들의 감싸개 이름 · 부모 지도 · 들인 이름을 한 번 지어 두고 묻는다. 감싸개는 기본이
+    요청 열쇠 거름(`idempotent` · `BOOK.run`)이고, `base` · `reference` 로 같은 본문 거름
+    (`once_per_body`)을 본다."""
+
+    def __init__(
+        self,
+        trees: dict[str, ast.Module],
+        *,
+        base: str = "idempotent",
+        reference: Callable[[ast.AST], bool] = _gate_reference,
+    ) -> None:
         self.trees = trees
         self.parents = {
             module: {
@@ -739,16 +762,16 @@ class _GateMap:
                     held = self.imports.setdefault((module, source), {})
                     for item in node.names:
                         held.setdefault(item.name, set()).add(item.asname or item.name)
-        # 감싸개 = `idempotent` 자신과, 일(인자)을 받아 감싸개를 여는 모듈 수준 함수(인자 없는 창구
-        # 표 함수 `routes()` 는 아니다).
+        # 감싸개 = `base` 자신과, 일(인자)을 받아 감싸개를 여는 모듈 수준 함수(인자 없는 창구 표
+        # 함수 `routes()` 는 아니다).
         self.wrappers = {
-            module: {"idempotent"}
+            module: {base}
             | {
                 node.name
                 for node in tree.body
                 if isinstance(node, _FunctionNode)
                 and node.args.args
-                and any(map(_gate_reference, ast.walk(node)))
+                and any(map(reference, ast.walk(node)))
             }
             for module, tree in trees.items()
         }
@@ -871,6 +894,50 @@ def test_same_key_entries_are_served_only_through_the_write_gate() -> None:
         assert gates.served(_api_module(key[0]), key[1]), (
             f"{key} 는 SAME_KEY 줄인데 write_gate 를 지나지 않는 길이 있다"
         )
+
+
+def test_same_body_entries_and_only_they_are_served_through_the_body_gate() -> None:
+    """`SAME_BODY` 줄의 창구 함수는 모든 부르는 자리가 같은 본문 거름(`once_per_body`)을 지나고,
+    그 거름을 지나는 새 서버 쓰기는 그 줄이다(덧붙이는 쓰기 다섯 — 규칙 9장)."""
+    gates = _GateMap(_api_trees(), base="once_per_body", reference=_body_gate_reference)
+    api_writes = [key for key in _write_calls() if key[0].startswith(f"{_API}/")]
+    same_body = [key for key in api_writes if LEDGER.get(key) == SAME_BODY]
+    assert len(same_body) == 5, same_body
+    for key in api_writes:
+        served = gates.served(_api_module(key[0]), key[1])
+        if LEDGER.get(key) == SAME_BODY:
+            assert served, f"{key} 는 SAME_BODY 줄인데 once_per_body 를 지나지 않는 길이 있다"
+        else:
+            assert not served, f"{key} 는 once_per_body 를 지난다 — 장부를 SAME_BODY 로 고친다"
+
+
+def test_the_body_gate_net_catches_a_route_that_skips_it() -> None:
+    """같은 본문 그물이 감싼 창구(열쇠 감싸개를 안에 둔 꼴 포함)는 지나게 두고, 맨 이름 · 열쇠
+    감싸개만 지난 창구는 잡는다."""
+    gated = """
+def _save(body):
+    repository.create_scenario(body)
+
+def clone_route(request, body):
+    return _save(body)
+
+def routes():
+    return [Route("/clone", once_per_body(_posting(clone_route)))]
+"""
+    keyed = gated.replace("once_per_body(_posting(clone_route))", "_posting(clone_route)")
+    bare = gated.replace(
+        'Route("/clone", once_per_body(_posting(clone_route)))]',
+        'Route("/clone", once_per_body(_posting(clone_route))), Route("/again", clone_route)]',
+    )
+
+    def served(text: str) -> bool:
+        return _GateMap(
+            {"one": ast.parse(text)}, base="once_per_body", reference=_body_gate_reference
+        ).served("one", "_save")
+
+    assert served(gated)
+    assert not served(keyed)
+    assert not served(bare)
 
 
 def _once_lines(scope: ast.AST, method: str) -> list[int]:

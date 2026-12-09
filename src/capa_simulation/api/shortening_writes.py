@@ -18,8 +18,9 @@
 `plan_changed`
 다 — 「보지 않은 계획」 을 얼리지 않는다. 거절 규칙(샘플 fleet · 공식 발행 쌍 아님)도 서버가 본다.
 
-두 번 누름은 화면이 단추를 잠가 막고, 서버는 저장소의 대조가 받는다 — 기준선은 같은 이름 거절,
-기록은 본 값(`expectedDays`) 대조, 목표는 본 version 대조(같은 값이면 「바뀐 것이 없음」).
+두 번 누름은 화면이 단추를 잠가 막고, 서버도 거른다 — 기준선은 같은 질의 · 본문의 둘째 요청이 첫
+답(`write_gate.once_per_body` — 창 밖은 저장소의 같은 이름 거절), 기록은 본 값(`expectedDays`) 대조,
+목표는 본 version 대조(같은 값이면 「바뀐 것이 없음」).
 """
 
 from __future__ import annotations
@@ -31,6 +32,8 @@ from typing import Any, Final
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
+
+from capa_simulation.api.write_gate import once_per_body
 
 PLAN_CHANGED: Final = (
     "화면을 연 뒤 계획이 바뀌었습니다(다른 사용자의 설비 · Cut-off · 시나리오 저장이나 날짜가 "
@@ -582,7 +585,7 @@ def _route(handler: Handler) -> Callable[[Request], Any]:
 
 def routes() -> list[Route]:
     return [
-        Route("/shortening/baselines", _route(save_baseline), methods=["POST"]),
+        Route("/shortening/baselines", once_per_body(_route(save_baseline)), methods=["POST"]),
         Route("/shortening/baselines/{baseline_id}", _route(delete_baseline), methods=["DELETE"]),
         Route("/shortening/cumulative/weeks/{week}", _route(save_record), methods=["PUT"]),
         Route("/shortening/cumulative/weeks/{week}", _route(delete_record), methods=["DELETE"]),

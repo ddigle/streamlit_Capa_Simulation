@@ -1,15 +1,22 @@
-# Purpose: 새 서버 쓰기 창구의 같은 요청 거름 · 본문 읽기 · 결과 알림 꼴을 한 곳에 둔다.
+# Purpose: 새 서버 쓰기 창구의 같은 요청 · 같은 본문 거름 · 본문 읽기 · 결과 알림 꼴을 한 곳에 둔다.
 
 """쓰기 창구 공용 몫.
 
 - **같은 요청 거름.** 화면은 쓰기마다 `Idempotency-Key` 머리를 싣는다(폼 한 세대 · 누름 하나에 열쇠
   하나). 같은 열쇠(같은 탭 표지 · 같은 경로)가 다시 오면 쓰지 않고 첫 응답을 그대로 돌려준다 — 지금
   화면의 `write_guard.write_once`(세대 + 입력 지문 + 세션 잠금)가 막던 빠른 두 번 누름이다. 첫
-  요청이
-  아직 도는 사이 둘째가 오면 첫 요청이 끝날 때까지 기다렸다 같은 답을 받는다. 첫 요청이 예외나
-  거절(4xx · 5xx)로 끝나면 열쇠를 지워 다시 보낼 수 있다(쓴 것만 남긴다). 열쇠는 10분 · 2,048개까지
-  메모리에만 둔다(서버를 다시
-  띄우면 사라진다 — 그 사이 다시 보낸 누름은 새 쓰기다).
+  요청이 아직 도는 사이 둘째가 오면 첫 요청이 끝날 때까지 기다렸다 같은 답을 받는다. 첫 요청이
+  예외나 거절(4xx · 5xx, 또는 200 답의 업무 거절 칸 `refusal` · `refused` — `refused_answer`)로
+  끝나면 열쇠를 지워 같은 열쇠로 다시 보내면 다시 시도한다(쓴 답만 남긴다). 열쇠는 10분 ·
+  2,048개까지 메모리에만 둔다(서버를 다시 띄우면 사라진다 — 그 사이 다시 보낸 누름은 새 쓰기다).
+- **같은 본문 거름**(`once_per_body` — 덧붙이는 쓰기: 복제 · 파생 · 연도 Shift · 기준선 · 신규
+  리비전 저장). 화면이 누름마다 새 열쇠를 싣는 창구라 열쇠 거름은 둘째 요청을 거르지 못한다. 그래서
+  지금 `write_once` 의 입력 지문 몫을 (사람 · 탭 · 경로, 질의 + 본문 지문)으로 한다 — 같은 본문이 첫
+  요청이 도는 사이에 오면 기다렸다 첫 답을 받고, 첫 답이 끝난 뒤 `SAME_BODY_SECONDS` 안에 오면 쓰지
+  않고 첫 답을 받는다. 창은 지금 앱의 세대가 첫 쓰기의 뒷정리에서 바뀌기까지의 몫이라
+  짧다(`write_guard.save_once` 의 `TRAILING_PRESS_SECONDS` 와 같은 값) — 창 밖 같은 본문(다시 불러와
+  고친 뒤 같은 이름 · 메모로 누른 저장)은 새 쓰기이고 저장소의 이름 유일 · 본 최신 대조가 받는다.
+  거절 답은 남기지 않는다.
 - **결과 알림.** 쓰기 응답은 화면이 알림 칸에 넣을 사건 알림(`notices` — 등록부 코드 · 단계 · 짧은
   글 · 전문)과 그 자리 곁에 그릴 한 줄(`beside` — 경고 · 오류만)을 싣는다. 글은 서버가 짓는다(결정
   4). 코드는 지금 `flash.queue_flash` 와 같다(성공 FL-01 · 경고 FL-03 · 실패 FL-04).
@@ -37,6 +44,12 @@ KEEP_SECONDS: Final = 600.0
 KEEP_COUNT: Final = 2048
 WAIT_SECONDS: Final = 60.0
 BODY_LIMIT: Final = 64 * 1024
+# 같은 본문 거름의 창(첫 답이 끝난 뒤) — 지금 `write_guard.TRAILING_PRESS_SECONDS`(가장 긴 더블클릭
+# 간격에 회차 한 번의 여유)와 같은 값 · 같은 뜻.
+SAME_BODY_SECONDS: Final = 1.0
+# 200 답이 업무 거절을 싣는 칸 — 값이 글이나 dict 이면 거절이다(`"refused": 0` · `"refusal": None`
+# 은 거절이 아니다).
+REFUSAL_FIELDS: Final = ("refusal", "refused")
 
 # 지금 `alerts.FLASH_CODES` 와 같은 갈래 → 코드.
 FLASH_CODES: Final = {"success": "FL-01", "info": "FL-02", "warning": "FL-03", "error": "FL-04"}
@@ -88,6 +101,31 @@ def caller_scope(request: Request) -> str:
         who = held.identity.loginid if held.identity is not None else ""
         tab = held.tab or ""
     return f"{who}|{tab}|{request.method}|{request.url.path}"
+
+
+def refused_answer(status: int, payload: Any) -> bool:
+    """거절 답인가 — 4xx · 5xx, 또는 200 이라도 업무 거절 칸(`REFUSAL_FIELDS` — 봉투면 `data` 안)을
+    실은 답. `payload` 는 자료 dict 또는 응답(`Response` — 본문 JSON 을 읽는다)이다. 거름은 이 답을
+    남기지 않는다 — 고쳐 다시 보낸 같은 요청은 새로 본다(지금 `write_once` 는 쓴 때만 표지를
+    적는다)."""
+    if status >= 400:
+        return True
+    body = payload
+    raw = getattr(payload, "body", None)
+    if isinstance(raw, bytes | bytearray | memoryview):
+        try:
+            body = json.loads(bytes(raw))
+        except ValueError:
+            return False
+    if not isinstance(body, Mapping):
+        return False
+    data = body.get("data")
+    places = (body, data) if isinstance(data, Mapping) else (body,)
+    return any(
+        isinstance(value, Mapping | str) and bool(value)
+        for place in places
+        for value in (place.get(name) for name in REFUSAL_FIELDS)
+    )
 
 
 @dataclass
@@ -147,11 +185,10 @@ class IdempotencyBook:
             entry.done.set()
             raise
         entry.status, entry.payload = status, payload
-        if status >= 400:
-            # 거절은 남기지 않는다 — 고쳐 다시 보낸 같은 열쇠(DB 잠금이 풀린 뒤 등)는 새로 본다.
-            # 지금
-            # `write_once` 도 쓰기가 끝난 때만 「썼다」 를 적는다. 겹쳐 기다리던 요청은 같은 거절을
-            # 받는다.
+        if refused_answer(status, payload):
+            # 거절은 남기지 않는다 — 고쳐 다시 보낸 같은 열쇠(DB 잠금이 풀린 뒤 · 「변경 버림」 을
+            # 체크한 뒤 등)는 새로 본다. 지금 `write_once` 도 쓰기가 끝난 때만 「썼다」 를 적는다.
+            # 겹쳐 기다리던 요청은 같은 거절을 받는다.
             with self._lock:
                 if self._entries.get(slot) is entry:
                     self._entries.pop(slot)
@@ -175,8 +212,9 @@ class _Pending:
 class AsyncIdempotency:
     """`IdempotencyBook` 의 비동기 짝 — 창구 처리기가 이미 async(본문을 읽고 일꾼에 맡김)인 쓰기
     창구를 감싼다(`idempotent`). 같은 이벤트 루프 안에서 열쇠 → 첫 응답 future 를 들고, 같은
-    열쇠의 둘째 요청은 처리기를 부르지 않고 첫 응답을 기다려 받는다. 거절(4xx · 5xx) · 예외면 열쇠를
-    지운다(쓴 것만 남긴다 — 지금 `write_guard.save_once` 가 첫 저장 결과를 잇는 것과 같은 뜻)."""
+    열쇠의 둘째 요청은 처리기를 부르지 않고 첫 응답을 기다려 받는다. 거절(`refused_answer`) · 예외면
+    열쇠를 지운다(쓴 것만 남긴다 — 지금 `write_guard.save_once` 가 첫 저장 결과를 잇는 것과 같은
+    뜻)."""
 
     def __init__(self, keep_seconds: float = KEEP_SECONDS, keep_count: int = KEEP_COUNT) -> None:
         self._entries: OrderedDict[tuple[str, str], _Pending] = OrderedDict()
@@ -211,7 +249,8 @@ class AsyncIdempotency:
             entry.future.set_exception(error)
             entry.future.exception()  # 기다린 요청이 없어도 「꺼내지 않은 예외」 경고를 남기지 않게
             raise
-        if int(getattr(response, "status_code", 200)) >= 400 and self._entries.get(slot) is entry:
+        status = int(getattr(response, "status_code", 200))
+        if refused_answer(status, response) and self._entries.get(slot) is entry:
             self._entries.pop(slot)
         entry.future.set_result(response)
         return response
@@ -220,8 +259,121 @@ class AsyncIdempotency:
         self._entries.clear()
 
 
-# 응답 몸(목록 표 등)을 쥐므로 짧게 · 적게 둔다 — 빠른 두 번 누름 · 다시 보냄만 거르면 된다.
-ASYNC_BOOK: Final = AsyncIdempotency(keep_seconds=120.0, keep_count=256)
+# 응답 몸(목록 표 등)을 쥐는 장부는 적게 둔다 — 빠른 두 번 누름 · 다시 보냄만 거르면 된다.
+ANSWER_KEEP_COUNT: Final = 256
+ASYNC_BOOK: Final = AsyncIdempotency(keep_seconds=120.0, keep_count=ANSWER_KEEP_COUNT)
+
+
+@dataclass
+class _BodyAnswer:
+    done: threading.Event = field(default_factory=threading.Event)
+    response: Any = None
+    error: BaseException | None = None
+    # 첫 답이 끝난 때(`time.monotonic()`) — 도는 동안은 None 이고 창을 재지 않는다.
+    done_at: float | None = None
+
+
+class SameBody:
+    """(사람 · 탭 · 경로, 본문 지문) → 첫 답(메모리) — `once_per_body` 의 장부.
+
+    같은 칸의 둘째 요청은 처리기를 부르지 않는다 — 첫 요청이 도는 중이면 끝나기를 기다려 같은 답을,
+    끝난 뒤 `keep_seconds` 안이면 그 답을 받는다. 거절 답(`refused_answer`) · 예외면 칸을 지운다(쓴
+    답만 남긴다 — 다음 같은 본문은 다시 시도한다). 칸은 `keep_count` 개까지 든다(끝난 오래된 것부터
+    걷는다). 기다림은 스레드 사건이라 요청마다 이벤트 루프가 달라도 된다(`IdempotencyBook` 과
+    같다)."""
+
+    def __init__(
+        self, keep_seconds: float = SAME_BODY_SECONDS, keep_count: int = ANSWER_KEEP_COUNT
+    ) -> None:
+        self._lock = threading.Lock()
+        self._entries: OrderedDict[tuple[str, str], _BodyAnswer] = OrderedDict()
+        self.keep_seconds = keep_seconds
+        self._keep_count = keep_count
+
+    def _prune(self, now: float) -> None:
+        for slot, entry in list(self._entries.items()):
+            if entry.done_at is not None and now - entry.done_at > self.keep_seconds:
+                del self._entries[slot]
+        done = [slot for slot, entry in self._entries.items() if entry.done_at is not None]
+        for slot in done[: max(0, len(self._entries) - self._keep_count)]:
+            del self._entries[slot]
+
+    async def run(self, slot: tuple[str, str], work: Callable[[], Any]) -> Any:
+        from starlette.concurrency import run_in_threadpool
+
+        with self._lock:
+            self._prune(time.monotonic())
+            entry = self._entries.get(slot)
+            owner = entry is None
+            if entry is None:
+                entry = _BodyAnswer()
+                self._entries[slot] = entry
+        if not owner:
+            if not entry.done.is_set():
+                await run_in_threadpool(entry.done.wait, WAIT_SECONDS)
+            if not entry.done.is_set():
+                # 첫 요청이 너무 오래 걸린다 — 겹쳐 쓰지 않고 거절한다.
+                return answer(409, None, error="in_flight", message="앞 요청이 아직 처리 중입니다.")
+            if isinstance(entry.error, Exception):
+                raise entry.error
+            if entry.error is not None:
+                # 첫 요청이 끊겼다(쓰기 전 취소 등) — 칸은 비었으니 이 요청이 새로 쓴다.
+                return await self.run(slot, work)
+            return entry.response
+        try:
+            response = await work()
+        except BaseException as error:
+            with self._lock:
+                if self._entries.get(slot) is entry:
+                    self._entries.pop(slot)
+            entry.error = error
+            entry.done.set()
+            raise
+        entry.response = response
+        status = int(getattr(response, "status_code", 200))
+        with self._lock:
+            if not refused_answer(status, response):
+                entry.done_at = time.monotonic()
+            elif self._entries.get(slot) is entry:
+                self._entries.pop(slot)
+        entry.done.set()
+        return response
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+
+SAME_BODY: Final = SameBody()
+
+
+def body_print(request: Request, raw: bytes) -> str:
+    """요청 입력 지문 — 질의(복제의 `source` · 기준선의 계획 질의가 여기 있다)와 본문 JSON(키 차례를
+    고른 꼴 — JSON 이 아니면 바이트 그대로)."""
+    import hashlib
+
+    try:
+        text = json.dumps(json.loads(raw or b"{}"), sort_keys=True, ensure_ascii=False)
+    except ValueError:
+        text = raw.decode("utf-8", "replace")
+    query = sorted(request.query_params.multi_items())
+    return hashlib.sha256(json.dumps([query, text], ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def once_per_body(handler: Callable[[Request], Any]) -> Callable[[Request], Any]:
+    """덧붙이는 쓰기 창구 감싸개 — 같은 사람 · 탭 · 경로의 같은 질의 + 본문 요청은 처리기를 한 번만
+    부르고, 둘째는 첫 답(쓴 답 — 거절은 남기지 않음)을 받는다(`SameBody`). 지금 `write_once` 의 입력
+    지문 몫이다 — 화면이 누름마다 새 열쇠를 실어도 겹친 · 잇단 둘째 요청이 방금 한 저장 자리에 이름
+    거절 · 「다시 불러와」 를 세우지 않는다. 처리기보다 먼저 본다(처리기의 대조가 둘째를 거절하기
+    전에)."""
+
+    async def route(request: Request) -> Any:
+        raw = await request.body()
+        slot = (caller_scope(request), body_print(request, raw))
+        return await SAME_BODY.run(slot, lambda: handler(request))
+
+    route.__name__ = getattr(handler, "__name__", "route")
+    return route
 
 
 def idempotent(handler: Callable[[Request], Any]) -> Callable[[Request], Any]:

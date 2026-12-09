@@ -39,7 +39,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from capa_simulation.api.write_gate import idempotent
+from capa_simulation.api.write_gate import idempotent, once_per_body
 
 if TYPE_CHECKING:
     from capa_simulation.persistence.models import (
@@ -1854,8 +1854,9 @@ def routes() -> list[Route]:
         Route("/scenario-mgmt/input-check/wide", input_check_wide_route, methods=["GET"]),
         Route("/scenario-mgmt/input-check.csv", input_check_csv_route, methods=["GET"]),
         Route("/scenario-mgmt/clone", clone_form_route, methods=["GET"]),
-        Route("/scenario-mgmt/clone", _posting(clone_route), methods=["POST"]),
+        # 덧붙이는 쓰기(새 시나리오) — 같은 본문의 둘째 요청은 첫 답을 받는다(`once_per_body`).
+        Route("/scenario-mgmt/clone", once_per_body(_posting(clone_route)), methods=["POST"]),
         Route("/scenario-mgmt/shift/sources", shift_sources_route, methods=["GET"]),
         Route("/scenario-mgmt/shift/preview", shift_preview_route, methods=["GET"]),
-        Route("/scenario-mgmt/shift", _posting(shift_save_route), methods=["POST"]),
+        Route("/scenario-mgmt/shift", once_per_body(_posting(shift_save_route)), methods=["POST"]),
     ]

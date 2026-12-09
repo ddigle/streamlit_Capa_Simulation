@@ -365,6 +365,19 @@ def _without_notice() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def _without_same_body_answers() -> Iterator[None]:
+    """앞 시험의 새 서버 같은 본문 거름 답(프로세스 메모리 — `write_gate.SAME_BODY`, 1초 창)을 다음
+    시험에 넘기지 않는다 — 같은 합성 표본에 같은 본문을 보낸 다음 시험이 앞 시험의 답을 받는다. 새
+    서버를 들이지 않은 시험은 그대로 둔다(들여 오지 않는다)."""
+    import sys
+
+    gate = sys.modules.get("capa_simulation.api.write_gate")
+    if gate is not None:
+        gate.SAME_BODY.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _fresh_load_metrics() -> Iterator[None]:
     """앞 시험의 회차 시간 · CPU 표본 · 세션 최고(프로세스 메모리 — 「서버 시작 점검」 부하 값 줄 ·
     개발자 알림 `AD-26`)를 다음 시험에 넘기지 않는다. `app.py` 를 도는 AppTest 마다 회차가 쌓이고

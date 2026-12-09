@@ -243,17 +243,19 @@ def test_a_narrower_range_saves_only_those_months(host: Any, pair: Pair) -> None
         assert set(changed.tables[name]["생산계획년월"]) == {202701, 202802}
 
 
-def test_a_second_save_with_another_key_is_refused_by_the_name(host: Any, pair: Pair) -> None:
-    """화면은 누름마다 새 요청 열쇠를 싣는다 — 같은 본문의 둘째 저장은 이름 유일(저장소가 같은
-    이름을 거절 — 장부 `NAME_UNIQUE`)로 막히고 시나리오는 하나만 선다(머지 · 부대공정 덧씌우기가
-    함께 쓰는 `scenario_derive._save`)."""
+def test_a_second_save_with_another_key_gets_the_first_answer(host: Any, pair: Pair) -> None:
+    """화면은 누름마다 새 요청 열쇠를 싣는다 — 같은 본문의 둘째 저장은 쓰지 않고 첫 성공 답을
+    받는다(같은 본문 거름 — 장부 `SAME_BODY`, 머지 · 부대공정 덧씌우기가 함께 쓰는
+    `scenario_derive._save`). 다른 이름은 따로 선다."""
     repository, base, donor = pair
     status, first = _merge(host, base, donor, key="press-merge-1", name="두 번 누른 머지")
     assert status == 200, first
     status, again = _merge(host, base, donor, key="press-merge-2", name="두 번 누른 머지")
-    assert (status, again["error"]) == (409, "create_refused")
+    assert status == 200 and again == first, again
+    status, other = _merge(host, base, donor, key="press-merge-3", name="다른 이름 머지")
+    assert status == 200 and other["data"]["scenario_id"] != first["data"]["scenario_id"]
     names = [item.scenario_name for item in repository.list_scenarios(include_archived=True)]
-    assert names.count("두 번 누른 머지") == 1
+    assert names.count("두 번 누른 머지") == 1 and names.count("다른 이름 머지") == 1
 
 
 def test_overlapping_months_refuse_under_the_choice_until_a_side_is_picked(

@@ -41,7 +41,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from capa_simulation.api import scenario_edits
-from capa_simulation.api.write_gate import idempotent
+from capa_simulation.api.write_gate import idempotent, once_per_body
 
 if TYPE_CHECKING:
     from capa_simulation.api.calc_entry import CalcSource
@@ -341,9 +341,10 @@ def save(body: Mapping[str, Any]) -> dict[str, Any]:
     """그 리비전의 편집본을 한 리비전으로 — 생산 계획 신규 리비전 저장과 같은 판정 · 글. 본문
     `standard_target` 이 있으면 새 리비전 프리셋의 표준 목표 여섯 칸을 그것으로(B04).
 
+    같은 누름의 둘째 요청(같은 본문)은 창구 감싸개(`write_gate.once_per_body`)가 첫 답으로 돌려준다.
     **대조**는 그 탭이 그 리비전을 불러올 때 본 최신이다(지금 `_render_revision_save` 의
     `seen_latest_revision_id` — 규칙 5장 25). 그 탭이 그 리비전 위에 편집본을 쥐지 않았고 그
-    리비전에 서 있지도 않으면(같은 누름을 다시 보낸 요청 — 첫 저장이 탭을 새 리비전으로 옮겼다 ·
+    리비전에 서 있지도 않으면(창 밖에 다시 보낸 같은 누름 — 첫 저장이 탭을 새 리비전으로 옮겼다 ·
     불러오지 않은 탭 · 서버가 다시 선 뒤) 편집본을 짓지 않고 「다시 불러와」 로 거절한다 — 지으면 그
     탭이 쥔 새 리비전 편집본을 버리고, 옛 리비전 내용이 새 최신으로 서 첫 저장을 말없이 되돌린다.
     팝업은 편집본 판(`expected_epoch`)을 싣지 않는다(화면 몫 — 실으면 대조한다). 서버 판으로 채워
@@ -442,5 +443,5 @@ def routes() -> list[Route]:
     return [
         Route("/scenario-edits/state", state_route, methods=["GET"]),
         Route("/scenario-edits/discard", discard_route, methods=["POST"]),
-        Route("/scenario-edits/revision", idempotent(save_route), methods=["POST"]),
+        Route("/scenario-edits/revision", once_per_body(idempotent(save_route)), methods=["POST"]),
     ]

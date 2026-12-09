@@ -518,22 +518,28 @@ def _counted_revision_saves(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 def test_a_resent_sidebar_save_does_not_write_the_old_revision_again(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """같은 누름을 다른 열쇠로 한 번 더 보내도 쓰지 않는다 — 첫 저장이 탭을 새 리비전으로 옮겨,
-    옛 리비전을 가리키는 둘째 요청은 그 탭이 서 있지 않은 리비전이다(「다시 불러와」). 옛 내용이 새
-    최신으로 서 첫 저장을 되돌리지 않고, 탭이 쥔 새 리비전 편집본도 그대로다."""
+    """같은 누름을 다른 열쇠로 한 번 더 보내도 쓰지 않는다 — 창 안이면 같은 본문 거름이 첫 성공 답을
+    그대로 돌려주고, 창 밖이면 첫 저장이 탭을 새 리비전으로 옮겨 옛 리비전을 가리키는 요청은 그 탭이
+    서 있지 않은 리비전이다(「다시 불러와」). 옛 내용이 새 최신으로 서 첫 저장을 되돌리지 않고, 탭이
+    쥔 새 리비전 편집본도 그대로다."""
+    from capa_simulation.api import write_gate
+
     tab = "resendtab"
     revision = _revision(host, tab)
     state = _reference_apply(host, revision, "RQ_RUN_RATE", 0.777, tab)
     payload = {"source": f"revision:{revision}", "name": "다시 보낸 누름", "note": ""}
-    status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="press-1")
-    assert status == 200 and body["data"]["saved"] is True, body
-    saved_id = body["data"]["revision_id"]
+    status, first = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="press-1")
+    assert status == 200 and first["data"]["saved"] is True, first
+    saved_id = first["data"]["revision_id"]
     assert _cell(saved_id, state) == 0.777
     head = _head(saved_id)
     assert head[0] == saved_id
 
     calls = _counted_revision_saves(monkeypatch)
     status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="press-2")
+    assert status == 200 and body == first, body
+    write_gate.SAME_BODY.clear()  # 창이 지났다
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="press-3")
     assert status == 200 and body["data"].get("saved") is not True, body
     assert body["data"]["refusal"]["code"] == "seen_missing", body
     assert calls == []
@@ -617,8 +623,8 @@ def test_a_second_request_during_the_first_sidebar_save_writes_once(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """같은 누름의 둘째 요청이 첫 요청의 저장소 쓰기 **도중에** 와도 쓰기는 한 번이다 — 둘째는 첫
-    쓰기가 끝나기 전에 답하지 않고, 닫힌 편집본의 옛 내용을 다시 쓰지 않으며 제 저장을 「다른
-    사람이 먼저 저장」 으로 알리지 않는다."""
+    쓰기가 끝나기 전에 답하지 않고, 닫힌 편집본의 옛 내용을 다시 쓰지 않으며 첫 성공 답을 그대로
+    받는다(제 저장을 「다른 사람이 먼저 저장」 · 「다시 불러와」 로 알리지 않는다)."""
     import threading
     import time
 
@@ -662,8 +668,7 @@ def test_a_second_request_during_the_first_sidebar_save_writes_once(
     saved_id = answers["first"][1]["data"]["revision_id"]
     assert len(calls) == 1, calls
     assert _head(saved_id)[0] == saved_id and _cell(saved_id, state) == 0.333
-    text = json.dumps(answers["second"][1], ensure_ascii=False)
-    assert '"saved": true' not in text and "다른 사람이 먼저" not in text, text
+    assert answers["second"] == answers["first"], answers
 
 
 def test_a_tab_that_cloned_a_scenario_saves_on_it_without_reloading(host: Any) -> None:
