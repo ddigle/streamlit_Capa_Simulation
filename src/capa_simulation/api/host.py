@@ -15,11 +15,15 @@
 모르는 GET 에 `index.html` 200 을 내서 생긴 혼선을 되풀이하지 않는다. `/.vite/`(이름표 · 라이선스
 전문)는 웹에 내지 않는다.
 
-**기동 확인**(연결을 받기 전 — `create_host` 안):
+**기동 확인**(연결을 받기 전 — `prepare_host` · `build_host` 안):
 
-1. 통합인증이 **꺼짐**인가. 켜짐 · 막힘이면 띄우지 않는다 — 문지기가 검증한 신원을 칸에 넘기는
-   일(사전 작업 12 본판)이 아직이라, 열면 모두 「신원 없음 → 열람」 이 되거나 문지기 없이 열린다.
-   꺼짐이어도 **운영 설정**(`APP_ENV`)이면 띄우지 않는다 — 모두 관리자 판정에 문지기도 없다.
+1. **시험 빌드 입구**(`create_host` — 진입 스크립트 · 지문 · 시험)는 통합인증이 **꺼짐**이고 **운영
+   설정**(`APP_ENV`)이 아닐 때만 띄운다 — 문지기 묶음을 받지 않으므로 켜짐이면 모두 「신원 없음 →
+   열람」, 꺼짐 + 운영이면 모두 관리자 판정에 문지기도 없다. **C-DEP 입구**
+   (`cdep_entry.preflight` 만 `cdep=True` 를 넘긴다)는 지금 `capa_server.py` 처럼 켜짐 · 막힘 ·
+   꺼짐 + 운영을 모두 띄운다 — 문지기 · 로그인 경로 묶음(`session_gate`)이 꽂혀야 하고(`build_host`
+   의 `plug_problem`), 문지기가 검증한 신원을 요청 칸에 넘긴다(`identity_gate` — 등급 판정은 그
+   칸을 읽는다).
 2. DB 폴더를 받았으면 **두 DB 마이그레이션**을 건다(`migrate_databases`) — 지금 앱은 저장소를 처음
    열 때(첫 접속 회차 · 설비 화면)다. 실패하면 띄우지 않고 지금 앱 시작 실패 판의 경고 한 줄을
    까닭으로
@@ -323,7 +327,12 @@ def module_window_routes() -> list[BaseRoute]:
     return routes
 
 
-def _check_startable() -> None:
+def _check_startable(*, cdep: bool = False) -> None:
+    """띄울지 판정의 통합인증 · 운영 설정 몫. C-DEP 입구(`cdep`)는 거절하지 않는다 — 켜짐 · 막힘은
+    문지기 묶음이 지키고(`build_host` 의 `session_gate.plug_problem` — 없으면 띄우지 않는다),
+    꺼짐 + 운영은 지금 앱처럼 띄워 Admin 이 AD-02 를 낸다."""
+    if cdep:
+        return
     cfg = runtime.config()
     if cfg.mode is not SsoMode.OFF:
         raise HostStartError(
@@ -507,11 +516,12 @@ def prepare_host(
     *,
     data_dir: Path | None = None,
     input_identity: bool = False,
+    cdep: bool = False,
 ) -> HostPlan:
-    """띄울지 판정 — 통합인증 · 운영 설정 거절(`_check_startable`), DB 폴더 확인 · 입력 정체 ·
-    두 DB 마이그레이션. 거절이면 `HostStartError`. 전역 값(DB 자리 · 판정기)은 바꾸지 않는다 —
-    멈추면 아무것도 바뀌지 않는다."""
-    _check_startable()
+    """띄울지 판정 — 통합인증 · 운영 설정 거절(`_check_startable` — `cdep` 는 C-DEP 입구만 넘긴다),
+    DB 폴더 확인 · 입력 정체 · 두 DB 마이그레이션. 거절이면 `HostStartError`. 전역 값(DB 자리 ·
+    판정기)은 바꾸지 않는다 — 멈추면 아무것도 바뀌지 않는다."""
+    _check_startable(cdep=cdep)
     identity: str | None = None
     if data_dir is not None:
         # 입력 정체는 마이그레이션 앞 바이트다(지문 도구가 지금 앱 쪽과 같은 입력을 쟀는지 맞댄다).

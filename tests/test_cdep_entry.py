@@ -27,11 +27,14 @@ from typing import Any
 import pytest
 from asgi_driver import http
 from child_env import narrow_child_env
+from sso_support import use_config
 
 from capa_simulation import settings, sync_boot
 from capa_simulation.api import cdep_entry, host
 from capa_simulation.api.app import remember_data_dir
 from capa_simulation.auth import names as sso_names
+from capa_simulation.auth import runtime as sso_runtime
+from capa_simulation.auth.config import SsoMode
 from capa_simulation.services.object_storage_manifest import FAILURE_CONFIG
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -254,6 +257,56 @@ def test_the_app_data_folder_is_taken_only_under_the_mark(
     monkeypatch.delenv(sso_names.ENV_CDEP_CONTAINER)
     with pytest.raises(host.HostStartError, match="지금 앱과 같은 DB 폴더"):
         host.data_paths(cdep_data)
+
+
+# ---------------------------------------------------------------- 통합인증 · 운영 설정
+def _blocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """C-DEP 표지 · 꺼짐 칸 없음 · IdP 칸 없음 — 막힘."""
+    monkeypatch.delenv(sso_names.ENV_SSO)
+    sso_runtime.reset()
+    assert sso_runtime.config().mode is SsoMode.BROKEN
+
+
+def _operational_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """꺼짐 + 운영(APP_ENV)."""
+    monkeypatch.setenv(sso_names.ENV_APP_ENV, "prod")
+    sso_runtime.reset()
+    assert sso_runtime.config().mode is SsoMode.OFF and sso_runtime.config().operational
+
+
+def _on(_monkeypatch: pytest.MonkeyPatch) -> None:
+    """켜짐(합성 IdP 설정으로 기동한 것처럼)."""
+    assert use_config().mode is SsoMode.ON
+
+
+@pytest.mark.parametrize(
+    ("setting", "refusal"),
+    [(_blocked, "CAPA_SSO=off"), (_operational_off, "운영 설정"), (_on, "CAPA_SSO=off")],
+    ids=["blocked", "operational-off", "on"],
+)
+def test_the_cdep_entry_passes_the_sso_and_operational_refusals_of_the_test_build(
+    cdep_data: Path,
+    www: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    setting: Callable[[pytest.MonkeyPatch], None],
+    refusal: str,
+) -> None:
+    """통합인증 켜짐 · 막힘 · 꺼짐 + 운영은 시험 빌드 입구(`create_host`)가 거절하고 C-DEP 입구는
+    띄운다(지금 `capa_server.py` 처럼) — 문지기 묶음은 C-DEP 앱이 꽂고, 묶음 없이 세우면
+    거절한다."""
+    setting(monkeypatch)
+
+    with pytest.raises(host.HostStartError, match=refusal):
+        host.prepare_host(data_dir=cdep_data)
+    with pytest.raises(host.HostStartError, match=refusal):
+        host.create_host(www, data_dir=cdep_data)
+
+    plan = cdep_entry.preflight(os.environ)
+    assert plan.data_dir == cdep_data
+    cdep_entry.build_app(plan, www=www)
+    if sso_runtime.config().mode is not SsoMode.OFF:
+        with pytest.raises(host.HostStartError, match="문지기"):
+            host.build_host(plan, www, require_data_dir=True)
 
 
 # ---------------------------------------------------------------- 기동 차례

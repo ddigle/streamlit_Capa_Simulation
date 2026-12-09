@@ -2,8 +2,9 @@
 
 """새 서버 통합인증 묶음(`api/session_gate.py`) — 장부 C1 · C3 · C4 · C5.
 
-새 서버를 꺼짐으로 지은 뒤(`host._check_startable` 는 통합 뒤 걷는다) 묶음을 꽂을 줄과 같은 차례로
-두르고(`web_sso_support.plugged`) 운영 + 켜짐으로 기동한다(`session_gate.start_sso`).
+새 서버를 꺼짐으로 지은 뒤(시험 빌드 입구는 켜짐이면 뜨지 않는다 — C-DEP 입구만 지난다) 묶음을
+꽂을 줄과 같은 차례로 두르고(`web_sso_support.plugged`) 운영 + 켜짐으로 기동한다
+(`session_gate.start_sso`).
 
 - C1 문지기는 맨 바깥 — 상태 검사만 공개, 쿠키 없는 최상위 탐색은 IdP 302, 그 밖 401, 모듈 창
   (`/m`)의 http · websocket 도 덮는다. 경로 여섯 · 공지 물음이 선다. 막힘은 설정 화면. 켜짐인데

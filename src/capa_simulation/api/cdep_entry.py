@@ -7,7 +7,9 @@
 부른다.
 
 1. **띄울지 판정**(`preflight`) — 비밀값 · 접속 명단을 환경에서 빼기 **전**에 한다(아무것도
-   바꾸지 않는다). 통합인증 · 운영 설정 거절(`host.prepare_host` 의 `_check_startable`), 데이터 자리
+   바꾸지 않는다). 통합인증 켜짐 · 막힘 · 꺼짐 + 운영도 띄운다(`host.prepare_host(cdep=True)` —
+   시험 빌드 입구만 거절한다; 문지기 묶음이 꽂혔는지는 앱 세우기의 `plug_problem` 이 본다),
+   데이터 자리
    (`data_place` — C-DEP 표지가 선 프로세스의 저장소 `data/`, 판정은 `api/data_place.py`), 두 DB
    마이그레이션. 거절(`HostStartError`)이면 진입 스크립트가 결과 파일 `entry` 칸에 까닭을
    남기고(`note_entry` — `start_refused`) 임시 응답 「점검 중」 을 쥔다.
@@ -110,7 +112,7 @@ def preflight(
     """띄울지 판정 — 비밀값 · 명단을 환경에서 빼기 전에 한다(반박 A1). 아무것도 빼지 않는다.
     거절이면 `HostStartError`(까닭 한 줄)."""
     chosen = place(environ)
-    return prepare_host(data_dir=chosen.folder)
+    return prepare_host(data_dir=chosen.folder, cdep=True)
 
 
 def install_audit_hooks() -> None:

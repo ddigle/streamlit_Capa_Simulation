@@ -12,8 +12,9 @@
   환경에서 빠진 것을 단언한다(헛돌기 막음 — 환경변수 명단이면 실무자 · 관리자가 열람으로 읽힌다).
 - `session_cookie` · `api_headers` — 그 계정의 세션 쿠키와 같은 출처 화면이 싣는 창구 머리 한 벌.
 
-새 서버는 아직 켜짐 설정이면 뜨지 않으므로(`host._check_startable` — 통합 뒤 걷는다) 꺼짐으로 지은
-뒤 켜짐으로 바꾼다(`test_web_grade_preview` 와 같은 차례). 값은 모두 합성이다(네트워크 없음).
+시험 빌드 입구(`host.create_host`)는 켜짐 설정이면 뜨지 않으므로(`host._check_startable` — C-DEP
+입구만 지난다) 꺼짐으로 지은 뒤 켜짐으로 바꾼다(`test_web_grade_preview` 와 같은 차례). 값은 모두
+합성이다(네트워크 없음).
 """
 
 from __future__ import annotations
