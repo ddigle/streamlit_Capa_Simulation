@@ -436,9 +436,12 @@ def test_a_resting_new_entry_app_also_waits_with_the_same_line(
     monkeypatch.setattr(check_deploy_screens, "running_web_app_count", lambda *_a, **_k: 1)
     opened: list[str] = []
     connect = duckdb.connect
-    monkeypatch.setattr(
-        duckdb, "connect", lambda *a, **k: (opened.append(str(a)), connect(*a, **k))[1]
-    )
+
+    def recording(database: str, *args: object, **kwargs: object) -> duckdb.DuckDBPyConnection:
+        opened.append(Path(database).name)
+        return connect(database, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(duckdb, "connect", recording)
 
     code, lines = _run([], tmp_path)
 
