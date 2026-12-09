@@ -176,23 +176,31 @@ def _ensure_bootstrapped(database: str) -> None:
     자리(`app.py`)와 같은 규칙이다. 실패면 `note_boot_failure`(갈래 · 오류 종류 — 같은 갈래가
     이어지면 처음 한 번) 뒤 같은 예외를 그대로 올리고(응답은 그대로), 성공이면 `note_boot_success`
     로 이어짐을 끊는다. C-DEP 에는 서버 로그 창구가 없어 이 한 줄이 개발자가 참고 줄과 맞출 자리다.
+
+    성공한 부름마다 그 뒤에 공식버전 자동 갱신 예약을 (없을 때만) 세운다 — 지금 앱이 회차마다
+    부트스트랩 뒤에 부르는 자리다(`auto_update_boot`). 부트스트랩이 실패하면 세우지 않는다.
     """
+    from capa_simulation.api.auto_update_boot import ensure_scheduler
     from capa_simulation.auth import runtime
 
     with _BOOT_LOCK:
-        if database in _BOOTSTRAPPED:
-            return
-        from capa_simulation.application_bootstrap import ensure_initial_scenario
-        from capa_simulation.persistence.cache import get_scenario_repository
-        from capa_simulation.scenario_activation import builtin_seed_allowed
+        first = database not in _BOOTSTRAPPED
+        if first:
+            from capa_simulation.application_bootstrap import ensure_initial_scenario
+            from capa_simulation.persistence.cache import get_scenario_repository
+            from capa_simulation.scenario_activation import builtin_seed_allowed
 
-        try:
-            ensure_initial_scenario(get_scenario_repository(database), seed=builtin_seed_allowed())
-        except Exception as error:
-            _note_boot_failure(error)
-            raise
-        _BOOTSTRAPPED.add(database)
-    runtime.note_boot_success()
+            try:
+                ensure_initial_scenario(
+                    get_scenario_repository(database), seed=builtin_seed_allowed()
+                )
+            except Exception as error:
+                _note_boot_failure(error)
+                raise
+            _BOOTSTRAPPED.add(database)
+    if first:
+        runtime.note_boot_success()
+    ensure_scheduler(database)
 
 
 def _note_boot_failure(error: BaseException) -> None:

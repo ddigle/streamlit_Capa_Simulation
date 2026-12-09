@@ -61,8 +61,8 @@ Core_Data (BigDataQuery / 원천 CSV 올림 / data/input/Core_Data.csv / 내장 
   새로 두지 않으며, 이 예외를 늘리려면 여기 목록을 같이 고친다. 모듈의 `st.cache_*` 는 이 목록 밖이다 — 그 모듈의 `cache.py` 한 파일에만 두고(화면 파일에 두면 `__main__` 이라 모듈끼리
   칸이 겹친다) `check_module.py`(M12)가 본다.
 - `src/capa_simulation/auto_update_scheduler.py` — 공식버전 자동 갱신 예약. 앱 프로세스의 **배경
-  스레드 둘 가운데 하나**이고 실행 줄 환경변수 `CAPA_AUTO_OFFICIAL_UPDATE=1` 이 있을 때만 `app.py` 부트스트랩
-  뒤 첫 회차에 선다(스레드 이름으로 프로세스에 하나 — `st.cache_resource` 를 쓰지 않아 캐시 경계가
+  스레드 둘 가운데 하나**이고 실행 줄 환경변수 `CAPA_AUTO_OFFICIAL_UPDATE=1` 이 있을 때만 부트스트랩 뒤 첫
+  회차(새 서버는 `api/auto_update_boot`)에 선다(스레드 이름으로 프로세스에 하나 — 캐시 경계가
   아니다). 스레드 안에서는 실행 문맥이 없으므로 `st.*`·`st.session_state`·`st.cache_data` 래퍼를
   부르지 않고 순수 코어만 쓰며, 캐시 정리는 전역 범위 `st.cache_data` 의 `.clear()` 만 부른다
   (AGENTS.md 5장 4·9장 「배경 스레드」). 예약 하나와 동기화 일꾼 하나뿐이고 더 세우지 않는다.
