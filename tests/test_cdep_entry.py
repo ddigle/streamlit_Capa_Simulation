@@ -1,9 +1,10 @@
-# Purpose: C-DEP 새 입구의 판정 · 물러서기 · 기동 차례 · 임시 응답 · 지금 입구와의 분리를 지킨다.
+# Purpose: C-DEP 새 입구의 판정 · 점검 중 쥐기 · 기동 차례 · 지금 입구와의 분리를 지킨다.
 
 """C-DEP 새 입구(`api/cdep_entry.py` · `scripts/run_web_server.py --cdep`).
 
-- 띄울지 판정은 비밀값 · 명단을 환경에서 빼기 **전**이고, 거절이면 진입 스크립트가 처음 받은 환경
-  그대로 지금 입구로 갈아 끼운다(반박 A1). 그 뒤의 실패는 물러서지 않고 「점검 중」 을 쥔다.
+- 띄울지 판정은 비밀값 · 명단을 환경에서 빼기 **전**이다. 판정 거절 · 불러오기 실패 · 기동 실패
+  어디서도 지금 입구(Streamlit)로 물러서지 않고 「점검 중」 을 쥔 채 다시 해 본다(사용자 12-09
+  「React 로만 구성」).
 - 기동 차례는 `capa_server.py` 와 같다(그 파일의 모듈 수준 부름을 AST 로 읽어 맞댄다).
 - 지금 입구(Streamlit)는 새 서버 꾸러미(`capa_simulation.api`)를 들이지 않고, 새 입구는 Streamlit
   을 들이지 않는다 — 둘 다 하위 프로세스로 본다.
@@ -147,10 +148,23 @@ def _args(*extra: str) -> Any:
 
 
 # ---------------------------------------------------------------- 이름 · 차례 맞대기
-def test_the_fallback_line_is_the_current_entry_line() -> None:
-    assert cdep_entry.fallback_command("8080") == container_start.app_command("8080")
-    assert list(run_web_server.FALLBACK_COMMAND_HEAD) == list(cdep_entry.FALLBACK_COMMAND_HEAD)
+class _Stop(Exception):
+    """「점검 중」 쥐기 되풀이를 시험에서 끊는 표지(잠 대역이 던진다)."""
+
+
+def _stop_sleep(slept: list[float]) -> Callable[[float], None]:
+    def sleep(seconds: float) -> None:
+        slept.append(seconds)
+        raise _Stop
+
+    return sleep
+
+
+def test_the_shared_names_match() -> None:
     assert cdep_entry.ENTRY_CELL == container_start.ENTRY_CELL
+    assert run_web_server.REASON_START_REFUSED == cdep_entry.REASON_START_REFUSED
+    assert not hasattr(run_web_server, "FALLBACK_COMMAND_HEAD"), "지금 입구로 물러서는 줄은 없다"
+    assert not hasattr(cdep_entry, "fallback_command")
     assert run_web_server.DATA_DIR_ENV == host.DATA_DIR_ENV
     assert run_web_server.DEFAULT_WWW == host.DEFAULT_WWW
 
@@ -280,63 +294,55 @@ def test_a_failing_sso_start_stops_the_boot() -> None:
 
 
 # ---------------------------------------------------------------- 진입 스크립트(--cdep)
-def test_a_refused_start_falls_back_with_the_untouched_environment(
-    store: Path, report: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_refused_start_holds_the_stage_and_never_falls_back(
+    report: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """통합인증이 막힘(C-DEP 표지 · 꺼짐 칸 없음)이면 판정이 거절한다 — 진입 스크립트는 비밀값을
-    빼기 전에 처음 받은 환경 그대로 지금 입구로 갈아 끼우고, 결과 파일 `entry` 칸에 남긴다."""
-    monkeypatch.setenv(sso_names.ENV_CDEP_CONTAINER, sso_names.CDEP_CONTAINER_VALUE)
+    """판정이 거절하면(여기서는 데이터 자리 — C-DEP 표지 없음) 지금 입구로 물러서지 않는다 — 결과
+    파일 `entry` 칸에 까닭을 남기고(뜬 입구는 그대로 react) 「점검 중」 을 쥔 채 다시 해 본다.
+    비밀값은 환경에 그대로이고 기동 차례는 부르지 않는다."""
+    monkeypatch.delenv(sso_names.ENV_CDEP_CONTAINER, raising=False)
     monkeypatch.setenv(sso_names.ENV_SECRET, FAKE_JWT_SECRET)
-    monkeypatch.setenv(host.DATA_DIR_ENV, str(store))
-    monkeypatch.chdir(store)
     events: list[str] = []
-    execs: list[tuple[str, list[str], dict[str, str]]] = []
-    before = dict(os.environ)
+    slept: list[float] = []
 
-    code = run_web_server.serve_cdep(
-        _args(),
-        exec_app=lambda file, args, env: execs.append((file, args, env)),
-        open_stage=lambda _port, _env: FakeStage(events),
-        serve=lambda *_a, **_k: pytest.fail("물러서면 새 서버를 띄우지 않는다"),
-        calls=_recording_calls(events),
-    )
+    with pytest.raises(_Stop):
+        run_web_server.serve_cdep(
+            _args(),
+            open_stage=lambda _port, _env: FakeStage(events),
+            serve=lambda *_a, **_k: pytest.fail("판정이 거절하면 새 서버를 띄우지 않는다"),
+            calls=_recording_calls(events),
+            sleep=_stop_sleep(slept),
+        )
 
-    assert code == 0
-    [(file, args, env)] = execs
-    assert (file, args) == ("streamlit", container_start.app_command("8080"))
-    assert env == before
-    assert env[sso_names.ENV_SECRET] == FAKE_JWT_SECRET, "물러선 입구는 비밀값을 그대로 받는다"
+    hold = f"stage.fail 1 {FAILURE_CONFIG} {run_web_server.HOLD_SECONDS}"
+    assert events == [hold, "stage.close"], "기동 차례를 부르지 않는다"
+    assert slept == [run_web_server.HOLD_SECONDS]
     assert os.environ.get(sso_names.ENV_SECRET) == FAKE_JWT_SECRET
-    assert set(events) == {"stage.close"}, "기동 차례를 부르지 않는다"
-    assert Path.cwd() == PROJECT_ROOT
     cell = json.loads(report.read_text(encoding="utf-8"))["entry"]
-    assert cell["used"] == "streamlit"
+    assert cell["used"] == "react"
     assert cell["reason"] == cdep_entry.REASON_START_REFUSED
-    assert "통합인증이" in cell["detail"]
+    assert "C-DEP 표지" in cell["detail"]
 
 
-def test_a_broken_new_entry_import_also_falls_back(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """판정 앞(import · 뜻밖의 예외)에서 깨져도 비밀값을 빼기 전이라 같은 길로 물러선다."""
+def test_a_broken_new_entry_import_also_holds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """판정 앞(import · 뜻밖의 예외)에서 깨져도 같은 「점검 중」 을 쥔다 — 물러서지 않는다."""
 
     def broken(_environ: object) -> object:
         raise ImportError("깨진 꾸러미")
 
     monkeypatch.setattr(cdep_entry, "preflight", broken)
-    monkeypatch.setenv(sso_names.ENV_SECRET, FAKE_JWT_SECRET)
-    monkeypatch.chdir(PROJECT_ROOT / "tests")
-    execs: list[tuple[str, list[str], dict[str, str]]] = []
+    events: list[str] = []
+    slept: list[float] = []
 
-    run_web_server.serve_cdep(
-        _args(),
-        exec_app=lambda file, args, env: execs.append((file, args, env)),
-        open_stage=lambda _port, _env: FakeStage([]),
-    )
+    with pytest.raises(_Stop):
+        run_web_server.serve_cdep(
+            _args(),
+            open_stage=lambda _port, _env: FakeStage(events),
+            serve=lambda *_a, **_k: pytest.fail("깨지면 새 서버를 띄우지 않는다"),
+            sleep=_stop_sleep(slept),
+        )
 
-    [(file, _args_, env)] = execs
-    assert file == "streamlit"
-    assert env[sso_names.ENV_SECRET] == FAKE_JWT_SECRET
+    assert events == [f"stage.fail 1 {FAILURE_CONFIG} {run_web_server.HOLD_SECONDS}", "stage.close"]
 
 
 def test_the_new_entry_boots_in_order_and_serves_on_all_addresses(
@@ -353,7 +359,6 @@ def test_the_new_entry_boots_in_order_and_serves_on_all_addresses(
 
     code = run_web_server.serve_cdep(
         _args("--www", str(www)),
-        exec_app=lambda *_a: pytest.fail("판정을 지나면 물러서지 않는다"),
         open_stage=lambda _port, _env: FakeStage(events),
         serve=serve,
         calls=_recording_calls(events),
@@ -393,7 +398,6 @@ def test_a_boot_failure_holds_the_stage_and_tries_again_without_falling_back(
 
     run_web_server.serve_cdep(
         _args("--www", str(www)),
-        exec_app=lambda *_a: pytest.fail("기동 뒤에는 물러서지 않는다"),
         open_stage=lambda _port, _env: FakeStage(events),
         serve=lambda *_a, **_k: events.append("serve"),
         calls=_recording_calls(events, fail={"start_sso": 1}),
@@ -432,16 +436,15 @@ def test_the_stage_answers_the_health_check_while_the_entry_decides(
         raise host.HostStartError("시험 — 판정 거절")
 
     monkeypatch.setattr(cdep_entry, "preflight", deciding)
-    monkeypatch.chdir(PROJECT_ROOT / "tests")
-    execs: list[str] = []
+    slept: list[float] = []
 
-    run_web_server.serve_cdep(
-        _args().__class__(**{**vars(_args()), "port": port}),
-        exec_app=lambda file, _args_, _env: execs.append(file),
-    )
+    with pytest.raises(_Stop):
+        run_web_server.serve_cdep(
+            _args().__class__(**{**vars(_args()), "port": port}), sleep=_stop_sleep(slept)
+        )
 
     assert seen == [(200, "ok", "1")]
-    assert execs == ["streamlit"]
+    assert slept == [run_web_server.HOLD_SECONDS]
     with socket.socket() as again:
         # 닫힌 뒤 같은 포트를 다시 잡는다(앱이 잡을 자리 — 끝난 연결의 TIME_WAIT 는 넘는다).
         again.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -455,15 +458,15 @@ def test_the_entry_cell_is_written_only_where_the_start_script_left_a_report(
     cdep_entry.note_entry({"reason": "start_refused"}, path=tmp_path / "없는.json")
     assert not (tmp_path / "없는.json").exists()
 
-    cdep_entry.note_entry({"used": "streamlit", "reason": "start_refused"})
+    cdep_entry.note_entry({"reason": "start_refused", "detail": "까닭"})
 
     payload = json.loads(report.read_text(encoding="utf-8"))
     assert payload["steps"] == {}
     assert payload["entry"] == {
         "asked": "react",
-        "used": "streamlit",
+        "used": "react",
         "reason": "start_refused",
-        "detail": "",
+        "detail": "까닭",
     }
 
 

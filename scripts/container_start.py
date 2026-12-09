@@ -71,11 +71,11 @@ C-DEP 의 CD 는 시작 명령을 바꿀 수 없고(CI/CD 단추 → 통과하�
 **입구 칸(`ENTRY_ENV` — 새 화면으로 바꾸는 날의 한 칸).** C-DEP 환경변수 표에
 `CAPA_FRONTEND=react` 를 넣으면 앱 줄이 새 입구(`scripts/run_web_server.py --cdep` — React 화면 +
 새 서버, 듣는 주소 `0.0.0.0`)로 바뀐다. **칸이 없거나 비면 실행 줄 · 결과 파일 · 진행 줄이 지금과
-바이트로 같다**(시험이 못박는다). 그 밖의 값이면 지금 입구로 띄우고 결과 파일 `entry` 칸에 「값을
-모름」 을 남긴다. 새 입구는 넘기기 전에 하위 프로세스로 import 해 보고(비밀값 없는 환경) 깨졌으면
-지금 입구로 물러서고 남긴다 — 이 프로세스 환경은 건드리지 않으므로 지금 입구가 받는 값은 그대로다.
-새 입구 안의 띄울지 판정이 거절하면 그 입구가 **비밀값을 환경에서 빼기 전에** 지금 입구로
-물러선다(`api/cdep_entry.py`). 지금 런북의 「끄개」 와 같은 손이다 — 표에 넣고 CI/CD, 걷고 CI/CD.
+바이트로 같다**(시험이 못박는다). `streamlit` 이나 모르는 값이면 지금 입구로 띄우고 결과 파일
+`entry` 칸에 남긴다(모르는 값은 「값을 모름」). **새 입구를 고르면 새 입구로만 띄운다** — 새 입구가
+불러오기 · 판정 · 기동에서 멈춰도 지금 화면으로 물러서지 않고 임시 응답 「점검 중」 을 쥔 채 다시
+해 본다(`run_web_server.serve_cdep` — 사용자 12-09 지시 「React 로만 구성」, 실패 시험은 사내 PC
+사본에서 한다). 되돌리기는 칸을 걷고 CI/CD 다.
 """
 
 from __future__ import annotations
@@ -201,13 +201,11 @@ ENTRY_STREAMLIT = "streamlit"
 NEW_ENTRY_SCRIPT = "scripts/run_web_server.py"
 NEW_ENTRY_HOST = "0.0.0.0"
 # 결과 파일의 입구 칸(`entry`) — 입구 칸이 있을 때만 쓴다(없으면 결과 파일도 지금 그대로).
-# `used` 는 뜬 입구, `reason` 은 지금 입구로 물러선 까닭 낱말(새 입구로 떴으면 None). 새 입구 안의
-# 물러서기(`start_refused`)는 `api/cdep_entry.py` 가 같은 칸에 고쳐 쓴다 — 낱말은 시험이 맞댄다.
+# `used` 는 뜬 입구, `reason` 은 지금 입구로 띄운 까닭 낱말(모르는 값) · 새 입구가 「점검 중」 을 쥔
+# 까닭 낱말(`start_refused` · `boot_failed` — `api/cdep_entry.py` 가 같은 칸에 고쳐 쓴다). 낱말은
+# 시험이 맞댄다.
 ENTRY_CELL = "entry"
 ENTRY_REASON_UNKNOWN = "unknown_value"
-ENTRY_REASON_IMPORT = "import_failed"
-ENTRY_REASON_ERROR = "choose_failed"
-ENTRY_PROBE_MARKER = "capa-entry-probe"
 # 상태 검사는 임시 응답이 받지만 앱은 이 단계들이 끝난 뒤에야 뜬다 — 다운 시간이라 짧게 잡는다.
 # 설치 제한은 두 pip 를 합친 것이고, pip 자신도 연결마다 짧게 포기한다.
 INSTALL_TIMEOUT_SECONDS = 240
@@ -304,17 +302,6 @@ try:
 except Exception:
     zone = ""
 print("{_DUCKDB_ZONE_MARKER}", zone, flush=True)
-"""
-# 새 입구 import 확인 — 이 프로세스에는 새 서버를 불러오지 않는다(넘기기 전에 메모리를 쥐지 않고,
-# 깨진 꾸러미가 지금 입구 띄우기를 막지 않게). 까닭은 예외 종류 이름만 싣는다.
-_ENTRY_PROBE_CODE = f"""
-try:
-    import capa_simulation.api.cdep_entry
-    import capa_simulation.api.host
-except BaseException as error:
-    print("{ENTRY_PROBE_MARKER} broken " + type(error).__name__, flush=True)
-else:
-    print("{ENTRY_PROBE_MARKER} ok", flush=True)
 """
 # 앱이 따르는 시각대 — 이 스크립트의 UTC 오프셋이 이 값이 아니면 「시각대」 줄이 실패다(이미지에
 # `ENV TZ` 를 넣지 않고 시작 점검이 본다). DuckDB 시각대 이름은 보이기만 한다 — 같은 시각대도 이름이
@@ -1665,53 +1652,23 @@ def entry_cell(asked: str, used: str, reason: str | None, detail: str = "") -> d
     return {"asked": word, "used": used, "reason": reason, "detail": detail}
 
 
-def probe_new_entry(runner: Runner, env: Mapping[str, str]) -> str | None:
-    """새 입구를 하위 프로세스에서 import 해 본다 — 되면 None, 아니면 까닭 한 줄(예외 종류 이름 ·
-    종료 코드만 — 값 없음). `env` 에는 비밀값이 없어야 한다(`child_environment`)."""
-    try:
-        completed = runner(
-            [sys.executable, "-c", _ENTRY_PROBE_CODE], timeout=PROBE_TIMEOUT_SECONDS, env=env
-        )
-    except subprocess.TimeoutExpired:
-        return f"확인이 제한시간 {PROBE_TIMEOUT_SECONDS}초를 넘김"
-    except OSError as error:
-        return f"확인을 실행하지 못함({type(error).__name__})"
-    for line in reversed(str(completed.stdout or "").splitlines()):
-        if line.startswith(ENTRY_PROBE_MARKER + " "):
-            state, _, kind = line[len(ENTRY_PROBE_MARKER) + 1 :].strip().partition(" ")
-            if state == "ok":
-                return None
-            name = kind.strip()
-            return name if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", name) else "?"
-    return f"확인 결과를 읽지 못함(종료 코드 {completed.returncode})"
-
-
-def choose_entry(environ: Mapping[str, str], port: str, *, runner: Runner) -> EntryChoice:
+def choose_entry(environ: Mapping[str, str], port: str) -> EntryChoice:
     """입구 칸으로 앱 줄을 고른다. **칸이 없거나 비면 지금 줄 그대로 · 칸 없음(None)** — 하위
-    프로세스도 부르지 않는다. 새 입구 값이면 import 를 먼저 보고, 깨졌거나 그 밖의 값이면 지금 줄로
-    물러서며 까닭을 칸에 남긴다. 어떤 예외도 지금 줄 띄우기를 막지 않는다."""
+    프로세스도 부르지 않는다. `react` 면 새 입구 줄이고 그 뒤로는 지금 화면으로 물러서지 않는다(새
+    입구가 「점검 중」 을 쥔다). `streamlit` · 모르는 값은 지금 줄이고 칸에 남긴다."""
     asked = environ.get(ENTRY_ENV, "").strip().lower()
     if not asked:
         return EntryChoice(app_command(port), None)
-    try:
-        if asked == ENTRY_STREAMLIT:
-            cell = entry_cell(asked, ENTRY_STREAMLIT, None)
-            return EntryChoice(app_command(port), cell, f"입구 칸 {ENTRY_ENV} — 지금 화면")
-        if asked != ENTRY_REACT:
-            cell = entry_cell(asked, ENTRY_STREAMLIT, ENTRY_REASON_UNKNOWN)
-            line = f"입구 칸 {ENTRY_ENV} 값을 모름 — 지금 화면으로 띄움"
-            return EntryChoice(app_command(port), cell, line)
-        broken = probe_new_entry(runner, child_environment(environ))
-        if broken is not None:
-            cell = entry_cell(asked, ENTRY_STREAMLIT, ENTRY_REASON_IMPORT, broken)
-            line = f"새 입구를 불러오지 못함({broken}) — 지금 화면으로 물러섬"
-            return EntryChoice(app_command(port), cell, line)
+    if asked == ENTRY_REACT:
         cell = entry_cell(asked, ENTRY_REACT, None)
         return EntryChoice(new_entry_command(port), cell, f"입구 칸 {ENTRY_ENV} — 새 화면")
-    except Exception as error:
-        cell = entry_cell(asked, ENTRY_STREAMLIT, ENTRY_REASON_ERROR, type(error).__name__)
-        line = f"입구를 고르다 멈춤({type(error).__name__}) — 지금 화면으로 띄움"
-        return EntryChoice(app_command(port), cell, line)
+    if asked == ENTRY_STREAMLIT:
+        cell = entry_cell(asked, ENTRY_STREAMLIT, None)
+        return EntryChoice(app_command(port), cell, f"입구 칸 {ENTRY_ENV} — 지금 화면")
+    cell = entry_cell(asked, ENTRY_STREAMLIT, ENTRY_REASON_UNKNOWN)
+    return EntryChoice(
+        app_command(port), cell, f"입구 칸 {ENTRY_ENV} 값을 모름 — 지금 화면으로 띄움"
+    )
 
 
 def app_environment(environ: Mapping[str, str]) -> dict[str, str]:
@@ -1841,8 +1798,7 @@ def main(
             record_report({**report, "sync": finished}, None)
             report = {**report, "sync": finished}
         # 입구 칸 — 없으면 지금 줄 그대로(하위 프로세스 · 결과 파일 · 진행 줄 모두 더하지 않는다).
-        # 새 입구의 import 확인은 임시 응답이 포트를 쥔 동안 한다.
-        choice = choose_entry(env, str(args.port), runner=runner)
+        choice = choose_entry(env, str(args.port))
         if choice.cell is not None:
             record_report({**report, ENTRY_CELL: choice.cell}, None)
         if choice.line is not None:

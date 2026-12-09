@@ -31,15 +31,16 @@ uvicorn 기본값 가운데 운영에서 틀리는 셋을 여기서 못박는다
 
     python scripts/run_web_server.py --cdep --host 0.0.0.0 --port 8080
 
-1. 받은 환경의 사본을 먼저 쥐고(반박 A1) 시작 임시 응답(`container_stage`)으로 포트를 다시 잡는다 —
-   무거운 import · 띄울지 판정 · 마이그레이션 · 통합인증 명단 읽기 동안 상태 검사에 답한다(시작 1분
-   한도). 그래서 이 파일의 머리는 새 서버를 import 하지 않는다.
-2. 띄울지 판정(`cdep_entry.preflight` — 비밀값을 빼기 전)이 거절하면 결과 파일 `entry` 칸에 까닭을
-   남기고 쥔 사본 그대로 지금 입구(`streamlit run capa_server.py`)로 갈아 끼운다.
-3. 기동 차례(`cdep_entry.start_services`) · 앱 세우기. 이 뒤의 실패는 물러서지 않는다 — 임시
-   응답을 「점검 중」(설정 갈래)으로 쥔 채 `HOLD_SECONDS` 마다 다시 해 본다. 프로세스는 끝나지
-   않는다(PID 1 이 끝나 C-DEP 가 되풀이해 띄우며 받기를 되풀이하는 길을 막는다).
-4. 임시 응답을 닫고 uvicorn 이 같은 포트를 잡는다(수명 훅이 「앱 응답까지 n초」 끝 표를 남긴다).
+1. 시작 임시 응답(`container_stage`)으로 포트를 다시 잡는다 — 무거운 import · 띄울지 판정 ·
+   마이그레이션 · 통합인증 명단 읽기 동안 상태 검사에 답한다(시작 1분 한도). 그래서 이 파일의 머리는
+   새 서버를 import 하지 않는다.
+2. 띄울지 판정(`cdep_entry.preflight` — 비밀값을 빼기 전) → 기동 차례(`cdep_entry.start_services`)
+   → 앱 세우기. **어디서 멈춰도 지금 입구(Streamlit)로 물러서지 않는다**(사용자 12-09 지시 「React
+   로만 구성」 — 실패 시험은 사내 PC 사본에서 한다). 결과 파일 `entry` 칸에 까닭 낱말
+   (`start_refused` · `boot_failed`)을 남기고, 임시 응답을 「점검 중」(설정 갈래)으로 쥔 채
+   `HOLD_SECONDS` 마다 다시 해 본다. 프로세스는 끝나지 않는다(PID 1 이 끝나 C-DEP 가 되풀이해 띄우며
+   받기를 되풀이하는 길을 막는다). 되돌리기는 입구 칸을 걷고 CI/CD 다.
+3. 임시 응답을 닫고 uvicorn 이 같은 포트를 잡는다(수명 훅이 「앱 응답까지 n초」 끝 표를 남긴다).
 """
 
 from __future__ import annotations
@@ -64,13 +65,13 @@ DEFAULT_WWW = PROJECT_ROOT / "frontend" / "release"
 
 LOOPBACK = "127.0.0.1"
 GRACEFUL_SHUTDOWN_SECONDS = 5
-# C-DEP 갈래 — 기동 차례 · 앱 세우기가 실패한 뒤 「점검 중」 임시 응답을 쥐고 다시 해 보는 간격(시작
-# 스크립트의 사람 갈래 물러남과 같은 값).
+# C-DEP 갈래 — 판정 · 기동 차례 · 앱 세우기가 실패한 뒤 「점검 중」 임시 응답을 쥐고 다시 해 보는
+# 간격(시작 스크립트의 사람 갈래 물러남과 같은 값).
 HOLD_SECONDS = 300
 CDEP_PREFIX = "[cdep_entry]"
-# 물러설 줄의 머리 — 시작 스크립트의 지금 입구(`container_start.app_command`) · 진입 모듈의
-# `FALLBACK_COMMAND_HEAD` 와 같다(시험이 맞댄다). 진입 모듈을 못 불러와도 물러서게 여기 따로 둔다.
-FALLBACK_COMMAND_HEAD = ("streamlit", "run", "capa_server.py", "--server.port")
+# 판정 거절의 까닭 낱말 — 진입 모듈의 `REASON_START_REFUSED` 와 같다(시험이 맞댄다). 진입 모듈을 못
+# 불러와도 쓰게 여기 따로 둔다.
+REASON_START_REFUSED = "start_refused"
 # 스레드 풀 상한 — 지금 Streamlit 앱 서버의 값(`starlette_server_config`
 # `.ANYIO_STATIC_FILE_THREAD_TOKENS` — 시험이 맞댄다). 손님이 같은 값을 세워 기동 뒤 바뀌지 않는다.
 THREAD_TOKENS = 28
@@ -169,15 +170,14 @@ def _refusal_line(error: BaseException) -> str:
     return detail_line(error) if isinstance(error, HostStartError) else type(error).__name__
 
 
-def _note_fallback(line: str) -> None:
-    """결과 파일 `entry` 칸에 물러섬을 남긴다 — 진입 모듈을 못 불러왔으면 진행 줄만."""
+def _note_hold(reason: str, line: str) -> None:
+    """결과 파일 `entry` 칸에 「점검 중」 을 쥔 까닭을 남긴다 — 진입 모듈을 못 불러왔으면 진행
+    줄만."""
     try:
         from capa_simulation.api import cdep_entry
     except Exception:
         return
-    cdep_entry.note_entry(
-        {"used": "streamlit", "reason": cdep_entry.REASON_START_REFUSED, "detail": line}
-    )
+    cdep_entry.note_entry({"reason": reason, "detail": line})
 
 
 def _say(text: str) -> None:
@@ -210,40 +210,41 @@ def serve_cdep(
     args: argparse.Namespace,
     *,
     environ: MutableMapping[str, str] | None = None,
-    exec_app: Callable[[str, list[str], dict[str, str]], object] = os.execvpe,
     open_stage: Callable[[str, Mapping[str, str]], Any] = open_cdep_stage,
     serve: Callable[..., object] | None = None,
     calls: Mapping[str, Callable[..., object]] | None = None,
     sleep: Callable[[float], None] = time.sleep,
     hold_kind: Callable[[], str] = _hold_kind,
 ) -> int:
-    """C-DEP 새 입구(모듈 설명 1 ~ 4). 물러서면 지금 입구로 갈아 끼운다(시험 대역은 돌아온다)."""
+    """C-DEP 새 입구(모듈 설명 1 ~ 3). 멈추면 「점검 중」 을 쥐고 다시 해 본다 — 지금 입구로
+    물러서지 않는다."""
     env = os.environ if environ is None else environ
-    snapshot = dict(env)
     port = str(args.port)
-    stage = open_stage(port, snapshot)
-    try:
-        try:
-            from capa_simulation.api import cdep_entry
+    stage = open_stage(port, dict(env))
+    attempt = 1
 
-            plan = cdep_entry.preflight(env)
-        except Exception as error:
-            # 비밀값을 빼기 전이다 — 쥔 사본 그대로 지금 입구로 물러선다(import 실패도 같은 길).
-            line = _refusal_line(error)
-            _note_fallback(line)
-            _say(f"새 입구를 띄우지 않음 — 지금 화면으로 물러섬: {line}")
-            stage.close()
-            command = [*FALLBACK_COMMAND_HEAD, port]
-            os.chdir(PROJECT_ROOT)
-            for stream in (sys.stdout, sys.stderr):
-                try:
-                    stream.flush()
-                except Exception:
-                    pass
-            exec_app(command[0], command, snapshot)
-            return 0
-        # 이 뒤로는 물러서지 않는다 — 통합인증 기동이 비밀값을 환경에서 뺀다.
-        attempt = 1
+    def hold() -> None:
+        nonlocal attempt
+        stage.fail(attempt, hold_kind(), wait_seconds=HOLD_SECONDS)
+        sleep(HOLD_SECONDS)
+        attempt += 1
+        stage.attempt(attempt)
+
+    try:
+        # 띄울지 판정(import 실패 포함) — 비밀값을 빼기 전이다. 거절이면 까닭을 남기고 쥔다.
+        while True:
+            try:
+                from capa_simulation.api import cdep_entry
+
+                plan = cdep_entry.preflight(env)
+            except Exception as error:
+                line = _refusal_line(error)
+                _note_hold(REASON_START_REFUSED, line)
+                _say(f"새 입구를 띄우지 않음 — 점검 중으로 쥐고 다시 해 봄: {line}")
+                hold()
+                continue
+            break
+        # 기동 차례 · 앱 세우기 — 통합인증 기동이 비밀값을 환경에서 뺀다.
         while True:
             try:
                 failed = cdep_entry.start_services(calls, environ=env)
@@ -255,10 +256,7 @@ def serve_cdep(
                     {"reason": cdep_entry.REASON_BOOT_FAILED, "detail": type(error).__name__}
                 )
                 _say(f"새 입구 기동이 멈춤({type(error).__name__}) — 점검 중으로 쥐고 다시 해 봄")
-                stage.fail(attempt, hold_kind(), wait_seconds=HOLD_SECONDS)
-                sleep(HOLD_SECONDS)
-                attempt += 1
-                stage.attempt(attempt)
+                hold()
                 continue
             break
         cdep_entry.note_entry({"reason": None, "detail": "", "boot_failed": failed})

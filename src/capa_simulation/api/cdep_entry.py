@@ -6,26 +6,26 @@
 스크립트의 C-DEP 갈래(`scripts/run_web_server.py --cdep`)로 넘긴다. 그 갈래가 이 모듈을 차례대로
 부른다.
 
-1. **띄울지 판정**(`preflight`) — 비밀값 · 접속 명단을 환경에서 빼기 **전**에 한다(반박 A1).
-   통합인증 · 운영 설정 거절(`host.prepare_host` 의 `_check_startable`), 데이터 자리
+1. **띄울지 판정**(`preflight`) — 비밀값 · 접속 명단을 환경에서 빼기 **전**에 한다(아무것도
+   바꾸지 않는다). 통합인증 · 운영 설정 거절(`host.prepare_host` 의 `_check_startable`), 데이터 자리
    (`data_place` — C-DEP 표지가 선 프로세스의 저장소 `data/`, 판정은 `api/data_place.py`), 두 DB
-   마이그레이션. 거절
-   (`HostStartError`)이면 진입 스크립트가 처음 받은 환경 그대로 지금 입구(`fallback_command`)로
-   갈아 끼우고 결과 파일 `entry` 칸에 남긴다(`note_entry`) — 지금 입구가 받는 값은 시작 스크립트가
-   넘긴 것과 같다.
+   마이그레이션. 거절(`HostStartError`)이면 진입 스크립트가 결과 파일 `entry` 칸에 까닭을
+   남기고(`note_entry` — `start_refused`) 임시 응답 「점검 중」 을 쥔다.
 2. **기동 차례**(`start_services` — `BOOT_ORDER`, `capa_server.py` 와 같은 차례): start_sso →
    start_bdq_login → start_audit · install_audit_hooks → start_object_sync · install_drive_source.
-   **이 뒤로는 물러서지 않는다** — 비밀값이 환경에서 빠져 지금 입구가 통합인증 막힘으로 뜬다.
-   실패하면 진입 스크립트가 임시 응답(「점검 중」)을 쥔 채 프로세스를 살려 둔다.
+   실패하면 진입 스크립트가 임시 응답(「점검 중」)을 쥔 채 프로세스를 살려 두고 다시 해 본다.
+
+**지금 입구(Streamlit)로 물러서는 길은 없다**(사용자 12-09 지시 「React 로만 구성」 — 실패 시험은
+사내 PC 사본에서 한다). 되돌리기는 시작 스크립트의 입구 칸을 걷고 CI/CD 다.
 3. **앱**(`build_app` → `host.build_host`) — 통합인증 묶음(`sso_stack` — `api/session_gate.py`
    의 로그인 경로 · 공지 물음 · 문지기)과 무거운 계산 문(`heavy_gate`)을 함께 세운다.
 4. **준비 끝 표**(`ready_lifespan` → `note_app_ready`) — uvicorn 이 받기 직전, 「앱 응답까지
    n초」 의 끝. 끝날 때는 감사 큐 비우기 타이머를 멈춰 남은 줄을 한 번 더 스풀에 적는다.
 
-포트 · 임시 응답 · 물러서기 exec 는 진입 스크립트 몫이다(scripts 폴더의 임시 응답을 이 꾸러미가
-들이지 않게). 이 모듈은 Streamlit 을 들이지 않는다 — 머리에서는 표준 라이브러리와 `host` 만 읽고,
-기동 함수는 부를 때 불러온다(`capa_server.py` 가 부르는 것과 같은 함수 — 행위자 해석기만
-Streamlit 을 들이는 `components/audit_actor` 대신 새 서버 쪽 자리).
+포트 · 임시 응답은 진입 스크립트 몫이다(scripts 폴더의 임시 응답을 이 꾸러미가 들이지 않게). 이
+모듈은 Streamlit 을 들이지 않는다 — 머리에서는 표준 라이브러리와 `host` 만 읽고, 기동 함수는 부를
+때 불러온다(`capa_server.py` 가 부르는 것과 같은 함수 — 행위자 해석기만 Streamlit 을 들이는
+`components/audit_actor` 대신 새 서버 쪽 자리).
 
 **운영 입구는 시험 칸을 읽지 않는다**(`TEST_ONLY_ENVIRONMENT` — 장부 B6): 업무 오늘을 질의로 바꾸는
 시험 스위치는 기동 차례 맨 앞에서 환경에서 뺀다.
@@ -54,8 +54,6 @@ if TYPE_CHECKING:
     from starlette.middleware import Middleware
     from starlette.routing import BaseRoute
 
-# 물러설 줄 — 시작 스크립트의 지금 입구(`container_start.app_command`)와 같다(시험이 맞댄다).
-FALLBACK_COMMAND_HEAD: Final = ("streamlit", "run", "capa_server.py", "--server.port")
 # 결과 파일의 입구 칸 · 까닭 낱말 — 시작 스크립트와 같은 이름(시험이 맞댄다).
 ENTRY_CELL: Final = "entry"
 REASON_START_REFUSED: Final = "start_refused"
@@ -78,11 +76,6 @@ BOOT_ORDER: Final = (
 # 실패해도 다음 단계로 가는 단계(지금 `capa_server.py` 의 각 함수도 예외를 내지 않는 약속이다 —
 # 어긋나도 앱은 뜨고 결과 파일에 남는다). 통합인증 기동만은 멈춘다 — 문지기 설정 없이 열지 않는다.
 MUST_PASS: Final = ("start_sso",)
-
-
-def fallback_command(port: str) -> list[str]:
-    """지금 입구 줄 — 띄울지 판정이 거절하면 진입 스크립트가 이 줄로 갈아 끼운다."""
-    return [*FALLBACK_COMMAND_HEAD, port]
 
 
 @dataclass(frozen=True)

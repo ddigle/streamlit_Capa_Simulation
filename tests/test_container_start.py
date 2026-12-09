@@ -1632,37 +1632,6 @@ NEW_ENTRY_CMD = [
 ]
 
 
-class EntryRunner(FakeRunner):
-    """새 입구 import 확인만 따로 답하는 대역 — 그 밖은 `FakeRunner` 그대로."""
-
-    def __init__(self, probes: Sequence[str], entry: str | BaseException, **kwargs: object) -> None:
-        super().__init__(probes, **kwargs)  # type: ignore[arg-type]
-        self.entry = entry
-        self.entry_envs: list[dict[str, str]] = []
-
-    def __call__(
-        self, args: Sequence[str], *, timeout: float, env: Mapping[str, str]
-    ) -> subprocess.CompletedProcess[str]:
-        if _is_probe(args) and container_start.ENTRY_PROBE_MARKER in args[2]:
-            self.entry_envs.append(dict(env))
-            if isinstance(self.entry, BaseException):
-                raise self.entry
-            return subprocess.CompletedProcess(list(args), 0, stdout=self.entry, stderr="")
-        return super().__call__(args, timeout=timeout, env=env)
-
-
-def _entry_probe(state: str) -> str:
-    return f"잡음\n{container_start.ENTRY_PROBE_MARKER} {state}\n"
-
-
-def _entry_probes(runner: FakeRunner) -> list[list[str]]:
-    return [
-        call
-        for call in runner.calls
-        if _is_probe(call) and container_start.ENTRY_PROBE_MARKER in call[2]
-    ]
-
-
 @pytest.mark.parametrize("value", [None, "", "   "])
 def test_without_the_entry_field_the_start_is_the_current_one_byte_for_byte(
     place: Path, capsys: pytest.CaptureFixture[str], value: str | None
@@ -1684,18 +1653,14 @@ def test_without_the_entry_field_the_start_is_the_current_one_byte_for_byte(
     assert env == {**environ, **CDEP_MARK}
     assert container_start.ENTRY_CELL not in report
     assert list(report) == list(baseline)
-    assert _entry_probes(runner) == []
     assert runner.calls == baseline_runner.calls
     printed = capsys.readouterr().out
     assert "입구" not in printed
     assert printed == baseline_printed
 
 
-def test_choosing_without_the_field_is_the_current_command_and_calls_nothing() -> None:
-    def refuse(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
-        raise AssertionError("입구 칸이 없으면 하위 프로세스를 부르지 않는다")
-
-    choice = container_start.choose_entry({}, container_start.APP_PORT, runner=refuse)
+def test_choosing_without_the_field_is_the_current_command() -> None:
+    choice = container_start.choose_entry({}, container_start.APP_PORT)
 
     assert choice == container_start.EntryChoice(APP_CMD, None)
     assert container_start.app_command(container_start.APP_PORT) == APP_CMD
@@ -1705,15 +1670,17 @@ def test_choosing_without_the_field_is_the_current_command_and_calls_nothing() -
 def test_the_react_value_starts_the_new_entry_on_all_addresses(
     place: Path, capsys: pytest.CaptureFixture[str], value: str
 ) -> None:
-    """새 입구 값이면 import 를 하위 프로세스에서 먼저 보고(비밀값 없는 환경) 새 서버 진입
-    스크립트의 C-DEP 갈래로 넘긴다 — 듣는 주소 `0.0.0.0` · 같은 포트. 앱에 넘기는 환경은 지금 입구와
-    같다."""
+    """새 입구 값이면 새 서버 진입 스크립트의 C-DEP 갈래로 넘긴다 — 듣는 주소 `0.0.0.0` · 같은 포트.
+    앱에 넘기는 환경은 지금 입구와 같다. 넘기기 전에 따로 불러 보지 않는다(실패해도 지금 화면으로
+    물러서지 않고 새 입구가 「점검 중」 을 쥔다 — 사용자 12-09 「React 로만 구성」)."""
     environ = {
         "PATH": "/usr/bin",
         container_start.ENTRY_ENV: value,
         sso_names.ENV_SECRET: FAKE_SSO_SECRET,
     }
-    runner = EntryRunner([_probe("missing")], _entry_probe("ok"))
+    runner = FakeRunner([_probe("missing")])
+    baseline_runner = FakeRunner([_probe("missing")])
+    _main(place, {"PATH": "/usr/bin"}, baseline_runner)
 
     report, fake_exec = _main(place, environ, runner)
 
@@ -1726,40 +1693,10 @@ def test_the_react_value_starts_the_new_entry_on_all_addresses(
         "reason": None,
         "detail": "",
     }
-    [probe_env] = runner.entry_envs
-    assert sso_names.ENV_SECRET not in probe_env
+    assert runner.calls == baseline_runner.calls, (
+        "새 입구를 고르는 일은 하위 프로세스를 더하지 않는다"
+    )
     assert "입구 칸 CAPA_FRONTEND — 새 화면" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize(
-    ("answer", "detail"),
-    [
-        (_entry_probe("broken ModuleNotFoundError"), "ModuleNotFoundError"),
-        (_entry_probe("broken <script>"), "?"),
-        ("", "확인 결과를 읽지 못함(종료 코드 0)"),
-        (subprocess.TimeoutExpired(["python"], 60), "확인이 제한시간 60초를 넘김"),
-        (OSError("없음"), "확인을 실행하지 못함(OSError)"),
-    ],
-)
-def test_a_new_entry_that_cannot_be_imported_falls_back_to_the_current_one(
-    place: Path, answer: str | BaseException, detail: str
-) -> None:
-    """새 입구가 import 에서 깨지면 지금 입구로 띄우고 까닭(예외 종류 이름만)을 칸에 남긴다 — 이
-    프로세스 환경은 건드리지 않아 지금 입구가 받는 값은 그대로다(반박 A1 의 앞 길)."""
-    environ = {"PATH": "/usr/bin", container_start.ENTRY_ENV: "react"}
-    runner = EntryRunner([_probe("missing")], answer)
-
-    report, fake_exec = _main(place, environ, runner)
-
-    [(file, args, env)] = fake_exec.calls
-    assert (file, args) == ("streamlit", APP_CMD)
-    assert env == {**environ, **CDEP_MARK}
-    assert report[container_start.ENTRY_CELL] == {
-        "asked": "react",
-        "used": "streamlit",
-        "reason": container_start.ENTRY_REASON_IMPORT,
-        "detail": detail,
-    }
 
 
 @pytest.mark.parametrize(
@@ -1782,7 +1719,6 @@ def test_any_other_value_starts_the_current_entry_and_says_so(
 
     [(file, args, _env)] = fake_exec.calls
     assert (file, args) == ("streamlit", APP_CMD)
-    assert _entry_probes(runner) == []
     assert report[container_start.ENTRY_CELL] == {
         "asked": asked,
         "used": "streamlit",
@@ -1793,31 +1729,6 @@ def test_any_other_value_starts_the_current_entry_and_says_so(
     assert value not in printed or value == "streamlit"
     if reason is not None:
         assert "입구 칸 CAPA_FRONTEND 값을 모름 — 지금 화면으로 띄움" in printed
-
-
-def test_a_choice_that_breaks_still_starts_the_current_entry(
-    place: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def broken(_env: Mapping[str, str]) -> dict[str, str]:
-        raise RuntimeError("뜻밖")
-
-    monkeypatch.setattr(container_start, "child_environment", broken)
-    environ = {"PATH": "/usr/bin", container_start.ENTRY_ENV: "react"}
-
-    report, fake_exec = _main(place, environ, FakeRunner([_probe("missing")]))
-
-    [(file, args, _env)] = fake_exec.calls
-    assert (file, args) == ("streamlit", APP_CMD)
-    cell = report[container_start.ENTRY_CELL]
-    assert isinstance(cell, dict)
-    assert (cell["reason"], cell["detail"]) == ("choose_failed", "RuntimeError")
-
-
-def test_the_new_entry_imports_in_a_real_child_process() -> None:
-    """이 저장소의 새 입구는 실제 하위 프로세스에서 import 된다(이미지와 같은 `PYTHONPATH=src`)."""
-    env = {**os.environ, "PYTHONPATH": str(PROJECT_ROOT / "src"), "PYTHONIOENCODING": "utf-8"}
-
-    assert container_start.probe_new_entry(container_start.run_command, env) is None
 
 
 def test_the_new_entry_script_is_in_the_image() -> None:
