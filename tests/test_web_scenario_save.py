@@ -581,47 +581,60 @@ def test_a_tab_loaded_before_another_save_does_not_save_its_old_revision_over_it
     assert _cell(head[0], state) == 0.555
 
 
-def test_a_tab_without_a_load_mark_saves_only_on_the_latest_revision(
+def test_a_tab_without_a_load_mark_is_refused_even_on_the_latest_revision(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """불러오기 표지가 없는 탭(서버가 다시 선 뒤 — 표지는 메모리라 비워진다)은 그 탭의 리비전이 지금
-    그 시나리오 최신이면 그 리비전을 본 최신으로 두고 편집 · 저장이 선다(덮을 남의 저장이 없다).
-    최신이 아니면(그 사이 남의 저장이 들었다) 지금 최신으로 대체하지 않고 거절한다 — 편집 없는
-    저장은 편집본도 짓지 않고, 편집을 쥔 저장도 쓰지 않는다. 거절 글은 「다른 저장이 먼저 …
-    변경을 버리고 다시 불러온 뒤 저장」 이다. 표지가 있는 탭은 그 표지만 본다 — 서 있지 않은
-    리비전은 지금 최신이라도 거절이다."""
+    그 시나리오 최신이어도 저장하지 않는다 — 화면에 남은 편집 값은 서버에 없어, 서면 보이는 편집
+    없이 저장이 선다. 편집 없는 사이드바 저장은 편집본도 짓지 않고, 편집을 적용한 뒤의 사이드바
+    저장 · 생산 계획 화면 저장도 쓰지 않는다. 거절 글은 「서버가 다시 시작돼 … 다시 불러온 뒤 편집 ·
+    저장」 이다. 그 글대로 변경을 버리고 다시 불러오면(표지가 선 탭) 고쳐 저장한다."""
     latest, count = _head(_revision(host, "marklessprobe"))
     restarted = "marklesslatest"
-    assert not scenario_edits.EDITS.has_note("", restarted)
-    state = _reference_apply(host, latest, "RQ_RUN_RATE", 0.2468, restarted)
+    assert scenario_edits.EDITS.seen_for("", restarted, latest) is None
+    calls = _counted_revision_saves(monkeypatch)
     payload = {"source": f"revision:{latest}", "name": "표지 없는 최신", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, restarted)
+    assert status == 200 and body["data"]["refusal"] == {
+        "code": "seen_missing",
+        "text": "서버가 다시 시작돼 편집이 비었습니다 — "
+        "변경을 버리고 다시 불러온 뒤 편집 · 저장하세요.",
+    }, body
+    assert scenario_edits.EDITS.held(user="", tab=restarted) == []
+
+    _reference_apply(host, latest, "RQ_RUN_RATE", 0.2468, restarted)
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, restarted)
+    assert status == 200 and body["data"]["refusal"]["code"] == "seen_missing", body
+    assert body["data"]["refusal"]["text"] == scenario_edits.SEEN_MISSING_TEXT
+    status, body = _call(
+        host, "POST", "/plan/workspaces", {"source": f"revision:{latest}"}, restarted
+    )
+    assert status == 200, body
+    ws = body["data"]
+    status, body = _call(
+        host,
+        "POST",
+        f"/plan/workspaces/{ws['ws']}/revision",
+        {"name": "표지 없는 계획 화면", "note": "", "expected_epoch": ws["epoch"]},
+        restarted,
+    )
+    assert status == 200 and body["data"]["refusal"]["code"] == "seen_missing", body
+    assert body["data"]["refusal"]["text"] == scenario_edits.SEEN_MISSING_TEXT
+    assert calls == []
+    assert _head(latest) == (latest, count)
+
+    status, body = _call(
+        host, "GET", f"/scenario-mgmt/activation?revision={latest}&discard=1", None, restarted
+    )
+    assert status == 200 and body["data"]["revision_id"] == latest, body
+    status, body = _call(host, "POST", "/scenario-edits/discard", {}, restarted)
+    assert status == 200 and body["data"]["discarded"] is True, body
+    state = _reference_apply(host, latest, "RQ_RUN_RATE", 0.1357, restarted)
+    payload = {"source": f"revision:{latest}", "name": "다시 불러온 탭", "note": ""}
     status, body = _call(host, "POST", "/scenario-edits/revision", payload, restarted)
     assert status == 200 and body["data"]["saved"] is True, body
     assert _head(latest) == (body["data"]["revision_id"], count + 1)
-    assert _cell(body["data"]["revision_id"], state) == 0.2468
-
-    stale = "marklessstale"
-    head = _head(latest)
-    calls = _counted_revision_saves(monkeypatch)
-    payload = {"source": f"revision:{latest}", "name": "표지 없는 낡은 탭", "note": ""}
-    status, body = _call(host, "POST", "/scenario-edits/revision", payload, stale)
-    assert status == 200 and body["data"]["refusal"] == {
-        "code": "seen_missing",
-        "text": scenario_edits.SEEN_MISSING_TEXT,
-    }, body
-    assert scenario_edits.EDITS.held(user="", tab=stale) == []
-    _reference_apply(host, latest, "RQ_RUN_RATE", 0.1357, stale)
-    status, body = _call(host, "POST", "/scenario-edits/revision", payload, stale)
-    assert status == 200 and body["data"]["refusal"]["code"] == "seen_missing", body
-    assert body["data"]["refusal"]["text"] == scenario_edits.SEEN_MISSING_TEXT
-    marked = "markedother"
-    official = _revision(host, marked)
-    assert scenario_edits.EDITS.has_note("", marked) and official != head[0]
-    payload = {"source": f"revision:{head[0]}", "name": "서 있지 않은 최신", "note": ""}
-    status, body = _call(host, "POST", "/scenario-edits/revision", payload, marked)
-    assert status == 200 and body["data"]["refusal"]["code"] == "seen_missing", body
-    assert calls == []
-    assert _head(latest) == head
+    assert _cell(body["data"]["revision_id"], state) == 0.1357
 
 
 def test_loading_an_old_revision_and_saving_it_unedited_still_saves(host: Any) -> None:
