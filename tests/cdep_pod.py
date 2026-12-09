@@ -13,7 +13,8 @@
   부모가 띄운 가짜 S3(`scripts/s3_mock_store.py`)에 서명한 요청을 보낸다. 닿을 곳은 환경변수
   `CDEP_POD_STORE`(JSON — 주소 · 버킷 · 영역 · 합성 키 둘)로 받는다. 받기 스크립트 · 동기화 일꾼은
   고치지 않은 그대로 돈다.
-- 결과는 표준 출력 마지막 줄 JSON 한 줄이다.
+- 결과는 표준 출력 마지막 줄 JSON 한 줄이다. 표준 출력 · 오류는 UTF-8 로 쓴다(`_use_utf8_output`) —
+  부모는 그것을 `encoding="utf-8"` 로 읽는다.
 
 역할:
 
@@ -30,6 +31,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import sys
@@ -212,7 +214,20 @@ def _serve(www: Path) -> dict[str, Any]:
     }
 
 
+def _use_utf8_output() -> None:
+    """표준 출력 · 오류를 UTF-8 로 — 부모가 읽는 인코딩과 짝을 맞춘다(AGENTS 2장 ⑪).
+
+    부모는 환경을 좁혀(`narrow_child_env`) `PYTHONIOENCODING` 이 오지 않는다. 그대로면 자식은 로캘
+    (Windows cp1252)로 써서 결과에 한글이 드는 역할(`serve` 의 글 제목 · `read` 의 제목들)에서
+    `UnicodeEncodeError` 로 죽는다. 받기 스크립트도 같은 일을 한다(`sync_object_storage`).
+    오류 쪽은 파이썬 기본 오류 처리(`backslashreplace`)를 그대로 둔다."""
+    for stream, errors in ((sys.stdout, "strict"), (sys.stderr, "backslashreplace")):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors=errors)
+
+
 def main(argv: list[str]) -> int:
+    _use_utf8_output()
     role, data_dir = argv[0], Path(argv[1]).resolve()
     if role == "probe":
         print(json.dumps(_probe(data_dir), ensure_ascii=False), flush=True)

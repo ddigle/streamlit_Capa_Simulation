@@ -238,3 +238,27 @@ def test_importing_what_the_cdep_entry_needs_opens_no_database(tmp_path: Path) -
         "data_dir_exists": False,
         "boot_decided": False,
     }
+
+
+def test_the_pod_answer_line_does_not_lean_on_the_child_locale(tmp_path: Path) -> None:
+    """흉내 pod(`tests/cdep_pod.py`)의 결과 줄이 자식 로캘과 무관하게 부모(`encoding="utf-8"`)에
+    닿는다.
+
+    부모는 환경을 좁혀(`narrow_child_env`) `PYTHONIOENCODING` 이 자식에 가지 않는다. Windows 의
+    자식은 그때 로캘(cp1252)로 써서, 결과에 한글이 드는 역할(`serve` 의 글 제목)에서
+    `UnicodeEncodeError` 로 죽었다(CI Windows 의 `test_cdep_sync_roundtrip` 「serve pod-a」).
+    한글 폴더 이름과 cp1252 출력으로 그 꼴을 흉내 낸다."""
+    data = tmp_path / "합성-pod" / "data"
+    result = _child(
+        [str(PROJECT_ROOT / "tests" / "cdep_pod.py"), "probe", str(data)],
+        {
+            "PYTHONPATH": str(PROJECT_ROOT / "src"),
+            "HOME": str(tmp_path),
+            "PYTHONIOENCODING": "cp1252",
+            **MARK,
+        },
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    probe = json.loads(result.stdout.strip().splitlines()[-1])
+    assert probe["entry"] == str(data.resolve())
