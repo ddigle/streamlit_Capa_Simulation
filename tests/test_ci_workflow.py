@@ -307,7 +307,8 @@ def test_a_red_test_step_leaves_its_failures_as_public_annotations() -> None:
 def test_the_frontend_job_rebuilds_the_release_from_the_lock_file_and_compares() -> None:
     """새 화면 결과물은 사외에서 지어 커밋한다(사내 · 이미지에 Node 없음) — CI 가 잠금 파일로
     다시 지어 커밋과 같은지(추적 밖 파일까지 — `git status`) · Node 없는 결과물 검사 · 라이선스를
-    본다. Linux 한 곳 · 사외 저장소에서만 돈다(장부 A4)."""
+    본다. Linux 한 곳 · 사외 저장소에서만 돈다(장부 A4). 반입 조건(결정 기록 2026-12-09)의 라이선스
+    빨간 줄 · 반입 꾸러미는 막고, 공개 취약점(npm audit) 한 단계만 막지 않는다."""
     jobs = _jobs()
     frontend = jobs[FRONTEND_JOB]
     keys = _job_keys(frontend)
@@ -323,8 +324,8 @@ def test_the_frontend_job_rebuilds_the_release_from_the_lock_file_and_compares()
         assert f"run: {command}" in runs, command
     assert "run: npm install" not in runs, "잠금 파일을 다시 풀지 않는다"
     steps = _step_names(frontend)
-    assert steps.index("5/6 결과물 다시 짓기") < steps.index("6/6 결과물 대조")
-    compare = "\n".join(frontend[frontend.index("      - name: 6/6 결과물 대조") :])
+    assert steps.index("5/8 결과물 다시 짓기") < steps.index("6/8 결과물 대조")
+    compare = "\n".join(frontend[frontend.index("      - name: 6/8 결과물 대조") :])
     assert (
         "git status --porcelain --untracked-files=all -- frontend/release frontend/release.sha256"
         in compare
@@ -332,5 +333,30 @@ def test_the_frontend_job_rebuilds_the_release_from_the_lock_file_and_compares()
     assert "python3 scripts/check_frontend_release.py" in compare
     assert "python3 scripts/export_frontend_licenses.py --check" in compare
     assert "::error title=" in compare
-    assert not any("continue-on-error" in line for line in frontend)
     assert not any("npm" in line for line in jobs[WINDOWS_JOB])
+
+
+def test_the_frontend_job_blocks_on_the_license_red_line_and_records_the_audit() -> None:
+    """반입 조건(결정 기록 「운영·배포」 2026-12-09) — 라이선스 빨간 줄 · 반입 꾸러미는 다시 지은 뒤
+    막고, 공개 취약점(npm audit)은 빌드마다 돌리되 그 단계 하나만 막지 않는다(관계없는 권고가 싣는
+    날을 빨갛게 하지 않게 — 결과는 공개 주석 · 단계 요약으로 남김)."""
+    frontend = _jobs()[FRONTEND_JOB]
+    steps = _step_names(frontend)
+    red_line, audit = "7/8 라이선스 빨간 줄 · 반입 꾸러미", "8/8 공개 취약점(npm audit)"
+
+    assert steps.index("6/8 결과물 대조") < steps.index(red_line) < steps.index(audit)
+    assert steps.index(audit) < steps.index("결과 한 줄")
+    assert "continue-on-error" not in _step_keys(frontend, red_line)
+    gate = "\n".join(frontend[frontend.index(f"      - name: {red_line}") :])
+    assert "python3 scripts/build_frontend_import_pack.py --check" in gate
+    assert _step_keys(frontend, audit)["continue-on-error"] == "true"
+    assert _step_keys(frontend, audit)["working-directory"] == "frontend"
+    audit_block = frontend[frontend.index(f"      - name: {audit}") :]
+    audit_block = audit_block[: audit_block.index("      - name: 결과 한 줄")]
+    assert any("npm audit --json" in line for line in audit_block)
+    assert any("::warning title=" in line for line in audit_block)
+    assert any("GITHUB_STEP_SUMMARY" in line for line in audit_block)
+    # 막지 않는 단계는 그 하나뿐이다 — 나머지가 빨가면 판 결론도 빨갛다.
+    assert [line.strip() for line in frontend if "continue-on-error" in line] == [
+        "continue-on-error: true"
+    ]
