@@ -404,7 +404,7 @@ def _compare(
     assert asked == [(f"{API_PREFIX}{view.PATH}", {})], asked
     assert not done.unavailable, done.unavailable
     assert {key for key, value in left.items() if value is not None} == set(right)
-    head = {"header": {}}
+    head: dict[str, Any] = {"header": {}}
     findings = fp_core.compare(
         {**head, "blocks": {key: value for key, value in left.items() if value is not None}},
         {**head, "blocks": right},
@@ -638,6 +638,7 @@ def test_both_modes_raise_the_upeh_assumption_as_one_state_alert(seeded_host: An
 
     def cs06(query: str) -> dict[str, Any]:
         data = _view(seeded_host, query)
+        note: dict[str, Any]
         (note,) = [
             n
             for n in data["blocks"]["constraint_simulation/alerts"]["items"]
@@ -650,6 +651,54 @@ def test_both_modes_raise_the_upeh_assumption_as_one_state_alert(seeded_host: An
     assert on["active"] is True and schedule["active"] is True
     assert (on["fp"], on["scope"]) == (schedule["fp"], schedule["scope"])
     assert cs06("")["active"] is False
+
+
+# 고를 수 있는 범위 끝까지 고른 조회기간 — 원천 달 범위가 그보다 좁으면 유효 기간이 고른 값과
+# 갈려 「✓ 적용 · 유효 기간」 이 어느 기간을 싣는지 보인다.
+WIDEST = "theme=light&from=200001&to=209912"
+
+
+def _period_row(seeded_host: Any, *, stopped: bool = True) -> tuple[dict[str, str], str]:
+    """조회기간 줄의 (표지, 고른 기간 「시작–끝」)."""
+    data = _view(seeded_host, WIDEST)
+    # 공통 진입이 멈춘 회차만 공정 칸이 잠기고(멈춤 글) 공정을 되받지 않는다.
+    assert ("process" not in data["meta"]["resolved"]) is stopped, data["meta"]["resolved"]
+    rows = data["blocks"]["constraint_simulation/conditions"]["rows"]
+    (period,) = [row for row in rows if row["slug"] == "period"]
+    status: dict[str, str] = period["status"]
+    return status, str(period["value"]).replace(" → ", "–")
+
+
+def test_entry_stops_mark_the_period_row_by_where_they_stopped(
+    seeded_host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """공통 진입이 멈춘 자리마다 조회기간 줄 표지가 갈린다(`static_capa_view.blocks` 와 같은 가름) —
+    판정 기준 앞이면 고른 값 「선택」, 원천 달 범위를 못 읽거나 고른 기간과 겹치지 않으면 「데이터
+    없음」, 유효 기간을 정한 뒤 확보율에서 멈추면 「✓ 적용 · 유효 기간」, 대당 Capa · 소요대수
+    계산이 멈췄으면 「계산 멈춤」. 합성 표본 없이 도는 판(조건 견주기는 표본이 있을 때만 돈다)."""
+    from capa_simulation.persistence import cache
+    from capa_simulation.services import month_filter, simulation_cache
+
+    passed, selected = _period_row(seeded_host, stopped=False)
+    assert passed["icon"] == "check_circle" and passed["text"].startswith("적용 · ")
+    assert passed["text"] != f"적용 · {selected}", "유효 기간이 고른 값과 같아 가름이 안 보인다"
+    with monkeypatch.context() as patch:
+        patch.setattr(cache, "load_global_securement_threshold", _broken("시험 — 판정 기준"))
+        assert _period_row(seeded_host) == ({"text": f"선택 · {selected}"}, selected)
+    with monkeypatch.context() as patch:
+        patch.setattr(month_filter, "available_month_range", _broken("시험 — 원천 달 범위"))
+        assert _period_row(seeded_host)[0] == {"icon": "block", "text": "데이터 없음"}
+    with monkeypatch.context() as patch:
+        # 원천 달 범위가 고를 수 있는 범위보다 앞 — 고른 기간과 겹치는 달이 없다.
+        patch.setattr(month_filter, "available_month_range", lambda *_args: (190001, 190012))
+        assert _period_row(seeded_host)[0] == {"icon": "block", "text": "데이터 없음"}
+    with monkeypatch.context() as patch:
+        patch.setattr(simulation_cache, "get_scenario_securement_rate", _broken("시험 — 확보율"))
+        assert _period_row(seeded_host)[0] == passed
+        patch.setattr(simulation_cache, "check_scenario_capacity", _broken("시험 — 계산 멈춤"))
+        assert _period_row(seeded_host)[0] == {"icon": "block", "text": "계산 멈춤"}
+    # 흉내를 걷으면 같은 호스트가 다시 진입을 넘는다(멈춘 자리 기록이 요청 밖에 남지 않음).
+    assert _period_row(seeded_host, stopped=False)[0] == passed
 
 
 def test_a_locked_arrival_off_the_official_pair_raises_cs03_with_the_page_text(
