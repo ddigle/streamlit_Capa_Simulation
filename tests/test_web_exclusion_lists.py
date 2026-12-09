@@ -4,8 +4,9 @@
 
 지금 앱 파일(`components/required_exclusion_notice`)은 고치지 않으므로(보드 6) 새 서버는 같은 짓기를
 세션 칸 없이 따로 둔다. 같은 입력에서 지금 함수(고침 꼬리 = 세션 판정)와 쌍둥이(고침 꼬리 =
-`unsaved`)가 같은 목록(이름 · 프레임 · 칸 · 파일 이름 · 열쇠 · 풍선 · 알림 표)과 같은 상태
-알림(ST-15 · ST-21 · ST-22 의 모든 인자)을 내는지, 쌍둥이는 세션 칸을 읽지 않는지 본다. 값은 합성.
+`unsaved`)가 같은 목록(이름 · 프레임 · 칸 · 파일 이름 · 풍선 · 알림 표)과 같은 상태 알림(ST-15 ·
+ST-21 · ST-22 의 모든 인자)을 내는지, 쌍둥이는 세션 칸을 읽지 않고 위젯 열쇠를 싣지 않는지 본다.
+값은 합성.
 """
 
 from __future__ import annotations
@@ -86,11 +87,10 @@ def _same_lists(left: tuple[Any, ...], right: tuple[Any, ...]) -> None:
         assert one.title == two.title
         assert one.frame.equals(two.frame), one.title
         assert list(one.dimensions) == list(two.dimensions)
-        assert (one.file_name, one.key, dict(one.column_help)) == (
-            two.file_name,
-            two.key,
-            dict(two.column_help),
-        )
+        assert (one.file_name, dict(one.column_help)) == (two.file_name, dict(two.column_help))
+        # 열쇠는 지금 함수의 위젯 key 다 — 위젯을 세우지 않는 쌍둥이는 싣지 않는다(같은 키를 두
+        # 모듈이 적지 않는다 — AGENTS 14-5).
+        assert one.key.startswith("download_") and two.key == twin.NO_WIDGET
         assert one.table == two.table, one.title
 
 

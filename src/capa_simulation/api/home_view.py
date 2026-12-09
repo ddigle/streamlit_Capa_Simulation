@@ -46,6 +46,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import math
 import threading
@@ -54,6 +55,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from urllib.parse import urlencode
 
@@ -67,6 +69,27 @@ from capa_simulation.api.heavy_gate import ResponseMemory, Unkept
 if TYPE_CHECKING:
     import pandas as pd
 
+# 지금 화면 파일 — 키 상수를 읽는 자리(`_page_constant`).
+_PAGE_FILE: Final = Path(__file__).resolve().parents[3] / "app_pages" / "home.py"
+
+
+def _page_constant(name: str) -> str:
+    """지금 화면 파일(`app_pages/home.py`)의 최상위 글 상수 `name` 의 값.
+
+    세션 · 위젯 키는 주인 한 곳에서만 선언하고 나머지는 그 값을 읽는다(AGENTS 14-5 — 같은 키를
+    두 모듈이 적으면 겹침이다). 화면 파일은 import 하면 화면을 그려 새 서버가 들이지 못하므로 그
+    줄을 읽어 푼다. 없으면 기동에서 넘어진다(조용히 다른 값으로 서지 않는다)."""
+    for line in _PAGE_FILE.read_text(encoding="utf-8").splitlines():
+        if not line.startswith(f"{name} "):
+            continue
+        statement = ast.parse(line).body[0]
+        if isinstance(statement, ast.Assign | ast.AnnAssign) and statement.value is not None:
+            value = ast.literal_eval(statement.value)
+            if isinstance(value, str):
+                return value
+    raise LookupError(f"{_PAGE_FILE.name} 에 글 상수 {name} 이 없습니다")
+
+
 VIEW: Final = "home"
 VIEW_PATH: Final = "/views/home"
 PAGE_TITLE: Final = "HOME"
@@ -76,7 +99,8 @@ TITLE: Final = "Capa LOB Summary"
 # 사이드바 조건 패널 칸 — `app_pages/home.py` 와 같은 글(시험이 화면 파일 글과 묶는다).
 PROCESS_FIELD_LABEL: Final = "공정 필터"
 PROCESS_FIELD_HINT: Final = "B/N 판정 대상"
-PROCESS_FIELD_KEY: Final = "dashboard_bottleneck_process_dialog_open"
+# 칸 열쇠는 지금 화면 파일이 주인이다 — 그 값을 읽는다(같은 키를 여기 다시 적지 않는다).
+PROCESS_FIELD_KEY: Final = _page_constant("PROCESS_FIELD_KEY")
 PROCESS_FIELD_ICON: Final = "filter_alt"
 PROCESS_GROUP_ABSENT_HELP: Final = "이 그룹에 넣은 공정이 이번 시나리오 · 조회기간에 없습니다."
 LINE_CLASS_LABEL: Final = "라인 그룹"

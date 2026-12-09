@@ -11,6 +11,11 @@ edited_file_name` → `has_unsaved_scenario_changes`). 새 서버에서 그 칸�
 것을 그대로 읽는다. `tests/test_web_exclusion_lists.py` 가 두 쪽이 같은 목록 · 같은 알림을 내는지
 묶는다 — 지금 모듈의 목록 · 알림 글을 고치면 여기도 같이 고친다.
 
+목록 열쇠(`ExclusionList.key`)는 싣지 않는다(`NO_WIDGET`). 지금 함수의 열쇠(`download_…_csv`)는
+큰 목록 본문 펼침 · 내려받기 단추(`render_oversized_lists`)의 Streamlit 위젯 key 인데, 새 서버는
+위젯을 세우지 않고 목록을 차례 번호로 내려받는다(`calculation_result_view.list_file`) — 같은 위젯
+키를 두 모듈이 적지 않는다(AGENTS 14-5).
+
 이 모듈은 Streamlit 을 들이는 지금 모듈을 읽으므로 부르는 쪽이 함수 안에서 늦게 들인다(기동 ·
 껍데기 경로 밖).
 """
@@ -18,6 +23,7 @@ edited_file_name` → `has_unsaved_scenario_changes`). 새 서버에서 그 칸�
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Final
 
 import pandas as pd
 
@@ -54,6 +60,9 @@ from capa_simulation.services.required_equipment import (
 )
 from capa_simulation.services.route_load_exceptions import ROUTE_LOAD_BASIS_MISSING_REASON
 
+# 쌍둥이 목록의 열쇠 칸 — 새 서버는 목록마다 위젯을 세우지 않는다(위 머리말).
+NO_WIDGET: Final = ""
+
 
 def _exclusion_list(
     frame: pd.DataFrame,
@@ -61,7 +70,6 @@ def _exclusion_list(
     title: str,
     dimensions: tuple[str, ...] | list[str],
     file_name: str,
-    key: str,
     display_order: DisplayOrderInput,
     labels: ProcessLabels,
     unsaved: bool,
@@ -76,7 +84,7 @@ def _exclusion_list(
         frame,
         dimensions,
         file_name,
-        key,
+        NO_WIDGET,
         helps,
         alert_table(
             exclusion_export(
@@ -113,7 +121,6 @@ def plan_exclusion_lists(
                 title=LOAD_EXCLUSION_TITLE,
                 dimensions=_LOAD_EXCLUSION_DIMENSIONS,
                 file_name=f"Capa_Load_Exclusions_{file_suffix}.csv",
-                key="download_load_exclusions_csv",
                 display_order=display_order,
                 labels=labels,
                 unsaved=unsaved,
@@ -129,7 +136,6 @@ def plan_exclusion_lists(
                     title=UNROUTED_TITLE,
                     dimensions=_UNROUTED_DIMENSIONS,
                     file_name=f"Capa_Unrouted_Loads_{file_suffix}.csv",
-                    key="download_unrouted_loads_csv",
                     display_order=display_order,
                     labels=labels,
                     unsaved=unsaved,
@@ -164,7 +170,6 @@ def alert_required_exclusions(
             title=REQUIRED_EXCLUSION_TITLE,
             dimensions=RESULT_DIMENSIONS,
             file_name=f"Capa_Required_Equipment_Exclusions_{file_suffix}.csv",
-            key="download_required_exclusions_csv",
             display_order=display_order,
             labels=labels,
             unsaved=unsaved,
@@ -208,7 +213,6 @@ def alert_required_exclusions(
             title=PKG_UNCOUNTED_TITLE,
             dimensions=RESULT_DIMENSIONS,
             file_name=f"Capa_Required_PKG_Uncounted_{file_suffix}.csv",
-            key="download_required_pkg_uncounted_csv",
             display_order=display_order,
             labels=labels,
             unsaved=unsaved,
@@ -245,7 +249,6 @@ def alert_required_exclusions(
             title=ROUTE_BASIS_MISSING_TITLE,
             dimensions=RESULT_DIMENSIONS,
             file_name=f"Capa_Required_Route_Exception_Basis_{file_suffix}.csv",
-            key="download_required_route_basis_csv",
             display_order=display_order,
             labels=labels,
             unsaved=unsaved,
