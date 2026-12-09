@@ -16,6 +16,8 @@
 2. **기동 차례**(`start_services` — `BOOT_ORDER`, `capa_server.py` 와 같은 차례): start_sso →
    start_bdq_login → start_audit · install_audit_hooks → start_object_sync · install_drive_source.
    실패하면 진입 스크립트가 임시 응답(「점검 중」)을 쥔 채 프로세스를 살려 두고 다시 해 본다.
+   기동 차례는 한 번 선 뒤 다시 부르지 않는다 — 다시 해 보기는 앱 세우기만이다(감사 시작 줄 ·
+   BDQ 멈춤 표시가 겹치지 않게).
 
 **지금 입구(Streamlit)로 물러서는 길은 없다**(사용자 12-09 지시 「React 로만 구성」 — 실패 시험은
 사내 PC 사본에서 한다). 되돌리기는 시작 스크립트의 입구 칸을 걷고 CI/CD 다.

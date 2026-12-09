@@ -612,3 +612,126 @@ def test_the_new_entry_boots_without_streamlit(tmp_path: Path, www: Path) -> Non
 
     assert failed == []
     assert loaded == []
+
+
+# ---------------------------------------------------------------- 다시 해 보기는 앱만(반박 X4)
+def _flaky_build(times: int, built: list[str]) -> Callable[..., object]:
+    """앞 `times` 번은 넘어지고 그 뒤 앱 자리 표 하나를 돌려주는 앱 세우기 대역."""
+
+    def build(*_args: object, **_kwargs: object) -> object:
+        built.append("build")
+        if len(built) <= times:
+            raise RuntimeError("앱 세우기 실패")
+        return "app"
+
+    return build
+
+
+def test_a_build_failure_retries_only_the_app_and_boots_the_services_once(
+    cdep_data: Path, report: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """기동 차례가 선 뒤 앱 세우기가 넘어지면 「점검 중」 을 쥐고 앱 세우기만 다시 한다 — 기동
+    차례(통합인증 · 키 · 감사 · 동기화)는 한 번이다. 실패한 기동 단계 목록은 끝 칸까지 간다."""
+    events: list[str] = []
+    built: list[str] = []
+    slept: list[float] = []
+    monkeypatch.setattr(cdep_entry, "build_app", _flaky_build(2, built))
+    served: list[object] = []
+
+    code = run_web_server.serve_cdep(
+        _args(),
+        open_stage=lambda _port, _env: FakeStage(events),
+        serve=lambda app, **_k: served.append(app),
+        calls=_recording_calls(events, fail={"start_object_sync": 1}),
+        sleep=slept.append,
+    )
+
+    assert code == 0 and served == ["app"]
+    assert built == ["build"] * 3
+    assert slept == [run_web_server.HOLD_SECONDS] * 2
+    for name in cdep_entry.BOOT_ORDER:
+        assert sum(event.startswith(f"{name}(") for event in events) == 1, name
+    cell = json.loads(report.read_text(encoding="utf-8"))["entry"]
+    assert (cell["reason"], cell["attempts"]) == (None, 3)
+    assert cell["boot_failed"] == ["start_object_sync"]
+
+
+def test_a_stopped_sso_start_runs_the_boot_again_from_the_start(
+    cdep_data: Path, report: Path
+) -> None:
+    """통합인증 기동(`MUST_PASS`)에서 멈췄으면 뒤 단계는 돌지 않았다 — 다시 해 볼 때 기동 차례부터
+    한 번 더 돌고, 그 뒤 단계는 모두 한 번씩이다."""
+    events: list[str] = []
+
+    run_web_server.serve_cdep(
+        _args(),
+        open_stage=lambda _port, _env: FakeStage(events),
+        serve=lambda *_a, **_k: None,
+        calls=_recording_calls(events, fail={"start_sso": 1}),
+        sleep=lambda _seconds: None,
+    )
+
+    assert sum(event == "start_sso()" for event in events) == 2
+    for name in cdep_entry.BOOT_ORDER[1:]:
+        assert sum(event.startswith(f"{name}(") for event in events) == 1, name
+
+
+def test_retrying_the_app_leaves_one_audit_start_and_one_bdq_stop_mark(
+    cdep_data: Path, report: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """실제 감사 기동(`audit.boot.start` — 통합인증 켜짐)과 실제 BDQ 기동
+    (`bdq_login.start_in_app` — 시작이 거절한 로그인을 넘겨받아 멈춤 표시를 쓰는 길)을 앱 세우기가
+    두 번 넘어지는 동안 돌려도 감사 시작 줄(`sys_startup` · `authz_admin_config`)과 S3 멈춤 표시
+    쓰기는 한 번씩이다."""
+    from types import SimpleNamespace
+
+    from capa_simulation.audit import boot as audit_boot
+    from capa_simulation.audit import recorder
+    from capa_simulation.io import bdq_login
+    from capa_simulation.io import bdq_login_store as login_store
+    from capa_simulation.io.container_start_report import LOGIN_REJECTED
+
+    cfg = use_config()
+    assert cfg.mode is SsoMode.ON
+    rejected = SimpleNamespace(status=LOGIN_REJECTED, reason="", entered_at="t1")
+    monkeypatch.setattr(login_store, "take_secret_key", lambda _environ: None)
+    monkeypatch.setattr(
+        bdq_login, "read_container_start_report", lambda: SimpleNamespace(bdq_login=rejected)
+    )
+    stored = SimpleNamespace(entered_at="t1", stopped=False)
+    monkeypatch.setattr(login_store, "load_state", lambda: SimpleNamespace(stored=stored))
+    marks: list[str] = []
+
+    def persist_stop(_stored: object, reason: str, _target: object) -> str:
+        marks.append(reason)
+        return ""
+
+    monkeypatch.setattr(bdq_login, "_persist_stop", persist_stop)
+
+    def noop(*_args: object) -> None:
+        return None
+
+    calls: dict[str, Callable[..., object]] = {
+        "start_sso": lambda: cfg,
+        "start_bdq_login": bdq_login.start_in_app,
+        "start_audit": audit_boot.start,
+        "install_audit_hooks": noop,
+        "start_object_sync": noop,
+        "install_drive_source": noop,
+    }
+    built: list[str] = []
+    monkeypatch.setattr(cdep_entry, "build_app", _flaky_build(2, built))
+
+    run_web_server.serve_cdep(
+        _args(),
+        open_stage=lambda _port, _env: FakeStage([]),
+        serve=lambda *_a, **_k: None,
+        calls=calls,
+        sleep=lambda _seconds: None,
+    )
+
+    assert built == ["build"] * 3
+    events = [line["ev"] for line in recorder.take_pending()]
+    assert events.count("sys_startup") == 1
+    assert events.count("authz_admin_config") == 1
+    assert marks == [bdq_login.REASON_TOKEN_UNCHANGED]

@@ -34,9 +34,10 @@ uvicorn 기본값 가운데 운영에서 틀리는 셋을 여기서 못박는다
 1. 시작 임시 응답(`container_stage`)으로 포트를 다시 잡는다 — 무거운 import · 띄울지 판정 ·
    마이그레이션 · 통합인증 명단 읽기 동안 상태 검사에 답한다(시작 1분 한도). 그래서 이 파일의 머리는
    새 서버를 import 하지 않는다.
-2. 띄울지 판정(`cdep_entry.preflight` — 비밀값을 빼기 전) → 기동 차례(`cdep_entry.start_services`)
-   → 앱 세우기. **어디서 멈춰도 지금 입구(Streamlit)로 물러서지 않는다**(사용자 12-09 지시 「React
-   로만 구성」 — 실패 시험은 사내 PC 사본에서 한다). 결과 파일 `entry` 칸에 까닭 낱말
+2. 띄울지 판정(`cdep_entry.preflight` — 비밀값을 빼기 전) → 기동 차례(`cdep_entry.start_services`
+   — 선 뒤에는 다시 부르지 않는다) → 앱 세우기. **어디서 멈춰도 지금 입구(Streamlit)로 물러서지
+   않는다**(사용자 12-09 지시 「React 로만 구성」 — 실패 시험은 사내 PC 사본에서 한다). 결과 파일
+   `entry` 칸에 까닭 낱말
    (`start_refused` · `boot_failed`)을 남기고, 임시 응답을 「점검 중」(설정 갈래)으로 쥔 채
    `HOLD_SECONDS` 마다 다시 해 본다. 프로세스는 끝나지 않는다(PID 1 이 끝나 C-DEP 가 되풀이해 띄우며
    받기를 되풀이하는 길을 막는다). 되돌리기는 입구 칸을 걷고 CI/CD 다.
@@ -244,10 +245,17 @@ def serve_cdep(
                 hold()
                 continue
             break
-        # 기동 차례 · 앱 세우기 — 통합인증 기동이 비밀값을 환경에서 뺀다.
+        # 기동 차례 · 앱 세우기 — 통합인증 기동이 비밀값을 환경에서 뺀다. 기동 차례는 한 번 선
+        # 뒤 다시 부르지 않는다(반박 X4 — 감사 시작 줄 · BDQ 멈춤 표시 · 동기화 일꾼이 겹치지 않게).
+        # 그 뒤의 다시 해 보기는 앱 세우기만이다. 통합인증 기동(`MUST_PASS`)에서 멈췄으면 뒤
+        # 단계는 아직 돌지 않았으므로 기동 차례부터 다시 한다.
+        failed: list[str] = []
+        services_up = False
         while True:
             try:
-                failed = cdep_entry.start_services(calls, environ=env)
+                if not services_up:
+                    failed = cdep_entry.start_services(calls, environ=env)
+                    services_up = True
                 app = cdep_entry.build_app(
                     plan, www=Path(args.www), lifespan=cdep_entry.ready_lifespan(thread_limit)
                 )
