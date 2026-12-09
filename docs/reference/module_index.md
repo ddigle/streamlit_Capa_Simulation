@@ -43,7 +43,6 @@
 - `src/capa_simulation/api/auto_update_view.py`
 - `src/capa_simulation/api/availability_gap_view.py`
 - `src/capa_simulation/api/available_equipment_view.py`
-- `src/capa_simulation/api/bdq_alerts.py`
 - `src/capa_simulation/api/calc_entry.py`
 - `src/capa_simulation/api/calculation_result_view.py`
 - `src/capa_simulation/api/cdep_entry.py`
