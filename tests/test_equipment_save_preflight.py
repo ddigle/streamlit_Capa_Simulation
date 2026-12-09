@@ -307,9 +307,43 @@ def test_a_stale_space_layout_save_still_writes_the_pending_fab_layout(tmp_path:
     assert len(repository.list_revisions()) == before
 
 
+# 새 서버의 설비 저장 한 곳(`api/space_draft._save_locked`)이 쓰기 **앞에** 부르는 저장 전 검사 —
+# 지금 `save_equipment_buffer` · `_save_equipment_frames` 의 칸 초안(`unsaved_grid_drafts` 와 같은
+# `prune_overlay`) · 기존 보유대수 예시 행(`_example_baseline_rows`) · 모듈 묶음 바둑판
+# (`saved_master_violations` 의 `module_layout_violations`) · 낡은 세션(`stale_save_reasons`).
+NEW_SERVER_CHECKS = (
+    "unread_cells",
+    "_example_rows",
+    "module_layout_violations",
+    "stale_save_reasons",
+)
+NEW_SERVER_SAVE = "src/capa_simulation/api/space_draft.py"
+
+
+def _parsed(path: Path) -> ast.Module:
+    return ast.parse(path.read_text(encoding="utf-8"))
+
+
+def _named_calls(node: ast.AST, name: str) -> list[ast.Call]:
+    return [
+        call
+        for call in ast.walk(node)
+        if isinstance(call, ast.Call)
+        and (
+            (isinstance(call.func, ast.Attribute) and call.func.attr == name)
+            or (isinstance(call.func, ast.Name) and call.func.id == name)
+        )
+    ]
+
+
 def test_only_the_workspace_calls_the_repository_equipment_save() -> None:
-    """설비 리비전 쓰기(`repository.save_equipment`)는 `save_equipment_buffer` 한 곳만 부른다 — 다른
-    자리가 부르면 저장 전 검사(칸 초안·예시 행·낡은 세션)와 제 저장 판정을 건너뛴다.
+    """설비 리비전 쓰기(`repository.save_equipment`)는 앱마다 저장 전 검사 한 곳만 부른다 — 지금
+    앱은 `save_equipment_buffer`(`equipment_data_workspace` 한 자리), 새 서버는 세 저장 창구(설비
+    마스터 · Space 「배치 저장」 · 사이드바 팝업)가 함께 부르는 `api.space_draft.save` 의
+    `_save_locked` 한 자리다. 다른 자리가 부르면 저장 전 검사(칸 초안·예시 행·모듈 묶음·낡은
+    세션)와 제 저장 판정을 건너뛴다. 새 서버에는 세션이 없어 지금 함수를 부르지 못하고 같은 판정
+    함수를 편집본에 다시 부른다 — 그 함수들이 쓰기 앞에 있는지는 다음 시험이, 거동(낡은 세션 세
+    길 · 같은 누름의 둘째 요청은 한 번 쓰기)은 `test_web_equipment_scenes` 가 본다.
 
     앱 밖은 검수용 합성 샘플의 설비 생성기(`scripts/review_sample_equip.py`) 하나만 받는다 —
     저장소 밖 새 DB 에 세션 없이 쓰는 오프라인 시드라 저장 전 검사가 지킬 세션 · 초안이 없다."""
@@ -339,10 +373,64 @@ def test_only_the_workspace_calls_the_repository_equipment_save() -> None:
                 callers.append(f"{path.relative_to(PROJECT_ROOT).as_posix()}:{node.lineno}")
     assert sorted({caller.split(":")[0] for caller in callers}) == [
         "scripts/review_sample_equip.py",
+        NEW_SERVER_SAVE,
         "src/capa_simulation/components/equipment_data_workspace.py",
     ], callers
     app_callers = [caller for caller in callers if not caller.startswith("scripts/")]
-    assert len(app_callers) == 1, app_callers
+    assert len(app_callers) == 2, app_callers
+
+
+def test_the_new_server_equipment_save_checks_before_it_writes() -> None:
+    """새 서버의 설비 저장 한 자리(`_save_locked`)는 지금 저장 전 검사의 판정 함수를 모두 쓰기
+    **앞에서** 부르고, 그 함수는 등급 벽 · 탭 잠금을 지나는 `save` 에서만 불린다. `save` 를 부르는
+    창구는 모두 그 요청 쌍의 저장 기준(`basis`)을 넘긴다 — 빠지면 낡은 세션 판정이 말없이 꺼진다."""
+    tree = _parsed(PROJECT_ROOT / NEW_SERVER_SAVE)
+    functions = {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+    }
+    locked = functions["_save_locked"]
+    writes = _named_calls(locked, "save_equipment")
+    assert len(writes) == 1, [call.lineno for call in writes]
+    for check in NEW_SERVER_CHECKS:
+        before = [call.lineno for call in _named_calls(locked, check)]
+        assert before and min(before) < writes[0].lineno, (check, before, writes[0].lineno)
+    entry = [name for name, node in functions.items() if _named_calls(node, "_save_locked")]
+    assert entry == ["save"], entry
+    save = functions["save"]
+    inner = _named_calls(save, "_save_locked")[0].lineno
+    for gate in ("require_all", "tab_lock"):
+        lines = [call.lineno for call in _named_calls(save, gate)]
+        assert lines and min(lines) < inner, (gate, lines, inner)
+
+    callers: list[str] = []
+    for path in sorted((PROJECT_ROOT / "src" / "capa_simulation" / "api").rglob("*.py")):
+        if path.relative_to(PROJECT_ROOT).as_posix() == NEW_SERVER_SAVE:
+            continue
+        module = _parsed(path)
+        imported = {
+            item.asname or item.name
+            for node in ast.walk(module)
+            if isinstance(node, ast.ImportFrom) and node.module == "capa_simulation.api.space_draft"
+            for item in node.names
+            if item.name == "save"
+        }
+        for call in ast.walk(module):
+            if not isinstance(call, ast.Call):
+                continue
+            func = call.func
+            dotted = (
+                isinstance(func, ast.Attribute)
+                and func.attr == "save"
+                and isinstance(func.value, ast.Name)
+                and func.value.id == "space_draft"
+            )
+            if dotted or (isinstance(func, ast.Name) and func.id in imported):
+                where = f"{path.name}:{call.lineno}"
+                callers.append(where)
+                assert any(item.arg == "basis" for item in call.keywords), where
+    assert len(callers) == 3, callers
 
 
 def test_the_stale_refusal_names_the_cells_and_units_it_would_drop() -> None:

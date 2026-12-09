@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -537,6 +539,131 @@ def test_a_stale_space_save_still_writes_the_pending_fab_layout(world: Any) -> N
     profile = repository.load_fab_layout_profile()
     assert profile is not None and profile.canvas_width == 120
     assert len(repository.list_revisions()) == before
+
+
+# -------------------- 같은 누름의 둘째 요청(세 저장 길)
+_SAVE_PATHS = {
+    "master": "/equipment/drafts/{draft_id}/save",
+    "popup": "/equipment-scenarios/save",
+    "space": "/space/draft/save",
+}
+
+
+def _counted_equipment_saves(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """저장소 설비 쓰기(`save_equipment`)를 부른 수 — 쓰기 시도마다 한 칸."""
+    calls: list[str] = []
+    original = DuckDBEquipmentRepository.save_equipment
+
+    def counted(self: DuckDBEquipmentRepository, request: Any) -> Any:
+        calls.append(request.equipment_scenario_id)
+        return original(self, request)
+
+    monkeypatch.setattr(DuckDBEquipmentRepository, "save_equipment", counted)
+    return calls
+
+
+@pytest.mark.parametrize("window", sorted(_SAVE_PATHS))
+def test_a_second_request_of_the_same_save_press_writes_once(
+    world: Any, window: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """save_preflight 의 「제 저장 판정」 몫 — 세 저장 창구(설비 마스터 「리비전 저장」 · 사이드바
+    팝업 · Space 「배치 저장」)는 탭 잠금 안에서 저장한 편집본을 걷는다. 같은 누름이 열쇠 없이 한
+    번 더 와도(Space 는 열쇠를 싣지 않는다) 저장소 설비 쓰기는 한 번이고, 둘째 답은 제 저장을
+    「다른 사용자가 먼저 저장」 으로 알리지 않는다(지금 앱 `save_once` 가 막던 일 — 2026-10-26
+    E2E)."""
+    app, repository = world
+    calls = _counted_equipment_saves(monkeypatch)
+    opened = _open(app, None)
+    _ops(app, opened["draft_id"], None, _cell("EQ-01", "담당자", "두 번 누름"))
+    before = len(repository.list_revisions())
+    path = _SAVE_PATHS[window].format(draft_id=opened["draft_id"])
+
+    first = _call(app, "POST", path, {"note": ""})
+    second = _call(app, "POST", path, {"note": ""})
+
+    assert first[0] == 200 and "공통 대장 r2" in json.dumps(first[1], ensure_ascii=False), first
+    assert len(calls) == 1, calls
+    assert len(repository.list_revisions()) == before + 1
+    text = json.dumps(second[1], ensure_ascii=False)
+    assert "다른 사용자가 먼저" not in text and "저장했습니다" not in text, text
+    assert '"saved": true' not in text, text
+
+
+@pytest.mark.parametrize("window", ["master", "popup"])
+def test_a_resent_save_with_the_same_key_gets_the_first_answer(
+    world: Any, window: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """열쇠를 싣는 두 저장 창구(설비 마스터 · 팝업)는 같은 `Idempotency-Key` 의 둘째 요청에 쓰지
+    않고 첫 답을 그대로 준다(write_gate — 쓰기 장부 `SAME_KEY`)."""
+    app, repository = world
+    calls = _counted_equipment_saves(monkeypatch)
+    opened = _open(app, None)
+    _ops(app, opened["draft_id"], None, _cell("EQ-01", "담당자", "다시 보냄"))
+    path = _SAVE_PATHS[window].format(draft_id=opened["draft_id"])
+    headers = {
+        "x-capa-tab": TAB,
+        "content-type": "application/json",
+        "idempotency-key": "k-resent-save-0001",
+    }
+
+    answers = [
+        http(app, "POST", f"/api/v1{path}", headers=headers, body=b'{"note": ""}') for _ in range(2)
+    ]
+
+    assert [answer.status for answer in answers] == [200, 200]
+    first, second = (json.loads(answer.body)["data"] for answer in answers)
+    assert second == first and first["saved"] is True, (first, second)
+    assert len(calls) == 1, calls
+    assert len(repository.list_revisions()) == 2
+
+
+@pytest.mark.parametrize("window", sorted(_SAVE_PATHS))
+def test_a_second_request_arriving_during_the_first_save_writes_once(
+    world: Any, window: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 누름의 둘째 요청이 첫 요청의 저장소 쓰기 **도중에** 와도 설비 쓰기는 한 번이다. 둘째는
+    첫 쓰기가 끝나기 전에 답하지 않고, 제 저장을 「다른 사용자가 먼저 저장」 으로 알리지 않는다."""
+    app, repository = world
+    calls: list[str] = []
+    entered = threading.Event()
+    release = threading.Event()
+    original = DuckDBEquipmentRepository.save_equipment
+
+    def held(self: DuckDBEquipmentRepository, request: Any) -> Any:
+        calls.append(request.equipment_scenario_id)
+        entered.set()
+        release.wait(30)
+        return original(self, request)
+
+    monkeypatch.setattr(DuckDBEquipmentRepository, "save_equipment", held)
+    opened = _open(app, None)
+    _ops(app, opened["draft_id"], None, _cell("EQ-01", "담당자", "겹친 누름"))
+    before = len(repository.list_revisions())
+    path = _SAVE_PATHS[window].format(draft_id=opened["draft_id"])
+    answers: dict[str, tuple[Any, ...]] = {}
+
+    def send(name: str) -> None:
+        answers[name] = _call(app, "POST", path, {"note": ""})
+
+    first = threading.Thread(target=send, args=("first",))
+    first.start()
+    try:
+        assert entered.wait(30)
+        second = threading.Thread(target=send, args=("second",))
+        second.start()
+        time.sleep(0.5)
+        assert second.is_alive()  # 첫 쓰기가 끝나기 전에는 답하지 않는다
+    finally:
+        release.set()
+    first.join(60)
+    second.join(60)
+
+    assert "공통 대장 r2" in json.dumps(answers["first"][1], ensure_ascii=False), answers
+    assert len(calls) == 1, calls
+    assert len(repository.list_revisions()) == before + 1
+    text = json.dumps(answers["second"][1], ensure_ascii=False)
+    assert "다른 사용자가 먼저" not in text and "저장했습니다" not in text, text
+    assert '"saved": true' not in text, text
 
 
 # -------------------- 고정 쌍이 합쳐지지 않음(세션 이동)
