@@ -43,14 +43,13 @@ def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
     return response.status, json.loads(response.body)
 
 
-def _post(app: Any, target: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-    response = http(
-        app,
-        "POST",
-        target,
-        headers={"content-type": "application/json"},
-        body=json.dumps(payload).encode("utf-8"),
-    )
+def _post(
+    app: Any, target: str, payload: dict[str, Any], key: str | None = None
+) -> tuple[int, dict[str, Any]]:
+    headers = {"content-type": "application/json"}
+    if key is not None:
+        headers["idempotency-key"] = key
+    response = http(app, "POST", target, headers=headers, body=json.dumps(payload).encode("utf-8"))
     body = json.loads(response.body)
     refused = (body.get("data") or {}).get("refused") if response.status == 200 else None
     if refused:
@@ -178,6 +177,41 @@ def test_the_settings_save_follows_the_seen_version_and_refuses_a_stale_one(host
     history = _get(host, TAB)[1]["data"]["history"]
     assert history["changes"] is not None
     assert history["changes"]["rows"][0][1]["text"] == "시험"
+
+
+def test_a_second_settings_save_with_another_key_is_refused_by_the_seen_version(
+    host: Any,
+) -> None:
+    """화면은 누름마다 새 요청 열쇠를 싣는다 — 같은 본문(같은 본 version)의 둘째 저장은 버전
+    대조(장부 `VERSION_CHECK`)로 막히고 version 은 한 번만 오른다."""
+    data = _get(host, TAB)[1]["data"]["settings"]
+    body = {**data["config"], "keyword": "PRESS", "expected_version": data["version"]}
+    status, first = _post(host, f"{TAB}/settings", {**body, "changed_by": ""}, key="press-set-1")
+    assert status == 200 and first["data"]["saved"] is True, first
+    status, again = _post(host, f"{TAB}/settings", {**body, "changed_by": ""}, key="press-set-2")
+    assert (status, again["error"]) == (409, "settings_conflict")
+    stored = _repository().load_auto_official_update_settings()
+    assert stored.version == first["data"]["version"] == data["version"] + 1
+
+
+def test_a_run_request_while_a_round_runs_does_not_start_another(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """「지금 실행」 의 둘째 요청(새 열쇠)은 실행 잠금(장부 `RUN_CLAIM` — 지금 앱과 같은
+    `auto_official_update_runner._RUN_LOCK`)에 걸려 회차를 잡지 않고 「이미 도는 중」 알림이다.
+    잠금은 도는 회차 하나를 흉내 내 쥔다(주차 확인은 통과시킴 — 잠금 앞에서 멈추지 않게)."""
+    from capa_simulation import auto_official_update_runner as runner
+
+    monkeypatch.setattr(runner, "current_official_baseline", lambda _repository: None)
+    before = len(_repository().list_auto_official_update_runs(limit=30))
+    assert runner._RUN_LOCK.acquire(blocking=False)
+    try:
+        status, busy = _post(host, f"{TAB}/run", {}, key="press-run-2")
+    finally:
+        runner._RUN_LOCK.release()
+    assert status == 200, busy
+    assert [item["text"] for item in busy["data"]["notices"]] == [runner.BUSY_MESSAGE]
+    assert len(_repository().list_auto_official_update_runs(limit=30)) == before
 
 
 def test_run_now_without_bigdataquery_records_a_stopped_round_or_refuses_without_a_week(

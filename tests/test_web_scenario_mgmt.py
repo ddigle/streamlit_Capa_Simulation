@@ -49,16 +49,16 @@ def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
     return response.status, json.loads(response.body)
 
 
-def _post(app: Any, target: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+def _post(
+    app: Any, target: str, payload: dict[str, Any], key: str | None = None
+) -> tuple[int, dict[str, Any]]:
     """쓰기 창구 — 사용자가 고칠 수 있는 거절은 200 + `data.refused` 다. 시험이 읽기 쉽게 그 거절을
-    (상태, 봉투 꼴 `{error, message}`)로 펴서 돌려준다(꼴이 틀린 요청의 4xx 는 그대로)."""
-    response = http(
-        app,
-        "POST",
-        target,
-        headers={"content-type": "application/json"},
-        body=json.dumps(payload).encode("utf-8"),
-    )
+    (상태, 봉투 꼴 `{error, message}`)로 펴서 돌려준다(꼴이 틀린 요청의 4xx 는 그대로). `key` 는
+    요청 열쇠(`Idempotency-Key` — 화면은 누름마다 새로 싣는다)."""
+    headers = {"content-type": "application/json"}
+    if key is not None:
+        headers["idempotency-key"] = key
+    response = http(app, "POST", target, headers=headers, body=json.dumps(payload).encode("utf-8"))
     body = json.loads(response.body)
     refused = (body.get("data") or {}).get("refused") if response.status == 200 else None
     if refused:
@@ -495,3 +495,85 @@ def test_store_wall_refusals_come_back_as_a_403_with_the_grade_text(host: Any) -
         for item in _repository().list_scenarios(include_archived=True)
     )
     assert after_rows == before_rows
+
+
+def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) -> None:
+    """화면(`frontend/src/api/scenarioMgmt.ts` 의 `postJson`)은 누름마다 새 요청 열쇠를 싣는다 —
+    같은 열쇠 거름(write_gate)은 이 창구들의 둘째 요청을 거르지 않는다. 장부
+    (`test_write_entry_points.LEDGER`)에 적은 실제 거름이 같은 본문의 둘째 요청을 막는다: 이름 유일
+    (복제 · 연도 Shift), 버전 대조(목록 저장 · 공식 지정), 상태 바꾸기(보관 · 되돌리기 · 영구
+    삭제). 저장소는 한 번만 바뀐다."""
+    repository = _repository()
+    _status, body = _get(host, VIEW)
+    loaded = body["data"]["loaded"]
+
+    def named(name: str) -> int:
+        return sum(
+            1
+            for item in repository.list_scenarios(include_archived=True)
+            if item.scenario_name == name
+        )
+
+    # 이름 유일 — 복제 · 연도 Shift.
+    clone = {
+        "scenario_name": "두 번 누른 복제본",
+        "source_code": "DEMO-PRESS-01",
+        "source_name": "시험 원천",
+        "revision_name": "초기 리비전",
+        "note": "",
+    }
+    target = f"/api/v1/scenario-mgmt/clone?source=revision:{loaded['revision_id']}"
+    status, first = _post(host, target, clone, key="press-clone-1")
+    assert status == 200, first
+    clone_id = first["data"]["scenario_id"]
+    status, again = _post(host, target, clone, key="press-clone-2")
+    assert (status, again["error"]) == (409, "create_refused")
+    assert named("두 번 누른 복제본") == 1
+    shift = {"revision_id": loaded["revision_id"], "years": 1, "name": "두 번 누른 Shift"}
+    status, first = _post(host, "/api/v1/scenario-mgmt/shift", shift, key="press-shift-1")
+    assert status == 200, first
+    status, again = _post(host, "/api/v1/scenario-mgmt/shift", shift, key="press-shift-2")
+    assert (status, again["error"]) == (409, "create_refused")
+    assert named("두 번 누른 Shift") == 1
+
+    # 버전 대조 — 목록 저장(본 이름) · 공식 지정(본 공식 번호).
+    draft = {"scenarios": {clone_id: {"seen": "두 번 누른 복제본", "text": "두 번 고친 이름"}}}
+    _status, preview = _post(host, "/api/v1/scenario-mgmt/list", {"draft": draft})
+    reconciled = {"draft": preview["data"]["draft"]}
+    status, first = _post(host, "/api/v1/scenario-mgmt/list/save", reconciled, key="press-list-1")
+    assert status == 200 and first["data"]["saved"] is True, first
+    status, again = _post(host, "/api/v1/scenario-mgmt/list/save", reconciled, key="press-list-2")
+    assert status == 200 and again["data"]["saved"] is False, again
+    assert named("두 번 고친 이름") == 1 and named("두 번 누른 복제본") == 0
+    latest = repository.latest_official_release()
+    official = {
+        "scenario_id": loaded["scenario_id"],
+        "revision_id": loaded["revision_id"],
+        "release_name": "두 번 누른 공식안",
+        "note": "",
+        "expected_latest_release_no": latest.release_no,
+    }
+    status, first = _post(host, "/api/v1/scenario-mgmt/official", official, key="press-off-1")
+    assert status == 200, first
+    status, again = _post(host, "/api/v1/scenario-mgmt/official", official, key="press-off-2")
+    assert (status, again["error"]) == (409, "official_moved")
+    assert repository.latest_official_release().release_no == latest.release_no + 1
+
+    # 상태 바꾸기 — 보관 · 되돌리기 · 영구 삭제(이미 바뀐 대상은 「없음」 거절).
+    archive = {"scenario_id": clone_id, "confirmed": True}
+    restore = {"scenario_id": clone_id}
+    delete = {"scenario_id": clone_id, "typed": "두 번 고친 이름"}
+    for step, (path, payload, code) in enumerate(
+        (
+            ("archive", archive, "scenario_gone"),
+            ("restore", restore, "archived_gone"),
+            ("archive", archive, "scenario_gone"),
+            ("delete", delete, "archived_gone"),
+        )
+    ):
+        target = f"/api/v1/scenario-mgmt/{path}"
+        status, first = _post(host, target, payload, key=f"press-{step}-1")
+        assert status == 200, (path, first)
+        status, again = _post(host, target, payload, key=f"press-{step}-2")
+        assert (status, again["error"]) == (409, code), path
+    assert named("두 번 고친 이름") == 0

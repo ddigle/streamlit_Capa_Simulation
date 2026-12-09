@@ -81,14 +81,18 @@ START_POINT = (
     "출발점 대조 — save_once 가 같은 출발점(설비 편집본)·같은 입력(버전 대조가 없는 공용 저장 "
     "폼)의 겹친·빠른 둘째 누름에 첫 결과를 돌려준다"
 )
-# 새 서버(`api/`) 쓰기 창구만 — 세션 · 회차가 없어 세대 거름 대신 요청 열쇠로 거른다.
+# 새 서버(`api/`) 쓰기 창구만 — 세션 · 회차가 없어 세대 거름 대신 요청 열쇠로 거른다. 열쇠
+# 거름은 **화면이 한 입력 세대(창 · 폼을 연 뒤 저장이 끝나기까지)에 열쇠 하나를 쥐고 다시 보낼
+# 때도 그 열쇠를 실을 때만** 둘째 요청을 거른다 — 누름마다 새 열쇠를 싣는 창구는 write_gate 를
+# 지나도 이 줄이 아니라 실제 거름(버전 대조 · 이름 유일 · 상태 바꾸기 · 실행 잠금)으로 적는다.
 SAME_KEY = (
     "같은 요청 열쇠 — 새 서버 write_gate(idempotent · BOOK.run)가 같은 사람·탭·경로의 같은 "
-    "Idempotency-Key 둘째 요청에 쓰지 않고 첫 응답을 돌려준다"
+    "Idempotency-Key 둘째 요청에 쓰지 않고 첫 응답을 돌려준다(화면은 폼 세대마다 열쇠 하나)"
 )
 KEY_AND_TEXT = (
     "열쇠 + 입력 지문 — 같은 본문 열쇠·같은 글의 둘째 요청은 쓰지 않고 든 결과를 돌려준다(새 서버 "
-    "표준 목표 `ONCE` — 지금 write_once_value 의 몫)"
+    "표준 목표 `ONCE` — 지금 write_once_value 의 몫). 화면은 창 세대마다 열쇠 하나를 싣고, 열쇠 "
+    "없는 요청은 422 로 쓰지 않는다"
 )
 
 _PAGES = "app_pages"
@@ -339,8 +343,12 @@ LEDGER: dict[tuple[str, str, str], str] = {
     # 알린다(2026-10-27 리뷰).
     (f"{_PARTS}/manual_downtime_tab.py", "_render_editor", "save_manual_downtime"): START_POINT,
     # ---- 새 서버 쓰기 창구(`api/`). 화면은 저장 중 단추를 쥐어 둘째 누름을 보내지 않고, 서버는
-    # 아래 거름으로 받는다. 창구 표에서 write_gate 감싸개(`idempotent` · `_posting` · `_writing` ·
-    # VOC `_write`)를 지나는 쓰기는 `SAME_KEY` 다(시험이 감싸개를 지나는지 본다).
+    # 아래 거름으로 받는다. `SAME_KEY` 줄은 write_gate 감싸개(`idempotent` · `_posting` ·
+    # `_writing` · VOC `_write`)를 모든 길이 지나야 한다(시험이 본다). 감싸개를 지나도 화면이
+    # 누름마다 새 열쇠를 싣는 창구(시나리오 관리 · 사이드바 저장 · 등록 · 자동 갱신)는 실제
+    # 거름으로 적고, 다른 열쇠 둘째 요청이 한 번만 쓰거나 거절되는지 거동 시험이 본다
+    # (`tests/test_web_scenario_{mgmt,derive,save,register,register_db}.py` ·
+    # `tests/test_web_auto_update.py` 의 둘째 요청 · 같은 이름 시험).
     # 관리 영역 — 편집 시작 version · 판 대조, 붙여넣기는 확인받은 통째 교체(같은 표면 쓰지 않음).
     (_api("admin_area"), "save_process_rename", "replace_global_process_rename"): VERSION_CHECK,
     (_api("admin_area"), "paste_process_rename", "replace_global_process_rename"): SAME_REPLACE,
@@ -350,10 +358,11 @@ LEDGER: dict[tuple[str, str, str], str] = {
     (_api("admin_area"), "save_route_exceptions", "append_route_load_exceptions"): VERSION_CHECK,
     (_api("admin_area"), "toggle_extra_process", "resume_extra_process"): VERSION_CHECK,
     (_api("admin_area"), "toggle_extra_process", "turn_off_extra_process"): VERSION_CHECK,
+    # 자동 갱신 — 설정은 본 version(없으면 거절), 「지금 실행」 은 지금 앱과 같은 실행 잠금.
     (_api("auto_update_view"), "settings_route", "replace_auto_official_update_settings"): (
-        SAME_KEY
+        VERSION_CHECK
     ),
-    (_api("auto_update_view"), "run_route", "run_auto_official_update"): SAME_KEY,
+    (_api("auto_update_view"), "run_route", "run_auto_official_update"): RUN_CLAIM,
     # 가용설비 — Cut-off 는 본 version, 수동 비가동은 표 초안 차례 · 본 version 대조.
     (_api("available_equipment_view"), "save_cutoff", "save_process_cutoff"): VERSION_CHECK,
     (_api("available_equipment_view"), "save_manual", "save_manual_downtime"): VERSION_CHECK,
@@ -386,17 +395,22 @@ LEDGER: dict[tuple[str, str, str], str] = {
     ),
     (_api("home_settings"), "save_main_case", "replace_global_main_case"): VERSION_CHECK,
     (_api("home_settings"), "save_past", "replace_global_past_data"): VERSION_CHECK,
-    (_api("production_plan"), "revision_save_sync", "save_revision"): SAME_KEY,
-    (_api("scenario_derive"), "_save", "create_scenario"): SAME_KEY,
-    (_api("scenario_mgmt"), "list_save_route", "apply_scenario_list_edits"): SAME_KEY,
-    (_api("scenario_mgmt"), "archive_route", "archive_scenario"): SAME_KEY,
-    (_api("scenario_mgmt"), "restore_route", "restore_scenario"): SAME_KEY,
-    (_api("scenario_mgmt"), "delete_route", "delete_scenario"): SAME_KEY,
-    (_api("scenario_mgmt"), "official_route", "publish_official_revision"): SAME_KEY,
-    (_api("scenario_mgmt"), "clone_route", "create_scenario"): SAME_KEY,
-    (_api("scenario_mgmt"), "shift_save_route", "create_scenario"): SAME_KEY,
-    (_api("scenario_register"), "db_save_route", "save_bigdataquery_scenario"): SAME_KEY,
-    (_api("scenario_register"), "csv_save_route", "save_bigdataquery_scenario"): SAME_KEY,
+    # 신규 리비전 저장 — 그 탭이 불러올 때 본 최신(모르면 거절 — 저장소가 쓰기 잠금 안에서 대조)과
+    # 생산 계획 화면의 편집본 판. 같은 누름의 둘째 요청은 탭이 새 리비전으로 옮겨 거절된다.
+    (_api("production_plan"), "revision_save_sync", "save_revision"): VERSION_CHECK,
+    # 새 시나리오를 짓는 넷(머지 · 덧씌우기 · 복제 · 연도 Shift · 원천 등록)은 저장소가 같은 이름을
+    # 거절한다. 목록 저장은 본 이름 · 차례, 공식 지정은 본 공식 번호를 대조한다. 보관 · 되돌리기 ·
+    # 영구 삭제는 대상 상태가 이미 바뀌었으면 「없음」 으로 거절한다.
+    (_api("scenario_derive"), "_save", "create_scenario"): NAME_UNIQUE,
+    (_api("scenario_mgmt"), "list_save_route", "apply_scenario_list_edits"): VERSION_CHECK,
+    (_api("scenario_mgmt"), "archive_route", "archive_scenario"): STATE_CHANGE,
+    (_api("scenario_mgmt"), "restore_route", "restore_scenario"): STATE_CHANGE,
+    (_api("scenario_mgmt"), "delete_route", "delete_scenario"): STATE_CHANGE,
+    (_api("scenario_mgmt"), "official_route", "publish_official_revision"): VERSION_CHECK,
+    (_api("scenario_mgmt"), "clone_route", "create_scenario"): NAME_UNIQUE,
+    (_api("scenario_mgmt"), "shift_save_route", "create_scenario"): NAME_UNIQUE,
+    (_api("scenario_register"), "db_save_route", "save_bigdataquery_scenario"): NAME_UNIQUE,
+    (_api("scenario_register"), "csv_save_route", "save_bigdataquery_scenario"): NAME_UNIQUE,
     # 필요 단축 일정 — 기준선은 같은 이름 거절, 기록은 본 값, 목표는 본 version, 공용 조건은 같은
     # 값이면 쓰지 않는다(모듈 머리말).
     (_api("shortening_writes"), "save_baseline", "save_shortening_baseline"): NAME_UNIQUE,
@@ -424,6 +438,8 @@ LEDGER: dict[tuple[str, str, str], str] = {
         "clear_availability",
         "clear_standard_target_availability",
     ): KEY_AND_TEXT,
+    # 설비 시나리오 도구 · VOC — 화면이 폼 세대마다 열쇠 하나를 쥔다(`EquipmentWrites.tsx` 의
+    # 세대 열쇠 · VOC `writeKey(kind, generation, payload)`).
     (_api("voc_view"), "create_post", "create_voc_post"): SAME_KEY,
     (_api("voc_view"), "create_reply", "create_voc_reply"): SAME_KEY,
     (_api("voc_view"), "set_resolved", "set_voc_post_resolved"): SAME_KEY,
@@ -502,12 +518,14 @@ def _write_names() -> set[str]:
     return writes | {name for name in wrappers if not name.startswith("_")}
 
 
-def _write_calls() -> dict[tuple[str, str, str], ast.AST]:
-    """화면 모듈의 쓰기 호출 — (파일, 바깥 함수, 쓰기 이름) → 그 바깥 함수(모듈 단이면 모듈)."""
-    names = _write_names()
-    found: dict[tuple[str, str, str], ast.AST] = {}
+def _scan_writes(
+    tree: ast.Module, path: str, names: set[str], found: dict[tuple[str, str, str], ast.AST]
+) -> None:
+    """한 모듈의 쓰기 호출을 (파일, 바깥 함수, 쓰기 이름) → 그 바깥 함수(모듈 단이면 모듈)로 적는다.
+    바깥 함수는 `def` 와 `async def` 모두다(새 서버 창구 처리기 — 비동기 창구 안의 쓰기가 모듈 단
+    `<module>` 줄로 잘못 잡히지 않게)."""
 
-    def visit(node: ast.AST, path: str, outer: ast.AST, label: str) -> None:
+    def visit(node: ast.AST, outer: ast.AST, label: str) -> None:
         for child in ast.iter_child_nodes(node):
             scope, scope_label = outer, label
             if label == "<module>" and isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -523,13 +541,38 @@ def _write_calls() -> dict[tuple[str, str, str], ast.AST]:
                 )
                 if name in names:
                     found[(path, scope_label, str(name))] = scope
-            visit(child, path, scope, scope_label)
+            visit(child, scope, scope_label)
 
+    visit(tree, tree, "<module>")
+
+
+def _write_calls() -> dict[tuple[str, str, str], ast.AST]:
+    """화면 모듈의 쓰기 호출 — (파일, 바깥 함수, 쓰기 이름) → 그 바깥 함수(모듈 단이면 모듈)."""
+    names = _write_names()
+    found: dict[tuple[str, str, str], ast.AST] = {}
     for path in _ui_paths():
-        tree = _parse(path)
         # 장부 열쇠는 `/` 꼴이다 — Windows 의 `str()`(`\`)로 지으면 모든 줄이 빠진·남은 줄이 된다.
-        visit(tree, path.relative_to(ROOT).as_posix(), tree, "<module>")
+        _scan_writes(_parse(path), path.relative_to(ROOT).as_posix(), names, found)
     return found
+
+
+def test_a_write_inside_an_async_route_is_held_under_that_route() -> None:
+    """비동기 창구(`async def`) 안의 쓰기는 그 창구 이름 줄이다 — 모듈 단 줄로 뭉개지지 않는다. 오늘
+    `api/` 의 쓰기는 모두 동기 함수 안이라 실제 장부로는 드러나지 않아 합성 모듈로 본다."""
+    tree = ast.parse(
+        "async def save_route(request):\n"
+        "    body = await request.json()\n"
+        "    return repository.create_scenario(body)\n"
+        "def plain(body):\n"
+        "    repository.archive_scenario(body)\n"
+    )
+    found: dict[tuple[str, str, str], ast.AST] = {}
+    _scan_writes(tree, "x.py", {"create_scenario", "archive_scenario"}, found)
+    assert set(found) == {
+        ("x.py", "save_route", "create_scenario"),
+        ("x.py", "plain", "archive_scenario"),
+    }
+    assert isinstance(found[("x.py", "save_route", "create_scenario")], ast.AsyncFunctionDef)
 
 
 def test_the_write_name_scan_finds_the_repository_writes() -> None:
@@ -817,17 +860,17 @@ def _api_module(path: str) -> str:
 
 
 def test_same_key_entries_are_served_only_through_the_write_gate() -> None:
-    """`SAME_KEY` 줄의 창구 함수는 모든 부르는 자리가 write_gate 감싸개를 지나고, 감싸개를 지나는
-    새 서버 쓰기는 그 줄이다."""
+    """`SAME_KEY` 줄의 창구 함수는 모든 부르는 자리가 write_gate 감싸개를 지난다. 거꾸로(감싸개를
+    지나면 `SAME_KEY`)는 묻지 않는다 — 화면이 누름마다 새 열쇠를 싣는 창구는 감싸개를 지나도 그
+    거름이 둘째 요청을 거르지 않아 실제 거름으로 적는다(`SAME_KEY` 설명)."""
     gates = _GateMap(_api_trees())
-    for key in _write_calls():
-        if not key[0].startswith(f"{_API}/"):
-            continue
-        gated = gates.served(_api_module(key[0]), key[1])
-        if LEDGER.get(key) == SAME_KEY:
-            assert gated, f"{key} 는 SAME_KEY 줄인데 write_gate 를 지나지 않는 길이 있다"
-        else:
-            assert not gated, f"{key} 는 write_gate 를 지난다 — 장부를 고친다"
+    same_key = [key for key in _write_calls() if LEDGER.get(key) == SAME_KEY]
+    assert len(same_key) >= 11, same_key
+    for key in same_key:
+        assert key[0].startswith(f"{_API}/"), key
+        assert gates.served(_api_module(key[0]), key[1]), (
+            f"{key} 는 SAME_KEY 줄인데 write_gate 를 지나지 않는 길이 있다"
+        )
 
 
 def _once_lines(scope: ast.AST, method: str) -> list[int]:

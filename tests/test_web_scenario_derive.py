@@ -105,15 +105,15 @@ def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
     return response.status, json.loads(response.body)
 
 
-def _post(app: Any, target: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-    """고칠 수 있는 거절(200 + `data.refused`)을 (상태, `{error, message}`)로 편다."""
-    response = http(
-        app,
-        "POST",
-        target,
-        headers={"content-type": "application/json"},
-        body=json.dumps(payload).encode("utf-8"),
-    )
+def _post(
+    app: Any, target: str, payload: dict[str, Any], key: str | None = None
+) -> tuple[int, dict[str, Any]]:
+    """고칠 수 있는 거절(200 + `data.refused`)을 (상태, `{error, message}`)로 편다. `key` 는 요청
+    열쇠(`Idempotency-Key`)."""
+    headers = {"content-type": "application/json"}
+    if key is not None:
+        headers["idempotency-key"] = key
+    response = http(app, "POST", target, headers=headers, body=json.dumps(payload).encode("utf-8"))
     body = json.loads(response.body)
     refused = (body.get("data") or {}).get("refused") if response.status == 200 else None
     if refused:
@@ -136,7 +136,7 @@ def _preview(
 
 
 def _merge(
-    app: Any, base: ScenarioSnapshot, donor: ScenarioSnapshot, **fields: Any
+    app: Any, base: ScenarioSnapshot, donor: ScenarioSnapshot, key: str | None = None, **fields: Any
 ) -> tuple[int, dict[str, Any]]:
     payload = {
         "base": base.revision.revision_id,
@@ -144,7 +144,7 @@ def _merge(
         "policy": "reject",
         **fields,
     }
-    return _post(app, MERGE, payload)
+    return _post(app, MERGE, payload, key)
 
 
 def _rows(table: dict[str, Any], key: str | None = None) -> Any:
@@ -241,6 +241,19 @@ def test_a_narrower_range_saves_only_those_months(host: Any, pair: Pair) -> None
     changed = _created(repository, "범위를 바꾼 결과")
     for name in MONTHLY_TABLES:
         assert set(changed.tables[name]["생산계획년월"]) == {202701, 202802}
+
+
+def test_a_second_save_with_another_key_is_refused_by_the_name(host: Any, pair: Pair) -> None:
+    """화면은 누름마다 새 요청 열쇠를 싣는다 — 같은 본문의 둘째 저장은 이름 유일(저장소가 같은
+    이름을 거절 — 장부 `NAME_UNIQUE`)로 막히고 시나리오는 하나만 선다(머지 · 부대공정 덧씌우기가
+    함께 쓰는 `scenario_derive._save`)."""
+    repository, base, donor = pair
+    status, first = _merge(host, base, donor, key="press-merge-1", name="두 번 누른 머지")
+    assert status == 200, first
+    status, again = _merge(host, base, donor, key="press-merge-2", name="두 번 누른 머지")
+    assert (status, again["error"]) == (409, "create_refused")
+    names = [item.scenario_name for item in repository.list_scenarios(include_archived=True)]
+    assert names.count("두 번 누른 머지") == 1
 
 
 def test_overlapping_months_refuse_under_the_choice_until_a_side_is_picked(
