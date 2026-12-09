@@ -19,7 +19,7 @@
 
 **화면 껍데기로 떨어지지 않는 앞머리**(`NO_FALLBACK_PREFIXES`)는 시험이 못박는다 — Streamlit 이
 모르는 GET 에 `index.html` 200 을 내서 생긴 혼선을 되풀이하지 않는다. `/.vite/`(이름표 · 라이선스
-전문)는 웹에 내지 않는다.
+전문)는 웹에 내지 않는다 — 점 조각으로 돌아온 주소도 고른 파일로 가른다.
 
 **기동 확인**(연결을 받기 전 — `prepare_host` · `build_host` 안):
 
@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
@@ -111,6 +112,8 @@ NO_FALLBACK_PREFIXES: Final = (
     "/.vite/",
     "/m/",
 )
+# 웹에 내지 않는 결과물 폴더(이름표 · 라이선스 전문) — 고른 파일이 그 아래면 404(`ScreenFiles`).
+HIDDEN_DIR: Final = ".vite"
 DEFAULT_WWW: Final = settings.PROJECT_ROOT / "frontend" / "release"
 # 짝 없는 websocket 을 닫는 코드 — 1012 Service Restart(서버가 바뀌었고 다시 붙어도 됨). 까닭 글은
 # 브라우저 개발 도구에만 보인다(125 바이트 아래 ASCII).
@@ -307,11 +310,25 @@ async def close_stale_socket(scope: Scope, receive: Receive, send: Send) -> None
 
 class ScreenFiles(StaticFiles):
     """빌드 결과물 내주기 — 점 없는 화면 주소는 `index.html`, 지문 자산은 오래 캐시. 뿌리 마운트라
-    짝 없는 websocket 도 여기로 온다(`close_stale_socket`)."""
+    짝 없는 websocket 도 여기로 온다(`close_stale_socket`).
+
+    `.vite/` 막음은 날 주소가 아니라 고른 실제 파일로 판단한다(`lookup_path`) — 점 조각
+    (`/assets/../.vite/…` · `/./.vite/…` · `%2e%2e`) · 겹친 빗금 · Windows 대소문자로 돌아와도
+    `www/.vite` 아래면 없는 파일이다. 캐시 머리도 정리된 경로(`path`)로 가른다."""
 
     def __init__(self, directory: Path) -> None:
         super().__init__(directory=directory, html=True, check_dir=False)
         self.root = directory
+
+    def lookup_path(self, path: str) -> tuple[str, os.stat_result | None]:
+        full_path, found = super().lookup_path(path)
+        if found is None:
+            return full_path, found
+        hidden = os.path.normcase(os.path.realpath(self.root / HIDDEN_DIR))
+        chosen = os.path.normcase(full_path)
+        if chosen == hidden or chosen.startswith(hidden + os.sep):
+            return "", None
+        return full_path, found
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "websocket":
@@ -332,13 +349,13 @@ class ScreenFiles(StaticFiles):
             if error.status_code != 404:
                 raise
             response = PlainTextResponse("Not Found", status_code=404)
-        if request_path.startswith("/.vite"):
-            return PlainTextResponse("Not Found", status_code=404)
         last = parts[-1] if parts and parts[-1] != "." else ""
-        if response.status_code == 404 and not _no_fallback(request_path) and "." not in last:
+        shell = response.status_code == 404 and not _no_fallback(request_path) and "." not in last
+        if shell:
             response = await super().get_response("index.html", scope)
         if response.status_code == 200:
-            immutable = request_path.startswith("/assets/")
+            # 1년 캐시는 고른 파일이 진짜 `assets/` 파일일 때만 — 떨어진 화면 껍데기는 늘 no-cache.
+            immutable = not shell and len(parts) > 1 and parts[0] == "assets"
             response.headers["Cache-Control"] = ASSET_CACHE if immutable else "no-cache"
         return response
 

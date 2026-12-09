@@ -146,6 +146,58 @@ def test_reserved_prefixes_and_files_never_fall_back_to_the_shell(www: Path, tar
     assert response.text != INDEX
 
 
+# `/.vite` 로 돌아오는 주소 꼴 — 대문자(Windows 는 같은 폴더) · 점 조각 · 퍼센트 점 · 퍼센트 빗금 ·
+# 겹친 빗금(날 주소의 앞머리는 `/.vite` 가 아니다). 실 포트 꼴은 `test_web_real_port.py`.
+DOT_SEGMENT_TARGETS = (
+    "/.VITE/manifest.json",
+    "/assets/../.vite/manifest.json",
+    "/./.vite/manifest.json",
+    "/assets/%2e%2e/.vite/manifest.json",
+    "/assets/..%2F.vite/manifest.json",
+    "//.vite/manifest.json",
+    "/favicon.svg/../.vite/manifest.json",
+    "/./.vite",
+    "/./.vite/",
+)
+
+
+@pytest.mark.parametrize("target", DOT_SEGMENT_TARGETS)
+def test_dot_segments_never_reach_the_build_label_folder(www: Path, target: str) -> None:
+    """고른 실제 파일이 `www/.vite` 아래면 GET · HEAD · 조건부 GET(그 파일의 ETag — 막지 않으면
+    304) 모두 404 — 이름표 글도 「있음」 도 나가지 않는다."""
+    from starlette.staticfiles import StaticFiles
+
+    app = host.create_host(www)
+    etag = _get(StaticFiles(directory=www), "/.vite/manifest.json").header("etag")
+    assert etag, "막지 않은 내주기는 이름표 파일을 낸다(견줄 ETag)"
+
+    for response in (
+        _get(app, target),
+        http(app, "HEAD", target),
+        _get(app, target, **{"if-none-match": etag}),
+    ):
+        assert response.status == 404, (target, response.status)
+        assert response.body in (b"", b"Not Found"), target
+
+
+def test_dot_segments_inside_the_build_still_serve_and_cache_by_the_clean_path(www: Path) -> None:
+    """`.vite` 밖으로 정리되는 점 조각은 그대로 내준다 — 캐시 머리는 정리된 경로가 정한다(1년 캐시는
+    진짜 `assets/` 파일만)."""
+    app = host.create_host(www)
+
+    shell = _get(app, "/assets/../favicon.svg")
+    assert shell.status == 200 and shell.text == "<svg/>"
+    assert shell.header("cache-control") == "no-cache"
+    asset = _get(app, "/./assets/index-abc123.js")
+    assert asset.status == 200 and asset.header("cache-control") == host.ASSET_CACHE
+    # 날 앞머리가 `/assets/` 가 아니어 화면 껍데기로 떨어진 주소 — 정리하면 `assets/…` 라도 껍데기는
+    # 1년 캐시를 받지 않는다.
+    for target in ("//assets/nothing", "/./assets/nothing"):
+        fallen = _get(app, target)
+        assert fallen.status == 200 and fallen.text == INDEX, target
+        assert fallen.header("cache-control") == "no-cache", target
+
+
 def test_every_no_fallback_prefix_is_pinned() -> None:
     assert host.NO_FALLBACK_PREFIXES == (
         "/_stcore/",
