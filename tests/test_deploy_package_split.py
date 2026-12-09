@@ -175,6 +175,27 @@ def test_a_zip_that_fits_one_mail_is_left_whole_and_says_so(
     assert sorted(path.name for path in tmp_path.iterdir()) == [archive.name]
 
 
+def test_leftover_pieces_stop_even_a_zip_that_fits_one_mail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """나누지 않는 판에서도 옛 조각 · 본문 파일이 남으면 멈춘다 — 남은 채 「나눔 없음」 으로 끝나면
+    안내의 `scp <STAMP>.zip.*` 가 옛 조각을 함께 넘긴다."""
+    archive = _zip(tmp_path)
+    split_archive(archive, 2)
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    monkeypatch.setattr(build_deploy_package, "MAX_PIECE_BYTES", archive.stat().st_size)
+
+    with pytest.raises(SplitProblem, match="지난 조각") as caught:
+        split_archive(archive, limit=archive.stat().st_size)
+    assert "209901010000.zip.002" in str(caught.value)
+    assert main(["--split", str(archive)]) == 1
+
+    captured = capsys.readouterr()
+    assert "나누지 않았습니다." in captured.err and "209901010000.zip.mail.txt" in captured.err
+    assert "나눔 없음" not in captured.out
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
 def test_the_parts_flag_overrides_the_size_count_and_warns_over_the_limit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -392,8 +413,11 @@ def test_the_runbook_merge_lines_match_what_the_builder_prints() -> None:
 
     assert combine_line(name, 2) in receive
     assert f"(Get-FileHash {name}).Hash" in receive
-    assert "조각이 둘" in receive
     assert receive.index(combine_line(name, 2)) < receive.index("runbook_next.md")
+    # 본문에 줄이 없으면 조각 수와 상관없이 지어 건네지 않고 멈춰 본문 파일의 줄을 다시 받는다.
+    assert "조각이 둘일 때만" not in receive
+    assert "본문에 두 줄이 없으면 조각 수와 상관없이 합치지 않고 멈춘다" in receive
+    assert "<ZIP 파일명>.zip.mail.txt" in receive
 
 
 def test_the_wsl_guide_splits_sends_pieces_and_hands_over_the_merge_lines() -> None:
@@ -408,3 +432,5 @@ def test_the_wsl_guide_splits_sends_pieces_and_hands_over_the_merge_lines() -> N
         "조각 · 본문 파일을 같은 scp 로"
     )
     assert "<STAMP>.zip.mail.txt" in chapter and "메모장" in chapter
+    # 나눌지는 빌더가 크기로 정한다 — 사람이 「한 통에 들면」 으로 따로 가르지 않는다.
+    assert "빌더가 크기로 정한다" in chapter and "한 통에 들면" not in chapter

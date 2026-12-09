@@ -570,7 +570,8 @@ def sha256_of(paths: Sequence[Path]) -> str:
 
 def leftover_pieces(archive: Path) -> list[Path]:
     """같은 ZIP 의 지난 조각과 본문 파일. 남은 채 나누면 새 두 조각 곁에 옛 `.003` 이 섞여
-    사내가 셋을 잇고, 옛 본문 파일은 옛 조각 수의 합치기 줄을 싣는다.
+    사내가 셋을 잇고, 옛 본문 파일은 옛 조각 수의 합치기 줄을 싣는다. 나누지 않는 판(메일 한
+    통)에서도 남으면 `scp <ZIP>.*` 가 옛 조각 · 본문 파일을 함께 넘긴다.
     """
     pattern = f"{archive.name}.{'[0-9]' * PIECE_DIGITS}"
     body = mail_body_path(archive)
@@ -584,8 +585,9 @@ def split_archive(
 
     `parts` 를 주지 않으면 조각마다 `limit`(기본 `MAX_PIECE_BYTES`) 이하가 되는 가장 적은 수로
     정하고, 그 수가 1 이면(ZIP 이 상한 이하 — 메일 한 통) 아무것도 쓰지 않고 빈 목록을 돌려준다.
-    ZIP 은 읽기만 한다. 쓴 조각을 차례대로 다시 읽어 이은 해시가 ZIP 해시와 같아야 그 곁에 메일 본문
-    파일(`mail_body_path`)을 쓰고 끝난다.
+    같은 ZIP 의 지난 조각 · 본문 파일(`leftover_pieces`)이 남아 있으면 나누든 안 나누든 쓰기 전에
+    멈춘다. ZIP 은 읽기만 한다. 쓴 조각을 차례대로 다시 읽어 이은 해시가 ZIP 해시와 같아야 그 곁에
+    메일 본문 파일(`mail_body_path`)을 쓰고 끝난다.
     """
     if not archive.is_file():
         raise SplitProblem(f"ZIP 이 없습니다: {archive}")
@@ -596,8 +598,6 @@ def split_archive(
     total = archive.stat().st_size
     if parts is None:
         parts = piece_count(total, MAX_PIECE_BYTES if limit is None else limit)
-        if parts == 1:
-            return []
     elif parts < 2:
         raise SplitProblem(
             "조각 수는 2 이상입니다 — 한 통에 들면 나누지 않고 ZIP 을 그대로 보냅니다"
@@ -613,6 +613,8 @@ def split_archive(
         raise SplitProblem(
             f"지난 조각 · 본문 파일이 남아 있습니다 — 지운 뒤 다시 나눕니다: {listed}"
         )
+    if parts == 1:
+        return []
 
     pieces = [archive.with_name(name) for name in piece_names(archive.name, parts)]
     with archive.open("rb") as source:
@@ -638,7 +640,8 @@ def split_archive(
 
 def split_main(archive: Path, parts: int | None = None) -> int:
     """`--split` — 조각과 메일 본문 파일을 쓰고, 보고에 옮길 크기 · 해시와 사내 합치기 줄을
-    찍는다. 조각 수를 주지 않았는데 ZIP 이 상한 이하면 쓰지 않고 그렇다고만 찍는다(종료 0).
+    찍는다. 조각 수를 주지 않았는데 ZIP 이 상한 이하면 쓰지 않고 그렇다고만 찍는다(종료 0) —
+    지난 조각 · 본문 파일이 남아 있으면 그때도 멈춘다(종료 1).
     """
     limit = MAX_PIECE_BYTES
     try:
@@ -712,6 +715,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         help=(
             "다 만든 ZIP 을 메일 조각(`<ZIP>.001` …)으로 나누고 sha256 을 찍으며, "
             "조각 메일마다 같은 본문 파일 `<ZIP>.mail.txt` 를 곁에 쓴다. "
+            "같은 ZIP 의 지난 조각 · 본문 파일이 남아 있으면 나누지 않는 판이어도 멈춘다. "
             "ZIP 을 만들지 않고 git · 런북도 보지 않는다."
         ),
     )
