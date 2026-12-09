@@ -649,60 +649,80 @@ runWatch(deps, watch, () => {}).then((done) => {
     assert out["verdict"]["grace"] == "약 18초"
 
 
-def test_the_watch_rearms_a_cut_hold_until_the_old_server_stops() -> None:
-    """앞단이 기다림을 60초마다 끊어도 옛 서버가 답하는 동안 다시 걸어, 신호 뒤 산 초를 잰다.
+def test_the_watch_learns_the_front_cut_and_rearms_until_the_old_server_stops() -> None:
+    """앞단이 기다림을 60초에 끊으면 그 초를 배워 55초로 다시 건다 — 옛 서버가 답하는 동안 거듭.
 
-    옛 서버 a 는 150초까지 답하고, 그 뒤 끊김이다가 172초부터 새 서버 b 가 답한다. 옛 서버는
-    176초에 내려가며 그때 걸려 있던 기다림이 끊긴다 — 유예는 176 − 150 = 26초다."""
+    옛 서버 a 는 150초까지 답하고 180초부터 새 서버 b 가 답한다. 셋째 기다림(116초에 걺)은
+    171초에 끝날 몫이다 — 옛 서버가 그 전(160초)에 내려가면 그 시각이 유예(약 10초), 그 뒤(200초)에
+    내려가면 기다림이 다 끝나 「22초 넘음」(아래 한계)이다. 끊긴 초를 배우지 않으면 앞단 끊김을
+    유예로 읽는다."""
     runner = """
-let clock = 0
-let polls = 0
-const asked = []
-const marked = (body) => ({
-  status: 200,
-  headers: { get: (name) => (name === MARK_HEADER ? '1' : null) },
-  text: async () => JSON.stringify(body),
-})
-const deps = {
-  root: 'https://app.test',
-  now: () => clock,
-  stopped: () => false,
-  sleep: (ms) => new Promise((resolve) => {
-    clock += ms
-    setTimeout(resolve, 0)
-  }),
-  fetch: async () => {
-    polls += 1
-    if (polls === 1 || clock <= 150000) return marked({ probe: 'instance', mark: 'a' })
-    if (clock < 172000) throw Object.assign(new Error('x'), { name: 'TypeError' })
-    return marked({ probe: 'instance', mark: 'b' })
-  },
-  hold: (path) => new Promise((resolve) => {
-    asked.push(path)
-    const start = clock
-    const tick = () => {
-      const killed = { status: null, marked: false, json: null, error: 'TypeError' }
-      const cut = { status: 504, marked: false, json: null, error: null }
-      if (clock >= 176000) resolve(killed)
-      else if (clock - start >= 60000) resolve(cut)
-      else setTimeout(tick, 0)
-    }
-    tick()
-  }),
-  release: () => {},
-}
-const watch = { t0: 0, inst0: null, samples: [], held: null, done: false }
-runWatch(deps, watch, () => {}, holdSeconds(null)).then((done) => {
-  process.stdout.write(JSON.stringify({
+function run(kill) {
+  let clock = 0
+  let polls = 0
+  const asked = []
+  const marked = (body) => ({
+    status: 200,
+    headers: { get: (name) => (name === MARK_HEADER ? '1' : null) },
+    text: async () => JSON.stringify(body),
+  })
+  const deps = {
+    root: 'https://app.test',
+    now: () => clock,
+    stopped: () => false,
+    sleep: (ms) => new Promise((resolve) => {
+      clock += ms
+      setTimeout(resolve, 0)
+    }),
+    fetch: async () => {
+      polls += 1
+      if (polls === 1 || clock <= 150000) return marked({ probe: 'instance', mark: 'a' })
+      if (clock < 180000) throw Object.assign(new Error('x'), { name: 'TypeError' })
+      return marked({ probe: 'instance', mark: 'b' })
+    },
+    hold: (path) => new Promise((resolve) => {
+      asked.push(Number(path.split('?s=')[1]))
+      const start = clock
+      const limit = asked[asked.length - 1] * 1000
+      const tick = () => {
+        if (clock >= kill) {
+          resolve({ status: null, marked: false, json: null, error: 'TypeError' })
+        } else if (clock - start >= limit) {
+          resolve({ status: 200, marked: true, json: { mark: 'a' }, error: null })
+        } else if (clock - start >= 60000) {
+          resolve({ status: 504, marked: false, json: null, error: null })
+        } else {
+          setTimeout(tick, 0)
+        }
+      }
+      tick()
+    }),
+    release: () => {},
+  }
+  const watch = { t0: 0, inst0: null, samples: [], held: null, done: false }
+  return runWatch(deps, watch, () => {}, null).then((done) => ({
     arms: done.arms,
-    asked: [...new Set(asked)],
+    cutSeen: done.cutSeen,
+    asked,
     verdict: watchVerdict(done, null),
+  }))
+}
+Promise.all([run(160000), run(200000)]).then(([killed, survived]) => {
+  process.stdout.write(JSON.stringify({
+    killed,
+    survived,
     holds: [holdSeconds(null), holdSeconds(60), holdSeconds(8), holdSeconds(900)],
   }))
 })
 """
     out = _node(runner)
-    assert out["arms"] == 3
-    assert out["asked"] == [f"{ops_probe.WAIT_PATH}?s={ops_probe.WAIT_LIMIT_SECONDS}"]
-    assert out["verdict"] == {"overlap": "없음", "gap": 22, "grace": "약 26초"}
-    assert out["holds"] == [ops_probe.WAIT_LIMIT_SECONDS, 55, 5, ops_probe.WAIT_LIMIT_SECONDS]
+    limit = ops_probe.WAIT_LIMIT_SECONDS
+    for case in (out["killed"], out["survived"]):
+        assert case["arms"] == 3
+        assert case["cutSeen"] == 60
+        assert case["asked"] == [limit, 55, 55]
+        assert case["verdict"]["overlap"] == "없음"
+        assert case["verdict"]["gap"] == 30
+    assert out["killed"]["verdict"]["grace"] == "약 10초"
+    assert out["survived"]["verdict"]["grace"] == "22초 넘음"
+    assert out["holds"] == [limit, 55, 5, limit]

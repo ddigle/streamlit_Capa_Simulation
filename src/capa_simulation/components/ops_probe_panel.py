@@ -426,6 +426,7 @@ function firstNewSample(watch) {
 function watchVerdict(watch, cutS) {
   const out = { overlap: '모름', gap: null, grace: '모름' }
   if (!watch || !watch.inst0) return out
+  const cut = cutS != null ? cutS : watch.cutSeen != null ? watch.cutSeen : null
   const firstNew = firstNewSample(watch)
   const lastOld = lastOldAt(watch)
   if (firstNew) {
@@ -444,7 +445,7 @@ function watchVerdict(watch, cutS) {
     else if (held.mark && held.mark !== watch.inst0) out.grace = '모름(새 서버가 받음)'
     else if (held.aborted || (held.status === 200 && held.marked)) out.grace = after + '초 넘음'
     else if (span < 3) out.grace = '모름(기다림을 못 걺)'
-    else if (cutS != null && Math.abs(span - cutS) <= 3) out.grace = '모름(앞단 끊김과 같음)'
+    else if (cut != null && Math.abs(span - cut) <= 3) out.grace = '모름(앞단 끊김과 같음)'
     else out.grace = '약 ' + after + '초'
   }
   return out
@@ -536,7 +537,13 @@ function rearm(watch, mark) {
 function holdSeconds(cutS) {
   return cutS == null ? HOLD_SECONDS : Math.max(5, Math.min(HOLD_SECONDS, cutS - 5))
 }
-async function runWatch(deps, watch, onChange, holdS) {
+function learnCut(watch) {
+  const held = watch.held
+  if (held.marked || held.aborted) return
+  const span = seconds(held.end - held.start)
+  if (span >= 10) watch.cutSeen = span
+}
+async function runWatch(deps, watch, onChange, cutS) {
   const first = await probeFetch(deps, PATHS.instance, POLL_TIMEOUT_MS)
   watch.t0 = deps.now()
   if (!first.marked) {
@@ -550,7 +557,8 @@ async function runWatch(deps, watch, onChange, holdS) {
     const held = { start: deps.now(), end: null }
     watch.held = held
     watch.arms = (watch.arms || 0) + 1
-    deps.hold(PATHS.wait + '?s=' + (holdS || HOLD_SECONDS)).then((answer) => {
+    const cut = cutS != null ? cutS : watch.cutSeen != null ? watch.cutSeen : null
+    deps.hold(PATHS.wait + '?s=' + holdSeconds(cut)).then((answer) => {
       held.end = deps.now()
       held.status = answer.status
       held.marked = answer.marked
@@ -568,7 +576,10 @@ async function runWatch(deps, watch, onChange, holdS) {
     if (watch.samples.length > MAX_SAMPLES) {
       watch.samples.splice(1, watch.samples.length - MAX_SAMPLES)
     }
-    if (rearm(watch, mark)) arm()
+    if (rearm(watch, mark)) {
+      learnCut(watch)
+      arm()
+    }
     onChange()
     if (settled(watch, deps.now())) break
     if (deps.now() - watch.t0 > WATCH_MAX_MS) break
@@ -785,7 +796,7 @@ function start(win, G, kind, root, data) {
   } else {
     G.watch = { t0: Date.now(), inst0: null, samples: [], held: null, done: false }
     G.status = 'CI/CD 지켜보는 중'
-    job = runWatch(deps, G.watch, refresh, holdSeconds(cutSeconds(G.cut)))
+    job = runWatch(deps, G.watch, refresh, cutSeconds(G.cut))
   }
   refresh()
   job.then(
