@@ -631,8 +631,8 @@ def test_the_same_body_book_keeps_only_an_answer_that_wrote() -> None:
 
 
 def _same_body_app(calls: list[str]) -> Any:
-    """같은 본문 거름 하나를 지나는 쓰기 창구 — 신원 칸은 진짜 문지기 자리(`RequestIdentityGate`)가
-    담는다(탭 머리 · 바꿔 끼운 신원)."""
+    """같은 본문 거름을 지나는 쓰기 창구 둘(머지 · 덧씌우기처럼 같은 본문이 다른 경로로 온다) — 신원
+    칸은 진짜 문지기 자리(`RequestIdentityGate`)가 담는다(탭 머리 · 바꿔 끼운 신원)."""
     from starlette.applications import Starlette
     from starlette.middleware import Middleware
     from starlette.requests import Request
@@ -642,21 +642,25 @@ def _same_body_app(calls: list[str]) -> Any:
     from capa_simulation.api import identity_gate
 
     async def write(request: Request) -> JSONResponse:
-        calls.append(f"{request.headers.get('x-demo-who', '')}|{request.url.query}")
+        route = request.url.path.removeprefix("/api/v1/")
+        calls.append(f"{request.headers.get('x-demo-who', '')}|{route}|{request.url.query}")
         return JSONResponse({"data": {"saved": True, "revision_id": f"rev-{len(calls)}"}})
 
     return Starlette(
-        routes=[Route("/api/v1/demo-write", write_gate.once_per_body(write), methods=["POST"])],
+        routes=[
+            Route(f"/api/v1/{route}", write_gate.once_per_body(write), methods=["POST"])
+            for route in ("demo-write", "demo-other")
+        ],
         middleware=[Middleware(identity_gate.RequestIdentityGate)],
     )
 
 
-def test_the_same_body_gate_keeps_people_tabs_and_queries_apart(
+def test_the_same_body_gate_keeps_people_tabs_paths_and_queries_apart(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """같은 본문 거름의 칸은 (사람 · 탭 · 경로, 질의 + 본문)이다 — 다른 사람 · 다른 탭이 창 안에
-    같은 본문을 보내도, 질의(복제의 원천 등)만 다른 같은 본문도 첫 답을 받지 않고 각자 쓴다. 같은
-    칸만 첫 답을 받는다."""
+    같은 본문을 보내도, 같은 사람 · 탭이 다른 경로(창구)로 보내도, 질의(복제의 원천 등)만 다른 같은
+    본문도 첫 답을 받지 않고 각자 쓴다. 같은 칸만 첫 답을 받는다."""
     from capa_simulation.api import identity_gate
     from capa_simulation.auth.identity import Identity
 
@@ -681,9 +685,9 @@ def test_the_same_body_gate_keeps_people_tabs_and_queries_apart(
     app = _same_body_app(calls)
     body = json.dumps({"name": "같은 본문", "note": ""}).encode("utf-8")
 
-    def send(who: str, tab: str, query: str = "") -> dict[str, Any]:
+    def send(who: str, tab: str, query: str = "", route: str = "demo-write") -> dict[str, Any]:
         headers = {"content-type": "application/json", "x-capa-tab": tab, "x-demo-who": who}
-        target = "/api/v1/demo-write" + (f"?{query}" if query else "")
+        target = f"/api/v1/{route}" + (f"?{query}" if query else "")
         response = http(app, "POST", target, headers=headers, body=body)
         assert response.status == 200, response.body
         data: dict[str, Any] = json.loads(response.body)["data"]
@@ -694,12 +698,14 @@ def test_the_same_body_gate_keeps_people_tabs_and_queries_apart(
     assert send("demo.a", "tab-two")["revision_id"] == "rev-2"
     assert send("demo.b", "tab-one")["revision_id"] == "rev-3"
     assert send("demo.a", "tab-one", "source=revision:r2")["revision_id"] == "rev-4"
+    assert send("demo.a", "tab-one", route="demo-other")["revision_id"] == "rev-5"
     assert send("demo.a", "tab-one") == first
     assert calls == [
-        "demo.a|",
-        "demo.a|",
-        "demo.b|",
-        "demo.a|source=revision:r2",
+        "demo.a|demo-write|",
+        "demo.a|demo-write|",
+        "demo.b|demo-write|",
+        "demo.a|demo-write|source=revision:r2",
+        "demo.a|demo-other|",
     ]
 
 
