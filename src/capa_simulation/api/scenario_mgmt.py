@@ -1423,6 +1423,7 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
     from capa_simulation.page_bootstrap import route_exceptions_of
     from capa_simulation.persistence.models import ScenarioCreate
     from capa_simulation.persistence.repository import REVISION_TABLES
+    from capa_simulation.scenario_state import ActiveScenario
     from capa_simulation.services.korean_particle import object_particle
     from capa_simulation.services.scenario_virtual_products import (
         inherit_virtual_product_records,
@@ -1458,9 +1459,15 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
     except PlanError as error:
         raise Refused(error.status, error.code, error.message) from error
     reference_tables = dict(source.reference_tables)
+    # 판정은 `ActiveScenario` 꼴을 받는다 — 활성 dict 의 네 칸을 그 꼴로 옮겨 넘긴다(표는 같은 것).
     verdict = revision_save_verdict(
         source.reference_version,
-        active,
+        ActiveScenario(
+            reference_version=active["reference_version"],
+            revision=active["revision"],
+            content_token=active["content_token"],
+            tables=active["tables"],
+        ),
         reference_tables,
         route_exceptions=route_exceptions_of(database).declaration,
         labels=get_process_labels,
