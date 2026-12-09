@@ -239,9 +239,9 @@ def others_line(frames: Frames, saved: Frames, held: Any = None) -> str:
 
 # --------------------------------------------------------------------------- 등급
 def _allowed(action: str) -> bool:
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
-    return grades.allowed(action)
+    return request_context.screen_allowed(action)
 
 
 def _action_of(target: str) -> str:
@@ -263,10 +263,10 @@ def _require(action: str) -> None:
 
 def _read_lock(target: str) -> str | None:
     """그 표를 고칠 수 없으면 그 까닭 한 줄(지금 `table_lock` — 기록 없는 판정)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import grades, request_context
 
     action = _action_of(target)
-    return None if grades.allowed(action) else grades.refusal_text(action)
+    return None if request_context.screen_allowed(action) else grades.refusal_text(action)
 
 
 # --------------------------------------------------------------------------- 표 꼴
@@ -368,11 +368,11 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
 def _can_csv() -> bool:
     """비가동 일정 표 막대 CSV 를 세우나 — 지금 `toolbar_scope(TABLE_ACTIONS[DOWNTIME_TARGET])` 의
     화면 등급 판정."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.equipment_data_workspace import TABLE_ACTIONS
     from capa_simulation.services.equipment_bulk_delete import DOWNTIME_TARGET
 
-    return grades.allowed(TABLE_ACTIONS[DOWNTIME_TARGET])
+    return request_context.screen_allowed(TABLE_ACTIONS[DOWNTIME_TARGET])
 
 
 def _display_rows(downtime: pd.DataFrame) -> list[list[Any]]:

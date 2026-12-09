@@ -6,9 +6,9 @@
 본다.
 
 - **화면 판정은 보는 등급** — 운영 + 통합인증 켜짐의 실제 개발자가 머리(`X-Capa-Preview-Grade`)로
-  실은 등급(열람 · 실무자 · 관리자)을 `grades.allowed`(화면 고르기 · 숨김 · 등급 밖 누름 버림)가
-  따른다. 사이드바 목록에서 Admin Area · 구현 중 화면이 빠지고 Admin Area 는 잠긴다. 자격이 없으면
-  (개발자 아님 · 운영 아님 · 꺼짐) 머리를 실어도 없는 것이다 — 늘 낮추기만 한다.
+  실은 등급(열람 · 실무자 · 관리자)을 `request_context.screen_allowed`(화면 고르기 · 숨김 · 등급 밖
+  누름 버림)가 따른다. 사이드바 목록에서 Admin Area · 구현 중 화면이 빠지고 Admin Area 는 잠긴다.
+  자격이 없으면(개발자 아님 · 운영 아님 · 꺼짐) 머리를 실어도 없는 것이다 — 늘 낮추기만 한다.
 - **쓰는 순간의 벽은 실제 등급** — `grades.require` 는 미리 보기를 보지 않는다(「저장은 내 실제
   등급」). 미리 보기로만 막힌 누름은 감사 줄 없이 보는 등급의 글로 거절한다(지금
   `refuse_out_of_grade`).
@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import time
 from collections.abc import Iterator
@@ -105,18 +106,20 @@ def test_only_a_real_developer_on_the_operational_sso_server_previews() -> None:
     with request_context.bound(developer):
         assert not request_context.preview_available()
         assert request_context.preview_grade() is None
-        assert grades.screen_caller().unrestricted, "개발 PC 는 제한 없음 그대로"
+        assert request_context.screen_caller().unrestricted, "개발 PC 는 제한 없음 그대로"
     use_config()
     with request_context.bound(developer):
         assert request_context.preview_available()
         assert request_context.preview_grade() == grades.EDITOR
-        assert grades.screen_caller() == grades.Caller(grades.EDITOR)
+        assert request_context.screen_caller() == grades.Caller(grades.EDITOR)
         assert grades.caller() == grades.Caller(grades.DEVELOPER), "실제 등급은 그대로"
     other = request_context.RequestIdentity(_identity(OTHER_LOGINID), preview=grades.MANAGER)
     with request_context.bound(other):
         assert not request_context.preview_available()
         assert request_context.preview_grade() is None
-        assert grades.screen_caller() == grades.Caller(grades.VIEWER), "머리로 올라가지 않는다"
+        assert request_context.screen_caller() == grades.Caller(grades.VIEWER), (
+            "머리로 올라가지 않는다"
+        )
 
 
 def test_the_header_keeps_only_the_three_lower_grades() -> None:
@@ -129,7 +132,8 @@ def test_the_header_keeps_only_the_three_lower_grades() -> None:
 def test_the_screen_judge_follows_the_preview_but_the_wall_stays_real(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """미리 보기 동안 화면 판정(`allowed`)은 보는 등급, 쓰는 순간의 벽(`require`)은 실제 등급이다.
+    """미리 보기 동안 화면 판정(`screen_allowed`)은 보는 등급, 쓰는 순간의 벽(`require`)은 실제
+    등급이다(지금 앱 `grades.allowed` 도 실제 등급 그대로).
     미리 보기로만 막힌 누름은 감사 줄 없이 보는 등급의 글로 거절하고(`screen_refusal`), 실제로도
     모자란 사람의 막힌 누름은 감사 한 줄이다(지금 `refuse_out_of_grade`)."""
     lines: list[tuple[str, dict[str, Any]]] = []
@@ -137,9 +141,10 @@ def test_the_screen_judge_follows_the_preview_but_the_wall_stays_real(
     use_config()
     previewing = request_context.RequestIdentity(_identity(LOGINID), preview=grades.VIEWER)
     with request_context.bound(previewing):
-        assert not grades.allowed("equipment.save")
-        assert not grades.allowed("admin.area")
-        assert grades.allowed("voc.post")
+        assert not request_context.screen_allowed("equipment.save")
+        assert not request_context.screen_allowed("admin.area")
+        assert request_context.screen_allowed("voc.post")
+        assert grades.allowed("equipment.save") and grades.allowed("admin.area")
         grades.require("equipment.save")
         grades.require("admin.area")
         assert write_gate.grade_refusal("equipment.save") is None
@@ -160,23 +165,52 @@ def test_the_screen_judge_follows_the_preview_but_the_wall_stays_real(
 def test_installing_the_judges_installs_the_screen_judge_too() -> None:
     request_context.install_api_judge()
     assert grades.caller_source() is request_context.api_caller
-    assert grades.screen_source() is request_context.api_screen_caller
+    assert request_context.screen_source() is request_context.api_screen_caller
 
 
 def test_without_a_screen_judge_allowed_is_the_real_grade() -> None:
-    """지금 앱은 화면 판정기를 꽂지 않는다 — `allowed` 는 실제 등급 그대로다."""
-    grades.install_screen_source(None)
+    """화면 판정기를 빼면 `screen_allowed` 는 실제 등급 그대로다(지금 앱 `grades.allowed` 와 같은
+    답)."""
+    request_context.install_screen_source(None)
     grades.install_caller_source(lambda: grades.Caller(grades.EDITOR))
-    assert grades.allowed("scenario.revision_save") and not grades.allowed("official.publish")
+    for action in ("scenario.revision_save", "official.publish"):
+        assert request_context.screen_allowed(action) is grades.allowed(action), action
+    assert request_context.screen_allowed("scenario.revision_save")
+    assert not request_context.screen_allowed("official.publish")
+
+
+# 새 서버 창구가 지금 앱 `grades.allowed`(늘 실제 등급)를 화면 판정에 쓰는 남은 자리 — Admin 창구
+# 주인 갈래가 꽂을 줄(`request_context.screen_allowed`)을 넣을 때 이 목록도 비운다(남겨 두면 빨강).
+PENDING_PLUG: dict[str, int] = {"src/capa_simulation/api/admin_area.py": 2}
+
+
+def test_the_new_server_routes_judge_screens_with_the_screen_seam_only() -> None:
+    """화면 판정(미리 보기를 따름)은 `request_context.screen_allowed` 다 — 창구가
+    `grades.allowed` 를 부르면 그 자리는 「이 등급으로 보기」 를 따르지 않는다(지금 앱 파일은
+    고치지 않는다 — 보드 6)."""
+    root = Path(__file__).resolve().parents[1]
+    found: dict[str, int] = {}
+    for path in sorted((root / "src" / "capa_simulation" / "api").rglob("*.py")):
+        count = sum(
+            1
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+            if isinstance(node, ast.Attribute)
+            and node.attr == "allowed"
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "grades"
+        )
+        if count:
+            found[path.relative_to(root).as_posix()] = count
+    assert found == PENDING_PLUG
 
 
 def test_a_falling_screen_judge_reads_as_viewer() -> None:
     def broken() -> grades.Caller:
         raise RuntimeError("화면 판정기 넘어짐")
 
-    grades.install_screen_source(broken)
-    assert grades.screen_caller() == grades.Caller(grades.VIEWER)
-    assert not grades.allowed("voc.manage")
+    request_context.install_screen_source(broken)
+    assert request_context.screen_caller() == grades.Caller(grades.VIEWER)
+    assert not request_context.screen_allowed("voc.manage")
 
 
 # --------------------------------------------------------------------------- 창구

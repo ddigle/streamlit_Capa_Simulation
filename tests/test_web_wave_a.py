@@ -35,7 +35,7 @@ from capa_simulation.api import (
     write_gate,
 )
 from capa_simulation.api.host import create_host
-from capa_simulation.auth import grades
+from capa_simulation.auth import grades, request_context
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PAGES = PROJECT_ROOT / "app_pages"
@@ -505,7 +505,9 @@ def test_execution_management_hides_unfinished_cards_for_a_non_developer(
         "reference_integrity",
     ]
     assert len(data["subpages"]) == 8 and data["slot"] is not None
-    monkeypatch.setattr(grades, "allowed", lambda action: action != "screen.unfinished")
+    monkeypatch.setattr(
+        request_context, "screen_allowed", lambda action: action != "screen.unfinished"
+    )
     _status, closed = _get(app, "/api/v1/views/execution-management")
     data = closed["data"]
     assert len(data["subpages"]) == 5 and data["slot"] is None
@@ -520,7 +522,9 @@ def test_hidden_unfinished_screens_are_refused_by_the_server(
     assert status == 200 and body["data"]["kind"] == "pending_source"
     status, _ = _get(app, "/api/v1/views/pending/voc")
     assert status == 404
-    monkeypatch.setattr(grades, "allowed", lambda action: action != "screen.unfinished")
+    monkeypatch.setattr(
+        request_context, "screen_allowed", lambda action: action != "screen.unfinished"
+    )
     for screen in (*pending_view.PENDING_SCREENS, *pending_view.MODULE_SLOT_SCREENS):
         status, body = _get(app, f"/api/v1/views/pending/{screen}")
         assert status == 403, screen
@@ -548,7 +552,7 @@ def test_module_routes_follow_the_module_scan(app: Any, monkeypatch: pytest.Monk
     status, body = _get(app, "/api/v1/admin/modules")
     assert status == 200 and body["data"]["title"].startswith("모듈 상태 · 켜짐 ")
     assert body["data"]["columns"][0] == "모듈"
-    monkeypatch.setattr(grades, "allowed", lambda action: action != "admin.area")
+    monkeypatch.setattr(request_context, "screen_allowed", lambda action: action != "admin.area")
     status, body = _get(app, "/api/v1/admin/modules")
     assert status == 403 and body["error"] == "admin_locked"
 

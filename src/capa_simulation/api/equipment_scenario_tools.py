@@ -106,9 +106,9 @@ def _notice(kind: str, text: str, **extra: Any) -> dict[str, Any]:
 
 
 def _can(action: str) -> bool:
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
-    return grades.allowed(action)
+    return request_context.screen_allowed(action)
 
 
 def _scenario(session: EquipmentSession, scenario_id: str) -> EquipmentScenarioSummary:

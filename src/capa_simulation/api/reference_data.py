@@ -1150,14 +1150,14 @@ def _removed(table: str, frame: pd.DataFrame, imported: pd.DataFrame) -> int:
 
 def edit_flash(table: str, *, imported: bool, removed: int = 0) -> str:
     """적용 결과 글(지금 `_edit_flash` + `with_revision_save_tail`)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.scenario_edit_bar import REVISION_SAVE_TAIL
 
     rule = rules()[table]
     origin = "붙여넣기 데이터를" if imported else "편집값을"
     removal = rule.removed_notice.format(count=removed) if removed else ""
     body = f"{rule.title} {origin} 활성 시나리오에 적용했습니다. {removal}".rstrip()
-    if not grades.allowed("scenario.revision_save"):
+    if not request_context.screen_allowed("scenario.revision_save"):
         return body
     return f"{body} {REVISION_SAVE_TAIL}"
 

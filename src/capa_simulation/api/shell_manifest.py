@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from capa_simulation import settings
-from capa_simulation.auth import grades
+from capa_simulation.auth import request_context
 
 MANIFEST_FILE: Final = Path(__file__).resolve().parent / "gen" / "shell_manifest.json"
 # 따라하기 가이드가 사는 곳 — 새 서버가 `/app/static/…` 으로 내주는 저장소 `static/`
@@ -70,8 +70,8 @@ def manifest() -> dict[str, Any]:
     """이 요청의 등급으로 고른 껍데기 목록 — 사이드바 그룹 · Support · 화면 선언 · 탭 상한."""
     base = declarations()
     by_id = screens_by_id()
-    hide_unfinished = not grades.allowed("screen.unfinished")
-    admin_locked = not grades.allowed("admin.area")
+    hide_unfinished = not request_context.screen_allowed("screen.unfinished")
+    admin_locked = not request_context.screen_allowed("admin.area")
     groups: list[dict[str, Any]] = []
     for group in base["groups"]:
         main = by_id[group["main"]]

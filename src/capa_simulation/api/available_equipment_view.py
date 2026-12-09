@@ -380,7 +380,7 @@ def stale_note(session: EquipmentSession) -> dict[str, Any]:
 
 def unit_notes(opened: Opened, equipment: pd.DataFrame) -> list[dict[str, Any]]:
     """`equipment_explorer.report_unit_notices` 의 `EQ-20`(일정 미정) · `EQ-22`(사용기준 밖)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.state_alerts import alert_table, equipment_scope, tab_name
     from capa_simulation.navigation import EQUIPMENT_MASTER_TAB
     from capa_simulation.services.equipment_contract import (
@@ -399,7 +399,7 @@ def unit_notes(opened: Opened, equipment: pd.DataFrame) -> list[dict[str, Any]]:
     from capa_simulation.services.usage_basis import usage_exclusion_help, usage_exclusion_mark
 
     scope = equipment_scope(opened.session)
-    csv = grades.allowed("equipment.export")
+    csv = request_context.screen_allowed("equipment.export")
     tab = tab_name(EQUIPMENT_MASTER_TAB)
     try:
         undated = get_undated_equipment(equipment)
@@ -692,10 +692,10 @@ def first_data_block(opened: Opened) -> dict[str, Any] | None:
     저장 등급만). 저장본이 있으면 None."""
     if opened.session.snapshot is not None:
         return None
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.persistence.equipment_cache import load_process_cutoff
 
-    can_import = grades.allowed("equipment.save")
+    can_import = request_context.screen_allowed("equipment.save")
     counts = (0, 0, len(load_process_cutoff(opened.equipment_db)))
     titles = ("설비 마스터", "비가동 일정", "공정별 Cut-off")
     return {
@@ -1228,7 +1228,7 @@ CUTOFF_DAYS_HELP: Final = (
 
 def cutoff_payload(opened: Opened) -> dict[str, Any]:
     """「가용설비 설정」 팝업 재료 — 저장된 표 · 지문 · 빠진 공정 · 잠금 · 등급."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.cutoff_management import CUTOFF_SAVE_HELP
     from capa_simulation.components.equipment_scenario_status import PREFERENCE_LOCK_MESSAGE
     from capa_simulation.components.equipment_settings_dialog import SETTINGS_HELP
@@ -1272,7 +1272,7 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
         "missing": missing_cutoff_processes(processes, stored),
         "processes": processes,
         "locked": PREFERENCE_LOCK_MESSAGE if opened.session.is_assumption else None,
-        "can_save": grades.allowed("equipment.cutoff"),
+        "can_save": request_context.screen_allowed("equipment.cutoff"),
         "labels": {name: opened.labels.label(name) for name in processes},
         # 「표 보기 ▾」 의 `공정` 거름 선택지 글자 — 지금
         # `render_table_view_controls(value_labels=…)` 가 그 상자에 쓰는 `unique_format_func`
@@ -1285,7 +1285,7 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
         # 없음).
         "csv": (
             {"label": CSV_DOWNLOAD_LABEL, "href": f"/api/v1{CUTOFF_CSV_PATH}"}
-            if grades.allowed("equipment.export")
+            if request_context.screen_allowed("equipment.export")
             else None
         ),
     }
@@ -1340,13 +1340,13 @@ def _missing_text(missing: Sequence[str]) -> str | None:
 def screen_grades() -> dict[str, bool]:
     """이 사람이 이 화면에서 고칠 수 있는 것(화면 판정 — 길 줄이기). 벽은 저장 창구 · 저장소가
     다시 본다. 열람 등급이면 표는 모든 칸이 잠기고 저장 줄이 서지 않는다(지금 화면과 같다)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
     return {
-        "master": grades.allowed("equipment.downtime"),
-        "manual_downtime": grades.allowed("equipment.manual_downtime"),
-        "cutoff": grades.allowed("equipment.cutoff"),
-        "export": grades.allowed("equipment.export"),
+        "master": request_context.screen_allowed("equipment.downtime"),
+        "manual_downtime": request_context.screen_allowed("equipment.manual_downtime"),
+        "cutoff": request_context.screen_allowed("equipment.cutoff"),
+        "export": request_context.screen_allowed("equipment.export"),
     }
 
 

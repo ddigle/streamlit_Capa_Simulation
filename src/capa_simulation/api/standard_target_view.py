@@ -879,7 +879,7 @@ def compute_view(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """화면 덩이(등록표 id → 자료)와 화면 값(`view`). 서지 않는 덩이는 키를 두지 않는다."""
     from capa_simulation.api.shell_status import conditions
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
     opened = open_view(source, selected, params)
     blocks: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
@@ -959,7 +959,7 @@ def compute_view(
     }
     availability = opened.availability
     assert availability is not None
-    can_write = grades.allowed(PASTE_ACTION)
+    can_write = request_context.screen_allowed(PASTE_ACTION)
     view["actions"] = {
         "shown": can_write,
         "paste": {"label": PASTE_LABEL, "icon": "content_paste"},

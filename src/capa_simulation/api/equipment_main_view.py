@@ -174,7 +174,7 @@ def unconfirmed_note(opened: Opened, equipment: pd.DataFrame) -> dict[str, Any]:
     """`equipment_explorer.report_unconfirmed_units` 의 `EQ-21` — 오늘 기준. 가정 설비 시나리오면
     공식 스냅샷 일정(그대로)으로 고르고 이 화면 호기로 좁힌다(글 끝 「(공식 일정 기준)」)."""
     from capa_simulation.api.equipment_loader import confirmation_official
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.equipment_explorer import (
         PROCESS_COLUMN,
         UNCONFIRMED_ALERT,
@@ -231,7 +231,7 @@ def unconfirmed_note(opened: Opened, equipment: pd.DataFrame) -> dict[str, Any]:
                     ],
                     title=UNCONFIRMED_TABLE_TITLE,
                     file_name="unconfirmed_units.csv",
-                    csv=grades.allowed("equipment.export"),
+                    csv=request_context.screen_allowed("equipment.export"),
                 )
             ]
             if mark is not None
@@ -382,7 +382,7 @@ def _lifecycle_blocks(
     """호기 현황 › 생애주기 일정 — 지금 `render_equipment_lifecycle_gantt` 의 그림 · 빈 글 · 자른
     줄."""
     from capa_simulation.api import figures
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.equipment_explorer import PROCESS_COLUMN
     from capa_simulation.components.equipment_lifecycle_gantt import (
         DEFAULT_MAX_UNITS,
@@ -403,7 +403,7 @@ def _lifecycle_blocks(
     # 그림 오른쪽 위 막대(그림 저장 · 표로 보기)는 설비 화면 내려받기 등급만(지금
     # grade_ui.chart_config).
     config: dict[str, Any] = {"staticPlot": False}
-    if not grades.allowed("equipment.export"):
+    if not request_context.screen_allowed("equipment.export"):
         config["displayModeBar"] = False
     out[f"{LIFECYCLE}.figure"] = figures.figure_payload(figure, mode=picked, config=config)
     if hidden:

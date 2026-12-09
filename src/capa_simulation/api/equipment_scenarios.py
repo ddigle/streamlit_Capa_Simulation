@@ -375,7 +375,7 @@ def tab_alerts(database: str, session: EquipmentSession) -> list[dict[str, Any]]
 def view(database: str, session: EquipmentSession, picked: str | None) -> dict[str, Any]:
     """탭 본문 값 — 시나리오 표 · 고른 시나리오의 리비전 표 · 수 줄 · 고르기 상자 값."""
     from capa_simulation.api.table_csv import offer
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components import equipment_scenario_management as em
     from capa_simulation.components.equipment_data_workspace import revision_count_line
     from capa_simulation.persistence.equipment_cache import (
@@ -465,7 +465,7 @@ def view(database: str, session: EquipmentSession, picked: str | None) -> dict[s
             "schedule_revision_id": session.schedule_revision_id,
         },
         # 두 표 도구 막대의 CSV 내려받기를 세우나(화면 등급 — 「이 등급으로 보기」 를 따른다).
-        "export": grades.allowed(EXPORT),
+        "export": request_context.screen_allowed(EXPORT),
         "texts": {
             "scenario": "설비 시나리오",
             "revision": "리비전",

@@ -673,11 +673,11 @@ def _errors_notice(grid: GridDraft) -> str:
 
 def _revision_tail(text: str) -> str:
     """`with_revision_save_tail` 와 같은 꼬리 — 등급은 서버가 본 실제 등급."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.scenario_edit_bar import REVISION_SAVE_TAIL
 
     body = text.rstrip()
-    if not grades.allowed("scenario.revision_save"):
+    if not request_context.screen_allowed("scenario.revision_save"):
         return body
     return f"{body} {REVISION_SAVE_TAIL}"
 

@@ -405,7 +405,7 @@ def _manual_note(
     요청의 등급)."""
     import pandas as pd
 
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.availability_gap_panel import CROSS_CHECK_MANUAL_HELP
     from capa_simulation.components.state_alerts import alert_table, tab_name
     from capa_simulation.navigation import EQUIPMENT_PREFERENCE_TAB
@@ -443,7 +443,7 @@ def _manual_note(
                     title="입력 비가동 칸",
                     file_name="manual_downtime_cells.csv",
                     labels=opened.labels,
-                    csv=grades.allowed("equipment.export"),
+                    csv=request_context.screen_allowed("equipment.export"),
                 )
             ]
             if kept
@@ -762,7 +762,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     from capa_simulation import settings
     from capa_simulation.api import figures
     from capa_simulation.api.space_no_fleet import NO_UNITS_HELP
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.availability_gap_figure import build_availability_gap_figure
     from capa_simulation.components.availability_gap_panel import (
         DETAIL_MODE_HELP,
@@ -818,7 +818,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     gap = Gap()
     ask = asked(opened, query)
     picked: Literal["light", "dark"] = "dark" if mode == "dark" else "light"
-    can_export = grades.allowed("equipment.export")
+    can_export = request_context.screen_allowed("equipment.export")
     baseline, equipment, downtime = calculation_frames(opened)
     stored_cutoff = load_process_cutoff(opened.equipment_db)
     gap.notes.extend(common_notes(opened, stored_cutoff))

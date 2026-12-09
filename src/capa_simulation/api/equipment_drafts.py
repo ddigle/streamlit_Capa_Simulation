@@ -820,13 +820,13 @@ def full_payload(
 
     follow_today(item)
     loaded = item.state.loaded
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import grades, request_context
 
     result = item.pending_result
     item.pending_result = None
     carried_save = item.carried_save
     item.carried_save = None
-    editable = grades.allowed(MASTER_ACTION)
+    editable = request_context.screen_allowed(MASTER_ACTION)
     grid = grid_data(item.view, loaded)
     if not editable:
         # 열람 등급 — 지금 `equipment_master_grid.read_only_data` 처럼 잠금 갈래 grade 의 까닭을
@@ -844,7 +844,7 @@ def full_payload(
         "base": item.context.base,
         "editable": editable,
         # 「저장 전 변경」 칸 · 저장 구획은 비가동 일정이라도 고치는 등급에 선다(지금 hidden_sides).
-        "downtimeEditable": grades.allowed("equipment.downtime"),
+        "downtimeEditable": request_context.screen_allowed("equipment.downtime"),
         "session": item.session.label(),
         "grid": grid,
         "loader": loader_payload(item),
@@ -1069,9 +1069,9 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
 
     if len(ops) > OPS_PER_REQUEST:
         raise DraftError(413, "too_many_ops", "한 번에 보낼 수 있는 편집 수를 넘었습니다.")
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
-    if not grades.allowed(MASTER_ACTION):
+    if not request_context.screen_allowed(MASTER_ACTION):
         # 지금 화면 받기 콜백의 등급 밖 op 버림(`_within_grade` → `refuse_out_of_grade` — 감사 한
         # 줄 + 그 동작 글)과 같은 뜻. 설비 마스터 표는 `TABLE_ACTIONS` 의 설비 저장 등급이다.
         # 「한 단계 되돌리기」(undo)는 받는다 — 실무자의 비가동 일정 넣기도 되돌리기 단계를 남긴다.

@@ -26,7 +26,7 @@ from capa_simulation import navigation
 from capa_simulation.api import shell_manifest
 from capa_simulation.api.guide_text import guide_tree
 from capa_simulation.api.host import create_host
-from capa_simulation.auth import grades
+from capa_simulation.auth import request_context
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
@@ -87,7 +87,7 @@ def test_the_menu_matches_the_current_sidebar_for_the_development_path() -> None
 def test_the_menu_drops_unfinished_screens_and_admin_for_a_viewer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(grades, "allowed", lambda action: False)
+    monkeypatch.setattr(request_context, "screen_allowed", lambda action: False)
     listed = shell_manifest.manifest()
     assert listed["hide_unfinished"] and listed["admin_locked"]
     assert shell_manifest.menu_items(listed) == _expected_menu(
@@ -153,7 +153,7 @@ def test_tab_labels_and_guide_flags_follow_the_current_tab_strip_and_page_guide(
         guide = PROJECT_ROOT / "src/capa_simulation/guides" / f"{item['id']}.md"
         assert item["has_guide"] == ("render_page_guide(" in page and guide.is_file()), spec.path
     assert not by_id["production_progress"]["has_guide"] and by_id["static_capa"]["has_guide"]
-    monkeypatch.setattr(grades, "allowed", lambda action: False)
+    monkeypatch.setattr(request_context, "screen_allowed", lambda action: False)
     locked = {item["id"]: item for item in shell_manifest.manifest()["screens"]}
     assert locked["admin_area"]["has_guide"] is False
 
@@ -164,7 +164,7 @@ def test_guide_route_keeps_the_locked_admin_area_closed_but_serves_unfinished_sc
     """잠긴 Admin Area 의 Guide 는 내지 않는다(지금 화면은 잠금 안내 뒤 멈춘다). 사이드바에서만
     숨는 구현 중 화면은 주소로 열면 Guide 가 서므로 그대로 낸다(D12)."""
     assert http(app, "GET", "/api/v1/guides/admin_area").status == 200
-    monkeypatch.setattr(grades, "allowed", lambda action: False)
+    monkeypatch.setattr(request_context, "screen_allowed", lambda action: False)
     response = http(app, "GET", "/api/v1/guides/admin_area")
     assert response.status == 403 and json.loads(response.body)["error"] == "admin_locked"
     assert http(app, "GET", "/api/v1/guides/capa_chatbot").status == 200

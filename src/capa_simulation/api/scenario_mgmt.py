@@ -216,9 +216,9 @@ def _text(body: Mapping[str, Any], name: str, *, required: bool = False) -> str:
 
 
 def _can(action: str) -> bool:
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
-    return grades.allowed(action)
+    return request_context.screen_allowed(action)
 
 
 def _notice(kind: str, text: str, **extra: Any) -> dict[str, Any]:

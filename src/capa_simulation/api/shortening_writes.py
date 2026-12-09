@@ -388,14 +388,14 @@ def save_filter(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
 
     셋을 함께 실으면 조건 카드 「모두의 기본으로 저장」 단추다(`save_default`) — 새 화면은
     고르는 순간에는 이 창구를 부르지 않는다(12-07 개편 보드 shared-default (가))."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.persistence.equipment_cache import (
         clear_shortening_filter_cache,
         get_equipment_repository,
     )
 
-    if not grades.allowed("shortening.filter_default"):
+    if not request_context.screen_allowed("shortening.filter_default"):
         return _done("skipped", "")
     opened = _reopen(request)
     if "processes" in body and "start" in body and "end" in body:

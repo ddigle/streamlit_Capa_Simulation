@@ -2254,7 +2254,7 @@ def memory_key(
     from capa_simulation.api import table_csv
     from capa_simulation.api.app import business_today
     from capa_simulation.api.heavy_gate import gated
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import grades, request_context
     from capa_simulation.scenario_state import is_pristine_content_token
 
     if not gated(request.scope):
@@ -2263,7 +2263,7 @@ def memory_key(
         return None
     if table_csv._CAPTURE.get() is not None:
         return None
-    real, screen = grades.caller(), grades.screen_caller()
+    real, screen = grades.caller(), request_context.screen_caller()
     return (
         source.database,
         urlencode(sorted(request.query_params.multi_items())),

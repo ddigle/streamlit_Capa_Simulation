@@ -287,7 +287,7 @@ def refusal_parts(error: BaseException) -> tuple[str, str]:
 def grade_refusal(action: str) -> tuple[str, str] | None:
     """창구 앞 등급 판정 — 할 수 있으면 None, 못 하면 감사 한 줄(`grades.require` — 「거절 한 번 =
     감사 한 줄」)을 남기고 (코드, 화면 글)을 돌려준다. 화면 고르기(읽기 표로 그릴지)에는 기록 없는
-    `grades.allowed` 를 쓴다."""
+    `request_context.screen_allowed` 를 쓴다."""
     from capa_simulation.auth import grades
 
     try:
@@ -303,11 +303,11 @@ def screen_refusal(action: str) -> tuple[str, str] | None:
     실제 등급으로도 모자라면 `grade_refusal`(감사 한 줄 — 저장 벽까지 가지 않은 막힌 누름)이고,
     「이 등급으로 보기」 로만 막혔으면(실제 등급은 지남) 감사 없이 보는 등급의 같은 글이다 — 막힌
     사람이 없다. 화면 등급으로 할 수 있으면 None."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import grades, request_context
 
     refused = grade_refusal(action)
     if refused is not None:
         return refused
-    if grades.allowed(action):
+    if request_context.screen_allowed(action):
         return None
     return "grade", grades.refusal_text(action)

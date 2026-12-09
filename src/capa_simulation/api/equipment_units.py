@@ -97,9 +97,13 @@ def _found(request: Request) -> EquipmentDraft:
 
 def _master_lock() -> str | None:
     """설비 마스터를 고칠 수 없는 등급이면 그 거절 글(지금 `table_lock(TABLE_MASTER)`)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import grades, request_context
 
-    return None if grades.allowed(MASTER_ACTION) else grades.refusal_text(MASTER_ACTION)
+    return (
+        None
+        if request_context.screen_allowed(MASTER_ACTION)
+        else grades.refusal_text(MASTER_ACTION)
+    )
 
 
 def _require_master() -> None:
@@ -274,10 +278,11 @@ def baseline_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict
 
 
 def _can(action: str) -> bool:
-    """화면 등급으로 그 동작을 세우나(`grades.allowed` — 지금 `sso_identity.viewer_can`)."""
-    from capa_simulation.auth import grades
+    """화면 등급으로 그 동작을 세우나(`request_context.screen_allowed` — 지금
+    `sso_identity.viewer_can`)."""
+    from capa_simulation.auth import request_context
 
-    return grades.allowed(action)
+    return request_context.screen_allowed(action)
 
 
 def _baseline_frame(item: EquipmentDraft, rows: Sequence[Any]) -> tuple[pd.DataFrame, int]:
@@ -558,14 +563,14 @@ def history(query: Mapping[str, str]) -> dict[str, Any]:
         blocks["available_equipment_status/history.commons"] = _table(
             common_columns, common_rows, times=("저장시각",)
         )
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
     return {
         "blocks": blocks,
         "meta": meta,
         "empty": None,
         # 표 도구 막대 CSV 를 세우나(화면 등급 — 설비 화면 내려받기, 관리자부터).
-        "export": grades.allowed("equipment.export"),
+        "export": request_context.screen_allowed("equipment.export"),
         "scenario": scenario_name,
         "caption": HISTORY_SCENARIO.format(name=scenario_name) if scenario_name else None,
         "captionHelp": (
@@ -680,14 +685,14 @@ def snapshot(revision_id: str, query: Mapping[str, Any]) -> dict[str, Any]:
             downtime["시작일"].le(pd.Timestamp(end))
             & (downtime["종료일"].isna() | downtime["종료일"].ge(pd.Timestamp(start)))
         ]
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
     return {
         "empty": None,
         "error": period_error,
         "options": options,
         # 그때 그대로 세 표 도구 막대 CSV 를 세우나(화면 등급 — 설비 화면 내려받기).
-        "export": grades.allowed("equipment.export"),
+        "export": request_context.screen_allowed("equipment.export"),
         "period": {
             "start": start.isoformat(),
             "end": end.isoformat(),

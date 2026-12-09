@@ -14,11 +14,6 @@
 `sso_identity.real_caller` 를 꽂는다)가 정한다. 꽂힌 것이 없는 프로세스(스크립트 · 저장소 시험)는
 제한이 없다. 판정기가 실패하면 열람으로 읽는다(못 읽었다고 넓어지지 않는다).
 
-**화면 판정**(`allowed` — 기록 없음)은 꽂힌 화면 판정기(`install_screen_source`)가 있으면 그것을
-본다. 새 서버만 꽂는다(`auth/request_context` — 「이 등급으로 보기」 를 따르는 화면 등급, 지금 앱
-`sso_identity.viewer_can` 의 짝). 지금 앱은 꽂지 않아 `allowed` 는 실제 등급 그대로다.
-벽(`require`)은 늘 실제 등급이다.
-
 **벽은 바깥 쓰기만 본다** — 표지를 단 함수가 표지를 단 다른 함수를 부르면 바깥 한 번만 판정한다.
 깊이는 스레드 로컬이고 감사 기록기의 깊이와 따로다(기록기가 꺼진 운영 + 꺼짐에서도 벽이 서야 한다).
 멈춤 · 다시 그리기 예외(`BaseException`)가 지나가도 `finally` 로 되돌린다.
@@ -246,7 +241,6 @@ class Caller:
 
 _UNRESTRICTED: Final = Caller(DEVELOPER, unrestricted=True)
 _SOURCE: Callable[[], Caller] | None = None
-_SCREEN_SOURCE: Callable[[], Caller] | None = None
 _LOCAL = threading.local()
 
 
@@ -273,35 +267,10 @@ def caller() -> Caller:
         return Caller(VIEWER)
 
 
-def install_screen_source(source: Callable[[], Caller] | None) -> None:
-    """화면 판정기를 꽂는다(같은 함수면 그대로). `None` 이면 뺀다(화면 판정도 실제 등급)."""
-    global _SCREEN_SOURCE
-    _SCREEN_SOURCE = source
-
-
-def screen_source() -> Callable[[], Caller] | None:
-    """꽂힌 화면 판정기(시험이 「꽂혔다」 를 단언한다)."""
-    return _SCREEN_SOURCE
-
-
-def screen_caller() -> Caller:
-    """화면 판정의 사람 — 꽂힌 화면 판정기가 있으면 그것, 없으면 실제 등급(`caller`). 판정기가
-    넘어지면 열람(넓어지지 않는다)."""
-    source = _SCREEN_SOURCE
-    if source is None:
-        return caller()
-    try:
-        return source()
-    except Exception:  # noqa: BLE001 — 판정기가 넘어져도 넓어지지 않는다
-        _LOGGER.exception("화면 등급을 정하지 못했습니다 — 열람으로 읽습니다.")
-        return Caller(VIEWER)
-
-
 def allowed(action: str) -> bool:
-    """화면 등급으로 그 동작을 세우나(기록 없음 — 화면 고르기 · 숨김 · 등급 밖 누름 버림). 화면
-    판정기가 꽂혀 있지 않으면 실제 등급이다. 쓰는 순간의 벽은 `require` 다."""
+    """지금 쓰는 사람의 실제 등급으로 그 동작을 할 수 있는가(기록 없음)."""
     need = need_of(action)
-    who = screen_caller()
+    who = caller()
     if who.unrestricted:
         return True
     if who.ended is not None:

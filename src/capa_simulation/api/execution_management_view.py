@@ -67,9 +67,9 @@ DASHBOARD_SLOT: Final = {
 def payload() -> dict[str, Any]:
     """화면 값 묶음 — 세 영역 · 목차 · 점선 자리와 지문 덩이."""
     from capa_simulation.api import shell_manifest
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
-    hide_unfinished = not grades.allowed("screen.unfinished")
+    hide_unfinished = not request_context.screen_allowed("screen.unfinished")
     by_id = shell_manifest.screens_by_id()
     group = next(g for g in shell_manifest.declarations()["groups"] if g["main"] == SCREEN)
     areas = []

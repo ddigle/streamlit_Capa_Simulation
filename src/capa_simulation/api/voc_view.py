@@ -199,7 +199,7 @@ def _repository() -> Any:
 
 def board(query: Mapping[str, Any]) -> dict[str, Any]:
     """화면 값 묶음 한 벌 — 덩이 · 글 줄 · 글 · 할 수 있는 동작."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
     from capa_simulation.components.voc_draft_keeper import (
         DRAFT_STORAGE_KEY,
@@ -221,7 +221,10 @@ def board(query: Mapping[str, Any]) -> dict[str, Any]:
         # 답변 완료 표시 직후 같은 자리 반대 단추에 닿은 누름을 더블클릭의 둘째로 보는 창(지금
         # `write_guard.pressed_on_replacement`).
         "trailing_press_ms": round(TRAILING_PRESS_SECONDS * 1000),
-        "can": {"post": grades.allowed("voc.post"), "manage": grades.allowed("voc.manage")},
+        "can": {
+            "post": request_context.screen_allowed("voc.post"),
+            "manage": request_context.screen_allowed("voc.manage"),
+        },
         "draft": {
             "storage_key": DRAFT_STORAGE_KEY,
             "restored": {

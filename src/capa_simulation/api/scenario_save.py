@@ -216,7 +216,7 @@ def state(source_text: str | None) -> dict[str, Any]:
     """그 탭의 저장하지 않은 편집 · 적용 전 편집 이름 · 편집본 꼬리 · 저장할 수 있나 · 팝업 글."""
     from capa_simulation.api import calc_entry
     from capa_simulation.api import production_plan_view as view
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.scenario_management import DISCARD_LOCK_HELP
     from capa_simulation.components.scenario_status import LOAD_MODE, SAVE_MODE
 
@@ -240,7 +240,7 @@ def state(source_text: str | None) -> dict[str, Any]:
         "unsaved": unsaved,
         "pending": pending,
         "draft": draft,
-        "can_save": grades.allowed("scenario.revision_save"),
+        "can_save": request_context.screen_allowed("scenario.revision_save"),
         "texts": {
             "modes": [LOAD_MODE, SAVE_MODE],
             "discard": "변경을 버리고 불러오기",

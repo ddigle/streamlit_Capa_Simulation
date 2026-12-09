@@ -22,7 +22,8 @@ date 칸으로 내보내므로 `YYYY-MM-DD` 다(`offer(dates=…)` — 지금 �
   잡아 그 덩이에 잡은 번호(`__csv`)를 단다. 화면 창구 요청(`client.getJson`)이 `csv: true`
   덩이를 그 응답 주소 · 자리(JSON Pointer)로 바꿔 표가 막대에 내려받기를 세운다.
 - **등급** — 설비 화면 표처럼 지금 앱이 등급 밖이면 막대의 내려받기를 감추는 표는
-  `offer(action=…)` 로 그 동작을 적는다(`csv` 는 화면 등급 판정 `grades.allowed`). 이 창구가 화면
+  `offer(action=…)` 로 그 동작을 적는다(`csv` 는 화면 등급 판정 `request_context.screen_allowed`).
+  이 창구가 화면
   등급으로 다시 보고(`write_gate.screen_refusal`) 막히면 403 — 실제 등급으로도 막혔으면 감사 한
   줄이다(끝 검토 R6).
 - **화면이 든 표 그대로**(7차 반박 D1) — 지금 내려받기는 화면이 든 프레임을 그대로 낸다. 서버는
@@ -96,9 +97,9 @@ def offer(
     """표 덩이를 지은 자리에서 그 원본 프레임을 건넨다 — 내려받기를 세우나(`csv`, 화면 등급)를 단
     덩이 사본을 돌려준다(칸 · 줄은 그대로). 이 창구가 다시 부른 요청이면 잡은 번호도 단다.
     `dates` 는 지금 앱이 `DateColumn` 을 건 칸 이름이다(그 칸의 시각은 날만 — 모듈 설명)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
-    allowed = action is None or grades.allowed(action)
+    allowed = action is None or request_context.screen_allowed(action)
     shown = {**block, "csv": allowed}
     index = index_cells(frame)
     if index is not None:

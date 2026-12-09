@@ -165,14 +165,14 @@ def _record_once(page: str, href: str, kind: str) -> PageFailure:
 def fold_visible() -> bool:
     """접힌 「개발자용 진단」 을 싣나 — 지금 `admin_view.developer_notes_visible` 의 새 판정."""
     from capa_simulation.api import admin_walls
-    from capa_simulation.auth import grades, runtime
+    from capa_simulation.auth import request_context, runtime
     from capa_simulation.auth.config import SsoMode
 
     try:
         cfg = runtime.config()
         if not cfg.operational and cfg.mode is SsoMode.ON:
             return admin_walls.real_developer()
-        return grades.allowed("diag.full")
+        return request_context.screen_allowed("diag.full")
     except Exception:  # noqa: BLE001 — 판이 마지막 자리라 닫힌 쪽(진단 없음)으로 물러선다
         return False
 

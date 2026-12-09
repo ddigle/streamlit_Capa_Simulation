@@ -103,9 +103,9 @@ def _require_grade() -> None:
 
 
 def _read_only() -> bool:
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
-    return not grades.allowed("home.settings")
+    return not request_context.screen_allowed("home.settings")
 
 
 def _repository() -> Any:

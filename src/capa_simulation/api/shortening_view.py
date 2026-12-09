@@ -1724,7 +1724,7 @@ def put_cumulative(
 
 def cumulative(opened: Opened, *, total: dict[str, Any] | None) -> dict[str, Any]:
     """머리 띠 · 「누적 진척 설정」 팝업의 값 — 기록 기준(화면 조건과 상관없음)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.shortening_cumulative import CUMULATIVE_HELP, CUMULATIVE_TITLE
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
@@ -1740,8 +1740,8 @@ def cumulative(opened: Opened, *, total: dict[str, Any] | None) -> dict[str, Any
     base = {
         "title": CUMULATIVE_TITLE,
         "help": CUMULATIVE_HELP,
-        "canLog": grades.allowed("shortening.progress_log"),
-        "canGoal": grades.allowed("shortening.progress_goal"),
+        "canLog": request_context.screen_allowed("shortening.progress_log"),
+        "canGoal": request_context.screen_allowed("shortening.progress_goal"),
         "daysMax": PROGRESS_DAYS_MAX,
     }
     try:
@@ -1993,7 +1993,7 @@ def provenance(opened: Opened, saved_by: str | None = None) -> Any:
 
 def baselines(opened: Opened, ask: Ask) -> dict[str, Any]:
     """「진척 비교」 선택지 · 고른 기준선 · 「기준선 저장」 팝오버 값."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.shortening_progress_panel import (
         BASELINE_SAVE_HELP,
         NO_COMPARISON,
@@ -2031,7 +2031,7 @@ def baselines(opened: Opened, ask: Ask) -> dict[str, Any]:
             "견줍니다."
         ),
         "selected": None if chosen is None else {"id": chosen.baseline_id, "name": chosen.name},
-        "canSave": grades.allowed("shortening.baseline"),
+        "canSave": request_context.screen_allowed("shortening.baseline"),
         "defaultName": default_baseline_name(opened.today),
         "nameMax": BASELINE_NAME_MAX_LENGTH,
         "savedByMax": BASELINE_SAVED_BY_MAX_LENGTH,
@@ -2073,7 +2073,7 @@ def gone_baseline_note(name: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------- 조건 카드
 def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
     """조건 카드의 칸 — 현재 일정 기준 · 진척 비교(따로) · 공용 설정(시작 · 끝 월 · 공정)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.literal_markdown import literal_names
     from capa_simulation.components.required_shortening_panel import (
         PROCESS_CLEAR_LABEL,
@@ -2093,7 +2093,7 @@ def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
         "bases": list(BASES),
         "basisHelp": BASIS_SWITCH_HELP,
         "sharedHelp": SHARED_DEFAULT_HELP,
-        "canShare": grades.allowed("shortening.filter_default"),
+        "canShare": request_context.screen_allowed("shortening.filter_default"),
         "shareLabel": SHARED_DEFAULT_SAVE,
         "monthOptions": [{"value": m, "label": month_label(m)} for m in opened.month_options],
         "start": months[0] if months else None,
@@ -2182,14 +2182,14 @@ def card_items(opened: Opened) -> dict[str, Any]:
 
         items.append(NO_PROCESS_MARK)
     else:
-        from capa_simulation.auth import grades
+        from capa_simulation.auth import request_context
 
         items.append("공용 설정")
         if opened.absent:
             items.append(f"고를 수 없는 공용 설정 공정 {len(opened.absent)}개")
         # 「공용 설정」 묶음 끝 저장 단추 — 관리자부터만 선다(shared-default (가)). 화면 차례
         # 그대로 공정 판 · 고를 수 없는 공정 줄 뒤, UPEH 가정 묶음 앞.
-        if grades.allowed("shortening.filter_default"):
+        if request_context.screen_allowed("shortening.filter_default"):
             items.append(SHARED_DEFAULT_SAVE)
         items.append("**이 세션만** · UPEH 가정")
         field = upeh_field(opened)

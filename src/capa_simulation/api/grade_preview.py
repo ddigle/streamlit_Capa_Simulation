@@ -4,8 +4,8 @@
 `app_credits.render_app_credits` · `sso_identity.sso_credit_line` 의 짝).
 
 판정은 `auth/request_context` 가 한다 — 머리(`X-Capa-Preview-Grade`)의 등급을 운영 + 통합인증 켜짐의
-실제 개발자일 때만 화면 판정(`grades.allowed`)에 쓰고, 쓰는 순간의 벽은 늘 실제 등급이다. 이 모듈은
-그 결과로 화면이 그릴 재료만 짓는다(결정 4 — 글은 서버가 짓는다).
+실제 개발자일 때만 화면 판정(`request_context.screen_allowed`)에 쓰고, 쓰는 순간의 벽은 늘 실제
+등급이다. 이 모듈은 그 결과로 화면이 그릴 재료만 짓는다(결정 4 — 글은 서버가 짓는다).
 
 - **나 창구 몫**(`me_fields`) — 화면 등급 · 미리 보기 자격 · 지금 보는 등급 · 고를 등급 · 팝오버 글.
   Streamlit 없이 선다(`/me`). 글은 지금 화면 조각의 같은 값이고 시험이 묶는다.
@@ -70,7 +70,7 @@ def me_fields() -> dict[str, Any]:
     `preview.available` 이 거짓이면(운영 아님 · 통합인증 꺼짐 · 실제 개발자 아님) 화면은 팝오버를
     세우지 않는다. `preview.grade` 는 서버가 이 요청에서 따른 등급이다 — 브라우저가 머리를 실었어도
     자격이 없으면 비어 있다."""
-    screen = grades.screen_caller()
+    screen = request_context.screen_caller()
     return {
         "screen_grade": screen.grade,
         "screen_grade_label": grades.label_of(screen.grade),

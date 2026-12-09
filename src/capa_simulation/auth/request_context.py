@@ -1,4 +1,4 @@
-# Purpose: 요청마다 신원 칸과 그 칸을 읽는 새 서버용 실제 · 화면 등급 판정기와 감사 해석기를 둔다.
+# Purpose: 요청마다 신원 칸과 그 칸을 읽는 새 서버용 실제 · 화면 등급 판정 · 감사 해석기를 둔다.
 
 """요청 문맥의 신원 칸(사전 작업 12 의 최소판 — 새 서버 전용).
 
@@ -18,10 +18,13 @@
   단언한다(`install_api_judge` — 아니면 서버를 띄우지 않는다).
 - **「이 등급으로 보기」 는 화면 판정만 따른다**(지금 `sso_identity.screen_grade` · `viewer_can` 의
   짝). 브라우저가 머리(`X-Capa-Preview-Grade`)로 실은 등급을 칸에 담고(꼴만 거른 값), 화면
-  판정기(`api_screen_caller` — `grades.allowed` 가 부른다)가 운영 + 통합인증 켜짐의 실제 개발자일
-  때만 그 등급으로 읽는다. 등급은 열람 · 실무자 · 관리자 가운데 하나라 늘 낮추기만 한다. 쓰는 순간의
-  벽(`grades.require` · 감사 표지)은 늘 실제 등급(`api_caller`)이다 — 지금 앱처럼 「저장은 내 실제
-  등급」.
+  판정기(`api_screen_caller`)가 운영 + 통합인증 켜짐의 실제 개발자일 때만 그 등급으로 읽는다. 등급은
+  열람 · 실무자 · 관리자 가운데 하나라 늘 낮추기만 한다. 쓰는 순간의 벽(`grades.require` · 감사
+  표지)은 늘 실제 등급(`api_caller`)이다 — 지금 앱처럼 「저장은 내 실제 등급」.
+- **화면 판정 자리는 이 모듈에 있다**(`screen_allowed` — 새 서버 창구의 화면 고르기 · 숨김 · 등급 밖
+  누름 버림). 꽂힌 화면 판정기(`install_screen_source`)가 있으면 그것을, 없으면 실제 등급
+  (`grades.caller`)을 본다. 지금 앱 `grades.allowed` 는 늘 실제 등급이고 고치지 않는다(보드 6 —
+  지금 앱 src 0 줄) — 새 서버 창구는 `grades.allowed` 를 부르지 않는다(시험이 그물).
 
 통합인증 꺼짐(개발 PC · 시험 빌드)에서는 칸에 신원이 없다 — 지금 앱의 개발 길과 같은 뜻으로
 「운영 아님 → 제한 없음」 이 먼저 판정한다. 켜짐에서 문지기(`auth/gate.py`)가 검증한 신원을 이
@@ -30,8 +33,9 @@
 
 from __future__ import annotations
 
+import logging
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -61,8 +65,10 @@ class RequestIdentity:
     preview: str | None = None
 
 
+_LOGGER = logging.getLogger(__name__)
 _CURRENT: ContextVar[RequestIdentity | None] = ContextVar("capa_request_identity", default=None)
 _UNRESTRICTED = grades.Caller(grades.DEVELOPER, unrestricted=True)
+_SCREEN_SOURCE: Callable[[], grades.Caller] | None = None
 # 「이 등급으로 보기」 로 고를 수 있는 등급 — 지금 `sso_identity.PREVIEW_GRADES` 와 같다
 # (시험이 묶는다).
 PREVIEW_GRADES: Final = (grades.VIEWER, grades.EDITOR, grades.MANAGER)
@@ -136,7 +142,7 @@ def preview_grade() -> str | None:
 
 
 def api_screen_caller() -> grades.Caller:
-    """새 서버의 화면 판정기(`grades.allowed`) — 지금 `sso_identity.screen_grade` 와 같은 차례.
+    """새 서버의 화면 판정기(`screen_allowed`) — 지금 `sso_identity.screen_grade` 와 같은 차례.
 
     꽂힌 실제 판정기(`grades.caller`)의 답을 바탕으로 — 제한 없음 · 로그인 끝남은 그대로, 실제
     등급이 개발자이고 「이 등급으로 보기」 중이면 그 등급. 쓰는 순간의 벽은 이것을 보지 않는다."""
@@ -159,12 +165,49 @@ def api_actor() -> recorder.Actor | None:
     return recorder.Actor(loginid, True, grade_store.grade_of(runtime.config(), loginid))
 
 
+def install_screen_source(source: Callable[[], grades.Caller] | None) -> None:
+    """화면 판정기를 꽂는다(같은 함수면 그대로). `None` 이면 뺀다(화면 판정도 실제 등급)."""
+    global _SCREEN_SOURCE
+    _SCREEN_SOURCE = source
+
+
+def screen_source() -> Callable[[], grades.Caller] | None:
+    """꽂힌 화면 판정기(시험이 「꽂혔다」 를 단언한다)."""
+    return _SCREEN_SOURCE
+
+
+def screen_caller() -> grades.Caller:
+    """화면 판정의 사람 — 꽂힌 화면 판정기가 있으면 그것, 없으면 실제 등급(`grades.caller`).
+    판정기가 넘어지면 열람(넓어지지 않는다)."""
+    source = _SCREEN_SOURCE
+    if source is None:
+        return grades.caller()
+    try:
+        return source()
+    except Exception:  # noqa: BLE001 — 판정기가 넘어져도 넓어지지 않는다
+        _LOGGER.exception("화면 등급을 정하지 못했습니다 — 열람으로 읽습니다.")
+        return grades.Caller(grades.VIEWER)
+
+
+def screen_allowed(action: str) -> bool:
+    """화면 등급으로 그 동작을 세우나(기록 없음 — 화면 고르기 · 숨김 · 등급 밖 누름 버림). 화면
+    판정기가 꽂혀 있지 않으면 실제 등급(`grades.allowed` 와 같은 답)이다. 쓰는 순간의 벽은
+    `grades.require` 다."""
+    need = grades.need_of(action)
+    who = screen_caller()
+    if who.unrestricted:
+        return True
+    if who.ended is not None:
+        return False
+    return grades.at_least(who.grade, need)
+
+
 def install_api_judge() -> None:
     """새 서버 기동 때 판정기 둘(실제 · 화면)을 꽂고 꽂혔는지 단언한다 — 안 꽂힌 채 뜨면 모든
     쓰기가 지난다."""
     grades.install_caller_source(api_caller)
-    grades.install_screen_source(api_screen_caller)
+    install_screen_source(api_screen_caller)
     if grades.caller_source() is not api_caller:
         raise RuntimeError("접속 등급 판정기를 꽂지 못했습니다 — 새 서버를 띄우지 않습니다.")
-    if grades.screen_source() is not api_screen_caller:
+    if screen_source() is not api_screen_caller:
         raise RuntimeError("화면 등급 판정기를 꽂지 못했습니다 — 새 서버를 띄우지 않습니다.")

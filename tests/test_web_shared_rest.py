@@ -478,11 +478,11 @@ def test_a_screen_failure_is_recorded_with_a_reference_and_the_stop_panel_words(
 def test_the_stop_panel_folds_away_the_diagnostic_outside_the_developer_and_without_a_mail(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.settings import APP_CONTACT_EMAIL_ENV
 
     monkeypatch.delenv(APP_CONTACT_EMAIL_ENV, raising=False)
-    monkeypatch.setattr(grades, "allowed", lambda action: action != "diag.full")
+    monkeypatch.setattr(request_context, "screen_allowed", lambda action: action != "diag.full")
     data = _failure_post({"screen": "모르는화면", "kind": "<b>X</b>", "message": "", "frames": "x"})
 
     assert data["fold"] is None and data["contact"] is None

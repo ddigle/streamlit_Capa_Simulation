@@ -206,7 +206,7 @@ def _time_text(value: time) -> str:
 
 def settings_payload(settings: Any) -> dict[str, Any]:
     """「설정」 칸 — 공용 버전 줄 · 칸 값 · 풍선 · 상한 · 값만 보는 등급."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.auto_update_scheduler import ENV_VAR
     from capa_simulation.components import auto_official_update_tab as tab
     from capa_simulation.components.profile_caption import profile_version_caption
@@ -226,7 +226,7 @@ def settings_payload(settings: Any) -> dict[str, Any]:
                 empty=f"아직 저장하지 않아 기본값({tab._config_line(DEFAULT_CONFIG)})을 씁니다",
             )
         ),
-        "read_only": not grades.allowed("auto_update.edit"),
+        "read_only": not request_context.screen_allowed("auto_update.edit"),
         "config": {
             "enabled": bool(config.enabled),
             "check_time": _time_text(config.check_time),
@@ -313,7 +313,7 @@ def history_payload(repository: DuckDBScenarioRepository) -> dict[str, Any]:
 def tab_route(request: Request) -> Response:
     """「자동 갱신」 탭 값."""
     from capa_simulation.api import app
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components.auto_official_update_tab import RUN_NOW_HELP
 
     refused = _gate_view()
@@ -328,7 +328,10 @@ def tab_route(request: Request) -> Response:
             "blocks": {ALERTS_BLOCK: {"items": tab_alerts(now)}},
             "status": status_payload(repository, settings, now),
             "settings": settings_payload(settings),
-            "run": {"can": grades.allowed("auto_update.edit"), "help": _plain(RUN_NOW_HELP)},
+            "run": {
+                "can": request_context.screen_allowed("auto_update.edit"),
+                "help": _plain(RUN_NOW_HELP),
+            },
             "history": history_payload(repository),
         }
     )
