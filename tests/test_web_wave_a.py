@@ -554,6 +554,10 @@ def test_the_key_books_keep_only_written_answers() -> None:
     assert calls == 2 and bodies[1] == bodies[2] == {"saved": True}
 
 
+# 덧붙이는 쓰기의 쓴 답 꼴 — 새 리비전 id 를 싣는다(`write_gate.WRITTEN_FIELDS`).
+WROTE: dict[str, Any] = {"saved": True, "revision_id": "rev-demo"}
+
+
 def test_the_same_body_book_writes_a_body_once_and_retries_a_refusal() -> None:
     """같은 본문 거름 — 같은 칸 둘째 요청은 처리기를 부르지 않고 첫 성공 답을 받고(겹치면 기다림),
     다른 본문은 따로 쓰고, 거절 답 · 창이 지난 칸은 다시 시도한다."""
@@ -572,25 +576,58 @@ def test_the_same_body_book_writes_a_body_once_and_retries_a_refusal() -> None:
         return work
 
     async def both() -> tuple[Any, Any]:
-        first = asyncio.create_task(book.run(("s", "a"), worker("a", {"saved": True}, 0.2)))
+        first = asyncio.create_task(book.run(("s", "a"), worker("a", WROTE, 0.2)))
         await asyncio.sleep(0.05)
-        second = asyncio.create_task(book.run(("s", "a"), worker("a2", {"saved": True})))
+        second = asyncio.create_task(book.run(("s", "a"), worker("a2", WROTE)))
         return await first, await second
 
     first, second = asyncio.run(both())
     assert calls == ["a"] and second is first
-    again = asyncio.run(book.run(("s", "a"), worker("a3", {"saved": True})))
+    again = asyncio.run(book.run(("s", "a"), worker("a3", WROTE)))
     assert calls == ["a"] and again is first
-    asyncio.run(book.run(("s", "b"), worker("b", {"saved": True})))
+    asyncio.run(book.run(("s", "b"), worker("b", WROTE)))
     assert calls == ["a", "b"]
     refused = {"refusal": {"code": "name_taken", "text": "같은 이름"}}
     asyncio.run(book.run(("s", "c"), worker("c", refused)))
-    asyncio.run(book.run(("s", "c"), worker("c2", {"saved": True})))
+    asyncio.run(book.run(("s", "c"), worker("c2", WROTE)))
     assert calls == ["a", "b", "c", "c2"]
     book.keep_seconds = 0.01
     time.sleep(0.05)
-    asyncio.run(book.run(("s", "a"), worker("a4", {"saved": True})))
+    asyncio.run(book.run(("s", "a"), worker("a4", WROTE)))
     assert calls == ["a", "b", "c", "c2", "a4"]
+
+
+def test_the_same_body_book_keeps_only_an_answer_that_wrote() -> None:
+    """같은 본문 거름은 쓴 답(새 리비전 id · 기준선을 실은 답)만 남긴다 — 「바뀐 것 없음」
+    (`"saved": False`) 답 뒤 창 안에 온 같은 본문은 처리기를 다시 부르고(그 사이 적용한 편집을
+    쓴다), 쓴 답 뒤에는 첫 답을 받는다."""
+    import asyncio
+
+    unchanged = {"saved": False, "notice": {"text": "바뀐 것이 없습니다"}}
+    baseline = {"result": "saved", "message": "기준선을 저장했습니다", "baseline": {"id": "b-1"}}
+    assert not write_gate.written_answer(200, _answer(unchanged))
+    assert not write_gate.written_answer(200, {"saved": True})
+    assert not write_gate.written_answer(409, {"revision_id": "rev-x"})
+    assert not write_gate.written_answer(200, {"refused": {"code": "c"}, "revision_id": "rev-x"})
+    assert write_gate.written_answer(200, _answer(WROTE))
+    assert write_gate.written_answer(200, _answer(baseline))
+
+    book = write_gate.SameBody(keep_seconds=60.0)
+    answers = iter([unchanged, WROTE, unchanged])
+    calls: list[int] = []
+
+    async def work() -> Any:
+        calls.append(1)
+        return _answer(next(answers))
+
+    async def press() -> dict[str, Any]:
+        response = await book.run(("s", "same"), work)
+        data: dict[str, Any] = json.loads(bytes(response.body))["data"]
+        return data
+
+    assert asyncio.run(press()) == unchanged
+    assert asyncio.run(press()) == WROTE and len(calls) == 2
+    assert asyncio.run(press()) == WROTE and len(calls) == 2
 
 
 def _same_body_app(calls: list[str]) -> Any:
@@ -606,7 +643,7 @@ def _same_body_app(calls: list[str]) -> Any:
 
     async def write(request: Request) -> JSONResponse:
         calls.append(f"{request.headers.get('x-demo-who', '')}|{request.url.query}")
-        return JSONResponse({"data": {"saved": True, "written": len(calls)}})
+        return JSONResponse({"data": {"saved": True, "revision_id": f"rev-{len(calls)}"}})
 
     return Starlette(
         routes=[Route("/api/v1/demo-write", write_gate.once_per_body(write), methods=["POST"])],
@@ -654,9 +691,9 @@ def test_the_same_body_gate_keeps_people_tabs_and_queries_apart(
 
     first = send("demo.a", "tab-one")
     assert send("demo.a", "tab-one") == first and len(calls) == 1
-    assert send("demo.a", "tab-two")["written"] == 2
-    assert send("demo.b", "tab-one")["written"] == 3
-    assert send("demo.a", "tab-one", "source=revision:r2")["written"] == 4
+    assert send("demo.a", "tab-two")["revision_id"] == "rev-2"
+    assert send("demo.b", "tab-one")["revision_id"] == "rev-3"
+    assert send("demo.a", "tab-one", "source=revision:r2")["revision_id"] == "rev-4"
     assert send("demo.a", "tab-one") == first
     assert calls == [
         "demo.a|",
@@ -678,7 +715,7 @@ def test_the_same_body_book_holds_at_most_256_answers(monkeypatch: pytest.Monkey
     def work(name: str) -> Any:
         async def run() -> Any:
             calls.append(name)
-            return _answer({"saved": True})
+            return _answer(WROTE)
 
         return run
 

@@ -738,6 +738,35 @@ def test_another_tab_saving_the_same_body_is_not_given_the_first_tabs_answer(
     assert _cell(head[0], state) == 0.1111
 
 
+def test_a_save_that_changed_nothing_does_not_answer_the_next_save_of_the_same_body(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """「바뀐 것 없음」(`saved` 거짓 — 새 리비전 id 가 없다)은 쓴 답이 아니어서 같은 본문 거름이
+    남기지 않는다 — 그 뒤 편집을 적용해 창 안에 같은 본문(같은 원천 · 이름 · 메모)으로 누른 저장은
+    「바뀐 것 없음」 을 다시 받지 않고 그 편집을 쓴다."""
+    from capa_simulation.api import write_gate
+
+    monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)
+    tab = "unchangedtab"
+    revision = _revision(host, tab)
+    _reference_apply(host, revision, "RQ_RUN_RATE", 0.9876, tab)
+    payload = {"source": f"revision:{revision}", "name": "바뀐 것 없음 앞", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="nochange-0")
+    assert status == 200 and body["data"]["saved"] is True, body
+    saved_id = body["data"]["revision_id"]
+
+    payload = {"source": f"revision:{saved_id}", "name": "바뀐 것 없음 뒤", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="nochange-1")
+    assert status == 200 and body["data"]["saved"] is False, body
+    assert body["data"]["notice"]["text"].startswith("바뀐 것이 없습니다"), body
+    count = _head(saved_id)[1]
+    state = _reference_apply(host, saved_id, "RQ_RUN_RATE", 0.8765, tab)
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="nochange-2")
+    assert status == 200 and body["data"]["saved"] is True, body
+    assert _head(saved_id) == (body["data"]["revision_id"], count + 1)
+    assert _cell(body["data"]["revision_id"], state) == 0.8765
+
+
 def test_a_tab_that_cloned_a_scenario_saves_on_it_without_reloading(host: Any) -> None:
     """복제 응답으로 탭이 새 시나리오에 선다(화면은 불러오기 확인을 따로 부르지 않는다) — 그 탭의
     사이드바 저장이 「다시 불러와」 로 막히지 않는다(복제가 그 탭의 불러올 때 본 최신을 적는다)."""

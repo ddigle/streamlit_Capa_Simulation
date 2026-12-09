@@ -16,7 +16,8 @@
   않고 첫 답을 받는다. 창은 지금 앱의 세대가 첫 쓰기의 뒷정리에서 바뀌기까지의 몫이라
   짧다(`write_guard.save_once` 의 `TRAILING_PRESS_SECONDS` 와 같은 값) — 창 밖 같은 본문(다시 불러와
   고친 뒤 같은 이름 · 메모로 누른 저장)은 새 쓰기이고 저장소의 이름 유일 · 본 최신 대조가 받는다.
-  거절 답은 남기지 않는다.
+  쓴 답(새로 선 것을 실은 답 — `written_answer`)만 남긴다 — 거절 · 「바뀐 것 없음」 은 남기지
+  않는다.
 - **결과 알림.** 쓰기 응답은 화면이 알림 칸에 넣을 사건 알림(`notices` — 등록부 코드 · 단계 · 짧은
   글 · 전문)과 그 자리 곁에 그릴 한 줄(`beside` — 경고 · 오류만)을 싣는다. 글은 서버가 짓는다(결정
   4). 코드는 지금 `flash.queue_flash` 와 같다(성공 FL-01 · 경고 FL-03 · 실패 FL-04).
@@ -50,6 +51,9 @@ SAME_BODY_SECONDS: Final = 1.0
 # 200 답이 업무 거절을 싣는 칸 — 값이 글이나 dict 이면 거절이다(`"refused": 0` · `"refusal": None`
 # 은 거절이 아니다).
 REFUSAL_FIELDS: Final = ("refusal", "refused")
+# 덧붙이는 쓰기의 쓴 답이 새로 선 것을 싣는 칸 — 새 리비전 id(복제 · 파생 · 연도 Shift · 신규 리비전
+# 저장) · 기준선(기준선 저장). 「바뀐 것 없음」(`"saved": False`) 답에는 없다.
+WRITTEN_FIELDS: Final = ("revision_id", "baseline")
 
 # 지금 `alerts.FLASH_CODES` 와 같은 갈래 → 코드.
 FLASH_CODES: Final = {"success": "FL-01", "info": "FL-02", "warning": "FL-03", "error": "FL-04"}
@@ -103,6 +107,22 @@ def caller_scope(request: Request) -> str:
     return f"{who}|{tab}|{request.method}|{request.url.path}"
 
 
+def _answer_places(payload: Any) -> tuple[Mapping[str, Any], ...]:
+    """답의 칸 자리 — 자료 dict 또는 응답(`Response` — 본문 JSON 을 읽는다)의 맨 위와, 봉투면
+    `data`. 읽을 수 없으면 비었다."""
+    body = payload
+    raw = getattr(payload, "body", None)
+    if isinstance(raw, bytes | bytearray | memoryview):
+        try:
+            body = json.loads(bytes(raw))
+        except ValueError:
+            return ()
+    if not isinstance(body, Mapping):
+        return ()
+    data = body.get("data")
+    return (body, data) if isinstance(data, Mapping) else (body,)
+
+
 def refused_answer(status: int, payload: Any) -> bool:
     """거절 답인가 — 4xx · 5xx, 또는 200 이라도 업무 거절 칸(`REFUSAL_FIELDS` — 봉투면 `data` 안)을
     실은 답. `payload` 는 자료 dict 또는 응답(`Response` — 본문 JSON 을 읽는다)이다. 거름은 이 답을
@@ -110,21 +130,22 @@ def refused_answer(status: int, payload: Any) -> bool:
     적는다)."""
     if status >= 400:
         return True
-    body = payload
-    raw = getattr(payload, "body", None)
-    if isinstance(raw, bytes | bytearray | memoryview):
-        try:
-            body = json.loads(bytes(raw))
-        except ValueError:
-            return False
-    if not isinstance(body, Mapping):
-        return False
-    data = body.get("data")
-    places = (body, data) if isinstance(data, Mapping) else (body,)
     return any(
         isinstance(value, Mapping | str) and bool(value)
-        for place in places
+        for place in _answer_places(payload)
         for value in (place.get(name) for name in REFUSAL_FIELDS)
+    )
+
+
+def written_answer(status: int, payload: Any) -> bool:
+    """같은 본문 거름이 남기는 쓴 답인가 — 거절이 아니고 새로 선 것(`WRITTEN_FIELDS` — 새 리비전
+    id · 기준선, 봉투면 `data` 안)을 실은 답. 「바뀐 것 없음」(`"saved": False`)처럼 쓰지 않은 200
+    답은 아니다 — 그 뒤 편집을 적용해 창 안에 같은 본문으로 누른 저장이 첫 답을 받으면 쓰지
+    않는다(지금 `write_once` 는 쓴 때만 표지를 적는다)."""
+    if refused_answer(status, payload):
+        return False
+    return any(
+        bool(place.get(name)) for place in _answer_places(payload) for name in WRITTEN_FIELDS
     )
 
 
@@ -277,10 +298,10 @@ class SameBody:
     """(사람 · 탭 · 경로, 본문 지문) → 첫 답(메모리) — `once_per_body` 의 장부.
 
     같은 칸의 둘째 요청은 처리기를 부르지 않는다 — 첫 요청이 도는 중이면 끝나기를 기다려 같은 답을,
-    끝난 뒤 `keep_seconds` 안이면 그 답을 받는다. 거절 답(`refused_answer`) · 예외면 칸을 지운다(쓴
-    답만 남긴다 — 다음 같은 본문은 다시 시도한다). 칸은 `keep_count` 개까지 든다(끝난 오래된 것부터
-    걷는다). 기다림은 스레드 사건이라 요청마다 이벤트 루프가 달라도 된다(`IdempotencyBook` 과
-    같다)."""
+    끝난 뒤 `keep_seconds` 안이면 그 답을 받는다. 쓴 답(`written_answer`)이 아니거나(거절 · 「바뀐
+    것 없음」) 예외면 칸을 지운다 — 다음 같은 본문은 다시 시도한다. 칸은 `keep_count` 개까지
+    든다(끝난 오래된 것부터 걷는다). 기다림은 스레드 사건이라 요청마다 이벤트 루프가 달라도
+    된다(`IdempotencyBook` 과 같다)."""
 
     def __init__(
         self, keep_seconds: float = SAME_BODY_SECONDS, keep_count: int = ANSWER_KEEP_COUNT
@@ -332,7 +353,7 @@ class SameBody:
         entry.response = response
         status = int(getattr(response, "status_code", 200))
         with self._lock:
-            if not refused_answer(status, response):
+            if written_answer(status, response):
                 entry.done_at = time.monotonic()
             elif self._entries.get(slot) is entry:
                 self._entries.pop(slot)
@@ -362,10 +383,10 @@ def body_print(request: Request, raw: bytes) -> str:
 
 def once_per_body(handler: Callable[[Request], Any]) -> Callable[[Request], Any]:
     """덧붙이는 쓰기 창구 감싸개 — 같은 사람 · 탭 · 경로의 같은 질의 + 본문 요청은 처리기를 한 번만
-    부르고, 둘째는 첫 답(쓴 답 — 거절은 남기지 않음)을 받는다(`SameBody`). 지금 `write_once` 의 입력
-    지문 몫이다 — 화면이 누름마다 새 열쇠를 실어도 겹친 · 잇단 둘째 요청이 방금 한 저장 자리에 이름
-    거절 · 「다시 불러와」 를 세우지 않는다. 처리기보다 먼저 본다(처리기의 대조가 둘째를 거절하기
-    전에)."""
+    부르고, 둘째는 첫 답(쓴 답 — 거절 · 「바뀐 것 없음」 은 남기지 않음)을 받는다(`SameBody`).
+    지금 `write_once` 의 입력 지문 몫이다 — 화면이 누름마다 새 열쇠를 실어도 겹친 · 잇단 둘째
+    요청이 방금 한 저장 자리에 이름 거절 · 「다시 불러와」 를 세우지 않는다. 처리기보다 먼저
+    본다(처리기의 대조가 둘째를 거절하기 전에)."""
 
     async def route(request: Request) -> Any:
         raw = await request.body()
