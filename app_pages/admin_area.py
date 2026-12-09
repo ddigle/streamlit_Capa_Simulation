@@ -1,5 +1,6 @@
 # Purpose: 개발자 전용 잠금과 표시명·표시순서·원천 품질·부대공정·라인 그룹·접속 기록·부하 예외·공지
-# 탭, 위의 서버 점검·BDQ 자동 로그인·통합인증 점검·접속 명단과 탭 줄 끝 「이 등급으로 보기」.
+# 탭, 위의 서버 점검·운영 탐침·BDQ 자동 로그인·통합인증 점검·접속 명단과 탭 줄 끝 「이 등급으로
+# 보기」.
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from capa_simulation.components.extra_process_admin import render_extra_process_
 from capa_simulation.components.module_status import render_module_status
 from capa_simulation.components.notice_admin import render_notice_admin
 from capa_simulation.components.object_sync_status import render_object_sync_status
+from capa_simulation.components.ops_probe_panel import render_ops_probe
 from capa_simulation.components.page_guide import render_page_guide
 from capa_simulation.components.page_header import render_page_header
 from capa_simulation.components.page_link import render_page_link
@@ -106,6 +108,9 @@ render_page_guide("admin_area", title="Admin Area")
 # C-DEP CD 서버에는 셸도 로그도 없어 시작 스크립트의 결과를 여기서 읽는다. 결과 파일이 없는
 # 개발·사내 PC 에서는 아무것도 그리지 않는다(DB 를 열지 않고 작은 JSON 하나만 읽는다).
 render_container_start_check()
+# 운영 탐침 — 진입 파일(`capa_server.py`)로 뜬 서버의 실제 개발자에게만 서는 접힌 칸 하나(상태
+# 검사 · 앞단 끊김 · 머리 · CI/CD 겹침). 그 밖에는 아무것도 그리지 않는다(DB 를 열지 않는다).
+render_ops_probe()
 # BigDataQuery 자동 로그인 계정 넣기 · 지우기 — `managed` + 키(`CAPA_BDQ_SECRET_KEY`) 서버의 개발자
 # 회차에만 선다(그 밖에는 아무것도 그리지 않는다). 예비 「토큰 넣기」 는 바로 위 펼침 안에 그대로다.
 render_bdq_login_admin()

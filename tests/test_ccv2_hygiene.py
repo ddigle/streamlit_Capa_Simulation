@@ -568,6 +568,24 @@ def _equipment_grid_data() -> list[dict[str, Any]]:
     return [first, second]
 
 
+def _ops_probe_js() -> str:
+    from capa_simulation.components import ops_probe_panel
+
+    return ops_probe_panel._JS
+
+
+def _ops_probe_data() -> list[dict[str, Any]]:
+    """운영 탐침 — 회차마다 「검사」 칸이 바뀌는 data 둘(서버 고리가 자란다)."""
+    return [
+        {"prefix": "", "check": "검사 안 옴(관측 30초)", "host": "glibc 모름; cgroup 모름"},
+        {
+            "prefix": "/capa",
+            "check": "검사 /_stcore/health 10초 kube-probe 실패0",
+            "host": "glibc 2.36; cgroup v2",
+        },
+    ]
+
+
 # 부품 이름 → (등록 JS, data 들). 새 편집기 부품은 여기에 한 줄을 더한다 — 느슨한 대역으로 돌지
 # 않는 부품은 그 부품의 node 시험에 bind-once 를 둔다.
 BIND_ONCE: dict[str, tuple[Callable[[], str], Callable[[], list[dict[str, Any]]]]] = {
@@ -576,6 +594,7 @@ BIND_ONCE: dict[str, tuple[Callable[[], str], Callable[[], list[dict[str, Any]]]
     "capa_edit_grid_rows": (_edit_grid_rows_js, _edit_grid_rows_data),
     "capa_scenario_list_grid": (_scenario_list_js, _scenario_list_data),
     "capa_equipment_master_grid": (_equipment_grid_js, _equipment_grid_data),
+    "capa_ops_probe": (_ops_probe_js, _ops_probe_data),
 }
 
 

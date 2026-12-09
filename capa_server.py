@@ -1,4 +1,4 @@
-# Purpose: C-DEP 운영 진입점 — app.py 를 st.App 으로 감싸 통합인증 경로·문지기를 붙인다.
+# Purpose: C-DEP 운영 진입점 — app.py 를 st.App 으로 감싸 통합인증 경로·문지기와 운영 탐침을 붙인다.
 
 """운영 진입 파일(`streamlit run capa_server.py --server.port 8080`).
 
@@ -32,6 +32,7 @@ from capa_simulation.extra_process_drive import install_drive_source
 from capa_simulation.io.bdq_login import start_in_app as start_bdq_login
 from capa_simulation.io.container_start_report import note_app_ready
 from capa_simulation.object_sync_worker import start_object_sync
+from capa_simulation.ops_probe import probe_middleware, probe_routes
 
 # 환경변수를 한 번 읽어 검증하고 로그 처리기를 단 뒤 비밀값 · 접속 명단을 `os.environ` 에서 뺀다.
 sso_config = start_sso()
@@ -48,10 +49,12 @@ start_object_sync()
 # 곳은 누를 때 고르고, `managed` + S3 접속 정보가 없으면 Admin 「부대공정」 이 단추를 잠근다.
 install_drive_source()
 
+# 운영 탐침(`ops_probe`) — 창구 넷은 통합인증 경로 곁, 상태 검사 감싸개는 문지기보다 바깥(앞)이다 —
+# 문지기의 302 · 401 · 503 까지 응답 코드로 적는다. 창구는 실제 개발자만 연다.
 app = st.App(
     Path(__file__).with_name("app.py"),
-    routes=sso_routes(),
-    middleware=sso_middleware(),
+    routes=[*sso_routes(), *probe_routes()],
+    middleware=[*probe_middleware(), *sso_middleware()],
 )
 
 # 「앱 응답까지 n초」 의 끝. 이 뒤로 uvicorn 이 받는다 — 첫 접속을 기다리면 몇 시간이 될 수 있다.
