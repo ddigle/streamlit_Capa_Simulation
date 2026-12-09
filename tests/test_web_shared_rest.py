@@ -640,9 +640,9 @@ def test_calculation_frames_leave_out_the_units_unscheduled_in_the_requested_sce
         )
 
     routes = [Route("/calc", calc), *equipment_drafts.ROUTES]
-    app = EquipmentPairGate(Starlette(routes=[Mount("/api/v1", app=Starlette(routes=routes))]))
+    gate = EquipmentPairGate(Starlette(routes=[Mount("/api/v1", app=Starlette(routes=routes))]))
     middle = Middleware(RequestIdentityGate)
-    app = middle.cls(app, *middle.args, **middle.kwargs)
+    app = middle.cls(gate, *middle.args, **middle.kwargs)
     pair = {"x-capa-eq": f"{setup.equipment_scenario_id}:"}
 
     seen = json.loads(http(app, "GET", "/api/v1/calc", headers=pair).body)
@@ -679,7 +679,7 @@ def test_a_space_save_carries_the_enlarged_canvas_and_the_unit_placed_in_it_at_o
     assert len(repository.list_revisions()) == 2
     assert repository.load_floor_layout_canvases()[("C1", "1F")] == (130.0, 60.0)
     master = repository.load_snapshot(str(repository.latest_revision_id())).equipment
-    assert float(master.set_index("설비명").loc["EQ-01", "X좌표"]) == 110.0
+    assert float(master.loc[master["설비명"].eq("EQ-01"), "X좌표"].iloc[0]) == 110.0
 
 
 def _enlarge_and_place(app: Any, *, stack: bool = False) -> list[str]:
