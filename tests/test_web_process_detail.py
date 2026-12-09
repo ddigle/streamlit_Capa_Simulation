@@ -353,13 +353,13 @@ def test_the_session_free_notes_match_the_alert_builders() -> None:
     absent = absent_note(
         "설비 일정 없음: Cut-off 미기재", "까닭 글.", screen="공정 Capa 상세", process_label="P"
     )
-    mine = process_detail_view._page_error(
+    page_mine = process_detail_view._page_error(
         absent.message, text=absent.text, goto=tuple(EQUIPMENT_SCREEN)
     )
-    theirs = dict(
+    page_theirs = dict(
         data_error_note(absent.message, code="PD-01", text=absent.text, goto=EQUIPMENT_SCREEN)
     )
-    assert mine == theirs
+    assert page_mine == page_theirs
 
 
 @pytest.mark.parametrize(
