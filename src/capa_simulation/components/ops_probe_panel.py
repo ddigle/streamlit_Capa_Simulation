@@ -186,11 +186,16 @@ def render_ops_probe() -> None:
         st.caption(observed_line(ops_probe.total_hits(), observed))
         st.caption(host_line(host))
         if groups:
-            st.dataframe(hit_table(found, groups, sources=True), hide_index=True, width="stretch")
+            st.dataframe(
+                hit_table(found, groups, sources=True),
+                hide_index=True,
+                width="stretch",
+                placeholder="",
+            )
         else:
             st.caption(NO_CHECK_LINE)
         if records:
-            st.dataframe(wait_table(records), hide_index=True, width="stretch")
+            st.dataframe(wait_table(records), hide_index=True, width="stretch", placeholder="")
         _RUNNER(
             key=RUNNER_KEY,
             data={

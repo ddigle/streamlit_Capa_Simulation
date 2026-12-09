@@ -1,4 +1,4 @@
-# Purpose: 운영 진입 파일을 Streamlit 이 st.App 으로 찾고 경로·공지 물음·문지기를 싣는지 고정한다.
+# Purpose: 운영 진입 파일을 Streamlit 이 st.App 으로 찾고 경로·탐침·문지기를 싣는지 고정한다.
 
 """진입 파일 시험.
 
@@ -17,6 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from capa_simulation import ops_probe
 from capa_simulation.auth import names
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +38,9 @@ print(json.dumps({
     "import_string": found.import_string,
     "type": type(app).__module__ + "." + type(app).__name__,
     "script": app.script_path.name,
-    "routes": [[route.path, sorted(route.methods or [])] for route in app._user_routes],
+    "routes": [
+        [route.path, sorted(getattr(route, "methods", None) or [])] for route in app._user_routes
+    ],
     "middleware": [item.cls.__module__ + "." + item.cls.__name__ for item in app._user_middleware],
 }))
 """
@@ -77,8 +80,17 @@ def test_the_entry_is_discovered_as_an_st_app_with_routes_and_gate() -> None:
         [names.REGISTER_PATH, ["GET", "HEAD", "POST"]],
         # 공지 물음(열린 탭이 10초마다 — 공개 목록 밖이라 문지기가 쿠키를 본다).
         [names.NOTICE_PATH, ["GET", "HEAD"]],
+        # 운영 탐침 창구 넷(개발자만 — 처리기가 쿠키를 다시 본다). 웹소켓 경로는 메서드가 없다.
+        [ops_probe.WAIT_PATH, ["GET", "HEAD"]],
+        [ops_probe.HEADERS_PATH, ["GET", "HEAD"]],
+        [ops_probe.INSTANCE_PATH, ["GET", "HEAD"]],
+        [ops_probe.SOCKET_PATH, []],
     ]
-    assert result["middleware"] == ["capa_simulation.auth.gate.SsoGate"]
+    # 탐침 감싸개가 문지기보다 바깥(앞)이다 — 문지기의 거절도 응답 코드로 적는다.
+    assert result["middleware"] == [
+        "capa_simulation.ops_probe.ProbeRecorder",
+        "capa_simulation.auth.gate.SsoGate",
+    ]
 
 
 def test_the_app_is_a_module_level_literal_assignment() -> None:

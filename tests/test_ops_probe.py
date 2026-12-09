@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import json
+import os
 import re
 import time
 from collections.abc import Iterator
@@ -269,7 +270,10 @@ def test_a_cut_connection_ends_the_wait_and_is_recorded(fake_clock: list[float])
     async def send(_: Message) -> None:
         return None
 
-    asyncio.run(_bare()(_wait_scope(cfg, 120), receive, send))
+    async def drive() -> None:
+        await _bare()(_wait_scope(cfg, 120), receive, send)
+
+    asyncio.run(drive())
 
     (record,) = ops_probe.wait_records()
     assert record.ended == ops_probe.ENDED_GONE
@@ -341,7 +345,7 @@ def test_the_image_fragment_reads_the_cgroup_kind_from_the_files(
     def refuse(name: str) -> str:
         raise ValueError(name)
 
-    monkeypatch.setattr(ops_probe.os, "confstr", refuse)
+    monkeypatch.setattr(os, "confstr", refuse)
     assert ops_probe.glibc_version() is None
     assert ops_probe.host_fragment(v1) == "glibc 모름; cgroup v1"
 
