@@ -20,7 +20,6 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -345,37 +344,6 @@ def test_after_logout_the_same_cookie_is_refused(
     refused = http(served, "GET", f"{API}/me", headers=api_headers(cookie))
     assert refused.status == 401
     assert http(served, "GET", "/static_capa", headers={"cookie": cookie, **NAVIGATE}).status == 302
-
-
-# --------------------------------------------------------------------------- 지금 입구 그대로
-_ENTRY_PROBE = """
-import json
-import sys
-
-import capa_server
-
-print(json.dumps(sorted(name for name in sys.modules if name.startswith("capa_simulation.api"))))
-"""
-
-
-def test_the_streamlit_entry_never_imports_the_new_server_package() -> None:
-    """`capa_server.py` 를 그대로 import(꺼짐 기동)한 뒤 `capa_simulation.api` 가 없다."""
-    env = {
-        key: value for key, value in os.environ.items() if not key.startswith(("CAPA_", "ADFS_"))
-    }
-    env["PYTHONPATH"] = str(PROJECT_ROOT / "src")
-    env["PYTHONIOENCODING"] = "utf-8"
-    done = subprocess.run(
-        [sys.executable, "-c", _ENTRY_PROBE],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        env=env,
-        cwd=PROJECT_ROOT,
-        timeout=120,
-        check=True,
-    )
-    assert json.loads(done.stdout.strip().splitlines()[-1]) == []
 
 
 def test_the_sso_bundle_imports_no_streamlit(tmp_path: Path) -> None:

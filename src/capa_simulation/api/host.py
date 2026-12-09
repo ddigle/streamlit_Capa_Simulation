@@ -34,15 +34,16 @@
 손님이 처음 뜰 때 세우는 값과 같아, 코어 창구의 동시 처리 폭이 「누가 모듈 창을 열었는가」 에 기대지
 않는다(코어는 anyio 를 직접 들이지 않는다 — 직접 의존이 아님).
 
-**아직 세우지 않는 것**(지금 `capa_server.py` · 첫 접속 회차가 하는 일 — 시험 빌드는 합성 표본 ·
-통합인증 꺼짐이라 뺐다): 통합인증 기동과 문지기 · 로그인 경로 · 공지 물음, BigDataQuery 자동 로그인,
-감사 기록기 · 해석기, 정본 버킷 동기화 일꾼, 부대공정 Drive 원천, 자동 갱신 예약, 심장박동, 감사 큐
-비우기, 「앱 응답까지 n초」 끝 표. 자리는 `DEFERRED_STARTUP` 에 적어 둔다. C-DEP 새 입구
-(`cdep_entry` — `capa_server.py` 의 짝)는 그 가운데 기동 차례를 `capa_server.py` 와 같게 세운다 —
-판정(`prepare_host`)을 비밀값을 빼기 전에, 앱 세우기(`build_host`)를 기동 차례 뒤에.
+**기동 차례는 입구가 정한다.** 시험 빌드 입구(`scripts/run_web_server.py` · 지문 입구)는 통합인증
+꺼짐 · 합성 표본으로 돌아 통합인증 · BigDataQuery · 감사 · 버킷 동기화를 세우지 않는다. C-DEP 새
+입구(`cdep_entry` — `capa_server.py` 의 짝)는 그 기동 차례를 `capa_server.py` 와 같게
+세우고(판정 `prepare_host` → 기동 차례 → 앱 세우기 `build_host`), 통합인증 묶음(`session_gate`)을
+`build_host` 에 넘긴다. 어느 입구도 아직 세우지 않는 것은 `DEFERRED_STARTUP` 에 적어 둔다.
 
-미들웨어 차례(바깥 → 안): 본문 상한(`BodyLimit` — 지금 앱과 같은 200MB) → 압축 → (통합인증 문지기
-자리) → 신원 칸.
+미들웨어 차례(바깥 → 안): 본문 상한(`BodyLimit` — 지금 앱과 같은 200MB) → 압축 → 통합인증
+문지기(`session_gate.SessionGate` — C-DEP 입구가 넘길 때만) → 신원 칸 → 탭 첫 요청 감사 줄
+(`AuditSessionNote`) → 창구 요청 부하 재기(`RequestLoad`). 창구(`/api`)는 그 안에서 무거운 계산
+문(`heavy_gate` — 진입 스크립트가 고를 때만)을 지난다.
 """
 
 from __future__ import annotations
@@ -66,6 +67,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from capa_simulation import settings
+from capa_simulation.api import heavy_gate, session_gate
 from capa_simulation.api.app import (
     ALL_METHODS,
     API_PREFIX,
@@ -74,7 +76,10 @@ from capa_simulation.api.app import (
     remember_data_dir,
     remember_input,
 )
+from capa_simulation.api.audit_hooks import AuditSessionNote
+from capa_simulation.api.data_place import judge_place
 from capa_simulation.api.identity_gate import RequestIdentityGate
+from capa_simulation.api.start_check_view import RequestLoad
 from capa_simulation.auth import grades, request_context, runtime
 from capa_simulation.auth.config import SsoMode
 
@@ -106,20 +111,9 @@ MISSING_BUILD_TEXT: Final = (
 )
 # 지금 진입점(`capa_server.py`) · 첫 접속 회차가 하는 일 가운데 이 판이 세우지 않는 것.
 DEFERRED_STARTUP: Final[Mapping[str, str]] = {
-    "start_sso · sso_routes · SsoGate · /capa/notice": (
-        "C-DEP 새 입구가 start_sso 를 부른다(`cdep_entry`) — 경로 · 문지기 묶음은 신원 넘기기 뒤"
-        " `build_host` 의 통합인증 자리에"
-    ),
-    "start_bdq_login": "C-DEP 새 입구(`cdep_entry`) — 시험 빌드 입구는 BigDataQuery 없이 돈다",
-    "start_audit · 감사 해석기(api_actor) 꽂기": (
-        "C-DEP 새 입구가 start_audit 를 부른다(꺼짐 기동에서는 지금도 서지 않는다)"
-        " — 해석기는 통합 때"
-    ),
-    "start_object_sync · install_drive_source": "C-DEP 새 입구(`cdep_entry`) — 시험 빌드는 S3 없이",
     "공식버전 부트스트랩": "화면이 처음 물을 때(첫 계산 요청) 계산 입구가 한 번(`calc_entry`)",
     "자동 갱신 예약": "Q16 답 뒤(사전 작업 19 — 그때까지 지금 동작을 흉내)",
-    "심장박동 · 감사 큐 비우기": "managed 서버 몫 — 서버 안 타이머로 옮길 때",
-    "note_app_ready": "C-DEP 새 입구의 수명 훅(`cdep_entry.ready_lifespan`)",
+    "심장박동": "managed 서버 몫 — 서버 안 타이머로 옮길 때(감사 큐 비우기는 `audit_hooks` 타이머)",
 }
 
 
@@ -144,15 +138,21 @@ class HostStartError(RuntimeError):
     """새 서버를 띄우지 않는다 — 까닭은 사람이 읽는 한 줄."""
 
 
-def data_paths(folder: Path, *, app_data_ok: bool = False) -> tuple[Path, Path]:
+def data_paths(folder: Path) -> tuple[Path, Path]:
     """그 폴더의 두 DB 자리(시뮬레이션, 설비) — 지금 앱의 `data/` 이거나 시뮬레이션 DB 가 없으면
     `HostStartError`. 아무것도 바꾸지 않는다.
 
-    `app_data_ok` 는 C-DEP 새 입구가 데이터 자리 판정(`cdep_entry.data_place`)을 지난 뒤에만 준다 —
-    그 컨테이너에는 앱이 하나뿐이라 저장소 `data/` 가 정본 자리다. 그 밖(개발 PC · 시험 빌드 ·
-    지문)은 지금처럼 거절한다."""
+    C-DEP 입구 표지(`data_place.judge_place`)가 선 프로세스만 저장소 `data/` 를 받는다(DB 파일이
+    없어도 — 서버 시작의 마이그레이션이 만든다) — 그 컨테이너에는 앱이 하나뿐이라 그 자리가 정본
+    자리다. 표지가 서면 `data/` 밖 폴더는 거절한다. 표지가 없으면(개발 PC · 시험 빌드 · 지문) 지금
+    거절 두 글 그대로다."""
     resolved = folder.expanduser().resolve()
-    if not app_data_ok and resolved == settings.DATA_DIR.expanduser().resolve():
+    place = judge_place(resolved)
+    if place.refusal is not None:
+        raise HostStartError(place.refusal)
+    if place.paths is not None:
+        return place.paths
+    if resolved == settings.DATA_DIR.expanduser().resolve():
         # 결정 1 — 두 앱을 따로 띄워 같은 DB 를 함께 쓰는 길은 버렸다. 지금 앱이 쥔 DuckDB 와
         # 부딪히거나 기동 때 마이그레이션 · 첫 계산 요청의 내장 시드가 사람의 DB 에 쓴다.
         raise HostStartError(
@@ -166,13 +166,13 @@ def data_paths(folder: Path, *, app_data_ok: bool = False) -> tuple[Path, Path]:
     return resolved / SIMULATION_DB_NAME, resolved / EQUIPMENT_DB_NAME
 
 
-def use_data_dir(folder: Path, *, app_data_ok: bool = False) -> None:
+def use_data_dir(folder: Path) -> None:
     """두 DB 자리를 그 폴더로 바꾼다 — 계산 입구는 부를 때의 `settings.DUCKDB_PATH` 를 읽는다.
 
     `from capa_simulation.settings import DUCKDB_PATH` 꼴로 import 때 값을 붙드는 화면 쪽 모듈이
     있어(`spike.md` 5-5), 새 서버 창구는 DB 경로를 드러내 넘기는 함수만 부른다.
     """
-    simulation, equipment = data_paths(folder, app_data_ok=app_data_ok)
+    simulation, equipment = data_paths(folder)
     settings.DUCKDB_PATH = simulation
     settings.EQUIPMENT_DUCKDB_PATH = equipment
     remember_data_dir(simulation.parent)
@@ -483,20 +483,18 @@ class HostPlan:
     """띄울지 판정을 지난 기동 값 — `prepare_host` 가 짓고 `build_host` 가 앱을 세운다.
 
     둘로 가른 까닭: C-DEP 새 입구(`cdep_entry`)는 판정(통합인증 · 운영 거절 · DB 폴더 ·
-    마이그레이션)을 **비밀값을 환경에서 빼기 전에** 하고, 거절이면 지금 입구로 물러선다(반박 A1).
-    앱 세우기는 기동 차례(통합인증 · 감사 · 동기화) 뒤다."""
+    마이그레이션)을 기동 차례(통합인증 · 감사 · 동기화 — 비밀값을 환경에서 뺀다) **앞에** 하고, 앱
+    세우기는 그 뒤에 한다."""
 
     data_dir: Path | None = None
     identity: str | None = None
     input_identity: bool = False
-    app_data_ok: bool = False
 
 
 def prepare_host(
     *,
     data_dir: Path | None = None,
     input_identity: bool = False,
-    app_data_ok: bool = False,
 ) -> HostPlan:
     """띄울지 판정 — 통합인증 · 운영 설정 거절(`_check_startable`), DB 폴더 확인 · 입력 정체 ·
     두 DB 마이그레이션. 거절이면 `HostStartError`. 전역 값(DB 자리 · 판정기)은 바꾸지 않는다 —
@@ -505,15 +503,10 @@ def prepare_host(
     identity: str | None = None
     if data_dir is not None:
         # 입력 정체는 마이그레이션 앞 바이트다(지문 도구가 지금 앱 쪽과 같은 입력을 쟀는지 맞댄다).
-        simulation, equipment = data_paths(data_dir, app_data_ok=app_data_ok)
+        simulation, equipment = data_paths(data_dir)
         identity = database_identity(simulation, equipment) if input_identity else None
         migrate_databases(simulation, equipment)
-    return HostPlan(
-        data_dir=data_dir,
-        identity=identity,
-        input_identity=input_identity,
-        app_data_ok=app_data_ok,
-    )
+    return HostPlan(data_dir=data_dir, identity=identity, input_identity=input_identity)
 
 
 def build_host(
@@ -524,15 +517,21 @@ def build_host(
     lifespan: Callable[[Starlette], AbstractAsyncContextManager[None]] | None = None,
     sso_routes: Sequence[BaseRoute] = (),
     sso_middleware: Sequence[Middleware] = (),
+    gate: bool = False,
 ) -> Starlette:
     """판정을 지난 값으로 앱 하나를 세운다(DB 자리 · 입력 정체 · 등급 판정기 · 경로 · 미들웨어).
 
-    `sso_routes` · `sso_middleware` 는 통합인증 묶음이 설 자리다(C-DEP 새 입구가 넘긴다 — 경로는
-    `/auth` · `/capa` 의 404 앞, 미들웨어는 압축 안 · 신원 칸 바깥). 비면 지금 시험 빌드 꼴
-    그대로다."""
+    `sso_routes` · `sso_middleware` 는 통합인증 묶음(`session_gate.sso_routes` ·
+    `session_gate.sso_middleware`)이 설 자리다(C-DEP 새 입구가 넘긴다 — 경로는 `/auth` · `/capa` 의
+    404 앞, 미들웨어는 압축 안 · 신원 칸 바깥). 비면 지금 시험 빌드 꼴 그대로다. 통합인증이 켜짐 ·
+    막힘인데 묶음이 없으면 띄우지 않는다(`session_gate.plug_problem`).
+
+    `gate` 면 창구를 무거운 계산 문(`heavy_gate.wrap` — 동시 상한 · 줄 · 같은 요청 합류 · HOME 응답
+    기억)으로 감싼다 — 진입 스크립트만 고른다. 시험 호스트 · 지문 입구는 문 없이 둔다(앞 시험이
+    남긴 기억이 뒤 시험에 나가지 않게, 지문이 늘 새로 지은 답을 견주게)."""
     remember_data_dir(None)
     if plan.data_dir is not None:
-        use_data_dir(plan.data_dir, app_data_ok=plan.app_data_ok)
+        use_data_dir(plan.data_dir)
     elif require_data_dir:
         raise HostStartError(
             "DB 폴더를 주지 않았습니다 — 시험 빌드는 사본 폴더를 --data-dir(또는"
@@ -548,10 +547,15 @@ def build_host(
         )
     )
     request_context.install_api_judge()
+    api: ASGIApp = api_app()
+    if gate:
+        # 감싸는 차례는 ApiHeaders → UnhandledGate → 무거운 계산 문 → 창구 하나뿐이다(문이 낸 503
+        # 바쁨 봉투에도 창구 공통 머리가 붙고, 창구 오류는 문 안에서 봉투 500 이 된다).
+        api = heavy_gate.wrap(api)
     routes: list[BaseRoute] = [
         Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),
         # 창구가 처리 못 한 오류는 봉투 500 으로(UnhandledGate — 바깥 틀이 화면 멈춤 판을 세운다).
-        Mount(API_PREFIX, app=ApiHeaders(UnhandledGate(api_app()))),
+        Mount(API_PREFIX, app=ApiHeaders(UnhandledGate(api))),
         Route("/api/{rest:path}", api_not_found, methods=ALL_METHODS),
         Route("/api", api_not_found, methods=ALL_METHODS),
     ]
@@ -566,10 +570,19 @@ def build_host(
         # 본문 상한이 맨 바깥 — 압축 · 문지기 · 창구 어느 것도 상한 넘는 본문을 읽지 않게.
         Middleware(BodyLimit, limit=MAX_REQUEST_BYTES),
         Middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES),
-        # 통합인증 문지기(`auth.server.sso_middleware()`)가 설 자리 — 신원 칸보다 바깥.
+        # 통합인증 문지기(`session_gate.SessionGate`) — 신원 칸보다 바깥.
         *sso_middleware,
         Middleware(RequestIdentityGate),
+        # 신원 칸 안 — 탭 첫 요청의 감사 세션 줄(기록기가 설 때만)과 창구 요청 부하 재기(Admin
+        # 「서버 시작 점검」 의 화면 응답 · 동시 세션 칸).
+        Middleware(AuditSessionNote),
+        Middleware(RequestLoad),
     ]
+    # 켜짐 · 막힘인데 문지기나 로그인 경로가 없으면 띄우지 않는다(지금 앱이 「문지기 없이 시작됨」
+    # 으로 멈추는 자리의 짝). 꺼짐은 늘 지난다.
+    problem = session_gate.plug_problem(routes, middleware)
+    if problem is not None:
+        raise HostStartError(problem)
     return Starlette(routes=routes, middleware=middleware, lifespan=lifespan)
 
 
@@ -580,6 +593,7 @@ def create_host(
     input_identity: bool = False,
     require_data_dir: bool = False,
     lifespan: Callable[[Starlette], AbstractAsyncContextManager[None]] | None = None,
+    gate: bool = False,
 ) -> Starlette:
     """새 서버 앱 하나. 기동 확인을 지나지 못하면 `HostStartError` 를 던진다(앱을 만들지 않는다).
 
@@ -588,10 +602,11 @@ def create_host(
     주지 않으면 DB 에 닿는 창구는 503 으로 거절한다(저장소 `data/` 로 떨어지지 않는다). 진입
     스크립트 · 지문 입구는 `require_data_dir` 로 폴더 없는 기동 자체를 막는다. `input_identity` 면
     첫 연결 전에 두 DB 의 바이트 정체를 재어 응답 `meta.input` 에 싣는다 — 지문 판만(큰 DB 를
-    읽는다). `lifespan` 은 기동 · 끝 훅(진입 스크립트의 스레드 풀 상한)이다. 판정 · 세우기 둘을 한
-    번에 부른다(`prepare_host` → `build_host`)."""
+    읽는다). `lifespan` 은 기동 · 끝 훅(진입 스크립트의 스레드 풀 상한)이다. `gate` 는 무거운 계산
+    문(`build_host`)이다 — 진입 스크립트만 켠다. 판정 · 세우기 둘을 한 번에 부른다(`prepare_host` →
+    `build_host`)."""
     plan = prepare_host(data_dir=data_dir, input_identity=input_identity)
-    return build_host(plan, www, require_data_dir=require_data_dir, lifespan=lifespan)
+    return build_host(plan, www, require_data_dir=require_data_dir, lifespan=lifespan, gate=gate)
 
 
 def create_host_from_env() -> Starlette:

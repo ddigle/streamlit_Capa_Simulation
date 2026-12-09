@@ -230,13 +230,3 @@ def test_the_audit_hooks_do_not_bring_streamlit() -> None:
     )
 
     assert loaded == []
-
-
-def test_the_streamlit_entry_does_not_bring_the_new_server() -> None:
-    loaded = _child(
-        "import json, sys\n"
-        "import capa_server\n"
-        "print(json.dumps(sorted(n for n in sys.modules if n.startswith('capa_simulation.api'))))\n"
-    )
-
-    assert loaded == []

@@ -8,7 +8,8 @@
 
 1. **띄울지 판정**(`preflight`) — 비밀값 · 접속 명단을 환경에서 빼기 **전**에 한다(반박 A1).
    통합인증 · 운영 설정 거절(`host.prepare_host` 의 `_check_startable`), 데이터 자리
-   (`data_place` — S3 동기화 갈래의 판정을 꽂는 자리), 두 DB 마이그레이션. 거절
+   (`data_place` — C-DEP 표지가 선 프로세스의 저장소 `data/`, 판정은 `api/data_place.py`), 두 DB
+   마이그레이션. 거절
    (`HostStartError`)이면 진입 스크립트가 처음 받은 환경 그대로 지금 입구(`fallback_command`)로
    갈아 끼우고 결과 파일 `entry` 칸에 남긴다(`note_entry`) — 지금 입구가 받는 값은 시작 스크립트가
    넘긴 것과 같다.
@@ -16,10 +17,10 @@
    start_bdq_login → start_audit · install_audit_hooks → start_object_sync · install_drive_source.
    **이 뒤로는 물러서지 않는다** — 비밀값이 환경에서 빠져 지금 입구가 통합인증 막힘으로 뜬다.
    실패하면 진입 스크립트가 임시 응답(「점검 중」)을 쥔 채 프로세스를 살려 둔다.
-3. **앱**(`build_app` → `host.build_host`) — 통합인증 묶음 자리(`sso_stack` — 신원 갈래를 꽂는
-   자리).
+3. **앱**(`build_app` → `host.build_host`) — 통합인증 묶음(`sso_stack` — `api/session_gate.py`
+   의 로그인 경로 · 공지 물음 · 문지기)과 무거운 계산 문(`heavy_gate`)을 함께 세운다.
 4. **준비 끝 표**(`ready_lifespan` → `note_app_ready`) — uvicorn 이 받기 직전, 「앱 응답까지
-   n초」 의 끝.
+   n초」 의 끝. 끝날 때는 감사 큐 비우기 타이머를 멈춰 남은 줄을 한 번 더 스풀에 적는다.
 
 포트 · 임시 응답 · 물러서기 exec 는 진입 스크립트 몫이다(scripts 폴더의 임시 응답을 이 꾸러미가
 들이지 않게). 이 모듈은 Streamlit 을 들이지 않는다 — 머리에서는 표준 라이브러리와 `host` 만 읽고,
@@ -86,25 +87,25 @@ def fallback_command(port: str) -> list[str]:
 
 @dataclass(frozen=True)
 class DataPlace:
-    """새 입구가 여는 DB 폴더 — `app_data_ok` 는 저장소 `data/` 를 받는다는 판정(조건을 본
-    뒤에만)."""
+    """새 입구가 여는 DB 폴더."""
 
     folder: Path
-    app_data_ok: bool = False
 
 
 def data_place(environ: Mapping[str, str]) -> DataPlace:
-    """C-DEP 새 입구의 데이터 자리 — **S3 동기화 갈래의 판정(`api/data_place.py`)을 꽂는 자리.**
+    """C-DEP 새 입구의 데이터 자리 — 시작 스크립트가 세운 C-DEP 표지(`CAPA_CDEP_CONTAINER=1`)가 선
+    프로세스는 저장소 `data/`(`data_place.entry_data_dir`). 표지가 없으면 `HostStartError` 다 —
+    C-DEP 입구는 사본 폴더(`CAPA_WEB_DATA_DIR`)를 받지 않는다(그 길은 시험 빌드 입구
+    `run_web_server.py --data-dir`). 그 폴더를 열어도 되는지는 `host.data_paths` 의 판정
+    (`data_place.judge_place`)이 본다."""
+    from capa_simulation.api.data_place import entry_data_dir
 
-    그 판정이 서기 전에는 시험 빌드와 같은 규칙만 받는다 — 사본 폴더(`CAPA_WEB_DATA_DIR`)가 있으면
-    그것, 없으면 `HostStartError`(진입 스크립트가 지금 입구로 물러선다). 저장소 `data/` 는 받지
-    않는다(`app_data_ok=False` — `host.data_paths` 가 거절)."""
-    folder = environ.get(DATA_DIR_ENV, "").strip()
-    if folder:
-        return DataPlace(Path(folder))
+    folder = entry_data_dir(environ)
+    if folder is not None:
+        return DataPlace(folder)
     raise HostStartError(
-        "C-DEP 새 입구의 데이터 자리 판정이 아직 서지 않았습니다 — 지금 화면으로 띄웁니다"
-        f"(사본 폴더 {DATA_DIR_ENV} 도 없음)."
+        "C-DEP 표지(CAPA_CDEP_CONTAINER)가 없어 새 입구의 데이터 자리를 정하지 못했습니다 — C-DEP"
+        f" 입구는 시작 스크립트가 띄웁니다(사본 폴더 {DATA_DIR_ENV} 는 시험 빌드 입구가 받습니다)."
     )
 
 
@@ -116,13 +117,16 @@ def preflight(
     """띄울지 판정 — 비밀값 · 명단을 환경에서 빼기 전에 한다(반박 A1). 아무것도 빼지 않는다.
     거절이면 `HostStartError`(까닭 한 줄)."""
     chosen = place(environ)
-    return prepare_host(data_dir=chosen.folder, app_data_ok=chosen.app_data_ok)
+    return prepare_host(data_dir=chosen.folder)
 
 
 def install_audit_hooks() -> None:
-    """감사 행위자 해석기 · 탭 첫 요청 기록을 꽂는 자리 — **감사 갈래의 `api/audit_hooks.py` 를
-    꽂는다.** 그때까지는 아무것도 하지 않는다(통합인증 꺼짐 기동에서는 지금도 기록기가 서지
-    않는다)."""
+    """감사 행위자 해석기(요청 칸 신원 + 모듈 창 손님 회차) · local 큐 비우기 타이머를 꽂는다
+    (`api/audit_hooks.py` — 기록기가 꺼진 프로세스는 아무것도 하지 않는다). 탭 첫 요청의 세션 줄은
+    `host.build_host` 의 미들웨어(`AuditSessionNote`)다."""
+    from capa_simulation.api.audit_hooks import install_audit_hooks as install
+
+    install()
 
 
 def default_calls() -> dict[str, Callable[..., object]]:
@@ -179,9 +183,12 @@ def start_services(
 
 
 def sso_stack() -> tuple[Sequence[BaseRoute], Sequence[Middleware]]:
-    """통합인증 묶음(경로 · 문지기) — **신원 갈래의 `api/session_gate.py` 를 꽂는 자리.** 그때까지는
-    비어 있다(띄울지 판정이 통합인증 꺼짐만 받으므로 시험 빌드 꼴 그대로다)."""
-    return (), ()
+    """통합인증 묶음 — 로그인 경로 여섯 · 공지 물음(`/capa/notice`)과 문지기(`SessionGate`)
+    (`api/session_gate.py` — 지금 진입 파일의 `sso_routes` · `sso_middleware` 짝). 꺼짐에서도 싣는다
+    — 문지기는 모두 넘기고 공지 물음은 지금 앱처럼 답한다."""
+    from capa_simulation.api import session_gate
+
+    return session_gate.sso_routes(), session_gate.sso_middleware()
 
 
 def ready_lifespan(
@@ -191,15 +198,20 @@ def ready_lifespan(
 
     @asynccontextmanager
     async def lifespan(app: Any) -> AsyncIterator[None]:
+        from capa_simulation.api.audit_hooks import stop_drain_timer
         from capa_simulation.io.container_start_report import note_app_ready
 
-        if inner is None:
-            note_app_ready()
-            yield
-            return
-        async with inner(app):
-            note_app_ready()
-            yield
+        try:
+            if inner is None:
+                note_app_ready()
+                yield
+                return
+            async with inner(app):
+                note_app_ready()
+                yield
+        finally:
+            # 끝 — 감사 큐 비우기 타이머(데몬 스레드)가 남은 줄을 한 번 더 스풀에 적는다.
+            stop_drain_timer()
 
     return lifespan
 
@@ -210,7 +222,7 @@ def build_app(
     www: Path | None = None,
     lifespan: Callable[[Any], AbstractAsyncContextManager[None]] | None = None,
 ) -> Starlette:
-    """판정을 지난 값으로 새 서버 앱을 세운다 — 통합인증 묶음 자리와 함께."""
+    """판정을 지난 값으로 새 서버 앱을 세운다 — 통합인증 묶음 · 무거운 계산 문과 함께."""
     routes, middleware = sso_stack()
     return build_host(
         plan,
@@ -219,6 +231,7 @@ def build_app(
         lifespan=lifespan,
         sso_routes=routes,
         sso_middleware=middleware,
+        gate=True,
     )
 
 

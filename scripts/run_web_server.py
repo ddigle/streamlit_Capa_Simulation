@@ -146,6 +146,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             input_identity=bool(args.input_identity),
             require_data_dir=True,
             lifespan=thread_limit,
+            # 무거운 계산 문(동시 상한 · 줄 · 합류 · HOME 응답 기억 — `CAPA_WEB_HEAVY_LIMIT` 0 이면
+            # 꺼짐). 시험 호스트 · 지문 입구(`create_host_from_env`)는 문 없이 둔다.
+            gate=True,
         )
     except HostStartError as error:
         print(str(error), file=sys.stderr)

@@ -462,19 +462,13 @@ def test_the_target_kinds_are_the_current_receivers() -> None:
 
 
 # --------------------------------------------------------------------------- 들임 경계
-def test_the_module_head_brings_in_no_streamlit_and_the_streamlit_entry_no_api() -> None:
-    """새 창구 모듈 머리는 Streamlit 을 들이지 않고(처리기 안에서 들인다), 지금 Streamlit 입구
-    (`capa_server.py`)는 새 서버(`capa_simulation.api`)를 들이지 않는다."""
+def test_the_module_head_brings_in_no_streamlit() -> None:
+    """새 창구 모듈 머리는 Streamlit 을 들이지 않는다(처리기 안에서 들인다). 지금 Streamlit 입구가
+    새 서버를 들이지 않는지는 `test_cdep_entry` 가 하나로 본다."""
     probe = (
         "import sys\n"
         "import capa_simulation.api.admin_access\n"
         "assert 'streamlit' not in sys.modules, 'admin_access'\n"
-    )
-    entry = (
-        "import sys\n"
-        "import capa_server\n"
-        "bad = sorted(name for name in sys.modules if name.startswith('capa_simulation.api'))\n"
-        "assert not bad, bad\n"
     )
     # 통합인증 · 명단 환경변수는 빼서 꺼짐 기동(지금 `test_extra_process_drive` 의 진입 파일 시험과
     # 같은 꼴 — 물려받은 환경 · `os.pathsep` 라 사내 관문(Windows)에서도 같다).
@@ -483,7 +477,7 @@ def test_the_module_head_brings_in_no_streamlit_and_the_streamlit_entry_no_api()
     }
     env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "src"), str(ROOT)])
     env["PYTHONIOENCODING"] = "utf-8"
-    for code in (probe, entry):
+    for code in (probe,):
         done = subprocess.run(
             [sys.executable, "-c", code],
             cwd=ROOT,

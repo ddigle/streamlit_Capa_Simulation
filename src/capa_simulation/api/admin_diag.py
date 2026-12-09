@@ -74,10 +74,12 @@ def bdq_section() -> dict[str, Any]:
 
 
 def sync_section() -> dict[str, Any]:
-    """DB 동기화 펼침 — `managed` 서버에만. 「지금 올리기」 는 실제 개발자에게만."""
-    from capa_simulation import sync_boot
+    """DB 동기화 펼침 — `managed` 이고 이 서버가 연 DB 가 동기화 등록 자리일 때만
+    (`data_place.sync_panel_applies` — 사본 폴더로 뜬 새 서버는 data/ 의 동기화를 말하지 않는다).
+    「지금 올리기」 는 실제 개발자에게만."""
+    from capa_simulation.api.data_place import sync_panel_applies
 
-    if not sync_boot.is_managed():
+    if not sync_panel_applies():
         return {"visible": False}
     import time
 

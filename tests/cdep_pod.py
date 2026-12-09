@@ -161,23 +161,6 @@ def _read() -> dict[str, Any]:
     return {"titles": sorted(str(title) for title in posts["title"])}
 
 
-def _rehearse_host_plug() -> None:
-    """W5 가 `host.data_paths` 에 꽂을 줄의 연습 — plug spec 원문과 같은 차례다(꽂힌 뒤 지운다)."""
-    from capa_simulation.api import data_place, host
-
-    current = host.data_paths
-
-    def plugged(folder: Path) -> tuple[Path, Path]:
-        place = data_place.judge_place(folder.expanduser().resolve())
-        if place.refusal is not None:
-            raise host.HostStartError(place.refusal)
-        if place.paths is not None:
-            return place.paths
-        return current(folder)
-
-    host.data_paths = plugged
-
-
 def _serve(www: Path) -> dict[str, Any]:
     from asgi_driver import http
 
@@ -188,7 +171,6 @@ def _serve(www: Path) -> dict[str, Any]:
     from capa_simulation.object_sync_worker import start_object_sync
     from capa_simulation.persistence import sync_state
 
-    _rehearse_host_plug()
     # C-DEP 입구의 차례(capa_server.py 와 같다) — 일꾼 · Drive 원천을 앱보다 먼저 세운다.
     worker = start_object_sync()
     install_drive_source()

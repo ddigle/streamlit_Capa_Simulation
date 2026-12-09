@@ -67,12 +67,12 @@ from capa_simulation import settings
 settings.CONTAINER_START_REPORT_PATH = Path(sys.argv[1])
 watched = sys.argv[2:]
 
-import capa_simulation.api.host  # noqa: F401 — 새 서버 프로세스
-from capa_simulation.auth.server import start_sso
-from capa_simulation.io.bdq_login import start_in_app as start_bdq_login
+# C-DEP 새 입구가 부르는 바로 그 함수(차례는 `test_cdep_entry` 가 `capa_server.py` 와 맞댄다).
+from capa_simulation.api import cdep_entry
 
-start_sso()
-start_bdq_login(os.environ)
+calls = cdep_entry.default_calls()
+calls["start_sso"]()
+calls["start_bdq_login"](os.environ)
 
 from capa_simulation.io import bdq_login
 from capa_simulation.io import bdq_login_store as store

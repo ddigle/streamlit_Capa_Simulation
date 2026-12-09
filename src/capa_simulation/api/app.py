@@ -241,10 +241,19 @@ def shell_status_view(request: Request) -> JSONResponse:
     except calc_entry.SourceError as error:
         return refusal(error.status, error.code, error.message)
     # 그 탭이 오래 고치지 않아 버린 편집본 알림 · 버릴 번호 표지 · 이어 쓸 설비 쌍(draft_life).
-    from capa_simulation.api import draft_life
+    from capa_simulation.api import admin_access, draft_life, ops_alerts
 
     expired_notes, drafts = draft_life.shell_parts(scenario_save._who())
-    items = [shell_status.schema_ahead_note(database()), *expired_notes]
+    # 운영 알림 — 지금 `app.py` 가 모든 화면 회차 앞에 내는 개발자 상태 알림(시작 점검 · 화면 오류 ·
+    # 부하 · BigDataQuery 토큰 넷 · 동기화) · 로그인 최대 시간 10분 전(AD-20, ops_alerts)과 접속
+    # 운영 틀 알림(통합인증 · 접속 명단, admin_access). 낼 일이 없는 서버(개발 · 합성 표본)는 빈
+    # 목록이라 지문 덩이 그대로다.
+    items = [
+        shell_status.schema_ahead_note(database()),
+        *expired_notes,
+        *ops_alerts.frame_notes(),
+        *admin_access.shell_notes(),
+    ]
     blocks = {"shell/alerts": {"items": items}}
     equipment = shell_status.equipment_session()
     data = {
@@ -263,6 +272,8 @@ def shell_status_view(request: Request) -> JSONResponse:
         "credits_sso": grade_preview.card_line(),
         # 공용 표시명 프로필 — 머리 칩 · 판 · 탭 풍선을 그 화면 글자로(지금 _label_of).
         "process_labels": shell_status.process_labels(database()),
+        # 서버 재시작 표지(GL-07) — 탭이 앞서 받은 부트 표지와 다르면 바깥 틀이 알림을 띄운다.
+        "boot": ops_alerts.restart_payload(),
         "blocks": blocks,
         "meta": _meta(request, selected, source),
     }
@@ -395,6 +406,7 @@ def api_app() -> ASGIApp:
         shell_changes,  # 머리 변경 칩 · 화면 탭 점 · 떠나기 확인
         shortening_view,  # 필요 단축 일정(화면 갈래)
         standard_target_view,
+        start_check_view,  # Admin 서버 시작 점검
         stop_panel_view,  # 화면 오류 멈춤 판(참고 번호 · 판 글)
         table_csv,  # 읽기 표 도구 막대 CSV(지금 st.dataframe 내려받기와 같은 바이트)
     )
@@ -439,6 +451,7 @@ def api_app() -> ASGIApp:
         *equipment_tables.ROUTES,
         *admin_area.routes(),
         *admin_diag.routes(),
+        *start_check_view.routes(),
         *intro_view.routes(),
         # 설비 시나리오 쓰기 · 사이드바 설비 시나리오 팝업 · 미저장 표지(3차 eq-scenario).
         *equipment_scenario_tools.routes(),

@@ -27,7 +27,7 @@ import pytest
 from asgi_driver import http
 from child_env import narrow_child_env
 
-from capa_simulation import settings
+from capa_simulation import settings, sync_boot
 from capa_simulation.api import cdep_entry, host
 from capa_simulation.api.app import remember_data_dir
 from capa_simulation.auth import names as sso_names
@@ -61,6 +61,25 @@ def store(tmp_path: Path) -> Path:
     folder.mkdir()
     duckdb.connect(str(folder / host.SIMULATION_DB_NAME)).close()
     return folder
+
+
+@pytest.fixture
+def cdep_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """C-DEP 표지가 선 프로세스의 저장소 `data/` — tmp 로 옮긴다(`settings` 의 세 자리와 동기화 등록
+    자리를 함께, `test_cdep_data_place.place` 와 같은 꼴). 빈 디스크이고 통합인증은 꺼짐 칸으로
+    끈다(표지가 서면 꺼짐 칸이 없을 때 막힘이다)."""
+    data = tmp_path / "data"
+    simulation = data / host.SIMULATION_DB_NAME
+    equipment = data / host.EQUIPMENT_DB_NAME
+    monkeypatch.setattr(settings, "DATA_DIR", data)
+    monkeypatch.setattr(settings, "DUCKDB_PATH", simulation)
+    monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", equipment)
+    monkeypatch.setattr(
+        sync_boot, "MANAGED_PATHS", {simulation: "simulation", equipment: "equipment"}
+    )
+    monkeypatch.setenv(sso_names.ENV_CDEP_CONTAINER, sso_names.CDEP_CONTAINER_VALUE)
+    monkeypatch.setenv(sso_names.ENV_SSO, "off")
+    return data
 
 
 @pytest.fixture(autouse=True)
@@ -180,45 +199,47 @@ def test_the_boot_order_is_the_capa_server_order() -> None:
 
 # ---------------------------------------------------------------- 판정(비밀값을 빼기 전)
 def test_the_preflight_takes_nothing_out_of_the_environment(
-    store: Path, monkeypatch: pytest.MonkeyPatch
+    cdep_data: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """띄울지 판정은 환경에서 아무것도 빼지 않는다 — 비밀값 · 명단은 기동 차례(start_sso)가 뺀다."""
+    """띄울지 판정은 환경에서 아무것도 빼지 않는다 — 비밀값 · 명단은 기동 차례(start_sso)가 뺀다.
+    표지가 선 빈 디스크의 저장소 `data/` 를 받고 두 DB 는 판정 안의 마이그레이션이 만든다."""
     monkeypatch.setenv(sso_names.ENV_SECRET, FAKE_JWT_SECRET)
     monkeypatch.setenv(sso_names.ENV_ACCESS_USERS, "someone")
-    monkeypatch.setenv(host.DATA_DIR_ENV, str(store))
     before = dict(os.environ)
 
     plan = cdep_entry.preflight(os.environ)
 
     assert dict(os.environ) == before
-    assert plan.data_dir == store and plan.app_data_ok is False
-    assert (store / host.EQUIPMENT_DB_NAME).is_file(), "두 DB 마이그레이션은 판정 안이다"
+    assert plan.data_dir == cdep_data
+    assert (cdep_data / host.SIMULATION_DB_NAME).is_file(), "두 DB 마이그레이션은 판정 안이다"
+    assert (cdep_data / host.EQUIPMENT_DB_NAME).is_file()
 
 
-def test_the_stand_in_data_place_never_takes_the_app_data_folder(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """데이터 자리 판정(다른 갈래)이 꽂히기 전에는 사본 폴더만 받는다 — 없으면 거절, 저장소 `data/`
-    는 `host.data_paths` 가 거절한다(판정이 `app_data_ok` 를 주기 전)."""
-    with pytest.raises(host.HostStartError, match="데이터 자리 판정이 아직"):
-        cdep_entry.preflight({})
-    monkeypatch.setenv(host.DATA_DIR_ENV, str(settings.DATA_DIR))
-    with pytest.raises(host.HostStartError, match="지금 앱과 같은 DB 폴더"):
-        cdep_entry.preflight(os.environ)
-
-
-def test_the_app_data_folder_is_taken_only_with_the_verdict(
+def test_the_cdep_data_place_needs_the_mark_and_ignores_a_copy_folder(
     store: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(settings, "DATA_DIR", store)
-    with pytest.raises(host.HostStartError, match="지금 앱과 같은 DB 폴더"):
+    """C-DEP 입구의 데이터 자리는 표지가 선 저장소 `data/` 하나다 — 표지가 없으면 거절하고, 사본
+    폴더(`CAPA_WEB_DATA_DIR` — 시험 빌드 입구의 칸)는 받지 않는다."""
+    monkeypatch.delenv(sso_names.ENV_CDEP_CONTAINER, raising=False)
+    with pytest.raises(host.HostStartError, match="C-DEP 표지"):
+        cdep_entry.preflight({})
+    with pytest.raises(host.HostStartError, match="C-DEP 표지"):
+        cdep_entry.preflight({host.DATA_DIR_ENV: str(store)})
+
+
+def test_the_app_data_folder_is_taken_only_under_the_mark(
+    cdep_data: Path, store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """저장소 `data/` 는 표지가 선 프로세스만 연다(`data_place.judge_place` — 판정은 하나) — 표지가
+    없으면 지금 거절 글 그대로, 표지가 서면 `data/` 밖 사본 폴더를 거절한다."""
+    simulation, _equipment = host.data_paths(cdep_data)
+    assert simulation == (cdep_data / host.SIMULATION_DB_NAME).resolve()
+    with pytest.raises(host.HostStartError, match="C-DEP 입구는 저장소 data/ 만"):
         host.data_paths(store)
 
-    simulation, _equipment = host.data_paths(store, app_data_ok=True)
-    plan = cdep_entry.preflight({}, place=lambda _env: cdep_entry.DataPlace(store, True))
-
-    assert simulation == store / host.SIMULATION_DB_NAME
-    assert plan.app_data_ok is True
+    monkeypatch.delenv(sso_names.ENV_CDEP_CONTAINER)
+    with pytest.raises(host.HostStartError, match="지금 앱과 같은 DB 폴더"):
+        host.data_paths(cdep_data)
 
 
 # ---------------------------------------------------------------- 기동 차례
@@ -319,11 +340,10 @@ def test_a_broken_new_entry_import_also_falls_back(
 
 
 def test_the_new_entry_boots_in_order_and_serves_on_all_addresses(
-    store: Path, www: Path, report: Path, monkeypatch: pytest.MonkeyPatch
+    cdep_data: Path, www: Path, report: Path
 ) -> None:
     """판정 → 기동 차례 → 앱 → 임시 응답 닫음 → uvicorn(0.0.0.0 · 같은 포트 · 일꾼 1 · 접근 기록
     끔). 상태 검사 · 화면 주소는 지금 꼴(200 · 임시 응답 표지 없음)이다."""
-    monkeypatch.setenv(host.DATA_DIR_ENV, str(store))
     events: list[str] = []
     served: list[tuple[Any, dict[str, Any]]] = []
 
@@ -358,17 +378,16 @@ def test_the_new_entry_boots_in_order_and_serves_on_all_addresses(
         assert health.status == 200 and health.header("x-capa-stage") is None
     root = http(app, "GET", "/")
     assert root.status == 200 and root.text == INDEX
-    assert settings.DUCKDB_PATH == store / host.SIMULATION_DB_NAME
+    assert settings.DUCKDB_PATH == (cdep_data / host.SIMULATION_DB_NAME).resolve()
     cell = json.loads(report.read_text(encoding="utf-8"))["entry"]
     assert (cell["used"], cell["reason"], cell["boot_failed"]) == ("react", None, [])
 
 
 def test_a_boot_failure_holds_the_stage_and_tries_again_without_falling_back(
-    store: Path, www: Path, report: Path, monkeypatch: pytest.MonkeyPatch
+    cdep_data: Path, www: Path, report: Path
 ) -> None:
     """통합인증 기동 뒤의 실패는 물러서지 않는다(비밀값이 빠졌다) — 「점검 중」(설정 갈래)을 쥐고
     `HOLD_SECONDS` 뒤 다시 해 본다. 프로세스는 끝나지 않는다."""
-    monkeypatch.setenv(host.DATA_DIR_ENV, str(store))
     events: list[str] = []
     slept: list[float] = []
 
@@ -478,10 +497,20 @@ print(json.dumps(sorted(name for name in sys.modules if name.startswith("capa_si
 """
 
 _NEW_ENTRY = """
-import json, sys
+import json, os, sys
 from pathlib import Path
+from capa_simulation import settings, sync_boot
 from capa_simulation.api import cdep_entry
-plan = cdep_entry.preflight({"CAPA_WEB_DATA_DIR": sys.argv[1]})
+data = Path(sys.argv[1])
+settings.DATA_DIR = data
+settings.DUCKDB_PATH = data / "capa_simulation.duckdb"
+settings.EQUIPMENT_DUCKDB_PATH = data / "equipment_availability.duckdb"
+sync_boot.MANAGED_PATHS = {
+    settings.DUCKDB_PATH: "simulation",
+    settings.EQUIPMENT_DUCKDB_PATH: "equipment",
+}
+os.environ.update({"CAPA_CDEP_CONTAINER": "1", "CAPA_SSO": "off"})
+plan = cdep_entry.preflight(os.environ)
 failed = cdep_entry.start_services()
 app = cdep_entry.build_app(plan, www=Path(sys.argv[2]))
 print(json.dumps([failed, sorted(n for n in sys.modules if n.split(".")[0] == "streamlit")]))
@@ -515,9 +544,10 @@ def test_the_streamlit_entry_never_loads_the_new_server_package() -> None:
     assert json.loads(_child(_STREAMLIT_ENTRY)) == []
 
 
-def test_the_new_entry_boots_without_streamlit(store: Path, www: Path) -> None:
-    """새 입구의 판정 · 실제 기동 차례(통합인증 꺼짐) · 앱 세우기 뒤에도 Streamlit 이 없다."""
-    failed, loaded = json.loads(_child(_NEW_ENTRY, str(store), str(www)))
+def test_the_new_entry_boots_without_streamlit(tmp_path: Path, www: Path) -> None:
+    """새 입구의 판정 · 실제 기동 차례(통합인증 꺼짐) · 앱 세우기 뒤에도 Streamlit 이 없다(표지가
+    선 빈 디스크 — 저장소 `data/` 자리는 tmp 로 옮긴다)."""
+    failed, loaded = json.loads(_child(_NEW_ENTRY, str(tmp_path / "data"), str(www)))
 
     assert failed == []
     assert loaded == []

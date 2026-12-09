@@ -18,7 +18,6 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -149,21 +148,6 @@ def test_marks_of_a_foreign_folder_never_reach_the_registered_place(
         sync_state.clear_all()
 
 
-def _plugged_data_paths(folder: Path) -> tuple[Path, Path]:
-    """W5 가 `host.data_paths` 맨 앞(`resolved` 다음)에 꽂을 줄의 연습 — plug spec 원문과
-    같다."""
-    resolved = folder.expanduser().resolve()
-    place = data_place.judge_place(resolved)
-    if place.refusal is not None:
-        raise host.HostStartError(place.refusal)
-    if place.paths is not None:
-        return place.paths
-    return _ORIGINAL_DATA_PATHS(folder)
-
-
-_ORIGINAL_DATA_PATHS = host.data_paths
-
-
 @pytest.fixture
 def www(tmp_path: Path) -> Path:
     root = tmp_path / "release"
@@ -172,16 +156,15 @@ def www(tmp_path: Path) -> Path:
     return root
 
 
-def test_the_plugged_host_opens_data_under_the_mark_and_migrates_an_empty_disk(
+def test_the_host_opens_data_under_the_mark_and_migrates_an_empty_disk(
     place: SimpleNamespace, www: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """꽂기 연습 — 표지(+ `CAPA_SSO=off`)로 진입 폴더(`entry_data_dir`)를 주면 새 서버가 저장소
-    `data/` 를 열고, 빈 디스크의 두 DB 는 서버 시작의 마이그레이션이 만든다. DB 창구가 그 자리를
-    연다."""
+    """표지(+ `CAPA_SSO=off`)로 진입 폴더(`entry_data_dir`)를 주면 새 서버가 저장소 `data/` 를
+    열고(`host.data_paths` 가 판정을 부름), 빈 디스크의 두 DB 는 서버 시작의 마이그레이션이 만든다.
+    DB 창구가 그 자리를 연다."""
     from capa_simulation.api import calc_entry
     from capa_simulation.api.app import database
 
-    monkeypatch.setattr(host, "data_paths", _plugged_data_paths)
     monkeypatch.setenv(names.ENV_CDEP_CONTAINER, names.CDEP_CONTAINER_VALUE)
     monkeypatch.setenv(names.ENV_SSO, "off")
     runtime.reset()
@@ -197,20 +180,29 @@ def test_the_plugged_host_opens_data_under_the_mark_and_migrates_an_empty_disk(
         calc_entry.forget_rechecks()
 
 
-def test_the_plugged_host_keeps_todays_refusals_without_the_mark(
+def test_the_host_keeps_todays_refusals_without_the_mark(
     place: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """표지가 없으면 꽂은 판도 지금 판과 같은 글로 거절한다 — 같은 DB 폴더 · 파일 없는 사본."""
-    for folder in (place.data, tmp_path / "copy"):
-        with pytest.raises(host.HostStartError) as today:
-            _ORIGINAL_DATA_PATHS(folder)
-        with pytest.raises(host.HostStartError) as plugged:
-            _plugged_data_paths(folder)
-        assert str(plugged.value) == str(today.value)
+    """표지가 없으면 `host.data_paths` 는 지금 판과 같은 글로 거절한다 — 같은 DB 폴더 · 파일 없는
+    사본(글은 판정을 꽂기 전 판의 원문). 표지가 서면 `data/` 밖 폴더를 거절한다."""
+    today = {
+        place.data: (
+            f"지금 앱과 같은 DB 폴더({place.data.resolve()})로는 띄우지 않습니다 — 시험 빌드는 사본"
+            " 폴더를 --data-dir(또는 CAPA_WEB_DATA_DIR)로 줍니다."
+        ),
+        tmp_path / "copy": (
+            f"DB 폴더에 시뮬레이션 DB 파일이 없습니다(찾은 이름 {host.SIMULATION_DB_NAME}):"
+            f" {(tmp_path / 'copy').resolve()}"
+        ),
+    }
+    for folder, text in today.items():
+        with pytest.raises(host.HostStartError) as refused:
+            host.data_paths(folder)
+        assert str(refused.value) == text
 
     monkeypatch.setenv(names.ENV_CDEP_CONTAINER, names.CDEP_CONTAINER_VALUE)
     with pytest.raises(host.HostStartError, match="C-DEP 입구는 저장소 data/ 만"):
-        _plugged_data_paths(tmp_path / "copy")
+        host.data_paths(tmp_path / "copy")
 
 
 def _child(code_or_args: list[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
@@ -246,28 +238,3 @@ def test_importing_what_the_cdep_entry_needs_opens_no_database(tmp_path: Path) -
         "data_dir_exists": False,
         "boot_decided": False,
     }
-
-
-_STREAMLIT_ENTRY = """
-import sys
-import capa_server  # noqa: F401
-loaded = sorted(name for name in sys.modules if name.startswith("capa_simulation.api"))
-print(loaded)
-raise SystemExit(1 if loaded else 0)
-"""
-
-
-def test_the_streamlit_entry_never_imports_the_new_server_or_the_data_place(
-    tmp_path: Path,
-) -> None:
-    """지금 입구(`capa_server.py`)는 새 서버 쪽(`capa_simulation.api` — 이 판정을 포함)을 들이지
-    않는다 — 입구 칸이 없는 지금 앱 길은 이 판정과 무관하다."""
-    result = _child(
-        ["-c", _STREAMLIT_ENTRY],
-        {
-            "PYTHONPATH": os.pathsep.join([str(PROJECT_ROOT), str(PROJECT_ROOT / "src")]),
-            "HOME": str(tmp_path),
-        },
-    )
-
-    assert result.returncode == 0, result.stdout + result.stderr

@@ -206,7 +206,11 @@ def install_audit_hooks() -> bool:
     `audit.boot.start` 바로 뒤). 꽂았는지 돌려준다 — 꺼진 프로세스는 아무것도 하지 않는다."""
     if not recorder.enabled():
         return False
-    recorder.set_resolver(api_resolver)
+    from capa_simulation import module_window
+
+    # 요청 칸이 빈 스레드(모듈 창 손님 회차)는 그 회차의 행위자로 — `module_window` 는 import 때
+    # Streamlit 을 들이지 않는다.
+    recorder.set_resolver(module_window.with_guest(api_resolver))
     start_drain_timer()
     return True
 

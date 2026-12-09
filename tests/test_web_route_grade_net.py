@@ -98,6 +98,7 @@ VIEWER_OPEN: Final[dict[tuple[str, str], str]] = {
     ("POST", "/scenario-edits/discard"): DRAFT,
     ("POST", "/equipment-scenarios/edits/discard"): DRAFT,
     ("POST", "/scenario-mgmt/register/csv/drop"): DRAFT,
+    ("POST", "/scenario-mgmt/register/catalog/drop"): DRAFT,
     ("POST", "/scenario-mgmt/list"): POST_READ,
     ("POST", "/scenario-mgmt/list/save"): STORE_WALL,
     ("POST", "/scenario-mgmt/archive"): STORE_WALL,
