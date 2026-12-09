@@ -35,7 +35,6 @@
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import importlib
 import re
@@ -45,6 +44,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Literal
+
+from capa_simulation.api.page_keys import page_constant
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -162,31 +163,10 @@ def _warm_imports() -> None:
         _warmed.set()
 
 
-# 지금 화면 파일 — 부품 열쇠 상수를 읽는 자리(`_page_constant`).
-_PAGE_FILE: Final = Path(__file__).resolve().parents[3] / "app_pages" / "space_status.py"
-
-
-def _page_constant(name: str) -> str:
-    """지금 화면 파일(`app_pages/space_status.py`)의 최상위 글 상수 `name` 의 값.
-
-    세션 · 위젯 키는 주인 한 곳에서만 선언하고 나머지는 그 값을 읽는다(AGENTS 14-5 — 같은 키를
-    두 모듈이 적으면 겹침이다). 화면 파일은 import 하면 화면을 그려 새 서버가 들이지 못하므로 그
-    줄을 읽어 푼다. 없으면 기동에서 넘어진다(조용히 다른 값으로 서지 않는다)."""
-    for line in _PAGE_FILE.read_text(encoding="utf-8").splitlines():
-        if not line.startswith(f"{name} "):
-            continue
-        statement = ast.parse(line).body[0]
-        if isinstance(statement, ast.Assign | ast.AnnAssign) and statement.value is not None:
-            value = ast.literal_eval(statement.value)
-            if isinstance(value, str):
-                return value
-    raise LookupError(f"{_PAGE_FILE.name} 에 글 상수 {name} 이 없습니다")
-
-
 # 지금 화면의 부품 열쇠(`app_pages/space_status.py` — FAB 뷰어 · FAB 편집기 · 층 뷰어 · 층 편집기).
 # 열쇠는 화면 파일이 주인이다 — 그 값을 읽는다(같은 키를 여기 다시 적지 않는다).
-FAB_VIEWER_KEY: Final = _page_constant("FAB_VIEWER_KEY")
-FAB_EDITOR_KEY: Final = _page_constant("FAB_EDITOR_KEY")
+FAB_VIEWER_KEY: Final = page_constant("space_status.py", "FAB_VIEWER_KEY")
+FAB_EDITOR_KEY: Final = page_constant("space_status.py", "FAB_EDITOR_KEY")
 # 지금 화면 도면 상자의 「공식과 견주기」 · 「반입 일정」 토글 글(`app_pages/space_status.py` —
 # 화면 파일은 import 하면 화면을 그려 옮겨 적는다. 시험이 화면 토글의 이름 · 풍선 · 잠김과
 # 견준다).
