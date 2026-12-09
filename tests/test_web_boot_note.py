@@ -24,6 +24,7 @@ from capa_simulation import application_bootstrap
 from capa_simulation.api import calc_entry
 from capa_simulation.auth import runtime
 from capa_simulation.components import boot_stop
+from capa_simulation.persistence._sql_helpers import lock_holder_pid
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -94,7 +95,16 @@ def test_a_later_success_breaks_the_run_so_the_next_failure_is_noted_again(
     ]
 
 
-def test_a_database_held_by_another_process_is_noted_as_locked(tmp_path: Path) -> None:
+def test_a_database_held_by_another_process_is_noted_with_the_current_apps_verdict(
+    tmp_path: Path,
+) -> None:
+    """다른 프로세스가 쥔 저장소 — 남는 한 줄은 잡은 예외에 지금 앱 판정(`boot_stop`)이 내는 갈래다.
+
+    DuckDB 글이 쥔 프로세스를 적으면(`(PID n)` — Windows 밖에서는 늘 적는다) 잠김(`LOCKED`)이다.
+    Windows 공유 위반은 쥔 프로세스 없이 「Cannot open file」 만 올 때가 있고(`_sql_helpers` 주석),
+    지금 앱도 그 글을 「열 수 없음」(`CANNOT_OPEN`)으로 읽는다. 두 갈래를 다 받지 않는다 — 잡은
+    예외의 꼴이 기대 하나를 정한다.
+    """
     database = (tmp_path / "capa_simulation.duckdb").resolve()
     holder = subprocess.Popen(
         [
@@ -115,14 +125,58 @@ def test_a_database_held_by_another_process_is_noted_as_locked(tmp_path: Path) -
     try:
         assert holder.stdout is not None
         assert holder.stdout.readline().strip() == "ready"
-        with pytest.raises(duckdb.IOException):
+        with pytest.raises(duckdb.IOException) as caught:
             calc_entry._ensure_bootstrapped(str(database))
     finally:
         assert holder.stdin is not None
         holder.stdin.close()
         holder.wait(timeout=30)
 
-    assert _boot_lines() == [(boot_stop.LOCKED, "IOException")]
+    named = lock_holder_pid(caught.value) is not None
+    if sys.platform != "win32":
+        assert named, f"Windows 밖의 DuckDB 잠금 글은 쥔 프로세스를 적는다: {caught.value}"
+    if not named:
+        assert "Cannot open file" in str(caught.value), f"Windows 공유 위반 꼴 아님: {caught.value}"
+    expected = boot_stop.LOCKED if named else boot_stop.CANNOT_OPEN
+    assert boot_stop.classify_boot_failure(caught.value).code == expected
+    assert _boot_lines() == [(expected, "IOException")]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            'IO Error: Could not set lock on file "/demo/capa_simulation.duckdb": Conflicting'
+            " lock is held in /demo/python (PID 424242) by user demo.",
+            boot_stop.LOCKED,
+        ),
+        (
+            'IO Error: Cannot open file "D:\\a\\_temp\\capa_simulation.duckdb": The process cannot'
+            " access the file because it is being used by another process.",
+            boot_stop.CANNOT_OPEN,
+        ),
+    ],
+    ids=["holder-named", "windows-sharing-violation"],
+)
+def test_each_held_database_message_is_noted_with_the_current_apps_verdict_on_every_os(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str, expected: str
+) -> None:
+    """쥔 저장소 글의 두 꼴을 어느 OS 에서나 잰다 — 쥔 프로세스를 적은 글은 잠김, 적지 않은 Windows
+    공유 위반은 열 수 없음(지금 앱 판정 그대로). 진짜 프로세스로 재는 위 시험은 OS 가 내는 꼴 하나만
+    닿으므로, Windows 에서도 잠김 갈래가 새 서버 길을 지나는지 여기서 본다."""
+    raised = duckdb.IOException(text)
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise raised
+
+    monkeypatch.setattr(application_bootstrap, "ensure_initial_scenario", refuse)
+    database = str((tmp_path / "capa_simulation.duckdb").resolve())
+
+    with pytest.raises(duckdb.IOException) as caught:
+        calc_entry._ensure_bootstrapped(database)
+
+    assert caught.value is raised
+    assert _boot_lines() == [(expected, "IOException")]
 
 
 def test_the_first_seed_is_the_apps_own_write_even_for_a_viewer_request(
