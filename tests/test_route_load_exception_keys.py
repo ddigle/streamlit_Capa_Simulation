@@ -293,15 +293,15 @@ def test_the_declaration_has_no_default_on_the_required_equipment_path(
 
 # 빈 선언을 그대로 적어도 되는 자리 — 파일 전체(`None`) 또는 (파일, 함수) 와 그 수. 시험(`tests/`)은
 # 이 그물 밖이다. 이 밖의 계산 자리는 모두 지금 선언 판을 읽어 넘긴다 — 새 계산 자리도 처음부터 읽어
-# 넘긴다(이 목록에 줄을 더하지 않는다).
+# 넘긴다(지금 판을 읽지 않는 새 계산 자리는 이 목록에 줄을 더하지 않는다).
 # - 검수용 합성 견본 두 스크립트 — 합성 견본에는 선언이 없다.
 # - `capacity_stop` — 등록 R-07 의 멈춤만 본다. 선언은 멈춤을 만들지도 풀지도 않으므로(겹친 바탕도
 #   그 줄만 빼고 알린다 — 2026-11-22 답 Q13) 빈 선언으로 돈다. 새 산식이 멈춤을 낼 수 있게 되면
 #   그 판정에 선언을 넘기고 이 줄을 지운다(아래 등록 R-07 판정 시험).
-# - 확인 스크립트 셋의 선언 표 없는 사본 갈래(0039 뒤 · 0040 전 — `read_route_load_exceptions` 가
-#   None) — 빈 선언으로 세고 그 사실을 결과에 싣는다(`사본 0040 전`). 표가 있으면 그 판을 넘긴다.
-#   확인 스크립트의 사본 읽기 함수를 빌리는 지문 1단(`scripts/fp_service.py` `capture`)도 같은
-#   갈래다 — 그 사실은 지문 머리 · 재기의 `route_exceptions_missing` 에 싣는다(`test_fp_tools.py`).
+# - 확인 스크립트 셋과 그 사본 읽기를 빌리는 지문 1단(`scripts/fp_service.py` `capture`)의 선언 표
+#   없는 사본 갈래(0039 뒤 · 0040 전 — `read_route_load_exceptions` 가 None) — 빈 선언으로 세고 그
+#   사실을 결과에 싣는다(확인 스크립트는 `사본 0040 전`, 지문 1단은 지문 머리 · 재기의
+#   `route_exceptions_missing` — `test_fp_tools.py`). 표가 있으면 그 판을 넘긴다.
 # - 6-3 a 의 선언 켬 · 끔 견줌(`compare_route_exceptions`) — 끔 쪽은 「선언이 없을 때」 를
 #   셈하는 것이 목적이라 빈 선언을 적는다(2026-11-22 답 Q8 ⑤). 켬 쪽은 사본의 판을 넘긴다.
 _PERMANENT_EMPTY: Mapping[tuple[str, str | None], int | None] = {
@@ -332,7 +332,8 @@ def _empty_declaration_uses() -> Counter[tuple[str, str]]:
 def test_an_empty_declaration_is_written_out_only_where_it_is_allowed() -> None:
     """빈 선언(`NO_ROUTE_LOAD_EXCEPTIONS`)을 그대로 적는 자리는 위 목록과 수까지 같다 — 계산 자리가
     선언을 읽지 않고 빈 선언으로 덮는 일이 말없이 늘지 않는다(화면 · 저장/발행/입력 점검 · 입장
-    Summary · HOME · 자동 갱신 · 확인 스크립트 셋 · 부대공정 미리보기는 모두 지금 판을 읽어 넘긴다).
+    Summary · HOME · 자동 갱신 · 확인 스크립트 셋 · 지문 1단 · 부대공정 미리보기는 모두 지금 판을
+    읽어 넘긴다 — 확인 스크립트 셋 · 지문 1단은 선언 표 없는 사본에서만 빈 선언으로 센다).
     계산 서비스(`simulation_cache` · `required_equipment`)는 빈 선언을 적지 않는다."""
     uses = _empty_declaration_uses()
     whole_files = {path for (path, owner), _ in _PERMANENT_EMPTY.items() if owner is None}
@@ -495,8 +496,9 @@ def _content_key_strays(tree: ast.AST) -> list[int]:
 
 
 def test_only_the_two_edit_screens_use_the_content_key() -> None:
-    """선언을 접지 않는 편집표 키(`scenario_content_key`)는 생산 계획 · 기준 정보 편집표 두 자리만
-    쓴다(지금 화면 둘과 그 새 서버 쪽 둘) — 계산 칸에 넘기면 선언이 키에 실리지 않는다."""
+    """선언을 접지 않는 편집표 키(`scenario_content_key`)는 생산 계획 · 기준 정보 두 편집표만 쓴다 —
+    지금 화면 파일 둘과 같은 편집표를 새 화면에 내는 새 서버 쪽 둘, 자리와 부르는 수는 위 목록과
+    같다. 계산 칸에 넘기면 선언이 키에 실리지 않는다."""
     calls: Counter[str] = Counter()
     for path, tree in _sources():
         for node in ast.walk(tree):
