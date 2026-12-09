@@ -29,9 +29,11 @@
 - **불러올 때 본 최신**(신규 리비전 저장의 대조 값 — 규칙 5장 25, 지금
   `SEEN_LATEST_REVISION_KEY`)은 탭이 리비전을 **불러오는 자리에서만** 적는다(`note_loaded` — 첫
   상태 · 불러오기 확인 · 복제 · 등록 · 저장). 적은 값은 그 탭이 선 리비전에 묶여, 다른 리비전을
-  가리키는 요청에는 없는 것과 같다(`seen_for`). 편집본을 처음 지을 때 이 값을 싣고, 모르면 비운
-  채로 둬 저장이 「다시 불러와」 로 막힌다 — 저장하는 순간 저장소에 물어 채우면 낡은 탭 · 같은
-  누름의 둘째 요청이 남의 저장(제 첫 저장)을 말없이 되돌린다.
+  가리키는 요청에는 없는 것과 같다(`seen_for`). 편집본을 처음 지을 때 이 값을 싣는다
+  (`seen_on_open`). 그 탭의 불러오기 표지가 하나도 없으면(서버가 다시 섰다 · 오래되어 잊음) 그
+  리비전이 그때 그 시나리오 최신일 때만 그 리비전을 본 최신으로 둔다 — 덮을 남의 저장이 없다. 그
+  밖은 비운 채로 둬 저장이 `SEEN_MISSING_TEXT` 로 막힌다 — 저장하는 순간 저장소에 물어 채우면 낡은
+  탭 · 같은 누름의 둘째 요청이 남의 저장(제 첫 저장)을 말없이 되돌린다.
 - 메모리 한 벌(한 프로세스 전제 — 일꾼 1). 서버가 다시 서면 비워진다(지금 세션과 같음).
 """
 
@@ -64,9 +66,15 @@ UNSAVED_ELSEWHERE_TEXT: Final = (
 NOT_FOUND_TEXT: Final = "그 편집본을 찾지 못했습니다."
 # 탭 머리가 없는 요청(내려받기)의 탭 값 — `request_who` 가 빈 머리를 이 글로 둔다.
 NO_TAB: Final = "-"
-# 「불러올 때 본 최신」 을 드는 탭 수 — 넘치면 오래 불러오지 않은 탭부터 잊는다(그 탭의 저장은
-# 「다시 불러와」 로 막힌다).
+# 「불러올 때 본 최신」 을 드는 탭 수 — 넘치면 오래 불러오지 않은 탭부터 잊는다(그 탭은 표지가 없는
+# 탭이다 — `seen_on_open`).
 LOAD_NOTE_LIMIT: Final = 4096
+# 신규 리비전 저장의 대조 값(본 최신)을 모를 때의 거절 — 그 탭이 불러온 뒤 남의 저장이 먼저 들었거나
+# 그 탭이 그 리비전에 서 있지 않다. 화면은 이 글을 그대로 띄운다(지금 앱 `write_guard.
+# SEEN_MISSING_MESSAGE` 는 앱이 다시 불러온 회차 글이라 새 서버는 이 글을 쓴다).
+SEEN_MISSING_TEXT: Final = (
+    "다른 저장이 먼저 들어왔습니다 — 변경을 버리고 다시 불러온 뒤 저장하세요."
+)
 
 
 @dataclass(frozen=True)
@@ -93,8 +101,8 @@ class ScenarioEdit:
     base: CalcSource
     active: dict[str, Any]
     # 불러올 때 본 그 시나리오의 최신 리비전 id — 신규 리비전 저장의 대조 값(지금
-    # `seen_latest_revision_id`). 지을 때 그 탭의 불러오기 표지(`seen_for`)에서 싣고, 모르면 None
-    # (저장은 「다시 불러와」 로 막힌다).
+    # `seen_latest_revision_id`). 지을 때 `seen_on_open`(그 탭의 불러오기 표지 · 표지 없는 탭은
+    # 최신일 때만 그 리비전)에서 싣고, 모르면 None(저장은 `SEEN_MISSING_TEXT` 로 막힌다).
     seen_latest: str | None = None
     # 내용이 바뀔 때마다 +1(화면이 늦게 온 응답 · 낡은 누름을 가리는 값).
     epoch: int = 0
@@ -267,6 +275,11 @@ class ScenarioEdits:
             if not held.dirty:
                 held.seen_latest = note.seen_latest
 
+    def has_note(self, user: str, tab: str) -> bool:
+        """그 탭의 불러오기 표지가 있나(어느 리비전이든)."""
+        with self._lock:
+            return (user, tab) in self._loads
+
     def seen_for(self, user: str, tab: str, revision_id: str) -> str | None:
         """그 탭이 `revision_id` 를 불러올 때 본 최신(그 탭이 지금 그 리비전에 서지 않았거나 모르면
         None — 저장하는 순간의 최신으로 대체하지 않는다)."""
@@ -420,11 +433,27 @@ def note_loaded(
     EDITS.note_loaded(user, tab, LoadNote(revision_id, scenario_id, seen), busy=has_work)
 
 
-def open_for(base: CalcSource, *, discard: bool = False) -> ScenarioEdit:
-    """요청한 탭의 그 리비전 편집본 — 처음 지을 때 그 탭이 그 리비전을 불러올 때 본 최신
-    (`EDITS.seen_for`)을 싣는다. 모르면 비운다(저장하는 순간의 최신으로 채우지 않는다)."""
+def seen_on_open(base: CalcSource) -> str | None:
+    """요청한 탭이 그 리비전 편집본을 지을 때 실을 본 최신.
+
+    그 탭이 그 리비전을 불러올 때 본 최신(`EDITS.seen_for`)이 있으면 그것이다. 그 탭의 불러오기
+    표지가 하나도 없으면(서버가 다시 섰다 · 오래되어 잊음 — 탭 머리가 없는 요청은 빼고) 그 리비전이
+    지금 그 시나리오 최신일 때만 그 리비전이다(보수 — 덮을 남의 저장이 없다). 그 밖은 None(저장이
+    `SEEN_MISSING_TEXT` 로 막힌다 — 다른 리비전에 선 탭의 낡은 요청 · 남의 저장이 먼저 든 탭)."""
     user, tab = request_who()
     seen = EDITS.seen_for(user, tab, base.revision_id)
+    if seen is not None or tab == NO_TAB or EDITS.has_note(user, tab):
+        return seen
+    latest = latest_revision_id(base.database, base.scenario_id)
+    return base.revision_id if latest == base.revision_id else None
+
+
+def open_for(base: CalcSource, *, discard: bool = False) -> ScenarioEdit:
+    """요청한 탭의 그 리비전 편집본 — 처음 지을 때 본 최신(`seen_on_open`)을 싣는다. 모르면
+    비운다(저장하는 순간의 최신으로 채우지 않는다). 이미 쥔 편집본은 그 값 그대로다."""
+    user, tab = request_who()
+    held = EDITS.find(user=user, tab=tab, revision_id=base.revision_id)
+    seen = None if held is not None else seen_on_open(base)
     return EDITS.open(base, user=user, tab=tab, seen_latest=seen, discard=discard)
 
 

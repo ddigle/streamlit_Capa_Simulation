@@ -1228,7 +1228,6 @@ def revision_save_sync(
         PENDING_SAVE_REFUSAL,
         revision_unchanged_notice,
     )
-    from capa_simulation.components.write_guard import SEEN_MISSING_MESSAGE
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.persistence.cache import (
         get_scenario_repository,
@@ -1262,7 +1261,7 @@ def revision_save_sync(
         if pending and body.get("discard_confirmed") is not True:
             raise PlanError(409, "pending", PENDING_SAVE_REFUSAL)
         if item.seen_latest is None:
-            raise PlanError(409, "seen_missing", SEEN_MISSING_MESSAGE)
+            raise PlanError(409, "seen_missing", scenario_edits.SEEN_MISSING_TEXT)
         active = item.active
         selected = _selected(item.base, _text(body.get("from")), _text(body.get("to")))
         database = item.base.database

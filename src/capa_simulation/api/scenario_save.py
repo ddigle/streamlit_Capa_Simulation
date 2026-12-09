@@ -344,14 +344,14 @@ def save(body: Mapping[str, Any]) -> dict[str, Any]:
     같은 누름의 둘째 요청(같은 본문)은 창구 감싸개(`write_gate.once_per_body`)가 첫 답으로 돌려준다.
     **대조**는 그 탭이 그 리비전을 불러올 때 본 최신이다(지금 `_render_revision_save` 의
     `seen_latest_revision_id` — 규칙 5장 25). 그 탭이 그 리비전 위에 편집본을 쥐지 않았고 그
-    리비전에 서 있지도 않으면(창 밖에 다시 보낸 같은 누름 — 첫 저장이 탭을 새 리비전으로 옮겼다 ·
-    불러오지 않은 탭 · 서버가 다시 선 뒤) 편집본을 짓지 않고 「다시 불러와」 로 거절한다 — 지으면 그
-    탭이 쥔 새 리비전 편집본을 버리고, 옛 리비전 내용이 새 최신으로 서 첫 저장을 말없이 되돌린다.
+    리비전의 본 최신도 모르면(`scenario_edits.seen_on_open` — 창 밖에 다시 보낸 같은 누름: 첫 저장이
+    탭을 새 리비전으로 옮겼다 · 서버가 다시 선 뒤 남의 저장이 먼저 든 탭) 편집본을 짓지 않고
+    `SEEN_MISSING_TEXT` 로 거절한다 — 지으면 그 탭이 쥔 새 리비전 편집본을 버리고, 옛 리비전 내용이
+    새 최신으로 서 첫 저장을 말없이 되돌린다.
     팝업은 편집본 판(`expected_epoch`)을 싣지 않는다(화면 몫 — 실으면 대조한다). 서버 판으로 채워
     대조한 척하지 않는다."""
     from capa_simulation.api import production_plan
     from capa_simulation.api.write_gate import grade_refusal
-    from capa_simulation.components.write_guard import SEEN_MISSING_MESSAGE
 
     # 등급 벽이 먼저다(열람에게 「다시 불러와」 가 아니라 등급 거절) — 저장 몫도 한 번 더 본다.
     refused = grade_refusal("scenario.revision_save")
@@ -362,8 +362,8 @@ def save(body: Mapping[str, Any]) -> dict[str, Any]:
     base = production_plan._open_base(source if isinstance(source, str) else None)
     user, tab = _who()
     held = scenario_edits.EDITS.find(user=user, tab=tab, revision_id=base.revision_id)
-    if held is None and scenario_edits.EDITS.seen_for(user, tab, base.revision_id) is None:
-        return {"refusal": {"code": "seen_missing", "text": SEEN_MISSING_MESSAGE}}
+    if held is None and scenario_edits.seen_on_open(base) is None:
+        return {"refusal": {"code": "seen_missing", "text": scenario_edits.SEEN_MISSING_TEXT}}
     item = scenario_edits.open_for(base)
     return production_plan._refusable(
         item, lambda: production_plan.revision_save_sync(item, body, screen_epoch=False)

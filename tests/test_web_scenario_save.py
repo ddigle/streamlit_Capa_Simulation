@@ -542,6 +542,7 @@ def test_a_resent_sidebar_save_does_not_write_the_old_revision_again(
     status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="press-3")
     assert status == 200 and body["data"].get("saved") is not True, body
     assert body["data"]["refusal"]["code"] == "seen_missing", body
+    assert body["data"]["refusal"]["text"] == scenario_edits.SEEN_MISSING_TEXT
     assert calls == []
     assert _head(saved_id) == head
     assert _cell(head[0], state) == 0.777
@@ -580,23 +581,47 @@ def test_a_tab_loaded_before_another_save_does_not_save_its_old_revision_over_it
     assert _cell(head[0], state) == 0.555
 
 
-def test_a_tab_that_never_loaded_the_revision_does_not_save_it(
+def test_a_tab_without_a_load_mark_saves_only_on_the_latest_revision(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """그 리비전을 불러오지 않은 탭(서버가 다시 선 뒤 · 직접 부른 요청)의 저장은 지금 최신으로
-    대체하지 않고 「다시 불러와」 로 막는다 — 편집본도 짓지 않는다."""
-    revision = _revision(host)
+    """불러오기 표지가 없는 탭(서버가 다시 선 뒤 — 표지는 메모리라 비워진다)은 그 탭의 리비전이 지금
+    그 시나리오 최신이면 그 리비전을 본 최신으로 두고 편집 · 저장이 선다(덮을 남의 저장이 없다).
+    최신이 아니면(그 사이 남의 저장이 들었다) 지금 최신으로 대체하지 않고 거절한다 — 편집 없는
+    저장은 편집본도 짓지 않고, 편집을 쥔 저장도 쓰지 않는다. 거절 글은 「다른 저장이 먼저 …
+    변경을 버리고 다시 불러온 뒤 저장」 이다. 표지가 있는 탭은 그 표지만 본다 — 서 있지 않은
+    리비전은 지금 최신이라도 거절이다."""
+    latest, count = _head(_revision(host, "marklessprobe"))
+    restarted = "marklesslatest"
+    assert not scenario_edits.EDITS.has_note("", restarted)
+    state = _reference_apply(host, latest, "RQ_RUN_RATE", 0.2468, restarted)
+    payload = {"source": f"revision:{latest}", "name": "표지 없는 최신", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, restarted)
+    assert status == 200 and body["data"]["saved"] is True, body
+    assert _head(latest) == (body["data"]["revision_id"], count + 1)
+    assert _cell(body["data"]["revision_id"], state) == 0.2468
+
+    stale = "marklessstale"
+    head = _head(latest)
     calls = _counted_revision_saves(monkeypatch)
-    status, body = _call(
-        host,
-        "POST",
-        "/scenario-edits/revision",
-        {"source": f"revision:{revision}", "name": "모르는 탭", "note": ""},
-        "unloadedtab",
-    )
+    payload = {"source": f"revision:{latest}", "name": "표지 없는 낡은 탭", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, stale)
+    assert status == 200 and body["data"]["refusal"] == {
+        "code": "seen_missing",
+        "text": scenario_edits.SEEN_MISSING_TEXT,
+    }, body
+    assert scenario_edits.EDITS.held(user="", tab=stale) == []
+    _reference_apply(host, latest, "RQ_RUN_RATE", 0.1357, stale)
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, stale)
+    assert status == 200 and body["data"]["refusal"]["code"] == "seen_missing", body
+    assert body["data"]["refusal"]["text"] == scenario_edits.SEEN_MISSING_TEXT
+    marked = "markedother"
+    official = _revision(host, marked)
+    assert scenario_edits.EDITS.has_note("", marked) and official != head[0]
+    payload = {"source": f"revision:{head[0]}", "name": "서 있지 않은 최신", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, marked)
     assert status == 200 and body["data"]["refusal"]["code"] == "seen_missing", body
     assert calls == []
-    assert scenario_edits.EDITS.held(user="", tab="unloadedtab") == []
+    assert _head(latest) == head
 
 
 def test_loading_an_old_revision_and_saving_it_unedited_still_saves(host: Any) -> None:
