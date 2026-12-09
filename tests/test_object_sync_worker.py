@@ -975,8 +975,9 @@ def _wait_for(condition: Callable[[], bool], seconds: float = 5.0) -> bool:
 
 
 def test_the_app_has_two_background_threads_and_no_more() -> None:
-    """예약 하나와 일꾼 하나, 새 서버의 감사 큐 비우기 타이머 하나뿐이다. 스레드를 더하면 AGENTS
-    9장 규칙을 그 자리에서 고친다."""
+    """예약 하나와 일꾼 하나뿐이다. 스레드를 더하면 AGENTS 9장 규칙을 그 자리에서 고친다."""
+    # 새 서버(api/)에는 감사 큐 비우기 타이머가 하나 더 있다(local · 비 managed 서버만 — 9장
+    # 「배경 스레드」).
     root = Path(__file__).resolve().parents[1]
     sources = [root / "app.py", root / "capa_server.py"]
     sources += sorted((root / "app_pages").rglob("*.py"))

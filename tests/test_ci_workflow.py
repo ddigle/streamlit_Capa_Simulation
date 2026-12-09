@@ -146,7 +146,9 @@ def _steps_guarded_to_the_first_shard(block: list[str]) -> list[str]:
 
 def test_the_workflow_has_a_windows_pytest_job_whose_red_reddens_the_run() -> None:
     jobs = _jobs()
-    assert set(jobs) == {LINUX_JOB, WINDOWS_JOB, VERDICT_JOB, FRONTEND_JOB}
+    # 새 화면 결과물 작업은 시험 작업 셋 밖이다(아래 frontend 시험이 본다) — 떼고 셋을 맞댄다.
+    assert jobs.pop(FRONTEND_JOB)
+    assert set(jobs) == {LINUX_JOB, WINDOWS_JOB, VERDICT_JOB}
 
     linux, windows = _job_keys(jobs[LINUX_JOB]), _job_keys(jobs[WINDOWS_JOB])
     assert windows["runs-on"] == "windows-latest"
