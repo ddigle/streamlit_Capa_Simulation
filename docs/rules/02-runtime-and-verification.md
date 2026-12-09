@@ -69,7 +69,7 @@ Windows(PowerShell):
   `data/` · 운영 DB 와 같은 파일 · git 작업 트리 안 — `settings.is_operational_database_place`, 시험이 갈아끼우기 전 저장소 경로로)를 열지 않는다 —
   `tests/conftest.py` 가 같은 프로세스의 `duckdb.connect` 를 지켜 열지 않고 멈추고 그 시험을 실패로 바꾼다(여는 쪽이 예외를 삼켜도 끝에서
   실패). 사내 관문이 운영 저장소에서 돈다(2026-11-12 사용자 답 ⑤-6 (가)). 내보내기 임시 자리처럼 `settings.DATA_DIR` 아래를 쓰는 길은 그 칸을
-  `tmp_path` 로 돌린다. 하위 프로세스는 문지기를 지나지 않아 세션 끝의 「저장소 DB 를 새로 만들었으면 실패」 가 받친다. 운영 DB 옆 사이드카도
+  `tmp_path` 로 돌린다. 하위 프로세스는 문지기를 지나지 않아 세션 끝의 「저장소 DB 를 새로 만들었으면 실패」 가 받친다. Linux CI 조각은 두 DB 자리에 빈 파일을 두고 돌아 있을 때만 여는 길도 건다(Windows 는 없이). 운영 DB 옆 사이드카도
   읽지 않는다 — 이관 `init` 을 한 사내 PC 에는 넘긴 표지(`sync_generation.json` 의 `handed_over_utc`)가 있어 읽으면 그 PC 에서만 `SY-04` 와
   해소 표지가 선다. 동기화 판정은 그 자리를 import 때 이름(`sync_boot.DUCKDB_PATH`)으로 쥐어 `settings.DUCKDB_PATH` 를 바꿔도 따라오지
   않으므로 `tests/conftest.py` 의 `_without_handed_over_mark` 가 그 이름을 tmp 로 돌린다(그물 `tests/test_sync_boot.py`). ④ 사내에만 깔린 패키지(`bigdataquery`)의 있음·없음으로
@@ -103,7 +103,7 @@ Windows(PowerShell):
   `(폴더 / 이름).read_text()` · 자식 프로세스를 보지 못해 이 그물이 대신한다. 사외 CI 의 둘째 작업
   `windows-pytest`(`windows-latest` · Linux 작업과 같은 설치 · pytest 만)가 이 열한 가지를 사내보다 먼저 보인다 — 빨가면 판 결론도
   빨갛고(`continue-on-error` 없음 — 남은 결정 보드 r7), 후보 판정은 Linux 조각을 모은 `verify-result` 다(실패 이름은 아래 CI 실패 주석). 시험은 두 작업 모두 같은 수의 조각으로 돈다(`scripts/run_test_shard.py`) — 러너 한 대로는 시간 안에 끝나지
-  못해 2026-10-25 뒤로 초록도 빨강도 나오지 않았다. 같은 번호 조각은 두 OS 에서 같은 파일이다. 판정은 밀려 취소된 판에서 빠지고(`!cancelled()` — `always()` 면 같은 커밋에 빨강과 초록이 함께 남는다) 조각이 끊기면 빨강이다 — 시험 단계 상한을 작업 상한보다 낮게 두어 시간 초과가 취소와 섞이지 않는다. 그 칸이 빨가면 이 열한 가지부터 본다. 러너 로캘은 영어라
+  못해 2026-10-25 뒤로 초록도 빨강도 나오지 않았다. 같은 번호 조각은 두 OS 에서 같은 파일이다. 판정은 밀려 취소된 판에서 빠지고(`!cancelled()`) 조각이 끊기면 빨강이다(시험 단계 상한 < 작업 상한). 그 칸이 빨가면 이 열한 가지부터 본다. 러너 로캘은 영어라
   사내 한국어 로캘(cp949 · 한글 오류 글)은 흉내 내지 못한다. 계약은 `tests/test_ci_workflow.py` · `tests/test_run_test_shard.py`.
 - 시험은 체크아웃의 로컬 표시순서 시드(`data/input/RQ_DISPLAY_ORDER.csv` — 사외 본 체크아웃에는 검수용 견본이, 사내 PC 에는 그 PC 의 프로필이 있을 수 있다)를 읽지 않는다 — `tests/conftest.py` 가 import 때 `builtin_seed.LOCAL_DISPLAY_ORDER_CSV_PATH` 를 없는 자리로 돌려 모든 시험이 Git 의 내장 시드(`config/bootstrap_display_order.json`)로 돈다. 로컬 시드를 보는 시험은 제 `monkeypatch` 로 다시 돌리고, 시험이 띄우는 하위 프로세스에는 이 돌림이 닿지 않는다(그물 `tests/test_local_display_order_seed.py`).
 

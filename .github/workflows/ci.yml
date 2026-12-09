@@ -95,6 +95,13 @@ jobs:
         if: matrix.shard == 1
         run: uv run --no-sync python -m mypy
 
+      # 사내 저장소처럼 운영 DB 자리에 파일을 둔 채 시험을 돈다 — 파일이 있을 때만 여는 길을 tmp 로 돌리지 않은
+      # 시험은 conftest 문지기에 걸려 사내 4관문만 빨개지는데, DB 없는 체크아웃에서는 보이지 않는다. 문지기는
+      # 경로로 막으므로 빈 파일로 걸린다. Windows 작업에는 두지 않는다 — 처음부터 있으면 세션 끝 「시험이 저장소
+      # DB 를 만들었으면 실패」 가 보지 못해, 그 꼴은 DB 없는 Windows 조각이 맡는다.
+      - name: 가짜 운영 DB 두기
+        run: touch data/capa_simulation.duckdb data/equipment_availability.duckdb
+
       # 단계 상한을 작업 상한보다 낮게 둔다. 단계 상한에 끊기면 결과가 `failure` 지만, 작업 상한에
       # 끊기면 `cancelled` 라 밀려 취소된 판과 결과 값이 같아진다.
       - name: 4/4 테스트

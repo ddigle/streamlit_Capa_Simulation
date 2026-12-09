@@ -24,6 +24,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import capa_simulation.settings as settings
+
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
 LINUX_JOB = "verify"
 WINDOWS_JOB = "windows-pytest"
@@ -42,6 +44,12 @@ WINDOWS_TEST_STEPS = [
     "테스트 (Windows — 임시 폴더 따로)",
 ]
 SAME_DRIVE_TEMP = {name: "${{ runner.temp }}" for name in ("TMPDIR", "TEMP", "TMP")}
+FAKE_DATABASE_STEP = "가짜 운영 DB 두기"
+# conftest 문지기가 막는 저장소 DB 자리 — 수집 때(시험이 갈아끼우기 전) 잡은 저장소 상대 경로.
+OPERATIONAL_DATABASES = tuple(
+    path.relative_to(settings.PROJECT_ROOT).as_posix()
+    for path in (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+)
 TEST_STEPS = {LINUX_JOB: ["4/4 테스트"], WINDOWS_JOB: WINDOWS_TEST_STEPS}
 
 
@@ -250,6 +258,25 @@ def test_the_static_checks_run_once_not_on_every_shard() -> None:
         "2/4 린트",
         "3/4 타입",
     ]
+
+
+def test_every_linux_shard_runs_the_tests_with_files_at_the_operational_database_places() -> None:
+    """사내 저장소의 `data/` 에는 운영 DB 가 있다 — 파일이 있을 때만 여는 길(`page_bootstrap.
+    no_revision_message` 따위)을 tmp 로 돌리지 않은 시험은 문지기에 걸려 사내 4관문만 빨갛다.
+    Linux 조각은 모두(판정이 모으는 쪽) 시험 앞에 그 자리에 빈 파일을 둔다. Windows 조각은 DB
+    없이 돌아 세션 끝 「저장소 DB 를 만들었으면 실패」 를 맡는다(파일이 처음부터 있으면 그 판정이
+    보지 못한다)."""
+    jobs = _jobs()
+    linux, windows = jobs[LINUX_JOB], jobs[WINDOWS_JOB]
+    steps = _step_names(linux)
+
+    assert steps.index("3/4 타입") < steps.index(FAKE_DATABASE_STEP) < steps.index("4/4 테스트")
+    # `if:` 가 없어야 모든 조각이다.
+    assert _step_keys(linux, FAKE_DATABASE_STEP) == {
+        "run": "touch " + " ".join(OPERATIONAL_DATABASES)
+    }
+    assert FAKE_DATABASE_STEP not in _step_names(windows)
+    assert not [line for line in windows if ".duckdb" in line]
 
 
 def test_the_verdict_stands_on_every_linux_shard_and_also_when_they_stop() -> None:
