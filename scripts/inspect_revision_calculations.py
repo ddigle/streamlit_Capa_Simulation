@@ -1020,6 +1020,13 @@ def copy_route_exceptions(
     return read_route_load_exceptions(connection)
 
 
+def copy_route_declaration(state: RouteLoadExceptionState | None) -> RouteLoadDeclaration:
+    """사본 판의 선언 — 선언 표가 없는 사본(0039 뒤 · 0040 전)은 빈 선언으로 센다(그 사실은
+    `route_exception_line` 의 `사본 0040 전` 줄이 말한다). 지문 1단(`fp_service.py`)도 이 갈래를
+    빌린다 — 빈 선언을 적는 자리를 따로 두지 않는다."""
+    return NO_ROUTE_LOAD_EXCEPTIONS if state is None else state.declaration
+
+
 def route_exception_line(state: RouteLoadExceptionState | None, *, level: int | None) -> str | None:
     """머리 한 줄 — 0040 전 사본이면 빈 선언으로 셈했다는 것, 선언이 있으면 판 · 공정 수(이름
     없음). 선언 표가 있고 비었으면 줄이 없다. 0039 전 사본은 부르지 않는다(`사본 0039 전` 줄이
@@ -1077,9 +1084,7 @@ def _run(args: argparse.Namespace, sink: _Sink) -> int:
         level = migration_level(connection)
         fill_custom = before_custom_migration(level)
         route_state = copy_route_exceptions(connection)
-        route_exceptions = (
-            NO_ROUTE_LOAD_EXCEPTIONS if route_state is None else route_state.declaration
-        )
+        route_exceptions = copy_route_declaration(route_state)
         route_line = None if fill_custom else route_exception_line(route_state, level=level)
         sink.emit(
             "\n".join(

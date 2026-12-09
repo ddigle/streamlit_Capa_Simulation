@@ -56,10 +56,7 @@ from capa_simulation.services.load_calculator import calculate_chip_and_wafer_lo
 from capa_simulation.services.revision_compatibility import (  # noqa: E402
     route_key_incompatible_tables,
 )
-from capa_simulation.services.route_load_exceptions import (  # noqa: E402
-    NO_ROUTE_LOAD_EXCEPTIONS,
-    RouteLoadDeclaration,
-)
+from capa_simulation.services.route_load_exceptions import RouteLoadDeclaration  # noqa: E402
 from capa_simulation.services.securement_rate import calculate_securement_rate  # noqa: E402
 from capa_simulation.services.simulation_cache import full_capacity_outcome  # noqa: E402
 
@@ -193,7 +190,9 @@ def capture(path: Path, *, keep: bool) -> tuple[dict[str, fp_core.Block], dict[s
         level = inspect.migration_level(connection)
         fill_custom = inspect.before_custom_migration(level)
         state = inspect.copy_route_exceptions(connection)
-        declaration = NO_ROUTE_LOAD_EXCEPTIONS if state is None else state.declaration
+        # 선언은 사본의 지금 판 — 선언 표가 없는 사본(0040 전)은 확인 스크립트와 같은 갈래로 빈
+        # 선언으로 세고(`copy_route_declaration`) 그 사실을 재기에 싣는다.
+        declaration = inspect.copy_route_declaration(state)
         for revision in revisions:
             tag = f"calc/S{revision.scenario_no:02d}r{revision.revision_no}"
             began = time.perf_counter()
@@ -210,6 +209,7 @@ def capture(path: Path, *, keep: bool) -> tuple[dict[str, fp_core.Block], dict[s
         "revisions": len(timings),
         "migration_level": level,
         "fill_custom": fill_custom,
+        "route_exceptions_missing": state is None,
         "seconds": round(time.perf_counter() - started, 2),
         "revision_seconds": timings,
     }
