@@ -10,7 +10,9 @@
 짧은 고지(라이선스 이름 · 저작자)만 든 꾸러미 — 다른 꾸러미 한 파일 안에 묶인 것 — 의 전문은
 원본 npm 꾸러미의 라이선스 파일을 바이트 그대로 `docs/react/import_pack/licenses/` 에 옮겨
 커밋한다(손으로 받음 — 이 스크립트는 그 파일을 짓지도 지우지도 않고 `INNER` 에 쥔 sha256 으로
-본다).
+본다). 원본에 라이선스 파일이 없는 꾸러미는 원본이 적은 고지(README 의 라이선스 절 따위)를 그대로
+옮기고, 표 · `--check` 는 그것을 전문이라 부르지 않고 「원본 고지 그대로(전문 파일 없음 —
+<라이선스>)」 라 부른다(`LicenseText.full`).
 
 **사외 전용 — 사내에서 돌려 쓰지 않는다.** 결과물은 사외에서만 짓고(Node) 이 꾸러미도 그
 뒤 사외에서 다시 지어 함께 커밋한다. `--check` 는 커밋한 파일만 읽고(Node ·
@@ -35,7 +37,8 @@
 3. 결과물 JS · CSS · HTML 에 GPL 계열 · 상용 제한 낱말이 없다(고지는 1 · 2 가 본다).
 4. 한 파일 안에 묶인 꾸러미 표(`INNER`)가 `BUNDLED_FILES` 의 그 줄과 맞는다.
 5. 묶은 꾸러미의 잠금 파일 판이 안에 든 꾸러미 판을 찾은 판(`InnerFile.host_version`)과 같고,
-   `licenses/` 의 전문 파일이 모두 있고 sha256 이 `INNER` 에 쥔 값과 같다(빠짐 · 바뀜).
+   `licenses/` 의 원본 글 파일(전문 · 원본 고지 그대로)이 모두 있고 sha256 이 `INNER` 에 쥔 값과
+   같다(빠짐 · 바뀜).
 
 잠금 파일 · 결과물이 바뀌면 꾸러미가 낡아 `--check` 가 실패한다(일련번호 · 머리에 두
 지문). 공개 취약점 검사(`npm audit`)는 Node 몫이라 사외 CI `frontend` 작업에서 돈다(막지
@@ -109,14 +112,17 @@ USE: Final[Mapping[str, str]] = {
 
 @dataclass(frozen=True)
 class LicenseText:
-    """짧은 고지만 든 꾸러미의 라이선스 전문 — 원본 npm 꾸러미 안 파일을 바이트 그대로 옮긴 것.
+    """짧은 고지만 든 꾸러미의 원본 라이선스 글 — 원본 npm 꾸러미 안 파일을 바이트 그대로 옮긴 것.
     `file` 은 `PACK_DIR` 아래 상대 경로, `origin` 은 받은 꾸러미와 그 안 파일, `basis` 는 판 근거
-    (판이 정확히 안 맞으면 그 사실도 여기 적는다). 같은 파일을 두 판이 함께 쓸 수 있다."""
+    (판이 정확히 안 맞으면 그 사실도 여기 적는다). 같은 파일을 두 판이 함께 쓸 수 있다. `full` 이
+    거짓이면 원본에 라이선스 파일이 없어 원본이 적은 고지를 그대로 옮긴 것이다 — 전문이 아니다
+    (`text_kind`)."""
 
     file: str
     sha256: str
     origin: str
     basis: str
+    full: bool = True
 
 
 @dataclass(frozen=True)
@@ -234,6 +240,7 @@ INNER: Final[Mapping[str, InnerFile]] = {
                     f"법적 주석 v0.8.1 · {_PLOTLY_LOCK} 같음. 꾸러미 · 원본 저장소에 LICENSE 파일이"
                     " 없어 README 의 License 절(MIT · getify.mit-license.org)을 그대로 옮김 — MIT"
                     " 전문 아님",
+                    full=False,
                 ),
             ),
             InnerItem(
@@ -288,7 +295,7 @@ INNER: Final[Mapping[str, InnerFile]] = {
         version_note=(
             f"판은 {_PLOTLY_TAG}의 잠금 파일 둘(package-lock.json · stackgl_modules/"
             "package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은"
-            " native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+            " native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
         ),
         host_version="3.7.0",
     ),
@@ -441,7 +448,8 @@ def _inner_of(name: str) -> str | None:
 
 
 def red_lines(root: Path, facts: Facts) -> list[str]:
-    """빨간 줄 1 ~ 4 — 빈 목록이면 통과."""
+    """빨간 줄 1 ~ 5(5 의 원본 글 파일 빠짐 · 바뀜은 `license_text_problems`) — 빈 목록이면
+    통과."""
     listing = licenses.collect({"lockfileVersion": 3, "packages": facts.lock})
     problems = list(licenses.refusals(listing))
     for package in facts.bundled:
@@ -504,8 +512,32 @@ def red_lines(root: Path, facts: Facts) -> list[str]:
     return problems + license_text_problems(root)
 
 
+def text_kind(text: LicenseText, license_id: str) -> str:
+    """표 · `--check` 가 원본 글 파일을 부르는 이름 — 원본 라이선스 파일이면 「전문」, 원본에 그
+    파일이 없어 원본이 적은 고지를 그대로 옮긴 것이면 전문이라 부르지 않는다."""
+    if text.full:
+        return "전문"
+    return f"원본 고지 그대로(전문 파일 없음 — {license_id})"
+
+
+def _b1_name(text: LicenseText, license_id: str) -> str:
+    """표 B 가 B-1 의 파일을 가리키는 말 — 「원본 전문」 이거나 「원본 고지 그대로(…)」."""
+    return "원본 전문" if text.full else text_kind(text, license_id)
+
+
+def license_text_names() -> dict[str, str]:
+    """`INNER` 가 쥔 원본 글 파일 — 저장소 경로 → `--check` 줄이 그 파일을 부르는 이름."""
+    names: dict[str, str] = {}
+    for inner_file in INNER.values():
+        for inner in inner_file.items:
+            if inner.text is not None:
+                name = "라이선스 전문" if inner.text.full else text_kind(inner.text, inner.license)
+                names[f"{PACK_DIR}/{inner.text.file}"] = name
+    return names
+
+
 def license_texts() -> dict[str, set[str]]:
-    """`INNER` 가 쥔 전문 파일 — 저장소 경로 → 쥔 sha256(같은 파일을 두 판이 쓰면 한 줄)."""
+    """`INNER` 가 쥔 원본 글 파일 — 저장소 경로 → 쥔 sha256(같은 파일을 두 판이 쓰면 한 줄)."""
     pinned: dict[str, set[str]] = defaultdict(set)
     for inner_file in INNER.values():
         for inner in inner_file.items:
@@ -515,17 +547,18 @@ def license_texts() -> dict[str, set[str]]:
 
 
 def license_text_problems(root: Path) -> list[str]:
-    """빨간 줄 5 의 뒤쪽 — 전문 파일이 빠지거나 바이트가 바뀌었다(받은 원본을 손대지 않는다)."""
+    """빨간 줄 5 의 뒤쪽 — 원본 글 파일이 빠지거나 바이트가 바뀌었다(받은 원본을 손대지 않는다)."""
     problems: list[str] = []
+    names = license_text_names()
     for path, pinned in sorted(license_texts().items()):
         file = root / path
         if not file.is_file():
-            problems.append(f"라이선스 전문 파일 빠짐 {path}")
+            problems.append(f"{names[path]} 파일 빠짐 {path}")
             continue
         actual = _sha256(file.read_bytes())
         if pinned != {actual}:
             expected = " · ".join(sorted(pinned))
-            problems.append(f"라이선스 전문 파일 바뀜 {path} sha256 {actual} ≠ {expected}")
+            problems.append(f"{names[path]} 파일 바뀜 {path} sha256 {actual} ≠ {expected}")
     return problems
 
 
@@ -591,6 +624,7 @@ def _inner_components(package: Bundled, path: str, facts: Facts) -> list[dict[st
         if inner.text is not None:
             sub["properties"] += [
                 {"name": "capa:license-text", "value": f"{PACK_DIR}/{inner.text.file}"},
+                {"name": "capa:license-text.kind", "value": text_kind(inner.text, inner.license)},
                 {"name": "capa:license-text.sha256", "value": inner.text.sha256},
                 {"name": "capa:license-text.origin", "value": inner.text.origin},
                 {"name": "capa:version-basis", "value": inner.text.basis},
@@ -776,7 +810,8 @@ def _head(facts: Facts) -> list[str]:
         f" 커밋 · 배포 ZIP 에 실림, sha256 `{facts.notice_sha}`). A 는 그 파일의"
         " 「## 이름 - 판」 절, B · C 는 끝의 「꾸러미가 아닌 결과물 파일 · 꾸러미 한 파일"
         " 안에 묶인 꾸러미」 절이다. B 가운데 그 절에 짧은 고지만 든 꾸러미는 원본 npm"
-        " 꾸러미의 라이선스 파일을 바이트 그대로 [`licenses/`](licenses/) 에 둔다(B-1).",
+        " 꾸러미의 라이선스 파일을 바이트 그대로 [`licenses/`](licenses/) 에 둔다(B-1 — 원본에"
+        " 라이선스 파일이 없으면 원본 고지 그대로).",
         f"- **지문.** 잠금 파일 sha256 `{facts.lock_sha}` · 결과물 {len(facts.release)}파일"
         f" · 지문 목록 `{LISTING_NAME}` sha256 `{facts.listing_sha}`. 어느 하나가 바뀌면"
         " 이 표가 낡는다(`--check`).",
@@ -837,7 +872,7 @@ def _table_b(facts: Facts) -> list[str]:
         for inner in inner_file.items:
             version = _inner_version(inner, facts.lock) or "판 표기 없음"
             kind = "전문" if inner.full_text else "짧은 고지(라이선스 이름 · 저작자)"
-            text = "" if inner.text is None else " · 원본 전문 B-1"
+            text = "" if inner.text is None else f" · {_b1_name(inner.text, inner.license)} B-1"
             lines.append(
                 f"| {where} | `{inner.name}` | {version} | {inner.license}"
                 f" | {kind} — `{notices.get(path, '')}`{text} |"
@@ -858,25 +893,35 @@ def _table_b1(facts: Facts) -> list[str]:
     ]
     if not rows:
         return []
+    files = len(license_texts())
+    notices = len({text.file for _, _, text in rows if not text.full})
+    title = f"원본 라이선스 전문 — {len(rows)}줄 · 파일 {files}개"
+    if notices:
+        title = (
+            f"원본 라이선스 글 — {len(rows)}줄 · 파일 {files}개(전문 {files - notices} ·"
+            f" 원본 고지 그대로 {notices})"
+        )
     lines = [
         "",
-        f"### B-1. 짧은 고지만 든 꾸러미의 원본 라이선스 전문 — {len(rows)}줄 · 파일"
-        f" {len(license_texts())}개",
+        f"### B-1. 짧은 고지만 든 꾸러미의 {title}",
         "",
         "결과물 고지에는 묶은 파일의 법적 주석(라이선스 이름 · 저작자)만 남는다. 그 꾸러미 원본의"
         " 라이선스 파일을 공개 npm 레지스트리 꾸러미에서 바이트 그대로 옮겨"
-        " [`licenses/`](licenses/) 에 둔다 — 생성물이 아니고 손대지 않는다. sha256 은 생성기가"
-        " 쥐고 있어 파일이 빠지거나 바뀌면 `--check` 빨간 줄이다. 판은 묶은 꾸러미 원본 저장소의"
-        " 잠금 파일에서 찾았고, 정확히 안 맞는 것은 판 근거 칸에 적는다.",
+        " [`licenses/`](licenses/) 에 둔다 — 생성물이 아니고 손대지 않는다. 원본에 라이선스 파일이"
+        " 없는 꾸러미는 원본이 적은 고지(README 의 라이선스 절 따위)를 그대로 옮기고 꼴 칸에"
+        " 「원본 고지 그대로(전문 파일 없음 — 라이선스)」 라 적는다 — 표준 라이선스 글을 지어 넣지"
+        " 않는다. sha256 은 생성기가 쥐고 있어 파일이 빠지거나 바뀌면 `--check` 빨간 줄이다. 판은"
+        " 묶은 꾸러미 원본 저장소의 잠금 파일에서 찾았고, 정확히 안 맞는 것은 판 근거 칸에 적는다.",
         "",
-        "| 묶은 꾸러미 | 안에 든 꾸러미 | 판 | 전문 파일 | sha256 | 원본 | 판 근거 |",
-        "|---|---|---|---|---|---|---|",
+        "| 묶은 꾸러미 | 안에 든 꾸러미 | 판 | 파일 | sha256 | 꼴 | 원본 | 판 근거 |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for path, inner, text in rows:
         version = _inner_version(inner, facts.lock) or "판 표기 없음"
         lines.append(
             f"| `{_host_name(path)}` | `{inner.name}` | {version}"
-            f" | [`{text.file}`]({text.file}) | `{text.sha256}` | {text.origin} | {text.basis} |"
+            f" | [`{text.file}`]({text.file}) | `{text.sha256}`"
+            f" | {text_kind(text, inner.license)} | {text.origin} | {text.basis} |"
         )
     return lines
 
@@ -1000,7 +1045,8 @@ def main(argv: Sequence[str] | None = None, root: Path = PROJECT_ROOT) -> int:
         for path, text in outputs.items()
         if not (root / path).is_file() or (root / path).read_text(encoding="utf-8") != text
     )
-    # 전문 파일은 손으로 받은 원본이라 짓지도 지우지도 않는다(빠짐 · 바뀜은 빨간 줄 5).
+    # 원본 글 파일(전문 · 원본 고지 그대로)은 손으로 받은 원본이라 짓지도 지우지도 않는다(빠짐 ·
+    # 바뀜은 빨간 줄 5).
     extra = sorted(present - set(outputs) - set(license_texts()))
     if args.check:
         if stale or extra:

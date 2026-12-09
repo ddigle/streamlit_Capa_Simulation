@@ -1115,11 +1115,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/buffer.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "전문"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1159,11 +1163,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/buffer.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "전문"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1203,7 +1211,7 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             }
           ]
         },
@@ -1231,11 +1239,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/is-buffer.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "전문"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1275,11 +1287,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/pad-left.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "전문"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1319,11 +1335,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/repeat-string.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "전문"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1363,11 +1383,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/native-promise-only.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "원본 고지 그대로(전문 파일 없음 — MIT)"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1407,11 +1431,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/polybooljs.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "전문"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1451,11 +1479,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/safe-buffer.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "전문"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1495,11 +1527,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/assert.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "전문"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1539,11 +1575,15 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             },
             {
               "name": "capa:license-text",
               "value": "docs/react/import_pack/licenses/object-assign.txt"
+            },
+            {
+              "name": "capa:license-text.kind",
+              "value": "전문"
             },
             {
               "name": "capa:license-text.sha256",
@@ -1583,7 +1623,7 @@
             },
             {
               "name": "capa:version-note",
-              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 전문 파일이 있는 꾸러미의 판 근거는 B-1"
+              "value": "판은 plotly.js v3.7.0 태그의 잠금 파일 둘(package-lock.json · stackgl_modules/package-lock.json)에서 찾음(묶은 파일 안 법적 주석에 판이 적힌 것은 native-promise-only · maplibre-gl 뿐) — 원본 글 파일이 있는 꾸러미의 판 근거는 B-1"
             }
           ]
         }

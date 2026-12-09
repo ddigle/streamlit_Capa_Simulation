@@ -5162,7 +5162,8 @@
   파일을 잠자는 채로 함께 싣습니다. C-DEP 칸만 켜면 바뀌어서 가장 빠릅니다.」) — 아래 2026-11-30 결정 3 의 「반입 규정 「됨」 답 전에는 결과물을
   갈래에만」 에서 「됨」 을 이 결정으로 본다(선례 — 같은 React · 그림 엔진이 이미 지금 앱 Streamlit 꾸러미 안에 실려 운영 이미지에 있다). 2026-12-01
   R2 의 반입 물음(첨부 다섯)은 보내지 않는다. **조건 넷** — ① 배포마다 꾸러미 목록(CycloneDX SBOM) · 사람이 읽는 표 · 라이선스 전문을 그 판과
-  함께 저장소에 남긴다(`docs/react/import_pack/` — `scripts/build_frontend_import_pack.py`, 전문은 결과물 고지 파일 `frontend/release/.vite/license.md`)
+  함께 저장소에 남긴다(`docs/react/import_pack/` — `scripts/build_frontend_import_pack.py`, 전문은 결과물 고지 파일 `frontend/release/.vite/license.md` 와,
+  그 고지에 짧은 고지만 든 꾸러미는 원본 파일을 옮긴 `docs/react/import_pack/licenses/` — 원본에 라이선스 파일이 없는 `native-promise-only` 는 원본 고지 그대로(전문 파일 없음 — MIT))
   ② 라이선스 빨간 줄 검사 · 공개 취약점 검사를 빌드마다 돌린다(사외 CI `frontend` 작업 — 빨간 줄은 막고, `npm audit` 은 막지 않고 결과를 기록으로)
   ③ 사내 규정을 나중에 찾으면 그 규정을 따른다 ④ 결과물은 칸(`CAPA_FRONTEND`)을 넣는 날 전까지 잠자는 파일이다. 같은 날 사용자 답 — 12-08 판
   `202612081309` 은 사내 적용이 끝났다.

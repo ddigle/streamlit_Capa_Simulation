@@ -123,6 +123,28 @@ def test_the_plotly_inner_versions_follow_the_host_version_they_were_found_for(
     ]
 
 
+def test_a_notice_without_a_licence_file_is_not_called_a_full_text() -> None:
+    """native-promise-only 는 원본에 라이선스 파일이 없어 README 의 라이선스 절을 그대로 둔다 —
+    표 B · B-1 · 꾸러미 목록이 그것을 「전문」 이라 부르지 않고 「원본 고지 그대로(전문 파일 없음 —
+    MIT)」 라 부른다. 나머지 여덟 파일만 전문이다."""
+    name = "원본 고지 그대로(전문 파일 없음 — MIT)"
+    items = pack.INNER[_PLOTLY_FILE].items
+    notices = {inner.name for inner in items if inner.text is not None and not inner.text.full}
+    table = (PROJECT_ROOT / pack.TABLE_NAME).read_text(encoding="utf-8")
+    rows = [line for line in table.splitlines() if "`native-promise-only`" in line]
+    document = json.loads((PROJECT_ROOT / pack.SBOM_NAME).read_text(encoding="utf-8"))
+    plotly = next(c for c in document["components"] if c["name"] == "plotly.js-dist-min")
+    npo = next(c for c in plotly["components"] if c["name"] == "native-promise-only")
+
+    assert notices == {"native-promise-only"}
+    assert len(rows) == 2 and all(name in row and "전문 B-1" not in row for row in rows), rows
+    assert "| 전문 |" not in rows[1]
+    assert "(전문 8 · 원본 고지 그대로 1)" in table
+    kinds = {p["name"]: p["value"] for p in npo["properties"]}
+    assert kinds["capa:license-text.kind"] == name
+    assert set(pack.license_text_names().values()) == {"라이선스 전문", name}
+
+
 # ---------------------------------------------------------------- 합성 입력
 _INTEGRITY = "sha512-" + base64.b64encode(bytes(range(64))).decode()
 
@@ -427,3 +449,31 @@ def test_a_short_notice_without_text_or_a_moved_host_is_a_red_line(
     monkeypatch.setattr(pack, "INNER", inner)
 
     assert pack.red_lines(with_text, pack.read_facts(with_text)) == [expected]
+
+
+def test_a_missing_notice_kept_as_is_is_named_as_a_notice(
+    with_text: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """원본에 라이선스 파일이 없어 고지를 그대로 둔 파일은 표 · `--check` 가 전문이라 부르지
+    않는다."""
+    notice = pack.LicenseText(
+        "licenses/omega.txt",
+        hashlib.sha256(_OMEGA_TEXT).hexdigest(),
+        "합성 원본 omega-2.0.0.tgz 의 package/README.md 끝 절",
+        "합성 근거",
+        full=False,
+    )
+    item = pack.InnerItem("omega", "MIT", version="2.0.0", text=notice)
+    inner_file = pack.InnerFile(items=(item,), version_note="합성", host_version="1.0.0")
+    monkeypatch.setattr(pack, "INNER", {_INNER_PATH: inner_file})
+    assert pack.main([], root=with_text) == 0
+
+    table = (with_text / pack.TABLE_NAME).read_text(encoding="utf-8")
+    title = "원본 라이선스 글 — 1줄 · 파일 1개(전문 0 · 원본 고지 그대로 1)"
+    assert f"### B-1. 짧은 고지만 든 꾸러미의 {title}" in table
+    assert "| 원본 고지 그대로(전문 파일 없음 — MIT) |" in table
+    (with_text / _OMEGA_FILE).unlink()
+    assert pack.main(["--check"], root=with_text) == 1
+    out = capsys.readouterr().out
+    assert f"원본 고지 그대로(전문 파일 없음 — MIT) 파일 빠짐 {_OMEGA_FILE}" in out
+    assert "라이선스 전문 파일 빠짐" not in out
