@@ -70,12 +70,14 @@ OFF = "운영 표에 넣지 않음"
 KINDS = (SAME, START, LIBRARY, NEW, OFF)
 
 # 환경변수처럼 보이는 이름의 꼴(끝이 `_` 인 머리 글자 — `CAPA_S3_` 같은 묶음 이름 — 는 뺀다).
-_NAME = re.compile(
-    r"^(CAPA_[A-Z0-9_]*[A-Z0-9]|ADFS_[A-Z0-9_]*[A-Z0-9]|JWT_SECRET_KEY|APP_ENV|HTTPS?_PROXY|NO_PROXY)$"
+# 머리 밖 이름 둘은 운영 문서가 C-DEP 환경변수 표에 넣을 수 있다고 적은 것이다(BDQ 패키지
+# 토큰 · glibc 아레나).
+_NAME_PATTERN = (
+    r"CAPA_[A-Z0-9_]*[A-Z0-9]|ADFS_[A-Z0-9_]*[A-Z0-9]|JWT_SECRET_KEY|APP_ENV|HTTPS?_PROXY|NO_PROXY"
+    r"|BIGDATAQUERY_LOGIN_TOKEN|MALLOC_ARENA_MAX"
 )
-_DOC_NAME = re.compile(
-    r"\b(CAPA_[A-Z0-9_]*[A-Z0-9]|ADFS_[A-Z0-9_]*[A-Z0-9]|JWT_SECRET_KEY|APP_ENV|HTTPS?_PROXY|NO_PROXY)\b"
-)
+_NAME = re.compile(rf"^({_NAME_PATTERN})$")
+_DOC_NAME = re.compile(rf"\b({_NAME_PATTERN})\b")
 # 겉보기만 닮은 이름 — 환경변수가 아니다.
 LOOKALIKES = {
     "CAPA_RUN_RATE": "기준정보 열 이름(Core_Data 계약)",
@@ -238,6 +240,14 @@ TABLE: dict[str, Row] = {
     "HTTP_PROXY": Row(LIBRARY, (), "프록시"),
     "HTTPS_PROXY": Row(LIBRARY, (), "프록시"),
     "NO_PROXY": Row(LIBRARY, (), "프록시"),
+    "MALLOC_ARENA_MAX": Row(LIBRARY, (), "glibc 할당기 아레나 — 이미지 값을 표 값이 덮음"),
+    # BDQ 패키지가 토큰 파일보다 먼저 읽는 칸 — 우리 쪽은 두 입구가 같은 공용 함수로 그 칸이
+    # 있는지만 본다.
+    "BIGDATAQUERY_LOGIN_TOKEN": Row(
+        SAME,
+        ("io/bdq_token.py::current_token", "io/bdq_token.py::environment_token_set"),
+        "패키지 토큰 — 「토큰 넣기」 잠금 · 지금 토큰 줄",
+    ),
     # 새 서버만.
     "CAPA_WEB_HEAVY_LIMIT": Row(NEW, ("api/heavy_gate.py::from_env",), "무거운 요청 동시 수"),
     "CAPA_WEB_HEAVY_WAIT_SECONDS": Row(NEW, ("api/heavy_gate.py::from_env",), "무거운 요청 대기"),
