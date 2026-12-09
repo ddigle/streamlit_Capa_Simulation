@@ -400,6 +400,7 @@ def test_a_baseline_freezes_the_plan_it_was_shown_and_refuses_a_changed_one(host
     # 따로 본다(worklog probe_freeze.py — 다섯 목표 8 · 12 · 21 · 46 · 150행 같음).
     saved = load_shortening_baseline(database, listed[0].baseline_id).summary
     opened = shortening_view.open_view({"today": TODAY.isoformat()})
+    assert opened.source is not None
     assert saved.plan_today == opened.plan.today == TODAY
     assert (saved.start_month, saved.end_month) == (opened.months[0], opened.months[-1])
     assert saved.schedule_basis == opened.plan.basis
