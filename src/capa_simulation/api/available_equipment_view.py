@@ -178,8 +178,9 @@ def open_view(query: Mapping[str, str]) -> Opened:
     try:
         sim = database()
         ref = calc_entry.parse_source(query.get("source"))
+        source: CalcSource | None
         try:
-            source: CalcSource | None = calc_entry.open_source(sim, ref)
+            source = calc_entry.open_source(sim, ref)
             selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
         except calc_entry.NoRevision:
             source = None
