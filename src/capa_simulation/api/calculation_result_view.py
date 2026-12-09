@@ -1281,19 +1281,29 @@ def required_file(
 def securement(ctx: Context, *, shared: Sequence[str]) -> tuple[pd.DataFrame, list[str], list[str]]:
     """확보율 표 — 결과 키 → 확보율 → 월 표 → 표시순서 → 공용 공정 거름(지금 화면 차례)."""
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
-    from capa_simulation.scenario_state import scenario_month_table
+    from capa_simulation.scenario_state import ActiveScenario, scenario_month_table
     from capa_simulation.services.display_order import apply_display_order
     from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_SECUREMENT
     from capa_simulation.services.securement_rate import securement_rate_to_month_table
     from capa_simulation.services.simulation_cache import get_scenario_securement_rate
 
+    # 월 표 자르기는 `ActiveScenario` 꼴을 받는다 — 활성 dict 의 네 칸을 그 꼴로 옮겨 넘긴다.
+    active = ctx.source.active
     try:
         rate = get_scenario_securement_rate(
             ctx.key,
             _scenario_tables=ctx.tables,
             _reference_tables=ctx.references,
-            _available_equipment=scenario_month_table(  # type: ignore[arg-type]
-                ctx.source.active, "RQ_EQP_AVBL", ctx.start, ctx.end
+            _available_equipment=scenario_month_table(
+                ActiveScenario(
+                    reference_version=active["reference_version"],
+                    revision=active["revision"],
+                    content_token=active["content_token"],
+                    tables=active["tables"],
+                ),
+                "RQ_EQP_AVBL",
+                ctx.start,
+                ctx.end,
             ),
         )
         table = apply_display_order(
