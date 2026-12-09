@@ -27,6 +27,10 @@ from test_equipment_pages import PROJECT_ROOT, _page_script
 from test_space_layout_editor_page import _label_master, _save_labels_elsewhere
 from test_space_layout_rename import _bundle_master
 from test_space_unit_search import _fleet as _search_fleet
+from test_space_unit_search import (
+    _search,
+    calls,  # noqa: F401 — 픽스처를 이 모듈에 들인다
+)
 from test_web_space_overlay import Api
 
 from capa_simulation.api.space_draft import STORE, plain_text
@@ -36,7 +40,6 @@ from capa_simulation.services.equipment_samples import sample_equipment_master
 
 PAGE = PROJECT_ROOT / "app_pages" / "space_status.py"
 FAKE_APPLY_KEY = "test_fake_editor_apply"
-SEARCH_KEY = "space_status_unit_search"
 
 
 @pytest.fixture(autouse=True)
@@ -71,14 +74,16 @@ def _saved(database: Path, master: Any) -> Path:
 # --------------------------------------------------------------------------- 설비 찾기
 @pytest.mark.parametrize("name", ["TRAY-01", "N-01", "OUT-01", "MOD-1C"])
 def test_the_search_miss_notice_is_the_page_text(
-    tmp_path: Path, editor_calls: list[dict[str, Any]], name: str
+    tmp_path: Path,
+    calls: list[dict[str, Any]],  # noqa: F811 — 들인 픽스처
+    name: str,
 ) -> None:
     """도면에 서지 않은 호기 · 모듈을 찾으면 지금 화면이 알림창에 내는 한 마디와 같은 글이고(맨 글),
-    모듈은 같은 층에 선 형제로 맞춘다."""
+    모듈은 같은 층에 선 형제로 맞춘다. 지금 화면은 FAB 도면 도구 줄 칸이 보낸 `find` 를 콜백으로
+    받는다(`test_space_unit_search` 대역)."""
     database = _saved(tmp_path / "space_search.duckdb", _search_fleet())
     app = AppTest.from_string(_page_script(PAGE, database), default_timeout=90).run()
-    app.selectbox(key=SEARCH_KEY).set_value(name).run()
-    assert not app.exception, [item.message for item in app.exception]
+    _search(app, name)
     page = [str(note.value) for note in flashed(app, "info")]
     api = Api(database)
     found = api.get("/views/space-status")["screen"]["search"]["targets"][name]

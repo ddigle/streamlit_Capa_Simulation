@@ -1,8 +1,9 @@
 // Purpose: Space 현황 — 편집기 섬(지금 editor.js 그대로) 위의 화면 전체.
-// 사이드바 「Space 도면」 상자(FAB 전체 · 층 바로 가기 · 설비 찾기 ·
+// 사이드바 「Space 도면」 상자(FAB 전체 · 층 바로 가기 ·
 // 배치 편집 · 공식과 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준 · 그룹), 본문(저장 안 한 배치 상자 · 도면 · 반출/이설 한 마디 ·
-// 층 목록과 층 사용 편집). 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
+// 층 목록과 층 사용 편집). 「설비 찾기」 칸은 FAB 도면 도구 줄(섬 — 후보는 도면 data `find`)이다. 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
 //   asOf → 기준일을 바꿔 다시 묻는다 · navigate → 그 층을 연다(비활성 층은 열지 않음, 층 사용 초안을 버리고 열기면 버림) ·
+//   find → 고른 설비의 층을 연다(비활성 층도 연다 · 맞춤 · 도면 밖 알림 — 지금 `_find_unit`, 층 사용 초안은 섬 확인 창의 답 discard) ·
 //   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다 — 「호기 정보」 창 칸이 막혀 거부되면 같은 epoch 에 막힌 칸 판정을 싣는다) ·
 //   sheetCheck(「호기 정보」 창 칸 「확인만」) → 서버 판정을 같은 epoch 편집기 data `sheetVerdict` 로 · 새로 막힌 칸 EQ-25 는 알림 칸으로 ·
 //   focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음) ·
@@ -515,6 +516,26 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     [call, query, target],
   )
 
+  // FAB 도면 도구 줄 「설비 찾기」 에서 고른 설비(섬 `find` — 지금 `_dispatch_find` → `_find_unit`). 그린 epoch 와 다른 값 · 후보 밖
+  // 이름 · 빈 이름은 버린다. 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 연다 — 묻지 않고 온 값은 초안을 두고 열지
+  // 않는다(지금 `_floor_opened`). 비활성 층도 연다(배너가 말한다). 도면 밖 호기면 알림 한 마디, 「필요 단축」 이면 맞춘 호기를 그
+  // 층 칸의 누른 호기로도 쥔다(지금 `_pick_unit` — 이번 누름).
+  const targets = view.data?.screen.search.targets
+  const findUnit = useCallback(
+    (value: Record<string, unknown> | null) => {
+      if (!value || value['epoch'] !== epoch || target.scope !== 'fab') return
+      const name = typeof value['name'] === 'string' ? value['name'] : ''
+      const found = name ? targets?.[name] : undefined
+      if (!found) return
+      const discard = value['discard'] === true
+      if (floorPending && !discard) return
+      if (found.message) notify('info', 'SP-SEARCH', found.message)
+      openTarget({ scope: 'floor', floor: found.floor }, { discard, focus: found.focus ? { id: found.focus } : null })
+      if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
+    },
+    [epoch, target, targets, floorPending, notify, openTarget, readsCommon, setPicked],
+  )
+
   const onEvent = useCallback(
     (event: IslandEvent) => {
       if (event.kind === 'state') {
@@ -535,6 +556,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         const entry = meta?.floors.find((floor) => floor.param === param)
         if (!entry || entry.inactive) return
         openTarget({ scope: 'floor', floor: param }, { discard: value['discard'] === true })
+      } else if (event.name === 'find') {
+        findUnit(value)
       } else if (event.name === 'focusHidden') {
         if (!value || value['epoch'] !== epoch || !meta?.focusHidden) return
         const why = value['covered'] === true ? meta.focusHidden.covered : meta.focusHidden.hidden
@@ -564,7 +587,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         })
       }
     },
-    [apply, checkSheet, epoch, meta, notify, openTarget, setPicked, target],
+    [apply, checkSheet, epoch, findUnit, meta, notify, openTarget, setPicked, target],
   )
 
   // 필요 단축 일정 「도면에서 보기」 도착 — 색 기준 = 필요 단축, 목표 = target(받을 수 있는 값만), 그 층의 칩 = proc, 누른
@@ -730,8 +753,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   }, [floorToggle, floorEditing, floorDraft, floorEditor.data, floorEditor.isFetching, forgetFloorDraft])
 
   const floors = meta?.floors ?? []
-  const targets = screen?.search.targets ?? {}
-  const names = Object.keys(targets)
   const jumpOptions = floors.filter((floor) => floor.selectable).map((floor) => floor.label)
   const currentLabel = target.scope === 'floor' ? floors.find((floor) => floor.param === target.floor)?.label ?? null : null
   const discardLabel = floorEditor.data?.openDiscardLabel ?? ''
@@ -763,28 +784,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           </Guarded>
         </div>
       </div>
-      {target.scope === 'fab' && screen ? (
-        <Guarded pending={floorPending} label={screen.search.label} discardLabel={discardLabel}>
-          {(locked) => (
-            <StSelect
-              label={screen.search.label}
-              placeholder={screen.search.label}
-              options={names}
-              value={null}
-              disabled={locked || names.length === 0}
-              onChange={(name) => {
-                const found = targets[name]
-                if (!found) return
-                if (found.message) notify('info', 'SP-SEARCH', found.message)
-                openTarget({ scope: 'floor', floor: found.floor }, { discard: floorPending, focus: found.focus ? { id: found.focus } : null })
-                // 색 기준 「필요 단축」 이면 맞춘 호기를 그 층 칸의 누른 호기로도 쥔다(지금 `_pick_unit` — 이번 누름).
-                if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
-              }}
-              testId="capa-space-search"
-            />
-          )}
-        </Guarded>
-      ) : null}
       {meta && meta.toggles.edit.visible !== false ? (
         <StToggle
           label={meta.toggles.edit.label}

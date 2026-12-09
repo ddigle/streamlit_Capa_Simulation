@@ -264,7 +264,7 @@ def _captured(render: Callable[..., Any], **kwargs: Any) -> EditorCall:
     되돌린다).
 
     이벤트 이름은 `on_<이름>_change` 콜백에서 떼어 낸다(지금 화면이 받는 출력 — `navigate` ·
-    `pick` · `apply` · `sheetCheck` · `asOf` · `focusHidden` · `printNote`)."""
+    `find` · `pick` · `apply` · `sheetCheck` · `asOf` · `focusHidden` · `printNote`)."""
     from capa_simulation.components import space_layout_editor as sle
 
     seen: list[EditorCall] = []
@@ -515,6 +515,47 @@ def _space_rows(status: pd.DataFrame, processes: tuple[str, ...] = ()) -> dict[s
         "unplaced": not_placed.loc[wants_layout],
         "excluded": not_placed.loc[~wants_layout],
     }
+
+
+def unit_find(context: SpaceContext) -> tuple[date, Mapping[str, Any]]:
+    """「설비 찾기」 후보(지금 화면 `_search_targets` 와 같은 표) — (후보의 자리 · 알림 날, 설비명 →
+    `UnitSearchTarget`). 날은 연 층이 그릴 날이다 — 연 층은 늘 보기라 색 기준 「필요 단축」 이면
+    오늘이고, 이 요청과 날이 다른 것은 FAB 배치 편집 중(필요 단축이 쉬어 세션 기준일)뿐이라 그때만
+    그날 표를 한 번 더 낸다(지금 화면 `search_as_of`). 요청 하나에 한 번 짓는다(`extras`)."""
+    held = context.extras.get("unit_find")
+    if held is not None:
+        return held  # type: ignore[no-any-return]
+    import pandas as pd
+
+    from capa_simulation.components.space_layout import unit_search_targets
+    from capa_simulation.services.simulation_cache import get_space_equipment_status
+
+    search_day = context.today if context.layer_requested else context.as_of
+    rows = (
+        context.rows
+        if search_day == context.as_of
+        else _space_rows(
+            get_space_equipment_status(context.equipment, context.downtime, as_of=search_day),
+            context.processes,
+        )
+    )
+    counted, located, exited = rows["counted"], rows["located"], rows["exited"]
+    hidden_modules = counted.loc[~counted.index.isin(located.index) & ~exited.loc[counted.index]]
+    hidden_wanted = hidden_modules["레이아웃표시"].eq("Y").fillna(False).astype(bool)
+    found = unit_search_targets(
+        placed=located,
+        unplaced=pd.concat([rows["unplaced"], hidden_modules.loc[hidden_wanted]]),
+        excluded=pd.concat([rows["excluded"], hidden_modules.loc[~hidden_wanted]]),
+        exited=rows["space"].loc[exited],
+    )
+    context.extras["unit_find"] = (search_day, found)
+    return search_day, found
+
+
+def find_floors(context: SpaceContext) -> dict[str, FloorKey]:
+    """FAB 도면(보기 · 편집) 도구 줄 「설비 찾기」 칸의 후보(부품 data `find` — 지금 화면
+    `find_units`) — 설비명 → 층(받은 차례 그대로 — 자연 정렬)."""
+    return {name: target.floor for name, target in unit_find(context)[1].items()}
 
 
 def _units(value: float) -> str:
@@ -976,8 +1017,9 @@ def fab_view(
     open_confirm: str = "",
 ) -> EditorCall:
     """FAB 전체 **뷰어** data(진입 **FV**). 보기는 저장본이다(저장 안 한 FAB 편집은 편집기와 저장
-    안 한 배치 상자가 말한다). `open_confirm` 은 층 사용 편집 초안이 있을 때 블록을 열기 전에 묻는
-    글이다(`floor_open_confirm`)."""
+    안 한 배치 상자가 말한다). `open_confirm` 은 층 사용 편집 초안이 있을 때 블록 · 도구 줄 「설비
+    찾기」 로 열기 전에 묻는 글이다(`floor_open_confirm`). 「설비 찾기」 후보는 data `find`
+    (`find_floors`)이고, 고르면 섬이 `find` 를 보낸다 — 화면이 받아 그 층을 연다."""
     from capa_simulation.api import space_layer
     from capa_simulation.components.space_layout_editor import render_fab_layout_viewer
 
@@ -1005,6 +1047,8 @@ def fab_view(
         on_as_of=_ignore,
         pending_save=pending_save,
         open_confirm=open_confirm,
+        find=find_floors(context),
+        on_find=_ignore,
     )
 
 
@@ -1041,7 +1085,8 @@ def fab_editor(
     context: SpaceContext, draft: SpaceDraft | None = None, *, open_confirm: str = ""
 ) -> EditorCall:
     """FAB 전체 **편집기** data(진입 **FE**) — 공식 설비 시나리오에서만 연다(G5). 서버 편집본의
-    FAB 대기분이 있으면 그것을 그린다."""
+    FAB 대기분이 있으면 그것을 그린다. 도구 줄 「설비 찾기」 후보(`find`)는 보기와 같다 — 적용하지
+    않은 편집이 있는 동안의 잠금은 섬 몫이다."""
     from capa_simulation.components.space_layout_editor import render_fab_layout_editor
 
     edit_mode = _edit_mode(context, draft)
@@ -1059,6 +1104,8 @@ def fab_editor(
         on_open=_ignore,
         pending_save=draft is not None and draft.has_changes(),
         open_confirm=open_confirm,
+        find=find_floors(context),
+        on_find=_ignore,
     )
 
 

@@ -21,6 +21,10 @@ import pandas as pd
 import pytest
 from asgi_driver import http
 from streamlit.testing.v1 import AppTest
+from test_space_unit_search import (
+    _search,
+    calls,  # noqa: F401 — 픽스처를 이 모듈에 들인다
+)
 from test_web_space_editor import (
     EDGE_INACTIVE_FLOOR,
     _canonical,
@@ -62,7 +66,7 @@ def _fresh(tmp_path: Path) -> Any:
 
 @pytest.fixture
 def captured(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    calls: list[dict[str, Any]] = []
+    calls: list[dict[str, Any]] = []  # noqa: F811 — 들인 픽스처 이름과 겹치는 지역 이름
 
     def stand_in(**kwargs: Any) -> None:
         calls.append({"key": kwargs["key"], "data": kwargs["data"]})
@@ -184,8 +188,10 @@ def _page_tables(app: AppTest) -> list[pd.DataFrame]:
 def test_screen_view_matches_the_page_fab_round(
     edge_fleet: Path, captured: list[dict[str, Any]]
 ) -> None:
-    """FAB 전체 첫 회차 — 층 목록 두 표 · 설비 찾기 · 층 바로 가기 · 카드가 지금 화면과 같다."""
-    page, _ = _page_run(edge_fleet, captured, floor=None)
+    """FAB 전체 첫 회차 — 층 목록 두 표 · 설비 찾기 · 층 바로 가기 · 카드가 지금 화면과 같다.
+    「설비 찾기」 칸은 FAB 도면 도구 줄(섬)이라 후보는 도면 data `find` 와 같은 차례이고, 「Space
+    도면」 상자에는 찾기 줄이 없다(지금 화면도 상자에서 걷음)."""
+    page, fab = _page_run(edge_fleet, captured, floor=None)
     view = _get(_api(edge_fleet), "/views/space-status")
     screen = view["screen"]
     tables = _page_tables(page)
@@ -197,8 +203,10 @@ def test_screen_view_matches_the_page_fab_round(
         assert list(mine.columns) == list(frame.columns)
         assert _records(mine) == _records(frame)
     assert screen["floorList"]["inactiveLabel"] == "비활성 층 1개"
-    search = page.selectbox(key=UNIT_SEARCH_KEY)
-    assert list(screen["search"]["targets"]) == list(search.options)
+    assert fab["data"]["scope"] == "fab"
+    assert list(screen["search"]["targets"]) == [unit[0] for unit in fab["data"]["find"]["units"]]
+    assert not [box for box in page.selectbox if box.key == UNIT_SEARCH_KEY]
+    assert screen["search"]["label"] not in [row[1] for row in view["blocks"]["space_status/box"]]
     jump = page.selectbox(key=FLOOR_JUMP_FAB_KEY)
     inactive = floor_label(EDGE_INACTIVE_FLOOR)
     assert inactive not in jump.options
@@ -237,10 +245,12 @@ def test_floor_list_rows_carry_the_floor_they_open(edge_fleet: Path) -> None:
 
 
 def test_search_targets_open_the_floor_the_page_opens(
-    edge_fleet: Path, captured: list[dict[str, Any]]
+    edge_fleet: Path,
+    calls: list[dict[str, Any]],  # noqa: F811 — 들인 픽스처
 ) -> None:
     """「설비 찾기」 로 고른 설비마다 열 층 · 맞출 호기 · 안내 한 마디가 지금 화면 콜백과 같다 —
-    도면 밖 호기(미배치 · 레이아웃 제외)는 그 층을 열고 까닭 한 마디를 낸다."""
+    도면 밖 호기(미배치 · 레이아웃 제외)는 그 층을 열고 까닭 한 마디를 낸다. 지금 화면은 FAB 도면
+    도구 줄 칸이 보낸 `find` 를 콜백으로 받는다(`test_space_unit_search` 대역)."""
     view = _get(_api(edge_fleet), "/views/space-status")
     targets = view["screen"]["search"]["targets"]
     unplaced = targets["DEMO-EDGE-U2"]
@@ -248,10 +258,35 @@ def test_search_targets_open_the_floor_the_page_opens(
     assert "미배치(좌표 없음)" in unplaced["message"]
     placed = next(item for item in targets.values() if item["place"] == "placed")
     assert placed["message"] is None and placed["focus"]
-    page, _ = _page_run(edge_fleet, captured, floor=None)
-    page.selectbox(key=UNIT_SEARCH_KEY).set_value("DEMO-EDGE-U2").run()
+    page, _ = _page_run(edge_fleet, calls, floor=None)
+    _search(page, "DEMO-EDGE-U2")
     assert page.session_state["space_status_selected_building"] == "C2"
     assert page.session_state["space_status_selected_floor"] == "2F"
+
+
+def test_the_fab_find_rides_the_drawing_and_asks_like_a_block_while_a_floor_draft_waits(
+    edge_fleet: Path,
+) -> None:
+    """「설비 찾기」 칸은 FAB 도면 섬 도구 줄이다 — 후보는 도면 data `find`(층 이름 한 번씩 · 줄마다
+    층 번호)이고 화면 묶음 후보(열 층 · 맞춤 · 알림)와 이름 · 층이 같다. 층 사용 초안을 든 화면
+    (`openConfirm=1`)이면 블록 열기와 같은 확인 글(`{target}` 은 그 설비의 층)이 실려 섬이 묻고
+    「확인」 을 `discard` 로 보낸다. 섬이 보내는 `find` 는 이벤트 목록에 있다."""
+    from capa_simulation.components.space_floor_list import FLOOR_OPEN_CONFIRM
+
+    app = _api(edge_fleet)
+    targets = _get(app, "/views/space-status")["screen"]["search"]["targets"]
+    for path in ("/space/fab/view", "/space/fab/view?openConfirm=1"):
+        editor = _get(app, path)["editor"]
+        found = editor["data"]["find"]
+        assert "find" in editor["events"]
+        assert [unit[0] for unit in found["units"]] == list(targets)
+        assert {
+            name: floor_param(space_editor.parse_floor(found["floors"][index].replace(" ", "-")))
+            for name, index in found["units"]
+        } == {name: item["floor"] for name, item in targets.items()}
+        confirm = editor["data"]["openConfirm"]
+        assert confirm == (FLOOR_OPEN_CONFIRM if path.endswith("=1") else "")
+    assert "{target}" in FLOOR_OPEN_CONFIRM
 
 
 # --------------------------------------------------------------------------- 층 사용

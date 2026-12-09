@@ -9,7 +9,8 @@
 
 - `GET /views/space-status` — FAB 전체 화면 묶음: 지문 덩이(`blocks` — 등록표
   `scripts/fp_registry.json` 의 `space_status/*`) · 화면 재료(`screen` — 층 목록 두 표 ·
-  「설비 찾기」 후보와 자리 · 「Space 조건」 카드 · 「Space 도면」 상자 칸 · 반출/이설 한 마디) ·
+  「설비 찾기」 후보마다 열 층 · 맞춤 · 알림(칸은 FAB 도면 섬 도구 줄 — 후보는 도면 data
+  `find`) · 「Space 조건」 카드 · 「Space 도면」 상자 칸 · 반출/이설 한 마디) ·
   `meta`(오늘 · 입력 정체 — 지문 대조).
 - `GET /space/floor-states` · `PUT /space/floor-states` — 층 사용 편집표 재료와 저장(버전 대조 ·
   호기 남은 층 끄기 확인 · 감사 `data_floor_state_save`).
@@ -186,44 +187,22 @@ def _table_payload(frame: pd.DataFrame) -> dict[str, Any]:
 
 # --------------------------------------------------------------------------- 설비 찾기
 def search_targets(context: SpaceContext) -> dict[str, Any]:
-    """「설비 찾기」 후보(`_search_targets` 와 같은 표) → 설비명마다 열 층 · 자리 · 맞출 호기 ·
-    도면에 서지 않은 까닭 한 마디(`_search_miss`). 후보의 자리 · 알림 날은 연 층이 그릴 날이다 —
-    연 층은 늘 보기라 색 기준 「필요 단축」 이면 오늘이고, 이 요청과 날이 다른 것은 FAB 배치 편집
-    중(필요 단축이 쉬어 세션 기준일)뿐이라 그때만 그날 표를 한 번 더 낸다(지금 화면
-    `search_as_of`)."""
-    import pandas as pd
-
+    """「설비 찾기」 후보(`space_editor.unit_find` — 지금 `_search_targets` 와 같은 표) → 설비명마다
+    열 층 · 자리 · 맞출 호기 · 도면에 서지 않은 까닭 한 마디(`_search_miss`). 칸은 FAB 도면 도구 줄
+    섬의 것이고(후보는 도면 data `find`), 섬이 고른 이름(`find`)을 화면이 이 표로 연다. 후보의
+    자리 · 알림 날은 연 층이 그릴 날이다(`unit_find`)."""
     from capa_simulation.api.space_draft import plain_text
-    from capa_simulation.api.space_editor import _space_rows
+    from capa_simulation.api.space_editor import unit_find
     from capa_simulation.components.literal_markdown import quoted
     from capa_simulation.components.space_layout import (
         SEARCH_EXCLUDED,
         SEARCH_EXITED,
         SEARCH_PLACED,
         SEARCH_UNPLACED,
-        unit_search_targets,
     )
     from capa_simulation.services.fab_layout import floor_label, floor_param
-    from capa_simulation.services.simulation_cache import get_space_equipment_status
 
-    search_day = context.today if context.layer_requested else context.as_of
-    rows = (
-        context.rows
-        if search_day == context.as_of
-        else _space_rows(
-            get_space_equipment_status(context.equipment, context.downtime, as_of=search_day),
-            context.processes,
-        )
-    )
-    counted, located, exited = rows["counted"], rows["located"], rows["exited"]
-    hidden_modules = counted.loc[~counted.index.isin(located.index) & ~exited.loc[counted.index]]
-    hidden_wanted = hidden_modules["레이아웃표시"].eq("Y").fillna(False).astype(bool)
-    found = unit_search_targets(
-        placed=located,
-        unplaced=pd.concat([rows["unplaced"], hidden_modules.loc[hidden_wanted]]),
-        excluded=pd.concat([rows["excluded"], hidden_modules.loc[~hidden_wanted]]),
-        exited=rows["space"].loc[exited],
-    )
+    search_day, found = unit_find(context)
     day = search_day.isoformat()
     out: dict[str, Any] = {}
     for name, target in found.items():
@@ -343,11 +322,11 @@ def blocks(
     *,
     compare: bool,
     tables: Mapping[str, pd.DataFrame],
-    targets: Mapping[str, Any],
     pending: bool,
 ) -> dict[str, Any]:
     """지문 덩이(등록표 `space_status/*` 의 `api.block`) — 지금 화면이 FAB 전체 첫 회차에 그린 것과
-    같은 자리 · 같은 값."""
+    같은 자리 · 같은 값. 「설비 찾기」 는 「Space 도면」 상자(`box`)가 아니라 FAB 도면 data
+    `find`(`fab.viewer`)다(지금 화면이 칸을 도면 도구 줄로 옮김)."""
     from capa_simulation.api import space_editor
     from capa_simulation.services.fab_layout import floor_label
     from capa_simulation.services.floor_state import selectable_floor_keys
@@ -365,7 +344,6 @@ def blocks(
             None,
             *[floor_label(key) for key in selectable_floor_keys(context.floor_states, keep=None)],
         ),
-        _widget_row("selectbox", UNIT_SEARCH_LABEL, None, not targets, None, *targets),
     ]
     edit = toggles["edit"]
     if edit["visible"]:
@@ -617,7 +595,7 @@ def screen_view(
         context, compare=compare, layer_columns=fab["columns"] if fab is not None else None
     )
     targets = search_targets(context)
-    made = blocks(context, compare=compare, tables=tables, targets=targets, pending=pending)
+    made = blocks(context, compare=compare, tables=tables, pending=pending)
     inactive = tables["inactive"]
     query = context.extras.get("query") or {}
     level = (

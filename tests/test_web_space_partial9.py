@@ -28,6 +28,7 @@ from streamlit.testing.v1 import AppTest
 from test_space_color_basis_page import _open_floor as _color_floor
 from test_space_fader_page import AS_OF_KEY, RELEASE_KEY
 from test_space_fader_page import _open as _fader_floor
+from test_space_unit_search import calls  # noqa: F401 — 픽스처를 이 모듈에 들인다
 
 from capa_simulation import settings
 from capa_simulation.api import (
@@ -121,7 +122,7 @@ def _canonical(value: object) -> Any:
     return json.loads(json.dumps(value, sort_keys=True, ensure_ascii=False, default=str))
 
 
-def _page_floor(calls: list[dict[str, Any]]) -> dict[str, Any]:
+def _page_floor(calls: list[dict[str, Any]]) -> dict[str, Any]:  # noqa: F811
     view = next(call for call in reversed(calls) if call.get("scope") == "floor")
     return {key: value for key, value in view.items() if key != "key"}
 
@@ -484,23 +485,25 @@ def test_two_floors_outside_their_canvas_alert_and_widen_one_floor_at_a_time_lik
 # ---------------------------------------------------------------- 설비 찾기 — 연 층이 그릴 날
 @pytest.mark.parametrize(("shift", "name"), [(60, "SOON-OUT"), (-60, "PAST-OUT")])
 def test_the_search_judges_on_the_day_the_opened_floor_draws_while_the_fab_is_edited(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shift: int, name: str
+    tmp_path: Path,
+    calls: list[dict[str, Any]],  # noqa: F811 — 들인 픽스처
+    shift: int,
+    name: str,
 ) -> None:
     """색 기준 「필요 단축」 · FAB 배치 편집 중(필요 단축이 쉬어 FAB 은 세션 기준일)에 찾아도 후보의
     자리 · 알림 날은 연 층이 그릴 날(오늘)이다 — 지금 화면 `search_as_of`. 그 날 그리는 호기
     (SOON-OUT)는 맞춤만, 그 날 빠진 호기(PAST-OUT)는 「오늘에 반출/이설 마침」 알림이 지금 화면과
-    같은 글이고, 연 층 도면은 오늘로 선다."""
+    같은 글이고, 연 층 도면은 오늘로 선다. 지금 화면은 FAB 도면 도구 줄 칸이 보낸 `find` 를
+    콜백으로 받는다(`test_space_unit_search` 대역)."""
     from alert_marks import flashed
-    from space_editor_js import install_fake_editor
     from test_space_shortening_layer_page import _turn_on
     from test_space_unit_search import AS_OF_KEY as SEARCH_AS_OF_KEY
-    from test_space_unit_search import SEARCH_KEY, _exiting_fleet
+    from test_space_unit_search import _exiting_fleet, _search
     from test_space_unit_search import _open as _search_floor
-    from test_web_space_overlay import FAKE_APPLY_KEY, Api
+    from test_web_space_overlay import Api
 
     from capa_simulation.api.space_draft import plain_text
 
-    install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
     today = date.today()
     later = (today + timedelta(days=shift)).isoformat()
     page = _search_floor(tmp_path, fleet=_exiting_fleet(today))
@@ -508,8 +511,7 @@ def test_the_search_judges_on_the_day_the_opened_floor_draws_while_the_fab_is_ed
     _turn_on(page.run())
     page.toggle(key="space_fab_edit_mode").set_value(True).run()
     assert not page.exception
-    page.selectbox(key=SEARCH_KEY).set_value(name).run()
-    assert not page.exception
+    _search(page, name)
     page_notes = [plain_text(str(item.value)) for item in flashed(page, "info")]
 
     api = Api(Path(settings.EQUIPMENT_DUCKDB_PATH))

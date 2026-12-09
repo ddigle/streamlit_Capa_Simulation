@@ -72,6 +72,7 @@ const SCREEN_VIEW = {
         'DEMO-AVI-001': { floor: 'C4-2F', place: 'unplaced', focus: null, message: '「DEMO-AVI-001」 C4 2F · 미배치(좌표 없음)' },
         'DEMO-AVI-003': { floor: 'C4-2F', place: 'placed', focus: 'DEMO-AVI-003', message: null },
         'DEMO-LGR-002': { floor: 'C1-2F', place: 'placed', focus: 'DEMO-LGR-002', message: null },
+        'DEMO-OFF-001': { floor: 'C5-6F', place: 'placed', focus: 'DEMO-OFF-001', message: null },
       },
     },
     card: {
@@ -658,32 +659,80 @@ describe('Space 현황 화면', () => {
     await waitFor(() => expect(requested.some((line) => line.includes('/space/floors/C1-2F/view'))).toBe(true))
   })
 
-  it('설비 찾기 — 퍼지 거름으로 고르면 그 층을 맞춤(focus)과 함께 열고, 도면 밖 호기면 알림 한 마디를 낸다', async () => {
-    const { view, floors, notices } = setup()
-    await waitFor(() => expect(view.getByTestId('capa-space-search')).toBeTruthy())
-    const search = view.getByTestId('capa-space-search')
-    fireEvent.mouseDown(search)
-    fireEvent.change(search, { target: { value: 'avi1' } })
-    fireEvent.keyDown(search, { key: 'Enter' })
+  // FAB 도면 도구 줄 「설비 찾기」 칸은 섬(editor.js)의 것이다 — 시험은 섬이 보내는 `find`({epoch, name, discard})를 대역으로 쏜다.
+  async function find(calls: ComponentArgs[], value: Record<string, unknown>) {
+    await act(async () => {
+      calls.at(-1)?.setTriggerValue('find', value)
+      await Promise.resolve()
+    })
+  }
+  // 「FAB 전체」 로 돌아가 FAB 섬이 다시 설 때까지 — 층에서 돌아오면 섬이 새로 서므로(앞 섬의 다리는 닫힘) 새 부름을 기다린다.
+  async function backToFab(view: ReturnType<typeof setup>['view'], calls: ComponentArgs[]) {
+    const before = calls.length
+    fireEvent.click(view.getByTestId('capa-space-fab'))
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before))
+    await waitFor(() => expect(calls.at(-1)?.data['epoch']).toBe('fab|1'))
+  }
+
+  it('설비 찾기 — 사이드바 상자에는 칸이 없고, FAB 도면 섬이 보낸 find 로 그 층을 맞춤(focus)과 함께 열며 도면 밖 호기면 알림 한 마디를 낸다', async () => {
+    const { view, calls, floors, notices } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-table')).toBeTruthy())
+    await waitFor(() => expect(calls.at(-1)?.data['epoch']).toBe('fab|1'))
+    expect(view.queryByTestId('capa-space-search')).toBeNull()
+    expect(view.queryByText('설비 찾기')).toBeNull()
+    await find(calls, { epoch: 'fab|1', name: 'DEMO-AVI-001', discard: false })
     await waitFor(() => expect(floors.at(-1)).toBe('C4-2F'))
     expect(notices.at(-1)?.text).toContain('미배치(좌표 없음)')
-    fireEvent.click(view.getByTestId('capa-space-fab'))
-    await waitFor(() => expect(view.getByTestId('capa-space-search')).toBeTruthy())
-    const again = view.getByTestId('capa-space-search')
-    fireEvent.mouseDown(again)
-    fireEvent.change(again, { target: { value: 'lgr2' } })
-    fireEvent.keyDown(again, { key: 'Enter' })
+    await backToFab(view, calls)
+    await find(calls, { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: false })
     await waitFor(() => expect(requested.some((line) => line.includes('focus=DEMO-LGR-002'))).toBe(true))
+    // 비활성 층도 연다(블록 누름 navigate 와 다름 — 지금 `_find_unit` 이 배너와 함께 연다).
+    await backToFab(view, calls)
+    await find(calls, { epoch: 'fab|1', name: 'DEMO-OFF-001', discard: false })
+    await waitFor(() => expect(floors.at(-1)).toBe('C5-6F'))
+  })
+
+  it('설비 찾기 — 그린 epoch 와 다른 값(옛 칸) · 후보 밖 이름 · 빈 이름은 층을 열지 않는다(지금 `_dispatch_find` · `_find_unit`)', async () => {
+    const { view, calls, floors, notices } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-table')).toBeTruthy())
+    await waitFor(() => expect(calls.at(-1)?.data['epoch']).toBe('fab|1'))
+    await find(calls, { epoch: 'fab|old', name: 'DEMO-LGR-002', discard: false })
+    await find(calls, { epoch: 'fab|1', name: 'NOT-A-UNIT', discard: false })
+    await find(calls, { epoch: 'fab|1', name: '', discard: false })
+    await find(calls, { epoch: 'fab|1' })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(floors.filter((floor) => floor !== null)).toEqual([])
+    expect(notices.some((notice) => notice.code === 'SP-SEARCH')).toBe(false)
+    expect(requested.some((line) => line.includes('/space/floors/'))).toBe(false)
+  })
+
+  it('설비 찾기 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 열고 초안을 버린다, 묻지 않고 온 값은 초안을 두고 열지 않는다', async () => {
+    const { view, calls, floors } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-floor-edit'))
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
+    const box = view.getByTestId('capa-space-floor-editor').querySelector('tr[data-floor=C1-2F] input[type=checkbox]') as HTMLInputElement
+    fireEvent.click(box)
+    await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
+    // 초안이 서면 도면 요청이 블록 · 찾기 열기 확인 글을 달라고 묻는다(섬 data `openConfirm`).
+    await waitFor(() => expect(requested.some((line) => line.includes('/space/fab/view') && line.includes('openConfirm=1'))).toBe(true))
+    await find(calls, { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: false })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    // 거절된 열기 — 층을 열지 않고 맞춤 대상을 남기지 않는다(지금 `_floor_opened` 가 거짓이면 `_find_unit` 이 멈춤).
+    expect(floors.filter((floor) => floor !== null)).toEqual([])
+    expect(requested.some((line) => line.includes('focus='))).toBe(false)
+    expect(view.getByText('바뀐 층 1개')).toBeTruthy()
+    await find(calls, { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: true })
+    await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
+    expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
   })
 
   it('색 기준 「필요 단축」 에서 설비 찾기 — 맞춘 호기를 그 층 칸의 누른 호기(이번 누름)로도 쥔다(지금 _pick_unit)', async () => {
     screenValues.getState().set('space_status::basis', SHORT)
-    const { view, floors } = setup()
-    await waitFor(() => expect(view.getByTestId('capa-space-search')).toBeTruthy())
-    const search = view.getByTestId('capa-space-search')
-    fireEvent.mouseDown(search)
-    fireEvent.change(search, { target: { value: 'lgr2' } })
-    fireEvent.keyDown(search, { key: 'Enter' })
+    const { view, calls, floors } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-table')).toBeTruthy())
+    await waitFor(() => expect(calls.at(-1)?.data['epoch']).toBe('fab|1'))
+    await find(calls, { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: false })
     await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
     await waitFor(() =>
       expect(requested.some((line) => line.includes('/space/floors/C1-2F/view') && line.includes('picked=DEMO-LGR-002') && line.includes('pickedNow=1'))).toBe(true),

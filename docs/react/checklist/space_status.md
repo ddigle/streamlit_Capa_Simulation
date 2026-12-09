@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 493(확신 상 40 · 중 243 · 하 210) · 화면에서 찾을 것이 있는 항목 349 · 손으로 볼 항목 88 · 찾을 것 1212(화면 글 · 요소 903)
+- 항목 493(확신 상 40 · 중 243 · 하 210) · 화면에서 찾을 것이 있는 항목 349 · 손으로 볼 항목 88 · 찾을 것 1214(화면 글 · 요소 904)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1288,9 +1288,11 @@
   - 같음 「호기 배치 1건」 차례 — parts
   - 같음 「바뀐 호기 1건」
   - 앞이 같음 「space_layout_viewer_」 — key · located
-- [ ] FAB 전체 첫 회차 — 층 목록 두 표 · 설비 찾기 · 층 바로 가기 · 카드가 지금 화면과 같다. — `tests/test_web_space_status.py::test_screen_view_matches_the_page_fab_round` · 확신 중
+- [ ] FAB 전체 첫 회차 — 층 목록 두 표 · 설비 찾기 · 층 바로 가기 · 카드가 지금 화면과 같다. 「설비 찾기」 칸은 FAB 도면 도구 줄(섬)이라 후보는 도면 data `find` 와 같은 차례이고, 「Space 도면」 상자에는 찾기 줄이 없다(지금 화면도 상자에서 걷음). — `tests/test_web_space_status.py::test_screen_view_matches_the_page_fab_round` · 확신 중
   - 같음 「비활성 층 1개」 — screen
-- [ ] 「설비 찾기」 로 고른 설비마다 열 층 · 맞출 호기 · 안내 한 마디가 지금 화면 콜백과 같다 — 도면 밖 호기(미배치 · 레이아웃 제외)는 그 층을 열고 까닭 한 마디를 낸다. — `tests/test_web_space_status.py::test_search_targets_open_the_floor_the_page_opens` · 확신 중
+  - 같음 「fab」 — scope · data
+  - 안 보임 화면 값 `label`
+- [ ] 「설비 찾기」 로 고른 설비마다 열 층 · 맞출 호기 · 안내 한 마디가 지금 화면 콜백과 같다 — 도면 밖 호기(미배치 · 레이아웃 제외)는 그 층을 열고 까닭 한 마디를 낸다. 지금 화면은 FAB 도면 도구 줄 칸이 보낸 `find` 를 콜백으로 받는다(`test_space_unit_search` 대역). — `tests/test_web_space_status.py::test_search_targets_open_the_floor_the_page_opens` · 확신 중
   - 같음 「C2-2F」 — floor · targets · search · screen
   - 같음 「unplaced」 — place · targets · search · screen
   - 보임 「미배치(좌표 없음)」 — message · targets · search · screen
@@ -1301,7 +1303,7 @@
 
 - [ ] 위치만 적용한 대기분도 본 저장값을 쥔다 — 그 사이 다른 세션이 같은 층 위치를 저장했으면 「배치 저장」 이 지금 화면과 같은 글로 거부되고 남의 위치가 남는다. — `tests/test_web_space_texts.py::test_a_label_only_apply_keeps_its_base_and_does_not_overwrite_a_newer_save` · 확신 중
   - 보임 「다른 사용자가 먼저 바꿔」 — message
-- [ ] 도면에 서지 않은 호기 · 모듈을 찾으면 지금 화면이 알림창에 내는 한 마디와 같은 글이고(맨 글), 모듈은 같은 층에 선 형제로 맞춘다. — `tests/test_web_space_texts.py::test_the_search_miss_notice_is_the_page_text` · 확신 중
+- [ ] 도면에 서지 않은 호기 · 모듈을 찾으면 지금 화면이 알림창에 내는 한 마디와 같은 글이고(맨 글), 모듈은 같은 층에 선 형제로 맞춘다. 지금 화면은 FAB 도면 도구 줄 칸이 보낸 `find` 를 콜백으로 받는다(`test_space_unit_search` 대역). — `tests/test_web_space_texts.py::test_the_search_miss_notice_is_the_page_text` · 확신 중
   - 같음 「C1-1F」 — floor · targets · search · screen
   - 같음 「「MOD-1C」 C1 1F · 레이아웃 제외 · 묶음으로 맞춤(Main 설비 「MOD-1」)」 (조건부) — message · targets · search · screen
   - 같음 「MOD-1A」 (조건부) — focus · targets · search · screen
