@@ -411,19 +411,133 @@ def test_no_calculation_key_is_built_by_hand_outside_the_cache_module() -> None:
 # ----------------------------------------------------------------- 편집표 키
 
 
+# 편집표 키(`scenario_content_key`)를 부르는 자리와 수 — 생산 계획 · 기준 정보 두 편집표뿐이다
+# (AGENTS 5장 44). 지금 화면 파일 둘과, 같은 두 편집표를 새 화면에 내는 새 서버(`api/`) 쪽 둘이다
+# (화면 파일은 import 하면 화면을 그려 새 서버가 그 키를 받아 쓰지 못한다). 새 서버 쪽은 편집표
+# 칸에만 넘긴다(아래 시험이 길을 본다).
+_CONTENT_KEY_PLACES: Mapping[str, int] = {
+    "app_pages/load_conversion.py": 1,
+    "app_pages/reference_data.py": 1,
+    "src/capa_simulation/api/production_plan_view.py": 2,
+    "src/capa_simulation/api/reference_data.py": 1,
+}
+_NEW_SERVER = "src/capa_simulation/api/"
+# 새 서버 편집 화면에서 편집표 키를 받는 칸 — 생산 계획 · 수율 편집표 원본 칸(첫 인자)과 기준 정보
+# 양식 메모(`api/reference_data._TEMPLATES` 의 키 앞머리).
+_EDIT_TABLE_CELLS = frozenset({"get_plan_edit_table", "get_yield_edit_tables"})
+_TEMPLATE_MEMO = "_TEMPLATES"
+
+
+def _call_name(node: ast.Call) -> str | None:
+    func = node.func
+    return func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+
+
+def _feeds_the_template_memo(node: ast.Call, parents: Mapping[ast.AST, ast.AST]) -> bool:
+    """`key = (*scenario_content_key(…), …)` 이고 그 함수 안에서 `key` 를 읽는 자리가 모두 양식
+    메모(`_TEMPLATES[key]` · `_TEMPLATES.<메서드>(key)`)인가."""
+    starred = parents.get(node)
+    row = parents.get(starred) if starred is not None else None
+    assign = parents.get(row) if row is not None else None
+    if not (
+        isinstance(starred, ast.Starred)
+        and isinstance(row, ast.Tuple)
+        and row.elts[:1] == [starred]
+        and isinstance(assign, ast.Assign)
+        and len(assign.targets) == 1
+        and isinstance(assign.targets[0], ast.Name)
+    ):
+        return False
+    name = assign.targets[0].id
+    function: ast.AST = assign
+    while not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef | ast.Module):
+        function = parents[function]
+    uses = [
+        item
+        for item in ast.walk(function)
+        if isinstance(item, ast.Name) and item.id == name and isinstance(item.ctx, ast.Load)
+    ]
+
+    def memo_use(use: ast.Name) -> bool:
+        holder = parents[use]
+        if isinstance(holder, ast.Subscript):
+            target = holder.value
+        elif isinstance(holder, ast.Call) and isinstance(holder.func, ast.Attribute):
+            target = holder.func.value
+        else:
+            return False
+        return isinstance(target, ast.Name) and target.id == _TEMPLATE_MEMO
+
+    return bool(uses) and all(memo_use(use) for use in uses)
+
+
+def _content_key_strays(tree: ast.AST) -> list[int]:
+    """편집표 키를 편집표 칸이 아닌 곳으로 넘기는 줄 — 편집표 원본 칸의 첫 인자도, 양식 메모 키
+    앞머리도 아닌 `scenario_content_key(…)`."""
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    strays: list[int] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and _call_name(node) == "scenario_content_key"):
+            continue
+        holder = parents.get(node)
+        if (
+            isinstance(holder, ast.Call)
+            and _call_name(holder) in _EDIT_TABLE_CELLS
+            and holder.args[:1] == [node]
+        ):
+            continue
+        if not _feeds_the_template_memo(node, parents):
+            strays.append(node.lineno)
+    return strays
+
+
 def test_only_the_two_edit_screens_use_the_content_key() -> None:
     """선언을 접지 않는 편집표 키(`scenario_content_key`)는 생산 계획 · 기준 정보 편집표 두 자리만
-    쓴다 — 계산 칸에 넘기면 선언이 키에 실리지 않는다."""
+    쓴다(지금 화면 둘과 그 새 서버 쪽 둘) — 계산 칸에 넘기면 선언이 키에 실리지 않는다."""
     calls: Counter[str] = Counter()
     for path, tree in _sources():
         for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            func = node.func
-            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
-            if name == "scenario_content_key":
+            if isinstance(node, ast.Call) and _call_name(node) == "scenario_content_key":
                 calls[path] += 1
-    assert dict(calls) == {"app_pages/load_conversion.py": 1, "app_pages/reference_data.py": 1}
+    assert dict(calls) == dict(_CONTENT_KEY_PLACES)
+
+
+def test_the_new_server_edit_screens_hand_the_content_key_only_to_edit_table_cells() -> None:
+    """새 서버 두 편집 화면의 편집표 키는 편집표 칸으로만 간다 — 생산 계획 · 수율 편집표 원본
+    칸의 첫 인자이거나 기준 정보 양식 메모의 키 앞머리다. 이름에 담아 계산 칸으로 넘기는 길이
+    없다. 그물이 실제로 잡는지 — 이름에 담아 넘기거나 계산 칸에 넘기거나 메모 밖에서도 읽는 꼴은
+    잡는다."""
+    checked = 0
+    for path, tree in _sources():
+        if not path.startswith(_NEW_SERVER):
+            continue
+        checked += sum(
+            1
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and _call_name(node) == "scenario_content_key"
+        )
+        assert _content_key_strays(tree) == [], path
+    assert checked == sum(
+        count for path, count in _CONTENT_KEY_PLACES.items() if path.startswith(_NEW_SERVER)
+    )
+    caught = _content_key_strays(
+        ast.parse(
+            "def a(v, s, m, n, d):\n"
+            "    key = scenario_content_key(v, s, m, n)\n"
+            "    return get_plan_edit_table(key, d)\n"
+            "def b(v, s, m, n, d):\n"
+            "    return get_full_capacity_outcome(scenario_content_key(v, s, m, n), d)\n"
+            "def c(v, s, m, n, d):\n"
+            "    key = (*scenario_content_key(v, s, m, n), d)\n"
+            "    _TEMPLATES.get(key)\n"
+            "    return compute(key)\n"
+            "def ok(v, s, m, n, d):\n"
+            "    key = (*scenario_content_key(v, s, m, n), d)\n"
+            "    _TEMPLATES[key] = get_yield_edit_tables(scenario_content_key(v, s, m, n), d)\n"
+            "    return _TEMPLATES.get(key)\n"
+        )
+    )
+    assert caught == [2, 5, 7]
 
 
 # ----------------------------------------------------------------- 등록 R-07 판정

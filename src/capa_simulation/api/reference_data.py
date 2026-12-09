@@ -433,17 +433,17 @@ TEMPLATE_MEMO: Final = 24
 
 def template(ctx: Context, table: str) -> pd.DataFrame:
     """편집 표 하나의 양식(분류 칸 + 월 칸, 표시순서 차례) — 지금 화면 `_source_template` 와 같은
-    길. 내용 토큰 · 기간 · 표시순서 지문으로 메모한다(사본을 돌려준다)."""
+    길. 편집표 키(`scenario_content_key` — 판 · 내용 토큰 · 기간, 선언을 접지 않는다 — AGENTS 5장
+    44) · 표시순서 지문 · 표 이름으로 메모한다(사본을 돌려준다)."""
     from capa_simulation.services.capacity_reference_editor import build_reference_edit_table
     from capa_simulation.services.display_order import apply_display_order
     from capa_simulation.services.display_order_scopes import PAGE_REFERENCE
     from capa_simulation.services.equipment_count import equipment_count_to_edit_table
+    from capa_simulation.services.simulation_cache import scenario_content_key
 
     assert ctx.effective is not None
     key = (
-        ctx.base.reference_version,
-        ctx.edit.content_token,
-        *ctx.effective,
+        *scenario_content_key(ctx.base.reference_version, ctx.edit.active, *ctx.effective),
         ctx.order_digest,
         table,
     )

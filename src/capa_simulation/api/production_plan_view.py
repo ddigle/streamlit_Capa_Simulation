@@ -183,10 +183,15 @@ def plan_tables(
     start, end = period
     references = base.reference_tables
     plan_rows = scenario_month_table(active, PLAN_TABLE, start, end)  # type: ignore[arg-type]
-    key = scenario_content_key(base.reference_version, active, start, end)
     order_digest = display_order_digest(references["RQ_DISPLAY_ORDER"])
     prepared = get_prepared_display_order(references["RQ_DISPLAY_ORDER"])
-    default_plan = get_plan_edit_table(key, order_digest, _plan=plan_rows, _display_order=prepared)
+    # 편집표 키(선언을 접지 않는다 — AGENTS 5장 44)는 편집표 원본 칸에만 넘긴다.
+    default_plan = get_plan_edit_table(
+        scenario_content_key(base.reference_version, active, start, end),
+        order_digest,
+        _plan=plan_rows,
+        _display_order=prepared,
+    )
     yield_rows, yield_template, locked, yield_error = yield_tables(base, active, period)
     source = default_plan
     if staged is not None and set(PLAN_EDITOR_DIMENSIONS).issubset(staged.columns):
@@ -226,13 +231,16 @@ def yield_tables(
     start, end = period
     references = base.reference_tables
     yield_rows = scenario_month_table(active, YIELD_TABLE, start, end)  # type: ignore[arg-type]
-    key = scenario_content_key(base.reference_version, active, start, end)
     order_digest = display_order_digest(references["RQ_DISPLAY_ORDER"])
     prepared = get_prepared_display_order(references["RQ_DISPLAY_ORDER"])
     locked = pd.DataFrame(columns=[*YIELD_KEYS, *YIELD_VALUE_COLUMNS])
     try:
+        # 편집표 키(선언을 접지 않는다)는 편집표 원본 칸에만 넘긴다.
         template, locked = get_yield_edit_tables(
-            key, order_digest, _yield_data=yield_rows, _display_order=prepared
+            scenario_content_key(base.reference_version, active, start, end),
+            order_digest,
+            _yield_data=yield_rows,
+            _display_order=prepared,
         )
     except ValueError as exc:
         return yield_rows, None, locked, bootstrap_error_message(exc)
