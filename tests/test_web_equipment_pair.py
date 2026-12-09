@@ -74,7 +74,7 @@ def test_the_served_api_carries_the_gate() -> None:
     from capa_simulation.api.app import api_app
 
     layer: Any = api_app()
-    seen = []
+    seen: list[str] = []
     while layer is not None and len(seen) < 6:
         seen.append(type(layer).__name__)
         layer = getattr(layer, "app", None)
