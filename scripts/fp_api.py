@@ -265,7 +265,8 @@ def table_payload(
     frame = pd.DataFrame(values, columns=names) if values else pd.DataFrame(columns=names)
     # 머리 꼴(F4 · F5) — 이름표 · 칸 갈래(kind, 없으면 값으로) · 열 풍선 · 고름 선택지(글). 표
     # 자료가 열 밖에 둔 고름 선택지(`choices` — 열 이름 → 선택지)도 그 열의 선택지로 읽는다.
-    choices = payload.get("choices") if isinstance(payload.get("choices"), Mapping) else {}
+    raw_choices = payload.get("choices")
+    choices = raw_choices if isinstance(raw_choices, Mapping) else {}
     columns = [
         {**column, "options": choices[column["name"]]}
         if isinstance(column, Mapping)
