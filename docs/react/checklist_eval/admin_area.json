@@ -3,11 +3,11 @@
  "scope": "Admin Area 501항목 전부",
  "summary": {
   "장면": 306,
-  "통과": 84,
+  "통과": 85,
   "부분": 3,
   "다른 화면": 79,
   "장치": 18,
-  "코드": 11
+  "코드": 19
  },
  "rows": [
   {
@@ -3222,6 +3222,96 @@
    "verdict": "장면",
    "note": "장면 — 동기화 managed 서버(시험 빌드 밖)",
    "sentence": "관리자 몫 `SY-02` · `SY-03` 의 「그 화면으로」 는 다른 화면에서 눌러도 Admin 「DB 동기화」 펼침까지 연다(설계 규칙 UI-NAV-01 — 전문이 「Admin 「DB 동기화」 를 보세요」 다). 관리자가 아닌 회차에는 「그 화면으로」 도 대상도 없다."
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "같은 함수(api/start_check_view.py 가 container_start_check.key_expiry_rows 를 그대로 부름) · 같은 함수(api/ops_alerts.py 가 container_start_check.render_start_check_alert 를 그대로 부름)",
+   "id": "test_object_sync_key_alerts::test_a_malformed_value_fails_the_row_and_raises_ad01_without_the_value",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 「S3 키 기한」 줄 · 제목 판정 · AD-01 이 이름만 싣는 판정은 key_expiry_step 그대로, 화면은 받은 줄 · 알림을 그림",
+   "sentence": "칸을 잘못 붙여 넣으면 값이 키일 수 있다 — 줄 · 제목 판정 · `AD-01` 이 이름만 대고 값은 싣지 않는다.",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "같은 함수(api/ops_alerts.py 가 object_sync_status.render_object_sync_alerts 를 그대로 부르고 개발자 판정만 요청 칸으로 바꿔 끼움 — 서버 시험 tests/test_web_ops_alerts.py::test_the_sync_alerts_carry_the_developer_text_only_for_a_developer)",
+   "id": "test_object_sync_key_alerts::test_a_near_expiry_tells_the_admin_the_days_left",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — SY-08 판정 · 글은 key_expiry_alert 그대로, 「그 화면으로」 object_sync 는 Admin 이 「DB 동기화」 펼침으로 받음(admin_area GOTO_EXPANDERS)",
+   "sentence": "적어 둔 날까지 사흘 — 개발자에게 남은 날과 차례가 서고 「그 화면으로」 는 「DB 동기화」 다. 멀면 서지 않는다.",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "같은 함수(api/start_check_view.py 가 container_start_check.key_expiry_rows 를 그대로 부름)",
+   "id": "test_object_sync_key_alerts::test_a_server_without_s3_has_no_row_until_the_variable_is_written",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — S3 점검 줄도 키 기한 칸도 없으면 줄 없음(key_expiry_rows 그대로)",
+   "sentence": "(a server without s3 has no row until the variable is written)",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "같은 함수(api/ops_alerts.py 가 object_sync_status.render_object_sync_alerts 를 그대로 부르고 개발자 판정만 요청 칸으로 바꿔 끼움 — 서버 시험 tests/test_web_ops_alerts.py::test_the_sync_alerts_carry_the_developer_text_only_for_a_developer)",
+   "id": "test_object_sync_key_alerts::test_a_user_gets_no_expiry_alert",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 일반 사용자에게 SY-08 이 서지 않는 갈래는 빌린 함수의 개발자 판정 — 새 서버는 그 판정을 요청 칸 신원으로 바꿔 끼움",
+   "sentence": "(a user gets no expiry alert)",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "같은 함수(api/ops_alerts.py 가 object_sync_status.render_object_sync_alerts 를 그대로 부르고 개발자 판정만 요청 칸으로 바꿔 끼움 — 서버 시험 tests/test_web_ops_alerts.py::test_the_sync_alerts_carry_the_developer_text_only_for_a_developer)",
+   "id": "test_object_sync_key_alerts::test_a_user_gets_no_key_alert_and_no_admin_words",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 일반 사용자 SY-07 해소 표지 · SY-02 전문에 표 · 키 낱말 없음은 빌린 함수 그대로(개발자 판정만 요청 칸)",
+   "sentence": "일반 사용자는 할 일이 없다 — 같은 수의 표지(해소)이고 표 · 키 낱말이 실리지 않는다.",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "서버 시험(tests/test_web_start_check.py::test_a_sync_server_adds_the_sync_rows_key_expiry_and_downtime_lines)",
+   "id": "test_object_sync_key_alerts::test_an_s3_server_shows_the_row_before_the_two_tail_rows",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "통과 — 새 서버 「서버 시작 점검」 표가 동기화 줄 뒤 「S3 키 기한」 → 「CUSTOM 원천 표」 → 「DuckDB 메모리 한도」 차례(같은 key_expiry_rows)",
+   "sentence": "S3 점검을 돈 서버는 칸이 없어도 「건너뜀」 줄이 동기화 줄 뒤 · 끝 두 줄 앞에 선다 — 칸을 적어 두라는 자리다. 적으면 남은 날이고, 가까워도 제목 판정 · `AD-01` 은 그대로다.",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "같은 함수(api/ops_alerts.py 가 object_sync_status.render_object_sync_alerts 를 그대로 부르고 개발자 판정만 요청 칸으로 바꿔 끼움 — 서버 시험 tests/test_web_ops_alerts.py::test_the_sync_alerts_carry_the_developer_text_only_for_a_developer)",
+   "id": "test_object_sync_key_alerts::test_denials_that_keep_coming_raise_the_key_alert_for_the_admin",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 거절 이어짐의 SY-02 갈래 · SY-07(key_denied_full) 판정 · 글은 빌린 함수 그대로, 「그 화면으로」 는 Admin 「DB 동기화」 펼침",
+   "sentence": "세 번 이어진 「저장소가 거절」 — `SY-02` 는 그 갈래로, `SY-07` 은 키 만료 의심과 표를 고치기 전 할 차례로 선다. 마지막 올림은 KST 분까지이고 「그 화면으로」 는 Admin 「DB 동기화」 펼침이다.",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "같은 함수(api/ops_alerts.py 가 object_sync_status.render_object_sync_alerts 를 그대로 부르고 개발자 판정만 요청 칸으로 바꿔 끼움 — 서버 시험 tests/test_web_ops_alerts.py::test_the_sync_alerts_carry_the_developer_text_only_for_a_developer)",
+   "id": "test_object_sync_key_alerts::test_fewer_denials_or_another_kind_do_not_raise_it",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 문턱(세 번 · 5분)과 갈래 거름은 빌린 함수 그대로",
+   "sentence": "「이어지면」 은 `SY-02` 의 문턱(세 번 · 5분)이다 — 한 번의 거절이나 다른 갈래의 실패에는 서지 않는다.",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "같은 함수(api/ops_alerts.py 가 object_sync_status.render_object_sync_alerts 를 그대로 부르고 개발자 판정만 요청 칸으로 바꿔 끼움 — 서버 시험 tests/test_web_ops_alerts.py::test_the_sync_alerts_carry_the_developer_text_only_for_a_developer)",
+   "id": "test_object_sync_key_alerts::test_the_key_alert_clears_once_an_upload_goes_through",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 올림이 지나면 SY-07 이 해소되는 판정은 빌린 함수 그대로(상태 표지 해소는 바깥 틀 알림 칸이 받음)",
+   "sentence": "(the key alert clears once an upload goes through)",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
   },
   {
    "owner": "admin_area",

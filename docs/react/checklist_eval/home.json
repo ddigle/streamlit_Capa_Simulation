@@ -5,7 +5,7 @@
   "다른 화면": 437,
   "통과": 115,
   "장치": 37,
-  "장면": 11,
+  "장면": 12,
   "미확인": 3,
   "코드": 4,
   "해당 없음": 1
@@ -5585,6 +5585,16 @@
    "verdict": "다른 화면",
    "note": "다른 화면 — 모듈 화면 창(internal_modules) 몫: 생성기가 파일 단위 언급으로 HOME 에도 실었다. 처분은 internal_modules 처분 기록(통과)",
    "sentence": "창 안에서도 패키지가 없는 화면은 오류 카드(「담당자용 진단」 에 ModuleNotFoundError · 패키지 이름)로 서고, 접두 없는 키를 만든 화면은 그 화면 주소를 단 MO-02 알림 표지를 낸다."
+  },
+  {
+   "owner": "home",
+   "evidence": "같은 함수",
+   "id": "test_bottleneck_unapplied_months::test_home_leaves_the_unapplied_month_out_of_every_lob_view",
+   "confidence": "중",
+   "verdict": "장면",
+   "note": "장면 — 합성 표본 · 내장 시드에 그 달 미적용 공정(가용 0 · 소요 > 0 · 확보율 0)이 없음. 새 서버 api/home_view.py 가 같은 services.dashboard.build_monthly_bottleneck_ranking · build_lob_summary_figures · build_bottleneck_detail_figures · home_summary_workbook 를 그대로 부름",
+   "sentence": "(home leaves the unapplied month out of every lob view)",
+   "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
   }
  ]
 }
