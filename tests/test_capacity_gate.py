@@ -597,6 +597,38 @@ def test_publishing_a_revision_with_demand_outside_the_requirement_warns(tmp_pat
             "create_scenario",
             "check_registration_capacity",
         ),
+        # 새 서버(`api/`) 쓰기 창구 — 지금 화면과 같은 판정 함수를 쓰기 전에 부른다. 원천 등록
+        # 창구는 위 `save_bigdataquery_scenario` 를 부른다.
+        (
+            "src/capa_simulation/api/scenario_mgmt.py",
+            "official_route",
+            "publish_official_revision",
+            "official_publish_verdict",
+        ),
+        (
+            "src/capa_simulation/api/scenario_mgmt.py",
+            "clone_route",
+            "create_scenario",
+            "revision_save_verdict",
+        ),
+        (
+            "src/capa_simulation/api/scenario_mgmt.py",
+            "shift_save_route",
+            "create_scenario",
+            "derived_save_verdict",
+        ),
+        (
+            "src/capa_simulation/api/scenario_derive.py",
+            "_save",
+            "create_scenario",
+            "derived_save_verdict",
+        ),
+        (
+            "src/capa_simulation/api/production_plan.py",
+            "revision_save_sync",
+            "save_revision",
+            "revision_save_verdict",
+        ),
     ],
 )
 def test_every_write_path_checks_before_it_writes(
@@ -755,14 +787,16 @@ def test_a_merge_left_without_a_module_points_to_a_new_merge(tmp_path: Path) -> 
     ).allowed
 
 
-# 공식버전 발행(`publish_official_revision`)을 부르는 자리. 앞의 둘은 위 쓰기 경로 목록이 검사
-# 차례를 보고, 내장 시드 부트스트랩은 검사하지 않는 길이다(빈 저장소의 합성 시드). 시나리오 관리
-# 「자동 갱신」 탭의 「지금 실행」과 예약 스레드는 발행을 직접 부르지 않고 회차 함수
-# (`run_auto_official_update` → `_publish_filtered_revision`)를 지난다.
+# 공식버전 발행(`publish_official_revision`)을 부르는 자리. 내장 시드 부트스트랩 밖은 위 쓰기 경로
+# 목록이 검사 차례를 보고, 내장 시드 부트스트랩은 검사하지 않는 길이다(빈 저장소의 합성 시드).
+# 시나리오 관리 「자동 갱신」 탭의 「지금 실행」과 예약 스레드는 발행을 직접 부르지 않고 회차 함수
+# (`run_auto_official_update` → `_publish_filtered_revision`)를 지난다. 새 서버 「공식버전으로
+# 지정」 창구(`api/scenario_mgmt.official_route`)는 지금 화면 `_render_official` 의 짝이다.
 PUBLISH_CALLERS = {
     ("src/capa_simulation/components/scenario_management.py", "_render_official"),
     ("src/capa_simulation/auto_official_update_runner.py", "_publish_filtered_revision"),
     ("src/capa_simulation/application_bootstrap.py", "ensure_initial_scenario"),
+    ("src/capa_simulation/api/scenario_mgmt.py", "official_route"),
 }
 
 
