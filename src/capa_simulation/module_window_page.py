@@ -31,6 +31,7 @@ from typing import Final
 import streamlit as st
 
 from capa_simulation import alerts, module_failures, settings
+from capa_simulation.components import diagnostic_copy
 from capa_simulation.components.accent_button_style import render_accent_button_style
 from capa_simulation.components.app_header import render_shell_style
 from capa_simulation.components.typography import render_typography_style
@@ -54,29 +55,6 @@ _COPY_COMPONENT: Final = "capa_diagnostic_copy"
 
 def _empty_page() -> None:
     st.caption(EMPTY_TEXT)
-
-
-def _register_components() -> None:
-    """모듈 화면 길의 Components v2 를 이 손님 런타임 등록부에 다시 선언한다(없을 때만).
-
-    선언(`st.components.v2.component`)은 import 하는 순간의 런타임 등록부에 들어간다. 새 서버는
-    손님 런타임이 서기 전에 같은 모듈을 들일 수 있어(Admin 「모듈 상태」 · 멈춤 판 창구가
-    `diagnostic_copy` 를 들인다) 그 선언은 런타임 없는 임시 등록부에 들어가고, 손님 회차의 오류
-    카드 복사 단추는 「Component … is not registered」 로 카드째 넘어진다 — 지금 앱은 모든 import 가
-    런타임 안 회차에서 일어나 이 일이 없다. 같은 글(HTML · CSS · JS)로 다시 선언한다 — 단추 함수는
-    부를 때 이름으로 등록부를 찾으므로 먼저 들인 쪽도 그대로 쓴다. 글은 그 모듈의 밑줄 이름이다(새
-    서버가 지금 모듈 안쪽을 들여 쓰는 꼴 — 공개 함수로 올리기는 통합 몫)."""
-    from streamlit.components.v2.get_bidi_component_manager import get_bidi_component_manager
-
-    from capa_simulation.components import diagnostic_copy
-
-    if get_bidi_component_manager().get(_COPY_COMPONENT) is None:
-        st.components.v2.component(
-            _COPY_COMPONENT,
-            html=diagnostic_copy._HTML,
-            css=diagnostic_copy._CSS,
-            js=diagnostic_copy._JS,
-        )
 
 
 def _pages() -> tuple[dict[str | None, PageSpec], list[st.Page]]:
@@ -105,7 +83,21 @@ st.set_page_config(
     page_title=settings.APP_NAME, page_icon=str(settings.FAVICON_PATH), layout="wide"
 )
 theme.begin_run()
-_register_components()
+# 모듈 화면 길의 Components v2 를 이 손님 런타임 등록부에 다시 선언한다. 선언
+# (`st.components.v2.component`)은 import 하는 순간의 런타임 등록부에 들어가는데, 새 서버는 손님
+# 런타임이 서기 전에 같은 모듈을 들일 수 있다(Admin 「모듈 상태」 · 멈춤 판 창구가 `diagnostic_copy`
+# 를 들인다). 그 선언은 런타임 없는 임시 등록부에 들어가 손님 회차의 오류 카드 복사 단추가
+# 「Component … is not registered」 로 카드째 넘어진다 — 지금 앱은 모든 import 가 런타임 안 회차에서
+# 일어나 이 일이 없다. 같은 이름 · 같은 글(그 모듈의 밑줄 이름 HTML · CSS · JS)이라 등록부는 같은
+# 정의를 경고 없이 덮고 등록 글이 프로세스 동안 같다(Components v2 위생 — 등록은 머리의 대입 한 줄).
+# 단추 함수는 부를 때 이름으로 등록부를 찾으므로 먼저 들인 쪽 이름(`diagnostic_copy._COPY`)도 그대로
+# 쓴다.
+_COPY_BUTTON = st.components.v2.component(
+    _COPY_COMPONENT,
+    html=diagnostic_copy._HTML,
+    css=diagnostic_copy._CSS,
+    js=diagnostic_copy._JS,
+)
 root_page_links()
 render_shell_style()
 render_typography_style()
