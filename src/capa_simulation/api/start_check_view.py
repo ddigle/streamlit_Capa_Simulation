@@ -21,7 +21,10 @@ Streamlit 을 들인다 — 떼어 내기는 지킴 밖 몫). 이 모듈 자체�
   cgroup · 공용 칸 · DuckDB 회차 끝)는 지금 함수 그대로다.
 - **부하**: 「화면 응답」 은 회차 대신 창구 요청 한 번의 시간이다 — `RequestLoad`(순수 ASGI)가
   `/api/v1/` 요청마다 `load_metrics.finish_run` 에 넣고, 「동시 세션」 칸은 최근 요청한 탭 수다.
-  문턱 · 판정(`load_diagnostic.signal_of`)은 그대로다.
+  문턱 · 판정(`load_diagnostic.signal_of`)은 그대로다. 화면이 받기 동안 짧게 거듭 묻는 진단 ·
+  표지 읽기(줄 차례 · HOME 계산 단계 — `UNTIMED_PATHS`)는 표본에 넣지 않는다 — 지금 앱 부하 줄이
+  프래그먼트만 도는 회차를 세지 않는 것과 같은 뜻이고, 느린 받기 하나에 빠른 물음이 덧붙어 느린
+  쪽(p95)이 묽어지지 않게(탭 칸은 그대로 적는다).
 - **무거운 계산 문**(새 서버만 — `heavy_gate.diag_lines`): 메모리 줄 뒤 · 부하 줄 앞에 HOME 응답
   기억 셈과 문 셈(동시 · 줄 · 합류 · 끊겨 뺌 · 바쁨 · 기다림 상한) 두 줄 — 「복사」 에도 든다.
 - **입구 줄**(새 서버만): 시작 스크립트가 입구 칸(`CAPA_FRONTEND`)을 보고 남긴 결과 파일 `entry`
@@ -50,6 +53,11 @@ VIEW: Final = "admin_area"
 BLOCK: Final = f"{VIEW}/start_check"
 ICON: Final = "rocket_launch"
 API_PATH: Final = "/api/v1/"
+# 「화면 응답」 표본 밖 창구 — 보이는 화면 받기가 길어지는 동안 화면이 짧게 거듭 묻는 진단 · 표지
+# 읽기: 줄 차례(`heavy_gate.LINE_PATH` — 머리 띠 QueueMark, 1초마다)와 HOME 계산 단계
+# (`home_view` 의 `…/progress` — 120ms 마다). 사람이 누른 요청(칩 누름 확인 · 자리 상자 등)은 센다.
+# 묶음 앞머리까지 붙인 온 경로다(이 거름은 호스트 쪽 — 시험이 두 경로를 맞댄다).
+UNTIMED_PATHS: Final = frozenset({f"{API_PATH}gate/line", f"{API_PATH}views/home/progress"})
 # 「탭」 칸 — 이 시간 안에 창구를 부른 탭(지금 앱 「연결된 세션」 의 짝).
 TAB_WINDOW_SECONDS: Final = 300.0
 TAB_MEMORY_LIMIT: Final = 2048
@@ -117,13 +125,15 @@ def draft_tabs() -> int | None:
 
 
 class RequestLoad:
-    """창구 요청 한 번을 부하 표본으로 넣는다(순수 ASGI) — `/api/v1/` 만, 탭 표지를 적는다."""
+    """창구 요청 한 번을 부하 표본으로 넣는다(순수 ASGI) — `/api/v1/` 만, 탭 표지를 적는다. 거듭
+    묻는 진단 · 표지 읽기(`UNTIMED_PATHS`)는 탭만 적고 표본에 넣지 않는다."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or not str(scope.get("path", "")).startswith(API_PATH):
+        path = str(scope.get("path", ""))
+        if scope["type"] != "http" or not path.startswith(API_PATH):
             await self.app(scope, receive, send)
             return
         from capa_simulation import load_metrics
@@ -132,6 +142,9 @@ class RequestLoad:
         tab = tab_mark(Headers(scope=scope).get(TAB_HEADER))
         if tab is not None:
             TABS.touch(tab, time.monotonic())
+        if path in UNTIMED_PATHS:
+            await self.app(scope, receive, send)
+            return
         started = load_metrics.begin_run()
         try:
             await self.app(scope, receive, send)

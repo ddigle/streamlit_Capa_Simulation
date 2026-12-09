@@ -302,6 +302,45 @@ def test_api_requests_feed_the_load_lines_and_the_tab_count() -> None:
     assert start_check_view.recent_tabs(time.monotonic() + later) == 0
 
 
+def test_polled_marks_are_left_out_of_the_response_samples_but_keep_the_tab() -> None:
+    """줄 차례 · HOME 계산 단계 물음은 화면이 받기 동안 거듭 묻는 진단 · 표지라 「화면 응답」
+    표본에 넣지 않는다(지금 앱 부하 줄이 프래그먼트만 도는 회차를 세지 않는 것과 같은 뜻) — 느린
+    받기 하나에 빠른 물음이 덧붙어 느린 쪽이 묽어지지 않는다. 탭 칸은 그대로 적고, 사람이 누른
+    가벼운 창구(칩 누름 확인)는 센다."""
+    from capa_simulation.api import heavy_gate, home_view
+
+    paths = {route.path for route in home_view.ROUTES}
+    assert f"{home_view.VIEW_PATH}/progress" in paths
+    assert start_check_view.UNTIMED_PATHS == {
+        f"{V}{heavy_gate.LINE_PATH}",
+        f"{V}{home_view.VIEW_PATH}/progress",
+    }
+
+    async def ok(request: Request) -> PlainTextResponse:
+        return PlainTextResponse("ok")
+
+    app = Starlette(
+        routes=[
+            Route(f"{V}/views/home", ok),
+            Route(f"{V}/views/home/progress", ok),
+            Route(f"{V}/views/home/chip-check", ok),
+            Route(f"{V}/gate/line", ok),
+        ],
+        middleware=[Middleware(start_check_view.RequestLoad)],
+    )
+
+    for _ in range(5):
+        assert http(app, "GET", f"{V}/gate/line", headers={"x-capa-tab": "tab-q"}).status == 200
+        progress = http(app, "GET", f"{V}/views/home/progress", headers={"x-capa-tab": "tab-h"})
+        assert progress.status == 200
+    assert http(app, "GET", f"{V}/views/home").status == 200
+    assert http(app, "GET", f"{V}/views/home/chip-check").status == 200
+
+    # 읽은 값은 5초 동안 다시 쓰므로(`RESPONSE_CACHE_SECONDS`) 요청을 모두 보낸 뒤 한 번 읽는다.
+    assert load_metrics.response_view().runs == 2
+    assert start_check_view.recent_tabs() == 2
+
+
 def test_the_start_check_view_does_not_bring_streamlit() -> None:
     env = {
         key: value for key, value in os.environ.items() if not key.startswith(("CAPA_", "ADFS_"))
