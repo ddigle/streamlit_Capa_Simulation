@@ -56,7 +56,10 @@ from capa_simulation.services.load_calculator import calculate_chip_and_wafer_lo
 from capa_simulation.services.revision_compatibility import (  # noqa: E402
     route_key_incompatible_tables,
 )
-from capa_simulation.services.route_load_exceptions import RouteLoadDeclaration  # noqa: E402
+from capa_simulation.services.route_load_exceptions import (  # noqa: E402
+    NO_ROUTE_LOAD_EXCEPTIONS,
+    RouteLoadDeclaration,
+)
 from capa_simulation.services.securement_rate import calculate_securement_rate  # noqa: E402
 from capa_simulation.services.simulation_cache import full_capacity_outcome  # noqa: E402
 
@@ -190,9 +193,10 @@ def capture(path: Path, *, keep: bool) -> tuple[dict[str, fp_core.Block], dict[s
         level = inspect.migration_level(connection)
         fill_custom = inspect.before_custom_migration(level)
         state = inspect.copy_route_exceptions(connection)
-        # 선언은 사본의 지금 판 — 선언 표가 없는 사본(0040 전)은 확인 스크립트와 같은 갈래로 빈
-        # 선언으로 세고(`copy_route_declaration`) 그 사실을 재기에 싣는다.
-        declaration = inspect.copy_route_declaration(state)
+        # 선언은 사본의 지금 판이다. 선언 표가 없는 사본(0039 뒤 · 0040 전)만 확인 스크립트의
+        # 같은 갈래처럼 빈 선언으로 세고, 그 사실(`route_exceptions_missing`)을 지문 머리 ·
+        # 재기에 싣는다.
+        declaration = NO_ROUTE_LOAD_EXCEPTIONS if state is None else state.declaration
         for revision in revisions:
             tag = f"calc/S{revision.scenario_no:02d}r{revision.revision_no}"
             began = time.perf_counter()
@@ -214,6 +218,17 @@ def capture(path: Path, *, keep: bool) -> tuple[dict[str, fp_core.Block], dict[s
         "revision_seconds": timings,
     }
     return blocks, report
+
+
+# 재기 가운데 지문 머리에도 싣는 칸 — 선언 표가 없는 사본이었는지(`route_exceptions_missing`)도
+# 결과 본체(지문 목록)에 싣는다.
+REPORT_IN_HEADER: Final = (
+    "revisions",
+    "migration_level",
+    "fill_custom",
+    "route_exceptions_missing",
+    "seconds",
+)
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -256,7 +271,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "synthetic": synthetic_input(copy),
         "keep_values": keep,
         "libs": {"pandas": pd.__version__, "duckdb": duckdb.__version__},
-        **{k: report[k] for k in ("revisions", "migration_level", "fill_custom", "seconds")},
+        **{k: report[k] for k in REPORT_IN_HEADER},
     }
     out = Path(args.out)
     out.write_text(

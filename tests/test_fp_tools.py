@@ -20,6 +20,11 @@ from typing import Any
 
 import pandas as pd
 import pytest
+from before_custom_copy import (
+    database_before_route_exceptions,
+    database_with_route_exceptions,
+    seed_route_declaration,
+)
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -225,6 +230,48 @@ def test_service_main_writes_a_manifest_without_values(
     assert manifest["header"]["input"] == fp_service.input_identity(sim, eq)
     assert manifest["header"]["synthetic"] is True
     assert '"values"' not in out.read_text(encoding="utf-8")
+
+
+def test_service_counts_a_copy_without_the_declaration_table_as_empty_and_says_so(
+    seed_copy: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """선언 표가 없는 사본(0039 뒤 · 0040 전)은 확인 스크립트의 같은 갈래처럼 빈 선언으로 세고 그
+    사실(`route_exceptions_missing`)을 지문 머리와 재기에 싣는다 — 덩이는 표가 있는 빈 선언 사본과
+    같다. 선언 판이 있는 사본은 그 판을 계산에 넘긴다(빈 선언으로 덮지 않는다)."""
+    sim, eq = seed_copy
+    before = database_before_route_exceptions(sim, tmp_path / "before.duckdb")
+    declared = seed_route_declaration()
+    with_table = database_with_route_exceptions(sim, tmp_path / "declared.duckdb", declared)
+    runs = {"seed": sim, "before": before, "declared": with_table}
+    handed: dict[str, list[dict[str, str]]] = {run: [] for run in runs}
+    current: list[str] = []
+    original = fp_service.revision_blocks
+
+    def spy(
+        tag: str, tables: Mapping[str, pd.DataFrame], declaration: Any, *, keep: bool
+    ) -> dict[str, fp_core.Block]:
+        handed[current[-1]].append(dict(declaration))
+        return original(tag, tables, declaration, keep=keep)
+
+    monkeypatch.setattr(fp_service, "revision_blocks", spy)
+    missing: dict[str, object] = {}
+    for run, path in runs.items():
+        current.append(run)
+        out = tmp_path / f"{run}.json"
+        work = tmp_path / run
+        argv = ["--db", str(path), "--eq", str(eq), "--work", str(work), "--out", str(out)]
+        assert fp_service.main(argv) == 0
+        report = json.loads(out.with_suffix(".report.json").read_text(encoding="utf-8"))
+        missing[run] = fp_core.load_manifest(out.read_text(encoding="utf-8"))["header"][
+            "route_exceptions_missing"
+        ]
+        assert missing[run] is report["route_exceptions_missing"]
+
+    assert missing == {"seed": False, "before": True, "declared": False}
+    assert handed["before"] and all(item == {} for item in handed["before"])
+    assert handed["declared"] and all(item == declared for item in handed["declared"])
+    monkeypatch.undo()
+    assert fp_core.compare(_service(sim), _service(before)) == []
 
 
 # --------------------------------------------------------------------------- 새 서버 쪽
