@@ -7,7 +7,7 @@
   "장치": 37,
   "장면": 11,
   "미확인": 3,
-  "코드": 3,
+  "코드": 4,
   "해당 없음": 1
  },
  "rows": [
@@ -683,6 +683,15 @@
    "verdict": "다른 화면",
    "note": "다른 화면 몫",
    "sentence": "(turning on without an official week is refused)"
+  },
+  {
+   "owner": "home",
+   "evidence": "같은 함수(api/home_view.py 가 지금 services.dashboard.build_monthly_bottleneck_ranking 을 그대로 부르고, Top 1 · Top 5 · 상세 B/N 도 같은 build_monthly_bottlenecks_from_ranking · build_monthly_bottleneck_top5_from_ranking · build_monthly_bottleneck_details_from_ranking — 요약 엑셀은 같은 home_summary_workbook, 입장 화면 Summary 는 같은 intro_summary._look_up)",
+   "id": "test_bottleneck_unapplied_months::test_home_leaves_the_unapplied_month_out_of_every_lob_view",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "d3-port(2026-12-09 cdep/d3-port — 포팅 틈 「틈 아님」 줄: main 6e799f2c · 335f3724 그 달 미적용 공정을 그 달 B/N 순위에서 뺌). 새 화면 합성 장면은 따로 돌리지 않음(표본 · 내장 시드에 그런 줄이 없음 — 시험은 가용 0 리비전을 지어 붙듦)",
+   "sentence": "(home leaves the unapplied month out of every lob view)"
   },
   {
    "owner": "home",
