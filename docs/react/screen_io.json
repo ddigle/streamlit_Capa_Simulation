@@ -34,8 +34,8 @@
    "X": 41,
    "?": 0
   },
-  "catalog_rows": 213,
-  "catalog_rows_linked": 213
+  "catalog_rows": 215,
+  "catalog_rows_linked": 215
  },
  "groups": [
   {
@@ -22878,6 +22878,24 @@
       "화면",
       "pack_to_zip",
       "template_zip"
+     ]
+    },
+    {
+     "id": "J26",
+     "route": "GET /api/admin/sso-status",
+     "kind": "읽기(개발자)",
+     "by": [
+      "화면"
+     ]
+    },
+    {
+     "id": "J27",
+     "route": "POST /api/admin/access-list/reread",
+     "kind": "쓰기(S3 다시 읽기)",
+     "by": [
+      "화면",
+      "is_stale",
+      "reread"
      ]
     }
    ],

@@ -2566,6 +2566,39 @@
    ]
   },
   {
+   "id": "J26",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/sso-status",
+   "kind": "읽기(개발자)",
+   "long": "",
+   "used_by": "Admin › 통합인증 점검",
+   "functions": [
+    "sso_verdict",
+    "fact_lines",
+    "readiness_line",
+    "recent_event_table"
+   ],
+   "modules": [
+    "components.sso_status"
+   ]
+  },
+  {
+   "id": "J27",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/access-list/reread",
+   "kind": "쓰기(S3 다시 읽기)",
+   "long": "",
+   "used_by": "Admin › 접속 명단",
+   "functions": [
+    "reread",
+    "is_stale"
+   ],
+   "modules": [
+    "auth.grade_store",
+    "services.access_list_plan"
+   ]
+  },
+  {
    "id": "K01",
    "section": "K. VOC · Capa Chatbot · 구현중",
    "route": "GET /api/voc/posts",
