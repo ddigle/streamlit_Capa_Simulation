@@ -555,6 +555,46 @@ def test_publishing_a_revision_with_demand_outside_the_requirement_warns(tmp_pat
     assert warned.message is not None and "부하량에서 빠진 계획" in warned.message
 
 
+def _call_lines(target: ast.AST) -> dict[str, list[int]]:
+    """함수 안 부름 이름 → 그 이름을 부른 줄 모두(같은 이름을 여러 번 불러도 하나로 덮지 않는다)."""
+    lines: dict[str, list[int]] = {}
+    for node in ast.walk(target):
+        if isinstance(node, ast.Call):
+            name = (
+                node.func.attr
+                if isinstance(node.func, ast.Attribute)
+                else getattr(node.func, "id", "")
+            )
+            lines.setdefault(name, []).append(node.lineno)
+    return lines
+
+
+def _checks_before_every_write(target: ast.AST, write_call: str, gate_call: str) -> bool:
+    """첫 검사가 첫 쓰기보다 앞이다 — 검사 앞에 선 쓰기가 하나라도 있으면 거짓."""
+    lines = _call_lines(target)
+    assert gate_call in lines and write_call in lines, (gate_call, write_call)
+    return min(lines[gate_call]) < min(lines[write_call])
+
+
+def test_a_write_before_the_check_is_caught_even_when_another_write_follows_it() -> None:
+    """같은 쓰기를 두 번 부르는 함수에서 검사 앞에 선 쓰기를 놓치지 않는다(마지막 부름만 견주면
+    놓친다)."""
+    early = ast.parse(
+        "def save(body):\n"
+        "    repository.create_scenario(body)\n"
+        "    verdict = derived_save_verdict(body)\n"
+        "    repository.create_scenario(body)\n"
+    )
+    late = ast.parse(
+        "def save(body):\n"
+        "    verdict = derived_save_verdict(body)\n"
+        "    repository.create_scenario(body)\n"
+        "    repository.create_scenario(body)\n"
+    )
+    assert not _checks_before_every_write(early, "create_scenario", "derived_save_verdict")
+    assert _checks_before_every_write(late, "create_scenario", "derived_save_verdict")
+
+
 @pytest.mark.parametrize(
     "module,function,write_call,gate_call",
     [
@@ -639,18 +679,10 @@ def test_every_write_path_checks_before_it_writes(
     target = next(
         node
         for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef) and node.name == function
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == function
     )
-    calls = {
-        node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", ""): (
-            node.lineno
-        )
-        for node in ast.walk(target)
-        if isinstance(node, ast.Call)
-    }
 
-    assert gate_call in calls and write_call in calls
-    assert calls[gate_call] < calls[write_call]
+    assert _checks_before_every_write(target, write_call, gate_call)
 
 
 def _snapshot(

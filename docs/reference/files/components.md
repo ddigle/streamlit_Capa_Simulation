@@ -1997,7 +1997,7 @@
     `apply_master_grid_result`(같은 세대 규칙 — 내용이 그대로면 세대를 올리지 않는다)로만 갈고 `BUFFER_GENERATION_KEY` 세대를
     올린다(이름 바꿈 `PENDING_RENAMES_KEY`). 「내용이 그대로」 는 `same_frame_content` 로 본다 — 저장본 사본(DuckDB)의 날짜 칸은
     `datetime64[us]`, 엑셀·CSV 넣기의 병합 결과는 `[ns]` 라 `DataFrame.equals` 만으로는 바뀐 것 없는 넣기가 「미저장 변경」 을
-    남긴다(낡은 세션의 비가동 붙여넣기 거절 `stale_paste_refusal` 도 같은 견줌). 저장은 `save_equipment_buffer` 한 곳이다.
+    남긴다(낡은 세션의 비가동 붙여넣기 거절 `stale_paste_refusal` 도 같은 견줌).
   - **설비 마스터 지문 메모**(`remembered_digest` — 세션 칸 `SessionSlot` `DIGEST_MEMO_KEY` `equipment_digest_memo_v1`): 같은 표의
     `frame_digest` 를 출처(저장본 쌍 토큰 + 역할)마다 한 번만 낸다. 메모 열쇠는 편집본 출발점(`buffer_base`)과 편집본 세대도 싣는다 —
     편집본 · 저장본이 바뀌는 모든 길이 세대나 출발점을 올리므로 그 뒤 첫 회차가 다시 낸다. 돌려주는 값은 늘 내용 지문이라 캐시 키는
@@ -2024,7 +2024,7 @@
     사라진다. FAB 대기분만 쓰는 길(`frames is None`)은 막지 않는다. 낡은 세션의 낡기 전 편집(지운 호기·고친 일정 칸)은 설비
     쪽을 쓰기 전(`_save_equipment_frames` 첫머리, FAB 쓰기 뒤)에 막는다(`stale_save_refusal` — FAB 는 설비 저장의 거부와
     상관없이 쓰는 별도 쓰기다. 이 검사를 FAB 쓰기 앞으로 올리는 것은 사용자 확인 전이다 — docs/TODO.md). 저장소
-    `save_equipment` 는 이 함수만 부른다 — 설비 리비전 저장의 제 저장 판정(`EquipmentRevisionConflict` 를 받으면 저장소에서
+    `save_equipment` 는 이 함수만(새 서버는 `space_draft._save_locked`) 부른다 — 설비 리비전 저장의 제 저장 판정(`EquipmentRevisionConflict` 를 받으면 저장소에서
     바로 읽은 (공통 최신, 시나리오 최신) 짝을 `is_own_save` 로 보고 첫 누름의 뒷정리를 잇는다 — `equipment_write_token`. 성공한
     저장의 짝은 저장 결과의 새 리비전 id 로 적는다 — 쓴 뒤 다시 읽으면 그 사이 남의 저장이 짝에 들어간다)도 여기 한 곳이다.
     쓰기 뒤 · 뒷정리 전에 끊긴 제 저장(fastReruns)은 다음 회차 `ensure_equipment_drafts` 첫머리 `_settle_own_save` 가 잇는다 —
