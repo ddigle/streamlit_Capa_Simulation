@@ -6,7 +6,9 @@ ZIP 이 메일 한 통에 들지 않으면 같은 ZIP 을 바이트째 나눠 �
 `cmd /c copy /b` 한 줄로 이어 원래 ZIP 으로 되돌린 뒤 지금처럼 적용한다(런북 2-1 · 안내 5장).
 조각을 이은 바이트가 원래 ZIP 과 한 바이트라도 다르면 사내 적용기가 송장 해시에서 멈추므로,
 여기서는 이음 · 이름 · 실패 길과 문서의 줄이 빌더가 찍는 줄과 같은지를 본다. 조각 메일마다 같은
-본문 파일(사내 두 줄 · 끝 줄 ZIP sha256, CRLF)도 그 줄 그대로인지 본다.
+본문 파일(사내 두 줄 · 끝 줄 ZIP sha256, CRLF)도 그 줄 그대로인지 본다. 조각 수는 크기로 정한다 —
+조각마다 `MAX_PIECE_BYTES` 이하가 되는 가장 적은 수(시험은 상한을 작게 바꿔 낀다)이고 `--parts` 가
+덮는다.
 """
 
 from __future__ import annotations
@@ -24,12 +26,13 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 import build_deploy_package  # noqa: E402
 from build_deploy_package import (  # noqa: E402
-    DEFAULT_PARTS,
+    MAX_PIECE_BYTES,
     SplitProblem,
     combine_line,
     mail_body_path,
     main,
     merge_lines,
+    piece_count,
     piece_names,
     piece_sizes,
     sha256_of,
@@ -58,7 +61,7 @@ def test_joining_the_pieces_gives_back_the_same_bytes_and_hash(tmp_path: Path) -
     archive = _zip(tmp_path)
     original = archive.read_bytes()
 
-    pieces = split_archive(archive)
+    pieces = split_archive(archive, 2)
 
     assert _joined(pieces) == original
     assert sha256_of(pieces) == hashlib.sha256(original).hexdigest() == sha256_of([archive])
@@ -70,12 +73,11 @@ def test_joining_the_pieces_gives_back_the_same_bytes_and_hash(tmp_path: Path) -
         assert sorted(handle.namelist()) == ["DEPLOY_MANIFEST.json", "app.py", "static/blob.bin"]
 
 
-def test_the_default_is_two_pieces_named_after_the_zip(tmp_path: Path) -> None:
+def test_two_pieces_are_named_after_the_zip(tmp_path: Path) -> None:
     archive = _zip(tmp_path)
 
-    pieces = split_archive(archive)
+    pieces = split_archive(archive, 2)
 
-    assert DEFAULT_PARTS == 2
     assert [piece.name for piece in pieces] == ["209901010000.zip.001", "209901010000.zip.002"]
     assert all(piece.parent == tmp_path for piece in pieces)
     sizes = [piece.stat().st_size for piece in pieces]
@@ -92,6 +94,103 @@ def test_the_part_count_can_change(tmp_path: Path, parts: int) -> None:
     assert [piece.name for piece in pieces] == piece_names(archive.name, parts)
     assert pieces[-1].name == f"209901010000.zip.{parts:03d}"
     assert _joined(pieces) == archive.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("total", "expected"),
+    [
+        (1, 1),
+        (MAX_PIECE_BYTES, 1),
+        (MAX_PIECE_BYTES + 1, 2),
+        (2 * MAX_PIECE_BYTES, 2),
+        (3 * MAX_PIECE_BYTES + 1, 4),
+        (4 * MAX_PIECE_BYTES, 4),
+        (4 * MAX_PIECE_BYTES + 1, 5),
+    ],
+)
+def test_the_piece_count_is_the_fewest_pieces_under_the_limit(total: int, expected: int) -> None:
+    """조각 수는 조각마다 상한 이하가 되는 가장 적은 수다 — 고르게 나눈 가장 큰 조각도 상한 이하."""
+    assert MAX_PIECE_BYTES == 14_226_096, "지난 배포에서 메일 한 통에 붙여 보낸 조각 크기"
+    parts = piece_count(total, MAX_PIECE_BYTES)
+
+    assert parts == expected
+    assert max(piece_sizes(total, parts)) <= MAX_PIECE_BYTES
+    if parts > 1:
+        assert max(piece_sizes(total, parts - 1)) > MAX_PIECE_BYTES, "하나 적으면 상한을 넘는다"
+
+
+def test_a_zip_under_four_limits_splits_into_four_pieces_each_under_the_limit(
+    tmp_path: Path,
+) -> None:
+    archive = _zip(tmp_path)
+    size = archive.stat().st_size
+    limit = -(-size // 4)
+
+    pieces = split_archive(archive, limit=limit)
+
+    assert [piece.name for piece in pieces] == piece_names(archive.name, 4)
+    assert all(piece.stat().st_size <= limit for piece in pieces)
+    assert _joined(pieces) == archive.read_bytes()
+    lines = _body_lines(archive)
+    assert lines[0].decode("ascii") == (
+        "cmd /c copy /y /b 209901010000.zip.001+209901010000.zip.002+209901010000.zip.003"
+        "+209901010000.zip.004 209901010000.zip"
+    )
+    assert lines[1].decode("ascii") == "(Get-FileHash 209901010000.zip).Hash"
+    assert lines[2].decode("ascii") == sha256_of([archive])
+
+
+@pytest.mark.parametrize(("slack", "expected"), [(0, 0), (1, 0), (-1, 2)])
+def test_a_zip_at_the_limit_is_one_mail_and_one_byte_over_is_two(
+    tmp_path: Path, slack: int, expected: int
+) -> None:
+    """상한과 같은 ZIP 은 나누지 않는다(조각 · 본문 파일 없음) — 한 바이트 넘으면 두 조각."""
+    archive = _zip(tmp_path)
+    size = archive.stat().st_size
+
+    pieces = split_archive(archive, limit=size + slack)
+
+    assert len(pieces) == expected
+    names = sorted(path.name for path in tmp_path.iterdir())
+    if expected:
+        assert names == sorted(
+            [archive.name, mail_body_path(archive).name, *piece_names(archive.name, 2)]
+        )
+    else:
+        assert names == [archive.name]
+
+
+def test_a_zip_that_fits_one_mail_is_left_whole_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    archive = _zip(tmp_path)
+    size = archive.stat().st_size
+    monkeypatch.setattr(build_deploy_package, "MAX_PIECE_BYTES", size)
+
+    assert main(["--split", str(archive)]) == 0
+
+    out = capsys.readouterr().out
+    assert f"나눔 없음  ZIP 크기 {size:,} bytes ≤ 조각 상한 {size:,} bytes — 메일 한 통." in out
+    assert "사내  " not in out
+    assert sorted(path.name for path in tmp_path.iterdir()) == [archive.name]
+
+
+def test_the_parts_flag_overrides_the_size_count_and_warns_over_the_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    archive = _zip(tmp_path)
+    size = archive.stat().st_size
+    monkeypatch.setattr(build_deploy_package, "MAX_PIECE_BYTES", -(-size // 4))
+
+    assert main(["--split", str(archive), "--parts", "2"]) == 0
+
+    out = capsys.readouterr().out
+    assert "조각 수  2 (--parts)" in out
+    assert "주의  가장 큰 조각" in out
+    assert f"사내  {combine_line(archive.name, 2)}" in out
+    assert sorted(tmp_path.glob("209901010000.zip.0*")) == [
+        tmp_path / name for name in piece_names(archive.name, 2)
+    ]
 
 
 def _body_lines(archive: Path) -> list[bytes]:
@@ -216,7 +315,7 @@ def test_a_join_that_does_not_match_the_zip_fails(
     monkeypatch.setattr(build_deploy_package, "piece_sizes", lambda total, parts: [1] * parts)
 
     with pytest.raises(SplitProblem, match="해시가 ZIP 과 다릅니다"):
-        split_archive(archive)
+        split_archive(archive, 2)
     assert not mail_body_path(archive).exists(), "이은 해시가 다르면 본문 파일을 쓰지 않는다"
 
 
@@ -226,7 +325,7 @@ def test_a_short_read_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(build_deploy_package, "piece_sizes", lambda total, parts: [size, 1])
 
     with pytest.raises(SplitProblem, match="끝이 먼저"):
-        split_archive(archive)
+        split_archive(archive, 2)
 
 
 def test_split_mode_skips_git_and_the_runbook_and_prints_the_lines(
@@ -241,6 +340,7 @@ def test_split_mode_skips_git_and_the_runbook_and_prints_the_lines(
         monkeypatch.setattr(build_deploy_package, name, _must_not_run)
     archive = _zip(tmp_path)
     whole = sha256_of([archive])
+    monkeypatch.setattr(build_deploy_package, "MAX_PIECE_BYTES", -(-archive.stat().st_size // 2))
 
     assert main(["--split", str(archive)]) == 0
 

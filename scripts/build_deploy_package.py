@@ -26,6 +26,8 @@
 
 **나누기는 다 만든 ZIP 에 한 걸음 더 하는 일이다**(`--split <ZIP>`). 메일 한 통에 붙지 않는
 ZIP 을 바이트째 `<stamp>.zip.001` · `.002` … 로 자르고 ZIP 전체 · 조각마다 sha256 을 찍는다.
+조각 수는 크기로 정한다 — 조각마다 `MAX_PIECE_BYTES` 이하가 되는 가장 적은 수이고, ZIP 이 그
+이하면 나누지 않고 그렇다고만 찍는다(`--parts N` 이 그 수를 덮는다).
 곁에 조각 메일마다 같은 본문 파일 `<stamp>.zip.mail.txt`(사내 합치기 두 줄 · 끝 줄 ZIP sha256 —
 CRLF)도 쓴다 — 사용자가 메모장에서 열어 메일 본문에 통째로 붙여, 긴 합치기 줄을 터미널 화면에서
 복사하다 줄바꿈에 끊기지 않게 한다.
@@ -34,7 +36,7 @@ ZIP · 송장 · 태그는 건드리지 않고 git · 런북도 보지 않는다
 달라진다) 그 ZIP 을 그대로 자른다. 사내는 조각을 한 줄로 이어(`cmd /c copy /b`) 원래 ZIP 으로
 되돌린 뒤 지금처럼 적용한다(런북 2-1).
 
-    .venv/bin/python scripts/build_deploy_package.py --split ~/projects/Deploy/<STAMP>.zip --parts 2
+    .venv/bin/python scripts/build_deploy_package.py --split ~/projects/Deploy/<STAMP>.zip
 
 사외 빌드 자리는 데스크탑 WSL 이다 — 런북 수치 재기부터 ZIP 전달까지는
 `docs/wsl_dev_environment.md` 5장.
@@ -487,7 +489,11 @@ def runbook_screen_count_mismatch() -> bool:
 # 메일 조각. 이름은 `<ZIP 이름>.001` 꼴 — 사내 Windows 에서 이름 차례대로
 # `cmd /c copy /b` 로 잇는다. 본문 파일은 `<ZIP 이름>.mail.txt` — 서피스 메모장에서 그대로
 # 열리게 CRLF.
-DEFAULT_PARTS = 2
+# 조각 하나의 상한(바이트). 지난 배포에서 메일 한 통에 붙여 보낸 조각 크기다 — 메일 한도 수 자체는
+# 저장소에 적지 않으므로(주소와 같은 자리 — `docs/wsl_dev_environment.md` 5장 4) 한 통으로 보낸 적이
+# 있는 크기를 넘지 않게 한다. 조각 수는 조각마다 이 값 이하가 되는 가장 적은 수(`piece_count`)이고
+# `--parts` 가 덮는다.
+MAX_PIECE_BYTES = 14_226_096
 PIECE_DIGITS = 3
 MAX_PARTS = 10**PIECE_DIGITS - 1
 MAIL_BODY_SUFFIX = ".mail.txt"
@@ -507,6 +513,17 @@ def piece_sizes(total: int, parts: int) -> list[int]:
     """조각마다의 바이트 수. 앞 조각이 많아야 1바이트 더 크다 — 가장 큰 조각을 되도록 작게."""
     quotient, remainder = divmod(total, parts)
     return [quotient + (1 if index < remainder else 0) for index in range(parts)]
+
+
+def piece_count(total: int, limit: int) -> int:
+    """조각마다 `limit` 바이트 이하가 되는 가장 적은 조각 수(올림 나눗셈 — 1 이면 나누지 않는다).
+
+    고르게 나누므로(`piece_sizes`) 가장 큰 조각은 ⌈total / 수⌉ 이고, 수가 ⌈total / limit⌉ 이면
+    total ≤ 수 × limit 이라 그 값은 limit 을 넘지 않는다.
+    """
+    if limit < 1:
+        raise SplitProblem(f"조각 상한은 1 바이트 이상입니다(상한 {limit:,})")
+    return max(1, -(-total // limit))
 
 
 def combine_line(zip_name: str, parts: int) -> str:
@@ -560,9 +577,13 @@ def leftover_pieces(archive: Path) -> list[Path]:
     return sorted([*archive.parent.glob(pattern), *([body] if body.exists() else [])])
 
 
-def split_archive(archive: Path, parts: int = DEFAULT_PARTS) -> list[Path]:
+def split_archive(
+    archive: Path, parts: int | None = None, *, limit: int | None = None
+) -> list[Path]:
     """다 만든 ZIP 을 `parts` 조각으로 바이트째 나눠 ZIP 곁에 쓰고 조각 경로를 돌려준다.
 
+    `parts` 를 주지 않으면 조각마다 `limit`(기본 `MAX_PIECE_BYTES`) 이하가 되는 가장 적은 수로
+    정하고, 그 수가 1 이면(ZIP 이 상한 이하 — 메일 한 통) 아무것도 쓰지 않고 빈 목록을 돌려준다.
     ZIP 은 읽기만 한다. 쓴 조각을 차례대로 다시 읽어 이은 해시가 ZIP 해시와 같아야 그 곁에 메일 본문
     파일(`mail_body_path`)을 쓰고 끝난다.
     """
@@ -572,14 +593,18 @@ def split_archive(archive: Path, parts: int = DEFAULT_PARTS) -> list[Path]:
         raise SplitProblem(f"이름이 .zip 으로 끝나는 배포 ZIP 만 나눕니다: {archive.name}")
     if not zipfile.is_zipfile(archive):
         raise SplitProblem(f"ZIP 으로 읽히지 않습니다: {archive}")
-    if parts < 2:
+    total = archive.stat().st_size
+    if parts is None:
+        parts = piece_count(total, MAX_PIECE_BYTES if limit is None else limit)
+        if parts == 1:
+            return []
+    elif parts < 2:
         raise SplitProblem(
             "조각 수는 2 이상입니다 — 한 통에 들면 나누지 않고 ZIP 을 그대로 보냅니다"
             f"(--parts {parts})"
         )
     if parts > MAX_PARTS:
-        raise SplitProblem(f"조각 수가 너무 많습니다(--parts {parts} · 많아야 {MAX_PARTS})")
-    total = archive.stat().st_size
+        raise SplitProblem(f"조각 수가 너무 많습니다(조각 {parts}개 · 많아야 {MAX_PARTS})")
     if parts > total:
         raise SplitProblem(f"ZIP 바이트 수보다 조각이 많습니다(크기 {total:,} · --parts {parts})")
     leftovers = leftover_pieces(archive)
@@ -611,16 +636,33 @@ def split_archive(archive: Path, parts: int = DEFAULT_PARTS) -> list[Path]:
     return pieces
 
 
-def split_main(archive: Path, parts: int) -> int:
+def split_main(archive: Path, parts: int | None = None) -> int:
     """`--split` — 조각과 메일 본문 파일을 쓰고, 보고에 옮길 크기 · 해시와 사내 합치기 줄을
-    찍는다.
+    찍는다. 조각 수를 주지 않았는데 ZIP 이 상한 이하면 쓰지 않고 그렇다고만 찍는다(종료 0).
     """
+    limit = MAX_PIECE_BYTES
     try:
-        pieces = split_archive(archive, parts)
+        pieces = split_archive(archive, parts, limit=limit)
     except (SplitProblem, OSError) as problem:
         print("나누지 않았습니다.", problem, file=sys.stderr)
         return 1
-    print(f"ZIP   {archive} ({archive.stat().st_size:,} bytes) sha256 {sha256_of([archive])}")
+    size = archive.stat().st_size
+    print(f"ZIP   {archive} ({size:,} bytes) sha256 {sha256_of([archive])}")
+    if not pieces:
+        print(
+            f"나눔 없음  ZIP 크기 {size:,} bytes ≤ 조각 상한 {limit:,} bytes — 메일 한 통."
+            " 조각 · 본문 파일을 쓰지 않았습니다(ZIP 을 그대로 보냅니다)."
+        )
+        return 0
+    how = "--parts" if parts is not None else f"조각마다 상한 {limit:,} bytes 이하"
+    print(f"조각 수  {len(pieces)} ({how})")
+    largest = max(piece.stat().st_size for piece in pieces)
+    if largest > limit:
+        print(
+            f"주의  가장 큰 조각 {largest:,} bytes > 조각 상한 {limit:,} bytes — 메일 한 통으로"
+            " 보낸 적이 없는 크기입니다(조각 · 본문 파일을 지우고 --parts 를 늘리거나 빼고 다시"
+            " 나눕니다)."
+        )
     for index, piece in enumerate(pieces, start=1):
         print(
             f"조각 {index}/{len(pieces)}  {piece.name} ({piece.stat().st_size:,} bytes) "
@@ -677,14 +719,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--parts",
         type=int,
         default=None,
-        help=f"--split 의 조각 수(기본 {DEFAULT_PARTS}).",
+        help=(
+            "--split 의 조각 수. 주지 않으면 조각마다 "
+            f"{MAX_PIECE_BYTES:,} 바이트 이하가 되는 가장 적은 수(그 이하인 ZIP 은 나누지 않는다)."
+        ),
     )
     args = parser.parse_args(argv)
 
     if args.split is not None:
         if args.out is not None or args.stamp is not None or args.list_only or args.no_tag:
             parser.error("--split 은 --parts 하고만 씁니다(ZIP 은 먼저 만들어 둡니다).")
-        return split_main(args.split, DEFAULT_PARTS if args.parts is None else args.parts)
+        return split_main(args.split, args.parts)
     if args.parts is not None:
         parser.error("--parts 는 --split 과 함께 씁니다.")
 
