@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
 import pytest
@@ -84,7 +85,7 @@ def _reference_apply(app: Any, revision: str, table: str, value: float) -> dict[
     source = f"revision:{revision}"
     status, body = _call(app, "POST", "/reference-data/grids", {"table": table, "source": source})
     assert status == 200, body
-    state = body["data"]
+    state: dict[str, Any] = body["data"]
     status, body = _call(
         app,
         "POST",
@@ -135,7 +136,9 @@ def _plan_apply(app: Any, revision: str) -> tuple[dict[str, Any], float]:
 def _value_column(table: str) -> str:
     from capa_simulation.api import reference_data
 
-    return reference_data.rules()[table].value_column
+    column = reference_data.rules()[table].value_column
+    assert column is not None, table
+    return column
 
 
 def _state(app: Any, revision: str) -> dict[str, Any]:
@@ -184,7 +187,7 @@ def test_one_save_writes_both_screens_edits_into_one_revision(host: Any) -> None
     assert status == 200 and body["data"]["saved"] is True, body
     saved_id = body["data"]["revision_id"]
 
-    snapshot = load_scenario_snapshot_for_activation(settings.DUCKDB_PATH.resolve(), saved_id)
+    snapshot = load_scenario_snapshot_for_activation(str(settings.DUCKDB_PATH.resolve()), saved_id)
     run_rate = snapshot.tables["RQ_RUN_RATE"]
     month = int(ref_state["shell"]["valueCols"][0])
     process, mass = ref_state["shell"]["keys"][0].split("\x1f")[:2]
@@ -244,7 +247,7 @@ def test_a_clone_carries_the_tabs_unsaved_edit_and_forgets_it(host: Any) -> None
     status, body = _call(host, "POST", f"/scenario-mgmt/clone?source=revision:{revision}", fields)
     assert status == 200 and "refused" not in body["data"], body
     snapshot = load_scenario_snapshot_for_activation(
-        settings.DUCKDB_PATH.resolve(), body["data"]["revision_id"]
+        str(settings.DUCKDB_PATH.resolve()), body["data"]["revision_id"]
     )
     month = int(ref_state["shell"]["valueCols"][0])
     process, mass = ref_state["shell"]["keys"][0].split("\x1f")[:2]
@@ -351,10 +354,11 @@ def test_the_standard_target_six_fields_ride_into_the_saved_preset(host: Any) ->
     revision = _revision(host)
     repository = get_scenario_repository(str(settings.DUCKDB_PATH.resolve()))
     base = repository.load_revision(revision).preset
+    processes = [*base.included_processes[:2]]
     fields = {
         "start": "2026-03-02",
         "end": "2026-04-26",
-        "processes": [*base.included_processes[:2]],
+        "processes": processes,
         "show_detail": True,
         "detail_level": "제품",
         "output_metric": base.standard_target_output_metric,
@@ -372,9 +376,9 @@ def test_the_standard_target_six_fields_ride_into_the_saved_preset(host: Any) ->
     status, body = _call(host, "POST", "/scenario-edits/revision", payload)
     assert status == 200 and body["data"]["saved"] is True, body
     saved = repository.load_revision(body["data"]["revision_id"]).preset
-    assert saved.standard_target_start_date.isoformat() == "2026-03-02"
-    assert saved.standard_target_end_date.isoformat() == "2026-04-26"
-    assert saved.standard_target_processes == tuple(fields["processes"])
+    assert saved.standard_target_start_date == date(2026, 3, 2)
+    assert saved.standard_target_end_date == date(2026, 4, 26)
+    assert saved.standard_target_processes == tuple(processes)
     assert saved.standard_target_show_detail is True
     assert saved.standard_target_detail_level == "제품"
     # 표준 목표를 열지 않은 탭(null)은 불러온 프리셋 그대로 싣는다 — 바꾼 것이 없으면 「바뀐 것
@@ -403,8 +407,8 @@ def test_saving_the_home_resolved_filter_unchanged_writes_nothing(host: Any) -> 
     scenario_id = repository.load_revision(_revision(host)).scenario.scenario_id
     # 견줄 대상은 그 시나리오의 최신 리비전이다 — 최신을 불러온 탭으로 본다(앞 시험이
     # 리비전을 더했다).
-    revision = max(repository.list_revisions(scenario_id), key=lambda item: item.revision_no)
-    revision = revision.revision_id
+    latest = max(repository.list_revisions(scenario_id), key=lambda item: item.revision_no)
+    revision = latest.revision_id
     status, view = _call(host, "GET", f"/views/home?source=revision:{revision}")
     assert status == 200, view
     resolved = view["data"]["resolved"]["include"]
