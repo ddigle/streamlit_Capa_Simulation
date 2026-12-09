@@ -177,7 +177,7 @@ let heldViews: (() => void)[] = []
 let applyRefused = false
 // 칸 확인 답을 붙든다(풀 함수들) — 확인이 닿기 전에 누른 「적용」 장면.
 let holdChecks = false
-// 층 사용 저장 답을 바꿔 줄 때(충돌 경고 · 「바뀐 층이 없습니다.」 안내) — 비면 저장됨.
+// 층 사용 저장 답을 바꿔 줄 때(충돌 경고 · 「바뀐 층이 없습니다.」 안내 · Error 면 요청이 닿지 못함) — 비면 저장됨.
 let floorAnswers: unknown[] = []
 let heldChecks: (() => void)[] = []
 
@@ -388,7 +388,10 @@ beforeEach(() => {
         )
       }
       if (url.includes('/space/floor-states') && method === 'GET') return Promise.resolve(envelope(EDITOR))
-      if (url.includes('/space/floor-states') && floorAnswers.length > 0) return Promise.resolve(envelope(floorAnswers.shift()))
+      if (url.includes('/space/floor-states') && floorAnswers.length > 0) {
+        const next = floorAnswers.shift()
+        return next instanceof Error ? Promise.reject(next) : Promise.resolve(envelope(next))
+      }
       if (url.includes('/space/floor-states')) return Promise.resolve(envelope({ saved: true, message: '층 사용 설정을 저장했습니다 — 비활성 2개', version: 2 }))
       if (url.includes('/print-note')) {
         const sent = JSON.parse(String(init?.body)) as { hidden?: number; failed?: boolean }
@@ -551,17 +554,23 @@ describe('Space 현황 화면', () => {
     expect([...ids]).toEqual(['EQ-05:D-rebuilt'])
   })
 
-  it('층 사용을 고칠 수 없게 되면 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를 알린다', async () => {
+  it('층 사용을 고칠 수 없게 되면 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를 곁과 알림창(FL-03)에 한 번 알린다', async () => {
     floorLocked = true
     screenValues.setState({
       values: { 'space_status::floorState.editing': true, 'space_status::floorState.draft': { 'C1-1F': 'UNUSED', 'C1-2F': 'NOT_LINE' } },
     })
-    const { view } = setup()
+    const { view, notices } = setup()
     // 저장본(C5 6F 비활성)과 견준 바뀐 층 — C1 1F · C1 2F 를 끄고 C5 6F 를 켠 셋.
-    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain('저장하지 않은 층 3개의 편집을 버렸습니다'))
+    const dropped = '층 사용을 고칠 수 없게 되어 저장하지 않은 층 3개의 편집을 버렸습니다.'
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain(dropped))
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
     expect(screenValues.getState().values['space_status::floorState.editing']).toBe(false)
     expect(view.queryByTestId('capa-space-floor-edit')).toBeNull()
+    expect(notices.filter((notice) => notice.code === 'FL-03').map((notice) => [notice.kind, notice.text])).toEqual([['warning', dropped]])
+    // 알림은 효과 자리라 — 같은 화면을 다시 그려도(「공식과 견주기」 를 켜 도면을 다시 물음) 또 내지 않는다.
+    act(() => screenValues.getState().set('space_status::compare', true))
+    await waitFor(() => expect(requested.some((line) => line.includes('/space/fab/view') && line.includes('compare=1'))).toBe(true))
+    expect(notices.filter((notice) => notice.code === 'FL-03')).toHaveLength(1)
   })
 
   it('잃을 것이 있는 잠긴 세션 — 「최신 rM 불러오기」 는 팝오버 안 체크 뒤이고, 잠긴 동안 풍선이 체크가 푼다고 말한다', async () => {
@@ -715,8 +724,8 @@ describe('Space 현황 화면', () => {
     expect(requested.some((line) => line.includes('/space/floors/'))).toBe(false)
   })
 
-  it('설비 찾기 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 열고 초안을 버린다, 묻지 않고 온 값은 초안을 두고 열지 않고 경고 한 줄을 낸다', async () => {
-    const { view, calls, floors } = setup()
+  it('설비 찾기 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 열고 초안을 버린다, 묻지 않고 온 값은 초안을 두고 열지 않고 경고 한 줄을 곁과 알림창(FL-03)에 한 번 낸다', async () => {
+    const { view, calls, floors, notices } = setup()
     await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
     fireEvent.click(view.getByTestId('capa-space-floor-edit'))
     await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
@@ -734,9 +743,12 @@ describe('Space 현황 화면', () => {
     // 말없이 버리지 않는다 — 층 목록 알림 칸에 서버 판정 글 한 줄(지금 `floor_open_allowed` 의 경고).
     const notice = view.getByTestId('capa-space-floor-notice')
     expect(notice.textContent).toContain(EDITOR.openRefused['C1-2F'])
+    // 블록 누름 거절과 같은 꼴 — 알림창 · Alarm 에도 한 번(지금 `_notice` → `queue_flash` 경고 FL-03).
+    expect(notices.filter((told) => told.code === 'FL-03').map((told) => [told.kind, told.text])).toEqual([['warning', EDITOR.openRefused['C1-2F']]])
     await find(calls, { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: true })
     await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
+    expect(notices.filter((told) => told.code === 'FL-03')).toHaveLength(1)
   })
 
   it('FAB 블록 누름 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 누름(discard)만 열고 초안을 버린다, 묻지 않고 온 누름은 초안을 두고 열지 않고 경고 한 줄을 층 목록 알림 칸과 알림창(FL-03)에 한 번 낸다', async () => {
@@ -790,6 +802,22 @@ describe('Space 현황 화면', () => {
     expect(notices.filter((notice) => notice.code === 'FL-02').map((notice) => [notice.kind, notice.text])).toEqual([['info', '바뀐 층이 없습니다.']])
     expect(view.queryByTestId('capa-space-floor-notice')).toBeNull()
     expect(notices.filter((notice) => notice.code === 'FL-03')).toHaveLength(1)
+  })
+
+  it('층 목록 알림 칸 — 층 사용 저장 요청이 닿지 못하면 곁에 오류를 남기고 알림창(FL-04)에도 한 번만 낸다', async () => {
+    floorAnswers = [new TypeError('Failed to fetch')]
+    const { view, notices } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-floor-edit'))
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
+    const box = view.getByTestId('capa-space-floor-editor').querySelector('tr[data-floor=C1-2F] input[type=checkbox]') as HTMLInputElement
+    fireEvent.click(box)
+    await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
+    const before = notices.length
+    fireEvent.click(view.getByTestId('capa-space-floor-save'))
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain('Failed to fetch'))
+    expect(notices.slice(before).map((notice) => [notice.code, notice.kind, notice.text])).toEqual([['FL-04', 'error', 'Failed to fetch']])
+    expect(view.getByText('바뀐 층 1개')).toBeTruthy()
   })
 
   it('색 기준 「필요 단축」 에서 설비 찾기 — 맞춘 호기를 그 층 칸의 누른 호기(이번 누름)로도 쥔다(지금 _pick_unit)', async () => {
