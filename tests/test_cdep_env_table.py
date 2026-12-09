@@ -9,14 +9,17 @@
 - **시작 스크립트만** — 시작 스크립트(`scripts/container_start.py` · `container_stage.py`)가 입구를
   고르기 전에 읽는다(앱은 읽지 않음). 두 입구에 같다.
 - **라이브러리** — 우리 코드는 읽지 않고 라이브러리가 읽는다. 시작 스크립트가 두 입구에 같은 환경
-  (`app_environment`)을 넘긴다.
+  (`app_environment`)을 넘긴다. Streamlit 설정 칸(`STREAMLIT_*`)은 지금 입구는 CLI 가, 새 입구는
+  모듈 창 손님이 같은 CLI 규칙으로 받는다(`module_window.load_guest_settings` — 값 맞댐은
+  `test_module_window_settings.py`).
 - **새 서버만** — 새 서버 꾸러미만 읽는다(운영 표에 넣을 수 있는 새 칸).
 - **운영 표에 넣지 않음** — 시험 · 개발 칸이거나 시작 스크립트가 덮거나 빼는 칸.
 
-닫힌 세계 — 앱 코드의 문자열 리터럴과 운영 문서 넷의 이름을 모은 것(겉보기만 닮은 이름
-`LOOKALIKES` 를 뺌)이 표 열쇠와 같아야 한다. 읽는 자리는 AST 로 훑는다(`environ.get` · `pop` ·
-첨자 · `in` · `os.getenv`(이름 인자 `key=` 포함) · 환경을 인자 이름으로 읽는 도우미(`value` ·
-`_memory_share_enabled` 처럼 — 저절로 찾음)) — 새 서버에 다른 뜻으로 읽는 자리가 생기면 빨강이다.
+닫힌 세계 — 앱 코드의 문자열 리터럴과 운영 문서 넷 · 운영 이미지(`ENV`)의 이름을 모은
+것(겉보기만 닮은 이름 `LOOKALIKES` 를 뺌)이 표 열쇠와 같아야 한다. 읽는 자리는 AST 로
+훑는다(`environ.get` · `pop` · 첨자 · `in` · `os.getenv`(이름 인자 `key=` 포함) · 환경을 인자
+이름으로 읽는 도우미(`value` · `_memory_share_enabled` 처럼 — 저절로 찾음)) — 새 서버에 다른 뜻으로
+읽는 자리가 생기면 빨강이다.
 새 서버 쪽은 이름을 풀 수 없는 읽기(지역 변수 · 도우미 인자 · 이어 붙인 글 · `os.environ` 별칭)와
 환경 통째 훑기도 받은 자리(`UNNAMED_ENV_SITES`) 밖이면 빨강이다 — 위 훑기가 그 칸을 볼 수 없다.
 입구 칸이 두 입구에 같은 환경을 넘기는 것은 `test_container_start.py` 가, 기동 차례가 같은 함수인
@@ -71,10 +74,10 @@ KINDS = (SAME, START, LIBRARY, NEW, OFF)
 
 # 환경변수처럼 보이는 이름의 꼴(끝이 `_` 인 머리 글자 — `CAPA_S3_` 같은 묶음 이름 — 는 뺀다).
 # 머리 밖 이름 둘은 운영 문서가 C-DEP 환경변수 표에 넣을 수 있다고 적은 것이다(BDQ 패키지
-# 토큰 · glibc 아레나).
+# 토큰 · glibc 아레나). `STREAMLIT_` 머리는 Streamlit 설정 칸이다(이미지 `ENV` · 운영 문서).
 _NAME_PATTERN = (
     r"CAPA_[A-Z0-9_]*[A-Z0-9]|ADFS_[A-Z0-9_]*[A-Z0-9]|JWT_SECRET_KEY|APP_ENV|HTTPS?_PROXY|NO_PROXY"
-    r"|BIGDATAQUERY_LOGIN_TOKEN|MALLOC_ARENA_MAX"
+    r"|BIGDATAQUERY_LOGIN_TOKEN|MALLOC_ARENA_MAX|STREAMLIT_[A-Z0-9_]*[A-Z0-9]"
 )
 _NAME = re.compile(rf"^({_NAME_PATTERN})$")
 _DOC_NAME = re.compile(rf"\b({_NAME_PATTERN})\b")
@@ -90,6 +93,8 @@ OPS_DOCS = (
     "docs/objectstore_setup.md",
     "docs/bigdataquery_webide_setup.md",
 )
+# 운영 이미지 — 그 `ENV` 칸도 두 입구가 같은 환경으로 받는다(표에 넣지 않고 이미지가 싣는 칸).
+IMAGE_FILE = "docker/Dockerfile-prod"
 # 읽는 자리를 훑는 앱 파일 — 공용 꾸러미 · 두 입구 · 시작 스크립트 · 지금 화면 파일.
 START_SCRIPTS = ("scripts/container_start.py", "scripts/container_stage.py")
 ENTRY_FILES = ("capa_server.py", "app.py", "scripts/run_web_server.py")
@@ -241,6 +246,10 @@ TABLE: dict[str, Row] = {
     "HTTPS_PROXY": Row(LIBRARY, (), "프록시"),
     "NO_PROXY": Row(LIBRARY, (), "프록시"),
     "MALLOC_ARENA_MAX": Row(LIBRARY, (), "glibc 할당기 아레나 — 이미지 값을 표 값이 덮음"),
+    # Streamlit 설정 칸(이미지 값) — 지금 입구는 CLI, 새 입구는 모듈 창 손님이 같은 CLI 규칙으로.
+    "STREAMLIT_SERVER_HEADLESS": Row(LIBRARY, (), "첫 실행 안내 · 브라우저 열기 끔"),
+    "STREAMLIT_CLIENT_SHOW_ERROR_DETAILS": Row(LIBRARY, (), "감싸지 못한 오류 꼴 — 종류 이름만"),
+    "STREAMLIT_SERVER_FILE_WATCHER_TYPE": Row(LIBRARY, (), "파일 감시 끔"),
     # BDQ 패키지가 토큰 파일보다 먼저 읽는 칸 — 우리 쪽은 두 입구가 같은 공용 함수로 그 칸이
     # 있는지만 본다.
     "BIGDATAQUERY_LOGIN_TOKEN": Row(
@@ -643,7 +652,7 @@ def test_the_table_covers_every_name_the_app_and_the_ops_docs_carry() -> None:
         and _NAME.match(node.value)
     }
     in_docs: set[str] = set()
-    for doc in OPS_DOCS:
+    for doc in (*OPS_DOCS, IMAGE_FILE):
         in_docs |= set(_DOC_NAME.findall((PROJECT_ROOT / doc).read_text(encoding="utf-8")))
     universe = (in_code | in_docs) - set(LOOKALIKES)
     assert sorted(universe - set(TABLE)) == [], "표에 없는 칸 — 갈래를 정해 TABLE 에 넣는다"
@@ -711,6 +720,17 @@ def test_start_library_and_new_server_names_stay_on_their_side() -> None:
             assert zones == set(), name
         elif row.kind == NEW:
             assert zones == {"api"}, name
+
+
+def test_streamlit_setting_names_are_read_by_streamlit_for_both_entries() -> None:
+    """Streamlit 설정 칸(`STREAMLIT_*`)은 우리 코드가 읽지 않는다 — 지금 입구는 CLI, 새 입구는
+    모듈 창 손님(`module_window.load_guest_settings`)이 같은 CLI 규칙으로 받는다(값 맞댐은
+    `test_module_window_settings.py`). 이미지가 싣는 칸은 모두 표에 있다."""
+    image = (PROJECT_ROOT / IMAGE_FILE).read_text(encoding="utf-8")
+    carried = set(re.findall(r"^ENV (STREAMLIT_[A-Z0-9_]+)=", image, re.MULTILINE))
+    named = {name for name in TABLE if name.startswith("STREAMLIT_")}
+    assert carried and carried <= named
+    assert {TABLE[name].kind for name in named} == {LIBRARY}
 
 
 def test_the_start_script_hands_both_entries_the_whole_table_alike() -> None:
