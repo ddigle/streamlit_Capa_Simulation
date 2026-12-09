@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/admin_area.py` · 주소 `admin_area`
-- 항목 510(확신 상 16 · 중 170 · 하 324) · 화면에서 찾을 것이 있는 항목 363 · 손으로 볼 항목 117 · 찾을 것 1235(화면 글 · 요소 1068)
+- 항목 513(확신 상 16 · 중 170 · 하 327) · 화면에서 찾을 것이 있는 항목 365 · 손으로 볼 항목 118 · 찾을 것 1248(화면 글 · 요소 1081)
 - 기계용: [`admin_area.json`](admin_area.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -1694,6 +1694,23 @@ ERROR: No matching」 (소스 조각)
   - 손으로 봄(위 문장으로)
 - [ ] (the key alert clears once an upload goes through) — `tests/test_object_sync_key_alerts.py::test_the_key_alert_clears_once_an_upload_goes_through` · 확신 하
   - 손으로 봄(위 문장으로)
+- [ ] (an empty ring is an answer) — `tests/test_ops_probe.py::test_an_empty_ring_is_an_answer` · 확신 하
+  - 같음 「운영 탐침」 차례
+  - 보임 「**HTTP 상태 검사** · 안 옴」 — value · caption
+  - 같음 「capa_ops_probe_runner」 — key
+  - 같음 「」 — prefix
+  - 앞이 같음 「**이미지** · glibc 」 — value · caption
+  - 같음 「운영 탐침」
+- [ ] (the panel stays away without the gate or a developer) — `tests/test_ops_probe.py::test_the_panel_stays_away_without_the_gate_or_a_developer` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 보낸 곳과 알려진 이름 밖 UA 꼴(합성 `DemoWatch-Agent`)은 화면 표에만 — 복사 글 · 한 줄은 「기타」. — `tests/test_ops_probe.py::test_the_source_address_and_unknown_names_stay_on_screen_only` · 확신 하
+  - 같음 「10.20.30.40」 — value · dataframe
+  - 같음 「kube-probe · DemoWatch-Agent」 차례 — value · dataframe
+  - 같음 「연결 끊김」 — value · dataframe
+  - 같음 「검사 /_stcore/health 10초 kube-probe 실패0, / 15초 기타 실패0」 — check
+  - 보임 「kube-probe」
+  - 보임 「기타」
+  - 보임 「연결 끊김」
 - [ ] HOME 은 기본 화면이라 주소가 빈 글자다 — 그래도 「그 화면으로」 는 HOME 을 가리킨다(빈 주소로 빼면 줄이 관리자가 지금 보는 화면을 가리켰다). — `tests/test_page_failure_card.py::test_a_broken_home_still_offers_its_screen` · 확신 하
   - 같음 「HOME · 」 차례 — page · href
 - [ ] 처리한 실패는 멈춤으로 끝난다 — 정상으로 돌아오면 Streamlit 이 끝까지 돈 회차로 보고 오류 자리 아래에서 이번에 그리지 못한 위젯의 미저장 값을 지웠다(감싸기 없이 예외가 밖으로 나가던 꼴은 남겼다). 카드 · 프래그먼트 실패 둘 다 실패한 회차 뒤에도 그 값이 세션에 그대로다. — `tests/test_page_failure_card.py::test_a_failed_run_keeps_unsaved_widget_values_below_it` · 확신 하

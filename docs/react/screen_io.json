@@ -20525,6 +20525,7 @@
     "module_status",
     "notice_admin",
     "object_sync_status",
+    "ops_probe_panel",
     "process_rename_management",
     "route_load_exception_admin",
     "source_quality",
@@ -20583,6 +20584,7 @@
     "src/capa_simulation/components/monthly_table_base.py",
     "src/capa_simulation/components/notice_admin.py",
     "src/capa_simulation/components/object_sync_status.py",
+    "src/capa_simulation/components/ops_probe_panel.py",
     "src/capa_simulation/components/paste_form.py",
     "src/capa_simulation/components/process_group_editor.py",
     "src/capa_simulation/components/process_rename_management.py",
@@ -20777,7 +20779,7 @@
      "layer": "바탕",
      "module": "korea_time",
      "function": "kst_clock",
-     "sites": 9
+     "sites": 11
     },
     {
      "layer": "바탕",
@@ -20925,6 +20927,42 @@
     },
     {
      "layer": "바탕",
+     "module": "ops_probe",
+     "function": "hits",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "ops_probe",
+     "function": "host_fragment",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "ops_probe",
+     "function": "public_agent",
+     "sites": 2
+    },
+    {
+     "layer": "바탕",
+     "module": "ops_probe",
+     "function": "summarize",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "ops_probe",
+     "function": "total_hits",
+     "sites": 2
+    },
+    {
+     "layer": "바탕",
+     "module": "ops_probe",
+     "function": "wait_records",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
      "module": "page_bootstrap",
      "function": "bootstrap_error_message",
      "sites": 32
@@ -20999,7 +21037,7 @@
      "layer": "바탕",
      "module": "sidebar_status",
      "function": "remembered_expander",
-     "sites": 6
+     "sites": 7
     },
     {
      "layer": "바탕",
@@ -21599,7 +21637,7 @@
      "layer": "인증",
      "module": "auth.runtime",
      "function": "config",
-     "sites": 8
+     "sites": 9
     },
     {
      "layer": "인증",
@@ -21623,7 +21661,7 @@
      "layer": "인증",
      "module": "auth.runtime",
      "function": "gate_installed",
-     "sites": 1
+     "sites": 2
     },
     {
      "layer": "인증",
@@ -25452,6 +25490,7 @@
     "src/capa_simulation/notice_board.py",
     "src/capa_simulation/object_sync_engine.py",
     "src/capa_simulation/object_sync_worker.py",
+    "src/capa_simulation/ops_probe.py",
     "src/capa_simulation/page_bootstrap.py",
     "src/capa_simulation/page_failures.py",
     "src/capa_simulation/page_tabs_state.py",
@@ -26340,15 +26379,39 @@
     },
     {
      "layer": "인증",
+     "module": "auth.access_store",
+     "function": "is_admin",
+     "sites": 1
+    },
+    {
+     "layer": "인증",
+     "module": "auth.gate",
+     "function": "request_headers",
+     "sites": 4
+    },
+    {
+     "layer": "인증",
+     "module": "auth.identity",
+     "function": "identity_from_cookie_header",
+     "sites": 1
+    },
+    {
+     "layer": "인증",
      "module": "auth.runtime",
      "function": "config",
-     "sites": 5
+     "sites": 6
     },
     {
      "layer": "인증",
      "module": "auth.runtime",
      "function": "refresh_counts",
      "sites": 1
+    },
+    {
+     "layer": "인증",
+     "module": "auth.web",
+     "function": "text_response",
+     "sites": 5
     },
     {
      "layer": "입출력",
@@ -27515,6 +27578,14 @@
      "kind": "읽기",
      "by": [
       "alerts"
+     ]
+    },
+    {
+     "id": "A09",
+     "route": "POST /auth/sso/refresh(있음)",
+     "kind": "쓰기(쿠키)",
+     "by": [
+      "auth.web"
      ]
     },
     {

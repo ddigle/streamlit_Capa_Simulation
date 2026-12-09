@@ -1,13 +1,14 @@
 {
- "about": "React 판 점검표 처분 기록 — Admin Area 웨이브(2026-12-02, 화면 갈래 admin). 처분은 시험 파일 · 함수 이름 규칙으로 짓고(worklog/react-trial/rs-admin/build_eval.py) 근거는 서버 시험(tests/test_web_admin_area.py) · 지문 대조(9/9) · 머리 없는 브라우저(admin_check.py) · 같은 함수다. 장면 = 시험 빌드(통합인증 · C-DEP · S3 · 모듈 없음)에서 서지 않는 자리, 장치 = Streamlit 회차 규칙.",
- "scope": "Admin Area 501항목 전부",
+ "about": "React 판 점검표 처분 기록 — Admin Area 웨이브(2026-12-02, 화면 갈래 admin). 처분은 시험 파일 · 함수 이름 규칙으로 짓고(worklog/react-trial/rs-admin/build_eval.py) 근거는 서버 시험(tests/test_web_admin_area.py) · 지문 대조(9/9) · 머리 없는 브라우저(admin_check.py) · 같은 함수다. 장면 = 시험 빌드(통합인증 · C-DEP · S3 · 모듈 없음)에서 서지 않는 자리, 장치 = Streamlit 회차 규칙, 다음 웨이브 = 이 판 새 앱에 옮기지 않고 바꾼 뒤 판이 짓는 자리(운영 탐침 셋 — 12-09 결정).",
+ "scope": "Admin Area 513항목 전부",
  "summary": {
   "장면": 306,
   "통과": 88,
   "부분": 3,
   "다른 화면": 79,
   "장치": 18,
-  "코드": 16
+  "코드": 16,
+  "다음 웨이브": 3
  },
  "rows": [
   {
@@ -3312,6 +3313,36 @@
    "note": "코드 — d3-port P4 근거(새 시험 tests/test_web_s3_key_alerts.py — 새 서버 운영 알림 · 시작 점검이 지금 함수 글 그대로 개발자에게만)",
    "sentence": "(the key alert clears once an upload goes through)",
    "by": "cdep/d6-flaky · cdep/d3-port(통합에서 d3 처분 제안으로 고쳐 씀)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "",
+   "id": "test_ops_probe::test_an_empty_ring_is_an_answer",
+   "confidence": "하",
+   "verdict": "다음 웨이브",
+   "note": "다음 웨이브 — Admin 운영 탐침은 바꾸기 전 지금 앱(Streamlit Admin · capa_server 진입 · 통합인증 켜짐 · 실제 개발자만)에서 재는 도구라 이 판 새 앱에 옮기지 않는다 · React 쪽 탐침은 바꾼 뒤(12-09 결정 — 새 입구에는 칸 · /capa/diag 창구 · 상태 검사 기록이 없다, G-M8). 「옮기지 않음 · 바꾼 뒤」 낱말이 따로 없어 뒤 판이 짓는 자리 낱말을 쓴다(「장면」 은 시험 빌드에서 서지 않는 자리라는 뜻이어서 「옮기지 않음」 을 담지 못한다)",
+   "sentence": "(an empty ring is an answer)",
+   "by": "cdep/h-integ(운영 탐침 갈래 70217acc 합침 뒤)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "",
+   "id": "test_ops_probe::test_the_panel_stays_away_without_the_gate_or_a_developer",
+   "confidence": "하",
+   "verdict": "다음 웨이브",
+   "note": "다음 웨이브 — Admin 운영 탐침은 바꾸기 전 지금 앱(Streamlit Admin · capa_server 진입 · 통합인증 켜짐 · 실제 개발자만)에서 재는 도구라 이 판 새 앱에 옮기지 않는다 · React 쪽 탐침은 바꾼 뒤(12-09 결정 — 새 입구에는 칸 · /capa/diag 창구 · 상태 검사 기록이 없다, G-M8). 「옮기지 않음 · 바꾼 뒤」 낱말이 따로 없어 뒤 판이 짓는 자리 낱말을 쓴다(「장면」 은 시험 빌드에서 서지 않는 자리라는 뜻이어서 「옮기지 않음」 을 담지 못한다)",
+   "sentence": "(the panel stays away without the gate or a developer)",
+   "by": "cdep/h-integ(운영 탐침 갈래 70217acc 합침 뒤)"
+  },
+  {
+   "owner": "admin_area",
+   "evidence": "",
+   "id": "test_ops_probe::test_the_source_address_and_unknown_names_stay_on_screen_only",
+   "confidence": "하",
+   "verdict": "다음 웨이브",
+   "note": "다음 웨이브 — Admin 운영 탐침은 바꾸기 전 지금 앱(Streamlit Admin · capa_server 진입 · 통합인증 켜짐 · 실제 개발자만)에서 재는 도구라 이 판 새 앱에 옮기지 않는다 · React 쪽 탐침은 바꾼 뒤(12-09 결정 — 새 입구에는 칸 · /capa/diag 창구 · 상태 검사 기록이 없다, G-M8). 「옮기지 않음 · 바꾼 뒤」 낱말이 따로 없어 뒤 판이 짓는 자리 낱말을 쓴다(「장면」 은 시험 빌드에서 서지 않는 자리라는 뜻이어서 「옮기지 않음」 을 담지 못한다)",
+   "sentence": "보낸 곳과 알려진 이름 밖 UA 꼴(합성 `DemoWatch-Agent`)은 화면 표에만 — 복사 글 · 한 줄은 「기타」.",
+   "by": "cdep/h-integ(운영 탐침 갈래 70217acc 합침 뒤)"
   },
   {
    "owner": "admin_area",
