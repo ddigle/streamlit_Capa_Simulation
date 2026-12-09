@@ -2,7 +2,8 @@
 
 `scripts/build_module_index.py` 가 `git ls-files` 로 쓰는 생성물이다 — 손으로 고치지 않는다.
 범위는 `app.py` · `app_pages/` · `src/capa_simulation/` 의 추적 `.py` 파일(`__init__.py` 뺌)이고,
-파일마다 맡은 일은 그 파일의 Purpose 헤더와 `docs/reference/files/` 가 적는다(React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`).
+파일마다 맡은 일은 그 파일의 Purpose 헤더와 `docs/reference/files/` 가 적는다.
+React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md` 가 적는다.
 
 - `app.py`
 - `app_pages/actual_efficiency.py`
