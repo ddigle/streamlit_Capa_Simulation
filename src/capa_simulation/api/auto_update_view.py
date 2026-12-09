@@ -317,15 +317,16 @@ def tab_route(request: Request) -> Response:
     거치고, 지난 뒤에만 예약을 (없을 때만) 세운다(`calc_entry._ensure_bootstrapped` 끝의
     `auto_update_boot`) — 탭 값이 계산 요청보다 먼저 와도 같은 답이다. 부트스트랩이 넘어지면 예약을
     세우지 않고 그 오류가 이 창구의 거절 갈래(`_handled` — 저장소 준비 오류는 503)로 간다(지금 앱은
-    부트스트랩이 넘어지면 시작 실패 판에서 멈춰 탭도 예약도 서지 않는다)."""
+    부트스트랩이 넘어지면 시작 실패 판에서 멈춰 탭도 예약도 서지 않는다). 등급 밖 사람은 부트스트랩
+    없이 먼저 403 — 막힌 읽기는 감사 한 줄(`read_gate`)만 남긴다."""
     from capa_simulation.api import app, calc_entry
     from capa_simulation.auth import request_context
     from capa_simulation.components.auto_official_update_tab import RUN_NOW_HELP
 
-    calc_entry._ensure_bootstrapped(_database())
     refused = _gate_view()
     if refused is not None:
         return refused
+    calc_entry._ensure_bootstrapped(_database())
     repository = _repository()
     settings = repository.load_auto_official_update_settings()
     now = _wall_clock()
