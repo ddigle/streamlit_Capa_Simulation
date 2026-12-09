@@ -486,9 +486,9 @@ async def _write(request: Request, work: Any) -> JSONResponse:
     )
     payload = dict(payload)
     payload["replayed"] = replayed
-    error = payload.pop("error", None)
+    error_code = payload.pop("error", None)
     message = payload.pop("message", None)
-    return write_gate.answer(status, payload, error=error, message=message)
+    return write_gate.answer(status, payload, error=error_code, message=message)
 
 
 async def post_route(request: Request) -> JSONResponse:
