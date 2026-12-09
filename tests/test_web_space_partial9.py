@@ -250,17 +250,8 @@ def test_the_drawing_answer_that_rebuilt_carries_the_page_eq05_event(
     싣는다 — 같은 편집본의 다른 답도 같은 번호다."""
     from alert_marks import alert_notes
     from space_editor_js import install_fake_editor
-    from test_web_space_overlay import (
-        EQ02_MOVE,
-        FAKE_APPLY_KEY,
-        Api,
-        _apply_eq02,
-        _common_save,
-        _ok,
-        _overlay,
-        _page_notice,
-        _space,
-    )
+    from test_space_layout_overlay_page import FAKE_APPLY_KEY, _apply_eq02, _ok, _overlay, _space
+    from test_web_space_overlay import EQ02_MOVE, Api, _common_save, _page_notice
 
     from capa_simulation.api.space_draft import plain_text
 
@@ -305,16 +296,16 @@ def test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page
     캡션)이 지금 화면과 같은 글이고 이름의 물결표 · 별표가 맨 글 그대로다."""
     from space_editor_js import install_fake_editor
     from test_equipment_scenario_repository import _request, _session, _set
-    from test_space_layout_overlay_page import FAST_FORWARD_MARK, _mark_help
-    from test_web_space_overlay import (
+    from test_space_layout_overlay_page import (
         FAKE_APPLY_KEY,
-        Api,
-        _forget_caches,
+        FAST_FORWARD_MARK,
+        _mark_help,
         _ok,
         _overlay,
         _scenario,
         _space,
     )
+    from test_web_space_overlay import Api, _forget_caches
 
     from capa_simulation.api.space_draft import plain_text
 
@@ -377,7 +368,8 @@ def test_an_assumption_raises_the_same_unscheduled_and_layout_alerts_as_the_page
         _session,
         _with_unit,
     )
-    from test_web_space_overlay import FAKE_APPLY_KEY, Api, _forget_caches, _ok, _space
+    from test_space_layout_overlay_page import FAKE_APPLY_KEY, _ok, _space
+    from test_web_space_overlay import Api, _forget_caches
 
     install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
 
@@ -398,15 +390,15 @@ def test_an_assumption_raises_the_same_unscheduled_and_layout_alerts_as_the_page
 
     page_pair = world(tmp_path / "page")
     app = _ok(_space(tmp_path / "page", *page_pair, floor=False).run())
-    page = {code: active_state(app, code) for code in ("EQ-04", "EQ-13")}
-    assert all(page.values()), page
+    found = {code: active_state(app, code) for code in ("EQ-04", "EQ-13")}
+    page = {code: state for code, state in found.items() if state is not None}
+    assert page.keys() == found.keys(), found
 
     _forget_caches()
     api_pair = world(tmp_path / "api")
     api = Api(tmp_path / "api" / "equipment.duckdb", api_pair)
     alerts = api.get("/views/space-status")["screen"]["alerts"]
     for code, want in page.items():
-        assert want is not None
         (mine,) = [note for note in alerts if note["code"] == code and note.get("active")]
         for name in ("short", "full", "level"):
             assert mine[name] == want[name], (code, name)
