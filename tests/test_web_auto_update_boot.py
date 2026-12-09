@@ -3,9 +3,9 @@
 """새 서버의 자동 갱신 예약 자리(`api.auto_update_boot` — 장부 K1 · 반박 X2).
 
 - 지금 앱은 회차마다 부트스트랩 뒤에 `ensure_auto_update_scheduler` 를 부른다. 새 서버는 계산 입구의
-  부트스트랩(`calc_entry._ensure_bootstrapped`)이 성공한 부름마다, 그리고 「자동 갱신」 탭 값이
-  「스레드 없음」 을 읽기 직전에 같은 함수를 부른다 — 실패한 부트스트랩 뒤에는 부르지 않고, 세우다
-  넘어지면 다음 요청이 다시 해 본다.
+  부트스트랩(`calc_entry._ensure_bootstrapped`)이 성공한 부름마다 같은 함수를 부르고, 「자동 갱신」
+  탭 값도 「스레드 없음」 을 읽기 전에 그 부트스트랩을 지난다 — 실패한 부트스트랩 뒤에는 (탭 값
+  자리도) 부르지 않고, 세우다 넘어지면 다음 요청이 다시 해 본다.
 - 끝-끝은 가짜 시계 · 가짜 BigDataQuery(`auto_update_fakes`)로 첫 요청이 세운 **실제 스레드**가
   지정 시각을 지나 회차 하나를 끝까지 도는지 본다(사외에는 BigDataQuery 가 없다).
 - 「스레드 없음」(`AU-02`)은 세 갈래 — 허락 없음(이 서버에서는 꺼짐) · 허락 + 섬(켜짐) · 허락 + 못
@@ -316,6 +316,35 @@ def test_opted_in_but_not_standing_the_tab_says_no_thread(
     assert ENV_VAR in line["tail"]
     assert alerts == {"AU-01": False, "AU-02": True}
     assert running_scheduler() is None
+
+
+def test_the_tab_does_not_stand_the_scheduler_before_a_bootstrap_passes(
+    warm_host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """탭 값이 먼저 와도 지금 앱 회차의 차례 — 부트스트랩이 넘어지면 예약을 부르지 않고(지금 앱은
+    시작 실패 판에서 멈춤) 저장소 준비 오류로 답한다. 부트스트랩이 지나면 그 끝에서 한 번 부른다."""
+    import capa_simulation.application_bootstrap as bootstrap_module
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        scheduler_module, "ensure_auto_update_scheduler", lambda path, **_: calls.append(path)
+    )
+
+    def broken(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("부트스트랩 실패(시험)")
+
+    original = bootstrap_module.ensure_initial_scenario
+    monkeypatch.setattr(bootstrap_module, "ensure_initial_scenario", broken)
+    status, body = _get(warm_host, TAB)
+    assert calls == []
+    # 이 창구 묶음의 저장소 준비 오류 갈래(`scenario_mgmt._handled` — 지금 앱 시작 실패 판과 같은
+    # `BOOTSTRAP_ERRORS` · 같은 글)로 간다.
+    assert (status, body["error"]) == (503, "store_unavailable")
+
+    monkeypatch.setattr(bootstrap_module, "ensure_initial_scenario", original)
+    status, _body = _get(warm_host, TAB)
+    assert status == 200
+    assert calls == [str(settings.DUCKDB_PATH)]
 
 
 # --------------------------------------------------------------------------- 스레드 안의 신원
