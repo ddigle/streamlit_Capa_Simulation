@@ -15,9 +15,12 @@
 
 닫힌 세계 — 앱 코드의 문자열 리터럴과 운영 문서 넷의 이름을 모은 것(겉보기만 닮은 이름
 `LOOKALIKES` 를 뺌)이 표 열쇠와 같아야 한다. 읽는 자리는 AST 로 훑는다(`environ.get` · `pop` ·
-첨자 · `in` · `os.getenv` · 도우미 `value` · `_memory_share_enabled`) — 새 서버에 다른 뜻으로 읽는
-자리가 생기면 빨강이다. 입구 칸이 두 입구에 같은 환경을 넘기는 것은 `test_container_start.py` 가,
-기동 차례가 같은 함수인 것은 `test_cdep_entry.py` 가 지킨다.
+첨자 · `in` · `os.getenv`(이름 인자 `key=` 포함) · 환경을 인자 이름으로 읽는 도우미(`value` ·
+`_memory_share_enabled` 처럼 — 저절로 찾음)) — 새 서버에 다른 뜻으로 읽는 자리가 생기면 빨강이다.
+새 서버 쪽은 이름을 풀 수 없는 읽기(지역 변수 · 도우미 인자 · 이어 붙인 글 · `os.environ` 별칭)와
+환경 통째 훑기도 받은 자리(`UNNAMED_ENV_SITES`) 밖이면 빨강이다 — 위 훑기가 그 칸을 볼 수 없다.
+입구 칸이 두 입구에 같은 환경을 넘기는 것은 `test_container_start.py` 가, 기동 차례가 같은 함수인
+것은 `test_cdep_entry.py` 가 지킨다.
 """
 
 from __future__ import annotations
@@ -275,10 +278,23 @@ TABLE: dict[str, Row] = {
     "CAPA_USAGE_LOG": Row(OFF, (), "지금 읽지 않음(사용 기록 스위치 자리)"),
 }
 
-# 같은 함수 갈래에 끼어 있어도 되는 자리 — 까닭.
+# 같은 함수 갈래에 끼어 있어도 되는 자리 — 까닭. 그 자리에서 읽는 것은 한 번뿐이다(값으로 다른
+# 판정을 하기 시작하면 빨강).
 EXTRA_READERS = {
     "api/internal_modules_view.py::root_identity": "지문 머리 — 값은 요약값으로만 싣는다",
 }
+# 새 서버 쪽(새 서버 꾸러미 · 새 입구 파일)에서 환경을 이름 없이 읽어도 되는 자리 — 까닭. 그 밖의
+# 이름 없는 읽기 · 통째 훑기는 위 표 훑기가 볼 수 없으므로 빨강이다.
+NEW_ENTRY_FILE = "scripts/run_web_server.py"
+UNNAMED_ENV_SITES = {
+    "api/cdep_entry.py::start_services": "시험 칸 빼기 — `TEST_ONLY_ENVIRONMENT` 를 돎",
+    "api/admin_access.py::_locked": "`env` 는 접속 명단의 환경변수 관리자 묶음(환경 매핑 아님)",
+    "scripts/run_web_server.py::serve_cdep": "시작 임시 응답에 환경 사본을 넘김(시작 스크립트 몫)",
+}
+_ENV_RECEIVERS = frozenset({"environ", "env"})
+_MAPPING_READS = frozenset({"get", "pop", "setdefault"})
+_WHOLE_CALLS = frozenset({"items", "keys", "values", "copy"})
+_WRAP_CALLS = frozenset({"dict", "list", "set", "sorted", "tuple", "iter"})
 # 끄개 여섯(운영 런북 「끄개」) — 아래 끄개 시험이 하나씩 맞댄다.
 TOGGLES = (
     "CAPA_BDQ_CUSTOM_SOURCE",
@@ -344,24 +360,99 @@ def _literal(node: ast.AST, constants: dict[str, set[str]]) -> str | None:
     return None
 
 
-def _read_sites(trees: dict[str, ast.Module]) -> dict[str, set[str]]:
-    constants = _constants(trees)
-    sites: dict[str, set[str]] = defaultdict(set)
+def _called(func: ast.AST) -> str:
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return func.id if isinstance(func, ast.Name) else ""
 
-    def visit(label: str, node: ast.AST, scope: str | None) -> None:
+
+def _key_argument(node: ast.Call) -> ast.AST | None:
+    """읽는 부름의 이름 인자 — 첫 자리 인자, 없으면 이름 인자 `key=`(`os.getenv(key=…)`)."""
+    if node.args:
+        return node.args[0]
+    return next((keyword.value for keyword in node.keywords if keyword.arg == "key"), None)
+
+
+def _walk_scoped(trees: dict[str, ast.Module]) -> Iterator[tuple[str, ast.AST]]:
+    """(자리 `파일::함수`, 마디) — 함수 안 마디는 감싼 함수 이름(점으로 이음)을 자리로 든다."""
+
+    def visit(label: str, node: ast.AST, scope: str | None) -> Iterator[tuple[str, ast.AST]]:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             scope = node.name if scope is None else f"{scope}.{node.name}"
+        yield f"{label}::{scope}", node
+        for child in ast.iter_child_nodes(node):
+            yield from visit(label, child, scope)
+
+    for label, tree in trees.items():
+        yield from visit(label, tree, None)
+
+
+def _is_environment(node: ast.AST, aliases: frozenset[str] = frozenset()) -> bool:
+    """환경 매핑으로 보는 받는 쪽 — `os.environ` · 이름 `environ` · `env`(`os.environ if …`) ·
+    `os.environ` 을 든 다른 이름(`aliases`)."""
+    if isinstance(node, ast.Attribute):
+        return node.attr == "environ"
+    return isinstance(node, ast.Name) and (node.id in _ENV_RECEIVERS or node.id in aliases)
+
+
+def _environment_aliases(tree: ast.Module) -> frozenset[str]:
+    """한 파일 안에서 `os.environ` 을 다른 이름에 든 것(`_PROC_ENV = os.environ` ·
+    `x = os.environ if …`) — 파일마다 따로 센다(다른 파일의 같은 이름은 환경이 아닐 수 있다)."""
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        value = node.value
+        sides = (value.body, value.orelse) if isinstance(value, ast.IfExp) else (value,)
+        if any(isinstance(side, ast.Attribute) and side.attr == "environ" for side in sides):
+            found.update(target.id for target in targets if isinstance(target, ast.Name))
+    return frozenset(found)
+
+
+def _env_helpers(trees: dict[str, ast.Module]) -> dict[str, tuple[int, str]]:
+    """환경을 인자로 받은 이름으로 읽는 도우미 → (이름 인자 자리, 인자 이름) — 그 도우미를 부르는
+    자리를 읽는 자리로 센다(공용 모듈에 새 도우미를 두고 새 서버가 글자 이름으로 부르는 길)."""
+    found: dict[str, tuple[int, str]] = {}
+    for tree in trees.values():
+        aliases = _environment_aliases(tree)
+        for function in ast.walk(tree):
+            if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            arguments = function.args
+            params = [a.arg for a in (*arguments.posonlyargs, *arguments.args)]
+            params = params[1:] if params[:1] in (["self"], ["cls"]) else params
+            params += [a.arg for a in arguments.kwonlyargs]
+            for node in ast.walk(function):
+                key: ast.AST | None = None
+                if isinstance(node, ast.Call):
+                    func = node.func
+                    if isinstance(func, ast.Attribute) and _is_environment(func.value, aliases):
+                        key = _key_argument(node) if func.attr in _MAPPING_READS else None
+                    elif _called(func) == "getenv":
+                        key = _key_argument(node)
+                elif isinstance(node, ast.Subscript) and _is_environment(node.value, aliases):
+                    key = node.slice
+                if isinstance(key, ast.Name) and key.id in params:
+                    found.setdefault(function.name, (params.index(key.id), key.id))
+    return found
+
+
+def _read_nodes(trees: dict[str, ast.Module]) -> list[tuple[str, str]]:
+    """읽는 마디마다 (칸 이름, 자리) — 같은 자리에서 두 번 읽으면 두 줄."""
+    constants = _constants(trees)
+    helpers = _env_helpers(trees)
+    found: list[tuple[str, str]] = []
+    for site, node in _walk_scoped(trees):
         key: ast.AST | None = None
-        if isinstance(node, ast.Call) and node.args:
-            func = node.func
-            called = (
-                func.attr
-                if isinstance(func, ast.Attribute)
-                else func.id
-                if isinstance(func, ast.Name)
-                else ""
-            )
-            key = node.args[0] if called in _READ_CALLS else None
+        if isinstance(node, ast.Call):
+            called = _called(node.func)
+            if called in _READ_CALLS:
+                key = _key_argument(node)
+            elif called in helpers:
+                index, param = helpers[called]
+                key = next((kw.value for kw in node.keywords if kw.arg == param), None)
+                key = node.args[index] if len(node.args) > index else key
         elif isinstance(node, ast.Subscript) and not isinstance(node.ctx, ast.Store):
             key = node.slice
         elif isinstance(node, ast.Compare) and any(
@@ -370,13 +461,90 @@ def _read_sites(trees: dict[str, ast.Module]) -> dict[str, set[str]]:
             key = node.left
         text = None if key is None else _literal(key, constants)
         if text is not None:
-            sites[text].add(f"{label}::{scope}")
-        for child in ast.iter_child_nodes(node):
-            visit(label, child, scope)
+            found.append((text, site))
+    return found
 
-    for label, tree in trees.items():
-        visit(label, tree, None)
+
+def _read_sites(trees: dict[str, ast.Module]) -> dict[str, set[str]]:
+    sites: dict[str, set[str]] = defaultdict(set)
+    for text, site in _read_nodes(trees):
+        sites[text].add(site)
     return sites
+
+
+def _string_constants(trees: dict[str, ast.Module]) -> dict[str, set[str]]:
+    """모듈 수준 이름 → 글(환경변수 꼴이 아닌 글도 — `HOME` 같은 이름을 읽는 자리도 풀린다)."""
+    found: dict[str, set[str]] = defaultdict(set)
+    for tree in trees.values():
+        for node in tree.body:
+            if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
+                continue
+            target = node.targets[0] if isinstance(node, ast.Assign) else node.target
+            value = node.value
+            if (
+                isinstance(target, ast.Name)
+                and isinstance(value, ast.Constant)
+                and isinstance(value.value, str)
+            ):
+                found[target.id].add(value.value)
+    return found
+
+
+def _unnamed_environment_reads(
+    scanned: dict[str, ast.Module], everything: dict[str, ast.Module]
+) -> set[str]:
+    """`scanned` 안에서 환경을 이름 없이 읽는 자리 — 이름을 풀 수 없는 key(지역 변수 · 도우미
+    인자 · 이어 붙인 글 · import 별칭)와 통째 훑기(`items` · `keys` · `values` · `copy` ·
+    `dict(…)` · `for`)."""
+    constants = _constants(everything)
+    strings = _string_constants(everything)
+    aliases_of = {label: _environment_aliases(tree) for label, tree in scanned.items()}
+
+    def named(key: ast.AST | None) -> bool:
+        if key is None:
+            return False
+        if isinstance(key, ast.Constant):
+            return isinstance(key.value, str)
+        if _literal(key, constants) is not None:
+            return True
+        name = (
+            key.id
+            if isinstance(key, ast.Name)
+            else key.attr
+            if isinstance(key, ast.Attribute)
+            else None
+        )
+        return name is not None and len(strings.get(name, ())) == 1
+
+    found: set[str] = set()
+    for site, node in _walk_scoped(scanned):
+        aliases = aliases_of[site.split("::", 1)[0]]
+        unnamed = False
+        if isinstance(node, ast.Call):
+            func = node.func
+            called = _called(func)
+            if isinstance(func, ast.Attribute) and _is_environment(func.value, aliases):
+                if called in _MAPPING_READS:
+                    unnamed = not named(_key_argument(node))
+                elif called in _WHOLE_CALLS:
+                    unnamed = True
+            elif called == "getenv":
+                unnamed = not named(_key_argument(node))
+            elif called in _WRAP_CALLS and node.args and _is_environment(node.args[0], aliases):
+                unnamed = True
+        elif isinstance(node, ast.Subscript) and _is_environment(node.value, aliases):
+            unnamed = not isinstance(node.ctx, ast.Store) and not named(node.slice)
+        elif isinstance(node, ast.Compare) and any(
+            isinstance(op, (ast.In, ast.NotIn)) for op in node.ops
+        ):
+            unnamed = any(
+                _is_environment(side, aliases) for side in node.comparators
+            ) and not named(node.left)
+        elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+            unnamed = _is_environment(node.iter, aliases)
+        if unnamed:
+            found.add(site)
+    return found
 
 
 def _zone(reader: str) -> str:
@@ -490,7 +658,24 @@ def test_every_read_site_is_the_one_the_table_names(sites: dict[str, set[str]]) 
     assert sorted(set(sites) - set(TABLE)) == []
 
 
+def test_the_new_server_reads_the_environment_only_by_names_the_table_can_see() -> None:
+    """새 서버 쪽에서 환경을 이름 없이 읽으면(지역 변수 · 도우미 인자 · 이어 붙인 글 · import 별칭 ·
+    통째 훑기) 위 두 시험이 그 칸을 볼 수 없다 — 받은 자리(`UNNAMED_ENV_SITES`) 밖이면 빨강."""
+    everything = _trees()
+    scanned = {
+        label: tree
+        for label, tree in everything.items()
+        if label.startswith("api/") or label == NEW_ENTRY_FILE
+    }
+    found = _unnamed_environment_reads(scanned, everything)
+    assert sorted(found - set(UNNAMED_ENV_SITES)) == [], "이름 없는 환경 읽기 — 상수로 읽는다"
+    assert sorted(set(UNNAMED_ENV_SITES) - found) == [], "받은 자리가 없어짐 — 목록에서 걷는다"
+
+
 def test_same_function_names_are_read_by_shared_code_the_new_server_reaches() -> None:
+    reads = _read_nodes(_trees())
+    for reader in EXTRA_READERS:
+        assert sum(site == reader for _name, site in reads) == 1, f"{reader}: 요약값 밖의 읽기"
     reached = _new_server_closure()
     for name, row in TABLE.items():
         if row.kind != SAME:
@@ -544,13 +729,35 @@ def test_the_today_query_switch_is_dropped_by_the_cdep_entry_even_in_production(
     asked = date(2026, 1, 15)
     sentinel = date(2030, 6, 1)
     monkeypatch.setattr("capa_simulation.api.app.business_today", lambda: sentinel)
+    query = {"today": asked.isoformat()}
     assert space_editor._requested_today(asked.isoformat()) == asked
-    assert shortening_view.request_today({"today": asked.isoformat()}) == asked
+    assert shortening_view.request_today(query) == asked
+    assert shortening_view.parse_ask(query).today == asked
     calls = {name: (lambda *args: None) for name in cdep_entry.BOOT_ORDER}
     assert cdep_entry.start_services(calls) == []
     assert space_editor._requested_today(asked.isoformat()) is None
-    assert shortening_view.request_today({"today": asked.isoformat()}) == sentinel
+    assert shortening_view.request_today(query) == sentinel
+    assert shortening_view.parse_ask(query).today is None
     assert cdep_entry.TEST_ONLY_ENVIRONMENT == ("CAPA_WEB_TODAY_QUERY",)
+
+
+def test_the_new_entry_hands_the_boot_the_process_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """운영 새 입구(`run_web_server.py --cdep`)는 환경 사본을 넘기지 않는다 — 사본을 넘기면 기동
+    차례가 시험 칸을 사본에서만 빼고 질의 today 가 운영에서도 먹는다(`serve_cdep` 가 받은 환경을
+    기동 차례에 넘기는 것은 `test_cdep_entry.py` 가 지킨다)."""
+    import run_web_server
+
+    handed: list[dict[str, Any]] = []
+
+    def serve_cdep(_args: Any, **options: Any) -> int:
+        handed.append(options)
+        return 0
+
+    monkeypatch.setattr(run_web_server, "serve_cdep", serve_cdep)
+    assert run_web_server.main(["--cdep", "--port", "8080"]) == 0
+    assert handed == [{}]
 
 
 def test_the_cdep_entry_takes_no_copy_folder() -> None:
