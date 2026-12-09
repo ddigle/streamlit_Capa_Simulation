@@ -749,3 +749,87 @@ def test_a_home_chip_press_while_the_tab_holds_edits_is_not_a_load(host: Any) ->
     assert status == 409 and body["error"] == "conflict", body
     assert _head(revision) == head
     assert _cell(head[0], state) == 0.4321
+
+
+def _stale_tab_with_a_pending_draft(
+    host: Any, stale: str, fresh: str, value: float
+) -> tuple[str, dict[str, Any], int, tuple[str, int]]:
+    """낡은 탭 — 리비전 R 에 적용 전 표 초안 하나를 쥔 채, 다른 탭이 R 을 고쳐 저장한다(머리가
+    앞선다)."""
+    revision = _revision(host, stale)
+    source = f"revision:{revision}"
+    status, body = _call(
+        host, "POST", "/reference-data/grids", {"table": "RQ_RUN_RATE", "source": source}, stale
+    )
+    assert status == 200, body
+    state = body["data"]
+    status, body = _call(
+        host,
+        "POST",
+        f"/grid-drafts/{state['draft_id']}/ops",
+        {"mount": "m1", "known_rev": state["rev"], "ops": [_op(state, 1, 0, 0, 0.444)]},
+        stale,
+    )
+    assert status == 200, body
+    rev = body["data"]["rev"]
+    assert _revision(host, fresh) == revision
+    _reference_apply(host, revision, "RQ_RUN_RATE", value, fresh)
+    payload = {"source": source, "name": "남이 먼저 저장", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, fresh)
+    assert status == 200 and body["data"]["saved"] is True, body
+    return revision, state, rev, _head(body["data"]["revision_id"])
+
+
+def test_a_confirmed_load_whose_discard_never_came_keeps_the_edit_stale(host: Any) -> None:
+    """확인한 불러오기는 편집 버리기보다 먼저 온다(화면 차례) — 버리기가 끊겨 적용 전 편집이 남으면
+    그 편집은 불러올 때 본 최신을 새로 하지 않는다. 그 편집을 적용해 저장하면 남의 저장을 덮지 않고
+    충돌이다."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    stale, fresh = "discardlost", "discardlostfresh"
+    revision, state, rev, head = _stale_tab_with_a_pending_draft(host, stale, fresh, 0.5432)
+    official = get_scenario_repository(
+        str(settings.DUCKDB_PATH.resolve())
+    ).latest_official_release()
+    assert official is not None and official.revision_id == revision
+    query = f"scenario={official.scenario_id}&revision={revision}&discard=1"
+    status, body = _call(host, "GET", f"/scenario-mgmt/activation?{query}", None, stale)
+    assert status == 200 and body["data"]["revision_id"] == revision, body
+
+    status, body = _call(
+        host,
+        "POST",
+        f"/reference-data/grids/{state['draft_id']}/apply",
+        {"expected_rev": rev},
+        stale,
+    )
+    assert status == 200 and body["data"]["applied_now"] is True, body
+    payload = {"source": f"revision:{revision}", "name": "버리기 끊긴 탭", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, stale)
+    assert status == 409 and body["error"] == "conflict", body
+    assert _head(revision) == head
+    assert _cell(head[0], state) == 0.5432
+
+
+def test_a_confirmed_load_then_discard_saves_on_the_loaded_revision(host: Any) -> None:
+    """확인한 불러오기 뒤 편집 버리기(화면 차례 그대로) — 그 탭은 다시 불러오지 않고 고쳐 저장한다
+    (불러오기가 적은 본 최신이 버리기 뒤에도 남는다)."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    stale, fresh = "discardok", "discardokfresh"
+    revision, _state, _rev, head = _stale_tab_with_a_pending_draft(host, stale, fresh, 0.6543)
+    official = get_scenario_repository(
+        str(settings.DUCKDB_PATH.resolve())
+    ).latest_official_release()
+    assert official is not None and official.revision_id == revision
+    query = f"scenario={official.scenario_id}&revision={revision}&discard=1"
+    status, body = _call(host, "GET", f"/scenario-mgmt/activation?{query}", None, stale)
+    assert status == 200 and body["data"]["revision_id"] == revision, body
+    status, body = _call(host, "POST", "/scenario-edits/discard", {}, stale)
+    assert status == 200 and body["data"]["discarded"] is True, body
+
+    _reference_apply(host, revision, "RQ_RUN_RATE", 0.7654, stale)
+    payload = {"source": f"revision:{revision}", "name": "버리고 불러온 탭", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, stale)
+    assert status == 200 and body["data"]["saved"] is True, body
+    assert _head(revision)[1] == head[1] + 1

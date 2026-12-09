@@ -231,7 +231,14 @@ class ScenarioEdits:
         # (사람, 브라우저 탭) → 그 탭이 마지막으로 불러온 리비전 · 그때 본 최신(오래된 탭부터 잊음).
         self._loads: OrderedDict[tuple[str, str], LoadNote] = OrderedDict()
 
-    def note_loaded(self, user: str, tab: str, note: LoadNote) -> None:
+    def note_loaded(
+        self,
+        user: str,
+        tab: str,
+        note: LoadNote,
+        *,
+        busy: Callable[[ScenarioEdit], bool] | None = None,
+    ) -> None:
         """그 탭이 리비전을 불러왔다 — 불러올 때 본 최신을 적는다(탭 머리가 없는 요청은 적지
         않는다).
 
@@ -239,7 +246,10 @@ class ScenarioEdits:
         새로 한다 — 다시 불러온 것과 같다(내용이 리비전 그대로라 새 머리를 얹어도 남의 저장을 덮지
         않는다). 적용한 편집 · 붙여넣기 대기 · 가상 제품을 쥔 편집본은 그대로 둔다 — 끊긴 불러오기가
         옛 편집에 새 머리를 얹으면 그 사이 남의 저장을 덮는다(지금
-        `scenario_activation._activate`)."""
+        `scenario_activation._activate`). 적용 전 편집(표 초안)도 같다 — `busy`(버리면 사라지는
+        것이 있나, `scenario_save.has_work`)가 참이면 그대로 둔다(확인한 불러오기가 편집 버리기보다
+        먼저 오므로 버리기가 끊기면 그 편집이 새 머리를 안고 남는다). 그 판정은 편집본 잠금 밖에서
+        한다(표 초안 장부의 잠금을 편집본 잠금 안에서 잡지 않는다)."""
         if tab == NO_TAB:
             return
         with self._lock:
@@ -250,6 +260,8 @@ class ScenarioEdits:
             held_id = self._slots.get((user, tab))
             held = self._edits.get(held_id) if held_id is not None else None
         if held is None or held.revision_id != note.revision_id:
+            return
+        if busy is not None and busy(held):
             return
         with held.lock:
             if not held.dirty:
@@ -399,11 +411,13 @@ def note_loaded(
     최신)을 적는다. 탭이 리비전을 바꾸는 자리(첫 상태 · 불러오기 확인 · 복제 · 등록 · 저장)만
     부른다 — 같은 리비전을 계속 보는 요청(상태 다시 받기 · 계산 화면)이 부르면 탭이 보지 못한 남의
     저장을 본 것으로 적는다."""
+    from capa_simulation.api.scenario_save import has_work
+
     user, tab = request_who()
     seen = seen_latest if seen_latest is not None else latest_revision_id(database, scenario_id)
     if seen is None:
         return
-    EDITS.note_loaded(user, tab, LoadNote(revision_id, scenario_id, seen))
+    EDITS.note_loaded(user, tab, LoadNote(revision_id, scenario_id, seen), busy=has_work)
 
 
 def open_for(base: CalcSource, *, discard: bool = False) -> ScenarioEdit:
