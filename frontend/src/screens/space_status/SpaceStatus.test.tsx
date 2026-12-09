@@ -735,6 +735,32 @@ describe('Space 현황 화면', () => {
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
   })
 
+  it('FAB 블록 누름 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 누름(discard)만 열고 초안을 버린다, 묻지 않고 온 누름은 초안을 두고 열지 않고 경고 한 줄을 낸다', async () => {
+    const { view, calls, floors } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-floor-edit'))
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
+    const box = view.getByTestId('capa-space-floor-editor').querySelector('tr[data-floor=C1-2F] input[type=checkbox]') as HTMLInputElement
+    fireEvent.click(box)
+    await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
+    await waitFor(() => expect(requested.some((line) => line.includes('/space/fab/view') && line.includes('openConfirm=1'))).toBe(true))
+    await act(async () => {
+      calls.at(-1)?.setTriggerValue('navigate', { epoch: 'fab|1', target: 'C1 2F', discard: false })
+      await Promise.resolve()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    // 거절된 열기 — 층을 열지 않고 초안을 둔다(지금 `_open_unless_inactive` → `floor_open_allowed` 가 거짓).
+    expect(floors.filter((floor) => floor !== null)).toEqual([])
+    expect(view.getByText('바뀐 층 1개')).toBeTruthy()
+    expect(view.getByTestId('capa-space-floor-notice').textContent).toContain(EDITOR.openRefused['C1-2F'])
+    await act(async () => {
+      calls.at(-1)?.setTriggerValue('navigate', { epoch: 'fab|1', target: 'C1 2F', discard: true })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
+    expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
+  })
+
   it('색 기준 「필요 단축」 에서 설비 찾기 — 맞춘 호기를 그 층 칸의 누른 호기(이번 누름)로도 쥔다(지금 _pick_unit)', async () => {
     screenValues.getState().set('space_status::basis', SHORT)
     const { view, calls, floors } = setup()

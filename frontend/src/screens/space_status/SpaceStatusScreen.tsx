@@ -2,7 +2,8 @@
 // 사이드바 「Space 도면」 상자(FAB 전체 · 층 바로 가기 ·
 // 배치 편집 · 공식과 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준 · 그룹), 본문(저장 안 한 배치 상자 · 도면 · 반출/이설 한 마디 ·
 // 층 목록과 층 사용 편집). 「설비 찾기」 칸은 FAB 도면 도구 줄(섬 — 후보는 도면 data `find`)이다. 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
-//   asOf → 기준일을 바꿔 다시 묻는다 · navigate → 그 층을 연다(비활성 층은 열지 않음, 층 사용 초안을 버리고 열기면 버림) ·
+//   asOf → 기준일을 바꿔 다시 묻는다 · navigate → 그 층을 연다(비활성 층은 열지 않음, 층 사용 초안이 있으면 섬 확인 창의 답 discard
+//   만 열고 초안을 버림 — 묻지 않고 온 값은 열지 않고 층 목록 알림 칸에 경고 한 줄, 지금 `_open_unless_inactive` → `floor_open_allowed`) ·
 //   find → 고른 설비의 층을 연다(비활성 층도 연다 · 맞춤 · 도면 밖 알림 — 지금 `_find_unit`, 층 사용 초안은 섬 확인 창의 답 discard) ·
 //   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다 — 「호기 정보」 창 칸이 막혀 거부되면 같은 epoch 에 막힌 칸 판정을 싣는다) ·
 //   sheetCheck(「호기 정보」 창 칸 「확인만」) → 서버 판정을 같은 epoch 편집기 data `sheetVerdict` 로 · 새로 막힌 칸 EQ-25 는 알림 칸으로 ·
@@ -561,7 +562,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         const param = floorParam(value['target'])
         const entry = meta?.floors.find((floor) => floor.param === param)
         if (!entry || entry.inactive) return
-        openTarget({ scope: 'floor', floor: param }, { discard: value['discard'] === true })
+        // 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 누름(discard)만 연다 — 확인 글이 data 에 닿기 전 누른 블록은 초안을 두고
+        // 열지 않고 경고 한 줄을 낸다(설비 찾기와 같은 판정 · 같은 글 — 지금 `floor_open_allowed`).
+        const discard = value['discard'] === true
+        if (floorPending && !discard) {
+          const refused = refusedTexts?.[param]
+          if (refused) setFloorNotice({ kind: 'warning', text: refused })
+          return
+        }
+        openTarget({ scope: 'floor', floor: param }, { discard })
       } else if (event.name === 'find') {
         findUnit(value)
       } else if (event.name === 'focusHidden') {
@@ -593,7 +602,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         })
       }
     },
-    [apply, checkSheet, epoch, findUnit, meta, notify, openTarget, setPicked, target],
+    [apply, checkSheet, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, target],
   )
 
   // 필요 단축 일정 「도면에서 보기」 도착 — 색 기준 = 필요 단축, 목표 = target(받을 수 있는 값만), 그 층의 칩 = proc, 누른
