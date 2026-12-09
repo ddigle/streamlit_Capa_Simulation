@@ -38,11 +38,13 @@ import base64
 import hashlib
 import importlib
 import json
+import logging
 import os
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 from starlette.requests import Request
@@ -56,6 +58,8 @@ if TYPE_CHECKING:
     import pandas as pd
 
     from capa_simulation.api.calc_entry import CalcSource
+
+_LOGGER = logging.getLogger(__name__)
 
 VIEW: Final = "required_shortening"
 API_VIEW: Final = "required-shortening"
@@ -2723,7 +2727,7 @@ def weekly_route(request: Request) -> JSONResponse | Response:
     def build() -> JSONResponse:
         from capa_simulation.components.plotly_layout import hover_chart_config
         from capa_simulation.components.shortening_cumulative import weekly_figure
-        from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+        from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
         from capa_simulation.persistence.equipment_cache import (
             load_shortening_progress_log,
             load_shortening_progress_reasons,
@@ -2737,7 +2741,13 @@ def weekly_route(request: Request) -> JSONResponse | Response:
         try:
             log = load_shortening_progress_log(database)
         except BOOTSTRAP_ERRORS as exc:
-            raise ViewRequestError(500, "log_unread", str(exc)) from exc
+            # 거절 글은 지금 띠(`shortening_cumulative._strip_body`)와 같은 감싸개 — 날 원문은
+            # 서버 로그로만(개발자 진단).
+            _LOGGER.warning("주차별 그림 — 누적 진척 기록을 읽지 못했습니다", exc_info=exc)
+            message = "누적 진척 기록을 읽지 못했습니다. " + bootstrap_error_message(
+                exc, database_paths=(Path(database),), markdown=False
+            )
+            raise ViewRequestError(500, "log_unread", message) from exc
         # 그림 자리 높이는 그림이 없는 답에도 먼저 싣는다(views-25).
         out: dict[str, Any] = {f"{VIEW}/weekly.slot": weekly_slot()}
         if log.entries:

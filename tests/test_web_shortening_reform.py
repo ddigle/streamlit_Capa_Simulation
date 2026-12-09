@@ -1,4 +1,4 @@
-# Purpose: 개편 1차 필요 단축 일정 창구 — 모두의 기본 저장 단추 · 카드 표지 글 · 이번 주 띠를 본다.
+# Purpose: 개편 1차 필요 단축 일정 창구 — 모두의 기본 저장 · 카드 표지 · 이번 주 띠 · 그림 거절 글.
 
 """개편 1차(12-07 보드 답) 필요 단축 일정 창구 몫(`api/shortening_view.py` ·
 `api/shortening_writes.py`).
@@ -8,6 +8,7 @@
   쓴다. 창구 · 등급은 그대로이고 부르는 때만 바뀐다. 결과는 지금 저장 단추처럼 사건 알림(FL) 한 줄.
 - **F14 stale-texts (가)** — 호기 없는 설비 DB 의 카드 「조회할 호기 없음」 풍선은 「샘플
   데이터」 스위치 구절을 뺀 새 글(지금 앱 글은 그대로).
+- **주차별 그림 거절 글** — 기록을 못 읽으면 지금 띠와 같은 감싸개 글, 날 원문은 서버 로그로만.
 
 기존 창구 시험(`test_web_required_shortening`)의 표본 · 도우미를 그대로 쓴다(합성 DEMO fleet).
 """
@@ -403,3 +404,36 @@ def test_the_weekly_slot_height_comes_first_and_equals_the_figure_height(host: A
     blocks = body["data"]["blocks"]
     assert blocks["required_shortening/weekly.slot"] == slot
     assert blocks["required_shortening/weekly"]["layout"]["height"] == slot["height"]
+
+
+# --------------------------------------------------------------------------- 그림 창구 거절 글
+def test_an_unreadable_log_refuses_the_weekly_figure_with_the_wrapped_text_only(
+    host: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """기록을 못 읽은 주차별 그림 거절(500 · `log_unread`)은 지금 띠와 같은 감싸개
+    (`bootstrap_error_message` — 설비 DB 파일 줄) 글만 싣고, DuckDB 날 원문은 서버 로그로만 간다."""
+    import duckdb
+
+    from capa_simulation.page_bootstrap import OPEN_FAILED_LEAD, bootstrap_error_message
+    from capa_simulation.persistence import equipment_cache
+
+    _blocks(host)
+    raw = 'IO Error: Cannot open file "/demo/elsewhere/raw-origin.duckdb": RAWMARK-7f3'
+    failure = duckdb.IOException(raw)
+
+    def broken(_database: str) -> Any:
+        raise failure
+
+    monkeypatch.setattr(equipment_cache, "load_shortening_progress_log", broken)
+    equipment = settings.EQUIPMENT_DUCKDB_PATH.resolve()
+    with caplog.at_level("WARNING", logger=shortening_view.__name__):
+        status, body = _get(host, f"{WEEKLY}?theme=light&{DAY}")
+
+    assert status == 500 and body["error"] == "log_unread", body
+    message = body["message"]
+    assert message == "누적 진척 기록을 읽지 못했습니다. " + bootstrap_error_message(
+        failure, database_paths=(equipment,), markdown=False
+    )
+    assert OPEN_FAILED_LEAD in message and f"`{equipment}`" in message
+    assert "RAWMARK-7f3" not in message and "raw-origin" not in message
+    assert "RAWMARK-7f3" in caplog.text, "날 원문은 서버 로그(개발자 진단)에 남는다"

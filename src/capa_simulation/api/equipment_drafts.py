@@ -46,12 +46,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 from starlette.concurrency import run_in_threadpool
@@ -66,6 +68,8 @@ if TYPE_CHECKING:
     from capa_simulation.api.space_draft import SpaceDraft
     from capa_simulation.equipment_scenario_activation import EquipmentSession
     from capa_simulation.services.equipment_grid import GridContext, GridState, GridView
+
+_LOGGER = logging.getLogger(__name__)
 
 BODY_LIMIT: Final = 2_000_000
 OPS_PER_REQUEST: Final = 500
@@ -995,12 +999,18 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
     except space_editor.SpaceRequestError as error:
         raise DraftError(error.status, error.code, error.message) from error
     from capa_simulation.api.equipment_scenarios import requested_pair
-    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
 
     try:
         session = space_editor.open_session(database)
     except BOOTSTRAP_ERRORS as error:
-        raise DraftError(503, UNREADABLE, str(error)) from error
+        # 열기 창구는 `unreadable` 만 내지만 저장 · 버리기 뒤 다시 열기는 이 글을 거절 본문에 싣는다
+        # — 지금 화면 머리(EQ-09)와 같은 감싸개, 날 원문은 서버 로그로만.
+        _LOGGER.warning("설비 편집본 — 설비 DB 를 읽지 못했습니다", exc_info=error)
+        message = "설비 현황을 준비하지 못했습니다. " + bootstrap_error_message(
+            error, database_paths=(Path(database),), markdown=False
+        )
+        raise DraftError(503, UNREADABLE, message) from error
     snapshot = session_snapshot(session)
     pinned = space_editor._requested_today(query.get("today")) is not None
     user, tab = _who()

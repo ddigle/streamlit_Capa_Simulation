@@ -829,3 +829,37 @@ def test_an_unreadable_equipment_db_does_not_fail_the_master_draft_open(
     monkeypatch.setattr(space_editor, "open_session", locked)
     status, body = _call(master_app, "POST", "/equipment/drafts")
     assert status == 200 and body["data"] == {"unreadable": True}, body
+
+
+def test_an_unreadable_reopen_refuses_with_the_wrapped_text_only(
+    master_app: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """저장 · 버리기 뒤 다시 열기(`_reopened` → `open_draft`)가 설비 DB 를 못 읽으면 그 거절 본문
+    (`answer_refusal` — 503 · `unreadable`)은 지금 화면 머리(EQ-09)와 같은 감싸개 글만 싣고, DuckDB
+    날 원문은 서버 로그로만 간다."""
+    import duckdb
+
+    from capa_simulation.api import equipment_drafts, space_editor
+    from capa_simulation.page_bootstrap import OPEN_FAILED_LEAD, bootstrap_error_message
+
+    raw = 'IO Error: Cannot open file "/demo/elsewhere/raw-origin.duckdb": RAWMARK-5c1'
+    failure = duckdb.IOException(raw)
+
+    def broken(_path: str) -> Any:
+        raise failure
+
+    monkeypatch.setattr(space_editor, "open_session", broken)
+    equipment = settings.EQUIPMENT_DUCKDB_PATH.resolve()
+    with caplog.at_level("WARNING", logger=equipment_drafts.__name__):
+        with pytest.raises(equipment_drafts.DraftError) as caught:
+            equipment_drafts.open_draft({})
+    error = caught.value
+    assert (error.status, error.code) == (503, equipment_drafts.UNREADABLE)
+    assert error.message == "설비 현황을 준비하지 못했습니다. " + bootstrap_error_message(
+        failure, database_paths=(equipment,), markdown=False
+    )
+    refused = json.loads(bytes(equipment_drafts.answer_refusal(error).body))
+    assert refused["message"] == error.message
+    assert OPEN_FAILED_LEAD in error.message and f"`{equipment}`" in error.message
+    assert "RAWMARK-5c1" not in error.message and "raw-origin" not in error.message
+    assert "RAWMARK-5c1" in caplog.text, "날 원문은 서버 로그(개발자 진단)에 남는다"
