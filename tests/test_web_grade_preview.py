@@ -357,16 +357,17 @@ def test_screen_texts_and_the_diagnostic_fold_follow_the_preview(signed_in: list
 
 def test_the_teaser_is_gone_for_every_grade_and_preview(host: Any, signed_in: list[str]) -> None:
     """지금 입장 화면은 40초 티저를 걷었다(Introduce 는 바탕 영상 — 운영 서버에서도
-    누구에게나) — 운영 서버의 개발자도 「이 등급으로 보기」 동안도 티저 칸 · 창구가 없다."""
+    누구에게나) — 운영 서버의 개발자도 「이 등급으로 보기」 동안도 티저 칸 · 창구가 없다
+    (없는 길)."""
     for preview in (None, grades.MANAGER):
         _status, body = _get(host, "/intro/summary", preview=preview)
-        assert body["data"]["teaser"] == {"available": False}
+        assert "teaser" not in body["data"]
     shown = http(host, "GET", V + "/intro/teaser", headers={"x-capa-tab": "tab-preview"})
-    assert shown.status == 404 and json.loads(shown.body)["error"] == "no_teaser"
+    assert shown.status == 404 and json.loads(shown.body)["error"] == "not_found"
     hidden = http(
         host, "GET", V + "/intro/teaser", headers={"x-capa-tab": "tab-preview", PREVIEW: "manager"}
     )
-    assert hidden.status == 404 and json.loads(hidden.body)["error"] == "no_teaser"
+    assert hidden.status == 404 and json.loads(hidden.body)["error"] == "not_found"
 
 
 def test_a_master_op_refused_only_by_the_preview_leaves_no_audit_line(

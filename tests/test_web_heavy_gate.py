@@ -168,7 +168,7 @@ def _run(coro: Coroutine[Any, Any, T]) -> T:
         ("GET", "/views/pending/voc", False),
         ("GET", "/shell/status", False),
         ("GET", "/me", False),
-        ("GET", "/intro/teaser", False),
+        ("GET", "/intro/shell", False),
         ("POST", "/views/standard-target/availability", False),
         ("POST", "/scenario-mgmt/list", False),
     ],

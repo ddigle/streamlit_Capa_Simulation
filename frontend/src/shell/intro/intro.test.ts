@@ -1,13 +1,13 @@
-// Purpose: 입장 화면 섬 다리 — 지금 intro_summary 받은 값 JS 와 같은 규칙(같은 요약은 다시 넘기지 않음 · 받은 티저 본문은 창에 남김)과 모듈 부르기(같은 출처 주소 · 한 번만)를 본다.
+// Purpose: 입장 화면 섬 다리 — 지금 intro_summary 받은 값 JS 와 같은 규칙(같은 요약은 다시 넘기지 않음)과 요약 다시 받기 부름 · 모듈 부르기(같은 출처 주소 · 한 번만)를 본다.
 // intro.js 장면 자체는 머리 없는 브라우저 확인(worklog entry_check.py) 몫이다.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deliverSummary, deliverTeaser, installRequests, introApi, startIntro, type IntroShell } from './intro.ts'
+import { deliverSummary, installRequests, introApi, startIntro, type IntroShell } from './intro.ts'
 
 type Globals = Record<string, unknown>
 const g = window as unknown as Globals
 
 afterEach(() => {
-  for (const name of ['__capaIntro', '__capaSummary', '__capaSummaryJson', '__capaTeaser', '__capaTeaserRequest', '__capaSummaryRefresh']) delete g[name]
+  for (const name of ['__capaIntro', '__capaSummary', '__capaSummaryJson', '__capaSummaryRefresh']) delete g[name]
 })
 
 const SHELL: IntroShell = {
@@ -34,26 +34,14 @@ describe('입장 화면 섬 다리', () => {
     expect(g['__capaSummary']).toEqual({ available: false, reason: '공식버전이 아직 없습니다.' })
   })
 
-  it('티저 칸 — 한 번 받은 본문은 남기고 칸만 고친다', () => {
-    const setTeaser = vi.fn<(state: unknown) => void>()
-    g['__capaIntro'] = { setTeaser }
-    deliverTeaser({ available: true })
-    deliverTeaser({ available: true, html: '<html></html>' })
-    deliverTeaser({ available: true })
-    expect(g['__capaTeaser']).toEqual({ available: true, html: '<html></html>' })
-    expect(setTeaser).toHaveBeenLastCalledWith({ available: true, html: '<html></html>' })
-  })
-
-  it('창 전역 부름 둘을 걸고 정리 때 걷는다', () => {
-    const teaser = vi.fn<() => void>()
+  it('요약 다시 받기 부름을 창 전역에 걸고 정리 때 걷는다 — 티저 달라기 자리는 없다(지금 입장 화면이 티저를 걷음)', () => {
     const refresh = vi.fn<() => void>()
-    const off = installRequests({ teaser, refresh })
-    ;(g['__capaTeaserRequest'] as () => void)()
+    const off = installRequests({ refresh })
     ;(g['__capaSummaryRefresh'] as () => void)()
-    expect(teaser).toHaveBeenCalledOnce()
     expect(refresh).toHaveBeenCalledOnce()
-    off()
     expect(g['__capaTeaserRequest']).toBeUndefined()
+    off()
+    expect(g['__capaSummaryRefresh']).toBeUndefined()
   })
 
   it('모듈은 같은 출처 주소로 한 번 — 기본 내보내기를 data 로 부르고, 이미 선 탭에서는 다시 부르지 않는다', async () => {

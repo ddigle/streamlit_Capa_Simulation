@@ -1,4 +1,4 @@
-# Purpose: 새 서버 입장 화면 섬 창구가 지금 부품과 같은 등록 글 · 라벨 · 요약 · 티저를 내는지 본다.
+# Purpose: 새 서버 입장 화면 섬 창구가 지금 부품과 같은 등록 글 · 라벨 · 요약 · 영상을 내는지 본다.
 
 """입장 화면 섬 창구(`api.intro_view`).
 
@@ -11,8 +11,8 @@
 - **요약** — 빈 저장소(첫 요청이 내장 시드를 공식버전으로 세움)에서 지금 화면 첫 회차와 같은 함수
   값을 내고,
   지문 덩이는 등록표 `home/intro.summary` 의 지금 앱 쪽 `pick` 과 같은 칸이다.
-- **티저** — 개발 등급이면 본문(text/html), 화면 등급이 개발자 아래면(운영 서버) 칸 · 창구 모두
-  없다.
+- **티저 없음** — 지금 입장 화면은 40초 티저를 걷었다(Introduce 는 섬 data `videos` 의 바탕 영상).
+  요약에 티저 칸이 없고 티저 주소는 없는 길(`not_found`)이다.
 """
 
 from __future__ import annotations
@@ -138,18 +138,18 @@ def test_the_summary_is_the_first_run_summary_with_its_fingerprint_block(host: A
         key: summary.get(key) for key in intro_view.SUMMARY_PICK
     }
     assert "start" in summary and "start" not in data["blocks"][intro_view.SUMMARY_BLOCK]
-    assert data["teaser"] == {"available": False}
+    assert "teaser" not in data
     assert set(data["meta"]) >= {"today", "input"}
 
 
 def test_the_teaser_is_gone_and_the_films_ride_the_island_data(host: Any) -> None:
     """지금 입장 화면은 40초 티저를 걷고 Introduce 를 바탕 영상으로 바꿨다 — 티저 창구는
-    개발자에게도 404 이고, 섬 data 의 영상 목록(`videos`)은 지금 `intro_overlay._data()` 와
-    같으며 그 파일은 새 서버가 `/app/static/…` 으로 내준다."""
+    없는 길(`not_found`)이고 요약에 티저 칸이 없으며, 섬 data 의 영상 목록(`videos`)은 지금
+    `intro_overlay._data()` 와 같고 그 파일은 새 서버가 `/app/static/…` 으로 내준다."""
     response = http(host, "GET", "/api/v1/intro/teaser")
-    assert response.status == 404 and json.loads(response.body)["error"] == "no_teaser"
+    assert response.status == 404 and json.loads(response.body)["error"] == "not_found"
     data = json.loads(http(host, "GET", "/api/v1/intro/summary").body)["data"]
-    assert data["teaser"] == {"available": False}
+    assert "teaser" not in data
     shell = json.loads(http(host, "GET", "/api/v1/intro/shell").body)["data"]
     assert shell["data"]["videos"] == intro_overlay._data()["videos"] != []
     first = shell["data"]["videos"][0]

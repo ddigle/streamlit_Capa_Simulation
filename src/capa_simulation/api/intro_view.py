@@ -28,12 +28,12 @@ found」 거름 ·
   `intro.js`.
 - `GET /intro/summary` — 최신 공식버전 요약(`intro_summary._look_up` — 지금 화면이 첫 회차에 보내는
   값과
-  같은 함수 · 같은 서버 캐시, GAP 까지 미루지 않고 짓는다) + 티저 칸(`teaser.available`). 지문 덩이
+  같은 함수 · 같은 서버 캐시, GAP 까지 미루지 않고 짓는다). 지문 덩이
   `home/intro.summary` 는 그 값에서 서버 날짜에 기대는 기본 창 첫 달(`start`)을 뺀
   칸들이다(`SUMMARY_PICK`).
-- `GET /intro/teaser` — 늘 404. 지금 입장 화면이 40초 티저(`capa-teaser.html` · `teaser` trigger)를
-  걷고 Introduce 를 바탕 영상(`static/intro/` — 섬 data `videos`)으로 바꿔 티저 본문이 없다. 막힌
-  등급(`screen.unfinished` 밖)의 읽기는 감사 한 줄을 그대로 남긴다(`read_gate`).
+
+지금 입장 화면은 40초 티저(`capa-teaser.html` · `teaser` trigger)를 걷고 Introduce 를 바탕
+영상(`static/intro/` — 섬 data `videos`)으로 바꿨다 — 티저 칸 · 창구를 두지 않는다.
 
 **Streamlit 몫.** 요약 재료가 `st.cache_data` · 세션 조각 때문에 Streamlit 을 import 하므로(계산
 입구
@@ -181,12 +181,6 @@ def label_parts() -> dict[str, Any]:
     }
 
 
-def teaser_available() -> bool:
-    """티저가 있는가 — 늘 거짓. 지금 입장 화면은 40초 티저를 걷었다(Introduce 는 섬이 그리는 바탕
-    영상). 칸은 새 화면이 읽는 꼴 그대로 둔다(`teaser.available`)."""
-    return False
-
-
 def summary_payload(database: str) -> dict[str, Any]:
     """최신 공식버전 요약 — 지금 화면이 첫 회차(이 세션이 요약을 아직 받지 않은 때)에 보내는 값과
     같은 함수.
@@ -251,22 +245,10 @@ def summary_route(request: Request) -> JSONResponse:
     payload = summary_payload(path)
     data = {
         "summary": payload,
-        "teaser": {"available": teaser_available()},
         "blocks": {SUMMARY_BLOCK: fingerprint_block(payload)},
         "meta": {**served_meta(), "period": None, "revision": None, "source": None},
     }
     return envelope(data)
-
-
-def teaser_route(request: Request) -> Response:
-    """티저 본문 — 지금 입장 화면에 티저가 없어 늘 404(`no_teaser`)."""
-    from capa_simulation.api import read_gate
-    from capa_simulation.api.app import refusal
-
-    # 등급으로 막힌 읽기는 감사 한 줄(`read_gate` — 끝 검토 R6). 답은 앞 판 그대로 404 다(있는지도
-    # 말하지 않음). 화면은 `teaser.available` 일 때만 부르므로 주소를 친 때에만 선다.
-    read_gate.refused("screen.unfinished")
-    return refusal(404, "no_teaser", "소개 자료가 없습니다.")
 
 
 def routes() -> list[Route]:
@@ -275,5 +257,4 @@ def routes() -> list[Route]:
         Route("/intro/shell", shell_route, methods=["GET"]),
         Route("/intro/module/{digest}.js", module_route, methods=["GET"]),
         Route("/intro/summary", summary_route, methods=["GET"]),
-        Route("/intro/teaser", teaser_route, methods=["GET"]),
     ]
