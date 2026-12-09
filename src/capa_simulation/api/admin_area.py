@@ -797,6 +797,7 @@ def process_group_blocks(database: str, processes: Sequence[str]) -> dict[str, A
     from capa_simulation.auth import request_context
     from capa_simulation.components import process_group_editor as screen
     from capa_simulation.components.profile_caption import profile_version_caption
+    from capa_simulation.components.saved_note import note_placeholder
     from capa_simulation.persistence.cache import load_global_process_group
     from capa_simulation.services.process_group import (
         PROCESS_GROUP_COLUMNS,
@@ -812,7 +813,7 @@ def process_group_blocks(database: str, processes: Sequence[str]) -> dict[str, A
         "version": int(profile.version),
         "save": screen.PROCESS_GROUP_SAVE_LABEL,
         "save_help": screen.ADMIN_SAVE_HELP,
-        "placeholder": screen.note_placeholder("DEMO_MOLD 를 PKG 로"),
+        "placeholder": note_placeholder("DEMO_MOLD 를 PKG 로"),
         "read_only": not request_context.screen_allowed("home.settings"),
         "options": list(PROCESS_GROUPS),
         "absent_help": screen.ADMIN_ABSENT_PROCESS_GROUP_HELP,
@@ -1095,6 +1096,7 @@ def extra_process_alerts(repository: Any, state: Any) -> list[dict[str, Any]]:
     from capa_simulation.components import extra_process_admin as screen
     from capa_simulation.extra_process_intake import installed_sink, installed_source, pending_write
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.services.extra_process_merge import OUTCOME_DROPPED, OUTCOME_GRADUATED
     from capa_simulation.services.korean_particle import (
         with_direction_particle,
         with_object_particle,
@@ -1116,13 +1118,13 @@ def extra_process_alerts(repository: Any, state: Any) -> list[dict[str, Any]]:
     for code, outcome, head, tail in (
         (
             "EP-03",
-            screen.OUTCOME_DROPPED,
+            OUTCOME_DROPPED,
             "뺀 부대공정",
             "판을 고쳐 다시 놓거나 부대공정 얹기로 다시 맞추세요",
         ),
         (
             "EP-04",
-            screen.OUTCOME_GRADUATED,
+            OUTCOME_GRADUATED,
             "BDQ 에 같은 이름이 생겨 건너뛴 부대공정",
             "판에서 그 공정을 지워 다시 놓으세요",
         ),
