@@ -129,9 +129,9 @@ def _database() -> str:
 def _locked() -> bool:
     """화면 등급으로 Admin Area 를 열 수 없나 — 지금 `admin_area_locked` 와 같다(미리 보기 동안
     잠김)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
 
-    return not grades.allowed("admin.area")
+    return not request_context.screen_allowed("admin.area")
 
 
 def _admin_only_text() -> str:
@@ -794,7 +794,7 @@ def process_group_blocks(database: str, processes: Sequence[str]) -> dict[str, A
     """라인 그룹 덩이 — 표 · 제목 줄 · 고르기 · 목록 밖 표지(지금 `render_process_group_editor` 의
     Admin 자리)."""
     from capa_simulation.api.static_capa_view import process_labels
-    from capa_simulation.auth import grades
+    from capa_simulation.auth import request_context
     from capa_simulation.components import process_group_editor as screen
     from capa_simulation.components.profile_caption import profile_version_caption
     from capa_simulation.persistence.cache import load_global_process_group
@@ -813,7 +813,7 @@ def process_group_blocks(database: str, processes: Sequence[str]) -> dict[str, A
         "save": screen.PROCESS_GROUP_SAVE_LABEL,
         "save_help": screen.ADMIN_SAVE_HELP,
         "placeholder": screen.note_placeholder("DEMO_MOLD 를 PKG 로"),
-        "read_only": not grades.allowed("home.settings"),
+        "read_only": not request_context.screen_allowed("home.settings"),
         "options": list(PROCESS_GROUPS),
         "absent_help": screen.ADMIN_ABSENT_PROCESS_GROUP_HELP,
         "empty": screen.ADMIN_NO_PROCESS_CAPTION if not processes else None,

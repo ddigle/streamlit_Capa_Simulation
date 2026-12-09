@@ -126,7 +126,7 @@ MISSING_BUILD_TEXT: Final = (
 # 지금 진입점(`capa_server.py`) · 첫 접속 회차가 하는 일 가운데 이 판이 세우지 않는 것.
 DEFERRED_STARTUP: Final[Mapping[str, str]] = {
     "공식버전 부트스트랩": "화면이 처음 물을 때(첫 계산 요청) 계산 입구가 한 번(`calc_entry`)",
-    "자동 갱신 예약": "Q16 답 뒤(사전 작업 19 — 그때까지 지금 동작을 흉내)",
+    "자동 갱신 예약": "첫 계산 요청 · 「자동 갱신」 탭 값 때(api/auto_update_boot — 지금 회차 흉내, 서버 시작 때는 Q16 답 뒤)",
     "심장박동": "managed 서버 몫 — 서버 안 타이머로 옮길 때(감사 큐 비우기는 `audit_hooks` 타이머)",
 }
 

@@ -181,7 +181,7 @@ def test_without_a_screen_judge_allowed_is_the_real_grade() -> None:
 
 # 새 서버 창구가 지금 앱 `grades.allowed`(늘 실제 등급)를 화면 판정에 쓰는 남은 자리 — Admin 창구
 # 주인 갈래가 꽂을 줄(`request_context.screen_allowed`)을 넣을 때 이 목록도 비운다(남겨 두면 빨강).
-PENDING_PLUG: dict[str, int] = {"src/capa_simulation/api/admin_area.py": 2}
+PENDING_PLUG: dict[str, int] = {}
 
 
 def test_the_new_server_routes_judge_screens_with_the_screen_seam_only() -> None:
