@@ -356,6 +356,38 @@ def test_the_missing_cutoff_line_bolds_the_same_word_as_the_page(app: Any) -> No
         assert "**" not in data["missing_text"]
 
 
+def _current_cutoff_days_help() -> str:
+    """지금 앱 Cut-off 편집 표 「Cutoff일수」 칸 설정(`NumberColumn("Cutoff일수", …, help=…)`)의
+    풍선 글 — 지금 앱 파일은 고치지 않으므로 소스에서 읽는다."""
+    import ast
+
+    source = (
+        Path(__file__).resolve().parents[1] / "src/capa_simulation/components/cutoff_management.py"
+    )
+    found = [
+        keyword.value.value
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "NumberColumn"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == "Cutoff일수"
+        for keyword in node.keywords
+        if keyword.arg == "help" and isinstance(keyword.value, ast.Constant)
+    ]
+    assert len(found) == 1, found
+    return str(found[0])
+
+
+def test_the_cutoff_days_column_help_is_the_current_editor_help(app: Any) -> None:
+    """「Cutoff일수」 머리 풍선은 지금 편집 표 칸 설정의 help 글 그대로다(한쪽만 고치면 빨강)."""
+    status, body = _call(app, "GET", "/equipment/cutoff")
+    assert status == 200, body
+    assert body["data"]["column_help"] == {"Cutoff일수": _current_cutoff_days_help()}
+    assert view.CUTOFF_DAYS_HELP == _current_cutoff_days_help()
+
+
 def test_cutoff_saves_against_the_fingerprint_and_refuses_a_stale_one(app: Any) -> None:
     status, body = _call(app, "GET", "/equipment/cutoff")
     assert status == 200, body

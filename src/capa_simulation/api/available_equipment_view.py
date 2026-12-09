@@ -1217,12 +1217,19 @@ def manual_snapshot_processes(opened: Opened) -> list[str]:
 # --------------------------------------------------------------------------- Cut-off
 CUTOFF_HEADING: Final = "#### :material/schedule: 공정별 Cut-off"
 SETTINGS_TITLE: Final = "가용설비 설정"
+# 편집 표 「Cutoff일수」 칸 머리 풍선 — 지금 앱 Cut-off 편집 표 칸 설정의 help 글
+# (`components/cutoff_management` — 지금 앱 파일이라 상수로 떼지 않는다)과 같은 글이다. 두 글은
+# `tests/test_web_available_equipment.py` 가 묶는다.
+CUTOFF_DAYS_HELP: Final = (
+    "0 은 「달력 월 그대로」입니다. 비워 두는 것과 뜻이 다릅니다. 소수점은 "
+    "내림해 일 단위로 셉니다(35.8 → 35일) — 다른 화면은 그 일수로 적습니다."
+)
 
 
 def cutoff_payload(opened: Opened) -> dict[str, Any]:
     """「가용설비 설정」 팝업 재료 — 저장된 표 · 지문 · 빠진 공정 · 잠금 · 등급."""
     from capa_simulation.auth import grades
-    from capa_simulation.components.cutoff_management import CUTOFF_DAYS_HELP, CUTOFF_SAVE_HELP
+    from capa_simulation.components.cutoff_management import CUTOFF_SAVE_HELP
     from capa_simulation.components.equipment_scenario_status import PREFERENCE_LOCK_MESSAGE
     from capa_simulation.components.equipment_settings_dialog import SETTINGS_HELP
     from capa_simulation.components.table_toolbar import CSV_DOWNLOAD_LABEL
