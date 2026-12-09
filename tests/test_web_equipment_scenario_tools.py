@@ -84,7 +84,8 @@ def _headers(eq: str | None = None, key: str | None = None) -> dict[str, str]:
 def _get(app: Any, path: str, eq: str | None = None) -> dict[str, Any]:
     response = http(app, "GET", f"/api/v1{path}", headers=_headers(eq))
     assert response.status == 200, response.body
-    return json.loads(response.body)["data"]
+    data: dict[str, Any] = json.loads(response.body)["data"]
+    return data
 
 
 def _post(
@@ -439,7 +440,7 @@ def test_writes_below_the_grade_are_refused_with_a_403_and_write_nothing(world: 
         grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
         tools = _get(app, f"/equipment-scenarios/tools?scenario={OPERATIONS}&revision={first}")
         assert tools["can_change"] is False and tools["revision"]["restore"] is None
-        cases = [
+        cases: list[tuple[str, dict[str, Any], str]] = [
             (
                 "/equipment-scenarios/rename",
                 {"scenario_id": OPERATIONS, "name": "x", "seen_name": "운영 일정"},
@@ -538,7 +539,9 @@ def _downtime_only_edit(app: Any, eq: str | None = None) -> str:
     assert status == 200, opened
     draft_id = opened["data"]["draft_id"]
     table = _get(app, f"/equipment/drafts/{draft_id}/tables/downtime", eq=eq)["table"]
-    rows = [{"at": index, "cells": list(row)} for index, row in enumerate(table["rows"])]
+    rows: list[dict[str, Any]] = [
+        {"at": index, "cells": list(row)} for index, row in enumerate(table["rows"])
+    ]
     rows[0]["cells"][4] = "탭 미저장 고침"
     response = http(
         app,
