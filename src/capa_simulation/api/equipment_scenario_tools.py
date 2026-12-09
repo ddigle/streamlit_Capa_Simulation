@@ -1017,7 +1017,10 @@ def popup(
     """사이드바 설비 시나리오 팝업 값 — 지금 `_render_dialog_body` · `_render_load` ·
     `_render_save`."""
     from capa_simulation.components import equipment_scenario_status as es
-    from capa_simulation.components.equipment_data_workspace import revision_count_line
+    from capa_simulation.components.equipment_data_workspace import (
+        revision_count_line,
+        schedule_revision_title,
+    )
     from capa_simulation.components.equipment_save_fields import SAVED_BY_PLACEHOLDER
     from capa_simulation.components.saved_note import note_placeholder
     from capa_simulation.equipment_scenario_activation import EquipmentSession as _Session
@@ -1056,7 +1059,7 @@ def popup(
     items = [
         {
             "id": item.schedule_revision_id,
-            "label": _plain(es.schedule_revision_title(item)),
+            "label": _plain(schedule_revision_title(item)),
             "caption": _plain(
                 es._revision_caption(
                     item,
