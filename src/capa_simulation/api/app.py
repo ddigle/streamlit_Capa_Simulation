@@ -221,7 +221,7 @@ def shell_manifest_view(request: Request) -> JSONResponse:
 
 def shell_status_view(request: Request) -> JSONResponse:
     """껍데기 상태 — 머리 띠 · 중립 조회 조건 · 앱 정보 카드 · 껍데기 알림(GL-02)."""
-    from capa_simulation.api import grade_preview, scenario_save, shell_status
+    from capa_simulation.api import grade_preview, scenario_edits, scenario_save, shell_status
 
     query = request.query_params
     source: calc_entry.CalcSource | None
@@ -233,12 +233,18 @@ def shell_status_view(request: Request) -> JSONResponse:
         if first_state:
             ref, start, end = scenario_save.resume_source(query) or (ref, start, end)
         try:
+            # 불러올 때 본 최신은 리비전을 열기 앞에서 읽는다(이어 쓰는 편집본은 그 편집본 값).
+            latest = (
+                scenario_edits.latest_revisions(database())
+                if first_state and ref.kind != "draft"
+                else None
+            )
             source = calc_entry.open_source(database(), ref)
             selected = calc_entry.selected_period(source, start, end)
             # 탭은 이 답의 리비전으로 선다 — 불러올 때 본 최신을 적는다(뒤 상태 다시 받기는
             # 리비전을 실어 오므로 적지 않는다).
             if first_state:
-                scenario_save.note_first_state(source)
+                scenario_save.note_first_state(source, latest)
         except calc_entry.NoRevision:
             # 공식버전 없음 — 거절이 아니라 「올라온 리비전 없음」 머리 띠 · 조건 줄(지금 화면).
             source = None

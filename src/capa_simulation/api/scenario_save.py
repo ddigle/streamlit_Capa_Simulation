@@ -168,11 +168,17 @@ def resume_source(query: Mapping[str, str]) -> tuple[Any, str | None, str | None
     return SourceRef("draft", held.edit_id), start, end
 
 
-def note_first_state(source: CalcSource) -> None:
+def note_first_state(source: CalcSource, latest: Mapping[str, str] | None = None) -> None:
     """껍데기 첫 상태(질의 `resume` — 화면이 아직 리비전을 세우지 않은 탭)가 탭을 세운 리비전을
     「불러온」 것으로 적는다(`scenario_edits.note_loaded`). 이어 쓰는 편집본이면 그 편집본이 든 본
     최신을 그대로 적는다 — 새로고침은 불러오기가 아니어서 지금 최신으로 바꾸면 그 사이 남의 저장을
-    본 것이 된다. 그 밖(최신 공식버전)은 지금 저장소의 최신이다."""
+    본 것이 된다. 그 밖(최신 공식버전)은 리비전을 열기 앞에서 읽은 최신(`latest` —
+    `scenario_edits.latest_revisions`)이다 — 연 뒤에 읽으면 그 사이 남의 저장을 본 것으로 적는다
+    (보수 — 그 사이 저장이 있으면 그 탭의 저장은 충돌이다). 그때 없던 시나리오(첫 시드가 연 자리에서
+    섰다) · `latest` 를 주지 않은 부름은 지금 저장소의 최신이다.
+
+    첫 상태는 탭마다 한 번이다(`scenario_edits` 머리말 — 화면은 리비전을 세우기 전에만 `resume`
+    을 싣는다)."""
     if source.source.kind == "draft":
         user, tab = _who()
         held = scenario_edits.EDITS.find(user=user, tab=tab, revision_id=source.revision_id)
@@ -182,7 +188,8 @@ def note_first_state(source: CalcSource) -> None:
             source.database, source.scenario_id, source.revision_id, held.seen_latest
         )
         return
-    scenario_edits.note_loaded(source.database, source.scenario_id, source.revision_id)
+    seen = None if latest is None else latest.get(source.scenario_id)
+    scenario_edits.note_loaded(source.database, source.scenario_id, source.revision_id, seen)
 
 
 def _month_text(value: str) -> bool:

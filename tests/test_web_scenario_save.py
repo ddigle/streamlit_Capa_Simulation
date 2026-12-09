@@ -626,11 +626,16 @@ def test_a_tab_without_a_load_mark_saves_only_on_the_latest_revision(
 
 def test_loading_an_old_revision_and_saving_it_unedited_still_saves(host: Any) -> None:
     """정상 길 — 옛 리비전을 불러오기(확인 창구)로 다시 불러와 편집 없이 새 리비전으로 저장하면
-    선다(불러올 때 본 최신이 지금 최신이다)."""
+    선다(불러올 때 본 최신이 지금 최신이다). 옛 리비전은 다른 탭이 그 뒤에 저장을 하나 더해
+    짓는다."""
     tab = "reloadtab"
     official = _revision(host, "reloadprobe")
+    _reference_apply(host, official, "RQ_RUN_RATE", 0.8642, "reloadprobe")
+    payload = {"source": f"revision:{official}", "name": "옛 리비전 뒤 저장", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, "reloadprobe")
+    assert status == 200 and body["data"]["saved"] is True, body
     head, count = _head(official)
-    assert head != official, "앞 시험이 옛 리비전 뒤에 저장을 더했다"
+    assert head != official
     status, body = _call(host, "GET", f"/scenario-mgmt/activation?revision={official}", None, tab)
     assert status == 200, body
     status, body = _call(
@@ -757,6 +762,8 @@ def test_a_home_chip_press_while_the_tab_holds_edits_is_not_a_load(host: Any) ->
         str(settings.DUCKDB_PATH.resolve())
     ).latest_official_release()
     assert official is not None and official.revision_id == revision
+    seen = scenario_edits.EDITS.seen_for("", stale, revision)
+    assert seen is not None and seen != head[0]
     status, body = _call(
         host,
         "GET",
@@ -765,6 +772,8 @@ def test_a_home_chip_press_while_the_tab_holds_edits_is_not_a_load(host: Any) ->
         stale,
     )
     assert status == 200 and body["data"]["action"] == "load", body
+    # 불러오기가 아니다 — 그 탭이 본 최신은 칩 앞 값 그대로다(남의 저장으로 당기지 않는다).
+    assert scenario_edits.EDITS.seen_for("", stale, revision) == seen
 
     status, body = _call(
         host,
@@ -779,6 +788,64 @@ def test_a_home_chip_press_while_the_tab_holds_edits_is_not_a_load(host: Any) ->
     assert status == 409 and body["error"] == "conflict", body
     assert _head(revision) == head
     assert _cell(head[0], state) == 0.4321
+
+
+def test_a_reload_resuming_the_tabs_edit_keeps_the_latest_it_saw(host: Any) -> None:
+    """새로고침 뒤 첫 상태(질의 resume)가 그 탭이 쥔 편집본으로 이어 서도 불러오기가 아니다 — 그
+    탭이 본 최신은 앞 값 그대로다(남의 저장으로 당기지 않는다). 그 뒤 편집본이 버려지고(오래 고치지
+    않아 만료) 다시 고쳐 저장해도 남의 저장을 덮지 않고 충돌이다."""
+    from capa_simulation.api import draft_life
+
+    stale, fresh = "resumestale", "resumefresh"
+    revision = _revision(host, stale)
+    _reference_apply(host, revision, "RQ_RUN_RATE", 0.3141, stale)
+    seen = scenario_edits.EDITS.seen_for("", stale, revision)
+    assert seen is not None
+    assert _revision(host, fresh) == revision
+    state = _reference_apply(host, revision, "RQ_RUN_RATE", 0.2718, fresh)
+    payload = {"source": f"revision:{revision}", "name": "이어 쓰기 앞 저장", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, fresh)
+    assert status == 200 and body["data"]["saved"] is True, body
+    head = _head(body["data"]["revision_id"])
+    assert head[0] != seen
+
+    status, body = _call(host, "GET", f"/shell/status?resume=revision:{revision}", tab=stale)
+    assert status == 200 and str(body["data"]["meta"]["revision"]) == revision, body
+    assert scenario_edits.EDITS.seen_for("", stale, revision) == seen
+
+    draft_life.drop_tab("", stale)
+    _reference_apply(host, revision, "RQ_RUN_RATE", 0.1618, stale)
+    payload = {"source": f"revision:{revision}", "name": "이어 쓴 낡은 탭", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, stale)
+    assert status == 409 and body["error"] == "conflict", body
+    assert _head(revision) == head
+    assert _cell(head[0], state) == 0.2718
+
+
+def test_the_first_state_reads_the_latest_before_opening_the_revision(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """첫 상태는 불러올 때 본 최신을 리비전을 열기 **앞에서** 읽는다 — 연 뒤에 읽으면 여는 사이 든
+    남의 저장을 그 탭이 본 것으로 적어, 그 탭의 저장이 남의 저장을 말없이 덮는다. 공식버전은 앞
+    탭이 먼저 세운다(첫 시드가 여는 자리에서 서면 그때는 연 뒤 최신이다)."""
+    _revision(host, "firstseed")
+    order: list[str] = []
+    real_open = calc_entry.open_source
+    real_latest = scenario_edits.latest_revisions
+
+    def opened(*args: Any, **kwargs: Any) -> Any:
+        order.append("open")
+        return real_open(*args, **kwargs)
+
+    def read(database: str) -> dict[str, str]:
+        order.append("latest")
+        return real_latest(database)
+
+    monkeypatch.setattr(calc_entry, "open_source", opened)
+    monkeypatch.setattr(scenario_edits, "latest_revisions", read)
+    revision = _revision(host, "firstorder")
+    assert order == ["latest", "open"], order
+    assert scenario_edits.EDITS.seen_for("", "firstorder", revision) is not None
 
 
 def _stale_tab_with_a_pending_draft(

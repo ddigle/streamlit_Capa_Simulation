@@ -26,11 +26,12 @@
   활성 dict 만 바꿔 낀다.
 - 편집본을 버리면(저장 · 「변경을 버리고 불러오기」 · 다른 리비전) 화면 모듈이 단 뒷정리
   (`FORGET_HOOKS` — 그 편집본에 걸린 편집 표 초안)를 함께 부른다.
-- **불러올 때 본 최신**(신규 리비전 저장의 대조 값 — 규칙 5장 25, 지금
-  `SEEN_LATEST_REVISION_KEY`)은 탭이 리비전을 **불러오는 자리에서만** 적는다(`note_loaded` — 첫
-  상태 · 불러오기 확인 · 복제 · 등록 · 저장). 적은 값은 그 탭이 선 리비전에 묶여, 다른 리비전을
-  가리키는 요청에는 없는 것과 같다(`seen_for`). 편집본을 처음 지을 때 이 값을 싣는다
-  (`seen_on_open`). 그 탭의 불러오기 표지가 하나도 없으면(서버가 다시 섰다 · 오래되어 잊음) 그
+- **불러올 때 본 최신**(신규 리비전 저장의 대조 값 — 규칙 5장 25, 지금 `SEEN_LATEST_REVISION_KEY`)은
+  탭이 리비전을 **불러오는 자리에서만** 적는다(`note_loaded` — 첫 상태 · 불러오기 확인 · 복제 · 등록
+  · 저장). 첫 상태(껍데기 질의 `resume`)는 탭마다 한 번이다 — 화면은 리비전을 세우기 전에만
+  싣는다(다시 실으면 그때 최신을 본 것으로 적는다). 적은 값은 그 탭이 선 리비전에 묶여, 다른
+  리비전을 가리키는 요청에는 없는 것과 같다(`seen_for`). 편집본을 처음 지을 때 이 값을
+  싣는다(`seen_on_open`). 그 탭의 불러오기 표지가 하나도 없으면(서버가 다시 섰다 · 오래되어 잊음) 그
   리비전이 그때 그 시나리오 최신일 때만 그 리비전을 본 최신으로 둔다 — 덮을 남의 저장이 없다. 그
   밖은 비운 채로 둬 저장이 `SEEN_MISSING_TEXT` 로 막힌다 — 저장하는 순간 저장소에 물어 채우면 낡은
   탭 · 같은 누름의 둘째 요청이 남의 저장(제 첫 저장)을 말없이 되돌린다.
@@ -407,14 +408,19 @@ def request_who() -> tuple[str, str]:
     return user, tab
 
 
-def latest_revision_id(database: str, scenario_id: str) -> str | None:
-    """그 시나리오의 지금 최신 리비전 id(저장소에 묻는다 — 불러오는 자리가 「본 최신」 으로
-    적는다)."""
+def latest_revisions(database: str) -> dict[str, str]:
+    """시나리오마다 지금 최신 리비전 id(저장소에 한 번 묻는다 — 껍데기 첫 상태는 리비전을 열기
+    **앞에서** 읽는다)."""
     from capa_simulation.persistence.cache import get_scenario_repository
 
     listed = get_scenario_repository(database).list_scenarios(include_archived=True)
-    found = next((item for item in listed if item.scenario_id == scenario_id), None)
-    return None if found is None else str(found.active_revision_id)
+    return {item.scenario_id: str(item.active_revision_id) for item in listed}
+
+
+def latest_revision_id(database: str, scenario_id: str) -> str | None:
+    """그 시나리오의 지금 최신 리비전 id(저장소에 묻는다 — 불러오는 자리가 「본 최신」 으로
+    적는다)."""
+    return latest_revisions(database).get(scenario_id)
 
 
 def note_loaded(
