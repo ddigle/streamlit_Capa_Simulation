@@ -31,6 +31,7 @@ shadow root 안이라 `document.querySelector` 로 닿지 않는다(로케이터
 
 **하는 일.** 사용자 앱이 떠 있는지 먼저 본다 — `streamlit run … app.py`(또는 운영 진입점
 `capa_server.py`) 프로세스, 그리고
+새 진입 `run_web_server.py` 프로세스(바꾼 뒤의 새 화면 — 지금 화면 판도 센다), 그리고
 두 DuckDB 를 열 수 있는지. 있으면 「사용자 앱이 떠 있습니다 — 화면 확인은 미룹니다」 한 줄과
 코드 3 으로 멈춘다(사용자 앱은 절대 끄지 않는다). 앱은 rerun 동안만 DB 를 쥐어 가만히 떠 있는
 앱은 잠금 확인을 지나치므로 프로세스를 함께 본다(살피지 못하면 없다고 넘기지 않고 미룬다).
@@ -795,6 +796,8 @@ def migration_targets() -> tuple[tuple[Path, str, frozenset[int]], ...]:
 # `streamlit run … app.py` 꼴의 명령줄 — 운영 진입점 `capa_server.py`(`app.py` 를 `st.App` 으로 감싼
 # 것)도 같은 사용자 앱이다. 런북의 사람 규칙(「명령줄에 app.py 나 capa_server.py 가 있으면 사용자
 # 앱」)과 같다.
+# 새 진입(`run_web_server.py` — `running_web_app_count`)도 사용자 앱이다 — 지금 화면 판 `preflight`
+# 도 함께 센다(입구를 바꾼 뒤 사용자가 쓰는 것은 그쪽이다). 결과 줄 · 종료 코드는 지금 진입과 같다.
 APP_ENTRY_FILES: Final = ("app.py", "capa_server.py")
 _APP_COMMAND = re.compile(r"streamlit.*\brun\b.*\b(?:app|capa_server)\.py\b", re.IGNORECASE)
 # 그 명령줄을 돌리는 프로그램. 셸(`bash -c "… streamlit run app.py …"`)이나 그 글자를 찾는 명령은
@@ -7237,6 +7240,7 @@ def preflight(args: argparse.Namespace) -> tuple[int, str] | None:
 
     사용자 앱은 끄지 않는다. 다른 사람이 쓰고 있을 수 있다(런북 7장). 프로세스를 살피지 못하면
     없다고 넘기지 않는다 — 가만히 떠 있는 앱은 DB 잠금에 안 잡힌다.
+    새 진입(`run_web_server.py`)도 사용자 앱으로 센다 — 결과 줄 · 종료 코드는 지금 진입과 같다.
     """
     if not args.ignore_other_apps:
         running = running_app_count()
@@ -7244,6 +7248,13 @@ def preflight(args: argparse.Namespace) -> tuple[int, str] | None:
             print(SCAN_FAILED_MESSAGE)
             return EXIT_DEFERRED, "미룸 — 프로세스를 살피지 못했습니다"
         if running:
+            print(DEFERRED_MESSAGE)
+            return EXIT_DEFERRED, "미룸 — 사용자 앱이 떠 있습니다"
+        web_running = running_web_app_count()
+        if web_running is None:
+            print(SCAN_FAILED_MESSAGE)
+            return EXIT_DEFERRED, "미룸 — 프로세스를 살피지 못했습니다"
+        if web_running:
             print(DEFERRED_MESSAGE)
             return EXIT_DEFERRED, "미룸 — 사용자 앱이 떠 있습니다"
     try:

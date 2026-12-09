@@ -420,6 +420,55 @@ def test_a_failed_process_scan_defers_instead_of_trusting_the_lock_check(
     assert screens.SCAN_FAILED_MESSAGE in out and "--ignore-other-apps" in out
 
 
+@pytest.mark.parametrize(
+    ("web", "message", "line"),
+    [
+        (1, "DEFERRED_MESSAGE", "미룸 — 사용자 앱이 떠 있습니다"),
+        (None, "SCAN_FAILED_MESSAGE", "미룸 — 프로세스를 살피지 못했습니다"),
+    ],
+)
+def test_the_current_screen_run_also_counts_the_new_entry(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    web: int | None,
+    message: str,
+    line: str,
+) -> None:
+    """지금 화면 판도 새 진입(`run_web_server.py`)을 사용자 앱으로 센다 — 결과 줄 · 종료 코드는
+    지금 진입과 같다(통합 열린 점 8 W67). 지금 진입이 없어도 새 진입이 떠 있으면 미룬다."""
+    _ready_for_preflight(monkeypatch)
+    monkeypatch.setattr(screens, "running_web_app_count", lambda: web)
+
+    def no_lock_check(paths: object) -> list[Path]:
+        raise AssertionError("새 진입이 떠 있거나 못 봤는데 DB 잠금만 보고 넘어가려 했다")
+
+    monkeypatch.setattr(screens, "locked_databases", no_lock_check)
+    output = _stale_output(tmp_path)
+
+    code = screens.main(["--playwright-dir", str(tmp_path), "--output", str(output)])
+
+    assert code == screens.EXIT_DEFERRED
+    assert getattr(screens, message) in capsys.readouterr().out
+    assert output.read_text(encoding="utf-8") == screens.status_block(line)
+
+
+def test_ignore_other_apps_skips_the_new_entry_scan_too(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _ready_for_preflight(monkeypatch)
+
+    def scan() -> int:
+        raise AssertionError("--ignore-other-apps 인데 새 진입 프로세스를 살폈다")
+
+    monkeypatch.setattr(screens, "running_web_app_count", scan)
+    monkeypatch.setattr(screens, "locked_databases", lambda paths: [Path("x.duckdb")])
+
+    code = screens.main(["--playwright-dir", str(tmp_path), "--ignore-other-apps"])
+
+    assert code == screens.EXIT_DEFERRED
+
+
 def test_ignore_other_apps_still_defers_on_a_locked_database(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
@@ -2528,6 +2577,7 @@ def test_the_other_page_panels_follow_the_navigation_declarations() -> None:
 def _no_real_side_effects(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """어느 테스트도 진짜 프로세스를 살피지 않는다."""
     monkeypatch.setattr(screens, "running_app_count", lambda: 0)
+    monkeypatch.setattr(screens, "running_web_app_count", lambda: 0)
     yield
 
 
