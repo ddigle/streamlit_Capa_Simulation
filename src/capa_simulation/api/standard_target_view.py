@@ -119,6 +119,9 @@ PASTE_APPLY_LABEL: Final = "붙여넣기 적용"
 PASTE_EMPTY_TEXT: Final = "적용할 가용설비 표를 Excel에서 복사해 붙여넣으세요."
 PASTE_SAVED_TEXT: Final = "주차별 가용설비 최신본을 저장했습니다. 서버를 재시작해도 유지됩니다."
 CLEARED_TEXT: Final = "주차별 가용설비 입력을 비웠습니다."
+# 두 쓰기(붙여넣기 적용 · 입력 초기화)는 본문 열쇠가 거름이다(`ONCE` — 장부 `KEY_AND_TEXT`). 열쇠
+# 없는 요청은 거르지 못하므로 쓰지 않는다 — 화면은 창을 연 세대마다 열쇠 하나를 싣는다.
+KEY_MISSING_TEXT: Final = "요청 열쇠가 없어 저장하지 않았습니다. 창을 닫았다 다시 열어 누르세요."
 EXCEPTIONS_LABEL: Final = "예외 처리 공정"
 CONTRIBUTION_HEADING: Final = "제품·WF 속성별 Mix 산출 근거"
 CONTRIBUTION_CAPTION: Final = "`●` 선택한 분류"
@@ -1451,14 +1454,16 @@ def save_availability(opened: Opened, text: str, key: str) -> dict[str, Any]:
     refused = grade_refusal(PASTE_ACTION)
     if refused is not None:
         raise ViewError(403, *refused)
+    if not key:
+        raise ViewError(422, "key_missing", KEY_MISSING_TEXT)
     if not text.strip():
         return _refused(PASTE_EMPTY_TEXT)
     fingerprint = hashlib.sha256(f"save\x1f{text}".encode()).hexdigest()
-    held = ONCE.get(key, fingerprint) if key else None
+    held = ONCE.get(key, fingerprint)
     if held is not None:
         return held
     with _WRITE_LOCK:
-        held = ONCE.get(key, fingerprint) if key else None
+        held = ONCE.get(key, fingerprint)
         if held is not None:
             return held
         try:
@@ -1479,8 +1484,7 @@ def save_availability(opened: Opened, text: str, key: str) -> dict[str, Any]:
             "saved_total": int(len(saved)),
             "note": _flash("success", PASTE_SAVED_TEXT),
         }
-        if key:
-            ONCE.put(key, fingerprint, result)
+        ONCE.put(key, fingerprint, result)
         return result
 
 
@@ -1499,12 +1503,14 @@ def clear_availability(opened: Opened, key: str, confirmed: bool) -> dict[str, A
         raise ViewError(403, *refused)
     if not confirmed:
         raise ViewError(422, "not_confirmed", CLEAR_CONFIRM_HELP)
+    if not key:
+        raise ViewError(422, "key_missing", KEY_MISSING_TEXT)
     fingerprint = "clear"
-    held = ONCE.get(key, fingerprint) if key else None
+    held = ONCE.get(key, fingerprint)
     if held is not None:
         return held
     with _WRITE_LOCK:
-        held = ONCE.get(key, fingerprint) if key else None
+        held = ONCE.get(key, fingerprint)
         if held is not None:
             return held
         try:
@@ -1515,8 +1521,7 @@ def clear_availability(opened: Opened, key: str, confirmed: bool) -> dict[str, A
             return _refused(bootstrap_error_message(exc, database_paths=(EQUIPMENT_DUCKDB_PATH,)))
         clear_standard_target_availability_cache()
         result = {"ok": True, "note": _flash("success", CLEARED_TEXT)}
-        if key:
-            ONCE.put(key, fingerprint, result)
+        ONCE.put(key, fingerprint, result)
         return result
 
 

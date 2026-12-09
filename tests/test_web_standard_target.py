@@ -354,6 +354,12 @@ def test_the_route_walks_empty_paste_table_and_clear(host: Any) -> None:
     )
     assert status == 422 and unknown["data"]["ok"] is False and _saved().empty
     save = f"{BASE}/availability{query}"
+    # 열쇠 없는 적용은 거르지 못하므로 쓰지 않는다(장부 `KEY_AND_TEXT` — 화면은 창마다 열쇠를
+    # 싣는다).
+    for keyless in ({"text": pasted}, {"text": pasted, "key": ""}):
+        status, refused = _json(host, save, "POST", keyless)
+        assert (status, refused["error"]) == (422, "key_missing") and _saved().empty
+        assert refused["message"] == view.KEY_MISSING_TEXT
     status, saved = _json(host, save, "POST", {"text": pasted, "key": "k2"})
     assert status == 200 and saved["data"]["ok"] and saved["data"]["note"]["code"] == "FL-01"
     assert saved["data"]["note"]["full"] == view.PASTE_SAVED_TEXT
@@ -390,6 +396,8 @@ def test_the_route_walks_empty_paste_table_and_clear(host: Any) -> None:
     # 비우기 — 확인 없이는 쓰지 않는다
     status, _ = _json(host, f"{BASE}/availability/clear{query}", "POST", {"key": "c1"})
     assert status == 422 and not _saved().empty
+    status, refused = _json(host, f"{BASE}/availability/clear{query}", "POST", {"confirmed": True})
+    assert (status, refused["error"]) == (422, "key_missing") and not _saved().empty
     status, cleared = _json(
         host, f"{BASE}/availability/clear{query}", "POST", {"key": "c2", "confirmed": True}
     )
