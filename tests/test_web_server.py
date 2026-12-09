@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 import run_web_server  # noqa: E402
 
+RUNBOOK = PROJECT_ROOT / "docs" / "internal_update_runbook.md"
 INDEX = "<!doctype html><title>Capa</title><div id=root></div>"
 
 
@@ -355,6 +357,82 @@ def test_a_failed_migration_refuses_the_start_with_a_readable_line(
     code = run_web_server.main(["--port", "8765", "--www", str(www), "--data-dir", str(folder)])
     assert code == 2
     assert line in capsys.readouterr().err
+
+
+def _runbook_fence(start: str, end: str) -> list[str]:
+    """런북의 그 절(시작 글 ~ 끝 글) 첫 PowerShell 펜스의 줄(빈 줄 뺌)."""
+    text = RUNBOOK.read_text(encoding="utf-8")
+    begin = text.index(start)
+    part = text[begin : text.index(end, begin)]
+    fence = part.split("```powershell\n", 1)[1].split("```", 1)[0]
+    return [line.strip() for line in fence.splitlines() if line.strip()]
+
+
+def test_the_runbook_copy_launch_gives_a_folder_outside_the_launching_trees_data(
+    www: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """런북 7-46 ②(L1) — 사본 트리의 코드로 띄우면(`PYTHONPATH` = 사본 `src`) `settings.DATA_DIR` 이
+    그 트리의 `data\\` 라 그 폴더를 `--data-dir` 로 주면 늘 거절된다. 펜스는 DB 를 `data\\` 밖 형제
+    폴더로 한 번 더 복사해 준다 — 그 폴더는 받아 포트를 열 차례까지 간다. 거절 줄은 폴더 경로를
+    실으므로 런북은 첫 `(` · ` — ` 앞 앞머리만 옮기게 하고, 5장 자가 점검 패턴이 홈 경로 꼴을
+    잡는다."""
+    import shutil
+
+    from capa_simulation import settings
+    from capa_simulation.api import app as api_app
+    from capa_simulation.auth import names
+
+    lines = _runbook_fence("② **사내 PC 사본 미리 써 보기 — L1**", "③ **지문 대조 — L2**")
+    [call] = [line for line in lines if line.startswith("& $py scripts\\run_web_server.py")]
+    given = re.search(r'--data-dir "?\$(\w+)"?', call)
+    assert given is not None, call
+    [made] = [line for line in lines if line.startswith(f"${given.group(1)} = ")]
+    copy = re.match(rf'\${given.group(1)} = "\$e2e\\(\w+)";', made)
+    assert copy is not None and copy.group(1) != "data", made
+    assert f'Copy-Item "$e2e\\data\\*.duckdb" "${given.group(1)}\\"' in made
+
+    # 사본 트리(6-3 1)) — PYTHONPATH 가 그 트리의 src 면 settings 의 뿌리가 그 트리다.
+    assert settings.DATA_DIR == settings.PROJECT_ROOT / "data"
+    tree = tmp_path / "e2e_copy" / "202612100900"
+    data = _empty_store(tree / "data")
+    target = tree / copy.group(1)
+    target.mkdir()
+    for database in data.glob("*.duckdb"):
+        shutil.copy2(database, target / database.name)
+    (tree / "empty").mkdir()
+    monkeypatch.setattr(settings, "DATA_DIR", data)
+    monkeypatch.setattr(settings, "DUCKDB_PATH", settings.DUCKDB_PATH)
+    monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", settings.EQUIPMENT_DUCKDB_PATH)
+    for key in ("data_dir", "input"):
+        monkeypatch.setitem(api_app._SERVED, key, api_app._SERVED[key])
+    monkeypatch.delenv(names.ENV_CDEP_CONTAINER, raising=False)
+    monkeypatch.delenv(host.DATA_DIR_ENV, raising=False)
+    served: list[Path] = []
+    monkeypatch.setattr(
+        run_web_server, "run_server", lambda app, args, serve: served.append(args.data_dir)
+    )
+    argv = ["--port", "8552", "--www", str(www), "--data-dir"]
+    text = RUNBOOK.read_text(encoding="utf-8")
+    self_check = text[text.index("**커밋 전에 스스로 한 번 돌린다.**") :]
+    pattern = re.search(r"-Pattern '([^']+)'", self_check)
+    assert pattern is not None
+    net = re.compile(pattern.group(1), re.IGNORECASE)  # Select-String 은 대소문자를 가리지 않는다
+
+    for folder, expected in (
+        (data, "지금 앱과 같은 DB 폴더"),
+        (tree / "empty", "DB 폴더에 시뮬레이션 DB 파일이 없습니다"),
+    ):
+        assert run_web_server.main([*argv, str(folder)]) == 2
+        refusal = capsys.readouterr().err.strip()
+        head = re.split(r"\(| — ", refusal, maxsplit=1)[0]
+        assert head == expected and str(folder.resolve()) in refusal
+        in_house = refusal.replace(str(tree.resolve()), "C:\\Users\\someone\\e2e_copy\\1")
+        assert net.search(in_house), in_house
+        assert not net.search(f"새화면사본 거절 {head}")
+    assert served == []
+
+    assert run_web_server.main([*argv, str(target)]) == 0
+    assert served == [target]
 
 
 def test_a_missing_build_is_a_plain_503_not_a_crash(tmp_path: Path) -> None:
