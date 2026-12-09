@@ -2063,7 +2063,7 @@ C-DEP 환경변수 표의 `CAPA_BDQ_SECRET_KEY`(BigDataQuery 자동 로그인 �
    단독에서도 실패한 조각이 있으면 누르지 않고 정본 개발 에이전트에게 먼저 알립니다.
 4. **권한 템플릿이 바뀌었습니다.** 권한 템플릿은 Claude 가 스스로 칠 수 있는 명령을 정한 설정 파일입니다. 적용(2-3)이 끝나면 사용자가 PowerShell 창에서
    `Copy-Item docs\internal_claude_settings.json .claude\settings.json` 을 치고 **이 Claude 세션을 닫았다 다시 엽니다** — 새 설정은 다시 연 세션부터 듣습니다.
-   **복사 · 다시 열기는 관문(4-3)을 시작하기 전에 합니다.** 새 설정은 화면 확인 도구의 새 화면 판(`--ui` · `--web-data-dir`) · 새 화면 사본 서버(`run_web_server.py`) · 지문 도구 셋(`fp_screens.py` · `fp_api.py` · `fp_compare.py`)을 Claude 가 스스로 치지 못하게 막고, 지문 대조의 사본 폴더(`$HOME\fp_work`)와 결과 json(`$HOME\fp-*.json`)을 Claude 가 열지 못하게 막습니다(7-46 — 그 줄은 사용자가 별도 창에서 칩니다).
+   **복사 · 다시 열기는 관문(4-3)을 시작하기 전에 합니다.** 새 설정은 화면 확인 도구의 새 화면 판(`--ui` · `--web-data-dir`) · 새 화면 사본 서버(`run_web_server.py`) · 새 서버 재기(`measure_web_server.py`) · 지문 도구 넷(`fp_screens.py` · `fp_api.py` · `fp_compare.py` · `fp_service.py`)을 Claude 가 스스로 치지 못하게 막고, 지문 대조의 사본 폴더(`$HOME\fp_work`)와 결과 json(`$HOME\fp-*.json`)을 Claude 가 열지 못하게 막습니다(7-46 — 그 줄은 사용자가 별도 창에서 칩니다).
 5. **사내 PC 앱은 4-2 에서 HOME 한 번만 띄워 보고 끕니다.** 이관 뒤라 그 앱으로 저장해도 정본에 닿지 않습니다(`SY-04` 가 뜨는 것이 기대). 새 마이그레이션이 없어 걸리는 것은 없습니다.
    입장 화면의 첫 단추 이름이 `Home` 이고 바탕에 소개 영상이 돕니다(7-5). 앱 정보 카드 두 줄도 봅니다.
 6. **pytest 판정은 넷 동시 한 번입니다** — 사용자가 저장소 뿌리의 별도 PowerShell 창에서 4-3 의 펜스를 치고 끝줄 넷을 붙여 줍니다(조각마다 걸리는 시간은 지난 리뷰 전문의 `pytest4` 분이 어림입니다).
@@ -2256,8 +2256,8 @@ B 줄 `B 4 = 기록 <n> + 미기록 <4-n>; u<u>; na칸 <m>; 빈칸 <k>` 와 항�
   새 화면 입구 칸은 이 판에서 넣지 않으므로 칸 걷기(7-47)는 이 판의 되돌림이 아니다.
 - **최상위 선언** — 새 최상위 `frontend/` 가 선다. 시험의 선언 목록(`tests/test_repository_hygiene.py`)이 이미 그 이름을 들고 있어 3-2 를 깨지 않는다 — 3-2 의 시험이 `frontend` 로 실패하면 발견이다.
 - **권한 템플릿이 바뀌었다 — 2-3 뒤 1-2 대조에 줄이 찍히는 것이 기대다.** 사용자가 복사하고(맨 앞 4) 세션을 다시 연 뒤 1-2 대조를 한 번 더 쳐 빈 줄을 본다(1-2 끝).
-  찍히는 것은 서른아홉 줄이다 — `=>` 서른다섯(화면 확인 도구의 새 화면 판 첫 인자를 막는 deny 넷 `Bash(uv run --no-sync python scripts/check_deploy_screens.py --ui:*)` · `--web-data-dir:*` 와 같은 꼴의 `PowerShell(…)`,
-  새 화면 사본 서버 · 지문 도구 셋을 막는 deny 아홉(`run_web_server.py` 의 두 셸 `uv run` 꼴 둘과 `& $py` 꼴 하나 · `fp_screens.py` · `fp_api.py` · `fp_compare.py` 의 두 셸 쌍 여섯),
+  찍히는 것은 마흔세 줄이다 — `=>` 서른아홉(화면 확인 도구의 새 화면 판 첫 인자를 막는 deny 넷 `Bash(uv run --no-sync python scripts/check_deploy_screens.py --ui:*)` · `--web-data-dir:*` 와 같은 꼴의 `PowerShell(…)`,
+  새 화면 사본 서버 · 새 서버 재기 · 지문 도구 넷을 막는 deny 열셋(`run_web_server.py` 의 두 셸 `uv run` 꼴 둘과 `& $py` 꼴 하나 · `measure_web_server.py` · `fp_screens.py` · `fp_api.py` · `fp_compare.py` · `fp_service.py` 의 두 셸 쌍 열),
   지문 대조 사본 폴더 · 결과 json 읽기를 막는 deny 열여덟(`Read(//**/fp_work/**)` · `Read(//**/fp-*.json)` 둘과 셸의 읽는 꼴 여덟 — Bash `cat` · `head` · `tail`, PowerShell `Get-Content` · `gc` · `cat` · `type` · `Select-String -Path` — 마다 `*fp_work*` · `*fp-*.json*` 둘),
   `_설명` 의 고친 세 줄, 끝에 쉼표가 붙은 옛 마지막 줄)과 `<=` 넷(`_설명` 의 옛 세 줄 · 쉼표 없는 옛 마지막 줄). {APPLY_FACTS}
 - **4-3 네 관문.** `mypy` 끝줄은 「Success: no issues found in {APPLY_FACTS} source files」, `ruff format --check` 는 「{APPLY_FACTS} files already formatted」 꼴이다. pytest 는 약 {APPLY_FACTS} 개(정본 개발 쪽

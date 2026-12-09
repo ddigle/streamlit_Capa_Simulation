@@ -35,8 +35,9 @@ PRINCIPLE = "에이전트는 사내 DB(BigDataQuery · 운영 DB · 사본)를 �
 USER_WINDOW = "별도 PowerShell 창"
 SHIPPED_SEVEN = "**이 절은 stamp `202611131000` 배포용이다.**"
 # 사내 DB 를 여는 스크립트 · 코드 조각. `--check-summary` · `--list` 줄은 DB 를 열지 않는다.
-# 새 화면 판 사본 서버(`run_web_server.py`)와 지문 도구 셋(`fp_*.py` — `fp_compare.py` 는
-# 실 DB 사본에서 뜬 지문을 견준다)도 같은 규칙이다(2026-11-11 사용자 결정 — 런북 0장 · 6-2).
+# 새 화면 판 사본 서버(`run_web_server.py`) · 그 재기(`measure_web_server.py` — 사본을 복사해
+# 띄운다)와 지문 도구 넷(`fp_*.py` — `fp_compare.py` 는 실 DB 사본에서 뜬 지문을 견주고 1단
+# `fp_service.py` 는 `--db` 사본을 연다)도 같은 규칙이다(2026-11-11 사용자 결정 — 런북 0장 · 6-2).
 DATABASE_SCRIPTS = (
     "inspect_real_data_checks.py",
     "inspect_revision_calculations.py",
@@ -51,6 +52,8 @@ DATABASE_SCRIPTS = (
     "fp_screens.py",
     "fp_api.py",
     "fp_compare.py",
+    "fp_service.py",
+    "measure_web_server.py",
 )
 # 새 화면 사본 서버를 런북이 주는 꼴 — `uv run` 꼴이 아니라 사본 트리의 파이썬을 부른다(7-46 ②).
 NEW_SERVER_CALL = re.compile(r"^& \$py scripts[\\/]run_web_server\.py\b")
@@ -381,6 +384,10 @@ def test_the_settings_template_denies_every_runbook_line_that_opens_a_database()
         f"{prefix}inspect_source_csv.py --database C:/Users/someone/e2e_copy/1/data/x.duckdb "
         "--csv C:/Users/someone/source.csv --output C:/Users/someone/source_csv.md",
         f"{prefix}run_web_server.py --port 8552 --data-dir C:/Users/someone/e2e_copy/1/data",
+        f"{prefix}fp_service.py --db C:/Users/someone/e2e_copy/1/data/capa_simulation.duckdb "
+        "--work C:/Users/someone/fp_work/v --out C:/Users/someone/fp-service.json",
+        f"{prefix}measure_web_server.py --data-dir C:/Users/someone/e2e_copy/1/web_data "
+        "--port 8790",
     ]
     names = {name for name in DATABASE_SCRIPTS if any(name in line for line in lines)}
 
@@ -397,9 +404,10 @@ def test_the_new_screen_server_and_fingerprint_lines_are_denied_and_nothing_else
     """런북 6-2 · 7장 — 새 화면 판 사본 서버(`& $py scripts\\run_web_server.py …` — 런북이 주는
     꼴)와 지문 도구 셋의 런북 줄은 deny 에 걸리고, 에이전트가 치는 런북 펜스 줄(1-1 의 프로세스
     보기 따위)은 새 막음에 걸리지 않는다 — 앞으로 1-1 이 새 진입 이름을 찾게 고쳐도 그 줄은
-    막히지 않아야 한다."""
+    막히지 않아야 한다. 런북 줄이 없는 재기 · 지문 1단의 막음도 그 줄들을 잡지 않는다."""
     deny = _permissions()["deny"]
-    names = ("run_web_server.py", "fp_screens.py", "fp_api.py", "fp_compare.py")
+    in_runbook = ("run_web_server.py", "fp_screens.py", "fp_api.py", "fp_compare.py")
+    names = (*in_runbook, "measure_web_server.py", "fp_service.py")
     new_rules = [rule for rule in deny if any(name in rule for name in names)]
     pieces = _pieces(RUNBOOK.read_text(encoding="utf-8"))
     fence_lines = [
@@ -415,7 +423,7 @@ def test_the_new_screen_server_and_fingerprint_lines_are_denied_and_nothing_else
     for line in server_lines:
         powershell = [rule for rule in deny if rule.startswith("PowerShell(")]
         assert any(_shell_rule_matches(rule, line) for rule in powershell), line
-    assert {name for name in names if any(name in line for line in fence_lines)} == set(names)
+    assert {name for name in names if any(name in line for line in fence_lines)} == set(in_runbook)
     agent_lines = [line for line in fence_lines if not _opens_a_database(line)]
     agent_lines.append(
         "Get-CimInstance Win32_Process -Filter \"Name = 'python.exe'\" | Where-Object { "
