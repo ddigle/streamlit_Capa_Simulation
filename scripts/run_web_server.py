@@ -17,7 +17,10 @@ uvicorn 기본값 가운데 운영에서 틀리는 셋을 여기서 못박는다
 - **일꾼 1** — 접속 명단 · 등급 · 공지 · 편집본이 프로세스 메모리이고 DuckDB 를 쓰는 프로세스는
   하나여야 한다.
 - **접근 기록 끔** — uvicorn 은 접근 기록에 질의까지 적는다(로그인 콜백의 `code` 가 남는다). 지금은
-  Streamlit 이 끄고 띄운다.
+  Streamlit 이 끄고 띄운다. `access_log=False` 만으로는 모자란다 — uvicorn 은 새 연결마다 접근
+  기록기(`uvicorn.access`)에 처리기가 있는지 보고 적을지 정하는데, 모듈 창 손님(Streamlit)이 설정을
+  읽을 때마다 그 기록기에 처리기를 다시 붙인다. 그래서 띄우기 전에 그 기록기에 모든 줄을 버리는
+  거르개를 단다(`keep_access_log_off` — 처리기가 몇 번 붙든 줄은 나가지 않는다).
 
 끝날 때 열린 연결을 기다리는 시간도 짧게 준다(기본은 끝없이 기다림). 포트는 꼭 준다 — 8501 ~ 8519
 는 사람이 쓰는 앱 자리다.
@@ -49,6 +52,7 @@ uvicorn 기본값 가운데 운영에서 틀리는 셋을 여기서 못박는다
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import re
 import sys
@@ -68,6 +72,8 @@ DATA_DIR_ENV = "CAPA_WEB_DATA_DIR"
 DEFAULT_WWW = PROJECT_ROOT / "frontend" / "release"
 
 LOOPBACK = "127.0.0.1"
+# uvicorn 이 요청 줄(질의 포함)을 적는 기록기 이름.
+ACCESS_LOGGER = "uvicorn.access"
 GRACEFUL_SHUTDOWN_SECONDS = 5
 # C-DEP 갈래 — 판정 · 기동 차례 · 앱 세우기가 실패한 뒤 「점검 중」 임시 응답을 쥐고 다시 해 보는
 # 간격(시작 스크립트의 사람 갈래 물러남과 같은 값).
@@ -140,6 +146,33 @@ def uvicorn_options(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def drop_access_line(_record: logging.LogRecord) -> bool:
+    """접근 기록기 거르개 — 어떤 줄도 지나지 않는다."""
+    return False
+
+
+def keep_access_log_off() -> None:
+    """접근 기록기(`uvicorn.access`)에 `drop_access_line` 거르개를 단다(한 번만).
+
+    거르개는 기록기 자리라 처리기를 비우고 다시 붙여도 남는다 — 모듈 창 손님(Streamlit)이 설정을
+    읽을 때마다 붙이는 처리기도, uvicorn 이 기동 때 다시 세우는 기록 설정(`dictConfig` 는 처리기만
+    걷는다)도 이것을 걷지 않는다."""
+    logger = logging.getLogger(ACCESS_LOGGER)
+    if drop_access_line not in logger.filters:
+        logger.addFilter(drop_access_line)
+
+
+def run_server(app: Any, args: argparse.Namespace, serve: Callable[..., object] | None) -> None:
+    """두 갈래가 함께 쓰는 띄우기 — 접근 기록을 막고 `uvicorn_options` 로 띄운다(`serve` 가 없으면
+    `uvicorn.run`)."""
+    keep_access_log_off()
+    if serve is None:
+        import uvicorn
+
+        serve = uvicorn.run
+    serve(app, **uvicorn_options(args))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -166,9 +199,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except HostStartError as error:
         print(str(error), file=sys.stderr)
         return 2
-    import uvicorn
-
-    uvicorn.run(app, **uvicorn_options(args))
+    run_server(app, args, None)
     return 0
 
 
@@ -315,11 +346,7 @@ def serve_cdep(
             _say("실패한 기동 단계: " + ", ".join(failed))
     finally:
         stage.close()
-    if serve is None:
-        import uvicorn
-
-        serve = uvicorn.run
-    serve(app, **uvicorn_options(args))
+    run_server(app, args, serve)
     return 0
 
 

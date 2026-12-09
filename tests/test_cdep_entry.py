@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import ast
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -443,6 +444,26 @@ def test_the_new_entry_boots_in_order_and_serves_on_all_addresses(
     cell = json.loads(report.read_text(encoding="utf-8"))["entry"]
     assert (cell["used"], cell["reason"], cell["boot_failed"]) == ("react", None, [])
     assert cell["attempts"] == 1
+
+
+def test_the_new_entry_mutes_the_access_log_before_it_serves(
+    cdep_data: Path, www: Path, report: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C-DEP 갈래도 띄우기 전에 접근 기록기에 거르개를 단다 — 모듈 창 손님(Streamlit)이 처리기를
+    다시 붙여도 질의 붙은 요청 줄이 나가지 않는다(진짜 포트로 재는 시험은
+    `test_web_access_log.py`)."""
+    access = logging.getLogger(run_web_server.ACCESS_LOGGER)
+    monkeypatch.setattr(access, "filters", [])
+    seen: list[bool] = []
+
+    run_web_server.serve_cdep(
+        _args("--www", str(www)),
+        open_stage=lambda _port, _env: FakeStage([]),
+        serve=lambda *_a, **_k: seen.append(run_web_server.drop_access_line in access.filters),
+        calls=_recording_calls([]),
+    )
+
+    assert seen == [True]
 
 
 def test_a_boot_failure_holds_the_stage_and_tries_again_without_falling_back(
