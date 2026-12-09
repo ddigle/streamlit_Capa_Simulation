@@ -154,7 +154,7 @@ def test_the_entry_cell_becomes_one_fact_line_after_the_report_lines(
     from capa_simulation.components import container_start_check as screen
     from capa_simulation.io.container_start_report import read_container_start_report
 
-    entry = {"asked": "react", "used": "react", "reason": None, "detail": ""}
+    entry: dict[str, object] = {"asked": "react", "used": "react", "reason": None, "detail": ""}
     entry |= {"boot_failed": ["start_object_sync"], "attempts": 2}
     _write_report(tmp_path, monkeypatch, json.dumps({**REPORT, "entry": entry}, ensure_ascii=False))
     report = read_container_start_report()

@@ -43,8 +43,8 @@
    화면에 알릴 DB 상태(`schema_ahead` 등)는 저장소 속성으로 두고 화면 쪽(`page_bootstrap`)이 그린다. 직전 회차
    결과를 세션 칸에 기억해 다시 쓰는 장치(`components/wip_status_dashboard.py`)는 Streamlit 캐시가 아니라 경계 밖이고,
    입력이 같은지는 `DataFrame.equals` 로 본다 — 해시 지문은 object 칸의 `1`·`'1'` 을 같게 본다.
-   **배경 스레드는 공식버전 자동 갱신 예약(`auto_update_scheduler.py`)과 동기화 일꾼(`object_sync_worker.py`) 둘뿐**(새 서버만 감사 큐
-   비우기 타이머 하나 더 — 9장 「배경 스레드」)이고 캐시 경계가 아니다 —
+   **지금 앱의 배경 스레드는 공식버전 자동 갱신 예약(`auto_update_scheduler.py`)과 동기화 일꾼(`object_sync_worker.py`) 둘뿐**(새 서버는
+   9장)이고 캐시 경계가 아니다 —
    `st.cache_resource` 없이 스레드 이름으로 프로세스에 하나를 지키고, 스레드 안에서는 `st.*`·세션·`st.cache_data`
    래퍼를 부르지 않으며 전역 범위 `st.cache_data` 의 `.clear()` 만 부른다(9장 「배경 스레드」).
    모듈(`modules/<id>/`)은 이 경계 밖이고 코어 시험도 훑지 않는다 — 모듈 캐시는 그 모듈의 `cache.py` 한 파일에만 두고
