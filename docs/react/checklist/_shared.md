@@ -2,7 +2,7 @@
 
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
-- 항목 347 · 화면에서 찾을 것이 있는 항목 209 · 손으로 볼 항목 73 · 찾을 것 747(화면 글 · 요소 520)
+- 항목 349 · 화면에서 찾을 것이 있는 항목 209 · 손으로 볼 항목 75 · 찾을 것 747(화면 글 · 요소 520)
 - 기계용: [`_shared.json`](_shared.json)
 
 ## 가르지 못함 · tests/test_alerts.py
@@ -1035,6 +1035,10 @@ st.stop()
   - 같음 「session_created · data_scenario_delete · data_scenario_delete」 차례 — ev
   - 같음 「」 — ip
   - 같음 「developer」 — grade
+- [ ] 손님 스크립트(`module_window_page.py`)의 회차 안에서 감사 기록기가 물은 행위자는 쿠키를 지금 다시 검증한 사람(소문자)이다 — 새 서버 해석기(요청 칸)는 그 스레드에서 비어 있다. 같은 프로세스의 다른 스레드(요청 밖)에서는 빈 행위자다. — `tests/test_module_window_ops.py::test_inside_a_guest_run_the_actor_is_the_cookie_verified_person`
+  - 손으로 봄 — 못 푼 기대 `recorder.NOBODY`(코어 글을 풀지 못함)
+- [ ] 창마다 Streamlit 세션이 서도 「세션 시작」 줄은 바깥 탭 몫이다 — 손님 회차는 그 줄을 남기지 않는다(지금 앱도 모듈 화면은 앱 세션 하나 안). — `tests/test_module_window_ops.py::test_the_guest_writes_no_session_line_of_its_own`
+  - 손으로 봄(위 문장으로)
 
 ## 껍데기 · grade_ui
 

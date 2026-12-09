@@ -32,6 +32,7 @@
 - `app_pages/wip_status.py`
 - `app_pages/yield_actual.py`
 - `src/capa_simulation/alerts.py`
+- `src/capa_simulation/api/admin_access.py`
 - `src/capa_simulation/api/admin_area.py`
 - `src/capa_simulation/api/admin_diag.py`
 - `src/capa_simulation/api/admin_walls.py`
