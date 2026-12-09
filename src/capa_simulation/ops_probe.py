@@ -10,19 +10,24 @@ C-DEP 앞단 · 상태 검사 · 재시작의 값을 담당에게 묻는 대신 
 - **상태 검사 고리**(`ProbeRecorder`) — http 요청 가운데 상태 검사로 보이는 것(쿠키
   없는 비브라우저가 검사 경로 `HEALTH_PATHS` 를 물음 · User-Agent 에 검사 낱말
   `PROBE_AGENTS`)만 메모리 고리(최근 `RING_SIZE`)에 적는다 — 시각 · 메서드 · 경로(목록
-  밖은 `OTHER_PATH`) · UA 꼴(`agent_kind` — 제품 이름만) · 응답 코드(문지기의 302 · 401
-  · 503 까지 보이게 바깥에 선다) · 보낸 곳. 보낸 곳(사내 주소)은 화면에만 보이고 복사 글
-  · 한 줄에는 싣지 않는다. 디스크 · 버킷에 쓰지 않는다 — 재시작하면 비고 다시 센다. 다른
-  요청은 머리만 한 번 훑고 넘긴다. 적다 실패해도 삼킨다 — 앱 요청을 막지 않는다.
+  밖은 `OTHER_PATH`) · UA 꼴(`agent_kind` — 첫 낱말만) · 응답 코드(문지기의 302 · 401
+  · 503 까지 보이게 바깥에 선다) · 보낸 곳. 보낸 곳(사내 주소)과 UA 꼴 그대로는 화면에만
+  보이고, 복사 글 · 한 줄에는 보낸 곳 없이 UA 꼴을 알려진 검사기 이름(`PUBLIC_AGENTS`)이나
+  「기타」(`public_agent`)로 싣는다 — 사내 검사기 이름이 사외로 옮겨지지 않게. 디스크 ·
+  버킷에 쓰지 않는다 — 재시작하면 비고 다시 센다. 다른 요청은 머리만 한 번 훑고 넘긴다. 적다
+  실패해도 삼킨다 — 앱 요청을 막지 않는다. 로그인 없이도 적히므로 누구나 고리를 채울 수 있다
+  (값이 흐려질 뿐 — Guide 한계).
 - **창구 넷**(`probe_routes`) — 모두 실제 개발자만이다(`refusal` — 켜짐에서 쿠키를
   처리기가 다시 검증해 개발자가 아니면 403, 꺼짐은 403, 막힘은 503). 답에는
   `MARK_HEADER` 와 JSON 의 `probe` 칸이 붙는다 — 브라우저가 앞단이 낸 답(오류 쪽 · 앱
   껍데기 200)과 가른다.
-  - `WAIT_PATH?s=N` — 응답 전 N초(1 ~ `WAIT_LIMIT_SECONDS`) 기다린다. 앞단이 요청
-    하나를 몇 초까지 기다리는지 브라우저가 30 · 60 · … 초로 차례로 잰다. 한 번에
-    하나다 — 새 기다림이 오면 앞 기다림은 1초 안에 멈추고 409 다. 연결이 끊기면(앞단이
-    끊음) 1초 안에 멈추고 그 초를 서버 쪽 기록(`wait_records`)에 남긴다 — 브라우저가 못
-    본 앞단 끊김 초를 서버가 본다. 기다리는 동안 바이트를 보내지 않는다.
+  - `WAIT_PATH?s=N&tab=T` — 응답 전 N초(1 ~ `WAIT_LIMIT_SECONDS`) 기다린다. 앞단이 요청
+    하나를 몇 초까지 기다리는지 브라우저가 30 · 60 · … 초로 차례로 잰다. 서버에 한 번에
+    하나이고 탭 표지 T(브라우저 탭마다 무작위)로 가른다 — 같은 탭의 새 기다림이 오면 앞
+    기다림은 1초 안에 멈추고 409 「밀림」(`ENDED_SUPERSEDED`), 다른 탭이 기다리는 중이면 새
+    것이 곧바로 409 「다른 탭에서 재는 중」(`ENDED_BUSY` — 차례를 잡지 않고 기록하지 않는다)
+    이다. 연결이 끊기면(앞단이 끊음) 1초 안에 멈추고 그 초를 서버 쪽 기록(`wait_records`)에
+    남긴다 — 브라우저가 못 본 앞단 끊김 초를 서버가 본다. 기다리는 동안 바이트를 보내지 않는다.
   - `HEADERS_PATH` — 받은 머리 가운데 지켜볼 이름(`REQUEST_HEADER_WATCH`)의 있음 ·
     없음과 그 밖에 받은 머리 이름(값은 싣지 않음 — 앞단이 넣는 신원 · 접두 머리).
     답에 `X-Capa-Stage` 를 달아 앞단이 그 응답 머리를 브라우저까지 넘기는지도 본다(시작
@@ -32,8 +37,10 @@ C-DEP 앞단 · 상태 검사 · 재시작의 값을 담당에게 묻는 대신 
   - `INSTANCE_PATH` — 이 프로세스의 표지(`PROCESS_MARK`)와 뜬 초. 브라우저가 CI/CD
     동안 2초마다 물어 옛 · 새 서버의 답이 섞이는지(겹침) · 빈틈 · 옛 서버가 신호 뒤 산
     초(유예)를 잰다 — 신호 처리기를 달지 않고 버킷에 쓰지 않는다. 옛 서버가 신호 뒤에도
-    사는 것은 uvicorn 이 처리 중인 요청(지켜보기가 건 기다림 하나)을 끝까지 기다려서다 —
-    지켜보는 동안만이고 평소 끝내기는 그대로다.
+    사는 것은 uvicorn 이 처리 중인 요청(지켜보기 · 끊김 재기가 건 기다림 하나)을 끝까지
+    기다려서다 — 그 기다림이 걸린 동안만이고 평소 끝내기는 그대로다. 그동안 사용자 접속
+    끊김이 길어질 수 있어 공지한 CI/CD 때만 지켜보고, 끊김 재기는 CI/CD 와 겹치지 않게
+    한다(Guide · 단추 풍선).
 - **이미지 사실**(`host_fragment`) — glibc 판(`os.confstr`)과 cgroup 판(`/sys/fs/cgroup` 의
   파일 갈래). 셸이 없는 서버라 화면이 읽는다.
 """
@@ -84,6 +91,9 @@ WAIT_RECORDS: Final = 20
 FORBIDDEN: Final = "developer only"
 UNAVAILABLE: Final = "probe unavailable"
 BAD_SECONDS: Final = f"s must be an integer 1-{WAIT_LIMIT_SECONDS}"
+# 탭 표지 — 브라우저 탭마다 무작위(화면이 세션 저장소에 둔다). 기다림을 탭으로 가른다.
+TAB_PATTERN: Final = re.compile(r"[A-Za-z0-9_-]{8,64}")
+BAD_TAB: Final = "tab must be 8-64 of A-Z a-z 0-9 _ -"
 RESPONSE_HEADERS: Final = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -134,6 +144,30 @@ AGENT_NONE: Final = "(없음)"
 AGENT_BROWSER: Final = "브라우저"
 AGENT_OTHER: Final = "기타"
 _AGENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,23}")
+# 복사 글 · 한 줄에 이름 그대로 싣는 UA 꼴 — 공개된 일반 검사기 · 도구 이름만(`agent_kind` 결과와
+# 대소문자 없이 온전히 맞을 때). 그 밖은 「기타」 로 싣는다 — 이름 그대로는 화면 표에만 보인다.
+PUBLIC_AGENTS: Final = (
+    "kube-probe",
+    "ELB-HealthChecker",
+    "GoogleHC",
+    "Go-http-client",
+    "curl",
+    "Wget",
+    "Python-urllib",
+    "python-requests",
+    "python-httpx",
+    "Python",
+    "Java",
+    "okhttp",
+    "Apache-HttpClient",
+    "Envoy",
+    "Prometheus",
+    "Blackbox",
+    "Consul",
+    "node-fetch",
+    "axios",
+)
+_PUBLIC_AGENT_NAMES: Final = {name.lower(): name for name in PUBLIC_AGENTS}
 
 # 머리 창구가 있음 · 없음을 보는 이름(소문자) — 앞단이 붙이는 전달 머리, 브라우저 Sec-Fetch-*,
 # 앞단이 통합인증을 대신할 때 붙는 신원 머리. 값은 싣지 않는다.
@@ -177,6 +211,8 @@ UNKNOWN: Final = "모름"
 ENDED_DONE: Final = "done"
 ENDED_GONE: Final = "gone"
 ENDED_SUPERSEDED: Final = "superseded"
+# 다른 탭이 기다리는 중이라 거절 — 기다리지 않았으므로 서버 쪽 기록에 남기지 않는다.
+ENDED_BUSY: Final = "busy"
 ENDED_LABELS: Final = {
     ENDED_DONE: "다 기다림",
     ENDED_GONE: "연결 끊김",
@@ -228,7 +264,8 @@ _HITS: deque[ProbeHit] = deque(maxlen=RING_SIZE)
 _WAITS: deque[WaitRecord] = deque(maxlen=WAIT_RECORDS)
 _TOTAL = [0]
 _TURN = [0]
-_ACTIVE: list[int | None] = [None]
+# 지금 기다리는 (차례, 탭 표지).
+_ACTIVE: list[tuple[int, str] | None] = [None]
 # 시험이 바꾸는 자리 — 기다림의 잠 · 단조 시계.
 _sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
 _clock: Callable[[], float] = time.monotonic
@@ -254,6 +291,16 @@ def agent_kind(user_agent: str) -> str:
         return AGENT_BROWSER
     found = _AGENT_NAME.match(text.split("/", 1)[0].split(" ", 1)[0])
     return found.group(0) if found else AGENT_OTHER
+
+
+def public_agent(agent: str) -> str:
+    """UA 꼴 → 복사 글 · 한 줄의 꼴 — 알려진 이름(`PUBLIC_AGENTS`) · 우리 표지만 그대로.
+
+    그 밖은 「기타」 — 사내 플랫폼 검사기 이름이 사용자가 옮겨 적는 줄에 실리지 않게 한다(이름
+    그대로는 화면 표에만)."""
+    if agent in (AGENT_NONE, AGENT_BROWSER, AGENT_OTHER):
+        return agent
+    return _PUBLIC_AGENT_NAMES.get(agent.lower(), AGENT_OTHER)
 
 
 def _is_browser(headers: dict[str, str]) -> bool:
@@ -389,21 +436,34 @@ def asked_seconds(value: str | None) -> int | None:
     return seconds if 1 <= seconds <= WAIT_LIMIT_SECONDS else None
 
 
-def _take_turn() -> int:
+def tab_token(value: str | None) -> str | None:
+    """`tab` 칸 → 탭 표지(8 ~ 64자 영문 · 숫자 · `_` · `-`), 아니면 None."""
+    if value is None or not TAB_PATTERN.fullmatch(value):
+        return None
+    return value
+
+
+def _take_turn(tab: str) -> int | None:
+    """차례를 잡는다 — 같은 탭이면 앞 기다림을 밀고, 다른 탭이 기다리는 중이면 잡지 않고 None."""
     with _LOCK:
+        active = _ACTIVE[0]
+        if active is not None and active[1] != tab:
+            return None
         _TURN[0] += 1
-        _ACTIVE[0] = _TURN[0]
+        _ACTIVE[0] = (_TURN[0], tab)
         return _TURN[0]
 
 
 def _holds_turn(turn: int) -> bool:
     with _LOCK:
-        return _ACTIVE[0] == turn
+        active = _ACTIVE[0]
+        return active is not None and active[0] == turn
 
 
 def _release(turn: int) -> None:
     with _LOCK:
-        if _ACTIVE[0] == turn:
+        active = _ACTIVE[0]
+        if active is not None and active[0] == turn:
             _ACTIVE[0] = None
 
 
@@ -429,14 +489,20 @@ def _json(
 
 
 async def wait(request: Request) -> Response:
-    """`GET WAIT_PATH?s=N` — 응답 전 N초 기다린다(모듈 설명)."""
+    """`GET WAIT_PATH?s=N&tab=T` — 응답 전 N초 기다린다(모듈 설명)."""
     refused = refusal(request.scope)
     if refused is not None:
         return refused
     asked = asked_seconds(request.query_params.get("s"))
     if asked is None:
         return text_response(BAD_SECONDS, 400)
-    turn = _take_turn()
+    tab = tab_token(request.query_params.get("tab"))
+    if tab is None:
+        return text_response(BAD_TAB, 400)
+    turn = _take_turn(tab)
+    if turn is None:
+        busy: dict[str, object] = {"probe": "wait", "asked": asked, "waited": 0.0}
+        return _json({**busy, "mark": PROCESS_MARK, "ended": ENDED_BUSY}, status=409)
     started = _clock()
     ended = ENDED_DONE
     try:

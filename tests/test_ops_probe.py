@@ -5,9 +5,10 @@
 - 감싸개는 상태 검사로 보이는 요청만 고리(최근 200)에 적고 응답 코드(문지기의 302 까지)를
   남긴다. 브라우저 · 쿠키 든 요청 · 탐침 창구는 적지 않는다.
 - 창구는 실제 개발자만 연다 — 켜짐의 개발자 아님 403 · 쿠키 없음은 문지기 401 · 꺼짐 403 · 막힘
-  503. 기다림은 1 ~ 600초이고 끊김 · 밀림을 서버 쪽 기록에 남긴다(잠은 가짜 시계).
-- 펼침은 창구가 붙은 서버(문지기 있음)의 실제 개발자에게만 선다. 보낸 곳은 화면에만 있고 복사
-  글 · 한 줄에는 없다. 판정 구획은 node 로 떼어 돌린다.
+  503. 기다림은 1 ~ 600초이고 끊김 · 밀림을 서버 쪽 기록에 남긴다(잠은 가짜 시계). 같은 탭의 새
+  기다림은 앞 것을 밀고, 다른 탭이 기다리는 중이면 곧바로 409 「busy」 다.
+- 펼침은 창구가 붙은 서버(문지기 있음)의 실제 개발자에게만 선다. 보낸 곳 · 알려진 이름 밖 UA 꼴은
+  화면에만 있고 복사 글 · 한 줄에는 없다(UA 꼴은 「기타」). 판정 구획은 node 로 떼어 돌린다.
 """
 
 from __future__ import annotations
@@ -43,6 +44,8 @@ from capa_simulation.components import ops_probe_panel, sso_identity
 from capa_simulation.components.diagnostic_copy import COMPONENT_KEY_PREFIX
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+TAB = "tab0synthetic01"
+OTHER_TAB = "tab0synthetic02"
 PROBE = {"user-agent": "kube-probe/1.29"}
 BROWSER = {
     "user-agent": "Mozilla/5.0 (synthetic)",
@@ -107,6 +110,19 @@ def test_the_agent_kind_keeps_only_the_product_name() -> None:
     assert ops_probe.agent_kind("Mozilla/5.0 (X11)") == ops_probe.AGENT_BROWSER
     assert ops_probe.agent_kind("  ") == ops_probe.AGENT_NONE
     assert ops_probe.agent_kind("(괄호)") == ops_probe.AGENT_OTHER
+
+
+def test_only_known_checker_names_leave_the_screen() -> None:
+    """복사 글 · 한 줄의 UA 꼴 — 알려진 공개 이름만 그대로(적힌 꼴로), 그 밖은 「기타」."""
+    assert ops_probe.public_agent("kube-probe") == "kube-probe"
+    assert ops_probe.public_agent("ELB-HEALTHCHECKER") == "ELB-HealthChecker"
+    assert ops_probe.public_agent(ops_probe.agent_kind("Apache-HttpClient/4.5 (Java/17)")) == (
+        "Apache-HttpClient"
+    )
+    assert ops_probe.public_agent(ops_probe.agent_kind("DemoWatch-Agent/2.0")) == "기타"
+    assert ops_probe.public_agent("curl-demo") == "기타"
+    for label in (ops_probe.AGENT_NONE, ops_probe.AGENT_BROWSER, ops_probe.AGENT_OTHER):
+        assert ops_probe.public_agent(label) == label
 
 
 def test_only_probe_like_requests_are_written_with_their_status() -> None:
@@ -175,7 +191,7 @@ def test_a_failing_recorder_never_blocks_the_request(monkeypatch: pytest.MonkeyP
 
 @pytest.mark.parametrize(
     "path",
-    [ops_probe.INSTANCE_PATH, ops_probe.HEADERS_PATH, f"{ops_probe.WAIT_PATH}?s=1"],
+    [ops_probe.INSTANCE_PATH, ops_probe.HEADERS_PATH, f"{ops_probe.WAIT_PATH}?s=1&tab={TAB}"],
 )
 def test_the_windows_open_only_for_a_real_developer(path: str, fake_clock: list[float]) -> None:
     cfg = use_config()
@@ -209,14 +225,24 @@ def test_the_socket_window_opens_only_for_a_developer() -> None:
 @pytest.mark.parametrize("value", ["", "0", "601", "abc", "-1", "%D9%A3"])
 def test_the_wait_refuses_seconds_out_of_range(value: str, fake_clock: list[float]) -> None:
     cfg = use_config()
-    answer = http(_bare(), "GET", f"{ops_probe.WAIT_PATH}?s={value}", headers=_cookie(cfg))
+    path = f"{ops_probe.WAIT_PATH}?s={value}&tab={TAB}"
+    answer = http(_bare(), "GET", path, headers=_cookie(cfg))
     assert answer.status == 400
     assert not ops_probe.wait_records()
 
 
+@pytest.mark.parametrize("query", ["s=5", "s=5&tab=", "s=5&tab=short", "s=5&tab=has%20space1"])
+def test_the_wait_needs_a_tab_mark(query: str, fake_clock: list[float]) -> None:
+    cfg = use_config()
+    answer = http(_bare(), "GET", f"{ops_probe.WAIT_PATH}?{query}", headers=_cookie(cfg))
+    assert answer.status == 400
+    assert answer.text == ops_probe.BAD_TAB
+    assert not ops_probe.wait_records() and not ops_probe.wait_busy()
+
+
 def test_the_wait_waits_and_marks_its_answer(fake_clock: list[float]) -> None:
     cfg = use_config()
-    answer = http(_bare(), "GET", f"{ops_probe.WAIT_PATH}?s=600", headers=_cookie(cfg))
+    answer = http(_bare(), "GET", f"{ops_probe.WAIT_PATH}?s=600&tab={TAB}", headers=_cookie(cfg))
 
     assert answer.status == 200
     assert answer.header(ops_probe.MARK_HEADER) == "1"
@@ -244,7 +270,7 @@ def _wait_scope(cfg: SsoConfig, seconds: int) -> dict[str, Any]:
         "scheme": "http",
         "path": ops_probe.WAIT_PATH,
         "raw_path": ops_probe.WAIT_PATH.encode("ascii"),
-        "query_string": f"s={seconds}".encode("ascii"),
+        "query_string": f"s={seconds}&tab={TAB}".encode("ascii"),
         "root_path": "",
         "headers": [(b"cookie", cookie.encode("latin-1"))],
         "client": ("127.0.0.1", 50000),
@@ -281,26 +307,53 @@ def test_a_cut_connection_ends_the_wait_and_is_recorded(fake_clock: list[float])
     assert not ops_probe.wait_busy()
 
 
-def test_a_new_wait_pushes_the_running_one_out(
+def test_a_new_wait_from_the_same_tab_pushes_the_running_one_out(
     monkeypatch: pytest.MonkeyPatch, fake_clock: list[float]
 ) -> None:
-    """한 번에 하나 — 기다리는 중 새 기다림이 차례를 가져가면 앞 것은 409 로 끝난다."""
+    """한 번에 하나 — 같은 탭의 새 기다림이 차례를 가져가면 앞 것은 409 「밀림」 으로 끝난다
+    (지켜보기가 앞단에 끊긴 기다림을 서버가 끊김을 알아채기 전에 다시 거는 길)."""
     cfg = use_config()
     sleeps = [0]
+    taken: list[int | None] = []
     real_sleep = ops_probe._sleep
 
     async def _sleep(seconds: float) -> None:
         sleeps[0] += 1
         if sleeps[0] == 3:
-            ops_probe._take_turn()
+            taken.append(ops_probe._take_turn(TAB))
         await real_sleep(seconds)
 
     monkeypatch.setattr(ops_probe, "_sleep", _sleep)
-    answer = http(_bare(), "GET", f"{ops_probe.WAIT_PATH}?s=30", headers=_cookie(cfg))
+    answer = http(_bare(), "GET", f"{ops_probe.WAIT_PATH}?s=30&tab={TAB}", headers=_cookie(cfg))
 
     assert answer.status == 409
     assert json.loads(answer.text)["ended"] == ops_probe.ENDED_SUPERSEDED
     assert ops_probe.wait_records()[-1].waited == 3
+    assert taken == [2]
+
+
+def test_another_tab_is_refused_while_one_tab_waits(fake_clock: list[float]) -> None:
+    """다른 탭이 기다리는 중이면 새 기다림은 차례를 잡지 않고 곧바로 409 「busy」 — 기록 없음 · 앞
+    기다림의 차례 그대로. 앞 것이 끝나면 다른 탭도 잡는다."""
+    cfg = use_config()
+    held = ops_probe._take_turn(TAB)
+    assert held == 1
+
+    path = f"{ops_probe.WAIT_PATH}?s=30&tab={OTHER_TAB}"
+    answer = http(_bare(), "GET", path, headers=_cookie(cfg))
+
+    assert answer.status == 409
+    assert answer.header(ops_probe.MARK_HEADER) == "1"
+    body = json.loads(answer.text)
+    assert body["ended"] == ops_probe.ENDED_BUSY
+    assert body["waited"] == 0
+    assert fake_clock[0] == 1000.0
+    assert not ops_probe.wait_records()
+    assert ops_probe._holds_turn(held)
+    assert ops_probe._take_turn(OTHER_TAB) is None
+
+    ops_probe._release(held)
+    assert ops_probe._take_turn(OTHER_TAB) == 2
 
 
 def test_the_header_window_names_headers_without_values() -> None:
@@ -440,17 +493,22 @@ def test_an_empty_ring_is_an_answer(
     assert text.splitlines()[0] == ops_probe_panel.TITLE
 
 
-def test_the_source_address_stays_on_screen_only(
+def test_the_source_address_and_unknown_names_stay_on_screen_only(
     monkeypatch: pytest.MonkeyPatch,
     ops_probe_runs: list[dict[str, Any]],
     diagnostic_copies: dict[str, str],
 ) -> None:
+    """보낸 곳과 알려진 이름 밖 UA 꼴(합성 `DemoWatch-Agent`)은 화면 표에만 — 복사 글 · 한 줄은
+    「기타」."""
     _show(monkeypatch)
     base = time.time() - 30
     for offset in (0, 10, 20):
         at = base + offset
         hit = ops_probe.ProbeHit(at, "GET", "/_stcore/health", "kube-probe", None, "10.20.30.40")
         ops_probe.note_hit(hit, 200)
+    for offset in (0, 15):
+        hit = ops_probe.ProbeHit(base + offset, "GET", "/", "DemoWatch-Agent", None, "10.20.30.41")
+        ops_probe.note_hit(hit, 302)
     ops_probe._note_wait(60, 60.2, ops_probe.ENDED_GONE)
 
     app = AppTest.from_string(SCRIPT).run()
@@ -459,12 +517,14 @@ def test_the_source_address_stays_on_screen_only(
     hits_frame, waits_frame = (frame.value for frame in app.dataframe)
     assert hits_frame.iloc[0][ops_probe_panel.SOURCE_COLUMN] == "10.20.30.40"
     assert hits_frame.iloc[0]["간격(초)"] == 10
+    assert list(hits_frame["UA 꼴"]) == ["kube-probe", "DemoWatch-Agent"]
     assert waits_frame.iloc[0]["끝"] == "연결 끊김"
     (run,) = ops_probe_runs
-    assert run["check"] == "검사 /_stcore/health 10초 kube-probe 실패0"
+    assert run["check"] == "검사 /_stcore/health 10초 kube-probe 실패0, / 15초 기타 실패0"
     text = diagnostic_copies[f"{COMPONENT_KEY_PREFIX}{ops_probe_panel.COPY_KEY}"]
-    assert "10.20.30.40" not in text and "10.20.30.40" not in run["check"]
-    assert "kube-probe" in text and "연결 끊김" in text
+    for secret in ("10.20.30.40", "10.20.30.41", "DemoWatch"):
+        assert secret not in text and secret not in run["check"]
+    assert "kube-probe" in text and "기타" in text and "연결 끊김" in text
 
 
 # --- 브라우저 판정 구획(node) ---------------------------------------------------------------
@@ -726,3 +786,111 @@ Promise.all([run(160000), run(200000)]).then(([killed, survived]) => {
     assert out["killed"]["verdict"]["grace"] == "약 10초"
     assert out["survived"]["verdict"]["grace"] == "22초 넘음"
     assert out["holds"] == [limit, 55, 5, limit]
+
+
+def test_another_tab_refusal_is_named_in_the_cut_and_the_watch() -> None:
+    """다른 탭이 재는 중(409 busy) — 끊김 재기는 첫 걸음에서 멈추고 「모름(다른 탭)」, 지켜보기는
+    첫 기다림이 막히면 CI/CD 전에 곧바로 「다른 탭에서 재는 중」 으로 끝난다. 탭 표지는 기다림
+    주소에 실린다."""
+    runner = """
+const busyBody = { probe: 'wait', asked: 30, waited: 0, mark: 'a', ended: BUSY }
+const answer = (status, body) => ({
+  status,
+  headers: { get: (name) => (name === MARK_HEADER ? '1' : null) },
+  text: async () => JSON.stringify(body),
+})
+const urls = []
+let clock = 0
+const cutDeps = {
+  root: 'https://app.test',
+  tab: 'tab0synthetic01',
+  now: () => clock,
+  stopped: () => false,
+  fetch: async (url) => {
+    urls.push(url)
+    return answer(409, busyBody)
+  },
+}
+let polls = 0
+const watchDeps = {
+  root: 'https://app.test',
+  tab: 'tab0synthetic01',
+  now: () => clock,
+  stopped: () => false,
+  sleep: (ms) => new Promise((resolve) => {
+    clock += ms
+    setTimeout(resolve, 0)
+  }),
+  fetch: async () => {
+    polls += 1
+    return answer(200, { probe: 'instance', mark: 'a' })
+  },
+  hold: (path) => {
+    urls.push(path)
+    return Promise.resolve({ status: 409, marked: true, json: busyBody, error: null })
+  },
+  release: () => {},
+}
+const later = {
+  t0: 0,
+  inst0: 'a',
+  arms: 2,
+  samples: [[2000, 'a', 200], [4000, '', 502], [8000, 'b', 200]],
+  held: { start: 3000, end: 3100, status: 409, marked: true, busy: true },
+}
+runCut(cutDeps, PLAN, () => {}).then(async (steps) => {
+  const watch = { t0: 0, inst0: null, samples: [], held: null, done: false }
+  const done = await runWatch(watchDeps, watch, () => {}, null)
+  process.stdout.write(JSON.stringify({
+    steps: steps.length,
+    cut: cutToken(steps, PLAN.length),
+    text: stepText(steps[0]),
+    cutS: cutSeconds(steps),
+    cutRefused: refused({ cut: steps }, 'cut'),
+    watchError: done.error,
+    watchDone: done.done,
+    arms: done.arms,
+    polls,
+    watchRefused: refused({ watch: done }, 'watch'),
+    verdict: watchVerdict(done, null),
+    later: watchVerdict(later, null),
+    line: oneLine('', { cut: steps, head: null, watch: done }),
+    urls,
+    bare: waitPath({}, 30),
+  }))
+})
+"""
+    out = _node(runner)
+    assert out["steps"] == 1
+    assert out["cut"] == "모름(다른 탭)"
+    assert out["text"] == ops_probe_panel.BUSY_TEXT
+    assert out["cutS"] is None
+    assert out["cutRefused"] is True
+    assert out["watchError"] == ops_probe_panel.BUSY_TEXT
+    assert out["watchDone"] is True
+    assert out["arms"] == 1
+    assert out["polls"] <= 3
+    assert out["watchRefused"] is True
+    assert out["verdict"]["grace"] == "모름(다른 탭)"
+    assert out["later"] == {"overlap": "없음", "gap": 6, "grace": "모름(다른 탭)"}
+    assert (
+        out["line"]
+        == "탐침 끊김 모름(다른 탭); 검사 모름; 머리 안 잼; 유예 모름(다른 탭); 겹침 모름"
+    )
+    wait = ops_probe.WAIT_PATH
+    assert out["urls"] == [
+        f"https://app.test{wait}?s=30&tab=tab0synthetic01",
+        f"{wait}?s={ops_probe.WAIT_LIMIT_SECONDS}&tab=tab0synthetic01",
+    ]
+    assert out["bare"] == f"{wait}?s=30"
+
+
+def test_the_buttons_lock_while_one_run_goes() -> None:
+    """한 탭에서 하나가 도는 동안(끊김 재기 포함) 세 단추가 잠기고 멈춤만 보인다 — 끊김 재기 중에는
+    지켜보기를 누를 수 없다."""
+    source = ops_probe_panel._JS
+    paint = source[source.index("function paint(") : source.index("function copyLine(")]
+    assert "const busy = G.run !== null" in paint
+    assert "for (const act of ['cut', 'head', 'watch'])" in paint
+    assert "button.disabled = busy" in paint
+    assert "stop.hidden = !busy" in paint

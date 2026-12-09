@@ -112,7 +112,8 @@ render_container_start_check()
 # 검사 · 앞단 끊김 · 머리 · CI/CD 겹침). 그 밖에는 아무것도 그리지 않는다(DB 를 열지 않는다).
 render_ops_probe()
 # BigDataQuery 자동 로그인 계정 넣기 · 지우기 — `managed` + 키(`CAPA_BDQ_SECRET_KEY`) 서버의 개발자
-# 회차에만 선다(그 밖에는 아무것도 그리지 않는다). 예비 「토큰 넣기」 는 바로 위 펼침 안에 그대로다.
+# 회차에만 선다(그 밖에는 아무것도 그리지 않는다). 예비 「토큰 넣기」 는 「서버 시작 점검」 펼침 안
+# 그대로다.
 render_bdq_login_admin()
 # 정본 버킷 동기화 — CI/CD 를 누르기 전에 보는 자리. `managed` 서버에만 선다(개발·사내 PC 그대로).
 render_object_sync_status()

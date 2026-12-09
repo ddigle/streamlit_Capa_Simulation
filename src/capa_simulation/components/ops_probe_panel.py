@@ -9,16 +9,20 @@
 
 - **상태 검사 표** — 서버 메모리 고리(최근 200)를 (경로, UA 꼴)로 묶은 횟수 · 간격 중앙값 ·
   응답 코드 · 실패 응답 · 마지막 시각과 보낸 곳. 보낸 곳(사내 주소)은 화면에만 있고 「복사」
-  글과 한 줄에는 없다. 고리가 비면 그 사실이 답이다(포트 검사만이거나 검사 없음).
+  글과 한 줄에는 없다. UA 꼴도 화면에는 첫 낱말 그대로, 복사 글 · 한 줄에는 알려진 검사기
+  이름이 아니면 「기타」(`ops_probe.public_agent`)다. 고리가 비면 그 사실이 답이다(포트
+  검사만이거나 검사 없음).
 - **서버가 본 기다림** — 기다림 창구가 끝난 꼴(다 기다림 · 연결 끊김 · 밀림)과 그 초. 앞단이
   끊으면 서버는 「연결 끊김」 을 그 초에 본다.
 - **브라우저 재기**(컴포넌트 `_RUNNER`) — 단추 셋이 브라우저에서 창구를 부른다. 「끊김 재기」 는
   30 · 60 · 90 · 120 · 180 · 300초를 차례로 기다리고 처음 끊긴 자리에서 멈춘다. 「머리 보기」 는
   머리 창구 · 웹소켓 시험 경로를 한 번 부른다. 「CI/CD 지켜보기」 는 누른 뒤 사용자가 CI/CD 를
   돌리면 2초마다 서버 표지를 물어 겹침 · 빈틈을 보고, 옛 서버에 기다림 하나를 걸어 두어 그
-  서버가 신호 뒤 산 초(유예)를 잰다. 결과는 브라우저 탭에만 있고(세션 저장소 — 새로고침 뒤에도
-  남음) 서버로 보내지 않는다. 한 번이 끝나면 트리거 하나로 회차를 돌려 위 두 표를 새로 읽는다.
-  끝 줄은 사용자가 터미널로 알려 줄 압축 한 줄이다 — 「검사」 칸은 서버가 data 로 넘긴다.
+  서버가 신호 뒤 산 초(유예)를 잰다. 한 탭에서는 하나씩만 돈다(도는 동안 세 단추가 잠김). 기다림은
+  탭 표지(세션 저장소의 무작위 값)를 달고 가 다른 탭이 재는 중이면 서버가 거절하고 화면이 「다른
+  탭에서 재는 중」 을 보인다. 결과는 브라우저 탭에만 있고(세션 저장소 — 새로고침 뒤에도 남음)
+  서버로 보내지 않는다. 한 번이 끝나면 트리거 하나로 회차를 돌려 위 두 표를 새로 읽는다. 끝 줄은
+  사용자가 터미널로 알려 줄 압축 한 줄이다 — 「검사」 칸은 서버가 data 로 넘긴다.
 """
 
 from __future__ import annotations
@@ -58,6 +62,8 @@ NO_CHECK_LINE: Final = "**HTTP 상태 검사** · 안 옴"
 HIT_COLUMNS: Final = ("경로", "UA 꼴", "횟수", "간격(초)", "응답", "실패", "마지막")
 SOURCE_COLUMN: Final = "보낸 곳"
 WAIT_COLUMNS: Final = ("시각", "청한 초", "기다린 초", "끝")
+# 다른 탭이 재는 중이라 서버가 기다림을 거절했을 때 화면 글.
+BUSY_TEXT: Final = "다른 탭에서 재는 중"
 
 
 def probe_visible() -> bool:
@@ -87,23 +93,23 @@ def _codes(found: Sequence[ops_probe.ProbeHit], group: HitGroup) -> str:
 
 
 def hit_table(
-    found: Sequence[ops_probe.ProbeHit], groups: Sequence[HitGroup], *, sources: bool
+    found: Sequence[ops_probe.ProbeHit], groups: Sequence[HitGroup], *, screen: bool
 ) -> pd.DataFrame:
-    """상태 검사 표 — `sources` 가 거짓이면 보낸 곳 칸을 뺀다(복사 글)."""
+    """상태 검사 표 — 화면이 아니면(복사 글) 보낸 곳 칸을 빼고 UA 꼴을 알려진 이름 · 「기타」 로."""
     rows = [
         {
             "경로": group.path,
-            "UA 꼴": group.agent,
+            "UA 꼴": group.agent if screen else ops_probe.public_agent(group.agent),
             "횟수": group.count,
             "간격(초)": "" if group.interval is None else round(group.interval, 1),
             "응답": _codes(found, group),
             "실패": group.failures,
             "마지막": kst_clock(group.last_at, CLOCK),
-            **({SOURCE_COLUMN: " · ".join(group.sources)} if sources else {}),
+            **({SOURCE_COLUMN: " · ".join(group.sources)} if screen else {}),
         }
         for group in groups
     ]
-    columns = [*HIT_COLUMNS, *((SOURCE_COLUMN,) if sources else ())]
+    columns = [*HIT_COLUMNS, *((SOURCE_COLUMN,) if screen else ())]
     return pd.DataFrame(rows, columns=columns)
 
 
@@ -125,11 +131,14 @@ def _line_path(path: str) -> str:
 
 
 def check_fragment(groups: Sequence[HitGroup], observed: int) -> str:
-    """한 줄의 「검사」 칸 — `검사 <경로> <간격> <UA 꼴> 실패<n>` (많이 온 차례 셋까지)."""
+    """한 줄의 「검사」 칸 — `검사 <경로> <간격> <UA 꼴> 실패<n>` (많이 온 차례 셋까지).
+
+    UA 꼴은 알려진 검사기 이름이 아니면 「기타」 다 — 사내 검사기 이름은 화면 표에만 있다."""
     if not groups:
         return f"검사 안 옴(관측 {observed}초)"
     parts = [
-        f"{_line_path(group.path)} {interval_text(group.interval)} {group.agent} "
+        f"{_line_path(group.path)} {interval_text(group.interval)} "
+        f"{ops_probe.public_agent(group.agent)} "
         f"실패{group.failures}"
         for group in groups[:CHECK_GROUPS]
     ]
@@ -152,9 +161,9 @@ def copy_text(
     observed: int,
     host: str,
 ) -> str:
-    """「복사」 글 — 보낸 곳(사내 주소)은 싣지 않는다."""
+    """「복사」 글 — 보낸 곳(사내 주소)은 싣지 않고 UA 꼴은 알려진 이름 · 「기타」 다."""
     lines = [observed_line(ops_probe.total_hits(), observed), host_line(host)]
-    hits_block = table_lines(hit_table(found, groups, sources=False)) if groups else []
+    hits_block = table_lines(hit_table(found, groups, screen=False)) if groups else []
     if not groups:
         lines.append(NO_CHECK_LINE)
     waits_block = table_lines(wait_table(records)) if records else []
@@ -187,7 +196,7 @@ def render_ops_probe() -> None:
         st.caption(host_line(host))
         if groups:
             st.dataframe(
-                hit_table(found, groups, sources=True),
+                hit_table(found, groups, screen=True),
                 hide_index=True,
                 width="stretch",
                 placeholder="",
@@ -227,7 +236,9 @@ _HTML: Final = """
 _TITLES: Final = {
     "cut": (
         "응답 없이 30 · 60 · 90 · 120 · 180 · 300초를 차례로 기다려 앞단이 끊는 초를 잽니다"
-        "(다 되면 13분). 처음 끊긴 자리에서 멈춥니다."
+        "(다 되면 13분). 처음 끊긴 자리에서 멈춥니다. CI/CD 와 겹치지 않게 하세요 — 도는 동안"
+        " CI/CD 를 누르면 옛 서버가 그 기다림 끝까지(최대 10분) 늦게 내려가 사용자 접속 끊김이"
+        " 길어질 수 있습니다. 한 번에 한 탭에서만 잽니다."
     ),
     "head": (
         "이 요청이 받은 전달 머리 이름 · 응답 머리 X-Capa-Stage · 새 경로 웹소켓이 앞단을"
@@ -235,7 +246,9 @@ _TITLES: Final = {
     ),
     "watch": (
         "누른 뒤 CI/CD 를 돌리세요. 2초마다 서버 표지를 물어 겹침 · 빈틈을 보고 옛 서버가 신호 뒤"
-        " 산 초를 잽니다. 지켜보는 동안 옛 서버는 끝내기를 유예 끝까지 미룹니다(최대 10분)."
+        " 산 초를 잽니다. 지켜보는 동안 CI/CD 를 누르면 옛 서버가 그 기다림 끝까지(최대 10분) 늦게"
+        " 내려가고, 그동안 사용자 접속 끊김이 길어질 수 있습니다 — 공지한 CI/CD 때만 쓰세요."
+        " 한 번에 한 탭에서만 잽니다."
         " 못 잰 칸은 「모름 — 사용자가 C-DEP 화면에서 보는 차례」 입니다."
     ),
     "stop": "지금 재기를 멈춥니다. 잰 데까지는 남습니다.",
@@ -313,6 +326,8 @@ _CONSTANTS: Final = {
     },
     "MARK_HEADER": ops_probe.MARK_HEADER,
     "STAGE_HEADER": ops_probe.STAGE_HEADER,
+    "BUSY": ops_probe.ENDED_BUSY,
+    "BUSY_TEXT": BUSY_TEXT,
     "HOLD_SECONDS": ops_probe.WAIT_LIMIT_SECONDS,
     "FORWARD": list(ops_probe.FORWARD_HEADERS),
     "FETCH_SITE": list(ops_probe.FETCH_SITE_HEADERS),
@@ -327,6 +342,7 @@ _JS: Final = (
     )
     + """
 const STORE_KEY = 'capaOpsProbe'
+const TAB_KEY = 'capaOpsProbeTab'
 const POLL_MS = 2000
 const POLL_TIMEOUT_MS = 4000
 const HEAD_TIMEOUT_MS = 10000
@@ -354,12 +370,19 @@ const SHORT = {
 function seconds(ms) {
   return Math.round(ms / 1000)
 }
+function waitPath(deps, asked) {
+  return PATHS.wait + '?s=' + asked + (deps.tab ? '&tab=' + encodeURIComponent(deps.tab) : '')
+}
+function busyAnswer(answer) {
+  return answer.status === 409 && Boolean(answer.json) && answer.json.ended === BUSY
+}
 function stepOk(step) {
   return !step.error && step.status === 200 && step.marked && step.ms >= step.asked * 1000 - 1500
 }
 function stepText(step) {
   if (stepOk(step)) return '됨'
   if (step.error) return '연결 끊김'
+  if (step.busy) return BUSY_TEXT
   if (step.status === 409) return '밀림 409'
   if (!step.marked) return '앞단 답 ' + step.status
   if (step.status === 200) return '일찍 끝남'
@@ -373,6 +396,7 @@ function cutToken(steps, planned) {
       lastOk = step.asked
       continue
     }
+    if (step.busy) return '모름(다른 탭)'
     if (step.status === 409) return '모름(밀림)'
     return seconds(step.ms) + '초(' + stepText(step) + ')'
   }
@@ -437,7 +461,8 @@ function watchVerdict(watch, cutS) {
     out.gap = overlapped ? 0 : Math.max(0, seconds(firstNew[0] - lastOld))
   }
   const held = watch.held
-  if (firstNew && held && held.end != null) {
+  if (held && held.busy) out.grace = '모름(다른 탭)'
+  else if (firstNew && held && held.end != null) {
     const after = seconds(held.end - lastOld)
     const span = seconds(held.end - held.start)
     const gone = (watch.samples || []).find((sample) => sample[0] > lastOld)
@@ -502,7 +527,7 @@ async function runCut(deps, plan, onStep) {
   for (const asked of plan) {
     if (deps.stopped()) break
     onStep(steps, asked)
-    const answer = await probeFetch(deps, PATHS.wait + '?s=' + asked, 0)
+    const answer = await probeFetch(deps, waitPath(deps, asked), 0)
     if (deps.stopped()) break
     const step = {
       asked,
@@ -510,6 +535,7 @@ async function runCut(deps, plan, onStep) {
       status: answer.status,
       marked: answer.marked,
       error: answer.error,
+      busy: busyAnswer(answer),
     }
     steps.push(step)
     onStep(steps, null)
@@ -558,12 +584,13 @@ async function runWatch(deps, watch, onChange, cutS) {
     watch.held = held
     watch.arms = (watch.arms || 0) + 1
     const cut = cutS != null ? cutS : watch.cutSeen != null ? watch.cutSeen : null
-    deps.hold(PATHS.wait + '?s=' + holdSeconds(cut)).then((answer) => {
+    deps.hold(waitPath(deps, holdSeconds(cut))).then((answer) => {
       held.end = deps.now()
       held.status = answer.status
       held.marked = answer.marked
       held.mark = answer.json && answer.json.mark ? String(answer.json.mark) : null
       held.aborted = answer.error === 'AbortError'
+      held.busy = busyAnswer(answer)
       onChange()
     })
   }
@@ -580,6 +607,11 @@ async function runWatch(deps, watch, onChange, cutS) {
       learnCut(watch)
       arm()
     }
+    if (watch.arms === 1 && watch.held.busy) {
+      // 첫 기다림부터 다른 탭에 막혔다 — 유예를 못 재니 CI/CD 를 누르기 전에 곧바로 알린다.
+      watch.error = BUSY_TEXT
+      break
+    }
     onChange()
     if (settled(watch, deps.now())) break
     if (deps.now() - watch.t0 > WATCH_MAX_MS) break
@@ -590,6 +622,11 @@ async function runWatch(deps, watch, onChange, cutS) {
   onChange()
   return watch
 }
+function refused(state, kind) {
+  if (kind === 'cut') return (state.cut || []).some((step) => step.busy)
+  if (kind === 'watch') return Boolean(state.watch && state.watch.held && state.watch.held.busy)
+  return false
+}
 // </ops-probe>
 
 function store(win) {
@@ -599,9 +636,34 @@ function store(win) {
     return null
   }
 }
+function tabToken(win) {
+  const box = store(win)
+  try {
+    const saved = box ? box.getItem(TAB_KEY) : null
+    if (saved && /^[A-Za-z0-9_-]{8,64}$/.test(saved)) return saved
+  } catch (error) {
+    // 막힌 저장 — 새로 짓는다.
+  }
+  let token = ''
+  try {
+    const bytes = new Uint8Array(16)
+    win.crypto.getRandomValues(bytes)
+    token = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  } catch (error) {
+    const rough = Date.now().toString(36) + Math.random().toString(36).slice(2)
+    token = rough.replace(/[^a-z0-9]/g, '')
+  }
+  try {
+    if (box) box.setItem(TAB_KEY, token)
+  } catch (error) {
+    // 저장이 막혀도 이 창 동안은 같은 표지다.
+  }
+  return token
+}
 function shared(win) {
   if (win.__capaOpsProbe) return win.__capaOpsProbe
   const G = { run: null, cut: null, head: null, watch: null, renders: new Set(), trigger: null }
+  G.tab = tabToken(win)
   const box = store(win)
   try {
     const saved = box ? JSON.parse(box.getItem(STORE_KEY) || 'null') : null
@@ -660,6 +722,7 @@ function browserDeps(win, G, root) {
   }
   return {
     root,
+    tab: G.tab,
     now: () => Date.now(),
     stopped: () => Boolean(G.stop),
     sleep: (ms) => new Promise((resolve) => win.setTimeout(resolve, ms)),
@@ -804,7 +867,7 @@ function start(win, G, kind, root, data) {
     () => null
   ).then(() => {
     G.run = null
-    G.status = ''
+    G.status = refused(G, kind) ? BUSY_TEXT : ''
     refresh()
     if (G.trigger) G.trigger('done', Date.now())
   })
