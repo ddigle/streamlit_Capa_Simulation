@@ -1,0 +1,56 @@
+/* 「월 머지」 · 「부대공정 얹기」(MergePanel · ExtraPanel) — 지금 render_scenario_month_merge · scenario_extra_overlay 차례의 세로 쌓기. */
+.smg-derive {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* 베이스 · 덧붙일 원본, 시작 · 종료 월 — 지금 st.columns(2). 좁은 창에서는 한 줄씩. */
+.smg-derive-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.smg-derive-source {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* 소제목 — 지금 마크다운 #### (헤딩 크기 단계 3). */
+.smg-derive-heading {
+  margin: 0.2rem 0 0;
+  font-size: var(--st-heading-font-sizes-3);
+  font-weight: 600;
+}
+/* 겹치는 월 처리 고르기 · 곁 풍선 · 겹친 달 수 한 줄(아래 맞춤). */
+.smg-derive-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.smg-derive-choice > .stl-help,
+.smg-derive-choice > .smg-derive-count {
+  margin-bottom: 8px;
+}
+/* 값 줄 — 지금 st.caption("**이름** :orange[값] · 꼬리", help=). */
+.smg-derive-line,
+.smg-derive-count {
+  margin: 0;
+}
+.smg-derive-line .stl-help {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.smg-derive-line [data-tone='orange'] {
+  color: var(--st-orange-text-color);
+}
+.smg-derive-line [data-tone='red'] {
+  color: var(--st-red-text-color);
+}
+@media (max-width: 767.98px) {
+  .smg-derive-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -90,6 +90,7 @@
 - `src/capa_simulation/api/react_tokens.py`
 - `src/capa_simulation/api/read_gate.py`
 - `src/capa_simulation/api/reference_data.py`
+- `src/capa_simulation/api/scenario_derive.py`
 - `src/capa_simulation/api/scenario_edits.py`
 - `src/capa_simulation/api/scenario_mgmt.py`
 - `src/capa_simulation/api/scenario_register.py`

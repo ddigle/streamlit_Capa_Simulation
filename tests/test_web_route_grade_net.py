@@ -107,6 +107,8 @@ VIEWER_OPEN: Final[dict[tuple[str, str], str]] = {
     ("POST", "/scenario-mgmt/official"): STORE_WALL,
     ("POST", "/scenario-mgmt/clone"): STORE_WALL,
     ("POST", "/scenario-mgmt/shift"): STORE_WALL,
+    ("POST", "/scenario-mgmt/merge"): STORE_WALL,
+    ("POST", "/scenario-mgmt/extra"): STORE_WALL,
     ("POST", "/equipment/manual-downtime/draft"): DRAFT,
     ("POST", "/equipment/drafts"): DRAFT,
     ("POST", "/equipment/drafts/{draft_id}/load"): DRAFT,

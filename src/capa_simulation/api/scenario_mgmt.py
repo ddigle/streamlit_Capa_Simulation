@@ -489,6 +489,7 @@ def list_payload(
 def screen_texts() -> dict[str, Any]:
     """화면 글 — 지금 화면 상수 그대로(결정 4). 상수가 없는 단추 글은 화면 조각의 글을 옮겨 적고
     시험이 그 글이 조각 원문에 있는지 맞댄다(`tests/test_web_scenario_mgmt.py`)."""
+    from capa_simulation.api.scenario_derive import derive_texts
     from capa_simulation.components import scenario_management as sm
     from capa_simulation.components.scenario_input_check import (
         EMPTY_REVISIONS,
@@ -565,6 +566,7 @@ def screen_texts() -> dict[str, Any]:
         "check_wide": WIDE_TITLE,
         "check_spinner": "고른 리비전의 전체 기간 계산을 점검하는 중입니다...",
         "next_wave": "이 작업은 다음 웨이브에서 옮깁니다.",
+        **derive_texts(),
     }
 
 
@@ -1799,6 +1801,7 @@ def routes() -> list[Route]:
         auto_update_view,
         condition_popups,
         equipment_scenarios,
+        scenario_derive,
         scenario_register,
     )
 
@@ -1807,6 +1810,7 @@ def routes() -> list[Route]:
         *condition_popups.routes(),
         *scenario_register.routes(),
         *auto_update_view.routes(),
+        *scenario_derive.routes(),
         Route("/views/scenario-management", _handled(view_route), methods=["GET"]),
         Route("/scenario-mgmt/list", _posting(list_route), methods=["POST"]),
         Route("/scenario-mgmt/list/save", _posting(list_save_route), methods=["POST"]),

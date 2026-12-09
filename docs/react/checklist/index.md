@@ -3,8 +3,8 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓고, `tests/test_react_checklist.py` 가 낡음을 막는다.
 
 - **무엇.** 지금 앱의 화면 시험(AppTest)이 지키던 「무엇이 보이면 정상」 을 화면마다 모았다. React 로 옮긴 화면의 끝 조건(머리 없는 브라우저 확인 · 검수)으로 쓴다. 판정 문장이 몸통, 설계 규칙 id 는 묶음 머리다.
-- **범위.** AppTest 에 닿는 `test_` 함수 전부 3220개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2871개(확신 상 · 중이 하나라도 있는 것 1751 · 하뿐인 것 1120 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 349개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
-- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7929개 — 그 가운데 화면에서 찾을 글 · 요소 6255개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2268개 · 손으로(문장으로) 볼 항목 636개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
+- **범위.** AppTest 에 닿는 `test_` 함수 전부 3221개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2872개(확신 상 · 중이 하나라도 있는 것 1751 · 하뿐인 것 1121 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 349개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
+- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7931개 — 그 가운데 화면에서 찾을 글 · 요소 6257개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2269개 · 손으로(문장으로) 볼 항목 636개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
 - **꼴.** 화면마다 `<화면 id>.json`(기계용 — 머리 없는 브라우저 확인이 읽음) · `<화면 id>.md`(사람용). 칸 뜻은 `index.json` 의 `fields`. 줄 번호 · 펼친 수 · 날짜는 싣지 않는다.
 
 ## 화면
@@ -13,7 +13,7 @@
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | `home` | HOME | 608 | 24 | 246 | 338 | 388 | 142 | [home.md](home.md) · [home.json](home.json) |
 | `capa_chatbot` | Capa Chatbot (구현중) | 23 | 5 | 13 | 5 | 12 | 6 | [capa_chatbot.md](capa_chatbot.md) · [capa_chatbot.json](capa_chatbot.json) |
-| `scenario_management` | 시나리오 관리 | 417 | 24 | 96 | 297 | 294 | 87 | [scenario_management.md](scenario_management.md) · [scenario_management.json](scenario_management.json) |
+| `scenario_management` | 시나리오 관리 | 418 | 24 | 96 | 298 | 295 | 87 | [scenario_management.md](scenario_management.md) · [scenario_management.json](scenario_management.json) |
 | `static_capa` | Static Capa | 21 | 2 | 9 | 10 | 18 | 2 | [static_capa.md](static_capa.md) · [static_capa.json](static_capa.json) |
 | `load_conversion` | 생산 계획 | 161 | 6 | 61 | 94 | 106 | 31 | [load_conversion.md](load_conversion.md) · [load_conversion.json](load_conversion.json) |
 | `reference_data` | 기준 정보 | 216 | 5 | 115 | 96 | 152 | 44 | [reference_data.md](reference_data.md) · [reference_data.json](reference_data.json) |

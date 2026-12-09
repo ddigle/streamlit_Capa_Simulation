@@ -18,12 +18,16 @@ import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Badge, Caption, Segmented } from '../../ui/stlike/stlike.tsx'
 import { ClonePanel } from './ClonePanel.tsx'
 import { announce, block, SCREEN, splitIcon } from './common.ts'
+import { ExtraPanel } from './ExtraPanel.tsx'
 import { ListManagement } from './ListManagement.tsx'
+import { MergePanel } from './MergePanel.tsx'
 import { ShiftPanel } from './ShiftPanel.tsx'
 
 const LIST_MODE = '목록 관리'
 const CLONE_MODE = '복제'
 const SHIFT_MODE = '연도 Shift'
+const MERGE_MODE = '월 머지'
+const EXTRA_MODE = '부대공정 얹기'
 const SIDE_CHECK = '점검'
 
 /** 「그 화면으로」 가 적어 둔 대상(알림 줄이 든 시나리오 · 리비전 + 누른 때). */
@@ -108,6 +112,10 @@ export function CapaTab(props: { view: ScenarioView }) {
         <ClonePanel texts={view.ui.texts} />
       ) : current === SHIFT_MODE ? (
         <ShiftPanel texts={view.ui.texts} canCreate={view.ui.can.create} />
+      ) : current === MERGE_MODE ? (
+        <MergePanel texts={view.ui.texts} canCreate={view.ui.can.create} />
+      ) : current === EXTRA_MODE ? (
+        <ExtraPanel texts={view.ui.texts} />
       ) : (
         <Caption>{view.ui.texts.next_wave}</Caption>
       )}

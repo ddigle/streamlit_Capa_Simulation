@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/scenario_management.py` · 주소 `scenario_management`
-- 항목 417(확신 상 24 · 중 96 · 하 297) · 화면에서 찾을 것이 있는 항목 294 · 손으로 볼 항목 87 · 찾을 것 1050(화면 글 · 요소 874)
+- 항목 418(확신 상 24 · 중 96 · 하 298) · 화면에서 찾을 것이 있는 항목 295 · 손으로 볼 항목 87 · 찾을 것 1052(화면 글 · 요소 876)
 - 기계용: [`scenario_management.json`](scenario_management.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1681,6 +1681,9 @@ _render_oversized_conflict_download()
   - 같음 「원천 웹에서 받은 시나리오 CSV 를 올려야 저장할 수 있습니다.」 — help
   - 안 보임 「DB 조회 후 시나리오 저장」 — label · button
   - 같음 「시뮬레이션 코드 · 원천 시뮬레이션명 · 저장할 시나리오명 · 초기 리비전명 · 원천 등록시점 (선택)」 차례 — label · text_input
+- [ ] 같은 두 원본 · 범위를 지금 화면과 새 창구로 저장하면 리비전 메모 · 16표 · 프리셋 · 출처가 같다(이름만 다르다). — `tests/test_web_scenario_derive.py::test_a_merge_saved_here_matches_one_saved_by_the_current_screen` · 확신 하
+  - 같음 「success」 차례 — kind · notices · data
+  - 보임 「사용자 메모: 같은 메모」
 - [ ] 표준 목표 「붙여넣기 적용」 — 끊긴 첫 붙여넣기 뒤 다른 표를 붙여 누른 적용이 쓰이지 않고 성공만 떴다(저장값은 첫 표 그대로). — `tests/test_write_entry_points.py::test_a_different_paste_after_an_interrupted_one_saves_it` · 확신 하 · 파일 단위 규칙 UI-STA-05
   - 같음 화면 값 `race_writes` = `2`
 - [ ] 「기준선 저장」(콜백) — 끊긴 첫 저장 뒤 다른 이름으로 누른 저장이 쓰이지 않고 첫 기준선 이름으로 성공이 떴다. — `tests/test_write_entry_points.py::test_a_differently_named_baseline_after_an_interrupted_one_saves_it` · 확신 하 · 파일 단위 규칙 UI-STA-05
