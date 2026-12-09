@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 from calendar import monthrange
 from collections import OrderedDict
@@ -392,17 +393,37 @@ def _paged(note: dict[str, Any]) -> dict[str, Any]:
     return note
 
 
+_CODE_SPAN: Final = re.compile(r"`[^`]*`")
+
+
+def _plain_text(markdown: str) -> str:
+    """알림 글(마크다운)을 알림창 · Alarm 의 평문으로 — `alerts.plain_text` 와 같되 코드 칸(`…`) 안
+    역슬래시는 글자 그대로 둔다.
+
+    마크다운은 코드 칸 안의 역슬래시를 막음으로 읽지 않는다. `alerts.plain_text` 는 코드 칸 표지를
+    먼저 걷고 막음(`\\_` 따위)을 풀어, DB 오류 글의 파일 칸(`bootstrap_error_message` 의 「파일:
+    `D:\\a\\_temp\\…`」)에서 Windows 경로의 `\\_` 가 `_` 로 먹혔다. 코드 칸 안 역슬래시를 두 겹으로
+    넘겨 그 풀기가 하나로 되돌리게 한다 — 코드 칸에 역슬래시가 없는 글은 `alerts.plain_text` 와
+    같다."""
+    from capa_simulation import alerts
+
+    return alerts.plain_text(
+        _CODE_SPAN.sub(lambda span: span.group(0).replace("\\", "\\\\"), markdown)
+    )
+
+
 def event_note(
     code: str, text: str, *, flash: str, origin: str = "", alert_id: str | None = None
 ) -> dict[str, Any]:
     """`alerts.event_note` 와 같은 칸의 사건 알림 — 세션 칸을 읽지 않는다(화면 · 주소는 이 화면).
 
     `alerts.event_note` 는 머리를 지을 때 지금 화면을 세션 칸에서 읽는다(`current_page`). 실행 문맥
-    없는 서버에서 그 칸은 모든 요청이 함께 쓰는 모의 칸이라 닿지 않는다(D5)."""
+    없는 서버에서 그 칸은 모든 요청이 함께 쓰는 모의 칸이라 닿지 않는다(D5). 평문은 코드 칸 안
+    경로를 그대로 둔다(`_plain_text`)."""
     from capa_simulation import alerts
 
     entry = alerts.spec(code)
-    plain = alerts.plain_text(text)
+    plain = _plain_text(text)
     note: dict[str, Any] = {
         "code": code,
         "kind": entry.kind,
