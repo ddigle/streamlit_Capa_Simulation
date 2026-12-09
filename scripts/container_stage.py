@@ -246,9 +246,16 @@ _ENTRY_CODE: Final = re.compile(r"[a-z][a-z_]{0,31}(?::[A-Za-z0-9_.\-]{1,80}){0,
 # 성공으로 보인다는 것.
 ENTRY_ROLLBACK: Final = "입구 칸 CAPA_FRONTEND 를 걷고 CI/CD 하면 지금 화면으로 뜸"
 # 마이그레이션 멈춤 판의 되돌리는 줄 — 칸을 걷어도 지금 화면이 첫 접속 때 같은 마이그레이션을 건다.
+# 판 올리기 실패 코드(`migration:<DB>` · 파일 번호 `-<번호>` · 바뀐 파일 끝 `-changed` —
+# `api/host.migration_code`)만 이 줄이다.
 ENTRY_MIGRATION_ROLLBACK: Final = (
     "입구 칸을 걷어도 지금 화면이 같은 마이그레이션을 다시 건다 — 고친 판 필요"
 )
+_MIGRATION_RELEASE_CODE: Final = re.compile(r"migration:[a-z]+(?:-\d{1,6})?(?:-changed)?")
+# 그 밖의 마이그레이션 멈춤(`migration:<DB>-<예외 종류>` — 잠김 · 열기 · IO 실패 · 깨진 DB)은 고친
+# 판이 아니라 DB 를 쥔 것이 풀리면 다음 시도(`run_web_server.HOLD_SECONDS` — 시험이 맞댄다)에 설 수
+# 있다 — 런북 초안 5-1 과 같은 말.
+ENTRY_MIGRATION_RETRY: Final = "다음 시도(5분)에 설 수 있음 · 계속되면 칸을 걷고 CI/CD"
 ENTRY_HEALTH: Final = "이 동안 상태 검사는 200 — CI/CD 는 성공으로 보임"
 _ENV_NAME: Final = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 _DATASET_WORDS: Final[Mapping[str, str]] = {
@@ -722,6 +729,16 @@ def _human_view(state: StageState) -> StageView:
     )
 
 
+def _entry_rollback(hold: EntryHold) -> str:
+    """접힌 진단의 되돌리는 줄 — 마이그레이션 판은 판 올리기 실패 코드면 「고친 판 필요」, 예외
+    종류 코드면 「다음 시도에 설 수 있음」, 그 밖의 판은 칸 걷기."""
+    if hold.screen != ENTRY_MIGRATION:
+        return ENTRY_ROLLBACK
+    if _MIGRATION_RELEASE_CODE.fullmatch(hold.code):
+        return ENTRY_MIGRATION_ROLLBACK
+    return ENTRY_MIGRATION_RETRY
+
+
 def _entry_view(state: StageState) -> StageView:
     """새 입구가 쥔 「점검 중」 — 판정 거절 · 기동 실패 · DB 마이그레이션 멈춤을 제목으로 가르고,
     참고 줄에 까닭 낱말 · 코드를, 접힌 진단에 코드 · 되돌리는 손 · 상태 검사 줄을 싣는다(이름 ·
@@ -740,7 +757,7 @@ def _entry_view(state: StageState) -> StageView:
         diagnostics=(
             f"{label} · {hold.reason}",
             f"까닭 코드 {hold.code}",
-            ENTRY_MIGRATION_ROLLBACK if hold.screen == ENTRY_MIGRATION else ENTRY_ROLLBACK,
+            _entry_rollback(hold),
             ENTRY_HEALTH,
             f"시도 {state.failures}회",
         ),

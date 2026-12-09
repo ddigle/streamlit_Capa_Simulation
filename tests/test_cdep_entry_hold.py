@@ -10,6 +10,8 @@
   `migration:` 머리)으로 갈린다.
 - 참고 줄 · 접힌 진단에 까닭 코드(값 · 경로 · 비밀값 없는 짧은 낱말)와 「입구 칸을 걷고 CI/CD 하면
   지금 화면」 · 「이 동안 상태 검사 200」 줄이 선다. 예외 글(경로 · 비밀값)은 지나지 않는다.
+- 마이그레이션 판의 되돌리는 줄은 코드 꼴로 갈린다 — 판 올리기 실패(DB · 파일 번호 · `-changed`)는
+  「고친 판 필요」, 예외 종류(잠김 · 열기 · IO · 깨진 DB)는 「다음 시도(5분)에 설 수 있음」.
 - 결과 파일 `entry` 칸에 같은 코드가 남는다.
 - 시작 스크립트의 실패(까닭 없음)는 앞 까닭을 걷고 지금 판 그대로다.
 """
@@ -189,11 +191,10 @@ def test_each_hold_has_its_own_title_and_carries_the_code(
     assert (view.tone, view.chip) == (container_stage.TONE_CHECK, container_stage.CHIP_MAINTENANCE)
     assert (view.title, view.reasons) == (title, (why,))
     assert view.reference == f"{reason} · {code}"
-    rollback = (
-        container_stage.ENTRY_MIGRATION_ROLLBACK
-        if screen == "migration"
-        else container_stage.ENTRY_ROLLBACK
-    )
+    rollback = {
+        "migration:simulation-0041": container_stage.ENTRY_MIGRATION_ROLLBACK,
+        "migration:equipment-IOException": container_stage.ENTRY_MIGRATION_RETRY,
+    }.get(code, container_stage.ENTRY_ROLLBACK)
     assert view.diagnostics == (
         f"{label} · {reason}",
         f"까닭 코드 {code}",
@@ -218,6 +219,40 @@ def test_the_migration_hold_does_not_send_the_operator_to_the_entry_field() -> N
     assert container_stage.ENTRY_ROLLBACK not in view.diagnostics
     assert container_stage.ENTRY_MIGRATION_ROLLBACK in view.diagnostics
     assert container_stage.ENTRY_HEALTH in view.diagnostics
+
+
+@pytest.mark.parametrize(
+    ("code", "release"),
+    [
+        ("migration:simulation-0041", True),
+        ("migration:equipment-0007-changed", True),
+        ("migration:simulation", True),
+        ("migration:simulation-changed", True),
+        ("migration:equipment-IOException", False),
+        ("migration:simulation-ConnectionException", False),
+        ("migration:simulation-PermissionError", False),
+    ],
+)
+def test_a_migration_stop_by_the_database_waits_for_the_next_try_not_a_new_release(
+    code: str, release: bool
+) -> None:
+    """판 올리기 실패(파일 번호 · 바뀐 파일 · 번호 없음 — `host.migration_code`)만 「고친 판 필요」
+    다. 예외 종류 코드(잠김 · 열기 · IO · 깨진 DB)는 DB 를 쥔 것이 풀리면 다음 시도에 설 수 있어
+    「다음 시도(5분)에 설 수 있음 · 계속되면 칸을 걷고 CI/CD」 를 싣는다(런북 초안 5-1 과 같은 말) —
+    제목 · 까닭은 같은 판이다."""
+    view = container_stage.stage_view(_state(container_stage.EntryHold("start_refused", code)))
+
+    assert view.title == container_stage.ENTRY_SCREENS["migration"][0]
+    assert container_stage.ENTRY_ROLLBACK not in view.diagnostics
+    lines = (container_stage.ENTRY_MIGRATION_ROLLBACK, container_stage.ENTRY_MIGRATION_RETRY)
+    expected, other = lines if release else lines[::-1]
+    assert expected in view.diagnostics and other not in view.diagnostics
+
+
+def test_the_retry_line_names_the_hold_interval() -> None:
+    """「다음 시도(5분)」 는 새 입구가 「점검 중」 을 쥐고 다시 해 보는 간격이다."""
+    assert run_web_server.HOLD_SECONDS == 5 * 60
+    assert "다음 시도(5분)" in container_stage.ENTRY_MIGRATION_RETRY
 
 
 def test_the_three_titles_differ_from_each_other_and_from_the_setting_screen() -> None:
