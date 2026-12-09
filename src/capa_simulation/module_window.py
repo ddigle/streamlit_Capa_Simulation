@@ -33,9 +33,11 @@
   덮는다」)이다.
 - **글꼴.** 서체 스타일의 상대 주소 `app/static/fonts/…` 는 창 문서 기준 `/m/app/static/…` 로
   풀린다 — 새 서버가 같은 저장소 `static/` 을 그 자리에도 내준다(`api.host`).
-- **설정.** 위젯 색 · 글꼴 크기 등 Streamlit 설정은 지금 앱처럼 저장소 뿌리 `.streamlit/config.toml`
-  이다 — Streamlit 은 그 파일을 띄운 폴더(cwd)와 주 스크립트 폴더에서 찾으므로 새 서버를 저장소
-  뿌리에서 띄운다(지금 `capa_server.py` 와 같은 까닭). 어두운 테마는 창 주소
+- **설정은 지금 입구와 같은 차례다**(`load_guest_settings` — 손님을 세우기 전에 한 번). 지금 입구
+  (`streamlit run capa_server.py`)는 설정 칸 환경변수(이미지의 `STREAMLIT_*` — 오류 꼴 · 파일
+  감시)를 CLI 가 옵션으로 바꿔 넘기고, 진입 파일 폴더(저장소 뿌리)의 `.streamlit/config.toml` 을
+  읽는다. 새 서버는 CLI 를 거치지 않으므로 같은 `streamlit run` 명령의 옵션 해석으로 값을 받고 진입
+  파일 자리를 지금 입구의 것으로 둔다 — 띄운 폴더와 상관없이 같은 값이다. 어두운 테마는 창 주소
   `embed_options=dark_theme` 이 `[theme.dark]` 를 쓴다.
 
 창 안 모양 — `WINDOW_STYLE` 은 창 문서의 본문 칸 여백을 새 화면 칸(`.capa-screen`)과 같게 둔다.
@@ -83,6 +85,9 @@ if TYPE_CHECKING:
 
 PREFIX: Final = "/m"
 SCRIPT: Final = settings.PROJECT_ROOT / "src" / "capa_simulation" / "module_window_page.py"
+# 지금 입구의 진입 파일(시작 스크립트 `APP_ENTRY` 와 같은 파일 — 시험이 맞댄다). 손님 설정은 이
+# 파일 폴더의 `.streamlit/` 을 진입 파일 자리 설정으로 본다.
+CURRENT_ENTRY: Final = settings.PROJECT_ROOT / "capa_server.py"
 EMPTY_TEXT: Final = "켜진 모듈이 없습니다."
 EMPTY_PATH: Final = "empty"
 # 모듈 화면 주소 꼴 — `module_registry.page_url_path`(`mod-<id>-<slug>`)와 같은 낱말 규칙.
@@ -179,6 +184,28 @@ def root_page_links() -> None:
     st.page_link = st._main.page_link  # 모듈이 부르는 st.page_link 는 주 칸에 묶인 메서드다
 
 
+def load_guest_settings(entry: Path = CURRENT_ENTRY) -> None:
+    """손님 Streamlit 설정을 지금 입구(`streamlit run <entry>`)와 같은 차례로 세운다.
+
+    설정 칸 환경변수(`STREAMLIT_<칸>` — 비밀 칸 밖)는 Streamlit 설정 모듈이 읽지 않고
+    `streamlit run` 의 click 옵션(`envvar`)이 옵션 값으로 바꿔 넘긴다. 그래서 같은 명령의 문맥을
+    세워(명령은 돌리지 않는다) 옵션 값을 받고, CLI 와 같은 `bootstrap.load_config_options` 로 다시
+    읽는다 — 기본값 → `~/.streamlit` → 띄운 폴더 → 진입 파일 폴더의 `config.toml` → 비밀 칸
+    환경변수 → 옵션(환경변수). 진입 파일 자리(`config._main_script_path`)는 `entry` 다 — `st.App`
+    이 손님 주 스크립트 폴더(`src/capa_simulation/`)로 잡기 전에 둔다. CLI 줄의 `--server.port` 는
+    손님에 뜻이 없어 싣지 않는다(포트는 새 서버 uvicorn 몫)."""
+    import click
+    from streamlit import config
+    from streamlit.web import bootstrap, cli
+
+    config._main_script_path = str(entry)
+    group = click.Context(cli.main, info_name="streamlit", **cli.main.context_settings)
+    run = cli.main_run
+    context = run.make_context("run", [str(entry)], parent=group)
+    options = {param.name for param in run.params if isinstance(param, click.Option)}
+    bootstrap.load_config_options({k: v for k, v in context.params.items() if k in options})
+
+
 def guest_app() -> Any:
     """모듈 창 손님 — 프로세스에 하나(`st.App` 은 한 프로세스에 주 스크립트 하나). 처음 부를 때
     Streamlit 을 들인다."""
@@ -187,6 +214,8 @@ def guest_app() -> Any:
         import streamlit as st
         from streamlit import config
 
+        # 설정을 먼저 다시 읽는다(앞서 세운 값을 걷으므로 아래 덮기보다 앞).
+        load_guest_settings()
         # 저장소 `static/` 은 새 서버가 `/m/app/static` 에 내준다 — 손님 스크립트 옆에는 `static/`
         # 이 없어 Streamlit 정적 서빙을 켜 두면 기동 때 경고만 남는다.
         config.set_option("server.enableStaticServing", False, where_defined=__name__)
