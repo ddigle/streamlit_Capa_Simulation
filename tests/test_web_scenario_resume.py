@@ -84,7 +84,7 @@ def _reference_draft(app: Any, revision: str, value: float, *, apply: bool) -> d
         app, "POST", "/reference-data/grids", {"table": "RQ_RUN_RATE", "source": source}
     )
     assert status == 200, body
-    state = body["data"]
+    state: dict[str, Any] = body["data"]
     status, body = _call(
         app,
         "POST",
