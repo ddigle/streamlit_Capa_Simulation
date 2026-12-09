@@ -1315,10 +1315,14 @@ def tab_label(text: str) -> str:
     return _ICON.sub("", text).replace("/", "·").strip()
 
 
-def test_the_mark_source_reads_the_two_cells_or_the_grey_line_without_the_alert_marker() -> None:
+def test_the_mark_source_reads_the_two_cells_or_the_grey_line_without_the_alert_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """`mark` 덩이(F1)는 지금 `render_data_error` 가 그리는 st.html 한 칸(서식 · 마크 · 숨은 알림
     표지)에서 보이는 칸 글만 — 칠한 칸 · 둘째 칸(아이콘 「!」 빼고), 빈 상태면 회색 한 줄. 다른 html
-    칸은 빈 목록."""
+    칸은 빈 목록. 빈 상태 글은 없는 저장소 자리에서 고른다 — 저장소 `data/` 에 DB 가 있는 트리(사내
+    관문)에서 운영 자리를 열지 않게."""
+    import capa_simulation.settings as settings
     from capa_simulation import alerts
     from capa_simulation.components import data_error_mark as mark
     from capa_simulation.page_bootstrap import empty_state, no_revision_message
@@ -1330,6 +1334,7 @@ def test_the_mark_source_reads_the_two_cells_or_the_grey_line_without_the_alert_
         return Leaf("main", None, SimpleNamespace(type="html", proto=SimpleNamespace(body=text)))
 
     assert mark_texts(leaf(body)) == [mark.MARK_LABEL, mark.MARK_NEXT]
+    monkeypatch.setattr(settings, "DUCKDB_PATH", tmp_path / "absent" / "capa_simulation.duckdb")
     blank = no_revision_message()
     state = empty_state(blank)
     assert state is not None

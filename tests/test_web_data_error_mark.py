@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
 
 API = Path(__file__).resolve().parents[1] / "src" / "capa_simulation" / "api"
@@ -42,14 +44,19 @@ def test_no_view_writes_the_mark_text_by_hand() -> None:
     assert hand == []
 
 
-def test_the_conversion_and_yield_stops_place_the_mark_not_the_error_text() -> None:
+def test_the_conversion_and_yield_stops_place_the_mark_not_the_error_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """환산 탭 오류 · 수율 탭 멈춤 — 지금 `render_data_error(message)` 는 마크(빈 상태면 회색 한
-    줄)만 세우고 글은 ST-20 알림으로 보낸다."""
+    줄)만 세우고 글은 ST-20 알림으로 보낸다. 빈 상태 글은 없는 저장소 자리에서 고른다 — 저장소
+    `data/` 에 DB 가 있는 트리(사내 관문)에서 운영 자리를 열지 않게."""
+    import capa_simulation.settings as settings
     from capa_simulation.api import production_plan_view as view
     from capa_simulation.page_bootstrap import empty_state, no_revision_message
 
     text = view.yield_stop_text("연결 키 결측")
     assert view.error_place(text) == {"mark": MARK_LABEL, "next": MARK_NEXT, "line": None}
+    monkeypatch.setattr(settings, "DUCKDB_PATH", tmp_path / "absent" / "capa_simulation.duckdb")
     blank = no_revision_message()
     state = empty_state(blank)
     assert state is not None
