@@ -1041,21 +1041,17 @@
     Admin 회차의 DB 읽기라 열린 회차에만 DuckDB 를 연다. 조건 패널은 시나리오 줄만 선다.
   - 두 편집 탭의 붙여넣기 팝업 칸은 페이지에 하나(`components/admin_dialog.py`, 값 `PASTE_DIALOG` 가 탭을 가른다)다.
     「서버 시작 점검」 의 「토큰 넣기」 팝업(`components/bdq_token_admin.py` — 호스트 `DialogHost`)도 같은 칸을 값으로 쓴다.
-  - 탭 위에는 C-DEP CD 서버에서만 「서버 시작 점검」 펼침(`components/container_start_check.py`)이 선다 — 결과 파일도
-    CD 전용 환경변수도 없는 개발·사내 PC 에서는 아무것도 그리지 않는다. 그 펼침의 표 끝 「DuckDB 메모리 한도」 줄과 사실 줄 끝 메모리 값
-    줄(RSS · cgroup · 세션 · `cache_data` · DB 마다 DuckDB 회차 끝 표본 — `components/memory_diagnostic.py`)과 그 뒤 부하 값 줄 셋(화면 응답 · CPU 5분 평균 · 동시 세션 —
-    `components/load_diagnostic.py`, 값은 `load_metrics`)은 이 프로세스의 지금 값이다. 그 뒤 `managed` 서버면 「DB 동기화」 펼침
+  - 탭 위에는 C-DEP CD 서버에서만 「서버 시작 점검」 펼침(`components/container_start_check.py`)이 선다. 바로 뒤
+    「운영 탐침」(`components/ops_probe_panel.py` — 진입 파일로 뜬 서버의 실제 개발자만), 그 뒤 `managed` + 키 서버면 「BDQ 자동 로그인」(`components/bdq_login_admin.py`),
+    그 뒤 `managed` 서버면 「DB 동기화」 펼침
     (`components/object_sync_status.py`), 그 뒤에 「통합인증 점검」 펼침(`components/sso_status.py`)이 선다 — 켜짐 · 막힘이거나 `APP_ENV=prod` 면(꺼짐이어도 「주소를 아는 사람은 누구나 들어옵니다」
-    캡션과 「켜면 막힐 문제」) 그리고, 꺼짐이고 운영이 아니면 그리지 않는다. 알릴 조건(서버 시작 결과 없음 · 못 읽음 · 실패한 단계 `AD-01` — 토큰 줄 실패는 `AD-10` 몫, C-DEP 에서 `app.py` 가 개발자 몫(`admin_view.developer_notes_visible`)의 모든 화면 회차에 내고 이 펼침은 따로 내지 않는다(2026-11-14 보드 카드 p2-sync),
-    운영인데 꺼짐 `AD-02` — 잠금 판정 앞에서 내 잠긴 회차에도 닿는다, 서명 인증서 만료 임박 `AD-03`, S3 명단을 읽지 못함 `AD-08`(할 일이 두 갈래 — 잠시 뒤 풀리는 까닭이면 「다시 읽기」, 다시 해도 같은 까닭이면 설정 · 권한 · 파일을 먼저 고침, `access_store.needs_admin_fix` — 보드 p0-unread) · 명단 파일이 없어 환경변수 첫 버전을 씀 `AD-09` · 새 스스로 등록(최근 30일 「새 등록 n명」) `AD-19` — 셋 다 그 명단을 쓰는 서버에서 앱 정보 카드가 개발자의 모든 화면 회차에 내고 「그 화면으로」 는 Admin Area 의 「접속 명단」 펼침까지(대상 `access_list` — 설계 규칙 UI-NAV-01), 2026-11-08 답 U4, BigDataQuery 토큰 실패 `AD-10` · 만료 1시간 전 `AD-11` · 자동 로그인 멈춤 `AD-23`(`AD-17` · `AD-18` 은 걷은 번호) — C-DEP 에서 `app.py` 가 시작 점검 알림 `AD-01` 뒤에 개발자의 모든 화면 회차에 낸다, 코어 화면의 처리 못 한 오류 `AD-22` — 같은 서버에서 `app.py` 가 토큰 알림 뒤에 내고 「그 화면으로」 는 그 화면, 서버 부하가 신호표 문턱(화면 응답 느린 쪽 3초 · CPU 5분 평균 0.7코어 · 연결 25)을 넘음 `AD-26` — 같은 서버에서 `app.py` 가 `AD-22` 뒤에 내고 지문은 넘은 문턱 이름, 「그 화면으로」 는 이 펼침까지, 로그인 갱신이 출처 · 머리 검사에서만 거절됨(기동 뒤 「출처·머리 거절」 1 이상 · 「다시 발급」 · 「건너뜀」 0) `AD-21` — 통합인증이 켜진 서버의 앱 정보 카드가 개발자의 모든 화면 회차에 내고(`components/sso_refresh_alert.py` — 지문은 고정 값, 다른 회차는 글 없는 해소) 「그 화면으로」 는 Admin 「통합인증 점검」 펼침까지 — 대상 `sso_status`)은 펼침 안 캡션과 함께 상태 알림으로 낸다(9장 「알림 칸」 — 상태 줄 ·
+    캡션과 「켜면 막힐 문제」) 그리고, 꺼짐이고 운영이 아니면 그리지 않는다. 알릴 조건(서버 시작 결과 없음 · 못 읽음 · 실패한 단계 `AD-01` — 아래 `container_start_check.py`,
+    운영인데 꺼짐 `AD-02`(위 `sso_status.py`), 서명 인증서 만료 임박 `AD-03`, S3 명단을 읽지 못함 `AD-08`(할 일이 두 갈래 — 잠시 뒤 풀리는 까닭이면 「다시 읽기」, 다시 해도 같은 까닭이면 설정 · 권한 · 파일을 먼저 고침, `access_store.needs_admin_fix` — 보드 p0-unread) · 명단 파일이 없어 환경변수 첫 버전을 씀 `AD-09` · 새 스스로 등록(최근 30일 「새 등록 n명」) `AD-19` — 셋 다 그 명단을 쓰는 서버에서 앱 정보 카드가 개발자의 모든 화면 회차에 내고 「그 화면으로」 는 위 `access_list_admin.py`, 2026-11-08 답 U4, BigDataQuery 토큰 실패 `AD-10` · 만료 1시간 전 `AD-11` · 자동 로그인 멈춤 `AD-23`(`AD-17` · `AD-18` 은 걷은 번호) — 아래 `container_start_check.py`, 코어 화면의 처리 못 한 오류 `AD-22` — 같은 서버에서 `app.py` 가 토큰 알림 뒤에 내고 「그 화면으로」 는 그 화면, 서버 부하가 신호표 문턱(화면 응답 느린 쪽 3초 · CPU 5분 평균 0.7코어 · 연결 25)을 넘음 `AD-26` — 같은 서버에서 `app.py` 가 `AD-22` 뒤에 내고 「그 화면으로」 는 이 펼침까지, 로그인 갱신이 출처 · 머리 검사에서만 거절됨(기동 뒤 「출처·머리 거절」 1 이상 · 「다시 발급」 · 「건너뜀」 0) `AD-21` — 통합인증이 켜진 서버의 앱 정보 카드가 개발자의 모든 화면 회차에 내고(`components/sso_refresh_alert.py` — 지문은 고정 값, 다른 회차는 글 없는 해소) 「그 화면으로」 는 Admin 「통합인증 점검」 펼침까지 — 대상 `sso_status`)은 펼침 안 캡션과 함께 상태 알림으로 낸다(9장 「알림 칸」 — 상태 줄 ·
     점검 펼침). 편 상태는 기억 칸(`remembered_expander`)이라
     다른 화면에 다녀와도 접히지 않는다. 그 바로 뒤에 「접속 명단」 펼침(`components/access_list_admin.py`)이 개발자 회차에만 선다.
-    「서버 시작 점검」 바로 뒤에는 `managed` + 키(`CAPA_BDQ_SECRET_KEY`) 서버의 개발자 회차에만 「BDQ 자동 로그인」 펼침
-    (`components/bdq_login_admin.py` — 계정 넣기 · 지우기 · 상태 줄)이 선다. 예비 「토큰 넣기」 는 「서버 시작 점검」 펼침 안 그대로다.
   - 「모듈 상태」(`components/module_status.py`)는 탭 위 펼침이 아니라 안쪽 탭 줄 오른쪽 끝 팝오버다(2026-11-10 보드 Q-6 — T7 과
     같은 꼴, 설계 규칙 UI-LAY-13). 세 탭은 칸 `TABS_BOX_KEY` 안이고, 그 칸을 DB 를 열기 전에 세워 맨 앞에 `render_module_status(
-    box_key=TABS_BOX_KEY)` 를 부른다 — 서식이 단추 칸을 그 칸 오른쪽 위에 절대 위치로 얹고 탭 줄은 그 폭만큼 오른쪽을 비운다(새 줄
-    없음). DB 를 못 열어 멈추는 회차(`AD-07`)에도 탭 묶음이 그 칸에 서고 단추는 탭 줄 끝이다.
+    box_key=TABS_BOX_KEY)` 를 부른다 — 탭 줄은 단추 폭만큼 오른쪽을 비운다(새 줄 없음). DB 를 못 열어 멈추는 회차(`AD-07`)에도 탭 묶음이 그 칸에 서고 단추는 탭 줄 끝이다.
   - 거래선 정렬은 따로 없다 — `표시순서 관리` 에 `분류컬럼 = Customer` 규칙을 넣는다. 설명은 `guides/admin_area.md`.
 - `app_pages/internal_modules.py` — 사이드바 「모듈」 상자의 머리(현황 요약) — 켜진 모듈과 화면 링크, 꺼짐·실패 수. 켜진 모듈이 없으면 상자가 없다(주소로는 열린다). 설명은 `guides/internal_modules.md`.
 - `app_pages/voc.py` — `Admin Area` 아래의 자유 게시판(질문·개선 요청·오류 신고와 답글)이다.
@@ -1953,6 +1949,8 @@
   부르는 꼴)이고 둘 다 다음 전체 회차의 앞 표지가 낸다(프래그먼트 · 팝업을 처음 그리는 전체 회차 안의 조회는 끝 표지가 덮는다). 알림 칸 JS 는 한 번 훑을 때
   같은 상태 칸의 마지막 표지만 받는다(`latestStateNotes` — 앞 표지가 줄을 닫고 끝 표지가 새 줄을 여는 되풀이를 막는다). 시험
   `tests/test_bdq_login_alerts.py` · `tests/test_bdq_login_stop_alert_flow.py`(실제 개발자 쿠키 · 조회 중 멈춤 · 재시작 뒤 멈춤 · 같은 회차).
+- `src/capa_simulation/ops_probe.py` — 운영 탐침 서버 몫. 문지기 바깥 감싸개가 상태 검사로 보이는 요청을 메모리 고리에 적고, 창구 넷 `/capa/diag/*`(기다림 · 머리 · 웹소켓 · 표지)은 실제 개발자만 연다. 시험 `tests/test_ops_probe.py`.
+- `src/capa_simulation/components/ops_probe_panel.py` — Admin 「운영 탐침」 — 검사 표 · 이미지 판 · 서버가 본 기다림 · 브라우저 재기 셋(끊김 · 머리 · CI/CD 지켜보기)과 압축 한 줄.
 - `src/capa_simulation/components/memory_diagnostic.py` — Admin 「서버 시작 점검」 의 메모리 값 줄과 표 끝 「DuckDB 메모리 한도」 줄(사내
   리뷰 202611162130 사외요청 3). 값 줄은 「**메모리 지금** · RSS · 최고 · 세션 연결 n · 전체 n ·
   cache_data」(읽는 자리는 모듈 설명 — 내부 API 는 감싸 무엇이 나도 「모름」), 「**cgroup 메모리 지금** · 사용 · 한도 · events high · max · oom ·
@@ -2034,7 +2032,7 @@
 - `src/capa_simulation/components/bdq_login_admin.py` — Admin Area 「BDQ 자동 로그인」 펼침(`BDQ_LOGIN_LABEL` — 「서버 시작 점검」 표 줄과
   같은 이름, 2026-11-16 결정 D1 · D2 · D5 · D7). 동기화 모드 `managed` + 쓸 수 있는 키(`bdq_login_store.availability` — 앱은 기동 때 키를 쥐고
   환경에서 빼므로 환경을 넘기지 않는다)인 서버의 개발자(`sso_identity.viewer_is_developer` — 「토큰 넣기」 와 같은 문지기) 회차에만 「서버 시작 점검」
-  바로 뒤에 서고, 그 밖에는 Streamlit 호출이 없다. 값 줄 둘 — 상태(없음 · 정상 · 멈춤(까닭) · 확인하지 못함(읽지 못함 — 「없음」 과 가른다)) ·
+  · 「운영 탐침」 뒤에 서고, 그 밖에는 Streamlit 호출이 없다. 값 줄 둘 — 상태(없음 · 정상 · 멈춤(까닭) · 확인하지 못함(읽지 못함 — 「없음」 과 가른다)) ·
   넣은 사람(개발자 앱 ID 앞 두 글자) · 넣은 시각 · 멈춘 시각, 그리고 이 프로세스의 마지막 시도(시각 · 자동/넣기 · 결과 · 남은 시간)와 그
   시도가 하위 프로세스를 띄웠으면 바로 아래 「진단」 값 줄(`diag_line` — 종료 코드 · 시그널 · 걸린 초 · 닿은 단계 · 패키지를 불러온 길(알 때만 —
   「불러오기 light / full」) · 표준 오류 마지막 예외
@@ -2059,7 +2057,7 @@
   `admin_bdq_login_set`(결과 · 까닭 코드 · 하위 프로세스 진단 칸 `exit` · `signal` · `sec` · `stage` · `stderr` · `bigdataquery` ·
   `getpass_asterisk` · `load`(알 때만) 와 메모리 단서 칸 열하나 `container_start_report.MEMORY_FIELDS` · 프로세스 단서 칸 일곱 `PROCESS_FIELDS` — `ChildDiag.fields`) · `admin_bdq_login_delete`(결과)에는
   계정 · 비밀번호가 없다. 알림 「그 화면으로」 받는 쪽
-  `open_bdq_login`(대상 `bdq_login` — `AD-23` · `AD-24` · 계정 넣기 · 다시 넣기 갈래의 `AD-10`). 「토큰 넣기」(바로 위 펼침 안)는 예비로 남고 같은 결과의 단추가
+  `open_bdq_login`(대상 `bdq_login` — `AD-23` · `AD-24` · 계정 넣기 · 다시 넣기 갈래의 `AD-10`). 「토큰 넣기」(「서버 시작 점검」 펼침 안)는 예비로 남고 같은 결과의 단추가
   아니다(토큰 값 ↔ 계정 — UI-LAY-12). 시험 `tests/test_bdq_login_admin.py`(가짜 패키지 하위 프로세스 · 가짜 S3, 장면마다 `login()` 수).
 - `src/capa_simulation/components/route_load_exception_admin.py` — Admin Area 「부하 예외」 탭(공정별 부하 산출 예외 선언 — 6장 (i)). 상태 줄 값
   한 줄(`status_line` — 「부하 예외 · 판 n · 공정 k · MM-DD HH:MM」, 저장한 적이 없으면 「부하 예외 · 선언 없음」, 공정 이름은 싣지 않음) · 산식

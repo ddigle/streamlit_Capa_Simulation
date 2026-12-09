@@ -172,7 +172,7 @@
   신원 있는 탭만 닿고(없으면 fetch 401), 꺼짐은 문지기가 모두 넘기므로 처리기가 모드를 스스로 본다(꺼짐은 앱이 열린 모드라 그대로 냄 · 막힘 503). 갱신 경로(`POST /auth/sso/refresh`)는 공개 경로라 판정(머리 · 출처 · 본문 · 쿠키)은
   처리기가 하고, 켜짐에서 POST 밖 메서드는 문지기가 405(`Allow: POST`)로 답한다 — Streamlit 의 정적 Mount 가 모르는 GET 경로에
   `index.html` 을 내서 라우터의 405 가 서지 않는다. 같은 까닭으로 갱신 Route 는 GET(· HEAD)도 붙여 처리기가 답한다(꺼짐 404 ·
-  막힘 503 · 그 밖 405) — 꺼짐에서는 문지기가 모두 넘긴다. 우리 경로는 `/auth/callback`(포털 등록값) · `/auth/sso/*` · 공지 물음 `/capa/notice` 이고 Streamlit 자체
+  막힘 503 · 그 밖 405). 우리 경로는 `/auth/callback`(포털 등록값) · `/auth/sso/*` · 공지 물음 `/capa/notice` · 탐침 `/capa/diag/*` 이고 Streamlit 자체
   `st.login` 경로(`/auth/login` · `/auth/logout` · `/oauth2callback`)와 예약 접두(`/_stcore/` · `/media/` · `/component/` ·
   `/static/`)는 쓰지 않는다. 모든 주소(Location · 링크 · redirect_uri)의 바탕은 `CAPA_PUBLIC_URL` 이다 — 요청 Host ·
   `X-Forwarded-*` 로 짓지 않는다. `auth/` 는 Streamlit 을 import 하지 않고(문지기는 이벤트 루프에서 돈다) 배경 스레드를

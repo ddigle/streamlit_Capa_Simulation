@@ -242,6 +242,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/components/monthly_table_workbook.py`
 - `src/capa_simulation/components/notice_admin.py`
 - `src/capa_simulation/components/object_sync_status.py`
+- `src/capa_simulation/components/ops_probe_panel.py`
 - `src/capa_simulation/components/outside_calculation_mark.py`
 - `src/capa_simulation/components/page_box_reveal.py`
 - `src/capa_simulation/components/page_failure_card.py`
@@ -374,6 +375,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/notice_board.py`
 - `src/capa_simulation/object_sync_engine.py`
 - `src/capa_simulation/object_sync_worker.py`
+- `src/capa_simulation/ops_probe.py`
 - `src/capa_simulation/page_bootstrap.py`
 - `src/capa_simulation/page_failures.py`
 - `src/capa_simulation/page_tabs_state.py`

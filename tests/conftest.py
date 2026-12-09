@@ -44,6 +44,7 @@ from capa_simulation.components import (
     diagnostic_copy,
     edit_grid,
     equipment_master_grid,
+    ops_probe_panel,
     page_failure_card,
     page_tabs,
     paste_form,
@@ -780,6 +781,20 @@ def diagnostic_copies(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 
     monkeypatch.setattr(diagnostic_copy, "_COPY", _silent)
     return sent
+
+
+@pytest.fixture(autouse=True)
+def ops_probe_runs(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """운영 탐침 재기 컴포넌트(`ops_probe_panel._RUNNER`)를 아무것도 보내지 않는 대역으로 바꾼다 —
+    진단 복사 대역과 같은 까닭(AppTest 는 그 JS 를 못 돌리고, 한 프로세스의 두 번째 AppTest 에서
+    진짜 컴포넌트를 부르면 「not registered」로 죽는다). 돌려주는 목록은 마운트마다 받은 data 다."""
+    runs: list[dict[str, Any]] = []
+
+    def _silent(*, key: str, data: dict[str, Any], **_: Any) -> None:
+        runs.append({"key": key, **data})
+
+    monkeypatch.setattr(ops_probe_panel, "_RUNNER", _silent)
+    return runs
 
 
 @pytest.fixture(autouse=True)
