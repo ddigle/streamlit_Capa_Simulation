@@ -490,14 +490,14 @@ def resolve(
             return fp_core.items_block(texts, keep_values=keep)
         return None
     if source == "html":
-        head = str(where.get("expander", ""))
+        expander_head = str(where.get("expander", ""))
         # `contains` — 보이는 글에 그 조각이 든 html 만(한 화면에 여러 html 이 설 때 — 필요 단축
         # LOB · 카드).
         wanted = str(where.get("contains", ""))
         texts = [
             str(leaf.element.proto.body)
             for leaf in main
-            if leaf.kind == "html" and (leaf.expander or "").startswith(head)
+            if leaf.kind == "html" and (leaf.expander or "").startswith(expander_head)
             and fp_core.visible_text(str(leaf.element.proto.body))
             and wanted in fp_core.visible_text(str(leaf.element.proto.body))
         ]  # fmt: skip
@@ -551,7 +551,7 @@ def resolve(
         # `contains` 는 글 조각 하나 또는 목록(그 가운데 하나라도 든 글 — 그린 차례).
         wanted = where["contains"]
         pieces = [str(piece) for piece in wanted] if isinstance(wanted, list) else [str(wanted)]
-        hits = [
+        text_hits = [
             element_text(leaf.element)
             for leaf in found
             if leaf.area == area
@@ -560,12 +560,12 @@ def resolve(
         ]
         if where.get("plain"):
             # 굵게(`**…**`)는 보이는 글이 아니다 — 새 서버는 별표 없는 글을 내린다.
-            hits = [text.replace("**", "") for text in hits]
-        if where.get("absent_if_none") and not hits:
+            text_hits = [text.replace("**", "") for text in text_hits]
+        if where.get("absent_if_none") and not text_hits:
             # 그 글이 하나도 서지 않으면 덩이 없음 — 새 서버가 빈 상태 줄이 없을 때 키를 두지 않는
             # 덩이(가용설비 「Static 대비 일정」 회색 한 줄 gap.lines).
             return None
-        return fp_core.text_block(hits, keep_values=keep)
+        return fp_core.text_block(text_hits, keep_values=keep)
     if source == "help":
         # 보이는 글이 `of` 인 글 잎(머리 · 굵은 줄 · 캡션)의 ⓘ 풍선 글 — 풍선에 업무 값(조회 열 ·
         # 지난 개조 줄)을 싣는 머리.
@@ -1697,8 +1697,8 @@ def _capture(
             registry.screen(stem).blocks if stem in {s.id for s in registry.screens} else ()
         )
         dialogs = {_preset_of(spec) for spec in screen_specs if _in_dialog(spec)}
-        for preset in sorted(name for name in dialogs if name is not None):
-            render(stem, None, preset, dialog=True)
+        for dialog_preset in sorted(name for name in dialogs if name is not None):
+            render(stem, None, dialog_preset, dialog=True)
         presets = {(_preset_of(spec), spec.tab) for spec in screen_specs if not _in_dialog(spec)}
         for preset, tab_name in sorted(
             (item for item in presets if item[0] is not None),
