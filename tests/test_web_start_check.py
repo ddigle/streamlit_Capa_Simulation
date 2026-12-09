@@ -146,6 +146,34 @@ def test_the_token_button_is_offered_to_a_real_developer_only(
     assert isinstance(button["disabled"], bool) and button["help"]
 
 
+def test_the_entry_cell_becomes_one_fact_line_after_the_report_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """입구 칸을 넣고 띄운 서버는 결과 파일 `entry` 칸을 입구 줄 하나로 보인다(바꾸는 날 런북이 보는
+    줄) — 사실 줄 끝 · 메모리 줄 앞. 칸이 없으면 줄도 없다(위 시험)."""
+    from capa_simulation.components import container_start_check as screen
+    from capa_simulation.io.container_start_report import read_container_start_report
+
+    entry = {"asked": "react", "used": "react", "reason": None, "detail": ""}
+    entry |= {"boot_failed": ["start_object_sync"], "attempts": 2}
+    _write_report(tmp_path, monkeypatch, json.dumps({**REPORT, "entry": entry}, ensure_ascii=False))
+    report = read_container_start_report()
+    assert report is not None
+
+    facts = [_text(line) for line in _section(_app())["facts"]]
+
+    after = facts[len(screen.report_fact_lines(report))]
+    assert after == (
+        "입구 · 새 화면(React) · 칸 CAPA_FRONTEND = react · 2번째 시도에 뜸 · "
+        "실패한 기동 단계 start_object_sync"
+    )
+    assert facts[len(screen.report_fact_lines(report)) + 1].startswith("메모리 지금 · ")
+    assert start_check_view.entry_lines() == [
+        "**입구** · 새 화면(React) · 칸 `CAPA_FRONTEND` = `react` · 2번째 시도에 뜸 · "
+        "실패한 기동 단계 `start_object_sync`"
+    ]
+
+
 def test_an_unreadable_report_is_its_own_branch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

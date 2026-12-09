@@ -22,12 +22,16 @@ Streamlit 을 들인다 — 떼어 내기는 지킴 밖 몫). 이 모듈 자체�
 - **부하**: 「화면 응답」 은 회차 대신 창구 요청 한 번의 시간이다 — `RequestLoad`(순수 ASGI)가
   `/api/v1/` 요청마다 `load_metrics.finish_run` 에 넣고, 「동시 세션」 칸은 최근 요청한 탭 수다.
   문턱 · 판정(`load_diagnostic.signal_of`)은 그대로다.
+- **입구 줄**(새 서버만): 시작 스크립트가 입구 칸(`CAPA_FRONTEND`)을 보고 남긴 결과 파일 `entry`
+  칸 — 뜬 입구 · 칸 값 · 몇 번째 시도에 떴나 · 실패한 기동 단계. 바꾸는 날 런북이 이 줄로 새
+  화면으로 떴는지 본다. 칸이 없으면(입구 칸 없이 띄움) 줄도 없다. 사실 줄 끝(메모리 줄 앞)에 둔다.
 - **지금 토큰**: 값 줄과, 실제 개발자면 「토큰 넣기」 단추 재료(넣기는 이미 있는
   `PUT /admin/bdq-login/token` — `admin_walls` 가 벽 · 감사 줄을 진다).
 """
 
 from __future__ import annotations
 
+import json
 import re
 import threading
 import time
@@ -137,6 +141,35 @@ class RequestLoad:
 
 
 # --------------------------------------------------------------------------- 값 줄
+ENTRY_LABELS: Final = {"react": "새 화면(React)", "streamlit": "지금 화면(Streamlit)"}
+
+
+def entry_lines() -> list[str]:
+    """결과 파일 `entry` 칸의 입구 줄(모듈 설명) — 칸이 없거나 꼴이 어긋나면 빈 목록. 값은 시작
+    스크립트 · 진입 모듈이 정한 낱말(입구 이름 · 기동 단계 이름)만 싣는다."""
+    from capa_simulation.io.container_start_report import report_path
+
+    try:
+        payload = json.loads(report_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    cell = payload.get("entry") if isinstance(payload, dict) else None
+    if not isinstance(cell, dict):
+        return []
+    asked = cell.get("asked")
+    parts = [
+        f"**입구** · {ENTRY_LABELS.get(str(cell.get('used')), '?')}",
+        f"칸 `CAPA_FRONTEND` = `{asked if asked in ENTRY_LABELS else '?'}`",
+    ]
+    attempts = cell.get("attempts")
+    if isinstance(attempts, int) and not isinstance(attempts, bool) and attempts > 1:
+        parts.append(f"{attempts}번째 시도에 뜸")
+    failed = [name for name in cell.get("boot_failed") or [] if isinstance(name, str)]
+    if failed:
+        parts.append("실패한 기동 단계 " + ", ".join(f"`{name}`" for name in failed))
+    return [" · ".join(parts)]
+
+
 def memory_lines() -> list[str]:
     """메모리 값 줄 — 지금 `memory_diagnostic.memory_lines` 의 차례, 첫 줄의 세션 칸만 탭 칸."""
     import capa_simulation.settings as settings
@@ -257,7 +290,7 @@ def section(*, developer: bool) -> dict[str, Any]:
             *screen.live_steps(),
         ),
     )
-    facts = [*screen.report_fact_lines(report), *memory_lines(), *load_lines()]
+    facts = [*screen.report_fact_lines(report), *entry_lines(), *memory_lines(), *load_lines()]
     token = token_part(developer=developer)
     caption = screen.report_origin_caption(report)
     missing = screen.missing_environment_line(report)

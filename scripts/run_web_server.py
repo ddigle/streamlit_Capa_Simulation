@@ -259,7 +259,9 @@ def serve_cdep(
                 hold()
                 continue
             break
-        cdep_entry.note_entry({"reason": None, "detail": "", "boot_failed": failed})
+        cdep_entry.note_entry(
+            {"reason": None, "detail": "", "boot_failed": failed, "attempts": attempt}
+        )
         if failed:
             _say("실패한 기동 단계: " + ", ".join(failed))
     finally:

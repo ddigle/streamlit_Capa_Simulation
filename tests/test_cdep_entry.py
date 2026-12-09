@@ -439,6 +439,7 @@ def test_the_new_entry_boots_in_order_and_serves_on_all_addresses(
     assert settings.DUCKDB_PATH == (cdep_data / host.SIMULATION_DB_NAME).resolve()
     cell = json.loads(report.read_text(encoding="utf-8"))["entry"]
     assert (cell["used"], cell["reason"], cell["boot_failed"]) == ("react", None, [])
+    assert cell["attempts"] == 1
 
 
 def test_a_boot_failure_holds_the_stage_and_tries_again_without_falling_back(
@@ -462,6 +463,8 @@ def test_a_boot_failure_holds_the_stage_and_tries_again_without_falling_back(
     assert events[-2:] == ["stage.close", "serve"]
     assert slept == [run_web_server.HOLD_SECONDS]
     assert FAILURE_CONFIG in container_stage.HUMAN_SCREENS
+    cell = json.loads(report.read_text(encoding="utf-8"))["entry"]
+    assert (cell["used"], cell["reason"], cell["attempts"]) == ("react", None, 2)
 
 
 def test_the_cdep_branch_refuses_a_data_folder_argument(capsys: pytest.CaptureFixture[str]) -> None:
