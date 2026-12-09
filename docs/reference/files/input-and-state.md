@@ -79,7 +79,8 @@
   - 회차를 멈춘 예외는 traceback 과 함께 로그에 남기되(`_log_failure_trace`), BigDataQuery 조회 실패(`BigDataQueryCallError`)면 예외
     사슬을 따라가지 않는다 — 감싼 패키지 원문(`__cause__`)에는 요청자 계정 · CUSTOM 원천 표 이름이 가리지 않은 채 든다. 그 실패를
     실행 기록에 쓰지 못한 줄도 문맥이 그 조회 실패라 같이 끊는다(`test_a_custom_query_failure_keeps_the_table_name_out_of_the_log`).
-- `src/capa_simulation/object_sync_worker.py` — 정본 버킷 동기화 일꾼. 앱의 둘째이자 마지막 배경 스레드다(5장 4·9장).
+- `src/capa_simulation/object_sync_worker.py` — 정본 버킷 동기화 일꾼. 지금 앱의 둘째이자 마지막 배경 스레드다(새 서버의
+  감사 큐 비우기 타이머는 9장 「배경 스레드」 · 5장 4).
   차례는 `object_sync_engine.py` 다. `capa_server.py` 가 세우고 `managed` + 부트 기록이 있을 때만 선다. 감사 기록기가 켜진
   서버면 감사 할 일(`audit/shipper.py` 의 `AuditTasks` — 비우기 10초 · 올리기 5분 또는 200줄 · 일별 묶음 · 미러)도 같은 고리가
   한다(새 스레드 없음). 감사 올리기는 DB 올리기보다 먼저고 DB 막힘과 상관없으며 그 실패는 감사 쪽이 삼킨다(DB 실패 수 ·

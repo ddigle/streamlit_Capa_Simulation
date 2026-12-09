@@ -159,7 +159,9 @@
   함수는 받은 그림만 그린다.
 - **배경 스레드에는 Streamlit 실행 문맥(ScriptRunContext)이 없다.** 그런 스레드는 공식버전 자동 갱신
   예약(`auto_update_scheduler.py` — 실행 줄 허락 `CAPA_AUTO_OFFICIAL_UPDATE=1` 이 있는 프로세스)과 동기화 일꾼
-  (`object_sync_worker.py` — `managed` + 시작 받기의 부트 기록이 있는 프로세스) 둘이다. 일꾼은 Streamlit 을 import 하지 않는다.
+  (`object_sync_worker.py` — `managed` + 시작 받기의 부트 기록이 있는 프로세스) 둘이고, 새 서버(`capa_simulation.api`)
+  에만 감사 큐 비우기 타이머(`api/audit_hooks.py` — 감사 기록이 켜진 `managed` 아닌 서버, 10초)가 하나 더 있다 — 지금
+  앱은 회차마다 비우는데 새 서버에는 회차가 없다. 일꾼 · 타이머는 Streamlit 을 import 하지 않는다.
   감사 기록이 켜진 서버면 일꾼이 같은 고리에서 감사 할 일(`audit/shipper.AuditTasks` — 비우기 10초 · 올리기 · 일별 묶음 · 미러)도
   하고, 그 실패는 감사 쪽이 삼킨다(DB 실패 수 · `SY-02` 를 건드리지 않는다). 감사를 위해 스레드를 더 세우지 않는다. 예약 안에서 `st.*` 화면 명령·`st.session_state`·`st.cache_data`/`st.cache_resource` 래퍼를 부르지
   않는다 — 계산은 순수 코어(`simulation_cache.full_capacity_outcome`·`calculate_securement_rate`), 등록은
