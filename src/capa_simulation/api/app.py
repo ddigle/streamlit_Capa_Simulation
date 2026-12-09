@@ -229,11 +229,16 @@ def shell_status_view(request: Request) -> JSONResponse:
         ref = calc_entry.parse_source(query.get("source"))
         start, end = query.get("from"), query.get("to")
         # 새로고침 뒤 첫 상태(질의 resume) — 그 탭이 쥔 편집본의 리비전으로 선다(상태 설계 3-3).
-        if ref.kind == "official" and scenario_save.RESUME_QUERY in query:
+        first_state = ref.kind == "official" and scenario_save.RESUME_QUERY in query
+        if first_state:
             ref, start, end = scenario_save.resume_source(query) or (ref, start, end)
         try:
             source = calc_entry.open_source(database(), ref)
             selected = calc_entry.selected_period(source, start, end)
+            # 탭은 이 답의 리비전으로 선다 — 불러올 때 본 최신을 적는다(뒤 상태 다시 받기는
+            # 리비전을 실어 오므로 적지 않는다).
+            if first_state:
+                scenario_save.note_first_state(source)
         except calc_entry.NoRevision:
             # 공식버전 없음 — 거절이 아니라 「올라온 리비전 없음」 머리 띠 · 조건 줄(지금 화면).
             source = None

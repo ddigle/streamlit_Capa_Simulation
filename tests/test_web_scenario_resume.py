@@ -119,7 +119,8 @@ def _discard(app: Any, tab: str = TAB) -> None:
 
 
 def test_a_reload_resumes_the_tab_on_the_revision_its_unsaved_edit_stands_on(host: Any) -> None:
-    official = str(_status(host)["meta"]["revision"])
+    # 탭의 첫 상태(질의 resume — 화면 queries.ts) — 서버가 그 탭이 불러올 때 본 최신을 적는다.
+    official = str(_status(host, "?resume=")["meta"]["revision"])
     other = _second_revision(host, official)
     assert other != official
     _reference_draft(host, other, 0.57, apply=True)

@@ -946,6 +946,14 @@ def test_a_loaded_revision_brings_its_preset_conditions_and_keeps_its_legacy_thr
     )
     assert field["value"] == home_view.process_field_value(len(shown), len(picker["options"]))
 
+    # 화면은 그 리비전을 불러온 탭에서 저장한다(불러오기 확인 — 서버가 불러올 때 본 최신을 적는다).
+    loaded = http(
+        scene.app,
+        "GET",
+        f"/api/v1/scenario-mgmt/activation?revision={revision}",
+        headers={"x-capa-tab": "w7-preset-tab"},
+    )
+    assert loaded.status == 200, loaded.body
     response = http(
         scene.app,
         "POST",

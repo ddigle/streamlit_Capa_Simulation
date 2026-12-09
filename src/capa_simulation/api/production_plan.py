@@ -409,7 +409,8 @@ def _table(request: Request) -> str:
 
 def _check_epoch(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> None:
     """「나중 저장 거절」(R4) — 쓰기는 화면이 본 편집본 판을 늘 싣는다. 빠지면 대조를 건너뛰지 않고
-    거절한다(직접 부른 요청 · 다른 화면이 같은 창구를 쓸 때도 대조가 선다)."""
+    거절한다(직접 부른 요청 · 다른 화면이 같은 창구를 쓸 때도 대조가 선다). 판을 싣지 않는 사이드바
+    팝업 저장만 이 대조 없이 「불러올 때 본 최신」 으로 거른다(`revision_save_sync`)."""
     expected = body.get("expected_epoch")
     if isinstance(expected, bool) or not isinstance(expected, int):
         raise PlanError(422, "epoch_missing", EPOCH_MISSING_TEXT)
@@ -1209,8 +1210,16 @@ def _preset(
     )
 
 
-def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[str, Any]:
-    """「신규 리비전 저장」 — 지금 `_render_revision_save` 의 저장 몫과 같은 판정 · 대조 · 글."""
+def revision_save_sync(
+    item: pw.PlanWorkspace, body: Mapping[str, Any], *, screen_epoch: bool = True
+) -> dict[str, Any]:
+    """「신규 리비전 저장」 — 지금 `_render_revision_save` 의 저장 몫과 같은 판정 · 대조 · 글.
+
+    대조는 둘이다. 편집본 판(`_check_epoch` — 생산 계획 화면은 늘 싣는다. 사이드바 팝업
+    `scenario_save.save` 는 싣지 않아 `screen_epoch=False` 로 부르고, 실어 오면 대조한다)과 그
+    편집본을 지을 때 실은 「불러올 때 본 최신」(`item.seen_latest` — 모르면 거절, 저장소가 쓰기
+    잠금 안에서 지금 최신과 견준다). 편집본 잠금을 기다리는 사이 앞 요청이 그 편집본을 저장 ·
+    버려 닫았으면 쓰지 않는다(겹친 둘째 요청 — 닫힌 편집본의 옛 내용을 다시 쓰지 않게)."""
     from capa_simulation.api import calc_entry
     from capa_simulation.api.static_capa_view import process_labels
     from capa_simulation.components.capacity_gate import revision_save_verdict
@@ -1242,7 +1251,10 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
         raise PlanError(403, *refused)
     include = home_include(body.get("include"))
     with item.lock:
-        _check_epoch(item, body)
+        if not scenario_edits.EDITS.live(item):
+            raise pw.WorkspaceError(404, "ws_not_found", scenario_edits.NOT_FOUND_TEXT)
+        if screen_epoch or body.get("expected_epoch") is not None:
+            _check_epoch(item, body)
         # 편집본은 기준 정보와 함께 쓰는 한 벌이다 — 두 화면의 적용이 이미 같은 표 위에 차례로
         # 쌓였다(지금 앱 `active_scenario`). 적용 전 편집은 두 화면 표 초안을 함께 센다.
         pending = view.pending_names(_pending_counts(item), item.staged is not None)
@@ -1333,6 +1345,17 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
             database, calc_entry.SourceRef("revision", saved.revision.revision_id)
         )
         fresh = pw.BOOK.open(item.user, item.tab, new_base, saved.revision.revision_id)
+        # 탭은 저장한 리비전으로 선다 — 본 최신은 방금 쓴 리비전이다(지금
+        # `activate_saved_revision`). 같은 누름을 다시 보낸 요청(옛 리비전)은 이 표지에 걸린다.
+        scenario_edits.EDITS.note_loaded(
+            item.user,
+            item.tab,
+            scenario_edits.LoadNote(
+                saved.revision.revision_id,
+                saved.scenario.scenario_id,
+                saved.revision.revision_id,
+            ),
+        )
         warning = None
         if verdict.message:
             from capa_simulation.components.required_exclusion_notice import REQUIRED_TAB_GOTO

@@ -15,9 +15,10 @@
   팝업 글.
 - **버리기**(`POST /scenario-edits/discard`): 「변경을 버리고 불러오기」 를 체크한 불러오기가
   리비전을 바꾸기 전에 부른다. 그 탭의 편집본과 두 화면 표 초안을 버린다(`FORGET_HOOKS`).
-- **저장**(`POST /scenario-edits/revision`): 그 리비전의 편집본(없으면 리비전 그대로 연다)을 한
-  리비전으로 저장한다(`production_plan.revision_save_sync` — 판정 · 대조 · 글이 지금
-  `_render_revision_save` 와 같다).
+- **저장**(`POST /scenario-edits/revision`): 그 리비전의 편집본(없으면 그 탭이 그 리비전에 서
+  있을 때만 리비전 그대로 연다)을 한 리비전으로 저장한다(`production_plan.revision_save_sync` —
+  판정 · 대조 · 글이 지금 `_render_revision_save` 와 같다). 대조 값은 그 탭이 불러올 때 본
+  최신이다(`save`).
 - **버리면 사라지는 것**(`has_work` — 저장하지 않은 편집 · 적용 전 편집)은 한 판정이다. 팝업의
   「변경을 버리고 불러오기」 확인(화면 `needsDiscard`) · 확인 없이 누른 불러오기 거절
   (`scenario_mgmt` 불러오기 확인 창구) · 새로고침 뒤 이어 쓰기(`resume_source`)가 함께 쓴다 — 셋이
@@ -165,6 +166,23 @@ def resume_source(query: Mapping[str, str]) -> tuple[Any, str | None, str | None
         if not all(_month_text(value) for value in (start, end) if value is not None):
             start = end = None
     return SourceRef("draft", held.edit_id), start, end
+
+
+def note_first_state(source: CalcSource) -> None:
+    """껍데기 첫 상태(질의 `resume` — 화면이 아직 리비전을 세우지 않은 탭)가 탭을 세운 리비전을
+    「불러온」 것으로 적는다(`scenario_edits.note_loaded`). 이어 쓰는 편집본이면 그 편집본이 든 본
+    최신을 그대로 적는다 — 새로고침은 불러오기가 아니어서 지금 최신으로 바꾸면 그 사이 남의 저장을
+    본 것이 된다. 그 밖(최신 공식버전)은 지금 저장소의 최신이다."""
+    if source.source.kind == "draft":
+        user, tab = _who()
+        held = scenario_edits.EDITS.find(user=user, tab=tab, revision_id=source.revision_id)
+        if held is None or held.seen_latest is None:
+            return
+        scenario_edits.note_loaded(
+            source.database, source.scenario_id, source.revision_id, held.seen_latest
+        )
+        return
+    scenario_edits.note_loaded(source.database, source.scenario_id, source.revision_id)
 
 
 def _month_text(value: str) -> bool:
@@ -321,15 +339,34 @@ def standard_target_fields(raw: Any) -> dict[str, Any] | None:
 
 def save(body: Mapping[str, Any]) -> dict[str, Any]:
     """그 리비전의 편집본을 한 리비전으로 — 생산 계획 신규 리비전 저장과 같은 판정 · 글. 본문
-    `standard_target` 이 있으면 새 리비전 프리셋의 표준 목표 여섯 칸을 그것으로(B04)."""
-    from capa_simulation.api import production_plan
+    `standard_target` 이 있으면 새 리비전 프리셋의 표준 목표 여섯 칸을 그것으로(B04).
 
+    **대조**는 그 탭이 그 리비전을 불러올 때 본 최신이다(지금 `_render_revision_save` 의
+    `seen_latest_revision_id` — 규칙 5장 25). 그 탭이 그 리비전 위에 편집본을 쥐지 않았고 그
+    리비전에 서 있지도 않으면(같은 누름을 다시 보낸 요청 — 첫 저장이 탭을 새 리비전으로 옮겼다 ·
+    불러오지 않은 탭 · 서버가 다시 선 뒤) 편집본을 짓지 않고 「다시 불러와」 로 거절한다 — 지으면 그
+    탭이 쥔 새 리비전 편집본을 버리고, 옛 리비전 내용이 새 최신으로 서 첫 저장을 말없이 되돌린다.
+    팝업은 편집본 판(`expected_epoch`)을 싣지 않는다(화면 몫 — 실으면 대조한다). 서버 판으로 채워
+    대조한 척하지 않는다."""
+    from capa_simulation.api import production_plan
+    from capa_simulation.api.write_gate import grade_refusal
+    from capa_simulation.components.write_guard import SEEN_MISSING_MESSAGE
+
+    # 등급 벽이 먼저다(열람에게 「다시 불러와」 가 아니라 등급 거절) — 저장 몫도 한 번 더 본다.
+    refused = grade_refusal("scenario.revision_save")
+    if refused is not None:
+        raise production_plan.PlanError(403, *refused)
     body = {**body, "standard_target": standard_target_fields(body.get("standard_target"))}
     source = body.get("source")
-    item = production_plan._open_workspace(source if isinstance(source, str) else None)
-    if body.get("expected_epoch") is None:
-        body = {**body, "expected_epoch": item.epoch}
-    return production_plan._refusable(item, lambda: production_plan.revision_save_sync(item, body))
+    base = production_plan._open_base(source if isinstance(source, str) else None)
+    user, tab = _who()
+    held = scenario_edits.EDITS.find(user=user, tab=tab, revision_id=base.revision_id)
+    if held is None and scenario_edits.EDITS.seen_for(user, tab, base.revision_id) is None:
+        return {"refusal": {"code": "seen_missing", "text": SEEN_MISSING_MESSAGE}}
+    item = scenario_edits.open_for(base)
+    return production_plan._refusable(
+        item, lambda: production_plan.revision_save_sync(item, body, screen_epoch=False)
+    )
 
 
 # --------------------------------------------------------------------------- 창구

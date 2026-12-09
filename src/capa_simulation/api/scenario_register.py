@@ -58,6 +58,7 @@ from capa_simulation.api.scenario_mgmt import (
     _database,
     _envelope,
     _handled,
+    _note_loaded,
     _notice,
     _plain,
     _posting,
@@ -845,6 +846,8 @@ def db_save_route(request: Request, body: Mapping[str, Any]) -> Response:
 
     discarded = bool(scenario_save.discard()["discarded"])
     snapshot = registration.snapshot
+    # 화면은 새 시나리오의 리비전으로 선다 — 그 탭의 「불러올 때 본 최신」 을 적는다.
+    _note_loaded(snapshot)
     return _envelope(
         {
             "scenario_id": snapshot.scenario.scenario_id,
@@ -1168,6 +1171,8 @@ def csv_save_route(request: Request, body: Mapping[str, Any]) -> Response:
 
     discarded = bool(scenario_save.discard()["discarded"])
     snapshot = registration.snapshot
+    # 화면은 새 시나리오의 리비전으로 선다 — 그 탭의 「불러올 때 본 최신」 을 적는다.
+    _note_loaded(snapshot)
     return _envelope(
         {
             "scenario_id": snapshot.scenario.scenario_id,

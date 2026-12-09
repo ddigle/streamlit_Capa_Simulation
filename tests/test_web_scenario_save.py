@@ -47,9 +47,13 @@ def host(tmp_path_factory: pytest.TempPathFactory) -> Any:
     calc_entry.forget_rechecks()
 
 
-def _call(app: Any, method: str, path: str, body: Any = None, tab: str = TAB) -> tuple[int, Any]:
+def _call(
+    app: Any, method: str, path: str, body: Any = None, tab: str = TAB, key: str | None = None
+) -> tuple[int, Any]:
     raw = b"" if body is None else json.dumps(body).encode("utf-8")
     headers = {"content-type": "application/json", "x-capa-tab": tab}
+    if key is not None:
+        headers["idempotency-key"] = key
     response = http(app, method, "/api/v1" + path, headers=headers, body=raw)
     return response.status, json.loads(response.body)
 
@@ -75,15 +79,21 @@ def _first_value(shell: dict[str, Any]) -> tuple[int, int, float]:
     raise AssertionError("값 칸이 없다")
 
 
-def _revision(app: Any) -> str:
-    status, body = _call(app, "GET", "/shell/status")
+def _revision(app: Any, tab: str = TAB) -> str:
+    """탭의 첫 상태(질의 resume — 화면 `api/queries.ts`) — 탭이 선 리비전. 서버는 그 탭이 그
+    리비전을 불러올 때 본 최신을 적는다."""
+    status, body = _call(app, "GET", "/shell/status?resume=", tab=tab)
     assert status == 200, body
     return str(body["data"]["meta"]["revision"])
 
 
-def _reference_apply(app: Any, revision: str, table: str, value: float) -> dict[str, Any]:
+def _reference_apply(
+    app: Any, revision: str, table: str, value: float, tab: str = TAB
+) -> dict[str, Any]:
     source = f"revision:{revision}"
-    status, body = _call(app, "POST", "/reference-data/grids", {"table": table, "source": source})
+    status, body = _call(
+        app, "POST", "/reference-data/grids", {"table": table, "source": source}, tab
+    )
     assert status == 200, body
     state: dict[str, Any] = body["data"]
     status, body = _call(
@@ -91,6 +101,7 @@ def _reference_apply(app: Any, revision: str, table: str, value: float) -> dict[
         "POST",
         f"/grid-drafts/{state['draft_id']}/ops",
         {"mount": "m1", "known_rev": state["rev"], "ops": [_op(state, 1, 0, 0, value)]},
+        tab,
     )
     assert status == 200, body
     status, body = _call(
@@ -98,6 +109,7 @@ def _reference_apply(app: Any, revision: str, table: str, value: float) -> dict[
         "POST",
         f"/reference-data/grids/{state['draft_id']}/apply",
         {"expected_rev": body["data"]["rev"]},
+        tab,
     )
     assert status == 200 and body["data"]["applied_now"] is True, body
     return state
@@ -269,8 +281,8 @@ def test_both_screens_changing_one_table_save_once_with_both(host: Any) -> None:
     from capa_simulation.api import plan_workspace, reference_data
     from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation
 
-    revision = _revision(host)
     tab = "overlaptab"
+    revision = _revision(host, tab)
     status, body = _call(host, "POST", "/plan/workspaces", {"source": f"revision:{revision}"}, tab)
     base = f"/plan/workspaces/{body['data']['ws']}"
     status, body = _call(host, "GET", f"{base}/virtual-product", None, tab)
@@ -449,3 +461,206 @@ def test_the_home_process_filter_rides_into_the_saved_preset(host: Any) -> None:
     assert status == 200 and body["data"]["saved"] is True, body
     saved = repository.load_revision(body["data"]["revision_id"]).preset
     assert saved.included_processes == (keep,)
+
+
+# -------------------- 「새 리비전 저장」 둘째 요청 · 낡은 탭 — 불러올 때 본 최신(규칙 5장 25)
+#
+# 화면(`api/scenarioEdits.ts`)은 요청마다 새 Idempotency-Key 를 실어 열쇠 거름이 둘째 요청을 잡지
+# 않는다. 거르는 것은 그 탭이 리비전을 불러올 때 본 최신(지금 `seen_latest_revision_id`)이다 —
+# 저장하는 순간 저장소에 물어 채우면 같은 누름의 둘째 요청 · 낡은 탭이 남의(제) 저장을 되돌린다.
+
+
+def _cell(revision_id: str, state: dict[str, Any]) -> float:
+    """그 리비전 RQ_RUN_RATE 의 편집 표 첫 칸 값."""
+    from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation
+
+    snapshot = load_scenario_snapshot_for_activation(
+        str(settings.DUCKDB_PATH.resolve()), revision_id
+    )
+    frame = snapshot.tables["RQ_RUN_RATE"]
+    month = int(state["shell"]["valueCols"][0])
+    process, mass = state["shell"]["keys"][0].split("\x1f")[:2]
+    hit = frame[
+        (frame["공정"].astype(str) == process)
+        & (frame["양산구분"].astype(str) == mass)
+        & (frame["생산계획년월"].astype(int) == month)
+    ]
+    values = hit[_value_column("RQ_RUN_RATE")].astype(float).round(6).tolist()
+    assert len(values) == 1, values
+    return float(values[0])
+
+
+def _head(revision_id: str) -> tuple[str, int]:
+    """그 리비전이 든 시나리오의 (지금 최신 리비전 id, 리비전 수)."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    repository = get_scenario_repository(str(settings.DUCKDB_PATH.resolve()))
+    scenario_id = repository.load_revision(revision_id).scenario.scenario_id
+    listed = repository.list_scenarios(include_archived=True)
+    head = next(item for item in listed if item.scenario_id == scenario_id).active_revision_id
+    return str(head), len(repository.list_revisions(scenario_id))
+
+
+def _counted_revision_saves(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    calls: list[str] = []
+    original = DuckDBScenarioRepository.save_revision
+
+    def counted(self: DuckDBScenarioRepository, scenario_id: str, *args: Any, **kwargs: Any) -> Any:
+        calls.append(scenario_id)
+        return original(self, scenario_id, *args, **kwargs)
+
+    monkeypatch.setattr(DuckDBScenarioRepository, "save_revision", counted)
+    return calls
+
+
+def test_a_resent_sidebar_save_does_not_write_the_old_revision_again(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 누름을 다른 열쇠로 한 번 더 보내도 쓰지 않는다 — 첫 저장이 탭을 새 리비전으로 옮겨,
+    옛 리비전을 가리키는 둘째 요청은 그 탭이 서 있지 않은 리비전이다(「다시 불러와」). 옛 내용이 새
+    최신으로 서 첫 저장을 되돌리지 않고, 탭이 쥔 새 리비전 편집본도 그대로다."""
+    tab = "resendtab"
+    revision = _revision(host, tab)
+    state = _reference_apply(host, revision, "RQ_RUN_RATE", 0.777, tab)
+    payload = {"source": f"revision:{revision}", "name": "다시 보낸 누름", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="press-1")
+    assert status == 200 and body["data"]["saved"] is True, body
+    saved_id = body["data"]["revision_id"]
+    assert _cell(saved_id, state) == 0.777
+    head = _head(saved_id)
+    assert head[0] == saved_id
+
+    calls = _counted_revision_saves(monkeypatch)
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab, key="press-2")
+    assert status == 200 and body["data"].get("saved") is not True, body
+    assert body["data"]["refusal"]["code"] == "seen_missing", body
+    assert calls == []
+    assert _head(saved_id) == head
+    assert _cell(head[0], state) == 0.777
+    held = scenario_edits.EDITS.held(user="", tab=tab)
+    assert [(item.revision_id, item.dirty) for item in held] == [(saved_id, False)]
+
+
+def test_a_tab_loaded_before_another_save_does_not_save_its_old_revision_over_it(
+    host: Any,
+) -> None:
+    """다른 탭이 저장하기 전에 불러온 탭(한 번도 쓰지 않음)이 옛 리비전을 편집 없이 저장해도 그
+    저장을 되돌리지 않는다 — 불러올 때 본 최신이 지금 최신이 아니다(충돌)."""
+    stale, fresh = "staletab", "freshtab"
+    revision = _revision(host, stale)
+    assert _revision(host, fresh) == revision
+    state = _reference_apply(host, revision, "RQ_RUN_RATE", 0.555, fresh)
+    status, body = _call(
+        host,
+        "POST",
+        "/scenario-edits/revision",
+        {"source": f"revision:{revision}", "name": "먼저 저장", "note": ""},
+        fresh,
+    )
+    assert status == 200 and body["data"]["saved"] is True, body
+    head = _head(body["data"]["revision_id"])
+
+    status, body = _call(
+        host,
+        "POST",
+        "/scenario-edits/revision",
+        {"source": f"revision:{revision}", "name": "낡은 탭", "note": ""},
+        stale,
+    )
+    assert status == 409 and body["error"] == "conflict", body
+    assert _head(revision) == head
+    assert _cell(head[0], state) == 0.555
+
+
+def test_a_tab_that_never_loaded_the_revision_does_not_save_it(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """그 리비전을 불러오지 않은 탭(서버가 다시 선 뒤 · 직접 부른 요청)의 저장은 지금 최신으로
+    대체하지 않고 「다시 불러와」 로 막는다 — 편집본도 짓지 않는다."""
+    revision = _revision(host)
+    calls = _counted_revision_saves(monkeypatch)
+    status, body = _call(
+        host,
+        "POST",
+        "/scenario-edits/revision",
+        {"source": f"revision:{revision}", "name": "모르는 탭", "note": ""},
+        "unloadedtab",
+    )
+    assert status == 200 and body["data"]["refusal"]["code"] == "seen_missing", body
+    assert calls == []
+    assert scenario_edits.EDITS.held(user="", tab="unloadedtab") == []
+
+
+def test_loading_an_old_revision_and_saving_it_unedited_still_saves(host: Any) -> None:
+    """정상 길 — 옛 리비전을 불러오기(확인 창구)로 다시 불러와 편집 없이 새 리비전으로 저장하면
+    선다(불러올 때 본 최신이 지금 최신이다)."""
+    tab = "reloadtab"
+    official = _revision(host, "reloadprobe")
+    head, count = _head(official)
+    assert head != official, "앞 시험이 옛 리비전 뒤에 저장을 더했다"
+    status, body = _call(host, "GET", f"/scenario-mgmt/activation?revision={official}", None, tab)
+    assert status == 200, body
+    status, body = _call(
+        host,
+        "POST",
+        "/scenario-edits/revision",
+        {"source": f"revision:{official}", "name": "옛 리비전 다시", "note": ""},
+        tab,
+    )
+    assert status == 200 and body["data"]["saved"] is True, body
+    assert _head(official) == (body["data"]["revision_id"], count + 1)
+
+
+def test_a_second_request_during_the_first_sidebar_save_writes_once(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 누름의 둘째 요청이 첫 요청의 저장소 쓰기 **도중에** 와도 쓰기는 한 번이다 — 둘째는 첫
+    쓰기가 끝나기 전에 답하지 않고, 닫힌 편집본의 옛 내용을 다시 쓰지 않으며 제 저장을 「다른
+    사람이 먼저 저장」 으로 알리지 않는다."""
+    import threading
+    import time
+
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    tab = "overlapsave"
+    revision = _revision(host, tab)
+    state = _reference_apply(host, revision, "RQ_RUN_RATE", 0.333, tab)
+    calls: list[str] = []
+    entered = threading.Event()
+    release = threading.Event()
+    original = DuckDBScenarioRepository.save_revision
+
+    def held(self: DuckDBScenarioRepository, scenario_id: str, *args: Any, **kwargs: Any) -> Any:
+        calls.append(scenario_id)
+        entered.set()
+        release.wait(30)
+        return original(self, scenario_id, *args, **kwargs)
+
+    monkeypatch.setattr(DuckDBScenarioRepository, "save_revision", held)
+    payload = {"source": f"revision:{revision}", "name": "겹친 누름", "note": ""}
+    answers: dict[str, tuple[int, Any]] = {}
+
+    def send(name: str, key: str) -> None:
+        answers[name] = _call(host, "POST", "/scenario-edits/revision", payload, tab, key=key)
+
+    first = threading.Thread(target=send, args=("first", "overlap-1"))
+    first.start()
+    try:
+        assert entered.wait(30)
+        second = threading.Thread(target=send, args=("second", "overlap-2"))
+        second.start()
+        time.sleep(0.5)
+        assert second.is_alive()  # 첫 쓰기가 끝나기 전에는 답하지 않는다
+    finally:
+        release.set()
+    first.join(60)
+    second.join(60)
+
+    assert answers["first"][1]["data"]["saved"] is True, answers
+    saved_id = answers["first"][1]["data"]["revision_id"]
+    assert len(calls) == 1, calls
+    assert _head(saved_id)[0] == saved_id and _cell(saved_id, state) == 0.333
+    text = json.dumps(answers["second"][1], ensure_ascii=False)
+    assert '"saved": true' not in text and "다른 사람이 먼저" not in text, text

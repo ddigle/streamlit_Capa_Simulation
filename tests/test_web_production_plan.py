@@ -183,14 +183,26 @@ def _get(app: Any, target: str) -> tuple[int, Any]:
     return response.status, json.loads(response.body)
 
 
+# 화면의 쓰기는 늘 탭 표지(X-Capa-Tab)를 싣는다 — 탭을 따로 주지 않은 시험 쓰기의 탭.
+PLAN_TAB = "plantab"
+
+
 def _post(
-    app: Any, target: str, body: dict[str, Any], *, tab: str | None = None
+    app: Any, target: str, body: dict[str, Any], *, tab: str | None = PLAN_TAB
 ) -> tuple[int, Any]:
     headers = {"content-type": "application/json"}
     if tab is not None:
         headers["x-capa-tab"] = tab
     response = http(app, "POST", target, body=json.dumps(body).encode("utf-8"), headers=headers)
     return response.status, json.loads(response.body)
+
+
+def _load(app: Any, tab: str = PLAN_TAB) -> str:
+    """탭의 첫 상태(질의 resume — 화면 `api/queries.ts`) — 탭이 선 리비전. 서버는 그 탭이 그
+    리비전을 불러올 때 본 최신을 적는다(신규 리비전 저장의 대조 값)."""
+    response = http(app, "GET", "/api/v1/shell/status?resume=", headers={"x-capa-tab": tab})
+    assert response.status == 200, response.body
+    return str(json.loads(response.body)["data"]["meta"]["revision"])
 
 
 def test_the_views_serve_registry_blocks(host: Any) -> None:
@@ -268,6 +280,7 @@ def test_edit_apply_refuse_paste_register_and_save_end_to_end(host: Any) -> None
         load_scenario_snapshot_for_activation,
     )
 
+    _load(host)
     status, body = _post(host, "/api/v1/plan/workspaces", {})
     assert status == 200
     ws = body["data"]
@@ -498,6 +511,7 @@ def test_yield_apply_keeps_the_plan_draft_and_saves_into_rq_yld(host: Any) -> No
     from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation
 
     tab = "yieldtab"
+    _load(host, tab)
     status, body = _post(host, "/api/v1/plan/workspaces", {}, tab=tab)
     ws = body["data"]
     base = f"/api/v1/plan/workspaces/{ws['ws']}"
@@ -574,6 +588,7 @@ def test_a_later_save_from_another_tab_is_refused(host: Any) -> None:
     R4 「나중 저장 거절」)."""
     opened = {}
     for tab in ("tabfirst", "tabsecond"):
+        _load(host, tab)
         status, body = _post(host, "/api/v1/plan/workspaces", {}, tab=tab)
         opened[tab] = body["data"]
     assert opened["tabfirst"]["ws"] != opened["tabsecond"]["ws"]

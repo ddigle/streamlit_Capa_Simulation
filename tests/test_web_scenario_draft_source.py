@@ -91,7 +91,9 @@ def _first_value(shell: dict[str, Any]) -> tuple[int, int, float]:
 
 
 def _revision(app: Any, tab: str = TAB) -> str:
-    status, body = _call(app, "GET", "/shell/status", tab=tab)
+    """탭의 첫 상태(질의 resume — 화면 `api/queries.ts`) — 탭이 선 리비전. 서버는 그 탭이 그
+    리비전을 불러올 때 본 최신을 적는다(신규 리비전 저장의 대조 값)."""
+    status, body = _call(app, "GET", "/shell/status?resume=", tab=tab)
     assert status == 200, body
     return str(body["data"]["meta"]["revision"])
 

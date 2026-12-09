@@ -838,7 +838,9 @@ def activation_route(request: Request) -> Response:
 
 def activation_payload(scenario: str, revision: str) -> dict[str, Any]:
     """불러오기 확인 몫(사이드바 팝업 · 시나리오 관리 · HOME 주요 Case 칩이 함께 쓴다). 막히면
-    `Refused`."""
+    `Refused`. 통과하면 화면이 그 리비전으로 서므로 요청한 탭의 「불러올 때 본 최신」 을 스냅샷
+    머리(열 때 새로 읽음)로 적는다(`scenario_edits.note_loaded` — 지금
+    `activate_persisted_snapshot`)."""
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.scenario_management import (
         ARCHIVE_GONE_MESSAGE,
@@ -866,6 +868,7 @@ def activation_payload(scenario: str, revision: str) -> dict[str, Any]:
 
     source = calc_entry.open_source(_database(), calc_entry.SourceRef("revision", revision))
     period = calc_entry.selected_period(source, None, None)
+    _note_loaded(snapshot)
     name = snapshot.scenario.scenario_name
     no = snapshot.revision.revision_no
     message = f"{literal_markdown(name)} r{no}{object_particle(str(no))} 불러왔습니다."
@@ -875,6 +878,19 @@ def activation_payload(scenario: str, revision: str) -> dict[str, Any]:
         "period": list(period),
         "notices": [_notice("success", _plain(message))],
     }
+
+
+def _note_loaded(snapshot: Any) -> None:
+    """화면이 `snapshot` 의 리비전으로 선다(불러오기 · 복제 · 등록) — 요청한 탭의 「불러올 때 본
+    최신」 을 그 스냅샷 머리의 최신으로 적는다."""
+    from capa_simulation.api import scenario_edits
+
+    scenario_edits.note_loaded(
+        _database(),
+        snapshot.scenario.scenario_id,
+        snapshot.revision.revision_id,
+        str(snapshot.scenario.active_revision_id),
+    )
 
 
 # --------------------------------------------------------------------------- 공식 이력 · 보관함
@@ -1517,6 +1533,8 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
         raise Refused(409, "create_refused", str(error)) from error
     scenario_save.forget_carried(plan, edit)
     _forget_rechecks()
+    # 화면은 새 시나리오의 초기 리비전으로 선다(지금 활성화).
+    _note_loaded(snapshot)
     name = snapshot.scenario.scenario_name
     notices = [
         _notice(
