@@ -193,16 +193,17 @@ def load_guest_settings(entry: Path = CURRENT_ENTRY) -> None:
     읽는다 — 기본값 → `~/.streamlit` → 띄운 폴더 → 진입 파일 폴더의 `config.toml` → 비밀 칸
     환경변수 → 옵션(환경변수). 진입 파일 자리(`config._main_script_path`)는 `entry` 다 — `st.App`
     이 손님 주 스크립트 폴더(`src/capa_simulation/`)로 잡기 전에 둔다. CLI 줄의 `--server.port` 는
-    손님에 뜻이 없어 싣지 않는다(포트는 새 서버 uvicorn 몫)."""
-    import click
+    손님에 뜻이 없어 싣지 않는다(포트는 새 서버 uvicorn 몫). click 은 코어 직접 의존이 아니라
+    `click` 을 들이지 않고 Streamlit CLI 객체가 쥔 문맥 꼴(`context_class`)과 칸 종류
+    (`param_type_name`)로 같은 일을 한다."""
     from streamlit import config
     from streamlit.web import bootstrap, cli
 
     config._main_script_path = str(entry)
-    group = click.Context(cli.main, info_name="streamlit", **cli.main.context_settings)
+    group = cli.main.context_class(cli.main, info_name="streamlit", **cli.main.context_settings)
     run = cli.main_run
     context = run.make_context("run", [str(entry)], parent=group)
-    options = {param.name for param in run.params if isinstance(param, click.Option)}
+    options = {param.name for param in run.params if param.param_type_name == "option"}
     bootstrap.load_config_options({k: v for k, v in context.params.items() if k in options})
 
 
