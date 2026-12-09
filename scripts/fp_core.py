@@ -471,7 +471,8 @@ def moment_cell(value: Any, pattern: str) -> str | None:
         stamp = pd.Timestamp(value)
     except (TypeError, ValueError):
         return None
-    if stamp is pd.NaT:
+    # 빈 날짜 글(「NaT」 · 「」)이면 생성자가 NaT 를 돌려준다(스텁은 Timestamp 만 적는다).
+    if pd.isna(stamp):
         return ""
     if stamp.tzinfo is not None:
         stamp = stamp.tz_convert("UTC").tz_localize(None)
