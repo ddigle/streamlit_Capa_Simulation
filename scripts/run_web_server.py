@@ -37,10 +37,12 @@ uvicorn 기본값 가운데 운영에서 틀리는 셋을 여기서 못박는다
 2. 띄울지 판정(`cdep_entry.preflight` — 비밀값을 빼기 전) → 기동 차례(`cdep_entry.start_services`
    — 선 뒤에는 다시 부르지 않는다) → 앱 세우기. **어디서 멈춰도 지금 입구(Streamlit)로 물러서지
    않는다**(사용자 12-09 지시 「React 로만 구성」 — 실패 시험은 사내 PC 사본에서 한다). 결과 파일
-   `entry` 칸에 까닭 낱말
-   (`start_refused` · `boot_failed`)을 남기고, 임시 응답을 「점검 중」(설정 갈래)으로 쥔 채
-   `HOLD_SECONDS` 마다 다시 해 본다. 프로세스는 끝나지 않는다(PID 1 이 끝나 C-DEP 가 되풀이해 띄우며
-   받기를 되풀이하는 길을 막는다). 되돌리기는 입구 칸을 걷고 CI/CD 다.
+   `entry` 칸에 까닭 낱말(`start_refused` · `boot_failed`)과 까닭 코드(`entry_code` — 값 · 경로 없는
+   짧은 낱말)를 남기고, 임시 응답을 「점검 중」(설정 갈래)으로 쥔 채 `HOLD_SECONDS` 마다 다시 해
+   본다. 그 화면은 판정 거절 · 기동 실패 · DB 마이그레이션 멈춤을 제목으로 가르고 코드 · 되돌리는
+   손을 싣는다(`container_stage.EntryHold`). 이 동안 상태 검사는 200 이라 CI/CD 는 성공으로 보인다.
+   프로세스는 끝나지 않는다(PID 1 이 끝나 C-DEP 가 되풀이해 띄우며 받기를 되풀이하는 길을 막는다).
+   되돌리기는 입구 칸을 걷고 CI/CD 다.
 3. 임시 응답을 닫고 uvicorn 이 같은 포트를 잡는다(수명 훅이 「앱 응답까지 n초」 끝 표를 남긴다).
 """
 
@@ -48,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import time
 from collections.abc import AsyncIterator, Callable, Mapping, MutableMapping, Sequence
@@ -70,9 +73,17 @@ GRACEFUL_SHUTDOWN_SECONDS = 5
 # 간격(시작 스크립트의 사람 갈래 물러남과 같은 값).
 HOLD_SECONDS = 300
 CDEP_PREFIX = "[cdep_entry]"
-# 판정 거절의 까닭 낱말 — 진입 모듈의 `REASON_START_REFUSED` 와 같다(시험이 맞댄다). 진입 모듈을 못
-# 불러와도 쓰게 여기 따로 둔다.
+# 판정 거절 · 기동 실패의 까닭 낱말 — 진입 모듈의 `REASON_START_REFUSED` · `REASON_BOOT_FAILED` 와
+# 같다(시험이 맞댄다). 진입 모듈을 못 불러와도 쓰게 여기 따로 둔다.
 REASON_START_REFUSED = "start_refused"
+REASON_BOOT_FAILED = "boot_failed"
+# 까닭 코드(`entry_code`) — 불러오기 실패의 머리와, 코드를 달지 않은 뜻밖의 예외가 난 자리의 머리
+# (판정 · 기동 차례 · 앱 세우기).
+CODE_IMPORT = "import_error"
+PHASE_PREFLIGHT = "preflight"
+PHASE_BOOT = "boot"
+PHASE_BUILD = "build"
+_MODULE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 # 스레드 풀 상한 — 지금 Streamlit 앱 서버의 값(`starlette_server_config`
 # `.ANYIO_STATIC_FILE_THREAD_TOKENS` — 시험이 맞댄다). 손님이 같은 값을 세워 기동 뒤 바뀌지 않는다.
 THREAD_TOKENS = 28
@@ -171,14 +182,43 @@ def _refusal_line(error: BaseException) -> str:
     return detail_line(error) if isinstance(error, HostStartError) else type(error).__name__
 
 
-def _note_hold(reason: str, line: str) -> None:
-    """결과 파일 `entry` 칸에 「점검 중」 을 쥔 까닭을 남긴다 — 진입 모듈을 못 불러왔으면 진행
-    줄만."""
+def entry_code(error: BaseException, phase: str) -> str:
+    """까닭 코드 — 「점검 중」 화면 · 결과 파일 `entry` 칸에 싣는 값 · 경로 · 비밀값 없는 짧은 낱말.
+
+    불러오기 실패는 `import_error:<모듈>`(진입 모듈을 못 불러와도 이 파일이 가른다), 판정 · 앱
+    세우기가 단 코드(`HostStartError.code` — `missing_setting:<칸 이름>` ·
+    `migration:<DB>-<번호>` · `data_place:<갈래>` · `plug:session_gate`)는 그대로, 그 밖은
+    `<phase>:<예외 종류>` 다(기동 차례에서 올라오는 예외는 통합인증 기동뿐 — `boot:<예외 종류>`)."""
+    if isinstance(error, ImportError):
+        name = error.name or ""
+        return f"{CODE_IMPORT}:{name}" if _MODULE_NAME.fullmatch(name) else CODE_IMPORT
+    try:
+        from capa_simulation.api.host import HostStartError
+    except Exception:
+        return f"{phase}:{type(error).__name__}"
+    if isinstance(error, HostStartError) and error.code:
+        return error.code
+    return f"{phase}:{type(error).__name__}"
+
+
+def _note_hold(reason: str, code: str, line: str) -> None:
+    """결과 파일 `entry` 칸에 「점검 중」 을 쥔 까닭(낱말 · 코드 · 한 줄)을 남긴다 — 진입 모듈을 못
+    불러왔으면 진행 줄만."""
     try:
         from capa_simulation.api import cdep_entry
     except Exception:
         return
-    cdep_entry.note_entry({"reason": reason, "detail": line})
+    cdep_entry.note_entry({"reason": reason, "code": code, "detail": line})
+
+
+def _entry_hold(reason: str, code: str) -> Any:
+    """임시 응답에 넘길 까닭(`container_stage.EntryHold` — 화면이 판정 거절 · 기동 실패 · DB
+    마이그레이션 멈춤을 가르고 코드를 싣는다). 못 불러오면 None(설정 갈래 판 그대로)."""
+    try:
+        import container_stage
+    except Exception:
+        return None
+    return container_stage.EntryHold(reason, code)
 
 
 def _say(text: str) -> None:
@@ -224,9 +264,10 @@ def serve_cdep(
     stage = open_stage(port, dict(env))
     attempt = 1
 
-    def hold() -> None:
+    def hold(reason: str, code: str) -> None:
         nonlocal attempt
-        stage.fail(attempt, hold_kind(), wait_seconds=HOLD_SECONDS)
+        entry = _entry_hold(reason, code)
+        stage.fail(attempt, hold_kind(), wait_seconds=HOLD_SECONDS, entry=entry)
         sleep(HOLD_SECONDS)
         attempt += 1
         stage.attempt(attempt)
@@ -240,9 +281,10 @@ def serve_cdep(
                 plan = cdep_entry.preflight(env)
             except Exception as error:
                 line = _refusal_line(error)
-                _note_hold(REASON_START_REFUSED, line)
-                _say(f"새 입구를 띄우지 않음 — 점검 중으로 쥐고 다시 해 봄: {line}")
-                hold()
+                code = entry_code(error, PHASE_PREFLIGHT)
+                _note_hold(REASON_START_REFUSED, code, line)
+                _say(f"새 입구를 띄우지 않음({code}) — 점검 중으로 쥐고 다시 해 봄: {line}")
+                hold(REASON_START_REFUSED, code)
                 continue
             break
         # 기동 차례 · 앱 세우기 — 통합인증 기동이 비밀값을 환경에서 뺀다. 기동 차례는 한 번 선
@@ -260,15 +302,14 @@ def serve_cdep(
                     plan, www=Path(args.www), lifespan=cdep_entry.ready_lifespan(thread_limit)
                 )
             except Exception as error:
-                cdep_entry.note_entry(
-                    {"reason": cdep_entry.REASON_BOOT_FAILED, "detail": type(error).__name__}
-                )
-                _say(f"새 입구 기동이 멈춤({type(error).__name__}) — 점검 중으로 쥐고 다시 해 봄")
-                hold()
+                code = entry_code(error, PHASE_BUILD if services_up else PHASE_BOOT)
+                _note_hold(REASON_BOOT_FAILED, code, type(error).__name__)
+                _say(f"새 입구 기동이 멈춤({code}) — 점검 중으로 쥐고 다시 해 봄")
+                hold(REASON_BOOT_FAILED, code)
                 continue
             break
         cdep_entry.note_entry(
-            {"reason": None, "detail": "", "boot_failed": failed, "attempts": attempt}
+            {"reason": None, "code": "", "detail": "", "boot_failed": failed, "attempts": attempt}
         )
         if failed:
             _say("실패한 기동 단계: " + ", ".join(failed))

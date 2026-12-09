@@ -110,6 +110,8 @@ class FakeStage:
 
     def __init__(self, events: list[str]) -> None:
         self.events = events
+        # 「점검 중」 을 쥔 까닭(`container_stage.EntryHold`) — 차례 글과 따로 적는다.
+        self.entries: list[Any] = []
 
     def step(self, name: str) -> None:
         self.events.append(f"stage.step {name}")
@@ -117,8 +119,9 @@ class FakeStage:
     def attempt(self, number: int) -> None:
         self.events.append(f"stage.attempt {number}")
 
-    def fail(self, number: int, kind: str, *, wait_seconds: float) -> None:
+    def fail(self, number: int, kind: str, *, wait_seconds: float, entry: Any = None) -> None:
         self.events.append(f"stage.fail {number} {kind} {wait_seconds:g}")
+        self.entries.append(entry)
 
     def close(self) -> None:
         self.events.append("stage.close")

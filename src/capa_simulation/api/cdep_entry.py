@@ -12,7 +12,9 @@
    데이터 자리
    (`data_place` — C-DEP 표지가 선 프로세스의 저장소 `data/`, 판정은 `api/data_place.py`), 두 DB
    마이그레이션. 거절(`HostStartError`)이면 진입 스크립트가 결과 파일 `entry` 칸에 까닭을
-   남기고(`note_entry` — `start_refused`) 임시 응답 「점검 중」 을 쥔다.
+   남기고(`note_entry` — `start_refused` 와 까닭 코드 `HostStartError.code`) 임시 응답 「점검 중」
+   을 쥔다 — 화면이 판정 거절 · DB 마이그레이션 멈춤(코드 `migration:` 머리)을 제목으로 가르고
+   코드를 싣는다(`scripts/container_stage.py` `EntryHold`).
 2. **기동 차례**(`start_services` — `BOOT_ORDER`, `capa_server.py` 와 같은 차례): start_sso →
    start_bdq_login → start_audit · install_audit_hooks → start_object_sync · install_drive_source.
    실패하면 진입 스크립트가 임시 응답(「점검 중」)을 쥔 채 프로세스를 살려 두고 다시 해 본다.
@@ -96,6 +98,7 @@ def data_place(environ: Mapping[str, str]) -> DataPlace:
     `run_web_server.py --data-dir`). 그 폴더를 열어도 되는지는 `host.data_paths` 의 판정
     (`data_place.judge_place`)이 본다."""
     from capa_simulation.api.data_place import entry_data_dir
+    from capa_simulation.auth.names import ENV_CDEP_CONTAINER
 
     folder = entry_data_dir(environ)
     if folder is not None:
@@ -103,7 +106,8 @@ def data_place(environ: Mapping[str, str]) -> DataPlace:
     raise HostStartError(
         "C-DEP 표지(CAPA_CDEP_CONTAINER)가 없어 새 입구의 데이터 자리를 정하지 못했습니다 — C-DEP"
         " 입구는 시작 스크립트가 띄웁니다"
-        f"(사본 폴더 칸 {DATA_DIR_ENV} — 시험 빌드 입구만 받습니다)."
+        f"(사본 폴더 칸 {DATA_DIR_ENV} — 시험 빌드 입구만 받습니다).",
+        code=f"missing_setting:{ENV_CDEP_CONTAINER}",
     )
 
 

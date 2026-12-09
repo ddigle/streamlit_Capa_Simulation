@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
@@ -82,7 +83,7 @@ from capa_simulation.api.app import (
     remember_input,
 )
 from capa_simulation.api.audit_hooks import AuditSessionNote
-from capa_simulation.api.data_place import judge_place
+from capa_simulation.api.data_place import DIVERGED_REFUSAL, judge_place
 from capa_simulation.api.identity_gate import RequestIdentityGate
 from capa_simulation.api.start_check_view import RequestLoad
 from capa_simulation.auth import grades, request_context, runtime
@@ -137,10 +138,20 @@ START_LOCKED_LINE: Final = "지금은 데이터를 열 수 없습니다 — 개�
 START_UPDATE_LINE: Final = "앱 업데이트를 마치지 못했습니다 — 개발자가 고칠 때까지 열 수 없습니다"
 # 까닭 뒤에 붙이는 원문 길이(지금 판 `ORIGINAL_LIMIT` 와 같음).
 START_ORIGINAL_LIMIT: Final = 300
+# 판 올리기 실패 글 끝(`…: <파일 이름>` — `_migration_core`)의 마이그레이션 파일 번호.
+_MIGRATION_FILE: Final = re.compile(r":\s*(\d{1,6})_[^\s/\\]*\.sql\s*$")
 
 
 class HostStartError(RuntimeError):
-    """새 서버를 띄우지 않는다 — 까닭은 사람이 읽는 한 줄."""
+    """새 서버를 띄우지 않는다 — 까닭은 사람이 읽는 한 줄.
+
+    `code` 는 값 · 경로 · 비밀값이 없는 까닭 코드다(`missing_setting:<칸 이름>` ·
+    `migration:<DB>-<번호>` · `data_place:<갈래>` 꼴 — C-DEP 새 입구가 「점검 중」 화면 · 결과 파일
+    `entry` 칸에 싣는다). 모르면 빈 글이다."""
+
+    def __init__(self, message: str, *, code: str = "") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def data_paths(folder: Path) -> tuple[Path, Path]:
@@ -154,7 +165,8 @@ def data_paths(folder: Path) -> tuple[Path, Path]:
     resolved = folder.expanduser().resolve()
     place = judge_place(resolved)
     if place.refusal is not None:
-        raise HostStartError(place.refusal)
+        side = "diverged" if place.refusal == DIVERGED_REFUSAL else "outside"
+        raise HostStartError(place.refusal, code=f"data_place:{side}")
     if place.paths is not None:
         return place.paths
     if resolved == settings.DATA_DIR.expanduser().resolve():
@@ -194,6 +206,20 @@ def _migration_stop_line(exc: BaseException) -> str:
     return START_UPDATE_LINE if isinstance(exc, MigrationFailed) else START_LOCKED_LINE
 
 
+def migration_code(database: str, error: BaseException) -> str:
+    """마이그레이션 멈춤의 까닭 코드(값 · 경로 없음) — 판 올리기 실패는 `migration:<DB>-<번호>`
+    (파일 번호를 못 읽으면 번호 없이), 이미 적용된 파일이 바뀜은 끝에 `-changed`, 그 밖(잠김 ·
+    열기 · 쓰기 실패)은 `migration:<DB>-<예외 종류>`. `database` 는 `simulation` · `equipment`."""
+    from capa_simulation.persistence._migration_core import MigrationChanged, MigrationFailed
+
+    if isinstance(error, MigrationFailed):
+        found = _MIGRATION_FILE.search(str(error))
+        number = f"-{found.group(1)}" if found else ""
+        changed = "-changed" if isinstance(error, MigrationChanged) else ""
+        return f"migration:{database}{number}{changed}"
+    return f"migration:{database}-{type(error).__name__}"
+
+
 def migrate_databases(simulation: Path, equipment: Path) -> tuple[tuple[int, ...], tuple[int, ...]]:
     """두 DB 의 마이그레이션을 서버 시작 때 한 번 건다 — 적용한 번호(시뮬레이션, 설비)를 돌려준다.
 
@@ -209,9 +235,11 @@ def migrate_databases(simulation: Path, equipment: Path) -> tuple[tuple[int, ...
     from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
     from capa_simulation.persistence.repository import DuckDBScenarioRepository
 
+    database = "simulation"
     try:
         with as_system("system:app"):
             applied_simulation = DuckDBScenarioRepository(simulation).initialize()
+            database = "equipment"
             applied_equipment = DuckDBEquipmentRepository(equipment).initialize()
     except Exception as error:  # 어떤 실패든 사람이 읽는 한 줄로 바꿔 띄우지 않는다
         from capa_simulation.persistence._migration_core import MigrationFailed
@@ -223,7 +251,8 @@ def migrate_databases(simulation: Path, equipment: Path) -> tuple[tuple[int, ...
         kind = type(source).__name__
         raise HostStartError(
             f"두 DB 마이그레이션에서 멈춰 새 서버를 띄우지 않습니다 — {_migration_stop_line(error)}"
-            f"({kind}: {original})"
+            f"({kind}: {original})",
+            code=migration_code(database, error),
         ) from error
     return applied_simulation, applied_equipment
 
@@ -604,7 +633,7 @@ def build_host(
     # 으로 멈추는 자리의 짝). 꺼짐은 늘 지난다.
     problem = session_gate.plug_problem(routes, middleware)
     if problem is not None:
-        raise HostStartError(problem)
+        raise HostStartError(problem, code="plug:session_gate")
     return Starlette(routes=routes, middleware=middleware, lifespan=lifespan)
 
 

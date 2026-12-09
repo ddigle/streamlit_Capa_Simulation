@@ -9,6 +9,10 @@ C-DEP 의 상태 검사는 시작 제한이 1분이고 무엇을 묻는지 모�
 싣는다 — 데이터 · 주소 · 키 · 버킷 이름이 들어갈 칸이 없다. 이 서버에는 셸 · 로그가 없어
 이 화면이 머문 까닭의 유일한 단서다.
 
+**새 입구가 쥔 「점검 중」**(`EntryHold` — `scripts/run_web_server.py --cdep`)은 판정 거절 · 기동
+실패 · DB 마이그레이션 멈춤을 제목으로 가르고, 꼴 검사를 지난 까닭 코드(값 · 경로 없는 짧은
+낱말)를 참고 줄 · 접힌 진단에 싣는다. 이 동안에도 상태 검사는 200 이다(CI/CD 는 성공으로 보인다).
+
 **꼴은 앱 밖 화면의 공통 틀이다** — 4px 강조 줄 · 앱 마크 · 「S.PKG CAPA」/「AX
 Management」 · 상태 표지(낱말 + 색) · 제목 · 까닭 · 단계 줄 「준비 · 점검 → 설치 →
 데이터 받기 → 앱」(받지 않는 서버는 받기 칸 없음) · 값 줄(지난 시간 · 다음 시도 n초) ·
@@ -208,6 +212,40 @@ HUMAN_ACTIONS: Final[Mapping[str, str]] = {
     ),
     FAILURE_SCHEMA_NEWER: "앞 판으로 되돌릴 수 없음 — 최신 배포를 다시 CI/CD(런북 4-2)",
 }
+# 새 입구(`scripts/run_web_server.py --cdep`)가 쥔 「점검 중」 — 결과 파일 `entry` 칸의 까닭 낱말
+# 둘(`api/cdep_entry.py` 의 같은 이름 — 시험이 맞댄다)과 판정 안의 DB 마이그레이션 멈춤(까닭 코드
+# `migration:` 머리)을 제목으로 가른다. 갈래는 설정 갈래(`FAILURE_CONFIG`) 그대로 쥐고 보이는 글만
+# 이 표다 — (제목, 까닭, 접힌 진단 첫 줄의 이름).
+ENTRY_REFUSED: Final = "start_refused"
+ENTRY_BOOT: Final = "boot_failed"
+ENTRY_MIGRATION: Final = "migration"
+ENTRY_MIGRATION_PREFIX: Final = "migration:"
+ENTRY_SCREENS: Final[Mapping[str, tuple[str, str, str]]] = {
+    ENTRY_REFUSED: (
+        "새 화면 시작 점검에서 멈췄습니다",
+        "개발자가 배포 설정을 고쳐야 열립니다. 문의처에 알려 주세요.",
+        "시작 점검 거절",
+    ),
+    ENTRY_BOOT: (
+        "새 화면을 띄우다 멈췄습니다",
+        "개발자가 고쳐야 열립니다. 문의처에 알려 주세요.",
+        "기동 실패",
+    ),
+    ENTRY_MIGRATION: (
+        "앱 업데이트를 마치지 못했습니다",
+        "개발자가 고칠 때까지 열 수 없습니다. 문의처에 알려 주세요.",
+        "DB 마이그레이션 멈춤",
+    ),
+}
+# 까닭 코드 — 값 · 경로 · 비밀값이 없는 짧은 낱말(`missing_setting:<칸 이름>` ·
+# `import_error:<모듈>` · `migration:<DB>-<번호>` · `boot:<예외 종류>` 꼴). 꼴이 아니면 싣지 않고
+# `ENTRY_CODE_UNKNOWN` 이다(빗금 · 빈칸 · 글이 지나지 않는다).
+ENTRY_CODE_UNKNOWN: Final = "?"
+_ENTRY_CODE: Final = re.compile(r"[a-z][a-z_]{0,31}(?::[A-Za-z0-9_.\-]{1,80}){0,3}")
+# 접힌 진단의 두 줄 — 되돌리는 손(보드 1 (다) · 보드 4)과, 이 동안 상태 검사가 200 이라 CI/CD 가
+# 성공으로 보인다는 것.
+ENTRY_ROLLBACK: Final = "입구 칸 CAPA_FRONTEND 를 걷고 CI/CD 하면 지금 화면으로 뜸"
+ENTRY_HEALTH: Final = "이 동안 상태 검사는 200 — CI/CD 는 성공으로 보임"
 _ENV_NAME: Final = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 _DATASET_WORDS: Final[Mapping[str, str]] = {
     str(name): word for name, word in DATASET_LABELS.items()
@@ -373,6 +411,27 @@ class StageFacts:
 
 
 @dataclass(frozen=True)
+class EntryHold:
+    """새 입구가 「점검 중」 을 쥔 까닭 — 까닭 낱말(`ENTRY_REFUSED` · `ENTRY_BOOT`)과 까닭 코드.
+    화면에는 이 둘만 실린다(예외 글 · 경로는 지나지 않는다)."""
+
+    reason: str
+    code: str = ""
+
+    def checked(self) -> EntryHold | None:
+        """모르는 까닭 낱말이면 None(설정 갈래 판 그대로), 꼴이 아닌 코드는 `?`."""
+        if self.reason not in (ENTRY_REFUSED, ENTRY_BOOT):
+            return None
+        code = self.code if _ENTRY_CODE.fullmatch(self.code) else ENTRY_CODE_UNKNOWN
+        return EntryHold(self.reason, code)
+
+    @property
+    def screen(self) -> str:
+        """보이는 판 — 마이그레이션 코드면 그 판, 아니면 까닭 낱말의 판."""
+        return ENTRY_MIGRATION if self.code.startswith(ENTRY_MIGRATION_PREFIX) else self.reason
+
+
+@dataclass(frozen=True)
 class StageState:
     """시작 스크립트가 알린 것. 시각은 모두 서버 시계(epoch 초)다."""
 
@@ -393,6 +452,8 @@ class StageState:
     next_at: float | None = None
     facts: StageFacts = StageFacts()
     version: int = 0
+    # 새 입구가 「점검 중」 을 쥔 까닭(`Stage.fail(entry=…)` — 시작 스크립트의 실패는 늘 None).
+    entry: EntryHold | None = None
 
     @property
     def failures(self) -> int:
@@ -657,8 +718,41 @@ def _human_view(state: StageState) -> StageView:
     )
 
 
+def _entry_view(state: StageState) -> StageView:
+    """새 입구가 쥔 「점검 중」 — 판정 거절 · 기동 실패 · DB 마이그레이션 멈춤을 제목으로 가르고,
+    참고 줄에 까닭 낱말 · 코드를, 접힌 진단에 코드 · 되돌리는 손 · 상태 검사 줄을 싣는다(이름 ·
+    수만). 값 줄 · 띠는 설정 갈래 판과 같다."""
+    assert state.entry is not None
+    hold = state.entry
+    title, reason, label = ENTRY_SCREENS[hold.screen]
+    wait = _waiting(state, LABEL_NEXT_CHECK, "다시 확인하는 중")
+    return StageView(
+        tone=TONE_CHECK,
+        chip=CHIP_MAINTENANCE,
+        title=title,
+        reasons=(reason,),
+        reference=f"{hold.reason} · {hold.code}",
+        reference_at=state.failed_at,
+        diagnostics=(
+            f"{label} · {hold.reason}",
+            f"까닭 코드 {hold.code}",
+            ENTRY_ROLLBACK,
+            ENTRY_HEALTH,
+            f"시도 {state.failures}회",
+        ),
+        progress=wait.progress,
+        since=wait.since,
+        until=wait.until,
+        until_label=wait.until_label,
+        notes=wait.notes,
+        band=wait.band or "점검 중 · 개발자가 고쳐야 열림",
+    )
+
+
 def stage_view(state: StageState) -> StageView:
     """보이는 것 한 벌을 정한다 — 쪽 · 상태 줄 · 재시작 띠가 이 하나에서 나온다."""
+    if state.entry is not None and state.kind is not None:
+        return _entry_view(state)
     if state.kind is None:
         return _starting_view(state)
     if state.kind == FAILURE_REMOTE_EMPTY:
@@ -1157,6 +1251,7 @@ class Stage:
         *,
         wait_seconds: float,
         facts: StageFacts | None = None,
+        entry: EntryHold | None = None,
     ) -> None:
         """`number` 번째 받기가 `kind` 로 끝났다 — `wait_seconds` 뒤 다시. `facts` 는 접힌 진단의
         이름 · 수다."""
@@ -1165,6 +1260,9 @@ class Stage:
         moment = self._server.display.clock()
         # 갈래 칸은 고정 낱말 표의 키만 지난다 — 서버 글이 화면 · 참고 줄에 끼어들 자리가 없다.
         known = kind if kind in FAILURE_LABELS else FAILURE_OTHER
+        # `entry` 는 새 입구가 「점검 중」 을 쥔 까닭(낱말 · 코드 — `EntryHold.checked` 를 지난
+        # 것만). 시작 스크립트는 넘기지 않는다 — 그 실패는 앞 까닭을 걷는다.
+        held = None if entry is None else entry.checked()
 
         def failed(state: StageState) -> StageState:
             return replace(
@@ -1184,6 +1282,7 @@ class Stage:
                     else moment
                 ),
                 next_at=moment + wait_seconds,
+                entry=held,
             )
 
         self._change(failed)
