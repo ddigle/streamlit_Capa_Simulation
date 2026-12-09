@@ -23,8 +23,10 @@ from asgi_driver import http
 from capa_simulation import notice_board, settings
 from capa_simulation.api import admin_area, admin_walls, calc_entry
 from capa_simulation.api.host import create_host
-from capa_simulation.auth import grades, request_context
+from capa_simulation.audit import recorder as audit_recorder
+from capa_simulation.auth import grades, request_context, runtime
 from capa_simulation.auth.config import SsoMode
+from capa_simulation.korea_time import KST
 
 V = "/api/v1"
 
@@ -74,7 +76,7 @@ def audit_lines(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, An
     def record(ev: str, **kwargs: Any) -> None:
         lines.append((ev, kwargs))
 
-    monkeypatch.setattr(admin_walls.audit_recorder, "record", record)
+    monkeypatch.setattr(audit_recorder, "record", record)
     return lines
 
 
@@ -82,7 +84,7 @@ def audit_lines(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, An
 def operational(monkeypatch: pytest.MonkeyPatch) -> None:
     """운영 서버(통합인증 꺼짐 — 신원 없음)로 판정하게 한다."""
     fake = types.SimpleNamespace(operational=True, mode=SsoMode.OFF)
-    monkeypatch.setattr(admin_walls.runtime, "config", lambda: fake)
+    monkeypatch.setattr(runtime, "config", lambda: fake)
 
 
 # --------------------------------------------------------------------------- 덩이
@@ -500,7 +502,7 @@ class _Clock:
     def __init__(self, hour: int, minute: int = 0) -> None:
         from datetime import datetime
 
-        self.moment = datetime(2026, 11, 17, hour, minute, tzinfo=notice_board.KST)
+        self.moment = datetime(2026, 11, 17, hour, minute, tzinfo=KST)
 
     def __call__(self) -> Any:
         return self.moment
@@ -628,7 +630,7 @@ def test_the_stale_seed_rule_matches_the_screen_component() -> None:
 
     from capa_simulation.components import notice_admin
 
-    moment = datetime(2026, 11, 17, 14, tzinfo=notice_board.KST)
+    moment = datetime(2026, 11, 17, 14, tzinfo=KST)
     seed = moment.replace(hour=11).isoformat()
     naive = moment.replace(hour=11, tzinfo=None).isoformat()
     cases = [
