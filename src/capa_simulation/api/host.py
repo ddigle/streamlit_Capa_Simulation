@@ -51,8 +51,9 @@
 `build_host` 에 넘긴다. 어느 입구도 아직 세우지 않는 것은 `DEFERRED_STARTUP` 에 적어 둔다.
 
 미들웨어 차례(바깥 → 안): 본문 상한(`BodyLimit` — 지금 앱과 같은 200MB) → 압축 → 통합인증
-문지기(`session_gate.SessionGate` — C-DEP 입구가 넘길 때만) → 신원 칸 → 탭 첫 요청 감사 줄
-(`AuditSessionNote`) → 창구 요청 부하 재기(`RequestLoad`). 창구(`/api`)는 그 안에서 무거운 계산
+문지기(`session_gate.SessionGate` — C-DEP 입구가 넘길 때만) → 창구 쓰기 표지(`session_gate.
+WriteMarkGate` — 늘) → 신원 칸 → 탭 첫 요청 감사 줄(`AuditSessionNote`) → 창구 요청 부하
+재기(`RequestLoad`). 창구(`/api`)는 그 안에서 무거운 계산
 문(`heavy_gate` — 진입 스크립트가 고를 때만)을 지난다.
 """
 
@@ -670,6 +671,8 @@ def build_host(
         Middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES),
         # 통합인증 문지기(`session_gate.SessionGate`) — 신원 칸보다 바깥.
         *sso_middleware,
+        # 브라우저가 보낸 창구 쓰기의 탭 표지 — 문지기 없는 입구(시험 빌드 · 사본 서버)도 지난다.
+        Middleware(session_gate.WriteMarkGate),
         Middleware(RequestIdentityGate),
         # 신원 칸 안 — 탭 첫 요청의 감사 세션 줄(기록기가 설 때만)과 창구 요청 부하 재기(Admin
         # 「서버 시작 점검」 의 화면 응답 · 동시 세션 칸).

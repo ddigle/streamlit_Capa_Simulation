@@ -1,8 +1,9 @@
-# Purpose: 실 포트(uvicorn)로 띄운 새 서버가 점 조각 주소로 결과물 이름표 폴더를 내지 않는지 본다.
+# Purpose: 실 포트(uvicorn)로 띄운 새 서버가 점 조각 주소 · 다른 사이트의 창구 쓰기를 막는지 본다.
 
 """실 포트 시험 — ASGI 를 직접 부르는 시험(`test_web_server.py`)이 흉내 내는 주소 풀기를 uvicorn 이
 실제로 하는 꼴로 잰다(퍼센트 점 · 퍼센트 빗금 · 겹친 빗금 · 점 조각을 날 주소 그대로 보낸다 —
-`curl --path-as-is` 와 같은 꼴, `http.client` 는 주소를 정리하지 않는다).
+`curl --path-as-is` 와 같은 꼴, `http.client` 는 주소를 정리하지 않는다). 다른 사이트 페이지가
+보내는 text/plain 창구 쓰기도 실 포트에서 잰다(통합인증 꺼짐 · 문지기 없는 입구).
 
 진입 스크립트(`scripts/run_web_server.py` — 시험 빌드 입구, 통합인증 꺼짐)를 자식 프로세스로 한 번
 띄우고 모듈 안 시험이 함께 쓴다. 결과물은 가짜(`index.html` · 지문 자산 하나 · `.vite/` 이름표).
@@ -132,3 +133,21 @@ def test_dot_segments_on_the_real_port_never_reach_the_build_label(
         status, body = _ask(served.port, method, target)
         assert status == 404, (method, target, status)
         assert LABEL.encode() not in body, (method, target)
+
+
+def test_a_text_plain_write_from_another_site_is_refused_on_the_real_port(served: Served) -> None:
+    """다른 사이트 페이지가 보내는 꼴(text/plain · 다른 Origin · 탭 표지 없음)은 403, 새 화면 꼴(탭
+    표지 + 같은 출처)과 머리 없는 도구는 지난다 — 통합인증 꺼짐 · 문지기 없는 입구."""
+    target = "/api/v1/shell/screen-failure"
+    elsewhere = {"Origin": "https://evil.example", "Content-Type": "text/plain"}
+    status, body = _ask(served.port, "POST", target, elsewhere, b"{}")
+    assert status == 403 and b"cross_origin" in body, (status, body)
+    screen = {
+        "Origin": f"http://127.0.0.1:{served.port}",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Capa-Tab": "tab-real1",
+        "Content-Type": "application/json",
+    }
+    assert _ask(served.port, "POST", target, screen, b"{}")[0] == 200
+    tool = {"Content-Type": "application/json"}
+    assert _ask(served.port, "POST", target, tool, b"{}")[0] == 200

@@ -224,6 +224,48 @@ def test_unknown_api_paths_answer_json_404_with_api_headers(www: Path) -> None:
     assert post.status == 404
 
 
+# 등급 없이 누구나 닿는 창구 쓰기(화면 오류 한 줄).
+OPEN_WRITE = f"{API_PREFIX}/shell/screen-failure"
+ELSEWHERE = (
+    {"origin": "https://evil.example", "content-type": "text/plain"},
+    {"origin": "null", "content-type": "application/x-www-form-urlencoded"},
+    {"sec-fetch-site": "cross-site", "content-type": "text/plain"},
+    {"origin": "https://evil.example", "sec-fetch-site": "cross-site", "x-capa-tab": "tab-w1"},
+)
+
+
+@pytest.mark.parametrize("headers", ELSEWHERE)
+def test_browser_writes_without_the_tab_mark_are_refused_without_the_gate(
+    www: Path, headers: dict[str, str]
+) -> None:
+    """문지기 없는 입구(시험 빌드 · 사본 서버 — 통합인증 꺼짐)도 다른 사이트 페이지가 보낸 창구
+    쓰기(탭 표지 없음 · 교차 출처)를 403 봉투로 돌려보낸다(`session_gate.WriteMarkGate`)."""
+    app = host.create_host(www)
+
+    for method in ("POST", "PUT", "PATCH", "DELETE"):
+        refused = http(app, method, OPEN_WRITE, headers=headers, body=b"{}")
+        assert refused.status == 403, (method, headers, refused.text)
+        assert refused.header("x-capa-api") == "1"
+        assert json.loads(refused.text)["error"] == "cross_origin"
+    read = _get(app, f"{API_PREFIX}/me", **headers)
+    assert read.status == 200, "읽기는 이 판정 밖"
+
+
+def test_same_origin_and_tool_writes_pass_without_the_gate(www: Path) -> None:
+    """새 화면의 쓰기(탭 표지 + 같은 출처 머리)와 머리 없는 손님(시험 · 재기 도구)은 지난다."""
+    app = host.create_host(www)
+    screen = {
+        "x-capa-tab": "tab-w2",
+        "origin": "http://127.0.0.1:8781",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json",
+    }
+
+    for headers in (screen, {"content-type": "application/json"}, {}):
+        passed = http(app, "POST", OPEN_WRITE, headers=headers, body=b"{}")
+        assert passed.status == 200, (headers, passed.text)
+
+
 def test_me_reports_the_development_path_and_the_tab_mark(www: Path) -> None:
     app = host.create_host(www)
     response = _get(app, f"{API_PREFIX}/me", **{"x-capa-tab": "tab-a1"})

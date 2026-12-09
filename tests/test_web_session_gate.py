@@ -12,7 +12,7 @@
 - C3 창구는 탐색이 아니다 — `Sec-Fetch-*` 가 없어도 401 + 까닭 머리 + JSON 봉투(`X-Capa-Api: 1`).
   화면 주소는 그대로 IdP 로.
 - C4 저장 요청 출처 — 탭 표지가 없거나 Origin · `Sec-Fetch-Site` 가 다른 출처면 403(쿠키보다 먼저),
-  같은 출처 + 탭 표지면 통과, 꺼짐은 보지 않는다.
+  같은 출처 + 탭 표지면 통과. 꺼짐도 탭 표지 · `Sec-Fetch-Site` 는 본다(Origin 값만 견주지 않는다).
 - C5 지금 입구(`auth.server` 경로 + 문지기 — `capa_server.py` 가 붙이는 것)가 발급한 세션 쿠키를
   새 서버가 받고, 새 서버 로그아웃 뒤 같은 쿠키는 401.
 - 지금 Streamlit 입구(`capa_server.py`)는 새 서버 꾸러미(`capa_simulation.api`)를 들이지 않는다.
@@ -158,13 +158,27 @@ def test_broken_settings_show_the_setup_page_and_the_api_a_json_503(
 
 
 def test_off_mode_keeps_todays_development_path(served: Any) -> None:
-    """꺼짐은 지금과 같다 — 로그인 없이 창구가 열리고 출처를 보지 않으며 경로는 404, 공지는 낸다."""
+    """꺼짐은 지금과 같다 — 로그인 없이 창구가 열리고 경로는 404, 공지는 낸다. 쓰기는 탭 표지를
+    본다(다른 사이트의 text/plain · 폼 요청 — 지금 앱도 꺼짐에서 websocket 출처를 본다)."""
     assert runtime.config().mode is SsoMode.OFF
 
     me = http(served, "GET", f"{API}/me", headers={"x-capa-tab": "tab-off"})
     assert me.status == 200 and json.loads(me.body)["data"]["signed_in"] is False
-    no_tab = _post(served, OPEN_WRITE, {"content-type": "application/json"})
-    assert no_tab.status != 403
+    elsewhere = {"origin": "https://evil.example", "content-type": "text/plain"}
+    for headers in ({"content-type": "application/json"}, elsewhere):
+        refused = _post(served, OPEN_WRITE, headers)
+        assert refused.status == 403, headers
+        assert _envelope(refused)["error"] == session_gate.CROSS_ORIGIN_CODE
+    assert dict(runtime.recent_events()[0].fields) == {"reason": session_gate.REFUSED_TAB}
+    cross_site = {"x-capa-tab": "tab-off", "sec-fetch-site": "cross-site"}
+    assert _post(served, OPEN_WRITE, cross_site).status == 403
+    # 공개 주소가 없을 수 있어 Origin 값은 견주지 않는다 — 탭 표지가 있으면 지난다.
+    for origin in (None, "http://127.0.0.1:8781"):
+        same = {"x-capa-tab": "tab-off", "sec-fetch-site": "same-origin"}
+        if origin is not None:
+            same["origin"] = origin
+        passed = _post(served, OPEN_WRITE, same)
+        assert passed.status == 200, passed.text
     assert http(served, "GET", names.LOGIN_PATH).status == 404
     assert http(served, "GET", names.NOTICE_PATH).status == 200
 

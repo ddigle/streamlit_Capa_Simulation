@@ -187,7 +187,7 @@ def start_services(
 def sso_stack() -> tuple[Sequence[BaseRoute], Sequence[Middleware]]:
     """통합인증 묶음 — 로그인 경로 여섯 · 공지 물음(`/capa/notice`)과 문지기(`SessionGate`)
     (`api/session_gate.py` — 지금 진입 파일의 `sso_routes` · `sso_middleware` 짝). 꺼짐에서도 싣는다
-    — 문지기는 모두 넘기고 공지 물음은 지금 앱처럼 답한다."""
+    — 문지기는 창구 쓰기의 탭 표지만 보고 나머지는 넘기며, 공지 물음은 지금 앱처럼 답한다."""
     from capa_simulation.api import session_gate
 
     return session_gate.sso_routes(), session_gate.sso_middleware()

@@ -15,6 +15,9 @@ middleware=sso_middleware())` 로 감싸는 일을 새 서버(`api/host.py`)에�
 - `sso_routes` — 통합인증 경로 여섯과 공지 물음(`GET /capa/notice`). 새 서버의 `/auth/*` · `/capa/*`
   평문 404 경로보다 앞에 둔다.
 - `sso_middleware` — 문지기 `SessionGate` 하나. 맨 바깥에 둔다(아래).
+- `WriteMarkGate` — `build_host` 가 늘 다는 쓰기 표지 확인. 문지기가 없는 입구(시험 빌드
+  `run_web_server.py --data-dir` — 사내 PC 사본 서버)도 아래 2 를 브라우저가 보낸 쓰기(Origin ·
+  `Sec-Fetch-Site` 가 있는 요청)에 건다 — 둘 다 없는 손님(시험 · 재기 도구)은 넘긴다.
 - `plug_problem` — 켜짐 · 막힘 설정인데 경로 · 문지기가 꽂히지 않았으면 까닭 한 줄(새 서버 기동
   거절용 — 지금 앱이 「문지기 없이 시작됨」 으로 멈추는 자리의 짝).
 
@@ -25,15 +28,17 @@ websocket)은 `SsoGate` 가 지금과 같이 본다 — 상태 검사만 공개,
 
 창구 차례:
 
-1. 꺼짐이면 그대로 넘긴다(지금 꺼짐과 같다 — 출처도 보지 않는다).
-2. 막힘이면 503 봉투(`sso_unavailable`).
-3. 저장 요청(POST · PUT · PATCH · DELETE)은 탭 표지(`X-Capa-Tab` — 새 화면이 모든 창구 요청에
+1. 막힘이면 503 봉투(`sso_unavailable`).
+2. 저장 요청(POST · PUT · PATCH · DELETE)은 탭 표지(`X-Capa-Tab` — 새 화면이 모든 창구 요청에
    싣는다)가 꼭 있어야 하고, Origin 이 있으면 공개 주소의 출처, `Sec-Fetch-Site` 가 있으면
-   `same-origin` 이어야 한다. 아니면 403 봉투(`cross_origin`)다. 사용자 정의 머리는 같은 출처 fetch
-   만 실을 수 있다(폼은 못 싣고, 교차 출처는 사전 요청에서 막힌다). Origin 을 꼭 요구하지 않는 까닭
-   — 앞단이 Origin 을 떼면 Origin 만 보는 확인은 모든 저장을 막는다. 세션 쿠키 검증(HMAC)보다 먼저
-   본다 — 교차 출처 시도가 세션 유효 여부를 응답 차이로 알아내지 못하게(갱신 경로 `web.refresh` 와
-   같은 차례).
+   `same-origin` 이어야 한다. 아니면 403 봉투(`cross_origin`)다. 사용자 정의 머리는 같은 출처
+   fetch 만 실을 수 있다(폼은 못 싣고, 교차 출처는 사전 요청에서 막힌다). Origin 을 꼭 요구하지 않는
+   까닭 — 앞단이 Origin 을 떼면 Origin 만 보는 확인은 모든 저장을 막는다. **꺼짐도 본다**(지금 앱도
+   꺼짐에서 websocket 출처를 본다 — Streamlit `enableCORS`). 꺼짐은 Origin 값만 견주지 않는다(공개
+   주소가 없을 수 있다 — 탭 표지만으로 다른 사이트의 폼 · text/plain 요청이 막힌다). 세션 쿠키
+   검증(HMAC)보다 먼저 본다 — 교차 출처 시도가 세션 유효 여부를 응답 차이로 알아내지 못하게
+   (갱신 경로 `web.refresh` 와 같은 차례).
+3. 꺼짐이면 여기서 넘긴다(로그인 없이 열림 — 지금 꺼짐과 같다).
 4. 세션 쿠키를 검증해(새 요청의 엄격 판정 — 문지기 http 와 같은 `identity_from_cookie_header`)
    신원이 아니면 **늘 401 봉투**(`login_required`)에 까닭 낱말 머리(`X-Capa-Sso-Reason` — 문지기의
    `ended_reason`)다. 탐색으로 보지 않아 IdP 로 302 하지 않는다 — 앞단이 `Sec-Fetch-*` 를 떼면 지금
@@ -97,16 +102,28 @@ def is_api_path(path: str) -> bool:
 
 def write_origin_problem(headers: Mapping[str, str], cfg: SsoConfig) -> str | None:
     """저장 요청 출처 판정 — 까닭 낱말 또는 None(통과). 머리 이름은 소문자 맵이다
-    (`gate.request_headers`)."""
+    (`gate.request_headers`). 꺼짐은 Origin 값을 견주지 않는다(모듈 설명 창구 차례 2)."""
     if tab_mark(headers.get(TAB_HEADER)) is None:
         return REFUSED_TAB
     origin = headers.get("origin")
-    if origin is not None and not origin_allowed(origin, cfg):
+    if cfg.mode is not SsoMode.OFF and origin is not None and not origin_allowed(origin, cfg):
         return REFUSED_ORIGIN
     site = headers.get("sec-fetch-site")
     if site is not None and site != "same-origin":
         return REFUSED_SITE
     return None
+
+
+def browser_write(headers: Mapping[str, str]) -> bool:
+    """브라우저가 보낸 요청인가 — 브라우저는 교차 출처 POST 에 Origin 을, 요즘 것은 모든 요청에
+    `Sec-Fetch-Site` 를 싣는다(시험 · 재기 도구 · curl 은 둘 다 싣지 않는다)."""
+    return "origin" in headers or "sec-fetch-site" in headers
+
+
+async def refuse_write(problem: str, scope: Scope, receive: Receive, send: Send) -> None:
+    """출처 거절 — 사건 한 줄(까닭 낱말만) + 403 봉투."""
+    runtime.record_event(WRITE_REFUSED_EVENT, level=logging.WARNING, reason=problem)
+    await api_refusal(403, CROSS_ORIGIN_CODE, CROSS_ORIGIN_MESSAGE)(scope, receive, send)
 
 
 def api_refusal(status: int, code: str, message: str) -> JSONResponse:
@@ -135,9 +152,6 @@ class SessionGate:
             await self.sso(scope, receive, send)
             return
         cfg = runtime.config()
-        if cfg.mode is SsoMode.OFF:
-            await self.app(scope, receive, send)
-            return
         if cfg.mode is SsoMode.BROKEN:
             await api_refusal(503, UNAVAILABLE_CODE, UNAVAILABLE_MESSAGE)(scope, receive, send)
             return
@@ -146,16 +160,40 @@ class SessionGate:
         if method in WRITE_METHODS:
             problem = write_origin_problem(headers, cfg)
             if problem is not None:
-                runtime.record_event(WRITE_REFUSED_EVENT, level=logging.WARNING, reason=problem)
-                refused = api_refusal(403, CROSS_ORIGIN_CODE, CROSS_ORIGIN_MESSAGE)
-                await refused(scope, receive, send)
+                await refuse_write(problem, scope, receive, send)
                 return
+        if cfg.mode is SsoMode.OFF:
+            await self.app(scope, receive, send)
+            return
         found = identity_from_cookie_header(headers.get("cookie"), cfg, int(time.time()))
         if not isinstance(found, Identity):
             response = api_refusal(401, LOGIN_REQUIRED_CODE, LOGIN_REQUIRED_MESSAGE)
             response.headers[names.REASON_HEADER] = ended_reason(found, cfg)
             await response(scope, receive, send)
             return
+        await self.app(scope, receive, send)
+
+
+class WriteMarkGate:
+    """창구 쓰기 표지 확인(순수 ASGI · 모듈 설명) — 브라우저가 보낸 창구 쓰기(`browser_write`)에
+    `write_origin_problem` 을 건다. 문지기(`SessionGate`)가 있으면 같은 판정을 이미 지나 아무 일도
+    하지 않는다 — 문지기 없는 입구의 몫이다."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and is_api_path(str(scope.get("path", "")))
+            and str(scope.get("method", "GET")).upper() in WRITE_METHODS
+        ):
+            headers = request_headers(scope)
+            if browser_write(headers):
+                problem = write_origin_problem(headers, runtime.config())
+                if problem is not None:
+                    await refuse_write(problem, scope, receive, send)
+                    return
         await self.app(scope, receive, send)
 
 
@@ -172,7 +210,8 @@ def sso_middleware() -> list[Middleware]:
 def plug_problem(routes: Sequence[BaseRoute], middleware: Sequence[Middleware]) -> str | None:
     """켜짐 · 막힘 설정인데 문지기나 콜백 경로가 꽂히지 않았으면 까닭 한 줄, 아니면 None.
 
-    꺼짐은 늘 None 이다(지금 꺼짐과 같다 — 문지기가 모두 넘긴다)."""
+    꺼짐은 늘 None 이다(지금 꺼짐과 같다 — 로그인 없이 연다. 쓰기 표지는 문지기가 없어도
+    `WriteMarkGate` 가 본다)."""
     cfg = runtime.config()
     if cfg.mode is SsoMode.OFF:
         return None
