@@ -322,7 +322,7 @@ def red_lines(root: Path, facts: Facts) -> list[str]:
             problems.append(f"묶인 꾸러미 라이선스가 BUNDLED_FILES 와 다름 {path}")
         host = _host_name(path)
         if not any(package.name == host for package in facts.bundled):
-            problems.append(f"묶은 꾸러미 {host} 가 결과물 고지에 없음")
+            problems.append(f"결과물 고지에 없는 묶은 꾸러미 {host}")
         for inner in INNER[path].items:
             if inner.from_lock and _inner_version(inner, facts.lock) is None:
                 problems.append(f"묶인 꾸러미 {inner.name} 의 판을 잠금 파일에서 하나로 못 찾음")
@@ -546,7 +546,8 @@ def _head(facts: Facts) -> list[str]:
     return [
         "# 새 화면 반입 꾸러미 — 결과물에 드는 오픈소스 표",
         "",
-        f"> 생성물 — 손대지 않는다. `{GENERATOR}` 로 다시 짓고(사외 — 결과물을 지은 뒤),"
+        "> 생성물 — 손대지 않는다. `scripts/build_frontend_import_pack.py` 로 다시 짓고"
+        "(사외 — 결과물을 지은 뒤),"
         " `tests/test_frontend_import_pack.py` 가 낡음을 막는다. 기계용 꾸러미 목록은"
         " [`sbom.cdx.json`](sbom.cdx.json)(CycloneDX 1.5).",
         "",
@@ -751,7 +752,10 @@ def main(argv: Sequence[str] | None = None, root: Path = PROJECT_ROOT) -> int:
     extra = sorted(present - set(outputs))
     if args.check:
         if stale or extra:
-            print(f"반입 꾸러미가 낡았다 — `python {GENERATOR}` 로 다시 지어 함께 커밋한다.")
+            print(
+                "반입 꾸러미가 낡았다 — `python scripts/build_frontend_import_pack.py` 로 다시 지어"
+                " 함께 커밋한다."
+            )
             for path in stale:
                 print(f"  다름: {path}")
             for path in extra:
