@@ -714,6 +714,30 @@ def test_a_second_request_during_the_first_sidebar_save_writes_once(
     assert answers["second"] == answers["first"], answers
 
 
+def test_another_tab_saving_the_same_body_is_not_given_the_first_tabs_answer(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 본문 거름은 탭마다다 — 같은 리비전에서 고친 두 탭이 창 안에 같은 본문(같은 원천 · 이름 ·
+    메모)으로 저장해도 둘째 탭은 첫 탭의 성공 답(남의 리비전 id)을 받지 않는다. 둘째 탭의 저장은
+    제 대조를 지나 충돌이다 — 제 편집이 「저장했습니다」 로 말없이 사라지지 않는다."""
+    from capa_simulation.api import write_gate
+
+    monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)
+    first_tab, second_tab = "samebodyone", "samebodytwo"
+    revision = _revision(host, first_tab)
+    assert _revision(host, second_tab) == revision
+    state = _reference_apply(host, revision, "RQ_RUN_RATE", 0.1111, first_tab)
+    _reference_apply(host, revision, "RQ_RUN_RATE", 0.2222, second_tab)
+    payload = {"source": f"revision:{revision}", "name": "두 탭 같은 본문", "note": ""}
+    status, first = _call(host, "POST", "/scenario-edits/revision", payload, first_tab, key="one-1")
+    assert status == 200 and first["data"]["saved"] is True, first
+    head = _head(first["data"]["revision_id"])
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, second_tab, key="two-1")
+    assert status == 409 and body["error"] == "conflict", body
+    assert _head(revision) == head
+    assert _cell(head[0], state) == 0.1111
+
+
 def test_a_tab_that_cloned_a_scenario_saves_on_it_without_reloading(host: Any) -> None:
     """복제 응답으로 탭이 새 시나리오에 선다(화면은 불러오기 확인을 따로 부르지 않는다) — 그 탭의
     사이드바 저장이 「다시 불러와」 로 막히지 않는다(복제가 그 탭의 불러올 때 본 최신을 적는다)."""

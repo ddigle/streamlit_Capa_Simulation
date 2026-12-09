@@ -591,3 +591,32 @@ def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) 
         status, again = _post(host, target, payload, key=f"press-{step}-2")
         assert (status, again["error"]) == (409, code), path
     assert named("두 번 고친 이름") == 0
+
+
+def test_a_clone_of_another_source_with_the_same_body_is_its_own_write(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 본문 거름의 칸에는 질의도 든다 — 원천(`source` 질의)만 다른 같은 본문의 복제는 창
+    안이어도 첫 복제 답을 받지 않고 따로 처리된다(같은 이름이라 저장소의 이름 유일이 받는다)."""
+    from capa_simulation.api import write_gate
+
+    monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)
+    _status, body = _get(host, VIEW)
+    loaded = body["data"]["loaded"]
+    clone = {
+        "scenario_name": "원천만 다른 복제본",
+        "source_code": "DEMO-SOURCE-01",
+        "source_name": "시험 원천",
+        "revision_name": "초기 리비전",
+        "note": "",
+    }
+    target = "/api/v1/scenario-mgmt/clone?source=revision:"
+    status, first = _post(host, target + loaded["revision_id"], clone, key="source-clone-1")
+    assert status == 200, first
+    status, again = _post(host, target + loaded["revision_id"], clone, key="source-clone-2")
+    assert status == 200 and again == first, again
+    cloned = first["data"]["revision_id"]
+    status, other = _post(host, target + cloned, clone, key="source-clone-3")
+    assert (status, other["error"]) == (409, "create_refused"), other
+    names = [item.scenario_name for item in _repository().list_scenarios(include_archived=True)]
+    assert names.count("원천만 다른 복제본") == 1

@@ -593,6 +593,113 @@ def test_the_same_body_book_writes_a_body_once_and_retries_a_refusal() -> None:
     assert calls == ["a", "b", "c", "c2", "a4"]
 
 
+def _same_body_app(calls: list[str]) -> Any:
+    """같은 본문 거름 하나를 지나는 쓰기 창구 — 신원 칸은 진짜 문지기 자리(`RequestIdentityGate`)가
+    담는다(탭 머리 · 바꿔 끼운 신원)."""
+    from starlette.applications import Starlette
+    from starlette.middleware import Middleware
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
+    from capa_simulation.api import identity_gate
+
+    async def write(request: Request) -> JSONResponse:
+        calls.append(f"{request.headers.get('x-demo-who', '')}|{request.url.query}")
+        return JSONResponse({"data": {"saved": True, "written": len(calls)}})
+
+    return Starlette(
+        routes=[Route("/api/v1/demo-write", write_gate.once_per_body(write), methods=["POST"])],
+        middleware=[Middleware(identity_gate.RequestIdentityGate)],
+    )
+
+
+def test_the_same_body_gate_keeps_people_tabs_and_queries_apart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """같은 본문 거름의 칸은 (사람 · 탭 · 경로, 질의 + 본문)이다 — 다른 사람 · 다른 탭이 창 안에
+    같은 본문을 보내도, 질의(복제의 원천 등)만 다른 같은 본문도 첫 답을 받지 않고 각자 쓴다. 같은
+    칸만 첫 답을 받는다."""
+    from capa_simulation.api import identity_gate
+    from capa_simulation.auth.identity import Identity
+
+    def person(scope: Any) -> Identity | None:
+        who = dict(scope["headers"]).get(b"x-demo-who", b"").decode()
+        if not who:
+            return None
+        return Identity(
+            loginid=who,
+            name=None,
+            dept=None,
+            iat=1_700_000_000,
+            exp=1_700_086_400,
+            jti=f"jti-{who}",
+            sid=f"sid-{who}",
+            auth_time=1_700_000_000,
+        )
+
+    monkeypatch.setattr(identity_gate, "gate_identity", person)
+    monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)
+    calls: list[str] = []
+    app = _same_body_app(calls)
+    body = json.dumps({"name": "같은 본문", "note": ""}).encode("utf-8")
+
+    def send(who: str, tab: str, query: str = "") -> dict[str, Any]:
+        headers = {"content-type": "application/json", "x-capa-tab": tab, "x-demo-who": who}
+        target = "/api/v1/demo-write" + (f"?{query}" if query else "")
+        response = http(app, "POST", target, headers=headers, body=body)
+        assert response.status == 200, response.body
+        data: dict[str, Any] = json.loads(response.body)["data"]
+        return data
+
+    first = send("demo.a", "tab-one")
+    assert send("demo.a", "tab-one") == first and len(calls) == 1
+    assert send("demo.a", "tab-two")["written"] == 2
+    assert send("demo.b", "tab-one")["written"] == 3
+    assert send("demo.a", "tab-one", "source=revision:r2")["written"] == 4
+    assert send("demo.a", "tab-one") == first
+    assert calls == [
+        "demo.a|",
+        "demo.a|",
+        "demo.b|",
+        "demo.a|source=revision:r2",
+    ]
+
+
+def test_the_same_body_book_holds_at_most_256_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """같은 본문 장부(`write_gate.SAME_BODY`)는 끝난 답을 256개까지 든다 — 넘치면 오래된 칸부터
+    걷어(다음 부름 머리에서) 그 본문은 다시 쓴다. 창이 길어도 메모리가 늘지 않는다."""
+    import asyncio
+
+    book = write_gate.SAME_BODY
+    monkeypatch.setattr(book, "keep_seconds", 600.0)
+    calls: list[str] = []
+
+    def work(name: str) -> Any:
+        async def run() -> Any:
+            calls.append(name)
+            return _answer({"saved": True})
+
+        return run
+
+    async def press(name: str) -> None:
+        await book.run(("s", name), work(name))
+
+    async def fill() -> None:
+        for number in range(256):
+            await press(str(number))
+
+    asyncio.run(fill())
+    assert len(calls) == 256
+    asyncio.run(press("0"))
+    assert len(calls) == 256  # 256 칸은 모두 든다
+    asyncio.run(press("256"))
+    asyncio.run(press("256"))
+    assert calls[-1] == "256" and len(calls) == 257
+    asyncio.run(press("0"))
+    assert calls[-1] == "0" and len(calls) == 258  # 257 번째가 들어 맨 앞 칸을 걷었다
+
+
 def test_execution_management_hides_unfinished_cards_for_a_non_developer(
     app: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
