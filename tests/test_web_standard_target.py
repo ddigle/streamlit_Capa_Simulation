@@ -580,14 +580,18 @@ def test_a_paste_window_whose_saved_values_cannot_be_read_is_refused_with_the_eq
 def test_a_refusal_note_keeps_a_windows_database_path_as_written() -> None:
     """DB 오류 글의 파일 칸(코드 칸)에 든 Windows 경로를 알림 평문이 적은 그대로 싣는다 — CI Windows
     임시 폴더 `D:\\a\\_temp\\…` 의 `\\_` 가 막음 풀기에 먹히지 않는다. 리눅스 경로에는 역슬래시가
-    없어 그 꼴을 흉내 낸다. 나머지 글과 코드 칸에 역슬래시가 없는 글은 `alerts.plain_text` 와 같은
-    평문이다."""
+    없어 그 꼴을 흉내 낸다. 거절 글이 사용자가 친 값을 코드 칸째 되풀이할 때(붙여넣기 「`A~B`」)
+    물결표 막음(`\\~`)은 풀려 친 그대로 `A~B` 다. 나머지 글과 코드 칸에 막음 아닌 역슬래시가 없는
+    글은 `alerts.plain_text` 와 같은 평문이다."""
     from pathlib import PureWindowsPath
 
     import duckdb
 
     from capa_simulation import alerts
     from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.services.weekly_availability_input import (
+        parse_weekly_availability_clipboard,
+    )
 
     error = duckdb.IOException("Could not set lock on file: Conflicting lock is held (PID 1)")
     windows = PureWindowsPath(r"D:\a\_temp\pytest-0\equipment_availability.duckdb")
@@ -599,5 +603,13 @@ def test_a_refusal_note_keeps_a_windows_database_path_as_written() -> None:
         message.replace(str(windows), "<파일>")
     )
     posix = bootstrap_error_message(error, database_paths=(Path("/srv/a_b/equipment.duckdb"),))
-    for text in (posix, view.PASTE_EMPTY_TEXT, "**굵게** `코드` \\~물결 :material/info: 끝"):
+    with pytest.raises(ValueError) as typed:
+        parse_weekly_availability_clipboard(
+            "공정\tWeeknum\t가용대수\n`A~B`\t2026-W02\t1\n", known_processes=["DEMO_P1"]
+        )
+    echo = bootstrap_error_message(typed.value)
+    assert "['A~B']" in view._refused(echo)["note"]["full"]
+    short = r"C:\Users\RUNNER~1\a\_temp\x.duckdb"
+    assert short in view._refused(bootstrap_error_message(ValueError(f"`{short}`")))["note"]["full"]
+    for text in (posix, echo, view.PASTE_EMPTY_TEXT, "**굵게** `코드` \\~물결 :material/info: 끝"):
         assert view._refused(text)["note"]["full"] == alerts.plain_text(text)

@@ -394,21 +394,26 @@ def _paged(note: dict[str, Any]) -> dict[str, Any]:
 
 
 _CODE_SPAN: Final = re.compile(r"`[^`]*`")
+_SPAN_BACKSLASH: Final = re.compile(r"\\(?!~)")
 
 
 def _plain_text(markdown: str) -> str:
     """알림 글(마크다운)을 알림창 · Alarm 의 평문으로 — `alerts.plain_text` 와 같되 코드 칸(`…`) 안
-    역슬래시는 글자 그대로 둔다.
+    역슬래시는 물결표 막음(`\\~`)만 빼고 글자 그대로 둔다.
 
     마크다운은 코드 칸 안의 역슬래시를 막음으로 읽지 않는다. `alerts.plain_text` 는 코드 칸 표지를
     먼저 걷고 막음(`\\_` 따위)을 풀어, DB 오류 글의 파일 칸(`bootstrap_error_message` 의 「파일:
-    `D:\\a\\_temp\\…`」)에서 Windows 경로의 `\\_` 가 `_` 로 먹혔다. 코드 칸 안 역슬래시를 두 겹으로
-    넘겨 그 풀기가 하나로 되돌리게 한다 — 코드 칸에 역슬래시가 없는 글은 `alerts.plain_text` 와
-    같다."""
+    `D:\\a\\_temp\\…`」)에서 Windows 경로의 `\\_` 를 `_` 로 먹는다. 그래서 코드 칸 안
+    역슬래시를 두 겹으로 넘겨 그 풀기가 하나로 되돌리게 한다. `\\~` 만은 한 겹 그대로 넘겨 `~` 로
+    풀리게 한다 — 예외 글은 코드 칸 안까지 물결표를 막아 오므로(`markdown_safe_tildes`), 거절
+    글이 사용자가 친 값을 코드 칸째 되풀이하면(붙여넣기 「`A~B`」) 두 겹으로 넘긴 `\\~` 는 친 적
+    없는 역슬래시로 남는다. 막음과 가릴 수 없는 날 `\\~`(`~` 로 시작하는 폴더)도 `~` 로 읽힌다 —
+    `alerts.plain_text` 와 같다. 코드 칸에 막음 아닌 역슬래시가 없는 글은 `alerts.plain_text` 와
+    같은 평문이다."""
     from capa_simulation import alerts
 
     return alerts.plain_text(
-        _CODE_SPAN.sub(lambda span: span.group(0).replace("\\", "\\\\"), markdown)
+        _CODE_SPAN.sub(lambda span: _SPAN_BACKSLASH.sub(r"\\\\", span.group(0)), markdown)
     )
 
 
