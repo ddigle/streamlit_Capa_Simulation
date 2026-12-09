@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
     from capa_simulation.api.constraint_simulation_view import Built
+    from capa_simulation.api.figures import Mode
+    from capa_simulation.services.securement_threshold import SecurementThresholds
 
 SUBJECT: Final = "개조 일정"
 
@@ -146,7 +148,7 @@ def _check(name: str, value: float, bounds: tuple[float, float]) -> float:
 
 def _round_to(value: float, digits: int) -> float:
     """숫자 칸이 보이는 자리까지 반 올림(지금 `preset_number_field` — `%.1f` 면 첫째 자리)."""
-    scale = 10**digits
+    scale = 10.0**digits
     return math.floor(value * scale + 0.5) / scale
 
 
@@ -162,13 +164,13 @@ def schedule_branch(  # noqa: C901, PLR0912, PLR0915 — 화면 차례 그대로
     process: str | None,
     process_label: str,
     months: list[int],
-    thresholds: Any,
+    thresholds: SecurementThresholds,
     today: date,
     cutoff: Any,
     manual_note: Callable[[Any, str | None, str], dict[str, Any]],
     finish: Callable[[Built], Built],
     view_name: str,
-    theme: str,
+    theme: Mode,
 ) -> Built:
     """카드 나머지 → 설비 일정 확인 · 계획 → 계산 → 본문. 멈출 갈래는 까닭 덩이를 싣고 돌아온다."""
     from capa_simulation import settings
@@ -278,7 +280,7 @@ def schedule_branch(  # noqa: C901, PLR0912, PLR0915 — 화면 차례 그대로
     elif asked.concurrent is None:
         concurrent = DEFAULT_CONCURRENT
     else:
-        concurrent = int(_check("s_concurrent", float(asked.concurrent), CONCURRENT_RANGE))  # type: ignore[arg-type]
+        concurrent = int(_check("s_concurrent", float(asked.concurrent), CONCURRENT_RANGE))
     card["s_concurrent"] = {
         "label": "동시 개조 상한",
         "input_label": "동시 개조 상한 직접 입력",
@@ -574,8 +576,8 @@ def schedule_branch(  # noqa: C901, PLR0912, PLR0915 — 화면 차례 그대로
             "title": ":material/warning: **다 넣지 못했습니다 — 대안**",
             "lines": list(lines),
         }
-    figure = build_in_mode(theme, lambda: schedule_figure(result, labels))  # type: ignore[arg-type]
-    out[f"{view_name}/chart"] = figure_payload(figure, mode=theme, config=hover_chart_config())  # type: ignore[arg-type]
+    figure = build_in_mode(theme, lambda: schedule_figure(result, labels))
+    out[f"{view_name}/chart"] = figure_payload(figure, mode=theme, config=hover_chart_config())
     out[f"{view_name}/chart.frame"] = {
         "title": "월별 확보율 — 개조 전 · 뒤",
         "help": schedule_view.CHART_HELP,
