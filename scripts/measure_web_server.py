@@ -136,7 +136,11 @@ def tree_pids(pid: int) -> list[int]:
     found = [pid]
     children = Path(f"/proc/{pid}/task/{pid}/children")
     try:
-        found += [child for text in children.read_text().split() for child in tree_pids(int(text))]
+        found += [
+            child
+            for text in children.read_text(encoding="utf-8", errors="replace").split()
+            for child in tree_pids(int(text))
+        ]
     except (OSError, ValueError):
         pass
     return found
@@ -151,7 +155,11 @@ def memory_mb(pid: int | None, proc: Path = Path("/proc")) -> dict[str, float | 
     seen = False
     for each in tree_pids(pid) if proc == Path("/proc") else [pid]:
         try:
-            lines = (proc / str(each) / "status").read_text().splitlines()
+            lines = (
+                (proc / str(each) / "status")
+                .read_text(encoding="utf-8", errors="replace")
+                .splitlines()
+            )
         except OSError:
             continue
         for line in lines:

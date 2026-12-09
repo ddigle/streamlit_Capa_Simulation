@@ -108,13 +108,17 @@ def test_toggle_params_cover_the_toggle_contract_and_the_browser_pairs() -> None
 
     keys = [key for _name, key in home_view.TOGGLE_PARAMS]
     assert set(keys) == set(HOME_TOGGLE_DEFAULTS) == set(HOME_TOGGLE_LABELS)
-    front = dict(re.findall(r"^\s+(home_[a-z_]+): '([a-z]+)',$", FRONT_API.read_text(), re.M))
+    front = dict(
+        re.findall(r"^\s+(home_[a-z_]+): '([a-z]+)',$", FRONT_API.read_text(encoding="utf-8"), re.M)
+    )
     # 브라우저는 GAP 토글을 들지 않는다 — 표 보기 둘(lob_view · plan_view)이 맡는다(개편 views-11).
     assert front == {
         key: name for name, key in home_view.TOGGLE_PARAMS if key != COMPARISON_TOGGLE_KEY
     }
     defaults = dict(
-        re.findall(r"^\s+(home_[a-z_]+): (true|false),$", FRONT_STATE.read_text(), re.M)
+        re.findall(
+            r"^\s+(home_[a-z_]+): (true|false),$", FRONT_STATE.read_text(encoding="utf-8"), re.M
+        )
     )
     assert {key: value == "true" for key, value in defaults.items()} == {
         key: value for key, value in HOME_TOGGLE_DEFAULTS.items() if key != COMPARISON_TOGGLE_KEY
@@ -199,7 +203,9 @@ def test_the_view_serves_registry_blocks_from_a_seeded_store(host: Any) -> None:
     assert status == 200, body
     data = body["data"]
     blocks = data["blocks"]
-    registry = json.loads((PROJECT_ROOT / "scripts" / "fp_registry.json").read_text())
+    registry = json.loads(
+        (PROJECT_ROOT / "scripts" / "fp_registry.json").read_text(encoding="utf-8")
+    )
     screen = next(item for item in registry["screens"] if item["id"] == "home")
     # 덤벨은 GAP 질의 판에만, Capa 요약 글은 공용 요약 글을 저장한 store 에만, 「데이터 Error」
     # 자리는 계산이 멈춘 회차에만 선다(내장 시드는 없음).

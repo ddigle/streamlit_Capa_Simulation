@@ -181,7 +181,7 @@ class Api:
         return self.ok(f"/space/floors/{floor}/apply", body)
 
     # ---------------------------------------------------------------- 설비 마스터
-    def open(self) -> dict[str, Any]:
+    def open_draft(self) -> dict[str, Any]:
         draft = self.ok("/equipment/drafts")
         self.ok(f"/equipment/drafts/{draft['draft_id']}/load", {"kind": "all", "ids": []})
         return self.get(f"/equipment/drafts/{draft['draft_id']}")
@@ -252,7 +252,7 @@ def test_an_assumption_grid_layout_edit_stamps_overlay_and_saves_only_that_scena
 
     repository, setup = _two(tmp_path)
     api = Api(_db(tmp_path), (setup, None))
-    draft = api.open()
+    draft = api.open_draft()
     layout = draft["layout"]
     assert layout["mode"] == "overlay" and layout["lock"] is None
     assert layout["headHelp"] == plain_text(head_help("overlay"))
@@ -283,7 +283,7 @@ def test_an_official_session_head_help_says_the_official_layout(tmp_path: Path) 
     from capa_simulation.components.equipment_master_tab import head_help
 
     _two(tmp_path)
-    draft = Api(_db(tmp_path), (OPERATIONS, None)).open()
+    draft = Api(_db(tmp_path), (OPERATIONS, None)).open_draft()
     assert draft["layout"]["mode"] == "official"
     assert draft["layout"]["headHelp"] == plain_text(head_help("official"))
     assert draft["layout"]["headHelp"].endswith("배치 칸은 공식 배치(공통 대장)에 저장됩니다.")
@@ -294,7 +294,7 @@ def test_an_official_import_preview_warns_the_official_layout_moves(tmp_path: Pa
     바뀐다고 적는다 — 지금 팝업 미리보기의 같은 주의(알림 칸이 그리는 맨 글)."""
     _two(tmp_path)
     api = Api(_db(tmp_path), (OPERATIONS, None))
-    draft = api.open()
+    draft = api.open_draft()
     status, reply = api.preview(draft, "설비명\tX좌표\nEQ-01\t55")
 
     assert status == 200, reply
@@ -306,7 +306,7 @@ def test_an_assumption_readded_unit_saves_as_that_scenarios_layout(tmp_path: Pat
     호기) 배치를 옮겨 저장해도 같은 호기라 그 시나리오의 배치 차이로 가고 공식 X좌표는 그대로다."""
     repository, setup = _two(tmp_path)
     api = Api(_db(tmp_path), (setup, None))
-    draft = api.open()
+    draft = api.open_draft()
     api.ops(draft, {"op": "delete", "ids": ["s:EQ-01"]})
     row = _session(repository, setup).equipment
     row = row.loc[row["설비명"].eq("EQ-01")].assign(**{"X좌표": 77.0})
@@ -360,7 +360,7 @@ def test_a_stale_assumption_with_another_layout_marks_the_master_head_like_the_p
     (mark,) = [item for item in app.caption if item.value == LAYOUT_LOCK_MARK]
     page_help = str(mark.proto.help)
 
-    draft = Api(_db(tmp_path), (setup, pinned)).open()
+    draft = Api(_db(tmp_path), (setup, pinned)).open_draft()
     layout = draft["layout"]
     assert layout["mode"] == "locked"
     assert layout["mark"] == {"icon": "lock", "text": "배치 잠김"}
@@ -378,7 +378,7 @@ def _role_changed(
     그대로 — 세션 역할만 가정이 됨)."""
     repository, setup = _two(tmp_path)
     api = Api(_db(tmp_path), (OPERATIONS, None))
-    draft = api.open()
+    draft = api.open_draft()
     if canvas:
         # Space 층 캔버스 넓힘(층 값 대기분 — 설비 마스터 표에는 배치 편집이 없다).
         data = api.editor()
@@ -485,7 +485,7 @@ def test_a_reverted_layout_edit_drops_the_stamp_so_a_role_change_does_not_lock(
     바꿔도 설비 마스터 · Space 모두 잠그지 않는다."""
     repository, setup = _two(tmp_path)
     api = Api(_db(tmp_path), (OPERATIONS, None))
-    draft = api.open()
+    draft = api.open_draft()
     api.ops(draft, {"op": "cell", "id": "s:EQ-01", "col": "X좌표", "text": "55"})
     api.ops(draft, {"op": "cell", "id": "s:EQ-01", "col": "X좌표", "text": "10"})
     release = _scenario(repository, setup).latest_schedule_revision_id
@@ -559,7 +559,7 @@ def test_a_stale_stamp_judged_while_the_tab_is_held_reads_as_cleared(tmp_path: P
 
     repository, setup = _two(tmp_path)
     api = Api(_db(tmp_path), (OPERATIONS, None))
-    api.open()
+    api.open_draft()
     data = api.editor()
     width, height = float(data["canvas"]["width"]), float(data["canvas"]["height"])
     assert api.apply(canvas={"width": width + 10, "height": height})["accepted"] is True
@@ -647,7 +647,7 @@ def test_an_assumption_group_across_official_floors_is_a_fix_first_line(tmp_path
 
     repository, setup = _grouped_fleet(tmp_path)
     api = Api(_db(tmp_path), (setup, None))
-    draft = api.open()
+    draft = api.open_draft()
     assert draft["layout"]["mode"] == "overlay"
     reply = api.ops(
         draft,
@@ -690,7 +690,7 @@ def test_removing_a_unit_scheduled_in_another_scenario_saves_and_says_so(tmp_pat
     수와 일정이 함께 빠진 다른 설비 시나리오 수를 적는다."""
     repository, setup = _two(tmp_path)
     api = Api(_db(tmp_path), (OPERATIONS, None))
-    draft = api.open()
+    draft = api.open_draft()
     _delete(api, draft, "EQ-02")
     saved = api.save(draft)
 
@@ -706,7 +706,7 @@ def test_the_removal_count_is_taken_when_the_save_writes(tmp_path: Path) -> None
     일정이 든 시나리오를 만들어도(복제) 그것까지 센다."""
     repository, _ = _two(tmp_path)
     api = Api(_db(tmp_path), (OPERATIONS, None))
-    draft = api.open()
+    draft = api.open_draft()
     _delete(api, draft, "EQ-02")
     _clone(repository, "두 번째 가정")
     _forget_caches()
@@ -722,7 +722,7 @@ def test_the_popup_save_removes_the_unit_and_says_so_like_the_tab(tmp_path: Path
     글이 성공 알림 하나로 간다(화면이 알림창 · Alarm 사건 알림 FL-01 로 싣는다)."""
     repository, setup = _two(tmp_path)
     api = Api(_db(tmp_path), (OPERATIONS, None))
-    draft = api.open()
+    draft = api.open_draft()
     _delete(api, draft, "EQ-02")
     reply = api.ok("/equipment-scenarios/save", {"note": ""})
 
@@ -739,7 +739,7 @@ def test_removing_a_unit_only_this_scenario_schedules_names_no_other_scenario(
 ) -> None:
     repository = _seeded(tmp_path)
     api = Api(_db(tmp_path), (OPERATIONS, None))
-    draft = api.open()
+    draft = api.open_draft()
     _delete(api, draft, "EQ-02")
     saved = api.save(draft)
 

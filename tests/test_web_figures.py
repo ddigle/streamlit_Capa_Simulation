@@ -633,7 +633,9 @@ def test_heatmap_equals_the_current_app_in_both_themes(
                 expected["layout"]["template"], mode, font_color_set=True
             )
             if out is not None:
-                (out / f"heatmap-{mode}.json").write_text(json.dumps(payload, ensure_ascii=False))
+                (out / f"heatmap-{mode}.json").write_text(
+                    json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+                )
         assert _outside_template(app_specs["light"]) != _outside_template(app_specs["dark"])
     finally:
         restore()
@@ -666,9 +668,11 @@ def _capture_home(out: Path) -> None:
                 click=figures.home_cell_click() if linked else None,
             )
             name = f"home-{mode}-{index}.json"
-            (out / name).write_text(json.dumps(payload, ensure_ascii=False))
+            (out / name).write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             made.append({"name": name, "key": chart.proto.id, "traces": figures.trace_types(spec)})
-        (out / f"home-{mode}.index.json").write_text(json.dumps(made, ensure_ascii=False))
+        (out / f"home-{mode}.index.json").write_text(
+            json.dumps(made, ensure_ascii=False), encoding="utf-8"
+        )
 
 
 def _has_link(customdata: Any) -> bool:

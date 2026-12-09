@@ -75,7 +75,8 @@ def test_the_spread_and_the_front_cut_counts() -> None:
 def test_memory_reads_rss_and_peak_from_proc(tmp_path: Path) -> None:
     (tmp_path / "42").mkdir()
     (tmp_path / "42" / "status").write_text(
-        "Name:\tpython\nVmHWM:\t  716800 kB\nVmRSS:\t  512000 kB\nThreads:\t9\n"
+        "Name:\tpython\nVmHWM:\t  716800 kB\nVmRSS:\t  512000 kB\nThreads:\t9\n",
+        encoding="utf-8",
     )
     assert tool.memory_mb(42, proc=tmp_path) == {"rss": 500.0, "peak": 700.0}
     assert tool.memory_mb(7, proc=tmp_path) == {"rss": None, "peak": None}
