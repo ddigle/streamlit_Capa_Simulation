@@ -44,7 +44,7 @@ import importlib
 import json
 import threading
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import TYPE_CHECKING, Any, Final
@@ -312,7 +312,9 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
     from capa_simulation.services.equipment_contract import DOWNTIME_COLUMNS, DOWNTIME_TYPES
 
     downtime = item.state.frames[2].reset_index(drop=True)
-    present = downtime["비가동유형"].dropna().astype(str) if "비가동유형" in downtime else []
+    present: Iterable[str] = (
+        downtime["비가동유형"].dropna().astype(str) if "비가동유형" in downtime else []
+    )
     types = sorted(set(DOWNTIME_TYPES) | set(present))
 
     def values(column: str) -> list[str]:
@@ -435,7 +437,7 @@ def _frame_from_rows(rows: Any, current: pd.DataFrame) -> tuple[pd.DataFrame, li
         if column in DATE_COLUMNS:
             stripped = texts.astype(str).str.strip()
             parsed = pd.to_datetime(
-                stripped.where(stripped.ne(""), None), format="%Y-%m-%d", errors="coerce"
+                stripped.mask(stripped.eq(""), None), format="%Y-%m-%d", errors="coerce"
             )
             bad = stripped.ne("") & parsed.isna()
             if bad.any():
@@ -443,21 +445,20 @@ def _frame_from_rows(rows: Any, current: pd.DataFrame) -> tuple[pd.DataFrame, li
                 raise TableError(
                     422, "bad_date", DATE_REFUSAL.format(column=column, examples=examples)
                 )
-            series = pd.Series(parsed, dtype="datetime64[ns]")
+            dates = pd.Series(parsed, dtype="datetime64[ns]")
             if dtype is not None and pd.api.types.is_datetime64_dtype(dtype):
-                series = series.astype(dtype)
+                dates = dates.astype(dtype)
+            data[column] = dates.reset_index(drop=True)
         else:
-            series = texts.where(texts.astype(str).str.strip().ne(""), None)
-            target = (
-                dtype
-                if dtype is not None and not pd.api.types.is_datetime64_dtype(dtype)
-                else "string"
-            )
+            kept = texts.mask(texts.astype(str).str.strip().eq(""), None)
             try:
-                series = series.astype(target)
+                if dtype is not None and not pd.api.types.is_datetime64_dtype(dtype):
+                    kept = kept.astype(dtype)
+                else:
+                    kept = kept.astype("string")
             except (TypeError, ValueError):
-                series = series.astype("string")
-        data[column] = series.reset_index(drop=True)
+                kept = kept.astype("string")
+            data[column] = kept.reset_index(drop=True)
     frame = pd.DataFrame(data, columns=list(DOWNTIME_COLUMNS))
     extra = [column for column in current.columns if column not in frame.columns]
     for column in extra:
