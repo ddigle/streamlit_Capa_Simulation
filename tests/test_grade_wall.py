@@ -365,7 +365,7 @@ def test_the_ledger_wall_report_sees_walled_and_system_writes() -> None:
     「벽 없는 장부 쓰기가 없다」 단언은 갈래를 합친 머리(`tests/test_grade_coverage.py`)가 한다."""
     report = ledger_wall_report()
     assert {"save_revision", "create_scenario", "publish_official_revision"} <= report.walled
-    assert report.system == {"bootstrap_latest_official_scenario"}
+    assert report.system == {"bootstrap_latest_official_scenario", "ensure_initial_scenario"}
     assert not (report.walled & report.unwalled)
 
 

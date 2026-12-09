@@ -120,3 +120,38 @@ def test_a_database_held_by_another_process_is_noted_as_locked(tmp_path: Path) -
         holder.wait(timeout=30)
 
     assert _boot_lines() == [(boot_stop.LOCKED, "IOException")]
+
+
+def test_the_first_seed_is_the_apps_own_write_even_for_a_viewer_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """빈 저장소의 첫 시드는 앱 자신의 쓰기다(지금 `app.py` 의 `as_system("system:app")`) — 첫 계산
+    요청을 보낸 사람이 열람이어도 저장소 등급 벽(`@audited`)에 막히지 않고, 안쪽 쓰기의 행위자는
+    `system:app` 이다. 운영 서버는 지금 시드를 쓰지 않으므로(`builtin_seed_allowed`) 그 판정만 풀어
+    벽이 닿는 길(운영 + 통합인증 켜짐 판정기)을 잰다."""
+    from web_sso_support import start_operational
+
+    from capa_simulation import scenario_activation
+    from capa_simulation.audit import recorder
+    from capa_simulation.auth import grades
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    start_operational(monkeypatch)
+    monkeypatch.setattr(scenario_activation, "builtin_seed_allowed", lambda: True)
+    assert not grades.allowed("scenario.create"), "요청 밖 첫 요청은 열람으로 읽는다"
+    actors: list[str | None] = []
+    real = application_bootstrap.ensure_initial_scenario
+
+    def watched(*args: object, **kwargs: object) -> object:
+        held = recorder.system_actor()
+        actors.append(None if held is None else held.actor)
+        return real(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(application_bootstrap, "ensure_initial_scenario", watched)
+    database = str((tmp_path / "capa_simulation.duckdb").resolve())
+
+    calc_entry._ensure_bootstrapped(database)
+
+    assert actors == ["system:app"]
+    assert get_scenario_repository(database).latest_official_release() is not None
+    assert _boot_lines() == []

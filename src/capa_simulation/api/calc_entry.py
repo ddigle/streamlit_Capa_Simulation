@@ -179,6 +179,9 @@ def _ensure_bootstrapped(database: str) -> None:
 
     성공한 부름마다 그 뒤에 공식버전 자동 갱신 예약을 (없을 때만) 세운다 — 지금 앱이 회차마다
     부트스트랩 뒤에 부르는 자리다(`auto_update_boot`). 부트스트랩이 실패하면 세우지 않는다.
+
+    첫 시드는 앱 자신의 쓰기다(지금 `app.py` 의 `as_system("system:app")` 과 같은 자리) — 첫 계산
+    요청을 보낸 사람의 등급으로 막지 않고, 감사 행위자는 `system:app` 이다.
     """
     from capa_simulation.api.auto_update_boot import ensure_scheduler
     from capa_simulation.auth import runtime
@@ -187,13 +190,15 @@ def _ensure_bootstrapped(database: str) -> None:
         first = database not in _BOOTSTRAPPED
         if first:
             from capa_simulation.application_bootstrap import ensure_initial_scenario
+            from capa_simulation.audit.recorder import as_system
             from capa_simulation.persistence.cache import get_scenario_repository
             from capa_simulation.scenario_activation import builtin_seed_allowed
 
             try:
-                ensure_initial_scenario(
-                    get_scenario_repository(database), seed=builtin_seed_allowed()
-                )
+                with as_system("system:app"):
+                    ensure_initial_scenario(
+                        get_scenario_repository(database), seed=builtin_seed_allowed()
+                    )
             except Exception as error:
                 _note_boot_failure(error)
                 raise

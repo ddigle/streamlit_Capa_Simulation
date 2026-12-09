@@ -161,6 +161,75 @@ def test_every_ledger_root_file_is_handed_to_a_lane_net() -> None:
     assert orphans == [], "받는 자리 그물에 넘기지 않은 뿌리 파일:\n" + "\n".join(orphans)
 
 
+def _inside_as_system(parents: dict[ast.AST, ast.AST], node: ast.AST) -> bool:
+    """`node` 를 감싼 `with` 가운데 `as_system(...)` 을 여는 것이 있는가(함수를 넘지 않는다)."""
+    current = parents.get(node)
+    while current is not None and not isinstance(current, ast.FunctionDef | ast.AsyncFunctionDef):
+        if isinstance(current, ast.With | ast.AsyncWith):
+            for item in current.items:
+                call = item.context_expr
+                if isinstance(call, ast.Call) and (
+                    (isinstance(call.func, ast.Name) and call.func.id == "as_system")
+                    or (isinstance(call.func, ast.Attribute) and call.func.attr == "as_system")
+                ):
+                    return True
+        current = parents.get(current)
+    return False
+
+
+def _calls_named(scope: ast.AST, name: str) -> list[ast.Call]:
+    return [
+        node
+        for node in ast.walk(scope)
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id == name)
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == name)
+        )
+    ]
+
+
+def test_system_writes_are_called_only_as_the_app() -> None:
+    """`SYSTEM_WRITES`(등급 벽 대조에서 빠지는 앱 자신의 쓰기)는 장부의 부르는 자리가 모두
+    `with as_system(...)` 안이다 — 목록에 이름만 더해 벽 대조를 건너뛰지 못하게."""
+    rows = [row for row in grade_support.ledger_rows() if row.write in grade_support.SYSTEM_WRITES]
+    assert {row.write for row in rows} == grade_support.SYSTEM_WRITES, "장부에 없는 앱 쓰기 이름"
+    for row in rows:
+        tree = ast.parse((ROOT / row.path).read_text(encoding="utf-8"))
+        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        if row.outer == "<module>":
+            scopes: list[ast.AST] = [tree]
+        else:
+            scopes = [
+                node
+                for node in ast.walk(tree)
+                if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+                and node.name == row.outer
+            ]
+        calls = [
+            call
+            for scope in scopes
+            for call in _calls_named(scope, row.write)
+            if row.outer != "<module>"
+            or not any(
+                isinstance(owner, ast.FunctionDef | ast.AsyncFunctionDef)
+                for owner in _owners(parents, call)
+            )
+        ]
+        assert calls, f"{row.path}::{row.outer} 에서 {row.write} 부름을 찾지 못했다"
+        bare = [call.lineno for call in calls if not _inside_as_system(parents, call)]
+        assert bare == [], f"{row.path}::{row.outer} 의 {row.write} 가 as_system 밖이다: {bare}"
+
+
+def _owners(parents: dict[ast.AST, ast.AST], node: ast.AST) -> list[ast.AST]:
+    found: list[ast.AST] = []
+    current = parents.get(node)
+    while current is not None:
+        found.append(current)
+        current = parents.get(current)
+    return found
+
+
 def test_every_ledger_write_reaches_a_wall() -> None:
     report = grade_support.ledger_wall_report()
 

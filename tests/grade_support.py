@@ -351,13 +351,28 @@ def ui_paths() -> list[Path]:
     ]
 
 
-def ledger_outer_functions() -> set[tuple[str, str]]:
-    """쓰기 장부의 (파일, 바깥 함수) — 장부를 import 하지 않고 글로 읽는다(무거운 시험 묶음을
-    끌어오지
-    않게)."""
+# 새 서버 창구 줄의 파일 칸(`test_write_entry_points._api("모듈")`)이 가리키는 폴더.
+LEDGER_API_DIR: Final = "src/capa_simulation/api"
+
+
+@dataclass(frozen=True)
+class LedgerRow:
+    """쓰기 장부 한 줄 — (파일, 바깥 함수, 쓰기 이름)과 새 서버 창구 줄(`_api(...)`)인가."""
+
+    path: str
+    outer: str
+    write: str
+    api: bool
+
+
+def ledger_rows() -> list[LedgerRow]:
+    """쓰기 장부 줄 — 장부를 import 하지 않고 글로 읽는다(무거운 시험 묶음을 끌어오지 않게).
+
+    열쇠의 파일 칸은 글(상수 · 상수만 끼운 f-글)이거나 새 서버 창구 `_api("모듈")` 둘 가운데
+    하나다. 읽지 못한 꼴은 건너뛰지 않고 실패다 — 줄이 말없이 그물 밖으로 빠지지 않게."""
     tree = _parse(ROOT / "tests" / "test_write_entry_points.py")
     constants: dict[str, str] = {}
-    found: set[tuple[str, str]] = set()
+    rows: list[LedgerRow] = []
     for node in tree.body:
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
             for target in node.targets:
@@ -372,13 +387,44 @@ def ledger_outer_functions() -> set[tuple[str, str]]:
         if target_name != "LEDGER" or not isinstance(value, ast.Dict):
             continue
         for key in value.keys:
-            if not isinstance(key, ast.Tuple) or len(key.elts) != 3:
-                continue
-            path = _text_of(key.elts[0], constants)
+            assert isinstance(key, ast.Tuple) and len(key.elts) == 3, "장부 열쇠는 세 칸 튜플이다"
+            module = _api_module_of(key.elts[0])
+            path = (
+                f"{LEDGER_API_DIR}/{module}.py"
+                if module is not None
+                else _text_of(key.elts[0], constants)
+            )
             outer = _text_of(key.elts[1], constants)
-            if path is not None and outer is not None:
-                found.add((path, outer))
-    return found
+            write = _text_of(key.elts[2], constants)
+            assert path is not None and outer is not None and write is not None, (
+                '읽지 못한 장부 열쇠 꼴 — 글 · 상수 f-글 · _api("모듈") 가운데 하나로 적는다: '
+                + ast.unparse(key)
+            )
+            rows.append(LedgerRow(path, outer, write, module is not None))
+    assert rows, "장부 LEDGER 를 읽지 못했다"
+    return rows
+
+
+def _api_module_of(node: ast.expr) -> str | None:
+    """`_api("모듈")` 이면 그 모듈 이름(새 서버 창구 줄)."""
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_api"
+        and len(node.args) == 1
+        and not node.keywords
+        and isinstance(node.args[0], ast.Constant)
+        and isinstance(node.args[0].value, str)
+    ):
+        return node.args[0].value
+    return None
+
+
+def ledger_outer_functions() -> set[tuple[str, str]]:
+    """쓰기 장부의 화면 쪽 (파일, 바깥 함수). 새 서버 창구 줄(`_api(...)`)은 **뺀다** — 위젯 콜백 ·
+    팝업 같은 화면 뿌리가 없어 받는 자리 그물의 몫이 아니고, 창구의 등급 벽은
+    `tests/test_web_route_grade_net.py`(모든 비 GET 창구를 열람으로 부름)가 본다."""
+    return {(row.path, row.outer) for row in ledger_rows() if not row.api}
 
 
 def _text_of(node: ast.expr, constants: Mapping[str, str]) -> str | None:
@@ -605,20 +651,8 @@ def assert_refusals_caught(paths: Sequence[str]) -> None:
 
 
 def ledger_write_names() -> set[str]:
-    """쓰기 장부의 쓰기 이름(세 번째 칸) — 장부를 import 하지 않고 글로 읽는다."""
-    tree = _parse(ROOT / "tests" / "test_write_entry_points.py")
-    found: set[str] = set()
-    for node in tree.body:
-        if not (isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)):
-            continue
-        if node.target.id != "LEDGER" or not isinstance(node.value, ast.Dict):
-            continue
-        for key in node.value.keys:
-            if isinstance(key, ast.Tuple) and len(key.elts) == 3:
-                name = key.elts[2]
-                if isinstance(name, ast.Constant) and isinstance(name.value, str):
-                    found.add(name.value)
-    return found
+    """쓰기 장부의 쓰기 이름(세 번째 칸 — 화면 · 새 서버 창구 줄 모두)."""
+    return {row.write for row in ledger_rows()}
 
 
 @dataclass(frozen=True)
@@ -633,7 +667,9 @@ class LedgerWalls:
 
 
 # 앱 자신의 쓰기(`audit.recorder.as_system`)로만 부르는 장부 쓰기 — 사람 등급으로 막지 않는다.
-SYSTEM_WRITES: Final = frozenset({"bootstrap_latest_official_scenario"})
+# 지금 앱 첫 회차(`app.py`)와 새 서버 첫 계산 요청(`api.calc_entry._ensure_bootstrapped`)의 첫
+# 시드. 장부의 부르는 자리가 모두 `with as_system(...)` 안인지는 `test_grade_coverage` 가 본다.
+SYSTEM_WRITES: Final = frozenset({"bootstrap_latest_official_scenario", "ensure_initial_scenario"})
 
 
 def ledger_wall_report() -> LedgerWalls:
