@@ -261,6 +261,8 @@ def test_pending_sources_are_the_page_calls(screen: str, page: str) -> None:
 
 def _captured_pending(monkeypatch: pytest.MonkeyPatch, call: dict[str, Any]) -> dict[str, str]:
     """지금 `render_pending_source` 가 그리는 제목 풍선 · 점선 자리 글을 붙잡는다."""
+    import streamlit as st
+
     from capa_simulation.components import sample_data
 
     seen: dict[str, str] = {}
@@ -271,8 +273,8 @@ def _captured_pending(monkeypatch: pytest.MonkeyPatch, call: dict[str, Any]) -> 
     def html(body: str, **_kw: Any) -> None:
         seen["html"] = body
 
-    monkeypatch.setattr(sample_data.st, "markdown", markdown)
-    monkeypatch.setattr(sample_data.st, "html", html)
+    monkeypatch.setattr(st, "markdown", markdown)
+    monkeypatch.setattr(st, "html", html)
     sample_data.render_pending_source(**call)
     return seen
 
