@@ -290,6 +290,30 @@ def test_the_fab_find_rides_the_drawing_and_asks_like_a_block_while_a_floor_draf
 
 
 # --------------------------------------------------------------------------- 층 사용
+def test_a_refused_open_warns_with_the_page_line_for_every_floor(
+    fleet: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """층 사용 초안이 있는데 확인 없이 온 열기(섬 확인 글이 닿기 전의 「설비 찾기」)는 지금 화면처럼
+    초안을 두고 층 목록 알림 칸에 경고 한 줄을 낸다 — 편집표 재료 `openRefused` 의 글은 층마다 지금
+    `floor_open_allowed` 가 내는 글(맨 글)과 같다."""
+    from capa_simulation.api.space_draft import plain_text
+    from capa_simulation.components import space_floor_list as sfl
+    from capa_simulation.services.fab_layout import FLOOR_KEYS
+
+    editor = _get(_api(fleet), "/space/floor-states")
+    refused = editor["openRefused"]
+    assert set(refused) == {floor_param(key) for key in FLOOR_KEYS}
+
+    said: list[tuple[str, str]] = []
+    monkeypatch.setattr(sfl, "floor_state_draft_pending", lambda: True)
+    monkeypatch.setattr(sfl, "_notice", lambda kind, text: said.append((kind, text)))
+    for key in FLOOR_KEYS:
+        assert sfl.floor_open_allowed(key, discard=False) is False
+        kind, text = said.pop()
+        assert kind == "warning"
+        assert refused[floor_param(key)] == plain_text(text) == space_status.floor_open_refused(key)
+
+
 def test_floor_state_save_is_what_the_page_reads(
     fleet: Path, captured: list[dict[str, Any]]
 ) -> None:

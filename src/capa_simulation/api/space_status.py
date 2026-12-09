@@ -12,8 +12,9 @@
   「설비 찾기」 후보마다 열 층 · 맞춤 · 알림(칸은 FAB 도면 섬 도구 줄 — 후보는 도면 data
   `find`) · 「Space 조건」 카드 · 「Space 도면」 상자 칸 · 반출/이설 한 마디) ·
   `meta`(오늘 · 입력 정체 — 지문 대조).
-- `GET /space/floor-states` · `PUT /space/floor-states` — 층 사용 편집표 재료와 저장(버전 대조 ·
-  호기 남은 층 끄기 확인 · 감사 `data_floor_state_save`).
+- `GET /space/floor-states` · `PUT /space/floor-states` — 층 사용 편집표 재료(초안을 두고 거절한
+  열기의 경고 글 `openRefused` 포함)와 저장(버전 대조 · 호기 남은 층 끄기 확인 · 감사
+  `data_floor_state_save`).
 - `GET /space/draft` · `POST /space/draft/save` · `POST /space/draft/discard` — 저장 안 한 배치
   상자(건수 · 풍선 · 바뀐 호기 · 이름 바꿈)와 「배치 저장」 · 「버리기」.
 
@@ -704,7 +705,24 @@ def floor_state_editor(context: SpaceContext) -> dict[str, Any]:
         },
         "openConfirm": sfl.FLOOR_OPEN_CONFIRM,
         "openDiscardLabel": sfl.FLOOR_OPEN_DISCARD_LABEL,
+        # 확인 없이 온 열기(섬 확인 글이 닿기 전의 「설비 찾기」)를 초안을 두고 거절할 때 층
+        # 목록 알림 칸에 내는 경고 한 줄 — 층 낱말마다(`floor_open_refused`).
+        "openRefused": {floor_param(key): floor_open_refused(key) for key in FLOOR_KEYS},
     }
+
+
+def floor_open_refused(key: FloorKey) -> str:
+    """층 사용 초안이 있는데 확인 없이 온 열기의 거절 글(맨 글) — 지금 화면
+    `space_floor_list.floor_open_allowed` 가 층 목록 알림 칸에 내는 경고 한 줄과 같은 글이다(그
+    함수는 글을 세션 칸에 바로 담아 꺼낼 길이 없어 같은 꼴을 여기서 짓고, 시험이 층마다 그 함수의
+    글과 맞댄다)."""
+    from capa_simulation.api.space_draft import plain_text
+    from capa_simulation.components.literal_markdown import quoted
+    from capa_simulation.services.fab_layout import floor_label
+
+    return plain_text(
+        f"저장하지 않은 층 사용 편집이 있어 {quoted(floor_label(key))} 층을 열지 않았습니다."
+    )
 
 
 def _floor_draft(raw: object) -> dict[FloorKey, str]:
@@ -1125,6 +1143,7 @@ __all__ = [
     "SCREEN",
     "blocks",
     "card",
+    "floor_open_refused",
     "floor_state_editor",
     "floor_tables",
     "routes",

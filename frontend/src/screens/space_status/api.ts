@@ -275,6 +275,8 @@ export type FloorStateEditor = {
   help: Record<'save' | 'use' | 'reason' | 'units' | 'placed' | 'unplaced' | 'confirm', string>
   openConfirm: string
   openDiscardLabel: string
+  /** 확인 없이 온 열기를 초안을 두고 거절할 때 층 목록 알림 칸의 경고 한 줄 — 층 낱말마다(서버 판정 글 — 지금 `floor_open_allowed`). */
+  openRefused: Record<string, string>
 }
 
 export type FloorStateAnswer = {

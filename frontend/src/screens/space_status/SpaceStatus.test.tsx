@@ -424,6 +424,11 @@ const EDITOR: FloorStateEditor = {
   help: { save: 's', use: 'u', reason: 'r', units: 'n', placed: 'p', unplaced: 'q', confirm: 'c' },
   openConfirm: '열까요?',
   openDiscardLabel: '변경을 버리고 열기',
+  openRefused: {
+    'C1-1F': '저장하지 않은 층 사용 편집이 있어 「C1 1F」 층을 열지 않았습니다.',
+    'C1-2F': '저장하지 않은 층 사용 편집이 있어 「C1 2F」 층을 열지 않았습니다.',
+    'C5-6F': '저장하지 않은 층 사용 편집이 있어 「C5 6F」 층을 열지 않았습니다.',
+  },
 }
 
 function setup(initialFloor: string | null = null, link: LayerLink | null = null) {
@@ -706,7 +711,7 @@ describe('Space 현황 화면', () => {
     expect(requested.some((line) => line.includes('/space/floors/'))).toBe(false)
   })
 
-  it('설비 찾기 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 열고 초안을 버린다, 묻지 않고 온 값은 초안을 두고 열지 않는다', async () => {
+  it('설비 찾기 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 열고 초안을 버린다, 묻지 않고 온 값은 초안을 두고 열지 않고 경고 한 줄을 낸다', async () => {
     const { view, calls, floors } = setup()
     await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
     fireEvent.click(view.getByTestId('capa-space-floor-edit'))
@@ -722,6 +727,9 @@ describe('Space 현황 화면', () => {
     expect(floors.filter((floor) => floor !== null)).toEqual([])
     expect(requested.some((line) => line.includes('focus='))).toBe(false)
     expect(view.getByText('바뀐 층 1개')).toBeTruthy()
+    // 말없이 버리지 않는다 — 층 목록 알림 칸에 서버 판정 글 한 줄(지금 `floor_open_allowed` 의 경고).
+    const notice = view.getByTestId('capa-space-floor-notice')
+    expect(notice.textContent).toContain(EDITOR.openRefused['C1-2F'])
     await find(calls, { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: true })
     await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()

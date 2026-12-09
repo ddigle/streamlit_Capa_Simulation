@@ -518,9 +518,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
 
   // FAB 도면 도구 줄 「설비 찾기」 에서 고른 설비(섬 `find` — 지금 `_dispatch_find` → `_find_unit`). 그린 epoch 와 다른 값 · 후보 밖
   // 이름 · 빈 이름은 버린다. 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 연다 — 묻지 않고 온 값은 초안을 두고 열지
-  // 않는다(지금 `_floor_opened`). 비활성 층도 연다(배너가 말한다). 도면 밖 호기면 알림 한 마디, 「필요 단축」 이면 맞춘 호기를 그
-  // 층 칸의 누른 호기로도 쥔다(지금 `_pick_unit` — 이번 누름).
+  // 않고 층 목록 알림 칸에 경고 한 줄을 낸다(지금 `_floor_opened` → `floor_open_allowed` — 글은 서버 판정 글 그대로, 말없이 버리지
+  // 않는다). 비활성 층도 연다(배너가 말한다). 도면 밖 호기면 알림 한 마디, 「필요 단축」 이면 맞춘 호기를 그 층 칸의 누른 호기로도
+  // 쥔다(지금 `_pick_unit` — 이번 누름).
   const targets = view.data?.screen.search.targets
+  const refusedTexts = floorEditor.data?.openRefused
   const findUnit = useCallback(
     (value: Record<string, unknown> | null) => {
       if (!value || value['epoch'] !== epoch || target.scope !== 'fab') return
@@ -528,12 +530,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       const found = name ? targets?.[name] : undefined
       if (!found) return
       const discard = value['discard'] === true
-      if (floorPending && !discard) return
+      if (floorPending && !discard) {
+        const refused = refusedTexts?.[found.floor]
+        if (refused) setFloorNotice({ kind: 'warning', text: refused })
+        return
+      }
       if (found.message) notify('info', 'SP-SEARCH', found.message)
       openTarget({ scope: 'floor', floor: found.floor }, { discard, focus: found.focus ? { id: found.focus } : null })
       if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
     },
-    [epoch, target, targets, floorPending, notify, openTarget, readsCommon, setPicked],
+    [epoch, target, targets, floorPending, refusedTexts, notify, openTarget, readsCommon, setPicked],
   )
 
   const onEvent = useCallback(
