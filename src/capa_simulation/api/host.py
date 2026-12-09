@@ -6,6 +6,9 @@
 
 - `/_stcore/health` GET · HEAD — 200 `ok`. 「살아 있음」 만 답한다(DB · 동기화 상태를 섞지 않는다).
   이름은 Streamlit 것이지만 C-DEP 상태 검사 · 시작 임시 화면 · 화면 확인 도구가 이 주소를 묻는다.
+- `/_stcore/script-health-check` GET · HEAD — 위와 같은 200 `ok`. 지금 앱(스크립트 상태 검사 꺼짐)은
+  이 주소를 모르는 화면 주소로 보아 200 을 낸다 — C-DEP 상태 검사가 이 주소를 물어도 입구 칸을 넣은
+  뒤 같은 코드가 나게 둔다(그 밖의 `/_stcore/…` 는 그대로 404).
 - `/api/v1/…` — 창구(`api.app`). 그 밖의 `/api/…` 도 JSON 404.
 - `/assets/…` — 빌드 결과물의 지문 이름 파일. 1년 캐시, 없으면 진짜 404.
 - `/app/static/…` — 저장소 `static/`(글꼴 · 가이드 예시판 — 지금 주소 그대로).
@@ -94,6 +97,8 @@ from capa_simulation.auth import grades, request_context, runtime
 from capa_simulation.auth.config import SsoMode
 
 HEALTH_PATH: Final = "/_stcore/health"
+# 상태 검사가 물을 수 있는 Streamlit 주소 하나 더 — 지금 앱이 200 을 내므로 같은 `ok` 로 답한다.
+SCRIPT_HEALTH_PATH: Final = "/_stcore/script-health-check"
 _LOGGER = logging.getLogger(__name__)
 # 화면 껍데기(`index.html`)로 떨어지지 않는 앞머리 — 없는 파일 · 경로는 진짜 404 다.
 NO_FALLBACK_PREFIXES: Final = (
@@ -629,6 +634,7 @@ def build_host(
         api = heavy_gate.wrap(api)
     routes: list[BaseRoute] = [
         Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),
+        Route(SCRIPT_HEALTH_PATH, health, methods=["GET", "HEAD"]),
         # 창구가 처리 못 한 오류는 봉투 500 으로(UnhandledGate — 바깥 틀이 화면 멈춤 판을 세운다).
         Mount(API_PREFIX, app=ApiHeaders(UnhandledGate(api))),
         Route("/api/{rest:path}", api_not_found, methods=ALL_METHODS),

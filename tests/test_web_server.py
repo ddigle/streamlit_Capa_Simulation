@@ -49,13 +49,53 @@ def _get(app: object, target: str, **headers: str) -> AsgiResponse:
     return http(app, "GET", target, headers=headers)  # type: ignore[arg-type]
 
 
-def test_health_answers_ok_without_the_stage_header(www: Path) -> None:
+@pytest.mark.parametrize("path", [host.HEALTH_PATH, host.SCRIPT_HEALTH_PATH])
+def test_health_answers_ok_without_the_stage_header(www: Path, path: str) -> None:
     app = host.create_host(www)
     for method in ("GET", "HEAD"):
-        response = http(app, method, host.HEALTH_PATH)
+        response = http(app, method, path)
         assert response.status == 200
         assert response.header("x-capa-stage") is None
-    assert _get(app, host.HEALTH_PATH).text == "ok"
+    assert _get(app, path).text == "ok"
+
+
+# 상태 검사가 물을 만한 경로 가운데 화면 껍데기가 답하는 것 — 지금 앱(Streamlit, 저장소 설정 ·
+# 통합인증 꺼짐)은 모두 200 이다. 입구 칸을 넣은 뒤에도 같은 코드여야 C-DEP 가 다시 띄우기를
+# 되풀이하지 않는다.
+HEALTH_LIKE_SCREEN_PATHS = (
+    "/",
+    "/healthz",
+    "/health",
+    "/readyz",
+    "/livez",
+    "/ready",
+    "/live",
+    "/ping",
+    "/status",
+)
+
+
+@pytest.mark.parametrize("path", HEALTH_LIKE_SCREEN_PATHS)
+def test_health_like_paths_answer_200_like_the_current_app(www: Path, path: str) -> None:
+    app = host.create_host(www)
+    for method in ("GET", "HEAD"):
+        response = http(app, method, path)
+        assert response.status == 200, (method, path)
+        assert response.header("x-capa-stage") is None
+
+
+def test_only_the_two_health_paths_open_under_stcore(www: Path) -> None:
+    """상태 검사 두 주소만 정확히 열린다 — 꼬리 · 비슷한 이름은 `/_stcore/…` 404 그대로."""
+    app = host.create_host(www)
+    for target in (
+        f"{host.SCRIPT_HEALTH_PATH}/",
+        f"{host.SCRIPT_HEALTH_PATH}/x",
+        "/_stcore/script-health",
+        f"{host.HEALTH_PATH}z",
+    ):
+        response = _get(app, target)
+        assert response.status == 404, target
+        assert response.text != INDEX, target
 
 
 def test_health_is_answered_on_the_event_loop() -> None:
