@@ -56,6 +56,8 @@ from capa_simulation.api.constraint_simulation_text import (
 
 if TYPE_CHECKING:
     from capa_simulation.api.calc_entry import CalcSource
+    from capa_simulation.api.figures import Mode
+    from capa_simulation.services.securement_threshold import SecurementThresholds
 
 VIEW: Final = "constraint_simulation"
 PATH: Final = "/views/constraint-simulation"
@@ -323,6 +325,20 @@ class Built:
     main_notes: list[dict[str, Any]] = field(default_factory=list)
 
 
+@dataclass
+class _EntryStage:
+    """공통 진입이 멈춘 자리 — 조회기간 표지 갈래(`static_capa_view.compute` 의 `stage` 와 같은
+    가름).
+
+    `stage` 는 판정 기준 앞(`threshold`) · 데이터 없음(`unavailable`) · 계산 멈춤(`stopped`) · 유효
+    기간을 정한 뒤 오류(`applied`)이고, 비면 「계산 멈춤」 이다. `effective` 는 유효 기간을 정한 뒤
+    멈췄을 때 그 기간. 요청 한 회차의 기록이라 캐시가 같은 오류 객체를 다시 던져도 판정이 섞이지
+    않는다."""
+
+    stage: str | None = None
+    effective: tuple[int, int] | None = None
+
+
 def _handover_note(asked: Asked, opened: str | None, labels: Any) -> dict[str, Any]:
     """CS-02 사건 알림 — `alerts.event_note` 와 같은 칸을 세션 없이(화면 · 주소는 이 화면). 알림 id
     는 방문
@@ -526,7 +542,7 @@ def settle_period(
 
 
 def compute(
-    source: CalcSource, selected: tuple[int, int], asked: Asked, *, mode: str, theme: str
+    source: CalcSource, selected: tuple[int, int], asked: Asked, *, mode: str, theme: Mode
 ) -> Built:
     """지금 화면과 같은 차례로 짓는다."""
     import pandas as pd
@@ -535,7 +551,6 @@ def compute(
     from capa_simulation.api.space_editor import open_session
     from capa_simulation.api.static_capa_view import process_labels as load_process_labels
     from capa_simulation.components.constraint_equipment_plan import EquipmentPlanSource
-    from capa_simulation.components.equipment_scenario_status import legacy_trace_message
     from capa_simulation.page_bootstrap import (
         BOOTSTRAP_ERRORS,
         bootstrap_error_message,
@@ -546,6 +561,7 @@ def compute(
         load_manual_downtime,
         load_process_cutoff,
     )
+    from capa_simulation.persistence.equipment_repository import legacy_trace_message
     from capa_simulation.services.manual_downtime import ManualDowntime
     from capa_simulation.sidebar_status import NO_PROCESS_MARK
 
@@ -560,24 +576,25 @@ def compute(
     built.resolved["today"] = today.isoformat()
 
     # ---- 공통 진입(`process_page_inputs` 와 같은 차례)
+    entry = _EntryStage()
     try:
-        page_inputs, effective = _page_inputs(source, selected, database)
+        page_inputs, effective = _page_inputs(source, selected, database, entry)
     except BOOTSTRAP_ERRORS as exc:
         message = bootstrap_error_message(exc, labels=labels)
-        stage = getattr(exc, "_capa_stage", "stopped")
+        stage = entry.stage or "stopped"
         # 조회기간 표지 — 판정 기준 앞에서 멈추면 고른 값, 유효 기간 뒤 오류면 「✓ 적용 · 유효
         # 기간」, 데이터 없음 · 계산 멈춤은 그 표지(`static_capa_view.blocks` 와 같은 가름).
         if stage == "threshold":
             period: tuple[str, int, int] = ("selected", *selected)
         elif stage == "applied":
-            period = ("applied", *getattr(exc, "_capa_effective", selected))
+            period = ("applied", *(entry.effective or selected))
         else:
             period = (stage, *selected)
         session = _try_session(open_session)
         out[f"{VIEW}/conditions"] = _conditions(
             source,
             selected,
-            period=period,  # type: ignore[arg-type]
+            period=period,
             session=session,
             process_value=stopped_field_value(message),
             process_disabled=True,
@@ -668,10 +685,8 @@ def _try_session(open_session: Any) -> Any:
 def _equipment_notes(session: Any, legacy_trace_message: Any) -> list[dict[str, Any]]:
     """설비 줄이 내는 상태 알림 둘(`SB-19` 옛 배포 흔적 · `SB-20` 일정 없이 엶) — 지금 화면 차례."""
     from capa_simulation import alerts
-    from capa_simulation.components.equipment_scenario_status import (
-        EQUIPMENT_SCENARIO_TAB_NAME,
-        LEGACY_TRACE_GOTO,
-    )
+    from capa_simulation.components.equipment_scenario_management import LEGACY_TRACE_GOTO
+    from capa_simulation.components.scenario_management_tabs import EQUIPMENT_SCENARIO_TAB_NAME
 
     count = session.legacy_trace_count
     trace = alerts.state_note(
@@ -700,9 +715,11 @@ def _equipment_notes(session: Any, legacy_trace_message: Any) -> list[dict[str, 
 
 
 def _page_inputs(
-    source: CalcSource, selected: tuple[int, int], database: str
+    source: CalcSource, selected: tuple[int, int], database: str, entry: _EntryStage
 ) -> tuple[Any, tuple[int, int]]:
-    """`page_bootstrap.process_page_inputs` 의 세션 없는 짝 — 같은 함수 · 같은 키 · 같은 차례."""
+    """`page_bootstrap.process_page_inputs` 의 세션 없는 짝 — 같은 함수 · 같은 키 · 같은 차례.
+
+    멈추면 오류는 그대로 던지고, 멈춘 자리(조회기간 표지 갈래)는 `entry` 에 적는다."""
 
     from capa_simulation.page_bootstrap import (
         BOOTSTRAP_ERRORS,
@@ -719,8 +736,8 @@ def _page_inputs(
 
     try:
         thresholds = load_global_securement_threshold(database).thresholds
-    except BOOTSTRAP_ERRORS as exc:
-        exc._capa_stage = "threshold"  # type: ignore[attr-defined]
+    except BOOTSTRAP_ERRORS:
+        entry.stage = "threshold"
         raise
     references = dict(source.reference_tables)
     context = PageContext(
@@ -735,26 +752,26 @@ def _page_inputs(
     active = context.active_scenario
     try:
         first, last = available_month_range(active["tables"]["RQ_REQB"], "RQ_REQB")
-    except BOOTSTRAP_ERRORS as exc:
-        exc._capa_stage = "unavailable"  # type: ignore[attr-defined]
+    except BOOTSTRAP_ERRORS:
+        entry.stage = "unavailable"
         raise
     start, end = max(context.selected_start_month, first), min(context.selected_end_month, last)
     if start > end:
         error = ValueError(
             f"{NO_DEMAND_MESSAGE} (데이터 범위 {month_label(first)}–{month_label(last)})"
         )
-        error._capa_stage = "unavailable"  # type: ignore[attr-defined]
+        entry.stage = "unavailable"
         raise error
     try:
         return _page_inputs_after_period(
-            source, context, thresholds, references, (start, end), simulation_cache
+            source, context, thresholds, references, (start, end), simulation_cache, entry
         )
-    except BOOTSTRAP_ERRORS as exc:
+    except BOOTSTRAP_ERRORS:
         # 유효 기간을 정한 뒤의 오류 — 조회기간 표지는 「✓ 적용 · 유효 기간」 이 남는다(계산이 멈춘
         # 것이면 「계산 멈춤」).
-        if not hasattr(exc, "_capa_stage"):
-            exc._capa_stage = "applied"  # type: ignore[attr-defined]
-        exc._capa_effective = (start, end)  # type: ignore[attr-defined]
+        if entry.stage is None:
+            entry.stage = "applied"
+        entry.effective = (start, end)
         raise
 
 
@@ -765,6 +782,7 @@ def _page_inputs_after_period(
     references: dict[str, Any],
     effective: tuple[int, int],
     simulation_cache: Any,
+    entry: _EntryStage,
 ) -> tuple[Any, tuple[int, int]]:
     """유효 기간 뒤 — 시나리오 키 → 확보율 → 달 · 공정 선택지(`process_page_inputs` 뒷부분)."""
     import pandas as pd
@@ -799,8 +817,8 @@ def _page_inputs_after_period(
                 _scenario_tables=active["tables"],
                 _reference_tables=references,
             )
-        except ValueError as stop:
-            stop._capa_stage = "stopped"  # type: ignore[attr-defined]
+        except ValueError:
+            entry.stage = "stopped"
             raise
         raise
     months = tuple(
@@ -916,7 +934,7 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
     today: date = kw["today"]
     page_inputs = kw["page_inputs"]
     effective: tuple[int, int] = kw["effective"]
-    thresholds = kw["thresholds"]
+    thresholds: SecurementThresholds = kw["thresholds"]
     months: list[int] = kw["months"]
     process_options: list[str] = kw["process_options"]
     session = kw["session"]
@@ -1689,7 +1707,7 @@ def _new_units_caption(shares: Any) -> str:
 
 
 def _figures(
-    built: Built, result: Any, labels: Any, *, asked: Asked, proportional: bool, theme: str
+    built: Built, result: Any, labels: Any, *, asked: Asked, proportional: bool, theme: Mode
 ) -> None:
     """그래프 · 계산표(라벨 · 달) — 지금 본문 프래그먼트와 같은 함수 · 같은 인자(세대 0)."""
     from capa_simulation.api.figures import build_in_mode, figure_payload
@@ -1734,17 +1752,17 @@ def _figures(
         above = rate_axis(result, labels, show_proportional=proportional).above_months
         return chart, sheet, list(above)
 
-    chart, sheet, above = build_in_mode(theme, build)  # type: ignore[arg-type]
-    out[f"{VIEW}/chart"] = figure_payload(chart, mode=theme, config=hover_chart_config())  # type: ignore[arg-type]
+    chart, sheet, above = build_in_mode(theme, build)
+    out[f"{VIEW}/chart"] = figure_payload(chart, mode=theme, config=hover_chart_config())
     out[f"{VIEW}/sheet.labels"] = figure_payload(
         sheet.labels,
         mode=theme,
-        config=static_chart_config(),  # type: ignore[arg-type]
+        config=static_chart_config(),
     )
     out[f"{VIEW}/sheet.months"] = figure_payload(
         sheet.months,
         mode=theme,
-        config=hover_chart_config(),  # type: ignore[arg-type]
+        config=hover_chart_config(),
     )
     out[f"{VIEW}/chart.frame"] = {
         "title": "월별 확보율",
@@ -1819,7 +1837,7 @@ def view_route(request: Request) -> JSONResponse:
 
 
 def compute_view(
-    source: CalcSource, selected: tuple[int, int], asked: Asked, *, theme: str
+    source: CalcSource, selected: tuple[int, int], asked: Asked, *, theme: Mode
 ) -> Built:
     """창구 · 시험이 함께 부르는 입구 — 모드(제약 영향 · 개조 일정)는 질의 `mode`."""
     built = compute(source, selected, asked, mode=asked.mode, theme=theme)
