@@ -4,10 +4,10 @@
  "summary": {
   "장면": 306,
   "통과": 88,
-  "부분": 6,
+  "부분": 3,
   "다른 화면": 79,
   "장치": 18,
-  "코드": 13
+  "코드": 16
  },
  "rows": [
   {
@@ -3228,8 +3228,8 @@
    "evidence": "서버 시험(tests/test_web_s3_key_alerts.py::test_a_malformed_expiry_fails_the_start_check_for_the_developer_without_the_value — AD-01 짧은 글 · 전문 · 값 숨김) · 같은 함수(줄 · 제목 판정은 key_expiry_rows · live_failed_steps)",
    "id": "test_object_sync_key_alerts::test_a_malformed_value_fails_the_row_and_raises_ad01_without_the_value",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — d3-port P4 근거(새 시험 tests/test_web_s3_key_alerts.py — 새 서버 운영 알림 · 시작 점검이 지금 함수 글 그대로 개발자에게만)",
+   "verdict": "코드",
+   "note": "코드 — 일부는 새 시험이 보고 나머지는 같은 함수다(빠진 자리는 없음). d3-port P4 근거(새 시험 tests/test_web_s3_key_alerts.py — 새 서버 운영 알림 · 시작 점검이 지금 함수 글 그대로 개발자에게만)",
    "sentence": "칸을 잘못 붙여 넣으면 값이 키일 수 있다 — 줄 · 제목 판정 · `AD-01` 이 이름만 대고 값은 싣지 않는다.",
    "by": "cdep/d6-flaky · cdep/d3-port(통합에서 d3 처분 제안으로 고쳐 씀)"
   },
@@ -3278,8 +3278,8 @@
    "evidence": "서버 시험(tests/test_web_start_check.py::test_a_sync_server_adds_the_sync_rows_key_expiry_and_downtime_lines — 줄 차례만) · 같은 함수(「건너뜀」 · 남은 날 글은 key_expiry_rows)",
    "id": "test_object_sync_key_alerts::test_an_s3_server_shows_the_row_before_the_two_tail_rows",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — d3-port P4 근거(새 시험 tests/test_web_s3_key_alerts.py — 새 서버 운영 알림 · 시작 점검이 지금 함수 글 그대로 개발자에게만)",
+   "verdict": "코드",
+   "note": "코드 — 일부는 새 시험이 보고 나머지는 같은 함수다(빠진 자리는 없음). d3-port P4 근거(새 시험 tests/test_web_s3_key_alerts.py — 새 서버 운영 알림 · 시작 점검이 지금 함수 글 그대로 개발자에게만)",
    "sentence": "S3 점검을 돈 서버는 칸이 없어도 「건너뜀」 줄이 동기화 줄 뒤 · 끝 두 줄 앞에 선다 — 칸을 적어 두라는 자리다. 적으면 남은 날이고, 가까워도 제목 판정 · `AD-01` 은 그대로다.",
    "by": "cdep/d6-flaky · cdep/d3-port(통합에서 d3 처분 제안으로 고쳐 씀)"
   },
@@ -3298,8 +3298,8 @@
    "evidence": "서버 시험(tests/test_web_s3_key_alerts.py::test_a_far_expiry_or_one_denial_raises_neither — 거절 한 번만) · 같은 함수(다른 갈래 실패는 render_object_sync_alerts 그대로)",
    "id": "test_object_sync_key_alerts::test_fewer_denials_or_another_kind_do_not_raise_it",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — d3-port P4 근거(새 시험 tests/test_web_s3_key_alerts.py — 새 서버 운영 알림 · 시작 점검이 지금 함수 글 그대로 개발자에게만)",
+   "verdict": "코드",
+   "note": "코드 — 일부는 새 시험이 보고 나머지는 같은 함수다(빠진 자리는 없음). d3-port P4 근거(새 시험 tests/test_web_s3_key_alerts.py — 새 서버 운영 알림 · 시작 점검이 지금 함수 글 그대로 개발자에게만)",
    "sentence": "「이어지면」 은 `SY-02` 의 문턱(세 번 · 5분)이다 — 한 번의 거절이나 다른 갈래의 실패에는 서지 않는다.",
    "by": "cdep/d6-flaky · cdep/d3-port(통합에서 d3 처분 제안으로 고쳐 씀)"
   },
