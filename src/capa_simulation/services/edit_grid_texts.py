@@ -2,9 +2,11 @@
 
 """범용 편집 그리드 글 표(결정 4 — 화면 글은 파이썬이 짓는다).
 
-지금 앱의 그리드 껍데기(`components/edit_grid.shell_data`)와 새 서버의 편집본
-창구(`api/grid_drafts`)가 같은 글을 싣게 Streamlit 을 들이지 않는 자리에 둔다. 브라우저는 `{n}`
-같은 칸만 채운다. 오류 글의 하한 · 상한은 그 표의 형식으로 채우고, 줄 규칙 표는 제 글을 더한다.
+새 서버 편집본 창구(`api/grid_drafts`)가 싣는 글 표다. 지금 앱 그리드 껍데기(`components/edit_grid`
+— 지금 앱 쪽 원본)의 글 짓기와 한 벌인 쌍둥이를 Streamlit 을 들이지 않는 자리에 둔다. 지금 앱 파일은
+고치지 않으므로(보드 6) 두 곳에 있고, `tests/test_edit_grid_texts_twin.py` 가 두 쪽 몸 · 글이 같은지
+묶는다. 브라우저는 `{n}` 같은 칸만 채운다. 오류 글의 하한 · 상한은 그 표의 형식으로 채우고, 줄 규칙
+표는 제 글을 더한다.
 """
 
 from __future__ import annotations

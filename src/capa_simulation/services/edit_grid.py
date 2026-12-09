@@ -79,7 +79,7 @@ BadCell: TypeAlias = tuple[str, str]
 CellValue: TypeAlias = float | str | None
 CellState: TypeAlias = float | None | str | BadCell
 
-# 서버가 짓는 토스트 글(브라우저 글은 `services/edit_grid_texts.texts`).
+# 서버가 짓는 토스트 글(브라우저 글은 `components/edit_grid.texts`).
 DROPPED_TOAST: Final = "표가 바뀌기 전에 보낸 편집 {n}개는 버렸습니다 — 다시 고쳐 주세요"
 MISSING_ROWS_TOAST: Final = "없는 줄 {n}개는 건너뛰었습니다"
 PASTE_LIMIT_TOAST: Final = (
