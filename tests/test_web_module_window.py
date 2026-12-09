@@ -20,6 +20,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import subprocess
@@ -532,3 +533,44 @@ def test_the_copy_button_declared_before_the_guest_runtime_still_stands_in_the_w
 
     assert not guest.exception, [element.message for element in guest.exception]
     assert any("화면에 오류가 났습니다" in str(error.value) for error in guest.error)
+
+
+def _module_level_registration(path: Path) -> ast.Call:
+    """`path` 머리의 Components v2 등록 대입 하나(`X = st.components.v2.component(…)`)."""
+    found = [
+        statement.value
+        for statement in ast.parse(path.read_text(encoding="utf-8")).body
+        if isinstance(statement, ast.Assign)
+        and isinstance(statement.value, ast.Call)
+        and ast.unparse(statement.value.func).endswith("components.v2.component")
+    ]
+    assert len(found) == 1, path
+    return found[0]
+
+
+def test_the_guest_redeclares_the_copy_button_under_the_owner_name_and_text() -> None:
+    """손님 스크립트의 복사 단추 다시 선언은 주인(`components/diagnostic_copy.py` 머리 등록)과 같은
+    이름 · 같은 글이다 — 이름이 갈리면 먼저 들인 쪽 단추가 손님 등록부에서 제 이름을 찾지 못한다(위
+    시험이 그 거동을 본다). 이름 글자는 두 벌이라 여기서 맞댄다 — 주인이 이름 상수를 내주면 손님이
+    그것을 읽고 이 맞댐은 걷는다."""
+    owner = _module_level_registration(Path(diagnostic_copy.__file__))
+    guest_tree = ast.parse(GUEST_SCRIPT.read_text(encoding="utf-8"))
+    guest = _module_level_registration(GUEST_SCRIPT)
+    names = {
+        statement.target.id: statement.value
+        for statement in guest_tree.body
+        if isinstance(statement, ast.AnnAssign)
+        and isinstance(statement.target, ast.Name)
+        and statement.value is not None
+    }
+    guest_name = guest.args[0]
+    if isinstance(guest_name, ast.Name):
+        guest_name = names[guest_name.id]
+
+    assert isinstance(owner.args[0], ast.Constant) and isinstance(guest_name, ast.Constant)
+    assert guest_name.value == owner.args[0].value
+    texts = {keyword.arg: ast.unparse(keyword.value) for keyword in guest.keywords}
+    assert texts == {part: f"diagnostic_copy._{part.upper()}" for part in ("html", "css", "js")}
+    assert {keyword.arg: ast.unparse(keyword.value) for keyword in owner.keywords} == {
+        part: f"_{part.upper()}" for part in ("html", "css", "js")
+    }
