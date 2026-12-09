@@ -18,7 +18,9 @@
 
 거절 알림은 모두 확인 필요(`FL-03`)다 — 칩 줄 밑 자리에 그리지 않고 알림창 · Alarm 으로만 간다
 (설계 규칙 AMB-05 (나)). 저장하지 않은 편집이 있을 때 사이드바 팝업으로 돌리는 갈래는 화면이 편집본
-상태(`/scenario-edits/state`)로 가른다.
+상태(`/scenario-edits/state`)로 가른다 — 그 탭은 리비전을 바꾸지 않으므로 이 확인은 그때
+「불러오기」 가 아니다(같은 판정 `scenario_save.tab_has_work` 면 그 탭의 불러올 때 본 최신을 적지
+않는다 — 버리지 않은 편집이 남의 저장 뒤 최신을 본 것처럼 되지 않게).
 """
 
 from __future__ import annotations
@@ -38,7 +40,7 @@ def _warning(text: str) -> dict[str, Any]:
 
 def check(database: str, index: int, drawn: tuple[str | None, str | None]) -> dict[str, Any]:
     """칩 하나 누름 — `action` 은 load · settings · none(알림만)."""
-    from capa_simulation.api import calc_entry, home_view
+    from capa_simulation.api import calc_entry, home_view, scenario_save
     from capa_simulation.api.scenario_mgmt import Refused, activation_payload
     from capa_simulation.components.home_main_case_chips import changed_slot_notice, slot_chips
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
@@ -91,7 +93,7 @@ def check(database: str, index: int, drawn: tuple[str | None, str | None]) -> di
     if scenario_id is None or revision_id is None:
         return {"action": "settings", "case": MAIN_CASE_NUMBERS[index - 1]}
     try:
-        done = activation_payload(scenario_id, revision_id)
+        done = activation_payload(scenario_id, revision_id, note=not scenario_save.tab_has_work())
     except Refused as refused:
         return {"action": "none", "notices": [_warning(refused.message)]}
     return {"action": "load", **done}

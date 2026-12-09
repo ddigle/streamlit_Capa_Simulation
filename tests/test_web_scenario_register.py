@@ -205,6 +205,50 @@ def test_the_csv_save_writes_a_scenario_the_current_app_reads(host: Any) -> None
     assert (status, refused["error"]) == (409, "same_name")
 
 
+def test_a_tab_that_registered_a_csv_saves_on_it_without_reloading(host: Any) -> None:
+    """등록 응답으로 탭이 새 시나리오에 선다(화면은 불러오기 확인을 따로 부르지 않는다) — 그 탭의
+    사이드바 「새 리비전 저장」 이 「다시 불러와」 로 막히지 않는다(등록이 불러올 때 본 최신을
+    적는다)."""
+    tab = {"x-capa-tab": "csvsavetab"}
+    rows = _with_custom(demo_core_rows())
+    response = http(
+        host,
+        "POST",
+        f"{TAB}/csv/inspect?name={quote('demo-tab.csv')}",
+        headers={**tab, "content-type": "text/csv"},
+        body=source_csv_bytes(rows),
+    )
+    data = json.loads(response.body)["data"]
+    prefill = data["prefill"]["DEMO-SIM-1"]
+    form = {
+        "file_id": data["file_id"],
+        "code": "DEMO-SIM-1",
+        "source_name": prefill["source_name"],
+        "scenario_name": "탭 CSV 등록 뒤 저장",
+        "revision_name": prefill["revision_name"],
+        "registered_at": "2026-08-30 09:00:00",
+        "note": "",
+    }
+    headers = {**tab, "content-type": "application/json"}
+    response = http(
+        host, "POST", f"{TAB}/csv/save", headers=headers, body=json.dumps(form).encode("utf-8")
+    )
+    saved = json.loads(response.body)["data"]
+    assert response.status == 200 and "refused" not in saved, saved
+    payload = {"source": f"revision:{saved['revision_id']}", "name": "등록 뒤 저장", "note": ""}
+    response = http(
+        host,
+        "POST",
+        "/api/v1/scenario-edits/revision",
+        headers=headers,
+        body=json.dumps(payload).encode("utf-8"),
+    )
+    body = json.loads(response.body)
+    # 편집 없이 누른 저장 — 「다시 불러와」(seen_missing)가 아니라 그 리비전 그대로라는 안내다.
+    assert response.status == 200 and "refusal" not in body["data"], body
+    assert body["data"]["notice"]["text"].startswith("바뀐 것이 없습니다"), body
+
+
 def test_drop_forgets_the_held_file(host: Any) -> None:
     _upload(host, source_csv_bytes(demo_core_rows(4)), "demo-four.csv")
     assert _get(host, TAB)[1]["data"]["held"] is not None

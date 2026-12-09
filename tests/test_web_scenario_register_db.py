@@ -492,6 +492,28 @@ def test_a_custom_mismatch_after_the_save_raises_sc05_with_its_table(
     assert data["notices"][1]["code"] == "SC-05"
 
 
+def test_a_tab_that_registered_from_the_db_saves_on_it_without_reloading(
+    host: Any, fake: FakeBigDataQuery, tab: dict[str, str]
+) -> None:
+    """DB 등록 응답으로 탭이 새 시나리오에 선다(화면은 불러오기 확인을 따로 부르지 않는다) — 그
+    탭의 사이드바 「새 리비전 저장」 이 「다시 불러와」 로 막히지 않는다."""
+    form = _form("DEMO-SIM-58", "DEMO 58", registered_at="2026-09-02 10:00:00")
+    status, data = _post(host, "/db/save", form, tab)
+    assert status == 200, data
+    payload = {"source": f"revision:{data['revision_id']}", "name": "DB 등록 뒤 저장", "note": ""}
+    response = http(
+        host,
+        "POST",
+        "/api/v1/scenario-edits/revision",
+        headers={"content-type": "application/json", **tab},
+        body=json.dumps(payload).encode("utf-8"),
+    )
+    body = json.loads(response.body)
+    # 편집 없이 누른 저장 — 「다시 불러와」(seen_missing)가 아니라 그 리비전 그대로라는 안내다.
+    assert response.status == 200 and "refusal" not in body["data"], body
+    assert body["data"]["notice"]["text"].startswith("바뀐 것이 없습니다"), body
+
+
 def test_a_switched_off_custom_source_raises_sc06_with_the_switch_and_the_code(
     host: Any, fake: FakeBigDataQuery, tab: dict[str, str]
 ) -> None:

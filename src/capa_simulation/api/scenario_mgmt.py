@@ -836,11 +836,12 @@ def activation_route(request: Request) -> Response:
     return _envelope(activation_payload(query.get("scenario") or "", query.get("revision") or ""))
 
 
-def activation_payload(scenario: str, revision: str) -> dict[str, Any]:
+def activation_payload(scenario: str, revision: str, *, note: bool = True) -> dict[str, Any]:
     """불러오기 확인 몫(사이드바 팝업 · 시나리오 관리 · HOME 주요 Case 칩이 함께 쓴다). 막히면
     `Refused`. 통과하면 화면이 그 리비전으로 서므로 요청한 탭의 「불러올 때 본 최신」 을 스냅샷
     머리(열 때 새로 읽음)로 적는다(`scenario_edits.note_loaded` — 지금
-    `activate_persisted_snapshot`)."""
+    `activate_persisted_snapshot`). 화면이 통과해도 리비전을 바꾸지 않는 부름(편집을 쥔 탭의 HOME
+    칩 — 팝업으로 돌림)은 `note=False` 로 적지 않는다."""
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.scenario_management import (
         ARCHIVE_GONE_MESSAGE,
@@ -868,7 +869,8 @@ def activation_payload(scenario: str, revision: str) -> dict[str, Any]:
 
     source = calc_entry.open_source(_database(), calc_entry.SourceRef("revision", revision))
     period = calc_entry.selected_period(source, None, None)
-    _note_loaded(snapshot)
+    if note:
+        _note_loaded(snapshot)
     name = snapshot.scenario.scenario_name
     no = snapshot.revision.revision_no
     message = f"{literal_markdown(name)} r{no}{object_particle(str(no))} 불러왔습니다."

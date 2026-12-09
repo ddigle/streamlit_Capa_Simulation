@@ -664,3 +664,88 @@ def test_a_second_request_during_the_first_sidebar_save_writes_once(
     assert _head(saved_id)[0] == saved_id and _cell(saved_id, state) == 0.333
     text = json.dumps(answers["second"][1], ensure_ascii=False)
     assert '"saved": true' not in text and "다른 사람이 먼저" not in text, text
+
+
+def test_a_tab_that_cloned_a_scenario_saves_on_it_without_reloading(host: Any) -> None:
+    """복제 응답으로 탭이 새 시나리오에 선다(화면은 불러오기 확인을 따로 부르지 않는다) — 그 탭의
+    사이드바 저장이 「다시 불러와」 로 막히지 않는다(복제가 그 탭의 불러올 때 본 최신을 적는다)."""
+    tab = "clonedtab"
+    revision = _revision(host, tab)
+    fields = {
+        "scenario_name": "복제 뒤 저장 시험",
+        "source_code": "DEMO-CLONE-SAVE",
+        "source_name": "시험 원천",
+        "revision_name": "초기",
+        "note": "",
+    }
+    status, body = _call(
+        host, "POST", f"/scenario-mgmt/clone?source=revision:{revision}", fields, tab
+    )
+    assert status == 200 and "refused" not in body["data"], body
+    cloned = body["data"]["revision_id"]
+    _reference_apply(host, cloned, "RQ_RUN_RATE", 0.6789, tab)
+    payload = {"source": f"revision:{cloned}", "name": "복제 뒤 저장", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, tab)
+    assert status == 200 and body["data"]["saved"] is True, body
+    assert _head(cloned) == (body["data"]["revision_id"], 2)
+
+
+def test_a_home_chip_press_while_the_tab_holds_edits_is_not_a_load(host: Any) -> None:
+    """적용 전 편집을 쥔 탭의 HOME 칩 누름은 화면이 사이드바 팝업으로 돌려 리비전을 바꾸지 않는다 —
+    그 확인이 그 탭의 불러올 때 본 최신을 남의 저장 뒤로 당기지 않는다. 그 편집을 적용해 저장하면
+    남의 저장을 되돌리지 않고 충돌이다."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    stale, fresh = "chipstale", "chipfresh"
+    revision = _revision(host, stale)
+    source = f"revision:{revision}"
+    status, body = _call(
+        host, "POST", "/reference-data/grids", {"table": "RQ_RUN_RATE", "source": source}, stale
+    )
+    assert status == 200, body
+    state = body["data"]
+    status, body = _call(
+        host,
+        "POST",
+        f"/grid-drafts/{state['draft_id']}/ops",
+        {"mount": "m1", "known_rev": state["rev"], "ops": [_op(state, 1, 0, 0, 0.444)]},
+        stale,
+    )
+    assert status == 200, body
+    rev = body["data"]["rev"]
+    held = scenario_edits.EDITS.slot("", stale)
+    assert held is not None and not held.dirty
+
+    assert _revision(host, fresh) == revision
+    _reference_apply(host, revision, "RQ_RUN_RATE", 0.4321, fresh)
+    payload = {"source": source, "name": "칩 앞 저장", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, fresh)
+    assert status == 200 and body["data"]["saved"] is True, body
+    head = _head(body["data"]["revision_id"])
+
+    official = get_scenario_repository(
+        str(settings.DUCKDB_PATH.resolve())
+    ).latest_official_release()
+    assert official is not None and official.revision_id == revision
+    status, body = _call(
+        host,
+        "GET",
+        f"/views/home/chip-check?index=0&scenario={official.scenario_id}&revision={revision}",
+        None,
+        stale,
+    )
+    assert status == 200 and body["data"]["action"] == "load", body
+
+    status, body = _call(
+        host,
+        "POST",
+        f"/reference-data/grids/{state['draft_id']}/apply",
+        {"expected_rev": rev},
+        stale,
+    )
+    assert status == 200 and body["data"]["applied_now"] is True, body
+    payload = {"source": source, "name": "낡은 칩 탭", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload, stale)
+    assert status == 409 and body["error"] == "conflict", body
+    assert _head(revision) == head
+    assert _cell(head[0], state) == 0.4321
