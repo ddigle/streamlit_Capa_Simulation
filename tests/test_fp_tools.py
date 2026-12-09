@@ -270,7 +270,6 @@ def test_service_counts_a_copy_without_the_declaration_table_as_empty_and_says_s
     assert missing == {"seed": False, "before": True, "declared": False}
     assert handed["before"] and all(item == {} for item in handed["before"])
     assert handed["declared"] and all(item == declared for item in handed["declared"])
-    monkeypatch.undo()
     assert fp_core.compare(_service(sim), _service(before)) == []
 
 
