@@ -627,13 +627,13 @@ def test_a_viewer_edits_but_cannot_save_and_gets_no_save_tail(host: Any) -> None
 
         events: list[str] = []
         held_record = recorder.record
-        recorder.record = lambda ev, **_kw: events.append(ev)  # type: ignore[assignment]
+        recorder.record = lambda ev, **_kw: events.append(ev)
         try:
             status, body = _post(
                 host, f"{base}/revision", {"name": "x", "expected_epoch": 1}, tab=tab
             )
         finally:
-            recorder.record = held_record  # type: ignore[assignment]
+            recorder.record = held_record
         assert status == 403 and body["error"] == "grade"
         assert body["message"] == grades.refusal_text("scenario.revision_save")
         assert events == ["authz_fail_grade"]
