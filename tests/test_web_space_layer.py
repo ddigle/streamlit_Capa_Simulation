@@ -238,12 +238,8 @@ def test_the_layer_query_reads_the_shortening_screen_values() -> None:
     chip = space_layer.parse(
         {"chip": "W/B", "chipLevel": "110", "picked": "DEMO-1", "pickedNow": "1"}
     )
-    assert (chip.chip, chip.chip_level, chip.picked, chip.picked_now) == (
-        "W/B",
-        pytest.approx(1.1),
-        "DEMO-1",
-        True,
-    )
+    assert (chip.chip, chip.picked, chip.picked_now) == ("W/B", "DEMO-1", True)
+    assert chip.chip_level == pytest.approx(1.1)
 
 
 def test_an_overlapping_draft_raises_the_layout_warning_alert(fleet: Path) -> None:
