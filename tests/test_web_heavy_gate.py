@@ -163,6 +163,12 @@ def _run(coro: Coroutine[Any, Any, T]) -> T:
         ("GET", "/figures/calculation-result/securement-heatmap", True),
         ("GET", "/intro/summary", True),
         ("GET", "/tables/csv", True),
+        ("GET", "/scenario-mgmt/merge/preview", True),
+        ("GET", "/scenario-mgmt/extra/preview", True),
+        ("HEAD", "/scenario-mgmt/extra/preview", True),
+        ("POST", "/scenario-mgmt/merge", False),
+        ("POST", "/scenario-mgmt/extra", False),
+        ("GET", "/scenario-mgmt/shift/preview", False),
         ("GET", "/views/home/progress", False),
         ("GET", "/views/home/chip-check", False),
         ("GET", "/views/pending/voc", False),
@@ -177,6 +183,21 @@ def test_only_heavy_reads_are_gated(method: str, path: str, heavy: bool) -> None
     scope = Call(path, method=method).scope
     assert heavy_gate.is_heavy(scope) is heavy
     assert heavy_gate.route_path(scope) == path
+
+
+def test_the_two_derive_previews_are_routes_of_the_derive_module() -> None:
+    """문 목록의 월 머지 · 부대공정 얹기 미리보기는 그 창구 모듈이 꽂는 GET 경로 그대로다(보드 7 —
+    몇 초 걸리는 계산 미리보기라 동시 상한 안)."""
+    from capa_simulation.api import scenario_derive
+
+    gets = {
+        route.path
+        for route in scenario_derive.routes()
+        if "GET" in (getattr(route, "methods", None) or ())
+    }
+    previews = {path for path in heavy_gate.HEAVY_PATHS if path.startswith("/scenario-mgmt/")}
+    assert previews == {"/scenario-mgmt/merge/preview", "/scenario-mgmt/extra/preview"}
+    assert previews <= gets
 
 
 def test_the_two_settings_read_from_the_environment() -> None:

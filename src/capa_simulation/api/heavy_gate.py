@@ -12,7 +12,9 @@
 **`HeavyGate`(ASGI — 이벤트 루프에서 돈다)**
 
 - **무거운 창구만** 막는다(`is_heavy`): GET · HEAD 의 `/views/…` · `/figures/…` · 입장 요약
-  (`/intro/summary`) · 표 CSV(`/tables/csv` — 화면 값 창구를 다시 부른다). 진행 단계 읽기
+  (`/intro/summary`) · 표 CSV(`/tables/csv` — 화면 값 창구를 다시 부른다) · 시나리오 관리 월 머지 ·
+  부대공정 얹기 미리보기(`/scenario-mgmt/merge/preview` · `…/extra/preview` — 리비전 둘을 맞대 짓는
+  계산 · 등록 점검을 품어 몇 초, 보드 7). 진행 단계 읽기
   (`/views/home/progress` — 계산하는 동안 짧게 거듭 묻는다) · 칩 누름 확인 · 자리 상자는 가볍다.
   쓰기(POST · PUT · PATCH · DELETE)와 그 밖 창구는 그대로 지난다.
 - **동시 상한 + 기다림 줄**: 무거운 요청은 자리(`limit` — 기본 2)를 얻어야 안쪽 앱에 든다. 자리를
@@ -77,7 +79,14 @@ WAIT_ENV: Final = "CAPA_WEB_HEAVY_WAIT_SECONDS"
 DEFAULT_LIMIT: Final = 2
 HEAVY_METHODS: Final = frozenset({"GET", "HEAD"})
 HEAVY_PREFIXES: Final = ("/views/", "/figures/")
-HEAVY_PATHS: Final = frozenset({"/intro/summary", "/tables/csv"})
+HEAVY_PATHS: Final = frozenset(
+    {
+        "/intro/summary",
+        "/tables/csv",
+        "/scenario-mgmt/merge/preview",
+        "/scenario-mgmt/extra/preview",
+    }
+)
 LIGHT_PATHS: Final = frozenset({"/views/home/progress", "/views/home/chip-check"})
 LIGHT_PREFIXES: Final = ("/views/pending/",)
 # 기다림 상한을 넘긴 요청의 거절(봉투 꼴 — `api.app.refusal` 과 같은 칸).
