@@ -337,7 +337,7 @@ def test_the_cutoff_form_offers_the_roundtrip_csv_like_the_page(app: Any) -> Non
         app, "GET", "/api/v1/equipment/cutoff/process_cutoff.csv", headers={"x-capa-tab": "tabA"}
     )
     assert response.status == 200
-    stored = load_process_cutoff(settings.EQUIPMENT_DUCKDB_PATH)
+    stored = load_process_cutoff(str(settings.EQUIPMENT_DUCKDB_PATH))
     missing = [column for column in PROCESS_CUTOFF_COLUMNS if column not in stored.columns]
     frame = stored.reindex(columns=[*stored.columns, *missing]) if missing else stored
     assert response.body == frame.to_csv(index=False).encode("utf-8-sig")
