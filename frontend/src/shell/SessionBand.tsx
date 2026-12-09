@@ -44,6 +44,9 @@ export function bandView(band: Band, here: { pathname: string; search: string; h
       return { role: 'status', text: SESSION.texts.unreachable, link: null }
     case 'cut':
       return { role: 'alert', text: SESSION.texts.cut, link: null }
+    case 'account':
+      // 계정 바뀜은 띠가 아니라 바깥 틀 자리의 멈춤 판(shell/AccountStop)이 말한다.
+      return null
   }
 }
 

@@ -1056,6 +1056,13 @@ a.capa-button {
   display: grid;
   gap: 4px;
 }
+/* 계정 바뀜 멈춤 판(지금 sso_identity 멈춤 — 바깥 틀 없이 본문 자리에 판 하나): 본문 폭 · 위 여백은 지금 Streamlit 본문 칸(6rem 위 · 1rem 옆). */
+.capa-account-stop {
+  box-sizing: border-box;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 6rem 1rem 2rem;
+}
 .capa-stop-footer .st-caption {
   opacity: 1;
   color: var(--capa-text-muted);

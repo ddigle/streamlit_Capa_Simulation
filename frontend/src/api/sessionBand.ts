@@ -11,6 +11,8 @@
 // - changed: 창구 주소에 앱이 아닌 답(되돌린 날의 Streamlit index.html 200 등) · 화면 조각을 못 받았는데 앱은 떠 있음 — 「새로고침」.
 // - cut(새 앱 몫 — 장부 D3): 요청 하나가 표 없는 5xx(앞단 504 등) · 망 끊김으로 실패했는데 다시 물은 서버는 떠 있음 — 「다시 시도」 가
 //   실패한 읽기만 다시 받는다(쓰기는 다시 보내지 않는다).
+// - account: 409 `account_changed`(서버 identity_gate — 이 문서가 처음 받은 계정과 쿠키 신원이 다름, 지금 앱 계정 바뀜 멈춤). 띠가 아니라
+//   바깥 틀 자리를 멈춤 판(shell/AccountStop — 서버가 지은 글)으로 바꾼다. 걷지 않는다(「새로고침」 — 새 문서가 새 계정으로 선다).
 // 받기 취소(AbortError — 질의 취소 · 문서 떠남)는 끊김으로 세지 않는다.
 import { createStore, useStore } from 'zustand'
 import { SESSION, type BandKind } from '../text/gen/session.ts'
@@ -26,6 +28,17 @@ export type Band =
   | { kind: 'waiting' }
   | { kind: 'unreachable' }
   | { kind: 'cut' }
+  | { kind: 'account'; stop: AccountStopText }
+
+/** 계정 바뀜 판 글(서버 identity_gate.account_changed_stop — 지금 sso_identity 계정 바뀜 멈춤의 글). */
+export type AccountStopText = {
+  headline: string
+  icon: string
+  refresh: string
+  tip: string
+  contact: { prefix: string; email: string; desk: string } | null
+  reference: string
+}
 
 /** 다시 물을 까닭 — 표 없는 5xx · 망 끊김 · 그 밖 앱이 아닌 답 · 화면 조각 못 받음. */
 export type Suspect = '5xx' | 'network' | 'other' | 'chunk'
@@ -86,9 +99,9 @@ export function waitsForServer(band: Band): boolean {
   return band.kind === 'stage' || band.kind === 'waiting' || band.kind === 'unreachable' || band.kind === 'blocked'
 }
 
-/** 다른 표지로 갈지 않는 띠 — 세션 끝 · 서버 바뀜은 사람이 다시 열 때까지 선다. */
+/** 다른 표지로 갈지 않는 띠 — 세션 끝 · 서버 바뀜 · 계정 바뀜은 사람이 다시 열 때까지 선다. */
 export function sticks(band: Band): boolean {
-  return band.kind === 'login' || band.kind === 'changed'
+  return band.kind === 'login' || band.kind === 'changed' || band.kind === 'account'
 }
 // </session-band-rule>
 
@@ -122,6 +135,24 @@ export function noteResponse(url: string, response: Response): void {
     return
   }
   noteSuspect(sign)
+}
+
+/** 창구 답이 계정 바뀜 거절(409 `account_changed` · 창구 머리)이면 그 판 글 — 아니면 null. 본문은 사본으로 읽는다(부른 쪽이 받기 전 — api/writeWatch). */
+export async function accountStopOf(url: string, response: Response): Promise<AccountStopText | null> {
+  if (!url.includes('/api/v1/') || response.status !== 409 || response.headers.get('X-Capa-Api') !== '1') return null
+  try {
+    const body = (await response.clone().json()) as { error?: unknown; stop?: unknown }
+    if (body.error !== 'account_changed' || !body.stop || typeof body.stop !== 'object') return null
+    const stop = body.stop as Partial<AccountStopText>
+    return typeof stop.headline === 'string' ? (stop as AccountStopText) : null
+  } catch {
+    return null
+  }
+}
+
+/** 계정 바뀜 — 바깥 틀을 멈춤 판으로 바꾼다(세션 끝 띠만 그 위로 갈 수 있다). */
+export function noteAccountChanged(stop: AccountStopText): void {
+  setBand({ kind: 'account', stop })
 }
 
 /** 창구 요청이 답 없이 실패했다(망 끊김 — fetch 거절). 받기 취소는 세지 않는다. */

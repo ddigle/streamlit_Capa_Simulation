@@ -199,3 +199,88 @@ def test_the_identity_slot_imports_no_streamlit(tmp_path: Path) -> None:
         cwd=tmp_path,
     )
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+# --------------------------------------------------------------------------- 계정 바뀜 멈춤
+def _get(served: Any, path: str, cookie: str | None, account: str | None) -> Any:
+    from urllib.parse import quote
+
+    mark = None if account is None else quote(account, safe="")
+    return http(served, "GET", f"{API}{path}", headers=api_headers(cookie, x_capa_account=mark))
+
+
+def test_a_tab_that_saw_another_account_is_stopped_with_the_current_panel_text(
+    served: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 브라우저의 다른 탭이 다른 계정으로 로그인해 쿠키가 바뀌면 이 탭의 창구 요청이 409
+    `account_changed` 로 멈추고, 판 글은 지금 `_stop_account_changed` 의 글(새 계정 이름 ·
+    「새로고침」 · 풍선 · 참고 낱말)이다. 같은 계정이면 그대로 지난다."""
+    from capa_simulation.components import sso_identity
+
+    cfg = start_operational(monkeypatch)
+    editor, manager = GRADE_ACCOUNTS[grades.EDITOR], GRADE_ACCOUNTS[grades.MANAGER]
+    now = int(time.time())
+    token, _claims = issue_session(cfg, loginid=editor, name="데모 실무자", dept=None, now=now)
+    cookie = f"{cfg.session_cookie}={token}"
+
+    stopped = _get(served, "/shell/manifest", cookie, manager)
+    assert stopped.status == identity_gate.ACCOUNT_CHANGED_STATUS == 409, stopped.text
+    assert stopped.header("x-capa-api") == "1"
+    body = json.loads(stopped.body)
+    assert (body["data"], body["error"]) == (None, identity_gate.ACCOUNT_CHANGED_CODE)
+    stop = body["stop"]
+    assert stop["headline"] == f"「데모 실무자」{sso_identity.ACCOUNT_CHANGED_TAIL}"
+    assert body["message"] == stop["headline"]
+    assert (stop["icon"], stop["refresh"], stop["tip"]) == (
+        "switch_account",
+        sso_identity.REFRESH_LABEL,
+        sso_identity.REFRESH_TIP,
+    )
+    assert stop["reference"].startswith(f"참고 {sso_identity.ACCOUNT_CHANGED_REFERENCE} · ")
+    assert stop["contact"] is None or stop["contact"]["prefix"] == "문의"
+
+    assert _get(served, "/shell/manifest", cookie, editor).status == 200
+    # 「나」 는 막지 않는다 — 지금 쿠키의 신원을 준다.
+    me = _get(served, "/me", cookie, manager)
+    assert me.status == 200 and json.loads(me.body)["data"]["loginid"] == editor
+    assert request_context.current() is None
+
+
+def test_writes_are_stopped_too_before_any_handler(
+    served: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from urllib.parse import quote
+
+    cfg = start_operational(monkeypatch)
+    cookie = session_cookie(cfg, GRADE_ACCOUNTS[grades.DEVELOPER])
+    headers = api_headers(cookie, x_capa_account=quote(GRADE_ACCOUNTS[grades.VIEWER], safe=""))
+    response = http(served, "POST", f"{API}/shell/screen-failure", headers=headers, body=b"{}")
+    assert response.status == 409, response.text
+    assert json.loads(response.body)["error"] == identity_gate.ACCOUNT_CHANGED_CODE
+
+
+@pytest.mark.parametrize("mark", [None, "", "   ", "%ff%fe"])
+def test_no_or_unreadable_account_mark_is_not_compared(
+    served: Any, monkeypatch: pytest.MonkeyPatch, mark: str | None
+) -> None:
+    cfg = start_operational(monkeypatch)
+    cookie = session_cookie(cfg, GRADE_ACCOUNTS[grades.EDITOR])
+    headers = api_headers(cookie, x_capa_account=mark)
+    assert http(served, "GET", f"{API}/shell/manifest", headers=headers).status == 200
+
+
+def test_without_an_identity_the_account_mark_is_not_compared(served: Any) -> None:
+    """꺼짐(개발 PC · 시험 빌드)은 신원이 없어 견주지 않는다."""
+    runtime.reset()
+    assert _get(served, "/shell/manifest", None, "demo.someone").status == 200
+
+
+def test_the_account_mark_is_percent_decoded_and_compared_exactly() -> None:
+    assert identity_gate.account_mark("%EB%8D%B0%EB%AA%A8.user") == "데모.user"
+    assert identity_gate.account_mark(" demo.a ") == "demo.a"
+    assert identity_gate.account_mark("%ff") is None
+    who = Identity("demo.a", None, None, 0, 0, "j", "s", 0)
+    assert identity_gate.account_changed("demo.a", who) is False
+    assert identity_gate.account_changed("Demo.A", who) is True
+    assert identity_gate.account_changed(None, who) is False
+    assert identity_gate.account_changed("demo.b", None) is False

@@ -68,7 +68,8 @@ import { PENDING_SCREENS } from '../screens/pending/screens.ts'
 import { CardSlotContext, PageBoxSlotContext, PageConditionSlotContext, useCardSlot } from './slots.tsx'
 import { useScreenReading } from '../ui/stale.ts'
 import { noticeWanted, startNoticePoll, useNotice } from '../state/notice.ts'
-import { noteSignedOut } from '../api/sessionBand.ts'
+import { noteSignedOut, useBand } from '../api/sessionBand.ts'
+import { AccountStop } from './AccountStop.tsx'
 import { SessionBand } from './SessionBand.tsx'
 import { refreshWanted, startSsoRefresh } from '../state/ssoRefresh.ts'
 import { SESSION } from '../text/gen/session.ts'
@@ -697,8 +698,11 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   )
 }
 
-/** 바깥 틀 + 세션 · 연결 띠(shell/SessionBand — 개발 로그인 · 처음 받기 · 껍데기 어느 장면에서나 맨 위에 선다). */
+/** 바깥 틀 + 세션 · 연결 띠(shell/SessionBand — 개발 로그인 · 처음 받기 · 껍데기 어느 장면에서나 맨 위에 선다). 계정이 바뀌면(서버 409
+ *  account_changed) 바깥 틀 대신 계정 바뀜 멈춤 판 하나만 선다 — 지금 앱 sso_identity 계정 바뀜 멈춤(그 세션의 화면을 모두 멈춤). */
 export function AppShell(props: { store?: ShellStore }) {
+  const band = useBand()
+  if (band.kind === 'account') return <AccountStop stop={band.stop} />
   return (
     <>
       <ShellGate store={props.store} />

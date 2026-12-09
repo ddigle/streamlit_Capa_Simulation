@@ -1,4 +1,5 @@
-# Purpose: 새 서버 요청마다 쿠키를 다시 검증한 신원 · 탭 표지 · 미리 보기 등급을 칸에 담고 되돌린다.
+# Purpose: 새 서버 요청마다 쿠키를 다시 검증한 신원 · 탭 표지 · 미리 보기 등급을 칸에 담고 되돌리며,
+# 화면이 처음 받은 계정과 쿠키 신원이 다르면 창구 요청을 계정 바뀜으로 멈춘다.
 
 """신원 칸 미들웨어(순수 ASGI).
 
@@ -21,6 +22,15 @@ http 와 같은 새 요청의 엄격 판정(`identity.identity_from_cookie_heade
 새 화면이 싣는 탭 표지(`X-Capa-Tab`)와 「이 등급으로 보기」 등급(`X-Capa-Preview-Grade` — 꼴만 거른
 값, 따를지는 화면 판정기가 실제 개발자일 때만 정한다)도 함께 담는다.
 
+**계정 바뀜 멈춤**(지금 `sso_identity.require_signed_in` 의 `_stop_account_changed` 짝): 지금
+앱은 세션 칸에 처음 본 loginid 를 두고 회차마다 쿠키 신원과 견줘, 같은 브라우저의 다른 탭이 다른
+계정으로 로그인해 쿠키가 바뀌면 그 탭을 계정 바뀜 판으로 멈춘다. 새 화면은 처음 받은 「나」 의
+loginid 를 모든 창구 요청에 싣고(`X-Capa-Account` — 퍼센트 부호화), 이 칸이 그 값과 쿠키 신원이
+다르면(둘 다 있을 때만 — 꺼짐 · 신원 아님 · 머리 없음은 견주지 않는다) 그 창구 요청을 409
+`account_changed` 봉투로 돌려보낸다 — 판 글(새 계정 이름 · 「새로고침」 · 풍선 · 문의 줄 · 참고
+줄)은 지금 함수의 글을 늦게 들여 싣는다. 「나」(`/api/v1/me`)는 막지 않는다(화면이 처음 계정을 받는
+자리).
+
 http 만 본다. 칸은 `finally` 로 되돌린다 — 응답을 보내다 끊겨도 다음 요청에 남지 않는다.
 """
 
@@ -28,9 +38,11 @@ from __future__ import annotations
 
 import re
 import time
-from typing import Final
+from typing import Any, Final
+from urllib.parse import unquote
 
 from starlette.datastructures import Headers
+from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from capa_simulation.auth import runtime
@@ -62,6 +74,77 @@ def preview_mark(raw: str | None) -> str | None:
     return value if value in PREVIEW_GRADES else None
 
 
+# 화면이 처음 받은 「나」 의 계정 머리(퍼센트 부호화한 loginid — 화면 `api/client.ts` capaHeaders).
+ACCOUNT_HEADER: Final = "x-capa-account"
+ACCOUNT_CHANGED_STATUS: Final = 409
+ACCOUNT_CHANGED_CODE: Final = "account_changed"
+# 계정 바뀜으로 멈추지 않는 창구 — 「나」(화면이 처음 계정을 받는 자리 · 띠의 서버 묻기).
+ACCOUNT_FREE_PATHS: Final = frozenset({"/api/v1/me"})
+# 판 경고 띠 아이콘(지금 `st.warning(icon=":material/switch_account:")`).
+ACCOUNT_CHANGED_ICON: Final = "switch_account"
+
+
+def account_mark(raw: str | None) -> str | None:
+    """계정 머리 값을 푼 loginid — 없거나 비었거나 풀지 못하면 None(견주지 않는다)."""
+    if raw is None:
+        return None
+    try:
+        value = unquote(raw.strip(), errors="strict")
+    except UnicodeDecodeError:
+        return None
+    return value or None
+
+
+def account_changed(seen: str | None, identity: Identity | None) -> bool:
+    """화면이 본 계정과 지금 쿠키 신원이 다른가 — 둘 다 있을 때만(지금 앱
+    `seen != found.loginid`)."""
+    return seen is not None and identity is not None and seen != identity.loginid
+
+
+def account_changed_stop(identity: Identity) -> dict[str, Any]:
+    """계정 바뀜 판 글 — 지금 `sso_identity._stop_account_changed` · `render_stop_footer` 의 글을
+    늦게 들여(Streamlit 을 들이는 화면 모듈 — 이 판을 낼 때만) 화면이 그리기만 하는 꼴로."""
+    from capa_simulation.auth.config import SsoConfig
+    from capa_simulation.components import sso_identity
+    from capa_simulation.components.stop_panel import CONTACT_PREFIX, reference_line
+    from capa_simulation.settings import app_contact_email
+
+    cfg: SsoConfig = runtime.config()
+    email = app_contact_email()
+    desk = " ".join(cfg.access.contact.split())
+    return {
+        "headline": f"「{identity.display_name}」{sso_identity.ACCOUNT_CHANGED_TAIL}",
+        "icon": ACCOUNT_CHANGED_ICON,
+        "refresh": sso_identity.REFRESH_LABEL,
+        "tip": sso_identity.REFRESH_TIP,
+        "contact": (
+            {"prefix": CONTACT_PREFIX, "email": email, "desk": desk} if email or desk else None
+        ),
+        "reference": reference_line(sso_identity.ACCOUNT_CHANGED_REFERENCE),
+    }
+
+
+def account_changed_response(identity: Identity) -> JSONResponse:
+    """409 `account_changed` 봉투(+ 판 글 `stop`) — 창구 공통 머리를 단다."""
+    from capa_simulation.api.app import API_HEADERS
+
+    stop = account_changed_stop(identity)
+    response = JSONResponse(
+        {
+            "data": None,
+            "alerts": [],
+            "versions": {},
+            "error": ACCOUNT_CHANGED_CODE,
+            "message": stop["headline"],
+            "stop": stop,
+        },
+        status_code=ACCOUNT_CHANGED_STATUS,
+    )
+    for raw_name, raw_value in API_HEADERS:
+        response.headers[raw_name.decode("latin-1")] = raw_value.decode("latin-1")
+    return response
+
+
 def gate_identity(scope: Scope) -> Identity | None:
     """이 요청의 세션 쿠키를 지금 다시 검증한 신원(모듈 설명). 켜짐이 아니거나 문지기 없이 떴거나
     쿠키가 신원이 아니면 None. 같은 이름의 쿠키 머리가 여럿이면 문지기와 같이 잇는다
@@ -84,8 +167,18 @@ class RequestIdentityGate:
             await self.app(scope, receive, send)
             return
         headers = Headers(scope=scope)
+        identity = gate_identity(scope)
+        path = str(scope.get("path", ""))
+        if (
+            path.startswith("/api/")
+            and path not in ACCOUNT_FREE_PATHS
+            and account_changed(account_mark(headers.get(ACCOUNT_HEADER)), identity)
+        ):
+            assert identity is not None
+            await account_changed_response(identity)(scope, receive, send)
+            return
         held = RequestIdentity(
-            identity=gate_identity(scope),
+            identity=identity,
             tab=tab_mark(headers.get(TAB_HEADER)),
             preview=preview_mark(headers.get(PREVIEW_HEADER)),
         )

@@ -146,6 +146,21 @@ export function settleTabMark(waitMs = 150): Promise<void> {
   })
 }
 
+const ACCOUNT_HEADER = 'X-Capa-Account'
+let accountSeen: string | null = null
+
+/** 이 문서가 처음 받은 「나」 의 계정(loginid) — 그 뒤 모든 창구 요청에 실어 서버가 쿠키 신원과 견준다(api identity_gate — 같은
+ *  브라우저의 다른 탭이 다른 계정으로 로그인하면 409 계정 바뀜 판, 지금 앱 sso_identity 계정 바뀜 멈춤). 처음 값만 쥔다 — 새 계정은
+ *  「새로고침」(새 문서)에서 받는다. 꺼짐(신원 없음 — null)은 싣지 않는다. */
+export function noteAccount(loginid: string | null | undefined): void {
+  if (accountSeen === null && loginid) accountSeen = loginid
+}
+
+/** 시험 몫 — 쥔 계정을 지운다. */
+export function forgetAccount(): void {
+  accountSeen = null
+}
+
 const EQUIPMENT_HEADER = 'X-Capa-Eq'
 let equipmentPairText: string | null = null
 
@@ -160,9 +175,11 @@ export function equipmentPairParam(): string | null {
   return equipmentPairText
 }
 
-/** 창구 요청 공통 머리 — 탭 표지 · 고른 설비 시나리오 쌍 · 「이 등급으로 보기」 등급(서버가 실제 개발자일 때만 화면 판정에 쓴다). */
+/** 창구 요청 공통 머리 — 탭 표지 · 처음 받은 계정 · 고른 설비 시나리오 쌍 · 「이 등급으로 보기」 등급(서버가 실제 개발자일 때만 화면 판정에 쓴다). */
 export function capaHeaders(): Record<string, string> {
   const headers: Record<string, string> = { [TAB_HEADER]: tabMark() }
+  // 머리 값은 Latin-1 만 실린다 — 퍼센트 부호화(서버가 푼다).
+  if (accountSeen) headers[ACCOUNT_HEADER] = encodeURIComponent(accountSeen)
   if (equipmentPairText) headers[EQUIPMENT_HEADER] = equipmentPairText
   const preview = previewGrade()
   if (preview) headers[PREVIEW_HEADER] = preview
@@ -249,5 +266,13 @@ export type Me = {
 }
 
 export function useMe() {
-  return useQuery({ queryKey: ['me'], queryFn: () => getJson<Me>('/me'), staleTime: Infinity })
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      const me = await getJson<Me>('/me')
+      noteAccount(me.loginid)
+      return me
+    },
+    staleTime: Infinity,
+  })
 }
