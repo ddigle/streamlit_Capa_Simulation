@@ -427,7 +427,7 @@ def test_the_runbook_copy_launch_gives_a_folder_outside_the_launching_trees_data
         head = re.split(r"\(| — ", refusal, maxsplit=1)[0]
         assert head == expected and str(folder.resolve()) in refusal
         in_house = refusal.replace(str(tree.resolve()), "C:\\Users\\someone\\e2e_copy\\1")
-        assert net.search(in_house), in_house
+        assert net.search(in_house) and net.search(json.dumps(in_house)), in_house
         assert not net.search(f"새화면사본 거절 {head}")
     assert served == []
 
