@@ -329,8 +329,8 @@ def test_the_unit_list_shows_the_current_columns_and_a_ten_row_box(demo: Starlet
         "반입일정",
         "Qual일정",
     ]
-    assert len(table["rows"]) > main.AUTO_TABLE_ROWS
-    assert table["height"] == main.AUTO_TABLE_HEIGHT_PX
+    assert len(table["rows"]) > view.AUTO_TABLE_ROWS
+    assert table["height"] == view.AUTO_TABLE_HEIGHT_PX
     assert f"{S}/unit.figure" not in blocks and f"{S}/unit.counts" not in blocks
 
 
