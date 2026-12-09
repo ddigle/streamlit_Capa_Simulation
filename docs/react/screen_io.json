@@ -34,8 +34,8 @@
    "X": 41,
    "?": 0
   },
-  "catalog_rows": 216,
-  "catalog_rows_linked": 216
+  "catalog_rows": 215,
+  "catalog_rows_linked": 215
  },
  "groups": [
   {
@@ -24820,15 +24820,6 @@
      "by": [
       "화면",
       "components.intro_summary"
-     ]
-    },
-    {
-     "id": "A14",
-     "route": "GET /api/intro/teaser",
-     "kind": "읽기(HTML)",
-     "by": [
-      "화면",
-      "components.intro_overlay"
      ]
     },
     {

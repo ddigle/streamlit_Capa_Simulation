@@ -184,18 +184,6 @@
    ]
   },
   {
-   "id": "A14",
-   "section": "A. 껍데기 · 나 · 상태",
-   "route": "GET /api/intro/teaser",
-   "kind": "읽기(HTML)",
-   "long": "",
-   "used_by": "입장 화면",
-   "functions": [],
-   "modules": [
-    "components.intro_overlay"
-   ]
-  },
-  {
    "id": "A15",
    "section": "A. 껍데기 · 나 · 상태",
    "route": "GET /api/gate/line",
