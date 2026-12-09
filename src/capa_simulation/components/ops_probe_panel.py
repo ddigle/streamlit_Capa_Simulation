@@ -329,6 +329,7 @@ _CONSTANTS: Final = {
     "BUSY": ops_probe.ENDED_BUSY,
     "BUSY_TEXT": BUSY_TEXT,
     "HOLD_SECONDS": ops_probe.WAIT_LIMIT_SECONDS,
+    "RECORD_LAG_MS": int(ops_probe.SLICE_SECONDS * 1000) + 500,
     "FORWARD": list(ops_probe.FORWARD_HEADERS),
     "FETCH_SITE": list(ops_probe.FETCH_SITE_HEADERS),
     "IDENTITY": list(ops_probe.IDENTITY_HEADERS),
@@ -869,7 +870,11 @@ function start(win, G, kind, root, data) {
     G.run = null
     G.status = refused(G, kind) ? BUSY_TEXT : ''
     refresh()
-    if (G.trigger) G.trigger('done', Date.now())
+    // 서버는 끊김 · 멈춤을 다음 조각(SLICE_SECONDS)에 적어, 그 뒤 회차라야 표에 실린다.
+    const lag = kind === 'head' ? 0 : RECORD_LAG_MS
+    setTimeout(() => {
+      if (G.trigger) G.trigger('done', Date.now())
+    }, lag)
   })
 }
 
