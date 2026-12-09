@@ -340,6 +340,7 @@ def tab_alerts(database: str, session: EquipmentSession) -> list[dict[str, Any]]
     탭의 표지와 맞댄다."""
     from capa_simulation import alerts
     from capa_simulation.components import equipment_scenario_management as em
+    from capa_simulation.components.scenario_management_tabs import EQUIPMENT_SCENARIO_TAB_NAME
 
     traced = [item for item in session.catalog.scenarios if item.layout_trace_count]
     notes = [
@@ -350,7 +351,7 @@ def tab_alerts(database: str, session: EquipmentSession) -> list[dict[str, Any]]
             active=session.unmerged and bool(session.notice),
             text="옛 배포 공통 대장이 일정과 합쳐지지 않아 일정 없이 열었습니다 — 백업 복원 필요",
             full=session.notice if session.unmerged else None,
-            tab=em.EQUIPMENT_SCENARIO_TAB_NAME,
+            tab=EQUIPMENT_SCENARIO_TAB_NAME,
             goto=em.LEGACY_TRACE_GOTO,
         ),
         alerts.state_note(
@@ -363,7 +364,7 @@ def tab_alerts(database: str, session: EquipmentSession) -> list[dict[str, Any]]
                 "시나리오 관리 › 설비 시나리오"
             ),
             full=em._layout_traces_full(database, traced) if traced else None,
-            tab=em.EQUIPMENT_SCENARIO_TAB_NAME,
+            tab=EQUIPMENT_SCENARIO_TAB_NAME,
         ),
     ]
     held = [dict(note) for note in notes]
