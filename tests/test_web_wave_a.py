@@ -583,14 +583,39 @@ def test_the_admin_module_popover_body_carries_the_current_column_form(
         assert cell["text"] == ("" if cell["value"] is None else f"{cell['value']:,}")
     assert len(table["rows"]) == len(data["rows"])
     parts = data["environment_parts"]
-    assert parts[0] == {"kind": "code", "text": module_registry.ROOT_ENV_VAR}
-    assert "".join(part["text"] for part in parts).startswith(
-        f"{module_registry.ROOT_ENV_VAR} {FIXTURE_MODULES}"
-    )
-    assert "\\" not in "".join(part["text"] for part in parts)
+    # 막음을 푼 글은 경로를 적은 그대로 싣는다 — Windows 경로의 역슬래시는 나눔이라 남는다.
+    assert parts == [
+        {"kind": "code", "text": module_registry.ROOT_ENV_VAR},
+        {"kind": "text", "text": f" {FIXTURE_MODULES} · "},
+        {"kind": "code", "text": module_registry.DISABLED_ENV_VAR},
+        {"kind": "text", "text": " 없음"},
+    ]
     notice = "".join(part["text"] for part in data["restart_notice_parts"])
     assert notice == "module.json·환경변수를 바꾼 것은 앱을 다시 띄운 뒤 보입니다."
     assert data["copy"].startswith(data["title"])
+
+
+def test_the_environment_parts_keep_a_windows_module_root_as_written(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """환경변수 줄 조각(지금 팝오버 캡션 `environment_caption` → `inline_parts`)이
+    `literal_markdown` 막음만 풀고 Windows 꼴 뿌리(`D:\\a\\_temp\\…` — 역슬래시 · 쌍점 · 밑줄)를
+    적은 그대로 싣는다. 리눅스 경로에는 역슬래시가 없어 그 꼴을 흉내 낸다."""
+    from types import SimpleNamespace
+
+    from capa_simulation.api.internal_modules_view import inline_parts
+    from capa_simulation.components.module_status import environment_caption
+
+    root = r"D:\a\_temp\repo\tests\fixtures\modules"
+    monkeypatch.setenv(module_registry.ROOT_ENV_VAR, root)
+    scan: Any = SimpleNamespace(disabled_value="demo_off", unknown_disabled=())
+
+    assert inline_parts(environment_caption(scan)) == [
+        {"kind": "code", "text": module_registry.ROOT_ENV_VAR},
+        {"kind": "text", "text": f" {root} · "},
+        {"kind": "code", "text": module_registry.DISABLED_ENV_VAR},
+        {"kind": "text", "text": " demo_off"},
+    ]
 
 
 def _registry_blocks(path: str) -> set[str]:
