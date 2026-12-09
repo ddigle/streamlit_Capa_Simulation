@@ -586,9 +586,10 @@ def test_a_tab_without_a_load_mark_is_refused_even_on_the_latest_revision(
 ) -> None:
     """불러오기 표지가 없는 탭(서버가 다시 선 뒤 — 표지는 메모리라 비워진다)은 그 탭의 리비전이 지금
     그 시나리오 최신이어도 저장하지 않는다 — 화면에 남은 편집 값은 서버에 없어, 서면 보이는 편집
-    없이 저장이 선다. 편집 없는 사이드바 저장은 편집본도 짓지 않고, 편집을 적용한 뒤의 사이드바
-    저장 · 생산 계획 화면 저장도 쓰지 않는다. 거절 글은 「서버가 다시 시작돼 … 다시 불러온 뒤 편집 ·
-    저장」 이다. 그 글대로 변경을 버리고 다시 불러오면(표지가 선 탭) 고쳐 저장한다."""
+    없이 저장이 선다. 편집 없는 사이드바 저장은 편집본도 짓지 않고, 편집 적용은 막지 않되 그 뒤의
+    사이드바 저장 · 생산 계획 화면 저장도 쓰지 않는다. 거절 글은 「이 탭이 불러온 기록이 서버에
+    없습니다 — … 다시 불러온 뒤 편집 · 저장」 이다(재시작인지 모르는 갈래에도 참). 그 글대로 변경을
+    버리고 다시 불러오면(표지가 선 탭) 고쳐 저장한다."""
     latest, count = _head(_revision(host, "marklessprobe"))
     restarted = "marklesslatest"
     assert scenario_edits.EDITS.seen_for("", restarted, latest) is None
@@ -597,7 +598,7 @@ def test_a_tab_without_a_load_mark_is_refused_even_on_the_latest_revision(
     status, body = _call(host, "POST", "/scenario-edits/revision", payload, restarted)
     assert status == 200 and body["data"]["refusal"] == {
         "code": "seen_missing",
-        "text": "서버가 다시 시작돼 편집이 비었습니다 — "
+        "text": "이 탭이 불러온 기록이 서버에 없습니다 — "
         "변경을 버리고 다시 불러온 뒤 편집 · 저장하세요.",
     }, body
     assert scenario_edits.EDITS.held(user="", tab=restarted) == []
