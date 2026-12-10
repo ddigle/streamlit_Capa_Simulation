@@ -36,7 +36,7 @@
    "block": "home/lob.months",
    "shape": {"figure": {"same": [0, 1], "moved": 1}, "figure-style": {}},
    "ledger": ["views-11", "views-33"],
-   "why": "B/N Top 5 세운 막대 → 눕힌 막대 줄(R17 흡수 — trace 2 가 빠지고 끝에 하나가 더해져 사이가 한 칸 밀림) · 표 보기 단추(home-diff-view (나)) — 두 Top 5 의 공정 · 확보율 · Capa · 판정 색 · 풍선 꼴은 moved 점 행이 견주고, 달 안 순위 자리 · 이름 · 값 주석 글은 보지 않는다"
+   "why": "B/N Top 5 세운 막대 → 눕힌 막대 줄(R17 흡수 — trace 2 가 빠지고 끝에 하나가 더해져 사이가 한 칸 밀림) · 표 보기 단추(home-diff-view (나)) — 두 Top 5 의 공정 · 확보율 · Capa · 판정 색 · 풍선 꼴은 moved 점 행이 견주고, 달 안 순위 자리 · 막대 길이 · 시작 자리 · 이름 · 값 주석 글은 보지 않는다(그림 꼴 선언은 덩이 통째라 그대로인 trace 의 판정 색도 보지 않음)"
   },
   {
    "block": "load_conversion/table.labels",
