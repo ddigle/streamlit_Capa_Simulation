@@ -1958,8 +1958,36 @@ def test_the_runbook_fingerprint_fence_compares_strictly_with_the_repo_declarati
     third = text[text.index("③ **지문 대조 — L2**") : text.index("### 7-47. ")]
     row = next(line for line in text.splitlines() if line.startswith("| 14 | **지문 대조 L2**"))
     for part in (third, row):
-        assert "실패 덩이 <id>[<꼴>]" in part and "지문 종료 2; <멈춤" in part
-        assert "시작 못함" in part and "지문 종료 1; 멈춤 <예외 종류 이름>" in part
+        assert "실패 덩이 <id>[<꼴>]" in part and "지문 종료 2; 뜨기 <s>/<a>; <멈춤" in part
+        assert "시작 못함" in part and "지문 종료 1; 뜨기 <s>/<a>; 멈춤 <예외 종류 이름>" in part
+
+
+def test_the_runbook_fingerprint_fence_hands_over_both_capture_exit_codes() -> None:
+    """런북 7-46 ③(L2) — PowerShell 은 앞 줄이 실패해도 다음 줄을 친다. 펜스는 앞 판 지문 json 을
+    먼저 지워(쓰기 전에 멈춘 뜨기가 낡은 json 과 견주지 않고 견줌 2 로 드러나게) 두 뜨기 종료 코드를
+    `$s` · `$a` 로 받아 끝 줄 `지문 종료 n; 뜨기 s/a` 로 찍고, 압축본 꼴은 6-2 · 7-0 차례 14 ·
+    7-46 ③ 모두 `지문 종료 n;` 바로 뒤에 `뜨기 <s>/<a>;` 를 싣는다 — 뜨기 멈춤과 진짜 어긋남이
+    사내를 한 번 더 오가지 않고 갈린다."""
+    lines = _runbook_fingerprint_fence()
+    screens_at = next(i for i, line in enumerate(lines) if "scripts/fp_screens.py" in line)
+    api_at = next(i for i, line in enumerate(lines) if "scripts/fp_api.py" in line)
+    compare_at = next(i for i, line in enumerate(lines) if "scripts/fp_compare.py" in line)
+
+    assert lines[0] == 'Remove-Item "$HOME\\fp-now.json", "$HOME\\fp-new.json" -ErrorAction Ignore'
+    assert lines[screens_at + 1] == "$s = $LASTEXITCODE"
+    assert lines[api_at + 1] == "$a = $LASTEXITCODE"
+    assert lines[compare_at + 1 :] == ['"지문 종료 $LASTEXITCODE; 뜨기 $s/$a"']
+    text = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
+    screens = text[text.index("## 6-2. ") : text.index("## 6-3. ")]
+    third = text[text.index("③ **지문 대조 — L2**") : text.index("### 7-47. ")]
+    row = next(line for line in text.splitlines() if line.startswith("| 14 | **지문 대조 L2**"))
+    assert "`지문 종료 n; 뜨기 s/a`" in screens and "`지문 종료 n; 뜨기 s/a`" in third
+    for part in (third, row):
+        # 압축본 꼴마다(0 · 1 · 1 멈춤 · 2) 종료 코드 바로 뒤 칸이 뜨기 둘이다.
+        after_code = re.findall(r"`지문 종료 (?:[012]|<0\|1>); ([^;`]*);", part)
+        assert len(after_code) >= 4 and set(after_code) == {"뜨기 <s>/<a>"}, after_code
+    assert "`뜨기 0/0`" in row and "정보 n 은 빨강 아닌" in row
+    assert "`정보 n` 은 빨강이 아니다" in third
 
 
 # --------------------------------------------------------------------------- 멈춘 회차 · 변형 표본
