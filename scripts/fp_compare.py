@@ -25,7 +25,8 @@
 - `--declared <파일>` — 새 판이 일부러 바꾼 덩이 선언(`docs/react/fp_declared.json` — 덩이 ·
   꼴 · 좁힘 · 회차 · 장부 id · 까닭). 덩이가 선언에 있고 그 줄의 꼴(견줌 줄 `code`)이 선언 꼴이며
   좁힘이 맞을 때만 그 줄을 「선언 n」(`◇` 줄 수)으로 따로 세고 실패 · 경고 셈과 종료 코드에서
-  뺀다. 좁힘 — `figure` 는 trace 수가 같고 `same` 자리 trace 가 그대로, `moved` 를 적었으면
+  뺀다. 좁힘 — `figure` 는 trace 수가 같고 `same` 자리 trace 가 값 · 점 행(막대 판정 색 —
+  같은 덩이의 그림 꼴 줄도)까지 그대로, `moved` 를 적었으면
   한쪽에만 있는 trace 를 그 수까지 빼고 나머지 trace 가 차례까지 같음(가장 긴 공통 차례)과 한쪽에만
   있는 trace 들의 점 행(`fp_core.point_rows` — customdata 행 + 막대 색 + 풍선 꼴, 점 차례 무시)
   모음이 같음, 항목 꼴(`items` · `text` …)은 빠진 · 새 항목 digest 다중집합이 `left_only` ·
@@ -249,16 +250,32 @@ def _moved_rows_same(x: Mapping[str, Any], y: Mapping[str, Any]) -> bool:
     return _one_sided_rows(tx, rx, count_x - count_y) == _one_sided_rows(ty, ry, count_y - count_x)
 
 
+def _same_rows_kept(same: Sequence[int], x: Mapping[str, Any], y: Mapping[str, Any]) -> bool:
+    """`same` 자리 trace 의 점 행(customdata 행 + 막대 색 + 풍선 꼴)도 그대로인가 — 막대 판정 색은
+    trace 값 해시가 아니라 꼴 해시 몫이라, 그림 꼴 선언(`figure-style {}`)이 덩이 통째로 받아도
+    그대로여야 할 trace 의 색 바뀜은 여기서 잡는다. 두 쪽 모두 칸이 있을 때만 본다(칸을 더하기
+    전에 뜬 지문은 trace 만)."""
+    rx, ry = x.get("trace_rows"), y.get("trace_rows")
+    if not isinstance(rx, list) or not isinstance(ry, list):
+        return True
+    return all(i < len(rx) and i < len(ry) and rx[i] == ry[i] for i in same)
+
+
 def _missed(entry: Declared, code: str, round_name: object, x: object, y: object) -> str | None:
     """선언 꼴 줄이 좁힘을 벗어난 까닭 낱말(값 없음) — 맞으면 None.
 
-    `round` 회차 밖 · `n` trace 수 다름 · `same` 그대로여야 할 trace 가 바뀜 · `moved` 한쪽에만
+    `round` 회차 밖 · `n` trace 수 다름 · `same` 그대로여야 할 trace 의 값 · 점 행이 바뀜(그림 꼴
+    줄도 같은 덩이에 그림 값 선언이 있으면 이것을 본다) · `moved` 한쪽에만
     있는 trace 를 선언 수까지 빼도 나머지 차례가 다르거나 한쪽에만 있는 trace 들의 점 행(customdata
     · 막대 색 · 풍선 꼴) 모음이 다름 · `only` 빠진 · 새 항목이 선언과 다름 ·
     `order` 빠진 · 새 항목 밖 항목의 차례가 다름 · `absent` 덩이가 한쪽에 없음."""
     if entry.rounds is not None and round_name not in entry.rounds:
         return "round"
     narrowing = entry.shape[code]
+    figure = entry.shape.get("figure")
+    if code == "figure-style" and figure and isinstance(x, Mapping) and isinstance(y, Mapping):
+        if not _same_rows_kept(figure["same"], x, y):
+            return "same"
     if not narrowing:
         return None
     if not isinstance(x, Mapping) or not isinstance(y, Mapping):
@@ -268,7 +285,7 @@ def _missed(entry: Declared, code: str, round_name: object, x: object, y: object
             return "n"
         tx, ty = list(x.get("trace_digests") or []), list(y.get("trace_digests") or [])
         stays = all(i < len(tx) and i < len(ty) and tx[i] == ty[i] for i in narrowing["same"])
-        if not stays:
+        if not stays or not _same_rows_kept(narrowing["same"], x, y):
             return "same"
         moved = narrowing.get("moved")
         if moved is not None and (

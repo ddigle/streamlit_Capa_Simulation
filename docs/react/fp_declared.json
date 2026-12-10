@@ -2,7 +2,7 @@
  "schema": "fp-declared/2",
  "about": [
   "지문 대조 선언 — 새 판(React · 새 서버)이 지금 앱과 일부러 다르게 지은 덩이와 그 바뀜 꼴 · 좁힘. 손으로 쓰는 파일이고 scripts/fp_compare.py --declared 가 읽는다(꼴은 load_declared 가 본다).",
-  "block = 지문 덩이 id(scripts/fp_registry.json), shape = 견줌 줄 꼴 이름(fp_core.Finding.code) → 좁힘 칸: row-order {}(행 차례만 — 보이는 글도 차례만이어야) · figure {same: 그대로여야 할 trace 자리, moved(적어도 됨): 한쪽에만 있는 trace 수 상한 — 그만큼 빼면 나머지 trace 가 차례까지 같고, 한쪽에만 있는 trace 들의 점 행(customdata 행 + 막대 색 + 풍선 꼴 글, 점 차례는 보지 않음) 모음이 두 쪽에서 같아야}(trace 수도 같아야 — 그림 좁힘은 trace 만 보고 축 · 주석 글은 보지 않는다, trace 가 없는 그림은 덩이 통째) · figure-style {}(꼴 해시 하나라 좁힐 칸 없음) · items · text {left_only · right_only: 빠진 · 새 항목 digest(12자, 화면 글의 해시) 다중집합 — digest 목록의 목록은 DB 상태마다 다른 후보(그 가운데 하나와 같아야 — 후보마다 상태를 why 에), 나머지 항목은 차례까지 같아야}. rounds = 그 회차(등록표 rounds 이름) 판에서만 건다(없으면 모든 판). ledger = 개편 장부 entry id, why = 한 줄 까닭.",
+  "block = 지문 덩이 id(scripts/fp_registry.json), shape = 견줌 줄 꼴 이름(fp_core.Finding.code) → 좁힘 칸: row-order {}(행 차례만 — 보이는 글도 차례만이어야) · figure {same: 그대로여야 할 trace 자리(값과 점 행 — 막대 판정 색까지, 같은 덩이의 그림 꼴 줄도 이것을 봄), moved(적어도 됨): 한쪽에만 있는 trace 수 상한 — 그만큼 빼면 나머지 trace 가 차례까지 같고, 한쪽에만 있는 trace 들의 점 행(customdata 행 + 막대 색 + 풍선 꼴 글, 점 차례는 보지 않음) 모음이 두 쪽에서 같아야}(trace 수도 같아야 — 그림 좁힘은 trace 만 보고 축 · 주석 글은 보지 않는다, trace 가 없는 그림은 덩이 통째) · figure-style {}(꼴 해시 하나라 좁힐 칸 없음) · items · text {left_only · right_only: 빠진 · 새 항목 digest(12자, 화면 글의 해시) 다중집합 — digest 목록의 목록은 DB 상태마다 다른 후보(그 가운데 하나와 같아야 — 후보마다 상태를 why 에), 나머지 항목은 차례까지 같아야}. rounds = 그 회차(등록표 rounds 이름) 판에서만 건다(없으면 모든 판). ledger = 개편 장부 entry id, why = 한 줄 까닭.",
   "꼴과 좁힘이 함께 맞는 줄만 「선언 n」 으로 따로 센다 — 선언 덩이라도 다른 꼴 · 좁힘 밖 줄([꼴:round|n|same|moved|only|order])과 선언 밖 덩이는 그대로 실패다. trace 자리 · 항목 digest 는 합성 표본 두 벌 열넷 회차 지문 쌍(장부 재기)에서, DB 상태 후보(home/card.toggles 4733…)는 합성 사본의 그 상태(공용 비교 대상 지움)로 뜬 지문에서 읽은 것이다.",
   "목록은 개편 장부 선언 맞댐(합쳐진 build entry 의 changes.fp_blocks 에 걸린 지금 앱 ↔ 새 서버 짚힘)과 한 벌이다 — 장부가 바뀌면 함께 고친다."
  ],
@@ -36,7 +36,7 @@
    "block": "home/lob.months",
    "shape": {"figure": {"same": [0, 1], "moved": 1}, "figure-style": {}},
    "ledger": ["views-11", "views-33"],
-   "why": "B/N Top 5 세운 막대 → 눕힌 막대 줄(R17 흡수 — trace 2 가 빠지고 끝에 하나가 더해져 사이가 한 칸 밀림) · 표 보기 단추(home-diff-view (나)) — 두 Top 5 의 공정 · 확보율 · Capa · 판정 색 · 풍선 꼴은 moved 점 행이 견주고, 달 안 순위 자리 · 막대 길이 · 시작 자리 · 이름 · 값 주석 글은 보지 않는다(그림 꼴 선언은 덩이 통째라 그대로인 trace 의 판정 색도 보지 않음)"
+   "why": "B/N Top 5 세운 막대 → 눕힌 막대 줄(R17 흡수 — trace 2 가 빠지고 끝에 하나가 더해져 사이가 한 칸 밀림) · 표 보기 단추(home-diff-view (나)) — 두 Top 5 의 공정 · 확보율 · Capa · 판정 색 · 풍선 꼴은 moved 점 행이 견주고, 달 안 순위 자리 · 막대 길이 · 시작 자리 · 이름 · 값 주석 글은 보지 않는다(그대로인 trace 0 · 1 의 판정 색은 same 점 행이 견줌)"
   },
   {
    "block": "load_conversion/table.labels",

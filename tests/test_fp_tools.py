@@ -882,6 +882,51 @@ def test_a_declared_moved_figure_keeps_the_values_of_the_one_sided_traces(
     assert "[figure:moved]" in capsys.readouterr().out
 
 
+def test_a_declared_figure_keeps_the_bar_colours_of_its_steady_traces(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`same` 자리 trace 는 점 행(막대 판정 색)까지 그대로여야 뗀다 — 색은 꼴 해시 몫이라 그림 꼴
+    선언(`figure-style {}`)이 덩이 통째로 받아도, 그대로인 trace 의 판정 색만 바뀌면 그림 값 줄은
+    `[figure:same]`, 그림 꼴 줄은 `[figure-style:same]` 이다(HOME LOB 달 칸 — 밀린 trace 와 함께).
+    `same` 밖 trace 의 색 · 글꼴만 바뀐 꼴 줄은 선언 그대로이고, 칸을 더하기 전에 뜬 두 지문은
+    trace 만 본다."""
+
+    def bars(colours: list[str], last: int, size: int = 10, tail: str = "#777") -> fp_core.Block:
+        data = [
+            {"type": "bar", "y": [1, 2], "marker": {"color": colours}},
+            {"type": "bar", "y": [3, 4], "marker": {"color": "#555555"}},
+            {"type": "bar", "y": [last], "marker": {"color": tail}},
+        ]
+        return fp_core.figure_block({"data": data, "layout": {"font": {"size": size}}})
+
+    shape = {"figure": {"same": [0, 1]}, "figure-style": {}}
+    declared = _declared(tmp_path / "d.json", _entry("g", shape))
+    left_block = bars(["#00AA00", "#CC0000"], 5)
+    left = _manifest(tmp_path / "l.json", {"g": left_block})
+
+    def run(block: fp_core.Block, base: str = left) -> str:
+        right = _manifest(tmp_path / "r.json", {"g": block})
+        code = fp_compare.main([base, right, "--strict", "--declared", declared])
+        return f"{code} {capsys.readouterr().out}"
+
+    out = run(bars(["#00AA00", "#CC0000"], 6, size=12))
+    assert out.startswith("0 ") and "선언 2" in out, out
+    out = run(bars(["#CC0000", "#00AA00"], 6, size=12))
+    assert out.startswith("1 ") and "  ✗ g [figure:same]: 그림 값 다름" in out, out
+    assert "  ! g [figure-style:same]: 그림 꼴" in out, out
+    out = run(bars(["#CC0000", "#00AA00"], 5))  # 값은 그대로 — 꼴 줄 하나만
+    assert out.startswith("1 ") and "  ! g [figure-style:same]" in out, out
+    assert "[figure:" not in out, out
+    out = run(bars(["#00AA00", "#CC0000"], 6, tail="#000"))  # same 밖 trace 의 색은 꼴 선언 몫
+    assert out.startswith("0 ") and "선언 2" in out, out
+
+    legacy = {k: v for k, v in left_block.items() if k != "trace_rows"}
+    swapped = bars(["#CC0000", "#00AA00"], 6, size=12)
+    legacy_left = _manifest(tmp_path / "l0.json", {"g": legacy})
+    out = run({k: v for k, v in swapped.items() if k != "trace_rows"}, legacy_left)
+    assert out.startswith("0 "), out
+
+
 def test_a_declared_item_change_must_drop_and_add_exactly_the_declared_items(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
