@@ -2210,6 +2210,7 @@ def card_items(opened: Opened) -> dict[str, Any]:
 def conditions(opened: Opened) -> dict[str, Any]:
     """조회 조건 패널 줄 — 시나리오 · 조회기간(「선택 · …」 — 이 화면은 유효 기간을 세우지 않는다) ·
     설비 시나리오 · 목표 확보율."""
+    from capa_simulation.alerts import plain_text
     from capa_simulation.api.shell_status import _badge, _icon_text
     from capa_simulation.api.shell_status import conditions as shell_conditions
     from capa_simulation.components.equipment_scenario_status import (
@@ -2228,7 +2229,8 @@ def conditions(opened: Opened) -> dict[str, Any]:
                 "slug": "equipment_scenario",
                 "name": EQUIPMENT_SCENARIO_FIELD_LABEL,
                 "status": _badge(equipment_status_badge(opened.session, unsaved=False)),
-                "value": equipment_field_label(opened.session),
+                # 지금 값 칸은 마크다운이라 이름을 막아 둔다 — 새 화면은 평문으로 그린다.
+                "value": plain_text(equipment_field_label(opened.session)),
                 "icon": _icon_text(EQUIPMENT_SCENARIO_FIELD_ICON + " ").get("icon"),
                 "pending": False,
             }

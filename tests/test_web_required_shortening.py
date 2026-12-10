@@ -365,6 +365,21 @@ def test_the_first_view_seeds_the_shared_profile_and_query_values_win(host: Any)
     assert status == 422 and "300%" in body["message"]
 
 
+def test_the_equipment_scenario_condition_is_plain_text(host: Any) -> None:
+    """조회 조건 패널의 설비 시나리오 값 칸은 평문이다 — 이름에 구두점(「(v1.2-A)」)이 있어도 새
+    화면 줄(평글로 그림)에 사람 글 막음 역빗금이 실리지 않는다(지금 앱 칸 · 껍데기 줄과 같은 글)."""
+    repository = _equipment()
+    scenario = repository.list_equipment_scenarios()[0]
+    name = f"{scenario.scenario_name} (v1.2-A)"
+    repository.rename_equipment_scenario(
+        scenario.equipment_scenario_id, name=name, expected_name=scenario.scenario_name
+    )
+    clear_equipment_repository()
+    rows = _blocks(host)["required_shortening/conditions"]["rows"]
+    value = next(row["value"] for row in rows if row["slug"] == "equipment_scenario")
+    assert name in value and "\\" not in value, value
+
+
 def test_a_baseline_freezes_the_plan_it_was_shown_and_refuses_a_changed_one(host: Any) -> None:
     from capa_simulation.persistence.equipment_cache import load_shortening_baselines
 
