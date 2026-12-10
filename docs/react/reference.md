@@ -30,3 +30,11 @@
   고지를 그대로 두고 「원본 고지 그대로(전문 파일 없음 — 라이선스)」 라 부른다), 생성기 `INNER` 가 판 · 판 근거 · sha256 을
   쥐어 빠짐 · 바뀜 · 묶은 꾸러미 판 바뀜을 빨간 줄로 본다(표 B-1). 허용 목록과 꾸러미 밖 결과물 파일 목록의 주인은 `scripts/export_frontend_licenses.py`(`frontend/third-party/licenses.json`)
   이고 이 생성기는 그것을 부른다. 시험 `tests/test_frontend_import_pack.py`, 사외 CI `frontend` 작업 「7/8」 단계.
+
+## 지문 대조 선언
+
+- `docs/react/fp_declared.json` — 새 판이 지금 앱과 일부러 다르게 지은 지문 덩이마다 바뀜 꼴(견줌 줄 꼴 이름 — `row-order` ·
+  `items` · `text` · `figure` · `figure-style`) · 개편 장부 id · 한 줄 까닭을 적은 손 파일. `scripts/fp_compare.py --declared` 가 읽어
+  덩이와 꼴이 함께 맞는 줄만 「선언 n」 으로 따로 세고(`--strict` 도 막지 않음) 선언 덩이의 다른 꼴 · 선언 밖 덩이는 그대로 실패로
+  둔다. 런북 7-46 ③(L2 지문 대조)이 넘긴다. 목록은 개편 장부 선언 맞댐(지금 앱 ↔ 새 서버 짚힘이 걸린 entry)과 한 벌이라 장부가
+  바뀌면 함께 고친다. 시험 `tests/test_fp_tools.py`(꼴 · 등록표 덩이 · 견줌이 쓰는 꼴 이름).

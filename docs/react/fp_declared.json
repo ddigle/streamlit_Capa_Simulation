@@ -1,0 +1,77 @@
+{
+ "schema": "fp-declared/1",
+ "about": [
+  "지문 대조 선언 — 새 판(React · 새 서버)이 지금 앱과 일부러 다르게 지은 덩이와 그 바뀜 꼴. 손으로 쓰는 파일이고 scripts/fp_compare.py --declared 가 읽는다(꼴은 load_declared 가 본다).",
+  "block = 지문 덩이 id(scripts/fp_registry.json), shape = 바뀜 꼴 — 견줌 줄의 꼴 이름(fp_core.Finding.code: row-order 행 차례만 · items 항목 · text 글 · figure 그림 값 · figure-style 그림 꼴), ledger = 개편 장부 entry id, why = 한 줄 까닭.",
+  "덩이와 꼴이 함께 맞는 줄만 「선언 n」 으로 따로 센다 — 선언 덩이의 다른 꼴 줄과 선언 밖 덩이는 그대로 실패다. 덩이가 서지 않음 · 갈래 다름 · 회차 세움 · 서지 않음 표기 · 갈래 모를 다름은 선언하지 않는다.",
+  "목록은 개편 장부 선언 맞댐(합쳐진 build entry 의 changes.fp_blocks 에 걸린 지금 앱 ↔ 새 서버 짚힘)과 한 벌이다 — 장부가 바뀌면 함께 고친다."
+ ],
+ "blocks": [
+  {
+   "block": "available_equipment_status@Summary/gap.sheet.labels",
+   "shape": ["figure"],
+   "ledger": ["grid-28"],
+   "why": "시트 라벨 칸 세 줄 「가용」 → 「= 가용」(sheet-sum-signs (가))"
+  },
+  {
+   "block": "available_equipment_status@Summary/gap.sheet.months",
+   "shape": ["figure"],
+   "ledger": ["grid-28"],
+   "why": "몇 칸 값 앞 「≈」 · GAP 가용 칸 ⚠ 더함(sheet-sum-signs (가))"
+  },
+  {
+   "block": "available_equipment_status@Summary/no_units.help",
+   "shape": ["text"],
+   "ledger": ["stale-texts"],
+   "why": "빈 설비 DB Summary 카드 「조회할 호기 없음」 풍선을 새 글로(stale-texts (가)) — 빈 설비 회차에만 선다"
+  },
+  {
+   "block": "home/card.toggles",
+   "shape": ["items"],
+   "ledger": ["views-11", "views-12"],
+   "why": "「LOB 표시 조건」 카드에서 GAP 토글이 빠지고 표 위 「값 · 차이 · % 차이」 단추로(home-diff-view (나)) · 거르기 줄(M6 (가))"
+  },
+  {
+   "block": "home/lob.months",
+   "shape": ["figure", "figure-style"],
+   "ledger": ["views-11", "views-33"],
+   "why": "B/N Top 5 세운 막대 → 눕힌 막대 줄(R17 흡수) · 표 보기 단추(home-diff-view (나))"
+  },
+  {
+   "block": "load_conversion/table.labels",
+   "shape": ["figure", "figure-style"],
+   "ledger": ["views-10"],
+   "why": "생산 계획 「환산」 표 줄 27 → 30px · 머리 36 → 30(density (가)) — 이름표 칸"
+  },
+  {
+   "block": "load_conversion/table.months",
+   "shape": ["figure", "figure-style"],
+   "ledger": ["views-10"],
+   "why": "생산 계획 「환산」 표 줄 27 → 30px · 머리 36 → 30(density (가)) — 달 칸"
+  },
+  {
+   "block": "required_shortening/card.conditions",
+   "shape": ["items"],
+   "ledger": ["grid-20"],
+   "why": "조건 카드 「공용 설정」 묶음에 관리자만 단추 · 풍선 글(shared-default (가))"
+  },
+  {
+   "block": "space_status/box",
+   "shape": ["items"],
+   "ledger": ["port-space-find", "stale-texts"],
+   "why": "「Space 도면」 상자 「공식과 견주기」 잠김 풍선을 새 글로(stale-texts (가)) · 설비 찾기 칸을 FAB 도면 머리로(port-space-find)"
+  },
+  {
+   "block": "space_status/no_units.help",
+   "shape": ["text"],
+   "ledger": ["stale-texts"],
+   "why": "Space 카드 「조회할 호기 없음」 풍선을 새 글로(stale-texts (가)) — 빈 설비 회차에만 선다"
+  },
+  {
+   "block": "static_capa/warning.table",
+   "shape": ["row-order"],
+   "ledger": ["views-15"],
+   "why": "경고 기준 미달 표 처음 차례를 모자란 대수 큰 순으로(static-worst-first (가)) — 내용은 같고 행 차례만"
+  }
+ ]
+}

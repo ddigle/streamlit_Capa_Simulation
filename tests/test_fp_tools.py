@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import pickle
+import re
 import sys
 import types
 from collections.abc import Iterator, Mapping
@@ -806,6 +807,29 @@ def test_a_declaration_line_needs_its_ledger_and_reason(tmp_path: Path) -> None:
         path.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
         assert fp_compare.main([left, left, "--declared", str(path)]) == 2, broken
     assert fp_compare.main([left, left, "--declared", str(tmp_path / "없음.json")]) == 2
+
+
+def test_the_repo_declaration_names_registered_blocks_and_codes_the_comparer_writes() -> None:
+    """저장소 선언(`docs/react/fp_declared.json` — 런북 7-46 ③ 이 넘김)은 읽히고, 덩이는 모두 등록표
+    덩이이며, 꼴은 견줌이 실제로 쓰는 줄 꼴 이름이다(오타 꼴은 아무 줄도 떼지 못해 조용히 낡는다).
+    목록이 개편 장부 선언과 한 벌인지는 장부를 가진 정본 개발 쪽 확인이 본다."""
+    path = PROJECT_ROOT / "docs" / "react" / "fp_declared.json"
+    declared = fp_compare.load_declared(path.read_text(encoding="utf-8"))
+    registered = {block.id for block in fp_registry.load().blocks()}
+    source = (PROJECT_ROOT / "scripts" / "fp_core.py").read_text(encoding="utf-8")
+    written = set(re.findall(r'Finding\(\s*bid,\s*"(?:fail|warn|info)",\s*"([\w-]+)"', source))
+    listlike = {
+        kind
+        for kind, comparer in fp_core._COMPARERS.items()
+        if comparer is fp_core._compare_listlike
+    }
+    written |= listlike | {f"{kind}-style" for kind in listlike}
+
+    assert declared and set(declared) <= registered, sorted(set(declared) - registered)
+    unknown = {
+        block: sorted(shape - written) for block, shape in declared.items() if shape - written
+    }
+    assert unknown == {}, unknown
 
 
 # ---------------------------------------------------------- 2단(지금 앱 화면) — 따로 한 프로세스
