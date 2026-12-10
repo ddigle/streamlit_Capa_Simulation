@@ -180,7 +180,22 @@ def test_printing_uses_a_hidden_frame_document_not_a_new_window_or_a_file() -> N
         assert banned not in section, banned
     frame = CSS[CSS.index(".sle-print-frame {") :]
     frame = frame[: frame.index("}")]
-    assert "width: 0" in frame and "height: 0" in frame and "display: none" not in frame
+    assert "opacity: 0" in frame and "pointer-events: none" in frame
+    assert "position: fixed" in frame and "display: none" not in frame
+
+
+def test_the_print_document_is_tied_to_the_page_not_to_mm() -> None:
+    """도면 · 제목 칸 자리는 쪽에 견준 %(순수 셈 `printPlace`)로만 적는다 — 폭 · 높이 · 자리를 mm 로
+    적으면 1mm 가 종이의 1mm 로 찍히지 않는 인쇄에서 그림이 종이 일부에만 남는다. 쪽 칸이 창 크기의
+    100% 라 숨은 틀은 고른 용지 크기다(mm 는 이 두 줄뿐)."""
+    section = _section()
+    section = section[: section.index("const PRINT_FIELDS")]
+    assert "node.setAttribute('style', printPlace(plan.sheet, {" in section
+    assert "map.setAttribute('style', printPlace(plan.sheet, page.map))" in section
+    assert re.findall(r".*\}mm.*", section) == [
+        "    frame.style.width = `${plan.sheet.w}mm`",
+        "    frame.style.height = `${plan.sheet.h}mm`",
+    ]
 
 
 def test_names_come_from_the_material_and_screen_text_is_dropped() -> None:

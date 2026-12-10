@@ -11,6 +11,7 @@ node·bun 이 없으면 건너뛰고 CI 에서는 실패). 글자 폭은 브라�
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import pytest
@@ -43,6 +44,7 @@ const run = {
   words: ([template, values]) => printWords(template, values),
   markPt: ([size, minPt]) => printMarkPt(size, minPt),
   css: (sheet) => printPageCss(sheet),
+  place: ([sheet, box]) => printPlace(sheet, box),
   columns: ([columns, blockers, size, bounds]) =>
     printColumnSpots(columns, blockers, () => size, bounds || null),
   tries: ([name, prefix, tail]) => printLabelTries(name, prefix, tail, em),
@@ -1724,6 +1726,59 @@ def test_the_print_document_owns_its_page_size_and_a_zero_page_margin() -> None:
     assert "@page { size: 420mm 297mm; margin: 0; }" in css
     assert "print-color-adjust: exact" in css
     assert "break-after: page" in css
+
+
+def test_the_sheet_follows_the_printed_page_instead_of_a_length_in_mm() -> None:
+    """쪽 칸(`.lp-sheet`)은 mm 가 아니라 인쇄 쪽의 100% 다 — 브라우저가 문서를 줄이거나 용지가
+    어긋나 1mm 가 종이의 1mm 로 찍히지 않아도 쪽 칸이 종이 왼쪽 위에 작게 남지 않는다. 높이 100% 가
+    서려면 뿌리(html · body · `.lp-root`)도 100% 여야 한다. mm 는 용지 크기(`@page`)에만 쓴다."""
+    (css,) = _run({"css": [{"w": 297, "h": 210, "landscape": True}]})["css"]
+    rules = dict(re.findall(r"^([^{}\n]+?) \{ ([^{}]*) \}$", css, re.M))
+    assert "width: 100%; height: 100%;" in rules[".lp-sheet"]
+    assert rules["html, body, .lp-root"] == "width: 100%; height: 100%;"
+    assert [name for name, body in rules.items() if "mm" in body] == ["@page"]
+
+
+@pytest.mark.parametrize(
+    ("view", "sheets"), [((160, 100), "한 장"), ((420, 120), "옆으로"), ((200, 300), "위아래로")]
+)
+def test_drawing_and_title_strip_use_all_the_room_inside_the_margins_on_every_sheet(
+    view: tuple[int, int], sheets: str
+) -> None:
+    """도면 · 제목 칸 자리(`printPlace`)는 쪽에 견준 %이고, 쪽마다 도면이 가로나 세로 한쪽을 여백
+    안에서 다 쓴다(한 장 · 옆으로 나눔 · 위아래로 나눔)."""
+    body = {
+        "view": {"x": 0, "top": 0, "w": view[0], "h": view[1]},
+        "units": _grid_units(8, 8, prefix="", tags=("LGR-", "WGR-", "PBD-")),
+        "groups": [],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "minPt": 6, "margin": 5, "scope": "floor"},
+        "band": [{"text": "C1 2F 레이아웃", "pt": 11, "weight": 700, "row": 0}],
+    }
+    (plan,) = _run({"plan": [body]})["plan"]
+    assert (plan["cols"] > 1, plan["rows"] > 1) == {
+        "한 장": (False, False),
+        "옆으로": (True, False),
+        "위아래로": (plan["cols"] > 1, True),
+    }[sheets]
+    sheet, margin = plan["sheet"], plan["margin"]
+    for text, box in zip(
+        _run({"place": [[sheet, page["map"]] for page in plan["pages"]]})["place"],
+        [page["map"] for page in plan["pages"]],
+        strict=True,
+    ):
+        parts = dict(part.split(":") for part in text.split(";"))
+        assert list(parts) == ["left", "top", "width", "height"]
+        assert all(value.endswith("%") for value in parts.values())
+        left, top, width, height = (float(value[:-1]) for value in parts.values())
+        assert width * sheet["w"] / 100 == pytest.approx(box["w"], abs=1e-3)
+        assert height * sheet["h"] / 100 == pytest.approx(box["h"], abs=1e-3)
+        assert left >= 100 * margin / sheet["w"] - 1e-3
+        assert top == pytest.approx(100 * margin / sheet["h"], abs=1e-3)
+        wide = width == pytest.approx(100 - 200 * margin / sheet["w"], abs=1e-2)
+        room = 100 * (sheet["h"] - 2 * margin - plan["band"]["height"]) / sheet["h"]
+        assert wide or height == pytest.approx(room, abs=1e-2)
 
 
 # ------------------------------------------------------------------- 모듈 묶음 — 한 객체 · 나눔

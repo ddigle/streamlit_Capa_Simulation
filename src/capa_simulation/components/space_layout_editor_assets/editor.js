@@ -9055,8 +9055,8 @@ export default function (component) {
     const width = plan.sheet.w - 2 * plan.margin
     const height = Math.max(plan.sheet.h - plan.margin - plan.band.top, 1)
     const layout = printBandPage(plan, cells, page, em)
-    const node = el('svg', { class: 'lp-band', viewBox: `0 0 ${width} ${height}`, width: `${width}mm`, height: `${height}mm` })
-    node.setAttribute('style', `left:${plan.margin}mm;top:${plan.band.top}mm;width:${width}mm;height:${height}mm`)
+    const node = el('svg', { class: 'lp-band', viewBox: `0 0 ${width} ${height}` })
+    node.setAttribute('style', printPlace(plan.sheet, { left: plan.margin, top: plan.band.top, w: width, h: height }))
     for (const item of layout.items) {
       const size = item.pt * PRINT_PT_MM
       if (item.swatch) {
@@ -9205,9 +9205,7 @@ export default function (component) {
       const w = page.window
       map.setAttribute('viewBox', `${w.x} ${w.top} ${w.w} ${w.h}`)
       map.setAttribute('preserveAspectRatio', 'xMidYMid meet')
-      map.setAttribute('width', `${page.map.w}mm`)
-      map.setAttribute('height', `${page.map.h}mm`)
-      map.setAttribute('style', `left:${page.map.left}mm;top:${page.map.top}mm;width:${page.map.w}mm;height:${page.map.h}mm`)
+      map.setAttribute('style', printPlace(plan.sheet, page.map))
       const cells = printBandCells({ mm: plan.mpu.toFixed(2), page: page.index + 1, pages: plan.pages.length, prefix: plan.prefix, missing: plan.missing })
       const band = printBandSvg(plan, page, cells, em, pal, recolor)
       return `<div class="lp-sheet">${serial.serializeToString(map)}${serial.serializeToString(band)}</div>`
@@ -9245,6 +9243,9 @@ export default function (component) {
     frame.className = 'sle-print-frame'
     frame.setAttribute('aria-hidden', 'true')
     frame.setAttribute('tabindex', '-1')
+    // 쪽 칸이 창 크기의 100% 라 틀도 용지 크기로 둔다(보이지 않고 눌림도 받지 않는다 — `.sle-print-frame`).
+    frame.style.width = `${plan.sheet.w}mm`
+    frame.style.height = `${plan.sheet.h}mm`
     S.printFrame = frame
     const hidden = plan.hidden.length
     frame.onload = () => {

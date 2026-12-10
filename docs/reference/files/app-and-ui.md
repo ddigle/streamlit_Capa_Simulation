@@ -1410,7 +1410,8 @@
   - HTML·CSS·JS 는 `space_layout_editor_assets/` 파일이고 모듈을 읽을 때 한 번 등록한다(`_EDITOR` — AppTest 는 JS 를
     못 돌려 `tests/conftest.py` 가 말 없는 대역을 깐다).
   - **레이아웃 인쇄**(층 보기 도구 줄 `sle-print-toggle` · 판 `.sle-print`): 셈은 순수 `print_fit.js`(`PRINT_SETTINGS` 표, `_EDITOR_JS`
-    에서 편집기 앞), 쪽은 화면 SVG 로 지어 숨은 iframe 에서 인쇄. data `print`(`_print_payload`) · 알림 `printNote`(`print_note_text`).
+    에서 편집기 앞), 쪽은 화면 SVG 로 지어 숨은 iframe 에서 인쇄(쪽 칸 · 도면 자리는 mm 가 아니라 인쇄 쪽의
+    % — `printPlace`). data `print`(`_print_payload`) · 알림 `printNote`(`print_note_text`).
   - 편집기 단추 서식(`.sle button:where(…) { display: inline-flex }`)은 브라우저의 `[hidden]` 기본 규칙보다 세다 — JS 가
     `hidden` 을 다는 단추마다 그 단추의 `[hidden] { display: none }` 규칙을 둔다(`tests/test_space_layout_editor_assets.py` 가
     머리에서 쥔 단추를 모두 본다). 「호기 정보」 창 「CSV」 는 설비 화면 내려받기 등급 밖이면 파이썬이 `sheet.csvHidden` 을 싣고
