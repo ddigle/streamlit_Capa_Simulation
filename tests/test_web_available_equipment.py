@@ -814,6 +814,24 @@ def test_the_preference_table_lists_the_saved_processes_by_the_period_months(app
     assert [row[0]["value"] for row in table["rows"]] == expected
 
 
+def test_the_manual_downtime_caption_is_plain_text(app: Any) -> None:
+    """입력 비가동 제목 줄 캡션은 평문이다 — 저장자 · 메모에 구두점(「a_b」 · 「(26.11-v2)」 ·
+    「x*y」)이 있어도 새 화면 줄(평글로 그림)에 사람 글 막음 역빗금이 실리지 않고, 지금 캡션
+    (마크다운)이 그리는 글자 그대로다."""
+    saved_by, note = "DEMO a_b", "금형 반영 (26.11-v2) v1.2-A x*y"
+    DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH).save_manual_downtime(
+        {("Mold", 202607): 1.0},
+        processes=["Mold"],
+        months=[202607],
+        expected_version=0,
+        saved_by=saved_by,
+        note=note,
+    )
+    clear_manual_downtime_cache()
+    caption = _blocks(app)["available_equipment_status@Preference/downtime.caption"]["items"][0]
+    assert f"{saved_by} · {note}" in caption and "\\" not in caption, caption
+
+
 def test_an_unreadable_equipment_db_does_not_fail_the_master_draft_open(
     master_app: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

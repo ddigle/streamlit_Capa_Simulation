@@ -1121,6 +1121,7 @@ def need_blocks(
 # --------------------------------------------------------------------------- Preference
 def manual_blocks(opened: Opened) -> dict[str, Any]:
     """입력 비가동 표(저장본) · 버전 줄 · 저장 이력 — `render_manual_downtime_tab` 의 저장본 쪽."""
+    from capa_simulation.api.admin_area import caption_text
     from capa_simulation.components.manual_downtime_tab import (
         MANUAL_COLUMNS_HELP,
         MANUAL_INTRO_HELP,
@@ -1163,7 +1164,8 @@ def manual_blocks(opened: Opened) -> dict[str, Any]:
         f"{PREFERENCE}/downtime.heading": {
             "items": ["#### :material/event_busy: 월별 비가동대수(입력)"]
         },
-        f"{PREFERENCE}/downtime.caption": {"items": [caption]},
+        # 지금 캡션은 마크다운이라 출처(저장자 · 메모)를 막아 둔다 — 새 화면은 평문으로 그린다.
+        f"{PREFERENCE}/downtime.caption": {"items": [caption_text(caption)]},
         f"{PREFERENCE}/downtime.table": table,
         f"{PREFERENCE}/downtime.meta": {
             "version": profile.version,
