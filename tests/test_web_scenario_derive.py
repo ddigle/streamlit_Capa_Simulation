@@ -322,6 +322,31 @@ def test_a_history_clash_locks_the_save_whatever_the_overlap_choice(host: Any, p
     assert len(repository.list_scenarios()) == 2
 
 
+def test_the_merge_refusals_keep_the_tilde_in_names_as_typed(
+    host: Any, pair: Pair, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """머지 거부 두 줄(오류 · 합치기 거부)은 새 화면이 평글로 그린다 — 이름의 물결표가 막음
+    역슬래시 없이 그대로다(저장 거절 글도 같은 글)."""
+    from capa_simulation.services import scenario_month_merge
+
+    repository, base, donor = pair
+    base = _with_history(repository, base, (VirtualProductRecord("P~A", "8H", "A", "8H"),))
+    clashing = _with_history(repository, donor, (VirtualProductRecord("P~A", "8H", "B", "8H"),))
+
+    data = _preview(host, base, clashing)
+    status, body = _merge(host, base, clashing, name="물결 머지")
+
+    assert "P~A · 8H" in data["error"] and "\\" not in data["error"]
+    assert status == 409 and "P~A · 8H" in body["message"] and "\\" not in body["message"]
+
+    def refuse(*_: Any, **__: Any) -> None:
+        raise ValueError("「1~3월 계획」 과 겹친 월이 있어 합칠 수 없습니다.")
+
+    monkeypatch.setattr(scenario_month_merge, "merge_scenario_months", refuse)
+    merged = _preview(host, base, donor)
+    assert merged["merge_error"] == "「1~3월 계획」 과 겹친 월이 있어 합칠 수 없습니다."
+
+
 def test_a_module_gap_blocks_with_examples(host: Any, pair: Pair) -> None:
     repository, base, donor = pair
     tables = dict(donor.tables)

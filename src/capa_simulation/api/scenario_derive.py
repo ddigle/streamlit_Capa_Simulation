@@ -348,8 +348,9 @@ def merge_work(
         _merge_steps(repository, work, base_revision, donor_revision, start, end, policy)
     except ValueError as error:
         # 고른 원본 · 월 범위 · 겹침 처리로 고치는 거부(겹침 · 이력 충돌) — 쌓은 덩이 아래 오류 한
-        # 줄과 잠긴 저장 단추(지금 `render_scenario_month_merge` 의 except).
-        payload["error"] = bootstrap_error_message(error)
+        # 줄과 잠긴 저장 단추(지금 `render_scenario_month_merge` 의 except). 새 화면은 평글로 그려
+        # 물결표를 막지 않은 글을 싣는다.
+        payload["error"] = bootstrap_error_message(error, markdown=False)
         payload["locked"] = True
         payload.pop("save", None)
         work.derived = None
@@ -437,8 +438,8 @@ def _merge_steps(
             base_tables, donor_tables, start_month, end_month, overlap_policy=policy
         )
     except ValueError as error:
-        # 합치기의 거부는 고칠 칸 바로 아래(지금 UI-LAY-03).
-        payload["merge_error"] = bootstrap_error_message(error)
+        # 합치기의 거부는 고칠 칸 바로 아래(지금 UI-LAY-03) — 평글 자리라 막지 않은 글.
+        payload["merge_error"] = bootstrap_error_message(error, markdown=False)
     payload["sources"] = _table(merge._month_source_display(sources, base, donor))
     if result is None:
         payload["locked"] = True
