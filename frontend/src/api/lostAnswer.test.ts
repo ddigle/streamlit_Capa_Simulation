@@ -78,6 +78,23 @@ describe('서버 답을 받지 못한 요청의 글', () => {
     expect(bandStore.getState().suspect).toBe('5xx')
   })
 
+  it.each([200, 501, 503])('서버가 다시 서는 동안 시작 임시 응답이 대신 답한 %i — 읽기 글 · 쓰기 글이고 재시작 띠는 지금처럼 선다', async (status) => {
+    network(() => new Response('<!doctype html><title>앱을 시작하는 중입니다</title>', { status, headers: { 'Content-Type': 'text/html; charset=utf-8', [SESSION.headers.stage]: '1' } }))
+    const read = (await failure(() => getJson('/views/home'))) as LostAnswerError
+    expect([refusalText(read), read.kind, read.status]).toEqual([lostRead, 'lost', status >= 500 ? status : 0])
+    expect(bandStore.getState().band.kind).toBe('stage')
+    const wrote = (await failure(save)) as LostAnswerError
+    expect([wrote.detail, wrote.message, wrote.status]).toEqual([lostWrite, lostWrite, status >= 500 ? status : 0])
+    const fields = { name: '', note: '', saved_by: '' } as unknown as Parameters<typeof saveScenarioRevision>[2]
+    expect(refusalText(await failure(() => saveScenarioRevision(null, null, fields)))).toBe(lostWrite)
+  })
+
+  it('표 없는 200 HTML(되돌린 날의 다른 서버)은 지금처럼 「서버가 바뀌었다」 갈래', async () => {
+    network(() => new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }))
+    const read = (await failure(() => getJson('/views/home'))) as ApiError
+    expect([read.kind, read.status, bandStore.getState().suspect]).toEqual(['not-api', 200, 'other'])
+  })
+
   it('본문이 중간에 끊긴 쓰기 답 — 본문 실패를 삼키던 자리도 「저장하지 못했습니다」 로 읽지 않는다', async () => {
     network(() => cutBody())
     const fields = { name: '', note: '', saved_by: '' } as unknown as Parameters<typeof saveScenarioRevision>[2]
@@ -125,13 +142,15 @@ describe('서버 답을 받지 못한 요청의 글', () => {
     expect((await fetch('/capa/notice')).status).toBe(502)
   })
 
-  it('편집 표 칸 고침은 답을 받지 못해도 초안을 걷지 않고 다시 보낸다', async () => {
+  it('편집 표 칸 고침은 답을 받지 못해도(시작 임시 응답 포함) 초안을 걷지 않고 다시 보낸다', async () => {
     vi.useFakeTimers()
     try {
       let calls = 0
       network(() => {
         calls += 1
-        return calls === 1 ? Promise.reject(new TypeError('Failed to fetch')) : calls === 2 ? new Response('x', { status: 502 }) : cutBody()
+        if (calls === 1) return Promise.reject(new TypeError('Failed to fetch'))
+        if (calls === 2) return new Response('x', { status: 502 })
+        return calls === 3 ? new Response('<html>', { status: 200, headers: { [SESSION.headers.stage]: '1' } }) : cutBody()
       })
       const store = new GridStore({
         table: 'RQ_DEMO',
@@ -147,7 +166,7 @@ describe('서버 답을 받지 못한 요청의 글', () => {
       const counts = { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 }
       const sender = new OpSender(store, draftTransport('d1'), { rev: 1, gen: 'g', counts })
       sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['2']] }, [{ r: 0, vc: 0, value: 2, bad: null }])
-      for (let turn = 1; turn <= 3; turn += 1) {
+      for (let turn = 1; turn <= 4; turn += 1) {
         await vi.advanceTimersByTimeAsync(0)
         expect([calls, sender.snapshot().state, sender.snapshot().pending, store.value(0, 0)]).toEqual([turn, 'retrying', 1, 2])
         await vi.advanceTimersByTimeAsync(1_000)

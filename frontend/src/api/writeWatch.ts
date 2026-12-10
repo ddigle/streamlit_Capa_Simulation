@@ -5,7 +5,7 @@
 // 적용 · 저장 · 버리기 · Space 적용). 화면마다 쓰기 함수가 따로라(편집 표 · Space 섬 · 화면 api) 한 곳(fetch)에서 본다.
 // 같은 자리에서 「창구가 처리 못 한 오류」 봉투(500 · code 'unhandled' — 서버 UnhandledGate)를 읽어, 쓰기 · POST 읽기면 그 요청을 보낸 화면 탭에
 // 적는다(state/screenFailures — 화면 칸이 멈춤 판으로 바꾼다, 지금 page_failure_card). 봉투는 부른 쪽이 답을 받기 **전에** 읽는다.
-// 서버 답을 받지 못한 요청(망 끊김 · 앞단 5xx · 본문이 끊김)은 여기서 쉬운 한 문장을 실은 오류로 바꿔 던진다(api/lostAnswer).
+// 서버 답을 받지 못한 요청(망 끊김 · 앞단 5xx · 시작 임시 응답 · 본문이 끊김)은 여기서 쉬운 한 문장을 실은 오류로 바꿔 던진다(api/lostAnswer).
 import { createStore } from 'zustand'
 import { noteLastFailure, noteScreenFailure, type UnhandledFailure } from '../state/screenFailures.ts'
 import { answeredByApp, lostOf, settleBody } from './lostAnswer.ts'
@@ -173,7 +173,7 @@ export function watchFetch(original: typeof fetch): typeof fetch {
           else if (tab !== null) noteScreenFailure(tab, failure)
         }
       }
-      // 앞단이 대신 답한 5xx 는 위 표지를 모두 적은 뒤 던진다.
+      // 앞단 · 시작 임시 응답이 대신 답한 것은 위 표지를 모두 적은 뒤 던진다.
       if (!answeredByApp(url, response)) throw lostOf(method, url, null, response.status)
       return await settleBody(method, url, response)
     } finally {
