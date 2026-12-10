@@ -586,8 +586,8 @@
     편집본 칸 걷기) · `build_home_simulation_cache_key`(HOME). 셋 다 부하 예외 선언(`route_exceptions` — 기본값 없음)을 받아 내용
     토큰에 접은 **계산 토큰**(`calculation_token` — 빈 선언이면 내용 토큰 그대로)을 둘째 칸에 싣고, 전체 기간 칸 · 조회기간 오류
     칸이 그 토큰에서 선언을 푼다(`token_route_exceptions`, 5장 44). 선언을 접지 않는 편집표 키 `scenario_content_key` 는 생산
-    계획 · 기준 정보 편집표 두 자리만 쓴다. 소요대수 길(`get_capacity_and_demand` · `full_capacity_outcome`)도 선언 칸에 기본값이
-    없다(`tests/test_route_load_exception_keys.py`).
+    계획 · 기준 정보 두 편집 화면(지금 화면 · 새 서버 쪽)만 쓴다. 소요대수 길도 선언 칸에 기본값이 없다
+    (`tests/test_route_load_exception_keys.py`).
   - 계산 밖 공정 칸(`get_unimplemented_basis_processes` — 소요기준 BOX · PCB 경로가 있는 공정, 11장)은 계산 칸이 아니라 빌더 셋
     밖이다. 키는 활성 시나리오 `content_token` + 조회기간 스칼라이고 부하 예외 선언을 접지 않는다(선언이 목록을 바꾸지 않음).
     `RQ_REQB` 는 `_` 인자(프레임 또는 빗나갈 때만 부르는 로더)다(`tests/test_scenario_result_cache.py`).

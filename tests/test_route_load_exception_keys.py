@@ -505,6 +505,9 @@ def test_only_the_two_edit_screens_use_the_content_key() -> None:
             if isinstance(node, ast.Call) and _call_name(node) == "scenario_content_key":
                 calls[path] += 1
     assert dict(calls) == dict(_CONTENT_KEY_PLACES)
+    # 파일 서술도 그 자리를 두 편집 화면의 지금 화면 · 새 서버 쪽으로 적는다.
+    files = (PROJECT_ROOT / "docs/reference/files/input-and-state.md").read_text(encoding="utf-8")
+    assert "두 편집 화면(지금 화면 · 새 서버 쪽)만 쓴다" in " ".join(files.split())
 
 
 def test_the_new_server_edit_screens_hand_the_content_key_only_to_edit_table_cells() -> None:
