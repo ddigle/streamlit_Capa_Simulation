@@ -192,6 +192,41 @@ def test_plotly_packed_arrays_compare_equal_to_plain_arrays() -> None:
     assert _codes(found) == ["figure-style"] and not fp_core.failed(found)
 
 
+def test_point_rows_carry_customdata_and_bar_color_without_the_direction() -> None:
+    """그림 덩이의 `trace_rows` 는 trace 마다 점 행([customdata 행, 막대 색]) 요약이다 — 세운 막대와
+    x · y 를 뒤바꾼 눕힌 막대가 같은 점 행 다중집합을 낸다(꾸린 배열도 풀어서). 앞 칸(값 · trace ·
+    꼴 해시)은 그대로이고, customdata · 점마다 색이 없는 trace 는 빈 목록이다."""
+    custom = np.array([["2026-11", "P1", 0.95], ["2026-11", "P2", 0.8]], dtype=object)
+    colors = ["#00AA00", "#CC0000"]
+    upright = go.Figure(
+        go.Bar(x=[0, 1], y=[0.95, 0.8], customdata=custom, marker={"color": colors})
+    )
+    lying = go.Figure(
+        go.Bar(
+            x=[0.8, 0.95],
+            y=[1, 0],
+            orientation="h",
+            customdata=custom[::-1],
+            marker={"color": colors[::-1]},
+        )
+    )
+    up, down = fp_core.figure_block(pio.to_json(upright)), fp_core.figure_block(pio.to_json(lying))
+    assert up["trace_digests"] != down["trace_digests"]
+    assert len(up["trace_rows"][0]) == 2
+    assert sorted(up["trace_rows"][0]) == sorted(down["trace_rows"][0])
+
+    recolored = go.Figure(
+        go.Bar(x=[0, 1], y=[0.95, 0.8], customdata=custom, marker={"color": colors[::-1]})
+    )
+    other = fp_core.figure_block(pio.to_json(recolored))
+    assert (other["data"], other["trace_digests"]) == (up["data"], up["trace_digests"])
+    assert sorted(other["trace_rows"][0]) != sorted(up["trace_rows"][0])
+    assert set(up) == {"kind", "n_traces", "data", "trace_digests", "style", "trace_rows"}
+
+    plain = fp_core.figure_block(pio.to_json(go.Figure(go.Bar(x=[1], y=[2]))))
+    assert plain["trace_rows"] == [[]]
+
+
 def test_annotation_font_and_anchor_are_figure_values() -> None:
     """F4 — 그림 주석의 글꼴(색 · 크기 · 서체)과 붙는 자리 · 밀림 · 화살표는 값이다(주석 글꼴 색은
     자료에 따라 바뀌는 뜻 있는 색). 다르면 그림 값 실패, 같으면 조용하다."""

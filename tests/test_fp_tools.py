@@ -795,6 +795,79 @@ def test_a_declared_moved_figure_keeps_the_shifted_traces_in_order(
     assert "[figure:same]" in capsys.readouterr().out
 
 
+def _top5(rows: list[list[Any]], colors: list[str], *, lying: bool) -> dict[str, Any]:
+    """B/N Top 5 꼴 막대 trace — 세운 판은 달 자리가 x, 눕힌 판은 차례를 뒤집고 x · y 를 바꾼다."""
+    if lying:
+        return {
+            "type": "bar",
+            "orientation": "h",
+            "x": [row[2] for row in rows][::-1],
+            "y": list(range(len(rows))),
+            "customdata": rows[::-1],
+            "marker": {"color": colors[::-1]},
+        }
+    return {
+        "type": "bar",
+        "x": list(range(len(rows))),
+        "y": [row[2] for row in rows],
+        "customdata": rows,
+        "marker": {"color": colors},
+    }
+
+
+def test_a_declared_moved_figure_keeps_the_values_of_the_one_sided_traces(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`moved` 그림 선언은 한쪽에만 있는 trace 들의 점 행(customdata 행 + 막대 색) 모음도 두 쪽에서
+    같아야 뗀다 — 세운 B/N Top 5 가 눕힌 줄로 옮겨 가도 공정 · 확보율 · Capa · 판정 색은 그대로여야
+    한다(HOME LOB 달 칸). 값을 바꾸거나 공정을 맞바꾸거나 색을 바꾸면 `[figure:moved]` 이고, 점
+    차례(달 안 순위 자리)는 보지 않는다. 칸을 더하기 전에 뜬 두 지문은 앞처럼 trace 만 보고, 한쪽만
+    칸이 없으면 견줄 수 없어 벗어남이다."""
+    rows: list[list[Any]] = [
+        ["2026-11", "P1", 0.95, 120],
+        ["2026-11", "P2", 0.8, 90],
+        ["2026-12", "P3", 0.7, 80],
+    ]
+    colors = ["#00AA00", "#CC0000", "#CC0000"]
+    steady = [{"type": "bar", "y": [1]}, {"type": "bar", "y": [2]}, {"type": "bar", "y": [3]}]
+
+    def figure(top5: dict[str, Any], *, upright: bool) -> fp_core.Block:
+        data = [*steady[:2], top5, steady[2]] if upright else [*steady, top5]
+        return fp_core.figure_block({"data": data, "layout": {}})
+
+    left_block = figure(_top5(rows, colors, lying=False), upright=True)
+    left = _manifest(tmp_path / "l.json", {"g": left_block})
+    shape = {"figure": {"same": [0, 1], "moved": 1}, "figure-style": {}}
+    declared = _declared(tmp_path / "d.json", _entry("g", shape))
+
+    def run(block: fp_core.Block, base: str = left) -> int:
+        right = _manifest(tmp_path / "r.json", {"g": block})
+        return fp_compare.main([base, right, "--strict", "--declared", declared])
+
+    assert run(figure(_top5(rows, colors, lying=True), upright=False)) == 0
+    assert "선언 2" in capsys.readouterr().out
+    swapped = [[*rows[0][:1], "P2", *rows[0][2:]], [*rows[1][:1], "P1", *rows[1][2:]], rows[2]]
+    rated = [[*row[:2], row[2] * 0.9, row[3]] for row in rows]
+    for wrong, paint in ((swapped, colors), (rated, colors), (rows, ["#CC0000"] * 3)):
+        assert run(figure(_top5(wrong, paint, lying=True), upright=False)) == 1
+        assert "  ✗ g [figure:moved]: 그림 값 다름" in capsys.readouterr().out
+    reranked = [rows[1], rows[0], rows[2]]
+    assert (
+        run(figure(_top5(reranked, [colors[1], colors[0], colors[2]], lying=True), upright=False))
+        == 0
+    )
+    capsys.readouterr()
+
+    legacy = {k: v for k, v in left_block.items() if k != "trace_rows"}
+    lying_block = figure(_top5(rated, colors, lying=True), upright=False)
+    lying_legacy = {k: v for k, v in lying_block.items() if k != "trace_rows"}
+    legacy_left = _manifest(tmp_path / "l0.json", {"g": legacy})
+    assert run(lying_legacy, legacy_left) == 0
+    capsys.readouterr()
+    assert run(lying_block, legacy_left) == 1
+    assert "[figure:moved]" in capsys.readouterr().out
+
+
 def test_a_declared_item_change_must_drop_and_add_exactly_the_declared_items(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
