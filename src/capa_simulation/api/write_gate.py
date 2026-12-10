@@ -48,6 +48,10 @@ BODY_LIMIT: Final = 64 * 1024
 # 같은 본문 거름의 창(첫 답이 끝난 뒤) — 지금 `write_guard.TRAILING_PRESS_SECONDS`(가장 긴 더블클릭
 # 간격에 회차 한 번의 여유)와 같은 값 · 같은 뜻.
 SAME_BODY_SECONDS: Final = 1.0
+# 같은 본문 거름이 지문을 뜨는 본문 크기 상한 — 그 거름을 지나는 창구들의 본문 상한 가운데 가장 큰
+# 것(생산 계획 `production_plan.BODY_LIMIT` — 시험이 창구 상한들과 묶는다). 넘는 본문은 지문 없이
+# 처리기로 넘겨 처리기의 413 이 그대로 나간다(상한이 없는 기준선 창구는 처리기가 그대로 읽는다).
+PRINT_LIMIT: Final = 4_000_000
 # 200 답이 업무 거절을 싣는 칸 — 값이 글이나 dict 이면 거절이다(`"refused": 0` · `"refusal": None`
 # 은 거절이 아니다).
 REFUSAL_FIELDS: Final = ("refusal", "refused")
@@ -386,12 +390,19 @@ def once_per_body(handler: Callable[[Request], Any]) -> Callable[[Request], Any]
     부르고, 둘째는 첫 답(쓴 답 — 거절 · 「바뀐 것 없음」 은 남기지 않음)을 받는다(`SameBody`).
     지금 `write_once` 의 입력 지문 몫이다 — 화면이 누름마다 새 열쇠를 실어도 겹친 · 잇단 둘째
     요청이 방금 한 저장 자리에 이름 거절 · 「다시 불러와」 를 세우지 않는다. 처리기보다 먼저
-    본다(처리기의 대조가 둘째를 거절하기 전에)."""
+    본다(처리기의 대조가 둘째를 거절하기 전에). 본문이 `PRINT_LIMIT` 를 넘으면 지문 없이 처리기로
+    넘기고(그 413), 지문은 일꾼 스레드에서 뜬다."""
 
     async def route(request: Request) -> Any:
+        from starlette.concurrency import run_in_threadpool
+
         raw = await request.body()
-        slot = (caller_scope(request), body_print(request, raw))
-        return await SAME_BODY.run(slot, lambda: handler(request))
+        if len(raw) > PRINT_LIMIT:
+            # 어느 창구 상한보다도 크다 — 지문(JSON 풀기 · 다시 쓰기)을 뜨지 않고 처리기의 413 으로.
+            return await handler(request)
+        # 지문은 일꾼 스레드에서 — 큰 본문도 이벤트 루프(다른 요청 · 상태 검사)를 세우지 않는다.
+        printed = await run_in_threadpool(body_print, request, raw)
+        return await SAME_BODY.run((caller_scope(request), printed), lambda: handler(request))
 
     route.__name__ = getattr(handler, "__name__", "route")
     return route

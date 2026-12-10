@@ -768,6 +768,88 @@ def test_a_save_that_changed_nothing_does_not_answer_the_next_save_of_the_same_b
     assert _cell(body["data"]["revision_id"], state) == 0.8765
 
 
+def test_the_print_limit_is_the_largest_same_body_route_limit() -> None:
+    """같은 본문 거름이 지문을 뜨는 상한(`write_gate.PRINT_LIMIT`)은 그 거름을 지나는 창구 본문
+    상한의 가장 큰 것이다 — 창구 상한을 올리면 여기가 빨강(받는 본문을 지문 없이 넘기지 않게).
+    기준선 창구(`shortening_writes._body`)는 상한이 없어 이 셈에 들지 않는다."""
+    from capa_simulation.api import scenario_mgmt, scenario_save, write_gate
+
+    limits = (production_plan.BODY_LIMIT, scenario_save.BODY_LIMIT, scenario_mgmt.MAX_DRAFT_BYTES)
+    assert write_gate.PRINT_LIMIT == max(limits)
+
+
+def test_a_body_over_the_print_limit_gets_the_handlers_413_without_a_print(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 본문 거름은 본문이 `PRINT_LIMIT` 를 넘으면 지문(JSON 풀기 · 다시 쓰기 · 해시)을 뜨지
+    않고 처리기로 넘긴다 — 처리기의 413 이 그대로 나간다. 그 상한 안이면 창구 상한을 넘어도 지문을
+    뜬 뒤 처리기의 413 이다."""
+    from capa_simulation.api import write_gate
+
+    printed: list[int] = []
+    original = write_gate.body_print
+
+    def counted(request: Any, raw: bytes) -> str:
+        printed.append(len(raw))
+        return original(request, raw)
+
+    monkeypatch.setattr(write_gate, "body_print", counted)
+    over = {"source": "revision:none", "name": "큰 본문", "note": "x" * write_gate.PRINT_LIMIT}
+    status, body = _call(host, "POST", "/scenario-edits/revision", over, "bigbodytab")
+    assert status == 413 and body["error"] == "too_large", body
+    assert printed == []
+    under = {**over, "note": "x" * (32 * 1024)}
+    status, body = _call(host, "POST", "/scenario-edits/revision", under, "bigbodytab")
+    assert status == 413 and body["error"] == "too_large", body
+    assert len(printed) == 1
+
+
+def test_printing_a_body_does_not_hold_other_requests(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 본문 지문은 일꾼 스레드에서 뜬다 — 지문을 뜨는 동안에도 같은 서버의 다른 요청(상태
+    검사)이 답한다. 이벤트 루프 위에서 뜨면 지문이 끝날 때까지 상태 검사도 서 있다."""
+    import asyncio
+    import threading
+
+    import asgi_driver
+
+    from capa_simulation.api import write_gate
+
+    entered, finished = threading.Event(), threading.Event()
+    original = write_gate.body_print
+
+    def held(request: Any, raw: bytes) -> str:
+        entered.set()
+        try:
+            threading.Event().wait(3)
+            return original(request, raw)
+        finally:
+            finished.set()
+
+    monkeypatch.setattr(write_gate, "body_print", held)
+    headers = {"content-type": "application/json", "x-capa-tab": "printtab"}
+    payload = json.dumps({"source": "revision:none", "name": "지문 중", "note": ""}).encode()
+
+    async def both() -> tuple[Any, bool, Any]:
+        save = asyncio.create_task(
+            asgi_driver._http(host, "POST", "/api/v1/scenario-edits/revision", headers, [payload])
+        )
+        for _ in range(500):
+            if entered.is_set():
+                break
+            await asyncio.sleep(0.01)
+        health = await asyncio.wait_for(
+            asgi_driver._http(host, "GET", "/_stcore/health", {}, [b""]), timeout=10
+        )
+        answered_while_printing = entered.is_set() and not finished.is_set()
+        return health, answered_while_printing, await save
+
+    health, answered_while_printing, save = asyncio.run(both())
+    assert health.status == 200 and save.status < 500
+    assert answered_while_printing
+
+
 def test_a_tab_that_cloned_a_scenario_saves_on_it_without_reloading(host: Any) -> None:
     """복제 응답으로 탭이 새 시나리오에 선다(화면은 불러오기 확인을 따로 부르지 않는다) — 그 탭의
     사이드바 저장이 「다시 불러와」 로 막히지 않는다(복제가 그 탭의 불러올 때 본 최신을 적는다)."""
