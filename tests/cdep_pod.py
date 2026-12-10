@@ -25,7 +25,9 @@
 - `pull` — 시작 스크립트의 받기(`sync_object_storage.py boot-pull`) — 앱과 다른 프로세스다.
 - `serve` — C-DEP 입구 흉내: `start_object_sync` → `install_drive_source` → 새 서버(`data/`) →
   VOC 글 하나 저장(창구) → 「지금 올리기」(일꾼 `request_now`) → 원격 머리가 오를 때까지 → 꽂힌
-  Drive 원천의 머리 보기(Admin 「S3 Drive 에서 가져오기」 가 누를 때 하는 일) 한 번.
+  Drive 원천의 머리 보기(Admin 「S3 Drive 에서 가져오기」 가 누를 때 하는 일) 한 번. 진단으로
+  일꾼 상태(`worker_state` — 멈추기 전)와 회차마다의 결과 한 줄(`uploads` — 예외면 종류 · 글)을
+  함께 낸다 — 일꾼은 예외 글을 남기지 않는다.
 - `read` — 받은 DB 의 VOC 글 제목들.
 """
 
@@ -46,6 +48,9 @@ SAVED_TITLE = "DEMO 왕복 저장 글"
 UPLOAD_DEADLINE_SECONDS = 60.0
 POLL_SECONDS = 0.2
 UNSAFE = 3
+# 결과에 싣는 일꾼 회차 줄 수와 한 줄 길이 — 부모 실패 글의 첫 줄이 CI 주석(400자에서 자름)에 들게.
+UPLOAD_NOTES = 2
+NOTE_CHARS = 160
 
 
 def _rebind(data_dir: Path) -> None:
@@ -163,6 +168,51 @@ def _read() -> dict[str, Any]:
     return {"titles": sorted(str(title) for title in posts["title"])}
 
 
+def _one_line(text: str, limit: int = NOTE_CHARS) -> str:
+    """CI 주석은 실패 글의 첫 줄만 싣는다 — 줄바꿈을 걷고 길이를 줄인다."""
+    flat = " / ".join(part.strip() for part in text.splitlines() if part.strip())
+    return flat if len(flat) <= limit else flat[: limit - 1] + "…"
+
+
+def _record_uploads() -> list[str]:
+    """일꾼 회차(`StorageEngine.upload`)마다 결과 한 줄을 적는다 — 감쌀 뿐 차례는 그대로 돈다.
+
+    일꾼은 실패를 갈래 낱말(`failure_kind`)로만 남기고 예외 글을 적지 않는다. 그 글이 없으면 부모의
+    실패 글로 원인을 가리지 못한다.
+    """
+    from capa_simulation.object_sync_worker import StorageEngine
+
+    notes: list[str] = []
+    real_upload = StorageEngine.upload
+
+    def upload(self: Any) -> Any:
+        try:
+            outcome = real_upload(self)
+        except BaseException as exc:
+            notes.append(_one_line(f"{type(exc).__name__}: {exc}"))
+            raise
+        stop = None if outcome.stop is None else outcome.stop.value
+        notes.append(f"{outcome.decision.value} stop={stop} published={outcome.published}")
+        return outcome
+
+    StorageEngine.upload = upload  # type: ignore[method-assign]
+    return notes
+
+
+def _worker_state(worker: Any) -> dict[str, Any] | None:
+    """일꾼 상태에서 실패를 가리는 칸만 — 멈추기 전에 읽는다."""
+    if worker is None:
+        return None
+    status = worker.status()
+    return {
+        "phase": status.phase,
+        "failures": status.failures,
+        "failure_kind": status.failure_kind,
+        "blocked": status.blocked,
+        "seq": status.seq,
+    }
+
+
 def _serve(www: Path) -> dict[str, Any]:
     from asgi_driver import http
 
@@ -173,6 +223,7 @@ def _serve(www: Path) -> dict[str, Any]:
     from capa_simulation.object_sync_worker import start_object_sync
     from capa_simulation.persistence import sync_state
 
+    uploads = _record_uploads()
     # C-DEP 입구의 차례(capa_server.py 와 같다) — 일꾼 · Drive 원천을 앱보다 먼저 세운다.
     worker = start_object_sync()
     install_drive_source()
@@ -189,6 +240,7 @@ def _serve(www: Path) -> dict[str, Any]:
     )
     dirty = sync_state.read_dirty_mark(settings.DUCKDB_PATH).dirty_seq
     after = before
+    state = None
     if worker is not None:
         worker.request_now()
         deadline = time.monotonic() + UPLOAD_DEADLINE_SECONDS
@@ -197,6 +249,7 @@ def _serve(www: Path) -> dict[str, Any]:
             if after is not None and before is not None and after > before:
                 break
             time.sleep(POLL_SECONDS)
+        state = _worker_state(worker)
         worker.stop(timeout=10)
     source = installed_source()
     drive = None if source is None else source.head().etag
@@ -211,6 +264,8 @@ def _serve(www: Path) -> dict[str, Any]:
         "served": str(Path(settings.DUCKDB_PATH).resolve().parent),
         "before": before,
         "after": after,
+        "worker_state": state,
+        "uploads": uploads[-UPLOAD_NOTES:],
     }
 
 

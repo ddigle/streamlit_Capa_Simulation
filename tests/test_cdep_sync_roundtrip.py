@@ -42,6 +42,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 from s3_mock_store import MockStore, start_mock  # noqa: E402
 
 POD = PROJECT_ROOT / "tests" / "cdep_pod.py"
+STDERR_TAIL_CHARS = 200
 
 
 @pytest.fixture
@@ -102,9 +103,28 @@ def _pod(
         cwd=PROJECT_ROOT,
         env=narrow_child_env(env),
     )
-    assert result.returncode == 0, f"{role} {name}\n{result.stdout}\n{result.stderr}"
+    tail = _last_line(result.stderr)
+    # CI 주석은 실패 글의 첫 줄만 싣는다 — 그 줄에 자식 표준 오류의 끝 줄을 둔다.
+    assert result.returncode == 0, f"{role} {name}: {tail}\n{result.stdout}\n{result.stderr}"
     answer: dict[str, Any] = json.loads(result.stdout.strip().splitlines()[-1])
+    answer["stderr_tail"] = tail
     return answer
+
+
+def _last_line(text: str) -> str:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return lines[-1][:STDERR_TAIL_CHARS] if lines else ""
+
+
+def _upload_story(served: dict[str, Any]) -> str:
+    """원격 머리가 오르지 않은 까닭을 한 줄로 — 회차 결과 · 일꾼 상태 · 자식 표준 오류 끝 줄 차례.
+
+    CI 주석은 이 줄을 400자에서 끝을 자른다 — 원인을 가장 잘 말하는 회차 결과(예외 종류 · 글)를
+    앞에 둔다.
+    """
+    uploads = json.dumps(served.get("uploads"), ensure_ascii=False)
+    state = json.dumps(served.get("worker_state"), ensure_ascii=False)
+    return f"회차 {uploads} · 일꾼 {state} · 자식 오류 끝 {served.get('stderr_tail')!r}"
 
 
 def test_a_save_on_the_cdep_server_reaches_the_bucket_and_the_next_pod(
@@ -136,7 +156,7 @@ def test_a_save_on_the_cdep_server_reaches_the_bucket_and_the_next_pod(
     assert served["panel"] is True
     assert served["served"] == str((tmp_path / "pod-a").resolve())
     assert served["before"] >= pulled["seq"]
-    assert served["after"] > served["before"]
+    assert served["after"] > served["before"], _upload_story(served)
     # C-DEP 차례로 꽂은 Drive 원천이 같은 프로세스에서 놓는 자리(`extra_process/`)에 닿는다.
     assert served["source"] == "DriveSource"
     assert str(served["drive"]).startswith("set-")
