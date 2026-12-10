@@ -348,6 +348,12 @@ def test_an_empty_declaration_is_written_out_only_where_it_is_allowed() -> None:
             assert uses.get((key[0], key[1]), 0) == expected, key
     assert not any(path == SIMULATION_CACHE for path, _ in uses)
     assert not any(path.endswith("services/required_equipment.py") for path, _ in uses)
+    # 규칙 6장의 소요대수 길 호출처 목록도 사본의 판을 읽어 넘기는 스크립트를 모두 적는다.
+    rules = (PROJECT_ROOT / "docs/rules/06-core-calculation.md").read_text(encoding="utf-8")
+    readers = {
+        Path(path).stem for path, owner in _PERMANENT_EMPTY if owner and path.startswith("scripts/")
+    }
+    assert {name for name in readers if f"`{name}`" not in rules} == set()
 
 
 def test_no_source_hands_a_literal_empty_declaration() -> None:

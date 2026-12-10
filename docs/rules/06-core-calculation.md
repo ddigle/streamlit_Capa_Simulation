@@ -403,8 +403,7 @@ Top_Dummy 줄  부하량 = 0 (줄은 남김)
   지문이 같으면 쓰지 않음 · COMMIT 뒤 바로 올림(`sync_state.request_upload`)이다. 쓰는 화면은 Admin Area 「부하 예외」 탭 하나다
   (`components/route_load_exception_admin.py`) — C-DEP 운영 자리 + 개발자 등급만이고(부대공정 쓰기 잠금과 한 판정
   `sso_identity.production_write_lock_reason`), 저장 뒤 공용 프로필을 비우고(`clear_global_route_load_exceptions_cache`) 입장 Summary
-  확인을 잊게 한다(`forget_intro_summary_check`). 읽기는 화면(공용 프로필) · 입장 Summary · 자동 갱신(저장소를 바로) · 확인 스크립트 셋(사본 연결)이다 — 자리와
-  차례는 5장 45, 스크립트 출력은 10-1.
+  확인을 잊게 한다(`forget_intro_summary_check`). 읽는 자리와 차례는 5장 45, 스크립트 출력은 10-1.
 - (j) 선언하면 그 공정에 한해 바뀌는 결과 — 소요대수 · 확보율 · B/N(공식버전을 포함한 모든 시나리오 · 지난 공식버전 숫자까지,
   입장 Summary · HOME 그림 포함), 공정 유효 Capa 의 원수요(`weighted_unit_capacity`), 일 표준 가능량 · PKG 환산(부하 0 이 된
   Top_Dummy 경로는 수요 링크에서 빠진다 — `standard_target_capacity` 가 부하량 0 보다 큰 줄만 잇는다), 표준 대비 재공 · 필요 단축
@@ -427,14 +426,14 @@ Top_Dummy 줄  부하량 = 0 (줄은 남김)
 읽기(`persistence/route_load_exception_store.py` · 저장소 `load_route_load_exceptions` · `append_route_load_exceptions` — COMMIT 뒤
 바로 올림)와 공용 프로필 캐시(`load_global_route_load_exceptions`)는 섰다. 선언이 계산에 드는 길도 섰다 — 선언은 계산 토큰으로
 계산 키에 접히고 전체 기간 칸이 키에서 푼다(5장 44). 화면 · 저장/발행/입력 점검 · 입장 Summary · HOME 그림 · 자동 갱신 · 확인
-스크립트 셋 · 부대공정 미리보기는 지금 판을 읽어 넘긴다(공식버전 요약 키 · HOME 그림 키 · 미리보기 메모에 지문 · 접은 토큰을
-싣는다 — 5장 45, (h) · (i) · (j)). 쓰기 화면은 Admin Area 「부하 예외」 탭(C-DEP 운영 자리 + 개발자 등급만 저장)이고, 그
+스크립트 셋 · 지문 1단 · 부대공정 미리보기는 지금 판을 읽어 넘긴다(공식버전 요약 키 · HOME 그림 키 · 미리보기 메모에 지문 · 접은
+토큰을 싣는다 — 5장 45, (h) · (i) · (j)). 쓰기 화면은 Admin Area 「부하 예외」 탭(C-DEP 운영 자리 + 개발자 등급만 저장)이고, 그
 공정의 「부하량 근거」 칸과 입력 점검 두 묶음이 선언을 보인다((l)). 선언이 빈 동안 앱 숫자 · 화면과 계산 토큰으로 접는 키는 선언을
 모르던 때와 같다(판 지문을 단 키는 그 칸이 빈 글 — (h)).
 - 소요대수 길의 기본값은 걷었다 — `calculate_required_equipment` · `get_capacity_and_demand` · `full_capacity_outcome` ·
   `extra_process_merge.capacity_outcome` · `process_rows_frame` · `load_lines` 와 계산 키 빌더 셋은 선언 칸에 기본값이 없어
   호출처(화면 계산 · 저장/발행/입력 점검 · 자동 갱신 · 부대공정 미리보기 · 확인 스크립트 셋 `inspect_revision_calculations` ·
-  `inspect_real_data_checks` · `benchmark_upeh_assumption` · 시험)가 모두 적어 넘긴다 — 하나를 빠뜨리면 그 자리만 말없이 일반
+  `inspect_real_data_checks` · `benchmark_upeh_assumption` · 지문 1단 `fp_service` · 시험)가 모두 적어 넘긴다 — 하나를 빠뜨리면 그 자리만 말없이 일반
   산식으로 돌아 켬/끔 견줌이 「같음」 으로 거짓 보고되거나 앱과 스크립트의 소요대수가 갈리므로 mypy 가 잡게 했다. 빈 선언을
   그대로 적어도 되는 자리는 정해 두었다(5장 44). 등록 R-07 판정(`capacity_stop`)은 끝까지 빈 선언이다 — 선언은 멈춤을 만들지도
   풀지도 않는다(겹친 바탕도 그 줄만 뺀다 — Q13). 새 산식이 멈춤을 낼 수 있게 되면 그 판정에 선언을 넘긴다.
