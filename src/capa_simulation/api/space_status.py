@@ -38,8 +38,6 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
-from capa_simulation.api.write_gate import tab_wrote
-
 if TYPE_CHECKING:
     import pandas as pd
     from starlette.requests import Request
@@ -800,7 +798,6 @@ def save_floor_states(context: SpaceContext, body: Mapping[str, Any]) -> dict[st
     repository = get_equipment_repository(database)
     try:
         stored = repository.save_floor_states(draft, expected_version=expected, source=sfl.SOURCE)
-        tab_wrote()
     except ProfileVersionConflict as error:
         clear_floor_state_cache()
         return {

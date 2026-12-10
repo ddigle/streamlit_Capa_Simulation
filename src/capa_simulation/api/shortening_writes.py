@@ -145,7 +145,6 @@ def save_baseline(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
             provenance=shortening_view.provenance(opened, saved_by),
         )
         summary = get_equipment_repository(opened.equipment_db).save_shortening_baseline(draft)
-        tab_wrote()
     except BaselineNameTakenError as exc:
         raise WriteRefused(
             409,
@@ -285,7 +284,6 @@ def save_record(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
             recorded_by=str(body.get("savedBy") or "").strip(),
             snapshot=snapshot,
         )
-        tab_wrote()
     except ProgressLogConflictError as exc:
         clear_shortening_progress_cache()
         raise WriteRefused(409, "conflict", _error_text(exc)) from exc
@@ -319,7 +317,6 @@ def delete_record(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
         deleted = get_equipment_repository(database).delete_shortening_progress_entry(
             week, expected_days=expected
         )
-        tab_wrote()
     except ProgressLogConflictError as exc:
         clear_shortening_progress_cache()
         raise WriteRefused(409, "conflict", _error_text(exc)) from exc
@@ -375,7 +372,6 @@ def save_goal(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
         version = get_equipment_repository(database).save_shortening_progress_goal(
             goal, expected_version=expected, saved_by=str(body.get("savedBy") or "").strip()
         )
-        tab_wrote()
     except ProfileVersionConflict as exc:
         clear_shortening_progress_cache()
         raise WriteRefused(409, "conflict", _error_text(exc)) from exc
@@ -424,13 +420,11 @@ def save_filter(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
             wrote = repository.save_shortening_filter_processes(
                 [str(v) for v in selected], visible=visible, source=_PROCESSES_SOURCE
             )
-            tab_wrote()
         else:
             start, end = body.get("start"), body.get("end")
             if start not in opened.month_options or end not in opened.month_options:
                 return _done("skipped", "")
             wrote = repository.save_shortening_filter_months(start, end, source=_MONTHS_SOURCE)
-            tab_wrote()
     except BOOTSTRAP_ERRORS:
         return _done("skipped", "")
     if wrote:
@@ -491,7 +485,6 @@ def save_default(opened: Any, body: Mapping[str, Any], *, picked: bool = True) -
         wrote_processes = picked and repository.save_shortening_filter_processes(
             chosen, visible=visible, source=_PROCESSES_SOURCE
         )
-        tab_wrote()
     except BOOTSTRAP_ERRORS as exc:
         if wrote_months:
             clear_shortening_filter_cache()  # 기간은 이미 썼다 — 새 세션이 옛 캐시를 읽지 않게

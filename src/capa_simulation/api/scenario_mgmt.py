@@ -1536,7 +1536,6 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
             virtual_products=virtual,
             extra_process=repository.load_scenario_extra_process(source.scenario_id),
         )
-        tab_wrote()
     except ValueError as error:
         raise Refused(409, "create_refused", str(error)) from error
     scenario_save.forget_carried(plan, edit)
@@ -1795,7 +1794,6 @@ def shift_save_route(request: Request, body: Mapping[str, Any]) -> Response:
                 repository, ((snapshot, f"{YEAR_SHIFT_NOTE} {years:+d}년"),)
             ),
         )
-        tab_wrote()
     except ValueError as error:
         raise Refused(409, "create_refused", str(error)) from error
     _forget_rechecks()

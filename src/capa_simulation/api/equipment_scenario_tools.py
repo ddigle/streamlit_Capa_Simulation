@@ -40,8 +40,6 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from capa_simulation.api.write_gate import tab_wrote
-
 if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
     from capa_simulation.persistence.equipment_repository import (
@@ -571,7 +569,6 @@ def rename_scenario(body: Mapping[str, Any]) -> dict[str, Any]:
         renamed = get_equipment_repository(database).rename_equipment_scenario(
             scenario_id, name=name, expected_name=seen_name
         )
-        tab_wrote()
     except EquipmentScenarioNameMoved as error:
         raise _refused_after_moved(
             "설비 시나리오 이름을 바꾸지 않았습니다 — "
@@ -610,7 +607,6 @@ def rename_revision(body: Mapping[str, Any]) -> dict[str, Any]:
         renamed = get_equipment_repository(database).rename_schedule_revision(
             revision.schedule_revision_id, name=label, expected_name=seen_name or None
         )
-        tab_wrote()
     except EquipmentScheduleRevisionNameMoved as error:
         raise _refused_after_moved(
             "리비전명을 바꾸지 않았습니다 — "
@@ -646,7 +642,6 @@ def clone(body: Mapping[str, Any]) -> dict[str, Any]:
         created = get_equipment_repository(database).clone_equipment_scenario(
             revision.schedule_revision_id, name=new_name, created_by=created_by or None
         )
-        tab_wrote()
     except BOOTSTRAP_ERRORS as error:
         raise _failed("새 시나리오를 만들지 못했습니다", error) from error
     title = f"r{revision.revision_no}"
@@ -736,7 +731,6 @@ def restore(body: Mapping[str, Any]) -> dict[str, Any]:
             expected_release_no=release_no,
             expected_layout_role="official" if official else "overlay",
         )
-        tab_wrote()
     except EquipmentLayoutRoleChanged as error:
         raise _refused_after_moved(
             "그 사이 공식 설비 시나리오가 바뀌어 되돌리지 않았습니다 — 바뀐 확인 글을 다시 보고 "
@@ -806,7 +800,6 @@ def clear_layout(body: Mapping[str, Any]) -> dict[str, Any]:
             saved_by=_text(body, "saved_by") or None,
             note=_text(body, "note") or None,
         )
-        tab_wrote()
     except EquipmentRevisionConflict as error:
         raise _refused_after_moved(
             f"그 사이 다른 사용자가 {with_object_particle(error.newest)} 저장해 배치 차이를 지우지 "
@@ -897,7 +890,6 @@ def publish(body: Mapping[str, Any]) -> dict[str, Any]:
             note=_text(body, "note") or None,
             expected_latest_release_no=expected_no or None,
         )
-        tab_wrote()
     except EquipmentReleaseMoved as error:
         raise _refused_after_moved(
             f"확인 글을 본 뒤 공식이 바뀌어({em.release_words(error.expected)} → 지금 "
@@ -975,7 +967,6 @@ def legacy_ack(body: Mapping[str, Any]) -> dict[str, Any]:
         get_equipment_repository(database).acknowledge_legacy_trace(
             expected_trace_count=count, note="이대로 이어 쓰기"
         )
-        tab_wrote()
     except BOOTSTRAP_ERRORS as error:
         raise _failed("이어 쓰지 못했습니다", error) from error
     from capa_simulation.persistence.equipment_cache import clear_equipment_snapshot_cache

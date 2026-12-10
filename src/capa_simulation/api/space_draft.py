@@ -49,8 +49,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
-from capa_simulation.api.write_gate import tab_wrote
-
 if TYPE_CHECKING:
     import pandas as pd
 
@@ -1331,7 +1329,6 @@ def _save_fab(database: str, draft: SpaceDraft) -> bool:
     wrote = get_equipment_repository(database).save_fab_layout(
         canvas=pending.canvas, marks=marks, base=pending.base
     )
-    tab_wrote()
     draft.fab = None
     if wrote:
         clear_floor_layout_cache()
@@ -1470,7 +1467,6 @@ def _save_locked(
             expected_layout_role=_layout_role_of(draft, basis),
         )
         result = get_equipment_repository(database).save_equipment(request)
-        tab_wrote()
     except grades.REFUSALS:
         raise
     except BOOTSTRAP_ERRORS as error:

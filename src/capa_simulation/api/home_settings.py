@@ -41,7 +41,6 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api import calc_entry
-from capa_simulation.api.write_gate import tab_wrote
 
 SCREEN: Final = "home"
 BLOCK_PREFIX: Final = "home/settings."
@@ -1266,7 +1265,6 @@ def save_threshold(payload: dict[str, Any]) -> JSONResponse:
             source=_text(payload, "note").strip() or DEFAULT_SOURCE,
             expected_version=expected,
         )
-        tab_wrote()
     except ProfileVersionConflict:
         clear_global_securement_threshold_cache()
         raise
@@ -1325,11 +1323,6 @@ def save_advance_load(payload: dict[str, Any]) -> JSONResponse:
         merge_advance_load_edits,
     )
 
-    def write(repository: Any, frame: Any, *, source: str) -> Any:
-        saved = repository.replace_global_advance_load(frame, source=source)
-        tab_wrote()
-        return saved
-
     return _save_monthly(
         payload,
         editor=_ADVANCE_LOAD_EDITOR,
@@ -1337,7 +1330,9 @@ def save_advance_load(payload: dict[str, Any]) -> JSONResponse:
         load=lambda repository: repository.load_global_advance_load(),
         stored_rows=lambda profile: profile.rows,
         merge=merge_advance_load_edits,
-        write=write,
+        write=lambda repository, frame, *, source: repository.replace_global_advance_load(
+            frame, source=source
+        ),
         clear=clear_global_advance_load_cache,
         value_column=ADVANCE_LOAD_VALUE_COLUMN,
     )
@@ -1352,11 +1347,6 @@ def save_advance_shipment(payload: dict[str, Any]) -> JSONResponse:
         merge_advance_shipment_edits,
     )
 
-    def write(repository: Any, frame: Any, *, source: str) -> Any:
-        saved = repository.replace_global_advance_shipment(frame, source=source)
-        tab_wrote()
-        return saved
-
     return _save_monthly(
         payload,
         editor=_ADVANCE_SHIPMENT_EDITOR,
@@ -1364,7 +1354,9 @@ def save_advance_shipment(payload: dict[str, Any]) -> JSONResponse:
         load=lambda repository: repository.load_global_advance_shipment(),
         stored_rows=lambda profile: profile.rows,
         merge=merge_advance_shipment_edits,
-        write=write,
+        write=lambda repository, frame, *, source: repository.replace_global_advance_shipment(
+            frame, source=source
+        ),
         clear=clear_global_advance_shipment_cache,
         value_column=ADVANCE_SHIPMENT_VALUE_COLUMN,
     )
@@ -1422,7 +1414,6 @@ def save_execution(payload: dict[str, Any]) -> JSONResponse:
             source=_text(payload, "note").strip() or DEFAULT_SOURCE,
             expected_version=expected,
         )
-        tab_wrote()
     except ProfileVersionConflict:
         clear_global_execution_capacity_cache()
         raise
@@ -1450,7 +1441,6 @@ def save_summary(payload: dict[str, Any]) -> JSONResponse:
         saved = _repository().replace_global_summary_note(
             text, source=DEFAULT_SOURCE, expected_version=expected
         )
-        tab_wrote()
     except ProfileVersionConflict:
         clear_global_summary_note_cache()
         raise
@@ -1488,7 +1478,6 @@ def save_top5(payload: dict[str, Any]) -> JSONResponse:
         saved = _repository().replace_global_top5_band(
             *band, source=DEFAULT_SOURCE, expected_version=expected
         )
-        tab_wrote()
     except ProfileVersionConflict:
         clear_global_top5_band_cache()
         raise
@@ -1591,7 +1580,6 @@ def save_key_process(payload: dict[str, Any]) -> JSONResponse:
         saved = repository.replace_global_key_process_presets(
             presets, source=DEFAULT_SOURCE, expected_version=profile.version
         )
-        tab_wrote()
     except ProfileVersionConflict:
         clear_global_key_process_cache()
         raise
@@ -1656,7 +1644,6 @@ def save_process_group(payload: dict[str, Any]) -> JSONResponse:
             source=_text(payload, "note").strip() or DEFAULT_SOURCE,
             expected_version=expected,
         )
-        tab_wrote()
     except ProfileVersionConflict:
         clear_global_process_group_cache()
         raise
@@ -1697,7 +1684,6 @@ def save_comparison(payload: dict[str, Any]) -> JSONResponse:
     saved = repository.replace_global_comparison_scenario(
         chosen[0], chosen[1], source="HOME 비교 대상 선택"
     )
-    tab_wrote()
     clear_global_comparison_scenario_cache()
     return _saved("", saved, pair=list(chosen))
 
@@ -1746,7 +1732,6 @@ def save_main_case(payload: dict[str, Any]) -> JSONResponse:
         saved = repository.replace_global_main_case(
             case_no, *chosen, source=MAIN_CASE_SOURCE, expected_pair=seen
         )
-        tab_wrote()
     except ProfileVersionConflict:
         clear_global_main_cases_cache()
         raise
@@ -1815,7 +1800,6 @@ def save_past(payload: dict[str, Any]) -> JSONResponse:
         }
         merged = {name: draft.get(name, frame) for name, frame in current.items()}
         saved = repository.replace_global_past_data(merged, source=source)
-        tab_wrote()
     clear_global_past_data_cache()
     return _saved("과거 구간을 공용 설정으로 저장했습니다.", saved)
 

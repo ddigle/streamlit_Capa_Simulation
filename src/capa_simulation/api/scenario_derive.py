@@ -50,7 +50,7 @@ from capa_simulation.api.scenario_mgmt import (
     _repository,
     _text,
 )
-from capa_simulation.api.write_gate import once_per_body, tab_wrote
+from capa_simulation.api.write_gate import once_per_body
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -280,7 +280,6 @@ def _save(work: _Derived, name: str, note: str) -> Response:
             virtual_products=[asdict(record) for record in work.virtual],
             extra_process=work.extra_process,
         )
-        tab_wrote()
     except ValueError as error:
         raise Refused(409, "create_refused", str(error)) from error
     _forget_rechecks()

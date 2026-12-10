@@ -409,7 +409,6 @@ def settings_route(request: Request, body: Mapping[str, Any]) -> Response:
             changed_by=_text(body, "changed_by"),
             source=tab.SETTINGS_SOURCE,
         )
-        tab_wrote()
     except AutoOfficialUpdateSettingsConflict as error:
         raise Refused(409, "settings_conflict", _plain(bootstrap_error_message(error))) from error
     message = f"{tab.SETTINGS_SAVED_PREFIX} — {describe_config_change(config, updated)}"

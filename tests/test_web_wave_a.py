@@ -727,9 +727,9 @@ def test_the_same_body_gate_keeps_people_tabs_paths_and_queries_apart(
 def test_another_write_of_the_same_tab_empties_its_same_body_slots(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """같은 사람 · 탭의 다른 쓰기(`tab_wrote` — 지우기 · 이름 바꾸기 · 보관 · 다른 저장)가 끝나면
-    그 탭의 끝난 같은 본문 칸이 빈다 — 창 안이라도 다음 같은 본문은 새로 쓴다(지금 앱은 쓰기 뒤 폼
-    세대를 올려 그 뒤 누름은 새 쓰기다). 다른 탭 · 다른 사람의 쓰기는 그 칸을 비우지 않는다."""
+    """같은 사람 · 탭의 비우는 쓰기(`tab_wrote` — 지우기 · 보관 · 이름 바꾸기 · 공식 지정처럼
+    덧붙인 것을 없애거나 바꾸는 쓰기)가 끝나면 그 탭의 끝난 같은 본문 칸이 빈다 — 창 안이라도 다음
+    같은 본문은 새로 쓴다. 다른 탭 · 다른 사람의 쓰기는 그 칸을 비우지 않는다."""
     from capa_simulation.api import identity_gate
 
     monkeypatch.setattr(identity_gate, "gate_identity", _demo_person)

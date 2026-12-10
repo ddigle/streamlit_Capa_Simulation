@@ -66,7 +66,6 @@ from capa_simulation.api.scenario_mgmt import (
     _repository,
     _text,
 )
-from capa_simulation.api.write_gate import tab_wrote
 
 if TYPE_CHECKING:
     from capa_simulation.components.bigdataquery_registration import (
@@ -829,7 +828,6 @@ def db_save_route(request: Request, body: Mapping[str, Any]) -> Response:
             note=registration_note(note, window),
             extra=registration_data.extra,
         )
-        tab_wrote()
     except grades.REFUSALS:
         raise
     except BOOTSTRAP_ERRORS as error:
@@ -1159,7 +1157,6 @@ def csv_save_route(request: Request, body: Mapping[str, Any]) -> Response:
             note=source_csv_note(note, held.file_name, provider.custom_kinds or 0),
             extra=registration_data.extra,
         )
-        tab_wrote()
     except grades.REFUSALS:
         raise
     except BOOTSTRAP_ERRORS as error:

@@ -626,8 +626,8 @@ def test_a_clone_made_again_after_its_tab_deleted_it_is_written_again(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """복제 → 같은 탭이 그 복제본을 보관 · 영구 삭제 → 창 안 같은 본문 복제는 첫 답(지운 복제본)을
-    받지 않고 다시 쓴다 — 같은 탭의 다른 쓰기가 그 탭의 같은 본문 칸을 비운다(`tab_wrote`). 그
-    사이 쓰기가 없으면 둘째 복제는 첫 답을 받는다."""
+    받지 않고 다시 쓴다 — 같은 탭의 보관 · 삭제(덧붙인 것을 없애는 쓰기)가 그 탭의 같은 본문 칸을
+    비운다(`tab_wrote`). 그 사이 쓰기가 없으면 둘째 복제는 첫 답을 받는다."""
     from capa_simulation.api import write_gate
 
     monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)

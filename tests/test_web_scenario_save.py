@@ -913,6 +913,47 @@ def test_a_tab_that_cloned_a_scenario_saves_on_it_without_reloading(host: Any) -
     assert _head(cloned) == (body["data"]["revision_id"], 2)
 
 
+def test_a_save_between_two_presses_keeps_each_same_body_answer(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """복제 → 같은 탭의 사이드바 저장(생산 계획 저장과 같은 `revision_save_sync`) → 창 안 같은 본문
+    복제는 첫 복제 답 그대로다. 거꾸로 그 저장 → 같은 탭의 다른 복제 → 창 안 같은 본문 저장도 첫
+    저장 답이다 — 덧붙이는 쓰기는 덧붙인 것을 없애거나 바꾸지 않아 그 탭의 같은 본문 칸을 비우지
+    않는다(방금 한 저장 뒤에 이름 거절 · 「다시 불러와」 를 보지 않는다)."""
+    from capa_simulation.api import write_gate
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)
+    tab = "keepclonetab"
+    revision = _revision(host, tab)
+    fields = {
+        "scenario_name": "사이 저장 앞 복제",
+        "source_code": "DEMO-KEEP-CLONE",
+        "source_name": "시험 원천",
+        "revision_name": "초기",
+        "note": "",
+    }
+    target = f"/scenario-mgmt/clone?source=revision:{revision}"
+    status, first = _call(host, "POST", target, fields, tab)
+    assert status == 200 and "refused" not in first["data"], first
+    cloned = first["data"]["revision_id"]
+    _reference_apply(host, cloned, "RQ_RUN_RATE", 0.4321, tab)
+    payload = {"source": f"revision:{cloned}", "name": "복제 사이 저장", "note": ""}
+    status, saved = _call(host, "POST", "/scenario-edits/revision", payload, tab)
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    status, again = _call(host, "POST", target, fields, tab)
+    assert status == 200 and again == first, again
+    other = {**fields, "scenario_name": "사이 저장 뒤 다른 복제"}
+    status, body = _call(host, "POST", target, other, tab)
+    assert status == 200 and "refused" not in body["data"], body
+    status, again = _call(host, "POST", "/scenario-edits/revision", payload, tab)
+    assert status == 200 and again == saved, again
+    assert _head(cloned) == (saved["data"]["revision_id"], 2)
+    database = str(settings.DUCKDB_PATH.resolve())
+    names = [item.scenario_name for item in get_scenario_repository(database).list_scenarios()]
+    assert names.count("사이 저장 앞 복제") == 1, names
+
+
 def test_a_home_chip_press_while_the_tab_holds_edits_is_not_a_load(host: Any) -> None:
     """적용 전 편집을 쥔 탭의 HOME 칩 누름은 화면이 사이드바 팝업으로 돌려 리비전을 바꾸지 않는다 —
     그 확인이 그 탭의 불러올 때 본 최신을 남의 저장 뒤로 당기지 않는다. 그 편집을 적용해 저장하면

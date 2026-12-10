@@ -100,8 +100,8 @@ KEY_AND_TEXT = (
 SAME_BODY = (
     "같은 본문 — 새 서버 write_gate `once_per_body` 가 같은 사람·탭·경로의 같은 질의·본문 둘째 "
     "요청에 쓰지 않고 첫 성공 답을 돌려준다(첫 요청이 돌면 기다림 · 끝난 뒤 SAME_BODY_SECONDS 창 — "
-    "같은 사람·탭이 그 사이 저장소에 쓰면 `tab_wrote` 가 창을 닫는다). 창 밖은 저장소의 이름 "
-    "유일 · 본 최신 대조가 받는다"
+    "같은 사람·탭이 그 사이 덧붙인 것을 없애거나 바꾸면 `tab_wrote` 가 창을 닫는다 — `TAB_SLOTS`). "
+    "창 밖은 저장소의 이름 유일 · 본 최신 대조가 받는다"
 )
 
 _PAGES = "app_pages"
@@ -941,13 +941,106 @@ def routes():
     assert not served(bare)
 
 
-def _unmarked_writes(scope: ast.AST, write: str) -> list[int]:
-    """`scope` 안의 `write` 호출 가운데 뒤(줄이 더 아래)에 `tab_wrote` 부름이 없는 것의 줄 번호."""
-    marks = [
+# ------------------------------------------------------------------ 같은 본문 칸 비움(`tab_wrote`)
+#
+# 같은 본문 거름(`SAME_BODY` 줄)이 덧붙이는 것은 시나리오 · 리비전(복제 · 파생 · 연도 Shift · 신규
+# 리비전 저장)과 기준선이다. 새 서버 쓰기마다 그것을 없애거나 바꾸는지 하나로 적고, 비움 줄만 쓴 뒤
+# `write_gate.tab_wrote` 를 불러 그 탭의 끝난 같은 본문 칸을 비운다 — 그 뒤 창 안 같은 본문은 첫
+# 답(없거나 바뀐 것)이 아니라 새 쓰기다. 안 비움 줄 뒤 창 안 다시 누름은 첫 답이다(방금 한 저장 뒤에
+# 저장소 거절 글을 보지 않는다). 근거는 그 쓰기의 저장소 메서드가 시나리오 · 리비전 · 기준선 표를
+# 지우거나 고치는가다. 장부에 새 `api/` 줄이 서면 여기에도 한 줄이다(없으면 실패).
+GONE = "비움 — 지우기 · 보관 · 되살리기: 덧붙인 시나리오 · 리비전 · 기준선의 있음 · 상태를 바꾼다"
+RENAMED = "비움 — 이름 바꾸기: 시나리오 · 리비전 이름(목록 저장 — 차례만 바꾼 저장도 같은 쓰기다)"
+OFFICIAL = "비움 — 공식 지정 바꿈: 최신 공식이 옮겨 간다(최신 공식 시나리오는 보관 · 삭제가 막힌다)"
+APPENDS = "안 비움 — 덧붙이는 쓰기: 새 시나리오 · 리비전 · 기준선을 더할 뿐 앞의 것은 그대로다"
+OTHERS = (
+    "안 비움 — 시나리오 · 리비전 · 기준선 표를 고치지 않는다(공용 설정 · 설비 · 진척 기록 · "
+    "가용설비 · 표준 목표 · VOC — 이름이 닮은 지우기 · 이름 바꾸기 · 발행도 덧붙인 것 밖이다)"
+)
+EMPTYING = (GONE, RENAMED, OFFICIAL)
+
+TAB_SLOTS: dict[tuple[str, str, str], str] = {
+    (_api("scenario_mgmt"), "archive_route", "archive_scenario"): GONE,
+    (_api("scenario_mgmt"), "restore_route", "restore_scenario"): GONE,
+    (_api("scenario_mgmt"), "delete_route", "delete_scenario"): GONE,
+    (_api("shortening_writes"), "delete_baseline", "delete_shortening_baseline"): GONE,
+    (_api("scenario_mgmt"), "list_save_route", "apply_scenario_list_edits"): RENAMED,
+    (_api("scenario_mgmt"), "official_route", "publish_official_revision"): OFFICIAL,
+    # 「지금 실행」 은 공식 지정과 같은 저장소 발행(`publish_official_revision`)을 지난다.
+    (_api("auto_update_view"), "run_route", "run_auto_official_update"): OFFICIAL,
+    (_api("production_plan"), "revision_save_sync", "save_revision"): APPENDS,
+    (_api("scenario_derive"), "_save", "create_scenario"): APPENDS,
+    (_api("scenario_mgmt"), "clone_route", "create_scenario"): APPENDS,
+    (_api("scenario_mgmt"), "shift_save_route", "create_scenario"): APPENDS,
+    (_api("shortening_writes"), "save_baseline", "save_shortening_baseline"): APPENDS,
+    (_api("scenario_register"), "db_save_route", "save_bigdataquery_scenario"): APPENDS,
+    (_api("scenario_register"), "csv_save_route", "save_bigdataquery_scenario"): APPENDS,
+    (_api("admin_area"), "save_process_rename", "replace_global_process_rename"): OTHERS,
+    (_api("admin_area"), "paste_process_rename", "replace_global_process_rename"): OTHERS,
+    (_api("admin_area"), "save_display_order", "replace_global_display_order"): OTHERS,
+    (_api("admin_area"), "paste_display_order", "replace_global_display_order"): OTHERS,
+    (_api("admin_area"), "save_process_group", "replace_global_process_group"): OTHERS,
+    (_api("admin_area"), "save_route_exceptions", "append_route_load_exceptions"): OTHERS,
+    (_api("admin_area"), "toggle_extra_process", "resume_extra_process"): OTHERS,
+    (_api("admin_area"), "toggle_extra_process", "turn_off_extra_process"): OTHERS,
+    (_api("auto_update_view"), "settings_route", "replace_auto_official_update_settings"): OTHERS,
+    (_api("available_equipment_view"), "save_cutoff", "save_process_cutoff"): OTHERS,
+    (_api("available_equipment_view"), "save_manual", "save_manual_downtime"): OTHERS,
+    (_api("equipment_scenario_tools"), "rename_scenario", "rename_equipment_scenario"): OTHERS,
+    (_api("equipment_scenario_tools"), "rename_revision", "rename_schedule_revision"): OTHERS,
+    (_api("equipment_scenario_tools"), "clone", "clone_equipment_scenario"): OTHERS,
+    (_api("equipment_scenario_tools"), "restore", "restore_schedule_revision"): OTHERS,
+    (_api("equipment_scenario_tools"), "clear_layout", "clear_layout_overlay"): OTHERS,
+    (_api("equipment_scenario_tools"), "publish", "publish_equipment_release"): OTHERS,
+    (_api("equipment_scenario_tools"), "legacy_ack", "acknowledge_legacy_trace"): OTHERS,
+    (_api("home_settings"), "save_threshold", "replace_global_securement_threshold"): OTHERS,
+    (_api("home_settings"), "save_advance_load", "replace_global_advance_load"): OTHERS,
+    (_api("home_settings"), "save_advance_shipment", "replace_global_advance_shipment"): OTHERS,
+    (_api("home_settings"), "save_execution", "replace_global_execution_capacity"): OTHERS,
+    (_api("home_settings"), "save_summary", "replace_global_summary_note"): OTHERS,
+    (_api("home_settings"), "save_top5", "replace_global_top5_band"): OTHERS,
+    (_api("home_settings"), "save_key_process", "replace_global_key_process_presets"): OTHERS,
+    (_api("home_settings"), "save_process_group", "replace_global_process_group"): OTHERS,
+    (_api("home_settings"), "save_comparison", "replace_global_comparison_scenario"): OTHERS,
+    (_api("home_settings"), "save_main_case", "replace_global_main_case"): OTHERS,
+    (_api("home_settings"), "save_past", "replace_global_past_data"): OTHERS,
+    (_api("shortening_writes"), "save_record", "save_shortening_progress_entry"): OTHERS,
+    (_api("shortening_writes"), "delete_record", "delete_shortening_progress_entry"): OTHERS,
+    (_api("shortening_writes"), "save_goal", "save_shortening_progress_goal"): OTHERS,
+    (_api("shortening_writes"), "save_filter", "save_shortening_filter_months"): OTHERS,
+    (_api("shortening_writes"), "save_filter", "save_shortening_filter_processes"): OTHERS,
+    (_api("shortening_writes"), "save_default", "save_shortening_filter_months"): OTHERS,
+    (_api("shortening_writes"), "save_default", "save_shortening_filter_processes"): OTHERS,
+    (_api("space_draft"), "_save_fab", "save_fab_layout"): OTHERS,
+    (_api("space_draft"), "_save_locked", "save_equipment"): OTHERS,
+    (_api("space_status"), "save_floor_states", "save_floor_states"): OTHERS,
+    (_api("standard_target_view"), "save_availability", "save_standard_target_availability"): (
+        OTHERS
+    ),
+    (
+        _api("standard_target_view"),
+        "clear_availability",
+        "clear_standard_target_availability",
+    ): OTHERS,
+    (_api("voc_view"), "create_post", "create_voc_post"): OTHERS,
+    (_api("voc_view"), "create_reply", "create_voc_reply"): OTHERS,
+    (_api("voc_view"), "set_resolved", "set_voc_post_resolved"): OTHERS,
+    (_api("voc_view"), "delete_post", "remove_voc_post"): OTHERS,
+}
+
+
+def _tab_marks(scope: ast.AST) -> list[int]:
+    """`scope` 안의 `tab_wrote` 부름 줄 번호."""
+    return sorted(
         node.lineno
         for node in ast.walk(scope)
         if isinstance(node, ast.Call) and _call_name(node) == "tab_wrote"
-    ]
+    )
+
+
+def _unmarked_writes(scope: ast.AST, write: str) -> list[int]:
+    """`scope` 안의 `write` 호출 가운데 뒤(줄이 더 아래)에 `tab_wrote` 부름이 없는 것의 줄 번호."""
+    marks = _tab_marks(scope)
     return sorted(
         call.lineno
         for call in ast.walk(scope)
@@ -957,19 +1050,97 @@ def _unmarked_writes(scope: ast.AST, write: str) -> list[int]:
     )
 
 
-def test_api_writes_empty_the_tabs_same_body_slots() -> None:
-    """새 서버의 저장소 쓰기(장부의 `api/` 줄 — 첫 시드 `BOOTSTRAP` 밖)는 모두 쓰기 뒤에
-    `write_gate.tab_wrote` 를 부른다 — 같은 사람 · 탭의 끝난 같은 본문 칸을 비워, 그 사이 다른 쓰기
-    (지우기 · 이름 바꾸기 · 보관 · 다른 저장)를 한 탭의 창 안 같은 본문은 새 쓰기다(지금 앱 폼 세대
-    올림). 장부에 새 `api/` 줄이 서면 그 쓰기 뒤에도 부른다."""
-    rows = [
-        (key, scope)
+def _tab_slot_problems(
+    rows: dict[tuple[str, str, str], ast.AST],
+    marked: set[tuple[str, str]],
+    slots: dict[tuple[str, str, str], str],
+) -> list[tuple[str, Any]]:
+    """비움 · 안 비움 그물 — (갈래, 자리) 목록. 갈래: `missing`(분류 없는 쓰기) · `stale`(이제 없는
+    쓰기의 분류) · `unmarked`(비움 줄인데 쓰기 뒤 `tab_wrote` 없음) · `marked`(안 비움 줄의 함수가
+    `tab_wrote` 를 부름) · `stray`(비움 줄 밖 함수의 `tab_wrote`). 인자 `marked` 는 `tab_wrote`
+    부름 자리(파일, 바깥 함수)다."""
+    problems: list[tuple[str, Any]] = [("missing", key) for key in sorted(set(rows) - set(slots))]
+    problems += [("stale", key) for key in sorted(set(slots) - set(rows))]
+    emptying = {key for key in rows if slots.get(key) in EMPTYING}
+    for key, scope in sorted(rows.items()):
+        if key in emptying and _unmarked_writes(scope, key[2]):
+            problems.append(("unmarked", key))
+        elif key in slots and key not in emptying and _tab_marks(scope):
+            problems.append(("marked", key))
+    allowed = {(key[0], key[1]) for key in emptying}
+    problems += [("stray", place) for place in sorted(marked - allowed)]
+    return problems
+
+
+def _api_tab_marks() -> set[tuple[str, str]]:
+    """`api/` 모듈의 `tab_wrote` 부름 자리 — (파일, 바깥 함수 · 모듈 단이면 `<module>`)."""
+    found: dict[tuple[str, str, str], ast.AST] = {}
+    for path in sorted((SOURCE / "api").rglob("*.py")):
+        _scan_writes(_parse(path), path.relative_to(ROOT).as_posix(), {"tab_wrote"}, found)
+    return {(path, outer) for path, outer, _name in found}
+
+
+def test_every_api_write_is_sorted_into_emptying_or_keeping_the_tabs_same_body_slots() -> None:
+    """새 서버 쓰기(장부의 `api/` 줄 — 첫 시드 `BOOTSTRAP` 밖)는 모두 `TAB_SLOTS` 에 비움 · 안 비움
+    가운데 하나로 있다(빠진 · 남은 줄이 없다). 비움 줄은 쓰기 뒤에 `write_gate.tab_wrote` 를 부르고,
+    안 비움 줄의 함수는 부르지 않으며, `api/` 의 `tab_wrote` 부름은 모두 비움 줄의 함수 안이다 —
+    상관없는 쓰기가 그 탭의 같은 본문 창을 닫아 방금 한 저장 뒤 다시 누름이 저장소 거절(이름 겹침 ·
+    「다시 불러와」 · 편집본 없음)을 보지 않게(L66 ③)."""
+    rows = {
+        key: scope
         for key, scope in _write_calls().items()
         if key[0].startswith(f"{_API}/") and LEDGER.get(key) != BOOTSTRAP
-    ]
+    }
     assert len(rows) >= 50, len(rows)
-    for key, scope in rows:
-        assert not _unmarked_writes(scope, key[2]), f"{key} 의 쓰기 뒤에 tab_wrote 가 없다"
+    assert _tab_slot_problems(rows, _api_tab_marks(), TAB_SLOTS) == []
+    emptying = sorted(key[1] for key in rows if TAB_SLOTS[key] in EMPTYING)
+    assert emptying == [
+        "archive_route",
+        "delete_baseline",
+        "delete_route",
+        "list_save_route",
+        "official_route",
+        "restore_route",
+        "run_route",
+    ], emptying
+    for key in rows:
+        if LEDGER[key] == SAME_BODY:
+            assert TAB_SLOTS[key] == APPENDS, key
+
+
+def test_the_tab_slot_net_catches_a_wrong_or_missing_sort() -> None:
+    """비움 · 안 비움 그물이 분류 없는 쓰기 · 이제 없는 분류 · 쓰기 뒤 부름 없는 비움 줄 · 부르는 안
+    비움 줄 · 비움 줄 밖의 부름을 잡고, 맞게 나눈 모듈은 지나게 둔다."""
+    text = (
+        "def delete(body):\n"
+        "    repository.delete_scenario(body)\n"
+        "    tab_wrote()\n"
+        "def save(body):\n"
+        "    repository.save_revision(body)\n"
+        "def helper():\n"
+        "    tab_wrote()\n"
+    )
+    tree = ast.parse(text)
+    rows: dict[tuple[str, str, str], ast.AST] = {}
+    _scan_writes(tree, "x", {"delete_scenario", "save_revision"}, rows)
+    marks: dict[tuple[str, str, str], ast.AST] = {}
+    _scan_writes(tree, "x", {"tab_wrote"}, marks)
+    marked = {(path, outer) for path, outer, _name in marks}
+    delete, save = ("x", "delete", "delete_scenario"), ("x", "save", "save_revision")
+    good = {delete: GONE, save: APPENDS}
+    assert _tab_slot_problems(rows, marked - {("x", "helper")}, good) == []
+    assert _tab_slot_problems(rows, marked, good) == [("stray", ("x", "helper"))]
+    swapped = _tab_slot_problems(rows, {("x", "delete")}, {delete: APPENDS, save: GONE})
+    assert swapped == [
+        ("marked", delete),
+        ("unmarked", save),
+        ("stray", ("x", "delete")),
+    ], swapped
+    gone = ("x", "gone", "delete_scenario")
+    assert _tab_slot_problems(rows, {("x", "delete")}, {delete: GONE, gone: GONE}) == [
+        ("missing", save),
+        ("stale", gone),
+    ]
 
 
 def test_the_tab_write_net_catches_a_write_without_a_mark() -> None:

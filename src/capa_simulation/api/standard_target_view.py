@@ -43,7 +43,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from capa_simulation.api import calc_entry, read_gate
-from capa_simulation.api.write_gate import grade_refusal, tab_wrote
+from capa_simulation.api.write_gate import grade_refusal
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -1499,7 +1499,6 @@ def save_availability(opened: Opened, text: str, key: str) -> dict[str, Any]:
             saved = get_equipment_repository(
                 opened.equipment_database
             ).save_standard_target_availability(pasted)
-            tab_wrote()
         except (grades.GradeDenied, grades.SignInEnded) as exc:
             raise ViewError(403, "grade", str(exc)) from exc
         except BOOTSTRAP_ERRORS as exc:
@@ -1542,7 +1541,6 @@ def clear_availability(opened: Opened, key: str, confirmed: bool) -> dict[str, A
             return held
         try:
             get_equipment_repository(opened.equipment_database).clear_standard_target_availability()
-            tab_wrote()
         except (grades.GradeDenied, grades.SignInEnded) as exc:
             raise ViewError(403, "grade", str(exc)) from exc
         except BOOTSTRAP_ERRORS as exc:

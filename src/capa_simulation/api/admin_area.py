@@ -49,7 +49,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api import admin_walls, calc_entry, cell_text, read_gate
-from capa_simulation.api.write_gate import grade_refusal, refusal_parts, tab_wrote
+from capa_simulation.api.write_gate import grade_refusal, refusal_parts
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -440,7 +440,6 @@ def save_process_rename(database: str, body: Mapping[str, Any]) -> dict[str, Any
             source=note or "웹 직접 편집",
             expected_version=expected,
         )
-        tab_wrote()
     except ProfileVersionConflict as exc:
         clear_global_process_rename_cache()
         raise AdminError(409, "version_conflict", bootstrap_error_message(exc)) from exc
@@ -483,7 +482,6 @@ def paste_process_rename(database: str, body: Mapping[str, Any]) -> dict[str, An
         saved = get_scenario_repository(database).replace_global_process_rename(
             prepare_process_rename_rules(imported), source="Excel 붙여넣기"
         )
-        tab_wrote()
     except BOOTSTRAP_ERRORS as exc:
         raise AdminError(422, "invalid", _save_error(exc)) from exc
     clear_global_process_rename_cache()
@@ -661,7 +659,6 @@ def save_display_order(database: str, body: Mapping[str, Any]) -> dict[str, Any]
             tolerated_clashes=tolerated,
             expected_version=expected,
         )
-        tab_wrote()
     except ProfileVersionConflict as exc:
         clear_global_display_order_cache()
         raise AdminError(409, "version_conflict", bootstrap_error_message(exc)) from exc
@@ -703,7 +700,6 @@ def paste_display_order(database: str, body: Mapping[str, Any]) -> dict[str, Any
         saved = get_scenario_repository(database).replace_global_display_order(
             checked, source="Excel 붙여넣기"
         )
-        tab_wrote()
     except BOOTSTRAP_ERRORS as exc:
         raise AdminError(422, "invalid", bootstrap_error_message(exc)) from exc
     clear_global_display_order_cache()
@@ -883,7 +879,6 @@ def save_process_group(database: str, body: Mapping[str, Any]) -> dict[str, Any]
         saved = get_scenario_repository(database).replace_global_process_group(
             assignments, source=note or screen.DEFAULT_SOURCE, expected_version=expected
         )
-        tab_wrote()
     except ProfileVersionConflict as exc:
         clear_global_process_group_cache()
         raise AdminError(409, "version_conflict", bootstrap_error_message(exc)) from exc
@@ -1010,7 +1005,6 @@ def save_route_exceptions(database: str, body: Mapping[str, Any]) -> dict[str, A
             applied_by=admin_walls._loginid(),
             source_place=screen.SOURCE_PLACE,
         )
-        tab_wrote()
     except RouteLoadExceptionUnchanged:
         return {"saved": False, "message": screen.UNCHANGED_MESSAGE}
     except RouteLoadExceptionMoved as exc:
@@ -1277,12 +1271,10 @@ def toggle_extra_process(database: str, action: str, body: Mapping[str, Any]) ->
     try:
         if action == "resume":
             after = repository.resume_extra_process(expected_seq=seq, applied_by=who)
-            tab_wrote()
             active = after.active
             message = f"부대공정 판 {None if active is None else active.version_no} 다시 켬"
         else:
             repository.turn_off_extra_process(expected_seq=seq, applied_by=who)
-            tab_wrote()
             message = "부대공정 판 끔 — 다음 등록부터 빠집니다"
     except (ExtraProcessMoved, ValueError) as exc:
         raise AdminError(409, "moved", bootstrap_error_message(exc)) from exc
