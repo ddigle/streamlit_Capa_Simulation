@@ -1581,6 +1581,17 @@ def test_the_runbook_fingerprint_fence_turns_the_modules_off_on_the_new_screen_s
     module_registry.clear_discovery_cache()
 
 
+def test_the_runbook_fingerprint_fence_compares_strictly_with_the_repo_declaration() -> None:
+    """런북 7-46 ③(L2) 끝 견줌 줄은 엄격 판에 저장소 선언(`--declared`)을 넘기고 값은 싣지 않는다 —
+    선언이 없으면 새 판이 일부러 바꾼 덩이가 사내 L2 를 늘 종료 1 로 돌린다."""
+    [line] = [line for line in _runbook_fingerprint_fence() if "scripts/fp_compare.py" in line]
+    args = fp_compare.parse_args(line.split("scripts/fp_compare.py", 1)[1].split())
+
+    assert args.strict and not args.show_values
+    assert args.declared is not None and args.declared.as_posix() == "docs/react/fp_declared.json"
+    assert fp_compare.load_declared((PROJECT_ROOT / args.declared).read_text(encoding="utf-8"))
+
+
 # --------------------------------------------------------------------------- 멈춘 회차 · 변형 표본
 def _broken_seed(seed_copy: tuple[Path, Path], tmp_path: Path, *sql: str) -> tuple[Path, Path]:
     """내장 시드 사본에 SQL 몇 줄을 얹은 사본(멈춘 회차 장면 — 합성 행만 고친다)."""
