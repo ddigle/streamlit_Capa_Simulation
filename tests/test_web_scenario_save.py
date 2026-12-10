@@ -808,7 +808,9 @@ def test_printing_a_body_does_not_hold_other_requests(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """같은 본문 지문은 일꾼 스레드에서 뜬다 — 지문을 뜨는 동안에도 같은 서버의 다른 요청(상태
-    검사)이 답한다. 이벤트 루프 위에서 뜨면 지문이 끝날 때까지 상태 검사도 서 있다."""
+    검사)이 답한다. 이벤트 루프 위에서 뜨면 지문이 끝날 때까지 상태 검사도 서 있다. 지문 함수를
+    붙잡아 재는 꼴이라 스레드로 넘김만 본다(실제 JSON 풀기는 GIL 을 쥐어 상한 근처 본문이면 루프도
+    잠깐 밀린다 — 그 길이는 `PRINT_LIMIT` 가 묶는다)."""
     import asyncio
     import threading
 

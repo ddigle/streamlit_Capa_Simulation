@@ -620,3 +620,45 @@ def test_a_clone_of_another_source_with_the_same_body_is_its_own_write(
     assert (status, other["error"]) == (409, "create_refused"), other
     names = [item.scenario_name for item in _repository().list_scenarios(include_archived=True)]
     assert names.count("원천만 다른 복제본") == 1
+
+
+def test_a_clone_made_again_after_its_tab_deleted_it_is_written_again(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """복제 → 같은 탭이 그 복제본을 보관 · 영구 삭제 → 창 안 같은 본문 복제는 첫 답(지운 복제본)을
+    받지 않고 다시 쓴다 — 같은 탭의 다른 쓰기가 그 탭의 같은 본문 칸을 비운다(`tab_wrote`). 그
+    사이 쓰기가 없으면 둘째 복제는 첫 답을 받는다."""
+    from capa_simulation.api import write_gate
+
+    monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)
+    _status, body = _get(host, VIEW)
+    loaded = body["data"]["loaded"]
+    clone = {
+        "scenario_name": "지운 뒤 다시 복제",
+        "source_code": "DEMO-SOURCE-01",
+        "source_name": "시험 원천",
+        "revision_name": "초기 리비전",
+        "note": "",
+    }
+    target = "/api/v1/scenario-mgmt/clone?source=revision:" + loaded["revision_id"]
+
+    def send(path: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        headers = {"content-type": "application/json", "x-capa-tab": "clonetab"}
+        response = http(host, "POST", path, headers=headers, body=json.dumps(payload).encode())
+        return response.status, json.loads(response.body)
+
+    status, first = send(target, clone)
+    assert status == 200, first
+    clone_id = first["data"]["scenario_id"]
+    status, again = send(target, clone)
+    assert status == 200 and again == first, again
+    for path, payload in (
+        ("archive", {"scenario_id": clone_id, "confirmed": True}),
+        ("delete", {"scenario_id": clone_id, "typed": clone["scenario_name"]}),
+    ):
+        status, answer = send("/api/v1/scenario-mgmt/" + path, payload)
+        assert status == 200 and not answer["data"].get("refused"), (path, answer)
+    status, remade = send(target, clone)
+    assert status == 200 and remade["data"]["scenario_id"] != clone_id, remade
+    names = [item.scenario_name for item in _repository().list_scenarios(include_archived=True)]
+    assert names.count("지운 뒤 다시 복제") == 1

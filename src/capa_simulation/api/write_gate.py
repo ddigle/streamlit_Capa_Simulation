@@ -426,7 +426,7 @@ def once_per_body(handler: Callable[[Request], Any]) -> Callable[[Request], Any]
     지금 `write_once` 의 입력 지문 몫이다 — 화면이 누름마다 새 열쇠를 실어도 겹친 · 잇단 둘째
     요청이 방금 한 저장 자리에 이름 거절 · 「다시 불러와」 를 세우지 않는다. 처리기보다 먼저
     본다(처리기의 대조가 둘째를 거절하기 전에). 본문이 `PRINT_LIMIT` 를 넘으면 지문 없이 처리기로
-    넘기고(그 413), 지문은 일꾼 스레드에서 뜬다."""
+    넘기고(그 413), 그 안이면 지문은 일꾼 스레드에서 뜬다."""
 
     async def route(request: Request) -> Any:
         from starlette.concurrency import run_in_threadpool
@@ -435,7 +435,8 @@ def once_per_body(handler: Callable[[Request], Any]) -> Callable[[Request], Any]
         if len(raw) > PRINT_LIMIT:
             # 어느 창구 상한보다도 크다 — 지문(JSON 풀기 · 다시 쓰기)을 뜨지 않고 처리기의 413 으로.
             return await handler(request)
-        # 지문은 일꾼 스레드에서 — 큰 본문도 이벤트 루프(다른 요청 · 상태 검사)를 세우지 않는다.
+        # 지문은 일꾼 스레드에서 뜬다. 다만 JSON 풀기 · 다시 쓰기는 GIL 을 쥔 C 호출이라 상한 근처
+        # 본문이면 그동안 다른 요청(상태 검사)도 잠깐 밀린다 — 그 길이를 묶는 것은 `PRINT_LIMIT` 다.
         printed = await run_in_threadpool(body_print, request, raw)
         return await SAME_BODY.run(
             (caller_scope(request), printed), lambda: handler(request), owner=caller_tab()
