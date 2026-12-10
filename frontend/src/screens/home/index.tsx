@@ -7,7 +7,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
-import { EDITS_KEY, needsDiscard, type ScenarioEditsState } from '../../api/scenarioEdits.ts'
+import { activateLoaded, EDITS_KEY, needsDiscard, type ScenarioEditsState } from '../../api/scenarioEdits.ts'
 import { noticeAlert } from '../../api/scenarioMgmt.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions } from '../../api/types.ts'
@@ -223,7 +223,7 @@ export default function Home() {
         openScenarioPopupOn(answer.scenario_id, answer.revision_id)
         return
       }
-      appStore.getState().activate(answer.revision_id, answer.period)
+      activateLoaded(queryClient, { revision_id: answer.revision_id, period: answer.period })
       say(answer.notices)
       await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
     } catch (failure) {

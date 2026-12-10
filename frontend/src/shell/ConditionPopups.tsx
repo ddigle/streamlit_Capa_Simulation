@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, useMe } from '../api/client.ts'
 import {
+  activateLoaded,
   discardScenarioEdits,
   forgetEditCopies,
   needsDiscard,
@@ -168,7 +169,7 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
       const done = await fetchActivation(data.picked, chosen, gated && discard)
       // 확인한 불러오기 — 서버 편집본(두 화면)을 먼저 버린다(지금 load_saved_revision 이 활성 시나리오를 새로 짓는 것).
       if (gated) await discardScenarioEdits(queryClient)
-      appStore.getState().activate(done.revision_id, done.period)
+      activateLoaded(queryClient, done)
       alertsStore.getState().ingest(done.notices.map(noticeAlert), currentPage())
       await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
       props.onClose()

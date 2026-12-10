@@ -2,11 +2,10 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client.ts'
 import { fetchActivation, noticeAlert, type Notice, type TableData } from '../../api/scenarioMgmt.ts'
-import { discardScenarioEdits } from '../../api/scenarioEdits.ts'
+import { activateLoaded, discardScenarioEdits } from '../../api/scenarioEdits.ts'
 import type { Blocks, TableBlock } from '../../api/types.ts'
 import { mayOpen, openAddress, targetOf } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
-import { appStore } from '../../state/app.ts'
 import { writeScreenValue } from '../../state/screenValues.ts'
 
 export const SCREEN = 'scenario_management'
@@ -78,7 +77,7 @@ export async function loadRevision(
   try {
     const done = await fetchActivation(scenario, revision, discard)
     if (discard) await discardScenarioEdits(queryClient)
-    appStore.getState().activate(done.revision_id, done.period)
+    activateLoaded(queryClient, done)
     announce(done.notices)
     await queryClient.invalidateQueries({ queryKey: [SCREEN] })
     return null
