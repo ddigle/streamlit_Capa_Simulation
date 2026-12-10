@@ -22,9 +22,15 @@
   끝에 그 수를 적는다.
 - `--strict` — 경고 줄도 실패로 센다. 사람 검수 없이 자동 확인으로 넘기는 웨이브 관문은 이 깃발로
   돈다(그림 꼴 · 지표 색 · 머리 아이콘 · 보이는 글 못 견줌 같은 경고가 조용히 지나가지 않게).
+- `--declared <파일>` — 새 판이 일부러 바꾼 덩이 · 바뀜 꼴 선언
+  (`docs/react/fp_declared.json`). 덩이가 선언에 있고 그 줄의 꼴(견줌 줄 `code`)이 선언 꼴에
+  들 때만 그 줄을 「선언 n」 으로 따로 세고 실패 · 경고 셈과 종료 코드에서 뺀다. 덩이 id 만으로
+  통째 빼지 않는다 — 선언 덩이라도 다른 꼴 줄, 선언 밖 덩이는 그대로다. 값 줄(`<꼴>-values` —
+  `--show-values`)은 제 꼴을 따른다. 덩이가 서지 않음 · 갈래 다름 · 회차 세움 · 서지 않음 표기 ·
+  갈래 모를 다름(`UNDECLARABLE`)은 선언할 수 없다.
 
-종료 코드: 0 실패 줄 없음(정보 · 경고 줄만 — `--strict` 면 정보 줄만) · 1 실패 줄 있음 · 2 파일을
-못 읽음.
+종료 코드: 0 실패 줄 없음(정보 · 경고 줄만 — `--strict` 면 정보 줄만, 선언 줄은 세지 않음) · 1 실패
+줄 있음 · 2 파일(지문 목록 · 선언)을 못 읽음.
 """
 
 from __future__ import annotations
@@ -33,7 +39,7 @@ import argparse
 import json
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -54,12 +60,74 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--strict", action="store_true", help="경고 줄도 실패로 센다(웨이브 관문)")
     parser.add_argument("--registry", type=Path, help="등록표 경로(회차 — 비우면 scripts/…)")
     parser.add_argument(
+        "--declared",
+        type=Path,
+        help="일부러 바꾼 덩이 · 꼴 선언(docs/react/fp_declared.json) — 그 꼴 줄은 따로 센다",
+    )
+    parser.add_argument(
         "--require-filled",
         nargs="*",
         default=(),
         help="두 쪽 모두 있고 비지 않아야 하는 덩이 id(변형 표본이 세운 덩이)",
     )
     return parser.parse_args(argv)
+
+
+DECLARED_SCHEMA = "fp-declared/1"
+DECLARED_FIELDS = frozenset({"block", "shape", "ledger", "why"})
+# 일부러 바꾼 꼴일 수 없는 줄 — 덩이가 한쪽에 없음 · 갈래 다름 · 회차 세움 덩이가 빔 · 서지 않음
+# 표기 덩이가 섬 · 갈래 모를 다름. 이 꼴을 적은 선언 파일은 읽지 않는다(종료 2).
+UNDECLARABLE = frozenset({"missing", "kind", "unfilled", "stood", "other"})
+
+
+def load_declared(text: str) -> dict[str, frozenset[str]]:
+    """선언 파일 → 덩이 id → 선언 꼴(견줌 줄 `code`) 모음. 꼴이 틀리면 ValueError."""
+    data = json.loads(text)
+    if not isinstance(data, dict) or data.get("schema") != DECLARED_SCHEMA:
+        raise ValueError(f"선언 파일 꼴이 아니다(schema {DECLARED_SCHEMA} 아님)")
+    entries = data.get("blocks")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("선언 파일에 blocks 목록이 없다")
+    declared: dict[str, frozenset[str]] = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != DECLARED_FIELDS:
+            raise ValueError(f"선언 줄 칸은 {sorted(DECLARED_FIELDS)} 넷이다 — {entry}")
+        block, shape = entry["block"], entry["shape"]
+        if not isinstance(block, str) or not block or block.startswith("(") or block in declared:
+            raise ValueError(f"선언 덩이 id 가 비었거나 머리 줄이거나 겹친다 — {block!r}")
+        if (
+            not isinstance(shape, list)
+            or not shape
+            or not all(isinstance(code, str) and code for code in shape)
+        ):
+            raise ValueError(f"{block}: 바뀜 꼴(shape)은 비지 않은 꼴 이름 목록이다")
+        refused = sorted(code for code in shape if code in UNDECLARABLE or code.endswith("-values"))
+        if refused:
+            raise ValueError(f"{block}: 선언할 수 없는 꼴 {refused}")
+        ledger, why = entry["ledger"], entry["why"]
+        if (
+            not isinstance(ledger, list)
+            or not ledger
+            or not all(isinstance(i, str) and i for i in ledger)
+        ):
+            raise ValueError(f"{block}: 장부 id(ledger)는 비지 않은 목록이다")
+        if not isinstance(why, str) or not why.strip():
+            raise ValueError(f"{block}: 한 줄 까닭(why)이 비었다")
+        declared[block] = frozenset(shape)
+    return declared
+
+
+def split_declared(
+    findings: Sequence[fp_core.Finding], declared: Mapping[str, frozenset[str]]
+) -> tuple[list[fp_core.Finding], list[fp_core.Finding]]:
+    """(남는 줄, 선언과 꼴이 맞는 줄). 덩이가 선언에 있고 그 줄의 꼴이 선언 꼴에 들 때만 뗀다 —
+    값 줄(`<꼴>-values`)은 제 꼴을 따른다."""
+    kept: list[fp_core.Finding] = []
+    matched: list[fp_core.Finding] = []
+    for finding in findings:
+        shape = declared.get(finding.block, frozenset())
+        (matched if finding.code.removesuffix("-values") in shape else kept).append(finding)
+    return kept, matched
 
 
 def report(
@@ -69,11 +137,12 @@ def report(
     compared: int,
     *,
     strict: bool = False,
+    declared: Sequence[fp_core.Finding] | None = None,
 ) -> dict[str, object]:
     by_block: dict[str, list[dict[str, str]]] = {}
     for finding in findings:
         by_block.setdefault(finding.block, []).append(finding.as_json())
-    return {
+    out: dict[str, object] = {
         "schema": "fp-report/1",
         "left": left.get("header"),
         "right": right.get("header"),
@@ -83,6 +152,13 @@ def report(
         "strict": strict,
         "blocks": by_block,
     }
+    if declared is not None:
+        # 선언과 꼴이 맞아 실패 · 경고 셈에서 뺀 줄 — `--declared` 를 준 판에만 싣는다.
+        apart: dict[str, list[dict[str, str]]] = {}
+        for finding in declared:
+            apart.setdefault(finding.block, []).append(finding.as_json())
+        out["declared"] = {"count": len(declared), "blocks": apart}
+    return out
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -97,6 +173,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         print(f"멈춤 — 지문 목록을 읽지 못했다: {exc}", file=sys.stderr)
         return 2
+    declared: dict[str, frozenset[str]] | None = None
+    if args.declared is not None:
+        try:
+            declared = load_declared(Path(args.declared).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"멈춤 — 선언 파일을 읽지 못했다: {exc}", file=sys.stderr)
+            return 2
     if args.ignore_header:
         right = {**right, "header": {**right["header"], **{
             key: left["header"].get(key)
@@ -139,11 +222,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         round_note = f" · 회차 {round_name}(세움 {len(wanted)} · 서지 않음 {len(quiet)})"
     compared = len(ids if only is None else ids & only)
     both = len(set(left["blocks"]) & set(right["blocks"]) & (ids if only is None else only))
+    apart: list[fp_core.Finding] = []
+    if declared is not None:
+        # 회차 줄까지 모은 뒤에 가른다 — 셈 · 종료 코드는 남는 줄로만.
+        findings, apart = split_declared(findings, declared)
     count = Counter(finding.severity for finding in findings)
     head = (
         f"견준 덩이 {compared} · 두 쪽 모두 {both} · 왼쪽 {len(left['blocks'])} · "
         f"오른쪽 {len(right['blocks'])} · 실패 {count['fail']} · 경고 {count['warn']} · "
-        f"정보 {count['info']}{' · 엄격(경고도 실패)' if args.strict else ''}{round_note}"
+        f"정보 {count['info']}{f' · 선언 {len(apart)}' if declared is not None else ''}"
+        f"{' · 엄격(경고도 실패)' if args.strict else ''}{round_note}"
     )
     if args.show_values:
         # 값 설명 줄(`*-values`)도 실패 · 경고 줄로 서 줄 수가 덩이 수보다 많다 — 깃발 없는 판과
@@ -158,10 +246,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(head)
     for finding in findings:
         print("  " + finding.line())
+    for finding in apart:
+        # 선언 줄 — 실패 덩이 id 를 옮길 때 이 줄은 빼도 되게 표지를 달리한다.
+        print(f"  ◇ {finding.block}: {finding.detail} — 선언")
     if args.json is not None:
         Path(args.json).write_text(
             json.dumps(
-                report(left, right, findings, compared, strict=bool(args.strict)),
+                report(
+                    left,
+                    right,
+                    findings,
+                    compared,
+                    strict=bool(args.strict),
+                    declared=apart if declared is not None else None,
+                ),
                 ensure_ascii=False,
                 indent=1,
             ),

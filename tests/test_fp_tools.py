@@ -631,6 +631,183 @@ def test_compare_cli_exit_codes_and_json_report(
     assert written["failed"] is True and written["strict"] is True
 
 
+# --------------------------------------------------------------------------- 선언(--declared)
+HEADER = {"input": "i", "today": "2026-11-02"}
+BASE = pd.DataFrame({"x": [1, 2, 3], "y": ["a", "b", "c"]})
+
+
+def _manifest(path: Path, blocks: Mapping[str, fp_core.Block]) -> str:
+    path.write_text(json.dumps(fp_core.manifest(HEADER, blocks)), encoding="utf-8")
+    return str(path)
+
+
+def _declared(path: Path, *entries: tuple[str, list[str]], **extra: Any) -> str:
+    blocks = [
+        {"block": block, "shape": shape, "ledger": ["views-0"], "why": "시험 까닭"}
+        for block, shape in entries
+    ]
+    body = {"schema": fp_compare.DECLARED_SCHEMA, "blocks": blocks, **extra}
+    path.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+    return str(path)
+
+
+def _figure(y: list[int], size: int) -> fp_core.Block:
+    return fp_core.figure_block(
+        {"data": [{"type": "bar", "y": y}], "layout": {"font": {"size": size}}}
+    )
+
+
+def test_a_declared_shape_is_counted_apart_and_keeps_strict_green(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """선언 덩이가 선언 꼴(행 차례만)로만 다르면 「선언 n」 으로 따로 세고 --strict 도 0 이다.
+    같은 두 판을 선언 없이 견주면 1 이고 머리 줄에 「선언」 칸이 서지 않는다(깃발 없는 판은
+    그대로)."""
+    turned = BASE.iloc[[2, 0, 1]].reset_index(drop=True)
+    left = _manifest(tmp_path / "l.json", {"t": fp_core.table_block(BASE)})
+    right = _manifest(tmp_path / "r.json", {"t": fp_core.table_block(turned)})
+    declared = _declared(tmp_path / "d.json", ("t", ["row-order"]))
+    report = tmp_path / "rep.json"
+
+    assert fp_compare.main([left, right, "--strict"]) == 1
+    assert "선언" not in capsys.readouterr().out
+    assert (
+        fp_compare.main([left, right, "--strict", "--declared", declared, "--json", str(report)])
+        == 0
+    )
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].endswith("실패 0 · 경고 0 · 정보 0 · 선언 1 · 엄격(경고도 실패)"), out[0]
+    assert out[1] == "  ◇ t: 행 차례만 다름(내용 같음) — 정렬 · 표시순서를 본다 — 선언"
+    written = json.loads(report.read_text(encoding="utf-8"))
+    assert written["failed"] is False and written["blocks"] == {} and written["severity"] == {}
+    assert written["declared"]["count"] == 1
+    assert [f["code"] for f in written["declared"]["blocks"]["t"]] == ["row-order"]
+
+
+def test_a_declared_block_with_another_shape_or_an_undeclared_block_still_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """덩이 id 만으로 통째 숨기지 않는다 — 선언 덩이라도 꼴이 다르면(값 다름 · 그림 값) 실패, 선언
+    밖 덩이도 실패다. 선언 꼴에 든 줄만 따로 센다."""
+    changed = BASE.copy()
+    changed.loc[0, "x"] = 9
+    turned = BASE.iloc[[2, 0, 1]].reset_index(drop=True)
+    left = _manifest(
+        tmp_path / "l.json",
+        {
+            "t": fp_core.table_block(BASE),
+            "u": fp_core.items_block(["p", "q"]),
+            "g": _figure([1], 10),
+        },
+    )
+    declared = _declared(tmp_path / "d.json", ("t", ["row-order"]), ("g", ["figure-style"]))
+
+    other_shape = _manifest(
+        tmp_path / "r1.json",
+        {
+            "t": fp_core.table_block(changed),
+            "u": fp_core.items_block(["p", "q"]),
+            "g": _figure([1], 10),
+        },
+    )
+    assert fp_compare.main([left, other_shape, "--strict", "--declared", declared]) == 1
+    head = capsys.readouterr().out.splitlines()[0]
+    assert "실패 3 · 경고 0 · 정보 0 · 선언 0" in head, head
+
+    outside = _manifest(
+        tmp_path / "r2.json",
+        {"t": fp_core.table_block(turned), "u": fp_core.items_block(["p"]), "g": _figure([1], 10)},
+    )
+    assert fp_compare.main([left, outside, "--strict", "--declared", declared]) == 1
+    out = capsys.readouterr().out
+    assert "실패 1 · 경고 0 · 정보 0 · 선언 1" in out and "  ✗ u: items 다름" in out
+
+    # 한 덩이에 선언 꼴(그림 꼴)과 선언 밖 꼴(그림 값)이 함께 — 그림 꼴 줄만 떼고 그림 값 줄은
+    # 남는다.
+    mixed = _manifest(
+        tmp_path / "r3.json",
+        {
+            "t": fp_core.table_block(BASE),
+            "u": fp_core.items_block(["p", "q"]),
+            "g": _figure([2], 12),
+        },
+    )
+    assert fp_compare.main([left, mixed, "--strict", "--declared", declared]) == 1
+    out = capsys.readouterr().out
+    assert "실패 1 · 경고 0 · 정보 0 · 선언 1" in out and "  ✗ g: 그림 값 다름" in out
+    assert "  ◇ g: 그림 꼴(색 · 글꼴 · 치수)만 다름 — 경고 — 선언" in out
+
+    # 경고 꼴만 다름 — 선언이 그림 값(figure)만 적었으면 --strict 에서 그 경고는 그대로 실패다.
+    styled = _manifest(
+        tmp_path / "r4.json",
+        {
+            "t": fp_core.table_block(BASE),
+            "u": fp_core.items_block(["p", "q"]),
+            "g": _figure([1], 12),
+        },
+    )
+    figure_only = _declared(tmp_path / "d2.json", ("g", ["figure"]))
+    assert fp_compare.main([left, styled, "--strict", "--declared", figure_only]) == 1
+    assert fp_compare.main([left, styled, "--strict", "--declared", declared]) == 0
+
+
+def test_value_lines_follow_their_declared_shape(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--show-values 의 값 줄(`items-values`)은 제 꼴(items)을 따른다 — 선언 꼴이면 함께 따로
+    센다."""
+    left = _manifest(tmp_path / "l.json", {"u": fp_core.items_block(["p", "q"], keep_values=True)})
+    right = _manifest(tmp_path / "r.json", {"u": fp_core.items_block(["p", "z"], keep_values=True)})
+    declared = _declared(tmp_path / "d.json", ("u", ["items"]))
+
+    assert fp_compare.main([left, right, "--show-values", "--declared", declared]) == 0
+    head = capsys.readouterr().out.splitlines()[0]
+    assert "실패 0 · 경고 0 · 정보 0 · 선언 2" in head and "짚힌 덩이 실패 0" in head, head
+
+
+@pytest.mark.parametrize(
+    ("entries", "extra"),
+    [
+        ((("t", ["missing"]),), {}),
+        ((("t", ["kind"]),), {}),
+        ((("t", ["unfilled"]),), {}),
+        ((("t", ["stood"]),), {}),
+        ((("t", ["other"]),), {}),
+        ((("t", ["items-values"]),), {}),
+        ((("t", []),), {}),
+        ((("(머리)", ["header"]),), {}),
+        ((("t", ["row-order"]), ("t", ["items"])), {}),
+        ((("t", ["row-order"]),), {"schema": "fp-declared/0"}),
+        ((), {}),
+    ],
+)
+def test_a_declaration_that_could_hide_a_missing_or_strange_block_is_refused(
+    tmp_path: Path, entries: tuple[tuple[str, list[str]], ...], extra: dict[str, Any]
+) -> None:
+    """덩이가 서지 않음 · 갈래 다름 · 회차 세움 · 서지 않음 표기 · 갈래 모를 다름 · 값 줄 · 머리
+    줄 · 겹친 덩이 · 빈 꼴 · 다른 꼴 이름 · 빈 목록은 선언 파일로 받지 않는다(종료 2)."""
+    left = _manifest(tmp_path / "l.json", {"t": fp_core.table_block(BASE)})
+    declared = _declared(tmp_path / "d.json", *entries, **extra)
+
+    assert fp_compare.main([left, left, "--declared", declared]) == 2
+
+
+def test_a_declaration_line_needs_its_ledger_and_reason(tmp_path: Path) -> None:
+    left = _manifest(tmp_path / "l.json", {"t": fp_core.table_block(BASE)})
+    full = {"block": "t", "shape": ["row-order"], "ledger": ["views-0"], "why": "까닭"}
+    for broken in (
+        {k: v for k, v in full.items() if k != "why"},
+        {**full, "why": " "},
+        {**full, "ledger": []},
+        {**full, "note": "칸 더함"},
+    ):
+        path = tmp_path / "d.json"
+        body = {"schema": fp_compare.DECLARED_SCHEMA, "blocks": [broken]}
+        path.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+        assert fp_compare.main([left, left, "--declared", str(path)]) == 2, broken
+    assert fp_compare.main([left, left, "--declared", str(tmp_path / "없음.json")]) == 2
+
+
 # ---------------------------------------------------------- 2단(지금 앱 화면) — 따로 한 프로세스
 def test_screen_capture_runs_on_the_seed_copy(seed_copy: tuple[Path, Path], tmp_path: Path) -> None:
     """뜨는 파일이 conftest 대역 · 화면 코드가 바뀌어도 도는지 — 내장 시드로 Static Capa 한 판."""
