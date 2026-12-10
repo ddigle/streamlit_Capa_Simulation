@@ -554,7 +554,7 @@ describe('Space 현황 화면', () => {
     expect([...ids]).toEqual(['EQ-05:D-rebuilt'])
   })
 
-  it('층 사용을 고칠 수 없게 되면 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를 곁과 알림창(FL-03)에 한 번 알린다', async () => {
+  it('층 사용을 고칠 수 없게 되면 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를 알림창(FL-03)에만 한 번 알린다 — 층 목록 곁 상자는 서지 않는다', async () => {
     floorLocked = true
     screenValues.setState({
       values: { 'space_status::floorState.editing': true, 'space_status::floorState.draft': { 'C1-1F': 'UNUSED', 'C1-2F': 'NOT_LINE' } },
@@ -562,7 +562,8 @@ describe('Space 현황 화면', () => {
     const { view, notices } = setup()
     // 저장본(C5 6F 비활성)과 견준 바뀐 층 — C1 1F · C1 2F 를 끄고 C5 6F 를 켠 셋.
     const dropped = '층 사용을 고칠 수 없게 되어 저장하지 않은 층 3개의 편집을 버렸습니다.'
-    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain(dropped))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'FL-03')).toBe(true))
+    expect(view.queryByTestId('capa-space-floor-notice')).toBeNull()
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
     expect(screenValues.getState().values['space_status::floorState.editing']).toBe(false)
     expect(view.queryByTestId('capa-space-floor-edit')).toBeNull()
@@ -571,6 +572,7 @@ describe('Space 현황 화면', () => {
     act(() => screenValues.getState().set('space_status::compare', true))
     await waitFor(() => expect(requested.some((line) => line.includes('/space/fab/view') && line.includes('compare=1'))).toBe(true))
     expect(notices.filter((notice) => notice.code === 'FL-03')).toHaveLength(1)
+    expect(view.queryByTestId('capa-space-floor-notice')).toBeNull()
   })
 
   it('잃을 것이 있는 잠긴 세션 — 「최신 rM 불러오기」 는 팝오버 안 체크 뒤이고, 잠긴 동안 풍선이 체크가 푼다고 말한다', async () => {

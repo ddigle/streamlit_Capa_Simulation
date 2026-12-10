@@ -942,8 +942,8 @@ fab_save_blocked = showing_sample
 # 층 사용 편집 초안은 위젯 밖 칸이라 다른 화면에 다녀와도 남는다(2026-11-19 보드 m19-e2e-space-leave
 # (나)). FAB 회차마다 층 목록 · 층 바로 가기를 그리기 전에 되살아난 초안을 거른다 — 더는 고칠 수
 # 없게 됐거나(등급 · 가정 설비 시나리오 · 샘플 화면) 다녀온 사이 남이 저장했으면 버린다. 바뀐 층이
-# 있던 초안을 버린 회차는 회차 끝에 그 수를 알림 칸에 담고 앱 머리(탭 점 · 변경 칩)를 새로 그리려 한
-# 번 더 돈다(알림은 다시 돈 회차에 선다).
+# 있던 초안을 버린 회차는 회차 끝에 그 수를 담고 앱 머리(탭 점 · 변경 칩)를 새로 그리려 한 번 더
+# 돈다(알림은 다시 돈 회차에 알림창 · Alarm 으로만 선다).
 floor_dropped = (
     settle_floor_state_draft(
         floor_states,
@@ -3457,8 +3457,8 @@ SPACE_DIALOG_HOST.render(
     {value: body for value, (body, _) in LEVEL_DIALOGS.items()} if layer_active else {},
     widget_keys={value: keys for value, (_, keys) in LEVEL_DIALOGS.items()},
 )
-# 되살아난 층 사용 초안을 버린 회차 — 버린 수를 다음 회차 알림 칸에 담는다(아래 어느 다시 돌기보다
-# 먼저 — 담기 전에 끊기면 말없이 버린 꼴이 된다).
+# 되살아난 층 사용 초안을 버린 회차 — 버린 수를 다음 회차 알림창 몫으로 담는다(아래 어느 다시
+# 돌기보다 먼저 — 담기 전에 끊기면 말없이 버린 꼴이 된다).
 if floor_dropped is not None:
     queue_floor_state_notice(floor_dropped)
 # 남의 저장으로 앱 머리(변경 칩 · 화면 탭 점)가 센 편집을 버린 회차 — 머리를 새로 그리려 한 번 더

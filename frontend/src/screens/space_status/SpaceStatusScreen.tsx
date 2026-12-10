@@ -765,7 +765,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   )
 
   // 층 사용을 고칠 수 없게 되면(등급이 내려감 · 가정 설비 시나리오로 옮김) 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를
-  // 알린다(지금 화면 `editable` 거름 · FLOOR_DROPPED_LOCKED). 되돌려 같아진 초안은 말없이 걷는다.
+  // 알림창 · Alarm 으로만 알린다(지금 화면 `editable` 거름 · FLOOR_DROPPED_LOCKED · `queue_floor_state_notice` — 그 자리에 고칠
+  // 입력이 없는 상태 글이라 층 목록 곁에는 남기지 않는다, 설계 규칙 UI-NTF-03). 되돌려 같아진 초안은 말없이 걷는다.
   const floorToggle = screen?.floorList.toggle
   useEffect(() => {
     if (!floorToggle || (floorToggle.visible && floorToggle.lock === null)) return
@@ -777,8 +778,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     // 서버가 알린 등급 · 설비 시나리오(바깥 상태)에 맞춰 초안을 걷는 동기화다 — 렌더에서 셀 값이 아니다.
     // oxlint-disable-next-line react/set-state-in-effect
     forgetFloorDraft()
-    if (count > 0 && floorToggle.dropped) showFloorNotice('warning', floorToggle.dropped.replace('{count}', String(count)))
-  }, [floorToggle, floorEditing, floorDraft, floorEditor.data, floorEditor.isFetching, forgetFloorDraft, showFloorNotice])
+    if (count > 0 && floorToggle.dropped) notify('warning', FLOOR_NOTICE_CODES.warning, floorToggle.dropped.replace('{count}', String(count)))
+  }, [floorToggle, floorEditing, floorDraft, floorEditor.data, floorEditor.isFetching, forgetFloorDraft, notify])
 
   const floors = meta?.floors ?? []
   const jumpOptions = floors.filter((floor) => floor.selectable).map((floor) => floor.label)

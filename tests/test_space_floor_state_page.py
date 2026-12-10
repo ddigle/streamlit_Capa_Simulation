@@ -16,7 +16,7 @@ from typing import Any
 import duckdb
 import pandas as pd
 import pytest
-from alert_marks import infos, successes
+from alert_marks import flashed, infos, successes
 from source_sites import ends_as_sentence
 from streamlit.proto.GapSize_pb2 import GapSize
 from streamlit.proto.WidgetStates_pb2 import WidgetStates
@@ -1662,13 +1662,23 @@ def test_the_switch_callback_with_a_real_off_still_drops_the_draft(tmp_path: Pat
     clear_equipment_repository()
 
 
+def _told_once_without_a_box(app: AppTest, text: str) -> str:
+    """버린 초안 알림이 알림창 · Alarm 표지에만 한 번 실렸고 층 목록 곁 상자는 없다 — 표지 id."""
+    assert not list(app.warning)
+    notes = [item.note for item in flashed(app, "warning") if item.value == text and item.note]
+    assert [(note["code"], note["origin"]) for note in notes] == [
+        ("FL-03", space_floor_list.NOTICE_KEY)
+    ]
+    return str(notes[0]["id"])
+
+
 def test_another_save_while_away_rebuilds_the_draft_and_says_how_many_floors_it_dropped(
     tmp_path: Path,
 ) -> None:
     """떠나 있는 사이 남이 층 사용을 저장했으면 돌아온 회차에 옛 초안을 되살리지 않는다 — 편집은
-    켜진 채 최신 저장본으로 다시 세우고 버린 층 수를 알림 칸 · 알림창으로 한 번 알린다(입력 비가동
-    「… 버렸습니다」 와 같은 꼴, 설계 규칙 UI-STA-05). 버린 회차는 한 번 더 돌아 머리 점 · 칩도 그
-    회차에 걷힌다. 남의 저장은 그대로다."""
+    켜진 채 최신 저장본으로 다시 세우고 버린 층 수를 알림창 · Alarm 으로만 한 번 알린다(곁 상자
+    없음 — 설계 규칙 UI-STA-05 · UI-NTF-03). 버린 회차는 한 번 더 돌아 머리 점 · 칩도 그 회차에
+    걷힌다. 남의 저장은 그대로다."""
     database = _database(tmp_path)
     app, tables = _roundtrip(database)
     _leave(app, tables)
@@ -1678,8 +1688,7 @@ def test_another_save_while_away_rebuilds_the_draft_and_says_how_many_floors_it_
 
     _come_back(app, tables)
     dropped = space_floor_list.FLOOR_DROPPED_SAVED.format(count=6)
-    warnings = [item.value for item in app.warning]
-    assert warnings.count(dropped) == 1, warnings
+    told = _told_once_without_a_box(app, dropped)
     assert app.toggle(key=EDIT_TOGGLE_KEY).value
     assert app.session_state[DRAFT_KEY] == {"C4 6F": "NOT_LINE"}
     assert app.session_state[BASE_KEY][0] == 1
@@ -1688,7 +1697,9 @@ def test_another_save_while_away_rebuilds_the_draft_and_says_how_many_floors_it_
 
     tables.run()
     _ok(app)
-    assert dropped not in [item.value for item in app.warning]
+    assert not list(app.warning)
+    # 다음 회차는 새로 내지 않는다(끊긴 회차 대비로 다시 보내는 표지는 같은 id 다).
+    assert {item.note["id"] for item in flashed(app, "warning") if item.note} <= {told}
     assert _states(database) == {("C4", "6F"): "NOT_LINE"}
     clear_equipment_repository()
 
@@ -1721,8 +1732,9 @@ def test_losing_the_right_to_edit_drops_the_draft_and_says_how_many_floors(
     tmp_path: Path,
 ) -> None:
     """층 사용을 고칠 수 없는 화면 등급이 되면(관리자 아래 · 「이 등급으로 보기」) 떠나 있는 동안
-    점 · 칩을 세지 않고, Space 에 오면 편집을 끄고 초안을 버린 뒤 버린 층 수를 알린다(가정 설비
-    시나리오 · 샘플 화면도 같은 거름 — `editable`)."""
+    점 · 칩을 세지 않고, Space 에 오면 편집을 끄고 초안을 버린 뒤 버린 층 수를 알림창 · Alarm 으로만
+    알린다(가정 설비 시나리오 · 샘플 화면도 같은 거름 — `editable`). 곁에 글이 없어 보기 모드 알림
+    칸의 틈도 서지 않는다."""
     database = _database(tmp_path)
     app, tables = _roundtrip(database)
     app.session_state["test_viewer"] = True
@@ -1731,9 +1743,8 @@ def test_losing_the_right_to_edit_drops_the_draft_and_says_how_many_floors(
     assert app.session_state["marks_before_page"] == {}
 
     _come_back(app, tables)
-    dropped = space_floor_list.FLOOR_DROPPED_LOCKED.format(count=6)
-    warnings = [item.value for item in app.warning]
-    assert warnings.count(dropped) == 1, warnings
+    _told_once_without_a_box(app, space_floor_list.FLOOR_DROPPED_LOCKED.format(count=6))
+    assert not [node for node in _view_notices(app) if _is_space(node)]
     assert EDITING_KEY not in app.session_state
     assert DRAFT_KEY not in app.session_state and BASE_KEY not in app.session_state
 

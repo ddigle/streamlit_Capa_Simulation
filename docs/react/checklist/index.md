@@ -4,14 +4,14 @@
 
 - **무엇.** 지금 앱의 화면 시험(AppTest)이 지키던 「무엇이 보이면 정상」 을 화면마다 모았다. React 로 옮긴 화면의 끝 조건(머리 없는 브라우저 확인 · 검수)으로 쓴다. 판정 문장이 몸통, 설계 규칙 id 는 묶음 머리다.
 - **범위.** AppTest 에 닿는 `test_` 함수 전부 3230개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2875개(확신 상 · 중이 하나라도 있는 것 1751 · 하뿐인 것 1124 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 355개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
-- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7947개 — 그 가운데 화면에서 찾을 글 · 요소 6272개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2272개 · 손으로(문장으로) 볼 항목 642개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
+- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7948개 — 그 가운데 화면에서 찾을 글 · 요소 6273개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2273개 · 손으로(문장으로) 볼 항목 642개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
 - **꼴.** 화면마다 `<화면 id>.json`(기계용 — 머리 없는 브라우저 확인이 읽음) · `<화면 id>.md`(사람용). 칸 뜻은 `index.json` 의 `fields`. 줄 번호 · 펼친 수 · 날짜는 싣지 않는다.
 
 ## 화면
 
 | 화면 id | 이름 | 항목 | 상 | 중 | 하 | 화면에서 찾을 것 있음 | 손으로 | 파일 |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| `home` | HOME | 608 | 24 | 246 | 338 | 388 | 142 | [home.md](home.md) · [home.json](home.json) |
+| `home` | HOME | 608 | 24 | 246 | 338 | 389 | 142 | [home.md](home.md) · [home.json](home.json) |
 | `capa_chatbot` | Capa Chatbot (구현중) | 23 | 5 | 13 | 5 | 12 | 6 | [capa_chatbot.md](capa_chatbot.md) · [capa_chatbot.json](capa_chatbot.json) |
 | `scenario_management` | 시나리오 관리 | 418 | 24 | 96 | 298 | 295 | 87 | [scenario_management.md](scenario_management.md) · [scenario_management.json](scenario_management.json) |
 | `static_capa` | Static Capa | 21 | 2 | 9 | 10 | 18 | 2 | [static_capa.md](static_capa.md) · [static_capa.json](static_capa.json) |
@@ -24,7 +24,7 @@
 | `required_shortening` | 필요 단축 일정 | 124 | 4 | 80 | 40 | 85 | 27 | [required_shortening.md](required_shortening.md) · [required_shortening.json](required_shortening.json) |
 | `constraint_simulation` | 제약 시뮬레이션 | 109 | 4 | 83 | 22 | 93 | 10 | [constraint_simulation.md](constraint_simulation.md) · [constraint_simulation.json](constraint_simulation.json) |
 | `available_equipment_status` | 가용설비 현황 | 475 | 56 | 260 | 159 | 326 | 100 | [available_equipment_status.md](available_equipment_status.md) · [available_equipment_status.json](available_equipment_status.json) |
-| `space_status` | Space 현황 | 493 | 40 | 243 | 210 | 349 | 88 | [space_status.md](space_status.md) · [space_status.json](space_status.json) |
+| `space_status` | Space 현황 | 493 | 40 | 243 | 210 | 350 | 88 | [space_status.md](space_status.md) · [space_status.json](space_status.json) |
 | `actual_efficiency` | 효율 실적 (구현중) | 14 | 3 | 0 | 11 | 7 | 7 | [actual_efficiency.md](actual_efficiency.md) · [actual_efficiency.json](actual_efficiency.json) |
 | `actual_upeh` | UPEH 실적 (구현중) | 13 | 2 | 0 | 11 | 7 | 6 | [actual_upeh.md](actual_upeh.md) · [actual_upeh.json](actual_upeh.json) |
 | `yield_actual` | 수율 실적 (구현중) | 12 | 1 | 0 | 11 | 7 | 5 | [yield_actual.md](yield_actual.md) · [yield_actual.json](yield_actual.json) |
@@ -55,7 +55,7 @@
 | UI-TXT-08 | 해당이 없으면 아무것도 그리지 않는다 | MUST · 확정 | 11 | `home` · `scenario_management` · `reference_data` · `calculation_result` · `available_equipment_status` · `space_status` · `admin_area` | 문제가 없는 날 이 자리는 비는가? 이 목록은 조건의 내역인가, 사람이 처리할 대상 · 기록 · 결과인가? |
 | UI-NTF-01 | 알림은 한 꼴 · 한 길 | MUST · 확정 | 2 | `scenario_management` · `static_capa` | 이 알림은 등록부 코드가 있나? 알림창 말고 다른 꼴로 서는 까닭이 있나? 이 팝업은 닫는 회차에 알림 표지를 쓰나 — 쓰면 앱 전체로 닫나? 방금 누른 동작의 결과면 버튼 곁 결과 길(`queue_flash`)로 내 넘침에서 걷히지 않나? |
 | UI-NTF-02 | 상태 경고는 자리에 세우지 않는다 | MUST · 확정 | 24 | `home` · `scenario_management` · `process_capa_detail` · `required_shortening` · `constraint_simulation` · `available_equipment_status` · `space_status` · `admin_area` | 이 글은 조건이 사라지면 같이 사라지나? 그렇다면 상태다 — 알림으로. 고칠 입력이 다른 화면이면 그 줄이 그 화면을 열고, 전문만 읽어도 어느 화면의 일인지 아나? |
-| UI-NTF-03 | 동작 결과는 알림창 하나로 | MUST · 확정 | 34 | `home` · `scenario_management` · `reference_data` · `required_shortening` · `constraint_simulation` · `available_equipment_status` · `space_status` · `admin_area` · `voc` · `_shared` | 사용자가 그 자리에서 고쳐야 할 것이 있나? 없으면 알림창. |
+| UI-NTF-03 | 동작 결과는 알림창 하나로 | MUST · 확정 | 35 | `home` · `scenario_management` · `reference_data` · `required_shortening` · `constraint_simulation` · `available_equipment_status` · `space_status` · `admin_area` · `voc` · `_shared` | 사용자가 그 자리에서 고쳐야 할 것이 있나? 없으면 알림창. |
 | UI-NTF-04 | 확인 · 조치 알림에는 로그 + 복사 | MUST · 확정 | 2 | `scenario_management` · `process_capa_detail` | 이 알림을 받은 사람이 메신저로 넘기면 받는 쪽이 원인을 찾을 수 있나? |
 | UI-NTF-05 | 문제는 숨기지 않는다 — 자리를 옮길 뿐 | MUST · 확정 | 5 | `scenario_management` · `reference_data` · `calculation_result` · `constraint_simulation` · `space_status` | 이 경고를 걷은 뒤에도 사용자가 이 문제를 알 길이 있나? |
 | UI-NTF-06 | 알림 짧은 글은 무엇을 · 어디서 | SHOULD · 확정 | 6 | `home` · `scenario_management` · `reference_data` · `required_shortening` · `available_equipment_status` · `space_status` | 이 짧은 글만 읽고 어디로 갈지 아나? |
