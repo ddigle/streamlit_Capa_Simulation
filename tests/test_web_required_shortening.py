@@ -380,6 +380,37 @@ def test_the_equipment_scenario_condition_is_plain_text(host: Any) -> None:
     assert name in value and "\\" not in value, value
 
 
+def test_the_baseline_refusal_names_the_assumption_scenario_as_typed(host: Any) -> None:
+    """가정 설비 시나리오로 연 회차의 기준선 거절은 새 화면이 평글로 그린다(저장 단추 풍선 ·
+    「이번 주 값 넣기」 풍선 · 저장 거절 글) — 이름의 구두점이 막음 역슬래시 없이 그대로다."""
+    repository = _equipment()
+    release = repository.latest_equipment_release()
+    assert release is not None
+    name = "가정 (v1.2-A) a_b"
+    made = repository.clone_equipment_scenario(
+        release.schedule_revision_id, name=name, created_by="DEMO"
+    )
+    clear_equipment_repository()
+    pair = f"{made.equipment_scenario_id}:{made.latest_schedule_revision_id}"
+    response = http(host, "GET", f"{VIEW}?{DAY}", headers={"x-capa-eq": pair})
+    blocks = json.loads(response.body)["data"]["blocks"]
+    save = blocks["required_shortening/save"]
+    fill = blocks["required_shortening/cumulative"]["fill"]["help"]
+    posted = http(
+        host,
+        "POST",
+        f"/api/v1/shortening/baselines?{DAY}",
+        headers={"content-type": "application/json", "x-capa-eq": pair},
+        body=json.dumps({"name": "A", "token": save["token"]}).encode("utf-8"),
+    )
+    body = json.loads(posted.body)
+
+    assert posted.status == 200 and body["data"]["result"] == "refused", body
+    shown = [save["refusal"], fill, body["data"]["message"], body["alerts"][0]["full"]]
+    for text in shown:
+        assert f"「{name}」" in text and "\\" not in text, text
+
+
 def test_a_baseline_freezes_the_plan_it_was_shown_and_refuses_a_changed_one(host: Any) -> None:
     from capa_simulation.persistence.equipment_cache import load_shortening_baselines
 

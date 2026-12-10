@@ -1949,6 +1949,7 @@ def baseline_refusal(opened: Opened) -> str | None:
     편집본(`draft:<번호>`)으로 돌므로 그 편집이 있으면 지금처럼 거절한다 — 기준선은 모두가 보는 고칠
     수 없는 기록인데 그 편집은 이 탭에만 있다. UPEH 가정은 걸 구간이 있을 때만 든다(지금
     `_save_context` 의 `assumption.active`)."""
+    from capa_simulation.api.admin_area import caption_text
     from capa_simulation.components.equipment_scenario_status import baseline_equipment_refusal
 
     if opened.no_units:
@@ -1957,6 +1958,10 @@ def baseline_refusal(opened: Opened) -> str | None:
             "마스터에서만 만듭니다."
         )
     refusal = baseline_equipment_refusal(opened.session)
+    if refusal is not None:
+        # 지금 까닭은 마크다운 자리 몫이라 시나리오 이름을 막아 둔다 — 새 화면은 단추 풍선 · 넣기
+        # 풍선 · 저장 거절 글을 평글로 그린다.
+        refusal = caption_text(refusal)
     if refusal is None and opened.assumption is not None and opened.assumption.active:
         refusal = (
             f"UPEH 가정 {opened.assumption.percent}% 가 켜져 있어 기준선을 저장하지 않습니다 — "
