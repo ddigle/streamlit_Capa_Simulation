@@ -49,7 +49,7 @@ from web_sso_support import (
 )
 
 from capa_simulation import settings
-from capa_simulation.api import calc_entry
+from capa_simulation.api import calc_entry, shell_texts
 from capa_simulation.api.app import api_app
 from capa_simulation.api.host import create_host
 from capa_simulation.auth import grades, runtime
@@ -336,3 +336,16 @@ def test_each_open_kind_has_its_static_evidence() -> None:
         if not fine:
             wrong[key] = (kind, found)
     assert wrong == {}
+
+
+def test_posts_that_tell_the_reader_to_retry_write_nothing() -> None:
+    """서버 답을 받지 못한 POST 가운데 「잠시 뒤 다시 시도하세요」(`lostRead`)로 말하는 창구
+    (`shell_texts.READ_POSTS`)는 실제로 있는 POST 이고 저장소 · 파일 쓰기 흔적이 없다 — 저장됐을 수
+    있는 쓰기를 다시 누르라고 하지 않는다. 읽기만 하는 POST 는 모두 그 목록에 있다."""
+    routes = {path: route for method, path, route in _writes() if method == "POST"}
+    assert set(shell_texts.READ_POSTS) <= set(routes)
+    assert {path for (_method, path), kind in VIEWER_OPEN.items() if kind == POST_READ} <= set(
+        shell_texts.READ_POSTS
+    )
+    found = {path: _evidence(routes[path].endpoint) for path in shell_texts.READ_POSTS}
+    assert {path: marks for path, marks in found.items() if marks["repo"] or marks["direct"]} == {}

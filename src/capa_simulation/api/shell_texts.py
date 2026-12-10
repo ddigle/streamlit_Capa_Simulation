@@ -7,7 +7,8 @@
 에서 고른 글에 이 표들을 합쳐 껍데기 목록 `texts.tabs` · `texts.alarm` 으로 싣는다(열쇠가 지금 글과
 겹치면 생성기가 멈춘다). 세션 띠 글(`SESSION_TEXT`)은 서버에 닿지 않을 때도 서야 해서 껍데기 목록이
 아니라 `scripts/export_session_texts.py` 가 화면 생성물(`frontend/src/text/gen/session.ts`)로
-싣는다. 낱말은 이 한 곳에서 정한다(UI-TXT-06).
+싣는다 — 서버 답을 받지 못한 요청 하나의 글 둘(`lostRead` · `lostWrite`)과 그 가름(`READ_POSTS`)도
+같다. 낱말은 이 한 곳에서 정한다(UI-TXT-06).
 """
 
 from __future__ import annotations
@@ -47,4 +48,37 @@ SESSION_TEXT: Final[dict[str, str]] = {
     # 글(보드 7 (가) — 새 앱 몫). 다시 받는 동안은 서버 거절 글(`heavy_gate.BUSY_TEXT`)을 그대로
     # 싣고, 멈추면 이 글과 같은 「다시 시도」 단추(그 읽기만 다시 받는다).
     "busyStopped": "요청이 몰려 화면 값을 받지 못했습니다 — 서버는 떠 있습니다.",
+    # 요청 하나가 서버 답을 받지 못했을 때(망 끊김 · 시간 초과 · 앞단이 대신 답한 5xx) 그 요청을
+    # 보낸 자리의 글 — 브라우저 원문(「Failed to fetch」 등) 대신(화면 fetch 감싸개
+    # `api/writeWatch`). 쓰기는 서버가 받은 뒤 답만 끊겼을 수 있어 저장 안 됨이라고 단정하지
+    # 않는다. 「적용」 은 저장이 아니라 두 낱말을 함께 적는다.
+    "lostRead": "서버에 닿지 못했습니다 — 잠시 뒤 다시 시도하세요.",
+    "lostWrite": "서버 답을 받지 못해 저장 · 적용됐는지 알 수 없습니다 — 다시 불러와 확인하세요.",
 }
+
+# 저장도 적용도 하지 않는 POST 창구 — 읽기 · 편집본 열기 · 고르기라 다시 보내도 저장본 · 적용이
+# 그대로다. 답을 받지 못하면 `lostRead` 다. 여기 없는 쓰기는 모두 `lostWrite` 다(모르면 조심하는
+# 쪽).
+READ_POSTS: Final[tuple[str, ...]] = (
+    "/admin/access-list/reread",
+    "/admin/notice/check",
+    "/equipment/drafts",
+    "/equipment/drafts/{draft_id}/import/preview",
+    "/equipment/drafts/{draft_id}/load",
+    "/equipment/drafts/{draft_id}/new-unit/check",
+    "/equipment/drafts/{draft_id}/new-unit/copy",
+    "/equipment/manual-downtime/draft",
+    "/grid-drafts",
+    "/plan/workspaces",
+    "/plan/workspaces/{ws}/grids/{table}",
+    "/profiles/past-data/parse",
+    "/reference-data/grids",
+    "/scenario-mgmt/list",
+    "/scenario-mgmt/register/catalog",
+    "/scenario-mgmt/register/catalog/pick",
+    "/scenario-mgmt/register/catalog/view",
+    "/scenario-mgmt/register/csv/inspect",
+    "/space/floors/{floor}/print-note",
+    "/space/floors/{floor}/sheet-check",
+    "/tools/qual-deadline",
+)

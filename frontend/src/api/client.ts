@@ -14,7 +14,8 @@ export type Envelope<T> = { data: T; alerts: unknown[]; versions: Record<string,
 
 export class ApiError extends Error {
   readonly status: number
-  readonly kind: 'http' | 'not-api'
+  /** 'lost' 는 서버 답을 받지 못한 요청이다(api/lostAnswer). */
+  readonly kind: 'http' | 'not-api' | 'lost'
   /** 창구 거절 본문의 코드 · 사람이 읽는 글(봉투 꼴 `{error, message}` — 없으면 null). */
   readonly code: string | null
   readonly detail: string | null
@@ -25,7 +26,7 @@ export class ApiError extends Error {
 
   constructor(
     status: number,
-    kind: 'http' | 'not-api',
+    kind: 'http' | 'not-api' | 'lost',
     code: string | null = null,
     detail: string | null = null,
     failure: { kind: string; line: string } | null = null,

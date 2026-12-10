@@ -5,8 +5,10 @@
 // 적용 · 저장 · 버리기 · Space 적용). 화면마다 쓰기 함수가 따로라(편집 표 · Space 섬 · 화면 api) 한 곳(fetch)에서 본다.
 // 같은 자리에서 「창구가 처리 못 한 오류」 봉투(500 · code 'unhandled' — 서버 UnhandledGate)를 읽어, 쓰기 · POST 읽기면 그 요청을 보낸 화면 탭에
 // 적는다(state/screenFailures — 화면 칸이 멈춤 판으로 바꾼다, 지금 page_failure_card). 봉투는 부른 쪽이 답을 받기 **전에** 읽는다.
+// 서버 답을 받지 못한 요청(망 끊김 · 앞단 5xx · 본문이 끊김)은 여기서 쉬운 한 문장을 실은 오류로 바꿔 던진다(api/lostAnswer).
 import { createStore } from 'zustand'
 import { noteLastFailure, noteScreenFailure, type UnhandledFailure } from '../state/screenFailures.ts'
+import { answeredByApp, lostOf, settleBody } from './lostAnswer.ts'
 import { accountStopOf, noteAccountChanged, noteFailure, noteResponse } from './sessionBand.ts'
 
 export const writeStore = createStore<{ count: number; pending: number }>()(() => ({ count: 0, pending: 0 }))
@@ -155,7 +157,7 @@ export function watchFetch(original: typeof fetch): typeof fetch {
       } catch (error) {
         // 망 끊김 — 세션 띠가 서버를 다시 물어 가른다(받기 취소는 세지 않는다 — api/sessionBand).
         noteFailure(url, error)
-        throw error
+        throw lostOf(method, url, error)
       }
       // 창구 답을 세션 띠 표지로 가른다(401 · 시작 임시 응답 · 앱이 아닌 답 — api/sessionBand). 가르기만 하고 묻지 않는다.
       noteResponse(url, response)
@@ -171,7 +173,9 @@ export function watchFetch(original: typeof fetch): typeof fetch {
           else if (tab !== null) noteScreenFailure(tab, failure)
         }
       }
-      return response
+      // 앞단이 대신 답한 5xx 는 위 표지를 모두 적은 뒤 던진다.
+      if (!answeredByApp(url, response)) throw lostOf(method, url, null, response.status)
+      return await settleBody(method, url, response)
     } finally {
       if (lights) writeStore.setState({ pending: Math.max(0, writeStore.getState().pending - 1) })
     }

@@ -2,10 +2,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { watchFetch } from '../../api/writeWatch.ts'
 import type { ComponentArgs, EditorModule } from '../../space/bridge.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
 import { screenValues } from '../../state/screenValues.ts'
+import { SESSION } from '../../text/gen/session.ts'
 import type { FloorStateEditor } from './api.ts'
 import { buildingState, cellText, changedCount, savedDraft } from './FloorList.tsx'
 import { fuzzyFilter, hasMatch } from './fuzzy.ts'
@@ -806,8 +808,11 @@ describe('Space 현황 화면', () => {
     expect(notices.filter((notice) => notice.code === 'FL-03')).toHaveLength(1)
   })
 
-  it('층 목록 알림 칸 — 층 사용 저장 요청이 닿지 못하면 곁에 오류를 남기고 알림창(FL-04)에도 한 번만 낸다', async () => {
+  it('층 목록 알림 칸 — 층 사용 저장 요청이 답을 받지 못하면 브라우저 원문 대신 저장 여부를 모른다는 글을 곁에 남기고 알림창(FL-04)에도 한 번만 낸다', async () => {
     floorAnswers = [new TypeError('Failed to fetch')]
+    // 앱은 fetch 를 감싸 둔다(main.tsx installWriteWatch) — 글은 그 한 곳이 바꾼다(api/lostAnswer).
+    vi.stubGlobal('fetch', watchFetch(window.fetch))
+    const lost = SESSION.texts.lostWrite
     const { view, notices } = setup()
     await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
     fireEvent.click(view.getByTestId('capa-space-floor-edit'))
@@ -817,8 +822,8 @@ describe('Space 현황 화면', () => {
     await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
     const before = notices.length
     fireEvent.click(view.getByTestId('capa-space-floor-save'))
-    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain('Failed to fetch'))
-    expect(notices.slice(before).map((notice) => [notice.code, notice.kind, notice.text])).toEqual([['FL-04', 'error', 'Failed to fetch']])
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain(lost))
+    expect(notices.slice(before).map((notice) => [notice.code, notice.kind, notice.text])).toEqual([['FL-04', 'error', lost]])
     expect(view.getByText('바뀐 층 1개')).toBeTruthy()
   })
 

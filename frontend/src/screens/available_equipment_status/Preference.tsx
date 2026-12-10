@@ -121,7 +121,7 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
       loaded.sender.reset(state)
       setFlash(null)
     } catch (error) {
-      setFlash({ kind: 'error', text: error instanceof GridServerError ? error.message : TEXT.failed })
+      setFlash({ kind: 'error', text: error instanceof ApiError || error instanceof GridServerError ? error.message : TEXT.failed })
     }
   }, [loaded])
 
