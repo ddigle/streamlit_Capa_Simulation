@@ -22,15 +22,20 @@
   끝에 그 수를 적는다.
 - `--strict` — 경고 줄도 실패로 센다. 사람 검수 없이 자동 확인으로 넘기는 웨이브 관문은 이 깃발로
   돈다(그림 꼴 · 지표 색 · 머리 아이콘 · 보이는 글 못 견줌 같은 경고가 조용히 지나가지 않게).
-- `--declared <파일>` — 새 판이 일부러 바꾼 덩이 · 바뀜 꼴 선언
-  (`docs/react/fp_declared.json`). 덩이가 선언에 있고 그 줄의 꼴(견줌 줄 `code`)이 선언 꼴에
-  들 때만 그 줄을 「선언 n」 으로 따로 세고 실패 · 경고 셈과 종료 코드에서 뺀다. 덩이 id 만으로
-  통째 빼지 않는다 — 선언 덩이라도 다른 꼴 줄, 선언 밖 덩이는 그대로다. 값 줄(`<꼴>-values` —
-  `--show-values`)은 제 꼴을 따른다. 덩이가 서지 않음 · 갈래 다름 · 회차 세움 · 서지 않음 표기 ·
-  갈래 모를 다름(`UNDECLARABLE`)은 선언할 수 없다.
+- `--declared <파일>` — 새 판이 일부러 바꾼 덩이 선언(`docs/react/fp_declared.json` — 덩이 ·
+  꼴 · 좁힘 · 회차 · 장부 id · 까닭). 덩이가 선언에 있고 그 줄의 꼴(견줌 줄 `code`)이 선언 꼴이며
+  좁힘이 맞을 때만 그 줄을 「선언 n」(`◇` 줄 수)으로 따로 세고 실패 · 경고 셈과 종료 코드에서
+  뺀다. 좁힘 — `figure` 는 trace 수가 같고 `same` 자리 trace 가 그대로, 항목 꼴(`items` ·
+  `text` …)은 빠진 · 새 항목 digest 가 `left_only` · `right_only` 와 같음, `rounds` 를 적었으면
+  그 회차 판에서만. 덩이 id 만으로 통째 빼지 않는다 — 선언 덩이라도 다른 꼴 · 좁힘 밖 줄과 선언
+  밖 덩이는 그대로다. 이 판은 줄마다 꼴 이름을 대괄호에 싣고(`✗ <id> [figure]: …`), 좁힘을
+  벗어난 줄은 까닭 낱말을 붙인다(`[figure:same]` — `round` · `n` · `same` · `only`). 값
+  줄(`<꼴>-values`)은 제 꼴을 따른다. 좁힐 칸이 없는 꼴(덩이가 서지 않음 · 갈래 다름 · 회차 줄 ·
+  값 줄 · 열 · 행 값 따위 — `NARROWING` 밖)은 선언할 수 없다.
 
-종료 코드: 0 실패 줄 없음(정보 · 경고 줄만 — `--strict` 면 정보 줄만, 선언 줄은 세지 않음) · 1 실패
-줄 있음 · 2 파일(지문 목록 · 선언)을 못 읽음.
+종료 코드: 0 실패 줄 없음(정보 · 경고 줄만 — `--strict` 면 정보 줄만, 선언 줄은 세지 않음) · 1
+실패 줄 있음 · 2 못 읽음 · 못 띄움(지문 목록 · 선언 · 등록표에 없는 회차 · 깃발 오타 — 멈춤 줄은
+파일 자리를 싣지 않는다).
 """
 
 from __future__ import annotations
@@ -40,7 +45,9 @@ import json
 import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -73,61 +80,151 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-DECLARED_SCHEMA = "fp-declared/1"
+DECLARED_SCHEMA = "fp-declared/2"
 DECLARED_FIELDS = frozenset({"block", "shape", "ledger", "why"})
-# 일부러 바꾼 꼴일 수 없는 줄 — 덩이가 한쪽에 없음 · 갈래 다름 · 회차 세움 덩이가 빔 · 서지 않음
-# 표기 덩이가 섬 · 갈래 모를 다름. 이 꼴을 적은 선언 파일은 읽지 않는다(종료 2).
-UNDECLARABLE = frozenset({"missing", "kind", "unfilled", "stood", "other"})
+DECLARED_OPTIONAL = frozenset({"rounds"})
+LISTLIKE = ("text", "metrics", "items", "alerts", "zip")
+# 선언할 수 있는 꼴(견줌 줄 `code`) → 반드시 적을 좁힘 칸. 여기 없는 꼴(덩이가 한쪽에 없음 ·
+# 갈래 다름 · 회차 세움 · 서지 않음 표기 · 갈래 모를 다름 · 값 줄 · 머리 줄 · 열 · 행 값 따위)은
+# 받지 않는다 — 좁힐 칸 없이 받으면 덩이 id 하나로 그 꼴의 바뀜을 통째 숨긴다.
+NARROWING: dict[str, frozenset[str]] = {
+    "row-order": frozenset(),  # 내용이 같다는 줄 — 보이는 글은 fp_core 가 차례를 빼고 따로 견준다
+    "figure": frozenset({"same"}),  # trace 수가 같고 `same` 자리 trace 는 그대로
+    "figure-style": frozenset(),  # 꼴 해시 하나라 좁힐 칸이 없다
+    **{kind: frozenset({"left_only", "right_only"}) for kind in LISTLIKE},  # 빠진 · 새 항목 digest
+}
 
 
-def load_declared(text: str) -> dict[str, frozenset[str]]:
-    """선언 파일 → 덩이 id → 선언 꼴(견줌 줄 `code`) 모음. 꼴이 틀리면 ValueError."""
+@dataclass(frozen=True)
+class Declared:
+    """선언 한 덩이 — 꼴 이름 → 좁힘 칸, 회차(없으면 모든 판에 건다)."""
+
+    shape: Mapping[str, Mapping[str, Any]]
+    rounds: frozenset[str] | None
+
+
+def _names(value: object, *, what: str) -> list[str]:
+    if not isinstance(value, list) or not all(isinstance(i, str) and i for i in value):
+        raise ValueError(f"{what} — 빈 글 없는 글 목록이어야 한다")
+    return value
+
+
+def _narrowing(block: str, code: str, given: object) -> dict[str, Any]:
+    if code not in NARROWING:
+        raise ValueError(f"{block}: 선언할 수 없는 꼴 {code!r}(좁힐 칸이 없다)")
+    if not isinstance(given, dict) or set(given) != NARROWING[code]:
+        raise ValueError(f"{block}: {code} 좁힘 칸은 {sorted(NARROWING[code])} 이다")
+    if code == "figure":
+        same = given["same"]
+        if (
+            not isinstance(same, list)
+            or not all(type(i) is int and i >= 0 for i in same)
+            or len(set(same)) != len(same)
+        ):
+            raise ValueError(f"{block}: figure.same 은 겹치지 않는 trace 자리(0 이상) 목록이다")
+    for key in ("left_only", "right_only"):
+        if key in given:
+            _names(given[key], what=f"{block}: {code}.{key}")
+    return dict(given)
+
+
+def load_declared(text: str) -> dict[str, Declared]:
+    """선언 파일 → 덩이 id → 선언(꼴 · 좁힘 · 회차). 꼴이 틀리면 ValueError."""
     data = json.loads(text)
     if not isinstance(data, dict) or data.get("schema") != DECLARED_SCHEMA:
         raise ValueError(f"선언 파일 꼴이 아니다(schema {DECLARED_SCHEMA} 아님)")
     entries = data.get("blocks")
     if not isinstance(entries, list) or not entries:
         raise ValueError("선언 파일에 blocks 목록이 없다")
-    declared: dict[str, frozenset[str]] = {}
+    declared: dict[str, Declared] = {}
     for entry in entries:
-        if not isinstance(entry, dict) or set(entry) != DECLARED_FIELDS:
-            raise ValueError(f"선언 줄 칸은 {sorted(DECLARED_FIELDS)} 넷이다 — {entry}")
+        if not isinstance(entry, dict) or not (
+            DECLARED_FIELDS <= set(entry) <= DECLARED_FIELDS | DECLARED_OPTIONAL
+        ):
+            raise ValueError(
+                f"선언 줄 칸은 {sorted(DECLARED_FIELDS)}(+ {sorted(DECLARED_OPTIONAL)}) — {entry}"
+            )
         block, shape = entry["block"], entry["shape"]
         if not isinstance(block, str) or not block or block.startswith("(") or block in declared:
             raise ValueError(f"선언 덩이 id 가 비었거나 머리 줄이거나 겹친다 — {block!r}")
-        if (
-            not isinstance(shape, list)
-            or not shape
-            or not all(isinstance(code, str) and code for code in shape)
-        ):
-            raise ValueError(f"{block}: 바뀜 꼴(shape)은 비지 않은 꼴 이름 목록이다")
-        refused = sorted(code for code in shape if code in UNDECLARABLE or code.endswith("-values"))
-        if refused:
-            raise ValueError(f"{block}: 선언할 수 없는 꼴 {refused}")
-        ledger, why = entry["ledger"], entry["why"]
-        if (
-            not isinstance(ledger, list)
-            or not ledger
-            or not all(isinstance(i, str) and i for i in ledger)
-        ):
+        if not isinstance(shape, dict) or not shape:
+            raise ValueError(f"{block}: 바뀜 꼴(shape)은 꼴 이름 → 좁힘 칸의 비지 않은 모음이다")
+        narrowed = {code: _narrowing(block, code, given) for code, given in shape.items()}
+        _names(entry["ledger"], what=f"{block}: 장부 id(ledger)")
+        if not entry["ledger"]:
             raise ValueError(f"{block}: 장부 id(ledger)는 비지 않은 목록이다")
+        why = entry["why"]
         if not isinstance(why, str) or not why.strip():
             raise ValueError(f"{block}: 한 줄 까닭(why)이 비었다")
-        declared[block] = frozenset(shape)
+        rounds = None
+        if "rounds" in entry:
+            rounds = frozenset(_names(entry["rounds"], what=f"{block}: rounds"))
+            if not rounds:
+                raise ValueError(f"{block}: rounds 는 비지 않은 회차 이름 목록이다")
+        declared[block] = Declared(narrowed, rounds)
     return declared
 
 
+def _missed(entry: Declared, code: str, round_name: object, x: object, y: object) -> str | None:
+    """선언 꼴 줄이 좁힘을 벗어난 까닭 낱말(값 없음) — 맞으면 None.
+
+    `round` 회차 밖 · `n` trace 수 다름 · `same` 그대로여야 할 trace 가 바뀜 · `only` 빠진 · 새
+    항목이 선언과 다름 · `absent` 덩이가 한쪽에 없음."""
+    if entry.rounds is not None and round_name not in entry.rounds:
+        return "round"
+    narrowing = entry.shape[code]
+    if not narrowing:
+        return None
+    if not isinstance(x, Mapping) or not isinstance(y, Mapping):
+        return "absent"
+    if code == "figure":
+        if x.get("n_traces") != y.get("n_traces"):
+            return "n"
+        tx, ty = x.get("trace_digests") or [], y.get("trace_digests") or []
+        stays = all(i < len(tx) and i < len(ty) and tx[i] == ty[i] for i in narrowing["same"])
+        return None if stays else "same"
+    count_x: Counter[str] = Counter(x.get("item_digests") or [])
+    count_y: Counter[str] = Counter(y.get("item_digests") or [])
+    left_only, right_only = Counter(narrowing["left_only"]), Counter(narrowing["right_only"])
+    return None if (count_x - count_y, count_y - count_x) == (left_only, right_only) else "only"
+
+
 def split_declared(
-    findings: Sequence[fp_core.Finding], declared: Mapping[str, frozenset[str]]
-) -> tuple[list[fp_core.Finding], list[fp_core.Finding]]:
-    """(남는 줄, 선언과 꼴이 맞는 줄). 덩이가 선언에 있고 그 줄의 꼴이 선언 꼴에 들 때만 뗀다 —
-    값 줄(`<꼴>-values`)은 제 꼴을 따른다."""
+    findings: Sequence[fp_core.Finding],
+    declared: Mapping[str, Declared],
+    left: Mapping[str, Any],
+    right: Mapping[str, Any],
+) -> tuple[list[fp_core.Finding], list[fp_core.Finding], dict[fp_core.Finding, str]]:
+    """(남는 줄, 선언과 꼴 · 좁힘이 맞는 줄, 선언 꼴이나 좁힘을 벗어난 줄 → 까닭 낱말).
+
+    덩이가 선언에 있고 그 줄의 꼴이 선언 꼴이며 좁힘(회차 · trace · 항목)이 맞을 때만 뗀다 — 값
+    줄(`<꼴>-values`)은 제 꼴을 따른다. 벗어난 줄은 남는 줄에도 그대로 든다."""
+    head_left, head_right = left.get("header") or {}, right.get("header") or {}
+    round_name = (
+        head_left.get("round") if head_left.get("round") == head_right.get("round") else None
+    )
     kept: list[fp_core.Finding] = []
     matched: list[fp_core.Finding] = []
+    missed: dict[fp_core.Finding, str] = {}
     for finding in findings:
-        shape = declared.get(finding.block, frozenset())
-        (matched if finding.code.removesuffix("-values") in shape else kept).append(finding)
-    return kept, matched
+        entry = declared.get(finding.block)
+        code = finding.code.removesuffix("-values")
+        if entry is None or code not in entry.shape:
+            kept.append(finding)
+            continue
+        reason = _missed(
+            entry,
+            code,
+            round_name,
+            left["blocks"].get(finding.block),
+            right["blocks"].get(finding.block),
+        )
+        if reason is None:
+            matched.append(finding)
+        else:
+            kept.append(finding)
+            missed[finding] = reason
+    return kept, matched, missed
 
 
 def report(
@@ -138,10 +235,14 @@ def report(
     *,
     strict: bool = False,
     declared: Sequence[fp_core.Finding] | None = None,
+    missed: Mapping[fp_core.Finding, str] | None = None,
 ) -> dict[str, object]:
     by_block: dict[str, list[dict[str, str]]] = {}
     for finding in findings:
-        by_block.setdefault(finding.block, []).append(finding.as_json())
+        row = finding.as_json()
+        if missed and finding in missed:
+            row["declared_miss"] = missed[finding]  # 선언 꼴이나 좁힘을 벗어난 까닭 낱말
+        by_block.setdefault(finding.block, []).append(row)
     out: dict[str, object] = {
         "schema": "fp-report/1",
         "left": left.get("header"),
@@ -161,24 +262,33 @@ def report(
     return out
 
 
+def _reason(exc: Exception) -> str:
+    """멈춤 줄의 까닭 — 파일 자리(사용자 계정 이름이 든 절대 경로)는 싣지 않는다."""
+    if isinstance(exc, OSError):
+        return exc.strerror or type(exc).__name__
+    return str(exc)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         if callable(reconfigure):
             reconfigure(encoding="utf-8")
     args = parse_args(argv)
-    try:
-        left = fp_core.load_manifest(Path(args.left).read_text(encoding="utf-8"))
-        right = fp_core.load_manifest(Path(args.right).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        print(f"멈춤 — 지문 목록을 읽지 못했다: {exc}", file=sys.stderr)
-        return 2
-    declared: dict[str, frozenset[str]] | None = None
+    manifests: list[dict[str, Any]] = []
+    for side, path in (("왼쪽", args.left), ("오른쪽", args.right)):
+        try:
+            manifests.append(fp_core.load_manifest(Path(path).read_text(encoding="utf-8")))
+        except (OSError, ValueError) as exc:
+            print(f"멈춤 — {side} 지문 목록을 읽지 못했다: {_reason(exc)}", file=sys.stderr)
+            return 2
+    left, right = manifests
+    declared: dict[str, Declared] | None = None
     if args.declared is not None:
         try:
             declared = load_declared(Path(args.declared).read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            print(f"멈춤 — 선언 파일을 읽지 못했다: {exc}", file=sys.stderr)
+            print(f"멈춤 — 선언 파일을 읽지 못했다: {_reason(exc)}", file=sys.stderr)
             return 2
     if args.ignore_header:
         right = {**right, "header": {**right["header"], **{
@@ -223,9 +333,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     compared = len(ids if only is None else ids & only)
     both = len(set(left["blocks"]) & set(right["blocks"]) & (ids if only is None else only))
     apart: list[fp_core.Finding] = []
+    missed: dict[fp_core.Finding, str] = {}
     if declared is not None:
         # 회차 줄까지 모은 뒤에 가른다 — 셈 · 종료 코드는 남는 줄로만.
-        findings, apart = split_declared(findings, declared)
+        findings, apart, missed = split_declared(findings, declared, left, right)
     count = Counter(finding.severity for finding in findings)
     head = (
         f"견준 덩이 {compared} · 두 쪽 모두 {both} · 왼쪽 {len(left['blocks'])} · "
@@ -245,10 +356,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     print(head)
     for finding in findings:
-        print("  " + finding.line())
+        if declared is None:
+            print("  " + finding.line())
+            continue
+        # 선언 판은 꼴 이름(+ 좁힘을 벗어난 까닭 낱말)을 대괄호에 싣는다 — 값이 아니라 덩이 id 와
+        # 함께 옮길 수 있다(런북 7-46 ③).
+        reason = missed.get(finding)
+        print("  " + finding.line(finding.code if reason is None else f"{finding.code}:{reason}"))
     for finding in apart:
         # 선언 줄 — 실패 덩이 id 를 옮길 때 이 줄은 빼도 되게 표지를 달리한다.
-        print(f"  ◇ {finding.block}: {finding.detail} — 선언")
+        print(f"  ◇ {finding.block} [{finding.code}]: {finding.detail} — 선언")
     if args.json is not None:
         Path(args.json).write_text(
             json.dumps(
@@ -259,6 +376,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     compared,
                     strict=bool(args.strict),
                     declared=apart if declared is not None else None,
+                    missed=missed,
                 ),
                 ensure_ascii=False,
                 indent=1,

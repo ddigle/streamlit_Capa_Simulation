@@ -33,8 +33,9 @@
 
 ## 지문 대조 선언
 
-- `docs/react/fp_declared.json` — 새 판이 지금 앱과 일부러 다르게 지은 지문 덩이마다 바뀜 꼴(견줌 줄 꼴 이름 — `row-order` ·
-  `items` · `text` · `figure` · `figure-style`) · 개편 장부 id · 한 줄 까닭을 적은 손 파일. `scripts/fp_compare.py --declared` 가 읽어
-  덩이와 꼴이 함께 맞는 줄만 「선언 n」 으로 따로 세고(`--strict` 도 막지 않음) 선언 덩이의 다른 꼴 · 선언 밖 덩이는 그대로 실패로
-  둔다. 런북 7-46 ③(L2 지문 대조)이 넘긴다. 목록은 개편 장부 선언 맞댐(지금 앱 ↔ 새 서버 짚힘이 걸린 entry)과 한 벌이라 장부가
-  바뀌면 함께 고친다. 시험 `tests/test_fp_tools.py`(꼴 · 등록표 덩이 · 견줌이 쓰는 꼴 이름).
+- `docs/react/fp_declared.json` — 새 판이 지금 앱과 일부러 다르게 지은 지문 덩이마다 바뀜 꼴(견줌 줄 꼴 이름)과 그 좁힘
+  (`row-order` · 그림 `figure` 는 trace 수 같음 + 그대로여야 할 trace 자리 · `figure-style` · 항목 `items` · `text` 는 빠진 · 새 항목
+  digest, 회차 `rounds`) · 개편 장부 id · 한 줄 까닭을 적은 손 파일. `scripts/fp_compare.py --declared` 가 읽어 꼴과 좁힘이 함께
+  맞는 줄만 「선언 n」(`◇` 줄 수)으로 따로 세고(`--strict` 도 막지 않음) 좁힘 밖(`[꼴:round|n|same|only]`) · 다른 꼴 · 선언 밖 덩이는
+  그대로 실패로 둔다. 런북 7-46 ③(L2 지문 대조)이 넘긴다. 목록은 개편 장부 선언 맞댐(지금 앱 ↔ 새 서버 짚힘이 걸린 entry)과
+  한 벌이라 장부가 바뀌면 함께 고친다. 시험 `tests/test_fp_tools.py`(꼴 · 좁힘 · 등록표 덩이 · 회차 · 견줌이 쓰는 꼴 이름).

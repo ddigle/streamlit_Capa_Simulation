@@ -983,9 +983,12 @@ class Finding:
     code: str
     detail: str
 
-    def line(self) -> str:
+    def line(self, tag: str | None = None) -> str:
+        """사람이 읽는 줄. `tag` 를 주면 덩이 id 뒤 대괄호에 싣는다(`fp_compare --declared` 의 꼴
+        이름 — 값이 아닌 정해진 낱말)."""
         mark = {"fail": "✗", "warn": "!", "info": "·"}[self.severity]
-        return f"{mark} {self.block}: {self.detail}"
+        where = self.block if tag is None else f"{self.block} [{tag}]"
+        return f"{mark} {where}: {self.detail}"
 
     def as_json(self) -> dict[str, str]:
         return asdict(self)
@@ -1161,6 +1164,8 @@ def _compare_table(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
         out.append(
             Finding(bid, "fail", "row-order", "행 차례만 다름(내용 같음) — 정렬 · 표시순서를 본다")
         )
+        # 보이는 글은 행 차례를 빼고 견준다 — 행 차례 줄만 내고 돌아서면 칸 서식 다름이 숨는다.
+        out.extend(_compare_display(bid, x, y, show, reordered=True))
         return out
     if x["n_rows"] != y["n_rows"]:
         out.append(Finding(bid, "fail", "n-rows", f"행 수 {x['n_rows']} → {y['n_rows']}"))
@@ -1272,11 +1277,14 @@ def _column_labels(x: Block, y: Block) -> dict[str, str]:
     return names
 
 
-def _compare_display(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
+def _compare_display(
+    bid: str, x: Block, y: Block, show: bool, *, reordered: bool = False
+) -> list[Finding]:
     """보이는 머리 · 칸 글. 다르면 실패다 — 화면에 보이는 것이 견줄 값이다(설계 Q2).
 
     한쪽만 지었거나 한쪽이 짓지 못한 까닭(`display_missing`)을 적었으면 조용히 건너뛰지 않는다 —
-    서버가 보일 글을 비운 것은 실패, 흉내가 모르는 꼴 · 한쪽만 지은 것은 경고로 드러낸다."""
+    서버가 보일 글을 비운 것은 실패, 흉내가 모르는 꼴 · 한쪽만 지은 것은 경고로 드러낸다.
+    `reordered` 는 행 내용이 같고 차례만 다른 표 — 머리 줄과 나머지 줄 모음(차례 뺌)만 견준다."""
     has_x, has_y = "display" in x, "display" in y
     if not has_x or not has_y:
         out: list[Finding] = []
@@ -1294,6 +1302,18 @@ def _compare_display(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
     if x["display"] == y["display"]:
         return []
     rows_x, rows_y = x["display_rows"], y["display_rows"]
+    if reordered:
+        count_x: Counter[str] = Counter(rows_x[1:])
+        count_y: Counter[str] = Counter(rows_y[1:])
+        same_head = rows_x[:1] == rows_y[:1]
+        if same_head and count_x == count_y:
+            return []  # 보이는 줄도 행과 함께 차례만 움직였다 — 행 차례 줄이 이미 말한다
+        only_x, only_y = sum((count_x - count_y).values()), sum((count_y - count_x).values())
+        detail = (
+            f"보이는 글 다름(행 차례 말고도) — 줄 {len(rows_x)} / {len(rows_y)}, "
+            f"머리 {'같음' if same_head else '다름'} · 왼쪽에만 {only_x} · 오른쪽에만 {only_y} 줄"
+        )
+        return [Finding(bid, "fail", "display", detail)]
     positions = [i for i, (p, q) in enumerate(zip(rows_x, rows_y, strict=False)) if p != q]
     cols_x, cols_y = x.get("display_cols") or [], y.get("display_cols") or []
     columns = [i for i, (p, q) in enumerate(zip(cols_x, cols_y, strict=False)) if p != q]

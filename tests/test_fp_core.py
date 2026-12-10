@@ -133,6 +133,28 @@ def test_row_order_only_and_float_tail_only_are_told_apart() -> None:
     assert _codes(found) == ["float-tail"] and not fp_core.failed(found)
 
 
+def test_row_order_still_compares_the_visible_text_apart_from_the_order() -> None:
+    """행 차례만 다른 표도 보이는 글(머리 줄 · 나머지 줄 모음)은 견준다 — 행 차례 줄 하나로 돌아서면
+    칸 서식 다름이 그 뒤에 숨는다. 보이는 줄이 행과 함께 차례만 움직였으면 더 내지 않는다."""
+    frame = pd.DataFrame({"a": [1, 2]})
+    turned = frame.iloc[::-1].reset_index(drop=True)
+    left = fp_core.table_block(frame, display=[["a"], ["1대"], ["2대"]])
+    moved = fp_core.table_block(turned, display=[["a"], ["2대"], ["1대"]])
+    formatted = fp_core.table_block(turned, display=[["a"], ["2.0대"], ["1대"]])
+    one_sided = fp_core.table_block(turned, display_missing="text-null")
+
+    found = fp_core.compare(_manifest({"t": left}), _manifest({"t": moved}))
+    assert _codes(found) == ["row-order"]
+    found = fp_core.compare(_manifest({"t": left}), _manifest({"t": formatted}))
+    assert _codes(found) == ["row-order", "display"], _codes(found)
+    assert "행 차례 말고도" in found[1].detail and "왼쪽에만 1 · 오른쪽에만 1" in found[1].detail
+    found = fp_core.compare(_manifest({"t": left}), _manifest({"t": one_sided}))
+    assert [(f.code, f.severity) for f in found] == [
+        ("row-order", "fail"),
+        ("display-missing", "fail"),
+    ]
+
+
 def test_header_mismatch_refuses_to_compare() -> None:
     block = {"t": fp_core.text_block(["같음"])}
     found = fp_core.compare(_manifest(block), _manifest(block, today="2026-11-09"))
