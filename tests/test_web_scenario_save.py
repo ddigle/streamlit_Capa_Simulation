@@ -768,24 +768,49 @@ def test_a_save_that_changed_nothing_does_not_answer_the_next_save_of_the_same_b
     assert _cell(body["data"]["revision_id"], state) == 0.8765
 
 
-def test_the_print_limit_is_the_largest_same_body_route_limit() -> None:
-    """같은 본문 거름이 지문을 뜨는 상한(`write_gate.PRINT_LIMIT`)은 그 거름을 지나는 창구 본문
-    상한의 가장 큰 것이다 — 창구 상한을 올리면 여기가 빨강(받는 본문을 지문 없이 넘기지 않게).
-    기준선 창구(`shortening_writes._body`)는 상한이 없어 이 셈에 들지 않는다."""
-    from capa_simulation.api import scenario_mgmt, scenario_save, write_gate
+def _same_body_routes() -> list[tuple[str, int]]:
+    """새 서버 `/api/v1` 창구 가운데 같은 본문 거름(`write_gate.once_per_body`)을 지나는 것의 (경로,
+    거름 상한) — 창구 표에서 찾는다(손으로 적지 않아 새 창구도 든다)."""
+    import inspect
 
-    limits = (production_plan.BODY_LIMIT, scenario_save.BODY_LIMIT, scenario_mgmt.MAX_DRAFT_BYTES)
-    assert write_gate.PRINT_LIMIT == max(limits)
+    from capa_simulation.api.app import api_app
+
+    app: Any = api_app()
+    while not hasattr(app, "routes"):
+        app = app.app
+    found = []
+    for route in app.routes:
+        endpoint: Any = getattr(route, "endpoint", None)
+        if getattr(endpoint, "__qualname__", "") == "once_per_body.<locals>.route":
+            found.append((route.path, inspect.getclosurevars(endpoint).nonlocals["limit"]))
+    return found
 
 
-def test_a_body_over_the_print_limit_gets_the_handlers_413_without_a_print(
+def _padded(size: int) -> bytes:
+    """꼭 `size` 바이트인 JSON 객체 본문."""
+    return b'{"pad":"' + b"x" * (size - 10) + b'"}'
+
+
+def test_every_same_body_route_prints_only_up_to_its_handlers_own_limit(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """같은 본문 거름은 본문이 `PRINT_LIMIT` 를 넘으면 지문(JSON 풀기 · 다시 쓰기 · 해시)을 뜨지
-    않고 처리기로 넘긴다 — 처리기의 413 이 그대로 나간다. 그 상한 안이면 창구 상한을 넘어도 지문을
-    뜬 뒤 처리기의 413 이다."""
+    """같은 본문 거름을 지나는 창구마다 거름 상한은 처리기 자기 본문 상한과 같다 — 상한 + 1 바이트
+    본문은 지문(JSON 풀기 · 다시 쓰기 · 해시)을 뜨지 않고 처리기의 413 이고(쓰지 않는다), 꼭 상한인
+    본문은 지문을 한 번 뜨고 처리기가 413 없이 받는다. 거름 상한이 처리기보다 낮으면 처리기가 받는
+    본문이 거름 없이 가고(두 번 쓰기), 높거나 처리기 상한이 없으면 처리기가 버릴 · 그대로 풀 큰
+    본문을 거름이 먼저 푼다."""
     from capa_simulation.api import write_gate
 
+    routes = _same_body_routes()
+    assert {path for path, _limit in routes} >= {
+        "/scenario-edits/revision",
+        "/scenario-mgmt/clone",
+        "/scenario-mgmt/shift",
+        "/scenario-mgmt/merge",
+        "/scenario-mgmt/extra",
+        "/shortening/baselines",
+        "/plan/workspaces/{ws}/revision",
+    }, routes
     printed: list[int] = []
     original = write_gate.body_print
 
@@ -794,14 +819,23 @@ def test_a_body_over_the_print_limit_gets_the_handlers_413_without_a_print(
         return original(request, raw)
 
     monkeypatch.setattr(write_gate, "body_print", counted)
-    over = {"source": "revision:none", "name": "큰 본문", "note": "x" * write_gate.PRINT_LIMIT}
-    status, body = _call(host, "POST", "/scenario-edits/revision", over, "bigbodytab")
-    assert status == 413 and body["error"] == "too_large", body
-    assert printed == []
-    under = {**over, "note": "x" * (32 * 1024)}
-    status, body = _call(host, "POST", "/scenario-edits/revision", under, "bigbodytab")
-    assert status == 413 and body["error"] == "too_large", body
-    assert len(printed) == 1
+    tab = "limittab"
+    status, body = _call(
+        host, "POST", "/plan/workspaces", {"source": f"revision:{_revision(host, tab)}"}, tab
+    )
+    assert status == 200, body
+    ws = body["data"]["ws"]
+    headers = {"content-type": "application/json", "x-capa-tab": tab}
+    for path, limit in routes:
+        target = "/api/v1" + path.replace("{ws}", ws)
+        assert "{" not in target, path
+        printed.clear()
+        over = http(host, "POST", target, headers=headers, body=_padded(limit + 1))
+        assert over.status == 413 and json.loads(over.body)["error"] == "too_large", (path, over)
+        assert printed == [], path
+        at = http(host, "POST", target, headers=headers, body=_padded(limit))
+        assert at.status != 413, (path, at.body[:200])
+        assert printed == [limit], path
 
 
 def test_printing_a_body_does_not_hold_other_requests(
@@ -809,8 +843,8 @@ def test_printing_a_body_does_not_hold_other_requests(
 ) -> None:
     """같은 본문 지문은 일꾼 스레드에서 뜬다 — 지문을 뜨는 동안에도 같은 서버의 다른 요청(상태
     검사)이 답한다. 이벤트 루프 위에서 뜨면 지문이 끝날 때까지 상태 검사도 서 있다. 지문 함수를
-    붙잡아 재는 꼴이라 스레드로 넘김만 본다(실제 JSON 풀기는 GIL 을 쥐어 상한 근처 본문이면 루프도
-    잠깐 밀린다 — 그 길이는 `PRINT_LIMIT` 가 묶는다)."""
+    GIL 을 놓고 기다리는 함수로 바꿔 재는 꼴이라 루프를 놓는 것만 본다 — 실제 JSON 풀기는 GIL 을
+    쥐어 그동안 다른 요청도 밀린다(길이는 창구 상한이 묶는다 — `write_gate.once_per_body`)."""
     import asyncio
     import threading
 

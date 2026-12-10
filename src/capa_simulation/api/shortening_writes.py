@@ -44,6 +44,9 @@ DEFAULT_CHANGED: Final = (
 )
 _MONTHS_SOURCE: Final = "필요 단축 일정 조회 기간"
 _PROCESSES_SOURCE: Final = "필요 단축 일정 공정 선택"
+# 쓰기 본문 상한 — 기준선(이름 · 저장한 사람 · 계획 지문) · 기록 · 목표 · 공용 조회 조건(고를 수
+# 있는 공정 이름 목록). 넘는 본문은 풀지 않고 413 이다(기준선 같은 본문 거름도 이 값으로 본다).
+BODY_LIMIT: Final = 64 * 1024
 
 
 class WriteRefused(Exception):
@@ -67,6 +70,8 @@ def _grade(action: str) -> None:
 
 async def _body(request: Request) -> Mapping[str, Any]:
     raw = await request.body()
+    if len(raw) > BODY_LIMIT:
+        raise WriteRefused(413, "too_large", "보낸 글이 너무 큽니다.")
     if not raw:
         return {}
     try:
@@ -593,7 +598,11 @@ def _route(handler: Handler) -> Callable[[Request], Any]:
 
 def routes() -> list[Route]:
     return [
-        Route("/shortening/baselines", once_per_body(_route(save_baseline)), methods=["POST"]),
+        Route(
+            "/shortening/baselines",
+            once_per_body(_route(save_baseline), limit=BODY_LIMIT),
+            methods=["POST"],
+        ),
         Route("/shortening/baselines/{baseline_id}", _route(delete_baseline), methods=["DELETE"]),
         Route("/shortening/cumulative/weeks/{week}", _route(save_record), methods=["PUT"]),
         Route("/shortening/cumulative/weeks/{week}", _route(delete_record), methods=["DELETE"]),

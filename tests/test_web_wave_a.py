@@ -673,7 +673,11 @@ def _same_body_app(calls: list[str]) -> Any:
     return Starlette(
         routes=[
             *(
-                Route(f"/api/v1/{route}", write_gate.once_per_body(write), methods=["POST"])
+                Route(
+                    f"/api/v1/{route}",
+                    write_gate.once_per_body(write, limit=write_gate.BODY_LIMIT),
+                    methods=["POST"],
+                )
                 for route in ("demo-write", "demo-other")
             ),
             Route("/api/v1/demo-delete", delete, methods=["POST"]),
@@ -783,6 +787,97 @@ def test_a_tab_write_keeps_a_same_body_slot_that_is_still_running() -> None:
     book.forget_done(owner)
     asyncio.run(book.run(("s", "a"), worker("fourth"), owner=owner))
     assert calls == ["first", "fourth"]
+
+
+def test_waiting_for_the_first_answer_holds_no_worker_thread() -> None:
+    """같은 본문 둘째 요청은 첫 요청이 끝나기를 이벤트 루프 위에서 기다린다 — 스레드 풀 칸을 쥐지
+    않아, 같은 본문이 풀 칸 수(40 — 실 서버 28)보다 많이 겹쳐도 다른 창구의 일꾼 일(대부분의
+    창구)이 첫 쓰기가 끝나기를 기다리지 않는다. 모두 첫 답을 받고 처리기는 한 번 불린다."""
+    import asyncio
+
+    from starlette.concurrency import run_in_threadpool
+
+    book = write_gate.SameBody(keep_seconds=60.0)
+    calls: list[str] = []
+
+    async def scene() -> tuple[bool, list[Any]]:
+        release = asyncio.Event()
+
+        async def slow() -> Any:
+            calls.append("first")
+            await release.wait()
+            return _answer(WROTE)
+
+        async def again() -> Any:
+            calls.append("again")
+            return _answer(WROTE)
+
+        first = asyncio.create_task(book.run(("s", "a"), slow))
+        await asyncio.sleep(0.05)
+        waiters = [asyncio.create_task(book.run(("s", "a"), again)) for _ in range(60)]
+        await asyncio.sleep(0.2)
+        try:
+            other = await asyncio.wait_for(run_in_threadpool(lambda: True), timeout=3)
+        except asyncio.TimeoutError:
+            other = False
+        finally:
+            release.set()
+        return other, await asyncio.gather(first, *waiters)
+
+    other_ran, answers = asyncio.run(scene())
+    assert other_ran
+    assert calls == ["first"] and all(answer is answers[0] for answer in answers)
+
+
+def test_the_same_body_gate_prints_one_body_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """같은 본문 지문은 한 이벤트 루프에서 하나씩 뜬다(`write_gate.PRINT_SLOTS`) — 큰 본문이
+    한꺼번에 와도 풀린 JSON 이 요청 수만큼 함께 살지 않는다(지문을 루프 위에서 하나씩 뜨던 때와 같은
+    메모리 몫). 기다리는 요청은 루프 위에서 차례를 기다리고, 모두 답한다."""
+    import asyncio
+    import threading
+    import time
+
+    import asgi_driver
+
+    from capa_simulation.api import identity_gate
+
+    monkeypatch.setattr(identity_gate, "gate_identity", _demo_person)
+    lock = threading.Lock()
+    inside: list[int] = [0]
+    most: list[int] = [0]
+    original = write_gate.body_print
+
+    def counted(request: Any, raw: bytes) -> str:
+        with lock:
+            inside[0] += 1
+            most[0] = max(most[0], inside[0])
+        try:
+            time.sleep(0.05)
+            return original(request, raw)
+        finally:
+            with lock:
+                inside[0] -= 1
+
+    monkeypatch.setattr(write_gate, "body_print", counted)
+    calls: list[str] = []
+    app = _same_body_app(calls)
+
+    async def burst() -> list[Any]:
+        sends = [
+            asgi_driver._http(
+                app,
+                "POST",
+                "/api/v1/demo-write",
+                {"content-type": "application/json", "x-capa-tab": f"tab-{number}"},
+                [json.dumps({"name": f"본문 {number}"}).encode("utf-8")],
+            )
+            for number in range(8)
+        ]
+        return list(await asyncio.gather(*sends))
+
+    answers = asyncio.run(burst())
+    assert [answer.status for answer in answers] == [200] * 8
+    assert len(calls) == 8 and most[0] == write_gate.PRINT_SLOTS == 1
 
 
 def test_the_same_body_book_holds_at_most_256_answers(monkeypatch: pytest.MonkeyPatch) -> None:

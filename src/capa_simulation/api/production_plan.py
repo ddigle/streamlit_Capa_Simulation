@@ -1412,6 +1412,10 @@ def routes() -> list[Route]:
         Route(base + "/paste/{table}/template.csv", template_csv_route, methods=["GET"]),
         Route(base + "/virtual-product", virtual_options_route, methods=["GET"]),
         Route(base + "/virtual-product", virtual_register_route, methods=["POST"]),
-        Route(base + "/revision", once_per_body(idempotent(revision_save_route)), methods=["POST"]),
+        Route(
+            base + "/revision",
+            once_per_body(idempotent(revision_save_route), limit=BODY_LIMIT),
+            methods=["POST"],
+        ),
         Route(base + "/uncounted-demand", uncounted_route, methods=["GET"]),
     ]

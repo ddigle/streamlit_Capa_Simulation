@@ -450,5 +450,9 @@ def routes() -> list[Route]:
     return [
         Route("/scenario-edits/state", state_route, methods=["GET"]),
         Route("/scenario-edits/discard", discard_route, methods=["POST"]),
-        Route("/scenario-edits/revision", once_per_body(idempotent(save_route)), methods=["POST"]),
+        Route(
+            "/scenario-edits/revision",
+            once_per_body(idempotent(save_route), limit=BODY_LIMIT),
+            methods=["POST"],
+        ),
     ]

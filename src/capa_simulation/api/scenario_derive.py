@@ -37,6 +37,7 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from capa_simulation.api.scenario_mgmt import (
+    MAX_DRAFT_BYTES,
     Refused,
     _can,
     _database,
@@ -738,7 +739,15 @@ def routes() -> list[Route]:
     """`scenario_mgmt.routes()` 가 함께 싣는다."""
     return [
         Route("/scenario-mgmt/merge/preview", merge_preview_route, methods=["GET"]),
-        Route("/scenario-mgmt/merge", once_per_body(_posting(merge_save_route)), methods=["POST"]),
+        Route(
+            "/scenario-mgmt/merge",
+            once_per_body(_posting(merge_save_route), limit=MAX_DRAFT_BYTES),
+            methods=["POST"],
+        ),
         Route("/scenario-mgmt/extra/preview", extra_preview_route, methods=["GET"]),
-        Route("/scenario-mgmt/extra", once_per_body(_posting(extra_save_route)), methods=["POST"]),
+        Route(
+            "/scenario-mgmt/extra",
+            once_per_body(_posting(extra_save_route), limit=MAX_DRAFT_BYTES),
+            methods=["POST"],
+        ),
     ]

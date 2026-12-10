@@ -444,6 +444,24 @@ def test_a_second_baseline_save_with_the_same_body_gets_the_first_answer(host: A
     assert sorted(summary.name for summary in load_shortening_baselines(database)) == ["B", "C"]
 
 
+def test_a_baseline_body_over_the_limit_is_refused_without_a_write(host: Any) -> None:
+    """기준선 창구의 본문은 상한(`shortening_writes.BODY_LIMIT`)까지다 — 올바른 계획 지문 · 이름에
+    버리는 칸을 더해 상한을 넘긴 본문은 풀지 않고 413 이고 쓰지 않는다. 잇달아 다시 보내도 같다(같은
+    본문 거름을 건너뛴 본문이 처리기에서 쓰이는 길이 없다)."""
+    from capa_simulation.api import shortening_writes
+    from capa_simulation.persistence.equipment_cache import load_shortening_baselines
+
+    database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
+    token = _blocks(host)["required_shortening/save"]["token"]
+    target = f"/api/v1/shortening/baselines?{DAY}"
+    payload = {"name": "큰 본문", "token": token, "pad": "x" * shortening_writes.BODY_LIMIT}
+    for _press in range(2):
+        status, body = _send(host, "POST", target, payload, tab="bigtab")
+        assert status == 413 and body["error"] == "too_large", body
+    names = [summary.name for summary in load_shortening_baselines(database)]
+    assert "큰 본문" not in names, names
+
+
 def test_a_baseline_saved_again_after_its_tab_deleted_it_is_written_again(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

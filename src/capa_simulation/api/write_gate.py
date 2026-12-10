@@ -28,11 +28,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import threading
 import time
 import uuid
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -50,10 +52,11 @@ BODY_LIMIT: Final = 64 * 1024
 # 같은 본문 거름의 창(첫 답이 끝난 뒤) — 지금 `write_guard.TRAILING_PRESS_SECONDS`(가장 긴 더블클릭
 # 간격에 회차 한 번의 여유)와 같은 값 · 같은 뜻.
 SAME_BODY_SECONDS: Final = 1.0
-# 같은 본문 거름이 지문을 뜨는 본문 크기 상한 — 그 거름을 지나는 창구들의 본문 상한 가운데 가장 큰
-# 것(생산 계획 `production_plan.BODY_LIMIT` — 시험이 창구 상한들과 묶는다). 넘는 본문은 지문 없이
-# 처리기로 넘겨 처리기의 413 이 그대로 나간다(상한이 없는 기준선 창구는 처리기가 그대로 읽는다).
-PRINT_LIMIT: Final = 4_000_000
+# 같은 본문 거름이 한 이벤트 루프에서 함께 뜨는 지문 수 — 풀린 JSON 이 하나만 살아 있게(지문을 루프
+# 위에서 하나씩 뜨던 때와 같은 메모리 몫).
+PRINT_SLOTS: Final = 1
+# 같은 본문 둘째 요청이 첫 답을 루프 위에서 기다리며 묻는 간격(스레드 칸을 쥐지 않는다).
+WAIT_POLL_SECONDS: Final = 0.02
 # 200 답이 업무 거절을 싣는 칸 — 값이 글이나 dict 이면 거절이다(`"refused": 0` · `"refusal": None`
 # 은 거절이 아니다).
 REFUSAL_FIELDS: Final = ("refusal", "refused")
@@ -262,8 +265,6 @@ class AsyncIdempotency:
             self._entries.pop(key)
 
     async def run(self, slot: tuple[str, str], work: Callable[[], Any]) -> Any:
-        import asyncio
-
         now = time.monotonic()
         self._prune(now)
         held = self._entries.get(slot)
@@ -311,9 +312,11 @@ class SameBody:
     같은 칸의 둘째 요청은 처리기를 부르지 않는다 — 첫 요청이 도는 중이면 끝나기를 기다려 같은 답을,
     끝난 뒤 `keep_seconds` 안이면 그 답을 받는다. 쓴 답(`written_answer`)이 아니거나(거절 · 「바뀐
     것 없음」) 예외면 칸을 지운다 — 다음 같은 본문은 다시 시도한다. 칸은 `keep_count` 개까지
-    든다(끝난 오래된 것부터 걷는다). 기다림은 스레드 사건이라 요청마다 이벤트 루프가 달라도
-    된다(`IdempotencyBook` 과 같다). 같은 (사람, 탭)의 다른 쓰기가 끝나면 그 탭의 끝난 칸은
-    비운다(`forget_done` — 도는 칸은 두어 겹친 둘째 요청이 함께 쓰지 않는다)."""
+    든다(끝난 오래된 것부터 걷는다). 끝남 표지는 스레드 사건이라 요청마다 이벤트 루프가 달라도
+    되고, 둘째 요청은 그 표지를 루프 위에서 짧게 물으며 기다린다(`WAIT_POLL_SECONDS` — 스레드 풀
+    칸을 쥐지 않아 같은 본문이 여럿 겹쳐도 다른 창구의 일꾼 일이 서지 않는다). 같은 (사람, 탭)의
+    다른 쓰기가 끝나면 그 탭의 끝난 칸은 비운다(`forget_done` — 도는 칸은 두어 겹친 둘째 요청이
+    함께 쓰지 않는다)."""
 
     def __init__(
         self, keep_seconds: float = SAME_BODY_SECONDS, keep_count: int = ANSWER_KEEP_COUNT
@@ -338,8 +341,6 @@ class SameBody:
         *,
         owner: tuple[str, str] | None = None,
     ) -> Any:
-        from starlette.concurrency import run_in_threadpool
-
         with self._lock:
             self._prune(time.monotonic())
             entry = self._entries.get(slot)
@@ -348,8 +349,9 @@ class SameBody:
                 entry = _BodyAnswer(owner=owner)
                 self._entries[slot] = entry
         if not first:
-            if not entry.done.is_set():
-                await run_in_threadpool(entry.done.wait, WAIT_SECONDS)
+            deadline = time.monotonic() + WAIT_SECONDS
+            while not entry.done.is_set() and time.monotonic() < deadline:
+                await asyncio.sleep(WAIT_POLL_SECONDS)
             if not entry.done.is_set():
                 # 첫 요청이 너무 오래 걸린다 — 겹쳐 쓰지 않고 거절한다.
                 return answer(409, None, error="in_flight", message="앞 요청이 아직 처리 중입니다.")
@@ -420,24 +422,44 @@ def body_print(request: Request, raw: bytes) -> str:
     return hashlib.sha256(json.dumps([query, text], ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def once_per_body(handler: Callable[[Request], Any]) -> Callable[[Request], Any]:
+_PRINT_GATES: weakref.WeakKeyDictionary[Any, asyncio.Semaphore] = weakref.WeakKeyDictionary()
+_PRINT_GATES_LOCK: Final = threading.Lock()
+
+
+def _print_gate() -> asyncio.Semaphore:
+    """이 이벤트 루프의 지문 자리(`PRINT_SLOTS` 칸) — 루프마다 따로 둔다(시험은 요청마다 루프가
+    다르다)."""
+    loop = asyncio.get_running_loop()
+    with _PRINT_GATES_LOCK:
+        gate = _PRINT_GATES.get(loop)
+        if gate is None:
+            gate = _PRINT_GATES[loop] = asyncio.Semaphore(PRINT_SLOTS)
+    return gate
+
+
+def once_per_body(handler: Callable[[Request], Any], *, limit: int) -> Callable[[Request], Any]:
     """덧붙이는 쓰기 창구 감싸개 — 같은 사람 · 탭 · 경로의 같은 질의 + 본문 요청은 처리기를 한 번만
     부르고, 둘째는 첫 답(쓴 답 — 거절 · 「바뀐 것 없음」 은 남기지 않음)을 받는다(`SameBody`).
     지금 `write_once` 의 입력 지문 몫이다 — 화면이 누름마다 새 열쇠를 실어도 겹친 · 잇단 둘째
     요청이 방금 한 저장 자리에 이름 거절 · 「다시 불러와」 를 세우지 않는다. 처리기보다 먼저
-    본다(처리기의 대조가 둘째를 거절하기 전에). 본문이 `PRINT_LIMIT` 를 넘으면 지문 없이 처리기로
-    넘기고(그 413), 그 안이면 지문은 일꾼 스레드에서 뜬다."""
+    본다(처리기의 대조가 둘째를 거절하기 전에).
+
+    `limit` 는 처리기 자기 본문 상한이다(같은 값 — 시험이 창구마다 상한과 상한 + 1 바이트로 묶는다).
+    넘는 본문은 지문 없이 처리기로 넘겨 처리기의 413 이 나간다(쓰지 않는다). 그 안이면 지문은 일꾼
+    스레드에서 루프마다 `PRINT_SLOTS` 개씩 뜬다. JSON 풀기 · 다시 쓰기는 GIL 을 쥔 C 호출이라 그동안
+    다른 요청도 밀린다 — 꾸민 꼴 본문 하나에 16KB · 64KB · 256KB 창구는 20ms 안쪽, 4MB 창구(생산
+    계획 리비전 저장)는 1초 안팎이고(지문 몫만 — 처리기가 본문을 다시 푸는 몫은 따로, 샘플 관측),
+    여럿이 오면 차례로 떠 요청 수만큼 늘어난다."""
 
     async def route(request: Request) -> Any:
         from starlette.concurrency import run_in_threadpool
 
         raw = await request.body()
-        if len(raw) > PRINT_LIMIT:
-            # 어느 창구 상한보다도 크다 — 지문(JSON 풀기 · 다시 쓰기)을 뜨지 않고 처리기의 413 으로.
+        if len(raw) > limit:
+            # 처리기 상한 밖 — 지문(JSON 풀기 · 다시 쓰기)을 뜨지 않고 처리기의 413 으로.
             return await handler(request)
-        # 지문은 일꾼 스레드에서 뜬다. 다만 JSON 풀기 · 다시 쓰기는 GIL 을 쥔 C 호출이라 상한 근처
-        # 본문이면 그동안 다른 요청(상태 검사)도 잠깐 밀린다 — 그 길이를 묶는 것은 `PRINT_LIMIT` 다.
-        printed = await run_in_threadpool(body_print, request, raw)
+        async with _print_gate():
+            printed = await run_in_threadpool(body_print, request, raw)
         return await SAME_BODY.run(
             (caller_scope(request), printed), lambda: handler(request), owner=caller_tab()
         )
