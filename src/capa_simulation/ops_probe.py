@@ -52,6 +52,7 @@ import os
 import re
 import secrets
 import statistics
+import sys
 import threading
 import time
 from collections import deque
@@ -539,6 +540,8 @@ def watched_names(headers: dict[str, str], watch: Sequence[str]) -> tuple[list[s
 
 def glibc_version() -> str | None:
     """이 이미지의 glibc 판(`2.36` 꼴). 못 읽으면(musl · 다른 OS) `None`."""
+    if sys.platform == "win32":
+        return None
     try:
         text = os.confstr("CS_GNU_LIBC_VERSION")
     except (AttributeError, ValueError, OSError):

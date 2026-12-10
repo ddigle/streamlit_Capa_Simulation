@@ -400,6 +400,7 @@ def test_the_image_fragment_reads_the_cgroup_kind_from_the_files(
 
     # Windows 의 `os` 에는 `confstr` 가 없다 — 없는 속성도 바꿔 끼운다(되돌릴 때 지운다).
     monkeypatch.setattr(os, "confstr", refuse, raising=False)
+    assert os.confstr is refuse  # type: ignore[attr-defined,comparison-overlap,unused-ignore]
     assert ops_probe.glibc_version() is None
     assert ops_probe.host_fragment(v1) == "glibc 모름; cgroup v1"
 

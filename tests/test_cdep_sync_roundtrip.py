@@ -142,6 +142,8 @@ def test_a_save_on_the_cdep_server_reaches_the_bucket_and_the_next_pod(
     pulled = _pod(bucket, tmp_path, "pull", "pod-a")
     assert pulled["code"] == 0 and pulled["seq"] > seeded["seq"]
     assert _pod(bucket, tmp_path, "read", "pod-a")["titles"] == []
+    if sys.platform == "win32":
+        pytest.skip("일꾼의 앱 안 바이트 복사(_copy_live_bytes)는 Linux 만 — C-DEP pod 도 Linux")
 
     bucket.store.put(DRIVE_KEYS[0], b"demo")
     # S3 명단 키(앱이 기동 때 읽는 접속 정보) — Drive 원천이 누를 때 닿을 곳을 고르는 조건.
