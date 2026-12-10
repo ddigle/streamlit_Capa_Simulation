@@ -595,6 +595,7 @@ def save_access_list(body: dict[str, Any]) -> dict[str, Any]:
     """「저장」 — 보낸 고침을 저장 판으로 읽어(`access_list_plan.plan_changes`) 문제가 없으면 지금
     저장 함수 차례(빼기 → 등급 → 넣기 — `access_list_admin._write_plan`)로 쓴다. 결과 글은 지금
     알림 글 그대로이고, 쓴 줄 키(`done`)를 돌려준다(화면이 그 고침만 걷는다)."""
+    from capa_simulation.api.admin_area import caption_text
     from capa_simulation.auth import access_store, runtime
     from capa_simulation.auth.access import entry_key
     from capa_simulation.components import access_list_admin as screen
@@ -640,7 +641,8 @@ def save_access_list(body: dict[str, Any]) -> dict[str, Any]:
         return {
             "saved": bool(parts),
             "level": "error",
-            "message": saved.refusal + before,
+            # 지금 알림은 `flash` 가 평문으로 풀어 낸다 — 저장소 오류 코드의 막음을 여기서 푼다.
+            "message": caption_text(saved.refusal) + before,
             "done": done,
         }
     if saved.warnings:
@@ -662,6 +664,7 @@ def reread_access_list(body: dict[str, Any]) -> dict[str, Any]:
     """「다시 읽기」 — 명단과 등급 파일을 함께(`grade_store.reread`). 실패해도 메모리 한 벌은
     그대로다. 보낸 고침의 처음 값(`origins`)이 새로 읽은 명단과 다른 줄 키(`stale`)를 돌려준다 —
     화면이 그 줄의 고침을 걷는다(지금 `access_list_grid.drop_stale`)."""
+    from capa_simulation.api.admin_area import caption_text
     from capa_simulation.auth import access_store, grade_store, runtime
     from capa_simulation.auth.access import ListDocument
     from capa_simulation.components import access_list_admin as screen
@@ -681,7 +684,7 @@ def reread_access_list(body: dict[str, Any]) -> dict[str, Any]:
         return {
             "saved": False,
             "level": "error",
-            "message": f"{lead} — {access_problem_text(problem)}",
+            "message": f"{lead} — {caption_text(access_problem_text(problem))}",
             "stale": [],
         }
     source = runtime.access_source()

@@ -84,16 +84,17 @@ REAL_RUN_CORE_PAGE: Final = page_failure_card.run_core_page
 @dataclass
 class FakeBucket:
     """메모리 객체 저장소 — `io/s3_small` 의 GET · HEAD · PUT 을 대신한다. `failing` 에 든 키는 그
-    동작에서 `S3Failure`(`fail_kind`)를 낸다(쓰기 실패 · 읽기 실패 시험)."""
+    동작에서 `S3Failure`(`fail_kind` · 오류 코드 `fail_code`)를 낸다(쓰기 · 읽기 실패 시험)."""
 
     objects: dict[str, tuple[bytes, str]] = field(default_factory=dict)
     failing: dict[str, set[str]] = field(default_factory=dict)
     fail_kind: str = s3_small.KIND_UNREACHABLE
+    fail_code: str = ""
     counter: int = 0
 
     def _check(self, operation: str, key: str) -> None:
         if key in self.failing.get(operation, set()):
-            raise S3Failure(self.fail_kind)
+            raise S3Failure(self.fail_kind, code=self.fail_code)
 
     def get(self, _target: Any, key: str, **_: Any) -> S3Object | None:
         self._check("get", key)

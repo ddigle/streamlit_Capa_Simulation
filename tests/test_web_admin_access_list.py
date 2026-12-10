@@ -349,6 +349,32 @@ def test_a_failed_list_write_says_it_and_keeps_the_list(
     assert runtime.current_access(cfg).allows(DEMO_VIEWER)
 
 
+def test_the_store_error_code_in_the_write_and_reread_messages_is_plain_text(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """저장 · 다시 읽기 실패 글은 화면이 평문 알림으로 낸다 — 저장소 오류 코드의 구두점이 막음
+    역슬래시 없이 그대로다(지금 `flash` 가 `alerts.plain_text` 로 풀어 낸 글과 같다)."""
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    bucket.fail_kind, bucket.fail_code = s3_small.KIND_AUTH, "Access_Denied.Key-1"
+    bucket.fail("put", cfg.access_object_key)
+    section = _section(host)
+
+    _, body = _send(
+        host,
+        "PUT",
+        "/admin/access-list",
+        {"removed": [DEMO_VIEWER], "origins": _origins(section, DEMO_VIEWER)},
+    )
+    saved = body["data"]["message"]
+    bucket.fail("get", cfg.access_object_key)
+    _, body = _send(host, "POST", "/admin/access-list/reread", {})
+    reread = body["data"]["message"]
+
+    for message in (saved, reread):
+        assert "Access_Denied.Key-1" in message and "\\" not in message, message
+
+
 def test_below_developer_a_direct_write_is_refused_by_the_store_wall(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
