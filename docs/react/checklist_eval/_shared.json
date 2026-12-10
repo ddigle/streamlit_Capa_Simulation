@@ -2,7 +2,7 @@
  "about": "React 판 점검표 처분 기록 — _shared(공용 부품 · 껍데기, 화면에 못 붙인 시험) 가운데 앞 판이 처분하지 않은 항목. 항목 id 는 「<시험 파일 이름>::<시험 함수>」. 처분은 지금 머리(3차 quality 갈래)의 React · 새 서버 코드 · 시험 · 브라우저 기록 기준이고, 3차 다른 갈래가 짓는 몫(shell · shortening · aeq · entry-tools · screen-gaps)은 미구현으로 두고 까닭에 갈래를 적는다 — 통합 뒤 다시 처분한다.",
  "scope": "_shared 343 가운데 static_capa 처분 기록(owner _shared)이 다룬 67 밖의 276 항목",
  "summary": {
-  "해당 없음": 27,
+  "해당 없음": 33,
   "확인 안 함": 11,
   "장치": 99,
   "코드": 61,
@@ -2564,6 +2564,60 @@
    "note": "통과 — 새 판 자체의 시험: 손님 회차는 「세션 시작」 줄을 남기지 않음(세션 줄은 바깥 탭 첫 요청 몫 하나)",
    "sentence": "창마다 Streamlit 세션이 서도 「세션 시작」 줄은 바깥 탭 몫이다 — 손님 회차는 그 줄을 남기지 않는다(지금 앱도 모듈 화면은 앱 세션 하나 안).",
    "by": "cdep/d6-flaky(운영 D 단계 — main 합침 새 줄 처분)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "지문 도구 시험(tests/test_fp_screen_capture.py) · 펜스 회차 worklog react-cdep-1209/o-integ/fence",
+   "id": "test_fp_screen_capture::test_a_section_caption_is_read_without_the_markdown_escapes",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 지문 도구 자체 시험(화면 동작 아님 — 지금 앱 쪽 덩이 뜨기 규칙, O 단계 사내 DB 상태 거짓 빨강 닫기 · 구획 머리 캡션 글 막음 걷기). test_capture_screens 와 같은 갈래",
+   "sentence": "구획 머리 캡션(Admin 표시순서 · 라인 그룹 · Proc Rename)은 사람 글 막음(`literal_markdown` 역빗금)을 걷어 뜬다 — 메모 없는 웹 저장이 출처에 적는 「웹 직접 편집 · 기준 정보/설비대수」 처럼 구두점이 든 출처 · 메모도 새 서버 꾸밈 없는 글과 같다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "지문 도구 시험(tests/test_fp_screen_capture.py) · 펜스 회차 worklog react-cdep-1209/o-integ/fence",
+   "id": "test_fp_screen_capture::test_an_evidence_month_the_screen_fell_back_from_is_absent",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 지문 도구 자체 시험(화면 동작 아님 — 지금 앱 쪽 덩이 뜨기 규칙, O 단계 사내 DB 상태 거짓 빨강 닫기 · 축 밖 근거 달). test_capture_screens 와 같은 갈래",
+   "sentence": "공정 Capa 상세 산출 근거 달 덩이(`kept`)는 화면이 그 달을 그렸을 때만 선다 — 축 밖 달이면 화면이 첫 달로 물러서 세션 칸을 덮고 첫 달 카드를 그리므로 그 달 덩이가 아니다(새 서버도 축 달만 싣는다 — 사내 DB 축이 합성 표본 달을 다 덮지 못해도 거짓 빨강이 아니게)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "지문 도구 시험(tests/test_fp_screen_capture.py) · 펜스 회차 worklog react-cdep-1209/o-integ/fence",
+   "id": "test_fp_screen_capture::test_no_voc_post_box_is_no_block",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 지문 도구 자체 시험(화면 동작 아님 — 지금 앱 쪽 덩이 뜨기 규칙, O 단계 사내 DB 상태 거짓 빨강 닫기 · 빈 VOC 글 상자). test_capture_screens 와 같은 갈래",
+   "sentence": "VOC 글 상자(`expanders` — 이름표 갈래 아님)가 하나도 없으면 덩이 없음이다 — 새 서버도 글이 없으면 싣지 않고, 「아직 올라온 글이 없습니다.」 는 요약 덩이 몫이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "지문 도구 시험(tests/test_fp_screen_capture.py) · 펜스 회차 worklog react-cdep-1209/o-integ/fence",
+   "id": "test_fp_screen_capture::test_the_latest_official_line_is_read_without_the_markdown_escapes",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 지문 도구 자체 시험(화면 동작 아님 — 지금 앱 쪽 덩이 뜨기 규칙, O 단계 사내 DB 상태 거짓 빨강 닫기 · 공식버전 줄 글 막음 걷기). test_capture_screens 와 같은 갈래",
+   "sentence": "HOME 설정 「주요 Case」 의 슬롯 1 공식버전 줄은 사람 글 막음(`literal_markdown` 역빗금)을 걷어 뜬다 — 공식안 이름에 구두점(「26.11」 · 「(DEMO-SIM-2644)」)이 있어도 새 서버 꾸밈 없는 글과 같다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "지문 도구 시험(tests/test_fp_screen_capture.py) · 펜스 회차 worklog react-cdep-1209/o-integ/fence",
+   "id": "test_fp_screen_capture::test_the_manual_downtime_history_is_found_in_its_expander",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 지문 도구 자체 시험(화면 동작 아님 — 지금 앱 쪽 덩이 뜨기 규칙, O 단계 사내 DB 상태 거짓 빨강 닫기 · 빈 비가동 이력). test_capture_screens 와 같은 갈래",
+   "sentence": "입력 비가동 저장 이력 표(`in_expander`)는 「저장 이력 n건」 펼침 안 표다 — 빈 이력은 표 대신 캡션이라 본문 표 수가 줄어도 자리 어긋남(화면째 멈춤)이 아니라 덩이 없음이다. 머리 캡션 덩이(`outside_expander`)는 그 펼침 안 캡션을 섞지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "지문 도구 시험(tests/test_fp_screen_capture.py) · 펜스 회차 worklog react-cdep-1209/o-integ/fence",
+   "id": "test_fp_screen_capture::test_the_schedule_list_takes_the_empty_caption_when_no_batch_stands",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 지문 도구 자체 시험(화면 동작 아님 — 지금 앱 쪽 덩이 뜨기 규칙, O 단계 사내 DB 상태 거짓 빨강 닫기 · 차수 0 빈 캡션). test_capture_screens 와 같은 갈래",
+   "sentence": "제약 시뮬레이션 「개조 일정」(`or_caption`)은 차수 줄이 서면 그 줄들, 넣을 차수가 없으면 바로 뒤 빈 상태 캡션 하나를 뜬다(새 서버 `empty` 글과 맞댐). 줄 뒤에 선 캡션은 받지 않는다."
   }
  ]
 }
