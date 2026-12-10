@@ -1692,6 +1692,14 @@ def test_the_runbook_fingerprint_fence_compares_strictly_with_the_repo_declarati
     assert args.strict and not args.show_values
     assert args.declared is not None and args.declared.as_posix() == "docs/react/fp_declared.json"
     assert fp_compare.load_declared((PROJECT_ROOT / args.declared).read_text(encoding="utf-8"))
+    # 종료 1 · 2 를 옮기는 꼴 — 실패 덩이는 대괄호 꼴 낱말과 함께, 멈춤은 앞머리 · 시작 못함으로
+    # (경로를 옮길 자리가 없게).
+    text = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
+    third = text[text.index("③ **지문 대조 — L2**") : text.index("### 7-47. ")]
+    row = next(line for line in text.splitlines() if line.startswith("| 14 | **지문 대조 L2**"))
+    for part in (third, row):
+        assert "실패 덩이 <id>[<꼴>]" in part and "지문 종료 2; <멈춤" in part
+        assert "시작 못함" in part
 
 
 # --------------------------------------------------------------------------- 멈춘 회차 · 변형 표본
