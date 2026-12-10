@@ -769,6 +769,32 @@ def test_a_declared_figure_must_keep_its_trace_count_and_its_steady_traces(
     assert "  ✗ g [figure:n]: 그림 값 다름 — trace 2→3" in capsys.readouterr().out
 
 
+def test_a_declared_moved_figure_keeps_the_shifted_traces_in_order(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`moved` 를 적은 그림 선언(trace 하나가 빠지고 끝에 하나가 더해져 사이가 밀린 그림 — HOME LOB
+    달 칸)은 한쪽에만 있는 trace 를 그 수까지 빼면 나머지 trace 가 차례까지 같을 때만 뗀다. 밀린
+    자리의 trace 값이 바뀌거나 두 trace 가 자리를 바꾸면 `same` 밖이어도 실패다
+    (`[figure:moved]`)."""
+    traces = [[0], [1], [2], [3], [4], [5]]
+    left = _manifest(tmp_path / "l.json", {"g": _figure(*traces)})
+    declared = _declared(tmp_path / "d.json", _entry("g", {"figure": {"same": [0, 1], "moved": 1}}))
+
+    def run(*ys: list[int]) -> int:
+        right = _manifest(tmp_path / "r.json", {"g": _figure(*ys)})
+        return fp_compare.main([left, right, "--strict", "--declared", declared])
+
+    assert run([0], [1], [3], [4], [5], [9]) == 0
+    assert "선언 1" in capsys.readouterr().out
+    assert run([0], [1], [3], [8], [5], [9]) == 1
+    assert "  ✗ g [figure:moved]: 그림 값 다름" in capsys.readouterr().out
+    assert run([0], [1], [4], [3], [5], [9]) == 1
+    assert "[figure:moved]" in capsys.readouterr().out
+    assert run([0], [1], [2], [3], [4], [5]) == 0  # 같은 그림은 줄이 없다
+    assert run([0], [7], [3], [4], [5], [9]) == 1  # 그대로여야 할 trace 가 먼저 걸린다
+    assert "[figure:same]" in capsys.readouterr().out
+
+
 def test_a_declared_item_change_must_drop_and_add_exactly_the_declared_items(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -788,6 +814,28 @@ def test_a_declared_item_change_must_drop_and_add_exactly_the_declared_items(
     assert "  ✗ u [items:only]: items 다름 — 왼쪽에만 2 · 오른쪽에만 2" in capsys.readouterr().out
     assert run("p", "q") == 1
     assert "[items:only]" in capsys.readouterr().out
+
+
+def test_a_declared_item_change_keeps_the_other_items_in_order(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """항목 선언은 빠진 · 새 항목 밖 항목이 차례까지 같을 때만 뗀다 — 선언한 바뀜이 있는 판에서
+    남은 항목의 차례가 바뀌면 실패(`[items:order]`)다(선언 없는 판의 「차례만 다름」 과 같은 뜻).
+    겹친 항목이 있어도 어느 것을 뺄지 고르지 않는다."""
+    left = _manifest(tmp_path / "l.json", {"u": fp_core.items_block(["p", "q", "r", "p"])})
+    entry = _entry("u", {"items": {"left_only": [_item("r")], "right_only": [_item("s")]}})
+    declared = _declared(tmp_path / "d.json", entry)
+
+    def run(*items: str) -> int:
+        right = _manifest(tmp_path / "r.json", {"u": fp_core.items_block(list(items))})
+        return fp_compare.main([left, right, "--strict", "--declared", declared])
+
+    assert run("p", "q", "p", "s") == 0
+    assert run("s", "p", "q", "p") == 0
+    assert run("q", "p", "p", "s") == 1
+    assert "  ✗ u [items:order]: items 다름 — 왼쪽에만 1 · 오른쪽에만 1" in capsys.readouterr().out
+    assert run("p", "p", "q", "s") == 1
+    assert "[items:order]" in capsys.readouterr().out
 
 
 def test_a_declaration_with_rounds_holds_only_in_those_rounds(tmp_path: Path) -> None:
@@ -843,6 +891,10 @@ def test_value_lines_follow_their_declared_shape(
         ((_entry("t", {"figure": {"same": [-1]}}),), {}),
         ((_entry("t", {"figure": {"same": [True]}}),), {}),
         ((_entry("t", {"figure": {"same": [0, 0]}}),), {}),
+        ((_entry("t", {"figure": {"same": [], "moved": 0}}),), {}),
+        ((_entry("t", {"figure": {"same": [], "moved": True}}),), {}),
+        ((_entry("t", {"figure": {"moved": 1}}),), {}),
+        ((_entry("t", {"items": {"left_only": [], "right_only": [], "moved": 1}}),), {}),
         ((_entry("t", {"items": {"left_only": []}}),), {}),
         ((_entry("t", {"items": {"left_only": [], "right_only": [""]}}),), {}),
         ((_entry("t", {"items": {"left_only": [], "right_only": [], "n": 1}}),), {}),
@@ -895,6 +947,21 @@ def test_a_stop_line_names_the_side_but_not_the_path(
         assert fp_compare.main(argv) == 2
         err = capsys.readouterr().err
         assert err.startswith(head) and str(tmp_path) not in err and "fp-now" not in err, err
+
+
+def test_a_report_that_cannot_be_written_stops_without_the_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """보고 json 을 쓰지 못하면(폴더 자리 · 잠긴 파일) Traceback 없이 멈춤 줄 하나와 종료 2 다 —
+    머리 줄 · 실패 셈과 앞뒤가 어긋난 종료 1 이 아니고, 멈춤 줄에 자리가 없다(런북 7-46 ③)."""
+    present = _manifest(tmp_path / "l.json", {"t": fp_core.table_block(BASE)})
+    folder = tmp_path / "fp-diff.json"
+    folder.mkdir()
+
+    assert fp_compare.main([present, present, "--json", str(folder)]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("멈춤 — 보고 json 을 쓰지 못했다: ") and str(tmp_path) not in err, err
+    assert "fp-diff" not in err and "Traceback" not in err
 
 
 def test_the_repo_declaration_names_registered_blocks_codes_and_rounds() -> None:
@@ -1692,14 +1759,14 @@ def test_the_runbook_fingerprint_fence_compares_strictly_with_the_repo_declarati
     assert args.strict and not args.show_values
     assert args.declared is not None and args.declared.as_posix() == "docs/react/fp_declared.json"
     assert fp_compare.load_declared((PROJECT_ROOT / args.declared).read_text(encoding="utf-8"))
-    # 종료 1 · 2 를 옮기는 꼴 — 실패 덩이는 대괄호 꼴 낱말과 함께, 멈춤은 앞머리 · 시작 못함으로
-    # (경로를 옮길 자리가 없게).
+    # 종료 1 · 2 를 옮기는 꼴 — 실패 덩이는 대괄호 꼴 낱말과 함께, 멈춤은 앞머리 · 시작 못함 ·
+    # 예외 종류 이름으로(경로를 옮길 자리가 없게).
     text = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
     third = text[text.index("③ **지문 대조 — L2**") : text.index("### 7-47. ")]
     row = next(line for line in text.splitlines() if line.startswith("| 14 | **지문 대조 L2**"))
     for part in (third, row):
         assert "실패 덩이 <id>[<꼴>]" in part and "지문 종료 2; <멈춤" in part
-        assert "시작 못함" in part
+        assert "시작 못함" in part and "지문 종료 1; 멈춤 <예외 종류 이름>" in part
 
 
 # --------------------------------------------------------------------------- 멈춘 회차 · 변형 표본

@@ -25,17 +25,21 @@
 - `--declared <파일>` — 새 판이 일부러 바꾼 덩이 선언(`docs/react/fp_declared.json` — 덩이 ·
   꼴 · 좁힘 · 회차 · 장부 id · 까닭). 덩이가 선언에 있고 그 줄의 꼴(견줌 줄 `code`)이 선언 꼴이며
   좁힘이 맞을 때만 그 줄을 「선언 n」(`◇` 줄 수)으로 따로 세고 실패 · 경고 셈과 종료 코드에서
-  뺀다. 좁힘 — `figure` 는 trace 수가 같고 `same` 자리 trace 가 그대로, 항목 꼴(`items` ·
-  `text` …)은 빠진 · 새 항목 digest 가 `left_only` · `right_only` 와 같음, `rounds` 를 적었으면
-  그 회차 판에서만. 덩이 id 만으로 통째 빼지 않는다 — 선언 덩이라도 다른 꼴 · 좁힘 밖 줄과 선언
-  밖 덩이는 그대로다. 이 판은 줄마다 꼴 이름을 대괄호에 싣고(`✗ <id> [figure]: …`), 좁힘을
-  벗어난 줄은 까닭 낱말을 붙인다(`[figure:same]` — `round` · `n` · `same` · `only`). 값
-  줄(`<꼴>-values`)은 제 꼴을 따른다. 좁힐 칸이 없는 꼴(덩이가 서지 않음 · 갈래 다름 · 회차 줄 ·
-  값 줄 · 열 · 행 값 따위 — `NARROWING` 밖)은 선언할 수 없다.
+  뺀다. 좁힘 — `figure` 는 trace 수가 같고 `same` 자리 trace 가 그대로, `moved` 를 적었으면
+  한쪽에만 있는 trace 를 그 수까지 빼고 나머지 trace 가 차례까지 같음(가장 긴 공통 차례),
+  항목 꼴(`items` · `text` …)은 빠진 · 새 항목 digest 가 `left_only` · `right_only` 와 같고
+  나머지 항목은 차례까지 같음, `rounds` 를 적었으면 그 회차 판에서만. 그림 좁힘은 trace 만
+  본다 — 축(눈금 글 · 범주 · 범위 · 제목) · 주석 글은 덩이 값 해시에만 들어 선언 그림 덩이에서는
+  보지 않는다(trace 가 없는 그림은 덩이 통째). 덩이 id 만으로 통째 빼지 않는다 — 선언 덩이라도
+  다른 꼴 · 좁힘 밖 줄과 선언 밖 덩이는 그대로다. 이 판은 줄마다 꼴 이름을 대괄호에
+  싣고(`✗ <id> [figure]: …`), 좁힘을 벗어난 줄은 까닭 낱말을 붙인다(`[figure:same]` — `round`
+  · `n` · `same` · `moved` · `only` · `order`). 값 줄(`<꼴>-values`)은 제 꼴을 따른다. 좁힐
+  칸이 없는 꼴(덩이가 서지 않음 · 갈래 다름 · 회차 줄 · 값 줄 · 열 · 행 값 따위 — `NARROWING`
+  밖)은 선언할 수 없다.
 
 종료 코드: 0 실패 줄 없음(정보 · 경고 줄만 — `--strict` 면 정보 줄만, 선언 줄은 세지 않음) · 1
-실패 줄 있음 · 2 못 읽음 · 못 띄움(지문 목록 · 선언 · 등록표에 없는 회차 · 깃발 오타 — 멈춤 줄은
-파일 자리를 싣지 않는다).
+실패 줄 있음 · 2 못 읽음 · 못 띄움 · 못 씀(지문 목록 · 선언 · 등록표에 없는 회차 · 깃발 오타 · 보고
+json — 멈춤 줄은 파일 자리를 싣지 않는다).
 """
 
 from __future__ import annotations
@@ -93,6 +97,10 @@ NARROWING: dict[str, frozenset[str]] = {
     "figure-style": frozenset(),  # 꼴 해시 하나라 좁힐 칸이 없다
     **{kind: frozenset({"left_only", "right_only"}) for kind in LISTLIKE},  # 빠진 · 새 항목 digest
 }
+# 적어도 되는 좁힘 칸 — `figure.moved`: 한쪽에만 있는 trace 를 그 수까지 빼면 나머지 trace 가
+# 차례까지 같아야 한다(trace 하나가 빠지고 끝에 하나가 더해져 사이가 밀린 그림 — 밀린 trace 의 값
+# 바뀜 · 자리 바뀜을 `same` 밖에서도 잡는다).
+NARROWING_OPTIONAL: dict[str, frozenset[str]] = {"figure": frozenset({"moved"})}
 
 
 @dataclass(frozen=True)
@@ -112,8 +120,12 @@ def _names(value: object, *, what: str) -> list[str]:
 def _narrowing(block: str, code: str, given: object) -> dict[str, Any]:
     if code not in NARROWING:
         raise ValueError(f"{block}: 선언할 수 없는 꼴 {code!r}(좁힐 칸이 없다)")
-    if not isinstance(given, dict) or set(given) != NARROWING[code]:
-        raise ValueError(f"{block}: {code} 좁힘 칸은 {sorted(NARROWING[code])} 이다")
+    optional = NARROWING_OPTIONAL.get(code, frozenset())
+    if not isinstance(given, dict) or not (
+        NARROWING[code] <= set(given) <= NARROWING[code] | optional
+    ):
+        extra = f"(+ {sorted(optional)})" if optional else ""
+        raise ValueError(f"{block}: {code} 좁힘 칸은 {sorted(NARROWING[code])}{extra} 이다")
     if code == "figure":
         same = given["same"]
         if (
@@ -122,6 +134,8 @@ def _narrowing(block: str, code: str, given: object) -> dict[str, Any]:
             or len(set(same)) != len(same)
         ):
             raise ValueError(f"{block}: figure.same 은 겹치지 않는 trace 자리(0 이상) 목록이다")
+        if "moved" in given and not (type(given["moved"]) is int and given["moved"] >= 1):
+            raise ValueError(f"{block}: figure.moved 는 1 이상 정수(한쪽에만 있는 trace 수 상한)다")
     for key in ("left_only", "right_only"):
         if key in given:
             _names(given[key], what=f"{block}: {code}.{key}")
@@ -165,11 +179,25 @@ def load_declared(text: str) -> dict[str, Declared]:
     return declared
 
 
+def _common_run(x: Sequence[str], y: Sequence[str]) -> int:
+    """두 차례의 가장 긴 공통 차례(부분열) 길이 — 겹친 digest 가 있어도 어느 것을 뺄지 고르지
+    않는다."""
+    row = [0] * (len(y) + 1)
+    for item in x:
+        diagonal = 0
+        for j, other in enumerate(y, 1):
+            above = row[j]
+            row[j] = diagonal + 1 if item == other else max(row[j], row[j - 1])
+            diagonal = above
+    return row[-1]
+
+
 def _missed(entry: Declared, code: str, round_name: object, x: object, y: object) -> str | None:
     """선언 꼴 줄이 좁힘을 벗어난 까닭 낱말(값 없음) — 맞으면 None.
 
-    `round` 회차 밖 · `n` trace 수 다름 · `same` 그대로여야 할 trace 가 바뀜 · `only` 빠진 · 새
-    항목이 선언과 다름 · `absent` 덩이가 한쪽에 없음."""
+    `round` 회차 밖 · `n` trace 수 다름 · `same` 그대로여야 할 trace 가 바뀜 · `moved` 한쪽에만
+    있는 trace 를 선언 수까지 빼도 나머지 차례가 다름 · `only` 빠진 · 새 항목이 선언과 다름 ·
+    `order` 빠진 · 새 항목 밖 항목의 차례가 다름 · `absent` 덩이가 한쪽에 없음."""
     if entry.rounds is not None and round_name not in entry.rounds:
         return "round"
     narrowing = entry.shape[code]
@@ -180,13 +208,22 @@ def _missed(entry: Declared, code: str, round_name: object, x: object, y: object
     if code == "figure":
         if x.get("n_traces") != y.get("n_traces"):
             return "n"
-        tx, ty = x.get("trace_digests") or [], y.get("trace_digests") or []
+        tx, ty = list(x.get("trace_digests") or []), list(y.get("trace_digests") or [])
         stays = all(i < len(tx) and i < len(ty) and tx[i] == ty[i] for i in narrowing["same"])
-        return None if stays else "same"
-    count_x: Counter[str] = Counter(x.get("item_digests") or [])
-    count_y: Counter[str] = Counter(y.get("item_digests") or [])
+        if not stays:
+            return "same"
+        moved = narrowing.get("moved")
+        if moved is not None and len(tx) - _common_run(tx, ty) > moved:
+            return "moved"
+        return None
+    items_x, items_y = list(x.get("item_digests") or []), list(y.get("item_digests") or [])
+    count_x: Counter[str] = Counter(items_x)
+    count_y: Counter[str] = Counter(items_y)
     left_only, right_only = Counter(narrowing["left_only"]), Counter(narrowing["right_only"])
-    return None if (count_x - count_y, count_y - count_x) == (left_only, right_only) else "only"
+    if (count_x - count_y, count_y - count_x) != (left_only, right_only):
+        return "only"
+    kept = len(items_x) - sum(left_only.values())
+    return None if _common_run(items_x, items_y) == kept else "order"
 
 
 def split_declared(
@@ -367,22 +404,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         # 선언 줄 — 실패 덩이 id 를 옮길 때 이 줄은 빼도 되게 표지를 달리한다.
         print(f"  ◇ {finding.block} [{finding.code}]: {finding.detail} — 선언")
     if args.json is not None:
-        Path(args.json).write_text(
-            json.dumps(
-                report(
-                    left,
-                    right,
-                    findings,
-                    compared,
-                    strict=bool(args.strict),
-                    declared=apart if declared is not None else None,
-                    missed=missed,
-                ),
-                ensure_ascii=False,
-                indent=1,
+        written = json.dumps(
+            report(
+                left,
+                right,
+                findings,
+                compared,
+                strict=bool(args.strict),
+                declared=apart if declared is not None else None,
+                missed=missed,
             ),
-            encoding="utf-8",
+            ensure_ascii=False,
+            indent=1,
         )
+        try:
+            Path(args.json).write_text(written, encoding="utf-8")
+        except OSError as exc:
+            print(f"멈춤 — 보고 json 을 쓰지 못했다: {_reason(exc)}", file=sys.stderr)
+            return 2
     return 1 if fp_core.failed(findings, strict=bool(args.strict)) else 0
 
 
