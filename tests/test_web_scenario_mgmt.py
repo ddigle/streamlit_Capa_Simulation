@@ -49,15 +49,33 @@ def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
     return response.status, json.loads(response.body)
 
 
+def _load(app: Any, revision_id: str, tab: str) -> None:
+    """그 탭이 리비전을 불러온다(화면 「불러오기」 의 확인 창구) — 복제는 올라와 있는 리비전을
+    불러온 기록이 있는 탭만 선다."""
+    response = http(
+        app,
+        "GET",
+        f"/api/v1/scenario-mgmt/activation?revision={revision_id}",
+        headers={"x-capa-tab": tab},
+    )
+    assert response.status == 200, response.body
+
+
 def _post(
-    app: Any, target: str, payload: dict[str, Any], key: str | None = None
+    app: Any,
+    target: str,
+    payload: dict[str, Any],
+    key: str | None = None,
+    tab: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """쓰기 창구 — 사용자가 고칠 수 있는 거절은 200 + `data.refused` 다. 시험이 읽기 쉽게 그 거절을
     (상태, 봉투 꼴 `{error, message}`)로 펴서 돌려준다(꼴이 틀린 요청의 4xx 는 그대로). `key` 는
-    요청 열쇠(`Idempotency-Key` — 화면은 누름마다 새로 싣는다)."""
+    요청 열쇠(`Idempotency-Key` — 화면은 누름마다 새로 싣는다), `tab` 은 브라우저 탭 머리."""
     headers = {"content-type": "application/json"}
     if key is not None:
         headers["idempotency-key"] = key
+    if tab is not None:
+        headers["x-capa-tab"] = tab
     response = http(app, "POST", target, headers=headers, body=json.dumps(payload).encode("utf-8"))
     body = json.loads(response.body)
     refused = (body.get("data") or {}).get("refused") if response.status == 200 else None
@@ -248,14 +266,16 @@ def test_clone_shift_archive_restore_and_delete(host: Any) -> None:
         "revision_name": "초기 리비전",
         "note": "",
     }
-    status, cloned = _post(host, f"/api/v1/scenario-mgmt/clone{source}", fields)
+    _load(host, loaded["revision_id"], "shifttab")
+    status, cloned = _post(host, f"/api/v1/scenario-mgmt/clone{source}", fields, tab="shifttab")
     assert status == 200, cloned
     clone_id = cloned["data"]["scenario_id"]
     assert cloned["data"]["notices"][0]["text"] == "시험 복제본을 저장했습니다."
     assert clone_id in {item.scenario_id for item in _repository().list_scenarios()}
     # 같은 이름의 다른 본문은 새 쓰기라 저장소의 이름 유일이 받는다.
     other = {**fields, "revision_name": "다른 초기 리비전"}
-    status, again = _post(host, f"/api/v1/scenario-mgmt/clone{source}", other)
+    _load(host, loaded["revision_id"], "shifttab")
+    status, again = _post(host, f"/api/v1/scenario-mgmt/clone{source}", other, tab="shifttab")
     assert status == 409 and again["error"] == "create_refused"
     # 새 시나리오의 초기 리비전을 불러올 수 있다(막힘 없음 · 프리셋 조회기간).
     status, activation = _get(
@@ -526,17 +546,21 @@ def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) 
         "note": "",
     }
     target = f"/api/v1/scenario-mgmt/clone?source=revision:{loaded['revision_id']}"
-    status, first = _post(host, target, clone, key="press-clone-1")
+    tab = "presstab"
+    _load(host, loaded["revision_id"], tab)
+    status, first = _post(host, target, clone, key="press-clone-1", tab=tab)
     assert status == 200, first
     clone_id = first["data"]["scenario_id"]
-    status, again = _post(host, target, clone, key="press-clone-2")
+    status, again = _post(host, target, clone, key="press-clone-2", tab=tab)
     assert status == 200 and again == first, again
     assert named("두 번 누른 복제본") == 1
-    status, again = _post(host, target, {**clone, "note": "고친 메모"}, key="press-clone-3")
+    # 복제는 탭을 새 시나리오로 옮긴다 — 같은 원본을 다시 복제하려면 다시 불러온다.
+    _load(host, loaded["revision_id"], tab)
+    renoted = {**clone, "note": "고친 메모"}
+    status, again = _post(host, target, renoted, key="press-clone-3", tab=tab)
     assert (status, again["error"]) == (409, "create_refused")
-    status, other = _post(
-        host, target, {**clone, "scenario_name": "다른 이름 복제본"}, key="press-clone-4"
-    )
+    renamed = {**clone, "scenario_name": "다른 이름 복제본"}
+    status, other = _post(host, target, renamed, key="press-clone-4", tab=tab)
     assert status == 200 and other["data"]["scenario_id"] != clone_id, other
     assert named("두 번 누른 복제본") == 1 and named("다른 이름 복제본") == 1
     shift = {"revision_id": loaded["revision_id"], "years": 1, "name": "두 번 누른 Shift"}
@@ -611,12 +635,15 @@ def test_a_clone_of_another_source_with_the_same_body_is_its_own_write(
         "note": "",
     }
     target = "/api/v1/scenario-mgmt/clone?source=revision:"
-    status, first = _post(host, target + loaded["revision_id"], clone, key="source-clone-1")
+    tab = "sourcetab"
+    _load(host, loaded["revision_id"], tab)
+    origin = target + loaded["revision_id"]
+    status, first = _post(host, origin, clone, key="source-clone-1", tab=tab)
     assert status == 200, first
-    status, again = _post(host, target + loaded["revision_id"], clone, key="source-clone-2")
+    status, again = _post(host, origin, clone, key="source-clone-2", tab=tab)
     assert status == 200 and again == first, again
     cloned = first["data"]["revision_id"]
-    status, other = _post(host, target + cloned, clone, key="source-clone-3")
+    status, other = _post(host, target + cloned, clone, key="source-clone-3", tab=tab)
     assert (status, other["error"]) == (409, "create_refused"), other
     names = [item.scenario_name for item in _repository().list_scenarios(include_archived=True)]
     assert names.count("원천만 다른 복제본") == 1
@@ -647,8 +674,9 @@ def test_a_clone_made_again_after_its_tab_deleted_it_is_written_again(
         response = http(host, "POST", path, headers=headers, body=json.dumps(payload).encode())
         return response.status, json.loads(response.body)
 
+    _load(host, loaded["revision_id"], "clonetab")
     status, first = send(target, clone)
-    assert status == 200, first
+    assert status == 200 and not first["data"].get("refused"), first
     clone_id = first["data"]["scenario_id"]
     status, again = send(target, clone)
     assert status == 200 and again == first, again
@@ -658,6 +686,8 @@ def test_a_clone_made_again_after_its_tab_deleted_it_is_written_again(
     ):
         status, answer = send("/api/v1/scenario-mgmt/" + path, payload)
         assert status == 200 and not answer["data"].get("refused"), (path, answer)
+    # 지운 복제본에 서 있던 탭은 원본을 다시 불러와 복제한다.
+    _load(host, loaded["revision_id"], "clonetab")
     status, remade = send(target, clone)
     assert status == 200 and remade["data"]["scenario_id"] != clone_id, remade
     names = [item.scenario_name for item in _repository().list_scenarios(include_archived=True)]

@@ -8,6 +8,7 @@
 - 다른 리비전의 저장 안 한 생산 계획 편집본은 확인 없이 버리지 않는다(409) — 「변경을 버리고
   불러오기」 의 버리기 창구 뒤에만 연다(D2).
 - 복제는 이 탭의 저장 안 한 편집을 싣고 그 편집본을 버린다(지금 `ensure_active_scenario` — D3).
+  불러온 기록이 없는 탭(서버가 다시 섰다)의 복제는 저장처럼 거절한다.
 """
 
 from __future__ import annotations
@@ -638,6 +639,84 @@ def test_a_tab_without_a_load_mark_is_refused_even_on_the_latest_revision(
     assert _cell(body["data"]["revision_id"], state) == 0.1357
 
 
+def test_a_tab_the_restarted_server_does_not_know_is_refused_a_clone(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """편집을 적용한 탭이 열린 채 서버가 다시 서면(편집본 · 표지는 메모리라 비워진다) 그 탭의 복제는
+    쓰지 않고 사이드바 저장과 같은 글로 거절한다 — 서면 복제본은 원 리비전 그대로인데 화면은 편집이
+    저장된 줄 안다. 편집 화면이 그 사이 편집본을 새로 열었거나 그 위에 다시 고쳤어도 같다(앞 편집은
+    없다). 그 글대로 다시 불러오면 편집을 실은 복제가 서고, 편집 없이 불러온 탭의 복제도 선다."""
+    from capa_simulation.api import grid_drafts
+    from capa_simulation.persistence.cache import get_scenario_repository
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    made: list[str] = []
+    original = DuckDBScenarioRepository.create_scenario
+
+    def counted(self: DuckDBScenarioRepository, request: Any, *args: Any, **kwargs: Any) -> Any:
+        made.append(request.scenario_name)
+        return original(self, request, *args, **kwargs)
+
+    monkeypatch.setattr(DuckDBScenarioRepository, "create_scenario", counted)
+    tab = "restartclone"
+    revision = _revision(host, tab)
+    _reference_apply(host, revision, "RQ_RUN_RATE", 0.9137, tab)
+    production_plan.clear()
+    scenario_edits.EDITS.clear()
+    grid_drafts.BOOK.clear()
+
+    target = f"/scenario-mgmt/clone?source=revision:{revision}"
+    fields = {
+        "scenario_name": "재시작 뒤 복제",
+        "source_code": "DEMO-RESTART",
+        "source_name": "시험 원천",
+        "revision_name": "초기",
+        "note": "",
+    }
+
+    def refused() -> None:
+        status, body = _call(host, "POST", target, fields, tab)
+        assert status == 200 and body["data"] == {
+            "refused": {
+                "code": "seen_missing",
+                "message": scenario_edits.SEEN_MISSING_TEXT,
+                "status": 409,
+            }
+        }, body
+        assert made == []
+
+    refused()
+    assert scenario_edits.EDITS.held(user="", tab=tab) == []
+    status, body = _call(host, "POST", "/plan/workspaces", {"source": f"revision:{revision}"}, tab)
+    assert status == 200, body
+    refused()
+    _reference_apply(host, revision, "RQ_RUN_RATE", 0.2222, tab)
+    refused()
+    held = scenario_edits.EDITS.held(user="", tab=tab)
+    assert [(item.revision_id, item.dirty) for item in held] == [(revision, True)]
+
+    activation = f"/scenario-mgmt/activation?revision={revision}"
+    status, body = _call(host, "GET", f"{activation}&discard=1", None, tab)
+    assert status == 200, body
+    status, body = _call(host, "POST", "/scenario-edits/discard", {}, tab)
+    assert status == 200 and body["data"]["discarded"] is True, body
+    state = _reference_apply(host, revision, "RQ_RUN_RATE", 0.9137, tab)
+    status, body = _call(host, "POST", target, fields, tab)
+    assert status == 200 and "refused" not in body["data"], body
+    assert _cell(body["data"]["revision_id"], state) == 0.9137
+
+    status, body = _call(host, "GET", activation, None, tab)
+    assert status == 200, body
+    plain = {**fields, "scenario_name": "편집 없이 복제"}
+    status, body = _call(host, "POST", target, plain, tab)
+    assert status == 200 and "refused" not in body["data"], body
+    assert _cell(body["data"]["revision_id"], state) == _cell(revision, state)
+    assert made == ["재시작 뒤 복제", "편집 없이 복제"]
+    repository = get_scenario_repository(str(settings.DUCKDB_PATH.resolve()))
+    names = [item.scenario_name for item in repository.list_scenarios()]
+    assert names.count("재시작 뒤 복제") == 1 and names.count("편집 없이 복제") == 1
+
+
 def test_loading_an_old_revision_and_saving_it_unedited_still_saves(host: Any) -> None:
     """정상 길 — 옛 리비전을 불러오기(확인 창구)로 다시 불러와 편집 없이 새 리비전으로 저장하면
     선다(불러올 때 본 최신이 지금 최신이다). 옛 리비전은 다른 탭이 그 뒤에 저장을 하나 더해
@@ -944,7 +1023,8 @@ def test_a_save_between_two_presses_keeps_each_same_body_answer(
     status, again = _call(host, "POST", target, fields, tab)
     assert status == 200 and again == first, again
     other = {**fields, "scenario_name": "사이 저장 뒤 다른 복제"}
-    status, body = _call(host, "POST", target, other, tab)
+    standing = f"/scenario-mgmt/clone?source=revision:{saved['data']['revision_id']}"
+    status, body = _call(host, "POST", standing, other, tab)
     assert status == 200 and "refused" not in body["data"], body
     status, again = _call(host, "POST", "/scenario-edits/revision", payload, tab)
     assert status == 200 and again == saved, again
