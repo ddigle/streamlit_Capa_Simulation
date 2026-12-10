@@ -630,9 +630,29 @@ def test_the_same_body_book_keeps_only_an_answer_that_wrote() -> None:
     assert asyncio.run(press()) == WROTE and len(calls) == 2
 
 
+def _demo_person(scope: Any) -> Any:
+    """머리 `x-demo-who` 의 합성 신원(없으면 없음) — 문지기 신원 자리(`gate_identity`)에 끼운다."""
+    from capa_simulation.auth.identity import Identity
+
+    who = dict(scope["headers"]).get(b"x-demo-who", b"").decode()
+    if not who:
+        return None
+    return Identity(
+        loginid=who,
+        name=None,
+        dept=None,
+        iat=1_700_000_000,
+        exp=1_700_086_400,
+        jti=f"jti-{who}",
+        sid=f"sid-{who}",
+        auth_time=1_700_000_000,
+    )
+
+
 def _same_body_app(calls: list[str]) -> Any:
-    """같은 본문 거름을 지나는 쓰기 창구 둘(머지 · 덧씌우기처럼 같은 본문이 다른 경로로 온다) — 신원
-    칸은 진짜 문지기 자리(`RequestIdentityGate`)가 담는다(탭 머리 · 바꿔 끼운 신원)."""
+    """같은 본문 거름을 지나는 쓰기 창구 둘(머지 · 덧씌우기처럼 같은 본문이 다른 경로로 온다)과 거름
+    밖 쓰기 창구 하나(`demo-delete` — 지우기처럼 쓴 뒤 `tab_wrote`) — 신원 칸은 진짜 문지기
+    자리(`RequestIdentityGate`)가 담는다(탭 머리 · 바꿔 끼운 신원)."""
     from starlette.applications import Starlette
     from starlette.middleware import Middleware
     from starlette.requests import Request
@@ -646,10 +666,17 @@ def _same_body_app(calls: list[str]) -> Any:
         calls.append(f"{request.headers.get('x-demo-who', '')}|{route}|{request.url.query}")
         return JSONResponse({"data": {"saved": True, "revision_id": f"rev-{len(calls)}"}})
 
+    async def delete(request: Request) -> JSONResponse:
+        write_gate.tab_wrote()
+        return JSONResponse({"data": {"result": "deleted"}})
+
     return Starlette(
         routes=[
-            Route(f"/api/v1/{route}", write_gate.once_per_body(write), methods=["POST"])
-            for route in ("demo-write", "demo-other")
+            *(
+                Route(f"/api/v1/{route}", write_gate.once_per_body(write), methods=["POST"])
+                for route in ("demo-write", "demo-other")
+            ),
+            Route("/api/v1/demo-delete", delete, methods=["POST"]),
         ],
         middleware=[Middleware(identity_gate.RequestIdentityGate)],
     )
@@ -662,24 +689,8 @@ def test_the_same_body_gate_keeps_people_tabs_paths_and_queries_apart(
     같은 본문을 보내도, 같은 사람 · 탭이 다른 경로(창구)로 보내도, 질의(복제의 원천 등)만 다른 같은
     본문도 첫 답을 받지 않고 각자 쓴다. 같은 칸만 첫 답을 받는다."""
     from capa_simulation.api import identity_gate
-    from capa_simulation.auth.identity import Identity
 
-    def person(scope: Any) -> Identity | None:
-        who = dict(scope["headers"]).get(b"x-demo-who", b"").decode()
-        if not who:
-            return None
-        return Identity(
-            loginid=who,
-            name=None,
-            dept=None,
-            iat=1_700_000_000,
-            exp=1_700_086_400,
-            jti=f"jti-{who}",
-            sid=f"sid-{who}",
-            auth_time=1_700_000_000,
-        )
-
-    monkeypatch.setattr(identity_gate, "gate_identity", person)
+    monkeypatch.setattr(identity_gate, "gate_identity", _demo_person)
     monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)
     calls: list[str] = []
     app = _same_body_app(calls)
@@ -707,6 +718,71 @@ def test_the_same_body_gate_keeps_people_tabs_paths_and_queries_apart(
         "demo.a|demo-write|source=revision:r2",
         "demo.a|demo-other|",
     ]
+
+
+def test_another_write_of_the_same_tab_empties_its_same_body_slots(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """같은 사람 · 탭의 다른 쓰기(`tab_wrote` — 지우기 · 이름 바꾸기 · 보관 · 다른 저장)가 끝나면
+    그 탭의 끝난 같은 본문 칸이 빈다 — 창 안이라도 다음 같은 본문은 새로 쓴다(지금 앱은 쓰기 뒤 폼
+    세대를 올려 그 뒤 누름은 새 쓰기다). 다른 탭 · 다른 사람의 쓰기는 그 칸을 비우지 않는다."""
+    from capa_simulation.api import identity_gate
+
+    monkeypatch.setattr(identity_gate, "gate_identity", _demo_person)
+    monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)
+    calls: list[str] = []
+    app = _same_body_app(calls)
+    body = json.dumps({"name": "같은 본문", "note": ""}).encode("utf-8")
+
+    def send(who: str, tab: str, route: str = "demo-write") -> dict[str, Any]:
+        headers = {"content-type": "application/json", "x-capa-tab": tab, "x-demo-who": who}
+        response = http(app, "POST", f"/api/v1/{route}", headers=headers, body=body)
+        assert response.status == 200, response.body
+        data: dict[str, Any] = json.loads(response.body)["data"]
+        return data
+
+    first = send("demo.a", "tab-one")
+    assert send("demo.a", "tab-one") == first
+    assert send("demo.a", "tab-two", route="demo-delete") == {"result": "deleted"}
+    assert send("demo.b", "tab-one", route="demo-delete") == {"result": "deleted"}
+    assert send("demo.a", "tab-one") == first and len(calls) == 1
+    send("demo.a", "tab-one", route="demo-delete")
+    again = send("demo.a", "tab-one")
+    assert again["revision_id"] == "rev-2"
+    assert send("demo.a", "tab-one") == again and len(calls) == 2
+
+
+def test_a_tab_write_keeps_a_same_body_slot_that_is_still_running() -> None:
+    """다른 쓰기가 끝날 때 아직 도는 같은 본문 칸은 그대로다 — 겹친 둘째 요청은 여전히 첫 답을
+    기다려 받는다(비우면 둘째가 첫 요청과 함께 쓴다). 끝난 뒤의 다른 쓰기는 그 칸을 비운다."""
+    import asyncio
+
+    book = write_gate.SameBody(keep_seconds=60.0)
+    owner = ("demo.a", "tab-one")
+    calls: list[str] = []
+
+    def worker(name: str, hold: float = 0.0) -> Any:
+        async def work() -> Any:
+            calls.append(name)
+            await asyncio.sleep(hold)
+            return _answer(WROTE)
+
+        return work
+
+    async def overlap() -> tuple[Any, Any]:
+        first = asyncio.create_task(book.run(("s", "a"), worker("first", 0.2), owner=owner))
+        await asyncio.sleep(0.05)
+        book.forget_done(owner)
+        second = await book.run(("s", "a"), worker("second"), owner=owner)
+        return await first, second
+
+    first, second = asyncio.run(overlap())
+    assert calls == ["first"] and second is first
+    book.forget_done(("demo.a", "tab-two"))
+    assert asyncio.run(book.run(("s", "a"), worker("third"), owner=owner)) is first
+    book.forget_done(owner)
+    asyncio.run(book.run(("s", "a"), worker("fourth"), owner=owner))
+    assert calls == ["first", "fourth"]
 
 
 def test_the_same_body_book_holds_at_most_256_answers(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -43,6 +43,7 @@ from capa_simulation.api.scenario_mgmt import (
     _repository,
     _text,
 )
+from capa_simulation.api.write_gate import tab_wrote
 
 if TYPE_CHECKING:
     from capa_simulation.persistence.repository import DuckDBScenarioRepository
@@ -408,6 +409,7 @@ def settings_route(request: Request, body: Mapping[str, Any]) -> Response:
             changed_by=_text(body, "changed_by"),
             source=tab.SETTINGS_SOURCE,
         )
+        tab_wrote()
     except AutoOfficialUpdateSettingsConflict as error:
         raise Refused(409, "settings_conflict", _plain(bootstrap_error_message(error))) from error
     message = f"{tab.SETTINGS_SAVED_PREFIX} — {describe_config_change(config, updated)}"
@@ -455,6 +457,7 @@ def run_route(request: Request, body: Mapping[str, Any]) -> Response:
             after_publish=clear_global_securement_threshold_cache,
             manual_token=uuid4().hex[:12],
         )
+        tab_wrote()
     except BOOTSTRAP_ERRORS as error:
         audit_recorder.record("admin_auto_update_run", out="fail", det={"status": "error"})
         raise Refused(500, "run_failed", bootstrap_error_message(error)) from error

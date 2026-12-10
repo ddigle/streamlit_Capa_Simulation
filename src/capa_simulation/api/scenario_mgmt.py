@@ -39,7 +39,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from capa_simulation.api.write_gate import idempotent, once_per_body
+from capa_simulation.api.write_gate import idempotent, once_per_body, tab_wrote
 
 if TYPE_CHECKING:
     from capa_simulation.persistence.models import (
@@ -735,6 +735,7 @@ def list_save_route(request: Request, body: Mapping[str, Any]) -> Response:
             expected_order=plan.order_base,
             revision_renames=plan.revision_renames,
         )
+        tab_wrote()
     except BatchEditRefused as exc:
         kept = without_edits(draft, exc.moved_names)
         if any(row_id is None for row_id, _ in exc.problems):
@@ -1004,6 +1005,7 @@ def archive_route(request: Request, body: Mapping[str, Any]) -> Response:
         raise Refused(409, "scenario_gone", ARCHIVE_GONE_MESSAGE)
     try:
         repository.archive_scenario(scenario_id)
+        tab_wrote()
     except KeyError as error:
         raise Refused(409, "scenario_gone", ARCHIVE_GONE_MESSAGE) from error
     except ValueError as error:
@@ -1034,6 +1036,7 @@ def restore_route(request: Request, body: Mapping[str, Any]) -> Response:
         raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE)
     try:
         repository.restore_scenario(scenario_id)
+        tab_wrote()
     except KeyError as error:
         raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE) from error
     _after_archive()
@@ -1068,6 +1071,7 @@ def delete_route(request: Request, body: Mapping[str, Any]) -> Response:
         raise Refused(422, "not_confirmed", DELETE_LOCK_HELP)
     try:
         repository.delete_scenario(scenario_id)
+        tab_wrote()
     except KeyError as error:
         raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE) from error
     _after_archive()
@@ -1197,6 +1201,7 @@ def official_route(request: Request, body: Mapping[str, Any]) -> Response:
             note=note,
             expected_latest_release_no=expected,
         )
+        tab_wrote()
     except OfficialReleaseMoved as exc:
         raise Refused(409, "official_moved", _plain(official_moved_message(exc.current))) from exc
     clear_global_securement_threshold_cache()
@@ -1531,6 +1536,7 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
             virtual_products=virtual,
             extra_process=repository.load_scenario_extra_process(source.scenario_id),
         )
+        tab_wrote()
     except ValueError as error:
         raise Refused(409, "create_refused", str(error)) from error
     scenario_save.forget_carried(plan, edit)
@@ -1789,6 +1795,7 @@ def shift_save_route(request: Request, body: Mapping[str, Any]) -> Response:
                 repository, ((snapshot, f"{YEAR_SHIFT_NOTE} {years:+d}년"),)
             ),
         )
+        tab_wrote()
     except ValueError as error:
         raise Refused(409, "create_refused", str(error)) from error
     _forget_rechecks()

@@ -45,7 +45,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from capa_simulation.api.write_gate import refusal_parts
+from capa_simulation.api.write_gate import refusal_parts, tab_wrote
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -1434,6 +1434,7 @@ def save_cutoff(body: Mapping[str, Any]) -> dict[str, Any]:
     repository = get_equipment_repository(opened.equipment_db)
     try:
         saved = repository.save_process_cutoff(frame, expected_fingerprint=expected)
+        tab_wrote()
     except ProcessCutoffConflict as error:
         clear_process_cutoff_cache()
         raise ViewError(
@@ -1607,6 +1608,7 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
             saved_by=str(body.get("saved_by") or ""),
             note=str(body.get("note") or ""),
         )
+        tab_wrote()
     except ProfileVersionConflict as error:
         clear_manual_downtime_cache()
         message = bootstrap_error_message(error)

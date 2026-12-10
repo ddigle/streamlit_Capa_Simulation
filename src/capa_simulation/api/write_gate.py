@@ -17,7 +17,9 @@
   짧다(`write_guard.save_once` 의 `TRAILING_PRESS_SECONDS` 와 같은 값) — 창 밖 같은 본문(다시 불러와
   고친 뒤 같은 이름 · 메모로 누른 저장)은 새 쓰기이고 저장소의 이름 유일 · 본 최신 대조가 받는다.
   쓴 답(새로 선 것을 실은 답 — `written_answer`)만 남긴다 — 거절 · 「바뀐 것 없음」 은 남기지
-  않는다.
+  않는다. 같은 사람 · 탭의 다른 저장소 쓰기(쓰기 장부의 `api/` 줄 — 지우기 · 이름 바꾸기 · 보관 ·
+  다른 저장)가 끝나면 그 탭의 끝난 칸을 비운다(`tab_wrote` — 지금 앱의 폼 세대 올림 몫). 서버
+  편집본 손(적용 · 버리기)은 쓰기가 아니다.
 - **결과 알림.** 쓰기 응답은 화면이 알림 칸에 넣을 사건 알림(`notices` — 등록부 코드 · 단계 · 짧은
   글 · 전문)과 그 자리 곁에 그릴 한 줄(`beside` — 경고 · 오류만)을 싣는다. 글은 서버가 짓는다(결정
   4). 코드는 지금 `flash.queue_flash` 와 같다(성공 FL-01 · 경고 FL-03 · 실패 FL-04).
@@ -98,16 +100,19 @@ def idempotency_key(request: Request) -> str | None:
     return value if _KEY_PATTERN.fullmatch(value) else None
 
 
-def caller_scope(request: Request) -> str:
-    """열쇠를 가르는 자리 — 신원(있으면) · 탭 표지 · 경로 · 방법."""
+def caller_tab() -> tuple[str, str]:
+    """지금 요청의 (신원 — 있으면, 탭 표지) — 요청 밖이면 둘 다 빈 글."""
     from capa_simulation.auth import request_context
 
     held = request_context.current()
-    who = ""
-    tab = ""
-    if held is not None:
-        who = held.identity.loginid if held.identity is not None else ""
-        tab = held.tab or ""
+    if held is None:
+        return "", ""
+    return (held.identity.loginid if held.identity is not None else ""), held.tab or ""
+
+
+def caller_scope(request: Request) -> str:
+    """열쇠를 가르는 자리 — 신원(있으면) · 탭 표지 · 경로 · 방법."""
+    who, tab = caller_tab()
     return f"{who}|{tab}|{request.method}|{request.url.path}"
 
 
@@ -296,6 +301,8 @@ class _BodyAnswer:
     error: BaseException | None = None
     # 첫 답이 끝난 때(`time.monotonic()`) — 도는 동안은 None 이고 창을 재지 않는다.
     done_at: float | None = None
+    # 칸을 세운 (사람, 탭) — 그 탭의 다른 쓰기가 끝난 칸을 비운다(`forget_done`).
+    owner: tuple[str, str] | None = None
 
 
 class SameBody:
@@ -305,7 +312,8 @@ class SameBody:
     끝난 뒤 `keep_seconds` 안이면 그 답을 받는다. 쓴 답(`written_answer`)이 아니거나(거절 · 「바뀐
     것 없음」) 예외면 칸을 지운다 — 다음 같은 본문은 다시 시도한다. 칸은 `keep_count` 개까지
     든다(끝난 오래된 것부터 걷는다). 기다림은 스레드 사건이라 요청마다 이벤트 루프가 달라도
-    된다(`IdempotencyBook` 과 같다)."""
+    된다(`IdempotencyBook` 과 같다). 같은 (사람, 탭)의 다른 쓰기가 끝나면 그 탭의 끝난 칸은
+    비운다(`forget_done` — 도는 칸은 두어 겹친 둘째 요청이 함께 쓰지 않는다)."""
 
     def __init__(
         self, keep_seconds: float = SAME_BODY_SECONDS, keep_count: int = ANSWER_KEEP_COUNT
@@ -323,17 +331,23 @@ class SameBody:
         for slot in done[: max(0, len(self._entries) - self._keep_count)]:
             del self._entries[slot]
 
-    async def run(self, slot: tuple[str, str], work: Callable[[], Any]) -> Any:
+    async def run(
+        self,
+        slot: tuple[str, str],
+        work: Callable[[], Any],
+        *,
+        owner: tuple[str, str] | None = None,
+    ) -> Any:
         from starlette.concurrency import run_in_threadpool
 
         with self._lock:
             self._prune(time.monotonic())
             entry = self._entries.get(slot)
-            owner = entry is None
+            first = entry is None
             if entry is None:
-                entry = _BodyAnswer()
+                entry = _BodyAnswer(owner=owner)
                 self._entries[slot] = entry
-        if not owner:
+        if not first:
             if not entry.done.is_set():
                 await run_in_threadpool(entry.done.wait, WAIT_SECONDS)
             if not entry.done.is_set():
@@ -343,7 +357,7 @@ class SameBody:
                 raise entry.error
             if entry.error is not None:
                 # 첫 요청이 끊겼다(쓰기 전 취소 등) — 칸은 비었으니 이 요청이 새로 쓴다.
-                return await self.run(slot, work)
+                return await self.run(slot, work, owner=owner)
             return entry.response
         try:
             response = await work()
@@ -364,12 +378,33 @@ class SameBody:
         entry.done.set()
         return response
 
+    def forget_done(self, owner: tuple[str, str]) -> None:
+        """그 (사람, 탭)의 끝난 칸을 모두 비운다 — 다음 같은 본문은 새 쓰기다."""
+        with self._lock:
+            for slot, entry in list(self._entries.items()):
+                if entry.owner == owner and entry.done_at is not None:
+                    del self._entries[slot]
+
     def clear(self) -> None:
         with self._lock:
             self._entries.clear()
 
 
 SAME_BODY: Final = SameBody()
+
+
+def tab_wrote() -> None:
+    """이 요청의 사람 · 탭이 저장소에 썼다 — 그 탭의 끝난 같은 본문 칸을 비운다(`forget_done`).
+
+    지금 앱은 쓰기가 끝나면 폼 세대를 올려 그 뒤 누름(같은 입력이라도)은 새 쓰기다. 새 서버의
+    같은 본문 창은 그 세대 몫이라, 같은 탭이 그 사이 다른 쓰기(지우기 · 이름 바꾸기 · 보관 · 다른
+    저장)를 마쳤으면 창을 닫는다 — 기준선 저장 → 지우기 → 창 안 같은 본문 저장이 첫 답을 받아
+    쓰지 않는 일이 없게. 쓰기 장부의 `api/` 줄(첫 시드 밖)은 모두 저장소 쓰기 뒤에 부른다(시험이
+    본다). 도는 칸(제 요청 · 겹친 둘째)은 두고, 요청 밖(일감 스레드)은 아무것도 하지 않는다."""
+    from capa_simulation.auth import request_context
+
+    if request_context.current() is not None:
+        SAME_BODY.forget_done(caller_tab())
 
 
 def body_print(request: Request, raw: bytes) -> str:
@@ -402,7 +437,9 @@ def once_per_body(handler: Callable[[Request], Any]) -> Callable[[Request], Any]
             return await handler(request)
         # 지문은 일꾼 스레드에서 — 큰 본문도 이벤트 루프(다른 요청 · 상태 검사)를 세우지 않는다.
         printed = await run_in_threadpool(body_print, request, raw)
-        return await SAME_BODY.run((caller_scope(request), printed), lambda: handler(request))
+        return await SAME_BODY.run(
+            (caller_scope(request), printed), lambda: handler(request), owner=caller_tab()
+        )
 
     route.__name__ = getattr(handler, "__name__", "route")
     return route

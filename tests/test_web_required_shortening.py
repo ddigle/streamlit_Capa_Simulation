@@ -103,14 +103,13 @@ def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
     return response.status, json.loads(response.body)
 
 
-def _send(app: Any, method: str, target: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-    response = http(
-        app,
-        method,
-        target,
-        headers={"content-type": "application/json"},
-        body=json.dumps(body).encode("utf-8"),
-    )
+def _send(
+    app: Any, method: str, target: str, body: dict[str, Any], tab: str | None = None
+) -> tuple[int, dict[str, Any]]:
+    headers = {"content-type": "application/json"}
+    if tab is not None:
+        headers["x-capa-tab"] = tab
+    response = http(app, method, target, headers=headers, body=json.dumps(body).encode("utf-8"))
     return response.status, json.loads(response.body)
 
 
@@ -443,6 +442,34 @@ def test_a_second_baseline_save_with_the_same_body_gets_the_first_answer(host: A
     status, other = _send(host, "POST", target, {"name": "C", "token": token})
     assert status == 200 and other["data"]["result"] == "saved", other
     assert sorted(summary.name for summary in load_shortening_baselines(database)) == ["B", "C"]
+
+
+def test_a_baseline_saved_again_after_its_tab_deleted_it_is_written_again(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """기준선 저장 → 지우기 → 창 안 같은 본문 저장은 다시 쓴다 — 같은 탭의 지우기(다른 쓰기)가 그
+    탭의 같은 본문 칸을 비운다(지금 앱은 저장 뒤 폼 세대를 올려 그 뒤 누름은 새로 쓴다). 첫
+    「저장했습니다」 답만 다시 받고 기준선은 없는 일이 없다."""
+    from capa_simulation.api import write_gate
+    from capa_simulation.persistence.equipment_cache import load_shortening_baselines
+
+    monkeypatch.setattr(write_gate.SAME_BODY, "keep_seconds", 60.0)
+    database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
+    token = _blocks(host)["required_shortening/save"]["token"]
+    target = f"/api/v1/shortening/baselines?{DAY}"
+    payload = {"name": "지운 뒤 다시", "token": token}
+    status, first = _send(host, "POST", target, payload, tab="basetab")
+    assert status == 200 and first["data"]["result"] == "saved", first
+    gone = first["data"]["baseline"]["id"]
+    status, body = _send(
+        host, "DELETE", f"/api/v1/shortening/baselines/{gone}", {"confirm": True}, tab="basetab"
+    )
+    assert status == 200 and body["data"]["result"] == "deleted", body
+    status, again = _send(host, "POST", target, payload, tab="basetab")
+    assert status == 200 and again["data"]["result"] == "saved", again
+    assert again["data"]["baseline"]["id"] != gone
+    names = [summary.name for summary in load_shortening_baselines(database)]
+    assert names.count("지운 뒤 다시") == 1, names
 
 
 def test_records_and_the_goal_check_what_was_seen(host: Any) -> None:

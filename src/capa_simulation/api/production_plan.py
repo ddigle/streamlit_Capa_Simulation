@@ -42,7 +42,7 @@ from capa_simulation.api import plan_workspace as pw
 from capa_simulation.api import production_plan_view as view
 from capa_simulation.api import scenario_edits, scenario_save
 from capa_simulation.api.drafts import DraftKey
-from capa_simulation.api.write_gate import grade_refusal, idempotent, once_per_body
+from capa_simulation.api.write_gate import grade_refusal, idempotent, once_per_body, tab_wrote
 from capa_simulation.korea_time import kst_clock
 
 if TYPE_CHECKING:
@@ -1310,6 +1310,7 @@ def revision_save_sync(
                 skip_unchanged=True,
                 expected_active_revision_id=item.seen_latest,
             )
+            tab_wrote()
         except ScenarioRevisionConflict as error:
             raise PlanError(409, "conflict", REVISION_CONFLICT_MESSAGE) from error
         except RevisionUnchanged as error:

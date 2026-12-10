@@ -99,8 +99,9 @@ KEY_AND_TEXT = (
 # 저장)는 열쇠 대신 본문 지문으로 거른다 — 지금 write_once 의 입력 지문 몫(규칙 9장).
 SAME_BODY = (
     "같은 본문 — 새 서버 write_gate `once_per_body` 가 같은 사람·탭·경로의 같은 질의·본문 둘째 "
-    "요청에 쓰지 않고 첫 성공 답을 돌려준다(첫 요청이 돌면 기다림 · 끝난 뒤 SAME_BODY_SECONDS 창). "
-    "창 밖은 저장소의 이름 유일 · 본 최신 대조가 받는다"
+    "요청에 쓰지 않고 첫 성공 답을 돌려준다(첫 요청이 돌면 기다림 · 끝난 뒤 SAME_BODY_SECONDS 창 — "
+    "같은 사람·탭이 그 사이 저장소에 쓰면 `tab_wrote` 가 창을 닫는다). 창 밖은 저장소의 이름 "
+    "유일 · 본 최신 대조가 받는다"
 )
 
 _PAGES = "app_pages"
@@ -938,6 +939,47 @@ def routes():
     assert served(gated)
     assert not served(keyed)
     assert not served(bare)
+
+
+def _unmarked_writes(scope: ast.AST, write: str) -> list[int]:
+    """`scope` 안의 `write` 호출 가운데 뒤(줄이 더 아래)에 `tab_wrote` 부름이 없는 것의 줄 번호."""
+    marks = [
+        node.lineno
+        for node in ast.walk(scope)
+        if isinstance(node, ast.Call) and _call_name(node) == "tab_wrote"
+    ]
+    return sorted(
+        call.lineno
+        for call in ast.walk(scope)
+        if isinstance(call, ast.Call)
+        and _call_name(call) == write
+        and not any(mark > (call.end_lineno or call.lineno) for mark in marks)
+    )
+
+
+def test_api_writes_empty_the_tabs_same_body_slots() -> None:
+    """새 서버의 저장소 쓰기(장부의 `api/` 줄 — 첫 시드 `BOOTSTRAP` 밖)는 모두 쓰기 뒤에
+    `write_gate.tab_wrote` 를 부른다 — 같은 사람 · 탭의 끝난 같은 본문 칸을 비워, 그 사이 다른 쓰기
+    (지우기 · 이름 바꾸기 · 보관 · 다른 저장)를 한 탭의 창 안 같은 본문은 새 쓰기다(지금 앱 폼 세대
+    올림). 장부에 새 `api/` 줄이 서면 그 쓰기 뒤에도 부른다."""
+    rows = [
+        (key, scope)
+        for key, scope in _write_calls().items()
+        if key[0].startswith(f"{_API}/") and LEDGER.get(key) != BOOTSTRAP
+    ]
+    assert len(rows) >= 50, len(rows)
+    for key, scope in rows:
+        assert not _unmarked_writes(scope, key[2]), f"{key} 의 쓰기 뒤에 tab_wrote 가 없다"
+
+
+def test_the_tab_write_net_catches_a_write_without_a_mark() -> None:
+    """그물은 쓰기 뒤의 `tab_wrote` 만 센다 — 없거나 쓰기 앞에만 있으면 잡는다."""
+    marked = "def delete(body):\n    repository.delete_scenario(body)\n    tab_wrote()\n"
+    before = "def delete(body):\n    tab_wrote()\n    repository.delete_scenario(body)\n"
+    bare = "def delete(body):\n    repository.delete_scenario(body)\n"
+    for text, expected in ((marked, []), (before, [3]), (bare, [2])):
+        scope = ast.parse(text).body[0]
+        assert _unmarked_writes(scope, "delete_scenario") == expected
 
 
 def _once_lines(scope: ast.AST, method: str) -> list[int]:

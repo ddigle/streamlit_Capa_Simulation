@@ -355,6 +355,7 @@ def create_post(body: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
             body=_text(body, "body"),
             author=_text(body, "author"),
         )
+        write_gate.tab_wrote()
     except grades.REFUSALS as exc:
         return _grade_refusal("voc.post", exc)
     except BOOTSTRAP_ERRORS as exc:
@@ -373,6 +374,7 @@ def create_reply(post_id: str, body: Mapping[str, Any]) -> tuple[int, dict[str, 
         reply_id = _repository().create_voc_reply(
             post_id=post_id, body=reply, author=_text(body, "author")
         )
+        write_gate.tab_wrote()
     except grades.REFUSALS as exc:
         return _grade_refusal("voc.post", exc)
     except VocPostGoneError as exc:
@@ -417,6 +419,7 @@ def set_resolved(post_id: str, body: Mapping[str, Any]) -> tuple[int, dict[str, 
     try:
         grades.require("voc.manage")
         _repository().set_voc_post_resolved(post_id, resolved=resolved)
+        write_gate.tab_wrote()
     except grades.REFUSALS as exc:
         return _grade_refusal("voc.manage", exc)
     except VocPostGoneError as exc:
@@ -434,6 +437,7 @@ def delete_post(post_id: str, reply_count: int) -> tuple[int, dict[str, Any]]:
     try:
         grades.require("voc.manage")
         removed = _repository().remove_voc_post(post_id)
+        write_gate.tab_wrote()
     except grades.REFUSALS as exc:
         return _grade_refusal("voc.manage", exc)
     except BOOTSTRAP_ERRORS as exc:
