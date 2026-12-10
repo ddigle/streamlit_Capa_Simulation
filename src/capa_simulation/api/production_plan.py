@@ -53,6 +53,11 @@ if TYPE_CHECKING:
 
 TABLE_PATHS: Final[Mapping[str, str]] = {"pkg": view.PLAN_TABLE, "yield": view.YIELD_TABLE}
 BODY_LIMIT: Final = 4_000_000
+# 「신규 리비전 저장」 본문 상한 — 이름 · 메모 · 버림 확인 · 판 · 기간 · 포함 · 기준 칸뿐이라
+# 붙여넣기 표(`BODY_LIMIT`)만큼 받지 않는다. 같은 본문 거름(`once_per_body`)이 이 상한까지만 지문을
+# 떠, 작업공간이 없는 주소로 큰 본문을 보내도 요청마다 큰 JSON 을 풀지 않는다(사이드바 저장 16KB 와
+# 같은 결).
+REVISION_BODY_LIMIT: Final = 64 * 1024
 # 붙여넣기 · 적용 · 등록 성공 알림 아이콘(화면 파일 `APPLIED_ICON`).
 APPLIED_ICON: Final = "published_with_changes"
 PASTE_EMPTY_TEXT: Final = "적용할 표를 Excel에서 복사해 붙여넣으세요."
@@ -136,9 +141,9 @@ def _guarded(error: Exception) -> JSONResponse:
     raise error
 
 
-async def _body(request: Request) -> dict[str, Any]:
+async def _body(request: Request, limit: int = BODY_LIMIT) -> dict[str, Any]:
     raw = await request.body()
-    if len(raw) > BODY_LIMIT:
+    if len(raw) > limit:
         raise PlanError(413, "too_large", "보낸 글이 너무 큽니다.")
     if not raw:
         return {}
@@ -1386,7 +1391,7 @@ async def revision_save_route(request: Request) -> JSONResponse:
     """POST …/revision {name, note, discard_confirmed, expected_epoch, from, to}."""
     try:
         item = _workspace(request)
-        body = await _body(request)
+        body = await _body(request, REVISION_BODY_LIMIT)
         data = await run_in_threadpool(_refusable, item, lambda: revision_save_sync(item, body))
     except Exception as error:  # noqa: BLE001
         return _guarded(error)
@@ -1414,7 +1419,7 @@ def routes() -> list[Route]:
         Route(base + "/virtual-product", virtual_register_route, methods=["POST"]),
         Route(
             base + "/revision",
-            once_per_body(idempotent(revision_save_route), limit=BODY_LIMIT),
+            once_per_body(idempotent(revision_save_route), limit=REVISION_BODY_LIMIT),
             methods=["POST"],
         ),
         Route(base + "/uncounted-demand", uncounted_route, methods=["GET"]),

@@ -811,6 +811,9 @@ def test_every_same_body_route_prints_only_up_to_its_handlers_own_limit(
         "/shortening/baselines",
         "/plan/workspaces/{ws}/revision",
     }, routes
+    # 지문 한 번이 GIL 을 쥐는 길이는 창구 상한이 묶는다 — 큰 표 상한(생산 계획 붙여넣기 4MB)을
+    # 덧붙이는 쓰기 창구에 그대로 쓰면 작업공간 없는 주소로 보낸 큰 본문도 요청마다 다 푼다.
+    assert max(limit for _path, limit in routes) <= 256_000, routes
     printed: list[int] = []
     original = write_gate.body_print
 
