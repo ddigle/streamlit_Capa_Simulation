@@ -2,7 +2,7 @@
 
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
-- 항목 349 · 화면에서 찾을 것이 있는 항목 209 · 손으로 볼 항목 75 · 찾을 것 747(화면 글 · 요소 520)
+- 항목 353 · 화면에서 찾을 것이 있는 항목 210 · 손으로 볼 항목 78 · 찾을 것 748(화면 글 · 요소 521)
 - 기계용: [`_shared.json`](_shared.json)
 
 ## 가르지 못함 · tests/test_alerts.py
@@ -706,12 +706,20 @@ st.stop()
   - 같음 「`True`」 — value · markdown
 - [ ] 생산 계획 화면 덩이 `load_conversion/error`(`mark` + `outside_tabs`)는 탭 줄 앞 화면째 멈춤 마크만 뜬다 — 셋째 표본 b3(수율 표만 멈춤)의 수율 탭 마크는 그 탭 몫이라 덩이 없음(새 서버 화면 덩이도 화면째 멈춤에만 선다). 나무를 걸을 때 둘러싼 `st.tabs` 탭 이름표가 잎에 실린다(12차 h02). — `tests/test_fp_screen_capture.py::test_a_page_stop_mark_spec_skips_the_marks_inside_tabs`
   - 같음 「수율」 차례
+- [ ] 공정 Capa 상세 산출 근거 달 덩이(`kept`)는 화면이 그 달을 그렸을 때만 선다 — 축 밖 달이면 화면이 첫 달로 물러서 세션 칸을 덮고 첫 달 카드를 그리므로 그 달 덩이가 아니다(새 서버도 축 달만 싣는다 — 사내 DB 축이 합성 표본 달을 다 덮지 못해도 거짓 빨강이 아니게). — `tests/test_fp_screen_capture.py::test_an_evidence_month_the_screen_fell_back_from_is_absent`
+  - 손으로 봄(위 문장으로)
 - [ ] (capture screens) — `tests/test_fp_screen_capture.py::test_capture_screens`
   - 손으로 봄(위 문장으로)
 - [ ] 「Static 대비 일정」 회색 한 줄(`gap.lines` — `texts` + `absent_if_none`)은 든 글이 없으면 덩이 없음이다(새 서버는 줄이 없으면 키를 두지 않는다). 든 글이 있으면 그린 차례 글 덩이. — `tests/test_fp_screen_capture.py::test_the_grey_line_spec_stands_only_when_a_line_stands`
   - 손으로 봄(위 문장으로)
+- [ ] HOME 설정 「주요 Case」 의 슬롯 1 공식버전 줄은 사람 글 막음(`literal_markdown` 역빗금)을 걷어 뜬다 — 공식안 이름에 구두점(「26.11」 · 「(DEMO-SIM-2644)」)이 있어도 새 서버 꾸밈 없는 글과 같다. — `tests/test_fp_screen_capture.py::test_the_latest_official_line_is_read_without_the_markdown_escapes`
+  - 손으로 봄(위 문장으로)
+- [ ] 입력 비가동 저장 이력 표(`in_expander`)는 「저장 이력 n건」 펼침 안 표다 — 빈 이력은 표 대신 캡션이라 본문 표 수가 줄어도 자리 어긋남(화면째 멈춤)이 아니라 덩이 없음이다. 머리 캡션 덩이(`outside_expander`)는 그 펼침 안 캡션을 섞지 않는다. — `tests/test_fp_screen_capture.py::test_the_manual_downtime_history_is_found_in_its_expander`
+  - 같음 「버전」 차례 — columns
 - [ ] `pending` 덩이(호기 없는 Space 「연결 대기」 — 12차 e02)는 지금 `render_pending_source` 가 그리는 제목 마크다운(「:material/pending:」) 글 · 그 풍선 · 바로 뒤 점선 자리 html 의 글 마디다. 자리가 없으면 덩이 없음. — `tests/test_fp_screen_capture.py::test_the_pending_source_reads_the_heading_its_help_and_the_slot`
   - 같음 「Space 현황 · 들어올 값 · 설비 운영 DB 연결 대기」 차례 — values
+- [ ] 제약 시뮬레이션 「개조 일정」(`or_caption`)은 차수 줄이 서면 그 줄들, 넣을 차수가 없으면 바로 뒤 빈 상태 캡션 하나를 뜬다(새 서버 `empty` 글과 맞댐). 줄 뒤에 선 캡션은 받지 않는다. — `tests/test_fp_screen_capture.py::test_the_schedule_list_takes_the_empty_caption_when_no_batch_stands`
+  - 손으로 봄(위 문장으로)
 - [ ] 가용설비 「분류별 내역 › 호기 목록」(`gap.units`)이 서지 않는 회차(넷째 표본 — 공식버전이 없어 Static 이 비고 범위가 빔 · 「표시할 값이 없습니다.」)에 같은 회차 본문 첫 표 — 숨은 회차에도 그리는 Preference 「입력 비가동」 표 — 를 집지 않는다(12차 h01: 10차부터의 지문 실패 1 은 그 오집음이었다). 호기 목록이 서면 그 표를 집는다. 거르는 열이 지금 `_unit_table` 열인지는 `tests/test_fp_tools.py` 가 본다. — `tests/test_fp_screen_capture.py::test_the_unit_list_spec_does_not_take_the_hidden_preference_table`
   - 손으로 봄(위 문장으로)
 

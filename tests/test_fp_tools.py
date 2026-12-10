@@ -1601,6 +1601,12 @@ def test_registry_problems_know_the_new_sources() -> None:
         ("static_capa/c", {"source": "choices"}, None, "items"),
         ("static_capa/i", {"source": "component", "items": "options", "key": "k"}, None, "items"),
         ("static_capa/k", {"source": "title"}, {"view": "v", "picks": []}, "text"),
+        (
+            "static_capa/m",
+            {"source": "title", "kept": ["month"], "session": {"x": 1}},
+            None,
+            "text",
+        ),
     ):
         screen["blocks"].append(
             {"id": block_id, "kind": kind, "apptest": apptest, "api": api, "today": "free"}
@@ -1608,6 +1614,7 @@ def test_registry_problems_know_the_new_sources() -> None:
     found = fp_registry.problems(fp_registry.parse(data))
     assert any("static_capa/h" in line and "of" in line for line in found)
     assert any("static_capa/p" in line and "keys" in line for line in found)
+    assert any("static_capa/m" in line and "kept" in line for line in found)
     assert any("static_capa/c" in line and "key" in line for line in found)
     assert any("static_capa/i" in line and "name" in line for line in found)
     assert any("static_capa/k" in line and "items" in line for line in found)
@@ -2295,9 +2302,10 @@ def test_compare_cli_reads_the_round_from_the_header_and_the_registry(
 
 def test_screen_material_absent_when_and_append_follow_what_react_draws() -> None:
     """봉투 `data.screen` 은 덩이 이름 `@screen` 으로 읽고(호기 없는 Space 「조회할 호기 없음」 ·
-    「연결 대기」 — 12차 e02, 서버 고침 없음), `absent_when` 은 다른 덩이 자리가 차면 덩이
-    없음(React 가 대신 그리는 꼴 — 입력 비가동 「넣을 칸이 없습니다.」 갈래의 표), `append` 는 같은
-    자리에 이어 그리는 다른 덩이 글이다. 자리가 비면 덩이는 서지 않는다(보통 회차)."""
+    「연결 대기」 — 12차 e02, 서버 고침 없음), `absent_when` 은 다른 덩이 자리가 차면(`empty` 면 그
+    자리가 있고 비면 — 빈 이력 표) 덩이 없음(React 가 대신 그리는 꼴 — 입력 비가동 「넣을 칸이
+    없습니다.」 갈래의 표), `append` 는 같은 자리에 이어 그리는 다른 덩이 글이다. 자리가 비면 덩이는
+    서지 않는다(보통 회차)."""
     registry = fp_registry.parse(
         {
             "schema": fp_registry.SCHEMA,
@@ -2316,6 +2324,11 @@ def test_screen_material_absent_when_and_append_follow_what_react_draws() -> Non
                 {"id": "s/caption", "kind": "text", "apptest": {"source": "title"},
                  "api": {"view": "v", "block": "s/caption",
                          "append": [{"block": "s/meta", "at": "no_cells.text"}]}, "today": "free"},
+                {"id": "s/history", "kind": "text", "apptest": {"source": "title"},
+                 "api": {"view": "v", "block": "s/history",
+                         "absent_when": [{"block": "s/meta", "at": "no_cells"},
+                                         {"block": "s/history", "at": "rows", "empty": True}]},
+                 "today": "free"},
             ]}],
         }
     )  # fmt: skip
@@ -2327,10 +2340,12 @@ def test_screen_material_absent_when_and_append_follow_what_react_draws() -> Non
     }  # fmt: skip
     answers = {
         True: {"blocks": {"s/table": {"items": ["표"]}, "s/caption": {"items": ["버전 없음"]},
-                          "s/meta": {"no_cells": {"text": "넣을 칸이 없습니다."}}},
+                          "s/meta": {"no_cells": {"text": "넣을 칸이 없습니다."}},
+                          "s/history": {"items": ["v1"], "rows": [{"버전": "v1"}]}},
                "screen": empty_screen},
         False: {"blocks": {"s/table": {"items": ["표"]}, "s/caption": {"items": ["버전 없음"]},
-                           "s/meta": {"no_cells": None}},
+                           "s/meta": {"no_cells": None},
+                           "s/history": {"items": ["v1"], "rows": [{"버전": "v1"}]}},
                 "screen": {"card": {"value": "x"}, "pending": None}},
     }  # fmt: skip
     for empty, data in answers.items():
@@ -2352,7 +2367,13 @@ def test_screen_material_absent_when_and_append_follow_what_react_draws() -> Non
             assert "s/mark" not in done.blocks and "s/pending" not in done.blocks
             assert done.blocks["s/table"] == fp_core.text_block(["표"])
             assert done.blocks["s/caption"] == fp_core.text_block(["버전 없음"])
+        assert ("s/history" in done.blocks) is not empty
         assert "@screen" not in done.unregistered
+
+    # `empty` — 그 자리가 있고 비면 덩이 없음(빈 이력 표 대신 화면 글), 차면 그대로.
+    no_saves = {"s/history": {"items": [], "rows": []}, "s/meta": {"no_cells": None}}
+    done = fp_api.capture(registry, lambda _p, _q: {"data": {"blocks": no_saves}}, {})
+    assert "s/history" not in done.blocks
 
 
 def test_the_unit_list_filter_column_is_a_column_the_current_table_always_carries() -> None:

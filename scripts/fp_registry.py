@@ -354,6 +354,11 @@ def _apptest_problems(block: BlockSpec) -> list[str]:
         isinstance(session, Mapping) and all(isinstance(key, str) for key in session)
     ):
         return ["session 은 세션 칸 이름 → 값 객체여야 한다(그 값으로 화면을 다시 그려 뜬다)"]
+    kept = block.apptest.get("kept")
+    if kept is not None and not (
+        isinstance(kept, list) and kept and all(name in (session or {}) for name in kept)
+    ):
+        return ["kept 는 session 칸 이름 목록이어야 한다(앱이 돈 뒤에도 그 값이어야 덩이가 선다)"]
     # component — 기준 정보는 name · part(그리드 껍데기 본문 · 편집 범위), 생산 계획은 name ·
     # key(마운트 key), 시나리오 관리는 name · columns(행 칸 이름 목록), Space 현황은 key 만.
     if source == "component" and block.apptest.get("items") and not block.apptest.get("name"):

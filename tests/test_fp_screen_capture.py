@@ -306,6 +306,12 @@ def resolve(
     """등록표 한 줄을 이 회차 화면에서 찾아 덩이로. 그 조건에 서지 않는 덩이면 None."""
     where = spec.apptest
     source = where["source"]
+    for name in where.get("kept") or ():
+        # 덩이의 세션 칸이 앱이 돈 뒤에도 그 값일 때만 선다 — 화면이 축 밖 달을 첫 달로 물려 그린
+        # 회차(공정 Capa 상세 산출 근거 — `process_capa_view.viewed_month`)는 그 달 덩이가 아니다
+        # (새 서버도 축 달만 싣는다).
+        if app.session_state[name] != where["session"][name]:
+            return None
     main = [leaf for leaf in found if leaf.area == "main"]
     side = [leaf for leaf in found if leaf.area == "sidebar"]
     if source == "title":
@@ -343,7 +349,14 @@ def resolve(
                     break
                 head.append(leaf)
             part = [part[0], *head]
-        captions = [element_text(leaf.element) for leaf in part if leaf.kind == "caption"]
+        # `outside_expander` 면 펼침 안 캡션은 뺀다(입력 비가동 「저장 이력 0건」 안 빈 이력 글 —
+        # 이력 덩이 몫).
+        captions = [
+            element_text(leaf.element)
+            for leaf in part
+            if leaf.kind == "caption"
+            and not (where.get("outside_expander") and leaf.expander is not None)
+        ]
         return fp_core.text_block(captions, keep_values=keep) if captions else None
     if source == "alerts":
         notes = page_notes(found)
@@ -402,6 +415,11 @@ def resolve(
             # 사라져도
             # 차례가 흔들리지 않게(Space 「필요 단축」 층 목록).
             hits = [leaf for leaf in hits if leaf.expander is None]
+        if where.get("in_expander"):
+            # 이름표에 그 글이 든 펼침 안 것만 센다 — 빈 이력은 표 대신 캡션을 그려 본문 표 수가
+            # 바뀌어도 자리를 잘못 짚지 않게(입력 비가동 「저장 이력 n건」).
+            wanted_box = str(where["in_expander"])
+            hits = [leaf for leaf in hits if wanted_box in (leaf.expander or "")]
         if "count" in where and len(hits) != where["count"]:
             raise PositionMismatch(
                 f"{spec.id}: {kind} {len(hits)}개 — 등록표는 {where['count']}개",
@@ -439,8 +457,9 @@ def resolve(
         return fp_core.text_block(lines, keep_values=keep) if lines else None
     if source == "markdown" and where.get("after"):
         # 보이는 글이 `after` 인 머리 마크다운 바로 뒤에 이어 선 마크다운 줄들(다른 갈래 잎에서
-        # 멈춤) — 제약 시뮬레이션 「개조 일정」 차수 줄.
-        lines = _markdown_after(main, str(where["after"]))
+        # 멈춤) — 제약 시뮬레이션 「개조 일정」 차수 줄. `or_caption` 이면 줄 대신 바로 뒤에 선 캡션
+        # 하나(빈 상태 글 — 넣을 차수가 없을 때 「넣을 수 있는 차수가 없습니다.」)도 받는다.
+        lines = _markdown_after(main, str(where["after"]), bool(where.get("or_caption")))
         return fp_core.text_block(lines, keep_values=keep) if lines else None
     if source == "markdown":
         wanted = str(where.get("contains", ""))
@@ -849,7 +868,12 @@ def _dialog_block(
     items: list[str] = []
     for take in where.get("take", []):
         if take == "caption":
-            captions = [element_text(leaf.element) for leaf in part if leaf.kind == "caption"]
+            # 사람 글 막음(`literal_markdown` 의 역빗금)을 걷은 보이는 글 — 새 서버는 꾸밈 없는 글.
+            captions = [
+                _MD_ESCAPE.sub(r"\1", element_text(leaf.element))
+                for leaf in part
+                if leaf.kind == "caption"
+            ]
             items.extend(captions[:1])
         elif take == "text_area":
             areas = [leaf for leaf in part if leaf.kind == "text_area"]
@@ -863,12 +887,9 @@ def _dialog_block(
             items.extend(str(option) for option in list(boxes[0].element.options)[:-1] if boxes)
         elif take == "line":
             wanted = str(where.get("contains", ""))
-            # 굵게(`**…**`)는 보이는 글이 아니다 — 화면은 별표 없이 굵은 글로 그린다.
-            lines = [
-                fp_core.visible_text(element_text(leaf.element)).replace("**", "")
-                for leaf in part
-                if leaf.kind == "markdown"
-            ]
+            # 굵게(`**…**`) · 사람 글 막음(공식안 이름 속 `\(` `\-` 따위)은 보이는 글이 아니다 —
+            # 화면은 별표 · 역빗금 없이 그린다.
+            lines = [_plain(element_text(leaf.element)) for leaf in part if leaf.kind == "markdown"]
             items.extend([line for line in lines if wanted in line][:1])
         elif take == "saved_counts":
             for title in where.get("tables", []):
@@ -958,7 +979,7 @@ def _plain(text: str) -> str:
     return _MD_ESCAPE.sub(r"\1", fp_core.visible_text(text).replace("**", ""))
 
 
-def _markdown_after(main: list[Leaf], head: str) -> list[str]:
+def _markdown_after(main: list[Leaf], head: str, or_caption: bool = False) -> list[str]:
     out: list[str] = []
     started = False
     for leaf in main:
@@ -968,6 +989,8 @@ def _markdown_after(main: list[Leaf], head: str) -> list[str]:
             started = leaf.kind == "markdown" and _plain(element_text(leaf.element)) == head
             continue
         if leaf.kind != "markdown":
+            if or_caption and not out and leaf.kind == "caption":
+                out.append(element_text(leaf.element))
             break
         out.append(element_text(leaf.element))
     return out
@@ -1471,6 +1494,103 @@ def test_the_grey_line_spec_stands_only_when_a_line_stands() -> None:
     block = resolve(spec, NO_APP, [caption("다른 글"), caption("표시할 값이 없습니다.")], True)
     assert block is not None and block["n"] == 1
     assert block == fp_core.text_block(["표시할 값이 없습니다."], keep_values=True)
+
+
+def _text_leaf(kind: str, text: str, expander: str | None = None) -> Leaf:
+    return Leaf("main", expander, SimpleNamespace(type=kind, value=text))
+
+
+def test_an_evidence_month_the_screen_fell_back_from_is_absent() -> None:
+    """공정 Capa 상세 산출 근거 달 덩이(`kept`)는 화면이 그 달을 그렸을 때만 선다 — 축 밖 달이면
+    화면이 첫 달로 물러서 세션 칸을 덮고 첫 달 카드를 그리므로 그 달 덩이가 아니다(새 서버도 축
+    달만 싣는다 — 사내 DB 축이 합성 표본 달을 다 덮지 못해도 거짓 빨강이 아니게)."""
+    registry = fp_registry.load()
+    spec = registry.block("process_capa_detail/evidence.cards[202801]")
+    card = Leaf(
+        "main", "산출 근거", SimpleNamespace(type="html", proto=SimpleNamespace(body="카드"))
+    )
+    stayed = cast("AppTest", SimpleNamespace(session_state={"process_detail_month": 202801}))
+    fell = cast("AppTest", SimpleNamespace(session_state={"process_detail_month": 202612}))
+    assert resolve(spec, stayed, [card], False) == fp_core.text_block(["카드"])
+    assert resolve(spec, fell, [card], False) is None
+
+
+def test_the_latest_official_line_is_read_without_the_markdown_escapes() -> None:
+    """HOME 설정 「주요 Case」 의 슬롯 1 공식버전 줄은 사람 글 막음(`literal_markdown` 역빗금)을
+    걷어 뜬다 — 공식안 이름에 구두점(「26.11」 · 「(DEMO-SIM-2644)」)이 있어도 새 서버 꾸밈 없는
+    글과 같다."""
+    from capa_simulation.components.literal_markdown import literal_markdown
+
+    registry = fp_registry.load()
+    spec = registry.block("home/settings.main_cases")
+    name = "DEMO 26.11 정기 (DEMO-SIM-2644) 공식안"
+    found = [
+        _text_leaf("markdown", "#### 주요 Case"),
+        _text_leaf("caption", literal_markdown("버전 v2 · 26.11_정기")),
+        _text_leaf(
+            "markdown", f":material/verified: 슬롯 1 · 공식버전: **{literal_markdown(name)}**"
+        ),
+    ]
+    assert literal_markdown(name) != name
+    assert resolve(spec, NO_APP, found, True) == fp_core.items_block(
+        ["버전 v2 · 26.11_정기", f"슬롯 1 · 공식버전: {name}"], keep_values=True
+    )
+
+
+def test_the_schedule_list_takes_the_empty_caption_when_no_batch_stands() -> None:
+    """제약 시뮬레이션 「개조 일정」(`or_caption`)은 차수 줄이 서면 그 줄들, 넣을 차수가 없으면 바로
+    뒤 빈 상태 캡션 하나를 뜬다(새 서버 `empty` 글과 맞댐). 줄 뒤에 선 캡션은 받지 않는다."""
+    registry = fp_registry.load()
+    spec = registry.block("constraint_simulation/schedule.lines")
+    head = _text_leaf("markdown", "**개조 일정**")
+    empty = _text_leaf("caption", "넣을 수 있는 차수가 없습니다.")
+    assert resolve(spec, NO_APP, [head, empty], False) == fp_core.text_block(
+        ["넣을 수 있는 차수가 없습니다."]
+    )
+    line = _text_leaf("markdown", "1차 · 26.12")
+    assert resolve(spec, NO_APP, [head, line, empty], False) == fp_core.text_block(["1차 · 26.12"])
+
+
+def test_the_manual_downtime_history_is_found_in_its_expander(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """입력 비가동 저장 이력 표(`in_expander`)는 「저장 이력 n건」 펼침 안 표다 — 빈 이력은 표 대신
+    캡션이라 본문 표 수가 줄어도 자리 어긋남(화면째 멈춤)이 아니라 덩이 없음이다. 머리 캡션
+    덩이(`outside_expander`)는 그 펼침 안 캡션을 섞지 않는다."""
+    registry = fp_registry.load()
+    spec = registry.block("available_equipment_status@Preference/history.table")
+    box = ":material/history: 저장 이력 0건"
+    editor = _frame_leaf(pd.DataFrame({"공정": ["P1"], "26.11": [0.0]}))
+    assert (
+        resolve(
+            spec, NO_APP, [editor, _text_leaf("caption", "아직 저장한 적이 없습니다.", box)], False
+        )
+        is None
+    )
+    taken: list[pd.DataFrame] = []
+
+    def table(element: Any, _spec: Any, _keep: bool) -> fp_core.Block:
+        taken.append(element.value)
+        return {}
+
+    monkeypatch.setattr(sys.modules[__name__], "_table", table)
+    saves = pd.DataFrame({"버전": ["v1"]})
+    resolve(
+        spec,
+        NO_APP,
+        [editor, Leaf("main", box, SimpleNamespace(type="dataframe", value=saves))],
+        False,
+    )
+    assert len(taken) == 1 and list(taken[0].columns) == ["버전"]
+
+    caption = registry.block("available_equipment_status@Preference/downtime.caption")
+    found = [
+        _text_leaf("markdown", "#### 월별 비가동대수(입력)"),
+        _text_leaf("caption", "공용 버전 없음"),
+        editor,
+        _text_leaf("caption", "아직 저장한 적이 없습니다.", box),
+    ]
+    assert resolve(caption, NO_APP, found, False) == fp_core.text_block(["공용 버전 없음"])
 
 
 @pytest.mark.skipif(

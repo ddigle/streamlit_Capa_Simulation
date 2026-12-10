@@ -976,13 +976,17 @@ def _other_spot(envelope: Mapping[str, Any], where: Mapping[str, Any]) -> Any:
 def drawn_instead(spec: fp_registry.BlockSpec, envelope: Mapping[str, Any]) -> bool:
     """등록표 `absent_when`({block, at} 또는 그 목록) — 그 자리가 차면 React 가 이 덩이 대신 다른
     꼴을 그린다(입력 비가동 「넣을 칸이 없습니다.」 갈래의 표 · 이력, 호기 없는 Space 카드 — 12차
-    e01). 그 회차는 덩이 없음이다(지금 앱 쪽도 그 자리를 그리지 않는다)."""
+    e01). `empty` 를 달면 거꾸로 그 자리가 있고 비었을 때다(빈 이력 표 대신 화면 글 「아직 저장한
+    적이 없습니다.」 · 프리셋이 없어 서지 않는 주요공정 팝업 라디오). 그 회차는 덩이 없음이다(지금
+    앱 쪽도 그 자리를 그리지 않는다)."""
     wanted = (spec.api or {}).get("absent_when")
     if not wanted:
         return False
     for where in wanted if isinstance(wanted, list) else [wanted]:
         spot = _other_spot(envelope, where)
-        if spot is not _ABSENT and spot:
+        if spot is _ABSENT:
+            continue
+        if (not spot) if where.get("empty") else bool(spot):
             return True
     return False
 
