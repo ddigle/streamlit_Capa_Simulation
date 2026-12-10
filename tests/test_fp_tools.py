@@ -838,6 +838,58 @@ def test_a_declared_item_change_keeps_the_other_items_in_order(
     assert "[items:order]" in capsys.readouterr().out
 
 
+def test_a_declared_item_change_may_name_candidates_one_per_db_state(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """빠진 · 새 항목 칸이 digest 목록의 목록이면 DB 상태마다 다른 후보다 — 실제로 빠진 항목
+    다중집합이 후보 가운데 하나와 같을 때만 뗀다(HOME GAP 토글 줄의 잠김 칸이 공용 비교 대상 유무로
+    갈림). 후보 밖이면 실패(`[items:only]`)이고, 남은 항목 차례 좁힘은 후보 판에도 그대로다."""
+    left_open = fp_core.items_block([["p"], ["GAP", "False", "False"], ["q"]])
+    left_locked = fp_core.items_block([["p"], ["GAP", "False", "True"], ["q"]])
+    open_row, locked_row = left_open["item_digests"][1], left_locked["item_digests"][1]
+    candidates = {"left_only": [[open_row], [locked_row]], "right_only": []}
+    declared = _declared(tmp_path / "d.json", _entry("u", {"items": candidates}))
+
+    def run(left: fp_core.Block, *rows: list[str]) -> int:
+        paths = (tmp_path / "l.json", tmp_path / "r.json")
+        sides = (left, fp_core.items_block([list(row) for row in rows]))
+        argv = [_manifest(path, {"u": side}) for path, side in zip(paths, sides, strict=True)]
+        return fp_compare.main([*argv, "--strict", "--declared", declared])
+
+    assert run(left_open, ["p"], ["q"]) == 0
+    assert "선언 1" in capsys.readouterr().out
+    assert run(left_locked, ["p"], ["q"]) == 0
+    assert "선언 1" in capsys.readouterr().out
+    other = fp_core.items_block([["p"], ["GAP", "True", "False"], ["q"]])
+    assert run(other, ["p"], ["q"]) == 1
+    assert "  ✗ u [items:only]: items 다름 — 왼쪽에만 1 · 오른쪽에만 0" in capsys.readouterr().out
+    assert run(left_open, ["p"], ["z"]) == 1
+    assert "[items:only]" in capsys.readouterr().out
+    assert run(left_locked, ["q"], ["p"]) == 1
+    assert "[items:order]" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "only",
+    [
+        [["a1b2c3d4e5f6"]],  # 후보 하나는 글 목록으로 적는다
+        [["a1b2c3d4e5f6"], ["a1b2c3d4e5f6"]],  # 같은 후보 둘
+        [["a1b2c3d4e5f6", "b"], ["b", "a1b2c3d4e5f6"]],  # 차례만 다른 같은 다중집합
+        [["a1b2c3d4e5f6"], "b"],  # 섞인 꼴
+        [["a1b2c3d4e5f6"], [""]],  # 빈 digest
+    ],
+)
+def test_a_candidate_list_must_name_two_distinct_candidates(
+    tmp_path: Path, only: list[Any]
+) -> None:
+    left = _manifest(tmp_path / "l.json", {"t": fp_core.table_block(BASE)})
+    declared = _declared(
+        tmp_path / "d.json", _entry("t", {"items": {"left_only": only, "right_only": []}})
+    )
+
+    assert fp_compare.main([left, left, "--declared", declared]) == 2
+
+
 def test_a_declaration_with_rounds_holds_only_in_those_rounds(tmp_path: Path) -> None:
     """`rounds` 를 적은 선언(빈 설비 DB 회차에만 서는 바뀜)은 회차 머리가 그 이름인 판에서만 건다 —
     회차 머리가 없는 판(사내 펜스)에서는 같은 바뀜도 실패(`round`)로 남는다."""
@@ -996,7 +1048,9 @@ def test_the_repo_declaration_names_registered_blocks_codes_and_rounds() -> None
         for entry in declared.values()
         for narrowing in entry.shape.values()
         for key in ("left_only", "right_only")
-        for digest in narrowing.get(key, ())
+        if key in narrowing
+        for candidate in fp_compare.only_candidates(narrowing, key)
+        for digest in candidate.elements()
     ]
     assert digests and all(re.fullmatch(r"[0-9a-f]{12}", d) for d in digests), digests
 

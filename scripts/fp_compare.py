@@ -27,8 +27,9 @@
   좁힘이 맞을 때만 그 줄을 「선언 n」(`◇` 줄 수)으로 따로 세고 실패 · 경고 셈과 종료 코드에서
   뺀다. 좁힘 — `figure` 는 trace 수가 같고 `same` 자리 trace 가 그대로, `moved` 를 적었으면
   한쪽에만 있는 trace 를 그 수까지 빼고 나머지 trace 가 차례까지 같음(가장 긴 공통 차례),
-  항목 꼴(`items` · `text` …)은 빠진 · 새 항목 digest 가 `left_only` · `right_only` 와 같고
-  나머지 항목은 차례까지 같음, `rounds` 를 적었으면 그 회차 판에서만. 그림 좁힘은 trace 만
+  항목 꼴(`items` · `text` …)은 빠진 · 새 항목 digest 다중집합이 `left_only` · `right_only` 와
+  같고(digest 목록의 목록이면 DB 상태마다 다른 후보 — 그 가운데 하나와 같음) 나머지 항목은
+  차례까지 같음, `rounds` 를 적었으면 그 회차 판에서만. 그림 좁힘은 trace 만
   본다 — 축(눈금 글 · 범주 · 범위 · 제목) · 주석 글은 덩이 값 해시에만 들어 선언 그림 덩이에서는
   보지 않는다(trace 가 없는 그림은 덩이 통째). 덩이 id 만으로 통째 빼지 않는다 — 선언 덩이라도
   다른 꼴 · 좁힘 밖 줄과 선언 밖 덩이는 그대로다. 이 판은 줄마다 꼴 이름을 대괄호에
@@ -117,6 +118,29 @@ def _names(value: object, *, what: str) -> list[str]:
     return value
 
 
+def only_candidates(narrowing: Mapping[str, Any], key: str) -> list[Counter[str]]:
+    """빠진 · 새 항목 좁힘 칸(`left_only` · `right_only`) → 후보 다중집합 목록. digest 글 목록은
+    후보 하나, digest 목록의 목록은 DB 상태마다 다른 후보 여럿이다(그 가운데 하나와 같아야). 두
+    칸은 따로 맞대므로 두 칸 모두 후보를 적으면 서로 다른 상태의 짝도 받는다 — 지금 선언은 한 칸만
+    후보다."""
+    given = narrowing.get(key) or []
+    if given and all(isinstance(item, list) for item in given):
+        return [Counter(candidate) for candidate in given]
+    return [Counter(given)]
+
+
+def _only(block: str, code: str, key: str, value: object) -> None:
+    what = f"{block}: {code}.{key}"
+    if isinstance(value, list) and value and all(isinstance(item, list) for item in value):
+        for candidate in value:
+            _names(candidate, what=f"{what} 후보")
+        shapes = {json.dumps(sorted(candidate)) for candidate in value}
+        if len(value) < 2 or len(shapes) != len(value):
+            raise ValueError(f"{what} — 후보 목록은 서로 다른 후보 둘 이상이다(하나면 글 목록)")
+        return
+    _names(value, what=what)
+
+
 def _narrowing(block: str, code: str, given: object) -> dict[str, Any]:
     if code not in NARROWING:
         raise ValueError(f"{block}: 선언할 수 없는 꼴 {code!r}(좁힐 칸이 없다)")
@@ -138,7 +162,7 @@ def _narrowing(block: str, code: str, given: object) -> dict[str, Any]:
             raise ValueError(f"{block}: figure.moved 는 1 이상 정수(한쪽에만 있는 trace 수 상한)다")
     for key in ("left_only", "right_only"):
         if key in given:
-            _names(given[key], what=f"{block}: {code}.{key}")
+            _only(block, code, key, given[key])
     return dict(given)
 
 
@@ -219,8 +243,10 @@ def _missed(entry: Declared, code: str, round_name: object, x: object, y: object
     items_x, items_y = list(x.get("item_digests") or []), list(y.get("item_digests") or [])
     count_x: Counter[str] = Counter(items_x)
     count_y: Counter[str] = Counter(items_y)
-    left_only, right_only = Counter(narrowing["left_only"]), Counter(narrowing["right_only"])
-    if (count_x - count_y, count_y - count_x) != (left_only, right_only):
+    left_only, right_only = count_x - count_y, count_y - count_x
+    if left_only not in only_candidates(narrowing, "left_only") or right_only not in (
+        only_candidates(narrowing, "right_only")
+    ):
         return "only"
     kept = len(items_x) - sum(left_only.values())
     return None if _common_run(items_x, items_y) == kept else "order"

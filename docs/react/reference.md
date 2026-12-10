@@ -35,7 +35,7 @@
 
 - `docs/react/fp_declared.json` — 새 판이 지금 앱과 일부러 다르게 지은 지문 덩이마다 바뀜 꼴(견줌 줄 꼴 이름)과 그 좁힘
   (`row-order` · 그림 `figure` 는 trace 수 같음 + 그대로여야 할 trace 자리 + 적으면 한쪽에만 있는 trace 수 상한 `moved`(나머지는 차례까지 같음) ·
-  `figure-style` · 항목 `items` · `text` 는 빠진 · 새 항목 digest(나머지는 차례까지 같음), 회차 `rounds`) · 개편 장부 id · 한 줄 까닭을 적은
+  `figure-style` · 항목 `items` · `text` 는 빠진 · 새 항목 digest(DB 상태로 갈리면 후보 여럿 가운데 하나, 나머지는 차례까지 같음), 회차 `rounds`) · 개편 장부 id · 한 줄 까닭을 적은
   손 파일. `scripts/fp_compare.py --declared` 가 읽어 꼴과 좁힘이 함께 맞는 줄만 「선언 n」(`◇` 줄 수)으로 따로 세고(`--strict` 도 막지 않음)
   좁힘 밖(`[꼴:round|n|same|moved|only|order]`) · 다른 꼴 · 선언 밖 덩이는 그대로 실패로 둔다. 그림 좁힘은 trace 만 본다 — 축 · 주석 글은
   선언 그림 덩이에서 보지 않는다(trace 가 없는 GAP 시트 라벨 칸은 덩이 통째 — 알고 받는 예외). 런북 7-46 ③(L2 지문 대조)이 넘긴다. 목록은 개편 장부 선언 맞댐(지금 앱 ↔ 새 서버 짚힘이 걸린 entry)과
