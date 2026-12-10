@@ -289,6 +289,26 @@ def test_the_fab_find_rides_the_drawing_and_asks_like_a_block_while_a_floor_draf
     assert "{target}" in FLOOR_OPEN_CONFIRM
 
 
+def test_the_floor_state_reason_help_is_plain_text(fleet: Path) -> None:
+    """층 사용 편집표 「사유」 머리 풍선은 평문이다 — 지금 칸 풍선(마크다운)이 예시 글 괄호에 단
+    막음 역빗금이 새 칸 머리 풍선(평글로 그림)에 실리지 않고, 지금 풍선이 그리는 글자 그대로다."""
+    help_text = _get(_api(fleet), "/space/floor-states")["help"]["reason"]
+    assert "「생산라인 아님(사무·창고 등)」" in help_text and "\\" not in help_text, help_text
+
+
+def test_the_plain_text_undoes_every_markdown_escape() -> None:
+    """`space_draft.plain_text` 는 `literal_markdown` 의 거꿀이다 — 막은 ASCII 구두점 모두(「/」 ·
+    「:」 · 「%」 · 「&」 도)의 역빗금을 걷어, 이름에 그 글자가 든 알림 · 확인 글이 새 화면 평글에
+    역빗금째 실리지 않는다."""
+    import string
+
+    from capa_simulation.api.space_draft import plain_text
+    from capa_simulation.components.literal_markdown import literal_markdown
+
+    every = f"C1/2F A:B 50% R&D 「{string.punctuation}」"
+    assert plain_text(literal_markdown(every)) == every
+
+
 # --------------------------------------------------------------------------- 층 사용
 def test_a_refused_open_warns_with_the_page_line_for_every_floor(
     fleet: Path, monkeypatch: pytest.MonkeyPatch

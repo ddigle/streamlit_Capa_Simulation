@@ -953,7 +953,7 @@ LAYOUT_ONLY_EMPTY: Final = "배치 변경만 버렸습니다 — 저장 안 한 
 NOTE_PLACEHOLDER_EXAMPLE: Final = "C1 1F 반입구 앞 정리"
 
 
-_MARKDOWN_ESCAPE: Final = re.compile(r"\\([\\`*_{}\[\]()#+\-.!~|<>])")
+_MARKDOWN_ESCAPE: Final = re.compile(r"\\([!-/:-@\[-`{-~])")
 
 
 def plain_text(text: str) -> str:

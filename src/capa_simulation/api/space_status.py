@@ -657,6 +657,7 @@ def floor_state_editor(context: SpaceContext) -> dict[str, Any]:
     """층 사용 편집표 재료 — 30줄(동 · 층 · 사용 · 사유 · 호기 · 배치대수 · 미배치대수), 저장본
     version, 동 머리(사용 · 사용 안 함 · 생산라인 아님), 칸 풍선. 호기는 오늘 기준 층마다 설비 대수
     (`floor_unit_counts` — 끄기 확인의 n)."""
+    from capa_simulation.api.space_draft import plain_text
     from capa_simulation.components import space_floor_list as sfl
     from capa_simulation.services.equipment_contract import VALID_BUILDINGS
     from capa_simulation.services.fab_layout import FLOOR_KEYS, floor_param
@@ -697,7 +698,8 @@ def floor_state_editor(context: SpaceContext) -> dict[str, Any]:
         "help": {
             "save": sfl._SAVE_HELP,
             "use": sfl._USE_HELP,
-            "reason": sfl._REASON_HELP,
+            # 지금 칸 풍선은 마크다운이라 예시 글의 괄호를 막아 둔다 — 새 칸 머리 풍선은 평문이다.
+            "reason": plain_text(sfl._REASON_HELP),
             "units": sfl._UNITS_HELP,
             "placed": sfl._PLACED_HELP,
             "unplaced": sfl._UNPLACED_HELP,
