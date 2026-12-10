@@ -25,7 +25,7 @@
   표는
   보이는 머리 · 칸 글(`display`)을 따로 해시하고 다르면 실패다(한쪽이 짓지 못했으면 그 까닭으로).
 - 그림 — 값(trace 자료 · 축 눈금 · 주석 글)과 꼴(색 · 글꼴 · 치수)을 따로, trace 마다 방향 없는
-  점 행 요약(customdata 행 + 막대 색)도. 테마 견본은 뺀다. 값만 통과 · 실패, 꼴은 경고.
+  점 행 요약(customdata 행 + 막대 색 + 풍선 꼴 글)도. 테마 견본은 뺀다. 값만 통과 · 실패, 꼴은 경고.
 - 알림 — 두 판이 함께 가져야 할 칸(`ALERT_FIELDS`)만. 매번 다른 칸(id · 다시 보냄)과 화면 칸은
   걷는다.
 - 엑셀 · CSV · zip — 통 바이트 해시(엄격) + 칸 값(값). 엑셀 작성기는 시각을 고정해 같은 입력이면
@@ -661,14 +661,16 @@ _ANNOTATION_FIELDS: Final = (
 
 
 def point_rows(trace: Mapping[str, Any]) -> list[str]:
-    """다듬은 trace 의 점마다 방향을 뺀 값 요약 — [customdata 행, 그 점의 막대 색](`marker.color` 가
-    점마다 배열이면 그 칸, 한 값이면 그 값). x · y 가 뒤바뀐 세운 막대 ↔ 눕힌 막대를 값으로 맞댄다
-    (`fp_compare` 그림 `moved` 좁힘). customdata 도 점마다 색도 없으면 빈 목록이다."""
+    """다듬은 trace 의 점마다 방향을 뺀 값 요약 — [customdata 행, 그 점의 막대 색(`marker.color` 가
+    점마다 배열이면 그 칸, 한 값이면 그 값), trace 의 `hovertemplate`(풍선이 어느 칸을 어떤 이름으로
+    보이나 — 방향 없는 글)]. x · y 가 뒤바뀐 세운 막대 ↔ 눕힌 막대를 값으로 맞댄다(`fp_compare` 그림
+    `moved` 좁힘). customdata 도 점마다 색도 없으면 빈 목록이다."""
     custom = trace.get("customdata")
     rows = custom if isinstance(custom, list) else []
     marker = trace.get("marker")
     color = marker.get("color") if isinstance(marker, Mapping) else None
     colors = color if isinstance(color, list) else None
+    hover = trace.get("hovertemplate")
     size = max(len(rows), len(colors or ()))
     return [
         h(
@@ -676,6 +678,7 @@ def point_rows(trace: Mapping[str, Any]) -> list[str]:
                 [
                     rows[i] if i < len(rows) else None,
                     color if colors is None else colors[i] if i < len(colors) else None,
+                    hover,
                 ]
             ),
             ROW_SHORT,

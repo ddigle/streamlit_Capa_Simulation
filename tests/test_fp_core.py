@@ -193,14 +193,19 @@ def test_plotly_packed_arrays_compare_equal_to_plain_arrays() -> None:
 
 
 def test_point_rows_carry_customdata_and_bar_color_without_the_direction() -> None:
-    """그림 덩이의 `trace_rows` 는 trace 마다 점 행([customdata 행, 막대 색]) 요약이다 — 세운 막대와
-    x · y 를 뒤바꾼 눕힌 막대가 같은 점 행 다중집합을 낸다(꾸린 배열도 풀어서). 앞 칸(값 · trace ·
-    꼴 해시)은 그대로이고, customdata · 점마다 색이 없는 trace 는 빈 목록이다."""
+    """그림 덩이의 `trace_rows` 는 trace 마다 점 행([customdata 행, 막대 색, 풍선 꼴 글]) 요약이다 —
+    세운 막대와 x · y 를 뒤바꾼 눕힌 막대가 같은 점 행 다중집합을 낸다(꾸린 배열도 풀어서). 풍선이
+    다른 칸을 보이면(「Capa」 줄에 Wafer Capa 칸) 점 행이 다르다. 앞 칸(값 · trace · 꼴 해시)은
+    그대로이고, customdata · 점마다 색이 없는 trace 는 빈 목록이다."""
     custom = np.array([["2026-11", "P1", 0.95], ["2026-11", "P2", 0.8]], dtype=object)
     colors = ["#00AA00", "#CC0000"]
+    hover = "%{customdata[1]}<br>확보율 %{customdata[2]:.1%}<extra></extra>"
     upright = go.Figure(
-        go.Bar(x=[0, 1], y=[0.95, 0.8], customdata=custom, marker={"color": colors})
-    )
+        go.Bar(
+            x=[0, 1], y=[0.95, 0.8], customdata=custom, marker={"color": colors},
+            hovertemplate=hover,
+        )
+    )  # fmt: skip
     lying = go.Figure(
         go.Bar(
             x=[0.8, 0.95],
@@ -208,6 +213,7 @@ def test_point_rows_carry_customdata_and_bar_color_without_the_direction() -> No
             orientation="h",
             customdata=custom[::-1],
             marker={"color": colors[::-1]},
+            hovertemplate=hover,
         )
     )
     up, down = fp_core.figure_block(pio.to_json(upright)), fp_core.figure_block(pio.to_json(lying))
@@ -216,11 +222,22 @@ def test_point_rows_carry_customdata_and_bar_color_without_the_direction() -> No
     assert sorted(up["trace_rows"][0]) == sorted(down["trace_rows"][0])
 
     recolored = go.Figure(
-        go.Bar(x=[0, 1], y=[0.95, 0.8], customdata=custom, marker={"color": colors[::-1]})
-    )
+        go.Bar(
+            x=[0, 1], y=[0.95, 0.8], customdata=custom, marker={"color": colors[::-1]},
+            hovertemplate=hover,
+        )
+    )  # fmt: skip
     other = fp_core.figure_block(pio.to_json(recolored))
     assert (other["data"], other["trace_digests"]) == (up["data"], up["trace_digests"])
     assert sorted(other["trace_rows"][0]) != sorted(up["trace_rows"][0])
+    rehovered = go.Figure(
+        go.Bar(
+            x=[0.8, 0.95], y=[1, 0], orientation="h", customdata=custom[::-1],
+            marker={"color": colors[::-1]}, hovertemplate=hover.replace("[2]", "[1]"),
+        )
+    )  # fmt: skip
+    wrong = fp_core.figure_block(pio.to_json(rehovered))
+    assert sorted(wrong["trace_rows"][0]) != sorted(up["trace_rows"][0])
     assert set(up) == {"kind", "n_traces", "data", "trace_digests", "style", "trace_rows"}
 
     plain = fp_core.figure_block(pio.to_json(go.Figure(go.Bar(x=[1], y=[2]))))

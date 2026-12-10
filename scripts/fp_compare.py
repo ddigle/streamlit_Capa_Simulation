@@ -27,10 +27,10 @@
   좁힘이 맞을 때만 그 줄을 「선언 n」(`◇` 줄 수)으로 따로 세고 실패 · 경고 셈과 종료 코드에서
   뺀다. 좁힘 — `figure` 는 trace 수가 같고 `same` 자리 trace 가 그대로, `moved` 를 적었으면
   한쪽에만 있는 trace 를 그 수까지 빼고 나머지 trace 가 차례까지 같음(가장 긴 공통 차례)과 한쪽에만
-  있는 trace 들의 점 행(`fp_core.point_rows` — customdata 행 + 막대 색, 점 차례 무시) 모음이 같음,
-  항목 꼴(`items` · `text` …)은 빠진 · 새 항목 digest 다중집합이 `left_only` · `right_only` 와
-  같고(digest 목록의 목록이면 DB 상태마다 다른 후보 — 그 가운데 하나와 같음) 나머지 항목은
-  차례까지 같음, `rounds` 를 적었으면 그 회차 판에서만. 그림 좁힘은 trace 만
+  있는 trace 들의 점 행(`fp_core.point_rows` — customdata 행 + 막대 색 + 풍선 꼴, 점 차례 무시)
+  모음이 같음, 항목 꼴(`items` · `text` …)은 빠진 · 새 항목 digest 다중집합이 `left_only` ·
+  `right_only` 와 같고(digest 목록의 목록이면 DB 상태마다 다른 후보 — 그 가운데 하나와 같음)
+  나머지 항목은 차례까지 같음, `rounds` 를 적었으면 그 회차 판에서만. 그림 좁힘은 trace 만
   본다 — 축(눈금 글 · 범주 · 범위 · 제목) · 주석 글은 덩이 값 해시에만 들어 선언 그림 덩이에서는
   보지 않는다(trace 가 없는 그림은 덩이 통째). 덩이 id 만으로 통째 빼지 않는다 — 선언 덩이라도
   다른 꼴 · 좁힘 밖 줄과 선언 밖 덩이는 그대로다. 이 판은 줄마다 꼴 이름을 대괄호에
@@ -231,10 +231,11 @@ def _one_sided_rows(
 
 
 def _moved_rows_same(x: Mapping[str, Any], y: Mapping[str, Any]) -> bool:
-    """한쪽에만 있는 trace 들의 점 행(`fp_core.point_rows` — customdata 행 + 막대 색) 다중집합이
-    두 쪽에서 같나 — 세운 B/N Top 5 가 눕힌 줄로 옮겨 가도 공정 · 확보율 · Capa · 색은 그대로여야
-    한다. 점 차례(달 안 순위 자리)는 보지 않는다. 두 쪽 모두 칸이 없으면(칸을 더하기 전에 뜬 지문)
-    보지 않고, 한쪽만 없거나 trace 수와 어긋나면 견줄 수 없어 벗어남이다."""
+    """한쪽에만 있는 trace 들의 점 행(`fp_core.point_rows` — customdata 행 + 막대 색 + 풍선 꼴)
+    다중집합이 두 쪽에서 같나 — 세운 B/N Top 5 가 눕힌 줄로 옮겨 가도 공정 · 확보율 · Capa · 색 ·
+    풍선이 보이는 칸은 그대로여야 한다. 점 차례(달 안 순위 자리)는 보지 않는다. 두 쪽 모두 칸이
+    없으면(칸을 더하기 전에 뜬 지문) 보지 않고, 한쪽만 없거나 trace 수와 어긋나면 견줄 수 없어
+    벗어남이다."""
     tx, ty = list(x.get("trace_digests") or []), list(y.get("trace_digests") or [])
     rx, ry = x.get("trace_rows"), y.get("trace_rows")
     if rx is None and ry is None:
@@ -253,7 +254,7 @@ def _missed(entry: Declared, code: str, round_name: object, x: object, y: object
 
     `round` 회차 밖 · `n` trace 수 다름 · `same` 그대로여야 할 trace 가 바뀜 · `moved` 한쪽에만
     있는 trace 를 선언 수까지 빼도 나머지 차례가 다르거나 한쪽에만 있는 trace 들의 점 행(customdata
-    · 막대 색) 모음이 다름 · `only` 빠진 · 새 항목이 선언과 다름 ·
+    · 막대 색 · 풍선 꼴) 모음이 다름 · `only` 빠진 · 새 항목이 선언과 다름 ·
     `order` 빠진 · 새 항목 밖 항목의 차례가 다름 · `absent` 덩이가 한쪽에 없음."""
     if entry.rounds is not None and round_name not in entry.rounds:
         return "round"

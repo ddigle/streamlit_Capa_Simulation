@@ -8624,7 +8624,7 @@
  ],
  "new_only": {
   "home/table_views": "두 표 제목 줄 「값 · 차이 · % 차이」 보기 단추 재료(개편 views-11 — 지금 앱은 카드 GAP 토글, 짝 없음). 보기를 따르는 표 · 그림 글은 home/lob.months · home/plan_detail.months · home/dumbbell 이 견주고, 단추 · 잠김 · 풍선은 서버 시험 tests/test_web_home_compare.py 가 본다",
-  "home/top5.keys": "눕힌 B/N Top 5 줄마다 키보드 자리 · 공정 Capa 상세 이동 정보(개편 views-33 — 지금 앱 짝 없음). 눕힌 막대 값(공정 · 확보율 · Capa — customdata 행, 판정 색 — 막대 색)은 home/lob.months 의 moved 좁힘이 견주고(이름 · 값 주석 글 · 달 안 순위 자리는 보지 않음), 자리 · 이동은 tests/test_lob_top5_list.py 가 본다",
+  "home/top5.keys": "눕힌 B/N Top 5 줄마다 키보드 자리 · 공정 Capa 상세 이동 정보(개편 views-33 — 지금 앱 짝 없음). 눕힌 막대 값(공정 · 확보율 · Capa — customdata 행, 판정 색 — 막대 색, 풍선 꼴 — hovertemplate)은 home/lob.months 의 moved 좁힘이 견주고(이름 · 값 주석 글 · 달 안 순위 자리는 보지 않음), 자리 · 이동은 tests/test_lob_top5_list.py 가 본다",
   "home/plan_detail.empty": "거른 결과가 빈 계획 세부수량의 빈 결과 한 줄(개편 views-12 — 거르기를 걸었을 때만, 지금 앱 짝 없음). tests/test_web_home_compare.py 가 본다",
   "available_equipment_status@Summary/need.lock": "가용설비 보기 「가용 대 필요」 의 잠김 표지(개편 views-17 — React 단독, 지금 앱 짝 없음). 잠김 까닭 · 풍선은 tests/test_web_equipment_need_view.py 가 본다",
   "available_equipment_status@Summary/need.figure": "가용설비 보기 「가용 대 필요」 그림(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). 계단 · 부족 세모는 tests/test_web_equipment_need_view.py 가 본다",

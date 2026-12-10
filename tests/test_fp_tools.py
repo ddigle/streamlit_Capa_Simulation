@@ -795,7 +795,12 @@ def test_a_declared_moved_figure_keeps_the_shifted_traces_in_order(
     assert "[figure:same]" in capsys.readouterr().out
 
 
-def _top5(rows: list[list[Any]], colors: list[str], *, lying: bool) -> dict[str, Any]:
+_TOP5_HOVER = "%{customdata[1]}<br>Capa %{customdata[3]}<br>확보율 %{customdata[2]:.1%}"
+
+
+def _top5(
+    rows: list[list[Any]], colors: list[str], *, lying: bool, hover: str = _TOP5_HOVER
+) -> dict[str, Any]:
     """B/N Top 5 꼴 막대 trace — 세운 판은 달 자리가 x, 눕힌 판은 차례를 뒤집고 x · y 를 바꾼다."""
     if lying:
         return {
@@ -805,6 +810,7 @@ def _top5(rows: list[list[Any]], colors: list[str], *, lying: bool) -> dict[str,
             "y": list(range(len(rows))),
             "customdata": rows[::-1],
             "marker": {"color": colors[::-1]},
+            "hovertemplate": hover,
         }
     return {
         "type": "bar",
@@ -812,17 +818,19 @@ def _top5(rows: list[list[Any]], colors: list[str], *, lying: bool) -> dict[str,
         "y": [row[2] for row in rows],
         "customdata": rows,
         "marker": {"color": colors},
+        "hovertemplate": hover,
     }
 
 
 def test_a_declared_moved_figure_keeps_the_values_of_the_one_sided_traces(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`moved` 그림 선언은 한쪽에만 있는 trace 들의 점 행(customdata 행 + 막대 색) 모음도 두 쪽에서
-    같아야 뗀다 — 세운 B/N Top 5 가 눕힌 줄로 옮겨 가도 공정 · 확보율 · Capa · 판정 색은 그대로여야
-    한다(HOME LOB 달 칸). 값을 바꾸거나 공정을 맞바꾸거나 색을 바꾸면 `[figure:moved]` 이고, 점
-    차례(달 안 순위 자리)는 보지 않는다. 칸을 더하기 전에 뜬 두 지문은 앞처럼 trace 만 보고, 한쪽만
-    칸이 없으면 견줄 수 없어 벗어남이다."""
+    """`moved` 그림 선언은 한쪽에만 있는 trace 들의 점 행(customdata 행 + 막대 색 + 풍선 꼴 글)
+    모음도 두 쪽에서 같아야 뗀다 — 세운 B/N Top 5 가 눕힌 줄로 옮겨 가도 공정 · 확보율 · Capa · 판정
+    색 · 풍선이 보이는 칸은 그대로여야 한다(HOME LOB 달 칸). 값을 바꾸거나 공정을 맞바꾸거나 색을
+    바꾸거나 풍선 「Capa」 줄이 다른 칸을 보이면 `[figure:moved]` 이고, 점 차례(달 안 순위 자리)는
+    보지 않는다. 칸을 더하기 전에 뜬 두 지문은 앞처럼 trace 만 보고, 한쪽만 칸이 없으면 견줄 수 없어
+    벗어남이다."""
     rows: list[list[Any]] = [
         ["2026-11", "P1", 0.95, 120],
         ["2026-11", "P2", 0.8, 90],
@@ -848,8 +856,14 @@ def test_a_declared_moved_figure_keeps_the_values_of_the_one_sided_traces(
     assert "선언 2" in capsys.readouterr().out
     swapped = [[*rows[0][:1], "P2", *rows[0][2:]], [*rows[1][:1], "P1", *rows[1][2:]], rows[2]]
     rated = [[*row[:2], row[2] * 0.9, row[3]] for row in rows]
-    for wrong, paint in ((swapped, colors), (rated, colors), (rows, ["#CC0000"] * 3)):
-        assert run(figure(_top5(wrong, paint, lying=True), upright=False)) == 1
+    wafer_hover = _TOP5_HOVER.replace("[3]", "[2]")
+    for wrong, paint, hover in (
+        (swapped, colors, _TOP5_HOVER),
+        (rated, colors, _TOP5_HOVER),
+        (rows, ["#CC0000"] * 3, _TOP5_HOVER),
+        (rows, colors, wafer_hover),
+    ):
+        assert run(figure(_top5(wrong, paint, lying=True, hover=hover), upright=False)) == 1
         assert "  ✗ g [figure:moved]: 그림 값 다름" in capsys.readouterr().out
     reranked = [rows[1], rows[0], rows[2]]
     assert (
