@@ -350,9 +350,10 @@ def resolve(
                 head.append(leaf)
             part = [part[0], *head]
         # `outside_expander` 면 펼침 안 캡션은 뺀다(입력 비가동 「저장 이력 0건」 안 빈 이력 글 —
-        # 이력 덩이 몫).
+        # 이력 덩이 몫). 사람 글 막음(`literal_markdown` 의 역빗금 — 출처 「… 기준 정보/설비대수」
+        # · 저장 메모)은 화면에 보이지 않으므로 걷는다(팝업 캡션 · 펼침 이름표 길과 같게).
         captions = [
-            element_text(leaf.element)
+            _MD_ESCAPE.sub(r"\1", element_text(leaf.element))
             for leaf in part
             if leaf.kind == "caption"
             and not (where.get("outside_expander") and leaf.expander is not None)
@@ -444,7 +445,9 @@ def resolve(
             # 펼침 상자 이름표만(사람 글 막음을 푼 글) — 이름표에 수를 싣는 상자(「저장 이력 n건」).
             labels = [row[0] for row in expander_rows(main)]
             return fp_core.items_block(labels, keep_values=keep) if labels else None
-        return fp_core.items_block(expander_rows(main), keep_values=keep)
+        # 펼침 상자가 하나도 없으면 덩이 없음(VOC 글 0 — 새 서버도 싣지 않고, 빈 글은 요약 덩이 몫).
+        rows = expander_rows(main)
+        return fp_core.items_block(rows, keep_values=keep) if rows else None
     if source == "month_table":
         return _month_table(spec, where, keep)
     if source == "heading":
@@ -734,6 +737,10 @@ def _component_block(spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block |
 _HTML_STYLE = re.compile(r"<style[^>]*>.*?</style>", re.S)
 _HTML_TEXT = re.compile(r">([^<>]+)<")
 _MD_ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
+# 막은 꺾쇠(`\<` · `\>` — 이름 속 「<가정>」)는 태그 걷기 앞에 푼다. 풀지 않으면 태그 걷기가
+# `<가정\>` 만 걷어 역빗금 하나가 남는다(새 서버 글 「<가정>」 은 통째로 걷힘 — 두 쪽 모두 꺾쇠 안
+# 글은 못 봄).
+_ANGLE = re.compile(r"\\([<>])")
 
 
 # 마크 칸에서 걷는 것 — 읽지 않는 아이콘(aria-hidden)과 같은 st.html 에 실린 숨은 알림 표지.
@@ -976,7 +983,7 @@ def widget_block(where: Mapping[str, Any], found: list[Leaf], keep: bool) -> fp_
 
 def _plain(text: str) -> str:
     """보이는 글에서 굵게 표지 · 사람 글 막음(`literal_markdown` 의 역빗금)을 걷은 글."""
-    return _MD_ESCAPE.sub(r"\1", fp_core.visible_text(text).replace("**", ""))
+    return _MD_ESCAPE.sub(r"\1", fp_core.visible_text(_ANGLE.sub(r"\1", text)).replace("**", ""))
 
 
 def _markdown_after(main: list[Leaf], head: str, or_caption: bool = False) -> list[str]:
@@ -1116,7 +1123,7 @@ def leaf_texts(found: list[Leaf]) -> list[str]:
             texts.extend([str(leaf.element.label), str(leaf.element.value)])
         elif leaf.kind == "button":
             texts.append(str(leaf.element.label))
-    return [text for text in (fp_core.visible_text(t) for t in texts) if text]
+    return [text for text in (fp_core.visible_text(_ANGLE.sub(r"\1", t)) for t in texts) if text]
 
 
 def condition_items(side: list[Leaf]) -> list[str]:
@@ -1535,6 +1542,59 @@ def test_the_latest_official_line_is_read_without_the_markdown_escapes() -> None
     assert resolve(spec, NO_APP, found, True) == fp_core.items_block(
         ["버전 v2 · 26.11_정기", f"슬롯 1 · 공식버전: {name}"], keep_values=True
     )
+
+
+def test_a_section_caption_is_read_without_the_markdown_escapes() -> None:
+    """구획 머리 캡션(Admin 표시순서 · 라인 그룹 · Proc Rename)은 사람 글 막음(`literal_markdown`
+    역빗금)을 걷어 뜬다 — 메모 없는 웹 저장이 출처에 적는 「웹 직접 편집 · 기준 정보/설비대수」
+    처럼 구두점이 든 출처 · 메모도 새 서버 꾸밈 없는 글과 같다."""
+    from capa_simulation.components.literal_markdown import literal_markdown
+
+    registry = fp_registry.load()
+    spec = registry.block("admin_area/display_order.captions")
+    source = "웹 직접 편집 · 기준 정보/설비대수"
+    caption = f"공용 버전 v2 · {literal_markdown(source)} · 2026-11-02 17:58"
+    found = [
+        _text_leaf("markdown", "#### 앞 구획"),
+        _text_leaf("markdown", "#### 직접 편집"),
+        _text_leaf("caption", caption),
+        _text_leaf("markdown", "#### 뒤 구획"),
+    ]
+    assert literal_markdown(source) != source
+    assert resolve(spec, NO_APP, found, True) == fp_core.text_block(
+        [f"공용 버전 v2 · {source} · 2026-11-02 17:58"], keep_values=True
+    )
+
+
+def test_no_voc_post_box_is_no_block() -> None:
+    """VOC 글 상자(`expanders` — 이름표 갈래 아님)가 하나도 없으면 덩이 없음이다 — 새 서버도 글이
+    없으면 싣지 않고, 「아직 올라온 글이 없습니다.」 는 요약 덩이 몫이다."""
+    registry = fp_registry.load()
+    spec = registry.block("voc/posts")
+    empty = _text_leaf("caption", "아직 올라온 글이 없습니다.")
+    assert resolve(spec, NO_APP, [empty], False) is None
+    box = _text_leaf("markdown", "본문", "개선 · 제목 · DEMO")
+    expected = fp_core.items_block([["개선 · 제목 · DEMO", "본문"]])
+    assert resolve(spec, NO_APP, [box], False) == expected
+
+
+def test_a_name_with_angle_brackets_leaves_no_stray_backslash() -> None:
+    """이름 속 꺾쇠(「<가정>」 — `literal_markdown` 이 역빗금으로 막음)는 태그 걷기 앞에 푼다 —
+    조회 조건 값 칸 · 「주요 Case」 줄에 역빗금 하나가 남지 않고 새 서버 글(「<가정>」 — 태그로
+    걷힘)과 같다. 꺾쇠 안 글은 두 쪽 모두 보이는 글에서 빠진다."""
+    from capa_simulation.components.literal_markdown import literal_markdown
+
+    name = "26년 11월 정기 Capa 검토 <가정> *B* #1 · r3"
+    shown = literal_markdown(name)
+    assert "\\<" in shown
+    side = [
+        Leaf("sidebar", None, SimpleNamespace(type="caption", value=CONDITIONS_SECTION.title)),
+        Leaf("sidebar", None, SimpleNamespace(type="button", label=shown, key="scenario_field")),
+    ]
+    assert condition_items(side) == [fp_core.visible_text(name)]
+    line = _plain(f"슬롯 1 · 공식버전: **{shown}**")
+    assert line == fp_core.visible_text(f"슬롯 1 · 공식버전: {name}")
+    assert "\\" not in line
 
 
 def test_the_schedule_list_takes_the_empty_caption_when_no_batch_stands() -> None:

@@ -2,7 +2,7 @@
 
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
-- 항목 353 · 화면에서 찾을 것이 있는 항목 210 · 손으로 볼 항목 78 · 찾을 것 748(화면 글 · 요소 521)
+- 항목 355 · 화면에서 찾을 것이 있는 항목 210 · 손으로 볼 항목 80 · 찾을 것 748(화면 글 · 요소 521)
 - 기계용: [`_shared.json`](_shared.json)
 
 ## 가르지 못함 · tests/test_alerts.py
@@ -706,9 +706,13 @@ st.stop()
   - 같음 「`True`」 — value · markdown
 - [ ] 생산 계획 화면 덩이 `load_conversion/error`(`mark` + `outside_tabs`)는 탭 줄 앞 화면째 멈춤 마크만 뜬다 — 셋째 표본 b3(수율 표만 멈춤)의 수율 탭 마크는 그 탭 몫이라 덩이 없음(새 서버 화면 덩이도 화면째 멈춤에만 선다). 나무를 걸을 때 둘러싼 `st.tabs` 탭 이름표가 잎에 실린다(12차 h02). — `tests/test_fp_screen_capture.py::test_a_page_stop_mark_spec_skips_the_marks_inside_tabs`
   - 같음 「수율」 차례
+- [ ] 구획 머리 캡션(Admin 표시순서 · 라인 그룹 · Proc Rename)은 사람 글 막음(`literal_markdown` 역빗금)을 걷어 뜬다 — 메모 없는 웹 저장이 출처에 적는 「웹 직접 편집 · 기준 정보/설비대수」 처럼 구두점이 든 출처 · 메모도 새 서버 꾸밈 없는 글과 같다. — `tests/test_fp_screen_capture.py::test_a_section_caption_is_read_without_the_markdown_escapes`
+  - 손으로 봄(위 문장으로)
 - [ ] 공정 Capa 상세 산출 근거 달 덩이(`kept`)는 화면이 그 달을 그렸을 때만 선다 — 축 밖 달이면 화면이 첫 달로 물러서 세션 칸을 덮고 첫 달 카드를 그리므로 그 달 덩이가 아니다(새 서버도 축 달만 싣는다 — 사내 DB 축이 합성 표본 달을 다 덮지 못해도 거짓 빨강이 아니게). — `tests/test_fp_screen_capture.py::test_an_evidence_month_the_screen_fell_back_from_is_absent`
   - 손으로 봄(위 문장으로)
 - [ ] (capture screens) — `tests/test_fp_screen_capture.py::test_capture_screens`
+  - 손으로 봄(위 문장으로)
+- [ ] VOC 글 상자(`expanders` — 이름표 갈래 아님)가 하나도 없으면 덩이 없음이다 — 새 서버도 글이 없으면 싣지 않고, 「아직 올라온 글이 없습니다.」 는 요약 덩이 몫이다. — `tests/test_fp_screen_capture.py::test_no_voc_post_box_is_no_block`
   - 손으로 봄(위 문장으로)
 - [ ] 「Static 대비 일정」 회색 한 줄(`gap.lines` — `texts` + `absent_if_none`)은 든 글이 없으면 덩이 없음이다(새 서버는 줄이 없으면 키를 두지 않는다). 든 글이 있으면 그린 차례 글 덩이. — `tests/test_fp_screen_capture.py::test_the_grey_line_spec_stands_only_when_a_line_stands`
   - 손으로 봄(위 문장으로)
