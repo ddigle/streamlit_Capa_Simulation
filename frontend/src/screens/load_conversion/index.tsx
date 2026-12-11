@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import type { AlertNote, Blocks, Conditions } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
+import { draftStore } from '../../state/draftSource.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
@@ -66,6 +67,17 @@ export default function LoadConversion() {
     },
     [queryClient, revision],
   )
+
+  // 다른 화면(기준 정보)의 적용은 이 탭 편집본(두 화면이 함께 쓰는 한 벌)의 판을 올린다 — 쥔 판으로 쓰면 서버가 「다른 곳에서 바뀜」 으로
+  // 거절한다. 화면이 다시 보일 때(살려 둔 화면은 effect 가 다시 돈다) 응답 머리 표지가 같은 편집본의 더 새 판이면 편집본 칸을 다시 받는다 —
+  // 열린 편집 표는 판이 바뀐 것을 보고 다시 연다. 다른 편집본 번호의 표지(그 사이 서버가 다시 섬)는 건드리지 않는다.
+  const { refetch } = opened
+  const wsId = ws?.ws ?? null
+  const wsEpoch = ws?.epoch ?? null
+  useEffect(() => {
+    const mark = draftStore.getState().mark
+    if (wsId !== null && wsEpoch !== null && mark !== null && mark.id === wsId && mark.epoch > wsEpoch) void refetch()
+  }, [wsId, wsEpoch, refetch])
 
   const pick = (next: TabId) => {
     setTab(next)

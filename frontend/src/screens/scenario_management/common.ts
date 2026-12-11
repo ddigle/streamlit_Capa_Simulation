@@ -1,8 +1,8 @@
 // Purpose: 시나리오 관리 화면 공통 — 덩이 꺼내기 · 동작 결과 알림 · 화면 이동 · 표 칸 맞추기 · 리비전 불러오기.
 import type { QueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client.ts'
-import { fetchActivation, noticeAlert, type Notice, type TableData } from '../../api/scenarioMgmt.ts'
-import { activateLoaded, discardScenarioEdits } from '../../api/scenarioEdits.ts'
+import { noticeAlert, type Notice, type TableData } from '../../api/scenarioMgmt.ts'
+import { activateLoaded, confirmLoad, discardScenarioEdits } from '../../api/scenarioEdits.ts'
 import type { Blocks, TableBlock } from '../../api/types.ts'
 import { mayOpen, openAddress, targetOf } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -67,15 +67,18 @@ export function goToScreen(path: string, href: string, pick?: { key: string; val
 export const DISCARD_REFUSAL = '저장하지 않은 편집이 있습니다 — 「변경을 버리고 불러오기」를 체크해야 불러옵니다.'
 
 /** 리비전 불러오기 — 서버가 막힘 · 소속을 보고(쓰기 없음) 통과하면 이 탭의 리비전 · 조회기간을 바꾼다. `discard` 면
- *  (「변경을 버리고 불러오기」 를 체크한 누름) 서버 편집본을 먼저 버린다. 실패 글을 돌려준다(그 자리 곁 거부). */
+ *  (「변경을 버리고 불러오기」 를 체크한 누름) 서버 편집본을 먼저 버린다. 실패 글을 돌려준다(그 자리 곁 거부). 보내는 중인 칸 고침을
+ *  기다리는 동안 누른 자리가 걷혔으면(`wanted` 가 거짓) 아무것도 하지 않고 null 이다. */
 export async function loadRevision(
   queryClient: QueryClient,
   scenario: string | null,
   revision: string,
   discard = false,
+  wanted?: () => boolean,
 ): Promise<string | null> {
   try {
-    const done = await fetchActivation(scenario, revision, discard)
+    const done = await confirmLoad(queryClient, scenario, revision, discard, wanted)
+    if (!done) return null
     if (discard) await discardScenarioEdits(queryClient)
     activateLoaded(queryClient, done)
     announce(done.notices)
