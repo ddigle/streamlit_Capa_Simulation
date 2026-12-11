@@ -584,6 +584,18 @@ WITHDRAWN: tuple[Withdrawn, ...] = (
             "::test_the_cross_check_numerator_takes_the_input_out"
         ),
     ),
+    Withdrawn(
+        what="가용설비 현황 Preference 입력 비가동 저장 줄 아래 — 남의 저장이 버린 초안 칸 수",
+        why="UI-NTF-03 · Space 층 사용의 버린 초안 알림과 같은 꼴",
+        file="src/capa_simulation/components/manual_downtime_tab.py",
+        function="_settle_draft",
+        code="FL-03",
+        route="flash",
+        test=(
+            "tests/test_manual_downtime_tab.py"
+            "::test_another_sessions_save_drops_the_draft_and_says_so"
+        ),
+    ),
 )
 
 _IDS = [f"{item.code} {item.file.rsplit('/', 1)[-1]}::{item.function}" for item in WITHDRAWN]
