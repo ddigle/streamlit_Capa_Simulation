@@ -63,6 +63,16 @@ function newMount(): string {
   return 'm-' + random.replace(/-/g, '').slice(0, 12)
 }
 
+// 이 문서에서 보낼 고침이 남았거나 답을 기다리는 보내기 장치(표를 내린 뒤에도 보내는 중이면 남는다).
+const unsettled = new Set<OpSender>()
+
+/** 모든 보내기 장치가 settled 될 때 풀린다 — 시나리오 불러오기가 누른 때의 칸 고침까지 서버에 닿은 뒤 판정하게(닿기 전에 불러오면 서버는
+ *  그 고침을 버릴 편집으로 보지 못하고, 늦게 닿은 고침이 다시 연 표에는 없는 적용 전 편집으로 남는다). 닿지 않아 다시 보내는 동안은
+ *  기다린다(「변경사항 적용」 의 settled 와 같다). */
+export function settleAllSenders(): Promise<void> {
+  return Promise.all(Array.from(unsettled, (sender) => sender.settled())).then(() => undefined)
+}
+
 export class OpSender {
   readonly mount = newMount()
   private box: Box = createBox()
@@ -213,6 +223,8 @@ export class OpSender {
 
   private set(patch: Partial<SenderStatus>): void {
     this.status = { ...this.status, ...patch }
+    if (this.status.state !== 'refused' && (this.inFlight || this.box.ops.length > 0)) unsettled.add(this)
+    else unsettled.delete(this)
     for (const listener of this.listeners) listener()
   }
 }

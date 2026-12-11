@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { ApiError, useMe } from '../api/client.ts'
 import {
   activateLoaded,
+  confirmLoad,
   discardScenarioEdits,
   forgetEditCopies,
   needsDiscard,
@@ -16,7 +17,7 @@ import {
   type SaveNotice,
   type ScenarioEditsState,
 } from '../api/scenarioEdits.ts'
-import { fetchActivation, noticeAlert, usePeriodBounds, useScenarioPicker } from '../api/scenarioMgmt.ts'
+import { noticeAlert, usePeriodBounds, useScenarioPicker } from '../api/scenarioMgmt.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
 import { writeScreenValue } from '../state/screenValues.ts'
 import { appStore, useApp } from '../state/app.ts'
@@ -166,7 +167,7 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
     setBusy(true)
     setFailure(null)
     try {
-      const done = await fetchActivation(data.picked, chosen, gated && discard)
+      const done = await confirmLoad(queryClient, data.picked, chosen, gated && discard)
       // 확인한 불러오기 — 서버 편집본(두 화면)을 먼저 버린다(지금 load_saved_revision 이 활성 시나리오를 새로 짓는 것).
       if (gated) await discardScenarioEdits(queryClient)
       activateLoaded(queryClient, done)

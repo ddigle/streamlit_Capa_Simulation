@@ -1,9 +1,11 @@
-// Purpose: 사이드바 시나리오 팝업의 편집본 창구 — 이 탭의 저장하지 않은 편집 · 적용 전 편집(서버가 두 책을 함께 본다 — api/scenario_save.py), 「변경을 버리고 불러오기」 의 버리기, 불러온 리비전으로 서기(열린 편집 표가 새 바탕을 받는다), 「새 리비전 저장」(두 화면 편집을 한 리비전에).
+// Purpose: 사이드바 시나리오 팝업의 편집본 창구 — 이 탭의 저장하지 않은 편집 · 적용 전 편집(서버가 두 책을 함께 본다 — api/scenario_save.py), 「변경을 버리고 불러오기」 의 버리기, 불러오기 확인(보내는 중인 칸 고침이 닿은 뒤) · 불러온 리비전으로 서기(열린 편집 표가 새 바탕을 받는다), 「새 리비전 저장」(두 화면 편집을 한 리비전에).
 // 글은 서버가 짓는다(결정 4).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { settleAllSenders } from '../grid/history/sender.ts'
 import { appStore } from '../state/app.ts'
 import { draftTicket, noteDraftHeader } from '../state/draftSource.ts'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from './client.ts'
+import { fetchActivation, type Activation } from './scenarioMgmt.ts'
 import { newIdempotencyKey } from './write.ts'
 
 export type ScenarioEditsState = {
@@ -109,6 +111,19 @@ export function saveScenarioRevision(
     ...(revision ? { source: `revision:${revision}` } : {}),
     ...(period ? { from: String(period[0]), to: String(period[1]) } : {}),
   })
+}
+
+/** 불러오기 확인 창구를 부른다 — 열린 편집 표가 보내는 중인 칸 고침이 서버에 닿은 뒤에 묻는다(닿기 전이면 서버가 그 고침을 버릴 편집으로
+ *  보지 못해 확인 없이 불러오고, 늦게 닿은 고침이 다시 연 표에는 없는 적용 전 편집으로 남는다). 그 사이 닿은 고침으로 서버가 확인 없는
+ *  불러오기를 거절하면(unsaved_edits) 편집 상태를 다시 받아 「변경을 버리고 불러오기」 확인 칸이 서게 하고 거절을 그대로 던진다. */
+export async function confirmLoad(queryClient: QueryClient, scenario: string | null, revision: string, discard: boolean): Promise<Activation> {
+  await settleAllSenders()
+  try {
+    return await fetchActivation(scenario, revision, discard)
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'unsaved_edits') void queryClient.invalidateQueries({ queryKey: [EDITS_KEY] })
+    throw error
+  }
 }
 
 /** 불러오기(확인 창구 통과)가 탭을 그 리비전에 세운다 — 리비전 · 조회기간을 바꾸고, 열린 편집 표(기준 정보 · 생산 계획)가 쥔 편집본
