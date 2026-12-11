@@ -1440,19 +1440,19 @@ def test_m21_is_blocking_and_names_the_helpers(
     assert "`CAPA_BDQ_USER_NAME`" in detail and "`api.query_bigdataquery`" in detail
 
 
-def _m21_warnings(tmp_path: Path, body: str, *, rel: str = "page.py") -> list[int]:
-    """`rel` 에 `body` 를 둔 tmp 모듈에서 찾은 M21 경고의 줄 번호(헤더가 1줄)."""
+def _m21_lines(tmp_path: Path, body: str, *, rel: str = "page.py") -> list[int]:
+    """`rel` 에 `body` 를 둔 tmp 모듈에서 찾은 M21 의 줄 번호(헤더가 1줄) — 모두 오류다."""
     files = {"page.py": HEADER + "import streamlit as st\n", rel: HEADER + body}
     folder = _module(tmp_path / "modules", "demo_x", files)
     result = rules.check_module_folder(
         folder, module_id="demo_x", pages=["page.py"], environment=ENVIRONMENT, git=None
     )
     found = [item for item in result.findings if item.path == rel and item.rule == "M21"]
-    assert all(item.level == "warning" for item in found), found
+    assert all(item.level == "error" for item in found), found
     return [item.line for item in found]
 
 
-# 자격이 실린 요청 정보 · 서버 내부 · 밖과 직접 통신(M21 경고) — 쓰임 하나에 경고 하나.
+# 자격이 실린 요청 정보 · 서버 내부 · 밖과 직접 통신(M21) — 쓰임 하나에 오류 하나.
 @pytest.mark.parametrize(
     ("body", "lines"),
     [
@@ -1486,10 +1486,10 @@ def _m21_warnings(tmp_path: Path, body: str, *, rel: str = "page.py") -> list[in
         ("import socket, ssl\n", [2, 2]),
     ],
 )
-def test_m21_warns_on_request_context_server_internals_and_network(
+def test_m21_blocks_request_context_server_internals_and_network(
     tmp_path: Path, body: str, lines: list[int]
 ) -> None:
-    assert _m21_warnings(tmp_path, body) == lines
+    assert _m21_lines(tmp_path, body) == lines
 
 
 @pytest.mark.parametrize(
@@ -1507,27 +1507,20 @@ def test_m21_warns_on_request_context_server_internals_and_network(
     ],
 )
 def test_m21_leaves_near_names_alone(tmp_path: Path, body: str) -> None:
-    assert _m21_warnings(tmp_path, body) == []
+    assert _m21_lines(tmp_path, body) == []
 
 
-def test_m21_warnings_look_at_module_tests_too(tmp_path: Path) -> None:
+def test_m21_reach_looks_at_module_tests_too(tmp_path: Path) -> None:
     body = "import socket\n\n\ndef test_x() -> None:\n    assert socket\n"
-    assert _m21_warnings(tmp_path, body, rel="tests/test_demo_x_more.py") == [2]
+    assert _m21_lines(tmp_path, body, rel="tests/test_demo_x_more.py") == [2]
 
 
-def test_m21_warnings_alone_keep_the_module_passing_and_its_tests_run(
+def test_m21_reach_fails_the_module_and_blocks_its_tests(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """경고는 상태를 바꾸지 않는다 — 자기 시험을 막지 않고 모듈은 「통과」 다."""
-    ran: list[Path] = []
-
-    def record(
-        folder: Path, *, root: Path, tree: Path, protect: Sequence[Path], timeout: int
-    ) -> check_module.TestResult:
-        ran.append(folder)
-        return check_module.TestResult(state="passed", passed=1, total=1)
-
-    monkeypatch.setattr(check_module, "run_tests", record)
+    """요청 정보 · 통신 모듈도 자격 이름과 같은 오류다 — 모듈은 「실패」 이고 자기 시험을 돌리지
+    않는다. 통신 모듈의 고칠 말은 도우미와 사외 요청 길을 댄다."""
+    monkeypatch.setattr(check_module, "run_tests", _must_not_run)
     root = tmp_path / "modules"
     body = (
         "import socket\n\nimport streamlit as st\n\n"
@@ -1537,12 +1530,14 @@ def test_m21_warnings_alone_keep_the_module_passing_and_its_tests_run(
 
     code, out = _run(["demo_x", "--root", str(root), "--no-ruff"], capsys)
 
-    assert code == 0
-    assert len(ran) == 1
-    assert "- m1 demo_x 통과 " in out and "오류 0 · 경고 2" in out
+    assert code == 1
+    assert "- m1 demo_x 실패 " in out and "오류 2(M21 2) · 경고 0" in out
+    assert "시험 안 돎 — 정적 오류 먼저" in out
     details = [line for line in out.splitlines() if " M21 " in line]
     assert [line.split(" M21 ")[1].split(" ")[0] for line in details] == ["page.py:2", "page.py:6"]
-    assert all(line.startswith("  m1 demo_x 경고 M21 ") for line in details)
+    assert all(line.startswith("  m1 demo_x 오류 M21 ") for line in details)
+    assert "`api.s3_upload`" in details[0] and "「사외 요청」" in details[0]
+    assert "`st.context.cookies`" in details[1]
 
 
 HELPER_TESTS = """# Purpose: 모듈 시험 안에서 코어 도우미가 밖에 닿지 않는지 본다.

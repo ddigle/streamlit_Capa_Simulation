@@ -55,7 +55,7 @@ RULES: Final[Mapping[str, str]] = {
     "M21": "자격 · 비밀",
 }
 # 이 규칙 가운데 하나라도 오류면 자기 시험(M17)을 돌리지 않는다 — 코어 데이터 자리·코어 내부·배경
-# 실행·프로세스 전역·자격을 건드리는 코드를 실행하지 않는다.
+# 실행·프로세스 전역·자격 · 밖과의 통신을 건드리는 코드를 실행하지 않는다.
 BLOCKING_RULES: Final = frozenset({"M01", "M06", "M07", "M10", "M11", "M21"})
 
 CACHE_FILE: Final = "cache.py"
@@ -224,12 +224,13 @@ _CREDENTIAL_FILE_PATTERNS: Final = (
     ("bdq_login", re.compile(r"(?:^|/)bdq_login(?:[./]|$)")),
 )
 CREDENTIAL_FILE_MARKERS: Final = tuple(marker for marker, _ in _CREDENTIAL_FILE_PATTERNS)
-# 자격 · 비밀(M21 경고) — 로그인 세션이 실린 요청 정보(`st.context` 의 쿠키 · 머리), 모든
-# 사람의 회차를 쥔 서버 내부(`streamlit.runtime` — import 꼴 셋과 `st.runtime` 속성), 밖과 직접
-# 통신하는 표준 · 제3자 모듈. 모듈은 코어와 한 프로세스라 이 이름들로 자격이 실린 값에 닿거나
-# 밖으로 보낼 수 있다 — 쓸 까닭이 있으면 PR 점검(런북 4-6)이 읽는다. 상태는 바꾸지 않는다(경고).
-# 이름은 정확히 맞댄다 — `urllib.parse` · 맨 `http` · `st.context` 의 다른 칸은 아니다. 지침서
-# 부록 B 의 M21 경고 줄이 이 이름을 다 적는다(`tests/test_module_guide_sync.py`).
+# 자격 · 비밀(M21) — 로그인 세션이 실린 요청 정보(`st.context` 의 쿠키 · 머리), 모든 사람의
+# 회차를 쥔 서버 내부(`streamlit.runtime` — import 꼴 셋과 `st.runtime` 속성), 밖과 직접 통신하는
+# 표준 · 제3자 모듈. 모듈은 코어와 한 프로세스라 이 이름들로 자격이 실린 값에 닿거나 밖으로 보낼
+# 수 있다 — 자격 이름 · 토큰 자리와 같은 오류라 그 모듈은 실패하고 자기 시험도 돌지 않는다
+# (`BLOCKING_RULES`). 이름은 정확히 맞댄다 — `urllib.parse` · 맨 `http` · `st.context` 의 다른
+# 칸은 아니다. 지침서 부록 B 의 M21 둘째 줄이 이 이름을 다 적는다
+# (`tests/test_module_guide_sync.py`).
 REQUEST_CONTEXT_NAMES: Final = frozenset({"streamlit.context.cookies", "streamlit.context.headers"})
 SESSION_INTERNALS_MODULE: Final = "streamlit.runtime"
 NETWORK_MODULES: Final = frozenset(
@@ -763,9 +764,9 @@ class _FileContext:
     third_party: set[str] = field(default_factory=set)
     strings: list[tuple[int, str]] = field(default_factory=list)
     taint: _WriteTaint = field(default_factory=_WriteTaint)
-    # import 줄에서 이미 M21 경고를 단 이름(`streamlit.runtime` · 통신 모듈) — 같은 이름의 속성
+    # import 줄에서 이미 M21 을 단 이름(`streamlit.runtime` · 통신 모듈) — 같은 이름의 속성
     # 쓰임에 거듭 달지 않는다.
-    reach_warned: set[str] = field(default_factory=set)
+    reach_reported: set[str] = field(default_factory=set)
 
     @property
     def prefix(self) -> str:
@@ -889,59 +890,58 @@ def _is_session_internals(name: str) -> bool:
     return name == SESSION_INTERNALS_MODULE or name.startswith(SESSION_INTERNALS_MODULE + ".")
 
 
-def _warn_session_internals(node: ast.AST, context: _FileContext) -> None:
+def _report_session_internals(node: ast.AST, context: _FileContext) -> None:
     context.add(
         "M21",
-        "warning",
+        "error",
         node,
-        "`streamlit.runtime` 은 모든 사람의 회차를 쥔 서버 내부입니다 — 모듈은 쓰지 않습니다"
-        "(쓸 까닭이 있으면 PR 에 적습니다)",
+        "`streamlit.runtime` 은 모든 사람의 회차를 쥔 서버 내부입니다 — 모듈은 쓰지 않습니다",
     )
 
 
-def _warn_network(node: ast.AST, module: str, context: _FileContext) -> None:
+def _report_network(node: ast.AST, module: str, context: _FileContext) -> None:
     context.add(
         "M21",
-        "warning",
+        "error",
         node,
         f"`{module}` — 밖과 직접 통신하는 모듈입니다. 조회 · 올리기 · 받기는 "
-        "`api.query_bigdataquery` · `api.s3_upload` · `api.s3_download` 를 씁니다(쓸 까닭이 있으면 "
-        "PR 에 적습니다)",
+        "`api.query_bigdataquery` · `api.s3_upload` · `api.s3_download` 를 씁니다(다른 통신이 꼭 "
+        "필요하면 담당자 → 앱 관리자(개발자) → 정본 개발 에이전트에게 요청(리뷰 「사외 요청」 칸))",
     )
 
 
 def _check_reach_import(
     node: ast.AST, module: str, member: str | None, context: _FileContext
 ) -> None:
-    """서버 내부 · 밖과 통신하는 모듈의 import(M21 경고) — 시험 파일도 같다."""
+    """서버 내부 · 밖과 통신하는 모듈의 import(M21) — 시험 파일도 같다."""
     full = module if member is None else f"{module}.{member}"
     if _is_session_internals(module) or _is_session_internals(full):
-        context.reach_warned.add(SESSION_INTERNALS_MODULE)
-        _warn_session_internals(node, context)
+        context.reach_reported.add(SESSION_INTERNALS_MODULE)
+        _report_session_internals(node, context)
         return
     network = _network_module(module) or (None if member is None else _network_module(full))
     if network is not None:
-        context.reach_warned.add(network)
-        _warn_network(node, network, context)
+        context.reach_reported.add(network)
+        _report_network(node, network, context)
 
 
 def _check_reach_reference(node: ast.Attribute, resolved: str, context: _FileContext) -> None:
-    """요청 정보 칸 · 서버 내부 · 통신 모듈의 속성 쓰임(M21 경고).
+    """요청 정보 칸 · 서버 내부 · 통신 모듈의 속성 쓰임(M21).
 
-    import 줄에서 이미 경고를 단 이름은 넘긴다.
+    import 줄에서 이미 M21 을 단 이름은 넘긴다.
     """
     if resolved in REQUEST_CONTEXT_NAMES:
         context.add(
             "M21",
-            "warning",
+            "error",
             node,
             f"`{resolved.replace('streamlit.', 'st.')}` — 로그인 세션이 실린 요청 정보입니다. "
             "모듈은 읽지 않습니다(신원 · 권한은 코어가 봅니다)",
         )
-    elif resolved == SESSION_INTERNALS_MODULE and resolved not in context.reach_warned:
-        _warn_session_internals(node, context)
-    elif resolved in NETWORK_MODULES and resolved not in context.reach_warned:
-        _warn_network(node, resolved, context)
+    elif resolved == SESSION_INTERNALS_MODULE and resolved not in context.reach_reported:
+        _report_session_internals(node, context)
+    elif resolved in NETWORK_MODULES and resolved not in context.reach_reported:
+        _report_network(node, resolved, context)
 
 
 def _check_imports(tree: ast.Module, context: _FileContext) -> None:
