@@ -599,8 +599,8 @@ st.dataframe(frame[frame["종류"] == kind], width="stretch")
 ### 3-10. 코어 도우미 — BigDataQuery 조회 · S3 올리기 · 받기
 
 바깥 자리(BigDataQuery · 배포 서버의 S3 버킷)에는 **코어 도우미 함수로만** 닿는다(창구 1.3 — 2026-11-12 결정). 요청자 계정 · 토큰 ·
-S3 키는 코어가 쥐고 모듈은 그 값을 읽지 않는다 — 그 환경변수 이름이나 토큰 파일 자리를 코드에 적으면 점검 오류(M21)다. 도우미를
-쓰는 모듈은 `module.json` 에 `"api_minor": 3` 을 적는다(9-4).
+S3 키는 코어가 쥐고 모듈은 그 값을 읽지 않는다 — 그 환경변수 이름이나 토큰 파일 자리를 코드에 적거나 밖과 직접 통신하는 모듈
+(`requests` · `socket` 등 — 4장)을 쓰면 점검 오류(M21)다. 도우미를 쓰는 모듈은 `module.json` 에 `"api_minor": 3` 을 적는다(9-4).
 
 | 함수 | 하는 일 | 돌려주는 것 |
 |---|---|---|
@@ -821,7 +821,7 @@ if asked:
 | `use_container_width=` | `width="stretch"` · `width="content"` | Streamlit 이 곧 지울 인자다. 올림 한 번에 그 화면이 오류 카드가 된다 | M19 |
 | 화면이 처음 그려질 때(첫 회차) 팝업을 스스로 열기(점검이 잡지 않는다 — 이 지침으로만 지킨다) · `st.dialog(dismissible=False)`(M20 경고) | 팝업은 단추를 눌렀을 때만 연다. `dismissible` 은 적지 않는다 — 닫기(✕ · Esc · 바깥 누름)가 남는다 | 누가 그 화면 주소로 처음 오면 입장 화면이 먼저 덮인다. 닫을 수 없는 팝업은 그 밑에 숨어 앱 화면을 묶는다 — 아무것도 누를 수 없고 새로고침해도 같아 앱에 들어갈 수 없다 | M20 |
 | 자격 읽기 — `CAPA_BDQ_` · `CAPA_S3_` · `AWS_` · `JWT_SECRET` · `ADFS_` 로 시작하는 환경변수 이름, 토큰 파일 자리 `.credential` · `bigdataquery.token`, 자동 로그인 계정의 버킷 자리 `secrets/` · `bdq_login`(시험 파일도) | `api.query_bigdataquery` · `api.s3_upload` · `api.s3_download`(3-10) | 계정 · 토큰 · 키는 코어가 쥔다. S3 키는 운영 DB 를 지울 수 있는 권한이고, 한 프로세스라 읽은 값은 어디로든 샐 수 있다 | M21 |
-| 요청 정보 · 서버 내부 · 밖과 직접 통신 — `st.context.cookies` · `st.context.headers`, `streamlit.runtime`, `socket` · `ssl` · `http.client` · `urllib.request` · `ftplib` · `smtplib` · `xmlrpc` · `requests` · `httpx` · `urllib3` · `aiohttp`(경고 — 전체는 부록 B) | 신원 · 권한은 코어가 본다. 조회 · 올리기 · 받기는 도우미(3-10) — 쓸 까닭이 있으면 PR 에 적는다 | 요청 정보에는 로그인 세션이 실리고, 서버 내부는 모든 사람의 회차를 쥐며, 한 프로세스라 통신 모듈로 무엇이든 밖에 보낼 수 있다 | M21 |
+| 요청 정보 · 서버 내부 · 밖과 직접 통신 — `st.context.cookies` · `st.context.headers`, `streamlit.runtime`, `socket` · `ssl` · `http.client` · `urllib.request` · `ftplib` · `smtplib` · `xmlrpc` · `requests` · `httpx` · `urllib3` · `aiohttp`(전체는 부록 B) | 신원 · 권한은 코어가 본다. 조회 · 올리기 · 받기는 도우미(3-10) — 다른 통신이 꼭 필요하면 「사외 요청」 거리다(0장 5) | 요청 정보에는 로그인 세션이 실리고, 서버 내부는 모든 사람의 회차를 쥐며, 한 프로세스라 통신 모듈로 무엇이든 밖에 보낼 수 있다 | M21 |
 
 그 밖에 알아 둘 것:
 
@@ -899,7 +899,7 @@ if asked:
 
 경고가 나는 것:
 
-- **전이 의존**(`pyarrow` · `PIL`(pillow) · `toml` · `requests` 처럼 다른 패키지가 끌어온 것)은 언제 빠질지 모른다.
+- **전이 의존**(`pyarrow` · `PIL`(pillow) · `toml` 처럼 다른 패키지가 끌어온 것)은 언제 빠질지 모른다.
   `import pyarrow` · `import PIL` 은 「직접 의존 아님」 경고(M09)다. 경고는 「통과」 를 막지 않는다 — 그대로 써도 점검은 통과한다. 오래
   쓸 것이면 요청해서 직접 의존으로 올린다(위 「요청하는 길」 — 판은 `requirements.txt` 에 적힌 판, 예: `demo_memo: pyarrow==<그 판> parquet 읽기`).
 - BigDataQuery 조회는 코어 도우미 `api.query_bigdataquery` 로 한다(3-10) — 요청자 계정 · 토큰을 코어가 채워 배포 서버에서도 돈다.
@@ -910,6 +910,7 @@ if asked:
 
 - `requirements.txt` 에 없는 이름 · 설치되지 않은 이름.
 - Windows 에서만 깔리는 패키지(`pywin32` 등 — 줄 끝 표지가 `sys_platform == 'win32'`). Windows PC 에서는 통과해도 배포 서버(Linux)에는 없다.
+- 밖과 직접 통신하는 모듈 — 표준 라이브러리(`socket` · `urllib.request` 등)든 깔린 패키지(`requests` 등)든 M21 이다(4장).
 
 ---
 
@@ -1308,7 +1309,7 @@ Admin Area 안쪽 탭 줄 오른쪽 끝의 팝오버다. 앱 관리자(개발자
 | M08 | 키 접두 — `key=` 의 글자(또는 f-문자열의 앞 상수), `st.session_state[…]` · `.get` · `.pop` · `.setdefault` · `in st.session_state` · 속성 접근, `st.query_params[…]` 의 글자가 `mod_<id>__` 로 시작하지 않음. `ctx.key(…)` 호출과 판정할 수 없는 읽기 식은 넘긴다 | 오류 |
 | M08 | 세션 전역 조작 — `st.session_state.clear()` · `.popitem()` · `.update(…)`, `del st.session_state[…]` 의 키가 접두 있는 글자 상수나 `ctx.key(…)` 호출이 아님(변수 · 반복 포함) | 오류 |
 | M09 | 패키지 — 최상위 import 이름이 표준 라이브러리 · `streamlit` · `capa_simulation.module_api` · 자기 `modules.<id>` 가 아니면 그 배포 이름이 `requirements.txt` 에 고정돼 있어야 한다. 없으면 오류(「정본 개발 에이전트에게 요청(리뷰 「사외 요청」 칸)」 안내). 설치되지 않은 이름도 오류. 3.10 에 없는 모듈(`tomllib`)도 오류. 줄 끝 환경 표지가 Linux 에서 거짓이면 오류 「CD(Linux)에 설치되지 않음」. 따질 수 없는 표지는 경고 | 오류 |
-| M09 | `requirements.txt` 에 있으나 직접 의존이 아님(`# via` 에 `capa-simulation` 이 없다 — 예: `pyarrow` · `PIL`(pillow) · `toml` · `requests`) — 「직접 의존 아님 — 정본 개발 에이전트에게 요청(리뷰 「사외 요청」 칸)으로 올린다」. `config/module_packages.json` 에 있으면 내지 않는다. `requirements-company.txt` 에만 있음(`bigdataquery` 면 도우미 `api.query_bigdataquery` 를 가리킨다) | 경고 |
+| M09 | `requirements.txt` 에 있으나 직접 의존이 아님(`# via` 에 `capa-simulation` 이 없다 — 예: `pyarrow` · `PIL`(pillow) · `toml`) — 「직접 의존 아님 — 정본 개발 에이전트에게 요청(리뷰 「사외 요청」 칸)으로 올린다」. `config/module_packages.json` 에 있으면 내지 않는다. `requirements-company.txt` 에만 있음(`bigdataquery` 면 도우미 `api.query_bigdataquery` 를 가리킨다) | 경고 |
 | M10 | 배경 실행 — `threading` · `_thread` · `multiprocessing` · `concurrent.futures` · `subprocess` import, `os.system` · `os.popen` · `os.fork` · `os.forkpty` · `os.spawn*` · `os.posix_spawn*` · `os.exec*` · `os.abort` · `signal` · `sys.exit` · `os._exit` · `exit()` · `quit()` | 오류 |
 | M10 | `asyncio`, `st.fragment(run_every=…)`, `argparse` · `click` · `typer` · `fire` import | 경고 |
 | M11 | 프로세스 전역 상태 — `os.environ` 쓰기 · `os.putenv` · `os.unsetenv` · `os.chdir` · `os.fchdir`, `sys.path` 바꾸기, `sys.modules` 바꾸기, `builtins.<이름> =`, `sys.excepthook =` · `threading.excepthook =`, `sys.setrecursionlimit` · `sys.settrace` · `sys.setprofile`, `gc.disable` · `gc.set_threshold` · `gc.freeze`, `socket.setdefaulttimeout`, `locale.setlocale`, `pd.set_option` · `pandas.set_option` · `pd.reset_option` · `pd.options.<…> =`(`pd.option_context` 는 허용), `np.seterr` · `np.set_printoptions`, `plotly.io.templates.default =` · `pio.renderers.default =` · `px.defaults.<…> =`(plotly express 기본값), `alt.themes.enable` · `alt.theme.enable` · `alt.data_transformers.enable` · `alt.data_transformers.disable_max_rows`, `matplotlib.use` · `matplotlib.rcParams[…] =` · `rcParams.update` · `plt.style.use`, `logging.basicConfig` · 뿌리 로거(`logging.getLogger()` · `logging.root`)의 `addHandler` · `removeHandler` · `setLevel` | 오류 |
@@ -1325,7 +1326,7 @@ Admin Area 안쪽 탭 줄 오른쪽 끝의 팝오버다. 앱 관리자(개발자
 | M19 | 폐기 예정 Streamlit 인자 — `use_container_width=`(`width="stretch"` · `width="content"` 로) | 오류 |
 | M20 | 닫을 수 없는 팝업 — `st.dialog(…)` 의 `dismissible=` 에 `True` 가 아닌 값(`False` · 변수). 처음 들어온 사람의 입장 화면 밑에 숨어 앱 화면을 묶는다(4장) | 경고 |
 | M21 | 자격 · 비밀 — 글자 전체가 `CAPA_BDQ_` · `CAPA_S3_` · `AWS_` · `JWT_SECRET` · `ADFS_` 로 시작하는 환경변수 이름(대소문자 무시라 같은 꼴의 데이터 열 이름 `aws_region` 도 걸린다, 앞뒤 `$` · `%` · `{}` 표지와 f-문자열의 앞 상수 포함), 경로 마디로 쓴 토큰 파일 자리 — `.credential` 마디 · `bigdataquery.token` 으로 시작하는 마디, 경로 마디로 쓴 BigDataQuery 자동 로그인 계정의 버킷 자리 — 뒤에 `/` 가 붙은 `secrets/` 마디 · `bdq_login` 으로 시작하는 마디(역슬래시 꼴 포함 — 열 이름 · 설명 글 안의 낱말 `db.credential_log` · `my_secrets/` · `bdq_login_count` 는 아니다). 시험 파일도 같다. 글자로 찾는 그물이라 이름을 이어 만든 꼴은 못 잡는다 — 계정 · 토큰 · 키는 코어가 쥐고 모듈은 도우미(3-10)를 쓴다 | 오류 |
-| M21 | 요청 정보 · 서버 내부 · 밖과 직접 통신 — 속성으로 쓴 `st.context.cookies` · `st.context.headers`(`st.context` 의 다른 칸은 아니다), `streamlit.runtime` — `import streamlit.runtime` · `from streamlit import runtime` · `from streamlit.runtime… import …` 와 속성 `st.runtime`, 통신 모듈 `socket` · `ssl` · `http.client` · `urllib.request` · `ftplib` · `smtplib` · `xmlrpc` · `requests` · `httpx` · `urllib3` · `aiohttp` 의 import(그 아래 이름 포함 — `urllib.parse` · 맨 `http` 는 아니다)와 `urllib.request` · `http.client` 속성(import 줄에 경고가 선 이름은 속성 쓰임에 거듭 달지 않는다). 시험 파일도 같다. 상태를 바꾸지 않고 시험도 막지 않는다 — 신원 · 권한은 코어가 보고 조회 · 올리기 · 받기는 도우미(3-10)를 쓴다. 쓸 까닭이 있으면 PR 에 적는다(앱 관리자(개발자)의 PR 점검이 읽는다) | 경고 |
+| M21 | 요청 정보 · 서버 내부 · 밖과 직접 통신 — 속성으로 쓴 `st.context.cookies` · `st.context.headers`(`st.context` 의 다른 칸은 아니다), `streamlit.runtime` — `import streamlit.runtime` · `from streamlit import runtime` · `from streamlit.runtime… import …` 와 속성 `st.runtime`, 통신 모듈 `socket` · `ssl` · `http.client` · `urllib.request` · `ftplib` · `smtplib` · `xmlrpc` · `requests` · `httpx` · `urllib3` · `aiohttp` 의 import(그 아래 이름 포함 — `urllib.parse` · 맨 `http` 는 아니다)와 `urllib.request` · `http.client` 속성(import 줄에서 걸린 이름은 속성 쓰임에 거듭 달지 않는다). 시험 파일도 같다. 자격 이름과 같이 시험을 막는다(M17) — 신원 · 권한은 코어가 보고 조회 · 올리기 · 받기는 도우미(3-10)를 쓴다. 다른 통신이 꼭 필요하면 「사외 요청」 거리다(0장 5) | 오류 |
 
 점검 출력의 꼴(합성 예):
 

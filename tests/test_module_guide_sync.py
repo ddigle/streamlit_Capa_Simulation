@@ -487,10 +487,10 @@ def test_transitive_packages_named_in_the_guide_warn_and_numpy_is_direct() -> No
 
     assert "`numpy`" in usable and "numpy" not in warned
     assert ENVIRONMENT.requirements["numpy"].direct
-    for name in ("pyarrow", "pillow", "toml", "requests"):
+    for name in ("pyarrow", "pillow", "toml"):
         requirement = ENVIRONMENT.requirements[rules.normalize_name(name)]
         assert not requirement.direct, name
-    for shown in ("`pyarrow`", "`PIL`(pillow)", "`toml`", "`requests`"):
+    for shown in ("`pyarrow`", "`PIL`(pillow)", "`toml`"):
         assert shown in warned, shown
 
 
@@ -617,13 +617,14 @@ def test_every_credential_place_m21_blocks_is_named_in_the_guide() -> None:
     assert "버킷 자리는 이름이 무엇이든 `modules/<id>/` 아래다" in _section("3-10.")
 
 
-def test_every_name_the_m21_warning_looks_for_is_named_in_the_guide() -> None:
-    """M21 경고(요청 정보 · 서버 내부 · 통신 모듈)가 보는 이름은 부록 B 의 경고 줄과 4장 표가 모두
-    적는다 — 담당자 에이전트가 점검에서 처음 만나지 않게. 경고라 시험을 막지 않는다고도 적는다."""
-    warning_row = next(
+def test_every_name_m21_blocks_beyond_credentials_is_named_in_the_guide() -> None:
+    """M21 의 요청 정보 · 서버 내부 · 통신 모듈 몫이 보는 이름은 부록 B 의 M21 둘째 줄과 4장 표가
+    모두 적는다 — 담당자 에이전트가 점검에서 처음 만나지 않게. 자격 이름과 같은 오류라 시험을
+    막는다고도 적고, 6장은 표준 라이브러리 · 깔린 패키지여도 오류라고 적는다."""
+    reach_row = next(
         line
         for line in _section("부록 B").splitlines()
-        if line.startswith("| M21 |") and line.rstrip().endswith("| 경고 |")
+        if line.startswith("| M21 | 요청 정보") and line.rstrip().endswith("| 오류 |")
     )
     conflict_row = next(
         line
@@ -633,9 +634,12 @@ def test_every_name_the_m21_warning_looks_for_is_named_in_the_guide() -> None:
     shown = [name.replace("streamlit.", "st.") for name in sorted(rules.REQUEST_CONTEXT_NAMES)]
     names = [*shown, rules.SESSION_INTERNALS_MODULE, *sorted(rules.NETWORK_MODULES)]
     for name in names:
-        for where, line in (("부록 B", warning_row), ("4장", conflict_row)):
+        for where, line in (("부록 B", reach_row), ("4장", conflict_row)):
             assert f"`{name}`" in line, (where, name)
-    assert "시험도 막지 않는다" in warning_row
+    assert "시험을 막는다(M17)" in reach_row
+    assert "(경고" not in conflict_row
+    errors = _section("6. 의존성").partition("오류가 나는 것:")[2]
+    assert "밖과 직접 통신하는 모듈" in errors and "M21" in errors
 
 
 def test_the_pr_check_looks_for_credential_reads_the_static_rules_do_not_see() -> None:
@@ -811,10 +815,10 @@ def test_module_data_on_the_deploy_server_is_outside_the_db_sync_in_every_guide(
 
 
 def test_the_pr_check_points_at_what_the_m21_warning_looks_for() -> None:
-    """런북 4-6 — M21 경고(요청 정보 · 서버 내부 · 통신 모듈)는 점검을 「통과」 로 두므로 두 셸의
-    일곱째 줄이 그 꼴을 사람 눈에 닿게 찍어야 한다. import 줄 안 어디든(`import os, socket`) ·
-    `from streamlit import runtime` · `from streamlit import context` 뒤 쿠키 읽기도 찍고, 지운 줄 ·
-    `st.context` 의 다른 칸은 찍지 않는다. 4 는 「통과」 여도 `경고 M21` 이면 까닭을 본다."""
+    """런북 4-6 — 두 셸의 일곱째 줄이 M21 의 요청 정보 · 서버 내부 · 통신 모듈 꼴을 PR 이 더한
+    줄에서 사람 눈에 닿게 찍는다(점검이 글자로 못 잡는 가까운 꼴도 함께). import 줄 안
+    어디든(`import os, socket`) · `from streamlit import runtime` · `from streamlit import context`
+    뒤 쿠키 읽기도 찍고, 지운 줄 · `st.context` 의 다른 칸은 찍지 않는다. 4 는 M21 을 짚는다."""
     runbook = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
     body = re.split(r"\n#{2,3} ", runbook.partition("### 4-6.")[2], maxsplit=1)[0]
     patterns = [pattern for pattern in _runbook_pr_patterns(body) if "cookies" in pattern]
@@ -846,7 +850,7 @@ def test_the_pr_check_points_at_what_the_m21_warning_looks_for() -> None:
             "+    value = fetch_http_data()",
         ):
             assert not re.search(pattern, quiet), quiet
-    assert "`경고 M21`" in body.partition("\n4. ")[2]
+    assert "M21" in body.partition("\n4. ")[2]
 
 
 def test_every_cicd_gate_outside_section_seven_also_waits_for_unsent_audit() -> None:
