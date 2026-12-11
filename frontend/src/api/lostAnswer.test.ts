@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OpSender } from '../grid/history/sender.ts'
 import { draftTransport } from '../grid/model/server.ts'
 import { GridStore } from '../grid/model/store.ts'
-import { refusalText } from '../screens/space_status/api.ts'
+import { refusalText, sendJson as sendSpace } from '../screens/space_status/api.ts'
+import { postApply, type SpaceQuery } from '../space/api.ts'
 import { write } from '../screens/required_shortening/dialogs.tsx'
 import { sendJson as sendShortening } from '../screens/required_shortening/api.ts'
 import { SESSION } from '../text/gen/session.ts'
@@ -15,6 +16,7 @@ import { newIdempotencyKey, sendJson } from './write.ts'
 import { watchFetch, writeStore } from './writeWatch.ts'
 
 const { lostRead, lostWrite } = SESSION.texts
+const SPACE_QUERY = { target: { scope: 'floor', floor: 'C1-2F' } } as unknown as SpaceQuery
 
 /** 화면이 부르는 fetch — 앱과 같은 감싸개를 씌운 가짜 망. */
 function network(answer: () => Promise<Response> | Response): void {
@@ -89,10 +91,59 @@ describe('서버 답을 받지 못한 요청의 글', () => {
     expect(refusalText(await failure(() => saveScenarioRevision(null, null, fields)))).toBe(lostWrite)
   })
 
-  it('표 없는 200 HTML(되돌린 날의 다른 서버)은 지금처럼 「서버가 바뀌었다」 갈래', async () => {
+  it('표 없는 200 HTML(되돌린 날의 다른 서버)은 지금처럼 「서버가 바뀌었다」 갈래 — 글은 코드(not-api:200) 대신 읽기 글 · 쓰기 글', async () => {
     network(() => new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }))
     const read = (await failure(() => getJson('/views/home'))) as ApiError
     expect([read.kind, read.status, bandStore.getState().suspect]).toEqual(['not-api', 200, 'other'])
+    expect([refusalText(read), read.message]).toEqual([lostRead, lostRead])
+    const wrote = (await failure(() => postApply(SPACE_QUERY, {}))) as ApiError
+    expect([wrote.kind, wrote.status, wrote.message]).toEqual(['not-api', 200, lostWrite])
+  })
+
+  it.each([403, 404, 405])('창구 머리도 시작 표도 없는 %i(앞단 · 다른 서버) — 상태 코드는 그대로, 글은 읽기 글 · 쓰기 글', async (status) => {
+    network(() => new Response('<html>Not here</html>', { status, headers: { 'Content-Type': 'text/html' } }))
+    const read = (await failure(() => getJson('/views/home'))) as ApiError
+    expect([read.kind, read.status, refusalText(read), read.message]).toEqual(['not-api', status, lostRead, lostRead])
+    expect(bandStore.getState().suspect).toBe('other')
+    const wrote = (await failure(() => sendSpace('POST', '/space/floor-states', {}))) as ApiError
+    expect([wrote.status, refusalText(wrote), wrote.message]).toEqual([status, lostWrite, lostWrite])
+    // 서버 거절(입력 탓 — 경고 색)이 아니라 실패라 오류 색이다.
+    const done = await write(() => sendShortening('PUT', '/shortening/cumulative/goal', null, {}), () => {})
+    expect(done).toEqual({ ok: false, flash: { kind: 'error', text: lostWrite }, code: null })
+  })
+
+  it.each([
+    ['other', SESSION.bands.other.notice],
+    ['denied', SESSION.bands.denied.notice],
+    [null, SESSION.bands.legacy.notice],
+  ])('문지기의 401(까닭 %s · 창구 머리 없음) — 「not-api:401」 대신 세션 띠가 그 까닭으로 고른 세션 끝 글', async (reason, notice) => {
+    const headers: Record<string, string> = { 'Content-Type': 'text/plain' }
+    if (reason) headers[SESSION.headers.reason] = reason
+    network(() => new Response('login required', { status: 401, headers }))
+    const read = (await failure(() => getJson('/views/space'))) as ApiError
+    expect([read.kind, read.status, refusalText(read), read.message]).toEqual(['not-api', 401, notice, notice])
+    expect(bandStore.getState().band).toEqual({ kind: 'login', reason: reason ?? 'legacy' })
+    const wrote = (await failure(() => postApply(SPACE_QUERY, {}))) as ApiError
+    expect([wrote.status, wrote.message]).toEqual([401, notice])
+  })
+
+  it('편집 표 칸 고침이 문지기의 401 을 받으면 지금처럼 멈추고(다시 보내지 않음) 세션 끝 글을 보인다', async () => {
+    network(() => new Response('login required', { status: 401, headers: { [SESSION.headers.reason]: 'other' } }))
+    const store = new GridStore({
+      table: 'RQ_DEMO',
+      title: '데모',
+      keyCols: [{ name: '공정' }],
+      valueCols: ['202701'],
+      fmt: { kind: 'sig', digits: 6 },
+      rows: 1,
+      keys: ['A'],
+      keyText: [['A']],
+      values: [[1]],
+    })
+    const sender = new OpSender(store, draftTransport('d1'), { rev: 1, gen: 'g', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
+    sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['2']] }, [{ r: 0, vc: 0, value: 2, bad: null }])
+    await vi.waitFor(() => expect(sender.snapshot().state).toBe('refused'))
+    expect(sender.snapshot().toast).toBe(SESSION.bands.other.notice)
   })
 
   it('본문이 중간에 끊긴 쓰기 답 — 본문 실패를 삼키던 자리도 「저장하지 못했습니다」 로 읽지 않는다', async () => {

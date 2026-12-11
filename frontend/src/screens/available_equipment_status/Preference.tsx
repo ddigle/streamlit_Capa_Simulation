@@ -17,6 +17,7 @@ import { StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { block, periodQuery, saveManual, SCREEN, send, type ViewData } from './api.ts'
 import { HeadingValue, headingParts } from './controls.tsx'
+import { flash as notify } from './masterTypes.ts'
 import { TEXT } from './text.ts'
 
 const P = `${SCREEN}@Preference`
@@ -65,7 +66,9 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
         store.replaceDraft(state.draft)
         const sender = new OpSender(store, draftTransport(state.draft_id), { rev: state.rev, gen: state.gen, counts: state.counts })
         setLoaded({ store, sender, draftId: state.draft_id, version: state.version })
-        if (state.dropped) setFlash({ kind: 'warning', text: state.dropped })
+        // 남의 저장이 버린 초안 칸 수는 알림창 · Alarm 으로만(지금 `_settle_draft` 의 popup_only — 그 자리에 고칠 입력이 없는 상태 글이라
+        // 저장 줄 아래 곁 칸에는 세우지 않는다, 설계 규칙 UI-NTF-03).
+        if (state.dropped) notify(state.dropped, 'warning')
       })
       .catch((error: unknown) => {
         if (alive) setFlash({ kind: 'error', text: error instanceof ApiError || error instanceof GridServerError ? (error as { message: string }).message : TEXT.failed })

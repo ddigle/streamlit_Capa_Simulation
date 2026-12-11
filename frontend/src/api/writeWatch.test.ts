@@ -12,6 +12,9 @@ import {
   type GateExpired,
 } from './writeWatch.ts'
 
+/** 앱의 답(창구 머리 — 앱이 아닌 쪽의 답은 감싸개가 쉬운 글 오류로 던진다, api/lostAnswer). */
+const appAnswer = () => new Response('{}', { headers: { 'X-Capa-Api': '1' } })
+
 describe('쓰기 지켜보기', () => {
   it('창구 쓰기만 센다', () => {
     expect(countsAsWrite('POST', '/api/v1/grid-drafts/abc/ops')).toBe(true)
@@ -22,7 +25,7 @@ describe('쓰기 지켜보기', () => {
   })
 
   it('답을 받은 쓰기마다 수를 올린다', async () => {
-    const fake = { fetch: vi.fn<typeof fetch>(async () => new Response('{}')) } as unknown as Window
+    const fake = { fetch: vi.fn<typeof fetch>(async () => appAnswer()) } as unknown as Window
     installWriteWatch(fake)
     const before = writeStore.getState().count
     await fake.fetch('/api/v1/views/home')
@@ -39,7 +42,7 @@ describe('쓰기 지켜보기', () => {
       vi.fn<typeof fetch>(
         () =>
           new Promise<Response>((resolve) => {
-            waiting.push(() => resolve(new Response('{}')))
+            waiting.push(() => resolve(appAnswer()))
           }),
       ),
     )
@@ -53,7 +56,7 @@ describe('쓰기 지켜보기', () => {
   })
 
   it('오래 둔 탭의 첫 쓰기 — 껍데기 상태 답이 새 버린 기록을 실었으면 그 기록의 버린 편집본 번호를 실은 쓰기는 망에 내지 않고 404 봉투(R3 틈)', async () => {
-    const network = vi.fn<typeof fetch>(async () => new Response('{}'))
+    const network = vi.fn<typeof fetch>(async () => appAnswer())
     const wrapped = watchFetch(network)
     const id = 'f7c4575ba27e4efd9c131a14ec30eaf3'
     const dropped = [id]
@@ -83,7 +86,7 @@ describe('쓰기 지켜보기', () => {
   })
 
   it('편집본이 아닌 같은 꼴 번호(VOC 글 id — uuid4 16진 32자리)를 실은 첫 쓰기는 새 버린 기록이 있어도 망에 나간다(답글 · 처리 상태)', async () => {
-    const network = vi.fn<typeof fetch>(async () => new Response('{}'))
+    const network = vi.fn<typeof fetch>(async () => appAnswer())
     const wrapped = watchFetch(network)
     const post = '0123456789abcdef0123456789abcdef'
     expect(carriesDraftId(`/api/v1/voc/posts/${post}/replies`, '{"text":"답"}', ['f7c4575ba27e4efd9c131a14ec30eaf3'])).toBe(false)
@@ -106,7 +109,7 @@ describe('쓰기 지켜보기', () => {
     const order: string[] = []
     const network = vi.fn<typeof fetch>(async (input) => {
       order.push(String(input))
-      return new Response('{}')
+      return appAnswer()
     })
     const wrapped = watchFetch(network)
     const waits = [60, 0]

@@ -70,13 +70,14 @@ describe('409 account_changed → 멈춤 판', () => {
     const conflict = new Response(JSON.stringify({ data: null, error: 'version_conflict', message: '' }), { status: 409, headers: API })
     await watchFetch(vi.fn<typeof fetch>(async () => conflict))('/api/v1/scenarios/x')
     const bare = new Response(JSON.stringify({ error: 'account_changed', stop: STOP }), { status: 409 })
-    await watchFetch(vi.fn<typeof fetch>(async () => bare))('/api/v1/views/home')
+    // 창구 머리 없는 답은 감싸개가 쉬운 글 오류로 던진다(api/lostAnswer) — 멈춤 판은 서지 않는다.
+    await expect(watchFetch(vi.fn<typeof fetch>(async () => bare))('/api/v1/views/home')).rejects.toMatchObject({ kind: 'not-api', status: 409 })
     expect(bandStore.getState().band).toEqual({ kind: 'none' })
   })
 
   it('멈춘 뒤에는 세션 끝 띠만 그 위로 갈 수 있다(다른 띠로 걷히지 않는다)', async () => {
     await watchFetch(vi.fn<typeof fetch>(async () => refused()))('/api/v1/views/home')
-    await watchFetch(vi.fn<typeof fetch>(async () => new Response('<html></html>', { status: 200 })))('/api/v1/views/home')
+    await expect(watchFetch(vi.fn<typeof fetch>(async () => new Response('<html></html>', { status: 200 })))('/api/v1/views/home')).rejects.toMatchObject({ kind: 'not-api' })
     expect(bandStore.getState().band.kind).toBe('account')
     noteSignedOut('other')
     expect(bandStore.getState().band.kind).toBe('login')

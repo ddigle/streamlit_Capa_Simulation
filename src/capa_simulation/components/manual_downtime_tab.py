@@ -34,8 +34,8 @@
   그 값을 저장소에 넘기고, 그 사이 다른 사람이 저장했으면 저장소가 거부한다(확보율 보정 편집표와
   같은 길 — 제 저장의 빠른 두 번 누름은 성공으로, 거부 뒤 둘째 누름은 거부로 다시 알린다). 초안이
   붙든 version 이 저장본과 달라진 저장 아닌 회차는 제 저장이 끊긴 것이면(`is_own_save`) 저장한 칸을
-  초안에서 빼고, 남의 저장이면 초안을 버리고 그 수를 알린다(`MANUAL_DROPPED_MESSAGE` — 곁 경고 ·
-  알림창). 저장을 누른 회차가 남의 저장에 지면 거부 글 끝에 버린 칸 수를 붙인다
+  초안에서 빼고, 남의 저장이면 초안을 버리고 그 수를 알린다(`MANUAL_DROPPED_MESSAGE` — 알림창 ·
+  Alarm 에만). 저장을 누른 회차가 남의 저장에 지면 거부 글 끝에 버린 칸 수를 붙인다
   (`MANUAL_REFUSED_DROPPED_TAIL`). 두 글과 「되돌리기」 풍선은 지금 표에 보이지 않는 칸이 섞였으면
   그 수도 말한다(`MANUAL_HIDDEN_NOTE`). 남의 저장 뒤에도 숨은 칸을 남길지는 사용자 결정 대기다
   (`docs/TODO.md` 2장 「입력 비가동 대수」). 저장은 **보이는 범위(조회기간 달 × 보이는 공정)만**
@@ -218,7 +218,7 @@ MANUAL_HIDDEN_NOTE: Final = "(지금 표에 보이지 않는 {hidden}칸 포함)
 MANUAL_REVERT_HIDDEN_HELP: Final = (
     " 지금 표에 보이지 않는 {hidden}칸(조회기간 밖 · 표에 없는 공정)도 함께 버립니다."
 )
-# 남의 저장이 초안을 버린 회차의 곁 경고 · 알림창 글(설계 규칙 UI-STA-05 — 겹친 저장은 말없이 덮지
+# 남의 저장이 초안을 버린 회차의 알림창 · Alarm 글(설계 규칙 UI-STA-05 — 겹친 저장은 말없이 덮지
 # 않는다, 버리는 것도 말없이 하지 않는다). `{hidden}` 은 `MANUAL_HIDDEN_NOTE` 이거나 빈 글이고, 조사
 # `{particle}` 은 괄호 메모가 아니라 그 앞 「n개」 의 끝소리로 고른다(`dropped_text`).
 MANUAL_DROPPED_MESSAGE: Final = (
@@ -397,8 +397,9 @@ def _settle_draft(profile: ManualDowntime, visible: frozenset[Cell]) -> None:
     """저장 아닌 회차 — 초안이 붙든 version(본 값)이 저장본과 다르면 맞춘다.
 
     제 저장이 끊긴 것이면(`is_own_save` — 첫 누름이 저장하고 뒷정리 전에 끊겼다) 저장한 칸(보이는
-    칸)을 초안에서 빼고 성공을 다시 알린다. 남의 저장이면 초안을 모두 버리고 그 수를 곁 경고 ·
-    알림창으로 알린다 — 남의 저장 위에 옛 초안을 얹어 보이지 않은 칸을 덮지 않게(9장 「본 값과
+    칸)을 초안에서 빼고 성공을 다시 알린다. 남의 저장이면 초안을 모두 버리고 그 수를 알림창 ·
+    Alarm 으로만 알린다(저장 줄 아래 곁에는 그리지 않는다 — 그 자리에 고칠 입력이 없는 상태 글,
+    설계 규칙 UI-NTF-03) — 남의 저장 위에 옛 초안을 얹어 보이지 않은 칸을 덮지 않게(9장 「본 값과
     보이는 칸」). 그 뒤(또는 초안이 없으면) 그린 저장본의 version 을 본 값으로 적는다.
 
     초안이 있다가 없어졌으면 본 값을 적은 뒤 앱 전체를 한 번 다시 돌린다 — 화면 탭 점 · 변경 칩 ·
@@ -421,6 +422,7 @@ def _settle_draft(profile: ManualDowntime, visible: frozenset[Cell]) -> None:
                 dropped_text(MANUAL_DROPPED_MESSAGE, draft, visible),
                 kind="warning",
                 icon=":material/sync_problem:",
+                popup_only=True,
             )
     if not _draft() or base != profile.version:
         remember_seen(MANUAL_BASE_VERSION_KEY, profile.version)
@@ -715,8 +717,8 @@ def _render_editor(
                 label_visibility="collapsed",
                 persist_state="session",
             )
-        # 저장 결과(성공·오류)와 남의 저장이 버린 초안의 경고는 누른 버튼 바로 아래 한 자리다. 거부
-        # 글도 그 알림 칸 안에 쓴다 — 빈 알림 칸은 간격을 먹지 않는다
+        # 저장 오류는 누른 버튼 바로 아래 한 자리다(성공 · 남의 저장이 버린 초안의 경고는
+        # 알림창으로만). 거부 글도 그 알림 칸 안에 쓴다 — 빈 알림 칸은 간격을 먹지 않는다
         # (`app_header.EMPTY_SLOT_SELECTOR`).
         notice = render_flash(MANUAL_FLASH_KEY)
         with notice:

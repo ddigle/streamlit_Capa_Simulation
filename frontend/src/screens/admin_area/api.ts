@@ -5,6 +5,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { AlertNote, Blocks, TableBlock } from '../../api/types.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
+import { lostOf } from '../../api/lostAnswer.ts'
 
 export const SCREEN = 'admin_area'
 export const ADMIN_KEY = [SCREEN, 'view'] as const
@@ -144,16 +145,38 @@ export type WriteAnswer = {
   data: Record<string, unknown> | null
 }
 
-/** 쓰기 한 번 — 봉투를 풀어 성공 · 거절(글)을 돌려준다. 판 머리가 없으면 「서버가 바뀌었다」. */
+/** 받지 못한 답의 거절 꼴(ok 거짓 · 쉬운 한 문장) — 받기 취소 등 그 밖 오류는 그대로 던진다. */
+function unanswered(method: string, url: string, error: unknown): WriteAnswer {
+  const lost = error instanceof ApiError ? error : lostOf(method, url, error)
+  if (!(lost instanceof ApiError)) throw lost
+  return { ok: false, status: lost.status, message: lost.detail ?? lost.message, data: null }
+}
+
+/** 쓰기 한 번 — 봉투를 풀어 성공 · 거절(글)을 돌려준다. 판 머리가 없으면 「서버가 바뀌었다」.
+ *  서버 답을 받지 못한 요청(fetch 감싸개가 쉬운 한 문장을 실어 던진 오류 — api/lostAnswer — 읽기뿐인 POST 는 본문이 끊긴 것도)도
+ *  던지지 않고 거절과 같은 갈래(ok 거짓 · 그 글)로 돌려준다 — 부르는 쪽은 모두 거절 글을 그 자리 · 알림창에 내는 길만 둔다(던지면
+ *  아무 글 없이 세션 띠만 남는다). 꼴이 틀린 JSON(SyntaxError)은 그대로 던진다. */
 export async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown): Promise<WriteAnswer> {
-  const response = await fetch(`${API_PREFIX}${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
-    body: JSON.stringify(body ?? {}),
-  })
+  const url = `${API_PREFIX}${path}`
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method,
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
+      body: JSON.stringify(body ?? {}),
+    })
+  } catch (error) {
+    return unanswered(method, url, error)
+  }
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
-  const parsed = (await response.json()) as Envelope<Record<string, unknown> | null> & { message?: string }
+  let parsed: Envelope<Record<string, unknown> | null> & { message?: string }
+  try {
+    parsed = (await response.json()) as typeof parsed
+  } catch (error) {
+    if (error instanceof SyntaxError) throw error
+    return unanswered(method, url, error)
+  }
   if (!response.ok) {
     // 거절 봉투도 data 를 실을 수 있다(공지 끝 시각 칸 새 기본값 — 글 거부 회차에도 칸이 움직인다).
     return { ok: false, status: response.status, message: parsed.message ?? `HTTP ${response.status}`, data: parsed.data ?? null }

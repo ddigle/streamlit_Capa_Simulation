@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from alert_marks import infos, successes
+from alert_marks import flashed, infos, successes
 from streamlit.testing.v1 import AppTest
 from streamlit.testing.v1.element_tree import TextInput
 from widget_browser import BrowserTables
@@ -37,6 +37,7 @@ from capa_simulation.components.manual_downtime_tab import (
     MANUAL_DRAFT_KEY,
     MANUAL_DROPPED_MESSAGE,
     MANUAL_EDITOR_KEY,
+    MANUAL_FLASH_KEY,
     MANUAL_HIDDEN_NOTE,
     MANUAL_NOTE_KEY,
     MANUAL_REFUSED_DROPPED_TAIL,
@@ -671,9 +672,20 @@ def test_typing_a_cell_back_to_its_saved_value_leaves_no_draft(tmp_path: Path) -
     assert _draft(app) == {}
 
 
+def _told_once_without_a_box(app: AppTest, text: str) -> str:
+    """버린 초안 알림이 알림창 · Alarm 표지에만 한 번 실렸고 저장 줄 아래 곁 상자는 없다 — 표지 id.
+    그 자리에 고칠 입력이 없는 상태 글이다(설계 규칙 UI-NTF-03 — Space 층 사용의 버린 초안 알림과
+    같은 꼴)."""
+    assert text not in [item.value for item in app.warning]
+    notes = [item.note for item in flashed(app, "warning") if item.value == text and item.note]
+    assert [(note["code"], note["origin"]) for note in notes] == [("FL-03", MANUAL_FLASH_KEY)]
+    return str(notes[0]["id"])
+
+
 def test_another_sessions_save_drops_the_draft_and_says_so(tmp_path: Path) -> None:
-    """초안이 붙든 version 위에 남이 저장하면 다음 회차는 초안을 버리고 그 수를 곁 경고로 알린 뒤
-    최신 저장본을 그린다 — 남의 칸 위에 옛 초안을 얹어 보이지 않게 덮지 않는다."""
+    """초안이 붙든 version 위에 남이 저장하면 다음 회차는 초안을 버리고 그 수를 알림창 · Alarm
+    으로만 알린 뒤(곁 상자 없음) 최신 저장본을 그린다 — 남의 칸 위에 옛 초안을 얹어 보이지 않게
+    덮지 않는다."""
     path = tmp_path / "equipment.duckdb"
     mine, other = _app(path), _app(path)
     row_a = _editor_values(mine)["공정"].index("WM")
@@ -686,8 +698,7 @@ def test_another_sessions_save_drops_the_draft_and_says_so(tmp_path: Path) -> No
     clear_equipment_repository()
     mine = _leave_and_return(mine)
     assert _draft(mine) == {}
-    warnings = [item.value for item in mine.warning]
-    assert MANUAL_DROPPED_MESSAGE.format(count=2, hidden="", particle="를") in warnings, warnings
+    _told_once_without_a_box(mine, MANUAL_DROPPED_MESSAGE.format(count=2, hidden="", particle="를"))
     assert manual_editor_key(1) in _editor_id(mine)
     assert _editor_values(mine)["202607"][row_a] == pytest.approx(9.0)
     assert mine.session_state[MANUAL_BASE_VERSION_KEY] == 1
@@ -785,8 +796,8 @@ def test_another_save_under_a_mounted_editor_drops_the_typed_cells_with_their_co
     tmp_path: Path,
 ) -> None:
     """표가 떠 있는 채 남이 저장하면 다음 회차(아무 조작)가 브라우저에 남은 칸 편집까지 버리고
-    최신을 그린다 — 버린 칸 수를 곁 경고로 알리고, 다음 회차의 표는 새 위젯이라 옛 편집이 다시
-    접히지 않는다."""
+    최신을 그린다 — 버린 칸 수를 알림창 · Alarm 으로만 알리고, 다음 회차의 표는 새 위젯이라 옛
+    편집이 다시 접히지 않는다."""
     path = tmp_path / "equipment.duckdb"
     app = AppTest.from_string(_script(path), default_timeout=60)
     tables = BrowserTables(app)
@@ -803,8 +814,7 @@ def test_another_save_under_a_mounted_editor_drops_the_typed_cells_with_their_co
     clear_equipment_repository()
     tables.run()
     assert not app.exception
-    warnings = [item.value for item in app.warning]
-    assert MANUAL_DROPPED_MESSAGE.format(count=2, hidden="", particle="를") in warnings, warnings
+    _told_once_without_a_box(app, MANUAL_DROPPED_MESSAGE.format(count=2, hidden="", particle="를"))
     assert _draft(app) == {}
     assert manual_editor_key(1) in _editor_id(app)
     assert _editor_values(app)["202607"][row_a] == pytest.approx(9.0)
@@ -821,7 +831,8 @@ def test_the_run_that_drops_the_draft_clears_the_dot_and_chip_count_in_the_same_
     """남의 저장이 초안을 버린 회차는 앱 머리(화면 탭 점 · 변경 칩 · ③ 탭 점 — 페이지보다 먼저 센
     초안 칸 수)도 그 회차에 걷는다(2026-11-19 E2E e3-D1 — 버림 경고와 빈 표가 선 회차에 점 · 「변경
     1」 칩이 남고 한 번 더 움직여야 걷혔다). 버린 회차는 한 번 다시 돌아 머리를 새 수로 그리고, 버림
-    경고는 그 다시 돈 회차에 한 번 선다. 다음 회차는 다시 돌지 않는다."""
+    경고는 그 다시 돈 회차에 알림창 · Alarm 으로 한 번 선다. 다음 회차는 다시 돌지 않고 새로 내지도
+    않는다."""
     path = tmp_path / "equipment.duckdb"
     app = AppTest.from_string(_script(path), default_timeout=60)
     tables = BrowserTables(app)
@@ -840,13 +851,14 @@ def test_the_run_that_drops_the_draft_clears_the_dot_and_chip_count_in_the_same_
     assert _draft(app) == {}
     assert app.session_state["count_before_page"] == 0
     dropped = MANUAL_DROPPED_MESSAGE.format(count=1, hidden="", particle="를")
-    warnings = [item.value for item in app.warning]
-    assert warnings.count(dropped) == 1, warnings
+    told = _told_once_without_a_box(app, dropped)
 
     tables.run()
     assert not app.exception
     assert app.session_state["count_before_page"] == 0
     assert dropped not in [item.value for item in app.warning]
+    # 다음 회차는 새로 내지 않는다(끊긴 회차 대비로 다시 보내는 표지는 같은 id 다).
+    assert {item.note["id"] for item in flashed(app, "warning") if item.note} <= {told}
 
 
 # ------------------------------------------- 버린 칸 수 · 표 없는 화면의 초안(2026-11-19)

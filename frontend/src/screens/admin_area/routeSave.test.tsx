@@ -1,9 +1,12 @@
-// Purpose: 시험 — Admin 「부하 예외」 열린 판(C-DEP 의 개발자)에서 저장이 고른 공정 · 본 판을 보내고, 새 판을 다시 받을 때까지 단추가 잠기는지 본다.
+// Purpose: 시험 — Admin 「부하 예외」 열린 판(C-DEP 의 개발자)에서 저장이 고른 공정 · 본 판을 보내고, 새 판을 다시 받을 때까지 단추가 잠기며, 답을 받지 못한 저장은 알림창에 쉬운 한 문장을 내는지 본다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Blocks } from '../../api/types.ts'
+import { watchFetch } from '../../api/writeWatch.ts'
+import { alertsStore } from '../../state/alerts.ts'
 import { writeScreenValue } from '../../state/screenValues.ts'
+import { SESSION } from '../../text/gen/session.ts'
 import { RouteExceptionsTab } from './tabs.tsx'
 
 const FORMULA = 'buffer_x_core_chip'
@@ -57,6 +60,18 @@ describe('부하 예외 열린 판', () => {
     expect(sent).toEqual([{ picks: { [FORMULA]: ['DEMO-A'] }, expected_seq: 0 }])
     expect(button().disabled).toBe(true)
     view.rerenderWith(<RouteExceptionsTab blocks={blocks(1, ['DEMO-A'])} />)
+    expect(button().disabled).toBe(false)
+  })
+
+  it('답을 받지 못한 저장은 알림창(FL-04)에 쓰기 글을 내고 단추를 다시 켠다 — 세션 띠만 남지 않는다', async () => {
+    alertsStore.setState({ rows: [], toasts: [] })
+    vi.stubGlobal('fetch', watchFetch(vi.fn<typeof fetch>(async () => Promise.reject(new TypeError('Failed to fetch')))))
+    const view = mount(<RouteExceptionsTab blocks={blocks(0, [])} />)
+    const button = () => view.container.querySelector('[data-key="admin_route_exception_save"]') as HTMLButtonElement
+    await act(async () => {
+      fireEvent.click(button())
+    })
+    expect(alertsStore.getState().rows.map((row) => [row.code, row.full])).toEqual([['FL-04', SESSION.texts.lostWrite]])
     expect(button().disabled).toBe(false)
   })
 })
