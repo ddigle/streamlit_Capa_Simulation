@@ -5,6 +5,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { AlertNote, Blocks, TableBlock } from '../../api/types.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
+import { lostOf } from '../../api/lostAnswer.ts'
 
 export const SCREEN = 'admin_area'
 export const ADMIN_KEY = [SCREEN, 'view'] as const
@@ -144,14 +145,24 @@ export type WriteAnswer = {
   data: Record<string, unknown> | null
 }
 
-/** 쓰기 한 번 — 봉투를 풀어 성공 · 거절(글)을 돌려준다. 판 머리가 없으면 「서버가 바뀌었다」. */
+/** 쓰기 한 번 — 봉투를 풀어 성공 · 거절(글)을 돌려준다. 판 머리가 없으면 「서버가 바뀌었다」.
+ *  서버 답을 받지 못한 요청(fetch 감싸개가 쉬운 한 문장을 실어 던진 오류 — api/lostAnswer)도 던지지 않고 거절과 같은 갈래(ok 거짓 ·
+ *  그 글)로 돌려준다 — 부르는 쪽은 모두 거절 글을 그 자리 · 알림창에 내는 길만 둔다(던지면 아무 글 없이 세션 띠만 남는다). */
 export async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown): Promise<WriteAnswer> {
-  const response = await fetch(`${API_PREFIX}${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
-    body: JSON.stringify(body ?? {}),
-  })
+  const url = `${API_PREFIX}${path}`
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method,
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
+      body: JSON.stringify(body ?? {}),
+    })
+  } catch (error) {
+    const lost = error instanceof ApiError ? error : lostOf(method, url, error)
+    if (!(lost instanceof ApiError)) throw lost
+    return { ok: false, status: lost.status, message: lost.detail ?? lost.message, data: null }
+  }
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   const parsed = (await response.json()) as Envelope<Record<string, unknown> | null> & { message?: string }
   if (!response.ok) {
