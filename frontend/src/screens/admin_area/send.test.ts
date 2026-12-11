@@ -67,6 +67,19 @@ describe('Admin 쓰기의 답을 받지 못함', () => {
     expect((await send('POST', '/admin/access-list/reread', {})).message).toBe(SESSION.texts.lostRead)
   })
 
+  it('읽기뿐인 POST 의 본문이 중간에 끊겨도(머리는 옴) 던지지 않고 읽기 글', async () => {
+    network(() => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"data": {'))
+          controller.error(new TypeError('network error'))
+        },
+      })
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' } })
+    })
+    expect(await send('POST', '/admin/access-list/reread', {})).toEqual({ ok: false, status: 0, message: SESSION.texts.lostRead, data: null })
+  })
+
   it('감싸개를 지나지 않은 망 끊김도 브라우저 원문 대신 같은 글', async () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => Promise.reject(new TypeError('Failed to fetch'))))
     expect(await send('DELETE', '/admin/bdq-login', {})).toMatchObject({ ok: false, message: SESSION.texts.lostWrite })
