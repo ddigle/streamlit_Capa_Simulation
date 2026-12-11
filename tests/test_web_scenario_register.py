@@ -5,13 +5,15 @@
 - 빈 저장소에서 첫 계산 요청이 내장 시드를 공식버전으로 세운 뒤 부른다(`test_web_scenario_mgmt` 와
   같은 바탕). 원천 CSV 는 합성 견본(`source_csv_samples` — `DEMO_*` 만)이다.
 - 저장은 지금 저장소 함수를 부르므로 쓴 뒤 저장소를 직접 읽어 지금 앱이 읽는 자리와 같은지 본다.
-- 이 시험 빌드에는 BigDataQuery 가 없다 — DB 조회 길은 지금 화면처럼 상태 알림 `AD-04` 와 잠긴
-  저장 · 조회 실패 거부 글까지만 본다.
+- BigDataQuery 는 없는 것으로 본다 — DB 조회 길은 지금 화면처럼 상태 알림 `AD-04` 와 잠긴
+  저장 · 조회 실패 거부 글까지만 본다. 패키지가 깔린 PC(사내)에서도 조회를 보내지 않게 그
+  시험은 `sys.modules` 칸을 비워 「패키지 없음」 으로 막는다.
 """
 
 from __future__ import annotations
 
 import json
+import sys
 from typing import Any
 from urllib.parse import quote
 
@@ -257,7 +259,10 @@ def test_drop_forgets_the_held_file(host: Any) -> None:
     assert _get(host, TAB)[1]["data"]["held"] is None
 
 
-def test_a_catalog_query_without_bigdataquery_returns_the_current_refusal(host: Any) -> None:
+def test_a_catalog_query_without_bigdataquery_returns_the_current_refusal(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "bigdataquery", None)
     status, refused = _post(host, f"{TAB}/catalog", {"start": "2026-11-01", "end": "2026-12-01"})
     assert status in (502, 422)
     assert refused["error"] in ("catalog_failed",)
