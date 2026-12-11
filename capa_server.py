@@ -1,4 +1,4 @@
-# Purpose: C-DEP 운영 진입점 — app.py 를 st.App 으로 감싸 통합인증 경로·문지기와 운영 탐침을 붙인다.
+# Purpose: C-DEP 운영 진입점 — app.py 를 st.App 으로 감싸 통합인증·운영 탐침·생애 표지를 붙인다.
 
 """운영 진입 파일(`streamlit run capa_server.py --server.port 8080`).
 
@@ -33,7 +33,12 @@ from capa_simulation.io.bdq_login import start_in_app as start_bdq_login
 from capa_simulation.io.container_start_report import note_app_ready
 from capa_simulation.object_sync_worker import start_object_sync
 from capa_simulation.ops_probe import probe_middleware, probe_routes
+from capa_simulation.server_life import begin as begin_server_life
+from capa_simulation.server_life import lifespan as server_life_span
 
+# 서버 생애 표지 · 앱 로거(`server_life`) — 앞 실행의 끝(정상 · 갑자기)을 가르고 이번 실행의
+# 「도는 중」 을 쓴다. 「끝남」 은 아래 `st.App` 의 수명 훅이 받기를 마치고 끝날 때 쓴다.
+begin_server_life()
 # 환경변수를 한 번 읽어 검증하고 로그 처리기를 단 뒤 비밀값 · 접속 명단을 `os.environ` 에서 뺀다.
 sso_config = start_sso()
 # BigDataQuery 자동 로그인 — 키를 쥐고 환경에서 뺀 뒤 저장된 계정을 한 번 읽어 둔다(닿을 곳은 위
@@ -55,6 +60,7 @@ app = st.App(
     Path(__file__).with_name("app.py"),
     routes=[*sso_routes(), *probe_routes()],
     middleware=[*probe_middleware(), *sso_middleware()],
+    lifespan=server_life_span,
 )
 
 # 「앱 응답까지 n초」 의 끝. 이 뒤로 uvicorn 이 받는다 — 첫 접속을 기다리면 몇 시간이 될 수 있다.

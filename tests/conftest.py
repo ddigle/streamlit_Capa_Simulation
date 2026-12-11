@@ -31,6 +31,7 @@ from capa_simulation import (
     module_registry,
     notice_board,
     page_failures,
+    server_life,
 )
 from capa_simulation.audit import recorder as audit_recorder
 from capa_simulation.audit import shipper as audit_shipper
@@ -375,6 +376,15 @@ def _without_same_body_answers() -> Iterator[None]:
     if gate is not None:
         gate.SAME_BODY.clear()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _without_server_life() -> Iterator[None]:
+    """앞 시험이 연 서버 생애 판정(프로세스 값 — 「서버 시작 점검」 의 「앞 서버 끝」 줄)과 앱 로거
+    처리기(그 시험의 stdout 을 쥔다)를 다음 시험에 넘기지 않는다."""
+    server_life.reset()
+    yield
+    server_life.reset()
 
 
 @pytest.fixture(autouse=True)

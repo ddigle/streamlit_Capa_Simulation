@@ -180,14 +180,24 @@ def _capa_server_tree() -> ast.Module:
     return ast.parse((PROJECT_ROOT / "capa_server.py").read_text(encoding="utf-8"))
 
 
-def _capa_server_order() -> list[str]:
-    """`capa_server.py` 모듈 수준에서 부르는 기동 함수 이름(차례 그대로 — 끝 표는 뺌)."""
+# `capa_server.py` 모듈 수준 부름 가운데 기동 차례 밖 — 생애 표지 시작(새 입구는 `start_services`
+# 맨 앞) · 앱 준비 끝 표(새 입구는 수명 훅).
+_OUTSIDE_THE_BOOT_ORDER = ("begin_server_life", "note_app_ready")
+
+
+def _capa_server_calls() -> list[str]:
+    """`capa_server.py` 모듈 수준에서 부르는 함수 이름(차례 그대로)."""
     called: list[str] = []
     for node in _capa_server_tree().body:
         value = node.value if isinstance(node, (ast.Expr, ast.Assign)) else None
         if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
             called.append(value.func.id)
-    return [name for name in called if name != "note_app_ready"]
+    return called
+
+
+def _capa_server_order() -> list[str]:
+    """`capa_server.py` 모듈 수준에서 부르는 기동 함수 이름(차례 그대로 — 차례 밖 둘은 뺌)."""
+    return [name for name in _capa_server_calls() if name not in _OUTSIDE_THE_BOOT_ORDER]
 
 
 def _capa_server_imports() -> dict[str, tuple[str, str]]:
@@ -216,6 +226,58 @@ def test_the_boot_order_is_the_capa_server_order() -> None:
         module, attr = imports[local]
         assert calls[local] is getattr(importlib.import_module(module), attr), local
     assert calls["install_audit_hooks"] is cdep_entry.install_audit_hooks
+
+
+def test_both_entries_begin_the_server_life_mark_first_and_end_it_in_the_lifespan() -> None:
+    """두 입구는 같은 생애 표지(`server_life`)를 쓴다 — 지금 입구는 모듈 수준 첫 부름 · `st.App` 의
+    수명 훅, 새 입구는 기동 차례 맨 앞(`start_services`) · `ready_lifespan` 의 끝."""
+    import importlib
+
+    from capa_simulation import server_life
+
+    calls = _capa_server_calls()
+    imports = _capa_server_imports()
+    assert calls[0] == "begin_server_life"
+    module, attr = imports["begin_server_life"]
+    assert getattr(importlib.import_module(module), attr) is server_life.begin
+    app_call = next(
+        node.value
+        for node in _capa_server_tree().body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.value, ast.Call)
+        and any(isinstance(target, ast.Name) and target.id == "app" for target in node.targets)
+    )
+    hook = next(keyword.value for keyword in app_call.keywords if keyword.arg == "lifespan")
+    assert isinstance(hook, ast.Name)
+    module, attr = imports[hook.id]
+    assert getattr(importlib.import_module(module), attr) is server_life.lifespan
+
+
+def test_the_new_entry_begins_the_life_mark_before_the_boot_order_and_once(
+    report: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """새 입구는 기동 차례 앞에서 생애 표지를 연다 — 통합인증 기동이 멈춰 차례를 다시 돌아도 처음
+    판정(앞 표지 없음)을 쥐고 제 「도는 중」 을 앞 실행으로 읽지 않는다."""
+    from capa_simulation import server_life
+
+    events: list[str] = []
+    real_begin = server_life.begin
+
+    def begin(**kwargs: Any) -> object:
+        events.append("begin")
+        return real_begin(**kwargs)
+
+    monkeypatch.setattr(server_life, "begin", begin)
+    calls = _recording_calls(events, fail={"start_sso": 1})
+    with pytest.raises(RuntimeError):
+        cdep_entry.start_services(calls, environ={})
+    cdep_entry.start_services(calls, environ={})
+
+    assert events[0] == "begin" and events[1] == "start_sso()"
+    state = server_life.current()
+    assert state is not None and state.previous.kind == server_life.END_NONE
+    marker = json.loads(server_life.life_path().read_text(encoding="utf-8"))
+    assert marker["state"] == server_life.STATE_RUNNING
 
 
 # ---------------------------------------------------------------- 판정(비밀값을 빼기 전)
@@ -572,6 +634,27 @@ def test_the_ready_mark_is_left_once_inside_the_inner_lifespan(report: Path) -> 
     asyncio.run(run())
 
     assert order == ["inner", "ready"]
+
+
+def test_the_ready_lifespan_marks_a_clean_end_only_when_it_finishes(report: Path) -> None:
+    """받기를 마치고 끝난 수명 훅만 생애 표지를 「끝남」 으로 쓴다 — 예외로 끝나면 「도는 중」 이
+    남아 다음 시작이 갑자기 끝으로 읽는다."""
+    import asyncio
+
+    from capa_simulation import server_life
+
+    async def run(fail: bool) -> None:
+        async with cdep_entry.ready_lifespan()(None):
+            if fail:
+                raise RuntimeError("끝 전에 넘어짐")
+
+    server_life.begin()
+    with pytest.raises(RuntimeError):
+        asyncio.run(run(True))
+    assert server_life.read_previous().kind == server_life.END_SUDDEN
+
+    asyncio.run(run(False))
+    assert server_life.read_previous().kind == server_life.END_CLEAN
 
 
 # ---------------------------------------------------------------- 두 입구 분리

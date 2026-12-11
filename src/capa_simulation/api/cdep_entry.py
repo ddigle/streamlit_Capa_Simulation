@@ -26,7 +26,8 @@
 3. **앱**(`build_app` → `host.build_host`) — 통합인증 묶음(`sso_stack` — `api/session_gate.py`
    의 로그인 경로 · 공지 물음 · 문지기)과 무거운 계산 문(`heavy_gate`)을 함께 세운다.
 4. **준비 끝 표**(`ready_lifespan` → `note_app_ready`) — uvicorn 이 받기 직전, 「앱 응답까지
-   n초」 의 끝. 끝날 때는 감사 큐 비우기 타이머를 멈춰 남은 줄을 한 번 더 스풀에 적는다.
+   n초」 의 끝. 끝날 때는 감사 큐 비우기 타이머를 멈춰 남은 줄을 한 번 더 스풀에 적고 서버 생애
+   표지를 「끝남」 으로 고쳐 쓴다(`server_life` — 「도는 중」 은 기동 차례 맨 앞에서 쓴다).
 
 포트 · 임시 응답은 진입 스크립트 몫이다(scripts 폴더의 임시 응답을 이 꾸러미가 들이지 않게). 이
 모듈은 Streamlit 을 들이지 않는다 — 머리에서는 표준 라이브러리와 `host` 만 읽고, 기동 함수는 부를
@@ -158,7 +159,12 @@ def start_services(
     """기동 차례를 `BOOT_ORDER` 대로 부른다 — 실패한 단계 이름을 돌려준다(빈 목록이면 모두 섬).
 
     통합인증 기동(`MUST_PASS`)이 실패하면 예외를 그대로 올린다. 그 밖은 실패를 적고 다음으로 간다.
-    맨 앞에서 운영 입구가 읽지 않는 시험 칸을 환경에서 뺀다."""
+    맨 앞에서 서버 생애 표지 · 앱 로거를 세우고(`server_life.begin` — 지금 입구의 모듈 수준 첫
+    부름과 같다, 프로세스에 한 번이라 다시 해 보아도 처음 판정을 쥔다) 운영 입구가 읽지 않는 시험
+    칸을 환경에서 뺀다."""
+    from capa_simulation.server_life import begin as begin_server_life
+
+    begin_server_life()
     env = os.environ if environ is None else environ
     for name in TEST_ONLY_ENVIRONMENT:
         env.pop(name, None)
@@ -196,24 +202,31 @@ def sso_stack() -> tuple[Sequence[BaseRoute], Sequence[Middleware]]:
 def ready_lifespan(
     inner: Callable[[Any], AbstractAsyncContextManager[None]] | None = None,
 ) -> Callable[[Any], AbstractAsyncContextManager[None]]:
-    """수명 훅 — 안쪽 훅(스레드 풀 상한)을 건 뒤 「앱이 받을 준비를 마친 시각」 을 한 번 남긴다."""
+    """수명 훅 — 안쪽 훅(스레드 풀 상한)을 건 뒤 「앱이 받을 준비를 마친 시각」 을 한 번 남기고,
+    받기를 마치고 끝나면 서버 생애 표지를 「끝남」 으로 고쳐 쓴다(`server_life.end` — 예외로 끝나면
+    쓰지 않아 다음 시작이 갑자기 끝으로 읽는다)."""
 
     @asynccontextmanager
     async def lifespan(app: Any) -> AsyncIterator[None]:
         from capa_simulation.api.audit_hooks import stop_drain_timer
         from capa_simulation.io.container_start_report import note_app_ready
+        from capa_simulation.server_life import end as end_server_life
 
+        finished = False
         try:
             if inner is None:
                 note_app_ready()
                 yield
-                return
-            async with inner(app):
-                note_app_ready()
-                yield
+            else:
+                async with inner(app):
+                    note_app_ready()
+                    yield
+            finished = True
         finally:
             # 끝 — 감사 큐 비우기 타이머(데몬 스레드)가 남은 줄을 한 번 더 스풀에 적는다.
             stop_drain_timer()
+            if finished:
+                end_server_life()
 
     return lifespan
 

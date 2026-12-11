@@ -425,6 +425,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/scenario_registration.py`
 - `src/capa_simulation/scenario_state.py`
 - `src/capa_simulation/screen_links.py`
+- `src/capa_simulation/server_life.py`
 - `src/capa_simulation/services/access_list_plan.py`
 - `src/capa_simulation/services/advance_load.py`
 - `src/capa_simulation/services/advance_shipment.py`
