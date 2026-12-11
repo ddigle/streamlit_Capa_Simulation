@@ -1366,8 +1366,8 @@
     없으면(등급 · 가정 설비 시나리오 · 샘플 화면 — `editable`) 편집을 끄고 초안을 버리고, 다른 화면에서 돌아온 회차(편집 중인데
     토글 위젯 상태가 켜져 있지 않다)에 초안이 출발한 version 과 저장본이 다르면 남의 저장이면 최신 저장본으로 다시 세운다(편집은
     켜진 채 — 제 저장이 끊긴 것은 `is_own_save` 로 저장 뒷정리). 바뀐 층이 있던 초안을 버린 회차는 그 수(`FLOOR_DROPPED_SAVED` ·
-    `FLOOR_DROPPED_LOCKED`)를 Space 가 회차 끝(모든 위젯 뒤, 다른 다시 돌기보다 먼저)에 알림창 · Alarm 몫으로만 담고
-    (`queue_floor_state_notice` — 층 목록 곁에는 그리지 않는다) 앱 전체를 한 번 더 돈다 — 머리 점 · 칩은 페이지보다 먼저 옛 초안으로 섰다(입력 비가동
+    `FLOOR_DROPPED_LOCKED`)를 Space 가 회차 끝(모든 위젯 뒤, 다른 다시 돌기보다 먼저)에 알림창 · Alarm 에만 담고
+    (`queue_floor_state_notice`) 앱 전체를 한 번 더 돈다 — 머리 점 · 칩은 페이지보다 먼저 옛 초안으로 섰다(입력 비가동
     `_settle_draft` 와 같은 까닭). 화면에 머문 채 남이 저장하면 전처럼 「저장」 이 거부하며 다시 세운다(화면에 머문 회차는 거르지
     않는다 — 칸 편집 회차에 초안을 버리지 않게). 공식 설비 시나리오 안의 리비전만 바뀐 것은 거르지 않는다(층 사용은 리비전과
     무관 — S6). 「도면에서 보기」 처럼 층 상세로 바로 온 회차는 거르지 않고 FAB 에 와서 거른다.
@@ -1412,8 +1412,7 @@
   - HTML·CSS·JS 는 `space_layout_editor_assets/` 파일이고 모듈을 읽을 때 한 번 등록한다(`_EDITOR` — AppTest 는 JS 를
     못 돌려 `tests/conftest.py` 가 말 없는 대역을 깐다).
   - **레이아웃 인쇄**(층 보기 도구 줄 `sle-print-toggle` · 판 `.sle-print`): 셈은 순수 `print_fit.js`(`PRINT_SETTINGS` 표, `_EDITOR_JS`
-    에서 편집기 앞), 쪽은 화면 SVG 로 지어 숨은 iframe 에서 인쇄(쪽 칸 · 도면 자리는 mm 가 아니라 인쇄 쪽의
-    % — `printPlace`). data `print`(`_print_payload`) · 알림 `printNote`(`print_note_text`).
+    에서 편집기 앞), 쪽은 화면 SVG 로 지어 숨은 iframe 에서 인쇄(자리는 쪽 % — `printPlace`). data `print`(`_print_payload`) · 알림 `printNote`(`print_note_text`).
   - 편집기 단추 서식(`.sle button:where(…) { display: inline-flex }`)은 브라우저의 `[hidden]` 기본 규칙보다 세다 — JS 가
     `hidden` 을 다는 단추마다 그 단추의 `[hidden] { display: none }` 규칙을 둔다(`tests/test_space_layout_editor_assets.py` 가
     머리에서 쥔 단추를 모두 본다). 「호기 정보」 창 「CSV」 는 설비 화면 내려받기 등급 밖이면 파이썬이 `sheet.csvHidden` 을 싣고
