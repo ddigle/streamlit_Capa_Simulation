@@ -125,7 +125,8 @@ describe('창구 답 적기', () => {
         '/api/v1/me': () => reply(401, 'login required', { [SESSION.headers.reason]: 'other' }),
       }),
     )
-    await wrapped('/api/v1/me')
+    // 부른 쪽에는 코드(「not-api:401」) 대신 띠와 같은 세션 끝 글을 실은 오류를 던진다(api/lostAnswer).
+    await expect(wrapped('/api/v1/me')).rejects.toMatchObject({ status: 401, message: SESSION.bands.other.notice })
     expect(bandStore.getState().band).toEqual({ kind: 'login', reason: 'other' })
     reset()
     const aborted = watchFetch(

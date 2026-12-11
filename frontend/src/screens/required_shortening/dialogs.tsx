@@ -4,7 +4,7 @@
 // 뒤에서 다시 받은 값으로 바꾸지 않는다(남의 저장을 옛 값으로 덮지 않게 — 지금 `_seen_days` · `_seen_goal_version`).
 import { useState, type ReactNode } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
-import { LostAnswerError } from '../../api/lostAnswer.ts'
+import { ForeignAnswerError, LostAnswerError } from '../../api/lostAnswer.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
@@ -27,7 +27,8 @@ export async function write(
   } catch (error) {
     if (error instanceof ApiError) {
       if (error instanceof WriteError && error.alerts.length) notify(error.alerts)
-      const failed = error.status >= 500 || error instanceof LostAnswerError
+      // 서버가 거절한 것이 아닌 실패(5xx · 답을 받지 못함 · 앱이 아닌 쪽의 답 — api/lostAnswer)는 오류 색이다.
+      const failed = error.status >= 500 || error instanceof LostAnswerError || error instanceof ForeignAnswerError
       return { ok: false, flash: { kind: failed ? 'error' : 'warning', text: error.detail ?? `요청이 거절되었습니다(${error.status}).` }, code: error.code }
     }
     return { ok: false, flash: { kind: 'error', text: '서버에 닿지 못했습니다.' }, code: null }
