@@ -1294,9 +1294,9 @@
   - 같음 「바뀐 것이 없습니다 — 보이는 칸의 값이 지금 입력 비가동 그대로라 새 버전을 만들지 않았습니다.」 — value
 - [ ] 남의 저장이 초안을 모두 버린 회차는 머리가 「있음」 에서 「없음」 으로 바뀌어 앱 전체를 한 번 더 돈다 — 다시 돈 회차의 머리는 걷혀 있다. — `tests/test_manual_downtime_tab.py::test_another_save_dropping_every_cell_reruns_once_to_clear_the_head` · 확신 중
   - 손으로 봄(위 문장으로)
-- [ ] 표가 떠 있는 채 남이 저장하면 다음 회차(아무 조작)가 브라우저에 남은 칸 편집까지 버리고 최신을 그린다 — 버린 칸 수를 곁 경고로 알리고, 다음 회차의 표는 새 위젯이라 옛 편집이 다시 접히지 않는다. — `tests/test_manual_downtime_tab.py::test_another_save_under_a_mounted_editor_drops_the_typed_cells_with_their_count` · 확신 중
+- [ ] 표가 떠 있는 채 남이 저장하면 다음 회차(아무 조작)가 브라우저에 남은 칸 편집까지 버리고 최신을 그린다 — 버린 칸 수를 알림창 · Alarm 으로만 알리고, 다음 회차의 표는 새 위젯이라 옛 편집이 다시 접히지 않는다. — `tests/test_manual_downtime_tab.py::test_another_save_under_a_mounted_editor_drops_the_typed_cells_with_their_count` · 확신 중
   - 같음 화면 값 `count_before_page` = `0`
-- [ ] 초안이 붙든 version 위에 남이 저장하면 다음 회차는 초안을 버리고 그 수를 곁 경고로 알린 뒤 최신 저장본을 그린다 — 남의 칸 위에 옛 초안을 얹어 보이지 않게 덮지 않는다. — `tests/test_manual_downtime_tab.py::test_another_sessions_save_drops_the_draft_and_says_so` · 확신 중
+- [ ] 초안이 붙든 version 위에 남이 저장하면 다음 회차는 초안을 버리고 그 수를 알림창 · Alarm 으로만 알린 뒤(곁 상자 없음) 최신 저장본을 그린다 — 남의 칸 위에 옛 초안을 얹어 보이지 않게 덮지 않는다. — `tests/test_manual_downtime_tab.py::test_another_sessions_save_drops_the_draft_and_says_so` · 확신 중
   - 같음 화면 값 `equipment_manual_downtime_base_version` = `1`
 - [ ] 남이 저장하면 다음 회차(제출 아님)는 새 key 로 그 저장본을 그린다 — 보내지 않은 편집이 남의 칸을 가린 채 본 version 만 최신으로 오르지 않는다(2026-10-27 리뷰 samecell). — `tests/test_manual_downtime_tab.py::test_another_sessions_save_redraws_the_table_from_the_new_version` · 확신 중
   - 보임 「공용 버전 v1」 — value · caption
@@ -1318,7 +1318,7 @@
   - 같음 「%.2f」 — format · type_config · columns · dataframe
 - [ ] (the revert button drops the draft) — `tests/test_manual_downtime_tab.py::test_the_revert_button_drops_the_draft` · 확신 중
   - 손으로 봄(위 문장으로)
-- [ ] 남의 저장이 초안을 버린 회차는 앱 머리(화면 탭 점 · 변경 칩 · ③ 탭 점 — 페이지보다 먼저 센 초안 칸 수)도 그 회차에 걷는다(2026-11-19 E2E e3-D1 — 버림 경고와 빈 표가 선 회차에 점 · 「변경 1」 칩이 남고 한 번 더 움직여야 걷혔다). 버린 회차는 한 번 다시 돌아 머리를 새 수로 그리고, 버림 경고는 그 다시 돈 회차에 한 번 선다. 다음 회차는 다시 돌지 않는다. — `tests/test_manual_downtime_tab.py::test_the_run_that_drops_the_draft_clears_the_dot_and_chip_count_in_the_same_run` · 확신 중
+- [ ] 남의 저장이 초안을 버린 회차는 앱 머리(화면 탭 점 · 변경 칩 · ③ 탭 점 — 페이지보다 먼저 센 초안 칸 수)도 그 회차에 걷는다(2026-11-19 E2E e3-D1 — 버림 경고와 빈 표가 선 회차에 점 · 「변경 1」 칩이 남고 한 번 더 움직여야 걷혔다). 버린 회차는 한 번 다시 돌아 머리를 새 수로 그리고, 버림 경고는 그 다시 돈 회차에 알림창 · Alarm 으로 한 번 선다. 다음 회차는 다시 돌지 않고 새로 내지도 않는다. — `tests/test_manual_downtime_tab.py::test_the_run_that_drops_the_draft_clears_the_dot_and_chip_count_in_the_same_run` · 확신 중
   - 같음 화면 값 `count_before_page` = `1`
   - 같음 화면 값 `count_before_page` = `0`
 - [ ] 남의 저장에 거부된 누름의 둘째 누름(held)이 거부 뒤 회차를 끊었을 때 — 그 회차는 본 version 을 최신으로 적으므로 칸도 최신 key 로 그린다. 옛 key(본 값 v0)로 그리면 거부된 옛 편집이 선 채 남고, 그 위에 친 칸은 다음 누름의 최신 key 위젯에 닿지 않아 「바뀐 것이 없습니다」 로 버려졌다(2026-11-02 E2E — 둘째 누름 간격 0.13 ~ 0.23초). — `tests/test_manual_downtime_tab.py::test_the_second_press_of_a_refused_press_redraws_the_latest_so_the_next_press_saves` · 확신 중

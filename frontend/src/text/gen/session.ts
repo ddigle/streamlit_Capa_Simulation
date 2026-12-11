@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_session_texts.py · 값 지문 444931b97bb75caa
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_session_texts.py · 값 지문 c000a3f03f1cd5cd
 export const SESSION = {
   "paths": {
     "login": "/auth/sso/login",
@@ -58,8 +58,33 @@ export const SESSION = {
     "refreshTip": "이 탭에서 저장하지 않은 편집은 사라집니다",
     "cut": "응답이 오래 걸려 요청이 중간에 끊겼습니다 — 서버는 떠 있습니다.",
     "retry": "다시 시도",
-    "busyStopped": "요청이 몰려 화면 값을 받지 못했습니다 — 서버는 떠 있습니다."
+    "busyStopped": "요청이 몰려 화면 값을 받지 못했습니다 — 서버는 떠 있습니다.",
+    "lostRead": "서버 답을 받지 못했습니다 — 잠시 뒤 다시 시도하세요.",
+    "lostWrite": "서버 답을 받지 못해 저장 · 적용됐는지 알 수 없습니다 — 다시 불러와 확인하세요."
   },
+  "readPosts": [
+    "/admin/access-list/reread",
+    "/admin/notice/check",
+    "/equipment/drafts",
+    "/equipment/drafts/{draft_id}/import/preview",
+    "/equipment/drafts/{draft_id}/load",
+    "/equipment/drafts/{draft_id}/new-unit/check",
+    "/equipment/drafts/{draft_id}/new-unit/copy",
+    "/equipment/manual-downtime/draft",
+    "/grid-drafts",
+    "/plan/workspaces",
+    "/plan/workspaces/{ws}/grids/{table}",
+    "/profiles/past-data/parse",
+    "/reference-data/grids",
+    "/scenario-mgmt/list",
+    "/scenario-mgmt/register/catalog",
+    "/scenario-mgmt/register/catalog/pick",
+    "/scenario-mgmt/register/catalog/view",
+    "/scenario-mgmt/register/csv/inspect",
+    "/space/floors/{floor}/print-note",
+    "/space/floors/{floor}/sheet-check",
+    "/tools/qual-deadline"
+  ],
   "notice": {
     "notice": "공지",
     "notice_title": "공지 — 개발자가 보낸 글 · 누르면 글 전체 · 끝 시각",

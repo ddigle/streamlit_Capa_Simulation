@@ -7,6 +7,8 @@
   않는다. 수명 안이면 이어 쓴다.
 - 버린 탭의 다음 껍데기 상태는 `GL-08` 꼴 사건 알림(고정 id)과 화면이 쥔 번호를 버리게 하는 표지를
   싣는다. 읽기는 시계를 밀지 않는다. 다른 탭은 그대로다. 닫힌 탭은 주기 훑기가 버린다.
+- 시나리오 편집을 버린 탭은 불러온 기록도 지워, 다시 불러오기 전의 저장 · 복제가 서버가 다시 선 뒤와
+  같은 글로 막힌다(편집 없이 서지 않음).
 - 그 탭이 기본값 아닌 설비 시나리오 쌍에서 저장 안 한 설비 편집을 쥐었으면 쌍 머리 없는
   요청(새로고침 뒤)이 그 쌍으로 이어 쓰고 껍데기 상태가 그 쌍을 알린다 — 버린 뒤에는 기본값이다.
 """
@@ -328,6 +330,86 @@ def test_an_untouched_draft_is_kept_while_the_tab_is_used_and_dropped_quietly_wh
     assert status["drafts"]["expired"]["families"] == []
     assert not [n for n in status["blocks"]["shell/alerts"]["items"] if n["code"] == "GL-08"]
     assert scenario_edits.EDITS.slot("", TAB) is None
+
+
+def _counted_writes(monkeypatch: pytest.MonkeyPatch) -> tuple[list[str], list[str]]:
+    """시나리오 저장소 쓰기를 센다 — (복제로 지은 시나리오 이름, 새 리비전을 쓴 시나리오 id)."""
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    made: list[str] = []
+    saved: list[str] = []
+    create = DuckDBScenarioRepository.create_scenario
+    save = DuckDBScenarioRepository.save_revision
+
+    def counted_create(self: Any, request: Any, *args: Any, **kwargs: Any) -> Any:
+        made.append(request.scenario_name)
+        return create(self, request, *args, **kwargs)
+
+    def counted_save(self: Any, scenario_id: str, *args: Any, **kwargs: Any) -> Any:
+        saved.append(scenario_id)
+        return save(self, scenario_id, *args, **kwargs)
+
+    monkeypatch.setattr(DuckDBScenarioRepository, "create_scenario", counted_create)
+    monkeypatch.setattr(DuckDBScenarioRepository, "save_revision", counted_save)
+    return made, saved
+
+
+def _clone(app: Any, revision: str, name: str, *, tab: str = TAB) -> dict[str, Any]:
+    """「신규 시나리오 저장」(복제) — 시나리오 관리 › Capa 시나리오 › 복제 구획의 누름."""
+    fields = {
+        "scenario_name": name,
+        "source_code": "DEMO-LIFE",
+        "source_name": "시험 원천",
+        "revision_name": "초기",
+        "note": "",
+    }
+    return _ok(app, "POST", f"/scenario-mgmt/clone?source=revision:{revision}", fields, tab=tab)
+
+
+def test_a_clone_or_a_save_right_after_the_life_ends_is_refused_like_after_a_restart(
+    world: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """수명이 지난 탭의 첫 요청이 「신규 시나리오 저장」(복제)이나 사이드바 「새 리비전 저장」 이면
+    처리기 앞에서 편집본을 버려 얹을 편집이 없다 — 서면 원 리비전 그대로인 복제본이 「저장했습니다」
+    로 서고 저장은 「리비전 그대로」 라고 하는데, 화면에는 편집 값이 남아 편집이 저장된 줄 안다.
+    시나리오 편집을 버릴 때 그 탭의 불러온 기록도 지워 서버가 다시 선 뒤와 같은 글로 거절한다(저장소
+    쓰기 0). 그 글대로 다시 불러오면 편집을 실은 복제가 선다. 잃을 것이 없던 탭(열기만 한 편집본을
+    말없이 버림)은 기록을 그대로 두어 복제가 선다."""
+    app, _repository, clock = world
+    refusal = {"code": "seen_missing", "message": scenario_edits.SEEN_MISSING_TEXT, "status": 409}
+    official = str(_status(app, "?resume=")["meta"]["revision"])
+    # 첫 상태가 합성 시드 시나리오를 지은 뒤부터 센다.
+    made, saved = _counted_writes(monkeypatch)
+    _reference_edit(app, official, 0.41)
+    clock.advance(DAY + 60)
+    assert _clone(app, official, "수명 뒤 복제") == {"refused": refusal}
+    assert made == []
+    assert _status(app)["drafts"]["expired"]["families"] == ["scenario"]
+
+    # 다시 불러와 고친 뒤 수명이 지나 첫 요청이 사이드바 저장이어도 같다.
+    _ok(app, "GET", f"/scenario-mgmt/activation?revision={official}")
+    _reference_edit(app, official, 0.42)
+    clock.advance(DAY + 60)
+    save = {"source": f"revision:{official}", "name": "수명 뒤 저장", "note": ""}
+    assert _ok(app, "POST", "/scenario-edits/revision", save) == {
+        "refusal": {"code": "seen_missing", "text": scenario_edits.SEEN_MISSING_TEXT}
+    }
+    assert saved == []
+
+    # 거절 글대로 다시 불러오면 편집을 실은 복제가 선다.
+    _ok(app, "GET", f"/scenario-mgmt/activation?revision={official}")
+    _reference_edit(app, official, 0.43)
+    assert "refused" not in _clone(app, official, "다시 불러온 복제")
+    assert made == ["다시 불러온 복제"]
+
+    # 잃을 것 없이 말없이 버린 탭은 불러온 기록이 남아 복제가 선다.
+    assert str(_status(app, "?resume=", tab=OTHER)["meta"]["revision"]) == official
+    _ok(app, "POST", "/plan/workspaces", {"source": f"revision:{official}"}, tab=OTHER)
+    clock.advance(2 * DAY)
+    assert _status(app, tab=OTHER)["drafts"]["expired"]["families"] == []
+    assert scenario_edits.EDITS.slot("", OTHER) is None
+    assert "refused" not in _clone(app, official, "말없이 버린 탭 복제", tab=OTHER)
+    assert made == ["다시 불러온 복제", "말없이 버린 탭 복제"]
 
 
 def _revision_id(repository: DuckDBEquipmentRepository, number: int) -> str:

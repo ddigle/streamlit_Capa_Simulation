@@ -2,10 +2,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { watchFetch } from '../../api/writeWatch.ts'
 import type { ComponentArgs, EditorModule } from '../../space/bridge.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
 import { screenValues } from '../../state/screenValues.ts'
+import { SESSION } from '../../text/gen/session.ts'
 import type { FloorStateEditor } from './api.ts'
 import { buildingState, cellText, changedCount, savedDraft } from './FloorList.tsx'
 import { fuzzyFilter, hasMatch } from './fuzzy.ts'
@@ -554,7 +556,7 @@ describe('Space 현황 화면', () => {
     expect([...ids]).toEqual(['EQ-05:D-rebuilt'])
   })
 
-  it('층 사용을 고칠 수 없게 되면 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를 곁과 알림창(FL-03)에 한 번 알린다', async () => {
+  it('층 사용을 고칠 수 없게 되면 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를 알림창(FL-03)에만 한 번 알린다 — 층 목록 곁 상자는 서지 않는다', async () => {
     floorLocked = true
     screenValues.setState({
       values: { 'space_status::floorState.editing': true, 'space_status::floorState.draft': { 'C1-1F': 'UNUSED', 'C1-2F': 'NOT_LINE' } },
@@ -562,7 +564,8 @@ describe('Space 현황 화면', () => {
     const { view, notices } = setup()
     // 저장본(C5 6F 비활성)과 견준 바뀐 층 — C1 1F · C1 2F 를 끄고 C5 6F 를 켠 셋.
     const dropped = '층 사용을 고칠 수 없게 되어 저장하지 않은 층 3개의 편집을 버렸습니다.'
-    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain(dropped))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'FL-03')).toBe(true))
+    expect(view.queryByTestId('capa-space-floor-notice')).toBeNull()
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
     expect(screenValues.getState().values['space_status::floorState.editing']).toBe(false)
     expect(view.queryByTestId('capa-space-floor-edit')).toBeNull()
@@ -571,6 +574,7 @@ describe('Space 현황 화면', () => {
     act(() => screenValues.getState().set('space_status::compare', true))
     await waitFor(() => expect(requested.some((line) => line.includes('/space/fab/view') && line.includes('compare=1'))).toBe(true))
     expect(notices.filter((notice) => notice.code === 'FL-03')).toHaveLength(1)
+    expect(view.queryByTestId('capa-space-floor-notice')).toBeNull()
   })
 
   it('잃을 것이 있는 잠긴 세션 — 「최신 rM 불러오기」 는 팝오버 안 체크 뒤이고, 잠긴 동안 풍선이 체크가 푼다고 말한다', async () => {
@@ -804,8 +808,11 @@ describe('Space 현황 화면', () => {
     expect(notices.filter((notice) => notice.code === 'FL-03')).toHaveLength(1)
   })
 
-  it('층 목록 알림 칸 — 층 사용 저장 요청이 닿지 못하면 곁에 오류를 남기고 알림창(FL-04)에도 한 번만 낸다', async () => {
+  it('층 목록 알림 칸 — 층 사용 저장 요청이 답을 받지 못하면 브라우저 원문 대신 저장 여부를 모른다는 글을 곁에 남기고 알림창(FL-04)에도 한 번만 낸다', async () => {
     floorAnswers = [new TypeError('Failed to fetch')]
+    // 앱은 fetch 를 감싸 둔다(main.tsx installWriteWatch) — 글은 그 한 곳이 바꾼다(api/lostAnswer).
+    vi.stubGlobal('fetch', watchFetch(window.fetch))
+    const lost = SESSION.texts.lostWrite
     const { view, notices } = setup()
     await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
     fireEvent.click(view.getByTestId('capa-space-floor-edit'))
@@ -815,8 +822,8 @@ describe('Space 현황 화면', () => {
     await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
     const before = notices.length
     fireEvent.click(view.getByTestId('capa-space-floor-save'))
-    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain('Failed to fetch'))
-    expect(notices.slice(before).map((notice) => [notice.code, notice.kind, notice.text])).toEqual([['FL-04', 'error', 'Failed to fetch']])
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain(lost))
+    expect(notices.slice(before).map((notice) => [notice.code, notice.kind, notice.text])).toEqual([['FL-04', 'error', lost]])
     expect(view.getByText('바뀐 층 1개')).toBeTruthy()
   })
 

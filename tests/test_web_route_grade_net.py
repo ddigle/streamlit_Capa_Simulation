@@ -49,7 +49,7 @@ from web_sso_support import (
 )
 
 from capa_simulation import settings
-from capa_simulation.api import calc_entry
+from capa_simulation.api import calc_entry, shell_texts
 from capa_simulation.api.app import api_app
 from capa_simulation.api.host import create_host
 from capa_simulation.auth import grades, runtime
@@ -145,6 +145,11 @@ FILL: Final = {
     "revision_id": "x",
 }
 DEPTH: Final = 5
+# 저장 · 적용 · 버리기 창구의 주소 끝 낱말 — 정적 근거(`_evidence`)가 저장소 부름을 못 보는 저장
+# 창구도 「다시 시도하세요」 목록(`shell_texts.READ_POSTS`)에 들지 못하게 한다.
+WRITE_WORDS: Final = frozenset(
+    {"save", "revision", "apply", "undo-apply", "ops", "undo", "redo", "discard", "drop", "delete"}
+)
 WALL_MARK: Final = re.compile(
     r"grades\.require\(|require_all\(|grade_refusal\(|screen_refusal\(|read_gate\.refused\("
     r"|grades\.allowed\(|outer_wall\("
@@ -336,3 +341,21 @@ def test_each_open_kind_has_its_static_evidence() -> None:
         if not fine:
             wrong[key] = (kind, found)
     assert wrong == {}
+
+
+def test_posts_that_tell_the_reader_to_retry_write_nothing() -> None:
+    """서버 답을 받지 못한 POST 가운데 「잠시 뒤 다시 시도하세요」(`lostRead`)로 말하는 창구
+    (`shell_texts.READ_POSTS`)는 실제로 있는 POST 이고 저장소 · 파일 쓰기 흔적이 없으며 주소 끝이
+    저장 · 적용 · 버리기 낱말이 아니고 저장하는 종류(저장소 벽 · 열람 허용)도 아니다 — 저장됐을 수
+    있는 쓰기를 다시 누르라고 하지 않는다. 읽기만 하는 POST 는 모두 그 목록에 있다."""
+    routes = {path: route for method, path, route in _writes() if method == "POST"}
+    assert set(shell_texts.READ_POSTS) <= set(routes)
+    assert {path for (_method, path), kind in VIEWER_OPEN.items() if kind == POST_READ} <= set(
+        shell_texts.READ_POSTS
+    )
+    assert [p for p in shell_texts.READ_POSTS if p.rsplit("/", 1)[-1] in WRITE_WORDS] == []
+    saving = (STORE_WALL, VIEWER_ALLOWED)
+    saves = {path for (_method, path), kind in VIEWER_OPEN.items() if kind in saving}
+    assert saves & set(shell_texts.READ_POSTS) == set()
+    found = {path: _evidence(routes[path].endpoint) for path in shell_texts.READ_POSTS}
+    assert {path: marks for path, marks in found.items() if marks["repo"] or marks["direct"]} == {}

@@ -10,10 +10,10 @@
   "attributed_low_only": 1124,
   "shared": 355,
   "with_checks": 2588,
-  "with_screen_checks": 2272,
+  "with_screen_checks": 2273,
   "manual": 642,
-  "checks": 7947,
-  "screen_checks": 6272,
+  "checks": 7948,
+  "screen_checks": 6273,
   "with_rule_id": 349,
   "rules": 75,
   "rules_without_item": 26
@@ -41,10 +41,10 @@
    "middle": 246,
    "low": 338,
    "with_checks": 466,
-   "with_screen_checks": 388,
+   "with_screen_checks": 389,
    "manual": 142,
-   "checks": 1288,
-   "screen_checks": 867
+   "checks": 1289,
+   "screen_checks": 868
   },
   {
    "screen": "capa_chatbot",
@@ -236,10 +236,10 @@
    "middle": 243,
    "low": 210,
    "with_checks": 405,
-   "with_screen_checks": 349,
+   "with_screen_checks": 350,
    "manual": 88,
-   "checks": 1214,
-   "screen_checks": 904
+   "checks": 1215,
+   "screen_checks": 905
   },
   {
    "screen": "actual_efficiency",
@@ -635,7 +635,7 @@
    "level": "MUST · 확정",
    "scope": "모든 쓰기 단추 · 팝업 · 편집표",
    "judgement": "사용자가 그 자리에서 고쳐야 할 것이 있나? 없으면 알림창.",
-   "items": 34,
+   "items": 35,
    "screens": [
     "home",
     "scenario_management",

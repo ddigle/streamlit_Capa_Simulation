@@ -211,6 +211,19 @@ def drafts_on(source: CalcSource) -> tuple[ScenarioEdit | None, ScenarioEdit | N
     return held, held
 
 
+def load_forgotten(source: CalcSource) -> bool:
+    """요청한 탭이 그 리비전을 불러온 기록이 서버에 없나 — 사이드바 저장이 `SEEN_MISSING_TEXT` 로
+    막는 것과 같은 판정(쥔 편집본이 있으면 그 편집본이 든 본 최신, 없으면 그 탭의 불러오기 표지).
+    참이면 화면에 보이던 편집이 서버에 없을 수 있어(서버가 다시 섰다 · 수명이 편집을 버렸다) 복제가
+    편집 없이 서면 저장된 것처럼 보인다. 그 탭에 편집이 있었는지는 서버가 알 수 없다 — 편집본도
+    같은 메모리에 있었다."""
+    user, tab = _who()
+    held = scenario_edits.EDITS.find(user=user, tab=tab, revision_id=source.revision_id)
+    if held is not None:
+        return held.seen_latest is None
+    return scenario_edits.EDITS.seen_for(user, tab, source.revision_id) is None
+
+
 def carried_active(
     source: CalcSource, plan: ScenarioEdit | None, edit: ScenarioEdit | None
 ) -> dict[str, Any]:

@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/home.py` · 주소 `home`
-- 항목 608(확신 상 24 · 중 246 · 하 338) · 화면에서 찾을 것이 있는 항목 388 · 손으로 볼 항목 142 · 찾을 것 1288(화면 글 · 요소 867)
+- 항목 608(확신 상 24 · 중 246 · 하 338) · 화면에서 찾을 것이 있는 항목 389 · 손으로 볼 항목 142 · 찾을 것 1289(화면 글 · 요소 868)
 - 기계용: [`home.json`](home.json)
 
 ## UI-CON-04 · 같은 꼴은 공용 부품 하나
@@ -94,6 +94,11 @@
 
 > 판단: 사용자가 그 자리에서 고쳐야 할 것이 있나? 없으면 알림창.
 
+- [ ] 떠나 있는 사이 남이 층 사용을 저장했으면 돌아온 회차에 옛 초안을 되살리지 않는다 — 편집은 켜진 채 최신 저장본으로 다시 세우고 버린 층 수를 알림창 · Alarm 으로만 한 번 알린다(곁 상자 없음 — 설계 규칙 UI-STA-05 · UI-NTF-03). 버린 회차는 한 번 더 돌아 머리 점 · 칩도 그 회차에 걷힌다. 남의 저장은 그대로다. — `tests/test_space_floor_state_page.py::test_another_save_while_away_rebuilds_the_draft_and_says_how_many_floors_it_dropped` · 확신 중 · 규칙 UI-NTF-03, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 6F': 'NOT_LINE'}`
+  - 같음 화면 값 `count_before_page` = `0`
+  - 같음 화면 값 `marks_before_page` = `{}`
+  - 안 보임 warning — warning
 - [ ] (an old popup double press after another release keeps the refusal) — `tests/test_write_guard_cas.py::test_an_old_popup_double_press_after_another_release_keeps_the_refusal` · 확신 중 · 규칙 UI-NTF-03
   - 보임 「먼저 지정해 지정하지 않았습니다」 — value
 
@@ -178,10 +183,11 @@
 - [ ] 칸을 고친 직후 화면 탭을 누르면 브라우저가 옛 Space 위젯 값(`사용 편집` 켜짐)을 실은 메시지를 다른 화면을 돈 뒤에 한 번 더 보낼 수 있다 — 토글 위젯 상태는 그 사이 걷혀 Streamlit 이 바뀐 것으로 보고 토글 콜백을 부른다. 이미 편집 중이면 그 콜백은 초안을 저장본으로 다시 세우지 않는다 (말없이 버리지 않는다 — 설계 규칙 UI-STA-02 · UI-STA-05). — `tests/test_space_floor_state_page.py::test_a_late_switch_message_after_leaving_keeps_the_draft` · 확신 중 · 규칙 UI-STA-02, UI-STA-05
   - 같음 화면 값 `space_floor_state_draft_v1` = `expected`
   - 보임 「바뀐 층 7개」 — value · caption
-- [ ] 떠나 있는 사이 남이 층 사용을 저장했으면 돌아온 회차에 옛 초안을 되살리지 않는다 — 편집은 켜진 채 최신 저장본으로 다시 세우고 버린 층 수를 알림 칸 · 알림창으로 한 번 알린다(입력 비가동 「… 버렸습니다」 와 같은 꼴, 설계 규칙 UI-STA-05). 버린 회차는 한 번 더 돌아 머리 점 · 칩도 그 회차에 걷힌다. 남의 저장은 그대로다. — `tests/test_space_floor_state_page.py::test_another_save_while_away_rebuilds_the_draft_and_says_how_many_floors_it_dropped` · 확신 중 · 규칙 UI-STA-05
+- [ ] 떠나 있는 사이 남이 층 사용을 저장했으면 돌아온 회차에 옛 초안을 되살리지 않는다 — 편집은 켜진 채 최신 저장본으로 다시 세우고 버린 층 수를 알림창 · Alarm 으로만 한 번 알린다(곁 상자 없음 — 설계 규칙 UI-STA-05 · UI-NTF-03). 버린 회차는 한 번 더 돌아 머리 점 · 칩도 그 회차에 걷힌다. 남의 저장은 그대로다. — `tests/test_space_floor_state_page.py::test_another_save_while_away_rebuilds_the_draft_and_says_how_many_floors_it_dropped` · 확신 중 · 규칙 UI-NTF-03, UI-STA-05
   - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 6F': 'NOT_LINE'}`
   - 같음 화면 값 `count_before_page` = `0`
   - 같음 화면 값 `marks_before_page` = `{}`
+  - 안 보임 warning — warning
 
 ## UI-TXT-01 · 설명 문장을 늘 띄워 두지 않는다
 
@@ -1055,7 +1061,7 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
 - [ ] 그린 값과 다른 동 머리 누름은 그대로 그 동 6개 층을 한꺼번에 바꾼다. — `tests/test_space_floor_state_page.py::test_a_real_building_head_press_still_turns_the_six_floors` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
   - 같음 화면 값 `space_floor_state_draft_v1` = `{}`
   - 같음 화면 값 `space_floor_state_draft_v1` = `{f'C4 {floor}': 'NOT_LINE' for floor in ('1F', '2F', '3F', '4F', '5F', '6F')}`
-- [ ] 층 사용을 고칠 수 없는 화면 등급이 되면(관리자 아래 · 「이 등급으로 보기」) 떠나 있는 동안 점 · 칩을 세지 않고, Space 에 오면 편집을 끄고 초안을 버린 뒤 버린 층 수를 알린다(가정 설비 시나리오 · 샘플 화면도 같은 거름 — `editable`). — `tests/test_space_floor_state_page.py::test_losing_the_right_to_edit_drops_the_draft_and_says_how_many_floors` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+- [ ] 층 사용을 고칠 수 없는 화면 등급이 되면(관리자 아래 · 「이 등급으로 보기」) 떠나 있는 동안 점 · 칩을 세지 않고, Space 에 오면 편집을 끄고 초안을 버린 뒤 버린 층 수를 알림창 · Alarm 으로만 알린다(가정 설비 시나리오 · 샘플 화면도 같은 거름 — `editable`). 곁에 글이 없어 보기 모드 알림 칸의 틈도 서지 않는다. — `tests/test_space_floor_state_page.py::test_losing_the_right_to_edit_drops_the_draft_and_says_how_many_floors` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
   - 같음 화면 값 `count_before_page` = `0`
   - 같음 화면 값 `marks_before_page` = `{}`
   - 안 보임 화면 값 `space_floor_state_editing_v1`

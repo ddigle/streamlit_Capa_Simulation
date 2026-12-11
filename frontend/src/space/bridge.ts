@@ -8,6 +8,7 @@
 // 아래에서도 서게: js 는 Blob 주소 대신 같은 출처 파일(창구가 지문 붙은 주소로 냄)로 부르고, css 는 <style> 대신 만든
 // 서식표(adoptedStyleSheets — 지원하지 않는 브라우저만 <style>)로 단다. 편집기가 받는 것(뿌리 · data · 콜백)은 같다.
 import { API_PREFIX, getJson } from '../api/client.ts'
+import { throughWatch } from '../api/lostAnswer.ts'
 
 /** 창구 등록 글 — html · css · 지문 · 모듈 주소(`/api/v1` 아래, 지문이 들어 있다). */
 export type EditorAssets = { html: string; css: string; digest: string; module: string }
@@ -60,19 +61,27 @@ export type ModuleImporter = (url: string) => Promise<unknown>
 
 const browserImport: ModuleImporter = (url) => import(/* @vite-ignore */ url)
 
-/** 같은 출처 주소의 등록 js 를 모듈로 불러오는 길을 짓는다(지문마다 한 번 — 실패하면 다음에 다시). */
+/** 같은 출처 주소의 등록 js 를 모듈로 불러오는 길을 짓는다(지문마다 한 번 — 실패하면 다음에 다시). 파일을 받지 못하면(동적 import 는
+ *  fetch 감싸개를 지나지 않는다) 같은 주소를 감싸개로 다시 받아 다른 창구 요청과 같은 쉬운 한 문장 · 세션 띠 표지로 바꾼다
+ *  (api/lostAnswer `throughWatch` — 편집기 자리에 브라우저 영어 원문이 남지 않게). */
 export function sameOriginLoader(importer: ModuleImporter = browserImport): ModuleLoader {
   const cache = new Map<string, Promise<EditorModule>>()
   return (assets) => {
     const known = cache.get(assets.digest)
     if (known) return known
-    const loading = importer(moduleUrl(assets)).then((loaded: unknown) => {
-      const candidate = loaded as Partial<EditorModule> | null
-      if (!candidate || typeof candidate.default !== 'function') {
-        throw new Error('JS module does not have a default export function.')
-      }
-      return candidate as EditorModule
-    })
+    const url = moduleUrl(assets)
+    const loading = importer(url).then(
+      (loaded: unknown) => {
+        const candidate = loaded as Partial<EditorModule> | null
+        if (!candidate || typeof candidate.default !== 'function') {
+          throw new Error('JS module does not have a default export function.')
+        }
+        return candidate as EditorModule
+      },
+      async (error: unknown) => {
+        throw await throughWatch(url, error)
+      },
+    )
     cache.set(assets.digest, loading)
     loading.catch(() => cache.delete(assets.digest))
     return loading

@@ -82,6 +82,7 @@ def payload() -> dict[str, Any]:
             "refreshTip": sso_identity.REFRESH_TIP,
             **shell_texts.SESSION_TEXT,
         },
+        "readPosts": list(shell_texts.READ_POSTS),
         "notice": {key: alert_center.TEXT[key] for key in NOTICE_TEXT_KEYS},
     }
 

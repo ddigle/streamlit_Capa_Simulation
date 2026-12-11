@@ -46,7 +46,7 @@
 - **되살아난 초안의 거름**(`settle_floor_state_draft` — FAB 회차마다 토글을 그리기 전): 등급 · 설비
   시나리오(`space_edit_mode`) · 샘플 화면 때문에 더는 고칠 수 없으면 초안을 버리고, 다른 화면에서
   돌아온 회차(토글 위젯 상태가 없음)에 그 사이 남의 저장이 보이면 초안을 최신 저장본으로 다시 세운다
-  — 둘 다 바뀐 층이 있었으면 Space 가 회차 끝에 그 수를 알림 칸 · 알림창으로 알리고 앱 전체를 한 번
+  — 둘 다 바뀐 층이 있었으면 Space 가 회차 끝에 그 수를 알림창 · Alarm 으로만 알리고 앱 전체를 한 번
   다시 돈다(머리 점 · 칩은 페이지보다 먼저 섰다). 화면에 머문 채 남이 저장하면 전처럼 「저장」 이
   거부하며 다시 세운다. 공식 설비 시나리오 안의 리비전만 바뀐 것은 거르지 않는다 — 층 사용은
   리비전과 무관하다(S6).
@@ -491,7 +491,7 @@ def settle_floor_state_draft(states: FloorStates, *, editable: bool) -> str | No
     알림을 이미 담아 빈 글)을 돌려준다. 화면 탭 점 · 머리 변경 칩 · 테마 표지는 페이지보다 먼저 옛
     초안으로 섰으므로 부르는 쪽은 회차 끝(위젯을 모두 그린 뒤)에 그 글을 `queue_floor_state_notice`
     로 담고 앱 전체를 한 번 다시 돈다(입력 비가동 `_settle_draft` 와 같은 까닭) — 글은 다시 돈
-    회차의 층 목록 알림 칸 · 알림창에 한 번 선다. 다시 돈 회차는 거를 것이 없어 되풀이되지 않는다.
+    회차의 알림창 · Alarm 에 한 번 선다. 다시 돈 회차는 거를 것이 없어 되풀이되지 않는다.
     버린 것이 없으면 None 이다.
 
     글을 돌려주는 것은 바뀐 층이 있던 초안을 통째로 버리거나 저장으로 걷은 회차뿐이라, 다시 도는
@@ -518,9 +518,10 @@ def settle_floor_state_draft(states: FloorStates, *, editable: bool) -> str | No
 
 def queue_floor_state_notice(text: str) -> None:
     """`settle_floor_state_draft` 가 돌려준 글을 층 목록 알림 칸에 담는다(빈 글은 담지 않는다) —
-    다음 회차 알림 칸이 곁 경고와 알림창으로 한 번 낸다."""
+    다음 회차에 알림창 · Alarm 으로만 한 번 낸다. 그 자리에 고칠 입력이 없는 상태 글이라 층 목록
+    곁에는 그리지 않는다(설계 규칙 UI-NTF-03)."""
     if text:
-        _notice("warning", text)
+        _notice("warning", text, popup_only=True)
 
 
 def floor_open_confirm() -> str:
@@ -759,13 +760,15 @@ def _risky(
     return tuple(risky)
 
 
-def _notice(kind: FlashKind, text: str) -> None:
-    """성공 밖의 알림(충돌·저장 오류·바뀐 층 없음)을 담는다 — 다음 회차 알림 칸이 한 번 그린다."""
+def _notice(kind: FlashKind, text: str, *, popup_only: bool = False) -> None:
+    """성공 밖의 알림(충돌·저장 오류·바뀐 층 없음)을 담는다 — 다음 회차 알림 칸이 한 번 그린다.
+    `popup_only` 면 곁에 그리지 않고 알림창 · Alarm 에만 낸다."""
     queue_flash(
         NOTICE_KEY,
         markdown_safe_tildes(text),
         kind=kind,
         icon=":material/sync_problem:" if kind == "warning" else None,
+        popup_only=popup_only,
     )
 
 
@@ -1059,11 +1062,12 @@ def _render_notices(*, lead_px: int = 0) -> None:
     (2026-10-26 E2E 5회차).
 
     `lead_px` 는 칸에 글이 서는 회차에만 그 앞에 두는 띄움이다 — 틈 없는 칸에서 경고가 위 줄에
-    붙지 않게 하고, 글이 없는 칸은 높이 없이 둔다(성공 · 안내는 알림창으로만 가 칸에 서지
-    않는다)."""
+    붙지 않게 하고, 글이 없는 칸은 높이 없이 둔다(성공 · 안내 · 버린 초안은 알림창으로만 가 칸에
+    서지 않는다)."""
     queued = pending_flash(NOTICE_KEY)
     held = None if queued is not None else _refused_just_now()
-    if lead_px and (held is not None or (queued is not None and queued.kind in BESIDE_KINDS)):
+    beside = queued is not None and queued.kind in BESIDE_KINDS and not queued.popup_only
+    if lead_px and (held is not None or beside):
         st.space(lead_px)
     slot = render_flash(FLASH_KEY, NOTICE_KEY)
     if held is not None:

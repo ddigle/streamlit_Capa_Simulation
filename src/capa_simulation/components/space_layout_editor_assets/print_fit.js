@@ -1020,15 +1020,22 @@ function printMarkPt(fontSize, minPt) {
   return Math.max(chosen, minPt)
 }
 
-// 인쇄 전용 문서의 쪽 서식 — 그 문서만의 용지 · 여백 0(앱 전역 인쇄 여백과 부딪히지 않는다). 쪽 안 여백은 도면 자리가 들인다.
+// 종이 위 자리 box {left, top, w, h}(mm) → 쪽 칸(`.lp-sheet`)에 견준 % 자리 글. 쪽 칸이 인쇄 쪽을 그대로 채우므로 1mm 가 종이의
+// 1mm 로 찍히지 않는 인쇄(브라우저가 문서를 줄이거나 용지가 어긋날 때)에도 도면 · 제목 칸이 쪽을 따라가 여백 안을 다 쓴다.
+function printPlace(sheet, box) {
+  const part = (value, whole) => `${+((100 * value) / whole).toFixed(4)}%`
+  return `left:${part(box.left, sheet.w)};top:${part(box.top, sheet.h)};width:${part(box.w, sheet.w)};height:${part(box.h, sheet.h)}`
+}
+
+// 인쇄 전용 문서의 쪽 서식 — 그 문서만의 용지 · 여백 0(앱 전역 인쇄 여백과 부딪히지 않는다). 쪽 칸은 mm 가 아니라 인쇄 쪽의
+// 100%(뿌리까지 높이 100%)이고, 쪽 안 여백은 도면 자리(`printPlace`)가 들인다.
 function printPageCss(sheet) {
-  const w = `${+sheet.w.toFixed(2)}mm`
-  const h = `${+sheet.h.toFixed(2)}mm`
   return [
-    `@page { size: ${w} ${h}; margin: 0; }`,
+    `@page { size: ${+sheet.w.toFixed(2)}mm ${+sheet.h.toFixed(2)}mm; margin: 0; }`,
     'html, body { margin: 0; padding: 0; background: #fff; }',
+    'html, body, .lp-root { width: 100%; height: 100%; }',
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
-    `.lp-sheet { position: relative; width: ${w}; height: ${h}; overflow: hidden; break-after: page; }`,
+    '.lp-sheet { position: relative; width: 100%; height: 100%; overflow: hidden; break-after: page; }',
     '.lp-sheet:last-child { break-after: auto; }',
     '.lp-sheet > svg { position: absolute; display: block; overflow: hidden; }',
   ].join('\n')

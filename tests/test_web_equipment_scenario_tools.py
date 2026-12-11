@@ -492,6 +492,23 @@ def test_the_popup_save_refuses_without_a_draft(world: Any) -> None:
     assert answer["data"]["refused"]["message"] == "저장할 설비 편집본이 없습니다."
 
 
+def test_a_popup_save_pressed_again_after_a_lost_answer_writes_once(world: Any) -> None:
+    """팝업 「설비 데이터 저장」 의 답을 못 받은 화면은 다시 누를 때 새 열쇠를 싣는다 — 저장은 그 탭
+    편집본을 쓰고 버리므로 둘째 누름은 쓰지 않고 「저장할 설비 편집본이 없습니다」 로 거절된다(같은
+    누름이 두 번 저장되지 않는다). 같은 열쇠로 다시 오면 첫 답을 그대로 받는다."""
+    app, repository = world
+    _master_memo(app)
+    before = len(repository.list_revisions())
+    _status, first = _post(app, "/equipment-scenarios/save", {"note": ""}, key="popup-save-first")
+    assert first["data"]["saved"] is True, first
+    assert len(repository.list_revisions()) == before + 1
+    _status, again = _post(app, "/equipment-scenarios/save", {"note": ""}, key="popup-save-again")
+    assert again["data"]["refused"]["message"] == "저장할 설비 편집본이 없습니다.", again
+    _status, replay = _post(app, "/equipment-scenarios/save", {"note": ""}, key="popup-save-first")
+    assert replay["data"] == first["data"]
+    assert len(repository.list_revisions()) == before + 1
+
+
 def test_a_stale_popup_save_offers_loading_the_latest_beside_the_warning(world: Any) -> None:
     """옛 리비전 쌍(r1)을 든 탭이 설비 마스터 편집본을 세운 뒤 팝업 「저장」 — 낡음 경고와 「최신 r2
     불러오기(변경 버림)」 가 선다(지금 `_render_save`)."""

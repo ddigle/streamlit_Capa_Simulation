@@ -2,7 +2,7 @@
 // 표가 맨 위라 왼쪽 시나리오 표 머리와 윗선이 같다) · 「선택한 리비전 불러오기」 · 「공식으로 지정…」(관리자부터) · 결과 칸 · 「보관…」 → 보관 칸(확인 체크 · 「보관 실행」,
 // 최신 공식이면 잠금 · 까닭 풍선). 쓰는 차례로 짠다 — 불러오기가 먼저, 보관은 아래(UI-LAY-06).
 import { useQueryClient } from '@tanstack/react-query'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { postJson, type ListDraft, type Notice, type RevisionsBlock, type ScenarioView } from '../../api/scenarioMgmt.ts'
 import type { Cell } from '../../api/types.ts'
 import { Caption, Checkbox, Notice as Place, StButton } from '../../ui/stlike/stlike.tsx'
@@ -38,6 +38,14 @@ export function DetailPanel(props: {
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [archiveConfirm, setArchiveConfirm] = useState(false)
   const [archiveFailure, setArchiveFailure] = useState<string | null>(null)
+  // 이 칸이 보이는 동안 참 — 보내는 중인 칸 고침을 기다리다 화면을 옮기면(<Activity hidden>) 그 불러오기를 그만둔다(loadRevision wanted).
+  const present = useRef(true)
+  useEffect(() => {
+    present.current = true
+    return () => {
+      present.current = false
+    }
+  }, [])
   if (!revisions) return null
   const picked = revisions.picked
   const rows = rowsOf(revisions)
@@ -54,10 +62,10 @@ export function DetailPanel(props: {
     }
     setBusy(true)
     setFailure(null)
-    const failed = await loadRevision(queryClient, owner, picked, gated)
+    const failed = await loadRevision(queryClient, owner, picked, gated, () => present.current)
     setBusy(false)
     if (failed) setFailure(failed)
-    else setDraft({ ...draft, picked: null })
+    else if (present.current) setDraft({ ...draft, picked: null })
   }
 
   const archive = async () => {

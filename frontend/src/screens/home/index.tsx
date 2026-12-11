@@ -7,11 +7,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
-import { EDITS_KEY, needsDiscard, type ScenarioEditsState } from '../../api/scenarioEdits.ts'
+import { activateLoaded, EDITS_KEY, needsDiscard, type ScenarioEditsState } from '../../api/scenarioEdits.ts'
 import { noticeAlert } from '../../api/scenarioMgmt.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions } from '../../api/types.ts'
 import { PlotlyFigure, type FigurePayload } from '../../charts/index.ts'
+import { settleAllSenders } from '../../grid/history/sender.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { homeStore, useHome } from '../../state/home.ts'
@@ -208,6 +209,8 @@ export default function Home() {
           queryFn: () => getJson<ScenarioEditsState>(`/scenario-edits/state${revision ? `?source=revision:${revision}` : ''}`),
           staleTime: 0,
         })
+      // 편집 표가 보내는 중인 칸 고침이 서버에 닿은 뒤 편집 상태를 묻는다 — 닿기 전에 불러오면 늦게 닿은 고침이 다시 연 표에 없는 편집으로 남는다.
+      await settleAllSenders()
       // 칠한 칩(이미 보는 Case)은 편집이 없으면 아무것도 하지 않는다 — 다시 불러오면 조회기간 · 공정 필터가 리비전 프리셋으로 돌아간다.
       if (chip.painted && !needsDiscard(await edits())) return
       const answer = await checkChip(index, chip.target)
@@ -223,7 +226,7 @@ export default function Home() {
         openScenarioPopupOn(answer.scenario_id, answer.revision_id)
         return
       }
-      appStore.getState().activate(answer.revision_id, answer.period)
+      activateLoaded(queryClient, { revision_id: answer.revision_id, period: answer.period })
       say(answer.notices)
       await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
     } catch (failure) {

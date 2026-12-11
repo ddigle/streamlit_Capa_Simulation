@@ -1,5 +1,8 @@
-// Purpose: 시험 — 편집기 섬 이음매(mountShell).
-import { afterEach, describe, expect, it, vi } from 'vitest'
+// Purpose: 시험 — 편집기 섬 이음매(mountShell · 모듈 부르기 — 받지 못한 모듈 파일은 fetch 감싸개와 같은 글).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { bandStore } from '../api/sessionBand.ts'
+import { watchFetch } from '../api/writeWatch.ts'
+import { SESSION } from '../text/gen/session.ts'
 import {
   IslandBridge,
   mountShell,
@@ -63,6 +66,56 @@ describe('sameOriginLoader', () => {
     await expect(load(ASSETS)).rejects.toThrow('default export')
     await expect(load(ASSETS)).resolves.toHaveProperty('default')
     expect(importer).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('sameOriginLoader — 모듈 파일을 받지 못함', () => {
+  /** 다시 받기가 지나는 fetch — 앱과 같은 감싸개를 씌운 가짜 망. */
+  function network(answer: () => Promise<Response> | Response) {
+    const raw = vi.fn<typeof fetch>(async () => answer())
+    vi.stubGlobal('fetch', watchFetch(raw))
+    return raw
+  }
+  const unloadable = () => vi.fn<(url: string) => Promise<unknown>>(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /api/v1/space/editor/module/abc123.js')))
+
+  beforeEach(() => {
+    bandStore.setState({ band: { kind: 'none' }, suspect: null, silentSince: null, serial: 0 })
+  })
+
+  it('망 끊김 — 같은 주소를 감싸개로 다시 받아 브라우저 원문 대신 읽기 글 · 세션 띠 표지도 그 길로', async () => {
+    const raw = network(() => Promise.reject(new TypeError('Failed to fetch')))
+    const load = sameOriginLoader(unloadable())
+    await expect(load(ASSETS)).rejects.toMatchObject({ message: SESSION.texts.lostRead, kind: 'lost' })
+    expect(raw.mock.calls.map((call) => String(call[0]))).toEqual(['/api/v1/space/editor/module/abc123.js'])
+    expect(bandStore.getState().suspect).toBe('network')
+  })
+
+  it('문지기의 401 — 세션 끝 글(세션 띠가 고르는 그 글)', async () => {
+    network(() => new Response('login required', { status: 401, headers: { [SESSION.headers.reason]: 'other' } }))
+    await expect(sameOriginLoader(unloadable())(ASSETS)).rejects.toMatchObject({ message: SESSION.bands.other.notice })
+    expect(bandStore.getState().band.kind).toBe('login')
+  })
+
+  it('시작 임시 응답(재시작 중 200 안내 쪽) — 읽기 글', async () => {
+    network(() => new Response('<!doctype html>', { status: 200, headers: { 'Content-Type': 'text/html', [SESSION.headers.stage]: '1' } }))
+    await expect(sameOriginLoader(unloadable())(ASSETS)).rejects.toMatchObject({ message: SESSION.texts.lostRead })
+  })
+
+  it('다시 받은 답이 앱의 답이면(그 사이 끊겼던 것) 읽기 글 — 다음 부름은 다시 받는다', async () => {
+    network(() => new Response('export default () => {}', { status: 200, headers: { 'Content-Type': 'text/javascript', 'X-Capa-Api': '1' } }))
+    const importer = unloadable()
+    const load = sameOriginLoader(importer)
+    await expect(load(ASSETS)).rejects.toMatchObject({ message: SESSION.texts.lostRead })
+    importer.mockResolvedValueOnce({ default: () => undefined })
+    await expect(load(ASSETS)).resolves.toHaveProperty('default')
+  })
+
+  it('받은 뒤 모듈 안에서 난 오류(TypeError 밖)는 다시 받지 않고 그대로', async () => {
+    const raw = network(() => Promise.reject(new TypeError('Failed to fetch')))
+    const broken = new SyntaxError('Unexpected token')
+    const load = sameOriginLoader(vi.fn<(url: string) => Promise<unknown>>(() => Promise.reject(broken)))
+    await expect(load(ASSETS)).rejects.toBe(broken)
+    expect(raw).not.toHaveBeenCalled()
   })
 })
 

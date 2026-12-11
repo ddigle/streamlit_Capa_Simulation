@@ -109,6 +109,8 @@ export function GridTab(props: {
   const seen = useRef<string | null>(null)
   // 마지막으로 다 받은 편집본 판 · 기간(stamp) — 그 뒤 판 · 기간이 바뀌어 다시 여는 동안 앞 표를 흐린다(아래 staleMark).
   const [readStamp, setReadStamp] = useState<string | null>(null)
+  // 「다른 곳에서 바뀜」 거절을 받은 횟수 — 표를 다시 열어 그 답의 편집본 칸(지금 판)을 받는다(쥔 판으로 다시 누르면 또 거절된다).
+  const [refusals, setRefusals] = useState(0)
 
   const take = useCallback(
     (reply: GridReply) => {
@@ -127,8 +129,9 @@ export function GridTab(props: {
     [onWs, texts.title],
   )
 
-  // 보일 때 · 편집본 판이나 기간 · 공용 표시순서가 바뀌었을 때 그 표 편집본을 다시 연다(같은 양식이면 서버가 같은 초안을 돌려주고,
-  // 줄 차례만 바뀐 양식이면 초안을 제 업무 키 줄에 둔 채 새 차례로 — 지금 화면은 다음 회차에 새 차례 양식을 그린다).
+  // 보일 때 · 편집본 판이나 기간 · 공용 표시순서가 바뀌었을 때 · 「다른 곳에서 바뀜」 거절을 받았을 때 그 표 편집본을 다시 연다(같은
+  // 양식이면 서버가 같은 초안을 돌려주고, 줄 차례만 바뀐 양식이면 초안을 제 업무 키 줄에 둔 채 새 차례로 — 지금 화면은 다음 회차에 새
+  // 차례 양식을 그린다).
   const stamp = gridStamp(ws, period)
   useEffect(() => {
     if (!visible || seen.current === stamp) return
@@ -154,7 +157,8 @@ export function GridTab(props: {
       // 답이 오기 전에 걷혔으면(탭 · 화면을 옮김) 다음에 보일 때 다시 연다 — 버린 답 때문에 앞 표가 흐린 채 남지 않게.
       if (!settled && seen.current === stamp) seen.current = null
     }
-  }, [visible, stamp, ws.ws, table, period, take])
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- refusals 는 거절이 seen 을 비운 표지다.
+  }, [visible, stamp, ws.ws, table, period, take, refusals])
 
   // 화면 · 탭이 숨으면 열린 팝업을 잊는다 — 닫지 않고 떠난 팝업이 돌아와 저절로 뜨지 않게(지금 forget_page_dialogs).
   useEffect(() => {
@@ -180,6 +184,7 @@ export function GridTab(props: {
       setNotice({ text, kind: 'error', icon: 'error' })
       if (error instanceof PlanApiError && (error.code === 'stale' || error.code === 'stale_ws' || error.code === 'stale_grid')) {
         seen.current = null
+        setRefusals((count) => count + 1)
       }
     },
     [],
