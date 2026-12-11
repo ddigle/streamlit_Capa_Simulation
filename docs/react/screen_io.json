@@ -21005,6 +21005,12 @@
     },
     {
      "layer": "바탕",
+     "module": "server_life",
+     "function": "current",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
      "module": "settings",
      "function": "editor_scopes_enabled",
      "sites": 1
@@ -25503,6 +25509,7 @@
     "src/capa_simulation/scenario_registration.py",
     "src/capa_simulation/scenario_state.py",
     "src/capa_simulation/screen_links.py",
+    "src/capa_simulation/server_life.py",
     "src/capa_simulation/session_slot.py",
     "src/capa_simulation/settings.py",
     "src/capa_simulation/shared_process.py",
@@ -26436,6 +26443,18 @@
      "module": "io.container_start_report",
      "function": "read_container_start_report",
      "sites": 1
+    },
+    {
+     "layer": "입출력",
+     "module": "io.container_start_report",
+     "function": "report_path",
+     "sites": 2
+    },
+    {
+     "layer": "입출력",
+     "module": "io.container_start_report",
+     "function": "utc_timestamp",
+     "sites": 2
     },
     {
      "layer": "입출력",
