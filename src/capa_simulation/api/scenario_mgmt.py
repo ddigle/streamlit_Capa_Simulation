@@ -1432,8 +1432,9 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
     """「신규 시나리오 저장」(복제) — 원본은 요청 `source`(올라와 있는 리비전)에 이 탭이 그 위에
     쥔 저장 안 한 편집본(`scenario_save.drafts_on`)을 얹은 것. 지금 `_render_clone` 차례: 빈 필수 칸
     한 번에 → 계산 검사(`revision_save_verdict`) → 저장 → 실은 편집본 버림. 그 탭이 그 리비전을
-    불러온 기록이 없으면(`scenario_save.load_forgotten` — 서버가 다시 섰다) 쓰지 않고 사이드바
-    저장과 같은 글로 거절한다 — 얹을 편집본이 사라졌을 수 있어 서면 편집이 저장된 줄 안다."""
+    불러온 기록이 없으면(`scenario_save.load_forgotten` — 서버가 다시 섰다 · 수명이 편집을 버렸다)
+    쓰지 않고 사이드바 저장과 같은 글로 거절한다 — 얹을 편집본이 사라졌을 수 있어 서면 편집이 저장된
+    줄 안다."""
     from capa_simulation.api import scenario_edits, scenario_save
     from capa_simulation.api.production_plan import PlanError
     from capa_simulation.auth import grades

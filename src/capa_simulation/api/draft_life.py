@@ -13,7 +13,9 @@
 - **버림**: 마지막 고침 뒤 `ttl_seconds()`(기본 24시간 — 환경 변수 `CAPA_WEB_DRAFT_TTL_HOURS` 한
   곳)가 지나면 그 탭의 편집본을 한꺼번에 버린다(버리기 창구들과 같은 길 — `FORGET_HOOKS` · 표 초안 ·
   설비 편집본 곁 칸). 버리면 사라지는 것이 없는 편집본(열기만 한 것)은 그 탭이 같은 시간 동안 아무
-  요청도 하지 않았을 때만 말없이 버린다(쓰는 중인 탭의 번호를 빼앗지 않게).
+  요청도 하지 않았을 때만 말없이 버린다(쓰는 중인 탭의 번호를 빼앗지 않게). 시나리오 편집을 버렸으면
+  그 탭의 불러온 기록도 지운다(`scenario_edits.forget_load`) — 다시 불러올 때까지 저장 · 복제가
+  서버가 다시 선 뒤와 같은 글로 막힌다(화면에 남은 편집 값 없이 서지 않게).
 - **언제 보나**: 요청마다 그 탭 몫을 처리기 **앞에서** 본다 — 새로고침 이어 쓰기 · 다시 열기가 버릴
   편집본을 되살리지 않게(만료 전이면 이어 쓰고 뒤면 새로). 닫힌 탭 몫은 가벼운 주기
   (`SWEEP_SECONDS`)로 어느 요청이든 들어올 때 스레드 풀에서 한 번 훑는다. 그 탭에 처리 중인
@@ -382,6 +384,13 @@ def _expire(key: Key, now: float) -> Expired | None:
         sources = {} if held is None else {held.edit_id: held.revision_id}
         dropped = held_ids(user, tab)
         drop_tab(user, tab)
+        if "scenario" in lost:
+            # 버린 시나리오 편집 값이 화면에 남아 있을 수 있다 — 그 탭의 불러온 기록도 지워 저장 ·
+            # 복제가 편집 없이 서지 않고 서버가 다시 선 뒤와 같은 글로 막히게 한다(잃을 것 없이
+            # 말없이 버린 탭 · 설비 편집만 버린 탭은 화면이 리비전 그대로라 기록을 둔다).
+            from capa_simulation.api import scenario_edits
+
+            scenario_edits.EDITS.forget_load(user, tab)
         if tab == NO_TAB:
             # 탭 머리 없이 연 편집본(도구 · 시험) — 알릴 탭이 없다.
             with BOOK.lock:
