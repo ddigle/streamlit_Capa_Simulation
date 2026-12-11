@@ -115,9 +115,18 @@ export function saveScenarioRevision(
 
 /** 불러오기 확인 창구를 부른다 — 열린 편집 표가 보내는 중인 칸 고침이 서버에 닿은 뒤에 묻는다(닿기 전이면 서버가 그 고침을 버릴 편집으로
  *  보지 못해 확인 없이 불러오고, 늦게 닿은 고침이 다시 연 표에는 없는 적용 전 편집으로 남는다). 그 사이 닿은 고침으로 서버가 확인 없는
- *  불러오기를 거절하면(unsaved_edits) 편집 상태를 다시 받아 「변경을 버리고 불러오기」 확인 칸이 서게 하고 거절을 그대로 던진다. */
-export async function confirmLoad(queryClient: QueryClient, scenario: string | null, revision: string, discard: boolean): Promise<Activation> {
+ *  불러오기를 거절하면(unsaved_edits) 편집 상태를 다시 받아 「변경을 버리고 불러오기」 확인 칸이 서게 하고 거절을 그대로 던진다.
+ *  기다리는 동안 누른 자리가 걷혔으면(팝업을 닫음 · 화면을 옮김 — `wanted` 가 거짓) 묻지 않고 null 이다 — 걷은 뒤 고친 칸까지 늦은
+ *  「변경을 버리고 불러오기」 가 버리지 않게. */
+export async function confirmLoad(
+  queryClient: QueryClient,
+  scenario: string | null,
+  revision: string,
+  discard: boolean,
+  wanted: () => boolean = () => true,
+): Promise<Activation | null> {
   await settleAllSenders()
+  if (!wanted()) return null
   try {
     return await fetchActivation(scenario, revision, discard)
   } catch (error) {

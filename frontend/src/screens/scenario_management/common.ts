@@ -67,15 +67,18 @@ export function goToScreen(path: string, href: string, pick?: { key: string; val
 export const DISCARD_REFUSAL = '저장하지 않은 편집이 있습니다 — 「변경을 버리고 불러오기」를 체크해야 불러옵니다.'
 
 /** 리비전 불러오기 — 서버가 막힘 · 소속을 보고(쓰기 없음) 통과하면 이 탭의 리비전 · 조회기간을 바꾼다. `discard` 면
- *  (「변경을 버리고 불러오기」 를 체크한 누름) 서버 편집본을 먼저 버린다. 실패 글을 돌려준다(그 자리 곁 거부). */
+ *  (「변경을 버리고 불러오기」 를 체크한 누름) 서버 편집본을 먼저 버린다. 실패 글을 돌려준다(그 자리 곁 거부). 보내는 중인 칸 고침을
+ *  기다리는 동안 누른 자리가 걷혔으면(`wanted` 가 거짓) 아무것도 하지 않고 null 이다. */
 export async function loadRevision(
   queryClient: QueryClient,
   scenario: string | null,
   revision: string,
   discard = false,
+  wanted?: () => boolean,
 ): Promise<string | null> {
   try {
-    const done = await confirmLoad(queryClient, scenario, revision, discard)
+    const done = await confirmLoad(queryClient, scenario, revision, discard, wanted)
+    if (!done) return null
     if (discard) await discardScenarioEdits(queryClient)
     activateLoaded(queryClient, done)
     announce(done.notices)

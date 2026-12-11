@@ -1,4 +1,4 @@
-// Purpose: 시험 — 칸 고침 요청이 서버에 닿기 전에 같은 리비전을 다시 불러오면, 불러오기가 그 고침이 닿기를 기다린 뒤 판정해 확인 없이는 서지 않는다(표에 안 보이는 편집이 서버에 남지 않게).
+// Purpose: 시험 — 칸 고침 요청이 서버에 닿기 전에 같은 리비전을 다시 불러오면, 불러오기가 그 고침이 닿기를 기다린 뒤 판정해 확인 없이는 서지 않는다(표에 안 보이는 편집이 서버에 남지 않게). 기다리는 동안 누른 자리를 걷으면(팝업 닫음 · 칸 숨음) 그만둔다.
 // 가짜 서버는 칸 고침(op)의 답을 시험이 풀 때까지 붙든다. 서버가 그 고침을 받으면 「적용 전 편집」 이 생기고, 확인 없는 불러오기를 거절한다(api/scenario_mgmt
 // activation_route — unsaved_edits).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -32,6 +32,7 @@ class FakeServer {
   drafts = 0
   /** 서버가 받은 적용 전 칸 수. */
   pending = 0
+  discards = 0
   activations: { discard: boolean; status: number; pendingSeen: number }[] = []
   private held: (() => void)[] = []
 
@@ -63,6 +64,7 @@ class FakeServer {
       return [200, { unsaved: false, pending: this.pending ? [`기준 정보 · UPEH ${this.pending}칸`] : [], can_save: false, texts: { modes: ['불러오기', '새 리비전 저장'], discard: '변경을 버리고 불러오기', discard_lock: '체크하세요', pending_notice: '' } }]
     }
     if (method === 'POST' && path === '/scenario-edits/discard') {
+      this.discards += 1
       this.pending = 0
       return [200, { discarded: true }]
     }
@@ -156,6 +158,52 @@ describe('칸 고침이 서버에 닿기 전에 누른 불러오기', () => {
     await act(async () => server.release())
     await act(async () => done)
     expect(failed).toBe(REFUSAL)
+    expect(appStore.getState().loads).toBe(0)
+  })
+
+  it('기다리다 팝업을 닫으면 그 「변경을 버리고 불러오기」 는 서지 않는다 — 닫은 뒤 고친 칸이 남는다', async () => {
+    server.pending = 1
+    const popup = (open: 'scenario' | null) => (
+      <QueryClientProvider client={client}>
+        <ReferenceData />
+        <ConditionPopups open={open} activeScreen="reference_data" onClose={() => {}} onGo={() => {}} />
+      </QueryClientProvider>
+    )
+    const view = render(popup('scenario'))
+    await waitFor(() => expect(view.queryByTestId('edit-grid')).not.toBeNull())
+    await waitFor(() => expect(discardBox()).not.toBeNull())
+    await act(async () => fireEvent.click(view.getByTestId('edit-grid')))
+    await waitFor(() => expect(server.holding()).toBe(1))
+    await act(async () => fireEvent.click(discardBox()!.querySelector('input')!))
+    await act(async () => fireEvent.click(loadButton()!))
+    // 기다리다 팝업을 닫고 칸을 하나 더 고친다(같은 보내기 장치 — 앞 요청의 답 뒤에 간다).
+    view.rerender(popup(null))
+    await act(async () => fireEvent.click(view.getByTestId('edit-grid')))
+    await act(async () => server.release())
+    await waitFor(() => expect(server.holding()).toBe(1))
+    await act(async () => server.release())
+    await waitFor(() => expect(server.pending).toBe(3))
+    await act(async () => {
+      for (let k = 0; k < 10; k += 1) await Promise.resolve()
+    })
+    expect(server.activations).toEqual([])
+    expect(server.discards).toBe(0)
+    expect(appStore.getState().loads).toBe(0)
+  })
+
+  it('시나리오 관리 「불러오기」 도 기다리는 동안 그 칸이 숨으면 묻지도 버리지도 않는다', async () => {
+    server.pending = 1
+    const view = show(<ReferenceData />)
+    await waitFor(() => expect(view.queryByTestId('edit-grid')).not.toBeNull())
+    await act(async () => fireEvent.click(view.getByTestId('edit-grid')))
+    await waitFor(() => expect(server.holding()).toBe(1))
+    let shown = true
+    const done = loadRevision(client, 's1', 'r3', true, () => shown)
+    shown = false
+    await act(async () => server.release())
+    expect(await done).toBeNull()
+    expect(server.activations).toEqual([])
+    expect(server.discards).toBe(0)
     expect(appStore.getState().loads).toBe(0)
   })
 })
