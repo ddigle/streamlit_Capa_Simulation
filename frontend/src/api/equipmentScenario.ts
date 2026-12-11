@@ -248,6 +248,10 @@ export function followPair(
   adoptPair(queryClient, { scenario: follow.scenario_id, revision: follow.schedule_revision_id })
 }
 
+/** 같은 쌍을 버릴 편집 없이 다시 불러왔다 — 쌍 · 편집 세대가 그대로라 설비 마스터가 다시 짓지 않으므로 쥔 편집본 번호를 다시 열게 알린다.
+ *  서버에 버릴 편집이 없다는 답은 그 번호가 살아 있다는 뜻이 아니다(서버가 다시 섬) — 살아 있으면 같은 편집본이 와 적용 전 편집이 남는다. */
+export const EQUIPMENT_RELOADED_EVENT = 'capa-equipment-pair-reloaded'
+
 /** 쌍을 옮긴다 — 미저장 편집을 버리라고 했으면 서버 편집본을 먼저 버리고, 설비 화면 · 계산 값을 새 쌍으로 다시 받게 한다
  *  (사이드바 팝업 「불러오기」 · 「최신 rN 불러오기(변경 버림)」 과 설비 마스터 저장 구획의 같은 단추 — 지금 select_equipment_scenario). */
 export async function moveEquipmentPair(
@@ -264,7 +268,11 @@ export async function moveEquipmentPair(
     await discardEquipmentEdits()
     appStore.getState().bumpEdits()
   }
+  const held = appStore.getState().equipment
   appStore.getState().setEquipment({ scenario: done.scenario_id, revision: done.schedule_revision_id })
+  if (!discard && held?.scenario === done.scenario_id && held.revision === done.schedule_revision_id) {
+    window.dispatchEvent(new Event(EQUIPMENT_RELOADED_EVENT))
+  }
   await queryClient.invalidateQueries({ predicate: (query) => !PAIR_STABLE_KEYS.has(String(query.queryKey[0])) })
   alertsStore.getState().ingest(done.notices.map(noticeAlert), currentPage())
 }

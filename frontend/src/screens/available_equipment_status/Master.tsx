@@ -11,7 +11,7 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
-import { followPair, moveEquipmentPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
+import { EQUIPMENT_RELOADED_EVENT, followPair, moveEquipmentPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
 import { newIdempotencyKey } from '../../api/write.ts'
 import type { AlertNote } from '../../api/types.ts'
@@ -209,8 +209,9 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     }
   }, [])
 
-  // 편집본을 연다 — 화면이 보일 때마다(살려 둔 화면은 effect 가 다시 돈다) 그리고 같은 탭의 다른 요청이 설비 편집본을 새 저장본에서
-  // 다시 세워 옛 번호가 거절됐을 때(draft_moved). 편집본은 그 탭 하나(설비 마스터 · Space 배치)라 Space 가 옮긴 자리도 여기 선다.
+  // 편집본을 연다 — 화면이 보일 때마다(살려 둔 화면은 effect 가 다시 돈다), 같은 탭의 다른 요청이 설비 편집본을 새 저장본에서
+  // 다시 세워 옛 번호가 거절됐을 때(draft_moved), 같은 쌍을 버릴 편집 없이 다시 불러왔을 때(서버가 다시 서 쥔 번호를 모를 수 있다).
+  // 편집본은 그 탭 하나(설비 마스터 · Space 배치)라 Space 가 옮긴 자리도 여기 선다.
   // 다시 열 때(처음 연 뒤) 표 밖(Space 이름 바꿈 · 버리기 · 다시 세움)이 편집본을 바꿨으면(번호 · 판이 다름) 비가동 일정 작은 편집표도
   // 다시 읽는다. 바뀐 것이 없으면 다시 읽지 않는다 — 숨었다 돌아온 화면의 적용 전 편집이 그대로 남는다(R8 — 표지와 같이 산다).
   const openedOnce = useRef(false)
@@ -254,10 +255,12 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       openedOnce.current = true
     }
     window.addEventListener(DRAFT_MOVED_EVENT, onMoved)
+    window.addEventListener(EQUIPMENT_RELOADED_EVENT, onMoved)
     window.addEventListener(DRAFT_REOPENED_EVENT, onReopened)
     return () => {
       alive = false
       window.removeEventListener(DRAFT_MOVED_EVENT, onMoved)
+      window.removeEventListener(EQUIPMENT_RELOADED_EVENT, onMoved)
       window.removeEventListener(DRAFT_REOPENED_EVENT, onReopened)
     }
   }, [reopen, adopt])
