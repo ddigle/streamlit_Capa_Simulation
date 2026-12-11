@@ -37,6 +37,8 @@
   (`components/` 화면 조각 · `grade_ui` · `sso_identity`)을 부르지 않는다 — 부르면 등록이 사라져 모든 사람의 첫 화면이 「Component … is not
   registered」 로 멈춘다. 접속 등급 판정기도 여기서 꽂지 않고 `app.py` 가 매 회차 꽂는다. `tests/test_server_pre_runtime_imports.py` 가 이
   파일을 그대로 import 해 지킨다(import 줄을 시험에 옮겨 적지 않는다).
+- `src/capa_simulation/server_life.py` — 두 운영 입구(위 파일 · `api/cdep_entry.py`)가 기동 맨 앞 · 수명 훅 끝에서 부르는 정상 끝 ·
+  갑자기 끝 표지(`data/temp/server_life.json` — 결과 파일이 있을 때만, 판정은 프로세스에 한 번)와 앱 로거 stdout 처리기(WARNING).
 - `src/capa_simulation/audit/` — 접속 · 작업 감사 기록(Admin Area 「접속 · 작업 기록」). 두 DB 밖에 쌓는다 — 메모리 큐 →
   로컬 스풀 → 버킷 `audit/` 접두사의 새 객체(5장 40). 통합인증이 켜진 C-DEP 기동에서만 켜지고(`recorder.enabled()`) 꺼진 곳은
   호출 0 이다. 사건 이름 · 갈래 · 한글 표시명 · 허용 상세 키는 `audit/events.py`, 글 다듬기(줄바꿈 · 제어 문자 · 길이 · 토큰 꼴
@@ -1895,7 +1897,7 @@
   「건너뜀」(`CUSTOM_SOURCE_SKIPPED_REASON` — 실패가 아니라 `AD-01` 에 들지 않는다), 시작 스크립트 결과 파일에는 칸을 두지 않는다 + 끝 줄 「DuckDB 메모리 한도」
   — 지금 연결 설정의 한도 칸 판정 `memory_diagnostic.memory_limit_step`. 지금 판정한 줄(`live_steps` · 키 기한)이 「실패」 면 제목 판정
   `start_verdict` 와 `AD-01` 에 든다)와 「시작 때 있던
-  통합인증 환경변수」 캡션(이름만)·디스크 · pod · 한도 · DuckDB 기본값 · 다운 시간 값(`sync_fact_lines`)·깔린 판·
+  통합인증 환경변수」 캡션(이름만)·디스크 · pod · 한도 · DuckDB 기본값 · 다운 시간 값(`sync_fact_lines`)·「앞 서버 끝」(`life_line`)·깔린 판·
   토큰 파일 수정 시각·자리·실행 사용자·HOME·시작 자동 로그인이 하위 프로세스를 띄웠으면 그 진단 값 줄(「BDQ 자동 로그인 진단」 —
   `LoginStart.child`)·비어 있던 환경변수·사실 줄 끝 메모리 값 줄(`memory_diagnostic.memory_lines` — 이 프로세스의
   지금)과 그 뒤 부하 값 줄 셋(`load_diagnostic.load_lines`)·pip 출력 끝을 싣는다. 결과 파일이 없는데 CD 전용

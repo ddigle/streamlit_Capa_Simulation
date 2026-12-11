@@ -32,6 +32,11 @@ S3 키나 `managed` 가 있는 서버는 표에 동기화 줄(aws CLI · ECS 연
 (`object_sync_status.key_expiry_step` — 결과 파일은 시작 때 굳는다). 꼴이 틀릴 때만 「실패」 라 제목
 판정과 `AD-01` 에 들고, 기한이 가까운 것은 「정상」 그대로 개발자 알림 `SY-08` 이 남은 날을 알린다.
 
+**앞 서버 끝** — 동기화 사실 줄 뒤 「앞 서버 끝」 줄(`life_line`)은 이 프로세스가 기동 때 서버
+생애 표지(`server_life`)로 가른 앞 서버의 끝이다 — 정상 끝(끝난 시각) · 갑자기 끝(끝 표지 없음 ·
+그 실행의 시작 시각) · 모름(앞 표지 없음 · 읽지 못함), 이번 표지를 쓰지 못했으면 그 꼬리. 판정 ·
+알림에는 들지 않는다. 표지를 보지 않은 프로세스(`app.py` 로 뜬 자리)는 줄이 없다.
+
 **메모리** — 표 끝 「DuckDB 메모리 한도」 줄(지금 연결 설정의 한도 칸 판정 — 틀린 값이면
 「실패」 라 제목 판정 `start_verdict` 와 `AD-01` 에 든다)과 사실 줄 끝 메모리 값 줄(RSS · 세션 ·
 `cache_data` · DB 마다 DuckDB 회차 끝 표본)은 `memory_diagnostic` 이 짓는다. 둘 다 결과 파일이
@@ -85,7 +90,7 @@ import pandas as pd
 import streamlit as st
 from streamlit.elements.lib.column_types import ColumnConfig
 
-from capa_simulation import alerts
+from capa_simulation import alerts, server_life
 from capa_simulation.components import sso_identity
 from capa_simulation.components.admin_view import developer_alerts_visible
 from capa_simulation.components.bdq_login_admin import bdq_login_target
@@ -203,6 +208,8 @@ CUSTOM_SOURCE_SKIPPED_REASON = (
 )
 # pod 이름은 사내 식별값이고 이 줄은 리뷰 압축본에 옮긴다. 같은 pod 인지 가르는 데는 끝이면 족하다.
 POD_TAIL_CHARS = 5
+# 동기화 사실 줄 뒤 「앞 서버 끝」 줄의 라벨(`life_line`).
+LIFE_LABEL = "앞 서버 끝"
 
 
 def step_column_config() -> dict[str, ColumnConfig]:
@@ -425,9 +432,35 @@ def report_text(
     )
 
 
+def life_line(state: server_life.LifeState | None) -> str | None:
+    """「앞 서버 끝」 사실 줄(모듈 설명) — 표지를 보지 않은 프로세스는 None."""
+    if state is None:
+        return None
+    previous = state.previous
+    if previous.kind == server_life.END_CLEAN:
+        moment = previous.ended_at_utc
+        value = "정상 끝" + (f" · {literal_markdown(clock_text(moment))}" if moment else "")
+    elif previous.kind == server_life.END_SUDDEN:
+        moment = previous.started_at_utc
+        value = "갑자기 끝 — 끝 표지 없음" + (
+            f" · 시작 {literal_markdown(clock_text(moment))}" if moment else ""
+        )
+    elif previous.kind == server_life.END_NONE:
+        value = "모름 — 앞 표지 없음"
+    else:
+        value = "모름 — 표지를 읽지 못함"
+    if not state.written:
+        value += " · 이번 표지를 쓰지 못함"
+    return f"**{LIFE_LABEL}** · {value}"
+
+
 def report_fact_lines(report: ContainerStartReport) -> list[str]:
-    """표 아래 사실 줄 전부 — 판 · 토큰 · 동기화 값과 시작 때 있던 통합인증 환경변수."""
+    """표 아래 사실 줄 전부 — 판 · 토큰 · 동기화 값 · 앞 서버 끝과 시작 때 있던 통합인증
+    환경변수."""
     lines = fact_lines(report) + sync_fact_lines(report, read_app_ready())
+    life = life_line(server_life.current())
+    if life is not None:
+        lines.append(life)
     started = started_environment_caption(
         None if report.sso_environment is None else dict(report.sso_environment)
     )
