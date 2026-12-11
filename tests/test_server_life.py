@@ -159,13 +159,15 @@ def test_the_reading_is_once_per_process(report: Path) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        "{ 반쯤 쓰다 끊긴 글",
-        json.dumps(["running"]),
-        json.dumps({"state": "모르는 낱말"}),
+        "{ 반쯤 쓰다 끊긴 글".encode(),
+        json.dumps(["running"]).encode(),
+        json.dumps({"state": "모르는 낱말"}).encode(),
+        b"\xff\xfe\x00 UTF-8 \xc3",
     ],
 )
-def test_a_mark_of_another_shape_reads_as_unknown(report: Path, body: str) -> None:
-    server_life.life_path().write_text(body, encoding="utf-8")
+def test_a_mark_of_another_shape_reads_as_unknown(report: Path, body: bytes) -> None:
+    """꼴이 어긋나거나 UTF-8 이 아닌 표지도 기동 맨 앞에서 예외를 내지 않고 모름으로 읽힌다."""
+    server_life.life_path().write_bytes(body)
 
     state = server_life.begin(now=STARTED)
 

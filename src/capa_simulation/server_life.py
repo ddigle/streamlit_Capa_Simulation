@@ -99,14 +99,15 @@ def read_previous(path: Path | None = None) -> PreviousEnd:
     `END_UNREAD`."""
     target = life_path() if path is None else path
     try:
-        text = target.read_text(encoding="utf-8")
+        raw = target.read_bytes()
     except FileNotFoundError:
         return PreviousEnd(END_NONE)
     except OSError:
         return PreviousEnd(END_UNREAD)
+    # 글자 풀기도 여기서 한다 — UTF-8 이 아닌 바이트가 기동 맨 앞에서 예외로 새지 않게.
     try:
-        data = json.loads(text)
-    except ValueError:
+        data = json.loads(raw.decode("utf-8"))
+    except (ValueError, RecursionError):
         return PreviousEnd(END_UNREAD)
     if not isinstance(data, dict):
         return PreviousEnd(END_UNREAD)
