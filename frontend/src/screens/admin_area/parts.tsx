@@ -266,12 +266,42 @@ const COPIED_MESSAGE = '복사했습니다'
 const MANUAL_MESSAGE = 'Ctrl+C 로 복사하세요'
 const COPIED_MS = 1800
 
-export function DiagnosticCopy(props: { text: string; name: string }) {
+/** 클립보드에 넣기 — 되면 `done`, 막히면(보안 연결 아님 · 거절) `fallback`(「복사」 · 「한 줄 복사」 가 함께 쓴다). */
+function writeClipboard(text: string, done: () => void, fallback: () => void) {
+  let clip: Clipboard | null = null
+  try {
+    clip = window.isSecureContext && typeof navigator.clipboard?.writeText === 'function' ? navigator.clipboard : null
+  } catch {
+    clip = null
+  }
+  if (!clip) {
+    fallback()
+    return
+  }
+  try {
+    clip.writeText(text).then(done, fallback)
+  } catch {
+    fallback()
+  }
+}
+
+/** 「복사했습니다」 를 잠깐 보이는 상태 칸 — 다른 글이 들어오면 그대로 둔다. */
+function useCopyState() {
   const [state, setState] = useState('')
-  const [manual, setManual] = useState(false)
-  const area = useRef<HTMLTextAreaElement>(null)
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  const copied = () => {
+    setState(COPIED_MESSAGE)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setState((now) => (now === COPIED_MESSAGE ? '' : now)), COPIED_MS)
+  }
+  return { state, setState, copied }
+}
+
+export function DiagnosticCopy(props: { text: string; name: string }) {
+  const { state, setState, copied } = useCopyState()
+  const [manual, setManual] = useState(false)
+  const area = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (!manual) return
     area.current?.focus({ preventScroll: true })
@@ -279,31 +309,13 @@ export function DiagnosticCopy(props: { text: string; name: string }) {
   }, [manual])
   const done = () => {
     setManual(false)
-    setState(COPIED_MESSAGE)
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setState((now) => (now === COPIED_MESSAGE ? '' : now)), COPIED_MS)
+    copied()
   }
   const fallback = () => {
     setManual(true)
     setState(MANUAL_MESSAGE)
   }
-  const copy = () => {
-    let clip: Clipboard | null = null
-    try {
-      clip = window.isSecureContext && typeof navigator.clipboard?.writeText === 'function' ? navigator.clipboard : null
-    } catch {
-      clip = null
-    }
-    if (!clip) {
-      fallback()
-      return
-    }
-    try {
-      clip.writeText(props.text).then(done, fallback)
-    } catch {
-      fallback()
-    }
-  }
+  const copy = () => writeClipboard(props.text, done, fallback)
   return (
     <div className="adm-diag-copy" data-key={`capa_diagnostic_copy_${props.name}`}>
       <button type="button" className="adm-button" data-kind="secondary" title={COPY_TITLE} onClick={copy}>
@@ -313,6 +325,32 @@ export function DiagnosticCopy(props: { text: string; name: string }) {
         <output className="adm-diag-copy-state">{state}</output>
       ) : null}
       {manual ? <textarea ref={area} className="adm-diag-copy-area" rows={8} readOnly aria-label="복사할 글" value={props.text} /> : null}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- 한 줄 복사(지금 diagnostic_copy.render_line_copy)
+// 리뷰 압축본에 그대로 옮길 한 줄(Admin 「배포 확인」)을 읽기 전용 칸에 보이고 옆 단추로 가져간다(운영 탐침 「한 줄 복사」 와 같은
+// 꼴). 막히면 칸의 글을 고른 채 Ctrl+C 를 청한다. 서버로 보내지 않는다.
+const LINE_COPY_LABEL = '한 줄 복사'
+const LINE_COPY_TITLE = '리뷰 압축본에 옮길 한 줄을 복사합니다.'
+const LINE_TEXT_LABEL = '알려 줄 한 줄'
+
+export function LineCopy(props: { text: string; name: string }) {
+  const { state, setState, copied } = useCopyState()
+  const field = useRef<HTMLTextAreaElement>(null)
+  const fallback = () => {
+    setState(MANUAL_MESSAGE)
+    field.current?.focus({ preventScroll: true })
+    field.current?.select()
+  }
+  return (
+    <div className="adm-line-copy" data-key={`capa_line_copy_${props.name}`}>
+      <textarea ref={field} className="adm-line-copy-text" rows={2} readOnly aria-label={LINE_TEXT_LABEL} value={props.text} />
+      <button type="button" className="adm-button" data-kind="secondary" title={LINE_COPY_TITLE} onClick={() => writeClipboard(props.text, copied, fallback)}>
+        <span>{LINE_COPY_LABEL}</span>
+      </button>
+      {state ? <output className="adm-diag-copy-state">{state}</output> : null}
     </div>
   )
 }

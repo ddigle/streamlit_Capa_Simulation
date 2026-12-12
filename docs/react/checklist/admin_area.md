@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/admin_area.py` · 주소 `admin_area`
-- 항목 513(확신 상 16 · 중 170 · 하 327) · 화면에서 찾을 것이 있는 항목 365 · 손으로 볼 항목 118 · 찾을 것 1248(화면 글 · 요소 1081)
+- 항목 516(확신 상 16 · 중 171 · 하 329) · 화면에서 찾을 것이 있는 항목 368 · 손으로 볼 항목 118 · 찾을 것 1256(화면 글 · 요소 1089)
 - 기계용: [`admin_area.json`](admin_area.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -419,6 +419,10 @@
   - 같음 「DownloadButton · Button」 차례 — main
 - [ ] 「부대공정」 탭이 닫힌 회차는 판 이력을 읽지 않는다(접속 명단 표 · Proc Rename 처럼 잦은 회차마다 DuckDB 를 열지 않게) — 연 회차에만 상태 줄 · 양식 내려받기가 선다. — `tests/test_admin_area_page.py::test_the_closed_extra_process_tab_does_not_read_the_database` · 확신 중
   - 같음 「부대공정 · 판 없음」 — value · caption
+- [ ] 「배포 확인」 은 「서버 시작 점검」 과 같은 서버에서 그 바로 아래 펼침이고, 안은 「한 줄 복사」 하나다(줄은 `배포확인` 키 — 칸 꼴은 `tests/test_deploy_check.py`). — `tests/test_admin_area_page.py::test_the_deploy_check_sits_right_below_the_server_start_check` · 확신 중
+  - 같음 「배포 확인」 — label · status
+  - 앞이 같음 「배포확인 판 」
+  - 보임 「; 입구 지금화면, 칸 없음; 」
 - [ ] (the log tab opens even when the database cannot) — `tests/test_admin_area_page.py::test_the_log_tab_opens_even_when_the_database_cannot` · 확신 중
   - 같음 「기록 조건」 차례
   - 보임 「2건 · 」 — value · caption · main
@@ -1263,6 +1267,13 @@
   - 같음 「CUSTOM 원천 표 · DuckDB 메모리 한도」 차례
   - 같음 「CUSTOM 원천 표 · 정상 · CAPA_BDQ_CUSTOM_TABLE 있음」 차례
   - 보임 「CUSTOM 원천 표	정상	CAPA_BDQ_CUSTOM_TABLE 있음」
+- [ ] (the current panel draws nothing on a development pc) — `tests/test_deploy_check.py::test_the_current_panel_draws_nothing_on_a_development_pc` · 확신 하
+  - 안 보임 expander — expander
+  - 안 보임 status — status
+- [ ] (the current panel shows the line with a line copy) — `tests/test_deploy_check.py::test_the_current_panel_shows_the_line_with_a_line_copy` · 확신 하 · 규칙 UI-TXT-01
+  - 같음 「배포 확인」 차례 — label · expander · status
+  - 같음 「입구 지금화면, 칸 react, 시도 2, 기동실패 1」
+  - 같음 「부대공정 판 없음」
 - [ ] (the copy of a broken start report is the notice on the screen) — `tests/test_diagnostic_copy.py::test_the_copy_of_a_broken_start_report_is_the_notice_on_the_screen` · 확신 하 · 파일 단위 규칙 UI-NTF-10
   - 앞이 같음 「서버 시작 점검 · 결과 파일을 읽지 못함
 

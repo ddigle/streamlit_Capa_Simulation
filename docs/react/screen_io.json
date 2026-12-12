@@ -20516,6 +20516,7 @@
     "bdq_login_admin",
     "bdq_token_admin",
     "container_start_check",
+    "deploy_check_panel",
     "diagnostic_copy",
     "display_order_management",
     "extra_process_admin",
@@ -20572,6 +20573,7 @@
     "src/capa_simulation/components/bdq_login_admin.py",
     "src/capa_simulation/components/bdq_token_admin.py",
     "src/capa_simulation/components/container_start_check.py",
+    "src/capa_simulation/components/deploy_check_panel.py",
     "src/capa_simulation/components/diagnostic_copy.py",
     "src/capa_simulation/components/display_order_management.py",
     "src/capa_simulation/components/edit_grid.py",
@@ -20696,6 +20698,12 @@
      "module": "alerts",
      "function": "state_note",
      "sites": 4
+    },
+    {
+     "layer": "바탕",
+     "module": "deploy_check",
+     "function": "deploy_check_line",
+     "sites": 1
     },
     {
      "layer": "바탕",
@@ -21043,7 +21051,7 @@
      "layer": "바탕",
      "module": "sidebar_status",
      "function": "remembered_expander",
-     "sites": 7
+     "sites": 8
     },
     {
      "layer": "바탕",
@@ -21067,7 +21075,7 @@
      "layer": "바탕",
      "module": "sync_boot",
      "function": "is_managed",
-     "sites": 3
+     "sites": 4
     },
     {
      "layer": "바탕",
@@ -21667,7 +21675,7 @@
      "layer": "인증",
      "module": "auth.runtime",
      "function": "gate_installed",
-     "sites": 2
+     "sites": 3
     },
     {
      "layer": "인증",
@@ -25475,6 +25483,7 @@
     "src/capa_simulation/components/sso_refresh_alert.py",
     "src/capa_simulation/components/stop_panel.py",
     "src/capa_simulation/constraint_simulation_state.py",
+    "src/capa_simulation/deploy_check.py",
     "src/capa_simulation/deploy_stamp.py",
     "src/capa_simulation/equipment_scenario_activation.py",
     "src/capa_simulation/extra_process_drive.py",
@@ -25530,7 +25539,7 @@
      "layer": "감사",
      "module": "audit.recorder",
      "function": "enabled",
-     "sites": 1
+     "sites": 2
     },
     {
      "layer": "감사",
@@ -25542,6 +25551,12 @@
      "layer": "감사",
      "module": "audit.shipper",
      "function": "note_tasks_missing",
+     "sites": 1
+    },
+    {
+     "layer": "감사",
+     "module": "audit.spool",
+     "function": "unsent_count",
      "sites": 1
     },
     {
@@ -25597,6 +25612,12 @@
      "module": "deploy_stamp",
      "function": "deployed_app_version",
      "sites": 4
+    },
+    {
+     "layer": "바탕",
+     "module": "deploy_stamp",
+     "function": "deployed_stamp",
+     "sites": 1
     },
     {
      "layer": "바탕",
@@ -25768,6 +25789,18 @@
     },
     {
      "layer": "바탕",
+     "module": "notice_board",
+     "function": "current",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "notice_board",
+     "function": "now_kst",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
      "module": "object_sync_engine",
      "function": "default_paths",
      "sites": 1
@@ -25788,6 +25821,30 @@
      "layer": "바탕",
      "module": "object_sync_engine",
      "function": "watch_head",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "ops_probe",
+     "function": "hits",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "ops_probe",
+     "function": "summarize",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "ops_probe",
+     "function": "total_hits",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "ops_probe",
+     "function": "wait_records",
      "sites": 1
     },
     {
@@ -26422,6 +26479,12 @@
     },
     {
      "layer": "입출력",
+     "module": "io.bdq_login",
+     "function": "peek_status",
+     "sites": 1
+    },
+    {
+     "layer": "입출력",
      "module": "io.company_bigdataquery_adapter",
      "function": "call_get_data",
      "sites": 1
@@ -26441,20 +26504,44 @@
     {
      "layer": "입출력",
      "module": "io.container_start_report",
+     "function": "read_app_ready",
+     "sites": 1
+    },
+    {
+     "layer": "입출력",
+     "module": "io.container_start_report",
      "function": "read_container_start_report",
+     "sites": 3
+    },
+    {
+     "layer": "입출력",
+     "module": "io.container_start_report",
+     "function": "report_file_exists",
      "sites": 1
     },
     {
      "layer": "입출력",
      "module": "io.container_start_report",
      "function": "report_path",
-     "sites": 2
+     "sites": 3
+    },
+    {
+     "layer": "입출력",
+     "module": "io.container_start_report",
+     "function": "seconds_between",
+     "sites": 1
     },
     {
      "layer": "입출력",
      "module": "io.container_start_report",
      "function": "utc_timestamp",
      "sites": 2
+    },
+    {
+     "layer": "입출력",
+     "module": "io.memory_probe",
+     "function": "cgroup_memory",
+     "sites": 1
     },
     {
      "layer": "입출력",
@@ -26520,7 +26607,7 @@
      "layer": "저장소",
      "module": "persistence.cache",
      "function": "get_scenario_repository",
-     "sites": 3
+     "sites": 5
     },
     {
      "layer": "저장소",
@@ -26628,7 +26715,7 @@
      "layer": "저장소",
      "module": "persistence.repository.DuckDBScenarioRepository",
      "function": "load_extra_process_state",
-     "sites": 1
+     "sites": 2
     },
     {
      "layer": "저장소",
@@ -26664,7 +26751,7 @@
      "layer": "저장소",
      "module": "persistence.snapshot_export",
      "function": "code_migration_version",
-     "sites": 2
+     "sites": 3
     },
     {
      "layer": "저장소",
@@ -27743,6 +27830,14 @@
      "kind": "일감(쓰기)",
      "by": [
       "auto_official_update_runner"
+     ]
+    },
+    {
+     "id": "J10",
+     "route": "GET /api/admin/notice",
+     "kind": "읽기",
+     "by": [
+      "current"
      ]
     },
     {

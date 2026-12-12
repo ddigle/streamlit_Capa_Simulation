@@ -1,5 +1,5 @@
-# Purpose: 새 서버 Admin 「서버 시작 점검」 창구 · 메모리와 부하 값 줄 · 창구 요청 부하 재기를
-# 둔다.
+# Purpose: 새 서버 Admin 「서버 시작 점검」 · 「배포 확인」 창구 · 메모리와 부하 값 줄 · 창구
+# 요청 부하 재기를 둔다.
 
 """Admin 「서버 시작 점검」(`GET /api/v1/admin/start-check` — 장부 E3).
 
@@ -32,6 +32,9 @@ Streamlit 을 들인다 — 떼어 내기는 지킴 밖 몫). 이 모듈 자체�
   화면으로 떴는지 본다. 칸이 없으면(입구 칸 없이 띄움) 줄도 없다. 사실 줄 끝(메모리 줄 앞)에 둔다.
 - **지금 토큰**: 값 줄과, 실제 개발자면 「토큰 넣기」 단추 재료(넣기는 이미 있는
   `PUT /admin/bdq-login/token` — `admin_walls` 가 벽 · 감사 줄을 진다).
+- **배포 확인**(`GET /api/v1/admin/deploy-check`): 같은 보임 · 같은 잠금으로 「배포 확인」 한 줄
+  (`deploy_check.deploy_check_line` — 입구 `react`, 동기화는 `data_place.sync_panel_applies`, 운영
+  탐침 창구는 새 서버에 없다)을 싣는다. 펼칠 때마다 다시 묻는다.
 """
 
 from __future__ import annotations
@@ -51,6 +54,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 VIEW: Final = "admin_area"
 BLOCK: Final = f"{VIEW}/start_check"
+DEPLOY_CHECK_BLOCK: Final = f"{VIEW}/deploy_check"
 ICON: Final = "rocket_launch"
 API_PATH: Final = "/api/v1/"
 # 「화면 응답」 표본 밖 창구 — 보이는 화면 받기가 길어지는 동안 화면이 짧게 거듭 묻는 진단 · 표지
@@ -364,9 +368,51 @@ def start_check_view(request: Request) -> JSONResponse:
     return envelope(data)
 
 
+def deploy_check_section() -> dict[str, Any]:
+    """「배포 확인」 펼침 재료 — 「서버 시작 점검」 과 같은 보임(`start_check_alert_possible`)."""
+    from capa_simulation import deploy_check
+    from capa_simulation.api import calc_entry
+    from capa_simulation.api.app import database
+    from capa_simulation.api.data_place import sync_panel_applies
+    from capa_simulation.components import container_start_check as screen
+
+    if not screen.start_check_alert_possible():
+        return {"visible": False}
+    try:
+        simulation_db = database()
+    except calc_entry.SourceError:
+        simulation_db = ""
+    line = deploy_check.deploy_check_line(
+        "react",
+        simulation_db=simulation_db,
+        sync_managed=sync_panel_applies(),
+        probe_routed=False,
+    )
+    return {
+        "visible": True,
+        "icon": deploy_check.ICON,
+        "title": deploy_check.TITLE,
+        "line": line,
+    }
+
+
+def deploy_check_view(request: Request) -> JSONResponse:
+    """GET /admin/deploy-check — 「배포 확인」 한 줄(보이지 않는 서버는 `visible: false` 만)."""
+    from capa_simulation.api import admin_area, read_gate
+    from capa_simulation.api.app import envelope, refusal, served_meta
+
+    if read_gate.refused("admin.area"):
+        return refusal(403, "admin_locked", admin_area._admin_only_text())
+    data = {"blocks": {DEPLOY_CHECK_BLOCK: deploy_check_section()}, "meta": served_meta()}
+    return envelope(data)
+
+
 def routes() -> list[Route]:
     """`api/app.py` 가 꽂는 창구(통합 몫 — plug_specs)."""
-    return [Route("/admin/start-check", start_check_view, methods=["GET"])]
+    return [
+        Route("/admin/start-check", start_check_view, methods=["GET"]),
+        Route("/admin/deploy-check", deploy_check_view, methods=["GET"]),
+    ]
 
 
 def reset() -> None:

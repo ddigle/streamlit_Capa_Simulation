@@ -3,8 +3,8 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓고, `tests/test_react_checklist.py` 가 낡음을 막는다.
 
 - **무엇.** 지금 앱의 화면 시험(AppTest)이 지키던 「무엇이 보이면 정상」 을 화면마다 모았다. React 로 옮긴 화면의 끝 조건(머리 없는 브라우저 확인 · 검수)으로 쓴다. 판정 문장이 몸통, 설계 규칙 id 는 묶음 머리다.
-- **범위.** AppTest 에 닿는 `test_` 함수 전부 3230개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2875개(확신 상 · 중이 하나라도 있는 것 1751 · 하뿐인 것 1124 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 355개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
-- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7948개 — 그 가운데 화면에서 찾을 글 · 요소 6273개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2273개 · 손으로(문장으로) 볼 항목 642개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
+- **범위.** AppTest 에 닿는 `test_` 함수 전부 3233개 — 규칙 id 가 달린 것(350개)만이 아니다. 화면에 붙인 것 2878개(확신 상 · 중이 하나라도 있는 것 1752 · 하뿐인 것 1126 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 355개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
+- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7956개 — 그 가운데 화면에서 찾을 글 · 요소 6281개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2276개 · 손으로(문장으로) 볼 항목 642개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
 - **꼴.** 화면마다 `<화면 id>.json`(기계용 — 머리 없는 브라우저 확인이 읽음) · `<화면 id>.md`(사람용). 칸 뜻은 `index.json` 의 `fields`. 줄 번호 · 펼친 수 · 날짜는 싣지 않는다.
 
 ## 화면
@@ -35,7 +35,7 @@
 | `reference_integrity` | Dynamic Capa | 42 | 7 | 21 | 14 | 24 | 13 | [reference_integrity.md](reference_integrity.md) · [reference_integrity.json](reference_integrity.json) |
 | `wip_status` | 표준 대비 재공 현황 (구현중) | 9 | 3 | 5 | 1 | 4 | 5 | [wip_status.md](wip_status.md) · [wip_status.json](wip_status.json) |
 | `internal_modules` | 모듈 | 8 | 1 | 4 | 3 | 8 | 0 | [internal_modules.md](internal_modules.md) · [internal_modules.json](internal_modules.json) |
-| `admin_area` | Admin Area | 513 | 16 | 170 | 327 | 365 | 118 | [admin_area.md](admin_area.md) · [admin_area.json](admin_area.json) |
+| `admin_area` | Admin Area | 516 | 16 | 171 | 329 | 368 | 118 | [admin_area.md](admin_area.md) · [admin_area.json](admin_area.json) |
 | `voc` | VOC | 61 | 3 | 33 | 25 | 39 | 12 | [voc.md](voc.md) · [voc.json](voc.json) |
 | `_shared` | 공용 부품 · 껍데기 | 355 | 0 | 0 | 0 | 210 | 80 | [_shared.md](_shared.md) · [_shared.json](_shared.json) |
 
@@ -45,7 +45,7 @@
 
 | 규칙 id | 제목 | 수준 | 항목 | 화면 | 판단 |
 |---|---|---|---:|---|---|
-| UI-TXT-01 | 설명 문장을 늘 띄워 두지 않는다 | MUST · 확정 | 66 | `home` · `capa_chatbot` · `scenario_management` · `static_capa` · `load_conversion` · `reference_data` · `standard_target_capa` · `calculation_result` · `execution_management` · `process_capa_detail` · `required_shortening` · `constraint_simulation` · `available_equipment_status` · `space_status` · `actual_efficiency` · `actual_upeh` · `yield_actual` · `reference_integrity` · `wip_status` · `admin_area` · `_shared` | 이 글을 지우면 사용자가 무엇을 못 하게 되나? 답이 없으면 지우고, 있으면 UI-TXT-02 의 갈 곳 넷 가운데 어디로 갈지 먼저 본다. |
+| UI-TXT-01 | 설명 문장을 늘 띄워 두지 않는다 | MUST · 확정 | 67 | `home` · `capa_chatbot` · `scenario_management` · `static_capa` · `load_conversion` · `reference_data` · `standard_target_capa` · `calculation_result` · `execution_management` · `process_capa_detail` · `required_shortening` · `constraint_simulation` · `available_equipment_status` · `space_status` · `actual_efficiency` · `actual_upeh` · `yield_actual` · `reference_integrity` · `wip_status` · `admin_area` · `_shared` | 이 글을 지우면 사용자가 무엇을 못 하게 되나? 답이 없으면 지우고, 있으면 UI-TXT-02 의 갈 곳 넷 가운데 어디로 갈지 먼저 본다. |
 | UI-TXT-02 | 걷은 말의 갈 곳은 넷 | MUST · 확정 | 16 | `capa_chatbot` · `process_capa_detail` · `required_shortening` · `constraint_simulation` · `available_equipment_status` · `actual_efficiency` · `actual_upeh` · `yield_actual` · `reference_integrity` · `wip_status` · `admin_area` · `_shared` | 걷은 말이 넷 가운데 어디에 남았나? 아무 데도 없다면 그 말은 정말 필요 없었나? |
 | UI-TXT-03 | 값 요약 · 길 안내 문장을 머리에 달지 않는다 — 바로 가기도 두지 않는다 | MUST · 확정 | 15 | `home` · `scenario_management` · `load_conversion` · `reference_data` · `standard_target_capa` · `calculation_result` · `constraint_simulation` · `space_status` · `reference_integrity` · `internal_modules` | 이 글은 값을 보이나, 길을 말하나? 길이면 지우고 바로 가기도 세우지 않는다 — 고치는 곳은 Guide · 풍선이 말한다. |
 | UI-TXT-04 | 자리 글은 값 · 표지만, 내역 · 설명은 옮긴다 | SHOULD · 확정 | 32 | `home` · `scenario_management` · `reference_data` · `standard_target_capa` · `calculation_result` · `process_capa_detail` · `required_shortening` · `available_equipment_status` · `space_status` · `actual_efficiency` · `actual_upeh` · `yield_actual` · `reference_integrity` · `wip_status` · `admin_area` · `_shared` | 이 글은 값 · 표지 · 내역 · 설명 가운데 무엇인가? 값 · 표지가 아니면 자리에서 뺀다 — 서술어가 없어도 건수 · 목록을 늘어놓으면 내역이다. |
