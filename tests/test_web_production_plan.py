@@ -133,9 +133,12 @@ def test_month_updates_replace_the_same_rows_as_the_session_path(monkeypatch: An
         202612,
     )
 
+    revision_active = dict(active)
+
     class Base:
         database = ":memory:"
         revision_id = "r"
+        active = revision_active
 
     item = plan_workspace.PlanWorkspace(
         edit_id="w",

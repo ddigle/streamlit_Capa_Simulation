@@ -1,5 +1,6 @@
-// Purpose: 시험 — 생산 계획을 먼저 연 탭에서 다른 화면(기준 정보)이 같은 편집본에 적용해 판이 올라도, 생산 계획 「변경사항 적용」 이 화면이 다시 보일 때 · 거절을 받은 뒤 새 판으로 선다.
-// 가짜 서버가 탭 편집본 하나(판 epoch)를 들고, 다른 화면 적용은 판을 올리고 응답 머리 표지(X-Capa-Draft)를 단다.
+// Purpose: 시험 — 생산 계획을 먼저 연 탭에서 다른 화면(기준 정보)이 같은 편집본에 적용(또는 적용 되돌리기)해 판이 올라도, 생산 계획 「변경사항 적용」 이 화면이 다시 보일 때 · 거절을 받은 뒤 새 판으로 선다.
+// 가짜 서버가 탭 편집본 하나(판 epoch)를 들고, 다른 화면 적용은 판을 올리고 응답 머리 표지(X-Capa-Draft)를 단다. 적용을 되돌려 편집본이 리비전과
+// 같아지면 판은 오르고 표지는 「-」 다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { Activity, type ReactElement } from 'react'
@@ -47,14 +48,23 @@ class FakeServer {
   rev = 0
   applies: number[] = []
   opens = 0
+  /** 편집본이 리비전과 같은가(적용한 편집 없음 — 처음 · 적용 되돌리기 뒤). */
+  pristine = true
 
   /** 다른 화면(기준 정보)의 적용 — 같은 편집본의 판이 오른다. */
   otherScreenApplied(): void {
     this.epoch += 1
+    this.pristine = false
+  }
+
+  /** 다른 화면의 적용 되돌리기 — 판이 오르고 편집본이 리비전과 같아진다(표지 「-」). */
+  otherScreenUndid(): void {
+    this.epoch += 1
+    this.pristine = true
   }
 
   mark(): string {
-    return this.epoch > 0 ? `e1.${this.epoch}.r3` : '-'
+    return this.pristine ? '-' : `e1.${this.epoch}.r3`
   }
 
   private summary(): Record<string, unknown> {
@@ -66,7 +76,7 @@ class FakeServer {
       revision_no: 3,
       scenario_id: 's1',
       scenario_name: '데모',
-      unsaved: this.epoch > 0,
+      unsaved: !this.pristine,
       staged: false,
       virtual_products: 0,
       pending: [],
@@ -108,6 +118,7 @@ class FakeServer {
       }
       this.applies.push(200)
       this.epoch += 1
+      this.pristine = false
       return [200, { ws: this.summary(), grid: this.grid(), notice: { text: '적용했습니다.', kind: 'success', icon: null } }]
     }
     if (path === '/plan/workspaces/e1/uncounted-demand') return [200, { alerts: [] }]
@@ -167,6 +178,20 @@ describe('다른 화면이 편집본 판을 올린 뒤 생산 계획 「변경�
     // 기준 정보 화면의 적용 — 판이 오르고, 그 응답 머리가 표지를 단다.
     server.otherScreenApplied()
     noteDraftHeader(new Response(null, { headers: { 'X-Capa-Draft': server.mark() } }), draftTicket())
+    view.rerender(screen('visible'))
+    await waitFor(() => expect(document.querySelector('[data-key=pkg_plan_scope]')?.getAttribute('aria-busy') ?? null).toBeNull())
+    expect(await editAndApply(view)).toBe(200)
+  })
+
+  it('다른 화면이 적용을 되돌려 표지가 「-」 가 돼도 다시 보일 때 새 판을 받아 첫 누름에 선다', async () => {
+    server.otherScreenApplied()
+    noteDraftHeader(new Response(null, { headers: { 'X-Capa-Draft': server.mark() } }), draftTicket())
+    const view = render(screen('visible'))
+    await waitFor(() => expect(view.queryByTestId('edit-grid')).not.toBeNull())
+    view.rerender(screen('hidden'))
+    server.otherScreenUndid()
+    noteDraftHeader(new Response(null, { headers: { 'X-Capa-Draft': server.mark() } }), draftTicket())
+    expect(draftStore.getState().mark).toBeNull()
     view.rerender(screen('visible'))
     await waitFor(() => expect(document.querySelector('[data-key=pkg_plan_scope]')?.getAttribute('aria-busy') ?? null).toBeNull())
     expect(await editAndApply(view)).toBe(200)

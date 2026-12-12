@@ -14,6 +14,7 @@ import { discardDraft } from '../../grid/model/server.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
+import { draftStore } from '../../state/draftSource.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { appliedProcesses, sharedProcess, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
@@ -161,6 +162,15 @@ export default function ReferenceData() {
     knownMark.current = next
     ownWrite.current = false
   }, [token, order])
+
+  // 다른 화면(생산 계획)이 적용을 되돌려 편집본이 리비전과 같아지면 표지가 「-」 가 되고(판은 오름) 화면 값 질의는 낡혀지지 않는다 — 표지
+  // 「-」 는 저장 · 버리기로 편집본이 사라진 때와 같다(draftSource keepsEditQuery). 화면이 다시 보일 때(살려 둔 화면은 effect 가 다시 돈다)
+  // 받은 화면 값이 아직 적용한 편집을 든 편집본이면 다시 받는다 — 내용 토큰이 바뀐 것을 보고 열린 편집 표를 다시 연다(otherGen).
+  const editHeld = !view.isPlaceholderData && (data?.edit?.changed.length ?? 0) > 0
+  const { refetch: refetchView } = view
+  useEffect(() => {
+    if (editHeld && draftStore.getState().mark === null) void refetchView()
+  }, [editHeld, refetchView])
 
   // 고른 표를 연다(이미 열렸으면 그것) — 서버 편집본 번호 뒤 초안 · 이력은 서버가 든다.
   const isTable = dataset !== STEP
