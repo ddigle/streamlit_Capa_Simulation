@@ -45,8 +45,9 @@
 
 - `src/capa_simulation/components/space_layout_editor_assets/editor.js` 의 React 판 켬 깃발(`data.reactFlags` — 창구
   `api/space_editor.py` `ISLAND_FLAGS`, React 판 `frontend/src/space/bridge.ts` 가 얹는다) — 지금 앱 부품은 넘기지 않아 꼴이 그대로다.
-  `saveRow` 는 「적용」 · 「처음 상태로」 를 화면 저장 줄(`screens/space_status/UnsavedPanel.tsx`, 이름 「편집 취소」)이 쥐게 한다 —
-  편집은 두 단추를 칸째 숨기고 적용 전 상태를 상태 값 `edits`(epoch · 변경 수 · 잠긴 까닭 · 열린 「호기 정보」 칸)로 알리며 그림자
+  `saveRow` 는 저장 줄이 있는 주인의 섬에만 닿고(`SpaceIsland` `saveRow` — 주지 않으면 `withoutSaveRow` 가 걷는다) 「적용」 · 「처음
+  상태로」 를 화면 저장 줄(`screens/space_status/UnsavedPanel.tsx`, 이름 「편집 취소」)이 쥐게 한다(같은 사건의 act `focus` 는 도면에
+  초점을 둔다) — 편집은 두 단추를 칸째 숨기고 적용 전 상태를 상태 값 `edits`(epoch · 변경 수 · 잠긴 까닭 · 열린 「호기 정보」 칸)로 알리며 그림자
   뿌리 사건 `capa-island-command`(act `apply` · `reset`)로 숨은 단추를 누른다. 보기는 첫 줄 왼쪽 끝에 `<slot name="lead">` 를 두어
   「배치 편집」 켜기가 비치고(그 키는 도면 단축키가 받지 않는다), 켜기가 비친 FAB 보기 도구 줄(`has-lead`)은 ① 다음 「단축키」 ·
   「화면 고정」 을 아이콘만으로(`is-hfit1`) · ② · ③ · 「설비 찾기」 최소 폭 100(`is-hfit2`) 차례로 접고 ⑥ 에서는 찾기 칸이 120 ~ 200

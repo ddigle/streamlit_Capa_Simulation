@@ -45,9 +45,18 @@ const IDLE: DraftSummary = {
 
 const EDITS: IslandEdits = { epoch: 'e-1', changed: 0, applyLock: '적용할 변경 없음', resetLock: '버릴 변경 없음', cell: false }
 
-function show(options: { summary?: DraftSummary; editing?: boolean; edits?: IslandEdits | null; onApply?: () => void; onCancel?: () => void; onDiscard?: (scope: 'all' | 'fab' | 'layout' | 'layout_latest') => void } = {}) {
-  const client = new QueryClient()
-  return render(
+type ShowOptions = {
+  summary?: DraftSummary
+  editing?: boolean
+  edits?: IslandEdits | null
+  onApply?: () => void
+  onCancel?: () => void
+  onDiscard?: (scope: 'all' | 'fab' | 'layout' | 'layout_latest') => void
+  onFocusDrawing?: () => void
+}
+
+function panel(client: QueryClient, options: ShowOptions) {
+  return (
     <QueryClientProvider client={client}>
       <UnsavedPanel
         summary={options.summary ?? SUMMARY}
@@ -59,10 +68,19 @@ function show(options: { summary?: DraftSummary; editing?: boolean; edits?: Isla
         onDiscard={options.onDiscard ?? (() => undefined)}
         onApply={options.onApply ?? (() => undefined)}
         onCancel={options.onCancel ?? (() => undefined)}
+        onFocusDrawing={options.onFocusDrawing ?? (() => undefined)}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
 }
+
+function show(options: ShowOptions = {}) {
+  const client = new QueryClient()
+  const view = render(panel(client, options))
+  return Object.assign(view, { again: (next: ShowOptions) => view.rerender(panel(client, next)) })
+}
+
+const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()))
 
 const pressable = (view: ReturnType<typeof show>, id: string) => view.getByTestId(id) as HTMLButtonElement
 const kind = (view: ReturnType<typeof show>, id: string) => (pressable(view, id).classList.contains('st-button-primary') ? 'primary' : 'secondary')
@@ -131,6 +149,47 @@ describe('Space 저장 줄', () => {
     fireEvent.click(pressable(view, 'capa-space-discard'))
     expect(pressable(view, 'capa-space-cancel').disabled).toBe(true)
     expect(pressable(view, 'capa-space-discard-all').disabled).toBe(true)
+  })
+
+  it('칸을 확정해 버릴 것이 없어져도 누름이 끝날 때까지 · 메뉴가 열린 동안은 「버리기 ▾」 가 잠기지 않는다 — 닫으면 잠기고 초점은 도면으로', async () => {
+    const onFocusDrawing = vi.fn<() => void>()
+    const cell = { ...EDITS, cell: true }
+    const view = show({ summary: IDLE, edits: cell, onFocusDrawing })
+    // 느린 누름 — 누르는 사이에 섬이 칸을 확정해 알린다(버릴 것 없음).
+    fireEvent.pointerDown(pressable(view, 'capa-space-discard'))
+    view.again({ summary: IDLE, edits: EDITS, onFocusDrawing })
+    expect(pressable(view, 'capa-space-discard').disabled).toBe(false)
+    fireEvent.pointerUp(window)
+    fireEvent.click(pressable(view, 'capa-space-discard'))
+    await new Promise((done) => setTimeout(done, 0))
+    expect(pressable(view, 'capa-space-discard').getAttribute('aria-expanded')).toBe('true')
+    expect(pressable(view, 'capa-space-discard').disabled).toBe(false)
+    expect(pressable(view, 'capa-space-cancel').disabled).toBe(true)
+    expect(pressable(view, 'capa-space-discard-all').disabled).toBe(true)
+    // 같은 단추로 닫는다 — 닫히면 잠기고 갈 곳 잃은 초점은 도면으로.
+    fireEvent.click(pressable(view, 'capa-space-discard'))
+    expect(pressable(view, 'capa-space-discard').getAttribute('aria-expanded')).toBe('false')
+    expect(pressable(view, 'capa-space-discard').disabled).toBe(true)
+    await frame()
+    expect(onFocusDrawing).toHaveBeenCalledTimes(1)
+  })
+
+  it('「편집 취소」 뒤 초점 — 저장 전 변경이 남으면 「버리기 ▾」 단추로, 없으면 도면으로', async () => {
+    const onFocusDrawing = vi.fn<() => void>()
+    const live = { ...EDITS, changed: 1, applyLock: '', resetLock: '' }
+    const view = show({ edits: live, onFocusDrawing })
+    fireEvent.click(pressable(view, 'capa-space-discard'))
+    fireEvent.click(pressable(view, 'capa-space-cancel'))
+    await frame()
+    expect(document.activeElement).toBe(pressable(view, 'capa-space-discard'))
+    expect(onFocusDrawing).not.toHaveBeenCalled()
+    cleanup()
+    const idle = show({ summary: IDLE, edits: live, onFocusDrawing })
+    fireEvent.click(pressable(idle, 'capa-space-discard'))
+    fireEvent.click(pressable(idle, 'capa-space-cancel'))
+    idle.again({ summary: IDLE, edits: EDITS, onFocusDrawing })
+    await frame()
+    expect(onFocusDrawing).toHaveBeenCalledTimes(1)
   })
 
   it('보기(편집 아님) · 저장할 배치 변경이 있으면 「적용」 · 「적용 전」 묶음이 없고 섬 상태는 쓰지 않는다', () => {

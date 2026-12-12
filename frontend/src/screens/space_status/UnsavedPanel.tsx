@@ -3,7 +3,7 @@
 // 없으면 같은 줄을 잠근 채 세운다(첫 적용에 도면이 밀리지 않게 — UI-PRF-03). 「적용」 · 「편집 취소」 는 편집기(섬)의 숨은 두 단추를 누르고
 // 잠김은 섬이 알린 적용 전 상태(`edits`)를 따른다. 칠한 단추는 다음 걸음 하나(적용 전 변경이 있으면 「적용」, 아니면 「배치 저장」).
 // 글은 서버(`api.space_draft.summary`)와 섬이 짓는다. 지금 화면 `_render_unsaved_layout_panel` · `_render_idle_save_row`.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { IslandEdits } from '../../space/bridge.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -26,6 +26,8 @@ export function UnsavedPanel(props: {
   onDiscard: (scope: 'all' | 'fab' | 'layout' | 'layout_latest') => void
   onApply: () => void
   onCancel: () => void
+  /** 도면(섬)에 초점을 둔다 — 메뉴가 걷혀 초점이 갈 곳을 잃었고 「버리기 ▾」 도 잠길 때. */
+  onFocusDrawing: () => void
 }) {
   const { summary, editing, edits } = props
   const pending = Boolean(summary?.pending)
@@ -40,6 +42,24 @@ export function UnsavedPanel(props: {
   const [namesOpen, setNamesOpen] = useState(false)
   // 「버리기 ▾」 메뉴 — 메뉴 안 단추를 누르면 닫는다(줄은 그대로 서 있다).
   const [discardOpen, setDiscardOpen] = useState(false)
+  // 「버리기 ▾」 를 누르는 동안(누름 ~ 눌림). 그 누름이 연 「호기 정보」 칸을 확정해 버릴 것이 없어져도 누름이 끝날 때까지 단추를 잠그지
+  // 않는다 — 누른 길이와 관계없이 메뉴가 열린다(C2-1 가). 메뉴가 열린 동안도 잠그지 않는다(같은 단추로 닫는다).
+  const [pressing, setPressing] = useState(false)
+  useEffect(() => {
+    if (!pressing) return
+    let timer = 0
+    const release = () => {
+      timer = window.setTimeout(() => setPressing(false), 0)
+    }
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    return () => {
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+      window.clearTimeout(timer)
+    }
+  }, [pressing])
+  const rowRef = useRef<HTMLDivElement>(null)
   const hasChanges = Boolean(pending && summary?.changes && summary.changesLabel)
   const hasNames = Boolean(pending && summary?.names && summary.namesLabel)
   if (!hasChanges && changesOpen) setChangesOpen(false)
@@ -62,13 +82,31 @@ export function UnsavedPanel(props: {
   // 있으면 섬이 받지 않는다).
   const applyLock = live ? (live.cell ? '' : live.applyLock) : null
   const idle = summary?.idle
+  const discardLocked = !discardable && !discardOpen && !pressing
+  // 초점이 갈 곳을 잃었으면(문서 몸 · 잠긴 단추) 되돌린다 — 「버리기 ▾」 가 서 있으면 그 단추로, 아니면 도면으로(줄 왼쪽 끝 켜기는
+  // 아니다 — 거기서 Space 를 누르면 배치 편집이 꺼진다).
+  const refocus = (toDiscard: boolean) => {
+    requestAnimationFrame(() => {
+      const active = document.activeElement
+      if (active && active !== document.body && !(active instanceof HTMLButtonElement && active.disabled)) return
+      const discard = rowRef.current?.querySelector<HTMLButtonElement>('[data-testid="capa-space-discard"]')
+      if (toDiscard && discard && !discard.disabled) discard.focus({ preventScroll: true })
+      else props.onFocusDrawing()
+    })
+  }
   const pick = (run: () => void) => {
     setDiscardOpen(false)
     run()
   }
   return (
     <div className="capa-space-unsaved" data-testid="capa-space-unsaved" data-pending={pending || undefined}>
-      <div className="capa-space-row capa-space-saverow">
+      <div
+        ref={rowRef}
+        className="capa-space-row capa-space-saverow"
+        onPointerDownCapture={(event) => {
+          if (discardable && event.target instanceof Element && event.target.closest('[data-testid="capa-space-discard"]')) setPressing(true)
+        }}
+      >
         {props.toggle}
         {pending && summary ? (
           <p className="capa-space-unsaved-title" data-testid="capa-space-unsaved-title">
@@ -155,10 +193,14 @@ export function UnsavedPanel(props: {
         <StPopover
           label="버리기"
           icon="undo"
-          disabled={!discardable}
+          disabled={discardLocked}
           help={discardable ? null : idle?.discardHelp}
           open={discardOpen}
-          onOpenChange={setDiscardOpen}
+          onOpenChange={(open) => {
+            setDiscardOpen(open)
+            // 버릴 것 없이 열렸던 메뉴를 닫으면 단추가 잠긴다 — 초점은 도면으로.
+            if (!open && !discardable) refocus(false)
+          }}
           testId="capa-space-discard"
         >
           <div className="capa-space-stack capa-space-menu">
@@ -169,7 +211,13 @@ export function UnsavedPanel(props: {
                   label="편집 취소"
                   disabled={!live || Boolean(live.resetLock)}
                   help={live?.resetLock || summary?.cancelHelp}
-                  onClick={() => pick(props.onCancel)}
+                  onClick={() =>
+                    pick(() => {
+                      props.onCancel()
+                      // 메뉴가 걷혀 초점이 갈 곳을 잃는다 — 저장 전 변경이 남아 「버리기 ▾」 가 그대로 서면 그 단추로, 아니면 도면으로.
+                      refocus(pending)
+                    })
+                  }
                   testId="capa-space-cancel"
                 />
                 <p className="capa-space-menu-head">저장 전</p>

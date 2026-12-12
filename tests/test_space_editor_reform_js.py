@@ -420,6 +420,7 @@ def test_save_row_hands_apply_and_reset_to_the_screen_row() -> None:
     assert "button.parentElement.classList.add('sle-host-off')" in wiring
     assert "if (act === 'apply') applyButton.click()" in wiring
     assert "else if (act === 'reset') resetButton.click()" in wiring
+    assert "else if (act === 'focus') svg.focus({ preventScroll: true })" in wiring
     assert "parentElement.addEventListener(HOST_COMMAND, S.onHostCommand)" in wiring
     assert unlisten in wiring
     cleanup = _between("  return () => {\n    if (S.ro) S.ro.disconnect()", "\n  }")

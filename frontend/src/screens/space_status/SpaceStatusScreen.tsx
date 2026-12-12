@@ -945,6 +945,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       onDiscard={(scope) => void discard(scope)}
       onApply={() => commandRef.current?.('apply')}
       onCancel={() => commandRef.current?.('reset')}
+      onFocusDrawing={() => commandRef.current?.('focus')}
     />
   ) : null
 
@@ -1021,6 +1022,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           onEvent={onEvent}
           lead={rowShown || editing ? null : editToggle}
           commandRef={commandRef}
+          saveRow
           {...(props.loadModule ? { loadModule: props.loadModule } : {})}
         />
       ) : null}

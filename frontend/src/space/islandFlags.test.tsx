@@ -1,5 +1,6 @@
-// Purpose: Space 섬 켬 깃발(개편 1차 views-35 · 36 · 38) — 기본 모듈 부르기가 창구 깃발을 섬 data 의 reactFlags 로 얹어 editor.js 기본 내보내기에 닿고, 깃발이 비거나 다른 부르기면 data 가 그대로다.
+// Purpose: Space 섬 켬 깃발(개편 1차 views-35 · 36 · 38 · 저장 줄) — 기본 모듈 부르기가 창구 깃발을 섬 data 의 reactFlags 로 얹어 editor.js 기본 내보내기에 닿고, 깃발이 비거나 다른 부르기면 data 가 그대로이며, 저장 줄 깃발은 저장 줄 길을 준 주인에게만 닿는다.
 import { cleanup, render, waitFor } from '@testing-library/react'
+import { createRef } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SpaceIsland } from './SpaceIsland.tsx'
 import {
@@ -10,6 +11,7 @@ import {
   type EditorAssets,
   type EditorData,
   type EditorModule,
+  type IslandCommand,
   type ModuleLoader,
 } from './bridge.ts'
 
@@ -50,5 +52,30 @@ describe('Space 섬 켬 깃발', () => {
     expect(editor.calls.at(-1)).toEqual({ epoch: 'e2' })
     expect(islandFlags({ epoch: 'e2' })).toEqual({})
     expect(islandFlags({ reactFlags: ['evenGap'] })).toEqual({})
+  })
+
+  it('저장 줄 깃발은 저장 줄이 있는 주인(saveRow)에게만 닿는다 — 주지 않은 주인(확인판)의 섬은 saveRow 만 걷는다', async () => {
+    const all = { ...ON, saveRow: true }
+    const bare = recorder()
+    render(<SpaceIsland islandKey="k3" assets={ASSETS} data={{ epoch: 'e3' }} onEvent={() => undefined} loadModule={withIslandFlags(bare.load, () => Promise.resolve(all))} />)
+    await waitFor(() => expect(bare.calls.length).toBeGreaterThan(0))
+    expect(bare.calls.at(-1)).toEqual({ epoch: 'e3', reactFlags: ON })
+    cleanup()
+    const owner = recorder()
+    const commandRef = createRef<((act: IslandCommand) => void) | null>() as { current: ((act: IslandCommand) => void) | null }
+    render(
+      <SpaceIsland
+        islandKey="k4"
+        assets={ASSETS}
+        data={{ epoch: 'e4' }}
+        onEvent={() => undefined}
+        loadModule={withIslandFlags(owner.load, () => Promise.resolve(all))}
+        commandRef={commandRef}
+        saveRow
+      />,
+    )
+    await waitFor(() => expect(owner.calls.length).toBeGreaterThan(0))
+    expect(owner.calls.at(-1)).toEqual({ epoch: 'e4', reactFlags: all })
+    expect(typeof commandRef.current).toBe('function')
   })
 })

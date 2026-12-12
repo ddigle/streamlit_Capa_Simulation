@@ -6,13 +6,15 @@
 // React 판 켬 깃발(`reactFlags` — bridge.ts `IslandFlags`)은 기본 모듈 부르기(`loadEditorModule`)가 창구에서 한 번 받아 섬 data 에 얹는다.
 // 저장 줄 깃발(`saveRow`)이 켜진 섬에는 두 길을 더 둔다 — `lead` 는 칸(div)의 그림자 밖 아이(`slot="lead"`)로 그려 섬 보기 첫 줄
 // 왼쪽 끝 칸에 비치고(그 키는 섬 도면 단축키가 받지 않는다), `commandRef` 는 저장 줄이 섬의 숨은 「적용」 · 「처음 상태로」 를
-// 누르는 함수(그림자 뿌리 사건)를 받는다.
-import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+// 누르는 함수(그림자 뿌리 사건)를 받는다. 그 깃발은 `saveRow` 를 준 주인(저장 줄이 있는 화면)에게만 닿는다 — 주지 않은 주인의
+// 섬은 깃발을 걷어 「적용」 · 「처음 상태로」 가 제자리에 선다.
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import {
   ISLAND_COMMAND,
   IslandBridge,
   loadEditorModule,
   mountShell,
+  withoutSaveRow,
   type EditorAssets,
   type EditorData,
   type EditorModule,
@@ -33,6 +35,8 @@ export type SpaceIslandProps = {
   lead?: ReactNode
   /** 저장 줄이 섬에 누름을 보내는 함수를 받는 자리(섬이 서 있는 동안만 채운다). */
   commandRef?: MutableRefObject<((act: IslandCommand) => void) | null>
+  /** 저장 줄이 있는 주인인가 — 아니면 켬 깃발에서 `saveRow` 를 걷는다(기본 아님). */
+  saveRow?: boolean
 }
 
 export function SpaceIsland(props: SpaceIslandProps) {
@@ -41,8 +45,11 @@ export function SpaceIsland(props: SpaceIslandProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<ShadowRoot | null>(null)
   const [bridge] = useState(() => new IslandBridge(islandKey))
-  const [module, setModule] = useState<EditorModule | null>(null)
+  const [loaded, setLoaded] = useState<EditorModule | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
+  const { commandRef } = props
+  const hasRow = props.saveRow === true
+  const module = useMemo(() => (loaded && !hasRow ? withoutSaveRow(loaded) : loaded), [loaded, hasRow])
 
   useEffect(() => {
     bridge.listen(onEvent)
@@ -51,8 +58,8 @@ export function SpaceIsland(props: SpaceIslandProps) {
   useEffect(() => {
     let live = true
     loadModule(assets).then(
-      (loaded) => {
-        if (live) setModule(() => loaded)
+      (got) => {
+        if (live) setLoaded(() => got)
       },
       (error: unknown) => {
         console.error('BidiComponent Error', error)
@@ -72,7 +79,6 @@ export function SpaceIsland(props: SpaceIslandProps) {
     return () => bridge.dispose()
   }, [assets, bridge])
 
-  const { commandRef } = props
   useEffect(() => {
     if (!commandRef) return
     const send = (act: IslandCommand) => {

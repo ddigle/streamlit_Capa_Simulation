@@ -859,6 +859,11 @@
 .capa-space-saverow > .st-toggle {
   margin-right: 5px;
 }
+/* FAB 도면 첫 줄(섬 도구 줄)은 왼쪽 안쪽 여백 2px 뒤에 켜기가 비친다 — 줄에 다시 선 켜기도 같은 x 에 둔다(켜고 끌 때 옆으로 튀지 않게).
+   층은 기준일 줄에 여백이 없어 그대로다. */
+.capa-space-screen[data-scope='fab'] .capa-space-saverow > .st-toggle {
+  margin-left: 2px;
+}
 .capa-space-saverow > .st-caption {
   white-space: nowrap;
 }
