@@ -4305,7 +4305,7 @@ def test_the_cover_looks_and_cover_cuts_are_recorded_in_6_49() -> None:
     적고, 8장 판 기록이 함께 선다(판 머리는 v1.56 시험으로 옮김)."""
     document = _text()
     section = _chapter(document, 6)
-    record = section[section.index("\n### 6-49. ") :]
+    record = section[section.index("\n### 6-49. ") : section.index("\n### 6-50. ")]
     intro = record.split("\n- ", 1)[0]
     assert "6-48 의 바탕 · 돌기 · 누구에게나는 그대로" in intro
     assert "intro-film-cover" in intro
@@ -4347,7 +4347,7 @@ def test_the_film_repeats_after_loading_in_6_49() -> None:
         line for line in backdrop_record.splitlines() if line.startswith("- intro-film-backdrop · ")
     )
     assert "로딩이 끝난 뒤 몫은 6-49 intro-cover-looks 에서 바꿨다" in backdrop
-    record = section[section.index("\n### 6-49. ") :]
+    record = section[section.index("\n### 6-49. ") : section.index("\n### 6-50. ")]
     intro = record.split("\n- ", 1)[0]
     assert "2026-12-08 결정 보드 2번 답으로 바꿈" in intro
     assert "2026-12-08 · 2026-12-07 · 2026-12-04 줄" in intro
@@ -4391,10 +4391,9 @@ def test_the_react_rule_lines_join_the_rules_in_v1_58() -> None:
     """v1.58 — React 개편 1차 결과판에서 지은 entry 의 규칙 줄 열여덟(다섯은 지은 꼴대로 고쳐 씀)과
     리드가 받은 탭 여럿 닫기 꼴 하나를 맞는 규칙 자리에 넣었다(결정 보드 12-12 — 넣는 만큼 규칙집
     크기 상한을 올림). 지금 앱과 갈리는 줄은 「React 판」 으로 범위를 적고, 4장 알림창 · 풍선 지연
-    줄에 React 판 값이 선다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.57 시험에서 옮김)."""
+    줄에 React 판 값이 선다. 8장 판 기록이 함께 선다(판 머리는 v1.57 시험에서 옮겨 왔고
+    v1.59 시험으로 옮김)."""
     document = _text()
-    head = document.split("\n## 1. ")[0]
-    assert "판 v1.58" in head and "마지막 갱신일: 2026-12-12" in head
     rules = {rule.id: rule for rule in _rules()}
     acc01 = rules["UI-ACC-01"]
     assert "역할 네 벌" in acc01.text and "단계 토큰 셋(촘촘 27 · 보통 30 · 넉넉 34)" in acc01.text
@@ -4429,3 +4428,65 @@ def test_the_react_rule_lines_join_the_rules_in_v1_58() -> None:
         "test_the_react_rule_lines_join_the_rules_in_v1_58",
     ):
         assert phrase in v158, phrase
+
+
+# v1.59 새 규칙 — 구성 규칙 · 판단 원칙 보드(6-50)가 세운 열. 모두 SHOULD 이고, 있는 화면에
+# 입히는 때는 원칙 문서 P-14 를 범위 칸이 가리킨다.
+V159_NEW_RULES = (
+    "UI-CON-06",
+    "UI-CON-07",
+    "UI-CON-08",
+    "UI-CON-09",
+    "UI-LAY-14",
+    "UI-LAY-15",
+    "UI-LAY-16",
+    "UI-LAY-17",
+    "UI-LAY-18",
+    "UI-ACC-05",
+)
+
+
+def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
+    """v1.59 — 구성 규칙 · 판단 원칙 보드(2026-12-13)의 화면 짜기 답이 새 규칙 열(모두
+    SHOULD)과 있는 규칙의 넓힘으로 들고, 판단 원칙 · 자율 규약은 새 문서
+    `docs/design_principles.md` 가 맡아 1-1 정본 관계 · PRC-02 · 04 · 07 이 그 문서를 가리킨다.
+    권장이 아닌 답 S1-C2 (다)는 UI-LAY-17 이 되고 사이드바 「Space 도면」 상자의 「배치 편집」
+    자리를 옮긴 것이 7-1 에, 「아님」 인 G-15 는 7-3 에 선다. 결정 기록 6-50 · 판 머리 · 8장 판
+    기록이 함께 선다(판 머리는 v1.58 시험에서 옮김)."""
+    document = _text()
+    head = document.split("\n## 1. ")[0]
+    assert "판 v1.59" in head and "마지막 갱신일: 2026-12-13" in head
+    rules = {rule.id: rule for rule in _rules()}
+    for rule_id in V159_NEW_RULES:
+        rule = rules[rule_id]
+        assert _level_and_state(rule) == ("SHOULD", "확정"), rule_id
+        assert "6-50" in rule.fields["근거"][0], rule_id
+    principles = "`docs/design_principles.md`"
+    guide = _chapter(document, 1)
+    assert f"| {principles} |" in guide and "6-50 G-04" in guide
+    assert (PROJECT_ROOT / "docs" / "design_principles.md").is_file()
+    assert "S1-C2 (다)" in rules["UI-LAY-17"].fields["근거"][0]
+    assert "「편집 취소」" in rules["UI-LAY-17"].text
+    assert "UI-LAY-17" in rules["UI-LAY-01"].fields["예외"][0]
+    assert "처음부터 「<동사> ▾」" in rules["UI-LAY-11"].text
+    assert "AU-03" in rules["PRC-02"].fields["예외"][0]
+    assert "문턱은 셋" in rules["PRC-04"].text and "AU-17" in rules["PRC-04"].text
+    assert "되도록 넷째로" in rules["PRC-07"].text and "AU-04" in rules["PRC-07"].text
+    assert "되도록 분류 색은" in rules["UI-ACC-01"].text
+    values = _chapter(document, 4)
+    for name in ("간격 계단", "화면 성격별 여백", "단추 높이 세 단계", "Space 저장 줄"):
+        row = next(line for line in values.splitlines() if line.startswith(f"| {name} |"))
+        assert "검수 전" in row or "짓기 전" in row, row
+    reference = _chapter(document, 7)
+    overturned = reference[reference.index("\n### 7-1. ") : reference.index("\n### 7-2. ")]
+    assert "S1-C2 (다)(권장 (나) 가 아닌 답)" in overturned
+    held = reference[reference.index("\n### 7-3. ") : reference.index("\n### 7-4. ")]
+    assert "G-15" in held and "M5" in held
+    board = _logged_board(50)
+    assert "S5-AU13 (나)" in board
+    for row in ("- S1-C2 · ", "- S1-C2-1 · ", "- S3 G-15 · ", "- S2-ORDER · "):
+        assert row in board, row
+    history = _chapter(document, 8)
+    v159 = history[history.index("- **v1.59 — 2026-12-13.**") :]
+    for phrase in ("167,606 → ", "83 → 93", "test_the_composition_board_joins_the_rules_in_v1_59"):
+        assert phrase in v159, phrase

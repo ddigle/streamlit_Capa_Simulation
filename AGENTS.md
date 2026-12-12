@@ -47,3 +47,4 @@
 - 닫힌 항목(TODO 1장 · 2장 · 4장에서 닫은 것) → [docs/records/closed.md](docs/records/closed.md)
 - TODO 3장 결정 기록 → [docs/records/decisions.md](docs/records/decisions.md)
 - design_rules 6장 · 8장 결정 기록 → [docs/records/design_rules_log.md](docs/records/design_rules_log.md)
+- 판단 원칙 · 자율 규약(규칙집이 답하지 않는 갈래 · 언제 여쭙나) → [docs/design_principles.md](docs/design_principles.md)
