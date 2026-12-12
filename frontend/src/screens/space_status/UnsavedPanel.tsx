@@ -1,7 +1,10 @@
-// Purpose: 저장 안 한 배치 상자 — 머리 줄 하나(건수 · 「변경 내용」 팝오버(메모 · 저장자 · 바뀐 호기 · 이름 바꿈) · 「배치 저장」 · 「버리기」 팝오버).
-// 배치 편집 중에 저장할 변경이 없으면 같은 줄을 잠근 채 세운다(첫 적용에 도면이 밀리지 않게 — UI-PRF-03).
-// 글은 모두 서버(`api.space_draft.summary`)가 짓는다. 지금 화면 `_render_unsaved_layout_panel` · `_render_idle_save_row`.
-import { useEffect, useState } from 'react'
+// Purpose: Space 저장 줄 — 「배치 편집」 켜기 · 건수 · 「변경 내용」 팝오버(메모 · 저장자 · 바뀐 호기 · 이름 바꿈) · 「적용」 · 「배치 저장」 · 「버리기 ▾」 한 줄.
+// 줄은 배치 편집 중이거나 저장할 배치 변경이 있을 때 선다(켜기는 줄 왼쪽 끝). 배치 편집 중에 저장할 변경이
+// 없으면 같은 줄을 잠근 채 세운다(첫 적용에 도면이 밀리지 않게 — UI-PRF-03). 「적용」 · 「편집 취소」 는 편집기(섬)의 숨은 두 단추를 누르고
+// 잠김은 섬이 알린 적용 전 상태(`edits`)를 따른다. 칠한 단추는 다음 걸음 하나(적용 전 변경이 있으면 「적용」, 아니면 「배치 저장」).
+// 글은 서버(`api.space_draft.summary`)와 섬이 짓는다. 지금 화면 `_render_unsaved_layout_panel` · `_render_idle_save_row`.
+import { useEffect, useState, type ReactNode } from 'react'
+import type { IslandEdits } from '../../space/bridge.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import type { DraftSummary } from './api.ts'
@@ -11,70 +14,87 @@ import { StButton, StCaption, StExpander, StPopover } from './widgets.tsx'
 const SCREEN = 'space_status'
 
 export function UnsavedPanel(props: {
-  summary: DraftSummary
-  reserve: boolean
+  summary: DraftSummary | null
+  /** 줄 왼쪽 끝 「배치 편집」 켜기. */
+  toggle: ReactNode
+  /** 배치 편집 중인가 — 「적용」 · 메뉴 「적용 전」 묶음이 선다. */
+  editing: boolean
+  /** 섬이 알린 적용 전 상태(그린 편집기 · epoch 의 것 — 아직 없으면 null). */
+  edits: IslandEdits | null
   saving: boolean
   onSave: (note: string, savedBy: string) => void
   onDiscard: (scope: 'all' | 'fab' | 'layout' | 'layout_latest') => void
+  onApply: () => void
+  onCancel: () => void
 }) {
-  const { summary } = props
+  const { summary, editing, edits } = props
+  const pending = Boolean(summary?.pending)
   const [note, setNote] = useScreenValue(SCREEN, 'unsaved.note', '')
   // 저장자는 다음 저장에 그대로 선다(같은 사람이 이어 저장한다 — 지금 저장자 칸).
   const [savedBy, setSavedBy] = useScreenValue(SCREEN, 'unsaved.savedBy', '')
   // 「바뀐 호기 n건」 · 「이름 바꿈」 펼침 열림 — 지금 키 단 st.expander(바뀐 호기)는 팝오버를 닫아도(팝오버 안은 회차마다 그려진다) 연 채
   // 남고, 그 표가 걷히는 회차(바뀐 것이 없음 · 상자 걷힘)나 다른 화면에 다녀오면 접힌 채 다시 선다(같은 화면 「비활성 층」 펼침 장면과 같은
   // 결). 키 없는 펼침(이름 바꿈 — render_name_changes)은 팝오버를 닫으면 접힌다(두 앱 장면 w12-space popover-s6 — 단추 · Esc 로 닫고
-  // 다시 열기). 그래서 팝오버 밖(이 상자)이 쥐고, 표가 걷히면 · 화면이 숨으면 접고, 「이름 바꿈」 은 팝오버를 닫을 때도 접는다.
+  // 다시 열기). 그래서 팝오버 밖(이 줄)이 쥐고, 표가 걷히면 · 화면이 숨으면 접고, 「이름 바꿈」 은 팝오버를 닫을 때도 접는다.
   const [changesOpen, setChangesOpen] = useState(false)
   const [namesOpen, setNamesOpen] = useState(false)
-  const hasChanges = Boolean(summary.pending && summary.changes && summary.changesLabel)
-  const hasNames = Boolean(summary.pending && summary.names && summary.namesLabel)
+  // 「버리기 ▾」 메뉴 — 메뉴 안 단추를 누르면 닫는다(줄은 그대로 서 있다).
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const hasChanges = Boolean(pending && summary?.changes && summary.changesLabel)
+  const hasNames = Boolean(pending && summary?.names && summary.namesLabel)
   if (!hasChanges && changesOpen) setChangesOpen(false)
   if (!hasNames && namesOpen) setNamesOpen(false)
   useEffect(
     () => () => {
       setChangesOpen(false)
       setNamesOpen(false)
+      setDiscardOpen(false)
     },
     [],
   )
-  if (!summary.pending) {
-    if (!props.reserve) return null
-    return (
-      <div className="st-bordered capa-space-unsaved" data-testid="capa-space-unsaved">
-        <div className="capa-space-row">
-          <StCaption icon="edit_note" text={summary.idle.mark} />
-          <span className="capa-space-spacer" />
-          <StPopover label="변경 내용" icon="notes" disabled help={summary.idle.detailsHelp}>
-            {null}
-          </StPopover>
-          <StButton label="배치 저장" kind="primary" icon="save" disabled help={summary.idle.saveHelp} testId="capa-space-save" />
-          <StPopover label="버리기" icon="undo" disabled help={summary.idle.discardHelp}>
-            {null}
-          </StPopover>
-        </div>
-      </div>
-    )
+  const live = editing ? edits : null
+  // 다음 걸음 — 적용 전 변경이 있으면 「적용」 만 칠한다(「배치 저장」 은 그 뒤).
+  const applyNext = Boolean(live && live.changed > 0)
+  // 「버리기 ▾」 는 버릴 것이 있거나(적용 전 · 저장 전) 「호기 정보」 칸이 열려 있으면 선다 — 그 누름이 칸을 확정하고 메뉴를 연다(섬
+  // 칸은 초점이 빠지면 확정된다).
+  const discardable = pending || Boolean(live && (live.changed > 0 || live.cell))
+  // 「적용」 도 칸이 열려 있으면 선다 — 누름이 칸을 확정하고(섬 칸은 초점이 빠지면 확정된다) 그 칸까지 적용한다(확정 뒤 섬 단추가 잠겨
+  // 있으면 섬이 받지 않는다).
+  const applyLock = live ? (live.cell ? '' : live.applyLock) : null
+  const idle = summary?.idle
+  const pick = (run: () => void) => {
+    setDiscardOpen(false)
+    run()
   }
   return (
-    <div className="st-bordered capa-space-unsaved" data-testid="capa-space-unsaved" data-pending>
-      <div className="capa-space-row">
-        <p className="capa-space-unsaved-title" data-testid="capa-space-unsaved-title">
-          <Icon name="edit_note" />
-          <strong>{summary.title}</strong> — {(summary.parts ?? []).join(' · ')}
-        </p>
+    <div className="capa-space-unsaved" data-testid="capa-space-unsaved" data-pending={pending || undefined}>
+      <div className="capa-space-row capa-space-saverow">
+        {props.toggle}
+        {pending && summary ? (
+          <p className="capa-space-unsaved-title" data-testid="capa-space-unsaved-title">
+            <Icon name="edit_note" />
+            <span className="capa-space-unsaved-text">
+              <strong>{summary.title}</strong> — {(summary.parts ?? []).join(' · ')}
+            </span>
+          </p>
+        ) : (
+          <>
+            {idle ? <StCaption icon="edit_note" text={idle.mark} /> : null}
+            <span className="capa-space-spacer" />
+          </>
+        )}
         <StPopover
           label="변경 내용"
           icon="notes"
-          disabled={summary.fabOnly}
-          help={summary.detailsHelp}
+          disabled={!pending || summary?.fabOnly}
+          help={pending ? summary?.detailsHelp : idle?.detailsHelp}
           width={640}
           testId="capa-space-details"
           onOpenChange={(open) => {
             if (!open) setNamesOpen(false)
           }}
         >
-          {summary.fabOnly ? null : (
+          {pending && summary && !summary.fabOnly ? (
             <div className="capa-space-row capa-space-fields">
               <input
                 className="st-text-input"
@@ -93,8 +113,8 @@ export function UnsavedPanel(props: {
                 onChange={(event) => setSavedBy(event.currentTarget.value)}
               />
             </div>
-          )}
-          {summary.changes && summary.changesLabel ? (
+          ) : null}
+          {pending && summary?.changes && summary.changesLabel ? (
             <StExpander label={summary.changesLabel} open={changesOpen} onToggle={setChangesOpen}>
               {/* 지금 펼침 안 표 앞 띄움(toolbar_clearance 24px). */}
               <div className="capa-table-room" aria-hidden="true" />
@@ -102,7 +122,7 @@ export function UnsavedPanel(props: {
               <FloorTableView table={summary.changes} label={summary.changesLabel} fullscreen={false} testId="capa-space-changes-table" />
             </StExpander>
           ) : null}
-          {summary.names && summary.namesLabel ? (
+          {pending && summary?.names && summary.namesLabel ? (
             <StExpander label={summary.namesLabel} open={namesOpen} onToggle={setNamesOpen}>
               <div className="capa-table-room" aria-hidden="true" />
               <FloorTableView table={summary.names} label={summary.namesLabel} fullscreen={false} testId="capa-space-names-table" />
@@ -110,27 +130,65 @@ export function UnsavedPanel(props: {
             </StExpander>
           ) : null}
         </StPopover>
+        {editing ? (
+          <StButton
+            label="적용"
+            kind={applyNext ? 'primary' : 'secondary'}
+            icon="check"
+            disabled={applyLock !== ''}
+            help={applyLock || null}
+            onClick={props.onApply}
+            testId="capa-space-apply"
+          />
+        ) : null}
         <StButton
           label="배치 저장"
-          kind="primary"
+          kind={applyNext ? 'secondary' : 'primary'}
           icon="save"
-          disabled={props.saving || summary.saveDisabled}
-          help={summary.saveHelp}
+          disabled={!pending || props.saving || Boolean(summary?.saveDisabled)}
+          help={pending ? summary?.saveHelp : idle?.saveHelp}
           onClick={() => {
             props.onSave(note, savedBy)
           }}
           testId="capa-space-save"
         />
-        <StPopover label="버리기" icon="undo" testId="capa-space-discard">
-          <div className="capa-space-stack">
-            <StButton label="모두 버리기" help={summary.discardAllHelp} onClick={() => props.onDiscard('all')} testId="capa-space-discard-all" />
-            {summary.discardFab ? (
-              <StButton label="FAB 배치만 버리기" help={summary.discardFabHelp} onClick={() => props.onDiscard('fab')} />
+        <StPopover
+          label="버리기"
+          icon="undo"
+          disabled={!discardable}
+          help={discardable ? null : idle?.discardHelp}
+          open={discardOpen}
+          onOpenChange={setDiscardOpen}
+          testId="capa-space-discard"
+        >
+          <div className="capa-space-stack capa-space-menu">
+            {editing ? (
+              <>
+                <p className="capa-space-menu-head">적용 전</p>
+                <StButton
+                  label="편집 취소"
+                  disabled={!live || Boolean(live.resetLock)}
+                  help={live?.resetLock || summary?.cancelHelp}
+                  onClick={() => pick(props.onCancel)}
+                  testId="capa-space-cancel"
+                />
+                <p className="capa-space-menu-head">저장 전</p>
+              </>
+            ) : null}
+            <StButton
+              label="모두 버리기"
+              disabled={!pending}
+              help={pending ? summary?.discardAllHelp : idle?.discardHelp}
+              onClick={() => pick(() => props.onDiscard('all'))}
+              testId="capa-space-discard-all"
+            />
+            {pending && summary?.discardFab ? (
+              <StButton label="FAB 배치만 버리기" help={summary.discardFabHelp} onClick={() => pick(() => props.onDiscard('fab'))} />
             ) : null}
           </div>
         </StPopover>
       </div>
-      {summary.layoutLocked ? (
+      {pending && summary?.layoutLocked ? (
         <>
           {summary.lockedMark ? (
             <StCaption icon={summary.lockedMark.icon} text={summary.lockedMark.text} help={summary.lockedMark.help} testId="capa-space-save-locked" />

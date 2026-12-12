@@ -18,7 +18,32 @@ export type EditorData = Record<string, unknown>
 /** React 판 주인이 섬에 넘기는 켬 깃발 — data `reactFlags`(창구 `/space/editor/flags` — `api/space_editor.py` `ISLAND_FLAGS`, 개편 1차
  *  views-35 · 36 · 38). 기본 모듈 부르기(`loadEditorModule`)가 한 번 받아 섬 data 에 얹는다. 지금 앱 부품은 이 칸을 넘기지 않아 섬이 지금
  *  꼴이다(보기 · 편집 응답의 부품 data 는 지금 앱과 통째로 같다). */
-export type IslandFlags = { evenGap?: boolean; selectPane?: boolean; distance?: boolean }
+export type IslandFlags = { evenGap?: boolean; selectPane?: boolean; distance?: boolean; saveRow?: boolean }
+
+/** 저장 줄 깃발(`saveRow`) — 화면 저장 줄이 섬의 숨은 「적용」 · 「처음 상태로」 를 누르는 그림자 뿌리 사건 이름(editor.js `HOST_COMMAND` 와
+ *  같은 글). detail 은 `{ act }` 하나다. */
+export const ISLAND_COMMAND = 'capa-island-command'
+
+/** 저장 줄이 섬에 보내는 누름 — 'apply' = 「적용」, 'reset' = 「처음 상태로」(줄 이름 「편집 취소」). */
+export type IslandCommand = 'apply' | 'reset'
+
+/** 섬 편집기가 저장 줄에 알리는 적용 전 상태(상태 값 `edits` — 그린 epoch 의 것만 쓴다). `cell` 은 「호기 정보」 창 칸이 열려 있음(줄을
+ *  누르면 그 칸이 확정된다). */
+export type IslandEdits = { epoch: string; changed: number; applyLock: string; resetLock: string; cell: boolean }
+
+/** 상태 값 하나를 적용 전 상태로 읽는다(꼴이 어긋나면 null). */
+export function islandEdits(value: unknown): IslandEdits | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const raw = value as Record<string, unknown>
+  if (typeof raw['epoch'] !== 'string' || typeof raw['changed'] !== 'number') return null
+  return {
+    epoch: raw['epoch'],
+    changed: raw['changed'],
+    applyLock: typeof raw['applyLock'] === 'string' ? raw['applyLock'] : '',
+    resetLock: typeof raw['resetLock'] === 'string' ? raw['resetLock'] : '',
+    cell: raw['cell'] === true,
+  }
+}
 
 /** data 의 켬 깃발(없으면 빈 묶음 — 모두 꺼짐). */
 export function islandFlags(data: EditorData): IslandFlags {

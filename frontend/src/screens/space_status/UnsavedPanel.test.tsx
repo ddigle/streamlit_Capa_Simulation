@@ -1,7 +1,8 @@
-// Purpose: 시험 — Space 저장 안 한 배치 상자 「변경 내용」 팝오버의 두 펼침(바뀐 호기 · 이름 바꿈) 열림이 팝오버를 닫았다 열 때 지금 화면과 같은지.
+// Purpose: 시험 — Space 저장 줄(켜기 · 「적용」 · 「버리기 ▾」 메뉴 · 칠한 다음 걸음)과 「변경 내용」 팝오버 두 펼침 열림이 지금 화면과 같은지.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { IslandEdits } from '../../space/bridge.ts'
 import type { DraftSummary } from './api.ts'
 import { UnsavedPanel } from './UnsavedPanel.tsx'
 
@@ -29,14 +30,119 @@ const SUMMARY: DraftSummary = {
 
 afterEach(() => cleanup())
 
-function show() {
+const IDLE: DraftSummary = {
+  pending: false,
+  idle: { mark: '저장할 배치 변경 없음', detailsHelp: '바뀐 것 없음', saveHelp: '저장할 것 없음', discardHelp: '버릴 배치 변경이 없습니다.' },
+  cancelHelp: '적용 안 한 변경을 모두 버립니다',
+  notePlaceholder: '메모',
+  noteLabel: '메모',
+  savedByLabel: '저장자',
+  savedByPlaceholder: '저장자',
+  draftId: null,
+  generation: 0,
+  rebuilt: null,
+}
+
+const EDITS: IslandEdits = { epoch: 'e-1', changed: 0, applyLock: '적용할 변경 없음', resetLock: '버릴 변경 없음', cell: false }
+
+function show(options: { summary?: DraftSummary; editing?: boolean; edits?: IslandEdits | null; onApply?: () => void; onCancel?: () => void; onDiscard?: (scope: 'all' | 'fab' | 'layout' | 'layout_latest') => void } = {}) {
   const client = new QueryClient()
   return render(
     <QueryClientProvider client={client}>
-      <UnsavedPanel summary={SUMMARY} reserve saving={false} onSave={() => undefined} onDiscard={() => undefined} />
+      <UnsavedPanel
+        summary={options.summary ?? SUMMARY}
+        toggle={<span data-testid="row-toggle">배치 편집</span>}
+        editing={options.editing ?? true}
+        edits={options.edits === undefined ? null : options.edits}
+        saving={false}
+        onSave={() => undefined}
+        onDiscard={options.onDiscard ?? (() => undefined)}
+        onApply={options.onApply ?? (() => undefined)}
+        onCancel={options.onCancel ?? (() => undefined)}
+      />
     </QueryClientProvider>,
   )
 }
+
+const pressable = (view: ReturnType<typeof show>, id: string) => view.getByTestId(id) as HTMLButtonElement
+const kind = (view: ReturnType<typeof show>, id: string) => (pressable(view, id).classList.contains('st-button-primary') ? 'primary' : 'secondary')
+const menuHeads = () => [...document.querySelectorAll('.st-popover-body .capa-space-menu-head')].map((head) => head.textContent)
+
+describe('Space 저장 줄', () => {
+  it('켜기가 줄 왼쪽 끝이고 줄은 상자 없는 한 줄 — 켜기 · 건수 · 변경 내용 · 적용 · 배치 저장 · 버리기 차례', () => {
+    const view = show({ edits: { ...EDITS, changed: 0, applyLock: '적용할 변경 없음' } })
+    const row = view.getByTestId('capa-space-unsaved').querySelector('.capa-space-saverow') as HTMLElement
+    expect(view.getByTestId('capa-space-unsaved').classList.contains('st-bordered')).toBe(false)
+    expect(row.firstElementChild?.getAttribute('data-testid')).toBe('row-toggle')
+    const order = [...row.querySelectorAll('[data-testid]')].map((node) => node.getAttribute('data-testid'))
+    expect(order).toEqual(['row-toggle', 'capa-space-unsaved-title', 'capa-space-details', 'capa-space-apply', 'capa-space-save', 'capa-space-discard'])
+  })
+
+  it('칠한 단추는 다음 걸음 하나 — 적용 전 변경이 있으면 「적용」, 없으면 「배치 저장」', () => {
+    const onApply = vi.fn<() => void>()
+    const view = show({ edits: { ...EDITS, changed: 2, applyLock: '' }, onApply })
+    expect([kind(view, 'capa-space-apply'), kind(view, 'capa-space-save')]).toEqual(['primary', 'secondary'])
+    fireEvent.click(pressable(view, 'capa-space-apply'))
+    expect(onApply).toHaveBeenCalledTimes(1)
+    cleanup()
+    const idle = show({ edits: EDITS })
+    expect(pressable(idle, 'capa-space-apply').disabled).toBe(true)
+    expect([kind(idle, 'capa-space-apply'), kind(idle, 'capa-space-save')]).toEqual(['secondary', 'primary'])
+  })
+
+  it('섬이 아직 알리지 않았으면 「적용」 은 잠기고, 막힌 칸이 있으면 그 까닭으로 잠긴다', () => {
+    expect(pressable(show({ edits: null }), 'capa-space-apply').disabled).toBe(true)
+    cleanup()
+    const view = show({ edits: { ...EDITS, changed: 1, applyLock: '「호기 정보」 막힌 칸 1개' } })
+    expect(pressable(view, 'capa-space-apply').disabled).toBe(true)
+    expect(kind(view, 'capa-space-apply')).toBe('primary')
+  })
+
+  it('「호기 정보」 칸이 열려 있으면 「적용」 이 선다 — 누름이 칸을 확정하고 적용한다', () => {
+    const onApply = vi.fn<() => void>()
+    const view = show({ summary: IDLE, edits: { ...EDITS, cell: true }, onApply })
+    expect(pressable(view, 'capa-space-apply').disabled).toBe(false)
+    fireEvent.click(pressable(view, 'capa-space-apply'))
+    expect(onApply).toHaveBeenCalledTimes(1)
+  })
+
+  it('「버리기 ▾」 — 편집 중에는 「적용 전」 편집 취소 · 「저장 전」 모두 버리기, 누르면 메뉴가 닫힌다', () => {
+    const onCancel = vi.fn<() => void>()
+    const onDiscard = vi.fn<(scope: 'all' | 'fab' | 'layout' | 'layout_latest') => void>()
+    const view = show({ edits: { ...EDITS, changed: 1, applyLock: '', resetLock: '' }, onCancel, onDiscard })
+    fireEvent.click(pressable(view, 'capa-space-discard'))
+    expect(menuHeads()).toEqual(['적용 전', '저장 전'])
+    expect(pressable(view, 'capa-space-cancel').disabled).toBe(false)
+    expect(view.getByTestId('capa-space-cancel').textContent).toBe('편집 취소')
+    fireEvent.click(pressable(view, 'capa-space-cancel'))
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(view.queryByTestId('capa-space-cancel')).toBeNull()
+    fireEvent.click(pressable(view, 'capa-space-discard'))
+    fireEvent.click(pressable(view, 'capa-space-discard-all'))
+    expect(onDiscard).toHaveBeenCalledWith('all')
+    expect(view.queryByTestId('capa-space-discard-all')).toBeNull()
+  })
+
+  it('버릴 것이 없으면 「버리기 ▾」 는 잠기고, 「호기 정보」 칸이 열려 있으면 선다(누르면 칸이 확정되고 메뉴가 열린다)', () => {
+    expect(pressable(show({ summary: IDLE, edits: EDITS }), 'capa-space-discard').disabled).toBe(true)
+    cleanup()
+    const view = show({ summary: IDLE, edits: { ...EDITS, cell: true } })
+    expect(pressable(view, 'capa-space-discard').disabled).toBe(false)
+    fireEvent.click(pressable(view, 'capa-space-discard'))
+    expect(pressable(view, 'capa-space-cancel').disabled).toBe(true)
+    expect(pressable(view, 'capa-space-discard-all').disabled).toBe(true)
+  })
+
+  it('보기(편집 아님) · 저장할 배치 변경이 있으면 「적용」 · 「적용 전」 묶음이 없고 섬 상태는 쓰지 않는다', () => {
+    const view = show({ editing: false, edits: { ...EDITS, changed: 3, applyLock: '' } })
+    expect(view.queryByTestId('capa-space-apply')).toBeNull()
+    expect(kind(view, 'capa-space-save')).toBe('primary')
+    fireEvent.click(pressable(view, 'capa-space-discard'))
+    expect(menuHeads()).toEqual([])
+    expect(view.queryByTestId('capa-space-cancel')).toBeNull()
+    expect(pressable(view, 'capa-space-discard-all').disabled).toBe(false)
+  })
+})
 
 const heads = () => [...document.querySelectorAll('.st-popover-body .capa-exp-head')] as HTMLButtonElement[]
 const opened = () => heads().map((head) => [head.textContent?.replace(/^(expand_more|expand_less|keyboard_arrow_down|keyboard_arrow_right)/, '').trim(), head.getAttribute('aria-expanded')])

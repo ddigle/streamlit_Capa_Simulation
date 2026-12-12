@@ -76,9 +76,10 @@ def test_resizing_stays_in_the_browser() -> None:
     호기(`pick`)·「설비 찾기」 로 맞출 호기가 그 날 숨음(`focusHidden`)·배치 편집 「호기 정보」
     창 칸 판정 요청(`sheetCheck`, 트리거)·레이아웃 인쇄가 빼고 찍은 설비명 · 실패(`printNote`,
     트리거 — 알릴 것이 있을 때만), 그리고 기준일 `asOf`(상태 — 페이더를 놓을 때·FAB 「오늘로」)
-    뿐이다."""
-    assert sorted(re.findall(r"setStateValue\('([A-Za-z]+)'", JS)) == ["asOf", "asOf"]
-    assert JS.count("setStateValue(") == 2
+    뿐이다. 적용 전 상태 `edits` 는 React 판 저장 줄 깃발을 켠 판만 보낸다(지금 앱 부품은 깃발이
+    없어 보내지 않는다 — `test_space_editor_reform_js`)."""
+    assert sorted(re.findall(r"setStateValue\('([A-Za-z]+)'", JS)) == ["asOf", "asOf", "edits"]
+    assert JS.count("setStateValue(") == 3
     assert sorted(re.findall(r"setTriggerValue\('([A-Za-z]+)'", JS)) == [
         "apply",
         "find",
@@ -1444,9 +1445,10 @@ def test_the_toolbar_reasons_are_short_values() -> None:
     assert "const noChange = changed === 0 ? '적용 안 한 변경 없음' : ''" in status
     # 막힌 「호기 정보」 창 칸이 있어도 「적용」 이 잠긴다 — 까닭은 그 수 한 마디다.
     assert (
-        "lockWith(applyButton, noChange || (blockedCells ? "
-        "`「호기 정보」 막힌 칸 ${blockedCells}개` : ''))" in status
+        "const applyLock = noChange || (blockedCells ? "
+        "`「호기 정보」 막힌 칸 ${blockedCells}개` : '')" in status
     )
+    assert "lockWith(applyButton, applyLock)" in status
     assert "lockWith(resetButton, noChange)" in status
     assert "lockWith(undoButton, S.undo.length === 0 ? '되돌릴 것 없음' : '')" in status
     assert "(chosen.length ? '고른 것이 도면에 없음' : '고른 것 없음')" in JS

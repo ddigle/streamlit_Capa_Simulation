@@ -928,6 +928,10 @@ IDLE_SAVE_HELP: Final = (
     "적용한 배치 변경이 없습니다 — 편집기에서 「적용」 을 누르면 저장할 수 있습니다."
 )
 IDLE_DISCARD_HELP: Final = "버릴 배치 변경이 없습니다."
+# 저장 줄 「버리기 ▾」 의 「편집 취소」 — 편집기에서 적용하지 않은 변경을 버린다
+# (편집기 「처음 상태로」 와 같은 일 · 같은 풍선 — 되돌릴 수 없는 결과라 평소 풍선이
+# 말한다, UI-NTF-09).
+CANCEL_HELP: Final = "적용 안 한 변경을 모두 버립니다 — 실행 취소로 돌아오지 않습니다."
 DISCARD_ALL_HELP: Final = (
     "저장 안 한 설비 편집을 모두 버리고 최신 저장본으로 돌아갑니다. 가용설비 설비 마스터 탭의 "
     "저장 안 한 편집과 FAB 전체 배치도 함께 버려집니다."
@@ -1103,6 +1107,7 @@ def summary(
             "saveHelp": IDLE_SAVE_HELP,
             "discardHelp": IDLE_DISCARD_HELP,
         },
+        "cancelHelp": CANCEL_HELP,
         "notePlaceholder": note_placeholder(NOTE_PLACEHOLDER_EXAMPLE),
         "noteLabel": NOTE_LABEL,
         "savedByLabel": SAVED_BY_LABEL,

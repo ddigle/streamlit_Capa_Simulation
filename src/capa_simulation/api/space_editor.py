@@ -204,8 +204,9 @@ FLOOR_JUMP_LABEL: Final = "층 바로 가기"
 # 에는 싣지 않는다.
 # evenGap = 끄는 호기가 이웃 둘 사이와 같은 간격에 붙음 · 간격 수치,
 # selectPane = 층 배치 편집 왼쪽 칸 「선택 창」, distance = 층 보기 · 배치
-# 편집에서 Alt 누른 동안 · 「↔ 거리」 단추로 두 호기 사이 거리.
-ISLAND_FLAGS: Final = {"evenGap": True, "selectPane": True, "distance": True}
+# 편집에서 Alt 누른 동안 · 「↔ 거리」 단추로 두 호기 사이 거리, saveRow = 「적용」 ·
+# 「처음 상태로」(이름 「편집 취소」) · 「배치 편집」 켜기를 화면 저장 줄이 쥠.
+ISLAND_FLAGS: Final = {"evenGap": True, "selectPane": True, "distance": True, "saveRow": True}
 
 
 class SpaceRequestError(Exception):
