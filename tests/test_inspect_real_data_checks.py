@@ -70,12 +70,16 @@ from capa_simulation.services.equipment_contract import (
     PARENT_EQUIPMENT_COLUMN,
 )
 from capa_simulation.services.legacy_comparison import (
+    AGREE_GROUP,
     COMPARISON_KEYS,
     COMPARISONS,
     GRID_UNITS,
+    OTHER_GROUP,
+    SUSPECT_GROUP,
     ChipOutlierShape,
     ChipTailKey,
     ChipTailMix,
+    Quantiles,
     ZeroLegacySplit,
     plan_row_frame,
 )
@@ -383,6 +387,8 @@ def test_db_checks_print_aggregates_and_never_the_planted_names(
     assert "GOOD_DIE` ÷" not in output
     assert "Plan_Chip(K개) · GOOD_DIE" not in output
     assert "계획 줄×WF 구분" in output  # PCB 절
+    # PCB 한 매당 Unit 분포는 두 계산의 차가 아니라 원천 값의 분포라 찍지 않는다.
+    assert "한 매당" not in output
     # 설비 — 잘린 환산비·옛 자리표·일정 미정.
     assert "| **모듈 행 환산비 0.2** — 다시 입력할 행 | 4 |" in output
     assert "| Main 설비 묶음 / 그 가운데 모듈 환산비 합이 1 이 아닌 묶음(±0.01) | 1 / 1 |" in output
@@ -5299,6 +5305,25 @@ def test_check_summary_reads_a_transcript_without_opening_a_database(
     assert out[1].startswith("- 줄 2 — 확인 코드가 맞지 않는다")
 
 
+def test_the_formula_input_table_prints_ratios_to_the_agreeing_median_not_raw_values() -> None:
+    """8-2 산식 인자 표의 분포 칸은 ≈1 무리 중앙에 견준 비다 — 인자의 원 값(UPEH · Net Die 같은
+    것)은 찍지 않는다(8-2 도 사내 에이전트가 직접 돌린다). 정의상 1 근처인 비 줄(`as_is`)만
+    그대로 싣는다."""
+    spread = {
+        SUSPECT_GROUP: Quantiles(keys=3, p5=6_060.0, median=12_120.0, p95=18_180.0),
+        AGREE_GROUP: Quantiles(keys=5, p5=101.0, median=202.0, p95=303.0),
+        OTHER_GROUP: Quantiles(keys=2, p5=None, median=505.0, p95=None),
+    }
+
+    row = checks._input_row("UPEH", "MI", spread)
+
+    assert row[2:7] == ["3 / 5", "30 · 60 · 90", "0.5 · 1 · 1.5", "2.5", "60"]
+    for raw in ("6060", "6,060", "1.212e+04", "101", "202", "303", "505"):
+        assert not any(raw in cell for cell in row), (raw, row)
+    as_is = checks._input_row("UPEH × ST ÷ 60", "-", spread, as_is=True)
+    assert as_is[3:6] == ["6060 · 1.212e+04 · 1.818e+04", "101 · 202 · 303", "505"]
+
+
 # 접힌 줄(2026-12-12 보드 답 fold-rule (가)) — 합성 압축본 두 판. 앞 판은 8장 줄을 모두 값으로
 # 옮겼고, 이 판은 정보 · 안전 줄을 `=` 로 접고 판정 · 열린 물음 줄만 값으로 옮겼다.
 _FOLD_CLASSES: Final = {
@@ -5370,6 +5395,9 @@ def test_folded_lines_are_filled_from_the_previous_review_and_counted_again() ->
     head_only = _this_review("8장 =202612110030 8-12")
     found = checks.review_transcript(head_only, previous=previous, classes=_FOLD_CLASSES).problems
     assert len(found) == 1 and "줄이 빠졌거나 겹쳤다" in found[0]
+    # 모은 줄의 8-10 수 줄은 한 줄 꼴처럼 띄어 적어도(`8-10 C11`) 그 키(`8-10C11`)로 읽는다.
+    spaced = _this_review("8장 =202612110030 8-1 8-10 C11 8-11")
+    assert checks.review_transcript(spaced, previous=previous, classes=_FOLD_CLASSES).problems == []
 
 
 @pytest.mark.parametrize(
@@ -5465,6 +5493,18 @@ def test_check_summary_fills_folded_lines_from_the_previous_review_file(
     assert out[0] == "확인 코드가 있는 줄 2 · 맞지 않는 것 1"
     assert out[1].startswith("- 줄 4 — `8-2K` 는 늘 값으로 옮기는 줄")
     assert checks.main(["--check-summary", str(review), "--prev-summary", str(tmp_path / "x")]) == 2
+    capsys.readouterr()
+    # 앞 판 없이 치면 접힌 줄은 셀 수 없다 — 다 센 것처럼 보이지 않게 그 줄 수를 단다(종료는
+    # 그대로).
+    review.write_text("\n".join(_this_review("8장 =202612110030 8-1 8-4s")), encoding="utf-8")
+    assert checks.main(["--check-summary", str(review)]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "확인 코드가 있는 줄 2 · 접힌 줄 1 못 셈(--prev-summary 없음) · 맞지 않는 것 0"
+    ]
+    # `--prev-summary` 홀로는 DB 확인(인자 없으면 운영 DB)으로 넘어가지 않고 열기 전에 멈춘다.
+    with pytest.raises(SystemExit) as stopped:
+        checks.main(["--prev-summary", str(before)])
+    assert stopped.value.code == 2
 
 
 @pytest.mark.parametrize(
