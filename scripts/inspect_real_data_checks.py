@@ -341,6 +341,7 @@ from capa_simulation.services.unit_capacity import (  # noqa: E402
     ReferenceJoinProblem,
     calculate_unit_capacity,
     failure_kind,
+    zero_measured_capacity,
 )
 from capa_simulation.services.usage_basis import (  # noqa: E402
     usage_excluded_count,
@@ -4489,8 +4490,10 @@ CENSUS_DIVISION_TABLES: Final[tuple[str, ...]] = (
 # 정하기 전에 막아, 붙은 경로가 모두 뒤에서 빠질 경로(Main UPEH 0 이하 · 효율 0 이하 · 측정률
 # 음수)인 칸 하나에도 그 리비전 계산이 멈췄다. 이 SQL 은 그런 칸을 리비전마다 센다 — 고침이 살린
 # 칸의 규모다. 연결은 계산과 같은 키이고 글자 키는 앞뒤 공백을 떼어 견준다(`Area_Name` 은 대소문자도
-# 무시). BOX·PCB 경로는 계산 대상이 아니라 처음부터 뺀다. `only_dropped` 가 거짓인 칸은 남는 경로가
-# 붙은 칸이다 — 계산이 그 칸으로 멈춘다(8-12). `CUSTOM` 은 0039 전 사본(`_before_custom` —
+# 무시). BOX·PCB 경로는 계산 대상이 아니라 처음부터 뺀다. 측정률 값 0 경로(`unmeasured` —
+# `unit_capacity.zero_measured`)는 빠지지 않지만 소요가 늘 0 이라 계산이 그 경로의 빈 칸을 보지
+# 않는다. 그래서 `C9` 은 `only_dropped`(빠질 경로만), 8-12 목록은 빠지지도 0 도 아닌 경로가 붙은
+# 칸(`NOT unchecked`)이다 — 계산이 그 칸으로 멈춘다. `CUSTOM` 은 0039 전 사본(`_before_custom` —
 # 리비전 표를 채우는 것과 같은 판정)에서만 빼고 맞댄다 — 그 사본에는 칸이 없고, 모든 행이 한
 # 값(빈 값 표지)과 같은 뜻이라 빼고 맞대도 같다. 0039 뒤로 적힌 사본에 칸이 없으면 이 SQL 도
 # 멈춰 드러난다.
@@ -4525,7 +4528,9 @@ routes AS MATERIALIZED (
            perf.upeh_out
            OR coalesce(rr."CAPA_RUN_RATE" <= 0, false)
            OR coalesce(lr."Lot 측정률" < 0, false)
-           OR coalesce(wr."WF측정률" < 0, false) AS dropped
+           OR coalesce(wr."WF측정률" < 0, false) AS dropped,
+           coalesce(lr."Lot 측정률" = 0, false)
+           OR coalesce(wr."WF측정률" = 0, false) AS unmeasured
     FROM perf
     LEFT JOIN rev_data.rq_run_rate AS rr
       ON rr.revision_id = perf.revision_id AND rr."생산계획년월" = perf.m
@@ -4539,28 +4544,32 @@ datasets AS (
     JOIN app_meta.dataset AS d ON d.scenario_id = r.scenario_id
 ),
 cells AS (
-    SELECT b.revision_id, bool_and(routes.dropped) AS only_dropped
+    SELECT b.revision_id, bool_and(routes.dropped) AS only_dropped,
+           bool_and(routes.dropped OR routes.unmeasured) AS unchecked
     FROM rev_data.rq_run_rate AS b JOIN picked USING (revision_id)
     JOIN routes ON routes.revision_id = b.revision_id AND routes.m = b."생산계획년월"
      AND routes.p = trim(b."공정") AND routes.q = trim(b."양산구분")
     WHERE b."CAPA_RUN_RATE" IS NULL
     GROUP BY b.revision_id, b.source_row_no
     UNION ALL
-    SELECT b.revision_id, bool_and(routes.dropped)
+    SELECT b.revision_id, bool_and(routes.dropped),
+           bool_and(routes.dropped OR routes.unmeasured)
     FROM rev_data.rq_vital AS b JOIN picked USING (revision_id)
     JOIN routes ON routes.revision_id = b.revision_id AND routes.m = b."생산계획년월"
      AND routes.p = trim(b."공정") AND routes.q = trim(b."양산구분")
     WHERE b."편중률" IS NULL
     GROUP BY b.revision_id, b.source_row_no
     UNION ALL
-    SELECT b.revision_id, bool_and(routes.dropped)
+    SELECT b.revision_id, bool_and(routes.dropped),
+           bool_and(routes.dropped OR routes.unmeasured)
     FROM rev_data.rq_run_day AS b JOIN picked USING (revision_id)
     JOIN routes ON routes.revision_id = b.revision_id AND routes.m = b."생산계획년월"
      AND routes.p = trim(b."공정")
     WHERE b."RUN_DAY" IS NULL
     GROUP BY b.revision_id, b.source_row_no
     UNION ALL
-    SELECT datasets.revision_id, bool_and(routes.dropped)
+    SELECT datasets.revision_id, bool_and(routes.dropped),
+           bool_and(routes.dropped OR routes.unmeasured)
     FROM ref_data.rq_module AS b JOIN datasets USING (dataset_id)
     JOIN routes ON routes.revision_id = datasets.revision_id AND routes.p = trim(b."공정")
     WHERE b."모듈수" IS NULL
@@ -5617,6 +5626,7 @@ class BlankStop:
     blank_cells: int = 0
     live_keys: int = 0
     dropped_keys: int = 0
+    unmeasured_keys: int = 0
     unused_keys: int = 0
     used_keys: int = 0
     blank_routes: int = 0
@@ -5645,7 +5655,7 @@ def _blank_stop_places(
     connection: duckdb.DuckDBPyConnection, scope: CensusScope
 ) -> list[BlankStopPlace]:
     """남는 경로에 빈 칸이 붙은 리비전. 번호는 6-3 a(`inspect_revision_calculations`)와 같다."""
-    found = _blank_capacity_cells(connection, scope, "NOT only_dropped")
+    found = _blank_capacity_cells(connection, scope, "NOT unchecked")
     if not found:
         return []
     return [
@@ -5815,7 +5825,13 @@ def measure_blank_stop(
     raw: pd.DataFrame | None,
     route_exceptions: RouteLoadDeclaration,
 ) -> BlankStop:
-    """리비전 하나 — 멈춘 표의 빈 칸을 남은 경로 · 빠질 경로 · 안 붙음으로 가르고 분포를 센다."""
+    """리비전 하나 — 멈춘 표의 빈 칸을 남은 경로 · 빠질 경로 · 측정률 0 경로 · 안 붙음으로 가르고
+    분포를 센다.
+
+    측정률 값 0 경로(`zero_measured_capacity`)는 결과에 남지만 남는 경로가 아니다 — 계산이 그 경로의
+    빈 칸으로 멈추지 않는다(앱과 같음 — 소요 0). 그래서 경로 · 부하는 그 경로를 빼고 센다 — `남음` ·
+    그 경로가 6-3 a 의 `빈 값 키` · `경로` 와 같다.
+    """
     try:
         held, capacity, problems = _capacity_with_blanks_held(tables)
     except ReferenceJoinError as exc:
@@ -5830,13 +5846,16 @@ def measure_blank_stop(
     cells = _normal_keys(reference, keys)
     cells[_BLANK_FLAG] = _blank_values(reference[value])
     numbers = pd.to_numeric(reference[value], errors="coerce")
-    routes = _normal_keys(capacity, keys)
+    zero = zero_measured_capacity(capacity)
+    checked = capacity.loc[~zero]
+    routes = _normal_keys(checked, keys)
     live = _in_keys(cells, routes, keys)
+    unmeasured = _in_keys(cells, _normal_keys(capacity.loc[zero], keys), keys) & ~live
     attached = _in_keys(cells, _attached_keys(tables["RQ_UPEH"], keys), keys)
     blank = cells[_BLANK_FLAG]
     used = cells.loc[live]
     blank_live = cells.loc[blank & live, list(keys)]
-    route_flags = capacity[["Area_Name", "소요기준"]].assign(
+    route_flags = checked[["Area_Name", "소요기준"]].assign(
         **{_BLANK_FLAG: _in_keys(routes, blank_live, keys)}
     )
     source: SourceSiblings | str = "-"
@@ -5853,8 +5872,9 @@ def measure_blank_stop(
     except Exception as exc:  # 소요대수가 멈춰도 앞의 수는 남긴다. 문구는 찍지 않는다
         load_failure = _failure(exc)
     else:
-        carried = _normal_keys(required, keys).assign(
-            _부하=pd.to_numeric(required["부하량"], errors="coerce").fillna(0.0)
+        carried = required.loc[~zero_measured_capacity(required)]
+        carried = _normal_keys(carried, keys).assign(
+            _부하=pd.to_numeric(carried["부하량"], errors="coerce").fillna(0.0)
         )
         totals = carried.groupby(list(keys), as_index=False, dropna=False)["_부하"].sum()
         loaded = int(_in_keys(blank_live, totals.loc[totals["_부하"].gt(0)], keys).sum())
@@ -5863,7 +5883,8 @@ def measure_blank_stop(
         table=problem.table,
         blank_cells=int(blank.sum()),
         live_keys=len(blank_live),
-        dropped_keys=int((blank & attached & ~live).sum()),
+        dropped_keys=int((blank & attached & ~live & ~unmeasured).sum()),
+        unmeasured_keys=int((blank & unmeasured).sum()),
         unused_keys=int((blank & ~attached).sum()),
         used_keys=len(used),
         blank_routes=int(route_flags[_BLANK_FLAG].sum()),
@@ -5924,7 +5945,7 @@ def _load_cell(stop: BlankStop) -> str:
 def _cells_cell(stop: BlankStop) -> str:
     return (
         f"{stop.blank_cells:,} = 남음 {stop.live_keys:,} + 빠짐 {stop.dropped_keys:,} + "
-        f"안붙음 {stop.unused_keys:,}"
+        f"측정0 {stop.unmeasured_keys:,} + 안붙음 {stop.unused_keys:,}"
     )
 
 
@@ -5983,7 +6004,7 @@ def _blank_stop_notes(stop: BlankStop) -> list[str]:
 _BLANK_CELL_HEADERS: Final = (
     "리비전",
     "표",
-    "빈 칸 = 남는 경로 + 빠질 경로만 + 안 붙음",
+    "빈 칸 = 남는 경로 + 빠질 경로만 + 측정률 0 경로만 + 안 붙음",
     "쓰는 키",
     "빈 키의 경로 / 전체 경로",
     "달 빈/전체 · 온통 빔",
@@ -6038,7 +6059,8 @@ def check_blank_stops(session: Session) -> list[str]:
     거리) 저장 표가 원천과 달라진 것인지(코드 결함) 사외가 가르지 못한다(사내 리뷰 202611041000 발견
     1 — S27 r1). 리비전은 6-3 a 와 같이 저장된 모든 리비전이다 — 활성만 보면 6-3 a 가 멈춤으로 적은
     옛 리비전이 `걸림 0` 으로 비어 보인다. 찾는 것은 SQL 이라 빠르고, 재는 것은 걸린 리비전 앞 몇
-    개뿐이다. 수는 판정이 아니다 — 읽는 길은 런북 8-12 다.
+    개뿐이다. 측정률 값 0 경로는 멈춤이 아니다(앱과 같음 — 소요 0) — 그 경로에만 붙은 칸은 `측정0`
+    이다. 수는 판정이 아니다 — 읽는 길은 런북 8-12 다.
     """
     started = time.perf_counter()
     lines = _heading("8-12", "대당 Capa 빈 값 멈춤의 꼴", "blank")
@@ -6077,7 +6099,8 @@ def check_blank_stops(session: Session) -> list[str]:
     lines.extend(
         [
             "- 읽는 법 — 수만 옮긴다(에이전트는 판정하지 않는다). `남음` · 그 경로는 6-3 a 의 "
-            "`빈 값 키` · `경로` 와 같고, `빠짐` 은 8-10 `C9` 와 같은 칸(이제 멈추지 않는다)이다. "
+            "`빈 값 키` · `경로` 와 같고, `빠짐` 은 8-10 `C9` 와 같은 칸(이제 멈추지 않는다), "
+            "`측정0` 은 측정률 값 0 경로에만 붙은 칸(앱처럼 멈춤이 아니다 — 소요 0)이다. "
             "`달 꼴` 은 쓰는 달마다 `X` 모든 키가 빔 · `x` 일부 빔 · `.` 빈 키 없음이다.",
             f"- 걸린 시간 {time.perf_counter() - started:.1f}초",
             "",
