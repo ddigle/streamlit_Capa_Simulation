@@ -299,6 +299,7 @@ def render_process_group_editor(
                 # 메모 칸도 비운다.
                 queue_flash(PROCESS_GROUP_FLASH_KEY, PROCESS_GROUP_SAVED_MESSAGE)
                 mark_note_saved_again(PROCESS_GROUP_NOTE_KEY, note)
+                _recheck_intro_summary()
             else:
                 message = bootstrap_error_message(exc)
                 note_profile_conflict(conflict_marks, PROCESS_GROUP_SAVE_NAME, message)
@@ -308,6 +309,7 @@ def render_process_group_editor(
             notice.error(_save_error_message(exc))
             return
         remember_own_save(PROCESS_GROUP_SAVE_NAME, expected_version, saved.version, save_marks)
+        _recheck_intro_summary()
         note_notice(notices, PROCESS_GROUP_FLASH_KEY, PROCESS_GROUP_SAVED_MESSAGE)
         queue_flash(PROCESS_GROUP_FLASH_KEY, PROCESS_GROUP_SAVED_MESSAGE)
         mark_note_saved(PROCESS_GROUP_NOTE_KEY, note)
@@ -364,13 +366,20 @@ def _save_process_group(
     source: str,
     expected_version: int,
 ) -> GlobalProcessGroup:
-    # 함수 안에서 들인다 — `intro_summary` → `intro_overlay` → `home_rendering` → `home_preference`
-    # 가 이 모듈을 들여 머리에 두면 순환한다.
-    from capa_simulation.components.intro_summary import forget_intro_summary_check
-
     saved = get_scenario_repository(database_path).replace_global_process_group(
         assignments, source=source, expected_version=expected_version
     )
     clear_global_process_group_cache()
-    forget_intro_summary_check()
     return saved
+
+
+def _recheck_intro_summary() -> None:
+    """선행 B/O 몫이 FRONT 공정을 쓰므로 저장한 세션의 다음 회차가 입장 Summary 를 곧바로 다시
+    확인하게 한다. 세션 칸을 만지므로 제 저장 표지(`remember_own_save`)를 남긴 **뒤에** 부른다 —
+    둘째 누름이 첫 회차를 멈추면 그 멈춤은 다음 세션 칸 접근에서 걸리고, 표지보다 먼저 걸리면 둘째
+    누름이 제 저장을 남의 저장으로 본다."""
+    # 함수 안에서 들인다 — `intro_summary` → `intro_overlay` → `home_rendering` → `home_preference`
+    # 가 이 모듈을 들여 머리에 두면 순환한다.
+    from capa_simulation.components.intro_summary import forget_intro_summary_check
+
+    forget_intro_summary_check()
