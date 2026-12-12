@@ -124,14 +124,14 @@ describe('설비 마스터 탭 틀 · 오른쪽 칸 — 지금 side_panel · gri
     expect(rule(base(MASTER_CSS), '.eqm-frame')['background']).toBe('transparent')
   })
 
-  it('오른쪽 칸 높이 아래 끝은 지금 칸 높이 셈(max(360px, 100vh − 97 − 200) + 42 + 영역 안 여백 26)이고 고르기 줄 ↔ 본문 틈은 1rem', () => {
+  it('오른쪽 칸 높이 아래 끝은 지금 칸 높이 셈(max(360px, 100vh − 97 − 200) + 42 + 영역 안 여백 26)에서 본문 칸 아래 여백 넘침 4px 를 뺀 값이고(헛 막대 없음 — UI-PRF-03) 고르기 줄 ↔ 본문 틈은 1rem', () => {
     expect(CUR_SIDE_PY).toMatch(/SIDE_BODY_MIN_PX: Final = 360\n/)
     expect(CUR_SIDE_PY).toMatch(/SIDE_BODY_RESERVE_PX: Final = 200\n/)
     expect(CUR_SIDE_PY).toMatch(/SIDE_TOP_FALLBACK_PX: Final = 97\n/)
     expect(CUR_SIDE_PY).toMatch(/SIDE_HEAD_PX: Final = 42\n/)
     expect(CUR_SIDE_PY).toMatch(/SIDE_FRAME_PAD_PX: Final = 13\n/)
     const right = rule(base(MASTER_CSS), '.eqm-right')
-    expect(right['min-height']).toBe('calc(max(360px, calc(100vh - 297px)) + 42px + 26px)')
+    expect(right['min-height']).toBe('calc(max(360px, calc(100vh - 301px)) + 42px + 26px)')
     expect(right['gap']).toBe('14px')
     expect(rule(base(MASTER_CSS), '.eqm-frame[data-folded] .eqm-right')['min-height']).toBe('0')
   })

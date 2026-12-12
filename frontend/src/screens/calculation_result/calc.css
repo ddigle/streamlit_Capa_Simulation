@@ -18,6 +18,8 @@
   margin: 0 0 14px;
   border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
   overflow-x: auto;
+  /* 탭이 아래 선에 겹치는 몫(margin-bottom 음수)이 세로 넘침으로 잡혀 1 ~ 2px 헛 막대가 서지 않게 세로는 자른다(가로 넘침만 굴림 — UI-PRF-03). */
+  overflow-y: hidden;
 }
 .calc-tab {
   display: inline-flex;
