@@ -6305,7 +6305,8 @@ def test_the_blank_block_splits_the_stopping_cells_by_the_shape_of_their_source(
     blank_lines = [line for line in lines if line.startswith("- 8-12")]
     assert blank_lines == [
         "- 8-12 전부 1 · 걸림 1",
-        "- 8-12K S1 r1 RUN_RATE · 칸 6 = 남음 4 + 빠짐 1 + 안붙음 1 · 쓰는키 71 · 경로 4/71",
+        "- 8-12K S1 r1 RUN_RATE · 칸 6 = 남음 4 + 빠짐 1 + 측정0 0 + 안붙음 1 · 쓰는키 71 · "
+        "경로 4/71",
         "- 8-12D S1 r1 · 달 2/12 온 0 앞 0 · 공정 3/3 온 0 · 양산 4/35 · ER 0/36",
         "- 8-12R S1 r1 · Main 3/47 · MI 1/24 · CHIP 3/47 · WF 1/24",
         "- 8-12S S1 r1 · 원천 4 = 빈만 1 + 영빈 1 + 값 1 + 없음 1 · 원천행 빈 2/72",
@@ -6599,6 +6600,74 @@ def test_blank_cells_only_on_dropped_routes_are_not_a_stop(
     assert _census_row(output, "blank") == "1 / 1 리비전 | 칸 1 |"
 
 
+def _zero_lot_ratio(path: Path, month: int, process: str) -> None:
+    """그 달 · 공정의 양산 경로를 측정률 값 0(「측정 0%」 — 소요 0) 경로로 만든다."""
+    with duckdb.connect(str(path)) as connection:
+        connection.execute(
+            'UPDATE rev_data.rq_lot_ratio SET "Lot 측정률" = 0 '
+            'WHERE "생산계획년월" = ? AND "공정" = ? AND "양산구분" = \'양산\'',
+            [month, process],
+        )
+
+
+def test_blank_cells_only_on_zero_measured_routes_are_not_a_stop(
+    simulation_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """측정률 값 0 경로에만 붙은 빈 칸은 계산을 멈추지 않으니(앱과 같음 — 소요 0) 이 블록에 오지
+    않는다. 그 경로는 빠지는 경로가 아니라 `C9` 에도 들지 않는다."""
+    path = tmp_path / "capa_simulation.duckdb"
+    path.write_bytes(simulation_db.read_bytes())
+    keys = _rate_cells(path)
+    month, process = int(keys["생산계획년월"].iloc[0]), str(keys["공정"].iloc[0])
+    with duckdb.connect(str(path)) as connection:
+        _blank_rate(connection, month, process)
+    _zero_lot_ratio(path, month, process)
+
+    _code, output = _run(capsys, "--only", "census,blank", "--database", str(path))
+
+    assert "- 8-12 전부 1 · 걸림 0" in _uncoded(_summary(output))
+    assert _census_row(output, "blank") == "0 / 1 리비전 | 칸 0 |"
+    with duckdb.connect(str(path), read_only=True) as connection:
+        [revision] = revisions_script.list_revisions(connection, active_only=False)
+        outcome = revisions_script.inspect_revision(
+            connection, revision, route_exceptions=NO_ROUTE_LOAD_EXCEPTIONS
+        )
+    assert outcome.problem is None
+
+
+def test_the_remaining_keys_and_routes_leave_out_zero_measured_routes_like_6_3_a(
+    blank_stop_db: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """측정률 값 0 경로는 남는 경로가 아니다 — 계산이 그 경로의 빈 칸을 보지 않는다(사내 리뷰
+    202612110030 발견 3). 그 경로에만 붙은 빈 칸은 `측정0` 으로 따로 세고, `남음` · 경로는 6-3 a 의
+    `빈 값 키` · `경로` 와 같다. `빠짐` 은 그대로 `C9` 다."""
+    keys = _rate_cells(blank_stop_db)
+    months = sorted(keys["생산계획년월"].unique().tolist())
+    first = sorted(keys["공정"].unique().tolist())[0]
+    _zero_lot_ratio(blank_stop_db, int(months[1]), first)
+
+    code, output = _run(capsys, "--only", "census,blank", "--database", str(blank_stop_db))
+
+    assert code == 0
+    _assert_no_leak(output)
+    lines = _uncoded(_summary(output))
+    assert "- 8-12 전부 1 · 걸림 1" in lines
+    assert (
+        "- 8-12K S1 r1 RUN_RATE · 칸 6 = 남음 3 + 빠짐 1 + 측정0 1 + 안붙음 1 · 쓰는키 70 · "
+        "경로 3/70"
+    ) in lines
+    assert "- 8-12S S1 r1 · 원천 3 = 빈만 1 + 영빈 1 + 값 1 + 없음 0 · 원천행 빈 2/72" in lines
+    assert checks.check_transcript(_summary(output)) == []
+    assert _census_row(output, "blank") == "1 / 1 리비전 | 칸 1 |"
+    with duckdb.connect(str(blank_stop_db), read_only=True) as connection:
+        [revision] = revisions_script.list_revisions(connection, active_only=False)
+        outcome = revisions_script.inspect_revision(
+            connection, revision, route_exceptions=NO_ROUTE_LOAD_EXCEPTIONS
+        )
+    assert outcome.problem is not None
+    assert outcome.problem.summary() == "빈 값 키 3 · 경로 3"
+
+
 def test_a_revision_without_source_rows_leaves_the_source_cell_empty(
     blank_stop_db: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -6666,13 +6735,15 @@ def test_a_stop_that_raises_a_plain_error_after_the_blanks_is_named_by_kind_only
         (
             'UPDATE rev_data.rq_run_day SET "RUN_DAY" = NULL WHERE "공정" = ? '
             'AND "생산계획년월" = (SELECT min("생산계획년월") FROM rev_data.rq_run_day)',
-            "- 8-12K S1 r1 RUN_DAY · 칸 1 = 남음 1 + 빠짐 0 + 안붙음 0 · 쓰는키 36 · 경로 2/72",
+            "- 8-12K S1 r1 RUN_DAY · 칸 1 = 남음 1 + 빠짐 0 + 측정0 0 + 안붙음 0 · 쓰는키 36 · "
+            "경로 2/72",
             "- 8-12D S1 r1 · 달 1/12 온 0 앞 0 · 공정 1/3 온 0 · 양산 -",
             "- 8-12L S1 r1 · 부하 1 = 있음 1 + 없음 0 · 다른양산 - · 다른달 1",
         ),
         (
             'UPDATE ref_data.rq_module SET "모듈수" = NULL WHERE "공정" = ?',
-            "- 8-12K S1 r1 MODULE · 칸 1 = 남음 1 + 빠짐 0 + 안붙음 0 · 쓰는키 3 · 경로 24/72",
+            "- 8-12K S1 r1 MODULE · 칸 1 = 남음 1 + 빠짐 0 + 측정0 0 + 안붙음 0 · 쓰는키 3 · "
+            "경로 24/72",
             "- 8-12D S1 r1 · 달 - · 공정 1/3 온 1 · 양산 -",
             "- 8-12L S1 r1 · 부하 1 = 있음 1 + 없음 0 · 다른양산 - · 다른달 -",
         ),

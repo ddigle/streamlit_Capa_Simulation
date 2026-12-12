@@ -34,6 +34,7 @@ from capa_simulation.services.route_load_exceptions import (
     normalize_route_load_declaration,
     route_load_targets,
 )
+from capa_simulation.services.unit_capacity import zero_measured_capacity
 
 REQB_COLUMNS = [
     "생산계획년월",
@@ -368,7 +369,7 @@ def _calculate_required_equipment_from_prepared(
     # 대당 Capa 칸이 빈 경로는 측정률 값 0 인 경로다(`unit_capacity.MEASUREMENT_RATIO_COLUMNS` 위
     # 주석) — 그 STEP 을 지나지 않아 소요 0 이다(원천과 같다). 빼지 않는다 — 빼면 「대당 Capa
     # 없음」 으로 세어 고칠 것이 없는 경고가 되고, 원천 대조에서도 그 키가 「기존에만」 으로 갈린다.
-    unmeasured = result["대당 Capa"].isna()
+    unmeasured = zero_measured_capacity(result)
     result["소요대수"] = (result["부하량"] / result["대당 Capa"]).mask(unmeasured, 0.0)
     output = result[[*REQB_COLUMNS, "부하량", "대당 Capa", "소요대수"]]
     exclusions = [
