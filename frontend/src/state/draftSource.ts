@@ -14,9 +14,12 @@ type DraftState = {
   mark: DraftMark | null
   /** 표지를 마지막으로 고친 응답의 요청 차례 — 늦게 온 옛 응답이 다른 편집본 표지로 되돌리지 않게. */
   seq: number
+  /** 응답 머리로 마지막에 받은 편집본 표지 — 「-」 뒤에도 남는다. 적용을 되돌려 편집본이 리비전과 같아지면 판은 오르고 표지는 「-」 라,
+   *  살려 둔 화면(생산 계획)은 이 값으로 그 사이 판이 오른 것을 안다. */
+  held: DraftMark | null
 }
 
-export const draftStore = createStore<DraftState>()(() => ({ mark: null, seq: 0 }))
+export const draftStore = createStore<DraftState>()(() => ({ mark: null, seq: 0, held: null }))
 
 let sent = 0
 
@@ -53,11 +56,11 @@ export function noteDraftHeader(response: Response, ticket: number): void {
   }
   if (mark && next && mark.id === next.id) {
     if (next.epoch < mark.epoch) return
-    draftStore.setState({ mark: next, seq: Math.max(seq, ticket) })
+    draftStore.setState({ mark: next, seq: Math.max(seq, ticket), held: next })
     return
   }
   if (ticket < seq) return
-  draftStore.setState({ mark: next, seq: ticket })
+  draftStore.setState(next ? { mark: next, seq: ticket, held: next } : { mark: next, seq: ticket })
 }
 
 /** 서버가 그 번호를 모른다(다시 섬 · 버림) — 표지를 비워 저장된 리비전으로 다시 묻는다. */
