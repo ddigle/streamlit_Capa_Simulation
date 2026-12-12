@@ -29,7 +29,7 @@ from test_space_layout_editor_page import (
 from test_web_space_overlay import Api
 
 from capa_simulation.api import equipment_drafts
-from capa_simulation.api.space_draft import IDLE_MARK, STORE
+from capa_simulation.api.space_draft import CANCEL_HELP, IDLE_MARK, STORE
 from capa_simulation.components.equipment_data_workspace import (
     BUFFER_GENERATION_KEY,
     BUFFER_KEY,
@@ -180,6 +180,9 @@ def test_a_master_cell_alone_leaves_the_box_idle_like_the_page(
 
     assert summary["pending"] is False, summary
     assert summary["idle"]["mark"] == IDLE_MARK
+    # React 판 저장 줄 「버리기 ▾」 의 「편집 취소」 풍선은 쉬는 회차에도 싣는다(편집기 적용 전
+    # 변경은 서버 편집본과 따로 선다).
+    assert summary["cancelHelp"] == CANCEL_HELP
 
 
 def test_a_side_table_edit_alone_leaves_the_box_idle_like_the_page(
@@ -218,3 +221,4 @@ def test_a_window_cell_next_to_a_master_edit_names_both_in_the_box(
 
     assert summary["pending"] is True and summary["parts"] == page_parts, summary
     assert summary["saveDisabled"] is False
+    assert summary["cancelHelp"] == CANCEL_HELP
