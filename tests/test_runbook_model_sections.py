@@ -2,9 +2,9 @@
 
 """런북 0-2 — 사내 적용은 기본 Sonnet 이고 Opus 구간 넷에서만 모델을 바꿔 달라고 한다(2026-11-03).
 
-구간 2(6-3 B 대행)와 6(9장 사내 탐색)은 번호를 비워 둔다 — 6 은 걷었고, 2 의 일(앱 결과 보기)은
-2026-12-12 경계로 되살렸지만 7장이 정한 항목대로 세는 일이라 Sonnet 이다(런북 0장 · 0-2). 지난 리뷰의
-`모델 sonnet <n>` 뜻이 바뀌지 않게 다시 매기지 않는다.
+구간 2(6-3 B 대행)와 6(9장 사내 탐색)은 번호를 비워 둔다 — 6 은 걷었고, 2 의 일(앱 결과
+보기)은 2026-12-12 경계로 되살렸지만 7장이 정한 항목대로 세는 일이라 Sonnet 이다(런북 0장 · 0-2).
+지난 리뷰의 `모델 sonnet <n>` 뜻이 바뀌지 않게 다시 매기지 않는다.
 
 Sonnet 은 구간을 스스로 가르지 않고 표지를 보고 멈춘다. 그래서 0-2 표의 구간 번호와 구간 머리의
 표지가 한 꼴 · 한 벌로 맞아야 하고, 표지는 표가 적은 자리에 서야 한다. 7장은 배포마다 다시 쓰이므로
@@ -153,5 +153,6 @@ def test_the_documents_say_what_the_template_blocks() -> None:
     assert "그림 파일 `Read` 막음은 걷었고" in dual_env
     readme = README.read_text(encoding="utf-8")
     assert "실화면 그림 파일(png · jpg 등)을 `Read` 로 열지" not in readme
-    template = " ".join("\n".join(json.loads(TEMPLATE.read_text(encoding="utf-8"))["_설명"]).split())
+    notes = json.loads(TEMPLATE.read_text(encoding="utf-8"))["_설명"]
+    template = " ".join("\n".join(notes).split())
     assert "그림 파일(png · jpg 등)의 `Read` 막음은 걷었습니다" in template

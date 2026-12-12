@@ -4,10 +4,9 @@
 """리뷰 확인 줄 고르기 — 정본 개발 에이전트가 사외에서 배포 패키지를 지을 때 친다
 (사내는 치지 않는다).
 
-    python scripts/select_review_lines.py                   # 가장 최근 deploy/* 태그와 견줌
+    python scripts/select_review_lines.py               # 가장 최근 deploy/* 태그와 견줌
     python scripts/select_review_lines.py --since <태그|커밋>
-    python scripts/select_review_lines.py --as-recommended  # 보드 대기 판정을 권장대로
-    python scripts/select_review_lines.py --table           # 등록부 전체 표
+    python scripts/select_review_lines.py --table       # 등록부 전체 표
 
 등록부는 `docs/reference/review_lines.json` 하나다(런북 5장 「리뷰 확인 줄은 꼭 필요한
 것만」). 항목마다 갈래가 있다 — `open`(열린 물음 — `waits` 글이 `docs/TODO.md` 열린 항목에
@@ -26,15 +25,20 @@
 - `manual` — 기계로 못 가르는 조건 — 「사람이 판정할 줄」 로 따로(기본은 뺌, 서면 싣는다).
   걷음 판정 항목은 「걷은 줄」 로 id 만 낸다(다시 실을 조건은 `--table`).
 
-감사 판정(`audit`)이 「권장 · 보드 대기」 인 항목은 답이 오기 전이라 지금대로 싣는다
-(`now` 가 「없음」 인 새 줄은 싣지 않는다) — `--as-recommended` 면 권장 판정대로 고른다.
-「합침」 은 `into` 항목이 같은 값을 싣는다. 등록부 `repeat_answer.enabled` 가 켜져 있으면
-실린 물음 · 조건 줄 가운데 받은 답(`answers`)이 끝에서 `same_in_a_row` 번 앞과 같은 것을
-「닫을 후보」 로 띄운다(보드 repeat-answer — 지금은 꺼 둠).
+감사 판정(`audit`)이 「권장 · 보드 대기」 인 항목은 답이 오기 전이라 지금대로 싣는다(`now` 가
+「없음」 인 새 줄은 싣지 않는다 — 머리 괄호 끝 「보드 대기 d」 는 그런 항목이 있을 때만).
+「합침」 은 `into` 항목이 같은 값을 싣는다. 항목의 `fold` 는 압축본에서 접는 법이다 — `value`
+(판정 · 열린 물음 줄 — 늘 값) · `same`(앞 압축본에 값으로 있던 것과 같으면 `=<stamp>`, 보드
+fold-rule). 등록부 `repeat_answer.enabled` 가 켜져 있으면(보드 repeat-answer (나)) 실린 물음
+줄 가운데 받은 답 표지(`answers` — `scripts/record_review_answers.py` 가 적음)가 끝에서
+`same_in_a_row` 번 이어 「앞과 같음」 인 것을 「닫을 후보」 로 띄운다 — 안전 줄은 정상이면 늘 같은
+답이라 띄우지 않는다(표지는 적어 둔다). 정본 개발 에이전트가 기록을
+보고 닫거나(항목을 걷거나 고침) 남긴다(`record_review_answers.py --keep` — 그 뒤 답만 다시 센다).
+가를 수 없을 때만 보드로 묻는다.
 
 출력 머리는 7-0 머리 꼴 「이번 확인 줄 n(물음 a · 안전 b · 이번 변경 c) — 사용자 손 n ·
-대략 m분」 이고, 확인 묶음(`scripts/run_deploy_checks.py`)에 줄 `--steps` 값을 함께 낸다.
-읽기만 한다(git 과 파일).
+대략 m분」(닫을 후보가 있으면 끝에 「 · 닫을 후보 k」)이고, 확인 묶음
+(`scripts/run_deploy_checks.py`)에 줄 `--steps` 값을 함께 낸다. 읽기만 한다(git 과 파일).
 """
 
 from __future__ import annotations
@@ -73,6 +77,12 @@ NAMESPACES: Final = (
 CONDITIONS: Final = ("paths", "migrations", "tables", "with", "value", "manual")
 STATES: Final = ("확정", "권장 · 보드 대기", "권장 · 보드 밖")
 PENDING: Final = "권장 · 보드 대기"
+# 압축본에서 접는 법(항목 `fold` — 검산기 `inspect_real_data_checks.py --check-summary` 도 읽는다).
+FOLD_VALUE: Final = "value"
+FOLD_SAME: Final = "same"
+FOLDS: Final = (FOLD_VALUE, FOLD_SAME)
+# 받은 답 표지를 적는 갈래(실린 물음 · 안전 줄) — 「닫을 후보」 는 그 가운데 물음 줄만.
+REPEAT_KINDS: Final = ("open", "guard")
 VERDICTS: Final = (
     "걷음",
     "조건부",
@@ -84,9 +94,10 @@ VERDICTS: Final = (
     "에이전트 몫",
     "접기 규칙",
 )
-# 확인 묶음 단계 차례(`run_deploy_checks.STEPS` — 시험이 맞댄다)와 8장 요약 키 → 묶음 몫.
-STEP_ORDER: Final = ("counts", "real", "revisions", "upeh", "screens", "home")
-LEGACY_SHARE: Final = "legacy"
+# 확인 묶음 단계 차례(`run_deploy_checks.STEPS` — 시험이 맞댄다). 8장 요약 키 가운데 `8-2*` 는
+# `legacy` 단계(8-2 기존 결과 대조 — 보드 legacy-agent (가)), `8-5*` 는 묶음 밖, 나머지는 `real`.
+STEP_ORDER: Final = ("counts", "real", "legacy", "wf", "revisions", "upeh", "screens", "home")
+LEGACY_STEP: Final = "legacy"
 _MIGRATION_FILE: Final = re.compile(r"^(\d{4})_[\w-]+\.sql$")
 _SQL_TABLE: Final = re.compile(
     r"\b(?:CREATE\s+(?:OR\s+REPLACE\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"
@@ -280,17 +291,7 @@ class Selection:
         return [*self.ask, *self.safety, *(item for item, _ in self.change), *self.pending]
 
 
-def _decided(item: Item, as_recommended: bool) -> bool:
-    return as_recommended or item["audit"]["state"] != PENDING
-
-
-def select(
-    registry: Mapping[str, Any],
-    changes: Changes,
-    todo_text: str,
-    *,
-    as_recommended: bool = False,
-) -> Selection:
+def select(registry: Mapping[str, Any], changes: Changes, todo_text: str) -> Selection:
     """등록부 항목마다 이번 배포에 실을지 가른다(`with` 조건은 나머지를 가른 뒤 한 번 더 본다)."""
     groups: Mapping[str, Sequence[str]] = registry.get("path_groups", {})
     blocks = open_todo_blocks(todo_text)
@@ -298,7 +299,7 @@ def select(
     later: list[Item] = []
     for item in registry["items"]:
         audit = item["audit"]
-        if not _decided(item, as_recommended):
+        if audit["state"] == PENDING:
             (chosen.left_out if item.get("now") == "없음" else chosen.pending).append(item)
             continue
         if audit["verdict"] == "합침":
@@ -332,17 +333,20 @@ def _place_conditional(chosen: Selection, item: Item, reasons: list[str]) -> Non
         chosen.left_out.append(item)
 
 
+def repeated(item: Item, times: int) -> bool:
+    """받은 답 표지가 끝에서 `times` 번 이어 「앞과 같음」 인가 — `repeat_kept`(남기기로 한 때의
+    stamp)까지의 표지는 세지 않는다."""
+    kept = str(item.get("repeat_kept", ""))
+    tail = [answer for answer in item.get("answers", []) if str(answer["stamp"]) > kept][-times:]
+    return len(tail) == times and all(answer.get("same") is True for answer in tail)
+
+
 def _close_candidates(registry: Mapping[str, Any], chosen: Selection) -> list[Item]:
     rule = registry.get("repeat_answer", {})
     if not rule.get("enabled"):
         return []
     times = int(rule.get("same_in_a_row", 3))
-    out: list[Item] = []
-    for item in [*chosen.ask, *(item for item, _ in chosen.change)]:
-        tail = item.get("answers", [])[-times:]
-        if len(tail) == times and all(answer.get("same") is True for answer in tail):
-            out.append(item)
-    return out
+    return [item for item in chosen.ask if repeated(item, times)]
 
 
 def bundle_steps(items: Iterable[Item]) -> tuple[list[str], list[str]]:
@@ -358,7 +362,7 @@ def bundle_steps(items: Iterable[Item]) -> tuple[list[str], list[str]]:
             elif space == "share":
                 shares.add(base)
             elif space == "summary" and base.startswith("8-2"):
-                shares.add(LEGACY_SHARE)
+                steps.add(LEGACY_STEP)
             elif space == "summary" and not base.startswith("8-5"):
                 steps.add("real")
             elif space in ("count", "line"):
@@ -389,15 +393,18 @@ def headline(chosen: Selection) -> str:
     ]
     if chosen.pending:
         parts.append(f"보드 대기 {len(chosen.pending)}")
+    close = f" · 닫을 후보 {len(chosen.close_candidates)}" if chosen.close_candidates else ""
     return (
         f"이번 확인 줄 {len(loaded)}({' · '.join(parts)}) — "
-        f"사용자 손 {sum(1 for h in hands if h > 0)} · 대략 {sum(hands)}분"
+        f"사용자 손 {sum(1 for h in hands if h > 0)} · 대략 {sum(hands)}분{close}"
     )
 
 
 def _line(item: Item, tail: str = "") -> str:
     hand = int(item.get("hand", 0))
     mark = f" · 손 {hand}분" if hand else ""
+    if item.get("fold") == FOLD_VALUE and item["kind"] != "open":
+        mark += " · 늘 값"
     return f"- `{item['id']}` {_short(item['plain'])}{mark}{tail}"
 
 
@@ -443,8 +450,11 @@ def render(chosen: Selection) -> str:
         ],
     )
     section(
-        f"닫을 후보 {len(chosen.close_candidates)} — 같은 답이 거듭 왔다",
-        [_line(item) for item in chosen.close_candidates],
+        f"닫을 후보 {len(chosen.close_candidates)} — 같은 답이 거듭 왔다 · 닫거나 남긴다",
+        [
+            _line(item, f" — 끝 답 {item['answers'][-1]['stamp']}")
+            for item in chosen.close_candidates
+        ],
     )
     section(
         f"물음이 닫힌 줄 {len(chosen.closed)} — 등록부 항목을 고친다",
@@ -506,9 +516,6 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--since", default=None, help="앞 배포 태그나 커밋(기본: 최근 deploy/*)")
     parser.add_argument("--repo", type=Path, default=PROJECT_ROOT, help="git 저장소 뿌리")
     parser.add_argument("--registry", type=Path, default=None, help="등록부(기본: 저장소 안 것)")
-    parser.add_argument(
-        "--as-recommended", action="store_true", help="보드 대기 판정을 권장대로 미리 본다"
-    )
     parser.add_argument("--table", action="store_true", help="등록부 전체 표만 찍는다")
     return parser.parse_args(argv)
 
@@ -530,7 +537,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"git 이 멈췄다: {' '.join(error.cmd[3:])}", file=sys.stderr)
         return 2
     todo_text = (repo / TODO).read_text(encoding="utf-8")
-    chosen = select(registry, changes, todo_text, as_recommended=args.as_recommended)
+    chosen = select(registry, changes, todo_text)
     sys.stdout.write(render(chosen))
     return 0
 

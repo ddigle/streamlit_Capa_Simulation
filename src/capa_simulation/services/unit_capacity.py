@@ -124,6 +124,16 @@ def zero_measured(frame: pd.DataFrame) -> pd.Series:
     return mask
 
 
+def zero_measured_capacity(capacity: pd.DataFrame) -> pd.Series:
+    """대당 Capa 결과(그 칸을 이은 경로 표도)에서 측정률 값 0 인 경로(`zero_measured`).
+
+    계산은 그 경로만 칸을 비워 남기므로(다른 경로는 모든 인자가 양수다) 빈 칸이 곧 그 표지다.
+    소요대수가 그 경로를 0 으로 세고(`required_equipment`), 실데이터 확인 8-12 가 빈 값 멈춤에서
+    뺀다 — 계산이 그 경로의 빈 칸으로 멈추지 않는 것과 같다.
+    """
+    return capacity["대당 Capa"].isna()
+
+
 # Main 행 UPEH 가 0 이하면 대당 Capa 도 0 이 된다. 예전에는 `대당 Capa 0 이하` 로만 적혀
 # 분모·분자 어느 쪽이 문제인지 알 수 없었다. 원천 접힘으로 0 이 저장되는 일이 실제로 있어
 # (`services/reference_conflicts.py` 참조) 원인을 사유에 적는다. MI 행은 ST 가 0 이하면

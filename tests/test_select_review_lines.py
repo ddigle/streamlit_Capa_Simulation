@@ -7,9 +7,11 @@
 - 바뀐 경로 glob · 새 마이그레이션 번호 · 새 마이그레이션 SQL 이 건드린 표 · 함께 실리는
   항목이 조건을 세운다.
 - 물음은 TODO 가 열린 동안만 실리고, 닫히면 「물음이 닫힌 줄」 로 간다.
-- 보드 대기 항목은 지금대로 싣고(새 줄은 빼고), `--as-recommended` 면 권장 판정대로 고른다.
+- 보드 대기 항목은 지금대로 싣고(새 줄은 빼고), 머리 괄호 끝 「보드 대기 d」 는 그런 항목이 있을
+  때만 선다.
 - 머리 한 줄은 7-0 꼴, 묶음 단계는 `run_deploy_checks` 단계 차례로 낸다.
-- 받은 답 이력 판정은 등록부 `repeat_answer.enabled` 가 켜져 있을 때만 「닫을 후보」 를 낸다.
+- 받은 답 표지 판정은 등록부 `repeat_answer.enabled` 가 켜져 있을 때만, 실린 물음 · 안전 줄에서
+  「닫을 후보」 를 낸다(`repeat_kept` 뒤 표지만 센다).
 """
 
 from __future__ import annotations
@@ -57,6 +59,7 @@ def _item(name: str, kind: str, keys: list[str], hand: int = 0, **more: Any) -> 
         "kind": kind,
         "closes": "합성",
         "hand": hand,
+        "fold": "value" if kind == "open" else "same",
         "answers": [],
         "audit": _audit(),
     }
@@ -188,6 +191,7 @@ def _git(repo: Path, *args: str) -> str:
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
     return done.stdout
 
@@ -262,25 +266,60 @@ def test_select_sorts_items_by_kind_condition_and_board_state(repo: Path) -> Non
     )
 
 
-def test_as_recommended_applies_the_pending_verdicts(repo: Path) -> None:
+def test_decided_board_drops_the_pending_count_from_the_headline(repo: Path) -> None:
     changes = picker.collect_changes(repo, "deploy/202601010000")
-    chosen = picker.select(_registry(), changes, TODO_TEXT, as_recommended=True)
+    registry = _registry()
+    for item in registry["items"]:
+        if item["audit"]["state"] == picker.PENDING:
+            item["audit"]["state"] = "확정"
+    chosen = picker.select(registry, changes, TODO_TEXT)
     assert chosen.pending == []
     assert "demo-pending-drop" in _ids(chosen.dropped)
     assert "demo-pending-new" in _ids(chosen.to_judge)
     assert picker.headline(chosen).startswith("이번 확인 줄 7(물음 2 · 안전 1 · 이번 변경 4) — ")
 
 
+def _same(*flags: bool) -> list[dict[str, Any]]:
+    return [{"stamp": f"20260{n}010000", "same": flag} for n, flag in enumerate(flags, 1)]
+
+
 def test_repeat_answers_raise_close_candidates_only_when_enabled(repo: Path) -> None:
     changes = picker.collect_changes(repo, "deploy/202601010000")
     registry = _registry()
-    later = next(item for item in registry["items"] if item["id"] == "demo-later")
-    later["answers"] = [{"stamp": f"20260{n}010000", "same": True} for n in range(1, 4)]
+    items = {item["id"]: item for item in registry["items"]}
+    for name in ("demo-later", "demo-guard", "demo-migration", "demo-self"):
+        items[name]["answers"] = _same(True, True, True)
     assert picker.select(registry, changes, TODO_TEXT).close_candidates == []
     registry["repeat_answer"]["enabled"] = True
-    assert _ids(picker.select(registry, changes, TODO_TEXT).close_candidates) == ["demo-later"]
-    later["answers"][-1]["same"] = False
+    chosen = picker.select(registry, changes, TODO_TEXT)
+    # 안전 줄(demo-guard)은 정상이면 늘 같은 답이라 띄우지 않는다 — 물음 줄만.
+    assert _ids(chosen.close_candidates) == ["demo-later"]
+    assert picker.headline(chosen).endswith("대략 8분 · 닫을 후보 1")
+    assert "## 닫을 후보 1 — 같은 답이 거듭 왔다 · 닫거나 남긴다" in picker.render(chosen)
+    items["demo-later"]["answers"] = _same(True, True, False)
     assert picker.select(registry, changes, TODO_TEXT).close_candidates == []
+    items["demo-later"]["answers"] = _same(True, True, True)
+    items["demo-later"]["repeat_kept"] = "202603010000"
+    assert picker.select(registry, changes, TODO_TEXT).close_candidates == []
+    items["demo-later"]["answers"] += _same(True, True, True, True, True, True)[3:]
+    assert _ids(picker.select(registry, changes, TODO_TEXT).close_candidates) == ["demo-later"]
+
+
+def test_repeated_counts_only_the_unbroken_tail_after_kept() -> None:
+    item: dict[str, Any] = {"answers": _same(False, True, True)}
+    assert not picker.repeated(item, 3)
+    assert picker.repeated(item, 2)
+    item["answers"] = _same(True, True, True, True)
+    item["repeat_kept"] = "202602010000"
+    assert not picker.repeated(item, 3)
+    assert picker.repeated(item, 2)
+
+
+def test_value_fold_lines_are_marked_outside_the_open_section() -> None:
+    guard = _item("demo-judged", "guard", ["review:판정"], catches="합성", fold="value")
+    assert picker._line(guard).endswith("합성 demo-judged · 늘 값")
+    opened = _item("demo-asked", "open", ["review:부대"], waits="DEMO")
+    assert "늘 값" not in picker._line(opened)
 
 
 def test_bundle_steps_follow_the_key_spaces() -> None:
@@ -291,9 +330,10 @@ def test_bundle_steps_follow_the_key_spaces() -> None:
         {"keys": ["review:6-3a#예외", "step:home"]},
     ]
     assert picker.bundle_steps(items) == (
-        ["counts", "real", "revisions", "screens", "home"],
-        ["legacy"],
+        ["counts", "real", "legacy", "revisions", "screens", "home"],
+        [],
     )
+    assert picker.bundle_steps([{"keys": ["step:wf", "share:demo"]}]) == (["wf"], ["demo"])
 
 
 def test_sql_tables_reads_writes_and_skips_comments() -> None:
@@ -317,7 +357,7 @@ def test_main_prints_the_headline_and_the_steps(
     assert out[0].startswith("이번 확인 줄 8(물음 2 · 안전 1 · 이번 변경 4 · 보드 대기 1)")
     assert out[2].startswith("- 견준 범위: `deploy/202601010000` → `")
     assert out[2].endswith("바뀐 경로 2 · 새 마이그레이션 equipment 0002")
-    assert out[3] == "- 확인 묶음: `--steps counts,real,screens` · 사용자 몫 legacy"
+    assert out[3] == "- 확인 묶음: `--steps counts,real,legacy,screens`"
     assert "## 물음이 닫힌 줄 1 — 등록부 항목을 고친다" in out
     assert "## 걷은 줄 1 — 다시 실을 조건은 `--table`" in out
 
@@ -338,7 +378,8 @@ def test_main_table_and_missing_tag(
 
 
 def test_the_real_registry_runs_against_this_repository(capsys: pytest.CaptureFixture[str]) -> None:
-    """저장소 등록부 그대로 — 앞 커밋과 견줘도 머리 한 줄이 서고 보드 대기 줄은 지금대로 실린다."""
+    """저장소 등록부 그대로 — 앞 커밋과 견줘도 머리 한 줄이 서고, 보드 대기 셈은 그런 항목이 있을
+    때만 머리에 선다."""
     assert picker.main(["--since", "HEAD~1"]) == 0
     head = capsys.readouterr().out.splitlines()[0]
     registry = picker.load_registry(PROJECT_ROOT / picker.REGISTRY)

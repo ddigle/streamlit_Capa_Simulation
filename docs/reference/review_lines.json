@@ -1,11 +1,46 @@
 {
  "schema": 1,
- "about": "사내 리뷰에 실릴 수 있는 확인 줄의 등록부(런북 5장 「리뷰 확인 줄은 꼭 필요한 것만」). 항목마다 갈래(open 물음 · guard 안전 · conditional 이번 변경)와 닫히는 조건을 둔다. 다음 런북 7장은 scripts/select_review_lines.py 출력으로 줄을 고른다. 시험 tests/test_review_lines.py 가 스크립트가 찍는 키 · 열린 TODO · 조건 꼴 · 걷음 확정 줄을 대 본다.",
+ "about": "사내 리뷰에 실릴 수 있는 확인 줄의 등록부(런북 5장 「리뷰 확인 줄은 꼭 필요한 것만」). 항목마다 갈래(open 물음 · guard 안전 · conditional 이번 변경) · 닫히는 조건 · 접기(fold — value 늘 값 · same 앞 압축본에 값으로 있던 것과 같으면 =<stamp>) · 받은 답 표지(answers — stamp 와 같음/다름만, 값은 두지 않음)를 둔다. 다음 런북 7장은 scripts/select_review_lines.py 출력으로 줄을 고르고, 받은 압축본은 scripts/record_review_answers.py 로 answers 에 적는다. 시험 tests/test_review_lines.py 가 스크립트가 찍는 키 · 열린 TODO · 조건 꼴 · 걷음 확정 줄 · 접기를 대 본다.",
+ "fold": {
+  "value": "판정 줄 · 열린 물음 줄 — 늘 값으로 옮긴다",
+  "same": "그 밖(정보 · 안전 · 이번 변경) — 앞 압축본에 값으로 있던 것과 같을 때만 =<stamp> 로 접는다",
+  "board": "fold-rule"
+ },
  "repeat_answer": {
-  "enabled": false,
+  "enabled": true,
   "same_in_a_row": 3,
   "board": "repeat-answer"
  },
+ "boards": [
+  {
+   "date": "2026-12-12",
+   "name": "리뷰 정례 줄 정리",
+   "answer": "「보드 답변 완료했어」 — 모두 권장대로(legacy-agent 가 · fold-rule 가 · repeat-answer 나 · 접힌 묶음 18 뒤집기 0)",
+   "cards": [
+    "legacy-agent",
+    "fold-rule",
+    "repeat-answer",
+    "drop-ch8",
+    "drop-c78",
+    "drop-scr",
+    "drop-std",
+    "cond-ch8",
+    "cond-c78",
+    "cond-scr",
+    "cond-std",
+    "merge-ch8",
+    "merge-c78",
+    "merge-scr",
+    "merge-std",
+    "split-eq-scenario",
+    "split-catalog",
+    "split-backup",
+    "split-exception-tail",
+    "split-b-count",
+    "split-web"
+   ]
+  }
+ ],
  "path_groups": {
   "screen-shell": [
    "app.py",
@@ -38,9 +73,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "답이 0 으로 왔다(TODO 「받아 닫은 것」). 같은 셈을 앱 등록 알림이 늘 보인다. 압축본에는 원래 안 실린다(전문만)",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -60,9 +96,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "「당분간 묻지 않음 · BOX · PCB 는 계산 밖」 으로 닫혔다(closed.md · TODO · 결정 기록 「계산」-08). 회귀할 계산이 없다. PCB 산식을 다시 꺼내면 다시 단다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -82,9 +119,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "기다리던 TODO 「공정 빈 원천 행의 생산수량」 이 오늘 닫혔다(closed.md). 판정이 없는 정보 줄이고, 이 줄에 기대는 다른 줄도 없다. 계획 행을 가르는 기준을 바꾸는 배포에만 다시 단다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -104,9 +142,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "물음은 2026-09-05 결정으로 닫혔다(결정 기록 「계산」). 한 공정에 소요기준이 둘이면 앱 계산이 스스로 멈춰 6-3 a 에 드러난다. 계약 밖 소요기준은 이 블록이 고른 데이터셋에서 구조상 0 이다. 걷으면 7-8 의 「8-3 머리」 글을 「8-2 머리」 로 고친다. 다시 볼 일이 생기면 `--only reqb` 로 한 번 돌린다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -126,9 +165,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "이미 고친 변환이 남긴 흔적이다. 이 행은 빈 Qual 로 읽혀 앱의 「일정 미정 N대」 알림에 그대로 든다. 기다리는 TODO 가 없다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -148,9 +188,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "앱이 같은 함수로 같은 수를 보인다(12-12 결정으로 앱 결과는 에이전트가 직접 본다). 맞대는 7장 줄이 없다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -170,9 +211,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "런북 스스로 「결함 아님 · 정보 줄」 이라 적었다. 기다리는 TODO 가 없다(TODO 의 남은 확인과는 다른 셈)",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -193,9 +235,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "이관 확인은 받아 닫았다(TODO). 리비전은 쌓기만 해서 다시 바뀌지 않는다. O 는 8-1 과 같은 값이다. 런북 8-4의 옛 맞대기 글도 함께 걷는다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -215,9 +258,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "되돌림 길은 그 둘을 아는 판 하나뿐이다. 흔적이 생기면 앱이 설비 저장을 막고 알린다. 그 길을 다시 여는 배포가 생기면 다시 싣는다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -237,9 +281,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "판정이 없는 정보 칸이다. 앱이 「일정 없음 n대」 를 스스로 보인다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -259,6 +304,7 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "이미 2026-11-14 에 걷었다(닫을 조건이 섰음). 다른 줄을 걷을 때의 본보기",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
     "state": "확정",
@@ -285,9 +331,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "결정 8 은 2026-11-01 「지금대로」 로 닫혔다(TODO). TODO 가 「스크립트를 손볼 때 뺀다」 고 이미 적었다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -307,9 +354,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "결정 10 이 닫혔다(TODO). 저장할 때 앱이 막는다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -331,9 +379,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "결정 6(TODO)과 결정 9(TODO, 보드 R8)가 모두 닫혔다. 이 옵션에 기대는 다른 줄이 없다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -354,9 +403,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "런북 스스로 「참고로만」 이라 적었다. 빈 생산수량은 「계획 없음 + 알림」 으로 정해졌다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -376,9 +426,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "결정 7 이 닫혔다(TODO). 판정이 없는데 값이 0 이 아니라 매번 손으로 한 줄을 옮긴다. 7-8 의 「직전은 … C9 …」 글도 같이 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-ch8"
    },
    "answers": []
@@ -401,9 +452,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "2026-10-01 결정 뒤로 저장소가 새 겹침을 막는다. 런북도 이 칸을 「늘 수 있는 칸 — 결함 아님」 에 넣어 막이로 쓰지 않는다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-c78"
    },
    "answers": []
@@ -424,9 +476,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "기다리던 물음 셋(가로 한 줄 · 옛 묶음 · 다섯 모듈 이상 묶음)에 모두 답이 났다(TODO 오입력 폐기). 기대값도 알림도 없다. 저장을 막는 묶음은 `묶음갈림` 이 따로 잡는다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-c78"
    },
    "answers": []
@@ -447,9 +500,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "기다리던 물음(큰 표 상한을 둘지)이 「두지 않음」 으로 닫혔다(closed.md · TODO). 묶음 스크립트가 이 줄의 「사본 0039 전」 글자를 읽으므로 같이 고친다. 끝의 「그리드를 못 짓는 리비전 수」 를 6-3 a 로 옮길지는 따로 정한다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-c78"
    },
    "answers": []
@@ -466,11 +520,12 @@
    ],
    "kind": "conditional",
    "when": {
-    "manual": "WF 구분 값을 고쳐 쓰는 마이그레이션, 또는 Top → Top_e 가름 규칙을 바꾸는 배포"
+    "manual": "WF 구분을 건드리는 마이그레이션이 있는 배포"
    },
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
-   "why": "**이미 사용자가 정했다**(12-12 둘째 결정 ①). 답이 왔고 꼴이 맞았다(TODO). 0026 뒤 마이그레이션 가운데 WF 구분 값을 고쳐 쓰는 것은 없다. 다시 싣는 때: WF 구분 값을 고쳐 쓰는 마이그레이션, 또는 Top → Top_e 가름 규칙을 바꾸는 배포. 함께 고칠 곳: 런북 여러 자리 · dual_env 4장 양식 · internal_claude_settings.json 설명 글 · TODO",
+   "why": "12-12 사용자 결정(둘째 ①) — 답이 왔고 꼴이 맞았다(TODO). 정례에서 빼고, 그 배포에만 확인 묶음 선택 단계 `wf` 로 싣는다(사내 에이전트 몫 — 출력은 표 · 개수뿐). 0026 뒤 마이그레이션 가운데 WF 구분 값을 고쳐 쓰는 것은 없다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
     "state": "확정",
@@ -494,6 +549,7 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "2026-10-08 뒤로 이미 정례 밖이다. 리뷰에서 걷을 것은 0 이다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
     "state": "확정",
@@ -516,9 +572,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "셋 다 닫힌 발견이다(결정 기록 「계산」 · closed · R7). 잰 값이 없다. 7장 기대에 「알던 멈춤만이면 ok」 를 적고, 알던 몫 밖일 때만 발견 줄을 쓴다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-scr"
    },
    "answers": []
@@ -541,9 +598,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 1,
    "why": "한 번만 보려던 칸이었다. 시험(test_sync_script_redaction.py)이 지키고, 새더라도 5장 식별값 점검이 잡는다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-scr"
    },
    "answers": []
@@ -563,9 +621,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 1,
    "why": "이관 첫 판의 차례를 확인하려던 줄이다. 그 키를 둔 보드 R1 이 「관문 앞 푸시는 결함 아님」 이라 적었다(closed). CI/CD 를 했는지는 지킴 · 동기화 · C-DEP 줄이 말한다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-std"
    },
    "answers": []
@@ -586,9 +645,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "런북 스스로 「수만 적고 ng 로 적지 않는다」 고 했다. 기대도 판정도 없다. 만들고 있는 Admin 「배포 확인」 한 줄에도 이 칸이 있어, 거기서도 뺄지는 따로 정한다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-std"
    },
    "answers": []
@@ -608,9 +668,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 1,
    "why": "이제는 적용기가 멈추면 새로 만든 파일 목록을 스스로 찍고, 추적밖 수가 같은 사고를 잡는다. 런북도 「정보 칸」 이라 했다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-std"
    },
    "answers": []
@@ -633,9 +694,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 1,
    "why": "정식 반영 확인은 끝났다(closed). 꼴은 시험이 지킨다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-std"
    },
    "answers": []
@@ -658,9 +720,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "수가 왔고 경고가 오류로 바뀌었다(결정 기록 12-12). 이제 걸린 모듈은 `모듈` 줄 실패 칸에 선다. TODO 4장 「사내 모듈 수와 모듈이 쓰는 Streamlit 요소」 ④ 글도 「답 옴」 으로 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-std"
    },
    "answers": []
@@ -680,9 +743,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 2,
    "why": "리뷰 202612011100 이 값으로 닫았다. 알림 자리는 시험이 지킨다",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-std"
    },
    "answers": []
@@ -706,9 +770,10 @@
    "closes": "다시 싣는 조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 5,
    "why": "기다리던 TODO 가 닫혔다(closed.md, 2026-12-12 — `CSV올림 ok` 가 옴). (반박: 감사는 「열린 물음」 으로 남겼다)",
+   "fold": "same",
    "audit": {
     "verdict": "걷음",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "drop-std"
    },
    "answers": []
@@ -732,9 +797,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "사본이 코드보다 낮은 배포에만 값으로 싣는다. 같으면 `7-8 ok` 로 접는다. 코드보다 낮으면 다른 줄을 읽는 열쇠가 된다(8-2E 「선언 없음」 의 뜻, 8-4u 「건너뜀」). R(리비전 수) · O(공식버전 수)는 압축본에서 빼고, R 은 데이터변화 셈에만 쓴다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -754,9 +820,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "7-8 `ref_copies` 가 0 이 아닐 때만 함께 옮긴다. 그 줄이 「일부러 남긴 사본인가 · 0033 적용 전인가」 를 읽는 유일한 단서다. 스크립트에서는 걷지 않는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -782,9 +849,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "원천 등록 길(새 원천 종류 · CSV 올리기)을 바꾼 배포에만 본다. 7-0 의 「CSV 로 받은 데이터셋인가」 확인은 8-2 고른 데이터셋 줄로 옮긴다(Chip 꼬리 물음이 열린 동안)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -804,9 +872,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "줄은 건너뛸 때만 저절로 선다(그대로). 6-3 a 와 자리 · 꼴을 맞대는 일은 같은 사본일 때만 한다. 묶음 명령이면 늘 같은 사본이라 늘 맞댄다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -830,9 +899,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "공정 단위 칸을 8-2 에 더한 배포, Wafer 경로 부하 계산을 바꾼 배포에만 싣는다. 지금 줄은 같은 답(「따라가는 칸 없음」)만 되풀이한다. 뺄 때 TODO 항목의 8-2W 하위 줄과 4장 「지금 코드로 할 수 있는 것」 1 을 함께 닫거나 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -852,9 +922,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "스크립트는 그대로 센다. 압축본에는 값이 `0 · 대신 없음` 에서 바뀐 배포에만 옮긴다. 2026-11-01 결정이 「원천이 MI 행에 UPEH 를 싣기 시작하면 8-2T 가 다시 잰다」 고 이 줄을 다시 여는 신호로 정해 두었다. 8-2R 은 60 배가 아닌 어긋남을 못 잡는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -881,9 +952,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "선언이 있거나 선언 산식을 바꾼 배포에만 늘 옮기는 줄로 둔다. 선언이 없으면 `선언 없음` 한 낱말로 평소 줄에 둔다(앞 리뷰와 같으면 접어도 됨). TODO 이 「선언은 8-2E 와 6-3 a 가 말한다」 를 근거로 삼으니 그 TODO 가 닫힐 때까지는 압축본에서 아주 빼지 않는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -898,14 +970,15 @@
    ],
    "kind": "conditional",
    "when": {
-    "manual": "「지금 결정이 기다리는 줄」 로 늘 옮기는 줄 목록을 다시 고를 때"
+    "manual": "접기 규칙(등록부 fold)을 다시 정할 때"
    },
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
-   "why": "「지금 결정이 기다리는 줄」 로 다시 고를 후보다. 목록의 까닭이던 「결정 대기의 근거」 가 대부분 닫혔다. 8-2B · 8-2P 는 평소 줄로 내린다(8-2P 는 `종류` 칸 때문에 압축본에는 남김). 거꾸로 열린 판정 줄인 8-2L · 8-2C5 · 8-2Z 는 지금 목록 밖이다 — 올릴지는 사용자가 고른다. 고치면 런북 8-6 · 5장 차례 6 · 7-8 끝 · dual_env · 목록 대조 시험이 함께 바뀐다",
+   "why": "보드 fold-rule (가)로 다시 골랐다 — 늘 옮기는 8장 줄은 등록부 fold 가 value 인 줄(판정 · 열린 물음)이다. 목록은 fold 칸이 정하고 런북 8-6 · 5장 차례 6 은 그것을 적는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -923,9 +996,10 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다",
    "hand": 0,
    "why": "합이 1 이 아닌 묶음을 보이는 앱 점검 알림(TODO)이 실리는 배포까지만 싣는다. 물음(1 이어야 하나)은 12-12 보드 계산 ③ 으로 닫혔고, 남은 것은 사용자가 고친 만큼 줄어드는지 보는 일이다",
+   "fold": "value",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -948,9 +1022,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "Area Code · 공정구분 계약이나 Space 색 기준을 바꾸는 배포에만. 계약 밖 값은 앱 설비 마스터 탭 경고가 보인다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -976,9 +1051,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "LY5(TODO 「이 배치를 공식으로 올리기」)를 언제 지을지 정할 때 한 번만. 7-8 감사는 `layout_overlay` 를 8-4s Y 로 접자 했고 8장 감사는 Y 를 조건부로 봤다 — 결과적으로 둘 다 정례 밖이 된다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -1002,9 +1078,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "글자 공유나 리비전 표를 읽는 길을 바꾸는 배포에만. 어긋나도 앱 결과는 그대로라 회귀 몫이 없고, 실행 시간은 가장 많이 먹는다(10 ~ 30분). 걷기 전에 지난 리뷰 값으로 「조건이 맞았다」 한 줄을 결정 기록에 남긴다. 7-0 의 「10 ~ 30분」 어림도 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -1027,9 +1104,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "8-12K 나 6-3 a 에 새로 걸린 리비전이 보일 때만. 지금 걸린 것은 R7 로 닫힌 리비전 하나다. 검산기의 「잰 리비전마다 다섯 키」 요구와 7-8 의 「다섯 줄 직전과 같아야」 글을 같이 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -1048,9 +1126,10 @@
    "hand": 0,
    "why": "TODO(12-12 「개수만 센다」)대로 한 번만 싣고, 값을 받으면 TODO 를 닫고 뺀다. 7-8 개수 세기의 한 칸으로 넣어도 된다",
    "now": "없음",
+   "fold": "value",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -1071,9 +1150,10 @@
    "hand": 0,
    "why": "열린 TODO 이 기다리지만 어느 정례 줄도 답하지 않는다. 옛 계약 읽기 길을 걷거나 손볼 배포에서 한 번만. 그럴 일이 없으면 TODO 를 「안 함」 으로 닫는다",
    "now": "없음",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -1094,9 +1174,10 @@
    "hand": 0,
    "why": "TODO 는 「사용자 업무 답 대기」 다. 사용자가 물음을 다시 꺼낼 때 한 번만 싣고, 그 전에는 줄을 만들지 않는다",
    "now": "없음",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-ch8"
    },
    "answers": []
@@ -1121,9 +1202,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 표를 만들거나 고치는 설비 마이그레이션이 실린 배포에 싣는다. 또 버킷 사본의 설비 번호가 처음으로 37 에 닿는 리뷰(직전 전문에서 이 칸이 비어 있던 리뷰)에 한 번 더",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -1146,9 +1228,10 @@
    "hand": 0,
    "why": "쓰임 칸과 같은 규칙으로 닫는다. 평소 칸으로는 더하지 않고, 선언 표를 만들거나 고치는 마이그레이션이 실린 배포에만 한 번 센다",
    "now": "없음",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -1172,9 +1255,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "시뮬레이션 · 설비 마이그레이션을 싣거나 데이터 꼴을 바꾸는 배포에만 적는다. 이관 뒤 사내 PC 데이터는 정본이 아니고, 되돌림에 쓰는 백업은 「그 꼴을 바꾼 배포 바로 앞」 것뿐이다. 걷으면 4-2 의 「0031 부터 배포마다 적는다」 와 7장 「이 판에서도 꼭 적는다」 두 문장을 고친다. 1-3 백업을 뜨는 일 자체는 남긴다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "split-backup"
    },
    "answers": []
@@ -1197,9 +1281,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "쓰는 항목이 생긴 배포에만 둔다. 뺄 때 빌더(build_deploy_package.py `SCREEN_COUNT_PATTERN`)와 시험의 글자 대조를 같이 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -1222,9 +1307,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "15분 예산을 넘겨 두 번 나눠 돌렸거나 항목을 더한 배포에만. 같은 값이 전문 머리에 있다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -1248,9 +1334,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 5,
    "why": "가이드 옆 창을 새로 싣거나(나중 여덟 · 새 화면 판) 바꾼 배포에만. 사내 브라우저 팝업 막이는 한 번 보면 같은 PC 에서 바뀌지 않는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -1276,9 +1363,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "사내에서만 갈리는 손 확인(사내 PC 브라우저 · 한글 입력기 · 인쇄 · 실데이터 크기 · C-DEP 설정)이 있는 판에만 둔다(12-12 개편 1). 다음 판은 B 1) · 2) · 3) 이 있어 선다. 「칸 완결성 빈칸 k」 는 B 몫이 아니라 7장 결과 칸 전체의 점검이니 `7장요청` 줄 끝으로 옮겨 늘 둔다. B 가 서는 판에서는 `u` 칸과 표지(`@u` · `@a` · `@ua`)를 남긴다(반박 — 12-12 경계 넓힘으로 에이전트가 채우는 칸이 되살아남)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "split-b-count"
    },
    "answers": []
@@ -1298,9 +1386,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "측정률 0 규칙을 처음 싣는 202612110030 의 리뷰 한 번만. 다음 판 7장에서는 걷는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -1320,9 +1409,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "0 이 아닐 때만 압축본에 싣는다. 결정은 「0 이면 닫는다」 로 이미 닫혔다(결정 기록 「데이터·DB」). 전문 합계 표의 같은 칸은 남아 그물 몫을 한다. 「6-3a 줄에 이 칸이 없으면 0」 이라고 5장에 한 줄 적는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -1343,9 +1433,10 @@
    "hand": 0,
    "why": "0 이 아닐 때만 싣고, 직전 리뷰와 같은 수면 「알던 몫」 으로 보아 발견으로 다시 세지 않는다",
    "now": "없음",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -1374,9 +1465,10 @@
    "hand": 0,
    "why": "HOME 계산 길 · 캐시를 바꾼 배포, 또는 HOME 이 느리다는 말이 나왔을 때만. 지금도 「선택」 이라 자주 안 한다. 걷기 전에 정본이 TODO 의 받을 목록 줄을 닫는다",
    "now": "없음",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -1396,9 +1488,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "사용자가 사내 PC 앱을 켜 둔 채 사본 앱 · 헤드리스를 돌릴 때만. 이관 뒤 사용자 앱은 C-DEP 에 있어 보통 비어 있다. TODO(발견 3, 원인 모름)는 「또 나면」 다른 두 줄로 가르는 길이라 이 칸을 기다리지 않는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -1418,9 +1511,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 5,
    "why": "사내 PC 데이터를 복사하는 배포(이관하는 배포 · 버킷을 못 쓸 때)만. 이관 뒤 사본은 버킷에서 받는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -1442,9 +1536,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 10,
    "why": "실제로 하는 판에만. 안 하는 판(2026-12-10 「최대 단축」)은 `안함` 자리 줄과 7장요청 셈에서 차례째 뺀다. 바꾼 뒤에는 걷는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "split-web"
    },
    "answers": []
@@ -1464,9 +1559,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 2,
    "why": "자동 갱신을 켜기로 하거나, 프록시 · 개발용 C-DEP 미리 써 보기를 정하는 판에만. 표를 고치지 않으면 같은 사실이 되풀이된다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-std"
    },
    "answers": []
@@ -1486,9 +1582,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 1,
    "why": "사용자가 C-DEP 표에 키 기한 칸을 넣은 뒤에만. 칸이 없으면 늘 `건너뜀` 이다. 첫 확인(TODO ⑤)은 202612110030 리뷰로 닫힌다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-std"
    },
    "answers": []
@@ -1512,9 +1609,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 2,
    "why": "입장 화면이나 영상 파일을 바꾼 배포, 새 화면으로 바꾼 뒤 첫 판(새 화면은 영상을 다른 길로 냄), 202612110030 리뷰가 값을 주지 않았을 때",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-std"
    },
    "answers": []
@@ -1535,9 +1633,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 1,
    "why": "새 화면 입구 칸이 없는 동안(바꾸는 날 전)만. 그 안의 `고르는줄` 은 관문 시험이 지켜 관문 ok 로 접는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "split-web"
    },
    "answers": []
@@ -1562,9 +1661,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 2,
    "why": "BDQ 자동 로그인 · 토큰 길을 바꾼 배포와 가벼운 길을 켠 뒤 첫 판에만. 「로그인은 정상인데 조회가 토큰으로 실패」 는 다른 줄이 못 보이고, 이 길의 코드가 곧 바뀐다(TODO · 7-0 차례 11). Admin 「배포 확인」 의 자동로그인 칸에 토큰 실패 수를 실으면 그 칸으로 합친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-std"
    },
    "answers": []
@@ -1588,9 +1688,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 2,
    "why": "값이 한 번 올 때까지. 그 뒤에는 숨김 규칙을 바꾼 배포나 새 화면으로 바꾼 뒤 첫 판에만. 202612081309 리뷰가 값을 주었는지는 기록에서 가르지 못했다 — 가름으로 받는다. 주소 칸은 시험이 맡아 숨김 줄 하나로 접는다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-std"
    },
    "answers": []
@@ -1610,9 +1711,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 2,
    "why": "답이 왔다(TODO). 정본이 빈 칸 단서(TODO)를 값이 있는 시나리오로 다시 보기로 할 때만",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-std"
    },
    "answers": []
@@ -1633,9 +1735,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "10장(가이드 사내판, 지금 쉼)을 다시 열 때만. 그때 TODO 가 그 값을 받는다. 5장의 「산출물 점검기 줄」 언급도 그때까지 죽은 글이다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-std"
    },
    "answers": []
@@ -1657,11 +1760,17 @@
    "closes": "그 꼴일 때만 저절로 선다 — 바꿀 것 없음",
    "hand": 0,
    "why": "ok 가 아닐 때만",
+   "fold": "value",
    "audit": {
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "apply-first",
@@ -1679,11 +1788,17 @@
    "closes": "그 꼴일 때만 저절로 선다 — 바꿀 것 없음",
    "hand": 0,
    "why": "그 꼴로 했을 때만",
+   "fold": "same",
    "audit": {
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "findings",
@@ -1701,11 +1816,17 @@
    "closes": "그 꼴일 때만 저절로 선다 — 바꿀 것 없음",
    "hand": 0,
    "why": "있을 때만",
+   "fold": "value",
    "audit": {
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "optional-steps",
@@ -1721,6 +1842,7 @@
    "closes": "그 꼴일 때만 저절로 선다 — 바꿀 것 없음",
    "hand": 0,
    "why": "했을 때만(c 는 4장에서 A 로 합침)",
+   "fold": "same",
    "audit": {
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
@@ -1743,6 +1865,7 @@
    "closes": "그 꼴일 때만 저절로 선다 — 바꿀 것 없음",
    "hand": 0,
    "why": "했을 때 · 보였을 때 · 템플릿이 바뀐 판만",
+   "fold": "same",
    "audit": {
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
@@ -1767,6 +1890,7 @@
    "closes": "그 꼴일 때만 저절로 선다 — 바꿀 것 없음",
    "hand": 0,
    "why": "이미 정례 밖. 사용자가 승인해 그 배포 7장에 실을 때만(12-12 결정도 BDQ 조회 금지 그대로)",
+   "fold": "same",
    "audit": {
     "verdict": "이미 조건부",
     "state": "확정"
@@ -1787,6 +1911,7 @@
    "closes": "그 꼴일 때만 저절로 선다 — 바꿀 것 없음",
    "hand": 0,
    "why": "덧붙일 사정이 있을 때만(지금도 선택)",
+   "fold": "same",
    "audit": {
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
@@ -1807,6 +1932,7 @@
    "closes": "그 꼴일 때만 저절로 선다 — 바꿀 것 없음",
    "hand": 0,
    "why": "스크립트가 그 꼴일 때 저절로 찍는다. 사람 손 0. 나머지 칸은 가정 계획이 1초를 넘을 때만 읽는다",
+   "fold": "same",
    "audit": {
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
@@ -1826,9 +1952,10 @@
    "closes": "합친 곳(count-migration)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "7-8 첫 줄 고정 칸(두 번호 범위)으로. 묶음 명령이 서기 전까지는 「두 번호가 같다」 확인 칸 하나를 남긴다(다른 사본이나 운영 DB 를 잘못 연 실수를 잡음)",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "count-migration"
    },
@@ -1847,9 +1974,10 @@
    "closes": "합친 곳(before-steps)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "7-0 「먼저」 ① · 차례 0 의 적용 확인으로. 8장 출력 줄은 전문에 그대로 둬도 된다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "before-steps"
    },
@@ -1868,9 +1996,10 @@
    "closes": "합친 곳(real-8-2e)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "8-2E 의 `선언` 칸으로. 「사본 0039 · 0040 전」 줄은 옛 사본일 때만 저절로 서니 그대로 둔다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-8-2e"
    },
@@ -1889,9 +2018,10 @@
    "closes": "합친 곳(real-8-2l)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "8-2L · 8-2W · 8-2R 요약의 `빔` 칸으로(칸이 통째로 비면 요약이 알림)",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-8-2l"
    },
@@ -1910,9 +2040,10 @@
    "closes": "합친 곳(real-8-2x)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "8-2X 셋째 칸(같은 값)으로. 늘 옮기는 줄 목록에서 뺀다. 그 칸이 0 이 아닌 배포에만 8-2B 줄을 값으로 옮긴다(정본은 전문을 못 보므로)",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-8-2x"
    },
@@ -1931,9 +2062,10 @@
    "closes": "합친 곳(real-8-2l)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "Chip 꼬리 물음(TODO)이 열린 동안은 8-2L 줄에 「알려진 발견」 표지만 붙이고 새 발견으로 세지 않는다. W(Wafer) · D(Density) 칸이 기대를 넘을 때만 새 발견. 지금은 같은 꼬리가 리뷰마다 가장 긴 꼴의 발견 줄로 다시 적힌다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-8-2l"
    },
@@ -1952,9 +2084,10 @@
    "closes": "합친 곳(real-summary)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "12-12 묶음 결과 파일 머리 한 벌로(명령 · 사본 시각 · 세대 · 단계마다 다 돌았나 · 총 시간을 스크립트가 찍음). 「고치지 않고 붙였다」 확인 칸 하나만 남긴다. 기본 블록 이름 「일곱」 은 남는 수로 고친다(8-3 이 빠지고 8-10 은 C11 만)",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-summary"
    },
@@ -1973,9 +2106,10 @@
    "closes": "합친 곳(real-8-1)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "8-1 설비 DB 표(같은 값)로. 전문 본문 머리 두 줄은 `--only equipment` 단독 실행 때 무엇을 셌는지 밝히니 둔다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-8-1"
    },
@@ -1994,9 +2128,10 @@
    "closes": "합친 곳(real-8-4m)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "8-4m 으로(0.2 가 든 묶음은 합이 1 이 안 돼 「작음」 으로 잡힘). 자르기 재발은 서버 칸 다듬기의 시험이 막는다. 런북 8-8 의 0.2 알림 규칙도 8-4m 기준으로",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-8-4m"
    },
@@ -2015,9 +2150,10 @@
    "closes": "합친 곳(real-8-4m)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "8-4m 과 함께 두고 함께 걷는다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-8-4m"
    },
@@ -2036,9 +2172,10 @@
    "closes": "합친 곳(real-8-4u)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "요약 8-4u 처럼 본문도 글자 약어로 찍는다. 그러면 런북 세 곳의 「이 줄만 예외」 규칙이 사라진다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-8-4u"
    },
@@ -2057,9 +2194,10 @@
    "closes": "합친 곳(stop-lines)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "남길 줄인 「멈춤 · 중단 · 요약 실패 줄」 과 한 무리로. 딸린 다시 돌림 길은 사본 설비 판이 코드보다 낮을 때만",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "stop-lines"
    },
@@ -2078,9 +2216,10 @@
    "closes": "합친 곳(real-8-10-c11)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "C 줄을 걷으면 남는 C11 한 줄로(`8-10 C11 n = 빈칸 a + 다른표기 b`). 검산기의 머리 맞춤 코드와 런북 8-6 「늘 옮기는 줄」 글을 같이 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-ch8",
     "into": "real-8-10-c11"
    },
@@ -2088,23 +2227,49 @@
   },
   {
    "id": "eq-scenario-count",
-   "plain": "설비 시나리오가 몇 개인지와 공식 발행 수를 두 곳이 같이 셈",
+   "plain": "설비 시나리오 수 · 공식 발행 수(7-8 `eq_scenario` 의 s · o)",
    "area": "8장",
    "source": "scripts/inspect_real_data_checks.py · 런북 8장",
    "keys": [
-    "summary:8-4s#S",
     "count:eq_scenario#so"
    ],
    "kind": "guard",
-   "catches": "설비 시나리오가 몇 개인지와 공식 발행 수를 두 곳이 같이 셈",
-   "closes": "합친 곳(count-eq-scenario-r)이 같은 값을 싣는 동안 따로 옮기지 않는다",
+   "catches": "설비 시나리오 수 · 공식 발행 수를 세는 한 곳 — 8-4s `S` 가 이리로 접힌다",
+   "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
-   "why": "한 곳으로 접는다. 어느 쪽에 남길지는 두 감사가 거꾸로 봤다 — 6장",
+   "why": "보드 split-eq-scenario — 7-8 쪽에 남긴다. 리비전 수(r)도 7-8 에 남고, 압축본 「데이터변화」 시나리오 칸의 출처도 7-8 이다",
+   "fold": "same",
+   "audit": {
+    "verdict": "남김-안전",
+    "state": "확정",
+    "board": "split-eq-scenario"
+   },
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
+  },
+  {
+   "id": "real-8-4s-s",
+   "plain": "8-4s 설비 시나리오 수 `S`",
+   "area": "8장",
+   "source": "scripts/inspect_real_data_checks.py · 런북 8장",
+   "keys": [
+    "summary:8-4s#S"
+   ],
+   "kind": "guard",
+   "catches": "설비 시나리오 수 — 7-8 `eq_scenario` s 와 같은 셈",
+   "closes": "합친 곳(eq-scenario-count)이 같은 값을 싣는 동안 따로 옮기지 않는다",
+   "hand": 0,
+   "why": "보드 split-eq-scenario — 7-8 쪽에 남기고 8-4s 의 이 칸은 접는다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "split-eq-scenario",
-    "into": "count-eq-scenario-r"
+    "into": "eq-scenario-count"
    },
    "answers": []
   },
@@ -2121,9 +2286,10 @@
    "closes": "합친 곳(real-summary)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "7-0 차례 5 결과 꼴 칸이나 8-6 범례 한 곳으로. 목록에만 있는 기대 셋은 함께 옮긴다 — ① 8-12 다섯 줄은 직전과 같아야 함 ② 8-2D 와 6-3 a 는 같은 사본이면 번호가 맞아야 함(→ 8-2 본문의 상시 규칙으로) ③ 8-10 다른표기가 0 이 아니면 정본이 묻는다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-c78",
     "into": "real-summary"
    },
@@ -2142,9 +2308,10 @@
    "closes": "합친 곳(screens-formula)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "블록 머리의 상태 낱말(끝까지 돎 · 예산 넘어 · 끊김)로. 종료가 0 이 아닐 때만 따로 적는다. 「확인용 앱 프로세스가 남았을 수 있습니다」 경고는 따로 남긴다(5장)",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-scr",
     "into": "screens-formula"
    },
@@ -2163,9 +2330,10 @@
    "closes": "합친 곳(screens-formula)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "A 와 하나로. 12-12 묶음이 A 를 사본 앱으로 돌려 같은 실행이 된다. 사내 PC 트리로 따로 돌리는 것은 그 배포가 사내 PC 앱 자체를 바꿀 때만",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-scr",
     "into": "screens-formula"
    },
@@ -2184,9 +2352,10 @@
    "closes": "합친 곳(fetch-copy)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "`사본받기` 줄의 세대로. 다른 사본을 썼을 때만 적는다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-scr",
     "into": "fetch-copy"
    },
@@ -2205,9 +2374,10 @@
    "closes": "합친 곳(verdict-line)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "`권한 ok` 로. 템플릿이 같고 모드가 기본이거나 사용자가 고정한 auto 면 ok, bypass 이거나 템플릿이 다를 때만 값 줄. 2026-11-01 「auto 는 발견 아님」 으로 닫힌 물음이 지금은 진짜 ng 를 가린다. 런북 1-2 끝 문장 · 5장 차례 1 · dual_env 양식을 같이 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "verdict-line"
    },
@@ -2226,9 +2396,10 @@
    "closes": "합친 곳(real-8-1)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "압축본에서 빼고 전문 「사내 데이터 변화」 절에만 둔다(8-1 · 8-4s 요약 줄이 남는 동안). 8-1 · 8-4s 를 걷으면 이 합침의 근거가 없어진다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "real-8-1"
    },
@@ -2247,9 +2418,10 @@
    "closes": "합친 곳(verdict-line)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "판정 줄 「적용」 칸으로. 해시가 다르면 잇지 않는 문은 7-0 에 남는다 — 리뷰가 있다는 것 자체가 「같음」 이다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "verdict-line"
    },
@@ -2268,9 +2440,10 @@
    "closes": "합친 곳(verdict-line)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "「적용」 칸으로. crlf 0 이고 N 이 기대 범위 안이면 `적용 ok`, 아니면 그때만 값",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "verdict-line"
    },
@@ -2290,9 +2463,10 @@
    "closes": "합친 곳(fetch-copy)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "`사본받기` 줄로. 받기가 그런 스냅숏을 스스로 거절하므로 받기가 통과하면 0 이다. 누르기 전에 멈추게 하는 문은 받기 통과로 그대로 남는다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "split-catalog",
     "into": "fetch-copy"
    },
@@ -2311,9 +2485,10 @@
    "closes": "합친 곳(cdep-result)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 1,
    "why": "누른 뒤 서버 시작 점검의 「통합인증」 칸으로. 통합인증 규칙이나 C-DEP 표의 인증 칸을 바꾼 배포에만 누르기 전 줄을 따로. 캡션 두 이름은 Admin 「배포 확인」 줄에 칸을 더해야 한다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "cdep-result"
    },
@@ -2332,9 +2507,10 @@
    "closes": "합친 곳(keep-generation)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "ng 일 때만 적는다. 판정은 첫 CI/CD 바로 뒤 세대 줄로 한다 — `동기화` 의 뒤 값으로 대신하면 CI/CD 를 두 번 누른 판에서 틀린다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "keep-generation"
    },
@@ -2353,9 +2529,10 @@
    "closes": "합친 곳(ch7-requests)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "7장요청 「먼저」 줄의 「했음」 으로. 알린 수는 전문에만(지금도 압축본에는 안 감)",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "ch7-requests"
    },
@@ -2373,10 +2550,11 @@
    "catches": "사용자가 별도 창에서 스크립트 다섯을 하나씩 치고 결과를 넘기는 차례",
    "closes": "합친 곳(screens-formula)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
-   "why": "묶음 한 차례로(이미 정함 — 12-12 개편 ②). 8-2 원천 값 분포만 사용자 몫 줄로 남는다. 묶음을 CI/CD 앞 사본에서 돌리게 차례를 잡으면 차례 0 의 4-2 까지 갈음된다(5장)",
+   "why": "묶음 한 차례로(이미 정함 — 12-12 개편 ②). 보드 legacy-agent (가)로 8-2 도 묶음에 든다. 묶음을 CI/CD 앞 사본에서 돌리게 차례를 잡으면 차례 0 의 4-2 까지 갈음된다(5장)",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "screens-formula"
    },
@@ -2395,9 +2573,10 @@
    "closes": "합친 곳(admin-line)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 5,
    "why": "Admin 「배포 확인」 한 줄로(이미 정함 — 12-12 개편 ③). 남는 손 확인은 부대 자료 · 묵은 pod 진단 · 미완성숨김(값이 올 때까지). CSV올림 · 원천꼴은 답이 와 빠진다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "admin-line"
    },
@@ -2416,9 +2595,10 @@
    "closes": "합친 곳(screens-formula)이 같은 값을 싣는 동안 따로 옮기지 않는다",
    "hand": 0,
    "why": "묶음 결과 한 줄 안으로 자리만 옮긴다(식 자체는 남김 — 5장). 빌더의 A 대조 · `--check-summary` · dual_env 양식을 같이 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "합침",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "merge-std",
     "into": "screens-formula"
    },
@@ -2437,6 +2617,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "C 칸: TODO 「Chip 꼬리 원인 · C 판정을 가중 차이율 · 거친 키로 바꿀지 사용자에게 묻는다」 · 리뷰 202612081309 발견 2. W · D 칸은 답이 와 맞았고, 부하량 산식 회귀를 잡는 안전 몫으로 남는다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2460,6 +2641,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "같은 물음(TODO). 옛 CSV 데이터셋 몫은 답이 왔지만 새 등록 데이터 몫은 아직이다. 8-2C5 는 202612110030 판에 처음 실려 첫 값을 기다린다. 물음이 닫히면 다섯을 함께 걷는다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2479,6 +2661,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "TODO ② 「빈 측정률 · 행 없음도 0 으로 볼지」(결정 기록 2026-12-08 ① 「MI 빈칸은 다음 판」)",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2498,6 +2681,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "TODO [~] 「키밖이 기대 0 을 넘은 원인이 부품 구분인지 재적재인지」 — 합성 재현이 서지 않았다. 늘 옮기는 줄 대신 평소 줄로 내려도 된다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2518,6 +2702,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "TODO [~] 「38열 개편 남은 사내 확인」. 다만 한 번만 보면 되는 확인이고(D 는 다시 재도 같은 값) 답이 기록에 따로 없다. 지난 리뷰 값으로 TODO 를 닫으면 걷는다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2537,11 +2722,17 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "TODO (2) 「기록이 여러 해 쌓이면 최근 n주만 보일지」 — 다만 C-DEP 화면에서 직접 봐도 된다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-sizes",
@@ -2557,6 +2748,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "TODO 「리비전 파일 분리 판단 값」 · TODO Q17 「버킷 보존 · 운영 DB 회수 — 7-8 늘어남을 두 번 본 뒤」. Q17 을 두 번 받으면 「물음이 다시 열릴 때만」 으로 줄인다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2576,11 +2768,17 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "Q17 이 글자 그대로 「7-8 늘어남」 을 적었는데, 그것이 이 꼬리인지 크기 줄의 증분인지 기록이 가르지 않는다. 정본이 TODO 에 「= 크기 증분」 이라 한 줄 적으면 크기 줄로 접는다. 쓰임 칸 여덟이 조건부로 빠지면 꼬리도 그만큼 짧아진다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "hand-b1-space-find",
@@ -2595,6 +2793,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 5,
    "why": "TODO ③. 칸 자리 · 층 열림 · 초안 확인 창은 정본 합성 E2E 로 넘기고, 사내에서만 갈리는 것(한글 입력 · 실제 설비 수)으로 좁힐 수 있다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2614,6 +2813,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 5,
    "why": "TODO ④ · 결정 기록 2026-12-08 「사내 까닭은 다음 7장 B 에서 받는다」 — 사내 브라우저에서만 난 결함",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2633,6 +2833,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 5,
    "why": "TODO. 인쇄 추측 고침(8c59159e)이 다음 판 후보에 이미 들어 있어 조건이 바로 선다. 다음 판에서는 TODO 물음(인쇄 창 배율 · 같은 층이 용지를 채우나)만 묻고, 장수 · 글자 · 여러 대 고르기는 앞 리뷰가 답했으니 뺀다. 답이 오면 닫는다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2652,6 +2853,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "TODO 의 옛 받을 목록 줄이 이 칸을 가리킨다. 압축본에 칸이 없어 정본이 받았는지 기록에 없다. 정본이 닫으면 전문 그물로만 남는다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2672,6 +2874,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "TODO 「1초를 넘으면 % 입력을 「적용」 단추로」. 받은 값은 모두 1초 이하였다. 몇 번 더 ok 면 「가정 계산을 바꿨거나 데이터가 크게 는 배포에만」 으로 낮출 수 있다(상시 감사는 「안전」 으로 봄)",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2686,14 +2889,16 @@
    "keys": [
     "review:pytest4"
    ],
-   "kind": "open",
-   "waits": "⑥ 관문 흔들림이 다시 나는지",
-   "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
+   "kind": "guard",
+   "catches": "사내 Windows 넷 동시 관문에서 시험이 다 모였나(합) · 실패한 조각이 흔들림인지 늘 나는 결함인지",
+   "closes": "합친 곳(verdict-cells 의 관문수 — 조각 합)이 같은 값을 싣는 동안 따로 옮기지 않는다. 실패한 조각 번호는 판정 줄 관문 칸이 싣는다",
    "hand": 0,
-   "why": "TODO ⑥ 「관문 흔들림이 다시 나는지」(202612110030 리뷰 몫). 답이 오면 「합」(사내 Windows 에서 시험이 다 모였나)만 남기고 관문 ok 로 접는다",
+   "why": "TODO ⑥ 「관문 흔들림이 다시 나는지」 는 202612110030 리뷰로 닫혔다(다른 조각 실패 0). 미리 정한 닫는 길대로 「합」(사내 Windows 에서 시험이 다 모였나)만 관문수 칸에 남기고 조각별 줄은 접는다",
+   "fold": "same",
    "audit": {
-    "verdict": "남김-열린 물음",
-    "state": "권장 · 보드 밖"
+    "verdict": "합침",
+    "state": "확정",
+    "into": "verdict-cells"
    },
    "answers": []
   },
@@ -2710,6 +2915,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 10,
    "why": "TODO 「부대공정 1단계 남은 것」 — 첫 판 넣기가 이 값을 기다린다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2730,6 +2936,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 10,
    "why": "TODO 「(열림) 부대공정 첫 판 넣기」 그 자체",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2749,11 +2956,17 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 5,
    "why": "TODO 「묵은 pod 진단을 새 pod 와 견준다」 · TODO ③",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "light-login",
@@ -2768,6 +2981,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 15,
    "why": "TODO 「가벼운 길 사내 확인 뒤 짓는다」 · TODO",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2787,6 +3001,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 5,
    "why": "TODO ② · 4장 ⑧ 「바쁜 날 부하 세 줄」 — 서버를 늘릴지, 새 화면과 견줄 바탕값",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2806,6 +3021,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 2,
    "why": "TODO 「메모리 보드 뒤 운영 값으로 다시 볼 것 넷」 ③ · ④ · 4장 「사내에서 값이 나오면 다시 볼 것」 · 결정 기록 12-12 증설 문턱",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2826,6 +3042,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 2,
    "why": "7-47 문 2(바꾸는 날 상태 검사 경로) · TODO. 첫 값이 오면 앞단 설정이 바뀔 때만",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2845,6 +3062,7 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 2,
    "why": "TODO 「옛 pod 가 죽는 때」. 값이 한 번 오면 걷는다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
@@ -2865,11 +3083,17 @@
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
    "why": "받기: TODO 4장 「사내에서 값이 나오면 다시 볼 것」(pod 전송 속도 · 리비전 파일 분리 — DB 가 커질수록 바뀜). 앱응답: TODO(새 화면으로 바꾼 뒤 다운 시간). Admin 「배포 확인」 한 줄에 거저 실려 손이 들지 않는다",
+   "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-1",
@@ -2883,6 +3107,7 @@
    "catches": "압축본 「데이터변화」 의 수가 여기서 나온다 — 사내 사용자의 저장을 결함과 가르는 바탕",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -2901,6 +3126,7 @@
    "catches": "대조 전체가 서지 않은 사고. 평소 0 줄",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -2919,6 +3145,7 @@
    "catches": "아래 차이 수를 어떤 데이터로 낸 것인지 읽는 바탕. Chip 꼬리 물음에서 옛 CSV 몫과 새 등록 몫을 가른다. 7-0 의 CSV 종류 확인도 이리로 옮긴다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -2937,6 +3164,7 @@
    "catches": "소요대수가 기존 결과와 같은 키로 이어지는지, 60 배 단위 오류가 다시 나는지. 측정률 0 고침 뒤 첫 값도 여기서 온다(TODO ②)",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "value",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -2955,6 +3183,7 @@
    "catches": "닫힌 단위 오류의 재발 감시. 평소 한 줄",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -2973,6 +3202,7 @@
    "catches": "셋째 칸(원천 그대로면 0)이 계획 → 경로 키 잇기가 깨진 회귀를 잡는다. 나머지 셋은 앱 시나리오 관리 「점검」 칸이 같은 셈을 보인다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -2991,6 +3221,7 @@
    "catches": "앱 HOME Wafer 계획이 원천과 달마다 같은지 — 사내 실데이터에서만 잡히는 회귀. `종류` 칸은 옛 데이터셋인지 새 등록인지를 압축본에 싣는 유일한 칸이다. 늘 옮기는 줄에서 평소 줄로 내려도 압축본에는 남긴다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3009,6 +3240,7 @@
    "catches": "새 호기의 사용기준이 비면 가용대수에서 소리 없이 빠진다. 2026-11-12 R6 에서 「8-4u 는 계속 받는다」 고 정했다(사용자가 다시 정할 일)",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3027,6 +3259,7 @@
    "catches": "일정 저장 길에 결함이 생긴 것을 잡는 유일한 줄. 8-4s 를 걷으면 이 칸만 남기거나 7-8 개수 줄로 옮긴다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3045,6 +3278,7 @@
    "catches": "원천은 등록마다 바뀌는데 앱은 Y 가 아니면 알리지 않고 계획에서 뺀다. 이것을 잡는 줄은 이것뿐이다. 다른표기가 0 이 아니면 정본이 사용자에게 묻는다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3063,6 +3297,7 @@
    "catches": "2026-11-12 R10 이 「8-11 블록은 남긴다」 고 했다. R10 은 「사내에서는 큰 표 표지가 서지 않는다」 를 전제로 닫혔는데, 그 전제를 배포마다 확인하는 줄이 이것뿐이다. 데이터는 달마다 자란다. 사용자가 R10 을 다시 정하면 조건부(편집 표 상한 · 그리드를 바꾸는 배포에만)로",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3082,6 +3317,7 @@
    "catches": "새 빈 값 멈춤이 원천 탓인지 코드 결함인지 가른다(R7 「지켜보려 남긴다」). 8-12K 는 6-3 a 멈춤과 맞대는 줄이고 검산기가 줄 수를 맞춘다. 머리만으로는 어느 리비전이 걸렸는지 모른다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3102,6 +3338,7 @@
    "catches": "실데이터 결과가 사외로 나가는 유일한 길(이름 · 값 없이 수만). 확인 코드는 실제로 전사 오타를 여러 번 잡았다. 줄을 걷으면 검산기의 맞춤 규칙도 함께 줄인다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3120,6 +3357,7 @@
    "catches": "멈춘 블록을 빈 결과로 잘못 읽지 않게 한다. 평소 비용 0",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3138,6 +3376,7 @@
    "catches": "되돌릴 유일한 자리를 만든다. 복사가 깨졌는지 · 저장을 못 마친 앱이 있는지 잡는다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 3,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3160,11 +3399,17 @@
    "catches": "엉뚱한 세대를 받았거나 덜 · 더 걸린 사본 — 8장 · 6-3 a 를 읽는 바닥",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-ref-copies",
@@ -3178,11 +3423,17 @@
    "catches": "「0 이어야 한다」 는 기대는 이 칸에만 있다. 8-1 의 같은 수 줄은 「0 이 아니어도 결함 아님」 꼴이라 막지 못한다. 압축본 비용은 0(`7-8 ok` 에 접힘)",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-eq-boundary",
@@ -3196,11 +3447,17 @@
    "catches": "사라지거나 늘면 옛 판 막이가 깨진다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-eq-scenario-r",
@@ -3214,11 +3471,17 @@
    "catches": "압축본 「데이터변화」 의 「시나리오 리비전」 에서 운영 일정 밖 시나리오 몫은 이 칸에서 온다(8-4s 는 운영 일정 하나만 셈)",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-baselines-floor",
@@ -3233,11 +3496,17 @@
    "catches": "12-12 묶음이 화면 확인과 7-8 을 같은 사본으로 돌리면 진짜 대조가 된다 — 화면이 DB 줄을 빠뜨리거나 더 세는 회귀. 같으면 `ok` 한 칸, 다를 때만 두 수. 묶음이 미뤄져 A 가 사내 PC 사본을 계속 열면 그때까지는 합침",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-shared-settings",
@@ -3253,11 +3522,17 @@
    "catches": "공용 설정이 지워짐 · 모르게 켜진 자동 갱신 · 주인 없는 줄. 셋 다 막이로는 약하다 — 걷는 후보 쪽에 가깝다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-mixed",
@@ -3272,6 +3547,7 @@
    "catches": "읽기 칸이 갈리면 그 리비전이 안 열리고, 저장 칸이 갈리면 C-DEP 설비 저장이 막힌다. 모두 0 이면 `묶음갈림 ok` 로 접고 0 아닌 칸만 값으로",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3290,6 +3566,7 @@
    "catches": "이 배포 코드로 DB 에 쓰지 않고 돌았는지, 마이그레이션 없는 배포에 마이그레이션이 걸리지 않았는지. 기동 초는 진단 재료(저)",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3309,6 +3586,7 @@
    "catches": "서른여섯 회귀를 한 줄로 접고 옮겨 적은 오타를 검산이 잡는다. 묶음 결과 한 줄 안으로 자리만 옮긴다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3347,6 +3625,7 @@
    "catches": "실데이터에서 화면 · 계산 길이 끝까지 서는지 — 합성 표본으로는 못 보는 크기 · 꼴 · 사내 글꼴. 확신 저: `symbol` · `scenario_popup` · `sidebar_groups` · `space_scenario_row`(`equipment_scenario_line` 과 합칠 후보) · `entry_sections` · `upeh_help` · `load_conversion_basis`",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3365,6 +3644,7 @@
    "catches": "남은 앱이 사본 DB 와 포트를 쥐면 다음 단계가 막힌다. 12-12 묶음은 종료 0 단계의 표준 오류를 읽지 않아 이 줄이 사라진다 — 묶음 요지에 살린다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3390,9 +3670,10 @@
    "closes": "운영이 새 화면으로 바뀌면 정례(guard)로 옮긴다",
    "hand": 0,
    "why": "바꾼 뒤에는 동료가 쓰는 새 화면을 실데이터 사본으로 배포마다 보는 유일한 줄. 바꾸기 전 판에서는 미리 써 보기를 할 때만",
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "split-web"
    },
    "answers": []
@@ -3410,6 +3691,7 @@
    "catches": "새 멈춤 = 데이터 결함이나 코드 회귀 — 사내에서만 잴 수 있다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3428,6 +3710,7 @@
    "catches": "ng 면 그 위 저장마다 경고 · 공식 지정 거절 — 사용자 업무가 막히는 것을 미리 잡는다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3443,12 +3726,15 @@
     "review:6-3a#예외"
    ],
    "kind": "guard",
-   "catches": "선언이 엉뚱한 공정을 건드리는 회귀. 다른 둘이 0 이면 `예외 ok` 한 칸으로 접는다",
+   "catches": "선언이 엉뚱한 공정을 건드리는 회귀 — 선언이 있으면 값, 다른 둘이 0 이면 `예외 ok` 한 칸, 선언이 없으면 줄이 서지 않는다(8-2E `선언 없음` 이 말한다)",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "self": true,
+   "why": "보드 split-exception-tail — 두 감사를 합쳐 읽은 꼴",
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "split-exception-tail"
    },
    "answers": []
@@ -3465,6 +3751,7 @@
    "catches": "멈춤이 났을 때 어느 리비전 · 어떤 꼴인지 가르는 재료. 매번 같은 「읽는 법」 글은 런북과 겹쳐 걷을 작은 후보",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3483,6 +3770,7 @@
    "catches": "경로가 잘못 잡혀 사본 앱이 사용자 DB 를 여는 사고",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3501,6 +3789,7 @@
    "catches": "실데이터 사본이 사내 PC 에 남는 보안 사고",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 1,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3519,11 +3808,17 @@
    "catches": "7-8 · 8장 · 6-3 이 지킨 세대와 같은 데이터로 돌았는지 묶어 준다. catalog 도 이리로 접힌다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 3,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "verdict-line",
@@ -3537,11 +3832,17 @@
    "catches": "적용 · 관문 · 권한 · 모듈이 깨졌는지의 첫 신호",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "value",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "ch7-requests",
@@ -3555,6 +3856,7 @@
    "catches": "차례를 빠뜨리지 않았는지 검산 식으로 잡는다. 결과 칸 빈칸 점검이 이리로 온다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3574,6 +3876,7 @@
    "catches": "임시 수정이 정식 반영 없이 적용에 덮여 사라지는 사고",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3592,6 +3895,7 @@
    "catches": "사내 값이 공개 저장소로 새는 보안 사고",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3610,6 +3914,7 @@
    "catches": "정본이 줄을 다시 청할 때의 원본. 사람 손 0. 걷는 차례에 맞춰 절도 준다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3628,11 +3933,17 @@
    "catches": "되돌릴 날 돌아갈 세대의 기록이자, 지킴 없이 CI/CD 를 누르지 않게 하는 문",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 2,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "sync-generation",
@@ -3647,11 +3958,17 @@
    "catches": "새 pod 가 지킨 세대를 받고 저장 길이 서는지. Admin 「배포 확인」 한 줄로 접힌다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "untracked",
@@ -3665,11 +3982,17 @@
    "catches": "멈춘 적용이 남긴 새 파일을 앱이 모르고 걸어 버리는 사고",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "cdep-result",
@@ -3685,11 +4008,17 @@
    "catches": "운영이 새 판으로 섰고 시작 점검이 통과했는지 — 배포 상태를 짐작하지 않게 한다. Admin 「배포 확인」 한 줄로 접힌다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "cdep-switches",
@@ -3703,11 +4032,17 @@
    "catches": "끄개가 든 채면 서버점검 기대가 달라진다. 앱이 배포 확인 줄에 스스로 찍으면 사용자 물음은 걷는다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 1,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "cdep-timezone",
@@ -3721,11 +4056,17 @@
    "catches": "이미지 · 서버 설정이 바뀌어 날짜 경계가 틀어지는 사고",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "autologin",
@@ -3740,11 +4081,17 @@
    "catches": "멈추면 DB 등록 조회가 막히는 사고",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 2,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "before-steps",
@@ -3758,6 +4105,7 @@
    "catches": "틀린 바탕에 적용하는 사고. 결과는 판정 줄 · 적용 · 권한 · 데이터변화 · 추적밖 칸으로만 간다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3776,6 +4124,7 @@
    "catches": "지금 차례에서는 CI/CD 앞에 이 코드가 실데이터 꼴 DB 에서 뜨고 마이그레이션을 거는지 보는 유일한 확인이다(화면 확인 A 는 CI/CD 뒤). 묶음을 CI/CD 앞에 돌리게 차례를 정하면 합친다. 카드 · 입장 단추 꼴 보기는 빼도 된다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3794,6 +4143,7 @@
    "catches": "사내 Windows 에서 코드 회귀",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3812,6 +4162,7 @@
    "catches": "운영 반영 그 자체 — 결과 줄만 배포 확인 한 줄로 접는다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 5,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3830,6 +4181,7 @@
    "catches": "뒤 확인들이 지킨 세대와 같은 사본을 보게 하는 전제",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3848,6 +4200,7 @@
    "catches": "같은 것을 두 번 묻지 않게 한다. 걷는 줄이 늘면 찾을 키도 준다",
    "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
+   "fold": "same",
    "audit": {
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
@@ -3872,9 +4225,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 표를 만들거나 고치는 마이그레이션이 실린 배포에만 기대 꼴을 적고 견준다. 평소에는 찍힌 그대로 전문에만 둔다(스크립트가 찍으니 공짜, 걷는 것은 에이전트가 칸마다 견주는 손)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -3897,9 +4251,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 표를 만들거나 고치는 마이그레이션이 실린 배포에만 기대 꼴을 적고 견준다. 평소에는 찍힌 그대로 전문에만 둔다(스크립트가 찍으니 공짜, 걷는 것은 에이전트가 칸마다 견주는 손)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -3922,9 +4277,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 표를 만들거나 고치는 마이그레이션이 실린 배포에만 기대 꼴을 적고 견준다. 평소에는 찍힌 그대로 전문에만 둔다(스크립트가 찍으니 공짜, 걷는 것은 에이전트가 칸마다 견주는 손)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -3947,9 +4303,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 표를 만들거나 고치는 마이그레이션이 실린 배포에만 기대 꼴을 적고 견준다. 평소에는 찍힌 그대로 전문에만 둔다(스크립트가 찍으니 공짜, 걷는 것은 에이전트가 칸마다 견주는 손)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -3971,9 +4328,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 표를 만들거나 고치는 마이그레이션이 실린 배포에만 기대 꼴을 적고 견준다. 평소에는 찍힌 그대로 전문에만 둔다(스크립트가 찍으니 공짜, 걷는 것은 에이전트가 칸마다 견주는 손)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -3995,9 +4353,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 표를 만들거나 고치는 마이그레이션이 실린 배포에만 기대 꼴을 적고 견준다. 평소에는 찍힌 그대로 전문에만 둔다(스크립트가 찍으니 공짜, 걷는 것은 에이전트가 칸마다 견주는 손)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -4021,9 +4380,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 표를 만들거나 고치는 마이그레이션이 실린 배포에만 기대 꼴을 적고 견준다. 평소에는 찍힌 그대로 전문에만 둔다(스크립트가 찍으니 공짜, 걷는 것은 에이전트가 칸마다 견주는 손)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -4045,9 +4405,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 표를 만들거나 고치는 마이그레이션이 실린 배포에만 기대 꼴을 적고 견준다. 평소에는 찍힌 그대로 전문에만 둔다(스크립트가 찍으니 공짜, 걷는 것은 에이전트가 칸마다 견주는 손)",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-c78"
    },
    "answers": []
@@ -4071,9 +4432,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4097,9 +4459,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4122,9 +4485,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4149,9 +4513,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4176,9 +4541,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4203,9 +4569,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4231,9 +4598,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4257,9 +4625,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4283,9 +4652,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4308,9 +4678,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4334,9 +4705,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4360,9 +4732,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4387,9 +4760,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4413,9 +4787,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4439,9 +4814,10 @@
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
    "why": "그 화면이나 공용 껍데기(앱 머리 · 공용 CSS · Streamlit 판)를 바꾼 배포에만. 전제가 둘 중 하나는 서야 한다 — 고르는 스크립트가 공용 부품 변경도 걸리게 하거나, 정본이 배포 전에 합성 사본으로 A 전체를 돌리는 것을 규칙으로 둔다(지금은 규칙이 아님 — TODO). 다음 판은 배치 편집기 파일을 고쳐 `space_zone_fields` 가 조건에 걸린다. `equipment_headers` 를 뺄 때는 런북의 `equipment_preference` 판정 글이 `equipment_grid` 의 「줄 있음」 을 보게 고친다",
+   "fold": "same",
    "audit": {
     "verdict": "조건부",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "cond-scr"
    },
    "answers": []
@@ -4458,6 +4834,7 @@
    "catches": "운영이 새 판으로 섰는지 · 시작 점검 · 동기화 · 자동 로그인 · 탐침을 한 줄로",
    "hand": 2,
    "closes": "Admin 배포 확인이 없어지면",
+   "fold": "same",
    "audit": {
     "verdict": "새 항목",
     "state": "확정"
@@ -4476,6 +4853,7 @@
    "catches": "운영 DB 에 마이그레이션이 덜 · 더 걸린 사고",
    "hand": 0,
    "closes": "Admin 배포 확인이 없어지면",
+   "fold": "same",
    "audit": {
     "verdict": "새 항목",
     "state": "확정"
@@ -4494,6 +4872,7 @@
    "waits": "C-DEP 표에 DuckDB 메모리 한도",
    "hand": 0,
    "closes": "기다리는 TODO 가 닫히면 뺀다(칸은 배포 확인 줄에 남아도 옮기지 않음)",
+   "fold": "value",
    "audit": {
     "verdict": "새 항목",
     "state": "확정"
@@ -4513,6 +4892,7 @@
    "catches": "공지 기능이 운영에서 서는지 — 값이 이상할 때만 옮김",
    "hand": 0,
    "closes": "그 꼴일 때만 — 바꿀 것 없음",
+   "fold": "same",
    "audit": {
     "verdict": "새 항목",
     "state": "확정"
@@ -4537,6 +4917,7 @@
    },
    "hand": 3,
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
+   "fold": "same",
    "audit": {
     "verdict": "새 항목",
     "state": "확정"
@@ -4545,38 +4926,42 @@
   },
   {
    "id": "share-legacy",
-   "plain": "8장 8-2 기존 결과 대조를 사용자가 별도 창에서 돌림",
+   "plain": "8장 8-2 기존 결과 대조 — 사내 에이전트가 확인 묶음으로 돌린다(비율 · 백분위 · 개수뿐)",
    "area": "8장",
    "source": "scripts/run_deploy_checks.py · 런북 6-2",
    "keys": [
-    "share:legacy"
+    "step:legacy"
    ],
    "kind": "guard",
    "catches": "8-2 줄들(8-2L · 8-2R · 8-2X …)의 출처 — 기존 결과와의 회귀",
-   "hand": 20,
-   "closes": "보드 legacy-agent 가 (가)면 묶음 기본 단계로 옮기고 사용자 몫에서 뺀다",
+   "hand": 0,
+   "closes": "8-2 블록이 이름 · 키 값 · 합계 물량을 찍게 바뀌면 사용자 몫으로 되돌린다",
+   "why": "보드 legacy-agent (가) — 출력이 두 계산 결과의 차를 줄인 비율 · 백분위 · 개수뿐이라 12-12 경계 (가) 안이다. 이름 · 키 값 · 합계 물량을 찍지 않는 원칙은 시험이 지킨다",
+   "fold": "same",
    "audit": {
     "verdict": "에이전트 몫",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "legacy-agent"
    },
    "answers": []
   },
   {
    "id": "rule-ch8-fold",
-   "plain": "8장 전송용 요약을 늘 모두 값으로 옮기는 규칙",
+   "plain": "8장 전송용 요약 접기 — 판정 · 열린 물음 줄만 늘 값, 나머지는 앞 압축본에 값으로 있던 것과 같을 때만 `8장 =<stamp>`",
    "area": "8장",
    "source": "런북 8-6 · 5장 차례 6 · 14",
    "keys": [
-    "runbook:8-6모두값"
+    "runbook:8-6접기"
    ],
    "kind": "guard",
-   "catches": "판정 줄이 「=」 로 접혀 와 판정을 못 하는 일",
+   "catches": "판정 줄 · 열린 물음 줄이 「=」 로 접혀 와 판정을 못 하는 일 — 줄마다의 접기는 등록부 fold 칸",
    "hand": 0,
-   "closes": "보드 fold-rule 이 (가)면 판정 · 열린 물음 줄만 늘 값, 나머지는 앞 압축본과 같을 때 접음",
+   "closes": "접기 규칙을 다시 정하면(보드)",
+   "why": "보드 fold-rule (가) — 지난 결정 「8장 줄은 늘 모두 값으로, 접지 않는다」 를 바꿨다. 접는 줄은 앞 압축본에 값으로 있던 줄로만 한정해(8-6) 검산기가 앞 판 값으로 채워 다시 센다",
+   "fold": "same",
    "audit": {
     "verdict": "접기 규칙",
-    "state": "권장 · 보드 대기",
+    "state": "확정",
     "board": "fold-rule"
    },
    "answers": []

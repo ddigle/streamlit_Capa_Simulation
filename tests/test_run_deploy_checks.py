@@ -1,4 +1,4 @@
-# Purpose: 확인 묶음이 단계를 차례로 이어 요약을 다시 쓰고 운영 자리 · 사용자 몫을 거절하는지 본다.
+# Purpose: 확인 묶음이 단계를 차례로 이어 요약을 다시 쓰고 운영 자리 · 모르는 키를 거절하는지 본다.
 
 """`scripts/run_deploy_checks.py` 의 약속 — 단계 스크립트는 가짜(러너 대역 · 가짜 스크립트 파일)로
 바꿔 끼우고 차례 · 이어 감 · 요약 다시 쓰기 · 거절 · `--list` · `--steps` 를 본다. 끝의 한 시험은
@@ -25,7 +25,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 import run_deploy_checks as bundle  # noqa: E402
 
-DEFAULT_KEYS = ["counts", "real", "revisions", "upeh", "screens"]
+DEFAULT_KEYS = ["counts", "real", "legacy", "revisions", "upeh", "screens"]
 CODE_FILES = {
     "app.py": "# Purpose: 합성 앱\n",
     "app_pages/demo_page.py": "# Purpose: 합성 화면\n",
@@ -128,7 +128,9 @@ def test_default_runs_every_step_but_home_in_the_fixed_order(layout: tuple[Path,
     assert runner.keys == DEFAULT_KEYS
     text = _summary(output)
     assert "- 상태 끝 — 종료 0" in text
-    assert "- 단계 5 = 종료0 5 + 그밖 0 + 안함 0 + 남음 0" in text
+    assert "- 단계 6 = 종료0 6 + 그밖 0 + 안함 0 + 남음 0" in text
+    # 묶음이 돌리지 않는 칸이 없으면 사용자 몫 표를 두지 않는다.
+    assert bundle.BOUNDARY_USER not in text
     for key in DEFAULT_KEYS:
         assert f"<!-- 단계 {key} — 결과 파일 deploy-checks.{key}." in text
         assert f"합성 {key} 블록" in text
@@ -152,12 +154,11 @@ def test_steps_follow_the_bundle_order_not_the_given_order(layout: tuple[Path, .
     ("steps", "needle"),
     [
         ("counts,nope", "모르는 단계: nope"),
-        ("legacy", "사용자 몫이라 묶음이 돌리지 않는다: legacy"),
-        ("wf", "모르는 단계: wf"),
+        ("legacy,nope", "모르는 단계: nope"),
         (",", "모르는 단계: (없음)"),
     ],
 )
-def test_unknown_or_user_share_steps_stop_before_anything_runs(
+def test_unknown_steps_stop_before_anything_runs(
     layout: tuple[Path, ...], capsys: pytest.CaptureFixture[str], steps: str, needle: str
 ) -> None:
     root, database, equipment, output = layout
@@ -172,7 +173,7 @@ def test_unknown_or_user_share_steps_stop_before_anything_runs(
     assert needle in capsys.readouterr().out
 
 
-def test_list_shows_keys_minutes_boundaries_and_the_user_share(
+def test_list_shows_keys_minutes_boundaries_and_the_optional_steps(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     def never(*_args: object) -> tuple[int, bytes]:
@@ -183,8 +184,10 @@ def test_list_shows_keys_minutes_boundaries_and_the_user_share(
     out = capsys.readouterr().out
     for step in bundle.STEPS:
         assert f"| `{step.key}` | {step.title} | {step.minutes} | {step.boundary} |" in out
-    assert "| - | `legacy` | 8장 8-2 기존 결과 대조 | 5~20분 | 사용자 몫 |" in out
-    assert "선택(--steps 로)" in out
+    assert "| `legacy` | 8장 8-2 기존 결과 대조 | 10~30분 | (가) | 돎 |" in out
+    for key in ("wf", "home"):
+        assert re.search(rf"\| `{key}` \|.*\| 선택\(--steps 로\) \|", out)
+    assert bundle.BOUNDARY_USER not in out
 
 
 def test_a_failing_step_does_not_stop_the_next(layout: tuple[Path, ...]) -> None:
@@ -204,7 +207,7 @@ def test_a_failing_step_does_not_stop_the_next(layout: tuple[Path, ...]) -> None
     assert "- 상태 끝 — 종료 1" in text
     row = _row(text, "real")
     assert (row[4], row[6], row[7]) == ("1", "`deploy-checks.real.md`", "DB 를 열지 못했습니다")
-    assert "- 단계 5 = 종료0 4 + 그밖 1 + 안함 0 + 남음 0" in text
+    assert "- 단계 6 = 종료0 5 + 그밖 1 + 안함 0 + 남음 0" in text
 
 
 def test_the_summary_is_rewritten_before_each_step(layout: tuple[Path, ...]) -> None:
@@ -237,7 +240,7 @@ def test_an_interrupt_leaves_the_summary_up_to_that_step(layout: tuple[Path, ...
         bundle.main(_argv(database, equipment, output), root=root, runner=runner)
 
     text = _summary(output)
-    assert "- 상태 끊김 — 중단(KeyboardInterrupt) · 3/5" in text
+    assert "- 상태 끊김 — 중단(KeyboardInterrupt) · 4/6" in text
     assert _row(text, "revisions")[4] == "끊김"
     assert _row(text, "upeh")[4] == "남음"
     assert "합성 real 블록" in text
@@ -264,12 +267,12 @@ def test_deferred_screens_keep_the_scripts_own_line(layout: tuple[Path, ...]) ->
     assert row[7] == "미룸 — 사용자 앱이 떠 있습니다"
 
 
-def test_commands_carry_the_copies_and_never_the_user_share(layout: tuple[Path, ...]) -> None:
+def test_commands_carry_the_copies_and_the_blocks_of_each_step(layout: tuple[Path, ...]) -> None:
     root, database, equipment, output = layout
     runner = FakeRunner(output)
 
     bundle.main(
-        _argv(database, equipment, output, "--steps", ",".join([*DEFAULT_KEYS, "home"])),
+        _argv(database, equipment, output, "--steps", ",".join([*DEFAULT_KEYS, "wf", "home"])),
         root=root,
         runner=runner,
     )
@@ -283,10 +286,21 @@ def test_commands_carry_the_copies_and_never_the_user_share(layout: tuple[Path, 
     )
     real = by_key["real"]
     assert real[real.index("--only") + 1] == "env,reqb,equipment,census,grid,blank"
+    legacy = by_key["legacy"]
+    assert Path(legacy[1]).name == "inspect_real_data_checks.py"
+    assert legacy[legacy.index("--only") + 1] == "legacy"
+    for key in ("real", "legacy", "counts"):
+        command = by_key[key]
+        assert command[command.index("--database") + 1] == str(database.resolve())
+        assert command[command.index("--equipment-database") + 1] == str(equipment.resolve())
+    # WF 구분은 사본 시뮬레이션 DB 하나 — 인자를 빠뜨리면 운영 DB 를 여는 스크립트다.
+    wf = by_key["wf"]
+    assert Path(wf[1]).name == "inspect_wf_division.py"
+    assert wf[2:] == ["--database", str(database.resolve()), "--output", wf[-1]]
+    assert Path(wf[-1]).name == "deploy-checks.wf.txt"
     for key in ("upeh", "home"):
         assert by_key[key][by_key[key].index("--data-dir") + 1] == str(database.parent)
     flat = [part for command in runner.calls for part in command]
-    assert "legacy" not in ",".join(flat)
     assert "--ignore-other-apps" not in flat
     assert runner.cwds[runner.keys.index("screens")] == tree
     assert runner.pythonpaths[runner.keys.index("screens")].startswith(str(tree / "src"))
@@ -394,7 +408,7 @@ def test_copies_outside_a_copy_tree_skip_only_the_screens(
 
     bundle.main(_argv(Path(moved[0]), Path(moved[1]), output), root=root, runner=runner)
 
-    assert runner.keys == ["counts", "real", "revisions", "upeh"]
+    assert runner.keys == ["counts", "real", "legacy", "revisions", "upeh"]
     assert _row(_summary(output), "screens")[7].startswith("안 함 — 사본 트리 없음")
 
 
@@ -498,6 +512,17 @@ def test_a_relative_playwright_folder_is_given_to_the_screens_as_absolute(
             "### 전송용 요약 (x)\n\n- 8-1 S 41/41 #03\n- 8-3 1 #47\n",
             "블록 2 · 멈춤 1 · 요약 줄 2",
         ),
+        (
+            "legacy",
+            "### 8-2. 기존 결과 대조\n\n### 전송용 요약 (x)\n\n- 8-2L W 0.1% #11\n",
+            "블록 1 · 멈춤 0 · 요약 줄 1",
+        ),
+        (
+            "wf",
+            "`WF 구분` 값 분포\n\n    ref_data.rq_reqb       TOP 0\n"
+            "    rev_data.rq_reqb       읽지 못함 — CatalogException\n",
+            "표 2 · 읽지 못함 1",
+        ),
     ],
 )
 def test_each_gist_folds_the_block_to_counts_and_ok_ng(key: str, text: str, expected: str) -> None:
@@ -507,9 +532,9 @@ def test_each_gist_folds_the_block_to_counts_and_ok_ng(key: str, text: str, expe
 
 
 def test_the_runbook_calls_only_the_bundles_own_step_keys() -> None:
-    """런북 · 7장 쓰기 규칙이 `--steps` 로 부르는 키는 묶음의 키다 — 자리표나 정례에서 뺀
-    단계(WF 구분 확인)가 키로 다시 서지 않게. 런북 6-2 는 키를 모두 적는다(7장이 그 이름으로
-    조각을 나눈다)."""
+    """런북 · 7장 쓰기 규칙이 `--steps` 로 부르는 키는 묶음의 키다 — 자리표나 없는 키가 서지
+    않게. 런북 6-2 는 키를 모두 적는다(7장이 그 이름으로 조각을 나눈다). 정례에서 뺀 WF 구분
+    확인(`wf`)은 선택 단계라 기본 단계에 들지 않는다 — `--steps` 에 넣을 때만 돈다."""
     keys = {step.key for step in bundle.STEPS}
     runbook = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
     rules = (PROJECT_ROOT / "docs" / "rules" / "15-runbook-writing.md").read_text(encoding="utf-8")
@@ -526,7 +551,10 @@ def test_the_runbook_calls_only_the_bundles_own_step_keys() -> None:
     assert named <= keys, sorted(named - keys)
     assert not named & {share.key for share in bundle.USER_SHARES}
     assert all(f"`{key}`" in section for key in keys), section[:200]
-    assert "wf" not in keys
+    default, _ = bundle.select_steps(None)
+    assert default is not None
+    assert "wf" not in {step.key for step in default}
+    assert next(step for step in bundle.STEPS if step.key == "wf").optional
 
 
 def test_the_crash_kind_is_read_from_the_last_traceback_line() -> None:
