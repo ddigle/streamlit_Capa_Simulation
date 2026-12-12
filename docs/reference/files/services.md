@@ -382,7 +382,7 @@
   `split`, 같은 계획이 Main 설비 값을 바꾸는 줄은 같이 온 칸도 그 줄만(답 3-2 move), 잠금 · 값 다듬기는 호출부 몫)의 단일 정의다. 대수를 세는 곳은 행 수 대신 지분을 더한다. 묶음 환산비 점검 둘 — 모두 1 인 묶음(줄 판정 `module_ratio_warning_rows` ·
   문장 `module_group_warnings` · 문구 `MODULE_RATIO_WARNING`, 화면은 규칙 표 `module_ratio_default` → 칸 경고, 문장은
   시험만 — TODO 2장 「다음 손볼 때」)과 합이 1±0.01 밖인 묶음(`module_ratio_sum_groups` — 설비 마스터 탭 `EQ-26`)은 한 묶음
-  판정이다 — 검증 전 편집본도 받고 Main 설비를 적은 줄만 센다(설비명이 겹치거나 빈 줄은 뺀다).
+  판정이다 — 검증 전 편집본도 받고 설비명 · Main 설비를 모두 적은 줄만 센다.
 - `src/capa_simulation/services/undated_equipment.py` — 반입·Qual 일정이 비어 가용대수에 들지 못하는 신규 설비를 지분으로
   세고 「일정 미정 N대」 한 줄을 만든다(화면은 `simulation_cache.get_undated_equipment`).
 - `src/capa_simulation/services/schedule_confirmation.py` — 일정·실적·상태로 미확인·실적 누락·상태 갱신 필요를 고른다.
