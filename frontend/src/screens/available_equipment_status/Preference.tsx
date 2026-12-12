@@ -11,6 +11,7 @@ import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { TableBlock } from '../../api/types.ts'
 import { EditGrid, GridServerError, GridStore, OpSender, discardDraft, draftTransport, type DraftState } from '../../grid/index.ts'
+import { useApp } from '../../state/app.ts'
 import { Box, Expander, Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { StButton, TextInput } from '../../ui/stlike/stlike.tsx'
@@ -55,8 +56,10 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
   const [opening, setOpening] = useState(0)
   const [historyOpen, setHistoryOpen] = useState(false)
   const period = source.period ? `${source.period[0]}-${source.period[1]}` : ''
+  // 서버가 이 탭 편집본을 모두 잃은 횟수(재시작 · 수명) — 쥔 번호가 없어졌으니 저장된 값으로 새로 연다.
+  const lostGen = useApp((state) => state.lostGen)
 
-  // 편집본 열기 — 처음 · 조회기간이 바뀔 때 · 저장 뒤(새 버전). 같은 사람 · 탭이면 서버가 같은 번호 · 같은 초안을 준다.
+  // 편집본 열기 — 처음 · 조회기간이 바뀔 때 · 저장 뒤(새 버전) · 서버가 편집본을 잃은 뒤. 같은 사람 · 탭이면 서버가 같은 번호 · 같은 초안을 준다.
   useEffect(() => {
     let alive = true
     send<ManualDraft>('POST', '/equipment/manual-downtime/draft', {}, periodQuery(source))
@@ -76,9 +79,9 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
     return () => {
       alive = false
     }
-    // 원본 글(period)이 바뀌거나 저장 뒤(opening)에만 다시 연다.
+    // 원본 글(period)이 바뀌거나 저장 뒤(opening) · 서버가 편집본을 잃은 뒤(lostGen)에만 다시 연다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, opening])
+  }, [period, opening, lostGen])
 
   const subscribe = useMemo(() => (loaded ? loaded.sender.subscribe.bind(loaded.sender) : () => () => {}), [loaded])
   const snapshot = useMemo(() => (loaded ? loaded.sender.snapshot.bind(loaded.sender) : () => null), [loaded])
