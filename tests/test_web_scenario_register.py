@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from typing import Any
@@ -65,11 +66,15 @@ def _post(app: Any, target: str, payload: dict[str, Any]) -> tuple[int, dict[str
     return response.status, body
 
 
-def _upload(app: Any, data: bytes, name: str) -> tuple[int, dict[str, Any]]:
+def _upload(
+    app: Any, data: bytes, name: str, modified: int | None = None
+) -> tuple[int, dict[str, Any]]:
+    """올림 — `modified` 는 새 화면이 싣는 파일 수정 시각(`File.lastModified` — 밀리초)."""
+    tail = "" if modified is None else f"&modified={modified}"
     response = http(
         app,
         "POST",
-        f"{TAB}/csv/inspect?name={quote(name)}",
+        f"{TAB}/csv/inspect?name={quote(name)}{tail}",
         headers={"content-type": "text/csv"},
         body=data,
     )
@@ -159,8 +164,12 @@ def test_the_csv_save_refuses_blank_fields_and_a_changed_file_and_writes_nothing
 
 
 def test_the_csv_save_writes_a_scenario_the_current_app_reads(host: Any) -> None:
+    """저장한 리비전 메모에 원천 파일 기록이 남는다 — 이름 · 올림과 함께 온 수정 시각(KST 분) · 올린
+    바이트 sha256 앞 8자리."""
     rows = _with_custom(demo_core_rows())
-    _status, body = _upload(host, source_csv_bytes(rows), "demo-one.csv")
+    payload = source_csv_bytes(rows)
+    # 2026-12-01 09:30:15 KST(합성 값).
+    _status, body = _upload(host, payload, "demo-one.csv", modified=1796085015000)
     data = body["data"]
     assert data["pick"] == 0
     prefill = data["prefill"]["DEMO-SIM-1"]
@@ -191,7 +200,10 @@ def test_the_csv_save_writes_a_scenario_the_current_app_reads(host: Any) -> None
     assert str(scenario.source_registered_at).startswith("2026-08-29 14:30")
     revision = repository.list_revisions(saved["scenario_id"])[0]
     assert revision.revision_id == saved["revision_id"]
-    assert "demo-one.csv" in (revision.note or "")
+    digest = hashlib.sha256(payload).hexdigest()[:8]
+    assert f"CSV 파일 demo-one.csv (수정 2026-12-01 09:30 · 해시 {digest}) · " in (
+        revision.note or ""
+    )
     # 저장했으면 올린 파일을 놓는다 — 같은 이름으로 다시 누르면 같은 이름 거절이 먼저다.
     assert _get(host, TAB)[1]["data"]["held"] is None
     status, refused = _post(
@@ -237,6 +249,9 @@ def test_a_tab_that_registered_a_csv_saves_on_it_without_reloading(host: Any) ->
     )
     saved = json.loads(response.body)["data"]
     assert response.status == 200 and "refused" not in saved, saved
+    # 수정 시각을 싣지 않은 올림은 「모름」 이다.
+    [revision] = _repository().list_revisions(saved["scenario_id"])
+    assert "CSV 파일 demo-tab.csv (수정 모름 · 해시 " in (revision.note or "")
     payload = {"source": f"revision:{saved['revision_id']}", "name": "등록 뒤 저장", "note": ""}
     response = http(
         host,

@@ -21,6 +21,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any, Final, cast
@@ -443,7 +444,15 @@ def _save_source_csv_scenario(
                 preset,
                 scenario_name=scenario_name,
                 revision_name=revision_name,
-                note=source_csv_note(note, state.file_name, provider.custom_kinds or 0),
+                note=source_csv_note(
+                    note,
+                    state.file_name,
+                    provider.custom_kinds or 0,
+                    file_hash=_uploaded_sha256(held),
+                    # 이 올림 칸은 이름 · 꼴 · 바이트만 받는다(`UploadedFile`) — 브라우저의 파일
+                    # 수정 시각이 서버에 오지 않아 「모름」 이다.
+                    modified_at=None,
+                ),
                 extra=registration_data.extra,
             )
     except BOOTSTRAP_ERRORS as exc:
@@ -454,6 +463,12 @@ def _save_source_csv_scenario(
     forget_source_csv()
     bump(SOURCE_CSV_UPLOAD_GENERATION_KEY)
     st.rerun()
+
+
+def _uploaded_sha256(uploaded: UploadedFile) -> str:
+    """올린 바이트의 sha256(16진) — 관리자가 쥔 버퍼를 사본 없이 본다(`getbuffer`)."""
+    with uploaded.getbuffer() as view:
+        return hashlib.sha256(view).hexdigest()
 
 
 def _key(base: str) -> str:

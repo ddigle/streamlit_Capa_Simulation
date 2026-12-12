@@ -112,7 +112,7 @@
     대소문자 표기 하나로 · Capa Code 빈 행 「-」 도 같은 정규화다. CUSTOM 원천 표 환경변수 · 끄개(`CAPA_BDQ_CUSTOM_SOURCE`) · 조회 SQL ·
     패키지는 이 길을 잠그지도 바꾸지도 않는다 — 끄개를 넣은 동안에도 CSV 로 받은 시나리오는 부품이 갈린다(DB 로 받은 것은 「-」).
   - **`custom_check=None` 은 「대조 없음」 이지 끔이 아니다**(CSV · 시드 · 가짜 공급자) — `SC-05` · `SC-06` · 끔 메모 조각이 서지 않고,
-    메모에는 「CSV 파일 <이름> · CUSTOM 파일 값 — 종류 n」(n 은 둘째 표 길 메모의 종류와 같은 셈)이 붙는다. 끔 갈래를 None 으로
+    메모에는 파일 이름 · 수정 시각 · 해시와 「CUSTOM 파일 값 — 종류 n」(n 은 둘째 표 길과 같은 셈)이 붙는다. 끔 갈래를 None 으로
     가르지 않는다(시험 `tests/test_source_csv_registration.py::test_csv_save_under_the_custom_source_switch_off_has_no_sc06_or_off_memo`).
   - 원천 등록시점은 CSV 등록 칸에도 선택 칸으로 있다. 비우면 None 이라 머리 띠는 만든 시각, 공식 주차 기준 시각은 공식 지정 시각이다 —
     그런 CSV 시나리오를 공식으로 지정하면 그 코드가 DB 목록에 오기 전 회차의 자동 갱신은 지정 시각보다 앞서 생긴 같은 주차 코드를

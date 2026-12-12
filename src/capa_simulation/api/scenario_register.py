@@ -25,7 +25,9 @@
   안에서 들여 쓴다(떼어 내지 않는다 — 보드 6).
 - **CSV 파일 길**: 올림(`POST …/csv/inspect`, 본문 = 파일 바이트)은 지금 `_sync_upload` 처럼 한 번
   흘려 읽어 요약(`summarize_source_csv`)하고, 바이트는 그 탭의 올림 칸 하나(사람 · 탭마다 한 벌 —
-  지금 업로드 관리자가 세션마다 쥔 한 벌과 같은 꼴)에 든다. 저장(`POST …/csv/save`)은 지금
+  지금 업로드 관리자가 세션마다 쥔 한 벌과 같은 꼴)에 든다. 질의의 파일 수정 시각(`modified` —
+  브라우저 `File.lastModified`)도 그 칸에 들어 리비전 메모의 원천 파일 기록이 된다(지금 화면은
+  받지 못해 「모름」). 저장(`POST …/csv/save`)은 지금
   `_save_source_csv_scenario` 와 같은 차례(등급 → 같은 이름 → 빈 필수 칸 → 등록시점 꼴 → 올린 파일 ·
   고른 코드 → 공급자 → 정규화 · 부대공정 → 프리셋 → 저장)로 같은 함수를 부르고, 저장 뒤
   처리(`finish_registration`)의 알림 글을 같은 함수 · 상수로 짓는다. 활성화(새 리비전 올리기)는
@@ -93,12 +95,14 @@ HELD_BYTES_LIMIT: Final = 1024 * 1024 * 1024
 
 @dataclass(frozen=True)
 class Held:
-    """그 탭이 올린 원천 CSV 한 벌 — 파일 id(바이트 sha256) · 이름 · 바이트 · 요약."""
+    """그 탭이 올린 원천 CSV 한 벌 — 파일 id(바이트 sha256 — 메모의 해시) · 이름 · 바이트 · 요약 ·
+    파일 수정 시각(UTC — 브라우저가 보내지 않았으면 None)."""
 
     file_id: str
     file_name: str
     data: bytes
     summary: SourceCsvSummary
+    modified_at: datetime | None = None
 
 
 class _Uploads:
@@ -914,8 +918,8 @@ def inspect_payload(repository: DuckDBScenarioRepository, held: Held) -> dict[st
 
 
 async def inspect_route(request: Request) -> Response:
-    """올림 — 본문 = 파일 바이트(질의 `name` = 파일 이름). 못 읽으면 `refusal`(올림 칸 아래 거부 한
-    줄)."""
+    """올림 — 본문 = 파일 바이트(질의 `name` = 파일 이름 · `modified` = 파일 수정 시각 UNIX 밀리초).
+    못 읽으면 `refusal`(올림 칸 아래 거부 한 줄)."""
     length = request.headers.get("content-length")
     if length is not None and length.isdigit() and int(length) > UPLOAD_LIMIT_BYTES:
         return _refusal(413, "too_large", "파일이 50MB 를 넘습니다.")
@@ -928,12 +932,14 @@ async def inspect_route(request: Request) -> Response:
         chunks.append(chunk)
     data = b"".join(chunks)
     name = unquote(request.query_params.get("name") or "upload.csv")[:200]
+    modified = request.query_params.get("modified")
     who = _who()
 
     def run(_request: Request) -> Response:
         from capa_simulation.auth import grades
         from capa_simulation.io.source_csv import SourceCsvError, summarize_source_csv
         from capa_simulation.page_bootstrap import bootstrap_error_message
+        from capa_simulation.services.source_csv_view import file_modified_at
 
         grades.require("scenario.db_register")
         file_id = hashlib.sha256(data).hexdigest()
@@ -949,7 +955,13 @@ async def inspect_route(request: Request) -> Response:
                     "refusal": bootstrap_error_message(error),
                 }
             )
-        held = Held(file_id=file_id, file_name=name, data=data, summary=summary)
+        held = Held(
+            file_id=file_id,
+            file_name=name,
+            data=data,
+            summary=summary,
+            modified_at=file_modified_at(modified),
+        )
         UPLOADS.put(who, held)
         return _envelope(inspect_payload(_repository(), held))
 
@@ -1154,7 +1166,13 @@ def csv_save_route(request: Request, body: Mapping[str, Any]) -> Response:
             preset,
             scenario_name=scenario_name,
             revision_name=revision_name,
-            note=source_csv_note(note, held.file_name, provider.custom_kinds or 0),
+            note=source_csv_note(
+                note,
+                held.file_name,
+                provider.custom_kinds or 0,
+                file_hash=held.file_id,
+                modified_at=held.modified_at,
+            ),
             extra=registration_data.extra,
         )
     except grades.REFUSALS:
