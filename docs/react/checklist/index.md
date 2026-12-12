@@ -109,7 +109,7 @@
 | UI-NAV-01 | 데려가면 그 자리까지 열고 짚는다 | SHOULD · 확정 | 10 | `scenario_management` · `load_conversion` · `calculation_result` · `admin_area` · `_shared` | 도착한 사용자가 첫 클릭을 어디에 할지 찾아야 하나? |
 | UI-NAV-02 | 움직임은 조용하게 · 한 번 | SHOULD · 확정 | 0 |  | 이 움직임이 반복될 때 거슬리나? 움직임 줄이기 설정에서는 어떻게 보이나? |
 | UI-NAV-03 | 찾아가기는 둘레 맥락이 보이게 | SHOULD · 확정 | 0 |  | 찾아간 뒤 이 대상이 어디쯤인지 둘레로 알 수 있나? |
-| UI-NAV-04 | 마우스를 올리면 뜨는 풍선은 1초 뒤에 | MUST · 확정 | 0 |  | 마우스가 지나가기만 해도 풍선이 뜨나? 새 풍선이 앱 전체 값(`--capa-tip-delay`)을 읽고 기다리는 동안 보이지 않게 숨나? 그림 안에서 옮길 때마다 다시 기다리나? |
+| UI-NAV-04 | 마우스를 올리면 뜨는 풍선은 1초 뒤에 | MUST · 확정 | 0 |  | 마우스가 지나가기만 해도 풍선이 뜨나? 새 풍선이 앱 전체 값(`--capa-tip-delay`)을 읽고 기다리는 동안 보이지 않게 숨나? 그림 안에서 옮길 때마다 다시 기다리나? 한 요소에 우리 풍선과 title 이 함께 뜨나? |
 | UI-STA-01 | 바뀐 것 없는 저장은 기록을 늘리지 않는다 | MUST · 확정 | 2 | `home` · `admin_area` | 같은 값을 두 번 저장하면 기록이 두 줄이 되나? |
 | UI-STA-02 | 확인 창은 잃을 것이 있을 때만 · 한 번 | MUST · 확정 | 7 | `home` · `available_equipment_status` · `space_status` | 잃을 것이 없는데도 묻나? 한 동작에 두 번 묻나? |
 | UI-STA-03 | 건 조건은 옮겨 다녀도 남는다 | MUST · 확정 | 4 | `home` · `scenario_management` · `available_equipment_status` · `reference_integrity` · `wip_status` | 다른 화면에 다녀오면 내가 건 조건이 그대로인가? |
