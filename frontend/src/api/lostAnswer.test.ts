@@ -9,7 +9,7 @@ import { write } from '../screens/required_shortening/dialogs.tsx'
 import { sendJson as sendShortening } from '../screens/required_shortening/api.ts'
 import { SESSION } from '../text/gen/session.ts'
 import { ApiError, getJson } from './client.ts'
-import { LostAnswerError, onlyReads } from './lostAnswer.ts'
+import { LostAnswerError, loginEndedText, onlyReads } from './lostAnswer.ts'
 import { saveScenarioRevision } from './scenarioEdits.ts'
 import { bandStore } from './sessionBand.ts'
 import { newIdempotencyKey, sendJson } from './write.ts'
@@ -113,21 +113,28 @@ describe('서버 답을 받지 못한 요청의 글', () => {
   })
 
   it.each([
-    ['other', SESSION.bands.other.notice],
-    ['denied', SESSION.bands.denied.notice],
-    [null, SESSION.bands.legacy.notice],
-  ])('문지기의 401(까닭 %s · 창구 머리 없음) — 「not-api:401」 대신 세션 띠가 그 까닭으로 고른 세션 끝 글', async (reason, notice) => {
+    ['other', SESSION.bands.other],
+    ['denied', SESSION.bands.denied],
+    [null, SESSION.bands.legacy],
+  ])('문지기의 401(까닭 %s · 창구 머리 없음) — 「not-api:401」 대신 띠의 그 까닭 단추를 가리키는 짧은 한 줄(긴 글은 띠에만)', async (reason, band) => {
+    const short = SESSION.texts.loginEnded.replace('{label}', band.label)
+    expect(short).toContain(`「${band.label}」`)
+    expect(short).not.toContain(band.notice)
     const headers: Record<string, string> = { 'Content-Type': 'text/plain' }
     if (reason) headers[SESSION.headers.reason] = reason
     network(() => new Response('login required', { status: 401, headers }))
     const read = (await failure(() => getJson('/views/space'))) as ApiError
-    expect([read.kind, read.status, refusalText(read), read.message]).toEqual(['not-api', 401, notice, notice])
+    expect([read.kind, read.status, refusalText(read), read.message]).toEqual(['not-api', 401, short, short])
     expect(bandStore.getState().band).toEqual({ kind: 'login', reason: reason ?? 'legacy' })
     const wrote = (await failure(() => postApply(SPACE_QUERY, {}))) as ApiError
-    expect([wrote.status, wrote.message]).toEqual([401, notice])
+    expect([wrote.status, wrote.message]).toEqual([401, short])
   })
 
-  it('편집 표 칸 고침이 문지기의 401 을 받으면 지금처럼 멈추고(다시 보내지 않음) 세션 끝 글을 보인다', async () => {
+  it('로그인 끝 한 줄은 띠의 「다시 로그인」 단추를 가리킨다', () => {
+    expect(loginEndedText('other')).toBe('로그인이 끝났습니다 — 위 띠의 「다시 로그인」 을 누르세요.')
+  })
+
+  it('편집 표 칸 고침이 문지기의 401 을 받으면 지금처럼 멈추고(다시 보내지 않음) 로그인 끝 한 줄을 보인다', async () => {
     network(() => new Response('login required', { status: 401, headers: { [SESSION.headers.reason]: 'other' } }))
     const store = new GridStore({
       table: 'RQ_DEMO',
@@ -143,7 +150,7 @@ describe('서버 답을 받지 못한 요청의 글', () => {
     const sender = new OpSender(store, draftTransport('d1'), { rev: 1, gen: 'g', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
     sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['2']] }, [{ r: 0, vc: 0, value: 2, bad: null }])
     await vi.waitFor(() => expect(sender.snapshot().state).toBe('refused'))
-    expect(sender.snapshot().toast).toBe(SESSION.bands.other.notice)
+    expect(sender.snapshot().toast).toBe(loginEndedText('other'))
   })
 
   it('본문이 중간에 끊긴 쓰기 답 — 본문 실패를 삼키던 자리도 「저장하지 못했습니다」 로 읽지 않는다', async () => {
@@ -156,9 +163,11 @@ describe('서버 답을 받지 못한 요청의 글', () => {
     expect(refusalText(await failure(() => getJson('/views/home')))).toBe(lostRead)
   })
 
-  it('쓰기 글은 저장 안 됨이라고 단정하지 않는다', () => {
+  it('쓰기 글은 저장 안 됨이라고 단정하지 않고, 버리기 · 지우기 · 되돌리기도 덮는 한 낱말 「반영」 이다', () => {
     expect(lostWrite).toContain('알 수 없습니다')
     expect(lostWrite).not.toMatch(/못했습니다|않았습니다/)
+    expect(lostWrite).toContain('반영됐는지')
+    expect(lostWrite).not.toMatch(/저장|적용/)
   })
 
   it('읽기 · 열기뿐인 POST 는 읽기 글, 모르는 쓰기는 쓰기 글', () => {

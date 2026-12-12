@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_session_texts.py · 값 지문 c000a3f03f1cd5cd
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_session_texts.py · 값 지문 1dce727da624488c
 export const SESSION = {
   "paths": {
     "login": "/auth/sso/login",
@@ -60,7 +60,8 @@ export const SESSION = {
     "retry": "다시 시도",
     "busyStopped": "요청이 몰려 화면 값을 받지 못했습니다 — 서버는 떠 있습니다.",
     "lostRead": "서버 답을 받지 못했습니다 — 잠시 뒤 다시 시도하세요.",
-    "lostWrite": "서버 답을 받지 못해 저장 · 적용됐는지 알 수 없습니다 — 다시 불러와 확인하세요."
+    "lostWrite": "서버 답을 받지 못해 반영됐는지 알 수 없습니다 — 다시 불러와 확인하세요.",
+    "loginEnded": "로그인이 끝났습니다 — 위 띠의 「{label}」 을 누르세요."
   },
   "readPosts": [
     "/admin/access-list/reread",
