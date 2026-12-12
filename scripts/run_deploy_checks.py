@@ -7,25 +7,25 @@
         --output $HOME/deploy-checks.md
     uv run --no-sync python scripts/run_deploy_checks.py --list   # 차례만 — DB 를 열지 않는다
 
-**경계.** 사내 에이전트가 직접 돌려도 되는 것은 둘이다 — (가) 출력이 개수 · ok/ng(있음/없음 ·
+**경계.** 사내 에이전트가 직접 돌려도 되는 것은 둘이다 — (가) 출력이 개수 · 비율 · ok/ng(있음/없음 ·
 같음/다름 · 종료 코드 · 걸린 초 · 꼴 낱말)뿐인 스크립트(사본 DB 를 `read_only` 로 여는 것 포함),
-(나) 앱이 산출한 결과 보기(사본 앱 화면 · 앱과 같은 길의 계산 결과). DB 날 값(원본 값 · 분포 ·
-이름 목록)을 찍는 칸은 묶음이 돌리지 않고 「사용자 몫」 으로 요약에 남긴다 — 8장 8-2(기존 결과
-대조)는 원천 값과 앱 계산의 차를 비율 · 백분위로 찍어 개수 · ok/ng 밖이라 `--only legacy` 한
-줄을 사용자가 별도 창에서 친다(`USER_SHARES`). 권한 템플릿은 이 묶음을 열고, 단계 스크립트
-가운데 인자를 빠뜨리면 저장소 `data/` 를 여는 셋(7-8 · 8장 · 저장소 꼴 화면 확인)의 직접 줄은
-막는다 — 그 셋은 묶음이 사본 경로로 인자를 정한다. 운영 자리를 스스로 거절하는 6-3 a · b
-스크립트는 따로 쳐도 되게 열려 있다.
+(나) 앱이 산출한 결과 보기(사본 앱 화면 · 앱과 같은 길의 계산 결과). DB 날 값(원본 값 · 이름 ·
+키별 값 · 합계 물량)을 찍는 칸은 묶음에 넣지 않는다. 8장 8-2(기존 결과 대조 — `legacy`)는 원천
+값과 앱 계산의 차를 비율 · 백분위 · 개수로만 찍어 (가)로 돈다(2026-12-12 보드 답). 그래도
+묶음이 돌리지 않을 칸이 생기면 「사용자 몫」(`USER_SHARES`)으로 요약에 남긴다 — 지금은 없다.
+권한 템플릿은 이 묶음을 열고, 단계 스크립트 가운데 인자를 빠뜨리면 저장소 `data/` 를 여는
+넷(7-8 · 8장 · WF 구분 · 저장소 꼴 화면 확인)의 직접 줄은 막는다 — 그 넷은 묶음이 사본 경로로
+인자를 정한다. 운영 자리를 스스로 거절하는 6-3 a · b 스크립트는 따로 쳐도 되게 열려 있다.
 
 **하는 일.** 단계(`STEPS`)를 정한 차례로 하나씩 따로 프로세스로 돌린다 — 사본을 읽기만 하는
-단계(7-8 · 8장 · 6-3 a · b 가정)가 앞이고, 사본에 마이그레이션을 걸 수 있는 앱
-단계(화면 확인 · HOME)가 뒤다(7-8 · 8장의 번호가 받은 사본 그대로다). WF 구분 개수
-(`inspect_wf_division.py`)는 정례 확인이 아니라 묶음에 없다 — WF 구분을 건드리는 마이그레이션이
-있는 배포에만 런북이 따로 싣는다(2026-12-12 사용자 결정). 한 단계가 실패해도 다음
-단계를 잇는다. 단계마다 제 `--output` 을 요약 파일과 같은 폴더의 `<요약 이름>.<키>.<확장자>`
-로 받고, 단계가 끝날 때마다 요약 Markdown(`--output`)을 통째로 다시 쓴다 — 중간에 끊겨도
-그때까지 남는다. 요약 머리 `- 상태 …` 한 줄이 진행 중 · 끝 · 끊김 · 멈춤을 말한다(에이전트가
-그 줄로 끝을 기다린다).
+단계(7-8 · 8장 · 8-2 · WF 구분 · 6-3 a · b 가정)가 앞이고, 사본에 마이그레이션을 걸 수 있는 앱
+단계(화면 확인 · HOME)가 뒤다(7-8 · 8장의 번호가 받은 사본 그대로다). 단계는 차례로 돌아 사본
+DuckDB 를 한 번에 하나만 쥔다. WF 구분 개수(`wf`)는 정례 확인이 아니라 선택 단계다 — WF 구분을
+건드리는 마이그레이션이 있는 배포에만 런북이 `--steps` 에 넣는다(2026-12-12 사용자 결정 · 보드
+답). HOME 시간(`home`)도 선택 단계다. 한 단계가 실패해도 다음 단계를 잇는다. 단계마다 제
+`--output` 을 요약 파일과 같은 폴더의 `<요약 이름>.<키>.<확장자>` 로 받고, 단계가 끝날 때마다
+요약 Markdown(`--output`)을 통째로 다시 쓴다 — 중간에 끊겨도 그때까지 남는다. 요약 머리
+`- 상태 …` 한 줄이 진행 중 · 끝 · 끊김 · 멈춤을 말한다(에이전트가 그 줄로 끝을 기다린다).
 
 화면 확인(`screens`)은 사본 앱이다 — 두 사본이 `git archive` 사본 트리(런북 6-3 1))의
 `data/` 에 정한 이름으로 있고 그 트리의 코드가 저장소와 같을 때만 그 트리의
@@ -73,8 +73,10 @@ DEFAULT_PORT: Final = 8552
 EXIT_OK: Final = 0
 EXIT_STEP_PROBLEM: Final = 1
 EXIT_NOT_READY: Final = 2
-# 8장에서 묶음이 도는 블록 — `legacy`(8-2)는 사용자 몫, `bdq` 는 런북이 부르지 않는다.
+# 8장에서 `real` 단계가 도는 블록 — `legacy`(8-2)는 제 단계(30분 한도 나눠 치기의 제 조각),
+# `bdq` 는 런북이 부르지 않는다.
 REAL_DATA_BLOCKS: Final = "env,reqb,equipment,census,grid,blank"
+LEGACY_BLOCK: Final = "legacy"
 # 사본 트리의 코드가 저장소와 같은지 견줄 자리(앱이 도는 파이썬과 화면 확인 스크립트).
 CODE_PLACES: Final = ("app.py", "app_pages", "src", "scripts/check_deploy_screens.py")
 BOUNDARY_COUNTS: Final = "(가)"
@@ -123,6 +125,23 @@ STEPS: Final[tuple[Step, ...]] = (
         BOUNDARY_COUNTS,
     ),
     Step(
+        "legacy",
+        "8장 8-2 기존 결과 대조",
+        "inspect_real_data_checks.py",
+        ".md",
+        "10~30분",
+        BOUNDARY_COUNTS,
+    ),
+    Step(
+        "wf",
+        "WF 구분 개수(선택)",
+        "inspect_wf_division.py",
+        ".txt",
+        "1분",
+        BOUNDARY_COUNTS,
+        optional=True,
+    ),
+    Step(
         "revisions",
         "6-3 a 전 리비전 계산",
         "inspect_revision_calculations.py",
@@ -158,17 +177,8 @@ STEPS: Final[tuple[Step, ...]] = (
     ),
 )
 
-USER_SHARES: Final[tuple[UserShare, ...]] = (
-    UserShare(
-        "legacy",
-        "8장 8-2 기존 결과 대조",
-        "원천 값과 앱 계산의 차를 비율 · 백분위로 찍는다 — 개수 · ok/ng 밖",
-        "5~20분",
-        "uv run --no-sync python scripts/inspect_real_data_checks.py --only legacy "
-        "--database <사본 시뮬레이션 DB> --equipment-database <사본 설비 DB> "
-        "--output <저장소 밖 파일>",
-    ),
-)
+# 묶음이 돌리지 않는 칸 — 8-2 가 단계로 들어와(2026-12-12 보드 답) 지금은 없다.
+USER_SHARES: Final[tuple[UserShare, ...]] = ()
 
 
 # ---------------------------------------------------------------------------------- 인자
@@ -403,17 +413,18 @@ def render_summary(run: Run) -> str:
             f"| {number} | `{record.step.key}` | {record.step.title} | {record.step.boundary} | "
             f"{_cell(code)} | {seconds} | {file} | {_cell(record.gist)} |"
         )
-    lines += [
-        "",
-        f"- {BOUNDARY_USER} — 묶음이 돌리지 않는다(사용자가 별도 창에서 친다)",
-        "",
-        "| 키 | 무엇 | 까닭 | 사용자 창 한 줄 |",
-        "|---|---|---|---|",
-        *[
-            f"| `{share.key}` | {share.title} | {share.reason} | `{share.line}` |"
-            for share in USER_SHARES
-        ],
-    ]
+    if USER_SHARES:
+        lines += [
+            "",
+            f"- {BOUNDARY_USER} — 묶음이 돌리지 않는다(사용자가 별도 창에서 친다)",
+            "",
+            "| 키 | 무엇 | 까닭 | 사용자 창 한 줄 |",
+            "|---|---|---|---|",
+            *[
+                f"| `{share.key}` | {share.title} | {share.reason} | `{share.line}` |"
+                for share in USER_SHARES
+            ],
+        ]
     for record in run.records:
         lines += _block(record)
     return "\n".join(lines) + "\n"
@@ -467,6 +478,11 @@ def _gist_real(text: str) -> str:
     lines = len(re.findall(r"^- 8-", summary[1], re.MULTILINE)) if len(summary) == 2 else 0
     cut = " · 중단" if "(중단 — 여기까지)" in text else ""
     return f"블록 {blocks} · 멈춤 {stopped} · 요약 줄 {lines}{cut}"
+
+
+def _gist_wf(text: str) -> str:
+    tables = len(re.findall(r"^\s+(?:ref_data|rev_data)\.\w+", text, re.MULTILINE))
+    return f"표 {tables} · 읽지 못함 {text.count('읽지 못함')}"
 
 
 def _gist_revisions(text: str) -> str:
@@ -533,6 +549,8 @@ def _gist_home(text: str) -> str:
 GISTS: Final[dict[str, Callable[[str], str]]] = {
     "counts": _gist_counts,
     "real": _gist_real,
+    "legacy": _gist_real,
+    "wf": _gist_wf,
     "revisions": _gist_revisions,
     "upeh": _gist_upeh,
     "screens": _gist_screens,
@@ -589,7 +607,9 @@ def command_for(step: Step, plan: Plan) -> tuple[list[str] | None, str]:
         args = [*database, *equipment]
     elif step.key == "real":
         args = ["--only", REAL_DATA_BLOCKS, *database, *equipment]
-    elif step.key == "revisions":
+    elif step.key == "legacy":
+        args = ["--only", LEGACY_BLOCK, *database, *equipment]
+    elif step.key in {"wf", "revisions"}:
         args = database
     elif step.key in {"upeh", "home"}:
         if plan.data_dir is None:

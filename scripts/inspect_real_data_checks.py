@@ -9,12 +9,12 @@
     uv run --no-sync python scripts/inspect_real_data_checks.py             # DB 확인 일곱
     uv run --no-sync python scripts/inspect_real_data_checks.py --only bdq  # BigDataQuery
 
-사내에서는 확인 묶음(`run_deploy_checks.py` — 런북 6-2)이 두 사본과 8-2 를 뺀 블록(`--only`)을
-정해 부르고 사내 에이전트가 결과를 옮긴다(런북 0장 · 8-0 — 출력이 개수 · 꼴 낱말뿐인 블록).
-8-2 `legacy`(원천 값의 비율 · 분포)는 묶음 밖 사용자 몫이다 — 사용자가 Claude 밖의 별도
-PowerShell 창에서 친다. 인자 없는 직접 줄은 운영 DB 를 열어 권한 템플릿이 막는다. **런북은
-`bdq` 블록을 부르지 않는다** — 꼭 필요하면 정본 개발 에이전트가 사용자에게 먼저 요청하고 사용자가
-직접 돌린다(런북 8-5).
+사내에서는 확인 묶음(`run_deploy_checks.py` — 런북 6-2)이 두 사본과 블록(`--only`)을 정해
+부르고 사내 에이전트가 결과를 옮긴다(런북 0장 · 8-0 — 출력이 개수 · 비율 · 꼴 낱말뿐인 블록).
+8-2 `legacy` 는 묶음의 제 단계(`legacy`)로 돌고, 나머지 여섯은 `real` 단계다 — 8-2 도 원천 값과
+앱 계산의 차를 비율 · 백분위 · 개수로만 찍는다(2026-12-12 보드 답). 인자 없는 직접 줄은 운영
+DB 를 열어 권한 템플릿이 막는다. **런북은 `bdq` 블록을 부르지 않는다** — 꼭 필요하면 정본 개발
+에이전트가 사용자에게 먼저 요청하고 사용자가 직접 돌린다(런북 8-5).
 
 | 블록 | `--only` | 무엇을 |
 |---|---|---|
@@ -78,7 +78,7 @@ import re
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import lru_cache, partial
@@ -221,7 +221,6 @@ from capa_simulation.services.legacy_comparison import (  # noqa: E402
     NEAR_TARGETS,
     NEAR_TOLERANCE,
     OTHER_GROUP,
-    PLAN_FLAG_KINDS,
     PLAN_ROW_METRIC,
     RATIO_GROUPS,
     ROUTE_SPLIT_TOLERANCE,
@@ -229,7 +228,6 @@ from capa_simulation.services.legacy_comparison import (  # noqa: E402
     TIGHT_TOLERANCE,
     WAFER_ROUTE_FACTORS,
     WAFER_ROUTE_RESULTS,
-    BlankProcessVolume,
     ChipOutlierShape,
     ChipTailMix,
     DifferenceDistribution,
@@ -249,7 +247,6 @@ from capa_simulation.services.legacy_comparison import (  # noqa: E402
     chip_tail_keys_with,
     chip_tail_mix,
     compare_metric,
-    describe_ratios,
     difference_distribution,
     factor_agreement,
     fold_route_cells,
@@ -598,12 +595,13 @@ _CELL_SEP: Final = r"\s*(?:·|;|,)\s*"
 _SUMMARY_KEY: Final = re.compile(r"^8-\d+[A-Za-z]?\d*(?:\s|$)")
 _BARE_KEY: Final = re.compile(r"^8-\d+(?:\s|$)")
 # 글자 없는 키 뒤에 스크립트가 찍는 첫 낱말 — 수(`8-3 4,350 = …` · 걷은 블록의 `8-9 0`),
-# `S 5/5` · `S -`(8-1) · `r12`(8-4) · `C9 3`(8-10 수 줄), 멈춤 · 실패 · 건너뜀 꼴(8-2 원천
+# `S 5/5` · `S -`(8-1) · `M 1,020 = …`(8-4 — 옛 줄은 `r12`) · `C11 3`(8-10 수 줄), 멈춤 · 실패 ·
+# 건너뜀 꼴(8-2 원천
 # 못 읽음 · 파생 프레임, 8-4 설비 DB · 리비전 0, 8-5 건너뜀 · 패키지, 8-10 활성 · 전부 · 시뮬레이션
 # DB · 리비전 목록, 모든 블록의 멈춤 · 요약 실패). 키로 찍는 꼴을 더하면 여기도 더한다(시험이
 # 스크립트의 `_note` 첫 칸을 모두 지나 본다).
 _BARE_KEY_SHAPE: Final = re.compile(
-    r"^8-\d+\s+(?:\d|[SrC]\s*[\d-]|원천|파생|설비|리비전|건너뜀|패키지|멈춤|요약|활성|전부|시뮬레이션)"
+    r"^8-\d+\s+(?:\d|[SrCM]\s*[\d-]|원천|파생|설비|리비전|건너뜀|패키지|멈춤|요약|활성|전부|시뮬레이션)"
 )
 
 
@@ -2156,7 +2154,6 @@ def _left_out_lines(required: pd.DataFrame, notes: list[str] | None = None) -> l
     )
     unrouted = required.attrs.get(UNROUTED_LOADS_ATTR)
     if not isinstance(unrouted, pd.DataFrame) or unrouted.empty:
-        notes.append(_note("8-2B", "0"))
         return lines
     bases = {name.casefold(): name for name in KNOWN_BASES}
     divisions = {name.casefold(): name.upper() for name in DECLARED_DIVISIONS}
@@ -2182,7 +2179,10 @@ def _left_out_lines(required: pd.DataFrame, notes: list[str] | None = None) -> l
         "  - 경로에 닿지 않은 계획 부하의 갈래(사유 · 소요기준 · WF 구분 → 개수, 규칙상 미사용은 "
         "세지 않음) " + branches
     )
-    notes.append(_branch_note(groups, counts.unrouted_loads))
+    # 갈래 줄은 `8-2X` 셋째 칸(같은 수)에 접혔다 — 그 칸이 0 이 아닐 때만 갈래를 따로 싣는다
+    # (2026-12-12 보드 답 · 정본은 전문을 못 본다).
+    if counts.unrouted_loads:
+        notes.append(_branch_note(groups, counts.unrouted_loads))
     return lines
 
 
@@ -2349,12 +2349,22 @@ def _reach_label(item: FormulaInput) -> str:
     return "전부"
 
 
-def _spread_cell(quantiles: Quantiles, *, volume: bool) -> str:
+def _over(value: float | None, base: float | None) -> float | None:
+    """값 ÷ 바탕 — 바탕이 없거나 0 이면 None(칸은 `-`)."""
+    if value is None or base is None or base == 0:
+        return None
+    return value / base
+
+
+def _spread_cell(quantiles: Quantiles, base: float | None, *, volume: bool) -> str:
+    """무리의 p5 · 중앙 · p95 를 바탕(≈1 무리 중앙)으로 나눈 비 — 원 값은 찍지 않는다."""
     if quantiles.keys == 0:
         return "-"
     if volume:
         return "(물량)"
-    return f"{_ratio(quantiles.p5)} · {_ratio(quantiles.median)} · {_ratio(quantiles.p95)}"
+    return " · ".join(
+        _ratio(_over(value, base)) for value in (quantiles.p5, quantiles.median, quantiles.p95)
+    )
 
 
 def _input_row(
@@ -2364,15 +2374,19 @@ def _input_row(
     *,
     volume: bool = False,
     check: ScalingCheck | None = None,
+    as_is: bool = False,
 ) -> list[str]:
+    """산식 인자 한 줄. 분포 칸은 ≈1 무리 중앙에 견준 비다 — 인자의 원 값(UPEH · Net Die 같은
+    것)은 찍지 않는다. 정의상 1 근처여야 하는 비 줄(`as_is`)만 비를 그대로 싣는다."""
     other = spread[OTHER_GROUP]
+    base = 1.0 if as_is else spread[AGREE_GROUP].median
     return [
         label,
         reach,
         f"{spread[SUSPECT_GROUP].keys:,} / {spread[AGREE_GROUP].keys:,}",
-        _spread_cell(spread[SUSPECT_GROUP], volume=volume),
-        _spread_cell(spread[AGREE_GROUP], volume=volume),
-        "(물량)" if volume and other.keys else _ratio(other.median),
+        _spread_cell(spread[SUSPECT_GROUP], base, volume=volume),
+        _spread_cell(spread[AGREE_GROUP], base, volume=volume),
+        "(물량)" if volume and other.keys else _ratio(_over(other.median, base)),
         _ratio(median_ratio(spread)),
         "-" if check is None else f"{check.fixed:,} / {check.applicable:,}",
         "-" if check is None else _count(check.collateral),
@@ -2383,9 +2397,9 @@ _INPUT_HEADERS: Final = (
     "인자",
     "걸리는 곳",
     "값 있는 키 ≈60 / ≈1",
-    "≈60 p5 · 중앙 · p95",
-    "≈1 p5 · 중앙 · p95",
-    "그 밖 중앙",
+    "≈60 p5 · 중앙 · p95 (÷ ≈1 중앙)",
+    "≈1 p5 · 중앙 · p95 (÷ ≈1 중앙)",
+    "그 밖 중앙 (÷ ≈1 중앙)",
     "중앙 ≈60÷≈1",
     "60 배로 고침",
     "같이 어긋남",
@@ -2417,15 +2431,20 @@ def _formula_input_lines(
     run_day = pd.to_numeric(inputs["RUN_DAY"], errors="coerce").astype("float64")
     daily_load = (load / run_day).where(run_day.gt(0) & load.gt(0))
     daily_need = folded_route_totals(inputs, route, "일 필요", grain)
-    derived: list[tuple[str, pd.Series]] = [
-        ("환산_UPEH (CHIP·PKG ÷1000)", hourly_rate(inputs)),
-        ("UPEH × ST ÷ 60 (둘 다 있는 키 — 정의대로면 1)", time_agreement(inputs)),
-        ("원천 `일 필요` ÷ (부하량 ÷ RUN_DAY)", daily_need / daily_load),
-        *[(f"원천 `{column}`", link.numbers(column)) for column in ROUTE_NUMBERS],
+    # (이름, 값, 비 그대로) — 정의상 1 근처여야 하는 두 비 줄만 그대로 싣는다.
+    derived: list[tuple[str, pd.Series, bool]] = [
+        ("환산_UPEH (CHIP·PKG ÷1000)", hourly_rate(inputs), False),
+        ("UPEH × ST ÷ 60 (둘 다 있는 키 — 정의대로면 1, 비 그대로)", time_agreement(inputs), True),
+        ("원천 `일 필요` ÷ (부하량 ÷ RUN_DAY) (비 그대로)", daily_need / daily_load, True),
+        *[(f"원천 `{column}`", link.numbers(column), False) for column in ROUTE_NUMBERS],
     ]
-    rows.extend(_input_row(label, "-", group_spread(inputs, values)) for label, values in derived)
+    rows.extend(
+        _input_row(label, "-", group_spread(inputs, values), as_is=as_is)
+        for label, values, as_is in derived
+    )
     return [
-        "산식 인자 — 무리별 p5 · 중앙 · p95 와 중앙의 비(≈60 ÷ ≈1 이 60 이나 0.0167 근처면 "
+        "산식 인자 — 무리별 p5 · 중앙 · p95 를 ≈1 무리 중앙에 견준 비(원 값은 찍지 않는다)와 "
+        "중앙의 비(≈60 ÷ ≈1 이 60 이나 0.0167 근처면 "
         "그 인자가 단위째 다르다). 「60 배로 고침」은 ≈1 키가 쓰지 않는 인자 값만 신규가 60 배가 "
         "되는 쪽으로 고쳐 다시 계산했을 때 ≈1 이 되는 ≈60 키 / 그 인자가 걸리는 ≈60 키(분모가 "
         "첫 줄의 ≈60 전체보다 작으면 그 인자는 ≈60 무리 일부에만 걸린다), 「같이 어긋남」은 ≈60 "
@@ -2769,6 +2788,8 @@ def _rows_in_raw(core: pd.DataFrame, raw: pd.DataFrame) -> bool:
 
 
 def _pcb_section(raw: pd.DataFrame, core: pd.DataFrame, grain: Sequence[str]) -> list[str]:
+    """PCB 는 신규 계산이 없어 값이 계획 줄 단위인지(경로마다 갈리는 칸 수)만 센다. 한 매당 Unit
+    (`생산수량 ÷ PCB수(K매)`)의 분포는 두 계산의 차가 아니라 원천 값의 분포라 찍지 않는다."""
     column = "PCB수(K매)"
     lines = [
         "**PCB수(K매)** — 신규 계산이 없다(PCB 산식 미구현, 소요기준 PCB 는 계산에서 뺀다).",
@@ -2780,26 +2801,13 @@ def _pcb_section(raw: pd.DataFrame, core: pd.DataFrame, grain: Sequence[str]) ->
         return [*lines, "- 원천과 파생 프레임의 행이 맞지 않아 건너뜀", ""]
     frame = core.loc[:, list(grain)].copy()
     frame[column] = pd.to_numeric(raw.loc[core.index, column], errors="coerce")
-    frame["생산수량"] = pd.to_numeric(core["생산수량"], errors="coerce")
-    filled = frame.dropna(subset=[column])
-    keys = list(grain)
-    distinct = filled.groupby(keys, dropna=False)[column].nunique()
-    lines.append(
+    distinct = frame.dropna(subset=[column]).groupby(list(grain), dropna=False)[column].nunique()
+    return [
+        *lines,
         f"- 계획 줄×WF 구분 {len(distinct):,}칸 가운데 경로마다 값이 갈리는 칸 "
-        f"{int(distinct.gt(1).sum()):,} (0 이면 계획 줄 단위 값이다)"
-    )
-    cells = filled.drop_duplicates(subset=keys)
-    spread = describe_ratios(cells["생산수량"], cells[column])
-    lines.extend(
-        [
-            "",
-            *_table(
-                _RATIO_HEADERS, [_ratio_row("생산수량 ÷ PCB수(K매) — PCB 한 매당 Unit", spread)]
-            ),
-            "",
-        ]
-    )
-    return lines
+        f"{int(distinct.gt(1).sum()):,} (0 이면 계획 줄 단위 값이다)",
+        "",
+    ]
 
 
 # 요약의 부하량 이름 — 한 글자(범례 런북 8-6). 대조 목록에 지표를 더하면 여기도 더한다.
@@ -3365,20 +3373,9 @@ def _plan_row_section(
     return lines
 
 
-def blank_process_note(found: BlankProcessVolume) -> str:
-    """요약 `8-2P2` — `공정빈 n · 생산 m x% · N a · 빈칸 b · 다른표기 c`(생산은 `생산수량` > 0 행,
-    뒤 셋은 그 행의 `계획기초정보여부` 갈래 — 범례 런북 8-6)."""
-    flags = dict(found.flags)
-    return _note(
-        "8-2P2",
-        f"공정빈 {found.rows:,}",
-        f"생산 {found.producing:,} {_percent(found.share, 2)}",
-        *(f"{kind} {flags[kind]:,}" for kind in PLAN_FLAG_KINDS),
-    )
-
-
-def _blank_process_section(core: pd.DataFrame, notes: list[str]) -> list[str]:
-    """공정이 빈데 계획 행이 아닌 행의 `생산수량`(요약 `8-2P2`). 멈춰도 블록의 나머지는 잰다."""
+def _blank_process_section(core: pd.DataFrame) -> list[str]:
+    """공정이 빈데 계획 행이 아닌 행의 `생산수량` — 본문뿐이다(요약 `8-2P2` 는 물음이 닫혀
+    2026-12-12 보드 답으로 걷었다). 멈춰도 블록의 나머지는 잰다."""
     lines = [
         "**공정 빈 행의 생산수량** — 위 「공정 빈데 계획 행 아님」 행 가운데 `생산수량` 이 0 보다 "
         "큰 행과 그 행의 `계획기초정보여부` 갈래(원천 사전 조사 C11 과 같은 가름 — 계획 행이 "
@@ -3388,7 +3385,6 @@ def _blank_process_section(core: pd.DataFrame, notes: list[str]) -> list[str]:
     try:
         found = blank_process_volume(core)
     except Exception as exc:  # 이 칸이 멈춰도 8-2K 와 다음 블록은 잰다
-        notes.append(_note("8-2P2", _failure(exc)))
         return [*lines, f"- 공정 빈 행의 생산수량 — {_failure(exc)}", ""]
     flags = " · ".join(f"{kind} {count:,}" for kind, count in found.flags)
     lines.extend(
@@ -3398,7 +3394,6 @@ def _blank_process_section(core: pd.DataFrame, notes: list[str]) -> list[str]:
             "",
         ]
     )
-    _noted(notes, "8-2P2", lambda: [blank_process_note(found)])
     return lines
 
 
@@ -3722,7 +3717,7 @@ def check_legacy(session: Session) -> list[str]:
     )
     lines.extend(_pcb_section(raw, core, grain))
     lines.extend(_plan_row_section(core, tables, contract, source.custom, notes))
-    lines.extend(_blank_process_section(core, notes))
+    lines.extend(_blank_process_section(core))
     lines.extend(_custom_key_section(source, contract, notes))
     lines.extend(
         _route_exception_section(core, required, grain, contract, session.route_exceptions(), notes)
@@ -3743,14 +3738,13 @@ def check_legacy(session: Session) -> list[str]:
 
 def check_reqb(session: Session) -> list[str]:
     lines = _heading("8-3", "원천 RQ_REQB 소요기준 분포", "reqb")
+    # 전송용 요약 줄은 걷었다(2026-12-12 보드 답 — 물음이 닫혔다). 본문 블록은 그대로 찍는다.
     source = load_source(session)
     if source is None:
-        session.notes.append(_note("8-3", f"원천 못 읽음 {session._source_failure}"))
         return [*lines, f"- 원천을 읽지 못함 — {session._source_failure}", ""]
     reqb = source.tables.get("RQ_REQB", pd.DataFrame()).copy()
     lines.extend([*source.label_lines(), ""])
     if reqb.empty:
-        session.notes.append(_note("8-3", "0"))
         return [*lines, "- 리비전 1 의 `RQ_REQB` 가 비어 있다", ""]
     reqb["소요기준"] = normalize_demand_basis(reqb["소요기준"]).fillna("")
     reqb["공정"] = reqb["공정"].astype("string").str.strip()
@@ -3805,21 +3799,6 @@ def check_reqb(session: Session) -> list[str]:
         f"{mixed:,} (업무 규칙상 0 이어야 한다)"
     )
     lines.append("")
-
-    def note() -> list[str]:
-        # 「8-3 행 = 소요기준마다 행 + ? 그 밖 · P 공정 · M 소요기준 둘 이상인 공정」.
-        by_basis = [f"{basis} {int(reqb['소요기준'].eq(basis).sum()):,}" for basis in KNOWN_BASES]
-        terms = " + ".join([*by_basis, f"? {len(others):,}"])
-        return [
-            _note(
-                "8-3",
-                f"{len(reqb):,} = {terms}",
-                f"P {reqb['공정'].nunique():,}",
-                f"M {mixed:,}",
-            )
-        ]
-
-    _noted(session.notes, "8-3", note)
     return lines
 
 
@@ -3948,28 +3927,19 @@ def check_equipment(session: Session) -> list[str]:
     counted = dict((label, value) for label, value in rows)
 
     def note() -> list[str]:
-        # 「8-4 r공식 · M 마스터 행 = Qual상태마다 + 빈 + ? · T 환산비 0.2 · Q 자리표 · D 개편 전 두
-        # 날짜」. r 은 공식 일정 리비전 번호다 — 공통만 저장해도(공통 rN+1) 일정 쪽 수와 이 줄이
-        # 그대로다(이관 직후 공식 「운영 일정」 rK 는 옛 rK 와 같은 번호다). 0027 전 DB 는 최신
-        # 리비전 번호다.
+        # 「8-4 M 마스터 행 = Qual상태마다 + 빈 + ? · D 개편 전 두 날짜」. 옛 칸 셋은 걷거나 접었다
+        # (2026-12-12 보드 답) — `r` 은 8-1 설비 표, `T` 는 8-4m(0.2 가 든 묶음은 합이 1 이 아니다),
+        # `Q` 는 걷음. 셋 모두 본문 표에는 그대로 있다.
         statuses = [
             f"{status} {facts[f'Qual상태 {status}']}" for status in QUAL_CONFIRMATION_STATUSES
         ]
         terms = " + ".join(
             [*statuses, f"빈 {facts['Qual상태 빈 칸']}", f"? {facts['Qual상태 그 밖']}"]
         )
-        shown_no = (
-            official.schedule_no
-            if isinstance(official, OfficialEquipment) and official.schedule_no is not None
-            else revision_no
-        )
         return [
             _note(
                 "8-4",
-                f"r{shown_no}",
                 f"M {counted['최신 리비전 설비 마스터 행']} = {terms}",
-                f"T {counted[_TRUNCATED_ROW]}",
-                f"Q {counted[_PLACEHOLDER_ROW]}",
                 f"D {facts['개편 전 두 날짜']}",
             ),
         ]
@@ -4395,21 +4365,12 @@ def _layout_overlay_counts(connection: duckdb.DuckDBPyConnection) -> dict[str, s
 
 
 def _scenario_migration_note(facts: dict[str, str]) -> str:
-    """요약의 8-4s — 「8-4s S1 · L3/3 · O v1→r3 · X0 · U0 · G0 · Y0」(시나리오 · 이관 리비전/이관 전
-    리비전 · 공식 · 흔적 · 일정 없음 · 고아 · 가정 배치 차이 호기 행). 끝 `Y` 는 설비 0031 뒤에
-    더했다 — `--check-summary` 는 수만 셈하므로 `Y` 가 없는 옛 요약 줄도 그대로 받는다."""
+    """요약의 8-4s — 「8-4s G0 · Y0」(고아 일정 행 · 가정 배치 차이 호기 행). 옛 칸 `S` 는 7-8
+    `eq_scenario` 로 접고 `L` · `O` · `X` · `U` 는 걷었다(2026-12-12 보드 답 — 본문 표에는 그대로
+    있다). `--check-summary` 는 수만 셈하므로 옛 칸이 든 지난 요약 줄도 그대로 받는다."""
     if "skip" in facts:
         return _note("8-4s", facts["skip"])
-    return _note(
-        "8-4s",
-        f"S{facts['S']}",
-        f"L{facts['L']}/{facts['N']}",
-        f"O {facts['O']}",
-        f"X{facts['X']}",
-        f"U{facts['U']}",
-        f"G{facts['G']}",
-        f"Y{facts['Y']}",
-    )
+    return _note("8-4s", f"G{facts['G']}", f"Y{facts['Y']}")
 
 
 # 사용기준 「다른 값」 가운데 줄 수만 따로 세는 앞글자(값은 찍지 않는다). 셈 규칙은 정확히 같은 값만
@@ -5183,33 +5144,21 @@ def _census_scope(connection: duckdb.DuckDBPyConnection, all_revisions: bool) ->
 _CENSUS_HEADERS: Final = ("키", "항목", "근거 — 결정(잰 부분)", "걸림 / 봄", "수")
 
 
-def _census_notes(
-    scope: CensusScope, rows: Sequence[CensusRow], *, all_revisions: bool
-) -> list[str]:
-    """요약의 8-10 — 머리 한 줄과 0 이 아닌 줄·멈춘 줄만 꼬리표(키)와 함께 한 줄씩.
+# 요약에 싣는 센서스 줄 — 나머지 C 줄은 결정이 닫혀 걷었고 머리는 이 줄에 접었다(2026-12-12 보드
+# 답). 본문 표는 열두 줄을 그대로 센다.
+CENSUS_SUMMARY_KEY: Final = "C11"
 
-    머리의 `0 아님 k` 는 아래 나열한 수 줄의 개수, `합` 은 그 수의 합이다 — 옮겨 적다 줄 하나를
-    빼거나 겹쳐 적으면 둘 가운데 하나가 어긋난다(`check_transcript`). 다 세어 모두 0 이면 머리 한
-    줄뿐이다.
+
+def _census_notes(rows: Sequence[CensusRow]) -> list[str]:
+    """요약의 8-10 — `8-10 C11 n = 빈칸 a + 다른표기 b` 한 줄(줄 안 식이 스스로 선다).
+
+    그 줄이 멈췄으면 까닭, 거기까지 세지 못하고 멈췄으면 `중단 잰 k/12` 를 그 키 칸에 둔다.
     """
-    head = f"{'전부' if all_revisions else '활성'} {scope.revisions:,}"
-    total = len(CENSUS_ITEMS)
-    counted = [row for row in rows if row.failure is None]
-    nonzero = [row for row in counted if row.count]
-    failed = [row for row in rows if row.failure is not None]
-    if not nonzero and not failed and len(rows) == total:
-        return [_note("8-10", head, f"모두 0 ({total}/{total})")]
-    parts = [head, f"0 아님 {len(nonzero)}/{len(rows)}"]
-    if failed:
-        parts.append(f"실패 {len(failed)}")
-    if len(rows) < total:
-        parts.append(f"중단 잰 {len(rows)}/{total}")
-    parts.append(f"합 {sum(row.count for row in nonzero):,}")
-    return [
-        _note("8-10", *parts),
-        *(_note(f"8-10 {row.key}", row.figure) for row in nonzero),
-        *(_note(f"8-10 {row.key}", str(row.failure)) for row in failed),
-    ]
+    key = f"8-10 {CENSUS_SUMMARY_KEY}"
+    row = next((row for row in rows if row.key == CENSUS_SUMMARY_KEY), None)
+    if row is None:
+        return [_note(key, f"중단 잰 {len(rows)}/{len(CENSUS_ITEMS)}")]
+    return [_note(key, row.figure if row.failure is None else str(row.failure))]
 
 
 def iter_census(session: Session, *, all_revisions: bool = False) -> Iterator[list[str]]:
@@ -5272,7 +5221,7 @@ def iter_census(session: Session, *, all_revisions: bool = False) -> Iterator[li
             "",
         ]
     finally:
-        session.notes.extend(_census_notes(scope, rows, all_revisions=all_revisions))
+        session.notes.extend(_census_notes(rows))
         if objects_note is not None:
             session.notes.append(objects_note)
 
@@ -7632,8 +7581,19 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "8-10 · 8-12 줄 수만 다시 셈한다(정본 개발 에이전트가 받은 리뷰 압축본에 돌린다 — "
         "런북 8-6)",
     )
+    parser.add_argument(
+        "--prev-summary",
+        type=Path,
+        default=None,
+        metavar="파일",
+        help="--check-summary 와 함께 — 앞 판 리뷰 압축본. `=` 로 접힌 줄을 그 판 값으로 채워 다시 "
+        "셈한다(DB 를 열지 않는다)",
+    )
     parser.add_argument("--today", type=date.fromisoformat, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    # 홀로 주면 압축본 확인이 아니라 DB 확인(인자 없으면 운영 DB)으로 넘어간다 — 열기 전에 멈춘다.
+    if args.prev_summary is not None and args.check_summary is None:
+        parser.error("--prev-summary 는 --check-summary 와 함께만 쓴다")
     if not CATALOG_DEFAULT_DAYS + 2 <= args.bdq_wide_days <= CATALOG_MAX_DAYS:
         parser.error(
             f"--bdq-wide-days 는 {CATALOG_DEFAULT_DAYS + 2} ~ {CATALOG_MAX_DAYS} 다 — "
@@ -7895,7 +7855,170 @@ class TranscriptCheck:
     forms: list[str]
 
 
-def review_transcript(lines: Iterable[str]) -> TranscriptCheck:
+# 접힌 줄 — 정보 · 안전 줄은 앞 리뷰 압축본에 값으로 있던 것과 같으면 `=` 로 접어 옮긴다
+# (2026-12-12 보드 답 fold-rule (가)). 판정 줄과 열린 물음 줄은 늘 값이다. 접는 꼴은 둘이다 — 모은
+# 줄 `8장 =<stamp> <키> <키> …` 와 한 줄 `<키> =`(`8-4 =` · `8-10 C11 =`). `--prev-summary` 를 주면
+# 접힌 키를 앞 판의 같은 키 줄로 채워 다시 센다.
+REGISTRY_PATH: Final = PROJECT_ROOT / "docs" / "reference" / "review_lines.json"
+FOLD_VALUE: Final = "value"
+FOLD_SAME: Final = "same"
+# 등록부 항목에 `fold` 칸이 없을 때 늘 값으로 받는 판정 줄 — 기존 결과 대조의 판정 둘(부하량 ·
+# 소요대수). 물음(open) 항목의 키도 늘 값이다. 나머지는 접어도 된다.
+JUDGMENT_KEYS: Final = frozenset({"8-2L", "8-2R"})
+# 모은 줄의 키 — 8-10 수 줄은 한 줄 꼴처럼 `8-10 C11` 로 띄어 적어도 `8-10C11` 로 읽는다.
+_FOLD_TOKEN: Final = re.compile(r"8-\d+[A-Za-z]?\d*(?:\s+C\s*\d+(?![\w-]))?")
+_FOLDED_MANY: Final = re.compile(r"^8장\s*=\s*(?P<stamp>\d{12})?(?:\s+(?P<keys>8-.*))?$")
+_FOLDED_ONE: Final = re.compile(
+    r"^(?P<key>8-\d+[A-Za-z]?\d*)(?:\s+(?P<sub>C\s*\d+))?\s*=\s*(?P<stamp>\d{12})?\s*$"
+)
+_LINE_KEY: Final = re.compile(r"^(?P<key>8-\d+[A-Za-z]?\d*)(?:\s+(?P<sub>C\s*\d+)(?=\s|$))?")
+_REVIEW_STAMP: Final = re.compile(r"^(?P<stamp>\d{12})(?:\s|$)")
+
+
+def _item_fold(item: Mapping[str, object], base: str) -> str:
+    """등록부 항목 하나의 접기 갈래 — `fold` 칸이 정본이고, 없으면 물음 · 판정 키만 늘 값."""
+    declared = item.get("fold")
+    if declared in (FOLD_VALUE, FOLD_SAME):
+        return str(declared)
+    if item.get("kind") == "open" or base in JUDGMENT_KEYS:
+        return FOLD_VALUE
+    return FOLD_SAME
+
+
+def fold_classes(registry: Mapping[str, object]) -> dict[str, str]:
+    """등록부(`docs/reference/review_lines.json`)에서 8장 요약 키마다 접기 갈래(`value` · `same`).
+
+    키는 `summary:<키>[#칸]` 의 `<키>` 다 — 한 줄에 걸린 항목(칸 몫 포함) 가운데 하나라도 늘 값이면
+    그 줄은 늘 값이다(`8-4` 의 `M` · `D` 칸이 물음이면 `8-4` 줄 전체).
+    """
+    classes: dict[str, str] = {}
+    items = registry.get("items")
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        for key in item.get("keys", []):
+            if not isinstance(key, str) or not key.startswith("summary:"):
+                continue
+            base = key.removeprefix("summary:").split("#", 1)[0]
+            if classes.get(base) != FOLD_VALUE:
+                classes[base] = _item_fold(item, base)
+    return classes
+
+
+@lru_cache(maxsize=1)
+def registry_fold_classes() -> dict[str, str] | None:
+    """저장소 등록부의 접기 갈래 — 읽지 못하면 None(판정 키만 늘 값으로 본다)."""
+    try:
+        registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return fold_classes(registry) if isinstance(registry, dict) else None
+
+
+def fold_class(key: str, classes: Mapping[str, str] | None) -> str:
+    """요약 키 하나의 접기 갈래 — 등록부에 없는 키는 판정 키만 늘 값이다."""
+    if classes is not None and key in classes:
+        return classes[key]
+    return FOLD_VALUE if key in JUDGMENT_KEYS else FOLD_SAME
+
+
+def _line_key(body: str) -> str | None:
+    """요약 줄의 키 — 8-10 수 줄은 `8-10C11` 처럼 C 번호까지(등록부 키와 같은 꼴)."""
+    found = _LINE_KEY.match(body)
+    if found is None:
+        return None
+    sub = found.group("sub")
+    return found.group("key") + ("" if sub is None else re.sub(r"\s+", "", sub))
+
+
+def _folded(body: str) -> tuple[list[str], str | None] | None:
+    """접힌 줄이면 (키들, 적은 stamp), 아니면 None."""
+    one = _FOLDED_ONE.match(body)
+    if one is not None:
+        sub = one.group("sub")
+        key = one.group("key") + ("" if sub is None else re.sub(r"\s+", "", sub))
+        return [key], one.group("stamp")
+    many = _FOLDED_MANY.match(body)
+    if many is None:
+        return None
+    keys = [re.sub(r"\s+", "", key) for key in _FOLD_TOKEN.findall(many.group("keys") or "")]
+    return keys, many.group("stamp")
+
+
+@dataclass(frozen=True)
+class PreviousSummary:
+    """앞 판 압축본 — 값으로 옮겨 온 요약 줄(확인 코드가 있는 줄)을 키마다, 그 판 stamp."""
+
+    lines: dict[str, list[str]]
+    stamp: str | None
+
+
+def previous_summary(lines: Iterable[str]) -> PreviousSummary:
+    """앞 판 압축본에서 키마다 값 줄을 모은다 — 그 판에서도 접혔던 줄은 값이 없는 것으로 본다."""
+    found: dict[str, list[str]] = {}
+    stamp: str | None = None
+    for raw in lines:
+        text = _summary_body(raw)
+        head = _REVIEW_STAMP.match(text)
+        if stamp is None and head is not None:
+            stamp = head.group("stamp")
+        if _SUMMARY_CODE.match(text) is None:
+            continue
+        key = _line_key(text)
+        if key is not None:
+            found.setdefault(key, []).append(text)
+    return PreviousSummary(lines=found, stamp=stamp)
+
+
+def _expand_folds(
+    lines: Iterable[str],
+    previous: PreviousSummary | None,
+    classes: Mapping[str, str] | None,
+    problems: list[str],
+) -> Iterator[tuple[int, str]]:
+    """(줄 번호, 줄) — 접힌 줄은 앞 판의 같은 키 줄로 채워 그 줄 번호로 내준다.
+
+    늘 값 줄(판정 · 열린 물음)이 접혔거나, 앞 판에 값으로 없던 키가 접혔거나, 적은 stamp 가 앞 판과
+    다르면 맞지 않는 것이다. 늘 값 키는 앞 판 값으로 채우지 않는다(이 판의 값이 없다). 앞 판을
+    받지 않았으면 채우지 않고 늘 값 줄만 본다.
+    """
+    for number, raw in enumerate(lines, start=1):
+        folded = _folded(_summary_body(raw))
+        if folded is None:
+            yield number, raw
+            continue
+        keys, stamp = folded
+        if not keys:
+            problems.append(f"줄 {number} — `=` 로 접은 줄인데 키가 없다")
+            continue
+        values = [key for key in keys if fold_class(key, classes) == FOLD_VALUE]
+        for key in values:
+            problems.append(
+                f"줄 {number} — `{key}` 는 늘 값으로 옮기는 줄(판정 · 열린 물음)인데 `=` 로 접혔다"
+            )
+        if previous is None:
+            continue
+        if stamp is not None and previous.stamp is not None and stamp != previous.stamp:
+            problems.append(f"줄 {number} — 접은 줄의 stamp 가 앞 판 압축본의 stamp 와 다르다")
+        for key in keys:
+            if key in values:
+                continue
+            filled = previous.lines.get(key)
+            if not filled:
+                problems.append(
+                    f"줄 {number} — `{key}` 는 앞 판 압축본에 값으로 없던 줄인데 `=` 로 접혔다"
+                )
+                continue
+            for text in filled:
+                yield number, text
+
+
+def review_transcript(
+    lines: Iterable[str],
+    *,
+    previous: PreviousSummary | None = None,
+    classes: Mapping[str, str] | None = None,
+) -> TranscriptCheck:
     """손으로 옮겨 적은 리뷰 압축본을 다시 셈한다.
 
     다섯을 본다. 줄 끝 확인 코드(`#NN`)가 그 줄의 수로 다시 셈한 것과 같은지, 요약 키(`8-…`)로
@@ -7911,13 +8034,21 @@ def review_transcript(lines: Iterable[str]) -> TranscriptCheck:
     마지막 항 뒤 괄호 덧말(`안함 0 (다른 칸 2)`)은 떼고 읽는다. 항 사이 ` + ` 가 빠진 식(`확정 70
     완료 0`) · `=+` 로 친 식은 그렇게 읽어 수가 맞으면 꼴이다. 글자 없는 키로 시작하지만 스크립트가
     찍는 꼴이 아닌 줄(`8-2 CS …` 메모)은 확인 코드를 요구하지 않고 꼴로 알린다.
+
+    `=` 로 접힌 줄(`8장 =<stamp> <키> …` · `<키> =`)은 늘 값 줄(판정 · 열린 물음 — 등록부
+    `fold`)이면 맞지 않는 것이다. 앞 판 압축본(`previous`)을 주면 접힌 키를 그 판의 같은 키 줄로
+    채워 위 다섯을 그대로 다시 세고, 앞 판에 값으로 없던 키가 접혔으면 맞지 않는 것이다. `classes`
+    를 주지 않으면 저장소 등록부를 읽는다.
     """
     problems: list[str] = []
     forms: list[str] = []
     groups: list[tuple[int, int, int, list[int]]] = []
     blank_groups: list[_BlankGroup] = []
     interrupted = False
-    for number, raw in enumerate(lines, start=1):
+    if classes is None:
+        classes = registry_fold_classes()
+    entries = list(_expand_folds(lines, previous, classes, problems))
+    for number, raw in entries:
         interrupted = interrupted or _INTERRUPTED in raw
         text = _summary_body(raw)
         coded = _SUMMARY_CODE.match(text)
@@ -7958,10 +8089,8 @@ def review_transcript(lines: Iterable[str]) -> TranscriptCheck:
             else:
                 problems.append(f"줄 {number} — 8-12 줄인데 위에 8-12 머리 줄이 없다")
         item = _CENSUS_ITEM.match(body)
-        if item is not None:
-            if not groups:
-                problems.append(f"줄 {number} — 8-10 수 줄인데 위에 8-10 머리 줄이 없다")
-                continue
+        # 머리 없는 수 줄은 이 판의 꼴이다 — 8-10 은 `C11` 한 줄로 접었다(줄 안 식이 선다).
+        if item is not None and groups:
             groups[-1][3].append(int(item.group("count").replace(",", "")))
     for number, listed, total, items in groups:
         if len(items) != listed or sum(items) != total:
@@ -7975,27 +8104,52 @@ def review_transcript(lines: Iterable[str]) -> TranscriptCheck:
     return TranscriptCheck(problems=problems, forms=forms)
 
 
-def check_transcript(lines: Iterable[str]) -> list[str]:
+def check_transcript(lines: Iterable[str], *, previous: PreviousSummary | None = None) -> list[str]:
     """`review_transcript` 의 맞지 않는 것만 — 비면 다 맞다(손 전사 꼴은 세지 않는다)."""
-    return review_transcript(lines).problems
+    return review_transcript(lines, previous=previous).problems
 
 
-def _check_summary(path: Path) -> int:
+def _read_lines(path: Path) -> list[str] | None:
+    try:
+        return path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"파일을 읽지 못함 — {_failure(exc)}")
+        return None
+
+
+def _check_summary(path: Path, previous_path: Path | None = None) -> int:
     """`--check-summary` — 받은 리뷰 압축본 파일을 다시 셈해 맞지 않는 줄 번호만 찍는다.
 
     값은 찍지 않는다. 맞지 않는 줄이 있거나 확인 코드가 있는 줄이 하나도 없으면 1 이다. 수는
     맞는데 손 전사 꼴만 다른 줄은 첫 줄 끝에 `꼴 n` 을 달고 맞지 않는 것 뒤에 `(꼴)` 로 찍는다 —
-    종료 코드에 들지 않는다.
+    종료 코드에 들지 않는다. `--prev-summary` 로 앞 판 압축본을 주면 `=` 로 접힌 줄을 그 판 값으로
+    채워 함께 센다 — 확인 코드가 있는 줄 수에 채운 줄도 들고 그 수를 괄호로 단다. 앞 판 없이 접힌
+    줄이 있으면 그 줄 수를 `접힌 줄 n 못 셈` 으로 달아 다 센 것처럼 보이지 않게 한다(종료 코드는
+    그대로).
     """
-    try:
-        lines = path.read_text(encoding="utf-8-sig").splitlines()
-    except (OSError, UnicodeDecodeError) as exc:
-        print(f"파일을 읽지 못함 — {_failure(exc)}")
+    lines = _read_lines(path)
+    if lines is None:
         return 2
-    coded = sum(1 for line in lines if _SUMMARY_CODE.match(_summary_body(line)))
-    checked = review_transcript(lines)
+    previous = None
+    if previous_path is not None:
+        before = _read_lines(previous_path)
+        if before is None:
+            return 2
+        previous = previous_summary(before)
+    folded = {n for n, line in enumerate(lines, start=1) if _folded(_summary_body(line))}
+    filled = list(_expand_folds(lines, previous, registry_fold_classes(), []))
+    coded = sum(1 for _, line in filled if _SUMMARY_CODE.match(_summary_body(line)))
+    borrowed = sum(1 for number, _ in filled if number in folded)
+    checked = review_transcript(lines, previous=previous)
     forms = f" · 꼴 {len(checked.forms):,}" if checked.forms else ""
-    print(f"확인 코드가 있는 줄 {coded:,} · 맞지 않는 것 {len(checked.problems):,}{forms}")
+    took = f"(앞 판에서 채움 {borrowed:,})" if borrowed else ""
+    unread = ""
+    if folded and previous is None:
+        unread = f" · 접힌 줄 {len(folded):,} 못 셈(--prev-summary 없음)"
+    print(
+        f"확인 코드가 있는 줄 {coded:,}{took}{unread} · 맞지 않는 것 "
+        f"{len(checked.problems):,}{forms}"
+    )
     for problem in checked.problems:
         print(f"- {problem}")
     for form in checked.forms:
@@ -8013,7 +8167,8 @@ def main(argv: Sequence[str] | None = None, *, probe: BigDataQueryProbe | None =
     _use_utf8_stdout()
     args = parse_args(argv)
     if args.check_summary is not None:
-        return _check_summary(Path(args.check_summary))
+        previous = None if args.prev_summary is None else Path(args.prev_summary)
+        return _check_summary(Path(args.check_summary), previous)
     # `--output` 은 먼저 비우고 머리 한 줄부터 쓴다 — 일찍 끝나는 길(블록 이름 틀림·DB 잠김)에서도
     # 지난 실행의 파일이 새것처럼 남지 않는다.
     sink = _Sink(None if args.output is None else Path(args.output))
