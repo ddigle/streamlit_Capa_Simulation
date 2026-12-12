@@ -564,14 +564,16 @@ def test_the_copy_button_declared_before_the_guest_runtime_still_stands_in_the_w
     assert any("화면에 오류가 났습니다" in str(error.value) for error in guest.error)
 
 
-def _module_level_registration(path: Path) -> ast.Call:
-    """`path` 머리의 Components v2 등록 대입 하나(`X = st.components.v2.component(…)`)."""
+def _module_level_registration(path: Path, target: str | None = None) -> ast.Call:
+    """`path` 머리의 Components v2 등록 대입 하나(`X = st.components.v2.component(…)`) — `target` 을
+    주면 그 이름에 대입한 것만 센다(주인 파일에는 손님이 다시 선언하지 않는 등록도 있다)."""
     found = [
         statement.value
         for statement in ast.parse(path.read_text(encoding="utf-8")).body
         if isinstance(statement, ast.Assign)
         and isinstance(statement.value, ast.Call)
         and ast.unparse(statement.value.func).endswith("components.v2.component")
+        and (target is None or [ast.unparse(name) for name in statement.targets] == [target])
     ]
     assert len(found) == 1, path
     return found[0]
@@ -582,7 +584,7 @@ def test_the_guest_redeclares_the_copy_button_under_the_owner_name_and_text() ->
     이름 · 같은 글이다 — 이름이 갈리면 먼저 들인 쪽 단추가 손님 등록부에서 제 이름을 찾지 못한다(위
     시험이 그 거동을 본다). 이름 글자는 두 벌이라 여기서 맞댄다 — 주인이 이름 상수를 내주면 손님이
     그것을 읽고 이 맞댐은 걷는다."""
-    owner = _module_level_registration(Path(diagnostic_copy.__file__))
+    owner = _module_level_registration(Path(diagnostic_copy.__file__), "_COPY")
     guest_tree = ast.parse(GUEST_SCRIPT.read_text(encoding="utf-8"))
     guest = _module_level_registration(GUEST_SCRIPT)
     names = {
