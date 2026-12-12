@@ -341,4 +341,6 @@ def test_the_real_registry_runs_against_this_repository(capsys: pytest.CaptureFi
     """저장소 등록부 그대로 — 앞 커밋과 견줘도 머리 한 줄이 서고 보드 대기 줄은 지금대로 실린다."""
     assert picker.main(["--since", "HEAD~1"]) == 0
     head = capsys.readouterr().out.splitlines()[0]
-    assert head.startswith("이번 확인 줄 ") and "보드 대기 " in head
+    registry = picker.load_registry(PROJECT_ROOT / picker.REGISTRY)
+    pending = any(item["audit"]["state"] == picker.PENDING for item in registry["items"])
+    assert head.startswith("이번 확인 줄 ") and ("보드 대기 " in head) == pending
