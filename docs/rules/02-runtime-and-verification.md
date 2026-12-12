@@ -194,11 +194,11 @@ Python은 **3.10.11 64-bit** 고정이고 실행은 `.venv`를 쓴다. 아래 Po
 `review_sample_*.py`, 문서 `docs/review_sample.md`. 가이드 예시판 시드도 이것이다 — git 작업 트리 안은 거절),
 `scripts/sso_mock_idp.py`(개발용 가짜 통합인증 IdP — 키를 메모리에만 만들고 form_post 로 id_token 을 보내 `capa_server.py` 의 로그인을
 끝까지 돌린다. 운영 `APP_ENV`·루프백 밖은 거절, `docs/sso_setup.md` 8장),
-`scripts/s3_mock_store.py`(개발 · 시험용 가짜 S3 — 서명을 검증하며 객체 GET · PUT · HEAD · DELETE · 목록을 메모리로 받고 실제 `aws` 1.46.3 도 붙는다 — 접속 명단 · DB 동기화 시험, `docs/sso_setup.md` 8장, 루프백만),
+`scripts/s3_mock_store.py`(개발 · 시험용 가짜 S3 — 서명을 검증하며 객체 GET · PUT · HEAD · DELETE · 목록을 메모리로 받고 실제 `aws` 1.46.3 도 붙음 — 접속 명단 · DB 동기화 시험, `docs/sso_setup.md` 8장, 루프백만),
 `scripts/container_start.py`(C-DEP 이미지 `CMD` — 맨 앞에서 포트를 잡고(임시 응답 `container_stage.py`) 프로필 · 점검 · 설치 · `managed` 면 두 DB 받기 뒤 앱이 된다. 어떤 실패에도 앱을 띄우되 DB 받기만 예외다 — `docs/objectstore_setup.md`),
 `scripts/sync_object_storage.py`(두 DB 정본 도구 — 사내 PC 의 이관 `init` · 사본 `fetch-copy` · 세대 `generations` · `rollback`, 컨테이너의 `boot-pull`.
 `rollback` · `init` · `fetch-copy` · `prune` 은 끝에 감사 조각 한 줄을 버킷 `audit/v1/tool/` 에 올리고 `audit-list` 는 날짜 · 달의 감사 조각 수만 찍는다),
-`scripts/build_page_guide.py`(따라하기 가이드 생성기 — 앱 사본을 `127.0.0.1`·8552 부터에 띄워 찍고 원고·사내 덮어쓰기와 한 파일
+`scripts/build_page_guide.py`(따라하기 가이드 생성기 — 앱 사본을 `127.0.0.1`·8552 부터 띄워 찍고 원고·사내 덮어쓰기와 한 파일
 HTML 로 묶는다. `--example` 은 `git archive` 사본 + 검수용 합성 샘플 시드 `scripts/generate_review_sample.py`, `--internal`(사내판 —
 2026-11-02 부터 쉼)은 런북 6-3 사본 트리에서만 돌고 사본 두 DB 지문이 앞뒤로 같아야 한다. 결과는 늘 저장소 밖 `--dist` — 부품은 `page_guide_core.py`·
 `page_guide_capture.py`·`page_guide_helpers.js`), `scripts/check_page_guide.py`(가이드 점검기 — 덮어쓰기·매개값·촬영 결과를
@@ -208,7 +208,7 @@ HTML 로 묶는다. `--example` 은 `git archive` 사본 + 검수용 합성 샘�
 `origin/main` 과 다르면 멈춘다 — `--no-tag` 시험 빌드는 알리기만 한다. 같은 stamp 의 태그가 이미 있어도, 런북 7장 압축본 기대의 화면 확인 수가
 `check_deploy_screens.py` 항목 수와 달라도 ZIP 을 쓰기 전에 멈춘다.
 `--split <ZIP> [--parts N]` 은 다 만든 ZIP 을 조각으로 나누고 메일 본문 파일 `.mail.txt` 를 곁에 쓴다).
-빌더의 화면 확인 수 대조는 `--no-tag` 빌드도 멈춘다(같은 stamp 태그 검사는 태그를 남기는 빌드만) — 런북 7장 A 표 대조 시험(`tests/test_check_deploy_screens.py`)은
+빌더의 화면 확인 수 대조는 `--no-tag` 빌드도 멈춘다(같은 stamp 태그 검사는 태그 남기는 빌드만) — 런북 7장 A 표 대조 시험(`tests/test_check_deploy_screens.py`)은
 7장을 그 배포의 기록으로 두려고 `ITEMS` 의 앞머리이기만 해도 통과하므로, 낡은 7장으로 다음 배포를 만드는 것은 빌더가 막는다.
 `scripts/build_site_index.py`(GitHub Pages 자료 목록 — `site/catalog.json` 으로 뿌리 `index.html` 을 쓴다, `--check` 는 다르면 실패).
 `scripts/build_module_index.py`(모듈 색인 — 추적 소스 모듈(app.py · app_pages/ · src/capa_simulation/, __init__ 뺌)의 경로 전체를 `docs/reference/module_index.md` 로 쓴다, `--check` 는 다르면 실패. 모듈을 더하거나 옮기거나 지우면 돌려 함께 커밋한다).
