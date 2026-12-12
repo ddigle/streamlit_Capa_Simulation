@@ -1555,12 +1555,13 @@ uv run --no-sync python scripts/run_deploy_checks.py --database "$e2e\data\capa_
 
 - **일부만** — 같은 줄 끝에 `--steps <키>,<키>`(키는 위 · `--list` 첫 칸 · 7장이 이번 몫을 적는다). 차례는 준 차례가 아니라 묶음 차례다.
 - **나눠 치기 — 30분 한도.** 사내 백그라운드 실행은 30분이면 죽는다(0-2). 실데이터에서는 `--list` 어림의 합이 30분을 넘으므로 처음부터 위
-  줄의 `--output` 을 바꾸고 끝에 `--steps` 를 붙여 조각으로 나눠 친다 — ① `--steps counts,real --output $HOME\deploy-checks-1.md` ②
-  `--steps revisions,upeh --output $HOME\deploy-checks-2.md` ③ `--steps screens --output $HOME\deploy-checks-3.md`(7장이 HOME 시간을 부르면 ④
-  `--steps home --output $HOME\deploy-checks-4.md`). 한 조각이 끝난 뒤 다음 조각을 친다(같은 사본을 동시에 열지 않는다). **조각마다 `--output`
-  을 달리한다** — 같은 `--output` 이면 요약이 그 실행의 단계만으로 다시 쓰여 앞 조각의 단계 표가 사라진다. 조각을 나누는 꼴은 지난 리뷰
+  줄의 `--output` 을 바꾸고 끝에 `--steps` 를 붙여 `--list` 어림 끝이 30분 안인 조각으로 나눠 친다 —
+  ① `--steps counts,revisions,upeh --output $HOME\deploy-checks-1.md` ② `--steps real --output $HOME\deploy-checks-2.md`
+  ③ `--steps screens --output $HOME\deploy-checks-3.md`(7장이 HOME 시간을 부르면 ④ `--steps home --output $HOME\deploy-checks-4.md`).
+  한 조각이 끝난 뒤 다음 조각을 친다(같은 사본을 동시에 열지 않는다). **조각마다 `--output` 을 달리한다** — 같은 `--output` 이면 요약이 그 실행의 단계만으로 다시 쓰여 앞 조각의 단계 표가 사라진다. 조각을 나누는 꼴은 지난 리뷰
   전문의 묶음 단계 표 「초」 칸을 보고 7장이 바꿀 수 있다. 끊겼으면 그 조각 요약의 단계 표에서 `남음` · `도는 중` 인 키만 새 `--output`
-  (`deploy-checks-1b.md` 처럼)으로 다시 친다.
+  (`deploy-checks-1b.md` 처럼)으로 다시 친다. 한 키만으로 30분을 넘겨 다시 끊기면(어림 끝이 30분을 넘는 `home` 따위) 더 치지 않고 그 조각 줄을
+  4-3 `pytest` 처럼 사용자의 별도 PowerShell 창 몫으로 준다 — 에이전트는 그 `--output` 요약을 읽는다.
 - **기다리기** — 단계가 끝날 때마다 요약을 통째로 다시 쓴다. 요약 머리의 상태 줄이 진행 중 · 끝 · 끊김 · 멈춤을 말한다. 묶음 종료는 0(모든
   단계 종료 0) · 1(끝까지 돌았으나 0 이 아니거나 안 한 단계가 있음 — 요약에 까닭) · 2(돌기 전에 멈춤)다. 기다리는 동안 다른 일(4-5 · 리뷰 전문
   초안)을 한다.
@@ -1575,6 +1576,7 @@ uv run --no-sync python scripts/run_deploy_checks.py --database "$e2e\data\capa_
   `## 사본 E2E`)에 **고치지 않고** 붙이고, 압축본 줄은 블록마다 5장대로 옮긴다(`A` · `8-2W` 들 · `6-3a` · `7-8` · `6-3` · `8장`). 요약 자체의
   단계 줄(키 · 종료 · 초 · 요지)은 전문 머리에 그대로 둔다 — 조각으로 나눴으면 조각 차례대로 모두.
 - **사용자 몫** — 요약이 「사용자 몫」 으로 적은 줄은 처음부터 사용자의 별도 PowerShell 창이다(6장 표). 그 결과 파일에서 5장이 옮기라는 줄만 옮긴다.
+  `screens` · `home` 조각(사본 앱이 같은 사본을 쥐고 마이그레이션한다)과 같은 때 치게 하지 않는다 — ① · ② 조각과 함께나 묶음이 끝난 뒤에.
 - 단계 스크립트를 직접 치지 않는다 — `inspect_db_counts.py` · `inspect_wf_division.py` · `inspect_real_data_checks.py` · 저장소 꼴
   `check_deploy_screens.py` 는 인자를 빠뜨리면 저장소 `data\` 를 열어 권한 템플릿이 deny 로 막는다(WF 구분 확인을 7장이 부르는 배포는 6장 표). DB 를 열지 않는 `--list` · `--check-summary`
   와 새 화면 판(아래 — `--ui web` 을 첫 인자로)만 따로 쳐도 된다. 6-3 a · b 를 묶음 밖에서 한 번 더 볼 때는 6-3 4) 의 사본 꼴 줄이다.
@@ -3538,7 +3540,7 @@ uv run --no-sync python scripts/inspect_wf_division.py --database "$e2e\data\cap
 **확인 묶음(6-2)의 한 단계로 돈다** — 받은 사본(6-4 「사본 받기」)으로, 사용자 앱을 끄지 않고. 에이전트가 6-2 의 한 줄을 치면 묶음이 이
 스크립트를 두 사본(`--database` · `--equipment-database`)과 정한 블록(`--only`)으로 부른다. 두 DB 를 모두 사본으로 주므로 스크립트는 앱
 프로세스를 보지 않는다. 어느 블록이 묶음에 들고 어느 블록이 「사용자 몫」 인지는 묶음 `--list` 가 찍는 대로다. 8장은 묶음의 `real` 단계다 —
-6-2 「나눠 치기」 의 첫 조각(`--steps counts,real`)에 들고, 8장만 다시 칠 때는 아래 줄이다(`--output` 을 앞 조각과 달리한다 — 6-2).
+6-2 「나눠 치기」 의 둘째 조각(`--steps real`)이고, 8장만 다시 칠 때는 아래 줄이다(`--output` 을 앞 조각과 달리한다 — 6-2).
 
 ```powershell
 Set-Location <저장소>
