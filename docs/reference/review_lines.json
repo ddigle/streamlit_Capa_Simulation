@@ -2859,14 +2859,14 @@
    "keys": [
     "review:pytest4"
    ],
-   "kind": "open",
-   "waits": "⑥ 관문 흔들림이 다시 나는지",
-   "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
+   "kind": "guard",
+   "catches": "사내 Windows 넷 동시 관문에서 시험이 다 모였나(합) · 실패한 조각이 흔들림인지 늘 나는 결함인지",
+   "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
    "why": "TODO ⑥ 「관문 흔들림이 다시 나는지」(202612110030 리뷰 몫). 답이 오면 「합」(사내 Windows 에서 시험이 다 모였나)만 남기고 관문 ok 로 접는다",
    "fold": "value",
    "audit": {
-    "verdict": "남김-열린 물음",
+    "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
    "answers": []
