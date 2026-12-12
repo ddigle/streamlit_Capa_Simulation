@@ -4366,10 +4366,9 @@ def test_the_film_repeats_after_loading_in_6_49() -> None:
 def test_the_closeout_pictures_were_received_in_v1_57() -> None:
     """v1.57 — 그다음 판 물음 · 오래된 답 대기 보드(2026-12-08)의 그림 카드 일곱(6-42 넷 ·
     6-46 셋)이 모두 (가) 「좋음」 이라 두 절 머리의 「그림 확인 전」 을 「그림 보드에서 받음」
-    으로 고쳐 썼다(PRC-07). 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.56 시험에서 옮김)."""
+    으로 고쳐 썼다(PRC-07). 8장 판 기록이 함께 선다(판 머리는 v1.56 시험에서 옮겨 왔고 v1.58
+    시험으로 옮김)."""
     document = _text()
-    head = document.split("\n## 1. ")[0]
-    assert "판 v1.57" in head and "마지막 갱신일: 2026-12-08" in head
     section = _chapter(document, 6)
     cards = {
         "6-42": ("6-43", ("screens-hide", "screens-address", "screens-exec-head", "screens-rest")),
@@ -4386,3 +4385,47 @@ def test_the_closeout_pictures_were_received_in_v1_57() -> None:
     v157 = history[history.index("- **v1.57 — 2026-12-08.**") :]
     for phrase in ("6-42", "6-46", "PRC-07", "test_the_closeout_pictures_were_received_in_v1_57"):
         assert phrase in v157, phrase
+
+
+def test_the_react_rule_lines_join_the_rules_in_v1_58() -> None:
+    """v1.58 — React 개편 1차 결과판에서 지은 entry 의 규칙 줄 열여덟(다섯은 지은 꼴대로 고쳐 씀)과
+    리드가 받은 탭 여럿 닫기 꼴 하나를 맞는 규칙 자리에 넣었다(결정 보드 12-12 — 넣는 만큼 규칙집
+    크기 상한을 올림). 지금 앱과 갈리는 줄은 「React 판」 으로 범위를 적고, 4장 알림창 · 풍선 지연
+    줄에 React 판 값이 선다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.57 시험에서 옮김)."""
+    document = _text()
+    head = document.split("\n## 1. ")[0]
+    assert "판 v1.58" in head and "마지막 갱신일: 2026-12-12" in head
+    rules = {rule.id: rule for rule in _rules()}
+    acc01 = rules["UI-ACC-01"]
+    assert "역할 네 벌" in acc01.text and "단계 토큰 셋(촘촘 27 · 보통 30 · 넉넉 34)" in acc01.text
+    assert "31px 표" in acc01.fields["예외"][0] and "HOME 월 축 표" in acc01.fields["예외"][0]
+    con03 = rules["UI-CON-03"]
+    assert "표 머리 줄은 본문 줄과 같은 높이" in con03.text
+    assert "편집 표 칸 꼴" in con03.fields["범위"][0]
+    assert "설비 마스터 두 줄 머리는 42 · 줄 34" in con03.fields["예외"][0]
+    assert "one-side-rows (나)" in rules["UI-DAT-06"].fields["예외"][0]
+    inp02 = rules["UI-INP-02"]
+    assert "Shift+F10" in inp02.text and "`keyScan.test.ts`" in inp02.fields["그물"][0]
+    lay02 = rules["UI-LAY-02"]
+    assert "조건 카드의 저장 단추로만" in lay02.text and "공용 공정 몫을 쓰지 않는다" in lay02.text
+    lay09 = rules["UI-LAY-09"]
+    assert "공정 Capa 상세 산출 근거 옆 판" in lay09.fields["범위"][0]
+    assert "`frontend/src/ui/SidePane.test.tsx`" in lay09.fields["그물"][0]
+    nav04 = rules["UI-NAV-04"]
+    assert "닫힌 지 0.3초 안에" in nav04.text and "줄 끝 ⓘ" in nav04.text
+    assert "React 판에는 이 대가가 없다" in nav04.fields["예외"][0]
+    assert "title 이 함께 뜨나" in nav04.fields["판단"][0]
+    assert "tipTitleOverlap.test.tsx" in nav04.fields["그물"][0]
+    ntf01 = rules["UI-NTF-01"]
+    assert "시계를 멈추고" in ntf01.text and 'aria-atomic="false"' in ntf01.text
+    assert "「모두 닫기」 는 지금 탭 하나를 남기고" in rules["UI-STA-02"].text
+    values = _chapter(document, 4)
+    assert "마우스 위 멈춤" in values and "이어 가기 0.3초" in values
+    history = _chapter(document, 8)
+    v158 = history[history.index("- **v1.58 — 2026-12-12.**") :]
+    for phrase in (
+        "165,329 → 167,606",
+        "PRC-08",
+        "test_the_react_rule_lines_join_the_rules_in_v1_58",
+    ):
+        assert phrase in v158, phrase
