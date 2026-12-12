@@ -59,6 +59,15 @@ describe('팝업 이름 · 닫기 한 길', () => {
         .map(() => name),
     )
     expect(off).toEqual([])
+    // 가리키는 id 를 그 파일의 제목(h2)이 단다 — 짝이 없으면 이름 없는 팝업이 된다.
+    const unpaired = titled.flatMap((name) => {
+      const body = code(name)
+      return dialogTags(body)
+        .map((tag) => /\saria-labelledby=(\{[^}]+\}|"[^"]+")/.exec(tag)?.[1] ?? '')
+        .filter((value) => !value || !body.includes(`<h2 id=${value}`))
+        .map((value) => `${name} ${value}`)
+    })
+    expect(unpaired).toEqual([])
     // 밖 목록은 지금 실제로 <dialog> 를 그리는 소스다(낡은 예외를 남기지 않는다).
     for (const name of UNTITLED) expect(dialogTags(code(name)).length).toBeGreaterThan(0)
   })
