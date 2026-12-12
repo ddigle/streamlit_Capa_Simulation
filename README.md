@@ -411,16 +411,15 @@ Copy-Item docs\internal_claude_settings.json .claude\settings.json
 New-Item -ItemType Directory review -Force
 ```
 
-- `.claude/settings.json` 은 사내 에이전트가 `review/` 밖을 고치지 못하게 막고, 실화면 그림 파일(png · jpg 등)을 `Read` 로 열지
-  못하게 막습니다. 실데이터 · 사본 · 백업 폴더(저장소 `data/` · `e2e_copy` · `capa-copy` · `deploy_backup`)도 `Read` · 셸의 읽는
-  꼴로 열지 못하게 막습니다. `review/` 는 리뷰 문서 자리이고, 에이전트가 읽는 사내 결과는 사용자가 준 `--output` 파일(이 폴더들
-  밖)뿐입니다.
-- 사내 DB 를 여는 스크립트(실데이터 확인 `inspect_real_data_checks.py` · `inspect_wf_division.py` · 7-8 개수 세기 `inspect_db_counts.py` · 원천 CSV 견줌 `inspect_source_csv.py` · 사본 점검 세 줄 — 런북 6-3 a · b 의
-  `inspect_revision_calculations.py` · `benchmark_home.py` · `benchmark_upeh_assumption.py` · 화면 확인 `check_deploy_screens.py` · 버킷 명령
-  `sync_object_storage.py`)는 템플릿에 allow 가 없고, 런북 꼴(`uv run --no-sync python scripts/…`)의 줄은 deny 로 막습니다(2026-11-11 — 사내 DB 를
-  Claude 가 읽지 않는다. 사용자가 고정한 auto 모드는 allow 가 없어도 묻지 않고 통과시킬 수 있어서입니다). 사용자가 Claude 밖의 별도 PowerShell
-  창에서 치고, 에이전트는 `--output` 파일만 읽습니다(런북 0장). 열어 둔 것은 압축본을 다시 세는 `inspect_real_data_checks.py --check-summary`(DB 를
-  열지 않는다) 하나이고, 화면 확인의 항목 목록 `--list` 는 deny 밖입니다.
+- `.claude/settings.json` 은 사내 에이전트가 `review/` 밖을 고치지 못하게 막고, 실데이터 · 사본 · 백업 폴더(저장소 `data/` · `e2e_copy` ·
+  `capa-copy` · `deploy_backup`)를 `Read` · 셸의 읽는 꼴로 열지 못하게 막습니다. `review/` 는 리뷰 문서 자리이고, 에이전트가 읽는 사내
+  결과는 스크립트가 쓴 `--output` 파일(이 폴더들 밖)과 앱 화면입니다.
+- 경계(2026-12-12 — 런북 0장): 출력이 개수 · ok/ng 뿐인 스크립트와 앱이 산출한 결과 보기는 에이전트가 직접 합니다 — 확인 묶음
+  `run_deploy_checks.py`(런북 6-2)와 사본만 받는 스크립트(6-3 a · b · 새 화면 사본 서버 · 지문 도구 — `fp_api.py` 는 칠 때마다 묻는다)는 allow 입니다. 인자를 빠뜨리면 저장소
+  `data/` 를 여는 단계 스크립트의 직접 줄(`inspect_real_data_checks.py` · `inspect_wf_division.py` · `inspect_db_counts.py` · 저장소 꼴
+  `check_deploy_screens.py`) · 버킷 명령 `sync_object_storage.py` · `duckdb` 즉석 연결은 deny 입니다(사용자가 고정한 auto 모드는 allow 가 없어도
+  통과시킬 수 있어서입니다). 버킷 명령처럼 자격 증명이 드는 줄은 사용자가 Claude 밖의 별도 PowerShell 창에서 칩니다. 압축본을 다시 세는
+  `--check-summary` 와 화면 확인 `--list` 는 DB 를 열지 않습니다.
 - 사내 적용 세션은 기본 Sonnet 으로 띄웁니다. Opus 가 필요한 네 구간에서는 에이전트가 멈추고 `/model opus` 를 청합니다(런북 0-2).
 - 둘 다 배포가 **보존**하므로 다음 ZIP 이 덮지 않습니다. 템플릿이 바뀌면 그때 다시 복사합니다.
 - 사내 에이전트 세션은 auto·bypass(권한 건너뛰기) 모드로 띄우지 않습니다 — 템플릿의 방어선은 사람이 승인 프롬프트를 읽는
@@ -879,7 +878,7 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 | `docs/wsl_dev_environment.md` | 사외 개발 자리(데스크탑 WSL) 준비·명령·앱 띄우기·배포 |
 | `docs/review_sample.md` | 검수용 합성 샘플 — 만드는 법 · 만드는 것(시나리오 · 공식버전 · 설비 DB · 모듈 견본) · 이야기 칸 · 끝 점검 · 앱 띄우기 |
 | `docs/dual_env_workflow.md` | 사외·사내 두 환경의 역할과 작업 절차, 코드 밖 산출물(가이드는 사외 완성 — 사외 뼈대 · 사내 완성은 쉼), 리뷰 양식(사람이 옮겨 적는 압축본 `review/<stamp>.md` + 사내에 남는 전문 `.full.md`) |
-| `docs/internal_update_runbook.md` | 사내에서 배포 ZIP 을 받아 적용하는 한 번의 작업 런북 — 기본 Sonnet · Opus 구간 넷(0-2)·사내 DB 를 여는 줄은 사용자 별도 창(0장)·실 DB 사본 확인(6-3)·실데이터 확인(8장) 포함. 사내 탐색(9장)은 걷었고 따라하기 가이드 사내판 만들기(10장)는 쉼 |
+| `docs/internal_update_runbook.md` | 사내에서 배포 ZIP 을 받아 적용하는 한 번의 작업 런북 — 기본 Sonnet · Opus 구간 넷(0-2)·에이전트 직접 확인 경계(0장)·실 DB 사본 확인(6-3)·실데이터 확인(8장) 포함. 사내 탐색(9장)은 걷었고 따라하기 가이드 사내판 만들기(10장)는 쉼 |
 | `docs/bigdataquery_webide_setup.md` | 사내 WebIDE 에서 BigDataQuery 조회를 여는 설치·로그인·계정 · CUSTOM 원천 표 설정 |
 | `docs/sso_setup.md` | C-DEP 운영 서버의 통합인증(SSO) — 흐름·접속 명단·로그인 유지와 갱신·환경변수·서명 인증서·첫 배포 순서·진단 창구·가짜 IdP 로 개발 |
 | `docs/objectstore_setup.md` | 사내 오브젝트 스토리지 연동 절차 |
@@ -889,7 +888,7 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 | `docs/equipment_ui_codex_review.md` | 가용설비 현황 개편 후보안(검토 기록) |
 | `docs/module_guide.md` | 모듈 지침서 — 동료(담당자)의 에이전트가 받는 것. 자리·`module.json`·`module_api` v1·점검 규칙·Git 운영 |
 | `docs/module_colleague_guide.md` | 모듈 담당자(사람)용 안내서 — 비전문 동료가 읽는 쉬운 말 판. 할 수 있는 것·첫 지시·하루 흐름(가지 → PR)·에이전트에게 말하는 법·막힐 때. 규칙의 정본은 지침서. 한 파일 HTML 판은 `site/module-guide/index.html` |
-| `docs/internal_claude_settings.json` | 사내 `.claude/settings.json` 템플릿(6단계 — 배포 적용 에이전트용, 그림 파일 · 실데이터 · 사본 · 백업 폴더 읽기도 막는다) |
+| `docs/internal_claude_settings.json` | 사내 `.claude/settings.json` 템플릿(6단계 — 배포 적용 에이전트용, 실데이터 · 사본 · 백업 폴더 읽기도 막는다) |
 | `src/capa_simulation/guides/` | 화면별 `Guide` 원문(Markdown) |
 | `static/guides/howto/` | 따라하기 가이드 합성 예시판(한 파일 HTML — 뼈대는 `src/capa_simulation/guides/howto/`, 만들기는 `scripts/build_page_guide.py --example`) |
 | `config/data_contract.json` | Core Data 78컬럼 계약 |
