@@ -380,11 +380,27 @@ def test_flags_off_nothing_new_is_built_or_wired() -> None:
     for hook in ("    if (SELECT_PANE) schedulePane()\n", "    if (DISTANCE) showDistance()\n"):
         assert hook in _between("  function markSelection() {", "  const overlaps = ")
     fit = _between("  function fitToolbar() {", "\n  }\n")
-    assert "for (const step of FAB && leadSlot ? LEAD_FIT_STEPS : steps) {" in fit
-    names = ("select-pane", "sle-selpane", "sle-distance", "sle-measure")
-    for name in (*names, "sle-lead", "sle-host-off", "is-host-save", "is-hfit1"):
+    lead = "const lead = FAB && leadSlot !== null && leadSlot.assignedElements().length > 0"
+    assert lead in fit
+    assert "toolbar.classList.toggle('has-lead', lead)" in fit
+    assert "for (const step of lead ? LEAD_FIT_STEPS : steps) {" in fit
+    names = ("select-pane", "sle-selpane", "sle-distance", "sle-measure", "sle-lead")
+    for name in (*names, "sle-host-off", "is-host-save", "is-hfit1", "is-hfit2", "has-lead"):
         assert name not in HTML and name not in CSS
     assert "slot" not in HTML
+
+
+def test_a_lead_toggle_in_the_fab_toolbar_folds_before_a_second_line() -> None:
+    """FAB 보기 도구 줄 왼쪽 끝에 「배치 편집」 켜기가 비친 동안(`has-lead`)은 그 몫만큼 접는 차례가
+    늘어난다 — ① 다음 「단축키」 · 「화면 고정」 아이콘만(미확인 대수 글보다 먼저), ② · ③, 찾기 칸
+    최소 폭 100, 그래도 넘치면 ⑥. ⑥ 에서는 찾기 칸이 120 에서 제 폭까지만 넓어져 첫 줄이 다시
+    접히지 않는다. 켜기가 비치지 않으면 FAB 보기 차례 그대로다."""
+    steps = "['is-fit1', 'is-hfit1', 'is-fit2', 'is-fit3', 'is-hfit2', 'is-fit6']"
+    assert f"  const LEAD_FIT_STEPS = {steps}\n" in JS
+    assert "  const FIT_STEPS = ['is-fit1', 'is-fit2', 'is-fit3', 'is-fit6']\n" in JS
+    css = _between("  const REFORM_CSS = `", "\n`\n")
+    assert ".sle-toolbar.has-lead.is-hfit2:not(.is-fit6) > .sle-find { min-width: 100px; }" in css
+    assert ".sle-toolbar.has-lead.is-fit6 > .sle-find { flex: 1 1 120px; max-width: 200px; }" in css
 
 
 def test_save_row_hands_apply_and_reset_to_the_screen_row() -> None:

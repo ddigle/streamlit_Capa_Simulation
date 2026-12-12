@@ -3952,6 +3952,8 @@ export default function (component) {
 .sle-toolbar.is-hfit1:not(.is-fit6) .sle-keys-toggle-word, .sle-toolbar.is-hfit1:not(.is-fit6) .sle-lock-word {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
+.sle-toolbar.has-lead.is-hfit2:not(.is-fit6) > .sle-find { min-width: 100px; }
+.sle-toolbar.has-lead.is-fit6 > .sle-find { flex: 1 1 120px; max-width: 200px; }
 `
   if (EVEN_GAP || SELECT_PANE || DISTANCE || SAVE_ROW) adoptReformCss()
   function adoptReformCss() {
@@ -11009,15 +11011,19 @@ export default function (component) {
   const FIT_STEPS = ['is-fit1', 'is-fit2', 'is-fit3', 'is-fit6']
   const EDIT_FIT_STEPS = ['is-efit1', 'is-fit6']
   const VIEW_FIT_STEPS = ['is-vfit1', 'is-fit6']
-  // 저장 줄 깃발(FAB 보기) — 첫 줄 왼쪽 끝에 켜기가 비친 몫만큼 ⑥ 앞에 「단축키」 · 「화면 고정」 을 아이콘만으로 접는 단계(`is-hfit1`)를
-  // 둔다(편집 ① 과 같은 꼴 — 두 줄로 접혀 도면이 내려가지 않게).
-  const LEAD_FIT_STEPS = ['is-fit1', 'is-fit2', 'is-fit3', 'is-hfit1', 'is-fit6']
+  // 저장 줄 깃발(FAB 보기 · 첫 줄 왼쪽 끝에 켜기가 비친 동안 — `has-lead`) — 켜기 몫만큼 접는 차례를 늘려 두 줄로 접혀 도면이
+  // 내려가지 않게 한다: ① 다음 「단축키」 · 「화면 고정」 을 아이콘만으로(`is-hfit1` — 편집 ① 과 같은 꼴, 미확인 대수 글보다 먼저),
+  // ② · ③, 「설비 찾기」 칸 최소 폭 120 → 100(`is-hfit2`), 그래도 넘치면 ⑥. ⑥ 에서는 찾기 칸이 120 에서 제 폭(200)까지 남는 몫만
+  // 넓어진다 — 켜기 · 제목 · 찾기 · 확대 묶음이 첫 줄 하나에 남는다(세 줄로 접히지 않게). 켜기가 비치지 않으면 FAB 보기 차례 그대로다.
+  const LEAD_FIT_STEPS = ['is-fit1', 'is-hfit1', 'is-fit2', 'is-fit3', 'is-hfit2', 'is-fit6']
   function fitToolbar() {
     toolbar.classList.remove(...FIT_STEPS, ...EDIT_FIT_STEPS, ...VIEW_FIT_STEPS)
-    toolbar.classList.remove('is-hfit1')
+    toolbar.classList.remove('is-hfit1', 'is-hfit2')
+    const lead = FAB && leadSlot !== null && leadSlot.assignedElements().length > 0
+    toolbar.classList.toggle('has-lead', lead)
     if (!toolbar.clientWidth) return
     const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : VIEW_FIT_STEPS
-    for (const step of FAB && leadSlot ? LEAD_FIT_STEPS : steps) {
+    for (const step of lead ? LEAD_FIT_STEPS : steps) {
       if (toolbar.scrollWidth <= toolbar.clientWidth) return
       toolbar.classList.add(step)
     }
