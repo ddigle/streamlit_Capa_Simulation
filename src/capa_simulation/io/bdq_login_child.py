@@ -51,7 +51,13 @@ Connection failed: HTTP Response Code :」). 그래서 OS 가 낸 연결 단계 
 속성 · 꾸러미에서 이름을 찾는 늦은 import)이나 막은 동안 불린 모듈(pandas 따위)이 정한 「`pyarrow`
 없음」 에 기대 나는 실패는 그 선 뒤에서 나고, 지금 규칙대로 거절 · 확인 못 함이다. 단계 줄의 끝
 칸 `load` 가 어느 길로 갔는지다(`light` · `full` — 전체로 돌아가면 `import` 단계 줄을 `full` 로 한
-번 더 낸다).
+번 더 낸다 — 부르는 쪽이 앞 줄의 `light` 를 보고 「light→full」 로 가른다).
+
+**패키지 자리**(`place` — 단계 줄 맨 끝 칸). 패키지를 불러오기 전에 맨 위 이름의 자리
+찾기(`find_spec` — 패키지 코드를 돌리지 않는다)로 그 꾸러미 파일이 어느 자리에 있는지 낱말 하나로
+가른다(`package_place`) — 이미지 기본(`image` — 이 파이썬 `sys.prefix` 의 site-packages) · 사용자
+설치(`user` — 사용자 site) · 그 밖(`other`), 못 찾으면 `-`. 경로는 내지 않는다(사내 경로 · 계정
+이름을 품을 수 있다).
 """
 
 from __future__ import annotations
@@ -61,10 +67,12 @@ import importlib
 import importlib.util
 import os
 import re
+import site
 import socket
 import sys
+import sysconfig
 import types
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 
 MARKER = "capa-bdq-login"
 # 단계 줄 — 표지와 다른 머리(표지 줄 머리는 `MARKER` 뒤 공백이라 겹치지 않는다).
@@ -81,6 +89,13 @@ VERSION_TEXT = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+!_-]{0,39}")
 LOAD_LIGHT = "light"
 LOAD_FULL = "full"
 STEP_LOADS = (LOAD_LIGHT, LOAD_FULL)
+# 단계 줄 맨 끝 칸 `place` — 패키지 꾸러미가 있는 자리(이미지 기본 · 사용자 설치 · 그 밖), 못 찾으면
+# `PLACE_UNKNOWN`.
+PLACE_IMAGE = "image"
+PLACE_USER = "user"
+PLACE_OTHER = "other"
+STEP_PLACES = (PLACE_IMAGE, PLACE_USER, PLACE_OTHER)
+PLACE_UNKNOWN = "-"
 # 가벼운 길을 가는 설치 판 하나 — 판 하위 꾸러미 `__init__` 과 `server_auth` 의 짜임을 사내에서
 # 본 판이다.
 LIGHT_VERSION = "2.5.0"
@@ -261,10 +276,82 @@ def loaded_version(name: str, fallback: str) -> str:
     return version_text(value) if isinstance(value, str) and value else fallback
 
 
-def step_line(stage: str, versions: Mapping[str, str], load: str = LOAD_FULL) -> str:
-    """단계 줄 하나 — 단계와 판(`VERSION_PACKAGES` 차례), 끝에 불러온 길(`STEP_LOADS`)."""
+def step_line(
+    stage: str, versions: Mapping[str, str], load: str = LOAD_FULL, place: str = PLACE_UNKNOWN
+) -> str:
+    """단계 줄 하나 — 단계와 판(`VERSION_PACKAGES` 차례), 끝에 불러온 길(`STEP_LOADS`)과 패키지
+    자리(`STEP_PLACES` · `PLACE_UNKNOWN`)."""
     shown = " ".join(f"{name}={versions.get(name, '-')}" for name in VERSION_PACKAGES)
-    return f"{STEP_MARKER} stage={stage} {shown} load={load}"
+    return f"{STEP_MARKER} stage={stage} {shown} load={load} place={place}"
+
+
+def _real(path: str) -> str:
+    return os.path.normcase(os.path.realpath(path))
+
+
+def _inside(path: str, root: str) -> bool:
+    try:
+        return os.path.commonpath([path, root]) == root
+    except ValueError:  # 드라이브가 다르면 안이 아니다
+        return False
+
+
+def classify_place(location: str, image_roots: Iterable[str], user_roots: Iterable[str]) -> str:
+    """꾸러미 파일 자리 → 낱말 — 그 자리를 품은 가장 긴 뿌리의 갈래(`PLACE_IMAGE` · `PLACE_USER`),
+    어느 뿌리에도 없으면 `PLACE_OTHER`. 경로는 실제 경로로 견준다."""
+    where = _real(location)
+    best, word = -1, PLACE_OTHER
+    for roots, name in ((image_roots, PLACE_IMAGE), (user_roots, PLACE_USER)):
+        for root in roots:
+            if not root:
+                continue
+            real = _real(root)
+            if len(real) > best and _inside(where, real):
+                best, word = len(real), name
+    return word
+
+
+def image_roots() -> list[str]:
+    """이 파이썬의 이미지 기본 설치 자리 — `sys.prefix` 의 site-packages(`sysconfig` 의
+    `purelib` · `platlib` 와 `site.getsitepackages`). 못 읽은 것은 뺀다."""
+    roots: list[str] = []
+    for key in ("purelib", "platlib"):
+        try:
+            roots.append(sysconfig.get_path(key))
+        except Exception:  # 낯선 설치 꼴이어도 자리 낱말 하나가 「그 밖」 이 될 뿐이다
+            continue
+    try:
+        roots.extend(site.getsitepackages())
+    except Exception:  # 옛 가상 환경에는 그 함수가 없다
+        pass
+    return [root for root in roots if isinstance(root, str) and root]
+
+
+def user_roots() -> list[str]:
+    """사용자 설치 자리 — 사용자 site(`site.getusersitepackages`). 못 읽으면 빈 목록."""
+    try:
+        root = site.getusersitepackages()
+    except Exception:  # 사용자 site 를 못 정해도 자리 낱말 하나가 「그 밖」 이 될 뿐이다
+        return []
+    return [root] if isinstance(root, str) and root else []
+
+
+def package_place(name: str = LIGHT_PACKAGE) -> str:
+    """패키지 꾸러미가 있는 자리 낱말(`classify_place`) — 맨 위 이름의 자리 찾기만 하고 패키지
+    코드를 돌리지 않는다. 못 찾거나 읽다 무엇이 나면 `PLACE_UNKNOWN` 이다 — 자리 읽기가 로그인 길을
+    끊지 않게."""
+    try:
+        spec = importlib.util.find_spec(name)
+        if spec is None:
+            return PLACE_UNKNOWN
+        origin = spec.origin if isinstance(spec.origin, str) else ""
+        places = list(spec.submodule_search_locations or ())
+        location = origin if os.path.isabs(origin) else (places[0] if places else "")
+        if not location:
+            return PLACE_UNKNOWN
+        return classify_place(location, image_roots(), user_roots())
+    except Exception:  # 자리를 못 읽어도 진단 칸 하나가 빌 뿐이다
+        return PLACE_UNKNOWN
 
 
 def light_switch_on(environ: Mapping[str, str]) -> bool:
@@ -390,28 +477,29 @@ def run(emit: Callable[[str], object] = _emit) -> str:
     if not account:
         return marker_line("input")
     versions = {name: installed_version(name) for name in VERSION_PACKAGES}
+    place = package_place()
     module: types.ModuleType | types.SimpleNamespace | None = None
     found = light_folder(versions["bigdataquery"], os.environ)
     if found is not None:
-        emit(step_line("import", versions, LOAD_LIGHT))
+        emit(step_line("import", versions, LOAD_LIGHT, place))
         module = load_light(*found)
     load = LOAD_FULL if module is None else LOAD_LIGHT
     if module is None:
-        emit(step_line("import", versions, LOAD_FULL))
+        emit(step_line("import", versions, LOAD_FULL, place))
         # 패키지 초기화가 낼 종류를 모른다 — 무엇이든 로그인 시도 없음.
         try:
             module = importlib.import_module("bigdataquery")
         except BaseException as error:
             return marker_line("import", error=qualified_name(error))
     versions = {name: loaded_version(name, versions[name]) for name in VERSION_PACKAGES}
-    if emit(step_line("login", versions, load)) is False:
+    if emit(step_line("login", versions, load, place)) is False:
         return marker_line("import", error=STEP_UNWRITTEN)
     try:
         module.login()
     except BaseException as error:  # 틀린 비밀번호 · 연결 · 종료 요청까지 모두 종류 이름만 남긴다
         return marker_line("login", error=qualified_name(error), net=is_unreached(error))
     versions = {name: loaded_version(name, versions[name]) for name in VERSION_PACKAGES}
-    emit(step_line("time", versions, load))
+    emit(step_line("time", versions, load, place))
     try:
         answer = module.getTokenTime(account)
     except BaseException as error:  # 남은 시간을 못 재도 로그인 판정은 부르는 쪽 몫이다

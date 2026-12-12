@@ -533,6 +533,45 @@ def test_a_cut_before_sending_shows_its_retry_turn_on_the_status_and_diag_lines(
     assert diag is not None and diag.endswith(" · 다시 시도 3/3")
 
 
+def test_a_memory_kill_after_sending_tails_its_miss_count_on_the_diag_line() -> None:
+    """비밀번호를 보낸 뒤 메모리 한도로 끊긴 자동 시도 — 진단 줄 끝에 그 시도로 센 「확인 못 함
+    n/3」, 마지막 시도는 「확인 못 함(로그인 중 메모리 한도로 끊김)」 이다. 다른 확인 못 함 · 넣기는
+    꼬리가 없다."""
+    stored = login_store.StoredLogin(
+        secret=LoginSecret(ACCOUNT, PASSWORD),
+        cipher="demo-cipher",
+        entered_by="de",
+        entered_at="2026-11-20T08:00:00+09:00",
+        state=login_store.STATE_OK,
+        misses=2,
+    )
+    killed = bdq_login.LoginResult(
+        bdq_login.OUTCOME_UNCONFIRMED,
+        bdq_login.REASON_LOGIN_KILLED,
+        diag=ChildDiag(-9, "SIGKILL", 6.1, "login", place="image"),
+    )
+
+    def status(last: bdq_login.LastAttempt) -> bdq_login.LoginStatus:
+        return bdq_login.LoginStatus(
+            load=login_store.LoadResult(stored),
+            last=last,
+            streak=0,
+            paused=True,
+            stopped_in_process=False,
+        )
+
+    at = "2026-11-20T09:00:00+09:00"
+    seen = status(bdq_login.LastAttempt(at, True, killed, misses=2))
+    diag = bdq_login_admin.diag_line(seen)
+    assert diag is not None and diag.endswith(" · 확인 못 함 2/3")
+    assert "단계 login" in diag.replace("\\", "") and "@image" in diag
+    last = bdq_login_admin.last_line(seen)
+    assert last is not None and "로그인 중 메모리 한도로 끊김" in last
+    plain = status(bdq_login.LastAttempt(at, False, killed))
+    diag = bdq_login_admin.diag_line(plain)
+    assert diag is not None and "확인 못 함" not in diag
+
+
 def test_the_audit_detail_carries_the_retry_turn_the_entry_met() -> None:
     """감사 상세의 `retry` 는 넣기 때 걸려 있던 다시 시도 차례(「n/3」)이고 사건의 허용 키다 —
     없으면 칸이 없다."""

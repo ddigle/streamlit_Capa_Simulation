@@ -21708,6 +21708,12 @@
     {
      "layer": "입출력",
      "module": "io.bdq_login",
+     "function": "diag_tail",
+     "sites": 2
+    },
+    {
+     "layer": "입출력",
+     "module": "io.bdq_login",
      "function": "login_from_form",
      "sites": 1
     },
@@ -21721,7 +21727,7 @@
      "layer": "입출력",
      "module": "io.bdq_login",
      "function": "retry_text",
-     "sites": 7
+     "sites": 5
     },
     {
      "layer": "입출력",

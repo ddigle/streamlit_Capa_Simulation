@@ -83,6 +83,29 @@ def mock_s3() -> Iterator[tuple[MockStore, S3Target]]:
         yield mock, target_of(mock, endpoint)
 
 
+# 같은 시도의 앞뒤 메모리 읽기(합성) — 한도 닿음이 오름 · cgroup OOM 종료가 오름 · 같음 · 앞을 모름.
+ROSE_HITS = (memory_probe.MemoryReading(limit_hits=4), memory_probe.MemoryReading(limit_hits=5))
+ROSE_OOM = (memory_probe.MemoryReading(oom_kill=0), memory_probe.MemoryReading(oom_kill=1))
+SAME_HITS = (memory_probe.MemoryReading(limit_hits=4), memory_probe.MemoryReading(limit_hits=4))
+UNKNOWN_HITS = (memory_probe.MemoryReading(), memory_probe.MemoryReading(limit_hits=5))
+
+
+def memory_reads(
+    monkeypatch: pytest.MonkeyPatch,
+    before: memory_probe.MemoryReading,
+    after: memory_probe.MemoryReading,
+) -> None:
+    """시도마다 하위 앞뒤의 메모리 읽기를 `before` · `after` 로 바꿔 끼운다(실제 cgroup 을 보지
+    않는다 — 앞 · 뒤 · 앞 · 뒤 차례)."""
+    turns = {"n": 0}
+
+    def reading(*_args: object, **_kwargs: object) -> memory_probe.MemoryReading:
+        turns["n"] += 1
+        return before if turns["n"] % 2 else after
+
+    monkeypatch.setattr(memory_probe, "read", reading)
+
+
 class Spawned:
     """로그인 하위 프로세스를 띄운 명령줄 · 환경 · 파이프 인자를 적는다(그대로 띄운다). 표준 입력은
     띄운 뒤 파이프로 가므로 인자에 없다."""
@@ -513,7 +536,9 @@ def test_a_child_that_ends_without_a_marker_keeps_a_diag_without_values(
 def test_a_child_killed_by_a_signal_names_it(
     monkeypatch: pytest.MonkeyPatch, fake: FakeBdq
 ) -> None:
+    """메모리 한도의 증거가 오르지 않은 SIGKILL(앞뒤 한도 닿음 같음)은 그대로 멈춤 갈래다."""
     scene(monkeypatch, "signal_kill")
+    memory_reads(monkeypatch, *SAME_HITS)
     result = bdq_login.attempt_login(ACCOUNT, PASSWORD)
     assert (result.outcome, result.reason) == (
         bdq_login.OUTCOME_REJECTED,
@@ -2229,6 +2254,7 @@ def test_a_failure_after_sending_stops_at_once_even_between_retries(
     clock.advance(bdq_login.CUT_RETRY_SECONDS[0])
 
     scene(monkeypatch, "signal_kill")
+    memory_reads(monkeypatch, *SAME_HITS)
     stopped = _recover()
     assert stopped.attempt is not None and stopped.attempt.result is not None
     assert (stopped.attempt.result.outcome, stopped.attempt.result.reason) == (
@@ -2242,6 +2268,219 @@ def test_a_failure_after_sending_stops_at_once_even_between_retries(
     again = _recover()
     assert again.attempt is not None and again.attempt.skipped == bdq_login.SKIP_STOPPED
     assert fake.logins() == 1
+
+
+def test_only_a_kill_after_sending_with_memory_evidence_is_counted_not_stopped() -> None:
+    """양의 증거만 — SIGKILL(`-9`)로 끝났고 마지막 단계 줄이 비밀번호를 보낸 뒤(`login` ·
+    `time`)이며 같은 시도의 cgroup OOM 종료 수나 한도 닿음 수가 앞뒤 모두 읽혀 올랐을 때만 「확인
+    못 함」 으로 센다. 하나라도 아니거나 모르면 아니다(그대로 멈춤)."""
+    hits = memory_probe.child_memory(*ROSE_HITS)
+    oom = memory_probe.child_memory(*ROSE_OOM)
+    same = memory_probe.child_memory(*SAME_HITS)
+    unknown = memory_probe.child_memory(*UNKNOWN_HITS)
+    assert bdq_login.POST_SEND_STAGES == frozenset({"login", "time"})
+    for stage in sorted(bdq_login.POST_SEND_STAGES):
+        assert bdq_login.killed_after_send(-9, stage, hits)
+        assert bdq_login.killed_after_send(-9, stage, oom)
+    for exit_code, stage, memory in (
+        (-9, "login", same),
+        (-9, "login", unknown),
+        (-9, "login", None),
+        (-9, "import", hits),
+        (-9, "", hits),
+        (-15, "login", hits),
+        (1, "login", hits),
+        (None, "login", hits),
+    ):
+        assert not bdq_login.killed_after_send(exit_code, stage, memory), (exit_code, stage)
+    assert bdq_login.miss_text(1) == "확인 못 함 1/3"
+    assert bdq_login.miss_text(5) == "확인 못 함 3/3"
+    assert bdq_login.diag_tail(0, 2) == " · 확인 못 함 2/3"
+    assert bdq_login.diag_tail(1, 0) == " · 다시 시도 1/3"
+    assert bdq_login.diag_tail(0, 0) == ""
+    assert report_contract.login_reason_text(bdq_login.REASON_LOGIN_KILLED) == (
+        "로그인 중 메모리 한도로 끊김"
+    )
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(
+    ("reads", "outcome", "reason"),
+    [
+        pytest.param(
+            ROSE_HITS,
+            bdq_login.OUTCOME_UNCONFIRMED,
+            bdq_login.REASON_LOGIN_KILLED,
+            id="limit_hits_rose",
+        ),
+        pytest.param(
+            ROSE_OOM, bdq_login.OUTCOME_UNCONFIRMED, bdq_login.REASON_LOGIN_KILLED, id="oom_rose"
+        ),
+        pytest.param(
+            SAME_HITS, bdq_login.OUTCOME_REJECTED, bdq_login.REASON_NO_MARKER, id="no_evidence"
+        ),
+        pytest.param(
+            UNKNOWN_HITS, bdq_login.OUTCOME_REJECTED, bdq_login.REASON_NO_MARKER, id="unknown"
+        ),
+    ],
+)
+def test_a_kill_inside_login_is_unconfirmed_only_with_memory_evidence(
+    monkeypatch: pytest.MonkeyPatch,
+    fake: FakeBdq,
+    reads: tuple[memory_probe.MemoryReading, memory_probe.MemoryReading],
+    outcome: str,
+    reason: str,
+) -> None:
+    """`login()` 안 바깥 SIGKILL(표지 없음) — 같은 시도에 메모리 한도 증거가 올랐으면 「확인 못
+    함(로그인 중 메모리 한도로 끊김)」, 없거나 모르면 지금처럼 「표지 없음」 거절이다. 어느 쪽이든
+    비밀번호는 한 번 갔고 토큰은 그대로다."""
+    scene(monkeypatch, "signal_kill")
+    memory_reads(monkeypatch, *reads)
+    result = bdq_login.attempt_login(ACCOUNT, PASSWORD)
+    assert (result.outcome, result.reason) == (outcome, reason)
+    assert bdq_login.is_memory_kill(result) is (reason == bdq_login.REASON_LOGIN_KILLED)
+    assert result.diag is not None
+    assert (result.diag.exit_code, result.diag.stage, result.diag.error) == (-9, "login", "")
+    assert fake.logins() == 1 and not fake.token_path().is_file()
+
+
+@POSIX_ONLY
+def test_kills_after_sending_with_memory_evidence_pause_and_stop_at_the_miss_limit(
+    monkeypatch: pytest.MonkeyPatch, fake: FakeBdq, mock_s3: tuple[MockStore, S3Target]
+) -> None:
+    """비밀번호를 보낸 뒤 메모리 한도로 끊긴 자동 시도는 멈추지 않고 확인 못 함으로 센다 — 객체의
+    `misses` 가 하나 오르고 쉬었다(`UNREACHED_PAUSE_SECONDS`) 다시 하며, 토큰이 그대로라 같은 조회를
+    다시 하지 않는다. 진단 줄 꼬리는 그 시도로 센 「확인 못 함 n/3」 이고, 성공 없이 세 번이면
+    멈춘다(`miss_limit`)."""
+    mock, _ = _auto_on(monkeypatch, mock_s3)
+    scene(monkeypatch, "signal_kill")
+    memory_reads(monkeypatch, *ROSE_HITS)
+    clock = Clocks(monkeypatch)
+    for turn in range(1, bdq_login.MISS_LIMIT):
+        recovery = _recover()
+        attempt = recovery.attempt
+        assert attempt is not None and attempt.result is not None
+        assert bdq_login.is_memory_kill(attempt.result)
+        assert not recovery.retry and not attempt.stopped_reason and attempt.misses == turn
+        meta = stored_meta(mock)
+        assert (meta["state"], meta["misses"], meta["stop_reason"]) == ("ok", turn, None)
+        status = bdq_login.status()
+        assert status.paused and status.last is not None and status.last.misses == turn
+        assert bdq_login.diag_tail(status.last.retry, status.last.misses) == (
+            f" · 확인 못 함 {turn}/3"
+        )
+        view = bdq_login.current_view()
+        assert (view.state, view.trouble, view.trouble_reason) == (
+            "ok",
+            bdq_login.OUTCOME_UNCONFIRMED,
+            bdq_login.REASON_LOGIN_KILLED,
+        )
+        early = _recover()
+        assert early.attempt is not None and early.attempt.skipped == bdq_login.SKIP_PAUSED
+        clock.advance(bdq_login.UNREACHED_PAUSE_SECONDS)
+
+    last = _recover()
+    assert last.attempt is not None and last.attempt.result is not None
+    assert last.attempt.stopped_reason == bdq_login.REASON_MISS_LIMIT
+    assert last.attempt.misses == bdq_login.MISS_LIMIT and not last.retry
+    meta = stored_meta(mock)
+    assert (meta["state"], meta["stop_reason"], meta["misses"]) == (
+        "stopped",
+        bdq_login.REASON_MISS_LIMIT,
+        bdq_login.MISS_LIMIT,
+    )
+    status = bdq_login.status()
+    assert status.last is not None and status.last.misses == bdq_login.MISS_LIMIT
+    clock.advance(10_000)
+    again = _recover()
+    assert again.attempt is not None and again.attempt.skipped == bdq_login.SKIP_STOPPED
+    assert fake.logins() == bdq_login.MISS_LIMIT
+
+
+@POSIX_ONLY
+def test_a_start_killed_after_sending_counts_the_miss_and_keeps_the_spare_token_path(
+    monkeypatch: pytest.MonkeyPatch, fake: FakeBdq
+) -> None:
+    """새 서버 시작의 시도도 같은 규칙이다 — 메모리 한도로 끊기면 「확인 못 함」 으로 세고
+    (`StartLogin.misses`) 재시작을 건너 객체의 `misses` 가 오른다. 세 번째에 멈추고 그 뒤 시작은
+    로그인하지 않는다."""
+    with running_mock() as (mock, endpoint):
+        key = switch_on(monkeypatch)
+        scene(monkeypatch, "signal_kill")
+        memory_reads(monkeypatch, *ROSE_OOM)
+        environ = start_environment(mock, endpoint, key)
+        stored_login(target_of(mock, endpoint), key)
+        seen: list[tuple[str, str, int]] = []
+        for _ in range(bdq_login.MISS_LIMIT + 1):
+            bdq_login.forget_state()
+            started = bdq_login.start_login(environ)
+            seen.append((started.status, started.reason, started.misses))
+        killed = bdq_login.REASON_LOGIN_KILLED
+        assert seen == [
+            (bdq_login.OUTCOME_UNCONFIRMED, killed, 1),
+            (bdq_login.OUTCOME_UNCONFIRMED, killed, 2),
+            ("stopped", bdq_login.REASON_MISS_LIMIT, bdq_login.MISS_LIMIT),
+            ("stopped", bdq_login.REASON_MISS_LIMIT, 0),
+        ]
+        assert fake.logins() == bdq_login.MISS_LIMIT
+        meta = stored_meta(mock)
+        assert (meta["state"], meta["misses"]) == ("stopped", bdq_login.MISS_LIMIT)
+
+
+def test_the_package_place_is_one_word_never_a_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """패키지 자리는 낱말 하나다 — 이미지 기본 자리 안이면 `image`, 사용자 설치 자리 안이면 `user`
+    (둘이 겹치면 더 긴 뿌리), 어느 쪽도 아니면 `other`, 못 찾으면 `-`(진단은 빈 칸). 이름만 같은
+    옆 폴더는 안이 아니다."""
+    image = tmp_path / "image" / "site-packages"
+    user = tmp_path / "home" / "site-packages"
+    inner = image / "inner"
+
+    def where(root: Path) -> str:
+        return str(root / "demo_pkg" / "__init__.py")
+
+    classify = bdq_login_child.classify_place
+    assert classify(where(image), [str(image)], [str(user)]) == bdq_login_child.PLACE_IMAGE
+    assert classify(where(user), [str(image)], [str(user)]) == bdq_login_child.PLACE_USER
+    assert classify(where(tmp_path / "work"), [str(image)], [str(user)]) == "other"
+    assert classify(where(inner), [str(image)], [str(inner)]) == bdq_login_child.PLACE_USER
+    assert classify(where(tmp_path / "image" / "site-packages2"), [str(image)], []) == "other"
+    assert classify(where(image), ["", str(user)], []) == "other"
+
+    (user / "demo_pkg").mkdir(parents=True)
+    (user / "demo_pkg" / "__init__.py").write_text("", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(user))
+    monkeypatch.setattr(bdq_login_child, "image_roots", lambda: [str(image)])
+    monkeypatch.setattr(bdq_login_child, "user_roots", lambda: [str(user)])
+    assert bdq_login_child.package_place("demo_pkg") == bdq_login_child.PLACE_USER
+    assert bdq_login_child.package_place("demo_absent_pkg") == bdq_login_child.PLACE_UNKNOWN
+    monkeypatch.setitem(sys.modules, "bigdataquery", None)
+    assert bdq_login_child.package_place() == bdq_login_child.PLACE_UNKNOWN
+
+    versions = {"bigdataquery": "2.5.0", "getpass_asterisk": "-"}
+    line = bdq_login_child.step_line("login", versions, place=bdq_login_child.PLACE_USER)
+    assert line.endswith(" load=full place=user") and str(tmp_path) not in line
+    assert bdq_login.parse_step(line.encode()).place == bdq_login_child.PLACE_USER
+    unknown = bdq_login_child.step_line("login", versions)
+    assert bdq_login.parse_step(unknown.encode()) == bdq_login.StepLine("login", "full", versions)
+    assert set(bdq_login_child.STEP_PLACES) == set(report_contract.CHILD_PLACES)
+
+
+def test_a_login_through_the_fake_package_names_its_place(
+    monkeypatch: pytest.MonkeyPatch, fake: FakeBdq
+) -> None:
+    """가짜 패키지는 시험 임시 자리에 있어 이미지 · 사용자 설치 밖(`other`)이다 — 진단 줄은 판 뒤
+    「@other」 이고 결과 칸 · 감사 상세에는 낱말만 실린다(경로 없음)."""
+    result = bdq_login.attempt_login(ACCOUNT, PASSWORD)
+    assert result.outcome == bdq_login.OUTCOME_OK
+    diag = result.diag
+    assert diag is not None and diag.place == bdq_login_child.PLACE_OTHER
+    assert f" · bigdataquery {diag.bigdataquery}@other · " in diag.text
+    fields = diag.fields()
+    assert fields["place"] == "other" and "error" not in fields
+    assert report_contract.parse_child(fields) == diag
+    assert all(os.sep not in str(value) for value in fields.values() if isinstance(value, str))
 
 
 @POSIX_ONLY
