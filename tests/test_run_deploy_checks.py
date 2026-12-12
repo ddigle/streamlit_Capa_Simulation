@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 from collections.abc import Callable
@@ -503,6 +504,29 @@ def test_each_gist_folds_the_block_to_counts_and_ok_ng(key: str, text: str, expe
     step = next(step for step in bundle.STEPS if step.key == key)
 
     assert bundle.gist(step, 0, text, None) == expected
+
+
+def test_the_runbook_calls_only_the_bundles_own_step_keys() -> None:
+    """런북 · 7장 쓰기 규칙이 `--steps` 로 부르는 키는 묶음의 키다 — 자리표나 정례에서 뺀
+    단계(WF 구분 확인)가 키로 다시 서지 않게. 런북 6-2 는 키를 모두 적는다(7장이 그 이름으로
+    조각을 나눈다)."""
+    keys = {step.key for step in bundle.STEPS}
+    runbook = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
+    rules = (PROJECT_ROOT / "docs" / "rules" / "15-runbook-writing.md").read_text(encoding="utf-8")
+    named = {
+        key
+        for text in (runbook, rules)
+        for found in re.findall(r"--steps ([a-z][a-z,]*)", text)
+        for key in found.split(",")
+        if key
+    }
+    section = runbook[runbook.index("## 6-2. ") : runbook.index("## 6-3. ")]
+
+    assert named, "런북에 `--steps` 줄이 없다"
+    assert named <= keys, sorted(named - keys)
+    assert not named & {share.key for share in bundle.USER_SHARES}
+    assert all(f"`{key}`" in section for key in keys), section[:200]
+    assert "wf" not in keys
 
 
 def test_the_crash_kind_is_read_from_the_last_traceback_line() -> None:
