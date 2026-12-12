@@ -195,6 +195,36 @@ def test_the_probe_cell_reads_the_last_wait_and_the_check_count() -> None:
     )
 
 
+def test_the_guide_explains_every_cell_and_every_optional_tail() -> None:
+    """Guide 「배포 확인」 절이 칸마다, 그리고 칸 뒤에 붙을 수 있는 꼬리마다 읽는 법을 싣는다 —
+    줄에는 실리는데 Guide 에 없는 낱말(자동로그인 `걸림` · 탐침 `실패 m` 같은)이 생기면 멈춘다."""
+    guide = (Path(deploy_check.__file__).parent / "guides" / "admin_area.md").read_text(
+        encoding="utf-8"
+    )
+    section = guide.split(f"#### {deploy_check.TITLE}\n", 1)[1].split("\n#### ", 1)[0]
+    for key in CELL_KEYS:
+        assert f"`{key}`" in section, key
+    tails = (
+        "`시도 n`",
+        "`기동실패 n`",
+        "`(DB n)`",
+        "`해당없음`",
+        "`올릴것있음 n`",
+        "`시작펜스`",
+        "`꺼짐, 마지막판 n`",
+        "`판 없음`",
+        "`걸림 ",
+        "`다시시도 n/3`",
+        "`진단`",
+        "`실패 m`",
+        f"`{deploy_check.PROBE_NOT_MEASURED}`",
+        f"`{deploy_check.PROBE_NO_ROUTE}`",
+        f"`{deploy_check.UNKNOWN}`",
+    )
+    for tail in tails:
+        assert tail in section, tail
+
+
 def test_a_cell_that_falls_over_becomes_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
     def broken() -> str:
         raise RuntimeError("demo")
