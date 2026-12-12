@@ -272,12 +272,14 @@ export function Dialog(props: {
   // 여닫기 · 초점 · 바깥(가림막) 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 본문이 없으면(거절한 창 — 지금 본문이
   // 그리지 않고 돌아간 st.dialog) 제목 줄만 선다.
   const element = useModal(props.open)
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   return (
     <dialog
       ref={element}
       className="stc-dialog"
       data-size={props.size}
-      aria-label={props.title}
+      aria-labelledby={titleId}
       data-testid={props.testId}
       style={props.style}
       onClose={props.onClose}
@@ -286,7 +288,7 @@ export function Dialog(props: {
       {props.open ? (
         <>
           <div className="stc-dialog-head">
-            <h2>{props.title}</h2>
+            <h2 id={titleId}>{props.title}</h2>
             <div className="stc-dialog-head-tools">{props.head}</div>
             <button type="button" className="stc-dialog-close" aria-label="닫기" onClick={props.onClose}>
               <Icon name="close" />

@@ -5,7 +5,7 @@
 // 두 번째 열기부터는 받는 동안 앞서 받은 목록을 흐리게 먼저 보이고(0.3초 뒤 0.33 — 화면 낡음 흐림과 같은 표지) 받으면 갈아 끼운다
 // (개편 reload-look (가)) — 흐린 목록은 aria-busy 이고 고르기를 받지 않는다(남이 바꿨을 낡은 이름을 적용하지 않게). 처음 열기는
 // 앞 목록이 없어 「불러오는 중…」.
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
@@ -20,21 +20,24 @@ function Modal(props: { open: boolean; title: string; icon: string; size: 'large
   // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 팝업은 HOME 뿌리의 낡음 흐림(data-stale='parts')을
   // 받지 않고(capa-stale-keep — 맏칸 팝업은 흐리지 않음 그대로), 안의 제 표지 칸(다시 여는 프리셋 목록)만 제대로 흐린다.
   const dialog = useModal(props.open)
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   return (
     <dialog
       ref={dialog}
       className="capa-dialog capa-home-dialog capa-stale-keep"
       data-size={props.size}
       data-key={props.name}
+      aria-labelledby={titleId}
       onClose={() => homeStore.getState().close()}
       {...MODAL_PROPS}
     >
       <header className="capa-dialog-head">
-        <h2>
+        <h2 id={titleId}>
           <Icon name={props.icon} /> {props.title}
         </h2>
         <button type="button" className="capa-button" aria-label="닫기" onClick={() => homeStore.getState().close()}>
-          ×
+          <Icon name="close" />
         </button>
       </header>
       <div className="capa-dialog-body">{props.open ? props.children : null}</div>

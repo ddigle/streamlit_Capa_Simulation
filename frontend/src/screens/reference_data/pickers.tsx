@@ -110,6 +110,8 @@ export function MultiPick(props: {
 export function ProcessDialog(props: { options: Option[]; selected: readonly string[]; onClose: () => void; onApply: (values: string[]) => void }) {
   // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
   const dialog = useModal(true)
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   const [draft, setDraft] = useState<string[]>([...props.selected])
   const [query, setQuery] = useState('')
   // 연 첫 그림에서 찾기 칸에 초점(지금 공용 공정 판 process_field.js) — 공용 팝업 거동이 팝업 칸에 둔 초점 뒤에 선다(효과 차례).
@@ -126,6 +128,7 @@ export function ProcessDialog(props: { options: Option[]; selected: readonly str
       ref={dialog}
       className="capa-dialog capa-dialog-small"
       data-key="sidebar_process_dialog"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         // 찾기 글이 있으면 Esc 는 글만 지우고 판은 둔다(지금 process_field clearSearchOnEscape).
         if (query) {
@@ -137,9 +140,9 @@ export function ProcessDialog(props: { options: Option[]; selected: readonly str
       {...MODAL_PROPS}
     >
       <header className="capa-dialog-head">
-        <h2>공정</h2>
+        <h2 id={titleId}>공정</h2>
         <button type="button" className="capa-button" aria-label={CLOSE} onClick={props.onClose}>
-          ×
+          <Icon name="close" />
         </button>
       </header>
       <div className="capa-dialog-body">

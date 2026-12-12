@@ -6,7 +6,7 @@
 // 공정을 보내고 닫힌다 · 지금 공정을 다시 누르면 보내지 않는다. 키: 찾기 칸 Enter · ↓ 는 보이는 첫 타일, 판 안 ←→↑↓ · Home · End,
 // Ctrl(⌘)+Enter 는 「적용」, 찾기 칸에 글이 있을 때 Esc 는 글만 지운다(팝업은 그대로). 판 Tab 자리는 타일 하나(나머지 -1). 열면 찾기 칸에
 // 초점. 글은 서버 덩이(texts.picker) 또는 부르는 쪽 글이다.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import './picker.css'
@@ -70,6 +70,8 @@ export function ProcessPicker(props: {
   const [focus, setFocus] = useState(() => Math.max(applied[0] ? options.indexOf(applied[0]) : 0, 0))
   // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
   const dialog = useModal(true)
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   const search = useRef<HTMLInputElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   // 연 첫 그림에서 찾기 칸에 초점(지금 판 — requestAnimationFrame 뒤 search.focus).
@@ -150,7 +152,7 @@ export function ProcessPicker(props: {
       ref={dialog}
       className="capa-dialog calc-picker"
       data-key="sidebar_process_open_dialog"
-      aria-label={texts.title}
+      aria-labelledby={titleId}
       onCancel={(event) => {
         // 찾기 칸에 글이 있으면 Esc 는 글만 지운다(지금 clearSearchOnEscape).
         if (query && document.activeElement === search.current) {
@@ -168,11 +170,11 @@ export function ProcessPicker(props: {
       }}
     >
       <header className="capa-dialog-head calc-picker-title">
-        <h2>
+        <h2 id={titleId}>
           <Icon name={texts.icon} />
           <span>{texts.title}</span>
         </h2>
-        <button type="button" className="calc-picker-close" aria-label="Close" onClick={props.onClose}>
+        <button type="button" className="calc-picker-close" aria-label="닫기" onClick={props.onClose}>
           <Icon name="close" />
         </button>
       </header>

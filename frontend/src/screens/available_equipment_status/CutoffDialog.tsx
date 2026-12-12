@@ -9,7 +9,7 @@
 // 행도 저장에는 그대로 든다. 가정 설비 시나리오는 잠긴 읽기 표(「Cut-off 잠김」 + 풍선), 저장 등급 밖이면 잠김 표지 없이 값만(두 꼴 모두
 // 「표 보기」 없음 — 읽기 표는 지금 st.dataframe 막대: 칸 보이기 · CSV · 찾기).
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
 import type { CellValue } from '../../grid/core/format.ts'
@@ -77,6 +77,8 @@ function newDraft(data: CutoffPayload): Draft {
 export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
   // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
   const dialog = useModal(props.open)
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   // Esc 를 누른 때 「표 보기」 팝오버가 열려 있었나 — 그 Esc 는 팝오버만 닫고 팝업(초안)은 남긴다(지금 st.dialog 안 팝오버의 Esc).
   // 팝오버가 창 Esc 로 먼저 닫히므로 누른 순간(잡는 단계)에 본다.
   const escapingPopover = useRef(false)
@@ -232,6 +234,7 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
       ref={dialog}
       className="capa-dialog capa-dialog-st eq-dialog"
       data-key="equipment_settings_dialog"
+      aria-labelledby={titleId}
       onClose={close}
       {...MODAL_PROPS}
       onKeyDownCapture={(event) => {
@@ -244,7 +247,7 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
       }}
     >
       <header className="capa-dialog-head">
-        <h2>
+        <h2 id={titleId}>
           <Icon name="settings" /> {data?.title ?? TEXT.settings}
         </h2>
         <button type="button" className="capa-dialog-close" aria-label={TEXT.close} title={TEXT.close} onClick={close}>
