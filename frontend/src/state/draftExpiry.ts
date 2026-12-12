@@ -24,8 +24,9 @@ export function forgetExpiredDrafts(client: QueryClient, expired: ExpiredDrafts 
   handled.add(expired.id)
   if (!appStore.getState().resolved) return false
   forgetDraft()
-  // 편집본 번호를 쥔 질의를 버리고 편집 표 · 설비 마스터가 새 번호로 다시 열게 한다(editsGen).
+  // 편집본 번호를 쥔 질의를 버리고 편집 표(bookGen) · 설비 마스터(editsGen — 서버가 설비 편집본도 버렸다)가 새 번호로 다시 열게 한다.
   forgetEditCopies(client)
+  appStore.getState().bumpEdits()
   noteEquipmentEdits(client)
   void client.invalidateQueries({
     predicate: (query) => {

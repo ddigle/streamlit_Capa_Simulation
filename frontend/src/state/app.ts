@@ -45,12 +45,13 @@ export type AppState = {
   /** 화면이 지금 탭 · 보기에서 공통 줄을 읽는가(지금 ConditionTabs) — 알리지 않은 화면은 화면 표 선언 그대로. */
   screenCommon: Readonly<Record<string, CommonRows>>
   noteCommonRows: (screen: string, common: CommonRows) => void
-  /** 서버 편집본을 버린(또는 저장으로 비운) 횟수 — 편집 표 · 설비 마스터처럼 편집본 번호를 쥔 부품이 같은 리비전 · 같은 쌍으로
-   *  다시 불러와도 새 번호로 다시 열게 키에 싣는다. */
+  /** 서버 설비 편집본을 버린(또는 저장으로 비운) 횟수 — 설비 마스터 · 기준 정보 편집 표처럼 편집본 번호를 쥔 부품이 같은 쌍 · 같은
+   *  리비전으로 다시 불러와도 새 번호로 다시 열게 키에 싣는다(가용설비 현황 적용 전 편집은 이것이 오르면 사라진다). */
   editsGen: number
   bumpEdits: () => void
-  /** 시나리오 편집본(생산 계획 · 기준 정보)만 버린 횟수 — 「변경을 버리고 불러오기」 · 「편집 되돌리기」. 기준 정보 편집 표만 키에 싣는다
-   *  (설비 편집본은 그대로라 설비 마스터 · 가용설비 현황 적용 전 편집은 보통 불러오기처럼 남는다). */
+  /** 시나리오 편집본(생산 계획 · 기준 정보)만 버리거나 저장으로 비운 횟수 — 「변경을 버리고 불러오기」 · 「편집 되돌리기」 · 「새 리비전
+   *  저장」 · 편집본을 버린 등록(api/scenarioEdits forgetEditCopies). 기준 정보 편집 표만 키에 싣는다(설비 편집본은 그대로라 설비
+   *  마스터 · 가용설비 현황 적용 전 편집은 보통 불러오기처럼 남는다). */
   bookGen: number
   bumpBooks: () => void
   resolve: (revision: string | null, period: readonly [number, number]) => void

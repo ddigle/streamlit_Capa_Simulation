@@ -79,12 +79,10 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 /** 그 탭의 두 책 편집본을 버린다 — 확인 칸을 체크한 불러오기가 리비전을 바꾸기 전에 · 「편집 되돌리기」. 편집 화면 질의를 다시 열게
- *  비운다. 설비 편집 세대(editsGen)는 올리지 않는다 — 서버는 설비 편집본을 버리지 않으므로 가용설비 현황의 적용 전 칸(설비 마스터)이
- *  보통 불러오기처럼 남는다. 기준 정보 편집 표는 시나리오 편집본 세대(bookGen)로 다시 연다. */
+ *  비운다(forgetEditCopies). */
 export async function discardScenarioEdits(queryClient: QueryClient): Promise<void> {
   await post<{ discarded: boolean }>('/scenario-edits/discard', {})
-  appStore.getState().bumpBooks()
-  dropEditQueries(queryClient)
+  forgetEditCopies(queryClient)
 }
 
 /** 리비전 프리셋에 실을 표준 목표 여섯 칸(B04 — 그 탭이 표준 목표 화면에서 푼 값, 열지 않았으면 null = 불러온 프리셋 그대로). */
@@ -147,12 +145,14 @@ export function activateLoaded(queryClient: QueryClient, loaded: { revision_id: 
   dropEditQueries(queryClient)
 }
 
-/** 서버 편집본 번호를 쥔 질의(생산 계획 편집본 · 기준 정보 화면 값)를 버린다 — 다음에 그 화면이 새 번호로 다시 연다. `keep` 리비전의
- *  생산 계획 편집본(저장이 서버에서 새로 연 것)은 남긴다. 다시 받기(reset)로 옛 리비전 편집본을 서버에 다시 열게 하지 않는다 —
- *  그 사이 그 번호로 나간 화면 요청이 404 를 받는다. */
+/** 서버가 그 탭의 시나리오 편집본을 버렸거나 저장으로 비웠다(버리기 · 「새 리비전 저장」 · 편집본을 버린 등록 · 편집본 수명) — 그 번호를
+ *  쥔 질의(생산 계획 편집본 · 기준 정보 화면 값)를 버려 다음에 그 화면이 새 번호로 다시 연다. `keep` 리비전의 생산 계획 편집본(저장이
+ *  서버에서 새로 연 것)은 남긴다. 다시 받기(reset)로 옛 리비전 편집본을 서버에 다시 열게 하지 않는다 — 그 사이 그 번호로 나간 화면 요청이
+ *  404 를 받는다. 설비 편집 세대(editsGen)는 올리지 않는다 — 이 길들은 설비 편집본을 건드리지 않으므로 가용설비 현황의 적용 전
+ *  칸(설비 마스터)이 보통 불러오기처럼 남는다. 설비 편집본도 버린 길(편집본 수명)은 따로 올린다. */
 export function forgetEditCopies(queryClient: QueryClient, keep?: string | null): void {
-  // 편집 표(기준 정보)는 편집본 번호를 쥐고 있다 — 같은 리비전으로 다시 불러와도 새 번호로 다시 열게 한다.
-  appStore.getState().bumpEdits()
+  // 기준 정보 편집 표는 편집본 번호를 쥐고 있다 — 같은 리비전으로 다시 불러와도 새 번호로 다시 열게 한다.
+  appStore.getState().bumpBooks()
   dropEditQueries(queryClient, keep)
 }
 
