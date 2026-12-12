@@ -1,7 +1,9 @@
-// Purpose: 시험 — 「DB 등록」 DB 조회 길(조회 → 찾기 · 표시 범위 → 행 고르기 → 처음 값 · 기간 → 저장 · 거부 · 초기화)과 저장 중 기간 글.
+// Purpose: 시험 — 「DB 등록」 DB 조회 길(조회 → 찾기 · 표시 범위 → 행 고르기 → 처음 값 · 기간 → 저장 · 거부 · 초기화, 편집본을 버린 등록 뒤 가용설비 현황 적용 전 편집)과 저장 중 기간 글.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { appStore } from '../../state/app.ts'
+import { localEditsStore } from '../../state/localEdits.ts'
 import { screenValues } from '../../state/screenValues.ts'
 import { RegisterTab, savingWindow } from './RegisterTab.tsx'
 
@@ -160,6 +162,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  localEditsStore.setState({ edits: {} })
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -290,6 +293,21 @@ describe('「DB 등록」 DB 조회 길', () => {
     expect(posted('/catalog/pick')[1]?.body).toEqual({ signature: '' })
     await waitFor(() => expect(view.container.querySelector('[data-key="bigdataquery_catalog_rows"] tr[data-picked]')).toBeNull())
     expect(field(view, 'code').value).toBe('DEMO-SIM-41')
+  })
+
+  it('편집본을 버린 등록은 새 시나리오로 서도 설비 편집 세대를 올리지 않아 가용설비 현황의 적용 전 편집이 남는다', async () => {
+    appStore.setState({ revision: 'r3', period: [202701, 202712], resolved: true, editsGen: 0, bookGen: 0, loads: 0, equipment: { scenario: 'ops', revision: 'ops-r2' } })
+    const edit = { page: '가용설비 현황', names: ['기존 보유대수'], top: '가용설비 적용 전' }
+    localEditsStore.getState().set('available_equipment_status', edit)
+    saveAnswer = () => envelope({ scenario_id: 's9', revision_id: 'r9', period: [202701, 202712], notices: [], discarded_edit: true })
+    const view = mount()
+    await queried(view)
+    fireEvent.click(view.getByText('DEMO-SIM-41'))
+    await waitFor(() => expect(field(view, 'code').value).toBe('DEMO-SIM-41'))
+    fireEvent.click(view.container.querySelector('[data-key="bigdataquery_registration_form_submit"]') as HTMLButtonElement)
+    await waitFor(() => expect(appStore.getState().revision).toBe('r9'))
+    expect(appStore.getState()).toMatchObject({ loads: 1, editsGen: 0, bookGen: 1 })
+    expect(localEditsStore.getState().edits.available_equipment_status).toEqual(edit)
   })
 })
 

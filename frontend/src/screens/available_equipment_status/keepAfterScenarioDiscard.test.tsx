@@ -1,5 +1,5 @@
-// Purpose: 시험 — 가용설비 현황 기존 보유대수에서 고치고 「편집본에 적용」 을 누르지 않은 칸은 시나리오 팝업 「변경을 버리고 불러오기」 · 「편집 되돌리기」 뒤에도 남는다(보통 불러오기와 같다 — 시나리오 버리기는 설비 편집본을 버리지 않는다).
-// 진짜 화면(가용설비 현황 · 사이드바 시나리오 팝업)과 가짜 서버 — 서버는 설비 편집본 하나 · 그 탭 시나리오 편집본의 미저장만 흉내 낸다.
+// Purpose: 시험 — 가용설비 현황 기존 보유대수에서 고치고 「편집본에 적용」 을 누르지 않은 칸은 시나리오 팝업 「변경을 버리고 불러오기」 · 「편집 되돌리기」 · 「새 리비전 저장」 뒤에도 남는다(보통 불러오기와 같다 — 시나리오 편집본을 버리거나 저장해도 설비 편집본은 그대로다).
+// 진짜 화면(가용설비 현황 · 사이드바 시나리오 팝업)과 가짜 서버 — 서버는 설비 편집본 하나 · 그 탭 시나리오 편집본의 미저장 · 새 리비전 저장만 흉내 낸다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -68,6 +68,7 @@ const BASELINE = {
 }
 
 let unsaved = true
+let canSave = false
 const EDITS = {
   unsaved: true,
   pending: [],
@@ -77,6 +78,14 @@ const EDITS = {
     discard: '변경을 버리고 불러오기',
     discard_lock: '「변경을 버리고 불러오기」를 체크해야 불러옵니다.',
     pending_notice: '',
+    saveTitle: '새 리비전 저장',
+    saveName: '새 리비전명',
+    saveNamePlaceholder: '',
+    saveNote: '변경 메모',
+    saveButton: { label: '새 리비전 저장', icon: 'save' },
+    saveHelp: '',
+    saveDiscardLabel: '',
+    saveDiscardHelp: '',
     savePendingBadge: '적용 전',
     reset: '편집 되돌리기',
     reset_help: '',
@@ -104,10 +113,11 @@ const count = (method: string, path: string) => calls.filter((call) => call.meth
 beforeEach(() => {
   calls = []
   unsaved = true
+  canSave = false
   screenValues.setState({ values: {} })
   alertsStore.setState({ rows: [], toasts: [], seen: {}, live: {} })
   localEditsStore.setState({ edits: {} })
-  appStore.setState({ revision: 'r3', period: PERIOD, resolved: true, editsGen: 0, loads: 0, equipment: { scenario: 'ops', revision: 'ops-r2' } })
+  appStore.setState({ revision: 'r3', period: PERIOD, resolved: true, editsGen: 0, bookGen: 0, loads: 0, equipment: { scenario: 'ops', revision: 'ops-r2' } })
   writeScreenValue(SCREEN, 'tab', 'master')
   writeScreenValue(SCREEN, 'master.table', '기존 보유대수')
   vi.stubGlobal(
@@ -119,8 +129,9 @@ beforeEach(() => {
       if (path === '/views/available-equipment') return reply({ blocks: {}, meta: {} })
       if (method === 'POST' && path === '/equipment/drafts') return reply(OPENED)
       if (method === 'GET' && path === '/equipment/drafts/d1/tables/baseline') return reply(BASELINE)
-      if (path === '/scenario-edits/state') return reply({ ...EDITS, unsaved })
+      if (path === '/scenario-edits/state') return reply({ ...EDITS, unsaved, can_save: canSave })
       if (path === '/scenario-edits/discard') return reply({ discarded: true })
+      if (path === '/scenario-edits/revision') return reply({ saved: true, revision_id: 'r4', notice: null, warning: null })
       if (path === '/shell/scenario-picker') return reply(PICKER)
       if (path === '/scenario-mgmt/activation') return reply({ scenario_id: 's1', revision_id: 'r3', period: PERIOD, notices: [] })
       return reply({})
@@ -220,5 +231,24 @@ describe('시나리오 편집본만 버리는 길 뒤 가용설비 현황 적용
     expect(localEditsStore.getState().edits[SCREEN]?.names).toEqual(['기존 보유대수'])
     expect(count('POST', '/equipment/drafts')).toBe(1)
     expect(appStore.getState().editsGen).toBe(0)
+  })
+
+  it('「새 리비전 저장」 뒤에도 남는다(저장한 리비전으로 서고 설비 편집본은 다시 열지 않음)', async () => {
+    canSave = true
+    show()
+    await editUnits()
+    const save = await waitFor(() => {
+      const found = document.querySelector<HTMLButtonElement>('button[data-key=sidebar_revision_save_submit]')
+      expect(found?.disabled).toBe(false)
+      return found!
+    })
+    await act(async () => fireEvent.click(save))
+    await waitFor(() => expect(appStore.getState().revision).toBe('r4'))
+    await settle()
+    expect(count('POST', '/scenario-edits/revision')).toBe(1)
+    expect(units()).toBe('7.00 대')
+    expect(localEditsStore.getState().edits[SCREEN]?.names).toEqual(['기존 보유대수'])
+    expect(count('POST', '/equipment/drafts')).toBe(1)
+    expect(appStore.getState()).toMatchObject({ editsGen: 0, bookGen: 1 })
   })
 })
