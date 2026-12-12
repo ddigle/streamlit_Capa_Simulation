@@ -1571,8 +1571,9 @@ uv run --no-sync python scripts/run_deploy_checks.py --database "$e2e\data\capa_
 - **일부만** — 같은 줄 끝에 `--steps <키>,<키>`(키는 위 · `--list` 첫 칸 · 7장이 이번 몫을 적는다). 차례는 준 차례가 아니라 묶음 차례다.
 - **나눠 치기 — 30분 한도.** 사내 백그라운드 실행은 30분이면 죽는다(0-2). 실데이터에서는 `--list` 어림의 합이 30분을 넘으므로 처음부터 위
   줄의 `--output` 을 바꾸고 끝에 `--steps` 를 붙여 `--list` 어림 끝이 30분 안인 조각으로 나눠 친다 —
-  ① `--steps counts,revisions,upeh --output $HOME\deploy-checks-1.md`(7장이 WF 구분 확인을 부르면 `wf` 를 더한다) ② `--steps real --output $HOME\deploy-checks-2.md`
-  ③ `--steps legacy --output $HOME\deploy-checks-3.md` ④ `--steps screens --output $HOME\deploy-checks-4.md`(7장이 HOME 시간을 부르면 ⑤ `--steps home --output $HOME\deploy-checks-5.md`).
+  ① `--steps counts,revisions,upeh --output $HOME\deploy-checks-1.md` ② `--steps real --output $HOME\deploy-checks-2.md`
+  ③ `--steps legacy --output $HOME\deploy-checks-3.md`(7장이 WF 구분 확인을 부르면 ③ 뒤 ④ 앞에 `--steps wf --output $HOME\deploy-checks-wf.md` 를 따로 —
+  어느 조각에 더해도 어림 끝이 30분을 넘는다) ④ `--steps screens --output $HOME\deploy-checks-4.md`(7장이 HOME 시간을 부르면 ⑤ `--steps home --output $HOME\deploy-checks-5.md`).
   한 조각이 끝난 뒤 다음 조각을 친다(같은 사본을 동시에 열지 않는다). **조각마다 `--output` 을 달리한다** — 같은 `--output` 이면 요약이 그 실행의 단계만으로 다시 쓰여 앞 조각의 단계 표가 사라진다. 조각을 나누는 꼴은 지난 리뷰
   전문의 묶음 단계 표 「초」 칸을 보고 7장이 바꿀 수 있다. 끊겼으면 그 조각 요약의 단계 표에서 `남음` · `도는 중` 인 키만 새 `--output`
   (`deploy-checks-1b.md` 처럼)으로 다시 친다. 한 키만으로 30분을 넘겨 다시 끊기면(어림 끝이 30분을 넘는 `home` 따위) 더 치지 않고 그 조각 줄을
@@ -3727,8 +3728,8 @@ uv run --no-sync python scripts/run_deploy_checks.py --database "$e2e\data\capa_
     기존 시스템이 실어 보낸 값(`일 필요`·`Side반영률`·`MCP_Chip_Ratio`)이다.
   - **원천 범주 칸 표** — `메이커`·`모델명`·`Para`·`Step수`·`Shot Time`·`Shot수`·`Index Time` 의 무리별 값
     종류 수와 겹침. 값은 찍지 않는다.
-- **PCB수(K매)** — 신규 계산이 없다(산식 미구현). 값이 계획 줄 단위인지(`갈리는 칸 0`)와 `생산수량 ÷
-  PCB수(K매)`(PCB 한 매당 Unit)의 분포만 본다.
+- **PCB수(K매)** — 신규 계산이 없다(산식 미구현). 값이 계획 줄 단위인지(`갈리는 칸 0`)만 센다 — 한 매당 Unit
+  분포는 두 계산의 차가 아니라 원천 값이라 찍지 않는다.
 
 ### 8-3. `reqb` — 원천 RQ_REQB 소요기준 분포
 

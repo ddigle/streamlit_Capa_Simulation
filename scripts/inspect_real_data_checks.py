@@ -247,7 +247,6 @@ from capa_simulation.services.legacy_comparison import (  # noqa: E402
     chip_tail_keys_with,
     chip_tail_mix,
     compare_metric,
-    describe_ratios,
     difference_distribution,
     factor_agreement,
     fold_route_cells,
@@ -2789,6 +2788,8 @@ def _rows_in_raw(core: pd.DataFrame, raw: pd.DataFrame) -> bool:
 
 
 def _pcb_section(raw: pd.DataFrame, core: pd.DataFrame, grain: Sequence[str]) -> list[str]:
+    """PCB 는 신규 계산이 없어 값이 계획 줄 단위인지(경로마다 갈리는 칸 수)만 센다. 한 매당 Unit
+    (`생산수량 ÷ PCB수(K매)`)의 분포는 두 계산의 차가 아니라 원천 값의 분포라 찍지 않는다."""
     column = "PCB수(K매)"
     lines = [
         "**PCB수(K매)** — 신규 계산이 없다(PCB 산식 미구현, 소요기준 PCB 는 계산에서 뺀다).",
@@ -2800,26 +2801,13 @@ def _pcb_section(raw: pd.DataFrame, core: pd.DataFrame, grain: Sequence[str]) ->
         return [*lines, "- 원천과 파생 프레임의 행이 맞지 않아 건너뜀", ""]
     frame = core.loc[:, list(grain)].copy()
     frame[column] = pd.to_numeric(raw.loc[core.index, column], errors="coerce")
-    frame["생산수량"] = pd.to_numeric(core["생산수량"], errors="coerce")
-    filled = frame.dropna(subset=[column])
-    keys = list(grain)
-    distinct = filled.groupby(keys, dropna=False)[column].nunique()
-    lines.append(
+    distinct = frame.dropna(subset=[column]).groupby(list(grain), dropna=False)[column].nunique()
+    return [
+        *lines,
         f"- 계획 줄×WF 구분 {len(distinct):,}칸 가운데 경로마다 값이 갈리는 칸 "
-        f"{int(distinct.gt(1).sum()):,} (0 이면 계획 줄 단위 값이다)"
-    )
-    cells = filled.drop_duplicates(subset=keys)
-    spread = describe_ratios(cells["생산수량"], cells[column])
-    lines.extend(
-        [
-            "",
-            *_table(
-                _RATIO_HEADERS, [_ratio_row("생산수량 ÷ PCB수(K매) — PCB 한 매당 Unit", spread)]
-            ),
-            "",
-        ]
-    )
-    return lines
+        f"{int(distinct.gt(1).sum()):,} (0 이면 계획 줄 단위 값이다)",
+        "",
+    ]
 
 
 # 요약의 부하량 이름 — 한 글자(범례 런북 8-6). 대조 목록에 지표를 더하면 여기도 더한다.
@@ -7603,6 +7591,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--today", type=date.fromisoformat, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    # 홀로 주면 압축본 확인이 아니라 DB 확인(인자 없으면 운영 DB)으로 넘어간다 — 열기 전에 멈춘다.
+    if args.prev_summary is not None and args.check_summary is None:
+        parser.error("--prev-summary 는 --check-summary 와 함께만 쓴다")
     if not CATALOG_DEFAULT_DAYS + 2 <= args.bdq_wide_days <= CATALOG_MAX_DAYS:
         parser.error(
             f"--bdq-wide-days 는 {CATALOG_DEFAULT_DAYS + 2} ~ {CATALOG_MAX_DAYS} 다 — "
@@ -7874,7 +7865,8 @@ FOLD_SAME: Final = "same"
 # 등록부 항목에 `fold` 칸이 없을 때 늘 값으로 받는 판정 줄 — 기존 결과 대조의 판정 둘(부하량 ·
 # 소요대수). 물음(open) 항목의 키도 늘 값이다. 나머지는 접어도 된다.
 JUDGMENT_KEYS: Final = frozenset({"8-2L", "8-2R"})
-_FOLD_TOKEN: Final = re.compile(r"8-\d+[A-Za-z]?\d*")
+# 모은 줄의 키 — 8-10 수 줄은 한 줄 꼴처럼 `8-10 C11` 로 띄어 적어도 `8-10C11` 로 읽는다.
+_FOLD_TOKEN: Final = re.compile(r"8-\d+[A-Za-z]?\d*(?:\s+C\s*\d+(?![\w-]))?")
 _FOLDED_MANY: Final = re.compile(r"^8장\s*=\s*(?P<stamp>\d{12})?(?:\s+(?P<keys>8-.*))?$")
 _FOLDED_ONE: Final = re.compile(
     r"^(?P<key>8-\d+[A-Za-z]?\d*)(?:\s+(?P<sub>C\s*\d+))?\s*=\s*(?P<stamp>\d{12})?\s*$"
@@ -7949,7 +7941,8 @@ def _folded(body: str) -> tuple[list[str], str | None] | None:
     many = _FOLDED_MANY.match(body)
     if many is None:
         return None
-    return _FOLD_TOKEN.findall(many.group("keys") or ""), many.group("stamp")
+    keys = [re.sub(r"\s+", "", key) for key in _FOLD_TOKEN.findall(many.group("keys") or "")]
+    return keys, many.group("stamp")
 
 
 @dataclass(frozen=True)
@@ -8130,7 +8123,9 @@ def _check_summary(path: Path, previous_path: Path | None = None) -> int:
     값은 찍지 않는다. 맞지 않는 줄이 있거나 확인 코드가 있는 줄이 하나도 없으면 1 이다. 수는
     맞는데 손 전사 꼴만 다른 줄은 첫 줄 끝에 `꼴 n` 을 달고 맞지 않는 것 뒤에 `(꼴)` 로 찍는다 —
     종료 코드에 들지 않는다. `--prev-summary` 로 앞 판 압축본을 주면 `=` 로 접힌 줄을 그 판 값으로
-    채워 함께 센다 — 확인 코드가 있는 줄 수에 채운 줄도 들고 그 수를 괄호로 단다.
+    채워 함께 센다 — 확인 코드가 있는 줄 수에 채운 줄도 들고 그 수를 괄호로 단다. 앞 판 없이 접힌
+    줄이 있으면 그 줄 수를 `접힌 줄 n 못 셈` 으로 달아 다 센 것처럼 보이지 않게 한다(종료 코드는
+    그대로).
     """
     lines = _read_lines(path)
     if lines is None:
@@ -8148,7 +8143,13 @@ def _check_summary(path: Path, previous_path: Path | None = None) -> int:
     checked = review_transcript(lines, previous=previous)
     forms = f" · 꼴 {len(checked.forms):,}" if checked.forms else ""
     took = f"(앞 판에서 채움 {borrowed:,})" if borrowed else ""
-    print(f"확인 코드가 있는 줄 {coded:,}{took} · 맞지 않는 것 {len(checked.problems):,}{forms}")
+    unread = ""
+    if folded and previous is None:
+        unread = f" · 접힌 줄 {len(folded):,} 못 셈(--prev-summary 없음)"
+    print(
+        f"확인 코드가 있는 줄 {coded:,}{took}{unread} · 맞지 않는 것 "
+        f"{len(checked.problems):,}{forms}"
+    )
     for problem in checked.problems:
         print(f"- {problem}")
     for form in checked.forms:
