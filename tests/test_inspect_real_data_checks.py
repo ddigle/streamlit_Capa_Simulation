@@ -5787,7 +5787,7 @@ def test_the_compressed_review_template_follows_the_runbook_order() -> None:
         positions.append(found[0])
     assert positions == sorted(positions), positions
     assert set(positions) == set(range(len(keys)))
-    assert next(item for item in keys if "8-2W" in item) == _carried_keys()
+    assert next(item for item in keys if "8-2L" in item) == _carried_keys()
 
 
 def test_a_block_that_stops_is_named_in_the_summary(

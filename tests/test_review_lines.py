@@ -378,7 +378,7 @@ def test_every_bundle_step_share_and_admin_cell_is_registered() -> None:
 def test_every_compressed_line_key_of_chapter_5_and_7_is_registered() -> None:
     order = _ch5_order_keys()
     keys = {key for row in order.values() for key in row if "<" not in key}
-    assert {"적용", "B", "A", "8-2W", "7-8", "데이터변화", "남김"} <= keys
+    assert {"적용", "B", "A", "8-2L", "7-8", "데이터변화", "남김"} <= keys
     seven = _ch7_review_keys()
     assert {"A", "7-8", "C-DEP", "6-3a"} <= seven
     known = _bases("review") | _bases("summary")
