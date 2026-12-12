@@ -25,8 +25,10 @@ const handled = new Set<string>()
 /** 서버가 이 탭 편집본을 모두 잃었다 — 쥔 번호를 버리고 그 번호를 쥔 질의를 버려 열린 편집 표가 저장된 값으로 새로 연다. */
 function forgetHeldDrafts(client: QueryClient): void {
   forgetDraft()
-  // 편집본 번호를 쥔 질의를 버리고 편집 표 · 설비 마스터가 새 번호로 다시 열게 한다(editsGen). 입력 비가동 표는 lostGen 을 듣는다.
+  // 편집본 번호를 쥔 질의를 버리고 편집 표(bookGen) · 설비 마스터(editsGen — 서버가 설비 편집본도 버렸다)가 새 번호로 다시 열게
+  // 한다. 두 세대를 듣지 않는 입력 비가동 표는 lostGen 을 듣는다.
   forgetEditCopies(client)
+  appStore.getState().bumpEdits()
   appStore.getState().bumpLost()
   noteEquipmentEdits(client)
   void client.invalidateQueries({

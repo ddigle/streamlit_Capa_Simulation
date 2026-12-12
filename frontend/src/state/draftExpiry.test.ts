@@ -21,7 +21,7 @@ function seeded(): QueryClient {
 
 beforeEach(() => {
   resetExpiredForTest()
-  appStore.setState({ revision: 'r1', period: [202601, 202612], resolved: true, equipment: null, editsGen: 0, lostGen: 0 })
+  appStore.setState({ revision: 'r1', period: [202601, 202612], resolved: true, equipment: null, editsGen: 0, bookGen: 0, lostGen: 0 })
   draftStore.setState({ mark: { id: 'w1', epoch: 2, revision: 'r1' }, seq: 1 })
 })
 
@@ -36,9 +36,9 @@ describe('버린 편집본 기록', () => {
     expect(forgetExpiredDrafts(client, EXPIRED)).toBe(true)
     expect(client.getQueryData(['load_conversion', 'ws', 'r1'])).toBeUndefined()
     expect(client.getQueryData(['load_conversion', 'conversion', 'w1'])).toBeUndefined()
-    expect(appStore.getState().editsGen).toBe(1)
-    // 서버가 그 탭 편집본을 모두 버렸다 — editsGen 을 듣지 않는 편집 표(입력 비가동)도 새로 연다.
-    expect(appStore.getState().lostGen).toBe(1)
+    // 서버가 설비 편집본도 버렸다 — 기준 정보 편집 표(bookGen) · 설비 마스터(editsGen)와 두 세대를 듣지 않는 편집 표(입력 비가동 —
+    // lostGen)가 함께 다시 연다.
+    expect(appStore.getState()).toMatchObject({ editsGen: 1, bookGen: 1, lostGen: 1 })
     expect(draftStore.getState().mark).toBeNull()
     expect(client.getQueryState(['space', 'draft'])?.isInvalidated).toBe(true)
     expect(client.getQueryState(['me'])?.isInvalidated).toBe(false)

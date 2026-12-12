@@ -6,7 +6,7 @@ import { alertsStore, currentPage } from '../state/alerts.ts'
 import { appStore } from '../state/app.ts'
 import { ApiError, getJson } from './client.ts'
 import { discardEquipmentEdits, fetchEquipmentActivation, noticeAlert, type Notice } from './scenarioMgmt.ts'
-import { newIdempotencyKey, sendJson } from './write.ts'
+import { lostAnswer, newIdempotencyKey, sendJson } from './write.ts'
 
 export type Pair = { scenario: string; revision: string | null } | null
 export type IconLine = { icon?: string; text: string }
@@ -154,7 +154,7 @@ export async function sendEquipmentWrite(path: string, body: unknown, key: strin
     return { ok: true, reply: answer.data }
   } catch (error) {
     const message = error instanceof ApiError ? (error.detail ?? '요청이 실패했습니다.') : '요청이 실패했습니다.'
-    return { ok: false, message, code: null, lost: error instanceof ApiError && error.kind === 'lost' }
+    return { ok: false, message, code: null, lost: lostAnswer(error) }
   }
 }
 

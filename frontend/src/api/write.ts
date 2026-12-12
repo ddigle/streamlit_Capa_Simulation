@@ -40,6 +40,28 @@ export function newIdempotencyKey(): string {
   return `k-${crypto.randomUUID().replaceAll('-', '')}`
 }
 
+/** 서버 답을 받지 못한 실패인가(api/lostAnswer LostAnswerError — 서버가 받아 썼는지 모름). */
+export function lostAnswer(error: unknown): boolean {
+  return error instanceof ApiError && error.kind === 'lost'
+}
+
+/** 다시 누를 쓰기의 열쇠 — 보낸 내용(글)과 그 열쇠를 든다. 같은 내용이면 같은 열쇠, 바뀌었으면 새 열쇠다. 답을 받지 못한 누름
+ *  (`settle(true)`)만 열쇠를 남기고, 서버가 답했으면(쓴 답 · 거절) 놓아 다음 누름은 새 열쇠다 — 서버는 쓴 답만 열쇠에 남겨(api/write_gate)
+ *  같은 열쇠로 다시 오면 쓰지 않고 첫 답을 준다. 든 자리(저장 구획 · 팝오버)가 내려가면 함께 사라진다. */
+export class ResendKey {
+  private held: { key: string; content: string } | null = null
+
+  take(content: string): string {
+    const key = this.held?.content === content ? this.held.key : newIdempotencyKey()
+    this.held = { key, content }
+    return key
+  }
+
+  settle(lost: boolean): void {
+    if (!lost) this.held = null
+  }
+}
+
 export async function sendJson<T>(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,

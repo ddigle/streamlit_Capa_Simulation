@@ -121,7 +121,7 @@ export default function ReferenceData() {
   const fresh = data?.table && data.table.name === dataset ? data.table : null
   const [book] = useState(() => new GridBook())
   const editsGen = useApp((state) => state.editsGen)
-  // 시나리오 편집본만 버린 횟수(「변경을 버리고 불러오기」 · 「편집 되돌리기」) — 설비 편집 세대와 따로 든다.
+  // 시나리오 편집본만 버리거나 저장으로 비운 횟수(버리고 불러오기 · 되돌리기 · 새 리비전 저장 · 편집본을 버린 등록) — 설비 편집 세대와 따로 든다.
   const bookGen = useApp((state) => state.bookGen)
   // 불러오기 횟수 — 같은 리비전 · 같은 조회기간으로 다시 불러와도 열린 표를 새로 연다(서버가 다시 서면 표가 쥔 편집본 번호를 모른다).
   const loads = useApp((state) => state.loads)
