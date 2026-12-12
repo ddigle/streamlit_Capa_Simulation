@@ -1,7 +1,7 @@
-# Purpose: 사내 런북이 운영 DB 복사 · 사용자 몫 · 4-1 의존성 줄을 처음부터 사용자에게 주고 1-3 백업 줄이 서는지 본다.
+# Purpose: 런북이 운영 DB 복사 · 4-1 의존성 줄을 사용자에게 주고 1-3 백업 줄이 서는지 본다.
 
-"""런북 1-3 의 운영 DB 복사 줄과 8-0 의 사용자 몫 블록은 에이전트가 치지 않고 처음부터 사용자에게
-준다. 7-8 · 8장의 나머지는 확인 묶음(6-2)으로 에이전트가 친다(2026-12-12 사용자 결정 — 런북 0장).
+"""런북 1-3 의 운영 DB 복사 줄은 에이전트가 치지 않고 처음부터 사용자에게 준다. 7-8 · 8장은
+8-2 까지 확인 묶음(6-2)으로 에이전트가 친다(2026-12-12 사용자 결정 — 런북 0장 · 2026-12-12 보드 답).
 
 `202610271800` 리뷰(사외 요청 5)에서 사용자가 고른 auto 모드의 권한 판단이 1-3 백업
 복사, 7-8 첫 줄, 8장 첫 줄, `inspect_wf_division.py` 를 모두 막아 사용자가 `!` 로 쳤다 —
@@ -44,14 +44,15 @@ def _paragraph_with(section: str, fragment: str) -> str:
     return found[0]
 
 
-def test_the_backup_and_the_user_share_of_chapter_eight_go_to_the_user() -> None:
+def test_the_backup_goes_to_the_user_and_chapter_eight_runs_in_the_bundle() -> None:
     backup = _section("### 1-3.", "### 1-4.")
     chapter_eight = _section("### 8-0.", "### 8-1.")
 
     assert USER_FROM_THE_START in backup
     assert "**확인 묶음(6-2)의 한 단계로 돈다**" in chapter_eight
-    share = _paragraph_with(chapter_eight, "**사용자 몫 블록은 처음부터 사용자에게 준다**")
-    assert "Claude 밖의 별도 PowerShell 창" in share and "`!` 아님" in share
+    legacy = _paragraph_with(chapter_eight, "**8-2(`legacy`)도 묶음 단계다**")
+    assert "비율 · 백분위 · 개수로만" in legacy
+    assert "사용자 몫" not in chapter_eight
 
 
 def test_the_blocked_lines_table_lists_who_types_each_line() -> None:
@@ -60,7 +61,10 @@ def test_the_blocked_lines_table_lists_who_types_each_line() -> None:
         line.split("|")[1].strip() for line in chapter_six.splitlines() if line.startswith("| ")
     }
 
-    rule = "운영 DB 를 복사하는 줄과 자격 증명이 드는 줄은 막히기를 기다리지 않고 처음부터 사용자에게 준다"
+    rule = (
+        "운영 DB 를 복사하는 줄과 자격 증명이 드는 줄은 막히기를 기다리지 않고 처음부터 사용자에게 "
+        "준다"
+    )
     assert rule in " ".join(chapter_six.split())
     assert "**확인 묶음(6-2)과 0장 (가) · (나) 의 스크립트는 에이전트가 친다**" in chapter_six
     assert "운영 데이터 백업(1-3)" in rows
