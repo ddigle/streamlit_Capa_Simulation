@@ -18,13 +18,14 @@
 (`#칸` 은 그 줄 전체로 본다, `review:판정` 은 stamp 로 시작하는 판정 줄), `count:` · `line:` 은
 `7-8` 줄, `screen:` 은 `A` 줄, `admin:` 은 `배포확인` 줄. 그 밖(`step:` · `share:` · `runbook:` ·
 `new:`)은 줄이 없다. 8-10 센서스 줄 `8-10 C11 …` 은 `8-10C11` 로 읽는다. 이번 판에 줄이 없으면
-표지를 더하지 않고, 앞 판에 없으면 「다름」 이다.
+표지를 더하지 않는다.
 
-답 없음 — 줄은 있어도 값이 `na …` · `생략` · `안함 …` · `모름` · `스킵` 으로
-시작하면 「이번 판 답 없음」 이다(12-12 사용자 — 리뷰에서 뺀 줄은 제외 뜻이
-아니다). 이번 판이 답 없음이면 표지를 더하지 않고(같은 답 연속 셈을 잇지도
-끊지도 않는다), 앞 판이 답 없음이면 `--earlier-summary` 에서 답이 있는 가장 늦은
-판과 견주며, 그런 판이 없으면 표지를 더하지 않는다.
+답 없음 — 항목이 가리키는 줄 가운데 하나라도 값이 `na …` · `생략` · `안함 …` ·
+`모름` · `스킵` 으로 시작하면 그 판은 「답 없음」 이다(12-12 사용자 — 리뷰에서 뺀
+줄은 제외 뜻이 아니다). 이번 판이 답 없음이면 표지를 더하지 않고(같은 답 연속 셈을
+잇지도 끊지도 않는다), 앞 판에 줄이 없거나 답 없음이면 `--earlier-summary` 에서
+답이 있는 가장 늦은 판과 견주며, 그런 판이 없으면 표지를 더하지 않는다(처음 실린
+줄은 다음 판부터 센다).
 
 접힌 줄 — `8장 =<stamp> <키> …` 와 `<키> =<stamp>` 는 그 stamp 압축본의 같은 키 줄 값으로 채워
 견준다(앞 판과 `--earlier-summary` 에서 찾는다 — 그 판의 stamp 는 판정 줄 맨 앞). stamp 를 뺀
@@ -130,13 +131,14 @@ def line_key(key: str) -> str | None:
     return LINE_OF_SPACE.get(space)
 
 
-NO_ANSWER = re.compile(r"(?:na|생략|안함|모름|스킵)(?:\s|$)")
+# 줄 앞의 하위 번호(`1)` · `계획)`)는 건너 읽는다 — `부대 1) na 사용자안함` 도 답 없음이다.
+NO_ANSWER = re.compile(r"(?:\S+\)\s*)?(?:na|생략|안함|모름|스킵)(?:\s|$)")
 
 
 def no_answer(value: tuple[tuple[str, tuple[str, ...]], ...]) -> bool:
-    """찾은 줄이 모두 「답 없음」(`na …` · `생략` · `안함 …` · `모름` · `스킵`)인가."""
-    texts = [text for _, rows in value for text in rows]
-    return bool(texts) and all(NO_ANSWER.match(text) for text in texts)
+    """찾은 줄 가운데 하나라도 「답 없음」(`na …` · `생략` · `안함 …` · `모름` · `스킵`)인가 —
+    한 줄만 빠져도 그 항목은 이번 판에 다 답하지 않았다(닫을 후보의 근거가 되지 않게)."""
+    return any(NO_ANSWER.match(text) for _, rows in value for text in rows)
 
 
 @dataclass(frozen=True)
@@ -264,7 +266,7 @@ def record(
             report.silent += 1
             continue
         before = look(item, previous, book, before_prior)
-        if not before.unknown and not before.missing and no_answer(before.value):
+        if not before.unknown and (before.missing or no_answer(before.value)):
             last = _last_answer(item, earlier, book, previous.stamp)
             if last is None:
                 report.silent += 1
@@ -273,7 +275,7 @@ def record(
         if now.unknown or before.unknown:
             report.unresolved.append(item["id"])
             continue
-        same = not before.missing and now.value == before.value
+        same = now.value == before.value
         _put(item, stamp, same, keep)
         if same:
             report.same += 1

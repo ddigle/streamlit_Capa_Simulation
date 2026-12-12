@@ -1765,7 +1765,12 @@
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "apply-first",
@@ -1788,7 +1793,12 @@
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "findings",
@@ -1811,7 +1821,12 @@
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "optional-steps",
@@ -2229,7 +2244,12 @@
     "state": "확정",
     "board": "split-eq-scenario"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-4s-s",
@@ -2707,7 +2727,12 @@
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-sizes",
@@ -2748,7 +2773,12 @@
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "hand-b1-space-find",
@@ -2931,7 +2961,12 @@
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "light-login",
@@ -3053,7 +3088,12 @@
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-1",
@@ -3364,7 +3404,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-ref-copies",
@@ -3383,7 +3428,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-eq-boundary",
@@ -3402,7 +3452,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-eq-scenario-r",
@@ -3421,7 +3476,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-baselines-floor",
@@ -3441,7 +3501,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-shared-settings",
@@ -3462,7 +3527,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-mixed",
@@ -3743,7 +3813,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "verdict-line",
@@ -3762,7 +3837,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "ch7-requests",
@@ -3858,7 +3938,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "sync-generation",
@@ -3878,7 +3963,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "untracked",
@@ -3897,7 +3987,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "cdep-result",
@@ -3918,7 +4013,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "cdep-switches",
@@ -3937,7 +4037,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "cdep-timezone",
@@ -3956,7 +4061,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "autologin",
@@ -3976,7 +4086,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612110030",
+     "same": false
+    }
+   ]
   },
   {
    "id": "before-steps",

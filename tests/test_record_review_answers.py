@@ -5,7 +5,8 @@
 
 - 키 → 줄: `summary:` · `review:` 는 그 키 줄, `count:` 는 `7-8`, `screen:` 은 `A`, `admin:` 은
   `배포확인`, `review:판정` 은 stamp 로 시작하는 판정 줄. 줄이 없는 이름공간은 「줄 없음」.
-- 물음 · 안전 항목만 적고(이번 변경 · 걷음 · 합침은 뺌), 앞 판에 줄이 없으면 「다름」.
+- 물음 · 안전 항목만 적고(이번 변경 · 걷음 · 합침은 뺌), 앞 판에 줄이 없거나 답 없음이면 더 앞 판과
+  견주고 그것도 없으면 적지 않음.
 - 접힌 줄(`8장 =<stamp> 키 …` · `키 =<stamp>`)은 가리킨 판 값으로 채우고(stamp 없는 `키 =` 는
   바로 앞 판), 못 채우면 「못 가름」.
 - 적는 것은 stamp · same 뿐이고 같은 stamp 는 갈아 쓰며 끝 `same_in_a_row` 개만 남긴다.
@@ -208,12 +209,21 @@ def test_folds_without_a_stamp_point_to_the_summary_just_before() -> None:
     }
 
 
-def test_missing_line_in_the_previous_summary_counts_as_different() -> None:
+def test_missing_line_in_the_previous_summary_is_no_answer_not_different() -> None:
+    """앞 판에 줄이 없으면 「앞 판 답 없음」 — 답이 있는 더 앞 판이 없으면 표지를 더하지
+    않는다(처음 실린 줄은 다음 판부터 센다). 「다름」 으로 적으면 뺀 줄이 연속 셈을 끊는다
+    (12-12 사용자 원칙)."""
     registry = _registry()
     earlier = recorder.parse_summary(_summary(S1, "7-8 ok"))
-    recorder.record(registry, S2, recorder.parse_summary(SECOND), earlier)
-    assert _answers(registry)["demo-open"] == [{"stamp": S2, "same": False}]
+    report = recorder.record(registry, S2, recorder.parse_summary(SECOND), earlier)
+    assert "demo-open" not in _answers(registry)
     assert _answers(registry)["demo-count"] == [{"stamp": S2, "same": True}]
+    assert report.silent >= 1
+    older = recorder.parse_summary(
+        _summary("202512010000", "8-2L W 0.10%  · D 0.20% · C 0.30% #11")
+    )
+    recorder.record(registry, S2, recorder.parse_summary(SECOND), earlier, [older])
+    assert _answers(registry)["demo-open"] == [{"stamp": S2, "same": True}]
 
 
 def test_same_stamp_is_rewritten_and_only_the_tail_is_kept() -> None:
@@ -320,6 +330,6 @@ def test_no_answer_lines_neither_mark_nor_break_the_run() -> None:
     assert open_item["answers"] == [{"stamp": S3, "same": True}]
     assert (report.silent, size["answers"]) == (1, [])
     assert "답 없음 1" in report.line()
-    silent = ("na", "안함 최대단축", "스킵")
+    silent = ("na", "안함 최대단축", "스킵", "1) na 사용자안함", "계획) 생략")
     assert all(recorder.no_answer((("k", (text,)),)) for text in silent)
     assert not recorder.no_answer((("k", ("나머지 na",)),))
