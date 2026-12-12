@@ -1,10 +1,10 @@
-# Purpose: HOME B/N Top 5 세운 막대 그림 꼴과 막대마다 키보드 자리를 고정한다.
+# Purpose: HOME B/N Top 5 세운 막대 그림 꼴 · 판정 색과 막대마다 키보드 자리를 고정한다.
 
 """B/N Top 5 — 지금 앱(Streamlit)과 새 서버가 같은 그림 함수 하나로 짓는 세운 막대.
 
-월 그림 하나에 달이 가로로 펼쳐지고, 달 칸마다 B/N 공정 다섯이 순위 차례로 왼쪽부터 나란히 선다.
-새 서버는 막대마다 보이지 않는 단추 자리(`top5_bar_targets`)를 더 싣는다 — 한 달의 다섯 자리는 위 ·
-높이가 같고 왼쪽만 다르다.
+월 그림 하나에 달이 가로로 펼쳐지고, 달 칸마다 B/N 공정 다섯 이하가 순위 차례로 왼쪽부터 나란히
+서며, 막대 색은 그 달 기준의 확보율 판정 색이다. 새 서버는 막대마다 보이지 않는 단추 자리
+(`top5_bar_targets`)를 더 싣는다 — 한 달의 자리는 위 · 높이가 같고 왼쪽만 다르다.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from capa_simulation.components.home_dimensions import (
     LOB_TOP5_LABEL_ZONE_PX,
     TOP5_BAR_WIDTH,
 )
+from capa_simulation.components.home_figure_common import _capacity_color
 from capa_simulation.components.home_lob_figures import (
     TOP5_TRACE_NAME,
     build_lob_summary_figures,
@@ -52,12 +53,14 @@ def _summary() -> pd.DataFrame:
     )
 
 
-def _top5(*, adjust: bool = False) -> pd.DataFrame:
-    """달마다 순위 1 ~ 5. `adjust` 면 26.02 순위 2 를 확보율 보정(기준 0.90 → 0.97)한 줄로 둔다 —
-    보정한 막대는 네모 머리 둘째 trace(같은 이름)로 갈린다."""
+def _top5(*, adjust: bool = False, counts: tuple[int, ...] = (5, 5, 5)) -> pd.DataFrame:
+    """달마다 순위 1 ~ `counts`(달 차례). `adjust` 면 26.02 순위 2 를 확보율 보정(기준 0.90 →
+    0.97)한 줄로 둔다 — 보정한 막대는 네모 머리 둘째 trace(같은 이름)로 갈린다."""
     rows = []
-    for month, label in zip(MONTHS, MONTH_LABELS, strict=True):
-        for rank, (name, rate) in enumerate(zip(NAMES, RATES, strict=True), start=1):
+    for month, label, count in zip(MONTHS, MONTH_LABELS, counts, strict=True):
+        for rank, (name, rate) in enumerate(
+            zip(NAMES[:count], RATES[:count], strict=True), start=1
+        ):
             row: dict[str, Any] = {
                 "생산계획년월": month,
                 "년월": label,
@@ -92,10 +95,15 @@ def _capacity() -> pd.DataFrame:
     )
 
 
-def _months(*, adjust: bool = False, past: list[str] | None = None) -> go.Figure:
+def _months(
+    *,
+    adjust: bool = False,
+    past: list[str] | None = None,
+    counts: tuple[int, ...] = (5, 5, 5),
+) -> go.Figure:
     _labels, months = build_lob_summary_figures(
         monthly_density=_summary()[["생산계획년월", "년월", "부하량"]],
-        monthly_top5=_top5(adjust=adjust),
+        monthly_top5=_top5(adjust=adjust, counts=counts),
         bottleneck_capacity=_capacity(),
         lob_summary=_summary(),
         month_labels=MONTH_LABELS,
@@ -178,3 +186,42 @@ def test_bars_that_do_not_open_the_process_detail_get_no_key() -> None:
     assert len(targets) == 10
     assert all(not target["label"].startswith("26.01") for target in targets)
     assert top5_bar_targets(go.Figure()) == []
+
+
+def test_bar_colours_are_the_months_securement_status_also_in_an_adjusted_split() -> None:
+    """막대 색은 막대마다 그 달 기준의 확보율 판정 색이다 — 보정 달이 둘째 trace 로 갈려도 점과 색이
+    짝을 잃지 않는다. 견본은 부족 · 경고 · 확보 세 판정을 모두 낸다."""
+    month_of = dict(zip(MONTH_LABELS, MONTHS, strict=True))
+    for months in (_months(), _months(adjust=True)):
+        seen: set[str] = set()
+        for trace in months.data:
+            if trace.name != TOP5_TRACE_NAME:
+                continue
+            expected = [
+                _capacity_color(row[2], thresholds=THRESHOLDS, month=month_of[row[0]])
+                for row in trace.customdata
+            ]
+            assert list(trace.marker.color) == expected
+            seen.update(expected)
+        assert seen == {tokens.STATUS_SHORTAGE, tokens.STATUS_WARNING, tokens.STATUS_SECURE}
+
+
+def test_months_with_fewer_than_five_or_no_bars_get_one_key_per_bar_inside_their_column() -> None:
+    """다섯 미만인 달은 그 수만큼, 막대가 없는 달은 키가 없다 — 키는 그림의 막대 자리를 따라 달 칸
+    안에 순위 차례로 선다."""
+    months = _months(counts=(5, 3, 0))
+    bars = _top5_bars(months)
+    targets = top5_bar_targets(months)
+    assert len(bars) == len(targets) == 8
+    by_month: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for target, (x, row) in zip(targets, bars, strict=True):
+        assert abs(target["left"] + target["width"] / 2 - (x + 0.5) * COLUMN) < 1e-6
+        assert target["label"].split(" · ")[:2] == [row[0], row[1]]
+        by_month[target["label"].split(" · ")[0]].append(target)
+    assert {label: len(keys) for label, keys in by_month.items()} == {"26.01": 5, "26.02": 3}
+    for index, label in enumerate(MONTH_LABELS[:2]):
+        row = by_month[label]
+        assert [target["label"].split(" · ")[1] for target in row] == NAMES[: len(row)]
+        lefts = [target["left"] for target in row]
+        assert lefts == sorted(lefts)
+        assert index * COLUMN <= lefts[0] and lefts[-1] + row[-1]["width"] <= (index + 1) * COLUMN

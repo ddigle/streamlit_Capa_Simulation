@@ -772,8 +772,8 @@ def test_a_declared_figure_must_keep_its_trace_count_and_its_steady_traces(
 def test_a_declared_moved_figure_keeps_the_shifted_traces_in_order(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`moved` 를 적은 그림 선언(trace 하나가 빠지고 끝에 하나가 더해져 사이가 밀린 그림 — HOME LOB
-    달 칸)은 한쪽에만 있는 trace 를 그 수까지 빼면 나머지 trace 가 차례까지 같을 때만 뗀다. 밀린
+    """`moved` 를 적은 그림 선언(trace 하나가 빠지고 끝에 하나가 더해져 사이가 밀린 그림)은
+    한쪽에만 있는 trace 를 그 수까지 빼면 나머지 trace 가 차례까지 같을 때만 뗀다. 밀린
     자리의 trace 값이 바뀌거나 두 trace 가 자리를 바꾸면 `same` 밖이어도 실패다
     (`[figure:moved]`)."""
     traces = [[0], [1], [2], [3], [4], [5]]
@@ -795,13 +795,13 @@ def test_a_declared_moved_figure_keeps_the_shifted_traces_in_order(
     assert "[figure:same]" in capsys.readouterr().out
 
 
-_TOP5_HOVER = "%{customdata[1]}<br>Capa %{customdata[3]}<br>확보율 %{customdata[2]:.1%}"
+_RANKED_HOVER = "%{customdata[1]}<br>Capa %{customdata[3]}<br>확보율 %{customdata[2]:.1%}"
 
 
-def _top5(
-    rows: list[list[Any]], colors: list[str], *, lying: bool, hover: str = _TOP5_HOVER
+def _ranked(
+    rows: list[list[Any]], colors: list[str], *, lying: bool, hover: str = _RANKED_HOVER
 ) -> dict[str, Any]:
-    """B/N Top 5 꼴 막대 trace — 세운 판은 달 자리가 x, 눕힌 판은 차례를 뒤집고 x · y 를 바꾼다."""
+    """순위 막대 trace — 세운 판은 자리가 x, 눕힌 판은 차례를 뒤집고 x · y 를 바꾼다."""
     if lying:
         return {
             "type": "bar",
@@ -826,10 +826,10 @@ def test_a_declared_moved_figure_keeps_the_values_of_the_one_sided_traces(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """`moved` 그림 선언은 한쪽에만 있는 trace 들의 점 행(customdata 행 + 막대 색 + 풍선 꼴 글)
-    모음도 두 쪽에서 같아야 뗀다 — 세운 B/N Top 5 가 눕힌 줄로 옮겨 가도 공정 · 확보율 · Capa · 판정
-    색 · 풍선이 보이는 칸은 그대로여야 한다(HOME LOB 달 칸). 값을 바꾸거나 공정을 맞바꾸거나 색을
-    바꾸거나 풍선 「Capa」 줄이 다른 칸을 보이면 `[figure:moved]` 이고, 점 차례(달 안 순위 자리)는
-    보지 않는다. 칸을 더하기 전에 뜬 두 지문은 앞처럼 trace 만 보고, 한쪽만 칸이 없으면 견줄 수 없어
+    모음도 두 쪽에서 같아야 뗀다 — 세운 순위 막대가 눕힌 줄로 옮겨 가도 공정 · 확보율 · Capa · 판정
+    색 · 풍선이 보이는 칸은 그대로여야 한다. 값을 바꾸거나 공정을 맞바꾸거나 색을 바꾸거나 풍선
+    「Capa」 줄이 다른 칸을 보이면 `[figure:moved]` 이고, 점 차례(같은 칸 안 순위 자리)는 보지
+    않는다. 칸을 더하기 전에 뜬 두 지문은 앞처럼 trace 만 보고, 한쪽만 칸이 없으면 견줄 수 없어
     벗어남이다."""
     rows: list[list[Any]] = [
         ["2026-11", "P1", 0.95, 120],
@@ -839,11 +839,11 @@ def test_a_declared_moved_figure_keeps_the_values_of_the_one_sided_traces(
     colors = ["#00AA00", "#CC0000", "#CC0000"]
     steady = [{"type": "bar", "y": [1]}, {"type": "bar", "y": [2]}, {"type": "bar", "y": [3]}]
 
-    def figure(top5: dict[str, Any], *, upright: bool) -> fp_core.Block:
-        data = [*steady[:2], top5, steady[2]] if upright else [*steady, top5]
+    def figure(moved: dict[str, Any], *, upright: bool) -> fp_core.Block:
+        data = [*steady[:2], moved, steady[2]] if upright else [*steady, moved]
         return fp_core.figure_block({"data": data, "layout": {}})
 
-    left_block = figure(_top5(rows, colors, lying=False), upright=True)
+    left_block = figure(_ranked(rows, colors, lying=False), upright=True)
     left = _manifest(tmp_path / "l.json", {"g": left_block})
     shape = {"figure": {"same": [0, 1], "moved": 1}, "figure-style": {}}
     declared = _declared(tmp_path / "d.json", _entry("g", shape))
@@ -852,28 +852,28 @@ def test_a_declared_moved_figure_keeps_the_values_of_the_one_sided_traces(
         right = _manifest(tmp_path / "r.json", {"g": block})
         return fp_compare.main([base, right, "--strict", "--declared", declared])
 
-    assert run(figure(_top5(rows, colors, lying=True), upright=False)) == 0
+    assert run(figure(_ranked(rows, colors, lying=True), upright=False)) == 0
     assert "선언 2" in capsys.readouterr().out
     swapped = [[*rows[0][:1], "P2", *rows[0][2:]], [*rows[1][:1], "P1", *rows[1][2:]], rows[2]]
     rated = [[*row[:2], row[2] * 0.9, row[3]] for row in rows]
-    wafer_hover = _TOP5_HOVER.replace("[3]", "[2]")
+    wafer_hover = _RANKED_HOVER.replace("[3]", "[2]")
     for wrong, paint, hover in (
-        (swapped, colors, _TOP5_HOVER),
-        (rated, colors, _TOP5_HOVER),
-        (rows, ["#CC0000"] * 3, _TOP5_HOVER),
+        (swapped, colors, _RANKED_HOVER),
+        (rated, colors, _RANKED_HOVER),
+        (rows, ["#CC0000"] * 3, _RANKED_HOVER),
         (rows, colors, wafer_hover),
     ):
-        assert run(figure(_top5(wrong, paint, lying=True, hover=hover), upright=False)) == 1
+        assert run(figure(_ranked(wrong, paint, lying=True, hover=hover), upright=False)) == 1
         assert "  ✗ g [figure:moved]: 그림 값 다름" in capsys.readouterr().out
     reranked = [rows[1], rows[0], rows[2]]
     assert (
-        run(figure(_top5(reranked, [colors[1], colors[0], colors[2]], lying=True), upright=False))
+        run(figure(_ranked(reranked, [colors[1], colors[0], colors[2]], lying=True), upright=False))
         == 0
     )
     capsys.readouterr()
 
     legacy = {k: v for k, v in left_block.items() if k != "trace_rows"}
-    lying_block = figure(_top5(rated, colors, lying=True), upright=False)
+    lying_block = figure(_ranked(rated, colors, lying=True), upright=False)
     lying_legacy = {k: v for k, v in lying_block.items() if k != "trace_rows"}
     legacy_left = _manifest(tmp_path / "l0.json", {"g": legacy})
     assert run(lying_legacy, legacy_left) == 0
@@ -887,7 +887,7 @@ def test_a_declared_figure_keeps_the_bar_colours_of_its_steady_traces(
 ) -> None:
     """`same` 자리 trace 는 점 행(막대 판정 색)까지 그대로여야 뗀다 — 색은 꼴 해시 몫이라 그림 꼴
     선언(`figure-style {}`)이 덩이 통째로 받아도, 그대로인 trace 의 판정 색만 바뀌면 그림 값 줄은
-    `[figure:same]`, 그림 꼴 줄은 `[figure-style:same]` 이다(HOME LOB 달 칸 — 밀린 trace 와 함께).
+    `[figure:same]`, 그림 꼴 줄은 `[figure-style:same]` 이다(밀린 trace 와 함께).
     `same` 밖 trace 의 색 · 글꼴만 바뀐 꼴 줄은 선언 그대로이고, 칸을 더하기 전에 뜬 두 지문은
     trace 만 본다."""
 

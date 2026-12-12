@@ -233,8 +233,8 @@ def _one_sided_rows(
 
 def _moved_rows_same(x: Mapping[str, Any], y: Mapping[str, Any]) -> bool:
     """한쪽에만 있는 trace 들의 점 행(`fp_core.point_rows` — customdata 행 + 막대 색 + 풍선 꼴)
-    다중집합이 두 쪽에서 같나 — 세운 B/N Top 5 가 눕힌 줄로 옮겨 가도 공정 · 확보율 · Capa · 색 ·
-    풍선이 보이는 칸은 그대로여야 한다. 점 차례(달 안 순위 자리)는 보지 않는다. 두 쪽 모두 칸이
+    다중집합이 두 쪽에서 같나 — 세운 막대가 눕힌 줄로 옮겨 가도 점마다 보이는 값 · 색 · 풍선
+    칸은 그대로여야 한다. 점 차례(같은 칸 안 자리)는 보지 않는다. 두 쪽 모두 칸이
     없으면(칸을 더하기 전에 뜬 지문) 보지 않고, 한쪽만 없거나 trace 수와 어긋나면 견줄 수 없어
     벗어남이다."""
     tx, ty = list(x.get("trace_digests") or []), list(y.get("trace_digests") or [])
