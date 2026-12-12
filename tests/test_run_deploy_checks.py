@@ -2,7 +2,7 @@
 
 """`scripts/run_deploy_checks.py` 의 약속 — 단계 스크립트는 가짜(러너 대역 · 가짜 스크립트 파일)로
 바꿔 끼우고 차례 · 이어 감 · 요약 다시 쓰기 · 거절 · `--list` · `--steps` 를 본다. 끝의 한 시험은
-합성 DB 사본으로 빠른 두 단계(7-8 개수 · WF 구분)를 실제 스크립트로 돌린다.
+합성 DB 사본으로 빠른 단계(7-8 개수)를 실제 스크립트로 돌린다.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 import run_deploy_checks as bundle  # noqa: E402
 
-DEFAULT_KEYS = ["counts", "real", "wf", "revisions", "upeh", "screens"]
+DEFAULT_KEYS = ["counts", "real", "revisions", "upeh", "screens"]
 CODE_FILES = {
     "app.py": "# Purpose: 합성 앱\n",
     "app_pages/demo_page.py": "# Purpose: 합성 화면\n",
@@ -127,7 +127,7 @@ def test_default_runs_every_step_but_home_in_the_fixed_order(layout: tuple[Path,
     assert runner.keys == DEFAULT_KEYS
     text = _summary(output)
     assert "- 상태 끝 — 종료 0" in text
-    assert "- 단계 6 = 종료0 6 + 그밖 0 + 안함 0 + 남음 0" in text
+    assert "- 단계 5 = 종료0 5 + 그밖 0 + 안함 0 + 남음 0" in text
     for key in DEFAULT_KEYS:
         assert f"<!-- 단계 {key} — 결과 파일 deploy-checks.{key}." in text
         assert f"합성 {key} 블록" in text
@@ -152,6 +152,7 @@ def test_steps_follow_the_bundle_order_not_the_given_order(layout: tuple[Path, .
     [
         ("counts,nope", "모르는 단계: nope"),
         ("legacy", "사용자 몫이라 묶음이 돌리지 않는다: legacy"),
+        ("wf", "모르는 단계: wf"),
         (",", "모르는 단계: (없음)"),
     ],
 )
@@ -202,7 +203,7 @@ def test_a_failing_step_does_not_stop_the_next(layout: tuple[Path, ...]) -> None
     assert "- 상태 끝 — 종료 1" in text
     row = _row(text, "real")
     assert (row[4], row[6], row[7]) == ("1", "`deploy-checks.real.md`", "DB 를 열지 못했습니다")
-    assert "- 단계 6 = 종료0 5 + 그밖 1 + 안함 0 + 남음 0" in text
+    assert "- 단계 5 = 종료0 4 + 그밖 1 + 안함 0 + 남음 0" in text
 
 
 def test_the_summary_is_rewritten_before_each_step(layout: tuple[Path, ...]) -> None:
@@ -210,7 +211,7 @@ def test_the_summary_is_rewritten_before_each_step(layout: tuple[Path, ...]) -> 
     runner = FakeRunner(output)
 
     bundle.main(
-        _argv(database, equipment, output, "--steps", "counts,real,wf"), root=root, runner=runner
+        _argv(database, equipment, output, "--steps", "counts,real,upeh"), root=root, runner=runner
     )
 
     assert [state.split(" · 지금 ")[0] for state in runner.states] == [
@@ -229,15 +230,15 @@ def test_an_interrupt_leaves_the_summary_up_to_that_step(layout: tuple[Path, ...
     def interrupted(key: str, path: Path) -> int:
         raise KeyboardInterrupt
 
-    runner = FakeRunner(output, {"wf": interrupted})
+    runner = FakeRunner(output, {"revisions": interrupted})
 
     with pytest.raises(KeyboardInterrupt):
         bundle.main(_argv(database, equipment, output), root=root, runner=runner)
 
     text = _summary(output)
-    assert "- 상태 끊김 — 중단(KeyboardInterrupt) · 3/6" in text
-    assert _row(text, "wf")[4] == "끊김"
-    assert _row(text, "revisions")[4] == "남음"
+    assert "- 상태 끊김 — 중단(KeyboardInterrupt) · 3/5" in text
+    assert _row(text, "revisions")[4] == "끊김"
+    assert _row(text, "upeh")[4] == "남음"
     assert "합성 real 블록" in text
 
 
@@ -392,25 +393,61 @@ def test_copies_outside_a_copy_tree_skip_only_the_screens(
 
     bundle.main(_argv(Path(moved[0]), Path(moved[1]), output), root=root, runner=runner)
 
-    assert runner.keys == ["counts", "real", "wf", "revisions", "upeh"]
+    assert runner.keys == ["counts", "real", "revisions", "upeh"]
     assert _row(_summary(output), "screens")[7].startswith("안 함 — 사본 트리 없음")
 
 
 def test_a_crash_keeps_only_the_exception_kind(layout: tuple[Path, ...]) -> None:
     """실제 하위 프로세스 — 가짜 스크립트가 식별값이 든 문구로 죽어도 요약에는 종류 이름만."""
     root, database, equipment, output = layout
-    (root / "scripts" / "inspect_wf_division.py").write_text(
+    (root / "scripts" / "inspect_db_counts.py").write_text(
         "raise ValueError('DEMO_PRODUCT 를 찾지 못함')\n", encoding="utf-8"
     )
 
     code = bundle.main(
-        _argv(database, equipment, output, "--steps", "wf"), root=root, runner=bundle.run_process
+        _argv(database, equipment, output, "--steps", "counts"),
+        root=root,
+        runner=bundle.run_process,
     )
 
     assert code == bundle.EXIT_STEP_PROBLEM
     text = _summary(output)
-    assert _row(text, "wf")[7] == "처리 안 된 예외 ValueError"
+    assert _row(text, "counts")[7] == "처리 안 된 예외 ValueError"
     assert "DEMO_PRODUCT" not in text
+
+
+def test_a_traceback_on_a_zero_exit_keeps_the_steps_own_gist(layout: tuple[Path, ...]) -> None:
+    """종료 0 이면 끝까지 돈 단계다 — 표준 오류의 스레드 Traceback 이 요지를 덮지 않는다."""
+    root, database, equipment, output = layout
+
+    def runner(command: list[str], cwd: Path, env: dict[str, str]) -> tuple[int, bytes]:
+        Path(command[command.index("--output") + 1]).write_text(
+            "migration 41 equipment_migration 37 dup_names 0\n", encoding="utf-8"
+        )
+        return 0, b"Traceback (most recent call last):\nRuntimeError: DEMO_PRODUCT\n"
+
+    code = bundle.main(
+        _argv(database, equipment, output, "--steps", "counts"), root=root, runner=runner
+    )
+
+    assert code == bundle.EXIT_OK
+    assert _row(_summary(output), "counts")[7] == "줄 1 · 실패 0 · 번호 41/37"
+
+
+def test_a_relative_playwright_folder_is_given_to_the_screens_as_absolute(
+    layout: tuple[Path, ...], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """화면 확인은 사본 트리에서 돈다 — 친 자리의 상대 경로가 사본 트리 기준으로 바뀌지 않게."""
+    root, database, equipment, output = layout
+    monkeypatch.chdir(tmp_path)
+    argv = _argv(database, equipment, output, "--steps", "screens")
+    argv[argv.index("--playwright-dir") + 1] = "pw"
+    runner = FakeRunner(output)
+
+    bundle.main(argv, root=root, runner=runner)
+
+    screens = runner.calls[0]
+    assert screens[screens.index("--playwright-dir") + 1] == str(tmp_path / "pw")
 
 
 @pytest.mark.parametrize(
@@ -504,7 +541,7 @@ def test_the_fast_steps_run_for_real_on_a_synthetic_copy(
             "--output",
             str(output),
             "--steps",
-            "counts,wf",
+            "counts",
         ]
     )
 
@@ -512,6 +549,5 @@ def test_the_fast_steps_run_for_real_on_a_synthetic_copy(
     text = _summary(output)
     assert _row(text, "counts")[4] == "0"
     assert _row(text, "counts")[7].startswith("줄 6 · 실패 0 · 번호 ")
-    assert _row(text, "wf")[7] == "표 14 · 읽지 못함 0"
     assert "```text\nmigration " in text
     assert str(database.parent) not in text

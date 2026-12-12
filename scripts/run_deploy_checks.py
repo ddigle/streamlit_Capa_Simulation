@@ -16,8 +16,10 @@
 스크립트는 그대로 막는다 — 묶음이 단계의 인자를 정한다.
 
 **하는 일.** 단계(`STEPS`)를 정한 차례로 하나씩 따로 프로세스로 돌린다 — 사본을 읽기만 하는
-단계(7-8 · 8장 · WF 구분 · 6-3 a · b 가정)가 앞이고, 사본에 마이그레이션을 걸 수 있는 앱
-단계(화면 확인 · HOME)가 뒤다(7-8 · 8장의 번호가 받은 사본 그대로다). 한 단계가 실패해도 다음
+단계(7-8 · 8장 · 6-3 a · b 가정)가 앞이고, 사본에 마이그레이션을 걸 수 있는 앱
+단계(화면 확인 · HOME)가 뒤다(7-8 · 8장의 번호가 받은 사본 그대로다). WF 구분 개수
+(`inspect_wf_division.py`)는 정례 확인이 아니라 묶음에 없다 — WF 구분을 건드리는 마이그레이션이
+있는 배포에만 런북이 따로 싣는다(2026-12-12 사용자 결정). 한 단계가 실패해도 다음
 단계를 잇는다. 단계마다 제 `--output` 을 요약 파일과 같은 폴더의 `<요약 이름>.<키>.<확장자>`
 로 받고, 단계가 끝날 때마다 요약 Markdown(`--output`)을 통째로 다시 쓴다 — 중간에 끊겨도
 그때까지 남는다. 요약 머리 `- 상태 …` 한 줄이 진행 중 · 끝 · 끊김 · 멈춤을 말한다(에이전트가
@@ -116,7 +118,6 @@ STEPS: Final[tuple[Step, ...]] = (
         "10~30분",
         BOUNDARY_COUNTS,
     ),
-    Step("wf", "WF 구분 개수", "inspect_wf_division.py", ".txt", "1분", BOUNDARY_COUNTS),
     Step(
         "revisions",
         "6-3 a 전 리비전 계산",
@@ -464,11 +465,6 @@ def _gist_real(text: str) -> str:
     return f"블록 {blocks} · 멈춤 {stopped} · 요약 줄 {lines}{cut}"
 
 
-def _gist_wf(text: str) -> str:
-    tables = len(re.findall(r"^\s+(?:ref_data|rev_data)\.\w+", text, re.MULTILINE))
-    return f"표 {tables} · 읽지 못함 {text.count('읽지 못함')}"
-
-
 def _gist_revisions(text: str) -> str:
     row = re.search(r"^\| \*\*합계\*\* \|(.+)\|\s*$", text, re.MULTILINE)
     if row is None:
@@ -533,7 +529,6 @@ def _gist_home(text: str) -> str:
 GISTS: Final[dict[str, Callable[[str], str]]] = {
     "counts": _gist_counts,
     "real": _gist_real,
-    "wf": _gist_wf,
     "revisions": _gist_revisions,
     "upeh": _gist_upeh,
     "screens": _gist_screens,
@@ -590,7 +585,7 @@ def command_for(step: Step, plan: Plan) -> tuple[list[str] | None, str]:
         args = [*database, *equipment]
     elif step.key == "real":
         args = ["--only", REAL_DATA_BLOCKS, *database, *equipment]
-    elif step.key in {"wf", "revisions"}:
+    elif step.key == "revisions":
         args = database
     elif step.key in {"upeh", "home"}:
         if plan.data_dir is None:
@@ -682,7 +677,9 @@ def execute(run: Run, plan: Plan, runner: Runner) -> None:
         record.seconds = time.monotonic() - began
         record.code, record.state = code, "끝"
         if record.gist == "-":
-            record.gist = gist(record.step, code, _text(record.file), crash_kind(stderr))
+            # 종료 0 은 끝까지 돈 단계다 — 표준 오류의 스레드 Traceback 이 요지를 덮지 않게.
+            crash = crash_kind(stderr) if code != 0 else None
+            record.gist = gist(record.step, code, _text(record.file), crash)
         print(f"  종료 {code} · {record.seconds:.1f}초", file=sys.stderr, flush=True)
         write_summary(run)
 
@@ -720,7 +717,12 @@ def prepare(args: argparse.Namespace, root: Path) -> tuple[Plan | None, str]:
         database=database.resolve(),
         equipment=equipment.resolve(),
         output=output,
-        playwright_dir=None if args.playwright_dir is None else Path(args.playwright_dir),
+        # 화면 확인은 사본 트리에서 돈다 — 상대 경로는 친 자리 기준으로 굳힌다.
+        playwright_dir=(
+            None
+            if args.playwright_dir is None
+            else Path(os.path.abspath(Path(args.playwright_dir).expanduser()))
+        ),
         port=int(args.port),
         ignore_other_apps=bool(args.ignore_other_apps),
         data_dir=copy_data_dir(database, equipment),
