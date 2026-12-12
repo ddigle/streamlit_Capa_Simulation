@@ -951,7 +951,7 @@
    "id": "UI-LAY-16",
    "title": "테두리 상자(카드)는 요약에만",
    "level": "SHOULD · 확정",
-   "scope": "화면 본문 구획",
+   "scope": "화면 본문 구획. 새 화면은 지을 때, 있는 화면은 원칙 문서(`docs/design_principles.md`) 2장 P-14 「입히는 때」 에",
    "judgement": "이 상자 안이 요약인가, 일하는 면인가? 상자 안에 또 상자가 있나?",
    "items": 0,
    "screens": []
@@ -960,7 +960,7 @@
    "id": "UI-LAY-17",
    "title": "한 일 흐름의 단추는 한 작업 줄에 차례로",
    "level": "SHOULD · 확정",
-   "scope": "켜고 끄는 편집 모드가 있는 일하는 화면 — Space 배치 편집이 첫 자리다. 지금 앱 Space 는 켜기가 사이드바 「Space 도면」 상자 안 · 「적용」 이 도구 줄 끝이고, 저장 줄로 모으는 것은 Space 저장 줄 갈래(`docs/TODO.md` 2장)가 지으며 그때 AGENTS 9장 · 파일 서술을 함께 고친다",
+   "scope": "켜고 끄는 편집 모드가 있는 일하는 화면 — Space 배치 편집이 첫 자리다. 새 화면은 지을 때, 있는 화면은 원칙 문서(`docs/design_principles.md`) 2장 P-14 「입히는 때」 에 — Space 저장 줄은 따로 둔 갈래(`docs/TODO.md` 2장)가 짓고 P-14 한 장에 실어 답한 뒤 입히며, 그때 AGENTS 9장 · 파일 서술을 함께 고친다. 그 전까지 Space 는 켜기가 사이드바 「Space 도면」 상자 안 · 「적용」 이 도구 줄 끝 그대로다",
    "judgement": "이 흐름의 단추가 두 줄 · 두 자리로 나뉘었나? 메뉴를 여는 누름이 열린 칸을 버리나?",
    "items": 0,
    "screens": []
@@ -969,7 +969,7 @@
    "id": "UI-LAY-18",
    "title": "무엇을 겹쳐 그리나는 사이드바, 어떻게 움직여 보나는 도구 줄",
    "level": "SHOULD · 확정",
-   "scope": "도면 · 캔버스가 있는 화면(Space 현황이 첫 자리)",
+   "scope": "도면 · 캔버스가 있는 화면(Space 현황이 첫 자리). 새 화면은 지을 때, 있는 화면은 원칙 문서(`docs/design_principles.md`) 2장 P-14 「입히는 때」 에",
    "judgement": "이 조작은 보이는 내용을 바꾸나, 보는 자리 · 배율만 바꾸나?",
    "items": 0,
    "screens": []

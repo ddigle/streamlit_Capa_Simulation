@@ -4451,8 +4451,11 @@ def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
     SHOULD)과 있는 규칙의 넓힘으로 들고, 판단 원칙 · 자율 규약은 새 문서
     `docs/design_principles.md` 가 맡아 1-1 정본 관계 · PRC-02 · 04 · 07 이 그 문서를 가리킨다.
     권장이 아닌 답 S1-C2 (다)는 UI-LAY-17 이 되고 사이드바 「Space 도면」 상자의 「배치 편집」
-    자리를 옮긴 것이 7-1 에, 「아님」 인 G-15 는 7-3 에 선다. 결정 기록 6-50 · 판 머리 · 8장 판
-    기록이 함께 선다(판 머리는 v1.58 시험에서 옮김)."""
+    자리를 옮긴 것이 7-1 에, 「아님」 인 G-15 는 7-3 에 선다. 새 규칙 열의 범위 칸은 모두 있는
+    화면에 입히는 때로 원칙 P-14 를 가리키고(Space 저장 줄도 — 바로 고칠 위반으로 읽히지 않게),
+    권장대로 열여덟은 6-50 에 줄마다 글째 선다. 원칙 문서의 2장 원칙은 받침 수 · 반례 수를
+    단다(AU-14). 결정 기록 6-50 · 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.58 시험에서
+    옮김)."""
     document = _text()
     head = document.split("\n## 1. ")[0]
     assert "판 v1.59" in head and "마지막 갱신일: 2026-12-13" in head
@@ -4461,6 +4464,7 @@ def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
         rule = rules[rule_id]
         assert _level_and_state(rule) == ("SHOULD", "확정"), rule_id
         assert "6-50" in rule.fields["근거"][0], rule_id
+        assert "P-14 「입히는 때」" in rule.fields["범위"][0], rule_id
     principles = "`docs/design_principles.md`"
     guide = _chapter(document, 1)
     assert f"| {principles} |" in guide and "6-50 G-04" in guide
@@ -4468,6 +4472,9 @@ def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
     assert "S1-C2 (다)" in rules["UI-LAY-17"].fields["근거"][0]
     assert "「편집 취소」" in rules["UI-LAY-17"].text
     assert "UI-LAY-17" in rules["UI-LAY-01"].fields["예외"][0]
+    assert "P-14 때 저장 줄 왼쪽 끝" in rules["UI-LAY-01"].fields["예외"][0]
+    assert "켜기를 이 줄 왼쪽 끝에 두는 것은 Space 배치 편집뿐" in rules["UI-LAY-17"].text
+    assert "P-14 한 장에 실어 답한 뒤" in rules["UI-LAY-17"].fields["범위"][0]
     assert "처음부터 「<동사> ▾」" in rules["UI-LAY-11"].text
     assert "AU-03" in rules["PRC-02"].fields["예외"][0]
     assert "문턱은 셋" in rules["PRC-04"].text and "AU-17" in rules["PRC-04"].text
@@ -4486,6 +4493,15 @@ def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
     assert "S5-AU13 (나)" in board
     for row in ("- S1-C2 · ", "- S1-C2-1 · ", "- S3 G-15 · ", "- S2-ORDER · "):
         assert row in board, row
+    for number in (1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 23, 25, 28, 29):
+        assert f"\n  - G-{number:02d} · " in board, number
+    principle_text = (PROJECT_ROOT / "docs" / "design_principles.md").read_text(encoding="utf-8")
+    assert "판 · 날짜 · 바뀐 원칙 번호" in principle_text
+    assert "받침 수 · 반례 수를 붙인다" in principle_text
+    judged = principle_text[principle_text.index("\n## 2. ") : principle_text.index("\n## 3. ")]
+    for piece in judged.split("\n- **")[1:]:
+        if not piece.startswith(("P-01 ", "P-04 ")):
+            assert re.search(r"받침 \d+ · 반례 \d+〕", piece), piece[:20]
     history = _chapter(document, 8)
     v159 = history[history.index("- **v1.59 — 2026-12-13.**") :]
     for phrase in ("167,606 → ", "83 → 93", "test_the_composition_board_joins_the_rules_in_v1_59"):
