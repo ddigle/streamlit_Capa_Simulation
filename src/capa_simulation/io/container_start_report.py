@@ -196,9 +196,12 @@ _LOGIN_CODE: Final = re.compile(r"[a-z][a-z0-9_]{0,39}(?::[a-z][a-z0-9_]{0,39})?
 _LOGIN_ERROR_KIND: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,199}")
 # 넣은 시각 꼴 — KST ISO(초까지, 시각대 붙음).
 _LOGIN_MOMENT: Final = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}")
-# 다시 시도 차례 칸이 받는 상한(넘지 않는 수) — 이 모듈은 `bdq_login` 을 부르지 않아 그 상한(3)보다
-# 넉넉히 둔다. 꼴이 어긋나거나 넘으면 0(꼬리 없음).
+# 다시 시도 차례 · 확인 못 함 수 칸이 받는 상한(넘지 않는 수) — 이 모듈은 `bdq_login` 을 부르지 않아
+# 그 상한(3)보다 넉넉히 둔다. 꼴이 어긋나거나 넘으면 0(꼬리 없음).
 _LOGIN_RETRY_BOUND: Final = 10
+# 확인 못 함 가운데 토큰이 그대로인 까닭(비밀번호를 보낸 뒤 메모리 한도로 끊김) — 시작은 예비 토큰
+# 길로 가고 조회 중 회복은 같은 조회를 다시 하지 않는다(`bdq_login.UNCHANGED_TOKEN_REASONS`).
+LOGIN_UNCHANGED_TOKEN_REASONS: Final = frozenset({"login_killed"})
 # 표 줄 까닭 — 아는 코드는 낱말로, 모르는 코드는 그대로.
 _LOGIN_REASON_WORDS: Final[Mapping[str, str]] = {
     "token_unchanged": "토큰이 바뀌지 않음",
@@ -229,6 +232,7 @@ _LOGIN_REASON_WORDS: Final[Mapping[str, str]] = {
     "remaining_short": "남은 시간 7시간 이하",
     "miss_limit": "닿지 못함 · 확인 못 함 연속 상한",
     "import_killed": "불러오는 중 끊김",
+    "login_killed": "로그인 중 메모리 한도로 끊김",
     "cut_limit": "불러오는 중 끊김 다시 시도 상한",
     "attempting": "시도 결과를 적지 못함",
     "unguarded": "시도 표시를 쓰지 못함",
@@ -273,6 +277,12 @@ class SyncStart:
 CHILD_STAGES: Final = ("import", "login", "time")
 # 진단의 불러온 길 — 하위 본문 단계 줄의 끝 칸(`bdq_login_child.STEP_LOADS` 와 같다).
 CHILD_LOADS: Final = ("light", "full")
+# 가벼운 길을 시도했다가 전체로 돌아간 길 — 단계 줄에는 없고 부르는 쪽이 앞 줄로 가른다. 화면 글은
+# 「light→full」.
+CHILD_LOAD_FALLBACK: Final = "light_full"
+_CHILD_LOAD_TEXT: Final[Mapping[str, str]] = {CHILD_LOAD_FALLBACK: "light→full"}
+# 진단의 패키지 자리 — 하위 본문 단계 줄의 맨 끝 칸(`bdq_login_child.STEP_PLACES` 와 같다).
+CHILD_PLACES: Final = ("image", "user", "other")
 _CHILD_VERSION: Final = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+!_-]{0,39}")
 _CHILD_SIGNAL: Final = re.compile(r"SIG[A-Z0-9]{1,12}")
 # 종료 코드 · 초의 받는 범위(Windows 의 종료 코드는 부호 없는 32비트까지 온다).
@@ -559,7 +569,11 @@ class ChildDiag:
     없음 · `?` 낯선 꼴 · 빈 글 모름). `memory` — 하위 프로세스 앞뒤의 메모리 단서(`ChildMemory` —
     재지 않았으면 `None`). `process` — 하위 프로세스를 띄우기 바로 앞의 프로세스 단서(`ProcessClues`
     — 재지 않았으면 `None`). `load` — 하위 본문이 패키지를 불러온 길(`CHILD_LOADS` — `light` 가벼운
-    길 · `full` 전체, 단계 줄이 없으면 빈 글 — 그때는 칸이 서지 않는다)."""
+    길 · `full` 전체, 가벼운 길을 시도했다가 전체로 돌아갔으면 `CHILD_LOAD_FALLBACK`, 단계 줄이
+    없으면 빈 글 — 그때는 칸이 서지 않는다). `place` — bigdataquery 꾸러미가 있는
+    자리(`CHILD_PLACES` — `image` 이미지 기본 · `user` 사용자 설치 · `other` 그 밖, 모르면 빈 글).
+    `error` — 하위 본문이 표지에 실은 예외 종류의 `모듈.이름`(표지의 `error` · `time_error` —
+    없거나 표지가 없으면 빈 글)."""
 
     exit_code: int | None = None
     signal: str = ""
@@ -571,20 +585,26 @@ class ChildDiag:
     memory: ChildMemory | None = None
     process: ProcessClues | None = None
     load: str = ""
+    place: str = ""
+    error: str = ""
 
     def fields(self) -> dict[str, object]:
-        """칸 이름 → 값 — 결과 파일 칸 · 감사 상세가 함께 쓴다. 모르는 값은 `None`. 불러온 길은
-        알 때만, 메모리 단서 · 프로세스 단서는 재었을 때만 칸이 선다(`load` · `MEMORY_FIELDS` ·
-        `PROCESS_FIELDS`)."""
+        """칸 이름 → 값 — 결과 파일 칸 · 감사 상세가 함께 쓴다. 모르는 값은 `None`. 예외 종류 ·
+        패키지 자리 · 불러온 길은 알 때만, 메모리 단서 · 프로세스 단서는 재었을 때만 칸이
+        선다(`error` · `place` · `load` · `MEMORY_FIELDS` · `PROCESS_FIELDS`)."""
         found: dict[str, object] = {
             "exit": self.exit_code,
             "signal": self.signal or None,
             "sec": self.seconds,
             "stage": self.stage or None,
             "stderr": self.stderr_kind or None,
-            "bigdataquery": self.bigdataquery or None,
-            "getpass_asterisk": self.getpass_asterisk or None,
         }
+        if self.error:
+            found["error"] = self.error
+        found["bigdataquery"] = self.bigdataquery or None
+        if self.place:
+            found["place"] = self.place
+        found["getpass_asterisk"] = self.getpass_asterisk or None
         if self.load:
             found["load"] = self.load
         if self.memory is not None:
@@ -604,11 +624,12 @@ class ChildDiag:
     @property
     def text(self) -> str:
         """화면 값 조각 — 「종료 0 · 4.1초 · 단계 import · stderr - · bigdataquery 2.5.0 ·
-        getpass_asterisk -」(시그널이면 「종료 -9(SIGKILL)」, 끊었으면 「종료 -」). 불러온 길을 알면
-        그 뒤에 「불러오기 light」(또는 `full`), 메모리 단서를 재었으면 그 뒤에 「cgroup … ·
-        oom_kill … · (한도 닿음 … ·) 앱 RSS … · 하위 최고 …」(`ChildMemory.text`), 프로세스 단서를
-        재었으면 그 뒤에 「앱 뜬 지 … · 스레드 … · 열린 파일 … · pids … · 프로세스 … ·
-        좀비 …」(`ProcessClues.text`)."""
+        getpass_asterisk -」(시그널이면 「종료 -9(SIGKILL)」, 끊었으면 「종료 -」). 표지에 예외
+        종류가 있으면 stderr 뒤에 「오류 ImportError」(`builtins.` 는 뗀다 — traceback 꼴), 패키지
+        자리를 알면 판 뒤에 「@user」 꼴, 불러온 길을 알면 그 뒤에 「불러오기 light」(또는 `full` ·
+        `light→full`), 메모리 단서를 재었으면 그 뒤에 「cgroup … · oom_kill … · (한도 닿음 … ·) 앱
+        RSS … · 하위 최고 …」(`ChildMemory.text`), 프로세스 단서를 재었으면 그 뒤에 「앱 뜬 지 … ·
+        스레드 … · 열린 파일 … · pids … · 프로세스 … · 좀비 …」(`ProcessClues.text`)."""
         if self.exit_code is None:
             ended = "종료 -"
         elif self.signal:
@@ -618,14 +639,16 @@ class ChildDiag:
         parts = [ended]
         if self.seconds is not None:
             parts.append(f"{self.seconds:.1f}초")
+        parts += [f"단계 {self.stage or '-'}", f"stderr {self.stderr_kind or '-'}"]
+        if self.error:
+            parts.append(f"오류 {self.error.removeprefix('builtins.')}")
+        place = f"@{self.place}" if self.place else ""
         parts += [
-            f"단계 {self.stage or '-'}",
-            f"stderr {self.stderr_kind or '-'}",
-            f"bigdataquery {self.bigdataquery or '-'}",
+            f"bigdataquery {self.bigdataquery or '-'}{place}",
             f"getpass_asterisk {self.getpass_asterisk or '-'}",
         ]
         if self.load:
-            parts.append(f"불러오기 {self.load}")
+            parts.append(f"불러오기 {_CHILD_LOAD_TEXT.get(self.load, self.load)}")
         if self.memory is not None:
             parts.append(self.memory.text)
         if self.process is not None:
@@ -642,6 +665,7 @@ def parse_child(data: object) -> ChildDiag | None:
     seconds = _float_or_none(data.get("sec"))
     stage = data.get("stage")
     load = data.get("load")
+    place = data.get("place")
     return ChildDiag(
         exit_code=code if code is not None and abs(code) < _CHILD_EXIT_LIMIT else None,
         signal=_matched(_CHILD_SIGNAL, data.get("signal")),
@@ -656,7 +680,9 @@ def parse_child(data: object) -> ChildDiag | None:
         getpass_asterisk=_child_version(data.get("getpass_asterisk")),
         memory=parse_memory(data),
         process=parse_process(data),
-        load=load if isinstance(load, str) and load in CHILD_LOADS else "",
+        load=load if isinstance(load, str) and load in (*CHILD_LOADS, CHILD_LOAD_FALLBACK) else "",
+        place=place if isinstance(place, str) and place in CHILD_PLACES else "",
+        error=_matched(_LOGIN_ERROR_KIND, data.get("error")),
     )
 
 
@@ -682,7 +708,9 @@ class LoginStart:
     저장 객체의 넣은 시각(KST ISO — 비밀이 아니다. 앱 기동이 그 사이 다시 넣은 계정에 멈춤을 잘못
     넘겨받지 않게 대조한다). `child` — 로그인 하위 프로세스 진단(띄우지 않았으면 `None`). `retry` —
     비밀번호를 보내기 전에 끊긴 시작 시도가 몇 번째 다시 시도였나(`bdq_login.StartLogin.retry` —
-    처음 시도 · 끊기지 않음 · 옛 파일은 0, 「서버 시작 점검」 진단 줄 꼬리)."""
+    처음 시도 · 끊기지 않음 · 옛 파일은 0, 「서버 시작 점검」 진단 줄 꼬리). `misses` — 비밀번호를
+    보낸 뒤 메모리 한도로 끊긴 시작 시도가 센 확인 못 함 수(`bdq_login.StartLogin.misses` — 그 밖 ·
+    옛 파일은 0, 같은 진단 줄 꼬리)."""
 
     status: str
     reason: str = ""
@@ -694,6 +722,7 @@ class LoginStart:
     entered_at: str = ""
     child: ChildDiag | None = None
     retry: int = 0
+    misses: int = 0
 
     @property
     def shown(self) -> bool:
@@ -832,6 +861,7 @@ def parse_login(data: object) -> LoginStart | None:
         entered_at=_login_moment(data.get("entered_at")),
         child=parse_child(data.get("child")),
         retry=_bounded(data.get("retry"), _LOGIN_RETRY_BOUND) or 0,
+        misses=_bounded(data.get("misses"), _LOGIN_RETRY_BOUND) or 0,
     )
 
 
@@ -861,8 +891,8 @@ def login_step(login: LoginStart) -> StartStep | None:
     """자동 로그인 칸 → 「서버 시작 점검」 표 한 줄(결과 · 까닭). 줄을 세우지 않는 서버는 `None`.
 
     까닭은 상태 낱말과 결과뿐이다 — 꺼짐(키 없음) · 계정 없음 · 정상(남은 시간) · 멈춤(까닭) ·
-    닿지 못함(예비 토큰). 예비 토큰 길로 간 갈래는 그 사실을 붙이고, 객체에 결과를 적지 못했으면
-    (다음 시작은 멈춤으로 읽는다) 그 사실을 붙인다."""
+    닿지 못함(예비 토큰). 예비 토큰 길로 간 갈래(토큰이 그대로인 확인 못 함 포함)는 그 사실을
+    붙이고, 객체에 결과를 적지 못했으면(다음 시작은 멈춤으로 읽는다) 그 사실을 붙인다."""
     if not login.shown:
         return None
     fallback = " · 예비 토큰"
@@ -892,7 +922,9 @@ def login_step(login: LoginStart) -> StartStep | None:
     if status == LOGIN_UNAVAILABLE:
         return StartStep(STATUS_FAILED, f"못 함 — {login_reason_text(reason)}{unwritten}{fallback}")
     if status == LOGIN_UNCONFIRMED:
-        return StartStep(STATUS_FAILED, f"확인 못 함 — {login_reason_text(reason)}{unwritten}")
+        spare = fallback if reason in LOGIN_UNCHANGED_TOKEN_REASONS else ""
+        line = f"확인 못 함 — {login_reason_text(reason)}{unwritten}{spare}"
+        return StartStep(STATUS_FAILED, line)
     kind = f"({login.error_kind})" if login.error_kind else ""
     return StartStep(STATUS_FAILED, f"예상하지 못한 실패{kind}{fallback}")
 

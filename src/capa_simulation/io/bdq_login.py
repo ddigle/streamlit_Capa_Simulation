@@ -48,8 +48,13 @@ traceback 의 예외 종류(`stderr_kind` — 이름만, 계정 · 비밀번호�
 마지막 단계 줄이 비밀번호를 보내기 전 단계(`PRE_SEND_STAGES` — `import`)면 `unavailable`(까닭
 `import_killed`)이다. 하위 본문은 단계 줄 `login` 을 내보내지 못하면 `login()` 에 들어가지 않으므로
 (`bdq_login_child.run`) 그 단계에서 끊긴 시도는 비밀번호가 서버에 가지 않았다 — 다시 해도 계정이
-잠기지 않는다(2026-11-20 사용자 답 「쉬고 다시」). 그 밖의 표지 없음(단계 `login` · `time` · 모름 ·
-스스로 끝남)은 그대로 멈춤이다.
+잠기지 않는다(2026-11-20 사용자 답 「쉬고 다시」). 또 하나 — 표지 없이 SIGKILL 로 끝났고 마지막
+단계 줄이 비밀번호를 보낸 뒤(`POST_SEND_STAGES` — `login` · `time`)이며 같은 시도의 메모리 단서에서
+cgroup OOM 종료 수나 한도 닿음 수가 앞뒤 모두 읽혀 올랐으면(`killed_after_send` — 메모리 한도의 양의
+증거) `unconfirmed`(까닭 `login_killed`)다 — 멈추지 않고 확인 못 함으로 세어 쉬었다 다시 하고
+`MISS_LIMIT` 번이면 멈춘다(2026-12-12 사용자 답 「증거가 있을 때만 다시 — 세 번이면 멈춤」). 저장된
+비밀번호는 앞서 성공한 값이다. 그 밖의 표지 없음(단계 `login` · `time` 에 증거가 없거나 모름 · 단계
+모름 · 스스로 끝남)은 그대로 멈춤이다.
 
 **잠김 방지.** 폼 제출 한 번에 시도 한 번. 자동 시도(시작 · 조회 중)는 로그인 **앞에** 객체를
 멈춤(`attempting`)으로 써 두고(`store.mark_attempting` — 그 쓰기가 실패하면 로그인하지 않는다)
@@ -120,20 +125,26 @@ from capa_simulation.auth import names as sso_names
 from capa_simulation.io import bdq_login_store as store
 from capa_simulation.io import bdq_token, memory_probe
 from capa_simulation.io.bdq_login_child import (
+    LOAD_FULL,
+    LOAD_LIGHT,
     MARKER,
+    PLACE_UNKNOWN,
     STEP_LOADS,
     STEP_MARKER,
+    STEP_PLACES,
     STEP_STAGES,
     VERSION_PACKAGES,
 )
 from capa_simulation.io.bdq_login_store import LoadResult, LoginSecret, StoredLogin
 from capa_simulation.io.container_start_report import (
     APP_WITHHELD_ENVIRONMENT,
+    CHILD_LOAD_FALLBACK,
     LOGIN_ERROR,
     LOGIN_OK,
     LOGIN_REJECTED,
     LOGIN_STANDING,
     LOGIN_STOPPED,
+    LOGIN_UNCHANGED_TOKEN_REASONS,
     ChildDiag,
     ChildMemory,
     LoginStart,
@@ -167,6 +178,10 @@ CUT_RETRY_LIMIT: Final = len(CUT_RETRY_SECONDS)
 # 하위 본문이 `login()`(비밀번호를 서버에 보냄)에 들어가기 전 단계 — 단계 줄 `login` 을 내보내지
 # 못하면 `login()` 에 들어가지 않으므로, 받은 마지막 단계 줄이 이 가운데 하나면 보내지 않았다.
 PRE_SEND_STAGES: Final = frozenset({"import"})
+# `login()` 에 들어간 뒤의 단계 — 비밀번호를 보냈을 수 있다.
+POST_SEND_STAGES: Final = frozenset({"login", "time"})
+# 바깥 강제 종료의 종료 코드(SIGKILL — cgroup 메모리 한도의 OOM 종료가 보내는 시그널).
+KILL_EXIT_CODE: Final = -9
 # 이 분을 넘게 남아야 성공(수명 8시간 — 막 받은 토큰은 7시간 넘게 남는다). 이하 · 모름은
 # `unconfirmed`.
 REMAINING_WARNING_MINUTES: Final = 7 * 60
@@ -206,6 +221,9 @@ REASON_UNEXPECTED: Final = "unexpected"
 REASON_MISS_LIMIT: Final = "miss_limit"
 # 표지 없이 시그널로 끝났고 마지막 단계가 비밀번호를 보내기 전(`PRE_SEND_STAGES`) — `unavailable`.
 REASON_IMPORT_KILLED: Final = "import_killed"
+# 표지 없이 SIGKILL 로 끝났고 마지막 단계가 비밀번호를 보낸 뒤(`POST_SEND_STAGES`)이며 같은 시도에
+# 메모리 한도의 증거가 오름 — `unconfirmed`(`killed_after_send`).
+REASON_LOGIN_KILLED: Final = "login_killed"
 # 그 끊김이 다시 시도 `CUT_RETRY_LIMIT` 번에도 이어짐 — 멈춤.
 REASON_CUT_LIMIT: Final = "cut_limit"
 # 시도 표시를 써 둔 채 결과를 적지 못함(또는 도중에 끊김) — 멈춤(`store.ATTEMPTING_REASON`).
@@ -216,6 +234,9 @@ PRE_SPAWN_REASONS: Final = frozenset({REASON_BAD_INPUT, REASON_BAD_ACCOUNT, REAS
 # `unconfirmed` 의 까닭 — 남은 시간이 7시간 이하 · 모름.
 REASON_REMAINING_SHORT: Final = "remaining_short"
 REASON_REMAINING_UNKNOWN: Final = "remaining_unknown"
+# `unconfirmed` 가운데 토큰 파일이 바뀌지 않은 까닭 — 조회 중 회복은 같은 조회를 다시 하지 않고(또
+# 토큰 오류라 멈춤이 될 뿐이다), 시작 스크립트는 예비 토큰 길로 간다(결과 파일 계약과 한 벌).
+UNCHANGED_TOKEN_REASONS: Final = LOGIN_UNCHANGED_TOKEN_REASONS
 # 거절(멈춤 — 계정 잠김 방지)로 다루되 화면 낱말은 「로그인 확인 못 함」 인 까닭 — 하위 프로세스가
 # 표지 없이 끝나 로그인이 받아들여졌는지도 거절됐는지도 모른다(비밀번호가 틀렸다는 뜻이 아니다).
 UNCONFIRMED_REJECT_REASONS: Final = frozenset({REASON_NO_MARKER})
@@ -259,15 +280,17 @@ _MARKER_LINE: Final = re.compile(
     rf"{re.escape(MARKER)} stage=(input|import|login|done) error=(-|{_NAME}) net=([01]) "
     rf"minutes=(-|[0-9]{{1,7}}) time_error=(-|{_NAME})"
 )
-# 단계 줄(`bdq_login_child.step_line`) — 표지와 따로 푼다. 꼴이 어긋나면 진단의 단계 · 판 · 길만
-# 빈다. 끝 칸 `load` 는 패키지를 불러온 길이다(`STEP_LOADS`) — 하위 본문과 이 꼴은 함께 바꾼다
-# (`fullmatch` 라 모르는 칸이 서면 단계가 빈 글이 되어 import 단계 끊김을 `import_killed` 로
-# 읽지 못한다). 그 칸이 없는 줄도 받는다(길만 빈 글).
+# 단계 줄(`bdq_login_child.step_line`) — 표지와 따로 푼다. 꼴이 어긋나면 진단의 단계 · 판 · 길 ·
+# 자리만 빈다. 끝 칸 `load` 는 패키지를 불러온 길(`STEP_LOADS`), 맨 끝 칸 `place` 는 패키지 자리다
+# (`STEP_PLACES` · `PLACE_UNKNOWN`) — 하위 본문과 이 꼴은 함께 바꾼다(`fullmatch` 라 모르는 칸이
+# 서면 단계가 빈 글이 되어 import 단계 끊김을 `import_killed` 로 읽지 못한다). 그 칸이 없는 줄도
+# 받는다(길 · 자리만 빈 글).
 _VERSION: Final = r"-|\?|[0-9A-Za-z][0-9A-Za-z.+!_-]{0,39}"
 _STEP_LINE: Final = re.compile(
     rf"{re.escape(STEP_MARKER)} stage=({'|'.join(STEP_STAGES)})"
     + "".join(rf" {re.escape(name)}=({_VERSION})" for name in VERSION_PACKAGES)
     + rf"(?: load=({'|'.join(STEP_LOADS)}))?"
+    + rf"(?: place=({'|'.join(re.escape(word) for word in (*STEP_PLACES, PLACE_UNKNOWN))}))?"
 )
 # 표준 오류에서 마지막 traceback 을 찾는 머리와, 그 예외 줄 앞마디(종류 이름)의 꼴.
 _TRACEBACK_HEAD: Final = "Traceback (most recent call last):"
@@ -309,13 +332,16 @@ class Attempt:
     선다). 이 시도로 멈췄으면 `stopped_reason` 이 그 까닭(거절 · 연속 상한). 비밀번호를 보내기 전에
     끊겼으면 `retry` 가 그 시도가 몇 번째 다시 시도였나다(시도 앞 객체의 `cuts` — 처음 시도는 0,
     다시 시도는 1 ~ `CUT_RETRY_LIMIT`). 기다리는 차례(`LoginStatus.retry` — 끊김 k번 뒤 k)와 다르다:
-    첫 끊김 뒤 이 값은 0 이고 상태는 1 이다."""
+    첫 끊김 뒤 이 값은 0 이고 상태는 1 이다. 비밀번호를 보낸 뒤 메모리 한도로
+    끊겼으면(`login_killed`) `misses` 가 그 시도로 센 확인 못 함 수다(시도 뒤 객체의 `misses` —
+    1 ~ `MISS_LIMIT`, 그 밖은 0)."""
 
     result: LoginResult | None
     skipped: str = ""
     stop_write: str = ""
     stopped_reason: str = ""
     retry: int = 0
+    misses: int = 0
 
 
 @dataclass(frozen=True)
@@ -352,7 +378,8 @@ class StartLogin:
     """시작 때 로그인 단계. `off` — 기능이 서지 않음, `absent` — 저장된 계정 없음(지금 길),
     `stopped` — 멈춤이라 로그인 없음, 그 밖은 로그인 결과 갈래. `stored` 는 토큰 파일 이름에 쓸
     계정을 가진 한 벌이다(repr 에 나오지 않는다). `retry` 는 비밀번호를 보내기 전에 끊긴 시작 시도가
-    몇 번째 다시 시도였나(`Attempt.retry` — 처음 시도 · 끊기지 않음 · 시도 없음은 0)."""
+    몇 번째 다시 시도였나(`Attempt.retry` — 처음 시도 · 끊기지 않음 · 시도 없음은 0). `misses` 는
+    비밀번호를 보낸 뒤 메모리 한도로 끊긴 시작 시도가 센 확인 못 함 수(`Attempt.misses`)다."""
 
     status: StartStatus
     reason: str = ""
@@ -361,17 +388,20 @@ class StartLogin:
     stop_write: str = ""
     stored: StoredLogin | None = field(default=None, repr=False)
     retry: int = 0
+    misses: int = 0
 
 
 @dataclass(frozen=True)
 class LastAttempt:
     """마지막 시도 — KST 시각 · 자동인가 · 결과 · 끊긴 시도면 그 시도가 몇 번째 다시 시도였나
-    (`Attempt.retry` — 처음 시도는 0)."""
+    (`Attempt.retry` — 처음 시도는 0) · 비밀번호를 보낸 뒤 메모리 한도로 끊긴 자동 시도면 그
+    시도로 센 확인 못 함 수(`Attempt.misses` — 그 밖은 0)."""
 
     at: str
     auto: bool
     result: LoginResult
     retry: int = 0
+    misses: int = 0
 
 
 @dataclass(frozen=True)
@@ -503,6 +533,24 @@ def retry_text(retry: int) -> str:
     return f"다시 시도 {retry_fraction(retry)}"
 
 
+def is_memory_kill(result: LoginResult) -> bool:
+    """비밀번호를 보낸 뒤 메모리 한도로 끊긴 시도인가(`login_killed` — 확인 못 함으로 센다)."""
+    return result.outcome == OUTCOME_UNCONFIRMED and result.reason == REASON_LOGIN_KILLED
+
+
+def miss_text(misses: int) -> str:
+    """확인 못 함 수의 짧은 꼴 — 「확인 못 함 n/3」(진단 줄 꼬리 · 로그가 함께 쓴다)."""
+    return f"확인 못 함 {min(max(misses, 0), MISS_LIMIT)}/{MISS_LIMIT}"
+
+
+def diag_tail(retry: int, misses: int) -> str:
+    """진단 줄 꼬리 — 끊긴 다시 시도면 「 · 다시 시도 n/3」, 메모리 한도로 끊긴 시도면 「 · 확인 못
+    함 n/3」, 그 밖은 빈 글(Admin 「BDQ 자동 로그인」 · 「서버 시작 점검」 진단 줄이 함께 쓴다)."""
+    if retry:
+        return f" · {retry_text(retry)}"
+    return f" · {miss_text(misses)}" if misses else ""
+
+
 def _waiting(stored: StoredLogin) -> bool:
     """보내기 전 끊김 뒤 다음 시도 시각이 아직 오지 않았나. 시각을 읽지 못하면 기다리지 않는다(셈이
     상한을 지킨다)."""
@@ -574,9 +622,9 @@ def _pause(seconds: float = UNREACHED_PAUSE_SECONDS) -> None:
         _STATE.paused_until = _monotonic() + seconds
 
 
-def _note_last(result: LoginResult, *, auto: bool, retry: int = 0) -> None:
+def _note_last(result: LoginResult, *, auto: bool, retry: int = 0, misses: int = 0) -> None:
     with _STATE_LOCK:
-        _STATE.last = LastAttempt(store.kst_text(), auto, result, retry)
+        _STATE.last = LastAttempt(store.kst_text(), auto, result, retry, misses)
 
 
 def _status_of(loaded: LoadResult) -> LoginStatus:
@@ -738,15 +786,20 @@ def parse_marker(output: bytes) -> Marker | None:
 @dataclass(frozen=True)
 class StepLine:
     """하위 표준 출력의 마지막 단계 줄 — 단계 · 패키지를 불러온 길(`STEP_LOADS` — 그 칸이 없는
-    줄은 빈 글) · 배포 → 판. 단계 줄이 없거나 꼴이 어긋나면 모두 빈 값이다."""
+    줄은 빈 글) · 배포 → 판 · 패키지 자리(`STEP_PLACES` — 모름 · 그 칸이 없는 줄은 빈 글).
+    `fallback` 은 앞 단계 줄이 가벼운 길(`light`)인데 마지막 줄이 전체(`full`)인가 — 가벼운 길을
+    시도했다가 전체로 돌아갔다. 단계 줄이 없거나 마지막 줄의 꼴이 어긋나면 모두 빈 값이다."""
 
     stage: str = ""
     load: str = ""
     versions: Mapping[str, str] = field(default_factory=dict)
+    place: str = ""
+    fallback: bool = False
 
 
 def parse_step(output: bytes) -> StepLine:
-    """하위 표준 출력의 마지막 단계 줄을 푼다 — 표지 판정과 따로다."""
+    """하위 표준 출력의 마지막 단계 줄을 푼다 — 표지 판정과 따로다. 앞 줄은 가벼운 길에서 돌아갔는지
+    (`StepLine.fallback`)만 본다."""
     text = output.decode("utf-8", errors="replace")
     lines = [
         line.strip() for line in text.splitlines() if line.strip().startswith(f"{STEP_MARKER} ")
@@ -756,8 +809,22 @@ def parse_step(output: bytes) -> StepLine:
     found = _STEP_LINE.fullmatch(lines[-1])
     if found is None:
         return StepLine()
-    stage, *versions, load = found.groups()
-    return StepLine(stage, load or "", dict(zip(VERSION_PACKAGES, versions, strict=True)))
+    stage, *versions, load, place = found.groups()
+    earlier = (_STEP_LINE.fullmatch(line) for line in lines[:-1])
+    light_before = any(match is not None and _step_load(match) == LOAD_LIGHT for match in earlier)
+    return StepLine(
+        stage,
+        load or "",
+        dict(zip(VERSION_PACKAGES, versions, strict=True)),
+        place if place in STEP_PLACES else "",
+        fallback=load == LOAD_FULL and light_before,
+    )
+
+
+def _step_load(found: re.Match[str]) -> str:
+    """단계 줄 맞춤에서 불러온 길 칸(없으면 빈 글)."""
+    load = found.group(len(VERSION_PACKAGES) + 2)
+    return load or ""
 
 
 def parse_steps(output: bytes) -> tuple[str, dict[str, str]]:
@@ -814,10 +881,13 @@ def child_diag(
     secrets: Iterable[str],
     memory: ChildMemory | None = None,
     process: ProcessClues | None = None,
+    error: str = "",
 ) -> ChildDiag:
-    """하위 프로세스 한 번의 진단 — 종료 코드 · 시그널 · 걸린 초 · 단계 줄 · 표준 오류 마지막 예외
-    종류 · 메모리 단서(`memory` — `memory_probe.child_memory`) · 띄우기 앞 프로세스 단서(`process`
-    — `memory_probe.process_clues`). 하위 출력 · 표준 오류 글은 싣지 않는다."""
+    """하위 프로세스 한 번의 진단 — 종료 코드 · 시그널 · 걸린 초 · 단계 줄(단계 · 판 · 패키지
+    자리 · 불러온 길 — 가벼운 길에서 돌아갔으면 `CHILD_LOAD_FALLBACK`) · 표준 오류 마지막 예외
+    종류 · 표지의 예외 종류(`error` — 부르는 쪽이 푼 표지에서) · 메모리 단서(`memory` —
+    `memory_probe.child_memory`) · 띄우기 앞 프로세스 단서(`process` —
+    `memory_probe.process_clues`). 하위 출력 · 표준 오류 글은 싣지 않는다."""
     step = parse_step(stdout)
     return ChildDiag(
         exit_code=exit_code,
@@ -829,7 +899,9 @@ def child_diag(
         getpass_asterisk=step.versions.get("getpass_asterisk", ""),
         memory=memory,
         process=process,
-        load=step.load,
+        load=CHILD_LOAD_FALLBACK if step.fallback else step.load,
+        place=step.place,
+        error=error,
     )
 
 
@@ -939,6 +1011,26 @@ def killed_before_send(exit_code: int | None, stage: str) -> bool:
     return exit_code is not None and exit_code < 0 and stage in PRE_SEND_STAGES
 
 
+def _rose(before: int | None, after: int | None) -> bool:
+    return before is not None and after is not None and after > before
+
+
+def memory_evidence(memory: ChildMemory | None) -> bool:
+    """같은 시도의 앞뒤에 메모리 한도의 양의 증거가 올랐나 — cgroup OOM 종료 수나 한도 닿음 수가
+    앞뒤 모두 읽혔고 뒤가 크다. 한쪽이라도 모름이거나 같으면 아니다(cgroup 사용률은 파일 캐시가
+    섞여 보지 않는다)."""
+    if memory is None:
+        return False
+    return _rose(memory.oom_before, memory.oom_after) or _rose(memory.hit_before, memory.hit_after)
+
+
+def killed_after_send(exit_code: int | None, stage: str, memory: ChildMemory | None) -> bool:
+    """하위 프로세스가 SIGKILL 로 끝났고(`KILL_EXIT_CODE`) 받은 마지막 단계 줄이 비밀번호를 보낸
+    뒤(`POST_SEND_STAGES`)이며 같은 시도에 메모리 한도의 증거가 올랐나(`memory_evidence`). 셋 가운데
+    하나라도 아니거나 모르면 아니다(그대로 멈춤)."""
+    return exit_code == KILL_EXIT_CODE and stage in POST_SEND_STAGES and memory_evidence(memory)
+
+
 def _judge(
     *,
     changed: bool,
@@ -946,6 +1038,7 @@ def _judge(
     timed_out: bool,
     spawn_failed: bool,
     cut_before_send: bool = False,
+    memory_kill: bool = False,
 ) -> LoginResult:
     if changed:
         minutes = marker.minutes if marker is not None and marker.stage == "done" else None
@@ -963,6 +1056,8 @@ def _judge(
     if marker is None:
         if cut_before_send:
             return LoginResult(OUTCOME_UNAVAILABLE, REASON_IMPORT_KILLED)
+        if memory_kill:
+            return LoginResult(OUTCOME_UNCONFIRMED, REASON_LOGIN_KILLED)
         return LoginResult(OUTCOME_REJECTED, REASON_NO_MARKER)
     if marker.stage == "input":
         return LoginResult(OUTCOME_UNAVAILABLE, REASON_NO_INPUT)
@@ -1038,13 +1133,17 @@ def attempt_login(
         seconds = time.monotonic() - started
         memory_after = memory_probe.read()
         after = file_digest(target)
+    # 끊었으면 받은 출력에서 단계 줄 · 판만 읽는다(표지는 보지 않는다).
+    marker = None if run.timed_out or run.spawn_failed else parse_marker(run.output)
+    memory = memory_probe.child_memory(memory_before, memory_after, run.peak_bytes)
+    stage = parse_steps(run.output)[0]
     result = _judge(
         changed=after is not None and after != before,
-        # 끊었으면 받은 출력에서 단계 줄 · 판만 읽는다(표지는 보지 않는다).
-        marker=None if run.timed_out or run.spawn_failed else parse_marker(run.output),
+        marker=marker,
         timed_out=run.timed_out,
         spawn_failed=run.spawn_failed,
-        cut_before_send=killed_before_send(run.exit_code, parse_steps(run.output)[0]),
+        cut_before_send=killed_before_send(run.exit_code, stage),
+        memory_kill=killed_after_send(run.exit_code, stage, memory),
     )
     if run.spawn_failed:
         return result
@@ -1054,18 +1153,21 @@ def attempt_login(
         run.output,
         run.errors,
         secrets=(account, password),
-        memory=memory_probe.child_memory(memory_before, memory_after, run.peak_bytes),
+        memory=memory,
         process=process_before,
+        error="" if marker is None else marker.error or marker.time_error,
     )
     return replace(result, diag=diag)
 
 
-def _log(result: LoginResult, *, path: str, retry: int = 0) -> None:
+def _log(result: LoginResult, *, path: str, retry: int = 0, misses: int = 0) -> None:
     detail = f" 종류={result.error_kind}" if result.error_kind else ""
     if result.remaining_minutes is not None:
         detail += f" 남은분={result.remaining_minutes}"
     if retry:
         detail += f" {retry_text(retry)}"
+    if misses:
+        detail += f" {miss_text(misses)}"
     if result.diag is not None:
         detail += f" 진단 {result.diag.code}"
     _LOGGER.warning(
@@ -1105,7 +1207,12 @@ def _persist_stop(stored: StoredLogin, reason: str, target: S3Target | None) -> 
 
 
 def _settle(
-    stored: StoredLogin, result: LoginResult, target: S3Target, *, retry: int = 0
+    stored: StoredLogin,
+    result: LoginResult,
+    target: S3Target,
+    *,
+    retry: int = 0,
+    counted: int = 0,
 ) -> Attempt:
     """하위 프로세스를 띄운 자동 시도의 결과를 객체와 프로세스에 적는다.
 
@@ -1117,7 +1224,8 @@ def _settle(
     성공이 아니고 이 시도로 멈추지도 않았는데 셈이 상한을 넘었으면(`cut_limit` 멈춤에서 든 시작의 한
     번) `cut_limit` 멈춤으로 남긴다 — 셈이 상한을 넘은 채 「정상」 으로 쓰지 않는다. 결과를 적지
     못하면 객체는 앞서 써 둔 시도 표시(멈춤)로 남고 이 프로세스도 그 한 벌을 멈춘다. `retry` 는 끊긴
-    이 시도 자신의 차례(`Attempt.retry`)다."""
+    이 시도 자신의 차례(`Attempt.retry`), `counted` 는 메모리 한도로 끊긴 이 시도가 센 확인 못 함
+    수(`Attempt.misses`)다."""
     stopped = False
     reason: str | None = None
     misses = stored.misses
@@ -1158,7 +1266,9 @@ def _settle(
         _note_trouble(result.outcome, result.reason)
     if stopped or failure:
         _stop_in_process(stored.cipher, reason if reason is not None else REASON_ATTEMPTING)
-    return Attempt(result, stop_write=failure, stopped_reason=reason or "", retry=retry)
+    return Attempt(
+        result, stop_write=failure, stopped_reason=reason or "", retry=retry, misses=counted
+    )
 
 
 def _auto_attempt_locked(
@@ -1231,9 +1341,11 @@ def _auto_attempt_locked(
         retry = min(stored.cuts, CUT_RETRY_LIMIT)
         with _STATE_LOCK:
             _STATE.streak = max(_STATE.streak - 1, 0)
-    _note_last(result, auto=True, retry=retry)
-    _log(result, path=path, retry=retry)
-    return _settle(stored, result, resolved, retry=retry)
+    # 메모리 한도로 끊긴 시도가 센 수 — `_settle` 이 객체에 쓸 값과 같다.
+    misses = min(stored.misses + 1, MISS_LIMIT) if is_memory_kill(result) else 0
+    _note_last(result, auto=True, retry=retry, misses=misses)
+    _log(result, path=path, retry=retry, misses=misses)
+    return _settle(stored, result, resolved, retry=retry, counted=misses)
 
 
 def _has_relogin_message(error: BaseException) -> bool:
@@ -1308,10 +1420,12 @@ def recover_after_token_failure(
             stored, target=target, folder=folder, environ=environ, path="조회"
         )
     # 확인 못 한 로그인도 토큰은 바뀌었다 — 같은 조회를 한 번 다시 하고, 또 토큰 오류면 멈춘다(D4).
-    # 이 시도로 이미 멈췄으면(연속 상한) 다시 조회만 하고 멈춤을 또 쓰지 않는다.
-    retry = attempt.result is not None and attempt.result.outcome in (
-        OUTCOME_OK,
-        OUTCOME_UNCONFIRMED,
+    # 이 시도로 이미 멈췄으면(연속 상한) 다시 조회만 하고 멈춤을 또 쓰지 않는다. 토큰이 바뀌지 않은
+    # 확인 못 함(`UNCHANGED_TOKEN_REASONS`)은 다시 조회하지 않는다 — 다시 쉬었다 시도할 일이다.
+    retry = (
+        attempt.result is not None
+        and attempt.result.outcome in (OUTCOME_OK, OUTCOME_UNCONFIRMED)
+        and attempt.result.reason not in UNCHANGED_TOKEN_REASONS
     )
     logged_in = retry and not attempt.stopped_reason
     return Recovery(retry, logged_in=logged_in, attempt=attempt, stored=stored)
@@ -1444,8 +1558,8 @@ def start_login(environ: Mapping[str, str], *, folder: Path | None = None) -> St
     이어진다(2026-11-21 사용자 결정). 그 밖의 멈춤(거절 · 결과 표지 없음 · 닿지 못함 상한 · 시도
     도중 끊김)이면 로그인하지 않고 `stopped` 다. 시도 표시를 쓰지 못했으면 로그인 없이
     `unavailable`(까닭 `unguarded`)이다. `unreached` · `unavailable` · `absent` · `stopped` ·
-    `off` 는 지금 길(`CAPA_BDQ_TOKEN`)로 가고 `unconfirmed` 는 패키지가 쓴 토큰을 둔다 — 그 판단은
-    부르는 쪽 몫이다."""
+    `off` 는 지금 길(`CAPA_BDQ_TOKEN`)로 가고 `unconfirmed` 는 패키지가 쓴 토큰을 둔다(토큰이 바뀌지
+    않은 `UNCHANGED_TOKEN_REASONS` 는 지금 길) — 그 판단은 부르는 쪽 몫이다."""
     off = store.availability(environ)
     if off is not None:
         return StartLogin("off", off)
@@ -1486,6 +1600,7 @@ def start_login(environ: Mapping[str, str], *, folder: Path | None = None) -> St
             stop_write=written,
             stored=stored,
             retry=attempt.retry,
+            misses=attempt.misses,
         )
     return StartLogin(
         result.outcome,
@@ -1494,6 +1609,7 @@ def start_login(environ: Mapping[str, str], *, folder: Path | None = None) -> St
         stop_write=written,
         stored=stored,
         retry=attempt.retry,
+        misses=attempt.misses,
     )
 
 

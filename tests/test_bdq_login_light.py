@@ -45,6 +45,8 @@ LIGHT_LOADED = "server_auth ready=0 pyarrow=blocked"
 FULL_LOADED = "server_auth ready=1 pyarrow=open"
 # 가짜 `pyarrow` 를 불러온 흔적.
 ARROW_LOADED = "pyarrow_import"
+# 가벼운 길을 시도했다가 전체로 돌아간 진단의 길(화면 「불러오기 light→full」).
+BACK_TO_FULL = report_contract.CHILD_LOAD_FALLBACK
 
 
 @pytest.fixture(autouse=True)
@@ -118,17 +120,26 @@ def test_the_pinned_version_logs_in_on_the_light_path(
 
 
 @pytest.mark.parametrize(
-    ("version", "folder", "nest", "names", "switch", "tried"),
+    ("version", "folder", "nest", "names", "switch", "tried", "load"),
     [
-        pytest.param(OTHER_VERSION, True, True, (), "", False, id="other_version"),
-        pytest.param(None, False, True, (), "", False, id="no_version_folder"),
-        pytest.param(None, True, True, (), " OFF ", False, id="switch_off"),
-        pytest.param(None, True, True, ("light_no_login",), "", True, id="no_login"),
+        pytest.param(OTHER_VERSION, True, True, (), "", False, "full", id="other_version"),
+        pytest.param(None, False, True, (), "", False, "full", id="no_version_folder"),
+        pytest.param(None, True, True, (), " OFF ", False, "full", id="switch_off"),
+        pytest.param(None, True, True, ("light_no_login",), "", True, BACK_TO_FULL, id="no_login"),
         pytest.param(
-            None, True, True, ("light_login_not_callable",), "", True, id="login_not_callable"
+            None,
+            True,
+            True,
+            ("light_login_not_callable",),
+            "",
+            True,
+            BACK_TO_FULL,
+            id="login_not_callable",
         ),
-        pytest.param(None, True, True, ("light_no_token_time",), "", True, id="no_token_time"),
-        pytest.param(None, True, False, (), "", False, id="no_nest_asyncio"),
+        pytest.param(
+            None, True, True, ("light_no_token_time",), "", True, BACK_TO_FULL, id="no_token_time"
+        ),
+        pytest.param(None, True, False, (), "", False, BACK_TO_FULL, id="no_nest_asyncio"),
     ],
 )
 def test_without_every_light_condition_the_child_takes_the_full_path(
@@ -141,10 +152,12 @@ def test_without_every_light_condition_the_child_takes_the_full_path(
     names: tuple[str, ...],
     switch: str,
     tried: bool,
+    load: str,
 ) -> None:
     """판 · 판 폴더 · 끄개 · `login`/`getTokenTime` · `nest_asyncio` 가운데 하나라도 어긋나면 같은
     프로세스에서 지금처럼 전체 import 로 로그인한다. `tried` 는 가벼운 길이 `server_auth` 까지
-    불러 보았는지다."""
+    불러 보았는지다. 진단의 길은 가벼운 길 문(판 · 판 폴더 · 끄개)을 지나 그 길을 시작했다가
+    돌아갔으면 `light_full`(「불러오기 light→full」), 문 앞에서 갈렸으면 `full` 이다."""
     light_package(monkeypatch, tmp_path, version=version, folder=folder, nest=nest)
     scene(monkeypatch, *names)
     if switch:
@@ -155,7 +168,8 @@ def test_without_every_light_condition_the_child_takes_the_full_path(
     assert "package_init" in seen and "version_init" in seen and FULL_LOADED in seen
     assert (LIGHT_LOADED in seen) is tried
     assert fake.logins() == 1
-    assert result.diag is not None and result.diag.load == bdq_login_child.LOAD_FULL
+    assert result.diag is not None and result.diag.load == load
+    assert ("불러오기 light→full" in result.diag.text) is (load == BACK_TO_FULL)
 
 
 @pytest.mark.parametrize("name", ["light_import_raises", "light_import_exit"])
@@ -172,7 +186,7 @@ def test_a_server_auth_import_failure_clears_the_shells_and_loads_the_real_packa
     seen = traces(fake)
     assert seen.index(LIGHT_LOADED) < seen.index("package_init") < seen.index(FULL_LOADED)
     assert fake.logins() == 1
-    assert result.diag is not None and result.diag.load == bdq_login_child.LOAD_FULL
+    assert result.diag is not None and result.diag.load == BACK_TO_FULL
 
 
 @pytest.mark.parametrize("name", ["login_late_pyarrow", "time_late_pyarrow"])
@@ -204,7 +218,7 @@ def test_the_pyarrow_block_lasts_only_while_loading_so_a_late_import_still_works
         ),
         pytest.param(
             ("nest_loads_pyarrow", "light_import_raises"),
-            bdq_login_child.LOAD_FULL,
+            BACK_TO_FULL,
             ["server_auth ready=0 pyarrow=loaded", "server_auth ready=1 pyarrow=loaded"],
             id="back_to_full",
         ),
@@ -260,6 +274,9 @@ def test_a_light_only_token_time_failure_is_unconfirmed_after_a_real_login(
     )
     assert result.diag is not None
     assert (result.diag.stage, result.diag.load) == ("time", bdq_login_child.LOAD_LIGHT)
+    # 진단의 오류 칸은 표지의 예외 종류다 — 화면은 traceback 꼴(`builtins.` 를 뗌).
+    assert result.diag.error == "builtins.ImportError"
+    assert " · stderr - · 오류 ImportError · bigdataquery " in result.diag.text
     assert fake.logins() == 1 and fake.token_path().is_file()
     monkeypatch.setenv(SWITCH, "off")
     again = bdq_login.attempt_login(ACCOUNT, PASSWORD)
@@ -314,6 +331,7 @@ def test_a_name_error_inside_a_light_login_is_rejected_and_the_next_entry_goes_l
         )
         assert result.diag is not None
         assert (result.diag.stage, result.diag.load) == ("login", bdq_login_child.LOAD_LIGHT)
+        assert result.diag.error == "builtins.NameError"
         assert fake.logins() == turn
     monkeypatch.setenv(SWITCH, "off")
     outcome = bdq_login.login_from_form(ACCOUNT, PASSWORD, ADMIN_ID)
@@ -338,7 +356,8 @@ def test_a_light_miss_emits_the_import_step_again_on_the_full_path(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """가벼운 길이 실패해 전체로 돌아가면 `import` 단계 줄을 한 번 더(길 = 전체) 낸다 — 부르는
-    쪽은 마지막 단계 줄을 읽는다."""
+    쪽은 마지막 단계 줄을 읽고, 앞 줄의 가벼운 길을 보아 「돌아감」 으로 가른다(진단
+    「불러오기 light→full」)."""
     module = types.ModuleType("bigdataquery")
     module.__dict__.update(login=lambda: None, getTokenTime=_token_time)
     monkeypatch.setitem(sys.modules, "bigdataquery", module)
@@ -350,7 +369,13 @@ def test_a_light_miss_emits_the_import_step_again_on_the_full_path(
     assert marker == bdq_login_child.marker_line("done", minutes=480)
     light, full = bdq_login_child.LOAD_LIGHT, bdq_login_child.LOAD_FULL
     assert _emitted(lines) == [("import", light), ("import", full), ("login", full), ("time", full)]
-    assert bdq_login.parse_step("\n".join(lines).encode()).load == full
+    step = bdq_login.parse_step("\n".join(lines).encode())
+    assert (step.load, step.fallback) == (full, True)
+    diag = bdq_login.child_diag(0, 1.0, "\n".join(lines).encode(), b"", secrets=())
+    assert diag.load == BACK_TO_FULL and " · 불러오기 light→full" in diag.text
+    # 끊겨 마지막 줄이 앞 줄과 같은 전체 길 import 여도 돌아감이다 — 가벼운 길만 있으면 아니다.
+    assert bdq_login.parse_step("\n".join(lines[:2]).encode()).fallback
+    assert not bdq_login.parse_step(lines[0].encode()).fallback
 
 
 def test_a_light_hit_carries_the_light_load_on_every_step_line(
@@ -416,7 +441,7 @@ def test_every_step_line_parses_with_its_load() -> None:
     light_import = bdq_login_child.step_line("import", versions, bdq_login_child.LOAD_LIGHT)
     assert bdq_login.killed_before_send(-9, bdq_login.parse_steps(light_import.encode())[0])
     assert bdq_login_child.step_line("login", versions).endswith(
-        f" load={bdq_login_child.LOAD_FULL}"
+        f" load={bdq_login_child.LOAD_FULL} place={bdq_login_child.PLACE_UNKNOWN}"
     )
     odd = light_import.replace(" load=light", " load=half")
     assert bdq_login.parse_step(odd.encode()) == bdq_login.StepLine()
@@ -449,3 +474,38 @@ def test_the_diag_carries_the_load_only_when_known() -> None:
     assert "load" not in unknown.fields() and "불러오기" not in unknown.text
     odd = report_contract.parse_child({**fields, "load": "half"})
     assert odd is not None and odd.load == ""
+
+
+def test_the_diag_carries_the_place_the_error_and_the_fallback_only_when_known() -> None:
+    """진단의 칸 셋 — 패키지 자리(낱말 하나) · 표지의 예외 종류(화면은 `builtins.` 를 뗌) · 가벼운
+    길에서 돌아감(「light→full」). 모르면 칸 · 조각이 없고, 낯선 값은 빈 값으로 읽는다."""
+    spec = next(item for item in events.SPECS if item.name == "admin_bdq_login_set")
+    diag = report_contract.ChildDiag(
+        1,
+        "",
+        3.4,
+        "time",
+        "ImportError",
+        "DEMO-1.0",
+        "-",
+        load=BACK_TO_FULL,
+        place="user",
+        error="builtins.ImportError",
+    )
+    assert diag.text == (
+        "종료 1 · 3.4초 · 단계 time · stderr ImportError · 오류 ImportError · "
+        "bigdataquery DEMO-1.0@user · getpass_asterisk - · 불러오기 light→full"
+    )
+    fields = diag.fields()
+    assert (fields["place"], fields["error"], fields["load"]) == (
+        "user",
+        "builtins.ImportError",
+        BACK_TO_FULL,
+    )
+    assert set(fields) <= spec.det_keys and {"place", "error"} <= set(events.DET_LABELS)
+    assert report_contract.parse_child(fields) == diag
+    plain = report_contract.ChildDiag(0, "", 1.0, "time", "", "DEMO-1.0", "-", load="full")
+    assert "place" not in plain.fields() and "error" not in plain.fields()
+    assert " · bigdataquery DEMO-1.0 · " in plain.text and "오류" not in plain.text
+    odd = report_contract.parse_child({**fields, "place": "/home/x", "error": "a b"})
+    assert odd is not None and (odd.place, odd.error) == ("", "")

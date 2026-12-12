@@ -239,7 +239,7 @@
   `data/temp/container_start.json`) 꼴·화면 안내 문장(`step_hint`)이다. 결과 파일의 자동 로그인 칸 `bdq_login`(`LoginStart` ·
   `parse_login` — 갈래 `LOGIN_*`(`unconfirmed` 포함) · 까닭 코드 · 키 꼴 검사 · 남은 분 · 예외 종류 · S3 읽기 분류 · 객체에 결과를 못 씀 ·
   판정한 객체의 넣은 시각 · 하위 프로세스 진단 `child`(`ChildDiag` · `parse_child` — 종료 코드 · 시그널 · 걸린 초 · 닿은 단계 · 표준 오류
-  마지막 예외 종류 · bigdataquery · getpass_asterisk 판 · 패키지를 불러온 길 `load`(알 때만) · 하위 프로세스 앞뒤 메모리 단서 `memory`(`ChildMemory` · `parse_memory` — cgroup 사용 ·
+  마지막 예외 종류 · 표지의 예외 종류 `error` · 판 둘 · 패키지 자리 `place` · 불러온 길 `load`(셋은 알 때만) · 하위 프로세스 앞뒤 메모리 단서 `memory`(`ChildMemory` · `parse_memory` — cgroup 사용 ·
   한도(「max」 는 한도 없음) · OOM 종료 수 · 앱 RSS 앞뒤와 그 하위 자신의 최고 RSS 한 값, MiB · 수, 그 OOM 종료 수를 읽은 자리 낱말 `oom_src`(`OOM_SOURCES` —
   `events` · `events_local` · `oom_control`, 못 찾은 갈래 `OOM_UNKNOWN` — `no_file` · `no_line` · `unread`, 그 밖의 낱말은 비우고 모르면 빈 글 — 앞뒤 수를 모두 모르고
   갈래를 알면 화면 「oom_kill 모름(<까닭>)」 — 까닭은 파일 없음 · 줄 없음 · 못 읽음 가운데 하나), 한도 닿음 앞뒤 수 `hit_before` · `hit_after`(OOM 종료 수와 같은 범위, 하나라도 읽었을 때만 화면
@@ -247,7 +247,7 @@
   파일은 `None` 이라 화면 글도 옛 꼴, 옛 하위 최고 앞뒤 칸 `LEGACY_MEMORY_FIELDS` 는 예외 없이 지나치고 옮기지 않는다) · 띄우기 바로 앞 프로세스 단서 `process`(`ProcessClues` ·
   `parse_process` — 부른 프로세스가 뜬 시간(소수 첫째 자리) · 스레드 · 열린 파일 · cgroup 프로세스 · 스레드 수 · 한도(「max」 는 그 cgroup 에 한도 없음) · 프로세스 수 · 좀비 수, 칸 이름 `PROCESS_FIELDS`
   `app_h` · `threads` · `fds` · `pids` · `pids_max` · `procs` · `zombies` — 그 칸이 하나도 없는 옛 파일 · 메모리 칸만 든 기록은 `None` 이라 화면 글이 「하위 최고 …」 로 끝나는 지금 꼴), 화면 글 `text` · 로그 글 `code` · 칸 `fields` 는 Admin 「BDQ 자동 로그인」 진단 줄 · 감사 상세와 한
-  벌) · 비밀번호를 보내기 전에 끊긴 시작 시도가 몇 번째 다시 시도였나 `retry`(처음 시도 · 옛 파일은 0 — 「서버 시작 점검」 진단 줄 끝 「다시 시도 n/3」), 꼴이 어긋난 칸은 비운다, 계정 · 비밀번호 · 키 없음)과 그 표 줄 낱말(`login_step` — 꺼짐 · 계정 없음 · 정상(남은
+  벌) · 비밀번호를 보내기 전에 끊긴 시작 시도가 몇 번째 다시 시도였나 `retry`(처음 시도 · 옛 파일은 0 — 「서버 시작 점검」 진단 줄 끝 「다시 시도 n/3」) · 메모리 한도 끊김 셈 `misses`, 꼴이 어긋난 칸은 비운다, 계정 · 비밀번호 · 키 없음)과 그 표 줄 낱말(`login_step` — 꺼짐 · 계정 없음 · 정상(남은
   시간) · 멈춤(까닭) · 닿지 못함 · 못 함(예비 토큰) · 확인 못 함 · 결과 저장 못 함, `managed` 가 아닌 서버는 줄 없음 — 판정 `report_verdict`
   에 들되 키가 없어 꺼진 줄은 기능 상태라 세지 않는다 `LoginStart.counted`)도 여기다. 줄 이름 `BDQ_LOGIN_LABEL`(「BDQ 자동 로그인」)은 Admin Area
   의 계정 넣는 자리 이름이기도 하다 — 알림 글이 그 이름으로 가리킨다. 표준 라이브러리와 `settings` 만 읽는다 — 시작 스크립트가 앱 의존성보다 먼저 쓴다.
@@ -306,8 +306,8 @@
   `communicate` 를 짧은 제한으로 되풀이 — 새 스레드 없음, 시간 제한을 넘기면 끊고 남은 출력을 `CHILD_DRAIN_SECONDS` 까지 거둔다), 결과의 같음 판정 밖)을 남기고 로그 · Admin 진단 줄 · 감사 상세 · 시작 결과 칸
   `child` 가 읽는다. 표지 없음(`no_marker`)은 거절(멈춤)로 다루되 화면 낱말은 「로그인 확인
   못 함」(`UNCONFIRMED_REJECT_REASONS`)이다(시간 제한 60초, 새 세션으로 띄움 — 앞뒤 다이제스트는 이 프로세스의 「토큰 넣기」
-  쓰기를 막은 채 잰다). 판정은 로그인 전후 토큰 파일 다이제스트가 바뀌었고 같은 하위 프로세스가 잰 남은 분이 7시간을 넘으면 성공(2026-11-16
-  사용자 답), 바뀌었는데 남은 시간을 모르거나 7시간 이하면 `unconfirmed`(성공도 거절도 아님 — 폼은 저장하지 않고 자동 길은 멈추지 않되
+  쓰기를 막은 채 잰다). 판정은 로그인 전후 토큰 파일 다이제스트가 바뀌었고 같은 하위 프로세스가 잰 남은 분이 7시간을 넘으면 성공,
+  바뀌었는데 남은 시간을 모르거나 7시간 이하면 `unconfirmed`(성공도 거절도 아님 — 폼은 저장하지 않고 자동 길은 멈추지 않되
   쉬는 시간 · 연속 수에 든다), 그 밖은 표지로 `rejected`(애매해도 — 계정 잠김 방지) · `unreached`(요청을 보내기 전 연결 단계의 양의 증거 —
   OS 연결 errno · 이름 풀기 · `urllib3` 연결 단계 종류 · 그것을 든 응답 없는 `requests` 연결 실패, 또는 하위 프로세스 시간 초과. 종류 이름만
   연결인 401 · 읽기 시간 초과 · 끊김은 거절) · `unavailable`(패키지 없음 · 시도 전 거절 · 비밀번호를 보내기 전 바깥 강제 종료 `import_killed` —
@@ -315,10 +315,11 @@
   내보내지 못하면 `login()` 에 들어가지 않는다). 자동 시도(시작 · 조회 중)는 로그인 **앞에** 객체를
   멈춤(`attempting`)으로 써 두고(쓰지 못하면 로그인하지 않음) 결과로 고쳐 쓴다 — 결과를 적지 못하거나 도중에 끊기면 다음 시작이 로그인하지
   않는다. 거절은 다시 시도하지 않고 프로세스 안에 멈추고 객체에 멈춤을 쓴다(D3). `unreached` · `unconfirmed` 는 멈추지 않되(D6 — 개발자
-  알림 `AD-24`) 객체의 `misses` 를 올려 재시작을 건너 세고 성공 없이 `MISS_LIMIT`(3)번이면 멈춘다(까닭 `miss_limit`). `import_killed` 는
-  멈추지 않고(2026-11-20 사용자 답 「쉬고 다시」) 객체의 `cuts` 를 올리고 다음 시도 시각 `retry_after`(`CUT_RETRY_SECONDS` 5 · 10 · 20분 —
+  알림 `AD-24`) 객체의 `misses` 를 올려 재시작을 건너 세고 성공 없이 `MISS_LIMIT`(3)번이면 멈춘다(까닭 `miss_limit`). 보낸 뒤의 SIGKILL 에
+  메모리 한도 증거가 오르면(`killed_after_send`) `unconfirmed`(`login_killed` — 토큰 그대로)다. `import_killed` 는
+  멈추지 않고 객체의 `cuts` 를 올리고 다음 시도 시각 `retry_after`(`CUT_RETRY_SECONDS` 5 · 10 · 20분 —
   재시작을 건너 센다)를 적어 조회 중 자동 시도는 그 시각까지 쉬고(`SKIP_CUT_WAIT`), 시작 로그인(`start_login`)은 보내기 전 끊김으로만
-  막혔으면(`_cut_only_block` — 대기 · `cut_limit`) 한 번 바로 한다 — 2026-11-21 사용자(컨테이너 시작마다 한 번 — 그 시도가 거절되면 그
+  막혔으면(`_cut_only_block` — 대기 · `cut_limit`) 한 번 바로 한다(컨테이너 시작마다 한 번 — 그 시도가 거절되면 그
   까닭의 멈춤이라 다음 시작부터 안 함, 거절 · 표지 없음 · `miss_limit` · `attempting` 멈춤은 그대로 안 함). 다시 시도
   `CUT_RETRY_LIMIT`(3)번도 끊기면 멈춘다(까닭 `cut_limit` — `AD-23`). 셈은 성공 · 폼 저장에만 비고 넘겨도 4 에 머문다 — 결과 적기
   `_settle` 은 성공이 아니고 그 시도로 멈추지 않았는데 셈이 상한을 넘었으면 `cut_limit` 멈춤으로 남긴다(「정상 + 셈 4」 를 쓰지 않음). 자동 시도 연속 3번
@@ -338,20 +339,21 @@
   패키지 `login()` 이 읽는다(계정 `input()` · 비밀번호 `getpass` 폴백). 로그인 뒤 `getTokenTime` 의 나뉜 남은 시간(`remaining_days` 두
   철자 · `remaining_hours` · `remaining_minutes`)을 분으로 합쳐 표지 한 줄(`capa-bdq-login stage=… error=<모듈.이름> net=… minutes=…`)만
   찍는다 — 예외 문구 · 패키지 출력은 싣지 않는다. 표지와 따로 패키지 불러오기 · `login()` · `getTokenTime` 에 들어가기 바로 앞에 단계 줄
-  (`capa-bdq-login-step stage=… bigdataquery=<판> getpass_asterisk=<판> load=<light|full>` — 판은 불러온 모듈의 `__version__`, 아니면 설치 정보, 낯선 꼴은 `?`)을
+  (`capa-bdq-login-step stage=… bigdataquery=<판> getpass_asterisk=<판> load=<light|full> place=<낱말>` — 판은 불러온 모듈의 `__version__`, 아니면 설치 정보, 낯선 꼴은 `?`, 자리는
+  `package_place`)을
   곧바로 내보낸다 — 표지 없이 끝나도 부르는 쪽이 어디까지 갔는지와 판을 읽고, 낯선 판 글자가 표지를 깨지 않는다. 단계 줄 `login` 을 내보내지
   못하면 `login()` 에 들어가지 않는다(표지 `import` · `capa_step_unwritten` — 「비밀번호를 보내기 전」 판정 `import_killed` 의 근거). `net`(닿지 못함의 증거 — `is_unreached`)은 요청을 보내기 전 연결 단계의 실패만이고
   종류 이름으로 가르지 않는다(errno 없는 `ConnectionError` · 글만 든 `requests` 연결 실패 · 응답을 든 것 · 읽기 시간 초과는 아님).
-  **가벼운 불러오기 길**(2026-11-23 사용자 요청 — 리뷰 `202611211432` 발견 1 덧붙임): 패키지 전체 import 는 판 하위 꾸러미(`bigdataquery/py<주판><부판>`)
+  **가벼운 불러오기 길**: 패키지 전체 import 는 판 하위 꾸러미(`bigdataquery/py<주판><부판>`)
   `__init__` 의 망 초기화를 하위에서 한 번 더 해 메모리를 크게 쓰므로, 설치 판(`importlib.metadata`)이 `LIGHT_VERSION`(`2.5.0`)이고 판 폴더가 있고
   끄개 `CAPA_BDQ_LOGIN_LIGHT=off` 가 없으면(`light_folder` — 자리 찾기는 맨 위 이름에만, 패키지 코드를 돌리지 않음) 꾸러미 둘을 빈 꾸러미(`__path__` 만 —
   판 하위 꾸러미는 맨 위 꾸러미의 속성으로 묶음)로 `sys.modules` 에 심고 판 하위 꾸러미의 `server_auth` 만 불러와 `login` · `getTokenTime` 을 묶는다
   (`load_light` — `nest_asyncio.apply()` 는 빈 꾸러미를 채우는 자리 `fill_package` 가 부르고, `pyarrow` 는 `server_auth` 를 불러오는 동안만 막았다가
   묶은 뒤 걷는다 — 그 앞에 이미 불린 것은 막지 않음). 그 준비는 모두 단계 줄 `login` 앞이고 무엇이 실패해도(예외 · 속성 없음 · 부를 수 없음)
   `bigdataquery` · `bigdataquery.*` 모듈과 우리가 둔 `pyarrow` 막음을 걷고 같은 프로세스에서 전체 import 로 간다(`import` 단계 줄을 `load=full` 로 한 번
-  더) — 준비에서 난 실패는 `login()` 안(거절 판정 자리)으로 넘어가지 않는다. `login()` · `getTokenTime` 이 빈 꾸러미의 꼴(꾸러미 전역 · 속성 · 꾸러미에서
+  더 — 부르는 쪽은 `light_full`) — 준비에서 난 실패는 `login()` 안(거절 판정 자리)으로 넘어가지 않는다. `login()` · `getTokenTime` 이 빈 꾸러미의 꼴(꾸러미 전역 · 속성 · 꾸러미에서
   이름을 찾는 늦은 import)이나 막은 동안 불린 모듈(pandas 따위)이 정한 「`pyarrow` 없음」 에 기대 나는 실패는 그 뒤에서 나고 지금처럼 거절 · 확인 못 함이다. 단계 줄 끝 칸 `load` 는 부르는 쪽 `bdq_login._STEP_LINE` ·
-  `parse_step`(`StepLine` — 그 칸이 없는 줄도 단계 · 판은 읽음)과 함께 바꾸고 진단(`ChildDiag.load` — 칸 `load`, 화면 「불러오기 light」, 알 때만)에
+  `parse_step`(`StepLine` — 그 칸이 없는 줄도 단계 · 판은 읽음)과 함께 바꾸고 진단 `ChildDiag.load` 에
   실린다. `server_auth` 가 판 하위 꾸러미 `__init__` 이 만들던 전역을 기대하는지는 pod 확인 거리다(`docs/TODO.md` 1장).
   시험 `tests/test_bdq_login_light.py`(가짜 `tests/bdq_light_support.py` 를 시험마다 임시 자리에 지어 진짜 하위 프로세스로 — 기존 가짜는 설치 정보 ·
   판 폴더가 없어 늘 전체 길).

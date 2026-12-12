@@ -166,6 +166,7 @@ def test_without_a_key_the_start_is_the_walked_one(
         "entered_at": "",
         "child": None,
         "retry": 0,
+        "misses": 0,
     }
     steps = _steps(real)
     assert steps[report_contract.STEP_TOKEN] == {"status": "ok", "reason": "토큰 파일을 씀"}
@@ -373,6 +374,49 @@ def test_a_cut_retry_at_start_tails_its_turn_on_the_start_diag_line(
         )
 
 
+def test_a_memory_kill_at_start_tails_its_miss_count_on_the_start_diag_line(
+    place: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """비밀번호를 보낸 뒤 메모리 한도로 끊긴 시작 시도는 결과 칸 `misses` 에 그 시도로 센 수를 싣고
+    「서버 시작 점검」 진단 줄 끝에 「확인 못 함 n/3」 이 붙는다(Admin 진단 줄과 같은 꼴). 토큰이
+    그대로라 예비 토큰을 쓴다. 옛 파일(칸 없음) · 꼴이 어긋난 값은 꼬리가 없다."""
+    credentials = place / "config" / ".credential"
+    diag = report_contract.ChildDiag(-9, "SIGKILL", 6.1, "login", "", "DEMO-1.0", "-")
+    result = replace(
+        bdq_login.LoginResult(bdq_login.OUTCOME_UNCONFIRMED, bdq_login.REASON_LOGIN_KILLED),
+        diag=diag,
+    )
+    started = bdq_login.StartLogin(
+        "unconfirmed", bdq_login.REASON_LOGIN_KILLED, result=result, stored=_stored(), misses=2
+    )
+
+    report = _check(
+        {**ALL_ENVIRONMENT, KEY_ENV: new_key()}, credentials, start_login=_login_stub(started)
+    )
+
+    assert (_cell(report)["misses"], _cell(report)["retry"]) == (2, 0)
+    assert (credentials / f"bigdataquery.token.{ACCOUNT}").read_text(encoding="utf-8") == (
+        FAKE_BDQ_TOKEN
+    )
+    parsed = report_contract.parse_report(report)
+    assert parsed is not None and parsed.bdq_login is not None
+    assert parsed.bdq_login.misses == 2
+    label = f"**{report_contract.BDQ_LOGIN_LABEL} 진단**"
+    lines = container_start_check.fact_lines(parsed)
+    assert lines[-1] == f"{label} · {literal_markdown(diag.text)} · 확인 못 함 2/3"
+    _assert_no_login_secret(json.dumps(report, ensure_ascii=False) + capsys.readouterr().out)
+    for odd in (0, None, True, -1, 99, "2"):
+        cell = {**_cell(report), "misses": odd}
+        if odd is None:
+            del cell["misses"]
+        other = report_contract.parse_report({**report, "bdq_login": cell})
+        assert other is not None and other.bdq_login is not None
+        assert other.bdq_login.misses == 0, odd
+        assert container_start_check.fact_lines(other)[-1] == (
+            f"{label} · {literal_markdown(diag.text)}"
+        )
+
+
 def test_the_child_diag_is_read_leniently() -> None:
     """진단 칸의 꼴이 어긋난 값은 그 값만 비운다 — 화면에 값이 실리지 않게."""
     assert report_contract.parse_child(None) is None
@@ -443,8 +487,18 @@ def test_the_child_diag_is_read_leniently() -> None:
             ),
             ("failed", "멈춤 — 토큰이 바뀌지 않음 · 예비 토큰"),
         ),
+        (
+            bdq_login.StartLogin(
+                "unconfirmed",
+                bdq_login.REASON_LOGIN_KILLED,
+                result=bdq_login.LoginResult("unconfirmed", bdq_login.REASON_LOGIN_KILLED),
+                stored=_stored(),
+                misses=1,
+            ),
+            ("failed", "확인 못 함 — 로그인 중 메모리 한도로 끊김 · 예비 토큰"),
+        ),
     ],
-    ids=["거절", "거절-저장 못 함", "닿지 못함", "패키지 없음", "멈춤"],
+    ids=["거절", "거절-저장 못 함", "닿지 못함", "패키지 없음", "멈춤", "메모리 한도로 끊김"],
 )
 def test_other_outcomes_take_the_fallback_under_the_stored_account(
     place: Path,
