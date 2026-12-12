@@ -1594,7 +1594,7 @@
   않는다(머리 칩 · 탭 표지의 짐작을 빈 목록으로 덮지 않게).
 - `src/capa_simulation/services/advance_load.py` — 선행 B/O 정규화와 월별 변동률(`기존 계획 ÷ 선행 반영 계획`).
   - FRONT 공정 확보율에만 곱해 B/N 이 바뀔 수 있고 곱하지 않은 몫(`Capa 변동률`)으로 Capa 는 그대로다. 반영
-    계획 0 이하인 입력 달은 미적용.
+    계획 0 이하 입력 달은 미적용.
 - `src/capa_simulation/services/advance_shipment.py` — 선행 입고 실적 정규화·편집 병합과 LOB 칸 글자
   (`advance_shipment_notes`). 계산에 들지 않는 표시값이다.
 - `src/capa_simulation/services/monthly_amount.py` — 월별 억Gb 한 칸 공용 프로필(선행 B/O·선행 입고 실적)의 정규화·보인
