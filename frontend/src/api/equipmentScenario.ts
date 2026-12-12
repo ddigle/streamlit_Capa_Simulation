@@ -142,7 +142,8 @@ export type WriteReply = {
   created?: string
 }
 
-export type WriteOutcome = { ok: true; reply: WriteReply } | { ok: false; message: string; code: string | null }
+/** 실패의 `lost` 는 서버 답을 받지 못한 것이다(api/lostAnswer — 서버가 받아 썼는지 모름). 서버가 답한 거절이면 없다. */
+export type WriteOutcome = { ok: true; reply: WriteReply } | { ok: false; message: string; code: string | null; lost?: boolean }
 
 /** 쓰기 하나 — 고칠 수 있는 거절(200 + refused)과 4xx 봉투 거절을 모두 { ok: false, message } 로 돌려준다. */
 export async function sendEquipmentWrite(path: string, body: unknown, key: string = newIdempotencyKey()): Promise<WriteOutcome> {
@@ -152,7 +153,8 @@ export async function sendEquipmentWrite(path: string, body: unknown, key: strin
     if (answer.data.refused) return { ok: false, message: answer.data.refused.message, code: answer.data.refused.code }
     return { ok: true, reply: answer.data }
   } catch (error) {
-    return { ok: false, message: error instanceof ApiError ? (error.detail ?? '요청이 실패했습니다.') : '요청이 실패했습니다.', code: null }
+    const message = error instanceof ApiError ? (error.detail ?? '요청이 실패했습니다.') : '요청이 실패했습니다.'
+    return { ok: false, message, code: null, lost: error instanceof ApiError && error.kind === 'lost' }
   }
 }
 

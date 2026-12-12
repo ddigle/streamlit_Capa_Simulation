@@ -6,7 +6,7 @@
 // 변경 메모 · 저장자 · 「설비 데이터 저장」. 고른 쌍은 이 탭의 브라우저 값이다(결정 7) — 불러오기는 서버가 합쳐지는지 본 뒤
 // 바꾸고, 미저장이면 서버 편집본을 먼저 버린다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { followPair, moveEquipmentPair, noteEquipmentEdits, sendEquipmentWrite, useEquipmentPopup, type EquipmentPopupData } from '../api/equipmentScenario.ts'
 import { ApiError } from '../api/client.ts'
 import { noticeAlert } from '../api/scenarioMgmt.ts'
@@ -102,21 +102,29 @@ function SaveSection(props: { data: EquipmentPopupData; onClose: () => void }) {
   const [note, setNote] = useState('')
   const [savedBy, setSavedBy] = useState('')
   const [busy, setBusy] = useState(false)
-  const [key, setKey] = useState(newIdempotencyKey)
+  // 겹침 막는 열쇠와 그 열쇠로 보낸 내용(변경 메모 · 저장자) — 같은 내용이면 같은 저장이다. 답이 끊긴 누름(서버가 썼는지 모름) 뒤 같은
+  // 내용으로 다시 누르면 같은 열쇠로 보내 첫 저장의 답(새 리비전)을 받는다(서버는 쓴 답만 열쇠에 남긴다 — write_gate.BOOK). 내용이
+  // 바뀌었거나 서버가 답한 거절 · 저장 뒤에는 새 열쇠다.
+  const sent = useRef<{ key: string; body: string } | null>(null)
   if (!save) return null
   if (save.empty) return <Caption>{save.empty}</Caption>
   const latest = save.load_latest
 
   const submit = async () => {
+    const body = { note, saved_by: savedBy }
+    const text = JSON.stringify(body)
+    const key = sent.current?.body === text ? sent.current.key : newIdempotencyKey()
+    sent.current = { key, body: text }
     setBusy(true)
     try {
-      const outcome = await sendEquipmentWrite('/equipment-scenarios/save', { note, saved_by: savedBy }, key)
+      const outcome = await sendEquipmentWrite('/equipment-scenarios/save', body, key)
       if (!outcome.ok) {
         // 아무것도 저장하지 않은 거부 — 그 자리에 고칠 입력이 없어 알림창 · Alarm 으로만(지금 queue_flash popup_only).
         alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: outcome.message })], currentPage())
-        setKey(newIdempotencyKey())
+        if (!outcome.lost) sent.current = null
         return
       }
+      sent.current = null
       alertsStore.getState().ingest(outcome.reply.notices.map(noticeAlert), currentPage())
       // 쌍을 든 탭은 저장한 새 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로).
       followPair(queryClient, outcome.reply.follow)
