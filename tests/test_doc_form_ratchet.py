@@ -75,7 +75,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 7,
     },
     "docs/rules/09-streamlit-implementation.md": {
-        "날짜": 146,
+        "날짜": 145,
         "사용자 결정": 10,
         "가지 이름": 0,
         "보드 답": 4,
@@ -124,16 +124,16 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/reference/files/app-and-ui.md": {
-        "날짜": 198,
+        "날짜": 187,
         "사용자 결정": 37,
         "가지 이름": 0,
-        "보드 답": 29,
+        "보드 답": 27,
     },
     "docs/reference/files/components.md": {
-        "날짜": 255,
-        "사용자 결정": 42,
+        "날짜": 238,
+        "사용자 결정": 41,
         "가지 이름": 0,
-        "보드 답": 15,
+        "보드 답": 11,
     },
     "docs/reference/files/input-and-state.md": {
         "날짜": 38,
