@@ -9,9 +9,12 @@
     uv run --no-sync python scripts/inspect_real_data_checks.py             # DB 확인 일곱
     uv run --no-sync python scripts/inspect_real_data_checks.py --only bdq  # BigDataQuery
 
-사내에서는 사용자가 Claude 밖의 별도 PowerShell 창에서 돌리고 사내 에이전트는 `--output` 파일만
-옮긴다(런북 0장 · 8-0 — 에이전트는 사내 DB 를 여는 명령을 치지 않는다). **런북은 `bdq` 블록을
-부르지 않는다** — 꼭 필요하면 사외가 사용자에게 먼저 요청하고 사용자가 직접 돌린다(런북 8-5).
+사내에서는 확인 묶음(`run_deploy_checks.py` — 런북 6-2)이 두 사본과 8-2 를 뺀 블록(`--only`)을
+정해 부르고 사내 에이전트가 결과를 옮긴다(런북 0장 · 8-0 — 출력이 개수 · 꼴 낱말뿐인 블록).
+8-2 `legacy`(원천 값의 비율 · 분포)는 묶음 밖 사용자 몫이다 — 사용자가 Claude 밖의 별도
+PowerShell 창에서 친다. 인자 없는 직접 줄은 운영 DB 를 열어 권한 템플릿이 막는다. **런북은
+`bdq` 블록을 부르지 않는다** — 꼭 필요하면 정본 개발 에이전트가 사용자에게 먼저 요청하고 사용자가
+직접 돌린다(런북 8-5).
 
 | 블록 | `--only` | 무엇을 |
 |---|---|---|

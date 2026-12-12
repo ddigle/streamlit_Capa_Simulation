@@ -1,7 +1,7 @@
 # Purpose: 새 서버를 DB 사본으로 띄워(또는 떠 있는 서버에 붙어) 가장 긴 요청 · 동시 HOME · 상태
 # 검사 · 메모리를 재어 화면에 표로 낸다.
 
-"""새 서버 시간 · 메모리 재기(장부 J8 — 사내 사본에서 사용자가 별도 창에서 돌린다).
+"""새 서버 시간 · 메모리 재기(장부 J8 — 사내는 사내 에이전트가 사본으로 친다, 런북 0장).
 
     python scripts/measure_web_server.py --data-dir <DB 사본 폴더> --port 8790
     python scripts/measure_web_server.py --base http://127.0.0.1:8790 --pid <서버 pid>
