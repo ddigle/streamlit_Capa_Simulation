@@ -163,7 +163,7 @@ def test_record_marks_same_and_different_without_values() -> None:
         "demo-screen": [{"stamp": S2, "same": True}],
         "demo-admin": [{"stamp": S2, "same": False}],
     }
-    assert report.line() == "답 표지 6(같음 5 · 다름 1) · 줄 없음 2 · 못 가름 0"
+    assert report.line() == "답 표지 6(같음 5 · 다름 1) · 줄 없음 2 · 답 없음 0 · 못 가름 0"
     text = json.dumps(registry, ensure_ascii=False)
     assert "0.10%" not in text and "판 8" not in text and "모두정상" not in text
 
@@ -297,3 +297,29 @@ def test_registry_round_trip_keeps_the_repository_form(tmp_path: Path) -> None:
     target = tmp_path / "registry.json"
     recorder.write_registry(target, registry)
     assert target.read_bytes() == source.read_bytes()
+
+
+def test_no_answer_lines_neither_mark_nor_break_the_run() -> None:
+    """리뷰에서 뺀 줄(`na …` · `생략` · `안함 …` · `모름`)은 「이번 판 답 없음」 이다
+    (12-12 사용자 — 뺀 줄은 제외 뜻이 아니다). 그 판에는 표지를 더하지 않고, 앞 판이
+    답 없음이면 답이 있는 더 앞 판과 견준다."""
+    open_item = _item("demo-open", "open", ["summary:8-2L"], "남김-열린 물음")
+    size = _item("demo-size", "open", ["review:크기"], "남김-열린 물음")
+    registry = {
+        "schema": 1,
+        "repeat_answer": {"enabled": True, "same_in_a_row": 3, "board": "repeat-answer"},
+        "items": [open_item, size],
+    }
+    first = recorder.parse_summary(_summary(S1, "8-2L W 0.10% #11", "크기 DEMO 12MB"))
+    second = recorder.parse_summary(_summary(S2, "8-2L na 사용자안함", "크기 생략"))
+    third = recorder.parse_summary(_summary(S3, "8-2L W 0.10% #11", "크기 모름"))
+
+    report = recorder.record(registry, S2, second, first)
+    assert (report.silent, open_item["answers"], size["answers"]) == (2, [], [])
+    report = recorder.record(registry, S3, third, second, [first])
+    assert open_item["answers"] == [{"stamp": S3, "same": True}]
+    assert (report.silent, size["answers"]) == (1, [])
+    assert "답 없음 1" in report.line()
+    silent = ("na", "안함 최대단축", "스킵")
+    assert all(recorder.no_answer((("k", (text,)),)) for text in silent)
+    assert not recorder.no_answer((("k", ("나머지 na",)),))

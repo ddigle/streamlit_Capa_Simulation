@@ -191,6 +191,7 @@ def _git(repo: Path, *args: str) -> str:
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
     return done.stdout
 
@@ -291,14 +292,17 @@ def test_repeat_answers_raise_close_candidates_only_when_enabled(repo: Path) -> 
     assert picker.select(registry, changes, TODO_TEXT).close_candidates == []
     registry["repeat_answer"]["enabled"] = True
     chosen = picker.select(registry, changes, TODO_TEXT)
-    assert _ids(chosen.close_candidates) == ["demo-later", "demo-guard"]
-    assert picker.headline(chosen).endswith("대략 8분 · 닫을 후보 2")
-    assert "## 닫을 후보 2 — 같은 답이 거듭 왔다 · 닫거나 남긴다" in picker.render(chosen)
+    # 안전 줄(demo-guard)은 정상이면 늘 같은 답이라 띄우지 않는다 — 물음 줄만.
+    assert _ids(chosen.close_candidates) == ["demo-later"]
+    assert picker.headline(chosen).endswith("대략 8분 · 닫을 후보 1")
+    assert "## 닫을 후보 1 — 같은 답이 거듭 왔다 · 닫거나 남긴다" in picker.render(chosen)
     items["demo-later"]["answers"] = _same(True, True, False)
-    items["demo-guard"]["repeat_kept"] = "202602010000"
     assert picker.select(registry, changes, TODO_TEXT).close_candidates == []
-    items["demo-guard"]["answers"] += _same(True, True, True, True, True, True)[3:]
-    assert _ids(picker.select(registry, changes, TODO_TEXT).close_candidates) == ["demo-guard"]
+    items["demo-later"]["answers"] = _same(True, True, True)
+    items["demo-later"]["repeat_kept"] = "202603010000"
+    assert picker.select(registry, changes, TODO_TEXT).close_candidates == []
+    items["demo-later"]["answers"] += _same(True, True, True, True, True, True)[3:]
+    assert _ids(picker.select(registry, changes, TODO_TEXT).close_candidates) == ["demo-later"]
 
 
 def test_repeated_counts_only_the_unbroken_tail_after_kept() -> None:

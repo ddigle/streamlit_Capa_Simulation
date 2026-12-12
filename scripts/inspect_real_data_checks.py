@@ -7863,7 +7863,7 @@ REGISTRY_PATH: Final = PROJECT_ROOT / "docs" / "reference" / "review_lines.json"
 FOLD_VALUE: Final = "value"
 FOLD_SAME: Final = "same"
 # 등록부 항목에 `fold` 칸이 없을 때 늘 값으로 받는 판정 줄 — 기존 결과 대조의 판정 둘(부하량 ·
-# 소요대수). 물음(open) 항목의 키도 늘 값이다. 나머지는 접어도 된다.
+# 소요대수 — 등록부도 둘 다 value). 물음(open) 항목의 키도 늘 값이다. 나머지는 접어도 된다.
 JUDGMENT_KEYS: Final = frozenset({"8-2L", "8-2R"})
 # 모은 줄의 키 — 8-10 수 줄은 한 줄 꼴처럼 `8-10 C11` 로 띄어 적어도 `8-10C11` 로 읽는다.
 _FOLD_TOKEN: Final = re.compile(r"8-\d+[A-Za-z]?\d*(?:\s+C\s*\d+(?![\w-]))?")

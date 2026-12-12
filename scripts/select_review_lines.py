@@ -29,9 +29,10 @@
 「없음」 인 새 줄은 싣지 않는다 — 머리 괄호 끝 「보드 대기 d」 는 그런 항목이 있을 때만).
 「합침」 은 `into` 항목이 같은 값을 싣는다. 항목의 `fold` 는 압축본에서 접는 법이다 — `value`
 (판정 · 열린 물음 줄 — 늘 값) · `same`(앞 압축본에 값으로 있던 것과 같으면 `=<stamp>`, 보드
-fold-rule). 등록부 `repeat_answer.enabled` 가 켜져 있으면(보드 repeat-answer (나)) 실린 물음 ·
-안전 줄 가운데 받은 답 표지(`answers` — `scripts/record_review_answers.py` 가 적음)가 끝에서
-`same_in_a_row` 번 이어 「앞과 같음」 인 것을 「닫을 후보」 로 띄운다. 정본 개발 에이전트가 기록을
+fold-rule). 등록부 `repeat_answer.enabled` 가 켜져 있으면(보드 repeat-answer (나)) 실린 물음
+줄 가운데 받은 답 표지(`answers` — `scripts/record_review_answers.py` 가 적음)가 끝에서
+`same_in_a_row` 번 이어 「앞과 같음」 인 것을 「닫을 후보」 로 띄운다 — 안전 줄은 정상이면 늘 같은
+답이라 띄우지 않는다(표지는 적어 둔다). 정본 개발 에이전트가 기록을
 보고 닫거나(항목을 걷거나 고침) 남긴다(`record_review_answers.py --keep` — 그 뒤 답만 다시 센다).
 가를 수 없을 때만 보드로 묻는다.
 
@@ -80,7 +81,7 @@ PENDING: Final = "권장 · 보드 대기"
 FOLD_VALUE: Final = "value"
 FOLD_SAME: Final = "same"
 FOLDS: Final = (FOLD_VALUE, FOLD_SAME)
-# 받은 답 표지를 적는 갈래 · 「닫을 후보」 를 가르는 갈래(실린 물음 · 안전 줄).
+# 받은 답 표지를 적는 갈래(실린 물음 · 안전 줄) — 「닫을 후보」 는 그 가운데 물음 줄만.
 REPEAT_KINDS: Final = ("open", "guard")
 VERDICTS: Final = (
     "걷음",
@@ -345,7 +346,7 @@ def _close_candidates(registry: Mapping[str, Any], chosen: Selection) -> list[It
     if not rule.get("enabled"):
         return []
     times = int(rule.get("same_in_a_row", 3))
-    return [item for item in [*chosen.ask, *chosen.safety] if repeated(item, times)]
+    return [item for item in chosen.ask if repeated(item, times)]
 
 
 def bundle_steps(items: Iterable[Item]) -> tuple[list[str], list[str]]:

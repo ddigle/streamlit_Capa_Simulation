@@ -20,6 +20,12 @@
 `new:`)은 줄이 없다. 8-10 센서스 줄 `8-10 C11 …` 은 `8-10C11` 로 읽는다. 이번 판에 줄이 없으면
 표지를 더하지 않고, 앞 판에 없으면 「다름」 이다.
 
+답 없음 — 줄은 있어도 값이 `na …` · `생략` · `안함 …` · `모름` · `스킵` 으로
+시작하면 「이번 판 답 없음」 이다(12-12 사용자 — 리뷰에서 뺀 줄은 제외 뜻이
+아니다). 이번 판이 답 없음이면 표지를 더하지 않고(같은 답 연속 셈을 잇지도
+끊지도 않는다), 앞 판이 답 없음이면 `--earlier-summary` 에서 답이 있는 가장 늦은
+판과 견주며, 그런 판이 없으면 표지를 더하지 않는다.
+
 접힌 줄 — `8장 =<stamp> <키> …` 와 `<키> =<stamp>` 는 그 stamp 압축본의 같은 키 줄 값으로 채워
 견준다(앞 판과 `--earlier-summary` 에서 찾는다 — 그 판의 stamp 는 판정 줄 맨 앞). stamp 를 뺀
 `<키> =` · `8장 = <키> …` 는 바로 앞 판(이번 판이면 앞 압축본, 앞 판이면 `--earlier-summary`
@@ -124,6 +130,15 @@ def line_key(key: str) -> str | None:
     return LINE_OF_SPACE.get(space)
 
 
+NO_ANSWER = re.compile(r"(?:na|생략|안함|모름|스킵)(?:\s|$)")
+
+
+def no_answer(value: tuple[tuple[str, tuple[str, ...]], ...]) -> bool:
+    """찾은 줄이 모두 「답 없음」(`na …` · `생략` · `안함 …` · `모름` · `스킵`)인가."""
+    texts = [text for _, rows in value for text in rows]
+    return bool(texts) and all(NO_ANSWER.match(text) for text in texts)
+
+
 @dataclass(frozen=True)
 class Look:
     """한 항목을 한 판에서 찾은 결과 — `missing`(줄 없음) · `unknown`(접혔는데 채우지 못함) · 값."""
@@ -178,12 +193,13 @@ class Report:
     same: int = 0
     differ: int = 0
     absent: int = 0
+    silent: int = 0
     unresolved: list[str] = field(default_factory=list)
 
     def line(self) -> str:
         head = (
             f"답 표지 {self.same + self.differ}(같음 {self.same} · 다름 {self.differ})"
-            f" · 줄 없음 {self.absent} · 못 가름 {len(self.unresolved)}"
+            f" · 줄 없음 {self.absent} · 답 없음 {self.silent} · 못 가름 {len(self.unresolved)}"
         )
         return head + (f" — {' · '.join(self.unresolved)}" if self.unresolved else "")
 
@@ -207,6 +223,24 @@ def _prior(summary: Summary, earlier: Sequence[Summary]) -> Summary | None:
     return max(older, key=lambda s: str(s.stamp), default=None)
 
 
+def _last_answer(
+    item: Item, earlier: Sequence[Summary], book: Mapping[str, Summary], before: str | None
+) -> Look | None:
+    """`before` stamp 보다 앞선 판 가운데 그 항목에 답이 있는 가장 늦은 판의 값(없으면 None)."""
+    older = sorted(
+        (s for s in earlier if s.stamp is not None and (before is None or s.stamp < before)),
+        key=lambda s: str(s.stamp),
+        reverse=True,
+    )
+    for at, summary in enumerate(older):
+        found = look(item, summary, book, older[at + 1] if at + 1 < len(older) else None)
+        if found.unknown:
+            return found
+        if not found.missing and not no_answer(found.value):
+            return found
+    return None
+
+
 def record(
     registry: dict[str, Any],
     stamp: str,
@@ -226,7 +260,16 @@ def record(
         if now.missing:
             report.absent += 1
             continue
+        if not now.unknown and no_answer(now.value):
+            report.silent += 1
+            continue
         before = look(item, previous, book, before_prior)
+        if not before.unknown and not before.missing and no_answer(before.value):
+            last = _last_answer(item, earlier, book, previous.stamp)
+            if last is None:
+                report.silent += 1
+                continue
+            before = last
         if now.unknown or before.unknown:
             report.unresolved.append(item["id"])
             continue

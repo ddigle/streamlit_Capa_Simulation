@@ -187,7 +187,11 @@ def _module_tuple(script: str, name: str) -> list[str]:
 
 def _tracked_files() -> list[str]:
     done = subprocess.run(
-        ["git", "-C", str(PROJECT_ROOT), "ls-files"], check=True, capture_output=True, text=True
+        ["git", "-C", str(PROJECT_ROOT), "ls-files"],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     )
     return done.stdout.split()
 
