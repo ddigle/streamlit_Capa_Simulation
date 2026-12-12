@@ -170,7 +170,7 @@ def test_the_rule_reads_the_rate_after_adjustment_and_advance() -> None:
     ratio = build_advance_load_ratio(
         density, pd.DataFrame({"생산계획년월": [202601], "선행 물량": [5.0]})
     )
-    advanced = apply_advance_to_securement(adjusted, ratio)
+    advanced = apply_advance_to_securement(adjusted, ratio, processes=("DEMO_A", "DEMO_B"))
 
     top = _top1(advanced)
     assert top[202601][0] == "DEMO_B"

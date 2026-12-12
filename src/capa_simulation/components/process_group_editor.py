@@ -1,6 +1,7 @@
 # Purpose: 공용 라인 그룹 대응을 보이고 고쳐 버전 대조로 저장하는 편집 카드를 그린다.
 
-"""라인 그룹 편집 카드 — HOME 공정 필터 팝업의 그룹 단추가 쓰는 「공정 → 라인 그룹」 공용 프로필.
+"""라인 그룹 편집 카드 — HOME 공정 필터 팝업의 그룹 단추와 선행 B/O(FRONT 공정에만 건다)가 쓰는
+「공정 → 라인 그룹」 공용 프로필.
 
 공정 목록을 인자로 받는 부품이고 두 자리에 붙는다(설계 규칙 UI-CON-04).
 
@@ -26,6 +27,9 @@ Admin 은 옆 탭 Proc Rename 과 같은 낱말 「· 보유 공정 밖」(활�
   (`note_notice` · `held_notice`).
 - **바뀐 것 없는 저장은 새 버전을 만들지 않는다** — 최신 저장본을 보고 누른 표가 저장할 꼴로 그
   저장본과 같으면 쓰지 않는다. 한 번도 저장하지 않은 프로필(v0)의 첫 저장은 쓴다.
+- **입장 화면 Summary 다시 확인** — 선행 B/O 몫이 FRONT 공정을 쓰므로 저장한 세션은 다음 회차에
+  요약을 곧바로 다시 확인한다(`forget_intro_summary_check` — 다른 세션은 다음 확인 때 새 키로
+  받는다).
 
 편집 표 key 끝에 저장본 version 과 줄 지문을 붙인다(`process_group_editor_key`) — 편집은 줄 위치로
 남으므로, 줄 목록이나 저장본이 바뀐 회차에 옛 편집이 다른 공정 줄에 붙지 않고 표가 저장본으로 다시
@@ -360,8 +364,13 @@ def _save_process_group(
     source: str,
     expected_version: int,
 ) -> GlobalProcessGroup:
+    # 함수 안에서 들인다 — `intro_summary` → `intro_overlay` → `home_rendering` → `home_preference`
+    # 가 이 모듈을 들여 머리에 두면 순환한다.
+    from capa_simulation.components.intro_summary import forget_intro_summary_check
+
     saved = get_scenario_repository(database_path).replace_global_process_group(
         assignments, source=source, expected_version=expected_version
     )
     clear_global_process_group_cache()
+    forget_intro_summary_check()
     return saved

@@ -32,9 +32,9 @@ Summary 머리 줄의 토글 셋(선행 B/O·선행 입고·GAP)이 켜졌을 �
 함수**를 쓴다.
 
 - **선행 B/O**(`build_advance_summary`): `build_advance_load_ratio` 로 변동률을 내
-  `apply_advance_to_*` 로 Density·Wafer·확보율에 건다. 변동률은 화면이 쓰는 계획(EDP 제외)
-  기준이다. B/N 공정은 바뀌지 않는다(한 달 안의 모든 공정에 같은 수를 곱한다). 소요·가용대수는
-  HOME 처럼 그대로다.
+  `apply_advance_to_*` 로 Density·Wafer·확보율에 건다. 변동률은 화면이 쓰는 계획(EDP 제외) 기준이고
+  확보율에는 라인 그룹 FRONT 공정에만 곱해 B/N 공정이 바뀔 수 있다. 부족 대수는 HOME 과 달리 선행
+  반영 소요대수(`apply_advance_to_required`)로 다시 센다 — 막대 판정과 「부족 n대」 가 맞다.
 - **GAP**(`build_comparison_summary`): 비교 시나리오 계획과의 차이 = 선행 **전** 값 − 비교 값.
   HOME 이 선행을 켜도 GAP 을 원 데이터끼리 재는 것과 같다(`home_lob_figures`).
 - 증감 글자는 HOME 과 같은 형식·숨김 규칙(`services/plan_gap.py`)이다.
@@ -53,6 +53,7 @@ import pandas as pd
 
 from capa_simulation.services.advance_load import (
     apply_advance_to_density,
+    apply_advance_to_required,
     apply_advance_to_securement,
     apply_advance_to_wafer,
     build_advance_load_ratio,
@@ -344,9 +345,11 @@ def build_official_summary(
 class AdvanceSummary:
     """선행 B/O 를 켠 요약. 튜플은 모두 요약의 `months` 와 같은 차례·같은 길이다.
 
-    `density_delta`·`wafer_delta`·`rate_delta` 는 HOME 이 값 위·막대 안에 적는 증감 글자 그대로다
-    (적을 것이 없는 달은 빈 글자). `applied` 는 선행 B/O 가 실제로 걸린 달, `unapplied` 는 입력은
-    있지만 반영하면 계획이 0 이하가 되어 걸지 못한 달이다(HOME 화면 경고와 같은 규칙).
+    `bottlenecks` 의 소요대수 · 부족 대수는 선행 반영 소요대수로 다시 센 값이다(가용대수는 그대로 —
+    HOME 은 대수를 바꾸지 않는다). `density_delta`·`wafer_delta`·`rate_delta` 는 HOME 이 값 위·막대
+    안에 적는 증감 글자 그대로다(적을 것이 없는 달은 빈 글자 — B/N 증감은 선행 전 B/N 과의 차이).
+    `applied` 는 선행 B/O 가 실제로 걸린 달, `unapplied` 는 입력은 있지만 반영하면 계획이 0 이하가
+    되어 걸지 못한 달이다(HOME 화면 경고와 같은 규칙).
     """
 
     density: tuple[float | None, ...]
@@ -377,14 +380,17 @@ def build_advance_summary(
     securement_rate: pd.DataFrame,
     included_processes: Sequence[str],
     advance_rows: pd.DataFrame,
+    advance_processes: Collection[str],
     thresholds: SecurementThresholds,
 ) -> AdvanceSummary:
     """HOME 「선행 B/O」 토글과 같은 계산으로 요약의 Density·Wafer·B/N 을 다시 낸다.
 
     `monthly_density`·`monthly_wafer`·`securement_rate` 는 요약이 그리는 계획(EDP 제외)과 확보율
     이다 — `build_official_summary` 에 넘긴 것과 같은 프레임. 증감 글자는 같은 프레임으로 낸 원래
-    값(요약과 같은 함수)과의 차이라, 요약 한 벌을 다시 만들지 않는다. `thresholds` 도 요약과 같은
-    공용 판정 기준이다 — 소요·가용대수가 그대로라 부족 대수도 요약과 같다.
+    값(요약과 같은 함수)과의 차이라, 요약 한 벌을 다시 만들지 않는다. `advance_processes` 는
+    변동률을 거는 FRONT 공정(`advance_target_processes`)이다. `thresholds` 도 요약과 같은 공용 판정
+    기준이고, 부족 대수는 선행 반영 소요대수로 그 달 실효 경고 기준까지 센다 — 막대 판정과 같은
+    소요다.
     """
     month_list = list(months)
     base_density = _monthly_values(monthly_density, "부하량", month_list)
@@ -393,7 +399,11 @@ def build_advance_summary(
     ratio = build_advance_load_ratio(monthly_density, advance_rows)
     density = apply_advance_to_density(monthly_density, ratio)
     wafer = apply_advance_to_wafer(monthly_wafer, ratio)
-    securement = apply_advance_to_securement(securement_rate, ratio)
+    securement = apply_advance_to_required(
+        apply_advance_to_securement(securement_rate, ratio, processes=advance_processes),
+        ratio,
+        processes=advance_processes,
+    )
     density_values = _monthly_values(density, "부하량", month_list)
     wafer_values = _monthly_values(wafer, "Wafer 부하량", month_list)
     bottlenecks = _bottlenecks(securement, included_processes, month_list, thresholds)

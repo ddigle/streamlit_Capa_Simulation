@@ -176,11 +176,11 @@ from capa_simulation.scenario_state import (
     ensure_active_scenario,
 )
 from capa_simulation.services.advance_load import (
+    advance_target_processes,
     apply_advance_to_density,
     apply_advance_to_securement,
     apply_advance_to_wafer,
     build_advance_load_ratio,
-    revert_advance_from_securement,
     unapplicable_advance_months,
 )
 from capa_simulation.services.advance_shipment import advance_shipment_notes
@@ -508,9 +508,10 @@ plan_detail_dimensions = (
 # 공정 표시명은 화면 라벨일 뿐이라 계산 입력이 아니다. `content_token` 을 다시
 # 발급하지 않고 Figure 캐시 키에 버전 정수만 접어 넣는다.
 process_labels = get_process_labels()
-# 공용 라인 그룹 대응 — 사이드바 「라인 그룹」 줄이 이번 선택지에 맞댄다(공용 프로필 캐시라 쓰기
-# 세대가 그대로면 DB 를 보지 않는다). 계산이 멈춘 회차에도 줄을 잠근 채 세우려고 계산 `try` 앞에서
-# 따로 읽는다 — 읽지 못하면 줄만 빠진다(계산 밖 보기 보조, DB 를 못 읽으면 본문이 먼저 알린다).
+# 공용 라인 그룹 대응 — 사이드바 「라인 그룹」 줄이 이번 선택지에 맞대고 선행 B/O 가 FRONT 공정을
+# 고른다(공용 프로필 캐시라 쓰기 세대가 그대로면 DB 를 보지 않는다). 계산이 멈춘 회차에도 줄을
+# 잠근 채 세우려고 계산 `try` 앞에서 따로 읽는다 — 읽지 못하면 줄이 빠지고 선행 B/O 는 어느
+# 공정 확보율에도 걸지 않는다(DB 를 못 읽으면 본문이 먼저 알린다).
 # 공정 필터 팝업은 여는 회차에 다시 읽는다(`_process_filter_dialog` — 호스트만 도는 회차의 인자는
 # 직전 앱 전체 회차 것이다).
 try:
@@ -770,6 +771,11 @@ try:
     advance_shipment_profile = load_global_advance_shipment(str(DUCKDB_PATH.resolve()))
     baseline_density = monthly_density
     baseline_wafer = monthly_wafer
+    # 선행 전 확보율 — 선행 B/O 를 켜면 B/N 이 바뀔 수 있어(FRONT 공정에만 곱한다) 선행 전 B/N 을
+    # 이것으로 따로 매긴다(`lob_tables`).
+    baseline_securement = securement_rate
+    # 선행 B/O 를 거는 FRONT 공정(공용 라인 그룹 — 읽지 못했으면 빈 묶음). 그림 키에 든다.
+    advance_processes = advance_target_processes(process_group_rows) if show_advance else ()
     advance_ratio: pd.DataFrame | None = None
     unapplied_advance_months: list[int] = []
     if show_advance:
@@ -782,7 +788,9 @@ try:
         # 제품별 Wafer 도 같은 변동률로 나눈다. 달 안의 비중은 그대로지만 조각 hover 의 수량과
         # 분모가 `Wafer 계획` 행과 같아지고, 연간 Total 도넛은 선행이 반영된 달 무게로 선다.
         product_volume = apply_advance_to_wafer(product_volume, advance_ratio)
-        securement_rate = apply_advance_to_securement(securement_rate, advance_ratio)
+        securement_rate = apply_advance_to_securement(
+            securement_rate, advance_ratio, processes=advance_processes
+        )
     # 확보율 표와 같은 공용 순서를 먼저 정한 뒤, 선택 dialog가 부족 여부로만 구역을 나눈다.
     # 표시명은 정렬 키나 세션값으로 쓰지 않는다. 규칙 밖의 공정은 기존 이름순으로 남는다.
     # 이 try 안에 둔다 — 잘못 저장된 표시순서 규칙에 `apply_display_order` 가 ValueError 를
@@ -1203,6 +1211,7 @@ figure_conditions = HomeFigureCacheKey(
     comparison_revision_id=str(applied_comparison_revision_id or ""),
     show_advance=show_advance,
     advance_profile_version=advance_profile.version if show_advance else 0,
+    advance_processes=advance_processes,
     show_execution=show_execution,
     execution_profile_version=execution_profile.version if show_execution else 0,
     top5_band_version=top5_band_profile.version,
@@ -1255,10 +1264,16 @@ def lob_tables() -> LobTables:
         monthly_bottlenecks = build_monthly_bottlenecks_from_ranking(ranking)
         baseline_lob_summary: pd.DataFrame | None = None
         if advance_ratio is not None:
+            # 선행 전 B/N 은 선행 전 확보율로 따로 매긴다 — 선행을 끈 HOME 의 B/N 그대로다(공정이
+            # 바뀐 달도 막대 증감이 끈 때와 켠 때의 차이다).
             baseline_lob_summary = build_production_lob_summary(
                 baseline_density,
                 baseline_wafer,
-                revert_advance_from_securement(monthly_bottlenecks, advance_ratio),
+                build_monthly_bottlenecks_from_ranking(
+                    build_monthly_bottleneck_ranking(
+                        baseline_securement, included_processes=included_processes
+                    )
+                ),
             )
         return LobTables(
             lob_summary=build_production_lob_summary(

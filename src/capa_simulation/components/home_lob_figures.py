@@ -984,7 +984,8 @@ def build_lob_summary_figures(
 
     `baseline_lob_summary` 는 선행 B/O 반영 **전**의 같은 요약이다. 주면 Density·Wafer 계획
     칸에 증감을 값 **위**에 작게 얹고 생산계획 LOB 에 기존 계획을 점선으로 함께 그린다.
-    Wafer Capa 는 `계획 × 확보율` 이라 선행 전후가 정확히 같으므로 증감을 적지 않는다.
+    Wafer Capa 는 선행이 바꾸지 않으므로(`dashboard._capacity_rate` — B/N 이 바뀐 달만 새 공정 값)
+    증감을 적지 않는다.
 
     `advance_shipment_notes` 는 월 축 칸마다 `(글자, hover)` 인 선행 입고 실적이다
     (`services/advance_shipment.advance_shipment_notes`). 주면 Density 칸 **오른쪽 끝, 값과 같은

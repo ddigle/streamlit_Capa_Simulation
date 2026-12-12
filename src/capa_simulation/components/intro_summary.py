@@ -34,12 +34,13 @@ home-02 — `intro.js` 의 `<intro-window>`, −·+ 에 rerun 이 없다). 기�
 DB 잠금 같은 일시적 실패는 남기지 않고 다음 확인 때(`RECHECK_SECONDS` 뒤) 다시 해 본다.
 
 **토글 셋의 값도 함께 보낸다.** Summary 머리 줄의 「선행 B/O」·「선행 입고」·「GAP」은
-브라우저 안에서만 켜고 끈다(rerun 이 없다). 그래서 세 갈래의 값을 요약과 함께 미리 만들어
-`toggles` 로 싣는다 — HOME 의 같은 토글과 같은 함수다(`services/official_summary.py`). 쓰는
-공용 프로필(선행 B/O·선행 입고 실적·비교 시나리오)은 공식버전을 확인할 때(`RECHECK_SECONDS` 에
-한 번)만 캐시된 로더로 읽고, 각 프로필의 version 과 비교 대상을 서버 캐시 키에 넣어 프로필이
-바뀌면 새로 만든다. 과거 구간(`GlobalPastData`)도 같은 때 읽고 그 version 은 요약과 세 몫의 키에
-모두 든다 — 요약의 달과 계획이 그것으로 바뀐다. 켤 수 없는 토글은 까닭을 단다(`available: false`) —
+브라우저 안에서만 켜고 끈다(rerun 이 없다). 그래서 세 갈래의 값을 요약과 함께 미리 만들어 `toggles`
+로 싣는다 — HOME 의 같은 토글과 같은 함수다(`services/official_summary.py`). 쓰는 공용 프로필(선행
+B/O·선행 입고 실적·비교 시나리오, 선행 B/O 를 거는 FRONT 공정을 정하는 라인 그룹)은 공식버전을
+확인할 때(`RECHECK_SECONDS` 에 한 번)만 캐시된 로더로 읽고, 각 프로필의 version · 비교 대상 · FRONT
+공정을 서버 캐시 키에 넣어 프로필이 바뀌면 새로 만든다. 과거 구간(`GlobalPastData`)도 같은 때 읽고
+그 version 은 요약과 세 몫의 키에 모두 든다 — 요약의 달과 계획이 그것으로 바뀐다. 켤 수 없는 토글은
+까닭을 단다(`available: false`) —
 요약 기간에 입력이 없거나, 비교 대상이 없거나 지워졌거나 공식버전 자신일 때다. 한 토글의 값을 만들다
 데이터 오류가 나도 그 토글만 끄고 요약은 그대로 보낸다.
 
@@ -88,6 +89,7 @@ from capa_simulation.persistence.cache import (
     load_global_comparison_scenario,
     load_global_display_order,
     load_global_past_data,
+    load_global_process_group,
     load_global_route_load_exceptions,
     load_global_securement_threshold,
     load_scenario_plan,
@@ -103,6 +105,7 @@ from capa_simulation.persistence.models import (
     RouteLoadExceptionProfile,
 )
 from capa_simulation.scenario_state import pristine_content_token
+from capa_simulation.services.advance_load import advance_target_processes
 from capa_simulation.services.advance_shipment import advance_shipment_notes
 from capa_simulation.services.dashboard import PRODUCTION_DETAIL_DIMENSIONS
 from capa_simulation.services.month_columns import month_label
@@ -189,19 +192,28 @@ class OfficialIdentity(NamedTuple):
 
 
 class ToggleProfiles(NamedTuple):
-    """Summary 토글 셋이 쓰는 공용 프로필. 공식버전을 확인할 때만 읽는다(캐시된 로더)."""
+    """Summary 토글 셋이 쓰는 공용 프로필. 공식버전을 확인할 때만 읽는다(캐시된 로더).
+
+    `advance_processes` 는 공용 라인 그룹에서 낸 선행 B/O 를 거는 FRONT 공정이다
+    (`advance_target_processes`).
+    """
 
     advance: GlobalAdvanceLoad
     shipment: GlobalAdvanceShipment
     comparison: GlobalComparisonScenario
+    advance_processes: tuple[str, ...]
 
 
 def load_toggle_profiles(database_path: str) -> ToggleProfiles:
-    """세 공용 프로필. 모두 `persistence/cache` 의 캐시된 로더라 저장한 뒤에만 DB 를 연다."""
+    """네 공용 프로필(라인 그룹은 FRONT 공정만 남긴다). 모두 `persistence/cache` 의 캐시된 로더라
+    저장한 뒤에만 DB 를 연다."""
     return ToggleProfiles(
         advance=load_global_advance_load(database_path),
         shipment=load_global_advance_shipment(database_path),
         comparison=load_global_comparison_scenario(database_path),
+        advance_processes=advance_target_processes(
+            load_global_process_group(database_path).assignments
+        ),
     )
 
 
@@ -359,7 +371,8 @@ def advance_payload(
 ) -> dict[str, Any]:
     """「선행 B/O」를 켠 값. 요약과 같은 반올림·같은 모양이라 JS 가 달마다 그 사이를 잇는다.
 
-    소요·가용·부족 대수는 HOME 처럼 그대로다 — 선행 B/O 는 확보율만 변동률만큼 옮긴다.
+    B/N 의 소요 · 부족 대수는 선행 반영 소요대수로 다시 센 값이다(`build_advance_summary` — HOME 은
+    대수를 바꾸지 않는다). 그래서 켠 뒤에만 「부족」 이 된 달도 「부족 n대」 다.
     """
     if not advance.applied:
         return _unavailable(ADVANCE_OFF_UNAPPLICABLE if advance.unapplied else ADVANCE_OFF_EMPTY)
@@ -602,8 +615,11 @@ def _advance_part(
     profile: GlobalAdvanceLoad,
     thresholds: SecurementThresholds,
     process_label: Callable[[str], str],
+    *,
+    advance_processes: Sequence[str],
 ) -> dict[str, Any]:
-    """선행 B/O 몫 — 요약을 만든 프레임에 HOME 과 같은 함수로 선행 B/O 를 건다."""
+    """선행 B/O 몫 — 요약을 만든 프레임에 HOME 과 같은 함수로 선행 B/O 를 건다(확보율은
+    `advance_processes` — FRONT 공정에만)."""
     if profile.rows.empty:
         return _unavailable(ADVANCE_OFF_EMPTY)
     months = list(context["months"])
@@ -614,6 +630,7 @@ def _advance_part(
         securement_rate=context["securement"],
         included_processes=context["included"],
         advance_rows=profile.rows,
+        advance_processes=advance_processes,
         thresholds=thresholds,
     )
     return advance_payload(months, outcome, thresholds=thresholds, process_label=process_label)
@@ -722,7 +739,8 @@ def _toggle_parts(
     사이 저장된 판이 요약과 몫에 갈라 들어간다. 과거 구간 판(`past_version`)은 셋 모두에 든다 — 몫이
     쓰는 달과 계획(재료)이 과거 구간으로 바뀐다. 부하 예외 선언 판 지문(`route_digest` — 요약 키의
     일곱째 칸과 같은 값)은 선행 B/O 몫에만 든다 — 그 몫은 요약의 확보율(소요대수에서 나옴)을 쓰고,
-    선행 입고 · GAP 은 Wafer · Density 만 쓴다(AGENTS 6장 「공정별 부하 산출 예외」 (d)).
+    선행 입고 · GAP 은 Wafer · Density 만 쓴다(AGENTS 6장 「공정별 부하 산출 예외」 (d)). 선행 B/O
+    를 거는 FRONT 공정(라인 그룹에서 낸 열쇠 묶음)도 그 몫 키에만 든다.
     """
     store = shared_intro_toggle_store()
     profiles = load_toggle_profiles(database_path)
@@ -733,8 +751,14 @@ def _toggle_parts(
             "advance",
             "선행 B/O",
             ("advance", official, order_version, labels.version, thresholds.digest)
-            + (past_version, profiles.advance.version, route_digest),
-            lambda: _advance_part(context, profiles.advance, thresholds, labels.format_func()),
+            + (past_version, profiles.advance.version, profiles.advance_processes, route_digest),
+            lambda: _advance_part(
+                context,
+                profiles.advance,
+                thresholds,
+                labels.format_func(),
+                advance_processes=profiles.advance_processes,
+            ),
             False,
         ),
         (

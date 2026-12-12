@@ -16,10 +16,11 @@ Figure 캐시는 묶음(LOB·계획 세부수량·주요공정·상세 B/N)마�
   그림과 Plotly JSON 이 한 글자도 다르지 않은지 본다. 덤벨(접힌 비교 상자)도 같다.
 - 데이터는 토글이 실제로 그림을 바꾸도록 준비한다: EDP 제품 행(EDP 만 있는 달 하나 — 끄면 월
   축에서 그 달이 빠진다), 비교 시나리오, 선행 B/O·확보율 보정·선행 입고 실적, 과거 구간 두 달,
-  주요공정 프리셋 셋(하나는 이 화면에 없는 공정).
+  주요공정 프리셋 셋(하나는 이 화면에 없는 공정), 라인 그룹(선행 B/O 를 거는 FRONT 공정 둘 ·
+  PKG 하나).
 - 공용 프로필을 저장하는 조건(판정 기준·공정 표시명·Top5 구간·선행 B/O·확보율 보정·선행 입고·
-  주요공정 프리셋 내용·과거 구간)과 비교 리비전 교체는 세션 토글이 아니라 저장이라 따로 본다 —
-  저장마다 프로필 캐시를 비우고 「캐시 경유 == 새로 만든 그림」·「새로 만든 묶음 = 의존 표」.
+  주요공정 프리셋 내용·라인 그룹·과거 구간)과 비교 리비전 교체는 세션 토글이 아니라 저장이라 따로
+  본다 — 저장마다 프로필 캐시를 비우고 「캐시 경유 == 새로 만든 그림」·「새로 만든 묶음 = 의존 표」.
 - 새 세션이 공용 칸에서 복원한 그림, 편집 중인 세션(공용 칸에 넣지 않는다)도 본다.
 
 합성 시드 위의 수치는 표본이다. 이 시험이 보는 것은 값이 아니라 **두 경로의 같음**이다.
@@ -255,6 +256,10 @@ def _prepare_database(database_path: Path) -> None:
             (PRESETS[2], ["DEMO_NOT_ON_THIS_SCREEN"]),
         ],
         source="시험",
+    )
+    # 선행 B/O 변동률은 라인 그룹 FRONT 공정에만 곱한다 — 주요 A 프리셋의 두 공정을 FRONT 로 둔다.
+    repository.replace_global_process_group(
+        [(processes[0], "FRONT"), (processes[1], "PKG"), (processes[2], "FRONT")], source="시험"
     )
 
 
@@ -713,11 +718,16 @@ def test_saved_profiles_and_a_new_comparison_revision_rebuild_what_they_reach(
     )
     assert _saved(app, "주요공정 프리셋 저장") == {HEATMAP}
 
-    # 라인 그룹은 공정 필터 초안만 바꾸는 보기 보조라 어느 묶음도 다시 그리지 않는다.
+    # 라인 그룹은 선행 B/O 를 거는 FRONT 공정을 정한다 — FRONT 공정이 바뀌면 확보율을 칠하는 세
+    # 묶음을 다시 그리고, FRONT 밖 그룹만 바뀐 저장은 아무것도 다시 그리지 않는다.
     repository.replace_global_process_group(
         [(processes[0], "FRONT"), (processes[2], "PKG")], source="시험"
     )
-    assert _saved(app, "라인 그룹 저장") == set()
+    assert _saved(app, "라인 그룹 저장") == {LOB, HEATMAP, BOTTLENECK}
+    repository.replace_global_process_group(
+        [(processes[0], "FRONT"), (processes[1], "PKG")], source="시험"
+    )
+    assert _saved(app, "FRONT 밖 라인 그룹 저장") == set()
 
     past = repository.load_global_past_data()
     monthly = past.monthly.copy()
@@ -748,3 +758,5 @@ def test_saved_profiles_and_a_new_comparison_revision_rebuild_what_they_reach(
         pd.DataFrame({"생산계획년월": [202602], "선행 물량": [9.0]}), source="시험"
     )
     assert _saved(app, "끈 선행 B/O 저장") == set()
+    repository.replace_global_process_group([(processes[1], "FRONT")], source="시험")
+    assert _saved(app, "선행 B/O 를 끈 라인 그룹 저장") == set()

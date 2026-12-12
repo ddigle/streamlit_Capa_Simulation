@@ -410,6 +410,7 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         scenario_has_revision,
     )
     from capa_simulation.services.advance_load import (
+        advance_target_processes,
         apply_advance_to_density,
         apply_advance_to_securement,
         apply_advance_to_wafer,
@@ -677,6 +678,8 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         advance_shipment_profile = load_global_advance_shipment(database)
         baseline_density = monthly_density
         baseline_wafer = monthly_wafer
+        baseline_securement = securement_rate
+        advance_processes = advance_target_processes(group_rows) if show_advance else ()
         advance_ratio: pd.DataFrame | None = None
         unapplied_advance_months: list[int] = []
         if show_advance:
@@ -685,7 +688,9 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
             monthly_density = apply_advance_to_density(monthly_density, advance_ratio)
             monthly_wafer = apply_advance_to_wafer(monthly_wafer, advance_ratio)
             product_volume = apply_advance_to_wafer(product_volume, advance_ratio)
-            securement_rate = apply_advance_to_securement(securement_rate, advance_ratio)
+            securement_rate = apply_advance_to_securement(
+                securement_rate, advance_ratio, processes=advance_processes
+            )
         process_names = tuple(
             sorted(securement_rate["공정"].astype("string").str.strip().dropna().unique().tolist())
         )
@@ -775,6 +780,8 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         advance_shipment_profile=advance_shipment_profile,
         baseline_density=baseline_density,
         baseline_wafer=baseline_wafer,
+        baseline_securement=baseline_securement,
+        advance_processes=advance_processes,
         advance_ratio=advance_ratio,
         unapplied_advance_months=unapplied_advance_months,
         process_options=process_options,
@@ -889,10 +896,10 @@ class Frames:
 
     def lob(self) -> Any:
         from capa_simulation.components.home_summary_workbook import LobTables
-        from capa_simulation.services.advance_load import revert_advance_from_securement
         from capa_simulation.services.advance_shipment import advance_shipment_notes
         from capa_simulation.services.dashboard import (
             build_bottleneck_capacity,
+            build_monthly_bottleneck_ranking,
             build_monthly_bottleneck_top5_from_ranking,
             build_monthly_bottlenecks_from_ranking,
             build_production_lob_summary,
@@ -913,10 +920,16 @@ class Frames:
             monthly_bottlenecks = build_monthly_bottlenecks_from_ranking(ranking)
             baseline_lob_summary = None
             if done.advance_ratio is not None:
+                # 선행 전 B/N 은 선행 전 확보율로 따로 매긴다(지금 화면 `lob_tables` 와 같다).
                 baseline_lob_summary = build_production_lob_summary(
                     done.baseline_density,
                     done.baseline_wafer,
-                    revert_advance_from_securement(monthly_bottlenecks, done.advance_ratio),
+                    build_monthly_bottlenecks_from_ranking(
+                        build_monthly_bottleneck_ranking(
+                            done.baseline_securement,
+                            included_processes=done.included_processes,
+                        )
+                    ),
                 )
             return LobTables(
                 lob_summary=build_production_lob_summary(

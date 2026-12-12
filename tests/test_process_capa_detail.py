@@ -1282,13 +1282,19 @@ def test_home_display_rates_follow_the_home_chain() -> None:
     )
     advance = pd.DataFrame({"생산계획년월": [202611, 202612], "변동률": [0.5, 1.0]})
 
-    assert home_display_rates(securement, process="Mold", months=[202611, 202612, 202701]) == {
+    assert home_display_rates(
+        securement, process="Mold", months=[202611, 202612, 202701], advance_processes=()
+    ) == {
         202611: 1.0,
         202612: 1.25,
         202701: None,
     }
     with_execution = home_display_rates(
-        securement, process="Mold", months=[202611, 202612], execution_rows=execution
+        securement,
+        process="Mold",
+        months=[202611, 202612],
+        execution_rows=execution,
+        advance_processes=(),
     )
     assert with_execution[202611] == pytest.approx(1.05)
     assert with_execution[202612] == pytest.approx(1.25)
@@ -1298,9 +1304,20 @@ def test_home_display_rates_follow_the_home_chain() -> None:
         months=[202611, 202612],
         execution_rows=execution,
         advance_ratio=advance,
+        advance_processes=("Mold",),
     )
     assert both[202611] == pytest.approx(1.05 * 0.5)
     assert both[202612] == pytest.approx(1.25)
+    # 선행 B/O 는 라인 그룹 FRONT 공정에만 곱한다 — FRONT 밖 공정은 보정만 얹힌다.
+    outside = home_display_rates(
+        securement,
+        process="Mold",
+        months=[202611, 202612],
+        execution_rows=execution,
+        advance_ratio=advance,
+        advance_processes=("Saw",),
+    )
+    assert outside[202611] == pytest.approx(1.05)
 
 
 # ------------------------------------------------------------------ 부품 × 부하 예외 선언
