@@ -4424,7 +4424,7 @@ def test_the_react_rule_lines_join_the_rules_in_v1_58() -> None:
     history = _chapter(document, 8)
     v158 = history[history.index("- **v1.58 — 2026-12-12.**") :]
     for phrase in (
-        "165,329 → 167,615",
+        "165,329 → 167,606",
         "PRC-08",
         "test_the_react_rule_lines_join_the_rules_in_v1_58",
     ):
