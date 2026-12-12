@@ -120,6 +120,8 @@ export default function ReferenceData() {
   const fresh = data?.table && data.table.name === dataset ? data.table : null
   const [book] = useState(() => new GridBook())
   const editsGen = useApp((state) => state.editsGen)
+  // 시나리오 편집본만 버린 횟수(「변경을 버리고 불러오기」 · 「편집 되돌리기」) — 설비 편집 세대와 따로 든다.
+  const bookGen = useApp((state) => state.bookGen)
   // 불러오기 횟수 — 같은 리비전 · 같은 조회기간으로 다시 불러와도 열린 표를 새로 연다(서버가 다시 서면 표가 쥔 편집본 번호를 모른다).
   const loads = useApp((state) => state.loads)
   // 다른 화면(생산 계획)의 적용이 이 탭 편집본을 바꾼 횟수 — 열린 편집 표를 다시 연다(서버가 양식이 바뀐 표의 초안만 버리고 알린다 —
@@ -127,7 +129,7 @@ export default function ReferenceData() {
   const [otherGen, setOtherGen] = useState(0)
   const knownMark = useRef<EditMark | null>(null)
   const ownWrite = useRef(false)
-  book.follow(source, `${editsGen}.${loads}.${otherGen}`)
+  book.follow(source, `${editsGen}.${bookGen}.${loads}.${otherGen}`)
   useBook(book)
   const [notice, setNotice] = useState<Notice>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
@@ -167,9 +169,9 @@ export default function ReferenceData() {
   useEffect(() => {
     if (!resolved || !isTable || !table) return
     void book.ensure(dataset, source, SHELL_TEXT.failed, (notes) => alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN }))
-    // 편집본을 버렸거나(editsGen) 다시 불러왔거나(loads) 다른 화면 적용으로 책을 비웠으면(otherGen) 고른 표를 다시 연다.
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- 세 세대는 book.follow 가 책을 비운 표지다.
-  }, [book, dataset, source, resolved, isTable, table, editsGen, loads, otherGen])
+    // 편집본을 버렸거나(editsGen · bookGen) 다시 불러왔거나(loads) 다른 화면 적용으로 책을 비웠으면(otherGen) 고른 표를 다시 연다.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- 네 세대는 book.follow 가 책을 비운 표지다.
+  }, [book, dataset, source, resolved, isTable, table, editsGen, bookGen, loads, otherGen])
 
   // 조회 조건 「공정」 칸 — 바깥 틀의 값 칸을 누르면 이 화면이 고르는 판을 연다(공용 공정 판은 바깥 틀 몫 — 그 전까지).
   useEffect(() => {

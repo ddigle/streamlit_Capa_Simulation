@@ -493,9 +493,10 @@ def test_the_popup_save_refuses_without_a_draft(world: Any) -> None:
 
 
 def test_a_popup_save_pressed_again_after_a_lost_answer_writes_once(world: Any) -> None:
-    """팝업 「설비 데이터 저장」 의 답을 못 받은 화면은 다시 누를 때 새 열쇠를 싣는다 — 저장은 그 탭
-    편집본을 쓰고 버리므로 둘째 누름은 쓰지 않고 「저장할 설비 편집본이 없습니다」 로 거절된다(같은
-    누름이 두 번 저장되지 않는다). 같은 열쇠로 다시 오면 첫 답을 그대로 받는다."""
+    """팝업 「설비 데이터 저장」 의 답을 못 받은 화면은 같은 내용(변경 메모 · 저장자)으로 다시 누르면
+    같은 열쇠를 싣는다 — 같은 열쇠로 다시 오면 첫 답을 그대로 받는다(쌍을 든 탭은 그 답의 옮길 쌍으로
+    새 리비전에 선다). 내용을 바꿔 새 열쇠로 오면 저장은 그 탭 편집본을 쓰고 버렸으므로 쓰지 않고
+    「저장할 설비 편집본이 없습니다」 로 거절된다. 어느 쪽이든 같은 누름이 두 번 저장되지 않는다."""
     app, repository = world
     _master_memo(app)
     before = len(repository.list_revisions())

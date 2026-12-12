@@ -1,4 +1,4 @@
-// Purpose: 시험 — 시나리오를 다시 불러오면(서버에 버릴 편집이 없어 확인 없이 불러온 때도) 이미 열린 편집 표(기준 정보 · 생산 계획)가 새 편집본 번호로 서고 바로 고쳐진다.
+// Purpose: 시험 — 시나리오를 다시 불러오거나(서버에 버릴 편집이 없어 확인 없이 불러온 때도) 「편집 되돌리기」 로 편집본을 버리면 이미 열린 편집 표(기준 정보 · 생산 계획)가 새 편집본 번호로 서고 바로 고쳐진다.
 // 서버가 다시 서면 화면이 쥔 번호를 모른다(404 draft_not_found). 가짜 서버가 편집본 장부를 들고, restart() 가 그 장부만 비운다 — 브라우저
 // 상태는 그대로다(열린 탭).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -40,6 +40,8 @@ class FakeServer {
   written: string[] = []
   refused: string[] = []
   posts: string[] = []
+  /** 그 탭 시나리오 편집본에 저장하지 않은 편집이 있다(팝업 「편집 되돌리기」 가 선다). */
+  unsaved = false
 
   restart(): void {
     this.edit = null
@@ -126,7 +128,14 @@ class FakeServer {
     if (path === '/scenario-mgmt/activation') {
       return [200, { scenario_id: 's1', revision_id: url.searchParams.get('revision'), period: PERIOD, notices: [] }]
     }
-    if (path === '/scenario-edits/state') return [200, { unsaved: false, pending: [], can_save: false, texts: { modes: ['불러오기', '새 리비전 저장'] } }]
+    if (path === '/scenario-edits/state') {
+      return [200, { unsaved: this.unsaved, pending: [], can_save: false, texts: { modes: ['불러오기', '새 리비전 저장'], reset: '편집 되돌리기', reset_help: '', reset_done: '' } }]
+    }
+    if (path === '/scenario-edits/discard') {
+      this.restart()
+      this.unsaved = false
+      return [200, { discarded: true }]
+    }
     if (path === '/shell/scenario-picker') {
       return [200, { title: '시나리오·리비전', mode: '', head: null, head_empty: '', empty: null, scenarios: [{ id: 's1', label: '데모' }], picked: 's1', revisions: [{ id: 'r3', label: 'r3', caption: '' }], seed: 'r3', no_revisions: null, texts: { load: '불러오기' } }]
     }
@@ -149,7 +158,7 @@ beforeEach(() => {
     const headers = { 'X-Capa-Api': '1', 'X-Capa-Draft': '-', 'Content-Type': 'application/json' }
     return new Response(JSON.stringify(status === 200 ? { data, alerts: [], versions: {} } : data), { status, headers })
   })
-  appStore.setState({ revision: 'r3', period: PERIOD, resolved: true, editsGen: 0, loads: 0 })
+  appStore.setState({ revision: 'r3', period: PERIOD, resolved: true, editsGen: 0, bookGen: 0, loads: 0 })
   writeScreenValue('load_conversion', 'tab', 'plan')
   writeScreenValue('load_conversion', 'mounted', ['plan'])
 })
@@ -212,6 +221,43 @@ describe.each([
     await editCell(view)
     expect(server.written).toEqual([`e2-${table}`])
     expect(server.refused).toEqual([])
+  })
+})
+
+describe('시나리오 편집본만 버리는 길', () => {
+  it('「편집 되돌리기」 — 불러오기 없이도 열린 기준 정보 편집 표가 새 편집본으로 서고 바로 고쳐진다(설비 편집 세대는 올리지 않음)', async () => {
+    server.unsaved = true
+    const view = show(
+      <>
+        <ReferenceData />
+        <ConditionPopups open="scenario" activeScreen="reference_data" onClose={() => {}} onGo={() => {}} />
+      </>,
+    )
+    await waitFor(() => expect(server.drafts.has('e1-RQ_UPEH')).toBe(true))
+    const reset = await waitFor(() => {
+      const found = document.querySelector<HTMLButtonElement>('[data-key=sidebar_reset_active_scenario]')
+      expect(found).not.toBeNull()
+      return found!
+    })
+    await act(async () => fireEvent.click(reset))
+    await waitFor(() => expect(server.drafts.has('e2-RQ_UPEH')).toBe(true))
+    expect(appStore.getState()).toMatchObject({ loads: 0, editsGen: 0 })
+    await waitFor(() => expect(view.queryByTestId('edit-grid')?.closest('[inert]') ?? null).toBeNull())
+    await editCell(view)
+    expect(server.written).toEqual(['e2-RQ_UPEH'])
+    expect(server.refused).toEqual([])
+  })
+
+  it('시나리오 관리 「불러오기」(버림 확인)도 설비 편집 세대를 올리지 않아 가용설비 현황의 적용 전 편집이 남는다', async () => {
+    server.unsaved = true
+    const edit = { page: '가용설비 현황', names: ['기존 보유대수'], top: '적용 전' }
+    localEditsStore.getState().set('available_equipment_status', edit)
+    await act(async () => {
+      expect(await loadRevision(client, 's1', 'r3', true)).toBeNull()
+    })
+    expect(server.posts).toContain('/scenario-edits/discard')
+    expect(appStore.getState()).toMatchObject({ loads: 1, editsGen: 0, bookGen: 1 })
+    expect(localEditsStore.getState().edits.available_equipment_status).toEqual(edit)
   })
 })
 
