@@ -248,8 +248,8 @@
   행 수, DB 목록과 같은 표지), 값 줄(「**원천 CSV** · 코드 k · n행」), 처음 고른 행(코드가 하나면 첫 행), 등록 칸 처음 값
   (`source_csv_prefill` — 원천 시뮬레이션명 = 코드 · 시나리오명 「<코드> (<코드>)」 로 DB 폼이 이름 빈 행을 채우는 꼴과 같다, 원천 웹
   파일 이름에는 시뮬레이션명 · 주차가 없다 — 시나리오명 끝에 다리 꼬리 「 · CSV」(`source_bridge.BRIDGE_NAME_TAIL`), 메모는 그 코드의
-  PLAN 모두), 리비전 메모(`source_csv_note` — 「CSV 파일 <이름>」 ·
-  「CUSTOM 파일 값 — 종류 n」, 파일 이름은 `safe_file_name` 로 경로 · 제어 글자를 떼고 60자), 원천 등록시점 판정
+  PLAN 모두), 리비전 메모(`source_csv_note` — 꼴은 7장 「원천은 두 길」, 이름은 `safe_file_name` 로 경로 · 제어 글자를 떼고
+  60자, 새 화면 파일 시각 `file_modified_at`), 원천 등록시점 판정
   (`optional_registered_at` — DB 폼 `_optional_datetime` 과 같은 판정 · 같은 칸 정규식, 하나로 모으기는 1.0.x).
 - `src/capa_simulation/services/source_bridge.py` — 원천 CSV 를 「다리」 원천으로 가리는 판정 한 곳이다(사용자 결정 Q-C1 (나) —
   2026-11-25, 7장 「원천은 두 길」). 원천 유형이 `CSV_CORE_DATA_UPLOAD` 와 글자 그대로 같을 때만 다리다(`is_bridge_source` — 초기 이관

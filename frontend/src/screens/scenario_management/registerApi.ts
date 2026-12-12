@@ -121,9 +121,11 @@ export function useRegisterTab(enabled: boolean) {
   return useQuery({ queryKey: REGISTER_KEY, queryFn: () => getJson<RegisterTab>('/scenario-mgmt/register'), staleTime: 30_000, enabled })
 }
 
-/** 원천 CSV 올림 — 본문은 파일 바이트 그대로(지금 업로드 칸이 서버에 보내는 것과 같은 한 벌). */
+/** 원천 CSV 올림 — 본문은 파일 바이트 그대로(지금 업로드 칸이 서버에 보내는 것과 같은 한 벌). 질의의 `modified`(파일 수정
+ * 시각 — 밀리초)는 리비전 메모의 원천 파일 기록이고, 브라우저가 주지 않으면 싣지 않는다(서버가 「모름」 으로 적음). */
 export async function inspectCsv(file: File): Promise<Inspected> {
-  const response = await fetch(`${API_PREFIX}/scenario-mgmt/register/csv/inspect?name=${encodeURIComponent(file.name)}`, {
+  const modified = Number.isFinite(file.lastModified) && file.lastModified > 0 ? `&modified=${Math.trunc(file.lastModified)}` : ''
+  const response = await fetch(`${API_PREFIX}/scenario-mgmt/register/csv/inspect?name=${encodeURIComponent(file.name)}${modified}`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: { Accept: 'application/json', 'Content-Type': 'text/csv', ...capaHeaders() },

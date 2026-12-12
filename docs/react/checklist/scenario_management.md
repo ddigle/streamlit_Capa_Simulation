@@ -1663,7 +1663,7 @@ _render_oversized_conflict_download()
   - 손으로 봄 — 못 푼 기대 `route.SOURCE_CSV_UPLOAD_LIMIT_MB`(코어 글을 풀지 못함)
   - 같음 「원천 CSV」 — label
   - 같음 「.csv」 차례
-- [ ] 올리면 목록 한 행(코드 하나 — 첫 행이 골라짐)과 등록 칸 처음 값이 서고, 저장하면 DB 등록과 같은 저장 길로 시나리오가 선다. 원천 유형은 `CSV_CORE_DATA_UPLOAD`, 메모 꼬리는 파일 이름과 CUSTOM 파일 값 종류 수이고, 성공 알림은 DB 등록과 같은 글이다. 저장하면 올림 칸이 비고 업로드 관리자가 쥔 바이트도 지운다. 합성 시드 — 샘플 관측. — `tests/test_source_csv_registration.py::test_uploading_a_csv_fills_the_form_and_saves_a_csv_scenario` · 확신 하
+- [ ] 올리면 목록 한 행(코드 하나 — 첫 행이 골라짐)과 등록 칸 처음 값이 서고, 저장하면 DB 등록과 같은 저장 길로 시나리오가 선다. 원천 유형은 `CSV_CORE_DATA_UPLOAD`, 메모 꼬리는 파일 이름 · 원천 파일 기록(수정 시각 — 이 올림 칸은 받지 못해 「모름」, 새 화면은 파일 수정 시각 · 올린 바이트 해시 앞 8자리)과 CUSTOM 파일 값 종류 수이고, 성공 알림은 DB 등록과 같은 글이다. 저장하면 올림 칸이 비고 업로드 관리자가 쥔 바이트도 지운다. 합성 시드 — 샘플 관측. — `tests/test_source_csv_registration.py::test_uploading_a_csv_fills_the_form_and_saves_a_csv_scenario` · 확신 하
   - 같음 화면 값 `__held__` = `1`
   - 앞이 같음 「**원천 CSV** · 코드 1 · 」 — value · caption
   - 같음 「… (…) · CSV」 (틀) (소스 조각) — value
@@ -1671,7 +1671,7 @@ _render_oversized_conflict_download()
   - 같음 「」 — value
   - 앞이 같음 「원천 PLAN 」 — value · text_area
   - 같음 「CSV_CORE_DATA_UPLOAD」
-  - 앞이 같음 「… · CSV 파일 DEMO_원천.csv · CUSTOM 파일 값 — 종류 …」 (틀)
+  - 앞이 같음 「… · CSV 파일 DEMO_원천.csv (수정 모름 · 해시 …) · CUSTOM 파일 값 — 종류 …」 (틀)
   - 같음 화면 값 `__held__` = `0`
   - 안 보임 화면 값 `source_csv_state`
   - 안 보임 dataframe — dataframe
