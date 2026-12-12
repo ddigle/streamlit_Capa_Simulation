@@ -13,8 +13,10 @@ C-DEP 를 띄운 뒤 사람이 펼침 여럿(서버 시작 점검 · DB 동기�
 - **싣는 것**: 낱말 · 개수 · 상태 · 초 · 배포 번호 · 마이그레이션 번호 · 짧은 영문 코드뿐이다. 사내
   값(이름 · 경로 · 주소 · 계정 · 시각)과 까닭 원문은 싣지 않는다 — 배포 번호처럼 파일에서 읽는 값도
   꼴(`_SAFE_WORD`)이 어긋나면 `?` 로 바꾼다.
-- **읽기만**: 이미 뜬 프로세스의 기억 · 작은 파일(결과 파일 · 적용 기록 · cgroup)과 캐시된 저장소
-  의 작은 읽기(부대공정 판 이력)뿐이다. S3 에 묻지 않고 탐침을 재지 않으며 쓰지 않는다.
+- **읽기만**: 이미 뜬 프로세스의 기억 · 작은 파일(결과 파일 · 적용 기록 · cgroup)과 저장소 읽기
+  하나(부대공정 판 이력 — 부를 때마다 DuckDB 를 한 번 연다. 그래서 지금 화면은 펼침을 편 동안만
+  짓는다 — `components/deploy_check_panel.py`)뿐이다. S3 에 묻지 않고 탐침을 재지 않으며 쓰지
+  않는다.
 - **칸 하나가 넘어져도 줄은 선다**: 칸을 짓다 무엇이 나면 그 칸은 `<키> 모름` 이다.
 
 칸 함수(`*_cell`)는 재료를 인자로 받는 순수 함수이고, `collect_*` 가 지금 프로세스에서 재료를
@@ -45,7 +47,8 @@ VALUE_SEPARATOR: Final = ", "
 
 ENTRY_WORDS: Final[Mapping[str, str]] = {"react": "새화면", "streamlit": "지금화면"}
 # 「서버 시작 점검」 표 단계 이름 → 줄 안 짧은 이름(7-44 ① 압축본 `C-DEP` 의 `서버점검` 칸 이름과
-# 같다). 표에 없는 이름은 빈칸을 걷어 싣는다.
+# 같다). 표에 없는 이름은 빈칸을 걷어 싣는다. 열쇠는 단계 이름 상수를 글자로 옮긴 것이다(화면 조각을
+# 머리에서 들이지 않으려고) — 두 쪽이 같은지는 `tests/test_deploy_check.py` 가 맞댄다.
 STEP_WORDS: Final[Mapping[str, str]] = {
     "bigdataquery 설치": "bigdataquery",
     "로그인 토큰 파일": "토큰",
@@ -89,7 +92,7 @@ PROBE_ENDED_WORDS: Final[Mapping[str, str]] = {
     "superseded": "밀림",
 }
 PROBE_NO_ROUTE: Final = "창구없음"
-PROBE_NOT_MEASURED: Final = "안 잼"
+PROBE_NOT_MEASURED: Final = "안잼"
 # 칸 차례 — 키 이름(줄 안 칸 머리). 런북 · 리뷰 압축본이 이 차례로 읽는다.
 CELL_KEYS: Final = (
     "판",
@@ -310,7 +313,7 @@ def login_cell(facts: LoginFacts) -> str:
 @dataclass(frozen=True)
 class ProbeFacts:
     """탐침 칸 재료 — 창구가 붙은 서버인가 · 마지막 기다림(청한 초 · 기다린 초 · 끝 갈래) · 상태
-    검사로 본 요청 수 · 그 가운데 실패 수."""
+    검사로 본 요청 수 · 그 가운데 실패 수(둘 다 이 서버가 뜬 뒤 — 같은 바탕)."""
 
     routed: bool
     asked: int | None = None
@@ -321,10 +324,11 @@ class ProbeFacts:
 
 
 def probe_cell(facts: ProbeFacts) -> str:
-    """`탐침 <창구없음|안 잼|<끝> <기다린>초/<청한>초>[, 검사 n건[ 실패 m]]` — 서버가 본 마지막
-    기다림(「끊김 재기」 한 번)이다. 브라우저가 잰 한 줄(머리 · 지켜보기)은 「운영 탐침」 펼침의
-    「한 줄 복사」 몫이다. 창구는 지금 화면 진입 파일(`capa_server.py`)에만 있다 — 새 화면은
-    `창구없음`."""
+    """`탐침 <창구없음|안잼|<끝> <기다린>초/<청한>초>[, 검사 n건[ 실패 m]]` — 서버가 본 마지막
+    기다림(「끊김 재기」 한 번)과, 서버가 뜬 뒤 상태 검사로 본 요청 n건 · 그 가운데 실패 m건(m 도
+    뜬 뒤 전부 — 「운영 탐침」 표의 최근 200건 고리가 아니다). 브라우저가 잰 한 줄(머리 ·
+    지켜보기)은 「운영 탐침」 펼침의 「한 줄 복사」 몫이다. 창구는 지금 화면 진입 파일
+    (`capa_server.py`)에만 있다 — 새 화면은 `창구없음`."""
     if not facts.routed:
         return f"탐침 {PROBE_NO_ROUTE}"
     if facts.asked is None or facts.waited is None:
@@ -516,8 +520,6 @@ def collect_probe(routed: bool) -> str:
     from capa_simulation import ops_probe
 
     records = ops_probe.wait_records()
-    groups = ops_probe.summarize(ops_probe.hits())
-    failures = sum(group.failures for group in groups)
     last = records[-1] if records else None
     return probe_cell(
         ProbeFacts(
@@ -526,7 +528,7 @@ def collect_probe(routed: bool) -> str:
             waited=None if last is None else last.waited,
             ended="" if last is None else last.ended,
             checks=ops_probe.total_hits(),
-            check_failures=failures,
+            check_failures=ops_probe.total_failures(),
         )
     )
 

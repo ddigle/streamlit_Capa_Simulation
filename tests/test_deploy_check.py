@@ -19,13 +19,16 @@ from typing import Any
 
 import pytest
 from asgi_driver import http
+from fragment_browser import FragmentBrowser, install_fragment_browser
 from starlette.applications import Starlette
+from streamlit.proto.WidgetStates_pb2 import WidgetState
 from streamlit.testing.v1 import AppTest
 
 from capa_simulation import deploy_check, settings
 from capa_simulation.api import start_check_view
 from capa_simulation.api.app import ApiHeaders
 from capa_simulation.auth import grades, request_context
+from capa_simulation.components import deploy_check_panel
 from capa_simulation.components.diagnostic_copy import LINE_COMPONENT_KEY_PREFIX
 from capa_simulation.deploy_check import (
     CELL_KEYS,
@@ -47,6 +50,7 @@ from capa_simulation.deploy_check import (
     sync_cell,
 )
 from capa_simulation.io.container_start_report import CD_ONLY_ENVIRONMENT
+from capa_simulation.persistence.repository import DuckDBScenarioRepository
 
 # 합성 결과 파일 — 사내 값처럼 보이는 칸(계정 가림 · pod · 까닭 원문)을 일부러 싣는다.
 REPORT: dict[str, Any] = {
@@ -182,7 +186,7 @@ def test_the_login_cell_states_codes_retry_and_the_diag_gist() -> None:
 
 def test_the_probe_cell_reads_the_last_wait_and_the_check_count() -> None:
     assert probe_cell(ProbeFacts(routed=False)) == "탐침 창구없음"
-    assert probe_cell(ProbeFacts(routed=True)) == "탐침 안 잼, 검사 0건"
+    assert probe_cell(ProbeFacts(routed=True)) == "탐침 안잼, 검사 0건"
     assert (
         probe_cell(ProbeFacts(True, asked=120, waited=60.2, ended="gone", checks=40))
         == "탐침 끊김 60초/120초, 검사 40건"
@@ -193,6 +197,61 @@ def test_the_probe_cell_reads_the_last_wait_and_the_check_count() -> None:
         )
         == "탐침 다기다림 30초/30초, 검사 5건 실패 1"
     )
+
+
+@pytest.fixture
+def _empty_probe() -> Any:
+    from capa_simulation import ops_probe
+
+    ops_probe.reset()
+    yield
+    ops_probe.reset()
+
+
+@pytest.mark.usefixtures("_empty_probe")
+def test_the_probe_cell_counts_checks_and_failures_since_the_server_started() -> None:
+    """`검사 n건 실패 m` 의 n · m 은 같은 바탕(서버가 뜬 뒤)이다 — 「운영 탐침」 표의 최근 200건
+    고리에서 밀려난 실패도 m 에 남는다."""
+    from capa_simulation import ops_probe
+
+    hit = ops_probe.ProbeHit(0.0, "GET", "/_stcore/health", "kube-probe", None, "")
+    ops_probe.note_hit(hit, 503)
+    for _ in range(ops_probe.RING_SIZE):
+        ops_probe.note_hit(hit, 200)
+
+    assert deploy_check.collect_probe(True) == (
+        f"탐침 {deploy_check.PROBE_NOT_MEASURED}, 검사 {ops_probe.RING_SIZE + 1}건 실패 1"
+    )
+    assert deploy_check.PROBE_NOT_MEASURED == "안잼"
+
+
+def test_every_step_word_key_is_a_server_start_step_label() -> None:
+    """`STEP_WORDS` 열쇠는 「서버 시작 점검」 표 단계 이름 상수를 글자로 옮긴 것이다 — 두 쪽이
+    어긋나면(이름을 바꾸거나 단계를 더함) 짧은 이름이 조용히 「빈칸 걷은 원래 이름」 으로 바뀌므로
+    여기서 멈춘다. 짧은 이름은 빈칸 없는 낱말이고 서로 겹치지 않는다."""
+    from capa_simulation.components.container_start_check import CUSTOM_TABLE_STEP_LABEL
+    from capa_simulation.components.memory_diagnostic import MEMORY_LIMIT_STEP_LABEL
+    from capa_simulation.components.object_sync_status import KEY_EXPIRY_STEP_LABEL
+    from capa_simulation.components.sso_status import START_STEP_LABEL
+    from capa_simulation.io.container_start_report import (
+        BDQ_LOGIN_LABEL,
+        STEP_LABELS,
+        SYNC_STEP_LABELS,
+    )
+
+    labels = {
+        *STEP_LABELS.values(),
+        START_STEP_LABEL,
+        BDQ_LOGIN_LABEL,
+        *SYNC_STEP_LABELS.values(),
+        KEY_EXPIRY_STEP_LABEL,
+        CUSTOM_TABLE_STEP_LABEL,
+        MEMORY_LIMIT_STEP_LABEL,
+    }
+    assert set(deploy_check.STEP_WORDS) == labels
+    words = list(deploy_check.STEP_WORDS.values())
+    assert all(" " not in word for word in words), words
+    assert len(set(words)) == len(words), words
 
 
 def test_the_guide_explains_every_cell_and_every_optional_tail() -> None:
@@ -363,37 +422,115 @@ def test_a_locked_admin_area_refuses_the_deploy_check(
 
 
 # --------------------------------------------------------------------------- 지금 화면 펼침
+# `app.py` 처럼 실행 표지(`begin_app_run`)와 여닫기 빈 프래그먼트를 세운다 — 여닫기가 어느 회차로
+# 가는지(빈 프래그먼트인가, 펼침의 프래그먼트인가)를 진짜 프래그먼트 회차로 가른다.
 PANEL_SCRIPT = """
 from pathlib import Path
 
 import capa_simulation.settings as settings
 from capa_simulation.components.deploy_check_panel import render_deploy_check
+from capa_simulation.sidebar_status import begin_app_run, render_box_toggle_sink
 
 settings.DUCKDB_PATH = Path({database!r})
 settings.CONTAINER_START_REPORT_PATH = Path({report!r})
+run = begin_app_run()
+render_box_toggle_sink()
 render_deploy_check()
+run.finish()
 """
+LINE_COPY_KEY = f"{LINE_COMPONENT_KEY_PREFIX}{deploy_check.COPY_KEY}"
 
 
-def test_the_current_panel_shows_the_line_with_a_line_copy(
+def _count_extra_reads(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """부대공정 판 이력 읽기(한 줄 가운데 DuckDB 를 여는 칸)를 센다."""
+    reads: list[int] = []
+    original = DuckDBScenarioRepository.load_extra_process_state
+
+    def counted(self: DuckDBScenarioRepository) -> Any:
+        reads.append(1)
+        return original(self)
+
+    monkeypatch.setattr(DuckDBScenarioRepository, "load_extra_process_state", counted)
+    return reads
+
+
+def _expander_id(browser: FragmentBrowser, key: str) -> str:
+    """그 키의 펼침(상태 위젯)을 그린 마지막 메시지의 위젯 id — 브라우저가 여닫기로 보내는 id."""
+    for message in reversed(browser.emitted or browser.messages):
+        if message.WhichOneof("type") != "delta" or message.delta.WhichOneof("type") != "add_block":
+            continue
+        block = message.delta.add_block
+        if block.WhichOneof("type") == "expandable" and block.expandable.id.endswith(f"-{key}"):
+            return str(block.expandable.id)
+    raise AssertionError(f"{key} 펼침을 그린 메시지가 없다")
+
+
+def test_the_current_panel_builds_the_line_only_while_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, diagnostic_copies: dict[str, str]
 ) -> None:
+    """접힌 회차는 줄을 짓지 않는다 — 부대공정 판 이력을 읽지 않아 잦은 Admin 회차마다 DuckDB 를
+    열지 않는다. 편 회차에만 한 줄 칸 · 「한 줄 복사」 가 선다."""
     report = _write_report(tmp_path, monkeypatch, REPORT)
+    reads = _count_extra_reads(monkeypatch)
     script = PANEL_SCRIPT.format(database=str(tmp_path / "scenario.duckdb"), report=str(report))
 
     app = AppTest.from_string(script)
+    app.run(timeout=120)
     app.run(timeout=120)
 
     assert not list(app.exception), [element.message for element in app.exception]
     labels = [item.label for item in app.expander] + [item.label for item in app.status]
     assert labels == ["배포 확인"]
-    line = diagnostic_copies[f"{LINE_COMPONENT_KEY_PREFIX}{deploy_check.COPY_KEY}"]
-    cells = _cells(line)
+    assert LINE_COPY_KEY not in diagnostic_copies
+    assert reads == []
+
+    app.session_state[deploy_check.EXPANDER_KEY] = True
+    app.run(timeout=120)
+
+    assert not list(app.exception), [element.message for element in app.exception]
+    assert reads == [1]
+    cells = _cells(diagnostic_copies[LINE_COPY_KEY])
     assert cells[1] == "입구 지금화면, 칸 react, 시도 2, 기동실패 1"
     assert cells[8] == "부대공정 판 없음"
     # 펼침 안에 설명 글을 두지 않는다 — 한 줄 칸과 단추뿐(UI-TXT-01).
     assert not [caption.value for caption in app.caption]
     assert not [text.value for text in app.markdown]
+
+
+def test_opening_the_panel_runs_only_its_fragment_and_builds_the_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, diagnostic_copies: dict[str, str]
+) -> None:
+    """여닫기는 앱 전체도, 사이드바 상자의 빈 프래그먼트도 아니라 펼침의 프래그먼트만 돌린다
+    (UI-PRF-01) — 편 그 회차에 줄이 지어진다. 빈 프래그먼트로 옮겨 가면 편 상자가 빈 채 남는다."""
+    browser = install_fragment_browser(monkeypatch)
+    report = _write_report(tmp_path, monkeypatch, REPORT)
+    reads = _count_extra_reads(monkeypatch)
+    script = PANEL_SCRIPT.format(database=str(tmp_path / "scenario.duckdb"), report=str(report))
+    app = AppTest.from_string(script)
+    app.run(timeout=120)
+    assert not list(app.exception), [element.message for element in app.exception]
+    assert LINE_COPY_KEY not in diagnostic_copies
+    box = browser.fragment_keyed(deploy_check_panel.FRAGMENT_KEY)
+    expander = _expander_id(browser, deploy_check.EXPANDER_KEY)
+
+    states = app._tree.get_widget_states()
+    kept = [state for state in states.widgets if state.id != expander]
+    del states.widgets[:]
+    states.widgets.extend(kept)
+    states.widgets.append(WidgetState(id=expander, bool_value=True))
+    browser.fragment_queue = [box]
+    app._run(widget_state=states)
+
+    assert not list(app.exception), [element.message for element in app.exception]
+    assert browser.started == [[box]]
+    assert all(
+        message.delta.fragment_id == box
+        for message in browser.messages
+        if message.WhichOneof("type") == "delta"
+    )
+    assert reads == [1]
+    assert _cells(diagnostic_copies[LINE_COPY_KEY])[8] == "부대공정 판 없음"
+    assert app.session_state[f"{deploy_check.EXPANDER_KEY}__remembered"] == (True, "배포 확인")
 
 
 def test_the_current_panel_draws_nothing_on_a_development_pc(

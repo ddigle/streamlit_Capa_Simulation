@@ -31,9 +31,10 @@ export function DeployCheckPanel(props: { enabled?: boolean }) {
   const section = answer.data?.blocks[DEPLOY_CHECK_BLOCK]
   const [open, setOpen] = useScreenValue(SCREEN, `expander.${DEPLOY_CHECK_NAME}`, false)
   const { refetch } = answer
-  // 펼칠 때마다 다시 읽는다 — 동기화 · 감사 미전송 · 자동 로그인은 이 프로세스의 지금 값이다(지금 앱은 회차마다 다시 짓는다).
+  // 펼칠 때마다 다시 읽는다 — 동기화 · 감사 미전송 · 자동 로그인은 이 프로세스의 지금 값이다(지금 앱도 편 회차마다 다시 짓는다).
+  // 편 채로 마운트돼 useQuery 가 이미 읽는 중이면 그 읽기를 쓴다(cancelRefetch: false — 끊고 한 번 더 보내지 않는다).
   useEffect(() => {
-    if (open && enabled) void refetch()
+    if (open && enabled) void refetch({ cancelRefetch: false })
   }, [open, enabled, refetch])
   if (!section || !section.visible) return null
   return (

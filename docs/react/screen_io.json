@@ -25826,13 +25826,7 @@
     {
      "layer": "바탕",
      "module": "ops_probe",
-     "function": "hits",
-     "sites": 1
-    },
-    {
-     "layer": "바탕",
-     "module": "ops_probe",
-     "function": "summarize",
+     "function": "total_failures",
      "sites": 1
     },
     {

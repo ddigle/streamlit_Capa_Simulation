@@ -29,6 +29,7 @@ import capa_simulation.components.process_group_editor as process_group_editor
 import capa_simulation.components.write_guard as write_guard
 import capa_simulation.services.simulation_cache as simulation_cache
 import capa_simulation.settings as settings
+from capa_simulation import deploy_check
 from capa_simulation.components.data_error_mark import MARK_CLASS
 from capa_simulation.components.literal_markdown import literal_markdown
 from capa_simulation.components.process_group_editor import (
@@ -84,24 +85,61 @@ FAKE_CONTACT = "demo.contact@example.invalid"
 _page_script = admin_area_script
 
 
+def _write_ok_start_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """합성 시작 점검 결과 파일(단계 셋 정상)을 두고 그 자리를 앱에 넘긴다 — C-DEP 서버 꼴."""
+    ok = {"status": "ok", "reason": "정상"}
+    report = tmp_path / "container_start.json"
+    report.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "written_at": "2026-12-12T09:00:00+09:00",
+                "steps": {"install": ok, "token": ok, "user_name": ok},
+                "missing_environment": [],
+                "pip_tail": [],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(settings, "CONTAINER_START_REPORT_PATH", report)
+    return report
+
+
+@pytest.mark.parametrize("cd_server", [False, True], ids=["dev-pc", "c-dep"])
 def test_the_closed_extra_process_tab_does_not_read_the_database(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cd_server: bool
 ) -> None:
     """「부대공정」 탭이 닫힌 회차는 판 이력을 읽지 않는다(접속 명단 표 · Proc Rename 처럼 잦은
-    회차마다 DuckDB 를 열지 않게) — 연 회차에만 상태 줄 · 양식 내려받기가 선다."""
+    회차마다 DuckDB 를 열지 않게) — 연 회차에만 상태 줄 · 양식 내려받기가 선다.
+
+    결과 파일이 있는 C-DEP 서버도 같다 — 접힌 「배포 확인」 은 한 줄(부대공정 판 칸)을 짓지 않아
+    둘째 회차에 DuckDB 연결이 하나도 없다."""
     monkeypatch.setenv(APP_CONTACT_EMAIL_ENV, FAKE_CONTACT)
+    if cd_server:
+        _write_ok_start_report(tmp_path, monkeypatch)
     reads: list[int] = []
+    connects: list[int] = []
     original = DuckDBScenarioRepository.load_extra_process_state
+    original_connect = DuckDBScenarioRepository._connect
 
     def counted(self: DuckDBScenarioRepository) -> Any:
         reads.append(1)
         return original(self)
 
+    def counted_connect(self: DuckDBScenarioRepository) -> Any:
+        connects.append(1)
+        return original_connect(self)
+
     monkeypatch.setattr(DuckDBScenarioRepository, "load_extra_process_state", counted)
+    monkeypatch.setattr(DuckDBScenarioRepository, "_connect", counted_connect)
     app = AppTest.from_string(_page_script(tmp_path / "scenario.duckdb")).run(timeout=120)
     assert not list(app.exception), [element.message for element in app.exception]
+    assert ("배포 확인" in [item.label for item in app.status]) is cd_server
+    connects.clear()
     app.run(timeout=120)
     assert reads == []
+    assert connects == []
 
     app.session_state["admin_area_active_tab"] = ":material/extension: 부대공정"
     app.run(timeout=120)
@@ -1092,25 +1130,11 @@ def test_the_server_start_check_shows_the_container_report(tmp_path: Path) -> No
 
 
 def test_the_deploy_check_sits_right_below_the_server_start_check(
-    tmp_path: Path, diagnostic_copies: dict[str, str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, diagnostic_copies: dict[str, str]
 ) -> None:
-    """「배포 확인」 은 「서버 시작 점검」 과 같은 서버에서 그 바로 아래 펼침이고, 안은 「한 줄
-    복사」 하나다(줄은 `배포확인` 키 — 칸 꼴은 `tests/test_deploy_check.py`)."""
-    ok = {"status": "ok", "reason": "정상"}
-    report = tmp_path / "container_start.json"
-    report.write_text(
-        json.dumps(
-            {
-                "version": 1,
-                "written_at": "2026-12-12T09:00:00+09:00",
-                "steps": {"install": ok, "token": ok, "user_name": ok},
-                "missing_environment": [],
-                "pip_tail": [],
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
+    """「배포 확인」 은 「서버 시작 점검」 과 같은 서버에서 그 바로 아래 펼침이고, 안은 편 동안만
+    짓는 「한 줄 복사」 하나다(줄은 `배포확인` 키 — 칸 꼴은 `tests/test_deploy_check.py`)."""
+    report = _write_ok_start_report(tmp_path, monkeypatch)
 
     app = AppTest.from_string(_start_check_script(tmp_path / "scenario.duckdb", report))
     app.run(timeout=120)
@@ -1119,6 +1143,12 @@ def test_the_deploy_check_sits_right_below_the_server_start_check(
     labels = [item.label for item in app.status]
     start = next(index for index, label in enumerate(labels) if "서버 시작 점검" in label)
     assert labels[start + 1] == "배포 확인"
+    assert "capa_line_copy_deploy_check" not in diagnostic_copies
+
+    app.session_state[deploy_check.EXPANDER_KEY] = True
+    app.run(timeout=120)
+
+    assert not list(app.exception), [element.message for element in app.exception]
     line = diagnostic_copies["capa_line_copy_deploy_check"]
     assert line.startswith("배포확인 판 ")
     assert "; 입구 지금화면, 칸 없음; " in line

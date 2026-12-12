@@ -239,8 +239,13 @@ def on_box_toggle(key: str, label: str | None = None) -> None:
     `rerun_fragment_if_alone` 이 가른다.
     """
     if label is not None:
-        st.session_state[remembered_box_key(key)] = (bool(st.session_state.get(key)), label)
+        _remember_box(key, label)
     rerun_fragment_if_alone(SIDEBAR_TOGGLE_FRAGMENT_KEY, key)
+
+
+def _remember_box(key: str, label: str) -> None:
+    """여닫기 콜백이 상자의 지금 펼침을 `(펼침, 라벨)` 기억 칸에 적는다."""
+    st.session_state[remembered_box_key(key)] = (bool(st.session_state.get(key)), label)
 
 
 def rerun_fragment_if_alone(fragment_key: str, widget_key: str) -> None:
@@ -406,6 +411,7 @@ def remembered_expander(
     key: str,
     icon: str | None = None,
     default: bool = False,
+    lazy: bool = False,
 ) -> DeltaGenerator:
     """본문(지금 컨테이너)에 여는 같은 기억 상자(2026-10-01 브라우저 점검).
 
@@ -413,8 +419,21 @@ def remembered_expander(
     본문을 건너뛰는 화면(산출 결과 확보율 탭의 히트맵)은 다른 탭에 갔다 오면 상자가 새로 만들어져
     접혔고, 라벨에 「답변 N」이 든 VOC 글은 답변을 남기면 접혔다. 규칙은 `sidebar_expander` 와
     같다 — 여닫을 때 본문을 다시 돌리지 않는 것도 같다.
+
+    `lazy` 는 **편 동안만 안을 짓는 상자**다 — 키 붙은 프래그먼트 안에서만 쓰고, 안을 지을지는
+    돌려받은 상자의 `.open`(상태 추적 펼침의 지금 값)으로 가른다. 여닫기는 빈 프래그먼트가
+    아니라 그 프래그먼트 회차라(`on_lazy_box_toggle`) 편 회차에 안이 지어지고 앱 전체는 돌지
+    않는다(Admin 「배포 확인」 — 접힌 회차마다 DuckDB 를 열지 않게).
     """
-    return _remembered_box(st.expander, label, key=key, icon=icon, default=default)
+    return _remembered_box(st.expander, label, key=key, icon=icon, default=default, lazy=lazy)
+
+
+def on_lazy_box_toggle(key: str, label: str) -> None:
+    """`remembered_expander(lazy=True)` 의 여닫기 콜백. 기억 칸을 적고 그 상자를 그린 프래그먼트
+    회차(프래그먼트 안 위젯의 기본)에 맡긴다 — `on_box_toggle` 처럼 빈 프래그먼트로 옮기면 편
+    상자의 안이 지어지지 않는다. 프래그먼트만 돌면 안 될 때만 앱 전체로 올린다."""
+    _remember_box(key, label)
+    rerun_app_unless_alone(key)
 
 
 def _remembered_box(
@@ -424,6 +443,7 @@ def _remembered_box(
     key: str,
     icon: str | None,
     default: bool,
+    lazy: bool = False,
 ) -> DeltaGenerator:
     """`(펼침, 라벨)` 기억 칸을 **값이 사라졌거나 라벨이 바뀐 회차에만** 되돌리고 상자를 연다."""
     memory = remembered_box_key(key)
@@ -435,7 +455,8 @@ def _remembered_box(
     )
     if key not in st.session_state or remembered_label != label:
         st.session_state[key] = expanded
-    box = open_box(label, key=key, icon=icon, on_change=on_box_toggle, args=(key, label))
+    toggle = on_lazy_box_toggle if lazy else on_box_toggle
+    box = open_box(label, key=key, icon=icon, on_change=toggle, args=(key, label))
     st.session_state[memory] = (bool(st.session_state[key]), label)
     return box
 

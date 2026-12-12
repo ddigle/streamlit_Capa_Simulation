@@ -1950,7 +1950,8 @@
 - `src/capa_simulation/ops_probe.py` — 운영 탐침 서버 몫. 문지기 바깥 감싸개가 상태 검사로 보이는 요청을 메모리 고리에 적고, 창구 넷 `/capa/diag/*`(기다림 · 머리 · 웹소켓 · 표지)은 실제 개발자만 연다. 시험 `tests/test_ops_probe.py`.
 - `src/capa_simulation/components/ops_probe_panel.py` — Admin 「운영 탐침」 — 검사 표 · 이미지 판 · 서버가 본 기다림 · 브라우저 재기 셋(끊김 · 머리 · CI/CD 지켜보기)과 압축 한 줄.
 - `src/capa_simulation/components/deploy_check_panel.py` — Admin 「배포 확인」 펼침 — `deploy_check.deploy_check_line` 한 줄(입구 `streamlit`)과
-  「한 줄 복사」(`diagnostic_copy.render_line_copy`)뿐이다. 회차마다 다시 짓는다(DB 읽기는 부대공정 판 이력 하나). 새 화면 짝은
+  「한 줄 복사」(`diagnostic_copy.render_line_copy`)뿐이다. 편 동안만 짓는다(키 붙은 프래그먼트 안 `lazy` 상자 — 접힌 회차는 DB 를
+  열지 않고 여닫기는 그 프래그먼트만). 새 화면 짝은
   `api/start_check_view.deploy_check_view`, 시험 `tests/test_deploy_check.py`.
 - `src/capa_simulation/components/memory_diagnostic.py` — Admin 「서버 시작 점검」 의 메모리 값 줄과 표 끝 「DuckDB 메모리 한도」 줄(사내
   리뷰 202611162130 사외요청 3). 값 줄은 「**메모리 지금** · RSS · 최고 · 세션 연결 n · 전체 n ·
