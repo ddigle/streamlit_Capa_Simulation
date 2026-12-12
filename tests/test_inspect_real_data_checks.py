@@ -73,7 +73,6 @@ from capa_simulation.services.legacy_comparison import (
     COMPARISON_KEYS,
     COMPARISONS,
     GRID_UNITS,
-    BlankProcessVolume,
     ChipOutlierShape,
     ChipTailKey,
     ChipTailMix,
@@ -506,8 +505,7 @@ def test_a_common_only_v4_save_keeps_the_8_1_and_8_4_keys(
 ) -> None:
     """회귀(설계 5장) — 일정은 그대로 두고 공통만 계약 v4 로 저장한 직후에도 8-1·8-4 요약 키가 저장
     전과 같다. 공통 칸 수는 공통 최신(이제 v4 r2)에서, 일정 칸 수(Q 자리표·D·일정 미정·비가동)는
-    공식 일정 리비전(아직 이관 리비전 「운영 일정」 r1 — 그 원천 옛 r1)에서 센다. 8-4 의 r 은 공식
-    일정 리비전 번호라 공통 번호가 올라도 그대로다."""
+    공식 일정 리비전(아직 이관 리비전 「운영 일정」 r1 — 그 원천 옛 r1)에서 센다."""
     copied = tmp_path / "equipment_availability.duckdb"
     shutil.copyfile(equipment_db, copied)
     before = _summary_keys(capsys, simulation_db, copied)
@@ -538,7 +536,7 @@ def test_a_common_only_v4_save_keeps_the_8_1_and_8_4_keys(
 
     assert after["8-1"] == before["8-1"]
     assert after["8-4"] == before["8-4"]
-    assert after["8-4"].startswith("- 8-4 r1 · M 9 = ")
+    assert after["8-4"].startswith("- 8-4 M 9 = ")
     assert after["8-4s"] == before["8-4s"]
 
 
@@ -606,7 +604,7 @@ def test_the_migration_check_line_is_carried_and_checked(
     assert checks.check_transcript([line]) == []
     body = line.rsplit(" #", 1)[0]
     assert "확인 코드(`#NN`)가 없다" in checks.check_transcript([body])[0]
-    assert checks.check_transcript([line.replace("X0", "X8")]) != []
+    assert checks.check_transcript([line.replace("G0", "G8")]) != []
 
 
 def test_a_copy_below_the_code_is_not_sent_to_the_app(tmp_path: Path) -> None:
@@ -2674,10 +2672,10 @@ def _route_row(output: str) -> list[str]:
 def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
     simulation_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """8-2Z 는 8-2R 바로 뒤, 8-2C3 · 8-2C4 는 8-2C2 뒤, 8-2P2 는 8-2P 뒤에 선다. 8-2Z 키는 경로 키
-    표의 「기존 0·신규 있음」 과 같고 심은 측정률 꼴(Lot 빈 값 · WF 행 없음)이 칸을 옮긴다. 8-2R 끝
-    칸은 표의 Σ신규÷Σ기존 이다. 8-2P2 는 심은 표기 갈래 그대로다. 확인 코드 · 줄 안 식이 서고 값은
-    새지 않는다."""
+    """8-2Z 는 8-2R 바로 뒤, 8-2C3 · 8-2C4 는 8-2C2 뒤에 선다. 8-2Z 키는 경로 키 표의 「기존
+    0·신규 있음」 과 같고 심은 측정률 꼴(Lot 빈 값 · WF 행 없음)이 칸을 옮긴다. 8-2R 끝 칸은 표의
+    Σ신규÷Σ기존 이다. 공정 빈 행의 생산수량은 본문에만 심은 표기 갈래 그대로 서고 요약 줄(8-2P2)은
+    걷었다. 확인 코드 · 줄 안 식이 서고 값은 새지 않는다."""
     path = _shapes_copy(simulation_db, tmp_path)
 
     code, output = _run(capsys, "--only", "legacy", "--database", str(path))
@@ -2691,7 +2689,6 @@ def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
         ("8-2C3", "8-2C4"),
         ("8-2C4", "8-2C5"),
         ("8-2R", "8-2Z"),
-        ("8-2P", "8-2P2"),
     ):
         assert keys[keys.index(before) + 1] == after, keys
     route = _route_row(output)
@@ -2703,9 +2700,11 @@ def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
     assert zero.group("n") == route[8] and int(route[8].replace(",", "")) > 0
     assert (zero.group("lot"), zero.group("wf")) == (f"0/{route[8]}/0", f"0/0/{route[8]}")
     assert _summary_line(output, "8-2R").endswith(f" · Σ {route[7]}")
-    assert _summary_line(output, "8-2P2") == (
-        "- 8-2P2 공정빈 7 · 생산 6 85.71% · N 3 · 빈칸 2 · 다른표기 1"
-    )
+    assert "8-2P2" not in keys
+    assert (
+        "- 공정 빈데 계획 행 아님 7행 · 그 가운데 `생산수량` > 0 6행(85.71%) — "
+        "`계획기초정보여부` N 3 · 빈칸 2 · 다른표기 1"
+    ) in output
     tail = re.search(r"· 밖 (\d+) ·", _summary_line(output, "8-2C"))
     assert tail is not None
     assert _summary_line(output, "8-2C3").startswith(f"- 8-2C3 밖 {tail.group(1)} = ")
@@ -2718,24 +2717,24 @@ def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
     carried = [
         line
         for line in lines
-        if line.split(" ", 2)[1] in {"8-2C3", "8-2C4", "8-2C5", "8-2Z", "8-2P2", "8-2R"}
+        if line.split(" ", 2)[1] in {"8-2C3", "8-2C4", "8-2C5", "8-2Z", "8-2R"}
     ]
     assert checks.check_transcript(carried) == []
     transcript = tmp_path / "transcript.md"
     transcript.write_text("\n".join(carried), encoding="utf-8")
     assert checks.main(["--check-summary", str(transcript)]) == 0
-    assert capsys.readouterr().out.splitlines() == ["확인 코드가 있는 줄 6 · 맞지 않는 것 0"]
-    slipped = [line.replace("공정빈 7", "공정빈 1", 1) for line in carried]
+    assert capsys.readouterr().out.splitlines() == ["확인 코드가 있는 줄 5 · 맞지 않는 것 0"]
+    slipped = [line.replace("키 ", "키 1", 1) if " 8-2Z " in line else line for line in carried]
     transcript.write_text("\n".join(slipped), encoding="utf-8")
     assert checks.main(["--check-summary", str(transcript)]) == 1
-    assert capsys.readouterr().out.splitlines()[0] == "확인 코드가 있는 줄 6 · 맞지 않는 것 1"
+    assert capsys.readouterr().out.splitlines()[0] == "확인 코드가 있는 줄 5 · 맞지 않는 것 1"
 
 
 def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     """칸마다 제 수를 싣는다(모든 수가 서로 달라 칸끼리 바뀌면 잡는다). 줄 안 식은 스스로 서고 한
-    항을 바꾸면 잡힌다. 확인 코드까지 90 자 안 — 8-2Z · 8-4m · 8-2C4 · 8-2C5 는 네 자리, 8-2P2 는
-    다섯 자리, 8-2C3 은 무리 여덟이 다 있을 때 네 자리 키 · 가장 긴 이름 셋 + 외 + 그밖까지
-    잰다(이름은 셋까지만 서고 나머지는 `외` 로 모이므로 무리 수는 줄 길이를 바꾸지 않는다)."""
+    항을 바꾸면 잡힌다. 확인 코드까지 90 자 안 — 8-2Z · 8-4m · 8-2C4 · 8-2C5 는 네 자리,
+    8-2C3 은 무리 여덟이 다 있을 때 네 자리 키 · 가장 긴 이름 셋 + 외 + 그밖까지 잰다(이름은
+    셋까지만 서고 나머지는 `외` 로 모이므로 무리 수는 줄 길이를 바꾸지 않는다)."""
     split = ZeroLegacySplit(
         keys=1_234,
         share=0.1234,
@@ -2754,15 +2753,11 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         eds_missing=2,
         custom_split=17,
     )
-    blank = BlankProcessVolume(
-        rows=4_321, producing=123, flags=(("N", 100), ("빈칸", 20), ("다른표기", 3))
-    )
     sums = checks.ModuleSums(groups=57, off=6, low=4, high=2, blank=1)
     notes = [
         checks.zero_legacy_note(split),
         *checks.chip_mix_notes(mix),
         checks.chip_miss_note(mix, 26),
-        checks.blank_process_note(blank),
         checks.module_sum_note(sums),
         checks.module_sum_note("실패(CatalogException)"),
     ]
@@ -2773,7 +2768,6 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         "- 8-2C3 밖 395 = Core 340 + Top_Dummy 30 + Buffer 12 + 외 8 + 그밖 5",
         "- 8-2C4 EDS비 31/395 · CUSTOM뺌 378/395",
         "- 8-2C5 못봄 26/395 · EDS못견줌 44/395 · EDS없음 2/395",
-        "- 8-2P2 공정빈 4,321 · 생산 123 2.85% · N 100 · 빈칸 20 · 다른표기 3",
         "- 8-4m 묶음 57 · 어긋남 6 = 작음 4 + 큼 2 · 빈칸 1",
         "- 8-4m 실패(CatalogException)",
     ]
@@ -2850,19 +2844,12 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         ),
         *checks.chip_mix_notes(widest_mix),
         checks.chip_miss_note(widest_mix, 9_996),
-        checks.blank_process_note(
-            BlankProcessVolume(
-                rows=99_999,
-                producing=99_998,
-                flags=(("N", 99_999), ("빈칸", 99_999), ("다른표기", 99_999)),
-            )
-        ),
         checks.module_sum_note(
             checks.ModuleSums(groups=9_999, off=9_998, low=4_999, high=4_999, blank=9_999)
         ),
     ]
     coded = [line for line in checks.summary_lines(wide) if line.startswith("- 8-")]
-    assert len(coded) == 6 and max(len(line) for line in coded) <= 90, coded
+    assert len(coded) == 5 and max(len(line) for line in coded) <= 90, coded
     # 무리 이름은 계약 어휘 전부 · Top_Dummy 를 실어도 런북 5장 자가 점검 그물에 걸리지 않는다 — 한
     # 줄에 셋까지 서므로 셋씩 나눠 모든 이름이 한 번은 찍히게 한다.
     size = checks.CHIP_MIX_SUMMARY_NAMES
@@ -2884,7 +2871,6 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
         ("zero_legacy_split", "8-2Z"),
         ("chip_tail_mix", "8-2C3"),
         ("chip_tail_keys_with", "8-2C5"),
-        ("blank_process_volume", "8-2P2"),
     ],
 )
 def test_a_failing_info_line_stays_inside_its_cell(
@@ -3177,7 +3163,7 @@ def test_a_failing_summary_line_keeps_the_block(
     assert _uncoded(_summary(output)) == [
         "- 8-4 요약 실패(KeyError)",
         "- 8-4m 묶음 1 · 어긋남 1 = 작음 1 + 큼 0 · 빈칸 0",
-        "- 8-4s S1 · L1/1 · O v1→r1 · X0 · U0 · G0 · Y0",
+        "- 8-4s G0 · Y0",
         "- 8-4u 행 9 = H 6 + E 1 + 앞 0 + 다른 1 + 빈 1 · 뺌 2/6",
     ]
 
@@ -4712,20 +4698,15 @@ def test_the_census_counts_each_planted_shape_without_names(
     )
     assert "--census-all-revisions" in basis["C7"] and "--census-all-revisions" in basis["C10"]
     assert "지금대로" not in "".join(basis.values())
-    # 요약 — 0 이 아닌 줄만 키와 함께 한 줄씩, 머리는 그 줄 수와 합.
+    # 요약 — 본문은 열두 줄을 모두 세지만 요약은 C11 한 줄이다(나머지 C 줄은 걷고 머리는 이
+    # 줄에 접었다 — 2026-12-12 보드 답). C11 은 빈 칸(None · 빈 글 · 스페이스뿐 · 탭뿐)과 다른
+    # 표기("x")를 나눠 센다 — " y " 는 공백 · 대소문자를 무시하면 Y 다. 탭뿐인 칸은 DuckDB `trim`
+    # 이 떼지 않아도 앱 판정처럼 빈칸이고, 「Y」 뒤 탭 · 「n」 뒤 줄바꿈은 앱이 Y · N 으로 받아 세지
+    # 않는다(보드 ②-8 (가)).
     summary = _uncoded(_summary(output))
-    assert summary[0] == "- 8-10 활성 1 · 0 아님 12/12 · 합 17"
-    # C11 은 빈 칸(None · 빈 글 · 스페이스뿐 · 탭뿐)과 다른 표기("x")를 나눠 센다 — " y " 는 공백 ·
-    # 대소문자를 무시하면 Y 다. 탭뿐인 칸은 DuckDB `trim` 이 떼지 않아도 앱 판정처럼 빈칸이고,
-    # 「Y」 뒤 탭 · 「n」 뒤 줄바꿈은 앱이 Y · N 으로 받아 세지 않는다(보드 ②-8 (가)).
-    assert summary[1:-1] == [
-        f"- 8-10 C{index} {count}"
-        for index, count in enumerate(
-            [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, "5 = 빈칸 4 + 다른표기 1", 1], start=1
-        )
-    ]
-    # 객체 칸 줄은 C 줄 뒤 따로 — 머리의 `0 아님` · `합` 에 들지 않는다. 합성 표본의 객체 칸은
-    # 글자뿐이다.
+    assert summary[0] == "- 8-10 C11 5 = 빈칸 4 + 다른표기 1"
+    # 객체 칸 줄은 C11 줄 뒤 따로다. 합성 표본의 객체 칸은 글자뿐이다.
+    assert len(summary) == 2
     assert re.fullmatch(OBJECT_SUMMARY.format(hit=0, seen=1), summary[-1]), summary[-1]
     assert "- 객체 칸(메모리 줄이기 R1 의 「글자 칸만」 조건 — 요약 키 `8-10T`) — " in output
     assert checks.check_transcript(_summary(output)) == []
@@ -4799,15 +4780,11 @@ def test_the_census_counts_every_revision_only_when_asked(
     assert _census_row(every, "run_day") == "1 / 2 리비전 | 칸 2 |"
     # 설비 DB 가 없으면 그 줄만 이 스크립트의 문구로 멈춘다.
     assert _census_row(every, "names") == "- | 설비 DB를 열지 못함 |"
-    # 요약 머리는 범위(전부 · 본 리비전 수)를 밝히고, 멈춘 줄은 수 줄과 따로 센다.
+    # 요약은 C11 한 줄이다(그 줄은 원천 데이터셋을 센다 — 범위와 상관없다).
     bare = _uncoded(_summary(every))
-    assert bare[:3] == [
-        "- 8-10 전부 2 · 0 아님 1/12 · 실패 1 · 합 2",
-        "- 8-10 C3 2",
-        "- 8-10 C12 설비 DB를 열지 못함",
-    ]
+    assert bare[0] == "- 8-10 C11 0 = 빈칸 0 + 다른표기 0"
     # 객체 칸 줄도 같은 범위(전부 2)를 본다 — 옛 리비전은 행이 든 표 하나만 센다.
-    (objects,) = bare[3:]
+    (objects,) = bare[1:]
     assert re.fullmatch(OBJECT_SUMMARY.format(hit=0, seen=2), objects), objects
     assert checks.check_transcript(_summary(every)) == []
 
@@ -5134,12 +5111,9 @@ def test_the_summary_is_short_ordered_by_block_and_its_check_lines_add_up(
         "8-2R",
         "8-2Z",
         "8-2X",
-        "8-2B",
         "8-2P",
-        "8-2P2",
         "8-2K",
         "8-2E",
-        "8-3",
         "8-4",
         "8-4m",
         "8-4s",
@@ -5158,29 +5132,30 @@ def test_the_summary_is_short_ordered_by_block_and_its_check_lines_add_up(
     bare = _uncoded(lines)
     assert re.fullmatch(r"- 8-1 S (\d+)/\1 · E (\d+)/\2 · R 1 · O 1", bare[0]), bare[0]
     assert bare[9].startswith("- 8-2R 100.00% · ")
-    assert bare[12] == "- 8-2B 0"
+    # 경로에 닿지 않은 부하가 0 이면 갈래 줄(8-2B)은 서지 않는다 — 8-2X 셋째 칸이 같은 수다.
+    assert bare[11].split(" · ")[2] == "0"
     # 합성 표본은 CUSTOM 이 빈 값 하나 · Dummy 계열 없음 · 충돌 없음이라 그 칸이 0 · 1 이다.
     assert re.fullmatch(
         r"- 8-2P 종류 1 · 불일치 0 · 달 [\d.]+% · 넘음 \d+ · G (\d+)/\1 · 총 (\d+)/\2 · D 0 · T 0 "
         r"· 못봄 0",
-        bare[13],
-    ), bare[13]
-    assert bare[15] == "- 8-2K 종류 1 · 충돌 0 · Capa둘이상 0"
+        bare[12],
+    ), bare[12]
+    assert bare[13] == "- 8-2K 종류 1 · 충돌 0 · Capa둘이상 0"
     # 합성 표본 사본에는 부하 예외 선언이 없다.
-    assert bare[16] == "- 8-2E 선언 없음"
-    assert bare[20] == "- 8-4s S1 · L1/1 · O v1→r1 · X0 · U0 · G0 · Y0"
-    assert bare[21] == "- 8-4u 행 9 = H 6 + E 1 + 앞 0 + 다른 1 + 빈 1 · 뺌 2/6"
-    assert bare[22] == "- 8-10 활성 1 · 모두 0 (12/12)"
-    assert re.fullmatch(OBJECT_SUMMARY.format(hit=0, seen=1), bare[23]), bare[23]
+    assert bare[14] == "- 8-2E 선언 없음"
+    assert bare[17] == "- 8-4s G0 · Y0"
+    assert bare[18] == "- 8-4u 행 9 = H 6 + E 1 + 앞 0 + 다른 1 + 빈 1 · 뺌 2/6"
+    assert bare[19] == "- 8-10 C11 0 = 빈칸 0 + 다른표기 0"
+    assert re.fullmatch(OBJECT_SUMMARY.format(hit=0, seen=1), bare[20]), bare[20]
     assert re.fullmatch(
         GRID_SUMMARY_IN_RANGE,
-        bare[24],
-    ), bare[24]
-    assert bare[25] == "- 8-12 전부 1 · 걸림 0"
+        bare[21],
+    ), bare[21]
+    assert bare[22] == "- 8-12 전부 1 · 걸림 0"
     assert checks.check_transcript(lines) == []
     assert (
         sum(1 for line in lines if " = " in line) == 7
-    )  # 8-2C3 · 8-3 · 8-4 · 8-4m · 8-4u · 8-10T · 8-11 (갈래 0 인 8-2B · 충돌 0 인 8-2K 는 식 없음)
+    )  # 8-2C3 · 8-4 · 8-4m · 8-4u · 8-10 C11 · 8-10T · 8-11 (충돌 0 인 8-2K 는 식 없음)
 
 
 def test_a_check_code_catches_a_one_digit_slip_and_a_swap() -> None:
@@ -5224,22 +5199,14 @@ def test_a_check_code_catches_a_one_digit_slip_and_a_swap() -> None:
 
 
 def test_a_dropped_or_shifted_census_line_is_caught() -> None:
-    """8-10 은 0 이 아닌 줄만 키와 함께 옮긴다. 줄 하나를 빼거나 겹쳐 적으면 머리의
-    `0 아님 k` · `합` 과 어긋나고, 수를 다른 키 줄로 옮겨 적으면 확인 코드가 어긋난다."""
-    scope = checks.CensusScope(picked="", revisions=5, label="")
-    rows = [
-        checks.CensusRow(key=item.key, label=item.label, basis=item.basis, unit=item.unit)
-        for item in checks.CENSUS_ITEMS
-    ]
-    rows[0] = replace(rows[0], count=3)
-    rows[7] = replace(rows[7], count=4)
-    summary = checks.summary_lines(checks._census_notes(scope, rows, all_revisions=False))
-    lines = [line for line in summary if line.startswith("- ")]
-    assert _uncoded(lines) == [
-        "- 8-10 활성 5 · 0 아님 2/12 · 합 7",
-        "- 8-10 C1 3",
-        "- 8-10 C8 4",
-    ]
+    """지난 리뷰의 8-10(머리 + 0 이 아닌 줄)은 그대로 다시 센다 — 줄 하나를 빼거나 겹쳐 적으면
+    머리의 `0 아님 k` · `합` 과 어긋나고, 수를 다른 키 줄로 옮겨 적으면 확인 코드가 어긋난다. 이
+    판의 꼴은 머리 없는 `C11` 한 줄이라 머리 없는 수 줄은 맞지 않는 것으로 세지 않는다."""
+    lines = _coded(
+        "8-10 활성 5 · 0 아님 2/12 · 합 7",
+        "8-10 C1 3",
+        "8-10 C8 4",
+    )
     assert checks.check_transcript(lines) == []
 
     dropped = checks.check_transcript([lines[0], lines[2]])
@@ -5252,20 +5219,33 @@ def test_a_dropped_or_shifted_census_line_is_caught() -> None:
     # 요약이 둘 이상 든 파일(다시 돌린 블록을 함께 붙인 리뷰 전문 같은 것)도 8-10 은 머리마다
     # 따로 센다.
     assert checks.check_transcript([*lines, "판정 — 손으로 쓴 줄", *lines]) == []
-    orphan = checks.check_transcript([lines[1]])
-    assert orphan == ["줄 1 — 8-10 수 줄인데 위에 8-10 머리 줄이 없다"]
+    assert checks.check_transcript([lines[1]]) == []
+    assert checks.check_transcript(_coded("8-10 전부 5 · 모두 0 (12/12)")) == []
 
-    zeros = [replace(row, count=0) for row in rows]
-    all_zero = checks._census_notes(scope, zeros, all_revisions=True)
-    assert all_zero == ["- 8-10 전부 5 · 모두 0 (12/12)"]
-    assert checks.check_transcript(checks.summary_lines(all_zero)) == []
+
+def test_the_census_summary_is_the_plan_flag_line_alone() -> None:
+    """요약의 8-10 은 C11 한 줄이다 — 다른 C 줄이 0 이 아니어도 싣지 않는다(걷음). 멈췄으면 그
+    키 칸에 까닭, C11 까지 세지 못하고 멈췄으면 잰 수를 둔다."""
+    rows = [
+        checks.CensusRow(key=item.key, label=item.label, basis=item.basis, unit=item.unit)
+        for item in checks.CENSUS_ITEMS
+    ]
+    rows[0] = replace(rows[0], count=3)
+    rows[10] = replace(rows[10], count=0, parts=(("빈칸", 0), ("다른표기", 0)))
+    lines = [line for line in checks.summary_lines(checks._census_notes(rows)) if line[:2] == "- "]
+    assert _uncoded(lines) == ["- 8-10 C11 0 = 빈칸 0 + 다른표기 0"]
+    assert checks.check_transcript(lines) == []
+
+    failed = [*rows[:10], replace(rows[10], failure="실패(CatalogException)"), *rows[11:]]
+    assert checks._census_notes(failed) == ["- 8-10 C11 실패(CatalogException)"]
+    assert checks._census_notes(rows[:3]) == ["- 8-10 C11 중단 잰 3/12"]
+    assert checks.check_transcript(checks.summary_lines(checks._census_notes(rows[:3]))) == []
 
 
 def test_the_plan_flag_line_carries_its_split_and_is_checked_by_its_sum() -> None:
-    """C11 은 빈칸 · 다른표기 두 수로 나눠 센다(보드 N6 (가)). 줄의 수(키 뒤 첫 수)는 그 합이라
-    머리의 `0 아님 k` · `합` 은 그대로 맞고, 나눈 두 수를 잘못 옮기면 줄 안 식이 잡는다. 나누기
-    전 꼴(`8-10 C11 318`)로 옮긴 지난 리뷰도 그대로 읽는다."""
-    scope = checks.CensusScope(picked="", revisions=7, label="")
+    """C11 은 빈칸 · 다른표기 두 수로 나눠 센다(보드 N6 (가)). 줄의 수(키 뒤 첫 수)는 그 합이고,
+    나눈 두 수를 잘못 옮기면 줄 안 식이 잡는다. 나누기 전 꼴(`8-10 C11 318`)로 옮긴 지난 리뷰도
+    머리와 맞대는 수 줄로 그대로 읽는다."""
     rows = [
         checks.CensusRow(key=item.key, label=item.label, basis=item.basis, unit=item.unit)
         for item in checks.CENSUS_ITEMS
@@ -5274,20 +5254,14 @@ def test_the_plan_flag_line_carries_its_split_and_is_checked_by_its_sum() -> Non
     rows[10] = replace(rows[10], count=318, parts=(("빈칸", 311), ("다른표기", 7)))
     assert rows[10].cells()[-1] == "행 318 = 빈칸 311 + 다른표기 7"
     lines = [
-        line
-        for line in checks.summary_lines(checks._census_notes(scope, rows, all_revisions=False))
-        if line.startswith("- ")
+        line for line in checks.summary_lines(checks._census_notes(rows)) if line.startswith("- ")
     ]
 
-    assert _uncoded(lines) == [
-        "- 8-10 활성 7 · 0 아님 2/12 · 합 321",
-        "- 8-10 C9 3",
-        "- 8-10 C11 318 = 빈칸 311 + 다른표기 7",
-    ]
+    assert _uncoded(lines) == ["- 8-10 C11 318 = 빈칸 311 + 다른표기 7"]
     assert checks.check_transcript(lines) == []
     # 손으로 옮기며 칸 가름 · 띄어쓰기를 바꿔도 같다.
     assert checks.check_transcript([line.replace("빈칸 ", "빈 칸 ") for line in lines]) == []
-    slipped = [lines[0], lines[1], lines[2].replace("빈칸 311", "빈칸 312")]
+    slipped = [lines[0].replace("빈칸 311", "빈칸 312")]
     assert any("검산 식이 서지 않는다" in problem for problem in checks.check_transcript(slipped))
     # 나누기 전 꼴은 머리와 맞대는 수 줄로 그대로 읽는다.
     before = ["8-10 활성 7 · 0 아님 2/12 · 합 321", "8-10 C9 3", "8-10 C11 318"]
@@ -5323,6 +5297,174 @@ def test_check_summary_reads_a_transcript_without_opening_a_database(
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "확인 코드가 있는 줄 2 · 맞지 않는 것 1"
     assert out[1].startswith("- 줄 2 — 확인 코드가 맞지 않는다")
+
+
+# 접힌 줄(2026-12-12 보드 답 fold-rule (가)) — 합성 압축본 두 판. 앞 판은 8장 줄을 모두 값으로
+# 옮겼고, 이 판은 정보 · 안전 줄을 `=` 로 접고 판정 · 열린 물음 줄만 값으로 옮겼다.
+_FOLD_CLASSES: Final = {
+    "8-1": "same",
+    "8-2L": "value",
+    "8-2K": "value",
+    "8-4s": "same",
+    "8-4u": "same",
+    "8-10C11": "same",
+    "8-11": "same",
+    "8-12": "same",
+    "8-12K": "same",
+}
+
+
+_REVIEW_HEAD_TAIL: Final = "모듈 없음; 발견 0; 사외요청 0; 식별값 없음 확인"
+
+
+def _previous_review() -> list[str]:
+    return [
+        f"202612110030 (가); 적용 ok; 관문 ok; 권한 ok; {_REVIEW_HEAD_TAIL}",
+        *_coded(
+            "8-2L W 0.01% · D 0.02% · C 0.40%",
+            "8-2K 종류 2 · 충돌 0 · Capa둘이상 0",
+            "8-12 전부 3 · 걸림 1",
+            "8-12K S1 r2 RUN_RATE · 실패(ValueError)",
+            "8-1 S 41/41 · E 37/37 · R 9 · O 2",
+            "8-4s G0 · Y0",
+            "8-10 C11 318 = 빈칸 311 + 다른표기 7",
+            "8-11 활성 4 · 걸림 0 = 칸 0 + 본문 0",
+        ),
+    ]
+
+
+def _this_review(*folded: str) -> list[str]:
+    return [
+        f"202612190000 (가); 적용 ok; 관문 ok; 권한 ok; {_REVIEW_HEAD_TAIL}",
+        *_coded("8-2L W 0.01% · D 0.02% · C 0.41%", "8-2K 종류 2 · 충돌 0 · Capa둘이상 0"),
+        *folded,
+    ]
+
+
+def test_folded_lines_are_filled_from_the_previous_review_and_counted_again() -> None:
+    """정보 · 안전 줄은 앞 판 압축본에 값으로 있던 것과 같으면 `=` 로 접어 옮긴다 — 모은 줄
+    `8장 =<stamp> <키> …` 와 한 줄 `<키> =` 둘 다. 앞 판을 주면 접힌 키를 그 판의 같은 키 줄로 채워
+    확인 코드 · 줄 안 식 · 8-12 머리 맞춤을 그대로 다시 센다 — 앞 판 줄이 틀렸으면 접은 줄 번호로
+    나온다."""
+    previous = checks.previous_summary(_previous_review())
+    assert previous.stamp == "202612110030"
+    assert sorted(previous.lines) == sorted(
+        ["8-2L", "8-2K", "8-12", "8-12K", "8-1", "8-4s", "8-10C11", "8-11"]
+    )
+    review = _this_review("8장 =202612110030 8-1 8-4s 8-11 8-12 8-12K", "8-10 C11 =")
+
+    checked = checks.review_transcript(review, previous=previous, classes=_FOLD_CLASSES)
+    assert checked.problems == []
+    # 앞 판을 주지 않으면 채우지 않고 늘 값 줄만 본다.
+    assert checks.review_transcript(review, classes=_FOLD_CLASSES).problems == []
+
+    # 앞 판의 그 줄이 틀렸으면(확인 코드) 채운 줄로 다시 셀 때 접은 줄 번호로 나온다.
+    broken = [
+        line.replace("G0", "G3") if line.startswith("8-4s") else line for line in _previous_review()
+    ]
+    found = checks.review_transcript(
+        review, previous=checks.previous_summary(broken), classes=_FOLD_CLASSES
+    ).problems
+    assert found == ["줄 4 — 확인 코드가 맞지 않는다(그 줄의 수를 다시 본다)"]
+    # 8-12 머리만 접고 아래 줄을 빼면 머리 맞춤이 잡는다.
+    head_only = _this_review("8장 =202612110030 8-12")
+    found = checks.review_transcript(head_only, previous=previous, classes=_FOLD_CLASSES).problems
+    assert len(found) == 1 and "줄이 빠졌거나 겹쳤다" in found[0]
+
+
+@pytest.mark.parametrize(
+    ("folded", "previous", "needle"),
+    [
+        # 판정 줄 · 열린 물음 줄은 늘 값이다 — 앞 판이 없어도 잡는다.
+        ("8-2L =", None, "`8-2L` 는 늘 값으로 옮기는 줄(판정 · 열린 물음)인데 `=` 로 접혔다"),
+        ("8장 =202612110030 8-1 8-2K", None, "`8-2K` 는 늘 값으로 옮기는 줄"),
+        # 앞 판에 값으로 없던 줄은 접을 수 없다 — 앞 판에서도 접혔던 줄도 값이 없는 것이다.
+        ("8-4u =", "앞 판", "`8-4u` 는 앞 판 압축본에 값으로 없던 줄인데 `=` 로 접혔다"),
+        (
+            "8-1 =",
+            "앞 판에서도 접힘",
+            "`8-1` 는 앞 판 압축본에 값으로 없던 줄",
+        ),
+        # 적은 stamp 가 앞 판과 다르면 다른 판에서 채운 것이다.
+        ("8장 =202612040000 8-1", "앞 판", "stamp 가 앞 판 압축본의 stamp 와 다르다"),
+        ("8장 =202612110030", "앞 판", "`=` 로 접은 줄인데 키가 없다"),
+    ],
+)
+def test_a_value_line_or_a_line_without_a_previous_value_may_not_be_folded(
+    folded: str, previous: str | None, needle: str
+) -> None:
+    lines = {
+        "앞 판": _previous_review(),
+        "앞 판에서도 접힘": [_previous_review()[0], "8장 =202612040000 8-1"],
+    }
+    before = None if previous is None else checks.previous_summary(lines[previous])
+    found = checks.review_transcript(
+        _this_review(folded), previous=before, classes=_FOLD_CLASSES
+    ).problems
+    assert len(found) == 1 and found[0].startswith("줄 4 — ") and needle in found[0], found
+
+
+def test_fold_classes_follow_the_registry_and_fall_back_by_kind() -> None:
+    """접기 갈래의 정본은 등록부 항목의 `fold` 칸이다. 칸이 없으면 물음(open) 항목의 키와 판정 키
+    (`JUDGMENT_KEYS`)만 늘 값이고 나머지는 접어도 된다. 한 줄에 걸린 항목 가운데 하나라도 늘 값이면
+    그 줄이 늘 값이다(칸 몫 키 포함)."""
+    registry = {
+        "items": [
+            {"kind": "guard", "keys": ["summary:8-1"]},
+            {"kind": "open", "keys": ["summary:8-4#M", "summary:8-4#D"]},
+            {"kind": "conditional", "keys": ["summary:8-4#Q"]},
+            {"kind": "guard", "keys": ["summary:8-2R"]},
+            {"kind": "guard", "keys": ["summary:8-11"], "fold": "value"},
+            {"kind": "open", "keys": ["summary:8-2Z"], "fold": "same"},
+            {"kind": "guard", "keys": ["count:migration", "step:counts"]},
+        ]
+    }
+    classes = checks.fold_classes(registry)
+    assert classes == {
+        "8-1": "same",
+        "8-4": "value",
+        "8-2R": "value",
+        "8-11": "value",
+        "8-2Z": "same",
+    }
+    assert checks.fold_class("8-2L", classes) == "value"
+    assert checks.fold_class("8-4u", classes) == "same"
+    # 저장소 등록부 — 열린 물음(8-2K · 8-4 의 M · D · 8-4m)과 판정 키는 늘 값, 안전 줄은 접는다.
+    real = checks.registry_fold_classes()
+    assert real is not None
+    assert {
+        key: checks.fold_class(key, real) for key in ("8-2K", "8-4", "8-4m", "8-2L")
+    } == dict.fromkeys(("8-2K", "8-4", "8-4m", "8-2L"), "value")
+    assert {
+        key: checks.fold_class(key, real) for key in ("8-1", "8-4u", "8-11", "8-10C11")
+    } == dict.fromkeys(("8-1", "8-4u", "8-11", "8-10C11"), "same")
+
+
+def test_check_summary_fills_folded_lines_from_the_previous_review_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--check-summary <이 판> --prev-summary <앞 판>` — DB 를 열지 않고 접힌 줄을 앞 판 값으로
+    채워 센다. 채운 줄 수는 첫 줄 괄호에 단다. 늘 값 줄을 접었으면 종료 1 이다."""
+
+    def must_not_open(*_args: object, **_kwargs: object) -> duckdb.DuckDBPyConnection:
+        raise AssertionError("압축본 확인은 DB 를 열지 않는다")
+
+    monkeypatch.setattr(duckdb, "connect", must_not_open)
+    before = tmp_path / "before.md"
+    before.write_text("\n".join(_previous_review()), encoding="utf-8")
+    review = tmp_path / "review.md"
+    review.write_text("\n".join(_this_review("8장 =202612110030 8-1 8-4s")), encoding="utf-8")
+
+    assert checks.main(["--check-summary", str(review), "--prev-summary", str(before)]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "확인 코드가 있는 줄 4(앞 판에서 채움 2) · 맞지 않는 것 0"
+    ]
+    review.write_text("\n".join(_this_review("8-2K =")), encoding="utf-8")
+    assert checks.main(["--check-summary", str(review), "--prev-summary", str(before)]) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "확인 코드가 있는 줄 2 · 맞지 않는 것 1"
+    assert out[1].startswith("- 줄 4 — `8-2K` 는 늘 값으로 옮기는 줄")
+    assert checks.main(["--check-summary", str(review), "--prev-summary", str(tmp_path / "x")]) == 2
 
 
 @pytest.mark.parametrize(
@@ -5697,7 +5839,7 @@ def test_an_interrupted_run_still_prints_the_summary_so_far(
     assert summary[0] == "(중단 — 여기까지)"
     bare = _uncoded(summary[1:])
     assert bare[0].startswith("- 8-1 S ")
-    assert bare[1:] == ["- 8-10 활성 1 · 0 아님 0/3 · 중단 잰 3/12 · 합 0", "- 8-10 멈춤 중단"]
+    assert bare[1:] == ["- 8-10 C11 중단 잰 3/12", "- 8-10 멈춤 중단"]
     assert written.strip() in capsys.readouterr().out
 
 
@@ -6502,7 +6644,8 @@ def test_the_blank_block_sees_a_stopped_revision_that_is_not_active(
     assert code == 0
     lines = _uncoded(_summary(output))
     assert "- 8-12 전부 2 · 걸림 1" in lines
-    assert any(line.startswith("- 8-10 활성 1") for line in lines)
+    assert "- 본 리비전 1 — 시나리오마다 활성 리비전과 공식버전 대상" in output
+    assert any(line.startswith("- 8-10 C11 ") for line in lines)
     assert any(line.startswith("- 8-12K S1 r2 RUN_RATE") for line in lines)
     with duckdb.connect(str(path), read_only=True) as connection:
         outcomes = [

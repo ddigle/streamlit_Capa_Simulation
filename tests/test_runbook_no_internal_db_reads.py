@@ -1,4 +1,5 @@
-# Purpose: 런북과 권한 템플릿이 사내 에이전트의 직접 확인 경계(개수 · ok/ng · 앱 결과는 직접, BigDataQuery · 즉석 DB 열기 · 토큰은 금지)를 지키는지 본다.
+# Purpose: 런북과 권한 템플릿이 사내 에이전트의 직접 확인 경계를 지키는지 본다.
+# (개수 · 비율 · ok/ng · 앱 결과는 직접, BigDataQuery · 즉석 DB 열기 · 토큰은 금지)
 
 """런북 0장 — 사내 에이전트가 직접 확인하는 경계는 셋이다(2026-12-12 사용자 결정).
 
@@ -20,9 +21,10 @@
 자리표(`$b = "<C-DEP 표의 CAPA_S3_BUCKET 값>"`)를 두지 않는다(런북 6-4 — 사내 값은 앞 줄
 `Read-Host`).
 
-권한 템플릿(`docs/internal_claude_settings.json`)은 같은 경계를 설정으로 건다 — 묶음 · 사본 스크립트는
-allow, 직접 줄 · 버킷 명령 · 즉석 연결 꼴은 deny(사용자가 고정한 auto 모드는 allow 가 없어도
-통과시킬 수 있다). 실데이터 · 사본 · 백업 폴더 읽기 막음은 그대로이고 그림 읽기 막음은 걷었다.
+권한 템플릿(`docs/internal_claude_settings.json`)은 같은 경계를 설정으로 건다 — 묶음 · 사본
+스크립트는 allow, 직접 줄 · 버킷 명령 · 즉석 연결 꼴은 deny(사용자가 고정한 auto 모드는 allow 가
+없어도 통과시킬 수 있다). 실데이터 · 사본 · 백업 폴더 읽기 막음은 그대로이고 그림 읽기 막음은
+걷었다.
 """
 
 import json
@@ -131,7 +133,8 @@ def _pieces(text: str) -> list[tuple[str | None, str]]:
 
 
 def _direct_line(line: str) -> bool:
-    """직접 줄 — 저장소에서 `USER_ONLY` 스크립트를 부르고 DB 를 열지 않는 두 꼴 · 새 화면 판이 아니다."""
+    """직접 줄 — 저장소에서 `USER_ONLY` 스크립트를 부르고 DB 를 열지 않는 두 꼴 · 새 화면 판이
+    아니다."""
     return (
         bool(DIRECT_CALL.search(line))
         and not any(flag in line for flag in DOES_NOT_OPEN)
@@ -225,7 +228,7 @@ def test_the_net_catches_the_lines_that_stay_forbidden() -> None:
     )
     ad_hoc = text.replace(
         gate,
-        "사본 수를 본다.\n\n```powershell\nuv run --no-sync python -c \"import duckdb; "
+        '사본 수를 본다.\n\n```powershell\nuv run --no-sync python -c "import duckdb; '
         "print(duckdb.connect('x.duckdb', read_only=True).sql('select 1'))\"\n```\n\n" + gate,
         1,
     )
@@ -283,8 +286,9 @@ def test_the_net_catches_an_in_house_placeholder_put_back_into_6_4() -> None:
 
 
 def test_a_new_chapter_seven_is_held_to_the_same_rules() -> None:
-    """stamp 를 바꾼 7장도 같은 그물이다 — 옛 7-8 꼴(직접 줄을 `!` 로 차례로 · BigDataQuery 둘째 줄)은
-    잡히고, 새 꼴(에이전트가 묶음을 치고 사용자 몫 줄만 별도 창)은 잡히지 않는다."""
+    """stamp 를 바꾼 7장도 같은 그물이다 — 옛 7-8 꼴(직접 줄을 `!` 로 차례로 · BigDataQuery 둘째
+    줄)은 잡히고, 새 꼴(에이전트가 묶음을 치고 블록 하나만 다시 보는 직접 줄만 별도 창)은 잡히지
+    않는다."""
     text = RUNBOOK.read_text(encoding="utf-8")
     begin, end = _chapter_seven_bounds(text)
     new_head = (
@@ -305,9 +309,9 @@ def test_a_new_chapter_seven_is_held_to_the_same_rules() -> None:
         "### 7-8. 마지막\n\n에이전트가 저장소 뿌리에서 묶음을 친다(6-2).\n\n"
         f"```powershell\nuv run --no-sync python {BUNDLE} --database x --equipment-database y "
         "--playwright-dir $HOME/pw --output $HOME\\deploy-checks.md\n```\n\n"
-        "묶음이 남긴 사용자 몫 줄은 사용자가 Claude 밖의 별도 PowerShell 창에서 친다"
+        "블록 하나만 다시 보는 직접 줄은 사용자가 Claude 밖의 별도 PowerShell 창에서 친다"
         "(`!` 아님 — 0장).\n\n"
-        f"```powershell\n{real_data} --only legacy --output $HOME/legacy.md\n```\n"
+        f"```powershell\n{real_data} --only equipment --output $HOME/equipment.md\n```\n"
     )
     rewritten = text[: begin + 1] + new_head + old_style + text[end:]
     clean = text[: begin + 1] + new_head + compliant + text[end:]
@@ -357,7 +361,11 @@ def test_chapter_zero_and_the_workflow_state_the_boundary_and_asking_first() -> 
         for word in BOUNDARY_WORDS:
             assert word in document, word
         assert "`scripts/run_deploy_checks.py`" in document
-        for forbidden in ("BigDataQuery 조회를 Claude 가 직접", "즉석 코드", "토큰 · 비밀번호 · 키"):
+        for forbidden in (
+            "BigDataQuery 조회를 Claude 가 직접",
+            "즉석 코드",
+            "토큰 · 비밀번호 · 키",
+        ):
             assert forbidden in document, forbidden
         assert "사용자에게 먼저 요청" in document or "먼저 묻기" in document
         assert "쉬운 말" in document and "사용자 승인 <YYYY-MM-DD>" in document
@@ -385,7 +393,7 @@ def test_the_bundle_line_is_the_agents_and_carries_the_agreed_arguments() -> Non
     assert any(block.strip().endswith(f"{BUNDLE} --list") for block in fences)
     assert "`--steps <키>,<키>`" in screens and "`--list` 가 찍는 대로" in screens
     eight = _section(text, "### 8-0. ", "### 8-1. ")
-    assert BUNDLE in eight and "**사용자 몫 블록은 처음부터 사용자에게 준다**" in eight
+    assert BUNDLE in eight and "**8-2(`legacy`)도 묶음 단계다**" in eight
 
 
 def test_the_copy_check_line_the_agent_types_opens_no_database() -> None:
@@ -495,9 +503,9 @@ def test_the_settings_template_denies_every_line_the_agent_does_not_type() -> No
 
 
 def test_the_settings_template_lets_the_agent_type_the_bundle_and_the_copy_scripts() -> None:
-    """묶음 · 사본 스크립트 · 화면 확인 새 화면 판(`--ui web`)의 런북 줄은 deny 에 걸리지 않고 allow 에
-    맞는다 — `uv run` 꼴은 두 셸, 사본 트리 · 새 서버의 `& $py` 꼴은 PowerShell. `fp_api.py` 는 묻는
-    줄이라 어느 쪽에도 없다."""
+    """묶음 · 사본 스크립트 · 화면 확인 새 화면 판(`--ui web`)의 런북 줄은 deny 에 걸리지 않고
+    allow 에 맞는다 — `uv run` 꼴은 두 셸, 사본 트리 · 새 서버의 `& $py` 꼴은 PowerShell.
+    `fp_api.py` 는 묻는 줄이라 어느 쪽에도 없다."""
     permissions = _permissions()
     lines = [
         line
@@ -516,12 +524,19 @@ def test_the_settings_template_lets_the_agent_type_the_bundle_and_the_copy_scrip
     lines += [line for line in copy_tree if line.startswith('& $py "$e2e\\scripts\\')]
     names = {name for name in AGENT_SCRIPTS if any(name in line for line in lines)}
 
-    assert {"run_deploy_checks.py", "inspect_revision_calculations.py", "benchmark_home.py"} <= names
+    assert {
+        "run_deploy_checks.py",
+        "inspect_revision_calculations.py",
+        "benchmark_home.py",
+    } <= names
     assert any(line.startswith('& $py "$e2e\\scripts\\check_deploy_screens.py"') for line in lines)
     for line in lines:
         for shell in ("Bash", "PowerShell"):
-            assert not [r for r in permissions["deny"] if r.startswith(shell + "(")
-                        and _shell_rule_matches(r, line)], (shell, line)
+            assert not [
+                r
+                for r in permissions["deny"]
+                if r.startswith(shell + "(") and _shell_rule_matches(r, line)
+            ], (shell, line)
         shells = ("PowerShell",) if line.startswith("&") else ("Bash", "PowerShell")
         for shell in shells:
             assert _matching(permissions["allow"], shell, line), (shell, line)
@@ -583,8 +598,9 @@ def test_the_two_lines_that_open_nothing_end_before_any_database() -> None:
 
 def test_every_first_argument_of_the_two_partly_open_scripts_has_a_deny_pair() -> None:
     """`inspect_real_data_checks.py` · `check_deploy_screens.py` 는 첫 인자마다 deny 다 — 인자가
-    늘면 여기서 빠진 쌍이 드러난다. DB 를 열지 않는 `--check-summary` · `--list` 만 deny 밖이다.
-    `--ui` 는 지금 화면(`--ui streamlit` · `--ui=` 꼴)만 deny 이고 새 화면 판(`--ui web`)은 allow 다."""
+    늘면 여기서 빠진 쌍이 드러난다. DB 를 열지 않는 `--check-summary` · `--list` 만 deny 밖이다
+    (`--prev-summary` 는 `--check-summary` 뒤에만 쓰므로 첫 인자로는 deny). `--ui` 는 지금
+    화면(`--ui streamlit` · `--ui=` 꼴)만 deny 이고 새 화면 판(`--ui web`)은 allow 다."""
     permissions = _permissions()
     deny, allow = set(permissions["deny"]), set(permissions["allow"])
     prefix = "uv run --no-sync python scripts/"
