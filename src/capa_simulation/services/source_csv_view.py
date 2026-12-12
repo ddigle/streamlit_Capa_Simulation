@@ -142,15 +142,17 @@ def file_modified_at(epoch_ms: str | None) -> datetime | None:
     """새 화면이 올림과 함께 보낸 파일 수정 시각(브라우저 `File.lastModified` — UNIX 밀리초 글) →
     UTC 시각. 없거나 · 0 이하이거나 · 수 글자가 아니거나 · 옮길 수 없는 먼 값이면 None(「모름」)."""
     text = (epoch_ms or "").strip()
-    if not (text.isascii() and text.isdigit()) or int(text) <= 0:
+    if not (text.isascii() and text.isdigit()):
         return None
     try:
-        moment = EPOCH + timedelta(milliseconds=int(text))
-        # 메모가 KST 로 옮겨 적는다 — 그 끝(9999-12-31)을 넘는 값도 「모름」 이다.
+        milliseconds = int(text)
+        moment = EPOCH + timedelta(milliseconds=milliseconds)
+        # 메모가 KST 로 옮겨 적는다 — 그 끝(9999-12-31)을 넘는 값도 「모름」 이다. 수 글자가 너무
+        # 길면 `int` 가 `ValueError`(자릿수 끝)다 — 올림을 거절하지 않고 이 칸만 「모름」 이다.
         kst_clock(moment, FILE_MODIFIED_LAYOUT)
-    except OverflowError:
+    except (OverflowError, ValueError):
         return None
-    return moment
+    return moment if milliseconds > 0 else None
 
 
 def source_csv_note(

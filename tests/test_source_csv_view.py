@@ -178,6 +178,7 @@ def test_note_names_the_file_with_its_record_and_custom_kinds() -> None:
         ("abc", None),
         ("\u00b2", None),
         ("9" * 40, None),
+        ("9" * 5000, None),
         ("253402300799000", None),
     ],
 )
