@@ -53,6 +53,10 @@ export type AppState = {
    *  (설비 편집본은 그대로라 설비 마스터 · 가용설비 현황 적용 전 편집은 보통 불러오기처럼 남는다). */
   bookGen: number
   bumpBooks: () => void
+  /** 서버가 이 탭 편집본을 모두 잃은 횟수(서버 재시작 · 수명이 버림 — state/draftExpiry) — editsGen 을 듣지 않는 편집 표(입력 비가동)도
+   *  저장된 값으로 새로 열게 키에 싣는다. */
+  lostGen: number
+  bumpLost: () => void
   resolve: (revision: string | null, period: readonly [number, number]) => void
   /** 리비전 불러오기 — 고른 리비전과 그 프리셋 조회기간으로 바꾼다(지금 활성화 + 프리셋 적용). 불러오기 횟수(loads)를 올리고
    *  불러오면 풀 값(UPEH 가정 % — state/scenarioRelease.ts)을 푼다. */
@@ -96,6 +100,8 @@ export function createAppStore() {
     bumpEdits: () => set({ editsGen: get().editsGen + 1 }),
     bookGen: 0,
     bumpBooks: () => set({ bookGen: get().bookGen + 1 }),
+    lostGen: 0,
+    bumpLost: () => set({ lostGen: get().lostGen + 1 }),
     equipment: null,
     loads: 0,
     stopped: {},

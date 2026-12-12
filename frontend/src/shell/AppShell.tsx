@@ -13,12 +13,11 @@ import type { ScreenId } from '../router/links.gen.ts'
 import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '../router/router.ts'
 import { alertsStore, currentPage, notePage, unreadLevel, useAlerts, type AlarmPage } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
-import { bootChanged } from '../state/bootMark.ts'
 import { useChanges } from '../state/changes.ts'
 import { noteExpiredSeen, setActiveTab, setWriteGate } from '../api/writeWatch.ts'
 import { closeAsk, localEditsStore, mergeChanges, useLocalEdits } from '../state/localEdits.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
-import { adoptEquipmentPair, forgetExpiredDrafts } from '../state/draftExpiry.ts'
+import { adoptEquipmentPair, forgetExpiredDrafts, noteRestart } from '../state/draftExpiry.ts'
 import { gotoStore, gotoTarget, settleStep } from '../state/goto.ts'
 import {
   FOLLOWERS,
@@ -252,6 +251,14 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     noteExpiredSeen(drafts?.expired?.id)
   }, [status.data, queryClient])
 
+  // 껍데기 알림 줄 · 서버 재시작(GL-07) — 이 탭이 앞서 받은 부트 표지와 다르면 그 알림을 함께 내고(지금 알림 칸 JS 의 boot 칸과 같은 뜻),
+  // 서버가 비운 편집본 번호를 버려 열린 편집 표를 저장된 값으로 새로 연다(state/draftExpiry noteRestart — 알림 · 머리 · 표가 같은 말).
+  // 리비전을 세우는 효과보다 앞에 둔다 — 재시작 뒤 새로고침한 첫 상태는 쥔 번호가 없어 알림만 낸다(수명 몫과 같은 판정).
+  useEffect(() => {
+    const notes = (status.data?.blocks['shell/alerts'] as { items: AlertNote[] } | undefined)?.items ?? []
+    alertsStore.getState().ingest([...notes, ...noteRestart(queryClient, status.data?.boot)], currentPage())
+  }, [status.data, queryClient])
+
   // 오래 둔 탭의 첫 쓰기 문(api/writeWatch) — 첫 손길이 다시 받는 껍데기 상태가 도는 동안 나간 쓰기는 그 답을 기다려, 그 답에 새로 실린
   // 버린 기록이 있으면 그 기록의 버린 편집본 번호(drafts)를 실은 쓰기를 망에 내지 않는다(서버 404 한 번 · 콘솔 오류 대신 — R3 틈).
   useEffect(
@@ -293,14 +300,6 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     queryClient.setQueryData(['shell', 'status', data.meta.revision, data.meta.period], data)
     appStore.getState().resolve(data.meta.revision, data.meta.period)
   }, [status.data, resolved, queryClient])
-
-  useEffect(() => {
-    const notes = (status.data?.blocks['shell/alerts'] as { items: AlertNote[] } | undefined)?.items ?? []
-    // 서버 재시작(GL-07) — 이 탭이 앞서 받은 부트 표지와 다르면 그 알림을 함께 낸다(지금 알림 칸 JS 의 boot 칸과 같은 뜻).
-    const boot = status.data?.boot
-    const restarted = boot && bootChanged(boot.mark) ? [boot.notice] : []
-    alertsStore.getState().ingest([...notes, ...restarted], currentPage())
-  }, [status.data])
 
   // 탭 상한 — 열지 못한 화면을 알림 칸에 사건 알림 TAB-01(조치 필요)로 낸다. 화면 칸은 지금 탭(지금 탭 줄
   // flash('limit') — 알림창이 뜨고 Alarm 에 줄이 남는다, 2026-11-03 보드 D3). 글은 닫을 후보 하나를 짚는다 — 고정 · 지금 탭 · 주황 점

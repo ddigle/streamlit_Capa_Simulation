@@ -20,6 +20,7 @@
 - **처음 열 때**는 리비전 표를 그대로 함께 쓴다(편집 없는 토큰 `pristine-<버전>` — 계산 칸이
   리비전과 같은 칸을 쓴다). 표를 갈면 그 표만 새 프레임이고 토큰은 새 uuid 다(지금
   `_new_content_token`). 갈아 끼울 때 옛 편집 토큰의 전체 기간 칸을 걷는다(`_retire_edit_cell`).
+  갈아 끼운 결과가 리비전과 같은 줄이면(적용 되돌리기 등) 처음 연 때로 돌아간다(`publish`).
 - **판(`epoch`)** 은 내용이 바뀔 때마다 하나 오른다(어느 화면의 적용이든). 생산 계획 쓰기는 화면이
   본 판을 싣고, 다르면 거절한다(지금 `_still_drawn`).
 - **계산 대상**으로는 `source=draft:<번호>` 가 이 편집본이다(`as_source`) — 리비전의 `CalcSource` 에
@@ -498,17 +499,70 @@ def _retire_edit_cell(previous: Mapping[str, Any], database: str) -> None:
     )
 
 
+def same_rows(left: pd.DataFrame, right: pd.DataFrame) -> bool:
+    """두 표가 같은 줄 한 벌인가 — 열 이름 · 열 차례 · 줄 수가 같고 줄마다 값이 같으면 참이다. 줄
+    차례와 열 꼴(int32 · int64 · float64, object · string)은 보지 않는다(적용이 그 달 줄을 편집 표
+    차례로 다시 쌓고 열 꼴을 바꾼다). 값은 그대로 견준다 — 숫자는 float64 로, 그 밖은 글자로 놓고
+    빈 값끼리만 같다. 한쪽만 숫자 열이면 다르다(모르면 다르다고 본다)."""
+    from pandas.api.types import is_bool_dtype, is_numeric_dtype
+
+    columns = list(left.columns)
+    if columns != list(right.columns) or len(set(columns)) != len(columns):
+        return False
+    if len(left) != len(right):
+        return False
+
+    def canonical(frame: pd.DataFrame) -> pd.DataFrame:
+        import pandas as pd
+
+        cells: dict[Any, pd.Series] = {}
+        for name in columns:
+            series = frame[name].reset_index(drop=True)
+            numeric = is_numeric_dtype(series) and not is_bool_dtype(series)
+            cells[name] = series.astype("float64") if numeric else series.astype("string")
+        out = pd.DataFrame(cells)
+        return out.sort_values(columns, kind="stable", na_position="last").reset_index(drop=True)
+
+    try:
+        return bool(canonical(left).equals(canonical(right)))
+    except (TypeError, ValueError):
+        return False
+
+
+def _back_to_base(
+    edit: ScenarioEdit, previous: Mapping[str, pd.DataFrame], tables: dict[str, pd.DataFrame]
+) -> bool:
+    """이번에 갈아 끼운 표가 바탕 리비전 표와 같은 줄이면 바탕 프레임으로 되돌려 놓고(`changed`
+    에서 빠진다), 모든 표가 바탕 프레임이면 참 — 편집본이 불러온 리비전과 같아졌다(적용 되돌리기 ·
+    고친 칸을 원래 값으로 다시 적용)."""
+    base_tables = edit.base.active["tables"]
+    for name, frame in tables.items():
+        base = base_tables.get(name)
+        if base is None or frame is base or frame is previous.get(name):
+            continue
+        if same_rows(frame, base):
+            tables[name] = base
+    return set(tables) == set(base_tables) and all(
+        tables[name] is frame for name, frame in base_tables.items()
+    )
+
+
 def publish(edit: ScenarioEdit, tables: dict[str, pd.DataFrame]) -> str:
     """표를 다 갈아 끼운 뒤 새 내용 토큰을 낸다(막히면 — 앞에서 예외 — 아무 칸도 걷지 않는다).
-    부르는 쪽이 `edit.lock` 을 쥔다."""
+    갈아 끼운 결과가 바탕 리비전과 같은 줄이면 처음 연 때의 활성 dict(편집 없는 토큰)로 돌아간다 —
+    저장할 것이 없으니 미저장 표지(`unsaved` · 머리 `X-Capa-Draft`)가 걷히고 계산은 리비전 칸을
+    함께 쓴다. 부르는 쪽이 `edit.lock` 을 쥔다."""
     previous = edit.active
     _retire_edit_cell(previous, edit.base.database)
-    edit.active = {
-        "reference_version": previous["reference_version"],
-        "revision": int(previous["revision"]) + 1,
-        "content_token": uuid.uuid4().hex,
-        "tables": tables,
-    }
+    if _back_to_base(edit, previous["tables"], tables):
+        edit.active = {**edit.base.active, "tables": dict(edit.base.active["tables"])}
+    else:
+        edit.active = {
+            "reference_version": previous["reference_version"],
+            "revision": int(previous["revision"]) + 1,
+            "content_token": uuid.uuid4().hex,
+            "tables": tables,
+        }
     edit.epoch += 1
     return edit.content_token
 
