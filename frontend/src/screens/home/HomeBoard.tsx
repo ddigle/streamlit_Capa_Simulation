@@ -1,7 +1,7 @@
 // Purpose: 「Capa LOB 현황」 상자 — 제목 줄(제목 · 표 보기 · 판정 색 범례 · 요약 엑셀) + 두 칸 그림 틀(왼쪽 라벨 칸 고정 폭 · 오른쪽 월 칸 가로 스크롤 · 위에 얹은 스크롤바 · 열면 DB 계산 구간 첫 달이 왼쪽), 사이에 구획 제목 줄 셋(높이 못박음 — 한 줄이라도 빠지면 그 아래 행이 어긋난다, home_rendering.dashboard_title_row_style).
 // 치수는 서버 덩이(home/layout — home_dimensions · tokens)에서 읽는다.
 // 월 칸 그림 셋(LOB B/N · Top5 막대 · 주요공정 칸 · 상세 B/N 막대)을 누르면 그 공정 · 그 달로 공정 Capa 상세가 열린다.
-// B/N Top 5 는 눕힌 막대 목록(개편 views-33)이고 줄마다 보이지 않는 단추를 얹어 Tab · Enter 로도 연다(그림 그릇은 고치지 않음).
+// B/N Top 5 는 지금 앱과 같은 세운 막대(서버 그림 함수 하나 — 한 그림에 달이 가로로, 달 칸마다 막대 다섯)이고 막대마다 보이지 않는 단추를 얹어 Tab · Enter 로도 연다(그림 그릇은 고치지 않음).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { homeCellLink, PlotlyFigure, processDetailHref, type ChartPress, type FigurePayload } from '../../charts/index.ts'
 import { mayOpen } from '../../shell/navigate.ts'
@@ -87,7 +87,7 @@ export function ViewSwitch(props: {
   )
 }
 
-/** 눕힌 B/N Top 5 줄마다 얹는 보이지 않는 단추(개편 views-33) — 마우스는 그림이 받고(누름 길 그대로), Tab 이 닿으면 그 줄에
+/** B/N Top 5 막대마다 얹는 보이지 않는 단추 — 마우스는 그림이 받고(누름 길 그대로), Tab 이 닿으면 그 막대 칸(막대 · 값 · 공정명)에
  *  초점 테가 서고 Enter · Space 로 같은 공정 · 같은 달의 공정 Capa 상세를 연다(탭 상한이면 TAB-01 만 — openProcessDetail). */
 function Top5Keys(props: { items: Top5Key[]; onOpen: (press: ChartPress) => void }) {
   return (
@@ -244,7 +244,7 @@ export function HomeBoard(props: {
   figures: BoardFigures
   toggles: Record<string, boolean>
   sheet: ReactNode
-  /** 눕힌 B/N Top 5 줄의 키보드 자리 · 이동 정보(api/home_view top5.keys — 개편 views-33). */
+  /** B/N Top 5 막대의 키보드 자리 · 이동 정보(api/home_view top5.keys). */
   top5Keys?: Top5Key[] | undefined
   /** 거른 결과가 빈 계획 세부수량 — 표 자리(머리 아래 빈 줄)에 얹는 빈 결과 한 줄(개편 views-12 · UI-STA-03). */
   planEmpty?: { items: string[]; top: number; height: number } | undefined

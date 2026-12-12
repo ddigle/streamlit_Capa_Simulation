@@ -1,4 +1,4 @@
-// Purpose: 시험 — HOME 눕힌 B/N Top 5(개편 views-33): 줄마다 얹은 단추로 Tab · Enter 하면 그 공정 · 그 달의 공정 Capa 상세로 가고(탭 상한이면 옮기지 않음), 단추 줄이 없는 응답은 그림만 그린다.
+// Purpose: 시험 — HOME B/N Top 5 세운 막대(지금 앱 그림 그대로): 월 그림 하나에 막대마다 얹은 단추가 달 칸마다 한 줄로 나란히 서고, Tab · Enter 하면 그 공정 · 그 달의 공정 Capa 상세로 가며(탭 상한이면 옮기지 않음), 단추 줄이 없는 응답은 그림만 그린다.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setTabGate } from '../../shell/navigate.ts'
@@ -17,17 +17,27 @@ const LAYOUT: BoardLayout = {
   scroll_threshold: 12,
 }
 const SECTIONS = { lob: 'Capa LOB 현황', plan_detail: '계획 세부수량', key_process: '주요공정', bottleneck: '상세 B/N 공정', bottleneck_mark: null }
-const KEYS: Top5Key[] = [
-  { label: '26.01 · DEMO-공정 A · 확보율 82%', left: 0, top: 321, width: 100, height: 56, link: ['DEMO-공정 A', 202601, 0.82, 0.82, 3, 4, 0] },
-  { label: '26.01 · DEMO-공정 B · 확보율 97%', left: 0, top: 377, width: 100, height: 56, link: ['DEMO-공정 B', 202601, 0.97, 0.97, 5, 5, 0] },
-]
+const MONTHS = ['26.01', '26.02']
+const NAMES = ['DEMO-공정 A', 'DEMO-공정 B', 'DEMO-공정 C', 'DEMO-공정 D', 'DEMO-공정 E']
+// 서버 top5_bar_targets 꼴 — 막대 가운데 = 달 칸 가운데 + 순위 자리(−0.36 ~ +0.36 칸), 막대 폭 0.15 칸, Top 5 칸(막대 띠 + 공정명 띠) 높이.
+const SLOTS = [-0.36, -0.18, 0, 0.18, 0.36]
+const KEYS: Top5Key[] = MONTHS.flatMap((month, column) =>
+  NAMES.map((name, rank) => ({
+    label: `${month} · ${name} · 확보율 ${90 + rank}%`,
+    left: (column + 0.5 + (SLOTS[rank] ?? 0) - 0.075) * 100,
+    top: 321,
+    width: 15,
+    height: 280,
+    link: [name, 202601 + column, 0.9, 0.9, 3, 4, 0],
+  })),
+)
 
 function board(keys?: Top5Key[]) {
   return render(
     <HomeBoard
       layout={LAYOUT}
       sections={SECTIONS}
-      monthLabels={['26.01']}
+      monthLabels={MONTHS}
       leadingPast={0}
       figures={{}}
       toggles={{ home_show_advance: false }}
@@ -37,27 +47,50 @@ function board(keys?: Top5Key[]) {
   )
 }
 
+function px(value: string | undefined): number {
+  return Number.parseFloat(value ?? '')
+}
+
 afterEach(() => {
   cleanup()
   window.history.replaceState(null, '', '/')
 })
 
-describe('눕힌 B/N Top 5 줄 단추', () => {
-  it('줄마다 이름 붙은 단추가 그 줄 자리에 서고 Enter(누름)로 공정 Capa 상세 주소 · 누른 칸 값을 싣는다', () => {
+describe('B/N Top 5 세운 막대 단추', () => {
+  it('단추는 월 그림 하나에 얹혀 같이 가로로 움직이고, 달마다 한 줄(같은 위 · 높이)에 순위 차례로 왼쪽부터 나란히 선다', () => {
+    const view = board(KEYS)
+    const scroll = view.container.querySelector('[data-key=production_lob_month_scroll]') as HTMLElement
+    const wrap = scroll.querySelector('.capa-home-top5-wrap') as HTMLElement
+    expect(wrap.querySelectorAll('figure[aria-label="Capa LOB 현황 월"]')).toHaveLength(1)
+    expect(scroll.querySelectorAll('figure[aria-label="Capa LOB 현황 월"]')).toHaveLength(1)
+    const buttons = [...wrap.querySelectorAll<HTMLButtonElement>('.capa-home-top5-key')]
+    // 단추 차례(= Tab 차례)는 달 → 순위.
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(KEYS.map((key) => key.label))
+    MONTHS.forEach((_month, column) => {
+      const row = buttons.slice(column * 5, column * 5 + 5)
+      expect(new Set(row.map((button) => button.style.top))).toEqual(new Set(['321px']))
+      expect(new Set(row.map((button) => button.style.height))).toEqual(new Set(['280px']))
+      const lefts = row.map((button) => px(button.style.left))
+      expect(lefts).toEqual([...lefts].sort((a, b) => a - b))
+      expect(new Set(lefts).size).toBe(5)
+      expect(lefts[0]).toBeGreaterThanOrEqual(column * 100)
+      expect((lefts[4] ?? 0) + px(row[4]?.style.width)).toBeLessThanOrEqual((column + 1) * 100)
+    })
+  })
+
+  it('Enter(누름)로 공정 Capa 상세 주소 · 누른 칸 값을 싣는다', () => {
     const view = board(KEYS)
     const buttons = [...view.container.querySelectorAll<HTMLButtonElement>('.capa-home-top5-key')]
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(KEYS.map((key) => key.label))
-    expect(buttons[1]?.style.top).toBe('377px')
-    expect(buttons[1]?.style.height).toBe('56px')
-    buttons[1]?.focus()
-    expect(document.activeElement).toBe(buttons[1])
-    fireEvent.click(buttons[1] as HTMLButtonElement)
+    const target = buttons[6] as HTMLButtonElement
+    target.focus()
+    expect(document.activeElement).toBe(target)
+    fireEvent.click(target)
     const query = new URLSearchParams(window.location.search)
     expect(query.get('process')).toBe('DEMO-공정 B')
-    expect(query.get('month')).toBe('202601')
+    expect(query.get('month')).toBe('202602')
     const state = window.history.state as { homeCell: { process: string; month: number }; homeSection: string; from: string }
     expect(state.homeCell.process).toBe('DEMO-공정 B')
-    expect(state.homeCell.month).toBe(202601)
+    expect(state.homeCell.month).toBe(202602)
     expect(state.homeSection).toBe('lob')
     expect(state.from).toBe('home')
   })
@@ -77,5 +110,6 @@ describe('눕힌 B/N Top 5 줄 단추', () => {
     const view = board(undefined)
     expect(view.container.querySelector('.capa-home-top5-wrap')).toBeNull()
     expect(view.container.querySelector('.capa-home-top5-key')).toBeNull()
+    expect(view.container.querySelectorAll('figure[aria-label="Capa LOB 현황 월"]')).toHaveLength(1)
   })
 })

@@ -33,12 +33,6 @@
    "why": "「LOB 표시 조건」 카드에서 GAP 토글이 빠지고 표 위 「값 · 차이 · % 차이」 단추로(home-diff-view (나)) · 거르기 줄(M6 (가)) — 빠진 줄은 [GAP, 끔, 잠김] 이라 DB 상태로 후보 둘: 96f9…(공용 비교 대상 시나리오 · 리비전 있음 — 열림) · 4733…(비교 대상 줄 없음 · 비움 · 리비전 없음 · 보관 — 잠김)"
   },
   {
-   "block": "home/lob.months",
-   "shape": {"figure": {"same": [0, 1], "moved": 1}, "figure-style": {}},
-   "ledger": ["views-11", "views-33"],
-   "why": "B/N Top 5 세운 막대 → 눕힌 막대 줄(R17 흡수 — trace 2 가 빠지고 끝에 하나가 더해져 사이가 한 칸 밀림) · 표 보기 단추(home-diff-view (나)) — 두 Top 5 의 공정 · 확보율 · Capa · 판정 색 · 풍선 꼴은 moved 점 행이 견주고, 달 안 순위 자리 · 막대 길이 · 시작 자리 · 이름 · 값 주석 글은 보지 않는다(그대로인 trace 0 · 1 의 판정 색은 same 점 행이 견줌)"
-  },
-  {
    "block": "load_conversion/table.labels",
    "shape": {"figure": {"same": [1]}, "figure-style": {}},
    "ledger": ["views-10"],

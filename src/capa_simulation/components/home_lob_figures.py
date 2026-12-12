@@ -972,7 +972,6 @@ def build_lob_summary_figures(
     product_share_basis: str = PRODUCT_SHARE_BASIS_WAFER,
     advance_shipment_notes: Sequence[tuple[str, str]] | None = None,
     comparison_percent: bool = False,
-    top5_horizontal: bool = False,
 ) -> tuple[go.Figure, go.Figure]:
     """생산계획·Wafer Capa·Bottleneck·제품별 비중 요약 Figure 한 쌍을 만든다.
 
@@ -997,52 +996,6 @@ def build_lob_summary_figures(
     `product_share_cells` 는 월 축 라벨 → 도넛 칸이다(`services/product_share`). 행 자체는
     늘 있고, 칸이 없는 라벨은 비워 둔다. `product_share_basis` 는 구분 칸에 적는 단위다.
     """
-    if top5_horizontal:
-        # B/N Top 5 눕힌 막대 목록(개편 views-33 — React 판 서버만 켬): 세운 막대 없이 같은 그림을
-        # 짓고(Top 5 칸은 빈 채) 그 칸에 순위 줄을 얹는다. 라벨 칸 그림 · 칸 높이는 그대로다.
-        label_figure, month_figure = build_lob_summary_figures(
-            monthly_density=monthly_density,
-            monthly_top5=monthly_top5.iloc[0:0],
-            bottleneck_capacity=bottleneck_capacity,
-            lob_summary=lob_summary,
-            month_labels=month_labels,
-            thresholds=thresholds,
-            process_labels=process_labels,
-            baseline_lob_summary=baseline_lob_summary,
-            comparison_density=comparison_density,
-            comparison_wafer=comparison_wafer,
-            year_totals=year_totals,
-            top5_rate_band=top5_rate_band,
-            past_month_labels=past_month_labels,
-            product_share_cells=product_share_cells,
-            product_share_basis=product_share_basis,
-            advance_shipment_notes=advance_shipment_notes,
-            comparison_percent=comparison_percent,
-        )
-        if not monthly_top5.empty:
-            # 라벨 칸 그림의 Top 5 축 범위는 세운 판과 같은 값으로 둔다(라벨 칸은 바뀌지 않는다).
-            headroom_px = top5_axis_headroom_px(
-                max((len(_bar_rate_label(rate)) for rate in monthly_top5["확보율"]), default=0)
-            )
-            label_figure.update_yaxes(
-                range=[
-                    0,
-                    top5_rate_band[1] / (1 - min(headroom_px / LOB_TOP5_HEIGHT_PX, 0.5)),
-                ],
-                row=3,
-                col=1,
-            )
-        add_horizontal_top5(
-            month_figure,
-            monthly_top5=monthly_top5,
-            lob_summary=lob_summary,
-            month_labels=month_labels,
-            thresholds=thresholds,
-            process_labels=process_labels,
-            top5_rate_band=top5_rate_band,
-            past_month_labels=past_month_labels,
-        )
-        return label_figure, month_figure
     labels = process_labels or ProcessLabels()
     totals = dict(year_totals or {})
     # 월 축의 근거는 `month_labels` 하나뿐이다. 연간 Total 칸이 끼면 프레임의 행 수와 칸
@@ -1798,394 +1751,51 @@ def build_lob_summary_figures(
     return label_figure, month_figure
 
 
-# 눕힌 Top 5 막대 trace 이름 — 세운 판과 같은 이름이라 그림을 읽는 쪽(시험 · 지문)이 같은 이름으로
-# 찾는다.
-TOP5_LIST_TRACE_NAME = "B/N Capa Top 5"
+# B/N Top 5 값 막대 trace 이름 — 키보드 자리는 이 이름의 막대(실행 조정한 달은 네모 머리로 갈린 둘째
+# trace 도 같은 이름)에서 읽는다.
+TOP5_TRACE_NAME = "B/N Capa Top 5"
 
 
-def add_horizontal_top5(
-    month_figure: go.Figure,
-    *,
-    monthly_top5: pd.DataFrame,
-    lob_summary: pd.DataFrame,
-    month_labels: list[str],
-    thresholds: SecurementThresholds,
-    process_labels: ProcessLabels | None = None,
-    top5_rate_band: tuple[float, float] = (DEFAULT_TOP5_MIN_RATE, DEFAULT_TOP5_MAX_RATE),
-    past_month_labels: Collection[str] | None = None,
-) -> None:
-    """월 그림의 B/N Top 5 칸에 달마다 눕힌 값 순 막대 다섯 줄(이름 · 막대 · 값)을 얹는다(개편
-    views-33).
+def top5_bar_targets(month_figure: go.Figure) -> list[dict[str, Any]]:
+    """B/N Top 5 세운 막대마다 키보드 자리(월 그림 왼쪽 위 기준 px)와 이동 정보.
 
-    - 칸: 세운 판의 막대 띠 + 공정명 띠(`top5_list_zone_px`) — `yaxis2` 를 그 높이로 넓히고 순위
-      1 이 맨 위다. 한 줄은 윗단 이름 · Wafer Capa 글(세운 판 막대 밑 글과 같은 글), 아랫단 막대 ·
-      확보율 값. 그림 높이 · 다른 구획 자리는 그대로다.
-    - 막대 길이: 지금처럼 Top5 구간(HOME 설정 하한 · 상한)으로 자른 확보율 ÷ 상한
-      (`_banded_rate_heights`).
-    - 막대 색: 서버 판정 하나(`_capacity_color` — 세운 판 · 표 칸과 같은 정의, views-22).
-    - 확보 기준: 막대 단에만 긋는 세로 점선(판정 경계 둘 — 이름 단을 지나지 않음, 구간 밖이면
-      긋지 않음).
-    - 이름: 달 칸 폭에 맞춰 **앞을** 줄인다(「…-공정 B」 — `home_dimensions.fit_name_front`). 줄인
-      이름끼리 같아지면 그 달 그 이름들은 앞을 남긴 꼴로 갈라 본다. 전체 이름 · Capa 는 풍선.
-    - 누름: 세운 판과 같은 이동 정보(`_link_columns` — customdata 끝)라 공정 Capa 상세 길이
-      그대로다.
-    - 확보율 보정(실행 조정 — `기준 확보율` ≠ `확보율`): 세운 판(`build_execution_delta_bars`)과
-      같은 뜻 · 같은 토큰이다(`_horizontal_top5_deltas`). 보정이 한 건도 없으면 그림은 보정 전과
-      같다.
+    화면이 막대 위에 보이지 않는 단추를 얹어 Tab · Enter 로 그 공정 · 그 달의 공정 Capa 상세를
+    연다(마우스는 그림이 받는다). 자리는 막대 하나 폭 × Top 5 칸(막대 띠 + 드리운 공정명 띠)
+    높이다 — 한 달의 다섯 자리는 위 · 높이가 같고 왼쪽만 다르다. 차례는 달 → 순위(그림 x 차례)이고,
+    이동 정보가 없는 막대(과거 실적 · 연간 Total — 그림 누름도 열지 않음)는 뺀다.
     """
-    from collections import Counter
-
-    from capa_simulation.components.home_dimensions import (
-        TOP5_LIST_BAR_OFFSET,
-        TOP5_LIST_BAR_THICKNESS,
-        TOP5_LIST_FONT_SIZE_PX,
-        TOP5_LIST_INSET_PX,
-        TOP5_LIST_NAME_OFFSET,
-        TOP5_LIST_ROWS,
-        TOP5_LIST_RULE_HALF,
-        fit_name_front,
-        top5_list_bar_px,
-        top5_list_label_px,
-    )
-
-    labels = process_labels or ProcessLabels()
-    unit = 1.0 / tokens.MONTH_COLUMN_WIDTH_PX
-    bar_px = top5_list_bar_px()
-    inset = TOP5_LIST_INSET_PX * unit
-    domain = cast(Any, month_figure.layout.yaxis2).domain
-    month_figure.update_yaxes(
-        domain=[LOB_PRODUCT_SHARE_TOP_Y, float(domain[1])],
-        range=[0, TOP5_LIST_ROWS],
-        row=3,
-        col=1,
-    )
-    if monthly_top5.empty:
-        return
-    aligned = _aligned_by_label(lob_summary, month_labels)
-    assert aligned is not None
-    position_by_month = {
-        int(month): index for index, month in enumerate(aligned["생산계획년월"]) if pd.notna(month)
-    }
-    value_rates = _banded_rate_heights(monthly_top5, "확보율", top5_rate_band)
-    baseline_rates = (
-        _banded_rate_heights(monthly_top5, "기준 확보율", top5_rate_band)
-        if "기준 확보율" in monthly_top5.columns
-        else list(value_rates)
-    )
-
-    def bar_length(rate: float) -> float:
-        return rate / top5_rate_band[1] * bar_px * unit
-
-    # 값 막대는 두 값 가운데 짧은 쪽까지다(세운 판 `ExecutionDeltaBars.drawn` — 보정이
-    # 없으면 확보율 그대로).
-    lengths = [
-        bar_length(min(value, base))
-        for value, base in zip(value_rates, baseline_rates, strict=True)
-    ]
-    grew = [base < value for value, base in zip(value_rates, baseline_rates, strict=True)]
-    adjusted = [value != base for value, base in zip(value_rates, baseline_rates, strict=True)]
-    name_budget = top5_list_label_px() / TOP5_LIST_FONT_SIZE_PX
-    shown_names = [labels.label(process) for process in monthly_top5["공정"]]
-    fitted = [fit_name_front(name, name_budget, _calibri_width_units) for name in shown_names]
-    by_month: dict[int, list[int]] = {}
-    for index, month in enumerate(monthly_top5["생산계획년월"]):
-        by_month.setdefault(int(month), []).append(index)
-    for members in by_month.values():
-        counts = Counter(fitted[index] for index in members)
-        for index in members:
-            if counts[fitted[index]] > 1:
-                fitted[index] = _fit_to_units(shown_names[index], name_budget, _calibri_width_units)
-    starts: list[float] = []
-    centers: list[float] = []
-    annotations: list[dict[str, Any]] = []
-    for index, (month, rank, rate, wafer_capa) in enumerate(
-        zip(
-            monthly_top5["생산계획년월"],
-            monthly_top5["순위"],
-            monthly_top5["확보율"],
-            monthly_top5["Wafer Capa"],
-            strict=True,
-        )
-    ):
-        left = position_by_month[int(month)] - 0.5
-        row_top = TOP5_LIST_ROWS - int(rank) + 1
-        starts.append(left + inset)
-        centers.append(row_top - TOP5_LIST_BAR_OFFSET)
-        font = {"size": TOP5_LIST_FONT_SIZE_PX, "family": tokens.FONT_FAMILY_NUMERIC}
-        annotations.append(
-            {
-                "x": left + inset,
-                "y": row_top - TOP5_LIST_NAME_OFFSET,
-                "xref": "x2",
-                "yref": "y2",
-                "text": fitted[index],
-                "hovertext": shown_names[index] if fitted[index] != shown_names[index] else None,
-                "xanchor": "left",
-                "yanchor": "middle",
-                "showarrow": False,
-                "font": {**font, "color": tokens.TEXT_MUTED},
-            }
-        )
-        annotations.append(
-            {
-                "x": left + 1 - inset,
-                "y": row_top - TOP5_LIST_NAME_OFFSET,
-                "xref": "x2",
-                "yref": "y2",
-                "text": ""
-                if pd.isna(wafer_capa)
-                else WAFER_TEXT_FORMAT.format(wafer_capa / WAFER_TEXT_SCALE),
-                "xanchor": "right",
-                "yanchor": "middle",
-                "showarrow": False,
-                "font": {**font, "color": tokens.TEXT},
-            }
-        )
-        annotations.append(
-            {
-                "x": left + 1 - inset,
-                "y": row_top - TOP5_LIST_BAR_OFFSET,
-                "xref": "x2",
-                "yref": "y2",
-                "text": _bar_rate_label(rate),
-                "xanchor": "right",
-                "yanchor": "middle",
-                "showarrow": False,
-                "font": {**font, "color": tokens.TEXT},
-            }
-        )
-    links = _link_columns(monthly_top5, past_month_labels)
-    colors = [
-        _capacity_color(rate, thresholds=thresholds, month=int(month))
-        for rate, month in zip(monthly_top5["확보율"], monthly_top5["생산계획년월"], strict=True)
-    ]
-    # 늘어난 줄은 값 막대 테를 걷고 결과값 전체에 테를 두른다(세운 판과 같음). 보정이
-    # 없으면 테 굵기는 한 값 그대로라 그림이 보정 전과 같다.
-    line_widths: float | list[float] = (
-        [0.0 if up else TOP5_BAR_OUTLINE_WIDTH_PX for up in grew]
-        if any(adjusted)
-        else TOP5_BAR_OUTLINE_WIDTH_PX
-    )
-    month_figure.add_trace(
-        go.Bar(
-            name=TOP5_LIST_TRACE_NAME,
-            orientation="h",
-            x=lengths,
-            y=centers,
-            base=starts,
-            width=TOP5_LIST_BAR_THICKNESS,
-            xaxis="x2",
-            yaxis="y2",
-            customdata=pd.concat(
-                [
-                    monthly_top5[["년월", "공정", "확보율", "Wafer Capa", "B/N Capa"]].assign(
-                        공정=labels.series(monthly_top5["공정"])
-                    ),
-                    links,
-                ],
-                axis=1,
-            ).to_numpy(dtype=object),
-            marker={
-                "color": colors,
-                "line": {"color": tokens.BORDER_STRONG, "width": line_widths},
-                "cornerradius": tokens.BAR_CORNER_RADIUS_NARROW_PX,
-            },
-            hovertemplate=(
-                "%{customdata[0]} · %{customdata[1]}"
-                f"<br>Capa %{{customdata[4]:{CAPA_HOVER_SPEC}}} 억Gb"
-                "<br>확보율 %{customdata[2]:.1%}"
-                f"<br>Wafer Capa %{{customdata[3]:{TOP5_WAFER_HOVER_SPEC}}}{TOP5_WAFER_HOVER_UNIT}"
-                "<extra></extra>"
-            ),
-            showlegend=False,
-        )
-    )
-    if any(adjusted):
-        for trace in _horizontal_top5_deltas(
-            starts=starts,
-            centers=centers,
-            lengths=lengths,
-            gaps=[
-                bar_length(abs(value - base))
-                for value, base in zip(value_rates, baseline_rates, strict=True)
-            ],
-            full=[bar_length(value) for value in value_rates],
-            grew=grew,
-            adjusted=adjusted,
-            colors=colors,
-            notes=[
-                _execution_delta_note(delta, note)
-                for delta, note in zip(
-                    monthly_top5.get("확보율 증감", pd.Series(0.0, index=monthly_top5.index)),
-                    monthly_top5.get("실행 비고", pd.Series("", index=monthly_top5.index)),
-                    strict=True,
-                )
-            ],
-            links=links.to_numpy(dtype=object).tolist(),
-        ):
-            month_figure.add_trace(trace)
-    shapes: list[dict[str, Any]] = []
-    for index, month in enumerate(aligned["생산계획년월"]):
-        if pd.isna(month):
-            continue
-        bar_x0 = index - 0.5 + inset
-        for pick in (0, 1):
-            boundary = thresholds.boundary_for(int(month))[pick]
-            if not 0 < boundary <= top5_rate_band[1]:
-                continue
-            x = bar_x0 + boundary / top5_rate_band[1] * bar_px * unit
-            for rank in range(1, TOP5_LIST_ROWS + 1):
-                center = TOP5_LIST_ROWS - rank + 1 - TOP5_LIST_BAR_OFFSET
-                shapes.append(
-                    {
-                        "type": "line",
-                        "x0": x,
-                        "x1": x,
-                        "y0": center - TOP5_LIST_RULE_HALF,
-                        "y1": center + TOP5_LIST_RULE_HALF,
-                        "xref": "x2",
-                        "yref": "y2",
-                        "line": {"color": tokens.LINE, "width": 1, "dash": "dot"},
-                        "layer": "above",
-                    }
-                )
-    append_layout_items(month_figure, shapes=shapes, annotations=annotations)
-    flush_layout_items(month_figure)
-    keep_unselected_opaque(month_figure)
-
-
-# 눕힌 Top 5 보정 달 값 막대의 네모 머리 덮개 trace 이름 — 키보드 자리 · 누름은 값
-# 막대(TOP5_LIST_TRACE_NAME) 몫이라 이 trace 는 hover · 누름을 받지 않는다.
-TOP5_LIST_SQUARE_TRACE_NAME = "B/N Capa Top 5 보정 머리"
-
-
-def _horizontal_top5_deltas(
-    *,
-    starts: Sequence[float],
-    centers: Sequence[float],
-    lengths: Sequence[float],
-    gaps: Sequence[float],
-    full: Sequence[float],
-    grew: Sequence[bool],
-    adjusted: Sequence[bool],
-    colors: Sequence[str],
-    notes: Sequence[str],
-    links: Sequence[Sequence[object]],
-) -> list[go.Bar]:
-    """눕힌 Top 5 의 확보율 보정 조각 — 세운 판 `build_execution_delta_bars` 와 같은 뜻 ·
-    같은 토큰을 눕혀 그린다(개편 views-33 · F36).
-
-    - 값 막대(`lengths` — 두 값 가운데 짧은 쪽)는 부르는 쪽이 그린다. 보정한 줄은 그 위에 같은 색 ·
-      같은 테의 네모 머리 막대를 덮는다 — 둥근 머리가 이어 선 증감 조각과 만나는 모서리에서 파여
-      보이지 않게(세운 판 `value_bar_traces` 가 보정 달 값 막대를 네모로 두는 뜻). 이 덮개는 hover ·
-      누름을 받지 않는다(밑의 값 막대가 받음).
-    - 증감 조각: 값 막대 끝에서 두 값의 차(`gaps`)만큼 — 늘었으면 증가색, 줄었으면 감소색
-      (`DELTA_AREA_INCREASE` · `DELTA_AREA_DECREASE`), 테 없음. hover 는 「확보율 보정 ±n% ·
-      비고」 · customdata 끝은 그 줄 이동 정보라 조각을 눌러도 그 막대를 누른 것과 같다.
-    - 결과 윤곽: 늘어난 줄은 결과값 전체(`full`)에 테만 두른다(값 막대 테는 걷혀 있음) — 테 색 ·
-      굵기는 이 목록 값 막대 테와 같다.
-    """
-    from capa_simulation.components.home_dimensions import TOP5_LIST_BAR_THICKNESS
-
-    picked = [index for index, moved in enumerate(adjusted) if moved]
-    up = [index for index in picked if grew[index]]
-    common: dict[str, Any] = {
-        "orientation": "h",
-        "width": TOP5_LIST_BAR_THICKNESS,
-        "xaxis": "x2",
-        "yaxis": "y2",
-        "showlegend": False,
-    }
     traces = [
-        go.Bar(
-            name=TOP5_LIST_SQUARE_TRACE_NAME,
-            x=[lengths[index] for index in picked],
-            y=[centers[index] for index in picked],
-            base=[starts[index] for index in picked],
-            marker={
-                "color": [colors[index] for index in picked],
-                "line": {
-                    "color": tokens.BORDER_STRONG,
-                    "width": [
-                        0.0 if grew[index] else TOP5_BAR_OUTLINE_WIDTH_PX for index in picked
-                    ],
-                },
-                "cornerradius": 0,
-            },
-            hoverinfo="skip",
-            **common,
-        ),
-        go.Bar(
-            x=[gaps[index] for index in picked],
-            y=[centers[index] for index in picked],
-            base=[starts[index] + lengths[index] for index in picked],
-            marker={
-                "color": [
-                    tokens.DELTA_AREA_INCREASE if grew[index] else tokens.DELTA_AREA_DECREASE
-                    for index in picked
-                ],
-                "line": {"width": 0},
-            },
-            customdata=[[notes[index], *links[index]] for index in picked],
-            hovertemplate="%{customdata[0]}<extra></extra>",
-            **common,
-        ),
+        item
+        for item in month_figure.data
+        if getattr(item, "name", None) == TOP5_TRACE_NAME
+        and getattr(item, "orientation", None) != "h"
     ]
-    if up:
-        traces.append(
-            go.Bar(
-                x=[full[index] for index in up],
-                y=[centers[index] for index in up],
-                base=[starts[index] for index in up],
-                marker={
-                    "color": tokens.TRANSPARENT,
-                    "line": {"color": tokens.BORDER_STRONG, "width": TOP5_BAR_OUTLINE_WIDTH_PX},
-                },
-                hoverinfo="skip",
-                **common,
-            )
-        )
-    return traces
-
-
-def top5_list_targets(month_figure: go.Figure) -> list[dict[str, Any]]:
-    """눕힌 Top 5 줄마다 키보드 자리(그림 왼쪽 위 기준 px)와 이동 정보 — 화면이 줄 위에 보이지 않는
-    단추를 얹어 Tab · Enter 로 공정 Capa 상세를 연다(개편 views-33 — 그림 그릇은 고치지 않음)."""
-    from capa_simulation.components.home_dimensions import (
-        LOB_PLOT_AREA_HEIGHT_PX,
-        TOP5_LIST_BAR_OFFSET,
-        TOP5_LIST_ROWS,
-    )
-
-    trace = next(
-        (
-            item
-            for item in month_figure.data
-            if getattr(item, "name", None) == TOP5_LIST_TRACE_NAME
-            and getattr(item, "orientation", None) == "h"
-        ),
-        None,
-    )
-    if trace is None:
+    if not traces:
         return []
     domain = cast(Any, month_figure.layout.yaxis2).domain
     zone_top = LOB_TOP_MARGIN_PX + (1 - float(domain[1])) * LOB_PLOT_AREA_HEIGHT_PX
-    row_px = (float(domain[1]) - float(domain[0])) * LOB_PLOT_AREA_HEIGHT_PX / TOP5_LIST_ROWS
+    zone_height = (
+        float(domain[1]) - float(domain[0])
+    ) * LOB_PLOT_AREA_HEIGHT_PX + LOB_TOP5_LABEL_ZONE_PX
+    column = tokens.MONTH_COLUMN_WIDTH_PX
     width = len(HOME_CELL_LINK_FIELDS)
+    rows: list[tuple[float, float, list[Any], Sequence[Any]]] = []
+    for trace in traces:
+        bar_width = float(trace.width) if isinstance(trace.width, (int, float)) else TOP5_BAR_WIDTH
+        for x, row in zip(trace.x, trace.customdata, strict=True):
+            link = list(row[-width:])
+            if link[0] is None:
+                continue
+            rows.append((float(x), bar_width, link, row))
     targets: list[dict[str, Any]] = []
-    for start, center, row in zip(trace.base, trace.y, trace.customdata, strict=True):
-        link = list(row[-width:])
-        if link[0] is None:
-            continue
-        month_index = round(float(start))
-        rank = round(TOP5_LIST_ROWS + 1 - TOP5_LIST_BAR_OFFSET - float(center))
+    for x, bar_width, link, row in sorted(rows, key=lambda item: item[0]):
         targets.append(
             {
                 "label": f"{row[0]} · {row[1]} · 확보율 {_bar_rate_label(row[2])}",
-                "left": month_index * tokens.MONTH_COLUMN_WIDTH_PX,
-                "top": zone_top + (rank - 1) * row_px,
-                "width": tokens.MONTH_COLUMN_WIDTH_PX,
-                "height": row_px,
+                "left": (x + 0.5 - bar_width / 2) * column,
+                "top": zone_top,
+                "width": bar_width * column,
+                "height": zone_height,
                 "link": link,
             }
         )

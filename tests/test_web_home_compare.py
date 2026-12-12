@@ -1,6 +1,6 @@
-# Purpose: HOME 견주기 개편(한쪽 줄 · 표 위 보기 셋 · 거르기 · 눕힌 Top 5)을 새 서버에서 고정한다.
+# Purpose: HOME 견주기 개편(한쪽 줄 · 표 위 보기 셋 · 거르기)을 새 서버에서 고정한다.
 
-"""HOME 견주기 개편의 서버 몫(개편 1차 home-compare — views-13 · views-11 · views-12 · views-33).
+"""HOME 견주기 개편의 서버 몫(개편 1차 home-compare — views-13 · views-11 · views-12).
 
 장면은 `test_web_home_scenes` 와 같은 빈 저장소(첫 요청이 내장 시드를 공식버전으로 세움)이고,
 비교 대상은 같은 시나리오의 새 리비전(계획만 바꿈)이다. 지금 앱 그림 함수는 기본값이 지금 꼴인
