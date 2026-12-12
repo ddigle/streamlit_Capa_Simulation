@@ -26,7 +26,8 @@
 화면 확인(`screens`)은 사본 앱이다 — 두 사본이 `git archive` 사본 트리(런북 6-3 1))의
 `data/` 에 정한 이름으로 있고 그 트리의 코드가 저장소와 같을 때만 그 트리의
 `check_deploy_screens.py` 를 부른다(앱은 자기 트리의 `data/` 를 연다). 사용자 앱이 떠 있으면
-그 스크립트가 미루고(종료 3) 요약은 그대로 적는다.
+그 스크립트가 미루고(종료 3) 요약은 그대로 적는다. `--ignore-other-apps` 를 주면 그 스크립트에
+그대로 넘긴다(사본 트리 스크립트는 사본 DB 만 열고 잠금도 사본으로 본다 — 런북 6-3 c 의 꼴).
 
 **거절 — 단계를 하나도 돌리지 않는다(종료 2).** 두 DB 가운데 하나라도 운영 자리(운영 DB 와
 같은 파일 · 저장소 `data/` 와 그 아래 · git 저장소 안 — 단계 스크립트들의 거절과 같은
@@ -191,6 +192,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--list", action="store_true", help="단계 차례만 찍고 끝낸다")
     parser.add_argument(
         "--port", type=int, default=DEFAULT_PORT, help="화면 확인 사본 앱 포트(기본 8552)"
+    )
+    parser.add_argument(
+        "--ignore-other-apps",
+        action="store_true",
+        help="화면 확인에 그대로 넘긴다 — 사용자 앱이 떠 있어도 사본 앱으로 돈다(런북 6-3 c)",
     )
     return parser.parse_args(argv)
 
@@ -568,6 +574,7 @@ class Plan:
     output: Path
     playwright_dir: Path | None
     port: int
+    ignore_other_apps: bool
     data_dir: Path | None
     tree: Path | None
     tree_note: str
@@ -596,6 +603,8 @@ def command_for(step: Step, plan: Plan) -> tuple[list[str] | None, str]:
             return None, plan.tree_note
         script = str(plan.tree / "scripts" / step.script)
         args = ["--port", str(plan.port), "--playwright-dir", str(plan.playwright_dir)]
+        if plan.ignore_other_apps:
+            args.append("--ignore-other-apps")
     else:
         return None, "모르는 단계"
     return [sys.executable, script, *args, "--output", output], ""
@@ -713,6 +722,7 @@ def prepare(args: argparse.Namespace, root: Path) -> tuple[Plan | None, str]:
         output=output,
         playwright_dir=None if args.playwright_dir is None else Path(args.playwright_dir),
         port=int(args.port),
+        ignore_other_apps=bool(args.ignore_other_apps),
         data_dir=copy_data_dir(database, equipment),
         tree=tree,
         tree_note=note,

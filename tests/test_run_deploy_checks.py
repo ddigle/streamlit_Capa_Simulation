@@ -291,6 +291,20 @@ def test_commands_carry_the_copies_and_never_the_user_share(layout: tuple[Path, 
     assert runner.pythonpaths[0].startswith(str(root / "src"))
 
 
+def test_ignore_other_apps_goes_only_to_the_screens(layout: tuple[Path, ...]) -> None:
+    root, database, equipment, output = layout
+    runner = FakeRunner(output)
+
+    bundle.main(_argv(database, equipment, output, "--ignore-other-apps"), root=root, runner=runner)
+
+    flagged = [
+        key
+        for key, command in zip(runner.keys, runner.calls, strict=True)
+        if "--ignore-other-apps" in command
+    ]
+    assert flagged == ["screens"]
+
+
 @pytest.mark.parametrize("place", ["data", "git"])
 def test_an_operational_place_is_refused_before_any_step(
     layout: tuple[Path, ...], tmp_path: Path, place: str
