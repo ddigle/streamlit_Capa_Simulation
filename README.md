@@ -839,7 +839,7 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 | `audit_top_remigration.py` | `0026` 적용 뒤 이관 결과의 오염·누락을 점검한다 |
 | `check_deploy_screens.py` | 런북 7장 화면 확인을 별도 포트 앱과 저장소 밖 Playwright 로 돌린다 |
 | `run_deploy_checks.py` | 배포 확인 묶음 — 7-8 · 8장(8-2 뺌) · 6-3 · 화면 확인을 사본으로 돌려 요약에 모은다(`--steps` · `--list`, 운영 DB 자리 거절) |
-| `select_review_lines.py` | 리뷰 확인 줄 등록부와 앞 배포 뒤 변경으로 다음 7장 줄을 고른다(사외 — 런북 5장) |
+| `select_review_lines.py` · `record_review_answers.py` | 등록부로 7장 줄 고르기 · 받은 답 표지 적기(사외 — 런북 5장) |
 | **따라하기 가이드** | |
 | `build_page_guide.py` | 앱 사본을 띄워 가이드를 찍고 원고 · 덮어쓰기와 한 파일 HTML 로 묶는다(`--example` 합성 예시판 — 시드는 `generate_review_sample.py` · `--internal` 사내판(쉼), 결과는 저장소 밖) |
 | `check_page_guide.py` | 덮어쓰기 · 매개값 · 촬영 결과를 뼈대에 대 보고 리뷰 한 줄을 낸다(`--accepted` 로 검수 마친 판과 견줘 바뀐 자리만 `바뀜 n/N`, `--accept` 로 그 판을 쓴다) |
