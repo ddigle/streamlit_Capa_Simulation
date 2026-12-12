@@ -8,7 +8,7 @@
 - (가) 사내 리뷰에 실릴 수 있는 줄의 키 — 8장 요약 키 · 7-8 칸 · 화면 항목 id · 묶음 단계 ·
   사용자 몫 · Admin 배포 확인 칸 · 런북 5장 압축본 차례 키 · 지금 7장의 압축본 키 — 가 모두
   등록부에 있다. 새 줄을 더하면 등록부 항목(갈래 · 닫히는 조건)부터 세운다.
-- (나) 물음(open) 항목의 기다리는 글이 `docs/TODO.md` 의 열린 항목 안에 그대로 있다 —
+- (나) 물음(open) 항목의 기다리는 글이 `docs/TODO.md` 의 열린 항목 하나 안에만 그대로 있다 —
   물음을 닫으면 여기가 실패해 등록부 항목도 함께 고치게 한다(dual_env 4장).
 - (다) 조건(conditional) 항목의 조건이 비지 않았고 꼴이 맞다 — 경로 glob 은 지금 파일을
   하나는 잡고, 표 이름은 마이그레이션이 만든 표다.
@@ -225,7 +225,8 @@ def test_registry_has_the_fields_and_forms() -> None:
 def test_registry_holds_no_percent_point_and_no_line_numbers_of_other_docs() -> None:
     text = (PROJECT_ROOT / picker.REGISTRY).read_text(encoding="utf-8")
     assert "%p" not in text
-    assert not re.search(r"TODO \d{3,4}", text), "TODO 행 번호는 바뀐다 — 글로 가리킨다"
+    found = re.findall(r"(?:TODO|\d장) \d{3,4}\b(?!-\d{2}\b)|\.py:\d+", text)
+    assert found == [], "TODO · 파일의 행 번호는 바뀐다 — 글로 가리킨다"
 
 
 # ---------------------------------------------------------------------------------- (가)
@@ -279,6 +280,12 @@ def test_every_open_item_waits_on_an_open_todo() -> None:
         i["id"] for i in ITEMS if i["kind"] == "open" and not picker.waits_open(i["waits"], blocks)
     ]
     assert closed == [], "물음이 닫혔으면 등록부 항목을 걷거나 고친다(런북 5장)"
+    shared = [
+        i["id"]
+        for i in ITEMS
+        if i["kind"] == "open" and sum(picker.waits_open(i["waits"], [b]) for b in blocks) > 1
+    ]
+    assert shared == [], "기다리는 글은 열린 TODO 항목 하나에만 있어야 그 항목을 닫을 때 걸린다"
 
 
 def test_closing_the_todo_makes_the_open_item_fail() -> None:
@@ -338,7 +345,11 @@ def test_every_condition_is_filled_and_well_formed() -> None:
                 assert isinstance(when[word], str) and when[word].strip(), (name, word)
 
 
-@pytest.mark.parametrize("item", [i for i in ITEMS if i["keys"][0].startswith("count:")], ids=str)
+@pytest.mark.parametrize(
+    "item",
+    [i for i in ITEMS if i["keys"][0].startswith("count:")],
+    ids=lambda item: str(item["id"]),
+)
 def test_count_items_with_table_conditions_name_tables_the_script_counts(
     item: dict[str, Any],
 ) -> None:
