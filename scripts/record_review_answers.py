@@ -21,8 +21,11 @@
 표지를 더하지 않고, 앞 판에 없으면 「다름」 이다.
 
 접힌 줄 — `8장 =<stamp> <키> …` 와 `<키> =<stamp>` 는 그 stamp 압축본의 같은 키 줄 값으로 채워
-견준다(앞 판과 `--earlier-summary` 에서 찾는다 — 그 판의 stamp 는 판정 줄 맨 앞). 채우지 못하면
-「못 가름」 으로 알리고 그 항목은 표지를 더하지 않는다.
+견준다(앞 판과 `--earlier-summary` 에서 찾는다 — 그 판의 stamp 는 판정 줄 맨 앞). stamp 를 뺀
+`<키> =` · `8장 = <키> …` 는 바로 앞 판(이번 판이면 앞 압축본, 앞 판이면 `--earlier-summary`
+가운데 그보다 앞선 가장 늦은 판)을 가리킨다 — `=` 뒤 띄어쓰기와 함께 검산기
+(`inspect_real_data_checks.py --check-summary`)가 읽는 꼴과 같다. 채우지 못하면 「못 가름」 으로
+알리고 그 항목은 표지를 더하지 않는다.
 
 `--keep <id>` 는 「닫을 후보」 를 남기기로 한 항목에 `repeat_kept`(그 항목 끝 표지의 stamp)를
 적는다 — 고르는 스크립트는 그 뒤 표지만 다시 센다. 닫기로 했으면 항목을 걷거나 고친다(이 스크립트
@@ -46,7 +49,10 @@ import select_review_lines as picker
 
 PROJECT_ROOT: Final = Path(__file__).resolve().parents[1]
 STAMP: Final = re.compile(r"\d{12}")
-_FOLDED: Final = re.compile(r"=(\d{12})")
+# 접힌 줄 — 한 줄 `<키> =<stamp>` 와 모은 줄 `8장 =<stamp> <키> …`. stamp 가 빠지면 바로 앞 판.
+_FOLDED: Final = re.compile(r"=\s*(?P<stamp>\d{12})?")
+_FOLDED_MANY: Final = re.compile(r"=\s*(?P<stamp>\d{12})?(?:\s+(?P<names>.+))?")
+PRIOR: Final = ""
 _BULLET: Final = re.compile(r"^\s*(?:[-*]\s+)?")
 # 8-10 센서스 줄은 `8-10 C11 …` 로 찍힌다 — 등록부 키(`summary:8-10C11`)처럼 붙여 읽는다.
 CENSUS_HEAD: Final = "8-10"
@@ -70,7 +76,7 @@ Item = dict[str, Any]
 @dataclass
 class Summary:
     """압축본 한 판 — 판정 줄의 stamp, 키마다 줄 값(맨 앞 낱말을 뗀 나머지), 접힌 키 → 가리킨
-    stamp."""
+    stamp(stamp 없이 접혔으면 `PRIOR` — 바로 앞 판)."""
 
     stamp: str | None = None
     lines: dict[str, list[str]] = field(default_factory=dict)
@@ -93,19 +99,17 @@ def parse_summary(text: str) -> Summary:
             out.stamp = key
             out.lines.setdefault(VERDICT_KEY, []).append(rest)
             continue
-        if key == CH8_FOLD_KEY and rest.startswith("="):
-            target, _, names = rest.partition(" ")
-            match = _FOLDED.fullmatch(target)
-            if match:
-                words = names.split()
-                for at, name in enumerate(words):
-                    if _CENSUS_ROW.fullmatch(name) and at and words[at - 1] == CENSUS_HEAD:
-                        name = CENSUS_HEAD + name
-                    out.folds[name] = match.group(1)
-                continue
-        match = _FOLDED.fullmatch(rest)
-        if match:
-            out.folds[key] = match.group(1)
+        many = _FOLDED_MANY.fullmatch(rest) if key == CH8_FOLD_KEY else None
+        if many:
+            words = (many["names"] or "").split()
+            for at, name in enumerate(words):
+                if _CENSUS_ROW.fullmatch(name) and at and words[at - 1] == CENSUS_HEAD:
+                    name = CENSUS_HEAD + name
+                out.folds[name] = many["stamp"] or PRIOR
+            continue
+        one = _FOLDED.fullmatch(rest)
+        if one:
+            out.folds[key] = one["stamp"] or PRIOR
             continue
         out.lines.setdefault(key, []).append(rest)
     return out
@@ -139,8 +143,14 @@ def _folded_to(summary: Summary, name: str) -> str | None:
     return None
 
 
-def look(item: Item, summary: Summary, book: Mapping[str, Summary]) -> Look:
-    """항목의 키가 가리키는 줄들을 한 판에서 찾는다 — 접힌 줄은 가리킨 판의 값으로 채운다."""
+def look(
+    item: Item,
+    summary: Summary,
+    book: Mapping[str, Summary],
+    prior: Summary | None = None,
+) -> Look:
+    """항목의 키가 가리키는 줄들을 한 판에서 찾는다 — 접힌 줄은 가리킨 판(stamp 없이 접혔으면
+    `prior` — 바로 앞 판)의 값으로 채운다."""
     found: list[tuple[str, tuple[str, ...]]] = []
     unknown = False
     for name in dict.fromkeys(k for k in map(line_key, item["keys"]) if k is not None):
@@ -148,7 +158,7 @@ def look(item: Item, summary: Summary, book: Mapping[str, Summary]) -> Look:
         if name in summary.lines:
             found.append((name, tuple(summary.lines[name])))
         elif folded is not None:
-            source = book.get(folded)
+            source = prior if folded == PRIOR else book.get(folded)
             if source is not None and name in source.lines:
                 found.append((name, tuple(source.lines[name])))
             else:
@@ -189,6 +199,14 @@ def _put(item: Item, stamp: str, same: bool, keep: int) -> None:
     item["answers"] = sorted(answers, key=lambda a: str(a["stamp"]))[-keep:]
 
 
+def _prior(summary: Summary, earlier: Sequence[Summary]) -> Summary | None:
+    """`summary` 바로 앞 판 — `earlier` 가운데 stamp 가 그보다 앞선 가장 늦은 판(모르면 없음)."""
+    if summary.stamp is None:
+        return None
+    older = [s for s in earlier if s.stamp is not None and s.stamp < summary.stamp]
+    return max(older, key=lambda s: str(s.stamp), default=None)
+
+
 def record(
     registry: dict[str, Any],
     stamp: str,
@@ -199,15 +217,16 @@ def record(
     """이번 판 줄이 있는 항목마다 앞 판과 견준 표지를 `answers` 에 적는다(등록부를 고친다)."""
     keep = int(registry["repeat_answer"]["same_in_a_row"])
     book = {s.stamp: s for s in (*earlier, previous) if s.stamp is not None}
+    before_prior = _prior(previous, earlier)
     report = Report()
     for item in registry["items"]:
         if not answered(item):
             continue
-        now = look(item, current, book)
+        now = look(item, current, book, previous)
         if now.missing:
             report.absent += 1
             continue
-        before = look(item, previous, book)
+        before = look(item, previous, book, before_prior)
         if now.unknown or before.unknown:
             report.unresolved.append(item["id"])
             continue
