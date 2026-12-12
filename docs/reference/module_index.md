@@ -179,6 +179,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/components/cutoff_management.py`
 - `src/capa_simulation/components/data_error_mark.py`
 - `src/capa_simulation/components/date_panel.py`
+- `src/capa_simulation/components/deploy_check_panel.py`
 - `src/capa_simulation/components/diagnostic_copy.py`
 - `src/capa_simulation/components/dialog_host.py`
 - `src/capa_simulation/components/display_order_management.py`
@@ -338,6 +339,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/components/wip_status_dashboard.py`
 - `src/capa_simulation/components/write_guard.py`
 - `src/capa_simulation/constraint_simulation_state.py`
+- `src/capa_simulation/deploy_check.py`
 - `src/capa_simulation/deploy_stamp.py`
 - `src/capa_simulation/design/theme.py`
 - `src/capa_simulation/design/tokens.py`

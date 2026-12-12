@@ -1,6 +1,6 @@
 # Purpose: 개발자 전용 잠금과 표시명·표시순서·원천 품질·부대공정·라인 그룹·접속 기록·부하 예외·공지
-# 탭, 위의 서버 점검·운영 탐침·BDQ 자동 로그인·통합인증 점검·접속 명단과 탭 줄 끝 「이 등급으로
-# 보기」.
+# 탭, 위의 서버 점검·배포 확인·운영 탐침·BDQ 자동 로그인·통합인증 점검·접속 명단과 탭 줄 끝 「이
+# 등급으로 보기」.
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from capa_simulation.components.audit_log_view import render_audit_tab
 from capa_simulation.components.bdq_login_admin import render_bdq_login_admin
 from capa_simulation.components.container_start_check import render_container_start_check
 from capa_simulation.components.data_error_mark import render_data_error
+from capa_simulation.components.deploy_check_panel import render_deploy_check
 from capa_simulation.components.display_order_management import (
     render_display_order_management,
 )
@@ -108,6 +109,9 @@ render_page_guide("admin_area", title="Admin Area")
 # C-DEP CD 서버에는 셸도 로그도 없어 시작 스크립트의 결과를 여기서 읽는다. 결과 파일이 없는
 # 개발·사내 PC 에서는 아무것도 그리지 않는다(DB 를 열지 않고 작은 JSON 하나만 읽는다).
 render_container_start_check()
+# 배포 확인 — 같은 서버에서 배포 뒤 상태를 리뷰 압축본 한 줄(`배포확인 …`)로 짓고 「한 줄
+# 복사」 를 둔다(읽기만 — 결과 파일 · 프로세스 기억과 부대공정 판 이력 한 번).
+render_deploy_check()
 # 운영 탐침 — 진입 파일(`capa_server.py`)로 뜬 서버의 실제 개발자에게만 서는 접힌 칸 하나(상태
 # 검사 · 앞단 끊김 · 머리 · CI/CD 겹침). 그 밖에는 아무것도 그리지 않는다(DB 를 열지 않는다).
 render_ops_probe()

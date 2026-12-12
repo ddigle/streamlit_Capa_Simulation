@@ -1091,6 +1091,39 @@ def test_the_server_start_check_shows_the_container_report(tmp_path: Path) -> No
     ]
 
 
+def test_the_deploy_check_sits_right_below_the_server_start_check(
+    tmp_path: Path, diagnostic_copies: dict[str, str]
+) -> None:
+    """「배포 확인」 은 「서버 시작 점검」 과 같은 서버에서 그 바로 아래 펼침이고, 안은 「한 줄
+    복사」 하나다(줄은 `배포확인` 키 — 칸 꼴은 `tests/test_deploy_check.py`)."""
+    ok = {"status": "ok", "reason": "정상"}
+    report = tmp_path / "container_start.json"
+    report.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "written_at": "2026-12-12T09:00:00+09:00",
+                "steps": {"install": ok, "token": ok, "user_name": ok},
+                "missing_environment": [],
+                "pip_tail": [],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    app = AppTest.from_string(_start_check_script(tmp_path / "scenario.duckdb", report))
+    app.run(timeout=120)
+
+    assert not list(app.exception), [element.message for element in app.exception]
+    labels = [item.label for item in app.status]
+    start = next(index for index, label in enumerate(labels) if "서버 시작 점검" in label)
+    assert labels[start + 1] == "배포 확인"
+    line = diagnostic_copies["capa_line_copy_deploy_check"]
+    assert line.startswith("배포확인 판 ")
+    assert "; 입구 지금화면, 칸 없음; " in line
+
+
 def test_the_server_start_check_adds_the_sync_lines_when_the_server_has_them(
     tmp_path: Path,
 ) -> None:

@@ -417,7 +417,7 @@ def api_app() -> ASGIApp:
         shell_changes,  # 머리 변경 칩 · 화면 탭 점 · 떠나기 확인
         shortening_view,  # 필요 단축 일정(화면 갈래)
         standard_target_view,
-        start_check_view,  # Admin 서버 시작 점검
+        start_check_view,  # Admin 서버 시작 점검 · 배포 확인
         stop_panel_view,  # 화면 오류 멈춤 판(참고 번호 · 판 글)
         table_csv,  # 읽기 표 도구 막대 CSV(지금 st.dataframe 내려받기와 같은 바이트)
     )
