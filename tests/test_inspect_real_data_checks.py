@@ -5404,14 +5404,18 @@ def test_folded_lines_are_filled_from_the_previous_review_and_counted_again() ->
     ("folded", "previous", "needle"),
     [
         # 판정 줄 · 열린 물음 줄은 늘 값이다 — 앞 판이 없어도 잡는다.
-        ("8-2L =", None, "`8-2L` 는 늘 값으로 옮기는 줄(판정 · 열린 물음)인데 `=` 로 접혔다"),
-        ("8장 =202612110030 8-1 8-2K", None, "`8-2K` 는 늘 값으로 옮기는 줄"),
+        ("8-2L =", None, "늘 값으로 옮기는 줄(판정 · 열린 물음)을 `=` 로 접었다: `8-2L`"),
+        (
+            "8장 =202612110030 8-1 8-2K",
+            None,
+            "늘 값으로 옮기는 줄(판정 · 열린 물음)을 `=` 로 접었다: `8-2K`",
+        ),
         # 앞 판에 값으로 없던 줄은 접을 수 없다 — 앞 판에서도 접혔던 줄도 값이 없는 것이다.
-        ("8-4u =", "앞 판", "`8-4u` 는 앞 판 압축본에 값으로 없던 줄인데 `=` 로 접혔다"),
+        ("8-4u =", "앞 판", "앞 판 압축본에 값으로 없던 줄을 `=` 로 접었다: `8-4u`"),
         (
             "8-1 =",
             "앞 판에서도 접힘",
-            "`8-1` 는 앞 판 압축본에 값으로 없던 줄",
+            "앞 판 압축본에 값으로 없던 줄을 `=` 로 접었다: `8-1`",
         ),
         # 적은 stamp 가 앞 판과 다르면 다른 판에서 채운 것이다.
         ("8장 =202612040000 8-1", "앞 판", "stamp 가 앞 판 압축본의 stamp 와 다르다"),
@@ -5491,7 +5495,9 @@ def test_check_summary_fills_folded_lines_from_the_previous_review_file(
     assert checks.main(["--check-summary", str(review), "--prev-summary", str(before)]) == 1
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "확인 코드가 있는 줄 2 · 맞지 않는 것 1"
-    assert out[1].startswith("- 줄 4 — `8-2K` 는 늘 값으로 옮기는 줄")
+    assert out[1].startswith(
+        "- 줄 4 — 늘 값으로 옮기는 줄(판정 · 열린 물음)을 `=` 로 접었다: `8-2K`"
+    )
     assert checks.main(["--check-summary", str(review), "--prev-summary", str(tmp_path / "x")]) == 2
     capsys.readouterr()
     # 앞 판 없이 치면 접힌 줄은 셀 수 없다 — 다 센 것처럼 보이지 않게 그 줄 수를 단다(종료는

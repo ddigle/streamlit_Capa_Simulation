@@ -357,7 +357,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         if current.stamp is not None and current.stamp != args.stamp:
             print(
-                f"이번 압축본 판정 줄 stamp {current.stamp} 가 --stamp 와 다르다", file=sys.stderr
+                f"이번 압축본 판정 줄 stamp 가 --stamp 와 다르다: {current.stamp}", file=sys.stderr
             )
             return 2
         report = record(registry, args.stamp, current, previous, [s for s in earlier if s])

@@ -8017,7 +8017,7 @@ def _expand_folds(
         values = [key for key in keys if fold_class(key, classes) == FOLD_VALUE]
         for key in values:
             problems.append(
-                f"줄 {number} — `{key}` 는 늘 값으로 옮기는 줄(판정 · 열린 물음)인데 `=` 로 접혔다"
+                f"줄 {number} — 늘 값으로 옮기는 줄(판정 · 열린 물음)을 `=` 로 접었다: `{key}`"
             )
         if previous is None:
             continue
@@ -8029,7 +8029,7 @@ def _expand_folds(
             filled = previous.lines.get(key)
             if not filled:
                 problems.append(
-                    f"줄 {number} — `{key}` 는 앞 판 압축본에 값으로 없던 줄인데 `=` 로 접혔다"
+                    f"줄 {number} — 앞 판 압축본에 값으로 없던 줄을 `=` 로 접었다: `{key}`"
                 )
                 continue
             for text in filled:
