@@ -449,8 +449,9 @@ LEDGER: dict[tuple[str, str, str], str] = {
         "clear_availability",
         "clear_standard_target_availability",
     ): KEY_AND_TEXT,
-    # 설비 시나리오 도구 · VOC — 화면이 폼 세대마다 열쇠 하나를 쥔다(`EquipmentWrites.tsx` 의
-    # 세대 열쇠 · VOC `writeKey(kind, generation, payload)`).
+    # 설비 시나리오 도구 · VOC — 화면이 한 입력(같은 내용)에 열쇠 하나를 쥐고 다시 보낼 때도 싣는다
+    # (`EquipmentWrites.tsx` 의 같은 내용 열쇠 — 답이 끊긴 뒤 다시 누름 · VOC `writeKey(kind,
+    # generation, payload)`).
     (_api("voc_view"), "create_post", "create_voc_post"): SAME_KEY,
     (_api("voc_view"), "create_reply", "create_voc_reply"): SAME_KEY,
     (_api("voc_view"), "set_resolved", "set_voc_post_resolved"): SAME_KEY,

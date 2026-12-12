@@ -79,8 +79,16 @@ export function EquipmentTab(props: { active: boolean }) {
   )
 
   // 쓰기 뒤 — 알림창(성공 · 경고)과, 그 시나리오를 보던 탭의 쌍 옮기기, 리비전 상자를 새 리비전에. 거절은 탭 맨 위 칸 + 알림창.
-  // 결과가 무엇이든 팝오버를 닫고 다시 받는다(지금 _written · _refused — 세대를 올려 칸을 새로 세운다).
+  // 서버가 답했으면 결과가 무엇이든 팝오버를 닫고 다시 받는다(지금 _written · _refused — 세대를 올려 칸을 새로 세운다).
   const onWriteDone = (outcome: WriteOutcome, close: () => void): string | null => {
+    if (!outcome.ok && outcome.lost) {
+      // 답을 받지 못했다(서버가 썼는지 모름) — 팝오버 · 확인 체크 · 칸을 그대로 두어 같은 내용으로 다시 누르면 같은 열쇠로 첫 쓰기의
+      // 답을 받게 한다(EquipmentWrites useWrite). 다시 받지 않는다 — 확인 글 값(token)이 바뀌면 칸이 새로 서 같은 쓰기를 다시 보낼 수 없다.
+      setClearNote(null)
+      setRefused(outcome.message)
+      alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: outcome.message })], { title: TITLE, href: SCREEN })
+      return null
+    }
     if (!outcome.ok && (outcome.code === 'unchecked' || outcome.code === 'unchecked_gone')) {
       // 체크를 켠 사이 그 시나리오 최신이 바뀌어 누름을 쓰지 않았다 — 지금은 그 회차에 체크가 풀린 새 칸과 까닭 한 줄을 그리고
       // 알림창 · 탭 맨 위 거절 칸에는 내지 않는다. 지울 것이 남았으면 팝오버를 연 채(체크 칸 위), 단추째 사라졌으면 고르기 줄 아래.

@@ -16,7 +16,7 @@ import {
   type RestoreTool,
   type WriteOutcome,
 } from '../../api/equipmentScenario.ts'
-import { newIdempotencyKey } from '../../api/write.ts'
+import { ResendKey } from '../../api/write.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Caption, Checkbox, Notice as Place, Popover, StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 
@@ -32,22 +32,24 @@ function Line(props: { line: IconLine }) {
   )
 }
 
-/** 누름 하나 · 폼 한 세대에 열쇠 하나 — 겹친 둘째 누름은 서버가 쓰지 않고 첫 답을 준다(지금 save_remembered · write_once). */
+/** 누름 하나에 열쇠 하나 — 겹친 둘째 누름은 서버가 쓰지 않고 첫 답을 준다(지금 save_remembered · write_once). 답이 끊긴 누름 뒤 같은
+ *  곳 · 같은 내용으로 다시 누르면 같은 열쇠로 보내 첫 쓰기의 답(새 리비전 · 옮길 쌍)을 받는다(ResendKey — 부르는 쪽은 끊긴 뒤 팝오버 ·
+ *  칸을 그대로 둔다). 내용이 바뀌었거나 서버가 답한 뒤에는 새 열쇠다. */
 function useWrite(onDone: WriteDone) {
   const [busy, setBusy] = useState(false)
   const [beside, setBeside] = useState<string | null>(null)
-  const [key, setKey] = useState(newIdempotencyKey)
+  const [resend] = useState(() => new ResendKey())
   const run = async (path: string, body: unknown, close: () => void) => {
     if (busy) return
+    const key = resend.take(JSON.stringify([path, body]))
     setBusy(true)
     setBeside(null)
     try {
-      const line = onDone(await sendEquipmentWrite(path, body, key), close)
-      if (line) {
-        // 쓰지 않은 누름(같은 이름) — 다음 누름은 새 쓰기다.
-        setBeside(line)
-        setKey(newIdempotencyKey())
-      }
+      const outcome = await sendEquipmentWrite(path, body, key)
+      resend.settle(!outcome.ok && Boolean(outcome.lost))
+      // 쓰지 않은 누름(같은 이름)은 곁 한 줄이다.
+      const line = onDone(outcome, close)
+      if (line) setBeside(line)
     } finally {
       setBusy(false)
     }

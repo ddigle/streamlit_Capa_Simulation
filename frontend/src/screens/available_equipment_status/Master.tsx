@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { EQUIPMENT_RELOADED_EVENT, followPair, moveEquipmentPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
-import { newIdempotencyKey } from '../../api/write.ts'
+import { lostAnswer, ResendKey } from '../../api/write.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { localEditsStore, useDropLocalEditsOnUnmount } from '../../state/localEdits.ts'
@@ -140,7 +140,16 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [loader, setLoader] = useState<LoaderPayload | null>(null)
   // 머리 줄 배치 칸 재료(표 고르기 풍선 · 「배치 잠김」 표지) — 열기 · op 답이 싣는다.
   const [layout, setLayout] = useState<LayoutInfo | null>(null)
-  const [rev, setRev] = useState(0)
+  const [rev, setRevState] = useState(0)
+  // 마지막으로 받은 편집본 판 — 그리기를 기다리지 않고 읽는다(「리비전 저장」 이 앞 op 답을 기다린 뒤 보낼 내용을 정한다).
+  const revNow = useRef(0)
+  const setRev = useCallback((value: number) => {
+    revNow.current = value
+    setRevState(value)
+  }, [])
+  // 「리비전 저장」 열쇠 — 같은 내용(편집본 번호 · 판 · 변경 메모 · 저장자)이면 같은 저장이다. 답이 끊긴 누름 뒤 같은 내용으로 다시
+  // 누르면 같은 열쇠로 보내 첫 저장의 답(다시 연 편집본 · 새 리비전)을 받는다(ResendKey). 내용이 바뀌었거나 서버가 답한 뒤에는 새 열쇠다.
+  const [resend] = useState(() => new ResendKey())
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<SaveResult | null>(() => readScreenValue<SaveResult | null>(SCREEN, CARRIED_RESULT, null))
   useEffect(() => writeScreenValue(SCREEN, CARRIED_RESULT, null), [])
@@ -207,7 +216,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           href: SCREEN,
         })
     }
-  }, [])
+  }, [setRev])
 
   // 편집본을 연다 — 화면이 보일 때마다(살려 둔 화면은 effect 가 다시 돈다), 같은 탭의 다른 요청이 설비 편집본을 새 저장본에서
   // 다시 세워 옛 번호가 거절됐을 때(draft_moved), 같은 쌍을 버릴 편집 없이 다시 불러왔을 때(서버가 다시 서 쥔 번호를 모를 수 있다).
@@ -374,7 +383,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         setReveal((current) => ({ id: added[0], seq: (current?.seq ?? 0) + 1 }))
       }
     },
-    [openDetail, reopen],
+    [openDetail, reopen, setRev],
   )
 
   // op 는 한 줄로 차례차례 보낸다(답이 오면 다음 — 서버가 정본, 바뀐 줄만 받아 덮는다).
@@ -427,7 +436,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     setSummary(reply.summary as Summary)
     setChanges(reply.changes as ChangesPayload)
     setRev(reply.rev)
-  }, [])
+  }, [setRev])
   const onImported = useCallback(
     (payload: unknown) => {
       adopt(payload as Opened)
@@ -492,6 +501,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       setBusy(false)
       return
     }
+    const body = { note, saved_by: savedBy }
+    const key = resend.take(JSON.stringify([draft.draft_id, revNow.current, body]))
     try {
       const answer = await send<{
         saved: boolean
@@ -505,11 +516,12 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       }>(
         'POST',
         `/equipment/drafts/${draft.draft_id}/save`,
-        { note, saved_by: savedBy },
+        body,
         '',
-        // 누름 하나에 열쇠 하나 — 같은 열쇠로 다시 오면 서버가 쓰지 않고 첫 답을 준다(지금 stage_own_save_carry).
-        { 'Idempotency-Key': newIdempotencyKey() },
+        // 같은 열쇠로 다시 오면 서버가 쓰지 않고 첫 답을 준다(지금 stage_own_save_carry).
+        { 'Idempotency-Key': key },
       )
+      resend.settle(false)
       const kind: FlashKind = answer.saved ? 'success' : (answer.kind ?? 'info')
       setResult({ kind, text: answer.message })
       flash(answer.message, kind)
@@ -541,6 +553,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         await settleOwnSave(queryClient, answer.follow, { kind, text: answer.message })
       }
     } catch (error) {
+      resend.settle(lostAnswer(error))
       // 옛 번호 요청의 답 — 저장 구획 결과 줄도 알림도 두지 않는다(다시 연 표 · 쌍 옮김 알림이 맡는다).
       if (retire(draft.draft_id, error)) return
       const text = failure(error)
@@ -549,7 +562,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     } finally {
       setBusy(false)
     }
-  }, [draft, busy, note, savedBy, adopt, queryClient, retire])
+  }, [draft, busy, note, savedBy, adopt, queryClient, retire, resend])
 
   const copy = useCallback(
     async (body: Record<string, unknown>) => {
