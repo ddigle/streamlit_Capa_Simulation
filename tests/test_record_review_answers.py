@@ -99,6 +99,24 @@ def _answers(registry: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     return {item["id"]: item["answers"] for item in registry["items"] if item["answers"]}
 
 
+def test_census_rows_read_as_the_registry_key() -> None:
+    summary = recorder.parse_summary(
+        _summary(S1, "8-10 C11 3 = 빈칸 2 + 다른표기 1 #40", "8장 =202512010000 8-10 C12 8-12")
+    )
+    assert summary.lines["8-10C11"] == ["3 = 빈칸 2 + 다른표기 1 #40"]
+    assert summary.folds == {
+        "8-10": "202512010000",
+        "8-10C12": "202512010000",
+        "8-12": "202512010000",
+    }
+    item = _item("demo-census", "guard", ["summary:8-10C11"])
+    later = recorder.parse_summary(_summary(S2, f"8장 ={S1} 8-10"))
+    assert recorder.look(item, later, {S1: summary}) == recorder.look(item, summary, {})
+    assert recorder.look(item, summary, {}).value == (
+        ("8-10C11", ("3 = 빈칸 2 + 다른표기 1 #40",)),
+    )
+
+
 def test_parse_summary_reads_keys_verdict_and_folds() -> None:
     first = recorder.parse_summary(FIRST)
     assert first.stamp == S1

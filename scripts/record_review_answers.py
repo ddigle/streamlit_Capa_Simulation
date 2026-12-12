@@ -17,7 +17,8 @@
 키 → 압축본 줄(줄 맨 앞 낱말이 키다 — 런북 5장 차례): `summary:<k>` · `review:<k>` 는 `<k>` 줄
 (`#칸` 은 그 줄 전체로 본다, `review:판정` 은 stamp 로 시작하는 판정 줄), `count:` · `line:` 은
 `7-8` 줄, `screen:` 은 `A` 줄, `admin:` 은 `배포확인` 줄. 그 밖(`step:` · `share:` · `runbook:` ·
-`new:`)은 줄이 없다. 이번 판에 줄이 없으면 표지를 더하지 않고, 앞 판에 없으면 「다름」 이다.
+`new:`)은 줄이 없다. 8-10 센서스 줄 `8-10 C11 …` 은 `8-10C11` 로 읽는다. 이번 판에 줄이 없으면
+표지를 더하지 않고, 앞 판에 없으면 「다름」 이다.
 
 접힌 줄 — `8장 =<stamp> <키> …` 와 `<키> =<stamp>` 는 그 stamp 압축본의 같은 키 줄 값으로 채워
 견준다(앞 판과 `--earlier-summary` 에서 찾는다 — 그 판의 stamp 는 판정 줄 맨 앞). 채우지 못하면
@@ -47,6 +48,9 @@ PROJECT_ROOT: Final = Path(__file__).resolve().parents[1]
 STAMP: Final = re.compile(r"\d{12}")
 _FOLDED: Final = re.compile(r"=(\d{12})")
 _BULLET: Final = re.compile(r"^\s*(?:[-*]\s+)?")
+# 8-10 센서스 줄은 `8-10 C11 …` 로 찍힌다 — 등록부 키(`summary:8-10C11`)처럼 붙여 읽는다.
+CENSUS_HEAD: Final = "8-10"
+_CENSUS_ROW: Final = re.compile(r"C\d+")
 VERDICT_KEY: Final = "판정"
 CH8_FOLD_KEY: Final = "8장"
 SKIPPED_VERDICTS: Final = ("걷음", "합침")
@@ -82,6 +86,9 @@ def parse_summary(text: str) -> Summary:
             continue
         key, _, rest = line.partition(" ")
         rest = re.sub(r"\s+", " ", rest).strip()
+        row, _, after = rest.partition(" ")
+        if key == CENSUS_HEAD and _CENSUS_ROW.fullmatch(row):
+            key, rest = key + row, after
         if out.stamp is None and STAMP.fullmatch(key):
             out.stamp = key
             out.lines.setdefault(VERDICT_KEY, []).append(rest)
@@ -90,7 +97,10 @@ def parse_summary(text: str) -> Summary:
             target, _, names = rest.partition(" ")
             match = _FOLDED.fullmatch(target)
             if match:
-                for name in names.split():
+                words = names.split()
+                for at, name in enumerate(words):
+                    if _CENSUS_ROW.fullmatch(name) and at and words[at - 1] == CENSUS_HEAD:
+                        name = CENSUS_HEAD + name
                     out.folds[name] = match.group(1)
                 continue
         match = _FOLDED.fullmatch(rest)
@@ -119,15 +129,26 @@ class Look:
     value: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
+def _folded_to(summary: Summary, name: str) -> str | None:
+    """그 키가 접혀 가리킨 stamp — 센서스 줄(`8-10C11`)은 `8-10` 으로 접혀도 그 줄로 본다."""
+    if name in summary.folds:
+        return summary.folds[name]
+    head, row = name[: len(CENSUS_HEAD)], name[len(CENSUS_HEAD) :]
+    if head == CENSUS_HEAD and _CENSUS_ROW.fullmatch(row):
+        return summary.folds.get(CENSUS_HEAD)
+    return None
+
+
 def look(item: Item, summary: Summary, book: Mapping[str, Summary]) -> Look:
     """항목의 키가 가리키는 줄들을 한 판에서 찾는다 — 접힌 줄은 가리킨 판의 값으로 채운다."""
     found: list[tuple[str, tuple[str, ...]]] = []
     unknown = False
     for name in dict.fromkeys(k for k in map(line_key, item["keys"]) if k is not None):
+        folded = _folded_to(summary, name)
         if name in summary.lines:
             found.append((name, tuple(summary.lines[name])))
-        elif name in summary.folds:
-            source = book.get(summary.folds[name])
+        elif folded is not None:
+            source = book.get(folded)
             if source is not None and name in source.lines:
                 found.append((name, tuple(source.lines[name])))
             else:

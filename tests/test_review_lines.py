@@ -1,13 +1,14 @@
 # Purpose: 리뷰 확인 줄 등록부가 스크립트 · 런북이 찍는 키를 모두 싣고, 열린 TODO ·
-# 조건 꼴 · 걷음 확정 줄과 맞는지 본다.
+# 조건 꼴 · 걷음 확정 줄 · 접기 · 받은 답 표지 꼴과 맞는지 본다.
 
 """런북 5장 「리뷰 확인 줄은 꼭 필요한 것만」 — 등록부 `docs/reference/review_lines.json`
 이 정본이다.
 
 - (꼴) 항목마다 id · 쉬운 말 · 출처 · 키 · 갈래 · 닫히는 조건 · 감사 판정 · 손 · 접기 · 받은 답.
   접기(`fold`)는 `value`(판정 · 열린 물음 줄 — 늘 값) · `same`(앞 압축본에 값으로 있던 것과 같으면
-  `=<stamp>`) 둘이고 물음(open)은 늘 `value` 다(보드 fold-rule). 받은 답(`answers`)은 stamp 와
-  같음/다름 표지뿐이다 — 값은 두지 않는다(보드 repeat-answer).
+  `=<stamp>`) 둘이고 물음(open) · 판정 줄은 늘 `value` 다(보드 fold-rule) — 5장 차례 6 「늘
+  옮기는 8장 줄」 은 `value` 인 8장 요약 키와 같다. 받은 답(`answers`)은 stamp 와 같음/다름
+  표지뿐이다 — 값은 두지 않는다(보드 repeat-answer). 보드 칸 id 는 등록부 `boards` 에 있다.
 - (가) 사내 리뷰에 실릴 수 있는 줄의 키 — 8장 요약 키 · 7-8 칸 · 화면 항목 id · 묶음 단계 ·
   사용자 몫 · Admin 배포 확인 칸 · 런북 5장 압축본 차례 키 · 지금 7장의 압축본 키 — 가 모두
   등록부에 있다. 새 줄을 더하면 등록부 항목(갈래 · 닫히는 조건)부터 세운다.
@@ -503,3 +504,17 @@ def test_confirmed_drops_are_not_left_in_the_regular_lists() -> None:
 
 def test_the_always_copied_list_is_the_same_in_chapter_5_and_8_6() -> None:
     assert set(_ch5_order_keys()[6]) == set(_always_copied())
+
+
+def test_the_always_copied_8_lines_are_the_value_folded_ones() -> None:
+    """5장 차례 6 「늘 옮기는 8장 줄」 = 등록부에서 `fold` 가 value 인 8장 요약 키(판정 · 열린
+    물음 — 보드 fold-rule). 물음이 닫혀 항목이 바뀌면 이 목록도 함께 바뀐다."""
+    value = {
+        match["base"]
+        for item in ITEMS
+        if item["fold"] == "value"
+        for key in item["keys"]
+        if (match := KEY_FORM.fullmatch(key)) and match["space"] == "summary"
+    }
+    assert {"8-2L", "8-2K"} <= value
+    assert set(_ch5_order_keys()[6]) == value
