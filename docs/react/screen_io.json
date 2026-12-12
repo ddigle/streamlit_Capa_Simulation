@@ -424,6 +424,12 @@
     {
      "layer": "서비스",
      "module": "services.advance_load",
+     "function": "advance_target_processes",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.advance_load",
      "function": "apply_advance_to_density",
      "sites": 1
     },
@@ -449,12 +455,6 @@
      "layer": "서비스",
      "module": "services.advance_load",
      "function": "merge_advance_load_edits",
-     "sites": 1
-    },
-    {
-     "layer": "서비스",
-     "module": "services.advance_load",
-     "function": "revert_advance_from_securement",
      "sites": 1
     },
     {
@@ -557,7 +557,7 @@
      "layer": "서비스",
      "module": "services.dashboard",
      "function": "build_monthly_bottleneck_ranking",
-     "sites": 1
+     "sites": 2
     },
     {
      "layer": "서비스",
@@ -569,7 +569,7 @@
      "layer": "서비스",
      "module": "services.dashboard",
      "function": "build_monthly_bottlenecks_from_ranking",
-     "sites": 1
+     "sites": 2
     },
     {
      "layer": "서비스",
@@ -9012,6 +9012,12 @@
     {
      "layer": "서비스",
      "module": "services.advance_load",
+     "function": "advance_target_processes",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.advance_load",
      "function": "build_advance_load_ratio",
      "sites": 1
     },
@@ -9545,6 +9551,12 @@
     },
     {
      "layer": "저장소",
+     "module": "persistence.cache",
+     "function": "load_global_process_group",
+     "sites": 1
+    },
+    {
+     "layer": "저장소",
      "module": "persistence.equipment_cache",
      "function": "get_equipment_repository",
      "sites": 1
@@ -9921,7 +9933,8 @@
    "uncatalogued": [
     "persistence.cache.load_global_advance_load",
     "persistence.cache.load_global_execution_capacity",
-    "persistence.cache.load_global_past_data"
+    "persistence.cache.load_global_past_data",
+    "persistence.cache.load_global_process_group"
    ]
   },
   {
@@ -23956,6 +23969,12 @@
     },
     {
      "layer": "서비스",
+     "module": "services.advance_load",
+     "function": "advance_target_processes",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
      "module": "services.advance_shipment",
      "function": "advance_shipment_notes",
      "sites": 1
@@ -24258,6 +24277,12 @@
      "layer": "저장소",
      "module": "persistence.cache",
      "function": "load_global_past_data",
+     "sites": 1
+    },
+    {
+     "layer": "저장소",
+     "module": "persistence.cache",
+     "function": "load_global_process_group",
      "sites": 1
     },
     {
@@ -25035,6 +25060,7 @@
     "persistence.cache.load_global_comparison_scenario",
     "persistence.cache.load_global_display_order",
     "persistence.cache.load_global_past_data",
+    "persistence.cache.load_global_process_group",
     "persistence.cache.load_scenario_plan",
     "persistence.cache.load_scenario_snapshot",
     "persistence.cache.load_scenario_snapshot_for_activation",

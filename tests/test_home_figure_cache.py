@@ -58,6 +58,8 @@ EXPECTED_DEPENDENTS: dict[str, frozenset[str]] = {
     "comparison_revision_id": frozenset({LOB, PLAN}),
     "show_advance": frozenset({LOB, KEY_PROCESS, BOTTLENECK}),
     "advance_profile_version": frozenset({LOB, KEY_PROCESS, BOTTLENECK}),
+    # 선행 B/O 를 거는 FRONT 공정(라인 그룹) — 확보율을 칠하는 세 묶음.
+    "advance_processes": frozenset({LOB, KEY_PROCESS, BOTTLENECK}),
     "show_execution": frozenset({LOB, KEY_PROCESS, BOTTLENECK}),
     "execution_profile_version": frozenset({LOB, KEY_PROCESS, BOTTLENECK}),
     "top5_band_version": frozenset({LOB}),
@@ -97,6 +99,7 @@ def conditions(monkeypatch: pytest.MonkeyPatch) -> HomeFigureCacheKey:
         comparison_revision_id="comparison-revision",
         show_advance=True,
         advance_profile_version=4,
+        advance_processes=("DEMO_A",),
         show_execution=True,
         execution_profile_version=5,
         top5_band_version=6,

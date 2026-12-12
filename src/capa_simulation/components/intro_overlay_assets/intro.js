@@ -1971,7 +1971,17 @@ function scene(port, gridOf) {
       // 칸 간격을 넘을 때만 여섯 칸을 함께 줄인다(`statusPx` — 휴대폰 폭).
       g.font = `500 14px ${bodyStack}`;
       g.fillStyle = pal.muted;
-      g.fillText(fit(b.process, L.G.colW - 8), cx, L.barBot + 19);
+      // 선행 B/O 는 FRONT 공정에만 곱해 B/N 공정이 바뀔 수 있다 — 바뀌면 두 이름이 엇갈려 바뀐다.
+      if (m > 0.001 && a.process !== b.process) {
+        for (const [x, w] of [[b, 1 - m], [a, m]]) {
+          if (w <= 0.001) continue;
+          g.globalAlpha = k * w;
+          g.fillText(fit(x.process, L.G.colW - 8), cx, L.barBot + 19);
+        }
+        g.globalAlpha = k;
+      } else {
+        g.fillText(fit(b.process, L.G.colW - 8), cx, L.barBot + 19);
+      }
       // 부족 대수 — 부족한 달만 숫자로 세우고(상태색), 나머지는 상태 이름만 단다. 선행 B/O 로 판정이 바뀌면
       // 두 글자가 엇갈려 바뀐다.
       const a2 = clamp01((c - 900 - i * 90) / 400);
@@ -3712,7 +3722,9 @@ function createOverlay(api, data, initial, syncToolbar) {
     // 부족 대수는 그 달 경고 기준까지 센다(막대 색과 같은 기준) — 소요·보유만으로는 셈이 맞지 않아 기준을 함께 적는다.
     const basis = counted ? ` · 경고 기준 ${escapeHtml((summary.warning_label || [])[h.i] || "")} 까지` : "";
     const units = b.need != null && b.have != null ? `<br><span class="dim">소요 ${b.need}대 / 보유 ${b.have}대${basis}</span>` : "";
-    const before = adv && adv.rate_delta[h.i] ? dim(`${escapeHtml(text.advance_before || "")} ${base.rate}% · ${escapeHtml(adv.rate_delta[h.i])}`) : "";
+    // 선행 전 B/N 이 다른 공정이면(선행 B/O 는 FRONT 공정에만 곱한다) 그 이름도 적는다.
+    const beforeName = base && base.process !== b.process ? `${escapeHtml(base.process)} ` : "";
+    const before = adv && adv.rate_delta[h.i] ? dim(`${escapeHtml(text.advance_before || "")} ${beforeName}${base.rate}% · ${escapeHtml(adv.rate_delta[h.i])}`) : "";
     return `<b>${escapeHtml(month)}</b> B/N ${escapeHtml(b.process)}<br>확보율 <b>${b.rate}%</b> · ${short}${units}${before}`;
   }
   // 그림 값 말풍선은 그림(맞힌 것의 종류 — 선 · 고리 · 막대 · 시트)에 처음 들어올 때만 앱 전체 풍선 지연(껍데기 스타일

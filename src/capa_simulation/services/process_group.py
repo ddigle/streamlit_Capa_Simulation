@@ -3,9 +3,11 @@
 """공용 라인 그룹 — HOME 공정 필터 팝업의 그룹 단추와 사이드바 「라인 그룹」 단추가 쓰는 「공정 →
 라인 그룹」 대응.
 
-**계산에 들지 않는다.** 팝업 그룹 단추는 공정 필터 초안만 바꾸고 「라인 그룹」 단추는 그 그룹
-공정을 곧바로 적용한다 — 어느 쪽이든 판정에 닿는 것은 적용한 공정 목록이다. 그래서 시나리오에
-딸리지 않는 공용 프로필이고 어느 계산 · 그림 캐시 키에도 넣지 않는다. Streamlit 과 DB 를 모른다.
+**계산에 드는 자리는 선행 B/O 하나다.** 팝업 그룹 단추는 공정 필터 초안만 바꾸고 「라인 그룹」
+단추는 그 그룹 공정을 곧바로 적용한다 — 어느 쪽이든 판정에 닿는 것은 적용한 공정 목록이다. 선행 B/O
+변동률은 그룹이 FRONT 인 공정에만 걸린다(`advance_load.advance_target_processes` — 그 공정 목록이
+HOME 그림 키 · 입장 Summary 선행 B/O 몫 키에 든다). 시나리오에 딸리지 않는 공용 프로필이고 계산 캐시
+키 · 내용 토큰에는 넣지 않는다(선행 B/O 는 계산 캐시 뒤에 얹는다). Streamlit 과 DB 를 모른다.
 
 열쇠는 원본 공정명이다 — 표시명은 화면 글자에만 쓴다. 맞대기는 `process_group_key`(공정 표시명과
 같은 정규화: 앞뒤 공백 · U+00A0 정리, 대소문자는 가림) 하나로 하고 세 자리가 모두 이것을 양쪽에 건다
@@ -135,6 +137,17 @@ def _readable_assignments(assignments: Sequence[tuple[str, str]]) -> dict[str, s
     for process, group in assignments:
         readable.setdefault(process_group_key(process), _known_process_group(group))
     return readable
+
+
+def processes_in_group(assignments: Sequence[tuple[str, str]], group: str) -> frozenset[str]:
+    """그 그룹에 든 공정의 열쇠(`process_group_key`). 목록 밖 그룹 줄 · 그룹 없는 공정은 들지
+    않는다."""
+    wanted = _known_process_group(group)
+    if wanted is None:
+        raise ValueError(f"{PROCESS_GROUP_LABEL} 목록에 없는 그룹입니다: {group}")
+    return frozenset(
+        key for key, known in _readable_assignments(assignments).items() if key and known == wanted
+    )
 
 
 def process_group_editor_frame(

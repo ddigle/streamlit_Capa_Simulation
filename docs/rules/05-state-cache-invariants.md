@@ -155,11 +155,11 @@
 13. **표시순서는 시나리오에 종속시키지 않는다.** 공용 표시순서는 별도 DB 프로필에서
     읽고 Excel 표 붙여넣기 또는 직접 편집으로 원자 교체한다. 시나리오 전환·신규 생성 시에는
     항상 현재 공용 프로필을 적용하며 표시순서 변경만으로 리비전을 만들지 않는다.
-14. **공정 표시명 · 라인 그룹은 화면 보조 전용이다.** 공용 프로필(`app_meta.global_process_rename*` ·
+14. **공정 표시명 · 라인 그룹은 계산 캐시 밖이다.** 공용 프로필(`app_meta.global_process_rename*` ·
     `global_process_group*`)에 저장하고 원본 `공정` 값은 데이터·저장·왕복 CSV 어디에서도 바꾸지 않는다. 둘 다
-    계산 입력이 아니라 `content_token` 을 재발급하지 않고 계산 캐시(`build_home_simulation_cache_key`)에 넣지 않는다.
-    표시명은 프로필 버전 정수를 HOME Figure 캐시 키 원소로 넣어 버전이 바뀔 때만 Figure 를 무효화한다. 라인 그룹은 HOME
-    그룹 단추(팝업 · 사이드바)가 공정을 고를 때만 써 그림 키에 없다 — 적용한 공정 목록이 `included_processes` 로 든다.
+    `content_token` 을 재발급하지 않고 계산 캐시(`build_home_simulation_cache_key`)에 넣지 않는다.
+    표시명은 프로필 버전 정수를 HOME 그림 키에 넣는다. 라인 그룹은 그룹 단추(적용한 공정이 `included_processes` 로
+    든다)와 계산 뒤에 얹는 선행 B/O 가 쓴다 — FRONT 공정 묶음을 그림 키(`advance_processes`) · Summary 선행 B/O 몫 키에 싣는다.
 15. **키 방침.** 계산 캐시 래퍼(`simulation_cache`)의 키는 그 함수의 실제 입력 전부(내용 지문·범위·날짜·선택값)를
     싣고 코드 상수(사용기준 규칙 `COUNTED_USAGE_BASIS`·분류 표 등)는 싣지 않는다 — 상수는 배포로 프로세스가 새로
     뜰 때 캐시와 함께 바뀐다. 부르는 쪽이 같은 표의 내용 지문을 이미 냈으면 넘겨도 된다(설비 래퍼의 `equipment_digest` —

@@ -1217,16 +1217,22 @@ def test_with_edp_included_the_wafer_plan_reads_the_filtered_monthly_sum(
 def test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone(
     seeded_database: Path,
 ) -> None:
-    """선행은 물량을 앞으로 옮긴 것이라 Capa 가 움직이면 안 된다.
+    """선행은 물량을 앞으로 옮긴 것이라 FRONT 공정의 Capa 가 움직이면 안 된다.
 
-    서비스 단위 시험이 있어도 페이지가 기존 계획과 선행 계획을 뒤바꿔 넘기면 여기서만
-    드러난다. 그래서 화면까지 통과한 Figure 값으로 다시 확인한다.
+    서비스 단위 시험이 있어도 페이지가 기존 계획과 선행 계획을 뒤바꿔 넘기거나 라인 그룹을 읽지
+    않으면 여기서만 드러난다. 그래서 모든 공정을 FRONT 로 두고 화면까지 통과한 Figure 값으로 다시
+    확인한다(변동률은 라인 그룹 FRONT 공정에만 곱한다).
     """
     import capa_simulation.settings as settings
-    from capa_simulation.persistence.cache import clear_global_advance_load_cache
+    from capa_simulation.persistence.cache import (
+        clear_global_advance_load_cache,
+        clear_global_process_group_cache,
+    )
     from capa_simulation.persistence.repository import DuckDBScenarioRepository
 
     app = _run(seeded_database)
+    processes = list(app.session_state["dashboard_bottleneck_process_seen"])
+    assert processes
     before = _lob_traces(app)
     first_month_capacity = before["B/N 공정"].y[0]
     first_month_density = before["Density"].y[0]
@@ -1240,6 +1246,10 @@ def test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone(
         source="테스트",
     )
     clear_global_advance_load_cache()
+    repository.replace_global_process_group(
+        [(process, "FRONT") for process in processes], source="테스트"
+    )
+    clear_global_process_group_cache()
     try:
         app.session_state["home_show_advance"] = True
         app.run()
@@ -1265,6 +1275,8 @@ def test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone(
             source="테스트",
         )
         clear_global_advance_load_cache()
+        repository.replace_global_process_group([], source="테스트")
+        clear_global_process_group_cache()
 
 
 def test_wafer_capa_year_total_and_bottleneck_wafer_capa_follow_the_home_wafer_plan(

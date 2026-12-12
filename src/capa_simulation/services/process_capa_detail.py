@@ -13,7 +13,7 @@
 - **다른 가용의 판정**(`judge_supply`): 설비 일정 기준 가용 · 비가동을 뺀 실가용으로 요약과 같은
   길의 확보율 · 판정 · 과부족(공정 Capa 상세 「② 일정 가용」 · 「③ 비가동」).
 - **HOME 표시 확보율**(`home_display_rates`): HOME 이 원 확보율에 얹는 확보율 보정·선행 B/O 를 같은
-  함수로 얹은 값. 요약 표의 회색 참고 줄이다.
+  함수로 얹은 값(선행 B/O 는 라인 그룹 FRONT 공정에만). 요약 표의 회색 참고 줄이다.
 - **고른 달의 경로 추적**(`build_process_month_trace`): 경로마다 부하량·UPEH/ST·환산 UPEH·측정률·
   대당 Capa·소요대수와 그 달 공정 공통 인자. 인자는 공정으로 거른 기준정보 표를 대당 Capa 계산과
   **같은 키**로 붙여 꺼낸다 — `unit_capacity` 는 고치지 않는다. 그래서 대당 Capa 식이 바뀌면
@@ -357,20 +357,22 @@ def home_display_rates(
     months: Sequence[int],
     execution_rows: pd.DataFrame | None = None,
     advance_ratio: pd.DataFrame | None = None,
+    advance_processes: Collection[str],
 ) -> dict[int, float | None]:
     """HOME 이 그 공정의 달마다 보이는 확보율 — 요약 표 「확보율 (HOME 표시)」 줄.
 
     HOME 과 같은 함수·같은 차례다: 원 확보율에 확보율 보정 증감(%)을 얹고
     (`apply_execution_adjustment`, `execution_rows` 가 None 이면 얹지 않는다) 선행 B/O 변동률을
-    곱한다 (`apply_advance_to_securement`, `advance_ratio` 가 None 이면 곱하지 않는다). 달은
-    `months` 차례이고 확보율이 없는 달(소요 0)은 None 이다. 공정은 계산과 같은 정규화로 고른다.
+    곱한다 (`apply_advance_to_securement`, `advance_ratio` 가 None 이면 곱하지 않는다 — 공정이
+    `advance_processes`(라인 그룹 FRONT 공정)에 없으면 곱해도 그대로다). 달은 `months` 차례이고
+    확보율이 없는 달(소요 0)은 None 이다. 공정은 계산과 같은 정규화로 고른다.
     """
     require_columns(securement_rate, [MONTH, "공정", "확보율"], "확보율")
     rows = securement_rate.loc[_process_mask(securement_rate["공정"], process.strip())]
     if execution_rows is not None:
         rows = apply_execution_adjustment(rows, execution_rows)
     if advance_ratio is not None:
-        rows = apply_advance_to_securement(rows, advance_ratio)
+        rows = apply_advance_to_securement(rows, advance_ratio, processes=advance_processes)
     found: dict[int, float | None] = {}
     for month, rate in zip(
         pd.to_numeric(rows[MONTH], errors="coerce"),

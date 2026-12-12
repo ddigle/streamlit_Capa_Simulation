@@ -720,8 +720,8 @@ def clear_global_process_group_cache() -> None:
     """라인 그룹 프로필만 비운다.
 
     다른 공용 프로필과 같은 이유로 리비전 스냅샷 캐시는 건드리지 않는다 — 어떤 `RQ_*` 표에도
-    오버레이되지 않고 HOME 그룹 단추(공정 필터 팝업 · 사이드바 「라인 그룹」)가 공정을 고를 때만
-    쓰는 보기 보조다.
+    오버레이되지 않고 HOME 그룹 단추(공정 필터 팝업 · 사이드바 「라인 그룹」)가 공정을 고를 때와
+    선행 B/O 를 FRONT 공정에만 걸 때 쓴다. 계산 캐시 뒤에 얹는 값이라 계산 캐시는 그대로다.
     """
     _bump_write_generation("process_group")
     _load_global_process_group_payload.clear()

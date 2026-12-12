@@ -392,8 +392,12 @@ def _home_rates(done: Done, securement_rate: pd.DataFrame) -> dict[int, float | 
         load_global_advance_load,
         load_global_execution_capacity,
         load_global_past_data,
+        load_global_process_group,
     )
-    from capa_simulation.services.advance_load import build_advance_load_ratio
+    from capa_simulation.services.advance_load import (
+        advance_target_processes,
+        build_advance_load_ratio,
+    )
     from capa_simulation.services.month_filter import available_month_range
     from capa_simulation.services.past_data import display_month_range
     from capa_simulation.services.process_capa_detail import home_display_rates
@@ -459,6 +463,11 @@ def _home_rates(done: Done, securement_rate: pd.DataFrame) -> dict[int, float | 
                 load_global_execution_capacity(database).rows if show_execution else None
             ),
             advance_ratio=advance_ratio() if show_advance else None,
+            advance_processes=(
+                advance_target_processes(load_global_process_group(database).assignments)
+                if show_advance
+                else ()
+            ),
         )
     except BOOTSTRAP_ERRORS:
         return None
