@@ -67,6 +67,9 @@ DIRECT_CALL = re.compile(
     + r")"
 )
 DOES_NOT_OPEN = ("--check-summary", "--list")
+# 화면 확인의 새 화면 판 — 저장소 꼴 줄이지만 저장소 밖 사본(`--web-data-dir`)만 받고 저장소 안은
+# 스스로 거절한다(앱 결과 보기 — 경계 (나)). `--ui web` 이 첫 인자인 꼴만 에이전트 줄이다.
+WEB_SCREENS = "check_deploy_screens.py --ui web"
 # 즉석 코드로 DB 를 여는 꼴 — 누구에게 주든 런북 펜스에 두지 않는다.
 AD_HOC = re.compile(
     r"import duckdb|from duckdb|duckdb\.connect|^duckdb\b|import bigdataquery|from bigdataquery"
@@ -128,8 +131,12 @@ def _pieces(text: str) -> list[tuple[str | None, str]]:
 
 
 def _direct_line(line: str) -> bool:
-    """직접 줄 — 저장소에서 `USER_ONLY` 스크립트를 부르고 DB 를 열지 않는 두 꼴이 아니다."""
-    return bool(DIRECT_CALL.search(line)) and not any(flag in line for flag in DOES_NOT_OPEN)
+    """직접 줄 — 저장소에서 `USER_ONLY` 스크립트를 부르고 DB 를 열지 않는 두 꼴 · 새 화면 판이 아니다."""
+    return (
+        bool(DIRECT_CALL.search(line))
+        and not any(flag in line for flag in DOES_NOT_OPEN)
+        and WEB_SCREENS not in line
+    )
 
 
 def _has_direct_line(block: str) -> bool:
@@ -458,6 +465,9 @@ def test_the_settings_template_denies_every_line_the_agent_does_not_type() -> No
         f"{prefix}inspect_wf_division.py --output C:/Users/someone/wf.md",
         f"{prefix}inspect_wf_division.py",
         f"{prefix}check_deploy_screens.py --items alert_popup --playwright-dir C:/pw",
+        f"{prefix}check_deploy_screens.py --ui streamlit --playwright-dir C:/pw",
+        f"{prefix}check_deploy_screens.py --ui=web --web-data-dir C:/x",
+        f"{prefix}check_deploy_screens.py --web-data-dir C:/x --ui web",
         f"{prefix}inspect_db_counts.py --output C:/Users/someone/db_counts.md",
         f"{prefix}inspect_db_counts.py",
         f"{prefix}sync_object_storage.py --bucket $b fetch-copy --to C:/x",
@@ -485,15 +495,23 @@ def test_the_settings_template_denies_every_line_the_agent_does_not_type() -> No
 
 
 def test_the_settings_template_lets_the_agent_type_the_bundle_and_the_copy_scripts() -> None:
-    """묶음 · 사본 스크립트의 런북 줄은 deny 에 걸리지 않고 allow 에 맞는다 — `uv run` 꼴은 두 셸,
-    사본 트리 · 새 서버의 `& $py` 꼴은 PowerShell. `fp_api.py` 는 묻는 줄이라 어느 쪽에도 없다."""
+    """묶음 · 사본 스크립트 · 화면 확인 새 화면 판(`--ui web`)의 런북 줄은 deny 에 걸리지 않고 allow 에
+    맞는다 — `uv run` 꼴은 두 셸, 사본 트리 · 새 서버의 `& $py` 꼴은 PowerShell. `fp_api.py` 는 묻는
+    줄이라 어느 쪽에도 없다."""
     permissions = _permissions()
     lines = [
         line
         for line in _fence_lines()
-        if any(f"scripts/{name}" in line or f"scripts\\{name}" in line for name in AGENT_SCRIPTS)
+        if (
+            any(f"scripts/{name}" in line or f"scripts\\{name}" in line for name in AGENT_SCRIPTS)
+            or WEB_SCREENS in line
+        )
         and not _direct_line(line)
     ]
+    lines.append(
+        f"uv run --no-sync python scripts/{WEB_SCREENS} --web-data-dir C:/x --playwright-dir C:/pw"
+        " --port 8553 --output C:/o.md"
+    )
     copy_tree = [line for line in _fence_lines() if "check_deploy_screens.py" in line]
     lines += [line for line in copy_tree if line.startswith('& $py "$e2e\\scripts\\')]
     names = {name for name in AGENT_SCRIPTS if any(name in line for line in lines)}
@@ -565,9 +583,12 @@ def test_the_two_lines_that_open_nothing_end_before_any_database() -> None:
 
 def test_every_first_argument_of_the_two_partly_open_scripts_has_a_deny_pair() -> None:
     """`inspect_real_data_checks.py` · `check_deploy_screens.py` 는 첫 인자마다 deny 다 — 인자가
-    늘면 여기서 빠진 쌍이 드러난다. DB 를 열지 않는 `--check-summary` · `--list` 만 deny 밖이다."""
-    deny = set(_permissions()["deny"])
+    늘면 여기서 빠진 쌍이 드러난다. DB 를 열지 않는 `--check-summary` · `--list` 만 deny 밖이다.
+    `--ui` 는 지금 화면(`--ui streamlit` · `--ui=` 꼴)만 deny 이고 새 화면 판(`--ui web`)은 allow 다."""
+    permissions = _permissions()
+    deny, allow = set(permissions["deny"]), set(permissions["allow"])
     prefix = "uv run --no-sync python scripts/"
+    split = {("check_deploy_screens.py", "--ui"): ("--ui streamlit", "--ui=")}
     for name, safe in (
         ("inspect_real_data_checks.py", "--check-summary"),
         ("check_deploy_screens.py", "--list"),
@@ -576,11 +597,15 @@ def test_every_first_argument_of_the_two_partly_open_scripts_has_a_deny_pair() -
         flags = set(re.findall(r'add_argument\(\s*"(--[a-z][a-z-]*)"', source))
         assert safe in flags, name
         for flag in sorted(flags - {safe}):
-            for shell in ("Bash", "PowerShell"):
-                assert f"{shell}({prefix}{name} {flag}:*)" in deny, (shell, name, flag)
+            for head in split.get((name, flag), (flag,)):
+                for shell in ("Bash", "PowerShell"):
+                    assert f"{shell}({prefix}{name} {head}:*)" in deny, (shell, name, head)
         for shell in ("Bash", "PowerShell"):
             assert f"{shell}({prefix}{name})" in deny, (shell, name)
             assert not [rule for rule in deny if rule.startswith(f"{shell}({prefix}{name} {safe}")]
+    for shell in ("Bash", "PowerShell"):
+        assert f"{shell}({prefix}check_deploy_screens.py --ui:*)" not in deny, shell
+        assert f"{shell}({prefix}{WEB_SCREENS}:*)" in allow, shell
 
 
 # 실데이터 · 사본 · 백업 폴더 읽기 막음(2026-11-12 사용자 답 ⑤-5 (가)) — 막는 폴더 이름과 셸의

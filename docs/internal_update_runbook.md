@@ -1462,7 +1462,7 @@ auto 모드에서도 묻지 않고 돌게. 그래도 권한 판단이 막으면 
 | 운영 데이터 백업(1-3) | **처음부터** 사용자에게 준다 — 1-3 의 PowerShell 블록(PowerShell 창) 또는 `!` 한 줄(`uv run --no-sync python -c …`). 출력의 폴더 이름과 크기 줄을 에이전트가 읽는다 |
 | 의존성 맞추기(4-1) | **처음부터** 사용자에게 준다 — `uv sync --inexact` · `uv pip check` · 판 확인 줄을 `!` 로 차례로. 권한 템플릿이 `uv sync` 를 막아(deny) 모드와 상관없이 에이전트는 칠 수 없다. 출력의 끝줄과 판을 에이전트가 읽는다 |
 | 확인 묶음 `run_deploy_checks.py`(6-2 — 7장 A · 7-8 · 8장 · 6-3 a · b) | 에이전트가 친다 — 권한 템플릿이 Bash · PowerShell 쌍으로 allow 한다. 막히면 같은 한 줄을 `!` 로 사용자에게 준다. 요약 파일이 「사용자 몫」 으로 남긴 줄은 아래 줄 |
-| 단계 스크립트의 직접 줄 — `inspect_db_counts.py`(7-8) · `inspect_wf_division.py` · `inspect_real_data_checks.py`(8장) · 저장소 꼴 `check_deploy_screens.py` | 치지 않는다 — 묶음으로 친다(묶음이 사본 경로를 인자로 정한다). 인자를 빠뜨리면 저장소 `data\` 를 열고(화면 확인은 마이그레이션도 건다) 8장 스크립트에는 BigDataQuery 블록이 있어 권한 템플릿이 deny 로 막는다. DB 를 열지 않는 둘 — `inspect_real_data_checks.py --check-summary`(압축본 다시 셈)와 `check_deploy_screens.py --list` — 은 에이전트가 쳐도 된다. 1-1 의 `Get-CimInstance` allow 는 그대로다 |
+| 단계 스크립트의 직접 줄 — `inspect_db_counts.py`(7-8) · `inspect_wf_division.py` · `inspect_real_data_checks.py`(8장) · 저장소 꼴 `check_deploy_screens.py` | 치지 않는다 — 묶음으로 친다(묶음이 사본 경로를 인자로 정한다). 인자를 빠뜨리면 저장소 `data\` 를 열고(화면 확인은 마이그레이션도 건다) 8장 스크립트에는 BigDataQuery 블록이 있어 권한 템플릿이 deny 로 막는다. DB 를 열지 않는 둘(`inspect_real_data_checks.py --check-summary` — 압축본 다시 셈 · `check_deploy_screens.py --list`)과 저장소 밖 사본만 받는 새 화면 판(`check_deploy_screens.py --ui web …` — 6-2)은 에이전트가 쳐도 된다. 1-1 의 `Get-CimInstance` allow 는 그대로다 |
 | 묶음이 「사용자 몫」 으로 남긴 줄(DB 날 값의 비율 · 분포를 찍는 칸 — 묶음 `--list` 가 가른다) | **처음부터** 사용자에게 준다 — 요약 파일이 적은 줄을 사본 경로 · `--output <저장소 밖 파일>` 까지 채워 건네고, 사용자가 **별도 PowerShell 창**에서 친다(`!` 아님 — 0장). 에이전트는 그 파일의 `전송용 요약:` 줄과 5장이 옮기라는 줄만 옮긴다 |
 | Playwright 설치(6-2) | 설치 한 줄 |
 | `inspect_source_csv.py`(7장이 부를 때의 원천 CSV 견줌) | 원천 CSV 를 원천 웹에서 받아 두는 것은 사용자다. 견주는 줄은 에이전트가 친다 — 운영 자리를 스스로 거절하고 수 · 같음/다름 · 계약 이름만 찍는다(0장 (가)). `--output <저장소 밖 파일>` 을 붙이고 `전송용 요약:` 줄만 옮긴다(파일 이름 · 코드는 옮기지 않는다) |
@@ -1547,7 +1547,7 @@ uv run --no-sync python scripts/run_deploy_checks.py --database "$e2e\data\capa_
 - **사용자 몫** — 요약이 「사용자 몫」 으로 적은 줄은 처음부터 사용자의 별도 PowerShell 창이다(6장 표). 그 결과 파일에서 5장이 옮기라는 줄만 옮긴다.
 - 단계 스크립트를 직접 치지 않는다 — `inspect_db_counts.py` · `inspect_wf_division.py` · `inspect_real_data_checks.py` · 저장소 꼴
   `check_deploy_screens.py` 는 인자를 빠뜨리면 저장소 `data\` 를 열어 권한 템플릿이 deny 로 막는다. DB 를 열지 않는 `--list` · `--check-summary`
-  만 따로 쳐도 된다. 6-3 a · b 를 묶음 밖에서 한 번 더 볼 때는 6-3 4) 의 사본 꼴 줄이다.
+  와 새 화면 판(아래 — `--ui web` 을 첫 인자로)만 따로 쳐도 된다. 6-3 a · b 를 묶음 밖에서 한 번 더 볼 때는 6-3 4) 의 사본 꼴 줄이다.
 
 ### 화면 확인 단계 — 블록 읽는 법
 
@@ -1560,6 +1560,8 @@ uv run --no-sync python scripts/run_deploy_checks.py --database "$e2e\data\capa_
 - 미기록 항목만 다시 볼 때는 6-3 4) c 의 사본 꼴 줄에 `--items <키>,<키>` 를 붙여 에이전트가 친다(`--list` 로 키를 본다).
 - **새 화면 판 · 지문 도구**(7장이 부를 때 — 이번 판 7장은 부르지 않는다, 7-46 ② · ③ 안함)도 사본만 받는 앱 산출 결과 보기라 에이전트가 친다
   (0장 (나) — 화면 확인 도구의 `--ui web` · 새 화면 사본 서버 `run_web_server.py` · 지문 도구 셋 `fp_screens.py` · `fp_api.py` · `fp_compare.py`).
+  화면 확인 도구는 저장소 꼴 줄에 `--ui web` 을 **첫 인자로** 두고 `--web-data-dir` 에 저장소 밖 사본 폴더를 준다(저장소 안은 스스로 거절한다) —
+  권한 템플릿은 그 꼴만 allow 하고 다른 차례(`--web-data-dir … --ui web`)는 지금 화면 꼴과 함께 deny 로 막는다.
   `fp_api.py` 는 연 DB 가 운영 자리인지 스스로 가리지 않아 권한 템플릿이 열지 않는다 — 칠 때마다 권한 창이 묻고, 사용자가 `--sim` · `--eq` 가
   사본(`$HOME\fp_work`)인지 읽고 승인한다. 결과 json(`$HOME\fp-*.json`)은 앱 API 의 응답이라 에이전트가 열어도 된다. 옮기는 것은 견줌 머리 한 줄과 끝 줄의 종료 코드 셋(`지문 종료 n; 뜨기 s/a` —
   실패면 덩이 id 와 대괄호 꼴 낱말, 멈춤이면 첫 `:` 앞 앞머리, Traceback 이면 예외 종류 이름)뿐이다(7-46 ③). 지문 대조 사본 폴더
@@ -1719,7 +1721,7 @@ $env:PYTHONPATH = "$e2e\src"; & $py -c "import capa_simulation.settings as s; pr
   종료 2 「DB 를 열지 못했습니다」). 그때는 2) 를 다시 한다. 전 리비전 계산은 여기서 하지 않는다 — 수 분이 걸리고 4-a 가 한다.
 - c 의 스크립트는 자식 앱에 사본 `src` 를 스스로 넣는다. 사본 앱을 손으로 띄우는 줄(1) 끝)도 `PYTHONPATH` 를 스스로 넣고 끝에 지운다.
 
-### 4) 확인 셋 — 7-0 이 정한 것만, 이 차례로
+### 4) 확인 넷 — 7-0 이 정한 것만, 이 차례로
 
 7-0 이 필수로 적은 것과 사용자가 고른 것만 한다(위). 차례를 지킨다 — a 는 사본 DB 를 읽기만 하고, b·c 는 사본 앱이
 마이그레이션을 걸 수 있어 사본을 바꾼다. 같은 사본 DB 를 동시에 열면 `duckdb.IOException` 이니 하나씩 돌린다.

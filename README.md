@@ -417,7 +417,7 @@ New-Item -ItemType Directory review -Force
 - 경계(2026-12-12 — 런북 0장): 출력이 개수 · ok/ng 뿐인 스크립트와 앱이 산출한 결과 보기는 에이전트가 직접 합니다 — 확인 묶음
   `run_deploy_checks.py`(런북 6-2)와 사본만 받는 스크립트(6-3 a · b · 새 화면 사본 서버 · 지문 도구 — `fp_api.py` 는 칠 때마다 묻는다)는 allow 입니다. 인자를 빠뜨리면 저장소
   `data/` 를 여는 단계 스크립트의 직접 줄(`inspect_real_data_checks.py` · `inspect_wf_division.py` · `inspect_db_counts.py` · 저장소 꼴
-  `check_deploy_screens.py`) · 버킷 명령 `sync_object_storage.py` · `duckdb` 즉석 연결은 deny 입니다(사용자가 고정한 auto 모드는 allow 가 없어도
+  `check_deploy_screens.py` — 새 화면 판 `--ui web` 만 allow) · 버킷 명령 `sync_object_storage.py` · `duckdb` 즉석 연결은 deny 입니다(사용자가 고정한 auto 모드는 allow 가 없어도
   통과시킬 수 있어서입니다). 버킷 명령처럼 자격 증명이 드는 줄은 사용자가 Claude 밖의 별도 PowerShell 창에서 칩니다. 압축본을 다시 세는
   `--check-summary` 와 화면 확인 `--list` 는 DB 를 열지 않습니다.
 - 사내 적용 세션은 기본 Sonnet 으로 띄웁니다. Opus 가 필요한 네 구간에서는 에이전트가 멈추고 `/model opus` 를 청합니다(런북 0-2).
@@ -830,11 +830,11 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 | `validate_duckdb_persistence.py` | Core Data 변환과 DuckDB 왕복 통합 검증(Windows·Excel·xlsb 필요) |
 | `compare_legacy_results.py` | 원천에 보존된 기존 결과와 신규 계산값을 대조해 요약·상세 CSV 를 만든다 |
 | **사내 실데이터 확인(읽기 전용 — 값은 찍지 않고 개수만)** | |
-| `inspect_real_data_checks.py` | 기존 결과 대조 분포(「계획 행으로 접음」 · 원천 집계 대비 달 비 · 원천 CUSTOM 종류 · Dummy 계열 행 · 업무 키 충돌 키밖 / 그 밖 · 부하 예외 선언 공정의 WF 경로 원천 대조 — 8-2P · 8-2K · 8-2E 포함)·원천 `RQ_REQB` 소요기준·설비 DB(공식 설비 시나리오 — 8-4 에 `0027` 이관 확인 줄·`0031` 가정 배치 차이·옛 코드 흔적)·BigDataQuery(런북은 이 블록을 부르지 않는다 — 꼭 필요하면 사외가 사용자에게 먼저 요청하고 사용자가 직접 돌린다)·HOME 월 축에서 빠지는 계획 달 수·「지금대로」 결정의 유병률(센서스 — 리비전 표 객체 칸의 값 종류 `8-10T` 포함)·기준 정보 편집 표 크기(큰 표 상한 대비 — 8-11)·남는 경로의 빈 칸으로 대당 Capa 가 멈춘 리비전의 꼴(원천 형제 · 부하 · 분포 — 8-12)을 재고, 끝에 리뷰 압축본에 옮길 「전송용 요약」(짧은 키와 수 + 확인 코드)을 찍는다(런북 8장 — 사내는 사용자가 별도 창에서 돌린다). `--check-summary <파일>` 은 DB 없이 옮겨 적은 압축본을 다시 센다 |
+| `inspect_real_data_checks.py` | 기존 결과 대조 분포(「계획 행으로 접음」 · 원천 집계 대비 달 비 · 원천 CUSTOM 종류 · Dummy 계열 행 · 업무 키 충돌 키밖 / 그 밖 · 부하 예외 선언 공정의 WF 경로 원천 대조 — 8-2P · 8-2K · 8-2E 포함)·원천 `RQ_REQB` 소요기준·설비 DB(공식 설비 시나리오 — 8-4 에 `0027` 이관 확인 줄·`0031` 가정 배치 차이·옛 코드 흔적)·BigDataQuery(런북은 이 블록을 부르지 않는다 — 꼭 필요하면 사외가 사용자에게 먼저 요청하고 사용자가 직접 돌린다)·HOME 월 축에서 빠지는 계획 달 수·「지금대로」 결정의 유병률(센서스 — 리비전 표 객체 칸의 값 종류 `8-10T` 포함)·기준 정보 편집 표 크기(큰 표 상한 대비 — 8-11)·남는 경로의 빈 칸으로 대당 Capa 가 멈춘 리비전의 꼴(원천 형제 · 부하 · 분포 — 8-12)을 재고, 끝에 리뷰 압축본에 옮길 「전송용 요약」(짧은 키와 수 + 확인 코드)을 찍는다(런북 8장 — 사내는 에이전트가 확인 묶음으로, 사용자 몫 블록만 사용자가). `--check-summary <파일>` 은 DB 없이 옮겨 적은 압축본을 다시 센다 |
 | `inspect_revision_calculations.py` | 모든 리비전의 Capa → 소요대수 → 확보율을 다시 돌린다(런북 6-3 a, `--database` 사본 필수 — 운영 DB 자리는 거절). 대당 Capa 가 기준정보 연결에서 멈추면 그 꼴(빈 값 · 연결값 없음 · 연결 키 중복 …)과 개수만 적는다. 공식버전 줄 뒤에 최신 공식 하나를 부하 예외 선언 켬 · 끔으로 셈해 견준 한 줄(바뀐 줄 · 그밖 다른키 · HOME Wafer 다른달)을 찍는다 |
-| `inspect_db_counts.py` | 런북 7-8 의 개수 세기 — 두 DB 의 마이그레이션 번호 · 표마다 행 수, Space 모듈 묶음(모듈 수 · 상자 · 바둑판), 두 DB 파일 크기 · 블록 · gzip 크기, 생산 계획 그리드 두 표(PKG PLAN · 수율)의 줄 · 달 · 칸 수와 본문 바이트, 모듈 묶음 안에서 같이 바뀌는 칸이 갈린 묶음 수를 한 줄씩 찍는다(`--only`, `--database` · `--equipment-database` 로 사본도, `--output` 으로 같은 출력을 UTF-8 파일에도 — 사내는 사용자가 별도 창에서 돌린다) |
-| `inspect_wf_division.py` | 기준정보·리비전의 `WF 구분` 값 분포를 센다(`--database` 로 사본도, `--output` 으로 같은 출력을 UTF-8 파일에도 — 사내는 사용자가 별도 창에서 돌린다) |
-| `inspect_source_csv.py` | 원천 웹 CSV 를 DB 등록 탭 「CSV 파일」 길과 같은 함수로 읽어 DB 사본에 같은 코드로 받아 둔 DB 원천과 견준다 — 원천 행 · 원천 해시 같음/다름 · 다시 파생한 16표의 정확 · 오차 안 · 다른 열 · CUSTOM 을 뺀 16표(`--database` 사본 필수 — 운영 DB 자리는 거절, `--csv` · `--output`, 값 · 코드 · 파일 이름 없이 끝에 「전송용 요약」 — 사내는 사용자가 별도 창에서 돌린다) |
+| `inspect_db_counts.py` | 런북 7-8 의 개수 세기 — 두 DB 의 마이그레이션 번호 · 표마다 행 수, Space 모듈 묶음(모듈 수 · 상자 · 바둑판), 두 DB 파일 크기 · 블록 · gzip 크기, 생산 계획 그리드 두 표(PKG PLAN · 수율)의 줄 · 달 · 칸 수와 본문 바이트, 모듈 묶음 안에서 같이 바뀌는 칸이 갈린 묶음 수를 한 줄씩 찍는다(`--only`, `--database` · `--equipment-database` 로 사본도, `--output` 으로 같은 출력을 UTF-8 파일에도 — 사내는 에이전트가 확인 묶음으로 돌린다) |
+| `inspect_wf_division.py` | 기준정보·리비전의 `WF 구분` 값 분포를 센다(`--database` 로 사본도, `--output` 으로 같은 출력을 UTF-8 파일에도 — 사내는 에이전트가 확인 묶음으로 돌린다) |
+| `inspect_source_csv.py` | 원천 웹 CSV 를 DB 등록 탭 「CSV 파일」 길과 같은 함수로 읽어 DB 사본에 같은 코드로 받아 둔 DB 원천과 견준다 — 원천 행 · 원천 해시 같음/다름 · 다시 파생한 16표의 정확 · 오차 안 · 다른 열 · CUSTOM 을 뺀 16표(`--database` 사본 필수 — 운영 DB 자리는 거절, `--csv` · `--output`, 값 · 코드 · 파일 이름 없이 끝에 「전송용 요약」 — 사내는 에이전트가 사본으로 돌린다) |
 | `inspect_top_remigration.py` | `Top` 재이관 마이그레이션의 전제를 잰다 |
 | `audit_top_remigration.py` | `0026` 적용 뒤 이관 결과의 오염·누락을 점검한다 |
 | `check_deploy_screens.py` | 런북 7장 화면 확인을 별도 포트 앱과 저장소 밖 Playwright 로 돌린다 |
