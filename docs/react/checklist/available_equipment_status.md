@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/available_equipment_status.py` · 주소 `available_equipment_status`
-- 항목 475(확신 상 56 · 중 260 · 하 159) · 화면에서 찾을 것이 있는 항목 326 · 손으로 볼 항목 100 · 찾을 것 1073(화면 글 · 요소 872)
+- 항목 476(확신 상 56 · 중 261 · 하 159) · 화면에서 찾을 것이 있는 항목 327 · 손으로 볼 항목 100 · 찾을 것 1077(화면 글 · 요소 876)
 - 기계용: [`available_equipment_status.json`](available_equipment_status.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -955,6 +955,11 @@
   - 같음 「EQ-01」 차례 — value · multiselect
 - [ ] 「엑셀·CSV로 한꺼번에」 거부 문구가 붙여넣은 설비명을 그대로 실어도 물결표가 취소선이 되지 않는다(`markdown_safe_tildes`) — 「없는~호기~X」·「NEW~01~」 글자 그대로. — `tests/test_equipment_master_tab_scenarios.py::test_import_refusals_keep_the_tildes_of_a_pasted_name` · 확신 중
   - 손으로 봄(위 문장으로)
+- [ ] 설비 마스터 탭은 저장본의 Main 설비 묶음 환산비 합을 점검해 상태 알림 `EQ-26`(확인 필요)을 낸다 — MOD-1 모듈 넷이 환산비를 비워(1 로 셈) 합 4. 자리에는 글을 두지 않고(알림창 · Alarm), 고칠 곳은 설비 마스터 탭 · 딸린 표는 그 묶음이다. 환산비를 0.25 넷으로 고친 저장본이 서면 해소다. — `tests/test_equipment_master_tab_scenarios.py::test_module_groups_whose_ratios_do_not_add_up_to_one_raise_a_check_alert` · 확신 중
+  - 같음 「합이 1 이 아닌 모듈 환산비 묶음 1개 — 설비 마스터 환산비 칸」 — short
+  - 보임 「MOD-1 4」 — full
+  - 같음 「설비 마스터」 — tab
+  - 안 보임 「환산비 묶음」
 - [ ] 가정 세션에서 시나리오 칸과 공통 칸을 고친 뒤 남이 그 시나리오에 저장해 낡은 세션이 됐다 — 일정이 바뀐 저장은 저장소가 늘 거부하므로 「저장하기 전에 고칠 것」 에 그 칸 수와 되돌리는 길을 싣고 저장을 막는다(예전에는 저장을 눌러야 「다른 사용자가 먼저 …」 로 공통 칸까지 거부되고 고칠 것 표시가 없었다). 시나리오 칸을 되돌리면 공통 칸은 저장된다. — `tests/test_equipment_master_tab_scenarios.py::test_scenario_cells_edited_before_the_session_went_stale_block_the_save_with_a_way_out` · 확신 중
   - 보임 「「저장 전 변경」 에서 되돌려야」 — help · errors · caption
   - 보임 「고쳐야 저장됩니다」

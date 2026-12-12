@@ -379,10 +379,10 @@
 - `src/capa_simulation/services/equipment_units.py` — 모듈 행을 설비 한 대로 묶는 `설비키`·`설비지분`과 소수 대수 표기,
   모듈 묶음 판정(`module_group_rows` · `parent_equipment` — `space_layout_edit` 가 같은 이름으로 다시 내보낸다)과 묶음 같이 쓰기
   계획(`plan_group_writes` → `GroupPlan` — 형제는 넘긴 표 전체, 한 번에 같은 묶음 · 칸에 다른 값이 오면 같이 바꾸지 않고
-  `split`, 같은 계획이 Main 설비 값을 바꾸는 줄은 같이 온 칸도 그 줄만(답 3-2 move), 잠금 · 값 다듬기는 호출부 몫)의 단일 정의다. 대수를 세는 곳은 행 수 대신 지분을 더한다. 모듈 묶음 환산비 경고는 줄 판정(`module_ratio_warning_rows`)과
-  문장(`module_group_warnings`)이 같은 판정·같은 문구 조각(`MODULE_RATIO_WARNING`)이다 — 검증 전 편집본도 받고, Main 설비를
-  적은 줄만 묶음으로 센다(설비명이 겹친 줄·설비명이 빈 줄은 묶음이 아니다). 화면 경고는 줄 판정 쪽(규칙 표 `module_ratio_default`
-  → 설비 마스터 표 칸 경고 표지)이다 — 문장 쪽은 개편 D 뒤 운영 호출자가 없고 시험만 부른다(TODO 2장 「다음 손볼 때」).
+  `split`, 같은 계획이 Main 설비 값을 바꾸는 줄은 같이 온 칸도 그 줄만(답 3-2 move), 잠금 · 값 다듬기는 호출부 몫)의 단일 정의다. 대수를 세는 곳은 행 수 대신 지분을 더한다. 묶음 환산비 점검 둘 — 모두 1 인 묶음(줄 판정 `module_ratio_warning_rows` ·
+  문장 `module_group_warnings` · 문구 `MODULE_RATIO_WARNING`, 화면은 규칙 표 `module_ratio_default` → 칸 경고, 문장은
+  시험만 — TODO 2장 「다음 손볼 때」)과 합이 1±0.01 밖인 묶음(`module_ratio_sum_groups` — 설비 마스터 탭 `EQ-26`)은 한 묶음
+  판정이다 — 검증 전 편집본도 받고 Main 설비를 적은 줄만 센다(설비명이 겹치거나 빈 줄은 뺀다).
 - `src/capa_simulation/services/undated_equipment.py` — 반입·Qual 일정이 비어 가용대수에 들지 못하는 신규 설비를 지분으로
   세고 「일정 미정 N대」 한 줄을 만든다(화면은 `simulation_cache.get_undated_equipment`).
 - `src/capa_simulation/services/schedule_confirmation.py` — 일정·실적·상태로 미확인·실적 누락·상태 갱신 필요를 고른다.

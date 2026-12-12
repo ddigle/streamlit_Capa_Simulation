@@ -13242,7 +13242,7 @@
      "layer": "바탕",
      "module": "alerts",
      "function": "state",
-     "sites": 9
+     "sites": 10
     },
     {
      "layer": "바탕",
@@ -13794,6 +13794,30 @@
      "layer": "서비스",
      "module": "services.equipment_units",
      "function": "format_unit_count",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.equipment_units",
+     "function": "module_ratio_sum_content",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.equipment_units",
+     "function": "module_ratio_sum_full",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.equipment_units",
+     "function": "module_ratio_sum_groups",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.equipment_units",
+     "function": "module_ratio_sum_mark",
      "sites": 1
     },
     {
@@ -15867,7 +15891,7 @@
      "layer": "바탕",
      "module": "alerts",
      "function": "state",
-     "sites": 12
+     "sites": 13
     },
     {
      "layer": "바탕",
@@ -16462,6 +16486,30 @@
      "module": "services.equipment_units",
      "function": "format_unit_count",
      "sites": 5
+    },
+    {
+     "layer": "서비스",
+     "module": "services.equipment_units",
+     "function": "module_ratio_sum_content",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.equipment_units",
+     "function": "module_ratio_sum_full",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.equipment_units",
+     "function": "module_ratio_sum_groups",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.equipment_units",
+     "function": "module_ratio_sum_mark",
+     "sites": 1
     },
     {
      "layer": "서비스",
