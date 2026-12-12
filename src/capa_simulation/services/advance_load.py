@@ -26,11 +26,13 @@ S.PKG 라인의 FRONT 공정은 B/O(Bond Out — CoW Bonder 스택인 Pre B/D·P
 
 이렇게 두면 FRONT 공정의 `계획 × 확보율` 로 구하는 Capa 는 정확히 그대로다. 선행 B/O 는 부하를 늘린
 것이지 설비를 늘린 것이 아니므로 Capa 가 움직이면 안 된다. 계획이 늘고 줄어드는 만큼 확보율만
-반비례로 움직인다. FRONT 밖 공정은 확보율이 그대로라, 그 공정이 B/N 인 달의
-`선행 반영 계획 × 확보율` 은 선행만큼 움직인다.
+반비례로 움직인다. FRONT 밖 공정은 확보율이 그대로라 그 행 확보율에 곱하지 않은 변동률을
+`Capa 변동률` 칸에 실어 둔다 — Capa 는 어느 공정이든 `계획 × 확보율 × Capa 변동률`
+(= 기존 계획 × 선행 전 확보율, `dashboard` 의 Capa 셈)이다. **선행은 B/N 순위만 바꿀 수 있고
+Capa 는 바꾸지 않는다.**
 
 변동률은 **화면이 지금 쓰고 있는 계획**을 기준으로 잰다. EDP 를 뺀 화면이면 뺀 계획이
-기준이다. 그래야 어느 상태에서든 FRONT 공정의 Capa 가 그대로이고, Density 의 증감이 입력한
+기준이다. 그래야 어느 상태에서든 Capa 가 그대로이고, Density 의 증감이 입력한
 선행 B/O 와 정확히 같아진다 — 사용자가 넣은 숫자를 화면에서 그대로 확인할 수 있어야 한다.
 """
 
@@ -58,6 +60,11 @@ ADVANCE_LOAD_ROW_LABEL = "선행 B/O"
 
 # 확보율 변동률을 거는 라인 그룹 — B/O 까지가 FRONT 다.
 ADVANCE_PROCESS_GROUP: Final = "FRONT"
+
+# 선행을 건 확보율 프레임의 행마다 그 행 확보율에 곱하지 않은 그 달 변동률(FRONT 공정 1, 그 밖은
+# 그 달 변동률). Capa 는 `계획 × 확보율 × 이 칸` 이라 어느 공정이 B/N 이어도 기존 계획 × 선행 전
+# 확보율이다.
+ADVANCE_CAPACITY_FACTOR_COLUMN: Final = "Capa 변동률"
 
 
 def advance_target_processes(assignments: Sequence[tuple[str, str]]) -> tuple[str, ...]:
@@ -183,12 +190,12 @@ def apply_advance_to_wafer(
     return result
 
 
-def _advance_scale(
+def _month_factor_and_targets(
     frame: pd.DataFrame,
     ratio: pd.DataFrame,
     processes: Collection[str],
-) -> pd.Series:
-    """행마다 곱할 변동률 — FRONT 공정(`processes` — 열쇠) 행만 그 달 변동률이고 나머지는 1 이다.
+) -> tuple[pd.Series, pd.Series]:
+    """행마다 (그 달 변동률, FRONT 공정(`processes` — 열쇠) 행인가).
 
     **변동률 표에 없는 달은 1 로 둔다.** 변동률은 월별 부하량에서 만드는데 확보율은 거기 없는 달을
     가질 수 있다 — 과거 구간을 공정별 확보율에만 넣고 월별 실적에는 넣지 않은 경우가 그렇다. 없는
@@ -200,7 +207,17 @@ def _advance_scale(
     keys = set(processes)
     names = frame["공정"]
     targeted = [value for value in names.dropna().unique() if process_group_key(value) in keys]
-    return scale.where(names.isin(targeted).to_numpy(dtype=bool), 1.0)
+    return scale, pd.Series(names.isin(targeted).to_numpy(dtype=bool), index=frame.index)
+
+
+def _advance_scale(
+    frame: pd.DataFrame,
+    ratio: pd.DataFrame,
+    processes: Collection[str],
+) -> pd.Series:
+    """행마다 곱할 변동률 — FRONT 공정 행만 그 달 변동률이고 나머지는 1 이다."""
+    scale, targeted = _month_factor_and_targets(frame, ratio, processes)
+    return scale.where(targeted, 1.0)
 
 
 def apply_advance_to_securement(
@@ -212,12 +229,15 @@ def apply_advance_to_securement(
     """FRONT 공정(`processes` — `advance_target_processes`)의 확보율에 그 달 변동률을 곱한다.
 
     다른 공정은 그대로라 한 달 안에서 곱하는 수가 공정마다 다르다 — **B/N 순위가 선행 입력에 따라
-    바뀔 수 있다.** 선행 전 B/N 은 선행 전 확보율로 따로 매긴다(되돌려 셈하지 않는다).
+    바뀔 수 있다.** 선행 전 B/N 은 선행 전 확보율로 따로 매긴다(되돌려 셈하지 않는다). 곱하지 않은
+    변동률은 `Capa 변동률` 칸에 싣는다 — 그 공정이 B/N 이어도 Capa 가 그대로다.
     """
     require_columns(securement_rate, ["생산계획년월", "공정", "확보율"], "확보율")
     result = securement_rate.copy()
-    scale = _advance_scale(result, ratio, processes)
+    month_scale, targeted = _month_factor_and_targets(result, ratio, processes)
+    scale = month_scale.where(targeted, 1.0)
     result["확보율"] = pd.to_numeric(result["확보율"], errors="coerce") * scale
+    result[ADVANCE_CAPACITY_FACTOR_COLUMN] = month_scale.where(~targeted, 1.0)
     # 확보율 보정이 남긴 **조정 전** 확보율도 같은 변동률로 옮긴다. 한쪽만 곱하면
     # 증감 영역이 선행 배율만큼 부풀거나 줄어 화면에서 조정량이 거짓으로 보인다.
     if "기준 확보율" in result.columns:

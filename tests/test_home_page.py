@@ -1217,11 +1217,12 @@ def test_with_edp_included_the_wafer_plan_reads_the_filtered_monthly_sum(
 def test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone(
     seeded_database: Path,
 ) -> None:
-    """선행은 물량을 앞으로 옮긴 것이라 FRONT 공정의 Capa 가 움직이면 안 된다.
+    """선행은 물량을 앞으로 옮긴 것이라 Capa 가 움직이면 안 된다.
 
     서비스 단위 시험이 있어도 페이지가 기존 계획과 선행 계획을 뒤바꿔 넘기거나 라인 그룹을 읽지
-    않으면 여기서만 드러난다. 그래서 모든 공정을 FRONT 로 두고 화면까지 통과한 Figure 값으로 다시
-    확인한다(변동률은 라인 그룹 FRONT 공정에만 곱한다).
+    않으면 여기서만 드러난다. 그래서 화면까지 통과한 Figure 값으로 두 극단을 다시 확인한다 — 라인
+    그룹을 하나도 저장하지 않아 어느 공정 확보율에도 변동률이 걸리지 않는 상태와 모든 공정이 FRONT
+    인 상태. 어느 쪽이든 B/N Capa 는 `기존 계획 × 선행 전 확보율` 그대로다.
     """
     import capa_simulation.settings as settings
     from capa_simulation.persistence.cache import (
@@ -1246,23 +1247,22 @@ def test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone(
         source="테스트",
     )
     clear_global_advance_load_cache()
-    repository.replace_global_process_group(
-        [(process, "FRONT") for process in processes], source="테스트"
-    )
-    clear_global_process_group_cache()
     try:
         app.session_state["home_show_advance"] = True
-        app.run()
+        for assignments in ([], [(process, "FRONT") for process in processes]):
+            repository.replace_global_process_group(assignments, source="테스트")
+            clear_global_process_group_cache()
+            app.run()
 
-        assert not list(app.exception)
-        after = _lob_traces(app)
-        # 계획은 넣은 만큼 정확히 늘고, 그 달의 Capa 는 그대로다.
-        assert after["Density"].y[0] == pytest.approx(first_month_density + 2.5)
-        assert after["B/N 공정"].y[0] == pytest.approx(first_month_capacity)
-        # 기존 계획은 표식·라벨 없는 점선으로 함께 남는다.
-        assert after["Density (선행 B/O 전)"].y[0] == pytest.approx(first_month_density)
-        assert after["Density (선행 B/O 전)"].mode == "lines"
-        assert after["Density (선행 B/O 전)"].line.dash == "dot"
+            assert not list(app.exception)
+            after = _lob_traces(app)
+            # 계획은 넣은 만큼 정확히 늘고, 그 달의 Capa 는 그대로다.
+            assert after["Density"].y[0] == pytest.approx(first_month_density + 2.5)
+            assert after["B/N 공정"].y[0] == pytest.approx(first_month_capacity), len(assignments)
+            # 기존 계획은 표식·라벨 없는 점선으로 함께 남는다.
+            assert after["Density (선행 B/O 전)"].y[0] == pytest.approx(first_month_density)
+            assert after["Density (선행 B/O 전)"].mode == "lines"
+            assert after["Density (선행 B/O 전)"].line.dash == "dot"
     finally:
         # 모듈 공용 DB 다. 뒤 시험이 선행 물량 없는 상태에서 출발하게 되돌린다.
         repository.replace_global_advance_load(
@@ -3509,8 +3509,9 @@ def test_an_unreadable_process_group_profile_only_leaves_the_group_row_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """그룹 대응을 읽지 못하면 그룹 줄이 서지 않을 뿐이다 — 팝업은 멈추지 않고 오류 표지도 없다
-    (계산 밖 보기 보조, DB 를 못 읽으면 HOME 본문이 먼저 알린다). 사이드바 「라인 그룹」 줄도 같다 —
-    앱 전체 회차의 읽기가 실패하면 줄째 빠지고 HOME 은 그대로 선다.
+    (선행 B/O 는 빈 대응처럼 어느 공정 확보율에도 걸리지 않고, DB 를 못 읽으면 HOME 본문이 먼저
+    알린다). 사이드바 「라인 그룹」 줄도 같다 — 앱 전체 회차의 읽기가 실패하면 줄째 빠지고 HOME 은
+    그대로 선다.
 
     대응을 저장해 두고 먼저 읽기가 되는 회차에 그룹 단추가 서는 것을 본 뒤 읽기를 실패로 바꾼다 —
     빈 대응과 갈라지게. 바꾼 읽기가 팝업을 여는 회차에 실제로 불렸는지도 센다."""

@@ -633,7 +633,7 @@
 - [ ] 선행은 물량을 앞으로 옮긴 것이라 Capa 가 움직이면 안 된다. — `tests/test_home_page.py::test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
   - 같음 「lines」
   - 같음 「dot」
-- [ ] 그룹 대응을 읽지 못하면 그룹 줄이 서지 않을 뿐이다 — 팝업은 멈추지 않고 오류 표지도 없다 (계산 밖 보기 보조, DB 를 못 읽으면 HOME 본문이 먼저 알린다). 사이드바 「라인 그룹」 줄도 같다 — 앱 전체 회차의 읽기가 실패하면 줄째 빠지고 HOME 은 그대로 선다. — `tests/test_home_page.py::test_an_unreadable_process_group_profile_only_leaves_the_group_row_out` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+- [ ] 그룹 대응을 읽지 못하면 그룹 줄이 서지 않을 뿐이다 — 팝업은 멈추지 않고 오류 표지도 없다 (선행 B/O 는 빈 대응처럼 어느 공정 확보율에도 걸리지 않고, DB 를 못 읽으면 HOME 본문이 먼저 알린다). 사이드바 「라인 그룹」 줄도 같다 — 앱 전체 회차의 읽기가 실패하면 줄째 빠지고 HOME 은 그대로 선다. — `tests/test_home_page.py::test_an_unreadable_process_group_profile_only_leaves_the_group_row_out` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
   - 같음 「FRONT」 차례 — label
   - 안 보임 「라인 그룹」 — value · caption · sidebar
 - [ ] GAP 이 꺼져 있으면 분류 칸과 월 칸의 글자가 같은 눈높이(행 한가운데)에 선다. — `tests/test_home_page.py::test_both_detail_columns_center_when_the_gap_toggle_is_off` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01

@@ -718,6 +718,36 @@ def test_more_than_four_line_class_buttons_ask_for_a_three_column_grid(
     assert row["columns"] == columns
 
 
+# --------------------------------------------------------------------------- 선행 B/O
+def test_the_advance_leaves_the_bottleneck_capa_alone_without_line_groups(scene: Scene) -> None:
+    """test_home_page::test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone 의 새 서버
+    몫 — 라인 그룹을 하나도 저장하지 않아 어느 공정 확보율에도 변동률이 걸리지 않는 극단에서 선행
+    B/O 를 켜면 Density 만 넣은 만큼 늘고 B/N Capa 막대는 그대로다(선행은 B/N 순위만 바꿀 수 있고
+    Capa 는 바꾸지 않는다)."""
+
+    def traces(blocks: dict[str, Any]) -> dict[str, Any]:
+        return {trace.get("name"): trace for trace in blocks["home/lob.months"]["data"]}
+
+    before = traces(_bootstrapped(scene))
+    label = str(before["Density"]["customdata"][0][0])
+    month = 200000 + int(label.replace(".", ""))
+    profile = json.loads(http(scene.app, "GET", "/api/v1/home/settings").body)["data"]
+    _post(
+        scene.app,
+        "/profiles/advance-load",
+        {
+            "months": [month],
+            "values": [2.5],
+            "expected_version": profile["advance_load"]["version"],
+        },
+        method="PUT",
+    )
+
+    after = traces(_blocks(scene.app, advance=1))
+    assert after["Density"]["y"][0] == pytest.approx(before["Density"]["y"][0] + 2.5)
+    assert after["B/N 공정"]["y"] == pytest.approx(before["B/N 공정"]["y"])
+
+
 # --------------------------------------------------------------------------- 그림 · 기준
 def test_the_lob_panel_border_closes_on_the_bottom_edge(scene: Scene) -> None:
     """test_home_page::test_the_lob_panel_border_closes_on_the_bottom_edge — 새 서버가 싣는 LOB

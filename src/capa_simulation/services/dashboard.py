@@ -4,6 +4,7 @@ from collections.abc import Collection, Sequence
 
 import pandas as pd
 
+from capa_simulation.services.advance_load import ADVANCE_CAPACITY_FACTOR_COLUMN
 from capa_simulation.services.display_order_scopes import (
     PAGE_PLAN,
     TAB_PKG_PLAN,
@@ -228,26 +229,30 @@ def build_production_lob_summary(
         how="left",
         validate="one_to_one",
     )
+    factor = (
+        [ADVANCE_CAPACITY_FACTOR_COLUMN] if _carries_capacity_factor(monthly_bottlenecks) else []
+    )
     result = result.merge(
-        monthly_bottlenecks[["생산계획년월", "확보율"]],
+        monthly_bottlenecks[["생산계획년월", "확보율", *factor]],
         on="생산계획년월",
         how="left",
         validate="one_to_one",
     )
-    result["Wafer Capa"] = result["Wafer 부하량"] * result["확보율"]
-    return result
+    result["Wafer Capa"] = result["Wafer 부하량"] * _capacity_rate(result, "확보율")
+    return result.drop(columns=factor)
 
 
 # 순위 파생이 **있을 때만** 함께 나르는 컬럼. 앞의 둘은 원래부터 상세 화면이 쓰던 것이고,
-# 뒤의 셋은 확보율 보정이 남긴 기준값이다. 증감 영역을 그리려면 조정 전 확보율이
+# 다음 셋은 확보율 보정이 남긴 기준값이다. 증감 영역을 그리려면 조정 전 확보율이
 # 필요하므로 순위 단계에서 잃어버리면 안 된다. `실행 비고` 는 자유 텍스트라 숫자 변환에서
-# 뺀다.
+# 뺀다. 끝은 선행 B/O 가 남긴 Capa 몫 변동률이다(`_capacity_rate`).
 BOTTLENECK_PASSTHROUGH_COLUMNS = (
     "가용대수",
     "소요대수",
     "기준 확보율",
     "확보율 증감",
     "실행 비고",
+    ADVANCE_CAPACITY_FACTOR_COLUMN,
 )
 BOTTLENECK_TEXT_PASSTHROUGH_COLUMNS = ("실행 비고",)
 
@@ -255,6 +260,23 @@ BOTTLENECK_TEXT_PASSTHROUGH_COLUMNS = ("실행 비고",)
 def _passthrough(frame: pd.DataFrame) -> list[str]:
     """그 프레임에 실제로 있는 패스스루 컬럼만."""
     return [column for column in BOTTLENECK_PASSTHROUGH_COLUMNS if column in frame.columns]
+
+
+def _capacity_rate(frame: pd.DataFrame, rate_column: str) -> pd.Series:
+    """Capa 를 내는 확보율 — 계획(선행 반영)에 곱하면 Capa 다.
+
+    선행 B/O 를 건 프레임은 그 행 확보율에 곱하지 않은 변동률(`Capa 변동률`)을 함께 곱해 어느 공정이
+    B/N 이어도 `기존 계획 × 선행 전 확보율` 이다 — 선행은 B/N 순위만 바꾸고 Capa 는 바꾸지 않는다.
+    칸이 없으면(선행 끔) 확보율 그대로다.
+    """
+    rate = frame[rate_column]
+    if not _carries_capacity_factor(frame):
+        return rate
+    return rate * frame[ADVANCE_CAPACITY_FACTOR_COLUMN].fillna(1.0)
+
+
+def _carries_capacity_factor(frame: pd.DataFrame) -> bool:
+    return ADVANCE_CAPACITY_FACTOR_COLUMN in frame.columns
 
 
 def unapplied_process_months(prepared: pd.DataFrame) -> pd.Series:
@@ -334,11 +356,11 @@ def build_bottleneck_capacity(
         how="left",
         validate="one_to_one",
     )
-    result["B/N Capa"] = result["부하량"] * result["확보율"]
+    result["B/N Capa"] = result["부하량"] * _capacity_rate(result, "확보율")
     if "기준 확보율" in result.columns:
         # 증감 영역은 조정 전 Capa 와의 차이로 그린다. 여기서 만들지 않으면 Figure 가
         # 부하량을 다시 들고 와 곱해야 한다.
-        result["기준 B/N Capa"] = result["부하량"] * result["기준 확보율"]
+        result["기준 B/N Capa"] = result["부하량"] * _capacity_rate(result, "기준 확보율")
     return result
 
 
@@ -358,9 +380,9 @@ def build_monthly_bottleneck_top5_from_ranking(
         how="inner",
         validate="many_to_one",
     )
-    result["B/N Capa"] = result["부하량"] * result["확보율"]
+    result["B/N Capa"] = result["부하량"] * _capacity_rate(result, "확보율")
     if "기준 확보율" in result.columns:
-        result["기준 B/N Capa"] = result["부하량"] * result["기준 확보율"]
+        result["기준 B/N Capa"] = result["부하량"] * _capacity_rate(result, "기준 확보율")
     if monthly_wafer is not None:
         wafer_required = ["생산계획년월", "Wafer 부하량"]
         require_columns(monthly_wafer, wafer_required, "월별 Wafer")
@@ -370,9 +392,11 @@ def build_monthly_bottleneck_top5_from_ranking(
             how="left",
             validate="many_to_one",
         )
-        result["Wafer Capa"] = result["Wafer 부하량"] * result["확보율"]
+        result["Wafer Capa"] = result["Wafer 부하량"] * _capacity_rate(result, "확보율")
         if "기준 확보율" in result.columns:
-            result["기준 Wafer Capa"] = result["Wafer 부하량"] * result["기준 확보율"]
+            result["기준 Wafer Capa"] = result["Wafer 부하량"] * _capacity_rate(
+                result, "기준 확보율"
+            )
     result["년월"] = result["생산계획년월"].map(_month_label)
     return result.reset_index(drop=True)
 
@@ -403,9 +427,9 @@ def build_monthly_bottleneck_details_from_ranking(
         how="left",
         validate="many_to_one",
     )
-    result["Wafer Capa"] = result["Wafer 부하량"] * result["확보율"]
+    result["Wafer Capa"] = result["Wafer 부하량"] * _capacity_rate(result, "확보율")
     if "기준 확보율" in result.columns:
-        result["기준 Wafer Capa"] = result["Wafer 부하량"] * result["기준 확보율"]
+        result["기준 Wafer Capa"] = result["Wafer 부하량"] * _capacity_rate(result, "기준 확보율")
     result["년월"] = result["생산계획년월"].map(_month_label)
     return result.reset_index(drop=True)
 

@@ -780,7 +780,7 @@ try:
     unapplied_advance_months: list[int] = []
     if show_advance:
         # 변동률은 **화면이 지금 쓰는 계획** 기준이다. EDP 를 뺀 화면이면 뺀 계획이
-        # 기준이라야 어느 상태에서든 FRONT 공정의 Capa 가 그대로이고 Density 증감이 입력값과 같다.
+        # 기준이라야 어느 상태에서든 Capa 가 그대로이고 Density 증감이 입력값과 같다.
         advance_ratio = build_advance_load_ratio(monthly_density, advance_profile.rows)
         unapplied_advance_months = unapplicable_advance_months(advance_ratio)
         monthly_density = apply_advance_to_density(monthly_density, advance_ratio)
