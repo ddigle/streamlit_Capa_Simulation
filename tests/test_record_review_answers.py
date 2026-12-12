@@ -6,7 +6,8 @@
 - 키 → 줄: `summary:` · `review:` 는 그 키 줄, `count:` 는 `7-8`, `screen:` 은 `A`, `admin:` 은
   `배포확인`, `review:판정` 은 stamp 로 시작하는 판정 줄. 줄이 없는 이름공간은 「줄 없음」.
 - 물음 · 안전 항목만 적고(이번 변경 · 걷음 · 합침은 뺌), 앞 판에 줄이 없으면 「다름」.
-- 접힌 줄(`8장 =<stamp> 키 …` · `키 =<stamp>`)은 가리킨 판 값으로 채우고, 못 채우면 「못 가름」.
+- 접힌 줄(`8장 =<stamp> 키 …` · `키 =<stamp>`)은 가리킨 판 값으로 채우고(stamp 없는 `키 =` 는
+  바로 앞 판), 못 채우면 「못 가름」.
 - 적는 것은 stamp · same 뿐이고 같은 stamp 는 갈아 쓰며 끝 `same_in_a_row` 개만 남긴다.
 - 세 번 이어 「같음」 이면 고르는 스크립트가 닫을 후보로 띄우고, `--keep` 뒤로는 다시 센다.
 """
@@ -179,6 +180,32 @@ def test_folds_fill_from_the_pointed_summary_or_stay_unresolved() -> None:
     report = recorder.record(registry, S3, third, second, [first])
     assert report.unresolved == []
     assert _answers(registry)["demo-ch8"] == [{"stamp": S3, "same": True}]
+
+
+def test_folds_without_a_stamp_point_to_the_summary_just_before() -> None:
+    """검산기(`--check-summary`)가 읽는 꼴 그대로 — stamp 없는 `<키> =` · `8-10 C11 =` 는 바로 앞
+    판이고, `8장 = <stamp> …` 처럼 `=` 뒤를 띄어 써도 접힌 줄이다."""
+    values = ("8-4s G0 · Y0 #12", "8-10 C11 3 = 빈칸 2 + 다른표기 1 #40", "8-12 걸림 0 #50")
+    first = recorder.parse_summary(_summary(S1, *values))
+    second = recorder.parse_summary(_summary(S2, "8-4s =", "8-10 C11 =", f"8장 = {S1} 8-12"))
+    third = recorder.parse_summary(_summary(S3, *values))
+    assert second.folds == {"8-4s": recorder.PRIOR, "8-10C11": recorder.PRIOR, "8-12": S1}
+    assert recorder.parse_summary(_summary(S3, "8장 = 8-4s 8-12")).folds == {
+        "8-4s": recorder.PRIOR,
+        "8-12": recorder.PRIOR,
+    }
+    names = ("demo-one", "demo-census", "demo-many")
+    keys = (["summary:8-4s"], ["summary:8-10C11"], ["summary:8-12"])
+    registry: dict[str, Any] = {
+        "repeat_answer": {"enabled": True, "same_in_a_row": 3},
+        "items": [_item(name, "guard", key) for name, key in zip(names, keys, strict=True)],
+    }
+    assert recorder.record(registry, S2, second, first).line().startswith("답 표지 3(같음 3 ·")
+    assert recorder.record(registry, S3, third, second).unresolved == list(names)
+    assert recorder.record(registry, S3, third, second, [first]).unresolved == []
+    assert _answers(registry) == {
+        name: [{"stamp": S2, "same": True}, {"stamp": S3, "same": True}] for name in names
+    }
 
 
 def test_missing_line_in_the_previous_summary_counts_as_different() -> None:
