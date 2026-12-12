@@ -3,7 +3,8 @@
 // (지금 표 도구 막대 찾기 — glide). 찾기 · 정렬 · 표 안 스크롤은 화면 값 칸에 두어 탭을 다녀와도 남는다.
 // CSV 는 서버가 지은 줄을 지금 정렬 차례로 잇는다(`csv` — 서버 창구 /tables/csv 가 그 화면 값 창구를 같은 머리로 다시 불러 원본
 // 프레임을 잡는다, 등급도 서버가 본다). 빈 표(줄 0)는 전체 화면만, 팝오버 · 창 안 표는 전체 화면이 없다(지금 Streamlit 과 같다).
-// 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6).
+// 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6). 높이 상한 표는 자기 칸 스크롤로,
+// 내용 높이 표는 창에 든 표 띠로 줄을 고른다(바깥 그릇이 굴러도 끝 줄까지 그린다).
 // 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 표본 줄(첫 아홉 + 끝 — 튀는 값 뺌) 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref, type RefObject } from 'react'
@@ -348,6 +349,48 @@ function rowLinkProps(
   }
 }
 
+/** 내용 높이 표의 그릴 줄 띠 — 창 위끝이 표 몸(머리 아래) 안으로 내려간 거리(줄 높이 단위로 접음)와 창 높이. 실제로 구르는 바깥
+ *  그릇이 몇 겹이든 보이는 줄은 창 안에 있으므로, 어느 그릇이 굴러도(창의 잡기 단계 scroll) · 창 · 표 크기가 바뀌어도 다시 잰다.
+ *  숨은 탭(넓이 0)은 재지 않는다. 같은 줄이면 값이 그대로라 다시 그리지 않는다. */
+function usePageRows(scroller: RefObject<HTMLDivElement | null>, on: boolean, headPx: number, rowPx: number): { top: number; view: number } {
+  const [top, setTop] = useState(0)
+  const [view, setView] = useState(() => (typeof window === 'undefined' ? 0 : window.innerHeight))
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!on || !element) return
+    const read = () => {
+      const box = element.getBoundingClientRect()
+      if (box.width === 0 && box.height === 0) return
+      setTop(Math.floor(Math.max(0, -(box.top + headPx)) / rowPx) * rowPx)
+      setView(window.innerHeight)
+    }
+    read()
+    window.addEventListener('scroll', read, { capture: true, passive: true })
+    window.addEventListener('resize', read)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read)
+    observer?.observe(element)
+    return () => {
+      window.removeEventListener('scroll', read, { capture: true })
+      window.removeEventListener('resize', read)
+      observer?.disconnect()
+    }
+  }, [scroller, on, headPx, rowPx])
+  return { top: on ? top : 0, view }
+}
+
+/** 표 칸 안 세로 띠(`top` — 칸 위끝에서 px, 높이 `height`)가 보이도록 바깥 스크롤 그릇을 안쪽부터 차례로 가장 적게 굴린다
+ *  (scrollIntoView block 'nearest' 와 같은 셈 — 그 줄이 아직 그려지지 않았어도 된다). */
+function revealBand(element: HTMLElement, top: number, height: number): void {
+  for (let owner = element.parentElement; owner; owner = owner.parentElement) {
+    const style = getComputedStyle(owner)
+    if (!/(auto|scroll|overlay)/.test(style.overflowY) || owner.scrollHeight <= owner.clientHeight) continue
+    const room = owner.getBoundingClientRect()
+    const bandTop = element.getBoundingClientRect().top + top
+    if (bandTop < room.top) owner.scrollTop -= room.top - bandTop
+    else if (bandTop + height > room.bottom) owner.scrollTop += Math.min(bandTop + height - room.bottom, bandTop - room.top)
+  }
+}
+
 export function DataTable(props: {
   screen: string
   name: string
@@ -471,10 +514,16 @@ export function DataTable(props: {
   const current = hits[hit] ?? hits[0]
   const virtual = order.length > VIRTUAL_FROM
   const maxHeight = table.height === 'content' ? undefined : table.height
+  // 내용 높이 표(높이 상한 없음 · 전체 화면 밖)는 자기 칸이 세로로 구르지 않는다 — 구르는 것은 바깥 그릇(본문 · 오른쪽 칸 · 팝업)이라
+  // 자기 scrollTop 은 늘 0 이다. 그 표는 창(viewport)에 든 표 몸 띠로 그릴 줄을 고른다(pageRows).
+  const ownScroll = maxHeight !== undefined || full
+  const pageRows = usePageRows(scroller, virtual && !ownScroll, headPx, rowPx)
   // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
-  const slice = virtual
-    ? rowWindow(order.length, scrollTop, (full && viewport ? viewport : (maxHeight ?? 560)) - headPx, rowPx)
-    : { start: 0, end: order.length }
+  const slice = !virtual
+    ? { start: 0, end: order.length }
+    : ownScroll
+      ? rowWindow(order.length, scrollTop, (full && viewport ? viewport : (maxHeight ?? 560)) - headPx, rowPx)
+      : rowWindow(order.length, pageRows.top, pageRows.view, rowPx)
   const empty = table.rows.length === 0
 
   // 보일 때마다(처음 · <Activity> 로 다시 보일 때) 적어 둔 표 안 스크롤로 되돌린다.
@@ -554,6 +603,11 @@ export function DataTable(props: {
     const element = scroller.current
     if (!target || !element) return
     const top = target.position * rowPx
+    // 내용 높이 표는 바깥 그릇들을 굴려 그 줄을 보인다(자기 칸은 세로로 구르지 않는다).
+    if (!ownScroll) {
+      revealBand(element, headPx + top, rowPx)
+      return
+    }
     const room = element.clientHeight - headPx
     if (top < element.scrollTop) element.scrollTop = top
     else if (top + rowPx > element.scrollTop + room) element.scrollTop = top + rowPx - room
