@@ -11,6 +11,7 @@ AppTest 는 같은 프로세스에서 스크립트를 실행하므로 스크립�
 import os
 import stat
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -168,6 +169,39 @@ def _no_operational_database_opened() -> Iterator[None]:
         places = ", ".join(sorted(set(_OPERATIONAL_OPENS)))
         _OPERATIONAL_OPENS.clear()
         pytest.fail(f"시험이 운영 DB 자리를 열려 했습니다(열지 않음): {places}", pytrace=False)
+
+
+# 새 서버가 기동 때 고른 DB 폴더(`api.app._SERVED`). 모듈 준비가 `use_data_dir` 로 tmp 폴더를 세우고
+# DB 경로만 되돌리면 표지는 남아, 뒤 모듈의 `database()` 가 저장소 `data/` 자리를 돌려준다(그 자리를
+# 연 시험이 위 문지기에 걸린다). 모듈 · 시험이 끝날 때 처음 값으로 되돌린다. 아직 import 하지 않은
+# 모듈은 건드리지 않는다 — Streamlit 쪽 시험의 import 범위를 바꾸지 않게.
+_SERVED_MODULE = "capa_simulation.api.app"
+
+
+def _served_snapshot() -> dict[str, str | None] | None:
+    module = sys.modules.get(_SERVED_MODULE)
+    return None if module is None else dict(module._SERVED)
+
+
+def _restore_served(saved: dict[str, str | None] | None) -> None:
+    module = sys.modules.get(_SERVED_MODULE)
+    if module is None:
+        return
+    module._SERVED.update(saved if saved is not None else dict.fromkeys(module._SERVED))
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _served_place_per_module() -> Iterator[None]:
+    saved = _served_snapshot()
+    yield
+    _restore_served(saved)
+
+
+@pytest.fixture(autouse=True)
+def _served_place_per_test() -> Iterator[None]:
+    saved = _served_snapshot()
+    yield
+    _restore_served(saved)
 
 
 @pytest.fixture(scope="session")
