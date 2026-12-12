@@ -49,6 +49,10 @@ export type AppState = {
    *  다시 불러와도 새 번호로 다시 열게 키에 싣는다. */
   editsGen: number
   bumpEdits: () => void
+  /** 시나리오 편집본(생산 계획 · 기준 정보)만 버린 횟수 — 「변경을 버리고 불러오기」 · 「편집 되돌리기」. 기준 정보 편집 표만 키에 싣는다
+   *  (설비 편집본은 그대로라 설비 마스터 · 가용설비 현황 적용 전 편집은 보통 불러오기처럼 남는다). */
+  bookGen: number
+  bumpBooks: () => void
   resolve: (revision: string | null, period: readonly [number, number]) => void
   /** 리비전 불러오기 — 고른 리비전과 그 프리셋 조회기간으로 바꾼다(지금 활성화 + 프리셋 적용). 불러오기 횟수(loads)를 올리고
    *  불러오면 풀 값(UPEH 가정 % — state/scenarioRelease.ts)을 푼다. */
@@ -90,6 +94,8 @@ export function createAppStore() {
     screenCommon: {},
     editsGen: 0,
     bumpEdits: () => set({ editsGen: get().editsGen + 1 }),
+    bookGen: 0,
+    bumpBooks: () => set({ bookGen: get().bookGen + 1 }),
     equipment: null,
     loads: 0,
     stopped: {},

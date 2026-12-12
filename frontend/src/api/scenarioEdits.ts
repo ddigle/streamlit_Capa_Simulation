@@ -78,10 +78,13 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return parsed.data
 }
 
-/** 그 탭의 두 책 편집본을 버린다 — 확인 칸을 체크한 불러오기가 리비전을 바꾸기 전에. 편집 화면 질의를 다시 열게 비운다. */
+/** 그 탭의 두 책 편집본을 버린다 — 확인 칸을 체크한 불러오기가 리비전을 바꾸기 전에 · 「편집 되돌리기」. 편집 화면 질의를 다시 열게
+ *  비운다. 설비 편집 세대(editsGen)는 올리지 않는다 — 서버는 설비 편집본을 버리지 않으므로 가용설비 현황의 적용 전 칸(설비 마스터)이
+ *  보통 불러오기처럼 남는다. 기준 정보 편집 표는 시나리오 편집본 세대(bookGen)로 다시 연다. */
 export async function discardScenarioEdits(queryClient: QueryClient): Promise<void> {
   await post<{ discarded: boolean }>('/scenario-edits/discard', {})
-  forgetEditCopies(queryClient)
+  appStore.getState().bumpBooks()
+  dropEditQueries(queryClient)
 }
 
 /** 리비전 프리셋에 실을 표준 목표 여섯 칸(B04 — 그 탭이 표준 목표 화면에서 푼 값, 열지 않았으면 null = 불러온 프리셋 그대로). */
