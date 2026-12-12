@@ -19,6 +19,7 @@ import { useAdminModules, type InlinePart } from '../internal_modules/api.ts'
 import { GradePreviewPopover } from './GradePreview.tsx'
 import { AccessListPanel } from './AccessList.tsx'
 import { SsoPanel } from './SsoStatus.tsx'
+import { DeployCheckPanel } from './DeployCheck.tsx'
 import { StartCheckPanel } from './StartCheck.tsx'
 import { Button, DiagnosticCopy, Expander, flash, Help, Notice, Popover, useFlashCodes } from './parts.tsx'
 import {
@@ -297,9 +298,10 @@ export default function AdminArea() {
           {(view.error instanceof ApiError ? view.error.detail : null) ?? '화면 값을 받지 못했습니다'}
         </div>
       ) : null}
-      {/* 차례(지금 app_pages/admin_area.py): 「서버 시작 점검」 → BigDataQuery 자동 로그인 → DB 동기화 → 통합인증 점검 →
-          접속 명단 → 탭. 시작 점검은 잠김이 정해진 뒤에만 묻는다(결과 파일이 없는 서버는 그리지 않는다). */}
+      {/* 차례(지금 app_pages/admin_area.py): 「서버 시작 점검」 → 「배포 확인」 → BigDataQuery 자동 로그인 → DB 동기화 → 통합인증
+          점검 → 접속 명단 → 탭. 시작 점검 · 배포 확인은 잠김이 정해진 뒤에만 묻는다(결과 파일이 없는 서버는 그리지 않는다). */}
       <StartCheckPanel enabled={Boolean(blocks) && !blocked()} />
+      <DeployCheckPanel enabled={Boolean(blocks) && !blocked()} />
       {sections?.bdq.visible ? <BdqPanel section={sections.bdq} /> : null}
       {sections?.sync.visible ? <SyncPanel section={sections.sync} /> : null}
       {sso?.visible ? <SsoPanel section={sso} onOpen={() => void ssoQuery.refetch()} /> : null}

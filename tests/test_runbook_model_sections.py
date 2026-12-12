@@ -1,14 +1,16 @@
-# Purpose: 사내 런북의 모델 구간 표지 · 7장 군살 규칙 · 그림 읽기 막기 권한이 서로 맞는지 본다.
+# Purpose: 사내 런북의 모델 구간 표지 · 7장 군살 규칙 · 그림 읽기를 걷은 권한이 서로 맞는지 본다.
 
 """런북 0-2 — 사내 적용은 기본 Sonnet 이고 Opus 구간 넷에서만 모델을 바꿔 달라고 한다(2026-11-03).
 
-구간 2(6-3 B 대행)와 6(9장 사내 탐색)은 그 일을 걷어(에이전트는 사내 DB 를 여는 코드를 치지 않는다 —
-런북 0장) 번호를 비워 둔다. 지난 리뷰의 `모델 sonnet <n>` 뜻이 바뀌지 않게 다시 매기지 않는다.
+구간 2(6-3 B 대행)와 6(9장 사내 탐색)은 번호를 비워 둔다 — 6 은 걷었고, 2 의 일(앱 결과 보기)은
+2026-12-12 경계로 되살렸지만 7장이 정한 항목대로 세는 일이라 Sonnet 이다(런북 0장 · 0-2). 지난 리뷰의
+`모델 sonnet <n>` 뜻이 바뀌지 않게 다시 매기지 않는다.
 
 Sonnet 은 구간을 스스로 가르지 않고 표지를 보고 멈춘다. 그래서 0-2 표의 구간 번호와 구간 머리의
 표지가 한 꼴 · 한 벌로 맞아야 하고, 표지는 표가 적은 자리에 서야 한다. 7장은 배포마다 다시 쓰이므로
 7장 머리의 표지와 「하지 않는 앞 배포 몫은 싣지 않는다」 규칙은 여기서 지킨다(`docs/TODO.md`
-「다음 배포 7장 쓰기 규칙」). 권한 템플릿의 그림 읽기 막기는 런북 0장 문장과 함께 본다.
+「다음 배포 7장 쓰기 규칙」). 권한 템플릿의 그림 읽기 막기는 걷었다(앱 화면 스크린샷은 에이전트가
+본다 — 런북 0장) — 문서들이 그렇게 말하는지 함께 본다.
 """
 
 import json
@@ -59,7 +61,7 @@ def test_the_model_section_sits_between_the_two_ways_and_chapter_one() -> None:
 
 
 def test_every_opus_section_has_one_marker_where_the_table_says() -> None:
-    """0-2 표의 구간 번호마다 표지가 한 번씩, 표가 적은 자리(그 머리 바로 아래)에 선다. 걷은 구간
+    """0-2 표의 구간 번호마다 표지가 한 번씩, 표가 적은 자리(그 머리 바로 아래)에 선다. 비운 구간
     2 · 6 은 표에도 표지에도 없고, 0-2 가 번호를 비워 둔 까닭을 적는다."""
     text = _text()
     model = _section(text, "## 0-2. ", "\n## 1. ")
@@ -121,29 +123,35 @@ def test_chapter_seven_keeps_no_section_it_says_not_to_do() -> None:
     assert "git 이력에 있다" in chapter
 
 
-def test_the_settings_template_denies_reading_pictures_inside_and_outside() -> None:
-    """그림 파일 `Read` 는 세션 폴더 아래(`**/`)와 파일 시스템 뿌리부터(`//**/`) 둘 다 막힌다 — 사내
-    사본 폴더는 저장소 밖이다. allow 의 `Read` 를 deny 가 이긴다."""
+def test_the_settings_template_no_longer_denies_reading_pictures() -> None:
+    """앱 화면 스크린샷은 앱이 산출한 결과라 에이전트가 본다(2026-12-12 — 런북 0장 (나)) — 그림
+    파일 `Read` deny 는 세션 폴더 아래(`**/`)에도 파일 시스템 뿌리부터(`//**/`)에도 없다. 데이터
+    폴더 읽기 막음은 그대로다."""
     permissions = json.loads(TEMPLATE.read_text(encoding="utf-8"))["permissions"]
     deny, allow = permissions["deny"], permissions["allow"]
 
     assert "Read" in allow
     for picture in PICTURES:
-        assert f"Read(**/*.{picture})" in deny, picture
-        assert f"Read(//**/*.{picture})" in deny, picture
+        assert f"Read(**/*.{picture})" not in deny, picture
+        assert f"Read(//**/*.{picture})" not in deny, picture
+    assert "Read(data/**)" in deny and "Read(//**/e2e_copy/**)" in deny
     assert not [rule for rule in allow if rule.startswith("Read(")]
 
 
 def test_the_documents_say_what_the_template_blocks() -> None:
     text = _text()
-    chapter_zero = _section(text, "## 0. ", "## 0-1. ")
-    assert "권한 템플릿이 그림 읽기를 막는다" in chapter_zero
-    assert "셸 · 파이썬으로 돌아가 열지 않는다" in chapter_zero
-    assert "그림 파일 읽기도 막는다" in " ".join(_section(text, "### 1-2. ", "### 1-3. ").split())
+    chapter_zero = " ".join(_section(text, "## 0. ", "## 0-1. ").split())
+    assert "**앱 화면 · 스크린샷은 에이전트가 봐도 된다**" in chapter_zero
+    assert "권한 템플릿의 그림 파일 읽기 막음은 이 결정으로 걷었다" in chapter_zero
+    assert "**실데이터 폴더 · 사본 폴더 · 백업 폴더는 열지 않는다**" in chapter_zero
+    permissions = " ".join(_section(text, "### 1-2. ", "### 1-3. ").split())
+    assert "그림 파일 읽기 막음은 걷었다" in permissions
     blocked = _section(text, "## 6. 막혔을 때", "## 6-1. ")
-    assert "| 그림 파일(png · jpg 등)을 `Read` 로 열려다 권한에 막힌다 |" in blocked
+    assert "| 앱 화면 스크린샷(png · jpg 등)을 `Read` 로 열려다 권한에 막힌다 |" in blocked
 
-    assert "그림 파일(png · jpg · jpeg · webp · gif · bmp)의 `Read`" in DUAL_ENV.read_text(
-        encoding="utf-8"
-    )
-    assert "실화면 그림 파일(png · jpg 등)을 `Read` 로 열지" in README.read_text(encoding="utf-8")
+    dual_env = " ".join(DUAL_ENV.read_text(encoding="utf-8").split())
+    assert "그림 파일 `Read` 막음은 걷었고" in dual_env
+    readme = README.read_text(encoding="utf-8")
+    assert "실화면 그림 파일(png · jpg 등)을 `Read` 로 열지" not in readme
+    template = " ".join("\n".join(json.loads(TEMPLATE.read_text(encoding="utf-8"))["_설명"]).split())
+    assert "그림 파일(png · jpg 등)의 `Read` 막음은 걷었습니다" in template

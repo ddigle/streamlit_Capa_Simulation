@@ -411,16 +411,15 @@ Copy-Item docs\internal_claude_settings.json .claude\settings.json
 New-Item -ItemType Directory review -Force
 ```
 
-- `.claude/settings.json` 은 사내 에이전트가 `review/` 밖을 고치지 못하게 막고, 실화면 그림 파일(png · jpg 등)을 `Read` 로 열지
-  못하게 막습니다. 실데이터 · 사본 · 백업 폴더(저장소 `data/` · `e2e_copy` · `capa-copy` · `deploy_backup`)도 `Read` · 셸의 읽는
-  꼴로 열지 못하게 막습니다. `review/` 는 리뷰 문서 자리이고, 에이전트가 읽는 사내 결과는 사용자가 준 `--output` 파일(이 폴더들
-  밖)뿐입니다.
-- 사내 DB 를 여는 스크립트(실데이터 확인 `inspect_real_data_checks.py` · `inspect_wf_division.py` · 7-8 개수 세기 `inspect_db_counts.py` · 원천 CSV 견줌 `inspect_source_csv.py` · 사본 점검 세 줄 — 런북 6-3 a · b 의
-  `inspect_revision_calculations.py` · `benchmark_home.py` · `benchmark_upeh_assumption.py` · 화면 확인 `check_deploy_screens.py` · 버킷 명령
-  `sync_object_storage.py`)는 템플릿에 allow 가 없고, 런북 꼴(`uv run --no-sync python scripts/…`)의 줄은 deny 로 막습니다(2026-11-11 — 사내 DB 를
-  Claude 가 읽지 않는다. 사용자가 고정한 auto 모드는 allow 가 없어도 묻지 않고 통과시킬 수 있어서입니다). 사용자가 Claude 밖의 별도 PowerShell
-  창에서 치고, 에이전트는 `--output` 파일만 읽습니다(런북 0장). 열어 둔 것은 압축본을 다시 세는 `inspect_real_data_checks.py --check-summary`(DB 를
-  열지 않는다) 하나이고, 화면 확인의 항목 목록 `--list` 는 deny 밖입니다.
+- `.claude/settings.json` 은 사내 에이전트가 `review/` 밖을 고치지 못하게 막고, 실데이터 · 사본 · 백업 폴더(저장소 `data/` · `e2e_copy` ·
+  `capa-copy` · `deploy_backup`)를 `Read` · 셸의 읽는 꼴로 열지 못하게 막습니다. `review/` 는 리뷰 문서 자리이고, 에이전트가 읽는 사내
+  결과는 스크립트가 쓴 `--output` 파일(이 폴더들 밖)과 앱 화면입니다.
+- 경계(2026-12-12 — 런북 0장): 출력이 개수 · ok/ng 뿐인 스크립트와 앱이 산출한 결과 보기는 에이전트가 직접 합니다 — 확인 묶음
+  `run_deploy_checks.py`(런북 6-2)와 사본만 받는 스크립트(6-3 a · b · 새 화면 사본 서버 · 지문 도구 — `fp_api.py` 는 칠 때마다 묻는다)는 allow 입니다. 인자를 빠뜨리면 저장소
+  `data/` 를 여는 단계 스크립트의 직접 줄(`inspect_real_data_checks.py` · `inspect_wf_division.py` · `inspect_db_counts.py` · 저장소 꼴
+  `check_deploy_screens.py` — 새 화면 판 `--ui web` 만 allow) · 버킷 명령 `sync_object_storage.py` · `duckdb` 즉석 연결은 deny 입니다(사용자가 고정한 auto 모드는 allow 가 없어도
+  통과시킬 수 있어서입니다). 버킷 명령처럼 자격 증명이 드는 줄은 사용자가 Claude 밖의 별도 PowerShell 창에서 칩니다. 압축본을 다시 세는
+  `--check-summary` 와 화면 확인 `--list` 는 DB 를 열지 않습니다.
 - 사내 적용 세션은 기본 Sonnet 으로 띄웁니다. Opus 가 필요한 네 구간에서는 에이전트가 멈추고 `/model opus` 를 청합니다(런북 0-2).
 - 둘 다 배포가 **보존**하므로 다음 ZIP 이 덮지 않습니다. 템플릿이 바뀌면 그때 다시 복사합니다.
 - 사내 에이전트 세션은 auto·bypass(권한 건너뛰기) 모드로 띄우지 않습니다 — 템플릿의 방어선은 사람이 승인 프롬프트를 읽는
@@ -813,7 +812,7 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 
 ## 보조 스크립트
 
-모두 저장소 루트에서 `.venv` 의 Python 으로 돌립니다. DB 를 여는 스크립트는 앱을 끄고 돌립니다 — 앱은 rerun 하는 동안만 DB 를 쥐어, 쉬는 앱 아래에서 돌면 잠금에 걸리지 않고 그 앱 화면을 막습니다. 런북 8장의 두 스크립트(`inspect_real_data_checks.py`·`inspect_wf_division.py`)와 7-8 의 `inspect_db_counts.py` 는 운영 DB 를 열기 전에 앱 프로세스를 보고 멈추고, `--database` 로 사본을 주면 앱을 보지 않습니다. 사본 전용인 `inspect_revision_calculations.py`·`inspect_source_csv.py`·`benchmark_home.py --data-dir` 는 운영 DB 자리(운영 DB 와 같은 파일 · 저장소 `data/` 아래 · git 저장소 안)를 거절합니다 — 사본은 저장소 밖에 둡니다. 확인 스크립트는 사본을 마이그레이션하지 않으므로 `0039`(CUSTOM 칸) 전 사본은 CUSTOM 키 표를 0039 와 같이 빈 값 표지(`-`)로 채워 읽고 `사본 0039 전` 한 줄을 찍습니다(`inspect_revision_calculations.py`·`inspect_real_data_checks.py`·`inspect_db_counts.py`·`compare_legacy_results.py` — `benchmark_upeh_assumption.py` 는 결과 JSON 의 `scenario_custom_filled`). 소요대수를 세는 셋(`inspect_revision_calculations.py`·`inspect_real_data_checks.py`·`benchmark_upeh_assumption.py`)은 앱처럼 사본의 지금 부하 예외 선언으로 세고 선언이 있으면 판 · 공정 수만 찍으며(공정 이름 없음), 선언 표가 없는 `0040` 전 사본은 빈 선언으로 세고 `사본 0040 전` 한 줄(6-3 b 는 `scenario_route_exceptions_missing`)을 남깁니다.
+모두 저장소 루트에서 `.venv` 의 Python 으로 돌립니다. DB 를 여는 스크립트는 앱을 끄고 돌립니다 — 앱은 rerun 하는 동안만 DB 를 쥐어, 쉬는 앱 아래에서 돌면 잠금에 걸리지 않고 그 앱 화면을 막습니다. 런북 8장 `inspect_real_data_checks.py` · 7-8 `inspect_db_counts.py` · WF 구분 확인 `inspect_wf_division.py` 는 운영 DB 를 열기 전에 앱 프로세스를 보고 멈추고, `--database` 로 사본을 주면 앱을 보지 않습니다. 사본 전용인 `inspect_revision_calculations.py`·`inspect_source_csv.py`·`benchmark_home.py --data-dir` 는 운영 DB 자리(운영 DB 와 같은 파일 · 저장소 `data/` 아래 · git 저장소 안)를 거절합니다 — 사본은 저장소 밖에 둡니다. 확인 스크립트는 사본을 마이그레이션하지 않으므로 `0039`(CUSTOM 칸) 전 사본은 CUSTOM 키 표를 0039 와 같이 빈 값 표지(`-`)로 채워 읽고 `사본 0039 전` 한 줄을 찍습니다(`inspect_revision_calculations.py`·`inspect_real_data_checks.py`·`inspect_db_counts.py`·`compare_legacy_results.py` — `benchmark_upeh_assumption.py` 는 결과 JSON 의 `scenario_custom_filled`). 소요대수를 세는 셋(`inspect_revision_calculations.py`·`inspect_real_data_checks.py`·`benchmark_upeh_assumption.py`)은 앱처럼 사본의 지금 부하 예외 선언으로 세고 선언이 있으면 판 · 공정 수만 찍으며(공정 이름 없음), 선언 표가 없는 `0040` 전 사본은 빈 선언으로 세고 `사본 0040 전` 한 줄(6-3 b 는 `scenario_route_exceptions_missing`)을 남깁니다.
 
 | 스크립트 | 하는 일 |
 |---|---|
@@ -831,14 +830,16 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 | `validate_duckdb_persistence.py` | Core Data 변환과 DuckDB 왕복 통합 검증(Windows·Excel·xlsb 필요) |
 | `compare_legacy_results.py` | 원천에 보존된 기존 결과와 신규 계산값을 대조해 요약·상세 CSV 를 만든다 |
 | **사내 실데이터 확인(읽기 전용 — 값은 찍지 않고 개수만)** | |
-| `inspect_real_data_checks.py` | 기존 결과 대조 분포(「계획 행으로 접음」 · 원천 집계 대비 달 비 · 원천 CUSTOM 종류 · Dummy 계열 행 · 업무 키 충돌 키밖 / 그 밖 · 부하 예외 선언 공정의 WF 경로 원천 대조 — 8-2P · 8-2K · 8-2E 포함)·원천 `RQ_REQB` 소요기준·설비 DB(공식 설비 시나리오 — 8-4 에 `0027` 이관 확인 줄·`0031` 가정 배치 차이·옛 코드 흔적)·BigDataQuery(런북은 이 블록을 부르지 않는다 — 꼭 필요하면 사외가 사용자에게 먼저 요청하고 사용자가 직접 돌린다)·HOME 월 축에서 빠지는 계획 달 수·「지금대로」 결정의 유병률(센서스 — 리비전 표 객체 칸의 값 종류 `8-10T` 포함)·기준 정보 편집 표 크기(큰 표 상한 대비 — 8-11)·남는 경로의 빈 칸으로 대당 Capa 가 멈춘 리비전의 꼴(원천 형제 · 부하 · 분포 — 8-12)을 재고, 끝에 리뷰 압축본에 옮길 「전송용 요약」(짧은 키와 수 + 확인 코드)을 찍는다(런북 8장 — 사내는 사용자가 별도 창에서 돌린다). `--check-summary <파일>` 은 DB 없이 옮겨 적은 압축본을 다시 센다 |
+| `inspect_real_data_checks.py` | 기존 결과 대조 분포(「계획 행으로 접음」 · 원천 집계 대비 달 비 · 원천 CUSTOM 종류 · Dummy 계열 행 · 업무 키 충돌 키밖 / 그 밖 · 부하 예외 선언 공정의 WF 경로 원천 대조 — 8-2P · 8-2K · 8-2E 포함)·원천 `RQ_REQB` 소요기준·설비 DB(공식 설비 시나리오 — 8-4 에 `0027` 이관 확인 줄·`0031` 가정 배치 차이·옛 코드 흔적)·BigDataQuery(런북은 이 블록을 부르지 않는다)·HOME 월 축에서 빠지는 계획 달 수·「지금대로」 결정의 유병률(센서스 — 리비전 표 객체 칸의 값 종류 `8-10T` 포함)·기준 정보 편집 표 크기(큰 표 상한 대비 — 8-11)·남는 경로의 빈 칸으로 대당 Capa 가 멈춘 리비전의 꼴(원천 형제 · 부하 · 분포 — 8-12)을 재고, 끝에 리뷰 압축본에 옮길 「전송용 요약」(짧은 키와 수 + 확인 코드)을 찍는다(런북 8장 — 사내는 확인 묶음, 8-2 만 사용자). `--check-summary <파일>` 은 DB 없이 옮겨 적은 압축본을 다시 센다 |
 | `inspect_revision_calculations.py` | 모든 리비전의 Capa → 소요대수 → 확보율을 다시 돌린다(런북 6-3 a, `--database` 사본 필수 — 운영 DB 자리는 거절). 대당 Capa 가 기준정보 연결에서 멈추면 그 꼴(빈 값 · 연결값 없음 · 연결 키 중복 …)과 개수만 적는다. 공식버전 줄 뒤에 최신 공식 하나를 부하 예외 선언 켬 · 끔으로 셈해 견준 한 줄(바뀐 줄 · 그밖 다른키 · HOME Wafer 다른달)을 찍는다 |
-| `inspect_db_counts.py` | 런북 7-8 의 개수 세기 — 두 DB 의 마이그레이션 번호 · 표마다 행 수, Space 모듈 묶음(모듈 수 · 상자 · 바둑판), 두 DB 파일 크기 · 블록 · gzip 크기, 생산 계획 그리드 두 표(PKG PLAN · 수율)의 줄 · 달 · 칸 수와 본문 바이트, 모듈 묶음 안에서 같이 바뀌는 칸이 갈린 묶음 수를 한 줄씩 찍는다(`--only`, `--database` · `--equipment-database` 로 사본도, `--output` 으로 같은 출력을 UTF-8 파일에도 — 사내는 사용자가 별도 창에서 돌린다) |
-| `inspect_wf_division.py` | 기준정보·리비전의 `WF 구분` 값 분포를 센다(`--database` 로 사본도, `--output` 으로 같은 출력을 UTF-8 파일에도 — 사내는 사용자가 별도 창에서 돌린다) |
-| `inspect_source_csv.py` | 원천 웹 CSV 를 DB 등록 탭 「CSV 파일」 길과 같은 함수로 읽어 DB 사본에 같은 코드로 받아 둔 DB 원천과 견준다 — 원천 행 · 원천 해시 같음/다름 · 다시 파생한 16표의 정확 · 오차 안 · 다른 열 · CUSTOM 을 뺀 16표(`--database` 사본 필수 — 운영 DB 자리는 거절, `--csv` · `--output`, 값 · 코드 · 파일 이름 없이 끝에 「전송용 요약」 — 사내는 사용자가 별도 창에서 돌린다) |
+| `inspect_db_counts.py` | 런북 7-8 의 개수 세기 — 두 DB 의 마이그레이션 번호 · 표마다 행 수, Space 모듈 묶음(모듈 수 · 상자 · 바둑판), 두 DB 파일 크기 · 블록 · gzip 크기, 생산 계획 그리드 두 표(PKG PLAN · 수율)의 줄 · 달 · 칸 수와 본문 바이트, 모듈 묶음 안에서 같이 바뀌는 칸이 갈린 묶음 수를 한 줄씩 찍는다(`--only`, `--database` · `--equipment-database` 로 사본도, `--output` 으로 UTF-8 파일에도) |
+| `inspect_wf_division.py` | 기준정보·리비전의 `WF 구분` 값 분포를 센다(`--database` 로 사본도, `--output` 으로 UTF-8 파일에도 — 정례 밖, WF 구분을 건드리는 배포만) |
+| `inspect_source_csv.py` | 원천 웹 CSV 를 DB 등록 탭 「CSV 파일」 길과 같은 함수로 읽어 DB 사본에 같은 코드로 받아 둔 DB 원천과 견준다 — 원천 행 · 원천 해시 같음/다름 · 다시 파생한 16표의 정확 · 오차 안 · 다른 열 · CUSTOM 을 뺀 16표(`--database` 사본 필수 — 운영 DB 자리는 거절, `--csv` · `--output`, 값 · 코드 · 파일 이름 없이 끝에 「전송용 요약」 — 사내는 에이전트가 사본으로 돌린다) |
 | `inspect_top_remigration.py` | `Top` 재이관 마이그레이션의 전제를 잰다 |
 | `audit_top_remigration.py` | `0026` 적용 뒤 이관 결과의 오염·누락을 점검한다 |
 | `check_deploy_screens.py` | 런북 7장 화면 확인을 별도 포트 앱과 저장소 밖 Playwright 로 돌린다 |
+| `run_deploy_checks.py` | 배포 확인 묶음 — 7-8 · 8장(8-2 뺌) · 6-3 · 화면 확인을 사본으로 돌려 요약에 모은다(`--steps` · `--list`, 운영 DB 자리 거절) |
+| `select_review_lines.py` | 리뷰 확인 줄 등록부와 앞 배포 뒤 변경으로 다음 7장 줄을 고른다(사외 — 런북 5장) |
 | **따라하기 가이드** | |
 | `build_page_guide.py` | 앱 사본을 띄워 가이드를 찍고 원고 · 덮어쓰기와 한 파일 HTML 로 묶는다(`--example` 합성 예시판 — 시드는 `generate_review_sample.py` · `--internal` 사내판(쉼), 결과는 저장소 밖) |
 | `check_page_guide.py` | 덮어쓰기 · 매개값 · 촬영 결과를 뼈대에 대 보고 리뷰 한 줄을 낸다(`--accepted` 로 검수 마친 판과 견줘 바뀐 자리만 `바뀜 n/N`, `--accept` 로 그 판을 쓴다) |
@@ -879,7 +880,7 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 | `docs/wsl_dev_environment.md` | 사외 개발 자리(데스크탑 WSL) 준비·명령·앱 띄우기·배포 |
 | `docs/review_sample.md` | 검수용 합성 샘플 — 만드는 법 · 만드는 것(시나리오 · 공식버전 · 설비 DB · 모듈 견본) · 이야기 칸 · 끝 점검 · 앱 띄우기 |
 | `docs/dual_env_workflow.md` | 사외·사내 두 환경의 역할과 작업 절차, 코드 밖 산출물(가이드는 사외 완성 — 사외 뼈대 · 사내 완성은 쉼), 리뷰 양식(사람이 옮겨 적는 압축본 `review/<stamp>.md` + 사내에 남는 전문 `.full.md`) |
-| `docs/internal_update_runbook.md` | 사내에서 배포 ZIP 을 받아 적용하는 한 번의 작업 런북 — 기본 Sonnet · Opus 구간 넷(0-2)·사내 DB 를 여는 줄은 사용자 별도 창(0장)·실 DB 사본 확인(6-3)·실데이터 확인(8장) 포함. 사내 탐색(9장)은 걷었고 따라하기 가이드 사내판 만들기(10장)는 쉼 |
+| `docs/internal_update_runbook.md` | 사내에서 배포 ZIP 을 받아 적용하는 한 번의 작업 런북 — 기본 Sonnet · Opus 구간 넷(0-2)·에이전트 직접 확인 경계(0장)·실 DB 사본 확인(6-3)·실데이터 확인(8장) 포함. 사내 탐색(9장)은 걷었고 따라하기 가이드 사내판 만들기(10장)는 쉼 |
 | `docs/bigdataquery_webide_setup.md` | 사내 WebIDE 에서 BigDataQuery 조회를 여는 설치·로그인·계정 · CUSTOM 원천 표 설정 |
 | `docs/sso_setup.md` | C-DEP 운영 서버의 통합인증(SSO) — 흐름·접속 명단·로그인 유지와 갱신·환경변수·서명 인증서·첫 배포 순서·진단 창구·가짜 IdP 로 개발 |
 | `docs/objectstore_setup.md` | 사내 오브젝트 스토리지 연동 절차 |
@@ -889,7 +890,7 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 | `docs/equipment_ui_codex_review.md` | 가용설비 현황 개편 후보안(검토 기록) |
 | `docs/module_guide.md` | 모듈 지침서 — 동료(담당자)의 에이전트가 받는 것. 자리·`module.json`·`module_api` v1·점검 규칙·Git 운영 |
 | `docs/module_colleague_guide.md` | 모듈 담당자(사람)용 안내서 — 비전문 동료가 읽는 쉬운 말 판. 할 수 있는 것·첫 지시·하루 흐름(가지 → PR)·에이전트에게 말하는 법·막힐 때. 규칙의 정본은 지침서. 한 파일 HTML 판은 `site/module-guide/index.html` |
-| `docs/internal_claude_settings.json` | 사내 `.claude/settings.json` 템플릿(6단계 — 배포 적용 에이전트용, 그림 파일 · 실데이터 · 사본 · 백업 폴더 읽기도 막는다) |
+| `docs/internal_claude_settings.json` | 사내 `.claude/settings.json` 템플릿(6단계 — 배포 적용 에이전트용, 실데이터 · 사본 · 백업 폴더 읽기도 막는다) |
 | `src/capa_simulation/guides/` | 화면별 `Guide` 원문(Markdown) |
 | `static/guides/howto/` | 따라하기 가이드 합성 예시판(한 파일 HTML — 뼈대는 `src/capa_simulation/guides/howto/`, 만들기는 `scripts/build_page_guide.py --example`) |
 | `config/data_contract.json` | Core Data 78컬럼 계약 |

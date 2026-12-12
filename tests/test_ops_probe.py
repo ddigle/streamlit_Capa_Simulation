@@ -158,6 +158,23 @@ def test_the_ring_keeps_the_latest_two_hundred_and_counts_all() -> None:
     assert ops_probe.total_hits() == ops_probe.RING_SIZE + 5
 
 
+def test_failures_are_counted_on_the_same_basis_as_the_total() -> None:
+    """뜬 뒤 실패 수(`total_failures`)는 뜬 뒤 수(`total_hits`)와 같은 바탕이다 — 고리에서 밀려난
+    실패도 남는다(「배포 확인」 탐침 칸 `검사 n건 실패 m`)."""
+    hit = ops_probe.ProbeHit(0.0, "GET", names.HEALTH_PATH, "kube-probe", None, "")
+    for status in (503, None):
+        ops_probe.note_hit(hit, status)
+    for _ in range(ops_probe.RING_SIZE):
+        ops_probe.note_hit(hit, 200)
+
+    assert ops_probe.total_hits() == ops_probe.RING_SIZE + 2
+    assert ops_probe.total_failures() == 2
+    assert not any(ops_probe.failed(item.status) for item in ops_probe.hits())
+
+    ops_probe.reset()
+    assert (ops_probe.total_hits(), ops_probe.total_failures()) == (0, 0)
+
+
 def test_groups_carry_the_median_interval_and_failures() -> None:
     base = 1_800_000_000.0
     found = [

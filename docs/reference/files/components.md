@@ -6,7 +6,7 @@
   만드는 단일 선언 지점이다. 페이지 추가·제목 변경·새 그룹은 여기서만 한다.
   - `PageSpec`·`SIDEBAR_GROUPS`·`SIDEBAR_SECTIONS`(`section.key` 가 컨테이너 key·CSS 선택자의 근거)·`ADMIN_AREA`·
     `ADMIN_BOX_PAGES`. 상태 접미는 `IMPLEMENTING_SUFFIX` 하나다 — 구현 중 화면은 머리 배지 없이 화면 탭 이름 곁 표지가
-    말한다(`show_status=False` — 코어 2026-11-09 보드 T8, 모듈 L0 · L1 화면 2026-11-10 보드 Q-5 · 창구 1.2). 원천
+    말한다(`show_status=False`). 원천
     미연결 화면은 `PageSpec.pending_source`(그 화면이 스위치 · 머리 띠 표지 · 탭 풍선에 주는 원천 이름)를 선언하고,
     `PageSpec.implementing`(라벨 `(구현중)` · 그 선언 · 만드는 중 선언 `in_progress` — Dynamic Capa 는 그룹 머리라 라벨에 달지
     않는다, 생산 진도 · 샘플 페이지 셋은 원천도 접미도 없어 `in_progress`)이 화면 탭 「구현중」 표지의, `pending_source` 가 머리 띠
@@ -26,8 +26,8 @@
 - `src/capa_simulation/module_registry.py` — 모듈(`modules/<id>/`) 찾기·`module.json` 검증·상태(켜짐·꺼짐·실패와 까닭). Streamlit 실행 문맥 없이 돌고 프로세스마다 한 번 찾는다(`discovered` — 키는 뿌리·끄는 환경변수). `scripts/check_module.py` 가 같은 검증을 쓴다. 모듈끼리 화면 이름이 겹치면 차례(order → id)가 뒤인 모듈 전체가 실패하고 까닭에 상대(코어 · 앞 모듈 id)를 적는다(`ModuleRecord.clash` — 점검은 앞 모듈에 M01 경고를 단다).
 - `src/capa_simulation/module_api.py` — 모듈이 import 하는 **유일한** 코어 창구 v1(문맥·키 접두·머리말·색, 코어 데이터 없음 — 창구
   1.1 부터 `page_header(description=)` 은 받기만 하고 그리지 않는다, 작은 결정 d1. 1.2 부터 `page_header` 는 L0 · L1 의 「구현중」
-  배지 줄도 그리지 않는다 — 화면 탭 표지가 말한다, 2026-11-10 보드 Q-5. 1.3 부터 바깥 자리 도우미 `query_bigdataquery` ·
-  `s3_upload` · `s3_download` 와 `BigDataQueryError` · `S3Result` · `S3_MAX_BYTES` — 2026-11-12 사용자 결정 「도우미 함수로」). 하위 호환으로만 바꾸며 `tests/test_module_api_surface.py` 가 겉면을 고정한다(12장 「코어 공개 창구 변경」).
+  배지 줄도 그리지 않는다 — 화면 탭 표지가 말한다. 1.3 부터 바깥 자리 도우미 `query_bigdataquery` ·
+  `s3_upload` · `s3_download` 와 `BigDataQueryError` · `S3Result` · `S3_MAX_BYTES`). 하위 호환으로만 바꾸며 `tests/test_module_api_surface.py` 가 겉면을 고정한다(12장 「코어 공개 창구 변경」).
 - `src/capa_simulation/module_helpers.py` — 창구 도우미의 속(모듈은 import 하지 않는다 — M06). BigDataQuery 는 앱과 같은 길
   (`load_bigdataquery_module` → `call_get_data`)로 묻고 실패 갈래를 `BigDataQueryError.kind` 로 옮긴다(기간 자리 `{start_date}` ·
   `{end_date}` 는 `str.replace` — 최대 366일). S3 는 `io/s3_small` 로 `modules/<id>/<이름>` 을 주고받는다(이름은 마디 넷 ·
@@ -37,7 +37,7 @@
 - `src/capa_simulation/korea_time.py` — 화면 · 알림 · 복사 글에 그리는 시각의 시각대 한 곳(`KST` — +09:00 고정 ·
   `kst_clock(시각대 붙은 시각 · UNIX 초, 꼴)` — 시각대 없는 시각은 `ValueError`, 먼 시각은 넘침을 그대로 올림). 표준 라이브러리만
   쓴다 — `audit/read.KST` · `auth/page_frame.KST` 는 이 상수 그대로다. 규칙은 8장 「화면 시각은 KST」.
-- `src/capa_simulation/notice_board.py` — 개발자가 보낸 공지 하나(2026-11-17 공지 보드 답 q-use — 프로세스 메모리 · 잠금 하나 ·
+- `src/capa_simulation/notice_board.py` — 개발자가 보낸 공지 하나(프로세스 메모리 · 잠금 하나 ·
   재시작하면 걷힘 · 서버 한 대 전제). `Notice`(짧은 무작위 id · 글 · 보낸 시각 · 끝 시각(KST) · 보낸 이 「개발자」 — `SENDER_LABEL`) · `current` · `revision`
   (보냄 · 거둠 · 끝남마다 오름) · `send`(갈음 · 같은 글 + 같은 끝은 한 번 · `expected` 대조는 잠금 안 — 어긋나면 `NoticeChanged`, `ended` 는 서 있던 공지가 없어졌는가(끝남 · 거둠) · 거짓이면 갈음) ·
   `withdraw`(그 id 일 때만) · `check`(빈 글 · 300자 넘음 · 끝 ≤ 지금 · 24시간 넘음은 `NoticeInvalid` — `ValueError`, `message` 는 미리 정한 글뿐이라 화면이 `str(exc)` 없이 싣는다) · `default_until`(지금 + 1시간 10분 올림) ·
@@ -105,7 +105,9 @@
   - `sidebar_expander`·`condition_card` 는 `key` + 상태 추적 `on_change` 로 펼침을 기억한다(`expanded=` 없음).
     조건 카드 key 는 `condition_card_<이름>` 이고 `sidebar_style.py` 가 그 접두어 하나로 서식을 건다.
   - 상자 여닫기는 9장 **여닫을 때 본문을 다시 돌리지 않는다**의 구현이다(`on_box_toggle`·`rerun_fragment_if_alone`·
-    `keeps_app_run_open`·`lowers_app_run`·`begin_app_run`). 진짜 프래그먼트 회차는 `tests/fragment_browser.py` 대역으로 돌린다. 「이번 상호작용에서
+    `keeps_app_run_open`·`lowers_app_run`·`begin_app_run`). `remembered_expander(lazy=True)` 는 편 동안만
+    짓는 상자, 여닫기는 제 프래그먼트만(`on_lazy_box_toggle`). 진짜 프래그먼트 회차는 `tests/fragment_browser.py` 대역으로
+    돌린다. 「이번 상호작용에서
     그 위젯만 바뀌었나」(`_only_this_widget_changed`)는 Components v2 부품의 트리거 모음 칸(1.63 `_make_trigger_id(<부품 id>,
     "events")` — `own_widget_ids`)도 그 위젯으로 센다 — 화면 탭 줄 고정·차례가 이 길로 페이지를 다시 돌리지 않는다(2026-11-02).
     내부 이름이 바뀌면 그 칸이 「다른 위젯」 으로 세어져 앱 전체 회차로 물러난다.
@@ -124,8 +126,7 @@
 - `src/capa_simulation/components/page_header.py` — 모든 페이지의 제목·상태 배지다(상태 접미는 사이드바
   라벨과 같은 문자열). **큰 제목은 키 칸(`PAGE_TITLE_KEY`)에 담아 화면에서만 sr-only 로 숨기고**(화면 탭 줄이 이름을
   말한다 — 2026-10-24) 인쇄·읽기 도구에 남긴다. 배지 줄을 그리는 화면은 지금 없다(`badges` 인자를 넘기는 화면도 없다) —
-  구현 중 화면은 배지 없이 화면 탭이 표지를 단다(`show_status=False` — 코어 2026-11-09 보드 T8, 모듈 L0 · L1 화면 2026-11-10
-  보드 Q-5). 화면 머리에 설명 줄을 두지 않고 소개는 그 화면 Guide 가 맡는다 — `description` 인자를 넘기는 자리는 없다(모듈
+  구현 중 화면은 배지 없이 화면 탭이 표지를 단다(`show_status=False`). 화면 머리에 설명 줄을 두지 않고 소개는 그 화면 Guide 가 맡는다 — `description` 인자를 넘기는 자리는 없다(모듈
   창구는 1.1 부터 받기만 하고, 필요 단축 일정 머리말은 Guide 첫 단락으로 — 6-11 d1 · g03), `tests/test_page_header_description.py`
   가 호출 자리를 맞댄다(2026-11-07 답 head-desc). `render_page_header_with_status` 는 진행
   표시 자리(`STATUS_SLOT_KEY` 안 `st.empty()`)를
@@ -814,8 +815,7 @@
     같은 출처·경로일 때 빠진 이름만 싣고 지금 주소의 값은 그대로 둔다. 단추를 눌러 바꿀 때(`syncParam`)는 지금 주소
     그대로다. node 로 스크립트 셋을 가짜 부모 창에서 돌리는 시험이 `tests/test_theme_reopen_link.py` 다.
   - 툴바 차례는 `TOOLBAR_BUTTON_ORDER` 한 벌(공정 칩 · 합성 샘플 · 「정본 아님」 · 변경 칩 · 「공지」 칩 · Guide · Alarm · Print ·
-    테마 — 2026-11-03, 2026-11-09 보드 C1 (라) · T8 로 맨 앞 둘을 더함, 2026-11-14 「앱 대신 뜨는 화면」 보드 d13 (가) 로 합성
-    샘플 다음에 「정본 아님」, 2026-11-17 공지 보드 답 q-look 으로 Guide 바로 왼쪽에 「공지」 칩. 공정 칩 `PROCESS_CHIP_ID` ·
+    테마. 공정 칩 `PROCESS_CHIP_ID` ·
     합성 샘플 `SAMPLE_MARK_ID` · 「정본 아님」 `CANON_MARK_ID` · 변경 칩 `CHANGES_CHIP_ID` · 「공지」 칩 `NOTICE_CHIP_ID` · Alarm
     `ALARM_BUTTON_ID` 는 알림 칸 JS 가 세운다), 선택자 상수(`TOOLBAR_SLOT`·`THEME_BUTTON_ID`·
     `SIDEBAR_HEADER_SLOT`)는 이 모듈 한 곳이다. iframe 내용은 회차마다 같아야 한다(`tests/test_theme_toggle.py`).
@@ -1057,6 +1057,10 @@
   - 테마 토큰이라 `app.py` 가 `theme.begin_run()` 뒤·부트스트랩 앞에서 매 회차 보낸다(`tests/test_accent_button_style.py`·
     `tests/test_app_navigation.py`). HOME 칠한 주요 Case 칩 · 라인 그룹 단추의 같은 색 규칙
     (`home_main_case_chips.pill_field_rules`)은 모양 규칙과 함께 둔다.
+- `src/capa_simulation/deploy_check.py` — Admin 「배포 확인」 한 줄(`배포확인 <칸>; …` — 칸 차례 `CELL_KEYS`). 두 입구
+  (`components/deploy_check_panel.py` · `api/start_check_view.deploy_check_view`)가 같은 줄을 받는다. 칸은 낱말 · 수 · 상태 · 초 ·
+  번호 · 영문 코드뿐이고(까닭 원문 · 시각 · 이름 · 경로 없음, 파일 값은 꼴이 어긋나면 `?`) 읽기만이다 — S3 · 탐침을 재지 않는다.
+  칸 함수는 재료를 받는 순수 함수, `collect_*` 는 늦게 들여 지금 프로세스에서 모으고 넘어지면 `<키> 모름`. 시험 `tests/test_deploy_check.py`.
 - `src/capa_simulation/deploy_stamp.py` — 사내 적용 기록(`.deploy/applied.json`)의 배포 번호 읽기. 앱 카드와 감사 기동이 같이
   쓰고, 그 번호를 붙인 앱 판(`deployed_app_version` — `settings.app_version`, 「1.0.<stamp>」 · 기록이 없으면 「1.0」)은 앱 카드 첫 줄 ·
   버킷 세대 포인터(`object_sync_engine` 의 `app_version`) · 도구 감사 줄(`audit/tool` 의 `ver`)이 같이 쓴다. 감사 기동은 `capa_server.py` 가 Streamlit 런타임 **전에** 부르므로 이 모듈은 `components` 를 import 하지 않는다 —
@@ -1064,10 +1068,10 @@
   화면에서 멈춘다. `tests/test_server_pre_runtime_imports.py` 가 진입점의 런타임 전 길을 지킨다.
 - `src/capa_simulation/components/app_credits.py` — 앱 이름·판과 개발 팀·문의처 두 줄을 모든 화면
   사이드바 바닥 카드(`APP_CREDITS_KEY`)로 보인다. 값의 근거는 `settings.py` 다. 첫 줄은 「<앱 이름> v1.0.<배포 번호>」(판 머리
-  `APP_VERSION` + 적용 기록의 배포 번호 — `settings.app_version`, 2026-11-24 정식판 요청)이고 적용 기록이 없는 사외 개발 PC 는
+  `APP_VERSION` + 적용 기록의 배포 번호 — `settings.app_version`)이고 적용 기록이 없는 사외 개발 PC 는
   「<앱 이름> v1.0 · 사외 개발」 이다. 문의처 메일은 사람을 가리키는 사내 값이라
   저장소에 없고 환경변수 `CAPA_APP_CONTACT_EMAIL`(`settings.app_contact_email()` — 부를 때마다 읽음, 사내 PC 사용자 환경변수 ·
-  C-DEP 환경변수 표)로만 받는다 — 비면 둘째 줄은 「개발 : <팀>」 만이다(2026-11-12 보드 답 ⑤-9). 통합인증 줄이 붙으면 캡션이
+  C-DEP 환경변수 표)로만 받는다 — 비면 둘째 줄은 「개발 : <팀>」 만이다. 통합인증 줄이 붙으면 캡션이
   원문 HTML 이므로 메일 꼴(`이름@도메인.최상위`)이 아닌 값은 비운 것과 같다. 시험은 `tests/conftest.py` 가
   그 환경변수를 지우고 돈다(필요한 시험만 `…@example.invalid` 를 넣는다). 통합인증이 켜진 서버는 셋째 줄
   「이름 · 부서 · 로그아웃」(`sso_identity.sso_credit_line`)이 붙고, 그 줄이 있을 때만 캡션을 `unsafe_allow_html` 로 그린다
@@ -1134,7 +1138,7 @@
   UI-DAT-10). 월 → 공정 → 양산구분이 앞이고 그 밖의 칸(제품정보 · 걸린 값)은 서비스 글 차례대로 값만 뒤에, 공정은 선택 상자와 같은
   판정(`unique_format_func`)으로 짓는다 — 표시명이 다른 공정의 원본 이름과 겹치면 「표시명 (원본)」 이고, 견주는 공정은 같은 예시
   묶음의 공정과 이 세션에 불러온 리비전의 보유 공정(`RQ_MODULE` 공정 — Admin `Proc Rename` 겹침 경고 `AD-06` 과 같은 범위,
-  `_owned_processes`)이다(2026-11-11 다음 배포 물음 보드 「F7 뒤 ③」 (나)). 보유 공정은 표시명이 있고 예시가 있을 때만 세션 칸에서
+  `_owned_processes`)이다. 보유 공정은 표시명이 있고 예시가 있을 때만 세션 칸에서
   읽고(DB 를 열지 않는다), 실행 문맥이 없거나 불러온 리비전이 없으면 예시 묶음 안에서만 가른다. 읽지 못한 예시(`nan` 따위 · dict
   아닌 목록 · 빈 목록)는 원문 그대로다. 물결표 막기보다 먼저 부른다. 마크다운 자리(알림 전문 · 풍선 · 거부 상자 · 결과 알림)로 가는 글은 `markdown_examples` 로
   짓는다 — 예시 칸 값(공정 표시명 · 원본 이름 · 그 밖의 칸 값)을 `literal_markdown` 으로 막고(표시명도 사람 글 — 9장) 글 전체의
@@ -1145,7 +1149,7 @@
   `_named_stop`. 공용 길은 표시명을 읽지도 받지도 않는다), 그물 `tests/test_stop_examples.py`. Space 「필요 단축」
   보기(`space_shortening_view`)의 멈춤 글은 표시명 없이 예시 행만 이 꼴이고 공정은 원본 이름이다(`bootstrap_error_message(labels=None,
   example_rows=True)`, 달 범위는 공용 길이 실은 `cause` 로 다시 짓는다 — `_original_name_stop`. 원본 공정소분류 길, 결정 D10 ·
-  `tests/test_process_label_boundaries.py` 그대로 — 2026-11-11 다음 배포 물음 보드 「F7 뒤 ①」 (다)).
+  `tests/test_process_label_boundaries.py` 그대로).
   가용설비 현황 비교의 알림 `EQ-08` 은 전문만 화면 꼴 평문이고 「원본 오류」 · 지문은 원문이다(`labels=None` — 표시명만 고쳐도 알림이
   다시 서지 않게)),
   `capacity_gate` 의 저장 · 지정 · 파생 저장 경고(`labels` 는 표시명을 내는 함수 — 끼울 오류 글이 있을 때만 부른다), 등록
@@ -1271,7 +1275,7 @@
 - `src/capa_simulation/components/grid_shared.py` (+ `grid_shared_assets/`) — 브라우저 표끼리 함께 쓰는 팔레트(`grid_palette`) · 받은 값 읽기(`state_value` · `outbox_value` · `outbox_mount`) · 자산 잇기(`joined_assets`) · 떠나기 조각 글(`leave_js`) · 묶음 길이(`batch_ms` — 개발 실행 줄 `CAPA_DEV_BATCH_MS` 덮어쓰기, 편집기 구역 끄개가 꺼지면 그보다 먼저 모든 편집기가 `ORDINARY_SEND_MS` 0.3초 — 시험 `tests/test_grid_shared_batch.py`). 조각은 `nav.js`(`<grid-nav>`) · `outbox.js`(`<grid-outbox>` — 보낼 목록 · `boxBusy`) · `dom.js` · `leave.js`(떠나기 신호 · 편집기 명부 · 구역 회차 표지 — 9장 「구역 회차 규칙」 R8, 시험 `tests/test_leave_assets.py`) · `cells.css`(칸 상태 차례 그대로 · 꺼진 단추를 감싼 칸의 풍선 `.emg-tip`) · `changes.css`. 등록이 없어 어디서 불러도 된다.
 - `src/capa_simulation/services/grid_outbox.py` — 출납 고르기(`pending_ops` · `MOUNT_LIMIT`)와 앞 세션 op 빼기(`this_session` — 두 표의 `base` 는 `세션 표지:나머지` 꼴이다) — 설비 마스터 표와 시나리오 목록 표가 함께 쓴다. op 의 뜻과 `base` 대조는 부르는 쪽 몫이다.
 - `src/capa_simulation/services/scenario_list_edits.py` — 시나리오 목록 관리의 순수 판정(streamlit · persistence 를 부르지 않는다): op 접기(`fold_ops` — `name` · `move` · `revert` · `open` · `pick`), 지금 저장본에 맞추기(`reconcile`), 막힘(`list_problems` — 규칙 글은 `ListRules` 로 받는다), 수 넷, 네 마운트 data(「점검」 칸 `checks_payload` — r · 리비전명 · 계산, 이름 고치기 없음), 저장 계획(`save_plan`) · 지문(`draft_fingerprint`).
-- `src/capa_simulation/components/scenario_input_check.py` — 목록 관리 「점검」 칸(2026-11-11 입력 점검 보드 답 q1 ~ q7). 이 칸 전용 리비전 표(`CHECKS_KEY` — 같은 `picked`, 「계산」 칸은 이 세션에서 센 리비전만 글 · 나머지 「—」 — 세션 칸 `CHECK_LABELS_KEY`, 부하 예외 선언 판이 바뀌면 버림 `CHECK_LABELS_ROUTE_KEY`) · 칸 머리 한 줄(「rN · 전체 기간 YY.MM–YY.MM」 — 기간은 계산이 본 달, 곧 계획과 달 축이 있는 계산 입력 표의 달을 합친 범위(`revision_input_check.calculation_period` · `capacity_gate.INPUT_CHECK_PERIOD_TABLES` — 2026-11-11 검토 보드 F5 (가))) · 묶음 줄(단계 · 이름 · 수 · 부제, 「행 보기」 · 「그 화면으로」, 펼침의 앞 칸 · 앞 행 · 「넓게 보기」 · 묶음 CSV)을 그린다. 멈춤 부제 풍선은 계산 멈춤 알림 전문이되 첫머리가 그 리비전 「rN」 이다(`calculation_stop_notice(place=)` — 입력 점검 검토 보드 F7 (나)). 셈은 고른 리비전 하나를 칸이 열린 회차에만(`capacity_gate.input_check_verdict`, 숨은 탭 회차는 세지 않음), 「그 화면으로」 는 콜백에서 고른 리비전을 불러온 뒤(미저장 편집이면 사이드바 팝업) 도착 칸을 적고 `page_tabs_state.queue_switch`(`tests/test_scenario_input_check.py`). 도착 탭 key 중 생산 계획 · 산출 결과 것은 그 화면과 함께 쓰는 `navigation` 한 벌(`LOAD_CONVERSION_TAB_KEY` · `CALCULATION_RESULT_TAB_KEY` — 세션 키 한 주인, `tests/test_session_key_collisions.py`)이고 탭 라벨은 화면 글과 시험이 맞댄다.
+- `src/capa_simulation/components/scenario_input_check.py` — 목록 관리 「점검」 칸. 이 칸 전용 리비전 표(`CHECKS_KEY` — 같은 `picked`, 「계산」 칸은 이 세션에서 센 리비전만 글 · 나머지 「—」 — 세션 칸 `CHECK_LABELS_KEY`, 부하 예외 선언 판이 바뀌면 버림 `CHECK_LABELS_ROUTE_KEY`) · 칸 머리 한 줄(「rN · 전체 기간 YY.MM–YY.MM」 — 기간은 계산이 본 달, 곧 계획과 달 축이 있는 계산 입력 표의 달을 합친 범위(`revision_input_check.calculation_period` · `capacity_gate.INPUT_CHECK_PERIOD_TABLES`)) · 묶음 줄(단계 · 이름 · 수 · 부제, 「행 보기」 · 「그 화면으로」, 펼침의 앞 칸 · 앞 행 · 「넓게 보기」 · 묶음 CSV)을 그린다. 멈춤 부제 풍선은 계산 멈춤 알림 전문이되 첫머리가 그 리비전 「rN」 이다(`calculation_stop_notice(place=)` — 입력 점검 검토 보드 F7 (나)). 셈은 고른 리비전 하나를 칸이 열린 회차에만(`capacity_gate.input_check_verdict`, 숨은 탭 회차는 세지 않음), 「그 화면으로」 는 콜백에서 고른 리비전을 불러온 뒤(미저장 편집이면 사이드바 팝업) 도착 칸을 적고 `page_tabs_state.queue_switch`(`tests/test_scenario_input_check.py`). 도착 탭 key 중 생산 계획 · 산출 결과 것은 그 화면과 함께 쓰는 `navigation` 한 벌(`LOAD_CONVERSION_TAB_KEY` · `CALCULATION_RESULT_TAB_KEY` — 세션 키 한 주인, `tests/test_session_key_collisions.py`)이고 탭 라벨은 화면 글과 시험이 맞댄다.
   「계산」 칸의 「확인 n」 은 수가 0 이 아닌 확인 필요 묶음 수다 — 측정률 1.0 가정은 들고, 등록 때 뺀 원천 행과 맨 아래 접힌 한 줄 「규칙대로 셈에서 뺀 것」(`RULES_TITLE` — 펼치면 두 표)은 들지 않는다. 「계산」 칸 글은 세션 칸에 리비전마다 두되 오래된 것부터 64개(`LABEL_MEMO_LIMIT`)를 넘으면 빼고, Density 환산만 멈춘 리비전도 멈춤 줄을 둔 채 뒤 묶음을 그대로 센다(`DENSITY_STOP_KEEPS_COUNTS`). 경로 묶음 머리 수는 소요대수에서 뺀 경로 가운데 PKG Buffer 밖을 뺀 전부이고, 부제 「그 가운데 부하가 붙은 경로 n」 은 머리 수가 0 이면 비운다. 내려받기는 묶음 CSV 하나뿐이고(전체 CSV 없음 — 파일은 원본 값, 화면은 공정 표시명 · 까닭 표시명 `REASON_LABELS`), 측정률 가정 줄은 행 목록 없이 표 · 경로 수 · 달 한 줄이다. 「그 화면으로」 도착지는 묶음마다 `arrival_for` 가 정하고(측정률 가정은 표가 하나면 기준 정보 그 종류, 둘이면 기준 정보 화면), 화면 탭 상한을 먼저 보며(`refused_at_tab_limit`), 수 0 · 셀 수 없음 · 갈 곳을 말하지 않는 멈춤에는 두지 않는다. HOME · Static Capa · 생산 계획 Guide 의 꼬리 글은 이 칸을 가리키고 저장된 리비전을 센다고 말한다.
 - `src/capa_simulation/components/scenario_list_state.py` — 목록 초안의 세션 칸(`load_draft` · `store_draft` · `list_has_edits` · `pending_count`)과 마운트 key · 목록 관리 두 칸의 편집기 구역 key(`LIST_SCOPE` — 「점검」 칸 콜백도 이 구역에서 올린다), 「목록 관리」 · 「점검」 글(`LIST_MODE` · `SIDE_CHECK` — 경고 탭 길과 화면 위젯이 함께 쓴다), 경고 줄 「그 화면으로」 를 누른 리비전 칸(`CHECK_TARGET_KEY` — 경고 줄이 대상 `CHECK_TARGET_KIND` 를 들고 다니다 알림 칸이 탭 길을 다 연 회차에 그 콜백이 `queue_check_target` 으로 적고, 같은 회차의 「점검」 칸 `scenario_management._aim_at_check_target` 이 한 번 꺼내 고른다 · 상세 칸 회차에는 꺼내지 않는다 · 사라진 시나리오는 버린다 · 쓰지 않고 남은 것은 다음 앱 전체 회차 앞에서 알림 칸이 버린다 `expire_check_target` — `CHECK_TARGET_FRESH_KEY`, 2026-11-11 다음 배포 물음 보드 F4 뒤 (a)). 등록이 없어 화면 탭 줄 · 변경 칩이 이것만 읽는다. 「저장 전 변경 n건」 배지는 `pending_count` 가 아니라 그 회차 칸의 수 셋을 더한 `scenario_management._ListView.pending`(`change_counts` — 순서는 옮긴 줄 수)이다.
 - `src/capa_simulation/components/scenario_list_grid.py` (+ `scenario_list_grid_assets/` HTML · CSS · JS) — 목록 관리 브라우저 표(Components v2, 그림자 DOM). 한 등록을 네 자리에 마운트한다 — 시나리오 표 `TABLE_KEY` · 리비전 표 `REVISIONS_KEY` · 저장 전 변경 `CHANGES_KEY` · 「점검」 칸 리비전 표 `CHECKS_KEY`(이름 고치기 없이 「계산」 칩 — 단계 색은 팔레트 `level-*`). 브라우저 → 서버는 상태 값 `outbox` 하나이고 트리거는 없다(`open` · `pick` 도 출납 — 리비전 줄을 누르고 바로 단추를 눌러도 그 리비전에 걸려야 한다). 칸을 쓰는 · 끄는 · 누르는 동안 돌아온 회차는 다시 그리지 않고 받은 data 만 든다(`canRepaint` — 입력칸을 다시 지으면 한글 조합이 깨지고, 누른 사이 줄을 다시 지으면 그 click 이 사라진다). 줄은 다 그리고 `content-visibility: auto`(편집 줄만 `visible`)다 — 끌기 · 낭독기 · `Ctrl+F` 가 깨지지 않는다. 이름 칸 손짓은 연 줄이면 편집, 아니면 먼저 연다. 시험 대역 `tests/scenario_list_fake.py`, 순수 구획 · 가짜 DOM 은 `tests/test_scenario_list_grid_assets.py`. 표 최소 폭은 칸 합이라 긴 이름이 값 칸을 밀지 않고(이름 · 공식버전 · 상태는 말줄임 + 칸 풍선), 리비전 표 높이는 값 줄 · 작업 줄 몫을 남긴다. 두 표 머리는 윗선이 같다 — 작업 줄 높이 + 아래 간격(CSS)이 오른쪽 칸 머리 높이 `SIDE_HEAD_PX` 와 같고, 고르기나 작업 줄이 접히면 시나리오 표 마운트가 둘의 크기를 지켜보며 높은 쪽에 맞춘다 — 오른쪽이 높으면 작업 줄 아래 간격을 늘리고, 작업 줄이 접혀 왼쪽이 높으면 오른쪽 칸 본문을 내린다(`data.side` · `headFit` — 공용 틀은 그대로, 내림은 본문 칸 인라인 `margin-top` 이고 표가 내려가면 거둔다. 접힘 · 쌓임은 CSS 값). 받은 data 에 보낼 op 를 얹은 화면 차례는 한 벌을 쓰고(`currentView` — 칸마다 접으면 누를수록 느려진다), 회차가 부른 다시 그리기는 스크롤을 끌고 가지 않으며(`preventScroll` — 키보드 손짓만 따라간다), 끝에 닿아 꺼지는 이동 단추는 감싼 칸이 초점 · 까닭 풍선을 받고, 저장 전 변경은 되돌린 줄의 초점을 다음 되돌리기로 넘긴다. 그리는 중의 focusout(`S.painting` — `paint` · `repaintCell`)은 부품 밖 이탈로 치지 않아 묶음을 끊지 않는다. 이름 · 차례 고침의 묶음 길이는 결정값 `LIST_SEND_MS` 를 data `sendMs` 로 넘긴다(`grid_shared.batch_ms` — 개발 실행 줄 `CAPA_DEV_BATCH_MS` 덮어쓰기). 깨끗한 편집본의 첫 고침(data `clean` — 화면 탭 점 · 변경 칩 · 떠나기 확인이 늦지 않게) · 줄 고르기 · 되돌리기 · 표 밖 누름 · 창 숨김 · 떠나기 신호는 묶지 않고, 네 마운트가 저마다 편집기 명부에 올라 보낼 것이 남았거나 ack 가 오지 않은 동안 busy 다(9장 「구역 회차 규칙」 R8 — `joinLeaving` · `boxBusy`). 줄 옮기기 단추(↑ · ↓ · ⤒)는 누를 때마다 회차가 돌지 않게 고침과 같은 묶음이다. 값만 보는 등급(data `readonly`)에게는 칸 고치기 · 손잡이 · 줄 옮기기 단추 · 「고친 칸 · 막힘」 범례를 그리지 않고(작업 줄은 머리 맞춤 자리라 빈 줄로 남는다) Alt+↑ ↓ 도 옮기지 않으며, 표 밑 「⌨ 키보드 조작」 풍선도 그 등급에게 서는 손짓(누르기 · 방향키 칸 옮기기 · Space · Enter 열기 — `KEYS_HELP_READONLY`)만 말한다 — 표 틀은 `mode` 와 값만 여부로 다시 짓는다(`builtKey` — 「이 등급으로 보기」 를 끝내면 같은 마운트에서 풀린다).
@@ -1880,7 +1884,7 @@
   쓰고, 나머지는 `data_error_mark.render_data_error`) ·
   `tab_name` / `open_tab_name`(표지의 `tab` — 아이콘 없는 탭 이름, 닫힌 탭이면 None 이라 그 회차에는 그 탭의 상태 알림을 내지
   않는다). 시험: `tests/test_state_alerts.py` · `tests/test_area_b_alerts.py`.
-- `src/capa_simulation/components/diagnostic_copy.py` — Admin 진단 펼침(서버 시작 점검 · 통합인증 점검 · DB 동기화)과 모듈 상태 팝오버의 글 전체를 한 번에 복사하는 단추와 그 글을
+- `src/capa_simulation/components/diagnostic_copy.py` — Admin 진단 펼침(서버 시작 점검 · 통합인증 점검 · DB 동기화)과 모듈 상태 팝오버의 글 전체를 한 번에 복사하는 단추(「배포 확인」 의 「한 줄 복사」 — `render_line_copy`)와 그 글을
   짓는 도우미다(UI-NTF-10). 브라우저 안에서 끝나 회차가 돌지 않고, 막히면 고른 글을 읽기 전용 칸으로 편다(`execCommand` 는 쓰지 않는다). 복사 글은 밖으로 나가는 글이라
   부르는 쪽이 리뷰에 옮기지 말아야 할 값을 싣지 않는다(`sso_status.status_text`, `container_start_check.report_text`). 접속 명단은 loginid 가 사람이라 복사 단추를 두지 않는다.
   접힌 진단 펼침의 이름 「개발자용 진단」 도 여기 한 곳이다(`ADMIN_DIAGNOSTIC_LABEL` — 앱 안의 코어 화면 오류 카드 · 앱 시작 실패 판 · 문지기 없이 뜬 앱 판이 함께 쓰고 셋 다 개발자 몫(`admin_view.developer_notes_visible`)에만 세워 서버 경로 · 원문 · 실행 명령을 싣는다. 로그인 전 시작 임시 화면은 누구나 펼치되 이름 · 수만 싣고(보드 d9 (가)) Streamlit 을 부르지 않아 그 `DIAGNOSTICS_SUMMARY` 는 로그인 화면 틀의 낱말(`auth/page_frame.DIAGNOSTIC_LABEL`)을 불러 쓰고 시험이 맞댄다. 통합인증 앱 밖 공통 틀(`auth/page_frame.DIAGNOSTIC_LABEL` — 설정 막힘 · 로그인 실패)도 누구나 펼치되 값 · 비밀값은 싣지 않는다 — 같은 이름을 시험이 맞댄다).

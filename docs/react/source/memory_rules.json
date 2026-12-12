@@ -831,7 +831,7 @@
   ],
   [
    "src/capa_simulation/sidebar_status.py",
-   "on_box_toggle",
+   "_remember_box",
    "B",
    "T",
    "사이드바 상자 펼침"

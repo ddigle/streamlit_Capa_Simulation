@@ -13,7 +13,8 @@ C-DEP 앞단 · 상태 검사 · 재시작의 값을 담당에게 묻는 대신 
   밖은 `OTHER_PATH`) · UA 꼴(`agent_kind` — 첫 낱말만) · 응답 코드(문지기의 302 · 401
   · 503 까지 보이게 바깥에 선다) · 보낸 곳. 보낸 곳(사내 주소)과 UA 꼴 그대로는 화면에만
   보이고, 복사 글 · 한 줄에는 보낸 곳 없이 UA 꼴을 알려진 검사기 이름(`PUBLIC_AGENTS`)이나
-  「기타」(`public_agent`)로 싣는다 — 사내 검사기 이름이 사외로 옮겨지지 않게. 디스크 ·
+  「기타」(`public_agent`)로 싣는다 — 사내 검사기 이름이 사외로 옮겨지지 않게. 뜬 뒤 수와
+  그 가운데 실패 수는 고리 밖에 따로 센다(`total_hits` · `total_failures`). 디스크 ·
   버킷에 쓰지 않는다 — 재시작하면 비고 다시 센다. 다른 요청은 머리만 한 번 훑고 넘긴다. 적다
   실패해도 삼킨다 — 앱 요청을 막지 않는다. 로그인 없이도 적히므로 누구나 고리를 채울 수 있다
   (값이 흐려질 뿐 — Guide 한계).
@@ -264,6 +265,7 @@ _LOCK = threading.Lock()
 _HITS: deque[ProbeHit] = deque(maxlen=RING_SIZE)
 _WAITS: deque[WaitRecord] = deque(maxlen=WAIT_RECORDS)
 _TOTAL = [0]
+_FAILED = [0]
 _TURN = [0]
 # 지금 기다리는 (차례, 탭 표지).
 _ACTIVE: list[tuple[int, str] | None] = [None]
@@ -278,6 +280,7 @@ def reset() -> None:
         _HITS.clear()
         _WAITS.clear()
         _TOTAL[0] = 0
+        _FAILED[0] = 0
         _TURN[0] = 0
         _ACTIVE[0] = None
 
@@ -339,6 +342,8 @@ def note_hit(hit: ProbeHit, status: int | None) -> None:
     with _LOCK:
         _HITS.append(ProbeHit(hit.at, hit.method, hit.path, hit.agent, status, hit.source))
         _TOTAL[0] += 1
+        if failed(status):
+            _FAILED[0] += 1
 
 
 def hits() -> tuple[ProbeHit, ...]:
@@ -350,6 +355,12 @@ def total_hits() -> int:
     """이 프로세스가 뜬 뒤 적은 수(고리에서 밀려난 것까지)."""
     with _LOCK:
         return _TOTAL[0]
+
+
+def total_failures() -> int:
+    """`total_hits` 가운데 실패(`failed`)로 친 수 — 같은 바탕(고리에서 밀려난 것까지)."""
+    with _LOCK:
+        return _FAILED[0]
 
 
 def failed(status: int | None) -> bool:

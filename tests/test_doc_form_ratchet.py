@@ -39,7 +39,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/rules/02-runtime-and-verification.md": {
-        "날짜": 8,
+        "날짜": 7,
         "사용자 결정": 3,
         "가지 이름": 0,
         "보드 답": 0,
@@ -75,14 +75,14 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 7,
     },
     "docs/rules/09-streamlit-implementation.md": {
-        "날짜": 146,
+        "날짜": 145,
         "사용자 결정": 10,
         "가지 이름": 0,
         "보드 답": 4,
     },
     "docs/rules/10-1-synthetic-local-data.md": {
-        "날짜": 22,
-        "사용자 결정": 9,
+        "날짜": 16,
+        "사용자 결정": 6,
         "가지 이름": 0,
         "보드 답": 0,
     },
@@ -116,7 +116,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "가지 이름": 0,
         "보드 답": 0,
     },
-    "docs/rules/15-runbook-writing.md": {"날짜": 7, "사용자 결정": 1, "가지 이름": 0, "보드 답": 0},
+    "docs/rules/15-runbook-writing.md": {"날짜": 0, "사용자 결정": 0, "가지 이름": 0, "보드 답": 0},
     "docs/rules/16-layers-and-boundaries.md": {
         "날짜": 5,
         "사용자 결정": 0,
@@ -124,16 +124,16 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/reference/files/app-and-ui.md": {
-        "날짜": 194,
+        "날짜": 184,
         "사용자 결정": 37,
         "가지 이름": 0,
-        "보드 답": 29,
+        "보드 답": 27,
     },
     "docs/reference/files/components.md": {
-        "날짜": 255,
-        "사용자 결정": 42,
+        "날짜": 238,
+        "사용자 결정": 41,
         "가지 이름": 0,
-        "보드 답": 15,
+        "보드 답": 11,
     },
     "docs/reference/files/input-and-state.md": {
         "날짜": 34,

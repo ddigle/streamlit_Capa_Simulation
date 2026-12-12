@@ -1,4 +1,5 @@
-# Purpose: Admin 진단 펼침 · 팝오버의 글 전체를 한 번에 복사하는 「복사」 단추와 글 도우미를 둔다.
+# Purpose: Admin 진단 펼침 · 팝오버의 글 전체를 한 번에 복사하는 「복사」 · 「한 줄 복사」 단추와
+# 글 도우미를 둔다.
 
 """진단 글 복사(설계 규칙 UI-NTF-10 — 확인 보드 AMB-19 (가)).
 
@@ -20,6 +21,10 @@ C-DEP 서버에는 셸도 로그도 없어 Admin 펼침(서버 시작 점검 · 
 그대로 붙이면 Excel 칸에 들어간다). **복사 글은 밖으로 나가는 글이다** — 부르는 쪽은 리뷰에 옮기지
 말아야 할 값을 싣지 않는다(통합인증 점검의 포털 등록값 셋 — `sso_status.status_text`, 서버 시작
 점검의 pip 출력 주소 — `container_start_check.report_text`).
+
+「한 줄 복사」(`render_line_copy`)는 리뷰 압축본에 그대로 옮길 한 줄(Admin 「배포 확인」 —
+`deploy_check`)을 읽기 전용 칸에 보이고 옆 단추로 가져가는 꼴이다(운영 탐침의 「한 줄 복사」 와 같은
+꼴). 클립보드 판정 구획(`// <diagnostic-copy>`)은 「복사」 와 함께 쓴다.
 """
 
 from __future__ import annotations
@@ -103,13 +108,13 @@ _CSS: Final = """
 }
 """
 
-_JS: Final = (
-    f"""
+_CONSTANTS_JS: Final = f"""
 const COPIED_MESSAGE = {COPIED_MESSAGE!r}
 const MANUAL_MESSAGE = {MANUAL_MESSAGE!r}
 const COPIED_MS = {_COPIED_MS}
 """
-    + """
+
+_COPY_TEXT_JS: Final = """
 // <diagnostic-copy>
 function copyText(win, nav, content, done, manual) {
   let clip = null
@@ -130,7 +135,12 @@ function copyText(win, nav, content, done, manual) {
   }
 }
 // </diagnostic-copy>
+"""
 
+_JS: Final = (
+    _CONSTANTS_JS
+    + _COPY_TEXT_JS
+    + """
 export default function ({ parentElement, data }) {
   const button = parentElement.querySelector('.capa-diag-copy-button')
   const state = parentElement.querySelector('.capa-diag-copy-state')
@@ -159,6 +169,105 @@ export default function ({ parentElement, data }) {
 
 _COPY = st.components.v2.component("capa_diagnostic_copy", html=_HTML, css=_CSS, js=_JS)
 
+LINE_COPY_LABEL: Final = "한 줄 복사"
+LINE_COPY_TITLE: Final = "리뷰 압축본에 옮길 한 줄을 복사합니다."
+LINE_TEXT_LABEL: Final = "알려 줄 한 줄"
+LINE_COMPONENT_KEY_PREFIX: Final = "capa_line_copy_"
+
+_LINE_HTML: Final = f"""
+<div class="capa-line-copy">
+  <textarea class="capa-line-copy-text" rows="2" readonly aria-label="{LINE_TEXT_LABEL}"></textarea>
+  <button type="button" class="capa-line-copy-button" title="{LINE_COPY_TITLE}">
+    {LINE_COPY_LABEL}
+  </button>
+  <span class="capa-line-copy-state" role="status"></span>
+</div>
+"""
+
+# 칸은 줄을 꺾어 한 줄 전체가 보이게 한다(`field-sizing` 이 되는 브라우저는 글 높이만큼 — 아니면 두
+# 줄 높이에 세로 굴림). 단추 치수는 「복사」 와 같다.
+_LINE_CSS: Final = """
+.capa-line-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.4rem 0.6rem;
+  font-size: 1rem;
+  color: var(--st-text-color);
+}
+.capa-line-copy-text {
+  flex: 1 1 24rem;
+  min-height: 2.5rem;
+  box-sizing: border-box;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+  color: inherit;
+  font-family: var(--st-code-font);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  resize: vertical;
+  field-sizing: content;
+}
+.capa-line-copy-button {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-button-radius);
+  background: var(--st-secondary-background-color);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.capa-line-copy-button:hover {
+  border-color: var(--st-primary-color);
+  color: var(--st-primary-color);
+}
+.capa-line-copy-button:focus-visible,
+.capa-line-copy-text:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
+}
+.capa-line-copy-state {
+  align-self: center;
+}
+.capa-line-copy-state:empty {
+  display: none;
+}
+"""
+
+_LINE_JS: Final = (
+    _CONSTANTS_JS
+    + _COPY_TEXT_JS
+    + """
+export default function ({ parentElement, data }) {
+  const text = parentElement.querySelector('.capa-line-copy-text')
+  const button = parentElement.querySelector('.capa-line-copy-button')
+  const state = parentElement.querySelector('.capa-line-copy-state')
+  const content = (data && data.text) || ''
+  text.value = content
+  const done = () => {
+    state.textContent = COPIED_MESSAGE
+    clearTimeout(state.__capaCopied)
+    state.__capaCopied = setTimeout(() => {
+      if (state.textContent === COPIED_MESSAGE) state.textContent = ''
+    }, COPIED_MS)
+  }
+  const manual = () => {
+    state.textContent = MANUAL_MESSAGE
+    text.focus({ preventScroll: true })
+    text.select()
+  }
+  button.onclick = () => copyText(window, navigator, content, done, manual)
+}
+"""
+)
+
+_LINE_COPY = st.components.v2.component(
+    "capa_line_copy", html=_LINE_HTML, css=_LINE_CSS, js=_LINE_JS
+)
+
 
 def plain_lines(lines: Iterable[str]) -> list[str]:
     """마크다운 줄 → 평문 줄(아이콘 · 코드 · 굵게 표지와 구두점 막음을 걷는다)."""
@@ -182,3 +291,8 @@ def diagnostic_text(title: str, *blocks: Sequence[str]) -> str:
 def render_diagnostic_copy(text: str, *, key: str) -> None:
     """「복사」 단추. 복사가 막힌 환경의 글 칸도 이 자리에 펴진다. `key` 는 펼침마다 다르다."""
     _COPY(key=f"{COMPONENT_KEY_PREFIX}{key}", data={"text": text})
+
+
+def render_line_copy(line: str, *, key: str) -> None:
+    """읽기 전용 한 줄 칸과 「한 줄 복사」 단추. 막히면 칸의 글을 고른 채 Ctrl+C 를 청한다."""
+    _LINE_COPY(key=f"{LINE_COMPONENT_KEY_PREFIX}{key}", data={"text": line})

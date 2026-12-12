@@ -577,6 +577,31 @@
   line-height: 1.4;
   resize: vertical;
 }
+/* 한 줄 복사(지금 diagnostic_copy 의 capa-line-copy) — 칸은 줄을 꺾어 한 줄 전체가 보인다(field-sizing 이 되는 브라우저는 글 높이만큼). */
+.adm-line-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 8px;
+}
+.adm-line-copy-text {
+  flex: 1 1 336px;
+  min-height: 35px;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+  color: inherit;
+  font-family: var(--st-code-font, 'Source Code Pro', ui-monospace, Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.4;
+  resize: vertical;
+  field-sizing: content;
+}
+.adm-line-copy > .adm-diag-copy-state {
+  align-self: center;
+}
 .adm-dialog {
   width: min(500px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);

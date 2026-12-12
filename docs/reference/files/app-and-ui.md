@@ -1030,21 +1030,20 @@
   늘 서는 입력 탭(공정 고르기 칸)이라 닫혀 있어도 그리고(닫힌 회차는 공용 프로필 캐시만 — 판 이력 표는 열린 회차에만), DB 를 열지 못하면 열린 회차에
   「데이터 Error」 마크가 선다. 서수로 부르는 앞 여섯(넷째 「부대공정」 · 여섯째 기록 탭 — `extra_process_admin.TAB_LABEL = ADMIN_AREA_TABS[3]`)이
   그대로이게 `ADMIN_AREA_TABS` 밖 상수이고 페이지는 `opened_tabs[-2]` 로 받는다.
-  맨 끝 「공지」(`navigation.ADMIN_AREA_NOTICE_TAB` — `components/notice_admin.py`, 2026-11-17 공지 보드 답 decided 2)는 Admin Area 를
+  맨 끝 「공지」(`navigation.ADMIN_AREA_NOTICE_TAB` — `components/notice_admin.py`)는 Admin Area 를
   여는 회차마다 서는 입력 탭이라 닫혀 있어도 늘 그리고, DB 를 쓰지 않아 DB 를 열기 앞에서 그린다.
   탭 묶음은 DB 를 열기 **앞**이다(설계 AU20) — DB 를 못 열면 DB 를 쓰는 탭 가운데 열린 탭 안에만 「데이터 Error」 마크(`AD-07`)가 서고
   기록 탭 · 공지 탭은 열린다. 사이드바는 `ADMIN_AREA` 선언(`ConditionTabs` — 앞 다섯 탭과 「부하 예외」(고르는 공정 목록이 활성 리비전 소요기준)만
   시나리오 줄, 기록 탭만 「기록 조건」 카드, 공지 탭은 둘 다 없음)을 읽는다. 셋째는 `components/source_quality.py`, 넷째는 `components/extra_process_admin.py`,
   다섯째는 `components/process_group_editor.py`(활성 시나리오 `RQ_MODULE` 이 줄 — 차례는 HOME 공정 필터와 같은 공용 표시순서(`get_display_ordered_values` — 규칙 오류면 이름 차례), 편집 표라 닫혀 있어도 그리고 닫힌 회차는 공용 프로필 캐시만, 저장 벽은 `home.settings`)를 그린다. 계산 알림을
-  모으는 탭은 두지 않는다 — 리비전마다 계산에서 빠진 행은 시나리오 관리 › 목록 관리 「점검」 이 센다(2026-11-11 입력 점검
-  보드 q7 — 탭과 탭 이름 곁 수 표지를 함께 걷었다, 설계 규칙 7-1).
+  모으는 탭은 두지 않는다 — 리비전마다 계산에서 빠진 행은 시나리오 관리 › 목록 관리 「점검」 이 센다(설계 규칙 7-1).
   - 앞 두 탭(입력 폼)은 늘 그린다. `원천 품질`(위젯 없는 표 — 원천 읽기에 캐시가 없다)과 `부대공정`(편집기 초안은 세션에
     남는다 — 판 이력 읽기에 캐시가 없다)은 닫혀 있으면 건너뛴다(`tab_is_hidden`, `tests/test_admin_area_page.py`) — 둘이
     Admin 회차의 DB 읽기라 열린 회차에만 DuckDB 를 연다. 조건 패널은 시나리오 줄만 선다.
   - 두 편집 탭의 붙여넣기 팝업 칸은 페이지에 하나(`components/admin_dialog.py`, 값 `PASTE_DIALOG` 가 탭을 가른다)다.
     「서버 시작 점검」 의 「토큰 넣기」 팝업(`components/bdq_token_admin.py` — 호스트 `DialogHost`)도 같은 칸을 값으로 쓴다.
   - 탭 위에는 C-DEP CD 서버에서만 「서버 시작 점검」 펼침(`components/container_start_check.py`)이 선다. 바로 뒤
-    「운영 탐침」(`components/ops_probe_panel.py` — 진입 파일로 뜬 서버의 실제 개발자만), 그 뒤 `managed` + 키 서버면 「BDQ 자동 로그인」(`components/bdq_login_admin.py`),
+    「배포 확인」(`components/deploy_check_panel.py` — 같은 보임), 그 뒤 「운영 탐침」(`components/ops_probe_panel.py` — 진입 파일로 뜬 서버의 실제 개발자만), 그 뒤 `managed` + 키 서버면 「BDQ 자동 로그인」(`components/bdq_login_admin.py`),
     그 뒤 `managed` 서버면 「DB 동기화」 펼침
     (`components/object_sync_status.py`), 그 뒤에 「통합인증 점검」 펼침(`components/sso_status.py`)이 선다 — 켜짐 · 막힘이거나 `APP_ENV=prod` 면(꺼짐이어도 「주소를 아는 사람은 누구나 들어옵니다」
     캡션과 「켜면 막힐 문제」) 그리고, 꺼짐이고 운영이 아니면 그리지 않는다. 알릴 조건(서버 시작 결과 없음 · 못 읽음 · 실패한 단계 `AD-01` — 아래 `container_start_check.py`,
@@ -1864,8 +1863,7 @@
   - 문장은 `capacity_gate`·자동 갱신이 모두 시나리오 전체 기간(`FULL_SCOPE`)으로 쓴다 — HOME 에는 띄우지
     않는다. 목록 관리 「점검」 은 이 문장을 쓰지 않고 같은 셈의 묶음 수 · 행을 보인다 — 그래서 저장 · 지정 · 복제 · 자동 갱신
     경고의 끝 문장(`REQUIRED_LIST_NOTE`)과 「그 화면으로」(`REQUIRED_TAB_GOTO`)가 그 칸을 가리키고 경고를 낸
-    자리가 그 리비전을 경고 줄에 싣는다(`required_check_target` → `queue_flash(target=)` — 2026-11-11 검토 보드 F4 (나) · 다음 배포 물음
-    보드 F4 뒤 (a): 줄이 들고 다녀 누를 때마다 그 줄의 리비전, 손으로 연 「점검」 은 고름을 옮기지 않는다 — 9장 「알림 칸」 의 대상). 경로 쪽 `소요대수 제외 기준정보` 와 따로 둔다. 계획을 고친 사람이 「고쳤는데 수가 안 바뀐다」 고 헷갈리지
+    자리가 그 리비전을 경고 줄에 싣는다(`required_check_target` → `queue_flash(target=)` — 줄이 들고 다녀 누를 때마다 그 줄의 리비전, 손으로 연 「점검」 은 고름을 옮기지 않는다 — 9장 「알림 칸」 의 대상). 경로 쪽 `소요대수 제외 기준정보` 와 따로 둔다. 계획을 고친 사람이 「고쳤는데 수가 안 바뀐다」 고 헷갈리지
     않게 화면 세 자리도 같은 셈의 **상태 알림**이다(2026-11-03 결정 보드 D2 (나) — 자리에 그리지 않는다): 생산 계획 PKG PLAN
     적용 알림이 서는 회차(쓰기 알림 표지 창의 다시 그리기 포함)의 `ST-04`(`FULL_SCOPE`, `get_full_capacity_outcome` —
     HOME·산출 결과가 같은 결과를 쓴다. 셈은 PKG PLAN 편집표를 그린 **뒤**에 하고 스피너는 그 알림 칸에 선다 — 앞에서 하면 그
@@ -1904,14 +1902,12 @@
   환경변수(`CD_ONLY_ENVIRONMENT`)가 앱에 있으면 「결과 없음」 펼침으로 스크립트가 돌지 않았거나 결과를 쓰지 못했음을
   알린다(`missing_report_notice`). 파일은 있는데 읽지 못하면(빈 파일·JSON 아님·모르는 꼴 — `report_file_exists`)
   환경변수와 상관없이 「결과 파일을 읽지 못함」 펼침이다(`UNREADABLE_REPORT_NOTICE` — BigDataQuery 안내도 같은 글). 회차마다 그 작은 JSON 만 읽고 DB 를 열지 않는다.
-  시작 점검 개발자 알림 `AD-01`(`render_start_check_alert` — `app.py` 가 토큰 알림 앞에서 모든 화면 회차에 부른다, 2026-11-14 「앱 대신 뜨는
-  화면」 보드 카드 p2-sync 「AD-01 범위를 넓힘」)은 결과 없음 · 못 읽음 · 실패한 단계(`failed_start_steps` — 토큰 줄은 `AD-10` 몫이라 뺀다 —
+  시작 점검 개발자 알림 `AD-01`(`render_start_check_alert` — `app.py` 가 토큰 알림 앞에서 모든 화면 회차에 부른다)은 결과 없음 · 못 읽음 · 실패한 단계(`failed_start_steps` — 토큰 줄은 `AD-10` 몫이라 뺀다 —
   와 지금 설정에서 실패한 단계 `live_failed_steps` — 표 차례로 CUSTOM 원천 표 환경변수가 없거나 꼴이 틀림 · DuckDB 메모리 한도 칸이 틀림)를
   개발자 몫(`admin_view.developer_notes_visible`)에 조치 알림으로 낸다 — 지문은 (제목, 실패 단계 이름들), 「그 화면으로」 는 Admin Area 의 이 펼침까지(줄이 대상을 들고 가 다른 화면에서 눌려도 연다 — `open_start_check` · 알림 칸 받는 쪽 `start_check`, 설계 규칙 UI-NAV-01). 결과 파일도
   CD 전용 환경변수도 없는 프로세스(`start_check_alert_possible` — 프로세스 동안 그대로)는 Streamlit 호출이 없다. Admin 펼침은 이 알림을 따로
   내지 않는다.
-  BigDataQuery 토큰 실패 개발자 알림 `AD-10`(`render_token_alert` — `app.py` 가 동기화 알림 곁에서 모든 화면 회차에 부른다, 2026-11-12 리뷰
-  202611111500 보드 N8 (가))도 여기다 — 결과 파일이 있는 서버(C-DEP)에서만 부르고(없으면 Streamlit 호출 0), 시작 점검 토큰 줄 「실패」 나
+  BigDataQuery 토큰 실패 개발자 알림 `AD-10`(`render_token_alert` — `app.py` 가 동기화 알림 곁에서 모든 화면 회차에 부른다)도 여기다 — 결과 파일이 있는 서버(C-DEP)에서만 부르고(없으면 Streamlit 호출 0), 시작 점검 토큰 줄 「실패」 나
   어댑터의 프로세스 표지(`company_bigdataquery_adapter.last_query_failed_on_token` — 조회가 토큰 갈래로 실패하면 서고 조회가 성공하면
   내린다, 예약 스레드도 같은 값을 쓴다)가 있으면 개발자(`sso_identity.viewer_is_developer` — 통합인증이 켜짐이 아니면 아무도 아니다) 회차에
   조치 알림으로 선다. 지문은 그 두 참거짓뿐이고 「그 화면으로」 는 Admin Area 다. 만료 전에 미리 갱신하지 않는다 — 대신 C-DEP 자동 로그인(2026-11-16 사용자 결정
@@ -1932,7 +1928,7 @@
   (`managed` + 키) 저장된 계정이 없으면 Admin Area 「BDQ 자동 로그인」 에 계정 넣기다(`bdq_token_admin.AUTO_LOGIN_FIX`), 저장된 계정이
   있으면(정상 · 멈춤) 그 자리에서 다시 넣기(곧바로 새 토큰 — `RELOGIN_FIX`)를 먼저, 「토큰 넣기」 를 그다음으로 적는다. 같은 함수 끝에서 만료 알림
   `AD-11`(`bdq_token_admin.expiry_alert_note` — 자동 로그인이 서 있는 동안은 해소)과 자동 로그인 멈춤 알림 `AD-23`(`login_stop_note` —
-  개발자 회차, 지문은 (멈춘 까닭, 멈춘 시각), 「그 화면으로」 Admin Area 「BDQ 자동 로그인」 펼침까지 — 대상 `bdq_login`, 다시 넣어 성공하면 풀린다 — 2026-11-16 결정 D3 · D4.
+  개발자 회차, 지문은 (멈춘 까닭, 멈춘 시각), 「그 화면으로」 Admin Area 「BDQ 자동 로그인」 펼침까지 — 대상 `bdq_login`, 다시 넣어 성공하면 풀린다.
   하위 프로세스가 표지 없이 끝난 멈춤(`bdq_login.UNCONFIRMED_REJECT_REASONS` — `no_marker`)은 짧은 글이 「… 멈춤 — 로그인 확인 못 함」 이고
   전문이 비밀번호가 틀렸는지 모른다는 것과 진단 줄을 먼저 말한다),
   보내기 전 끊김이 다시 시도 상한을 넘긴 멈춤(`cut_limit`)은 짧은 글이 「… 멈춤 — 다시 시도 3/3 끊김」 이고 전문이 계정 잠김이 아니라
@@ -1953,6 +1949,10 @@
   `tests/test_bdq_login_alerts.py` · `tests/test_bdq_login_stop_alert_flow.py`(실제 개발자 쿠키 · 조회 중 멈춤 · 재시작 뒤 멈춤 · 같은 회차).
 - `src/capa_simulation/ops_probe.py` — 운영 탐침 서버 몫. 문지기 바깥 감싸개가 상태 검사로 보이는 요청을 메모리 고리에 적고, 창구 넷 `/capa/diag/*`(기다림 · 머리 · 웹소켓 · 표지)은 실제 개발자만 연다. 시험 `tests/test_ops_probe.py`.
 - `src/capa_simulation/components/ops_probe_panel.py` — Admin 「운영 탐침」 — 검사 표 · 이미지 판 · 서버가 본 기다림 · 브라우저 재기 셋(끊김 · 머리 · CI/CD 지켜보기)과 압축 한 줄.
+- `src/capa_simulation/components/deploy_check_panel.py` — Admin 「배포 확인」 펼침 — `deploy_check.deploy_check_line` 한 줄(입구 `streamlit`)과
+  「한 줄 복사」(`diagnostic_copy.render_line_copy`)뿐이다. 편 동안만 짓는다(키 붙은 프래그먼트 안 `lazy` 상자 — 접힌 회차는 DB 를
+  열지 않고 여닫기는 그 프래그먼트만). 새 화면 짝은
+  `api/start_check_view.deploy_check_view`, 시험 `tests/test_deploy_check.py`.
 - `src/capa_simulation/components/memory_diagnostic.py` — Admin 「서버 시작 점검」 의 메모리 값 줄과 표 끝 「DuckDB 메모리 한도」 줄(사내
   리뷰 202611162130 사외요청 3). 값 줄은 「**메모리 지금** · RSS · 최고 · 세션 연결 n · 전체 n ·
   cache_data」(읽는 자리는 모듈 설명 — 내부 API 는 감싸 무엇이 나도 「모름」), 「**cgroup 메모리 지금** · 사용 · 한도 · events high · max · oom ·
@@ -2073,7 +2073,7 @@
   잊게 한 뒤(`forget_intro_summary_check`) 알림창 한 줄이다(UI-NTF-03). 쓰기는 본문(콜백 아님) · `write_lock_reason`(`sso_identity.production_write_lock_reason`
   — 「부대공정」 과 한 판정, 잠긴 동안 고르기 · 단추를 잠그고 풍선에 까닭 UI-INP-07) · 누른 회차에 다시 판정 · 저장소 `admin.area` 벽이다. 세션 칸은
   `SessionSlot`(`SEEDED`, 고르기 칸 `pick_slot`). 시험 `tests/test_route_load_exception_admin.py`, 화면 확인 `route_exception_tab`.
-- `src/capa_simulation/components/notice_admin.py` — Admin Area 맨 끝 안쪽 탭 「공지」(2026-11-17 공지 보드 답 decided 1 ~ 6). 서 있는
+- `src/capa_simulation/components/notice_admin.py` — Admin Area 맨 끝 안쪽 탭 「공지」. 서 있는
   공지 카드(글 — 평문 · 값 줄 `notice_board.stamp_line` 「개발자 · 17:40 보냄 · 18:20 까지」 · 「거두기」) → 글 상자(라벨 접음 · 자리표
   「공지 글」 · 300자) → 끝 시각(`st.time_input` 10분 걸음 — 칸이 없을 때(Admin Area 를 처음 열 때 · 다른 화면에 다녀와 위젯 값이 걷힌 뒤)
   기본값 `notice_board.default_until` 을 심고 그 끝(날짜까지)을 `SEEDED_KEY` 에 적는다. 손대지 않은 기본값이 지나면 그리기 앞 · 「보내기」
@@ -2090,10 +2090,10 @@
   바뀜은 `popup_only`) — 보낸 뒤 다음 앱 전체 회차가 글 상자 · 끝 시각을 비운다(`CLEAR_KEY` — 팝업 회차에서 바깥 위젯 칸을 건드리지 않는다). 「거두기」 콜백(`withdraw_notice`)도
   다시 판정하고 그린 회차의 공지가 아직 서 있을 때만 걷는다(확인 없음). 감사 사건 `admin_notice_send`(결과 · 끝 시각) ·
   `admin_notice_withdraw`(결과) — 대상은 공지 id(`tgt`), 글은 어느 칸에도 없다(감사 불변조건). 시험 `tests/test_notice_admin.py`.
-- `src/capa_simulation/components/module_status.py` — Admin Area 안쪽 탭 줄 오른쪽 끝 「모듈 상태」 팝오버(2026-11-10 보드 Q-6 — 켜짐·꺼짐·실패 수는 닫힌 단추 글 `status_title`, 그 안에 복사 · 까닭, 마지막 오류·회차 시간 표 — 칸 「마지막 회차 시간(ms)」 에 ms 정수, 정렬이 값 차례인 숫자 칸 `Int64` · `localized` — · 환경변수 줄). 탭 묶음을 담은 칸의 key 를 받으면 단추 칸을 그 칸 오른쪽 위에 얹는다(`tools_style` — 탭이 없는 회차는 흐름 안). 모듈 폴더가 없으면(사외 · `CAPA_MODULES_ROOT=off`) 그리지 않는다.
-- `src/capa_simulation/components/module_failure_card.py` — 모듈 오류 카드. 자리에는 누구나 읽는 머리 한 줄(「「<모듈>」 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다」 · 가드 자리 · 앞 동작이면 그 범위의 말)과 값 줄 「담당 <이름>」 만, 개발자용 정보(형식·첫 줄, import 꼴 안내, 끄는 법, 모듈 폴더 안 프레임만)는 접힌 「담당자용 진단」 안 코드 칸 + 복사 단추다(`DIAGNOSTIC_LABEL` — 복사 key 는 카드마다 새로, 2026-11-14 「앱 대신 뜨는 화면」 보드 카드 p2-rare). 코드 칸은 평문이라 앱이 짓는 안내 줄(끄는 법 · import 안내)에 코드 표지(백틱)를 쓰지 않고, 줄을 꺾는다(`wrap_lines` — 앱 안 멈춤 판의 접힌 진단 · Admin 「서버 시작 점검」 pip 출력 끝과 같은 꼴, 설계 규칙 UI-CON-04). `module_runtime`(화면·콜백)과 `module_api` 의 `guard`(제자리)가 함께 쓴다.
+- `src/capa_simulation/components/module_status.py` — Admin Area 안쪽 탭 줄 오른쪽 끝 「모듈 상태」 팝오버(켜짐·꺼짐·실패 수는 닫힌 단추 글 `status_title`, 그 안에 복사 · 까닭, 마지막 오류·회차 시간 표 — 칸 「마지막 회차 시간(ms)」 에 ms 정수, 정렬이 값 차례인 숫자 칸 `Int64` · `localized` — · 환경변수 줄). 탭 묶음을 담은 칸의 key 를 받으면 단추 칸을 그 칸 오른쪽 위에 얹는다(`tools_style` — 탭이 없는 회차는 흐름 안). 모듈 폴더가 없으면(사외 · `CAPA_MODULES_ROOT=off`) 그리지 않는다.
+- `src/capa_simulation/components/module_failure_card.py` — 모듈 오류 카드. 자리에는 누구나 읽는 머리 한 줄(「「<모듈>」 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다」 · 가드 자리 · 앞 동작이면 그 범위의 말)과 값 줄 「담당 <이름>」 만, 개발자용 정보(형식·첫 줄, import 꼴 안내, 끄는 법, 모듈 폴더 안 프레임만)는 접힌 「담당자용 진단」 안 코드 칸 + 복사 단추다(`DIAGNOSTIC_LABEL` — 복사 key 는 카드마다 새로). 코드 칸은 평문이라 앱이 짓는 안내 줄(끄는 법 · import 안내)에 코드 표지(백틱)를 쓰지 않고, 줄을 꺾는다(`wrap_lines` — 앱 안 멈춤 판의 접힌 진단 · Admin 「서버 시작 점검」 pip 출력 끝과 같은 꼴, 설계 규칙 UI-CON-04). `module_runtime`(화면·콜백)과 `module_api` 의 `guard`(제자리)가 함께 쓴다.
 - `src/capa_simulation/components/page_failure_card.py` — 코어 화면 감싸기(`run_core_page` — `app.py` 가 모듈이 아닌 화면의 `navigation.run()` 을 이것으로 부른다, `module_runtime` 과 같은 예외 사다리: 제어 예외 · `KeyboardInterrupt` 는 다시 던지고 `FragmentHandledException` 은 적기만, 그 밖 `BaseException` 은 카드 — 처리한 실패는 둘 다 `st.stop()` 으로 끝내 `app.py` 의 멈춤 길(`finish_stopped`)을 탄다. 정상으로 돌아오면 Streamlit 이 그 회차를 끝까지 돈 것으로 보고 오류 자리 아래에서 이번에 그리지 못한 위젯의 미저장 값을 지운다). 처리 못 한 오류는 Streamlit 기본 오류 상자(경로 · traceback) 대신 그 화면 자리 카드 하나 — 앱 안 멈춤 판의 한 꼴(`stop_panel`, 보드 stop-panels): 「이 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다」 → 주 단추 「다시 시도」(`RETRY_KEY` — 회차 하나) → 「문의 <메일>」 → 「참고 <참고 번호 8자> · <UTC 분> · <오류 종류>」(UTC 분은 실패를 적은 순간 `PageFailure.epoch` — `AD-22` 의 시각과 같은 순간) → 개발자 몫(`stop_panel.admin_fold_visible`)에만 접힌 「개발자용 진단」(맨 위 참고 줄 · 화면 · 첫 줄 · 이 저장소 안 프레임 · 복사 — C-DEP 에는 로그가 없다). 실패는 `page_failures` 에 적고 서버 로그에 참고 번호와 원문을 남긴다. 개발자 상태 알림 `AD-22`(`render_page_failure_alert` — `app.py` 가 토큰 알림 곁에서 부른다)는 프로세스 기록에서 낸다 — 오류가 난 탭이 개발자의 탭이 아니어서다. 이벤트 칸 수가 프로세스 동안 같도록 시작 점검 알림 `AD-01` 과 같은 판정(`start_check_alert_possible`)이 참인 서버만 회차마다 한 자리(실패가 없거나 개발자가 아니면 해소)이고 그 밖(개발 · 사내 PC · 시험)은 Streamlit 호출이 없다 — 그 서버는 운영이 아니고 통합인증이 꺼져 카드의 「개발자용 진단」 이 누구에게나 선다. 지문은 프로세스에서 난 (화면, 종류) 쌍 모두, 건수는 최근 줄 상한과 따로 센다. HOME 의 「그 화면으로」 주소는 빈 글자다. 시험은 `conftest` 가 감싸기를 걷어(`app.py` 를 도는 시험이 실패를 놓치지 않게) 보고, 감싸기 자체는 `@pytest.mark.page_failure_card`(`tests/test_page_failure_card.py`). 화면 확인(`check_deploy_screens` 의 예외 세기)도 이 카드 칸(`CARD_KEY`)을 예외로 센다. 운영 이미지는 감싸지 못한 자리(위젯 콜백 · 프래그먼트만 도는 회차)의 Streamlit 기본 오류 상자에 오류 종류 이름만 싣는다(`docker/Dockerfile-prod` 의 `STREAMLIT_CLIENT_SHOW_ERROR_DETAILS=type` — 보드 d12 (가)).
-- `src/capa_simulation/components/missing_page.py` — 없는 화면 주소(꺼진 · 실패한 모듈 화면 · 옛 주소 · 남이 보낸 링크)로 들어와 HOME 을 도는 회차를 가려 사건 알림 하나(「없는 화면 주소 — HOME 을 열었습니다」, 꺼진 · 실패한 모듈이면 「「<모듈>」 은 꺼져 있습니다 · 담당 <이름>」 — `module_registry.discovered`). 판정은 Streamlit 페이지 개발자가 받은 주소 이름(`intended_page_name`)과 `st.navigation()` 이 고른 주소의 맞댐이고 같은 주소는 세션에 한 번이다. `app.py` 가 이번 화면을 적은 뒤 · 알림 칸 앞에서 부른다. 코드는 등록부 「동작 결과 — 안내」(`FL-02`)이고 영어 「Page not found」 팝업은 감추지 않는다(2026-11-14 보드 카드 p2-rare).
+- `src/capa_simulation/components/missing_page.py` — 없는 화면 주소(꺼진 · 실패한 모듈 화면 · 옛 주소 · 남이 보낸 링크)로 들어와 HOME 을 도는 회차를 가려 사건 알림 하나(「없는 화면 주소 — HOME 을 열었습니다」, 꺼진 · 실패한 모듈이면 「「<모듈>」 은 꺼져 있습니다 · 담당 <이름>」 — `module_registry.discovered`). 판정은 Streamlit 페이지 개발자가 받은 주소 이름(`intended_page_name`)과 `st.navigation()` 이 고른 주소의 맞댐이고 같은 주소는 세션에 한 번이다. `app.py` 가 이번 화면을 적은 뒤 · 알림 칸 앞에서 부른다. 코드는 등록부 「동작 결과 — 안내」(`FL-02`)이고 영어 「Page not found」 팝업은 감추지 않는다.
 - `src/capa_simulation/components/exclusion_table.py` — `산출 결과` 의 제외 목록 가운데 표가 커서 알림에 싣지 못한 것(대당
   Capa `제외 기준정보 확인` · 소요대수 탭 목록)을 본문에 그리는 단일 렌더러다(`column_help` — 칸 머리 풍선). 화면은
   표시명 복사본, CSV 는 원본이고,
