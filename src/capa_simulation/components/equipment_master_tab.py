@@ -176,7 +176,7 @@ from capa_simulation.components.literal_markdown import (
 from capa_simulation.components.save_section import discard_popover
 from capa_simulation.components.saved_note import note_placeholder
 from capa_simulation.components.side_panel import render_side_head, split_frame, switch_side
-from capa_simulation.components.state_alerts import tab_name
+from capa_simulation.components.state_alerts import alert_table, equipment_scope, tab_name
 from capa_simulation.components.table_toolbar import render_csv_download
 from capa_simulation.components.table_view_controls import filter_widget_key
 from capa_simulation.components.widget_generation import bump, widget_key
@@ -263,6 +263,13 @@ from capa_simulation.services.equipment_grid import (
     text_matrix,
     text_matrix_since,
     unit_texts,
+)
+from capa_simulation.services.equipment_units import (
+    MODULE_RATIO_SUM_COLUMNS,
+    module_ratio_sum_content,
+    module_ratio_sum_full,
+    module_ratio_sum_groups,
+    module_ratio_sum_mark,
 )
 from capa_simulation.services.equipment_validation import (
     MasterIssue,
@@ -1527,6 +1534,53 @@ def report_stale_lock(basis: EquipmentSaveBasis | None) -> None:
     )
 
 
+# 모듈 환산비 합 점검 알림 — 저장본 설비 마스터에서 Main 설비 묶음의 환산비 합이 1 이 아닌 묶음.
+MODULE_RATIO_ALERT: Final = "EQ-26"
+MODULE_RATIO_TABLE_TITLE: Final = "환산비 합이 1 이 아닌 묶음"
+
+
+def report_module_ratio_sums(session: EquipmentSession) -> None:
+    """모듈 환산비 합 점검(`EQ-26`) 상태 알림 — 탭이 열린 회차마다(없어도 — 해소 · 이벤트 칸 한
+    자리) 부른다. 재료는 저장본 설비 마스터(편집본이 아니다 — 고쳐 저장하면 풀린다)이고 저장본
+    사본 토큰마다 한 번 센다(회차 메모 — 줄 튜플). 범위는 설비 세션 쌍이다. 표 칸 경고(환산비가
+    모두 1 인 묶음 — `module_ratio_default`)는 그대로 둔다."""
+    rows = _remembered(
+        "module_ratio_sums",
+        (DRAFT_REVISION.peek(),),
+        lambda: tuple(
+            (str(parent), int(count), float(total))
+            for parent, count, total in module_ratio_sum_groups(_saved_frames()[1]).itertuples(
+                index=False, name=None
+            )
+        ),
+    )
+    groups = pd.DataFrame(list(rows), columns=list(MODULE_RATIO_SUM_COLUMNS))
+    mark = module_ratio_sum_mark(groups)
+    scope = equipment_scope(session)
+    alerts.state(
+        MODULE_RATIO_ALERT,
+        scope=scope.scope,
+        scope_label=scope.label,
+        content=module_ratio_sum_content(groups) if mark is not None else None,
+        active=mark is not None,
+        text=f"{mark} — 설비 마스터 환산비 칸" if mark is not None else None,
+        full=module_ratio_sum_full(groups),
+        tab=tab_name(EQUIPMENT_MASTER_TAB),
+        tables=(
+            [
+                alert_table(
+                    groups,
+                    title=MODULE_RATIO_TABLE_TITLE,
+                    file_name="module_ratio_sums.csv",
+                    csv=sso_identity.viewer_can("equipment.export"),
+                )
+            ]
+            if mark is not None
+            else []
+        ),
+    )
+
+
 # 배치 잠금 표지 — Space 현황의 같은 표지(`LAYOUT_LOCK_MARK`)와 같은 한 마디다. 무엇이 잠기는지와
 # 까닭은 풍선이 말한다(`layout_lock_help`, 설계 규칙 UI-TXT-01 · UI-INP-07).
 LAYOUT_LOCK_MARK: Final = ":material/lock: 배치 잠김"
@@ -1915,6 +1969,7 @@ def render_equipment_master_tab(
     counts = change_counts(view)
     pending = counts.total + (1 if view.source.others else 0)
     table = _render_head(session, basis, layout, pending)
+    report_module_ratio_sums(session)
     _render_notices(layout_mode, floor_states, latest_snapshot)
     acks = _acks(_applied())
     toasts = grid_toasts()

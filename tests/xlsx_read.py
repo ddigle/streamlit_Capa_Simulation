@@ -5,8 +5,8 @@
 저장소 의존성에 openpyxl 이 없다 — 시험도 표준 라이브러리로 읽는다. 칸마다 값(글자 · 숫자 · 빈 칸),
 글자 셀인지 숫자 셀인지, 서식 번호가 가리키는 숫자 꼴 · 칠 · 굵기 · 테두리(「꼴:색」), 시트의 「오류
 무시」 표지(`numberStoredAsText`)가 덮는 칸을 돌려준다. `read_charts` 는 시트 관계 → 드로잉 →
-차트를 따라가 시트마다 차트(묶음 · 계열 idx · order · 참조 · 캐시 · 색 · 축 id · 제목 · 범례 · 닻)를
-돌려준다.
+차트를 따라가 시트마다 차트(묶음 · 계열 idx · order · 참조 · 캐시 · 색 · 점 표지 · 축 id · 제목 ·
+범례 · 닻)를 돌려준다.
 """
 
 from __future__ import annotations
@@ -209,6 +209,11 @@ class ReadSeries:
     value_count: int
     color: str | None
     dashed: bool
+    marker: str | None = None
+    """선 계열 점 표지 꼴(`c:marker/c:symbol` 값 — `none` · `circle`), 표지 원소가 없으면 None."""
+
+    marker_color: str | None = None
+    """점 표지 칠 색(`c:marker/c:spPr` 의 첫 `srgbClr`), 없으면 None."""
 
 
 @dataclass(frozen=True)
@@ -379,6 +384,8 @@ def _read_series(item: ElementTree.Element, shape: str) -> ReadSeries:
     category_count, category_points = _cache(categories)
     value_count, value_points = _cache(values)
     color = item.find("c:spPr//a:srgbClr", CHART_NS)
+    symbol = item.find("c:marker/c:symbol", CHART_NS)
+    marker_fill = item.find("c:marker/c:spPr//a:srgbClr", CHART_NS)
     return ReadSeries(
         shape=shape,
         idx=int(item.find("c:idx", CHART_NS).get("val", "-1")),  # type: ignore[union-attr]
@@ -399,4 +406,6 @@ def _read_series(item: ElementTree.Element, shape: str) -> ReadSeries:
         value_count=value_count,
         color=color.get("val") if color is not None else None,
         dashed=item.find("c:spPr/a:ln/a:prstDash", CHART_NS) is not None,
+        marker=symbol.get("val") if symbol is not None else None,
+        marker_color=marker_fill.get("val") if marker_fill is not None else None,
     )

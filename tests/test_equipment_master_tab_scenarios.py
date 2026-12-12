@@ -20,7 +20,7 @@ from typing import Any
 
 import pandas as pd
 import pytest
-from alert_marks import active_state, flashed, infos, texts
+from alert_marks import active_state, flashed, infos, note_table, states, texts
 from grid_fake import Calls, grid_results, install_fake_grid, last, load, send, send_ops
 from streamlit.testing.v1 import AppTest
 from test_equipment_assumption_rawdata import _grouped_fleet, _two_scenarios
@@ -596,6 +596,32 @@ def test_a_stale_warning_that_appears_keeps_the_tab_layout_in_place(
     assert (_path_of(app, SIDE_KEY), _path_of(app, "equipment_master_table_v1")) == before
     reasons = last(grid, emg.GRID_KEY)["lockReasons"]
     assert "가 더 새롭습니다" in reasons["stale"]
+
+
+def test_module_groups_whose_ratios_do_not_add_up_to_one_raise_a_check_alert(
+    tmp_path: Path, grid: Calls
+) -> None:
+    """설비 마스터 탭은 저장본의 Main 설비 묶음 환산비 합을 점검해 상태 알림 `EQ-26`(확인 필요)을
+    낸다 — MOD-1 모듈 넷이 환산비를 비워(1 로 셈) 합 4. 자리에는 글을 두지 않고(알림창 · Alarm),
+    고칠 곳은 설비 마스터 탭 · 딸린 표는 그 묶음이다. 환산비를 0.25 넷으로 고친 저장본이 서면
+    해소다."""
+    repository, setup = _grouped_fleet(tmp_path)
+    app = _page(repository, setup)
+    note = active_state(app, "EQ-26")
+    assert note is not None
+    assert note["short"] == "합이 1 이 아닌 모듈 환산비 묶음 1개 — 설비 마스터 환산비 칸"
+    assert "MOD-1 4" in str(note["full"]) and note["tab"] == "설비 마스터"
+    assert note_table(note, "환산비 합이 1 이 아닌 묶음")["rows"] == [["MOD-1", 4, 4.0]]
+    assert not any("환산비 묶음" in text for text in _texts(app, "caption"))
+    theirs = _session(repository, setup)
+    fixed = theirs.equipment
+    for suffix in "ABCD":
+        fixed = _set(fixed, f"MOD-1{suffix}", "환산비", 0.25)
+    repository.save_equipment(_request(theirs, setup, equipment=fixed))
+    clear_equipment_repository()
+    _ok(app.run())
+    assert active_state(app, "EQ-26") is None
+    assert [note["active"] for note in states(app, "EQ-26")] == [False]
 
 
 def test_an_outbox_from_before_another_users_save_is_dropped_and_told(
