@@ -12,7 +12,7 @@ import os
 import stat
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -171,37 +171,50 @@ def _no_operational_database_opened() -> Iterator[None]:
         pytest.fail(f"시험이 운영 DB 자리를 열려 했습니다(열지 않음): {places}", pytrace=False)
 
 
-# 새 서버가 기동 때 고른 DB 폴더(`api.app._SERVED`). 모듈 준비가 `use_data_dir` 로 tmp 폴더를 세우고
-# DB 경로만 되돌리면 표지는 남아, 뒤 모듈의 `database()` 가 저장소 `data/` 자리를 돌려준다(그 자리를
-# 연 시험이 위 문지기에 걸린다). 모듈 · 시험이 끝날 때 처음 값으로 되돌린다. 아직 import 하지 않은
-# 모듈은 건드리지 않는다 — Streamlit 쪽 시험의 import 범위를 바꾸지 않게.
-_SERVED_MODULE = "capa_simulation.api.app"
+# 프로세스 등록부 — 모듈 · 시험이 바꾸고 두면 뒤 시험이 그 값으로 돈다. 새 서버 DB 폴더
+# (`api.app._SERVED`)가 남으면 뒤 모듈의 `database()` 가 저장소 `data/` 자리를 돌려주고(그 자리를 연
+# 시험이 위 문지기에 걸린다), 동기화 관리 등록(`sync_state._ENABLED`)이 남으면 뒤에 `app.py` 를 도는
+# 시험이 저장소 `data/` 에 사이드카(`<db>.sync.json`)를 쓴다. 모듈 · 시험이 끝날 때 처음 값으로
+# 되돌린다. 아직 import 하지 않은 모듈은 건드리지 않는다 — Streamlit 쪽 시험의 import 범위를
+# 바꾸지 않게.
+_Blank = Callable[[dict[Any, Any]], dict[Any, Any]]
+_PROCESS_REGISTRIES: tuple[tuple[str, str, _Blank], ...] = (
+    ("capa_simulation.api.app", "_SERVED", dict.fromkeys),
+    ("capa_simulation.persistence.sync_state", "_ENABLED", lambda _registry: {}),
+)
 
 
-def _served_snapshot() -> dict[str, str | None] | None:
-    module = sys.modules.get(_SERVED_MODULE)
-    return None if module is None else dict(module._SERVED)
+def _registry_snapshot() -> list[dict[Any, Any] | None]:
+    snapshot: list[dict[Any, Any] | None] = []
+    for name, attribute, _blank in _PROCESS_REGISTRIES:
+        module = sys.modules.get(name)
+        snapshot.append(None if module is None else dict(getattr(module, attribute)))
+    return snapshot
 
 
-def _restore_served(saved: dict[str, str | None] | None) -> None:
-    module = sys.modules.get(_SERVED_MODULE)
-    if module is None:
-        return
-    module._SERVED.update(saved if saved is not None else dict.fromkeys(module._SERVED))
+def _restore_registries(snapshot: list[dict[Any, Any] | None]) -> None:
+    for (name, attribute, blank), saved in zip(_PROCESS_REGISTRIES, snapshot, strict=True):
+        module = sys.modules.get(name)
+        if module is None:
+            continue
+        registry = getattr(module, attribute)
+        value = saved if saved is not None else blank(registry)
+        registry.clear()
+        registry.update(value)
 
 
 @pytest.fixture(autouse=True, scope="module")
-def _served_place_per_module() -> Iterator[None]:
-    saved = _served_snapshot()
+def _process_registries_per_module() -> Iterator[None]:
+    saved = _registry_snapshot()
     yield
-    _restore_served(saved)
+    _restore_registries(saved)
 
 
 @pytest.fixture(autouse=True)
-def _served_place_per_test() -> Iterator[None]:
-    saved = _served_snapshot()
+def _process_registries_per_test() -> Iterator[None]:
+    saved = _registry_snapshot()
     yield
-    _restore_served(saved)
+    _restore_registries(saved)
 
 
 @pytest.fixture(scope="session")
@@ -256,17 +269,23 @@ def _core_page_errors_still_raise(
     page_failures.forget_failures()
 
 
+def _repository_sidecars() -> list[Path]:
+    from capa_simulation.persistence.sync_state import sidecar_path
+
+    return [sidecar_path(path) for path in _REPOSITORY_DATABASES]
+
+
 def pytest_sessionstart(session: pytest.Session) -> None:
-    for path in _REPOSITORY_DATABASES:
+    for path in (*_REPOSITORY_DATABASES, *_repository_sidecars()):
         _EXISTED_AT_START[str(path)] = path.exists()
     _EXISTED_AT_START[str(_REPOSITORY_AUDIT_SPOOL)] = _REPOSITORY_AUDIT_SPOOL.exists()
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """테스트가 운영 DB 자리를 열려 했거나(시험 밖 — 세션 준비 · 정리에서) 저장소의
-    `data/*.duckdb` 를 **새로 만들었으면** 실패로 끝낸다. 같은 프로세스의 여는 길은 문지기
-    (`_refuse_operational_database`)가 열기 전에 막고, 여기서는 그 기록과 하위 프로세스가 만든
-    파일을 본다.
+    `data/*.duckdb` · 그 옆 동기화 사이드카를 **새로 만들었으면** 실패로 끝낸다. 같은 프로세스의
+    여는 길은 문지기(`_refuse_operational_database`)가 열기 전에 막고, 여기서는 그 기록과 하위
+    프로세스가 만든 파일을 본다.
 
     격리를 빠뜨린 AppTest 스크립트는 오류 없이 저장소 DB 를 열고 마이그레이션까지 건다. 앱이 떠
     있는 main 에서는 잠금 오류로, 꺼진 main 에서는 실제 DB 변경으로 나타나 어느 쪽도 원인을
@@ -291,6 +310,20 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         if reporter is not None:
             reporter.write_line(
                 f"시험이 저장소에 감사 스풀을 만들었습니다: {_REPOSITORY_AUDIT_SPOOL}", red=True
+            )
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+    sidecars = [
+        path
+        for path in _repository_sidecars()
+        if not _EXISTED_AT_START.get(str(path), True) and path.exists()
+    ]
+    if sidecars:
+        for path in sidecars:
+            path.unlink(missing_ok=True)
+        if reporter is not None:
+            names = ", ".join(str(path) for path in sidecars)
+            reporter.write_line(
+                f"테스트가 저장소에 동기화 사이드카를 만들었습니다(지웠음): {names}", red=True
             )
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
     created = [
