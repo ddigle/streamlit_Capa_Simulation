@@ -11,8 +11,9 @@
 - `.wal` 만 앞뒤로 보면 복사 도중에 저장과 체크포인트가 다 끝난 사본을 놓친다 — 크기·시각도 본다.
 - 6) 적용 전 사본의 대조 줄은 사본에 적용 기록을 쓴다 — `PYTHONPATH` 가 안 먹으면 운영 트리의 적용
   기록을 덮어 다음 적용이 「이미 적용했습니다」로 멈추므로 git 트리면 쓰지 않고 멈춰야 한다.
-- 사본 DB 를 여는 줄(a · b · c)은 사용자가 별도 창에서 친다 — 권한 템플릿이 그 줄을 묻지 않고
-  통과시키면 에이전트가 사내 DB 를 읽게 된다. 3) 은 경로만 찍어(DB 를 열지 않는다) 에이전트가 친다.
+- 사본만 받는 줄(a · b · c)은 에이전트가 친다(2026-12-12 — 런북 0장) — 권한 템플릿이 allow 로 열고
+  스크립트가 운영 자리를 스스로 거절한다. 인자를 빠뜨리면 저장소 `data/` 를 여는 직접 줄은 그대로
+  막는다. 3) 은 경로만 찍는다(DB 를 열지 않는다).
 """
 
 import hashlib
@@ -108,7 +109,7 @@ def test_the_copy_block_and_chapter_eight_start_at_the_repository_root() -> None
 
     for section, marker in (
         (copy, "$db = "),
-        (chapter_eight, "scripts/inspect_real_data_checks.py --output"),
+        (chapter_eight, "scripts/run_deploy_checks.py --database"),
     ):
         [block] = [lines for lines in _fenced_blocks(section) if marker in "\n".join(lines)]
         assert block[0] == "Set-Location <저장소>"
@@ -153,13 +154,24 @@ def test_the_upeh_plan_benchmark_reads_only_the_copy_and_writes_through_output()
 
 
 def _rule_matches(rule: str, command: str) -> bool:
-    """권한 규칙 맞춤 — 끝의 `:*` 는 앞부분 맞춤, 그 밖의 `*` 는 아무 글자다(텍스트 맞춤)."""
+    """권한 규칙 맞춤 — 끝의 `:*` 는 앞부분 맞춤, 그 밖의 `*` 는 아무 글자다(텍스트 맞춤).
+    `\\*` 는 글자 별표, `\\\\` 는 역슬래시 하나다(사본 트리 줄의 `$e2e\\scripts\\…`)."""
     if "(" not in rule:
         return False
     body = rule[rule.index("(") + 1 : -1]
     if body.endswith(":*"):
         return command.startswith(body[:-2])
-    return re.fullmatch(".*".join(re.escape(part) for part in body.split("*")), command) is not None
+    regex = ""
+    index = 0
+    while index < len(body):
+        char = body[index]
+        if char == "\\" and index + 1 < len(body) and body[index + 1] in "*\\":
+            regex += re.escape(body[index + 1])
+            index += 2
+            continue
+        regex += ".*" if char == "*" else re.escape(char)
+        index += 1
+    return re.fullmatch(regex, command) is not None
 
 
 def _shell_rules() -> list[str]:
@@ -175,47 +187,54 @@ def _as_real_folder(line: str) -> str:
     )
 
 
-def _database_opening_lines() -> list[str]:
-    """런북이 사용자 별도 창에 주는, 사내 DB 를 여는 줄 — 6-2 · 6-3 a · b · c · 8-0 의 펜스 줄과
-    그것을 실제 폴더로 바꾼 줄, 그리고 걷은 BigDataQuery 줄 · `inspect_wf_division.py`(줄은 7장에
-    있다) · 7-8 꼴의 `python -c` 로 DuckDB 를 여는 줄."""
-    names = (*COPY_CHECKS, "inspect_real_data_checks.py", "check_deploy_screens.py")
-    sections = (
-        _copy_e2e(),
-        _section("### 8-0.", "### 8-1."),
-        _section("## 6-2.", "## 6-3."),
-    )
+def _copy_lines() -> list[str]:
+    """런북 6-3 a · b · c 의 펜스 줄과 그것을 실제 폴더로 바꾼 줄 — 에이전트가 친다."""
     lines = [
         line
-        for section in sections
-        for line in _code_lines(section)
-        if any(f"scripts/{name}" in line or f"scripts\\{name}" in line for name in names)
-        and "--list" not in line
+        for line in _code_lines(_copy_e2e())
+        if any(f"scripts/{name}" in line or f"scripts\\{name}" in line for name in COPY_CHECKS)
+        or line.startswith('& $py "$e2e\\scripts\\check_deploy_screens.py"')
     ]
+    return [*lines, *(_as_real_folder(line) for line in lines if line.startswith("uv run"))]
+
+
+def _direct_lines() -> list[str]:
+    """인자를 빠뜨리면 저장소 `data\\` 를 여는 직접 줄 · 걷은 BigDataQuery 줄 · 즉석 DuckDB 줄 —
+    묶음(런북 6-2)이 사본 경로를 정해 부르므로 에이전트는 치지 않는다."""
     prefix = "uv run --no-sync python scripts/"
-    walked_back = [
+    return [
         f"{prefix}inspect_real_data_checks.py --only bdq --output C:/Users/someone/bdq.md",
         f"{prefix}inspect_real_data_checks.py",
+        f"{prefix}inspect_real_data_checks.py --output C:/Users/someone/real.md",
         f"{prefix}inspect_wf_division.py",
         f'{prefix}inspect_wf_division.py --database "C:/Users/someone/e2e_copy/1/data/x.duckdb"',
         f"{prefix}inspect_wf_division.py --output C:/Users/someone/wf.md",
         f"{prefix}inspect_db_counts.py --output C:/Users/someone/db_counts.md",
+        f"{prefix}check_deploy_screens.py --playwright-dir C:/pw --output C:/Users/someone/s.md",
         'uv run --no-sync python -c "import duckdb; duckdb.connect(p, read_only=True)"',
     ]
-    return [*lines, *(_as_real_folder(line) for line in lines), *walked_back]
 
 
-def test_the_settings_template_lets_no_line_that_opens_an_internal_database_through() -> None:
-    """사내 DB 를 여는 줄은 에이전트가 치지 않는다(런북 0장). 템플릿이 그 줄을 묻지 않고
-    통과시키면 그 규칙이 글뿐이 되므로, 런북의 그런 줄마다 맞는 allow 가 하나도 없어야 한다."""
-    lines = _database_opening_lines()
-    called = {name for name in COPY_CHECKS if any(f"scripts/{name}" in line for line in lines)}
+def _deny_rules() -> list[str]:
+    deny = json.loads(TEMPLATE.read_text(encoding="utf-8"))["permissions"]["deny"]
+    return [rule for rule in deny if rule.startswith(("Bash(", "PowerShell("))]
+
+
+def test_the_settings_template_opens_the_copy_lines_and_no_direct_line() -> None:
+    """6-3 a · b · c 는 에이전트가 친다(런북 0장 (가) · (나)) — 그 줄마다 allow 가 맞고 deny 는 맞지
+    않는다. 직접 줄 · 즉석 DuckDB 줄은 allow 가 맞지 않고 deny 가 맞는다."""
+    copies = _copy_lines()
+    called = {name for name in COPY_CHECKS if any(f"scripts/{name}" in line for line in copies)}
 
     assert called == set(COPY_CHECKS), called
-    assert any("check_deploy_screens.py" in line for line in lines)
-    for command in lines:
+    assert any("check_deploy_screens.py" in line for line in copies)
+    for command in copies:
+        assert [rule for rule in _shell_rules() if _rule_matches(rule, command)], command
+        assert not [rule for rule in _deny_rules() if _rule_matches(rule, command)], command
+    for command in _direct_lines():
         for written in (command, command.replace('"', "")):
             assert not [rule for rule in _shell_rules() if _rule_matches(rule, written)], written
+            assert [rule for rule in _deny_rules() if _rule_matches(rule, written)], written
 
 
 def test_the_settings_template_still_lets_the_agent_recount_a_compressed_review() -> None:
@@ -235,7 +254,7 @@ def test_the_settings_template_still_lets_the_agent_recount_a_compressed_review(
     assert main.index("return _check_summary(") < main.index("_run(args")
 
 
-def test_the_documents_say_the_database_lines_run_in_the_users_window() -> None:
+def test_the_documents_say_who_types_the_copy_lines() -> None:
     copy_e2e = " ".join(_copy_e2e().split())
     readme = " ".join(README.read_text(encoding="utf-8").split())
     blocked = RUNBOOK.read_text(encoding="utf-8")
@@ -243,13 +262,14 @@ def test_the_documents_say_the_database_lines_run_in_the_users_window() -> None:
     template = json.loads(TEMPLATE.read_text(encoding="utf-8"))
     explained = " ".join("\n".join(template["_설명"]).split())
 
-    assert "**사용자가 별도 PowerShell 창에서**" in copy_e2e
+    assert "**누가 치나**(2026-12-12 사용자 결정 — 0장)" in copy_e2e
+    assert "4) a · b · c · d 는 에이전트가 친다" in copy_e2e
     assert "| 사본 E2E 의 `git archive`·복사·스크립트(6-3) |" in blocked
-    assert "allow 를 걷었다" in blocked
-    assert "Claude 밖의 별도 PowerShell 창" in readme
+    assert "복사(2))는 사용자 PowerShell 창이다" in blocked
+    assert "Claude 밖의 별도 PowerShell 창" in readme and "run_deploy_checks.py" in readme
     assert "별도 PowerShell 창" in explained and "--check-summary" in explained
     for name in COPY_CHECKS:
-        assert name in readme and name in explained, name
+        assert name in explained, name
 
 
 def test_the_copy_compares_size_and_write_time_before_and_after() -> None:

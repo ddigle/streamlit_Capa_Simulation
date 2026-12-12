@@ -191,7 +191,7 @@
     없이 빈 차이). `read_merged` 는 합친 **뒤, 읽기 검증 앞**에 호기 배치 차이를 얹는다(`apply_unit_overlay`, 실패 까닭에 「배치
     차이를 얹은 뒤」). 옛 `_read_snapshot` 은 `_read_legacy_snapshot` 이고 계약 v4 를 받으면 `ValueError` 다. 모델은 캐시에
     실리므로 필드에 기본값을 두고 `Mapping` 대신 쌍 튜플(`unit_key_pairs`·`layout_official_places`)·`frozenset` 을 쓴다.
-    계약 v3 미만(v1 · v2) 옛 리비전을 읽는 길(`_legacy_snapshot` 의 `_load_legacy_equipment` · `_load_legacy_schedule` · `_load_legacy_downtime`)은 사내 설비 DB 의 리비전별 계약 판 수를 확인하기 전에는 손대지 않는다(걷지도 고치지도 않는다) — 그 수는 사내 DB 를 여는 확인이라 사용자가 별도 창에서 돌린 결과로만 받는다.
+    계약 v3 미만(v1 · v2) 옛 리비전을 읽는 길(`_legacy_snapshot` 의 `_load_legacy_equipment` · `_load_legacy_schedule` · `_load_legacy_downtime`)은 사내 설비 DB 의 리비전별 계약 판 수를 확인하기 전에는 손대지 않는다(걷지도 고치지도 않는다) — 그 수는 사내 사본에서 개수만 찍는 확인(런북 0장 (가))으로 받는다.
   - **저장은 `save_equipment(EquipmentSaveRequest)` 하나다**(연결 하나·트랜잭션 하나, 모든 쓰기가 `_write_transaction`).
     메모리에서 막기(옛 배포 흔적 → `EquipmentLegacyTraceError`, 공통 최신 ≠ 출발 공통 → `EquipmentRevisionConflict`, 일정을
     쓰는데 시나리오 최신 ≠ 출발 일정 → 같은 예외 `side`)·검증·호기 키·나누기·바뀐 쪽 가르기·함께 넣기·교차 검증·발행을 모두

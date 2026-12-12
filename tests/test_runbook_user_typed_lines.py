@@ -1,11 +1,12 @@
-# Purpose: 사내 런북이 운영 DB · 4-1 의존성 줄을 처음부터 사용자에게 주고 1-3 백업 줄이 서는지 본다.
+# Purpose: 사내 런북이 운영 DB 복사 · 사용자 몫 · 4-1 의존성 줄을 처음부터 사용자에게 주고 1-3 백업 줄이 서는지 본다.
 
-"""런북 1-3 · 7-8 · 8-0 의 운영 DB 줄은 에이전트가 치지 않고 처음부터 사용자에게 준다.
+"""런북 1-3 의 운영 DB 복사 줄과 8-0 의 사용자 몫 블록은 에이전트가 치지 않고 처음부터 사용자에게
+준다. 7-8 · 8장의 나머지는 확인 묶음(6-2)으로 에이전트가 친다(2026-12-12 사용자 결정 — 런북 0장).
 
 `202610271800` 리뷰(사외 요청 5)에서 사용자가 고른 auto 모드의 권한 판단이 1-3 백업
-복사, 7-8 첫 줄(운영 DB 를 `read_only` 로 연다), 8장 첫 줄, `inspect_wf_division.py` 를
-모두 막아 사용자가 `!` 로 쳤다. 7장은 배포마다 다시 쓰이므로 그 규칙이 다음 판에서
-빠지지 않게 문서 글자를 견준다 — 문장을 고치면 같이 고친다.
+복사, 7-8 첫 줄, 8장 첫 줄, `inspect_wf_division.py` 를 모두 막아 사용자가 `!` 로 쳤다 —
+복사 줄은 그대로 사용자 몫이고, 여는 줄은 묶음 한 줄로 모아 권한 템플릿이 allow 로 연다(6장 표).
+문서 글자를 견준다 — 문장을 고치면 같이 고친다.
 
 1-3 의 `!` 한 줄은 셸이 Git Bash 든 PowerShell 이든 같은 줄이어야 하고(큰따옴표 · `$` ·
 백틱이 없다), 출력은 사내 Windows 콘솔 코드페이지를 거쳐도 깨지지 않게 영문 · 숫자뿐이다.
@@ -43,31 +44,29 @@ def _paragraph_with(section: str, fragment: str) -> str:
     return found[0]
 
 
-def test_the_backup_the_seven_eight_lines_and_chapter_eight_go_to_the_user() -> None:
+def test_the_backup_and_the_user_share_of_chapter_eight_go_to_the_user() -> None:
     backup = _section("### 1-3.", "### 1-4.")
-    seven_eight = _section("### 7-8.", "\n## 8.")
     chapter_eight = _section("### 8-0.", "### 8-1.")
 
     assert USER_FROM_THE_START in backup
-    assert USER_FROM_THE_START in _paragraph_with(seven_eight, "아래 두 줄을")
-    wf_division = _paragraph_with(seven_eight, "scripts/inspect_wf_division.py` 를 한 번 돌려")
-    assert re.search(r"이 한 줄도 처음부터 사용자에게\s+준다", wf_division)
-    assert "권한 판단이 막으면" not in wf_division
-    assert USER_FROM_THE_START in chapter_eight
-    assert "inspect_wf_division.py" in _paragraph_with(chapter_eight, USER_FROM_THE_START)
+    assert "**확인 묶음(6-2)의 한 단계로 돈다**" in chapter_eight
+    share = _paragraph_with(chapter_eight, "**사용자 몫 블록은 처음부터 사용자에게 준다**")
+    assert "Claude 밖의 별도 PowerShell 창" in share and "`!` 아님" in share
 
 
-def test_the_blocked_lines_table_lists_every_operational_database_line() -> None:
+def test_the_blocked_lines_table_lists_who_types_each_line() -> None:
     chapter_six = _section("## 6. 막혔을 때", "## 6-1.")
     rows = {
         line.split("|")[1].strip() for line in chapter_six.splitlines() if line.startswith("| ")
     }
 
-    rule = "운영 DB 를 복사하거나 여는 줄은 막히기를 기다리지 않고 처음부터 사용자에게 준다"
-    assert rule in chapter_six
+    rule = "운영 DB 를 복사하는 줄과 자격 증명이 드는 줄은 막히기를 기다리지 않고 처음부터 사용자에게 준다"
+    assert rule in " ".join(chapter_six.split())
+    assert "**확인 묶음(6-2)과 0장 (가) · (나) 의 스크립트는 에이전트가 친다**" in chapter_six
     assert "운영 데이터 백업(1-3)" in rows
-    assert "7-8 의 개수 줄 · 그 뒤 `inspect_wf_division.py`" in rows
-    assert "`inspect_real_data_checks.py`(8장, 매번 막혔다)" in rows
+    assert "확인 묶음 `run_deploy_checks.py`(6-2 — 7장 A · 7-8 · 8장 · 6-3 a · b)" in rows
+    assert any(row.startswith("단계 스크립트의 직접 줄") for row in rows), rows
+    assert any(row.startswith("묶음이 「사용자 몫」 으로 남긴 줄") for row in rows), rows
 
 
 def test_the_dependency_lines_go_to_the_user_with_the_conflict_check() -> None:
