@@ -1,5 +1,6 @@
 // Purpose: 시험 — 편집기 섬 이음매(mountShell · 모듈 부르기 — 받지 못한 모듈 파일은 fetch 감싸개와 같은 글).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loginEndedText } from '../api/lostAnswer.ts'
 import { bandStore } from '../api/sessionBand.ts'
 import { watchFetch } from '../api/writeWatch.ts'
 import { SESSION } from '../text/gen/session.ts'
@@ -90,9 +91,9 @@ describe('sameOriginLoader — 모듈 파일을 받지 못함', () => {
     expect(bandStore.getState().suspect).toBe('network')
   })
 
-  it('문지기의 401 — 세션 끝 글(세션 띠가 고르는 그 글)', async () => {
+  it('문지기의 401 — 세션 띠의 단추를 가리키는 짧은 한 줄(긴 글은 띠에만)', async () => {
     network(() => new Response('login required', { status: 401, headers: { [SESSION.headers.reason]: 'other' } }))
-    await expect(sameOriginLoader(unloadable())(ASSETS)).rejects.toMatchObject({ message: SESSION.bands.other.notice })
+    await expect(sameOriginLoader(unloadable())(ASSETS)).rejects.toMatchObject({ message: loginEndedText('other') })
     expect(bandStore.getState().band.kind).toBe('login')
   })
 

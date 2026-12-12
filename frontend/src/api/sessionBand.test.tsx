@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionBand } from '../shell/SessionBand.tsx'
+import { loginEndedText } from './lostAnswer.ts'
 import { SESSION } from '../text/gen/session.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import {
@@ -125,8 +126,8 @@ describe('창구 답 적기', () => {
         '/api/v1/me': () => reply(401, 'login required', { [SESSION.headers.reason]: 'other' }),
       }),
     )
-    // 부른 쪽에는 코드(「not-api:401」) 대신 띠와 같은 세션 끝 글을 실은 오류를 던진다(api/lostAnswer).
-    await expect(wrapped('/api/v1/me')).rejects.toMatchObject({ status: 401, message: SESSION.bands.other.notice })
+    // 부른 쪽에는 코드(「not-api:401」) 대신 띠의 단추를 가리키는 짧은 한 줄을 실은 오류를 던진다(api/lostAnswer).
+    await expect(wrapped('/api/v1/me')).rejects.toMatchObject({ status: 401, message: loginEndedText('other') })
     expect(bandStore.getState().band).toEqual({ kind: 'login', reason: 'other' })
     reset()
     const aborted = watchFetch(

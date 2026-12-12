@@ -38,13 +38,18 @@ export class ForeignAnswerError extends ApiError {
   }
 }
 
-/** 앱이 아닌 쪽이 답한 200 · 4xx 의 오류 — 앱의 답 · 시작 임시 응답 · 5xx(받지 못한 답 — `lostOf`) · 창구 밖 요청이면 null. 401 은 세션
- *  띠가 그 까닭 머리로 고르는 세션 끝 글(띠와 같은 글), 그 밖은 받지 못한 답과 같은 읽기 글 · 쓰기 글이다. */
+/** 앱이 아닌 쪽이 답한 200 · 4xx 의 오류 — 앱의 답 · 시작 임시 응답 · 5xx(받지 못한 답 — `lostOf`) · 창구 밖 요청이면 null. 401 은 같은
+ *  때 선 세션 띠(까닭 머리로 고른 갈래)의 단추 이름만 가리키는 짧은 한 줄(긴 글은 띠에만), 그 밖은 받지 못한 답과 같은 읽기 글 · 쓰기 글이다. */
 export function foreignOf(method: string, url: string, response: Response): ForeignAnswerError | null {
   if (!url.includes(`${API_PREFIX}/`) || response.headers.get('X-Capa-Api') === '1') return null
   if (response.headers.has(SESSION.headers.stage) || response.status >= 500) return null
-  if (response.status === 401) return new ForeignAnswerError(401, SESSION.bands[bandKind(response.headers.get(SESSION.headers.reason))].notice)
+  if (response.status === 401) return new ForeignAnswerError(401, loginEndedText(response.headers.get(SESSION.headers.reason)))
   return new ForeignAnswerError(response.status, onlyReads(method, url) ? SESSION.texts.lostRead : SESSION.texts.lostWrite)
+}
+
+/** 앱 밖 401 의 화면 안 글 — 까닭 머리로 고른 띠 갈래의 단추 이름을 든 한 줄. */
+export function loginEndedText(reason: string | null): string {
+  return SESSION.texts.loginEnded.replace('{label}', SESSION.bands[bandKind(reason)].label)
 }
 
 /** 감싸개를 지나지 않은 받기의 실패(동적 import 는 브라우저가 fetch 를 거치지 않고 받는다) — 같은 주소를 감싸개로 한 번 다시 받아 그

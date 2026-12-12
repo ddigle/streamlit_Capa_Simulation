@@ -68,10 +68,12 @@ FAMILY_LABELS: Final = {
     "equipment": "설비 편집(설비 마스터 · Space 배치)",
     "manual_downtime": "입력 비가동 편집",
 }
-SHORT_TEXT: Final = "{span} 넘게 고치지 않아 저장하지 않은 고침을 버렸습니다."
+# 시나리오 편집을 버린 탭은 다시 불러오기 전까지 저장 · 복제가 거절돼(`scenario_edits.forget_load`)
+# 그 사이 고친 값이 헛 편집이 되므로, 두 글 모두 다시 불러오기를 먼저 말한다.
+SHORT_TEXT: Final = "{span} 넘게 고치지 않아 저장하지 않은 고침을 버렸습니다 — 다시 불러온 뒤 편집하세요."
 FULL_TEXT: Final = (
     "이 탭에서 {span} 넘게 고치지 않아 저장하지 않은 고침을 버렸습니다 — {lost}. 저장한 데이터는 "
-    "그대로입니다."
+    "그대로입니다. 다시 불러온 뒤 편집하세요."
 )
 CAUSE_TEXT: Final = "마지막 고침 뒤 {span_subject} 지나 이 탭의 저장 안 한 편집본을 버림"
 
