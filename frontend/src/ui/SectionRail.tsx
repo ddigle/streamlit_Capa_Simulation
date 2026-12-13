@@ -42,17 +42,29 @@ function writeRailFolded(name: string, folded: boolean): void {
   }
 }
 
-/** 지금 구획 — 그릇 위끝 기준 머리 자리(`null` 은 없는 구획) 가운데 문턱 안으로 들어온 마지막 것, 아무것도 들지 않았으면 첫 구획. */
-export function currentIndex(tops: readonly (number | null)[], threshold: number): number {
+/** 지금 구획 — 그릇 위끝 기준 머리 자리(`null` 은 없는 구획) 가운데 문턱 안으로 들어온 마지막 것, 아무것도 들지 않았으면 첫 구획.
+ *  그릇을 끝까지 굴렸으면(`atEnd`) 머리가 문턱에 닿지 못하는 끝 구획(짧은 마지막 카드)도 있으니 마지막 구획이다. */
+export function currentIndex(tops: readonly (number | null)[], threshold: number, atEnd = false): number {
   let found = -1
   let first = -1
+  let last = -1
   tops.forEach((top, index) => {
     if (top === null) return
     if (first < 0) first = index
+    last = index
     if (top <= threshold) found = index
   })
+  if (atEnd && last >= 0) return last
   return found >= 0 ? found : first
 }
+
+/** 그릇이 구를 만큼 길고 끝까지 굴렸나. */
+function scrolledToEnd(box: HTMLElement): boolean {
+  return box.scrollHeight > box.clientHeight && box.scrollTop + box.clientHeight >= box.scrollHeight - 2
+}
+
+/** 데려가는 굴림이 멎었다고 보는 틈(ms) — 그 뒤의 굴림은 사람이 굴린 것으로 보고 다시 잰다. */
+const SETTLE_MS = 300
 
 function calm(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -72,6 +84,9 @@ export function RailFrame(props: {
   const [folded, setFolded] = useState(() => readRailFolded(props.name))
   const [current, setCurrent] = useState(0)
   const [height, setHeight] = useState<number | null>(null)
+  // 누른 줄 — 데려가는 굴림이 멎을 때까지(그리고 사람이 다시 굴리기 전까지) 그 줄을 짚는다. 끝에 막혀 머리가 문턱에 닿지 못하는 카드도
+  // 누른 줄이 짚인 채 남는다.
+  const held = useRef<{ index: number; settled: boolean; timer: number | null } | null>(null)
   const { items } = props
 
   const owner = useCallback(() => frame.current?.closest<HTMLElement>('.capa-screen') ?? null, [])
@@ -90,7 +105,19 @@ export function RailFrame(props: {
   useEffect(() => {
     const box = owner()
     if (!box || !items.length) return undefined
-    const spy = () => setCurrent(Math.max(0, currentIndex(tops(), SPY_LINE)))
+    const spy = () => {
+      const hold = held.current
+      if (hold && !hold.settled) {
+        if (hold.timer !== null) window.clearTimeout(hold.timer)
+        hold.timer = window.setTimeout(() => {
+          hold.settled = true
+          hold.timer = null
+        }, SETTLE_MS)
+        return
+      }
+      held.current = null
+      setCurrent(Math.max(0, currentIndex(tops(), SPY_LINE, scrolledToEnd(box))))
+    }
     spy()
     box.addEventListener('scroll', spy, { passive: true })
     return () => box.removeEventListener('scroll', spy)
@@ -117,8 +144,17 @@ export function RailFrame(props: {
     const target = item ? frame.current?.querySelector(item.target) : null
     if (!box || !target) return
     const top = box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top - LAND_GAP
-    box.scrollTo({ top: Math.max(0, top), behavior: calm() ? 'auto' : 'smooth' })
+    const previous = held.current
+    if (previous?.timer != null) window.clearTimeout(previous.timer)
+    const hold = { index, settled: false, timer: null as number | null }
+    // 굴림 알림이 하나도 오지 않으면(이미 그 자리) 곧 멎은 것으로 본다.
+    hold.timer = window.setTimeout(() => {
+      hold.settled = true
+      hold.timer = null
+    }, SETTLE_MS)
+    held.current = hold
     setCurrent(index)
+    box.scrollTo({ top: Math.max(0, top), behavior: calm() ? 'auto' : 'smooth' })
   }
 
   const fold = (next: boolean) => {

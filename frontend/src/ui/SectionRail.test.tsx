@@ -1,5 +1,5 @@
 // Purpose: 시험 — 공용 구획 차례 레일(ui/SectionRail — D3-Q4 가 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04): 본문 오른쪽 차례(줄마다 이름 · 점 · 값), 지금 보는 구획 짚음(aria-current), 누르면 그 구획 머리로(움직임 줄이기면 곧바로), 접을 수 있고 접힘은 이 브라우저에 기억, 좁은 창 · 인쇄에서는 서지 않는다.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { currentIndex, RailFrame, readRailFolded, type RailItem } from './SectionRail.tsx'
 
@@ -50,6 +50,34 @@ describe('구획 차례 레일', () => {
     expect(currentIndex([-1300, -700, 30], 48)).toBe(2)
     expect(currentIndex([null, 300, 900], 48)).toBe(1)
     expect(currentIndex([], 48)).toBe(-1)
+    // 끝까지 굴렸으면 머리가 문턱에 닿지 못하는 끝 구획(짧은 마지막 카드)도 마지막 구획을 짚는다.
+    expect(currentIndex([-2000, 200, 500], 48, true)).toBe(2)
+    expect(currentIndex([-2000, 200, null], 48, true)).toBe(1)
+  })
+
+  it('줄을 눌러 데려가는 동안 · 데려간 뒤에는 누른 줄을 짚고(굴림이 멎은 뒤 사람이 다시 굴리면 다시 잰다)', () => {
+    vi.useFakeTimers()
+    const at: Record<string, number> = { lob: 20, a: 600, b: 1200 }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = at[this.dataset.key ?? ''] ?? 0
+      return { top, bottom: top + 10, left: 0, right: 0, width: 0, height: 10, x: 0, y: top, toJSON: () => ({}) }
+    })
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: () => {} })
+    const view = render(<Page />)
+    const box = view.container.querySelector('.capa-screen') as HTMLElement
+    const rows = () => [...view.container.querySelectorAll('.capa-rail-item')].map((row) => row.getAttribute('aria-current'))
+    fireEvent.click(screen.getByRole('button', { name: /DEMO 공정 A/ }))
+    // 데려가는 굴림 — 끝에 막혀 A 머리가 문턱에 닿지 못해도 A 를 짚는다.
+    Object.assign(at, { lob: -500, a: 100, b: 400 })
+    fireEvent.scroll(box)
+    expect(rows()).toEqual([null, 'true', null])
+    act(() => vi.advanceTimersByTime(400))
+    expect(rows()).toEqual([null, 'true', null])
+    // 굴림이 멎은 뒤 사람이 굴리면 다시 잰다.
+    Object.assign(at, { lob: -900, a: -300, b: 30 })
+    fireEvent.scroll(box)
+    expect(rows()).toEqual([null, null, 'true'])
+    vi.useRealTimers()
   })
 
   it('줄마다 이름 · 점 · 값(서버 글 그대로) — 첫 줄은 구획 머리 꼴, 지금 구획을 짚고 굴리면 따라간다', () => {
