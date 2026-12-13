@@ -106,6 +106,8 @@ describe('범용 편집 그리드 열 숨김', () => {
     fireEvent.click(button)
     const menu = view.container.querySelector('[data-key="demo_hide_menu"]') as HTMLElement
     expect(document.activeElement).toBe(menu)
+    // 판(fieldset)은 tabindex -1 이어야 Chrome 이 초점을 준다 — happy-dom 은 tabindex 없는 fieldset 에도 초점을 주어 위 줄만으로는 못 잡는다.
+    expect(menu.getAttribute('tabindex')).toBe('-1')
     const stops = [...menu.querySelectorAll<HTMLElement>('input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
     const first = stops[0] as HTMLElement
     const last = stops[stops.length - 1] as HTMLElement
