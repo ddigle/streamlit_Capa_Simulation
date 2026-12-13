@@ -96,6 +96,12 @@ describe('Space 저장 줄', () => {
     expect(order).toEqual(['row-toggle', 'capa-space-unsaved-title', 'capa-space-details', 'capa-space-apply', 'capa-space-save', 'capa-space-discard'])
   })
 
+  it('「화면 고정」 중에도 저장 줄이 도구 줄 · 도면과 한 틀로 남게 줄 뿌리가 섬의 고정 맞춤 자리 표지를 단다(D6-BULK ① 가)', () => {
+    const view = show({ edits: EDITS })
+    expect(view.getByTestId('capa-space-unsaved').hasAttribute('data-space-lock-frame')).toBe(true)
+    expect(view.getByTestId('capa-space-unsaved').querySelectorAll('[data-space-lock-frame]')).toHaveLength(0)
+  })
+
   it('칠한 단추는 다음 걸음 하나 — 적용 전 변경이 있으면 「적용」, 없으면 「배치 저장」', () => {
     const onApply = vi.fn<() => void>()
     const view = show({ edits: { ...EDITS, changed: 2, applyLock: '' }, onApply })

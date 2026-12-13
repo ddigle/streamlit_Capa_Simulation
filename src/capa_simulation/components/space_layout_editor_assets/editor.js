@@ -9486,9 +9486,16 @@ export default function (component) {
     const main = mainScroller()
     return (main ? main.getBoundingClientRect().top : 0) + stuck + rect.height
   }
-  // 고정 중이면 위 「저장 안 한 배치」 상자가 화면 밖이다 — 「화면 고정」 단추의 점과 풍선이 말한다.
+  // 고정 맞춤 자리 — 고정 깃발 판은 스크롤 칸 안 저장 줄 표지(`data-space-lock-frame` — React 판 화면 저장 줄)가 편집기 위에
+  // 서 있으면 그 줄 위 끝이다(저장 줄 · 도구 줄 · 도면을 한 틀로 고정 — 2026-12-13 보드 D6-BULK ① 가 「남김」). 아니면 편집기 맨 위.
+  function lockAnchor() {
+    const main = islandOwner ? mainScroller() : null
+    const frame = main ? main.querySelector('[data-space-lock-frame]') : null
+    return frame && frame.getBoundingClientRect().top <= host.getBoundingClientRect().top ? frame : host
+  }
+  // 고정 중이면 위 「저장 안 한 배치」 상자가 화면 밖이다 — 「화면 고정」 단추의 점과 풍선이 말한다(저장 줄이 틀 안에 남으면 서지 않는다).
   function showLockMark() {
-    const offScreen = Boolean(S.lock && data.pendingSave)
+    const offScreen = Boolean(S.lock && data.pendingSave && lockAnchor() === host)
     lockDot.hidden = !offScreen
     setAttr(lockButton, 'title', offScreen ? `저장 안 한 배치가 있습니다 — 화면 고정을 풀고 위 상자에서 저장합니다 · ${S.lockTip}` : S.lockTip)
   }
@@ -9496,11 +9503,12 @@ export default function (component) {
     if (!S.lock) return
     const main = mainScroller()
     const top = lockTop(coverBottom())
-    const offset = stage.getBoundingClientRect().top - host.getBoundingClientRect().top
+    const anchor = lockAnchor()
+    const offset = stage.getBoundingClientRect().top - anchor.getBoundingClientRect().top
     S.lockH = lockHeight(window.innerHeight, top + offset, statusBox.getBoundingClientRect().height, MIN_DRAG_H)
     setStageHeight(S.lockH)
     if (main) {
-      const delta = host.getBoundingClientRect().top - top
+      const delta = anchor.getBoundingClientRect().top - top
       if (Math.abs(delta) >= 1) main.scrollTop += delta
     }
     if (measurePort()) applyView()

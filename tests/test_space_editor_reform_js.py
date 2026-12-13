@@ -475,6 +475,30 @@ def test_the_host_lock_scrolls_and_stops_the_screen_scroller_instead_of_streamli
     assert "overflow: hidden;" in rule
 
 
+def test_the_host_lock_keeps_the_screen_save_row_inside_the_locked_frame() -> None:
+    """고정 깃발 판의 맞춤 자리 — 스크롤 칸 안 저장 줄 표지(`data-space-lock-frame` — React
+    판 `UnsavedPanel` 뿌리)가 편집기 위에 서 있으면 그 줄 위 끝을 가림 끝 + 8 에 맞추고 무대
+    높이도 그 줄부터 잰다(저장 줄 · 도구 줄 · 도면을 한 틀로 — 2026-12-13 보드 D6-BULK ① 가
+    「남김」). 그때는 「저장 안 한 배치가 있습니다 — 화면 고정을 풀고 …」 점 · 풍선이 서지
+    않는다. 표지가 없으면(지금 앱 · 확인판) 편집기 맨 위 그대로다."""
+    anchor = _between("  function lockAnchor() {", "\n  }\n")
+    assert "main.querySelector('[data-space-lock-frame]')" in anchor
+    pick = "frame.getBoundingClientRect().top <= host.getBoundingClientRect().top ? frame : host"
+    assert pick in anchor
+    assert "const main = islandOwner ? mainScroller() : null" in anchor
+    mark = _between("  function showLockMark() {", "\n  }\n")
+    assert "Boolean(S.lock && data.pendingSave && lockAnchor() === host)" in mark
+    align = _between("  function alignLock() {", "\n  }\n")
+    assert "const anchor = lockAnchor()" in align
+    assert "stage.getBoundingClientRect().top - anchor.getBoundingClientRect().top" in align
+    assert "const delta = anchor.getBoundingClientRect().top - top" in align
+    assert "host.getBoundingClientRect().top - top" not in align
+    panel = (
+        Path(__file__).resolve().parents[1] / "frontend/src/screens/space_status/UnsavedPanel.tsx"
+    ).read_text(encoding="utf-8")
+    assert 'data-testid="capa-space-unsaved"' in panel and 'data-space-lock-frame=""' in panel
+
+
 def test_the_select_pane_picks_like_a_press_on_the_drawing() -> None:
     """선택 창 줄 누름 · Enter 는 도면 누름과 같은 `select` 다(겹친 순서 · 「적용」 표지를
     건드리지 않는다 — `stackOrder` · `pushUndo` 를 부르지 않음). 다룬 키는 도면 키 처리로 올려
