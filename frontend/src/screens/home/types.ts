@@ -117,6 +117,8 @@ export type BoardSlots = {
   scrollEndWidth?: number
   /** 주요공정 월 그림 올림 · 떠남 귀(하나만). */
   keyHover?: FigureHover
+  /** 상세 B/N 월 그림 올림 · 떠남 귀(하나만). */
+  bnHover?: FigureHover
   /** 상세 B/N 접기 — 라벨 · 월 그림을 감싸고, foot 짝을 두 칸 끝에 하나씩 둔다(두 칸 짝 유지). */
   bnFold?: {
     labels: (figure: ReactNode) => ReactNode

@@ -20,3 +20,6 @@ export function cellOfPoint(points: readonly ChartPoint[], cells: readonly MarkC
   }
   return null
 }
+
+/** 상세 B/N 따라 보기 — 따라 보는 원 공정 이름(marks bn 칸의 process) 또는 null. 마우스 올림 · 키보드 초점 칸이 쓴다. */
+export const BN_FOLLOW = 'bn.follow'

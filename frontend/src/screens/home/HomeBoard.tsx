@@ -148,7 +148,7 @@ export function StatusLegend() {
 /** 누른 그림 — 공정 Capa 상세 서버가 출처 띠 구획 이름(HOME_LOB_SECTION 등)으로 읽는다(h_section). */
 export type HomeSection = 'lob' | 'key_process' | 'bottleneck'
 
-function openProcessDetail(press: ChartPress, toggles: Record<string, boolean>, section: HomeSection): void {
+export function openProcessDetail(press: ChartPress, toggles: Record<string, boolean>, section: HomeSection): void {
   if (!press.link) return
   if (!mayOpen('process_capa_detail')) return
   const href = processDetailHref(press.link)
@@ -322,7 +322,7 @@ export function HomeBoard(props: {
   const lobMonths = <PlotlyFigure figure={figures.lobMonths ?? null} label={`${sections.lob} 월`} onPress={press('lob')} />
   const bnLabels = withSlot(<PlotlyFigure figure={figures.bnLabels ?? null} label={`${sections.bottleneck} 라벨`} />, slots.bnLabel, 'bn-label')
   const bnMonths = withSlot(
-    <PlotlyFigure figure={figures.bnMonths ?? null} label={`${sections.bottleneck} 월`} onPress={press('bottleneck')} />,
+    <PlotlyFigure figure={figures.bnMonths ?? null} label={`${sections.bottleneck} 월`} onPress={press('bottleneck')} {...slots.bnHover} />,
     slots.bnMonths,
     'bn',
   )

@@ -1,1 +1,23 @@
-/* HOME 차트 개선 따라 보기 — 갈래 L3 이 채움 */
+/* HOME 차트 개선 따라 보기 · 접기 — 갈래 L3. 겹층(overlay.css)과 같은 층(1 ~ 3) · 색은 토큰 변수뿐이다. */
+/* 상세 B/N 키보드 한 칸(BottleneckKeys) — 월 그림 위 같은 크기 판 하나가 Tab 자리(마우스는 그림이 받음), 초점 칸에 Top 5 단추와 같은 초점 테. */
+.capa-home-bn-keys {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  outline: none;
+  pointer-events: none;
+}
+.capa-home-bn-key {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.capa-home-bn-keys:focus-visible .capa-home-bn-key {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: -2px;
+}
+@media print {
+  .capa-home-bn-keys {
+    display: none;
+  }
+}
