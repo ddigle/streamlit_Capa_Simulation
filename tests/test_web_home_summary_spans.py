@@ -495,6 +495,32 @@ def test_decimal_counts_with_a_unit_are_not_months(
     assert _marks_of(seeded, monkeypatch, text) == [("bold", month, None)]
 
 
+def test_dates_around_a_month_are_neither_linked_nor_marked(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """앞뒤에 숫자 · 점이 이어진 날짜(「2026.12」 · 「26.12.31」)는 계산 달 · 공정이 뒤따라도 잇지도
+    굵게 하지도 않는다."""
+    note = seeded.note
+    month = note.months[1]
+    text = f"20{month} {note.bn} 계획 · {month}.31 {note.bn} 마감"
+    assert _marks_of(seeded, monkeypatch, text) == []
+
+
+def test_items_come_in_start_order_when_a_mark_precedes_a_link(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """굵게 · 판정 자리가 링크보다 앞에 와도 덩이 items 는 글 차례(start)다 — 화면이 다시 정렬하지
+    않아도 된다."""
+    note = seeded.note
+    key_month = note.months[0]
+    text = f"96% 부족 · {key_month} {note.key} 점검"
+    assert _marks_of(seeded, monkeypatch, text) == [
+        ("bold", "96%", None),
+        ("verdict", "부족", "shortage"),
+        ("link", f"{key_month} {note.key}", None),
+    ]
+
+
 def test_months_inside_links_are_not_marked_again(seeded: Seeded) -> None:
     items = home_blocks(seeded.scene.app)[BLOCK]["items"]
     links = [(item["start"], item["end"]) for item in items if item["kind"] == "link"]
