@@ -360,8 +360,10 @@
   color: var(--capa-text);
   box-shadow: 0 8px 32px var(--capa-nav-shadow);
 }
+/* st.dialog(width="large") — 1120px(80rem)에서 멈추고 좁은 창 양옆 14(지금 앱 Excel 붙여넣기 · PKG PLAN · 수율 창 — 다른 붙여넣기 창 넷과 같은 폭). */
 .capa-st-dialog[data-size='large'] {
-  width: min(900px, calc(100vw - 32px));
+  width: min(1120px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
 }
 /* st.dialog(width="medium") — 750px · 좁은 창 양옆 14(가상 제품 등록). */
 .capa-st-dialog[data-size='medium'] {
