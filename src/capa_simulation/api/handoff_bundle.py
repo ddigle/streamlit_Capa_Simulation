@@ -758,8 +758,11 @@ def probe_part(scrub: Scrub) -> Part:
 
 
 def modules_part(scrub: Scrub) -> Part:
-    """모듈 — 런북 4-5 「전송용 요약」 꼴로 수만(`모듈 N = 켜짐 + 꺼짐 + 실패`) · 꺼짐 · 실패 모듈은
-    `m<차례>`. 모듈 폴더 이름 · 담당 · 오류 원문은 싣지 않는다."""
+    """모듈 — 모듈 상태 팝오버(`module_status`)의 셈(`모듈상태 N = 켜짐 + 꺼짐 + 실패`) · 꺼짐 ·
+    실패 모듈은 `m<차례>`(`check_module` 과 같은 `scan.records` 차례). 런북 4-5 「전송용 요약」 의
+    `모듈` 칸(점검 결과 — 통과 · 꺼짐 · 실패 · api 판)과 다른 셈이라 첫 낱말을 `모듈상태` 로
+    가른다 — 압축본 `모듈` 칸은 그 블록에서 옮긴다. 모듈 폴더 이름 · 담당 · 오류 원문은 싣지
+    않는다."""
     from capa_simulation.navigation import module_scan
 
     scan = module_scan()
@@ -768,7 +771,7 @@ def modules_part(scrub: Scrub) -> Part:
     del scrub
     states = [str(record.state) for record in scan.records]
     on, off, failed = (states.count(name) for name in ("on", "off", "failed"))
-    lines = [f"모듈 {len(states)} = 켜짐 {on} + 꺼짐 {off} + 실패 {failed}"]
+    lines = [f"모듈상태 {len(states)} = 켜짐 {on} + 꺼짐 {off} + 실패 {failed}"]
     marks = {
         name: [f"m{index}" for index, state in enumerate(states, start=1) if state == name]
         for name in ("off", "failed")

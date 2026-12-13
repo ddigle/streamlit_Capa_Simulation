@@ -454,7 +454,7 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
     assert start[3].endswith("; DuckDB기본값 memory_limit 800.0 MiB, threads 가림")
     assert any(line.startswith("통합인증환경변수 ADFS_CLIENT_ID 있음, 가림 없음") for line in start)
     assert _section(text, "모듈") == [
-        "모듈 1 = 켜짐 0 + 꺼짐 0 + 실패 1",
+        "모듈상태 1 = 켜짐 0 + 꺼짐 0 + 실패 1",
         "꺼짐 없음; 실패 m1; 뿌리 못읽음",
     ]
     assert _section(text, "접속 명단") == [
