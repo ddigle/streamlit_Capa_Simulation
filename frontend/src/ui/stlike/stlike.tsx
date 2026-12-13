@@ -5,8 +5,9 @@ import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../ExpanderHead.tsx'
 import { Icon } from '../Icon.tsx'
 import { KpiCard } from '../KpiCard.tsx'
-import { MODAL_PROPS, useModal, usePopoverDismiss } from '../modal.ts'
+import { usePopoverDismiss } from '../modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../Tip.tsx'
+import { Dialog as KitDialog } from '../kit/Dialog.tsx'
 import './stlike.css'
 
 export type ButtonKind = 'primary' | 'secondary' | 'tertiary'
@@ -313,7 +314,8 @@ export function dialogWidth(width: keyof typeof DIALOG_WIDTH): string {
   return `min(${DIALOG_WIDTH[width]}px, calc(100vw - 28px))`
 }
 
-/** st.dialog — 바탕을 덮고 가운데 선다(브라우저 dialog 의 모달). Esc · 바깥 누름 · ✕ 로 닫는다. 한 번에 하나. */
+/** st.dialog — 바탕을 덮고 가운데 선다(브라우저 dialog 의 모달). Esc · 바깥 누름 · ✕ 로 닫는다. 한 번에 하나. 짜임 · 여닫기는 공용 팝업
+ *  부품(ui/kit/Dialog — 옛 겉 stl, 꼴 바뀜 0). */
 export function Dialog(props: {
   title: string
   icon?: string | null | undefined
@@ -323,44 +325,18 @@ export function Dialog(props: {
   name?: string | undefined
   children: ReactNode
 }) {
-  const titleId = useId()
-  const { open } = props
-  // 여닫기 · 초점(열면 팝업 칸 · Tab 은 안에서만 · 닫으면 연 자리)은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog 잰 값).
-  const element = useModal(open)
   return (
-    // 바탕 누름으로 닫기(지금 st.dialog 와 같다 — MODAL_PROPS) — 키보드는 Esc(cancel)가 같은 일을 한다.
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-    <dialog
-      ref={element}
-      className="stl-dialog"
-      aria-labelledby={titleId}
-      data-key={props.name}
-      style={{ width: dialogWidth(props.width ?? 'medium') }}
+    <KitDialog
+      look="stl"
+      title={props.title}
+      icon={props.icon}
+      open={props.open}
       onClose={props.onClose}
-      onCancel={(event) => {
-        event.preventDefault()
-        props.onClose()
-      }}
-      {...MODAL_PROPS}
+      name={props.name}
+      style={{ width: dialogWidth(props.width ?? 'medium') }}
     >
-      {open ? (
-        <>
-          <div className="stl-dialog-head">
-            <h2 id={titleId} className="stl-dialog-title">
-              <Icon name={props.icon} />
-              <span>{props.title}</span>
-            </h2>
-            <button type="button" className="stl-dialog-close" aria-label="닫기" onClick={props.onClose}>
-              {/* 지금 st.dialog 닫기 × — Streamlit 번들 그림 그대로(10px 판 · 획 2 · 둥근 끝, 글자색). 아이콘 글꼴 「close」 는 획이 가늘었다. */}
-              <svg className="stl-dialog-x" aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" focusable="false">
-                <path d="M9 1L5 5M1 9L5 5M5 5L1 1M5 5L9 9" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              </svg>
-            </button>
-          </div>
-          <div className="stl-dialog-body">{props.children}</div>
-        </>
-      ) : null}
-    </dialog>
+      {props.children}
+    </KitDialog>
   )
 }
 

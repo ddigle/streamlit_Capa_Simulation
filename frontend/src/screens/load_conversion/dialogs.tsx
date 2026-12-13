@@ -1,9 +1,9 @@
 // Purpose: 생산 계획 팝업 둘 — 「Excel 붙여넣기 · PKG PLAN/수율」(large — 글 칸 · 적용 단추(빈 동안 잠금 + 까닭 풍선) · 오른쪽 「CSV 양식 다운로드」)와 「가상 제품 등록」(medium — 버려질 편집 값 줄 · 기준 제품 · 제품정보 · Stack · 등록 · 이 편집본에서 등록한 목록).
 // 거부 글은 창 안에 그리지 않고 알림창 · Alarm 으로 낸다(지금 refuse_paste). 한 번에 하나 · Esc · 바깥 누름으로 닫힌다.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help } from '../../ui/Tip.tsx'
-import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
 import {
   pasteTable,
   registerVirtual,
@@ -37,6 +37,8 @@ export function useForgetOnHide(forget: () => void): void {
   }, [])
 }
 
+/** 연 동안만 서는 팝업(지금 st.dialog) — 짜임 · 여닫기 · 초점 · 가림막 누름은 공용 팝업 부품(ui/kit/Dialog — 옛 겉 st, 꼴 바뀜 0).
+ *  걷히면 연 자리로 초점. 닫기 단추는 브라우저 close() 로 닫아 close 사건에서 onClose 를 받는다. */
 export function Modal(props: {
   title: string
   size: 'medium' | 'large'
@@ -45,29 +47,10 @@ export function Modal(props: {
   dataKey?: string
   closeLabel?: string
 }) {
-  // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
-  const dialog = useModal(true)
-  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
   return (
-    // 바깥(배경) 누름으로 닫는다(st.dialog 와 같다 — MODAL_PROPS) — 키보드는 Esc 가 닫는다(dialog 기본).
-    <dialog
-      ref={dialog}
-      className="capa-st-dialog"
-      data-size={props.size}
-      data-key={props.dataKey}
-      aria-labelledby={titleId}
-      onClose={props.onClose}
-      {...MODAL_PROPS}
-    >
-      <header className="capa-st-dialog-head">
-        <h2 id={titleId}>{props.title}</h2>
-        <button type="button" className="capa-st-dialog-close" aria-label={props.closeLabel} onClick={() => dialog.current?.close()}>
-          <Icon name="close" />
-        </button>
-      </header>
-      <div className="capa-st-dialog-body">{props.children}</div>
-    </dialog>
+    <KitDialog look="st" title={props.title} open onClose={props.onClose} dataSize={props.size} name={props.dataKey} closeLabel={props.closeLabel}>
+      {props.children}
+    </KitDialog>
   )
 }
 

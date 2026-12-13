@@ -5,7 +5,8 @@ import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { MODAL_PROPS, useModal, usePopoverDismiss } from '../../ui/modal.ts'
+import { usePopoverDismiss } from '../../ui/modal.ts'
+import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { dragPasteSize, loadPasteSize, PASTE_HANDLE_LABEL, PASTE_KEY_STEP, pasteSizer, savePasteSize, type Axes, type PasteSize } from './pasteSize.ts'
 
@@ -130,6 +131,8 @@ export function Popover(props: {
   )
 }
 
+/** 연 동안만 서는 팝업 — 짜임 · 여닫기 · 초점 · 가림막 누름은 공용 팝업 부품(ui/kit/Dialog — 옛 겉 adm, 꼴 바뀜 0). 걷히면 연 자리로 초점.
+ *  Esc 는 브라우저 닫기를 막고 onClose(부르는 쪽이 걷음). */
 export function Dialog(props: {
   title: string
   onClose: () => void
@@ -140,34 +143,21 @@ export function Dialog(props: {
   /** 창 제목 옆 작업 줄(지금 paste_form 이 창 제목 줄로 옮기는 「적용」 · 「CSV 양식 다운로드」). */
   actions?: ReactNode
 }) {
-  // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
-  const ref = useModal(true)
-  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
+  const ref = useRef<HTMLDialogElement>(null)
   return (
-    <dialog
-      ref={ref}
-      className="adm-dialog"
-      data-wide={props.wide || undefined}
-      data-size={props.size}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault()
-        props.onClose()
-      }}
+    <KitDialog
+      look="adm"
+      title={props.title}
+      open
       onClose={props.onClose}
-      {...MODAL_PROPS}
+      wide={props.wide}
+      dataSize={props.size}
+      actions={props.actions}
+      dialogRef={ref}
+      tail={props.size === 'paste' ? <PasteHandles dialog={ref} /> : null}
     >
-      <div className="adm-dialog-head">
-        <h2 id={titleId}>{props.title}</h2>
-        {props.actions ? <div className="adm-dialog-actions">{props.actions}</div> : null}
-        <button type="button" className="adm-dialog-close" aria-label="닫기" onClick={props.onClose}>
-          <Icon name="close" />
-        </button>
-      </div>
-      <div className="adm-dialog-body">{props.children}</div>
-      {props.size === 'paste' ? <PasteHandles dialog={ref} /> : null}
-    </dialog>
+      {props.children}
+    </KitDialog>
   )
 }
 

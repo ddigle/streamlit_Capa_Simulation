@@ -5,7 +5,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 import type { Option } from './api.ts'
 
@@ -256,7 +256,8 @@ export function Expander(props: {
   )
 }
 
-/** 팝업(`st.dialog`) — 닫기(X · 바깥 · Esc)는 onClose. 큰 창 · 작은 창 폭은 지금 앱 값. */
+/** 팝업(`st.dialog`) — 닫기(X · 바깥 · Esc)는 onClose. 큰 창 · 작은 창 폭은 지금 앱 값. 짜임 · 여닫기는 공용 팝업 부품(ui/kit/Dialog —
+ *  옛 겉 stc, 꼴 바뀜 0). 본문이 없으면(거절한 창 — 지금 본문이 그리지 않고 돌아간 st.dialog) 제목 줄만 선다. */
 export function Dialog(props: {
   title: string
   size: 'large' | 'small'
@@ -269,35 +270,19 @@ export function Dialog(props: {
   style?: CSSProperties | undefined
   tail?: ReactNode
 }) {
-  // 여닫기 · 초점 · 바깥(가림막) 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 본문이 없으면(거절한 창 — 지금 본문이
-  // 그리지 않고 돌아간 st.dialog) 제목 줄만 선다.
-  const element = useModal(props.open)
-  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
   return (
-    <dialog
-      ref={element}
-      className="stc-dialog"
-      data-size={props.size}
-      aria-labelledby={titleId}
-      data-testid={props.testId}
-      style={props.style}
+    <KitDialog
+      look="stc"
+      title={props.title}
+      open={props.open}
       onClose={props.onClose}
-      {...MODAL_PROPS}
+      dataSize={props.size}
+      testId={props.testId}
+      style={props.style}
+      actions={props.head}
+      tail={props.tail}
     >
-      {props.open ? (
-        <>
-          <div className="stc-dialog-head">
-            <h2 id={titleId}>{props.title}</h2>
-            <div className="stc-dialog-head-tools">{props.head}</div>
-            <button type="button" className="stc-dialog-close" aria-label="닫기" onClick={props.onClose}>
-              <Icon name="close" />
-            </button>
-          </div>
-          {props.children == null ? null : <div className="stc-dialog-body">{props.children}</div>}
-          {props.tail}
-        </>
-      ) : null}
-    </dialog>
+      {props.children}
+    </KitDialog>
   )
 }
