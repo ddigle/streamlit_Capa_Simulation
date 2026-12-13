@@ -1,5 +1,5 @@
 // Purpose: Admin Area — 잠금(개발자 아니면 「개발자만 여는 화면입니다」 + 「HOME 으로」) 뒤 왼쪽 목록(무리 다섯) + 고른 일 하나가 면 전체(보드 답 D4-A).
-// 무리 — 공용 설정(Proc Rename · 표시순서 관리 · 라인 그룹 · 부하 예외 · 부대공정) · 이력(접속 · 작업 기록) · 시스템 점검(서버 시작 점검 ·
+// 무리 — 공용 설정(Proc Rename · 표시순서 관리 · 라인 그룹 · 부하 예외 · 부대공정) · 이력(접속 · 작업 기록 · 설정 판 이력 — D4-B) · 시스템 점검(서버 시작 점검 ·
 // BDQ 자동 로그인 · 통합인증 점검 · 모듈 상태 · 원천 품질) · 배포 · 업데이트(DB 동기화 · 배포 확인) · 사용자 · 공지(접속 명단 · 공지). 줄
 // 이름은 지금 화면 이름 그대로이고, 서지 않는 기능(조건이 맞지 않는 서버)은 줄이 빠지며 줄이 없는 무리는 머리도 숨는다. 고른 줄은 화면 값
 // 칸(`tab`)이라 다녀와도 그대로이고, 면은 한 번 연 뒤 숨겨 둔다(편집 중 값 · 스크롤이 남는다). 「그 화면으로」 대상(서버 시작 점검 ·
@@ -24,6 +24,7 @@ import { SSO_COPY, SsoBody } from './SsoStatus.tsx'
 import { DEPLOY_CHECK_BLOCK, DeployCheckBody, useDeployCheck } from './DeployCheck.tsx'
 import { START_CHECK_BLOCK, START_CHECK_COPY, START_CHECK_TARGET, StartCheckBody, useStartCheck } from './StartCheck.tsx'
 import { SYNC_COPY_NAME, SyncBody } from './SyncPanel.tsx'
+import { SETTING_HISTORY, SettingHistoryPane, useSettingHistory } from './SettingHistory.tsx'
 import { Button, DiagnosticCopy, flash, Help, Notice, useFlashCodes } from './parts.tsx'
 import {
   DisplayOrderTab,
@@ -52,7 +53,7 @@ const FIRST = 'Proc Rename'
 /** 무리 다섯과 그 줄 차례(보드 답 D4-A). 서버 탭 목록에만 있고 여기 없는 이름은 「공용 설정」 끝에 선다. */
 export const GROUPS: { label: string; ids: string[] }[] = [
   { label: '공용 설정', ids: ['Proc Rename', '표시순서 관리', '라인 그룹', '부하 예외', '부대공정'] },
-  { label: '이력', ids: [LOG_TAB] },
+  { label: '이력', ids: [LOG_TAB, SETTING_HISTORY] },
   { label: '시스템 점검', ids: [START, LOGIN, SSO, MODULES, '원천 품질'] },
   { label: '배포 · 업데이트', ids: [SYNC, DEPLOY] },
   { label: '사용자 · 공지', ids: [ACCESS, '공지'] },
@@ -263,12 +264,15 @@ export default function AdminArea() {
   const deployQuery = useDeployCheck(open)
   const deploy = deployQuery.data?.blocks[DEPLOY_CHECK_BLOCK]
   const [modulesCopy, setModulesCopy] = useState('')
+  const historyQuery = useSettingHistory(false)
 
   const tabs = block<{ items: TabItem[] }>(blocks, `${SCREEN}/tabs`)?.items
   const groups: ListGroup[] = useMemo(() => {
     const labels = (tabs ?? []).map((item) => item.label)
     const items = new Map<string, ListItem>()
     for (const label of labels) items.set(label, { id: label, label })
+    // 설정 판 이력 — 공용 설정을 읽는 화면이면 늘(D4-B).
+    if (labels.length) items.set(SETTING_HISTORY, { id: SETTING_HISTORY, label: SETTING_HISTORY })
     if (start?.visible) items.set(START, listed(START, start as Record<string, unknown>))
     if (deploy?.visible) items.set(DEPLOY, listed(DEPLOY, undefined))
     if (sections?.bdq.visible) items.set(LOGIN, listed(LOGIN, sections.bdq))
@@ -314,6 +318,7 @@ export default function AdminArea() {
   const { refetch: refetchDeploy } = deployQuery
   const { refetch: refetchSso } = ssoQuery
   const { refetch: refetchAccess } = accessQuery
+  const { refetch: refetchHistory } = historyQuery
   useEffect(() => {
     if (!open) return
     const again = { cancelRefetch: false }
@@ -321,7 +326,8 @@ export default function AdminArea() {
     else if (active === DEPLOY) void refetchDeploy(again)
     else if (active === SSO) void refetchSso(again)
     else if (active === ACCESS) void refetchAccess(again)
-  }, [active, open, refetchStart, refetchDeploy, refetchSso, refetchAccess])
+    else if (active === SETTING_HISTORY) void refetchHistory(again)
+  }, [active, open, refetchStart, refetchDeploy, refetchSso, refetchAccess, refetchHistory])
 
   // 고른 줄의 알림만 껍데기에 알린다(닫힌 줄은 그 회차에 알리지 않음). 공통 셋(AD-02 · AD-03 · MO-01)은 어느 줄에서나 낸다.
   useEffect(() => {
@@ -367,6 +373,8 @@ export default function AdminArea() {
         return <RouteExceptionsTab blocks={blocks} />
       case '공지':
         return <NoticeTab blocks={blocks} />
+      case SETTING_HISTORY:
+        return <SettingHistoryPane enabled={open} onOpen={setPicked} />
       case START:
         return start?.visible ? (
           <DiagPane label={START} copy={start.copy} copyName={START_CHECK_COPY} name="admin_area_container_start_check">

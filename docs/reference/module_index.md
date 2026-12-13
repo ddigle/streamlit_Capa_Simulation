@@ -98,6 +98,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/scenario_register.py`
 - `src/capa_simulation/api/scenario_save.py`
 - `src/capa_simulation/api/session_gate.py`
+- `src/capa_simulation/api/setting_history.py`
 - `src/capa_simulation/api/shell_changes.py`
 - `src/capa_simulation/api/shell_manifest.py`
 - `src/capa_simulation/api/shell_status.py`
