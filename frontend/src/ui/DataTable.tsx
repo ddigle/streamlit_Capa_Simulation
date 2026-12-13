@@ -15,7 +15,7 @@ import { noteLeft, returnTo } from '../state/returnFocus.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { FindBox } from './FindBox.tsx'
 import { Icon } from './Icon.tsx'
-import { usePageHead } from './pageHead.ts'
+import { pageHeadCover, usePageHead } from './pageHead.ts'
 import { Markdown } from './Markdown.tsx'
 import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
 import { TipBubble, Tipped, useTip } from './Tip.tsx'
@@ -638,8 +638,10 @@ export function DataTable(props: {
     if (!target || !element) return
     const top = target.position * rowPx
     // 내용 높이 표는 바깥 그릇들을 굴려 그 줄을 보인다(자기 칸은 세로로 구르지 않는다). 찾기 상자는 그릇 위끝에 붙어 있으므로 그 몫을 비운다.
+    // 머리 줄이 페이지 위에 붙는 표(pageHead)는 붙은 머리(+ 손잡이 몫)와 찾기 상자 가운데 큰 몫을 비운다 — 위에서 온 줄이 머리 밑에 숨지 않게.
     if (!ownScroll) {
-      revealBand(element, headPx + top, rowPx, findCover(findRail.current))
+      const cover = findCover(findRail.current)
+      revealBand(element, headPx + top, rowPx, pageHead ? Math.max(cover, pageHeadCover(element)) : cover)
       return
     }
     const room = element.clientHeight - headPx

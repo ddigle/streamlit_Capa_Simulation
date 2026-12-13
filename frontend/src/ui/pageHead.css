@@ -2,7 +2,9 @@
    - 손잡이(그릇 밖 손수 가로 막대 줄): 보통 붙박음. 화면 칸(.capa-screen)의 위 안쪽 여백(1rem)만큼 위로 올려 탭 줄 바로 밑에 붙는다.
    - 머리 줄(그릇 안): 그릇이 가로로 구르는 상자라 보통 붙박음이 화면 칸 굴림에 닿지 않는다 — 그릇이 화면 칸 위끝(손잡이 높이만큼 안쪽)을
      지나는 동안 굴린 만큼 내려 같은 자리에 머문다(스크롤 연동 애니메이션 — 굴림과 같은 틀). 내려가는 끝은 그릇 높이 − 머리 높이(pageHead.ts 가 적음).
-   - 이 기능이 없는 브라우저는 지금처럼 머리 줄이 함께 굴러간다(@supports). */
+   - 붙은 머리 줄 밑에 키보드 초점 줄(줄 링크 · 칸 안 단추)이 숨지 않게 초점 이동 굴림이 머리 높이 + 손잡이 몫을 비운다(scroll-margin —
+     머리 높이는 pageHead.ts 가 적음, UI-PRF-03).
+   - 이 기능이 없는 브라우저는 머리 줄만 함께 굴러간다(@supports — 손잡이 줄은 여전히 붙음). */
 .capa-pagehead-bar {
   position: sticky;
   top: -1rem;
@@ -20,6 +22,10 @@
     animation: capa-pagehead linear both;
     animation-timeline: --capa-pagehead;
     animation-range: exit-crossing var(--capa-pagehead-start, 0px) exit-crossing calc(var(--capa-pagehead-start, 0px) + var(--capa-pagehead-travel, 0px));
+  }
+  .capa-pagehead-box tbody tr,
+  .capa-pagehead-box tbody :is(a, button, input, select, textarea, [tabindex]) {
+    scroll-margin-top: calc(var(--capa-pagehead-head, 0px) + var(--capa-pagehead-inset, 0px));
   }
 }
 @keyframes capa-pagehead {

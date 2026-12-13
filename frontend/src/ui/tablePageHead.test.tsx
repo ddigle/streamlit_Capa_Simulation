@@ -1,8 +1,9 @@
-// Purpose: 공용 읽기 표(DataTable) 머리 줄 페이지 붙임 — pageHead 를 켠 내용 높이 표만 머리 줄이 탭 줄 밑에 붙고(Static Capa 두 표 — 보드 답 D3-FIT 줄 3), 높이 상한 표 · 켜지 않은 표는 지금처럼 제 그릇 안에서 붙는지 본다.
+// Purpose: 공용 읽기 표(DataTable) 머리 줄 페이지 붙임 — pageHead 를 켠 내용 높이 표만 머리 줄이 탭 줄 밑에 붙고 굴림 거리 · 머리 높이를 재며(Static Capa 두 표 — 보드 답 D3-FIT 줄 3), 높이 상한 표 · 켜지 않은 표는 재지 않고 지금처럼 제 그릇 안에서 붙는지 본다.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { TableBlock } from '../api/types.ts'
 import { DataTable } from './DataTable.tsx'
+import { PAGEHEAD_HEAD, PAGEHEAD_TRAVEL } from './pageHead.ts'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -31,12 +32,20 @@ describe('읽기 표 머리 줄 페이지 붙임', () => {
     const element = box('content', true)
     expect(element.classList.contains('capa-pagehead-box')).toBe(true)
     expect(element.querySelector('thead')?.classList.contains('capa-pagehead-row')).toBe(true)
+    expect(element.style.getPropertyValue(PAGEHEAD_TRAVEL)).not.toBe('')
+    expect(element.style.getPropertyValue(PAGEHEAD_HEAD)).not.toBe('')
   })
 
   it('높이 상한 표 · 켜지 않은 표는 표지가 없다(제 그릇 안 붙박음 그대로)', () => {
-    expect(box(300, true).classList.contains('capa-pagehead-box')).toBe(false)
+    const capped = box(300, true)
+    expect(capped.classList.contains('capa-pagehead-box')).toBe(false)
+    expect(capped.style.getPropertyValue(PAGEHEAD_TRAVEL)).toBe('')
     cleanup()
-    expect(box('content').classList.contains('capa-pagehead-box')).toBe(false)
+    const plain = box('content')
+    expect(plain.classList.contains('capa-pagehead-box')).toBe(false)
+    // 켜지 않은 표는 굴림 거리 · 머리 높이를 재지도 적지도 않는다(b973ac98b).
+    expect(plain.style.getPropertyValue(PAGEHEAD_TRAVEL)).toBe('')
+    expect(plain.style.getPropertyValue(PAGEHEAD_HEAD)).toBe('')
   })
 
   it('Static Capa 두 표가 켠다', () => {
