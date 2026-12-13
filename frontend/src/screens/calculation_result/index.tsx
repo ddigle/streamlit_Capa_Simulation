@@ -47,6 +47,8 @@ type Blocks = Record<string, unknown>
 type Texts = {
   download: string
   csv: string
+  /** 「내려받기 ▾」 메뉴 안 CSV 항목 — 메뉴 밖 홑 단추 · 제외 목록 단추는 `csv`. */
+  csv_menu: string
   sheet: string
   page: string
   placeholder: string
@@ -119,7 +121,7 @@ function HeadingRow(props: {
         <DownloadMenu
           name={`download_menu_${tab}`}
           label={texts.download}
-          items={[csv, { label: texts.sheet, href: tabFileHref(source, tab, conditions, 'xlsx'), file: heading.files.xlsx }]}
+          items={[{ ...csv, label: texts.csv_menu }, { label: texts.sheet, href: tabFileHref(source, tab, conditions, 'xlsx'), file: heading.files.xlsx }]}
         />
       ) : (
         <DownloadButton name={`download_${tab}_csv`} label={csv.label} href={csv.href} file={csv.file} />

@@ -121,11 +121,27 @@ def test_n7_new_screen_guides_say_files_are_taken_and_put() -> None:
     from capa_simulation.api.react_words import CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL
 
     assert (CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL) == ("CSV 내려받기", "CSV 양식 내려받기")
-    calc = react_guide("calculation_result", _source("calculation_result"))
-    assert "`CSV 내려받기`" in calc and "`CSV 다운로드`" in _source("calculation_result")
+    admin = react_guide("admin_area", _source("admin_area"))
+    assert "`CSV 내려받기` 옆" in admin and "`CSV 다운로드` 옆" in _source("admin_area")
     assert react_words("「CSV 양식 다운로드」로 다시 받아") == "「CSV 양식 내려받기」로 다시 받아"
     assert react_words("열이 다운로드 양식과 다릅니다") == "열이 내려받은 양식과 다릅니다"
     assert react_words("또는 CSV 파일 업로드") == "또는 CSV 파일 올리기"
+
+
+def test_ma_words_4_the_calc_menu_item_is_csv_like_the_static_gap_menu() -> None:
+    """보드 MA-WORDS ④ — 산출 결과 「내려받기 ▾」 메뉴 안 CSV 항목은 「CSV」(Static 대비 일정
+    「내려받기 ▾」 메뉴와 같은 이름)이고 메뉴 밖 홑 단추 · 제외 목록 단추는 「CSV 내려받기」
+    그대로다. 새 화면 판 Guide 도 메뉴 항목을 「CSV」 로 쓰고, 지금 앱 원문은 「CSV 다운로드」
+    그대로다."""
+    from capa_simulation.api.calculation_result_view import texts_block
+
+    texts = texts_block()
+    assert (texts["csv_menu"], texts["csv"]) == ("CSV", "CSV 내려받기")
+    gap = ROOT / "frontend/src/screens/available_equipment_status/Gap.tsx"
+    assert "{ label: 'CSV', href: gapFileHref('units.csv'" in gap.read_text(encoding="utf-8")
+    calc = react_guide("calculation_result", _source("calculation_result"))
+    assert "메뉴에 `CSV` 와 함께 있는 `시트 엑셀`" in calc
+    assert "메뉴에 `CSV 다운로드` 와 함께" in _source("calculation_result")
 
 
 def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
