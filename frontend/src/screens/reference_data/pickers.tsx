@@ -132,8 +132,10 @@ export function ProcessDialog(props: { options: Option[]; selected: readonly str
       onClose={props.onClose}
       {...MODAL_PROPS}
       onKeyDown={(event) => {
-        // 찾기 글이 있으면 Esc 는 글만 지우고 판은 둔다(지금 process_field clearSearchOnEscape). 키를 막아 팝업 닫기 요청(cancel)을
-        // 세우지 않는다 — cancel 을 onCancel 로 막으면 Chrome 이 막은 cancel 을 거듭 받지 않아 셋째 Esc 에 팝업이 닫혔다(esc-build).
+        // 찾기 글이 있으면 Esc 는 팝업 어디서 누르든 글만 지우고 판은 둔다. 지금 process_field clearSearchOnEscape 는 찾기 칸이 받은
+        // Esc 만 글 지우기로 쓰고, 찾기 칸 밖(팝업 제목 등)에서 누른 Esc 는 팝업을 닫는다 — 그 몫은 지금 앱과 다르다(esc-review).
+        // 키를 막아 팝업 닫기 요청(cancel)을 세우지 않는다 — cancel 을 onCancel 로 막으면 Chrome 이 막은 cancel 을 거듭 받지 않아
+        // 둘째나 셋째 Esc 에 팝업이 닫혔다(esc-build · esc-review).
         if (event.key === 'Escape' && query) {
           event.preventDefault()
           setQuery('')
