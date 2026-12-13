@@ -4,7 +4,7 @@
 
 - **짜임**: 머리(아이콘 · 제목 · 작업 줄 · 닫기 그림) → 몸(굴림은 몸 안에서만) → 아래 작업 줄(붙박이). 붙여넣기 · 양식 창만 작업
   단추가 제목 옆(왼쪽 「적용」 · 그 오른쪽 「양식 다운로드」), 그 밖 팝업은 아래 줄 · 주 단추 앞(왼쪽).
-- **변형**: `size` sm · md · lg · full(`--c-dialog-w-*` 480 · 720 · 1120 · 창 폭), `kind` form · picker · paste · confirm · viewer,
+- **변형**: `size` sm · md · lg · full(`--c-dialog-w-*` — 값은 규칙집 4장 「팝업 폭」), `kind` form · picker · paste · confirm · viewer,
   `actions` · `footer` 슬롯, `onEnter`, 이름표(`name` · `testId`). 붙여넣기 창은 `kind` paste + 손잡이 · 기억 칸(`sizeKey`).
 - **탈출구(옮기는 동안만)**: 옛 겉 `look` 과 함께만 — 폭 · 옛 크기 표지 · 넓은 창 · 닫기 이름 · Esc 먼저 받기(keydown). 부르는 곳은 장부,
   배관 `DialogBox` 는 `ui/kit` 안.
