@@ -2,7 +2,7 @@
 // 줄은 세로 탭(role="tab")이다 — 고른 줄 하나가 오른쪽 면 전체를 쓰고(index.tsx), 알림 「그 화면으로」 의 안쪽 탭 길(state/goto.ts
 // settleStep — 단추 글 끝이 탭 이름)이 같은 이름으로 그 줄을 누른다. 그래서 판정 줄은 DOM 에서 이름 앞에 두고 서식으로 아래에 그린다
 // (글 끝이 이름). 점은 색만으로 뜻을 나르지 않는다(UI-ACC-03 — 곁에 판정 낱말). 접힘은 이 브라우저에만 기억한다(UI-LAY-09).
-import { useId, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 
 export type Tone = 'ok' | 'wait' | 'bad'
@@ -36,6 +36,39 @@ export function tabId(id: string): string {
 
 export function panelId(id: string): string {
   return `admin-panel-${id}`
+}
+
+/** 가장 가까운 굴림 칸(화면 칸 — overflow-y auto · scroll). */
+function scrollHost(node: HTMLElement): HTMLElement | null {
+  for (let at = node.parentElement; at && at !== document.body; at = at.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at
+  }
+  return null
+}
+
+/** 목록 높이의 위 몫(`--adm-list-offset` — admin.css `.adm-list` 높이 = 창 높이 − 이 몫). 창 높이에서 화면 칸(굴림 칸)의 안쪽 높이(위아래
+ *  여백을 뺀 것)를 빼 목록 아래 끝이 화면 칸 아래 여백 위에 서게 한다 — 머리 띠 · 탭 줄이 두 줄이 되는 때처럼 위 높이가 바뀌면 화면 칸
+ *  크기가 바뀌어 다시 잰다. 잰 값이 없으면(재지 못한 칸) admin.css 의 143px(1280 · 1440 × 900 잰 값). 안쪽 높이는 내림해 반 픽셀
+ *  넘침(헛 굴림)이 생기지 않게 한다. */
+function useListOffset(ref: RefObject<HTMLElement | null>, folded: boolean): void {
+  useLayoutEffect(() => {
+    const list = ref.current
+    const host = list ? scrollHost(list) : null
+    if (!list || !host || folded) return undefined
+    const measure = () => {
+      const style = getComputedStyle(host)
+      const inner = Math.floor(host.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom))
+      if (inner > 0) list.style.setProperty('--adm-list-offset', `${window.innerHeight - inner}px`)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(host)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [ref, folded])
 }
 
 function Row(props: { item: ListItem; active: boolean; onPick: (id: string) => void }) {
@@ -75,8 +108,10 @@ export function AdminList(props: {
   const base = useId()
   const groups = props.groups.filter((group) => group.items.length > 0)
   const folded = props.folded
+  const nav = useRef<HTMLElement>(null)
+  useListOffset(nav, folded)
   return (
-    <nav className="adm-list" data-folded={folded || undefined} aria-label="Admin Area 목록" data-key="admin_area_list">
+    <nav ref={nav} className="adm-list" data-folded={folded || undefined} aria-label="Admin Area 목록" data-key="admin_area_list">
       {/* 줄은 모두 Tab 으로 닿는다(새 단축키를 두지 않음 — 앱 단축키 등록표 밖). 접어도 줄은 숨긴 채 남는다 — 알림 「그 화면으로」 의
           안쪽 탭 길(state/goto.ts settleStep)이 그 줄 단추를 눌러 면을 고른다. */}
       <div className="adm-list-scroll" hidden={folded}>
