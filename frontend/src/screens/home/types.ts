@@ -107,6 +107,8 @@ export type BoardSlots = {
   head?: ReactNode
   /** 손잡이 줄(capa-home-scrollbar) 오른쪽 끝. */
   scrollEnd?: ReactNode
+  /** 손잡이 줄 끝 자리가 차지하는 폭(px) — 손잡이 길은 그만큼 오른쪽을 비운다(짓개 여럿이면 더함). */
+  scrollEndWidth?: number
   /** 상세 B/N 접기 — 라벨 · 월 그림을 감싸고, foot 짝을 두 칸 끝에 하나씩 둔다(두 칸 짝 유지). */
   bnFold?: {
     labels: (figure: ReactNode) => ReactNode

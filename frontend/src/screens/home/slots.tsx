@@ -22,7 +22,8 @@ export function filled(node: ReactNode): boolean {
 /** 같은 키를 이어 붙이는 자리(짓개 차례대로 한 묶음). 범례 · 상세 B/N 접기는 하나만이라 따로 본다. */
 const JOINED = ['lobLabel', 'lobMonths', 'planMonths', 'keyLabel', 'keyMonths', 'bnLabel', 'bnMonths', 'canvas', 'head', 'scrollEnd'] as const
 
-/** 짓개 자리들을 잇는다 — 같은 키는 차례대로 한 Fragment 로, 빈 자리는 키를 두지 않는다. 범례(legend) · 상세 B/N 접기(bnFold)를 둘이 내면 멈춘다. */
+/** 짓개 자리들을 잇는다 — 같은 키는 차례대로 한 Fragment 로, 빈 자리는 키를 두지 않는다. 손잡이 줄 끝 폭(scrollEndWidth)은 더한다. 범례(legend) ·
+ *  상세 B/N 접기(bnFold)를 둘이 내면 멈춘다. */
 export function mergeSlots(...parts: Partial<BoardSlots>[]): BoardSlots {
   const merged: BoardSlots = {}
   for (const key of JOINED) {
@@ -30,6 +31,8 @@ export function mergeSlots(...parts: Partial<BoardSlots>[]): BoardSlots {
     if (nodes.length === 1) merged[key] = nodes[0]
     else if (nodes.length > 1) merged[key] = createElement(Fragment, null, ...nodes)
   }
+  const reserve = parts.reduce((sum, part) => sum + (part.scrollEndWidth ?? 0), 0)
+  if (reserve > 0) merged.scrollEndWidth = reserve
   const legends = parts.map((part) => part.legend).filter(filled)
   if (legends.length > 1) throw new Error('HOME 판 범례 자리는 하나만 둔다 — 짓개 둘이 legend 를 냈다')
   if (legends.length === 1) merged.legend = legends[0]

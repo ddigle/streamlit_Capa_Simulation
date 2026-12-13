@@ -12,6 +12,7 @@ import { mayOpen } from '../../shell/navigate.ts'
 import type { TableView } from '../../state/home.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
+import { thumbOf } from './monthScroll.ts'
 import { filled } from './slots.tsx'
 import { SCREEN, type BoardLayout, type BoardSlots, type Sections, type TableViewsBlock, type Top5Key } from './types.ts'
 import './overlay.css'
@@ -167,29 +168,23 @@ function MonthScroller(props: {
   width: number
   leading: number
   head?: RefObject<HTMLDivElement | null>
-  /** 월 칸 전체 높이 겹층(BoardSlots.canvas) · 손잡이 줄 오른쪽 끝(BoardSlots.scrollEnd). */
+  /** 월 칸 전체 높이 겹층(BoardSlots.canvas) · 손잡이 줄 오른쪽 끝(BoardSlots.scrollEnd) · 그 끝 자리 폭(손잡이 길이 비움). */
   canvas?: ReactNode
   end?: ReactNode
+  reserve?: number | undefined
   children: ReactNode
 }) {
   const canvas = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const [thumb, setThumb] = useState({ left: 0, width: 0 })
+  const reserve = props.reserve ?? 0
   const measure = useCallback(() => {
     const box = canvas.current
     const rail = track.current
     if (!box || !rail) return
-    const visible = box.clientWidth
-    const total = box.scrollWidth
-    const railWidth = rail.clientWidth
-    if (total <= visible || railWidth <= 0) {
-      setThumb({ left: 0, width: 0 })
-      return
-    }
-    const width = Math.max(24, (visible / total) * railWidth)
-    const left = (box.scrollLeft / (total - visible)) * (railWidth - width)
-    setThumb((before) => (before.left === left && before.width === width ? before : { left, width }))
-  }, [])
+    const next = thumbOf({ visible: box.clientWidth, total: box.scrollWidth, left: box.scrollLeft }, rail.clientWidth, reserve)
+    setThumb((before) => (before.left === next.left && before.width === next.width ? before : next))
+  }, [reserve])
   // 처음 위치는 과거 칸 수 × 칸 폭(지금 initial_offset_px). 탭을 다녀오면 옮겨 둔 자리 그대로.
   useLayoutEffect(() => {
     if (props.width <= 0 || !canvas.current) return
@@ -209,7 +204,7 @@ function MonthScroller(props: {
     const box = canvas.current
     const rail = track.current
     if (!box || !rail) return
-    const room = rail.clientWidth - thumb.width
+    const room = rail.clientWidth - reserve - thumb.width
     if (room <= 0) return
     const ratio = Math.min(1, Math.max(0, (clientX - rail.getBoundingClientRect().left - grab) / room))
     box.scrollLeft = ratio * (box.scrollWidth - box.clientWidth)
@@ -398,7 +393,7 @@ export function HomeBoard(props: {
           {fold ? fold.labels(bnLabels) : bnLabels}
           {fold?.foot?.[0]}
         </div>
-        <MonthScroller layout={layout} width={width} leading={props.leadingPast} head={headStrip} canvas={slots.canvas} end={slots.scrollEnd}>
+        <MonthScroller layout={layout} width={width} leading={props.leadingPast} head={headStrip} canvas={slots.canvas} end={slots.scrollEnd} reserve={slots.scrollEndWidth}>
           {props.top5Keys?.length ? (
             <div className="capa-home-top5-wrap">
               {lobMonths}

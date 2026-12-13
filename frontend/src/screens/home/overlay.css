@@ -71,9 +71,56 @@
   left: 0;
   right: 0;
 }
-/* 인쇄 — 올림 · 따라 보기 판은 숨기고, 판정 끔 막(print="keep") · 이번 달 띠는 남긴다. */
+/* 달 넘기기(보드 답 home-frame 다) — 손잡이 줄(높이 그대로) 오른쪽 끝에 18px 단추 셋을 줄 가운데로 얹는다(위아래로 삐져나옴). 손잡이 줄 안이라
+   판을 내리면 함께 붙고, 그 줄의 쌓임 안에서 손잡이 뒤에 그려 손잡이를 덮는다. */
+.capa-home-month-step {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  transform: translateY(-50%);
+}
+.capa-home-month-step-key {
+  flex: none;
+  width: 20px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--capa-border);
+  border-radius: 4px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: 400 11px/16px var(--capa-font-family);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.capa-home-month-step-key[data-now] {
+  flex: 1 1 auto;
+  width: auto;
+}
+.capa-home-month-step-key:hover:not(:disabled) {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+.capa-home-month-step-key:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
+}
+.capa-home-month-step-key:disabled {
+  color: var(--capa-text-muted);
+  cursor: default;
+  opacity: 0.55;
+}
+/* 인쇄 — 올림 · 따라 보기 판은 숨기고, 판정 끔 막(print="keep") · 이번 달 띠는 남긴다. 누르는 달 넘기기 단추도 숨긴다. */
 @media print {
-  .capa-home-layer[data-print='hide'] {
+  .capa-home-layer[data-print='hide'],
+  .capa-home-month-step {
     display: none;
   }
 }

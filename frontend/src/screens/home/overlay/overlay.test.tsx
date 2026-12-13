@@ -172,7 +172,7 @@ describe('겹층 판', () => {
 
   it('인쇄 — 올림 · 따라 보기 판(print=hide)만 숨기고 남길 판(print=keep)은 그대로', () => {
     const block = printBlock()
-    expect(rule(".capa-home-layer[data-print='hide']", block)).toContain('display: none;')
+    expect(rule(".capa-home-layer[data-print='hide'],\n  .capa-home-month-step", block)).toContain('display: none;')
     expect(block).not.toContain("data-print='keep'")
     const view = render(
       <>
@@ -248,13 +248,17 @@ describe('이번 달 세로 띠', () => {
     expect([...strip.querySelectorAll('.capa-home-head-cell')].map((cell) => cell.textContent)).toEqual(MONTHS)
   })
 
-  it('marks 가 없거나(옛 응답) 이번 달이 축 밖이면 자리를 내지 않는다(판 DOM 그대로)', () => {
+  it('marks 가 없으면(옛 응답) 자리를 내지 않고(판 DOM 그대로), 이번 달이 축 밖이면 띠 · 머리 줄 자리만 없다', () => {
     expect(slotsL0a(contextWith(undefined))).toEqual({})
-    expect(slotsL0a(contextWith(marksWith(null)))).toEqual({})
+    const outside = slotsL0a(contextWith(marksWith(null)))
+    expect([outside.canvas, outside.head]).toEqual([undefined, undefined])
     const plain = render(<HomeBoard layout={LAYOUT} sections={SECTIONS} monthLabels={MONTHS} leadingPast={0} figures={{}} toggles={{}} sheet={null} />)
     const html = plain.container.innerHTML.replace(/_r_[0-9a-z]+_/g, 'ID')
     plain.unmount()
-    expect(boardWith(marksWith(null)).container.innerHTML.replace(/_r_[0-9a-z]+_/g, 'ID')).toBe(html)
+    expect(boardWith(undefined).container.innerHTML.replace(/_r_[0-9a-z]+_/g, 'ID')).toBe(html)
+    cleanup()
+    const view = boardWith(marksWith(null))
+    expect(view.container.querySelector('.capa-home-month-band, .capa-home-month-head-line')).toBeNull()
   })
 
   it('띠 색은 중립 테두리색 비침 · 위 줄은 흐린 글자색, 밑 글자를 흐리지 않게 섞어 칠하고 인쇄에서도 남는다', () => {
