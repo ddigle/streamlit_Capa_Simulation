@@ -1,5 +1,5 @@
 // Purpose: VOC — 지금 앱 app_pages/voc.py 와 같은 글 · 동작, 자리는 작업 면 우선(D3-Q5 줄 4 · 보드 MB-VOC 나).
-// 맨 위 수 한 줄(값) → 「적어 둔 답변」 칸 → 글마다 펼침 상자(배지 · 본문 · 답글 · 답변 폼(작성자 · 답변) · 곁 거절 칸 · 개발자만 답변 완료 · 삭제 확인),
+// 맨 위 수 한 줄(값) → 「적어 둔 답변」 칸 → 글마다 펼침 상자(배지 · 본문 · 답글 · 작성자 칸 · 답변 폼 · 곁 거절 칸 · 개발자만 답변 완료 · 삭제 확인),
 // 사이드바에는 「VOC 필터」 카드. 「새 글 쓰기」 는 화면이 아니라 머리 띠 「VOC」 단추가 어느 화면에서나 여는 팝업이다(screens/voc/postDialog).
 // 글 · 수 · 거르기는 서버가 짓고(결정 4), 쓰기는 지금 저장소 함수를 부르는 새 서버 창구로 보낸다(결정 1). 검색어 · 거르기 · 펼침 · 적던
 // 글은 화면 값 칸에 두어 탭을 다녀와도 남는다.
@@ -165,6 +165,17 @@ function PostBox(props: {
           </div>
         ))}
       </div>
+      {/* 작성자 — 새 글 팝업과 같은 칸 값(지금 앱은 화면 위 작성자 한 칸을 새 글 · 답변이 함께 쓴다). 답변 폼 밖 바로 위다 — 지금 앱처럼
+          이 칸의 Enter 는 답변을 보내지 않는다(새 글 팝업도 작성자 칸이 폼 밖). */}
+      <TextInput
+        label={texts.author ?? ''}
+        value={author}
+        onChange={props.setAuthor}
+        placeholder={texts.author_placeholder}
+        maxLength={view.limits.author}
+        help={texts.author_help}
+        dataKey={`voc_reply_author_${post.id}`}
+      />
       <form
         className="capa-voc-form"
         data-key={`voc_reply_form_${post.id}`}
@@ -173,17 +184,6 @@ function PostBox(props: {
           void submitReply()
         }}
       >
-        {/* 작성자 — 새 글 팝업과 같은 칸 값(지금 앱은 화면 위 작성자 한 칸을 새 글 · 답변이 함께 쓴다). 새 글 칸이 머리 띠 팝업으로 간 뒤로
-            화면에는 작성자 칸이 없어 답변이 늘 「작성자를 입력하세요.」 로 거절됐다 — 답변 폼 안에 같은 칸을 둔다. */}
-        <TextInput
-          label={texts.author ?? ''}
-          value={author}
-          onChange={props.setAuthor}
-          placeholder={texts.author_placeholder}
-          maxLength={view.limits.author}
-          help={texts.author_help}
-          dataKey={`voc_reply_author_${post.id}`}
-        />
         <TextArea
           label={texts.reply ?? ''}
           value={reply}

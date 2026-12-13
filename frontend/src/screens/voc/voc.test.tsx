@@ -1,4 +1,4 @@
-// Purpose: 시험 — VOC 화면(첫 줄 수 한 줄 · 글 상자 · 답변 폼 작성자 칸 · 개발자 단추 · 적어 둔 답변 · 쓰기 열쇠 — 새 글 팝업은 postDialog.test).
+// Purpose: 시험 — VOC 화면(첫 줄 수 한 줄 · 글 상자 · 답변 폼 위 작성자 칸 · 개발자 단추 · 적어 둔 답변 · 쓰기 열쇠 — 새 글 팝업은 postDialog.test).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -135,7 +135,7 @@ describe('VOC 화면', () => {
     expect(screen.container.querySelector('dialog[data-key=voc_new_post]')).toBeNull()
   })
 
-  it('답변 폼에 작성자 칸이 서고 새 글 팝업과 같은 칸 값이다 — 적은 작성자가 답변 요청에 실린다(지금 앱 화면 위 작성자 한 칸)', async () => {
+  it('답변 폼 바로 위(폼 밖)에 작성자 칸이 서고 새 글 팝업과 같은 칸 값이다 — 적은 작성자가 답변 요청에 실린다(지금 앱 화면 위 작성자 한 칸)', async () => {
     const screen = mount()
     await screen.findByText('전체 1건 · 미답변 1건 · 지금 보는 글 1건')
     act(() => writeScreenValue('voc', 'open.p1', true))
@@ -144,8 +144,9 @@ describe('VOC 화면', () => {
     fireEvent.change(author, { target: { value: '합성 답변자' } })
     expect(readScreenValue('voc', 'author', '')).toBe('합성 답변자')
     const form = screen.container.querySelector('[data-key=voc_reply_form_p1]') as HTMLFormElement
-    // 폼 차례 — 작성자 · 답변 · 남기기.
-    expect(form.firstElementChild?.getAttribute('data-key')).toBe('voc_reply_author_p1')
+    // 작성자 칸은 답변 폼 밖 바로 위다 — 그 칸의 Enter 는 답변을 보내지 않는다(지금 앱 화면 위 작성자 칸 · 새 글 팝업과 같은 꼴).
+    expect(author.closest('form')).toBeNull()
+    expect(form.previousElementSibling?.getAttribute('data-key')).toBe('voc_reply_author_p1')
     fireEvent.change(form.querySelector('textarea') as HTMLTextAreaElement, { target: { value: '합성 답변' } })
     fireEvent.submit(form)
     await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url.includes('/voc/posts/p1/replies'))).toBe(true))
