@@ -30,8 +30,8 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
   const client = useQueryClient()
   const [identity, setIdentity] = useState<Identity | null>(null)
   const [renaming, setRenaming] = useState(false)
-  // 폼에서 보낸 아이디(답을 기다리는 동안 단추를 흐린다).
-  const [sent, setSent] = useState<string | null>(null)
+  // 폼에서 보낸 아이디와 그때의 나(세션 열쇠) — 그 뒤 새 나가 오면 이 보냄이 끝난 것이다(끊겨도 나는 남아 끝남이 풀리지 않는다).
+  const [sent, setSent] = useState<{ name: string; from: string | null } | null>(null)
   const [held] = useState(() => {
     const keys: { identity: Identity | null } = { identity: null }
     const transport = new CommunityTransport({
@@ -91,13 +91,16 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
 
   if (!identity) return <StateBox state="loading" />
   const saved = savedName(identity.saveKey)
-  // 아이디 바꾸기 폼은 보낸 아이디로 이어지면 닫힌다.
-  const renameOpen = renaming && !(sent !== null && joined === sent)
+  // 보낸 아이디로 새로 들어갔나 — 한 번 들어가면 뒤의 끊김 · 숨김 · 다른 창으로 풀리지 않는다.
+  const sentDone = sent !== null && state.me !== null && state.me.peer !== sent.from && state.refusal === null
+  // 아이디 바꾸기 폼은 보낸 아이디로 들어가면 닫힌다.
+  const renameOpen = renaming && !sentDone
   // 폼에서 처음 들어가는 동안은 폼을 두고 단추만 흐린다(거절이면 그 자리에 글).
   const firstWait = sent !== null && state.me === null && !state.ended
   const formOpen = renameOpen || firstWait || state.refusal !== null || (state.name === null && saved === null)
-  const busy = sent !== null && state.refusal === null && joined !== sent && !state.ended
-  const refusal = state.refusal ? (state.refusal.message ?? COMMUNITY_TEXT.refusal[state.refusal.code] ?? null) : null
+  const busy = sent !== null && !sentDone && state.refusal === null && !state.ended
+  // 허브 글이 먼저, 비었으면 갈래 글.
+  const refusal = state.refusal ? state.refusal.message || COMMUNITY_TEXT.refusal[state.refusal.code] || null : null
   const gameShown = state.me !== null
   // 표지는 처음 들어간 뒤부터(처음 붙는 동안은 빈 자리) — 다른 창 · 꽉 참 판은 그 전에도.
   const marked =
@@ -115,7 +118,7 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
           refusal={refusal}
           busy={busy}
           onSubmit={(name) => {
-            setSent(name)
+            setSent({ name, from: transport.getState().me?.peer ?? null })
             transport.enter(name)
           }}
           onCancel={

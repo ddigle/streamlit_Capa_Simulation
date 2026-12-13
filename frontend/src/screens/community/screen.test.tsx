@@ -77,9 +77,13 @@ function mount(sockets: FakeSocket[], hidden = false) {
   return { ...view, hide: (hide: boolean) => view.rerender(tree(hide)) }
 }
 
+let sessions = 0
+
+/** 열고 welcome — 허브는 세션마다 새 peer 를 준다. */
 function welcome(socket: FakeSocket, name: string) {
   act(() => socket.onopen?.({}))
-  socket.receive({ t: 'welcome', instance: 'i1', me: peer('me', name), v: 1, peers: [peer('p1', '고구마')] })
+  sessions += 1
+  socket.receive({ t: 'welcome', instance: 'i1', me: peer(`me${sessions}`, name), v: 1, peers: [peer('p1', '고구마')] })
 }
 
 async function saveKey(): Promise<string> {
@@ -199,5 +203,51 @@ describe('커뮤니티 화면', () => {
     expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
     expect((screen.getByTestId('community-frame') as HTMLIFrameElement).hidden).toBe(false)
     expect(window.localStorage.getItem(`${NAME_KEY_PREFIX}${await saveKey()}`)).toBe('고구마')
+  })
+
+  it('아이디를 바꾼 뒤 끊기거나 숨었다 보여도 바꾸기 폼이 다시 서지 않는다 — 게임 창 · 표지 그대로', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const view = mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    act(() => window.capaVillage?.rename())
+    const field = screen.getByPlaceholderText(COMMUNITY_TEXT.namePlaceholder) as HTMLInputElement
+    fireEvent.change(field, { target: { value: '고구마' } })
+    fireEvent.submit(field.closest('form') as HTMLFormElement)
+    act(() => sockets[1]?.onopen?.({}))
+    sockets[1]?.receive({ t: 'welcome', instance: 'i1', me: peer('me2', '고구마'), v: 1, peers: [] })
+    expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
+    act(() => sockets[1]?.onclose?.({ code: 1006 }))
+    expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
+    expect((screen.getByTestId('community-frame') as HTMLIFrameElement).hidden).toBe(false)
+    expect(view.container.querySelector('.cm-mark')?.textContent).toBe(COMMUNITY_TEXT.status.retry)
+    view.hide(true)
+    view.hide(false)
+    expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
+    expect((screen.getByTestId('community-frame') as HTMLIFrameElement).hidden).toBe(false)
+    expect(sockets.at(-1)?.sent).toEqual([])
+    act(() => sockets.at(-1)?.onopen?.({}))
+    expect(sockets.at(-1)?.sent[0]).toMatchObject({ t: 'join', name: '고구마' })
+  })
+
+  it('바꾸려던 아이디가 거절되면 폼에 글, 취소하면 적어 둔 아이디로 다시 들어가 폼이 닫힌다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const view = mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    act(() => window.capaVillage?.rename())
+    const field = screen.getByPlaceholderText(COMMUNITY_TEXT.namePlaceholder) as HTMLInputElement
+    fireEvent.change(field, { target: { value: '운영' } })
+    fireEvent.submit(field.closest('form') as HTMLFormElement)
+    act(() => sockets[1]?.onopen?.({}))
+    sockets[1]?.receive({ t: 'refuse', code: 'name_invalid', message: '' })
+    expect(view.container.querySelector('.stl-notice[data-kind="error"]')?.textContent).toContain(COMMUNITY_TEXT.refusal.name_invalid)
+    fireEvent.click(screen.getByRole('button', { name: COMMUNITY_TEXT.cancel }))
+    expect(sockets).toHaveLength(3)
+    welcome(sockets[2] as FakeSocket, '감자')
+    expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
+    expect(sockets[2]?.sent[0]).toMatchObject({ t: 'join', name: '감자' })
   })
 })
