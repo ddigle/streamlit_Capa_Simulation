@@ -23,7 +23,7 @@ import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, inde
 export const VIRTUAL_FROM = 200
 const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — static_capa 표 높이 시험)
 const HEADER_PX = 32 // 지금 glide 머리 줄(칸 선 포함 — 두 앱 그림 잰 값)
-const SQUEEZE_PX = 4 // 헛 막대로 보는 넘침 상한(px) — 이 이하 넘침은 막대만 서고 굴릴 것이 없어 표 폭을 맞춘다
+const SQUEEZE_PX = 4 // 헛 막대로 보는 넘침 상한(px) — 이 이하 넘침은 막대만 서고 굴릴 것이 없어 표 폭 · 높이 상한을 맞춘다
 // Streamlit 칸 폭 기준(small 75 · medium 200 · large 400px) — 남는 표 폭은 칸마다 같은 몫으로 더한다(glide grow — columnShares).
 const WIDTH_PX = { small: 75, medium: 200, large: 400 } as const
 /** 칸 기준 폭 — 잰 자동 폭이 있으면 그것, 다음은 수 폭(px), 없으면 Streamlit 칸 갈래 폭. */
@@ -579,6 +579,18 @@ export function DataTable(props: {
     return () => observer.disconnect()
   }, [])
 
+  // 높이 상한 표가 상한보다 SQUEEZE_PX 이하로만 길면(줄 수가 상한에 걸친 꼴 — 막대만 서고 굴릴 것이 없다) 상한을 그만큼 늘린다
+  // (헛 막대 — UI-PRF-03). 상한 · 줄 수 · 표 칸 폭이 바뀌면 다시 잰다.
+  const [grow, setGrow] = useState({ key: '', px: 0 })
+  const growKey = `${maxHeight}:${order.length}:${headPx}:${rowPx}:${boxWidth}`
+  const growPx = grow.key === growKey ? grow.px : 0
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!element || maxHeight === undefined || full || virtual) return
+    const over = element.scrollHeight - element.clientHeight
+    if (over > 0 && growPx + over <= SQUEEZE_PX) setGrow({ key: growKey, px: growPx + over })
+  }, [maxHeight, full, virtual, growKey, growPx])
+
   // 전체 화면 — 표를 싼 <dialog> 를 showModal()(top layer — 머리 띠 · 사이드바에 묻히지 않고 바깥은 inert, 편집 그리드와 같은 길).
   // 표는 제자리 그대로라 찾기 · 정렬 · 스크롤이 남는다. Esc(cancel) · 닫힘은 같은 길로 접는다.
   // 초점은 열면 팝업 칸(dialog), 닫으면 「전체 화면」 단추로 돌린다(shell-17 fullscreen-trap (나) — 결정 9 의 「문서로 빠짐」 에서 벗어남).
@@ -653,7 +665,7 @@ export function DataTable(props: {
     [table.rows, barIndex],
   )
   // 전체 화면에서는 높이 상한 없이 창을 채운다(CSS).
-  const style: CSSProperties = maxHeight && !full ? { maxHeight } : {}
+  const style: CSSProperties = maxHeight && !full ? { maxHeight: maxHeight + growPx } : {}
 
   const body = (
     <div
