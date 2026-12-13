@@ -1,4 +1,4 @@
-// Purpose: Space 섬 켬 깃발(개편 1차 views-35 · 36 · 38 · 저장 줄) — 기본 모듈 부르기가 창구 깃발을 섬 data 의 reactFlags 로 얹어 editor.js 기본 내보내기에 닿고, 깃발이 비거나 다른 부르기면 data 가 그대로이며, 저장 줄 깃발은 저장 줄 길을 준 주인에게만 닿는다.
+// Purpose: Space 섬 켬 깃발(개편 1차 views-35 · 36 · 38 · 저장 줄) — 기본 모듈 부르기가 창구 깃발을 섬 data 의 reactFlags 로 얹어 editor.js 기본 내보내기에 닿고, 깃발이 비거나 다른 부르기면 data 가 그대로이며, 저장 줄 깃발은 저장 줄 길을 준 주인에게만 닿는다(그 주인은 창구 깃발을 못 받아도 닿는다).
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -77,5 +77,24 @@ describe('Space 섬 켬 깃발', () => {
     await waitFor(() => expect(owner.calls.length).toBeGreaterThan(0))
     expect(owner.calls.at(-1)).toEqual({ epoch: 'e4', reactFlags: all })
     expect(typeof commandRef.current).toBe('function')
+  })
+
+  it('저장 줄이 있는 주인은 깃발을 못 받아도(빈 묶음) 저장 줄 깃발만은 닿는다 — 「배치 편집」 켜기 칸(lead)이 서고 다른 깃발은 꺼진 채(보드 D7-NEXT 결함)', async () => {
+    for (const [key, got] of [['k5', {}], ['k6', ON]] as const) {
+      const owner = recorder()
+      render(
+        <SpaceIsland
+          islandKey={key}
+          assets={ASSETS}
+          data={{ epoch: key }}
+          onEvent={() => undefined}
+          loadModule={withIslandFlags(owner.load, () => Promise.resolve(got))}
+          saveRow
+        />,
+      )
+      await waitFor(() => expect(owner.calls.length).toBeGreaterThan(0))
+      expect(owner.calls.at(-1)).toEqual({ epoch: key, reactFlags: { ...got, saveRow: true } })
+      cleanup()
+    }
   })
 })

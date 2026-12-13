@@ -7,7 +7,7 @@
 // 저장 줄 깃발(`saveRow`)이 켜진 섬에는 두 길을 더 둔다 — `lead` 는 칸(div)의 그림자 밖 아이(`slot="lead"`)로 그려 섬 보기 첫 줄
 // 왼쪽 끝 칸에 비치고(그 키는 섬 도면 단축키가 받지 않는다), `commandRef` 는 저장 줄이 섬의 숨은 「적용」 · 「처음 상태로」 를
 // 누르는 함수(그림자 뿌리 사건)를 받는다. 그 깃발은 `saveRow` 를 준 주인(저장 줄이 있는 화면)에게만 닿는다 — 주지 않은 주인의
-// 섬은 깃발을 걷어 「적용」 · 「처음 상태로」 가 제자리에 선다.
+// 섬은 깃발을 걷어 「적용」 · 「처음 상태로」 가 제자리에 서고, 준 주인의 섬은 창구 깃발을 못 받아도 그 깃발을 얹는다(`withSaveRow`).
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import {
   ISLAND_COMMAND,
@@ -15,6 +15,7 @@ import {
   loadEditorModule,
   mountShell,
   withoutSaveRow,
+  withSaveRow,
   type EditorAssets,
   type EditorData,
   type EditorModule,
@@ -49,7 +50,7 @@ export function SpaceIsland(props: SpaceIslandProps) {
   const [failed, setFailed] = useState<string | null>(null)
   const { commandRef } = props
   const hasRow = props.saveRow === true
-  const module = useMemo(() => (loaded && !hasRow ? withoutSaveRow(loaded) : loaded), [loaded, hasRow])
+  const module = useMemo(() => (loaded ? (hasRow ? withSaveRow(loaded) : withoutSaveRow(loaded)) : loaded), [loaded, hasRow])
 
   useEffect(() => {
     bridge.listen(onEvent)
