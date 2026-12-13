@@ -4762,3 +4762,43 @@ def test_the_morning_board_joins_the_rules_in_v1_61() -> None:
         "test_the_morning_board_joins_the_rules_in_v1_61",
     ):
         assert phrase in v161, phrase
+
+
+# 아침 확인 보드 MB-LIMIT ② 가 로 v1.61 에 든 짓는 갈래 규칙 줄 — 규칙 → 그 문장에만 있는
+# 낱말(고치기 전 규칙 글에는 없음 — 문장을 지우거나 되돌리면 빨강).
+V161_LANE_LINES = {
+    "UI-CON-05": "React 판 HOME 구획 제목 띠는 40px(위 10 · 아래 6)",
+    "UI-DAT-06": "React 판 HOME 계획 세부수량은 계획 없음 · 0 모두 「–」",
+    "UI-LAY-09": "덧 표(공통 대장 같은)도 칸에는 「… n건」 한 줄만",
+    "UI-DAT-13": "붙은 머리 줄 · 손잡이 밑으로 초점 · 찾은 칸이 숨지 않게",
+    "UI-PRF-03": "되도록 새 화면의 붙는 가로 손잡이 위 세로 휠은 페이지로",
+    "UI-NAV-05": "머리가 붙는 구획이면 붙는 선에 틈 없이 데려간다",
+}
+
+
+def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
+    """v1.61 — HOME 차트 · 작업 면 · Admin 갈래가 짓다가 결정 기록에만 적어 둔 규칙 줄이 아침 확인
+    보드 MB-LIMIT ② 가(넣는 만큼)로 맞는 규칙 · 4장 줄에 든다. 규칙마다 그 문장의 낱말이 있고,
+    MUST 인 UI-PRF-03 에는 「되도록」 이 붙는다. 4장 새 줄 둘(HOME 제목 띠 · Admin 좁은 제목
+    줄)은 받은 답(MB-CHART3 ① 이대로 · 답 밖 ㊵ 「되돌려」 0)이라 「검수 전」 이 없고, 「부품
+    이름표」 줄은 HOME 라벨 칸 200 을 갖는다. 8장 v1.61 둘째 줄이 상한 올림과 이 시험을 적는다."""
+    document = _text()
+    rules = {rule.id: rule for rule in _rules()}
+    for rule_id, phrase in V161_LANE_LINES.items():
+        rule = rules[rule_id]
+        assert phrase in rule.text or phrase in rule.fields["예외"][0], (rule_id, phrase)
+    assert _level_and_state(rules["UI-PRF-03"])[0] == "MUST"
+    assert "4장 「HOME 제목 띠」" in rules["UI-CON-05"].fields["지금 값"][0]
+    assert "「Admin 좁은 제목 줄」" in rules["UI-LAY-11"].fields["지금 값"][0]
+    values = _chapter(document, 4)
+    rows = {line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")}
+    assert "40px — 위 10 · 제목 글줄 24 · 아래 6" in rows["HOME 제목 띠"]
+    assert "MB-CHART3 ①" in rows["HOME 제목 띠"] and "검수 전" not in rows["HOME 제목 띠"]
+    assert "작업 면 880px 미만이면" in rows["Admin 좁은 제목 줄"]
+    assert "검수 전" not in rows["Admin 좁은 제목 줄"]
+    assert "React 판 HOME 라벨 칸은 200px" in rows["부품 이름표"]
+    assert "MB-CHART2 ④ 가" in rows["부품 이름표"]
+    history = _chapter(document, 8)
+    v161 = history[history.index("- **v1.61 — 2026-12-14.**") :]
+    for phrase in ("187,604 → 188,982", "test_the_lane_rule_lines_join_the_rules_in_v1_61"):
+        assert phrase in v161, phrase
