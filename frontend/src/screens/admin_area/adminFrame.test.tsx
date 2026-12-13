@@ -1,6 +1,7 @@
 // Purpose: 시험 — Admin 왼쪽 목록 + 작업 면(보드 답 D4-A): 무리 다섯 차례 · 서지 않는 줄과 빈 무리 숨김 · 판정 줄 둘째 줄(낱말 + 점) ·
 // 고른 줄 하나만 면 · 다녀와도 고른 줄과 편 면이 남음 · 고를 때 다시 읽기 · 「그 화면으로」 대상이 줄을 고름 · 알림 탭 길(단추 글 끝) · 목록 접기 ·
 // 설정 판 이력(D4-B) · 전달 묶음(D4-C — 열린 상태 알림 줄만 글 없이 보냄 · 묶음 복사는 다시 지어 복사 · 칸 목록이 글 칸을 그 칸으로).
+import { Activity } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -201,6 +202,37 @@ describe('Admin 왼쪽 목록 + 작업 면', () => {
       })
       await waitFor(() => expect(row()?.querySelector('.adm-list-verdict')?.textContent).toBe('올릴 것 있음 · 기다리세요'))
       expect(row()?.querySelector('.adm-dot')?.getAttribute('data-tone')).toBe('wait')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('다른 화면 탭으로 떠나 숨은 동안(<Activity hidden>)은 5초 읽기가 멈추고, 돌아오면 다시 돈다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const reads = serve({ sync: SYNC_SECTION })
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const tree = (mode: 'visible' | 'hidden') => (
+        <QueryClientProvider client={client}>
+          <Activity mode={mode}>
+            <AdminArea />
+          </Activity>
+        </QueryClientProvider>
+      )
+      const view = render(tree('visible'))
+      await waitFor(() => expect(rows(view)).toContain('DB 동기화'))
+      const count = () => reads.filter((url) => url === '/admin/diag').length
+      view.rerender(tree('hidden'))
+      const hidden = count()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000)
+      })
+      expect(count()).toBe(hidden)
+      view.rerender(tree('visible'))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000)
+      })
+      await waitFor(() => expect(count()).toBeGreaterThan(hidden))
     } finally {
       vi.useRealTimers()
     }
