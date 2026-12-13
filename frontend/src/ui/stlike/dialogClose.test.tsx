@@ -33,7 +33,7 @@ describe('st.dialog 꼴 닫기 · 제목 아래 자리', () => {
   })
 
   it('안쪽 <dialog> 의 close · cancel 은 바깥 팝업을 닫지 않고(React 나무로 번진 것은 무시) 바깥 자신의 것만 닫는다', () => {
-    const onClose = vi.fn()
+    const onClose = vi.fn<() => void>()
     const table = {
       columns: [{ name: 'id', label: '설비명' }],
       rows: [[{ value: 'DEMO-E-001', text: 'DEMO-E-001' }]],
@@ -52,10 +52,12 @@ describe('st.dialog 꼴 닫기 · 제목 아래 자리', () => {
     // 표 전체 화면 닫기 · Esc(cancel), 기간 판처럼 손으로 단 안쪽 판 닫기 — 브라우저 close · cancel 은 번지지 않는 사건이다.
     for (const inner of [tableDialog, panel]) {
       fireEvent(inner, new Event('close'))
-      const cancel = new Event('cancel', { cancelable: true })
-      fireEvent(inner, cancel)
-      if (inner === panel) expect(cancel.defaultPrevented).toBe(false)
+      fireEvent(inner, new Event('cancel', { cancelable: true }))
     }
+    // 안쪽 판(손 판)의 Esc 기본 동작은 바깥 팝업이 막지 않는다.
+    const panelCancel = new Event('cancel', { cancelable: true })
+    fireEvent(panel, panelCancel)
+    expect(panelCancel.defaultPrevented).toBe(false)
     expect(onClose).not.toHaveBeenCalled()
     const own = new Event('cancel', { cancelable: true })
     fireEvent(outer, own)
