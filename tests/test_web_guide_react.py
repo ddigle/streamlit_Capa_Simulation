@@ -82,6 +82,8 @@ def test_space_guide_tells_the_new_screen_save_row() -> None:
         "고정 중에도 저장 줄이 틀 안에 남아",
         "칸을 확정하고 그 칸까지 한 번에 적용합니다",
         "풀린 것으로 걷힙니다",
+        "저장 줄 왼쪽 끝, 저장 줄이 없으면 도면 첫 줄 왼쪽 끝",
+        "- **도면** — 캔버스 폭·높이는 배치 편집 왼쪽 칸 「캔버스」 에서 바꿉니다",
     ):
         assert phrase in shown, phrase
     for phrase in (
