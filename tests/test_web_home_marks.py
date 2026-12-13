@@ -13,13 +13,15 @@
 - **이번 달**: 시험 판 스위치의 질의 `today` 가 월 축 안 · 밖.
 
 장면은 손질 시험 장면(`home_touch_support.home_scene`)에 주요공정 프리셋 하나(첫 응답의 B/N
-공정)와 첫 계산 달 앞 달의 과거 실적을 더 심는다 — 합성 표본은 주요공정 히트맵 · 과거 칸이 비어
-있어서다. 공정 · 달은 첫 응답에서 읽는다.
+공정)와 첫 계산 달 앞 달의 과거 실적, 그리고 보정을 심지 않은 계산 달 하나의 달 예외 판정 기준을
+더 심는다 — 합성 표본은 주요공정 히트맵 · 과거 칸 · 달 예외가 비어 있어서다(달 예외가 없으면 「그
+달 기준」 과 「기본 기준」 판정이 갈리지 않는다). 공정 · 달은 첫 응답에서 읽는다.
 """
 
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -46,12 +48,14 @@ TOLERANCE_PX = 1.0
 
 @dataclass(frozen=True)
 class Seeded:
-    """심은 장면 — 과거 실적 판 질의(첫 계산 달 앞 달부터)와 심은 주요공정 · 과거 달."""
+    """심은 장면 — 과거 실적 판 질의(첫 계산 달 앞 달부터)와 심은 주요공정 · 과거 달 · 달 예외
+    기준을 심은 계산 달."""
 
     scene: HomeScene
     past_query: str
     key_processes: tuple[str, ...]
     past_month: int
+    exception_month: int
 
     def query(self, look: str, **extra: Any) -> str:
         if look == PAST:
@@ -66,6 +70,7 @@ def seeded(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Seeded]:
     from capa_simulation.persistence.cache import (
         clear_global_key_process_cache,
         clear_global_past_data_cache,
+        clear_global_securement_threshold_cache,
     )
     from capa_simulation.persistence.repository import DuckDBScenarioRepository
     from capa_simulation.services.past_data import (
@@ -94,10 +99,26 @@ def seeded(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Seeded]:
             },
             source="시험",
         )
+        adjusted = {month for _, month, _ in scene.adjusted}
+        exception = next(month for month in months if month not in adjusted)
+        # 그 달 Top 5 칸 확보율보다 높은 확보 · 경고 기준 — 그 칸은 기본 기준과 다른 판정(부족)이다.
+        rates = [float(link[2]) for link in links if int(link[1]) == exception]
+        secure = warning = float(math.ceil(max(rates)) + 1)
+        threshold = repository.load_global_securement_threshold()
+        repository.replace_global_securement_threshold(
+            threshold.default_secure,
+            threshold.default_warning,
+            pd.DataFrame(
+                {"생산계획년월": [exception], "확보 기준": [secure], "경고 기준": [warning]}
+            ),
+            source="시험",
+            expected_version=threshold.version,
+        )
         clear_global_key_process_cache()
         clear_global_past_data_cache()
+        clear_global_securement_threshold_cache()
         past_query = f"from={past}&to={months[-1]}&past=1"
-        yield Seeded(scene, past_query, processes, past)
+        yield Seeded(scene, past_query, processes, past, exception)
 
 
 def _marks(blocks: Mapping[str, Any]) -> dict[str, Any]:
@@ -295,6 +316,31 @@ def test_marks_measure_the_touched_specs(seeded: Seeded, monkeypatch: pytest.Mon
     assert [row["x"] + row["w"] / 2 for row in after] == [row["x"] + row["w"] / 2 for row in before]
 
 
+def test_lob_boxes_stop_at_the_axis_range(seeded: Seeded, monkeypatch: pytest.MonkeyPatch) -> None:
+    """막대 값 끝은 축 범위로 자른다 — 시험 손질로 LOB 축 위끝을 낮추면, 그 위로 솟는 막대의
+    상자 위끝은 축 자리 위끝(그림 칸 위끝)에 멈춘다."""
+
+    def squash(spec: dict[str, Any], _ctx: TouchContext) -> dict[str, Any]:
+        axis = spec["layout"]["yaxis"]
+        low, high = sorted(float(value) for value in axis["range"])
+        lowered = {**axis, "range": [low, low + (high - low) * 0.3]}
+        return {**spec, "layout": {**spec["layout"], "yaxis": lowered}}
+
+    monkeypatch.setattr(home_touch, "TOUCHES", (Touch("hc-test", "lob.months", squash),))
+    blocks = home_blocks(seeded.scene.app)
+    spec = figure_specs(blocks)["lob.months"]
+    ceiling = _px_y(
+        spec["layout"], max(float(value) for value in spec["layout"]["yaxis"]["range"]), "y"
+    )
+    lob = _rows(_marks(blocks), "lob")
+    bars = _upright_boxes(spec, "x")
+    assert lob and len(lob) == len(bars)
+    for row in lob:
+        assert _close(row, bars[float(row["m"])]), row
+        assert row["y"] >= ceiling - TOLERANCE_PX, row
+    assert any(abs(row["y"] - ceiling) <= TOLERANCE_PX for row in lob)
+
+
 def test_top5_places_are_the_keyboard_targets(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -330,7 +376,8 @@ def _holding(monkeypatch: pytest.MonkeyPatch) -> list[TouchContext]:
 
 
 def _expected(ctx: TouchContext, name: str, row: Mapping[str, Any]) -> tuple[Any, ...]:
-    """계산 결과에서 그 칸의 공정 · 판정 · 확보율 글 · 달 · 계산 달인가(과거 칸은 판정 None)."""
+    """계산 결과에서 그 칸의 공정 · 판정 · 확보율 글 · 달 · 계산 달인가 · 기본 기준 판정(과거 칸은
+    판정 None)."""
     from capa_simulation.services.month_columns import month_label
 
     done = ctx.done
@@ -358,7 +405,8 @@ def _expected(ctx: TouchContext, name: str, row: Mapping[str, Any]) -> tuple[Any
     month = int(found["생산계획년월"].iloc[0])
     computed = month in {int(value) for value in done.calculated_months}
     verdict = done.thresholds.status(rate, month) if computed else None
-    return process, verdict, f"{rate:.0%}", month, computed
+    plain = done.thresholds.status(rate, None) if computed else None
+    return process, verdict, f"{rate:.0%}", month, computed, plain
 
 
 @pytest.mark.parametrize("look", LOOKS)
@@ -371,6 +419,8 @@ def test_verdicts_come_from_the_data_and_skip_past_and_year_total_cells(
     labels = list(ctx.done.month_labels)
     totals = set(ctx.done.year_total_labels)
     past_cells = 0
+    # 그 달 기준(달 예외)이 기본 기준과 다른 판정을 낸 칸 — 판정이 달을 받는지 본다.
+    by_month = 0
     for name in ("lob", "top5", "key", "bn"):
         rows = _rows(made, name)
         assert rows, (look, name)
@@ -378,13 +428,16 @@ def test_verdicts_come_from_the_data_and_skip_past_and_year_total_cells(
             if row["process"] is None:
                 assert row["verdict"] is None and row["link"] is None, (name, row)
                 continue
-            process, verdict, rate, month, computed = _expected(ctx, name, row)
+            process, verdict, rate, month, computed, plain = _expected(ctx, name, row)
             assert (row["process"], row["verdict"], row["rate"]) == (process, verdict, rate)
             assert labels[row["m"]] not in totals or row["verdict"] is None
             if not computed:
                 past_cells += 1
                 assert row["link"] is None, (name, row)
                 continue
+            if verdict != plain:
+                assert month == seeded.exception_month, (name, row)
+                by_month += 1
             # 이동 정보(그림 customdata 끝)는 같은 공정 · 달 · 확보율이다.
             link = row["link"]
             assert link[0] == row["process"], (name, row)
@@ -392,6 +445,7 @@ def test_verdicts_come_from_the_data_and_skip_past_and_year_total_cells(
             assert f"{float(link[2]):.0%}" == row["rate"], (name, row)
     # 과거 실적 판은 네 그림 모두 과거 칸이 서고 판정 없이 실린다.
     assert (past_cells >= 4) is (look == PAST), (look, past_cells)
+    assert by_month > 0, look
 
 
 def test_the_corrected_month_reads_the_corrected_rate(seeded: Seeded) -> None:

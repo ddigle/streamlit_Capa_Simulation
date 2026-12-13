@@ -10,6 +10,9 @@
   z-index: 2;
   overflow: hidden;
   pointer-events: none;
+  /* 인쇄에 남기는 판(print="keep" — 판정 끔 막)은 바탕색이라 브라우저 인쇄 기본(배경 그래픽 끔)에서도 찍히게 한다(안 칸이 물려받음). */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 .capa-home-veil,
 .capa-home-ring,

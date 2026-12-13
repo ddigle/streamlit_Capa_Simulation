@@ -231,8 +231,11 @@ def test_the_context_carries_the_request_today_theme_and_label_width(
     assert ctx.today == date.fromisoformat(body["data"]["meta"]["today"])
     assert ctx.mode == "dark" and ctx.done.query.mode == "dark"
     assert ctx.label_width == DASHBOARD_LABEL_COLUMN_WIDTH_PX
-    # 손질 뒤 새 덩이(marks 등)도 같은 칸에 제 값을 남긴다 — 손질 줄이 남긴 값만 본다.
-    assert ctx.notes["dumbbell.dropped"] == 0
+    # 손질 뒤 새 덩이(marks 등)도 같은 칸에 제 값을 남긴다 — 그 이름을 빼면 손질 줄이 남긴 값뿐이다.
+    blocks = {extra.block for extra in home_touch.EXTRA_BLOCKS}
+    assert {name: value for name, value in ctx.notes.items() if name not in blocks} == {
+        "dumbbell.dropped": 0
+    }
 
     monkeypatch.setenv(shortening_view.TODAY_QUERY_ENV, "1")
     held.clear()

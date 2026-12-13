@@ -43,6 +43,12 @@ function rule(selector: string, source: string = css): string {
   return source.slice(at, source.indexOf('}', at))
 }
 
+/** 바탕색 칸이 브라우저 인쇄 기본(배경 그래픽 끔)에서도 찍히는 규칙 — 두 꼴 모두(물려받는 값이라 판 하나에 두면 안 칸이 따름). */
+function expectExactPrint(body: string) {
+  expect(body).toMatch(/(^|\s)print-color-adjust: exact;/)
+  expect(body).toContain('-webkit-print-color-adjust: exact;')
+}
+
 function printBlock(): string {
   const at = css.indexOf('@media print {')
   expect(at).toBeGreaterThanOrEqual(0)
@@ -170,10 +176,11 @@ describe('겹층 판', () => {
     expect(chip).toContain('12px')
   })
 
-  it('인쇄 — 올림 · 따라 보기 판(print=hide)만 숨기고 남길 판(print=keep)은 그대로', () => {
+  it('인쇄 — 올림 · 따라 보기 판(print=hide)만 숨기고 남길 판(print=keep)은 그대로 · 배경 그래픽을 끈 인쇄에서도 막 바탕이 찍힌다', () => {
     const block = printBlock()
     expect(rule(".capa-home-layer[data-print='hide'],\n  .capa-home-month-step", block)).toContain('display: none;')
     expect(block).not.toContain("data-print='keep'")
+    expectExactPrint(rule('.capa-home-layer'))
     const view = render(
       <>
         <Layer name="follow" />
