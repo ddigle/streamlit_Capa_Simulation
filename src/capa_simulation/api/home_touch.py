@@ -1130,6 +1130,76 @@ def lob_chart(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, 
     }
 
 
+# 제품 비중 새 색(hc-share-ga — 2026-12-13 보드 답 home-share 가 「같은 색 차례, 검사 통과
+# 단계로」 · 아침 보드 MB-CHART1 ④ 가 — HOME 도넛 · 범례만). 그림 함수는 지금 앱 색
+# (`PRODUCT_SHARE_COLORS` · `_LABEL_INKS`)으로 칠한다 — 새 HOME 은 같은 칸 번호의 새 이름
+# (`HOME_SHARE_COLORS` · `HOME_SHARE_LABEL_INKS` — 값은 design/tokens)으로 바꾼다. 칸 번호는 색 →
+# 칸 맞대기로 찾는다(같은 제품은 모든 도넛에서 같은 칸 — `product_share.assign_product_slots`).
+# 「기타」 회색은 그대로다.
+_LEGEND_SWATCH: Final = re.compile(r'(<span style="color:)([^"]*)(">■</span>)')
+
+
+def _share_slot_map(mode: Literal["light", "dark"]) -> dict[str, int]:
+    """지금 앱 제품 비중 색 → 칸 번호(그 테마)."""
+    from capa_simulation.design.tokens import palette_value
+
+    colors = palette_value(mode, "PRODUCT_SHARE_COLORS")
+    return {str(color).upper(): slot for slot, color in enumerate(colors)}
+
+
+def share_colors(spec: Spec, ctx: TouchContext) -> Spec:
+    """도넛(역할 `share_pie`) 조각 색 · 조각 글 색을 같은 칸의 새 색으로 바꾼 새 사전. 지금 앱 색이
+    아닌 조각(「기타」)은 그대로다."""
+    from capa_simulation.design.tokens import palette_value
+
+    slots = _share_slot_map(ctx.mode)
+    colors = palette_value(ctx.mode, "HOME_SHARE_COLORS")
+    inks = palette_value(ctx.mode, "HOME_SHARE_LABEL_INKS")
+    data = list(spec.get("data") or [])
+    for index in roles("lob.months", spec)["share_pie"]:
+        trace = data[index]
+        marker = trace.get("marker") or {}
+        font = trace.get("textfont") or {}
+        painted = [slots.get(str(color).upper()) for color in marker.get("colors") or []]
+        new_marker = {
+            **marker,
+            "colors": [
+                color if slot is None else colors[slot]
+                for color, slot in zip(marker.get("colors") or [], painted, strict=True)
+            ],
+        }
+        new_font = dict(font)
+        if isinstance(font.get("color"), list):
+            new_font["color"] = [
+                ink if slot is None else inks[slot]
+                for ink, slot in zip(font["color"], painted, strict=True)
+            ]
+        data[index] = {**trace, "marker": new_marker, "textfont": new_font}
+    return {**spec, "data": data}
+
+
+def share_legend_colors(spec: Spec, ctx: TouchContext) -> Spec:
+    """범례 주석의 색 네모(■ span) 색을 같은 칸의 새 색으로 바꾼 새 사전 — 글은 그대로. 넣는 색
+    글자는 토큰 값에서 읽는다."""
+    from capa_simulation.design.tokens import palette_value
+
+    slots = _share_slot_map(ctx.mode)
+    colors = palette_value(ctx.mode, "HOME_SHARE_COLORS")
+
+    def swap(match: re.Match[str]) -> str:
+        slot = slots.get(match.group(2).upper())
+        return match.group(0) if slot is None else f"{match.group(1)}{colors[slot]}{match.group(3)}"
+
+    layout = spec.get("layout") or {}
+    annotations = [
+        {**note, "text": _LEGEND_SWATCH.sub(swap, str(note["text"]))}
+        if _LEGEND_SWATCH.search(str(note.get("text") or ""))
+        else note
+        for note in layout.get("annotations") or []
+    ]
+    return {**spec, "layout": {**layout, "annotations": annotations}}
+
+
 # ---- L2b 요약 ----
 
 
@@ -1152,8 +1222,10 @@ TOUCHES_L0B: tuple[Touch, ...] = (
 TOUCHES_L1: tuple[Touch, ...] = (
     Touch("hc-top5", "lob.months", top5_reference),
     Touch("hc-lob-da", "lob.months", lob_gap),
+    Touch("hc-share-ga", "lob.months", share_colors),
     Touch("hc-top5", "lob.labels", top5_label),
     Touch("hc-lob-da", "lob.labels", lob_gap_label),
+    Touch("hc-share-ga", "lob.labels", share_legend_colors),
 )
 # 손질 묶음 L2a — 계획 세부수량 · 덤벨
 TOUCHES_L2A: tuple[Touch, ...] = ()

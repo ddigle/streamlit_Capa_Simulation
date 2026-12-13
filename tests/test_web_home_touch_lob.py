@@ -14,6 +14,9 @@
   ±(계산 달 최대 차 × 1.35), 꺾은선 없음, 보정 켬에서 증감 조각 · 테가 보정 전 → 후 자리, 범위 밖
   막대 칸은 LOB 칸 안에서 잘림, 0 선 · 이름표 「100%」, 기본 보기는 덩이가 바이트까지 같음, 고르기
   덩이 · 질의 오류.
+- **hc-share-ga**: 도넛 조각 색 · 조각 글 색은 같은 칸의 새 색(두 테마 · 여섯 칸), 「기타」 는
+  그대로, 범례 ■ = 그 제품 조각 색, 칠한 조각 글 대비 ≥ 4.5:1, 허용 밖 바뀜 0(조각 색 · 글 색 ·
+  범례 색 span 만).
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ from home_touch_support import (
 
 from capa_simulation.api import home_marks, home_touch
 from capa_simulation.api.home_touch import Touch, TouchContext
+from capa_simulation.design.tokens import palette_value
 from capa_simulation.services.securement_threshold import judgment_boundary
 
 # 심는 달 예외 판정 기준(비율) — 기본(110 · 100)과 다른 경계(114.5% · 104.5%)라 그림 함수
@@ -514,3 +518,153 @@ def test_an_unknown_chart_value_is_a_bad_query(seeded: Seeded) -> None:
     refused = http(seeded.scene.app, "GET", f"{VIEW_PATH}?lob_chart=bars")
     assert refused.status == 422
     assert json.loads(refused.body)["error"] == "bad_query"
+
+
+# --------------------------------------------------------------------------- hc-share-ga
+SHARE_LEDGER = "hc-share-ga"
+THEMES = ("light", "dark")
+
+
+def _pies(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [spec["data"][index] for index in _roles(spec)["share_pie"]]
+
+
+def _contrast(one: str, other: str) -> float:
+    """WCAG 대비(상대 휘도 비)."""
+
+    def luminance(color: str) -> float:
+        channels = [int(color.lstrip("#")[at : at + 2], 16) / 255 for at in (0, 2, 4)]
+        linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    high, low = sorted((luminance(one), luminance(other)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("shape", ["base", "execution"])
+def test_donut_slices_take_the_new_colour_of_the_same_slot_and_other_stays_grey(
+    seeded: Seeded, shape: str, theme: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    query = seeded.scene.query(shape, theme=theme)
+    before = specs_without(seeded.scene.app, query, monkeypatch, SHARE_LEDGER)["lob.months"]
+    after = home_specs(seeded.scene.app, query)["lob.months"]
+    old = [str(color).upper() for color in palette_value(theme, "PRODUCT_SHARE_COLORS")]
+    new = list(palette_value(theme, "HOME_SHARE_COLORS"))
+    inks = list(palette_value(theme, "HOME_SHARE_LABEL_INKS"))
+    swapped = 0
+    for left, right in zip(_pies(before), _pies(after), strict=True):
+        colors = zip(left["marker"]["colors"], right["marker"]["colors"], strict=True)
+        texts = zip(left["textfont"]["color"], right["textfont"]["color"], strict=True)
+        for (was, now), (ink_was, ink_now) in zip(colors, texts, strict=True):
+            if was.upper() in old:
+                slot = old.index(was.upper())
+                assert (now, ink_now) == (new[slot], inks[slot])
+                swapped += 1
+            else:
+                assert was == palette_value(theme, "PRODUCT_SHARE_OTHER")
+                assert (now, ink_now) == (was, ink_was)
+    assert swapped
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_legend_swatches_match_their_slices_and_slice_labels_stay_readable(
+    seeded: Seeded, theme: str
+) -> None:
+    specs = home_specs(seeded.scene.app, seeded.scene.query("base", theme=theme))
+    painted: dict[str, str] = {}
+    for pie in _pies(specs["lob.months"]):
+        for name, color, ink, text in zip(
+            pie["labels"],
+            pie["marker"]["colors"],
+            pie["textfont"]["color"],
+            pie["text"],
+            strict=True,
+        ):
+            painted.setdefault(name, color)
+            assert painted[name] == color, name
+            if text:
+                assert _contrast(color, ink) >= 4.5, (name, color, ink)
+    entries = 0
+    for note in specs["lob.labels"]["layout"]["annotations"]:
+        match = home_touch._LEGEND_ENTRY.fullmatch(str(note.get("text") or ""))
+        if match is None:
+            continue
+        name = str(note.get("hovertext") or match.group(2))
+        swatch = home_touch._LEGEND_SWATCH.search(match.group(1))
+        assert swatch is not None
+        if name in painted:
+            assert swatch.group(2) == painted[name], name
+            entries += 1
+    assert entries >= 2
+
+
+def test_all_six_slots_and_other_follow_the_slot_map() -> None:
+    """표본은 제품이 둘뿐이라 여섯 칸 바꿈 표는 그림 꼴 견본으로 본다(두 테마)."""
+    from types import SimpleNamespace
+
+    for theme in THEMES:
+        old = list(palette_value(theme, "PRODUCT_SHARE_COLORS"))
+        other = palette_value(theme, "PRODUCT_SHARE_OTHER")
+        old_inks = list(palette_value(theme, "PRODUCT_SHARE_LABEL_INKS"))
+        ctx: Any = SimpleNamespace(mode=theme)
+        spec: dict[str, Any] = {
+            "data": [
+                {
+                    "type": "pie",
+                    "labels": [*(f"P{slot}" for slot in range(len(old))), "기타"],
+                    "marker": {"colors": [*old, other], "line": {"width": 2}},
+                    "textfont": {
+                        "color": [*old_inks, palette_value(theme, "PRODUCT_SHARE_OTHER_INK")],
+                        "size": 11,
+                    },
+                }
+            ],
+            "layout": {
+                "annotations": [
+                    {"text": f'<span style="color:{color}">■</span> P{slot}', "font": {"size": 13}}
+                    for slot, color in enumerate([*old, other])
+                ]
+            },
+        }
+        assert len(old) == 6
+        out = home_touch.share_colors(spec, ctx)
+        [pie] = out["data"]
+        assert pie["marker"]["colors"] == [*palette_value(theme, "HOME_SHARE_COLORS"), other]
+        assert pie["textfont"]["color"] == [
+            *palette_value(theme, "HOME_SHARE_LABEL_INKS"),
+            palette_value(theme, "PRODUCT_SHARE_OTHER_INK"),
+        ]
+        assert pie["marker"]["line"] == {"width": 2} and pie["textfont"]["size"] == 11
+        assert spec["data"][0]["marker"]["colors"] == [*old, other]
+        legend = home_touch.share_legend_colors(spec, ctx)
+        swatches = [
+            home_touch._LEGEND_SWATCH.search(note["text"]).group(2)  # type: ignore[union-attr]
+            for note in legend["layout"]["annotations"]
+        ]
+        assert swatches == [*palette_value(theme, "HOME_SHARE_COLORS"), other]
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("shape", SHAPES)
+def test_share_colours_change_only_slice_colours_inks_and_swatch_spans(
+    seeded: Seeded, shape: str, theme: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    query = seeded.scene.query(shape, theme=theme)
+    before = specs_without(seeded.scene.app, query, monkeypatch, SHARE_LEDGER)
+    after = home_specs(seeded.scene.app, query)
+    allowed = {
+        "lob.months": ["data[*].marker.colors[*]", "data[*].textfont.color[*]"],
+        "lob.labels": ["layout.annotations[*].text"],
+    }
+    for name in before:
+        paths = changed_paths(before[name], after[name])
+        assert not outside(paths, allowed.get(name, [])), (name, paths)
+    assert changed_paths(before["lob.months"], after["lob.months"])
+
+    def plain(note: Mapping[str, Any]) -> str:
+        return home_touch._LEGEND_SWATCH.sub(r"\1\3", str(note.get("text") or ""))
+
+    notes_before = before["lob.labels"]["layout"]["annotations"]
+    notes_after = after["lob.labels"]["layout"]["annotations"]
+    assert [plain(note) for note in notes_before] == [plain(note) for note in notes_after]
