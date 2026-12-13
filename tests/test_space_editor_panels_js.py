@@ -313,7 +313,7 @@ def test_the_scroll_lock_lives_on_the_html_attribute_and_the_page_style() -> Non
     그대로)."""
     assert "const LOCK_ATTR = 'data-space-lock'" in JS
     assert (
-        "docEl.setAttribute(LOCK_ATTR, '1')" in JS and JS.count("removeAttribute(LOCK_ATTR)") == 3
+        "docEl.setAttribute(LOCK_ATTR, '1')" in JS and JS.count("removeAttribute(LOCK_ATTR)") == 4
     )
     assert "if (!S.lockReady) {" in JS
     fit = JS[JS.index("function fitStage() {") : JS.index("function chooseHeight(")]

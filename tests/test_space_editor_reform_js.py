@@ -436,6 +436,45 @@ def test_save_row_hands_apply_and_reset_to_the_screen_row() -> None:
     assert ".sle.is-host-save .sle-host-off { display: none !important; }" in JS
 
 
+def test_the_host_lock_scrolls_and_stops_the_screen_scroller_instead_of_streamlit() -> None:
+    """고정 깃발(`hostLock` — React 판 주인) — 「화면 고정」 이 Streamlit 본문 칸(`stMain`) 대신
+    섬 칸(그림자 뿌리 주인)을 품은 가장 가까운 스크롤 칸을 굴려 편집기 맨 위를 그 칸 위 끝 + 8 에
+    맞추고, 그 칸에만 속성을 달아 막는다(React 판 `space/island.css`). 칸 안이 바뀌면 그 칸의
+    아이들 크기로 다시 맞추고, 풀 때 · 내릴 때 속성을 걷는다. 깃발이 없으면(지금 앱) 지금 길
+    그대로다(2026-12-13 보드 D6-BULK ① 쪽지 — 새 화면 「화면 고정」 결함)."""
+    flags = _between("  const REACT_FLAGS = ", "  // ---")
+    assert "const HOST_LOCK = REACT_FLAGS.hostLock === true" in flags
+    lock = _between(
+        "  // ---------------------------------------------------------------- 화면 고정",
+        "  function setLock(on) {",
+    )
+    owner = "HOST_LOCK && parentElement.host instanceof Element ? parentElement.host : null"
+    assert f"const islandOwner = {owner}" in lock
+    found = "if (flow === 'auto' || flow === 'scroll' || node.hasAttribute(LOCK_ATTR)) return node"
+    assert found in lock
+    scroller = (
+        "islandOwner ? S.lockScroller || hostScroller()"
+        " : document.querySelector('[data-testid=\"stMain\"]')"
+    )
+    assert f"const mainScroller = () => {scroller}" in lock
+    cover = _between("  function coverBottom() {", "    const strip")
+    assert "return main ? main.getBoundingClientRect().top : 0" in cover
+    watch = _between("  function watchMain(on) {", "\n  }\n")
+    assert "for (const box of boxes) S.mainRo.observe(box)" in watch
+    assert "islandOwner ? (main ? [...main.children] : [])" in watch
+    hold = _between("  function holdScroller(on) {", "\n  }\n")
+    assert "S.lockScroller = on && islandOwner ? hostScroller() : null" in hold
+    toggle = _between("  function setLock(on) {", "\n  }\n")
+    assert toggle.index("holdScroller(true)") < toggle.index("alignLock()")
+    assert "holdScroller(false)" in toggle
+    cleanup = _between("  return () => {\n    if (S.ro) S.ro.disconnect()", "\n  }")
+    assert "holdScroller(false)" in cleanup
+    css_path = Path(__file__).resolve().parents[1] / "frontend/src/space/island.css"
+    island_css = css_path.read_text(encoding="utf-8")
+    rule = island_css[island_css.index("[data-space-lock='1']:not(html) {") :][:80]
+    assert "overflow: hidden;" in rule
+
+
 def test_the_select_pane_picks_like_a_press_on_the_drawing() -> None:
     """선택 창 줄 누름 · Enter 는 도면 누름과 같은 `select` 다(겹친 순서 · 「적용」 표지를
     건드리지 않는다 — `stackOrder` · `pushUndo` 를 부르지 않음). 다룬 키는 도면 키 처리로 올려

@@ -18,7 +18,7 @@ export type EditorData = Record<string, unknown>
 /** React 판 주인이 섬에 넘기는 켬 깃발 — data `reactFlags`(창구 `/space/editor/flags` — `api/space_editor.py` `ISLAND_FLAGS`, 개편 1차
  *  views-35 · 36 · 38). 기본 모듈 부르기(`loadEditorModule`)가 한 번 받아 섬 data 에 얹는다. 지금 앱 부품은 이 칸을 넘기지 않아 섬이 지금
  *  꼴이다(보기 · 편집 응답의 부품 data 는 지금 앱과 통째로 같다). */
-export type IslandFlags = { evenGap?: boolean; selectPane?: boolean; distance?: boolean; saveRow?: boolean }
+export type IslandFlags = { evenGap?: boolean; selectPane?: boolean; distance?: boolean; saveRow?: boolean; hostLock?: boolean }
 
 /** 저장 줄 깃발(`saveRow`) — 화면 저장 줄이 섬의 숨은 「적용」 · 「처음 상태로」 를 누르는 그림자 뿌리 사건 이름(editor.js `HOST_COMMAND` 와
  *  같은 글). detail 은 `{ act }` 하나다. */

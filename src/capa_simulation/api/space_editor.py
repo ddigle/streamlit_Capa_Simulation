@@ -205,8 +205,16 @@ FLOOR_JUMP_LABEL: Final = "층 바로 가기"
 # evenGap = 끄는 호기가 이웃 둘 사이와 같은 간격에 붙음 · 간격 수치,
 # selectPane = 층 배치 편집 왼쪽 칸 「선택 창」, distance = 층 보기 · 배치
 # 편집에서 Alt 누른 동안 · 「↔ 거리」 단추로 두 호기 사이 거리, saveRow = 「적용」 ·
-# 「처음 상태로」(이름 「편집 취소」) · 「배치 편집」 켜기를 화면 저장 줄이 쥠.
-ISLAND_FLAGS: Final = {"evenGap": True, "selectPane": True, "distance": True, "saveRow": True}
+# 「처음 상태로」(이름 「편집 취소」) · 「배치 편집」 켜기를 화면 저장 줄이 쥠,
+# hostLock = 「화면 고정」 이 섬 칸을 품은 스크롤 칸(React 판 화면 칸)을 굴리고
+# 막음(지금 앱 본문 칸 `stMain` 대신).
+ISLAND_FLAGS: Final = {
+    "evenGap": True,
+    "selectPane": True,
+    "distance": True,
+    "saveRow": True,
+    "hostLock": True,
+}
 
 
 class SpaceRequestError(Exception):
