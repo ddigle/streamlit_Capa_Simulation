@@ -114,7 +114,11 @@ export function HandoffPane(props: { enabled: boolean }) {
       <div className="adm-heading-row adm-pane-head">
         <div className="adm-heading-box">
           <h2 className="adm-pane-title">{HANDOFF}</h2>
-          {caption ? <span className="adm-caption adm-version">{caption}</span> : null}
+          {caption ? (
+            <span className="adm-caption adm-version" title={caption}>
+              {caption}
+            </span>
+          ) : null}
         </div>
         <div className="adm-heading-tools adm-heading-tools-end">
           {state ? <output className="adm-diag-copy-state">{state}</output> : null}

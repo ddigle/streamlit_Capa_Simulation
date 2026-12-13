@@ -62,7 +62,9 @@ export function SettingHistoryPane(props: { enabled: boolean; onOpen: (target: s
       <div className="adm-heading-row adm-pane-head">
         <div className="adm-heading-box">
           <h2 className="adm-pane-title">{history.title}</h2>
-          <span className="adm-caption adm-version">{caption}</span>
+          <span className="adm-caption adm-version" title={caption}>
+            {caption}
+          </span>
         </div>
       </div>
       {history.settings.length > 1 ? (
