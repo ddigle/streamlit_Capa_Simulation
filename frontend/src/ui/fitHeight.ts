@@ -7,6 +7,9 @@ import { useLayoutEffect, useState, type RefObject } from 'react'
 export const FIT_BOTTOM_GAP = 24
 /** 맞춘 높이의 바닥 — 좁은 창에서도 이 밑으로는 줄이지 않는다(페이지가 구른다). */
 export const FIT_MIN_HEIGHT = 360
+/** 화면 칸(.capa-screen) 명목 아래 여백(styles/shell.css) — data-fit 이 선 동안 걷히는 값. 표지와 상관없이 늘 같은 아래 끝에 서는
+ *  칸(Admin 왼쪽 목록)이 걷힌 여백 대신 이 값을 뺀다. */
+export const SCREEN_BOTTOM_PAD = 40
 
 const visible = new Map<HTMLElement, Set<HTMLElement>>()
 

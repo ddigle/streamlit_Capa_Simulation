@@ -3,6 +3,7 @@
 // settleStep — 단추 글 끝이 탭 이름)이 같은 이름으로 그 줄을 누른다. 그래서 판정 줄은 DOM 에서 이름 앞에 두고 서식으로 아래에 그린다
 // (글 끝이 이름). 점은 색만으로 뜻을 나르지 않는다(UI-ACC-03 — 곁에 판정 낱말). 접힘은 이 브라우저에만 기억한다(UI-LAY-09).
 import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { SCREEN_BOTTOM_PAD } from '../../ui/fitHeight.ts'
 import { Icon } from '../../ui/Icon.tsx'
 
 export type Tone = 'ok' | 'wait' | 'bad'
@@ -48,8 +49,9 @@ function scrollHost(node: HTMLElement): HTMLElement | null {
 
 /** 목록 높이의 위 몫(`--adm-list-offset` — admin.css `.adm-list` 높이 = 창 높이 − 이 몫). 창 높이에서 화면 칸(굴림 칸)의 안쪽 높이(위아래
  *  여백을 뺀 것)를 빼 목록 아래 끝이 화면 칸 아래 여백 위에 서게 한다 — 머리 띠 · 탭 줄이 두 줄이 되는 때처럼 위 높이가 바뀌면 화면 칸
- *  크기가 바뀌어 다시 잰다. 잰 값이 없으면(재지 못한 칸) admin.css 의 143px(1280 · 1440 × 900 잰 값). 안쪽 높이는 내림해 반 픽셀
- *  넘침(헛 굴림)이 생기지 않게 한다. */
+ *  크기가 바뀌어 다시 잰다. 맞춘 편집 표가 보여 화면 칸이 아래 여백을 걷은 동안(data-fit — ui/fitHeight)도 명목 아래 여백
+ *  (SCREEN_BOTTOM_PAD)을 빼 목록 아래 끝은 어느 줄에서나 같은 자리다(줄을 옮겨도 뛰지 않고 발 단추가 창 끝에 붙지 않는다). 잰 값이
+ *  없으면(재지 못한 칸) admin.css 의 143px(1280 · 1440 × 900 잰 값). 안쪽 높이는 내림해 반 픽셀 넘침(헛 굴림)이 생기지 않게 한다. */
 function useListOffset(ref: RefObject<HTMLElement | null>, folded: boolean): void {
   useLayoutEffect(() => {
     const list = ref.current
@@ -57,7 +59,8 @@ function useListOffset(ref: RefObject<HTMLElement | null>, folded: boolean): voi
     if (!list || !host || folded) return undefined
     const measure = () => {
       const style = getComputedStyle(host)
-      const inner = Math.floor(host.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom))
+      const bottom = host.dataset['fit'] === undefined ? parseFloat(style.paddingBottom) : SCREEN_BOTTOM_PAD
+      const inner = Math.floor(host.getBoundingClientRect().height - parseFloat(style.paddingTop) - bottom)
       if (inner > 0) list.style.setProperty('--adm-list-offset', `${window.innerHeight - inner}px`)
     }
     measure()
