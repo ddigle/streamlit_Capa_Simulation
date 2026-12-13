@@ -42,7 +42,7 @@ const LOG_TAB = '접속 · 작업 기록'
 /** 진단 줄 이름 — 지금 화면 이름 그대로(알림 · 런북 · Guide 가 이 이름으로 그 자리를 부른다). */
 export const START = '서버 시작 점검'
 export const DEPLOY = '배포 확인'
-export const LOGIN = 'BigDataQuery 자동 로그인'
+export const LOGIN = 'BDQ 자동 로그인'
 export const SYNC = 'DB 동기화'
 export const SSO = '통합인증 점검'
 export const ACCESS = '접속 명단'

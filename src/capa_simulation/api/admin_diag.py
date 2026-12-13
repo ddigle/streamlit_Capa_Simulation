@@ -74,9 +74,12 @@ def bdq_section() -> dict[str, Any]:
         status = bdq_login.status()
     except Exception:  # 상태를 못 읽으면 줄만 「모름」 — 지금 `_read_status` 와 같은 물러섬
         status = None
+    from capa_simulation.io.container_start_report import BDQ_LOGIN_LABEL
+
     verdict, tone = bdq_verdict(status)
     return {
         "visible": True,
+        "title": BDQ_LOGIN_LABEL,
         "verdict": verdict,
         "tone": tone,
         "status": screen.status_line(status),

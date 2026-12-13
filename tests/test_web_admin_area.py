@@ -226,7 +226,7 @@ def test_the_list_rows_of_modules_and_login_carry_their_words_and_tones(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """모듈 상태는 제목의 셈(실패가 있으면 bad · 꺼짐만 있으면 wait), 자동 로그인은 「상태」 값 줄
-    첫 낱말."""
+    첫 낱말과 지금 화면 이름(「BDQ 자동 로그인」 — 알림 AD-10 · AD-23 이 가리키는 이름)."""
     import capa_simulation.navigation as navigation
     from capa_simulation.api import admin_diag
     from capa_simulation.components import bdq_login_admin
