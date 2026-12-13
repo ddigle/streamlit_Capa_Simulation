@@ -2,6 +2,8 @@
 // 본문을 굴리는 그릇은 화면 탭 칸(.capa-screen)이다 — 레일은 그 그릇 위에 붙어(sticky) 안에서만 구르고, 구획 자리는 그 그릇 기준으로 잰다.
 // 줄 글 · 값은 부르는 화면이 서버 덩이 그대로 넘긴다(결정 4). 도착은 굴림 하나뿐 — 깜빡임 · 테 빛은 두지 않는다(UI-NAV-02: 같은 화면 안
 // 이동은 시선 끌기 자리가 아니다), 움직임 줄이기면 곧바로 옮긴다. 좁은 창 · 인쇄에서는 레일이 서지 않는다(sectionRail.css).
+// 구획 머리가 판을 내리면 그릇 위에 붙는(sticky) 꼴이면 붙은 자리를 재지 않도록 같은 높이에 선 붙지 않는 짝(anchor)을 재고, 도착 자리 ·
+// 짚음 문턱은 그 머리가 붙는 선만큼 함께 내린다 — 머리가 붙지 않으면 기본 틈 그대로다.
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import './sectionRail.css'
 
@@ -10,6 +12,8 @@ export type RailItem = {
   label: string
   /** 그 구획 머리를 찾는 고르개(레일 틀 안) — 화면이 data-key · data-process 로 준다. */
   target: string
+  /** 머리가 붙는(sticky) 꼴일 때 같은 높이에 선 붙지 않는 짝의 고르개 — 레일은 이 자리를 잰다(없으면 머리를 잰다). */
+  anchor?: string | undefined
   /** 표지 점 — 부족 · 충족(서버 판정 이름). */
   dot?: 'shortage' | 'secure' | null | undefined
   /** 줄 끝 값 하나(서버 글 — 「−27일」 · 「충족」). */
@@ -18,10 +22,22 @@ export type RailItem = {
   section?: boolean | undefined
 }
 
-/** 구획 머리가 본문 그릇 위끝에서 이만큼 안으로 들어오면 그 구획을 지금 구획으로 본다(px). */
+/** 구획 머리가 본문 그릇 위끝에서 이만큼 안으로 들어오면 그 구획을 지금 구획으로 본다(px — 머리가 붙는 꼴이면 붙는 선만큼 더 아래). */
 const SPY_LINE = 48
-/** 구획 머리로 데려갈 때 그릇 위끝과 머리 사이 틈(px). */
+/** 구획 머리로 데려갈 때 그릇 위끝과 머리 사이 틈(px) — 머리가 붙는 꼴이면 그 붙는 선이 대신한다(landing). */
 const LAND_GAP = 8
+
+/** 구획 머리를 데려다 놓을 자리(그릇 위끝에서 px) — 머리가 붙는(sticky) 꼴이면 붙는 선(그릇 위 안 여백 + 머리 top — 붙은 머리는 그릇
+ *  안 여백 안쪽에서 잰다)에 꼭 맞춰 놓아 붙는 머리 · 앞 구획 띠가 그 머리를 덮지 않게 하고, 아니면 기본 틈. */
+export function landing(box: Element, head: Element | null): number {
+  if (!head) return LAND_GAP
+  const style = getComputedStyle(head)
+  if (style.position !== 'sticky') return LAND_GAP
+  const top = parseFloat(style.top)
+  if (!Number.isFinite(top)) return LAND_GAP
+  const inner = parseFloat(getComputedStyle(box).paddingTop)
+  return Math.max(0, (Number.isFinite(inner) ? inner : 0) + top)
+}
 
 const storeOf = (name: string) => `capa-rail-${name}-v1`
 
@@ -90,16 +106,24 @@ export function RailFrame(props: {
   const { items } = props
 
   const owner = useCallback(() => frame.current?.closest<HTMLElement>('.capa-screen') ?? null, [])
-  const tops = useCallback(() => {
-    const box = owner()
-    const root = frame.current
-    if (!box || !root) return items.map(() => null)
-    const edge = box.getBoundingClientRect().top
-    return items.map((item) => {
-      const target = root.querySelector(item.target)
-      return target ? target.getBoundingClientRect().top - edge : null
-    })
-  }, [items, owner])
+  // 구획마다 잴 자리 · 데려다 놓을 자리 — 붙는 머리는 그 짝(anchor)을 재고 붙는 선에 놓는다.
+  const place = useCallback(
+    (item: RailItem) => {
+      const box = owner()
+      const root = frame.current
+      if (!box || !root) return null
+      const head = root.querySelector(item.target)
+      const mark = item.anchor ? root.querySelector(item.anchor) : head
+      if (!mark) return null
+      return { box, top: mark.getBoundingClientRect().top - box.getBoundingClientRect().top, land: landing(box, head) }
+    },
+    [owner],
+  )
+  // 짚음 — 머리 자리를 그 구획 도착 자리 기준으로 고쳐(붙는 머리면 붙는 선만큼 뺌) 한 문턱으로 잰다.
+  const tops = useCallback(() => items.map((item) => {
+    const at = place(item)
+    return at ? at.top - (at.land - LAND_GAP) : null
+  }), [items, place])
 
   // 지금 구획 — 본문 그릇을 굴릴 때마다(그리고 처음 · 줄이 바뀔 때) 다시 잰다.
   useEffect(() => {
@@ -139,11 +163,11 @@ export function RailFrame(props: {
   }, [owner])
 
   const go = (index: number) => {
-    const box = owner()
     const item = items[index]
-    const target = item ? frame.current?.querySelector(item.target) : null
-    if (!box || !target) return
-    const top = box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top - LAND_GAP
+    const at = item ? place(item) : null
+    if (!at) return
+    const { box } = at
+    const top = box.scrollTop + at.top - at.land
     const previous = held.current
     if (previous?.timer != null) window.clearTimeout(previous.timer)
     const hold = { index, settled: false, timer: null as number | null }

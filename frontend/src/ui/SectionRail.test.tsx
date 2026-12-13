@@ -1,7 +1,7 @@
-// Purpose: 시험 — 공용 구획 차례 레일(ui/SectionRail — D3-Q4 가 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04): 본문 오른쪽 차례(줄마다 이름 · 점 · 값), 지금 보는 구획 짚음(aria-current), 누르면 그 구획 머리로(움직임 줄이기면 곧바로), 접을 수 있고 접힘은 이 브라우저에 기억, 좁은 창 · 인쇄에서는 서지 않는다.
+// Purpose: 시험 — 공용 구획 차례 레일(ui/SectionRail — D3-Q4 가 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04): 본문 오른쪽 차례(줄마다 이름 · 점 · 값), 지금 보는 구획 짚음(aria-current), 누르면 그 구획 머리로(움직임 줄이기면 곧바로 · 붙는 머리는 붙지 않는 짝을 재 붙는 선에), 접을 수 있고 접힘은 이 브라우저에 기억, 좁은 창 · 인쇄에서는 서지 않는다.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { currentIndex, RailFrame, readRailFolded, type RailItem } from './SectionRail.tsx'
+import { currentIndex, landing, RailFrame, readRailFolded, type RailItem } from './SectionRail.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -99,6 +99,54 @@ describe('구획 차례 레일', () => {
     Object.assign(at, { lob: -900, a: -300, b: 300 })
     fireEvent.scroll(view.container.querySelector('.capa-screen') as HTMLElement)
     expect(rows.map((row) => row.getAttribute('aria-current'))).toEqual([null, 'true', null])
+  })
+
+  it('머리가 붙는(sticky) 꼴이면 붙은 자리 대신 붙지 않는 짝을 재고, 붙는 선(그릇 위 안 여백 + 머리 top)에 놓으며 짚음 문턱도 그만큼 내린다', () => {
+    // HOME 구획 제목 띠 꼴 — 띠는 붙어 늘 55(16 + 39)에 서 있고, 같은 높이의 월 칸 쪽 빈 칸(짝)만 굴림을 따라 움직인다.
+    const at: Record<string, number> = { head: 20, 'band-a': 55, 'band-b': 55, 'spacer-a': 700, 'spacer-b': 1300 }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = at[this.dataset.key ?? ''] ?? 0
+      return { top, bottom: top + 10, left: 0, right: 0, width: 0, height: 10, x: 0, y: top, toJSON: () => ({}) }
+    })
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: scrollTo })
+    vi.useFakeTimers()
+    const items: RailItem[] = [
+      { key: 'head', label: '머리', target: '[data-key="head"]', section: true },
+      { key: 'a', label: '구획 A', target: '[data-key="band-a"]', anchor: '[data-key="spacer-a"]', section: true },
+      { key: 'b', label: '구획 B', target: '[data-key="band-b"]', anchor: '[data-key="spacer-b"]', section: true },
+    ]
+    const sticky = { position: 'sticky', top: '39px' } as const
+    const view = render(
+      <div className="capa-screen" style={{ paddingTop: '16px' }}>
+        <RailFrame name="sticky" title="구획 3" label="붙는 차례" items={items}>
+          <section data-key="head">머리</section>
+          <div data-key="band-a" style={sticky}>A</div>
+          <div data-key="spacer-a" />
+          <div data-key="band-b" style={sticky}>B</div>
+          <div data-key="spacer-b" />
+        </RailFrame>
+      </div>,
+    )
+    const box = view.container.querySelector('.capa-screen') as HTMLElement
+    expect(landing(box, view.container.querySelector('[data-key="band-a"]'))).toBe(55)
+    expect(landing(box, view.container.querySelector('[data-key="head"]'))).toBe(8)
+    const rows = () => [...view.container.querySelectorAll('.capa-rail-item')].map((row) => row.getAttribute('aria-current'))
+    // 붙은 띠(55)는 문턱 48 안이지만 짝(700 · 1300)은 아직 멀다 — 첫 구획.
+    expect(rows()).toEqual(['true', null, null])
+    // B 를 누르면 짝(1300)이 붙는 선(55)에 오게 굴린다 — 붙은 띠 자리(55)로 재면 0 만큼만 굴러 제자리다.
+    fireEvent.click(screen.getByRole('button', { name: /구획 B/ }))
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(scrollTo.mock.calls[0]?.[0]).toMatchObject({ top: 1300 - 55 })
+    // 데려가는 굴림이 멎은 뒤 — 붙는 머리 문턱은 붙는 선 + 40(= 95): 짝이 90 이면 A, 100 이면 아직 머리.
+    act(() => vi.advanceTimersByTime(400))
+    Object.assign(at, { 'spacer-a': 90, 'spacer-b': 690 })
+    fireEvent.scroll(box)
+    expect(rows()).toEqual([null, 'true', null])
+    Object.assign(at, { 'spacer-a': 100, 'spacer-b': 700 })
+    fireEvent.scroll(box)
+    expect(rows()).toEqual(['true', null, null])
+    vi.useRealTimers()
   })
 
   it('줄을 누르면 그 구획 머리가 본문 위로 — 움직임 줄이기면 곧바로', () => {
