@@ -126,15 +126,9 @@ def comparison_rows(rows: pd.DataFrame | None) -> tuple[pd.DataFrame | None, int
     줄이 없으면 받은 표를 그대로 돌려준다."""
     if rows is None:
         return None, 0
-    from capa_simulation.components.plan_comparison_dumbbell import (
-        DIFFERENCE_COLUMN,
-        DIFFERENCE_TEXT_FORMAT,
-    )
+    from capa_simulation.components.plan_comparison_dumbbell import DIFFERENCE_COLUMN
 
-    shown = [
-        float(DIFFERENCE_TEXT_FORMAT.format(float(value)).replace(",", "")) != 0
-        for value in rows[DIFFERENCE_COLUMN]
-    ]
+    shown = [_difference_shows(value) for value in rows[DIFFERENCE_COLUMN]]
     dropped = len(shown) - sum(shown)
     if dropped == 0:
         return rows, 0
@@ -620,13 +614,66 @@ def plan_diff_tint(spec: Spec, ctx: TouchContext) -> Spec:
 
 
 # L2a 칸 — hc-cmp-ga 가 차이 없는 줄 빼기
+# 「차이 없음 n줄」 오른쪽 끝을 그림 칸 오른쪽 끝에서 안쪽으로 띄우는 틈(px) — 여백의 「차이」 열
+# 머리와 한 낱말로 붙어 읽히지 않게 한다.
+DUMBBELL_NOTE_INSET_PX: Final = 24
+
+
+def _difference_shows(value: float) -> bool:
+    """차이가 덤벨 표시 꼴(`DIFFERENCE_TEXT_FORMAT` — 정수 어림)로 0 이 아닌가."""
+    from capa_simulation.components.plan_comparison_dumbbell import DIFFERENCE_TEXT_FORMAT
+
+    return float(DIFFERENCE_TEXT_FORMAT.format(float(value)).replace(",", "")) != 0
+
+
+def dumbbell_same_count(ctx: TouchContext) -> int:
+    """견준 분류 가운데 덤벨 표시 꼴로 차이가 0 인 분류 수.
+
+    정확히 0 인 분류(`plan_comparison_rows` 가 줄로 내지 않음 — 견준 분류 수 − 줄 수)와 소수점
+    찌꺼기 줄(「+0 · −0」 — `comparison_rows` 가 뺌)의 합이다. 덤벨과 같은 두 세부수량 · 같은 견줄
+    달로 줄 수 제한 없이 세므로, 차이가 있지만 위 `DEFAULT_TOP_N` 줄 밖이라 그리지 않은 분류는 세지
+    않는다. 견준 분류는 덤벨 줄 이름 칸(`part_merged_columns`)의 두 쪽 합집합이다."""
+    import pandas as pd
+
+    from capa_simulation.components import plan_comparison_dumbbell as dumbbell
+    from capa_simulation.services.product_parts import part_merged_columns
+
+    done = ctx.done
+    current, comparison = done.production_detail, done.comparison_detail
+    if current is None or comparison is None:
+        return 0
+    dimensions = list(done.plan_detail_dimensions)
+    keys, current_keyed = part_merged_columns(current, dimensions)
+    _, comparison_keyed = part_merged_columns(comparison, dimensions)
+    frames = (current_keyed, comparison_keyed)
+    if not keys or any(key not in frame.columns for frame in frames for key in keys):
+        return 0
+    categories = len(
+        pd.concat([frame[keys] for frame in frames], ignore_index=True)
+        .astype("string")
+        .drop_duplicates()
+    )
+    rows = dumbbell.plan_comparison_rows(
+        current,
+        comparison,
+        dimensions=dimensions,
+        top_n=max(1, categories),
+        months=done.gap_month_labels,
+    )
+    if rows is None:
+        return categories
+    differences = list(rows[dumbbell.DIFFERENCE_COLUMN])
+    residue = sum(not _difference_shows(value) for value in differences)
+    return max(0, categories - len(differences)) + residue
+
+
 def dumbbell_note(spec: Spec, ctx: TouchContext) -> Spec:
-    """줄 단계에서 뺀 줄(`comparison_rows` — 화면 단위 차이 0)이 있으면 오른쪽 위에 「차이 없음
-    n줄」(`TEXT_MUTED` 12px)."""
+    """차이 없는 분류(`dumbbell_same_count` — 정확히 0 + 화면 단위 0)가 있으면 범례 줄 오른쪽
+    (그림 칸 오른쪽 끝에서 `DUMBBELL_NOTE_INSET_PX` 안쪽)에 「차이 없음 n줄」(`TEXT_MUTED` 12px)."""
     from capa_simulation.design import tokens
 
-    dropped = int(ctx.notes.get("dumbbell.dropped", 0))
-    if dropped <= 0:
+    same = dumbbell_same_count(ctx)
+    if same <= 0:
         return {**spec}
     note = {
         "x": 1,
@@ -635,8 +682,9 @@ def dumbbell_note(spec: Spec, ctx: TouchContext) -> Spec:
         "yref": "paper",
         "xanchor": "right",
         "yanchor": "bottom",
+        "xshift": -DUMBBELL_NOTE_INSET_PX,
         "showarrow": False,
-        "text": f"차이 없음 {dropped}줄",
+        "text": f"차이 없음 {same}줄",
         "font": {"size": 12, "color": tokens.TEXT_MUTED, "family": tokens.FONT_FAMILY},
     }
     layout = spec.get("layout") or {}

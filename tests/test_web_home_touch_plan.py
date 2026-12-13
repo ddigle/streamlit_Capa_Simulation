@@ -889,19 +889,61 @@ def test_comparison_rows_drop_the_rows_whose_difference_shows_as_zero() -> None:
     assert home_touch.comparison_rows(None) == (None, 0)
 
 
-def test_dumbbell_note_counts_the_dropped_rows_at_the_top_right() -> None:
-    spec, ctx = _dumbbell_case([*DUMBBELL_ROWS, *DUMBBELL_RESIDUE])
-    assert ctx.notes["dumbbell.dropped"] == 2
+def test_dumbbell_note_counts_every_category_without_a_shown_difference() -> None:
+    """n = 견준 분류 가운데 화면 단위 차이 0 인 분류 수 — 소수점 찌꺼기(줄에서 뺌) + 정확히 0
+    (처음부터 줄이 아님)."""
+    spec, ctx = _dumbbell_case([*DUMBBELL_ROWS, *DUMBBELL_RESIDUE, DUMBBELL_SAME])
+    assert ctx.notes["dumbbell.dropped"] == len(DUMBBELL_RESIDUE)
+    assert home_touch.dumbbell_same_count(ctx) == len(DUMBBELL_RESIDUE) + 1
     after = _touch(spec, ctx, home_touch.dumbbell_note)
     assert changed_paths(spec, after) == ["layout.annotations"]
     [note] = after["layout"]["annotations"][len(spec["layout"].get("annotations") or []) :]
-    assert note["text"] == "차이 없음 2줄"
+    assert note["text"] == "차이 없음 3줄"
     assert (note["x"], note["y"], note["xref"], note["yref"]) == (1, 1, "paper", "paper")
-    assert (note["xanchor"], note["yanchor"]) == ("right", "bottom")
+    assert (note["xanchor"], note["yanchor"], note["xshift"]) == ("right", "bottom", -24)
+    assert home_touch.DUMBBELL_NOTE_INSET_PX == 24
     assert note["font"]["size"] == 12 and note["font"]["color"] == _light("TEXT_MUTED")
-    plain = _context(ctx.done, ctx.frames.plan_detail(), "light", {"dumbbell.dropped": 0})
-    unchanged = _touch(spec, plain, home_touch.dumbbell_note)
-    assert unchanged == spec and unchanged is not spec
+    # 모든 분류에 차이가 보이면 손질 없음.
+    plain_spec, plain = _dumbbell_case()
+    assert home_touch.dumbbell_same_count(plain) == 0
+    unchanged = _touch(plain_spec, plain, home_touch.dumbbell_note)
+    assert unchanged == plain_spec and unchanged is not plain_spec
+
+
+def test_dumbbell_note_leaves_out_differing_categories_beyond_the_top_rows() -> None:
+    """차이가 있지만 위 12줄 밖이라 그리지 않은 분류는 「차이 없음」 에 들지 않는다."""
+    from capa_simulation.components.plan_comparison_dumbbell import DEFAULT_TOP_N
+
+    many = [
+        (f"DEMO-M{index:02d} · 8H", 1_000.0 + 100 * index, 900.0)
+        for index in range(DEFAULT_TOP_N + 2)
+    ]
+    spec, ctx = _dumbbell_case([*many, DUMBBELL_RESIDUE[0], DUMBBELL_SAME])
+    drawn = {str(label) for trace in spec["data"] for label in trace["y"]}
+    assert len(drawn) == DEFAULT_TOP_N
+    # 그린 12 · 숨은 차이 2 · 찌꺼기 1 · 같음 1 — 「차이 없음」 은 찌꺼기 · 같음 둘뿐이다.
+    assert ctx.notes["dumbbell.dropped"] == 0
+    assert home_touch.dumbbell_same_count(ctx) == 2
+    texts = [
+        n["text"] for n in _touch(spec, ctx, home_touch.dumbbell_note)["layout"]["annotations"]
+    ]
+    assert "차이 없음 2줄" in texts
+
+
+def test_dumbbell_note_stands_apart_from_the_difference_header() -> None:
+    """「차이 없음 n줄」(그림 칸 안 · 오른쪽 끝 맞춤)과 「차이」 열 머리(여백 · 왼쪽 맞춤)는 같은
+    범례 줄에서 24px 넘게 떨어진다 — 표에 든 덤벨 손질을 표 차례로 모두 건다."""
+    touches = [t.fn for t in home_touch.TOUCHES_L2A if t.block == "dumbbell"]
+    spec, ctx = _dumbbell_case([*DUMBBELL_ROWS, *DUMBBELL_RESIDUE])
+    after = _touch(spec, ctx, *touches)
+    notes = after["layout"]["annotations"]
+    [same] = [note for note in notes if str(note.get("text", "")).startswith("차이 없음")]
+    headers = [note for note in notes if note.get("text") == "<b>차이</b>"]
+    assert same["xanchor"] == "right" and same["xshift"] <= 0
+    for header in headers:
+        assert (header["x"], header["xanchor"], header["yref"]) == (1, "left", "paper")
+        # 두 글 상자 사이 = 머리 왼쪽 끝(그림 칸 끝 + xshift) − 주석 오른쪽 끝(그림 칸 끝 + xshift).
+        assert header["xshift"] - same["xshift"] >= 24
 
 
 def test_the_dumbbell_draws_only_the_shown_rows_and_the_summary_sheet_keeps_them_all(
@@ -914,35 +956,33 @@ def test_the_dumbbell_draws_only_the_shown_rows_and_the_summary_sheet_keeps_them
     from capa_simulation.components import plan_comparison_dumbbell as dumbbell
     from capa_simulation.components.home_summary_workbook import COMPARISON_SHEET
 
-    real = dumbbell.plan_comparison_rows
-    residue = [("DEMO 찌꺼기 · 8H", 2_272.2229, 2_272.2229 - 4.5e-13)]
-    residue.append(("DEMO 찌꺼기 · 12H", 946.1144, 946.1144 + 1.1e-13))
-
-    def with_residue(*args: Any, **kwargs: Any) -> pd.DataFrame | None:
-        rows = real(*args, **kwargs)
-        assert rows is not None
-        return pd.concat([rows, _dumbbell_frame(residue)], ignore_index=True)
-
-    monkeypatch.setattr(dumbbell, "plan_comparison_rows", with_residue)
+    residue = _plant_residue(monkeypatch)
     query = scene.query("gap")
-    spec = home_specs(scene.app, query)["dumbbell"]
+    specs = home_specs(scene.app, query)
+    spec = specs["dumbbell"]
     labels = {str(label) for trace in spec["data"] for label in trace["y"]}
-    assert labels and not labels & {label for label, _, _ in residue}
+    assert labels and not labels & residue
     assert (
         spec["layout"]["height"] == len(labels) * dumbbell.ROW_HEIGHT_PX + dumbbell.CHART_CHROME_PX
     )
+    # n = 찌꺼기 줄 + 정확히 0 인 분류(견준 분류 − 줄 — 견준 분류는 차이 보기 표 줄, 표 그림
+    # 높이에서 셈). 그린 줄은 모두 차이가 보이고 12줄 안이다.
+    assert len(labels) < dumbbell.DEFAULT_TOP_N
+    header, row_height = _grid(None)
+    categories = round((specs["plan_detail.months"]["layout"]["height"] - header) / row_height)
+    same = len(residue) + max(0, categories - len(labels) - len(residue))
     notes = [note["text"] for note in spec["layout"]["annotations"]]
-    assert f"차이 없음 {len(residue)}줄" in notes
+    assert f"차이 없음 {same}줄" in notes
 
     response = http(scene.app, "GET", f"/api/v1/views/home/summary.xlsx?{query}")
     assert response.status == 200, response.body[:300]
     sheet = read_workbook(response.body)[COMPARISON_SHEET]
     written = {str(value) for value in sheet.column(0) if value is not None}
-    assert labels | {label for label, _, _ in residue} <= written
+    assert labels | residue <= written
 
     # 모두 0 이면 덤벨 대신 지금 빈 글 덩이.
     monkeypatch.setattr(
-        dumbbell, "plan_comparison_rows", lambda *_a, **_k: _dumbbell_frame(residue)
+        dumbbell, "plan_comparison_rows", lambda *_a, **_k: _dumbbell_frame(PLANTED_RESIDUE)
     )
     from home_touch_support import home_blocks
 
@@ -954,7 +994,17 @@ def test_the_dumbbell_draws_only_the_shown_rows_and_the_summary_sheet_keeps_them
 def test_dumbbell_note_only_adds_one_note(
     scene: HomeScene, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _only_allowed(scene, monkeypatch, "hc-cmp-ga", "dumbbell", lambda _spec: ["layout.annotations"])
+    residue = _plant_residue(monkeypatch)
+    pairs = _only_allowed(
+        scene, monkeypatch, "hc-cmp-ga", "dumbbell", lambda _spec: ["layout.annotations"]
+    )
+    assert pairs
+    for before, after in pairs:
+        # 가 의 주석 하나만 더해진다(표 차례상 뒤 손질의 주석보다 앞에 선다).
+        notes = after["layout"]["annotations"]
+        [added] = [note for note in notes if str(note.get("text", "")).startswith("차이 없음 ")]
+        assert [note for note in notes if note is not added] == before["layout"]["annotations"]
+        assert int(str(added["text"]).split()[-1].removesuffix("줄")) >= len(residue)
 
 
 # --------------------------------------------------------------------------- hc-cmp-da 다
