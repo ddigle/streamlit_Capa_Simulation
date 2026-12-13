@@ -1,4 +1,4 @@
-// Purpose: 시험 — 누적 진척 기록을 못 읽은 회차의 띠 자리(StripErrorSlot)는 띠를 그린 적이 없으면 고정 64px 대신 띠 접힌 높이 CSS 변수를 지키고(감싼 칸 폭마다 계단 — 390 창 133px), 잰 값이 있으면 그 값을 지킨다(views-25). 띠 끝 「주차별」 단추는 좁아진 본문에서도 한 줄이다.
+// Purpose: 시험 — 누적 진척 기록을 못 읽은 회차의 띠 자리(StripErrorSlot)는 띠를 그린 적이 없으면 고정 64px 대신 띠 접힌 높이 CSS 변수를 지키고(감싼 칸 폭마다 계단 — 390 창 160px), 잰 값이 있으면 그 값을 지킨다(views-25). 띠 끝 「주차별」 단추는 좁아진 본문에서도 한 줄이다.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { STRIP_CLOSED_HEIGHT, StripErrorSlot } from './parts.tsx'
@@ -57,9 +57,9 @@ describe('누적 진척 기록을 못 읽은 회차의 띠 자리', () => {
     expect(rule('.shk-cum-line > .shk-weeks-tip > .capa-button')['white-space']).toBe('nowrap')
   })
 
-  it('접힌 높이는 띠 상자 폭이 좁을수록 계단으로 높다 — 합성 누적 기록으로 잰 값(1440 창 64 · 1024 창 96 · 390 창 133 · 360 창 160 · 320 창 185)', () => {
-    expect([1105, 865, 825, 820, 689, 448, 438, 437, 358, 357, 356, 328, 310, 309, 288].map(closedHeightAt)).toEqual([
-      64, 64, 64, 96, 96, 96, 96, 133, 133, 133, 160, 160, 160, 185, 185,
+  it('접힌 높이는 띠 상자 폭이 좁을수록 계단으로 높다 — 합성 누적 기록으로 문턱 곁 1px 간격으로 잰 값(1440 창 64 · 차례를 편 1280 창 95 · 520 창 122 · 768 창 133 · 390 창 160 · 320 창 185)', () => {
+    expect([1101, 876, 875, 781, 490, 489, 481, 480, 433, 413, 412, 358, 333, 332, 288].map(closedHeightAt)).toEqual([
+      64, 64, 95, 95, 95, 122, 122, 133, 133, 133, 160, 160, 160, 185, 185,
     ])
     expect(INDEX).not.toMatch(/STRIP_FALLBACK_HEIGHT|useState\(64\)/)
     expect(INDEX).toMatch(/<StripErrorSlot measured=\{stripHeight\}/)

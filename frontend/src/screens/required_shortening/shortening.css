@@ -27,30 +27,36 @@
 }
 /* 띠 접힌 높이(views-25) — 띠를 이 화면에서 아직 그리지 않은 회차에 기록을 못 읽으면 마크 그릇(StripErrorSlot)이 이 높이를 지켜 아래 KPI
    줄이 올라오지 않는다(띠를 한 번 그렸으면 그 접힌 높이를 잰 값). 띠 안쪽은 상자 폭에 따라 줄을 바꿔 높이가 계단으로 바뀌므로 감싼 칸
-   폭(= 띠 상자 폭)으로 고른다 — 합성 표본 누적 기록(일곱 주 + 최종 목표)으로 띠 상자 폭마다 잰 값(사이드바를 편 1440 창 상자 1105 → 64 ·
-   1024 창 689 → 96 · 390 창 358 → 133 · 360 창 328 → 160 · 320 창 288 → 185). */
+   폭(= 띠 상자 폭)으로 고른다 — 합성 표본 누적 기록(일곱 주 + 최종 목표)으로 「주차별」 단추가 한 줄로 제 폭을 지키는 꼴에서 띠 상자 폭을
+   2px(문턱 곁 1px) 간격으로 재어 찾은 문턱(876 이상 64 · 490–875 95 · 481–489 122 · 413–480 133 · 333–412 160 · 332 이하 185 — 사이드바를 편 1440 창 상자
+   1101 · 차례 레일을 편 1280 창 781 · 520 창 488 · 768 창 433 · 390 창 358 · 360 창 328). */
 .shk-strip-slot {
   container-type: inline-size;
 }
 .shk-strip-slot > .capa-state-box {
   --shk-strip-closed-height: 64px;
 }
-@container (max-width: 822px) {
+@container (max-width: 875.98px) {
   .shk-strip-slot > .capa-state-box {
-    --shk-strip-closed-height: 96px;
+    --shk-strip-closed-height: 95px;
   }
 }
-@container (max-width: 437.98px) {
+@container (max-width: 489.98px) {
+  .shk-strip-slot > .capa-state-box {
+    --shk-strip-closed-height: 122px;
+  }
+}
+@container (max-width: 480.98px) {
   .shk-strip-slot > .capa-state-box {
     --shk-strip-closed-height: 133px;
   }
 }
-@container (max-width: 356.98px) {
+@container (max-width: 412.98px) {
   .shk-strip-slot > .capa-state-box {
     --shk-strip-closed-height: 160px;
   }
 }
-@container (max-width: 309.98px) {
+@container (max-width: 332.98px) {
   .shk-strip-slot > .capa-state-box {
     --shk-strip-closed-height: 185px;
   }
