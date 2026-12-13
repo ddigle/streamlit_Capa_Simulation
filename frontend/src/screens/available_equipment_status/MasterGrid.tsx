@@ -933,7 +933,7 @@ function SelectionBand(props: {
         </>
       ) : null}
       <button type="button" className="capa-button capa-button-small capa-button-ghost" onClick={props.onClear}>
-        선택 풀기
+        선택 해제
       </button>
     </div>
   )

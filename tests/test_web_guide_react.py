@@ -137,6 +137,17 @@ def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
     assert "guide_react" not in page_guide
 
 
+def test_n9_new_screen_guides_say_selection_is_cleared() -> None:
+    """낱말 N-9 — 새 화면 판 Guide 는 고른 것을 풂을 「선택 해제」 로 쓰고 지금 앱 원문은
+    「선택 풀기」 그대로다."""
+    sources = {path.stem: path.read_text(encoding="utf-8") for path in GUIDES.glob("*.md")}
+    named = [stem for stem, text in sources.items() if "선택 풀기" in text]
+    assert named
+    for stem in named:
+        assert "선택 해제" in react_guide(stem, sources[stem]), stem
+    assert react_words("**선택 풀기** · Esc") == "**선택 해제** · Esc"
+
+
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:
     """새 화면에서 낱말 표대로 바꾼 단추 이름(`react_words.RENAMED` — 2026-12-13 보드 D0-WHEN
     W-WORDS 나, 낱말마다 한 덩이)은 새 화면 판 Guide 모두에서 옛 이름이 남지 않는다(UI-CON-02 —
