@@ -1,7 +1,7 @@
 // Purpose: Admin 「전달 묶음」 면(보드 답 D4-C) — 업데이트 때 사내 에이전트에게 건넬 칸 열둘을 서버가 지은 한 덩이 글로 보이고 「다시 짓기」 · 「.txt」 · 「묶음 복사」 한 번으로 건넨다.
 // 글은 창구 POST /admin/handoff(api/handoff_bundle — 허용 꼴 거름 · 상한 · 끝 줄 셈)가 짓는다. 이 화면은 Alarm(이 탭)의 열린 상태 알림 줄
 // (코드 · 단계 · 처음 · 마지막 · 횟수 · 화면 이름만 — 짧은 글 · 전문은 보내지 않음)을 본문으로 보낸다. 「묶음 복사」 는 누르는 순간 지금 값으로
-// 다시 지어 복사하고, 「.txt」 는 보이는 같은 글을 파일로 내린다. 클립보드가 막히면 글 칸을 고른 채 Ctrl+C 를 청한다(지금 「복사」 와 같은 물러섬).
+// 다시 지어 복사하고(다시 짓기가 실패하면 복사하지 않는다), 「.txt」 는 보이는 같은 글을 파일로 내린다. 클립보드가 막히면 글 칸을 고른 채 Ctrl+C 를 청한다(지금 「복사」 와 같은 물러섬).
 // 왼쪽 칸 목록(칸마다 줄 수 · 없으면 「없음」)을 누르면 글 칸이 그 칸으로 간다. 칸마다 있는 「복사」 는 그대로다(D4-C 줄 4).
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -97,9 +97,14 @@ export function HandoffPane(props: { enabled: boolean }) {
     area.current?.focus({ preventScroll: true })
     area.current?.select()
   }
+  // 누르는 순간 지금 값으로 다시 지은 글만 복사한다 — 다시 짓기가 실패하면(앞 pod 의 묶음 · 낡은 글) 복사하지 않고 오류 글만 둔다.
   const copy = async () => {
-    const fresh = (await query.refetch()).data ?? bundle
-    if (fresh) writeClipboard(fresh.text, copied, manual)
+    const fresh = await query.refetch()
+    if (fresh.isError || !fresh.data) {
+      setState('')
+      return
+    }
+    writeClipboard(fresh.data.text, copied, manual)
   }
   const caption = bundle
     ? [`칸 ${bundle.present}/${bundle.total}`, `${bundle.lines.toLocaleString('en-US')}줄`, `${bundle.chars.toLocaleString('en-US')}자`, `가림 ${bundle.hidden}`, bundle.built].join(' · ')

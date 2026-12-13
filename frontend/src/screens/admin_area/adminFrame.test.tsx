@@ -348,4 +348,36 @@ describe('Admin 왼쪽 목록 + 작업 면', () => {
     Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true })
     alertsStore.setState({ rows: [] })
   })
+
+  it('전달 묶음 — 묶음 복사의 다시 짓기가 실패하면 앞 묶음을 복사하지 않고 「복사했습니다」 도 띄우지 않는다', async () => {
+    const written: string[] = []
+    Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: (text: string) => (written.push(text), Promise.resolve()) }, configurable: true })
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+    serve()
+    const view = mount()
+    await waitFor(() => expect(rows(view)).toContain('전달 묶음'))
+    fireEvent.click(view.container.querySelector('[data-key="admin_list_전달 묶음"]') as HTMLElement)
+    const pane = await waitFor(() => {
+      const found = view.container.querySelector('[data-key="admin_area_handoff"] textarea')
+      expect(found).not.toBeNull()
+      return view.container.querySelector('[data-key="admin_area_handoff"]') as HTMLElement
+    })
+    // pod 가 바뀌는 사이처럼 둘째 짓기가 500 — 앞 묶음(보이는 글)이 조용히 건너가면 안 된다.
+    const served = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/admin/handoff')) {
+          const headers = new Headers({ 'Content-Type': 'application/json', 'X-Capa-Api': '1' })
+          return new Response(JSON.stringify({ error: 'server_error', message: '서버 오류' }), { status: 500, headers })
+        }
+        return served(input, init)
+      }),
+    )
+    fireEvent.click(view.getByRole('button', { name: '묶음 복사' }))
+    await waitFor(() => expect(pane.textContent).toContain('서버 오류'))
+    expect(written).toEqual([])
+    expect(pane.querySelector('output')).toBeNull()
+    Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true })
+  })
 })
