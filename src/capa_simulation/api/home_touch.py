@@ -479,6 +479,54 @@ def _plan_delta_note(note: Mapping[str, Any]) -> bool:
 
 
 # L2a 칸 — hc-plan-na 나 빈 칸에 「–」
+# 계획이 없는 칸(그림이 값 글을 비운 칸 — 없음 · 0)의 글.
+PLAN_BLANK_TEXT: Final = "–"
+
+
+def plan_blanks(spec: Spec, ctx: TouchContext) -> Spec:
+    """계획이 없는 칸(그림이 값 글을 비운 칸 — 달 · 연 합계 모두)에 옅은 「–」 를 적는다. 새
+    trace 를 두지 않고 값 글 trace 에 점으로 더하며(점 배열 꼬리), 글 색은 점마다(값 = 지금 색,
+    「–」 = `TEXT_MUTED`)다. 가로 자리는 있는 값 글 점을 따른다(라 를 걷으면 가운데). 차이
+    보기에서도 값 자리에만 적는다 — 증감 줄 자리는 비운다."""
+    from capa_simulation.design import tokens
+
+    found = roles("plan_detail.months", spec)
+    grid = _plan_grid(spec, ctx)
+    if len(found["value_text"]) != 1 or grid is None:
+        return {**spec}
+    blanks = [
+        (column, row)
+        for column, values in enumerate(_plan_value_cells(ctx))
+        for row, text in enumerate(values)
+        if not text
+    ]
+    if not blanks:
+        return {**spec}
+    data = list(spec.get("data") or [])
+    [index] = found["value_text"]
+    trace = data[index]
+    xs = _array(trace.get("x"))
+    if xs:
+        offset = float(xs[0]) - _plan_column(float(xs[0]))
+    else:
+        offset = PLAN_RIGHT_INSET if trace.get("textposition") == "middle left" else 0.5
+    font = dict(trace.get("textfont") or {})
+    ink = font.get("color")
+    inks = list(ink) if isinstance(ink, list) else [ink] * len(xs)
+    added = len(blanks)
+    grown: Spec = {
+        **trace,
+        "x": [*xs, *(column + offset for column, _ in blanks)],
+        "y": [*_array(trace.get("y")), *(grid.value_y(row) for _, row in blanks)],
+        "text": [*_array(trace.get("text")), *([PLAN_BLANK_TEXT] * added)],
+        "textfont": {**font, "color": [*inks, *([tokens.TEXT_MUTED] * added)]},
+    }
+    if "customdata" in trace:
+        grown["customdata"] = [*_array(trace.get("customdata")), *([None] * added)]
+    data[index] = grown
+    return {**spec, "data": data}
+
+
 # L2a 칸 — hc-plan-da 다 차이 보기 칸 바탕
 # L2a 칸 — hc-cmp-ga 가 차이 없는 줄 빼기
 # L2a 칸 — hc-cmp-da 다 차이 값 열 고정
@@ -508,6 +556,7 @@ TOUCHES_L2A: tuple[Touch, ...] = (
     # hc-plan-ra 라 숫자 오른쪽 맞춤(먼저 — 나 의 「–」 가 이 가로 자리를 따름)
     Touch("hc-plan-ra", "plan_detail.months", plan_right_align),
     # hc-plan-na 나 빈 칸에 「–」
+    Touch("hc-plan-na", "plan_detail.months", plan_blanks),
     # hc-plan-da 다 차이 보기 칸 바탕
     # hc-cmp-ga 가 차이 없는 줄 빼기(줄 거르기는 `comparison_rows`)
     # hc-cmp-da 다 차이 값 열 고정

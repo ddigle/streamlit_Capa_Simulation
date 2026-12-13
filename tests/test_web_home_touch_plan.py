@@ -419,6 +419,105 @@ def test_plan_values_keep_the_row_middle_when_no_comparison_is_attached(scene: H
 
 
 # --------------------------------------------------------------------------- hc-plan-na 나
+def _right_aligned(spec: Spec) -> Spec:
+    """값 글을 칸 오른쪽 안쪽으로 옮긴 꼴(라 와 같은 자리 — 라 를 걷어도 이 시험은 선다)."""
+    value = _value_index(spec)
+    data = list(spec["data"])
+    trace = data[value]
+    data[value] = {
+        **trace,
+        "x": [math.floor(x) + home_touch.PLAN_RIGHT_INSET for x in trace["x"]],
+        "textposition": "middle left",
+    }
+    return {**spec, "data": data}
+
+
+def test_plan_blanks_write_a_muted_dash_in_every_cell_the_figure_leaves_blank() -> None:
+    spec, ctx = _plan_case()
+    aligned = _right_aligned(spec)
+    after = _touch(aligned, ctx, home_touch.plan_blanks)
+    value = _value_index(after)
+    before_trace, trace = aligned["data"][value], after["data"][value]
+    kept = len(before_trace["x"])
+    # 새 trace 없이 값 글 trace 꼬리에 점을 더한다 — 앞 점은 그대로, 다른 trace · 레이아웃도 그대로.
+    assert len(after["data"]) == len(spec["data"])
+    points = [f"data[{value}].{key}" for key in ("x", "y", "text", "textfont.color")]
+    assert changed_paths(aligned, after) and not outside(changed_paths(aligned, after), points)
+    for key in ("x", "y", "text"):
+        assert trace[key][:kept] == before_trace[key][:kept], key
+    dashes = list(zip(trace["x"][kept:], trace["y"][kept:], trace["text"][kept:], strict=True))
+    assert {text for _, _, text in dashes} == {home_touch.PLAN_BLANK_TEXT}
+    placed = {(math.floor(x), _row_of(y, ctx)) for x, y, _ in dashes}
+    assert len(placed) == len(dashes)
+    # 「–」 자리 = 데이터에서 센 빈 칸 전부(없음 · 0 · 열이 없는 달 · 그 해 달이 모두 없는 연 합계).
+    assert placed == _blank_cells(ctx)
+    year_26 = MONTHS.index("26년")
+    assert (year_26, 2) in placed and (MONTHS.index("27.03"), 0) in placed
+    # 작은 값(0.3 — 「0K」 로 적힘)은 값 글이 있어 「–」 가 서지 않는다.
+    assert (MONTHS.index("26.11"), 1) not in placed
+    # 값 글이 있는 칸과 「–」 칸은 겹치지 않고 둘이 모든 칸을 덮는다.
+    values = {
+        (math.floor(x), _row_of(y, ctx))
+        for x, y in zip(trace["x"][:kept], trace["y"][:kept], strict=True)
+    }
+    assert not values & placed
+    assert len(values | placed) == len(MONTHS) * len(CURRENT_ROWS)
+    # 가로 자리는 값 글을 따르고(라 — 칸 + 0.86), 세로는 그 줄 값 글 자리다.
+    assert {round(x % 1, 6) for x, _, _ in dashes} == {0.86}
+    rows_y = {_row_of(y, ctx): y for y in before_trace["y"]}
+    assert all(y == rows_y[_row_of(y, ctx)] for _, y, _ in dashes if _row_of(y, ctx) in rows_y)
+    # 글 색은 점마다 — 값은 지금 색, 「–」 는 TEXT_MUTED(밝음 값).
+    colors = trace["textfont"]["color"]
+    assert colors == [before_trace["textfont"]["color"]] * kept + [_light("TEXT_MUTED")] * len(
+        dashes
+    )
+    assert {key: value for key, value in trace["textfont"].items() if key != "color"} == {
+        key: value for key, value in before_trace["textfont"].items() if key != "color"
+    }
+
+
+def test_plan_blanks_stay_centred_without_the_right_align() -> None:
+    spec, ctx = _plan_case()
+    after = _touch(spec, ctx, home_touch.plan_blanks)
+    trace = after["data"][_value_index(after)]
+    kept = len(spec["data"][_value_index(spec)]["x"])
+    assert {round(x % 1, 6) for x in trace["x"][kept:]} == {0.5}
+    assert trace["textposition"] == "middle center"
+
+
+def test_plan_blanks_in_the_diff_view_sit_on_the_value_line_and_leave_the_delta_line() -> None:
+    from capa_simulation.components.plotly_layout import table_text_y
+
+    spec, ctx = _plan_case(home_view.TABLE_VIEW_DIFF)
+    after = _touch(_right_aligned(spec), ctx, home_touch.plan_blanks)
+    points = [f"data[{_value_index(after)}].{key}" for key in ("x", "y", "text", "textfont.color")]
+    assert not outside(changed_paths(_right_aligned(spec), after), points)
+    trace = after["data"][_value_index(after)]
+    kept = len(spec["data"][_value_index(spec)]["x"])
+    header, row = _grid(ctx)
+    top = round(table_text_y(0, 14, markup=False), 6)
+    assert {round((y - header) % row, 6) for y in trace["y"]} == {top}
+    placed = {
+        (math.floor(x), _row_of(y, ctx))
+        for x, y in zip(trace["x"][kept:], trace["y"][kept:], strict=True)
+    }
+    assert placed == _blank_cells(ctx)
+    # 비교에만 있는 줄은 값 칸이 모두 「–」 이고 증감 주석은 손대지 않는다.
+    only = list(ctx.frames.plan_detail().row_sides).index("comparison")
+    assert {column for column, row_index in placed if row_index == only} == set(range(len(MONTHS)))
+    assert after["layout"]["annotations"] == spec["layout"]["annotations"]
+
+
+def test_plan_blanks_add_points_only(scene: HomeScene, monkeypatch: pytest.MonkeyPatch) -> None:
+    def allowed(spec: Spec) -> list[str]:
+        value = _value_index(spec)
+        return [
+            f"data[{value}].{key}" for key in ("x", "y", "text", "textfont.color", "customdata")
+        ]
+
+    _only_allowed(scene, monkeypatch, "hc-plan-na", "plan_detail.months", allowed)
+
+
 # --------------------------------------------------------------------------- hc-plan-da 다
 # --------------------------------------------------------------------------- hc-cmp-ga 가
 # --------------------------------------------------------------------------- hc-cmp-da 다
