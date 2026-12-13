@@ -218,6 +218,30 @@ describe('팝오버 판 끝 Tab', () => {
     expect(tab(below)).toBe(true)
   })
 
+  it('팝업 안 st.popover — 끝 칸 너머 Tab 은 팝업 첫 칸(닫기)으로 가고 판은 열린 채(지금 st.dialog 안 st.popover)', () => {
+    for (const below of [true, false]) {
+      const view = render(
+        <Dialog title="팝업" open onClose={() => {}}>
+          <Popover label="보기">
+            <button type="button">첫째</button>
+            <button type="button">끝</button>
+          </Popover>
+          {below ? <button type="button">아래</button> : null}
+        </Dialog>,
+      )
+      fireEvent.click(view.getByRole('button', { name: '보기' }))
+      const first = view.getByRole('button', { name: '첫째' })
+      const last = view.getByRole('button', { name: '끝' })
+      last.focus()
+      expect(tab(last)).toBe(false)
+      expect(document.activeElement).toBe(view.getByRole('button', { name: '닫기' }))
+      expect(view.getByRole('button', { name: '끝' })).toBe(last)
+      first.focus()
+      expect(tab(first, true)).toBe(true)
+      cleanup()
+    }
+  })
+
   it('판에 Tab 자리가 없으면 연 단추의 Tab 을 막지 않는다', () => {
     const view = render(<Picker empty />)
     const toggle = view.getByRole('button', { name: '칸' })
