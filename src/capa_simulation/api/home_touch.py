@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -275,6 +276,161 @@ def _bottleneck_month_roles(data: list[Mapping[str, Any]]) -> list[tuple[str, in
 
 
 # ---- L2a 계획 세부수량 · 덤벨 ----
+# 공용 도우미(카드 여섯이 함께 씀 — 카드 하나를 되돌려도 남음). 계획 세부수량 월 칸 그림
+# (`plan_detail.months`)의 칸 격자는 x 가 칸 폭 단위(칸 i 는 [i, i + 1] — 지금 값 글 점은 i + 0.5),
+# y 가 그림 위에서 잰 px 다(`plotly_layout.table_text_layer`). 줄 수 · 달 · 값은 데이터
+# (`frames.plan_detail()`)에서, 칸 자리는 그림 높이 · 축에서 읽고 둘이 어긋나면 손대지 않는다. 덤벨
+# 줄은 `comparison_rows` 가 거른 줄(그림이 그린 줄)이다.
+# 값 글 오른쪽 끝(칸 폭 비율) — 달 칸 100px 에서 오른쪽 14px 안쪽.
+PLAN_RIGHT_INSET: Final = 0.86
+
+
+def _array(value: Any) -> list[Any]:
+    """trace 배열 칸을 목록으로 — plotly 가 numpy 배열을 실은 꼴(`{"dtype", "bdata"}`)은 풀어서."""
+    if isinstance(value, Mapping) and "bdata" in value:
+        import base64
+
+        import numpy as np
+
+        raw = np.frombuffer(base64.b64decode(value["bdata"]), dtype=np.dtype(value["dtype"]))
+        return list(raw.tolist())
+    return list(value or [])
+
+
+def _plan_column(position: float) -> int:
+    """칸 폭 단위 x(또는 paper x × 칸 수)가 든 칸 번호."""
+    return math.floor(position + 1e-9)
+
+
+def _plan_column_count(spec: Mapping[str, Any]) -> int | None:
+    """월 칸 수 — 그림 x 축 범위 끝(칸 폭 단위)."""
+    axis = (spec.get("layout") or {}).get("xaxis") or {}
+    span = list(axis.get("range") or [])
+    if len(span) != 2 or float(span[0]) != 0 or float(span[1]) < 1:
+        return None
+    return int(round(float(span[1])))
+
+
+@dataclass(frozen=True)
+class _PlanGrid:
+    """계획 세부수량 월 칸 그림의 칸 격자(그림 높이 · 축이 데이터 줄 수 · 달 수와 맞을 때만)."""
+
+    rows: int
+    columns: int
+    header: float
+    row_height: float
+    height: float
+    markup: bool
+
+    def value_y(self, row: int) -> float:
+        """그 줄 값 글의 y(그림 위에서 잰 px — 그림 함수와 같은 셈)."""
+        from capa_simulation.components.home_plan_detail_figures import DETAIL_VALUE_FONT_SIZE_PX
+        from capa_simulation.components.plotly_layout import table_text_y
+
+        top = self.header + row * self.row_height
+        return table_text_y(top, DETAIL_VALUE_FONT_SIZE_PX, markup=self.markup)
+
+    def cell(self, row: int, column: int) -> dict[str, float]:
+        """그 칸 사각형(paper 0 ~ 1 — 칸 면색 사각형과 같은 셈)."""
+        return {
+            "x0": column / self.columns,
+            "x1": (column + 1) / self.columns,
+            "y0": 1 - (self.header + (row + 1) * self.row_height) / self.height,
+            "y1": 1 - (self.header + row * self.row_height) / self.height,
+        }
+
+
+def _plan_grid(spec: Mapping[str, Any], ctx: TouchContext) -> _PlanGrid | None:
+    from capa_simulation.components.home_dimensions import (
+        lower_delta_row_height,
+        table_row_height,
+    )
+    from capa_simulation.components.home_plan_detail_figures import (
+        DETAIL_HEADER_FONT_SIZE_PX,
+        DETAIL_VALUE_FONT_SIZE_PX,
+    )
+
+    tables = ctx.frames.plan_detail()
+    columns = _plan_column_count(spec)
+    if columns is None or columns != len(ctx.done.month_labels):
+        return None
+    rows = len(tables.detail)
+    header = table_row_height(DETAIL_HEADER_FONT_SIZE_PX)
+    row_height = lower_delta_row_height(DETAIL_VALUE_FONT_SIZE_PX)
+    height = float((spec.get("layout") or {}).get("height") or 0)
+    if height != header + max(rows, 1) * row_height:
+        return None
+    return _PlanGrid(
+        rows=rows,
+        columns=columns,
+        header=header,
+        row_height=row_height,
+        height=height,
+        # 비교가 붙은 판은 값이 칸 위에 붙고 그 아래가 증감 자리다(그림 함수와 같은 가름).
+        markup=tables.comparison_detail is None,
+    )
+
+
+def _plan_value_cells(ctx: TouchContext) -> list[list[str]]:
+    """칸마다 줄별 값 글 — 그림이 쓰는 같은 셈(`plan_detail_month_cells`, 없음 · 0 은 빈 글)."""
+    from capa_simulation.components.home_plan_detail_figures import plan_detail_month_cells
+
+    detail = ctx.frames.plan_detail().detail
+    return [values for values, _ in plan_detail_month_cells(detail, list(ctx.done.month_labels))]
+
+
+@dataclass(frozen=True)
+class _DumbbellRow:
+    """덤벨 한 줄(줄 이름 · 기간 합계 현재 · 비교)."""
+
+    label: str
+    current: float
+    comparison: float
+
+    @property
+    def difference(self) -> float:
+        return self.current - self.comparison
+
+    @property
+    def increased(self) -> bool:
+        """색 방향 — 그림 함수의 잇는 선과 같은 가름(같으면 늘어난 쪽)."""
+        return self.current >= self.comparison
+
+
+def _dumbbell_rows(spec: Mapping[str, Any], ctx: TouchContext) -> list[_DumbbellRow] | None:
+    """그림이 그린 덤벨 줄(거른 줄 — 위에서부터 차이 큰 순). 그림 줄 이름과 어긋나면 None."""
+    from capa_simulation.components.plan_comparison_dumbbell import (
+        COMPARISON_NAME,
+        CURRENT_NAME,
+        ROW_LABEL_COLUMN,
+    )
+
+    rows, _dropped = comparison_rows(ctx.frames.plan_detail().comparison_rows)
+    if rows is None or rows.empty:
+        return None
+    made = [
+        _DumbbellRow(str(label), float(current), float(comparison))
+        for label, current, comparison in zip(
+            rows[ROW_LABEL_COLUMN], rows[CURRENT_NAME], rows[COMPARISON_NAME], strict=True
+        )
+    ]
+    data = list(spec.get("data") or [])
+    drawn = {
+        str(label)
+        for index in roles("dumbbell", spec)["comparison"]
+        for label in _array(data[index].get("y"))
+    }
+    if drawn != {row.label for row in made}:
+        return None
+    return made
+
+
+# L2a 칸 — hc-plan-ra 라 숫자 오른쪽 맞춤
+# L2a 칸 — hc-plan-na 나 빈 칸에 「–」
+# L2a 칸 — hc-plan-da 다 차이 보기 칸 바탕
+# L2a 칸 — hc-cmp-ga 가 차이 없는 줄 빼기
+# L2a 칸 — hc-cmp-da 다 차이 값 열 고정
+# L2a 칸 — hc-cmp-ra 라 화살표 · 줄 안내선
 
 
 # ---- L1 생산계획 LOB 덩이 ----
@@ -296,7 +452,14 @@ TOUCHES_L0B: tuple[Touch, ...] = ()
 # 손질 묶음 L1 — 생산계획 LOB 덩이
 TOUCHES_L1: tuple[Touch, ...] = ()
 # 손질 묶음 L2a — 계획 세부수량 · 덤벨
-TOUCHES_L2A: tuple[Touch, ...] = ()
+TOUCHES_L2A: tuple[Touch, ...] = (
+    # hc-plan-ra 라 숫자 오른쪽 맞춤(먼저 — 나 의 「–」 가 이 가로 자리를 따름)
+    # hc-plan-na 나 빈 칸에 「–」
+    # hc-plan-da 다 차이 보기 칸 바탕
+    # hc-cmp-ga 가 차이 없는 줄 빼기(줄 거르기는 `comparison_rows`)
+    # hc-cmp-da 다 차이 값 열 고정
+    # hc-cmp-ra 라 화살표 · 줄 안내선
+)
 # 손질 묶음 L3 — 주요공정 · 상세 B/N
 TOUCHES_L3: tuple[Touch, ...] = ()
 # 손질 이음(고치지 않음)
