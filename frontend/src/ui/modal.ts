@@ -186,7 +186,8 @@ function popoverStops(box: HTMLElement, toggle: HTMLElement | null): HTMLElement
   })
 }
 
-/** 판 안 칸에서 판 끝을 넘는 Tab 을 `tab` 꼴로 받는다 — 연 단추 · 판 밖 초점 · 이미 막은 Tab 은 브라우저에 둔다. */
+/** 판 안 칸에서 판 끝을 넘는 Tab 을 `tab` 꼴로 받는다 — 연 단추 · 판 밖 초점 · 이미 막은 Tab 은 브라우저에 둔다. cycle 은 판 자체에
+ *  선 초점(열 때 판에 초점을 두는 읽기 표 · Space 층 표 — ui/DataTable usePickMenu)의 Tab 도 판 안 첫 칸 · 끝 칸으로 받는다. */
 function popoverTab(event: globalThis.KeyboardEvent, tab: PopoverTab, box: HTMLElement | null, toggle: HTMLElement | null): void {
   if (tab === 'free' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
   const active = document.activeElement
@@ -205,6 +206,10 @@ function popoverTab(event: globalThis.KeyboardEvent, tab: PopoverTab, box: HTMLE
   } else if (event.shiftKey && active === first && tab === 'cycle') {
     event.preventDefault()
     last.focus()
+  } else if (tab === 'cycle' && !list.includes(active)) {
+    // 판 자체(칸이 아닌 곳 — 열 때 초점이 서는 판 칸)에서 Tab 은 첫 칸, Shift+Tab 은 끝 칸 — 판 밖으로 나가지 않는다(지금 st.dataframe 칸 판).
+    event.preventDefault()
+    ;(event.shiftKey ? last : first).focus()
   }
 }
 

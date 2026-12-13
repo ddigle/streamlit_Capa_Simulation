@@ -149,8 +149,12 @@ export function ToolButton({
 /** 칸 판 자리 — 창에 고정해(펼침 · 창 · 굴림 상자에 잘리지 않게) 단추 오른쪽 끝에 맞춰 아래에 두고, 아래에 판 높이만큼 자리가
  *  없고 위가 더 넓으면 단추 위로 뒤집는다(지금 판 — 표가 창 아래 끝 가까우면 위로 선다). 굴림 · 창 크기가 바뀌면 다시 잰다.
  *  단추 · 판 ref 를 이 훅이 쥐고 돌려준다. 손으로 그린 막대(Space 층 목록)도 같은 자리 셈을 쓴다(판 꼴 .capa-table-pick-menu 는 창에
- *  고정이라 자리를 주지 않으면 창 왼쪽 위). */
-export function usePickMenu(picking: boolean): { pickToggle: RefObject<HTMLButtonElement | null>; pickMenu: RefObject<HTMLFieldSetElement | null> } {
+ *  고정이라 자리를 주지 않으면 창 왼쪽 위). `focusPanel` 이면 열 때 자리를 잡은 뒤 판 자체(tabIndex -1)에 초점을 둔다 — 지금
+ *  st.dataframe 칸 보이기 · 숨기기 판(읽기 표 · Space 층 표 — 두 앱 장면 pop-build). 판에서 Tab · Shift+Tab 은 팝오버 손잡이 cycle 이 받는다. */
+export function usePickMenu(
+  picking: boolean,
+  focusPanel = false,
+): { pickToggle: RefObject<HTMLButtonElement | null>; pickMenu: RefObject<HTMLFieldSetElement | null> } {
   const pickToggle = useRef<HTMLButtonElement>(null)
   const pickMenu = useRef<HTMLFieldSetElement>(null)
   useLayoutEffect(() => {
@@ -176,6 +180,9 @@ export function usePickMenu(picking: boolean): { pickToggle: RefObject<HTMLButto
       window.removeEventListener('resize', place)
     }
   }, [picking])
+  useEffect(() => {
+    if (picking && focusPanel) pickMenu.current?.focus({ preventScroll: true })
+  }, [picking, focusPanel])
   return { pickToggle, pickMenu }
 }
 
@@ -460,9 +467,9 @@ export function DataTable(props: {
   const noneShown = off.size === table.columns.length - (firstPinned >= 0 ? 1 : 0) && !indexShown
   const [picking, setPicking] = useState(false)
   const pickBox = useRef<HTMLSpanElement>(null)
-  const { pickToggle, pickMenu } = usePickMenu(picking)
+  // 열면 초점이 판 자체에 서고, 판 끝 Tab 은 돈다(지금 st.dataframe 칸 보이기 · 숨기기 판 — 두 앱 장면 pop-build).
+  const { pickToggle, pickMenu } = usePickMenu(picking, true)
   const closePick = useMemo(() => () => setPicking(false), [])
-  // 판 끝 Tab 은 돈다(지금 st.dataframe 칸 보이기 · 숨기기 판 — 두 앱 장면 pop-build).
   usePopoverDismiss(picking, closePick, pickBox, pickToggle, 'cycle')
   // 판 안 · 칸 단추의 Esc 는 판만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다(찾기 칸 Esc 와 같은 길).
   const pickEscape = (event: ReactKeyboardEvent) => {
@@ -692,7 +699,7 @@ export function DataTable(props: {
               onKeyDown={pickEscape}
             />
             {picking ? (
-              <fieldset ref={pickMenu} className="capa-table-pick-menu" aria-label={COLUMNS_LABEL} data-key={`${screen}_${name}_columns_menu`}>
+              <fieldset ref={pickMenu} className="capa-table-pick-menu" tabIndex={-1} aria-label={COLUMNS_LABEL} data-key={`${screen}_${name}_columns_menu`}>
                 <div className="capa-table-pick-list">
                   <PickRow
                     label={ALL_COLUMNS_LABEL}

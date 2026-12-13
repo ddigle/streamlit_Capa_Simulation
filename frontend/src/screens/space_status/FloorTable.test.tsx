@@ -1,4 +1,4 @@
-// Purpose: 시험 — Space 층 목록 표 도구 막대(칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면 — 지금 st.dataframe 막대 차례)와 줄 누름.
+// Purpose: 시험 — Space 층 목록 표 도구 막대(칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면 — 지금 st.dataframe 막대 차례 · 칸 판 여는 초점)와 줄 누름.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -94,6 +94,21 @@ describe('Space 층 목록 표 도구 막대', () => {
     expect(menu.querySelectorAll('.capa-table-pick-list .capa-table-pick-input')).toHaveLength(7)
     expect(menu.querySelectorAll('.capa-table-pick-box[data-on]')).toHaveLength(6)
     expect(menu.querySelectorAll('.capa-table-pick-box[data-on] line')).toHaveLength(1)
+  })
+
+  it('칸 판을 열면 초점이 판 자체에 서고(지금 st.dataframe 칸 판 — 공용 읽기 표와 같은 걸음), 판에서 Shift+Tab 은 끝 칸 · Tab 은 첫 칸', () => {
+    setup()
+    const toggle = tool('칸 보이기 · 숨기기')
+    toggle.focus()
+    fireEvent.click(toggle)
+    const menu = document.querySelector('.capa-table-pick-menu') as HTMLElement
+    expect(document.activeElement).toBe(menu)
+    const boxes = [...menu.querySelectorAll<HTMLInputElement>('input')]
+    expect(fireEvent.keyDown(menu, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(document.activeElement).toBe(boxes[boxes.length - 1])
+    menu.focus()
+    expect(fireEvent.keyDown(menu, { key: 'Tab' })).toBe(false)
+    expect(document.activeElement).toBe(boxes[0])
   })
 
   it('칸 판 「(index)」 를 켜면 앞에 색인 칸(머리 빈칸 · 0 부터)이 서고 CSV 요청에 index 가 실린다 — 「모두 고르기」 도 색인을 함께 켠다', async () => {

@@ -192,11 +192,11 @@ export function FloorTableView(props: {
   const [hit, setHit] = useState(-1)
   const [full, setFull] = useState(false)
   const pickBox = useRef<HTMLSpanElement>(null)
-  const { pickToggle, pickMenu } = usePickMenu(picking)
+  const { pickToggle, pickMenu } = usePickMenu(picking, true)
   const dialog = useRef<HTMLDialogElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const closePick = useMemo(() => () => setPicking(false), [])
-  // 판 끝 Tab 은 돈다(지금 st.dataframe 칸 보이기 · 숨기기 판 — 두 앱 장면 pop-build).
+  // 열면 초점이 판 자체에 서고, 판 끝 Tab 은 돈다(지금 st.dataframe 칸 보이기 · 숨기기 판 — 두 앱 장면 pop-build).
   usePopoverDismiss(picking, closePick, pickBox, pickToggle, 'cycle')
   const csv = table.csv && typeof table.csv === 'object' ? table.csv : null
   const shown = table.columns.flatMap((column, index) => (hidden.includes(column.name) ? [] : [index]))
@@ -370,7 +370,7 @@ export function FloorTableView(props: {
               {/* 숨긴 칸 수(색인 칸 뺌 — 공용 읽기 표 off.size 와 같은 셈, 숨긴 것이 없으면 수 없음 — grid-21). */}
               <ToolButton ref={pickToggle} label={COLUMNS_LABEL} icon="visibility" count={hidden.length} expanded={picking} onClick={() => setPicking((on) => !on)} onKeyDown={pickEscape} />
               {picking ? (
-                <fieldset ref={pickMenu} className="capa-table-pick-menu" aria-label={COLUMNS_LABEL}>
+                <fieldset ref={pickMenu} className="capa-table-pick-menu" tabIndex={-1} aria-label={COLUMNS_LABEL}>
                   <div className="capa-table-pick-list">
                     <PickRow
                       label={ALL_COLUMNS_LABEL}
