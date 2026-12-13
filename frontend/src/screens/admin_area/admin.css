@@ -31,7 +31,6 @@
   color: var(--st-primary-color);
 }
 .adm-button:focus-visible,
-.adm-tab:focus-visible,
 .adm-tool:focus-visible,
 .adm-help:focus-visible,
 .adm-expander-head:focus-visible {
@@ -396,83 +395,210 @@
   line-height: 1.75rem;
 }
 
-/* ---------------------------------------------------------------- 안쪽 탭(st.tabs) */
-.adm-tabs-box {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
+/* ---------------------------------------------------------------- 왼쪽 목록 + 작업 면(보드 답 D4-A · UI-LAY-07 · UI-LAY-09)
+   목록 200px(접으면 36px — 펴기 단추만) · 틈 14px · 면이 남는 폭 전부. 목록은 화면 굴림 칸 위에 붙어(sticky) 창 높이 안에서 제 칸만 구르고,
+   발(「이 등급으로 보기」 · 접기)은 늘 바닥에 있다. 높이는 창 높이 − 위 몫(--adm-list-offset — AdminList 가 화면 칸 안쪽 높이로 재어
+   넣는다: 머리 띠 · 화면 탭 줄 + 화면 칸 위아래 여백. 머리 띠가 두 줄이 되면 다시 잰다). 재지 못하면 143px(1280 · 1440 × 900 잰 값 —
+   88.5 + 14 + 40) — 목록 아래 끝이 화면 칸 아래 여백 위에 서서 화면 칸이 헛 굴림을 갖지 않는다. */
+.adm-split {
+  grid-template-columns: 200px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
 }
-/* 아래 선은 탭 줄 칸 안쪽 아래 2px 에 그린다(안쪽 그림자 — 가로로 밀어도 선은 제자리). 고른 탭 밑줄(2px)은 그 선 위에 겹쳐
-   처음부터 보인다. 탭이 칸 밖으로 넘치지 않아(음수 margin 없음) 세로로 구를 몫이 없다 — 세로를 자르지 않아도 헛 막대가 서지 않는다(UI-PRF-03). */
-.adm-tabs {
+.adm-split[data-folded] {
+  grid-template-columns: 36px minmax(0, 1fr);
+}
+.adm-split > h1 {
+  grid-column: 1 / -1;
+}
+.adm-list {
+  position: sticky;
+  top: 0;
   display: flex;
-  align-items: flex-end;
-  gap: 4px 20px;
-  overflow-x: auto;
-  box-shadow: inset 0 -2px 0 var(--st-border-color);
+  flex-direction: column;
+  height: max(320px, calc(100vh - var(--adm-list-offset, 143px)));
+  min-width: 0;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-background-color);
+}
+.adm-list[data-folded] {
+  height: auto;
+}
+.adm-list-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 6px 10px;
   scrollbar-width: thin;
 }
-.adm-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 0 10px;
+.adm-list-group + .adm-list-group {
+  margin-top: 6px;
+}
+.adm-list-head {
+  margin: 8px 8px 2px;
+  font-size: var(--st-font-sizes-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--capa-text-muted);
+}
+/* 줄 — 판정 줄은 DOM 에서 이름 앞(알림 「그 화면으로」 가 단추 글 끝으로 탭을 찾는다), 서식으로 이름 아래에 그린다. */
+.adm-list-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding: 5px 8px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--st-base-radius);
   background: transparent;
   color: var(--st-text-color);
-  white-space: nowrap;
+  text-align: left;
+  line-height: 1.35;
   cursor: pointer;
 }
-.adm-tab:hover {
+.adm-list-name {
+  grid-row: 1;
+  overflow-wrap: anywhere;
+}
+.adm-list-verdict {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--st-font-sizes-sm);
+  color: var(--capa-text-muted);
+}
+.adm-list-verdict > span:last-child {
+  overflow-wrap: anywhere;
+}
+.adm-list-item:hover {
+  background: var(--capa-surface-subtle);
+}
+.adm-list-item:focus-visible,
+.adm-list-fold:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: -2px;
+}
+.adm-list-item[aria-selected='true'] {
+  background: var(--capa-surface-subtle);
   color: var(--st-primary-color);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--st-primary-color);
 }
-.adm-tab[aria-selected='true'] {
-  border-bottom-color: var(--st-primary-color);
-  color: var(--st-primary-color);
+.adm-list-item[aria-selected='true'] .adm-list-verdict {
+  font-weight: 400;
 }
-.adm-tabs-box {
-  position: relative;
+/* 판정 점 — 색만으로 뜻을 나르지 않는다(곁에 판정 낱말 — UI-ACC-03). */
+.adm-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--st-green-color);
 }
-/* 탭 줄 오른쪽 비움 — 단추 글 「모듈 상태 · 켜짐 n · 꺼짐 n · 실패 n」 이 드는 폭(지금 TAB_ROW_RESERVE_REM 19rem · rem 14px). */
-.adm-tabs-box[data-tools] > .adm-tabs {
-  padding-right: 266px;
+.adm-dot[data-tone='wait'] {
+  background: var(--st-orange-color);
 }
-.adm-tabs-tools {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 2;
+.adm-dot[data-tone='bad'] {
+  background: var(--st-red-color);
 }
-/* 「이 등급으로 보기」 단추 칸 — 탭 줄 오른쪽 끝(모듈 상태 단추가 있으면 그 왼쪽 19rem), 탭 줄 오른쪽을 10rem 더 비운다(지금
-   access_list_admin._preview_style · PREVIEW_TAB_RESERVE_REM · rem 14px). 단추는 2rem 높이 · 위아래 0.125rem. */
-.adm-tabs-box[data-preview] > .adm-tabs {
-  padding-right: 140px;
+.adm-list-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-top: var(--capa-bar-outline-width) solid var(--st-border-color);
 }
-.adm-tabs-box[data-preview][data-tools] > .adm-tabs {
-  padding-right: 406px;
+.adm-list[data-folded] .adm-list-foot {
+  justify-content: center;
+  border-top: 0;
 }
-.adm-tabs-preview {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 1;
+.adm-list-foot-tools {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
 }
-.adm-tabs-preview[data-beside] {
-  right: 266px;
+/* 목록 발은 창 바닥에 붙어 있다 — 「이 등급으로 보기」 몸은 단추 위로 연다(아래로 열면 창 밖 — 1280 · 1440 × 900 잰 값 몸 아래 끝 1012). */
+.adm-list-foot-tools .adm-popover-body {
+  top: auto;
+  bottom: calc(100% + 0.25rem);
 }
-.adm-tabs-preview .adm-popover > .adm-button {
+.adm-list-foot-tools .adm-popover > .adm-button {
   min-height: 28px;
   padding-top: 2px;
   padding-bottom: 2px;
+}
+.adm-list-fold {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-button-radius);
+  background: var(--st-button-background-color);
+  color: var(--st-text-color);
+  cursor: pointer;
+}
+.adm-list[data-folded] .adm-list-fold {
+  margin-left: 0;
+}
+.adm-list-fold:hover {
+  border-color: var(--st-primary-color);
+  color: var(--st-primary-color);
+}
+.adm-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--capa-block-gap);
+  min-width: 0;
+}
+.adm-tab-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+  min-width: 0;
+}
+.adm-tab-panel[hidden] {
+  display: none;
+}
+/* 진단 면 — 제목 줄 한 줄(이름 · 오른쪽 끝 「복사」) 아래 몸(지금 펼침 몸의 차례 · 틈). */
+.adm-pane-diag,
+.adm-pane-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+.adm-pane-title {
+  margin: 0;
+  font-size: var(--st-font-sizes-lg, 1.125rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.adm-pane-head .adm-diag-copy {
+  justify-content: flex-end;
+}
+@media (max-width: 767.98px) {
+  .adm-split,
+  .adm-split[data-folded] {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .adm-list {
+    position: static;
+    height: auto;
+    max-height: 50vh;
+  }
 }
 .adm-preview {
   display: grid;
   justify-items: start;
   gap: 12px;
-}
-.adm-tab-panel[hidden] {
-  display: none;
 }
 
 /* ---------------------------------------------------------------- 펼침(st.expander) */
@@ -743,9 +869,6 @@
     justify-content: flex-end;
     gap: 1rem;
   }
-  .adm-tabs {
-    gap: 4px 14px;
-  }
 }
 
 /* 저장 거부 글 안 줄 코드(지금 st.error 마크다운의 `값` — 고정폭 · 작게, 글 색 그대로). */
@@ -781,4 +904,118 @@
 .adm-access-errors {
   color: var(--st-red-text-color);
   font-size: var(--st-font-sizes-sm);
+}
+
+/* ---------------------------------------------------------------- 전달 묶음(보드 답 D4-C) — 왼쪽 칸 목록 · 오른쪽 붙여넣을 글 그대로.
+   글 칸은 창 높이 안에서 제 칸만 구른다(목록과 같은 바닥 — 화면 칸 헛 굴림 없음). 좁은 창에서는 위아래로 쌓인다. */
+.adm-handoff-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+.adm-handoff-cells {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+}
+.adm-handoff-cell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--st-base-radius);
+  background: transparent;
+  color: var(--st-text-color);
+  text-align: left;
+  cursor: pointer;
+}
+.adm-handoff-cell:hover {
+  background: var(--capa-surface-subtle);
+}
+.adm-handoff-cell:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: -2px;
+}
+.adm-handoff-cell:not([data-present]) {
+  color: var(--capa-text-muted);
+}
+.adm-handoff-cell-count {
+  color: var(--capa-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.adm-handoff-cell-left {
+  grid-column: 2 / -1;
+  font-size: var(--st-font-sizes-sm);
+  color: var(--st-orange-text-color);
+}
+.adm-dot[data-tone='off'] {
+  background: var(--st-border-color);
+}
+.adm-handoff-text {
+  box-sizing: border-box;
+  width: 100%;
+  height: max(320px, calc(100vh - 230px));
+  padding: 10px 12px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-background-color);
+  color: var(--st-text-color);
+  font-family: 'Source Code Pro', ui-monospace, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+@media (max-width: 767.98px) {
+  .adm-handoff-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------------------------------------------------------- 좁은 작업 면(보드 답 D4-A 목업 · 계획 3-2 「1360px 아래는 값 줄 · 단추 글을 줄인 꼴」)
+   작업 면이 넓은 꼴 제목 줄 한 줄 몫(잰 값 — Proc Rename 842 · 표시순서 관리 872px)보다 좁으면(1280 창 731 · 1360 창 811px) 제목 줄을
+   한 줄로 두려고 줄인다(UI-LAY-11 줄이는 차례 · UI-ACC-02): 단추 글 「CSV」 · 「붙여넣기」(원래 이름은 읽기 이름 · 브라우저 풍선), 판 글은
+   한 줄 말줄임(전체 글은 풍선), 표시순서 범위 고르기 둘은 180px, 그 편집 상자 저장 줄이 비우는 몫은 줄인 단추 칸(165px — 넓은 꼴
+   20rem 과 같은 틈을 둔 14.5rem) + 표 도구 막대 자리. 1440 창(891)과 목록을 접거나 앱 사이드바를 닫아 넓어진 면은 지금 꼴 그대로. 작업 면은 이름 붙은 잣대다 — 제목 줄 · 편집
+   상자는 저마다 이름 없는 잣대라 이름으로 묻는다. 제목 칸은 바닥 200px 에서 남는 폭을 다 쓰고, 그보다 좁으면 단추 묶음이 다음 줄로. */
+.adm-work {
+  container: adm-work / inline-size;
+}
+@container adm-work (max-width: 879.98px) {
+  .adm-cut {
+    display: none;
+  }
+  .adm-heading-box,
+  .adm-heading-row-scope > .adm-heading-box {
+    flex: 1 1 0%;
+    min-width: min(200px, 100%);
+    max-width: none;
+  }
+  .adm-heading-box > .adm-version {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .adm-heading-row-scope .adm-select {
+    width: 180px;
+  }
+  .adm-save-row[data-room='tools'] {
+    padding-right: calc(14.5rem + 120px);
+  }
+}
+/* 편집 상자가 더 좁아 CSV · 붙여넣기 칸이 제 줄로 내려앉으면(위 편집 상자 잣대 566.98px) 저장 줄은 표 도구 막대 자리만 비운다. */
+@container (max-width: 566.98px) {
+  .adm-save-row[data-room='tools'] {
+    padding-right: 120px;
+  }
 }

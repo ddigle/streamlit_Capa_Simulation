@@ -58,13 +58,19 @@ DEPLOY_CHECK_BLOCK: Final = f"{VIEW}/deploy_check"
 ICON: Final = "rocket_launch"
 API_PATH: Final = "/api/v1/"
 # 「화면 응답」 표본 밖 창구 — 보이는 화면 받기가 길어지는 동안 화면이 짧게 거듭 묻는 진단 · 표지
-# 읽기: 줄 차례(`heavy_gate.LINE_PATH` — 머리 띠 QueueMark, 1초마다)와 HOME 계산 단계
-# (`home_view` 의 `…/progress` — 120ms 마다). 사람이 누른 요청(칩 누름 확인 · 자리 상자 등)은 센다.
-# 묶음 앞머리까지 붙인 온 경로다(이 거름은 호스트 쪽 — 시험이 두 경로를 맞댄다).
-UNTIMED_PATHS: Final = frozenset({f"{API_PATH}gate/line", f"{API_PATH}views/home/progress"})
+# 읽기: 줄 차례(`heavy_gate.LINE_PATH` — 머리 띠 QueueMark, 1초마다) · HOME 계산 단계
+# (`home_view` 의 `…/progress` — 120ms 마다) · Admin 진단(`admin_diag` 의 `/admin/diag` —
+# 「DB 동기화」 가 서는 서버에서 5초마다, 지금 앱이 펼침 프래그먼트만 도는 회차를 세지 않는 것과
+# 같다). 사람이 누른 요청(칩 누름 확인 · 자리 상자 등)은 센다. 묶음 앞머리까지 붙인 온 경로다(이
+# 거름은 호스트 쪽 — 시험이 경로를 맞댄다).
+UNTIMED_PATHS: Final = frozenset(
+    {f"{API_PATH}gate/line", f"{API_PATH}views/home/progress", f"{API_PATH}admin/diag"}
+)
 # 「탭」 칸 — 이 시간 안에 창구를 부른 탭(지금 앱 「연결된 세션」 의 짝).
 TAB_WINDOW_SECONDS: Final = 300.0
 TAB_MEMORY_LIMIT: Final = 2048
+# 제목 끝 판정 → 목록 줄 점(`admin_diag.TONE_*` 와 같은 낱말).
+VERDICT_TONES: Final = {"모두 정상": "ok", "건너뜀 있음": "wait", "실패 있음": "bad"}
 _PIECE: Final = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`)")
 _ESCAPED: Final = re.compile(r"\\(.)")
 
@@ -312,10 +318,13 @@ def section(*, developer: bool) -> dict[str, Any]:
             "visible": True,
             "icon": ICON,
             "title": title,
+            "verdict": title.split(" · ", 1)[-1],
+            "tone": "bad",
             "notice": line_parts(notice),
             "copy": diagnostic_text(title, plain_lines([notice])),
         }
-    title = f"서버 시작 점검 · {screen.start_verdict(report)}"
+    verdict = screen.start_verdict(report)
+    title = f"서버 시작 점검 · {verdict}"
     steps = screen.build_step_table(
         report,
         (
@@ -340,6 +349,9 @@ def section(*, developer: bool) -> dict[str, Any]:
         "visible": True,
         "icon": ICON,
         "title": title,
+        # 목록 줄 둘째 줄 — 제목 끝 판정 · 점(D4-A).
+        "verdict": verdict,
+        "tone": VERDICT_TONES.get(verdict, "wait"),
         "caption": line_parts(caption),
         "steps": _steps_table(steps),
         "facts": [line_parts(line) for line in facts],
@@ -368,31 +380,39 @@ def start_check_view(request: Request) -> JSONResponse:
     return envelope(data)
 
 
-def deploy_check_section() -> dict[str, Any]:
-    """「배포 확인」 펼침 재료 — 「서버 시작 점검」 과 같은 보임(`start_check_alert_possible`)."""
+def deploy_check_now() -> str:
+    """이 서버(새 화면 입구)의 「배포 확인」 한 줄 — 펼침의 「한 줄 복사」 와 「전달 묶음」 의 압축
+    줄이 함께
+    부른다(같은 줄)."""
     from capa_simulation import deploy_check
     from capa_simulation.api import calc_entry
     from capa_simulation.api.app import database
     from capa_simulation.api.data_place import sync_panel_applies
-    from capa_simulation.components import container_start_check as screen
 
-    if not screen.start_check_alert_possible():
-        return {"visible": False}
     try:
         simulation_db = database()
     except calc_entry.SourceError:
         simulation_db = ""
-    line = deploy_check.deploy_check_line(
+    return deploy_check.deploy_check_line(
         "react",
         simulation_db=simulation_db,
         sync_managed=sync_panel_applies(),
         probe_routed=False,
     )
+
+
+def deploy_check_section() -> dict[str, Any]:
+    """「배포 확인」 펼침 재료 — 「서버 시작 점검」 과 같은 보임(`start_check_alert_possible`)."""
+    from capa_simulation import deploy_check
+    from capa_simulation.components import container_start_check as screen
+
+    if not screen.start_check_alert_possible():
+        return {"visible": False}
     return {
         "visible": True,
         "icon": deploy_check.ICON,
         "title": deploy_check.TITLE,
-        "line": line,
+        "line": deploy_check_now(),
     }
 
 

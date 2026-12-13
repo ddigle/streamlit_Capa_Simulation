@@ -1,12 +1,10 @@
-// Purpose: 시험 — Admin 「서버 시작 점검」 펼침 조각이 지금 펼침 차례(복사 · 시작 기록 · 단계 표 · 사실 줄 · 지금 토큰 · pip 끝)로 서고, 보이지 않는 서버는
-// 아무것도 그리지 않으며, 「그 화면으로」 대상(start_check)이 오면 펼침이 열리는지 본다.
+// Purpose: 시험 — Admin 「서버 시작 점검」 몸이 지금 펼침 차례(복사 · 시작 기록 · 단계 표 · 사실 줄 · 지금 토큰 · pip 끝)로 서고, 토큰을 넣으면 값을 다시
+// 받으며, 면 머리가 「복사」 를 맡으면 몸에 「복사」 가 없는지 본다(목록 줄 · 고를 때 다시 읽기 · 「그 화면으로」 는 adminFrame.test).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { GOTO_TARGET } from '../../state/goto.ts'
-import { screenValues, writeScreenValue } from '../../state/screenValues.ts'
-import { SCREEN } from './api.ts'
-import { START_CHECK_BLOCK, START_CHECK_NAME, StartCheckBody, StartCheckPanel, stepTable, type StartCheck } from './StartCheck.tsx'
+import { screenValues } from '../../state/screenValues.ts'
+import { START_CHECK_BLOCK, StartCheckBody, stepTable, useStartCheck, type StartCheck } from './StartCheck.tsx'
 
 const SECTION: Extract<StartCheck, { visible: true }> = {
   visible: true,
@@ -51,13 +49,19 @@ function answer(section: StartCheck): Response {
   return new Response(JSON.stringify({ data: { blocks: { [START_CHECK_BLOCK]: section } }, alerts: [], versions: {} }), { status: 200, headers })
 }
 
+function Probe() {
+  const query = useStartCheck(true)
+  const section = query.data?.blocks[START_CHECK_BLOCK]
+  return section?.visible ? <StartCheckBody section={section} /> : null
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   screenValues.setState({ values: {} })
 })
 
-describe('서버 시작 점검 펼침', () => {
+describe('서버 시작 점검 몸', () => {
   it('몸 차례 — 복사 → 시작 기록 → 단계 표 → 사실 줄 → 지금 토큰 → 비었던 CD 환경변수 → pip 끝', () => {
     const view = mount(<StartCheckBody section={SECTION} />)
     const text = view.container.textContent ?? ''
@@ -114,7 +118,7 @@ describe('서버 시작 점검 펼침', () => {
     expect(input.value).toBe('')
   })
 
-  it('펼칠 때 다시 읽고, 토큰을 넣으면 펼침 값을 다시 받는다(지금 토큰 줄 · 복사 글이 새 값)', async () => {
+  it('토큰을 넣으면 시작 점검 값을 다시 받는다(지금 토큰 줄 · 복사 글이 새 값)', async () => {
     const button = { label: '토큰 넣기', help: '풍선', disabled: false, title: 'BigDataQuery 토큰 넣기', input: '로그인 토큰', apply: '넣기' }
     const section = { ...SECTION, token: { line: SECTION.token!.line, button } }
     const reads: string[] = []
@@ -129,41 +133,19 @@ describe('서버 시작 점검 펼침', () => {
         return answer(section)
       }),
     )
-    const view = mount(<StartCheckPanel />)
-    const head = await waitFor(() => {
-      const found = view.container.querySelector(`[data-key="${START_CHECK_NAME}"] .adm-expander-head`)
-      expect(found).not.toBeNull()
-      return found as HTMLElement
-    })
+    const view = mount(<Probe />)
+    await waitFor(() => expect(view.getByRole('button', { name: '토큰 넣기' })).not.toBeNull())
     expect(reads).toEqual(['/api/v1/admin/start-check'])
-    fireEvent.click(head)
-    await waitFor(() => expect(reads.length).toBe(2))
     fireEvent.click(view.getByRole('button', { name: '토큰 넣기' }))
     fireEvent.change(view.getByLabelText('로그인 토큰'), { target: { value: 'demo-token' } })
     fireEvent.click(view.getByRole('button', { name: '넣기' }))
-    await waitFor(() => expect(reads.length).toBe(3))
+    await waitFor(() => expect(reads.length).toBe(2))
     expect(view.queryByLabelText('로그인 토큰')).toBeNull()
   })
 
-  it('보이지 않는 서버(개발 PC)는 아무것도 그리지 않는다', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => answer({ visible: false })))
-    const view = mount(<StartCheckPanel />)
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
-    expect(view.container.querySelector(`[data-key="${START_CHECK_NAME}"]`)).toBeNull()
-  })
-
-  it('닫힌 채 서고, 알림의 「그 화면으로」 대상(start_check)이 오면 열린다', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => answer(SECTION)))
-    const view = mount(<StartCheckPanel />)
-    const box = await waitFor(() => {
-      const found = view.container.querySelector(`[data-key="${START_CHECK_NAME}"]`)
-      expect(found).not.toBeNull()
-      return found as HTMLElement
-    })
-    expect(box.textContent).toContain('서버 시작 점검 · 실패 있음')
-    expect(box.getAttribute('data-open')).toBeNull()
-    writeScreenValue(SCREEN, GOTO_TARGET, { kind: 'start_check', scenario: '-', revision: '-', at: 1 })
-    await waitFor(() => expect(box.getAttribute('data-open')).toBe('true'))
-    expect(box.textContent).toContain('bigdataquery 설치')
+  it('면 머리가 「복사」 를 맡으면(bare) 몸에는 「복사」 가 없다', () => {
+    const view = mount(<StartCheckBody section={SECTION} bare />)
+    expect(view.container.querySelector('[data-key^="capa_diagnostic_copy_"]')).toBeNull()
+    expect(view.container.textContent).toContain('bigdataquery 설치')
   })
 })

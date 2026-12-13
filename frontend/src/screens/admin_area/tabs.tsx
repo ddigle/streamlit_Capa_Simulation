@@ -203,8 +203,8 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
                 <DataTable screen={SCREEN} name="process_rename_available" table={toTable(available, 240)} label="보유 공정" fullscreen={false} />
               </Popover>
             ) : null}
-            <LinkButton href={csv} label="CSV 다운로드" icon="download" name="admin_area_process_rename_download" />
-            <Button label="Excel 붙여넣기" icon="content_paste" name="admin_area_process_rename_open_paste" onClick={() => setPasting(true)} />
+            <LinkButton href={csv} label="CSV 다운로드" cut=" 다운로드" icon="download" name="admin_area_process_rename_download" />
+            <Button label="Excel 붙여넣기" cut="Excel " icon="content_paste" name="admin_area_process_rename_open_paste" onClick={() => setPasting(true)} />
           </>
         }
       />
@@ -373,7 +373,9 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
             {heading.title}
             <Help text={heading.help} />
           </h4>
-          <span className="adm-caption adm-version">{heading.caption}</span>
+          <span className="adm-caption adm-version" title={heading.caption}>
+            {heading.caption}
+          </span>
         </div>
         <div className="adm-heading-tools">
           <select className="adm-select" aria-label="페이지 구분" value={scope.page} onChange={(event) => setPage(event.target.value)}>
@@ -403,8 +405,8 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
           자리만큼(20rem + 120px) 오른쪽을 비운다 — 표 도구 막대는 표 앞 띄움 없이 저장 줄 끝 빈 자리 위에 선다. */}
       <div className="adm-edit-box" data-key="display_order_edit_box">
         <div className="adm-edit-tools" data-key="display_order_edit_tools">
-          <LinkButton href={csv} label="CSV 다운로드" icon="download" name="display_order_download" />
-          <Button label="Excel 붙여넣기" icon="content_paste" name="display_order_open_paste" onClick={() => setPasting(true)} />
+          <LinkButton href={csv} label="CSV 다운로드" cut=" 다운로드" icon="download" name="display_order_download" />
+          <Button label="Excel 붙여넣기" cut="Excel " icon="content_paste" name="display_order_open_paste" onClick={() => setPasting(true)} />
         </div>
         <div className="adm-form adm-edit-form" data-key="display_order_edit_form">
           <SaveRow

@@ -1,4 +1,4 @@
-// Purpose: Admin 「접속 명단」 펼침 — 지금 access_list_admin.render_access_list_admin 차례(작업 줄 저장 · 편집 취소 · 다시 읽기 · 「고칠 칸 n개」 ·
+// Purpose: Admin 「접속 명단」 면 — 지금 access_list_admin.render_access_list_admin 차례(작업 줄 저장 · 편집 취소 · 다시 읽기 · 「고칠 칸 n개」 ·
 // 끝 캡션 → 곁 거절 상자 → 명단 표 → 접힌 「최근 등록 · 빼기」). 표는 지금 access_list_grid 처럼 하나다 — 분류 칸 「No.」(명단 줄 1…n · 새 줄
 // 「새 n」), 명단 줄 뒤 빈 새 줄(채운 가장 뒤 새 줄 + 10), 줄 규칙(명단 줄은 등급만 · 나 자신 · 환경변수 개발자 줄은 모두 잠금 · 새 줄은 등록일
 // · 등록 길 잠금 — 고치려 하면 그 까닭), 읽지 못한 칸은 빨갛게 남아 「고칠 칸 n개」 로 세고 저장을 막는다. 고침은 업무 키(견주는 꼴 loginid)
@@ -188,7 +188,7 @@ function dirty(draft: AccessDraft): boolean {
   return Object.keys(draft.grades).length > 0 || draft.removed.length > 0 || draft.added.some(filled)
 }
 
-export function AccessListPanel(props: { section: Extract<AccessSection, { visible: true }>; onOpen?: () => void }) {
+export function AccessListBody(props: { section: Extract<AccessSection, { visible: true }> }) {
   const { section } = props
   const client = useQueryClient()
   const [draft, setDraft] = useScreenValue<AccessDraft>(SCREEN, 'access_list.draft', EMPTY_DRAFT)
@@ -270,10 +270,10 @@ export function AccessListPanel(props: { section: Extract<AccessSection, { visib
 
   if (!section.read) {
     return (
-      <Expander title={section.title} icon="group" name="access_list" {...(props.onOpen ? { onOpen: props.onOpen } : {})}>
+      <div className="adm-pane-body" data-key="access_list">
         {actionRow(null)}
         <p className="adm-caption">{section.unread}</p>
-      </Expander>
+      </div>
     )
   }
 
@@ -283,7 +283,7 @@ export function AccessListPanel(props: { section: Extract<AccessSection, { visib
   const errors = badCount(section, columns, rows, shape.locks)
 
   return (
-    <Expander title={section.title} icon="group" name="access_list" {...(props.onOpen ? { onOpen: props.onOpen } : {})}>
+    <div className="adm-pane-body" data-key="access_list">
       {actionRow(errors ? section.errors_text.replace('{n}', errors.toLocaleString('en-US')) : null)}
       {problem ? (
         <Notice kind="error" icon="error">
@@ -310,6 +310,6 @@ export function AccessListPanel(props: { section: Extract<AccessSection, { visib
           <p className="adm-caption">{section.recent_empty}</p>
         )}
       </Expander>
-    </Expander>
+    </div>
   )
 }

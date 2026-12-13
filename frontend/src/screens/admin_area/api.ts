@@ -38,6 +38,11 @@ export function useAdminView(enabled: () => boolean = () => true) {
 export type Section = { visible: boolean } & Record<string, unknown>
 export type Diag = { blocks: { 'admin_area/diag': Record<'audit' | 'bdq' | 'sync' | 'modules', Section> } }
 
+/** 「DB 동기화」 가 서는 서버는 이 간격으로 진단을 다시 읽는다 — 지금 object_sync_status.REFRESH_SECONDS(펼침이 서 있는 동안 접혀
+ *  있어도 늘 — 제목 배지가 판정이다). 목록 줄 둘째 줄의 CI/CD 판정이 다른 회차의 저장 · 올리기 뒤에도 그린 순간의 초록으로 남지 않게.
+ *  다른 화면 탭으로 떠나 숨은 동안(<Activity hidden>)은 관찰이 떨어져 멈춘다. */
+export const SYNC_REFRESH_MS = 5_000
+
 export function useAdminDiag(enabled: () => boolean) {
   return useQuery({
     queryKey: DIAG_KEY,
@@ -45,6 +50,7 @@ export function useAdminDiag(enabled: () => boolean) {
     staleTime: 30_000,
     enabled: () => enabled(),
     retry: false,
+    refetchInterval: (query) => (query.state.data?.blocks['admin_area/diag']?.sync?.visible ? SYNC_REFRESH_MS : false),
   })
 }
 
@@ -57,6 +63,9 @@ export type SsoSection =
   | {
       visible: true
       title: string
+      /** 목록 줄 둘째 줄 — 제목 끝 판정 · 점(D4-A). */
+      verdict?: string
+      tone?: 'ok' | 'wait' | 'bad'
       copy: string
       conclusion: { kind: 'caption' | 'error'; text: string; icon?: string; help?: string }
       readiness: string | null

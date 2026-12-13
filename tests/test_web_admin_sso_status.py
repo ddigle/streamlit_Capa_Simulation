@@ -154,6 +154,30 @@ def test_off_in_production_says_who_gets_in_and_what_would_block(host: Any) -> N
     assert section["flow"] is None and section["refresh"] is None and section["claims"] is None
 
 
+@pytest.mark.parametrize(
+    ("mode", "verdict", "tone"),
+    [("on", "켜짐", "ok"), ("broken", "막힘", "bad"), ("off_prod", "꺼짐(운영)", "wait")],
+)
+def test_the_list_row_carries_the_title_verdict_and_its_tone(
+    mode: str, verdict: str, tone: str
+) -> None:
+    """Admin 목록 줄 둘째 줄(보드 답 D4-A) — 펼침 제목 끝 판정 낱말 그대로와 그 점(켜짐 정상 ·
+    막힘 · 꺼진 운영 서버는 볼 것)."""
+    if mode == "on":
+        use_config()
+    elif mode == "broken":
+        use_config(drop=[names.ENV_ISSUER])
+    else:
+        runtime.start(
+            {names.ENV_APP_ENV: "prod", names.ENV_PUBLIC_URL: "http://capa.example.invalid"}
+        )
+
+    section = admin_access.sso_section()
+
+    assert section["title"] == f"통합인증 점검 · {verdict}"
+    assert (section["verdict"], section["tone"]) == (verdict, tone)
+
+
 def test_on_serves_the_facts_and_the_event_ring_without_any_secret(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -33,6 +33,15 @@ AUDIT_ROW_LIMIT: Final = 2_000
 AUDIT_LOCKED: Final = "접속 · 작업 기록은 감사 기록이 켜진 서버의 개발자만 봅니다"
 
 
+# 목록 줄 둘째 줄 점의 갈래(보드 답 D4-A — 판정 낱말 + 점, UI-ACC-03 색만으로 뜻을 나르지 않음).
+# 낱말은 그 펼침이 지금 싣는 판정 그대로이고 점은 그 판정의 갈래 — 정상(ok) · 기다림 · 볼 것(wait) ·
+# 막힘 · 실패(bad).
+TONE_OK: Final = "ok"
+TONE_WAIT: Final = "wait"
+TONE_BAD: Final = "bad"
+_COLOR_TONES: Final = {"green": TONE_OK, "orange": TONE_WAIT, "red": TONE_BAD}
+
+
 def _plain_table(frame: Any) -> dict[str, Any]:
     """읽기 표 자료 — 표 도구 막대 CSV 는 이 프레임(지금 화면이 `st.dataframe` 에 넘기는 것)으로
     짓는다(`table_csv.offer`)."""
@@ -65,12 +74,32 @@ def bdq_section() -> dict[str, Any]:
         status = bdq_login.status()
     except Exception:  # 상태를 못 읽으면 줄만 「모름」 — 지금 `_read_status` 와 같은 물러섬
         status = None
+    from capa_simulation.io.container_start_report import BDQ_LOGIN_LABEL
+
+    verdict, tone = bdq_verdict(status)
     return {
         "visible": True,
+        "title": BDQ_LOGIN_LABEL,
+        "verdict": verdict,
+        "tone": tone,
         "status": screen.status_line(status),
         "last": screen.last_line(status),
         "diag": screen.diag_line(status),
     }
+
+
+def bdq_verdict(status: Any) -> tuple[str, str]:
+    """「상태」 값 줄 첫 낱말(`bdq_login_admin.status_line`)과 점 — 정상 · 멈춤 · 없음 · 확인하지
+    못함."""
+    from capa_simulation.components import bdq_login_admin as screen
+
+    if status is None:
+        return screen.UNREAD_WORD, TONE_WAIT
+    if status.load.stored is None:
+        return screen.NONE_WORD, TONE_WAIT
+    if status.state == "ok":
+        return screen.OK_WORD, TONE_OK
+    return screen.STOPPED_WORD, TONE_BAD
 
 
 def sync_section() -> dict[str, Any]:
@@ -84,12 +113,23 @@ def sync_section() -> dict[str, Any]:
     import time
 
     from capa_simulation.components import object_sync_status as screen
+    from capa_simulation.components.diagnostic_copy import diagnostic_text, plain_lines
 
     status, health = screen.current_health()
+    # 「다음 시도」 는 일꾼 시계(`time.monotonic` — `WorkerStatus.next_try_at`)로 센다(지금
+    # `_render_body`).
+    lines = screen.status_lines(status, health, now=time.monotonic())
+    title = screen.panel_title(health)
+    color, word = screen.cicd_verdict(health)
     return {
         "visible": True,
-        "title": screen.panel_title(health),
-        "lines": screen.status_lines(status, health, now=time.time()),
+        "title": title,
+        # 목록 줄 둘째 줄 — 펼침 제목의 판정 + CI/CD 판정 낱말(지금 `panel_label` 의 배지).
+        "verdict": f"{health.title} · {word}",
+        "tone": _COLOR_TONES.get(color, TONE_WAIT),
+        "lines": lines,
+        # 「복사」 글 — 지금 `_render_body` 와 같은 제목(판정 + CI/CD 판정 낱말) · 평문 줄.
+        "copy": diagnostic_text(f"{title} · {word}", plain_lines(lines)),
         "upload": admin_walls.real_developer(),
     }
 
@@ -104,9 +144,21 @@ def modules_section() -> dict[str, Any]:
     from capa_simulation.components import module_status as screen
 
     table = screen.build_status_table(scan) if scan.records else None
+    states = [str(record.state) for record in scan.records]
+    title = screen.status_title(scan)
+    tone = (
+        TONE_BAD
+        if "failed" in states or scan.root_error
+        else TONE_WAIT
+        if "off" in states
+        else TONE_OK
+    )
     return {
         "visible": True,
-        "title": screen.status_title(scan),
+        "title": title,
+        # 목록 줄 둘째 줄 — 제목의 셈(「켜짐 n · 꺼짐 n · 실패 n」) · 점.
+        "verdict": title.split(" · ", 1)[1] if " · " in title else title,
+        "tone": tone,
         "root_error": scan.root_error or None,
         "table": None if table is None else _plain_table(table),
         "environment": screen.environment_caption(scan),
@@ -200,12 +252,14 @@ def _walled_route(work: Callable[[Mapping[str, Any]], admin_walls.Outcome]) -> C
 
 
 def routes() -> list[Route]:
-    """`api/app.py` 가 꽂는 진단 창구들 — 접속 운영 창구(`admin_access` — 통합인증 점검 · 접속
-    명단)도 여기서 함께 꽂는다."""
-    from capa_simulation.api import admin_access
+    """`api/app.py` 가 꽂는 진단 창구들 — 접속 운영 창구(`admin_access` — 통합인증 점검 · 접속 명단)
+    · 「전달 묶음」(`handoff_bundle`) · 「설정 판 이력」(`setting_history`)도 여기서 함께 꽂는다."""
+    from capa_simulation.api import admin_access, handoff_bundle, setting_history
 
     return [
         *admin_access.routes(),
+        *handoff_bundle.routes(),
+        *setting_history.routes(),
         Route("/admin/diag", diag_view, methods=["GET"]),
         Route("/admin/audit", audit_view, methods=["GET"]),
         Route(

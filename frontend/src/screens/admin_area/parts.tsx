@@ -10,6 +10,20 @@ import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 
+/** 단추 글 — `cut` 은 좁은 작업 면에서 걷는 몫(목업 꼴 「CSV<걷음 다운로드>」 · 「<걷음 Excel >붙여넣기」 — admin.css 좁은 꼴). 글은 늘
+ *  이름 전체라 알림 탭 길 · 찾기는 그대로이고, 읽기 이름은 부르는 쪽이 aria-label 로, 원래 이름은 공용 풍선으로 둔다. */
+function ButtonLabel(props: { label: string; cut?: string | undefined }) {
+  const at = props.cut ? props.label.indexOf(props.cut) : -1
+  if (!props.cut || at < 0) return <span>{props.label}</span>
+  return (
+    <span>
+      {props.label.slice(0, at)}
+      <span className="adm-cut">{props.cut}</span>
+      {props.label.slice(at + props.cut.length)}
+    </span>
+  )
+}
+
 export function Button(props: {
   label: string
   icon?: string
@@ -19,6 +33,8 @@ export function Button(props: {
   onClick?: () => void
   name?: string
   type?: 'button' | 'submit'
+  /** 좁은 작업 면에서 걷는 글 몫 — 원래 이름은 읽기 이름 · 공용 풍선(help 가 없을 때)에 남는다(UI-LAY-11 줄이는 차례 · UI-TXT-02). */
+  cut?: string
 }) {
   const button = (
     <button
@@ -31,27 +47,37 @@ export function Button(props: {
       onClick={props.onClick}
     >
       {props.icon ? <Icon name={props.icon} /> : null}
-      <span>{props.label}</span>
+      <ButtonLabel label={props.label} cut={props.cut} />
     </button>
   )
-  // 단추 풍선(지금 st.button(help=)) — 공용 풍선 부품. 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받아 까닭을 연다(UI-INP-07).
-  if (!props.help) return <span className="adm-help-wrap">{button}</span>
+  // 단추 풍선(지금 st.button(help=)) — 공용 풍선 부품. 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받아 까닭을 연다(UI-INP-07). 글을 줄인
+  // 단추(cut)는 풍선이 원래 이름이다.
+  const tip = props.help || (props.cut ? props.label : null)
+  if (!tip) return <span className="adm-help-wrap">{button}</span>
   return (
-    <Tipped text={props.help} className="adm-help-wrap" focusable={props.disabled}>
+    <Tipped text={tip} className="adm-help-wrap" focusable={props.disabled}>
       {button}
     </Tipped>
   )
 }
 
-export function LinkButton(props: { label: string; icon?: string; href: string; help?: string; name?: string }) {
+export function LinkButton(props: { label: string; icon?: string; href: string; help?: string; name?: string; cut?: string }) {
   const link = (
-    <a className="adm-button" data-kind="secondary" data-key={props.name} href={props.href} download>
+    <a
+      className="adm-button"
+      data-kind="secondary"
+      data-key={props.name}
+      href={props.href}
+      download
+      aria-label={props.cut ? props.label : undefined}
+    >
       {props.icon ? <Icon name={props.icon} /> : null}
-      <span>{props.label}</span>
+      <ButtonLabel label={props.label} cut={props.cut} />
     </a>
   )
-  // 내려받기 단추 풍선(지금 st.download_button(help=)) — 공용 풍선 부품.
-  return props.help ? <Tipped text={props.help}>{link}</Tipped> : link
+  // 내려받기 단추 풍선(지금 st.download_button(help=)) — 공용 풍선 부품. 글을 줄인 단추(cut)는 풍선이 원래 이름이다.
+  const tip = props.help || (props.cut ? props.label : null)
+  return tip ? <Tipped text={tip}>{link}</Tipped> : link
 }
 
 /** 물음표 풍선(Streamlit help) — 마우스 1초 · 초점 0.8초에 연다(공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 꼴은 이 화면 것. */
@@ -163,12 +189,12 @@ export function Dialog(props: {
 // 청한다. execCommand('copy') 는 쓰지 않는다(막힌 클립보드에서도 참을 돌려 「복사했습니다」 가 거짓이 된다). 서버로 보내지 않는다.
 const COPY_LABEL = '복사'
 const COPY_TITLE = '이 펼침의 글을 통째로 복사'
-const COPIED_MESSAGE = '복사했습니다'
-const MANUAL_MESSAGE = 'Ctrl+C 로 복사하세요'
+export const COPIED_MESSAGE = '복사했습니다'
+export const MANUAL_MESSAGE = 'Ctrl+C 로 복사하세요'
 const COPIED_MS = 1800
 
 /** 클립보드에 넣기 — 되면 `done`, 막히면(보안 연결 아님 · 거절) `fallback`(「복사」 · 「한 줄 복사」 가 함께 쓴다). */
-function writeClipboard(text: string, done: () => void, fallback: () => void) {
+export function writeClipboard(text: string, done: () => void, fallback: () => void) {
   let clip: Clipboard | null = null
   try {
     clip = window.isSecureContext && typeof navigator.clipboard?.writeText === 'function' ? navigator.clipboard : null
@@ -323,7 +349,12 @@ export function HeadingRow(props: {
           {props.title}
           <Help text={props.help} />
         </h4>
-        {props.caption ? <span className="adm-caption adm-version">{props.caption}</span> : null}
+        {props.caption ? (
+          // 좁은 작업 면에서는 한 줄 말줄임 — 전체 글은 브라우저 풍선(admin.css 좁은 꼴).
+          <span className="adm-caption adm-version" title={props.caption}>
+            {props.caption}
+          </span>
+        ) : null}
         {props.mark ? (
           <span className="adm-caption adm-mark">
             {props.mark.text}

@@ -146,6 +146,134 @@ def test_the_diag_view_hides_every_section_off_the_production_server(host: Any) 
     assert status == 403
 
 
+def _sync_status(**changes: Any) -> Any:
+    from capa_simulation import object_sync_worker
+
+    return object_sync_worker.WorkerStatus(alive=True, phase="idle", last_tick=0.0, **changes)
+
+
+def test_the_sync_section_counts_the_next_try_on_the_workers_clock(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """「다음 시도 n초 뒤」 는 일꾼 시계(단조 시계)로 센다 — 지금 화면 `_render_body` 와 같다.
+    벽시계로 세면 다음 시도가 늘 「0초 뒤」 다."""
+    import time as clock
+
+    from capa_simulation import object_sync_worker
+    from capa_simulation.api import data_place
+    from capa_simulation.components import object_sync_status
+
+    status = _sync_status(next_try_at=clock.monotonic() + 90.0)
+    health = object_sync_worker.SyncHealth(object_sync_worker.TITLE_DIRTY)
+    monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
+    monkeypatch.setattr(object_sync_status, "current_health", lambda: (status, health))
+    _status, body = _get(host, "/admin/diag")
+    lines = body["data"]["blocks"]["admin_area/diag"]["sync"]["lines"]
+    waits = [line for line in lines if line.startswith("**다음 시도**")]
+    assert waits and waits[0] != "**다음 시도** · 0초 뒤", lines
+    seconds = int(waits[0].removeprefix("**다음 시도** · ").removesuffix("초 뒤"))
+    assert 80 <= seconds <= 90
+
+
+def test_the_sync_section_carries_the_copy_text_of_the_screen(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """「DB 동기화」 펼침의 「복사」 글 — 지금 화면 `_render_body` 와 같은 제목(판정 · CI/CD 판정
+    낱말)과 평문 줄이다."""
+    from capa_simulation import object_sync_worker
+    from capa_simulation.api import data_place
+    from capa_simulation.components import object_sync_status
+    from capa_simulation.components.diagnostic_copy import diagnostic_text, plain_lines
+
+    status = _sync_status(seq=7)
+    health = object_sync_worker.SyncHealth(object_sync_worker.TITLE_CLEAN)
+    monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
+    monkeypatch.setattr(object_sync_status, "current_health", lambda: (status, health))
+    _status, body = _get(host, "/admin/diag")
+    sync = body["data"]["blocks"]["admin_area/diag"]["sync"]
+    assert sync["copy"] == diagnostic_text(
+        "DB 동기화 · 올릴 것 없음 · CI/CD 눌러도 됨", plain_lines(sync["lines"])
+    )
+    assert "**" not in sync["copy"] and "\n세대 · 7\n" in sync["copy"]
+
+
+@pytest.mark.parametrize(
+    ("title", "verdict", "tone"),
+    [
+        ("올릴 것 없음", "올릴 것 없음 · CI/CD 눌러도 됨", "ok"),
+        ("올릴 것 있음", "올릴 것 있음 · 기다리세요", "wait"),
+        ("실패", "실패 · 누르면 저장 잃음", "bad"),
+    ],
+)
+def test_the_list_row_of_db_sync_carries_the_panel_verdict_words_and_a_tone(
+    host: Any, monkeypatch: pytest.MonkeyPatch, title: str, verdict: str, tone: str
+) -> None:
+    """목록 줄 둘째 줄(보드 답 D4-A) — 지금 펼침 제목의 판정 + CI/CD 판정 낱말 그대로, 점은 판정
+    색의 갈래."""
+    from capa_simulation import object_sync_worker
+    from capa_simulation.api import data_place
+    from capa_simulation.components import object_sync_status
+
+    health = object_sync_worker.SyncHealth(title)
+    monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
+    monkeypatch.setattr(object_sync_status, "current_health", lambda: (_sync_status(), health))
+    _status, body = _get(host, "/admin/diag")
+    sync = body["data"]["blocks"]["admin_area/diag"]["sync"]
+    assert (sync["verdict"], sync["tone"]) == (verdict, tone)
+
+
+def test_the_list_rows_of_modules_and_login_carry_their_words_and_tones(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """모듈 상태는 제목의 셈(실패가 있으면 bad · 꺼짐만 있으면 wait), 자동 로그인은 「상태」 값 줄
+    첫 낱말과 지금 화면 이름(「BDQ 자동 로그인」 — 알림 AD-10 · AD-23 이 가리키는 이름)."""
+    import capa_simulation.navigation as navigation
+    from capa_simulation.api import admin_diag
+    from capa_simulation.components import bdq_login_admin
+    from capa_simulation.module_registry import ModuleRecord, ModuleScan
+
+    def record(index: int, state: str) -> ModuleRecord:
+        name = f"m{index}"
+        return ModuleRecord(name, settings.DATA_DIR / name, state, "", None)  # type: ignore[arg-type]
+
+    def scan(*states: str) -> ModuleScan:
+        records = tuple(record(index, state) for index, state in enumerate(states))
+        return ModuleScan(settings.DATA_DIR, True, records, "", ())
+
+    monkeypatch.setattr(navigation, "module_scan", lambda: scan("on", "off"))
+    section = admin_diag.modules_section()
+    assert (section["verdict"], section["tone"]) == ("켜짐 1 · 꺼짐 1 · 실패 0", "wait")
+    monkeypatch.setattr(navigation, "module_scan", lambda: scan("on", "failed"))
+    assert admin_diag.modules_section()["tone"] == "bad"
+    monkeypatch.setattr(navigation, "module_scan", lambda: scan("on"))
+    assert admin_diag.modules_section()["tone"] == "ok"
+
+    stored = types.SimpleNamespace(stored=object())
+    assert admin_diag.bdq_verdict(None) == (bdq_login_admin.UNREAD_WORD, "wait")
+    empty = types.SimpleNamespace(load=types.SimpleNamespace(stored=None), state="none")
+    assert admin_diag.bdq_verdict(empty) == (bdq_login_admin.NONE_WORD, "wait")
+    ok = types.SimpleNamespace(load=stored, state="ok")
+    assert admin_diag.bdq_verdict(ok) == ("정상", "ok")
+    stopped = types.SimpleNamespace(load=stored, state="stopped")
+    assert admin_diag.bdq_verdict(stopped) == ("멈춤", "bad")
+
+
+def test_the_login_section_carries_the_current_screen_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """자동 로그인 칸 title 은 지금 화면 이름 `BDQ_LOGIN_LABEL`(「BDQ 자동 로그인」 — 알림 AD-10 ·
+    AD-23 이 가리키는 이름)."""
+    from capa_simulation.api import admin_diag, admin_walls
+    from capa_simulation.io import bdq_login, bdq_login_store
+    from capa_simulation.io.container_start_report import BDQ_LOGIN_LABEL
+
+    monkeypatch.setattr(bdq_login_store, "availability", lambda: None)
+    monkeypatch.setattr(admin_walls, "real_developer", lambda: True)
+    monkeypatch.setattr(bdq_login, "status", lambda: None)
+    section = admin_diag.bdq_section()
+    assert section["visible"] and section["title"] == BDQ_LOGIN_LABEL == "BDQ 자동 로그인"
+
+
 # --------------------------------------------------------------------------- 내려받기
 def test_downloads_are_the_service_bytes(host: Any) -> None:
     from capa_simulation.persistence.cache import (
