@@ -23,6 +23,7 @@ import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
+import { useSharedScrollX } from '../../ui/sharedScrollX.ts'
 import {
   askParams,
   block,
@@ -45,7 +46,7 @@ import {
 } from './api.ts'
 import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, ProcessPicker, write, type LevelField } from './dialogs.tsx'
 import { QualDialog } from './qual.tsx'
-import { CumulativeStrip, Expander, Help, Kpis, Lob, ProcessCard, StripErrorSlot } from './parts.tsx'
+import { CumulativeStrip, Expander, Help, Kpis, Lob, MONTHS_GROUP, ProcessCard, StripErrorSlot } from './parts.tsx'
 import { UpehControls } from './upeh.tsx'
 import {
   ProgressCard,
@@ -233,6 +234,8 @@ export default function RequiredShortening() {
   // 띠 자리 높이(views-25) — 띠를 그린 회차마다 접힌 높이를 재 두고, 기록을 못 읽은 회차의 마크 그릇이 그 높이를 지킨다(아직 재지 않았으면
   // 띠 상자 폭에 따른 접힌 높이 CSS 변수 — StripErrorSlot).
   const rootRef = useRef<HTMLDivElement>(null)
+  // 계획 · LOB 요약과 공정 카드 달 표는 가로 자리 한 값 — 어느 표에서 굴려도 모두 같은 달에 선다(D3-Q3 가).
+  useSharedScrollX(rootRef, MONTHS_GROUP)
   const [stripHeight, setStripHeight] = useState<number | null>(null)
   const stripShown = Boolean(cumulative?.strip)
   useLayoutEffect(() => {

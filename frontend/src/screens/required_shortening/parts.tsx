@@ -8,7 +8,13 @@ import { KpiCard, Sparkline } from '../../ui/KpiCard.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
+import { SCROLL_X_ATTR } from '../../ui/sharedScrollX.ts'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
+
+/** 같은 달 칸 폭으로 그린 달 표 무리(계획 · LOB 요약 · 공정 카드) — 한 표를 가로로 굴리면 다른 표도 같은 달에 선다(D3-Q3 가 ·
+ *  ui/sharedScrollX). 호기 일정 줄(날짜 축)은 축이 달라 이 무리에 넣지 않는다. */
+export const MONTHS_GROUP = 'shk-months'
+const MONTHS_SCROLL = { [SCROLL_X_ATTR]: MONTHS_GROUP }
 
 const LABEL_PX = 170
 const MONTH_PX = 74
@@ -107,7 +113,7 @@ export function Lob(props: { lob: { title: string; months: string[]; rows: (Grid
   return (
     <section className="shk-panel" aria-label={lob.title} data-key="shk-lob">
       <h2 className="shk-title">{lob.title}</h2>
-      <div className="shk-scroll">
+      <div className="shk-scroll" {...MONTHS_SCROLL}>
         <div className="shk-grid" style={gridStyle(lob.months.length)}>
           <MonthHead months={lob.months} first="월" />
           {lob.rows.map((row) => (
@@ -264,7 +270,7 @@ export function ProcessCard(props: { card: CardView; onLink?: (screen: string, p
             ) : null}
           </span>
         </div>
-        <div className="shk-card-body shk-scroll">
+        <div className="shk-card-body shk-scroll" {...MONTHS_SCROLL}>
           <div className="shk-grid" style={gridStyle(card.months.length)}>
             <MonthHead months={card.months} first="" />
             {card.rows.map((row) => (
