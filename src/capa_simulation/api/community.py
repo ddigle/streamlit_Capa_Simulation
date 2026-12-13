@@ -1,0 +1,991 @@
+# Purpose: 새 서버 커뮤니티(텃밭마을) 허브 — 메모리 마을 · 웹소켓 · 폴링 창구 · 끄개 · 셈.
+
+"""커뮤니티 허브(새 서버만 — 계약 정본은 저장소 밖 통합 계약 1 · 2 · 3 · 4 · 7절).
+
+**짜임.** 마을은 프로세스 메모리 한 벌(`Hub`)이다 — DB · 파일 · 스레드 없이 이벤트 루프에서만 돈다
+(일꾼 1 · 한 프로세스 전제, `scripts/run_web_server.py`). 마을 셈은 동기 메서드이고 시계를 주입한다
+(`Hub(clock=…)`) — 시험이 틱(`Hub.tick`)을 손으로 민다. asyncio 는 웹소켓 처리기(연결마다 읽기 ·
+쓰기 작업 하나씩)와 틱 작업에만 있다. 틱 작업은 첫 웹소켓 연결 때 서고 열린 웹소켓이 없으면 멈춘다.
+폴링 세션의 만료는 창구를 부를 때 · 틱 때 본다(틱이 없어도 선다).
+
+**경로**(`routes` — `host.build_host` 가 창구 묶음 `Mount(API_PREFIX)` 앞에 두고 창구 공통 머리
+`ApiHeaders` 로만 감싼다 — 창구 묶음 안 감싸개(편집본 수명 · 설비 쌍 · 무거운 계산 문)를 지나지
+않는다). 바깥 미들웨어(통합인증 문지기 · 쓰기 표지 · 신원 칸 · 계정 바뀜 409)는 그대로 지난다.
+
+- `GET …/status` → `{enabled, online, full, instance}`.
+- `POST …/join` `{name, key?, via, fellback}` → `{session, instance, me, v, peers}`.
+- `POST …/sync` `{session, since, patch?}` → `{instance, v, joined, updated, left}`.
+- `POST …/leave` `{session}` → `{}`(없는 세션도 성공).
+- `WS …/ws` — 첫 말 `join`(5초), 그 뒤 `p`(presence 고침) · `ping`. 허브는 `welcome` ·
+  `refuse`(뒤 4001) · `peers`(100ms 틱 묶음) · `pong` · `moved`(뒤 4002)를 보낸다. 주소에 질의를
+  쓰지 않는다.
+
+거절 봉투는 창구 꼴(`error` · `message`)이고 상태는 `name_invalid` 400 · `name_taken` 409 · `full`
+503 · `no_session` 410 · `moved` 409 · `off` 404 · `bad_request` 400 · `too_large` 413 이다.
+끄개(`community_enabled` — `CAPA_COMMUNITY=off` 면 끔, 부를 때마다 읽음)가 꺼지면 창구는 모두 404
+`off`, 웹소켓은 받기 전에 닫고 열린 것은 틱이 1008 로 닫는다.
+
+**사람.** 사람 열쇠는 허브만 안다 — 통합인증 켜짐은 문지기 신원(`identity_gate.gate_identity`,
+http · 웹소켓 모두 처리기가 직접 — 신원 칸 미들웨어는 웹소켓을 보지 않는다), 꺼짐은 손님 기기 열쇠
+(`community_rules.device_key`)다. 꺼짐은 문지기가 출처를 보지 않으므로 웹소켓 · 쓰기의 Origin 이
+요청 Host(또는 공개 주소)와 같아야 한다. 열쇠는 해시로만 쥔다. 손님에게 가는 것은 세션마다 새
+`peer`, 사람마다 프로세스 수명 동안 같은 무작위 `by` · 농장 번호 `sid`(앞 16명 0~15, 그 뒤 -1),
+확인한 아이디 `name` 과 presence 뿐이다. 한 사람 한 세션 — 같은 사람이 다시 들어오면 앞 세션은
+`moved`. 아이디는 프로세스 수명 동안 그 사람 몫으로 잡아 둔다.
+
+**남기지 않는 것.** 채팅 · 이름 · 사람 열쇠는 로그 · 감사 · 통합인증 사건에 쓰지 않는다. 처리 못 한
+오류는 종류 이름과 이 저장소 안 마지막 자리만 서버 로그에 적는다(오류 글은 손님 값을 품을 수 있다).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import logging
+import os
+import secrets
+import time
+import traceback
+from collections import Counter, OrderedDict, deque
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any, Final, Literal
+from urllib.parse import urlsplit
+
+from starlette.requests import ClientDisconnect, Request
+from starlette.responses import Response
+from starlette.routing import BaseRoute, Route, WebSocketRoute
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from capa_simulation.api import identity_gate
+from capa_simulation.api.community_rules import (
+    NAME_RESERVED,
+    Bucket,
+    SayGate,
+    apply_patch,
+    check_name,
+    compact_json,
+    device_key,
+    name_fold,
+    parse_json,
+    patch_bucket,
+)
+from capa_simulation.auth import runtime
+from capa_simulation.auth.config import SsoConfig, SsoMode
+from capa_simulation.auth.gate import request_headers
+from capa_simulation.auth.web import origin_allowed
+
+_LOGGER = logging.getLogger(__name__)
+
+# 끄개 — 칸이 없으면 켬, 값이 `off`(앞뒤 공백 · 대소문자 무시)면 끔.
+COMMUNITY_SWITCH_ENV: Final = "CAPA_COMMUNITY"
+SWITCH_OFF: Final = "off"
+
+# 창구 앞머리(`api.app.API_PREFIX` 아래 — 시험이 맞댄다. 그 모듈은 머리에서 들이지 않는다).
+BASE_PATH: Final = "/api/v1/community"
+STATUS_PATH: Final = f"{BASE_PATH}/status"
+JOIN_PATH: Final = f"{BASE_PATH}/join"
+SYNC_PATH: Final = f"{BASE_PATH}/sync"
+LEAVE_PATH: Final = f"{BASE_PATH}/leave"
+SOCKET_PATH: Final = f"{BASE_PATH}/ws"
+# 화면이 거듭 묻는 경로 — 「화면 응답」 부하 표본 밖(`start_check_view.UNTIMED_PATHS`).
+POLLED_PATHS: Final = frozenset({STATUS_PATH, SYNC_PATH})
+
+MAX_SESSIONS: Final = 80
+FARM_SLOTS: Final = 16
+NO_FARM: Final = -1
+TICK_SECONDS: Final = 0.1
+JOIN_WAIT_SECONDS: Final = 5.0
+POLL_EXPIRY_SECONDS: Final = 15.0
+MAX_FRAME_BYTES: Final = 8192
+MAX_BODY_BYTES: Final = 8192
+# 느린 손님 — 보내지 못하고 쌓인 말이 이만큼이면(틱 2초어치) 그 연결을 끊는다.
+OUTBOX_LIMIT: Final = 20
+# 받기 전 연결까지 센 열린 웹소켓 상한 — 넘으면 받기 전에 닫는다.
+SOCKET_LIMIT: Final = MAX_SESSIONS + 40
+LEFT_KEEP_SECONDS: Final = 60.0
+LEFT_KEEP_MAX: Final = 4096
+MOVED_KEEP_SECONDS: Final = 60.0
+MOVED_KEEP_MAX: Final = 512
+PERSON_LIMIT: Final = 4096
+
+CLOSE_NORMAL: Final = 1000
+CLOSE_POLICY: Final = 1008
+CLOSE_REFUSED: Final = 4001
+CLOSE_MOVED: Final = 4002
+CLOSE_FAILED: Final = 1011
+# 셈에서 갈래로 세는 닫힘 코드(계약 7절) — 그 밖은 「기타」.
+COUNTED_CLOSES: Final = (1000, 1001, 1006, 1008, 1011, 1012, 4001, 4002)
+
+NAME_INVALID: Final = "name_invalid"
+NAME_TAKEN: Final = "name_taken"
+FULL: Final = "full"
+OFF: Final = "off"
+NO_SESSION: Final = "no_session"
+MOVED: Final = "moved"
+BAD_REQUEST: Final = "bad_request"
+TOO_LARGE: Final = "too_large"
+METHOD_REFUSED: Final = "method_not_allowed"
+CROSS_ORIGIN: Final = "cross_origin"
+LOGIN_REQUIRED: Final = "login_required"
+UNAVAILABLE: Final = "sso_unavailable"
+FAILED: Final = "failed"
+
+MESSAGES: Final[Mapping[str, str]] = {
+    NAME_INVALID: "아이디는 2~12자 한글 · 영문 · 숫자 · _ · - 로 지어 주세요",
+    NAME_RESERVED: "이 아이디는 쓸 수 없어요",
+    NAME_TAKEN: "다른 사람이 쓰고 있는 아이디예요",
+    FULL: "마을이 꽉 찼어요",
+    OFF: "커뮤니티가 꺼져 있어요",
+    NO_SESSION: "마을에 다시 들어와 주세요",
+    MOVED: "다른 창에서 들어왔어요",
+    BAD_REQUEST: "요청 꼴이 맞지 않아요",
+    TOO_LARGE: "요청이 너무 커요",
+    METHOD_REFUSED: "이 주소는 그 방법으로 부르지 않아요",
+    CROSS_ORIGIN: "이 앱 화면에서 보낸 요청이 아니라 받지 않았어요",
+    LOGIN_REQUIRED: "다시 로그인해야 합니다",
+    UNAVAILABLE: "통합인증 설정이 끝나지 않았어요",
+    FAILED: "커뮤니티 창구가 처리하지 못했어요",
+}
+STATUSES: Final[Mapping[str, int]] = {
+    NAME_INVALID: 400,
+    NAME_TAKEN: 409,
+    FULL: 503,
+    OFF: 404,
+    NO_SESSION: 410,
+    MOVED: 409,
+    BAD_REQUEST: 400,
+    TOO_LARGE: 413,
+    METHOD_REFUSED: 405,
+    CROSS_ORIGIN: 403,
+    LOGIN_REQUIRED: 401,
+    UNAVAILABLE: 503,
+    FAILED: 500,
+}
+_PONG: Final = '{"t":"pong"}'
+_MOVED_SAY: Final = '{"t":"moved"}'
+
+Clock = Callable[[], float]
+Sleep = Callable[[float], Awaitable[None]]
+Reply = tuple[int, str]
+
+
+def community_enabled() -> bool:
+    """끄개(모듈 설명) — 부를 때마다 환경을 읽는다."""
+    return os.environ.get(COMMUNITY_SWITCH_ENV, "").strip().lower() != SWITCH_OFF
+
+
+def _nothing() -> None:
+    return None
+
+
+def _person_key(kind: str, raw: str) -> str:
+    """사람 열쇠 — 갈래(`id` · `dev`) + 해시(원값을 쥐지 않는다)."""
+    return f"{kind}:{hashlib.sha256(raw.encode('utf-8')).hexdigest()[:32]}"
+
+
+def _data(text: str) -> str:
+    return '{"data":' + text + ',"alerts":[],"versions":{}}'
+
+
+def _ok(text: str) -> Reply:
+    return 200, _data(text)
+
+
+def _no(code: str, message_key: str | None = None) -> Reply:
+    body: dict[str, Any] = {
+        "data": None,
+        "alerts": [],
+        "versions": {},
+        "error": code,
+        "message": MESSAGES[message_key or code],
+    }
+    return STATUSES[code], compact_json(body)
+
+
+def _log_failure(where: str, error: BaseException) -> None:
+    """처리 못 한 오류 — 종류 이름과 이 저장소 안 마지막 자리만(오류 글 · 값은 적지 않는다)."""
+    frames = [
+        frame
+        for frame in traceback.extract_tb(error.__traceback__)
+        if "capa_simulation" in frame.filename
+    ]
+    spot = f"{os.path.basename(frames[-1].filename)}:{frames[-1].lineno}" if frames else "?"
+    _LOGGER.error("커뮤니티 %s 오류 — %s @ %s", where, type(error).__name__, spot)
+
+
+# --------------------------------------------------------------------------- 마을
+@dataclass(eq=False)
+class _Person:
+    key: str
+    by: str
+    sid: int
+    name: str | None = None
+    session: _Session | None = None
+
+
+@dataclass(eq=False)
+class _Session:
+    peer: str
+    person: _Person
+    kind: Literal["ws", "poll"]
+    started: float
+    seen: float
+    joined_v: int = 0
+    changed_v: int = 0
+    token: str | None = None
+    presence: dict[str, Any] = field(default_factory=dict)
+    patches: Bucket = field(default_factory=patch_bucket)
+    says: SayGate = field(default_factory=SayGate)
+    cached: str | None = None
+
+    def peer_json(self) -> str:
+        if self.cached is None:
+            self.cached = compact_json(
+                {
+                    "peer": self.peer,
+                    "by": self.person.by,
+                    "name": self.person.name,
+                    "sid": self.person.sid,
+                    "presence": self.presence,
+                }
+            )
+        return self.cached
+
+
+@dataclass(frozen=True)
+class _Left:
+    v: int
+    at: float
+    peer: str
+    text: str
+
+
+@dataclass(frozen=True)
+class _Refusal:
+    code: str
+    message_key: str | None = None
+
+
+class _Socket:
+    """웹소켓 한 연결의 허브 쪽 몫 — 보낼 말 줄 · 닫을 코드. 처리기가 깨우기(`wake`) · 끊기
+    (`abort`)를 꽂는다(그 처리기의 이벤트 루프 안에서만 산다)."""
+
+    def __init__(self, person: str | None, opened: float) -> None:
+        self.person = person
+        self.opened = opened
+        self.session: _Session | None = None
+        self.outbox: deque[str] = deque()
+        self.seen_v = 0
+        self.close_code: int | None = None
+        self.slow = False
+        self.wake: Callable[[], None] = _nothing
+        self.abort: Callable[[], object] = _nothing
+
+    @property
+    def open(self) -> bool:
+        return self.close_code is None and not self.slow
+
+    def offer(self, text: str) -> None:
+        """말 하나를 줄에 — 줄이 넘치면(느린 손님) 그 연결을 끊는다."""
+        if not self.open:
+            return
+        if len(self.outbox) >= OUTBOX_LIMIT:
+            self.slow = True
+            self.outbox.clear()
+            self.abort()
+            return
+        self.outbox.append(text)
+        self.wake()
+
+    def finish(self, code: int, last: str | None = None) -> None:
+        """(마지막 말 하나를 보낸 뒤) 그 코드로 닫는다."""
+        if not self.open:
+            return
+        if last is not None:
+            self.outbox.append(last)
+        self.close_code = code
+        self.wake()
+
+
+@dataclass
+class _Tally:
+    peak: int = 0
+    full: int = 0
+    fellback: int = 0
+    slow: int = 0
+    expired: int = 0
+    dropped: int = 0
+    says_dropped: int = 0
+    overflow: int = 0
+    longest: float = 0.0
+    closes: Counter[int] = field(default_factory=Counter)
+
+
+@dataclass
+class _Parts:
+    joined: list[tuple[_Session, str]]
+    updated: list[tuple[_Session, str]]
+    left: list[_Left]
+    reset: bool
+
+
+class Hub:
+    """마을 하나(모듈 설명). 메서드는 동기이고 시계는 `clock` 이다 — 틱 작업만 asyncio."""
+
+    def __init__(
+        self,
+        *,
+        clock: Clock = time.monotonic,
+        sleep: Sleep = asyncio.sleep,
+        autotick: bool = True,
+    ) -> None:
+        self._clock = clock
+        self._sleep = sleep
+        self.autotick = autotick
+        self.instance = secrets.token_hex(8)
+        self.v = 0
+        self._tick_v = 0
+        self._floor = 0
+        self._persons: OrderedDict[str, _Person] = OrderedDict()
+        self._names: dict[str, str] = {}
+        self._sessions: dict[str, _Session] = {}
+        self._tokens: dict[str, _Session] = {}
+        self._moved: OrderedDict[str, float] = OrderedDict()
+        self._left: deque[_Left] = deque()
+        self._sockets: set[_Socket] = set()
+        self._next_farm = 0
+        self._free_farms: list[int] = []
+        self._ticker: asyncio.Task[None] | None = None
+        self.tally = _Tally()
+
+    def now(self) -> float:
+        return self._clock()
+
+    # ----------------------------------------------------------------- 사람 · 세션
+    def _person(self, key: str) -> _Person:
+        person = self._persons.get(key)
+        if person is not None:
+            self._persons.move_to_end(key)
+            return person
+        if len(self._persons) >= PERSON_LIMIT:
+            self._evict()
+        if self._free_farms:
+            sid = self._free_farms.pop(0)
+        elif self._next_farm < FARM_SLOTS:
+            sid = self._next_farm
+            self._next_farm += 1
+        else:
+            sid = NO_FARM
+        person = _Person(key=key, by=secrets.token_hex(6), sid=sid)
+        self._persons[key] = person
+        return person
+
+    def _evict(self) -> None:
+        for key, person in self._persons.items():
+            if person.session is None:
+                del self._persons[key]
+                if person.name is not None:
+                    self._names.pop(name_fold(person.name), None)
+                if person.sid != NO_FARM:
+                    self._free_farms.append(person.sid)
+                    self._free_farms.sort()
+                return
+
+    def _join(
+        self, key: str, raw_name: object, kind: Literal["ws", "poll"], fellback: bool, now: float
+    ) -> _Session | _Refusal:
+        checked = check_name(raw_name)
+        if checked.name is None:
+            reserved = checked.problem == NAME_RESERVED
+            return _Refusal(NAME_INVALID, NAME_RESERVED if reserved else None)
+        fold = name_fold(checked.name)
+        holder = self._names.get(fold)
+        if holder is not None and holder != key:
+            return _Refusal(NAME_TAKEN)
+        known = self._persons.get(key)
+        live = known.session if known is not None else None
+        if len(self._sessions) - (1 if live is not None else 0) >= MAX_SESSIONS:
+            self.tally.full += 1
+            return _Refusal(FULL)
+        person = self._person(key)
+        if live is not None:
+            self._replace(live, now)
+        if person.name is not None and name_fold(person.name) != fold:
+            self._names.pop(name_fold(person.name), None)
+        person.name = checked.name
+        self._names[fold] = key
+        if fellback:
+            self.tally.fellback += 1
+        session = _Session(
+            peer=secrets.token_hex(8), person=person, kind=kind, started=now, seen=now
+        )
+        self.v += 1
+        session.joined_v = session.changed_v = self.v
+        person.session = session
+        self._sessions[session.peer] = session
+        self.tally.peak = max(self.tally.peak, len(self._sessions))
+        return session
+
+    def _replace(self, old: _Session, now: float) -> None:
+        """같은 사람의 앞 세션을 `moved` 로 끝낸다."""
+        if old.kind == "ws":
+            for sock in self._sockets:
+                if sock.session is old:
+                    sock.finish(CLOSE_MOVED, _MOVED_SAY)
+        elif old.token is not None:
+            self._moved[old.token] = now + MOVED_KEEP_SECONDS
+            while len(self._moved) > MOVED_KEEP_MAX:
+                self._moved.popitem(last=False)
+        self._remove(old, now)
+
+    def _remove(self, session: _Session, now: float) -> None:
+        if self._sessions.get(session.peer) is not session:
+            return
+        del self._sessions[session.peer]
+        if session.token is not None:
+            self._tokens.pop(session.token, None)
+        person = session.person
+        if person.session is session:
+            person.session = None
+        self.v += 1
+        gone = {"peer": session.peer, "by": person.by, "name": person.name, "sid": person.sid}
+        self._left.append(_Left(self.v, now, session.peer, compact_json({**gone, "presence": {}})))
+
+    def _patch(self, session: _Session, patch: object, now: float) -> None:
+        if not session.patches.take(now):
+            self.tally.dropped += 1
+            return
+        result = apply_patch(
+            session.presence, patch, sid=session.person.sid, says=session.says, now=now
+        )
+        self.tally.says_dropped += result.says_dropped
+        if result.presence is None:
+            self.tally.dropped += 1
+            return
+        if not result.changed:
+            return
+        session.presence = result.presence
+        session.cached = None
+        self.v += 1
+        session.changed_v = self.v
+
+    def _sweep(self, now: float) -> None:
+        """폴링 만료 · 첫 말 기다림 · 옛 표지 걷기."""
+        for session in list(self._sessions.values()):
+            if session.kind == "poll" and now - session.seen > POLL_EXPIRY_SECONDS:
+                self._remove(session, now)
+                self.tally.expired += 1
+        for sock in self._sockets:
+            if sock.session is None and sock.open and now - sock.opened > JOIN_WAIT_SECONDS:
+                sock.finish(CLOSE_NORMAL)
+        while self._moved and next(iter(self._moved.values())) < now:
+            self._moved.popitem(last=False)
+        while self._left and (
+            now - self._left[0].at > LEFT_KEEP_SECONDS or len(self._left) > LEFT_KEEP_MAX
+        ):
+            self._floor = self._left.popleft().v
+
+    # ----------------------------------------------------------------- 차이
+    def _parts(self, since: int) -> _Parts:
+        if since < self._floor or since > self.v:
+            everyone = [(session, session.peer_json()) for session in self._sessions.values()]
+            return _Parts(everyone, [], [], True)
+        joined: list[tuple[_Session, str]] = []
+        updated: list[tuple[_Session, str]] = []
+        for session in self._sessions.values():
+            if session.joined_v > since:
+                joined.append((session, session.peer_json()))
+            elif session.changed_v > since:
+                updated.append((session, session.peer_json()))
+        left = [item for item in self._left if item.v > since]
+        return _Parts(joined, updated, left, False)
+
+    @staticmethod
+    def _lists(parts: _Parts, me: _Session | None) -> tuple[str, str, str]:
+        def keep(items: list[tuple[_Session, str]]) -> str:
+            return ",".join(text for session, text in items if session is not me)
+
+        mine = me.peer if me is not None else None
+        left = ",".join(item.text for item in parts.left if item.peer != mine)
+        return keep(parts.joined), keep(parts.updated), left
+
+    def _others(self, me: _Session) -> str:
+        return ",".join(s.peer_json() for s in self._sessions.values() if s is not me)
+
+    # ----------------------------------------------------------------- 틱
+    def tick(self) -> None:
+        """틱 한 번 — 만료를 걷고 웹소켓마다 바뀐 것을 한 말로 묶어 보낸다(없으면 안 보냄)."""
+        now = self.now()
+        if not community_enabled():
+            self._shut(CLOSE_POLICY)
+            return
+        self._sweep(now)
+        if self.v == self._tick_v:
+            return
+        cache: dict[int, _Parts] = {}
+        for sock in list(self._sockets):
+            me = sock.session
+            if me is None or not sock.open or sock.seen_v >= self.v:
+                continue
+            parts = cache.get(sock.seen_v)
+            if parts is None:
+                parts = cache[sock.seen_v] = self._parts(sock.seen_v)
+            joined, updated, left = self._lists(parts, me)
+            sock.seen_v = self.v
+            if joined or updated or left:
+                sock.offer(
+                    f'{{"t":"peers","v":{self.v},"joined":[{joined}],'
+                    f'"updated":[{updated}],"left":[{left}]}}'
+                )
+        self._tick_v = self.v
+
+    def _shut(self, code: int) -> None:
+        for sock in self._sockets:
+            sock.finish(code)
+        for session in list(self._sessions.values()):
+            self._remove(session, self.now())
+
+    def ensure_ticker(self) -> None:
+        """틱 작업을 세운다(이미 이 루프에서 돌면 그대로) — `autotick` 이 거짓이면 세우지 않는다."""
+        if not self.autotick:
+            return
+        loop = asyncio.get_running_loop()
+        task = self._ticker
+        if task is not None and not task.done() and task.get_loop() is loop:
+            return
+        self._ticker = loop.create_task(self._run_ticks())
+
+    async def _run_ticks(self) -> None:
+        while self._sockets:
+            await self._sleep(TICK_SECONDS)
+            try:
+                self.tick()
+            except Exception as error:  # noqa: BLE001 — 틱 하나가 넘어져도 마을은 선다
+                _log_failure("틱", error)
+
+    # ----------------------------------------------------------------- 웹소켓
+    def open_socket(self, person: str | None) -> _Socket | None:
+        """받기 전 연결 하나 — 열린 것이 상한이면 None(받기 전에 닫는다)."""
+        if len(self._sockets) >= SOCKET_LIMIT:
+            self.tally.overflow += 1
+            return None
+        sock = _Socket(person, self.now())
+        self._sockets.add(sock)
+        return sock
+
+    def socket_message(self, sock: _Socket, text: str) -> None:
+        """손님이 보낸 말 하나."""
+        if not sock.open:
+            return
+        now = self.now()
+        if len(text) > MAX_FRAME_BYTES or len(text.encode("utf-8", "replace")) > MAX_FRAME_BYTES:
+            self.tally.dropped += 1
+            return
+        try:
+            message = parse_json(text)
+        except (ValueError, RecursionError):
+            message = None
+        if not isinstance(message, dict):
+            if sock.session is None:
+                self._refuse(sock, _Refusal(BAD_REQUEST))
+            else:
+                self.tally.dropped += 1
+            return
+        kind = message.get("t")
+        session = sock.session
+        if session is None:
+            if kind == "join":
+                self._socket_join(sock, message, now)
+            else:
+                self._refuse(sock, _Refusal(BAD_REQUEST))
+            return
+        if kind == "p":
+            self._patch(session, message.get("patch"), now)
+        elif kind == "ping":
+            sock.offer(_PONG)
+        else:
+            self.tally.dropped += 1
+
+    def _refuse(self, sock: _Socket, refusal: _Refusal) -> None:
+        say = {
+            "t": "refuse",
+            "code": refusal.code,
+            "message": MESSAGES[refusal.message_key or refusal.code],
+        }
+        sock.finish(CLOSE_REFUSED, compact_json(say))
+
+    def _socket_join(self, sock: _Socket, message: Mapping[str, Any], now: float) -> None:
+        key = sock.person
+        if key is None:
+            device = device_key(message.get("key"))
+            if device is None:
+                self._refuse(sock, _Refusal(BAD_REQUEST))
+                return
+            key = _person_key("dev", device)
+        self._sweep(now)
+        if not sock.open:
+            return
+        result = self._join(key, message.get("name"), "ws", message.get("fellback") is True, now)
+        if isinstance(result, _Refusal):
+            self._refuse(sock, result)
+            return
+        sock.session = result
+        sock.seen_v = self.v
+        sock.offer(
+            f'{{"t":"welcome","instance":"{self.instance}","me":{result.peer_json()},'
+            f'"v":{self.v},"peers":[{self._others(result)}]}}'
+        )
+
+    def socket_closed(self, sock: _Socket, code: int | None) -> None:
+        """연결 끝 — 셈을 적고 그 세션을 내보낸다(`left`)."""
+        if sock not in self._sockets:
+            return
+        self._sockets.discard(sock)
+        now = self.now()
+        if sock.slow:
+            self.tally.slow += 1
+        else:
+            closed = sock.close_code if sock.close_code is not None else code
+            self.tally.closes[closed if closed is not None else 1006] += 1
+        if sock.session is not None:
+            self.tally.longest = max(self.tally.longest, now - sock.opened)
+            self._remove(sock.session, now)
+
+    # ----------------------------------------------------------------- 폴링
+    def status(self) -> str:
+        self._sweep(self.now())
+        online = len(self._sessions)
+        return compact_json(
+            {
+                "enabled": True,
+                "online": online,
+                "full": online >= MAX_SESSIONS,
+                "instance": self.instance,
+            }
+        )
+
+    def join_poll(self, key: str, body: Mapping[str, Any]) -> Reply:
+        now = self.now()
+        self._sweep(now)
+        result = self._join(key, body.get("name"), "poll", body.get("fellback") is True, now)
+        if isinstance(result, _Refusal):
+            return _no(result.code, result.message_key)
+        token = secrets.token_urlsafe(24)
+        result.token = token
+        self._tokens[token] = result
+        return _ok(
+            f'{{"session":"{token}","instance":"{self.instance}","me":{result.peer_json()},'
+            f'"v":{self.v},"peers":[{self._others(result)}]}}'
+        )
+
+    def _poll_session(self, key: str | None, token: object) -> _Session | _Refusal:
+        if not isinstance(token, str):
+            return _Refusal(NO_SESSION)
+        session = self._tokens.get(token)
+        if session is None:
+            return _Refusal(MOVED if token in self._moved else NO_SESSION)
+        if key is not None and session.person.key != key:
+            return _Refusal(NO_SESSION)
+        return session
+
+    def sync(self, key: str | None, body: Mapping[str, Any]) -> Reply:
+        now = self.now()
+        self._sweep(now)
+        session = self._poll_session(key, body.get("session"))
+        if isinstance(session, _Refusal):
+            return _no(session.code)
+        session.seen = now
+        if body.get("patch") is not None:
+            self._patch(session, body.get("patch"), now)
+        since = body.get("since")
+        parts = self._parts(since if isinstance(since, int) and not isinstance(since, bool) else -1)
+        joined, updated, left = self._lists(parts, session)
+        return _ok(
+            f'{{"instance":"{self.instance}","v":{self.v},"joined":[{joined}],'
+            f'"updated":[{updated}],"left":[{left}]}}'
+        )
+
+    def leave(self, key: str | None, body: Mapping[str, Any]) -> Reply:
+        now = self.now()
+        session = self._poll_session(key, body.get("session"))
+        if isinstance(session, _Session):
+            self._remove(session, now)
+        token = body.get("session")
+        if isinstance(token, str):
+            self._moved.pop(token, None)
+        return _ok("{}")
+
+    # ----------------------------------------------------------------- 셈
+    def snapshot(self) -> dict[str, Any]:
+        """재기 셈(계약 7절) — 낱말 · 수 · 초만(이름 · 주소 · 사람 열쇠 없음)."""
+        now = self.now()
+        ws = sum(1 for s in self._sessions.values() if s.kind == "ws")
+        living = [now - sock.opened for sock in self._sockets if sock.session is not None]
+        closes = {str(code): self.tally.closes.get(code, 0) for code in COUNTED_CLOSES}
+        other = sum(n for code, n in self.tally.closes.items() if code not in COUNTED_CLOSES)
+        return {
+            "enabled": community_enabled(),
+            "ws": ws,
+            "poll": len(self._sessions) - ws,
+            "peak": self.tally.peak,
+            "full": self.tally.full,
+            "fellback": self.tally.fellback,
+            "closes": closes,
+            "other_closes": other,
+            "slow": self.tally.slow,
+            "expired": self.tally.expired,
+            "dropped": self.tally.dropped,
+            "says_dropped": self.tally.says_dropped,
+            "overflow": self.tally.overflow,
+            "longest_ws_seconds": int(max([self.tally.longest, *living])),
+        }
+
+
+_HUB: Hub = Hub()
+
+
+def current() -> Hub:
+    """이 프로세스의 마을."""
+    return _HUB
+
+
+def reset(
+    *, clock: Clock = time.monotonic, sleep: Sleep = asyncio.sleep, autotick: bool = True
+) -> Hub:
+    """마을을 새로 세운다(시험 · 시계 주입)."""
+    global _HUB
+    _HUB = Hub(clock=clock, sleep=sleep, autotick=autotick)
+    return _HUB
+
+
+# --------------------------------------------------------------------------- 신원
+def _same_origin(headers: Mapping[str, str], cfg: SsoConfig) -> bool:
+    """Origin 이 요청 Host(또는 공개 주소)와 같은가 — 통합인증 꺼짐의 출처 확인."""
+    origin = headers.get("origin")
+    if not origin:
+        return False
+    if origin_allowed(origin, cfg):
+        return True
+    host = (headers.get("host") or "").strip().lower()
+    try:
+        parts = urlsplit(origin)
+    except ValueError:
+        return False
+    return bool(host) and parts.scheme in ("http", "https") and parts.netloc.lower() == host
+
+
+@dataclass(frozen=True)
+class _Who:
+    key: str | None
+    refusal: str | None = None
+
+
+def _who(scope: Scope, body: Mapping[str, Any] | None, *, write: bool) -> _Who:
+    """창구 요청의 사람 — 켜짐은 문지기 신원, 꺼짐은 출처 확인 + (들어올 때) 기기 열쇠."""
+    cfg = runtime.config()
+    if cfg.mode is SsoMode.ON:
+        identity = identity_gate.gate_identity(scope)
+        if identity is None:
+            return _Who(None, LOGIN_REQUIRED)
+        return _Who(_person_key("id", identity.loginid))
+    if cfg.mode is not SsoMode.OFF:
+        return _Who(None, UNAVAILABLE)
+    if write and not _same_origin(request_headers(scope), cfg):
+        return _Who(None, CROSS_ORIGIN)
+    if body is None:
+        return _Who(None)
+    device = device_key(body.get("key"))
+    if device is None:
+        return _Who(None, BAD_REQUEST)
+    return _Who(_person_key("dev", device))
+
+
+def _socket_person(scope: Scope) -> tuple[str | None, bool]:
+    """웹소켓 손님 — (켜짐의 사람 열쇠 또는 None, 받을 수 있나)."""
+    cfg = runtime.config()
+    if cfg.mode is SsoMode.ON:
+        identity = identity_gate.gate_identity(scope)
+        if identity is None:
+            return None, False
+        return _person_key("id", identity.loginid), True
+    if cfg.mode is SsoMode.OFF:
+        return None, _same_origin(request_headers(scope), cfg)
+    return None, False
+
+
+# --------------------------------------------------------------------------- 창구
+async def _read_body(request: Request) -> Mapping[str, Any] | str:
+    """본문 JSON 칸 — 꼴이 어긋나면 거절 코드."""
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.strip().isdigit() and int(declared) > MAX_BODY_BYTES:
+        return TOO_LARGE
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_BODY_BYTES:
+            return TOO_LARGE
+        chunks.append(chunk)
+    try:
+        body = parse_json(b"".join(chunks).decode("utf-8"))
+    except (ValueError, RecursionError):
+        return BAD_REQUEST
+    return body if isinstance(body, dict) else BAD_REQUEST
+
+
+def _response(reply: Reply) -> Response:
+    status, text = reply
+    return Response(text, status_code=status, media_type="application/json")
+
+
+async def _status(request: Request) -> Reply:
+    if request.method not in ("GET", "HEAD"):
+        return _no(METHOD_REFUSED)
+    if not community_enabled():
+        return _no(OFF)
+    return _ok(current().status())
+
+
+async def _post(request: Request, kind: Literal["join", "sync", "leave"]) -> Reply:
+    if request.method != "POST":
+        return _no(METHOD_REFUSED)
+    if not community_enabled():
+        return _no(OFF)
+    body = await _read_body(request)
+    if isinstance(body, str):
+        return _no(body)
+    who = _who(request.scope, body if kind == "join" else None, write=True)
+    if who.refusal is not None:
+        return _no(who.refusal)
+    hub = current()
+    if kind == "join":
+        assert who.key is not None
+        return hub.join_poll(who.key, body)
+    if kind == "sync":
+        return hub.sync(who.key, body)
+    return hub.leave(who.key, body)
+
+
+async def _join_endpoint(request: Request) -> Reply:
+    return await _post(request, "join")
+
+
+async def _sync_endpoint(request: Request) -> Reply:
+    return await _post(request, "sync")
+
+
+async def _leave_endpoint(request: Request) -> Reply:
+    return await _post(request, "leave")
+
+
+class _Endpoint:
+    """http 처리기 하나(순수 ASGI — 경로 표가 함수로 오해하지 않게 객체로 둔다)."""
+
+    def __init__(self, handler: Callable[[Request], Awaitable[Reply]]) -> None:
+        self.handler = handler
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        request = Request(scope, receive)
+        try:
+            reply = await self.handler(request)
+        except ClientDisconnect:
+            return
+        except Exception as error:  # noqa: BLE001 — 손님 값이 든 오류 글을 내보내지 않는다
+            _log_failure("창구", error)
+            reply = _no(FAILED)
+        await _response(reply)(scope, receive, send)
+
+
+async def _close_before_accept(send: Send) -> None:
+    await send({"type": "websocket.close", "code": CLOSE_POLICY, "reason": ""})
+
+
+async def _read_socket(hub: Hub, sock: _Socket, receive: Receive) -> int:
+    while True:
+        message = await receive()
+        kind = message.get("type")
+        if kind == "websocket.disconnect":
+            code = message.get("code")
+            return code if isinstance(code, int) else 1005
+        if kind != "websocket.receive":
+            continue
+        text = message.get("text")
+        if not isinstance(text, str):
+            try:
+                text = bytes(message.get("bytes") or b"").decode("utf-8")
+            except UnicodeDecodeError:
+                hub.tally.dropped += 1
+                continue
+        hub.socket_message(sock, text)
+
+
+async def _write_socket(sock: _Socket, wake: asyncio.Event, send: Send) -> None:
+    while True:
+        while sock.outbox:
+            await send({"type": "websocket.send", "text": sock.outbox.popleft()})
+        if sock.close_code is not None:
+            await send({"type": "websocket.close", "code": sock.close_code, "reason": ""})
+            return
+        wake.clear()
+        await wake.wait()
+
+
+class _SocketEndpoint:
+    """웹소켓 처리기(순수 ASGI) — 받기 전 확인(끄개 · 신원 · 출처 · 상한) 뒤 읽기 · 쓰기 작업 둘."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        hub = current()
+        if not community_enabled():
+            await _close_before_accept(send)
+            return
+        person, allowed = _socket_person(scope)
+        sock = hub.open_socket(person) if allowed else None
+        if sock is None:
+            await _close_before_accept(send)
+            return
+        code: int | None = None
+        try:
+            code = await self._serve(hub, sock, receive, send)
+        finally:
+            hub.socket_closed(sock, code)
+
+    @staticmethod
+    async def _serve(hub: Hub, sock: _Socket, receive: Receive, send: Send) -> int | None:
+        first: Message = await receive()
+        if first.get("type") != "websocket.connect":
+            return 1006
+        await send({"type": "websocket.accept"})
+        wake = asyncio.Event()
+        reader = asyncio.ensure_future(_read_socket(hub, sock, receive))
+        writer = asyncio.ensure_future(_write_socket(sock, wake, send))
+        sock.wake = wake.set
+        sock.abort = writer.cancel
+        hub.ensure_ticker()
+        try:
+            await asyncio.wait({reader, writer}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            sock.wake = _nothing
+            sock.abort = _nothing
+            reader.cancel()
+            writer.cancel()
+            results = await asyncio.gather(reader, writer, return_exceptions=True)
+        code, written = results
+        # 쓰기가 끊긴 연결(손님이 먼저 떠남 — OSError)은 오류가 아니다. 읽기 쪽 오류는 결함이다.
+        for result in (code, None if isinstance(written, OSError) else written):
+            if isinstance(result, Exception):
+                _log_failure("웹소켓", result)
+                if sock.open:
+                    sock.close_code = CLOSE_FAILED
+        return code if isinstance(code, int) else None
+
+
+def routes(wrap: Callable[[ASGIApp], ASGIApp]) -> list[BaseRoute]:
+    """커뮤니티 경로 다섯(http 넷 · 웹소켓 하나) — `wrap` 은 창구 공통 머리(`ApiHeaders`)."""
+    return [
+        Route(STATUS_PATH, wrap(_Endpoint(_status))),
+        Route(JOIN_PATH, wrap(_Endpoint(_join_endpoint))),
+        Route(SYNC_PATH, wrap(_Endpoint(_sync_endpoint))),
+        Route(LEAVE_PATH, wrap(_Endpoint(_leave_endpoint))),
+        WebSocketRoute(SOCKET_PATH, wrap(_SocketEndpoint())),
+    ]
