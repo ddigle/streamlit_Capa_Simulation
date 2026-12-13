@@ -489,10 +489,15 @@ def test_only_shortage_takes_the_verdict_shape(
 def test_decimal_counts_with_a_unit_are_not_months(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """YY.MM 꼴이어도 뒤에 단위 글자(대 · % · 개 · 배)가 붙은 소수 값은 달로 굵게 하지 않는다."""
+    """YY.MM 꼴이어도 뒤에 단위 글자(대 · % · 개 · 배)가 붙은 소수 값은 달로 굵게 하지 않는다 —
+    「YY.MM대비」 는 달이다."""
     month = seeded.note.months[1]
-    text = f"가용 12.05대 · 소요 32.10대 · 12.10개 · 12.05배 · {month} 계획"
-    assert _marks_of(seeded, monkeypatch, text) == [("bold", month, None)]
+    text = f"가용 12.05대 · 소요 32.10대 · 12.10개 · 12.05배 · {month} 계획 · {month}대비 +6%"
+    assert _marks_of(seeded, monkeypatch, text) == [
+        ("bold", month, None),
+        ("bold", month, None),
+        ("bold", "+6%", None),
+    ]
 
 
 def test_dates_around_a_month_are_neither_linked_nor_marked(

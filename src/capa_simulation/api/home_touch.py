@@ -307,9 +307,10 @@ def _bottleneck_month_roles(data: list[Mapping[str, Any]]) -> list[tuple[str, in
 SUMMARY_LINK_ORDER: Final = (("key", "key_process"), ("bn", "bottleneck"), ("lob", "lob"))
 SUMMARY_VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
 # 달 꼴 YY.MM — 앞뒤에 숫자 · 점이 이어지면 날짜(「2026.12」 · 「26.12.31」), 뒤에 단위 글자가
-# 붙으면 소수 값(「12.05대」 · 「32.10%」 · 「12.10개」 · 「12.05배」)이라 달이 아니다.
+# 붙으면 소수 값(「12.05대」 · 「32.10%」 · 「12.10개」 · 「12.05배」)이라 달이 아니다(「26.12대비」
+# 는 달).
 _SUMMARY_MONTH: Final = re.compile(
-    r"(?<![0-9.])[0-9]{2}\.(?:0[1-9]|1[0-2])(?![0-9%대개배]|\.[0-9])"
+    r"(?<![0-9.])[0-9]{2}\.(?:0[1-9]|1[0-2])(?![0-9%개배]|대(?!비)|\.[0-9])"
 )
 _SUMMARY_GAP: Final = re.compile(r"[ \u00a0]+")
 _SUMMARY_PERCENT: Final = re.compile(r"(?<![0-9A-Za-z.])[+\-\u2212]?[0-9]+(?:\.[0-9]+)?%")
