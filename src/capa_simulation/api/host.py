@@ -9,6 +9,9 @@
 - `/_stcore/script-health-check` GET · HEAD — 위와 같은 200 `ok`. 지금 앱(스크립트 상태 검사 꺼짐)은
   이 주소를 모르는 화면 주소로 보아 200 을 낸다 — C-DEP 상태 검사가 이 주소를 물어도 입구 칸을 넣은
   뒤 같은 코드가 나게 둔다(그 밖의 `/_stcore/…` 는 그대로 404).
+- `/api/v1/community/…` — 커뮤니티 허브(`api.community` — http 넷 · websocket 하나). 창구 묶음
+  앞에 두고 창구 공통 머리로만 감싼다 — 창구 묶음 안 감싸개(편집본 수명 · 설비 쌍 · 무거운 계산
+  문)를 지나지 않고, 묶음이 websocket 을 받기 전에 닫지 않게.
 - `/api/v1/…` — 창구(`api.app`). 그 밖의 `/api/…` 도 JSON 404.
 - `/assets/…` — 빌드 결과물의 지문 이름 파일. 1년 캐시, 없으면 진짜 404.
 - `/app/static/…` — 저장소 `static/`(글꼴 · 가이드 예시판 — 지금 주소 그대로).
@@ -81,7 +84,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from starlette.websockets import WebSocket
 
 from capa_simulation import settings
-from capa_simulation.api import heavy_gate, session_gate
+from capa_simulation.api import community, heavy_gate, session_gate
 from capa_simulation.api.app import (
     ALL_METHODS,
     API_HEADERS,
@@ -653,6 +656,8 @@ def build_host(
     routes: list[BaseRoute] = [
         Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),
         Route(SCRIPT_HEALTH_PATH, health, methods=["GET", "HEAD"]),
+        # 커뮤니티 허브 — 창구 묶음 앞(모듈 설명 경로 표).
+        *community.routes(ApiHeaders),
         # 창구가 처리 못 한 오류는 봉투 500 으로(UnhandledGate — 바깥 틀이 화면 멈춤 판을 세운다).
         Mount(API_PREFIX, app=ApiHeaders(UnhandledGate(api))),
         Route("/api/{rest:path}", api_not_found, methods=ALL_METHODS),
