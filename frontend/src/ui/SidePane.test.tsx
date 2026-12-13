@@ -98,10 +98,13 @@ describe('공용 옆 판 그릇', () => {
     const rail = screen.getByRole('button', { name: '오른쪽 칸 펼치기 — 산출 근거' })
     expect(screen.getByTestId('band-end').contains(rail)).toBe(true)
     expect(rule('.capa-side-frame[data-folded][data-rail-out]')['padding-top']).toBe('0')
+    rail.focus()
     fireEvent.click(rail)
     expect(frame.hasAttribute('data-folded')).toBe(false)
     expect(screen.getByTestId('band-end').childElementCount).toBe(0)
     expect(container.querySelector('[data-key=t_body]')).not.toBeNull()
+    // 단추가 바깥 자리 → 칸 머리로 옮겨 서도 초점은 그 단추를 따라간다(키보드로 편 사람이 본문 맨 앞으로 떨어지지 않게).
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '오른쪽 칸 접기' }))
   })
 
   it('← → 로 폭을 바꾸고(24px 씩, 360px · 40% ~ 760px · 60%) 그 폭이 이 브라우저에 남는다', () => {

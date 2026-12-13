@@ -2,7 +2,7 @@
 // 설비 마스터 두 칸 틀(screens/available_equipment_status/MasterSide.tsx MasterFrame — 지금 side_panel.split_frame 꼴)을 떼어 공용으로 둔 것이다.
 // 그 화면은 지금 DOM · 이름(eqm-*) · 저장 칸 그대로 이 그릇을 부르고(꼴 바뀜 0), 공정 Capa 상세 「산출 근거」 옆 판은 공용 이름(capa-side-* —
 // ui/sidePane.css)으로 부른다. 폭은 360px · 40% 와 760px · 60% 사이(지금 SIDE_MIN · SIDE_MAX), 처음 폭은 옛 7:3 의 오른쪽(30% − 28px).
-import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import './sidePane.css'
 
@@ -137,15 +137,25 @@ export function SidePane(props: {
   const stacked = useStacked(props.stackMedia)
   const folded = props.folded && !stacked
   const railOut = folded && props.railSlot ? props.railSlot : null
+  // 접기 단추가 바깥 자리 ↔ 칸 머리로 옮겨 서면(다른 단추가 됨) 눌러 둔 초점을 새 단추로 옮긴다 — 키보드로 편 사람이 문서 맨 앞으로 떨어지지 않게.
+  const foldRef = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    if (foldRef.current && document.activeElement !== foldRef.current) foldRef.current.focus()
+  })
   const foldButton = (
     // 지금 side_panel splitter.js — 편 동안 「›」 접기 단추(28×28), 접힌 동안 영역 오른쪽 위에 뜬 「<지금 칸 이름>」 펴기 단추(ess-rail).
     <button
+      ref={foldRef}
       type="button"
       className={folded ? `${names.fold} ${names.rail}` : names.fold}
       title={folded ? '오른쪽 칸 펼치기' : '오른쪽 칸 접기'}
       aria-label={folded ? `오른쪽 칸 펼치기 — ${props.railLabel}` : '오른쪽 칸 접기'}
       aria-expanded={!folded}
-      onClick={() => {
+      onClick={(event) => {
+        refocus.current = document.activeElement === event.currentTarget
         props.onFold(!props.folded)
         writeSideHeld(props.store, { width: widthRef.current, folded: !props.folded })
       }}
