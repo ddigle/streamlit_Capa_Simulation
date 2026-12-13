@@ -155,8 +155,8 @@ def _sync_status(**changes: Any) -> Any:
 def test_the_sync_section_counts_the_next_try_on_the_workers_clock(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """「다음 시도 n초 뒤」 는 일꾼 시계(단조 시계)로 센다 — 지금 화면 `_render_body` 와 같다. 벽시계로
-    세면 다음 시도가 늘 「0초 뒤」 다."""
+    """「다음 시도 n초 뒤」 는 일꾼 시계(단조 시계)로 센다 — 지금 화면 `_render_body` 와 같다.
+    벽시계로 세면 다음 시도가 늘 「0초 뒤」 다."""
     import time as clock
 
     from capa_simulation import object_sync_worker
@@ -178,8 +178,8 @@ def test_the_sync_section_counts_the_next_try_on_the_workers_clock(
 def test_the_sync_section_carries_the_copy_text_of_the_screen(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """「DB 동기화」 펼침의 「복사」 글 — 지금 화면 `_render_body` 와 같은 제목(판정 · CI/CD 판정 낱말)과
-    평문 줄이다."""
+    """「DB 동기화」 펼침의 「복사」 글 — 지금 화면 `_render_body` 와 같은 제목(판정 · CI/CD 판정
+    낱말)과 평문 줄이다."""
     from capa_simulation import object_sync_worker
     from capa_simulation.api import data_place
     from capa_simulation.components import object_sync_status
