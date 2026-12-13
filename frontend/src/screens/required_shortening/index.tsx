@@ -19,6 +19,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { ValueBand } from '../../ui/ValueBand.tsx'
 import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
@@ -46,7 +47,7 @@ import {
 } from './api.ts'
 import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, ProcessPicker, write, type LevelField } from './dialogs.tsx'
 import { QualDialog } from './qual.tsx'
-import { CumulativeStrip, Expander, Help, Kpis, Lob, MONTHS_GROUP, ProcessCard, StripErrorSlot } from './parts.tsx'
+import { CumulativeStrip, Expander, Help, Lob, MONTHS_GROUP, ProcessCard, StripErrorSlot } from './parts.tsx'
 import { UpehControls } from './upeh.tsx'
 import {
   ProgressCard,
@@ -336,36 +337,48 @@ export default function RequiredShortening() {
         <DataErrorMark code="RS-01" text={progressError.mark} next={progressError.next} dataKey={null} />
       ) : null}
       {progressSummary ? <ProgressSummaryView summary={progressSummary} /> : null}
-      {kpis ? <Kpis items={kpis.items} /> : null}
-      {downloads ? (
-        // 내려받기 · 기준선 저장 줄 — 지금 앱은 계산 앞에 다시 그려 다시 읽는 동안에도 진하다(.capa-stale-keep).
-        <div className="shk-toolbar capa-stale-keep" data-key="shk-toolbar">
-          <Downloads
-            label={downloads.label}
-            items={downloads.items.map((item) => ({ ...item, href: fileHref(source, ask, item.key) }))}
-          />
-          {baselines && save ? (
-            <BaselineSave
-              baselines={baselines}
-              refusal={save.refusal}
-              token={save.token}
-              query={query}
-              notify={notify}
-              onSaved={() => void refresh()}
-            />
-          ) : null}
-          {baselines?.selected && baselines.canSave ? (
-            <BaselineDelete
-              selected={baselines.selected}
-              notify={notify}
-              onDeleted={() => {
-                patch({ compare: null, compareName: null })
-                void refresh()
-              }}
-            />
-          ) : null}
-          {basis ? <span className="shk-basis">{basis.text}</span> : null}
-        </div>
+      {kpis || downloads ? (
+        // 요약 넷 · 작업 단추는 한 줄 값 띠(D3-Q5 줄 2 move) — 단추는 띠 오른쪽 끝. 지금 앱은 작업 줄을 계산 앞에 다시 그려 다시 읽는
+        // 동안에도 진하다(.capa-stale-keep) — 값 칸만 흐린다.
+        <ValueBand
+          items={kpis?.items ?? []}
+          label="필요 단축 일정 요약"
+          dataKey="shk-band"
+          className="shk-band capa-stale-keep"
+          stale={staleMark(view)}
+          actions={
+            downloads ? (
+              <>
+                <Downloads
+                  label={downloads.label}
+                  items={downloads.items.map((item) => ({ ...item, href: fileHref(source, ask, item.key) }))}
+                />
+                {baselines && save ? (
+                  <BaselineSave
+                    baselines={baselines}
+                    refusal={save.refusal}
+                    token={save.token}
+                    query={query}
+                    notify={notify}
+                    onSaved={() => void refresh()}
+                  />
+                ) : null}
+                {baselines?.selected && baselines.canSave ? (
+                  <BaselineDelete
+                    selected={baselines.selected}
+                    notify={notify}
+                    onDeleted={() => {
+                      patch({ compare: null, compareName: null })
+                      void refresh()
+                    }}
+                  />
+                ) : null}
+                {/* 기준 값 글은 계획 · LOB 요약 제목 줄 끝(D3-Q5 줄 3) — 그 요약이 없는 회차만 띠 끝에. */}
+                {basis && !lob ? <span className="shk-basis">{basis.text}</span> : null}
+              </>
+            ) : null
+          }
+        />
       ) : null}
 
       {progressNote ? <ProgressNoteLine note={progressNote} /> : null}
@@ -455,7 +468,7 @@ export default function RequiredShortening() {
         </Expander>
       ) : null}
 
-      {lob ? <Lob lob={lob} /> : null}
+      {lob ? <Lob lob={lob} basis={basis?.text ?? null} /> : null}
       {listEmpty ? <p className="shk-caption">{listEmpty}</p> : null}
       {notice ? (
         <div className="shk-highlight-notice" data-key="equipment_shortening_highlight_notice">

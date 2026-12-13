@@ -190,11 +190,6 @@
 }
 
 /* ---------------------------------------------------------------- KPI · 패널 · 표 */
-.shk-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-}
 .shk-kpi {
   background: var(--capa-surface);
   border: 1px solid var(--capa-border);
@@ -204,10 +199,6 @@
   flex-direction: column;
   gap: 2px;
   color: var(--capa-text);
-}
-/* 요약 넷은 공용 KPI 칸(.capa-metric — 바탕 없음)으로 그리되 바탕은 이 화면 칸 꼴 그대로(지금 .shk-kpi — 어두운 테마 surface). */
-.shk-kpis > .capa-metric {
-  background: var(--capa-surface);
 }
 .shk-kpi-label {
   font-size: 12px;
@@ -229,6 +220,13 @@
   flex-direction: column;
   gap: 10px;
   color: var(--capa-text);
+}
+/* 계획 · LOB 요약 제목 줄 — 제목 · 오른쪽 끝 기준 값 작은 글(D3-Q5 줄 3 · UI-TXT-04). */
+.shk-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
 }
 .shk-title {
   display: flex;
@@ -757,6 +755,7 @@
 
 /* 작업 줄 · 팝오버 단추는 지금 st.popover · st.button 처럼 보통 굵기다. */
 .shk-toolbar .capa-button,
+.shk-band .capa-button,
 .shk-popover > .capa-button,
 .shk-cum-line > .capa-button {
   font-weight: 400;

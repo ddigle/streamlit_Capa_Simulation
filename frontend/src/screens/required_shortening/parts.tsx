@@ -4,7 +4,7 @@
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { KpiCard, Sparkline } from '../../ui/KpiCard.tsx'
+import { Sparkline } from '../../ui/KpiCard.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
@@ -70,17 +70,6 @@ function ChipView(props: { chip: Chip | null | undefined }) {
   )
 }
 
-/** 요약 넷 — 겉꼴만 공용 KPI 칸(개편 views-19 — 라벨 · 값만 그대로, 회색 줄 · 판정 글자 없음). */
-export function Kpis(props: { items: { label: string; value: string }[] }) {
-  return (
-    <section className="shk-kpis" aria-label="필요 단축 일정 요약" data-key="shk-kpis">
-      {props.items.map((item) => (
-        <KpiCard key={item.label} item={{ label: item.label, value: item.value }} />
-      ))}
-    </section>
-  )
-}
-
 function MonthHead(props: { months: string[]; first: string }) {
   return (
     <>
@@ -108,11 +97,18 @@ function LobCellView(props: { cell: LobCell; bn: boolean }) {
   )
 }
 
-export function Lob(props: { lob: { title: string; months: string[]; rows: (GridRow & { cells: LobCell[] })[]; error: string | null } }) {
+/** 계획 · LOB 요약 — 제목 줄 끝 작은 글은 화면 기준 값(「Static 역산 가용(환산) · 오늘 …」 — D3-Q5 줄 3 move · UI-TXT-04). */
+export function Lob(props: {
+  lob: { title: string; months: string[]; rows: (GridRow & { cells: LobCell[] })[]; error: string | null }
+  basis?: string | null | undefined
+}) {
   const { lob } = props
   return (
     <section className="shk-panel" aria-label={lob.title} data-key="shk-lob">
-      <h2 className="shk-title">{lob.title}</h2>
+      <div className="shk-title-row">
+        <h2 className="shk-title">{lob.title}</h2>
+        {props.basis ? <span className="shk-basis">{props.basis}</span> : null}
+      </div>
       <div className="shk-scroll" {...MONTHS_SCROLL}>
         <div className="shk-grid" style={gridStyle(lob.months.length)}>
           <MonthHead months={lob.months} first="월" />

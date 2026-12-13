@@ -34,11 +34,13 @@ export function ValueBand(props: {
   /** 띠 오른쪽 끝 작업 단추(내려받기 ▾ · 기준선 저장 ▾ …). */
   actions?: ReactNode
   className?: string | undefined
+  /** 다시 읽는 동안 값 칸만 흐림(ui/stale.ts 표지) — 띠 자체를 진하게 두는 화면(작업 단추는 계산 앞에 다시 그림)이 준다. */
+  stale?: 'true' | undefined
 }) {
   return (
     <section className={props.className ? `capa-band ${props.className}` : 'capa-band'} aria-label={props.label} data-key={props.dataKey}>
       {props.items.length ? (
-        <dl className="capa-band-items">
+        <dl className="capa-band-items" data-stale={props.stale}>
           {props.items.map((item) => (
             <div key={item.label} className="capa-band-item" data-tone={item.tone ?? undefined}>
               <dt className="capa-band-label">{item.label}</dt>
