@@ -132,9 +132,9 @@
   background: var(--t-field);
 }
 
-/* 옆 차례 충족 점 — 어둠은 iX 확보 색(부족 점보다 옅게). 밝음은 테두리 진한 색 잇기 그대로. */
-:where(:root[data-kit-theme='ix'][data-theme='dark']) span.capa-rail-dot:where(:not([data-status='shortage'])) {
-  background: var(--t-status-secure);
+/* 옆 차례 충족 점 — 따로 이름(--t-rail-dot): 밝음은 지금 연회색, 어둠은 iX 확보 색(부족 점보다 옅게). 테두리 진한 색 잇기를 따르지 않는다. */
+:where(:root[data-kit-theme='ix']) span.capa-rail-dot:where(:not([data-status='shortage'])) {
+  background: var(--t-rail-dot);
 }
 
 /* 표 머리 — iX: 머리 바탕은 표 바탕(토큰 잇기), 글은 본문 글 색, 아래 선은 머리 밑줄. */

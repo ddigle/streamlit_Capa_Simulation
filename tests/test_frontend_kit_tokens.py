@@ -245,6 +245,22 @@ def test_light_status_tokens_keep_the_current_app_colours() -> None:
         assert light[f"--t-status-{step}-ink"].lower() == str(ink).lower(), step
 
 
+def test_the_rail_met_dot_reads_its_own_name_light_current_dark_secure() -> None:
+    """옆 차례 충족 점은 따로 이름(--t-rail-dot)을 읽는다(보드 MB-JUDGE ② 나).
+
+    밝음은 지금 앱 연회색(BORDER_STRONG), 어둠은 iX 확보 색이다.
+    """
+    from capa_simulation.design.tokens import palette_value
+
+    rule = re.search(r"span\.capa-rail-dot[^{]*\{([^}]*)\}", SKIN.read_text(encoding="utf-8"))
+    assert rule is not None
+    assert set(_USE.findall(rule.group(1))) == {"--t-rail-dot"}
+    source = export.sources()["ix"]
+    current = str(palette_value("light", "BORDER_STRONG")).lower()
+    assert source["light"]["--t-rail-dot"].lower() == current
+    assert source["dark"]["--t-rail-dot"] == source["dark"]["--t-status-secure"]
+
+
 def test_the_danger_button_reads_its_own_names_in_both_themes() -> None:
     """위험 단추는 판정 색과 따로 이름(--t-danger · --t-danger-ink)을 읽는다.
 
