@@ -486,6 +486,15 @@ def test_only_shortage_takes_the_verdict_shape(
     assert kinds == {("경고", "bold"), ("확보", "bold"), ("부족", "verdict")}
 
 
+def test_decimal_counts_with_a_unit_are_not_months(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """YY.MM 꼴이어도 뒤에 단위 글자(대 · % · 개 · 배)가 붙은 소수 값은 달로 굵게 하지 않는다."""
+    month = seeded.note.months[1]
+    text = f"가용 12.05대 · 소요 32.10대 · 12.10개 · 12.05배 · {month} 계획"
+    assert _marks_of(seeded, monkeypatch, text) == [("bold", month, None)]
+
+
 def test_months_inside_links_are_not_marked_again(seeded: Seeded) -> None:
     items = home_blocks(seeded.scene.app)[BLOCK]["items"]
     links = [(item["start"], item["end"]) for item in items if item["kind"] == "link"]

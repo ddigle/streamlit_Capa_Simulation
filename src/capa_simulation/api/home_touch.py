@@ -305,7 +305,11 @@ def _bottleneck_month_roles(data: list[Mapping[str, Any]]) -> list[tuple[str, in
 #   (겹치지 않음 — 굵게는 화면이 링크 글 앞 달에 함께 단다).
 SUMMARY_LINK_ORDER: Final = (("key", "key_process"), ("bn", "bottleneck"), ("lob", "lob"))
 SUMMARY_VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
-_SUMMARY_MONTH: Final = re.compile(r"(?<![0-9.])[0-9]{2}\.(?:0[1-9]|1[0-2])(?![0-9]|\.[0-9])")
+# 달 꼴 YY.MM — 앞뒤에 숫자 · 점이 이어지면 날짜(「2026.12」 · 「26.12.31」), 뒤에 단위 글자가
+# 붙으면 소수 값(「12.05대」 · 「32.10%」 · 「12.10개」 · 「12.05배」)이라 달이 아니다.
+_SUMMARY_MONTH: Final = re.compile(
+    r"(?<![0-9.])[0-9]{2}\.(?:0[1-9]|1[0-2])(?![0-9%대개배]|\.[0-9])"
+)
 _SUMMARY_GAP: Final = re.compile(r"[ \u00a0]+")
 # 이름 · 낱말 바로 뒤에 붙어도 그 이름 · 낱말로 보는 한글 덩이 — 조각을 잇지 않고 덩이 통째로만
 # 맞춘다(「요인」 · 「과다」 · 「라인」 같은 다른 낱말이 조각 둘로 갈려 들지 않게). 하다 · 되다 꼴
