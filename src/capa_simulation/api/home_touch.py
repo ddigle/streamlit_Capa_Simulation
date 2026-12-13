@@ -784,6 +784,132 @@ _LABEL_FITS: Final[Mapping[str, Callable[[Spec, TouchContext], Spec]]] = {
 
 
 # ---- L1 생산계획 LOB 덩이 ----
+# B/N Top 5 기준선(hc-top5 — 2026-12-13 HOME 차트 개선 보드 답 home-top5 메모 「110% 점선은
+# 걷고, 100% 확보율 선만 … 시트내에서 일직선」). 그림 함수는 달마다 그 달 판정 경계(확보 · 경고
+# 둘)로 점선을 긋는다 — 달 예외가 있으면 그 달만 계단이 진다. 새 HOME 은 둘 다 걷고 고정 확보율
+# 100% 선 하나를 달 칸 구간마다 같은 높이로 긋는다(달 예외와 상관없이 한 직선 — 판정은 막대 색이
+# 말한다). 자리는 판정 경계(99.5% — 2026-11-01 결정 「차트 기준선은 판정 경계 자리 · 이름표는
+# 정수」), 이름표는 라벨 칸 오른쪽 끝 「100% ┄」.
+TOP5_REFERENCE_RATIO: Final = 1.0
+TOP5_LABEL_TEXT: Final = "100% ┄"
+LOB_LINE_LABEL_FONT_PX: Final = 12
+# 이름표 오른쪽 끝을 라벨 칸 테두리에서 띄우는 px.
+LOB_LINE_LABEL_INSET_PX: Final = 4
+
+
+def _top5_dot(shape: Mapping[str, Any]) -> bool:
+    """그림 함수의 Top 5 기준 점선(`home_lob_figures.build_lob_summary_figures` 의
+    `threshold_shapes`)."""
+    line = shape.get("line") or {}
+    return (
+        shape.get("type") == "line"
+        and shape.get("xref") == "x2"
+        and shape.get("yref") == "y2"
+        and line.get("dash") == "dot"
+    )
+
+
+def _axis_px(spec: Mapping[str, Any], axis: str, value: float) -> float | None:
+    """축 `axis`(`y2` 꼴)의 값 `value` 자리 — 그림 위 끝에서 px(`home_marks` 와 같은 셈)."""
+    plot = home_marks._Plot.of(spec)
+    found = None if plot is None else plot.axis(axis)
+    if plot is None or found is None:
+        return None
+    return round(plot.y(value, found), 2)
+
+
+def _paper_y(spec: Mapping[str, Any], px: float, width: float) -> float | None:
+    """그림 위 끝에서 `px` 자리의 종이 좌표 y(그림 영역 아래 0 · 위 1)."""
+    plot = home_marks._Plot.of(spec, width=width)
+    if plot is None or plot.plot_height <= 0:
+        return None
+    return 1 - (px - plot.top) / plot.plot_height
+
+
+def month_runs(ctx: TouchContext) -> list[tuple[int, int]]:
+    """월 축에서 이어진 달 칸 구간(끝 포함) — 연 합계 칸에서 끊긴다(그림 함수 기준선과 같은 셈 —
+    `home_lob_figures._contiguous_segments`)."""
+    from capa_simulation.components.home_lob_figures import _contiguous_segments
+
+    totals = ctx.frames.lob().year_totals or {}
+    return _contiguous_segments(
+        [index for index, label in enumerate(ctx.done.month_labels) if label not in totals]
+    )
+
+
+def _line_label(spec: Spec, ctx: TouchContext, px: float | None, text: str) -> Spec:
+    """라벨 그림 오른쪽 끝 `px` 높이에 회색 이름표 하나를 더한 새 사전(`px` 가 없으면 그대로)."""
+    from capa_simulation.design import tokens
+
+    y = None if px is None else _paper_y(spec, px, float(ctx.label_width))
+    if y is None:
+        return {**spec}
+    layout = spec.get("layout") or {}
+    note = {
+        "x": 1,
+        "y": y,
+        "xref": "paper",
+        "yref": "paper",
+        "text": text,
+        "showarrow": False,
+        "xanchor": "right",
+        "yanchor": "middle",
+        "xshift": -LOB_LINE_LABEL_INSET_PX,
+        "font": {
+            "size": LOB_LINE_LABEL_FONT_PX,
+            "color": tokens.TEXT_MUTED,
+            "family": tokens.FONT_FAMILY_NUMERIC,
+        },
+    }
+    return {**spec, "layout": {**layout, "annotations": [*(layout.get("annotations") or []), note]}}
+
+
+def top5_reference(spec: Spec, ctx: TouchContext) -> Spec:
+    """Top 5 기준 점선(확보 · 경고 경계 — 달 예외 계단)을 걷고 고정 100% 선 하나를 달 칸
+    구간마다 긋는다.
+
+    선 높이는 `judgment_boundary(100%)`(99.5%), 꼴은 걷은 선과 같다(`tokens.LINE` · 1px · 점선 ·
+    위 층). 걷은 첫 점선 자리에 넣어 도형 차례를 지킨다. 그림 함수처럼 Top 5 가 비었거나 선이
+    Top 5 구간 밖이면 긋지 않는다. 막대 눈금(축 `y2`)은 그대로다. 선 높이(그림 위 끝 px)는
+    `ctx.notes["top5.line_px"]` 에 남긴다(이름표 `top5_label` 이 읽음)."""
+    from capa_simulation.design import tokens
+    from capa_simulation.services.securement_threshold import judgment_boundary
+
+    layout = spec.get("layout") or {}
+    shapes = list(layout.get("shapes") or [])
+    first = next((index for index, shape in enumerate(shapes) if _top5_dot(shape)), len(shapes))
+    kept = [shape for shape in shapes if not _top5_dot(shape)]
+    line = judgment_boundary(TOP5_REFERENCE_RATIO)
+    band = ctx.done.top5_band_profile.band
+    drawn: list[Spec] = []
+    if not ctx.frames.lob().monthly_top5.empty and 0 < line <= band[1]:
+        drawn = [
+            {
+                "type": "line",
+                "x0": start - 0.5,
+                "x1": end + 0.5,
+                "y0": line,
+                "y1": line,
+                "xref": "x2",
+                "yref": "y2",
+                "line": {"color": tokens.LINE, "width": 1, "dash": "dot"},
+                "layer": "above",
+            }
+            for start, end in month_runs(ctx)
+        ]
+    if drawn:
+        px = _axis_px(spec, "y2", line)
+        if px is not None:
+            ctx.notes["top5.line_px"] = px
+    if len(kept) == len(shapes) and not drawn:
+        return {**spec}
+    place = first - sum(1 for shape in shapes[:first] if _top5_dot(shape))
+    return {**spec, "layout": {**layout, "shapes": [*kept[:place], *drawn, *kept[place:]]}}
+
+
+def top5_label(spec: Spec, ctx: TouchContext) -> Spec:
+    """라벨 칸 오른쪽 끝 Top 5 100% 선 높이에 이름표 「100% ┄」(선이 없으면 그대로)."""
+    return _line_label(spec, ctx, ctx.notes.get("top5.line_px"), TOP5_LABEL_TEXT)
 
 
 # ---- L2b 요약 ----
@@ -805,7 +931,10 @@ TOUCHES_L0B: tuple[Touch, ...] = (
     Touch("hc-frame-na", "bottleneck.labels", partial(fit_labels, block="bottleneck.labels")),
 )
 # 손질 묶음 L1 — 생산계획 LOB 덩이
-TOUCHES_L1: tuple[Touch, ...] = ()
+TOUCHES_L1: tuple[Touch, ...] = (
+    Touch("hc-top5", "lob.months", top5_reference),
+    Touch("hc-top5", "lob.labels", top5_label),
+)
 # 손질 묶음 L2a — 계획 세부수량 · 덤벨
 TOUCHES_L2A: tuple[Touch, ...] = ()
 # 손질 묶음 L3 — 주요공정 · 상세 B/N

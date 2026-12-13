@@ -161,6 +161,14 @@ def oracle_specs(app: Any, query: str, monkeypatch: pytest.MonkeyPatch) -> dict[
         return home_specs(app, query)
 
 
+def frame_specs(app: Any, query: str, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """라벨 칸 손질 묶음(L0b)만 건 같은 응답의 그림 덩이 — 뒤 갈래가 라벨 그림에 더하는 손질(이름표
+    · 범례 색 등)은 맞대기 밖이다(그 카드 시험이 따로 본다)."""
+    with monkeypatch.context() as patch:
+        patch.setattr(home_touch, "TOUCHES", home_touch.TOUCHES_L0B)
+        return home_specs(app, query)
+
+
 def _legend_entries(spec: Mapping[str, Any]) -> list[tuple[int, str, str]]:
     """범례 칸 주석(자리 · 색 네모 머리 · 이름 글)."""
     found = []
@@ -282,7 +290,7 @@ def test_touched_label_figures_match_the_figures_built_at_the_home_width(
     scene: HomeScene, shape: str, extra: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     query = scene.query(shape, **extra)
-    touched = home_specs(scene.app, query)
+    touched = frame_specs(scene.app, query, monkeypatch)
     oracle = oracle_specs(scene.app, query, monkeypatch)
     before = untouched_specs(scene.app, query, monkeypatch)
     split = _split_part_names(scene.app, query, monkeypatch)
@@ -711,7 +719,7 @@ def test_a_split_part_revision_matches_the_figures_built_at_the_home_width(
     with two_part_app(tmp_path) as app:
         for extra in ({}, {"past": 1}, {"customer": 1}):
             query = encode(extra)
-            touched = home_specs(app, query)
+            touched = frame_specs(app, query, monkeypatch)
             oracle = oracle_specs(app, query, monkeypatch)
             split = _split_part_names(app, query, monkeypatch)
             # 두 부품 범례 줄이 서고 맞대기가 그 글을 비우지 않고 본다.
