@@ -79,6 +79,8 @@ export type BoardLayout = {
   label_width: number
   month_width: number
   title_band: number
+  /** 구획 제목 띠의 위 · 아래 안쪽 여백(px — 띠 = 위 + 제목 글줄 + 아래, 보드 답 home-frame 라). 옛 응답은 없음(띠는 구획 사이 · 제목→시트 그대로). */
+  band_pad?: [number, number]
   title_line: number
   scrollbar: number
   panel_gap: number

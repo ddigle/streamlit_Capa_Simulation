@@ -13,3 +13,8 @@
   position: relative;
   z-index: 1;
 }
+/* 구획 제목 띠 40px(보드 답 home-frame 라) — 위 · 아래 안쪽 여백만 서버 band_pad(--home-band-top · --home-band-bottom)로. 구획 사이 ·
+   제목→시트 변수는 다른 자리도 읽으므로 그대로 두고 띠 줄에만 건다(옛 응답 — 변수 없음 — 은 지금 여백). 높이는 --home-title-band 그대로. */
+.capa-home-labels > .capa-home-title-row[data-band] {
+  padding: var(--home-band-top, var(--home-section-gap, 24px)) 0 var(--home-band-bottom, var(--home-title-sheet-gap, 10px));
+}
