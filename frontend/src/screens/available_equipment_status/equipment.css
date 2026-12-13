@@ -358,6 +358,11 @@
   gap: 0.75rem;
   min-width: 0;
 }
+/* Preference 테두리 상자 — 저장 줄 → 표 14px 는 사용자 값(규칙집 4장 「간격 계단」 예외 — 그림 메모 Proc Rename · 표시순서 · Preference)이라
+   공용 테두리 칸의 덩이 사이(--capa-block-gap — 밀도 값)를 따르지 않는다. */
+.st-box.eq-pref-box {
+  gap: 1rem;
+}
 /* Preference 테두리 상자 안 저장 줄 — 지금 st.container(horizontal, vertical_alignment="bottom", gap="small" = 1rem)이고 오른쪽 끝은 표
    도구 막대 자리(table_toolbar.toolbar_room_css — TABLE_TOOLBAR_ROOM 120px)로 비운다. 두 글 칸은 라벨 줄 없이(접근성 이름만) 남은 폭을
    나눠 쓴다(st.text_input 기본 stretch). */
