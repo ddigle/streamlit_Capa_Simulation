@@ -1,4 +1,4 @@
-// Purpose: 공정 Capa 상세 판(라벨 칸 + 월 칸)이 일하는 면으로 창 바닥까지 맞춰 판 안에서 세로로 구르고, 손수 가로 막대가 판 위에 붙고, 곁 산출 근거가 판 높이를 따르는지 본다(보드 답 D3-BULK 줄 2).
+// Purpose: 공정 Capa 상세 판(라벨 칸 + 월 칸)이 일하는 면으로 창 바닥까지 맞춰 판 안에서 세로로 구르고, 손수 가로 막대가 판 위에 붙고, 곁 산출 근거가 판 높이를 따르며, 인쇄는 판을 창 끝 높이로 자르지 않는지 본다(보드 답 D3-BULK 줄 2).
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Frame } from './api.ts'
@@ -48,5 +48,13 @@ describe('공정 Capa 상세 판 창 끝', () => {
     expect(bar).toContain('top: 0;')
     const wide = css.slice(css.indexOf('@media (min-width: 641px) {'))
     expect(rule(wide, '  .pcd-screen .capa-side-body')).toContain('contain: size;')
+  })
+
+  it('인쇄는 판을 창 끝 높이로 자르지 않는다(380649ac3)', () => {
+    const css = fs.readFileSync(`${dir}/process_capa_detail.css`, 'utf8')
+    const print = css.slice(css.indexOf('@media print {'))
+    const block = print.slice(0, print.indexOf('}') + 1)
+    expect(block).toContain('.pcd-canvas {')
+    expect(block).toContain('max-height: none !important;')
   })
 })
