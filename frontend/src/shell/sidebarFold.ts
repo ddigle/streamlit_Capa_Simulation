@@ -1,6 +1,7 @@
 // Purpose: 사이드바 접힘 상태 — 넓은 창에서 접은 것만 이 브라우저에 기억해 다음에 열어도 접힌 채로 시작한다(보드 답 D3-Q6 가 · UI-PRF-04 보기 상태는 서버로 보내지 않음).
-// 좁은 창 서랍(열림 · 저절로)은 적지도 읽지도 않는다 — 좁은 창은 늘 접힌 서랍에서 시작하고, 서랍을 연 일이 넓은 창 접힘을 지우지 않는다.
-import { useCallback, useState } from 'react'
+// 좁은 창 서랍(열림 · 저절로)은 기억에 적지 않는다 — 처음 읽은 「접힘」 은 좁은 창에서 닫힌 서랍으로 그려지고, 서랍을 연 일이 넓은 창 접힘을 지우지 않는다.
+// 좁은 창에서 넓은 창으로 바뀌면 그 자리 상태를 기억 값으로 맞춘다 — 서랍을 연 채 넓혀도 다음에 열 때와 같은 꼴(접힘 기억이면 접힘).
+import { useCallback, useEffect, useState } from 'react'
 
 export type SidebarFold = 'auto' | 'open' | 'closed'
 
@@ -48,6 +49,15 @@ export function useSidebarFold(): { fold: SidebarFold; collapse: () => void; exp
   }, [])
   const settle = useCallback(() => {
     if (narrow()) setFold('auto')
+  }, [])
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const list = window.matchMedia(SIDEBAR_NARROW)
+    const onChange = () => {
+      if (!list.matches) setFold(readSidebarFold())
+    }
+    list.addEventListener?.('change', onChange)
+    return () => list.removeEventListener?.('change', onChange)
   }, [])
   return { fold, collapse, expand, settle }
 }
