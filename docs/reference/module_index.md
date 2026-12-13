@@ -90,6 +90,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/production_plan_view.py`
 - `src/capa_simulation/api/qual_deadline_tool.py`
 - `src/capa_simulation/api/react_tokens.py`
+- `src/capa_simulation/api/react_words.py`
 - `src/capa_simulation/api/read_gate.py`
 - `src/capa_simulation/api/reference_data.py`
 - `src/capa_simulation/api/scenario_derive.py`

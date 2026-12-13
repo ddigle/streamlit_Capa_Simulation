@@ -17,9 +17,11 @@ from typing import Any
 import pytest
 from asgi_driver import http
 
+from capa_simulation.api import react_words as words
 from capa_simulation.api.guide_react import EDITS_DIR, parse_edits, react_guide, screen_edits
 from capa_simulation.api.guide_text import guide_tree, unsupported
 from capa_simulation.api.host import create_host
+from capa_simulation.api.react_words import RENAMED, react_words
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ROOT / "src" / "capa_simulation" / "guides"
@@ -110,3 +112,22 @@ def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
     assert plain["blocks"] == guide_tree(_source("static_capa"))
     page_guide = (ROOT / "src/capa_simulation/components/page_guide.py").read_text(encoding="utf-8")
     assert "guide_react" not in page_guide
+
+
+def test_new_screen_guides_keep_no_renamed_old_name() -> None:
+    """새 화면에서 낱말 표대로 바꾼 단추 이름(`react_words.RENAMED` — 2026-12-13 보드 D0-WHEN
+    W-WORDS 나, 낱말마다 한 덩이)은 새 화면 판 Guide 모두에서 옛 이름이 남지 않는다(UI-CON-02 —
+    바꾼 이름을 가리키던 글도 함께). 지금 앱 원문은 이 판이 읽기만 한다."""
+    for path in sorted(GUIDES.glob("*.md")):
+        shown = react_guide(path.stem, path.read_text(encoding="utf-8"))
+        left = [old for old in RENAMED if old in shown]
+        assert left == [], f"{path.name} 새 화면 판에 옛 이름 {left}"
+
+
+def test_react_words_rename_the_longest_name_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    """긴 옛 이름부터 갈아 끼운다 — 짧은 이름이 긴 이름의 한 토막을 먼저 갈지 않는다. 낱말 덩이가
+    비면 글 그대로다."""
+    monkeypatch.setattr(words, "RENAMED", {})
+    assert react_words("「가나 다」 · 나 다") == "「가나 다」 · 나 다"
+    monkeypatch.setattr(words, "RENAMED", {"나 다": "라", "가나 다": "마"})
+    assert react_words("「가나 다」 · 나 다") == "「마」 · 라"

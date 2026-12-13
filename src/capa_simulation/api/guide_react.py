@@ -59,8 +59,11 @@ def screen_edits(screen: str, folder: Path | None = None) -> list[tuple[str, str
 
 def react_guide(screen: str, text: str, folder: Path | None = None) -> str:
     """새 화면 판 Guide 원문 — 그 화면의 짝을 차례로 얹는다. 원문 조각이 꼭 한 번 있는 짝만 갈고,
-    없거나 여럿이면 그 짝은 건너뛴다(지금 앱 글로 선다 — 시험이 짝을 지킨다)."""
+    없거나 여럿이면 그 짝은 건너뛴다(지금 앱 글로 선다 — 시험이 짝을 지킨다). 끝으로 새 화면에서
+    낱말 표대로 바꾼 단추 이름(`react_words`)을 모든 화면 Guide 에 갈아 끼운다."""
+    from capa_simulation.api.react_words import react_words
+
     for old, new in screen_edits(screen, folder):
         if old and text.count(old) == 1:
             text = text.replace(old, new)
-    return text
+    return react_words(text)
