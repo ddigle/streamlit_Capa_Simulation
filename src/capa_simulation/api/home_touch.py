@@ -449,10 +449,10 @@ def _dumbbell_rows(spec: Mapping[str, Any], ctx: TouchContext) -> list[_Dumbbell
 def plan_right_align(spec: Spec, ctx: TouchContext) -> Spec:
     """값 글을 칸 오른쪽 안쪽(칸 x + `PLAN_RIGHT_INSET`, 점 왼쪽 글 `middle left`)으로, 차이 보기
     증감 주석도 같은 오른쪽 끝(`xanchor: right`)으로 옮긴다. 머리 달 이름은 가운데 그대로다. 자르는
-    축에 따로 선 긴 값 글(`other`)도 같은 꼴로 옮긴다 — 넘친 글은 칸 왼쪽 경계에서 잘린다."""
+    축에 따로 선 넘치는 긴 값 글(`other`)도 가운데 그대로다 — 오른쪽으로 붙이면 앞자리가 칸 왼쪽
+    경계에서 잘려 끝자리만 남은 온전한 작은 수로 읽힌다(가운데면 양끝이 함께 잘려 잘림이 보임)."""
     data = list(spec.get("data") or [])
-    found = roles("plan_detail.months", spec)
-    targets = [*found["value_text"], *(i for i in found["other"] if _plan_value_trace(data[i]))]
+    targets = roles("plan_detail.months", spec)["value_text"]
     columns = _plan_column_count(spec)
     if not targets or columns is None:
         return {**spec}
@@ -480,12 +480,6 @@ def plan_right_align(spec: Spec, ctx: TouchContext) -> Spec:
             ],
         }
     return out
-
-
-def _plan_value_trace(trace: Mapping[str, Any]) -> bool:
-    """자르는 축에 따로 선 값 글 trace 인가 — 머리 글(`<b>달</b>`)만 든 trace 가 아닌 글 trace."""
-    texts = [str(text) for text in _array(trace.get("text"))]
-    return _kind(trace) == "scatter" and bool(texts) and not all(t.startswith("<b>") for t in texts)
 
 
 def _plan_delta_note(note: Mapping[str, Any]) -> bool:

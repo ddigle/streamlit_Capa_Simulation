@@ -461,18 +461,19 @@ def test_plan_delta_notes_end_on_the_value_right_edge() -> None:
         assert round(new["x"] * width, 6) in value_ends
 
 
-def test_plan_values_that_may_overflow_move_to_the_right_edge_too() -> None:
+def test_plan_values_that_may_overflow_stay_centred_on_their_clipping_axis() -> None:
+    """넘쳐 자르는 축에 따로 선 긴 값 글은 가운데 그대로다 — 오른쪽으로 붙이면 앞자리만 잘려
+    끝자리가 온전한 작은 수로 읽힌다. 나머지 값 글은 오른쪽으로 옮긴다."""
     spec, ctx = _plan_case(wide=True)
     clipped = home_touch.roles("plan_detail.months", spec)["other"]
     # 긴 값 칸(26.12)과 그 해 연 합계 칸이 저마다 자르는 축에 선다.
     assert len(clipped) == 2
+    assert all(spec["data"][index]["cliponaxis"] is True for index in clipped)
     after = _touch(spec, ctx, home_touch.plan_right_align)
     for index in clipped:
-        before, trace = spec["data"][index], after["data"][index]
-        assert before["cliponaxis"] is True and before["textposition"] == "middle center"
-        assert trace["textposition"] == "middle left"
-        assert trace["x"] == [math.floor(x) + 0.86 for x in before["x"]]
-        assert trace["xaxis"] == before["xaxis"] and trace["text"] == before["text"]
+        assert after["data"][index] == spec["data"][index]
+        assert after["data"][index]["textposition"] == "middle center"
+    assert after["data"][_value_index(after)]["textposition"] == "middle left"
 
 
 def test_plan_right_align_changes_only_value_x_and_delta_note_anchors(
