@@ -1,5 +1,5 @@
-// Purpose: 시험 — HOME 구획 제목 띠: 라벨 칸 200 에서 제목 · 단추 · 표지가 말줄임 없이 제 폭으로 서고 띠 자식이 붙는 띠 덮개 위에 그려지는지(home-frame 나), 띠 · 짝 빈 칸이 40px 이고 글줄이 위 10 · 아래 6 사이에 서는지(home-frame 라).
-import { cleanup, render } from '@testing-library/react'
+// Purpose: 시험 — HOME 구획 제목 띠: 라벨 칸 200 에서 제목 · 단추 · 표지가 말줄임 없이 제 폭으로 서고 띠 자식이 붙는 띠 덮개 위에 그려지며 띠 안 풍선은 공용 풍선 폭 끝을 지키는지(home-frame 나), 띠 · 짝 빈 칸이 40px 이고 글줄이 위 10 · 아래 6 사이에 서는지(home-frame 라).
+import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { HomeBoard } from './HomeBoard.tsx'
 import type { BoardLayout, Sections } from './types.ts'
@@ -11,6 +11,7 @@ const frame = fs.readFileSync(`${folder}/board-frame.css`, 'utf8')
 const home = fs.readFileSync(`${folder}/home.css`, 'utf8')
 const boardSource = fs.readFileSync(`${folder}/HomeBoard.tsx`, 'utf8')
 const index = fs.readFileSync(`${folder}/index.tsx`, 'utf8')
+const tipCss = fs.readFileSync(`${folder}/../../ui/tip.css`, 'utf8')
 // 주석을 걷은 규칙 글.
 const rules = frame.replace(/\/\*[\s\S]*?\*\//g, '')
 
@@ -73,17 +74,39 @@ describe('구획 제목 띠 넘침(라벨 칸 200)', () => {
     expect(rules).not.toMatch(/overflow|::after|z-index:\s*[2-9]/)
   })
 
-  it('띠 제목 글에는 말줄임 class · 글 자르기가 따로 걸리지 않는다', () => {
+  it('띠 제목(h2)은 줄지 않고 제목 · 글 칸은 폭 상한이 없다 — 넘침 규칙이 그려진 띠 DOM 에 걸려 글 상자가 글 폭 그대로 선다', () => {
     const view = render(<HomeBoard layout={LAYOUT} sections={SECTIONS} monthLabels={['26.01']} leadingPast={0} figures={{}} toggles={{}} sheet={null} />)
-    const rows = [...view.container.querySelectorAll<HTMLElement>('.capa-home-labels > .capa-home-title-row[data-band]')]
+    const rows = [...view.container.querySelectorAll<HTMLElement>(BAND)]
     expect(rows.map((row) => row.dataset.key)).toEqual(['plan_detail_title_row', 'key_process_title_row', 'bottleneck_title_row'])
     for (const row of rows) {
+      const heading = row.querySelector('.capa-home-title') as HTMLElement
       const text = row.querySelector('.capa-home-title-text') as HTMLElement
-      expect(text.className).toBe('capa-home-title-text')
+      // 제목(h2) — flex none(줄지 않음) · 폭 상한 없음, 글 칸 — 폭 상한 없음(home.css 의 min-width 0 · max-width 100% 를 특이도로 이김).
+      expect(heading.matches(`${BAND} .capa-home-title`)).toBe(true)
+      expect(heading.matches(`${BAND} *`) && text.matches(`${BAND} *`)).toBe(true)
       expect(text.getAttribute('style')).toBeNull()
-      expect(text.closest('h2')?.getAttribute('title')).toBe(text.textContent)
+      expect(heading.getAttribute('title')).toBe(text.textContent)
     }
+    expect(body(frame, `${BAND} .capa-home-title`)).toMatch(/flex:\s*none/)
+    expect(body(frame, `${BAND} *`)).toMatch(/max-width:\s*none/)
+    // 이 파일은 글 자르기(말줄임 · 넘침 자름)를 더하지 않는다 — 글 칸의 home.css 말줄임은 상자가 글 폭이라 서지 않는다(잘림 0 은 브라우저 확인).
     expect(rules).not.toMatch(/text-overflow|ellipsis/)
+  })
+
+  it('띠 안 풍선(계산 밖 표지 ⓘ)은 폭 상한 없음 규칙보다 센 규칙으로 공용 풍선 끝(680px · 좁은 창은 창 - 2rem)을 지킨다', () => {
+    const view = render(<HomeBoard layout={LAYOUT} sections={SECTIONS} monthLabels={['26.01']} leadingPast={0} figures={{}} toggles={{}} sheet={null} />)
+    fireEvent.click(view.container.querySelector('[data-key=bottleneck_title_row] .capa-home-tip-mark') as HTMLElement)
+    const bubble = view.container.querySelector('[data-key=bottleneck_title_row] .capa-tip') as HTMLElement
+    expect(bubble).not.toBeNull()
+    // 그려진 풍선은 넘침 규칙(`*`)과 이 규칙 둘 다에 걸리고, 이 규칙이 특이도로 이긴다(home.css 100% 도).
+    expect(bubble.matches(`${BAND} *`)).toBe(true)
+    expect(bubble.matches(`${BAND} .capa-tip`)).toBe(true)
+    expect(weight(`${BAND} .capa-tip`)).toBeGreaterThan(weight(`${BAND} *`))
+    expect(weight(`${BAND} .capa-tip`)).toBeGreaterThan(weight('.capa-home-title-row[data-band] *'))
+    expect(body(frame, `${BAND} .capa-tip`)).toMatch(/max-width:\s*min\(680px, calc\(100vw - 2rem\)\)/)
+    // 값은 공용 풍선(ui/tip.css)의 끝 그대로다 — 넓은 창 680px · 좁은 창 창 - 2rem.
+    expect(body(tipCss, '.capa-tip')).toMatch(/max-width:\s*680px/)
+    expect(tipCss).toMatch(/@media \(max-width: 640px\) \{\s*\.capa-tip \{\s*max-width: calc\(100vw - 2rem\);/)
   })
 })
 
