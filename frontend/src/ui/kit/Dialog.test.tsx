@@ -1,9 +1,9 @@
-// Purpose: 공용 팝업 부품(K1) — 규격 겉 짜임(머리 · 작업 줄 · 몸 · 아래 줄 · 닫기 그림), 칸 하나짜리 Enter(한글 조합 · 여러 칸 · 고르기 상자 · 글 상자 · 확인창은 아님), 겉마다(규격 겉 + 옛 겉 일곱) Esc · 닫기 길 · 그리는 때를 표 그대로 본다.
+// Purpose: 공용 팝업 부품(K1) — 규격 겉 짜임(머리 · 작업 줄 · 몸 · 아래 줄 · 닫기 그림), 칸 하나짜리 Enter(한글 조합 · 여러 칸 · 고르기 상자 · 글 상자 · 확인창은 아님), 겉마다(규격 겉 + 옛 겉 일곱) Esc · 닫기 길 · 그리는 때를 표 그대로 보고, 옛 겉이 Esc 를 먼저 받는 길은 keydown 막음 하나다.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
-import { Dialog, DialogBox, DIALOG_LOOKS, type DialogLook } from './Dialog.tsx'
+import { Dialog, DialogBox, DIALOG_LOOKS, type DialogLook, type LegacyDialogProps } from './Dialog.tsx'
 
 afterEach(cleanup)
 
@@ -170,6 +170,40 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
       </DialogBox>,
     )
     expect([box().children.length > 0, box().textContent?.includes('몸')]).toEqual(mount === 'frame' ? [true, false] : [false, false])
+  })
+
+  it('옛 겉 onKeyDown 이 Esc 를 먼저 받아 막으면 닫기 요청이 서지 않아 팝업이 남고, 다음 Esc 에 닫힌다 — 눌러 둔 Esc 되풀이는 그대로 막힌다', () => {
+    // cancel 을 막는 탈출구는 없다 — Chrome 은 막은 cancel 을 거듭 받지 않아 둘째나 셋째 Esc 에 팝업까지 닫힌다(다시 열면 tsc 가 빨강).
+    const noCancelHatch: 'onCancel' extends keyof LegacyDialogProps ? never : true = true
+    expect(noCancelHatch).toBe(true)
+    const onClose = vi.fn<() => void>()
+    let query = 'DEMO'
+    render(
+      <Dialog
+        look="stl"
+        open
+        title="DEMO"
+        onClose={onClose}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !query) return
+          event.preventDefault()
+          query = ''
+        }}
+      >
+        <input type="search" aria-label="찾기" />
+      </Dialog>,
+    )
+    const field = screen.getByRole('searchbox')
+    // 브라우저처럼 — 막히지 않은 Esc keydown 만 모달 <dialog> 에 닫기 요청(cancel)을 세운다(시험 문서는 세우지 않는다).
+    const press = (repeat = false) => {
+      if (fireEvent.keyDown(field, { key: 'Escape', repeat })) box().dispatchEvent(new Event('cancel', { cancelable: true }))
+    }
+    press()
+    expect([query, onClose.mock.calls.length]).toEqual(['', 0])
+    press(true)
+    expect(onClose).not.toHaveBeenCalled()
+    press()
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('home · shk 는 닫힌 동안도 머리 · 몸 칸을 두고 몸 내용만 열린 동안 그린다', () => {

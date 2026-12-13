@@ -306,8 +306,9 @@ type LegacyHatches = {
   wide?: boolean | undefined
   /** 닫기 그림 이름을 지금 앱 글로(서버 글 「닫기」 등). */
   closeLabel?: string | undefined
-  /** Esc 를 먼저 받는 자리(찾기 글 지우기 등) — event.preventDefault() 면 닫지 않는다. */
-  onCancel?: ((event: SyntheticEvent<HTMLDialogElement>) => void) | undefined
+  /** 키를 먼저 받는 자리 — Esc 를 먼저 받는 곳(찾기 글 지우기 등)은 keydown 을 preventDefault() 해 막는다: 팝업 키(modalKeyDown)로 가지
+   *  않고 브라우저 닫기 요청(cancel)도 서지 않아 팝업이 남는다. cancel 을 막는 탈출구는 두지 않는다 — Chrome 은 막은 cancel 을 거듭 받지
+   *  않아(cancelable=false 로 옴) 둘째나 셋째 Esc 에 팝업까지 닫힌다(ui/modal.ts usePopoverDismiss · reference_data/pickers.tsx 공정 팝업). */
   onKeyDown?: ((event: KeyboardEvent<HTMLDialogElement>) => void) | undefined
 }
 
@@ -346,6 +347,9 @@ export function DialogBox(props: BoxProps) {
   const titleId = useId()
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
     props.onKeyDown?.(event)
+    // 먼저 받은 자리(옛 겉 onKeyDown · 안쪽 칸)가 이미 막은 키는 팝업 몫이 아니다 — Enter 주 동작 · 팝업 키(되풀이 Esc 막음 · Tab 돌리기)로
+    // 가지 않는다(팝업 키도 막은 키는 건드리지 않는다).
+    if (event.defaultPrevented) return
     if (props.onEnter && props.kind !== 'confirm' && isSingleFieldEnter(event)) {
       event.preventDefault()
       props.onEnter()
@@ -360,8 +364,6 @@ export function DialogBox(props: BoxProps) {
   }
   const onCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     if (event.target !== event.currentTarget) return
-    props.onCancel?.(event)
-    if (event.defaultPrevented) return
     if (skin.escape === 'own') {
       event.preventDefault()
       props.onClose()
