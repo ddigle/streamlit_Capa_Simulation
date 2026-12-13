@@ -17,6 +17,8 @@
 - **hc-share-ga**: 도넛 조각 색 · 조각 글 색은 같은 칸의 새 색(두 테마 · 여섯 칸), 「기타」 는
   그대로, 범례 ■ = 그 제품 조각 색, 칠한 조각 글 대비 ≥ 4.5:1, 허용 밖 바뀜 0(조각 색 · 글 색 ·
   범례 색 span 만).
+- **hc-share-da**: `home/share.legend` 항목 = 범례 주석(같은 차례 · 온전한 이름 = 도넛 조각 이름),
+  칸 상자 = 주석 자리(라벨 칸 200 px)이고 칸끼리 겹치지 않는다, 흐린 색은 그 테마 `BORDER`.
 """
 
 from __future__ import annotations
@@ -668,3 +670,84 @@ def test_share_colours_change_only_slice_colours_inks_and_swatch_spans(
     notes_before = before["lob.labels"]["layout"]["annotations"]
     notes_after = after["lob.labels"]["layout"]["annotations"]
     assert [plain(note) for note in notes_before] == [plain(note) for note in notes_after]
+
+
+# --------------------------------------------------------------------------- hc-share-da
+def _legend_notes(spec: Mapping[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """범례 주석(온전한 이름 · 주석) — 그림 차례."""
+    found = []
+    for note in spec["layout"].get("annotations") or []:
+        match = home_touch._LEGEND_ENTRY.fullmatch(str(note.get("text") or ""))
+        if match and (note.get("font") or {}).get("size") == 13:
+            found.append((str(note.get("hovertext") or match.group(2)), note))
+    return found
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("shape", ["base", "execution", "gap"])
+def test_share_legend_keys_sit_on_the_legend_entries_and_name_the_slices(
+    seeded: Seeded, shape: str, theme: str
+) -> None:
+    blocks = home_blocks(seeded.scene.app, seeded.scene.query(shape, theme=theme))
+    legend = blocks["home/share.legend"]
+    labels = blocks["home/lob.labels"]
+    width = home_view_width()
+    notes = _legend_notes(labels)
+    assert [item["product"] for item in legend["items"]] == [name for name, _ in notes]
+    assert legend["muted"] == palette_value(theme, "BORDER")
+    sliced = {name for pie in _pies(blocks["home/lob.months"]) for name in pie["labels"]}
+    assert {item["product"] for item in legend["items"]} <= sliced
+    plot = home_marks._Plot.of(labels, width=float(width))
+    assert plot is not None
+    boxes = []
+    for item, (_, note) in zip(legend["items"], notes, strict=True):
+        box = item["box"]
+        middle = plot.top + (1 - note["y"]) * plot.plot_height
+        assert box["y"] + box["h"] / 2 == pytest.approx(middle, abs=0.01)
+        assert box["x"] == pytest.approx(note["x"] * width, abs=0.01)
+        assert 0 <= box["x"] and box["x"] + box["w"] <= width
+        boxes.append(box)
+    for index, one in enumerate(boxes):
+        for other in boxes[index + 1 :]:
+            apart = (
+                one["x"] + one["w"] <= other["x"]
+                or other["x"] + other["w"] <= one["x"]
+                or one["y"] + one["h"] <= other["y"]
+                or other["y"] + other["h"] <= one["y"]
+            )
+            assert apart, (one, other)
+
+
+def home_view_width() -> int:
+    from capa_simulation.api.home_view import HOME_LABEL_WIDTH_PX
+
+    return HOME_LABEL_WIDTH_PX
+
+
+def test_legend_boxes_follow_the_figure_rows_columns_and_the_single_entry() -> None:
+    """그림 함수의 범례 칸 셈 — 두 칸(왼쪽 0.06 · 오른쪽 0.53 폭 비율, 칸 폭 − 오른쪽 틈 6), 세
+    줄까지 18px · 네 줄 16px, 항목이 하나면 가운데."""
+    plot = home_marks._Plot.of({"layout": {"height": 701, "margin": {}}}, width=200.0)
+    assert plot is not None
+    left = home_touch._legend_box({"x": 0.06, "y": 0.05}, plot, rows=2, single=False)
+    right = home_touch._legend_box({"x": 0.53, "y": 0.05}, plot, rows=4, single=False)
+    alone = home_touch._legend_box({"x": 0.5, "y": 0.05}, plot, rows=1, single=True)
+    assert (left["x"], left["w"], left["h"]) == (12, 88, 18)
+    assert (right["x"], right["w"], right["h"]) == (106, 88, 16)
+    assert alone["x"] == pytest.approx(100 - 44) and alone["w"] == 88
+    assert left["y"] + 9 == pytest.approx(701 * 0.95)
+
+
+def test_no_legend_entries_means_no_share_legend_block(seeded: Seeded) -> None:
+    """범례 주석과 항목 수가 갈리면(그림이 바뀌면) 덩이를 세우지 않는다 — 단추를 엉뚱한 칸에 얹지
+    않는다."""
+    from types import SimpleNamespace
+
+    ctx: Any = SimpleNamespace(
+        label_width=200,
+        frames=SimpleNamespace(lob=lambda: SimpleNamespace(product_share_cells={})),
+    )
+    labels = {"layout": {"height": 701, "margin": {}, "annotations": []}}
+    assert home_touch.share_legend({"lob.labels": labels}, ctx) is None
+    assert home_touch.share_legend({"lob.labels": None}, ctx) is None
+    assert "home/share.legend" in home_blocks(seeded.scene.app, seeded.scene.query("base"))

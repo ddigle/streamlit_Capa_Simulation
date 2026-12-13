@@ -1200,6 +1200,78 @@ def share_legend_colors(spec: Spec, ctx: TouchContext) -> Spec:
     return {**spec, "layout": {**layout, "annotations": annotations}}
 
 
+# 제품 비중 범례 눌러 따라 보기(hc-share-da — 2026-12-13 보드 답 home-share 다 「범례에서 제품을
+# 누르면 모든 달 도넛에서 그 제품만 색을 남기고 나머지는 회색」). 서버는 범례 칸 자리(라벨 그림
+# px)와 제품 이름 · 흐린 색을 준다 — 화면은 범례 위에 보이지 않는 단추를 얹고, 누르면 받은 월 그림
+# 덩이의 도넛 조각 색만 바꿔 다시 그린다(화면에 색 글자를 두지 않으려고 흐린 색도 덩이에 싣는다).
+
+
+def _legend_box(
+    note: Mapping[str, Any], plot: home_marks._Plot, *, rows: int, single: bool
+) -> home_marks.Box:
+    """범례 주석 하나의 칸 상자(라벨 그림 px) — 그림 함수의 범례 칸 셈(두 칸 · 줄 높이 · 오른쪽
+    틈)과 같다."""
+    from capa_simulation.components.home_lob_figures import (
+        _PRODUCT_SHARE_LEGEND_GUTTER_PX,
+        _PRODUCT_SHARE_LEGEND_ROW_PX,
+        _PRODUCT_SHARE_LEGEND_TIGHT_ROW_PX,
+        _PRODUCT_SHARE_LEGEND_X,
+    )
+
+    width = (_PRODUCT_SHARE_LEGEND_X[1] - _PRODUCT_SHARE_LEGEND_X[0]) * plot.plot_width
+    width -= _PRODUCT_SHARE_LEGEND_GUTTER_PX
+    row = _PRODUCT_SHARE_LEGEND_ROW_PX if rows <= 3 else _PRODUCT_SHARE_LEGEND_TIGHT_ROW_PX
+    x = float(note.get("x") or 0.0) * plot.plot_width + plot.left
+    left = x - width / 2 if single else x
+    middle = plot.top + (1 - float(note.get("y") or 0.0)) * plot.plot_height
+    return {
+        "x": home_marks._px(left),
+        "y": home_marks._px(middle - row / 2),
+        "w": home_marks._px(width),
+        "h": home_marks._px(row),
+    }
+
+
+def share_legend(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    """`home/share.legend` — 범례 항목마다 온전한 제품 이름(도넛 조각 이름과 같은 글) · 칸
+    번호(「기타」 는 None) · 칸 상자(라벨 그림 px). 항목은 계산 결과(도넛 칸)에서 그림 함수와 같은
+    차례로 읽고(`product_share_legend` · `_legend_rows_within_limit`), 자리는 손질 뒤 라벨 그림의
+    범례 주석(같은 차례)에서 잰다. 흐린 색은 `tokens.BORDER`. 범례가 없으면 세우지 않는다."""
+    from capa_simulation.components.home_lob_figures import (
+        _PRODUCT_SHARE_LEGEND_COLUMNS,
+        PRODUCT_SHARE_LEGEND_FONT_SIZE_PX,
+        _legend_rows_within_limit,
+        product_share_legend,
+    )
+    from capa_simulation.design import tokens
+
+    spec = specs.get("lob.labels")
+    plot = None if spec is None else home_marks._Plot.of(spec, width=float(ctx.label_width))
+    if spec is None or plot is None:
+        return None
+    entries = _legend_rows_within_limit(product_share_legend(ctx.frames.lob().product_share_cells))
+    notes = [
+        note
+        for note in (spec.get("layout") or {}).get("annotations") or []
+        if (note.get("font") or {}).get("size") == PRODUCT_SHARE_LEGEND_FONT_SIZE_PX
+        and _LEGEND_ENTRY.fullmatch(str(note.get("text") or ""))
+    ]
+    if not entries or len(notes) != len(entries):
+        return None
+    rows = math.ceil(len(entries) / _PRODUCT_SHARE_LEGEND_COLUMNS)
+    return {
+        "items": [
+            {
+                "product": name,
+                "slot": slot,
+                "box": _legend_box(note, plot, rows=rows, single=len(entries) == 1),
+            }
+            for (name, slot), note in zip(entries, notes, strict=True)
+        ],
+        "muted": tokens.BORDER,
+    }
+
+
 # ---- L2b 요약 ----
 
 
@@ -1237,7 +1309,10 @@ TOUCHES: tuple[Touch, ...] = (*TOUCHES_L0B, *TOUCHES_L1, *TOUCHES_L2A, *TOUCHES_
 # 새 덩이 묶음 L0a — marks(이음 맨 앞)
 EXTRA_L0A: tuple[Extra, ...] = (Extra("hc-marks", "marks", home_marks.marks),)
 # 새 덩이 묶음 L1 — 범례 · 생산계획 LOB 보기 · 제품 비중 범례
-EXTRA_L1: tuple[Extra, ...] = (Extra("hc-lob-da", "lob_chart", lob_chart),)
+EXTRA_L1: tuple[Extra, ...] = (
+    Extra("hc-lob-da", "lob_chart", lob_chart),
+    Extra("hc-share-da", "share.legend", share_legend),
+)
 # 새 덩이 묶음 L2b — 요약
 EXTRA_L2B: tuple[Extra, ...] = ()
 # 새 덩이 묶음 L3 — 상세 B/N 접기

@@ -26,6 +26,7 @@ import { mergeSlots, type SlotContext } from './slots.tsx'
 import { slotsL0a } from './slotsL0a.tsx'
 import { slotsL1 } from './slotsL1.tsx'
 import { slotsL3 } from './slotsL3.tsx'
+import { useShareFocused, type ShareLegend } from './ShareFocus.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
 import { HomeConditionFields, HomeViewCard } from './HomeSidebar.tsx'
 import { HomeSettingsBox } from '../home_settings/index.tsx'
@@ -198,9 +199,11 @@ export default function Home() {
   const top5Keys = block<{ items: Top5Key[] }>(data, 'top5.keys')?.items
   // 고른 보기는 이 탭의 값이 먼저다 — 잠긴 판(비교 시나리오 없음)은 서버가 「값」 으로 푼 값.
   const shownViews = tableViews?.locked ? { lob: tableViews.lob, plan: tableViews.plan } : views
+  // 제품 비중 범례 눌러 따라 보기(ShareFocus — 그 제품 도넛 조각만 색을 남긴 덩이, 풀면 받은 덩이 그대로).
+  const lobMonths = useShareFocused(figure('lob.months'), block<ShareLegend>(data, 'share.legend'))
   const boardFigures: BoardFigures = {
     lobLabels: figure('lob.labels'),
-    lobMonths: figure('lob.months'),
+    lobMonths,
     planLabels: figure('plan_detail.labels'),
     planMonths: figure('plan_detail.months'),
     keyLabels: figure('key_process.labels'),
