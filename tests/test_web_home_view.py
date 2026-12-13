@@ -119,6 +119,24 @@ def test_layout_head_matches_the_lob_figure_first_row() -> None:
     }
 
 
+def test_layout_title_band_is_40_with_its_own_padding() -> None:
+    """새 HOME 구획 제목 띠 40px(위 10 · 제목 글줄 · 아래 6 — 2026-12-13 보드 답 home-frame 라) ·
+    라벨 칸 200px(같은 보드 답 나). 지금 앱 상수(띠 58 · 라벨 칸 260)는 그대로다."""
+    from capa_simulation.components.home_dimensions import (
+        DASHBOARD_LABEL_COLUMN_WIDTH_PX,
+        DASHBOARD_TITLE_BAND_PX,
+        DASHBOARD_TITLE_LINE_PX,
+    )
+
+    layout = home_view.layout()
+    assert layout["title_band"] == 40
+    assert layout["band_pad"] == [10, 6]
+    assert layout["label_width"] == 200
+    assert sum(layout["band_pad"]) + layout["title_line"] == layout["title_band"]
+    assert layout["title_line"] == DASHBOARD_TITLE_LINE_PX
+    assert (DASHBOARD_TITLE_BAND_PX, DASHBOARD_LABEL_COLUMN_WIDTH_PX) == (58, 260)
+
+
 def test_toggle_params_cover_the_toggle_contract_and_the_browser_pairs() -> None:
     from capa_simulation.home_state import (
         COMPARISON_TOGGLE_KEY,

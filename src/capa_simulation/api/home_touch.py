@@ -27,9 +27,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import html
+import math
+import re
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from capa_simulation.api import home_marks
@@ -274,6 +279,505 @@ def _bottleneck_month_roles(data: list[Mapping[str, Any]]) -> list[tuple[str, in
 
 
 # ---- L0b 라벨 칸 200 · 띠 40 ----
+# 라벨 칸 줄임(hc-frame-na — 2026-12-13 HOME 차트 개선 보드 답 home-frame 나). 지금 그림 함수는
+# 라벨 칸을 `home_dimensions.DASHBOARD_LABEL_COLUMN_WIDTH_PX`(260)로 셈한다 — 같은 상수를 공정 Capa
+# 상세 · 제약 시뮬레이션 · 가용설비 GAP 이 쓰므로 상수는 그대로 두고, 새 HOME 은 라벨 그림 넷의 260
+# 기준 셈을 `ctx.label_width`(`home_view.HOME_LABEL_WIDTH_PX`)로 다시 한다. 줄인 글은 받은 그림에서
+# 거꾸로 읽지 않는다(줄임 · 풍선 줄 나눔이 글을 잃는다) — 온전한 이름은 계산 결과(`ctx.frames` ·
+# `ctx.done`)나 그 그림이 함께 실은 온전한 글(범례 `hovertext`)에서 읽는다.
+_LEGEND_ENTRY: Final = re.compile(r'(<span style="color:[^"]*">■</span> )(.*)', re.DOTALL)
+_X_AXIS_KEY: Final = re.compile(r"xaxis\d*")
+
+
+def fit_labels(spec: Spec, ctx: TouchContext, *, block: str) -> Spec:
+    """라벨 그림 `block` 을 라벨 칸 `ctx.label_width` 에 맞춘 새 사전.
+
+    - `lob.labels`: 제품별 비중 범례 이름을 다시 줄인다 — 접힌 이름은 끝 남김(`fit_legend_names`),
+      부품을 가른 이름표는 그림 함수의 부품 이름표 규칙(`_fit_part_label`)을 이 폭으로.
+    - `plan_detail.labels`: 분류 칸 글 trace · 넘치는 칸 풍선 · 「현재만 · 비교만」 알약 자리를 그
+      폭으로 다시 짓는다(`plan_label_traces`).
+    - `key_process.labels`: 공정 이름을 그 폭으로 다시 줄인다(`key_process_name_markup`).
+    - `bottleneck.labels`: 순위 · 머리 글은 가운데 정렬이라 폭에 기댄 셈이 없다.
+
+    잘린 이름에 새 풍선을 더하지 않는다 — `plan_detail.labels` 밖 셋은 `static` 그림이라 풍선이
+    뜨지 않는다(지금 260 에서 잘린 이름과 같은 꼴). 그림이 폭(`layout.width`)을 실었으면 그 값도
+    바꾼다(지금 넷 다 싣지 않음 — 그릇이 폭을 정한다)."""
+    out = _LABEL_FITS[block](spec, ctx)
+    layout = out.get("layout") or {}
+    if "width" in layout:
+        out = {**out, "layout": {**layout, "width": ctx.label_width}}
+    return out
+
+
+def legend_name_budget_units(width: float) -> float:
+    """라벨 칸 `width` 에서 범례 이름 한 칸의 폭 예산(글자 크기 1px 단위 —
+    `home_lob_figures._legend_name_budget_units` 와 같은 셈, 폭만 받는다)."""
+    from capa_simulation.components.home_figure_common import _text_width_units
+    from capa_simulation.components.home_lob_figures import (
+        _PRODUCT_SHARE_LEGEND_GUTTER_PX,
+        _PRODUCT_SHARE_LEGEND_SWATCH,
+        _PRODUCT_SHARE_LEGEND_X,
+        PRODUCT_SHARE_LEGEND_FONT_SIZE_PX,
+    )
+
+    column_px = (_PRODUCT_SHARE_LEGEND_X[1] - _PRODUCT_SHARE_LEGEND_X[0]) * width
+    text_px = column_px - _PRODUCT_SHARE_LEGEND_GUTTER_PX
+    return text_px / PRODUCT_SHARE_LEGEND_FONT_SIZE_PX - _text_width_units(
+        _PRODUCT_SHARE_LEGEND_SWATCH
+    )
+
+
+def fit_legend_names(names: Sequence[str], unit_budget: float) -> list[str]:
+    """한 범례의 접힌 이름들(부품을 가르지 않은 제품 — 가른 이름표는 `_fit_part_label`)을 폭
+    예산(`_text_width_units` 단위)에 맞춘다 — 끝을 남긴다(여쭘 4 답 전 기본).
+
+    들면 그대로, 넘으면 앞을 말줄임 하나로 바꾸고 끝을 남긴다(「…O-H12A」 — 부품 이름표의 끝 남김
+    꼴). 앞을 남기면 끝 글자만 다른 이름(「DEMO-H12A · H12B」)이 같은 글이 된다. 끝을 남겨도 겹친
+    이름은 겹친 이름끼리 끝에서부터 처음 갈리는 글자부터 남기고 뒤를 줄인다(「…2A_X…」 —
+    `home_figure_common._distinct_window` 꼴). 그래도 겹치거나 남길 폭이 없으면 끝 남김 그대로다."""
+    plain = [_keep_end(name, unit_budget) for name in names]
+    fitted = list(plain)
+    for index, name in enumerate(names):
+        rivals = [
+            other
+            for other_index, other in enumerate(names)
+            if other_index != index and plain[other_index] == plain[index] and other != name
+        ]
+        if rivals:
+            window = _distinct_end_window(name, rivals, unit_budget)
+            if window is not None:
+                fitted[index] = window
+    counts = Counter(fitted)
+    return [
+        text if counts[text] == 1 or text == name else plain[index]
+        for index, (name, text) in enumerate(zip(names, fitted, strict=True))
+    ]
+
+
+def _keep_end(name: str, unit_budget: float) -> str:
+    from capa_simulation.components.home_figure_common import (
+        BOTTLENECK_NAME_ELLIPSIS,
+        _text_width_units,
+    )
+
+    if _text_width_units(name) <= unit_budget:
+        return name
+    room = unit_budget - _text_width_units(BOTTLENECK_NAME_ELLIPSIS)
+    tail: list[str] = []
+    used = 0.0
+    for character in reversed(name):
+        units = _text_width_units(character)
+        if used + units > room:
+            break
+        tail.append(character)
+        used += units
+    return BOTTLENECK_NAME_ELLIPSIS + "".join(reversed(tail)).lstrip()
+
+
+def _distinct_end_window(name: str, rivals: Sequence[str], unit_budget: float) -> str | None:
+    from capa_simulation.components.home_figure_common import (
+        BOTTLENECK_NAME_ELLIPSIS,
+        _text_width_units,
+    )
+
+    ellipsis = BOTTLENECK_NAME_ELLIPSIS
+    shared = max(_common_suffix(name, rival) for rival in rivals)
+    start = max(0, len(name) - shared - 1)
+    lead = "" if start == 0 else ellipsis
+    room = unit_budget - _text_width_units(lead) - _text_width_units(ellipsis)
+    kept: list[str] = []
+    used = 0.0
+    for character in name[start:]:
+        units = _text_width_units(character)
+        if used + units > room:
+            break
+        kept.append(character)
+        used += units
+    if not kept:
+        return None
+    return f"{lead}{''.join(kept)}{ellipsis}"
+
+
+def _common_suffix(left: str, right: str) -> int:
+    length = 0
+    for left_character, right_character in zip(reversed(left), reversed(right), strict=False):
+        if left_character != right_character:
+            break
+        length += 1
+    return length
+
+
+def _fit_lob_labels(spec: Spec, ctx: TouchContext) -> Spec:
+    """범례 칸 이름만 다시 줄인다 — 색 네모 · 자리(종이 좌표 비율이라 폭을 따라감)는 그대로. 온전한
+    이름은 그 주석의 `hovertext`(줄였을 때) · 글(그대로일 때)이다
+    (`home_lob_figures._product_share_label_annotations`).
+
+    부품을 가른 제품의 이름표(「제품 (부품)」 · 과거 달 「제품 (-)」)는 그림 함수와 같은 부품 이름표
+    규칙(`_fit_part_label` — 부품을 남기고 제품을 줄임 · 함께 그리는 형제 부품을 넘김)을 이 폭
+    예산으로 쓴다. 제품 · 부품은 이름표 글을 가르지 않고 계산 결과의 도넛 칸(`product_share_cells`)
+    에서 읽는다. 접힌 이름만 끝 남김(`fit_legend_names`)이다."""
+    from capa_simulation.components.home_figure_common import _fit_part_label, _text_width_units
+    from capa_simulation.components.home_lob_figures import PRODUCT_SHARE_LEGEND_FONT_SIZE_PX
+    from capa_simulation.services.product_parts import PART_NOT_SPLIT
+
+    layout = spec.get("layout") or {}
+    annotations = list(layout.get("annotations") or [])
+    entries: list[tuple[int, str, str]] = []
+    for index, annotation in enumerate(annotations):
+        font = annotation.get("font") or {}
+        match = _LEGEND_ENTRY.fullmatch(str(annotation.get("text") or ""))
+        if match is None or font.get("size") != PRODUCT_SHARE_LEGEND_FONT_SIZE_PX:
+            continue
+        entries.append((index, match.group(1), str(annotation.get("hovertext") or match.group(2))))
+    budget = legend_name_budget_units(ctx.label_width)
+    cells = ctx.frames.lob().product_share_cells if entries else {}
+    parts = {
+        piece.product: (piece.base_product or piece.product, piece.part)
+        for cell in cells.values()
+        for piece in cell.slices
+    }
+    labels = [parts.get(name, (name, PART_NOT_SPLIT)) for _, _, name in entries]
+    shown_parts: dict[str, set[str]] = {}
+    for base_product, part in labels:
+        if part != PART_NOT_SPLIT:
+            shown_parts.setdefault(base_product, set()).add(part)
+    folded = [
+        name
+        for (_, _, name), (_, part) in zip(entries, labels, strict=True)
+        if part == PART_NOT_SPLIT
+    ]
+    folded_fits = iter(fit_legend_names(folded, budget))
+    fitted = [
+        next(folded_fits)
+        if part == PART_NOT_SPLIT
+        else _fit_part_label(
+            base_product,
+            part,
+            budget,
+            _text_width_units,
+            siblings=shown_parts.get(base_product, ()),
+        )
+        for base_product, part in labels
+    ]
+    for (index, swatch, name), text in zip(entries, fitted, strict=True):
+        annotation = {key: value for key, value in annotations[index].items() if key != "hovertext"}
+        annotation["text"] = f"{swatch}{text}"
+        if text != name:
+            annotation["hovertext"] = name
+        annotations[index] = annotation
+    return {**spec, "layout": {**layout, "annotations": annotations}}
+
+
+def key_process_name_markup(value: object, width: float) -> str:
+    """라벨 칸 `width` 에 맞춰 자른 공정명(`home_key_process_figures._key_process_name_markup` 과
+    같은 셈 — 폭만 받는다)."""
+    from capa_simulation.components.home_dimensions import (
+        KEY_PROCESS_NAME_FONT_SIZE_PX,
+        KEY_PROCESS_NAME_INSET_PX,
+    )
+    from capa_simulation.components.home_figure_common import (
+        BOTTLENECK_NAME_ELLIPSIS,
+        _text_width_units,
+        _truncate_to_units,
+    )
+
+    process = str(value)
+    unit_budget = (width - 2 * KEY_PROCESS_NAME_INSET_PX) / KEY_PROCESS_NAME_FONT_SIZE_PX
+    if _text_width_units(process) <= unit_budget:
+        return html.escape(process)
+    unit_budget -= _text_width_units(BOTTLENECK_NAME_ELLIPSIS)
+    return html.escape(_truncate_to_units(process, unit_budget))
+
+
+def _fit_key_process_labels(spec: Spec, ctx: TouchContext) -> Spec:
+    """공정 이름 주석(줄마다 하나 — 행 가운데 y)의 글만 다시 줄인다. 이름은 계산 결과의 고른 공정 ·
+    표시명에서 읽는다. 공정이 없을 때의 표 자리 글은 그대로다."""
+    from capa_simulation.components.home_dimensions import (
+        KEY_PROCESS_HEADER_HEIGHT_PX,
+        KEY_PROCESS_NAME_FONT_SIZE_PX,
+        KEY_PROCESS_ROW_HEIGHT_PX,
+    )
+    from capa_simulation.components.home_key_process_figures import _key_process_name_markup
+    from capa_simulation.components.process_labels import ProcessLabels
+
+    processes = list(ctx.done.applied_key_processes)
+    labels = ctx.done.labels or ProcessLabels()
+    table_height = KEY_PROCESS_HEADER_HEIGHT_PX + max(len(processes), 1) * KEY_PROCESS_ROW_HEIGHT_PX
+    layout = spec.get("layout") or {}
+    annotations = list(layout.get("annotations") or [])
+    for row, process in enumerate(processes):
+        name = labels.label(process)
+        drawn = _key_process_name_markup(name)
+        y = (
+            1
+            - (KEY_PROCESS_HEADER_HEIGHT_PX + (row + 0.5) * KEY_PROCESS_ROW_HEIGHT_PX)
+            / table_height
+        )
+        for index, annotation in enumerate(annotations):
+            font = annotation.get("font") or {}
+            if (
+                annotation.get("text") == drawn
+                and font.get("size") == KEY_PROCESS_NAME_FONT_SIZE_PX
+                and math.isclose(float(annotation.get("y") or 0.0), y, abs_tol=1e-9)
+            ):
+                annotations[index] = {
+                    **annotation,
+                    "text": key_process_name_markup(name, ctx.label_width),
+                }
+                break
+    return {**spec, "layout": {**layout, "annotations": annotations}}
+
+
+def _fit_bottleneck_labels(spec: Spec, _ctx: TouchContext) -> Spec:
+    return {**spec}
+
+
+def plan_label_traces(ctx: TouchContext, width: float) -> tuple[list[Spec], Spec]:
+    """계획 세부수량 분류 칸 그림의 trace(글 · 넘치는 칸 풍선 막대)와 그 축 칸 — 라벨 칸 `width` 로.
+
+    `home_plan_detail_figures.build_plan_detail_figures` 의 분류 칸 셈과 같은 차례다: 같은 줄 앞 칸
+    비우기 · 부품 이름표 줄임(형제 부품 넘김) · 알약 줄 줄임 · `table_text_layer`(넘칠 수 있는 글만
+    칸 경계에서 자르는 축) · 넘치는 칸 풍선(줄 폭 `width − 9`). 그 함수가 라벨 칸 상수로 하던 셈만
+    `width` 로 한다 — `width` 가 그 상수면 받은 그림과 같다(시험이 맞댄다)."""
+    import pandas as pd
+    import plotly.graph_objects as go
+
+    from capa_simulation.api.figures import spec_of
+    from capa_simulation.components.home_dimensions import lower_delta_row_height, table_row_height
+    from capa_simulation.components.home_plan_detail_figures import (
+        DETAIL_HEADER_FONT_SIZE_PX,
+        DETAIL_VALUE_FONT_SIZE_PX,
+        SIDE_PILL_ROOM_PX,
+        SIDE_PILL_TEXTS,
+        _fit_label,
+        _label_parts,
+    )
+    from capa_simulation.components.plotly_layout import (
+        TableText,
+        figure_from_spec,
+        table_text_layer,
+        table_text_y,
+    )
+    from capa_simulation.design import tokens
+    from capa_simulation.services.dashboard import (
+        DETAIL_DIMENSION_HEADERS,
+        DETAIL_DIMENSION_WIDTHS,
+        PRODUCTION_DETAIL_DIMENSIONS,
+    )
+    from capa_simulation.services.product_parts import (
+        PART_NOT_SPLIT,
+        PRODUCT_COLUMN,
+        part_merged_columns,
+    )
+
+    tables = ctx.frames.plan_detail()
+    detail = tables.detail
+    requested = list(ctx.done.plan_detail_dimensions or PRODUCTION_DETAIL_DIMENSIONS)
+    label_parts = _label_parts(detail, requested)
+    dimensions, merged = part_merged_columns(detail, requested)
+    product_column = dimensions.index(PRODUCT_COLUMN) if label_parts is not None else -1
+    widths = [DETAIL_DIMENSION_WIDTHS.get(column, 1.0) for column in dimensions]
+    values = [
+        ["" if pd.isna(value) else str(value) for value in merged[column]] for column in dimensions
+    ]
+    grouped = _grouped_label_values(values, len(merged))
+    row_height = lower_delta_row_height(DETAIL_VALUE_FONT_SIZE_PX)
+    header_height = table_row_height(DETAIL_HEADER_FONT_SIZE_PX)
+    figure_height = header_height + max(len(merged), 1) * row_height
+    row_tops = [header_height + row * row_height for row in range(len(merged))]
+    header_font = {
+        "color": tokens.TEXT,
+        "size": DETAIL_HEADER_FONT_SIZE_PX,
+        "family": tokens.FONT_FAMILY,
+    }
+    value_font = {**header_font, "size": DETAIL_VALUE_FONT_SIZE_PX}
+    header_y = table_text_y(0, DETAIL_HEADER_FONT_SIZE_PX, markup=True)
+    value_y = [table_text_y(top, DETAIL_VALUE_FONT_SIZE_PX, markup=True) for top in row_tops]
+    column_px = [share / sum(widths) * width for share in widths]
+    product_parts: dict[str, set[str]] = {}
+    for product, part in label_parts or ():
+        if part != PART_NOT_SPLIT:
+            product_parts.setdefault(product, set()).add(part)
+
+    def fitted(column: int, row: int, value: str) -> str:
+        if value and label_parts is not None and column == product_column:
+            product, part = label_parts[row]
+            return _fit_label(product, column_px[column], part, product_parts.get(product, ()))
+        return _fit_label(value, column_px[column])
+
+    pill_names: dict[int, str] = {}
+    sides = tables.row_sides
+    if sides is not None and grouped:
+        for row, side in enumerate(sides):
+            shown = grouped[0][row]
+            if side in SIDE_PILL_TEXTS and shown:
+                pill_names[row] = shown
+                grouped[0][row] = _fit_label(shown, column_px[0] - 2 * SIDE_PILL_ROOM_PX)
+    texts, axes = table_text_layer(
+        [
+            TableText(
+                cells=[
+                    (column, header_y, f"<b>{DETAIL_DIMENSION_HEADERS.get(name, name)}</b>")
+                    for column, name in enumerate(dimensions)
+                ],
+                font=header_font,
+            ),
+            TableText(
+                cells=[
+                    (column, value_y[row], fitted(column, row, value))
+                    for column, column_values in enumerate(grouped)
+                    for row, value in enumerate(column_values)
+                ],
+                font=value_font,
+            ),
+        ],
+        column_widths=widths,
+        width_px=width,
+        height_px=figure_height,
+    )
+    hover_axis = 1 + sum(name.startswith("xaxis") for name in axes)
+    for row, name in pill_names.items():
+        grouped[0][row] = name
+    hover = _plan_label_hover_bar(
+        grouped,
+        column_widths=widths,
+        row_tops=row_tops,
+        row_height=row_height,
+        xaxis=f"x{hover_axis}",
+        width=width,
+    )
+    figure = figure_from_spec({"data": texts, "layout": {}})
+    if hover is not None:
+        axes = {
+            **axes,
+            "plot_bgcolor": tokens.TRANSPARENT,
+            f"xaxis{hover_axis}": {**axes["xaxis"], "domain": [0, 1], "anchor": "y"},
+        }
+        figure.add_trace(go.Bar(hover))
+    data: list[Spec] = spec_of(figure)["data"]
+    return data, axes
+
+
+def _grouped_label_values(values: list[list[str]], rows: int) -> list[list[str]]:
+    """같은 앞 칸이 이어지는 줄의 칸 글을 비운다(분류 칸 한 칸 = 이은 줄 한 묶음)."""
+    grouped = [column.copy() for column in values]
+    for column, column_values in enumerate(grouped):
+        previous: tuple[str, ...] | None = None
+        for row in range(rows):
+            prefix = tuple(values[index][row] for index in range(column + 1))
+            if row > 0 and prefix == previous:
+                column_values[row] = ""
+            previous = prefix
+    return grouped
+
+
+def _plan_label_hover_bar(
+    values: Sequence[Sequence[str]],
+    *,
+    column_widths: Sequence[float],
+    row_tops: Sequence[float],
+    row_height: float,
+    xaxis: str,
+    width: float,
+) -> dict[str, Any] | None:
+    """넘칠 수 있는 분류 이름의 전체 글 풍선 막대(`home_plan_detail_figures._label_hover_bar` 와
+    같은 셈 — 칸 px 은 라벨 칸 `width` 로, 풍선 한 줄은 `width − 9` 로)."""
+    from capa_simulation.components.home_plan_detail_figures import DETAIL_VALUE_FONT_SIZE_PX
+    from capa_simulation.components.plotly_layout import table_text_max_width_px
+    from capa_simulation.design import tokens
+
+    px_per_unit = width / sum(column_widths)
+    cells = [
+        (column, row, value)
+        for column, column_values in enumerate(values)
+        for row, value in enumerate(column_values)
+        if table_text_max_width_px(value, DETAIL_VALUE_FONT_SIZE_PX)
+        > column_widths[column] * px_per_unit
+    ]
+    if not cells:
+        return None
+    return {
+        "orientation": "h",
+        "base": [sum(column_widths[:column]) for column, _, _ in cells],
+        "x": [column_widths[column] for column, _, _ in cells],
+        "y": [row_tops[row] + row_height / 2 for _, row, _ in cells],
+        "width": row_height,
+        "xaxis": xaxis,
+        "marker": {"color": tokens.HIT_TARGET, "line": {"width": 0}},
+        "hovertext": [_plan_hover_lines(value, width - 9) for _, _, value in cells],
+        "hoverinfo": "text",
+        "showlegend": False,
+    }
+
+
+def _plan_hover_lines(value: str, line_px: float) -> str:
+    """풍선 글을 한 줄 `line_px` 에 드는 줄로 나눈다(`home_plan_detail_figures._hover_lines` 와 같은
+    셈 — 줄 폭만 받는다)."""
+    from capa_simulation.components.home_figure_common import HOVER_LABEL_FONT_SIZE_PX
+    from capa_simulation.components.plotly_layout import table_text_max_width_px
+
+    lines: list[str] = []
+    line = ""
+    for character in value:
+        if table_text_max_width_px(line + character, HOVER_LABEL_FONT_SIZE_PX) > line_px:
+            head, space, tail = line.rpartition(" ")
+            lines.append(head if space else line)
+            line = tail if space else ""
+        line += character
+    lines.append(line)
+    return "<br>".join(html.escape(part) for part in lines)
+
+
+def _fit_plan_detail_labels(spec: Spec, ctx: TouchContext) -> Spec:
+    """분류 칸 글 trace · 풍선 막대와 그 축을 라벨 칸 폭으로 다시 짓고(`plan_label_traces`), 알약
+    주석은 제품 칸 오른쪽 끝에서 같은 px 만큼 들인다. 면색 · 선 · 높이는 그대로다."""
+    from capa_simulation.components.home_plan_detail_figures import (
+        SIDE_PILL_INSET_PX,
+        SIDE_PILL_TEXTS,
+    )
+    from capa_simulation.services.dashboard import (
+        DETAIL_DIMENSION_WIDTHS,
+        PRODUCTION_DETAIL_DIMENSIONS,
+    )
+    from capa_simulation.services.product_parts import part_merged_columns
+
+    data, axes = plan_label_traces(ctx, ctx.label_width)
+    kept = [trace for trace in spec.get("data") or [] if not _plan_label_trace(trace)]
+    layout = {
+        key: value
+        for key, value in (spec.get("layout") or {}).items()
+        if not _X_AXIS_KEY.fullmatch(key) and key != "plot_bgcolor"
+    }
+    layout.update(axes)
+    if layout.get("annotations"):
+        requested = list(ctx.done.plan_detail_dimensions or PRODUCTION_DETAIL_DIMENSIONS)
+        dimensions, _ = part_merged_columns(ctx.frames.plan_detail().detail, requested)
+        widths = [DETAIL_DIMENSION_WIDTHS.get(column, 1.0) for column in dimensions]
+        boundary = widths[0] / sum(widths)
+        pills = set(SIDE_PILL_TEXTS.values())
+        layout["annotations"] = [
+            {**note, "x": boundary - SIDE_PILL_INSET_PX / ctx.label_width}
+            if note.get("text") in pills and note.get("xanchor") == "right"
+            else note
+            for note in layout["annotations"]
+        ]
+    return {**spec, "data": [*data, *kept], "layout": layout}
+
+
+def _plan_label_trace(trace: Mapping[str, Any]) -> bool:
+    """분류 칸 글 trace(`table_text_layer`) · 넘치는 칸 풍선 막대 — `plan_label_traces` 가 다시
+    짓는 것."""
+    if _kind(trace) == "scatter":
+        return trace.get("mode") == "text"
+    return _kind(trace) == "bar" and trace.get("hoverinfo") == "text"
+
+
+_LABEL_FITS: Final[Mapping[str, Callable[[Spec, TouchContext], Spec]]] = {
+    "lob.labels": _fit_lob_labels,
+    "plan_detail.labels": _fit_plan_detail_labels,
+    "key_process.labels": _fit_key_process_labels,
+    "bottleneck.labels": _fit_bottleneck_labels,
+}
 
 
 # ---- L2a 계획 세부수량 · 덤벨 ----
@@ -294,7 +798,12 @@ def _bottleneck_month_roles(data: list[Mapping[str, Any]]) -> list[tuple[str, in
 # 줄임(L0b)이 라벨 글 더하기(L1 · L3)보다 먼저, marks(L0a)가 새 덩이 맨 앞이다. 묶음 사이 주석 한
 # 줄은 지우지 않는다 — 나란한 두 갈래가 이웃 묶음을 채워도 합칠 때 줄이 맞닿지 않게 하는 칸막이다.
 # 손질 묶음 L0b — 라벨 칸 200 · 띠 40
-TOUCHES_L0B: tuple[Touch, ...] = ()
+TOUCHES_L0B: tuple[Touch, ...] = (
+    Touch("hc-frame-na", "lob.labels", partial(fit_labels, block="lob.labels")),
+    Touch("hc-frame-na", "plan_detail.labels", partial(fit_labels, block="plan_detail.labels")),
+    Touch("hc-frame-na", "key_process.labels", partial(fit_labels, block="key_process.labels")),
+    Touch("hc-frame-na", "bottleneck.labels", partial(fit_labels, block="bottleneck.labels")),
+)
 # 손질 묶음 L1 — 생산계획 LOB 덩이
 TOUCHES_L1: tuple[Touch, ...] = ()
 # 손질 묶음 L2a — 계획 세부수량 · 덤벨
