@@ -3,6 +3,8 @@
 // 화면과 같은 창구 · 같은 질의 키로 처음 열 때 받는다 — 껍데기가 처음 누른 뒤에야 이 부품을 싣는다(모든 화면 첫 받기에 VOC 를 부르지 않음).
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { UNHANDLED_CODE } from '../../api/client.ts'
+import { sendFrom } from '../../api/writeWatch.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Alert, Button, SelectBox, TextArea, TextInput } from '../../ui/controls.tsx'
@@ -66,7 +68,8 @@ function NewPost(props: { view: VocView; open: boolean; onClose: () => void }) {
       const payload = { category, title, body, author }
       setBusy(true)
       try {
-        const answer = await postVoc(payload, writeKey('post', generation, payload))
+        // 이 쓰기는 VOC 화면 몫이다 — 처리 못 한 오류(500)는 보던 화면이 아니라 VOC 탭에 적는다(지금 앱 — VOC 콜백 예외는 VOC 화면에만 선다).
+        const answer = await sendFrom(SCREEN, () => postVoc(payload, writeKey('post', generation, payload)))
         notify(answer.data.notices)
         if (answer.ok) {
           lastPosted.current = Date.now()
@@ -81,8 +84,9 @@ function NewPost(props: { view: VocView; open: boolean; onClose: () => void }) {
             // 무시
           }
         } else {
-          // 거절된 제출은 적은 제목 · 내용을 지우지 않는다(2026-10-05 E2E).
-          setBeside(answer.data.beside ?? null)
+          // 거절된 제출은 적은 제목 · 내용을 지우지 않는다(2026-10-05 E2E). 처리 못 한 오류는 곁 글이 없어 봉투 글을 곁 한 줄로 세운다 —
+          // 멈춤 판은 VOC 탭에 서고 팝업은 보던 화면 위에 열린 채다(곁 줄이 비면 누른 것이 아무 일도 없는 것처럼 보인다).
+          setBeside(answer.data.beside ?? (answer.code === UNHANDLED_CODE ? { kind: 'error', text: answer.message ?? SHELL_TEXT.failed } : null))
         }
         // 다시 받기는 기다리지 않는다 — 기다리면 거절 뒤 곧바로 고쳐 다시 누른 누름이 「진행 중」 으로 버려진다(같은 요청
         // 거름은 쓰기 열쇠가 맡는다). 열린 VOC 화면 목록 · 수 한 줄도 같은 키라 함께 다시 받는다.

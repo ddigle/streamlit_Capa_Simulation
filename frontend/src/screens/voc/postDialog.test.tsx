@@ -1,9 +1,11 @@
-// Purpose: 시험 — 머리 띠 「VOC」 단추가 여는 VOC 새 글 팝업(보드 MB-VOC 나): 처음 누를 때 받고 연다 · 닫으면 단추로 초점 · 거절은 팝업 안 곁 한 줄 · 올리면 닫고 비우며 새 열쇠 · 열린 VOC 화면 목록도 다시 받음 · 처음 열 때 초안 되살림(VO-02).
+// Purpose: 시험 — 머리 띠 「VOC」 단추가 여는 VOC 새 글 팝업(보드 MB-VOC 나): 처음 누를 때 받고 연다 · 닫으면 단추로 초점 · 거절은 팝업 안 곁 한 줄 · 처리 못 한 오류는 VOC 탭 몫 · 올리면 닫고 비우며 새 열쇠 · 열린 VOC 화면 목록도 다시 받음 · 처음 열 때 초안 되살림(VO-02).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setActiveTab, watchFetch } from '../../api/writeWatch.ts'
 import { alertsStore } from '../../state/alerts.ts'
+import { screenFailures } from '../../state/screenFailures.ts'
 import { screenValues } from '../../state/screenValues.ts'
 import Voc from './index.tsx'
 import { keptStore } from './kept.ts'
@@ -78,6 +80,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  screenFailures.setState({ notes: {}, last: null, seq: 0 })
 })
 
 /** 껍데기 꼴 — 머리 띠 단추가 처음 눌린 뒤에야 팝업 부품을 싣고, 그 뒤로 붙여 둔다(AppShell vocAsked). `screen` 이면 VOC 화면도 함께. */
@@ -167,6 +170,28 @@ describe('VOC 새 글 팝업(머리 띠 「VOC」)', () => {
     expect(dialog()?.open).toBe(true)
     expect(title()?.value).toBe('제목 A')
     expect(alertsStore.getState().rows.some((row) => row.code === 'FL-04')).toBe(true)
+  })
+
+  it('글 올리기가 처리 못 한 오류(500)로 끝나면 보던 화면(HOME)이 아니라 VOC 탭에 적고, 팝업 곁 한 줄에 봉투 글을 세운다(열린 채 · 적은 글 그대로)', async () => {
+    const headline = '이 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다'
+    postAnswer = () =>
+      new Response(
+        JSON.stringify({ data: null, alerts: [], versions: {}, error: 'unhandled', message: headline, failure: { kind: 'RuntimeError', line: '합성 실패' } }),
+        { status: 500, headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' } },
+      )
+    // 껍데기 꼴 — 감싸개(api/writeWatch)가 요청이 나갈 때의 탭을 묻는다. 지금 탭은 HOME.
+    vi.stubGlobal('fetch', watchFetch(globalThis.fetch))
+    const drop = setActiveTab(() => 'home')
+    const { view, dialog, title, press } = mount()
+    await press()
+    fireEvent.change(title() as HTMLInputElement, { target: { value: '제목 E' } })
+    fireEvent.submit(view.container.querySelector('[data-key=voc_post_form]') as HTMLFormElement)
+    await waitFor(() => expect(dialog()?.querySelector('[data-key=voc_post_form_error] [role=alert]')?.textContent).toBe(headline))
+    expect(screenFailures.getState().notes.home).toBeUndefined()
+    expect(screenFailures.getState().notes.voc?.failure).toEqual({ kind: 'RuntimeError', line: '합성 실패' })
+    expect(dialog()?.open).toBe(true)
+    expect(title()?.value).toBe('제목 E')
+    drop()
   })
 
   it('올리면 팝업을 닫고 폼을 비우며 세대가 올라 같은 글도 새 열쇠다', async () => {

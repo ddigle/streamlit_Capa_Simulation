@@ -87,6 +87,22 @@ export function setActiveTab(getter: () => string): () => void {
   }
 }
 
+/** 지금 탭이 아닌 화면 몫으로 보내는 요청의 탭 — `sendFrom` 이 부르는 동안만 선다. */
+let sentFrom: string | null = null
+
+/** 이 요청은 `tab` 화면 몫이다 — 껍데기 팝업이 어느 화면에서나 그 화면 쓰기를 보낼 때(머리 띠 「VOC」 새 글 팝업 — 실패는 VOC 탭에 적고
+ *  보던 화면을 멈추지 않는다, 지금 앱은 VOC 콜백 예외가 VOC 화면에만 선다). `send` 는 첫 await 앞에서 fetch 를 불러야 한다(감싸개가 탭을
+ *  요청이 나갈 때 곧바로 읽는다 — 공용 sendJson 이 그 꼴). */
+export function sendFrom<T>(tab: string, send: () => Promise<T>): Promise<T> {
+  const held = sentFrom
+  sentFrom = tab
+  try {
+    return send()
+  } finally {
+    sentFrom = held
+  }
+}
+
 /** 처리 못 한 오류 봉투를 읽을 요청인가 — 창구 아래이고 껍데기 창구(/shell/ — 멈춤 판 적기 · 변경 목록)가 아님. */
 export function watchesUnhandled(url: string): boolean {
   return url.includes('/api/v1/') && !url.includes('/api/v1/shell/')
@@ -126,7 +142,7 @@ export function watchFetch(original: typeof fetch): typeof fetch {
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const lights = lightsRun(method, url)
-    const tab = activeTab?.() ?? null
+    const tab = sentFrom ?? activeTab?.() ?? null
     if (lights) writeStore.setState({ pending: writeStore.getState().pending + 1 })
     try {
       let release: (() => void) | null = null
