@@ -1,4 +1,4 @@
-// Purpose: 시험 — 팝업 · 팝오버 공용 거동(열면 팝업 칸 초점 · Tab 은 안에서만 · 가림막 누름 닫기 · 닫거나 걷히면 연 자리로 초점 · 팝오버 Esc 뒤 연 단추로 초점 · 판을 닫은 Esc 막음(팝업 뒤 판은 막지 않음) · 팝오버 판 끝 Tab).
+// Purpose: 시험 — 팝업 · 팝오버 공용 거동(열면 팝업 칸 초점 · Tab 은 안에서만 · 가림막 누름 닫기 · 닫거나 걷히면 연 자리로 초점 · 팝오버 Esc 뒤 연 단추로 초점 · 판을 닫은 Esc 막음(팝업 뒤 판은 막지 않음) · 판은 늘 하나만 · 팝오버 판 끝 Tab).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { useCallback, useRef, useState } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -148,6 +148,75 @@ describe('팝오버 공용 거동', () => {
   })
 })
 
+describe('팝오버는 늘 하나만 — 판을 연 채 다른 판을 열면 첫째 판이 닫힌다(지금 st.popover · 보드 D7-KEYS ⑤)', () => {
+  it('키보드 길(바깥 누름 없이 둘째 단추로 가 엶) — 첫째 판이 닫히고 둘째만 열리며, Esc 한 번에 둘째가 닫혀 초점은 둘째 단추', () => {
+    const view = render(
+      <div>
+        <Popover label="하나">
+          <button type="button">하나 칸</button>
+        </Popover>
+        <Popover label="둘">
+          <button type="button">둘 칸</button>
+        </Popover>
+      </div>,
+    )
+    const first = view.getByRole('button', { name: '하나' })
+    first.focus()
+    fireEvent.click(first)
+    expect(view.getByRole('button', { name: '하나 칸' })).toBeTruthy()
+    const second = view.getByRole('button', { name: '둘' })
+    second.focus()
+    fireEvent.click(second)
+    expect(view.queryByRole('button', { name: '하나 칸' })).toBeNull()
+    expect(view.getByRole('button', { name: '둘 칸' })).toBeTruthy()
+    expect(first.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(second)
+    fireEvent.keyDown(second, { key: 'Escape' })
+    expect(view.queryByRole('button', { name: '둘 칸' })).toBeNull()
+    expect(document.activeElement).toBe(second)
+    // 다시 첫째를 열면 첫째만.
+    first.focus()
+    fireEvent.click(first)
+    expect(view.getByRole('button', { name: '하나 칸' })).toBeTruthy()
+    expect(view.queryByRole('button', { name: '둘 칸' })).toBeNull()
+  })
+
+  it('판을 연 채 판 밖 단추로 연 팝업 안 판을 열면 뒤 판이 닫히고, 팝업 안 판 Esc 는 판만 닫는다(팝업 남음)', () => {
+    function Behind() {
+      const [open, setOpen] = useState(false)
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            붙여넣기
+          </button>
+          <Popover label="더 보기">
+            <button type="button">판 칸</button>
+          </Popover>
+          <Dialog title="팝업" open={open} onClose={() => setOpen(false)}>
+            <Popover label="보기">
+              <button type="button">팝업 판 칸</button>
+            </Popover>
+          </Dialog>
+        </div>
+      )
+    }
+    const view = render(<Behind />)
+    fireEvent.click(view.getByRole('button', { name: '더 보기' }))
+    const paste = view.getByRole('button', { name: '붙여넣기' })
+    paste.focus()
+    fireEvent.click(paste)
+    const look = view.getByRole('button', { name: '보기' })
+    look.focus()
+    fireEvent.click(look)
+    expect(view.queryByRole('button', { name: '판 칸' })).toBeNull()
+    const cell = view.getByRole('button', { name: '팝업 판 칸' })
+    cell.focus()
+    expect(esc(cell)).toBe(false)
+    expect(view.queryByRole('button', { name: '팝업 판 칸' })).toBeNull()
+    expect(view.getByRole('button', { name: '보기' })).toBe(look)
+  })
+})
+
 /** Esc 를 누른다 — 브라우저 기본 동작(둘레 <dialog> 닫기 요청)을 막았으면 false. */
 const esc = (node: Element) => fireEvent.keyDown(node, { key: 'Escape' })
 
@@ -175,25 +244,25 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
     expect(esc(toggle)).toBe(true)
   })
 
-  it('판이 둘 열려 있으면 한 Esc 로 둘 다 닫는다', () => {
+  it('판 안에서 연 판(바깥 판이 품은 판)은 바깥 판을 닫지 않고, 한 Esc 로 둘 다 닫는다', () => {
     const view = render(
-      <div>
-        <Popover label="하나">
-          <button type="button">하나 칸</button>
+      <Popover label="바깥">
+        <Popover label="안">
+          <button type="button">안 칸</button>
         </Popover>
-        <Popover label="둘">
-          <button type="button">둘 칸</button>
-        </Popover>
-      </div>,
+      </Popover>,
     )
-    fireEvent.click(view.getByRole('button', { name: '하나' }))
-    const second = view.getByRole('button', { name: '둘' })
-    second.focus()
-    fireEvent.click(second)
-    expect(esc(second)).toBe(false)
-    expect(view.queryByRole('button', { name: '하나 칸' })).toBeNull()
-    expect(view.queryByRole('button', { name: '둘 칸' })).toBeNull()
-    expect(document.activeElement).toBe(second)
+    fireEvent.click(view.getByRole('button', { name: '바깥' }))
+    const inner = view.getByRole('button', { name: '안' })
+    inner.focus()
+    fireEvent.click(inner)
+    expect(view.getByRole('button', { name: '안 칸' })).toBeTruthy()
+    expect(view.getByRole('button', { name: '안' })).toBe(inner)
+    const cell = view.getByRole('button', { name: '안 칸' })
+    cell.focus()
+    expect(esc(cell)).toBe(false)
+    expect(view.queryByRole('button', { name: '안' })).toBeNull()
+    expect(view.queryByRole('button', { name: '안 칸' })).toBeNull()
   })
 
   it('팝업 안 판: 초점이 판 밖(같은 팝업 안 다른 칸)이어도 판을 닫은 Esc 는 막는다 — 팝업은 남고 초점은 그 칸에 둔다', () => {
