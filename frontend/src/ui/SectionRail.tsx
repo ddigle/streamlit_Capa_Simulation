@@ -1,0 +1,171 @@
+// Purpose: 공용 구획 차례 레일 — 긴 화면 본문 오른쪽에 구획마다 한 줄(이름 · 점 · 값)을 두고 지금 보는 구획을 짚으며, 누르면 그 구획 머리로 데려간다. 접을 수 있고 접힘은 이 브라우저에 기억한다(D3-Q4 가 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04).
+// 본문을 굴리는 그릇은 화면 탭 칸(.capa-screen)이다 — 레일은 그 그릇 위에 붙어(sticky) 안에서만 구르고, 구획 자리는 그 그릇 기준으로 잰다.
+// 줄 글 · 값은 부르는 화면이 서버 덩이 그대로 넘긴다(결정 4). 도착은 굴림 하나뿐 — 깜빡임 · 테 빛은 두지 않는다(UI-NAV-02: 같은 화면 안
+// 이동은 시선 끌기 자리가 아니다), 움직임 줄이기면 곧바로 옮긴다. 좁은 창 · 인쇄에서는 레일이 서지 않는다(sectionRail.css).
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import './sectionRail.css'
+
+export type RailItem = {
+  key: string
+  label: string
+  /** 그 구획 머리를 찾는 고르개(레일 틀 안) — 화면이 data-key · data-process 로 준다. */
+  target: string
+  /** 표지 점 — 부족 · 충족(서버 판정 이름). */
+  dot?: 'shortage' | 'secure' | null | undefined
+  /** 줄 끝 값 하나(서버 글 — 「−27일」 · 「충족」). */
+  value?: string | null | undefined
+  /** 공정이 아닌 구획 머리(계획 · LOB 요약 등) — 옅은 글. */
+  section?: boolean | undefined
+}
+
+/** 구획 머리가 본문 그릇 위끝에서 이만큼 안으로 들어오면 그 구획을 지금 구획으로 본다(px). */
+const SPY_LINE = 48
+/** 구획 머리로 데려갈 때 그릇 위끝과 머리 사이 틈(px). */
+const LAND_GAP = 8
+
+const storeOf = (name: string) => `capa-rail-${name}-v1`
+
+export function readRailFolded(name: string): boolean {
+  try {
+    const raw = window.localStorage.getItem(storeOf(name))
+    return raw ? (JSON.parse(raw) as { folded?: unknown }).folded === true : false
+  } catch {
+    return false
+  }
+}
+
+function writeRailFolded(name: string, folded: boolean): void {
+  try {
+    window.localStorage.setItem(storeOf(name), JSON.stringify({ folded }))
+  } catch {
+    // 막힌 저장소 — 이 문서 동안만 남는다.
+  }
+}
+
+/** 지금 구획 — 그릇 위끝 기준 머리 자리(`null` 은 없는 구획) 가운데 문턱 안으로 들어온 마지막 것, 아무것도 들지 않았으면 첫 구획. */
+export function currentIndex(tops: readonly (number | null)[], threshold: number): number {
+  let found = -1
+  let first = -1
+  tops.forEach((top, index) => {
+    if (top === null) return
+    if (first < 0) first = index
+    if (top <= threshold) found = index
+  })
+  return found >= 0 ? found : first
+}
+
+function calm(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export function RailFrame(props: {
+  /** 접힘 기억 칸 이름(화면마다 하나). */
+  name: string
+  /** 레일 머리 글(「공정 12」 · 「구획 2」). */
+  title: string
+  /** 레일 접근성 이름. */
+  label: string
+  items: readonly RailItem[]
+  children: ReactNode
+}) {
+  const frame = useRef<HTMLDivElement>(null)
+  const [folded, setFolded] = useState(() => readRailFolded(props.name))
+  const [current, setCurrent] = useState(0)
+  const [height, setHeight] = useState<number | null>(null)
+  const { items } = props
+
+  const owner = useCallback(() => frame.current?.closest<HTMLElement>('.capa-screen') ?? null, [])
+  const tops = useCallback(() => {
+    const box = owner()
+    const root = frame.current
+    if (!box || !root) return items.map(() => null)
+    const edge = box.getBoundingClientRect().top
+    return items.map((item) => {
+      const target = root.querySelector(item.target)
+      return target ? target.getBoundingClientRect().top - edge : null
+    })
+  }, [items, owner])
+
+  // 지금 구획 — 본문 그릇을 굴릴 때마다(그리고 처음 · 줄이 바뀔 때) 다시 잰다.
+  useEffect(() => {
+    const box = owner()
+    if (!box || !items.length) return undefined
+    const spy = () => setCurrent(Math.max(0, currentIndex(tops(), SPY_LINE)))
+    spy()
+    box.addEventListener('scroll', spy, { passive: true })
+    return () => box.removeEventListener('scroll', spy)
+  }, [items, owner, tops])
+
+  // 레일 높이 — 본문 그릇의 보이는 높이(위 · 아래 안 여백 뺌)만큼, 붙은 채 아래끝이 창 안에 든다.
+  useEffect(() => {
+    const box = owner()
+    if (!box || typeof ResizeObserver === 'undefined') return undefined
+    const measure = () => {
+      const style = getComputedStyle(box)
+      const inner = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      setHeight(inner > 0 ? Math.round(inner) : null)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [owner])
+
+  const go = (index: number) => {
+    const box = owner()
+    const item = items[index]
+    const target = item ? frame.current?.querySelector(item.target) : null
+    if (!box || !target) return
+    const top = box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top - LAND_GAP
+    box.scrollTo({ top: Math.max(0, top), behavior: calm() ? 'auto' : 'smooth' })
+    setCurrent(index)
+  }
+
+  const fold = (next: boolean) => {
+    setFolded(next)
+    writeRailFolded(props.name, next)
+  }
+
+  const style = height !== null ? ({ '--capa-rail-h': `${height}px` } as CSSProperties) : undefined
+  return (
+    <div className="capa-rail-frame" ref={frame} data-rail-folded={(items.length > 0 && folded) || undefined}>
+      <div className="capa-rail-main">{props.children}</div>
+      {items.length ? (
+        <nav className="capa-rail" aria-label={props.label} data-key={`${props.name}_rail`} style={style}>
+          <div className="capa-rail-head">
+            {!folded ? <span className="capa-rail-title">{props.title}</span> : null}
+            <button
+              type="button"
+              className="capa-rail-fold"
+              aria-label={folded ? '차례 펼치기' : '차례 접기'}
+              title={folded ? '차례 펼치기' : '차례 접기'}
+              aria-expanded={!folded}
+              onClick={() => fold(!folded)}
+            >
+              {folded ? '‹' : '›'}
+            </button>
+          </div>
+          {!folded ? (
+            <ol className="capa-rail-list">
+              {items.map((item, index) => (
+                <li key={item.key}>
+                  <button
+                    type="button"
+                    className="capa-rail-item"
+                    data-section={item.section || undefined}
+                    aria-current={index === current ? 'true' : undefined}
+                    onClick={() => go(index)}
+                  >
+                    {item.section ? null : <span className="capa-rail-dot" data-status={item.dot ?? undefined} aria-hidden="true" />}
+                    <span className="capa-rail-name">{item.label}</span>
+                    {item.value ? <span className="capa-rail-value">{item.value}</span> : null}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </nav>
+      ) : null}
+    </div>
+  )
+}

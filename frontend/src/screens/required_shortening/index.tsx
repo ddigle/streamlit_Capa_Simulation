@@ -20,6 +20,7 @@ import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/s
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { ValueBand } from '../../ui/ValueBand.tsx'
+import { RailFrame } from '../../ui/SectionRail.tsx'
 import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
@@ -49,6 +50,7 @@ import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog,
 import { QualDialog } from './qual.tsx'
 import { CumulativeStrip, Expander, Help, Lob, MONTHS_GROUP, ProcessCard, StripErrorSlot } from './parts.tsx'
 import { UpehControls } from './upeh.tsx'
+import { shorteningRail } from './rail.ts'
 import {
   ProgressCard,
   ProgressNoteLine,
@@ -252,11 +254,15 @@ export default function RequiredShortening() {
     return () => observer?.disconnect()
   }, [stripShown])
 
+  // 오른쪽 차례(D3-Q4 가) — 계획 · LOB 요약 + 공정 카드마다 한 줄. 지금 보는 구획을 짚고 누르면 그 카드 머리로.
+  const rail = useMemo(() => shorteningRail(lob?.title, cards?.items, progressCards?.items), [lob?.title, cards?.items, progressCards?.items])
+
   // 다시 읽는 동안 사이드바 화면 줄 — 지금 앱은 사이드바 화면 줄(설비 시나리오 · 단축 수준)을 계산 앞에 그려 회차 동안 진하다 — 앞 줄만 남긴다(ui/stale.ts 「다시 읽는 중」).
   useReadingNote(SCREEN, staleMark(view), 'keep')
   return (
-    // 다시 읽는 동안(조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
-    // 다시 읽는 동안 맏칸마다 0.3초 뒤 흐리고 펼침 머리는 천천히(parts — screens.css · ui/stale.ts).
+    <RailFrame name={SCREEN} title={`공정 ${rail.filter((item) => !item.section).length}`} label={`${TITLE} 차례`} items={rail}>
+    {/* 다시 읽는 동안(조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+        다시 읽는 동안 맏칸마다 0.3초 뒤 흐리고 펼침 머리는 천천히(parts — screens.css · ui/stale.ts). */}
     <div ref={rootRef} className="shk-screen" data-testid="required-shortening" aria-busy={view.isFetching || undefined} data-stale={staleMark(view) && 'parts'}>
       <h1 className="capa-sr-only">{title}</h1>
       <SidebarBoxes>
@@ -518,6 +524,7 @@ export default function RequiredShortening() {
       />
       <QualDialog open={qualOpen} title={QUAL_TITLE} icon="calculate" onClose={() => setQualOpen(false)} />
     </div>
+    </RailFrame>
   )
 
   /** 「모두의 기본으로 저장」 — 카드에 보인 기간 · 공정을 함께 공용 조회 조건으로 쓴다(관리자부터 — 창구 · 등급은 그대로, 부르는 때만

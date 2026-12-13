@@ -1275,6 +1275,7 @@ def cards(
             "original": process if name != process else None,
             "cutoff": f"Cut-off {plan.cutoff_days.get(process, 0)}일",
             "badge": badge,
+            "rail": rail_mark(units, short=worst < 0),
             "highlight": highlight_badge if process == highlight else None,
             "months": [month_label(m) for m in months],
             "rows": card_table(by_month, months, opened.level, thresholds),
@@ -1304,6 +1305,27 @@ def cards(
             }
         out.append(card)
     return out
+
+
+def rail_mark(units: Any, *, short: bool) -> str:
+    """오른쪽 차례 줄 값(D3-Q4 가 — 공정 이름 · 점 곁 값 하나).
+
+    부족하지 않으면 「충족」, 당길 호기가 있으면 그 카드 호기 줄 「−N일」 의 가장 긴 값,
+    당길 호기 없이 신규만이면 「신규 N대」, 둘 다 없으면(부족한 달이 모두 지남) 「부족」."""
+    from capa_simulation.components.required_shortening_panel import _whole
+    from capa_simulation.services.required_shortening import KIND_NEW
+
+    if not short:
+        return "충족"
+    cuts = [
+        _whole(record["단축일수"]) or 0
+        for record in units.to_dict("records")
+        if record["구분"] != KIND_NEW and isinstance(record["기존 Qual"], date)
+    ]
+    if cuts:
+        return f"\u2212{max(cuts)}일"
+    new = int(units["구분"].eq(KIND_NEW).sum())
+    return f"신규 {new}대" if new else "부족"
 
 
 HIGHLIGHT_OFF_LABEL: Final = "강조 끄기"

@@ -1,0 +1,122 @@
+// Purpose: 시험 — 공용 구획 차례 레일(ui/SectionRail — D3-Q4 가 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04): 본문 오른쪽 차례(줄마다 이름 · 점 · 값), 지금 보는 구획 짚음(aria-current), 누르면 그 구획 머리로(움직임 줄이기면 곧바로), 접을 수 있고 접힘은 이 브라우저에 기억, 좁은 창 · 인쇄에서는 서지 않는다.
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { currentIndex, RailFrame, readRailFolded, type RailItem } from './SectionRail.tsx'
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const CSS = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/sectionRail.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+
+function rule(selector: string, text = CSS): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!(match[1] ?? '').split(',').map((part) => part.trim()).includes(selector)) continue
+    for (const line of (match[2] ?? '').split(';')) {
+      const at = line.indexOf(':')
+      if (at >= 0) out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+    }
+  }
+  return out
+}
+
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+  vi.restoreAllMocks()
+})
+
+const ITEMS: RailItem[] = [
+  { key: 'lob', label: '계획 · LOB 요약', target: '[data-key="lob"]', section: true },
+  { key: 'a', label: 'DEMO 공정 A', target: '[data-key="a"]', dot: 'shortage', value: '−12일' },
+  { key: 'b', label: 'DEMO 공정 B', target: '[data-key="b"]', dot: 'secure', value: '충족' },
+]
+
+function Page() {
+  return (
+    <div className="capa-screen">
+      <RailFrame name="demo" title="공정 2" label="DEMO 차례" items={ITEMS}>
+        <section data-key="lob">LOB</section>
+        <section data-key="a">A</section>
+        <section data-key="b">B</section>
+      </RailFrame>
+    </div>
+  )
+}
+
+describe('구획 차례 레일', () => {
+  it('지금 구획 — 창 위에서 문턱 안으로 들어온 마지막 구획, 아무것도 들지 않았으면 첫 구획', () => {
+    expect(currentIndex([0, 600, 1200], 48)).toBe(0)
+    expect(currentIndex([-700, -100, 500], 48)).toBe(1)
+    expect(currentIndex([-1300, -700, 30], 48)).toBe(2)
+    expect(currentIndex([null, 300, 900], 48)).toBe(1)
+    expect(currentIndex([], 48)).toBe(-1)
+  })
+
+  it('줄마다 이름 · 점 · 값(서버 글 그대로) — 첫 줄은 구획 머리 꼴, 지금 구획을 짚고 굴리면 따라간다', () => {
+    const at: Record<string, number> = { lob: 20, a: 600, b: 1200 }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = at[this.dataset.key ?? ''] ?? 0
+      return { top, bottom: top + 10, left: 0, right: 0, width: 0, height: 10, x: 0, y: top, toJSON: () => ({}) }
+    })
+    const view = render(<Page />)
+    const rail = screen.getByRole('navigation', { name: 'DEMO 차례' })
+    expect(rail.querySelector('.capa-rail-title')?.textContent).toBe('공정 2')
+    const rows = [...rail.querySelectorAll('.capa-rail-item')]
+    expect(rows.map((row) => row.querySelector('.capa-rail-name')?.textContent)).toEqual(['계획 · LOB 요약', 'DEMO 공정 A', 'DEMO 공정 B'])
+    expect(rows.map((row) => row.querySelector('.capa-rail-value')?.textContent ?? null)).toEqual([null, '−12일', '충족'])
+    expect(rows.map((row) => row.querySelector('.capa-rail-dot')?.getAttribute('data-status') ?? null)).toEqual([null, 'shortage', 'secure'])
+    expect(rows[0]?.hasAttribute('data-section')).toBe(true)
+    expect(rows[0]?.getAttribute('aria-current')).toBe('true')
+    expect(view.container.querySelector('.capa-rail-main')?.textContent).toBe('LOBAB')
+    Object.assign(at, { lob: -900, a: -300, b: 300 })
+    fireEvent.scroll(view.container.querySelector('.capa-screen') as HTMLElement)
+    expect(rows.map((row) => row.getAttribute('aria-current'))).toEqual([null, 'true', null])
+  })
+
+  it('줄을 누르면 그 구획 머리가 본문 위로 — 움직임 줄이기면 곧바로', () => {
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: scrollTo })
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+    render(<Page />)
+    fireEvent.click(screen.getByRole('button', { name: /DEMO 공정 B/ }))
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(scrollTo.mock.calls[0]?.[0]).toMatchObject({ behavior: 'auto' })
+    vi.unstubAllGlobals()
+  })
+
+  it('접으면 이름 줄이 걷히고 펴기 단추 하나(28px) — 접힘은 이 브라우저에 남는다', () => {
+    const view = render(<Page />)
+    fireEvent.click(screen.getByRole('button', { name: '차례 접기' }))
+    expect(view.container.querySelector('.capa-rail-frame')?.hasAttribute('data-rail-folded')).toBe(true)
+    expect(view.container.querySelector('.capa-rail-item')).toBeNull()
+    expect(readRailFolded('demo')).toBe(true)
+    expect(rule('.capa-rail-frame[data-rail-folded] .capa-rail').flex).toBe('0 0 28px')
+    cleanup()
+    const again = render(<Page />)
+    expect(again.container.querySelector('.capa-rail-frame')?.hasAttribute('data-rail-folded')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: '차례 펼치기' }))
+    expect(readRailFolded('demo')).toBe(false)
+  })
+
+  it('펼침 폭 152px · 창 위에 붙어 안에서만 굴림 · 좁은 창과 인쇄에서는 서지 않는다', () => {
+    expect(rule('.capa-rail').flex).toBe('0 0 152px')
+    expect(rule('.capa-rail').position).toBe('sticky')
+    expect(rule('.capa-rail').top).toBe('0')
+    expect(rule('.capa-rail')['overflow-y']).toBe('auto')
+    expect(rule('.capa-rail')['overscroll-behavior']).toBe('contain')
+    const narrow = /@media \(max-width: 960px\) \{([\s\S]*?\})\s*\}/.exec(CSS)?.[1] ?? ''
+    expect(rule('.capa-rail', narrow).display).toBe('none')
+    const print = /@media print \{([\s\S]*?\})\s*\}/.exec(CSS)?.[1] ?? ''
+    expect(rule('.capa-rail', print).display).toBe('none')
+  })
+
+  it('차례 줄이 없으면 레일이 서지 않는다(본문만)', () => {
+    const view = render(
+      <RailFrame name="empty" title="구획 0" label="빈 차례" items={[]}>
+        <p>본문</p>
+      </RailFrame>,
+    )
+    expect(view.container.querySelector('nav')).toBeNull()
+    expect(view.container.textContent).toBe('본문')
+  })
+})
