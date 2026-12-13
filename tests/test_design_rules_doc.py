@@ -4773,6 +4773,7 @@ V161_LANE_LINES = {
     "UI-DAT-13": "붙은 머리 줄 · 손잡이 밑으로 초점 · 찾은 칸이 숨지 않게",
     "UI-PRF-03": "되도록 새 화면의 붙는 가로 손잡이 위 세로 휠은 페이지로",
     "UI-NAV-05": "머리가 붙는 구획이면 붙는 선에 틈 없이 데려간다",
+    "UI-DAT-03": "React 판 HOME 「Capa LOB 현황」 범례 칩은 경고 · 부족의 계산 달 수만",
 }
 
 
@@ -4781,7 +4782,9 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
     보드 MB-LIMIT ② 가(넣는 만큼)로 맞는 규칙 · 4장 줄에 든다. 규칙마다 그 문장의 낱말이 있고,
     MUST 인 UI-PRF-03 에는 「되도록」 이 붙는다. 4장 새 줄 둘(HOME 제목 띠 · Admin 좁은 제목
     줄)은 받은 답(MB-CHART3 ① 이대로 · 답 밖 ㊵ 「되돌려」 0)이라 「검수 전」 이 없고, 「부품
-    이름표」 줄은 HOME 라벨 칸 200 을 갖는다. 8장 v1.61 둘째 줄이 상한 올림과 이 시험을 적는다."""
+    이름표」 줄은 HOME 라벨 칸 200 을 갖는다. 검토 고침으로 UI-DAT-03 예외에 HOME 범례 수 · Top 5
+    100% 한 직선(MB-CHART1 ① ②)이 들고 UI-DAT-04 예외가 그리로 가리키며, 지었으나 확인 묶음
+    전인 4장 「상세 B/N 접는 순위」 는 「검수 전」 이다. 8장 v1.61 둘째 줄이 상한 올림과 이 시험을 적는다."""
     document = _text()
     rules = {rule.id: rule for rule in _rules()}
     for rule_id, phrase in V161_LANE_LINES.items():
@@ -4798,6 +4801,12 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
     assert "검수 전" not in rows["Admin 좁은 제목 줄"]
     assert "React 판 HOME 라벨 칸은 200px" in rows["부품 이름표"]
     assert "MB-CHART2 ④ 가" in rows["부품 이름표"]
+    dat03 = rules["UI-DAT-03"]
+    assert "고정 100% 점선 하나" in dat03.fields["예외"][0]
+    assert "MB-CHART1 ① ② 가" in dat03.fields["근거"][0]
+    assert "UI-DAT-03" in rules["UI-DAT-04"].fields["예외"][0]
+    fold = rows["상세 B/N 접는 순위"]
+    assert "처음 1 – 10위만" in fold and "검수 전" in fold and "UI-STA-04" in fold
     history = _chapter(document, 8)
     v161 = history[history.index("- **v1.61 — 2026-12-14.**") :]
     for phrase in ("187,604 → 188,982", "test_the_lane_rule_lines_join_the_rules_in_v1_61"):
