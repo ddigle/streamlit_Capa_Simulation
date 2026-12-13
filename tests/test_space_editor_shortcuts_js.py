@@ -275,7 +275,10 @@ def test_the_scroll_lock_marks_a_hidden_unsaved_panel_on_its_button() -> None:
     풍선이 말한다(표지 + 풍선 — UI-TXT-04). 보기 · 편집 모두 회차마다 맞춘다."""
     mark = JS[JS.index("  function showLockMark() {") : JS.index("  function alignLock() {")]
     assert "lockDot.hidden = !offScreen" in mark
-    assert "Boolean(S.lock && data.pendingSave)" in mark and "S.lockTip" in mark
+    # 저장 줄이 고정 틀 안에 남는 React 판(고정 깃발 · 저장 줄 표지)은 점이 서지 않는다
+    # (`lockAnchor`).
+    assert "Boolean(S.lock && data.pendingSave && lockAnchor() === host)" in mark
+    assert "S.lockTip" in mark
     assert JS.count("\n  showLockMark()\n") == 1
     assert '<span class="sle-lock-dot" aria-hidden="true" hidden></span>' in HTML
     assert "저장 안 한 배치가 있습니다" not in _status()

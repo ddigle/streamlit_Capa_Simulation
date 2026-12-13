@@ -1,7 +1,7 @@
 // Purpose: 시험 — 알림 칸 — 상태 알림은 지문이 바뀔 때만 · 같은 사건 알림은 한 줄 · 한 칸 「×n」(T7).
 import { describe, expect, it } from 'vitest'
 import type { AlertNote } from '../api/types.ts'
-import { createAlertsStore, kept, LOG_LIMIT, unreadLevel, type AlarmRow } from './alerts.ts'
+import { createAlertsStore, eventKey, kept, LOG_LIMIT, NO_FILTER, unreadLevel, visibleRows, type AlarmRow } from './alerts.ts'
 
 const page = { title: 'Static Capa', href: 'static_capa' }
 const state = (fp: string, active = true): AlertNote => ({
@@ -223,5 +223,47 @@ describe('Alarm 배지 색 — 안 읽은 줄 가운데 가장 무거운 단계(
     expect(unreadLevel([{ level: 'check' }, { level: 'error' }, { level: 'action' }])).toBe('error')
     expect(unreadLevel([{ level: 'error', read: true }, { level: 'check' }])).toBe('check')
     expect(unreadLevel([{ level: 'error', read: true }])).toBeNull()
+  })
+})
+
+describe('사건 알림을 풀린 것으로 걷기 — settle(Space 「호기 정보」 칸 막음을 버림, 2026-12-13 보드 D6-BULK ② 나)', () => {
+  const cell = (short: string, id: string): AlertNote => ({ id, code: 'EQ-25', kind: 'event', level: 'check', short, full: `${short} 전문` })
+
+  it('그 사건 열쇠의 열린 줄에 해소(조건이 사라짐)를 달고 읽음으로 두며 알림창 칸을 걷는다 — 다른 줄 · 상태 줄은 그대로', () => {
+    const store = createAlertsStore(false)
+    store.getState().ingest([cell('U-1 반입일정 zz? — 날짜 형식', 'a'), cell('U-2 Qual일정 x — 날짜 형식', 'b'), state('fp1')], page, 1000)
+    expect(store.getState().toasts).toHaveLength(3)
+    const rev = store.getState().rev
+    store.getState().settle([eventKey({ code: 'EQ-25', short: 'U-1 반입일정 zz? — 날짜 형식' })], 2000)
+    const [first, second, held] = store.getState().rows
+    expect(first).toMatchObject({ resolvedAt: 2000, resolvedWhy: 'gone', read: true })
+    expect(second).toMatchObject({ resolvedAt: null, read: false })
+    expect(held).toMatchObject({ kind: 'state', resolvedAt: null })
+    expect(store.getState().toasts).toEqual([second?.id, held?.id])
+    expect(store.getState().rev).toBe(rev + 1)
+    // 이미 걷은 줄 · 없는 열쇠는 아무것도 바꾸지 않는다.
+    store.getState().settle([eventKey({ code: 'EQ-25', short: 'U-1 반입일정 zz? — 날짜 형식' }), eventKey({ code: 'EQ-25', short: '없음' })], 3000)
+    expect(store.getState().rows[0]?.resolvedAt).toBe(2000)
+    expect(store.getState().rev).toBe(rev + 1)
+  })
+
+  it('같은 사건이 다시 나면(같은 값을 다시 침) 걷은 줄이 다시 열리고 안 읽음 · 새 알림창 칸이다', () => {
+    const store = createAlertsStore(false)
+    store.getState().ingest([cell('U-1 반입일정 zz? — 날짜 형식', 'a')], page, 1000)
+    store.getState().settle([eventKey({ code: 'EQ-25', short: 'U-1 반입일정 zz? — 날짜 형식' })], 2000)
+    store.getState().ingest([cell('U-1 반입일정 zz? — 날짜 형식', 'b')], page, 3000)
+    const row = store.getState().rows[0]
+    expect(row).toMatchObject({ resolvedAt: null, read: false, n: 2 })
+    expect(row && 'resolvedWhy' in row).toBe(false)
+    expect(store.getState().toasts).toEqual([row?.id])
+  })
+
+  it('「닫힌 것 숨김」 은 걷은 사건 줄도 감춘다(닫힌 상태 줄과 같이)', () => {
+    const store = createAlertsStore(false)
+    store.getState().ingest([cell('U-1 반입일정 zz? — 날짜 형식', 'a'), cell('U-2 Qual일정 x — 날짜 형식', 'b')], page, 1000)
+    store.getState().settle([eventKey({ code: 'EQ-25', short: 'U-1 반입일정 zz? — 날짜 형식' })], 2000)
+    const shown = visibleRows(store.getState().rows, { ...NO_FILTER, hideResolved: true })
+    expect(shown.map((row) => row.short)).toEqual(['U-2 Qual일정 x — 날짜 형식'])
+    expect(visibleRows(store.getState().rows, NO_FILTER)).toHaveLength(2)
   })
 })

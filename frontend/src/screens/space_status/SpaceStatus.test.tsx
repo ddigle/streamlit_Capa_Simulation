@@ -1010,6 +1010,126 @@ describe('Space 현황 화면', () => {
     expect(alertsStore.getState().rows.find((row) => row.code === 'EQ-25')).toMatchObject({ cause: '「호기 정보」 칸 확정', n: 1 })
   })
 
+  // 2026-12-13 보드 D6-BULK ② 나 — 막힌 값을 친 칸을 저장 줄로 버리면 그 칸의 막음 알림(EQ-25)을 풀린 것으로 걷는다.
+  const openCellAlarm = async (view: ReturnType<typeof setup>['view'], calls: ComponentArgs[]) => {
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-2F'))
+    const editor = calls.at(-1)
+    const epoch = String(editor?.data['epoch'])
+    act(() => editor?.setStateValue('edits', { epoch, changed: 1, applyLock: '', resetLock: '', cell: false }))
+    const cells = [{ id: 'U-1', col: '반입일정', text: '2026-08-01' }]
+    await act(async () => {
+      editor?.setTriggerValue('sheetCheck', { epoch, seq: 1, base: 0, mount: 'm1', cells })
+      await Promise.resolve()
+    })
+    return editor
+  }
+  const cellRow = () => alertsStore.getState().rows.find((row) => row.code === 'EQ-25')
+
+  it('「호기 정보」 칸 막음 알림(EQ-25)은 「버리기 ▾ → 편집 취소」 로 그 값을 버리면 풀린 것으로 걷힌다 — 알림창 칸 걷힘 · Alarm 줄 해소 · 읽음', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const { view, calls } = setup('C1-2F')
+    const editor = await openCellAlarm(view, calls)
+    const sent: unknown[] = []
+    editor?.parentElement.addEventListener('capa-island-command', (event) => sent.push((event as CustomEvent).detail))
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null, read: false }))
+    expect(alertsStore.getState().toasts).toContain(cellRow()?.id)
+    fireEvent.click(view.getByTestId('capa-space-discard'))
+    fireEvent.click(view.getByTestId('capa-space-cancel'))
+    expect(sent).toEqual([{ act: 'reset' }])
+    expect(cellRow()).toMatchObject({ resolvedWhy: 'gone', read: true })
+    expect(cellRow()?.resolvedAt).not.toBeNull()
+    expect(alertsStore.getState().toasts).not.toContain(cellRow()?.id)
+  })
+
+  it('「버리기 ▾」 누름이 확정한 칸의 확인 답이 「편집 취소」 뒤에 닿아도 그 알림은 닿자마자 걷힌다(알림창 칸 없음)', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    holdChecks = true
+    const { view, calls } = setup('C1-2F')
+    await openCellAlarm(view, calls)
+    await waitFor(() => expect(heldChecks).toHaveLength(1))
+    fireEvent.click(view.getByTestId('capa-space-discard'))
+    fireEvent.click(view.getByTestId('capa-space-cancel'))
+    expect(cellRow()).toBeUndefined()
+    await act(async () => {
+      for (const release of heldChecks.splice(0)) release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await waitFor(() => expect(cellRow()).toBeTruthy())
+    expect(cellRow()).toMatchObject({ resolvedWhy: 'gone', read: true })
+    expect(alertsStore.getState().toasts).not.toContain(cellRow()?.id)
+  })
+
+  it('「버리기 ▾ → 모두 버리기」 도 적용 전 칸 값을 함께 버려 그 칸의 막음 알림을 풀린 것으로 걷는다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    pending = true
+    const { view, calls } = setup('C1-2F')
+    await openCellAlarm(view, calls)
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null }))
+    fireEvent.click(view.getByTestId('capa-space-discard'))
+    fireEvent.click(view.getByTestId('capa-space-discard-all'))
+    await waitFor(() => expect(requested.some((line) => line.startsWith('POST /api/v1/space/draft/discard'))).toBe(true))
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedWhy: 'gone', read: true }))
+    expect(alertsStore.getState().toasts).not.toContain(cellRow()?.id)
+  })
+
+  it('버리지 않은 칸의 막음 알림은 그대로다 — 받아들여진 적용 뒤 「편집 취소」 는 앞 알림을 걷지 않는다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const { view, calls } = setup('C1-2F')
+    const editor = await openCellAlarm(view, calls)
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null }))
+    await act(async () => {
+      editor?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [], cells: [] })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await waitFor(() => expect(requested.some((line) => line.startsWith('POST /api/v1/space/floors/C1-2F/apply'))).toBe(true))
+    await waitFor(() => expect(calls.at(-1)?.data['epoch']).toBe('editor|C1-2F|2'))
+    const live = calls.at(-1)
+    act(() => live?.setStateValue('edits', { epoch: String(live?.data['epoch']), changed: 1, applyLock: '', resetLock: '', cell: false }))
+    fireEvent.click(view.getByTestId('capa-space-discard'))
+    fireEvent.click(view.getByTestId('capa-space-cancel'))
+    expect(cellRow()).toMatchObject({ resolvedAt: null })
+  })
+
+  // 열쇠는 그 편집기(층 마운트 key)의 것만 쥔다 — 다른 층의 「편집 취소」 는 앞 층 칸의 막음 알림을 걷지 않는다(층을 옮겨 버려진 값의
+  // 알림은 지금처럼 남는다 — 걷을지는 ② 답 밖).
+  const moveToFirstFloor = async (calls: ComponentArgs[], from: ComponentArgs | undefined) => {
+    act(() => from?.setTriggerValue('navigate', { epoch: String(from?.data['epoch']), target: 'C1 1F' }))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-1F'))
+    const next = calls.at(-1)
+    act(() => next?.setStateValue('edits', { epoch: String(next?.data['epoch']), changed: 1, applyLock: '', resetLock: '', cell: false }))
+  }
+
+  it('다른 층으로 옮긴 뒤 그 층의 「편집 취소」 는 앞 층 칸의 막음 알림(EQ-25)을 걷지 않는다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const { view, calls } = setup('C1-2F')
+    const editor = await openCellAlarm(view, calls)
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null }))
+    await moveToFirstFloor(calls, editor)
+    fireEvent.click(view.getByTestId('capa-space-discard'))
+    fireEvent.click(view.getByTestId('capa-space-cancel'))
+    expect(cellRow()).toMatchObject({ resolvedAt: null, read: false })
+    expect(alertsStore.getState().toasts).toContain(cellRow()?.id)
+  })
+
+  it('층을 옮긴 뒤 닿은 앞 층 칸의 확인 답 알림은 쥐지도 걷지도 않는다 — 새 층의 「편집 취소」 뒤에도 열린 채', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    holdChecks = true
+    const { view, calls } = setup('C1-2F')
+    const editor = await openCellAlarm(view, calls)
+    await waitFor(() => expect(heldChecks).toHaveLength(1))
+    await moveToFirstFloor(calls, editor)
+    await act(async () => {
+      for (const release of heldChecks.splice(0)) release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null }))
+    fireEvent.click(view.getByTestId('capa-space-discard'))
+    fireEvent.click(view.getByTestId('capa-space-cancel'))
+    expect(cellRow()).toMatchObject({ resolvedAt: null, read: false })
+  })
+
   it('배치 편집본이 미저장 ↔ 저장됨으로 바뀌면 머리 띠 변경 칩 · 탭 점(껍데기 변경 목록)도 다시 묻는다 — 남의 저장이 편집을 버린 회차에도 걷힌다', async () => {
     const asked = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
     const changesAsked = () => asked.mock.calls.filter(([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(['shell-changes'])).length

@@ -88,6 +88,10 @@ type AlertsState = {
   readAll: () => void
   /** 이 줄들만 읽음으로(지금 `markRead` — 판을 열 때 · 열린 동안 줄이 들어올 때 거르기에 보이는 줄). */
   markRead: (ids: readonly string[]) => void
+  /** 사건 알림 줄을 풀린 것으로 걷는다 — 이 사건 열쇠(`eventKey`)의 열린 줄에 해소(조건이 사라짐)를 달고 읽음으로 두며 그 알림창 칸을
+   *  걷는다. 알린 값이 버려진 사건(Space 「호기 정보」 칸 막음 `EQ-25` 를 「편집 취소」 · 「모두 버리기」 로 버림 — 2026-12-13 보드
+   *  D6-BULK ② 나)만 부른다. 같은 사건이 다시 나면 그 줄이 다시 열린다(`ingest`). */
+  settle: (keys: readonly string[], now?: number) => void
 }
 
 /** Alarm 판 거르기(지금 alert_center `C.filter`) — 단계('all' 이면 모두) · 화면 이름('' 이면 모든 화면) · 닫힌 것 숨김, 공정 이름
@@ -163,7 +167,8 @@ export function visibleRows(rows: readonly AlarmRow[], filter: AlarmFilter): Ala
         (filter.level === 'all' || row.level === filter.level) &&
         (!filter.page || row.page === filter.page) &&
         (!filter.process || rowProcesses(row).some((hit) => hit.name === filter.process)) &&
-        !(filter.hideResolved && row.kind === 'state' && row.resolvedAt !== null),
+        // 닫힌 줄 — 상태 알림의 해소 · 내용 바뀜 · 범위 바뀜과 풀린 것으로 걷은 사건 알림(`settle`).
+        !(filter.hideResolved && row.resolvedAt !== null),
     )
     .sort((a, b) => b.at - a.at)
 }
@@ -401,8 +406,10 @@ export function createAlertsStore(storage = true) {
         if (before) {
           id = before.id
           rows.splice(at, 1)
+          // 풀린 것으로 걷은 줄(`settle`)도 같은 사건이 다시 나면 다시 연다 — 닫힌 까닭을 걷는다.
+          const { resolvedWhy: _closed, ...open } = before
           rows.push({
-            ...before,
+            ...open,
             ...fresh,
             tables: note.tables?.length ? note.tables : before.tables,
             // 공정은 딸린 표를 따른다 — 새 알림이 표를 갈 때만 그 알림의 공정으로(표를 두면 앞 공정 그대로).
@@ -410,6 +417,7 @@ export function createAlertsStore(storage = true) {
             target: note.target ?? before.target,
             at: now,
             n: before.n + 1,
+            resolvedAt: null,
             read: false,
           })
         } else {
@@ -467,6 +475,23 @@ export function createAlertsStore(storage = true) {
       const rows = get().rows.map((row) => (row.read || !want.has(row.id) ? row : { ...row, read: true }))
       if (storage) save(LOG_KEY, rows)
       set({ rows })
+    },
+    settle: (keys, now = Date.now()) => {
+      const want = new Set(keys)
+      const gone = new Set(get().rows.filter((row) => row.kind === 'event' && row.resolvedAt === null && want.has(eventKey(row))).map((row) => row.id))
+      if (!gone.size) return
+      const rows = get().rows.map((row) => (gone.has(row.id) ? { ...row, resolvedAt: now, resolvedWhy: 'gone' as const, read: true } : row))
+      const { toasts, result, live } = get()
+      const nextLive = { ...live }
+      for (const id of gone) if (toasts.includes(id) && nextLive[id]) nextLive[id] = { ...nextLive[id], goneAt: now }
+      if (storage) save(LOG_KEY, rows)
+      set({
+        rows,
+        toasts: toasts.filter((id) => !gone.has(id)),
+        result: result !== null && gone.has(result) ? null : result,
+        live: nextLive,
+        rev: get().rev + 1,
+      })
     },
   }))
 }

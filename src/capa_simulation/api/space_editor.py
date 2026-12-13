@@ -205,11 +205,19 @@ FLOOR_JUMP_LABEL: Final = "층 바로 가기"
 # evenGap = 끄는 호기가 이웃 둘 사이와 같은 간격에 붙음 · 간격 수치,
 # selectPane = 층 배치 편집 왼쪽 칸 「선택 창」, distance = 층 보기 · 배치
 # 편집에서 Alt 누른 동안 · 「↔ 거리」 단추로 두 호기 사이 거리, saveRow = 「적용」 ·
-# 「처음 상태로」(이름 「편집 취소」) · 「배치 편집」 켜기를 화면 저장 줄이 쥠. saveRow 는 이
-# 창구 답이 정하지 않는다 — 저장 줄이 있는 주인(Space 현황 화면)의 섬에는 창구 답과
-# 상관없이(못 받았거나 saveRow 를 빼고 줘도) 섬 덮개가 얹고(bridge.ts `withSaveRow`),
-# 저장 줄이 없는 주인의 섬에서는 걷는다(`withoutSaveRow`). 여기 값은 다른 깃발과 짝을 맞춘 기본이다.
-ISLAND_FLAGS: Final = {"evenGap": True, "selectPane": True, "distance": True, "saveRow": True}
+# 「처음 상태로」(이름 「편집 취소」) · 「배치 편집」 켜기를 화면 저장 줄이 쥠,
+# hostLock = 「화면 고정」 이 섬 칸을 품은 스크롤 칸(React 판 화면 칸)을 굴리고
+# 막음(지금 앱 본문 칸 `stMain` 대신). saveRow 는 이 창구 답이 정하지 않는다 — 저장 줄이
+# 있는 주인(Space 현황 화면)의 섬에는 창구 답과 상관없이(못 받았거나 saveRow 를 빼고 줘도)
+# 섬 덮개가 얹고(bridge.ts `withSaveRow`), 저장 줄이 없는 주인의 섬에서는 걷는다
+# (`withoutSaveRow`). 여기 값은 다른 깃발과 짝을 맞춘 기본이다.
+ISLAND_FLAGS: Final = {
+    "evenGap": True,
+    "selectPane": True,
+    "distance": True,
+    "saveRow": True,
+    "hostLock": True,
+}
 
 
 class SpaceRequestError(Exception):

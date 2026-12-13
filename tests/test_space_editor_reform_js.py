@@ -436,6 +436,177 @@ def test_save_row_hands_apply_and_reset_to_the_screen_row() -> None:
     assert ".sle.is-host-save .sle-host-off { display: none !important; }" in JS
 
 
+def test_the_host_lock_scrolls_and_stops_the_screen_scroller_instead_of_streamlit() -> None:
+    """고정 깃발(`hostLock` — React 판 주인) — 「화면 고정」 이 Streamlit 본문 칸(`stMain`) 대신
+    섬 칸(그림자 뿌리 주인)을 품은 가장 가까운 스크롤 칸을 굴려 편집기 맨 위를 그 칸 위 끝 + 8 에
+    맞추고, 그 칸에만 속성을 달아 막는다(React 판 `space/island.css`). 칸 안이 바뀌면 그 칸의
+    아이들 크기로 다시 맞추고, 풀 때 · 내릴 때 속성을 걷는다. 깃발이 없으면(지금 앱) 지금 길
+    그대로다(2026-12-13 보드 D6-BULK ① 쪽지 — 새 화면 「화면 고정」 결함)."""
+    flags = _between("  const REACT_FLAGS = ", "  // ---")
+    assert "const HOST_LOCK = REACT_FLAGS.hostLock === true" in flags
+    lock = _between(
+        "  // ---------------------------------------------------------------- 화면 고정",
+        "  function setLock(on) {",
+    )
+    owner = "HOST_LOCK && parentElement.host instanceof Element ? parentElement.host : null"
+    assert f"const islandOwner = {owner}" in lock
+    found = "if (flow === 'auto' || flow === 'scroll' || node.hasAttribute(LOCK_ATTR)) return node"
+    assert found in lock
+    scroller = (
+        "islandOwner ? S.lockScroller || hostScroller()"
+        " : document.querySelector('[data-testid=\"stMain\"]')"
+    )
+    assert f"const mainScroller = () => {scroller}" in lock
+    cover = _between("  function coverBottom() {", "    const strip")
+    assert "return main ? main.getBoundingClientRect().top : 0" in cover
+    watch = _between("  function watchMain(on) {", "\n  }\n")
+    assert "for (const box of boxes) S.mainRo.observe(box)" in watch
+    assert "islandOwner ? (main ? [...main.children] : [])" in watch
+    hold = _between("  function holdScroller(on) {", "\n  }\n")
+    assert "S.lockScroller = on && islandOwner ? hostScroller() : null" in hold
+    toggle = _between("  function setLock(on) {", "\n  }\n")
+    assert toggle.index("holdScroller(true)") < toggle.index("alignLock()")
+    assert "holdScroller(false)" in toggle
+    cleanup = _between("  return () => {\n    if (S.ro) S.ro.disconnect()", "\n  }")
+    assert "holdScroller(false)" in cleanup
+    css_path = Path(__file__).resolve().parents[1] / "frontend/src/space/island.css"
+    island_css = css_path.read_text(encoding="utf-8")
+    rule = island_css[island_css.index("[data-space-lock='1']:not(html) {") :][:80]
+    assert "overflow: hidden;" in rule
+
+
+def test_the_host_lock_keeps_the_screen_save_row_inside_the_locked_frame() -> None:
+    """고정 깃발 판의 맞춤 자리 — 스크롤 칸 안 저장 줄 표지(`data-space-lock-frame` — React
+    판 `UnsavedPanel` 뿌리)가 편집기 위에 서 있으면 그 줄 위 끝을 가림 끝 + 8 에 맞추고 무대
+    높이도 그 줄부터 잰다(저장 줄 · 도구 줄 · 도면을 한 틀로 — 2026-12-13 보드 D6-BULK ① 가
+    「남김」). 그때는 「저장 안 한 배치가 있습니다 — 화면 고정을 풀고 …」 점 · 풍선이 서지
+    않는다. 표지가 없으면(지금 앱 · 확인판) 편집기 맨 위 그대로다."""
+    anchor = _between("  function lockAnchor() {", "\n  }\n")
+    assert "main.querySelector('[data-space-lock-frame]')" in anchor
+    pick = "frame.getBoundingClientRect().top <= host.getBoundingClientRect().top ? frame : host"
+    assert pick in anchor
+    assert "const main = islandOwner ? mainScroller() : null" in anchor
+    mark = _between("  function showLockMark() {", "\n  }\n")
+    assert "Boolean(S.lock && data.pendingSave && lockAnchor() === host)" in mark
+    align = _between("  function alignLock() {", "\n  }\n")
+    assert "const anchor = lockAnchor()" in align
+    assert "stage.getBoundingClientRect().top - anchor.getBoundingClientRect().top" in align
+    assert "const delta = anchor.getBoundingClientRect().top - top" in align
+    assert "host.getBoundingClientRect().top - top" not in align
+    panel = (
+        Path(__file__).resolve().parents[1] / "frontend/src/screens/space_status/UnsavedPanel.tsx"
+    ).read_text(encoding="utf-8")
+    assert 'data-testid="capa-space-unsaved"' in panel and 'data-space-lock-frame=""' in panel
+
+
+# 고정 깃발 판의 칸 고르기 · 막기 · 맞춤 자리를 가짜 DOM 에서 돌린다 — 선언은 editor.js 글자
+# 그대로다. 가짜 DOM: <html> > 몸 > 바깥 칸(auto) > 화면 칸(auto) > 감싼 칸 > 섬 주인(그림자
+# 뿌리 주인). 막은 칸은 `overflowY` 가 hidden 으로 읽힌다(React 판 `space/island.css`).
+_LOCK_DECLS = (
+    "const LOCK_ATTR = ",
+    "const docEl = ",
+    "const islandOwner = ",
+    "function hostScroller(",
+    "const mainScroller = ",
+    "function holdScroller(",
+    "function lockAnchor(",
+)
+_LOCK_RUNNER = """
+class Element {
+  constructor(name, parent, flow, top) {
+    this.name = name
+    this.parentElement = parent || null
+    this.flow = flow || 'visible'
+    this.top = top || 0
+    this.attrs = {}
+    this.children = []
+    if (parent) parent.children.push(this)
+  }
+  hasAttribute(n) { return Object.prototype.hasOwnProperty.call(this.attrs, n) }
+  getAttribute(n) { return this.hasAttribute(n) ? this.attrs[n] : null }
+  setAttribute(n, v) { this.attrs[n] = String(v) }
+  removeAttribute(n) { delete this.attrs[n] }
+  getBoundingClientRect() { return { top: this.top } }
+  querySelector(selector) {
+    const [, name, value] = selector.match(/^\\[([\\w-]+)(?:="([^"]*)")?\\]$/)
+    for (const kid of this.children) {
+      const hit = kid.hasAttribute(name) && (value === undefined || kid.attrs[name] === value)
+      if (hit) return kid
+      const deep = kid.querySelector(selector)
+      if (deep) return deep
+    }
+    return null
+  }
+}
+const window = {
+  getComputedStyle: (node) => ({
+    overflowY: node.getAttribute('data-space-lock') === '1' ? 'hidden' : node.flow,
+  }),
+}
+function mount(HOST_LOCK, frameTop) {
+  const html = new Element('html', null, 'visible')
+  const body = new Element('body', html, 'visible')
+  const shell = new Element('shell', body, 'auto')
+  const screen = new Element('screen', shell, 'auto', 40)
+  if (frameTop !== null) {
+    new Element('frame', screen, 'visible', frameTop).setAttribute('data-space-lock-frame', '')
+  }
+  const wrap = new Element('wrap', screen, 'visible')
+  const owner = new Element('owner', wrap, 'visible')
+  const stMain = new Element('stMain', body, 'auto')
+  stMain.setAttribute('data-testid', 'stMain')
+  const document = { documentElement: html, querySelector: (s) => html.querySelector(s) }
+  const parentElement = { host: owner }
+  const host = new Element('sle', null, 'visible', 150)
+  const S = {}
+  %s
+  const name = (node) => (node ? node.name : null)
+  const all = [html, body, shell, screen, wrap, owner, stMain]
+  const locked = () => all.filter((n) => n.hasAttribute(LOCK_ATTR)).map(name)
+  const seen = { owner: name(islandOwner), scroller: name(hostScroller()) }
+  seen.main = name(mainScroller())
+  seen.anchor = name(lockAnchor())
+  holdScroller(true)
+  seen.held = { locked: locked(), value: screen.getAttribute(LOCK_ATTR) }
+  seen.held.flow = window.getComputedStyle(screen).overflowY
+  seen.held.scroller = name(hostScroller())
+  seen.held.main = name(mainScroller())
+  seen.held.anchor = name(lockAnchor())
+  holdScroller(false)
+  seen.freed = { locked: locked(), main: name(mainScroller()) }
+  return seen
+}
+process.stdout.write(JSON.stringify({
+  above: mount(true, 100),
+  below: mount(true, 400),
+  none: mount(true, null),
+  off: mount(false, 100),
+}))
+"""
+
+
+def test_the_host_lock_picks_holds_and_frees_the_nearest_screen_scroller() -> None:
+    """고정 깃발 판(React 판 주인)을 가짜 DOM 에서 돌린다 — 「화면 고정」 이 굴리고 막는 칸은 섬
+    주인을 품은 가장 가까운 스크롤 칸(화면 칸 — 바깥 칸 · Streamlit `stMain` 아님)이고, 켜면 그
+    칸에만 속성이 서며(막혀 hidden 으로 읽혀도 같은 칸을 다시 찾음), 풀면 걷힌다. 맞춤 자리는 저장
+    줄 표지가 편집기 위면 그 줄, 아래거나 없으면 편집기다(D6-BULK ① 가). 깃발이 없으면(지금 앱)
+    `stMain` 길 그대로이고 아무 칸도 막지 않는다 — 2026-12-13 새 화면 「화면 고정」 결함."""
+    out: Any = _node(_LOCK_RUNNER % "\n".join(_js_decl(head) for head in _LOCK_DECLS), {})
+    for case in ("above", "below", "none"):
+        seen = out[case]
+        assert (seen["owner"], seen["scroller"], seen["main"]) == ("owner", "screen", "screen")
+        held = seen["held"]
+        assert held["locked"] == ["screen"] and held["value"] == "1", case
+        assert held["flow"] == "hidden" and held["scroller"] == "screen" == held["main"], case
+        assert seen["freed"] == {"locked": [], "main": "screen"}, case
+    assert out["above"]["anchor"] == out["above"]["held"]["anchor"] == "frame"
+    assert out["below"]["anchor"] == out["none"]["anchor"] == "sle"
+    off = out["off"]
+    assert (off["owner"], off["scroller"], off["main"]) == (None, None, "stMain")
+    assert off["anchor"] == "sle"
+    assert off["held"]["locked"] == [] and off["freed"]["locked"] == []
+
+
 def test_the_select_pane_picks_like_a_press_on_the_drawing() -> None:
     """선택 창 줄 누름 · Enter 는 도면 누름과 같은 `select` 다(겹친 순서 · 「적용」 표지를
     건드리지 않는다 — `stackOrder` · `pushUndo` 를 부르지 않음). 다룬 키는 도면 키 처리로 올려

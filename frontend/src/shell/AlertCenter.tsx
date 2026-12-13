@@ -78,9 +78,10 @@ const FLASH_MS = 1600
 /** 「복사했습니다」 가 서 있는 시간(지금 COPIED_MS). */
 const COPIED_MS = 1800
 
-/** 상태 알림 줄의 표지(지금 `stateMark`) — open · scope · changed · resolved, 사건 알림 줄은 null. */
+/** 상태 알림 줄의 표지(지금 `stateMark`) — open · scope · changed · resolved, 사건 알림 줄은 null(풀린 것으로 걷은 사건 줄 — 알림 칸
+ *  `settle` — 만 resolved). */
 function stateMark(row: AlarmRow): 'open' | 'scope' | 'changed' | 'resolved' | null {
-  if (row.kind !== 'state') return null
+  if (row.kind !== 'state') return row.resolvedAt !== null ? 'resolved' : null
   if (row.resolvedAt === null) return 'open'
   if (row.resolvedWhy === 'scope') return 'scope'
   return row.resolvedWhy === 'changed' ? 'changed' : 'resolved'
@@ -326,7 +327,7 @@ function Row(props: {
       <div className="capa-alarm-meta">
         {page ? <span>{page}</span> : null}
         <span className="capa-alarm-time">{`${time(row.at)}${row.n > 1 ? ` · ×${row.n}` : ''}`}</span>
-        {row.kind === 'state' ? (
+        {stateMark(row) !== null ? (
           <span className="capa-alarm-state" data-open={row.resolvedAt === null || undefined}>
             {row.resolvedAt === null ? texts.open : fill(closedText(row, texts), { time: time(row.resolvedAt) })}
           </span>

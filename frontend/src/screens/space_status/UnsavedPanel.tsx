@@ -99,7 +99,9 @@ export function UnsavedPanel(props: {
     run()
   }
   return (
-    <div className="capa-space-unsaved" data-testid="capa-space-unsaved" data-pending={pending || undefined}>
+    // 「화면 고정」 맞춤 자리 표지(`data-space-lock-frame`) — 고정 중에도 이 줄이 도구 줄 · 도면과 한 틀로 남는다(섬 editor.js `lockAnchor`
+    // — 2026-12-13 보드 D6-BULK ① 가).
+    <div className="capa-space-unsaved" data-testid="capa-space-unsaved" data-pending={pending || undefined} data-space-lock-frame="">
       <div
         ref={rowRef}
         className="capa-space-row capa-space-saverow"

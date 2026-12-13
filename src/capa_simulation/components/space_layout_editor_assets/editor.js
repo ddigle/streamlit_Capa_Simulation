@@ -45,11 +45,13 @@ export default function (component) {
   // 사이 거리(층 보기 · 편집). 저장 줄 깃발(`saveRow`)은 「적용」 · 「처음 상태로」 를 화면 저장 줄이
   // 쥐게 한다 — 편집은 두 단추를 숨기고 적용 전 변경 수 · 잠긴 까닭을 `edits` 로 알리고 줄의 누름을 사건(`HOST_COMMAND`)으로
   // 받으며, 보기는 첫 줄(층 기준일 줄 · FAB 도구 줄) 왼쪽 끝에 화면이 꽂는 칸(`<slot name="lead">` — 「배치 편집」 켜기)을 둔다.
+  // 고정 깃발(`hostLock`)은 「화면 고정」 이 Streamlit 본문 칸 대신 섬 칸(그림자 뿌리 주인)을 품은 스크롤 칸을 굴리고 막게 한다.
   const REACT_FLAGS = data.reactFlags && typeof data.reactFlags === 'object' ? data.reactFlags : {}
   const EVEN_GAP = REACT_FLAGS.evenGap === true && !VIEW
   const SELECT_PANE = REACT_FLAGS.selectPane === true && !VIEW && !FAB
   const DISTANCE = REACT_FLAGS.distance === true && !FAB
   const SAVE_ROW = REACT_FLAGS.saveRow === true
+  const HOST_LOCK = REACT_FLAGS.hostLock === true
   host.classList.toggle('is-host-save', SAVE_ROW && !VIEW)
   // 블록 글자(배치·미배치 대수, 점유율). epoch 밖이라 같은 epoch 회차에도 새 값으로 다시 쓴다.
   const LINK_STATS = data.linkStats || {}
@@ -264,7 +266,8 @@ export default function (component) {
   // 왼쪽 칸은 FAB 보기에만 없다(범례가 없다). 오른쪽 미배치 칸은 층 편집에만 있다.
   const HAS_LEFT = !(VIEW && FAB)
   const HAS_RIGHT = !VIEW && !FAB
-  // 스크롤 고정이 `<html>` 에 다는 속성(그 속성을 읽는 규칙은 페이지 서식 — 파이썬 `space_lock_style`).
+  // 스크롤 고정이 `<html>` 에 다는 속성(그 속성을 읽는 규칙은 페이지 서식 — 파이썬 `space_lock_style`). 고정 깃발 판은 막은
+  // 스크롤 칸에도 같은 속성을 단다(그 칸을 막는 규칙은 React 판 `space/island.css`).
   const LOCK_ATTR = 'data-space-lock'
   // 저장 줄 깃발 — 화면 저장 줄이 「적용」 · 「처음 상태로」 누름을 보내는 그림자 뿌리 사건 이름(React 판 `space/bridge.ts` 와 같은 글).
   const HOST_COMMAND = 'capa-island-command'
@@ -9443,14 +9446,37 @@ export default function (component) {
   // 배치 편집 켜고 끄기) 풀린 채다. Streamlit DOM 에 기대는 곳(1.63 — 판올림에서 다시 본다): 본문 스크롤 칸
   // `section[data-testid="stMain"]`, 화면 탭 줄 `.st-key-page_tabs_strip`(sticky), 본문 내용 상자
   // `[data-testid="stMainBlockContainer"]`, 컴포넌트가 같은 문서라 `document` 를 본다.
+  // 고정 깃발(`hostLock` — React 판 주인)은 Streamlit DOM 대신 섬 칸(그림자 뿌리 주인)을 품은 가장 가까운 스크롤 칸을 굴린다. 머리 띠 ·
+  // 탭 줄은 그 칸 밖 고정 틀이라 가림 끝은 그 칸 위 끝이고, 막는 것도 그 칸 하나다(속성 — 숨은 다른 화면 칸에는 닿지 않는다). 칸 안이
+  // 바뀌는 것은 그 칸의 아이들 크기로 본다.
   const docEl = document.documentElement
+  const islandOwner = HOST_LOCK && parentElement.host instanceof Element ? parentElement.host : null
   if (!S.lockReady) {
     S.lockReady = true
     if (!S.lock) docEl.removeAttribute(LOCK_ATTR)
   }
-  const mainScroller = () => document.querySelector('[data-testid="stMain"]')
-  // 가림 끝(창 위에서 px) — 화면 탭 줄이 sticky 면 붙었을 때의 아래 끝(본문 칸 위 + 붙는 top + 높이), 아니면 지금 아래 끝.
+  // 섬 칸을 품은 가장 가까운 스크롤 칸 — 고정이 막은 칸(속성을 단 칸)도 그 칸이다.
+  function hostScroller() {
+    for (let node = islandOwner ? islandOwner.parentElement : null; node && node !== docEl; node = node.parentElement) {
+      const flow = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(node).overflowY : ''
+      if (flow === 'auto' || flow === 'scroll' || node.hasAttribute(LOCK_ATTR)) return node
+    }
+    return null
+  }
+  const mainScroller = () => islandOwner ? S.lockScroller || hostScroller() : document.querySelector('[data-testid="stMain"]')
+  // 고정 깃발 판 — 막은 스크롤 칸을 쥐고(속성) 풀 때 · 내릴 때 걷는다.
+  function holdScroller(on) {
+    if (S.lockScroller) S.lockScroller.removeAttribute(LOCK_ATTR)
+    S.lockScroller = on && islandOwner ? hostScroller() : null
+    if (S.lockScroller) S.lockScroller.setAttribute(LOCK_ATTR, '1')
+  }
+  // 가림 끝(창 위에서 px) — 화면 탭 줄이 sticky 면 붙었을 때의 아래 끝(본문 칸 위 + 붙는 top + 높이), 아니면 지금 아래 끝. 고정 깃발
+  // 판은 스크롤 칸 위 끝이다.
   function coverBottom() {
+    if (islandOwner) {
+      const main = mainScroller()
+      return main ? main.getBoundingClientRect().top : 0
+    }
     const strip = document.querySelector('.st-key-page_tabs_strip')
     if (!strip) return 0
     const rect = strip.getBoundingClientRect()
@@ -9460,9 +9486,16 @@ export default function (component) {
     const main = mainScroller()
     return (main ? main.getBoundingClientRect().top : 0) + stuck + rect.height
   }
-  // 고정 중이면 위 「저장 안 한 배치」 상자가 화면 밖이다 — 「화면 고정」 단추의 점과 풍선이 말한다.
+  // 고정 맞춤 자리 — 고정 깃발 판은 스크롤 칸 안 저장 줄 표지(`data-space-lock-frame` — React 판 화면 저장 줄)가 편집기 위에
+  // 서 있으면 그 줄 위 끝이다(저장 줄 · 도구 줄 · 도면을 한 틀로 고정 — 2026-12-13 보드 D6-BULK ① 가 「남김」). 아니면 편집기 맨 위.
+  function lockAnchor() {
+    const main = islandOwner ? mainScroller() : null
+    const frame = main ? main.querySelector('[data-space-lock-frame]') : null
+    return frame && frame.getBoundingClientRect().top <= host.getBoundingClientRect().top ? frame : host
+  }
+  // 고정 중이면 위 「저장 안 한 배치」 상자가 화면 밖이다 — 「화면 고정」 단추의 점과 풍선이 말한다(저장 줄이 틀 안에 남으면 서지 않는다).
   function showLockMark() {
-    const offScreen = Boolean(S.lock && data.pendingSave)
+    const offScreen = Boolean(S.lock && data.pendingSave && lockAnchor() === host)
     lockDot.hidden = !offScreen
     setAttr(lockButton, 'title', offScreen ? `저장 안 한 배치가 있습니다 — 화면 고정을 풀고 위 상자에서 저장합니다 · ${S.lockTip}` : S.lockTip)
   }
@@ -9470,11 +9503,12 @@ export default function (component) {
     if (!S.lock) return
     const main = mainScroller()
     const top = lockTop(coverBottom())
-    const offset = stage.getBoundingClientRect().top - host.getBoundingClientRect().top
+    const anchor = lockAnchor()
+    const offset = stage.getBoundingClientRect().top - anchor.getBoundingClientRect().top
     S.lockH = lockHeight(window.innerHeight, top + offset, statusBox.getBoundingClientRect().height, MIN_DRAG_H)
     setStageHeight(S.lockH)
     if (main) {
-      const delta = host.getBoundingClientRect().top - top
+      const delta = anchor.getBoundingClientRect().top - top
       if (Math.abs(delta) >= 1) main.scrollTop += delta
     }
     if (measurePort()) applyView()
@@ -9484,8 +9518,9 @@ export default function (component) {
     if (S.mainRo) S.mainRo.disconnect()
     S.mainRo = null
     if (!on || typeof ResizeObserver !== 'function') return
-    const box = document.querySelector('[data-testid="stMainBlockContainer"]')
-    if (!box) return
+    const main = islandOwner ? mainScroller() : null
+    const boxes = islandOwner ? (main ? [...main.children] : []) : [document.querySelector('[data-testid="stMainBlockContainer"]')]
+    if (!boxes.length || !boxes[0]) return
     S.mainRo = new ResizeObserver(() => {
       if (S.lockFrame) return
       S.lockFrame = requestAnimationFrame(() => {
@@ -9493,7 +9528,7 @@ export default function (component) {
         if (S.lock && S.relock) S.relock()
       })
     })
-    S.mainRo.observe(box)
+    for (const box of boxes) S.mainRo.observe(box)
   }
   function setLock(on) {
     S.lock = Boolean(on)
@@ -9501,9 +9536,11 @@ export default function (component) {
     lockButton.setAttribute('aria-pressed', String(S.lock))
     if (S.lock) {
       docEl.setAttribute(LOCK_ATTR, '1')
+      holdScroller(true)
       alignLock()
     } else {
       docEl.removeAttribute(LOCK_ATTR)
+      holdScroller(false)
       S.lockH = null
       if (fitStage()) applyView()
     }
@@ -11440,6 +11477,7 @@ export default function (component) {
     S.resizeFrame = 0
     // 스크롤 고정은 이 마운트에만 — 내려가면 풀린다(속성을 걷지 못해도 페이지 서식이 사라지면 막지 않는다).
     if (S.lock) document.documentElement.removeAttribute(LOCK_ATTR)
+    holdScroller(false)
     S.lock = false
     if (S.mainRo) S.mainRo.disconnect()
     S.mainRo = null

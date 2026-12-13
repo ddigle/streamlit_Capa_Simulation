@@ -21,6 +21,13 @@
   width: 100%;
 }
 
+/* 「화면 고정」 — 섬(editor.js 고정 깃발 hostLock)이 섬 칸을 품은 스크롤 칸(화면 칸)에 단 속성. 그 칸만 굴러가지 않는다(지금 앱
+   space_lock_style 의 본문 칸 막기와 같은 뜻 — 휠은 도면을 옮긴다). 숨은 다른 화면 칸 · 사이드바는 그대로 굴러간다. */
+[data-space-lock='1']:not(html) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .capa-space-island-error {
   margin-top: 0.5rem;
   color: var(--capa-alert-error);

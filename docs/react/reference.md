@@ -51,4 +51,16 @@
   뿌리 사건 `capa-island-command`(act `apply` · `reset`)로 숨은 단추를 누른다. 보기는 첫 줄 왼쪽 끝에 `<slot name="lead">` 를 두어
   「배치 편집」 켜기가 비치고(그 키는 도면 단축키가 받지 않는다), 켜기가 비친 FAB 보기 도구 줄(`has-lead`)은 ① 다음 「단축키」 ·
   「화면 고정」 을 아이콘만으로(`is-hfit1`) · ② · ③ · 「설비 찾기」 최소 폭 100(`is-hfit2`) 차례로 접고 ⑥ 에서는 찾기 칸이 120 ~ 200
-  이다(첫 줄이 다시 접히지 않게). 자산 html · css 에는 새 자리가 없다(`tests/test_space_editor_reform_js.py`).
+  이다(첫 줄이 다시 접히지 않게). `hostLock` 은 도구 줄 「화면 고정」 이 Streamlit 본문 칸 대신 섬 칸(그림자 뿌리 주인)을 품은 가장
+  가까운 스크롤 칸(화면 칸)을 굴려 편집기 맨 위를 그 칸 위 끝 + 8 에 맞추고 그 칸에만 `data-space-lock` 을 단다(막는 규칙은
+  `frontend/src/space/island.css`). 자산 html · css 에는 새 자리가 없다(`tests/test_space_editor_reform_js.py`).
+
+## Guide 새 화면 판
+
+- `src/capa_simulation/guides/<화면 id>.md` 는 두 앱이 함께 읽는 원문이다. 새 서버 창구(`api/app.py` `guide_view`)만 새 화면에서 동작 ·
+  자리가 달라진 글을 갈아 끼워 낸다(`api/guide_react.py` — 짝 목록 `api/guide_react_edits/<화면 id>.md`, 화면마다 원문 조각 · 새 화면 글 짝). 지금 앱 원문 · Guide 는
+  그대로다. 원문 조각은 원문에 꼭 한 번 있어야 하고(`tests/test_web_guide_react.py`), 원문 그 자리를 고치면 짝도 같은 변경에서 고친다.
+  지금 짝이 있는 화면은 Space 현황(저장 줄 · 「배치 편집」 켜기 자리 · 화면 고정 · 「버리기 ▾」 — 2026-12-13 보드 D6-BULK ④ 가)이다.
+- 새 화면에서 낱말 표대로 바꾼 단추 이름(2026-12-13 보드 D0-WHEN W-WORDS 나)은 `api/react_words.py` 가 맡는다 — 낱말마다 한 덩이 · 한
+  커밋(「하나 더」 확인에서 한 낱말만 되돌린다). 새 서버가 싣는 이름 상수와, 지금 앱과 함께 쓰는 글(새 화면 판 Guide · 붙여넣기 거부 글)의
+  옛 이름을 갈아 끼우는 `react_words` 다.
