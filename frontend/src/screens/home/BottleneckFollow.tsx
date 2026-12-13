@@ -46,11 +46,11 @@ export function BottleneckFollow(props: { cells: readonly MarkCell[]; limit?: nu
   )
 }
 
-/** 상세 B/N 월 그림 올림 귀 — 올린 칸의 공정을 따라 보고, 떠나면 걷는다. */
+/** 상세 B/N 월 그림 올림 귀 — 올린 칸의 공정을 따라 보고, 떠나면 걷는다. 점 y 는 올린 그림의 높이로 읽는다(접은 꼴 짝이면 그 짝 높이). */
 export function bnHover(cells: readonly MarkCell[], monthLabels: readonly string[], height: number | undefined): FigureHover {
   return {
-    onHover: (points) => {
-      const at = cellOfPoint(points, cells, monthLabels, height)
+    onHover: (points, figure) => {
+      const at = cellOfPoint(points, cells, monthLabels, figure?.layout.height ?? height)
       writeScreenValue(SCREEN, BN_FOLLOW, at === null ? null : (cells[at]?.process ?? null))
     },
     onUnhover: () => writeScreenValue(SCREEN, BN_FOLLOW, null),

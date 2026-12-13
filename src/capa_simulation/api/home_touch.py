@@ -35,7 +35,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from functools import partial
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from capa_simulation.api import home_marks
 
@@ -949,6 +949,108 @@ def _key_short_note(text: str, x: float, y: float, color: str) -> dict[str, Any]
     }
 
 
+# 상세 B/N 10위까지 + 펼치기(hc-bn-da — 보드 답 home-bn 다). 새 덩이 셋(`EXTRA_L3`):
+# - `bottleneck.fold`: 접는 자리 — 머리 · 줄 높이 · 접는 순위 · 순위 수 · 접은 높이(머리 + 접는
+#   순위 × 줄).
+# - `bottleneck.labels.fold` · `bottleneck.months.fold`: 접은 꼴 10줄 짝 — 순위 ≤ 10 으로 거른 줄로
+#   같은 그림 함수(`build_bottleneck_detail_figures` — 고치지 않음)를 한 번 더 불러 같은 손질
+#   (`apply`)을 건 그림. 받은 덩이를 그릇으로 자르면 10위 칸 풍선이 그릇 아래끝에 잘려(풍선은 그림
+#   높이 안에서 자리를 잡음 — 10위 칸 풍선 아래끝 352.7px > 326, 샘플 관측) 접은 꼴은 그림 높이
+#   자체가 326 인 짝을 그린다. 위 열 줄의 px 자리는 두 짝이 같다(머리 · 줄 높이가 같고 위에서부터
+#   셈). 순위가 접는 순위 이하면 짝을 짓지 않는다(접기 단추 없음).
+BN_FOLD_RANK: Final = 10
+_BN_FOLD_PAIR: Final = "bottleneck.fold.pair"
+
+
+def bn_fold(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    """접는 자리 덩이 — 상세 B/N 월 그림이 서지 않으면 None."""
+    from capa_simulation.components.home_dimensions import (
+        BOTTLENECK_DETAIL_HEADER_HEIGHT_PX,
+        BOTTLENECK_DETAIL_ROW_HEIGHT_PX,
+    )
+
+    if specs.get("bottleneck.months") is None:
+        return None
+    head, row = BOTTLENECK_DETAIL_HEADER_HEIGHT_PX, BOTTLENECK_DETAIL_ROW_HEIGHT_PX
+    return {
+        "head": head,
+        "row": row,
+        "fold_rank": BN_FOLD_RANK,
+        "ranks": bn_rank_count(ctx),
+        "height": head + BN_FOLD_RANK * row,
+    }
+
+
+def bn_rank_count(ctx: TouchContext) -> int:
+    """상세 B/N 그림의 줄 수 — 그림 함수와 같은 셈(월 축 달의 가장 큰 순위, 없으면 1)."""
+    frame = ctx.frames.bottleneck_details()
+    shown = frame.loc[frame["년월"].astype("string").isin(ctx.done.month_labels)]
+    return 1 if shown.empty else max(int(shown["순위"].max()), 1)
+
+
+def bn_fold_pair(ctx: TouchContext) -> tuple[Spec, Spec] | None:
+    """접은 꼴 10줄 짝(라벨 · 월 — 손질 뒤 사전). 순위가 접는 순위 이하면 None. 한 요청에 한 번
+    짓는다."""
+    if _BN_FOLD_PAIR in ctx.notes:
+        held: tuple[Spec, Spec] | None = ctx.notes[_BN_FOLD_PAIR]
+        return held
+    pair: tuple[Spec, Spec] | None = None
+    if bn_rank_count(ctx) > BN_FOLD_RANK:
+        from capa_simulation.components.home_figures import build_bottleneck_detail_figures
+
+        frame = ctx.frames.bottleneck_details()
+        done = ctx.done
+        labels, months = build_bottleneck_detail_figures(
+            monthly_bottleneck_details=frame.loc[frame["순위"] <= BN_FOLD_RANK],
+            month_labels=done.month_labels,
+            thresholds=done.thresholds,
+            process_labels=done.labels,
+            year_total_labels=done.year_total_labels,
+            past_month_labels=done.past_month_labels,
+        )
+        drawn = specs_of({"bottleneck.labels": labels, "bottleneck.months": months})
+        pair = (
+            apply("bottleneck.labels", cast(Spec, drawn["bottleneck.labels"]), ctx),
+            apply("bottleneck.months", cast(Spec, drawn["bottleneck.months"]), ctx),
+        )
+    ctx.notes[_BN_FOLD_PAIR] = pair
+    return pair
+
+
+def _bn_fold_payload(side: Literal["labels", "months"], ctx: TouchContext) -> dict[str, Any] | None:
+    """짝 하나를 받은 덩이와 같은 설정(`home_view.FIGURE_BLOCKS` — 라벨 static · 월 hover +
+    누름)으로 싣는다."""
+    from capa_simulation.api.figures import figure_payload, home_cell_click
+    from capa_simulation.api.home_view import FIGURE_BLOCKS, LOB_MONTHS_CONFIG
+    from capa_simulation.components.plotly_layout import hover_chart_config, static_chart_config
+
+    pair = bn_fold_pair(ctx)
+    if pair is None:
+        return None
+    name = f"bottleneck.{side}"
+    [(config, clickable)] = [(kind, click) for block, kind, click in FIGURE_BLOCKS if block == name]
+    configs = {
+        "static": static_chart_config(),
+        "hover": hover_chart_config(),
+        "lob": dict(LOB_MONTHS_CONFIG),
+    }
+    payload: dict[str, Any] = figure_payload(
+        pair[0 if side == "labels" else 1],
+        mode=ctx.mode,
+        config=configs[config],
+        click=home_cell_click() if clickable else None,
+    )
+    return payload
+
+
+def bn_fold_labels(_specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    return _bn_fold_payload("labels", ctx)
+
+
+def bn_fold_months(_specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    return _bn_fold_payload("months", ctx)
+
+
 # --------------------------------------------------------------------------- 카드 손질 차례 표
 # 함수 자리(위 갈래 머리) 뒤에 둔다 — 표가 부를 함수가 먼저 서야 한다. 갈래는 제 묶음 안에만
 # 카드마다 한 줄씩 단다(묶음 안 차례는 그 갈래가 정함). 이음 두 줄은 고치지 않는다 — 라벨 칸
@@ -980,6 +1082,10 @@ EXTRA_L1: tuple[Extra, ...] = ()
 # 새 덩이 묶음 L2b — 요약
 EXTRA_L2B: tuple[Extra, ...] = ()
 # 새 덩이 묶음 L3 — 상세 B/N 접기
-EXTRA_L3: tuple[Extra, ...] = ()
+EXTRA_L3: tuple[Extra, ...] = (
+    Extra("hc-bn-da", "bottleneck.fold", bn_fold),
+    Extra("hc-bn-da", "bottleneck.labels.fold", bn_fold_labels),
+    Extra("hc-bn-da", "bottleneck.months.fold", bn_fold_months),
+)
 # 새 덩이 이음(고치지 않음)
 EXTRA_BLOCKS: tuple[Extra, ...] = (*EXTRA_L0A, *EXTRA_L1, *EXTRA_L2B, *EXTRA_L3)

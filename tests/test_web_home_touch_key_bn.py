@@ -388,3 +388,152 @@ def test_the_key_labels_answer_the_first_short_month_the_marks_judge(
         assert first, "보정 켬 판에 부족 칸이 없다 — 장면이 첫 계산 달 B/N 을 80% 로 내린다"
     shorts = _first_short_rows(before["key_process.labels"], after["key_process.labels"])
     assert sorted(shorts.values()) == sorted(labels[m] for m in first.values())
+
+
+# --------------------------------------------------------------------------- hc-bn-da 접기
+def _hits(block: Mapping[str, Any]) -> list[tuple[str, float, Any]]:
+    """표적 막대 점 — (달 글, 위 기준 칸 가운데 px, customdata) 차례대로."""
+    found = home_touch.roles("bottleneck.months", block)
+    [hit] = found["hit"]
+    trace = block["data"][hit]
+    height = float(block["layout"]["height"])
+    return [
+        (str(custom[0]), round(height - float(y), 6), custom)
+        for y, custom in zip(plain_values(trace["y"]), trace["customdata"], strict=True)
+    ]
+
+
+def _rank_notes(block: Mapping[str, Any]) -> dict[str, float]:
+    """라벨 그림 순위 글 → 위 기준 px(종이 좌표 y 를 그림 높이로)."""
+    height = float(block["layout"]["height"])
+    return {
+        str(note["text"]): round((1 - float(note["y"])) * height, 6)
+        for note in _notes(block)
+        if str(note.get("text", "")).isdigit()
+    }
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_the_fold_block_carries_the_fold_geometry_and_no_pair_when_ranks_fit(
+    scene: HomeScene, shape: str
+) -> None:
+    from capa_simulation.components.home_dimensions import (
+        BOTTLENECK_DETAIL_HEADER_HEIGHT_PX,
+        BOTTLENECK_DETAIL_ROW_HEIGHT_PX,
+    )
+
+    blocks = home_blocks(scene.app, scene.query(shape))
+    ranks = max(row[-1] for row in blocks["home/marks"]["bn"])
+    assert blocks["home/bottleneck.fold"] == {
+        "head": BOTTLENECK_DETAIL_HEADER_HEIGHT_PX,
+        "row": BOTTLENECK_DETAIL_ROW_HEIGHT_PX,
+        "fold_rank": home_touch.BN_FOLD_RANK,
+        "ranks": ranks,
+        "height": BOTTLENECK_DETAIL_HEADER_HEIGHT_PX
+        + home_touch.BN_FOLD_RANK * BOTTLENECK_DETAIL_ROW_HEIGHT_PX,
+    }
+    pair = {"home/bottleneck.labels.fold", "home/bottleneck.months.fold"}
+    assert (pair <= set(blocks)) == (ranks > home_touch.BN_FOLD_RANK)
+
+
+@pytest.mark.parametrize("shape", ["base", "execution", "gap"])
+def test_the_folded_pair_keeps_the_top_rows_where_the_received_figure_has_them(
+    scene: HomeScene, shape: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """표본 순위가 접는 순위(10)를 넘지 않아 접는 순위를 2 로 낮춰 응답 길을 돈다 — 짝의 줄은
+    순위 ≤ 2 뿐이고, 그 줄의 칸 가운데 px · 풍선 칸 · 순위 글 px 가 받은 덩이와 같으며, 설정 ·
+    누름 꼴도 같다."""
+    from capa_simulation.components.home_dimensions import (
+        BOTTLENECK_DETAIL_HEADER_HEIGHT_PX,
+        BOTTLENECK_DETAIL_ROW_HEIGHT_PX,
+    )
+
+    fold = 2
+    monkeypatch.setattr(home_touch, "BN_FOLD_RANK", fold)
+    blocks = home_blocks(scene.app, scene.query(shape))
+    ranks = max(row[-1] for row in blocks["home/marks"]["bn"])
+    assert ranks > fold, "표본 상세 B/N 순위가 둘 이하 — 접는 순위를 더 낮춰야 한다"
+    full, pair = blocks["home/bottleneck.months"], blocks["home/bottleneck.months.fold"]
+    height = BOTTLENECK_DETAIL_HEADER_HEIGHT_PX + fold * BOTTLENECK_DETAIL_ROW_HEIGHT_PX
+    assert pair["layout"]["height"] == height == blocks["home/bottleneck.fold"]["height"]
+    assert blocks["home/bottleneck.labels.fold"]["layout"]["height"] == height
+    kept = [hit for hit in _hits(full) if hit[1] < height]
+    assert kept and _hits(pair) == kept
+    for name in ("labels", "months"):
+        received, folded = blocks[f"home/bottleneck.{name}"], blocks[f"home/bottleneck.{name}.fold"]
+        assert folded["config"] == received["config"]
+        assert folded["chart"] == received["chart"]
+    labels = _rank_notes(blocks["home/bottleneck.labels.fold"])
+    assert labels == {
+        rank: px
+        for rank, px in _rank_notes(blocks["home/bottleneck.labels"]).items()
+        if int(rank) <= fold
+    }
+    # 겹층 칸(marks — 받은 덩이에서 잼)의 위 두 줄 자리가 짝 칸 자리와 같다.
+    top = [row for row in blocks["home/marks"]["bn"] if row[-1] <= fold]
+    assert sorted((row[5] + row[7] / 2) for row in top) == sorted(hit[1] for hit in _hits(pair))
+    # 손질(띠)이 짝에도 걸렸다.
+    found = home_touch.roles("bottleneck.months", pair)
+    assert all(
+        pair["data"][index]["width"] == home_touch.BN_STRIP_WIDTH_PX for index in found["track"]
+    )
+
+
+def test_the_fold_lines_add_blocks_only_and_leave_every_other_block_alone(
+    scene: HomeScene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(home_touch, "BN_FOLD_RANK", 2)
+    with_fold = home_blocks(scene.app, scene.query("execution"))
+    kept = tuple(extra for extra in home_touch.EXTRA_BLOCKS if extra.ledger != "hc-bn-da")
+    monkeypatch.setattr(home_touch, "EXTRA_BLOCKS", kept)
+    without = home_blocks(scene.app, scene.query("execution"))
+    added = set(with_fold) - set(without)
+    assert added == {
+        "home/bottleneck.fold",
+        "home/bottleneck.labels.fold",
+        "home/bottleneck.months.fold",
+    }
+    assert {name: with_fold[name] for name in without} == without
+
+
+def test_the_pair_draws_only_ranks_within_the_fold_and_none_when_ranks_fit() -> None:
+    """함수 길 — 스무 순위 표에서 짝은 순위 ≤ 10 줄만 그리고, 열 순위 표에서는 짓지 않는다."""
+    rows = [
+        (month, rank, f"DEMO-P{rank:02d}", 0.9 + rank / 100, 0.9 + rank / 100)
+        for month in ("26.12", "27.01")
+        for rank in range(1, 21)
+    ]
+    frame = _bottleneck_frame(rows)
+
+    def context(table: pd.DataFrame) -> TouchContext:
+        from capa_simulation.components.process_labels import ProcessLabels
+
+        done = SimpleNamespace(
+            month_labels=["26.12", "27.01"],
+            thresholds=THRESHOLDS,
+            labels=ProcessLabels(),
+            year_total_labels=(),
+            past_month_labels=set(),
+        )
+        return TouchContext(
+            done=cast(Any, done),
+            frames=cast(Any, SimpleNamespace(bottleneck_details=lambda: table)),
+            mode="light",
+            today=date(2026, 12, 14),
+            label_width=WIDTH,
+        )
+
+    ctx = context(frame)
+    assert home_touch.bn_rank_count(ctx) == 20
+    pair = home_touch.bn_fold_pair(ctx)
+    assert pair is not None
+    labels, months = pair
+    names = {custom[1] for _, _, custom in _hits(months)}
+    assert names == {f"DEMO-P{rank:02d}" for rank in range(1, home_touch.BN_FOLD_RANK + 1)}
+    assert sorted(_rank_notes(labels), key=int) == [
+        str(rank) for rank in range(1, home_touch.BN_FOLD_RANK + 1)
+    ]
+    assert home_touch.bn_fold_pair(ctx) is pair
+    ten = context(frame.loc[frame["순위"] <= home_touch.BN_FOLD_RANK])
+    assert home_touch.bn_fold_pair(ten) is None
+    assert home_touch.bn_fold({"bottleneck.months": None}, ten) is None
