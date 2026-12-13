@@ -93,3 +93,35 @@ def test_only_the_dev_specimen_wears_the_kit_theme_before_the_skin_step() -> Non
     )
     assert wearing, "견본 화면이 범위 표지를 달지 않는다"
     assert all(item.startswith("dev/") for item in wearing), wearing
+
+
+def test_light_status_tokens_keep_the_current_app_colours() -> None:
+    """밝음 판정 색 · 칠한 칸 글은 지금 앱 값(design/tokens.py)이다.
+
+    어둠만 iX 상태색(HOME 차트 보드 home-status 메모).
+    """
+    from capa_simulation.design.tokens import palette_value
+
+    light = export.sources()["ix"]["light"]
+    for step in ("secure", "warning", "shortage"):
+        current = palette_value("light", f"STATUS_{step.upper()}")
+        assert light[f"--t-status-{step}"].lower() == str(current).lower(), step
+        ink = palette_value("light", "TEXT")
+        assert light[f"--t-status-{step}-ink"].lower() == str(ink).lower(), step
+
+
+def test_the_danger_button_reads_its_own_names_in_both_themes() -> None:
+    """위험 단추는 판정 색과 따로 이름(--t-danger · --t-danger-ink)을 읽는다.
+
+    그 이름은 두 테마에 있다.
+    """
+    css = (FRONTEND_SRC / "ui" / "kit" / "button.css").read_text(encoding="utf-8")
+    danger = next(decls for head, decls in _rules(css) if "[data-kind='danger']" in head)
+    assert {"--c-btn-bg", "--c-btn-ink"} <= danger
+    rule = re.search(r"\[data-kind='danger'\]\s*\{([^}]*)\}", css)
+    assert rule is not None
+    used = set(_USE.findall(rule.group(1)))
+    assert used == {"--t-danger", "--t-danger-ink"}, used
+    for name, data in export.sources().items():
+        for theme in ("light", "dark"):
+            assert {"--t-danger", "--t-danger-ink"} <= set(data[theme]), (name, theme)

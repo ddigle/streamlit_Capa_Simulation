@@ -405,19 +405,20 @@
   border-radius: var(--t-radius-sm);
   background: var(--t-layer-2);
 }
+/* 못 그림 마크 · 거부 글은 판정이 아니라 위험 칠(--t-danger) — 판정 색과 따로. */
 .kx-mark {
   display: inline-grid;
   place-items: center;
   width: var(--t-control-h-sm);
   height: var(--t-control-h-sm);
   border-radius: var(--t-radius-sm);
-  background: var(--t-status-shortage);
-  color: var(--t-status-shortage-ink);
+  background: var(--t-danger);
+  color: var(--t-danger-ink);
 }
 .kx-refusal {
   grid-column: 1 / -1;
   margin: 0;
-  color: var(--t-status-shortage);
+  color: var(--t-danger);
   font-size: var(--t-type-small-size);
 }
 /* KPI */
