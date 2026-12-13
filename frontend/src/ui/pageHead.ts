@@ -14,16 +14,20 @@ export function pageHeadTravel(boxHeight: number, headHeight: number): number {
 }
 
 /**
- * 그릇(`box` — 가로로 구르는 표 상자, capa-pagehead-box)과 그 안 머리 줄(`head` 고르개 — 그릇 기준)의 크기가 바뀔 때마다 굴림 거리를
- * 그릇에 적는다. 머리 줄 요소가 여럿이면(칸마다 따로 선 격자 머리) 첫 요소의 높이를 쓴다.
+ * 그릇(`box` — 굴림 연동의 기준 상자, capa-pagehead-box)과 그 안 머리 줄(`head` 고르개 — 그릇 기준)의 크기가 바뀔 때마다 굴림 거리를
+ * 그릇에 적는다. 머리 줄 요소가 여럿이면(칸마다 따로 선 격자 머리) 첫 요소의 높이를 쓴다. `content` 를 주면 그릇 대신 그 요소(머리 줄이
+ * 든 표 — 그릇 안)의 높이로 센다(카드처럼 표 아래에 다른 글이 이어지는 그릇).
  */
-export function usePageHead(box: RefObject<HTMLElement | null>, head: string, deps: readonly unknown[] = []): void {
+export function usePageHead(box: RefObject<HTMLElement | null>, head: string, deps: readonly unknown[] = [], content?: string): void {
   useLayoutEffect(() => {
     const element = box.current
     if (!element) return
+    const sized = () => (content ? element.querySelector<HTMLElement>(content) : null) ?? element
     const measure = () => {
       const row = element.querySelector<HTMLElement>(head)
-      const travel = row ? pageHeadTravel(element.clientHeight, row.offsetHeight) : 0
+      const holder = sized()
+      const height = holder === element ? element.clientHeight : holder.offsetHeight
+      const travel = row ? pageHeadTravel(height, row.offsetHeight) : 0
       element.style.setProperty(PAGEHEAD_TRAVEL, `${travel}px`)
     }
     measure()
@@ -31,9 +35,11 @@ export function usePageHead(box: RefObject<HTMLElement | null>, head: string, de
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     if (element.firstElementChild) observer.observe(element.firstElementChild)
+    const holder = sized()
+    if (holder !== element) observer.observe(holder)
     const row = element.querySelector<HTMLElement>(head)
     if (row) observer.observe(row)
     return () => observer.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [box, head, ...deps])
+  }, [box, head, content, ...deps])
 }

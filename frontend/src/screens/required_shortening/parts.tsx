@@ -6,7 +6,9 @@ import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { KpiCard, Sparkline } from '../../ui/KpiCard.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
+import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
+import { usePageHead } from '../../ui/pageHead.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
 
@@ -75,12 +77,14 @@ export function Kpis(props: { items: { label: string; value: string }[] }) {
   )
 }
 
-function MonthHead(props: { months: string[]; first: string }) {
+function MonthHead(props: { months: string[]; first: string; stick?: boolean }) {
+  // 공정 카드 달 머리는 페이지째 굴러도 그 카드가 보이는 동안 카드 머리 밑에 붙는다(ui/pageHead — D3-FIT 줄 1).
+  const head = props.stick ? 'shk-head capa-pagehead-row' : 'shk-head'
   return (
     <>
-      <div className="shk-head shk-row-muted">{props.first}</div>
+      <div className={`${head} shk-row-muted`}>{props.first}</div>
       {props.months.map((month, index) => (
-        <div className="shk-head" key={`${month}-${index}`}>
+        <div className={head} key={`${month}-${index}`}>
           {month}
         </div>
       ))}
@@ -243,30 +247,44 @@ export function UnitsView(props: { units: Units }) {
 
 export function ProcessCard(props: { card: CardView; onLink?: (screen: string, params: Record<string, string>) => void }) {
   const { card } = props
+  // 카드 머리(제목 · 가로 손잡이)는 그 카드가 보이는 동안 위에 붙고, 달 머리는 그 밑에 붙는다(보드 답 D3-FIT 줄 1 · UI-DAT-13 가칭).
+  // 달 머리가 내려갈 끝은 달 표 높이 − 머리 높이(ui/pageHead), 내림은 카드 머리가 붙은 뒤 달 표 위 여백(8px)만큼 지나서부터다.
+  const section = useRef<HTMLElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  usePageHead(section, '.shk-grid > .shk-head', [], '.shk-grid')
   return (
     <div className="shk-card-slot" data-process={card.process}>
-      <section className="shk-card" aria-label={card.name} data-highlight={card.highlight ?? undefined} data-key="shk-card">
-        <div className="shk-card-head">
-          <div>
-            <span className="shk-card-name" title={card.original ? `원본 공정명 ${card.original}` : undefined}>
-              {card.name}
-            </span>
-            <span className="shk-card-cutoff">{card.cutoff}</span>
-          </div>
-          <span className="shk-badges">
-            <span className="shk-badge" data-status={card.badge.status}>
-              {card.badge.text}
-            </span>
-            {card.highlight ? (
-              <span className="shk-badge" data-status="highlight">
-                {card.highlight}
+      <section
+        ref={section}
+        className="shk-card capa-pagehead-box"
+        aria-label={card.name}
+        data-highlight={card.highlight ?? undefined}
+        data-key="shk-card"
+      >
+        <div className="shk-card-top">
+          <div className="shk-card-head">
+            <div>
+              <span className="shk-card-name" title={card.original ? `원본 공정명 ${card.original}` : undefined}>
+                {card.name}
               </span>
-            ) : null}
-          </span>
+              <span className="shk-card-cutoff">{card.cutoff}</span>
+            </div>
+            <span className="shk-badges">
+              <span className="shk-badge" data-status={card.badge.status}>
+                {card.badge.text}
+              </span>
+              {card.highlight ? (
+                <span className="shk-badge" data-status="highlight">
+                  {card.highlight}
+                </span>
+              ) : null}
+            </span>
+          </div>
+          <HScrollbar target={body} className="shk-card-bar" dataKey="shk-card-scrollbar" />
         </div>
-        <div className="shk-card-body shk-scroll">
+        <div ref={body} className="shk-card-body shk-scroll">
           <div className="shk-grid" style={gridStyle(card.months.length)}>
-            <MonthHead months={card.months} first="" />
+            <MonthHead months={card.months} first="" stick />
             {card.rows.map((row) => (
               <CardRow key={row.label} label={row.label} cells={row.cells} />
             ))}
