@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PasteWindow } from './PasteWindow.tsx'
-import { clampSize, dragSize, PASTE_HANDLE_LABEL, PASTE_SIZE_PREFIX, parseSize } from './pasteSize.ts'
+import { clampSize, dragSize, PASTE_HANDLE_LABEL, PASTE_SIZE_PREFIX, parseSize, pasteSizer } from './pasteSize.ts'
 
 const KEY = `${PASTE_SIZE_PREFIX}paste`
 
@@ -57,6 +57,33 @@ describe('붙여넣기 창 크기 셈(지금 paste_window)', () => {
     expect(parseSize('{"width":"a"}')).toBeNull()
     expect(parseSize('not json')).toBeNull()
     expect(parseSize(null)).toBeNull()
+  })
+})
+
+describe('창 크기 칠하기 — 글 칸 밖 높이', () => {
+  /** 글 칸(위 100 · 아래 300) 아래 마지막 칸(아래 340)이 있는 창 — 창 높이 900. */
+  function frameWithTail(): HTMLElement {
+    const dialog = document.createElement('div')
+    const area = document.createElement('textarea')
+    const tail = document.createElement('label')
+    tail.className = 'tail'
+    dialog.append(area, tail)
+    document.body.append(dialog)
+    const rect = (top: number, bottom: number) => ({ top, bottom, height: bottom - top, left: 0, right: 1000, width: 1000, x: 0, y: top, toJSON: () => ({}) })
+    area.getBoundingClientRect = () => rect(100, 300) as DOMRect
+    tail.getBoundingClientRect = () => rect(310, 340) as DOMRect
+    dialog.getBoundingClientRect = () => rect(42, 400) as DOMRect
+    return dialog
+  }
+
+  it('글 칸 끝은 글 칸 아래 마지막 칸(확인 체크)까지 화면 안에 들 만큼이다 — 없으면 글 칸 아래 틈만', () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 })
+    const dialog = frameWithTail()
+    // 글 칸 밖 높이 = 마지막 칸 아래 340 − 글 칸 200 + 틈 32 = 172 → 글 칸 끝 900 − 172 = 728.
+    expect(pasteSizer(dialog, '.tail').paint({ width: 800, text: 2000 }).text).toBe(728)
+    // 마지막 칸 없이 = 글 칸 아래 300 − 200 + 32 = 132 → 768.
+    expect(pasteSizer(dialog).paint({ width: 800, text: 2000 }).text).toBe(768)
+    dialog.remove()
   })
 })
 
