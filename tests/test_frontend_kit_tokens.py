@@ -200,3 +200,23 @@ def test_the_danger_button_reads_its_own_names_in_both_themes() -> None:
     for name, data in export.sources().items():
         for theme in ("light", "dark"):
             assert {"--t-danger", "--t-danger-ink"} <= set(data[theme]), (name, theme)
+
+
+def test_the_changed_cell_line_reads_its_own_name_and_meets_three_to_one() -> None:
+    """견본 표의 바뀐 칸 테는 판정이 아니라 바뀜 표지다.
+
+    판정 색과 따로 이름(--t-changed-line)을 읽고,
+    두 테마의 칸 바탕(바탕 · 줄 바탕 · 편집 칸 · 고른 줄)마다 3:1 이상이다(비글자 선).
+    """
+    css = (FRONTEND_SRC / "dev" / "kitSpecimen.css").read_text(encoding="utf-8")
+    rule = re.search(r"\.kx-td\[data-changed\]\s*\{([^}]*)\}", css)
+    assert rule is not None
+    assert set(_USE.findall(rule.group(1))) == {"--t-changed-line", "--t-border-w-strong"}
+    for name, data in export.sources().items():
+        for theme in ("light", "dark"):
+            tokens = data[theme]
+            base = _rgb(tokens["--t-bg"], (255.0, 255.0, 255.0))
+            line = _rgb(tokens["--t-changed-line"], base)
+            for surface in ("--t-bg", "--t-row-stripe", "--t-field", "--t-row-selected"):
+                ratio = _contrast(line, _rgb(tokens[surface], base))
+                assert ratio >= 3.0, f"{name} {theme} {surface}: {ratio:.2f}"

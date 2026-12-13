@@ -293,8 +293,9 @@
 .kx-td[data-edit] {
   background: var(--t-field);
 }
+/* 바뀐 칸 테는 판정이 아니라 바뀜 표지(--t-changed-line) — 판정 색과 따로. */
 .kx-td[data-changed] {
-  box-shadow: inset 0 0 0 var(--t-border-w-strong) var(--t-status-warning);
+  box-shadow: inset 0 0 0 var(--t-border-w-strong) var(--t-changed-line);
 }
 /* 그림 틀 */
 .kx-figure {

@@ -159,6 +159,7 @@
   --t-status-shortage-ink: #18181b;
   --t-danger: #b81e3f;
   --t-danger-ink: #ffffff;
+  --t-changed-line: #bc5b01;
   --t-surface-past: #e2e4e6;
   --t-surface-total: #eff0f1;
   --t-lob-line: #66727e;
@@ -264,6 +265,7 @@
   --t-status-shortage-ink: #000000;
   --t-danger: #ff2453;
   --t-danger-ink: #000000;
+  --t-changed-line: #eb7a0a;
   --t-surface-past: #3c484d;
   --t-surface-total: #283236;
   --t-lob-line: #b6b8b9;
