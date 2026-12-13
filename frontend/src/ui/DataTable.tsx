@@ -462,7 +462,8 @@ export function DataTable(props: {
   const pickBox = useRef<HTMLSpanElement>(null)
   const { pickToggle, pickMenu } = usePickMenu(picking)
   const closePick = useMemo(() => () => setPicking(false), [])
-  usePopoverDismiss(picking, closePick, pickBox, pickToggle)
+  // 판 끝 Tab 은 돈다(지금 st.dataframe 칸 보이기 · 숨기기 판 — 두 앱 장면 pop-build).
+  usePopoverDismiss(picking, closePick, pickBox, pickToggle, 'cycle')
   // 판 안 · 칸 단추의 Esc 는 판만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다(찾기 칸 Esc 와 같은 길).
   const pickEscape = (event: ReactKeyboardEvent) => {
     if (event.key !== 'Escape' || !picking) return

@@ -2,6 +2,8 @@
 // 팝업: 열면 초점이 팝업 칸 자신에 서고(브라우저 기본은 첫 단추), Tab · Shift+Tab 은 팝업 안에서만 돌고(브라우저 기본은 한 번 창 밖으로
 // 나간다), Esc · 바깥(가림막) 누름 · × 로 닫히며, 닫으면 연 자리로 초점이 돌아간다 — 팝업이 닫히지 않고 통째로 걷혀도 같다.
 // 팝오버: 바깥 누름 · Esc 로 닫히고, Esc 면 안에 있던 초점이 연 단추로 돌아간다(바깥 누름은 누른 곳에 초점을 둔다 — 브라우저 기본).
+// 판 끝 Tab 은 맞댄 지금 판 꼴을 따른다(PopoverTab) — st.popover 는 끝 칸에 남고(팝업 안이면 팝업 첫 칸으로), st.dataframe 칸 보이기 ·
+// 숨기기 판은 돈다.
 // 여닫기는 부르는 쪽이 쥔다 — 이 파일은 브라우저 <dialog> 를 열고 닫고 초점만 옮긴다. 읽기 표 · Space 층 표 전체 화면(표를 싼 <dialog>)은
 // openInPlace · closeInPlace — 열면 팝업 칸, 닫으면 「전체 화면」 단추로(shell-17 fullscreen-trap (나)). 편집 표 전체 화면은 표로 가는 지금 꼴(예외).
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
@@ -55,16 +57,21 @@ export function closeModal(dialog: HTMLDialogElement): void {
 const FOCUSABLE =
   'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, iframe, [contenteditable="true"], [tabindex]'
 
-/** 팝업 안 Tab 자리(차례대로) — 숨은 것 · tabindex -1 · 같은 이름 라디오의 고르지 않은 것 · 안쪽 다른 팝업은 뺀다. */
-function stops(dialog: HTMLDialogElement): HTMLElement[] {
-  return [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((node) => {
-    if (node.tabIndex < 0 || node.closest('dialog') !== dialog || node.getClientRects().length === 0) return false
+/** `root` 안 Tab 자리(차례대로) — 숨은 것 · tabindex -1 · 같은 이름 라디오의 고르지 않은 것 · `owned` 가 아닌 것은 뺀다. */
+function stopsIn(root: HTMLElement, owned: (node: HTMLElement) => boolean): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((node) => {
+    if (node.tabIndex < 0 || !owned(node) || node.getClientRects().length === 0) return false
     if (node instanceof HTMLInputElement && node.type === 'radio' && !node.checked && node.name) {
-      const group = dialog.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(node.name)}"]`)
+      const group = root.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(node.name)}"]`)
       return ![...group].some((radio) => radio.checked)
     }
     return true
   })
+}
+
+/** 팝업 안 Tab 자리 — 안쪽 다른 팝업은 뺀다. */
+function stops(dialog: HTMLDialogElement): HTMLElement[] {
+  return stopsIn(dialog, (node) => node.closest('dialog') === dialog)
 }
 
 /** Tab · Shift+Tab 을 팝업 안에서 돌린다(끝에서 처음으로, 처음 · 팝업 칸에서 끝으로). */
@@ -137,12 +144,56 @@ export function useModal(open: boolean): RefObject<HTMLDialogElement | null> {
   return ref
 }
 
-/** 팝오버 닫기 — 열린 동안 바깥 누름(mousedown) · Esc 로 닫고, Esc 면 상자 안에 있던 초점을 연 단추로 돌린다(지금 st.popover). */
+/**
+ * 팝오버 판 끝 Tab — 맞댄 지금 판 꼴(두 앱 장면 pop-build).
+ * - 'hold' 지금 st.popover: 끝 칸 너머 Tab 은 판 아래 화면으로 가지 않고 초점이 끝 칸에 남는다. 판이 열린 팝업 안이면 팝업 첫 칸으로
+ *   간다(지금 st.dialog 안 st.popover). 어느 쪽이든 판은 열린 채다. 지금 앱의 「끝 칸에 남음」 은 문서 밖으로 나간 초점을 120ms 뒤
+ *   되돌리는 껍데기(alert_center.js returnDialogFocus)라 천천히 누를 때만 남고, 빨리 · 눌러 둔 채면 문서 첫 칸으로 간다 — 새 화면은
+ *   누름 간격과 상관없이 늘 남긴다. 첫 칸 앞 Shift+Tab 은 브라우저 차례대로 판 밖이다(지금도 판 밖 — 판을 닫지 않음).
+ * - 'cycle' 지금 st.dataframe 칸 보이기 · 숨기기 판: 끝 칸 너머 Tab 은 첫 칸으로, 첫 칸 앞 Shift+Tab 은 끝 칸으로 돈다.
+ * - 'free' 브라우저 차례 그대로 — 맞댈 지금 판이 없는 손 팝오버.
+ */
+export type PopoverTab = 'hold' | 'cycle' | 'free'
+
+/** 팝오버 판 안 Tab 자리 — 상자 안 연 단추 뒤 칸(안쪽 다른 팝업 칸은 뺀다). */
+function popoverStops(box: HTMLElement, toggle: HTMLElement | null): HTMLElement[] {
+  const home = box.closest('dialog')
+  return stopsIn(box, (node) => {
+    if (node === toggle || node.closest('dialog') !== home) return false
+    return !toggle || Boolean(toggle.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+}
+
+/** 판 안 칸에서 판 끝을 넘는 Tab 을 `tab` 꼴로 받는다 — 연 단추 · 판 밖 초점 · 이미 막은 Tab 은 브라우저에 둔다. */
+function popoverTab(event: globalThis.KeyboardEvent, tab: PopoverTab, box: HTMLElement | null, toggle: HTMLElement | null): void {
+  if (tab === 'free' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+  const active = document.activeElement
+  if (!box || !(active instanceof HTMLElement) || active === toggle || !box.contains(active)) return
+  const list = popoverStops(box, toggle)
+  const first = list[0]
+  const last = list[list.length - 1]
+  if (!first || !last) return
+  if (!event.shiftKey && active === last) {
+    event.preventDefault()
+    if (tab === 'cycle') first.focus()
+    else {
+      const dialog = box.closest('dialog')
+      if (dialog?.open) stops(dialog)[0]?.focus()
+    }
+  } else if (event.shiftKey && active === first && tab === 'cycle') {
+    event.preventDefault()
+    last.focus()
+  }
+}
+
+/** 팝오버 닫기 — 열린 동안 바깥 누름(mousedown) · Esc 로 닫고, Esc 면 상자 안에 있던 초점을 연 단추로 돌린다(지금 st.popover).
+ *  판 끝 Tab 은 `tab` 꼴(기본 지금 st.popover — PopoverTab). */
 export function usePopoverDismiss(
   open: boolean,
   close: () => void,
   box: RefObject<HTMLElement | null>,
   toggle: RefObject<HTMLElement | null>,
+  tab: PopoverTab = 'hold',
 ): void {
   useEffect(() => {
     if (!open) return
@@ -150,6 +201,10 @@ export function usePopoverDismiss(
       if (box.current && !box.current.contains(event.target as Node)) close()
     }
     const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Tab') {
+        popoverTab(event, tab, box.current, toggle.current)
+        return
+      }
       if (event.key !== 'Escape' || event.defaultPrevented) return
       const active = document.activeElement
       const inside = active === null || active === document.body || Boolean(box.current?.contains(active))
@@ -162,5 +217,5 @@ export function usePopoverDismiss(
       document.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-  }, [open, close, box, toggle])
+  }, [open, close, box, toggle, tab])
 }

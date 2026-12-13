@@ -1,4 +1,4 @@
-// Purpose: 팝업 · 팝오버 초점 한 벌 소스 훑기(shell-17) — 모든 <dialog> 는 공용 손잡이(useModal · MODAL_PROPS · 제자리 전체 화면 openInPlace)를 거치고(예외 넷), 손 팝오버 넷은 usePopoverDismiss 를 쓰며, 전체 화면 표 둘은 닫을 때 「전체 화면」 단추로 초점을 돌린다(blur 없음).
+// Purpose: 팝업 · 팝오버 초점 한 벌 소스 훑기(shell-17) — 모든 <dialog> 는 공용 손잡이(useModal · MODAL_PROPS · 제자리 전체 화면 openInPlace)를 거치고(예외 넷), 손 팝오버 넷은 usePopoverDismiss 를 쓰고 판 끝 Tab 꼴은 맞댄 지금 판대로(칸 판 둘 cycle · 편집 표 판 둘 free · 나머지 st.popover hold)이며, 전체 화면 표 둘은 닫을 때 「전체 화면」 단추로 초점을 돌린다(blur 없음).
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
@@ -60,5 +60,23 @@ describe('팝업 · 팝오버 초점 한 벌', () => {
       expect([name, /usePopoverDismiss\(/.test(part)]).toEqual([name, true])
       expect([name, /addEventListener\('keydown'/.test(part)]).toEqual([name, false])
     }
+  })
+
+  it('판 끝 Tab 꼴은 맞댄 지금 판대로 — 칸 보이기 · 숨기기 판 둘은 cycle, 편집 표 판 둘은 free, 나머지(지금 st.popover)는 기본 hold', () => {
+    const modes: Record<string, string> = {
+      'ui/DataTable.tsx': "'cycle'",
+      'screens/space_status/FloorTable.tsx': "'cycle'",
+      'grid/view/HideColumns.tsx': "'free'",
+      'grid/view/GridToolbar.tsx': "'free'",
+    }
+    const calls = sources().flatMap((name) =>
+      [...code(name).matchAll(/usePopoverDismiss\((.*)\)\s*$/gm)].map((match) => {
+        const args = (match[1] ?? '').split(/,(?![^(]*\))/).map((arg) => arg.trim())
+        return [name, args.length > 4 ? args[4] : 'hold'] as const
+      }),
+    )
+    expect(calls.length).toBeGreaterThanOrEqual(12)
+    for (const [name, mode] of calls) expect([name, mode]).toEqual([name, modes[name] ?? 'hold'])
+    for (const name of Object.keys(modes)) expect(calls.some(([file]) => file === name)).toBe(true)
   })
 })
