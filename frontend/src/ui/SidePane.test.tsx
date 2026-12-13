@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MasterFrame, STACK_MEDIA } from '../screens/available_equipment_status/MasterSide.tsx'
-import { clampSide, readSideHeld, SidePane } from './SidePane.tsx'
+import { clampSide, readSideHeld, SidePane, sideMaxShare } from './SidePane.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -107,7 +107,7 @@ describe('공용 옆 판 그릇', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '오른쪽 칸 접기' }))
   })
 
-  it('← → 로 폭을 바꾸고(24px 씩, 360px · 40% ~ 760px · 60%) 그 폭이 이 브라우저에 남는다', () => {
+  it('← → 로 폭을 바꾸고(24px 씩, 360px · 40% ~ 760px · 상한 몫) 그 폭이 이 브라우저에 남는다', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1200, height: 600, top: 0, left: 0, right: 1200, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
     const { container } = render(<Pane />)
     const grip = screen.getByRole('button', { name: /칸막이/ })
@@ -118,7 +118,23 @@ describe('공용 옆 판 그릇', () => {
     expect(clampSide(100, 1500)).toBe(360)
     expect(clampSide(2000, 1500)).toBe(760)
     expect(clampSide(100, 600)).toBe(240)
-    expect(rule('.capa-side-right').flex).toBe('0 0 clamp(min(360px, 40%), var(--capa-side-w, calc(30% - 28px)), min(760px, 60%))')
+    // 상한 몫은 틀 CSS 와 같은 이름(--capa-side-max-share — 지금 0.6, iX 테마 층 0.5 · 보드 MA-NUM ③ 가)을 그 틀에서 읽는다.
+    expect(clampSide(2000, 1200, 0.5)).toBe(600)
+    expect(clampSide(2000, 1600, 0.5)).toBe(760)
+    expect(rule('.capa-side-right').flex).toBe('0 0 clamp(min(360px, 40%), var(--capa-side-w, calc(30% - 28px)), min(760px, calc(var(--capa-side-max-share) * 100%)))')
+    expect(rule('.capa-side-right').padding).toBe('var(--capa-side-pad)')
+  })
+
+  it('상한 몫은 틀에 선 이름에서 읽고, 없거나 틀리면 지금 값 0.6 이다', () => {
+    const node = document.createElement('div')
+    document.body.append(node)
+    expect(sideMaxShare(node)).toBe(0.6)
+    node.style.setProperty('--capa-side-max-share', '0.5')
+    expect(sideMaxShare(node)).toBe(0.5)
+    node.style.setProperty('--capa-side-max-share', '3')
+    expect(sideMaxShare(node)).toBe(0.6)
+    expect(sideMaxShare(null)).toBe(0.6)
+    node.remove()
   })
 
   it('오른쪽 칸 본문은 창 높이 상한 안에서만 굴린다', () => {

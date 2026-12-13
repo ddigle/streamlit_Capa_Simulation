@@ -1,5 +1,5 @@
 /* 공용 옆 판 그릇(ui/SidePane — 개편 grid-26 · UI-LAY-09) 기본 이름(capa-side-*) — 설비 마스터 두 칸 틀(master.css eqm-*)과 같은 움직임:
-   왼쪽 본문이 남는 폭을 다 쓰고 오른쪽 칸은 clamp(min(360px, 40%), 기억한 폭(처음 30% − 28px), min(760px, 60%)), 칸막이 끌기 · ← →,
+   왼쪽 본문이 남는 폭을 다 쓰고 오른쪽 칸은 clamp(min(360px, 40%), 기억한 폭(처음 30% − 28px), min(760px, 상한 몫 — 지금 60%)), 칸막이 끌기 · ← →,
    접으면 자리 0 · 경계선 걷음 · 영역 오른쪽 위에 떠 있는 이름 단추 하나, 오른쪽 칸 본문은 창 높이 상한 안에서만 굴림(붙어 있음),
    640px 아래에서는 위아래로 쌓임(지금 side_panel SIDE_STACK_MAX_PX — master-stack-width (가) 와 같은 값). */
 .capa-side-frame {
@@ -22,10 +22,10 @@
   grid-template-rows: auto minmax(0, 1fr);
   align-content: start;
   gap: 8px;
-  flex: 0 0 clamp(min(360px, 40%), var(--capa-side-w, calc(30% - 28px)), min(760px, 60%));
+  flex: 0 0 clamp(min(360px, 40%), var(--capa-side-w, calc(30% - 28px)), min(760px, calc(var(--capa-side-max-share) * 100%)));
   min-width: 0;
   margin-left: 12px;
-  padding: 0 0 0 12px;
+  padding: var(--capa-side-pad);
   border-left: var(--capa-bar-outline-width) solid var(--capa-border);
 }
 .capa-side-frame[data-folded] .capa-side-right {

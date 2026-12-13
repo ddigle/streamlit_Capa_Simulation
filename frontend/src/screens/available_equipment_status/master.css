@@ -34,7 +34,7 @@
      빈 표에서도 영역이 창 아래까지 선다. 다만 영역 아래 끝은 본문 칸 아래 여백(40px) 위에서 멈춘다 — 지금 앱 값(1440×900 영역 673)
      그대로면 본문이 4px 넘쳐 헛 막대가 서므로 4px 덜 둔다(1440×900 영역 669 — UI-PRF-03). */
   gap: 14px;
-  flex: 0 0 calc(clamp(min(360px, 40%), var(--eqm-side-w, calc(30% - 28px)), min(760px, 60%)) + 15.4px);
+  flex: 0 0 calc(clamp(min(360px, 40%), var(--eqm-side-w, calc(30% - 28px)), min(760px, calc(var(--capa-side-max-share) * 100%))) + 15.4px);
   min-width: 0;
   min-height: calc(max(360px, calc(100vh - 301px)) + 42px + 26px);
   padding: 14px 14px 14px 15.4px;
