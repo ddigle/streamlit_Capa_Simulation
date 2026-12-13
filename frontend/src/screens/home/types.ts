@@ -1,5 +1,6 @@
 // Purpose: HOME 덩이 꼴 — 서버 api/home_view.py 가 싣는 그대로(화면은 그리기만 한다 — 결정 4).
 import type { ReactNode } from 'react'
+import type { ChartPoint } from '../../charts/index.ts'
 import type { HomeToggleKey, TableView } from '../../state/home.ts'
 
 export const SCREEN = 'home'
@@ -91,6 +92,9 @@ export type BoardLayout = {
   head?: { label: string; height: number; font: number }
 }
 
+/** 월 그림 올림 귀 — 짓개가 낸 처리기를 HomeBoard 가 그 월 그림(PlotlyFigure onHover · onUnhover)에 넘긴다(겹층 따라 보기). */
+export type FigureHover = { onHover: (points: ChartPoint[]) => void; onUnhover: () => void }
+
 /** 「Capa LOB 현황」 판의 화면 자리(HOME 차트 개선 — 갈래 짓개 slotsL0a · slotsL1 · slotsL3 을 slots.mergeSlots 로 이음). 그림 자리
  *  (…Label · …Months)는 있으면 그 그림과 한 감싸개(capa-home-fig)에 든다 — 없으면 판 DOM 은 자리 없는 판과 같다. */
 export type BoardSlots = {
@@ -111,6 +115,8 @@ export type BoardSlots = {
   scrollEnd?: ReactNode
   /** 손잡이 줄 끝 자리가 차지하는 폭(px) — 손잡이 길은 그만큼 오른쪽을 비운다(짓개 여럿이면 더함). */
   scrollEndWidth?: number
+  /** 주요공정 월 그림 올림 · 떠남 귀(하나만). */
+  keyHover?: FigureHover
   /** 상세 B/N 접기 — 라벨 · 월 그림을 감싸고, foot 짝을 두 칸 끝에 하나씩 둔다(두 칸 짝 유지). */
   bnFold?: {
     labels: (figure: ReactNode) => ReactNode

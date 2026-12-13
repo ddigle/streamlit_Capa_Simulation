@@ -410,7 +410,7 @@ export function HomeBoard(props: {
           {withSlot(<PlotlyFigure figure={figures.planMonths ?? null} label={`${sections.plan_detail} 월`} />, slots.planMonths, 'plan')}
           <div className="capa-home-spacer" data-key="key_process_title_spacer" style={band} />
           {withSlot(
-            <PlotlyFigure figure={figures.keyMonths ?? null} label={`${sections.key_process} 월`} onPress={press('key_process')} />,
+            <PlotlyFigure figure={figures.keyMonths ?? null} label={`${sections.key_process} 월`} onPress={press('key_process')} {...slots.keyHover} />,
             slots.keyMonths,
             'key',
           )}
