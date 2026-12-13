@@ -178,7 +178,8 @@ function UnitValues(props: { column: string; options: string[]; picked: string[]
   )
 }
 
-function DownloadMenu(props: { label: string; items: { label: string; href: string; file: string }[]; name: string }) {
+/** 「내려받기 ▾」 메뉴(지금 render_download_pair) — 항목을 눌러 받아도 판은 열린 채다(지금 st.popover 안 st.download_button). */
+export function DownloadMenu(props: { label: string; items: { label: string; href: string; file: string }[]; name: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -195,7 +196,7 @@ function DownloadMenu(props: { label: string; items: { label: string; href: stri
       {open ? (
         <div className="eqg-download-menu" role="menu">
           {props.items.map((item) => (
-            <a key={item.label} role="menuitem" href={item.href} download={item.file} className="eqg-download-item" onClick={() => setOpen(false)}>
+            <a key={item.label} role="menuitem" href={item.href} download={item.file} className="eqg-download-item">
               <Icon name="download" />
               <span>{item.label}</span>
             </a>
