@@ -760,6 +760,16 @@
 .shk-cum-line > .capa-button {
   font-weight: 400;
 }
+/* 누적 진척 띠 끝 「주차별」 단추(풍선을 단 회차는 감싼 칸)는 띠 글이 줄을 바꿀 때도 제 폭을 지켜 한 줄로 선다 — 본문이 좁아져도(오른쪽
+   차례 레일을 편 1280 창 본문 781px) 「주차 / 별」 로 꺾여 띠가 높아지지 않게. 줄어드는 쪽은 띠 글(.shk-cum)이다. */
+.shk-cum-line > .capa-button,
+.shk-cum-line > .shk-weeks-tip {
+  flex: none;
+}
+.shk-cum-line > .capa-button,
+.shk-cum-line > .shk-weeks-tip > .capa-button {
+  white-space: nowrap;
+}
 /* 팝오버 여는 단추 — 지금 st.popover 단추 꼴: 높이 2.5rem · 안 여백 0.25rem 0.75rem · 아이콘 1rem, 앞 아이콘과 글 사이
    0.5rem · 글과 ▾ 사이 0.125rem(▾ 칸은 오른쪽으로 0.3125rem 당김). */
 .shk-popover > .capa-button {
