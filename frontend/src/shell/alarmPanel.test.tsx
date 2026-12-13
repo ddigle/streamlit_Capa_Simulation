@@ -174,10 +174,22 @@ describe('거르기 순수 함수 — 지금 visibleRows · paintList 의 화면
   const row = (id: string, at: number, extra: Partial<AlarmRow> = {}): AlarmRow =>
     ({ id, code: id, kind: 'event', level: 'info', short: id, full: id, page: 'A', at, resolvedAt: null, read: false, ...extra }) as AlarmRow
 
-  it('같은 시각이면 나중에 들어온 줄이 먼저 · 닫힌 것은 상태 알림 줄만', () => {
+  it('같은 시각이면 나중에 들어온 줄이 먼저 · 닫힌 것은 닫힌 상태 알림 줄과 풀린 것으로 걷은 사건 줄(알림 칸 settle — D6-BULK ② 나)', () => {
     const rows = [row('a', 5), row('b', 5), row('c', 3, { kind: 'state', resolvedAt: 4 }), row('d', 2, { resolvedAt: 9 })]
     expect(visibleRows(rows, NO_FILTER).map((item) => item.id)).toEqual(['b', 'a', 'c', 'd'])
-    expect(visibleRows(rows, { ...NO_FILTER, hideResolved: true }).map((item) => item.id)).toEqual(['b', 'a', 'd'])
+    expect(visibleRows(rows, { ...NO_FILTER, hideResolved: true }).map((item) => item.id)).toEqual(['b', 'a'])
+  })
+
+  it('풀린 것으로 걷은 사건 줄은 아랫줄에 「해소 hh:mm」 을 달고, 열린 사건 줄은 상태 표지가 없다', () => {
+    act(() => {
+      alertsStore.getState().ingest([event('EQ-25', 'check', 'Space 현황'), event('DEMO-01', 'action', 'HOME')], { title: '', href: '' }, 1_000_000)
+      alertsStore.getState().settle(['EQ-25\u0000EQ-25 글'], 1_060_000)
+    })
+    const view = render(panel())
+    const mark = (code: string) => view.baseElement.querySelector(`.capa-alarm-row[data-code="${code}"] .capa-alarm-state`)
+    expect(mark('EQ-25')?.textContent).toMatch(/^해소 \d{2}:\d{2}$/)
+    expect(mark('EQ-25')?.hasAttribute('data-open')).toBe(false)
+    expect(mark('DEMO-01')).toBeNull()
   })
 
   it('화면 목록은 새 줄의 화면부터, 빈 화면은 뺀다', () => {
