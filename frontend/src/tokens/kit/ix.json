@@ -243,7 +243,7 @@
     "--t-btn-ghost-text": "#006e93",
     "--t-btn-ghost-hover": "#ccfbff",
     "--t-field-border": "rgba(0,20,40,.3)",
-    "--t-field-bottom": "rgba(0,20,40,.3)",
+    "--t-field-bottom": "rgba(0,20,40,.51)",
     "--t-th-divider": "rgba(35,48,60,.15)",
     "--t-th-underline": "rgba(0,20,40,.3)",
     "--t-row-divider": "rgba(35,48,60,.15)",

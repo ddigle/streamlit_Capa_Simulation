@@ -64,6 +64,43 @@ def test_every_rule_stays_inside_the_kit_theme_scope() -> None:
                 assert scope in selector.strip(), f"{name}: 범위 밖 규칙 {selector.strip()!r}"
 
 
+def _rgb(value: str, under: tuple[float, float, float]) -> tuple[float, float, float]:
+    """`#rrggbb` · `rgba(r,g,b,a)` 를 아래 바탕 위에 겹친 색(0–255)."""
+    text = value.strip().lower()
+    if text.startswith("#"):
+        parts = [float(int(text[i : i + 2], 16)) for i in (1, 3, 5)]
+        alpha = 1.0
+    else:
+        found = [float(item) for item in re.findall(r"[0-9.]+", text)]
+        parts, alpha = found[:3], (found[3] if len(found) == 4 else 1.0)
+    red, green, blue = (c * alpha + u * (1 - alpha) for c, u in zip(parts, under, strict=True))
+    return (red, green, blue)
+
+
+def _contrast(one: tuple[float, float, float], two: tuple[float, float, float]) -> float:
+    def lum(rgb: tuple[float, float, float]) -> float:
+        lin = [
+            c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+            for c in (item / 255 for item in rgb)
+        ]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    high, low = sorted((lum(one), lum(two)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_light_field_bottom_line_meets_three_to_one() -> None:
+    """밝음 입력 칸 아래 선은 칸 바탕 · 칸이 놓이는 면마다 3:1 이상(보드 D7-LINES ④)."""
+    white = (255.0, 255.0, 255.0)
+    for name, data in export.sources().items():
+        light = data["light"]
+        field = _rgb(light["--t-field"], white)
+        line = _rgb(light["--t-field-bottom"], field)
+        for surface in ("--t-field", "--t-bg", "--t-layer-2", "--t-cond-bg", "--t-dialog-bg"):
+            ratio = _contrast(line, _rgb(light[surface], white))
+            assert ratio >= 3.0, f"{name} {surface}: {ratio:.2f}"
+
+
 def test_every_token_the_kit_reads_is_declared() -> None:
     declared: set[str] = set()
     for text in export.render().values():
