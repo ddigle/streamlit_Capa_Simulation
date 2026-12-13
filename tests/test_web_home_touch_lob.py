@@ -19,11 +19,16 @@
   범례 색 span 만).
 - **hc-share-da**: `home/share.legend` 항목 = 범례 주석(같은 차례 · 온전한 이름 = 도넛 조각 이름),
   칸 상자 = 주석 자리(라벨 칸 200 px)이고 칸끼리 겹치지 않는다, 흐린 색은 그 테마 `BORDER`.
+- **hc-head-da**: `home/legend` 경고 · 부족 수 = 계산 달(과거 실적 칸 뺌) LOB 판정 달 수(그 달
+  기준 — 기준을 올린 달은 부족), 확보 수 없음, 보정을 켜 막대 판정이 바뀌면 수도 따라가고 과부족
+  보기에서도 같다.
 """
 
 from __future__ import annotations
 
 import json
+import math
+from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -56,22 +61,40 @@ EXCEPTION_WARNING: float = 1.05
 
 @dataclass(frozen=True)
 class Seeded:
-    """손질 시험 장면 + 달 예외 기준을 심은 달(`exception_month` — 생산계획년월 수)."""
+    """손질 시험 장면 + 달 예외 기준을 심은 달 둘(생산계획년월 수) — `exception_month` 는 Top 5
+    점선 계단(확보 115% · 경고 105%), `flipped_month` 는 그 달 LOB B/N 확보율보다 높은 기준(그
+    달 LOB 판정이 기본 기준과 갈려 부족). `past_query` 는 첫 계산 달 앞 달 과거 실적을 심은
+    조회기간."""
 
     scene: HomeScene
     exception_month: int
+    flipped_month: int
+    past_query: str
 
 
 @pytest.fixture(scope="module")
 def seeded(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Seeded]:
-    from capa_simulation.persistence.cache import clear_global_securement_threshold_cache
+    from home_touch_support import _bottleneck_cells
+
+    from capa_simulation.persistence.cache import (
+        clear_global_past_data_cache,
+        clear_global_securement_threshold_cache,
+    )
     from capa_simulation.persistence.repository import DuckDBScenarioRepository
+    from capa_simulation.services.past_data import (
+        PAST_DETAIL_COLUMNS,
+        PAST_SECUREMENT_COLUMNS,
+        empty_past_table,
+    )
 
     with home_scene(tmp_path_factory.mktemp("home-touch-lob")) as scene:
-        links = [item["link"] for item in home_blocks(scene.app)["home/top5.keys"]["items"]]
+        first = home_blocks(scene.app)
+        links = [item["link"] for item in first["home/top5.keys"]["items"]]
         months = sorted({int(link[1]) for link in links})
         adjusted = {month for _, month, _ in scene.adjusted}
-        exception = next(month for month in months if month not in adjusted)
+        exception, flipped = [month for month in months if month not in adjusted][:2]
+        lob_rates = {month: rate for _, month, rate in _bottleneck_cells(first)}
+        flip = float(math.ceil(lob_rates[flipped]) + 1)
         repository = DuckDBScenarioRepository(scene.database)
         threshold = repository.load_global_securement_threshold()
         repository.replace_global_securement_threshold(
@@ -79,19 +102,36 @@ def seeded(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Seeded]:
             threshold.default_warning,
             pd.DataFrame(
                 {
-                    "생산계획년월": [exception],
-                    "확보 기준": [EXCEPTION_SECURE],
-                    "경고 기준": [EXCEPTION_WARNING],
+                    "생산계획년월": [exception, flipped],
+                    "확보 기준": [EXCEPTION_SECURE, flip],
+                    "경고 기준": [EXCEPTION_WARNING, flip],
                 }
             ),
             source="시험",
             expected_version=threshold.version,
         )
+        start = months[0]
+        past = start - 1 if start % 100 > 1 else start - 89
+        process = str(links[0][0])
+        repository.replace_global_past_data(
+            {
+                "월별": pd.DataFrame(
+                    {"생산계획년월": [past], "Density": [9.0], "Wafer Total": [120_000.0]}
+                ),
+                "계획": empty_past_table(PAST_DETAIL_COLUMNS),
+                "확보율": pd.DataFrame(
+                    [(past, process, 0.5)], columns=list(PAST_SECUREMENT_COLUMNS)
+                ),
+            },
+            source="시험",
+        )
         clear_global_securement_threshold_cache()
+        clear_global_past_data_cache()
         try:
-            yield Seeded(scene, exception)
+            yield Seeded(scene, exception, flipped, f"from={past}&to={months[-1]}&past=1")
         finally:
             clear_global_securement_threshold_cache()
+            clear_global_past_data_cache()
 
 
 def _dots(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -751,3 +791,94 @@ def test_no_legend_entries_means_no_share_legend_block(seeded: Seeded) -> None:
     assert home_touch.share_legend({"lob.labels": labels}, ctx) is None
     assert home_touch.share_legend({"lob.labels": None}, ctx) is None
     assert "home/share.legend" in home_blocks(seeded.scene.app, seeded.scene.query("base"))
+
+
+# --------------------------------------------------------------------------- hc-head-da
+def _expected_legend(ctx: TouchContext) -> dict[str, Any]:
+    """계산 달 LOB B/N 판정 달 수 — 계산 결과 · 판정 기준에서 다시 셈(그 달 기준)."""
+    from capa_simulation.services.month_columns import month_label
+
+    frame = ctx.frames.lob().bottleneck_capacity
+    calculated = {month_label(int(month)) for month in ctx.done.calculated_months}
+    counts = Counter(
+        ctx.done.thresholds.status(float(rate), int(month))
+        for label, rate, month in zip(
+            frame["년월"], frame["확보율"], frame["생산계획년월"], strict=True
+        )
+        if str(label) in calculated and pd.notna(rate)
+    )
+    return {
+        "items": [
+            {"verdict": "secure", "label": "확보", "count": None},
+            {"verdict": "warning", "label": "경고", "count": counts["warning"]},
+            {"verdict": "shortage", "label": "부족", "count": counts["shortage"]},
+        ]
+    }
+
+
+LOOKS = (*SHAPES, "lob_gap", "past")
+
+
+def _look_query(seeded: Seeded, look: str) -> str:
+    if look == "lob_gap":
+        return _gap_query(seeded, "base")
+    if look == "past":
+        return seeded.past_query
+    return seeded.scene.query(look)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_legend_counts_calculated_lob_months_by_their_own_threshold(
+    seeded: Seeded, look: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    query = _look_query(seeded, look)
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    blocks = home_blocks(seeded.scene.app, query)
+    assert blocks["home/legend"] == _expected_legend(ctx)
+    # 셈은 marks LOB 줄 판정과 같다(막대 색과 같은 길) — 과거 실적 칸은 판정이 없어 빠진다.
+    verdicts = Counter(row[2] for row in blocks["home/marks"]["lob"])
+    items = {item["verdict"]: item["count"] for item in blocks["home/legend"]["items"]}
+    assert (items["warning"], items["shortage"]) == (verdicts["warning"], verdicts["shortage"])
+    # 기준을 올린 달은 그 달 기준으로 부족이다(기본 기준이면 확보).
+    flipped = [
+        row
+        for row in blocks["home/marks"]["lob"]
+        if row[-1] and int(row[-1][1]) == seeded.flipped_month
+    ]
+    assert [row[2] for row in flipped] == ["shortage"]
+    if look == "past":
+        assert None in verdicts
+
+
+def test_the_counts_follow_the_toggles_and_stay_in_the_gap_view(seeded: Seeded) -> None:
+    """보정을 켜 B/N 확보율을 80% 로 내린 달이 부족으로 바뀌면 부족 수가 하나 는다 — 과부족 보기는
+    같은 판정이라 같은 수다."""
+
+    def counts(query: str) -> tuple[int, int]:
+        items = {
+            item["verdict"]: item["count"]
+            for item in home_blocks(seeded.scene.app, query)["home/legend"]["items"]
+        }
+        assert items["secure"] is None
+        return items["warning"], items["shortage"]
+
+    base = counts(seeded.scene.query("base"))
+    corrected = counts(seeded.scene.query("execution"))
+    assert corrected[1] == base[1] + 1
+    assert counts(_gap_query(seeded, "base")) == base
+    assert counts(_gap_query(seeded, "execution")) == corrected
+
+
+def test_no_marks_means_no_legend_block() -> None:
+    from types import SimpleNamespace
+
+    ctx: Any = SimpleNamespace(notes={})
+    assert home_touch.legend({}, ctx) is None
+    ctx.notes["marks"] = {"lob": [[0, "P", "warning"], [1, "P", "secure"], [2, None, None]]}
+    assert home_touch.legend({}, ctx) == {
+        "items": [
+            {"verdict": "secure", "label": "확보", "count": None},
+            {"verdict": "warning", "label": "경고", "count": 1},
+            {"verdict": "shortage", "label": "부족", "count": 0},
+        ]
+    }

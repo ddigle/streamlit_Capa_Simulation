@@ -42,3 +42,9 @@
     display: none;
   }
 }
+/* 판정 범례 달 수(경고 · 부족 뒤) — 이름보다 진하게, 자리 폭이 흔들리지 않게 고른 폭 숫자. */
+.capa-home-legend-count {
+  color: var(--capa-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

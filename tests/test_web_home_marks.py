@@ -278,19 +278,26 @@ def test_marks_sit_on_the_bars_and_cells_of_the_figure_blocks(seeded: Seeded, lo
         assert len({(row["x"], row["y"]) for row in rows}) == len(rows)
 
 
+# marks 를 읽어 짓는 새 덩이(이음에서 marks 뒤 — `ctx.notes["marks"]`): 판정 범례 달 수(hc-head-da).
+MARKS_READERS: frozenset[str] = frozenset({"legend"})
+
+
 @pytest.mark.parametrize("look", LOOKS)
 def test_marks_only_read_so_every_other_block_stays_byte_for_byte(
     seeded: Seeded, look: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """marks 는 읽기만 한다 — marks 줄을 뺀 응답과 나머지 덩이가 바이트까지 같다(그림 덩이 지문
-    그대로)."""
+    그대로). marks 를 읽어 짓는 새 덩이(`MARKS_READERS`)는 marks 와 함께 뺀다."""
     query = seeded.query(look)
     with_marks = home_blocks(seeded.scene.app, query)
-    kept = tuple(extra for extra in home_touch.EXTRA_BLOCKS if extra.block != "marks")
+    gone = {"marks", *MARKS_READERS}
+    kept = tuple(extra for extra in home_touch.EXTRA_BLOCKS if extra.block not in gone)
     monkeypatch.setattr(home_touch, "EXTRA_BLOCKS", kept)
     without = home_blocks(seeded.scene.app, query)
     assert "home/marks" in with_marks and "home/marks" not in without
-    rest = {name: block for name, block in with_marks.items() if name != "home/marks"}
+    rest = {
+        name: block for name, block in with_marks.items() if name.removeprefix("home/") not in gone
+    }
     assert list(rest) == list(without)
     assert json.dumps(rest, ensure_ascii=False) == json.dumps(without, ensure_ascii=False)
 

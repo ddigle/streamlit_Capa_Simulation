@@ -1272,6 +1272,36 @@ def share_legend(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[st
     }
 
 
+# 판정 범례 달 수(hc-head-da — 2026-12-13 보드 답 home-head 다 + 메모 「확보는 숫자 띄우지말고
+# 경고와 부족만 숫자 띄우고」). 범례 칩 셋(확보 · 경고 · 부족) 가운데 경고 · 부족 뒤에 이 기간
+# 생산계획 LOB 의 그 판정 달 수를 싣는다 — 계산 달만(과거 실적 · 연 합계 칸 뺌), 달마다 그 달
+# 기준(달 예외). 셈은 겹층 재료 marks 의 `lob` 줄 판정(데이터 — `thresholds.status`)을 센다 —
+# 그래서 확보율 보정 · 선행 B/O · 과부족 보기 어느 꼴이든 막대 색과 같다. 확보 수 · 경계 숫자는
+# 싣지 않는다.
+LEGEND_ITEMS: Final = (("secure", "확보"), ("warning", "경고"), ("shortage", "부족"))
+LEGEND_COUNTED: Final = frozenset({"warning", "shortage"})
+
+
+def legend(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    """`home/legend` — 판정 칩 셋(차례 확보 · 경고 · 부족)과 경고 · 부족의 LOB 판정 달 수(확보는
+    None). marks(이음에서 앞 줄 — `ctx.notes["marks"]`)가 없으면 세우지 않는다."""
+    made = ctx.notes.get("marks")
+    if not isinstance(made, Mapping):
+        return None
+    verdict = home_marks.COLS.index("verdict")
+    counts = Counter(row[verdict] for row in made.get("lob") or [])
+    return {
+        "items": [
+            {
+                "verdict": name,
+                "label": label,
+                "count": counts.get(name, 0) if name in LEGEND_COUNTED else None,
+            }
+            for name, label in LEGEND_ITEMS
+        ]
+    }
+
+
 # ---- L2b 요약 ----
 
 
@@ -1312,6 +1342,7 @@ EXTRA_L0A: tuple[Extra, ...] = (Extra("hc-marks", "marks", home_marks.marks),)
 EXTRA_L1: tuple[Extra, ...] = (
     Extra("hc-lob-da", "lob_chart", lob_chart),
     Extra("hc-share-da", "share.legend", share_legend),
+    Extra("hc-head-da", "legend", legend),
 )
 # 새 덩이 묶음 L2b — 요약
 EXTRA_L2B: tuple[Extra, ...] = ()
