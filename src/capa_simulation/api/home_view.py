@@ -1155,7 +1155,6 @@ def build_figures(
     from capa_simulation.api import home_touch
     from capa_simulation.api.app import business_today
     from capa_simulation.api.figures import build_in_mode, figure_payload, home_cell_click
-    from capa_simulation.components.home_dimensions import DASHBOARD_LABEL_COLUMN_WIDTH_PX
     from capa_simulation.components.home_figures import (
         build_bottleneck_detail_figures,
         build_key_process_heatmap_figures,
@@ -1173,7 +1172,7 @@ def build_figures(
         frames=frames,
         mode=mode,
         today=business_today() if today is None else today,
-        label_width=DASHBOARD_LABEL_COLUMN_WIDTH_PX,
+        label_width=HOME_LABEL_WIDTH_PX,
     )
 
     def build() -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -1707,24 +1706,34 @@ def alerts(source: calc_entry.CalcSource, done: HomeComputed) -> list[dict[str, 
 # 그림 안 머리는 붙일 수 없다).
 LOB_HEAD_LABEL: Final = "구분"
 LOB_HEAD_FONT_PX: Final = 21
+# 새 HOME 라벨 칸 폭(px — 2026-12-13 HOME 차트 개선 보드 답 home-frame 나). 그림 함수는 지금 앱
+# 상수 `home_dimensions.DASHBOARD_LABEL_COLUMN_WIDTH_PX`(260 — 공정 Capa 상세 · 제약 시뮬레이션 ·
+# 가용설비 GAP 도 같은 상수)로 짓고, 라벨 그림 넷의 260 기준 셈은 손질(`home_touch.fit_labels`)이 이
+# 폭으로 다시 한다.
+HOME_LABEL_WIDTH_PX: Final = 200
+# 새 HOME 구획 제목 띠(계획 세부수량 · 주요공정 · 상세 B/N — 라벨 칸 제목 줄과 월 칸 짝 빈 줄이 같은
+# 높이)의 위 · 아래 안쪽 여백(px — 2026-12-13 보드 답 home-frame 라). 띠 = 위 + 제목 글줄 + 아래 =
+# 40(지금 앱 `DASHBOARD_TITLE_BAND_PX` 58 = 구획 사이 24 + 글줄 + 제목→시트 10 은 그대로).
+HOME_BAND_PAD_PX: Final = (10, 6)
 
 
 # --------------------------------------------------------------------------- 덩이
 def layout() -> dict[str, Any]:
-    """두 칸 그림 틀 치수(`home_dimensions` · `tokens`) — 화면은 이 값으로 격자를 짓는다."""
+    """두 칸 그림 틀 치수(`home_dimensions` · `tokens` · 새 HOME 라벨 칸 · 제목 띠) — 화면은 이
+    값으로 격자를 짓는다. `band_pad` 는 구획 제목 띠의 위 · 아래 안쪽 여백이다(띠 = 위 + 글줄 +
+    아래)."""
     from capa_simulation.components.home_dimensions import (
-        DASHBOARD_LABEL_COLUMN_WIDTH_PX,
         DASHBOARD_PANEL_TITLE_GAP_PX,
-        DASHBOARD_TITLE_BAND_PX,
         DASHBOARD_TITLE_LINE_PX,
         LOB_TABLE_HEADER_HEIGHT_PX,
     )
     from capa_simulation.design import tokens
 
     return {
-        "label_width": DASHBOARD_LABEL_COLUMN_WIDTH_PX,
+        "label_width": HOME_LABEL_WIDTH_PX,
         "month_width": tokens.MONTH_COLUMN_WIDTH_PX,
-        "title_band": DASHBOARD_TITLE_BAND_PX,
+        "title_band": HOME_BAND_PAD_PX[0] + DASHBOARD_TITLE_LINE_PX + HOME_BAND_PAD_PX[1],
+        "band_pad": list(HOME_BAND_PAD_PX),
         "title_line": DASHBOARD_TITLE_LINE_PX,
         "scrollbar": tokens.SCROLLBAR_HEIGHT_PX,
         "panel_gap": DASHBOARD_PANEL_TITLE_GAP_PX,

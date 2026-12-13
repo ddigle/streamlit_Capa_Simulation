@@ -333,6 +333,9 @@ export function HomeBoard(props: {
     ['--home-title-band' as string]: `${layout.title_band}px`,
     ['--home-section-gap' as string]: `${layout.section_gap}px`,
     ['--home-title-sheet-gap' as string]: `${layout.title_sheet_gap}px`,
+    // 구획 제목 띠의 위 · 아래 안쪽 여백(board-frame.css — 띠 줄에만).
+    ['--home-band-top' as string]: layout.band_pad ? `${layout.band_pad[0]}px` : undefined,
+    ['--home-band-bottom' as string]: layout.band_pad ? `${layout.band_pad[1]}px` : undefined,
     // 판을 내렸을 때 붙는 자리 — 손잡이(scrollbar) 밑에 달 머리 줄(head.height), 그 밑에 구획 제목 띠.
     ['--home-label' as string]: `${layout.label_width}px`,
     ['--home-scrollbar' as string]: `${layout.scrollbar}px`,
