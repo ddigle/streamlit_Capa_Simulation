@@ -453,6 +453,23 @@ def test_a_failed_migration_refuses_the_start_with_a_readable_line(
     assert line in capsys.readouterr().err
 
 
+# 런북 7장이 새 화면 사본 서버를 띄우는 펜스의 자리 — (시작 글, 끝 글). 앞에서부터 처음 있는
+# 것을 쓴다. 7장은 배포마다 새로 쓰므로 그 판의 7장이 그 펜스를 싣지 않으면 건너뛴다.
+COPY_LAUNCH_PLACES = (
+    ("**새 화면 사본 서버 띄우기**", "\n1) **"),
+    ("② **사내 PC 사본 미리 써 보기 — L1**", "③ **지문 대조 — L2**"),
+)
+
+
+def _runbook_copy_launch_fence() -> list[str]:
+    """런북 7장 새 화면 사본 서버 펜스의 줄 — 그 판의 7장에 없으면 건너뛴다."""
+    text = RUNBOOK.read_text(encoding="utf-8")
+    for start, end in COPY_LAUNCH_PLACES:
+        if start in text:
+            return _runbook_fence(start, end)
+    pytest.skip("이번 7장은 새 화면 사본 서버를 띄우지 않는다")
+
+
 def _runbook_fence(start: str, end: str) -> list[str]:
     """런북의 그 절(시작 글 ~ 끝 글) 첫 PowerShell 펜스의 줄(빈 줄 뺌)."""
     text = RUNBOOK.read_text(encoding="utf-8")
@@ -465,7 +482,8 @@ def _runbook_fence(start: str, end: str) -> list[str]:
 def test_the_runbook_copy_launch_gives_a_folder_outside_the_launching_trees_data(
     www: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """런북 7-46 ②(L1) — 사본 트리의 코드로 띄우면(`PYTHONPATH` = 사본 `src`) `settings.DATA_DIR` 이
+    """런북 7장의 새 화면 사본 서버 펜스(7-43 B 머리 — 앞 판은 7-46 ② L1) — 사본 트리의 코드로
+    띄우면(`PYTHONPATH` = 사본 `src`) `settings.DATA_DIR` 이
     그 트리의 `data\\` 라 그 폴더를 `--data-dir` 로 주면 늘 거절된다. 펜스는 DB 를 `data\\` 밖 형제
     폴더로 한 번 더 복사해 준다 — 그 폴더는 받아 포트를 열 차례까지 간다. 거절 줄은 폴더 경로를
     실으므로 런북은 첫 `(` · ` — ` 앞 앞머리만 옮기게 하고, 5장 자가 점검 패턴이 홈 경로 꼴을
@@ -476,7 +494,7 @@ def test_the_runbook_copy_launch_gives_a_folder_outside_the_launching_trees_data
     from capa_simulation.api import app as api_app
     from capa_simulation.auth import names
 
-    lines = _runbook_fence("② **사내 PC 사본 미리 써 보기 — L1**", "③ **지문 대조 — L2**")
+    lines = _runbook_copy_launch_fence()
     [call] = [line for line in lines if line.startswith("& $py scripts\\run_web_server.py")]
     given = re.search(r'--data-dir "?\$(\w+)"?', call)
     assert given is not None, call

@@ -1867,10 +1867,17 @@ def test_screen_capture_with_the_modules_on_draws_the_module_blocks(
     assert not [page for page, info in report["pages"].items() if info["error"]]
 
 
+FINGERPRINT_PLACE = "③ **지문 대조 — L2**"
+
+
 def _runbook_fingerprint_fence() -> list[str]:
-    """런북 7-46 ③(지문 대조 L2) 펜스의 줄(빈 줄 뺌)."""
+    """런북 7장 지문 대조(L2 — 앞 판 7-46 ③) 펜스의 줄(빈 줄 뺌). 7장은 배포마다 새로 쓰고,
+    운영이 새 화면으로 바뀐 뒤에는 지문 대조를 부르는 판의 7장만 그 펜스를 싣는다(런북 6-2
+    「새 화면 판 · 지문 도구」) — 싣지 않은 판이면 이 묶음의 시험을 건너뛴다."""
     text = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
-    third = text[text.index("③ **지문 대조 — L2**") : text.index("### 7-47. ")]
+    if FINGERPRINT_PLACE not in text:
+        pytest.skip("이번 7장은 지문 대조(L2)를 부르지 않는다")
+    third = text[text.index(FINGERPRINT_PLACE) : text.index("### 7-47. ")]
     fence = third.split("```powershell\n", 1)[1].split("```", 1)[0]
     return [line.strip() for line in fence.splitlines() if line.strip()]
 
