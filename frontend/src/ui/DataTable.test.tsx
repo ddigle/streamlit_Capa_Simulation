@@ -1,9 +1,10 @@
-// Purpose: 시험 — 읽기 표 도구 막대(지금 st.dataframe 막대 차례 · 빈 표 · 팝오버 안 표 · 서버 CSV 를 정렬 차례로 잇기 · 전체 화면).
+// Purpose: 시험 — 읽기 표 도구 막대(지금 st.dataframe 막대 차례 · 빈 표 · 팝오버 안 표 · 칸 판 여는 초점 · 서버 CSV 를 정렬 차례로 잇기 · 전체 화면).
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markTableCsv } from '../api/client.ts'
 import type { TableBlock } from '../api/types.ts'
 import { blockPointer, DataTable } from './DataTable.tsx'
+import { Popover } from './stlike/stlike.tsx'
 
 const TABLE: TableBlock = {
   columns: [
@@ -105,6 +106,53 @@ describe('읽기 표 도구 막대', () => {
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
     const url = new URL(vi.mocked(fetch).mock.calls[0]?.[0] as string, 'http://capa.test')
     expect(url.searchParams.getAll('hide')).toEqual(['수'])
+  })
+
+  it('칸 판을 열면 초점이 판 자체에 서고(지금 st.dataframe 칸 판), 판에서 Tab 은 첫 칸 · Shift+Tab 은 끝 칸, Esc 는 판만 닫고 칸 단추로 — 전체 화면 안에서도 전체 화면은 남는다', () => {
+    HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    const view = render(<DataTable screen="s" name="focus" table={TABLE} csv={CSV} />)
+    const toggle = view.getByLabelText('칸 보이기 · 숨기기')
+    for (const full of [false, true]) {
+      if (full) fireEvent.click(view.getByLabelText('전체 화면'))
+      toggle.focus()
+      fireEvent.click(toggle)
+      const menu = view.container.querySelector('.capa-table-pick-menu') as HTMLElement
+      expect([full, document.activeElement === menu]).toEqual([full, true])
+      const boxes = [...menu.querySelectorAll<HTMLInputElement>('input')]
+      // 막았으면 false — 판 자체에서 Shift+Tab 은 끝 칸, Tab 은 첫 칸(판 밖으로 나가지 않음).
+      expect(fireEvent.keyDown(menu, { key: 'Tab', shiftKey: true })).toBe(false)
+      expect(document.activeElement).toBe(boxes[boxes.length - 1])
+      menu.focus()
+      expect(fireEvent.keyDown(menu, { key: 'Tab' })).toBe(false)
+      expect(document.activeElement).toBe(boxes[0])
+      menu.focus()
+      expect(fireEvent.keyDown(menu, { key: 'Escape' })).toBe(false)
+      expect(view.container.querySelector('.capa-table-pick-menu')).toBeNull()
+      expect(document.activeElement).toBe(toggle)
+      // 전체 화면 안이면 전체 화면은 남는다(판 Esc 가 전체 화면 닫기로 번지지 않음).
+      expect([full, Boolean(view.queryByLabelText('전체 화면 닫기'))]).toEqual([full, full])
+    }
+  })
+
+  it('팝오버 판 안 읽기 표(전체 화면 없음) — 칸 판을 열고 판 자체에서 누른 Esc 는 칸 판만 닫고 둘레 판은 남는다', () => {
+    const view = render(
+      <Popover label="보유 공정">
+        <DataTable screen="s" name="host" table={TABLE} csv={null} fullscreen={false} />
+      </Popover>,
+    )
+    fireEvent.click(view.getByRole('button', { name: '보유 공정' }))
+    const toggle = view.getByLabelText('칸 보이기 · 숨기기')
+    toggle.focus()
+    fireEvent.click(toggle)
+    const menu = view.container.querySelector('.capa-table-pick-menu') as HTMLElement
+    expect(document.activeElement).toBe(menu)
+    expect(fireEvent.keyDown(menu, { key: 'Escape' })).toBe(false)
+    expect(view.container.querySelector('.capa-table-pick-menu')).toBeNull()
+    expect(document.activeElement).toBe(toggle)
+    // 둘레 판(보유 공정)은 열린 채 — 읽기 표가 남아 있다.
+    expect(view.getByLabelText('칸 보이기 · 숨기기')).toBe(toggle)
   })
 
   it('「(index)」 — 처음은 꺼져 「모두 고르기」 가 일부, 켜면 앞에 색인 칸(줄 차례 · 덩이가 실은 색인)이 서고 정렬 · 내려받기(index=1)에 든다(지금 판)', async () => {

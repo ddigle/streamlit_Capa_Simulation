@@ -1,8 +1,9 @@
-// Purpose: 편집 표 바닥 — 로컬 편집 꾸러미 꼴(EditGrid local — st.data_editor 짝)을 happy-dom 위에서 본다: 줄 31 · 높이 상한 · 줄 표지 칸 · 끝 줄 · 고른 줄 지우기 · 막대 넷 · 감춘 칸 · 정렬 없음 · 상태 줄 없음.
+// Purpose: 편집 표 바닥 — 로컬 편집 꾸러미 꼴(EditGrid local — st.data_editor 짝)을 happy-dom 위에서 본다: 줄 31 · 높이 상한 · 줄 표지 칸 · 끝 줄 · 고른 줄 지우기 · 막대 넷 · 막대 칸 판(여는 초점 판 자체 · 판 끝 Tab 돎 · 판 자체 Esc · 팝오버 판과 늘 하나만) · 감춘 칸 · 정렬 없음 · 상태 줄 없음.
 // 실제 그리기(화소)는 머리 없는 브라우저 짝 확인(w10-grid-local cut_probe) 몫이다.
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LocalTable } from '../model/local.ts'
+import { Popover } from '../../ui/stlike/stlike.tsx'
 import { EditGrid, type LocalGridOptions } from './EditGrid.tsx'
 
 const COLUMNS = [
@@ -172,6 +173,75 @@ describe('로컬 편집 꾸러미 꼴(EditGrid local)', () => {
     expect(view.container.querySelector('[data-key="demo_columns_menu"]')).toBeNull()
     expect(outer.reached).toBe(false)
     expect(document.activeElement).toBe(toggle)
+  })
+
+  it('막대 칸 판을 열면 초점이 판 자체에 서고 판 끝 Tab 은 돈다(지금 st.data_editor 칸 판 — 읽기 표 칸 판과 같은 걸음), 판 자체 Esc 는 판만 닫는다', () => {
+    const { view } = setup(2)
+    const toggle = view.container.querySelector('[data-key="demo_columns"]') as HTMLButtonElement
+    toggle.focus()
+    fireEvent.click(toggle)
+    const menu = view.container.querySelector('[data-key="demo_columns_menu"]') as HTMLElement
+    expect(document.activeElement).toBe(menu)
+    const boxes = [...menu.querySelectorAll<HTMLInputElement>('input')]
+    const first = boxes[0] as HTMLInputElement
+    const last = boxes[boxes.length - 1] as HTMLInputElement
+    // 판 자체에서 Tab 은 첫 칸, Shift+Tab 은 끝 칸.
+    expect(fireEvent.keyDown(menu, { key: 'Tab' })).toBe(false)
+    expect(document.activeElement).toBe(first)
+    menu.focus()
+    expect(fireEvent.keyDown(menu, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(document.activeElement).toBe(last)
+    // 끝 칸 Tab 은 첫 칸, 첫 칸 Shift+Tab 은 끝 칸 — 판 밖(막대 CSV · 찾기)으로 나가지 않는다.
+    expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false)
+    expect(document.activeElement).toBe(first)
+    expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(document.activeElement).toBe(last)
+    menu.focus()
+    expect(fireEvent.keyDown(menu, { key: 'Escape' })).toBe(false)
+    expect(view.container.querySelector('[data-key="demo_columns_menu"]')).toBeNull()
+    expect(document.activeElement).toBe(toggle)
+  })
+
+  it('둘레 판 안 칸 판 — 판 자체 Esc 는 칸 판만 닫고 둘레 판은 남는다', () => {
+    const table = new LocalTable({ table: 'DEMO_CUTOFF', title: '공정별 Cut-off', columns: COLUMNS, rows: [['DEMO-P0', 0.5, '']] })
+    const local: LocalGridOptions = { dynamic: false, csv: null, name: 'demo' }
+    const view = render(
+      <Popover label="둘레">
+        <EditGrid store={table.store} sender={table.sender} readOnly={false} label="데모" local={local} hiddenCols={[]} />
+      </Popover>,
+    )
+    fireEvent.click(view.getByRole('button', { name: '둘레' }))
+    const toggle = view.container.querySelector('[data-key="demo_columns"]') as HTMLButtonElement
+    toggle.focus()
+    fireEvent.click(toggle)
+    const menu = view.container.querySelector('[data-key="demo_columns_menu"]') as HTMLElement
+    expect(fireEvent.keyDown(menu, { key: 'Escape' })).toBe(false)
+    expect(view.container.querySelector('[data-key="demo_columns_menu"]')).toBeNull()
+    expect(document.activeElement).toBe(toggle)
+    // 둘레 판은 열린 채 — 막대 단추가 남아 있다.
+    expect(view.container.querySelector('[data-key="demo_columns"]')).toBe(toggle)
+  })
+
+  it('칸 판은 팝오버 판과 늘 하나만 — 칸 판을 연 채 다른 판 단추를 키보드로 가 열면 칸 판이 닫힌다(지금 st.popover · 보드 D7-KEYS ⑤)', () => {
+    const table = new LocalTable({ table: 'DEMO_CUTOFF', title: '공정별 Cut-off', columns: COLUMNS, rows: [['DEMO-P0', 0.5, '']] })
+    const local: LocalGridOptions = { dynamic: false, csv: null, name: 'demo' }
+    const view = render(
+      <div>
+        <EditGrid store={table.store} sender={table.sender} readOnly={false} label="데모" local={local} hiddenCols={[]} />
+        <Popover label="다른 판">
+          <button type="button">다른 판 칸</button>
+        </Popover>
+      </div>,
+    )
+    const toggle = view.container.querySelector('[data-key="demo_columns"]') as HTMLButtonElement
+    toggle.focus()
+    fireEvent.click(toggle)
+    expect(view.container.querySelector('[data-key="demo_columns_menu"]')).not.toBeNull()
+    const other = view.getByRole('button', { name: '다른 판' })
+    other.focus()
+    fireEvent.click(other)
+    expect(view.container.querySelector('[data-key="demo_columns_menu"]')).toBeNull()
+    expect(view.getByRole('button', { name: '다른 판 칸' })).toBeTruthy()
   })
 
   it('높이를 못박은 표(지금 height=)는 내용 아래 빈자리에 31px 마다 빈 줄(줄 표지 칸 · 칸)을 그리고 끝 줄 아래 선을 남긴다 — 지금 glide 빈 줄', () => {

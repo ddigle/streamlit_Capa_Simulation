@@ -235,7 +235,8 @@ export function DownloadMenu(props: { label: string; items: { label: string; hre
       <button ref={toggle} type="button" className="calc-button calc-button-small capa-popover-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="download" />
         <span>{props.label}</span>
-        <Icon name="expand_more" />
+        {/* 열린 동안 ▴ — 지금 st.popover · 다른 「내려받기 ▾」 메뉴와 같은 꼴(보드 D7-LOOK ①). */}
+        <Icon name={open ? 'expand_less' : 'expand_more'} />
       </button>
       {open ? (
         <div className="calc-menu calc-download-menu" role="menu">

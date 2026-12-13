@@ -101,8 +101,8 @@ export function HideColumnsButton(props: { store: GridStore; texts: GridTexts | 
   const box = useRef<HTMLSpanElement>(null)
   const { pickToggle, pickMenu } = usePickMenu(picking)
   const close = useCallback(() => setPicking(false), [])
-  // 판 끝 Tab 은 브라우저 차례 그대로 — 지금 편집 표에는 맞댈 판이 없다.
-  usePopoverDismiss(picking, close, box, pickToggle, 'free')
+  // 판 끝 Tab 은 겉이 같은 읽기 표 칸 판처럼 돈다(맞댈 지금 판은 없음 — 보드 D7-KEYS ④).
+  usePopoverDismiss(picking, close, box, pickToggle, 'cycle')
   const count = columns.hidden.length
   const label = tbFill(t('hideCols', '열 {n}개 숨김'), { n: tbNumber(count) })
   const title = t('hideColsTitle', '열 보이기 · 숨기기')

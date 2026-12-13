@@ -5,6 +5,13 @@
   gap: 12px;
   min-width: 0;
 }
+/* 화면 칸 아래 여백 — 편집 표가 창 아래 끝까지 맞춘 높이(EditGrid fitHeight — 맞춘 표 아래 끝 ~ 창 아래 끝 19.5px)라, 공용 화면 칸
+   아래 여백(40px)을 더하면 칸이 20px 넘쳐 표 밖(종류 단추 · 작업 줄) 휠에 화면이 들썩인다(보드 D7-NEXT). 기준 정보 편집 표 보기에서만
+   그 남는 틈 안으로 줄인다(19px — 맞춘 높이에서 넘침 0, 소수 화소 넘침 없이). 창이 낮아 표가 최소 높이로 서면 칸은 끝까지 굴러가고
+   끝까지 굴려도 표 아래 19px 안팎이 남는다(맞춘 높이 종류와 같은 끝 모양). 맞춘 높이 표가 없는 「STEP 구성」 보기는 공용 여백(40px) 그대로. */
+.capa-screen:has(.capa-reference):not(:has(.capa-reference-steps)) {
+  padding-bottom: 19px;
+}
 
 /* 종류 단추 = 지금 st.segmented_control(stButtonGroup) — 무리 테두리 없이 단추마다 1px 테두리를 겹쳐(-1px) 잇고, 양 끝 단추만 둥글다.
    고른 단추는 청록 테두리 · 10% 바탕(위로 올려 옆 단추 테두리를 덮음). 안쪽 0.25rem 1rem 의 sm 글(지금 3.5px 14px), 높이 2rem(28px). */

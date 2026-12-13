@@ -607,7 +607,8 @@ export function Downloads(props: { label: string; items: { key: string; label: s
         <>
           {props.items.map((item) => (
             <a key={item.key} className="shk-menu-item" href={item.href} download={item.fileName} data-key={item.key}>
-              <Icon name={item.fileName.endsWith('.xlsx') ? 'table_view' : 'csv'} />
+              {/* 항목 그림은 파일 종류와 상관없이 내려받기 — 지금 앱 · 다른 「내려받기 ▾」 메뉴와 같은 꼴(보드 D7-LOOK ③). */}
+              <Icon name="download" />
               {item.label}
             </a>
           ))}

@@ -138,6 +138,15 @@ export function withoutSaveRow(module: EditorModule): EditorModule {
   return flaggedModule(flagged.base, rest)
 }
 
+/** 저장 줄이 있는 주인의 섬 — 창구 답과 상관없이(켬 깃발을 못 받아 빈 묶음이거나 `saveRow` 를 빼고 줘도) `saveRow` 는 얹는다. 저장 줄 · 「배치 편집」 켜기 칸(`lead`)은 주인
+ *  화면의 짜임이라 창구 답에 기대지 않는다(못 받으면 켜기가 섬 칸에 비치지 않아 편집으로 들어갈 길이 없었다 — 지금 앱 켜기는 늘 보인다).
+ *  다른 깃발은 받은 그대로다(못 받으면 꺼진 채 — 섬은 지금 꼴). */
+export function withSaveRow(module: EditorModule): EditorModule {
+  const flagged = module as Partial<FlaggedModule>
+  if (flagged.flags?.saveRow) return module
+  return flaggedModule(flagged.base ?? module, { ...flagged.flags, saveRow: true })
+}
+
 /** 모듈 부르기에 켬 깃발 받기를 잇는다 — 둘 다 오면 깃발을 얹은 모듈. */
 export function withIslandFlags(load: ModuleLoader, flags: () => Promise<IslandFlags>): ModuleLoader {
   return (assets) => Promise.all([load(assets), flags()]).then(([module, on]) => flaggedModule(module, on))
