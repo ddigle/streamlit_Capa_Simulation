@@ -4799,7 +4799,8 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
     줄)은 받은 답(MB-CHART3 ① 이대로 · 답 밖 ㊵ 「되돌려」 0)이라 「검수 전」 이 없고, 「부품
     이름표」 줄은 HOME 라벨 칸 200 을 갖는다. 검토 고침으로 UI-DAT-03 예외에 HOME 범례 수 · Top 5
     100% 한 직선(MB-CHART1 ① ②)이 들고 UI-DAT-04 예외가 그리로 가리키며, 지었으나 확인 묶음
-    전인 4장 「상세 B/N 접는 순위」 는 「검수 전」 이다. 8장 v1.61 둘째 줄이 상한 올림과 이 시험을 적는다."""
+    전인 4장 「상세 B/N 접는 순위」 는 「검수 전」 이다. 8장 v1.61 둘째 줄이 상한 올림과 이 시험을
+    적는다."""
     document = _text()
     rules = {rule.id: rule for rule in _rules()}
     for rule_id, phrase in V161_LANE_LINES.items():
