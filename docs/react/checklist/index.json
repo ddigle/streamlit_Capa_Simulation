@@ -12,8 +12,8 @@
   "with_checks": 2592,
   "with_screen_checks": 2277,
   "manual": 642,
-  "checks": 7959,
-  "screen_checks": 6282,
+  "checks": 7961,
+  "screen_checks": 6284,
   "with_rule_id": 351,
   "rules": 75,
   "rules_without_item": 26
@@ -238,8 +238,8 @@
    "with_checks": 405,
    "with_screen_checks": 350,
    "manual": 88,
-   "checks": 1215,
-   "screen_checks": 905
+   "checks": 1217,
+   "screen_checks": 907
   },
   {
    "screen": "actual_efficiency",
