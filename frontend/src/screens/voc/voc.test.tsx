@@ -1,8 +1,7 @@
-// Purpose: 시험 — VOC 화면.
+// Purpose: 시험 — VOC 화면(첫 줄 수 한 줄 · 글 상자 · 개발자 단추 · 적어 둔 답변 · 쓰기 열쇠 — 새 글 팝업은 postDialog.test).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { alertsStore } from '../../state/alerts.ts'
 import { screenValues } from '../../state/screenValues.ts'
 import { writeKey } from './api.ts'
 import Voc from './index.tsx'
@@ -123,65 +122,17 @@ describe('VOC 화면', () => {
     expect(screen.getByText('본문 # 그대로').tagName).toBe('PRE')
   })
 
-  it('「새 글 쓰기」 는 화면 머리 줄 오른쪽 끝 단추 — 누르면 팝업에 글쓰기 칸이 선다(D3-Q5 줄 4 · 메모 「우상단 헤더」)', async () => {
+  it('첫 줄은 수 한 줄만 — 화면 안에는 「새 글 쓰기」 단추 · 글쓰기 칸이 없다(새 글은 머리 띠 「VOC」 팝업 — 보드 MB-VOC 나)', async () => {
     const screen = mount()
     await screen.findByText('전체 1건 · 미답변 1건 · 지금 보는 글 1건')
     const root = screen.getByTestId('voc')
-    const head = root.firstElementChild?.nextElementSibling as HTMLElement
-    expect(head.getAttribute('data-key')).toBe('voc_head')
-    expect(head.firstElementChild?.getAttribute('data-key')).toBe('voc_summary')
-    // 머리 줄 차례 — 수 한 줄 → 「새 글 쓰기」(닫힌 팝업 <dialog> 는 자리를 먹지 않는다).
-    const shown = [...head.children].filter((child) => child.tagName !== 'DIALOG')
-    expect(shown.map((child) => child.getAttribute('data-key'))).toEqual(['voc_summary', 'voc_new_post_open'])
-    const open = shown[1] as HTMLElement
-    expect(open.textContent).toContain('새 글 쓰기')
-    // 본문 위에 글쓰기 상자가 서지 않는다 — 칸은 팝업 안에만.
+    // 화면 이름(읽기 전용 h1) 다음 첫 줄이 수 한 줄이고, 그 줄에는 다른 것이 서지 않는다.
+    const first = root.firstElementChild?.nextElementSibling as HTMLElement
+    expect(first.getAttribute('data-key')).toBe('voc_summary')
+    expect(first.children).toHaveLength(0)
+    expect(screen.container.querySelector('[data-key=voc_new_post_open]')).toBeNull()
     expect(screen.container.querySelector('[data-key=voc_post_form]')).toBeNull()
-    fireEvent.click(open)
-    const dialog = screen.container.querySelector('dialog[data-key=voc_new_post]') as HTMLDialogElement
-    expect(dialog.querySelector('[data-key=voc_post_form]')).not.toBeNull()
-    expect(dialog.querySelector('[data-key=voc_author]')).not.toBeNull()
-    expect(dialog.querySelector('.stl-dialog-title span:last-child')?.textContent).toBe('새 글 쓰기')
-  })
-
-  it('거절된 글은 제목 · 내용을 지우지 않고 곁 한 줄을 세운다', async () => {
-    // 업무 규칙 거절은 200 답의 data.refusal 이다(4xx 가 아니어서 브라우저 콘솔에 오류 줄이 남지 않는다).
-    postAnswer = () =>
-      envelope({
-        refusal: { code: 'refused', text: '작성자를 입력하세요.' },
-        notices: [{ code: 'FL-04', kind: 'event', level: 'error', short: '작성자를 입력하세요.', full: '작성자를 입력하세요.' }],
-        beside: { kind: 'error', text: '작성자를 입력하세요.' },
-      })
-    const screen = mount()
-    await screen.findByText('전체 1건 · 미답변 1건 · 지금 보는 글 1건')
-    fireEvent.click(screen.container.querySelector('[data-key=voc_new_post_open]') as HTMLElement)
-    const title = screen.container.querySelector('[data-key=voc_post_title] input') as HTMLInputElement
-    fireEvent.change(title, { target: { value: '제목 A' } })
-    fireEvent.submit(screen.container.querySelector('[data-key=voc_post_form]') as HTMLFormElement)
-    await screen.findByRole('alert')
-    // 거절은 팝업 안 곁 한 줄 — 팝업은 닫히지 않는다.
-    expect(screen.container.querySelector('dialog[data-key=voc_new_post] [role=alert]')).not.toBeNull()
-    expect(title.value).toBe('제목 A')
-    expect(alertsStore.getState().rows.some((row) => row.code === 'FL-04')).toBe(true)
-  })
-
-  it('올리면 팝업을 닫고 폼을 비우며 세대가 올라 같은 글도 새 열쇠다', async () => {
-    postAnswer = () => envelope({ notices: [{ code: 'FL-01', kind: 'event', level: 'info', short: '글을 올렸습니다.', full: '글을 올렸습니다.' }], beside: null })
-    const screen = mount()
-    await screen.findByText('전체 1건 · 미답변 1건 · 지금 보는 글 1건')
-    const open = () => fireEvent.click(screen.container.querySelector('[data-key=voc_new_post_open]') as HTMLElement)
-    const title = () => screen.container.querySelector('[data-key=voc_post_title] input') as HTMLInputElement | null
-    open()
-    fireEvent.change(title() as HTMLInputElement, { target: { value: '제목 B' } })
-    fireEvent.submit(screen.container.querySelector('[data-key=voc_post_form]') as HTMLFormElement)
-    await waitFor(() => expect(title()).toBeNull())
-    open()
-    expect(title()?.value).toBe('')
-    fireEvent.change(title() as HTMLInputElement, { target: { value: '제목 B' } })
-    fireEvent.submit(screen.container.querySelector('[data-key=voc_post_form]') as HTMLFormElement)
-    await waitFor(() => expect(calls.filter((call) => call.method === 'POST').length).toBe(2))
-    const keys = calls.filter((call) => call.method === 'POST').map((call) => call.key)
-    expect(keys[0]).not.toBe(keys[1])
+    expect(screen.container.querySelector('dialog[data-key=voc_new_post]')).toBeNull()
   })
 
   it('답변 완료 · 삭제 확인은 개발자에게만 선다', async () => {

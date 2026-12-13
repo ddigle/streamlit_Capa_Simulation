@@ -3,7 +3,7 @@
 // 주소는 지금 앱 주소 그대로: 탭을 고르면 pushState,
 // 뒤로 · 앞으로는 그 주소의 탭을 다시 고른다(상한 거름 뒤). 껍데기 목록 · 상태 · 화면 값은 서버 창구에서 받는다.
 import { useQueryClient } from '@tanstack/react-query'
-import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { useMe } from '../api/client.ts'
 import { endPreviewOnTheme, useGradePreview } from '../state/gradePreview.ts'
@@ -98,6 +98,8 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   space_status: lazy(() => import('../screens/space_status/index.tsx')),
   admin_area: lazy(() => import('../screens/admin_area/index.tsx')),
 }
+// 머리 띠 「VOC」 단추의 새 글 팝업(보드 MB-VOC 나) — 처음 누를 때 싣고 그 뒤로 붙어 있다(적던 글 초안 보관이 이어 돈다).
+const VocPostDialog = lazy(() => import('../screens/voc/postDialog.tsx'))
 // 첫 쓰기가 껍데기 상태 답을 기다리는 상한(ms) — 넘으면 그냥 보낸다.
 const WRITE_GATE_MS = 10_000
 
@@ -236,6 +238,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     () => setAlarmRow((serial) => serial + 1),
   )
   const [guide, setGuide] = useState<string | null>(null)
+  // VOC 새 글 팝업 — 열림 · 처음 누름 뒤로 붙임(재료는 그때부터 받는다).
+  const [vocOpen, setVocOpen] = useState(false)
+  const [vocAsked, setVocAsked] = useState(false)
   const [condition, setCondition] = useState<ConditionSlug | null>(null)
   const [cardSlot, setCardSlot] = useCardSlot()
   const [pageBoxSlot, setPageBoxSlot] = useCardSlot()
@@ -484,6 +489,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     }
   }, [moduleBox, tabs, store, manifest])
   const decl = byId.get(active)
+  const vocDecl = byId.get('voc')
+  const vocShown = Boolean(vocDecl && !(manifest.hide_unfinished && vocDecl.unfinished))
   // 지금 화면이 다시 읽는 중인가 — 사이드바 화면 줄을 남기고 · 흐린다(ui/stale.ts 「다시 읽는 중」).
   const reading = useScreenReading(active)
   // 숨긴 구현 중 화면을 주소 · 탭 · 알림으로 연 회차는 화면 파일이 돌지 않는 멈춤이라 사이드바 조회 조건 구역이 서지 않는다
@@ -628,6 +635,12 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                 setAlarmOpen(true)
               }}
               theme={theme}
+              // VOC 화면이 있는 앱이면(숨긴 구현 중 화면은 아님) 어느 화면에서나 「VOC」 — 누르면 새 글 팝업(보드 MB-VOC 나).
+              voc={vocShown}
+              onVoc={() => {
+                setVocAsked(true)
+                setVocOpen(true)
+              }}
               // 가이드가 없는 화면(생산 진도 · 샘플 · 잠긴 Admin Area · 모듈)은 Guide 를 세우지 않는다(지금 page_guide).
               guide={decl?.has_guide ?? false}
               // 따라하기 가이드가 있는 화면이면 옆 창을 연다 — 열지 못하면(가이드 없음 · 팝업 막힘) 대화상자(지금 page_guide).
@@ -691,6 +704,11 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           />
           <AlertToasts levels={manifest.texts.levels} popups={manifest.popups} />
           <GuideDialog screen={guide} onClose={() => setGuide(null)} />
+          {vocAsked && vocShown ? (
+            <Suspense fallback={null}>
+              <VocPostDialog open={vocOpen} onClose={() => setVocOpen(false)} />
+            </Suspense>
+          ) : null}
           {/* 따라하기 창의 「설정 사전」 이 앱 창에서 누르는 숨은 단추(지금 page_guide.TRIGGER_SELECTOR) — md 대화상자를 연다. */}
           {decl?.has_guide ? <GuideSettingsTrigger onOpen={() => setGuide(active)} /> : null}
           </PageConditionSlotContext.Provider>

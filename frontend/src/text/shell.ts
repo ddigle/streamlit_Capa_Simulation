@@ -2,6 +2,9 @@
 // 탭 줄 · 알림 칸 글은 서버 껍데기 목록(texts)이 준다. 나중에 text/gen/ 생성물로 옮긴다(L07).
 export const SHELL_TEXT = {
   guide: 'Guide',
+  // 머리 띠 「VOC」 단추(Guide 왼쪽 — 보드 MB-VOC 나) — 누르면 어느 화면에서나 VOC 새 글 팝업. 풍선 · 접근성 이름 · 팝업을 열지 못한 때 제목.
+  voc: 'VOC',
+  vocTitle: 'VOC 새 글 쓰기',
   // 툴바 단추 풍선(브라우저 title) · 접근성 이름 — 지금 page_guide · print_button · theme_toggle 스크립트 글 그대로.
   guideTitle: '이 화면의 설정과 쓰는 법',
   print: 'Print',
