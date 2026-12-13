@@ -9,7 +9,8 @@
 - 모든 규칙은 `[data-kit-theme="<방향>"]` 범위 안이다 — 그 표지를 달지 않은 지금
   화면은 바뀌지 않는다.
 - 공용 부품(`ui/kit`) · 견본 화면 CSS 가 읽는 `--t-*` 는 모두 생성물에 있다.
-- 겉 입힘(규격 ④) 전이라 범위 표지는 개발 견본 화면에만 단다.
+- 범위 표지는 문서 뿌리(index.html — 겉 입힘 ④ 미리 보기)와 개발 견본 화면만 단다.
+  테마 층(styles/skin-ix.css)도 그 범위 안에서만 지금 토큰을 바탕 토큰에 잇는다.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 import export_kit_tokens as export  # noqa: E402
 
 FRONTEND_SRC = PROJECT_ROOT / "frontend" / "src"
+SKIN = FRONTEND_SRC / "styles" / "skin-ix.css"
 _RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 _DECLARATION = re.compile(r"(--[A-Za-z0-9-]+)\s*:")
 _USE = re.compile(r"var\((--t-[A-Za-z0-9-]+)")
@@ -32,6 +34,17 @@ _USE = re.compile(r"var\((--t-[A-Za-z0-9-]+)")
 def _rules(css: str) -> list[tuple[str, set[str]]]:
     body = re.sub(r"/\*[\s\S]*?\*/", "", css)
     return [(head.strip(), set(_DECLARATION.findall(decls))) for head, decls in _RULE.findall(body)]
+
+
+def _top_level(head: str) -> list[str]:
+    """선택자 목록을 괄호 밖 쉼표로만 가른다(`:is(a, button)` 안 쉼표는 그대로)."""
+    parts, depth, start = [], 0, 0
+    for index, char in enumerate(head):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if char == "," and depth == 0:
+            parts.append(head[start:index])
+            start = index + 1
+    return [*parts, head[start:]]
 
 
 def test_the_generated_files_are_the_generators_output() -> None:
@@ -109,6 +122,7 @@ def test_every_token_the_kit_reads_is_declared() -> None:
     readers = [
         *(FRONTEND_SRC / "ui" / "kit").rglob("*.css"),
         *(FRONTEND_SRC / "dev").rglob("*.css"),
+        SKIN,
     ]
     assert readers, "공용 부품 CSS 가 없다(frontend/src/ui/kit)"
     missing = sorted(
@@ -120,7 +134,11 @@ def test_every_token_the_kit_reads_is_declared() -> None:
     assert not missing, "생성물에 없는 바탕 토큰:\n" + "\n".join(missing)
 
 
-def test_only_the_dev_specimen_wears_the_kit_theme_before_the_skin_step() -> None:
+def test_the_document_root_wears_the_kit_theme_and_sources_only_the_specimen() -> None:
+    """겉 입힘(규격 ④ 미리 보기) — 범위 표지는 문서 뿌리(index.html) 하나와 견본 화면만 단다."""
+    page = (PROJECT_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+    root = re.search(r"<html\b[^>]*>", page)
+    assert root is not None and 'data-kit-theme="ix"' in root.group(0)
     wearing = sorted(
         path.relative_to(FRONTEND_SRC).as_posix()
         for path in FRONTEND_SRC.rglob("*")
@@ -130,6 +148,26 @@ def test_only_the_dev_specimen_wears_the_kit_theme_before_the_skin_step() -> Non
     )
     assert wearing, "견본 화면이 범위 표지를 달지 않는다"
     assert all(item.startswith("dev/") for item in wearing), wearing
+
+
+def test_the_skin_layer_stays_inside_the_root_scope_and_leaves_verdict_colours() -> None:
+    """테마 층 규칙은 모두 뿌리 범위 안이다.
+
+    판정 색은 그림(서버가 굽는 색)과 한 벌이라 잇지 않는다.
+    """
+    css = SKIN.read_text(encoding="utf-8")
+    rules = _rules(css)
+    assert rules, "테마 층 규칙이 없다"
+    for head, _decls in rules:
+        for selector in _top_level(head):
+            assert ":root[data-kit-theme='ix']" in selector, f"범위 밖 규칙 {selector.strip()!r}"
+    bridged = set().union(*(decls for _head, decls in rules))
+    assert not {name for name in bridged if name.startswith("--capa-status-")}, bridged
+    main = (FRONTEND_SRC / "main.tsx").read_text(encoding="utf-8")
+    order = [
+        main.index(f"import './{name}'") for name in ("tokens/gen/tokens.css", "styles/skin-ix.css")
+    ]
+    assert order == sorted(order), "테마 층은 토큰 생성물 뒤에 싣는다"
 
 
 def test_light_status_tokens_keep_the_current_app_colours() -> None:
