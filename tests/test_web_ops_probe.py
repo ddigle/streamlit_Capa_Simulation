@@ -117,6 +117,64 @@ def test_the_recorder_sits_outside_the_session_gate(folder: Path, tmp_path: Path
         runtime.reset()
 
 
+def test_a_real_developer_cookie_opens_the_windows_the_pane_and_the_module(
+    folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """통합인증 켜짐 · 개발자 쿠키만(탭 · 계정 머리 없이 — 브라우저 `import()` 와 탐침 fetch 꼴)으로
+    새 입구 꼴 앱의 창구 넷 · 면 값 · 모듈이 모두 열린다. 개발자 아닌 쿠키는 창구 403 · 면 없음."""
+    import asyncio
+    import time
+
+    from asgi_driver import websocket_connect
+    from sso_support import LOGINID, OTHER_LOGINID, use_config
+
+    from capa_simulation.auth import runtime
+    from capa_simulation.auth.tokens import issue_session
+
+    clock = [1000.0]
+
+    async def _sleep(seconds: float) -> None:
+        clock[0] += seconds
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(ops_probe, "_sleep", _sleep)
+    monkeypatch.setattr(ops_probe, "_clock", lambda: clock[0])
+    cfg = use_config()
+
+    def cookie(loginid: str) -> dict[str, str]:
+        token, _ = issue_session(cfg, loginid=loginid, name=None, dept=None, now=int(time.time()))
+        return {"cookie": f"{cfg.session_cookie}={token}"}
+
+    try:
+        app = build_host(
+            prepare_host(data_dir=folder, cdep=True),
+            tmp_path / "www",
+            sso_routes=session_gate.sso_routes(),
+            sso_middleware=session_gate.sso_middleware(),
+            probe=True,
+        )
+        dev, other = cookie(LOGINID), cookie(OTHER_LOGINID)
+        for path in (ops_probe.INSTANCE_PATH, ops_probe.HEADERS_PATH):
+            answer = http(app, "GET", path, headers=dev)
+            assert answer.status == 200 and answer.header(ops_probe.MARK_HEADER) == "1", path
+            assert http(app, "GET", path, headers=other).status == 403
+        waited = http(app, "GET", f"{ops_probe.WAIT_PATH}?s=1&tab=tab0synthetic01", headers=dev)
+        assert waited.status == 200 and json.loads(waited.body)["ended"] == "done"
+        assert [record.asked for record in ops_probe.wait_records()] == [1]
+        origin = {**dev, "origin": cfg.public_url.rstrip("/")}
+        assert websocket_connect(app, ops_probe.SOCKET_PATH, headers=origin) == "accepted"
+
+        pane = json.loads(http(app, "GET", V + "/admin/ops-probe", headers=dev).body)
+        section = pane["data"]["blocks"][BLOCK]
+        assert section["visible"] is True
+        module = http(app, "GET", V + section["runner"]["module"], headers=dev)
+        assert module.status == 200 and b"export function handoffTokens()" in module.body
+        hidden = json.loads(http(app, "GET", V + "/admin/ops-probe", headers=other).body)
+        assert hidden.get("data") is None or hidden["data"]["blocks"][BLOCK] == {"visible": False}
+    finally:
+        runtime.reset()
+
+
 def test_the_cdep_entry_builds_with_the_probe() -> None:
     """새 입구 앱 세우기는 탐침을 고른다(시험 빌드 입구 `create_host` 는 고르지 않는다)."""
     import inspect
