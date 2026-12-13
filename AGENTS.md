@@ -48,4 +48,4 @@
 - TODO 3장 결정 기록 → [docs/records/decisions.md](docs/records/decisions.md)
 - design_rules 6장 · 8장 결정 기록 → [docs/records/design_rules_log.md](docs/records/design_rules_log.md)
 - 판단 원칙 · 자율 규약(규칙집이 답하지 않는 갈래 · 언제 여쭙나) → [docs/design_principles.md](docs/design_principles.md)
-- 공통 부품 규격(새 화면 공용 부품 한 벌 — 갈래마다 변형 · 토큰 · 그물) → [docs/react/kit.md](docs/react/kit.md)
+- 공통 부품 규격(새 화면 공용 부품 한 벌 — 머리는 색인 · 세 층 · 그물, 갈래 K1 ~ K13 은 하위 문서 `docs/react/kit/`) → [docs/react/kit.md](docs/react/kit.md)
