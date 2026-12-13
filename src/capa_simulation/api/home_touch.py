@@ -770,21 +770,28 @@ def dumbbell_column(spec: Spec, ctx: TouchContext) -> Spec:
 
 
 # L2a 칸 — hc-cmp-ra 라 화살표 · 줄 안내선
-# 화살표 머리 · 꼬리가 점 둘레에서 멈추는 틈(px — 현재 점 지름 10 · 비교 점 9 의 반 + 1).
+# 화살촉 끝이 현재 점 둘레에서 멈추는 틈(px — 현재 점 지름 10 · 테 2 의 바깥 반지름)과 화살
+# 길이(px — 꼬리는 현재 점에서 잰 화면 거리라 두 점 간격과 상관없이 늘 선다: 틈 6 + 촉 7.5 =
+# 13.5 보다 길게).
 DUMBBELL_ARROW_STANDOFF_PX: Final = 6
+DUMBBELL_ARROW_LENGTH_PX: Final = 14
 
 
 def dumbbell_arrows(spec: Spec, ctx: TouchContext) -> Spec:
-    """줄마다 비교 ○ → 현재 ● 를 잇는 선 도형을 걷고 화살표 주석(색 = 증감 방향)과 옅은 가로
-    안내선(`BORDER` 1px · `below`)을 둔다. 점 꼴(비교 속 빈 원 · 현재 채운 원)은 그대로다."""
+    """줄마다 현재 ● 쪽 끝에 화살촉(색 = 증감 방향 — 비교 → 현재)을 얹고, 줄마다 옅은 가로
+    안내선(`BORDER` 1px · `below`)을 깐다.
+
+    그림 함수의 잇는 선(증감 색)은 그대로 두어 두 점을 잇는다. 화살촉은 꼬리를 현재 점에서 잰 화면
+    거리(`DUMBBELL_ARROW_LENGTH_PX` — px)로 두어 두 점이 겹칠 만큼 가까운 줄에도 선다(꼬리를 비교
+    점에 매면 두 점 간격이 촉보다 짧은 줄은 plotly 가 화살을 통째로 숨긴다). 안내선은 잇는 선을
+    덮지 않게 도형 배열 앞에 둔다(같은 `below` 층은 배열 차례로 그려짐). 점 꼴(비교 속 빈 원 · 현재
+    채운 원)은 그대로다."""
     from capa_simulation.design import tokens
 
     rows = _dumbbell_rows(spec, ctx)
     if rows is None:
         return {**spec}
-    labels = {row.label for row in rows}
     layout = spec.get("layout") or {}
-    kept = [shape for shape in layout.get("shapes") or [] if not _dumbbell_link(shape, labels)]
     guides = [
         {
             "type": "line",
@@ -799,23 +806,23 @@ def dumbbell_arrows(spec: Spec, ctx: TouchContext) -> Spec:
         }
         for row in rows
     ]
-    arrows = [
+    heads = [
         {
             "x": row.current,
             "y": row.label,
-            "ax": row.comparison,
-            "ay": row.label,
             "xref": "x",
             "yref": "y",
-            "axref": "x",
-            "ayref": "y",
+            # 꼬리는 머리에서 잰 px — 늘면 왼쪽(→), 줄면 오른쪽(←)에서 온다.
+            "ax": -DUMBBELL_ARROW_LENGTH_PX if row.increased else DUMBBELL_ARROW_LENGTH_PX,
+            "ay": 0,
+            "axref": "pixel",
+            "ayref": "pixel",
             "text": "",
             "showarrow": True,
             "arrowhead": 2,
             "arrowwidth": 1.5,
             "arrowcolor": tokens.DELTA_INCREASE if row.increased else tokens.DELTA_DECREASE,
             "standoff": DUMBBELL_ARROW_STANDOFF_PX,
-            "startstandoff": DUMBBELL_ARROW_STANDOFF_PX,
         }
         for row in rows
     ]
@@ -823,21 +830,10 @@ def dumbbell_arrows(spec: Spec, ctx: TouchContext) -> Spec:
         **spec,
         "layout": {
             **layout,
-            "shapes": [*kept, *guides],
-            "annotations": [*(layout.get("annotations") or []), *arrows],
+            "shapes": [*guides, *(layout.get("shapes") or [])],
+            "annotations": [*(layout.get("annotations") or []), *heads],
         },
     }
-
-
-def _dumbbell_link(shape: Mapping[str, Any], labels: set[str]) -> bool:
-    """그림 함수가 줄마다 그은 비교 → 현재 잇는 선(가로 선 · 데이터 축 · 줄 이름 y)인가."""
-    return (
-        shape.get("type") == "line"
-        and shape.get("xref", "x") == "x"
-        and shape.get("yref", "y") == "y"
-        and shape.get("y0") == shape.get("y1")
-        and str(shape.get("y0")) in labels
-    )
 
 
 # ---- L1 생산계획 LOB 덩이 ----

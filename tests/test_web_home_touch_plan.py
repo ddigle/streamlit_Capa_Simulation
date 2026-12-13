@@ -1063,14 +1063,42 @@ def test_dumbbell_column_changes_only_its_paths(
 
 
 # --------------------------------------------------------------------------- hc-cmp-ra 라
-def test_dumbbell_arrows_replace_the_links_and_add_one_guide_per_row() -> None:
+# plotly 화살촉 꼴 2(arrowhead 2 — `arrow_paths` 의 「M-3.7,-2.5V2.5L1.3,0Z」)의 물러섬 · 길이(촉 폭
+# 1 당 px). 화살 길이가 「틈 + 물러섬 × 폭」 이하면 plotly 가 화살을 통째로 숨긴다.
+HEAD_BACKOFF = 1.3
+HEAD_LENGTH = 5.0
+# 지은 화면 묶음 · 오른쪽 차례 편 꼴에서 잰 덤벨 그림 칸 폭(px — 1440 · 1280, 샘플 관측).
+PLOT_WIDTHS = (655, 495)
+
+
+def _link_shapes(spec: Spec) -> list[dict[str, Any]]:
+    """그림 함수가 줄마다 그은 비교 → 현재 잇는 선(데이터 축 가로 선)."""
+    return [
+        shape
+        for shape in spec["layout"].get("shapes") or []
+        if shape.get("type") == "line" and shape.get("xref", "x") == "x"
+    ]
+
+
+def _guide_shapes(spec: Spec) -> list[dict[str, Any]]:
+    return [
+        shape
+        for shape in spec["layout"].get("shapes") or []
+        if shape.get("type") == "line" and shape.get("xref") == "paper"
+    ]
+
+
+def test_dumbbell_arrows_keep_the_links_and_add_a_head_and_a_guide_per_row() -> None:
     spec, ctx = _dumbbell_case()
     after = _touch(spec, ctx, home_touch.dumbbell_arrows)
-    assert not outside(changed_paths(spec, after), ["layout.shapes*", "layout.annotations"])
+    assert not outside(changed_paths(spec, after), ["layout.shapes", "layout.annotations"])
     kept = DUMBBELL_ROWS
+    # 잇는 선(증감 색)은 그림 함수 그대로 — 안내선이 덮지 않게 그 앞에 안내선을 둔다.
     links = spec["layout"]["shapes"]
     assert len(links) == len(kept) and all(shape["type"] == "line" for shape in links)
-    guides = after["layout"]["shapes"]
+    guides = after["layout"]["shapes"][: len(kept)]
+    assert after["layout"]["shapes"][len(kept) :] == links
+    assert _link_shapes(after) == links and _guide_shapes(after) == guides
     assert [guide["y0"] for guide in guides] == [label for label, _, _ in kept]
     for guide in guides:
         assert (guide["xref"], guide["x0"], guide["x1"], guide["layer"]) == ("paper", 0, 1, "below")
@@ -1078,38 +1106,72 @@ def test_dumbbell_arrows_replace_the_links_and_add_one_guide_per_row() -> None:
             "color": _light("BORDER"),
             "width": 1,
         }
+    # 화살촉은 줄마다 하나 — 머리는 현재 점(데이터), 꼬리는 머리에서 잰 14px(늘면 왼쪽에서).
+    assert (home_touch.DUMBBELL_ARROW_STANDOFF_PX, home_touch.DUMBBELL_ARROW_LENGTH_PX) == (6, 14)
     arrows = _arrows(after)
-    assert len(arrows) == len(kept)
+    assert after["layout"]["annotations"][-len(kept) :] == arrows and len(arrows) == len(kept)
     for arrow, (label, current, comparison) in zip(arrows, kept, strict=True):
-        assert (arrow["x"], arrow["ax"], arrow["y"], arrow["ay"]) == (
-            current,
-            comparison,
-            label,
-            label,
-        )
-        assert (arrow["axref"], arrow["ayref"], arrow["arrowhead"]) == ("x", "y", 2)
-        assert arrow["arrowwidth"] == 1.5 and arrow["text"] == ""
+        assert (arrow["x"], arrow["y"], arrow["xref"], arrow["yref"]) == (current, label, "x", "y")
+        assert (arrow["axref"], arrow["ayref"], arrow["ay"]) == ("pixel", "pixel", 0)
+        assert arrow["ax"] == (-14 if current >= comparison else 14)
+        assert (arrow["arrowhead"], arrow["arrowwidth"], arrow["standoff"]) == (2, 1.5, 6)
+        assert arrow["text"] == "" and "startstandoff" not in arrow
         token = "DELTA_INCREASE" if current >= comparison else "DELTA_DECREASE"
         assert arrow["arrowcolor"] == _light(token)
     # 점 꼴은 그대로(비교 속 빈 원 · 현재 채운 원).
     assert after["data"] == spec["data"]
 
 
+def test_dumbbell_heads_stand_on_every_row_even_when_the_points_overlap() -> None:
+    """그림 칸 폭 655 · 495px 에서 줄마다 방향 표지(화살촉)가 선다. 꼬리를 비교 점(데이터)에
+    매면 두 점 간격이 「틈 + 촉 물러섬」 보다 짧은 줄은 plotly 가 화살을 숨기지만, 꼬리를 화면
+    거리로 두면 간격과 상관없이 늘 선다 — 합성 줄에 그런 짧은 줄(DEMO-C 50 차이)이 든다."""
+    spec, ctx = _dumbbell_case()
+    after = _touch(spec, ctx, home_touch.dumbbell_arrows)
+    arrows = {arrow["y"]: arrow for arrow in _arrows(after)}
+    # x 축은 0 부터 자동 범위(덤벨 점 여유 5% 남짓) — 간격은 넉넉히 작게 어림한다.
+    span = max(max(current, comparison) for _, current, comparison in DUMBBELL_ROWS) * 1.1
+    for width in PLOT_WIDTHS:
+        hidden_if_anchored = []
+        for label, current, comparison in DUMBBELL_ROWS:
+            arrow = arrows[label]
+            backoff = arrow["standoff"] + HEAD_BACKOFF * arrow["arrowwidth"]
+            # plotly 가 그리는 화살(길이 > 물러섬)이고 촉이 통째로 선다(길이 ≥ 틈 + 촉 길이).
+            assert abs(arrow["ax"]) > backoff, (width, label)
+            assert abs(arrow["ax"]) >= arrow["standoff"] + HEAD_LENGTH * arrow["arrowwidth"]
+            if abs(current - comparison) / span * width < backoff:
+                hidden_if_anchored.append(label)
+        assert hidden_if_anchored == ["DEMO-C · 8H"], width
+    # 방향 표지가 없는 줄 0 — 줄마다 촉 하나 · 잇는 선 하나.
+    assert set(arrows) == {label for label, _, _ in DUMBBELL_ROWS}
+    assert len(_link_shapes(after)) == len(DUMBBELL_ROWS)
+
+
 def test_dumbbell_arrows_change_only_shapes_and_notes(
     scene: HomeScene, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _only_allowed(
+    pairs = _only_allowed(
         scene,
         monkeypatch,
         "hc-cmp-ra",
         "dumbbell",
-        lambda _spec: ["layout.shapes*", "layout.annotations"],
+        lambda _spec: ["layout.shapes", "layout.annotations"],
     )
+    for before, after in pairs:
+        old = before["layout"]["shapes"]
+        rows = len(_link_shapes(before))
+        # 앞에 안내선을 더할 뿐 잇는 선은 그대로, 주석은 꼬리에 화살촉만 더한다.
+        assert rows and after["layout"]["shapes"][-len(old) :] == old
+        assert len(after["layout"]["shapes"]) == len(old) + rows
+        notes = before["layout"].get("annotations") or []
+        assert after["layout"]["annotations"][: len(notes)] == notes
+        assert len(_arrows(after)) == rows
 
 
 def test_the_dumbbell_touches_run_in_table_order_and_line_up() -> None:
-    """가 → 다 → 라 를 함께 얹은 덩이(표에 든 카드만 — 하나를 걷어도 남은 꼴을 본다): 줄 수 = 화살표
-    수 = 안내선 수 = 열 글 수, 차이 글은 그림 칸 밖, 「차이 없음」 · 「차이」 머리는 한 번씩."""
+    """가 → 다 → 라 를 함께 얹은 덩이(표에 든 카드만 — 하나를 걷어도 남은 꼴을 본다): 줄 수 = 화살촉
+    수 = 안내선 수 = 잇는 선 수 = 열 글 수, 차이 글은 그림 칸 밖, 「차이 없음」 · 「차이」 머리는 한
+    번씩."""
     order = ("dumbbell_note", "dumbbell_column", "dumbbell_arrows")
     touches = [touch for touch in home_touch.TOUCHES_L2A if touch.block == "dumbbell"]
     names = [touch.fn.__name__ for touch in touches]
@@ -1118,9 +1180,9 @@ def test_the_dumbbell_touches_run_in_table_order_and_line_up() -> None:
     after = _touch(spec, ctx, *(touch.fn for touch in touches))
     rows = {str(label) for trace in after["data"] for label in trace["y"]}
     arrows = _arrows(after)
-    assert len(rows) == len(arrows) == len(after["layout"]["shapes"])
+    assert len(rows) == len(arrows) == len(_guide_shapes(after)) == len(_link_shapes(after))
     assert {arrow["y"] for arrow in arrows} == rows
-    assert all(arrow["xref"] == "x" and arrow["axref"] == "x" for arrow in arrows)
+    assert all(arrow["xref"] == "x" and arrow["axref"] == "pixel" for arrow in arrows)
     texts = [note["text"] for note in after["layout"]["annotations"]]
     if "dumbbell_column" in names:
         column = _column_notes(after)
