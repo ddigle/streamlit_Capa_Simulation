@@ -8,7 +8,8 @@
 - **판정 · 값**: 판정은 계산 결과의 확보율 × `thresholds.status` 이고, 과거 실적 · 연 합계 칸은
   `None` 이다. 이동 정보가 있는 칸은 그 정보(그림 customdata 끝)의 공정 · 달 · 확보율과 같다.
 - **Top 5 자리** = `top5.keys` 자리(같은 셈 — 손질 표를 비운 판).
-- **손질 뒤**: marks 는 손질 뒤 사전에서 잰다.
+- **손질 뒤 · 읽기만**: marks 는 손질 뒤 사전에서 재고, 나머지 덩이는 marks 줄이 없는 응답과
+  바이트까지 같다.
 - **이번 달**: 시험 판 스위치의 질의 `today` 가 월 축 안 · 밖.
 
 장면은 손질 시험 장면(`home_touch_support.home_scene`)에 주요공정 프리셋 하나(첫 응답의 B/N
@@ -254,6 +255,23 @@ def test_marks_sit_on_the_bars_and_cells_of_the_figure_blocks(seeded: Seeded, lo
             assert any(m == row["m"] and _close(row, box) for m, box in hits), (look, name, row)
         # 칸 자리는 서로 겹치지 않는다(칸 하나 = 줄 하나).
         assert len({(row["x"], row["y"]) for row in rows}) == len(rows)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_marks_only_read_so_every_other_block_stays_byte_for_byte(
+    seeded: Seeded, look: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """marks 는 읽기만 한다 — marks 줄을 뺀 응답과 나머지 덩이가 바이트까지 같다(그림 덩이 지문
+    그대로)."""
+    query = seeded.query(look)
+    with_marks = home_blocks(seeded.scene.app, query)
+    kept = tuple(extra for extra in home_touch.EXTRA_BLOCKS if extra.block != "marks")
+    monkeypatch.setattr(home_touch, "EXTRA_BLOCKS", kept)
+    without = home_blocks(seeded.scene.app, query)
+    assert "home/marks" in with_marks and "home/marks" not in without
+    rest = {name: block for name, block in with_marks.items() if name != "home/marks"}
+    assert list(rest) == list(without)
+    assert json.dumps(rest, ensure_ascii=False) == json.dumps(without, ensure_ascii=False)
 
 
 def test_marks_measure_the_touched_specs(seeded: Seeded, monkeypatch: pytest.MonkeyPatch) -> None:
