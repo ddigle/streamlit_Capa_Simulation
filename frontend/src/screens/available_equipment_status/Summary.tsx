@@ -22,6 +22,12 @@ import { AsOfField, PeriodField, TRANSITION, TransitionFields } from './SummaryM
 import { CARD_ICON, TEXT } from './text.ts'
 
 const S = `${SCREEN}@Summary`
+
+/** 가용대수 결과 표 둘(주차별 추이 · 공정별 내역) — 서버 높이(지금 st.dataframe 기본 350 상한) 대신 내용 높이로 페이지째 굴리고 머리 줄은
+ *  탭 줄 밑에 붙는다(보는 표 — 보드 답 MA-FIT 줄 9 · D3-FIT 줄 1 꼴, UI-DAT-13 가칭). */
+function pageTable(table: TableBlock): TableBlock {
+  return { ...table, height: 'content' }
+}
 const FILTERS = ['공정구분', '투자구분', '공정대분류'] as const
 
 type Card = {
@@ -198,7 +204,7 @@ export function SummaryMain(props: {
             {expression === TEXT.expressions[0] ? (
               <VegaFigure payload={figure} label={headingParts(weekly ?? '').text} />
             ) : trend ? (
-              <DataTable screen={SCREEN} name="weekly_trend" table={trend} label={headingParts(weekly ?? '').text} />
+              <DataTable screen={SCREEN} name="weekly_trend" table={pageTable(trend)} label={headingParts(weekly ?? '').text} pageHead />
             ) : null}
           </>
         ) : view === needView ? (
@@ -217,7 +223,9 @@ export function SummaryMain(props: {
         ) : processHeading ? (
           <>
             <HeadingValue title={headingParts(processHeading).text} value={value} push />
-            {processTable ? <DataTable screen={SCREEN} name="process_counts" table={processTable} label={headingParts(processHeading).text} /> : null}
+            {processTable ? (
+              <DataTable screen={SCREEN} name="process_counts" table={pageTable(processTable)} label={headingParts(processHeading).text} pageHead />
+            ) : null}
           </>
         ) : null}
       </section>
