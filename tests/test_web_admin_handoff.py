@@ -35,6 +35,7 @@ BLOCK = "admin_area/handoff"
 # 심는 비밀 꼴 값 — 어느 것도 묶음에 남으면 안 된다.
 SECRETS = (
     "DEMO_",
+    "ABCDEF123SECRETVALUE",
     "demo",
     "secret",
     "/home",
@@ -202,17 +203,26 @@ class _Step:
 
 def _planted_report() -> Any:
     return types.SimpleNamespace(
+        written_at="2026-12-13T09:00:00+09:00",
         bigdataquery_version="2.5.0; rm -rf /home/demo",
         token_file_exists=True,
         token_file_path="/home/demo-user/.bdq/token",
         user_name_masked="de***",
         os_user_masked="de***",
         home_masked="/home/de***",
-        missing_environment=("CAPA_FRONTEND", "bad value /home/x"),
+        missing_environment=("CAPA_FRONTEND", "DEMO_MISSING_ENV", "bad value /home/x"),
         pip_tail=("https://demo.example.invalid/simple DEMO_PIP",),
-        sso_environment={"ADFS_CLIENT_ID": True, "demo lower https://x": False},
+        sso_environment={
+            "ADFS_CLIENT_ID": True,
+            "demo lower https://x": False,
+            "DEMO_SSO_SECRET_NAME": True,
+        },
         sync=types.SimpleNamespace(
-            pod="demo-secret-pod-7f9c", pull_seconds=2.4, started_at_utc="DEMO /home/x"
+            pod="demo-secret-pod-7f9c",
+            pull_seconds=2.4,
+            started_at_utc="DEMO /home/x",
+            duckdb_memory_limit="4GB",
+            duckdb_threads="DEMO_THREADS /home",
         ),
     )
 
@@ -253,6 +263,7 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
                 "CUSTOM 원천 표 환경변수(CAPA_BDQ_CUSTOM_TABLE)가 없습니다 — DuckDB 기본",
             ),
             ("시각대", "실패", "pod demo-secret-pod-7f9c 의 시각대 모름"),
+            ("S3 키 기한", "실패", "키 값 ABCDEF123SECRETVALUE 가 틀림"),
             ("demo-secret-step", "정상", ""),
             ("요청자 계정", "demo secret status", "de*** 계정"),
         ],
@@ -294,7 +305,11 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
         sso_status,
         "environment_table",
         lambda _c: pd.DataFrame(
-            [["ADFS_CLIENT_ID", "정상", ""], ["demo https://idp.example.invalid", "있음", "DEMO"]],
+            [
+                ["ADFS_CLIENT_ID", "정상", ""],
+                ["demo https://idp.example.invalid", "있음", "DEMO"],
+                ["DEMO_TABLE_SECRET", "정상", ""],
+            ],
             columns=["환경변수", "상태", "까닭"],
         ),
     )
@@ -416,6 +431,10 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
     assert f"CUSTOM원천 실패(까닭 {custom})" in start[1]
     assert "시각대 실패(까닭 가림)" in start[1]
     assert "판 bigdataquery 가림" in start[2] and "요청자계정 있음" in start[2]
+    assert any(line.startswith("비었던CD환경변수 CAPA_FRONTEND, 가림, 가림;") for line in start)
+    assert "S3키기한 실패(까닭 가림)" in start[1]
+    assert start[3].startswith("시작 12-13 09:00; 뜬지 ")
+    assert start[3].endswith("; DuckDB기본값 memory_limit 4GB, threads 가림")
     assert any(line.startswith("통합인증환경변수 ADFS_CLIENT_ID 있음, 가림 없음") for line in start)
     assert _section(text, "모듈") == [
         "모듈 1 = 켜짐 0 + 꺼짐 0 + 실패 1",
@@ -434,7 +453,7 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
     assert alarms[2] == "가림 조치; 처음 가림; 마지막 모름; 횟수 모름; 화면 가림"
     sso = _section(text, "통합인증")
     assert sso[0] == "결론 켜짐"
-    assert sso[1] == "환경변수 ADFS_CLIENT_ID 정상, 가림 있음"
+    assert sso[1] == "환경변수 ADFS_CLIENT_ID 정상, 가림 있음, 가림 정상"
     assert _section(text, "공지")[0].startswith("지금 있음; 끝 ")
 
 

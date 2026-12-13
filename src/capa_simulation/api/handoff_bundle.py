@@ -98,12 +98,33 @@ _CODE: Final = re.compile(r"[0-9A-Za-z._-]{1,40}")
 _ENV: Final = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 _WORD: Final = re.compile(r"[가-힣]{1,12}( [가-힣]{1,12}){0,2}")
 # 정상이 아닌 단계의 까닭 — 글자 모둠(한글 · 수 · 영문 · 몇 기호, 80자 안)을 지나고, 낱말마다 한글 ·
-# 수이거나 환경변수 이름 꼴(대문자 · 수 · 밑줄)이거나 정한 영문 낱말이어야 한다. 경로(/) · 계정(*,
-# @) · 주소(:) · pod 이름 · 영문 원문(소문자 낱말)은 가림.
+# 수이거나 앱이 아는 환경변수 이름(`known_env_names` — 꼴이 아니라 이름 목록)이거나 정한 영문
+# 낱말이어야 한다. 경로(/) · 계정(*, @) · 주소(:) · pod 이름 · 영문 원문 · 모르는 대문자 낱말(토큰
+# 값 꼴)은 가림.
 _REASON: Final = re.compile(r"[가-힣0-9A-Za-z_ .,()·%—\-]{1,80}")
 _REASON_SPLIT: Final = re.compile(r"[\s.,()·%—\-]+")
-_REASON_TOKEN: Final = re.compile(r"[가-힣0-9]+|[A-Z][A-Z0-9_]*")
-REASON_WORDS: Final = frozenset({"DuckDB", "bigdataquery", "pip", "aws", "CLI", "S3", "UTC"})
+_REASON_TOKEN: Final = re.compile(r"[가-힣0-9]+")
+REASON_WORDS: Final = frozenset(
+    {
+        "DuckDB",
+        "bigdataquery",
+        "pip",
+        "aws",
+        "CLI",
+        "S3",
+        "UTC",
+        "KST",
+        "CUSTOM",
+        "DB",
+        "BDQ",
+        "AWS",
+        "ECS",
+        "SSO",
+        "CD",
+        "CI",
+        "API",
+    }
+)
 _ALARM_CODE: Final = re.compile(r"[A-Z]{2,3}-\d{2}")
 # 마지막 그물 — 키보드 글자(묶음이 쓰는 기호 포함) 밖이거나 경로 · 주소 · 메일 · IP 꼴이 든 줄은
 # 가린다.
@@ -134,11 +155,37 @@ LIFE_WORDS: Final[Mapping[str, str]] = {
 
 
 # --------------------------------------------------------------------------- 값 거름
+def known_env_names() -> frozenset[str]:
+    """앱이 아는 환경변수 이름 — 시작 점검 · 통합인증 · 자동 로그인 · DuckDB 한도 칸이 읽는 이름
+    목록과 그 모듈의 `*_ENV` · `ENV_*` 상수. 묶음은 이 목록에 든 이름만 싣는다(대문자 꼴만으로는
+    토큰 값과 가르지 못함)."""
+    from capa_simulation.auth import names
+    from capa_simulation.components import container_start_check as start
+    from capa_simulation.io import bdq_token
+    from capa_simulation.io import container_start_report as report
+    from capa_simulation.persistence import duckdb_memory
+
+    found = {
+        *report.CD_ENVIRONMENT,
+        *report.CD_ONLY_ENVIRONMENT,
+        *names.SSO_ENVIRONMENT,
+        duckdb_memory.MEMORY_LIMIT_ENV,
+        "CAPA_FRONTEND",
+    }
+    for module in (report, start, names, bdq_token):
+        for key, value in vars(module).items():
+            named = key.endswith("_ENV") or key.startswith("ENV_")
+            if named and isinstance(value, str) and _ENV.fullmatch(value):
+                found.add(value)
+    return frozenset(found)
+
+
 @dataclass
 class Scrub:
     """값 하나씩 꼴을 보고 어긋나면 `가림` 으로 바꿔 센다."""
 
     hidden: int = 0
+    env_names: frozenset[str] = field(default_factory=known_env_names)
 
     def hide(self) -> str:
         self.hidden += 1
@@ -158,8 +205,9 @@ class Scrub:
         return text if _CODE.fullmatch(text) else self.hide()
 
     def env(self, value: object) -> str:
+        """앱이 아는 환경변수 이름만 — 목록 밖 이름(꼴이 맞아도)은 가림."""
         text = "" if value is None else str(value).strip()
-        return text if _ENV.fullmatch(text) else self.hide()
+        return text if text in self.env_names else self.hide()
 
     def short(self, value: object) -> str:
         """짧은 한글 낱말(상태 칸 — 코드가 정한 글) — 빈칸은 걷는다."""
@@ -167,11 +215,14 @@ class Scrub:
         return text.replace(" ", "") if _WORD.fullmatch(text) else self.hide()
 
     def reason(self, value: object) -> str:
-        """정상이 아닌 단계의 까닭 — 한글 · 수 · 환경변수 이름 · 정한 영문 낱말만(경로 · 계정 · 영문
-        원문이 들면 가림)."""
+        """정상이 아닌 단계의 까닭 — 한글 · 수 · 아는 환경변수 이름 · 정한 영문 낱말만(경로 · 계정 ·
+        영문 원문 · 모르는 대문자 낱말이 들면 가림)."""
         text = "" if value is None else " ".join(str(value).split())
         words = [word for word in _REASON_SPLIT.split(text) if word]
-        safe = all(_REASON_TOKEN.fullmatch(word) or word in REASON_WORDS for word in words)
+        safe = all(
+            _REASON_TOKEN.fullmatch(word) or word in REASON_WORDS or word in self.env_names
+            for word in words
+        )
         return text if _REASON.fullmatch(text) and safe else self.hide()
 
     def count(self, value: object) -> str:
@@ -312,6 +363,13 @@ def start_part(scrub: Scrub) -> Part:
         )
     )
     sync = report.sync
+    defaults = (
+        ""
+        if sync is None or not (sync.duckdb_memory_limit or sync.duckdb_threads)
+        else f"DuckDB기본값 memory_limit {scrub.code(sync.duckdb_memory_limit or '?')}"
+        f"{VALUE}threads {scrub.code(sync.duckdb_threads or '?')}"
+    )
+    lines.append(cells(f"시작 {scrub.clock(report.written_at)}", _uptime_cell(), defaults))
     pull = None if sync is None else sync.pull_seconds
     response = None if sync is None else seconds_between(sync.started_at_utc, read_app_ready())
     lines.append(
@@ -342,6 +400,18 @@ def start_part(scrub: Scrub) -> Part:
         )
     )
     return Part(START, tuple(lines))
+
+
+def _uptime_cell() -> str:
+    """`뜬지 n분` — 이 프로세스가 기동 때 적은 시작 시각(`server_life`)부터. 모르면 빈 글."""
+    from capa_simulation import server_life
+
+    state = server_life.current()
+    moment = None if state is None else _moment(state.started_at_utc)
+    if moment is None:
+        return ""
+    minutes = (dt.datetime.now(dt.timezone.utc) - moment).total_seconds() / 60
+    return f"뜬지 {max(int(minutes), 0):,}분"
 
 
 def _life_cell(scrub: Scrub) -> str:
