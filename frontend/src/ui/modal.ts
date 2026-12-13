@@ -171,8 +171,8 @@ export function useModal(open: boolean): RefObject<HTMLDialogElement | null> {
  *   간다(지금 st.dialog 안 st.popover). 어느 쪽이든 판은 열린 채다. 지금 앱의 「끝 칸에 남음」 은 문서 밖으로 나간 초점을 120ms 뒤
  *   되돌리는 껍데기(alert_center.js returnDialogFocus)라 천천히 누를 때만 남고, 빨리 · 눌러 둔 채면 문서 첫 칸으로 간다 — 새 화면은
  *   누름 간격과 상관없이 늘 남긴다. 첫 칸 앞 Shift+Tab 은 브라우저 차례대로 판 밖이다(지금도 판 밖 — 판을 닫지 않음).
- * - 'cycle' 지금 st.dataframe 칸 보이기 · 숨기기 판: 끝 칸 너머 Tab 은 첫 칸으로, 첫 칸 앞 Shift+Tab 은 끝 칸으로 돈다. 겉이 같은
- *   편집 표 「열 n개 숨김」 판도 같은 걸음이다(맞댈 지금 판은 없음).
+ * - 'cycle' 지금 st.dataframe · st.data_editor 칸 보이기 · 숨기기 판: 끝 칸 너머 Tab 은 첫 칸으로, 첫 칸 앞 Shift+Tab 은 끝 칸으로
+ *   돈다. 겉이 같은 편집 표 「열 n개 숨김」 판도 같은 걸음이다(맞댈 지금 판은 없음).
  * - 'free' 브라우저 차례 그대로 — 맞댈 지금 판이 없는 손 팝오버(편집 표 「단축키」 판 — Tab 자리가 없다).
  */
 export type PopoverTab = 'hold' | 'cycle' | 'free'
@@ -187,7 +187,7 @@ function popoverStops(box: HTMLElement, toggle: HTMLElement | null): HTMLElement
 }
 
 /** 판 안 칸에서 판 끝을 넘는 Tab 을 `tab` 꼴로 받는다 — 연 단추 · 판 밖 초점 · 이미 막은 Tab 은 브라우저에 둔다. cycle 은 판 자체에
- *  선 초점(열 때 판에 초점을 두는 읽기 표 · Space 층 표 — ui/DataTable usePickMenu)의 Tab 도 판 안 첫 칸 · 끝 칸으로 받는다. */
+ *  선 초점(열 때 판에 초점을 두는 읽기 표 · Space 층 표 · 편집 표 막대 칸 판 — ui/DataTable usePickMenu)의 Tab 도 판 안 첫 칸 · 끝 칸으로 받는다. */
 function popoverTab(event: globalThis.KeyboardEvent, tab: PopoverTab, box: HTMLElement | null, toggle: HTMLElement | null): void {
   if (tab === 'free' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
   const active = document.activeElement

@@ -2,10 +2,11 @@
 // 지금 st.data_editor 막대 차례 그대로 — 「줄 더하기」(고른 줄이 있으면 그 자리에 「고른 줄 지우기」) · 칸 보이기 · 숨기기 · CSV 내려받기 ·
 // 찾기 · 전체 화면(팝업 밖 표만 — 팝업 안 표는 지금 Streamlit 처럼 없다). 막대는 표에 올리거나 표 안에 초점이 있을 때 표 오른쪽 위에 선다(읽기 표
 // DataTable 과 같은 막대 꼴 `.capa-table-tools`). 단추 이름은 지금 Streamlit 풍선(공용 풍선 — title 아님)으로 보인다.
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { FIRST_PINNED_LOCKED, PickRow, usePickMenu } from '../../ui/DataTable.tsx'
 import { FindBox } from '../../ui/FindBox.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { usePopoverDismiss } from '../../ui/modal.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
 export const LOCAL_TEXT = {
@@ -121,9 +122,13 @@ export function LocalBar(props: LocalBarProps) {
   const [picking, setPicking] = useState(false)
   const pickBox = useRef<HTMLSpanElement>(null)
   // 칸 판 자리 — 판 꼴(.capa-table-pick-menu)은 창에 고정이라 공용 읽기 표와 같은 자리 셈(단추 오른쪽 끝 · 아래, 자리가 없으면 위)을
-  // 받는다(주지 않으면 창 왼쪽 위 — 팝업 밖).
-  const { pickToggle, pickMenu } = usePickMenu(picking)
-  // 칸 보이기 판 — 판 밖 누름이면 닫는다(지금 Streamlit 판과 같다).
+  // 받는다(주지 않으면 창 왼쪽 위 — 팝업 밖). 열면 초점이 판 자체에 선다(지금 st.data_editor 칸 판 — st.dataframe 칸 판 · 공용 읽기 표와 같은 걸음).
+  const { pickToggle, pickMenu } = usePickMenu(picking, true)
+  const closePick = useMemo(() => () => setPicking(false), [])
+  // 판 끝 Tab 은 돌고(cycle — 끝 칸 Tab 은 첫 칸, 첫 칸 Shift+Tab 은 끝 칸), 판은 늘 하나만 연다(공용 팝오버 손잡이 — 읽기 표 칸 판과 같음).
+  usePopoverDismiss(picking, closePick, pickBox, pickToggle, 'cycle')
+  // 판 밖 누름이면 닫는다(지금 Streamlit 판과 같다). 표 칸 누름은 pointerdown 을 막아(EditGrid onPointerDown) 브라우저가 mousedown 을
+  // 내지 않아 공용 손잡이의 바깥 누름(mousedown)이 듣지 못한다 — 그 누름을 pointerdown 으로 듣는다.
   useEffect(() => {
     if (!picking) return
     const onDown = (event: PointerEvent) => {
@@ -174,7 +179,16 @@ export function LocalBar(props: LocalBarProps) {
             ref={pickToggle}
           />
           {picking ? (
-            <fieldset ref={pickMenu} className="capa-table-pick-menu" aria-label={LOCAL_TEXT.columns} data-key={`${props.name}_columns_menu`}>
+            // 판 자체는 열 때 초점이 서는 자리(tabIndex -1 — 지금 st.data_editor 칸 판)라 그 Esc 도 판만 닫는다(칸 줄 Esc 는 줄이 받음).
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+            <fieldset
+              ref={pickMenu}
+              className="capa-table-pick-menu"
+              tabIndex={-1}
+              aria-label={LOCAL_TEXT.columns}
+              data-key={`${props.name}_columns_menu`}
+              onKeyDown={(event) => event.target === event.currentTarget && pickEscape(event)}
+            >
               {/* 판 줄은 공용 읽기 표 칸 판과 같은 줄(지금 판 체크 상자 — 고르면 주 색 바탕 흰 표지, 일부만 고른 「모두 고르기」 는 가로줄). */}
               <div className="capa-table-pick-list">
                 <PickRow
