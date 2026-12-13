@@ -113,15 +113,33 @@ export type BoardSlots = {
   }
 }
 
-/** 서버 새 덩이 home/marks 꼴(api/home_marks.Marks — 달 칸 · 그림마다 칸 자리 · 판정 · 이번 달 · 라벨 칸 「생산계획 LOB」 행 자리). 줄 꼴은 겹층 갈래가 채운다. */
+/** 칸 판정 — 서버가 데이터로 정한 값(thresholds.status). 과거 실적 · 연 합계 · 빈 칸은 null. */
+export type MarkVerdict = 'secure' | 'warning' | 'shortage'
+/** 칸 한 줄(cols 차례) — 달 칸 번호 · 원 공정 이름 · 판정 · 확보율 글(「96%」) · 그림 왼쪽 위 기준 px 상자 · 공정 Capa 상세 이동 정보
+ *  일곱 칸(top5.keys 의 link 와 같음 — 이동이 없는 칸은 null). top5 · bn 줄은 끝에 순위가 하나 더 붙는다. */
+export type MarkRow = [
+  m: number,
+  process: string | null,
+  verdict: MarkVerdict | null,
+  rate: string | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  link: unknown[] | null,
+  rank?: number,
+]
+export type MarkBox = { x: number; y: number; w: number; h: number }
+/** 서버 새 덩이 home/marks 꼴(api/home_marks.Marks) — 그림마다 칸(lob · top5 · key · bn — 자리는 그 그림 왼쪽 위 기준 px) · 이번 달(축에
+ *  없으면 null) · 라벨 칸 「생산계획 LOB」 행 자리(라벨 그림 기준). 줄은 overlay/marks.ts 의 markCells 로 읽는다. */
 export type HomeMarks = {
-  cols: Record<string, unknown>[]
-  lob: Record<string, unknown>[]
-  top5: Record<string, unknown>[]
-  key: Record<string, unknown>[]
-  bn: Record<string, unknown>[]
-  now: Record<string, unknown> | null
-  lob_label: Record<string, unknown> | null
+  cols: string[]
+  lob: MarkRow[]
+  top5: MarkRow[]
+  key: MarkRow[]
+  bn: MarkRow[]
+  now: { m: number; label: string } | null
+  lob_label: MarkBox | null
 }
 
 export type Sections = {

@@ -38,7 +38,7 @@ from home_touch_support import (
     untouched_specs,
 )
 
-from capa_simulation.api import home_marks, home_touch, home_view
+from capa_simulation.api import home_touch, home_view
 from capa_simulation.api.home_touch import Extra, Touch, TouchContext
 
 
@@ -231,7 +231,8 @@ def test_the_context_carries_the_request_today_theme_and_label_width(
     assert ctx.today == date.fromisoformat(body["data"]["meta"]["today"])
     assert ctx.mode == "dark" and ctx.done.query.mode == "dark"
     assert ctx.label_width == DASHBOARD_LABEL_COLUMN_WIDTH_PX
-    assert ctx.notes == {"dumbbell.dropped": 0}
+    # 손질 뒤 새 덩이(marks 등)도 같은 칸에 제 값을 남긴다 — 손질 줄이 남긴 값만 본다.
+    assert ctx.notes["dumbbell.dropped"] == 0
 
     monkeypatch.setenv(shortening_view.TODAY_QUERY_ENV, "1")
     held.clear()
@@ -480,20 +481,6 @@ def test_the_seams_are_pinned_by_name_and_every_row_has_a_ledger(
     for bundle in bundles:
         [at] = [index for index, line in enumerate(lines) if line.startswith(bundle)]
         assert lines[at - 1].startswith("# "), bundle
-
-
-def test_marks_answers_the_empty_shape_for_now() -> None:
-    made = home_marks.marks({}, cast(TouchContext, None))
-    assert made == {
-        "cols": [],
-        "lob": [],
-        "top5": [],
-        "key": [],
-        "bn": [],
-        "now": None,
-        "lob_label": None,
-    }
-    assert set(made) == set(home_marks.Marks.__annotations__)
 
 
 # --------------------------------------------------------------------------- 바뀐 경로 도우미

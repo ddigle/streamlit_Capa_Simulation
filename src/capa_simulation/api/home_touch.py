@@ -32,6 +32,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any, Final, Literal
 
+from capa_simulation.api import home_marks
+
 if TYPE_CHECKING:
     import pandas as pd
 
@@ -303,7 +305,7 @@ TOUCHES_L3: tuple[Touch, ...] = ()
 TOUCHES: tuple[Touch, ...] = (*TOUCHES_L0B, *TOUCHES_L1, *TOUCHES_L2A, *TOUCHES_L3)
 
 # 새 덩이 묶음 L0a — marks(이음 맨 앞)
-EXTRA_L0A: tuple[Extra, ...] = ()
+EXTRA_L0A: tuple[Extra, ...] = (Extra("hc-marks", "marks", home_marks.marks),)
 # 새 덩이 묶음 L1 — 범례 · 생산계획 LOB 보기 · 제품 비중 범례
 EXTRA_L1: tuple[Extra, ...] = ()
 # 새 덩이 묶음 L2b — 요약
