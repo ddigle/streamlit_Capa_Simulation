@@ -378,9 +378,11 @@ def _summary_names(ctx: TouchContext, marks: Mapping[str, Any]) -> list[tuple[st
             originals.update(str(row[at]) for row in marks.get(name) or [] if row[at])
     originals.discard("")
     found = {name: name for name in originals}
-    for name in originals:
+    # 표시명을 가진 공정만 다시 쓴다 — 표시명이 없는 공정이 제 이름으로 되쓰면 같은 글의 주인이
+    # 도는 차례(집합 · 해시 씨앗)를 따라 바뀐다. 두 공정이 같은 표시명이면 이름 차례로 뒤가 이긴다.
+    for name in sorted(originals):
         shown = str(ctx.done.labels.label(name)).strip()
-        if shown:
+        if shown and shown != name:
             found[shown] = name
     return sorted(found.items(), key=lambda item: (-len(item[0]), item[0]))
 

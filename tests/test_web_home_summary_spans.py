@@ -261,14 +261,60 @@ def test_link_order_falls_back_to_bn_then_lob_then_plain(
     assert spans(key=True, bn=True, lob=True) == []
 
 
-def _with_note(ctx: TouchContext, marks: Mapping[str, Any], text: str) -> TouchContext:
-    """같은 계산 결과에 다른 marks · 요약 글을 얹은 맥락(시험 판 — 계산은 다시 하지 않음)."""
-    done = dataclasses.replace(ctx.done)
+def _with_note(
+    ctx: TouchContext, marks: Mapping[str, Any], text: str, labels: Any = None
+) -> TouchContext:
+    """같은 계산 결과에 다른 marks · 요약 글(· 공정 표시명)을 얹은 맥락(시험 판 — 계산은 다시
+    하지 않음)."""
+    done = dataclasses.replace(ctx.done, **({} if labels is None else {"labels": labels}))
     done.values = {
         **ctx.done.values,
         "summary_profile": dataclasses.replace(ctx.done.summary_profile, note=text),
     }
     return dataclasses.replace(ctx, done=done, notes={"marks": dict(marks)})
+
+
+def _held_links(
+    specs: Any, ctx: TouchContext, marks: Mapping[str, Any], text: str, labels: Any = None
+) -> list[dict[str, Any]]:
+    made = home_touch.summary_spans(specs, _with_note(ctx, marks, text, labels))
+    assert made is not None
+    return [item for item in made["items"] if item["kind"] == "link"]
+
+
+def test_a_display_name_equal_to_another_original_name_links_the_renamed_process(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """표시명이 표시명 없는 다른 공정의 원래 이름과 같으면(검증은 통과하고 경고만 — 저장됨) 그 글은
+    표시명을 가진 공정의 칸으로 잇는다 — 도는 차례(해시 씨앗)와 상관없이 늘 같다."""
+    from capa_simulation.components.process_labels import ProcessLabels
+
+    held = _hold_context(monkeypatch)
+    blocks = home_blocks(seeded.scene.app)
+    [(specs, ctx)] = held
+    marks = blocks["home/marks"]
+    labels = blocks["home/axis"]["month_labels"]
+    by_month: dict[int, list[str]] = {}
+    for row in _rows(marks, "bn"):
+        if row["rate"] is not None and row["process"] not in by_month.setdefault(row["m"], []):
+            by_month[row["m"]].append(str(row["process"]))
+    plain = ProcessLabels()
+    picked = None
+    for m, names in sorted(by_month.items()):
+        for renamed, other in zip(names, names[1:], strict=False):
+            text = f"{labels[m]} {renamed} · {labels[m]} {other}"
+            own, its = _held_links(specs, ctx, marks, text, plain)
+            if (own["section"], own["tip"]) != (its["section"], its["tip"]):
+                picked = (m, renamed, other, own)
+                break
+        if picked:
+            break
+    assert picked, "같은 달에 값이 다른 상세 B/N 칸 두 공정이 표본에 없다"
+    m, renamed, other, own = picked
+    clash = ProcessLabels(labels={renamed: other})
+    [link] = _held_links(specs, ctx, marks, f"{labels[m]} {other}", clash)
+    assert link["process"] == other
+    assert (link["section"], link["m"], link["tip"]) == (own["section"], own["m"], own["tip"])
 
 
 def test_tips_carry_the_cell_values_of_the_linked_cell(seeded: Seeded) -> None:
