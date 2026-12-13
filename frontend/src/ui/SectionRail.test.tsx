@@ -1,4 +1,4 @@
-// Purpose: 시험 — 공용 구획 차례 레일(ui/SectionRail — D3-Q4 가 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04): 본문 오른쪽 차례(줄마다 이름 · 점 · 값), 지금 보는 구획 짚음(aria-current), 누르면 그 구획 머리로(움직임 줄이기면 곧바로 · 붙는 머리는 붙지 않는 짝을 재 붙는 선에), 접을 수 있고 접힘은 이 브라우저에 기억, 좁은 창 · 인쇄에서는 서지 않는다.
+// Purpose: 시험 — 공용 구획 차례 레일(ui/SectionRail — D3-Q4 가 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04): 본문 오른쪽 차례(줄마다 이름 · 점 · 값), 지금 보는 구획 짚음(aria-current — 끝까지 굴리면 마지막 구획), 누르면 그 구획 머리로(움직임 줄이기면 곧바로 · 붙는 머리는 붙지 않는 짝을 재 붙는 선에), 접을 수 있고 접힘은 이 브라우저에 기억, 좁은 창 · 인쇄에서는 서지 않는다.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { currentIndex, landing, RailFrame, readRailFolded, type RailItem } from './SectionRail.tsx'
@@ -99,6 +99,26 @@ describe('구획 차례 레일', () => {
     Object.assign(at, { lob: -900, a: -300, b: 300 })
     fireEvent.scroll(view.container.querySelector('.capa-screen') as HTMLElement)
     expect(rows.map((row) => row.getAttribute('aria-current'))).toEqual([null, 'true', null])
+  })
+
+  it('끝까지 굴리면 머리가 문턱에 닿지 못하는 짧은 마지막 구획을 짚는다 — 굴림 처리기가 끝을 잰다', () => {
+    const at: Record<string, number> = { lob: -1300, a: -400, b: 300 }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = at[this.dataset.key ?? ''] ?? 0
+      return { top, bottom: top + 10, left: 0, right: 0, width: 0, height: 10, x: 0, y: top, toJSON: () => ({}) }
+    })
+    const view = render(<Page />)
+    const box = view.container.querySelector('.capa-screen') as HTMLElement
+    const rows = () => [...view.container.querySelectorAll('.capa-rail-item')].map((row) => row.getAttribute('aria-current'))
+    const sizes = { scrollHeight: 2400, clientHeight: 800, scrollTop: 1000 }
+    for (const [name, value] of Object.entries(sizes)) Object.defineProperty(box, name, { configurable: true, get: () => value })
+    // 끝 앞(1000 + 800 < 2400) — 마지막 머리(300)는 문턱 48 밖이라 앞 구획.
+    fireEvent.scroll(box)
+    expect(rows()).toEqual([null, 'true', null])
+    // 끝(1600 + 800 = 2400) — 머리는 그대로 문턱 밖이어도 마지막 구획.
+    Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => 1600 })
+    fireEvent.scroll(box)
+    expect(rows()).toEqual([null, null, 'true'])
   })
 
   it('머리가 붙는(sticky) 꼴이면 붙은 자리 대신 붙지 않는 짝을 재고, 붙는 선(그릇 위 안 여백 + 머리 top)에 놓으며 짚음 문턱도 그만큼 내린다', () => {
