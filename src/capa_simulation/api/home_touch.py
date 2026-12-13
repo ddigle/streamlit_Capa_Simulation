@@ -298,10 +298,11 @@ def _bottleneck_month_roles(data: list[Mapping[str, Any]]) -> list[tuple[str, in
 #   잇고, 한글로 끝나는 이름 뒤 「기」 처럼 다른 낱말이 붙으면 잇지 않음).
 # - 굵게 · 판정: 달(YY.MM) · 퍼센트 · 「경고」 · 「확보」 는 굵게(`bold`), 「부족」 은 판정 글자 꼴
 #   (`verdict` — ■ + 낱말). 판정 꼴은 「부족」 하나다 — 사람이 쓴 글의 판정 낱말을 넓히면 지금
-#   회차 계산 판정처럼 읽힌다(UI-DAT-03). 낱말은 앞이 한글 · 영문 · 숫자가 아니고 뒤에 붙은 한글이
-#   조사 조각으로 남김없이 나뉠 때만이다(「부족으로」 는 「부족」 두 글자, 「부족분」 · 「확보율」 ·
-#   「미확보」 · 「부족한」 은 낱말 밖). 링크 안의 달은 링크 하나다(겹치지 않음 — 굵게는 화면이
-#   링크 글 앞 달에 함께 단다).
+#   회차 계산 판정처럼 읽힌다(UI-DAT-03). 낱말은 앞이 한글 · 영문 · 숫자가 아니고 뒤에 붙은 한글
+#   덩이가 없거나 통째로 닫힌 조사 · 어미 목록(`_SUMMARY_TAILS`)에 있을 때만이다
+#   (「부족으로」 · 「부족이지만」 은 「부족」 두 글자, 「부족분」 · 「부족요인」 · 「부족과다」 ·
+#   「확보율」 · 「확보라인」 · 「미확보」 · 「부족한」 은 낱말 밖). 링크 안의 달은 링크 하나다
+#   (겹치지 않음 — 굵게는 화면이 링크 글 앞 달에 함께 단다).
 SUMMARY_LINK_ORDER: Final = (("key", "key_process"), ("bn", "bottleneck"), ("lob", "lob"))
 SUMMARY_VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
 _SUMMARY_MONTH: Final = re.compile(r"(?<![0-9.])[0-9]{2}\.(?:0[1-9]|1[0-2])(?![0-9]|\.[0-9])")
@@ -330,12 +331,6 @@ _SUMMARY_HANGUL_RUN: Final = re.compile("[\uac00-\ud7a3]*")
 _SUMMARY_PERCENT: Final = re.compile(r"(?<![0-9A-Za-z.])[+\-\u2212]?[0-9]+(?:\.[0-9]+)?%")
 SUMMARY_BOLD_WORDS: Final = ("경고", "확보")
 SUMMARY_VERDICT_WORD: Final = ("부족", "shortage")
-# 낱말 뒤에 붙어도 그 낱말로 보는 조사 조각(이어 붙은 「으로도」 · 「에서는」 · 「이었다」 는 이
-# 조각들의 이음).
-_SUMMARY_PARTICLES: Final = frozenset(
-    "이 가 은 는 을 를 의 에 에서 에게 으로 로 와 과 도 만 까지 부터 보다 처럼 만큼 이나 나 이다 다"
-    " 이며 며 이고 고 이면 면 이라 라 인 임 입니다 이었 였 었 요 이에요 예요 뿐".split()
-)
 
 
 def summary_spans(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
@@ -488,16 +483,14 @@ def _summary_marks(note: str, taken: list[dict[str, Any]]) -> list[dict[str, Any
 
 
 def _summary_words(note: str, word: str) -> list[tuple[int, int]]:
-    """낱말 자리 — 앞이 한글 · 영문 · 숫자가 아니고, 뒤에 붙은 한글이 조사 조각으로 나뉠 때만."""
+    """낱말 자리 — 앞이 한글 · 영문 · 숫자가 아니고, 뒤에 붙은 한글 덩이가 없거나 조사 · 어미
+    덩이일 때만."""
     out = []
     for hit in re.finditer(re.escape(word), note):
         start, end = hit.span()
         if start and _summary_letter(note[start - 1]):
             continue
-        tail = end
-        while tail < len(note) and _summary_hangul(note[tail]):
-            tail += 1
-        if _summary_particles(note[end:tail]):
+        if _summary_tail(note, end):
             out.append((start, end))
     return out
 
@@ -508,18 +501,6 @@ def _summary_hangul(char: str) -> bool:
 
 def _summary_letter(char: str) -> bool:
     return _summary_hangul(char) or (char.isascii() and char.isalnum())
-
-
-def _summary_particles(run: str) -> bool:
-    """조사 조각들로 남김없이 나뉘나(빈 글은 참)."""
-    longest = max(len(piece) for piece in _SUMMARY_PARTICLES)
-    split = [True] + [False] * len(run)
-    for end in range(1, len(run) + 1):
-        split[end] = any(
-            split[start] and run[start:end] in _SUMMARY_PARTICLES
-            for start in range(max(0, end - longest), end)
-        )
-    return split[-1]
 
 
 # ---- L3 주요공정 · 상세 B/N ----

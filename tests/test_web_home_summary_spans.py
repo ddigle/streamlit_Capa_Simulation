@@ -458,17 +458,23 @@ def test_months_percents_and_words_are_marked_with_word_bounds(
     key_month, bn_month, _ = note.months
     text = (
         f"{key_month} {note.key} 확보율 96%로 부족으로 봄 · 부족분 2대 · 확보율 보정 · 미확보\n"
-        f"{bn_month} 경고 · 설비 확보 예정 · 부족이 크다 · 부족한 달 · 과부족 · -3.5% 차이"
+        f"{bn_month} 경고 · 설비 확보 예정 · 부족이 크다 · 부족한 달 · 과부족 · -3.5% 차이\n"
+        "부족요인 정리 · 확보라인 점검 · 부족과다 · 부족하여 · 부족함\n"
+        "부족이지만 · 부족인데 · 부족이므로 · 확보라서 · 경고였다"
     )
+    shortage = ("verdict", "부족", "shortage")
     assert _marks_of(seeded, monkeypatch, text) == [
         ("link", f"{key_month} {note.key}", None),
         ("bold", "96%", None),
-        ("verdict", "부족", "shortage"),
+        shortage,
         ("bold", bn_month, None),
         ("bold", "경고", None),
         ("bold", "확보", None),
-        ("verdict", "부족", "shortage"),
+        shortage,
         ("bold", "-3.5%", None),
+        *[shortage] * 3,
+        ("bold", "확보", None),
+        ("bold", "경고", None),
     ]
 
 
