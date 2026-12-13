@@ -304,7 +304,20 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
         ),
     )
     # 통합인증
-    cfg = types.SimpleNamespace(mode=SsoMode.ON, prod=True, claim_loginid="loginid")
+    cert = types.SimpleNamespace(
+        not_after=datetime.now(timezone.utc) + timedelta(days=212, hours=12),
+        x5t="DEMO_X5T_SECRET",
+        sha256="DEMO_SHA256_SECRET",
+        key_bits=2048,
+    )
+    cfg = types.SimpleNamespace(
+        mode=SsoMode.ON,
+        prod=True,
+        claim_loginid="loginid",
+        problems=(),
+        readiness=(),
+        signing_certs=(cert,),
+    )
     monkeypatch.setattr(runtime, "config", lambda: cfg)
     monkeypatch.setattr(sso_status, "sso_verdict", lambda _c: "켜짐")
     monkeypatch.setattr(
@@ -469,13 +482,72 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
     )
     assert alarms[2] == "가림 조치; 처음 가림; 마지막 모름; 횟수 모름; 화면 가림"
     sso = _section(text, "통합인증")
-    assert sso[0] == "결론 켜짐"
+    assert sso[0] == "결론 켜짐; 준비 됨; 서명인증서 남은날 212"
     assert sso[1] == "환경변수 ADFS_CLIENT_ID 정상, 가림 있음, 가림 정상"
     assert "클레임이름 loginid, groups, 가림, 가림" in sso
     assert "로그인전실패 login_fail:state_mismatch 2, 가림 1, 가림 1, 가림 1" in sso
     sync = _section(text, "DB 동기화")
     assert sync[2].startswith("연속실패 2; 실패갈래 가림; 멈춘까닭 가림"), sync
     assert _section(text, "공지")[0].startswith("지금 있음; 끝 ")
+
+
+def test_the_start_section_carries_the_shared_cells_and_the_five_minute_cpu(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """견본에 있던 칸(보드 답 MB-ADMIN ②) — 「서버 시작 점검」 의 공용 칸 줄(스냅샷 리비전 읽음 ·
+    같은 리비전 다시 읽음 · HOME 그림)과 CPU 줄(5분 평균 · 기동 뒤 최고 — 화면과 같은 코어 단위).
+    못 잰 값은 「모름」."""
+    from capa_simulation import load_metrics
+    from capa_simulation.components import memory_diagnostic
+
+    monkeypatch.setattr(memory_diagnostic, "snapshot_reads", lambda: (3, 0))
+    monkeypatch.setattr(memory_diagnostic, "figure_bytes", lambda: 12 * 1024**2)
+    monkeypatch.setattr(
+        load_metrics,
+        "cpu_view",
+        lambda: load_metrics.CpuView(cores=0.2234, peak_cores=0.71, peak_at=0.0),
+    )
+    memory = handoff_bundle._memory_lines(handoff_bundle.Scrub())
+    assert memory[-1] == "공용칸 스냅샷리비전읽음 3; 같은리비전다시읽음 0; HOME그림 12MiB"
+    load = handoff_bundle._load_lines(handoff_bundle.Scrub())
+    assert load[1].startswith("CPU 5분평균 0.22코어; 기동뒤최고 0.71코어; 동시탭 지금 ")
+
+    monkeypatch.setattr(memory_diagnostic, "snapshot_reads", lambda: None)
+    monkeypatch.setattr(memory_diagnostic, "figure_bytes", lambda: None)
+    monkeypatch.setattr(
+        load_metrics,
+        "cpu_view",
+        lambda: load_metrics.CpuView(cores=None, peak_cores=None, peak_at=None),
+    )
+    memory = handoff_bundle._memory_lines(handoff_bundle.Scrub())
+    assert memory[-1] == "공용칸 스냅샷리비전읽음 모름; 같은리비전다시읽음 모름; HOME그림 모름"
+    load = handoff_bundle._load_lines(handoff_bundle.Scrub())
+    assert load[1].startswith("CPU 5분평균 모름; 기동뒤최고 모름; ")
+
+
+def test_the_sso_section_says_ready_and_the_certificate_days_left() -> None:
+    """견본에 있던 칸 — 「준비」 는 그 모드가 막히는 문제(켜짐 · 막힘 `problems` · 꺼짐 「켜면 막힐
+    문제」 `readiness`)가 없는가의 수만, 인증서는 남은 날(알림 `AD-03` 과 같은 30일 문턱 안이면
+    「만료 30일 안」). 지문 · 까닭 글은 싣지 않는다."""
+    from capa_simulation.auth.config import SsoMode
+
+    now = datetime(2026, 12, 14, tzinfo=timezone.utc)
+    on = types.SimpleNamespace(mode=SsoMode.ON, problems=(), readiness=("x",))
+    broken = types.SimpleNamespace(mode=SsoMode.BROKEN, problems=("a", "b"), readiness=())
+    off = types.SimpleNamespace(mode=SsoMode.OFF, problems=(), readiness=("a",))
+    assert handoff_bundle.readiness_cell(on) == "준비 됨"
+    assert handoff_bundle.readiness_cell(broken) == "준비 안됨(문제 2)"
+    assert handoff_bundle.readiness_cell(off) == "준비 안됨(문제 1)"
+    certs = types.SimpleNamespace(
+        signing_certs=(
+            types.SimpleNamespace(not_after=now + timedelta(days=212, hours=3), x5t="DEMO_X5T"),
+            types.SimpleNamespace(not_after=now + timedelta(days=12), x5t="DEMO_X5T_2"),
+        )
+    )
+    assert handoff_bundle.cert_cell(certs, now) == "서명인증서 남은날 212, 12(만료 30일 안)"
+    assert handoff_bundle.cert_cell(types.SimpleNamespace(signing_certs=()), now) == (
+        "서명인증서 없음"
+    )
 
 
 # 빈칸 · `/` · `@` 없는 낱말 — 꼴만 보는 거름(영문 · 수 · `._-`)이면 그대로 지나는 값들.

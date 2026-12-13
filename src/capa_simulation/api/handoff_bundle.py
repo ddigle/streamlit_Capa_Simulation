@@ -488,6 +488,7 @@ def _memory_lines(scrub: Scrub) -> list[str]:
     cgroup = cgroup_memory()
     events = dict(cgroup.events)
     limit = ABSENT if cgroup.unlimited else scrub.mib(cgroup.limit_bytes)
+    reads = memory.snapshot_reads()
     return [
         cells(
             f"메모리 RSS {scrub.mib(process.rss_bytes)}",
@@ -504,6 +505,12 @@ def _memory_lines(scrub: Scrub) -> list[str]:
                 for name in EVENT_FIELDS
                 if _FIELD.fullmatch(name)
             ),
+        ),
+        # 공용 칸 — 「서버 시작 점검」 의 「공용 칸」 줄(`memory_diagnostic.shared_line`)과 같은 셋.
+        cells(
+            f"공용칸 스냅샷리비전읽음 {UNKNOWN if reads is None else scrub.count(reads[0])}",
+            f"같은리비전다시읽음 {UNKNOWN if reads is None else scrub.count(reads[1])}",
+            f"HOME그림 {scrub.mib(memory.figure_bytes())}",
         ),
     ]
 
@@ -538,6 +545,7 @@ def _gate_lines(scrub: Scrub) -> list[str]:
 def _load_lines(scrub: Scrub) -> list[str]:
     from capa_simulation import load_metrics
     from capa_simulation.api.start_check_view import recent_tabs
+    from capa_simulation.components.load_diagnostic import cores_text
 
     response = load_metrics.response_view()
     cpu = load_metrics.cpu_view()
@@ -548,9 +556,11 @@ def _load_lines(scrub: Scrub) -> list[str]:
             f"느린쪽 {scrub.seconds(response.slow_seconds)}",
             f"최고 {scrub.seconds(response.max_seconds)}",
         ),
+        # CPU — 「서버 시작 점검」 의 CPU 줄(`load_diagnostic.cpu_line`)과 같은 값 · 단위(코어, 소수
+        # 둘째 자리): 5분 평균 · 기동 뒤 최고. 못 잰 값은 「모름」.
         cells(
-            f"CPU 코어 {UNKNOWN if cpu.cores is None else f'{cpu.cores:.2f}'}",
-            f"최고 {UNKNOWN if cpu.peak_cores is None else f'{cpu.peak_cores:.2f}'}",
+            f"CPU 5분평균 {cores_text(cpu.cores)}",
+            f"기동뒤최고 {cores_text(cpu.peak_cores)}",
             f"동시탭 지금 {scrub.count(session.now)}",
             f"최고 {scrub.count(session.peak)}",
         ),
@@ -646,7 +656,13 @@ def sso_part(scrub: Scrub) -> Part:
         screen.VERDICT_OFF_PROD,
         screen.VERDICT_BROKEN,
     )
-    lines = [f"결론 {scrub.word(screen.sso_verdict(cfg), verdicts)}"]
+    lines = [
+        cells(
+            f"결론 {scrub.word(screen.sso_verdict(cfg), verdicts)}",
+            readiness_cell(cfg),
+            cert_cell(cfg),
+        )
+    ]
     table = screen.environment_table(cfg)
     lines.append(
         "환경변수 "
@@ -697,6 +713,32 @@ def sso_part(scrub: Scrub) -> Part:
         )
     )
     return Part(SSO, tuple(lines))
+
+
+def readiness_cell(cfg: Any) -> str:
+    """`준비 됨` · `준비 안됨(문제 n)` — 켜짐 · 막힘은 설정 문제(`problems`), 꺼짐은 「켜면 막힐
+    문제」(`readiness` — 「통합인증 점검」 의 「켜면 막힐 문제」 줄)가 없는가. 까닭 글은 싣지 않고
+    수만."""
+    from capa_simulation.auth.config import SsoMode
+
+    found = cfg.readiness if cfg.mode is SsoMode.OFF else cfg.problems
+    return "준비 됨" if not found else f"준비 안됨(문제 {len(found):,})"
+
+
+def cert_cell(cfg: Any, now: dt.datetime | None = None) -> str:
+    """`서명인증서 남은날 n[(만료 30일 안)]` — 인증서마다(「통합인증 점검」 사실 줄의 「남은 날」).
+    만료 임박 낱말은 그 펼침의 알림(`AD-03` — `CERT_WARNING_DAYS` 일 안)과 같은 문턱이다. 지문 ·
+    만료 날짜는 싣지 않는다."""
+    from capa_simulation.components.sso_status import CERT_WARNING_DAYS
+
+    moment = now or dt.datetime.now(dt.timezone.utc)
+    days = [int((cert.not_after - moment).days) for cert in cfg.signing_certs]
+    if not days:
+        return f"서명인증서 {ABSENT}"
+    near = f"(만료 {CERT_WARNING_DAYS}일 안)"
+    return "서명인증서 남은날 " + VALUE.join(
+        f"{left:,}{near if left <= CERT_WARNING_DAYS else ''}" for left in days
+    )
 
 
 def anonymous_keys(cfg: Any) -> frozenset[str]:
