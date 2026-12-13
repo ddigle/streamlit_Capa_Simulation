@@ -386,6 +386,32 @@
   display: grid;
   grid-template-columns: var(--pcd-label-px, 260px) minmax(0, 1fr);
   min-width: 0;
+  /* 일하는 면 — 높이 상한은 창 바닥까지(Canvas · ui/fitHeight), 넘치면 판 안에서 세로로 굴린다(D3-BULK 줄 2 · UI-LAY-14 가칭). */
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+/* 판이 세로로 굴러도 손수 가로 막대는 판 위에 붙는다 — 라벨 칸 위 같은 높이 자리도 바탕으로 가린다(판 밖은 판이 잘라 낸다). */
+.pcd-canvas-months > .capa-hscroll {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--st-background-color);
+}
+.pcd-canvas-months > .capa-hscroll::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 100%;
+  width: 100vw;
+  height: 100%;
+  background: var(--st-background-color);
+}
+/* 판 곁 산출 근거 옆 판(넓은 창) — 근거 몸통이 판보다 길어도 틀 높이를 늘리지 않고(판 높이를 따라) 그 안에서만 굴린다. 좁은 창(쌓임)은 그대로. */
+@media (min-width: 641px) {
+  .pcd-screen .capa-side-body {
+    contain: size;
+    max-height: none;
+  }
 }
 @media (max-width: 640px) {
   .pcd-canvas {
