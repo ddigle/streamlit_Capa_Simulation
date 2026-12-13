@@ -142,7 +142,7 @@ export function ProcessDialog(props: { options: Option[]; selected: readonly str
       <header className="capa-dialog-head">
         <h2 id={titleId}>공정</h2>
         <button type="button" className="capa-button" aria-label={CLOSE} onClick={props.onClose}>
-          <Icon name="close" />
+          ×
         </button>
       </header>
       <div className="capa-dialog-body">

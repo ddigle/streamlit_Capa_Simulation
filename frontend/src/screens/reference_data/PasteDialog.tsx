@@ -96,7 +96,7 @@ export function PasteDialog(props: {
           </a>
         </div>
         <button type="button" className="capa-button capa-dialog-close" aria-label="닫기" onClick={props.onClose}>
-          <Icon name="close" />
+          ×
         </button>
       </header>
       <div className="capa-dialog-body">
