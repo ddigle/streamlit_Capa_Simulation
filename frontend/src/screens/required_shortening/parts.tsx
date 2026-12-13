@@ -249,6 +249,7 @@ export function ProcessCard(props: { card: CardView; onLink?: (screen: string, p
   const { card } = props
   // 카드 머리(제목 · 가로 손잡이)는 그 카드가 보이는 동안 위에 붙고, 달 머리는 그 밑에 붙는다(보드 답 D3-FIT 줄 1 · UI-DAT-13 가칭).
   // 달 머리가 내려갈 끝은 달 표 높이 − 머리 높이(ui/pageHead), 내림은 카드 머리가 붙은 뒤 달 표 위 여백(8px)만큼 지나서부터다.
+  // 붙은 손잡이는 세로 휠을 페이지로 넘긴다 — 페이지를 내리는 동안 포인터 밑을 지나는 손잡이가 휠을 가두지 않게(UI-PRF-03).
   const section = useRef<HTMLElement>(null)
   const body = useRef<HTMLDivElement>(null)
   usePageHead(section, '.shk-grid > .shk-head', [], '.shk-grid')
@@ -280,7 +281,7 @@ export function ProcessCard(props: { card: CardView; onLink?: (screen: string, p
               ) : null}
             </span>
           </div>
-          <HScrollbar target={body} className="shk-card-bar" dataKey="shk-card-scrollbar" />
+          <HScrollbar target={body} className="shk-card-bar" dataKey="shk-card-scrollbar" passVertical />
         </div>
         <div ref={body} className="shk-card-body shk-scroll">
           <div className="shk-grid" style={gridStyle(card.months.length)}>

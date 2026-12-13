@@ -1,4 +1,4 @@
-// Purpose: 시험 — 표 위 손수 가로 막대(ui/HScrollbar)가 지금 horizontal_scrollbar 의 손잡이 셈 · 숨김 · 키 · 시작 위치를 따른다.
+// Purpose: 시험 — 표 위 손수 가로 막대(ui/HScrollbar)가 지금 horizontal_scrollbar 의 손잡이 셈 · 숨김 · 키 · 시작 위치 · 휠을 따르고, passVertical 막대는 세로 휠을 페이지로 넘긴다.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -12,11 +12,15 @@ function sized(element: HTMLElement, sizes: { client: number; scroll: number }) 
   Object.defineProperty(element, 'scrollWidth', { configurable: true, get: () => sizes.scroll })
 }
 
-function Harness(props: { initial?: number }) {
+function Harness(props: { initial?: number; passVertical?: boolean }) {
   const target = useRef<HTMLDivElement>(null)
   return (
     <div>
-      <HScrollbar target={target} {...(props.initial === undefined ? {} : { initialOffsetPx: props.initial })} />
+      <HScrollbar
+        target={target}
+        {...(props.initial === undefined ? {} : { initialOffsetPx: props.initial })}
+        {...(props.passVertical ? { passVertical: true } : {})}
+      />
       <div ref={target} data-testid="target">
         <div />
       </div>
@@ -79,5 +83,33 @@ describe('손수 가로 막대', () => {
     fireEvent.scroll(free)
     expect(free.scrollLeft).toBe(120)
     expect(free.dataset.capaInitialScrollOffset).toBeUndefined()
+  })
+
+  it('휠: 지금 막대는 세로 휠도 막고 가로로 옮긴다 · passVertical 막대는 세로 휠을 막지 않고(페이지로 넘김) 가로 · Shift 휠만 받는다', () => {
+    const wheel = (track: HTMLElement, init: WheelEventInit) => {
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init })
+      // happy-dom 의 WheelEvent 는 수식 키 초기값을 싣지 않는다 — 손으로 단다.
+      if (init.shiftKey) Object.defineProperty(event, 'shiftKey', { value: true })
+      track.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const plain = render(<Harness />)
+    const plainTarget = plain.getByTestId('target')
+    sized(plainTarget, { client: 400, scroll: 1600 })
+    const plainTrack = plain.container.querySelector('[role=scrollbar]') as HTMLElement
+    expect(wheel(plainTrack, { deltaY: 120 })).toBe(true)
+    expect(plainTarget.scrollLeft).toBe(120)
+    cleanup()
+
+    const passing = render(<Harness passVertical />)
+    const target = passing.getByTestId('target')
+    sized(target, { client: 400, scroll: 1600 })
+    const track = passing.container.querySelector('[role=scrollbar]') as HTMLElement
+    expect(wheel(track, { deltaY: 120 })).toBe(false)
+    expect(target.scrollLeft).toBe(0)
+    expect(wheel(track, { deltaX: 90, deltaY: 10 })).toBe(true)
+    expect(target.scrollLeft).toBe(90)
+    expect(wheel(track, { deltaY: 60, shiftKey: true })).toBe(true)
+    expect(target.scrollLeft).toBe(150)
   })
 })

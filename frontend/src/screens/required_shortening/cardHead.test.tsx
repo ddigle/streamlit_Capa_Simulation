@@ -1,4 +1,4 @@
-// Purpose: 시험 — 필요 단축 일정 공정 카드 머리(제목 · 가로 손잡이)가 그 카드가 보이는 동안 붙고 달 머리가 그 밑에 붙는 표지를 다는지(보드 답 D3-FIT 줄 1 · UI-DAT-13 가칭), 계획 · LOB 요약 머리는 그대로인지 본다.
+// Purpose: 시험 — 필요 단축 일정 공정 카드 머리(제목 · 가로 손잡이)가 그 카드가 보이는 동안 붙고 달 머리가 그 밑에 붙는 표지를 다는지(보드 답 D3-FIT 줄 1 · UI-DAT-13 가칭), 붙은 손잡이가 세로 휠을 페이지로 넘기는지(휠 갇힘 — UI-PRF-03), 계획 · LOB 요약 머리는 그대로인지 본다.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { PAGEHEAD_TRAVEL } from '../../ui/pageHead.ts'
@@ -42,6 +42,23 @@ describe('공정 카드 머리 붙임', () => {
     const heads = [...card.querySelectorAll('.shk-grid > .shk-head')]
     expect(heads).toHaveLength(3)
     expect(heads.every((cell) => cell.classList.contains('capa-pagehead-row'))).toBe(true)
+  })
+
+  it('붙은 카드 손잡이는 세로 휠을 막지 않아 페이지가 계속 내려간다(휠 갇힘 — UI-PRF-03) · 가로 휠은 달 표를 옮긴다', () => {
+    const view = render(<ProcessCard card={CARD} />)
+    const body = view.container.querySelector('.shk-card-body') as HTMLElement
+    // happy-dom 은 배치를 하지 않는다 — 달 표가 넘치는 폭을 손으로 단다(넘치지 않으면 손잡이가 휠을 받지 않아 시험이 헛돈다).
+    Object.defineProperty(body, 'clientWidth', { configurable: true, get: () => 400 })
+    Object.defineProperty(body, 'scrollWidth', { configurable: true, get: () => 1600 })
+    const track = view.container.querySelector('[data-key=shk-card-scrollbar] [role=scrollbar]') as HTMLElement
+    const vertical = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 })
+    track.dispatchEvent(vertical)
+    expect(vertical.defaultPrevented).toBe(false)
+    expect(body.scrollLeft).toBe(0)
+    const sideways = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: 120 })
+    track.dispatchEvent(sideways)
+    expect(sideways.defaultPrevented).toBe(true)
+    expect(body.scrollLeft).toBe(120)
   })
 
   it('계획 · LOB 요약 머리는 붙이지 않는다(이 줄의 답 범위 밖)', () => {
