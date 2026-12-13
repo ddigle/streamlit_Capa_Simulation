@@ -186,6 +186,51 @@ describe('Admin 왼쪽 목록 + 작업 면', () => {
     expect((view.getByLabelText('알려 줄 한 줄') as HTMLTextAreaElement).value).toBe('배포확인 판 1')
   })
 
+  it('DB 동기화가 서는 서버는 5초마다 진단을 다시 읽어 목록 둘째 줄 판정을 고친다 — 다른 회차가 저장한 뒤 낡은 초록이 남지 않게', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const served: Served = { sync: SYNC_SECTION }
+      serve(served)
+      const view = mount()
+      const row = () => view.container.querySelector('[data-key="admin_list_DB 동기화"]') as HTMLElement | null
+      await waitFor(() => expect(row()?.querySelector('.adm-list-verdict')?.textContent).toBe('올릴 것 없음 · CI/CD 눌러도 됨'))
+      // 다른 회차가 저장해 올릴 것이 생겼다 — 지금 앱은 5초 프래그먼트가 제목 배지를 고친다(REFRESH_SECONDS).
+      served.sync = { ...SYNC_SECTION, title: 'DB 동기화 · 올릴 것 있음', verdict: '올릴 것 있음 · 기다리세요', tone: 'wait' }
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000)
+      })
+      await waitFor(() => expect(row()?.querySelector('.adm-list-verdict')?.textContent).toBe('올릴 것 있음 · 기다리세요'))
+      expect(row()?.querySelector('.adm-dot')?.getAttribute('data-tone')).toBe('wait')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('DB 동기화가 없는 서버는 진단을 주기로 다시 읽지 않고, 동기화 · 자동 로그인 · 모듈 상태 줄은 고를 때 다시 읽는다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const reads = serve()
+      const view = mount()
+      await waitFor(() => expect(rows(view)).toHaveLength(9))
+      const count = () => reads.filter((url) => url === '/admin/diag').length
+      const first = count()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000)
+      })
+      expect(count()).toBe(first)
+    } finally {
+      vi.useRealTimers()
+    }
+    cleanup()
+    const reads = serve({ sync: { ...SYNC_SECTION } })
+    const view = mount()
+    await waitFor(() => expect(rows(view)).toContain('DB 동기화'))
+    const count = () => reads.filter((url) => url === '/admin/diag').length
+    const before = count()
+    fireEvent.click(view.container.querySelector('[data-key="admin_list_DB 동기화"]') as HTMLElement)
+    await waitFor(() => expect(count()).toBe(before + 1))
+  })
+
   it('알림 「그 화면으로」 대상(start_check · object_sync)이 오면 그 줄을 고르고 대상 칸을 비운다', async () => {
     serve({ start: START_SECTION, sync: SYNC_SECTION })
     const view = mount()

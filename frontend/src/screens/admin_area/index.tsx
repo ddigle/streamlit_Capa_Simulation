@@ -317,7 +317,8 @@ export default function AdminArea() {
   }, [active, seen, setSeen])
 
   // 고를 때마다 다시 읽는 면(지금 펼침은 연 회차마다 다시 짓는다) — 시작 점검 · 배포 확인은 이 프로세스의 지금 값, 통합인증은 사건 고리 ·
-  // 누계, 접속 명단은 명단 판. 이미 읽는 중이면 그 읽기를 쓴다.
+  // 누계, 접속 명단은 명단 판, 동기화 · 자동 로그인 · 모듈 상태는 진단 한 벌(목록 둘째 줄 판정도 함께). 이미 읽는 중이면 그 읽기를 쓴다.
+  const { refetch: refetchDiag } = diag
   const { refetch: refetchStart } = startQuery
   const { refetch: refetchDeploy } = deployQuery
   const { refetch: refetchSso } = ssoQuery
@@ -333,7 +334,8 @@ export default function AdminArea() {
     else if (active === ACCESS) void refetchAccess(again)
     else if (active === SETTING_HISTORY) void refetchHistory(again)
     else if (active === HANDOFF) void refetchHandoff(again)
-  }, [active, open, refetchStart, refetchDeploy, refetchSso, refetchAccess, refetchHistory, refetchHandoff])
+    else if (active === SYNC || active === LOGIN || active === MODULES) void refetchDiag(again)
+  }, [active, open, refetchStart, refetchDeploy, refetchSso, refetchAccess, refetchHistory, refetchHandoff, refetchDiag])
 
   // 고른 줄의 알림만 껍데기에 알린다(닫힌 줄은 그 회차에 알리지 않음). 공통 셋(AD-02 · AD-03 · MO-01)은 어느 줄에서나 낸다.
   useEffect(() => {

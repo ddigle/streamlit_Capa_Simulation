@@ -58,10 +58,14 @@ DEPLOY_CHECK_BLOCK: Final = f"{VIEW}/deploy_check"
 ICON: Final = "rocket_launch"
 API_PATH: Final = "/api/v1/"
 # 「화면 응답」 표본 밖 창구 — 보이는 화면 받기가 길어지는 동안 화면이 짧게 거듭 묻는 진단 · 표지
-# 읽기: 줄 차례(`heavy_gate.LINE_PATH` — 머리 띠 QueueMark, 1초마다)와 HOME 계산 단계
-# (`home_view` 의 `…/progress` — 120ms 마다). 사람이 누른 요청(칩 누름 확인 · 자리 상자 등)은 센다.
-# 묶음 앞머리까지 붙인 온 경로다(이 거름은 호스트 쪽 — 시험이 두 경로를 맞댄다).
-UNTIMED_PATHS: Final = frozenset({f"{API_PATH}gate/line", f"{API_PATH}views/home/progress"})
+# 읽기: 줄 차례(`heavy_gate.LINE_PATH` — 머리 띠 QueueMark, 1초마다) · HOME 계산 단계
+# (`home_view` 의 `…/progress` — 120ms 마다) · Admin 진단(`admin_diag` 의 `/admin/diag` —
+# 「DB 동기화」 가 서는 서버에서 5초마다, 지금 앱이 펼침 프래그먼트만 도는 회차를 세지 않는 것과
+# 같다). 사람이 누른 요청(칩 누름 확인 · 자리 상자 등)은 센다. 묶음 앞머리까지 붙인 온 경로다(이
+# 거름은 호스트 쪽 — 시험이 경로를 맞댄다).
+UNTIMED_PATHS: Final = frozenset(
+    {f"{API_PATH}gate/line", f"{API_PATH}views/home/progress", f"{API_PATH}admin/diag"}
+)
 # 「탭」 칸 — 이 시간 안에 창구를 부른 탭(지금 앱 「연결된 세션」 의 짝).
 TAB_WINDOW_SECONDS: Final = 300.0
 TAB_MEMORY_LIMIT: Final = 2048
