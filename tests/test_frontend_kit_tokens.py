@@ -1,0 +1,60 @@
+# Purpose: 공통 부품 바탕 토큰(--t-*) 생성물이 원천과 같고 범위 안에만 서는지 지킨다.
+
+"""부품 토큰 그물(docs/react/kit.md 1장).
+
+- 생성물(`frontend/src/tokens/gen/kit-<방향>.css`)은 원천
+  (`frontend/src/tokens/kit/<방향>.json`)을 메모리에서 다시 뽑은 바이트와 같다.
+- 밝음 · 어둠, 촘촘(work) · 덜(view)은 같은 이름 벌을 갖는다 — 한쪽에만 있는
+  이름은 테마나 밀도를 바꾸면 앞 값이 남는다.
+- 모든 규칙은 `[data-kit-theme="<방향>"]` 범위 안이다 — 그 표지를 달지 않은 지금
+  화면은 바뀌지 않는다.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+
+import export_kit_tokens as export  # noqa: E402
+
+_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+_DECLARATION = re.compile(r"(--[A-Za-z0-9-]+)\s*:")
+
+
+def _rules(css: str) -> list[tuple[str, set[str]]]:
+    body = re.sub(r"/\*[\s\S]*?\*/", "", css)
+    return [(head.strip(), set(_DECLARATION.findall(decls))) for head, decls in _RULE.findall(body)]
+
+
+def test_the_generated_files_are_the_generators_output() -> None:
+    outputs = export.render()
+    assert outputs, "원천 JSON 이 없다(frontend/src/tokens/kit)"
+    for name, text in outputs.items():
+        path = export.OUT_DIR / name
+        assert path.is_file(), f"{name} 이 없다 — python scripts/export_kit_tokens.py"
+        assert path.read_text(encoding="utf-8") == text, (
+            f"{name} 가 원천과 다르다 — python scripts/export_kit_tokens.py"
+        )
+
+
+def test_light_dark_and_both_densities_carry_the_same_names() -> None:
+    for name, data in export.sources().items():
+        assert set(data["light"]) == set(data["dark"]), name
+        density = data["density"]
+        assert set(density) == set(export.DENSITIES), name
+        assert set(density["work"]) == set(density["view"]), name
+        names = [*data["base"], *data["light"], *density["work"]]
+        assert all(item.startswith("--t-") for item in names), name
+
+
+def test_every_rule_stays_inside_the_kit_theme_scope() -> None:
+    for name, text in export.render().items():
+        theme = name.removeprefix("kit-").removesuffix(".css")
+        scope = f'[data-kit-theme="{theme}"]'
+        for head, _decls in _rules(text):
+            for selector in head.split(","):
+                assert scope in selector.strip(), f"{name}: 범위 밖 규칙 {selector.strip()!r}"
