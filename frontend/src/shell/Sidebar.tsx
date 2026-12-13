@@ -12,6 +12,7 @@ import { Help } from '../ui/controls.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { Tipped } from '../ui/Tip.tsx'
 import { ModuleBox } from '../screens/internal_modules/ModuleBox.tsx'
+import { CommunityBox } from '../screens/community/CommunityBox.tsx'
 import { BrandLabel } from './intro/BrandLabel.tsx'
 import { watchPageBox } from './pageBoxReveal.ts'
 
@@ -256,6 +257,8 @@ export function Sidebar(props: {
       })}
       {/* 모듈 상자 — 켜진 모듈이 있을 때만 그룹 상자 끝에 선다(지금 navigation 의 모듈 그룹). */}
       <ModuleBox active={active} onGo={onGo} />
+      {/* 커뮤니티 상자 — 상태 창구가 켜짐일 때만 모듈 상자 뒤에 선다(껍데기 목록 밖). */}
+      <CommunityBox active={active} onGo={onGo} />
       <div className="capa-sidebar-conditions" data-shown={showConditions || undefined}>
         {showConditions ? (
           <div className="capa-section-title" data-key="sidebar_section_conditions">
