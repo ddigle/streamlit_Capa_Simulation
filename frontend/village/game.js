@@ -777,7 +777,13 @@ function onPeers(ch) {
   }
   UI.people();
 }
-function forgetHeard() { const now = Date.now(); for (const [k, t] of NET.heard) if (now - t > 120000) NET.heard.delete(k); }
+// 들은 말은 2분 뒤 잊되, 남아 있는 이웃의 지금 상태가 아직 그 말을 싣고 있으면 잊지 않는다
+// (손을 놓은 이웃의 지난 말이 오래 숨었다 돌아온 뒤 다시 보이지 않게)
+function forgetHeard() {
+  const now = Date.now(), carried = new Set();
+  for (const e of NET.peers.values()) if (e.p && e.p.sy) for (const s of e.p.sy) carried.add(e.key + '|' + s.i);
+  for (const [k, t] of NET.heard) if (now - t > 120000 && !carried.has(k)) NET.heard.delete(k);
+}
 // 나: 사람 열쇠(by) · 아이디 · 우편함 번호는 다시 붙을 때마다 다시 읽는다(허브가 다시 뜨면 바뀔 수 있다)
 function syncMe() {
   const m = bridgeCall(() => BRIDGE.me(), null); if (!m || typeof m !== 'object') return;
