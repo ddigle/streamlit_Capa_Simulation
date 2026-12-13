@@ -258,6 +258,22 @@ def test_the_list_rows_of_modules_and_login_carry_their_words_and_tones(
     assert admin_diag.bdq_verdict(stopped) == ("멈춤", "bad")
 
 
+def test_the_login_section_carries_the_current_screen_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """자동 로그인 칸 title 은 지금 화면 이름 `BDQ_LOGIN_LABEL`(「BDQ 자동 로그인」 — 알림 AD-10 ·
+    AD-23 이 가리키는 이름)."""
+    from capa_simulation.api import admin_diag, admin_walls
+    from capa_simulation.io import bdq_login, bdq_login_store
+    from capa_simulation.io.container_start_report import BDQ_LOGIN_LABEL
+
+    monkeypatch.setattr(bdq_login_store, "availability", lambda: None)
+    monkeypatch.setattr(admin_walls, "real_developer", lambda: True)
+    monkeypatch.setattr(bdq_login, "status", lambda: None)
+    section = admin_diag.bdq_section()
+    assert section["visible"] and section["title"] == BDQ_LOGIN_LABEL == "BDQ 자동 로그인"
+
+
 # --------------------------------------------------------------------------- 내려받기
 def test_downloads_are_the_service_bytes(host: Any) -> None:
     from capa_simulation.persistence.cache import (

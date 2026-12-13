@@ -187,6 +187,40 @@ def test_an_unreadable_report_is_its_own_branch(
     assert "steps" not in shown
 
 
+@pytest.mark.parametrize(
+    ("verdict", "tone"),
+    [("모두 정상", "ok"), ("건너뜀 있음", "wait"), ("실패 있음", "bad")],
+)
+def test_the_list_row_carries_the_title_verdict_and_its_tone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verdict: str, tone: str
+) -> None:
+    """Admin 목록 줄 둘째 줄(보드 답 D4-A) — 펼침 제목 끝 판정 낱말 그대로와 그 점(정상 · 건너뜀
+    볼 것 · 실패)."""
+    from capa_simulation.components import container_start_check as screen
+
+    _write_report(tmp_path, monkeypatch, json.dumps(REPORT, ensure_ascii=False))
+    monkeypatch.setattr(screen, "start_verdict", lambda _report: verdict)
+
+    shown = _section(_app())
+
+    assert shown["title"] == f"서버 시작 점검 · {verdict}"
+    assert (shown["verdict"], shown["tone"]) == (verdict, tone)
+
+
+def test_a_report_that_cannot_be_read_is_a_bad_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """결과 파일을 못 읽음 · 결과 없음은 목록 줄도 그 제목 끝 낱말과 bad 점."""
+    _write_report(tmp_path, monkeypatch, "{ 반쯤 쓰다 끊긴 글")
+    shown = _section(_app())
+    assert (shown["verdict"], shown["tone"]) == ("결과 파일을 읽지 못함", "bad")
+
+    monkeypatch.setattr(settings, "CONTAINER_START_REPORT_PATH", tmp_path / "absent.json")
+    monkeypatch.setenv(CD_ONLY_ENVIRONMENT[0], "demo-value")
+    shown = _section(_app())
+    assert (shown["verdict"], shown["tone"]) == ("결과 없음", "bad")
+
+
 def test_a_cd_server_without_a_report_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(CD_ONLY_ENVIRONMENT[0], "demo-value")
 
