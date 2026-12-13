@@ -1,0 +1,293 @@
+# Purpose: 커뮤니티 창구의 경로 차례 · 끄개 · 문지기 · 열람 등급 · ws 말 차례를 새 서버로 본다.
+
+"""커뮤니티 경로(`api/community.py`)를 새 서버 앱(`host.create_host`)에 그대로 꽂아 부른다.
+
+- 경로 차례: 창구 묶음 `Mount(API_PREFIX)` 앞 — 묶음이 websocket 을 받기 전에 닫지 않는다. 모르는
+  하위 주소는 창구 묶음의 JSON 404 로 떨어진다.
+- 끄개 꺼짐: http 넷 404 `off`, ws 받기 전 닫힘(1008).
+- 꺼짐(개발): 출처(Origin == Host)를 허브가 직접 본다. 쓰기는 탭 표지(`WriteMarkGate`)도 지난다.
+- 켜짐(`web_sso_support.plugged` · `start_operational`): 로그인 없는 http 401 · ws 받기 전 닫힘 ·
+  탭 표지 없는 POST 403, 열람 등급도 들어온다. loginid 는 어느 답에도 없다. ws 말 차례 · refuse
+  4001 · moved 4002.
+- 거듭 묻는 경로(상태 · 폴링)는 「화면 응답」 부하 표본에 들지 않는다.
+
+이 창구는 창구 묶음(`api_app`) 밖이라 등급 그물(`test_web_route_grade_net`)이 훑지 않는다 — 등급
+(모두 들어옴)은 이 시험이 지킨다.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from asgi_driver import AsgiResponse, http, websocket_connect
+from community_support import (
+    SAME_ORIGIN,
+    TAB,
+    WRITE,
+    Clock,
+    Guest,
+    device,
+    join_say,
+    run,
+    settle,
+)
+from grade_support import GRADE_ACCOUNTS
+from sso_support import PUBLIC_URL
+from starlette.routing import Mount
+from web_sso_support import api_headers, plugged, session_cookie, start_operational, write_www
+
+from capa_simulation import load_metrics
+from capa_simulation.api import community, host
+from capa_simulation.api.app import API_PREFIX
+from capa_simulation.auth import grades
+
+C = community
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch: pytest.MonkeyPatch) -> Iterator[Clock]:
+    monkeypatch.delenv(C.COMMUNITY_SWITCH_ENV, raising=False)
+    ticking = Clock()
+    C.reset(clock=ticking, autotick=False)
+    yield ticking
+    C.reset()
+
+
+@pytest.fixture
+def app(tmp_path: Path) -> Any:
+    return host.create_host(write_www(tmp_path / "www"))
+
+
+def _body(response: AsgiResponse) -> dict[str, Any]:
+    assert response.header("x-capa-api") == "1", response.headers
+    assert response.header("cache-control") == "no-store"
+    return dict(json.loads(response.text))
+
+
+def _post(app: Any, path: str, body: object, headers: dict[str, str]) -> AsgiResponse:
+    return http(app, "POST", path, headers=headers, body=json.dumps(body).encode("utf-8"))
+
+
+def _join_body(name: str, index: int) -> dict[str, Any]:
+    return {"name": name, "key": device(index), "via": "poll", "fellback": True}
+
+
+# --------------------------------------------------------------------------- 경로 차례
+def test_the_community_routes_stand_before_the_api_mount(app: Any) -> None:
+    paths = [getattr(route, "path", None) for route in app.router.routes]
+    mount = next(
+        index
+        for index, route in enumerate(app.router.routes)
+        if isinstance(route, Mount) and route.path == API_PREFIX
+    )
+    for path in (C.STATUS_PATH, C.JOIN_PATH, C.SYNC_PATH, C.LEAVE_PATH, C.SOCKET_PATH):
+        assert paths.index(path) < mount, path
+    assert websocket_connect(app, C.SOCKET_PATH, headers=SAME_ORIGIN) == "accepted"
+    lost = http(app, "GET", f"{C.BASE_PATH}/nothing")
+    assert lost.status == 404 and _body(lost)["error"] == "not_found"
+    status = http(app, "GET", C.STATUS_PATH)
+    data = _body(status)["data"]
+    assert status.status == 200 and data["enabled"] is True and data["online"] == 0
+    refused = http(app, "PUT", C.STATUS_PATH, headers=WRITE)
+    assert refused.status == 405 and _body(refused)["error"] == C.METHOD_REFUSED
+
+
+def test_the_switch_off_answers_404_and_closes_the_socket_before_accept(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(C.COMMUNITY_SWITCH_ENV, "Off")
+    assert not C.community_enabled()
+    answers = [http(app, "GET", C.STATUS_PATH)]
+    for path in (C.JOIN_PATH, C.SYNC_PATH, C.LEAVE_PATH):
+        answers.append(_post(app, path, _join_body("감자", 1), WRITE))
+    for response in answers:
+        assert response.status == 404
+        assert _body(response)["error"] == C.OFF
+    assert websocket_connect(app, C.SOCKET_PATH, headers=SAME_ORIGIN) == ("closed", 1008)
+    monkeypatch.setenv(C.COMMUNITY_SWITCH_ENV, "on")
+    assert C.community_enabled()
+
+
+# --------------------------------------------------------------------------- 꺼짐(개발)
+def test_off_mode_checks_the_origin_itself(app: Any) -> None:
+    for headers in (
+        {"host": SAME_ORIGIN["host"]},
+        {**SAME_ORIGIN, "origin": "http://evil.example"},
+    ):
+        assert websocket_connect(app, C.SOCKET_PATH, headers=headers) == ("closed", 1008)
+    no_origin = {key: value for key, value in WRITE.items() if key != "origin"}
+    refused = _post(app, C.JOIN_PATH, _join_body("감자", 1), no_origin)
+    assert refused.status == 403 and _body(refused)["error"] == C.CROSS_ORIGIN
+    no_tab = {key: value for key, value in WRITE.items() if key != "x-capa-tab"}
+    untabbed = _post(app, C.JOIN_PATH, _join_body("감자", 1), no_tab)
+    assert untabbed.status == 403 and _body(untabbed)["error"] == "cross_origin"
+    bad_key = _post(app, C.JOIN_PATH, {"name": "감자", "key": "short"}, WRITE)
+    assert bad_key.status == 400 and _body(bad_key)["error"] == C.BAD_REQUEST
+
+
+def test_off_mode_poll_round_trip_through_the_server(app: Any) -> None:
+    first = _body(_post(app, C.JOIN_PATH, _join_body("감자", 1), WRITE))["data"]
+    second = _body(_post(app, C.JOIN_PATH, _join_body("고구마", 2), WRITE))["data"]
+    patch = {"session": second["session"], "since": second["v"], "patch": {"x": 3}}
+    assert _post(app, C.SYNC_PATH, patch, WRITE).status == 200
+    seen = _body(
+        _post(app, C.SYNC_PATH, {"session": first["session"], "since": first["v"]}, WRITE)
+    )["data"]
+    assert [peer["name"] for peer in seen["joined"]] == ["고구마"]
+    assert seen["joined"][0]["presence"] == {"x": 3}
+    gone = _post(app, C.LEAVE_PATH, {"session": second["session"]}, WRITE)
+    assert gone.status == 200 and _body(gone)["data"] == {}
+    huge = http(app, "POST", C.SYNC_PATH, headers=WRITE, body=b"{" + b" " * 9000 + b"}")
+    assert huge.status == 413 and _body(huge)["error"] == C.TOO_LARGE
+    broken = http(app, "POST", C.SYNC_PATH, headers=WRITE, body=b'{"since": NaN}')
+    assert broken.status == 400 and _body(broken)["error"] == C.BAD_REQUEST
+
+
+def _runs() -> int:
+    """부하 표본 수(`response_view` 는 5초 기억이라 날 표본을 센다)."""
+    return len(load_metrics._STATE.runs)
+
+
+def test_polling_and_status_stay_out_of_the_response_samples(app: Any) -> None:
+    joined = _body(_post(app, C.JOIN_PATH, _join_body("감자", 1), WRITE))["data"]
+    runs = _runs()
+    for _ in range(5):
+        _post(app, C.SYNC_PATH, {"session": joined["session"], "since": joined["v"]}, WRITE)
+        http(app, "GET", C.STATUS_PATH, headers={"x-capa-tab": TAB})
+    assert _runs() == runs
+    _post(app, C.LEAVE_PATH, {"session": joined["session"]}, WRITE)
+    assert _runs() == runs + 1
+
+
+def test_no_chat_name_or_key_reaches_the_server_log(
+    app: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    line = "비밀 말 한 줄"
+
+    async def scene() -> None:
+        a = await Guest(app, C.SOCKET_PATH, SAME_ORIGIN).open()
+        b = await Guest(app, C.SOCKET_PATH, SAME_ORIGIN).open()
+        await a.say(join_say("감자", 1))
+        await b.say(join_say("고구마", 2))
+        await a.say({"t": "p", "patch": {"sy": [{"i": 1, "m": line, "t": 0}]}})
+        C.current().tick()
+        await settle()
+        assert b.last("peers")["updated"][0]["presence"]["sy"][0]["m"] == line
+        await a.stop()
+        await b.stop()
+
+    run(scene)
+    for secret in (line, "감자", "고구마", device(1), device(2)):
+        assert secret not in caplog.text
+
+
+# --------------------------------------------------------------------------- 켜짐
+@pytest.fixture
+def gated(app: Any, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any]:
+    plugged_app = plugged(app)
+    cfg = start_operational(monkeypatch)
+    return plugged_app, cfg
+
+
+def _socket_headers(cookie: str | None) -> dict[str, str]:
+    headers = {"origin": PUBLIC_URL, "host": "capa.example.invalid"}
+    if cookie is not None:
+        headers["cookie"] = cookie
+    return headers
+
+
+def test_on_mode_refuses_without_login_and_writes_without_the_tab_mark(
+    gated: tuple[Any, Any],
+) -> None:
+    served, cfg = gated
+    status = http(served, "GET", C.STATUS_PATH, headers=api_headers())
+    assert status.status == 401 and _body(status)["error"] == "login_required"
+    anonymous = _post(served, C.JOIN_PATH, {"name": "감자"}, api_headers())
+    assert anonymous.status == 401
+    assert websocket_connect(served, C.SOCKET_PATH, headers=_socket_headers(None)) == (
+        "closed",
+        1008,
+    )
+    cookie = session_cookie(cfg, GRADE_ACCOUNTS[grades.EDITOR])
+    foreign = {**_socket_headers(cookie), "origin": "https://elsewhere.example.invalid"}
+    assert websocket_connect(served, C.SOCKET_PATH, headers=foreign) == ("closed", 1008)
+    untabbed = _post(served, C.JOIN_PATH, {"name": "감자"}, api_headers(cookie, x_capa_tab=None))
+    assert untabbed.status == 403 and _body(untabbed)["error"] == "cross_origin"
+
+
+@pytest.mark.parametrize("grade", grades.GRADES)
+def test_every_grade_comes_in_and_no_loginid_is_sent(gated: tuple[Any, Any], grade: str) -> None:
+    served, cfg = gated
+    account = GRADE_ACCOUNTS[grade]
+    cookie = session_cookie(cfg, account)
+    answer = _post(served, C.JOIN_PATH, {"name": "텃밭지기", "key": device(1)}, api_headers(cookie))
+    assert answer.status == 200, answer.text
+    data = _body(answer)["data"]
+    assert data["me"]["name"] == "텃밭지기"
+    synced = _post(
+        served, C.SYNC_PATH, {"session": data["session"], "since": 0}, api_headers(cookie)
+    )
+    assert synced.status == 200
+    for text in (
+        answer.text,
+        synced.text,
+        http(served, "GET", C.STATUS_PATH, headers=api_headers(cookie)).text,
+    ):
+        assert account not in text
+
+
+def test_on_mode_binds_a_poll_session_to_its_person(gated: tuple[Any, Any]) -> None:
+    served, cfg = gated
+    owner = session_cookie(cfg, GRADE_ACCOUNTS[grades.EDITOR])
+    other = session_cookie(cfg, GRADE_ACCOUNTS[grades.VIEWER])
+    data = _body(_post(served, C.JOIN_PATH, {"name": "감자"}, api_headers(owner)))["data"]
+    stolen = _post(
+        served, C.SYNC_PATH, {"session": data["session"], "since": 0}, api_headers(other)
+    )
+    assert stolen.status == 410 and _body(stolen)["error"] == C.NO_SESSION
+    kept = _post(served, C.LEAVE_PATH, {"session": data["session"]}, api_headers(other))
+    assert kept.status == 200
+    assert json.loads(C.current().status())["online"] == 1
+
+
+def test_on_mode_socket_talk_refuse_and_moved(gated: tuple[Any, Any]) -> None:
+    served, cfg = gated
+    editor = session_cookie(cfg, GRADE_ACCOUNTS[grades.EDITOR])
+    viewer = session_cookie(cfg, GRADE_ACCOUNTS[grades.VIEWER])
+
+    async def scene() -> None:
+        a = await Guest(served, C.SOCKET_PATH, _socket_headers(editor)).open()
+        assert a.accepted
+        # 켜짐에서는 손님 열쇠를 보지 않는다(없어도 · 꼴 밖이어도 문지기 신원).
+        await a.say({"t": "join", "name": "감자", "key": "x", "fellback": False})
+        welcome = a.last("welcome")
+        assert welcome["me"]["name"] == "감자"
+        b = await Guest(served, C.SOCKET_PATH, _socket_headers(viewer)).open()
+        await b.say({"t": "join", "name": "감자", "fellback": False})
+        assert b.last("refuse")["code"] == C.NAME_TAKEN
+        assert b.closed == C.CLOSE_REFUSED
+        c = await Guest(served, C.SOCKET_PATH, _socket_headers(viewer)).open()
+        await c.say({"t": "join", "name": "고구마", "fellback": False})
+        assert [peer["name"] for peer in c.last("welcome")["peers"]] == ["감자"]
+        C.current().tick()
+        await settle()
+        assert [peer["name"] for peer in a.last("peers")["joined"]] == ["고구마"]
+        again = await Guest(served, C.SOCKET_PATH, _socket_headers(editor)).open()
+        await again.say({"t": "join", "name": "감자", "fellback": False})
+        assert a.says()[-1] == {"t": "moved"} and a.closed == C.CLOSE_MOVED
+        assert again.last("welcome")["me"]["by"] == welcome["me"]["by"]
+        for guest in (a, b, c, again):
+            text = json.dumps(guest.says(), ensure_ascii=False)
+            assert GRADE_ACCOUNTS[grades.EDITOR] not in text
+            assert GRADE_ACCOUNTS[grades.VIEWER] not in text
+            await guest.stop()
+
+    run(scene)
+    closes = C.current().snapshot()["closes"]
+    assert closes["4001"] == 1 and closes["4002"] == 1
