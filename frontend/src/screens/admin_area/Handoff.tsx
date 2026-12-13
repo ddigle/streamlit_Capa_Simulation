@@ -48,7 +48,8 @@ async function build(): Promise<Handoff> {
 
 /** 묶음 — 고를 때 · 「다시 짓기」 · 「묶음 복사」 마다 지금 값으로 다시 짓는다(메모리 · 진단 줄은 그 pod 메모리에만 있다). */
 export function useHandoff(enabled: boolean) {
-  return useQuery({ queryKey: HANDOFF_KEY, queryFn: build, enabled, staleTime: 0, retry: false })
+  // 창으로 돌아올 때 다시 짓지 않는다 — 붙여넣고 돌아온 사이 글이 바뀌지 않게(다시 짓기는 고름 · 단추로만).
+  return useQuery({ queryKey: HANDOFF_KEY, queryFn: build, enabled, staleTime: 0, retry: false, refetchOnWindowFocus: false })
 }
 
 function download(text: string, name: string): void {
