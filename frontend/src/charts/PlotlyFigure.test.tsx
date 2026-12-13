@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CHART_TEXT, PlotlyFigure, type ChartPress } from './PlotlyFigure.tsx'
-import type { FigurePayload, PlotlyEngine } from './types.ts'
+import type { ChartPoint, FigurePayload, PlotlyEngine } from './types.ts'
 import { chartReleases } from '../shell/chartRetention.ts'
 
 type Observed = { callback: ResizeObserverCallback; target: Element | null }
@@ -219,6 +219,65 @@ describe('그림 감싸개', () => {
     expect(presses).toHaveLength(1)
     expect(presses[0]!.points[0]).toMatchObject({ curveNumber: 2, pointNumber: 5, x: '27.03' })
     expect(presses[0]!.link).toMatchObject({ process: 'Mold', month: 202703 })
+  })
+
+  it('올림 · 떠남을 넘긴다(올림은 점 꼴 그대로)', async () => {
+    const { engine, handlers } = fakeEngine()
+    const hovered: ChartPoint[][] = []
+    let left = 0
+    render(
+      <PlotlyFigure
+        figure={figure('light')}
+        label="그림"
+        loadEngine={async () => engine}
+        onHover={(points) => hovered.push(points)}
+        onUnhover={() => (left += 1)}
+      />,
+    )
+    await resize(800)
+    handlers.plotly_hover?.({ points: [{ curveNumber: 0, pointIndex: 4, x: 1, y: 72.5, customdata: ['26.12', 'DEMO-공정 A'] }] })
+    expect(hovered).toEqual([[{ curveNumber: 0, pointNumber: 4, x: 1, y: 72.5, customdata: ['26.12', 'DEMO-공정 A'] }]])
+    handlers.plotly_unhover?.({ points: [] })
+    expect(left).toBe(1)
+  })
+
+  it('누름 · 올림 · 떠남 귀는 다시 그린 뒤에도 · 숨겼다 보인 뒤에도 하나씩만 붙는다', async () => {
+    const active: Record<string, ((event: unknown) => void)[]> = {}
+    const engine = {
+      version: '3.7.0',
+      react: vi.fn<(root: HTMLElement & { on?: unknown; removeListener?: unknown }) => Promise<void>>(async (root) => {
+        root.on = (name: string, handler: (event: unknown) => void) => {
+          ;(active[name] ??= []).push(handler)
+        }
+        root.removeListener = (name: string, handler: (event: unknown) => void) => {
+          active[name] = (active[name] ?? []).filter((item) => item !== handler)
+        }
+      }),
+      relayout: vi.fn<(root: HTMLElement) => Promise<void>>(async () => undefined),
+      purge: vi.fn<(root: HTMLElement) => void>(),
+      Plots: { resize: vi.fn<(root: HTMLElement) => Promise<void>>(async () => undefined) },
+    } as unknown as PlotlyEngine & { react: ReturnType<typeof vi.fn> }
+    const hovered: number[] = []
+    const ui = (shown: FigurePayload, mode: 'visible' | 'hidden' = 'visible') => (
+      <Activity mode={mode}>
+        <PlotlyFigure figure={shown} label="그림" loadEngine={async () => engine} onHover={() => hovered.push(1)} onUnhover={() => undefined} />
+      </Activity>
+    )
+    const view = render(ui(figure('light')))
+    await resize(800)
+    view.rerender(ui(figure('dark')))
+    await resize(800)
+    expect(engine.react).toHaveBeenCalledTimes(2)
+    const counts = () => Object.fromEntries(['plotly_click', 'plotly_hover', 'plotly_unhover'].map((name) => [name, active[name]?.length ?? 0]))
+    expect(counts()).toEqual({ plotly_click: 1, plotly_hover: 1, plotly_unhover: 1 })
+    view.rerender(ui(figure('dark'), 'hidden'))
+    await resize(0)
+    expect(counts()).toEqual({ plotly_click: 0, plotly_hover: 0, plotly_unhover: 0 })
+    view.rerender(ui(figure('dark')))
+    await resize(800)
+    expect(counts()).toEqual({ plotly_click: 1, plotly_hover: 1, plotly_unhover: 1 })
+    active.plotly_hover?.[0]?.({ points: [] })
+    expect(hovered).toEqual([1])
   })
 
   it('바깥 틀이 탭을 숨겼다(<Activity hidden>) 다시 보이면 걷지도 다시 짓지도 않고 한 번만 맞추며, 숨은 동안 귀를 뗀다', async () => {
