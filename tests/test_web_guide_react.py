@@ -68,6 +68,15 @@ def test_every_edit_matches_the_source_exactly_once(screen: str) -> None:
         assert old != new and new in shown
 
 
+def test_n1_new_screen_guides_say_undo_as_one_step_back() -> None:
+    """낱말 N-1 — 새 화면 판 Guide 는 한 걸음 거꾸로를 「되돌리기」 로 쓰고 지금 앱 원문은
+    「실행 취소」 그대로다."""
+    assert RENAMED["실행 취소"] == "되돌리기"
+    space = react_guide("space_status", _source("space_status"))
+    assert "`되돌리기` 한 번" in space and "`실행 취소` 한 번" in _source("space_status")
+    assert react_words("**선택** · `실행 취소`") == "**선택** · `되돌리기`"
+
+
 def test_space_guide_tells_the_new_screen_save_row() -> None:
     """Space 새 화면 판 — 「배치 편집」 켜기 자리(저장 줄 왼쪽 끝 · 도면 첫 줄 왼쪽
     끝), 「버리기 ▾」 › 「편집 취소」 · 「모두 버리기」, 화면 고정 중에도 남는 저장 줄
@@ -102,6 +111,20 @@ def test_space_guide_tells_the_new_screen_save_row() -> None:
     )
 
 
+def test_n7_new_screen_guides_say_files_are_taken_and_put() -> None:
+    """낱말 N-7 — 새 화면 판 Guide 는 파일을 「내려받기 · 올리기」 로 쓰고 지금 앱 원문은
+    「다운로드 · 업로드」 그대로다. 「CSV 양식 다운로드」 는 「CSV 양식 내려받기」 이고(「양식
+    다운로드」 로 먼저 갈리지 않음), 이름이 아닌 꼴(「다운로드 양식」)은 「내려받은 양식」 이다."""
+    from capa_simulation.api.react_words import CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL
+
+    assert (CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL) == ("CSV 내려받기", "CSV 양식 내려받기")
+    calc = react_guide("calculation_result", _source("calculation_result"))
+    assert "`CSV 내려받기`" in calc and "`CSV 다운로드`" in _source("calculation_result")
+    assert react_words("「CSV 양식 다운로드」로 다시 받아") == "「CSV 양식 내려받기」로 다시 받아"
+    assert react_words("열이 다운로드 양식과 다릅니다") == "열이 내려받은 양식과 다릅니다"
+    assert react_words("또는 CSV 파일 업로드") == "또는 CSV 파일 올리기"
+
+
 def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
     """새 서버 Guide 창구는 새 화면 판을 글 나무로 내고, 갈아 끼움이 없는 화면은 원문 그대로다.
     지금 앱 Guide(`page_guide`)는 이 판을 읽지 않는다."""
@@ -112,6 +135,17 @@ def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
     assert plain["blocks"] == guide_tree(_source("static_capa"))
     page_guide = (ROOT / "src/capa_simulation/components/page_guide.py").read_text(encoding="utf-8")
     assert "guide_react" not in page_guide
+
+
+def test_n9_new_screen_guides_say_selection_is_cleared() -> None:
+    """낱말 N-9 — 새 화면 판 Guide 는 고른 것을 풂을 「선택 해제」 로 쓰고 지금 앱 원문은
+    「선택 풀기」 그대로다."""
+    sources = {path.stem: path.read_text(encoding="utf-8") for path in GUIDES.glob("*.md")}
+    named = [stem for stem, text in sources.items() if "선택 풀기" in text]
+    assert named
+    for stem in named:
+        assert "선택 해제" in react_guide(stem, sources[stem]), stem
+    assert react_words("**선택 풀기** · Esc") == "**선택 해제** · Esc"
 
 
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:

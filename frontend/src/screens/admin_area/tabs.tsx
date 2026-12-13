@@ -125,7 +125,7 @@ function PasteDialog(props: { paste: Paste; template: string; templateName: stri
             onClick={apply}
             name={`capa_paste_apply_${props.name}`}
           />
-          <LinkButton label={paste.template ?? 'CSV 양식 다운로드'} icon="download" href={props.template} name={`${props.name}_template`} />
+          <LinkButton label={paste.template ?? 'CSV 양식 내려받기'} icon="download" href={props.template} name={`${props.name}_template`} />
         </>
       }
     >
@@ -203,7 +203,7 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
                 <DataTable screen={SCREEN} name="process_rename_available" table={toTable(available, 240)} label="보유 공정" fullscreen={false} />
               </Popover>
             ) : null}
-            <LinkButton href={csv} label="CSV 다운로드" cut=" 다운로드" icon="download" name="admin_area_process_rename_download" />
+            <LinkButton href={csv} label="CSV 내려받기" cut=" 내려받기" icon="download" name="admin_area_process_rename_download" />
             <Button label="Excel 붙여넣기" cut="Excel " icon="content_paste" name="admin_area_process_rename_open_paste" onClick={() => setPasting(true)} />
           </>
         }
@@ -405,7 +405,7 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
           자리만큼(20rem + 120px) 오른쪽을 비운다 — 표 도구 막대는 표 앞 띄움 없이 저장 줄 끝 빈 자리 위에 선다. */}
       <div className="adm-edit-box" data-key="display_order_edit_box">
         <div className="adm-edit-tools" data-key="display_order_edit_tools">
-          <LinkButton href={csv} label="CSV 다운로드" cut=" 다운로드" icon="download" name="display_order_download" />
+          <LinkButton href={csv} label="CSV 내려받기" cut=" 내려받기" icon="download" name="display_order_download" />
           <Button label="Excel 붙여넣기" cut="Excel " icon="content_paste" name="display_order_open_paste" onClick={() => setPasting(true)} />
         </div>
         <div className="adm-form adm-edit-form" data-key="display_order_edit_form">

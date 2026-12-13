@@ -46,12 +46,16 @@ export default function (component) {
   // 쥐게 한다 — 편집은 두 단추를 숨기고 적용 전 변경 수 · 잠긴 까닭을 `edits` 로 알리고 줄의 누름을 사건(`HOST_COMMAND`)으로
   // 받으며, 보기는 첫 줄(층 기준일 줄 · FAB 도구 줄) 왼쪽 끝에 화면이 꽂는 칸(`<slot name="lead">` — 「배치 편집」 켜기)을 둔다.
   // 고정 깃발(`hostLock`)은 「화면 고정」 이 Streamlit 본문 칸 대신 섬 칸(그림자 뿌리 주인)을 품은 스크롤 칸을 굴리고 막게 한다.
+  // 낱말 깃발(`words`)은 한 걸음 거꾸로의 이름 「실행 취소」 를 「되돌리기」 로 쓴다(낱말 표 N-1 — 2026-12-13 보드 D0-WHEN W-WORDS 나).
   const REACT_FLAGS = data.reactFlags && typeof data.reactFlags === 'object' ? data.reactFlags : {}
   const EVEN_GAP = REACT_FLAGS.evenGap === true && !VIEW
   const SELECT_PANE = REACT_FLAGS.selectPane === true && !VIEW && !FAB
   const DISTANCE = REACT_FLAGS.distance === true && !FAB
   const SAVE_ROW = REACT_FLAGS.saveRow === true
   const HOST_LOCK = REACT_FLAGS.hostLock === true
+  const WORDS = REACT_FLAGS.words === true
+  // 한 걸음 거꾸로의 이름 — 도구 줄 단추 · 단축키 판 줄 · 보내기 칩 풍선(지금 앱 「실행 취소」).
+  const UNDO_NAME = WORDS ? '되돌리기' : '실행 취소'
   host.classList.toggle('is-host-save', SAVE_ROW && !VIEW)
   // 블록 글자(배치·미배치 대수, 점유율). epoch 밖이라 같은 epoch 회차에도 새 값으로 다시 쓴다.
   const LINK_STATS = data.linkStats || {}
@@ -439,6 +443,7 @@ export default function (component) {
   const applyButton = q('.sle-apply')
   const resetButton = q('.sle-reset')
   const undoButton = q('.sle-undo')
+  if (WORDS) setText(undoButton, UNDO_NAME)
   const unplaceButton = q('.sle-unplace')
   const areaW = q('.sle-area-w')
   const areaH = q('.sle-area-h')
@@ -2640,13 +2645,14 @@ export default function (component) {
     return Boolean(last) && last.id === id && now - last.at <= DOUBLE_PRESS_MS
   }
   // React 판 켬 깃발 판의 줄(개편 1차 views-35 · 38) — evenGap 이면 「Alt 누른 채 끌기」 줄 글이 정렬선과 같은 간격 붙임을 함께
-  // 끈다고 적고, distance 면 층 화면(vf · ef)에 거리 줄 하나를 더한다(편집은 Alt 줄 다음, 보기는 끝). 깃발이 없으면 `shortcutRows`
-  // 그대로다(지금 앱 판).
+  // 끈다고 적고, distance 면 층 화면(vf · ef)에 거리 줄 하나를 더한다(편집은 Alt 줄 다음, 보기는 끝). words 면 「실행 취소」 줄 글을
+  // 「되돌리기」 로 쓴다(낱말 표 N-1). 깃발이 없으면 `shortcutRows` 그대로다(지금 앱 판).
   const FLAGGED_ALT_TEXT = '정렬선 · 같은 간격에 붙이지 않기'
   const DISTANCE_ROW = ['Alt 누른 채(끌지 않을 때)', '두 호기 사이 거리', 'vf ef']
   function flaggedShortcutRows(screen, flags) {
     const on = flags || {}
-    const rows = shortcutRows(screen).map(([combo, does]) => [combo, on.evenGap && combo === 'Alt 누른 채 끌기' ? FLAGGED_ALT_TEXT : does])
+    const named = (does) => (on.words && does === '실행 취소' ? '되돌리기' : does)
+    const rows = shortcutRows(screen).map(([combo, does]) => [combo, on.evenGap && combo === 'Alt 누른 채 끌기' ? FLAGGED_ALT_TEXT : named(does)])
     if (on.distance && DISTANCE_ROW[2].split(' ').includes(screen)) {
       const at = rows.findIndex((row) => row[0] === 'Alt 누른 채 끌기')
       rows.splice(at < 0 ? rows.length : at + 1, 0, [DISTANCE_ROW[0], DISTANCE_ROW[1]])
@@ -4842,7 +4848,9 @@ export default function (component) {
     chip.append(size)
     if (leaving) {
       chip.classList.add('is-leaving')
-      chip.title = '적용하면 그 층으로 갑니다. 놓여 있던 호기는 같은 좌표·크기로, 미배치였던 호기는 그 층 미배치 칸으로. 되돌리려면 실행 취소.'
+      chip.title = WORDS
+        ? '적용하면 그 층으로 갑니다. 놓여 있던 호기는 같은 좌표·크기로, 미배치였던 호기는 그 층 미배치 칸으로. 「되돌리기」 로 돌아옵니다.'
+        : '적용하면 그 층으로 갑니다. 놓여 있던 호기는 같은 좌표·크기로, 미배치였던 호기는 그 층 미배치 칸으로. 되돌리려면 실행 취소.'
       return chip
     }
     chip.title = lead.group ? `${list.map((m) => m.label).join(', ')} — 함께 놓입니다${list.length >= 2 ? '(범위 안 바둑판)' : ''}` : lead.label
@@ -8869,11 +8877,11 @@ export default function (component) {
     }))
   }
   // React 판 켬 깃발(views-35 · 38) — 켠 판만 Alt 줄 글을 바꾸고 거리 줄을 더한 표로 다시 쓴다(꺼지면 위 지금 판 줄 그대로).
-  if (EVEN_GAP || DISTANCE) {
-    const flaggedKey = `${keysScreen}|${EVEN_GAP ? 'gap' : ''}|${DISTANCE ? 'distance' : ''}`
+  if (EVEN_GAP || DISTANCE || WORDS) {
+    const flaggedKey = `${keysScreen}|${EVEN_GAP ? 'gap' : ''}|${DISTANCE ? 'distance' : ''}|${WORDS ? 'words' : ''}`
     if (keysList.dataset.reform !== flaggedKey) {
       keysList.dataset.reform = flaggedKey
-      keysList.replaceChildren(...flaggedShortcutRows(keysScreen, { evenGap: EVEN_GAP, distance: DISTANCE }).map(([combo, does]) => {
+      keysList.replaceChildren(...flaggedShortcutRows(keysScreen, { evenGap: EVEN_GAP, distance: DISTANCE, words: WORDS }).map(([combo, does]) => {
         const row = document.createElement('li')
         const key = document.createElement('b')
         key.textContent = combo

@@ -93,12 +93,12 @@ def _paste_common() -> dict[str, Any]:
     다운로드」 · 글 칸이 비거나 확인 체크가 꺼진 동안 잠긴 「적용」 의 까닭 풍선 · 창을 연 회차
     알림(`PA-01` — 창 안에 글을 두지 않고 알림창 · Alarm 으로)."""
     from capa_simulation import alerts
+    from capa_simulation.api.react_words import CSV_TEMPLATE_LABEL
     from capa_simulation.components.paste_form import (
         PASTE_CONFIRM_WHY,
         PASTE_EMPTY_WHY,
         PASTE_OPENING_ALERT,
     )
-    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
 
     return {
         "template": CSV_TEMPLATE_LABEL,

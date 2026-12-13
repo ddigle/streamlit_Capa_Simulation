@@ -427,12 +427,9 @@ def conditions_block(ctx: Context, process: dict[str, Any] | None) -> dict[str, 
 
 def texts_block() -> dict[str, Any]:
     """화면 부품 글(단추 · 칸 이름) — 지금 화면 조각의 상수 그대로(결정 4 — 글은 파이썬)."""
+    from capa_simulation.api.react_words import CSV_DOWNLOAD_LABEL
     from capa_simulation.components.process_field import FIELD_LABEL
-    from capa_simulation.components.table_toolbar import (
-        CSV_DOWNLOAD_LABEL,
-        DOWNLOAD_MENU_LABEL,
-        SHEET_XLSX_LABEL,
-    )
+    from capa_simulation.components.table_toolbar import DOWNLOAD_MENU_LABEL, SHEET_XLSX_LABEL
 
     return {
         "download": DOWNLOAD_MENU_LABEL,

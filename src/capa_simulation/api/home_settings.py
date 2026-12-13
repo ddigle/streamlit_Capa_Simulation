@@ -248,12 +248,12 @@ def _conflict(label: str, expected: int, stored: int) -> Exception:
 # --------------------------------------------------------------------------- 화면 글
 def texts() -> dict[str, Any]:
     """화면 글 — 지금 화면 모듈의 상수 · 글자 그대로(결정 4 · 결정 9). 브라우저는 그리기만 한다."""
+    from capa_simulation.api.react_words import CSV_TEMPLATE_LABEL as csv_template_label
     from capa_simulation.components import home_main_cases as cases
     from capa_simulation.components import home_preference as pref
     from capa_simulation.components import home_settings as box
     from capa_simulation.components import past_data_management as past
     from capa_simulation.components import process_group_editor as group
-    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL as csv_template_label
     from capa_simulation.home_state import HOME_SETTINGS_TAB_LABELS
     from capa_simulation.services.key_process import KEY_PROCESS_LIMIT, PRESET_NAME_LIMIT
     from capa_simulation.services.securement_threshold import threshold_range_text

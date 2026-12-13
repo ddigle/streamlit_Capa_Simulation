@@ -58,7 +58,7 @@ describe('Admin Proc Rename · 표시순서 틀 — 지금 st.form · ACTION_ROW
     const box = view.container.querySelector('.adm-edit-box') as HTMLElement
     const tools = box.firstElementChild as HTMLElement
     expect(tools.getAttribute('data-key')).toBe('display_order_edit_tools')
-    expect([...tools.querySelectorAll('a, button')].map((node) => node.querySelector('span:last-child')?.textContent)).toEqual(['CSV 다운로드', 'Excel 붙여넣기'])
+    expect([...tools.querySelectorAll('a, button')].map((node) => node.querySelector('span:last-child')?.textContent)).toEqual(['CSV 내려받기', 'Excel 붙여넣기'])
     expect(tools.nextElementSibling?.classList.contains('adm-edit-form')).toBe(true)
     expect(box.querySelector('form.adm-save-row')?.getAttribute('data-room')).toBe('tools')
     expect(box.querySelector('form.adm-save-row .adm-save-tools')).toBeNull()
