@@ -1,10 +1,12 @@
 /* iX 겉 입힘(규격 ④ 미리 보기 — docs/react/kit.md 2장) — 테마 층 한 곳에서 지금 화면 토큰(--capa-* · --st-*)이 고른 방향 바탕 토큰
-   (--t-* · tokens/gen/kit-ix.css)을 가리키게 한다. 화면마다 덮지 않는다(보드 D2-Q3 가). 범위는 문서 뿌리 표지 [data-kit-theme='ix']
-   (index.html) — 표지를 걷으면 지금 겉 그대로다. 바꾸는 것은 색 · 글꼴 · 모서리 · 단추 꼴 · 입력 칸 꼴뿐이고, 높이 · 간격 · 폭(자리)은
-   지금 값 그대로 둔다(iX 수치는 「하나 더」 수치 표에서 따로 고른다). 그림 색은 서버가 굽고(design/tokens.py) 판정 색(--capa-status-*)은
-   그림과 한 벌이라 여기서 잇지 않는다. 토큰 잇기는 tokens.css 의 :root[data-theme] 와 같은 무게라 그 뒤에 싣는다(main.tsx).
-   꼴 규칙은 범위를 :where() 로 감싸고 원소 이름 하나를 더해 그 부품 바탕 규칙(클래스 하나)보다 한 칸만 무겁게 둔다 — 늦게 실리는 CSS 차례와
-   무관하게 바탕은 이기고, 상태 규칙(강조 · 잠김 · 초점 · 고름 — 클래스 둘 이상)에는 진다. */
+   (--t-* · tokens/gen/kit-ix.css)을 가리키게 한다. 화면마다 덮지 않는다(보드 D2-Q3 가) — 꼴 규칙은 공용 부품 클래스에만 두고, 화면 고유
+   칸 · 단추는 그 화면을 공용 부품으로 옮길 때 따라온다. 범위는 문서 뿌리 표지 [data-kit-theme='ix'](index.html) — 표지를 걷으면 지금 겉
+   그대로다. 바꾸는 것은 색 · 모서리 · 단추 꼴 · 입력 칸 꼴뿐이고, 높이 · 간격 · 폭(자리)은 지금 값 그대로 둔다(iX 수치는 「하나 더」 수치
+   표에서 따로 고른다). 글꼴은 잇지 않는다 — iX 글꼴 파일을 싣기 전에 이름만 바꾸면 대체 글꼴로 그려져 글 폭 · 자리가 바뀐다(글꼴 판은
+   꾸러미를 고른 뒤 따로). 그림 색은 서버가 굽고(design/tokens.py) 판정 색(--capa-status-*)은 그림과 한 벌이라 여기서 잇지 않는다.
+   토큰 잇기는 tokens.css 의 :root[data-theme] 와 같은 무게라 그 뒤에 싣는다(main.tsx).
+   꼴 규칙은 범위를 :where() 로 감싸고 원소 이름 하나를 더해 그 부품 바탕 규칙보다 한 칸만 무겁게 둔다 — 늦게 실리는 CSS 차례와
+   무관하게 바탕은 이기고, 상태 규칙(강조 · 잠김 · 초점 · 고름 — 클래스 하나 더)에는 진다. */
 :root[data-kit-theme='ix'] {
   /* 주 색 */
   --capa-accent: var(--t-brand);
@@ -13,6 +15,14 @@
   --st-sidebar-primary-color: var(--t-brand);
   --capa-nav-active-ring: color-mix(in srgb, var(--t-brand) 14%, transparent);
   --capa-nav-control-tint: color-mix(in srgb, var(--t-brand) 12%, transparent);
+  /* 고른 줄 · 고른 칸 · 시나리오 머리 · 새 줄 면 — 지금 청록 면을 iX 고름 면(보조 단추 누름 면 — 밝음은 iX 고른 줄 청록 20% 를 흰 바탕에
+     겹친 색과 같다)으로. 붙박이 칸 · 겹친 칸 아래가 비치지 않게 불투명한 색만 쓴다. 고르기 줄 고른 칸도 같은 면 한 겹(사이드바 조건 패널의 주 색
+     겹침 위에 다시 겹치지 않게). */
+  --capa-grid-selected-fill: var(--t-btn-secondary-hover);
+  --capa-grid-scenario-head: var(--t-btn-secondary-hover);
+  --capa-grid-new-fill: color-mix(in srgb, var(--t-btn-secondary-hover) 50%, var(--t-layer-1));
+  --capa-segment-checked-background: var(--t-btn-secondary-hover);
+  --capa-space-ring-halo: var(--t-brand);
   /* 글 */
   --capa-text: var(--t-text);
   --capa-text-muted: var(--t-text-2);
@@ -42,16 +52,11 @@
   --st-border-color: var(--t-border-subtle);
   --st-dataframe-border-color: var(--t-grid-line);
   --st-sidebar-border-color: var(--t-border-subtle);
-  /* 알림 — 오류는 위험 칠, 확인은 iX 경고 점 */
+  /* 알림 · 오류 — 오류 글 · 오류 칸 선 · 위험 단추 선은 위험 칠, 확인은 iX 경고 점 */
   --capa-alert-error: var(--t-danger);
+  --capa-grid-error-line: var(--t-danger);
   --capa-alert-check: var(--t-alert-dot);
   --capa-alert-info: var(--t-text-2);
-  /* 글꼴 */
-  --st-font: var(--t-font-sans);
-  --st-heading-font: var(--t-font-sans);
-  --capa-font-family: var(--t-font-sans);
-  --capa-font-family-numeric: var(--t-font-num);
-  --capa-font-family-display: var(--t-font-display);
   /* 모서리 · 그림자 */
   --st-base-radius: var(--t-radius-md);
   --st-sidebar-base-radius: var(--t-radius-md);
@@ -60,8 +65,8 @@
 }
 
 /* 단추 꼴 — iX: 보조는 주 색 테두리 · 주 색 글, 주는 주 색 칠, 셋째는 테두리 없이 주 색 글. 글은 굵게. 높이는 지금 그대로.
-   공용 단추 둘(바깥 틀 .capa-button · 위젯 꼴 .st-button)만 — 화면 고유 단추는 그 화면 갈래를 공용 부품으로 옮길 때 따라온다.
-   테마 단추는 가려는 쪽 팔레트 면 · 글 그대로(제 규칙). */
+   공용 단추 둘(바깥 틀 .capa-button · 위젯 꼴 .st-button)과 공용 고름 띠(.capa-sel-band) 단추 — 화면 고유 단추는 그 화면 갈래를 공용
+   부품으로 옮길 때 따라온다. 테마 단추는 가려는 쪽 팔레트 면 · 글 그대로(제 규칙). */
 :where(:root[data-kit-theme='ix']) :is(a, button).capa-button:where(:not(.capa-theme-button)),
 :where(:root[data-kit-theme='ix']) button.st-button {
   border-color: var(--t-btn-secondary-border);
@@ -102,17 +107,34 @@
   border-color: var(--t-border-subtle);
   color: var(--t-text-3);
 }
+/* 고름 띠 단추 — 띠 규칙(.capa-sel-band .capa-button, 클래스 둘)보다 한 칸 무겁게. 굵기는 띠 글 그대로(폭이 바뀌지 않게). 지우기 단추 ·
+   위험 단추는 제 규칙(위험 선 · 글은 오류 선 토큰 — 위험 칠). */
+:where(:root[data-kit-theme='ix']) .capa-sel-band button.capa-button:where(:not(.capa-sel-band-clear, [data-danger])) {
+  border-color: var(--t-btn-secondary-border);
+  color: var(--t-btn-secondary-text);
+}
+:where(:root[data-kit-theme='ix']) .capa-sel-band button.capa-button:where(:not(.capa-sel-band-clear, [data-danger])):hover:not(:disabled) {
+  background: var(--t-btn-secondary-hover);
+}
 
 /* 입력 칸 꼴 — iX: 칸 바탕 칠 · 옅은 테두리 · 아래 선만 진하게(보드 D7-LINES ④) · 모서리 작게. 높이 · 안 여백은 지금 그대로.
-   공용 칸 넷(글 칸 · 글 상자 · 고르기 상자 · 사이드바 조회 조건 값 칸). */
+   공용 칸(글 칸 · 글 상자 · 고르기 상자 · 사이드바 조회 조건 값 칸 · 지금 앱 꼴 칸과 그 숫자 단추 · 표 찾기 칸). */
 :where(:root[data-kit-theme='ix']) input.st-input,
 :where(:root[data-kit-theme='ix']) textarea.st-textarea,
 :where(:root[data-kit-theme='ix']) button.st-select-button,
-:where(:root[data-kit-theme='ix']) button.capa-condition-field {
+:where(:root[data-kit-theme='ix']) button.capa-condition-field,
+:where(:root[data-kit-theme='ix']) :is(input, select, textarea).stl-input,
+:where(:root[data-kit-theme='ix']) button.stl-number-step,
+:where(:root[data-kit-theme='ix']) input.cg-tb-q {
   border-color: var(--t-field-border);
   border-bottom-color: var(--t-field-bottom);
   border-radius: var(--t-field-radius);
   background: var(--t-field);
+}
+
+/* 옆 차례 충족 점 — 어둠은 iX 확보 색(부족 점보다 옅게). 밝음은 테두리 진한 색 잇기 그대로. */
+:where(:root[data-kit-theme='ix'][data-theme='dark']) span.capa-rail-dot:where(:not([data-status='shortage'])) {
+  background: var(--t-status-secure);
 }
 
 /* 표 머리 — iX: 머리 바탕은 표 바탕(토큰 잇기), 글은 본문 글 색, 아래 선은 머리 밑줄. */

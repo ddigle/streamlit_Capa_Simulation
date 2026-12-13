@@ -179,6 +179,57 @@ def test_the_skin_layer_stays_inside_the_root_scope_and_leaves_verdict_colours()
     assert order == sorted(order), "테마 층은 토큰 생성물 뒤에 싣는다"
 
 
+def _skin_values() -> dict[str, str]:
+    """테마 층 뿌리 규칙(`:root[data-kit-theme='ix']` 하나로 된 머리)이 잇는 이름 → 값."""
+    body = re.sub(r"/\*[\s\S]*?\*/", "", SKIN.read_text(encoding="utf-8"))
+    values: dict[str, str] = {}
+    for head, decls in _RULE.findall(body):
+        if ":root[data-kit-theme='ix']" not in [part.strip() for part in _top_level(head)]:
+            continue
+        for name, value in re.findall(r"(--[A-Za-z0-9-]+)\s*:\s*([^;]+);", decls):
+            values[name] = value.strip()
+    return values
+
+
+def test_the_skin_layer_leaves_fonts_until_the_font_file_ships() -> None:
+    """글꼴 이름은 잇지 않는다.
+
+    iX 글꼴 파일을 싣기 전에 이름만 바꾸면 대체 글꼴로 그려져 글 폭 · 자리가 바뀐다.
+    """
+    fonts = {"--st-font", "--st-heading-font"}
+    bridged = {
+        name
+        for name in _skin_values()
+        if name in fonts or name.startswith("--capa-font-family") or "font-family" in name
+    }
+    assert not bridged, bridged
+
+
+def test_the_skin_layer_bridges_the_current_accent_family_opaquely() -> None:
+    """지금 주 색(청록) 계열 면 · 선도 iX 로 잇는다 — 한 화면에 두 방향이 섞이지 않게.
+
+    고른 줄 · 새 줄 · 시나리오 머리 · 고른 칸 면은 불투명하게 섞는다
+    (붙박이 칸 · 겹친 칸 아래가 비치지 않게).
+    """
+    values = _skin_values()
+    tokens = (FRONTEND_SRC / "tokens" / "gen" / "tokens.css").read_text(encoding="utf-8")
+    light = tokens[: tokens.index(':root[data-theme="dark"]')]
+    current = dict(re.findall(r"(--capa-[A-Za-z0-9-]+)\s*:\s*([^;]+);", light))
+    accent = current["--capa-accent"].strip().lower()
+    same_as_accent = {name for name, value in current.items() if value.strip().lower() == accent}
+    assert same_as_accent - set(values) == set(), same_as_accent - set(values)
+    fills = (
+        "--capa-grid-selected-fill",
+        "--capa-grid-new-fill",
+        "--capa-grid-scenario-head",
+        "--capa-segment-checked-background",
+    )
+    for name in fills:
+        assert name in values, name
+        assert "transparent" not in values[name], (name, values[name])
+    assert values["--capa-grid-error-line"] == "var(--t-danger)"
+
+
 def test_light_status_tokens_keep_the_current_app_colours() -> None:
     """밝음 판정 색 · 칠한 칸 글은 지금 앱 값(design/tokens.py)이다.
 
