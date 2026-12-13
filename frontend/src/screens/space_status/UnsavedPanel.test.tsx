@@ -96,6 +96,18 @@ describe('Space 저장 줄', () => {
     expect(order).toEqual(['row-toggle', 'capa-space-unsaved-title', 'capa-space-details', 'capa-space-apply', 'capa-space-save', 'capa-space-discard'])
   })
 
+  it('저장할 것이 없으면 켜기 뒤 자리는 글 없이 비고(「저장할 배치 변경 없음」 걷음 — 보드 D7-LINES ③ 가), 생기면 셈 글이 선다', () => {
+    const view = show({ summary: IDLE, edits: EDITS })
+    const row = view.getByTestId('capa-space-unsaved').querySelector('.capa-space-saverow') as HTMLElement
+    expect(row.textContent).not.toContain('저장할 배치 변경 없음')
+    expect(row.querySelector('.st-caption')).toBeNull()
+    expect(row.children[1]?.classList.contains('capa-space-spacer')).toBe(true)
+    // 잠긴 단추의 까닭 풍선(서버 쉬는 글)은 그대로다.
+    expect(pressable(view, 'capa-space-details').disabled).toBe(true)
+    view.again({ summary: SUMMARY, edits: EDITS })
+    expect(view.getByTestId('capa-space-unsaved-title').querySelector('.capa-space-unsaved-text')?.textContent).toBe('저장 안 한 배치 변경 — 호기 배치 1건 · 이름 바꿈 1건')
+  })
+
   it('「화면 고정」 중에도 저장 줄이 도구 줄 · 도면과 한 틀로 남게 줄 뿌리가 섬의 고정 맞춤 자리 표지를 단다(D6-BULK ① 가)', () => {
     const view = show({ edits: EDITS })
     expect(view.getByTestId('capa-space-unsaved').hasAttribute('data-space-lock-frame')).toBe(true)

@@ -1,6 +1,6 @@
 // Purpose: Space 저장 줄 — 「배치 편집」 켜기 · 건수 · 「변경 내용」 팝오버(메모 · 저장자 · 바뀐 호기 · 이름 바꿈) · 「적용」 · 「배치 저장」 · 「버리기 ▾」 한 줄.
 // 줄은 배치 편집 중이거나 저장할 배치 변경이 있을 때 선다(켜기는 줄 왼쪽 끝). 배치 편집 중에 저장할 변경이
-// 없으면 같은 줄을 잠근 채 세운다(첫 적용에 도면이 밀리지 않게 — UI-PRF-03). 「적용」 · 「편집 취소」 는 편집기(섬)의 숨은 두 단추를 누르고
+// 없으면 같은 줄을 잠근 채 세우고 켜기 뒤 글 자리는 비운다(첫 적용에 도면이 밀리지 않게 — UI-PRF-03, 빈 자리 — D7-LINES ③ 가). 「적용」 · 「편집 취소」 는 편집기(섬)의 숨은 두 단추를 누르고
 // 잠김은 섬이 알린 적용 전 상태(`edits`)를 따른다. 칠한 단추는 다음 걸음 하나(적용 전 변경이 있으면 「적용」, 아니면 「배치 저장」).
 // 글은 서버(`api.space_draft.summary`)와 섬이 짓는다. 지금 화면 `_render_unsaved_layout_panel` · `_render_idle_save_row`.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -118,10 +118,9 @@ export function UnsavedPanel(props: {
             </span>
           </p>
         ) : (
-          <>
-            {idle ? <StCaption icon="edit_note" text={idle.mark} /> : null}
-            <span className="capa-space-spacer" />
-          </>
+          // 저장할 것이 없으면 그 자리는 비운다 — 「저장할 배치 변경 없음」 글을 세우지 않는다(보드 D7-LINES ③ 가). 잠긴 단추의 까닭은 각
+          // 단추 풍선(서버 쉬는 글)이 말한다.
+          <span className="capa-space-spacer" />
         )}
         <StPopover
           label="변경 내용"
