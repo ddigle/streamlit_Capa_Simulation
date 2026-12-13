@@ -411,6 +411,7 @@ export function DialogBox(props: BoxProps) {
       </dialog>
     )
   }
+  // 팝업은 늘 촘촘(원칙 문서 3장 화면 종류 표 — 보는 화면 안에서 열려도) — 밀도 표지가 덩이 사이 · 상자 안 여백을 그 값으로 읽게 한다.
   return (
     <dialog
       ref={(node) => {
@@ -418,6 +419,7 @@ export function DialogBox(props: BoxProps) {
         if (dialogRef) dialogRef.current = node
       }}
       {...box}
+      data-density="work"
       aria-labelledby={titleId}
       onClose={onClose}
       onCancel={onCancel}

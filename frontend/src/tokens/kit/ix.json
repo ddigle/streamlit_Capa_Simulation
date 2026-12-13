@@ -12,7 +12,7 @@
     "google": "Noto+Sans+KR:wght@400;500;700",
     "ship": "Siemens Sans 는 Siemens 사용 조건이 있어 실을 수 없음 — Noto Sans KR 또는 Pretendard 글꼴 파일을 앱에 함께 싣는다(바깥 글꼴 서버 안 씀)"
   },
-  "note": "공통 부품 규격(docs/react/kit.md) 바탕 토큰 — 디자인 방향 보드 D1-DIR 에서 고른 iX 의 값 그대로(그 보드 그림이 쓴 한 벌). 밀도 work = 촘촘(일하는 화면 · 팝업 · 사이드바), view = 덜(보는 화면). 수치는 제안 값 — 「하나 더」 확인 전.",
+  "note": "공통 부품 규격(docs/react/kit.md) 바탕 토큰 — 디자인 방향 보드 D1-DIR 에서 고른 iX 의 값 그대로(그 보드 그림이 쓴 한 벌). 밀도 work = 촘촘(일하는 화면 · 팝업 · 사이드바), view = 덜(보는 화면). 수치는 「하나 더」 보드 MA-NUM 답(권하는 값 — 간격 계단 2 · 4 · 8 · 12 · 16 · 24 · 32 · 48) — 팝업 안쪽 14 는 사용자 값.",
   "base": {
     "--t-font-sans": "'Noto Sans KR', Arial, Helvetica, sans-serif",
     "--t-font-num": "'Noto Sans KR', Arial, Helvetica, sans-serif",
@@ -37,6 +37,7 @@
     "--t-sp-5": "16px",
     "--t-sp-6": "24px",
     "--t-sp-7": "32px",
+    "--t-sp-8": "48px",
     "--t-radius-sm": "2px",
     "--t-radius-md": "4px",
     "--t-radius-lg": "4px",
@@ -126,7 +127,7 @@
     "--t-tab-pad-x": "24px",
     "--t-toolbar-h": "40px",
     "--t-toolbar-gap": "8px",
-    "--t-dialog-pad": "8px"
+    "--t-dialog-pad": "14px"
   },
   "density": {
     "work": {
@@ -143,7 +144,7 @@
       "--t-tab-pad-x": "24px",
       "--t-toolbar-h": "40px",
       "--t-toolbar-gap": "8px",
-      "--t-dialog-pad": "8px",
+      "--t-dialog-pad": "14px",
       "--t-gap-block": "8px",
       "--t-pad-box": "12px"
     },
@@ -161,7 +162,7 @@
       "--t-tab-pad-x": "24px",
       "--t-toolbar-h": "40px",
       "--t-toolbar-gap": "8px",
-      "--t-dialog-pad": "8px",
+      "--t-dialog-pad": "14px",
       "--t-gap-block": "12px",
       "--t-pad-box": "16px"
     }

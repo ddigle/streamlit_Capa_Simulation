@@ -24,6 +24,7 @@
   --t-sp-5: 16px;
   --t-sp-6: 24px;
   --t-sp-7: 32px;
+  --t-sp-8: 48px;
   --t-radius-sm: 2px;
   --t-radius-md: 4px;
   --t-radius-lg: 4px;
@@ -113,7 +114,7 @@
   --t-tab-pad-x: 24px;
   --t-toolbar-h: 40px;
   --t-toolbar-gap: 8px;
-  --t-dialog-pad: 8px;
+  --t-dialog-pad: 14px;
   --t-bg: #ffffff;
   --t-layer-1: #ffffff;
   --t-layer-2: #eff0f1;
@@ -341,7 +342,7 @@
   --t-tab-pad-x: 24px;
   --t-toolbar-h: 40px;
   --t-toolbar-gap: 8px;
-  --t-dialog-pad: 8px;
+  --t-dialog-pad: 14px;
   --t-gap-block: 8px;
   --t-pad-box: 12px;
 }
@@ -361,7 +362,7 @@
   --t-tab-pad-x: 24px;
   --t-toolbar-h: 40px;
   --t-toolbar-gap: 8px;
-  --t-dialog-pad: 8px;
+  --t-dialog-pad: 14px;
   --t-gap-block: 12px;
   --t-pad-box: 16px;
 }
