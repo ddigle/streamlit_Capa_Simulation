@@ -1,4 +1,4 @@
-// Purpose: 공용 읽기 표(DataTable) 머리 줄 페이지 붙임 — pageHead 를 켠 내용 높이 표만 머리 줄이 탭 줄 밑에 붙고 굴림 거리 · 머리 높이를 재며(Static Capa 두 표 — 보드 답 D3-FIT 줄 3), 높이 상한 표 · 켜지 않은 표는 재지 않고 지금처럼 제 그릇 안에서 붙는지 본다.
+// Purpose: 공용 읽기 표(DataTable) 머리 줄 페이지 붙임 — pageHead 를 켠 내용 높이 표만 머리 줄이 탭 줄 밑에 붙고 굴림 거리 · 머리 높이를 재며(Static Capa 두 표 — 보드 답 D3-FIT 줄 3 · Admin 원천 품질 — MA-FIT 줄 9), 높이 상한 표 · 켜지 않은 표는 재지 않고 지금처럼 제 그릇 안에서 붙는지 본다.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { TableBlock } from '../api/types.ts'
@@ -48,7 +48,10 @@ describe('읽기 표 머리 줄 페이지 붙임', () => {
     expect(plain.style.getPropertyValue(PAGEHEAD_HEAD)).toBe('')
   })
 
-  it('Static Capa 두 표가 켠다', () => {
+  it('Static Capa 두 표 · Admin 원천 품질(내용 높이)이 켠다', () => {
     expect(fs.readFileSync(`${src}/screens/static_capa/index.tsx`, 'utf8')).toMatch(/<DataTable[\s\S]*?\n\s+pageHead\n\s+\/>/)
+    const admin = fs.readFileSync(`${src}/screens/admin_area/tabs.tsx`, 'utf8')
+    expect(admin).toContain("const shaped = toTable(table, 'content')")
+    expect(admin).toContain('<DataTable screen={SCREEN} name="source_quality" table={shaped} label="원천 품질" pageHead />')
   })
 })
