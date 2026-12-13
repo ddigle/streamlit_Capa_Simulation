@@ -2,7 +2,10 @@
 // 치수는 서버 덩이(home/layout — home_dimensions · tokens)에서 읽는다.
 // 월 칸 그림 셋(LOB B/N · Top5 막대 · 주요공정 칸 · 상세 B/N 막대)을 누르면 그 공정 · 그 달로 공정 Capa 상세가 열린다.
 // B/N Top 5 는 지금 앱과 같은 세운 막대(서버 그림 함수 하나 — 한 그림에 달이 가로로, 달 칸마다 막대 다섯)이고 막대마다 보이지 않는 단추를 얹어 Tab · Enter 로도 연다(그림 그릇은 고치지 않음).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+// 판을 내리면 가로 손잡이 · 달 머리 줄 · 지금 구획 제목 띠가 탭 줄 밑에 붙는다(보드 답 D3-FIT 줄 1 · D3-BULK 줄 1 — 「Capa LOB 현황」 제목 줄은 굴러감).
+// 달 머리 줄은 그림 안이라 붙일 수 없어, 판이 내려간 동안에만 같은 글(서버 layout.head)로 머리 줄을 위에 다시 세운다(그림 머리 위에 겹침 —
+// 읽기 도구에는 숨김). 그 줄의 가로 자리는 월 칸 가로 자리를 따른다.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { homeCellLink, PlotlyFigure, processDetailHref, type ChartPress, type FigurePayload } from '../../charts/index.ts'
 import { mayOpen } from '../../shell/navigate.ts'
 import type { TableView } from '../../state/home.ts'
@@ -134,9 +137,14 @@ function openProcessDetail(press: ChartPress, toggles: Record<string, boolean>, 
   window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
 }
 
+/** 판을 내렸을 때 위에 다시 세우는 달 머리 줄의 가로 자리 — 월 칸 가로 자리를 그대로 따른다. */
+function follow(strip: HTMLDivElement | null | undefined, left: number): void {
+  if (strip) strip.style.transform = `translateX(${-left}px)`
+}
+
 /** 월 칸 위에 얹은 가로 스크롤바(지금 horizontal_scrollbar — 대상 상자 scrollLeft 를 잡는 얇은 손잡이). 손잡이를 끌거나 길을 누르면
- *  월 칸이 따라가고, 월 칸을 (터치 · 휠로) 옮기면 손잡이가 따라간다. */
-function MonthScroller(props: { layout: BoardLayout; width: number; leading: number; children: ReactNode }) {
+ *  월 칸이 따라가고, 월 칸을 (터치 · 휠로) 옮기면 손잡이가 따라간다. 판을 내리면 손잡이는 위에 붙는다. */
+function MonthScroller(props: { layout: BoardLayout; width: number; leading: number; head?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const canvas = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const [thumb, setThumb] = useState({ left: 0, width: 0 })
@@ -160,8 +168,9 @@ function MonthScroller(props: { layout: BoardLayout; width: number; leading: num
     if (props.width <= 0 || !canvas.current) return
     const start = readScreenValue<number | null>(SCREEN, SCROLL_KEY, null) ?? props.leading * props.layout.month_width
     canvas.current.scrollLeft = start
+    follow(props.head?.current, canvas.current.scrollLeft)
     measure()
-  }, [props.leading, props.layout.month_width, props.width, measure])
+  }, [props.leading, props.layout.month_width, props.width, props.head, measure])
   useEffect(() => {
     const box = canvas.current
     if (!box) return
@@ -214,11 +223,35 @@ function MonthScroller(props: { layout: BoardLayout; width: number; leading: num
         data-key="production_lob_month_scroll"
         onScroll={(event) => {
           writeScreenValue(SCREEN, SCROLL_KEY, event.currentTarget.scrollLeft)
+          follow(props.head?.current, event.currentTarget.scrollLeft)
           measure()
         }}
       >
         <div className="capa-home-month-canvas" style={{ width: props.width }}>
           {props.children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** 판을 내린 동안 탭 줄 밑(손잡이 밑)에 다시 세우는 달 머리 줄 — 글 · 높이 · 글 크기는 그림 머리 줄과 같은 서버 값(layout.head). 판이
+ *  제자리일 때는 숨어 그림 머리가 보이고, 판이 위로 지나가는 동안만 보인다(home.css 스크롤 연동). 그림 머리와 같은 글이라 읽기 도구에는 숨긴다. */
+function StuckHead(props: { layout: BoardLayout; head: NonNullable<BoardLayout['head']>; months: string[]; width: number; strip: RefObject<HTMLDivElement | null> }) {
+  const { layout, head, months, width, strip } = props
+  const cell: CSSProperties = { height: head.height, fontSize: head.font }
+  return (
+    <div className="capa-home-head" aria-hidden="true" data-key="home_lob_stuck_head" style={{ marginTop: layout.scrollbar }}>
+      <div className="capa-home-head-label" style={cell}>
+        {head.label}
+      </div>
+      <div className="capa-home-head-months">
+        <div ref={strip} className="capa-home-head-strip" style={{ width }}>
+          {months.map((month, index) => (
+            <div key={`${month}-${index}`} className="capa-home-head-cell" style={{ ...cell, width: layout.month_width }}>
+              {month}
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -252,6 +285,7 @@ export function HomeBoard(props: {
   views?: { block: TableViewsBlock; lob: TableView; plan: TableView; onChange: (table: 'lob' | 'plan', view: TableView) => void } | undefined
 }) {
   const { layout, sections, figures } = props
+  const headStrip = useRef<HTMLDivElement>(null)
   const width = props.monthLabels.length * layout.month_width
   const band: CSSProperties = { height: layout.title_band }
   const press = (section: HomeSection) => (event: ChartPress) => openProcessDetail(event, props.toggles, section)
@@ -262,6 +296,10 @@ export function HomeBoard(props: {
     ['--home-title-band' as string]: `${layout.title_band}px`,
     ['--home-section-gap' as string]: `${layout.section_gap}px`,
     ['--home-title-sheet-gap' as string]: `${layout.title_sheet_gap}px`,
+    // 판을 내렸을 때 붙는 자리 — 손잡이(scrollbar) 밑에 달 머리 줄(head.height), 그 밑에 구획 제목 띠.
+    ['--home-label' as string]: `${layout.label_width}px`,
+    ['--home-scrollbar' as string]: `${layout.scrollbar}px`,
+    ['--home-head' as string]: `${layout.head?.height ?? 0}px`,
   }
   return (
     <section className="capa-home-panel" data-key="home_dashboard_panel" style={{ gap: layout.panel_gap, ...grid }}>
@@ -284,6 +322,7 @@ export function HomeBoard(props: {
         {props.sheet}
       </SectionTitle>
       <div className="capa-home-board" style={grid}>
+        {layout.head ? <StuckHead layout={layout} head={layout.head} months={props.monthLabels} width={width} strip={headStrip} /> : null}
         <div className="capa-home-labels" data-key="production_lob_label_canvas" style={{ paddingTop: layout.scrollbar }}>
           <PlotlyFigure figure={figures.lobLabels ?? null} label={`${sections.lob} 라벨`} />
           <SectionTitle text={sections.plan_detail} band name="plan_detail_title_row">
@@ -316,7 +355,7 @@ export function HomeBoard(props: {
           <SectionTitle text={sections.bottleneck} band mark={sections.bottleneck_mark} name="bottleneck_title_row" />
           <PlotlyFigure figure={figures.bnLabels ?? null} label={`${sections.bottleneck} 라벨`} />
         </div>
-        <MonthScroller layout={layout} width={width} leading={props.leadingPast}>
+        <MonthScroller layout={layout} width={width} leading={props.leadingPast} head={headStrip}>
           {props.top5Keys?.length ? (
             <div className="capa-home-top5-wrap">
               <PlotlyFigure figure={figures.lobMonths ?? null} label={`${sections.lob} 월`} onPress={press('lob')} />

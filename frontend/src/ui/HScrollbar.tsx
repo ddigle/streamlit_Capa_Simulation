@@ -5,6 +5,8 @@
 // 휠은 큰 쪽 변화량으로 옮긴다, 키는 ← → 80px · PageUp/PageDown 보이는 폭 × 0.8(최소 80) · Home · End. 시작 위치(initialOffsetPx)는 대상
 // 요소마다 한 번만 건다 — 같은 요소가 살아 있으면 사용자가 옮겨 둔 자리를 뺏지 않는다(지금 data-capa-initial-scroll-offset 표지).
 // `inset` 은 대상 안에서 붙박인(sticky) 앞 칸 폭 — 보이는 몫 · 전체 폭에서 함께 빼 손잡이 비율이 지금 막대(달 칸 상자만 잼)와 같다.
+// `passVertical` 을 켜면 세로 휠(Shift 없이 세로 변화가 큰 것)은 막대가 받지 않고 페이지로 넘긴다 — 페이지를 내리는 동안 포인터 밑을 지나는
+// 붙은 막대(필요 단축 일정 카드 머리)가 휠을 가두지 않게(UI-PRF-03). 가로 휠 · Shift+휠은 그대로 막대가 받는다.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import './hscrollbar.css'
 
@@ -58,6 +60,8 @@ export function HScrollbar(props: {
   style?: CSSProperties
   className?: string
   dataKey?: string
+  /** 세로 휠을 페이지로 넘긴다(붙은 막대 — 휠 갇힘 막음). 끄면 지금 막대처럼 세로 휠도 가로로 옮긴다. */
+  passVertical?: boolean
 }) {
   const height = props.height ?? SCROLLBAR_PX
   const inset = props.inset ?? 0
@@ -103,19 +107,21 @@ export function HScrollbar(props: {
     }
   }, [props.target, render, fallbackId])
 
-  // 휠 — 기본 굴림(세로 문서)을 막아야 해서 수동(passive: false)으로 단다.
+  // 휠 — 기본 굴림(세로 문서)을 막아야 해서 수동(passive: false)으로 단다. passVertical 이면 세로 휠은 막지 않고 페이지로 넘긴다.
+  const passVertical = Boolean(props.passVertical)
   useEffect(() => {
     const rail = track.current
     if (!rail) return
     const onWheel = (event: WheelEvent) => {
       const target = props.target.current
       if (!target || target.scrollWidth - target.clientWidth <= 0) return
+      if (passVertical && !event.shiftKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) return
       event.preventDefault()
       scrollTo(target, target.scrollLeft + (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY))
     }
     rail.addEventListener('wheel', onWheel, { passive: false })
     return () => rail.removeEventListener('wheel', onWheel)
-  }, [props.target])
+  }, [props.target, passVertical])
 
   const travel = () => {
     const rail = track.current

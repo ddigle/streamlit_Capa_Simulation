@@ -3,10 +3,13 @@
 // 손수 가로 막대 — 지금 horizontal_scrollbar 와 같은 ui/HScrollbar, 상자 자체 막대는 숨김)에 월 그림. 그림은 서버가 지은 것을 그리기만 한다(결정 4). 지금 보는 달 표지(머리 밑줄 · 열 테두리 ·
 // 그 위 바깥 테두리)는 그림에 굽지 않고 겹쳐 그린다(지금 selected_month_style 과 같은 모양 · 같은 값 — 서버 frame).
 // 가로 위치는 화면 값 칸에 둔다 — 탭을 다녀와도 보던 자리(지금 「열린 탭은 이어 봄」).
+// 판(라벨 칸 + 월 칸)은 일하는 면이라 창 바닥까지 맞추고(ui/fitHeight — 아래 틈 24 · 최소 360, 보드 답 D3-BULK 줄 2) 판 안에서 세로로
+// 굴린다 — 손수 가로 막대는 판 위에 붙어 있다. 판이 내용보다 길면 내용 높이 그대로.
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { PlotlyFigure, type ChartPress } from '../../charts/index.ts'
 import type { FigurePayload } from '../../charts/types.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { useFitHeight } from '../../ui/fitHeight.ts'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import type { Frame } from './api.ts'
 import { fitScroll, SCREEN } from './state.ts'
@@ -49,6 +52,8 @@ export function Canvas(props: {
 }) {
   const { frame } = props
   const scroller = useRef<HTMLDivElement>(null)
+  const board = useRef<HTMLDivElement>(null)
+  const fitted = useFitHeight(board, true)
   const contentWidth = frame.months.length * frame.column_px
   const index = props.month === null ? -1 : frame.months.indexOf(props.month)
 
@@ -73,7 +78,12 @@ export function Canvas(props: {
   }
 
   return (
-    <div className="pcd-canvas" data-key="process_detail_canvas_frame" style={{ ['--pcd-label-px' as string]: `${frame.label_px}px`, ['--pcd-narrow-label-px' as string]: `${frame.narrow_label_px}px` }}>
+    <div
+      ref={board}
+      className="pcd-canvas"
+      data-key="process_detail_canvas_frame"
+      style={{ ['--pcd-label-px' as string]: `${frame.label_px}px`, ['--pcd-narrow-label-px' as string]: `${frame.narrow_label_px}px`, ...(fitted !== null ? { maxHeight: fitted } : {}) }}
+    >
       <div className="pcd-canvas-labels" data-key="process_detail_label_canvas" style={{ paddingTop: frame.scrollbar_px }}>
         <PlotlyFigure figure={props.labels} label="공정 Capa 상세 줄 이름" className="pcd-label-figure" />
       </div>

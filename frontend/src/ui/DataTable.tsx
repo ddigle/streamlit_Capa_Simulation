@@ -15,6 +15,7 @@ import { noteLeft, returnTo } from '../state/returnFocus.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { FindBox } from './FindBox.tsx'
 import { Icon } from './Icon.tsx'
+import { pageHeadCover, usePageHead } from './pageHead.ts'
 import { Markdown } from './Markdown.tsx'
 import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
 import { TipBubble, Tipped, useTip } from './Tip.tsx'
@@ -71,6 +72,8 @@ function measureIndexWidth(cells: readonly Cell[], element: HTMLTableElement | n
 const SEARCH_LABEL = '찾기'
 const CSV_LABEL = 'CSV 내려받기'
 const FULL_LABEL = '전체 화면'
+// 머리 줄 페이지 붙임을 켜지 않은 표 — 굴림 거리를 재지 않는다(pageHead 를 켠 표만).
+const NO_BOX = { current: null }
 const FULL_EXIT_LABEL = '전체 화면 닫기'
 /** 지금 st.dataframe 막대 맨 앞 「Show/hide columns」 · 그 판 맨 위 「Select all」. */
 const COLUMNS_LABEL = '칸 보이기 · 숨기기'
@@ -421,6 +424,11 @@ export function DataTable(props: {
    *  무반응). `rowLinkLabel` 은 줄 이름(읽기 도구). */
   rowLink?: (row: number) => (() => void) | null
   rowLinkLabel?: (row: number) => string
+  /**
+   * 페이지째 구르는 보는 화면의 내용 높이 표 — 머리 줄이 화면 칸 굴림에 맞춰 탭 줄 밑에 붙는다(ui/pageHead · UI-DAT-13 가칭 · 보드 답 D3-FIT
+   * 줄 3). 높이 상한 표 · 전체 화면은 지금처럼 제 그릇 안에서 붙는다(켜도 쓰지 않음).
+   */
+  pageHead?: boolean
 }) {
   const { screen, name, table } = props
   // 줄 링크 속성(원래 줄 차례로) — 돌아올 자리 열쇠 · 갈 곳(표 덩이 links, 없으면 줄 이름 — state/returnFocus).
@@ -530,6 +538,8 @@ export function DataTable(props: {
   // 자기 scrollTop 은 늘 0 이다. 그 표는 창(viewport)에 든 표 몸 띠로 그릴 줄을 고른다(pageRows).
   const ownScroll = maxHeight !== undefined || full
   const pageRows = usePageRows(scroller, virtual && !ownScroll, headPx, rowPx)
+  const pageHead = Boolean(props.pageHead) && !ownScroll
+  usePageHead(pageHead ? scroller : NO_BOX, ':scope > table > thead', [pageHead])
   // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
   const slice = !virtual
     ? { start: 0, end: order.length }
@@ -628,8 +638,10 @@ export function DataTable(props: {
     if (!target || !element) return
     const top = target.position * rowPx
     // 내용 높이 표는 바깥 그릇들을 굴려 그 줄을 보인다(자기 칸은 세로로 구르지 않는다). 찾기 상자는 그릇 위끝에 붙어 있으므로 그 몫을 비운다.
+    // 머리 줄이 페이지 위에 붙는 표(pageHead)는 붙은 머리(+ 손잡이 몫)와 찾기 상자 가운데 큰 몫을 비운다 — 위에서 온 줄이 머리 밑에 숨지 않게.
     if (!ownScroll) {
-      revealBand(element, headPx + top, rowPx, findCover(findRail.current))
+      const cover = findCover(findRail.current)
+      revealBand(element, headPx + top, rowPx, pageHead ? Math.max(cover, pageHeadCover(element)) : cover)
       return
     }
     const room = element.clientHeight - headPx
@@ -791,7 +803,7 @@ export function DataTable(props: {
         </div>
       ) : null}
       <div
-        className="capa-table-scroll"
+        className={pageHead ? 'capa-table-scroll capa-pagehead-box' : 'capa-table-scroll'}
         ref={scroller}
         style={style}
         onScroll={(event) => {
@@ -810,7 +822,7 @@ export function DataTable(props: {
               />
             ))}
           </colgroup>
-          <thead>
+          <thead className={pageHead ? 'capa-pagehead-row' : undefined}>
             <tr>
               {indexShown ? (
                 <th
@@ -945,11 +957,14 @@ export function DataTable(props: {
       ref={dialog}
       className="capa-table-dialog"
       aria-label={full ? `${props.label || name} ${FULL_LABEL}` : undefined}
+      // close · cancel 은 React 나무를 따라 바깥 팝업으로 번진다 — 표 전체 화면을 닫은 일이 그 표를 품은 팝업까지 닫지 않게 여기서 멈춘다.
       onCancel={(event) => {
+        event.stopPropagation()
         event.preventDefault()
         setFull(false)
       }}
-      onClose={() => {
+      onClose={(event) => {
+        event.stopPropagation()
         if (full) setFull(false)
       }}
     >

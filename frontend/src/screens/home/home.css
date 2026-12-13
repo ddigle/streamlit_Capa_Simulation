@@ -229,12 +229,23 @@
 .capa-home-board {
   display: grid;
   min-width: 0;
+  /* 판을 내렸을 때 붙는 띠(손잡이 · 달 머리 · 구획 제목)가 판 밖으로 번지지 않게 가로만 자른다 — clip 은 스크롤 그릇이 아니라 붙박음이
+     화면 칸 굴림에 닿는다. 붙는 띠의 쌓임은 판 안에 가둔다. */
+  overflow-x: clip;
+  isolation: isolate;
 }
 .capa-home-labels,
 .capa-home-month-region {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  grid-row: 1;
+}
+.capa-home-labels {
+  grid-column: 1;
+}
+.capa-home-month-region {
+  grid-column: 2;
 }
 .capa-home-scrollbar {
   position: relative;
@@ -242,6 +253,108 @@
   border-radius: 999px;
   cursor: pointer;
   touch-action: none;
+}
+/* ---------------------------------------------------------------- 판을 내렸을 때 붙는 띠(보드 답 D3-FIT 줄 1 · D3-BULK 줄 1 — UI-DAT-13 가칭)
+   차례는 위에서 가로 손잡이 → 달 머리 줄 → 지금 구획 제목 띠. 「Capa LOB 현황」 제목 줄은 굴러 올라간다. 화면 칸 위 안쪽 여백(1rem)만큼
+   올려 탭 줄 바로 밑에 붙인다(ui/pageHead.css 와 같은 값). */
+.capa-home-scrollbar {
+  position: sticky;
+  top: -1rem;
+  z-index: 7;
+  background: var(--st-background-color);
+}
+/* 손잡이 왼쪽(라벨 칸 위 같은 높이) 자리도 바탕으로 가린다. */
+.capa-home-scrollbar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 100%;
+  width: var(--home-label, 260px);
+  height: 100%;
+  background: var(--st-background-color);
+}
+/* 달 머리 줄 — 그림 안 머리는 붙일 수 없어 같은 글로 다시 세운 줄(HomeBoard StuckHead). 판 전체 높이를 칸으로 잡아 그 안에서 붙고,
+   판이 제자리일 때는 숨는다(아래 스크롤 연동 — 모르는 브라우저는 늘 숨어 지금처럼 그림 머리만). */
+.capa-home-head {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  align-self: start;
+  position: sticky;
+  top: calc(var(--home-scrollbar, 10px) - 1rem);
+  z-index: 6;
+  display: grid;
+  grid-template-columns: var(--home-label, 260px) minmax(0, 1fr);
+  visibility: hidden;
+  border-top: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-bottom: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  background: var(--capa-header-background);
+  color: var(--capa-text);
+  font-family: var(--capa-font-family);
+  font-weight: 700;
+}
+.capa-home-head-label,
+.capa-home-head-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-right: var(--capa-grid-line-width) solid var(--capa-border);
+  white-space: nowrap;
+}
+.capa-home-head-label {
+  border-left: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-right: var(--capa-outer-border-width) solid var(--capa-border-strong);
+}
+.capa-home-head-months {
+  min-width: 0;
+  overflow: hidden;
+}
+.capa-home-head-strip {
+  display: flex;
+}
+.capa-home-head-cell {
+  flex: none;
+}
+/* 구획 제목 띠 — 그 구획을 보는 동안 달 머리 줄 밑에 붙고, 다음 구획 띠가 오면 그 위에 겹친다. 띠 오른쪽(월 칸 위)은 같은 바탕 덮개(::after)로
+   가려 밑에 지나가는 그림을 누르지 않게 한다(판 밖은 판이 잘라 낸다). 덮개가 띠 밖으로 나가도록 띠는 세로만 자른다.
+   스크롤 연동을 모르는 브라우저는 다시 세운 달 머리 줄이 늘 숨으므로 띠가 손잡이 바로 밑에 붙는다(머리 줄 몫은 아래 @supports 안에서만 비운다). */
+.capa-home-labels > .capa-home-title-row[data-band] {
+  position: sticky;
+  top: calc(var(--home-scrollbar, 10px) - 1rem);
+  z-index: 5;
+  overflow-x: visible;
+  overflow-y: clip;
+  background: var(--st-background-color);
+}
+.capa-home-labels > .capa-home-title-row[data-band]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 100vw;
+  height: 100%;
+  background: var(--st-background-color);
+}
+@supports (animation-timeline: view()) {
+  .capa-home-board {
+    view-timeline: --capa-home-board block;
+  }
+  .capa-home-labels > .capa-home-title-row[data-band] {
+    top: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) - 1rem);
+  }
+  .capa-home-head {
+    animation: capa-home-head linear both;
+    animation-timeline: --capa-home-board;
+    animation-range: exit-crossing 0px exit-crossing 1px;
+  }
+}
+@keyframes capa-home-head {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
 }
 .capa-home-scrollbar-thumb {
   position: absolute;

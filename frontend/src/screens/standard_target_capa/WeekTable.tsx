@@ -2,11 +2,13 @@
 // 글 · 칸 폭 · 묶음 줄무늬 · 묶음 경계는 서버가 지은 그대로 그린다(결정 4) — 분류 칸 폭은 지금 셈(px), 주차 칸은
 // 100px, 머리 = 줄 27px(줄 높이 촘촘 단계 — views-01), 묶음 경계선은 바뀐 분류 칸부터 굵기를 줄여 긋는다(지금 `_add_table_grid`).
 // 가로 스크롤 자리는 화면 값 칸에 두어 탭을 다녀와도 남는다. 주차 칸 위에는 지금 표와 같은 손수 가로 막대(horizontal_scrollbar —
-// 높이 SCROLLBAR_HEIGHT_PX 10px)를 얹고 상자 자체 막대는 숨긴다 — 표가 길어도 막대가 표 끝에 떨어지지 않는다.
+// 높이 SCROLLBAR_HEIGHT_PX 10px)를 얹고 상자 자체 막대는 숨긴다 — 표가 길어도 막대가 표 끝에 떨어지지 않는다. 표준 목표는 보는 화면이라
+// 페이지째 구르되, 손잡이와 주차 머리 줄은 탭 줄 밑에 붙는다(ui/pageHead — UI-DAT-13 가칭 · 보드 답 D3-FIT 줄 1 · D3-BULK 줄 3).
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useApp } from '../../state/app.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { newMonthColumns, newRangeColumns, newWeekColumns, useScreenFetching, type DayRange } from '../../ui/newColumns.ts'
+import { usePageHead } from '../../ui/pageHead.ts'
 import type { WeekTable as WeekTablePayload } from './api.ts'
 
 const WEEK_PX = 100
@@ -29,6 +31,7 @@ function ScrollRegion(props: {
   const track = useRef<HTMLDivElement>(null)
   const id = useId()
   const [thumb, setThumb] = useState({ left: 0, width: 0, ratio: 0 })
+  usePageHead(box, ':scope > table > thead')
   const measure = useCallback(() => {
     const element = box.current
     const rail = track.current
@@ -82,7 +85,7 @@ function ScrollRegion(props: {
   }
   return (
     <div className="stc-week-region">
-      <div className="stc-week-scrollbar-row" style={{ paddingLeft: props.offset }}>
+      <div className="stc-week-scrollbar-row capa-pagehead-bar" style={{ paddingLeft: props.offset }}>
         <div
           ref={track}
           className="stc-week-scrollbar"
@@ -130,8 +133,9 @@ function ScrollRegion(props: {
       </div>
       <div
         id={id}
-        className="stc-week"
+        className="stc-week capa-pagehead-box"
         ref={box}
+        style={{ ['--capa-pagehead-inset' as string]: `${SCROLLBAR_PX}px` }}
         data-testid="stc-week-table"
         onScroll={(event) => {
           writeScreenValue(props.screen, props.holdKey, event.currentTarget.scrollLeft)
@@ -222,7 +226,7 @@ export function WeekTable(props: {
             <col key={`s${name}`} style={{ width: WEEK_PX }} />
           ))}
         </colgroup>
-        <thead>
+        <thead className="capa-pagehead-row">
           <tr>
             {table.columns.map((column, index) => (
               <th

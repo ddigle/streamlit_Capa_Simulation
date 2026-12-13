@@ -84,6 +84,8 @@ export type BoardLayout = {
   section_gap: number
   title_sheet_gap: number
   scroll_threshold: number
+  /** LOB 판 머리 줄(그림 맨 윗줄 「구분 · 달」) 글 · 높이 · 글 크기 — 판을 내렸을 때 화면이 이 값으로 머리 줄을 위에 다시 세운다(D3-FIT 줄 1). 옛 응답은 없음. */
+  head?: { label: string; height: number; font: number }
 }
 
 export type Sections = {

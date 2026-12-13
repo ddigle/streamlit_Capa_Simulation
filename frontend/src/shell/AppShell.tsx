@@ -61,6 +61,7 @@ import { QueueMark } from './QueueMark.tsx'
 import { RunStatus } from './RunStatus.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
+import { useSidebarFold } from './sidebarFold.ts'
 import { ModuleWindow, useModuleTabs, useModuleWip } from '../screens/internal_modules/ModuleBox.tsx'
 import { missingModuleNote, ModuleWindows } from '../screens/internal_modules/ModuleWindows.tsx'
 import { useModuleBox } from '../screens/internal_modules/api.ts'
@@ -97,7 +98,6 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   space_status: lazy(() => import('../screens/space_status/index.tsx')),
   admin_area: lazy(() => import('../screens/admin_area/index.tsx')),
 }
-const NARROW = '(max-width: 767.98px)'
 // 첫 쓰기가 껍데기 상태 답을 기다리는 상한(ms) — 넘으면 그냥 보낸다.
 const WRITE_GATE_MS = 10_000
 
@@ -240,8 +240,11 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const [cardSlot, setCardSlot] = useCardSlot()
   const [pageBoxSlot, setPageBoxSlot] = useCardSlot()
   const [pageConditionSlot, setPageConditionSlot] = useCardSlot()
-  // 사이드바 — auto 는 넓은 창 펼침 · 좁은 창 접힘(CSS 가 가른다). 좁은 창에서 화면을 고르면 서랍을 닫는다.
-  const [sidebar, setSidebar] = useState<'auto' | 'open' | 'closed'>('auto')
+  // 사이드바 — auto 는 넓은 창 펼침 · 좁은 창 접힘(CSS 가 가른다). 좁은 창에서 화면을 고르면 서랍을 닫는다. 넓은 창에서 접은 것은
+  // 이 브라우저가 기억해 다음에도 접힌 채로 연다(shell/sidebarFold — D3-Q6).
+  const sidebarFold = useSidebarFold()
+  const sidebar = sidebarFold.fold
+  const settleSidebar = sidebarFold.settle
 
   // 서버 편집본 수명 몫(state/draftExpiry.ts) — 새로고침 뒤 서버가 이어 쓴 설비 쌍을 리비전을 세우기 전에 들고, 오래 고치지 않아
   // 서버가 버린 편집본 번호를 쥔 질의를 버린다(알림은 shell/alerts 의 GL-08).
@@ -400,9 +403,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
       const before = store.getState().active
       if (!store.getState().open(key)) return
       if (key !== before) window.history.pushState(null, '', pathOf(key))
-      if (window.matchMedia(NARROW).matches) setSidebar('auto')
+      settleSidebar()
     },
-    [store],
+    [store, settleSidebar],
   )
 
   // 화면 탭 × — 그 화면에만 있는 적용 전 편집(작은 편집표)이 있으면 한 번 묻고(지금 탭 줄 leaveOk — UI-STA-02), 취소면 그대로
@@ -570,7 +573,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             setCardSlot={setCardSlot}
             setPageBoxSlot={setPageBoxSlot}
             setPageConditionSlot={setPageConditionSlot}
-            onCollapse={() => setSidebar(window.matchMedia(NARROW).matches ? 'auto' : 'closed')}
+            onCollapse={sidebarFold.collapse}
             // 공정 칸 누름은 화면이 듣는다(공용 공정 판 — 산출 결과 · 기준 정보 · 공정 Capa 상세). 껍데기 팝업은 시나리오 · 조회기간
             // — 보이는 화면이 그 칸을 맡았으면(생산 계획의 신규 리비전 저장) 열지 않는다.
             onOpenCondition={(slug) => {
@@ -639,7 +642,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                 endPreviewOnTheme(queryClient)
                 appStore.getState().setTheme(theme === 'dark' ? 'light' : 'dark')
               }}
-              onSidebar={() => setSidebar('open')}
+              onSidebar={sidebarFold.expand}
             />
             <PageTabs
               tabs={views}

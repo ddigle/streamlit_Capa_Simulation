@@ -5,7 +5,8 @@
 // 칸이 좌우 여백을 다 내준 폭), 달 칸이 80px 만 남으면 분류 칸이 더 좁아지며 제 칸 안에서 바닥 폭을 지킨 채 제 막대로 스크롤한다
 // (지금 split_scroll_columns_style · min_width_scroll_rules). 머리 = 줄 27px(줄 높이 촘촘 단계 — views-01), 맨 앞 분류가 바뀔 때마다 줄무늬, 묶음 경계는 바뀐
 // 분류 칸부터 깊을수록 가는 선, 분기가 바뀌는 달 경계는 굵은 선. 칸 글은 서버 글 그대로다(결정 4). 달 칸 가로 자리는 화면 값 칸에 두어
-// 탭을 다녀와도 남는다.
+// 탭을 다녀와도 남는다. 보는 화면이라 페이지째 구르되, 두 칸의 손잡이와 머리 줄은 탭 줄 밑에 붙는다(ui/pageHead — UI-DAT-13 가칭 · 보드 답
+// D3-FIT 줄 3).
 import { useLayoutEffect, useRef, type CSSProperties, type UIEvent } from 'react'
 import { hrefFor } from '../../router/router.ts'
 import { mayOpen } from '../../shell/navigate.ts'
@@ -13,8 +14,12 @@ import { useApp } from '../../state/app.ts'
 import { noteLeft } from '../../state/returnFocus.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
-import { HScrollbar } from '../../ui/HScrollbar.tsx'
+import { HScrollbar, SCROLLBAR_PX } from '../../ui/HScrollbar.tsx'
+import { usePageHead } from '../../ui/pageHead.ts'
 import { monthText, newMonthColumns, useScreenFetching } from '../../ui/newColumns.ts'
+
+// 머리 줄은 손잡이(10px) 밑에 붙는다 — 굴림 연동 기준선을 손잡이 높이만큼 안쪽으로.
+const PAGEHEAD_INSET = { ['--capa-pagehead-inset' as string]: `${SCROLLBAR_PX}px` } as CSSProperties
 
 export type MonthCell = { value: string | number | null; text: string }
 
@@ -110,6 +115,8 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
     if (held && element.scrollLeft !== held) element.scrollLeft = held
   }, [screen, name])
 
+  usePageHead(labels, ':scope > table > thead')
+  usePageHead(months, ':scope > table > thead')
   const onMonths = (event: UIEvent<HTMLDivElement>) => writeScreenValue(screen, `${name}.scrollLeft`, event.currentTarget.scrollLeft)
   const rowStyle = (rowIndex: number): CSSProperties | undefined => {
     const changed = bounds.get(rowIndex)
@@ -119,15 +126,15 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
   return (
     <div className="calc-mt" data-testid={`month-table-${name}`} data-key={name} style={{ ['--calc-mt-label' as string]: labelColumnCss(widths) }}>
       <div className="calc-mt-labels" data-key={`${name}_label_canvas`}>
-        <HScrollbar target={labels} label={LABEL_SCROLL_LABEL} dataKey={`${name}_label_scrollbar`} />
-        <div className="calc-mt-lscroll capa-hscroll-target" ref={labels} data-key={`${name}_label_scroll`}>
+        <HScrollbar target={labels} label={LABEL_SCROLL_LABEL} dataKey={`${name}_label_scrollbar`} className="capa-pagehead-bar" />
+        <div className="calc-mt-lscroll capa-hscroll-target capa-pagehead-box" ref={labels} data-key={`${name}_label_scroll`} style={PAGEHEAD_INSET}>
           <table className="calc-mt-ltable" style={{ minWidth: classificationFloorPx(widths) }}>
             <colgroup>
               {widths.map((width, index) => (
                 <col key={`c${index}`} style={{ width: `${(width / Math.max(classWidth, 1)) * 100}%` }} />
               ))}
             </colgroup>
-            <thead>
+            <thead className="capa-pagehead-row">
               <tr>
                 {table.columns.slice(0, table.classes).map((column, index) => (
                   <th key={column.name} scope="col" className="calc-mt-c" data-last={(!tail && index === table.classes - 1) || undefined}>
@@ -170,8 +177,8 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
         </div>
       </div>
       <div className="calc-mt-months" data-key={`${name}_month_region`}>
-        <HScrollbar target={months} dataKey={`${name}_scrollbar`} />
-        <div className="calc-mt-scroll capa-hscroll-target" ref={months} onScroll={onMonths} data-key={`${name}_month_scroll`}>
+        <HScrollbar target={months} dataKey={`${name}_scrollbar`} className="capa-pagehead-bar" />
+        <div className="calc-mt-scroll capa-hscroll-target capa-pagehead-box" ref={months} onScroll={onMonths} data-key={`${name}_month_scroll`} style={PAGEHEAD_INSET}>
           <table className="calc-mt-mtable" style={{ width: monthWidth }}>
             <colgroup>
               {before.map((month) => (
@@ -184,7 +191,7 @@ export function MonthTable(props: { screen: string; name: string; table: MonthTa
                 <col key={`s${month}`} style={{ width: MONTH_COLUMN_PX }} />
               ))}
             </colgroup>
-            <thead>
+            <thead className="capa-pagehead-row">
               <tr>
                 {before.map((month) => (
                   <SkeletonHead key={`s${month}`} month={month} />

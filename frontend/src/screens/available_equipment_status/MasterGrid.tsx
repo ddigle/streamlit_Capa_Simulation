@@ -24,6 +24,7 @@ import { holdOrder } from '../../grid/core/equip/hold.ts'
 import { nextSort, sortOrder, type ColSort } from '../../grid/core/equip/sort.ts'
 import { appStore } from '../../state/app.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
+import { useFitHeight } from '../../ui/fitHeight.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { keepGridView, takeGridView, type GridView } from './gridCarry.ts'
 import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
@@ -31,10 +32,11 @@ import { GridTip } from './GridTip.tsx'
 
 // 줄 높이는 넉넉 단계(토큰 rowSteps.relaxed 34px — 아래 선 포함, UI-ACC-01). 머리는 두 줄 머리(「동 / 배치」)라 42px 그대로 —
 // 지금 grid.js ensureVisible headH 42 · cells.css .emg-head 42px(34 이면 첫 줄 글이 범위 띠에 닿는다).
-// 표 상자 높이 끝은 지금 .emg-box max-height min(70vh, 640px)(master.css) — 그 안에 많아야 VIEW_ROWS 줄이 보인다.
+// 표 상자 높이 끝은 창 바닥까지(ui/fitHeight — 아래 틈 24 · 최소 360, 보드 답 D3-FIT 줄 2) — 재기 전 첫 값은 지금 .emg-box max-height
+// min(70vh, 640px)(master.css). 그리는 줄 수는 그 높이에 보이는 줄 + 앞뒤 여유다.
 export const ROW_PX = TOKENS.rowSteps.relaxed
 export const HEAD_PX = 42
-const VIEW_ROWS = Math.ceil(640 / ROW_PX)
+const FIRST_BOX_PX = 640
 // 칸 폭 — 지금 equipment_master_grid_assets/grid.css 의 .emg-w-<칸 꼴>(서버 GridColumn.width 낱말 그대로) · 고르기 칸 .emg-w-chk ·
 // 목록에서 빼기 칸 .emg-w-rm. 표는 고정 칸 폭(table-layout fixed + colgroup)이라 글이 길어도 칸이 늘지 않는다(지금 flex: none).
 export const WIDTHS: Readonly<Record<string, number>> = { name: 150, short: 84, status: 84, date: 108, num: 76, text: 118, memo: 180 }
@@ -269,8 +271,9 @@ export function MasterGrid(props: {
     onSelecting?.(selecting)
   }, [selecting, onSelecting])
   useEffect(() => () => onSelecting?.(false), [onSelecting])
+  const fitted = useFitHeight(body, true)
   const start = Math.max(0, Math.floor(scroll / ROW_PX) - 4)
-  const end = Math.min(ordered.length, start + VIEW_ROWS + 8)
+  const end = Math.min(ordered.length, start + Math.ceil(Math.max(fitted ?? 0, FIRST_BOX_PX) / ROW_PX) + 8)
   const narrow = useNarrow()
   const width = (col: number) => {
     const kind = columns[col]?.width ?? 'text'
@@ -674,7 +677,7 @@ export function MasterGrid(props: {
         onFocus={onGridFocus}
         data-testid="equipment_grid_table"
       >
-        <div className="eq-grid-scroll eqm-grid-scroll" ref={body} onScroll={(event: UIEvent<HTMLDivElement>) => setScroll(event.currentTarget.scrollTop)}>
+        <div className="eq-grid-scroll eqm-grid-scroll" ref={body} style={fitted !== null ? { maxHeight: fitted } : undefined} onScroll={(event: UIEvent<HTMLDivElement>) => setScroll(event.currentTarget.scrollTop)}>
           <table className="eq-grid-table eqm-grid-table" style={{ width: CHECK_W + (nameCol >= 0 ? width(nameCol) : 0) + visible.reduce((sum, k) => sum + width(k), 0) + REMOVE_W }}>
             <colgroup>
               <col style={{ width: CHECK_W }} />

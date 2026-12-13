@@ -292,6 +292,13 @@
 .shk-grid > div.shk-head.shk-row-muted {
   background: var(--capa-surface-classification);
 }
+/* 붙는 달 머리(ui/pageHead) — 내려온 머리가 줄 이름 칸(붙박이 · 쌓임 1) 위에, 머리 첫 칸은 가로로 밀린 달 머리 위에 선다. */
+.shk-grid > div.shk-head.capa-pagehead-row {
+  z-index: 5;
+}
+.shk-grid > div.shk-head.shk-row-muted.capa-pagehead-row {
+  z-index: 6;
+}
 .shk-num {
   font-family: var(--capa-font-family-display);
   font-weight: 700;
@@ -353,10 +360,32 @@
   background: var(--capa-surface);
   border: 1px solid var(--capa-border);
   border-radius: 12px;
-  overflow: hidden;
+  /* 둥근 모서리 자르기는 clip — hidden 은 스크롤 그릇이 되어 카드 머리 붙박음이 화면 칸 굴림에 닿지 않는다. */
+  overflow: clip;
   display: flex;
   flex-direction: column;
   color: var(--capa-text);
+  /* 달 머리 내림(ui/pageHead)은 카드 머리가 붙은 뒤 달 표 위 여백(.shk-card-body 위 안쪽 여백)만큼 지나서부터. */
+  --capa-pagehead-start: 8px;
+}
+/* 카드 머리(제목 · 가로 손잡이) — 그 카드가 보이는 동안 탭 줄 밑에 붙는다(보드 답 D3-FIT 줄 1 · UI-DAT-13 가칭). 화면 칸 위 안쪽 여백만큼
+   올려 붙인다(ui/pageHead.css capa-pagehead-bar 와 같은 값). */
+.shk-card-top {
+  position: sticky;
+  top: -1rem;
+  z-index: 6;
+  background: var(--capa-surface);
+}
+/* 달 표 위 손수 가로 손잡이 — 분류 칸(170px) 폭만큼 비우고 달 칸 위에만, 달 표 자체 막대는 숨긴다(표가 길어도 손잡이가 카드 머리에 붙어 있음). */
+.shk-card-bar {
+  margin: 6px 18px 0 calc(18px + 170px);
+  width: auto;
+}
+.shk-card-body.shk-scroll {
+  scrollbar-width: none;
+}
+.shk-card-body.shk-scroll::-webkit-scrollbar {
+  display: none;
 }
 .shk-card[data-highlight] {
   border: 2px solid var(--capa-accent);
