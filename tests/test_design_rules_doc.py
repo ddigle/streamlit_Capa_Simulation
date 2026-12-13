@@ -4606,3 +4606,53 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     v160 = history[history.index("- **v1.60 — 2026-12-13.**") :]
     for phrase in ("178,772 → ", "93 → 95", "test_the_direction_board_joins_the_rules_in_v1_60"):
         assert phrase in v160, phrase
+
+
+# 6-50 S3-BULK 권장대로 열여덟 → v1.60 에서 들어간 규칙(H-LINES ① 가). 줄마다 「새 화면은 …」 꼴이고
+# MUST 인 자리에는 「되도록」 이 붙는다.
+V160_NEW_SCREEN_LINES = {
+    "G-01": "UI-LAY-08",
+    "G-02": "UI-LAY-15",
+    "G-06": "UI-CON-04",
+    "G-07": "UI-CON-04",
+    "G-08": "UI-CON-03",
+    "G-09": "UI-LAY-10",
+    "G-10": "UI-PRF-05",
+    "G-11": "UI-NTF-08",
+    "G-12": "UI-CON-04",
+    "G-13": "UI-DAT-13",
+    "G-14": "UI-DAT-13",
+    "G-17": "UI-DAT-04",
+    "G-18": "UI-DAT-06",
+    "G-19": "UI-CON-09",
+    "G-23": "UI-LAY-11",
+    "G-25": "UI-ACC-02",
+    "G-28": "UI-INP-07",
+    "G-29": "UI-LAY-12",
+}
+
+
+def test_the_eighteen_new_screen_lines_join_the_rules_in_v1_60() -> None:
+    """v1.60 — 구성 규칙 · 판단 원칙 보드에서 권장대로 받고 6-50 에 글째 미뤄 둔 새 화면 갈래 열여덟이
+    디자인 방향 · 작업 면 보드 H-LINES ① 가(앞 승인 안)로 맞는 규칙에 「새 화면은 …」 글로 든다.
+    근거 칸은 그 줄 번호를 대고, MUST 인 자리에는 「되도록」 이 붙어 MUST 를 물려받지 않는다.
+    7-3 의 「다음 판에 넣는다」 꼬리는 걷히고, 6-50 S3-BULK 줄은 v1.60 을 가리킨다."""
+    document = _text()
+    rules = {rule.id: rule for rule in _rules()}
+    for line, rule_id in V160_NEW_SCREEN_LINES.items():
+        rule = rules[rule_id]
+        cited = re.findall(r"S3-BULK ((?:G-\d{2}(?: · )?)+) 권장대로", rule.fields["근거"][0])
+        assert any(line in group for group in cited), (line, rule_id)
+        assert "새 " in rule.text, rule_id
+        if _level_and_state(rule)[0] == "MUST":
+            assert "되도록 새 " in rule.text, rule_id
+    reference = _chapter(document, 7)
+    held = reference[reference.index("\n### 7-3. ") : reference.index("\n### 7-4. ")]
+    assert "다음 판에 맞는 자리에 넣는다" not in held
+    board = _logged_board(50)
+    bulk = next(line for line in board.splitlines() if line.startswith("- S3-BULK "))
+    assert "v1.60" in bulk
+    history = _chapter(document, 8)
+    v160 = history[history.index("- **v1.60 — 2026-12-13.**") :]
+    for phrase in ("H-LINES ① 가", "183,670 → ", "11,166", "test_the_eighteen_new_screen_lines"):
+        assert phrase in v160, phrase
