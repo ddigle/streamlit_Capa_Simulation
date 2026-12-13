@@ -234,10 +234,11 @@ describe('이번 달 세로 띠', () => {
       </>,
     )
     const band = view.container.querySelector('.capa-home-month-band') as HTMLElement
-    expect([band.style.left, band.style.width, band.dataset.m, band.textContent]).toEqual(['300px', '100px', '3', ''])
+    expect([band.style.transform, band.style.width, band.dataset.m, band.textContent]).toEqual(['translateX(300px)', '100px', '3', ''])
+    expect(band.style.left).toBe('')
     expect(view.container.querySelectorAll('.capa-home-month-band')).toHaveLength(1)
     const line = view.container.querySelector('.capa-home-month-head-line') as HTMLElement
-    expect([line.style.left, line.style.width]).toEqual(['300px', '100px'])
+    expect([line.style.transform, line.style.width, line.style.left]).toEqual(['translateX(300px)', '100px', ''])
     expect(view.container.querySelectorAll('.capa-home-month-head-line')).toHaveLength(1)
   })
 
@@ -246,11 +247,11 @@ describe('이번 달 세로 띠', () => {
     const canvas = view.container.querySelector('.capa-home-month-canvas') as HTMLElement
     const band = canvas.lastElementChild as HTMLElement
     expect(band.className).toBe('capa-home-month-band')
-    expect(band.style.left).toBe('100px')
+    expect(band.style.transform).toBe('translateX(100px)')
     const strip = view.container.querySelector('.capa-home-head-strip') as HTMLElement
     const line = strip.lastElementChild as HTMLElement
     expect(line.className).toBe('capa-home-month-head-line')
-    expect(line.style.left).toBe(band.style.left)
+    expect(line.style.transform).toBe(band.style.transform)
     // 머리 줄 칸 글은 그대로(달 넷) — 줄은 글을 더하지 않는다.
     expect([...strip.querySelectorAll('.capa-home-head-cell')].map((cell) => cell.textContent)).toEqual(MONTHS)
   })
@@ -268,8 +269,13 @@ describe('이번 달 세로 띠', () => {
     expect(view.container.querySelector('.capa-home-month-band, .capa-home-month-head-line')).toBeNull()
   })
 
-  it('띠 색은 중립 테두리색 비침 · 위 줄은 흐린 글자색, 밑 글자를 흐리지 않게 섞어 칠하고 인쇄에서도 남는다', () => {
+  it('띠 색은 중립 테두리색 비침 · 위 줄은 흐린 글자색, 밑 글자를 흐리지 않게 섞어 칠하고 인쇄에서도(배경 그래픽 끔 포함) 남는다', () => {
     expect(rule('.capa-home-month-canvas,\n.capa-home-head-strip')).toContain('position: relative;')
+    // 자리는 왼쪽 0 + 가로 옮김(인쇄 배치가 left 를 문서 폭에 넣어 쪽을 줄이지 않게), 바탕은 배경 그래픽을 끈 인쇄에서도 찍힌다.
+    const both = rule('.capa-home-month-band,\n.capa-home-month-head-line')
+    expect(both).toContain('left: 0;')
+    expectExactPrint(both)
+    expect(rule('.capa-home-month-band::before')).toContain("content: '';")
     const band = rule('.capa-home-month-band')
     expect(band).toContain('background: color-mix(in srgb, var(--capa-border) 50%, transparent);')
     expect(band).toContain('mix-blend-mode: multiply;')

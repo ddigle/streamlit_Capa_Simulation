@@ -44,10 +44,18 @@
 }
 /* 이번 달 세로 띠(보드 답 home-frame 가) — 월 칸 전체 높이의 옅은 띠 + 손잡이 줄 바로 아래 3px 줄, 다시 세운 달 머리 줄에도 같은 칸 3px 줄.
    색은 필요 단축 일정 「이번 주 띠」 꼴(중립 테두리색 비침 · 흐린 글자색 줄). 띠는 그림 위에 얹히므로 밑 글자를 흐리지 않게 섞어 칠한다
-   (밝음은 곱하기 — 어두운 글자는 그대로 · 어둠은 스크린 — 밝은 글자는 그대로). */
+   (밝음은 곱하기 — 어두운 글자는 그대로 · 어둠은 스크린 — 밝은 글자는 그대로).
+   칸 자리는 왼쪽 0 에서 가로 옮김(transform — MonthBand.tsx)으로 둔다. left 로 옮기면 인쇄 배치가 굴린 상자 안인데도 그 left 를 문서 폭에 넣어
+   쪽 전체를 줄여 찍는다(Chrome — 이번 달 칸이 뒤일수록 더 줄어듦). 바탕색이라 브라우저 인쇄 기본(배경 그래픽 끔)에서도 찍히게 한다. */
 .capa-home-month-canvas,
 .capa-home-head-strip {
   position: relative;
+}
+.capa-home-month-band,
+.capa-home-month-head-line {
+  left: 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 .capa-home-month-band {
   position: absolute;
