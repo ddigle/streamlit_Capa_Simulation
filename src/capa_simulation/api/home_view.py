@@ -1680,6 +1680,12 @@ def alerts(source: calc_entry.CalcSource, done: HomeComputed) -> list[dict[str, 
     return [_paged(hm02), _paged(hm04)]
 
 
+# LOB 판 머리 줄(그림 맨 윗줄 「구분 · 달」) 글 · 글 크기 — `home_lob_figures` 표 첫 줄과 같은 값. 화면은 판을 내렸을 때 이 글로
+# 머리 줄을 위에 다시 세운다(보드 답 D3-FIT 줄 1 · D3-BULK 줄 1 — 그림 안 머리는 붙일 수 없다).
+LOB_HEAD_LABEL: Final = "구분"
+LOB_HEAD_FONT_PX: Final = 21
+
+
 # --------------------------------------------------------------------------- 덩이
 def layout() -> dict[str, Any]:
     """두 칸 그림 틀 치수(`home_dimensions` · `tokens`) — 화면은 이 값으로 격자를 짓는다."""
@@ -1688,6 +1694,7 @@ def layout() -> dict[str, Any]:
         DASHBOARD_PANEL_TITLE_GAP_PX,
         DASHBOARD_TITLE_BAND_PX,
         DASHBOARD_TITLE_LINE_PX,
+        LOB_TABLE_HEADER_HEIGHT_PX,
     )
     from capa_simulation.design import tokens
 
@@ -1701,6 +1708,11 @@ def layout() -> dict[str, Any]:
         "section_gap": tokens.SECTION_GAP_PX,
         "title_sheet_gap": tokens.SECTION_TITLE_SHEET_GAP_PX,
         "scroll_threshold": tokens.DASHBOARD_MONTH_SCROLL_THRESHOLD,
+        "head": {
+            "label": LOB_HEAD_LABEL,
+            "height": LOB_TABLE_HEADER_HEIGHT_PX,
+            "font": LOB_HEAD_FONT_PX,
+        },
     }
 
 

@@ -99,6 +99,22 @@ def test_process_field_value_matches_the_page(included: int, total: int) -> None
     assert home_view.process_field_value(included, total) == page(included, total)
 
 
+def test_layout_head_matches_the_lob_figure_first_row() -> None:
+    """판을 내렸을 때 화면이 다시 세우는 머리 줄(D3-FIT 줄 1) — 글 · 높이 · 글 크기가 LOB 그림 표 첫 줄과 같다."""
+    from capa_simulation.components.home_dimensions import LOB_TABLE_HEADER_HEIGHT_PX
+
+    figure = (PROJECT_ROOT / "src" / "capa_simulation" / "components" / "home_lob_figures.py").read_text(
+        encoding="utf-8"
+    )
+    first = re.search(r'label_table_rows = \(\s*\("([^"]+)", tokens\.HEADER_BACKGROUND, (\d+), True\)', figure)
+    assert first is not None
+    assert home_view.layout()["head"] == {
+        "label": first.group(1),
+        "height": LOB_TABLE_HEADER_HEIGHT_PX,
+        "font": int(first.group(2)),
+    }
+
+
 def test_toggle_params_cover_the_toggle_contract_and_the_browser_pairs() -> None:
     from capa_simulation.home_state import (
         COMPARISON_TOGGLE_KEY,
