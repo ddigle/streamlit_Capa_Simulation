@@ -5,7 +5,7 @@
 // 보는 조건은 브라우저 값(state/home.ts)이고 서버가 고친 값(새 공정 · 본 공정 · 풀린 프리셋 · 심은 비교 짝)을 받아 덮는다.
 // 「HOME 설정」 상자 · 팝업(쓰기)은 설정 갈래 몫이다 — 이 화면은 homeStore.openDialog === 'settings' 를 열어 둘 뿐이다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import { activateLoaded, EDITS_KEY, needsDiscard, type ScenarioEditsState } from '../../api/scenarioEdits.ts'
 import { noticeAlert } from '../../api/scenarioMgmt.ts'
@@ -40,6 +40,8 @@ import {
   type ViewCard,
 } from './types.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { RailFrame } from '../../ui/SectionRail.tsx'
+import { homeRail } from './rail.ts'
 
 const TITLE = 'HOME'
 
@@ -238,8 +240,11 @@ export default function Home() {
 
   // 다시 읽는 동안 사이드바 화면 줄 — HOME 화면 칸(공정 필터 · 주요공정 히트맵)은 HomeConditionFields 가 제 흐림 표지를 단다 — 알린 줄은 앞 줄만 남긴다(ui/stale.ts 「다시 읽는 중」).
   useReadingNote(SCREEN, staleMark(query), 'keep')
+  // 오른쪽 차례(D3-Q4 가 home same) — 구획 제목 줄마다 한 줄. 판이 서지 않는 회차(멈춤 · 빈 답)는 줄이 없어 레일이 서지 않는다.
+  const rail = useMemo(() => homeRail(!error && layout && axis ? sections : undefined), [error, layout, axis, sections])
   return (
-    // 다시 읽는 동안(토글 · 조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts). 펼침 머리는 천천히(parts).
+    <RailFrame name={SCREEN} title={`구획 ${rail.length}`} label={`${TITLE} 차례`} items={rail}>
+    {/* 다시 읽는 동안(토글 · 조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts). 펼침 머리는 천천히(parts). */}
     <div className="capa-home" data-testid="home" aria-busy={query.isFetching || undefined} data-stale={staleMark(query) && 'parts'}>
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data, 'title')?.items[0] ?? 'Capa LOB Summary'}</h1>
       {fields.length ? <HomeConditionFields fields={fields} locked={Boolean(error)} stale={staleMark(query)} /> : null}
@@ -328,5 +333,6 @@ export default function Home() {
         stopped={Boolean(error)}
       />
     </div>
+    </RailFrame>
   )
 }
