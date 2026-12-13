@@ -4,11 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlotlyFigure } from '../../../charts/PlotlyFigure.tsx'
 import type { FigurePayload, PlotlyEngine } from '../../../charts/types.ts'
 import { chartReleases } from '../../../shell/chartRetention.ts'
+import { homeStore } from '../../../state/home.ts'
 import { HomeBoard } from '../HomeBoard.tsx'
-import type { BoardLayout } from '../types.ts'
+import { mergeSlots, type SlotContext } from '../slots.tsx'
+import { slotsL0a } from '../slotsL0a.tsx'
+import type { BoardLayout, HomeMarks } from '../types.ts'
 import { Band } from './Band.tsx'
 import { Chip } from './Chip.tsx'
 import { Layer } from './Layer.tsx'
+import { MonthBand, MonthHeadLine } from './MonthBand.tsx'
 import { Ring } from './Ring.tsx'
 import { Veil } from './Veil.tsx'
 
@@ -191,5 +195,79 @@ describe('겹층 판', () => {
     const chip = view.container.querySelector('.capa-home-chip') as HTMLElement
     expect([chip.textContent, chip.style.left, chip.style.top]).toEqual(['104%', '198px', '50.5px'])
     expect(rule('.capa-home-chip')).toContain('transform: translate(-100%, -50%);')
+  })
+})
+
+const MONTHS = ['26.11', '26.12', '26년', '27.01']
+function marksWith(now: HomeMarks['now']): HomeMarks {
+  return { cols: [], lob: [], top5: [], key: [], bn: [], now, lob_label: null }
+}
+function contextWith(marks: HomeMarks | undefined): SlotContext {
+  return {
+    block: <T,>(name: string) => (name === 'marks' ? marks : undefined) as T | undefined,
+    layout: LAYOUT,
+    monthLabels: MONTHS,
+    figures: {},
+    home: homeStore,
+  }
+}
+function boardWith(marks: HomeMarks | undefined) {
+  const slots = mergeSlots(slotsL0a(contextWith(marks)))
+  return render(<HomeBoard layout={LAYOUT} sections={SECTIONS} monthLabels={MONTHS} leadingPast={0} figures={{}} toggles={{}} sheet={null} slots={slots} />)
+}
+
+describe('이번 달 세로 띠', () => {
+  it('띠 왼쪽 = 칸 번호 × 칸 폭 · 폭 = 칸 폭, 이번 달이 축에 없으면 그리지 않는다', () => {
+    const view = render(
+      <>
+        <MonthBand now={{ m: 3, label: '27.01' }} monthWidth={100} />
+        <MonthBand now={null} monthWidth={100} />
+        <MonthHeadLine now={{ m: 3, label: '27.01' }} monthWidth={100} />
+        <MonthHeadLine now={null} monthWidth={100} />
+      </>,
+    )
+    const band = view.container.querySelector('.capa-home-month-band') as HTMLElement
+    expect([band.style.left, band.style.width, band.dataset.m, band.textContent]).toEqual(['300px', '100px', '3', ''])
+    expect(view.container.querySelectorAll('.capa-home-month-band')).toHaveLength(1)
+    const line = view.container.querySelector('.capa-home-month-head-line') as HTMLElement
+    expect([line.style.left, line.style.width]).toEqual(['300px', '100px'])
+    expect(view.container.querySelectorAll('.capa-home-month-head-line')).toHaveLength(1)
+  })
+
+  it('짓개는 marks.now 로 월 칸 맨 끝에 띠, 다시 세운 달 머리 줄 strip 맨 끝에 같은 칸 줄을 둔다', () => {
+    const view = boardWith(marksWith({ m: 1, label: '26.12' }))
+    const canvas = view.container.querySelector('.capa-home-month-canvas') as HTMLElement
+    const band = canvas.lastElementChild as HTMLElement
+    expect(band.className).toBe('capa-home-month-band')
+    expect(band.style.left).toBe('100px')
+    const strip = view.container.querySelector('.capa-home-head-strip') as HTMLElement
+    const line = strip.lastElementChild as HTMLElement
+    expect(line.className).toBe('capa-home-month-head-line')
+    expect(line.style.left).toBe(band.style.left)
+    // 머리 줄 칸 글은 그대로(달 넷) — 줄은 글을 더하지 않는다.
+    expect([...strip.querySelectorAll('.capa-home-head-cell')].map((cell) => cell.textContent)).toEqual(MONTHS)
+  })
+
+  it('marks 가 없거나(옛 응답) 이번 달이 축 밖이면 자리를 내지 않는다(판 DOM 그대로)', () => {
+    expect(slotsL0a(contextWith(undefined))).toEqual({})
+    expect(slotsL0a(contextWith(marksWith(null)))).toEqual({})
+    const plain = render(<HomeBoard layout={LAYOUT} sections={SECTIONS} monthLabels={MONTHS} leadingPast={0} figures={{}} toggles={{}} sheet={null} />)
+    const html = plain.container.innerHTML.replace(/_r_[0-9a-z]+_/g, 'ID')
+    plain.unmount()
+    expect(boardWith(marksWith(null)).container.innerHTML.replace(/_r_[0-9a-z]+_/g, 'ID')).toBe(html)
+  })
+
+  it('띠 색은 중립 테두리색 비침 · 위 줄은 흐린 글자색, 밑 글자를 흐리지 않게 섞어 칠하고 인쇄에서도 남는다', () => {
+    expect(rule('.capa-home-month-canvas,\n.capa-home-head-strip')).toContain('position: relative;')
+    const band = rule('.capa-home-month-band')
+    expect(band).toContain('background: color-mix(in srgb, var(--capa-border) 50%, transparent);')
+    expect(band).toContain('mix-blend-mode: multiply;')
+    expect(band).toContain('pointer-events: none;')
+    expect(rule(":root[data-theme='dark'] .capa-home-month-band")).toContain('mix-blend-mode: screen;')
+    const line = rule('.capa-home-month-band::before,\n.capa-home-month-head-line')
+    expect(line).toContain('height: 3px;')
+    expect(line).toContain('background: var(--capa-text-muted);')
+    expect(printBlock()).not.toContain('month-band')
+    expect(printBlock()).not.toContain('month-head-line')
   })
 })

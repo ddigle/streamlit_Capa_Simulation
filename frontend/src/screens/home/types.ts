@@ -103,6 +103,8 @@ export type BoardSlots = {
   bnMonths?: ReactNode
   /** 월 칸 전체 높이 겹층 — capa-home-month-canvas 안 맨 끝. */
   canvas?: ReactNode
+  /** 판을 내렸을 때 다시 세우는 달 머리 줄(StuckHead)의 달 칸 strip 안 맨 끝 — 가로 자리는 월 칸을 따라간다. */
+  head?: ReactNode
   /** 손잡이 줄(capa-home-scrollbar) 오른쪽 끝. */
   scrollEnd?: ReactNode
   /** 상세 B/N 접기 — 라벨 · 월 그림을 감싸고, foot 짝을 두 칸 끝에 하나씩 둔다(두 칸 짝 유지). */

@@ -20,7 +20,7 @@ export function filled(node: ReactNode): boolean {
 }
 
 /** 같은 키를 이어 붙이는 자리(짓개 차례대로 한 묶음). 범례 · 상세 B/N 접기는 하나만이라 따로 본다. */
-const JOINED = ['lobLabel', 'lobMonths', 'planMonths', 'keyLabel', 'keyMonths', 'bnLabel', 'bnMonths', 'canvas', 'scrollEnd'] as const
+const JOINED = ['lobLabel', 'lobMonths', 'planMonths', 'keyLabel', 'keyMonths', 'bnLabel', 'bnMonths', 'canvas', 'head', 'scrollEnd'] as const
 
 /** 짓개 자리들을 잇는다 — 같은 키는 차례대로 한 Fragment 로, 빈 자리는 키를 두지 않는다. 범례(legend) · 상세 B/N 접기(bnFold)를 둘이 내면 멈춘다. */
 export function mergeSlots(...parts: Partial<BoardSlots>[]): BoardSlots {

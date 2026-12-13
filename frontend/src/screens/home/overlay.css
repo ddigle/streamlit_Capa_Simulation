@@ -39,6 +39,38 @@
   white-space: nowrap;
   transform: translate(-100%, -50%);
 }
+/* 이번 달 세로 띠(보드 답 home-frame 가) — 월 칸 전체 높이의 옅은 띠 + 손잡이 줄 바로 아래 3px 줄, 다시 세운 달 머리 줄에도 같은 칸 3px 줄.
+   색은 필요 단축 일정 「이번 주 띠」 꼴(중립 테두리색 비침 · 흐린 글자색 줄). 띠는 그림 위에 얹히므로 밑 글자를 흐리지 않게 섞어 칠한다
+   (밝음은 곱하기 — 어두운 글자는 그대로 · 어둠은 스크린 — 밝은 글자는 그대로). */
+.capa-home-month-canvas,
+.capa-home-head-strip {
+  position: relative;
+}
+.capa-home-month-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--capa-border) 50%, transparent);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+:root[data-theme='dark'] .capa-home-month-band {
+  mix-blend-mode: screen;
+}
+.capa-home-month-band::before,
+.capa-home-month-head-line {
+  position: absolute;
+  top: 0;
+  height: 3px;
+  background: var(--capa-text-muted);
+  pointer-events: none;
+}
+.capa-home-month-band::before {
+  content: '';
+  left: 0;
+  right: 0;
+}
 /* 인쇄 — 올림 · 따라 보기 판은 숨기고, 판정 끔 막(print="keep") · 이번 달 띠는 남긴다. */
 @media print {
   .capa-home-layer[data-print='hide'] {

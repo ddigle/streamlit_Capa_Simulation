@@ -265,8 +265,9 @@ function MonthScroller(props: {
 }
 
 /** 판을 내린 동안 탭 줄 밑(손잡이 밑)에 다시 세우는 달 머리 줄 — 글 · 높이 · 글 크기는 그림 머리 줄과 같은 서버 값(layout.head). 판이
- *  제자리일 때는 숨어 그림 머리가 보이고, 판이 위로 지나가는 동안만 보인다(home.css 스크롤 연동). 그림 머리와 같은 글이라 읽기 도구에는 숨긴다. */
-function StuckHead(props: { layout: BoardLayout; head: NonNullable<BoardLayout['head']>; months: string[]; width: number; strip: RefObject<HTMLDivElement | null> }) {
+ *  제자리일 때는 숨어 그림 머리가 보이고, 판이 위로 지나가는 동안만 보인다(home.css 스크롤 연동). 그림 머리와 같은 글이라 읽기 도구에는 숨긴다.
+ *  extra 는 달 칸 strip 안 맨 끝 자리(BoardSlots.head — 이번 달 줄)다. */
+function StuckHead(props: { layout: BoardLayout; head: NonNullable<BoardLayout['head']>; months: string[]; width: number; strip: RefObject<HTMLDivElement | null>; extra?: ReactNode }) {
   const { layout, head, months, width, strip } = props
   const cell: CSSProperties = { height: head.height, fontSize: head.font }
   return (
@@ -281,6 +282,7 @@ function StuckHead(props: { layout: BoardLayout; head: NonNullable<BoardLayout['
               {month}
             </div>
           ))}
+          {props.extra}
         </div>
       </div>
     </div>
@@ -362,7 +364,7 @@ export function HomeBoard(props: {
         {props.sheet}
       </SectionTitle>
       <div className="capa-home-board" style={grid}>
-        {layout.head ? <StuckHead layout={layout} head={layout.head} months={props.monthLabels} width={width} strip={headStrip} /> : null}
+        {layout.head ? <StuckHead layout={layout} head={layout.head} months={props.monthLabels} width={width} strip={headStrip} extra={slots.head} /> : null}
         <div className="capa-home-labels" data-key="production_lob_label_canvas" style={{ paddingTop: layout.scrollbar }}>
           {withSlot(<PlotlyFigure figure={figures.lobLabels ?? null} label={`${sections.lob} 라벨`} />, slots.lobLabel, 'lob-label')}
           <SectionTitle text={sections.plan_detail} band name="plan_detail_title_row">
