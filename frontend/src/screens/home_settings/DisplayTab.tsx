@@ -323,7 +323,8 @@ function ProcessGroupEditor(props: { data: SettingsData; profile: ProcessGroup }
               sender={readOnly ? null : table.sender}
               readOnly={readOnly}
               label={String(t.title)}
-              local={{ dynamic: false, csv: (shown) => table.csv(shown), name: 'home_process_group_table' }}
+              // 팝업 몸 하나만 구르게 — 표는 높이 상한(350) 없이 내용 높이, 머리 줄은 팝업 굴림에 맞춰 탭 줄 밑에 붙는다(보드 답 MA-FIT 줄 9).
+              local={{ dynamic: false, csv: (shown) => table.csv(shown), name: 'home_process_group_table', pageHead: true }}
             />
           </div>
         </Form>

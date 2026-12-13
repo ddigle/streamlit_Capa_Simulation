@@ -22,6 +22,11 @@
   user-select: none;
   touch-action: none;
 }
+/* 바깥 그릇이 구르는 표(local.pageHead — 내용 높이, 머리 줄은 바깥 굴림에 붙음)는 세로로 구르지 않으니 세로 휠을 바깥 그릇으로 넘긴다
+   (가두면 표 위 휠이 팝업을 굴리지 못한다). */
+.cg-scroll.capa-pagehead-box {
+  overscroll-behavior-y: auto;
+}
 
 .cg-sizer {
   position: relative;

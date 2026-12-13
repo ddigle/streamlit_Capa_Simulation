@@ -16,7 +16,7 @@ import { readScreenValue, useScreenValue, writeScreenValue } from '../state/scre
 import { FindBox } from './FindBox.tsx'
 import { HScrollbar, SCROLLBAR_PX } from './HScrollbar.tsx'
 import { Icon } from './Icon.tsx'
-import { pageHeadCover, usePageHead } from './pageHead.ts'
+import { pageHeadCover, revealBand, usePageHead } from './pageHead.ts'
 import { Markdown } from './Markdown.tsx'
 import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
 import { TipBubble, Tipped, useTip } from './Tip.tsx'
@@ -388,21 +388,6 @@ function usePageRows(scroller: RefObject<HTMLDivElement | null>, on: boolean, he
     }
   }, [scroller, on, headPx, rowPx])
   return { top: on ? top : 0, view }
-}
-
-/** 표 칸 안 세로 띠(`top` — 칸 위끝에서 px, 높이 `height`)가 보이도록 바깥 스크롤 그릇을 안쪽부터 차례로 가장 적게 굴린다
- *  (scrollIntoView block 'nearest' 와 같은 셈 — 그 줄이 아직 그려지지 않았어도 된다). `clear` 는 그릇 위끝에서 비워 둘 높이(그릇 위끝에
- *  붙은 찾기 상자 몫 — 위로 옮긴 줄이 상자 밑에 숨지 않게). */
-function revealBand(element: HTMLElement, top: number, height: number, clear: number): void {
-  for (let owner = element.parentElement; owner; owner = owner.parentElement) {
-    const style = getComputedStyle(owner)
-    if (!/(auto|scroll|overlay)/.test(style.overflowY) || owner.scrollHeight <= owner.clientHeight) continue
-    const room = owner.getBoundingClientRect()
-    const roomTop = room.top + clear
-    const bandTop = element.getBoundingClientRect().top + top
-    if (bandTop < roomTop) owner.scrollTop -= roomTop - bandTop
-    else if (bandTop + height > room.bottom) owner.scrollTop += Math.min(bandTop + height - room.bottom, bandTop - roomTop)
-  }
 }
 
 /** 찾기 상자가 그릇 위끝에서 차지하는 높이(붙는 자리 top + 상자 높이) — 상자가 없으면 0. */
