@@ -196,6 +196,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/available_equipment_status/UnitDetail.tsx',
       'screens/calculation_result/controls.tsx',
       'screens/constraint_simulation/widgets.tsx',
+      'screens/reference_data/pickers.tsx',
       'screens/required_shortening/dialogs.tsx',
       'screens/scenario_management/ListGrid.tsx',
       'screens/space_status/FloorList.tsx',

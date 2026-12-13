@@ -129,15 +129,18 @@ export function ProcessDialog(props: { options: Option[]; selected: readonly str
       className="capa-dialog capa-dialog-small"
       data-key="sidebar_process_dialog"
       aria-labelledby={titleId}
-      onCancel={(event) => {
-        // 찾기 글이 있으면 Esc 는 글만 지우고 판은 둔다(지금 process_field clearSearchOnEscape).
-        if (query) {
-          event.preventDefault()
-          setQuery('')
-        }
-      }}
       onClose={props.onClose}
       {...MODAL_PROPS}
+      onKeyDown={(event) => {
+        // 찾기 글이 있으면 Esc 는 글만 지우고 판은 둔다(지금 process_field clearSearchOnEscape). 키를 막아 팝업 닫기 요청(cancel)을
+        // 세우지 않는다 — cancel 을 onCancel 로 막으면 Chrome 이 막은 cancel 을 거듭 받지 않아 셋째 Esc 에 팝업이 닫혔다(esc-build).
+        if (event.key === 'Escape' && query) {
+          event.preventDefault()
+          setQuery('')
+          return
+        }
+        MODAL_PROPS.onKeyDown(event)
+      }}
     >
       <header className="capa-dialog-head">
         <h2 id={titleId}>공정</h2>
