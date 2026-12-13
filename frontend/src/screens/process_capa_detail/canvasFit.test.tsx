@@ -22,7 +22,7 @@ const FRAME: Frame = {
   outer_px: 2,
   border_px: 2,
   underline_px: 3,
-  colors: { accent: '#0f766e', strong: '#475569' },
+  colors: { accent: 'var(--capa-accent)', strong: 'var(--capa-border-strong)' },
   hidden_units: 0,
   hidden_arrow_units: 0,
 }
