@@ -56,7 +56,8 @@ def _only_allowed(
     allowed: Callable[[Spec], Sequence[str]],
 ) -> list[tuple[Spec, Spec]]:
     """질의 꼴 넷에서 그 카드 줄만 뺀 응답(전)과 지금 응답(후)을 견준다 — 그 덩이는 허용 경로 밖
-    바뀜 0, 다른 덩이는 바뀜 0. 그 덩이의 (전, 후) 짝을 돌려준다."""
+    바뀜 0, 다른 덩이는 바뀜 0. 그 덩이의 (전, 후) 짝을 돌려준다. 넷 가운데 적어도 한 꼴에서는 그
+    덩이가 실제로 바뀌어야 한다(장면에 손질할 꼴이 없어 헛돌지 않게 — 없으면 시험이 심는다)."""
     pairs: list[tuple[Spec, Spec]] = []
     for shape in SHAPES:
         query = scene.query(shape)
@@ -70,6 +71,9 @@ def _only_allowed(
                 pairs.append((before[name], after[name]))
             else:
                 assert paths == [], (shape, name, paths[:5])
+    assert any(changed_paths(before, after) for before, after in pairs), (
+        f"{ledger}: 질의 꼴 넷 모두에서 {block} 바뀜 0 — 장면이 손질을 헛돈다"
+    )
     return pairs
 
 
