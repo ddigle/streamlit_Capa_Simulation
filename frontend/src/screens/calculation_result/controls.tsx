@@ -221,7 +221,8 @@ export function MultiSelect(props: {
   )
 }
 
-/** 「내려받기 ▾」 메뉴(table_toolbar.render_download_menu) — 안에 CSV · 시트 엑셀 받기. 파일은 서버가 누를 때 짓는다. */
+/** 「내려받기 ▾」 메뉴(table_toolbar.render_download_menu) — 안에 CSV · 시트 엑셀 받기. 파일은 서버가 누를 때 짓는다. 항목을 눌러 받아도
+ *  판은 열린 채다(지금 st.popover 안 st.download_button — 이어 다른 파일을 고른다). */
 export function DownloadMenu(props: { label: string; items: { label: string; href: string; file: string }[]; name: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -239,7 +240,7 @@ export function DownloadMenu(props: { label: string; items: { label: string; hre
       {open ? (
         <div className="calc-menu calc-download-menu" role="menu">
           {props.items.map((item) => (
-            <a key={item.href} role="menuitem" className="calc-button calc-download-item" href={item.href} download={item.file} onClick={() => setOpen(false)}>
+            <a key={item.href} role="menuitem" className="calc-button calc-download-item" href={item.href} download={item.file}>
               <Icon name="download" />
               <span>{item.label}</span>
             </a>

@@ -611,13 +611,14 @@ export function BaselineDelete(props: { selected: { id: string; name: string }; 
   )
 }
 
+/** 「내려받기 ▾」(지금 render_download_menu — CSV 들 · 「진척 보고」) — 항목을 눌러 받아도 판은 열린 채다(지금 st.popover 안 st.download_button). */
 export function Downloads(props: { label: string; items: { key: string; label: string; fileName: string; href: string }[] }) {
   return (
     <Popover label={props.label} icon="download" name="equipment_shortening_downloads">
-      {(close) => (
+      {() => (
         <>
           {props.items.map((item) => (
-            <a key={item.key} className="shk-menu-item" href={item.href} download={item.fileName} data-key={item.key} onClick={() => close()}>
+            <a key={item.key} className="shk-menu-item" href={item.href} download={item.fileName} data-key={item.key}>
               <Icon name={item.fileName.endsWith('.xlsx') ? 'table_view' : 'csv'} />
               {item.label}
             </a>
