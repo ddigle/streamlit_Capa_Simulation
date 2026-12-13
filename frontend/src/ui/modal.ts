@@ -217,7 +217,8 @@ function popoverTab(event: globalThis.KeyboardEvent, tab: PopoverTab, box: HTMLE
 const dismissedEscapes = new WeakSet<Event>()
 
 // 열린 판 — 판을 열면 다른 판을 닫는다(지금 st.popover 는 둘째 판을 열면 첫째가 닫혀 늘 하나만 — 보드 D7-KEYS ⑤). 여는 판을 품은
-// 바깥 판(판 안에서 연 판)과 여는 판이 품은 판은 그대로 둔다.
+// 바깥 판(판 안에서 연 판)과 여는 판이 품은 판은 그대로 둔다. 여는 판이 품은 판이 장부에 먼저 있는 때는 바깥 · 안 판을 연 채 숨었던
+// 화면(<Activity hidden>)이 다시 보일 때다 — 효과가 안 판부터 다시 돌아 바깥 판이 열리기 전에 안 판이 장부에 든다.
 type OpenPopover = { box: RefObject<HTMLElement | null>; close: RefObject<() => void> }
 const openPopovers = new Set<OpenPopover>()
 

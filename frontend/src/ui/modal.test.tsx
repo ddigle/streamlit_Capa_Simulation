@@ -1,6 +1,6 @@
 // Purpose: 시험 — 팝업 · 팝오버 공용 거동(열면 팝업 칸 초점 · Tab 은 안에서만 · 가림막 누름 닫기 · 닫거나 걷히면 연 자리로 초점 · 팝오버 Esc 뒤 연 단추로 초점 · 판을 닫은 Esc 막음(팝업 뒤 판은 막지 않음) · 판은 늘 하나만 · 팝오버 판 끝 Tab).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { useCallback, useRef, useState } from 'react'
+import { Activity, useCallback, useRef, useState } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { useModal, usePopoverDismiss, MODAL_PROPS, type PopoverTab } from './modal.ts'
 import { Dialog, Popover } from './stlike/stlike.tsx'
@@ -263,6 +263,29 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
     expect(esc(cell)).toBe(false)
     expect(view.queryByRole('button', { name: '안' })).toBeNull()
     expect(view.queryByRole('button', { name: '안 칸' })).toBeNull()
+  })
+
+  it('바깥 · 안 판을 연 채 화면이 숨었다(<Activity hidden>) 다시 보이면 둘 다 열린 채 — 효과가 안 판부터 다시 돌아 바깥 판이 품은 판을 장부에서 만난다', () => {
+    function Tabbed(props: { mode: 'visible' | 'hidden' }) {
+      return (
+        <Activity mode={props.mode}>
+          <Popover label="바깥">
+            <Popover label="안">
+              <button type="button">안 칸</button>
+            </Popover>
+          </Popover>
+        </Activity>
+      )
+    }
+    const view = render(<Tabbed mode="visible" />)
+    fireEvent.click(view.getByRole('button', { name: '바깥' }))
+    fireEvent.click(view.getByRole('button', { name: '안' }))
+    expect(view.getByRole('button', { name: '안 칸' })).toBeTruthy()
+    view.rerender(<Tabbed mode="hidden" />)
+    view.rerender(<Tabbed mode="visible" />)
+    expect(view.getByRole('button', { name: '바깥' }).getAttribute('aria-expanded')).toBe('true')
+    expect(view.getByRole('button', { name: '안' }).getAttribute('aria-expanded')).toBe('true')
+    expect(view.getByRole('button', { name: '안 칸' })).toBeTruthy()
   })
 
   it('팝업 안 판: 초점이 판 밖(같은 팝업 안 다른 칸)이어도 판을 닫은 Esc 는 막는다 — 팝업은 남고 초점은 그 칸에 둔다', () => {
