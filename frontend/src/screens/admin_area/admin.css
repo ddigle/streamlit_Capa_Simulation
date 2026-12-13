@@ -518,6 +518,11 @@
   flex: 1 1 auto;
   min-width: 0;
 }
+/* 목록 발은 창 바닥에 붙어 있다 — 「이 등급으로 보기」 몸은 단추 위로 연다(아래로 열면 창 밖 — 1280 · 1440 × 900 잰 값 몸 아래 끝 1012). */
+.adm-list-foot-tools .adm-popover-body {
+  top: auto;
+  bottom: calc(100% + 0.25rem);
+}
 .adm-list-foot-tools .adm-popover > .adm-button {
   min-height: 28px;
   padding-top: 2px;
