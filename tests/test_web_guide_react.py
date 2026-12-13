@@ -1,0 +1,107 @@
+# Purpose: 새 화면 Guide 판(원문에 새 화면에서 달라진 글만 갈아 끼움)이 원문과 짝이 맞고
+# 새 서버만 그 판을 내는지 지킨다.
+
+"""새 화면 Guide 판(`api.guide_react` — 2026-12-13 보드 D6-BULK ④ 가 「새 화면 판 글 따로」).
+
+두 앱이 한 원문(`guides/<화면 id>.md`)을 읽는다. 새 서버 창구만 새 화면 판 갈아 끼움을 얹고, 지금 앱
+원문 · Guide(`page_guide`)는 그대로다. 갈아 끼울 원문 조각은 원문에 꼭 한 번 있어야 한다 — 원문 그
+자리를 고치면 이 시험이 실패해 짝을 같이 고치게 한다(원문의 다른 줄은 두 판이 함께 쓴다).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from asgi_driver import http
+
+from capa_simulation.api.guide_react import EDITS_DIR, parse_edits, react_guide, screen_edits
+from capa_simulation.api.guide_text import guide_tree, unsupported
+from capa_simulation.api.host import create_host
+
+ROOT = Path(__file__).resolve().parents[1]
+GUIDES = ROOT / "src" / "capa_simulation" / "guides"
+
+
+@pytest.fixture
+def app(tmp_path: Path) -> Any:
+    return create_host(tmp_path)
+
+
+def _source(screen: str) -> str:
+    return (GUIDES / f"{screen}.md").read_text(encoding="utf-8")
+
+
+SCREENS = sorted(path.stem for path in EDITS_DIR.glob("*.md"))
+
+
+def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
+    """짝 목록은 원문이 있는 화면에만 있고, 짝 표지 줄 수가 맞아 하나도 흘리지 않는다."""
+    assert SCREENS == ["space_status"]
+    for screen in SCREENS:
+        assert (GUIDES / f"{screen}.md").is_file()
+        text = (EDITS_DIR / f"{screen}.md").read_text(encoding="utf-8")
+        pairs = parse_edits(text)
+        assert len(pairs) == text.count("\n<<<< 원문\n") == text.count("\n==== 새 화면\n")
+        assert len(pairs) == text.count("\n>>>>\n") and all(old and new for old, new in pairs)
+    assert parse_edits("머리\n<<<< 원문\n가\n나\n==== 새 화면\n다\n>>>>\n") == [("가\n나", "다")]
+
+
+@pytest.mark.parametrize("screen", SCREENS)
+def test_every_edit_matches_the_source_exactly_once(screen: str) -> None:
+    """원문 조각은 원문에 꼭 한 번 — 갈아 끼운 판은 이 풀이가 아는 꼴만 쓴다."""
+    source = _source(screen)
+    pairs = screen_edits(screen)
+    missing = [old[:40] for old, _new in pairs if source.count(old) != 1]
+    assert missing == [], f"{screen}.md 에서 꼭 한 번 나오지 않는 원문 조각 — 짝을 같이 고친다"
+    shown = react_guide(screen, source)
+    assert shown != source
+    assert unsupported(shown) == []
+    for old, new in pairs:
+        assert old != new and new in shown
+
+
+def test_space_guide_tells_the_new_screen_save_row() -> None:
+    """Space 새 화면 판 — 「배치 편집」 켜기 자리(저장 줄 왼쪽 끝 · 도면 첫 줄 왼쪽
+    끝), 「버리기 ▾」 › 「편집 취소」 · 「모두 버리기」, 화면 고정 중에도 남는 저장 줄
+    (① 가), 칸 연 채 「적용」 한 번(③ 가), 버린 칸 값의 막음 알림을 걷음(② 나). 섬
+    「처음 상태로」 · 사이드바 토글 · 「저장 안 한 배치 변경」 상자 서술은 없다. 지금 앱
+    원문은 그대로다."""
+    source = _source("space_status")
+    shown = react_guide("space_status", source)
+    for phrase in (
+        "#### 배치 편집 — 저장 줄 왼쪽 끝 켜기",
+        "도면 첫 줄(층 기준일 줄 · FAB 도구\n줄) 왼쪽 끝",
+        "`버리기 ▾` › `편집 취소`",
+        "`모두 버리기`",
+        "고정 중에도 저장 줄이 틀 안에 남아",
+        "칸을 확정하고 그 칸까지 한 번에 적용합니다",
+        "풀린 것으로 걷힙니다",
+    ):
+        assert phrase in shown, phrase
+    for phrase in (
+        "처음 상태로",
+        "본문 상자",
+        "**배치 편집** 토글",
+        "「저장 안 한 배치 변경」 상자",
+        "**저장 안 한 배치 변경** 상자",
+        "#### 배치 편집 — 사이드바",
+    ):
+        assert phrase not in shown, phrase
+    assert (
+        "처음 상태로" in source and "#### 배치 편집 — 사이드바 「Space 도면」 상자의 토글" in source
+    )
+
+
+def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
+    """새 서버 Guide 창구는 새 화면 판을 글 나무로 내고, 갈아 끼움이 없는 화면은 원문 그대로다.
+    지금 앱 Guide(`page_guide`)는 이 판을 읽지 않는다."""
+    answer = json.loads(http(app, "GET", "/api/v1/guides/space_status").body)["data"]
+    assert answer["blocks"] == guide_tree(react_guide("space_status", _source("space_status")))
+    assert answer["blocks"] != guide_tree(_source("space_status"))
+    plain = json.loads(http(app, "GET", "/api/v1/guides/static_capa").body)["data"]
+    assert plain["blocks"] == guide_tree(_source("static_capa"))
+    page_guide = (ROOT / "src/capa_simulation/components/page_guide.py").read_text(encoding="utf-8")
+    assert "guide_react" not in page_guide

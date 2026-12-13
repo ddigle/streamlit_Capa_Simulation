@@ -54,3 +54,10 @@
   이다(첫 줄이 다시 접히지 않게). `hostLock` 은 도구 줄 「화면 고정」 이 Streamlit 본문 칸 대신 섬 칸(그림자 뿌리 주인)을 품은 가장
   가까운 스크롤 칸(화면 칸)을 굴려 편집기 맨 위를 그 칸 위 끝 + 8 에 맞추고 그 칸에만 `data-space-lock` 을 단다(막는 규칙은
   `frontend/src/space/island.css`). 자산 html · css 에는 새 자리가 없다(`tests/test_space_editor_reform_js.py`).
+
+## Guide 새 화면 판
+
+- `src/capa_simulation/guides/<화면 id>.md` 는 두 앱이 함께 읽는 원문이다. 새 서버 창구(`api/app.py` `guide_view`)만 새 화면에서 동작 ·
+  자리가 달라진 글을 갈아 끼워 낸다(`api/guide_react.py` `SCREEN_EDITS` — 화면마다 원문 조각 · 새 화면 글 짝). 지금 앱 원문 · Guide 는
+  그대로다. 원문 조각은 원문에 꼭 한 번 있어야 하고(`tests/test_web_guide_react.py`), 원문 그 자리를 고치면 짝도 같은 변경에서 고친다.
+  지금 짝이 있는 화면은 Space 현황(저장 줄 · 「배치 편집」 켜기 자리 · 화면 고정 · 「버리기 ▾」 — 2026-12-13 보드 D6-BULK ④ 가)이다.
