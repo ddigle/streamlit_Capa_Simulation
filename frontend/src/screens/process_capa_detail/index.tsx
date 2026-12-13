@@ -20,10 +20,11 @@ import { askReturn, withdrawReturn } from '../../state/returnFocus.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
-import { KpiCard } from '../../ui/KpiCard.tsx'
+import { ValueBand } from '../../ui/ValueBand.tsx'
 import { readSideHeld, SidePane, writeSideHeld } from '../../ui/SidePane.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
-import { fileHref, screenBlocks, useProcessDetail, type KpiItem, type Tools } from './api.ts'
+import { fileHref, screenBlocks, useProcessDetail, type Tools } from './api.ts'
+import { kpiBandItem } from './band.ts'
 import { Canvas } from './Canvas.tsx'
 import { ConditionCard } from './ConditionCard.tsx'
 import { Badge, Caption, Download, ErrorMark, Help, Menu, PageLink, Pills, Segmented, TertiaryButton, Toggle } from './Controls.tsx'
@@ -96,29 +97,12 @@ function go(href: string): boolean {
   return true
 }
 
-/** KPI 칸 — 공용 KPI 칸 부품(개편 views-19 — 최저 확보율 칸은 판정 글자 · 비교 셋 · 꺾은선을 서버 덩이 그대로). */
-function Kpi(props: { item: KpiItem; index: number }) {
-  const { item } = props
-  return (
-    <KpiCard
-      item={item}
-      dataKey={`process_detail_kpi_${props.index}`}
-      className="pcd-kpi"
-      labelClass="pcd-kpi-label"
-      valueClass="pcd-kpi-value"
-      noteClass="pcd-kpi-note"
-      help={<Help text={item.help} />}
-      labelSpan
-    />
-  )
-}
-
 function ToolRow(props: { tools: Tools; view: ViewState; setView: (next: ViewState) => void; search: string }) {
   const { tools, view, setView } = props
   const downloads = tools.downloads
   return (
+    // 표 도구 줄은 한 줄(D3-Q5 줄 1 다 · UI-LAY-11) — 「구획」 글 칸 대신 칩 무리 이름(legend)이 뜻을 나른다.
     <div className="pcd-row pcd-tools" data-key="process_detail_tool_row">
-      <span className="pcd-caption pcd-inline">{tools.sections.caption}</span>
       <span className="pcd-cell" data-key="process_detail_sections_row">
         <Pills
           label={tools.sections.caption}
@@ -246,6 +230,8 @@ export default function ProcessCapaDetail() {
   // 산출 근거 옆 판 접힘 — 이 브라우저에 기억(개편 grid-26, 공용 옆 판 그릇과 같은 칸 꼴). 기억이 없으면 처음 접혀 시트가 폭을 다 쓰고
   // (D3-Q5 줄 5 fold — 이름 단추 하나만), 달 칸을 누르거나 이름 단추를 누르면 편다.
   const [sideFolded, setSideFolded] = useState(() => readSideHeld(SIDE_STORE, true).folded)
+  // 접힌 산출 근거 펴기 단추 자리 — 값 띠 오른쪽 끝(틀 위에 혼자 한 줄을 두지 않음 — UI-LAY-13).
+  const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   const unfoldSide = () => {
     if (!sideFolded) return
     setSideFolded(false)
@@ -444,11 +430,14 @@ export default function ProcessCapaDetail() {
         </div>
       ) : null}
       {blocks.kpis ? (
-        <div className="capa-metric-row pcd-kpis" data-key="process_detail_kpis">
-          {blocks.kpis.items.map((item, index) => (
-            <Kpi key={item.label} item={item} index={index} />
-          ))}
-        </div>
+        // 지표 넷은 한 줄 값 띠(D3-Q5 줄 1 다) — 이름 · 값 · 판정, 회색 줄 · 비교 · 설명은 ⓘ 풍선.
+        <ValueBand
+          items={blocks.kpis.items.map(kpiBandItem)}
+          label={header?.label ?? TITLE}
+          dataKey="process_detail_kpis"
+          className="pcd-band"
+          actions={<span ref={setRailSlot} className="pcd-side-slot" />}
+        />
       ) : null}
       {tools ? <ToolRow tools={tools} view={view} setView={setView} search={search} /> : null}
       {(() => {
@@ -510,6 +499,7 @@ export default function ProcessCapaDetail() {
             store={SIDE_STORE}
             stackMedia={SIDE_STACK_MEDIA}
             keys={SIDE_KEYS}
+            railSlot={railSlot}
           >
             <EvidenceBody
               month={shownMonth}

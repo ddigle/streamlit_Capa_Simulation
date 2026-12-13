@@ -39,10 +39,10 @@ const LOWEST: KpiData = {
 }
 
 describe('공용 KPI 칸 — 화면 자리가 한 부품', () => {
-  // 개편 전 KPI JSX 일곱 자리 + 필요 단축 일정 요약 넷(views-19 landing).
+  // 개편 전 KPI JSX 일곱 자리 + 필요 단축 일정 요약 넷(views-19 landing). 공정 Capa 상세 지표 넷은 한 줄 값 띠로 옮겼다(D3-Q5 줄 1 다 —
+  // ui/ValueBand · screens/process_capa_detail/band.test.tsx).
   const SITES = [
     'screens/static_capa/index.tsx',
-    'screens/process_capa_detail/index.tsx',
     'screens/constraint_simulation/index.tsx',
     'screens/required_shortening/qual.tsx',
     'screens/required_shortening/parts.tsx',

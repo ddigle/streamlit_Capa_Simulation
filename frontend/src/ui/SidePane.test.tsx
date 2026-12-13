@@ -79,6 +79,31 @@ describe('공용 옆 판 그릇', () => {
     expect(readSideHeld(STORE, true).folded).toBe(true)
   })
 
+  it('펴기 단추 자리를 받으면 접힌 동안 그 자리에 서고 틀 위 자리(35px)를 비우지 않는다(혼자 한 줄 단추 없음 — UI-LAY-13)', () => {
+    function Slotted() {
+      const [slot, setSlot] = useState<HTMLElement | null>(null)
+      const [folded, setFolded] = useState(true)
+      return (
+        <>
+          <div data-testid="band-end" ref={setSlot} />
+          <SidePane left={<p>캔버스</p>} head={<span>산출 근거</span>} railLabel="산출 근거" folded={folded} onFold={setFolded} store={STORE} stackMedia="(max-width: 640px)" keys={KEYS} railSlot={slot}>
+            <p>근거</p>
+          </SidePane>
+        </>
+      )
+    }
+    const { container } = render(<Slotted />)
+    const frame = container.querySelector('[data-key=t_frame]') as HTMLElement
+    expect(frame.hasAttribute('data-rail-out')).toBe(true)
+    const rail = screen.getByRole('button', { name: '오른쪽 칸 펼치기 — 산출 근거' })
+    expect(screen.getByTestId('band-end').contains(rail)).toBe(true)
+    expect(rule('.capa-side-frame[data-folded][data-rail-out]')['padding-top']).toBe('0')
+    fireEvent.click(rail)
+    expect(frame.hasAttribute('data-folded')).toBe(false)
+    expect(screen.getByTestId('band-end').childElementCount).toBe(0)
+    expect(container.querySelector('[data-key=t_body]')).not.toBeNull()
+  })
+
   it('← → 로 폭을 바꾸고(24px 씩, 360px · 40% ~ 760px · 60%) 그 폭이 이 브라우저에 남는다', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1200, height: 600, top: 0, left: 0, right: 1200, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
     const { container } = render(<Pane />)
