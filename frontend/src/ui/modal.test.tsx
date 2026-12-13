@@ -1,8 +1,8 @@
-// Purpose: 시험 — 팝업 · 팝오버 공용 거동(열면 팝업 칸 초점 · Tab 은 안에서만 · 가림막 누름 닫기 · 닫거나 걷히면 연 자리로 초점 · 팝오버 Esc 뒤 연 단추로 초점).
+// Purpose: 시험 — 팝업 · 팝오버 공용 거동(열면 팝업 칸 초점 · Tab 은 안에서만 · 가림막 누름 닫기 · 닫거나 걷히면 연 자리로 초점 · 팝오버 Esc 뒤 연 단추로 초점 · 팝오버 판 끝 Tab).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { useModal, MODAL_PROPS } from './modal.ts'
+import { useModal, usePopoverDismiss, MODAL_PROPS, type PopoverTab } from './modal.ts'
 import { Dialog, Popover } from './stlike/stlike.tsx'
 
 beforeAll(() => {
@@ -145,5 +145,131 @@ describe('팝오버 공용 거동', () => {
     outside.focus()
     expect(view.queryByRole('button', { name: '불러오기' })).toBeNull()
     expect(document.activeElement).toBe(outside)
+  })
+})
+
+/** 공용 손잡이를 바로 쓰는 팝오버 — 단추 · 판(칸 셋 또는 없음). */
+function Picker(props: { tab?: PopoverTab; empty?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  usePopoverDismiss(open, close, box, toggle, props.tab)
+  return (
+    <div>
+      <span ref={box}>
+        <button ref={toggle} type="button" onClick={() => setOpen(!open)}>
+          칸
+        </button>
+        {open ? (
+          <fieldset aria-label="판">
+            {props.empty ? (
+              <span>글</span>
+            ) : (
+              <>
+                <input type="checkbox" aria-label="하나" />
+                <input type="checkbox" aria-label="둘" />
+                <input type="checkbox" aria-label="셋" />
+              </>
+            )}
+          </fieldset>
+        ) : null}
+      </span>
+      <button type="button">다음</button>
+    </div>
+  )
+}
+
+/** Tab 을 누른다 — 브라우저 기본 옮김을 막았으면 false(happy-dom 은 Tab 으로 초점을 옮기지 않으므로 막음 여부로 잰다). */
+const tab = (node: Element, shiftKey = false) => fireEvent.keyDown(node, { key: 'Tab', shiftKey })
+
+describe('팝오버 판 끝 Tab', () => {
+  it('지금 st.popover — 끝 칸 너머 Tab 은 초점이 끝 칸에 남고(판을 나가지 않음), 첫 칸 앞 Shift+Tab · 가운데 · 연 단추는 브라우저 차례 그대로', () => {
+    const view = render(
+      <div>
+        <Popover label="데이터">
+          <button type="button">첫째</button>
+          <button type="button">둘째</button>
+          <button type="button">끝</button>
+        </Popover>
+        <button type="button">아래</button>
+      </div>,
+    )
+    const toggle = view.getByRole('button', { name: '데이터' })
+    toggle.focus()
+    fireEvent.click(toggle)
+    expect(tab(toggle)).toBe(true)
+    const first = view.getByRole('button', { name: '첫째' })
+    const middle = view.getByRole('button', { name: '둘째' })
+    const last = view.getByRole('button', { name: '끝' })
+    middle.focus()
+    expect(tab(middle)).toBe(true)
+    last.focus()
+    expect(tab(last)).toBe(false)
+    expect(document.activeElement).toBe(last)
+    expect(tab(last, true)).toBe(true)
+    first.focus()
+    expect(tab(first, true)).toBe(true)
+    // 판이 닫히면 손잡이가 걷힌다.
+    fireEvent.click(toggle)
+    expect(view.queryByRole('button', { name: '끝' })).toBeNull()
+    const below = view.getByRole('button', { name: '아래' })
+    below.focus()
+    expect(tab(below)).toBe(true)
+  })
+
+  it('판에 Tab 자리가 없으면 연 단추의 Tab 을 막지 않는다', () => {
+    const view = render(<Picker empty />)
+    const toggle = view.getByRole('button', { name: '칸' })
+    toggle.focus()
+    fireEvent.click(toggle)
+    expect(tab(toggle)).toBe(true)
+    expect(tab(toggle, true)).toBe(true)
+  })
+
+  it('지금 st.dataframe 칸 보이기 · 숨기기 판(cycle) — 끝 칸 너머 Tab 은 첫 칸으로, 첫 칸 앞 Shift+Tab 은 끝 칸으로 돈다', () => {
+    const view = render(<Picker tab="cycle" />)
+    const toggle = view.getByRole('button', { name: '칸' })
+    toggle.focus()
+    fireEvent.click(toggle)
+    expect(tab(toggle)).toBe(true)
+    const first = view.getByRole('checkbox', { name: '하나' })
+    const middle = view.getByRole('checkbox', { name: '둘' })
+    const last = view.getByRole('checkbox', { name: '셋' })
+    middle.focus()
+    expect(tab(middle)).toBe(true)
+    expect(tab(middle, true)).toBe(true)
+    last.focus()
+    expect(tab(last)).toBe(false)
+    expect(document.activeElement).toBe(first)
+    expect(tab(first, true)).toBe(false)
+    expect(document.activeElement).toBe(last)
+  })
+
+  it('free — 맞댈 지금 판이 없는 손 팝오버는 브라우저 차례 그대로', () => {
+    const view = render(<Picker tab="free" />)
+    const toggle = view.getByRole('button', { name: '칸' })
+    toggle.focus()
+    fireEvent.click(toggle)
+    const first = view.getByRole('checkbox', { name: '하나' })
+    const last = view.getByRole('checkbox', { name: '셋' })
+    last.focus()
+    expect(tab(last)).toBe(true)
+    first.focus()
+    expect(tab(first, true)).toBe(true)
+  })
+
+  it('다른 손잡이가 이미 막은 Tab 은 건드리지 않는다', () => {
+    const view = render(<Picker tab="cycle" />)
+    const toggle = view.getByRole('button', { name: '칸' })
+    toggle.focus()
+    fireEvent.click(toggle)
+    const last = view.getByRole('checkbox', { name: '셋' })
+    last.focus()
+    const stop = (event: Event) => event.preventDefault()
+    last.addEventListener('keydown', stop)
+    tab(last)
+    last.removeEventListener('keydown', stop)
+    expect(document.activeElement).toBe(last)
   })
 })

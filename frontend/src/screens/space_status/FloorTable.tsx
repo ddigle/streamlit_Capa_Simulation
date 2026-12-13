@@ -196,7 +196,8 @@ export function FloorTableView(props: {
   const dialog = useRef<HTMLDialogElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const closePick = useMemo(() => () => setPicking(false), [])
-  usePopoverDismiss(picking, closePick, pickBox, pickToggle)
+  // 판 끝 Tab 은 돈다(지금 st.dataframe 칸 보이기 · 숨기기 판 — 두 앱 장면 pop-build).
+  usePopoverDismiss(picking, closePick, pickBox, pickToggle, 'cycle')
   const csv = table.csv && typeof table.csv === 'object' ? table.csv : null
   const shown = table.columns.flatMap((column, index) => (hidden.includes(column.name) ? [] : [index]))
   // 칸 값 · 보일 글 — 정렬은 원래 값(체크 칸은 참 1 · 거짓 0), 찾기는 보일 글(체크 칸 · 숨긴 칸은 찾지 않는다).

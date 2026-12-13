@@ -275,7 +275,8 @@ export function KeysButton(props: { texts: GridTexts | null }) {
   const box = useRef<HTMLSpanElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const close = useCallback(() => setOpen(false), [])
-  usePopoverDismiss(open, close, box, toggle)
+  // 판 끝 Tab 은 브라우저 차례 그대로 — 지금 편집 표에는 맞댈 판이 없다(판에 Tab 자리도 없음).
+  usePopoverDismiss(open, close, box, toggle, 'free')
   const name = t('keys', '단축키')
   const panelId = useId()
   return (
