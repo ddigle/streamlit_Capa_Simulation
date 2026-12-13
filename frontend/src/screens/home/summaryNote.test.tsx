@@ -218,4 +218,12 @@ describe('「Capa 요약」 글 표지 — 굵게 · 판정 글자', () => {
     expect(rule(CSS, '.capa-summary-note .capa-metric-verdict')['font-size']).toBe('inherit')
     expect(rule(CSS, '.capa-summary-note .capa-metric-verdict').color).toBeUndefined()
   })
+
+  it('판정 글자는 글 줄 안 inline — 골라 복사한 글에 줄바꿈이 끼지 않고, 네모 뒤 틈은 여백 · 네모는 복사 글 밖', () => {
+    const look = rule(CSS, '.capa-summary-note .capa-metric-verdict')
+    expect(look.display).toBe('inline')
+    const mark = rule(CSS, '.capa-summary-note .capa-metric-verdict-mark')
+    expect(mark['margin-right']).toBe('0.25rem')
+    expect(mark['user-select']).toBe('none')
+  })
 })

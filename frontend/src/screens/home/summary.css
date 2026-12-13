@@ -23,8 +23,15 @@
   outline-offset: 1px;
   border-radius: 2px;
 }
-/* 판정 글자(VerdictMark — KPI 칸 꼴)는 글 칸 · 풍선 글 크기 · 글꼴을 따른다(KPI 칸의 작은 글 크기를 들이지 않음). */
+/* 판정 글자(VerdictMark — KPI 칸 꼴)는 글 칸 · 풍선 글 크기 · 글꼴을 따른다(KPI 칸의 작은 글 크기를 들이지 않음). 글 줄 안이라
+   inline(공용 inline-flex 는 안쪽을 블록으로 바꿔 골라 복사한 글에 「부족」 둘레 줄바꿈이 낌) — 네모 뒤 틈은 공용 gap 대신 여백으로 같게,
+   네모는 골라 복사한 글에 들지 않는다(사람이 쓴 글 그대로 — 네모는 꾸밈). */
 .capa-summary-note .capa-metric-verdict {
+  display: inline;
   font-family: inherit;
   font-size: inherit;
+}
+.capa-summary-note .capa-metric-verdict-mark {
+  margin-right: 0.25rem;
+  user-select: none;
 }
