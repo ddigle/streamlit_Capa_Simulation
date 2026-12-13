@@ -125,10 +125,18 @@ export function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>): void {
   if (began && onBackdrop(dialog, event) && dialog.open) dialog.close?.()
 }
 
+/** 칸을 품은 가장 가까운 열린 <dialog> — 닫힌 채 표를 싸 둔 전체 화면 <dialog>(읽기 표 · 편집 표 · Space 층 표)는 건너뛴다. */
+function openDialogOf(target: EventTarget | null): HTMLDialogElement | null {
+  let at = target instanceof Element ? target.closest('dialog') : null
+  while (at && !at.open) at = at.parentElement?.closest('dialog') ?? null
+  return at
+}
+
 /** 팝업 키 — 눌러 둔 Esc 의 되풀이(repeat) keydown 은 막는다. 첫 Esc 가 판을 닫거나 찾기 글을 지운 뒤 되풀이가 팝업 닫기 요청(cancel)이
- *  되어 팝업까지 닫히지 않게 한다(지금 st.dialog 는 눌러 둔 Esc 에 남는다 — esc-review). 첫 Esc 는 브라우저에 둔다. 그 밖은 Tab 돌리기. */
+ *  되어 팝업까지 닫히지 않게 한다(지금 st.dialog 는 눌러 둔 Esc 에 남는다 — esc-review). 첫 Esc 는 브라우저에 둔다. 그 밖은 Tab 돌리기.
+ *  되풀이 막음은 이 팝업이 가장 가까운 열린 <dialog> 일 때만이다 — 팝업 안에서 연 전체 화면 표(제 <dialog>)의 Esc 는 그 표 몫으로 둔다. */
 export function modalKeyDown(event: KeyboardEvent<HTMLDialogElement>): void {
-  if (event.key === 'Escape' && event.repeat) {
+  if (event.key === 'Escape' && event.repeat && openDialogOf(event.target) === event.currentTarget) {
     event.preventDefault()
     return
   }
@@ -202,10 +210,11 @@ function popoverTab(event: globalThis.KeyboardEvent, tab: PopoverTab, box: HTMLE
 // 팝오버 손잡이가 판을 닫으며 막은 Esc — 판이 여럿 열려 있어도 한 Esc 로 모두 닫는다(판 안 다른 손잡이가 먼저 막은 Esc 는 건드리지 않는다).
 const dismissedEscapes = new WeakSet<Event>()
 
-/** 판이 위에 뜬 다른 팝업 뒤에 있나 — Esc 를 받은 칸이 판을 품지 않은 열린 팝업(<dialog>) 안이다(판을 연 채 판 밖 단추로 연 팝업). */
+/** 판이 위에 뜬 다른 팝업 뒤에 있나 — Esc 를 받은 칸의 가장 가까운 열린 <dialog> 가 판을 품지 않는다(판을 연 채 판 밖 단추로 연 팝업).
+ *  닫힌 채 표를 싸 둔 <dialog> 는 건너뛴다(openDialogOf). */
 function behindDialog(box: HTMLElement | null, target: EventTarget | null): boolean {
-  const at = target instanceof Element ? target.closest('dialog') : null
-  return Boolean(box && at?.open && !at.contains(box))
+  const at = openDialogOf(target)
+  return Boolean(box && at && !at.contains(box))
 }
 
 /** 팝오버 닫기 — 열린 동안 바깥 누름(mousedown) · Esc 로 닫고, Esc 면 상자 안에 있던 초점을 연 단추로 돌린다(지금 st.popover).

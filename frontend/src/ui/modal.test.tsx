@@ -243,6 +243,33 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
     expect(document.activeElement).toBe(inner)
   })
 
+  it('팝업 안 닫힌 채 표를 싼 <dialog> 의 칸에서 누른 Esc 도 팝업 몫이다 — 뒤 판은 닫고 키는 막지 않는다', () => {
+    function Behind() {
+      const [open, setOpen] = useState(false)
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            붙여넣기
+          </button>
+          <Popover label="더 보기">
+            <button type="button">판 칸</button>
+          </Popover>
+          <Dialog title="팝업" open={open} onClose={() => setOpen(false)}>
+            <dialog data-testid="wrap">
+              <button type="button">표 칸</button>
+            </dialog>
+          </Dialog>
+        </div>
+      )
+    }
+    const view = render(<Behind />)
+    fireEvent.click(view.getByRole('button', { name: '더 보기' }))
+    fireEvent.click(view.getByRole('button', { name: '붙여넣기' }))
+    const cell = view.getByTestId('wrap').querySelector('button') as HTMLButtonElement
+    expect(esc(cell)).toBe(true)
+    expect(view.queryByRole('button', { name: '판 칸' })).toBeNull()
+  })
+
   it('눌러 둔 Esc — 판을 닫은 첫 Esc 뒤 되풀이(repeat) keydown 도 막아 팝업이 남는다(지금 st.dialog) · 되풀이 아닌 다음 Esc 는 막지 않는다', () => {
     const view = render(
       <Dialog title="팝업" open onClose={() => {}}>
@@ -262,6 +289,23 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
       expect([round, fireEvent.keyDown(toggle, { key: 'Escape', repeat: true })]).toEqual([round, false])
     }
     expect(esc(toggle)).toBe(true)
+  })
+
+  it('팝업 안에서 연 전체 화면 표(열린 제 <dialog>)의 되풀이 Esc 는 그 표 몫으로 두고, 닫힌 채 표를 싼 <dialog> 안이면 팝업이 막는다', () => {
+    const view = render(
+      <Dialog title="팝업" open onClose={() => {}}>
+        <dialog data-testid="full" open>
+          <button type="button">전체 화면 칸</button>
+        </dialog>
+        <dialog data-testid="wrap">
+          <button type="button">표 칸</button>
+        </dialog>
+      </Dialog>,
+    )
+    const full = view.getByTestId('full').querySelector('button') as HTMLButtonElement
+    const wrapped = view.getByTestId('wrap').querySelector('button') as HTMLButtonElement
+    expect(fireEvent.keyDown(full, { key: 'Escape', repeat: true })).toBe(true)
+    expect(fireEvent.keyDown(wrapped, { key: 'Escape', repeat: true })).toBe(false)
   })
 
   it('판 안 다른 손잡이가 먼저 막은 Esc 는 판을 닫지 않는다', () => {
