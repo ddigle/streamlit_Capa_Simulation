@@ -1023,6 +1023,9 @@ def test_dumbbell_column_writes_each_difference_and_percent_in_one_right_column(
     assert after["layout"]["margin"]["r"] == home_touch.DUMBBELL_COLUMN_MARGIN_PX
     header = [note for note in after["layout"]["annotations"] if note.get("yref") == "paper"]
     assert [note["text"] for note in header] == ["<b>차이</b>"]
+    # 열 자리는 그림 칸 오른쪽 끝에서 14px, 여백 150px(머리 · 줄 같은 자리).
+    assert (home_touch.DUMBBELL_COLUMN_SHIFT_PX, home_touch.DUMBBELL_COLUMN_MARGIN_PX) == (14, 150)
+    assert (header[0]["x"], header[0]["xanchor"], header[0]["xshift"]) == (1, "left", 14)
     column = _column_notes(after)
     assert [note["y"] for note in column] == [label for label, _, _ in DUMBBELL_ROWS]
     expected = {
@@ -1036,7 +1039,7 @@ def test_dumbbell_column_writes_each_difference_and_percent_in_one_right_column(
         assert note["text"].startswith(number)
         assert (percent in note["text"]) if percent else note["text"] == number
         assert note["font"]["color"] == _light(ink)
-        assert (note["x"], note["xanchor"]) == (1, "left") and note["xshift"] > 0
+        assert (note["x"], note["xanchor"], note["xshift"]) == (1, "left", 14)
         # 글 상자는 그림 칸 오른쪽 밖(여백 안)에 선다 — 점 · 선(그림 칸 안)과 겹치지 않는다.
         shown = note["text"].replace("<b>", "").replace("</b>", "")
         plain = shown.split("<span")[0] + (percent or "")
