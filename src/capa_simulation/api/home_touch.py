@@ -528,6 +528,81 @@ def plan_blanks(spec: Spec, ctx: TouchContext) -> Spec:
 
 
 # L2a 칸 — hc-plan-da 다 차이 보기 칸 바탕
+# 바뀐 비율(|차이| ÷ max(|지금|, |비교|, 1))이 `PLAN_TINT_FULL_RATIO` 에 닿으면 가장 진하다.
+# 불투명은 바닥 `PLAN_TINT_FLOOR` 에서 테마 상한까지 — 상한은 칠하는 어느 바탕(줄무늬 둘 · 연
+# 합계) 위에서도 칸 안 증감 글이 4.5:1 을 지키는 데까지다(밝음은 연 합계 칸 위 주황 글이 0.20 에서
+# 4.5 아래라 0.15).
+PLAN_TINT_FLOOR: Final = 0.05
+PLAN_TINT_FULL_RATIO: Final = 0.20
+PLAN_TINT_CAP: Final[Mapping[str, float]] = {"light": 0.15, "dark": 0.20}
+
+
+def plan_tint_opacity(ratio: float, mode: str) -> float:
+    """바뀐 비율 → 칸 바탕 불투명(바닥 ~ 테마 상한, 소수 넷째 자리)."""
+    cap = PLAN_TINT_CAP[mode]
+    reach = min(1.0, max(0.0, ratio) / PLAN_TINT_FULL_RATIO)
+    return round(PLAN_TINT_FLOOR + (cap - PLAN_TINT_FLOOR) * reach, 4)
+
+
+def plan_diff_tint(spec: Spec, ctx: TouchContext) -> Spec:
+    """표 보기가 차이 · % 차이일 때 칸마다 바탕 사각형 — 줄어든 칸 `DELTA_DECREASE`, 늘어난 칸
+    `DELTA_INCREASE`(증감 글과 같은 토큰) + `opacity`. 칠하는 칸은 차이 보기에서 그림이 증감 글을
+    적는 칸이다(견줄 달 · 연 합계는 견줄 달의 합 · 없는 쪽은 0 · 화면 단위 차이 0.5 이상 · 값이
+    있거나 비교에만 있는 줄). % 차이 보기도 같은 칸을 칠한다 — 비교가 0 이거나 「0.00%」 라 % 글이
+    비는 칸도 칠한다. 숫자는 데이터에서 읽고 그림에서는 칸 자리만 읽는다. 도형은 `layout.shapes`
+    끝에 `below` 로 더한다 — 줄 바탕 사각형 위 · 글 trace 아래."""
+    from capa_simulation.api.home_view import TABLE_VIEW_VALUE, applied_view
+    from capa_simulation.components.home_plan_detail_figures import (
+        SIDE_COMPARISON_ONLY,
+        _compared_amounts,
+    )
+    from capa_simulation.design import tokens
+
+    tables = ctx.frames.plan_detail()
+    if applied_view(ctx.done, "plan") == TABLE_VIEW_VALUE or tables.comparison_detail is None:
+        return {**spec}
+    grid = _plan_grid(spec, ctx)
+    if grid is None:
+        return {**spec}
+    values = _plan_value_cells(ctx)
+    sides = list(tables.row_sides) if tables.row_sides is not None else [None] * grid.rows
+    rects: list[dict[str, Any]] = []
+    for column, month in enumerate(ctx.done.month_labels):
+        amounts = _compared_amounts(
+            tables.detail,
+            tables.comparison_detail,
+            month,
+            gap_month_labels=ctx.done.gap_month_labels,
+            year_total_labels=ctx.done.year_total_labels,
+        )
+        if amounts is None:
+            continue
+        for row, (current, before) in enumerate(zip(*amounts, strict=True)):
+            difference = current - before
+            shown = bool(values[column][row]) or sides[row] == SIDE_COMPARISON_ONLY
+            if not shown or abs(difference) < 0.5:
+                continue
+            ratio = abs(difference) / max(abs(current), abs(before), 1.0)
+            rects.append(
+                {
+                    "type": "rect",
+                    **grid.cell(row, column),
+                    "xref": "paper",
+                    "yref": "paper",
+                    "fillcolor": (
+                        tokens.DELTA_DECREASE if difference < 0 else tokens.DELTA_INCREASE
+                    ),
+                    "opacity": plan_tint_opacity(ratio, ctx.mode),
+                    "line": {"width": 0},
+                    "layer": "below",
+                }
+            )
+    if not rects:
+        return {**spec}
+    layout = spec.get("layout") or {}
+    return {**spec, "layout": {**layout, "shapes": [*(layout.get("shapes") or []), *rects]}}
+
+
 # L2a 칸 — hc-cmp-ga 가 차이 없는 줄 빼기
 # L2a 칸 — hc-cmp-da 다 차이 값 열 고정
 # L2a 칸 — hc-cmp-ra 라 화살표 · 줄 안내선
@@ -558,6 +633,7 @@ TOUCHES_L2A: tuple[Touch, ...] = (
     # hc-plan-na 나 빈 칸에 「–」
     Touch("hc-plan-na", "plan_detail.months", plan_blanks),
     # hc-plan-da 다 차이 보기 칸 바탕
+    Touch("hc-plan-da", "plan_detail.months", plan_diff_tint),
     # hc-cmp-ga 가 차이 없는 줄 빼기(줄 거르기는 `comparison_rows`)
     # hc-cmp-da 다 차이 값 열 고정
     # hc-cmp-ra 라 화살표 · 줄 안내선
