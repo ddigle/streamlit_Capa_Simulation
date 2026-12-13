@@ -70,6 +70,15 @@ describe('공용 옆 판 그릇', () => {
     expect(rule('.capa-side-frame[data-folded] .capa-side-rail').top).toBe('0')
   })
 
+  it('기억이 없을 때의 접힘은 부르는 화면이 고른다(처음 접힘 — 공정 Capa 상세 산출 근거) · 한 번 펴거나 접으면 그 값', () => {
+    expect(readSideHeld(STORE).folded).toBe(false)
+    expect(readSideHeld(STORE, true).folded).toBe(true)
+    window.localStorage.setItem(STORE, JSON.stringify({ width: 400, folded: false }))
+    expect(readSideHeld(STORE, true)).toEqual({ width: 400, folded: false })
+    window.localStorage.setItem(STORE, 'not json')
+    expect(readSideHeld(STORE, true).folded).toBe(true)
+  })
+
   it('← → 로 폭을 바꾸고(24px 씩, 360px · 40% ~ 760px · 60%) 그 폭이 이 브라우저에 남는다', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1200, height: 600, top: 0, left: 0, right: 1200, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
     const { container } = render(<Pane />)

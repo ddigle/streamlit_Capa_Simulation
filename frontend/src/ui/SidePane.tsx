@@ -12,13 +12,14 @@ const MAX_SHARE = 0.6
 
 export type SideHeld = { width: number | null; folded: boolean }
 
-export function readSideHeld(store: string): SideHeld {
+/** 이 브라우저에 기억한 폭 · 접힘 — 기억이 없거나 못 읽으면 접힘은 `firstFolded`(부르는 화면이 고르는 처음 꼴 — 기본 펼침). */
+export function readSideHeld(store: string, firstFolded = false): SideHeld {
   try {
     const raw = window.localStorage.getItem(store)
     const value = raw ? (JSON.parse(raw) as Partial<SideHeld>) : {}
-    return { width: typeof value.width === 'number' ? value.width : null, folded: value.folded === true }
+    return { width: typeof value.width === 'number' ? value.width : null, folded: typeof value.folded === 'boolean' ? value.folded : firstFolded }
   } catch {
-    return { width: null, folded: false }
+    return { width: null, folded: firstFolded }
   }
 }
 

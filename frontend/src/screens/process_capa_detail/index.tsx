@@ -243,12 +243,13 @@ export default function ProcessCapaDetail() {
   const [anchor, setAnchor] = useState<{ key: string; month: number | null }>({ key: '', month: null })
   // 보기 조건 · 근거 상자 — 화면 값 칸(탭을 닫아도 남는다).
   const [view, setView] = useScreenValue<ViewState>(SCREEN, 'view', DEFAULT_VIEW)
-  // 산출 근거 옆 판 접힘 — 이 브라우저에 기억(개편 grid-26, 공용 옆 판 그릇과 같은 칸 꼴). 달 칸을 누르면 편다.
-  const [sideFolded, setSideFolded] = useState(() => readSideHeld(SIDE_STORE).folded)
+  // 산출 근거 옆 판 접힘 — 이 브라우저에 기억(개편 grid-26, 공용 옆 판 그릇과 같은 칸 꼴). 기억이 없으면 처음 접혀 시트가 폭을 다 쓰고
+  // (D3-Q5 줄 5 fold — 이름 단추 하나만), 달 칸을 누르거나 이름 단추를 누르면 편다.
+  const [sideFolded, setSideFolded] = useState(() => readSideHeld(SIDE_STORE, true).folded)
   const unfoldSide = () => {
     if (!sideFolded) return
     setSideFolded(false)
-    writeSideHeld(SIDE_STORE, { ...readSideHeld(SIDE_STORE), folded: false })
+    writeSideHeld(SIDE_STORE, { ...readSideHeld(SIDE_STORE, true), folded: false })
   }
   const [upeh, setUpeh] = useScreenValue<Upeh>(UPEH_SCREEN, UPEH_NAME, DEFAULT_UPEH)
 

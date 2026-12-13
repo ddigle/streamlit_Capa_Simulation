@@ -52,4 +52,9 @@ describe('산출 근거 옆 판', () => {
     expect(INDEX).toMatch(/onMonth=\{\(picked\) => \{[\s\S]*?unfoldSide\(\)/)
     expect(INDEX).not.toContain('<Evidence\n')
   })
+
+  it('산출 근거 옆 판은 처음(이 브라우저에 기억 없음) 접혀 선다 — 펼친 뒤 접힘 · 폭은 기억(D3-Q5 줄 5 fold)', () => {
+    expect(INDEX).toMatch(/useState\(\(\) => readSideHeld\(SIDE_STORE, true\)\.folded\)/)
+    expect(INDEX).toMatch(/writeSideHeld\(SIDE_STORE, \{ \.\.\.readSideHeld\(SIDE_STORE, true\), folded: false \}\)/)
+  })
 })
