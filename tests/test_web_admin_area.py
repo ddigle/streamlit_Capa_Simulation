@@ -1051,3 +1051,19 @@ def test_the_heading_captions_are_plain_text_of_the_current_markdown() -> None:
     )
     caption = admin_area.caption_text(profile_version_caption(profile, empty="-"))
     assert caption == "공용 버전 v2 · 검사 전 저장본(합성 장면) · 2026-12-04 15:56"
+
+
+def test_the_short_version_caption_drops_the_source_and_the_year() -> None:
+    """좁은 작업 면의 짧은 판 글(보드 답 MB-ADMIN ③) — 출처(사람이 적은 메모일 수 있음)와 해를 뺀
+    `공용 버전 v<판> · MM-DD HH:MM`. 저장한 적 없는 판은 None(화면이 넓은 꼴 글을 쓴다)."""
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    saved = SimpleNamespace(
+        version=4, source="웹 직접 편집", updated_at=datetime(2026, 12, 2, 17, 58)
+    )
+    assert admin_area.short_version_caption(saved) == "공용 버전 v4 · 12-02 17:58"
+    unstamped = SimpleNamespace(version=3, source="DEMO 메모", updated_at=None)
+    assert admin_area.short_version_caption(unstamped) == "공용 버전 v3"
+    never = SimpleNamespace(version=0, source="", updated_at=None)
+    assert admin_area.short_version_caption(never) is None

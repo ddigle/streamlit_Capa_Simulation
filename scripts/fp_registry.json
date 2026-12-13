@@ -8007,7 +8007,7 @@
       "part": "empty",
       "head": true
      },
-     "producer": "Proc Rename 「직접 편집」 머리 줄 캡션(profile_version_caption — 공용 버전 · 출처 · 저장 시각) · 보유 공정 밖 표지(「보유 공정 밖 표시명 n건」) ↔ React process_rename.heading caption · mark.text. 견주지 않는 칸: title · save · placeholder · paste(고정 글 — 꼴), available(「보유 공정 n개」 팝오버 이름표 — AppTest 잎이 아니라 뜨지 못함, 수는 process_rename.available 표 행 수가 견줌), version(캡션에 실림)",
+     "producer": "Proc Rename 「직접 편집」 머리 줄 캡션(profile_version_caption — 공용 버전 · 출처 · 저장 시각) · 보유 공정 밖 표지(「보유 공정 밖 표시명 n건」) ↔ React process_rename.heading caption · mark.text. 견주지 않는 칸: title · save · placeholder · paste(고정 글 — 꼴), available(「보유 공정 n개」 팝오버 이름표 — AppTest 잎이 아니라 뜨지 못함, 수는 process_rename.available 표 행 수가 견줌), version(캡션에 실림), short(새 화면 좁은 작업 면의 짧은 판 글 — 지금 화면에 없음, caption 에서 출처 · 해를 뺀 꼴)",
      "api": {
       "view": "admin-area",
       "block": "admin_area/process_rename.heading",
