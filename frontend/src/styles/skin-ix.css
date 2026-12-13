@@ -81,6 +81,8 @@
   --capa-dialog-w-large: var(--t-dialog-w-lg);
   /* 치수 — 좌우 여백(보드 MA-MARGIN): 사이드바 폭 272. */
   --shell-sidebar-width: var(--t-sidebar-w);
+  /* 사이드바 안 좌우 여백 14 — 폭 272 와 짝으로 사이드바 글 폭이 지금(243)과 같다. */
+  --shell-gutter: var(--t-sidebar-pad-x);
 }
 
 /* 밀도 표지를 단 칸(화면 칸 · 팝업)은 제 밀도의 덩이 사이를 다시 읽는다 — 뿌리에서 풀린 값이 물려 내려오지 않게. */
