@@ -323,7 +323,8 @@ def test_the_cutoff_form_offers_the_roundtrip_csv_like_the_page(app: Any) -> Non
     # 지금 cutoff_management._render_roundtrip_csv — 폼 오른쪽 위 「CSV
     # 다운로드」(process_cutoff.csv · 저장된 표 그대로 · 감춘 칸 포함 · BOM 붙은 UTF-8, 내려받기
     # 등급만).
-    from capa_simulation.components.table_toolbar import CSV_DOWNLOAD_LABEL
+    # 단추 이름만 새 화면 낱말(「CSV 내려받기」 — 낱말 표 N-7, 2026-12-13 보드 D0-WHEN W-WORDS 나).
+    from capa_simulation.api.react_words import CSV_DOWNLOAD_LABEL
     from capa_simulation.persistence.equipment_cache import load_process_cutoff
     from capa_simulation.services.process_cutoff import PROCESS_CUTOFF_COLUMNS
 

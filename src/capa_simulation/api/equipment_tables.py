@@ -1231,6 +1231,7 @@ def files_payload(
 def import_texts() -> dict[str, Any]:
     """팝업 글(지금 `equipment_import_dialog` 상수) — 연 회차 알림 · 잠근 단추 풍선 · 배치 칸
     체크."""
+    from capa_simulation.api.react_words import CSV_TEMPLATE_LABEL
     from capa_simulation.components.equipment_data_workspace import (
         CSV_UPLOAD_LIMIT_MB,
         PASTE_LAYOUT_HELP,
@@ -1242,7 +1243,6 @@ def import_texts() -> dict[str, Any]:
         IMPORT_LOCKED_HELP,
         IMPORT_OPENING,
     )
-    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
 
     return {
         "title": IMPORT_DIALOG_TITLE,

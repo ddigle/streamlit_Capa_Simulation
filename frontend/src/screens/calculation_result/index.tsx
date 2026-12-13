@@ -159,7 +159,7 @@ function Lists(props: { lists: ListBlock[] | undefined; source: Source; csvLabel
               <DownloadButton
                 full
                 name={`download_exclusion_list_${key}_csv`}
-                label={props.csvLabel ?? 'CSV 다운로드'}
+                label={props.csvLabel ?? 'CSV 내려받기'}
                 href={listFileHref(props.source, list.tab, list.index)}
                 file={list.file}
               />

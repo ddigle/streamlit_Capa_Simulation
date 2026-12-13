@@ -58,9 +58,9 @@ ERROR_CODE: Final = "ST-20"
 CONTEXT_STOP_PREFIX: Final = "기준정보를 불러오지 못했습니다: "
 # 화면 글 — 화면 파일과 같은 값(시험이 묶는다).
 EXCLUDED_PLAN_TITLE: Final = "제외한 계획"
-EXCLUDED_PLAN_CSV_LABEL: Final = "제외한 계획 전체 CSV 다운로드"
+EXCLUDED_PLAN_CSV_LABEL: Final = "제외한 계획 전체 CSV 내려받기"
 LOCKED_YIELD_TITLE: Final = "편집 불가 수율 행"
-LOCKED_YIELD_CSV_LABEL: Final = "편집 불가 수율 행 전체 CSV 다운로드"
+LOCKED_YIELD_CSV_LABEL: Final = "편집 불가 수율 행 전체 CSV 내려받기"
 LOCKED_YIELD_FILE_NAME: Final = "Capa_Locked_Yield_Rows.csv"
 EXCLUDED_PLAN_GUIDE: Final = (
     "기준정보(수율·Chip 구성 등)가 없어 계산에서 제외한 계획은 그 기준정보를 채우면 환산과 "
@@ -940,6 +940,7 @@ def screen_texts() -> dict[str, Any]:
     """화면 고정 글(단추 · 풍선 · 창 제목 · 칸 이름) — 화면 파일 · 공용 부품의 글 그대로(결정 4).
 
     화면 코드는 이 표의 글만 그린다. 값이 든 글(알림 · 적용 알림)은 창구 응답이 따로 싣는다."""
+    from capa_simulation.api.react_words import CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL
     from capa_simulation.components.edit_grid import DISCARD_ICON
     from capa_simulation.components.month_editor import PASTE_DROPS_EDITS_NOTICE
     from capa_simulation.components.paste_form import PASTE_EMPTY_WHY, PASTE_TEXT_HEIGHT
@@ -950,7 +951,6 @@ def screen_texts() -> dict[str, Any]:
         PENDING_DISCARD_LABEL,
         SAVE_BUTTON_HELP,
     )
-    from capa_simulation.components.table_toolbar import CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL
 
     return {
         "title": TITLE,

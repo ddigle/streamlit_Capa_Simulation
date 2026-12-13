@@ -337,6 +337,13 @@ def test_paste_round_trips_the_template_csv(app: Any) -> None:
     assert float(list(csv.reader(io.StringIO(blind.body.decode("utf-8-sig"))))[1][1]) != 7, (
         "번호도 탭 머리도 없으면 다른 (편집 없는) 편집본이다"
     )
+    # 열이 다른 붙여넣기 — 거부 글이 가리키는 단추 · 양식 이름은 새 화면 이름이다(낱말 N-7 —
+    # 「CSV 양식 내려받기」 · 「내려받은 양식」, 지금 앱 글은 「다운로드」 그대로).
+    status, body = _call(app, "POST", "/reference-data/paste/RQ_EQP_OWN", {"text": "a\tb\n1\t2"})
+    assert status == 422 and body["error"] == "bad_paste"
+    refused = body["message"]
+    assert "「CSV 양식 내려받기」로" in refused and "내려받은 양식과 다릅니다" in refused
+    assert "다운로드" not in refused
 
 
 def test_step_clone_changes_upeh_and_drops_its_draft(app: Any) -> None:

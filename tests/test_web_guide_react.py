@@ -111,6 +111,20 @@ def test_space_guide_tells_the_new_screen_save_row() -> None:
     )
 
 
+def test_n7_new_screen_guides_say_files_are_taken_and_put() -> None:
+    """낱말 N-7 — 새 화면 판 Guide 는 파일을 「내려받기 · 올리기」 로 쓰고 지금 앱 원문은
+    「다운로드 · 업로드」 그대로다. 「CSV 양식 다운로드」 는 「CSV 양식 내려받기」 이고(「양식
+    다운로드」 로 먼저 갈리지 않음), 이름이 아닌 꼴(「다운로드 양식」)은 「내려받은 양식」 이다."""
+    from capa_simulation.api.react_words import CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL
+
+    assert (CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL) == ("CSV 내려받기", "CSV 양식 내려받기")
+    calc = react_guide("calculation_result", _source("calculation_result"))
+    assert "`CSV 내려받기`" in calc and "`CSV 다운로드`" in _source("calculation_result")
+    assert react_words("「CSV 양식 다운로드」로 다시 받아") == "「CSV 양식 내려받기」로 다시 받아"
+    assert react_words("열이 다운로드 양식과 다릅니다") == "열이 내려받은 양식과 다릅니다"
+    assert react_words("또는 CSV 파일 업로드") == "또는 CSV 파일 올리기"
+
+
 def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
     """새 서버 Guide 창구는 새 화면 판을 글 나무로 내고, 갈아 끼움이 없는 화면은 원문 그대로다.
     지금 앱 Guide(`page_guide`)는 이 판을 읽지 않는다."""
