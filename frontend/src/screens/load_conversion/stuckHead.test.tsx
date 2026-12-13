@@ -1,0 +1,95 @@
+// Purpose: 시험 — 생산 계획 환산 표를 내렸을 때 붙는 자리(보드 답 MA-FIT 줄 7 가): 두 칸 손잡이는 붙박이 줄, 머리 줄은 서버 글(table.layout head)로 칸마다 다시 세워 읽기 도구에는 숨기고 그 칸 가로 자리를 따르며, 표가 제자리일 때는 숨는다(스크롤 연동을 아는 브라우저에서만 보임) · 옛 응답은 그림 머리만.
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { SplitTable, type Layout } from './ConversionTab.tsx'
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const css = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/load_conversion.css`, 'utf8')
+
+const LAYOUT: Layout = {
+  widths: [120, 160, 80],
+  floor_px: 300,
+  month_count: 4,
+  head: { labels: ['양산', '제품', 'Stack'], months: ['26.11', '26.12', '27.01', '27.02'], strong: [2], height: 30, font: 14 },
+}
+
+function rule(selector: string, text = css): string {
+  const at = text.indexOf(`${selector} {`)
+  expect(at).toBeGreaterThanOrEqual(0)
+  return text.slice(at, text.indexOf('}', at))
+}
+
+afterEach(() => cleanup())
+
+describe('생산 계획 환산 표 붙는 머리 줄', () => {
+  it('분류 · 달 머리 글을 서버 글 · 높이 · 글 크기로 칸마다 다시 세우고 읽기 도구에는 숨긴다 — 분류 칸은 칸 폭 비율 · 바닥 폭, 달 칸은 100px · 분기 앞 굵은 선', () => {
+    const view = render(<SplitTable labels={null} months={null} layout={LAYOUT} name="환산" />)
+    const labels = view.container.querySelector('[data-key=conversion_volume_stuck_head_labels]') as HTMLElement
+    const months = view.container.querySelector('[data-key=conversion_volume_stuck_head_months]') as HTMLElement
+    for (const head of [labels, months]) {
+      expect(head.getAttribute('aria-hidden')).toBe('true')
+      expect([head.style.height, head.style.fontSize]).toEqual(['30px', '14px'])
+    }
+    expect([...labels.querySelectorAll('.capa-split-head-cell')].map((cell) => cell.textContent)).toEqual(['양산', '제품', 'Stack'])
+    const labelStrip = labels.querySelector('.capa-split-head-strip') as HTMLElement
+    expect([labelStrip.style.gridTemplateColumns, labelStrip.style.minWidth]).toEqual(['120fr 160fr 80fr', '300px'])
+    const cells = [...months.querySelectorAll('.capa-split-head-cell')]
+    expect(cells.map((cell) => cell.textContent)).toEqual(['26.11', '26.12', '27.01', '27.02'])
+    expect(cells.map((cell) => cell.hasAttribute('data-strong'))).toEqual([false, false, true, false])
+    const monthStrip = months.querySelector('.capa-split-head-strip') as HTMLElement
+    expect([monthStrip.style.gridTemplateColumns, monthStrip.style.width]).toEqual(['repeat(4, 100px)', '400px'])
+  })
+
+  it('다시 세운 머리 줄은 그 칸 가로 자리를 따른다(분류 칸 · 달 칸 따로)', () => {
+    const view = render(<SplitTable labels={null} months={null} layout={LAYOUT} name="환산" />)
+    const monthBox = view.container.querySelector('[data-key=conversion_volume_table_month_scroll]') as HTMLElement
+    monthBox.scrollLeft = 130
+    fireEvent.scroll(monthBox)
+    const labelBox = view.container.querySelector('[data-key=conversion_volume_table_label_scroll]') as HTMLElement
+    labelBox.scrollLeft = 40
+    fireEvent.scroll(labelBox)
+    const strip = (side: string) => view.container.querySelector(`[data-key=conversion_volume_stuck_head_${side}] .capa-split-head-strip`) as HTMLElement
+    expect(strip('months').style.transform).toBe('translateX(-130px)')
+    expect(strip('labels').style.transform).toBe('translateX(-40px)')
+  })
+
+  it('옛 응답(머리 글 없음)은 다시 세운 머리 줄 없이 그림 머리만 — 손잡이는 둘 다 붙박이 줄', () => {
+    const { head: _head, ...old } = LAYOUT
+    const view = render(<SplitTable labels={null} months={null} layout={old} name="환산" />)
+    expect(view.container.querySelector('.capa-split-head')).toBeNull()
+    // 두 칸이 가로로 넘친다(happy-dom 은 배치를 하지 않는다 — 폭을 손으로 단다).
+    for (const box of view.container.querySelectorAll<HTMLElement>('.capa-hscroll-target')) {
+      Object.defineProperty(box, 'clientWidth', { configurable: true, get: () => 300 })
+      Object.defineProperty(box, 'scrollWidth', { configurable: true, get: () => 900 })
+    }
+    const bars = [...view.container.querySelectorAll<HTMLElement>('.capa-hscroll')]
+    expect(bars).toHaveLength(2)
+    for (const bar of bars) {
+      expect(bar.classList.contains('capa-pagehead-bar')).toBe(true)
+      // 붙은 손잡이 위 세로 휠은 막지 않는다(페이지로 넘김 — 휠 갇힘 막음).
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 })
+      ;(bar.querySelector('.capa-hscroll-track') as HTMLElement).dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+  })
+
+  it('머리 줄은 그림과 같은 칸(둘째 줄)에 겹쳐 손잡이 밑에 붙고, 제자리일 때는 숨는다 — 스크롤 연동을 아는 브라우저에서만 표가 위끝을 지나는 동안 보인다', () => {
+    const head = rule('.capa-split-head')
+    expect(head).toContain('position: sticky;')
+    expect(head).toContain('top: calc(var(--capa-split-scrollbar, 10px) - 1rem);')
+    expect(head).toContain('visibility: hidden;')
+    expect(head).not.toContain('pointer-events: none;')
+    const placed = rule('.capa-split-labels > .capa-split-head,\n.capa-split-months > .capa-split-head,\n.capa-split-lscroll,\n.capa-split-mscroll')
+    expect(placed).toContain('grid-row: 2;')
+    expect(placed).toContain('grid-column: 1;')
+    const supported = css.slice(css.indexOf('@supports (animation-timeline: view())'))
+    expect(supported).toContain('view-timeline: --capa-split block;')
+    expect(supported).toContain('animation-timeline: --capa-split;')
+    expect(supported).toContain('animation-range: exit-crossing 0px exit-crossing 1px;')
+    const before = css.slice(0, css.indexOf('@supports (animation-timeline: view())'))
+    expect(before).not.toContain('animation: capa-split-head')
+    const print = css.slice(css.lastIndexOf('@media print {'))
+    expect(rule('  .capa-split-head', print)).toContain('display: none;')
+  })
+})

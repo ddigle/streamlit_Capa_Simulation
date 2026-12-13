@@ -1,7 +1,10 @@
-// Purpose: 환산 탭 — 사이드바 「환산 조건」 카드(소요기준 · 집계 기준 · 상세 · EDP)와 표 머리(「환산」 · 단위 글 · CSV) · 월 표 그림 쌍 (분류 칸 고정 + 월 칸 가로 스크롤 — 지금 render_split_scroll_table 꼴).
+// Purpose: 환산 탭 — 사이드바 「환산 조건」 카드(소요기준 · 집계 기준 · 상세 · EDP)와 표 머리(「환산」 · 단위 글 · CSV) · 월 표 그림 쌍 (분류 칸 고정 + 월 칸 가로 스크롤 — 지금 render_split_scroll_table 꼴), 표를 내리면 두 칸 손잡이와 머리 줄(서버 글로 다시 세운 줄)이 탭 줄 밑에 붙는다.
 // 그림 · 글은 서버가 짓는다(결정 4). 상태 알림 ST-05 는
 // 알림창으로 간다(자리에는 그리지 않음 — D2 (나)). 카드는 이 탭이 열렸을 때만 선다(지금 「환산 탭이 열렸을 때만」).
-import { useEffect, useRef } from 'react'
+// 보는 화면이라 페이지째 구르되(보드 답 MA-FIT 줄 7 가 · UI-DAT-13 가칭), 두 칸 손잡이는 붙박이 줄로(세로 휠은 페이지로), 머리 줄은 그림 안이라 붙일 수 없어
+// 서버가 함께 낸 같은 글(table.layout head)로 칸마다 다시 세워 손잡이 밑에 붙인다 — 표가 제자리일 때는 숨어 그림 머리가 보이고, 표 위끝이
+// 화면 칸 위끝을 지나는 동안만 보인다(HOME 달 머리 줄과 같은 길). 그 줄의 가로 자리는 그 칸 가로 자리를 따른다. 읽기 도구에는 숨긴다.
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react'
 import type { AlertNote, Conditions } from '../../api/types.ts'
 import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
 import { useDocumentTheme } from '../../charts/theme.ts'
@@ -18,6 +21,7 @@ import { csvHref, SCREEN, useConversion, type Choice, type Period, type ScreenTe
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help } from '../../ui/Tip.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
+import '../../ui/pageHead.css'
 
 const MONTH_PX = TOKENS.constants.MONTH_COLUMN_WIDTH_PX
 
@@ -31,7 +35,50 @@ type Card = {
 }
 
 type Heading = { items: string[]; help: string | null; csv: string }
-type Layout = { widths: number[]; floor_px: number; month_count: number }
+/** 다시 세우는 머리 줄 — 분류 · 달 머리 글(그림 머리와 같은 글), 분기가 바뀌는 달 자리(굵은 선), 높이 · 글 크기(px). 옛 응답은 없다. */
+export type SplitHead = { labels: string[]; months: string[]; strong: number[]; height: number; font: number }
+export type Layout = { widths: number[]; floor_px: number; month_count: number; head?: SplitHead }
+
+/** 다시 세운 머리 줄의 가로 자리 — 그 칸 가로 자리를 그대로 따른다. */
+function follow(strip: HTMLDivElement | null, left: number): void {
+  if (strip) strip.style.transform = `translateX(${-left}px)`
+}
+
+/** 표를 내린 동안 손잡이 밑에 다시 세우는 머리 줄 한 칸 몫(분류 칸 · 달 칸) — 글 · 높이 · 글 크기는 그림 머리와 같은 서버 값. 분류 칸은
+ *  그림처럼 칸 폭 비율로 서고 바닥 폭 아래로는 줄지 않는다, 달 칸은 100px 씩. 굵은 선은 분기가 바뀌는 달 앞. */
+function StuckHead(props: {
+  head: SplitHead
+  cells: string[]
+  widths?: number[] | undefined
+  floor?: number | undefined
+  width?: number | undefined
+  strong?: number[] | undefined
+  strip: RefObject<HTMLDivElement | null>
+  side: 'labels' | 'months'
+}) {
+  const { head, cells, strip: stripRef } = props
+  const strong = new Set(props.strong ?? [])
+  const strip: CSSProperties = props.widths
+    ? { gridTemplateColumns: props.widths.map((width) => `${width}fr`).join(' '), minWidth: props.floor }
+    : { gridTemplateColumns: `repeat(${cells.length}, ${MONTH_PX}px)`, width: props.width }
+  return (
+    <div
+      className="capa-split-head"
+      data-side={props.side}
+      aria-hidden="true"
+      data-key={`conversion_volume_stuck_head_${props.side}`}
+      style={{ height: head.height, fontSize: head.font }}
+    >
+      <div ref={stripRef} className="capa-split-head-strip" style={strip}>
+        {cells.map((text, index) => (
+          <div key={`${text}-${index}`} className="capa-split-head-cell" data-strong={strong.has(index) || undefined}>
+            {text}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function block<T>(blocks: Record<string, unknown> | undefined, name: string): T | undefined {
   return blocks?.[`${SCREEN}/${name}`] as T | undefined
@@ -68,9 +115,6 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
   const excluded = block<{ label: string; name: string }>(blocks, 'excluded.csv')
   // 화면 탭 줄(부모)이 「환산」 을 다시 읽는 동안 천천히 흐리게 알린다 — 지금 앱은 환산 계산 동안 st.tabs 줄이 낡음(기본 흐림)이다.
   useReadingNote(SCREEN, visible ? staleMark(view) : undefined)
-  // 분류 칸 · 달 칸 상자 — 칸마다 위 손수 가로 막대(지금 render_split_scroll_table 의 horizontal_scrollbar 둘).
-  const labelBox = useRef<HTMLDivElement>(null)
-  const monthBox = useRef<HTMLDivElement>(null)
 
   return (
     // 다시 읽는 동안(조회기간 · 환산 조건 · 편집본 판을 바꿔 앞 표를 둔 채 받기) 앞 표를 0.3초 뒤 흐린다 — 지금 앱 낡음(ui/stale.ts).
@@ -142,28 +186,7 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
             </a>
           </div>
           {empty ? <p className="capa-st-caption">{empty}</p> : null}
-          {labels && months && layout ? (
-            // 분류 칸 폭은 px 로 못박되 본문이 좁으면 같은 비율로 · 바닥 아래로는 달 칸 80px 를 남기고 분류 칸이 제 막대로 스크롤한다
-            // (지금 split_scroll_columns_style · min_width_scroll_rules). 달 칸은 남는 폭 전부.
-            <div className="capa-split-table" data-key="conversion_volume_table" style={{ ['--capa-split-label' as string]: labelColumnCss(layout.widths) }}>
-              <div className="capa-split-labels" data-key="conversion_volume_table_label_canvas">
-                <HScrollbar target={labelBox} label={LABEL_SCROLL_LABEL} dataKey="conversion_volume_table_label_scrollbar" />
-                <div className="capa-split-lscroll capa-hscroll-target" ref={labelBox} data-key="conversion_volume_table_label_scroll">
-                  <div style={{ minWidth: layout.floor_px }}>
-                    <PlotlyFigure figure={labels} label={`${heading.items[0]} · labels`} />
-                  </div>
-                </div>
-              </div>
-              <div className="capa-split-months" data-key="conversion_volume_table_month_region">
-                <HScrollbar target={monthBox} dataKey="conversion_volume_table_scrollbar" />
-                <div className="capa-split-mscroll capa-hscroll-target" ref={monthBox} data-key="conversion_volume_table_month_scroll">
-                  <div style={{ width: layout.month_count * MONTH_PX }}>
-                    <PlotlyFigure figure={months} label={`${heading.items[0]} · months`} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : null}
+          {labels && months && layout ? <SplitTable labels={labels} months={months} layout={layout} name={heading.items[0] ?? ''} /> : null}
         </div>
       ) : null}
       {excluded ? (
@@ -172,6 +195,58 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
           {excluded.label}
         </a>
       ) : null}
+    </div>
+  )
+}
+
+/** 분류 칸 · 달 칸 그림 쌍 — 칸마다 위 손수 가로 막대(지금 render_split_scroll_table 의 horizontal_scrollbar 둘). 분류 칸 폭은 px 로 못박되
+ *  본문이 좁으면 같은 비율로 · 바닥 아래로는 달 칸 80px 를 남기고 분류 칸이 제 막대로 스크롤한다(지금 split_scroll_columns_style ·
+ *  min_width_scroll_rules). 달 칸은 남는 폭 전부. 표를 내리면 막대와 다시 세운 머리 줄이 탭 줄 밑에 붙는다(머리 글이 온 응답만). */
+export function SplitTable(props: { labels: FigurePayload | null; months: FigurePayload | null; layout: Layout; name: string }) {
+  const { labels, months, layout, name } = props
+  const labelBox = useRef<HTMLDivElement>(null)
+  const monthBox = useRef<HTMLDivElement>(null)
+  // 다시 세운 머리 줄 띠 — 칸 가로 자리를 따른다(손잡이 · 휠 · 표를 다시 받아 자리가 바뀜).
+  const labelStrip = useRef<HTMLDivElement>(null)
+  const monthStrip = useRef<HTMLDivElement>(null)
+  const head = layout.head
+  // 그릴 때마다(머리 줄이 새로 서거나 표를 다시 받음) 두 띠를 칸 가로 자리에 맞춘다 — 굴릴 때는 칸 굴림 알림이 맡는다.
+  useLayoutEffect(() => {
+    follow(labelStrip.current, labelBox.current?.scrollLeft ?? 0)
+    follow(monthStrip.current, monthBox.current?.scrollLeft ?? 0)
+  })
+  return (
+    <div className="capa-split-table" data-key="conversion_volume_table" style={{ ['--capa-split-label' as string]: labelColumnCss(layout.widths) }}>
+      <div className="capa-split-labels" data-key="conversion_volume_table_label_canvas">
+        <HScrollbar target={labelBox} label={LABEL_SCROLL_LABEL} dataKey="conversion_volume_table_label_scrollbar" className="capa-pagehead-bar" passVertical />
+        {head ? <StuckHead head={head} cells={head.labels} widths={layout.widths} floor={layout.floor_px} strip={labelStrip} side="labels" /> : null}
+        <div
+          className="capa-split-lscroll capa-hscroll-target"
+          ref={labelBox}
+          data-key="conversion_volume_table_label_scroll"
+          onScroll={(event) => follow(labelStrip.current, event.currentTarget.scrollLeft)}
+        >
+          <div style={{ minWidth: layout.floor_px }}>
+            <PlotlyFigure figure={labels} label={`${name} · labels`} />
+          </div>
+        </div>
+      </div>
+      <div className="capa-split-months" data-key="conversion_volume_table_month_region">
+        <HScrollbar target={monthBox} dataKey="conversion_volume_table_scrollbar" className="capa-pagehead-bar" passVertical />
+        {head ? (
+          <StuckHead head={head} cells={head.months} width={layout.month_count * MONTH_PX} strong={head.strong} strip={monthStrip} side="months" />
+        ) : null}
+        <div
+          className="capa-split-mscroll capa-hscroll-target"
+          ref={monthBox}
+          data-key="conversion_volume_table_month_scroll"
+          onScroll={(event) => follow(monthStrip.current, event.currentTarget.scrollLeft)}
+        >
+          <div style={{ width: layout.month_count * MONTH_PX }}>
+            <PlotlyFigure figure={months} label={`${name} · months`} />
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

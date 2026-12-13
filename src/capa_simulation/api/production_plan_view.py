@@ -627,13 +627,18 @@ def conversion(
 @dataclass(frozen=True)
 class SplitTable:
     """월 표 그림 한 쌍(분류 칸 · 월 칸 — `figure_payload` 가 받는 spec)과 자리 값(분류 폭 · 바닥
-    폭 · 월 칸 수)."""
+    폭 · 월 칸 수) · 머리 줄 글(`head` — 화면이 표를 내렸을 때 같은 글로 다시 세워 붙인다)."""
 
     labels: Any
     months: Any
     widths: list[float]
     floor_px: int
     month_count: int
+    head: dict[str, Any]
+
+
+# 월 표 머리 글 크기 — `build_split_table_figures` 의 머리 글자 trace 와 같은 값.
+SPLIT_HEAD_FONT_PX: Final = 14
 
 
 def sized_table_spec(
@@ -693,6 +698,7 @@ def split_table(done: Conversion) -> SplitTable | None:
         classification_widths,
         header_label,
         month_label,
+        quarter_key,
     )
 
     data = done.monthly
@@ -702,14 +708,17 @@ def split_table(done: Conversion) -> SplitTable | None:
         return None
     display = grouped._build_display_rows(data, classification, months, None)
     widths = classification_widths(display.classification_values, classification, COLUMN_LABELS)
+    # 머리 글 — 그림 머리(굵게 · 줄바꿈 없는 공백)와 같은 글을 맨 글로도 낸다(보드 답 MA-FIT
+    # 줄 7 가 — 표를 내리면 화면이 이 글로 머리 줄을 다시 세워 붙인다. 그림 안 머리는 붙일 수
+    # 없다).
+    label_heads = [str(COLUMN_LABELS.get(column, column)) for column in classification]
+    month_heads = [month_label(month) for month in months]
     label_figure, month_figure = build_split_table_figures(
-        classification_headers=[
-            header_label(COLUMN_LABELS.get(column, column)) for column in classification
-        ],
+        classification_headers=[header_label(text) for text in label_heads],
         classification_values=display.classification_values,
         classification_fill_colors=grouped._classification_fill_colors(display, classification),
         column_widths=widths,
-        month_headers=[header_label(month_label(month)) for month in months],
+        month_headers=[header_label(text) for text in month_heads],
         month_values=grouped._formatted_month_values(display, len(months), done.decimals),
         month_row_colors=grouped._month_fill_colors(display),
         row_count=len(display.row_types),
@@ -730,12 +739,27 @@ def split_table(done: Conversion) -> SplitTable | None:
         "row_px": step,
         "header_px": step,
     }
+    quarters = [quarter_key(month) for month in months]
     return SplitTable(
         sized_table_spec(label_figure, **sized),
         sized_table_spec(month_figure, **sized),
         [float(width) for width in widths],
         int(classification_floor_px(widths)),
         len(months),
+        {
+            "labels": label_heads,
+            "months": month_heads,
+            # 분기가 바뀌는 달(그 달 앞 굵은 선) — `add_month_boundaries` 와 같은 판정.
+            "strong": [
+                index
+                for index in range(1, len(months))
+                if quarters[index] is not None
+                and quarters[index - 1] is not None
+                and quarters[index] != quarters[index - 1]
+            ],
+            "height": step,
+            "font": SPLIT_HEAD_FONT_PX,
+        },
     )
 
 
@@ -848,6 +872,7 @@ def conversion_blocks(
             "widths": split.widths,
             "floor_px": split.floor_px,
             "month_count": split.month_count,
+            "head": split.head,
         }
     if clipped:
         out[f"{VIEW}/excluded.csv"] = {"label": EXCLUDED_PLAN_CSV_LABEL, "name": done.excluded_name}
