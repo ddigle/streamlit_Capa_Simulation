@@ -1092,6 +1092,44 @@ describe('Space 현황 화면', () => {
     expect(cellRow()).toMatchObject({ resolvedAt: null })
   })
 
+  // 열쇠는 그 편집기(층 마운트 key)의 것만 쥔다 — 다른 층의 「편집 취소」 는 앞 층 칸의 막음 알림을 걷지 않는다(층을 옮겨 버려진 값의
+  // 알림은 지금처럼 남는다 — 걷을지는 ② 답 밖).
+  const moveToFirstFloor = async (calls: ComponentArgs[], from: ComponentArgs | undefined) => {
+    act(() => from?.setTriggerValue('navigate', { epoch: String(from?.data['epoch']), target: 'C1 1F' }))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-1F'))
+    const next = calls.at(-1)
+    act(() => next?.setStateValue('edits', { epoch: String(next?.data['epoch']), changed: 1, applyLock: '', resetLock: '', cell: false }))
+  }
+
+  it('다른 층으로 옮긴 뒤 그 층의 「편집 취소」 는 앞 층 칸의 막음 알림(EQ-25)을 걷지 않는다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const { view, calls } = setup('C1-2F')
+    const editor = await openCellAlarm(view, calls)
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null }))
+    await moveToFirstFloor(calls, editor)
+    fireEvent.click(view.getByTestId('capa-space-discard'))
+    fireEvent.click(view.getByTestId('capa-space-cancel'))
+    expect(cellRow()).toMatchObject({ resolvedAt: null, read: false })
+    expect(alertsStore.getState().toasts).toContain(cellRow()?.id)
+  })
+
+  it('층을 옮긴 뒤 닿은 앞 층 칸의 확인 답 알림은 쥐지도 걷지도 않는다 — 새 층의 「편집 취소」 뒤에도 열린 채', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    holdChecks = true
+    const { view, calls } = setup('C1-2F')
+    const editor = await openCellAlarm(view, calls)
+    await waitFor(() => expect(heldChecks).toHaveLength(1))
+    await moveToFirstFloor(calls, editor)
+    await act(async () => {
+      for (const release of heldChecks.splice(0)) release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null }))
+    fireEvent.click(view.getByTestId('capa-space-discard'))
+    fireEvent.click(view.getByTestId('capa-space-cancel'))
+    expect(cellRow()).toMatchObject({ resolvedAt: null, read: false })
+  })
+
   it('배치 편집본이 미저장 ↔ 저장됨으로 바뀌면 머리 띠 변경 칩 · 탭 점(껍데기 변경 목록)도 다시 묻는다 — 남의 저장이 편집을 버린 회차에도 걷힌다', async () => {
     const asked = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
     const changesAsked = () => asked.mock.calls.filter(([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(['shell-changes'])).length

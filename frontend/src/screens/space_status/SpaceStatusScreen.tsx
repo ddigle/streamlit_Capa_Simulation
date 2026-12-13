@@ -481,22 +481,38 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const pendingCheck = useRef<{ done: Promise<void>; mount: string; seq: number } | null>(null)
   const heldAlerts = useRef<AlertNote[] | null>(null)
   // 「호기 정보」 창 칸 막음 알림(EQ-25)의 사건 열쇠 — 저장 줄 「편집 취소」 · 「모두 버리기」 가 그 칸 값을 버리면 풀린 것으로 걷는다(알림창
-  // 칸 걷음 · Alarm 줄 해소 — 2026-12-13 보드 D6-BULK ② 나, 칸을 먼저 확정한 길도). 버린 차례(`cellRound`)가 오른 뒤에 닿은 답(「버리기
-  // ▾」 누름이 확정한 칸의 확인 등)의 알림은 닿자마자 걷는다. 받아들여진 적용은 막힌 칸이 없었다는 뜻이라 쥔 열쇠를 놓는다.
+  // 칸 걷음 · Alarm 줄 해소 — 2026-12-13 보드 D6-BULK ② 나, 칸을 먼저 확정한 길도). 버린 차례(`cellRounds` — 편집기마다, 「모두 버리기」 는
+  // 모든 편집기)가 오른 뒤에 닿은 답(「버리기 ▾」 누름이 확정한 칸의 확인 등)의 알림은 닿자마자 걷는다. 받아들여진 적용은 막힌 칸이 없었다는
+  // 뜻이라 쥔 열쇠를 놓는다. 열쇠는 그 편집기(층 · FAB 마운트 key)의 것만 쥔다 — 다른 층으로 옮기면 앞 층 열쇠를 놓아 새 층의 「편집 취소」
+  // 가 앞 층 알림을 걷지 않고, 옮긴 뒤 닿은 앞 층 답의 알림은 쥐지도 걷지도 않는다(층을 옮겨 버려진 값의 알림은 지금처럼 남는다).
   const cellAlerts = useRef(new Set<string>())
-  const cellRound = useRef(0)
+  const cellRounds = useRef({ all: 0, by: new Map<string, number>() })
+  const cellEditor = useRef<string | null>(null)
+  const drawnEditor = call?.key ?? null
+  useEffect(() => {
+    if (!drawnEditor || drawnEditor === cellEditor.current) return
+    cellEditor.current = drawnEditor
+    cellAlerts.current.clear()
+  }, [drawnEditor])
+  const cellRoundOf = useCallback((editor: string | null) => {
+    const rounds = cellRounds.current
+    return `${rounds.all}|${editor ? (rounds.by.get(editor) ?? 0) : 0}`
+  }, [])
   const page = useMemo(() => ({ title: PAGE_TITLE, href: SCREEN }), [])
   const ingestCellAlerts = useCallback(
-    (notes: readonly AlertNote[], round: number) => {
+    (notes: readonly AlertNote[], round: string, editor: string | null) => {
       alertsStore.getState().ingest(notes, page)
       const keys = notes.filter((note) => note.code === 'EQ-25').map((note) => eventKey(note))
-      if (round !== cellRound.current) alertsStore.getState().settle(keys)
-      else for (const key of keys) cellAlerts.current.add(key)
+      if (round !== cellRoundOf(editor)) alertsStore.getState().settle(keys)
+      else if (editor !== null && editor === cellEditor.current) for (const key of keys) cellAlerts.current.add(key)
     },
-    [page],
+    [cellRoundOf, page],
   )
-  const settleCellAlerts = useCallback(() => {
-    cellRound.current += 1
+  const settleCellAlerts = useCallback((scope: 'editor' | 'all') => {
+    const rounds = cellRounds.current
+    const editor = cellEditor.current
+    if (scope === 'all') rounds.all += 1
+    else if (editor) rounds.by.set(editor, (rounds.by.get(editor) ?? 0) + 1)
     const keys = [...cellAlerts.current]
     cellAlerts.current.clear()
     if (keys.length) alertsStore.getState().settle(keys)
@@ -505,7 +521,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const apply = useCallback(
     async (payload: unknown) => {
       const drawnKey = call?.key ?? null
-      const round = cellRound.current
+      const round = cellRoundOf(drawnKey)
       const checking = pendingCheck.current
       if (checking) {
         heldAlerts.current = heldAlerts.current ?? []
@@ -522,21 +538,21 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           const refusedEpoch = refused['epoch']
           setSheetBack((back) => heldSheet(back, drawnKey, refusedEpoch, { refused }))
         } else {
-          if (held?.length) ingestCellAlerts(held, round)
+          if (held?.length) ingestCellAlerts(held, round, drawnKey)
           notify(answer.accepted ? 'success' : 'error', answer.accepted ? 'FL-01' : 'FL-04', answer.message)
         }
         // 얹은 편집본의 겹침 상태 알림(EQ-17)은 적용 답이 싣는다 — 지금 앱 적용 회차가 남기는 표지라 바로 뒤 저장 · 버리기가 화면
         // 묶음 다시 받기를 앞질러도 Alarm 줄이 선다. 뒤 묶음 답의 같은 표지는 껍데기가 지문으로 거른다.
         if (answer.accepted || answer.rebuilt) noteWrite()
         if (answer.accepted) cellAlerts.current.clear()
-        if (answer.alerts?.length) ingestCellAlerts(answer.alerts, round)
+        if (answer.alerts?.length) ingestCellAlerts(answer.alerts, round, drawnKey)
         if (answer.accepted) await refresh()
       } catch (error) {
-        if (held?.length) ingestCellAlerts(held, round)
+        if (held?.length) ingestCellAlerts(held, round, drawnKey)
         notify('error', 'FL-04', refusalText(error))
       }
     },
-    [call?.key, ingestCellAlerts, notify, noteWrite, query, refresh],
+    [call?.key, cellRoundOf, ingestCellAlerts, notify, noteWrite, query, refresh],
   )
 
   // 「호기 정보」 창 칸 「확인만」 — 편집본은 그대로, 판정만 받는다. 꼴이 어긋나 · 옛 epoch 로 버린 요청(판정 null)과 닿지 못한 요청은
@@ -545,13 +561,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     async (payload: Record<string, unknown>) => {
       if (target.scope !== 'floor' || !call) return
       const drawnKey = call.key
-      const round = cellRound.current
+      const round = cellRoundOf(drawnKey)
       try {
         const answer = await sendJson<SheetCheckAnswer>('POST', sheetCheckPath(query, target.floor), payload)
         // 「적용」 이 이 답을 기다리면 알림은 붙든다(적용 답을 보고 낸다 — 위 `apply`).
         if (answer.alerts?.length) {
           if (heldAlerts.current) heldAlerts.current.push(...answer.alerts)
-          else ingestCellAlerts(answer.alerts, round)
+          else ingestCellAlerts(answer.alerts, round, drawnKey)
         }
         const verdict = record(answer.verdict)
         if (verdict && typeof verdict['epoch'] === 'string') {
@@ -562,7 +578,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         // 닿지 못한 확인 — 편집기가 다시 보낸다.
       }
     },
-    [call, ingestCellAlerts, query, target],
+    [call, cellRoundOf, ingestCellAlerts, query, target],
   )
 
   // FAB 도면 도구 줄 「설비 찾기」 에서 고른 설비(섬 `find` — 지금 `_dispatch_find` → `_find_unit`). 그린 epoch 와 다른 값 · 후보 밖
@@ -739,7 +755,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         const answer = await sendJson<DiscardAnswer>('POST', '/space/draft/discard', { scope })
         noteWrite()
         // 「모두 버리기」 는 적용 전 칸 값도 함께 버린다 — 그 칸의 막음 알림(EQ-25)을 풀린 것으로 걷는다(D6-BULK ② 나).
-        if (scope === 'all') settleCellAlerts()
+        if (scope === 'all') settleCellAlerts('all')
         if (answer.message) notify('success', 'SP-DISCARD', answer.message)
         // 버린 회차의 겹침 표지(남은 편집본 — 다 버렸으면 꺼짐).
         if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
@@ -971,7 +987,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       onApply={() => commandRef.current?.('apply')}
       onCancel={() => {
         commandRef.current?.('reset')
-        settleCellAlerts()
+        settleCellAlerts('editor')
       }}
       onFocusDrawing={() => commandRef.current?.('focus')}
     />
