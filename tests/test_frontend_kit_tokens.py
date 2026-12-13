@@ -8,6 +8,8 @@
   이름은 테마나 밀도를 바꾸면 앞 값이 남는다.
 - 모든 규칙은 `[data-kit-theme="<방향>"]` 범위 안이다 — 그 표지를 달지 않은 지금
   화면은 바뀌지 않는다.
+- 공용 부품(`ui/kit`) · 견본 화면 CSS 가 읽는 `--t-*` 는 모두 생성물에 있다.
+- 겉 입힘(규격 ④) 전이라 범위 표지는 개발 견본 화면에만 단다.
 """
 
 from __future__ import annotations
@@ -21,8 +23,10 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 import export_kit_tokens as export  # noqa: E402
 
+FRONTEND_SRC = PROJECT_ROOT / "frontend" / "src"
 _RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 _DECLARATION = re.compile(r"(--[A-Za-z0-9-]+)\s*:")
+_USE = re.compile(r"var\((--t-[A-Za-z0-9-]+)")
 
 
 def _rules(css: str) -> list[tuple[str, set[str]]]:
@@ -58,3 +62,34 @@ def test_every_rule_stays_inside_the_kit_theme_scope() -> None:
         for head, _decls in _rules(text):
             for selector in head.split(","):
                 assert scope in selector.strip(), f"{name}: 범위 밖 규칙 {selector.strip()!r}"
+
+
+def test_every_token_the_kit_reads_is_declared() -> None:
+    declared: set[str] = set()
+    for text in export.render().values():
+        for _head, decls in _rules(text):
+            declared |= decls
+    readers = [
+        *(FRONTEND_SRC / "ui" / "kit").rglob("*.css"),
+        *(FRONTEND_SRC / "dev").rglob("*.css"),
+    ]
+    assert readers, "공용 부품 CSS 가 없다(frontend/src/ui/kit)"
+    missing = sorted(
+        f"{path.relative_to(PROJECT_ROOT).as_posix()}: {use}"
+        for path in readers
+        for use in set(_USE.findall(path.read_text(encoding="utf-8")))
+        if use not in declared
+    )
+    assert not missing, "생성물에 없는 바탕 토큰:\n" + "\n".join(missing)
+
+
+def test_only_the_dev_specimen_wears_the_kit_theme_before_the_skin_step() -> None:
+    wearing = sorted(
+        path.relative_to(FRONTEND_SRC).as_posix()
+        for path in FRONTEND_SRC.rglob("*")
+        if path.suffix in {".ts", ".tsx"}
+        and not path.name.endswith((".test.ts", ".test.tsx"))
+        and "data-kit-theme" in path.read_text(encoding="utf-8")
+    )
+    assert wearing, "견본 화면이 범위 표지를 달지 않는다"
+    assert all(item.startswith("dev/") for item in wearing), wearing

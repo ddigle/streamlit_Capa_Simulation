@@ -1,0 +1,97 @@
+/* 공용 단추 규격 겉(K5 — docs/react/kit.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 높이는 밀도(data-density)를 따르는
+   --t-control-h(md) · --t-control-h-sm(sm). */
+.kit-btn {
+  --c-btn-h: var(--t-control-h);
+  --c-btn-bg: var(--t-btn-secondary-bg);
+  --c-btn-ink: var(--t-btn-secondary-text);
+  --c-btn-line: var(--t-btn-secondary-border);
+  --c-btn-hover: var(--t-btn-secondary-hover);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: var(--t-btn-justify);
+  gap: var(--t-btn-gap);
+  height: var(--c-btn-h);
+  min-width: var(--t-btn-min-w);
+  margin: 0;
+  padding: 0 var(--t-btn-pad-end) 0 var(--t-btn-pad-start);
+  border: var(--t-btn-border-w) solid var(--c-btn-line);
+  border-radius: var(--t-btn-radius);
+  background: var(--c-btn-bg);
+  color: var(--c-btn-ink);
+  box-shadow: var(--t-btn-shadow);
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-body-size);
+  font-weight: var(--t-btn-weight);
+  line-height: var(--t-lh-tight);
+  letter-spacing: var(--t-tracking-label);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kit-btn[data-size='sm'] {
+  --c-btn-h: var(--t-control-h-sm);
+}
+.kit-btn[data-kind='primary'] {
+  --c-btn-bg: var(--t-btn-primary-bg);
+  --c-btn-ink: var(--t-btn-primary-text);
+  --c-btn-line: var(--t-btn-primary-border);
+  --c-btn-hover: var(--t-btn-primary-hover);
+}
+.kit-btn[data-kind='tertiary'] {
+  --c-btn-bg: transparent;
+  --c-btn-ink: var(--t-btn-ghost-text);
+  --c-btn-line: transparent;
+  --c-btn-hover: var(--t-btn-ghost-hover);
+  box-shadow: none;
+}
+.kit-btn[data-kind='danger'] {
+  --c-btn-bg: var(--t-status-shortage);
+  --c-btn-ink: var(--t-status-shortage-ink);
+  --c-btn-line: var(--t-status-shortage);
+  --c-btn-hover: var(--t-status-shortage);
+}
+.kit-btn:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--c-btn-hover);
+}
+.kit-btn[data-kind='primary']:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--c-btn-hover);
+}
+.kit-btn:focus-visible {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: var(--t-focus-offset);
+}
+/* 잠김 · 일하는 중 — 흐린 바탕 · 옅은 글(스피너 없음). */
+.kit-btn:disabled,
+.kit-btn[aria-disabled='true'] {
+  --c-btn-bg: var(--t-layer-2);
+  --c-btn-line: var(--t-layer-2);
+  --c-btn-ink: var(--t-text-3);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.kit-btn[data-kind='tertiary']:disabled,
+.kit-btn[data-kind='tertiary'][aria-disabled='true'] {
+  --c-btn-bg: transparent;
+  --c-btn-line: transparent;
+}
+.kit-btn[data-busy] {
+  cursor: progress;
+}
+.kit-btn .capa-icon {
+  font-size: var(--t-icon-md);
+}
+.kit-btn[data-icon-only] {
+  justify-content: center;
+  width: var(--c-btn-h);
+  padding: 0;
+}
+.kit-btn[data-stretch],
+.kit-btn-tipwrap[data-stretch] {
+  width: 100%;
+}
+.kit-btn-tipwrap {
+  position: relative;
+  display: inline-flex;
+}
