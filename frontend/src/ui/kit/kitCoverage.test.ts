@@ -29,7 +29,6 @@ const NOT_MOVED_YET = [
   'screens/available_equipment_status/CutoffDialog.tsx',
   'screens/calculation_result/ProcessPicker.tsx',
   'screens/home_settings/index.tsx',
-  'screens/reference_data/PasteDialog.tsx',
   'screens/reference_data/StepDialog.tsx',
   'screens/reference_data/pickers.tsx',
   'shell/GuideDialog.tsx',
@@ -126,6 +125,19 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
       [...code(name).matchAll(/^(?:export )?function (\w*Button)\b/gm)].map((match) => `${name} ${match[1] ?? ''}`),
     )
     expect(defined.sort()).toEqual([...BUTTON_DEFINITIONS].sort())
+  })
+
+  it('붙여넣기 · 양식 창 다섯은 공용 붙여넣기 창 한 부품이고, 창 크기 손잡이는 공용 부품에만 있다(보드 답 D2-POPUP P1 · UI-INP-08)', () => {
+    const windows = [
+      'screens/reference_data/PasteDialog.tsx',
+      'screens/standard_target_capa/dialogs.tsx',
+      'screens/load_conversion/dialogs.tsx',
+      'screens/admin_area/parts.tsx',
+      'screens/available_equipment_status/ImportDialog.tsx',
+    ]
+    for (const name of windows) expect([name, /<PasteWindow[\s>]/.test(code(name))]).toEqual([name, true])
+    const handles = [...files(/\.tsx?$/), ...files(/\.css$/)].filter((name) => !name.startsWith('ui/kit/') && /paste-handle|PasteHandles|PasteResize|usePasteWindow/.test(code(name)))
+    expect(handles).toEqual([])
   })
 
   it('팝업 CSS 뿌리 이름(…-dialog)은 장부 밖에서 새로 생기지 않는다', () => {

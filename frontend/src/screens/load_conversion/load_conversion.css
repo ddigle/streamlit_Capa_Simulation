@@ -401,8 +401,9 @@
   align-items: center;
   gap: 0.5rem;
 }
-.capa-st-push-right {
-  margin-left: auto;
+/* 붙여넣기 창 — 작업 줄은 제목 옆 왼쪽(「붙여넣기 올리기」 · 그 오른쪽 「CSV 양식 다운로드」), 닫기는 오른쪽 끝(보드 답 D2-POPUP P1 — 공용 붙여넣기 창 꼴). */
+.capa-st-dialog[data-kind='paste'] .capa-st-dialog-head .capa-st-dialog-actions {
+  margin: 0 auto 0 0.75rem;
 }
 .capa-st-form {
   display: flex;

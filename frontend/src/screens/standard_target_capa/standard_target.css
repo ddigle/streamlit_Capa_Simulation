@@ -584,6 +584,16 @@
   display: flex;
   justify-content: flex-end;
 }
+/* 붙여넣기 창 — 작업 줄은 제목 옆 왼쪽(「붙여넣기 적용」 · 그 오른쪽 「양식 다운로드」), 닫기는 오른쪽 끝(보드 답 D2-POPUP P1 — 공용 붙여넣기 창 꼴). */
+.stc-dialog[data-kind='paste'] .stc-dialog-head h2 {
+  flex: none;
+}
+.stc-dialog[data-kind='paste'] .stc-dialog-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}
 .stc-paste-text {
   box-sizing: border-box;
   width: 100%;

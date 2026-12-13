@@ -4,12 +4,13 @@
 // 붙여넣기」 3 : 「또는 CSV 파일 업로드」 2) → 미리보기(머리 줄 · 신규 · 기존 대체 · 변경 없음 · 바뀔 행 표). 창 안에 글을 두지 않는다 —
 // 연 순간의 맞대는 규칙 · 미리보기 알림 · 주의 · 거부는 모두 알림창 · Alarm. 「편집본에 넣기」 는 미리본 뒤에만 열리고, 서버가 입력 ·
 // 편집본이 그대로인지 다시 본다(바뀌었으면 미리보기를 새로 짓는다). 닫으면 입력 · 미리보기를 버린다(지금 새 방문 때 거두기).
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Checkbox, Dialog, Metric, Select, StButton, TextArea } from '../../ui/stlike/stlike.tsx'
+import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
+import { Checkbox, dialogWidth, Metric, Select, StButton, TextArea } from '../../ui/stlike/stlike.tsx'
 import { isDraftMoved, reopenedRefusal, SCREEN } from './api.ts'
 import {
   applyImport,
@@ -23,7 +24,6 @@ import {
   type ImportReview,
 } from './tables.ts'
 import { TITLE } from './text.ts'
-import { PasteResize } from './PasteResize.tsx'
 
 const T = {
   target: '등록할 표',
@@ -68,8 +68,6 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
   // 남의 저장 뒤 첫 「편집본에 넣기」 답(다시 연 편집본 + 「미리보기를 갱신했습니다」 글 — others-save (나), 리드 L21 D3): 설비 마스터가 새
   // 편집본을 들여 번호가 바뀌면 같은 입력으로 미리보기를 새로 짓고 그 글을 알린다(지금 앱은 다시 세운 편집본으로 미리보기를 새로 짓는다).
   const refresh = useRef<string | null>(null)
-  const pasteBox = useRef<HTMLDivElement>(null)
-  const pasteArea = useCallback(() => pasteBox.current?.querySelector('textarea') ?? null, [])
 
   useEffect(() => {
     if (!open || !draftId) return
@@ -165,9 +163,19 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
     if (!chosen && fileInput.current) fileInput.current.value = ''
   }
   return (
-    <Dialog title={texts?.title ?? '엑셀·CSV로 한꺼번에'} icon="upload_file" width="large" open={open} onClose={close} name="equipment_import_dialog">
+    // 공용 붙여넣기 창(ui/kit/PasteWindow — 옛 겉 stl): 창 크기 손잡이 · 크기 기억은 다섯 붙여넣기 창 한 꼴(기억 칸 capa-paste-size:import).
+    // 작업 단추 줄은 글 칸 위 지금 자리 그대로(보드 답 D2-POPUP P1 — 이 창은 「이미 이 꼴」).
+    <PasteWindow
+      look="stl"
+      title={texts?.title ?? '엑셀·CSV로 한꺼번에'}
+      icon="upload_file"
+      open={open}
+      onClose={close}
+      name="equipment_import_dialog"
+      style={{ width: dialogWidth('large') }}
+      sizeKey={PASTE_SIZE_KEY}
+    >
       <div className="eq-import">
-        <PasteResize sizeKey={PASTE_SIZE_KEY} area={pasteArea} />
         <div className="eq-import-actions" data-key="capa_paste_actions_equipment_import">
           <StButton icon="preview" busy={busy} onClick={() => void run(false)} name="equipment_import_preview_v1">
             {T.preview}
@@ -204,8 +212,8 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
           <Checkbox label={texts?.layoutLabel ?? ''} help={texts?.layoutHelp} checked={layout} onChange={setLayout} name="equipment_import_paste_layout_v1" />
         ) : null}
         <div className="eq-import-inputs">
-          <div className="eq-import-paste" ref={pasteBox}>
-            {/* 글 칸 높이는 지금 paste_text_area(height=220 — 글 상자 190, 두 앱 잰 값) — 창 크기를 정하면 그 높이를 따른다(PasteResize). */}
+          <div className="eq-import-paste">
+            {/* 글 칸 높이는 지금 paste_text_area(height=220 — 글 상자 190, 두 앱 잰 값) — 창 크기를 정하면 그 높이를 따른다(공용 붙여넣기 창). */}
             <TextArea label={T.paste} value={text} onChange={setText} height={190} name="equipment_import_clipboard_v1" />
           </div>
           <div className="eq-import-upload">
@@ -286,6 +294,6 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
           </section>
         ) : null}
       </div>
-    </Dialog>
+    </PasteWindow>
   )
 }

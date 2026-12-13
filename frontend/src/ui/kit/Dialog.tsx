@@ -90,6 +90,7 @@ const SKINS: Record<DialogLook, Skin> = {
     head: 'capa-st-dialog-head',
     headTag: 'header',
     icon: 'none',
+    actions: 'capa-st-dialog-actions',
     close: 'capa-st-dialog-close',
     glyph: 'icon',
     body: 'capa-st-dialog-body',
@@ -352,7 +353,7 @@ export function Dialog(props: DialogProps) {
       }}
       className={skin.root}
       data-size={look === 'kit' ? (props.size ?? 'md') : props.dataSize}
-      data-kind={look === 'kit' ? (props.kind ?? 'form') : undefined}
+      data-kind={look === 'kit' ? (props.kind ?? 'form') : props.kind}
       data-wide={props.wide || undefined}
       data-key={props.name}
       data-testid={props.testId}

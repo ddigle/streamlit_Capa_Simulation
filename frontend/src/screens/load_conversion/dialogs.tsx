@@ -1,9 +1,10 @@
-// Purpose: 생산 계획 팝업 둘 — 「Excel 붙여넣기 · PKG PLAN/수율」(large — 글 칸 · 적용 단추(빈 동안 잠금 + 까닭 풍선) · 오른쪽 「CSV 양식 다운로드」)와 「가상 제품 등록」(medium — 버려질 편집 값 줄 · 기준 제품 · 제품정보 · Stack · 등록 · 이 편집본에서 등록한 목록).
+// Purpose: 생산 계획 팝업 둘 — 「Excel 붙여넣기 · PKG PLAN/수율」(공용 붙여넣기 창 — 제목 옆 적용 단추(빈 동안 잠금 + 까닭 풍선) · 「CSV 양식 다운로드」 · 글 칸 · 창 크기 손잡이)와 「가상 제품 등록」(medium — 버려질 편집 값 줄 · 기준 제품 · 제품정보 · Stack · 등록 · 이 편집본에서 등록한 목록).
 // 거부 글은 창 안에 그리지 않고 알림창 · Alarm 으로 낸다(지금 refuse_paste). 한 번에 하나 · Esc · 바깥 누름으로 닫힌다.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help } from '../../ui/Tip.tsx'
 import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
+import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import {
   pasteTable,
   registerVirtual,
@@ -89,8 +90,35 @@ export function PasteDialog(props: {
     }
   }
 
+  // 공용 붙여넣기 창(ui/kit/PasteWindow — 옛 겉 st): 제목 옆 작업 줄 왼쪽 「붙여넣기 올리기」 · 그 오른쪽 「CSV 양식 다운로드」, 창 크기 손잡이 ·
+  // 크기 기억은 다섯 붙여넣기 창 한 꼴(보드 답 D2-POPUP P1).
   return (
-    <Modal title={texts.pasteTitle[table]} size="large" onClose={props.onClose} dataKey={`paste_${table}`} closeLabel={texts.close}>
+    <PasteWindow
+      look="st"
+      title={texts.pasteTitle[table]}
+      onClose={props.onClose}
+      name={`paste_${table}`}
+      dataSize="large"
+      closeLabel={texts.close}
+      actions={
+        <>
+          <button
+            type="button"
+            className="capa-button capa-button-primary"
+            disabled={!text.trim() || busy}
+            title={text.trim() ? undefined : texts.pasteEmptyWhy}
+            onClick={() => void submit()}
+          >
+            <Icon name="content_paste" />
+            {texts.pasteApply[table]}
+          </button>
+          <a className="capa-button" href={templateHref(ws.ws, table, period)} download>
+            <Icon name="download" />
+            {texts.csvTemplate}
+          </a>
+        </>
+      }
+    >
       <label className="capa-st-field">
         <span className="capa-sr-only">{texts.pasteLabel[table]}</span>
         <textarea
@@ -102,23 +130,7 @@ export function PasteDialog(props: {
           data-key={table === 'RQ_PKG_PLAN' ? 'rq_pkg_plan_csv_clipboard' : 'rq_yield_csv_clipboard'}
         />
       </label>
-      <div className="capa-st-dialog-actions">
-        <button
-          type="button"
-          className="capa-button capa-button-primary"
-          disabled={!text.trim() || busy}
-          title={text.trim() ? undefined : texts.pasteEmptyWhy}
-          onClick={() => void submit()}
-        >
-          <Icon name="content_paste" />
-          {texts.pasteApply[table]}
-        </button>
-        <a className="capa-button capa-st-push-right" href={templateHref(ws.ws, table, period)} download>
-          <Icon name="download" />
-          {texts.csvTemplate}
-        </a>
-      </div>
-    </Modal>
+    </PasteWindow>
   )
 }
 
