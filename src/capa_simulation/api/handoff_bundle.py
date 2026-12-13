@@ -97,11 +97,17 @@ NOT_THIS_ENTRY: Final = "이 입구에 없음"
 _CODE: Final = re.compile(r"[0-9A-Za-z._-]{1,40}")
 _ENV: Final = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 _WORD: Final = re.compile(r"[가-힣]{1,12}( [가-힣]{1,12}){0,2}")
-_REASON: Final = re.compile(r"[가-힣0-9 .,()·%]{1,48}")
+# 정상이 아닌 단계의 까닭 — 글자 모둠(한글 · 수 · 영문 · 몇 기호, 80자 안)을 지나고, 낱말마다 한글 ·
+# 수이거나 환경변수 이름 꼴(대문자 · 수 · 밑줄)이거나 정한 영문 낱말이어야 한다. 경로(/) · 계정(*,
+# @) · 주소(:) · pod 이름 · 영문 원문(소문자 낱말)은 가림.
+_REASON: Final = re.compile(r"[가-힣0-9A-Za-z_ .,()·%—\-]{1,80}")
+_REASON_SPLIT: Final = re.compile(r"[\s.,()·%—\-]+")
+_REASON_TOKEN: Final = re.compile(r"[가-힣0-9]+|[A-Z][A-Z0-9_]*")
+REASON_WORDS: Final = frozenset({"DuckDB", "bigdataquery", "pip", "aws", "CLI", "S3", "UTC"})
 _ALARM_CODE: Final = re.compile(r"[A-Z]{2,3}-\d{2}")
 # 마지막 그물 — 키보드 글자(묶음이 쓰는 기호 포함) 밖이거나 경로 · 주소 · 메일 · IP 꼴이 든 줄은
 # 가린다.
-_KEYBOARD: Final = re.compile(r"[0-9A-Za-z가-힣 .,;:()/?_\-=+%·→\[\]~]+")
+_KEYBOARD: Final = re.compile(r"[0-9A-Za-z가-힣 .,;:()/?_\-=+%·→—\[\]~]+")
 _UNSAFE: Final = re.compile(
     r"://|@|\\|(?:^|[^0-9A-Za-z])(?:home|Users|root|tmp|project|mnt|var|etc|opt)/"
     r"|\b\d{1,3}(?:\.\d{1,3}){3}\b"
@@ -161,9 +167,12 @@ class Scrub:
         return text.replace(" ", "") if _WORD.fullmatch(text) else self.hide()
 
     def reason(self, value: object) -> str:
-        """정상이 아닌 단계의 까닭 — 한글 · 수 · 몇 기호만(경로 · 계정 · 영문 원문이 들면 가림)."""
+        """정상이 아닌 단계의 까닭 — 한글 · 수 · 환경변수 이름 · 정한 영문 낱말만(경로 · 계정 · 영문
+        원문이 들면 가림)."""
         text = "" if value is None else " ".join(str(value).split())
-        return text if _REASON.fullmatch(text) else self.hide()
+        words = [word for word in _REASON_SPLIT.split(text) if word]
+        safe = all(_REASON_TOKEN.fullmatch(word) or word in REASON_WORDS for word in words)
+        return text if _REASON.fullmatch(text) and safe else self.hide()
 
     def count(self, value: object) -> str:
         if isinstance(value, bool) or not isinstance(value, int):

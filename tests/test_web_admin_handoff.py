@@ -44,7 +44,7 @@ SECRETS = (
     "rm -rf",
     "<script",
 )
-KEYBOARD = re.compile(r"[0-9A-Za-z가-힣 .,;:()/?_\-=+%·→\[\]~]+")
+KEYBOARD = re.compile(r"[0-9A-Za-z가-힣 .,;:()/?_\-=+%·→—\[\]~]+")
 
 
 @pytest.fixture(scope="module")
@@ -247,6 +247,12 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
                 "DEMO_INSTALL_REASON /home/demo-user/.local 에 깔 수 없음",
             ),
             ("로그인 토큰 파일", "건너뜀", "자동 로그인 사용"),
+            (
+                "CUSTOM 원천 표",
+                "실패",
+                "CUSTOM 원천 표 환경변수(CAPA_BDQ_CUSTOM_TABLE)가 없습니다 — DuckDB 기본",
+            ),
+            ("시각대", "실패", "pod demo-secret-pod-7f9c 의 시각대 모름"),
             ("demo-secret-step", "정상", ""),
             ("요청자 계정", "demo secret status", "de*** 계정"),
         ],
@@ -406,6 +412,9 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
         "bigdataquery 실패(까닭 가림)" in start[1]
         and "토큰 건너뜀(까닭 자동 로그인 사용)" in start[1]
     )
+    custom = "CUSTOM 원천 표 환경변수(CAPA_BDQ_CUSTOM_TABLE)가 없습니다 — DuckDB 기본"
+    assert f"CUSTOM원천 실패(까닭 {custom})" in start[1]
+    assert "시각대 실패(까닭 가림)" in start[1]
     assert "판 bigdataquery 가림" in start[2] and "요청자계정 있음" in start[2]
     assert any(line.startswith("통합인증환경변수 ADFS_CLIENT_ID 있음, 가림 없음") for line in start)
     assert _section(text, "모듈") == [
