@@ -390,6 +390,13 @@
   overflow-x: hidden;
   overflow-y: auto;
 }
+/* 인쇄는 판을 자르지 않는다(창 끝 맞춤은 화면에서만). */
+@media print {
+  .pcd-canvas {
+    max-height: none !important;
+    overflow: visible;
+  }
+}
 /* 판이 세로로 굴러도 손수 가로 막대는 판 위에 붙는다 — 라벨 칸 위 같은 높이 자리도 바탕으로 가린다(판 밖은 판이 잘라 낸다). */
 .pcd-canvas-months > .capa-hscroll {
   position: sticky;
