@@ -65,6 +65,8 @@ UNTIMED_PATHS: Final = frozenset({f"{API_PATH}gate/line", f"{API_PATH}views/home
 # 「탭」 칸 — 이 시간 안에 창구를 부른 탭(지금 앱 「연결된 세션」 의 짝).
 TAB_WINDOW_SECONDS: Final = 300.0
 TAB_MEMORY_LIMIT: Final = 2048
+# 제목 끝 판정 → 목록 줄 점(`admin_diag.TONE_*` 와 같은 낱말).
+VERDICT_TONES: Final = {"모두 정상": "ok", "건너뜀 있음": "wait", "실패 있음": "bad"}
 _PIECE: Final = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`)")
 _ESCAPED: Final = re.compile(r"\\(.)")
 
@@ -312,10 +314,13 @@ def section(*, developer: bool) -> dict[str, Any]:
             "visible": True,
             "icon": ICON,
             "title": title,
+            "verdict": title.split(" · ", 1)[-1],
+            "tone": "bad",
             "notice": line_parts(notice),
             "copy": diagnostic_text(title, plain_lines([notice])),
         }
-    title = f"서버 시작 점검 · {screen.start_verdict(report)}"
+    verdict = screen.start_verdict(report)
+    title = f"서버 시작 점검 · {verdict}"
     steps = screen.build_step_table(
         report,
         (
@@ -340,6 +345,9 @@ def section(*, developer: bool) -> dict[str, Any]:
         "visible": True,
         "icon": ICON,
         "title": title,
+        # 목록 줄 둘째 줄 — 제목 끝 판정 · 점(D4-A).
+        "verdict": verdict,
+        "tone": VERDICT_TONES.get(verdict, "wait"),
         "caption": line_parts(caption),
         "steps": _steps_table(steps),
         "facts": [line_parts(line) for line in facts],

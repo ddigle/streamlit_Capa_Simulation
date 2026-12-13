@@ -1,25 +1,22 @@
-// Purpose: Admin 「서버 시작 점검」 펼침 — 지금 container_start_check 펼침과 같은 차례(복사 · 시작 기록 · 단계 표 · 사실 줄 · 지금 토큰 ·
-// 비었던 CD 환경변수 · pip 출력 끝)를 창구 /admin/start-check 값으로 그린다. 보이지 않는 서버(개발 PC)는 아무것도 그리지 않는다.
-// 이 조각은 스스로 묻는다 — Admin Area 몸(index.tsx)에 꽂는 한 줄(BdqPanel 앞 — 지금 admin_area.py 차례)은 그 화면 주인이 쓴다.
-// 알림 AD-01 · AD-26 의 「그 화면으로」 대상(start_check)이 오면 펼침을 연다(지금 open_start_check — UI-NAV-01).
-import { useEffect, useState } from 'react'
+// Purpose: Admin 「서버 시작 점검」 몸 — 지금 container_start_check 펼침과 같은 차례(시작 기록 · 단계 표 · 사실 줄 · 지금 토큰 ·
+// 비었던 CD 환경변수 · pip 출력 끝)를 창구 /admin/start-check 값으로 그린다. 「복사」 는 면 제목 줄 오른쪽(index.tsx 의 면 머리)에 선다.
+// 보이지 않는 서버(개발 PC)는 목록 줄이 서지 않는다. 고를 때마다 다시 읽는다(index.tsx) — 메모리 · 부하 · 지금 토큰은 이 프로세스의 지금 값.
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getJson } from '../../api/client.ts'
 import type { Column, TableBlock } from '../../api/types.ts'
-import { GOTO_TARGET, gotoTarget } from '../../state/goto.ts'
-import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { Icon } from '../../ui/Icon.tsx'
 import { SCREEN, send, type RawTable } from './api.ts'
 import { Button, DiagnosticCopy, Dialog, flash, Notice } from './parts.tsx'
 
 /** 창구 값 칸 이름 — 서버 start_check_view.BLOCK. */
 export const START_CHECK_BLOCK = `${SCREEN}/start_check`
-/** 펼침 열쇠 — 지금 EXPANDER_KEY 와 같은 이름(편 상태는 화면 값 칸 — 다녀와도 그대로). */
+/** 면 열쇠 — 지금 EXPANDER_KEY 와 같은 이름. */
 export const START_CHECK_NAME = 'admin_area_container_start_check'
 /** 「그 화면으로」 대상의 종류 — 지금 START_CHECK_TARGET_KIND. */
 export const START_CHECK_TARGET = 'start_check'
-const COPY_NAME = 'container_start_check'
+/** 「복사」 열쇠 — 지금 COPY_KEY. */
+export const START_CHECK_COPY = 'container_start_check'
 
 export type Part = { kind: 'strong' | 'code' | 'text'; text: string }
 type StepColumn = RawTable['columns'][number] & { px?: number }
@@ -32,6 +29,9 @@ export type StartCheck =
       visible: true
       icon: string
       title: string
+      /** 목록 줄 둘째 줄 — 제목 끝 판정 · 점(D4-A). */
+      verdict?: string
+      tone?: 'ok' | 'wait' | 'bad'
       copy: string
       /** 결과 파일을 못 읽었거나 없는 서버 — 까닭 한 단락만. */
       notice?: Part[]
@@ -153,13 +153,14 @@ function TokenRow(props: { line: Part[]; button: TokenButton | null }) {
   )
 }
 
-/** 펼침 몸 — 지금 render_container_start_check 차례. */
-export function StartCheckBody(props: { section: Extract<StartCheck, { visible: true }> }) {
+/** 면 몸 — 지금 render_container_start_check 차례(「복사」 는 면 머리 몫이라 `bare` 면 그리지 않는다). */
+export function StartCheckBody(props: { section: Extract<StartCheck, { visible: true }>; bare?: boolean }) {
   const section = props.section
+  const copy = props.bare ? null : <DiagnosticCopy text={section.copy} name={START_CHECK_COPY} />
   if (section.notice) {
     return (
       <>
-        <DiagnosticCopy text={section.copy} name={COPY_NAME} />
+        {copy}
         <p className="adm-caption">
           <Parts parts={section.notice} />
         </p>
@@ -168,7 +169,7 @@ export function StartCheckBody(props: { section: Extract<StartCheck, { visible: 
   }
   return (
     <>
-      <DiagnosticCopy text={section.copy} name={COPY_NAME} />
+      {copy}
       {section.caption ? (
         <p className="adm-caption">
           <Parts parts={section.caption} />
@@ -198,41 +199,5 @@ export function StartCheckBody(props: { section: Extract<StartCheck, { visible: 
         </>
       ) : null}
     </>
-  )
-}
-
-/** Admin Area 에 꽂는 펼침 하나 — 보이지 않는 서버 · 아직 받지 못함 · 받지 못함(잠김 403 은 Admin 몸이 이미 판을 세운다)은 그리지 않는다. */
-export function StartCheckPanel(props: { enabled?: boolean }) {
-  const answer = useStartCheck(props.enabled ?? true)
-  const section = answer.data?.blocks[START_CHECK_BLOCK]
-  const [open, setOpen] = useScreenValue(SCREEN, `expander.${START_CHECK_NAME}`, false)
-  const [held] = useScreenValue<unknown>(SCREEN, GOTO_TARGET, null)
-  const { refetch } = answer
-  // 펼칠 때마다 다시 읽는다 — 메모리 · 부하 · 지금 토큰은 이 프로세스의 지금 값이다(지금 앱은 회차마다 다시 짓는다). 「복사」 가
-  // 화면을 연 때의 낡은 값을 넘기지 않게.
-  useEffect(() => {
-    if (open) void refetch()
-  }, [open, refetch])
-  // 알림 「그 화면으로」 가 이 펼침을 대상으로 들고 왔으면 연다 — 대상 칸은 한 번 쓰고 비운다(takeGotoTarget 과 같은 뜻).
-  useEffect(() => {
-    const target = gotoTarget(held)
-    if (!target || target.kind !== START_CHECK_TARGET) return
-    writeScreenValue(SCREEN, GOTO_TARGET, null)
-    setOpen(true)
-  }, [held, setOpen])
-  if (!section || !section.visible) return null
-  return (
-    <section className="adm-expander" data-key={START_CHECK_NAME} data-open={open || undefined}>
-      <button type="button" className="adm-expander-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name={section.icon} />
-        <span>{section.title}</span>
-        <Icon name={open ? 'expand_less' : 'expand_more'} className="adm-expander-chevron" />
-      </button>
-      {open ? (
-        <div className="adm-expander-body">
-          <StartCheckBody section={section} />
-        </div>
-      ) : null}
-    </section>
   )
 }

@@ -1,11 +1,11 @@
-// Purpose: Admin 「통합인증 점검」 펼침 — 지금 sso_status.render_sso_status 차례(복사 → 결론 → 환경변수 표 → 사실 줄 → 로그인 누계 → 사건 고리 ·
-// 앱 시작 실패 · 명단 밖 로그인 · 로그인 전 실패). 값 · 글은 서버(GET /admin/sso-status)가 지금 함수로 지은 그대로이고, 캡션 줄의 굵게 · 코드 ·
+// Purpose: Admin 「통합인증 점검」 면 — 지금 sso_status.render_sso_status 차례(복사 → 결론 → 환경변수 표 → 사실 줄 → 로그인 누계 → 사건 고리 ·
+// 앱 시작 실패 · 명단 밖 로그인 · 로그인 전 실패). 「복사」 는 면 머리 몫이라 `bare` 면 몸에 그리지 않는다. 값 · 글은 서버(GET /admin/sso-status)가 지금 함수로 지은 그대로이고, 캡션 줄의 굵게 · 코드 ·
 // 막은 구두점은 지금 st.caption 마크다운처럼 글자로만 그린다. C-DEP 에는 셸 · 로그가 없어 로그인 문제를 보는 창이 이것뿐이다.
 import { inline } from '../../ui/markdown.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { SCREEN, type CaptionLine, type SsoSection } from './api.ts'
-import { DiagnosticCopy, Expander, Help, Notice } from './parts.tsx'
+import { DiagnosticCopy, Help, Notice } from './parts.tsx'
 import { toTable } from './tabs.tsx'
 
 /** 지금 st.caption 마크다운 한 덩이 — 「  \n」 은 줄 바꿈, 굵게(**) · 코드(`) · 막은 구두점(\\_)은 글자로. */
@@ -43,12 +43,15 @@ function Caption(props: { line: CaptionLine | string; icon?: string | undefined;
   )
 }
 
-export function SsoPanel(props: { section: Extract<SsoSection, { visible: true }>; onOpen?: () => void }) {
+/** 「복사」 열쇠 — 지금 sso_status COPY_KEY. */
+export const SSO_COPY = 'sso_status'
+
+export function SsoBody(props: { section: Extract<SsoSection, { visible: true }>; bare?: boolean }) {
   const { section } = props
   const { conclusion } = section
   return (
-    <Expander title={section.title} icon="verified_user" name="sso_status" {...(props.onOpen ? { onOpen: props.onOpen } : {})}>
-      <DiagnosticCopy text={section.copy} name="sso_status" />
+    <div className="adm-pane-body" data-key="sso_status">
+      {props.bare ? null : <DiagnosticCopy text={section.copy} name={SSO_COPY} />}
       {conclusion.kind === 'error' ? (
         <Notice kind="error" icon={conclusion.icon ?? 'gpp_bad'}>
           {conclusion.text}
@@ -75,6 +78,6 @@ export function SsoPanel(props: { section: Extract<SsoSection, { visible: true }
           <DataTable screen={SCREEN} name="sso_anonymous" table={toTable(section.anonymous.table)} label="로그인 전 실패" />
         </>
       ) : null}
-    </Expander>
+    </div>
   )
 }

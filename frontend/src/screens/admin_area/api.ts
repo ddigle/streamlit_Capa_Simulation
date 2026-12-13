@@ -57,6 +57,9 @@ export type SsoSection =
   | {
       visible: true
       title: string
+      /** 목록 줄 둘째 줄 — 제목 끝 판정 · 점(D4-A). */
+      verdict?: string
+      tone?: 'ok' | 'wait' | 'bad'
       copy: string
       conclusion: { kind: 'caption' | 'error'; text: string; icon?: string; help?: string }
       readiness: string | null

@@ -1,11 +1,10 @@
-// Purpose: 시험 — Admin 「통합인증 점검」 펼침이 서버 값 차례 그대로(복사 → 결론 → 환경변수 표 → 사실 줄 → 누계 → 사건 고리)이고, 캡션 마크다운을
-// 글자로만 그리며, 「그 화면으로」 대상(sso_status)이 펼침을 여는지 본다.
+// Purpose: 시험 — Admin 「통합인증 점검」 몸이 서버 값 차례 그대로(복사 → 결론 → 환경변수 표 → 사실 줄 → 누계 → 사건 고리)이고, 캡션 마크다운을
+// 글자로만 그리는지 본다(목록 줄 · 「그 화면으로」 대상이 줄을 고름은 adminFrame.test).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import type { SsoSection } from './api.ts'
-import { CaptionText, SsoPanel } from './SsoStatus.tsx'
+import { CaptionText, SsoBody } from './SsoStatus.tsx'
 
 const TABLE = (columns: string[], rows: (string | number | null)[][]) => ({
   columns: columns.map((name) => ({ name, label: name })),
@@ -34,24 +33,19 @@ function mount(section = SECTION) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <SsoPanel section={section} />
+      <SsoBody section={section} />
     </QueryClientProvider>,
   )
 }
 
 afterEach(() => {
   cleanup()
-  writeScreenValue('admin_area', 'expander.sso_status', false)
 })
 
-describe('통합인증 점검 펼침', () => {
-  it('닫힌 펼침은 제목만 — 열면 지금 차례(복사 → 결론 → 표 → redirect → 사실 → 누계 → 클레임 → 사건)', () => {
+describe('통합인증 점검 몸', () => {
+  it('지금 차례(복사 → 결론 → 표 → redirect → 사실 → 누계 → 클레임 → 사건) — 면 머리가 「복사」 를 맡으면(bare) 몸에는 없다', () => {
     const view = mount()
-    const head = view.container.querySelector('[data-key="sso_status"] .adm-expander-head') as HTMLButtonElement
-    expect(head.textContent).toContain('통합인증 점검 · 켜짐')
-    expect(view.container.querySelector('.adm-expander-body')).toBeNull()
-    fireEvent.click(head)
-    const body = view.container.querySelector('.adm-expander-body') as HTMLElement
+    const body = view.container.querySelector('[data-key="sso_status"]') as HTMLElement
     const keys = [...body.querySelectorAll('[data-key]')].map((node) => node.getAttribute('data-key'))
     expect(keys.filter((key) => key?.startsWith('sso_status_') || key?.startsWith('capa_diagnostic_copy'))).toEqual([
       'capa_diagnostic_copy_sso_status',
@@ -64,7 +58,14 @@ describe('통합인증 점검 펼침', () => {
       'sso_status_events_caption',
     ])
     expect(body.textContent).toContain('aud_mismatch')
-    expect(readScreenValue('admin_area', 'expander.sso_status', false)).toBe(true)
+    cleanup()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const bare = render(
+      <QueryClientProvider client={client}>
+        <SsoBody section={SECTION} bare />
+      </QueryClientProvider>,
+    )
+    expect(bare.container.querySelector('[data-key="capa_diagnostic_copy_sso_status"]')).toBeNull()
   })
 
   it('캡션 마크다운 — 굵게 · 코드 · 막은 구두점은 글자로, 「  \\n」 은 줄', () => {
@@ -76,7 +77,6 @@ describe('통합인증 점검 펼침', () => {
   })
 
   it('막힘은 빨간 상자, 꺼짐(운영)은 열린 자물쇠 캡션 + 「켜면 막힐 문제」', () => {
-    writeScreenValue('admin_area', 'expander.sso_status', true)
     const broken = mount({ ...SECTION, title: '통합인증 점검 · 막힘', conclusion: { kind: 'error', icon: 'gpp_bad', text: '통합인증 설정을 마치지 못했습니다' } })
     expect(broken.container.querySelector('.adm-notice[data-kind="error"]')?.textContent).toContain('통합인증 설정을 마치지 못했습니다')
     cleanup()

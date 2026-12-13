@@ -99,7 +99,8 @@ def sso_section(now: dt.datetime | None = None) -> dict[str, Any]:
     from capa_simulation.components import sso_status as screen
 
     moment = now or dt.datetime.now(dt.timezone.utc)
-    title = f"통합인증 점검 · {screen.sso_verdict(cfg)}"
+    verdict = screen.sso_verdict(cfg)
+    title = f"통합인증 점검 · {verdict}"
     if cfg.mode is SsoMode.ON:
         conclusion: dict[str, Any] = {
             "kind": "caption",
@@ -125,6 +126,9 @@ def sso_section(now: dt.datetime | None = None) -> dict[str, Any]:
     return {
         "visible": True,
         "title": title,
+        # 목록 줄 둘째 줄 — 제목 끝 판정 · 점(D4-A): 켜짐 정상 · 꺼짐 볼 것 · 막힘.
+        "verdict": verdict,
+        "tone": {screen.VERDICT_ON: "ok", screen.VERDICT_BROKEN: "bad"}.get(verdict, "wait"),
         "copy": screen.status_text(title, cfg, now=moment),
         "conclusion": conclusion,
         "readiness": screen.readiness_line(cfg) if cfg.mode is SsoMode.OFF else None,

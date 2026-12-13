@@ -1,5 +1,5 @@
 // Purpose: 시험 — Admin 「접속 명단」 초안이 업무 키 단위로 붙고(명단이 다시 와도 제 줄) · 저장 본문 · 쓴 줄 걷기 · 그 사이 바뀐 줄 걷기가 맞고,
-// 펼침이 지금 차례(작업 줄 → 곁 거절 상자 → 표 하나 → 최근 등록 · 빼기)로 서며, 표가 지금 access_list_grid 꼴(「No.」 · 새 줄 10 · 줄 규칙 잠금과
+// 면이 지금 차례(작업 줄 → 곁 거절 상자 → 표 하나 → 최근 등록 · 빼기)로 서며, 표가 지금 access_list_grid 꼴(「No.」 · 새 줄 10 · 줄 규칙 잠금과
 // 까닭 · 못 읽은 칸 「고칠 칸 n개」 · 저장 막음)이고 저장 판 문제는 곁 상자에 남는지 본다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { writeScreenValue } from '../../state/screenValues.ts'
 import type { AccessSection } from './api.ts'
 import {
-  AccessListPanel,
+  AccessListBody,
   draftErrors,
   draftFrom,
   draftFromTable,
@@ -72,7 +72,6 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   writeScreenValue('admin_area', 'access_list.draft', EMPTY_DRAFT)
-  writeScreenValue('admin_area', 'expander.access_list', false)
 })
 
 describe('접속 명단 초안', () => {
@@ -165,20 +164,19 @@ describe('접속 명단 초안', () => {
   })
 })
 
-describe('접속 명단 펼침', () => {
+describe('접속 명단 면', () => {
   function mount(section: Extract<AccessSection, { visible: true }> = SECTION) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     return render(
       <QueryClientProvider client={client}>
-        <AccessListPanel section={section} />
+        <AccessListBody section={section} />
       </QueryClientProvider>,
     )
   }
 
   it('지금 차례 — 작업 줄(저장 · 다시 읽기 · 끝 캡션) → 표 하나 → 최근 등록 · 빼기', () => {
-    writeScreenValue('admin_area', 'expander.access_list', true)
     const view = mount()
-    const body = view.container.querySelector('[data-key="access_list"] .adm-expander-body') as HTMLElement
+    const body = view.container.querySelector('[data-key="access_list"]') as HTMLElement
     const row = body.querySelector('[data-key="admin_area_access_action_row"]') as HTMLElement
     expect([...row.querySelectorAll('button')].map((node) => node.textContent)).toEqual(['save저장', 'refresh다시 읽기'])
     expect(row.textContent).toContain('버전 1 · 명단 3 · 개발자 1(환경변수 1)')
@@ -191,14 +189,12 @@ describe('접속 명단 펼침', () => {
   })
 
   it('못 읽은 명단은 표 없이 「접속 명단 읽지 못함」', () => {
-    writeScreenValue('admin_area', 'expander.access_list', true)
     const view = mount({ ...SECTION, read: false, unread: '접속 명단 읽지 못함' } as Extract<AccessSection, { visible: true }>)
     expect(view.container.textContent).toContain('접속 명단 읽지 못함')
     expect(view.container.querySelector('[data-key="access_list_table"]')).toBeNull()
   })
 
   it('고친 것 없는 저장은 보내지 않고, 저장 판 문제(200 + refused)는 곁 상자에 남고 초안은 그대로', async () => {
-    writeScreenValue('admin_area', 'expander.access_list', true)
     const calls: unknown[] = []
     vi.stubGlobal(
       'fetch',
@@ -255,7 +251,6 @@ describe('접속 명단 펼침', () => {
   }
 
   it('표를 실제로 고친다 — 등급 고르기 · 「빼기」 고르고 지우기(한 항목 고르기 칸도 비워짐) · 새 줄에 새 사람 · 저장 본문', async () => {
-    writeScreenValue('admin_area', 'expander.access_list', true)
     const calls: unknown[] = []
     vi.stubGlobal(
       'fetch',
@@ -301,7 +296,6 @@ describe('접속 명단 펼침', () => {
   })
 
   it('줄 규칙 — 명단 줄 계정 · 나 자신 줄 등급 · 새 줄 등록일은 고치지 못하고 상태 줄에 그 까닭이 선다', async () => {
-    writeScreenValue('admin_area', 'expander.access_list', true)
     const view = mount()
     const g = grid(view)
     // demo.editor(둘째 줄) 계정.
@@ -330,7 +324,6 @@ describe('접속 명단 펼침', () => {
   })
 
   it('읽지 못한 계정은 칸에 빨갛게 남아 「고칠 칸 n개」 로 세고, 저장은 보내지 않고 곁 상자에 「저장하지 않았습니다 — 고칠 칸 1개」', async () => {
-    writeScreenValue('admin_area', 'expander.access_list', true)
     const calls: unknown[] = []
     vi.stubGlobal(
       'fetch',
@@ -365,18 +358,15 @@ describe('접속 명단 펼침', () => {
     })
     expect(calls).toEqual([])
     expect(view.container.querySelector('.adm-notice[data-kind="error"]')?.textContent).toContain('저장하지 않았습니다 — 고칠 칸 1개')
-    // 펼침을 접었다 열어 표를 새로 세워도 못 읽은 칸은 빨간 칸 · 까닭으로 다시 선다(초안 글을 다시 쓴다).
-    const head = view.container.querySelector('[data-key="access_list"] .adm-expander-head') as HTMLElement
-    fireEvent.click(head)
+    // 면을 걷었다 다시 세워 표를 새로 세워도 못 읽은 칸은 빨간 칸 · 까닭으로 다시 선다(초안 글을 다시 쓴다).
+    view.unmount()
+    const next = mount()
     await g.settle()
-    expect(view.container.querySelector('[data-key="access_list_table"]')).toBeNull()
-    fireEvent.click(head)
-    await g.settle()
-    const again = grid(view)
+    const again = grid(next)
     expect(again.rows()[3]?.[1]).toBe('가나다')
     expect(again.table.querySelectorAll('.is-bad')).toHaveLength(1)
     again.key('ArrowDown', 3)
     expect(again.note()).toContain('가나다 — loginid 꼴이 아닙니다')
-    expect(view.container.querySelector('[data-key="admin_area_access_list_errors"]')?.textContent).toBe('고칠 칸 1개')
+    expect(next.container.querySelector('[data-key="admin_area_access_list_errors"]')?.textContent).toBe('고칠 칸 1개')
   })
 })

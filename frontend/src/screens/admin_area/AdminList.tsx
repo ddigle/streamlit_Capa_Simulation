@@ -1,0 +1,113 @@
+// Purpose: Admin 왼쪽 목록(보드 답 D4-A) — 무리 머리 + 줄(판정이 있는 줄은 둘째 줄에 판정 낱말 + 점) · 발에 「이 등급으로 보기」 와 목록 접기.
+// 줄은 세로 탭(role="tab")이다 — 고른 줄 하나가 오른쪽 면 전체를 쓰고(index.tsx), 알림 「그 화면으로」 의 안쪽 탭 길(state/goto.ts
+// settleStep — 단추 글 끝이 탭 이름)이 같은 이름으로 그 줄을 누른다. 그래서 판정 줄은 DOM 에서 이름 앞에 두고 서식으로 아래에 그린다
+// (글 끝이 이름). 점은 색만으로 뜻을 나르지 않는다(UI-ACC-03 — 곁에 판정 낱말). 접힘은 이 브라우저에만 기억한다(UI-LAY-09).
+import { useId, type ReactNode } from 'react'
+import { Icon } from '../../ui/Icon.tsx'
+
+export type Tone = 'ok' | 'wait' | 'bad'
+export type ListItem = { id: string; label: string; verdict?: string | undefined; tone?: Tone | undefined }
+export type ListGroup = { label: string; items: ListItem[] }
+
+export const FOLD_STORE = 'capa-admin-list-folded'
+const FOLD_LABEL = '목록 접기'
+const UNFOLD_LABEL = '목록 펴기'
+
+export function readFolded(): boolean {
+  try {
+    return window.localStorage.getItem(FOLD_STORE) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function writeFolded(folded: boolean): void {
+  try {
+    window.localStorage.setItem(FOLD_STORE, folded ? '1' : '0')
+  } catch {
+    // 막힌 저장소 — 이 문서 동안만 남는다.
+  }
+}
+
+/** 줄 단추와 판 칸을 잇는 id(같은 이름은 한 화면에 하나). */
+export function tabId(id: string): string {
+  return `admin-tab-${id}`
+}
+
+export function panelId(id: string): string {
+  return `admin-panel-${id}`
+}
+
+function Row(props: { item: ListItem; active: boolean; onPick: (id: string) => void }) {
+  const { item } = props
+  return (
+    <button
+      type="button"
+      role="tab"
+      id={tabId(item.id)}
+      className="adm-list-item"
+      aria-selected={props.active}
+      aria-controls={panelId(item.id)}
+      aria-label={item.verdict ? `${item.label} · ${item.verdict}` : undefined}
+      data-key={`admin_list_${item.id}`}
+      onClick={() => props.onPick(item.id)}
+    >
+      {item.verdict ? (
+        <span className="adm-list-verdict">
+          <span className="adm-dot" data-tone={item.tone ?? 'wait'} aria-hidden="true" />
+          <span>{item.verdict}</span>
+        </span>
+      ) : null}
+      <span className="adm-list-name">{item.label}</span>
+    </button>
+  )
+}
+
+export function AdminList(props: {
+  groups: ListGroup[]
+  active: string
+  onPick: (id: string) => void
+  folded: boolean
+  onFold: (folded: boolean) => void
+  /** 발 왼쪽 칸 — 「이 등급으로 보기」(서는 사람만). */
+  foot?: ReactNode
+}) {
+  const base = useId()
+  const groups = props.groups.filter((group) => group.items.length > 0)
+  if (props.folded) {
+    return (
+      <nav className="adm-list" data-folded="true" aria-label="Admin Area 목록" data-key="admin_area_list">
+        <div className="adm-list-foot">
+          <button type="button" className="adm-list-fold" aria-label={UNFOLD_LABEL} title={UNFOLD_LABEL} onClick={() => props.onFold(false)}>
+            <Icon name="chevron_right" />
+          </button>
+        </div>
+      </nav>
+    )
+  }
+  return (
+    <nav className="adm-list" aria-label="Admin Area 목록" data-key="admin_area_list">
+      {/* 줄은 모두 Tab 으로 닿는다(새 단축키를 두지 않음 — 앱 단축키 등록표 밖). */}
+      <div className="adm-list-scroll">
+        {groups.map((group, index) => (
+          <section key={group.label} className="adm-list-group" data-key={`admin_list_group_${index}`}>
+            <h2 className="adm-list-head" id={`${base}-${index}`}>
+              {group.label}
+            </h2>
+            <div role="tablist" aria-orientation="vertical" aria-labelledby={`${base}-${index}`}>
+              {group.items.map((item) => (
+                <Row key={item.id} item={item} active={item.id === props.active} onPick={props.onPick} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <div className="adm-list-foot">
+        <span className="adm-list-foot-tools">{props.foot}</span>
+        <button type="button" className="adm-list-fold" aria-label={FOLD_LABEL} title={FOLD_LABEL} onClick={() => props.onFold(true)}>
+          <Icon name="chevron_left" />
+        </button>
+      </div>
+    </nav>
+  )
+}

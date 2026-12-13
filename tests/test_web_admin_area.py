@@ -197,6 +197,67 @@ def test_the_sync_section_carries_the_copy_text_of_the_screen(
     assert "**" not in sync["copy"] and "\n세대 · 7\n" in sync["copy"]
 
 
+@pytest.mark.parametrize(
+    ("title", "verdict", "tone"),
+    [
+        ("올릴 것 없음", "올릴 것 없음 · CI/CD 눌러도 됨", "ok"),
+        ("올릴 것 있음", "올릴 것 있음 · 기다리세요", "wait"),
+        ("실패", "실패 · 누르면 저장 잃음", "bad"),
+    ],
+)
+def test_the_list_row_of_db_sync_carries_the_panel_verdict_words_and_a_tone(
+    host: Any, monkeypatch: pytest.MonkeyPatch, title: str, verdict: str, tone: str
+) -> None:
+    """목록 줄 둘째 줄(보드 답 D4-A) — 지금 펼침 제목의 판정 + CI/CD 판정 낱말 그대로, 점은 판정
+    색의 갈래."""
+    from capa_simulation import object_sync_worker
+    from capa_simulation.api import data_place
+    from capa_simulation.components import object_sync_status
+
+    health = object_sync_worker.SyncHealth(title)
+    monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
+    monkeypatch.setattr(object_sync_status, "current_health", lambda: (_sync_status(), health))
+    _status, body = _get(host, "/admin/diag")
+    sync = body["data"]["blocks"]["admin_area/diag"]["sync"]
+    assert (sync["verdict"], sync["tone"]) == (verdict, tone)
+
+
+def test_the_list_rows_of_modules_and_login_carry_their_words_and_tones(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """모듈 상태는 제목의 셈(실패가 있으면 bad · 꺼짐만 있으면 wait), 자동 로그인은 「상태」 값 줄
+    첫 낱말."""
+    import capa_simulation.navigation as navigation
+    from capa_simulation.api import admin_diag
+    from capa_simulation.components import bdq_login_admin
+    from capa_simulation.module_registry import ModuleRecord, ModuleScan
+
+    def record(index: int, state: str) -> ModuleRecord:
+        name = f"m{index}"
+        return ModuleRecord(name, settings.DATA_DIR / name, state, "", None)  # type: ignore[arg-type]
+
+    def scan(*states: str) -> ModuleScan:
+        records = tuple(record(index, state) for index, state in enumerate(states))
+        return ModuleScan(settings.DATA_DIR, True, records, "", ())
+
+    monkeypatch.setattr(navigation, "module_scan", lambda: scan("on", "off"))
+    section = admin_diag.modules_section()
+    assert (section["verdict"], section["tone"]) == ("켜짐 1 · 꺼짐 1 · 실패 0", "wait")
+    monkeypatch.setattr(navigation, "module_scan", lambda: scan("on", "failed"))
+    assert admin_diag.modules_section()["tone"] == "bad"
+    monkeypatch.setattr(navigation, "module_scan", lambda: scan("on"))
+    assert admin_diag.modules_section()["tone"] == "ok"
+
+    stored = types.SimpleNamespace(stored=object())
+    assert admin_diag.bdq_verdict(None) == (bdq_login_admin.UNREAD_WORD, "wait")
+    empty = types.SimpleNamespace(load=types.SimpleNamespace(stored=None), state="none")
+    assert admin_diag.bdq_verdict(empty) == (bdq_login_admin.NONE_WORD, "wait")
+    ok = types.SimpleNamespace(load=stored, state="ok")
+    assert admin_diag.bdq_verdict(ok) == ("정상", "ok")
+    stopped = types.SimpleNamespace(load=stored, state="stopped")
+    assert admin_diag.bdq_verdict(stopped) == ("멈춤", "bad")
+
+
 # --------------------------------------------------------------------------- 내려받기
 def test_downloads_are_the_service_bytes(host: Any) -> None:
     from capa_simulation.persistence.cache import (
