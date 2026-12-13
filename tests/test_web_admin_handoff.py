@@ -8,8 +8,10 @@
 - 줄 2 꼴: 머리 줄 → `[칸]` 마다 줄 → 끝 줄 `끝 전달묶음; 칸 n/N; 줄 n; 글자 n` — 줄 · 글자는 끝 줄
   위 글의 수다. 상한 150줄 · 12,000자를 넘으면 긴 칸부터 덜고 `남김 n줄`.
 - 줄 3 거름(보안 몫): 원천마다 합성 비밀 꼴 값(계정 · pod · 경로 · 주소 · 토큰 · 모듈 id · 공정명 ·
-  변경 메모 · 공지 본문 · 알림 글)을 심고 묶음에 하나도 없음을 본다. 거름이 칸 짓개의 허용 꼴에서
-  나온다는 것은 반대 시험(심은 글을 그대로 싣는 짓개는 그 글이 묶음에 남음)으로 함께 본다.
+  변경 메모 · 공지 본문 · 알림 글)을 심고 묶음에 하나도 없음을 본다. 빈칸 · `/` · `@` 없는
+  낱말(호스트 이름 · 계정 · 표 이름 꼴)도 심어 꼴만 보는 길이 없음을 함께 본다. 거름이 칸 짓개의
+  허용 꼴에서 나온다는 것은 반대 시험(심은 글을 그대로 싣는 짓개는 그 글이 묶음에 남음)으로 함께
+  본다.
 """
 
 from __future__ import annotations
@@ -44,6 +46,9 @@ SECRETS = (
     "de***",
     "rm -rf",
     "<script",
+    "gildong",
+    "corp.example",
+    "PKG_TABLE",
 )
 KEYBOARD = re.compile(r"[0-9A-Za-z가-힣 .,;:()/?_\-=+%·→—\[\]~]+")
 
@@ -221,8 +226,8 @@ def _planted_report() -> Any:
             pod="demo-secret-pod-7f9c",
             pull_seconds=2.4,
             started_at_utc="DEMO /home/x",
-            duckdb_memory_limit="4GB",
-            duckdb_threads="DEMO_THREADS /home",
+            duckdb_memory_limit="800.0 MiB",
+            duckdb_threads="demo-prod-db01",
         ),
     )
 
@@ -282,10 +287,10 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
         last_tick=0.0,
         seq=18,
         last_success_utc="DEMO_TIME /home/x",
-        failure_kind="demo secret kind https://x",
+        failure_kind="demo-prod-db01.corp.example",
         failures=2,
     )
-    health = object_sync_worker.SyncHealth(object_sync_worker.TITLE_FAILED, blocked="DEMO /home")
+    health = object_sync_worker.SyncHealth(object_sync_worker.TITLE_FAILED, blocked="demo.gildong")
     monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
     monkeypatch.setattr(object_sync_status, "current_health", lambda: (status, health))
     # BDQ 자동 로그인
@@ -298,7 +303,7 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
         ),
     )
     # 통합인증
-    cfg = types.SimpleNamespace(mode=SsoMode.ON, prod=True)
+    cfg = types.SimpleNamespace(mode=SsoMode.ON, prod=True, claim_loginid="loginid")
     monkeypatch.setattr(runtime, "config", lambda: cfg)
     monkeypatch.setattr(sso_status, "sso_verdict", lambda _c: "켜짐")
     monkeypatch.setattr(
@@ -315,9 +320,20 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
     )
     monkeypatch.setattr(runtime, "login_flow_counts", lambda: (3, 2))
     monkeypatch.setattr(runtime, "refresh_counts", lambda: {"renewed": 4, "demo_secret": 1})
-    monkeypatch.setattr(runtime, "last_login_claims", lambda: ("loginid", "demo.user@example"))
     monkeypatch.setattr(
-        runtime, "anonymous_failure_counts", lambda: {"state_mismatch": 2, "DEMO /home": 1}
+        runtime,
+        "last_login_claims",
+        lambda: ("loginid", "groups", "demo.user@example", "DEMO_PKG_TABLE_X"),
+    )
+    monkeypatch.setattr(
+        runtime,
+        "anonymous_failure_counts",
+        lambda: {
+            "login_fail:state_mismatch": 2,
+            "idp_error:demo_pkg_table_x": 1,
+            "demo.gildong": 1,
+            "DEMO /home": 1,
+        },
     )
     monkeypatch.setattr(runtime, "denied_total", lambda: 3)
     monkeypatch.setattr(runtime, "denied_accounts", lambda *_a: ["demo.secret.a", "demo.b"])
@@ -434,7 +450,7 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
     assert any(line.startswith("비었던CD환경변수 CAPA_FRONTEND, 가림, 가림;") for line in start)
     assert "S3키기한 실패(까닭 가림)" in start[1]
     assert start[3].startswith("시작 12-13 09:00; 뜬지 ")
-    assert start[3].endswith("; DuckDB기본값 memory_limit 4GB, threads 가림")
+    assert start[3].endswith("; DuckDB기본값 memory_limit 800.0 MiB, threads 가림")
     assert any(line.startswith("통합인증환경변수 ADFS_CLIENT_ID 있음, 가림 없음") for line in start)
     assert _section(text, "모듈") == [
         "모듈 1 = 켜짐 0 + 꺼짐 0 + 실패 1",
@@ -454,7 +470,69 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
     sso = _section(text, "통합인증")
     assert sso[0] == "결론 켜짐"
     assert sso[1] == "환경변수 ADFS_CLIENT_ID 정상, 가림 있음, 가림 정상"
+    assert "클레임이름 loginid, groups, 가림, 가림" in sso
+    assert "로그인전실패 login_fail:state_mismatch 2, 가림 1, 가림 1, 가림 1" in sso
+    sync = _section(text, "DB 동기화")
+    assert sync[2].startswith("연속실패 2; 실패갈래 가림; 멈춘까닭 가림"), sync
     assert _section(text, "공지")[0].startswith("지금 있음; 끝 ")
+
+
+# 빈칸 · `/` · `@` 없는 낱말 — 꼴만 보는 거름(영문 · 수 · `._-`)이면 그대로 지나는 값들.
+BARE_WORDS = (
+    "demo.gildong",
+    "demo-prod-db01.corp.example",
+    "DEMO_PKG_TABLE_X",
+    "demo-bucket-name-prod",
+    "10.1.2.3",
+)
+
+
+@pytest.mark.parametrize("word", BARE_WORDS)
+def test_bare_words_pass_no_value_cell_on_their_shape_alone(word: str) -> None:
+    """열거가 있는 칸(실패 갈래 · 멈춘 까닭 · 로그인 전 실패 사유 · 클레임 이름)은 목록으로만, 판 ·
+    크기 · 수는 좁은 꼴로만 받는다 — 빈칸 없는 호스트 · 계정 · 표 · 버킷 이름 꼴 낱말은 어느 칸도
+    지나지 못한다. 꼴만 보는 길(`code`)은 없다."""
+    from capa_simulation.components.object_sync_status import BLOCKED_LABELS
+    from capa_simulation.services.object_storage_manifest import FAILURE_LABELS
+
+    cfg = types.SimpleNamespace(claim_loginid="loginid")
+    scrub = handoff_bundle.Scrub()
+    assert not hasattr(scrub, "code")
+    allowed = (
+        FAILURE_LABELS,
+        BLOCKED_LABELS,
+        handoff_bundle.anonymous_keys(cfg),
+        handoff_bundle.KNOWN_CLAIMS,
+    )
+    for names in allowed:
+        assert scrub.listed(word, names) == handoff_bundle.HIDDEN
+    patterns = (handoff_bundle._VERSION, handoff_bundle._SIZE, handoff_bundle._DIGITS)
+    for pattern in patterns:
+        assert scrub.form(word, pattern) == handoff_bundle.HIDDEN
+    assert scrub.hidden == len(allowed) + len(patterns)
+
+
+def test_the_codes_the_app_itself_writes_still_pass() -> None:
+    """반대 쪽 — 앱이 정한 코드 · 판 · 크기는 그대로 싣는다(목록 · 좁은 꼴이 정상 값을 가리지
+    않음)."""
+    from capa_simulation.components.object_sync_status import BLOCKED_LABELS
+    from capa_simulation.services.object_storage_manifest import FAILURE_LABELS, FAILURE_TIMEOUT
+
+    cfg = types.SimpleNamespace(claim_loginid="loginid")
+    scrub = handoff_bundle.Scrub()
+    blocked = next(iter(BLOCKED_LABELS))
+    assert scrub.listed(FAILURE_TIMEOUT, FAILURE_LABELS) == FAILURE_TIMEOUT
+    assert scrub.listed(blocked, BLOCKED_LABELS) == blocked
+    keys = handoff_bundle.anonymous_keys(cfg)
+    for key in ("login_fail:state_mismatch", "login_fail:no_cookies", "idp_error:access_denied"):
+        assert scrub.listed(key, keys) == key
+    assert scrub.listed("idp_error:unknown", keys) == "idp_error:unknown"
+    assert scrub.listed("groups", handoff_bundle.KNOWN_CLAIMS) == "groups"
+    assert scrub.form("2.5.0", handoff_bundle._VERSION) == "2.5.0"
+    assert scrub.form("800.0 MiB", handoff_bundle._SIZE) == "800.0 MiB"
+    assert scrub.form("4GB", handoff_bundle._SIZE) == "4GB"
+    assert scrub.form("8", handoff_bundle._DIGITS) == "8"
+    assert scrub.hidden == 0
 
 
 def test_the_filter_comes_from_the_section_builders_not_from_luck(host: Any) -> None:

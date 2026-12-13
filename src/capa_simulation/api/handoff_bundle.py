@@ -18,7 +18,10 @@
 - **거름**(줄 3 — 보안 몫): 화면 글 · 지금 「복사」 글을 잇지 않는다 — 그 글은 리뷰 전문 몫이라 가린
   계정 · pod · 사건 표 줄 · 변경 메모를 싣는다. 칸마다 같은 원천(결과 파일 · 설정 · 일꾼 · 기록기 ·
   판 · 화면이 보낸 알림 줄)을 새로 읽어 **허용 꼴**의 값만 싣는다 — 정한 낱말 · 수 · 초 · 시각 · 판
-  · 환경변수 이름 · 짧은 영문 코드. 꼴이 어긋난 값은 `가림` 으로 바꾸고 머리 줄 `가림 n` 에 센다.
+  번호 · 크기 · 앱이 아는 환경변수 이름 · 앱이 정한 코드 목록(동기화 실패 갈래 · 멈춘 까닭 ·
+  로그인 전 실패 사유 · 아는 클레임 이름). 꼴만 보는 길(빈칸 없는 영문 낱말이면 지남)은 두지
+  않는다 — 호스트 이름 · 계정 · 표 이름 · 버킷 이름 꼴 낱말이 그대로 지나기 때문이다. 어긋난 값은
+  `가림` 으로 바꾸고 머리 줄 `가림 n` 에 센다.
   모듈 이름은 `m<차례>` 꼴이다. 마지막 그물(`_net`)이 홈 폴더 경로 · 주소 · 메일 · IP · 키보드 밖
   글자가 든 줄을 한 번 더 `가림` 으로 바꾼다. 압축 줄은 「배포 확인」 의 「한 줄 복사」 와 글자까지
   같은 줄이다(`start_check_view.deploy_check_now`).
@@ -92,9 +95,13 @@ _KEPT: Final = frozenset({COMPACT})
 NOT_HERE: Final = "이 서버에 없음"
 NOT_THIS_ENTRY: Final = "이 입구에 없음"
 
-# 값 꼴 — 짧은 영문 코드(판 · 단계 · 까닭 코드 · 클레임 이름) · 환경변수 이름 · 한글 짧은 까닭 ·
-# 화면 이름.
-_CODE: Final = re.compile(r"[0-9A-Za-z._-]{1,40}")
+# 값 꼴 — 판 번호(세 마디까지 — 네 마디는 IP 꼴) · 크기 · 수(좁은 꼴만 — 열거가 있는 값은 목록으로
+# 받는다) · 환경변수 이름 · 한글 짧은 까닭 · 화면 이름.
+_VERSION: Final = re.compile(r"\d{1,4}(?:\.\d{1,4}){0,2}(?:(?:a|b|rc|\.post|\.dev)\d{1,4})?")
+_SIZE: Final = re.compile(r"\d{1,6}(?:\.\d{1,3})? ?[KMGTP]i?B")
+_DIGITS: Final = re.compile(r"\d{1,4}")
+# cgroup memory.events 칸 이름(앱이 정한 목록 — `memory_probe.EVENT_FIELDS`)의 꼴.
+_FIELD: Final = re.compile(r"[a-z_]{1,20}")
 _ENV: Final = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 _WORD: Final = re.compile(r"[가-힣]{1,12}( [가-힣]{1,12}){0,2}")
 # 정상이 아닌 단계의 까닭 — 글자 모둠(한글 · 수 · 영문 · 몇 기호, 80자 안)을 지나고, 낱말마다 한글 ·
@@ -126,6 +133,42 @@ REASON_WORDS: Final = frozenset(
     }
 )
 _ALARM_CODE: Final = re.compile(r"[A-Z]{2,3}-\d{2}")
+# 아는 클레임 이름 — OpenID Connect · JWT 등록 이름과 ADFS 짧은 이름(그룹 클레임을 주는지 보는 칸).
+# 설정한 loginid · 이름 · 부서 클레임 이름(`SsoConfig.claim_*`)도 받는다. 목록 밖 이름은 가림.
+KNOWN_CLAIMS: Final = frozenset(
+    {
+        "iss",
+        "sub",
+        "aud",
+        "exp",
+        "nbf",
+        "iat",
+        "jti",
+        "nonce",
+        "auth_time",
+        "acr",
+        "amr",
+        "azp",
+        "at_hash",
+        "c_hash",
+        "sid",
+        "ver",
+        "appid",
+        "apptype",
+        "authmethod",
+        "scp",
+        "upn",
+        "unique_name",
+        "name",
+        "given_name",
+        "family_name",
+        "email",
+        "group",
+        "groups",
+        "role",
+        "roles",
+    }
+)
 # 마지막 그물 — 키보드 글자(묶음이 쓰는 기호 포함) 밖이거나 경로 · 주소 · 메일 · IP 꼴이 든 줄은
 # 가린다.
 _KEYBOARD: Final = re.compile(r"[0-9A-Za-z가-힣 .,;:()/?_\-=+%·→—\[\]~]+")
@@ -200,9 +243,16 @@ class Scrub:
         text = "" if value is None else str(value).strip()
         return words[text] if text in words else self.hide()
 
-    def code(self, value: object) -> str:
+    def listed(self, value: object, allowed: Iterable[str]) -> str:
+        """앱이 정한 코드 목록 가운데 하나 그대로(실패 갈래 · 사유 코드 · 클레임 이름) — 목록 밖은
+        꼴이 맞아도 가림."""
         text = "" if value is None else str(value).strip()
-        return text if _CODE.fullmatch(text) else self.hide()
+        return text if text in frozenset(allowed) else self.hide()
+
+    def form(self, value: object, pattern: re.Pattern[str]) -> str:
+        """좁은 꼴(판 번호 · 크기 · 수)만 — 낱말이 든 값은 가림."""
+        text = "" if value is None else str(value).strip()
+        return text if pattern.fullmatch(text) else self.hide()
 
     def env(self, value: object) -> str:
         """앱이 아는 환경변수 이름만 — 목록 밖 이름(꼴이 맞아도)은 가림."""
@@ -357,7 +407,7 @@ def start_part(scrub: Scrub) -> Part:
     token = {True: "있음", False: "없음", None: UNKNOWN}[report.token_file_exists]
     lines.append(
         cells(
-            f"판 bigdataquery {scrub.code(version) if version else ABSENT}",
+            f"판 bigdataquery {scrub.form(version, _VERSION) if version else ABSENT}",
             f"토큰파일 {token}",
             f"요청자계정 {'있음' if report.user_name_masked else '없음'}",
         )
@@ -366,8 +416,8 @@ def start_part(scrub: Scrub) -> Part:
     defaults = (
         ""
         if sync is None or not (sync.duckdb_memory_limit or sync.duckdb_threads)
-        else f"DuckDB기본값 memory_limit {scrub.code(sync.duckdb_memory_limit or '?')}"
-        f"{VALUE}threads {scrub.code(sync.duckdb_threads or '?')}"
+        else f"DuckDB기본값 memory_limit {_or_unknown(scrub, sync.duckdb_memory_limit, _SIZE)}"
+        f"{VALUE}threads {_or_unknown(scrub, sync.duckdb_threads, _DIGITS)}"
     )
     lines.append(cells(f"시작 {scrub.clock(report.written_at)}", _uptime_cell(), defaults))
     pull = None if sync is None else sync.pull_seconds
@@ -400,6 +450,11 @@ def start_part(scrub: Scrub) -> Part:
         )
     )
     return Part(START, tuple(lines))
+
+
+def _or_unknown(scrub: Scrub, value: object, pattern: re.Pattern[str]) -> str:
+    """비었으면 `?`(지금 화면 「DuckDB 기본값」 줄과 같은 낱말), 있으면 좁은 꼴만."""
+    return "?" if value in (None, "") else scrub.form(value, pattern)
 
 
 def _uptime_cell() -> str:
@@ -447,7 +502,7 @@ def _memory_lines(scrub: Scrub) -> list[str]:
             *(
                 f"{name} {scrub.count(events.get(name))}"
                 for name in EVENT_FIELDS
-                if _CODE.fullmatch(name)
+                if _FIELD.fullmatch(name)
             ),
         ),
     ]
@@ -512,6 +567,7 @@ def sync_part(scrub: Scrub) -> Part:
     from capa_simulation.audit import recorder as audit_recorder
     from capa_simulation.audit import spool as audit_spool
     from capa_simulation.components import object_sync_status as screen
+    from capa_simulation.services.object_storage_manifest import FAILURE_LABELS
 
     if not sync_panel_applies():
         return Part(SYNC, None)
@@ -527,7 +583,7 @@ def sync_part(scrub: Scrub) -> Part:
     cicd = scrub.word(screen.cicd_verdict(health)[1], verdicts)
     head = f"판정 {scrub.word(health.title, titles)} · {cicd}"
     if status is None:
-        return Part(SYNC, (head, f"까닭 {scrub.code(health.overdue)}"))
+        return Part(SYNC, (head, f"까닭 {scrub.listed(health.overdue, FAILURE_LABELS)}"))
     dirty = [name for name, value in status.dirty.items() if value]
     generation = (
         UNKNOWN
@@ -539,6 +595,8 @@ def sync_part(scrub: Scrub) -> Part:
         if status.next_try_at is None
         else f"다음시도 {max(status.next_try_at - time.monotonic(), 0):.0f}초뒤"
     )
+    kind = scrub.listed(status.failure_kind, FAILURE_LABELS) if status.failure_kind else ABSENT
+    blocked = scrub.listed(health.blocked, screen.BLOCKED_LABELS) if health.blocked else ABSENT
     lines = [
         head,
         cells(
@@ -549,8 +607,8 @@ def sync_part(scrub: Scrub) -> Part:
         ),
         cells(
             f"연속실패 {status.failures}",
-            f"실패갈래 {scrub.code(status.failure_kind) if status.failure_kind else ABSENT}",
-            f"멈춘까닭 {scrub.code(health.blocked) if health.blocked else ABSENT}",
+            f"실패갈래 {kind}",
+            f"멈춘까닭 {blocked}",
             wait,
         ),
     ]
@@ -573,7 +631,8 @@ def login_part(scrub: Scrub) -> Part:
 def sso_part(scrub: Scrub) -> Part:
     """통합인증 — 결론 낱말 · 환경변수 이름과 상태 · 누계(로그인 시작 · 돌아옴 · 갱신 결과 · 로그인
     전 실패 사유 코드별 · 명단 밖) · 클레임 이름. 포털 등록값 · 계정 · 이름 · 부서 · 사건 표 줄은
-    싣지 않는다."""
+    싣지 않는다. 사유 코드는 이 서버가 내는 목록(`anonymous_keys`), 클레임 이름은 아는 이름
+    (`KNOWN_CLAIMS` · 설정한 클레임 이름)만 — 밖은 가림."""
     from capa_simulation.auth import runtime
     from capa_simulation.auth.config import SsoMode
     from capa_simulation.components import sso_status as screen
@@ -613,14 +672,19 @@ def sso_part(scrub: Scrub) -> Part:
                 ),
             )
         )
-        claims = [scrub.code(name) for name in runtime.last_login_claims()]
+        known = KNOWN_CLAIMS | {
+            str(getattr(cfg, name, "") or "")
+            for name in ("claim_loginid", "claim_username", "claim_deptname")
+        }
+        claims = [scrub.listed(name, known - {""}) for name in runtime.last_login_claims()]
         lines.append(f"클레임이름 {VALUE.join(claims) if claims else ABSENT}")
     anonymous = runtime.anonymous_failure_counts()
     lines.append(
         "로그인전실패 "
         + (
             VALUE.join(
-                f"{scrub.code(key)} {scrub.count(value)}" for key, value in anonymous.items()
+                f"{scrub.listed(key, anonymous_keys(cfg))} {scrub.count(value)}"
+                for key, value in anonymous.items()
             )
             if anonymous
             else "0"
@@ -633,6 +697,24 @@ def sso_part(scrub: Scrub) -> Part:
         )
     )
     return Part(SSO, tuple(lines))
+
+
+def anonymous_keys(cfg: Any) -> frozenset[str]:
+    """로그인 전 실패 누계의 키(`runtime._anonymous_key` — `사건:사유`) 가운데 이 서버가 낼 수 있는
+    것. 사건은 `runtime.ANONYMOUS_EVENTS`, 사유는 오류 화면이 받는 사유 코드
+    (`web.allowed_reason_codes`) · IdP 오류 코드(`web.IDP_ERROR_CODES` · 그 밖 · 꼴이 어긋난
+    `unknown`) · 넘친 칸 `other` · 비었을 때 `-`. IdP 가 보낸 꼴만 맞는 오류 낱말은 사건 기록 몫이라
+    여기서는 가림."""
+    from capa_simulation.auth import runtime, web
+
+    try:
+        reasons = set(web.allowed_reason_codes(cfg))
+    except AttributeError:  # 설정 꼴이 덜 찬 서버(클레임 이름 없음)도 목록 밖은 가림
+        reasons = set(web.REASON_TEXT)
+    reasons |= set(web.IDP_ERROR_CODES) | {web.IDP_ERROR_OTHER, "unknown", "other", "-"}
+    return frozenset(
+        f"{event}:{reason}" for event in runtime.ANONYMOUS_EVENTS for reason in reasons
+    )
 
 
 def access_part(scrub: Scrub) -> Part:
