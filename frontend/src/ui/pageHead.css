@@ -1,0 +1,32 @@
+/* 페이지째 구르는 보는 시트의 머리 줄 · 가로 손잡이 붙임(ui/pageHead — UI-DAT-13 가칭 · 보드 답 D3-FIT 줄 1).
+   - 손잡이(그릇 밖 손수 가로 막대 줄): 보통 붙박음. 화면 칸(.capa-screen)의 위 안쪽 여백(1rem)만큼 위로 올려 탭 줄 바로 밑에 붙는다.
+   - 머리 줄(그릇 안): 그릇이 가로로 구르는 상자라 보통 붙박음이 화면 칸 굴림에 닿지 않는다 — 그릇이 화면 칸 위끝(손잡이 높이만큼 안쪽)을
+     지나는 동안 굴린 만큼 내려 같은 자리에 머문다(스크롤 연동 애니메이션 — 굴림과 같은 틀). 내려가는 끝은 그릇 높이 − 머리 높이(pageHead.ts 가 적음).
+   - 이 기능이 없는 브라우저는 지금처럼 머리 줄이 함께 굴러간다(@supports). */
+.capa-pagehead-bar {
+  position: sticky;
+  top: -1rem;
+  z-index: 6;
+  background: var(--st-background-color);
+}
+@supports (animation-timeline: view()) {
+  .capa-pagehead-box {
+    view-timeline: --capa-pagehead block;
+    view-timeline-inset: var(--capa-pagehead-inset, 0px) auto;
+  }
+  .capa-pagehead-row {
+    position: relative;
+    z-index: 5;
+    animation: capa-pagehead linear both;
+    animation-timeline: --capa-pagehead;
+    animation-range: exit-crossing var(--capa-pagehead-start, 0px) exit-crossing calc(var(--capa-pagehead-start, 0px) + var(--capa-pagehead-travel, 0px));
+  }
+}
+@keyframes capa-pagehead {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(var(--capa-pagehead-travel, 0px));
+  }
+}
