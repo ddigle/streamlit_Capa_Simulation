@@ -8,6 +8,8 @@
   차이 값 열(`dumbbell_column`) · 라 화살표 · 줄 안내선(`dumbbell_arrows`).
 - **장면 시험**(`home_scene` — 내장 시드 · 비교 짝 계획 절반): 그 카드 줄 하나만 뺀 응답
   (`specs_without`)과 견줘 그 덩이의 허용한 경로 밖 · 다른 덩이 바뀜 0 을 질의 꼴 넷에서 본다.
+  시드에 없는 꼴(빈 칸 · 찌꺼기 덤벨 줄)은 시험 안에서만 심는다(`_plant_blank` ·
+  `_plant_residue` — monkeypatch, 장면은 그대로).
 - **함수 시험**: 합성 표(없음 · 0 · 작은 값 · 줄어든 칸 · 과거 달 · 연 합계 · 비교에만 있는 줄 ·
   넘치는 긴 값 · 찌꺼기 줄 · 비교 0)를 지금 그림 함수로 그린 뒤 손질을 건다(맥락은 가짜 `frames` ·
   `done`). 배열 길이가 바뀌면 `changed_paths` 는 그 배열 경로 하나만 내므로 앞 칸(원래 점 · 도형)이
@@ -115,7 +117,8 @@ CURRENT_ROWS = (
     ("DEMO-D", "12H", {"26.10": NAN, "26.11": NAN, "26.12": NAN, "27.01": 40.0, "27.02": 45.0}),
 )
 COMPARISON_ROWS = (
-    ("DEMO-A", "8H", {"26.11": 110.0, "26.12": 60.0, "27.01": NAN, "27.02": 0.0}),
+    # DEMO-A 27.01 은 현재가 비고 비교만 있는 칸(양쪽에 있는 줄)이다.
+    ("DEMO-A", "8H", {"26.11": 110.0, "26.12": 60.0, "27.01": 50.0, "27.02": 0.0}),
     ("DEMO-B", "8H", {"26.11": 0.3, "26.12": 80.2, "27.01": 50.0, "27.02": 95.0}),
     ("DEMO-D", "12H", {"26.11": NAN, "26.12": NAN, "27.01": 40.0, "27.02": 40.0}),
     # 비교에만 있는 줄 — 현재 쪽은 비어 있다.
@@ -290,20 +293,58 @@ DUMBBELL_RESIDUE = (
     ("DEMO-R · 8H", 2_272.2229, 2_272.2229 - 4.5e-13),
     ("DEMO-S · 12H", 946.1144, 946.1144 + 1.1e-13),
 )
+# 두 계획이 정확히 같은 분류(`plan_comparison_rows` 가 줄로 내지 않음).
+DUMBBELL_SAME = ("DEMO-Z · 8H", 700.0, 700.0)
+# 덤벨 합성 세부수량의 달(견줄 달 하나 — 기간 합계 = 그 달 값).
+DUMBBELL_MONTH = "26.12"
+
+
+def _dumbbell_details(
+    rows: Sequence[tuple[str, float, float]],
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """덤벨 줄(「제품 · Stack」, 현재, 비교)을 한 달짜리 현재 · 비교 세부수량 두 장으로."""
+    parts = [label.split(" · ") for label, _, _ in rows]
+
+    def frame(values: Sequence[float]) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "제품정보": [product for product, _ in parts],
+                "Stack": [stack for _, stack in parts],
+                DUMBBELL_MONTH: list(values),
+            }
+        )
+
+    return (
+        frame([current for _, current, _ in rows]),
+        frame([comparison for _, _, comparison in rows]),
+    )
 
 
 def _dumbbell_case(
     rows: Sequence[tuple[str, float, float]] = DUMBBELL_ROWS, mode: str = "light"
 ) -> tuple[Spec, Any]:
-    """덤벨 줄(거르기 전)로 그림 함수가 그린 spec(거른 줄)과 가짜 맥락."""
+    """덤벨 분류(줄 이름 · 현재 · 비교)를 세부수량 두 장으로 두고 지금 길(`plan_comparison_rows` →
+    `comparison_rows` → 그림 함수)로 그린 spec(거른 줄)과 가짜 맥락(`done` 에 두 세부수량 · 분류
+    칸 · 견줄 달)."""
     from capa_simulation.components.home_summary_workbook import PlanDetailTables
-    from capa_simulation.components.plan_comparison_dumbbell import plan_comparison_figure
+    from capa_simulation.components.plan_comparison_dumbbell import (
+        plan_comparison_figure,
+        plan_comparison_rows,
+    )
 
-    raw = _dumbbell_frame(rows)
+    current, comparison = _dumbbell_details(rows)
+    months = frozenset({DUMBBELL_MONTH})
+    raw = plan_comparison_rows(current, comparison, dimensions=DIMS, months=months)
     kept, dropped = home_touch.comparison_rows(raw)
     assert kept is not None
     tables = PlanDetailTables(detail=pd.DataFrame(), dimensions=DIMS, comparison_rows=raw)
-    done = SimpleNamespace(query=SimpleNamespace(mode=mode))
+    done = SimpleNamespace(
+        query=SimpleNamespace(mode=mode),
+        production_detail=current,
+        comparison_detail=comparison,
+        plan_detail_dimensions=list(DIMS),
+        gap_month_labels=months,
+    )
 
     def build() -> Spec:
         return home_touch.specs_of({"d": plan_comparison_figure(kept)})["d"] or {}
@@ -322,6 +363,59 @@ def _column_notes(spec: Spec) -> list[dict[str, Any]]:
 
 def _arrows(spec: Spec) -> list[dict[str, Any]]:
     return [note for note in spec["layout"].get("annotations") or [] if note.get("showarrow")]
+
+
+# --------------------------------------------------------------------------- 장면에 심기
+def _plant_blank(monkeypatch: pytest.MonkeyPatch) -> None:
+    """장면 계획 세부수량 첫 줄의 첫 견줄 달 값을 비운다(비교 쪽 값은 그대로 — 양쪽에 있는 줄의
+    「현재 없음 · 비교 > 0」 칸). 그림과 손질이 같은 프레임(`Frames.plan_detail`)을 읽는다."""
+    import dataclasses
+
+    real = home_view.Frames.plan_detail
+
+    def blanked(self: Any) -> Any:
+        tables = real(self)
+        months = [
+            month
+            for month in self.done.month_labels
+            if month in self.done.gap_month_labels and month in tables.detail.columns
+        ]
+        if tables.detail.empty or not months:
+            return tables
+        detail = tables.detail.copy()
+        detail[months[0]] = pd.to_numeric(detail[months[0]], errors="coerce").astype(float)
+        detail.loc[detail.index[0], months[0]] = NAN
+        return dataclasses.replace(tables, detail=detail)
+
+    monkeypatch.setattr(home_view.Frames, "plan_detail", blanked)
+
+
+def _plant_residue(monkeypatch: pytest.MonkeyPatch, count: int = 2) -> None:
+    """덤벨 분류 가운데 차이가 가장 작은 `count` 개를 두 계획 합의 소수점 찌꺼기 차이(한 ulp — 화면
+    꼴 「+0」)로 바꾼다. 그림 · 손질 · 요약 엑셀이 함께 읽는 `plan_comparison_rows` 를 감싸므로 셋이
+    같은 줄을 본다."""
+    import numpy as np
+
+    from capa_simulation.components import plan_comparison_dumbbell as dumbbell
+
+    real = dumbbell.plan_comparison_rows
+
+    def with_residue(*args: Any, **kwargs: Any) -> pd.DataFrame | None:
+        everything = real(*args, **{**kwargs, "top_n": 10**6})
+        rows = real(*args, **kwargs)
+        if everything is None or rows is None:
+            return rows
+        planted = set(everything[dumbbell.ROW_LABEL_COLUMN].iloc[-count:])
+        rows = rows.copy()
+        mask = rows[dumbbell.ROW_LABEL_COLUMN].isin(planted)
+        nudged = np.nextafter(rows.loc[mask, dumbbell.COMPARISON_NAME].to_numpy(float), np.inf)
+        rows.loc[mask, dumbbell.CURRENT_NAME] = nudged
+        rows.loc[mask, dumbbell.DIFFERENCE_COLUMN] = nudged - rows.loc[
+            mask, dumbbell.COMPARISON_NAME
+        ].to_numpy(float)
+        return rows
+
+    monkeypatch.setattr(dumbbell, "plan_comparison_rows", with_residue)
 
 
 # --------------------------------------------------------------------------- hc-plan-ra 라
