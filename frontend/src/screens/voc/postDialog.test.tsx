@@ -1,4 +1,4 @@
-// Purpose: 시험 — 머리 띠 「VOC」 단추가 여는 VOC 새 글 팝업(보드 MB-VOC 나): 처음 누를 때 받고 연다 · 닫으면 단추로 초점 · 거절은 팝업 안 곁 한 줄 · 처리 못 한 오류는 VOC 탭 몫 · 올리면 닫고 비우며 새 열쇠 · 열린 VOC 화면 목록도 다시 받음 · 처음 열 때 초안 되살림(VO-02).
+// Purpose: 시험 — 머리 띠 「VOC」 단추가 여는 VOC 새 글 팝업(보드 MB-VOC 나): 처음 누를 때 받고 연다 · 닫으면 단추로 초점 · 거절은 팝업 안 곁 한 줄 · 처리 못 한 오류는 VOC 탭 몫 · 올리면 닫고 비우며 새 열쇠 · 열린 VOC 화면 목록도 다시 받음 · 재료는 열린 동안만 받음(실패 뒤 다시 누르면 다시 받음) · 처음 열 때 초안 되살림(VO-02).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { useState } from 'react'
@@ -48,10 +48,13 @@ function envelope(data: unknown): Response {
 }
 
 let calls: { method: string; url: string; key: string | null }[] = []
+// 재료 받기(GET /views/voc) 갈음 — 없으면 늘 받는다.
+let viewAnswer: (() => Promise<Response>) | null = null
 let postAnswer: () => Response = () => envelope({ notices: [{ code: 'FL-01', kind: 'event', level: 'info', short: '글을 올렸습니다.', full: '글을 올렸습니다.' }], beside: null })
 
 beforeEach(() => {
   calls = []
+  viewAnswer = null
   summary = '전체 1건 · 미답변 1건 · 지금 보는 글 1건'
   postAnswer = () => envelope({ notices: [{ code: 'FL-01', kind: 'event', level: 'info', short: '글을 올렸습니다.', full: '글을 올렸습니다.' }], beside: null })
   screenValues.setState({ values: {} })
@@ -70,7 +73,7 @@ beforeEach(() => {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       calls.push({ method: init?.method ?? 'GET', url, key: new Headers(init?.headers).get('Idempotency-Key') })
-      if (url.startsWith('/api/v1/views/voc')) return envelope(vocView())
+      if (url.startsWith('/api/v1/views/voc')) return viewAnswer ? viewAnswer() : envelope(vocView())
       if (url === '/api/v1/voc/posts') return postAnswer()
       return envelope({ notices: [], beside: null })
     }),
@@ -120,7 +123,7 @@ function mount(screen = false) {
     fireEvent.click(button)
     await waitFor(() => expect(dialog()?.open).toBe(true))
   }
-  return { view, button, dialog, title, press }
+  return { view, client, button, dialog, title, press }
 }
 
 const viewGets = () => calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/v1/views/voc')).length
@@ -220,6 +223,67 @@ describe('VOC 새 글 팝업(머리 띠 「VOC」)', () => {
     fireEvent.submit(view.container.querySelector('[data-key=voc_post_form]') as HTMLFormElement)
     await view.findByText('전체 2건 · 미답변 2건 · 지금 보는 글 2건')
     expect(viewGets()).toBe(before + 1)
+  })
+
+  it('재료 받기가 실패한 뒤 닫고 다시 누르면 다시 받고 글쓰기 폼이 선다 — 다시 받는 동안 앞 실패 글은 서지 않는다', async () => {
+    let release = (): void => undefined
+    let tries = 0
+    viewAnswer = () => {
+      tries += 1
+      if (tries === 1) return Promise.reject(new TypeError('Failed to fetch'))
+      return new Promise<Response>((done) => {
+        release = () => done(envelope(vocView()))
+      })
+    }
+    const { view, dialog, title, press } = mount()
+    await press()
+    expect(dialog()?.querySelector('[role=alert]')?.textContent).toBe('불러오지 못했습니다')
+    fireEvent(dialog() as HTMLDialogElement, new Event('cancel', { cancelable: true }))
+    await waitFor(() => expect(dialog()?.open ?? false).toBe(false))
+    fireEvent.click(view.container.querySelector('[data-key=voc_new_post_open]') as HTMLButtonElement)
+    await waitFor(() => expect(viewGets()).toBe(2))
+    // 다시 받는 동안 — 앞 실패 글로 다시 열리지 않는다.
+    expect(dialog()?.open ?? false).toBe(false)
+    act(() => release())
+    await waitFor(() => expect(title()).not.toBeNull())
+    expect(dialog()?.open).toBe(true)
+    expect(dialog()?.querySelector('[role=alert]')).toBeNull()
+  })
+
+  it('VOC 저장소가 닿지 않아 까닭 한 줄로 연 뒤 다시 누르면, 다시 받는 동안은 앞 까닭으로 열지 않고 답이 오면 글쓰기 폼이 선다', async () => {
+    let release = (): void => undefined
+    let tries = 0
+    viewAnswer = () => {
+      tries += 1
+      if (tries === 1) return Promise.resolve(envelope({ ...vocView(), error: { code: 'VO-01', mark: 'VOC 글을 읽지 못했습니다', next: null } }))
+      return new Promise<Response>((done) => {
+        release = () => done(envelope(vocView()))
+      })
+    }
+    const { view, dialog, title, press } = mount()
+    await press()
+    expect(dialog()?.textContent).toContain('VOC 글을 읽지 못했습니다')
+    fireEvent(dialog() as HTMLDialogElement, new Event('cancel', { cancelable: true }))
+    await waitFor(() => expect(dialog()?.open ?? false).toBe(false))
+    fireEvent.click(view.container.querySelector('[data-key=voc_new_post_open]') as HTMLButtonElement)
+    await waitFor(() => expect(viewGets()).toBe(2))
+    expect(dialog()?.open ?? false).toBe(false)
+    act(() => release())
+    await waitFor(() => expect(title()).not.toBeNull())
+    expect(dialog()?.open).toBe(true)
+  })
+
+  it('닫힌 팝업은 다른 화면의 넓은 다시 받기에 끼지 않는다 — /views/voc 를 다시 받지 않는다', async () => {
+    const { client, dialog, press } = mount()
+    await press()
+    fireEvent(dialog() as HTMLDialogElement, new Event('cancel', { cancelable: true }))
+    await waitFor(() => expect(dialog()?.open ?? false).toBe(false))
+    const before = viewGets()
+    await act(async () => {
+      await client.invalidateQueries()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    expect(viewGets()).toBe(before)
   })
 
   it('새로고침 뒤 처음 열면 이 탭에 보관한 초안을 되살리고 VO-02 를 알린다 — 열기 전에는 알리지 않는다', async () => {

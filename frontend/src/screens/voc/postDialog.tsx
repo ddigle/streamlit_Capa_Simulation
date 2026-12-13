@@ -147,11 +147,13 @@ function NewPost(props: { view: VocView; open: boolean; onClose: () => void }) {
 }
 
 /** 머리 띠 「VOC」 단추의 새 글 팝업 — 재료가 오면 연다(누른 단추에 초점이 남아 닫으면 그 단추로 돌아감). 받지 못했거나 VOC 저장소가
- *  닿지 않으면(재료의 error) 같은 팝업에 그 까닭 한 줄만 선다. */
+ *  닿지 않으면(재료의 error) 같은 팝업에 그 까닭 한 줄만 선다. 재료는 열린 동안만 받는다 — 닫힌 팝업은 다른 화면의 다시 받기에 끼지 않고,
+ *  다시 열면 낡은 · 실패한 답을 다시 받는다. 다시 받는 동안은 앞 까닭 글로 열지 않는다(답이 오면 글쓰기 폼이나 새 까닭 — 제목이 바뀌며
+ *  깜박이지 않게, 그동안 머리 띠 진행 막대). */
 export default function VocPostDialog(props: { open: boolean; onClose: () => void }) {
   // VOC 화면이 쓰는 거르기 그대로 — 같은 질의 키라 열린 VOC 화면의 받은 답을 함께 쓴다.
   const [filter] = useScreenValue<VocFilter>(SCREEN, 'filter', NO_FILTER)
-  const query = useVocView(filter)
+  const query = useVocView(filter, props.open)
   const view = query.data
   if (view && !view.error) return <NewPost view={view} open={props.open} onClose={props.onClose} />
   return (
@@ -159,7 +161,7 @@ export default function VocPostDialog(props: { open: boolean; onClose: () => voi
       title={SHELL_TEXT.vocTitle}
       icon="edit_note"
       width="medium"
-      open={props.open && (query.isError || Boolean(view?.error))}
+      open={props.open && !query.isFetching && (query.isError || Boolean(view?.error))}
       onClose={props.onClose}
       name="voc_new_post"
     >

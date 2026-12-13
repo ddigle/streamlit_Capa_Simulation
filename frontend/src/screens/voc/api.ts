@@ -54,11 +54,13 @@ function search(filter: VocFilter): string {
   return text ? `?${text}` : ''
 }
 
-export function useVocView(filter: VocFilter) {
+/** `enabled` 가 거짓이면 받지 않고 다시 받기에도 끼지 않는다(닫힌 새 글 팝업 — 켜질 때 낡은 · 실패한 답을 다시 받는다). */
+export function useVocView(filter: VocFilter, enabled = true) {
   return useQuery({
     queryKey: ['voc', 'view', { category: [...filter.category], openOnly: filter.openOnly, q: filter.q }],
     queryFn: () => getJson<VocView>(`/views/voc${search(filter)}`),
     staleTime: 0,
+    enabled,
     placeholderData: keepPreviousData,
   })
 }
