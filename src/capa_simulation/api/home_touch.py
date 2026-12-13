@@ -294,10 +294,25 @@ def _bottleneck_month_roles(data: list[Mapping[str, Any]]) -> list[tuple[str, in
 #   주요공정 → 상세 B/N → 생산계획 LOB 차례로 그 공정 · 그 달의 확보율 있는 칸이 처음 있는
 #   곳이고, 없으면 잇지 않는다. 풍선 값(확보율 · 판정 · 가용 · 소요)은 그 칸 그대로다(판정은
 #   marks 가 데이터로 정한 값).
+# - 굵게 · 판정: 달(YY.MM) · 퍼센트 · 「경고」 · 「확보」 는 굵게(`bold`), 「부족」 은 판정 글자 꼴
+#   (`verdict` — ■ + 낱말). 판정 꼴은 「부족」 하나다 — 사람이 쓴 글의 판정 낱말을 넓히면 지금
+#   회차 계산 판정처럼 읽힌다(UI-DAT-03). 낱말은 앞이 한글 · 영문 · 숫자가 아니고 뒤에 붙은 한글이
+#   조사 조각으로 남김없이 나뉠 때만이다(「부족으로」 는 「부족」 두 글자, 「부족분」 · 「확보율」 ·
+#   「미확보」 · 「부족한」 은 낱말 밖). 링크 안의 달은 링크 하나다(겹치지 않음 — 굵게는 화면이
+#   링크 글 앞 달에 함께 단다).
 SUMMARY_LINK_ORDER: Final = (("key", "key_process"), ("bn", "bottleneck"), ("lob", "lob"))
 SUMMARY_VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
 _SUMMARY_MONTH: Final = re.compile(r"(?<![0-9.])[0-9]{2}\.(?:0[1-9]|1[0-2])(?![0-9]|\.[0-9])")
 _SUMMARY_GAP: Final = re.compile(r"[ \u00a0]+")
+_SUMMARY_PERCENT: Final = re.compile(r"(?<![0-9A-Za-z.])[+\-\u2212]?[0-9]+(?:\.[0-9]+)?%")
+SUMMARY_BOLD_WORDS: Final = ("경고", "확보")
+SUMMARY_VERDICT_WORD: Final = ("부족", "shortage")
+# 낱말 뒤에 붙어도 그 낱말로 보는 조사 조각(이어 붙은 「으로도」 · 「에서는」 · 「이었다」 는 이
+# 조각들의 이음).
+_SUMMARY_PARTICLES: Final = frozenset(
+    "이 가 은 는 을 를 의 에 에서 에게 으로 로 와 과 도 만 까지 부터 보다 처럼 만큼 이나 나 이다 다"
+    " 이며 며 이고 고 이면 면 이라 라 인 임 입니다 이었 였 었 요 이에요 예요 뿐".split()
+)
 
 
 def summary_spans(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
@@ -307,6 +322,7 @@ def summary_spans(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[s
     if not note.strip():
         return None
     items = _summary_links(note, ctx)
+    items += _summary_marks(note, items)
     return {"items": sorted(items, key=lambda item: int(item["start"]))}
 
 
@@ -414,6 +430,62 @@ def _summary_tip(row: list[Any], cols: list[str]) -> dict[str, Any]:
         "avail": _format_equipment_count(values.get("available")),
         "need": _format_equipment_count(values.get("required")),
     }
+
+
+def _summary_marks(note: str, taken: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """굵게 · 판정 자리 — 이미 선 자리(링크)와 앞에 선 자리에 겹치는 것은 뺀다(같은 시작이면 긴
+    것)."""
+    found: list[tuple[int, int, dict[str, Any]]] = []
+    for pattern in (_SUMMARY_MONTH, _SUMMARY_PERCENT):
+        found += [(hit.start(), hit.end(), {"kind": "bold"}) for hit in pattern.finditer(note)]
+    for word in SUMMARY_BOLD_WORDS:
+        found += [(start, end, {"kind": "bold"}) for start, end in _summary_words(note, word)]
+    word, tone = SUMMARY_VERDICT_WORD
+    marked = {"kind": "verdict", "tone": tone}
+    found += [(start, end, dict(marked)) for start, end in _summary_words(note, word)]
+    claimed = [(int(item["start"]), int(item["end"])) for item in taken]
+    out: list[dict[str, Any]] = []
+    for start, end, extra in sorted(found, key=lambda hit: (hit[0], -hit[1])):
+        if any(start < right and left < end for left, right in claimed):
+            continue
+        claimed.append((start, end))
+        out.append({"start": start, "end": end, **extra})
+    return out
+
+
+def _summary_words(note: str, word: str) -> list[tuple[int, int]]:
+    """낱말 자리 — 앞이 한글 · 영문 · 숫자가 아니고, 뒤에 붙은 한글이 조사 조각으로 나뉠 때만."""
+    out = []
+    for hit in re.finditer(re.escape(word), note):
+        start, end = hit.span()
+        if start and _summary_letter(note[start - 1]):
+            continue
+        tail = end
+        while tail < len(note) and _summary_hangul(note[tail]):
+            tail += 1
+        if _summary_particles(note[end:tail]):
+            out.append((start, end))
+    return out
+
+
+def _summary_hangul(char: str) -> bool:
+    return "\uac00" <= char <= "\ud7a3"
+
+
+def _summary_letter(char: str) -> bool:
+    return _summary_hangul(char) or (char.isascii() and char.isalnum())
+
+
+def _summary_particles(run: str) -> bool:
+    """조사 조각들로 남김없이 나뉘나(빈 글은 참)."""
+    longest = max(len(piece) for piece in _SUMMARY_PARTICLES)
+    split = [True] + [False] * len(run)
+    for end in range(1, len(run) + 1):
+        split[end] = any(
+            split[start] and run[start:end] in _SUMMARY_PARTICLES
+            for start in range(max(0, end - longest), end)
+        )
+    return split[-1]
 
 
 # ---- L3 주요공정 · 상세 B/N ----

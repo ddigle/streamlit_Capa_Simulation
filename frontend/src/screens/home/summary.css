@@ -23,3 +23,8 @@
   outline-offset: 1px;
   border-radius: 2px;
 }
+/* 판정 글자(VerdictMark — KPI 칸 꼴)는 글 칸 · 풍선 글 크기 · 글꼴을 따른다(KPI 칸의 작은 글 크기를 들이지 않음). */
+.capa-summary-note .capa-metric-verdict {
+  font-family: inherit;
+  font-size: inherit;
+}

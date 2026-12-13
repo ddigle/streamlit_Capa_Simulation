@@ -321,3 +321,57 @@ def test_no_note_no_block_and_a_note_without_words_answers_no_items(seeded: Seed
         assert home_blocks(seeded.scene.app)[BLOCK] == {"items": []}
     finally:
         _save_note(seeded.scene, seeded.note.text)
+
+
+# --------------------------------------------------------------------------- 굵게 · 판정 낱말
+def _marks_of(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch, text: str
+) -> list[tuple[str, str, str | None]]:
+    """같은 계산 결과 · marks 에 다른 글을 얹어 짓은 자리 — (갈래, 글, 판정 이름)."""
+    held = _hold_context(monkeypatch)
+    blocks = home_blocks(seeded.scene.app)
+    [(specs, ctx)] = held
+    made = home_touch.summary_spans(specs, _with_note(ctx, blocks["home/marks"], text))
+    assert made is not None
+    return [(item["kind"], _piece(text, item), item.get("tone")) for item in made["items"]]
+
+
+def test_months_percents_and_words_are_marked_with_word_bounds(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    note = seeded.note
+    key_month, bn_month, _ = note.months
+    text = (
+        f"{key_month} {note.key} 확보율 96%로 부족으로 봄 · 부족분 2대 · 확보율 보정 · 미확보\n"
+        f"{bn_month} 경고 · 설비 확보 예정 · 부족이 크다 · 부족한 달 · 과부족 · -3.5% 차이"
+    )
+    assert _marks_of(seeded, monkeypatch, text) == [
+        ("link", f"{key_month} {note.key}", None),
+        ("bold", "96%", None),
+        ("verdict", "부족", "shortage"),
+        ("bold", bn_month, None),
+        ("bold", "경고", None),
+        ("bold", "확보", None),
+        ("verdict", "부족", "shortage"),
+        ("bold", "-3.5%", None),
+    ]
+
+
+def test_only_shortage_takes_the_verdict_shape(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = "경고 · 확보 · 부족 · 경고는 · 확보도 · 부족이며"
+    kinds = {(piece, kind) for kind, piece, _tone in _marks_of(seeded, monkeypatch, text)}
+    assert kinds == {("경고", "bold"), ("확보", "bold"), ("부족", "verdict")}
+
+
+def test_months_inside_links_are_not_marked_again(seeded: Seeded) -> None:
+    items = home_blocks(seeded.scene.app)[BLOCK]["items"]
+    links = [(item["start"], item["end"]) for item in items if item["kind"] == "link"]
+    others = [item for item in items if item["kind"] != "link"]
+    assert others, "표본 글에 굵게 자리가 하나도 없다"
+    for item in others:
+        assert not any(start < item["end"] and item["start"] < end for start, end in links)
+    # 잇지 않은 달(과거 · 축 밖)은 굵게만 선다.
+    pieces = [_piece(seeded.note.text, item) for item in others]
+    assert seeded.note.past in pieces and seeded.note.far in pieces

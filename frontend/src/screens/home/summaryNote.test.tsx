@@ -1,4 +1,4 @@
-// Purpose: 시험 — HOME 「Capa 요약」 글 표지(SummaryNote): 링크 낱말은 점선 밑줄 단추 · 올리면 그 칸 값 풍선 · 누르면 월 칸 가로 자리 = 달 칸 번호 × 칸 폭 · 세로는 SectionRail.landing 자리, 표지가 없으면 지금 DOM 그대로.
+// Purpose: 시험 — HOME 「Capa 요약」 글 표지(SummaryNote): 링크 낱말은 점선 밑줄 단추 · 올리면 그 칸 값 풍선 · 누르면 월 칸 가로 자리 = 달 칸 번호 × 칸 폭 · 세로는 SectionRail.landing 자리, 달 · 퍼센트 굵게 · 「부족」 판정 글자, 표지가 없으면 지금 DOM 그대로.
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { landing } from '../../ui/SectionRail.tsx'
@@ -123,7 +123,11 @@ describe('「Capa 요약」 글 표지 — 링크 낱말', () => {
     const tip = document.getElementById(link.getAttribute('aria-describedby') ?? '') as HTMLElement
     expect(tip.classList.contains('capa-tip')).toBe(true)
     expect(tip.hidden).toBe(false)
-    expect(tip.textContent).toBe('26.12 · Pre B/D — 확보율 96% · 부족 · 가용 12.0대 · 소요 12.5대')
+    expect(tip.textContent).toBe('26.12 · Pre B/D — 확보율 96% · ■부족 · 가용 12.0대 · 소요 12.5대')
+    // 판정은 KPI 칸과 같은 판정 글자 — 네모는 꾸밈, 낱말이 뜻을 나른다.
+    const mark = tip.querySelector('.capa-metric-verdict') as HTMLElement
+    expect(mark.dataset.verdict).toBe('shortage')
+    expect(mark.querySelector('[aria-hidden=true]')?.textContent).toBe('■')
   })
 
   it('누르면 월 칸 가로 자리 = 달 칸 번호 × 칸 폭, 세로는 구획 짝 빈 칸을 landing 자리로 — 굴림만(깜빡임 · 테 없음)', () => {
@@ -164,5 +168,36 @@ describe('「Capa 요약」 글 표지 — 링크 낱말', () => {
     const links = [...note.querySelectorAll('.capa-summary-link')].map((link) => link.textContent)
     expect(links).toEqual(['26.12 Pre B/D'])
     expect(shownText(note)).toBe(text)
+  })
+})
+
+describe('「Capa 요약」 글 표지 — 굵게 · 판정 글자', () => {
+  const text = '26.12 Pre B/D 확보율 96%로 부족으로 봄 · 27.01 경고'
+  const spans: SummarySpans = {
+    items: [
+      LINK,
+      { start: 18, end: 21, kind: 'bold' },
+      { start: 23, end: 25, kind: 'verdict', tone: 'shortage' },
+      { start: 32, end: 37, kind: 'bold' },
+      { start: 38, end: 40, kind: 'bold' },
+    ],
+  }
+
+  it('달 · 퍼센트 · 「경고」 는 굵게, 링크 글 앞 달도 굵게 — 글은 그대로', () => {
+    const { view } = screen(text, spans)
+    const note = view.container.querySelector('.capa-summary-note') as HTMLElement
+    expect([...note.querySelectorAll('strong')].map((node) => node.textContent)).toEqual(['26.12', '96%', '27.01', '경고'])
+    expect(note.querySelector('.capa-summary-link strong')?.textContent).toBe('26.12')
+    expect(shownText(note)).toBe(text.replace('부족으로', '■부족으로'))
+  })
+
+  it('「부족」 은 KPI 칸과 같은 판정 글자 — 색 없이도 「■ 부족」 글, 네모만 판정 색(낱말은 글 칸 글자 크기)', () => {
+    const { view } = screen(text, spans)
+    const verdict = view.container.querySelector('.capa-summary-note > .capa-metric-verdict') as HTMLElement
+    expect(verdict.dataset.verdict).toBe('shortage')
+    expect(verdict.textContent).toBe('■부족')
+    expect(verdict.querySelector('.capa-metric-verdict-mark[aria-hidden=true]')?.textContent).toBe('■')
+    expect(rule(CSS, '.capa-summary-note .capa-metric-verdict')['font-size']).toBe('inherit')
+    expect(rule(CSS, '.capa-summary-note .capa-metric-verdict').color).toBeUndefined()
   })
 })

@@ -2,16 +2,20 @@
 // 점선 밑줄 표지 · 올림 · 초점이면 그 칸 값 풍선 · 누름 · Enter 면 그 구획으로 세로 굴림 + 월 칸을 그 달로 가로 굴림만 한다(도착 깜빡임 · 테 빛 없음 — UI-NAV-02).
 // 글 · 자리 · 풍선 값은 모두 서버 덩이 그대로다(결정 4 — 공정 표시명 · 판정은 서버 몫). 자리는 코드 포인트 차례(서버 파이썬 글자 차례와 같음)라
 // 글을 Array.from 으로 갈라 자른다. 표지가 없으면 지금과 같은 DOM(글 한 덩이)이다.
+// 달 · 퍼센트 · 「경고」 · 「확보」 는 굵게, 「부족」 은 KPI 칸과 같은 판정 글자(VerdictMark — 네모만 판정 색 · 낱말은 본문 색), 링크 글 앞 달도 굵게.
 import type { ReactNode } from 'react'
 import { useTip, TipBubble } from '../../ui/Tip.tsx'
 import { landing, type RailItem } from '../../ui/SectionRail.tsx'
+import { VerdictMark } from '../../ui/VerdictMark.tsx'
 import './summary.css'
 
 /** 풍선 값 — 확보율 · 판정(서버 판정 이름과 낱말) · 가용 · 소요(그림 풍선과 같은 꼴 「12.0대」). */
 export type SummaryTip = { rate: string | null; verdict: string | null; word: string | null; avail: string; need: string }
 /** 링크 자리 — 달 · 공정 표시명 · 이을 구획(오른쪽 차례 줄 키) · 달 칸 번호 · 풍선 값. */
 export type SummaryLinkSpan = { start: number; end: number; kind: 'link'; month: string; process: string; section: string; m: number; tip: SummaryTip }
-export type SummarySpan = SummaryLinkSpan | { start: number; end: number; kind: string }
+/** 판정 글자 자리(「부족」 하나 — tone 은 서버 판정 이름). */
+export type SummaryVerdictSpan = { start: number; end: number; kind: 'verdict'; tone: string }
+export type SummarySpan = SummaryLinkSpan | SummaryVerdictSpan | { start: number; end: number; kind: string }
 export type SummarySpans = { items: SummarySpan[] }
 
 function calm(): boolean {
@@ -40,8 +44,28 @@ export function goToCell(from: HTMLElement, item: SummaryLinkSpan, rail: readonl
   box.scrollTo({ top: Math.max(0, top), behavior })
 }
 
+/** 풍선 몸 — 글은 summaryTipText 와 같고 판정 낱말만 판정 글자(VerdictMark). */
+function TipBody(props: { item: SummaryLinkSpan }) {
+  const { tip } = props.item
+  const tail = [`가용 ${tip.avail}`, `소요 ${tip.need}`].join(' · ')
+  return (
+    <>
+      {`${props.item.month} · ${props.item.process} — `}
+      {tip.rate !== null ? `확보율 ${tip.rate} · ` : null}
+      {tip.verdict && tip.word ? (
+        <>
+          <VerdictMark tone={tip.verdict} text={tip.word} />
+          {' · '}
+        </>
+      ) : null}
+      {tail}
+    </>
+  )
+}
+
 function SummaryLink(props: { item: SummaryLinkSpan; text: string; rail: readonly RailItem[]; monthWidth: number }) {
   const tip = useTip('center')
+  const month = props.text.startsWith(props.item.month) ? props.item.month : ''
   return (
     <>
       <button
@@ -52,9 +76,12 @@ function SummaryLink(props: { item: SummaryLinkSpan; text: string; rail: readonl
         {...tip.handlers}
         onClick={(event) => goToCell(event.currentTarget, props.item, props.rail, props.monthWidth)}
       >
-        {props.text}
+        {month ? <strong>{month}</strong> : null}
+        {props.text.slice(month.length)}
       </button>
-      <TipBubble tip={tip} text={summaryTipText(props.item)} />
+      <TipBubble tip={tip} text={summaryTipText(props.item)}>
+        <TipBody item={props.item} />
+      </TipBubble>
     </>
   )
 }
@@ -71,6 +98,10 @@ export function SummaryNote(props: { text: string; spans?: SummarySpans | undefi
     const text = chars.slice(item.start, item.end).join('')
     if (item.kind === 'link') {
       parts.push(<SummaryLink key={item.start} item={item as SummaryLinkSpan} text={text} rail={props.rail} monthWidth={props.monthWidth} />)
+    } else if (item.kind === 'verdict') {
+      parts.push(<VerdictMark key={item.start} tone={(item as SummaryVerdictSpan).tone} text={text} />)
+    } else if (item.kind === 'bold') {
+      parts.push(<strong key={item.start}>{text}</strong>)
     } else {
       parts.push(text)
     }
