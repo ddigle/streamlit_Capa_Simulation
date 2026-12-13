@@ -1,4 +1,4 @@
-// Purpose: 일하는 면(편집 표 상자 · 판) 높이를 창 바닥까지 맞추는 공용 셈 — 상자 위끝(화면 칸이 맨 위일 때)부터 창 바닥 위 24px 까지에서 상자 아래에 이어지는 글(상태 줄 · 저장 줄 · 카드 아래 여백)을 빼고, 최소 360px(UI-LAY-14 가칭 · 보드 답 D3-FIT 줄 2).
+// Purpose: 일하는 면(편집 표 상자 · 판) 높이를 창 바닥까지 맞추는 공용 셈 — 상자 위끝(화면 칸이 맨 위일 때)부터 창 바닥 위 24px 까지에서 상자 열 아래에 이어지는 글(상태 줄 · 저장 줄 · 카드 아래 여백 — 옆 칸 길이는 넣지 않음)을 빼고, 최소 360px(UI-LAY-14 가칭 · 보드 답 D3-FIT 줄 2).
 // 맞춘 상자가 보이는 동안 그 화면 칸(.capa-screen)에 data-fit 을 달아 칸 아래 여백(40px)을 걷는다 — 상자 · 그 아래 글이 창 바닥 위 24px 에서 끝나 페이지가 따로 구르지 않는다(스크롤 주인 하나).
 // 숨은 탭 · 숨은 화면(크기 0)은 재지 않고 표지에서도 빠진다. 전체 화면 · 팝업 안 상자는 켜지 않는다(부르는 쪽 몫).
 import { useLayoutEffect, useState, type RefObject } from 'react'
@@ -23,17 +23,39 @@ function mark(screen: HTMLElement, node: HTMLElement, on: boolean): void {
   }
 }
 
-/** 화면 칸 안 흐름 글의 아래끝(px, 창 기준) — 칸의 직계 자식 가운데 흐름에 놓인 것의 가장 아래(겹쳐 뜬 것은 뺀다). */
-function contentBottom(screen: HTMLElement): number {
-  let bottom = -Infinity
-  for (const child of Array.from(screen.children)) {
-    if (!(child instanceof HTMLElement)) continue
-    const place = getComputedStyle(child).position
-    if (place === 'absolute' || place === 'fixed') continue
-    const rect = child.getBoundingClientRect()
-    if (rect.height > 0) bottom = Math.max(bottom, rect.bottom)
+/** 아이를 위에서 아래로 쌓는 그릇인가(블록 · 세로 flex · 한 칸 grid) — 옆으로 놓는 그릇(가로 flex · 여러 칸 grid)의 이웃은 상자 아래 글이 아니다. */
+function stacks(style: CSSStyleDeclaration): boolean {
+  if (style.display === 'flex' || style.display === 'inline-flex') return style.flexDirection.startsWith('column')
+  if (style.display === 'grid' || style.display === 'inline-grid') return style.gridTemplateColumns.trim().split(/\s+/).length <= 1
+  return style.display === 'block' || style.display === 'flow-root' || style.display === 'list-item'
+}
+
+/**
+ * 상자 아래에 이어지는 글의 높이(px) — 상자에서 화면 칸까지 조상마다, 위아래로 쌓는 그릇이면 상자 쪽 아이 뒤에 오는 흐름 이웃의 몫과 그릇
+ * 아래 안 여백 · 테를 더한다. 옆 칸(오른쪽 칸 · 산출 근거 같은 이웃 열)이 더 길어도 상자 열의 아래 글만 센다 — 옆 칸 길이로 상자가 줄지 않는다.
+ */
+function belowOf(node: HTMLElement, screen: HTMLElement): number {
+  let below = 0
+  let child: HTMLElement = node
+  while (child.parentElement && child.parentElement !== screen) {
+    const parent = child.parentElement
+    const style = getComputedStyle(parent)
+    if (stacks(style)) {
+      const from = child.getBoundingClientRect().bottom
+      let last = from
+      for (let next = child.nextElementSibling; next; next = next.nextElementSibling) {
+        if (!(next instanceof HTMLElement)) continue
+        const place = getComputedStyle(next).position
+        if (place === 'absolute' || place === 'fixed') continue
+        const rect = next.getBoundingClientRect()
+        if (rect.height > 0) last = Math.max(last, rect.bottom)
+      }
+      below += last - from
+    }
+    below += (Number.parseFloat(style.paddingBottom) || 0) + (Number.parseFloat(style.borderBottomWidth) || 0)
+    child = parent
   }
-  return bottom
+  return Math.max(below, 0)
 }
 
 /**
@@ -46,8 +68,7 @@ export function fitHeightOf(node: HTMLElement, gap = FIT_BOTTOM_GAP, min = FIT_M
   if (!screen) return Math.max(Math.round(window.innerHeight - box.top - gap), min)
   const frame = screen.getBoundingClientRect()
   const top = box.top + screen.scrollTop
-  const end = contentBottom(screen)
-  const below = Number.isFinite(end) ? Math.max(end - box.bottom, 0) : 0
+  const below = belowOf(node, screen)
   const floor = frame.top + screen.clientHeight
   return Math.max(Math.round(floor - top - below - gap), min)
 }

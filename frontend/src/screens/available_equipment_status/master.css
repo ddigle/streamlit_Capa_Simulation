@@ -141,6 +141,17 @@
   overflow: auto;
   min-width: 0;
 }
+/* 넓은 창 — 왼쪽 표 상자가 창 바닥까지 맞춰지므로(ui/fitHeight · D3-FIT 줄 2) 오른쪽 칸 몸통은 틀 높이(왼쪽 열)를 따라 그 안에서만
+   구른다 — 호기 상세 · 새 호기처럼 긴 몸통이 틀을 늘려 페이지가 따로 구르지 않게. 좁은 창(쌓임)은 아래 규칙 그대로. */
+@media (min-width: 641px) {
+  .eqm-right {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .eqm-side-body {
+    contain: size;
+    max-height: none;
+  }
+}
 
 /* 표 상자 — 지금 grid.js .emg-grid(테두리 1px · 둥글기 8px · surface 바탕) 하나 안에 표 위 줄(칸 묶음 · 범례 — .emg-bar 안 여백
    8px 10px · 아래 선) · 표 · 표 아래 줄(.emg-foot — 키보드 조작 · 칸 칠 범례 · 위 선)이 선다. 표 자체 테두리는 걷는다. */

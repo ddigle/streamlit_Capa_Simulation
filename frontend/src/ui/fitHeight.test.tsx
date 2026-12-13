@@ -12,20 +12,28 @@ function rect(top: number, height: number): DOMRect {
   return { top, bottom: top + height, height, left: 0, right: 800, width: 800, x: 0, y: top, toJSON: () => ({}) } as DOMRect
 }
 
-/** 화면 칸(위 88 · 높이 712) 안에 본문 하나 — 그 안에 맞출 상자(위 `boxTop`)와 그 아래 글(`below`px). */
-function page(boxTop: number, boxH: number, below: number, scrollTop = 0) {
+/** 화면 칸(위 88 · 높이 712) 안에 본문 하나 — 그 안에 맞출 상자(위 `boxTop`)와 그 아래 글(`below`px), 옆 칸(`side`px — 상자 열 옆에 놓인 더 긴 이웃 열). */
+function page(boxTop: number, boxH: number, below: number, scrollTop = 0, side = 0) {
   const screen = document.createElement('div')
   screen.className = 'capa-screen'
   const body = document.createElement('div')
+  const frame = document.createElement('div')
+  frame.style.display = 'flex'
+  const column = document.createElement('div')
   const box = document.createElement('div')
-  body.append(box)
+  const after = document.createElement('div')
+  const aside = document.createElement('div')
+  column.append(box, after)
+  frame.append(column, aside)
+  body.append(frame)
   screen.append(body)
   document.body.append(screen)
   Object.defineProperty(screen, 'clientHeight', { value: 712 })
   Object.defineProperty(screen, 'scrollTop', { value: scrollTop })
   screen.getBoundingClientRect = () => rect(88, 712)
   box.getBoundingClientRect = () => rect(boxTop - scrollTop, boxH)
-  body.getBoundingClientRect = () => rect(100 - scrollTop, boxTop - 100 + boxH + below)
+  after.getBoundingClientRect = () => rect(boxTop - scrollTop + boxH, below)
+  aside.getBoundingClientRect = () => rect(boxTop - scrollTop, boxH + below + side)
   return { screen, box }
 }
 
@@ -44,6 +52,11 @@ describe('창 끝 맞춤 셈', () => {
 
   it('칸이 굴러 있어도 맨 위일 때의 자리로 센다', () => {
     const { box } = page(300, 200, 30, 120)
+    expect(fitHeightOf(box)).toBe(446)
+  })
+
+  it('옆 칸이 더 길어도 상자 열 아래 글만 뺀다(옆 칸 길이로 상자가 줄지 않음)', () => {
+    const { box } = page(300, 200, 30, 0, 400)
     expect(fitHeightOf(box)).toBe(446)
   })
 
