@@ -817,32 +817,38 @@ def test_plan_tint_caps_keep_the_delta_text_at_four_point_five_on_every_painted_
 
 
 def test_plan_blank_dashes_on_painted_cells_keep_three_to_one() -> None:
-    """차이 보기에서 현재가 빈 칸은 「–」(나) 위에 바탕(다 — 늘 상한)이 깔린다. 그 칸의 「–」
-    (TEXT_MUTED)는 4.5:1 아래라 빈 칸 표지(비텍스트) 3:1 을 하한으로 둔다(답 전 기본 — 여쭐 것).
-    표에 든 계획 세부수량 손질을 표 차례로 모두 건다."""
+    """차이 보기에서 현재가 빈 칸(「–」 가 서는 칸 — 나)을 칠하면 늘 줄어든 쪽 · 상한 불투명이다
+    (현재 0 이라 바뀐 비율 1). 그 바탕 위 「–」(TEXT_MUTED)는 4.5:1 아래라 빈 칸 표지(비텍스트)
+    3:1 을 하한으로 둔다(답 전 기본 — 여쭐 것, 다른 안 TEXT 는 4.5 넘음). 칸 바탕은 과거 칸이 아닌
+    셋(과거 달은 견줄 짝이 없어 칠하지 않음)이다. 나 를 걷어도 서는 셈이다(토큰 · 다 의 도형만)."""
     from test_design_tokens import contrast_ratio
 
-    touches = [t.fn for t in home_touch.TOUCHES_L2A if t.block == "plan_detail.months"]
-    lowest: dict[str, float] = {}
     for mode in ("light", "dark"):
         spec, ctx = _plan_case(home_view.TABLE_VIEW_DIFF, mode)
-        after = _touch(spec, ctx, *touches)
-        trace = after["data"][_value_index(after)]
-        painted = _data_diff_cells(ctx)
+        after = _touch(spec, ctx, home_touch.plan_diff_tint)
+        header, row = _grid(ctx)
+        height = float(spec["layout"]["height"])
+        painted = {
+            (
+                round(shape["x0"] * len(MONTHS)),
+                round(((1 - shape["y1"]) * height - header) / row),
+            ): shape
+            for shape in after["layout"]["shapes"][len(spec["layout"]["shapes"]) :]
+        }
+        blank_and_painted = _blank_cells(ctx) & set(painted)
+        assert blank_and_painted
         cap = home_touch.PLAN_TINT_CAP[mode]
-        for x, y, text, ink in zip(
-            trace["x"], trace["y"], trace["text"], trace["textfont"]["color"], strict=True
-        ):
-            cell = (math.floor(x), _row_of(y, ctx))
-            if text != "\u2013" or cell not in painted:
-                continue
-            base = _cell_fill(spec, *cell, ctx)
-            tint = _in_mode(mode, lambda: str(tokens.DELTA_DECREASE))
-            ratio = contrast_ratio(ink, _blend(base, tint, cap))
-            lowest[mode] = min(lowest.get(mode, 99.0), ratio)
-            assert ratio >= 3.0, (mode, cell, round(ratio, 2))
-    if "plan_blanks" in [touch.__name__ for touch in touches]:
-        assert set(lowest) == {"light", "dark"}
+        decrease = _in_mode(mode, lambda: str(tokens.DELTA_DECREASE))
+        assert all(painted[cell]["fillcolor"] == decrease for cell in blank_and_painted)
+        assert all(painted[cell]["opacity"] == cap for cell in blank_and_painted)
+
+        def check(mode: str = mode, cap: float = cap) -> None:
+            for surface in ("SURFACE", "SURFACE_SUBTLE", "SURFACE_YEAR_TOTAL"):
+                tinted = _blend(getattr(tokens, surface), tokens.DELTA_DECREASE, cap)
+                assert contrast_ratio(tokens.TEXT_MUTED, tinted) >= 3.0, (mode, surface)
+                assert contrast_ratio(tokens.TEXT, tinted) >= 4.5, (mode, surface)
+
+        _in_mode(mode, check)
 
 
 def test_plan_tint_only_appends_shapes(scene: HomeScene, monkeypatch: pytest.MonkeyPatch) -> None:
