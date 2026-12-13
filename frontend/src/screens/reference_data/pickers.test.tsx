@@ -74,6 +74,8 @@ describe('조회 조건 「공정」 판', () => {
       // 막지 않으면 브라우저가 팝업에 닫기 요청(cancel)을 보낸다 — 그 cancel 은 거듭 막을 수 없다(Chrome).
       expect([round, fireEvent.keyDown(search, { key: 'Escape' })]).toEqual([round, false])
       expect((search as HTMLInputElement).value).toBe('')
+      // 눌러 둔 Esc — 글을 지운 뒤의 되풀이(repeat) keydown 도 막아 팝업이 남는다(지금 process_field · st.dialog).
+      expect([round, fireEvent.keyDown(search, { key: 'Escape', repeat: true })]).toEqual([round, false])
     }
     // 글이 없으면 Esc 를 막지 않고 cancel 도 막지 않는다 — 브라우저가 팝업을 닫는다.
     expect(fireEvent.keyDown(search, { key: 'Escape' })).toBe(true)

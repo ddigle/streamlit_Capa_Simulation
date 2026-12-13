@@ -1,6 +1,7 @@
 // Purpose: 팝업(<dialog> 모달)과 팝오버의 여닫기 · 초점 거동 한 벌 — 지금 st.dialog · st.popover 에서 잰 그대로(결정 9 · 시험 빌드 틈 T11).
 // 팝업: 열면 초점이 팝업 칸 자신에 서고(브라우저 기본은 첫 단추), Tab · Shift+Tab 은 팝업 안에서만 돌고(브라우저 기본은 한 번 창 밖으로
 // 나간다), Esc · 바깥(가림막) 누름 · × 로 닫히며, 닫으면 연 자리로 초점이 돌아간다 — 팝업이 닫히지 않고 통째로 걷혀도 같다.
+// 눌러 둔 Esc 의 되풀이 keydown 으로는 닫히지 않는다(지금 st.dialog).
 // 팝오버: 바깥 누름 · Esc 로 닫히고, Esc 면 안에 있던 초점이 연 단추로 돌아간다(바깥 누름은 누른 곳에 초점을 둔다 — 브라우저 기본).
 // 판을 닫은 Esc 는 키를 막아(지금 st.popover — defaultPrevented) 둘레 팝업(<dialog>)의 닫기 요청으로 번지지 않는다 — 판이 위에 뜬
 // 팝업 뒤에 있으면 막지 않아 그 팝업이 받는다.
@@ -124,8 +125,18 @@ export function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>): void {
   if (began && onBackdrop(dialog, event) && dialog.open) dialog.close?.()
 }
 
-/** <dialog> 에 펼쳐 다는 손잡이 — 가림막 누름 · Tab 돌리기 · 팝업 칸 초점 자리. */
-export const MODAL_PROPS = { tabIndex: -1, onMouseDown: notePress, onClick: closeOnBackdrop, onKeyDown: keepTabInside } as const
+/** 팝업 키 — 눌러 둔 Esc 의 되풀이(repeat) keydown 은 막는다. 첫 Esc 가 판을 닫거나 찾기 글을 지운 뒤 되풀이가 팝업 닫기 요청(cancel)이
+ *  되어 팝업까지 닫히지 않게 한다(지금 st.dialog 는 눌러 둔 Esc 에 남는다 — esc-review). 첫 Esc 는 브라우저에 둔다. 그 밖은 Tab 돌리기. */
+export function modalKeyDown(event: KeyboardEvent<HTMLDialogElement>): void {
+  if (event.key === 'Escape' && event.repeat) {
+    event.preventDefault()
+    return
+  }
+  keepTabInside(event)
+}
+
+/** <dialog> 에 펼쳐 다는 손잡이 — 가림막 누름 · 팝업 키(되풀이 Esc 막음 · Tab 돌리기) · 팝업 칸 초점 자리. */
+export const MODAL_PROPS = { tabIndex: -1, onMouseDown: notePress, onClick: closeOnBackdrop, onKeyDown: modalKeyDown } as const
 
 /** 모달 팝업 — `open` 을 따라 열고 닫는다(연 자리 초점 · 팝업 칸 초점). 통째로 걷혀도(열린 채 걷힘) 연 자리로 초점이 돌아간다.
  *  `ref` 를 <dialog> 에 달고 `MODAL_PROPS` 를 펼친다. */

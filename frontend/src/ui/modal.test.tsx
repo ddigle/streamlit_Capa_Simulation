@@ -243,6 +243,27 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
     expect(document.activeElement).toBe(inner)
   })
 
+  it('눌러 둔 Esc — 판을 닫은 첫 Esc 뒤 되풀이(repeat) keydown 도 막아 팝업이 남는다(지금 st.dialog) · 되풀이 아닌 다음 Esc 는 막지 않는다', () => {
+    const view = render(
+      <Dialog title="팝업" open onClose={() => {}}>
+        <Popover label="보기">
+          <button type="button">첫째</button>
+        </Popover>
+      </Dialog>,
+    )
+    const toggle = view.getByRole('button', { name: '보기' })
+    fireEvent.click(toggle)
+    const inner = view.getByRole('button', { name: '첫째' })
+    inner.focus()
+    expect(esc(inner)).toBe(false)
+    expect(view.queryByRole('button', { name: '첫째' })).toBeNull()
+    expect(document.activeElement).toBe(toggle)
+    for (let round = 0; round < 3; round += 1) {
+      expect([round, fireEvent.keyDown(toggle, { key: 'Escape', repeat: true })]).toEqual([round, false])
+    }
+    expect(esc(toggle)).toBe(true)
+  })
+
   it('판 안 다른 손잡이가 먼저 막은 Esc 는 판을 닫지 않는다', () => {
     const view = render(
       <Popover label="보기">
