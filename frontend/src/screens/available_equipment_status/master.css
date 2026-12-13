@@ -1155,6 +1155,11 @@
 .eqm-history-3 {
   color: var(--capa-text-muted);
 }
+/* 「공통 대장 저장 이력 n건」 한 줄 — 줄 목록 아래, 누르면 전체 화면의 그 구획(표는 칸 안에 두지 않음 — D3-Q7 가). */
+.eqm-history-common {
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--capa-text-muted);
+}
 .eqm-history-full-body {
   display: grid;
   gap: 12px;
