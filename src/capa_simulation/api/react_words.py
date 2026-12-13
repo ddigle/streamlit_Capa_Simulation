@@ -84,3 +84,7 @@ INPUT_CLEAR_LABEL: Final = "입력 지우기"
 RENAMED["입력 초기화"] = INPUT_CLEAR_LABEL
 
 # -------------------------------- MB-RESET ④ 시나리오 등록은 「선택 해제 · 입력 지우기」
+# 시나리오 관리 등록(DB 조회) 목록 고름을 풀고 등록 칸에 친 값을 걷는 단추(「선택 해제」 N-9 ·
+# 「지우기」 N-5).
+REGISTER_RESET_LABEL: Final = "선택 해제 · 입력 지우기"
+RENAMED["선택 해제 · 폼 초기화"] = REGISTER_RESET_LABEL

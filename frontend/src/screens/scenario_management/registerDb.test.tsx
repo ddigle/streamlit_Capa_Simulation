@@ -36,7 +36,7 @@ const TEXTS = {
     hidden_help: '숨은 고름 풍선',
     list_height: 390,
     row_height: 30,
-    reset: '선택 해제 · 폼 초기화',
+    reset: '선택 해제 · 입력 지우기',
     detail_label: '상세 조회 기간',
     detail_help: '기간 풍선',
     detail_empty: '비어 있음',
@@ -250,7 +250,7 @@ describe('「DB 등록」 DB 조회 길', () => {
     expect(save.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(save)
     expect(posted('/db/save')).toHaveLength(0)
-    fireEvent.click(view.getByText('선택 해제 · 폼 초기화'))
+    fireEvent.click(view.getByText('선택 해제 · 입력 지우기'))
     await waitFor(() => expect(field(view, 'code').value).toBe(''))
     expect(posted('/catalog/reset')).toHaveLength(1)
     expect(view.container.querySelector('.smg-reg-value')).toBeNull()

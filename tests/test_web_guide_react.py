@@ -105,6 +105,16 @@ def test_n1_new_screen_guides_say_undo_as_one_step_back() -> None:
     assert react_words("**선택** · `실행 취소`") == "**선택** · `되돌리기`"
 
 
+def test_mb_reset_4_the_register_guide_says_clear_the_input() -> None:
+    """보드 MB-RESET ④ — 시나리오 관리 새 화면 판 Guide 는 등록 단추를 「선택 해제 · 입력
+    지우기」 로 쓰고 지금 앱 원문은 「선택 해제 · 폼 초기화」 그대로다."""
+    assert RENAMED["선택 해제 · 폼 초기화"] == "선택 해제 · 입력 지우기"
+    source = _source("scenario_management")
+    shown = react_guide("scenario_management", source)
+    assert "**선택 해제 · 입력 지우기** 를 누르면" in shown and "폼 초기화" not in shown
+    assert "**선택 해제 · 폼 초기화** 를 누르면" in source
+
+
 def test_space_guide_tells_the_new_screen_save_row() -> None:
     """Space 새 화면 판 — 「배치 편집」 켜기 자리(저장 줄 왼쪽 끝 · 도면 첫 줄 왼쪽
     끝), 「버리기 ▾」 › 「편집 취소」 · 「모두 버리기」, 화면 고정 중에도 남는 저장 줄
