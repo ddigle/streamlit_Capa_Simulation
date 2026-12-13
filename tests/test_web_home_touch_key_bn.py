@@ -496,6 +496,22 @@ def test_the_fold_lines_add_blocks_only_and_leave_every_other_block_alone(
     assert {name: with_fold[name] for name in without} == without
 
 
+class _Frames:
+    """요청 프레임 칸 흉내 — 상세 B/N 표와 한 번 짓기 칸(`home_view.Frames._once` 꼴)."""
+
+    def __init__(self, table: pd.DataFrame) -> None:
+        self.table = table
+        self.held: dict[str, Any] = {}
+
+    def bottleneck_details(self) -> pd.DataFrame:
+        return self.table
+
+    def _once(self, name: str, build: Any) -> Any:
+        if name not in self.held:
+            self.held[name] = build()
+        return self.held[name]
+
+
 def test_the_pair_draws_only_ranks_within_the_fold_and_none_when_ranks_fit() -> None:
     """함수 길 — 스무 순위 표에서 짝은 순위 ≤ 10 줄만 그리고, 열 순위 표에서는 짓지 않는다."""
     rows = [
@@ -517,7 +533,7 @@ def test_the_pair_draws_only_ranks_within_the_fold_and_none_when_ranks_fit() -> 
         )
         return TouchContext(
             done=cast(Any, done),
-            frames=cast(Any, SimpleNamespace(bottleneck_details=lambda: table)),
+            frames=cast(Any, _Frames(table)),
             mode="light",
             today=date(2026, 12, 14),
             label_width=WIDTH,

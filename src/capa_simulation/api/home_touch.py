@@ -989,13 +989,13 @@ def bn_rank_count(ctx: TouchContext) -> int:
 
 
 def bn_fold_pair(ctx: TouchContext) -> tuple[Spec, Spec] | None:
-    """접은 꼴 10줄 짝(라벨 · 월 — 손질 뒤 사전). 순위가 접는 순위 이하면 None. 한 요청에 한 번
-    짓는다."""
-    if _BN_FOLD_PAIR in ctx.notes:
-        held: tuple[Spec, Spec] | None = ctx.notes[_BN_FOLD_PAIR]
-        return held
-    pair: tuple[Spec, Spec] | None = None
-    if bn_rank_count(ctx) > BN_FOLD_RANK:
+    """접은 꼴 10줄 짝(라벨 · 월 — 손질 뒤 사전). 순위가 접는 순위 이하면 None. 두 덩이 줄이
+    함께 쓰도록 한 요청에 한 번 짓는다(요청 프레임 칸 `Frames._once` — `ctx.notes` 는 손질 ·
+    덩이 값만)."""
+
+    def build() -> tuple[Spec, Spec] | None:
+        if bn_rank_count(ctx) <= BN_FOLD_RANK:
+            return None
         from capa_simulation.components.home_figures import build_bottleneck_detail_figures
 
         frame = ctx.frames.bottleneck_details()
@@ -1009,11 +1009,12 @@ def bn_fold_pair(ctx: TouchContext) -> tuple[Spec, Spec] | None:
             past_month_labels=done.past_month_labels,
         )
         drawn = specs_of({"bottleneck.labels": labels, "bottleneck.months": months})
-        pair = (
+        return (
             apply("bottleneck.labels", cast(Spec, drawn["bottleneck.labels"]), ctx),
             apply("bottleneck.months", cast(Spec, drawn["bottleneck.months"]), ctx),
         )
-    ctx.notes[_BN_FOLD_PAIR] = pair
+
+    pair: tuple[Spec, Spec] | None = ctx.frames._once(_BN_FOLD_PAIR, build)
     return pair
 
 
