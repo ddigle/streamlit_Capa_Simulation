@@ -245,7 +245,8 @@ def test_the_context_carries_the_request_today_theme_and_label_width(
 
 
 # --------------------------------------------------------------------------- 덤벨 줄
-def test_comparison_rows_pass_through_for_now() -> None:
+def test_comparison_rows_hand_back_the_same_frame_when_no_row_shows_zero() -> None:
+    """빼는 줄이 없으면 받은 표 그대로다(거르기 규칙은 `test_web_home_touch_plan.py`)."""
     frame = pd.DataFrame({"분류": ["A"], "현재": [2.0], "비교": [1.0], "차이": [1.0]})
     rows, dropped = home_touch.comparison_rows(frame)
     assert rows is frame and dropped == 0

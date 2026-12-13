@@ -118,8 +118,28 @@ def extras(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, dic
 
 def comparison_rows(rows: pd.DataFrame | None) -> tuple[pd.DataFrame | None, int]:
     """덤벨이 그릴 줄과 뺀 줄 수. `rows`(`Frames.plan_detail().comparison_rows`)는 고치지 않는다 —
-    요약 엑셀 「시나리오 비교」 가 같은 줄을 읽는다. 뺀 뒤 줄이 없으면 덤벨은 빈 글 길을 탄다."""
-    return rows, 0
+    요약 엑셀 「시나리오 비교」 가 같은 줄을 읽는다. 뺀 뒤 줄이 없으면 덤벨은 빈 글 길을 탄다.
+
+    차이를 덤벨 표시 꼴(`DIFFERENCE_TEXT_FORMAT` — 정수 어림)로 적어 0 인 줄(「+0 · −0」 — 두 계획
+    합의 소수점 찌꺼기)을 뺀다. 줄은 보인 줄(차이 큰 순 상위 `DEFAULT_TOP_N`) 안에서만 세고 —
+    정확히 0 인 분류는 `plan_comparison_rows` 가 이미 뺐다 — 남은 줄의 차례 · 값은 그대로다. 빼는
+    줄이 없으면 받은 표를 그대로 돌려준다."""
+    if rows is None:
+        return None, 0
+    from capa_simulation.components.plan_comparison_dumbbell import (
+        DIFFERENCE_COLUMN,
+        DIFFERENCE_TEXT_FORMAT,
+    )
+
+    shown = [
+        float(DIFFERENCE_TEXT_FORMAT.format(float(value)).replace(",", "")) != 0
+        for value in rows[DIFFERENCE_COLUMN]
+    ]
+    dropped = len(shown) - sum(shown)
+    if dropped == 0:
+        return rows, 0
+    kept = rows.loc[shown].reset_index(drop=True)
+    return (None if kept.empty else kept), dropped
 
 
 # --------------------------------------------------------------------------- 역할(trace 찾기)
@@ -604,6 +624,29 @@ def plan_diff_tint(spec: Spec, ctx: TouchContext) -> Spec:
 
 
 # L2a 칸 — hc-cmp-ga 가 차이 없는 줄 빼기
+def dumbbell_note(spec: Spec, ctx: TouchContext) -> Spec:
+    """줄 단계에서 뺀 줄(`comparison_rows` — 화면 단위 차이 0)이 있으면 오른쪽 위에 「차이 없음
+    n줄」(`TEXT_MUTED` 12px)."""
+    from capa_simulation.design import tokens
+
+    dropped = int(ctx.notes.get("dumbbell.dropped", 0))
+    if dropped <= 0:
+        return {**spec}
+    note = {
+        "x": 1,
+        "y": 1,
+        "xref": "paper",
+        "yref": "paper",
+        "xanchor": "right",
+        "yanchor": "bottom",
+        "showarrow": False,
+        "text": f"차이 없음 {dropped}줄",
+        "font": {"size": 12, "color": tokens.TEXT_MUTED, "family": tokens.FONT_FAMILY},
+    }
+    layout = spec.get("layout") or {}
+    return {**spec, "layout": {**layout, "annotations": [*(layout.get("annotations") or []), note]}}
+
+
 # L2a 칸 — hc-cmp-da 다 차이 값 열 고정
 # L2a 칸 — hc-cmp-ra 라 화살표 · 줄 안내선
 
@@ -635,6 +678,7 @@ TOUCHES_L2A: tuple[Touch, ...] = (
     # hc-plan-da 다 차이 보기 칸 바탕
     Touch("hc-plan-da", "plan_detail.months", plan_diff_tint),
     # hc-cmp-ga 가 차이 없는 줄 빼기(줄 거르기는 `comparison_rows`)
+    Touch("hc-cmp-ga", "dumbbell", dumbbell_note),
     # hc-cmp-da 다 차이 값 열 고정
     # hc-cmp-ra 라 화살표 · 줄 안내선
 )

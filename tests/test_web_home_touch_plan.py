@@ -619,5 +619,104 @@ def test_plan_tint_only_appends_shapes(scene: HomeScene, monkeypatch: pytest.Mon
 
 
 # --------------------------------------------------------------------------- hc-cmp-ga 가
+def test_comparison_rows_drop_the_rows_whose_difference_shows_as_zero() -> None:
+    from capa_simulation.components.plan_comparison_dumbbell import (
+        DIFFERENCE_COLUMN,
+        DIFFERENCE_TEXT_FORMAT,
+        ROW_LABEL_COLUMN,
+    )
+
+    raw = _dumbbell_frame(
+        [
+            ("A", 10.0, 0.0),
+            ("B", 5.6, 5.0),
+            ("C", 3.0, 3.0 - 0.5),
+            ("D", 2.0, 2.0 + 0.4),
+            ("E", 1.0, 1.0 - 1e-12),
+        ]
+    )
+    copy = raw.copy()
+    kept, dropped = home_touch.comparison_rows(raw)
+    assert raw.equals(copy)
+    assert kept is not None
+    shown = [DIFFERENCE_TEXT_FORMAT.format(value) for value in raw[DIFFERENCE_COLUMN]]
+    assert shown == ["+10", "+1", "+0", "-0", "+0"]
+    assert list(kept[ROW_LABEL_COLUMN]) == ["A", "B"] and dropped == 3
+    assert kept.equals(raw.iloc[:2].reset_index(drop=True))
+    # 모두 0 이면 줄이 없다(빈 글 길), 빼는 줄이 없으면 받은 표 그대로, 없으면 없음.
+    assert home_touch.comparison_rows(raw.iloc[2:]) == (None, 3)
+    same, none_dropped = home_touch.comparison_rows(raw.iloc[:2])
+    assert same is not None and none_dropped == 0 and same.equals(raw.iloc[:2])
+    assert home_touch.comparison_rows(None) == (None, 0)
+
+
+def test_dumbbell_note_counts_the_dropped_rows_at_the_top_right() -> None:
+    spec, ctx = _dumbbell_case([*DUMBBELL_ROWS, *DUMBBELL_RESIDUE])
+    assert ctx.notes["dumbbell.dropped"] == 2
+    after = _touch(spec, ctx, home_touch.dumbbell_note)
+    assert changed_paths(spec, after) == ["layout.annotations"]
+    [note] = after["layout"]["annotations"][len(spec["layout"].get("annotations") or []) :]
+    assert note["text"] == "차이 없음 2줄"
+    assert (note["x"], note["y"], note["xref"], note["yref"]) == (1, 1, "paper", "paper")
+    assert (note["xanchor"], note["yanchor"]) == ("right", "bottom")
+    assert note["font"]["size"] == 12 and note["font"]["color"] == _light("TEXT_MUTED")
+    plain = _context(ctx.done, ctx.frames.plan_detail(), "light", {"dumbbell.dropped": 0})
+    unchanged = _touch(spec, plain, home_touch.dumbbell_note)
+    assert unchanged == spec and unchanged is not spec
+
+
+def test_the_dumbbell_draws_only_the_shown_rows_and_the_summary_sheet_keeps_them_all(
+    scene: HomeScene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """덤벨 줄 거르기는 그림만 — 요약 엑셀 「시나리오 비교」 시트는 거르기 전 줄 그대로다."""
+    from asgi_driver import http
+    from xlsx_read import read_workbook
+
+    from capa_simulation.components import plan_comparison_dumbbell as dumbbell
+    from capa_simulation.components.home_summary_workbook import COMPARISON_SHEET
+
+    real = dumbbell.plan_comparison_rows
+    residue = [("DEMO 찌꺼기 · 8H", 2_272.2229, 2_272.2229 - 4.5e-13)]
+    residue.append(("DEMO 찌꺼기 · 12H", 946.1144, 946.1144 + 1.1e-13))
+
+    def with_residue(*args: Any, **kwargs: Any) -> pd.DataFrame | None:
+        rows = real(*args, **kwargs)
+        assert rows is not None
+        return pd.concat([rows, _dumbbell_frame(residue)], ignore_index=True)
+
+    monkeypatch.setattr(dumbbell, "plan_comparison_rows", with_residue)
+    query = scene.query("gap")
+    spec = home_specs(scene.app, query)["dumbbell"]
+    labels = {str(label) for trace in spec["data"] for label in trace["y"]}
+    assert labels and not labels & {label for label, _, _ in residue}
+    assert (
+        spec["layout"]["height"] == len(labels) * dumbbell.ROW_HEIGHT_PX + dumbbell.CHART_CHROME_PX
+    )
+    notes = [note["text"] for note in spec["layout"]["annotations"]]
+    assert f"차이 없음 {len(residue)}줄" in notes
+
+    response = http(scene.app, "GET", f"/api/v1/views/home/summary.xlsx?{query}")
+    assert response.status == 200, response.body[:300]
+    sheet = read_workbook(response.body)[COMPARISON_SHEET]
+    written = {str(value) for value in sheet.column(0) if value is not None}
+    assert labels | {label for label, _, _ in residue} <= written
+
+    # 모두 0 이면 덤벨 대신 지금 빈 글 덩이.
+    monkeypatch.setattr(
+        dumbbell, "plan_comparison_rows", lambda *_a, **_k: _dumbbell_frame(residue)
+    )
+    from home_touch_support import home_blocks
+
+    blocks = home_blocks(scene.app, query)
+    assert "home/dumbbell" not in blocks
+    assert blocks["home/dumbbell.empty"] == {"items": [home_view.DUMBBELL_SAME_TEXT]}
+
+
+def test_dumbbell_note_only_adds_one_note(
+    scene: HomeScene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _only_allowed(scene, monkeypatch, "hc-cmp-ga", "dumbbell", lambda _spec: ["layout.annotations"])
+
+
 # --------------------------------------------------------------------------- hc-cmp-da 다
 # --------------------------------------------------------------------------- hc-cmp-ra 라
