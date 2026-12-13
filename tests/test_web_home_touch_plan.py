@@ -719,4 +719,55 @@ def test_dumbbell_note_only_adds_one_note(
 
 
 # --------------------------------------------------------------------------- hc-cmp-da 다
+def test_dumbbell_column_writes_each_difference_and_percent_in_one_right_column() -> None:
+    from capa_simulation.components.plotly_layout import table_text_max_width_px
+
+    spec, ctx = _dumbbell_case()
+    after = _touch(spec, ctx, home_touch.dumbbell_column)
+    [current] = home_touch.roles("dumbbell", after)["current"]
+    allowed = [f"data[{current}].{key}" for key in ("mode", "text")]
+    assert not outside(
+        changed_paths(spec, after), [*allowed, "layout.margin.r", "layout.annotations"]
+    )
+    assert after["data"][current]["mode"] == "markers" and "text" not in after["data"][current]
+    assert spec["data"][current]["mode"] == "markers+text"
+    assert after["layout"]["margin"]["r"] == home_touch.DUMBBELL_COLUMN_MARGIN_PX
+    header = [note for note in after["layout"]["annotations"] if note.get("yref") == "paper"]
+    assert [note["text"] for note in header] == ["<b>차이</b>"]
+    column = _column_notes(after)
+    assert [note["y"] for note in column] == [label for label, _, _ in DUMBBELL_ROWS]
+    expected = {
+        "DEMO-A · 8H": ("<b>-1,000</b>", "-8.3%", "DELTA_DECREASE"),
+        "DEMO-B · 12H": ("<b>+500</b>", "+20.0%", "DELTA_INCREASE"),
+        "DEMO-N · 16H": ("<b>+400</b>", None, "DELTA_INCREASE"),
+        "DEMO-C · 8H": ("<b>-50</b>", "-5.3%", "DELTA_DECREASE"),
+    }
+    for note in column:
+        number, percent, ink = expected[note["y"]]
+        assert note["text"].startswith(number)
+        assert (percent in note["text"]) if percent else note["text"] == number
+        assert note["font"]["color"] == _light(ink)
+        assert (note["x"], note["xanchor"]) == (1, "left") and note["xshift"] > 0
+        # 글 상자는 그림 칸 오른쪽 밖(여백 안)에 선다 — 점 · 선(그림 칸 안)과 겹치지 않는다.
+        shown = note["text"].replace("<b>", "").replace("</b>", "")
+        plain = shown.split("<span")[0] + (percent or "")
+        room = home_touch.DUMBBELL_COLUMN_MARGIN_PX - note["xshift"]
+        assert table_text_max_width_px(plain, note["font"]["size"]) <= room
+
+
+def test_dumbbell_column_changes_only_its_paths(
+    scene: HomeScene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def allowed(spec: Spec) -> list[str]:
+        [current] = home_touch.roles("dumbbell", spec)["current"]
+        return [
+            f"data[{current}].mode",
+            f"data[{current}].text",
+            "layout.margin.r",
+            "layout.annotations",
+        ]
+
+    _only_allowed(scene, monkeypatch, "hc-cmp-da", "dumbbell", allowed)
+
+
 # --------------------------------------------------------------------------- hc-cmp-ra 라

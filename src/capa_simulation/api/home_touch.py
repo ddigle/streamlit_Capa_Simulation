@@ -648,6 +648,83 @@ def dumbbell_note(spec: Spec, ctx: TouchContext) -> Spec:
 
 
 # L2a 칸 — hc-cmp-da 다 차이 값 열 고정
+# 차이 열 — 오른쪽 여백(px)과 그림 칸 오른쪽 끝에서 띄우는 틈(px), 머리 글.
+DUMBBELL_COLUMN_MARGIN_PX: Final = 150
+DUMBBELL_COLUMN_SHIFT_PX: Final = 14
+DUMBBELL_COLUMN_HEADER: Final = "차이"
+
+
+def dumbbell_column_text(row: _DumbbellRow) -> str:
+    """차이 열 한 줄 — 차이(굵게 · 덤벨 표시 꼴 그대로)와 비교 대비 %(한 자리 · `TEXT_MUTED` —
+    비교가 0 인 줄은 적지 않음)."""
+    from capa_simulation.components.plan_comparison_dumbbell import DIFFERENCE_TEXT_FORMAT
+    from capa_simulation.design import tokens
+
+    text = f"<b>{DIFFERENCE_TEXT_FORMAT.format(row.difference)}</b>"
+    if row.comparison == 0:
+        return text
+    percent = row.difference / row.comparison * 100
+    return f'{text}  <span style="color:{tokens.TEXT_MUTED}">{percent:+.1f}%</span>'
+
+
+def dumbbell_column(spec: Spec, ctx: TouchContext) -> Spec:
+    """점 옆 차이 글을 걷고 오른쪽 여백(`DUMBBELL_COLUMN_MARGIN_PX`)에 「차이」 머리 + 줄마다 차이 ·
+    % 한 열을 둔다(글 색 = 증감 방향 — 늘면 `DELTA_INCREASE`, 줄면 `DELTA_DECREASE`). 숫자는 덤벨
+    줄에서 읽는다(그림 글에서 거꾸로 읽지 않음)."""
+    from capa_simulation.design import tokens
+
+    rows = _dumbbell_rows(spec, ctx)
+    found = roles("dumbbell", spec)
+    if rows is None or len(found["current"]) != 1:
+        return {**spec}
+    data = list(spec.get("data") or [])
+    [current] = found["current"]
+    data[current] = {
+        **{key: value for key, value in data[current].items() if key != "text"},
+        "mode": "markers",
+    }
+    place = {
+        "x": 1,
+        "xref": "paper",
+        "xanchor": "left",
+        "xshift": DUMBBELL_COLUMN_SHIFT_PX,
+        "showarrow": False,
+    }
+    header = {
+        **place,
+        "y": 1,
+        "yref": "paper",
+        "yanchor": "bottom",
+        "text": f"<b>{DUMBBELL_COLUMN_HEADER}</b>",
+        "font": {"size": 12, "color": tokens.TEXT_MUTED, "family": tokens.FONT_FAMILY},
+    }
+    column = [
+        {
+            **place,
+            "y": row.label,
+            "yref": "y",
+            "yanchor": "middle",
+            "text": dumbbell_column_text(row),
+            "font": {
+                "size": 12,
+                "color": tokens.DELTA_INCREASE if row.increased else tokens.DELTA_DECREASE,
+                "family": tokens.FONT_FAMILY_NUMERIC,
+            },
+        }
+        for row in rows
+    ]
+    layout = spec.get("layout") or {}
+    return {
+        **spec,
+        "data": data,
+        "layout": {
+            **layout,
+            "margin": {**(layout.get("margin") or {}), "r": DUMBBELL_COLUMN_MARGIN_PX},
+            "annotations": [*(layout.get("annotations") or []), header, *column],
+        },
+    }
+
+
 # L2a 칸 — hc-cmp-ra 라 화살표 · 줄 안내선
 
 
@@ -680,6 +757,7 @@ TOUCHES_L2A: tuple[Touch, ...] = (
     # hc-cmp-ga 가 차이 없는 줄 빼기(줄 거르기는 `comparison_rows`)
     Touch("hc-cmp-ga", "dumbbell", dumbbell_note),
     # hc-cmp-da 다 차이 값 열 고정
+    Touch("hc-cmp-da", "dumbbell", dumbbell_column),
     # hc-cmp-ra 라 화살표 · 줄 안내선
 )
 # 손질 묶음 L3 — 주요공정 · 상세 B/N
