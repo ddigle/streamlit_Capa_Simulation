@@ -207,13 +207,14 @@ FLOOR_JUMP_LABEL: Final = "층 바로 가기"
 # 편집에서 Alt 누른 동안 · 「↔ 거리」 단추로 두 호기 사이 거리, saveRow = 「적용」 ·
 # 「처음 상태로」(이름 「편집 취소」) · 「배치 편집」 켜기를 화면 저장 줄이 쥠,
 # hostLock = 「화면 고정」 이 섬 칸을 품은 스크롤 칸(React 판 화면 칸)을 굴리고
-# 막음(지금 앱 본문 칸 `stMain` 대신).
+# 막음(지금 앱 본문 칸 `stMain` 대신), words = 「실행 취소」 를 「되돌리기」 로(낱말 표 N-1).
 ISLAND_FLAGS: Final = {
     "evenGap": True,
     "selectPane": True,
     "distance": True,
     "saveRow": True,
     "hostLock": True,
+    "words": True,
 }
 
 

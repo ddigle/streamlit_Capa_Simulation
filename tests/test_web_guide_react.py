@@ -68,6 +68,15 @@ def test_every_edit_matches_the_source_exactly_once(screen: str) -> None:
         assert old != new and new in shown
 
 
+def test_n1_new_screen_guides_say_undo_as_one_step_back() -> None:
+    """낱말 N-1 — 새 화면 판 Guide 는 한 걸음 거꾸로를 「되돌리기」 로 쓰고 지금 앱 원문은
+    「실행 취소」 그대로다."""
+    assert RENAMED["실행 취소"] == "되돌리기"
+    space = react_guide("space_status", _source("space_status"))
+    assert "`되돌리기` 한 번" in space and "`실행 취소` 한 번" in _source("space_status")
+    assert react_words("**선택** · `실행 취소`") == "**선택** · `되돌리기`"
+
+
 def test_space_guide_tells_the_new_screen_save_row() -> None:
     """Space 새 화면 판 — 「배치 편집」 켜기 자리(저장 줄 왼쪽 끝 · 도면 첫 줄 왼쪽
     끝), 「버리기 ▾」 › 「편집 취소」 · 「모두 버리기」, 화면 고정 중에도 남는 저장 줄
