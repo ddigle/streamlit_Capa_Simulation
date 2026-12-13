@@ -1,5 +1,6 @@
 // Purpose: 시험 — Admin 왼쪽 목록 + 작업 면(보드 답 D4-A): 무리 다섯 차례 · 서지 않는 줄과 빈 무리 숨김 · 판정 줄 둘째 줄(낱말 + 점) ·
-// 고른 줄 하나만 면 · 다녀와도 고른 줄과 편 면이 남음 · 고를 때 다시 읽기 · 「그 화면으로」 대상이 줄을 고름 · 알림 탭 길(단추 글 끝) · 목록 접기.
+// 고른 줄 하나만 면 · 다녀와도 고른 줄과 편 면이 남음 · 고를 때 다시 읽기 · 「그 화면으로」 대상이 줄을 고름 · 알림 탭 길(단추 글 끝) · 목록 접기 ·
+// 설정 판 이력(D4-B) · 전달 묶음(D4-C — 열린 상태 알림 줄만 글 없이 보냄 · 묶음 복사는 다시 지어 복사 · 칸 목록이 글 칸을 그 칸으로).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +9,8 @@ import { readScreenValue, screenValues, writeScreenValue } from '../../state/scr
 import { FOLD_STORE } from './AdminList.tsx'
 import { DEPLOY_CHECK_BLOCK } from './DeployCheck.tsx'
 import { SETTING_HISTORY_BLOCK, type SettingHistory } from './SettingHistory.tsx'
+import { HANDOFF_BLOCK, type Handoff } from './Handoff.tsx'
+import { alertsStore } from '../../state/alerts.ts'
 import { START_CHECK_BLOCK, type StartCheck } from './StartCheck.tsx'
 import AdminArea, { GROUPS } from './index.tsx'
 
@@ -49,6 +52,23 @@ const HISTORY: SettingHistory = {
   last: '2026-12-13 10:00',
 }
 
+const BUNDLE_TEXT = ['전달묶음 1; 판 없음; 입구 새화면; 서버 개발; 지음 12-13 19:00 KST; 세대 없음; 칸 2/3(없음 운영탐침); 가림 0', '[압축 줄]', '배포확인 판 없음', '[운영 탐침]', '없음 이 입구에 없음', '[알림]', '열린 0 = 확인 0 + 조치 0 + 오류 0'].join('\n')
+const BUNDLE: Handoff = {
+  text: `${BUNDLE_TEXT}\n끝 전달묶음; 칸 2/3; 줄 7; 글자 ${BUNDLE_TEXT.length}`,
+  sections: [
+    { name: '압축 줄', present: true, lines: 1, left: 0 },
+    { name: '운영 탐침', present: false, lines: 0, left: 0 },
+    { name: '알림', present: true, lines: 1, left: 3 },
+  ],
+  present: 2,
+  total: 3,
+  lines: 8,
+  chars: 260,
+  hidden: 0,
+  built: '19:00',
+  file: '전달묶음_20261213_1900.txt',
+}
+
 type Served = {
   start?: StartCheck
   deploy?: { visible: boolean; icon?: string; title?: string; line?: string }
@@ -56,15 +76,22 @@ type Served = {
   tabs?: typeof TABS
 }
 
+const posted: unknown[] = []
+
 function serve(served: Served = {}): string[] {
   const reads: string[] = []
+  posted.length = 0
   const headers = () => new Headers({ 'Content-Type': 'application/json', 'X-Capa-Api': '1' })
   const reply = (data: unknown) => new Response(JSON.stringify({ data, alerts: [], versions: {} }), { status: 200, headers: headers() })
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       reads.push(url.replace('/api/v1', ''))
+      if (url.endsWith('/admin/handoff')) {
+        posted.push(JSON.parse(String(init?.body ?? '{}')))
+        return reply({ blocks: { [HANDOFF_BLOCK]: BUNDLE }, meta: {} })
+      }
       if (url.endsWith('/me')) return reply({ signed_in: true, loginid: 'demo.dev', grade: 'developer', preview: null })
       if (url.endsWith('/views/admin-area')) return reply({ blocks: { 'admin_area/tabs': { items: served.tabs ?? TABS } }, meta: { today: null } })
       if (url.endsWith('/admin/diag')) return reply({ blocks: { 'admin_area/diag': { audit: HIDDEN, bdq: HIDDEN, sync: served.sync ?? HIDDEN, modules: HIDDEN } } })
@@ -101,13 +128,13 @@ afterEach(() => {
 })
 
 describe('Admin 왼쪽 목록 + 작업 면', () => {
-  it('무리 다섯의 차례와 줄 이름은 지금 화면 이름 — 개발 PC 꼴은 운영 줄이 빠지고 빈 무리(배포 · 업데이트)는 머리도 숨는다', async () => {
+  it('무리 다섯의 차례와 줄 이름은 지금 화면 이름 — 개발 PC 꼴은 운영 줄이 빠진다(줄이 없는 무리는 머리도 숨음 — 시험 끝 꼴)', async () => {
     expect(GROUPS.map((group) => group.label)).toEqual(['공용 설정', '이력', '시스템 점검', '배포 · 업데이트', '사용자 · 공지'])
     serve()
     const view = mount()
-    await waitFor(() => expect(rows(view)).toHaveLength(8))
-    expect(rows(view)).toEqual(['Proc Rename', '표시순서 관리', '라인 그룹', '부하 예외', '부대공정', '설정 판 이력', '원천 품질', '공지'])
-    expect([...view.container.querySelectorAll('.adm-list-head')].map((node) => node.textContent)).toEqual(['공용 설정', '이력', '시스템 점검', '사용자 · 공지'])
+    await waitFor(() => expect(rows(view)).toHaveLength(9))
+    expect(rows(view)).toEqual(['Proc Rename', '표시순서 관리', '라인 그룹', '부하 예외', '부대공정', '설정 판 이력', '원천 품질', '전달 묶음', '공지'])
+    expect([...view.container.querySelectorAll('.adm-list-head')].map((node) => node.textContent)).toEqual(['공용 설정', '이력', '시스템 점검', '배포 · 업데이트', '사용자 · 공지'])
     // 처음은 Proc Rename — 고른 줄 하나만 면이 선다.
     const selected = view.container.querySelector('.adm-list-item[aria-selected="true"]')
     expect(selected?.textContent).toBe('Proc Rename')
@@ -118,7 +145,7 @@ describe('Admin 왼쪽 목록 + 작업 면', () => {
     serve({ start: START_SECTION, deploy: { visible: true, icon: 'checklist', title: '배포 확인', line: '배포확인 판 1' }, sync: SYNC_SECTION })
     const view = mount()
     await waitFor(() => expect(rows(view)).toContain('DB 동기화'))
-    expect(rows(view)).toEqual(['Proc Rename', '표시순서 관리', '라인 그룹', '부하 예외', '부대공정', '설정 판 이력', '서버 시작 점검', '원천 품질', 'DB 동기화', '배포 확인', '공지'])
+    expect(rows(view)).toEqual(['Proc Rename', '표시순서 관리', '라인 그룹', '부하 예외', '부대공정', '설정 판 이력', '서버 시작 점검', '원천 품질', 'DB 동기화', '배포 확인', '전달 묶음', '공지'])
     const start = view.container.querySelector('[data-key="admin_list_서버 시작 점검"]') as HTMLElement
     expect(start.querySelector('.adm-list-verdict')?.textContent).toBe('건너뜀 있음')
     expect(start.querySelector('.adm-dot')?.getAttribute('data-tone')).toBe('wait')
@@ -183,13 +210,13 @@ describe('Admin 왼쪽 목록 + 작업 면', () => {
   it('목록 접기 — 접으면 펴기 단추 하나만 남고 이 브라우저에 기억한다', async () => {
     serve()
     const view = mount()
-    await waitFor(() => expect(rows(view)).toHaveLength(8))
+    await waitFor(() => expect(rows(view)).toHaveLength(9))
     fireEvent.click(view.getByRole('button', { name: '목록 접기' }))
     expect(view.container.querySelector('.adm-list-item')).toBeNull()
     expect(view.container.querySelector('.adm-split')?.getAttribute('data-folded')).toBe('true')
     expect(window.localStorage.getItem(FOLD_STORE)).toBe('1')
     fireEvent.click(view.getByRole('button', { name: '목록 펴기' }))
-    expect(rows(view)).toHaveLength(8)
+    expect(rows(view)).toHaveLength(9)
     expect(window.localStorage.getItem(FOLD_STORE)).toBe('0')
   })
 
@@ -215,5 +242,56 @@ describe('Admin 왼쪽 목록 + 작업 면', () => {
     expect(rowsNow[0]?.getAttribute('aria-label')).toBe('부하 예외 편집으로')
     fireEvent.click(rowsNow[1]!)
     expect(view.container.querySelector('.adm-list-item[aria-selected="true"]')?.textContent).toBe('Proc Rename')
+  })
+
+  it('줄이 없는 무리는 머리도 숨는다(서버 탭이 공지 하나뿐인 꼴)', async () => {
+    serve({ tabs: [{ label: '공지', icon: 'campaign' }] })
+    const view = mount()
+    await waitFor(() => expect(rows(view)).toContain('공지'))
+    expect([...view.container.querySelectorAll('.adm-list-head')].map((node) => node.textContent)).toEqual(['이력', '배포 · 업데이트', '사용자 · 공지'])
+  })
+
+  it('전달 묶음(D4-C) — 고르면 열린 상태 알림 줄만 글 없이 보내 짓고, 묶음 복사는 다시 지어 그 글을 복사, 칸 목록은 글 칸을 그 칸으로', async () => {
+    const at = Date.now()
+    alertsStore.getState().ingest(
+      [
+        { code: 'AD-06', kind: 'state', level: 'check', short: 'DEMO 짧은 글', full: 'DEMO 전문', scope: 's', fp: 'f1', active: true },
+        { code: 'FL-01', kind: 'event', level: 'info', short: 'DEMO 사건', full: 'DEMO 사건' },
+      ],
+      { title: 'Admin Area', href: 'admin_area' },
+    )
+    const written: string[] = []
+    Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: (text: string) => (written.push(text), Promise.resolve()) }, configurable: true })
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+    serve()
+    const view = mount()
+    await waitFor(() => expect(rows(view)).toContain('전달 묶음'))
+    expect(posted).toHaveLength(0)
+    fireEvent.click(view.container.querySelector('[data-key="admin_list_전달 묶음"]') as HTMLElement)
+    const pane = await waitFor(() => {
+      const found = view.container.querySelector('[data-key="admin_area_handoff"] textarea')
+      expect(found).not.toBeNull()
+      return view.container.querySelector('[data-key="admin_area_handoff"]') as HTMLElement
+    })
+    expect(posted.length).toBeGreaterThan(0)
+    const body = posted[0] as { alarms: Record<string, unknown>[] }
+    expect(body.alarms).toHaveLength(1)
+    expect(body.alarms[0]).toMatchObject({ code: 'AD-06', kind: 'state', level: 'check', page: 'Admin Area', resolved: false })
+    expect(JSON.stringify(body)).not.toContain('DEMO')
+    expect(Number(body.alarms[0]!.first)).toBeGreaterThanOrEqual(at - 1000)
+    expect(pane.querySelector('.adm-pane-head')?.textContent).toContain('칸 2/3 · 8줄 · 260자 · 가림 0 · 19:00')
+    const cells = [...pane.querySelectorAll('.adm-handoff-cell')].map((node) => node.textContent)
+    expect(cells).toEqual(['압축 줄1', '운영 탐침없음', '알림1남김 3'])
+    const text = pane.querySelector('textarea') as HTMLTextAreaElement
+    expect(text.value).toBe(BUNDLE.text)
+    fireEvent.click(pane.querySelectorAll('.adm-handoff-cell')[2] as HTMLElement)
+    expect(text.value.slice(text.selectionStart, text.selectionEnd)).toBe('[알림]')
+    const before = posted.length
+    fireEvent.click(view.getByRole('button', { name: '묶음 복사' }))
+    await waitFor(() => expect(written).toEqual([BUNDLE.text]))
+    expect(posted.length).toBe(before + 1)
+    await waitFor(() => expect(pane.querySelector('output')?.textContent).toBe('복사했습니다'))
+    Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true })
+    alertsStore.setState({ rows: [] })
   })
 })

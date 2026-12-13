@@ -264,12 +264,12 @@ function PasteHandles(props: { dialog: RefObject<HTMLDialogElement | null> }) {
 // 청한다. execCommand('copy') 는 쓰지 않는다(막힌 클립보드에서도 참을 돌려 「복사했습니다」 가 거짓이 된다). 서버로 보내지 않는다.
 const COPY_LABEL = '복사'
 const COPY_TITLE = '이 펼침의 글을 통째로 복사'
-const COPIED_MESSAGE = '복사했습니다'
-const MANUAL_MESSAGE = 'Ctrl+C 로 복사하세요'
+export const COPIED_MESSAGE = '복사했습니다'
+export const MANUAL_MESSAGE = 'Ctrl+C 로 복사하세요'
 const COPIED_MS = 1800
 
 /** 클립보드에 넣기 — 되면 `done`, 막히면(보안 연결 아님 · 거절) `fallback`(「복사」 · 「한 줄 복사」 가 함께 쓴다). */
-function writeClipboard(text: string, done: () => void, fallback: () => void) {
+export function writeClipboard(text: string, done: () => void, fallback: () => void) {
   let clip: Clipboard | null = null
   try {
     clip = window.isSecureContext && typeof navigator.clipboard?.writeText === 'function' ? navigator.clipboard : null

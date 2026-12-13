@@ -945,3 +945,79 @@
   color: var(--st-red-text-color);
   font-size: var(--st-font-sizes-sm);
 }
+
+/* ---------------------------------------------------------------- 전달 묶음(보드 답 D4-C) — 왼쪽 칸 목록 · 오른쪽 붙여넣을 글 그대로.
+   글 칸은 창 높이 안에서 제 칸만 구른다(목록과 같은 바닥 — 화면 칸 헛 굴림 없음). 좁은 창에서는 위아래로 쌓인다. */
+.adm-handoff-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+.adm-handoff-cells {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+}
+.adm-handoff-cell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--st-base-radius);
+  background: transparent;
+  color: var(--st-text-color);
+  text-align: left;
+  cursor: pointer;
+}
+.adm-handoff-cell:hover {
+  background: var(--capa-surface-subtle);
+}
+.adm-handoff-cell:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: -2px;
+}
+.adm-handoff-cell:not([data-present]) {
+  color: var(--capa-text-muted);
+}
+.adm-handoff-cell-count {
+  color: var(--capa-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.adm-handoff-cell-left {
+  grid-column: 2 / -1;
+  font-size: var(--st-font-sizes-sm);
+  color: var(--st-orange-text-color);
+}
+.adm-dot[data-tone='off'] {
+  background: var(--st-border-color);
+}
+.adm-handoff-text {
+  box-sizing: border-box;
+  width: 100%;
+  height: max(320px, calc(100vh - 230px));
+  padding: 10px 12px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-background-color);
+  color: var(--st-text-color);
+  font-family: 'Source Code Pro', ui-monospace, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+@media (max-width: 767.98px) {
+  .adm-handoff-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
