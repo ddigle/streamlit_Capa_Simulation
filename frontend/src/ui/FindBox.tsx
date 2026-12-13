@@ -35,7 +35,7 @@ export interface FindBoxProps {
   dataKey?: string
 }
 
-/** 표 오른쪽 위에 뜬 찾기 상자 — 부르는 쪽 그릇(position relative)이 표 상자와 같은 왼쪽 위를 가져야 한다. */
+/** 표 오른쪽 위에 뜬 찾기 상자 — 부르는 쪽 그릇(위치 기준 — 읽기 표는 찾기 자리 띠 · 로컬 편집 표는 .cg-root)이 표 상자와 같은 왼쪽 위를 가져야 한다. */
 export function FindBox({ query, count, onQuery, onStep, onClose, onKeyDown, inputRef, dataKey }: FindBoxProps) {
   const none = !count
   return (

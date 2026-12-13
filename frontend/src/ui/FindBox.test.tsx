@@ -32,7 +32,7 @@ describe('찾기 상자(지금 glide gdg-search-bar 꼴)', () => {
     const view = render(<DataTable screen="s" name="find" table={TABLE} />)
     const toggle = () => view.container.querySelector('.capa-table-tools [aria-label="찾기"]') as HTMLElement
     fireEvent.click(toggle())
-    const box = view.container.querySelector('.capa-table > .capa-find') as HTMLElement
+    const box = view.container.querySelector('.capa-table > .capa-find-rail > .capa-find') as HTMLElement
     expect(box).not.toBeNull()
     expect(box.closest('.capa-table-tools')).toBeNull()
     expect(box.querySelector('output')?.textContent).toBe(FIND_TEXT.prompt)

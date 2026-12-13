@@ -380,16 +380,25 @@ function usePageRows(scroller: RefObject<HTMLDivElement | null>, on: boolean, he
 }
 
 /** 표 칸 안 세로 띠(`top` — 칸 위끝에서 px, 높이 `height`)가 보이도록 바깥 스크롤 그릇을 안쪽부터 차례로 가장 적게 굴린다
- *  (scrollIntoView block 'nearest' 와 같은 셈 — 그 줄이 아직 그려지지 않았어도 된다). */
-function revealBand(element: HTMLElement, top: number, height: number): void {
+ *  (scrollIntoView block 'nearest' 와 같은 셈 — 그 줄이 아직 그려지지 않았어도 된다). `clear` 는 그릇 위끝에서 비워 둘 높이(그릇 위끝에
+ *  붙은 찾기 상자 몫 — 위로 옮긴 줄이 상자 밑에 숨지 않게). */
+function revealBand(element: HTMLElement, top: number, height: number, clear: number): void {
   for (let owner = element.parentElement; owner; owner = owner.parentElement) {
     const style = getComputedStyle(owner)
     if (!/(auto|scroll|overlay)/.test(style.overflowY) || owner.scrollHeight <= owner.clientHeight) continue
     const room = owner.getBoundingClientRect()
+    const roomTop = room.top + clear
     const bandTop = element.getBoundingClientRect().top + top
-    if (bandTop < room.top) owner.scrollTop -= room.top - bandTop
-    else if (bandTop + height > room.bottom) owner.scrollTop += Math.min(bandTop + height - room.bottom, bandTop - room.top)
+    if (bandTop < roomTop) owner.scrollTop -= roomTop - bandTop
+    else if (bandTop + height > room.bottom) owner.scrollTop += Math.min(bandTop + height - room.bottom, bandTop - roomTop)
   }
+}
+
+/** 찾기 상자가 그릇 위끝에서 차지하는 높이(붙는 자리 top + 상자 높이) — 상자가 없으면 0. */
+function findCover(rail: HTMLElement | null): number {
+  const box = rail?.firstElementChild
+  if (!(box instanceof HTMLElement)) return 0
+  return (Number.parseFloat(getComputedStyle(box).top) || 0) + box.offsetHeight
 }
 
 export function DataTable(props: {
@@ -499,6 +508,7 @@ export function DataTable(props: {
   }, [headTip])
   const [searching, setSearching] = useState(query !== '')
   const scroller = useRef<HTMLDivElement>(null)
+  const findRail = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const [measured, setMeasured] = useState<Record<number, number>>({})
   const [indexWidth, setIndexWidth] = useState(() => glideAutoPx(0, []))
@@ -616,9 +626,9 @@ export function DataTable(props: {
     const element = scroller.current
     if (!target || !element) return
     const top = target.position * rowPx
-    // 내용 높이 표는 바깥 그릇들을 굴려 그 줄을 보인다(자기 칸은 세로로 구르지 않는다).
+    // 내용 높이 표는 바깥 그릇들을 굴려 그 줄을 보인다(자기 칸은 세로로 구르지 않는다). 찾기 상자는 그릇 위끝에 붙어 있으므로 그 몫을 비운다.
     if (!ownScroll) {
-      revealBand(element, headPx + top, rowPx)
+      revealBand(element, headPx + top, rowPx, findCover(findRail.current))
       return
     }
     const room = element.clientHeight - headPx
@@ -748,32 +758,36 @@ export function DataTable(props: {
         ) : null}
       </div>
       {searching ? (
-        <FindBox
-          query={query}
-          count={query.trim() ? hits.length : null}
-          dataKey={`${screen}_${name}_find`}
-          onQuery={(text) => {
-            setQuery(text)
-            setHit(-1)
-          }}
-          onStep={go}
-          onClose={() => {
-            setQuery('')
-            setSearching(false)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              // 찾기만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다.
-              event.preventDefault()
-              event.stopPropagation()
+        // 찾기 상자 자리 — 표 칸 전체를 덮는 누름 없는 띠. 내용 높이 표(data-stick)는 바깥 그릇이 표를 굴려도 상자가 보이는 표 띠 위끝에
+        // 붙어 남는다(찾기 이동 뒤에도 결과 수 · ↑↓ · 닫기가 보이고, 글을 더 쳐도 입력 칸을 보이려고 그릇이 되굴지 않는다 — screens.css).
+        <div className="capa-find-rail" ref={findRail} data-stick={ownScroll ? undefined : ''}>
+          <FindBox
+            query={query}
+            count={query.trim() ? hits.length : null}
+            dataKey={`${screen}_${name}_find`}
+            onQuery={(text) => {
+              setQuery(text)
+              setHit(-1)
+            }}
+            onStep={go}
+            onClose={() => {
               setQuery('')
               setSearching(false)
-            } else if (event.key === 'Enter') {
-              event.preventDefault()
-              go(event.shiftKey ? -1 : 1)
-            }
-          }}
-        />
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                // 찾기만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다.
+                event.preventDefault()
+                event.stopPropagation()
+                setQuery('')
+                setSearching(false)
+              } else if (event.key === 'Enter') {
+                event.preventDefault()
+                go(event.shiftKey ? -1 : 1)
+              }
+            }}
+          />
+        </div>
       ) : null}
       <div
         className="capa-table-scroll"
