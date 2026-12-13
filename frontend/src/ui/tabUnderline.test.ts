@@ -1,4 +1,4 @@
-// Purpose: 탭 줄 넷(Admin · 부하 환산 · 시나리오 관리 · 산출 결과)의 고른 표시가 지금 st.tabs 처럼 아래 선 위에 같은 두께(2px)로 겹치는지 서식 소스로 지킨다.
+// Purpose: 탭 줄 여섯(Admin · 부하 환산 · 시나리오 관리 · 산출 결과 · 가용설비 현황 · HOME 설정)의 고른 표시가 지금 st.tabs 처럼 아래 선 위에 같은 두께(2px)로 겹치는지 서식 소스로 지킨다.
 import { describe, expect, it } from 'vitest'
 
 // 저장소 파일은 node fs 로 읽는다(시험에서만 — 이 파일 경로에서 frontend/src 뿌리를 센다).
@@ -26,6 +26,8 @@ const BARS: [string, string, string][] = [
   ['screens/load_conversion/load_conversion.css', '.capa-st-tabs', '.capa-st-tab'],
   ['ui/stlike/stlike.css', '.stl-tabs', '.stl-tab'],
   ['screens/calculation_result/calc.css', '.calc-tabs', '.calc-tab'],
+  ['screens/available_equipment_status/equipment.css', '.eq-tabs', '.eq-tab'],
+  ['screens/home_settings/settings.css', '.hs-tabs', '.hs-tab'],
 ]
 
 describe('탭 줄 고른 표시(지금 st.tabs — 아래 선 위에 같은 두께로 겹침)', () => {

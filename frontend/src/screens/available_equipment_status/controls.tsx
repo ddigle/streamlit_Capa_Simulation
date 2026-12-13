@@ -113,15 +113,30 @@ export function MultiSelect(props: {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const box = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLButtonElement>(null)
   const listId = useId()
   useEffect(() => {
     if (!open) return
     const close = (event: MouseEvent) => {
       if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
     }
+    // 목록이 열린 동안 칸 안 Esc 는 목록만 닫는다(지금 st.multiselect — 둘레 판 · 팝업은 그대로, 다음 Esc 가 판을 닫는다). 키를 막아
+    // 둘레 손 팝오버(창에서 듣는다 — 문서가 먼저) · 팝업(<dialog>)으로 번지지 않는다. 목록 안 초점은 칸 단추로 돌린다(목록이 걷히며
+    // 초점을 잃지 않게).
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !box.current?.contains(document.activeElement)) return
+      event.preventDefault()
+      const inList = Boolean(document.getElementById(listId)?.contains(document.activeElement))
+      setOpen(false)
+      if (inList) field.current?.focus()
+    }
     document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, listId])
   const labelOf = new Map(props.options.map((option) => [option.value, option.label]))
   const wanted = query.trim().toLocaleLowerCase('ko')
   const shown = props.options.filter((option) => !wanted || option.label.toLocaleLowerCase('ko').includes(wanted))
@@ -135,6 +150,7 @@ export function MultiSelect(props: {
         {props.help ? <Help text={props.help} /> : null}
       </span>
       <button
+        ref={field}
         type="button"
         className="eq-multi-field"
         aria-expanded={open}
