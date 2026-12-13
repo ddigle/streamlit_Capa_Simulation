@@ -130,6 +130,19 @@ describe('Space 저장 줄', () => {
     expect(onApply).toHaveBeenCalledTimes(1)
   })
 
+  it('칸에 막힌 값을 친 채여도 칸이 열린 동안은 「적용」 이 선다 — 한 번 누르면 칸 확정과 적용을 함께 하고, 섬이 막힌 까닭을 알리면 그 까닭으로 잠긴다(D6-BULK ③ 가)', () => {
+    const onApply = vi.fn<() => void>()
+    const blocked = { ...EDITS, changed: 1, applyLock: '「호기 정보」 막힌 칸 1개', resetLock: '' }
+    const view = show({ summary: IDLE, edits: { ...blocked, cell: true }, onApply })
+    expect(pressable(view, 'capa-space-apply').disabled).toBe(false)
+    fireEvent.click(pressable(view, 'capa-space-apply'))
+    expect(onApply).toHaveBeenCalledTimes(1)
+    // 누름이 칸을 확정해 섬이 칸을 닫고 막힌 까닭을 알린다 — 「적용」 이 잠기고 풍선이 까닭이다(섬도 잠긴 숨은 단추를 누르지 않는다).
+    view.again({ summary: IDLE, edits: blocked, onApply })
+    expect(pressable(view, 'capa-space-apply').disabled).toBe(true)
+    expect(onApply).toHaveBeenCalledTimes(1)
+  })
+
   it('「버리기 ▾」 — 편집 중에는 「적용 전」 편집 취소 · 「저장 전」 모두 버리기, 누르면 메뉴가 닫힌다', () => {
     const onCancel = vi.fn<() => void>()
     const onDiscard = vi.fn<(scope: 'all' | 'fab' | 'layout' | 'layout_latest') => void>()
