@@ -955,11 +955,14 @@ export function DataTable(props: {
       ref={dialog}
       className="capa-table-dialog"
       aria-label={full ? `${props.label || name} ${FULL_LABEL}` : undefined}
+      // close · cancel 은 React 나무를 따라 바깥 팝업으로 번진다 — 표 전체 화면을 닫은 일이 그 표를 품은 팝업까지 닫지 않게 여기서 멈춘다.
       onCancel={(event) => {
+        event.stopPropagation()
         event.preventDefault()
         setFull(false)
       }}
-      onClose={() => {
+      onClose={(event) => {
+        event.stopPropagation()
         if (full) setFull(false)
       }}
     >

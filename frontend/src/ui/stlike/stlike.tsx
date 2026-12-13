@@ -336,8 +336,13 @@ export function Dialog(props: {
       aria-labelledby={titleId}
       data-key={props.name}
       style={{ width: dialogWidth(props.width ?? 'medium') }}
-      onClose={props.onClose}
+      // 안쪽 <dialog>(표 전체 화면 · 기간 판)의 close · cancel 은 브라우저에서는 번지지 않지만 React 나무를 따라 이리로 올라온다 — 이 팝업
+      // 자신의 것만 받는다(안쪽을 닫았는데 바깥 팝업까지 닫히지 않게). 안쪽 cancel 의 기본 동작도 막지 않는다.
+      onClose={(event) => {
+        if (event.target === event.currentTarget) props.onClose()
+      }}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         props.onClose()
       }}
