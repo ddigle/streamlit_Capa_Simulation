@@ -72,6 +72,8 @@ function measureIndexWidth(cells: readonly Cell[], element: HTMLTableElement | n
 const SEARCH_LABEL = '찾기'
 const CSV_LABEL = 'CSV 내려받기'
 const FULL_LABEL = '전체 화면'
+// 머리 줄 페이지 붙임을 켜지 않은 표 — 굴림 거리를 재지 않는다(pageHead 를 켠 표만).
+const NO_BOX = { current: null }
 const FULL_EXIT_LABEL = '전체 화면 닫기'
 /** 지금 st.dataframe 막대 맨 앞 「Show/hide columns」 · 그 판 맨 위 「Select all」. */
 const COLUMNS_LABEL = '칸 보이기 · 숨기기'
@@ -537,7 +539,7 @@ export function DataTable(props: {
   const ownScroll = maxHeight !== undefined || full
   const pageRows = usePageRows(scroller, virtual && !ownScroll, headPx, rowPx)
   const pageHead = Boolean(props.pageHead) && !ownScroll
-  usePageHead(scroller, ':scope > table > thead', [pageHead])
+  usePageHead(pageHead ? scroller : NO_BOX, ':scope > table > thead', [pageHead])
   // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
   const slice = !virtual
     ? { start: 0, end: order.length }
