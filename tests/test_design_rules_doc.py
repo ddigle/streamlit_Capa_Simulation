@@ -4751,6 +4751,7 @@ def test_the_morning_board_joins_the_rules_in_v1_61() -> None:
     assert "React 판은 변경 칩과 이 칩 사이에 VOC" in rows["「공지」 칩"]
     assert "React 판은 변경 칩과 「공지」 칩 사이에 VOC" in rows["「정본 아님」 표지"]
     assert "본문의 50%(760 까지" in rows["옆 패널 폭 상한"]
+    assert "안쪽 여백 위 8 · 좌우 12 · 아래 16" in rows["옆 패널 폭 상한"]
     assert "480 · 720 · 1120, 아주 큰 것은 창 폭 95%" in rows["팝업 폭"]
     # 그 줄을 가리키는 UI-CON-04 도 셋 + 아주 큰 것(「세 폭」 이 아님).
     con04 = rules["UI-CON-04"].text
@@ -4817,9 +4818,10 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
     assert "검수 전" not in rows["Admin 좁은 제목 줄"]
     assert "React 판 HOME 라벨 칸은 200px" in rows["부품 이름표"]
     assert "MB-CHART2 ④ 가" in rows["부품 이름표"]
-    # ㉞ 의 줄 목록 칸은 저장자(바뀐 칸 수는 서버에 없는 값).
+    # ㉞ 의 줄 목록 칸은 저장자(바뀐 칸 수는 서버에 없는 값) — 덧 표 문장의 받침도 ㉞.
     lay09 = rules["UI-LAY-09"]
     assert "시각 · 리비전 · 저장자 같은" in lay09.text and "바뀐 칸 수" not in lay09.text
+    assert "답 밖 ㉞" in lay09.fields["근거"][0]
     dat03 = rules["UI-DAT-03"]
     assert "고정 100% 점선 하나" in dat03.fields["예외"][0]
     assert "MB-CHART1 ① ② 가" in dat03.fields["근거"][0]
