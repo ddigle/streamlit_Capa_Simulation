@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markTableCsv } from '../api/client.ts'
 import type { TableBlock } from '../api/types.ts'
 import { blockPointer, DataTable } from './DataTable.tsx'
+import { Popover } from './stlike/stlike.tsx'
 
 const TABLE: TableBlock = {
   columns: [
@@ -133,6 +134,25 @@ describe('읽기 표 도구 막대', () => {
       // 전체 화면 안이면 전체 화면은 남는다(판 Esc 가 전체 화면 닫기로 번지지 않음).
       expect([full, Boolean(view.queryByLabelText('전체 화면 닫기'))]).toEqual([full, full])
     }
+  })
+
+  it('팝오버 판 안 읽기 표(전체 화면 없음) — 칸 판을 열고 판 자체에서 누른 Esc 는 칸 판만 닫고 둘레 판은 남는다', () => {
+    const view = render(
+      <Popover label="보유 공정">
+        <DataTable screen="s" name="host" table={TABLE} csv={null} fullscreen={false} />
+      </Popover>,
+    )
+    fireEvent.click(view.getByRole('button', { name: '보유 공정' }))
+    const toggle = view.getByLabelText('칸 보이기 · 숨기기')
+    toggle.focus()
+    fireEvent.click(toggle)
+    const menu = view.container.querySelector('.capa-table-pick-menu') as HTMLElement
+    expect(document.activeElement).toBe(menu)
+    expect(fireEvent.keyDown(menu, { key: 'Escape' })).toBe(false)
+    expect(view.container.querySelector('.capa-table-pick-menu')).toBeNull()
+    expect(document.activeElement).toBe(toggle)
+    // 둘레 판(보유 공정)은 열린 채 — 읽기 표가 남아 있다.
+    expect(view.getByLabelText('칸 보이기 · 숨기기')).toBe(toggle)
   })
 
   it('「(index)」 — 처음은 꺼져 「모두 고르기」 가 일부, 켜면 앞에 색인 칸(줄 차례 · 덩이가 실은 색인)이 서고 정렬 · 내려받기(index=1)에 든다(지금 판)', async () => {

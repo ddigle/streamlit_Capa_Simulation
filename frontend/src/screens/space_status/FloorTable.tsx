@@ -370,7 +370,15 @@ export function FloorTableView(props: {
               {/* 숨긴 칸 수(색인 칸 뺌 — 공용 읽기 표 off.size 와 같은 셈, 숨긴 것이 없으면 수 없음 — grid-21). */}
               <ToolButton ref={pickToggle} label={COLUMNS_LABEL} icon="visibility" count={hidden.length} expanded={picking} onClick={() => setPicking((on) => !on)} onKeyDown={pickEscape} />
               {picking ? (
-                <fieldset ref={pickMenu} className="capa-table-pick-menu" tabIndex={-1} aria-label={COLUMNS_LABEL}>
+                // 판 자체는 열 때 초점이 서는 자리(tabIndex -1 — 지금 st.dataframe 칸 판)라 그 Esc 도 판만 닫는다(칸 줄 Esc 는 줄이 받음).
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+                <fieldset
+                  ref={pickMenu}
+                  className="capa-table-pick-menu"
+                  tabIndex={-1}
+                  aria-label={COLUMNS_LABEL}
+                  onKeyDown={(event) => event.target === event.currentTarget && pickEscape(event)}
+                >
                   <div className="capa-table-pick-list">
                     <PickRow
                       label={ALL_COLUMNS_LABEL}

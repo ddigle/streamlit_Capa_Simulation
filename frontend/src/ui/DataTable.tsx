@@ -699,7 +699,17 @@ export function DataTable(props: {
               onKeyDown={pickEscape}
             />
             {picking ? (
-              <fieldset ref={pickMenu} className="capa-table-pick-menu" tabIndex={-1} aria-label={COLUMNS_LABEL} data-key={`${screen}_${name}_columns_menu`}>
+              // 판 자체는 열 때 초점이 서는 자리(tabIndex -1 — 지금 st.dataframe 칸 판)라 그 Esc 도 판만 닫는다(칸 줄 Esc 는 줄이 받음) — 둘레
+              // 판 · 전체 화면으로 번지지 않는다.
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+              <fieldset
+                ref={pickMenu}
+                className="capa-table-pick-menu"
+                tabIndex={-1}
+                aria-label={COLUMNS_LABEL}
+                data-key={`${screen}_${name}_columns_menu`}
+                onKeyDown={(event) => event.target === event.currentTarget && pickEscape(event)}
+              >
                 <div className="capa-table-pick-list">
                   <PickRow
                     label={ALL_COLUMNS_LABEL}
