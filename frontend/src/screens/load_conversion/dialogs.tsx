@@ -1,6 +1,6 @@
 // Purpose: 생산 계획 팝업 둘 — 「Excel 붙여넣기 · PKG PLAN/수율」(large — 글 칸 · 적용 단추(빈 동안 잠금 + 까닭 풍선) · 오른쪽 「CSV 양식 다운로드」)와 「가상 제품 등록」(medium — 버려질 편집 값 줄 · 기준 제품 · 제품정보 · Stack · 등록 · 이 편집본에서 등록한 목록).
 // 거부 글은 창 안에 그리지 않고 알림창 · Alarm 으로 낸다(지금 refuse_paste). 한 번에 하나 · Esc · 바깥 누름으로 닫힌다.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help } from '../../ui/Tip.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
@@ -47,6 +47,8 @@ export function Modal(props: {
 }) {
   // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
   const dialog = useModal(true)
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   return (
     // 바깥(배경) 누름으로 닫는다(st.dialog 와 같다 — MODAL_PROPS) — 키보드는 Esc 가 닫는다(dialog 기본).
     <dialog
@@ -54,12 +56,12 @@ export function Modal(props: {
       className="capa-st-dialog"
       data-size={props.size}
       data-key={props.dataKey}
-      aria-label={props.title}
+      aria-labelledby={titleId}
       onClose={props.onClose}
       {...MODAL_PROPS}
     >
       <header className="capa-st-dialog-head">
-        <h2>{props.title}</h2>
+        <h2 id={titleId}>{props.title}</h2>
         <button type="button" className="capa-st-dialog-close" aria-label={props.closeLabel} onClick={() => dialog.current?.close()}>
           <Icon name="close" />
         </button>

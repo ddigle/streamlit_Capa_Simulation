@@ -3,7 +3,8 @@
 // (지금 표 도구 막대 찾기 — glide). 찾기 · 정렬 · 표 안 스크롤은 화면 값 칸에 두어 탭을 다녀와도 남는다.
 // CSV 는 서버가 지은 줄을 지금 정렬 차례로 잇는다(`csv` — 서버 창구 /tables/csv 가 그 화면 값 창구를 같은 머리로 다시 불러 원본
 // 프레임을 잡는다, 등급도 서버가 본다). 빈 표(줄 0)는 전체 화면만, 팝오버 · 창 안 표는 전체 화면이 없다(지금 Streamlit 과 같다).
-// 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6).
+// 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6). 높이 상한 표는 자기 칸 스크롤로,
+// 내용 높이 표는 창에 든 표 띠로 줄을 고른다(바깥 그릇이 굴러도 끝 줄까지 그린다).
 // 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 표본 줄(첫 아홉 + 끝 — 튀는 값 뺌) 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref, type RefObject } from 'react'
@@ -22,6 +23,7 @@ import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, inde
 export const VIRTUAL_FROM = 200
 const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — static_capa 표 높이 시험)
 const HEADER_PX = 32 // 지금 glide 머리 줄(칸 선 포함 — 두 앱 그림 잰 값)
+const SQUEEZE_PX = 4 // 헛 막대로 보는 넘침 상한(px) — 이 이하 넘침은 막대만 서고 굴릴 것이 없어 표 폭 · 높이 상한을 맞춘다
 // Streamlit 칸 폭 기준(small 75 · medium 200 · large 400px) — 남는 표 폭은 칸마다 같은 몫으로 더한다(glide grow — columnShares).
 const WIDTH_PX = { small: 75, medium: 200, large: 400 } as const
 /** 칸 기준 폭 — 잰 자동 폭이 있으면 그것, 다음은 수 폭(px), 없으면 Streamlit 칸 갈래 폭. */
@@ -348,6 +350,57 @@ function rowLinkProps(
   }
 }
 
+/** 내용 높이 표의 그릴 줄 띠 — 창 위끝이 표 몸(머리 아래) 안으로 내려간 거리(줄 높이 단위로 접음)와 창 높이. 실제로 구르는 바깥
+ *  그릇이 몇 겹이든 보이는 줄은 창 안에 있으므로, 어느 그릇이 굴러도(창의 잡기 단계 scroll) · 창 · 표 크기가 바뀌어도 다시 잰다.
+ *  숨은 탭(넓이 0)은 재지 않는다. 같은 줄이면 값이 그대로라 다시 그리지 않는다. */
+function usePageRows(scroller: RefObject<HTMLDivElement | null>, on: boolean, headPx: number, rowPx: number): { top: number; view: number } {
+  const [top, setTop] = useState(0)
+  const [view, setView] = useState(() => (typeof window === 'undefined' ? 0 : window.innerHeight))
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!on || !element) return
+    const read = () => {
+      const box = element.getBoundingClientRect()
+      if (box.width === 0 && box.height === 0) return
+      setTop(Math.floor(Math.max(0, -(box.top + headPx)) / rowPx) * rowPx)
+      setView(window.innerHeight)
+    }
+    read()
+    window.addEventListener('scroll', read, { capture: true, passive: true })
+    window.addEventListener('resize', read)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read)
+    observer?.observe(element)
+    return () => {
+      window.removeEventListener('scroll', read, { capture: true })
+      window.removeEventListener('resize', read)
+      observer?.disconnect()
+    }
+  }, [scroller, on, headPx, rowPx])
+  return { top: on ? top : 0, view }
+}
+
+/** 표 칸 안 세로 띠(`top` — 칸 위끝에서 px, 높이 `height`)가 보이도록 바깥 스크롤 그릇을 안쪽부터 차례로 가장 적게 굴린다
+ *  (scrollIntoView block 'nearest' 와 같은 셈 — 그 줄이 아직 그려지지 않았어도 된다). `clear` 는 그릇 위끝에서 비워 둘 높이(그릇 위끝에
+ *  붙은 찾기 상자 몫 — 위로 옮긴 줄이 상자 밑에 숨지 않게). */
+function revealBand(element: HTMLElement, top: number, height: number, clear: number): void {
+  for (let owner = element.parentElement; owner; owner = owner.parentElement) {
+    const style = getComputedStyle(owner)
+    if (!/(auto|scroll|overlay)/.test(style.overflowY) || owner.scrollHeight <= owner.clientHeight) continue
+    const room = owner.getBoundingClientRect()
+    const roomTop = room.top + clear
+    const bandTop = element.getBoundingClientRect().top + top
+    if (bandTop < roomTop) owner.scrollTop -= roomTop - bandTop
+    else if (bandTop + height > room.bottom) owner.scrollTop += Math.min(bandTop + height - room.bottom, bandTop - roomTop)
+  }
+}
+
+/** 찾기 상자가 그릇 위끝에서 차지하는 높이(붙는 자리 top + 상자 높이) — 상자가 없으면 0. */
+function findCover(rail: HTMLElement | null): number {
+  const box = rail?.firstElementChild
+  if (!(box instanceof HTMLElement)) return 0
+  return (Number.parseFloat(getComputedStyle(box).top) || 0) + box.offsetHeight
+}
+
 export function DataTable(props: {
   screen: string
   name: string
@@ -455,6 +508,7 @@ export function DataTable(props: {
   }, [headTip])
   const [searching, setSearching] = useState(query !== '')
   const scroller = useRef<HTMLDivElement>(null)
+  const findRail = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const [measured, setMeasured] = useState<Record<number, number>>({})
   const [indexWidth, setIndexWidth] = useState(() => glideAutoPx(0, []))
@@ -471,10 +525,16 @@ export function DataTable(props: {
   const current = hits[hit] ?? hits[0]
   const virtual = order.length > VIRTUAL_FROM
   const maxHeight = table.height === 'content' ? undefined : table.height
+  // 내용 높이 표(높이 상한 없음 · 전체 화면 밖)는 자기 칸이 세로로 구르지 않는다 — 구르는 것은 바깥 그릇(본문 · 오른쪽 칸 · 팝업)이라
+  // 자기 scrollTop 은 늘 0 이다. 그 표는 창(viewport)에 든 표 몸 띠로 그릴 줄을 고른다(pageRows).
+  const ownScroll = maxHeight !== undefined || full
+  const pageRows = usePageRows(scroller, virtual && !ownScroll, headPx, rowPx)
   // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
-  const slice = virtual
-    ? rowWindow(order.length, scrollTop, (full && viewport ? viewport : (maxHeight ?? 560)) - headPx, rowPx)
-    : { start: 0, end: order.length }
+  const slice = !virtual
+    ? { start: 0, end: order.length }
+    : ownScroll
+      ? rowWindow(order.length, scrollTop, (full && viewport ? viewport : (maxHeight ?? 560)) - headPx, rowPx)
+      : rowWindow(order.length, pageRows.top, pageRows.view, rowPx)
   const empty = table.rows.length === 0
 
   // 보일 때마다(처음 · <Activity> 로 다시 보일 때) 적어 둔 표 안 스크롤로 되돌린다.
@@ -518,6 +578,18 @@ export function DataTable(props: {
     return () => observer.disconnect()
   }, [])
 
+  // 높이 상한 표가 상한보다 SQUEEZE_PX 이하로만 길면(줄 수가 상한에 걸친 꼴 — 막대만 서고 굴릴 것이 없다) 상한을 그만큼 늘린다
+  // (헛 막대 — UI-PRF-03). 상한 · 줄 수 · 표 칸 폭이 바뀌면 다시 잰다.
+  const [grow, setGrow] = useState({ key: '', px: 0 })
+  const growKey = `${maxHeight}:${order.length}:${headPx}:${rowPx}:${boxWidth}`
+  const growPx = grow.key === growKey ? grow.px : 0
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!element || maxHeight === undefined || full || virtual) return
+    const over = element.scrollHeight - element.clientHeight
+    if (over > 0 && growPx + over <= SQUEEZE_PX) setGrow({ key: growKey, px: growPx + over })
+  }, [maxHeight, full, virtual, growKey, growPx])
+
   // 전체 화면 — 표를 싼 <dialog> 를 showModal()(top layer — 머리 띠 · 사이드바에 묻히지 않고 바깥은 inert, 편집 그리드와 같은 길).
   // 표는 제자리 그대로라 찾기 · 정렬 · 스크롤이 남는다. Esc(cancel) · 닫힘은 같은 길로 접는다.
   // 초점은 열면 팝업 칸(dialog), 닫으면 「전체 화면」 단추로 돌린다(shell-17 fullscreen-trap (나) — 결정 9 의 「문서로 빠짐」 에서 벗어남).
@@ -554,6 +626,11 @@ export function DataTable(props: {
     const element = scroller.current
     if (!target || !element) return
     const top = target.position * rowPx
+    // 내용 높이 표는 바깥 그릇들을 굴려 그 줄을 보인다(자기 칸은 세로로 구르지 않는다). 찾기 상자는 그릇 위끝에 붙어 있으므로 그 몫을 비운다.
+    if (!ownScroll) {
+      revealBand(element, headPx + top, rowPx, findCover(findRail.current))
+      return
+    }
     const room = element.clientHeight - headPx
     if (top < element.scrollTop) element.scrollTop = top
     else if (top + rowPx > element.scrollTop + room) element.scrollTop = top + rowPx - room
@@ -566,7 +643,10 @@ export function DataTable(props: {
   const shownIndex = table.columns.flatMap((_, index) => (off.has(index) ? [] : [index]))
   const basePx = table.columns.map((item, index) => (off.has(index) ? 0 : columnPx(item, measured[index])))
   const indexPx = indexShown ? indexWidth : 0
-  const minWidth = basePx.reduce((sum, width) => sum + width, 0) + indexPx
+  const baseWidth = basePx.reduce((sum, width) => sum + width, 0) + indexPx
+  // 막대만 서는 가로 넘침(칸 기준 폭 합이 표 칸 안 폭보다 SQUEEZE_PX 이하로 넓음 — 오른쪽 칸 300px 에 75px 칸 넷이면 테두리 몫 2px)은
+  // 표를 칸 안 폭에 맞춰 칸마다 같은 비로 조금 줄인다(헛 막대 — UI-PRF-03). 더 넓으면 그대로 가로로 민다.
+  const minWidth = boxWidth > 0 && baseWidth > boxWidth && baseWidth - boxWidth <= SQUEEZE_PX ? boxWidth : baseWidth
   const allShares = columnShares(
     [...(indexShown ? [indexPx] : []), ...shownIndex.map((index) => basePx[index] ?? 0)],
     boxWidth,
@@ -584,7 +664,7 @@ export function DataTable(props: {
     [table.rows, barIndex],
   )
   // 전체 화면에서는 높이 상한 없이 창을 채운다(CSS).
-  const style: CSSProperties = maxHeight && !full ? { maxHeight } : {}
+  const style: CSSProperties = maxHeight && !full ? { maxHeight: maxHeight + growPx } : {}
 
   const body = (
     <div
@@ -678,32 +758,36 @@ export function DataTable(props: {
         ) : null}
       </div>
       {searching ? (
-        <FindBox
-          query={query}
-          count={query.trim() ? hits.length : null}
-          dataKey={`${screen}_${name}_find`}
-          onQuery={(text) => {
-            setQuery(text)
-            setHit(-1)
-          }}
-          onStep={go}
-          onClose={() => {
-            setQuery('')
-            setSearching(false)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              // 찾기만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다.
-              event.preventDefault()
-              event.stopPropagation()
+        // 찾기 상자 자리 — 표 칸 전체를 덮는 누름 없는 띠. 내용 높이 표(data-stick)는 바깥 그릇이 표를 굴려도 상자가 보이는 표 띠 위끝에
+        // 붙어 남는다(찾기 이동 뒤에도 결과 수 · ↑↓ · 닫기가 보이고, 글을 더 쳐도 입력 칸을 보이려고 그릇이 되굴지 않는다 — screens.css).
+        <div className="capa-find-rail" ref={findRail} data-stick={ownScroll ? undefined : ''}>
+          <FindBox
+            query={query}
+            count={query.trim() ? hits.length : null}
+            dataKey={`${screen}_${name}_find`}
+            onQuery={(text) => {
+              setQuery(text)
+              setHit(-1)
+            }}
+            onStep={go}
+            onClose={() => {
               setQuery('')
               setSearching(false)
-            } else if (event.key === 'Enter') {
-              event.preventDefault()
-              go(event.shiftKey ? -1 : 1)
-            }
-          }}
-        />
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                // 찾기만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다.
+                event.preventDefault()
+                event.stopPropagation()
+                setQuery('')
+                setSearching(false)
+              } else if (event.key === 'Enter') {
+                event.preventDefault()
+                go(event.shiftKey ? -1 : 1)
+              }
+            }}
+          />
+        </div>
       ) : null}
       <div
         className="capa-table-scroll"

@@ -524,7 +524,8 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-table td[data-current] {
   box-shadow: inset 0 0 0 1px var(--capa-accent);
 }
-/* 찾기 상자(FindBox — 지금 glide gdg-search-bar 잰 값, 머리말 FindBox.tsx). 표 그릇 왼쪽 위 기준 위 · 오른쪽 8px. */
+/* 찾기 상자(FindBox — 지금 glide gdg-search-bar 잰 값, 머리말 FindBox.tsx). 놓인 그릇(읽기 표는 찾기 자리 띠 · 로컬 편집 표는
+   .cg-root — 둘 다 표 상자와 같은 왼쪽 위) 기준 위 · 오른쪽 8px. */
 .capa-find {
   position: absolute;
   top: 8px;
@@ -543,6 +544,23 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   font-family: var(--st-font);
   font-size: var(--st-font-sizes-sm);
   line-height: 1.6;
+}
+/* 읽기 표(DataTable) 찾기 상자 자리 — 표 칸(.capa-table) 전체를 덮는 누름 없는 띠(상자만 누름을 받는다). 내용 높이 표(data-stick —
+   자기 칸이 세로로 구르지 않고 바깥 그릇이 표를 굴린다)는 상자를 띠 안 흐름에 세워 sticky 로 바깥 그릇 위끝 8px 에 붙인다 — 표가
+   조금이라도 보이는 동안 보이는 표 띠 위끝에 남고 표 끝에서는 띠(표) 아래끝에서 멈춘다. 쉬는 자리는 그대로 위 · 오른쪽 8px. */
+.capa-find-rail {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+.capa-find-rail > .capa-find {
+  pointer-events: auto;
+}
+.capa-find-rail[data-stick] > .capa-find {
+  position: sticky;
+  right: auto;
+  margin: 8px 8px 0 auto;
 }
 .capa-find-inner {
   display: flex;

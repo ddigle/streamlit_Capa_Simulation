@@ -31,11 +31,12 @@
      「저장 이력」 이 둘째 줄로 꺾인다. */
   /* 고르기 줄 ↔ 본문 틈은 Streamlit 세로 칸 틈 1rem(14px — 두 앱 잰 「고른 호기가 없습니다」 카드 y 249.5). 칸 높이 아래 끝은 지금
      side_panel 칸 높이(오른쪽 칸 min-height = max(360px, 100vh − 붙는 위 97px − 200px) + 고르기 줄 42px, 영역 안 여백 13px 둘 포함) —
-     빈 표에서도 영역이 창 아래까지 선다(1440×900 영역 높이 673 두 앱). */
+     빈 표에서도 영역이 창 아래까지 선다. 다만 영역 아래 끝은 본문 칸 아래 여백(40px) 위에서 멈춘다 — 지금 앱 값(1440×900 영역 673)
+     그대로면 본문이 4px 넘쳐 헛 막대가 서므로 4px 덜 둔다(1440×900 영역 669 — UI-PRF-03). */
   gap: 14px;
   flex: 0 0 calc(clamp(min(360px, 40%), var(--eqm-side-w, calc(30% - 28px)), min(760px, 60%)) + 15.4px);
   min-width: 0;
-  min-height: calc(max(360px, calc(100vh - 297px)) + 42px + 26px);
+  min-height: calc(max(360px, calc(100vh - 301px)) + 42px + 26px);
   padding: 14px 14px 14px 15.4px;
   border-left: var(--capa-bar-outline-width) solid var(--capa-border);
 }

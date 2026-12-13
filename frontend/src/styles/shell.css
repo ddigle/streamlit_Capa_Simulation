@@ -226,12 +226,16 @@ a.capa-button {
   --capa-toggle-knob: var(--st-sidebar-background-color);
   /* 사이드바 안 secondary 단추 바탕은 사이드바 값(지금 Streamlit 사이드바 테마 — 공용 토큰 R1). */
   --st-button-background-color: var(--st-sidebar-button-background-color);
+  /* 위치 기준 — 안의 absolute 요소(토글 · 체크의 1px 숨은 입력 · 읽기 도구용 숨은 글)가 사이드바 스크롤 그릇 밖으로 새어
+     문서(html)를 늘리지 않게 그릇 안에 가둔다(UI-PRF-03). 휠도 끝에서 바깥으로 넘기지 않는다. */
+  position: relative;
   display: flex;
   flex-direction: column;
   /* 세로 자리는 지금 사이드바 실측(14px 바탕): 칸 사이 틈 = 세로 블록 틈 0.42rem(5.88px), 브랜드 줄 위 9.3px. */
   gap: 0.42rem;
   font-size: var(--st-font-sizes-sm);
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 9.3px var(--shell-gutter) 0;
   background: var(--st-sidebar-background-color);
   color: var(--st-sidebar-text-color);
@@ -1021,6 +1025,8 @@ a.capa-button {
   position: absolute;
   inset: 0;
   overflow: auto;
+  /* 본문 끝에서 굴린 휠을 문서로 넘기지 않는다(머리 띠 · 탭 줄 · 사이드바는 늘 제자리 — UI-PRF-03). */
+  overscroll-behavior: contain;
   padding: 1rem 1.25rem 40px;
   font-size: var(--st-font-sizes-sm);
 }

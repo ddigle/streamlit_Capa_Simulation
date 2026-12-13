@@ -2,7 +2,7 @@
 // 한 번에 하나 · Esc · 가림막 누름으로 닫힘(공용 팝업 거동 — ui/modal.ts). 따라하기 가이드 옆 창의 「설정 사전」 이 누르는 숨은 단추
 // (GuideSettingsTrigger)도 여기 둔다. 다시 열면 그 화면에서 마지막으로 굴린 자리부터 — 굴림 칸은 대화상자 자신(머리도 함께 구름 —
 // popup-head (가))이고 화면마다 이 탭 저장소(sessionStorage)에 둔다, 못 읽으면 맨 위(개편 shell-20 · UI-STA-04).
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useGuide } from '../api/queries.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { GuideTree } from '../ui/GuideTree.tsx'
@@ -46,6 +46,8 @@ export function GuideDialog(props: { screen: string | null; onClose: () => void 
   const guide = useGuide(props.screen)
   // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
   const dialog = useModal(Boolean(props.screen))
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   // 글 나무를 그린 뒤 되살린 화면 — 되살리기 전에는 굴림을 적지 않는다(빈 대화상자 · 다른 화면 글의 자리를 덮어쓰지 않게).
   const restored = useRef<string | null>(null)
   const ready = Boolean(props.screen && guide.data)
@@ -72,9 +74,16 @@ export function GuideDialog(props: { screen: string | null; onClose: () => void 
     return () => node.removeEventListener('scroll', onScroll)
   }, [dialog, props.screen])
   return (
-    <dialog ref={dialog} className="capa-dialog capa-dialog-st capa-dialog-sthead capa-guide-dialog" data-key="page_guide_body" onClose={props.onClose} {...MODAL_PROPS}>
+    <dialog
+      ref={dialog}
+      className="capa-dialog capa-dialog-st capa-dialog-sthead capa-guide-dialog"
+      data-key="page_guide_body"
+      aria-labelledby={titleId}
+      onClose={props.onClose}
+      {...MODAL_PROPS}
+    >
       <header className="capa-dialog-head">
-        <h2>{guide.data?.heading ?? SHELL_TEXT.guide}</h2>
+        <h2 id={titleId}>{guide.data?.heading ?? SHELL_TEXT.guide}</h2>
         <button type="button" className="capa-dialog-close" aria-label={SHELL_TEXT.close} onClick={props.onClose}>
           <Icon name="close" />
         </button>

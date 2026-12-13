@@ -19,6 +19,8 @@
   gap: 1rem;
   border-bottom: 2px solid var(--capa-border);
   overflow-x: auto;
+  /* 탭이 아래 선에 겹치는 몫(margin-bottom 음수)이 세로 넘침으로 잡혀 1 ~ 2px 헛 막대가 서지 않게 세로는 자른다(가로 넘침만 굴림 — UI-PRF-03). */
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 /* 지금 st.tabs 탭 한 칸 — 높이 35px(2.5rem) · 글 줄 19.6px 가운데(1440 창 탭 줄 102.5 → 137.5, 글 110.2). */

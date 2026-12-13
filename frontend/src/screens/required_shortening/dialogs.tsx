@@ -2,7 +2,7 @@
 // 쓰기는 서버 창구로 보내고(결정 1 — 지금 저장소 함수), 결과 글 · 알림은 서버가 지은 것을 그린다(결정 4).
 // 겹친 저장 대조 값(그 주에서 본 일수 · 본 목표 version)은 팝업을 열 때 · 주차를 고를 때 · 쓴 뒤에만 잡는다 —
 // 뒤에서 다시 받은 값으로 바꾸지 않는다(남의 저장을 옛 값으로 덮지 않게 — 지금 `_seen_days` · `_seen_goal_version`).
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import { ForeignAnswerError, LostAnswerError } from '../../api/lostAnswer.ts'
 import type { AlertNote } from '../../api/types.ts'
@@ -70,6 +70,8 @@ export function Modal(props: {
 }) {
   // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
   const dialog = useModal(props.open)
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   return (
     <dialog
       ref={dialog}
@@ -85,16 +87,17 @@ export function Modal(props: {
                 { width: 'min(750px, calc(100vw - 28px))' }
               : undefined
       }
+      aria-labelledby={titleId}
       onClose={props.onClose}
       {...MODAL_PROPS}
     >
       <header className="capa-dialog-head">
-        <h2 className="shk-row-inline">
+        <h2 id={titleId} className="shk-row-inline">
           <Icon name={props.icon} />
           {props.title}
         </h2>
         <button type="button" className="capa-button" aria-label="닫기" onClick={props.onClose}>
-          ×
+          <Icon name="close" />
         </button>
       </header>
       <div className="capa-dialog-body">{props.open ? props.children : null}</div>

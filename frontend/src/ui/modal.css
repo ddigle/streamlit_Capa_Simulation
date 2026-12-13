@@ -2,3 +2,7 @@
 dialog[tabindex='-1']:modal:focus {
   outline: none;
 }
+/* 팝업 끝에서 굴린 휠은 뒤 화면 · 문서로 넘기지 않는다(UI-PRF-03). */
+dialog:modal {
+  overscroll-behavior: contain;
+}

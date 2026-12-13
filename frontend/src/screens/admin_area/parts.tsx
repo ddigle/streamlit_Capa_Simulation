@@ -142,13 +142,15 @@ export function Dialog(props: {
 }) {
   // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
   const ref = useModal(true)
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   return (
     <dialog
       ref={ref}
       className="adm-dialog"
       data-wide={props.wide || undefined}
       data-size={props.size}
-      aria-label={props.title}
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()
         props.onClose()
@@ -157,7 +159,7 @@ export function Dialog(props: {
       {...MODAL_PROPS}
     >
       <div className="adm-dialog-head">
-        <h2>{props.title}</h2>
+        <h2 id={titleId}>{props.title}</h2>
         {props.actions ? <div className="adm-dialog-actions">{props.actions}</div> : null}
         <button type="button" className="adm-dialog-close" aria-label="닫기" onClick={props.onClose}>
           <Icon name="close" />

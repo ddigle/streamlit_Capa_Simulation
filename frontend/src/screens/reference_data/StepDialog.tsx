@@ -2,7 +2,7 @@
 // 버려질 편집 값 줄 → 작업 고르기(STEP 추가 · STEP 삭제) → 경로 고르기 →
 // 수요 변형 수 값 줄 → (추가: 신규 MCP_SEQ · 신규 STEP_SEQ / 삭제: 확인 체크) → 일괄 단추. 거부는 창 안 오류 상자(지금 st.error).
 // 값은 경로 키이고 글자만 표시명이다(서버가 지은 고를 목록 그대로).
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -32,6 +32,8 @@ export function StepDialog(props: {
   const { texts, routes } = props
   // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
   const dialog = useModal(true)
+  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
+  const titleId = useId()
   const [mode, setMode] = useState<'add' | 'delete'>('add')
   const [routeId, setRouteId] = useState(routes[0]?.id ?? '')
   const [mcp, setMcp] = useState('')
@@ -63,11 +65,11 @@ export function StepDialog(props: {
   }
 
   return (
-    <dialog ref={dialog} className="capa-dialog capa-dialog-large" data-key="capacity_step_dialog" onClose={props.onClose} {...MODAL_PROPS}>
+    <dialog ref={dialog} className="capa-dialog capa-dialog-large" data-key="capacity_step_dialog" aria-labelledby={titleId} onClose={props.onClose} {...MODAL_PROPS}>
       <header className="capa-dialog-head">
-        <h2>{texts.title}</h2>
+        <h2 id={titleId}>{texts.title}</h2>
         <button type="button" className="capa-button" aria-label="닫기" onClick={props.onClose}>
-          ×
+          <Icon name="close" />
         </button>
       </header>
       <div className="capa-dialog-body capa-step-body">
