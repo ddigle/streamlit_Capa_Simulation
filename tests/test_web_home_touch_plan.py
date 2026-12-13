@@ -771,3 +771,70 @@ def test_dumbbell_column_changes_only_its_paths(
 
 
 # --------------------------------------------------------------------------- hc-cmp-ra 라
+def test_dumbbell_arrows_replace_the_links_and_add_one_guide_per_row() -> None:
+    spec, ctx = _dumbbell_case()
+    after = _touch(spec, ctx, home_touch.dumbbell_arrows)
+    assert not outside(changed_paths(spec, after), ["layout.shapes*", "layout.annotations"])
+    kept = DUMBBELL_ROWS
+    links = spec["layout"]["shapes"]
+    assert len(links) == len(kept) and all(shape["type"] == "line" for shape in links)
+    guides = after["layout"]["shapes"]
+    assert [guide["y0"] for guide in guides] == [label for label, _, _ in kept]
+    for guide in guides:
+        assert (guide["xref"], guide["x0"], guide["x1"], guide["layer"]) == ("paper", 0, 1, "below")
+        assert guide["y0"] == guide["y1"] and guide["line"] == {
+            "color": _light("BORDER"),
+            "width": 1,
+        }
+    arrows = _arrows(after)
+    assert len(arrows) == len(kept)
+    for arrow, (label, current, comparison) in zip(arrows, kept, strict=True):
+        assert (arrow["x"], arrow["ax"], arrow["y"], arrow["ay"]) == (
+            current,
+            comparison,
+            label,
+            label,
+        )
+        assert (arrow["axref"], arrow["ayref"], arrow["arrowhead"]) == ("x", "y", 2)
+        assert arrow["arrowwidth"] == 1.5 and arrow["text"] == ""
+        token = "DELTA_INCREASE" if current >= comparison else "DELTA_DECREASE"
+        assert arrow["arrowcolor"] == _light(token)
+    # 점 꼴은 그대로(비교 속 빈 원 · 현재 채운 원).
+    assert after["data"] == spec["data"]
+
+
+def test_dumbbell_arrows_change_only_shapes_and_notes(
+    scene: HomeScene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _only_allowed(
+        scene,
+        monkeypatch,
+        "hc-cmp-ra",
+        "dumbbell",
+        lambda _spec: ["layout.shapes*", "layout.annotations"],
+    )
+
+
+def test_the_dumbbell_touches_run_in_table_order_and_line_up() -> None:
+    """가 → 다 → 라 를 함께 얹은 덩이(표에 든 카드만 — 하나를 걷어도 남은 꼴을 본다): 줄 수 = 화살표
+    수 = 안내선 수 = 열 글 수, 차이 글은 그림 칸 밖, 「차이 없음」 · 「차이」 머리는 한 번씩."""
+    order = ("dumbbell_note", "dumbbell_column", "dumbbell_arrows")
+    touches = [touch for touch in home_touch.TOUCHES_L2A if touch.block == "dumbbell"]
+    names = [touch.fn.__name__ for touch in touches]
+    assert names == [name for name in order if name in names] and "dumbbell_arrows" in names
+    spec, ctx = _dumbbell_case([*DUMBBELL_ROWS, *DUMBBELL_RESIDUE])
+    after = _touch(spec, ctx, *(touch.fn for touch in touches))
+    rows = {str(label) for trace in after["data"] for label in trace["y"]}
+    arrows = _arrows(after)
+    assert len(rows) == len(arrows) == len(after["layout"]["shapes"])
+    assert {arrow["y"] for arrow in arrows} == rows
+    assert all(arrow["xref"] == "x" and arrow["axref"] == "x" for arrow in arrows)
+    texts = [note["text"] for note in after["layout"]["annotations"]]
+    if "dumbbell_column" in names:
+        column = _column_notes(after)
+        assert len(column) == len(rows) and {note["y"] for note in column} == rows
+        assert all(note["xref"] == "paper" and note["x"] == 1 for note in column)
+        assert texts.count("<b>차이</b>") == 1
+    if "dumbbell_note" in names:
+        assert texts.count(f"차이 없음 {len(DUMBBELL_RESIDUE)}줄") == 1
+        assert not rows & {label for label, _, _ in DUMBBELL_RESIDUE}

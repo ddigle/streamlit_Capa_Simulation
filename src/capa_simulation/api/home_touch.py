@@ -726,6 +726,74 @@ def dumbbell_column(spec: Spec, ctx: TouchContext) -> Spec:
 
 
 # L2a 칸 — hc-cmp-ra 라 화살표 · 줄 안내선
+# 화살표 머리 · 꼬리가 점 둘레에서 멈추는 틈(px — 현재 점 지름 10 · 비교 점 9 의 반 + 1).
+DUMBBELL_ARROW_STANDOFF_PX: Final = 6
+
+
+def dumbbell_arrows(spec: Spec, ctx: TouchContext) -> Spec:
+    """줄마다 비교 ○ → 현재 ● 를 잇는 선 도형을 걷고 화살표 주석(색 = 증감 방향)과 옅은 가로
+    안내선(`BORDER` 1px · `below`)을 둔다. 점 꼴(비교 속 빈 원 · 현재 채운 원)은 그대로다."""
+    from capa_simulation.design import tokens
+
+    rows = _dumbbell_rows(spec, ctx)
+    if rows is None:
+        return {**spec}
+    labels = {row.label for row in rows}
+    layout = spec.get("layout") or {}
+    kept = [shape for shape in layout.get("shapes") or [] if not _dumbbell_link(shape, labels)]
+    guides = [
+        {
+            "type": "line",
+            "xref": "paper",
+            "x0": 0,
+            "x1": 1,
+            "yref": "y",
+            "y0": row.label,
+            "y1": row.label,
+            "line": {"color": tokens.BORDER, "width": 1},
+            "layer": "below",
+        }
+        for row in rows
+    ]
+    arrows = [
+        {
+            "x": row.current,
+            "y": row.label,
+            "ax": row.comparison,
+            "ay": row.label,
+            "xref": "x",
+            "yref": "y",
+            "axref": "x",
+            "ayref": "y",
+            "text": "",
+            "showarrow": True,
+            "arrowhead": 2,
+            "arrowwidth": 1.5,
+            "arrowcolor": tokens.DELTA_INCREASE if row.increased else tokens.DELTA_DECREASE,
+            "standoff": DUMBBELL_ARROW_STANDOFF_PX,
+            "startstandoff": DUMBBELL_ARROW_STANDOFF_PX,
+        }
+        for row in rows
+    ]
+    return {
+        **spec,
+        "layout": {
+            **layout,
+            "shapes": [*kept, *guides],
+            "annotations": [*(layout.get("annotations") or []), *arrows],
+        },
+    }
+
+
+def _dumbbell_link(shape: Mapping[str, Any], labels: set[str]) -> bool:
+    """그림 함수가 줄마다 그은 비교 → 현재 잇는 선(가로 선 · 데이터 축 · 줄 이름 y)인가."""
+    return (
+        shape.get("type") == "line"
+        and shape.get("xref", "x") == "x"
+        and shape.get("yref", "y") == "y"
+        and shape.get("y0") == shape.get("y1")
+        and str(shape.get("y0")) in labels
+    )
 
 
 # ---- L1 생산계획 LOB 덩이 ----
@@ -759,6 +827,7 @@ TOUCHES_L2A: tuple[Touch, ...] = (
     # hc-cmp-da 다 차이 값 열 고정
     Touch("hc-cmp-da", "dumbbell", dumbbell_column),
     # hc-cmp-ra 라 화살표 · 줄 안내선
+    Touch("hc-cmp-ra", "dumbbell", dumbbell_arrows),
 )
 # 손질 묶음 L3 — 주요공정 · 상세 B/N
 TOUCHES_L3: tuple[Touch, ...] = ()
