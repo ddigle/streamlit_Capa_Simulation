@@ -74,6 +74,9 @@ CSV_MENU_ITEM_LABEL: Final = "CSV"
 FILTER_CLEAR_LABEL: Final = "필터 지우기"
 
 # -------------------------------- MB-RESET ② 가용설비 GAP 은 「호기 필터 지우기」
+# Static 대비 일정 「설비 조회 조건」 카드의 호기 필터 컬럼 · 값을 모두 걷는 단추(N-5).
+UNIT_FILTER_CLEAR_LABEL: Final = "호기 필터 지우기"
+RENAMED["호기 필터 초기화"] = UNIT_FILTER_CLEAR_LABEL
 
 # -------------------------------- MB-RESET ③ 월별 확보율 기준은 「입력 지우기」
 

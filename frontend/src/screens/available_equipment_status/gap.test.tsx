@@ -144,7 +144,7 @@ describe('GapConditions', () => {
         label: '호기 필터',
         columns_label: '필터할 컬럼',
         placeholder: '컬럼 선택',
-        reset: '호기 필터 초기화',
+        reset: '호기 필터 지우기',
         columns: ['공정구분', 'Model'],
         chosen: ['공정구분', 'Model'],
         values: [
@@ -170,7 +170,7 @@ describe('GapConditions', () => {
     expect(setPicks).toHaveBeenLastCalledWith({ ...picks, ucols: ['공정구분'], uvals: { 공정구분: ['Line-A'] }, cell: null })
     fireEvent.click(screen.getByRole('button', { name: '모두 고르기' }))
     expect(setPicks).toHaveBeenLastCalledWith({ ...picks, uvals: { ...picks.uvals, Model: ['M-1', 'M-2'] }, cell: null })
-    fireEvent.click(screen.getByRole('button', { name: /호기 필터 초기화/ }))
+    fireEvent.click(screen.getByRole('button', { name: /호기 필터 지우기/ }))
     expect(setPicks).toHaveBeenLastCalledWith({ ...picks, ucols: [], uvals: {}, cell: null })
   })
 })

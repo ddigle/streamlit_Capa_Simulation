@@ -58,6 +58,16 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
     assert parse_edits("머리\n<<<< 원문\n가\n나\n==== 새 화면\n다\n>>>>\n") == [("가\n나", "다")]
 
 
+def test_mb_reset_2_the_gap_guide_says_clear_the_unit_filter() -> None:
+    """보드 MB-RESET ② — 가용설비 새 화면 판 Guide 는 Static 대비 일정 호기 필터 단추를 「호기 필터
+    지우기」 로 쓰고 지금 앱 원문은 「호기 필터 초기화」 그대로다."""
+    assert RENAMED["호기 필터 초기화"] == "호기 필터 지우기"
+    source = _source("available_equipment_status")
+    shown = react_guide("available_equipment_status", source)
+    assert "**호기 필터 지우기** 는 전부 풉니다" in shown and "호기 필터 초기화" not in shown
+    assert "**호기 필터 초기화** 는 전부 풉니다" in source
+
+
 @pytest.mark.parametrize("screen", SCREENS)
 def test_every_edit_matches_the_source_exactly_once(screen: str) -> None:
     """원문 조각은 원문에 꼭 한 번 — 갈아 끼운 판은 이 풀이가 아는 꼴만 쓴다."""
