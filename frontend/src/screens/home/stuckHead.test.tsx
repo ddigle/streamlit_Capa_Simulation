@@ -61,6 +61,9 @@ describe('HOME 판 붙는 띠', () => {
     expect(head).toContain('visibility: hidden;')
     const band = rule('.capa-home-labels > .capa-home-title-row[data-band]')
     expect(band).toContain('top: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) - 1rem);')
+    // 붙은 띠 · 머리 줄은 누름을 받는다(밑에 지나가는 그림 칸을 누르지 않게) — 띠 오른쪽은 그림자가 아니라 덮개.
+    expect(rule('.capa-home-labels > .capa-home-title-row[data-band]::after')).toContain('left: 100%;')
+    expect(head).not.toContain('pointer-events: none;')
     expect(css).not.toMatch(/\.capa-home-title-row:not\(\[data-band\]\)[^{]*\{[^}]*position: sticky/)
     const supported = css.slice(css.indexOf('@supports (animation-timeline: view())'))
     expect(supported).toContain('animation-timeline: --capa-home-board;')

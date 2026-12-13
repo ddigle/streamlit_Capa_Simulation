@@ -285,7 +285,6 @@
   display: grid;
   grid-template-columns: var(--home-label, 260px) minmax(0, 1fr);
   visibility: hidden;
-  pointer-events: none;
   border-top: var(--capa-outer-border-width) solid var(--capa-border-strong);
   border-bottom: var(--capa-outer-border-width) solid var(--capa-border-strong);
   background: var(--capa-header-background);
@@ -316,26 +315,24 @@
 .capa-home-head-cell {
   flex: none;
 }
-/* 구획 제목 띠 — 그 구획을 보는 동안 달 머리 줄 밑에 붙고, 다음 구획 띠가 오면 그 위에 겹친다. 띠 오른쪽(월 칸 위)은 같은 바탕 그림자로
-   가린다(띠 폭만큼씩 옮긴 그림자 — 판 밖은 판이 잘라 낸다). */
+/* 구획 제목 띠 — 그 구획을 보는 동안 달 머리 줄 밑에 붙고, 다음 구획 띠가 오면 그 위에 겹친다. 띠 오른쪽(월 칸 위)은 같은 바탕 덮개(::after)로
+   가려 밑에 지나가는 그림을 누르지 않게 한다(판 밖은 판이 잘라 낸다). 덮개가 띠 밖으로 나가도록 띠는 세로만 자른다. */
 .capa-home-labels > .capa-home-title-row[data-band] {
   position: sticky;
   top: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) - 1rem);
   z-index: 5;
+  overflow-x: visible;
+  overflow-y: clip;
   background: var(--st-background-color);
-  box-shadow:
-    var(--home-label, 260px) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 2) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 3) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 4) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 5) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 6) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 7) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 8) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 9) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 10) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 11) 0 0 0 var(--st-background-color),
-    calc(var(--home-label, 260px) * 12) 0 0 0 var(--st-background-color);
+}
+.capa-home-labels > .capa-home-title-row[data-band]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 100vw;
+  height: 100%;
+  background: var(--st-background-color);
 }
 @supports (animation-timeline: view()) {
   .capa-home-board {
