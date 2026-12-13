@@ -24,6 +24,7 @@ export type Handoff = {
   sections: HandoffSection[]
   present: number
   total: number
+  /** 끝 줄과 같은 셈 — 끝 줄 위 글의 줄 · 글자(붙여넣은 글과 견주는 수). */
   lines: number
   chars: number
   hidden: number

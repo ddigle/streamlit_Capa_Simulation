@@ -139,8 +139,9 @@ def test_the_bundle_always_carries_twelve_sections_in_order_and_names_the_absent
     assert settings_lines[0].startswith("표시명 ")
     assert "부대공정 " in settings_lines[1]
     above, chars = _end_counts(text)
-    assert block["lines"] == above + 1
-    assert block["chars"] == len(text) == chars + 1 + len(text.split("\n")[-1])
+    # 면 제목 줄의 셈은 끝 줄과 같은 정의(끝 줄 위 글) — 한 화면에 두 수가 서지 않는다.
+    assert (block["lines"], block["chars"]) == (above, chars)
+    assert len(text) == chars + 1 + len(text.split("\n")[-1])
     for line in lines:
         assert KEYBOARD.fullmatch(line), line
     assert block["file"].startswith("전달묶음_") and block["file"].endswith(".txt")

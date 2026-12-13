@@ -927,6 +927,9 @@ BUILDERS: Final[Mapping[str, Callable[[Scrub], Part]]] = {
 # --------------------------------------------------------------------------- 묶음
 @dataclass(frozen=True)
 class Bundle:
+    """지은 묶음. `lines` · `chars` 는 끝 줄과 같은 정의 — 끝 줄 **위** 글의 줄 수 · 글자 수(면
+    제목 줄도 이 수를 써서 한 화면의 두 셈이 같다)."""
+
     text: str
     parts: tuple[Part, ...]
     left: Mapping[str, int]
@@ -1042,8 +1045,8 @@ def assemble(parts: Sequence[Part], scrub: Scrub, now: dt.datetime) -> Bundle:
         parts=final,
         left={name: count for name, count in left.items() if count},
         hidden=scrub.hidden,
-        lines=len(lines) + 1,
-        chars=len(above) + 1 + len(end),
+        lines=len(lines),
+        chars=len(above),
     )
 
 
@@ -1059,7 +1062,8 @@ def build(facts: Facts | None = None) -> Bundle:
 
 
 def payload(bundle: Bundle, now: dt.datetime) -> dict[str, Any]:
-    """창구 값 — 글 · 칸 목록(이름 · 줄 수 · 있음 · 남김) · 셈 · 파일 이름."""
+    """창구 값 — 글 · 칸 목록(이름 · 줄 수 · 있음 · 남김) · 셈(끝 줄과 같은 줄 · 글자) · 파일
+    이름."""
     stamp = _kst(now).strftime("%Y%m%d_%H%M")
     return {
         "text": bundle.text,

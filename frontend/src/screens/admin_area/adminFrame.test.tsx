@@ -62,8 +62,8 @@ const BUNDLE: Handoff = {
   ],
   present: 2,
   total: 3,
-  lines: 8,
-  chars: 260,
+  lines: 7,
+  chars: BUNDLE_TEXT.length,
   hidden: 0,
   built: '19:00',
   file: '전달묶음_20261213_1900.txt',
@@ -331,7 +331,9 @@ describe('Admin 왼쪽 목록 + 작업 면', () => {
     expect(body.alarms[0]).toMatchObject({ code: 'AD-06', kind: 'state', level: 'check', page: 'Admin Area', resolved: false })
     expect(JSON.stringify(body)).not.toContain('DEMO')
     expect(Number(body.alarms[0]!.first)).toBeGreaterThanOrEqual(at - 1000)
-    expect(pane.querySelector('.adm-pane-head')?.textContent).toContain('칸 2/3 · 8줄 · 260자 · 가림 0 · 19:00')
+    // 제목 줄의 줄 · 글자는 끝 줄(「끝 전달묶음; 칸 2/3; 줄 7; 글자 n」)과 같은 수다.
+    expect(pane.querySelector('.adm-pane-head')?.textContent).toContain(`칸 2/3 · 7줄 · ${BUNDLE_TEXT.length}자 · 가림 0 · 19:00`)
+    expect(BUNDLE.text.endsWith(`줄 7; 글자 ${BUNDLE_TEXT.length}`)).toBe(true)
     const cells = [...pane.querySelectorAll('.adm-handoff-cell')].map((node) => node.textContent)
     expect(cells).toEqual(['압축 줄1', '운영 탐침없음', '알림1남김 3'])
     const text = pane.querySelector('textarea') as HTMLTextAreaElement
