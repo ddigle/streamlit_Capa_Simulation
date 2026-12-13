@@ -124,12 +124,14 @@ def _page_problems(folder: Path, page_name: str) -> list[str]:
     page = (folder / page_name).read_text(encoding="utf-8")
     for reference in _HTML_REFERENCE.findall(page):
         if _EXTERNAL.match(reference):
-            problems.append(f"{page_name} 이 바깥 주소를 가리킴 {reference}")
+            problems.append(f"입구 문서 {page_name}: 바깥 주소를 가리킴 {reference}")
         elif reference.startswith(ASSET_PREFIX) and not (folder / reference.lstrip("/")).is_file():
-            problems.append(f"{page_name} 이 가리키는 파일이 없음 {reference}")
+            problems.append(f"입구 문서 {page_name}: 가리키는 파일이 없음 {reference}")
     scripts = _SCRIPT_SRC.findall(page)
     if not scripts or not all(src.startswith(ASSET_PREFIX) for src in scripts):
-        problems.append(f"{page_name} 스크립트 주소가 접두 {ASSET_PREFIX} 가 아님 {scripts}")
+        problems.append(
+            f"입구 문서 {page_name}: 스크립트 주소가 접두 {ASSET_PREFIX} 가 아님 {scripts}"
+        )
     return problems
 
 

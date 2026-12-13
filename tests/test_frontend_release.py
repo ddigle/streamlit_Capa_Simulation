@@ -197,19 +197,19 @@ def test_a_second_entry_page_passes_the_same_net(tmp_path: Path) -> None:
     [
         (
             GOOD_VILLAGE.replace("</head>", '<link href="https://fonts.example.invalid/a.css">'),
-            "village.html 이 바깥 주소",
+            "입구 문서 village.html: 바깥 주소",
         ),
         (
             GOOD_VILLAGE.replace('src="/assets/', 'src="/village/'),
-            "village.html 스크립트 주소가 접두",
+            "입구 문서 village.html: 스크립트 주소가 접두",
         ),
         (
             GOOD_VILLAGE.replace("village-abc.js", "village-gone.js"),
-            "village.html 이 가리키는 파일이 없음",
+            "입구 문서 village.html: 가리키는 파일이 없음",
         ),
         (
             "<!doctype html><html><body>inline only</body></html>",
-            "village.html 스크립트 주소가 접두",
+            "입구 문서 village.html: 스크립트 주소가 접두",
         ),
     ],
 )
