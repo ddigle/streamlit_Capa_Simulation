@@ -4830,5 +4830,10 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
     assert "처음 1 – 10위만" in fold and "검수 전" in fold and "UI-STA-04" in fold
     history = _chapter(document, 8)
     v161 = history[history.index("- **v1.61 — 2026-12-14.**") :]
-    for phrase in ("187,604 → 188,982", "test_the_lane_rule_lines_join_the_rules_in_v1_61"):
+    for phrase in (
+        "187,604 → 188,982",
+        "test_the_lane_rule_lines_join_the_rules_in_v1_61",
+        "188,982 → 189,812",
+        "tests/test_react_kit_doc.py",
+    ):
         assert phrase in v161, phrase
