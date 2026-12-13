@@ -1,8 +1,11 @@
 // Purpose: 텃밭마을 게임 문서 본문 — 그림 · 장면 · 농사 · 통로 · 그리기 · 화면 둘레 · 조작 · 부팅을 한 모듈에 둔다.
+import { PAL, LOOK, CSS_VARS, withAlpha } from './palette.js';
 
 // 모듈로 읽혀 엄격 모드다. 남이 보낸 글은 캔버스 fillText · textContent 로만 그린다(innerHTML 에 바깥 값을 넣지 않는다).
 // ---- 바탕: 상수 · 작은 도구 -----------------------------------------------
 const $ = (s, r = document) => r.querySelector(s);
+// 꼴 변수(색)를 문서 뿌리에 단다 — 꼴 파일에는 색 글자가 없다
+for (const [k, v] of Object.entries(CSS_VARS)) document.documentElement.style.setProperty('--' + k, v);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 function mulberry32(a) {
   return function () {
@@ -30,11 +33,11 @@ function shade(col, f) {
 }
 
 // 모습 팔레트 — 모습 글자(5자리)는 피부 · 머리 모양 · 머리 색 · 윗옷 · 바지 번호다.
-const SKIN = ['#f7d6bb', '#eab48f', '#c78d65', '#8d5a3b'];
+const SKIN = LOOK.skin;
 const HAIRS = ['짧은 머리', '긴 머리', '올림 머리', '모자'];
-const HAIRC = ['#3b2a20', '#6b4226', '#c4823f', '#e9c46a', '#2f3a4f', '#b5485d'];
-const SHIRT = ['#e76f51', '#2a9d8f', '#e9c46a', '#457b9d', '#9b5de5', '#f4a3c0', '#6a994e', '#f1faee'];
-const PANTS = ['#3d405b', '#6b705c', '#264653', '#7f5539', '#1d3557'];
+const HAIRC = LOOK.hair;
+const SHIRT = LOOK.shirt;
+const PANTS = LOOK.pants;
 const LOOK_MAX = [SKIN.length, HAIRS.length, HAIRC.length, SHIRT.length, PANTS.length];
 function validLook(s) {
   if (typeof s !== 'string' || !/^[0-9]{5}$/.test(s)) return false;
@@ -78,7 +81,7 @@ function ell(x, cx, cy, rx, ry, col) {
   }
 }
 // 불투명한 칸 둘레에 1px 테두리를 둘러 도트 그림 맛을 낸다.
-function outline(c, col = '#2a1d17') {
+function outline(c, col = PAL.outline) {
   const x = c.getContext('2d'); const w = c.width, h = c.height;
   const d = x.getImageData(0, 0, w, h); const a = d.data; const o = new Uint8ClampedArray(a);
   const [r, g, b] = hexRGB(col);
@@ -102,31 +105,31 @@ const ART = { ch: new Map(), crop: [], fence: new Map(), furn: new Map(), mail: 
 
 // ---- 땅 칸 ----------------------------------------------------------------
 const G = { GRASS: 0, PATH: 1, STONE: 2, WATER: 3, FIELD: 4, FLOOR: 5, WALL: 6, SIDE: 7, VOID: 8, MAT: 9 };
-const GRASS = ['#7cbd58', '#66a648', '#96cf6b'];
+const GRASS = [PAL.grass, PAL.grassDark, PAL.grassLight];
 const r16 = (r) => (r() * 16) | 0;
 function pGrass(x, px, py, r, field) {
-  R(x, px, py, 16, 16, field ? '#84c25c' : GRASS[0]);
+  R(x, px, py, 16, 16, field ? PAL.field : GRASS[0]);
   for (let i = 0; i < 7; i++) R(x, px + r16(r), py + r16(r), 1, 1, GRASS[1]);
   for (let i = 0; i < 4; i++) R(x, px + r16(r), py + r16(r), 1, 1, GRASS[2]);
-  if (field) for (let i = 0; i < 3; i++) R(x, px + r16(r), py + r16(r), 1, 1, '#a9884f');
+  if (field) for (let i = 0; i < 3; i++) R(x, px + r16(r), py + r16(r), 1, 1, PAL.brown42);
   if (r() < 0.35) {
     const tx = px + 2 + ((r() * 11) | 0), ty = py + 4 + ((r() * 9) | 0);
     R(x, tx, ty, 1, 2, GRASS[1]); R(x, tx + 1, ty - 1, 1, 3, GRASS[2]); R(x, tx + 2, ty + 1, 1, 1, GRASS[1]);
   }
 }
 function pFlowers(x, px, py, r) {
-  const cols = ['#fff6f0', '#ffd34d', '#f49ac1', '#a5c8ff'];
+  const cols = [PAL.cream18, PAL.yellow05, PAL.pink05, PAL.blue22];
   const n = 1 + ((r() * 3) | 0);
   for (let i = 0; i < n; i++) {
     const fx = px + 3 + ((r() * 10) | 0), fy = py + 3 + ((r() * 9) | 0), c = cols[(r() * 4) | 0];
-    R(x, fx, fy + 1, 1, 3, '#4f8f3a'); R(x, fx - 1, fy, 3, 1, c); R(x, fx, fy - 1, 1, 3, c); R(x, fx, fy, 1, 1, '#f2b134');
+    R(x, fx, fy + 1, 1, 3, PAL.green04); R(x, fx - 1, fy, 3, 1, c); R(x, fx, fy - 1, 1, 3, c); R(x, fx, fy, 1, 1, PAL.yellow04);
   }
 }
 function pPath(x, px, py, r, nb) {
-  R(x, px, py, 16, 16, '#d9b47c');
-  for (let i = 0; i < 6; i++) R(x, px + r16(r), py + r16(r), 1, 1, '#c59a62');
-  for (let i = 0; i < 3; i++) R(x, px + r16(r), py + r16(r), 2, 1, '#e8c994');
-  if (r() < 0.4) { const a = px + 3 + ((r() * 9) | 0), b = py + 3 + ((r() * 9) | 0); R(x, a, b, 2, 2, '#b3a287'); R(x, a, b, 1, 1, '#d8ccb8'); }
+  R(x, px, py, 16, 16, PAL.tan17);
+  for (let i = 0; i < 6; i++) R(x, px + r16(r), py + r16(r), 1, 1, PAL.tan08);
+  for (let i = 0; i < 3; i++) R(x, px + r16(r), py + r16(r), 2, 1, PAL.tan26);
+  if (r() < 0.4) { const a = px + 3 + ((r() * 9) | 0), b = py + 3 + ((r() * 9) | 0); R(x, a, b, 2, 2, PAL.tan13); R(x, a, b, 1, 1, PAL.tan30); }
   const soft = (t) => t === G.PATH || t === G.STONE || t === G.VOID;
   const jag = (vertical, X, Y) => { for (let i = 0; i < 16; i += 3) { if (vertical) R(x, X, Y + i, 1, 1, GRASS[0]); else R(x, X + i, Y, 1, 1, GRASS[0]); } };
   if (!soft(nb(0, -1))) { R(x, px, py, 16, 2, GRASS[0]); jag(false, px + 1, py + 2); }
@@ -135,64 +138,64 @@ function pPath(x, px, py, r, nb) {
   if (!soft(nb(1, 0))) { R(x, px + 14, py, 2, 16, GRASS[0]); jag(true, px + 13, py); }
 }
 function pStone(x, px, py, r, nb) {
-  R(x, px, py, 16, 16, '#d2cbbb');
-  const gr = '#ada594';
+  R(x, px, py, 16, 16, PAL.tan28);
+  const gr = PAL.tan14;
   R(x, px, py + 7, 16, 1, gr); R(x, px, py + 15, 16, 1, gr);
   R(x, px + 7, py, 1, 7, gr); R(x, px + 3, py + 8, 1, 7, gr); R(x, px + 11, py + 8, 1, 7, gr);
-  for (let i = 0; i < 4; i++) R(x, px + r16(r), py + r16(r), 1, 1, '#e6e1d5');
-  for (let i = 0; i < 2; i++) R(x, px + r16(r), py + r16(r), 1, 1, '#bdb5a4');
+  for (let i = 0; i < 4; i++) R(x, px + r16(r), py + r16(r), 1, 1, PAL.cream07);
+  for (let i = 0; i < 2; i++) R(x, px + r16(r), py + r16(r), 1, 1, PAL.tan19);
   const st = (t) => t === G.STONE;
-  if (!st(nb(0, -1))) R(x, px, py, 16, 1, '#968d79');
-  if (!st(nb(0, 1))) R(x, px, py + 15, 16, 1, '#8a8170');
-  if (!st(nb(-1, 0))) R(x, px, py, 1, 16, '#968d79');
-  if (!st(nb(1, 0))) R(x, px + 15, py, 1, 16, '#8a8170');
+  if (!st(nb(0, -1))) R(x, px, py, 16, 1, PAL.tan03);
+  if (!st(nb(0, 1))) R(x, px, py + 15, 16, 1, PAL.gray05);
+  if (!st(nb(-1, 0))) R(x, px, py, 1, 16, PAL.tan03);
+  if (!st(nb(1, 0))) R(x, px + 15, py, 1, 16, PAL.gray05);
 }
 function pWater(x, px, py, r, nb, f) {
-  R(x, px, py, 16, 16, '#4299cf'); R(x, px, py + 9, 16, 7, '#3a8bc2');
+  R(x, px, py, 16, 16, PAL.blue09); R(x, px, py + 9, 16, 7, PAL.blue07);
   const s = (r() * 16) | 0;
   for (let k = 0; k < 2; k++) {
     const lx = (s + k * 7 + f * 3) % 13, ly = ((s * 3 + k * 6) % 12) + 2;
-    R(x, px + lx, py + ly, 3, 1, '#9adbf7');
+    R(x, px + lx, py + ly, 3, 1, PAL.blue21);
   }
   const land = (t) => t !== G.WATER;
-  if (land(nb(0, -1))) { R(x, px, py, 16, 2, '#e8d59e'); R(x, px, py + 2, 16, 1, '#c6eefc'); }
-  if (land(nb(0, 1))) { R(x, px, py + 14, 16, 2, '#e8d59e'); R(x, px, py + 13, 16, 1, '#c6eefc'); }
-  if (land(nb(-1, 0))) { R(x, px, py, 2, 16, '#e8d59e'); R(x, px + 2, py, 1, 16, '#c6eefc'); }
-  if (land(nb(1, 0))) { R(x, px + 14, py, 2, 16, '#e8d59e'); R(x, px + 13, py, 1, 16, '#c6eefc'); }
+  if (land(nb(0, -1))) { R(x, px, py, 16, 2, PAL.tan27); R(x, px, py + 2, 16, 1, PAL.blue26); }
+  if (land(nb(0, 1))) { R(x, px, py + 14, 16, 2, PAL.tan27); R(x, px, py + 13, 16, 1, PAL.blue26); }
+  if (land(nb(-1, 0))) { R(x, px, py, 2, 16, PAL.tan27); R(x, px + 2, py, 1, 16, PAL.blue26); }
+  if (land(nb(1, 0))) { R(x, px + 14, py, 2, 16, PAL.tan27); R(x, px + 13, py, 1, 16, PAL.blue26); }
 }
-const FLOORS = [{ n: '밝은 나무', c: '#c99258' }, { n: '체크 타일', c: '#e9e1cf' }, { n: '짙은 나무', c: '#7c5134' }, { n: '분홍 카펫', c: '#e6a3b3' }];
-const WALLS = [{ n: '크림 꽃무늬', c: '#f2e3c6' }, { n: '민트 줄무늬', c: '#b9e3d3' }, { n: '나무 판자', c: '#b07a4c' }, { n: '하늘 물방울', c: '#bcd7f2' }];
+const FLOORS = [{ n: '밝은 나무', c: PAL.tan07 }, { n: '체크 타일', c: PAL.cream05 }, { n: '짙은 나무', c: PAL.brown22 }, { n: '분홍 카펫', c: PAL.pink03 }];
+const WALLS = [{ n: '크림 꽃무늬', c: PAL.cream06 }, { n: '민트 줄무늬', c: PAL.green23 }, { n: '나무 판자', c: PAL.wood }, { n: '하늘 물방울', c: PAL.blue23 }];
 function pFloor(x, px, py, tx, ty, st) {
   if (st === 0 || st === 2) {
-    const base = st ? '#7c5134' : '#c99258', ln = st ? '#5f3c25' : '#a8743f', hi = st ? '#8c5f40' : '#d8a36a';
+    const base = st ? PAL.brown22 : PAL.tan07, ln = st ? PAL.brown09 : PAL.brown37, hi = st ? PAL.brown29 : PAL.tan15;
     R(x, px, py, 16, 16, base);
     for (let k = 0; k < 4; k++) { R(x, px, py + k * 4 + 3, 16, 1, ln); R(x, px, py + k * 4, 16, 1, hi); }
     const off = (ty * 5 + tx * 7) % 16;
     for (let k = 0; k < 4; k++) R(x, px + ((off + k * 9) % 16), py + k * 4, 1, 3, ln);
   } else if (st === 1) {
-    R(x, px, py, 16, 16, '#ebe3d1'); R(x, px, py, 8, 8, '#cfc4ab'); R(x, px + 8, py + 8, 8, 8, '#cfc4ab');
-    R(x, px + 1, py + 1, 2, 1, '#f7f1e4');
+    R(x, px, py, 16, 16, PAL.cream08); R(x, px, py, 8, 8, PAL.tan24); R(x, px + 8, py + 8, 8, 8, PAL.tan24);
+    R(x, px + 1, py + 1, 2, 1, PAL.cream15);
   } else {
-    R(x, px, py, 16, 16, '#e6a3b3');
-    for (let yy = 1; yy < 16; yy += 4) for (let xx = ((yy >> 2) & 1) * 2 + 1; xx < 16; xx += 4) R(x, px + xx, py + yy, 1, 1, '#f5c9d3');
+    R(x, px, py, 16, 16, PAL.pink03);
+    for (let yy = 1; yy < 16; yy += 4) for (let xx = ((yy >> 2) & 1) * 2 + 1; xx < 16; xx += 4) R(x, px + xx, py + yy, 1, 1, PAL.pink09);
   }
 }
 function pWall(x, px, py, tx, ty, st) {
   const W = WALLS[st].c;
   R(x, px, py, 16, 16, W);
-  if (st === 0) { for (let yy = 4; yy < 16; yy += 6) for (let xx = ((yy / 6) & 1) * 4 + 2; xx < 16; xx += 8) { R(x, px + xx, py + yy, 1, 1, '#e9a0a8'); R(x, px + xx - 1, py + yy + 1, 1, 1, '#9cc58a'); } }
-  else if (st === 1) { for (let xx = 0; xx < 16; xx += 8) R(x, px + xx, py, 4, 16, '#a3d4c2'); }
-  else if (st === 2) { for (let xx = 4; xx < 16; xx += 5) R(x, px + xx, py, 1, 16, '#8b5f3a'); R(x, px, py, 16, 1, '#c48d5d'); }
-  else { for (let yy = 3; yy < 16; yy += 6) for (let xx = ((yy / 6) & 1) * 4 + 2; xx < 16; xx += 8) R(x, px + xx, py + yy, 2, 2, '#e8f2fc'); }
-  if (ty === 0) { R(x, px, py, 16, 3, '#6b4a33'); R(x, px, py + 3, 16, 1, '#8a6448'); }
-  if (ty === 1) { R(x, px, py + 12, 16, 3, '#6b4a33'); R(x, px, py + 12, 16, 1, '#8a6448'); R(x, px, py + 15, 16, 1, '#4b3222'); }
+  if (st === 0) { for (let yy = 4; yy < 16; yy += 6) for (let xx = ((yy / 6) & 1) * 4 + 2; xx < 16; xx += 8) { R(x, px + xx, py + yy, 1, 1, PAL.red11); R(x, px + xx - 1, py + yy + 1, 1, 1, PAL.green20); } }
+  else if (st === 1) { for (let xx = 0; xx < 16; xx += 8) R(x, px + xx, py, 4, 16, PAL.green22); }
+  else if (st === 2) { for (let xx = 4; xx < 16; xx += 5) R(x, px + xx, py, 1, 16, PAL.brown25); R(x, px, py, 16, 1, PAL.tan06); }
+  else { for (let yy = 3; yy < 16; yy += 6) for (let xx = ((yy / 6) & 1) * 4 + 2; xx < 16; xx += 8) R(x, px + xx, py + yy, 2, 2, PAL.blue29); }
+  if (ty === 0) { R(x, px, py, 16, 3, PAL.brown13); R(x, px, py + 3, 16, 1, PAL.brown30); }
+  if (ty === 1) { R(x, px, py + 12, 16, 3, PAL.brown13); R(x, px, py + 12, 16, 1, PAL.brown30); R(x, px, py + 15, 16, 1, PAL.brown04); }
 }
 
 // ---- 사람 --------------------------------------------------------------
 function charCanvas(lk, dir, fr) {
   const [c, x] = mk(18, 29); const { P } = pen(x);
   const sk = SKIN[+lk[0]], hs = +lk[1], hc = HAIRC[+lk[2]], sh = SHIRT[+lk[3]], pa = PANTS[+lk[4]];
-  const skD = shade(sk, -0.14), shD = shade(sh, -0.24), paD = shade(pa, -0.28), hcL = shade(hc, 0.28), hcD = shade(hc, -0.14), shoe = '#3b2b25';
+  const skD = shade(sk, -0.14), shD = shade(sh, -0.24), paD = shade(pa, -0.28), hcL = shade(hc, 0.28), hcD = shade(hc, -0.14), shoe = PAL.brown02;
   const capC = shade(sh, -0.35), capL = shade(capC, 0.35);
   const side = dir >= 2, up = dir === 1;
   if (hs === 1) { if (!side) P(2, 4, 12, 11, hcD); else P(8, 4, 5, 11, hcD); }
@@ -214,8 +217,8 @@ function charCanvas(lk, dir, fr) {
   // 얼굴
   P(4, 2, 8, 10, sk); if (!side) { P(3, 3, 1, 8, sk); P(12, 3, 1, 8, skD); } else P(3, 4, 1, 6, sk);
   P(4, 11, 8, 1, skD);
-  if (dir === 0) { P(5, 7, 1, 2, '#2a1d17'); P(10, 7, 1, 2, '#2a1d17'); P(4, 9, 2, 1, '#f1a3a0'); P(10, 9, 2, 1, '#f1a3a0'); }
-  if (side) { P(5, 7, 1, 2, '#2a1d17'); P(5, 9, 2, 1, '#f1a3a0'); }
+  if (dir === 0) { P(5, 7, 1, 2, PAL.outline); P(10, 7, 1, 2, PAL.outline); P(4, 9, 2, 1, PAL.red14); P(10, 9, 2, 1, PAL.red14); }
+  if (side) { P(5, 7, 1, 2, PAL.outline); P(5, 9, 2, 1, PAL.red14); }
   // 머리카락 · 모자
   if (hs === 3) {
     if (dir === 0) { P(3, 1, 10, 3, capC); P(2, 4, 12, 1, capC); P(3, 5, 1, 2, hc); P(12, 5, 1, 2, hc); P(5, 1, 3, 1, capL); }
@@ -242,23 +245,23 @@ function charSprite(lk, dir, fr) {
 // ---- 작물 ----------------------------------------------------------------
 function cropCanvas(ci, s) {
   const [c, x] = mk(18, 34); const { P, E } = pen(x);
-  const LG = '#5fb548', LD = '#3e8a35', LL = '#8ad66b', ST = '#4f9a3c', b = 29;
-  if (s === 0) { P(5, b - 1, 6, 2, '#6f4630'); P(6, b - 2, 4, 1, '#7d5238'); P(6, b - 2, 1, 1, '#efe2ac'); P(9, b - 1, 1, 1, '#efe2ac'); return outline(c); }
+  const LG = PAL.green11, LD = PAL.green02, LL = PAL.green18, ST = PAL.green06, b = 29;
+  if (s === 0) { P(5, b - 1, 6, 2, PAL.brown14); P(6, b - 2, 4, 1, PAL.brown23); P(6, b - 2, 1, 1, PAL.yellow10); P(9, b - 1, 1, 1, PAL.yellow10); return outline(c); }
   if (s === 1) { P(7, b - 4, 2, 4, ST); E(5, b - 5, 2, 1, LG); E(10, b - 6, 2, 1, LL); return outline(c); }
   if (ci === 0) {
     if (s === 2) { P(7, b - 6, 2, 6, ST); E(5, b - 6, 3, 2, LG); E(11, b - 7, 3, 2, LG); E(8, b - 9, 2, 3, LL); }
-    else { E(8, b - 1, 4, 3, '#f6f2e7'); P(5, b - 4, 7, 1, '#e7a2b2'); P(6, b - 2, 2, 1, '#ffffff'); E(4, b - 8, 3, 3, LG); E(12, b - 9, 3, 3, LG); E(8, b - 12, 3, 4, LL); P(8, b - 12, 1, 7, LD); }
+    else { E(8, b - 1, 4, 3, PAL.cream16); P(5, b - 4, 7, 1, PAL.pink04); P(6, b - 2, 2, 1, PAL.white); E(4, b - 8, 3, 3, LG); E(12, b - 9, 3, 3, LG); E(8, b - 12, 3, 4, LL); P(8, b - 12, 1, 7, LD); }
   } else if (ci === 1) {
     E(8, b - 3, s >= 3 ? 6 : 4, s >= 3 ? 4 : 3, LG); E(7, b - 5, s >= 3 ? 4 : 3, 2, LL); P(5, b - 2, 6, 1, LD);
-    if (s === 3) [[4, b - 5], [11, b - 4], [8, b - 7]].forEach(([a, y]) => { P(a - 1, y, 3, 1, '#fffdf5'); P(a, y - 1, 1, 3, '#fffdf5'); P(a, y, 1, 1, '#ffd34d'); });
-    if (s >= 4) [[4, b - 4], [11, b - 3], [8, b - 6], [13, b - 6]].forEach(([a, y]) => { P(a - 1, y, 3, 3, '#e23b3b'); P(a - 1, y, 1, 1, '#ff8e8e'); P(a, y + 1, 1, 1, '#ffd34d'); P(a, y - 1, 1, 1, LD); });
+    if (s === 3) [[4, b - 5], [11, b - 4], [8, b - 7]].forEach(([a, y]) => { P(a - 1, y, 3, 1, PAL.bubble); P(a, y - 1, 1, 3, PAL.bubble); P(a, y, 1, 1, PAL.yellow05); });
+    if (s >= 4) [[4, b - 4], [11, b - 3], [8, b - 6], [13, b - 6]].forEach(([a, y]) => { P(a - 1, y, 3, 3, PAL.red07); P(a - 1, y, 1, 1, PAL.red13); P(a, y + 1, 1, 1, PAL.yellow05); P(a, y - 1, 1, 1, LD); });
   } else {
     const h = [0, 0, 7, 13, 19, 21][s];
     P(7, b - h, 2, h, ST); P(8, b - h, 1, h, LD);
     E(4, b - Math.floor(h * 0.35) - 1, 3, 2, LG); E(12, b - Math.floor(h * 0.55) - 1, 3, 2, LG);
     if (s >= 4) E(4, b - Math.floor(h * 0.75), 3, 2, LL);
-    if (s === 4) { E(8, b - h - 1, 3, 3, '#6fbf4f'); P(7, b - h - 2, 2, 1, LL); }
-    if (s === 5) { E(8, b - h - 2, 6, 6, '#ffcf3a'); E(8, b - h - 2, 5, 5, '#f4b223'); E(8, b - h - 2, 3, 3, '#6b3f1e'); P(7, b - h - 3, 1, 1, '#8a5a2e'); P(9, b - h - 1, 1, 1, '#8a5a2e'); P(3, b - h - 4, 1, 1, '#ffe27a'); }
+    if (s === 4) { E(8, b - h - 1, 3, 3, PAL.green13); P(7, b - h - 2, 2, 1, LL); }
+    if (s === 5) { E(8, b - h - 2, 6, 6, PAL.gold); E(8, b - h - 2, 5, 5, PAL.yellow02); E(8, b - h - 2, 3, 3, PAL.brown10); P(7, b - h - 3, 1, 1, PAL.slotEdge); P(9, b - h - 1, 1, 1, PAL.slotEdge); P(3, b - h - 4, 1, 1, PAL.yellow08); }
   }
   return outline(c);
 }
@@ -266,66 +269,66 @@ function cropCanvas(ci, s) {
 // ---- 놓을 것 ---------------------------------------------------------------
 function treeCanvas(v) {
   const [c, x] = mk(34, 46); const { P, E } = pen(x);
-  P(13, 30, 6, 12, '#7a5232'); P(17, 30, 2, 12, '#5c3d25'); P(11, 40, 10, 2, '#5c3d25');
-  E(16, 19, 15, 13, '#3d8434'); E(15, 17, 13, 11, '#4f9e42'); E(12, 13, 7, 6, '#66b852'); E(10, 10, 3, 2, '#8bd06d');
-  E(22, 22, 5, 3, '#468f3b');
-  if (v === 1) [[7, 20], [20, 12], [24, 21], [13, 25], [17, 18]].forEach(([a, b]) => { P(a, b, 2, 2, '#e2483d'); P(a, b, 1, 1, '#ff9a8a'); });
-  if (v === 2) [[7, 18], [20, 11], [25, 20], [12, 24], [16, 15], [22, 26]].forEach(([a, b]) => { P(a, b, 2, 2, '#f7b2c8'); P(a, b, 1, 1, '#fff'); });
+  P(13, 30, 6, 12, PAL.post); P(17, 30, 2, 12, PAL.brown07); P(11, 40, 10, 2, PAL.brown07);
+  E(16, 19, 15, 13, PAL.green01); E(15, 17, 13, 11, PAL.green07); E(12, 13, 7, 6, PAL.green12); E(10, 10, 3, 2, PAL.green17);
+  E(22, 22, 5, 3, PAL.green05);
+  if (v === 1) [[7, 20], [20, 12], [24, 21], [13, 25], [17, 18]].forEach(([a, b]) => { P(a, b, 2, 2, PAL.red08); P(a, b, 1, 1, PAL.red12); });
+  if (v === 2) [[7, 18], [20, 11], [25, 20], [12, 24], [16, 15], [22, 26]].forEach(([a, b]) => { P(a, b, 2, 2, PAL.pink08); P(a, b, 1, 1, PAL.white); });
   return outline(c);
 }
-function bushCanvas() { const [c, x] = mk(22, 18); const { P, E } = pen(x); E(10, 10, 9, 6, '#468f3b'); E(9, 8, 7, 5, '#5fae4b'); E(6, 6, 3, 2, '#86cf69'); P(12, 7, 2, 2, '#e9c1f0'); P(5, 11, 2, 2, '#e9c1f0'); return outline(c); }
-function rockCanvas() { const [c, x] = mk(18, 14); const { P, E } = pen(x); E(8, 7, 7, 5, '#8f8a84'); E(7, 6, 6, 4, '#aaa49c'); P(4, 4, 3, 1, '#c9c4bc'); P(10, 9, 3, 1, '#77726c'); return outline(c); }
-function lampCanvas() { const [c, x] = mk(12, 34); const { P } = pen(x); P(4, 10, 2, 20, '#3c3a44'); P(2, 29, 6, 3, '#2d2b33'); P(0, 1, 10, 2, '#2d2b33'); P(1, 3, 8, 7, '#2d2b33'); P(2, 4, 6, 5, '#fbe9a6'); P(3, 5, 2, 2, '#fffbe6'); return outline(c); }
+function bushCanvas() { const [c, x] = mk(22, 18); const { P, E } = pen(x); E(10, 10, 9, 6, PAL.green05); E(9, 8, 7, 5, PAL.green10); E(6, 6, 3, 2, PAL.green15); P(12, 7, 2, 2, PAL.violet02); P(5, 11, 2, 2, PAL.violet02); return outline(c); }
+function rockCanvas() { const [c, x] = mk(18, 14); const { P, E } = pen(x); E(8, 7, 7, 5, PAL.gray06); E(7, 6, 6, 4, PAL.gray09); P(4, 4, 3, 1, PAL.gray10); P(10, 9, 3, 1, PAL.gray04); return outline(c); }
+function lampCanvas() { const [c, x] = mk(12, 34); const { P } = pen(x); P(4, 10, 2, 20, PAL.gray02); P(2, 29, 6, 3, PAL.gray01); P(0, 1, 10, 2, PAL.gray01); P(1, 3, 8, 7, PAL.gray01); P(2, 4, 6, 5, PAL.yellow11); P(3, 5, 2, 2, PAL.cream17); return outline(c); }
 function fountainCanvas() {
   const [c, x] = mk(66, 52); const { P, E } = pen(x);
-  E(32, 34, 31, 15, '#a59d8e'); E(32, 33, 29, 13, '#c9c2b3'); E(32, 33, 26, 10, '#4aa3d6'); E(32, 35, 22, 7, '#3a8bc2');
-  P(29, 12, 6, 22, '#bdb6a7'); P(33, 12, 2, 22, '#a59d8e'); E(32, 12, 10, 4, '#c9c2b3'); E(32, 11, 8, 2, '#5bb3e6');
-  P(31, 4, 2, 7, '#bdb6a7'); P(10, 30, 6, 1, '#9adbf7'); P(44, 37, 7, 1, '#9adbf7');
+  E(32, 34, 31, 15, PAL.gray08); E(32, 33, 29, 13, PAL.tan25); E(32, 33, 26, 10, PAL.blue10); E(32, 35, 22, 7, PAL.blue07);
+  P(29, 12, 6, 22, PAL.tan20); P(33, 12, 2, 22, PAL.gray08); E(32, 12, 10, 4, PAL.tan25); E(32, 11, 8, 2, PAL.blue13);
+  P(31, 4, 2, 7, PAL.tan20); P(10, 30, 6, 1, PAL.blue21); P(44, 37, 7, 1, PAL.blue21);
   return outline(c);
 }
 function shopCanvas() {
   const [c, x] = mk(66, 60); const { P } = pen(x);
-  P(2, 16, 4, 40, '#7a5232'); P(58, 16, 4, 40, '#7a5232');
-  P(0, 34, 64, 22, '#b07a4c'); P(0, 34, 64, 3, '#d39a5c'); P(0, 52, 64, 4, '#8b5a3c');
-  for (let i = 0; i < 4; i++) { const bx = 6 + i * 14; P(bx, 26, 11, 9, ['#e9c46a', '#f19c79', '#a7d38a', '#9cc9f0'][i]); P(bx, 26, 11, 2, '#00000022'); P(bx + 3, 29, 5, 4, '#fff8'); }
-  for (let i = 0; i < 8; i++) P(i * 8, 4, 8, 13, i % 2 ? '#f6efe4' : '#d64545');
-  for (let i = 0; i < 8; i++) P(i * 8 + 1, 17, 6, 2, i % 2 ? '#f6efe4' : '#d64545');
-  P(0, 2, 64, 3, '#8b2e2e'); P(24, 40, 16, 8, '#f6efe4'); P(26, 42, 12, 1, '#8b5a3c'); P(26, 45, 9, 1, '#8b5a3c');
+  P(2, 16, 4, 40, PAL.post); P(58, 16, 4, 40, PAL.post);
+  P(0, 34, 64, 22, PAL.wood); P(0, 34, 64, 3, PAL.woodLight); P(0, 52, 64, 4, PAL.woodDeep);
+  for (let i = 0; i < 4; i++) { const bx = 6 + i * 14; P(bx, 26, 11, 9, [PAL.yellow06, PAL.orange05, PAL.green21, PAL.blue20][i]); P(bx, 26, 11, 2, PAL.blackA13); P(bx + 3, 29, 5, 4, PAL.whiteA53); }
+  for (let i = 0; i < 8; i++) P(i * 8, 4, 8, 13, i % 2 ? PAL.cream14 : PAL.red06);
+  for (let i = 0; i < 8; i++) P(i * 8 + 1, 17, 6, 2, i % 2 ? PAL.cream14 : PAL.red06);
+  P(0, 2, 64, 3, PAL.red02); P(24, 40, 16, 8, PAL.cream14); P(26, 42, 12, 1, PAL.woodDeep); P(26, 45, 9, 1, PAL.woodDeep);
   return outline(c);
 }
 function boardCanvas() {
   const [c, x] = mk(34, 36); const { P } = pen(x);
-  P(4, 14, 3, 20, '#7a5232'); P(25, 14, 3, 20, '#7a5232'); P(0, 0, 32, 22, '#9c6b4a'); P(2, 2, 28, 18, '#c49a6c');
-  P(4, 4, 9, 7, '#fffdf3'); P(15, 5, 12, 6, '#fff3c4'); P(6, 13, 10, 5, '#d8f0ff'); P(19, 13, 8, 5, '#fffdf3');
-  P(8, 4, 1, 1, '#e05a4f'); P(20, 5, 1, 1, '#2a9d8f'); P(10, 13, 1, 1, '#e9c46a');
-  P(0, 0, 32, 2, '#7a5232');
+  P(4, 14, 3, 20, PAL.post); P(25, 14, 3, 20, PAL.post); P(0, 0, 32, 22, PAL.brown36); P(2, 2, 28, 18, PAL.tan10);
+  P(4, 4, 9, 7, PAL.cream19); P(15, 5, 12, 6, PAL.cream11); P(6, 13, 10, 5, PAL.blue27); P(19, 13, 8, 5, PAL.cream19);
+  P(8, 4, 1, 1, PAL.tomato); P(20, 5, 1, 1, PAL.teal02); P(10, 13, 1, 1, PAL.yellow06);
+  P(0, 0, 32, 2, PAL.post);
   return outline(c);
 }
 function mailCanvas(col) {
   const [c, x] = mk(16, 28); const { P } = pen(x);
-  P(6, 12, 3, 14, '#7a5232'); P(1, 4, 13, 9, col); P(2, 3, 11, 1, col); P(1, 4, 13, 1, shade(col, 0.3)); P(1, 11, 13, 2, shade(col, -0.25));
-  P(4, 7, 7, 1, '#2a1d17'); P(13, 1, 1, 7, '#c33'); P(13, 1, 3, 3, '#e33');
+  P(6, 12, 3, 14, PAL.post); P(1, 4, 13, 9, col); P(2, 3, 11, 1, col); P(1, 4, 13, 1, shade(col, 0.3)); P(1, 11, 13, 2, shade(col, -0.25));
+  P(4, 7, 7, 1, PAL.outline); P(13, 1, 1, 7, PAL.red05); P(13, 1, 3, 3, PAL.red10);
   return outline(c);
 }
-function benchCanvas() { const [c, x] = mk(34, 22); const { P } = pen(x); P(0, 2, 32, 5, '#b07a4c'); P(0, 9, 32, 4, '#c48a55'); P(0, 13, 32, 1, '#8b5a3c'); P(2, 13, 3, 6, '#5c3d25'); P(27, 13, 3, 6, '#5c3d25'); P(2, 6, 2, 4, '#5c3d25'); P(28, 6, 2, 4, '#5c3d25'); return outline(c); }
-function binCanvas() { const [c, x] = mk(26, 22); const { P } = pen(x); P(0, 6, 24, 14, '#a0703f'); P(0, 6, 24, 2, '#c48a55'); P(0, 2, 24, 5, '#7d5530'); P(0, 2, 24, 1, '#9c6b4a'); P(5, 6, 2, 14, '#7d5530'); P(17, 6, 2, 14, '#7d5530'); P(9, 11, 6, 4, '#ffcf3a'); P(10, 12, 4, 2, '#e9a81c'); return outline(c); }
+function benchCanvas() { const [c, x] = mk(34, 22); const { P } = pen(x); P(0, 2, 32, 5, PAL.wood); P(0, 9, 32, 4, PAL.tan05); P(0, 13, 32, 1, PAL.woodDeep); P(2, 13, 3, 6, PAL.brown07); P(27, 13, 3, 6, PAL.brown07); P(2, 6, 2, 4, PAL.brown07); P(28, 6, 2, 4, PAL.brown07); return outline(c); }
+function binCanvas() { const [c, x] = mk(26, 22); const { P } = pen(x); P(0, 6, 24, 14, PAL.brown32); P(0, 6, 24, 2, PAL.tan05); P(0, 2, 24, 5, PAL.brown21); P(0, 2, 24, 1, PAL.brown36); P(5, 6, 2, 14, PAL.brown21); P(17, 6, 2, 14, PAL.brown21); P(9, 11, 6, 4, PAL.gold); P(10, 12, 4, 2, PAL.yellow01); return outline(c); }
 function houseCanvas() {
   const [c, x] = mk(98, 90); const { P } = pen(x);
-  P(70, 2, 9, 16, '#9c6b4a'); P(68, 0, 13, 3, '#7a4a2f');
-  for (let y = 0; y < 36; y++) { const inset = Math.max(0, Math.round(15 - y * 0.45)); P(inset, 4 + y, 96 - inset * 2, 1, y % 6 === 5 ? '#8e3436' : (y % 6 === 0 ? '#c75a5c' : '#b5484b')); }
-  for (let y = 4; y < 40; y += 6) for (let xx = (y / 6) % 2 ? 4 : 10; xx < 92; xx += 12) P(xx, y + 1, 1, 4, '#8e3436');
-  P(0, 39, 96, 2, '#7a2a2c');
-  P(4, 41, 88, 40, '#efdcb8'); for (let y = 46; y < 80; y += 6) P(4, y, 88, 1, '#dcc49c');
-  P(4, 41, 3, 40, '#8b5a3c'); P(89, 41, 3, 40, '#8b5a3c'); P(4, 77, 88, 4, '#9c8f7c'); P(4, 77, 88, 1, '#b8ac98');
-  const win = (wx) => { P(wx, 50, 18, 16, '#8b5a3c'); P(wx + 2, 52, 14, 12, '#9fd3e8'); P(wx + 8, 52, 2, 12, '#8b5a3c'); P(wx + 2, 57, 14, 2, '#8b5a3c'); P(wx + 3, 53, 3, 2, '#e8f8ff'); P(wx - 1, 66, 20, 3, '#7a4a2a'); };
+  P(70, 2, 9, 16, PAL.brown36); P(68, 0, 13, 3, PAL.brown19);
+  for (let y = 0; y < 36; y++) { const inset = Math.max(0, Math.round(15 - y * 0.45)); P(inset, 4 + y, 96 - inset * 2, 1, y % 6 === 5 ? PAL.red03 : (y % 6 === 0 ? PAL.red09 : PAL.red04)); }
+  for (let y = 4; y < 40; y += 6) for (let xx = (y / 6) % 2 ? 4 : 10; xx < 92; xx += 12) P(xx, y + 1, 1, 4, PAL.red03);
+  P(0, 39, 96, 2, PAL.red01);
+  P(4, 41, 88, 40, PAL.cream02); for (let y = 46; y < 80; y += 6) P(4, y, 88, 1, PAL.tan22);
+  P(4, 41, 3, 40, PAL.woodDeep); P(89, 41, 3, 40, PAL.woodDeep); P(4, 77, 88, 4, PAL.tan04); P(4, 77, 88, 1, PAL.tan16);
+  const win = (wx) => { P(wx, 50, 18, 16, PAL.woodDeep); P(wx + 2, 52, 14, 12, PAL.blue19); P(wx + 8, 52, 2, 12, PAL.woodDeep); P(wx + 2, 57, 14, 2, PAL.woodDeep); P(wx + 3, 53, 3, 2, PAL.blue30); P(wx - 1, 66, 20, 3, PAL.brown16); };
   win(10); win(62);
-  [[62, 66], [66, 65], [71, 66], [75, 65], [79, 66]].forEach(([a, b], i) => P(a, b - 2, 3, 3, ['#f49ac1', '#ffd34d', '#e05a4f', '#a5c8ff', '#f49ac1'][i]));
-  P(34, 54, 12, 27, '#7a4a2a'); P(35, 55, 4, 10, '#6a3d21'); P(41, 55, 4, 10, '#6a3d21'); P(35, 68, 4, 10, '#6a3d21'); P(41, 68, 4, 10, '#6a3d21'); P(43, 66, 2, 2, '#ffcf3a');
-  P(31, 81, 18, 3, '#b8ac98');
+  [[62, 66], [66, 65], [71, 66], [75, 65], [79, 66]].forEach(([a, b], i) => P(a, b - 2, 3, 3, [PAL.pink05, PAL.yellow05, PAL.tomato, PAL.blue22, PAL.pink05][i]));
+  P(34, 54, 12, 27, PAL.brown16); P(35, 55, 4, 10, PAL.brown11); P(41, 55, 4, 10, PAL.brown11); P(35, 68, 4, 10, PAL.brown11); P(41, 68, 4, 10, PAL.brown11); P(43, 66, 2, 2, PAL.gold);
+  P(31, 81, 18, 3, PAL.tan16);
   return outline(c);
 }
 function fenceCanvas(m) {
-  const [c, x] = mk(18, 20); const { P } = pen(x); const W = '#c49a6c', D = '#9c7448', L = '#e0bb8a';
+  const [c, x] = mk(18, 20); const { P } = pen(x); const W = PAL.tan10, D = PAL.brown35, L = PAL.tan21;
   if (m & 1) { P(0, 6, 7, 2, W); P(0, 11, 7, 2, W); }
   if (m & 2) { P(9, 6, 7, 2, W); P(9, 11, 7, 2, W); }
   if (m & 4) P(7, -1, 2, 4, D);
@@ -336,10 +339,10 @@ function fenceCanvas(m) {
 const fenceSprite = (m) => { let s = ART.fence.get(m); if (!s) { s = fenceCanvas(m); ART.fence.set(m, s); } return s; };
 const mailSprite = (col) => { let s = ART.mail.get(col); if (!s) { s = mailCanvas(col); ART.mail.set(col, s); } return s; };
 function soilCanvas(w) {
-  const [c, x] = mk(16, 16); const b = w ? '#5d3a26' : '#8b5b3b', l = w ? '#4a2d1d' : '#73492f', h = w ? '#734a34' : '#a06c48';
+  const [c, x] = mk(16, 16); const b = w ? PAL.brown08 : PAL.brown26, l = w ? PAL.brown03 : PAL.brown15, h = w ? PAL.brown18 : PAL.brown38;
   R(x, 1, 1, 14, 14, b); R(x, 1, 1, 14, 1, h); for (let k = 4; k < 15; k += 4) R(x, 1, k, 14, 1, l);
   R(x, 0, 2, 1, 12, l); R(x, 15, 2, 1, 12, l); R(x, 2, 0, 12, 1, l); R(x, 2, 15, 12, 1, l);
-  if (w) { R(x, 4, 6, 2, 1, '#8a6a57'); R(x, 10, 10, 2, 1, '#8a6a57'); R(x, 7, 2, 1, 1, '#8a6a57'); }
+  if (w) { R(x, 4, 6, 2, 1, PAL.brown34); R(x, 10, 10, 2, 1, PAL.brown34); R(x, 7, 2, 1, 1, PAL.brown34); }
   return c;
 }
 
@@ -363,18 +366,18 @@ const FURN_BY = Object.fromEntries(FURN.map((f, i) => [f.id, Object.assign(f, { 
 function furnCanvas(f) {
   const W = f.w * 16, H = f.h * 16 + f.up; const [c, x] = mk(W + 2, H + 2); const { P, E } = pen(x);
   switch (f.id) {
-    case 'bed': P(0, 0, 32, 9, '#8b5a3c'); P(2, 2, 28, 2, '#a8734d'); P(1, 7, 30, 30, '#f4efe6'); P(5, 9, 22, 7, '#ffffff'); P(5, 15, 22, 1, '#d9d4cc'); P(1, 18, 30, 17, '#6c9bd2'); P(1, 18, 30, 2, '#9cc0ea'); for (let i = 4; i < 30; i += 8) P(i, 24, 3, 3, '#4f7fb8'); P(0, 34, 32, 4, '#8b5a3c'); break;
-    case 'table': P(0, 4, 32, 9, '#b07a4c'); P(0, 4, 32, 2, '#cf9a69'); P(0, 12, 32, 2, '#8b5a3c'); P(2, 14, 3, 8, '#7a4e2f'); P(27, 14, 3, 8, '#7a4e2f'); P(13, 0, 5, 5, '#f4f1e6'); P(14, 1, 3, 1, '#9cc9f0'); P(21, 2, 3, 3, '#e05a4f'); break;
-    case 'chair': P(3, 0, 10, 10, '#9c6b4a'); P(5, 2, 6, 6, '#b07a4c'); P(2, 10, 12, 5, '#b07a4c'); P(2, 10, 12, 1, '#cf9a69'); P(3, 15, 2, 8, '#7a4e2f'); P(11, 15, 2, 8, '#7a4e2f'); break;
-    case 'plant': E(8, 7, 6, 5, '#4f9e42'); E(5, 4, 3, 3, '#66b852'); E(11, 3, 3, 4, '#5fb548'); P(7, 1, 2, 3, '#8bd06d'); P(3, 16, 10, 9, '#c8643d'); P(2, 15, 12, 3, '#de7b52'); P(4, 22, 8, 3, '#a54f2f'); break;
-    case 'shelf': P(0, 0, 32, 33, '#7a4e2f'); P(2, 2, 28, 29, '#5e3b22'); for (let r = 0; r < 3; r++) { const y = 2 + r * 10; P(2, y + 8, 28, 2, '#8b5a3c'); let bx = 3; ['#e05a4f', '#457b9d', '#e9c46a', '#2a9d8f', '#f4a3c0', '#9b5de5', '#f1faee'].forEach((col, i) => { const bw = 2 + ((i + r) % 3); if (bx + bw < 29) P(bx, y + 1 + ((i * 3 + r) % 3), bw, 7 - ((i * 3 + r) % 3), col); bx += bw + 1; }); } break;
-    case 'rug': P(0, 0, 48, 32, '#c8553d'); P(2, 2, 44, 28, '#e9c46a'); P(4, 4, 40, 24, '#c8553d'); for (let i = 8; i < 44; i += 8) { P(i, 14, 4, 4, '#f6efe4'); P(i + 1, 12, 2, 8, '#f6efe4'); } P(-1, 2, 1, 28, '#f6efe4'); P(48, 2, 1, 28, '#f6efe4'); break;
-    case 'lamp': P(2, 0, 12, 8, '#f4d58d'); P(3, 1, 10, 2, '#fff1c2'); P(2, 7, 12, 2, '#d9b25e'); P(7, 9, 2, 12, '#6b4a33'); P(4, 21, 8, 4, '#6b4a33'); break;
-    case 'sofa': P(0, 0, 32, 11, '#5a8f6d'); P(2, 2, 28, 3, '#6fa882'); P(0, 9, 32, 10, '#6fa882'); P(0, 9, 32, 2, '#8cc39d'); P(0, 6, 5, 15, '#4c7c5d'); P(27, 6, 5, 15, '#4c7c5d'); P(15, 10, 1, 8, '#4c7c5d'); P(2, 21, 3, 3, '#5c3d25'); P(27, 21, 3, 3, '#5c3d25'); break;
-    case 'frame': P(2, 1, 12, 10, '#8b5a3c'); P(3, 2, 10, 8, '#9fd3e8'); P(3, 7, 10, 3, '#6a994e'); P(9, 3, 2, 2, '#ffcf3a'); P(4, 6, 4, 1, '#88c07a'); break;
-    case 'teddy': E(8, 13, 5, 6, '#a46a3c'); E(8, 7, 5, 4, '#b67a49'); E(4, 3, 2, 2, '#a46a3c'); E(12, 3, 2, 2, '#a46a3c'); P(6, 6, 1, 1, '#2a1d17'); P(10, 6, 1, 1, '#2a1d17'); E(8, 9, 2, 1, '#e9c9a4'); E(8, 14, 3, 3, '#e9c9a4'); break;
-    case 'bowl': E(8, 7, 7, 6, '#bfe8f7'); E(8, 9, 6, 4, '#58b4e0'); P(6, 8, 4, 3, '#f0812a'); P(10, 9, 2, 1, '#f0812a'); P(5, 3, 2, 2, '#f2fbff'); P(3, 14, 10, 3, '#8b5a3c'); P(5, 17, 2, 8, '#6b4a33'); P(9, 17, 2, 8, '#6b4a33'); break;
-    case 'clock': E(8, 6, 6, 6, '#8b5a3c'); E(8, 6, 5, 5, '#fffdf3'); P(8, 2, 1, 5, '#2a1d17'); P(8, 6, 3, 1, '#2a1d17'); P(8, 1, 1, 1, '#e05a4f'); break;
+    case 'bed': P(0, 0, 32, 9, PAL.woodDeep); P(2, 2, 28, 2, PAL.brown41); P(1, 7, 30, 30, PAL.cream12); P(5, 9, 22, 7, PAL.white); P(5, 15, 22, 1, PAL.cream01); P(1, 18, 30, 17, PAL.blue12); P(1, 18, 30, 2, PAL.blue18); for (let i = 4; i < 30; i += 8) P(i, 24, 3, 3, PAL.blue08); P(0, 34, 32, 4, PAL.woodDeep); break;
+    case 'table': P(0, 4, 32, 9, PAL.wood); P(0, 4, 32, 2, PAL.tan12); P(0, 12, 32, 2, PAL.woodDeep); P(2, 14, 3, 8, PAL.brown20); P(27, 14, 3, 8, PAL.brown20); P(13, 0, 5, 5, PAL.cream13); P(14, 1, 3, 1, PAL.blue20); P(21, 2, 3, 3, PAL.tomato); break;
+    case 'chair': P(3, 0, 10, 10, PAL.brown36); P(5, 2, 6, 6, PAL.wood); P(2, 10, 12, 5, PAL.wood); P(2, 10, 12, 1, PAL.tan12); P(3, 15, 2, 8, PAL.brown20); P(11, 15, 2, 8, PAL.brown20); break;
+    case 'plant': E(8, 7, 6, 5, PAL.green07); E(5, 4, 3, 3, PAL.green12); E(11, 3, 3, 4, PAL.green11); P(7, 1, 2, 3, PAL.green17); P(3, 16, 10, 9, PAL.orange02); P(2, 15, 12, 3, PAL.orange03); P(4, 22, 8, 3, PAL.brown31); break;
+    case 'shelf': P(0, 0, 32, 33, PAL.brown20); P(2, 2, 28, 29, PAL.brown06); for (let r = 0; r < 3; r++) { const y = 2 + r * 10; P(2, y + 8, 28, 2, PAL.woodDeep); let bx = 3; [PAL.tomato, PAL.blue06, PAL.yellow06, PAL.teal02, PAL.pink06, PAL.violet01, PAL.green24].forEach((col, i) => { const bw = 2 + ((i + r) % 3); if (bx + bw < 29) P(bx, y + 1 + ((i * 3 + r) % 3), bw, 7 - ((i * 3 + r) % 3), col); bx += bw + 1; }); } break;
+    case 'rug': P(0, 0, 48, 32, PAL.orange01); P(2, 2, 44, 28, PAL.yellow06); P(4, 4, 40, 24, PAL.orange01); for (let i = 8; i < 44; i += 8) { P(i, 14, 4, 4, PAL.cream14); P(i + 1, 12, 2, 8, PAL.cream14); } P(-1, 2, 1, 28, PAL.cream14); P(48, 2, 1, 28, PAL.cream14); break;
+    case 'lamp': P(2, 0, 12, 8, PAL.yellow09); P(3, 1, 10, 2, PAL.cream10); P(2, 7, 12, 2, PAL.tan11); P(7, 9, 2, 12, PAL.brown13); P(4, 21, 8, 4, PAL.brown13); break;
+    case 'sofa': P(0, 0, 32, 11, PAL.green09); P(2, 2, 28, 3, PAL.green14); P(0, 9, 32, 10, PAL.green14); P(0, 9, 32, 2, PAL.green19); P(0, 6, 5, 15, PAL.green03); P(27, 6, 5, 15, PAL.green03); P(15, 10, 1, 8, PAL.green03); P(2, 21, 3, 3, PAL.brown07); P(27, 21, 3, 3, PAL.brown07); break;
+    case 'frame': P(2, 1, 12, 10, PAL.woodDeep); P(3, 2, 10, 8, PAL.blue19); P(3, 7, 10, 3, PAL.green08); P(9, 3, 2, 2, PAL.gold); P(4, 6, 4, 1, PAL.green16); break;
+    case 'teddy': E(8, 13, 5, 6, PAL.brown33); E(8, 7, 5, 4, PAL.tan01); E(4, 3, 2, 2, PAL.brown33); E(12, 3, 2, 2, PAL.brown33); P(6, 6, 1, 1, PAL.outline); P(10, 6, 1, 1, PAL.outline); E(8, 9, 2, 1, PAL.tan29); E(8, 14, 3, 3, PAL.tan29); break;
+    case 'bowl': E(8, 7, 7, 6, PAL.blue24); E(8, 9, 6, 4, PAL.blue11); P(6, 8, 4, 3, PAL.yellow03); P(10, 9, 2, 1, PAL.yellow03); P(5, 3, 2, 2, PAL.blue31); P(3, 14, 10, 3, PAL.woodDeep); P(5, 17, 2, 8, PAL.brown13); P(9, 17, 2, 8, PAL.brown13); break;
+    case 'clock': E(8, 6, 6, 6, PAL.woodDeep); E(8, 6, 5, 5, PAL.cream19); P(8, 2, 1, 5, PAL.outline); P(8, 6, 3, 1, PAL.outline); P(8, 1, 1, 1, PAL.tomato); break;
   }
   return outline(c);
 }
@@ -387,22 +390,22 @@ function furnSprite(id, r) {
 // ---- 아이콘(도구 · 감정) --------------------------------------------------------
 function iconCanvas(kind) {
   const [c, x] = mk(18, 18); const { P, E } = pen(x);
-  if (kind === 'hand') { P(4, 6, 8, 8, '#f2c39b'); P(4, 2, 2, 6, '#f2c39b'); P(6, 1, 2, 6, '#f2c39b'); P(8, 1, 2, 6, '#f2c39b'); P(10, 2, 2, 6, '#f2c39b'); P(12, 6, 2, 4, '#f2c39b'); P(4, 13, 8, 2, '#e0a77d'); P(5, 14, 6, 2, '#5a8f6d'); }
-  else if (kind === 'hoe') { P(9, 2, 2, 13, '#9c6b4a'); P(10, 2, 1, 13, '#7a4e2f'); P(3, 1, 8, 3, '#b8c2cc'); P(3, 4, 3, 2, '#8a96a3'); P(3, 1, 8, 1, '#e6edf3'); }
-  else if (kind === 'can') { P(3, 6, 9, 8, '#4ca3a0'); P(3, 6, 9, 2, '#7fd1cd'); P(12, 7, 3, 2, '#3f8a87'); P(14, 4, 2, 3, '#3f8a87'); P(5, 3, 5, 3, '#3f8a87'); P(6, 4, 3, 1, '#4ca3a0'); P(3, 13, 9, 1, '#2f6e6b'); }
+  if (kind === 'hand') { P(4, 6, 8, 8, PAL.hand); P(4, 2, 2, 6, PAL.hand); P(6, 1, 2, 6, PAL.hand); P(8, 1, 2, 6, PAL.hand); P(10, 2, 2, 6, PAL.hand); P(12, 6, 2, 4, PAL.hand); P(4, 13, 8, 2, PAL.tan18); P(5, 14, 6, 2, PAL.green09); }
+  else if (kind === 'hoe') { P(9, 2, 2, 13, PAL.brown36); P(10, 2, 1, 13, PAL.brown20); P(3, 1, 8, 3, PAL.blue17); P(3, 4, 3, 2, PAL.gray07); P(3, 1, 8, 1, PAL.blue28); }
+  else if (kind === 'can') { P(3, 6, 9, 8, PAL.teal04); P(3, 6, 9, 2, PAL.teal05); P(12, 7, 3, 2, PAL.teal03); P(14, 4, 2, 3, PAL.teal03); P(5, 3, 5, 3, PAL.teal03); P(6, 4, 3, 1, PAL.teal04); P(3, 13, 9, 1, PAL.teal01); }
   else if (kind.startsWith('seed')) {
-    const ci = +kind[4]; const bag = ['#efe6d2', '#f7d2d8', '#fff0b3'][ci];
+    const ci = +kind[4]; const bag = [PAL.cream09, PAL.red15, PAL.cream04][ci];
     P(3, 4, 10, 11, bag); P(4, 2, 8, 3, shade(bag, -0.12)); P(3, 14, 10, 1, shade(bag, -0.2));
-    if (ci === 0) { E(8, 10, 2, 2, '#ffffff'); P(7, 6, 2, 3, '#5fb548'); }
-    if (ci === 1) { P(6, 8, 4, 4, '#e23b3b'); P(7, 7, 2, 1, '#5fb548'); }
-    if (ci === 2) { E(8, 9, 3, 3, '#ffcf3a'); P(7, 8, 2, 2, '#6b3f1e'); }
+    if (ci === 0) { E(8, 10, 2, 2, PAL.white); P(7, 6, 2, 3, PAL.green11); }
+    if (ci === 1) { P(6, 8, 4, 4, PAL.red07); P(7, 7, 2, 1, PAL.green11); }
+    if (ci === 2) { E(8, 9, 3, 3, PAL.gold); P(7, 8, 2, 2, PAL.brown10); }
   }
-  else if (kind === 'heart') { P(3, 4, 4, 5, '#ef476f'); P(9, 4, 4, 5, '#ef476f'); P(4, 3, 2, 1, '#ef476f'); P(10, 3, 2, 1, '#ef476f'); P(3, 8, 10, 2, '#ef476f'); P(4, 10, 8, 2, '#ef476f'); P(6, 12, 4, 1, '#ef476f'); P(7, 13, 2, 1, '#ef476f'); P(4, 4, 2, 2, '#ff9bb3'); }
-  else if (kind === 'note') { P(5, 11, 4, 3, '#3a6ea5'); P(8, 3, 2, 10, '#3a6ea5'); P(8, 3, 5, 2, '#3a6ea5'); P(12, 3, 1, 4, '#3a6ea5'); P(6, 11, 1, 1, '#7fb2e5'); }
-  else if (kind === 'wow') { P(7, 2, 3, 8, '#f4a300'); P(7, 12, 3, 3, '#f4a300'); P(8, 2, 1, 6, '#ffd166'); }
-  else if (kind === 'what') { P(5, 3, 6, 2, '#2a9d8f'); P(10, 4, 2, 4, '#2a9d8f'); P(7, 8, 3, 2, '#2a9d8f'); P(7, 12, 3, 3, '#2a9d8f'); P(4, 4, 2, 2, '#2a9d8f'); }
-  else if (kind === 'wave') { P(5, 6, 7, 7, '#f2c39b'); P(5, 2, 2, 6, '#f2c39b'); P(7, 1, 2, 6, '#f2c39b'); P(9, 2, 2, 5, '#f2c39b'); P(11, 4, 2, 4, '#f2c39b'); P(2, 7, 3, 2, '#f2c39b'); P(13, 1, 1, 3, '#ffcf3a'); P(14, 5, 2, 1, '#ffcf3a'); }
-  else if (kind === 'zzz') { P(3, 9, 6, 1, '#7c6fd6'); P(7, 10, 1, 1, '#7c6fd6'); P(6, 11, 1, 1, '#7c6fd6'); P(5, 12, 1, 1, '#7c6fd6'); P(4, 13, 1, 1, '#7c6fd6'); P(3, 14, 6, 1, '#7c6fd6'); P(9, 3, 5, 1, '#9d93e8'); P(12, 4, 1, 1, '#9d93e8'); P(11, 5, 1, 1, '#9d93e8'); P(10, 6, 1, 1, '#9d93e8'); P(9, 7, 5, 1, '#9d93e8'); }
+  else if (kind === 'heart') { P(3, 4, 4, 5, PAL.pink02); P(9, 4, 4, 5, PAL.pink02); P(4, 3, 2, 1, PAL.pink02); P(10, 3, 2, 1, PAL.pink02); P(3, 8, 10, 2, PAL.pink02); P(4, 10, 8, 2, PAL.pink02); P(6, 12, 4, 1, PAL.pink02); P(7, 13, 2, 1, PAL.pink02); P(4, 4, 2, 2, PAL.pink07); }
+  else if (kind === 'note') { P(5, 11, 4, 3, PAL.blue05); P(8, 3, 2, 10, PAL.blue05); P(8, 3, 5, 2, PAL.blue05); P(12, 3, 1, 4, PAL.blue05); P(6, 11, 1, 1, PAL.blue15); }
+  else if (kind === 'wow') { P(7, 2, 3, 8, PAL.brown40); P(7, 12, 3, 3, PAL.brown40); P(8, 2, 1, 6, PAL.yellow07); }
+  else if (kind === 'what') { P(5, 3, 6, 2, PAL.teal02); P(10, 4, 2, 4, PAL.teal02); P(7, 8, 3, 2, PAL.teal02); P(7, 12, 3, 3, PAL.teal02); P(4, 4, 2, 2, PAL.teal02); }
+  else if (kind === 'wave') { P(5, 6, 7, 7, PAL.hand); P(5, 2, 2, 6, PAL.hand); P(7, 1, 2, 6, PAL.hand); P(9, 2, 2, 5, PAL.hand); P(11, 4, 2, 4, PAL.hand); P(2, 7, 3, 2, PAL.hand); P(13, 1, 1, 3, PAL.gold); P(14, 5, 2, 1, PAL.gold); }
+  else if (kind === 'zzz') { P(3, 9, 6, 1, PAL.blue14); P(7, 10, 1, 1, PAL.blue14); P(6, 11, 1, 1, PAL.blue14); P(5, 12, 1, 1, PAL.blue14); P(4, 13, 1, 1, PAL.blue14); P(3, 14, 6, 1, PAL.blue14); P(9, 3, 5, 1, PAL.blue16); P(12, 4, 1, 1, PAL.blue16); P(11, 5, 1, 1, PAL.blue16); P(10, 6, 1, 1, PAL.blue16); P(9, 7, 5, 1, PAL.blue16); }
   return outline(c);
 }
 const EMOTES = [{ k: 'wave', n: '손 흔들기' }, { k: 'heart', n: '좋아요' }, { k: 'note', n: '흥얼흥얼' }, { k: 'wow', n: '놀람' }, { k: 'what', n: '궁금' }];
@@ -530,8 +533,8 @@ function bakeGround(sc, f, style) {
     else if (t === G.WATER) pWater(x, px, py, r, nb, f);
     else if (t === G.FLOOR) pFloor(x, px, py, tx, ty, style[1]);
     else if (t === G.WALL) pWall(x, px, py, tx, ty, style[0]);
-    else if (t === G.SIDE) { R(x, px, py, 16, 16, '#4e3424'); R(x, px, py, 16, 2, '#6e4c37'); if (tx === 0) R(x, px + 14, py, 2, 16, '#6e4c37'); if (tx === sc.w - 1) R(x, px, py, 2, 16, '#6e4c37'); }
-    else if (t === G.MAT) { R(x, px, py, 16, 16, '#4e3424'); R(x, px + 1, py + 2, 14, 12, '#9b4a2c'); for (let k = 4; k < 14; k += 3) R(x, px + 1, py + k, 14, 1, '#b85f3c'); }
+    else if (t === G.SIDE) { R(x, px, py, 16, 16, PAL.brown05); R(x, px, py, 16, 2, PAL.brown17); if (tx === 0) R(x, px + 14, py, 2, 16, PAL.brown17); if (tx === sc.w - 1) R(x, px, py, 2, 16, PAL.brown17); }
+    else if (t === G.MAT) { R(x, px, py, 16, 16, PAL.brown05); R(x, px + 1, py + 2, 14, 12, PAL.brown27); for (let k = 4; k < 14; k += 3) R(x, px + 1, py + k, 14, 1, PAL.brown39); }
   }
   sc.grounds.set(key, c); return c;
 }
@@ -891,7 +894,7 @@ const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
 function draw(t) {
   const sc = S.scene; const Sx = V.S;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = sc.indoor ? '#1b1410' : '#244a2f'; ctx.fillRect(0, 0, V.cw, V.ch);
+  ctx.fillStyle = sc.indoor ? PAL.indoorBg : PAL.outdoorBg; ctx.fillRect(0, 0, V.cw, V.ch);
   const ox = Math.round(V.camX * Sx), oy = Math.round(V.camY * Sx);
   ctx.setTransform(Sx, 0, 0, Sx, -ox, -oy);
   const house = sc.indoor ? viewedHouse() || { w: 0, f: 0, items: [] } : null;
@@ -926,14 +929,14 @@ function draw(t) {
   const people = everyoneHere();
   for (const e of people) if (vis(e.rx, e.ry)) { L.push({ sy: e.ry, who: e }); shadows.push([e.rx, e.ry - 1, 5, 2]); }
   L.push({ sy: S.me.y, who: null }); shadows.push([S.me.x, S.me.y - 1, 5, 2]);
-  ctx.fillStyle = 'rgba(20,30,10,0.22)';
+  ctx.fillStyle = PAL.groundShadow;
   for (const [x, y, rx, ry] of shadows) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
   L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
   for (const d of L) {
     if (d.who !== undefined) { drawPerson(d.who, t); continue; }
     ctx.drawImage(d.spr, Math.round(d.x), Math.round(d.y));
     if (d.kind === 'fountain') drawSpray(d, t);
-    if (d.glow && Math.floor(t / 500) % 2) { ctx.fillStyle = '#fff6b0'; ctx.fillRect(d.x + 14, d.y + 14, 1, 1); ctx.fillRect(d.x + 3, d.y + 20, 1, 1); }
+    if (d.glow && Math.floor(t / 500) % 2) { ctx.fillStyle = PAL.sparkle; ctx.fillRect(d.x + 14, d.y + 14, 1, 1); ctx.fillRect(d.x + 3, d.y + 20, 1, 1); }
   }
   // 손에 든 칸 · 꾸미기 그림자
   drawCursor(sc, house, t);
@@ -941,7 +944,7 @@ function draw(t) {
   for (const p of S.fx) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
   // 머리 위 감정
-  for (const e of [null, ...people]) { const o = e || S.me; if (o.emo && o.emo.until > t) { const x = Math.round((e ? e.rx : S.me.x) - 8), y = Math.round((e ? e.ry : S.me.y) - 46 - Math.sin((o.emo.until - t) / 150) * 1.5); ctx.fillStyle = '#fffdf5'; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = '#2a1d17'; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[o.emo.k], x - 1, y - 1); } }
+  for (const e of [null, ...people]) { const o = e || S.me; if (o.emo && o.emo.until > t) { const x = Math.round((e ? e.rx : S.me.x) - 8), y = Math.round((e ? e.ry : S.me.y) - 46 - Math.sin((o.emo.until - t) / 150) * 1.5); ctx.fillStyle = PAL.bubble; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = PAL.outline; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[o.emo.k], x - 1, y - 1); } }
   // 화면 좌표로: 빛 · 비 · 이름 · 말풍선
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawWeatherLight(sc, house, t, rain);
@@ -964,7 +967,7 @@ function drawSpray(d, t) {
   for (let k = 0; k < 14; k++) {
     const ph = ((t / 1100) + k / 14) % 1, side = k % 2 ? 1 : -1, sp = 8 + (k % 5) * 3;
     const x = cx + side * ph * sp, y = top + ph * -6 + ph * ph * 22;
-    ctx.fillStyle = k % 3 ? '#bfe9fb' : '#ffffff'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    ctx.fillStyle = k % 3 ? PAL.blue25 : PAL.white; ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
   }
 }
 function drawCursor(sc, house, t) {
@@ -974,14 +977,14 @@ function drawCursor(sc, house, t) {
     if (hold) {
       const f = FURN_BY[hold.t]; const ok = canPlace(house, hold.t, tx, ty, null, meBox());
       ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), tx * 16 - 1, (ty + f.h) * 16 - (f.h * 16 + f.up) - 1); ctx.globalAlpha = 1;
-      ctx.strokeStyle = ok ? '#7dff9a' : '#ff6b6b'; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1);
-    } else { const it = itemAt(house, tx, ty); if (it) { const f = FURN_BY[it.t]; ctx.strokeStyle = '#ffcf3a'; ctx.lineWidth = 1; ctx.strokeRect(it.x * 16 + 0.5, it.y * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1); } }
+      ctx.strokeStyle = ok ? PAL.placeOk : PAL.placeBad; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1);
+    } else { const it = itemAt(house, tx, ty); if (it) { const f = FURN_BY[it.t]; ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(it.x * 16 + 0.5, it.y * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1); } }
     return;
   }
   if (sc === SC.f && S.owner === S.sid) {
     const [tx, ty] = cursorTile(); if (!inField(tx, ty)) return;
     const a = 0.55 + 0.35 * Math.sin(t / 180);
-    ctx.strokeStyle = `rgba(255,255,255,${a.toFixed(2)})`; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, 15, 15);
+    ctx.strokeStyle = withAlpha(PAL.white, a); ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, 15, 15);
   }
 }
 function isRaining() { return weatherOf(dayNow()) === 'rain'; }
@@ -994,17 +997,17 @@ function lightsNow(sc, house) {
 function drawWeatherLight(sc, house, t, rain) {
   const hr = gameHour(); let dark = darknessAt(hr);
   if (sc.indoor) dark *= 0.55;
-  if (!sc.indoor && hr > 16.5 && hr < 19.5) { const k = 1 - Math.abs(hr - 18) / 1.5; ctx.fillStyle = `rgba(255,140,60,${(0.13 * k).toFixed(3)})`; ctx.fillRect(0, 0, V.cw, V.ch); }
-  if (rain && !sc.indoor) { ctx.fillStyle = 'rgba(40,60,95,0.16)'; ctx.fillRect(0, 0, V.cw, V.ch); }
+  if (!sc.indoor && hr > 16.5 && hr < 19.5) { const k = 1 - Math.abs(hr - 18) / 1.5; ctx.fillStyle = withAlpha(PAL.dusk, 0.13 * k); ctx.fillRect(0, 0, V.cw, V.ch); }
+  if (rain && !sc.indoor) { ctx.fillStyle = PAL.rainVeil; ctx.fillRect(0, 0, V.cw, V.ch); }
   if (dark > 0.01) {
     const w = LC.width, h = LC.height;
     lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, w, h);
-    lx.fillStyle = `rgba(14,18,54,${dark.toFixed(3)})`; lx.fillRect(0, 0, w, h);
+    lx.fillStyle = withAlpha(PAL.night, dark); lx.fillRect(0, 0, w, h);
     lx.globalCompositeOperation = 'destination-out';
     for (const [wx, wy, r] of lightsNow(sc, house)) {
       const [sx, sy] = toScreen(wx, wy); const qx = sx / 4, qy = sy / 4, rr = (r * V.S / 4) * (1 + 0.04 * Math.sin(t / 260 + wx));
       if (qx < -rr || qy < -rr || qx > w + rr || qy > h + rr) continue;
-      const g = lx.createRadialGradient(qx, qy, 0, qx, qy, rr); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      const g = lx.createRadialGradient(qx, qy, 0, qx, qy, rr); g.addColorStop(0, PAL.maskFull); g.addColorStop(0.55, PAL.maskSoft); g.addColorStop(1, PAL.maskNone);
       lx.fillStyle = g; lx.fillRect(qx - rr, qy - rr, rr * 2, rr * 2);
     }
     lx.globalCompositeOperation = 'source-over';
@@ -1012,13 +1015,13 @@ function drawWeatherLight(sc, house, t, rain) {
     ctx.globalCompositeOperation = 'lighter';
     for (const [wx, wy, r] of lightsNow(sc, house)) {
       const [sx, sy] = toScreen(wx, wy); const rr = r * V.S * 0.55; if (sx < -rr || sy < -rr || sx > V.cw + rr || sy > V.ch + rr) continue;
-      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr); g.addColorStop(0, `rgba(255,190,110,${(0.22 * dark).toFixed(3)})`); g.addColorStop(1, 'rgba(255,190,110,0)');
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr); g.addColorStop(0, withAlpha(PAL.lampLight, 0.22 * dark)); g.addColorStop(1, withAlpha(PAL.lampLight, 0));
       ctx.fillStyle = g; ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
     }
     ctx.globalCompositeOperation = 'source-over';
   }
   if (rain && !sc.indoor && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    ctx.strokeStyle = 'rgba(205,225,255,0.55)'; ctx.lineWidth = Math.max(1, V.dpr); ctx.beginPath();
+    ctx.strokeStyle = PAL.rainStreak; ctx.lineWidth = Math.max(1, V.dpr); ctx.beginPath();
     const n = Math.floor((V.cw * V.ch) / 9000), L2 = 9 * V.dpr;
     for (let i = 0; i < n; i++) { const sp = 0.55 + ((i * 37) % 10) / 20; const x = (i * 193.7 + t * 0.06 * sp) % (V.cw + 40) - 20; const y = (i * 91.3 + t * 0.6 * sp) % (V.ch + 20) - 10; ctx.moveTo(x, y); ctx.lineTo(x - 2 * V.dpr, y + L2); }
     ctx.stroke();
@@ -1049,14 +1052,14 @@ function drawLabels(people, t) {
     // 화면 가장자리에 걸친 것만 안으로 당긴다 — 멀리 화면 밖에 있는 사람 이름은 그리지 않는다
     if (sx0 < -w / 2 || sx0 > V.cw + w / 2 || sy0 < -40 * V.S || sy0 > V.ch + h) return;
     const sx = clamp(sx0, w / 2 + 4 * d, V.cw - w / 2 - 4 * d), sy = clamp(sy0, h / 2 + 4 * d, V.ch - h / 2 - 4 * d);
-    ctx.globalAlpha = dim ? 0.8 : 1; ctx.fillStyle = 'rgba(13,26,18,.72)'; rrect(sx - w / 2, sy - h / 2, w, h, 6 * d); ctx.fill();
+    ctx.globalAlpha = dim ? 0.8 : 1; ctx.fillStyle = PAL.tagBack; rrect(sx - w / 2, sy - h / 2, w, h, 6 * d); ctx.fill();
     ctx.fillStyle = col; ctx.fillText(name, sx, sy + d); ctx.globalAlpha = 1;
   };
-  for (const e of people) tag(nameOf(e), e.rx, e.ry - 33, '#ffe9a6', false);
-  tag(myName(), S.me.x, S.me.y - 33, '#ffcf3a', false);
-  if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, '#fff8ea', false);
+  for (const e of people) tag(nameOf(e), e.rx, e.ry - 33, PAL.nameTag, false);
+  tag(myName(), S.me.x, S.me.y - 33, PAL.gold, false);
+  if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
-  const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, '#ffffff', false); }
+  const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
   // 말풍선
   ctx.font = `${15 * d}px ${FONT}`;
   const bub = (o, wx, wy) => {
@@ -1068,23 +1071,23 @@ function drawLabels(people, t) {
     // 위가 모자라면 발밑에 꼬리 없이 — 머리와 이름표를 가리지 않게
     const below = sy0 - h < 4 * d, sy = below ? sy0 + 52 * V.S : sy0 - h;
     const fade = clamp((o.bubble.until - t) / 400, 0, 1); ctx.globalAlpha = fade;
-    ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = '#2a1d17'; ctx.lineWidth = 2 * d; rrect(sx - w / 2, sy, w, h, 9 * d); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = PAL.bubble; ctx.strokeStyle = PAL.outline; ctx.lineWidth = 2 * d; rrect(sx - w / 2, sy, w, h, 9 * d); ctx.fill(); ctx.stroke();
     if (!below) {
       ctx.beginPath(); ctx.moveTo(sx - 6 * d, sy + h - 1); ctx.lineTo(sx, sy + h + 8 * d); ctx.lineTo(sx + 6 * d, sy + h - 1); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fffdf5'; ctx.fillRect(sx - 5 * d, sy + h - 3 * d, 10 * d, 3 * d);
+      ctx.fillStyle = PAL.bubble; ctx.fillRect(sx - 5 * d, sy + h - 3 * d, 10 * d, 3 * d);
     }
-    ctx.fillStyle = '#2a1d17'; lines.forEach((l, i) => ctx.fillText(l, sx, sy + 6 * d + lh * i + lh / 2 + d));
+    ctx.fillStyle = PAL.outline; lines.forEach((l, i) => ctx.fillText(l, sx, sy + 6 * d + lh * i + lh / 2 + d));
     ctx.globalAlpha = 1;
   };
   for (const e of people) bub(e, e.rx, e.ry - 44);
   bub(S.me, S.me.x, S.me.y - 44);
   // 떠오르는 글
   ctx.font = `700 ${16 * d}px ${FONT}`;
-  for (const f of S.floats) { const k = (t - f.t0) / 1300; if (k > 1) continue; const [sx, sy] = toScreen(f.x, f.y - k * 18); ctx.globalAlpha = 1 - k * k; ctx.fillStyle = '#2a1d17'; ctx.fillText(f.text, sx + d, sy + d); ctx.fillStyle = f.col; ctx.fillText(f.text, sx, sy); }
+  for (const f of S.floats) { const k = (t - f.t0) / 1300; if (k > 1) continue; const [sx, sy] = toScreen(f.x, f.y - k * 18); ctx.globalAlpha = 1 - k * k; ctx.fillStyle = PAL.outline; ctx.fillText(f.text, sx + d, sy + d); ctx.fillStyle = f.col; ctx.fillText(f.text, sx, sy); }
   ctx.globalAlpha = 1;
 }
 function burst(x, y, col, n, up) { for (let i = 0; i < n; i++) S.fx.push({ x: x + (rand() - 0.5) * 8, y: y + (rand() - 0.5) * 4, vx: (rand() - 0.5) * 50, vy: -rand() * (up ? 70 : 40) - 10, g: 160, life: 0.5 + rand() * 0.4, max: 0.9, col, s: rand() < 0.3 ? 2 : 1 }); }
-function float(x, y, text, col) { S.floats.push({ x, y, text, col: col || '#ffcf3a', t0: performance.now() }); }
+function float(x, y, text, col) { S.floats.push({ x, y, text, col: col || PAL.gold, t0: performance.now() }); }
 function stepFx(dt) {
   for (const p of S.fx) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
   S.fx = S.fx.filter((p) => p.life > 0); const t = performance.now(); S.floats = S.floats.filter((f) => t - f.t0 < 1300);
@@ -1253,7 +1256,7 @@ UI.bin = () => UI.open('출하 상자', (card) => {
     CROPS.forEach((c, ci) => { const n = S.save.crops[ci]; total += n * c.sell; const it = el('div', 'good'); const info = el('div'); info.append(el('b', null, c.n + ' ' + n + '개'), el('span', null, '하나에 ' + c.sell + '원')); it.append(thumb(ART.crop[ci][c.days], 40), info); g.append(it); });
     box.append(g);
     const sell = btn(total ? '모두 팔기 · ' + total.toLocaleString('ko-KR') + '원' : '팔 것이 없어요', '', () => {
-      S.save.coins += total; S.save.crops = [0, 0, 0]; markDirty(); float(S.me.x, S.me.y - 30, '+' + total + '원'); burst(S.me.x, S.me.y - 20, '#ffcf3a', 14, true); UI.toast(total.toLocaleString('ko-KR') + '원 벌었어요'); upd(); redraw(); UI.hud();
+      S.save.coins += total; S.save.crops = [0, 0, 0]; markDirty(); float(S.me.x, S.me.y - 30, '+' + total + '원'); burst(S.me.x, S.me.y - 20, PAL.gold, 14, true); UI.toast(total.toLocaleString('ko-KR') + '원 벌었어요'); upd(); redraw(); UI.hud();
     });
     sell.disabled = !total; sell.style.marginTop = '10px'; box.append(sell);
   };
@@ -1273,13 +1276,13 @@ UI.avatar = () => UI.open('내 모습', (card) => {
   const look = S.save.look.split('').map(Number); let dir = 0, fr = 0;
   const wrap = el('div', 'av'); const pv = document.createElement('canvas'); pv.width = 30; pv.height = 45; const px = pv.getContext('2d'); px.imageSmoothingEnabled = false;
   const right = el('div'); wrap.append(pv, right); card.append(wrap);
-  const drawPv = () => { px.clearRect(0, 0, 30, 45); px.fillStyle = '#00000022'; px.beginPath(); px.ellipse(15, 37, 6, 2, 0, 0, Math.PI * 2); px.fill(); px.drawImage(charSprite(look.join(''), dir, fr), 6, 9); };
+  const drawPv = () => { px.clearRect(0, 0, 30, 45); px.fillStyle = PAL.blackA13; px.beginPath(); px.ellipse(15, 37, 6, 2, 0, 0, Math.PI * 2); px.fill(); px.drawImage(charSprite(look.join(''), dir, fr), 6, 9); };
   const id = el('p', 'field'); id.append(el('span', null, '아이디 '), el('b', null, myName())); right.append(id);
   const rows = [['피부', SKIN.map((c) => ({ c }))], ['머리 모양', HAIRS.map((n) => ({ n }))], ['머리 색', HAIRC.map((c) => ({ c }))], ['윗옷', SHIRT.map((c) => ({ c }))], ['바지', PANTS.map((c) => ({ c }))]];
   const pickers = [];
   rows.forEach(([name, opts], ri2) => {
     right.append(el('h3', null, name)); const box = el('div', 'pick'); right.append(box);
-    const paint = () => { box.textContent = ''; opts.forEach((o, i) => { const b = el('button', look[ri2] === i ? 'on' : '', o.n ? o.n[0] : ''); b.type = 'button'; b.title = o.n || name + ' ' + (i + 1); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(look[ri2] === i)); b.style.background = o.c || '#f6e4c4'; b.onclick = () => { look[ri2] = i; paint(); drawPv(); }; box.append(b); }); };
+    const paint = () => { box.textContent = ''; opts.forEach((o, i) => { const b = el('button', look[ri2] === i ? 'on' : '', o.n ? o.n[0] : ''); b.type = 'button'; b.title = o.n || name + ' ' + (i + 1); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(look[ri2] === i)); b.style.background = o.c || PAL.slot; b.onclick = () => { look[ri2] = i; paint(); drawPv(); }; box.append(b); }); };
     pickers.push(paint); paint();
   });
   const DIRS = [0, 3, 1, 2];
@@ -1543,21 +1546,21 @@ function doTool(tx, ty) {
   if (tool.k === 'hand') {
     if (ripe(v)) {
       S.save.crops[c]++; const reg = CROPS[c].regrow; t[i] = reg ? mkTile(1, 0, c, CROPS[c].days - reg) : mkTile(1, 0, -1, 0);
-      burst(px, py - 6, ['#ffffff', '#e23b3b', '#ffcf3a'][c], 10, true); float(px, py - 14, CROPS[c].n + ' +1'); farmChanged();
+      burst(px, py - 6, [PAL.white, PAL.red07, PAL.gold][c], 10, true); float(px, py - 14, CROPS[c].n + ' +1'); farmChanged();
     } else if (c >= 0) UI.toast(CROPS[c].n + ' — ' + (CROPS[c].days - tStage(v)) + '일 더 자라야 해요');
     else if (!tTill(v)) UI.toast('괭이(2)로 땅을 갈아 보세요');
   } else if (tool.k === 'hoe') {
-    if (!tTill(v)) { t[i] = mkTile(1, 0, -1, 0); burst(px, py, '#8b5b3b', 8, false); farmChanged(); }
+    if (!tTill(v)) { t[i] = mkTile(1, 0, -1, 0); burst(px, py, PAL.brown26, 8, false); farmChanged(); }
     else if (c < 0) UI.toast('이미 갈아 둔 땅이에요 — 씨앗(4 ~ 6)을 심어요');
   } else if (tool.k === 'can') {
     if (!tTill(v)) UI.toast('먼저 괭이로 땅을 갈아요');
-    else if (!tWet(v)) { t[i] = v | 2; burst(px, py - 4, '#7cc7ee', 9, false); farmChanged(); }
+    else if (!tWet(v)) { t[i] = v | 2; burst(px, py - 4, PAL.sky, 9, false); farmChanged(); }
   } else if (tool.seed != null) {
     const sd = tool.seed;
     if (!tTill(v)) UI.toast('먼저 괭이로 땅을 갈아요');
     else if (c >= 0) UI.toast('이미 ' + CROPS[c].n + '가 심겨 있어요');
     else if (S.save.seeds[sd] <= 0) UI.toast(CROPS[sd].n + ' 씨앗이 없어요 — 마을 가게에서 사요');
-    else { t[i] = mkTile(1, tWet(v), sd, 0); S.save.seeds[sd]--; burst(px, py, '#efe2ac', 5, false); farmChanged(); UI.hotbar(); }
+    else { t[i] = mkTile(1, tWet(v), sd, 0); S.save.seeds[sd]--; burst(px, py, PAL.yellow10, 5, false); farmChanged(); UI.hotbar(); }
   }
   return true;
 }
@@ -1615,7 +1618,7 @@ function decoClick(tx, ty) {
     if (h.items.length >= HOUSE_MAX) { UI.toast('집에는 가구를 ' + HOUSE_MAX + '개까지 둘 수 있어요'); return; }
     if (canPlace(h, hold.t, tx, ty, null, meBox())) {
       h.items.push({ t: hold.t, x: tx, y: ty, r: hold.r }); S.deco.hold = null; houseChanged();
-      const f = FURN_BY[hold.t]; burst((tx + f.w / 2) * 16, (ty + f.h) * 16 - 4, '#fff6b0', 8, true); UI.deco();
+      const f = FURN_BY[hold.t]; burst((tx + f.w / 2) * 16, (ty + f.h) * 16 - 4, PAL.sparkle, 8, true); UI.deco();
     } else UI.toast('여기엔 놓을 수 없어요');
     return;
   }
