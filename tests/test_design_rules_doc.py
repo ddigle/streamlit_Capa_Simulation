@@ -4747,6 +4747,9 @@ def test_the_morning_board_joins_the_rules_in_v1_61() -> None:
     ):
         assert "MA-NUM" in rows[name] and "검수 전" not in rows[name], name
     assert "작업 줄 8 은 아침 확인 보드 MA-NUM ① 가" in rows["작업 줄 단추 사이"]
+    # 머리 띠 목록의 VOC 자리(UI-LAY-05)가 그 차례를 적는 4장 두 줄에도 선다.
+    assert "React 판은 변경 칩과 이 칩 사이에 VOC" in rows["「공지」 칩"]
+    assert "React 판은 변경 칩과 「공지」 칩 사이에 VOC" in rows["「정본 아님」 표지"]
     assert "본문의 50%(760 까지" in rows["옆 패널 폭 상한"]
     assert "480 · 720 · 1120, 아주 큰 것은 창 폭 95%" in rows["팝업 폭"]
     # 그 줄을 가리키는 UI-CON-04 도 셋 + 아주 큰 것(「세 폭」 이 아님).
