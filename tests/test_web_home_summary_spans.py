@@ -282,6 +282,32 @@ def _held_links(
     return [item for item in made["items"] if item["kind"] == "link"]
 
 
+def test_hangul_right_after_a_name_links_only_as_a_particle(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """이름 바로 뒤 한글은 조사 · 어미 덩이일 때만 그 이름이다 — 한글로 끝나는 이름 뒤에 「기」 처럼
+    다른 낱말이 붙으면 잇지 않고, 「는」 · 「의」 · 「에서는」 은 잇는다."""
+    from capa_simulation.components.process_labels import ProcessLabels
+
+    held = _hold_context(monkeypatch)
+    blocks = home_blocks(seeded.scene.app)
+    [(specs, ctx)] = held
+    note = seeded.note
+    month = note.months[1]
+    shown = "시험검사"
+    text = (
+        f"{month} {shown}기 교체 · {month} {shown}는 · {month} {shown}의 · {month} {shown} 교체"
+        f" · {month} {note.bn}에서는"
+    )
+    labels = ProcessLabels(labels={note.bn: shown})
+    links = _held_links(specs, ctx, blocks["home/marks"], text, labels)
+    assert [_piece(text, item) for item in links] == [
+        *[f"{month} {shown}"] * 3,
+        f"{month} {note.bn}",
+    ]
+    assert {item["process"] for item in links} == {shown}
+
+
 def test_a_display_name_equal_to_another_original_name_links_the_renamed_process(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch
 ) -> None:
