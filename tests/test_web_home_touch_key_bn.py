@@ -12,7 +12,11 @@
 
 from __future__ import annotations
 
+import html
+import re
 from collections.abc import Iterator, Mapping, Sequence
+from datetime import date
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pandas as pd
@@ -23,6 +27,7 @@ from home_touch_support import (
     HomeScene,
     _bottleneck_cells,
     changed_paths,
+    figure_specs,
     home_blocks,
     home_scene,
     home_specs,
@@ -31,12 +36,15 @@ from home_touch_support import (
     specs_without,
 )
 
-from capa_simulation.api import home_touch
+from capa_simulation.api import home_touch, home_view
 from capa_simulation.api.figures import spec_of
 from capa_simulation.api.home_touch import TouchContext
+from capa_simulation.components.home_figure_common import _text_width_units
+from capa_simulation.design import tokens
 from capa_simulation.services.securement_threshold import SecurementThresholds
 
 THRESHOLDS = SecurementThresholds(1.095, 0.995)
+WIDTH = home_view.HOME_LABEL_WIDTH_PX
 
 
 @pytest.fixture(scope="module")
@@ -182,3 +190,201 @@ def test_only_the_bottleneck_months_block_carries_the_strip_row() -> None:
     rows = [touch for touch in home_touch.TOUCHES_L3 if touch.ledger == "hc-bn-na"]
     assert [touch.block for touch in rows] == ["bottleneck.months"]
     assert "bottleneck.months" in FIGURE_NAMES
+
+
+# --------------------------------------------------------------------------- hc-key-na 첫 부족
+def _key_context(
+    rows: Sequence[tuple[str, int, float]],
+    processes: Sequence[str],
+    *,
+    calculated: Sequence[int],
+    thresholds: SecurementThresholds = THRESHOLDS,
+    labels: Any = None,
+    width: int = WIDTH,
+) -> TouchContext:
+    """그림 함수 · 손질이 읽는 몫만 — (공정, 달, 확보율) 줄 · 고른 공정 · 계산 달."""
+    from capa_simulation.components.process_labels import ProcessLabels
+    from capa_simulation.services.month_columns import month_label
+
+    rates = pd.DataFrame(
+        {
+            "생산계획년월": [month for _, month, _ in rows],
+            "공정": [process for process, _, _ in rows],
+            "확보율": [rate for _, _, rate in rows],
+            "가용대수": [1.0 for _ in rows],
+            "소요대수": [1.0 for _ in rows],
+        }
+    )
+    months = sorted({month for _, month, _ in rows} | set(calculated))
+    done = SimpleNamespace(
+        securement_rate=rates,
+        applied_key_processes=list(processes),
+        month_labels=[month_label(month) for month in months],
+        calculated_months=set(calculated),
+        thresholds=thresholds,
+        labels=labels or ProcessLabels(),
+    )
+    return TouchContext(
+        done=cast(Any, done),
+        frames=cast(Any, None),
+        mode="light",
+        today=date(2026, 12, 14),
+        label_width=width,
+    )
+
+
+def _key_labels(ctx: TouchContext) -> dict[str, Any]:
+    """그림 함수로 지은 라벨 그림에 라벨 칸 200 손질(hc-frame-na)까지 건 것 — 이 카드의 「전」."""
+    from capa_simulation.components.home_figures import build_key_process_heatmap_figures
+
+    done = ctx.done
+    figure, _ = build_key_process_heatmap_figures(
+        securement_rate=done.securement_rate,
+        key_processes=done.applied_key_processes,
+        month_labels=done.month_labels,
+        thresholds=done.thresholds,
+        process_labels=done.labels,
+    )
+    return home_touch.fit_labels(spec_of(figure), ctx, block="key_process.labels")
+
+
+def _notes(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return list((spec.get("layout") or {}).get("annotations") or [])
+
+
+def _first_short_rows(before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[float, str]:
+    """더한 주석(머리 빼고) — 줄 가운데 y → 「■ 26.12」 의 달 글."""
+    added = _notes(after)[len(_notes(before)) :]
+    assert added and added[0]["text"] == home_touch.KEY_FIRST_SHORT_HEAD
+    return {
+        round(float(note["y"]), 9): html.unescape(re.sub(r"<[^>]+>", "", note["text"])).split()[-1]
+        for note in added[1:]
+    }
+
+
+def _check_key_touch(before: Mapping[str, Any], after: Mapping[str, Any]) -> None:
+    """허용 밖 바뀜 0 — 주석 앞 몫(받은 주석)은 `text` · `x` 만, 그 뒤는 더한 주석, 그 밖은
+    그대로."""
+    old, new = _notes(before), _notes(after)
+    assert len(new) >= len(old)
+    moved = outside(changed_paths(old, new[: len(old)]), ("[*].text", "[*].x"))
+    assert not moved, moved
+    rest = [
+        changed_paths(
+            {**before, "layout": {**before["layout"], "annotations": None}},
+            {**after, "layout": {**after["layout"], "annotations": None}},
+        )
+    ]
+    assert rest == [[]]
+    for note in new[len(old) :]:
+        assert (note["xref"], note["yref"], note["xanchor"]) == ("paper", "paper", "center")
+        assert note["font"]["size"] == home_touch.KEY_FIRST_SHORT_FONT_PX
+
+
+def test_the_first_short_month_is_the_first_calculated_month_judged_short() -> None:
+    """과거 실적 달의 부족은 셈 밖 · 판정은 달 예외 기준(그 달 기준이면 경고) · 확보율이 빈 달은
+    건너뜀 · 부족이 없는 줄은 빈칸."""
+    exception = SecurementThresholds(1.095, 0.995, monthly=((202701, 1.0, 0.9),))
+    ctx = _key_context(
+        [
+            ("DEMO-PAST", 202611, 0.80),
+            ("DEMO-PAST", 202612, 1.20),
+            ("DEMO-PAST", 202702, 0.95),
+            ("DEMO-EXCEPTION", 202612, float("nan")),
+            ("DEMO-EXCEPTION", 202701, 0.95),
+            ("DEMO-EXCEPTION", 202702, 0.97),
+            ("DEMO-NONE", 202612, 1.20),
+            ("DEMO-NONE", 202701, 1.00),
+        ],
+        ["DEMO-PAST", "DEMO-EXCEPTION", "DEMO-NONE"],
+        calculated=[202612, 202701, 202702],
+        thresholds=exception,
+    )
+    assert home_touch.key_first_shorts(ctx) == {"DEMO-PAST": 202702, "DEMO-EXCEPTION": 202702}
+    before = _key_labels(ctx)
+    after = home_touch.key_first_short(before, ctx)
+    _check_key_touch(before, after)
+    names = [
+        note for note in _notes(after)[: len(_notes(before))] if note["text"].startswith("DEMO")
+    ]
+    shorts = _first_short_rows(before, after)
+    by_name = {note["text"]: shorts.get(round(float(note["y"]), 9)) for note in names}
+    assert by_name == {"DEMO-PAST": "27.02", "DEMO-EXCEPTION": "27.02", "DEMO-NONE": None}
+    marks = [note["text"] for note in _notes(after)[len(_notes(before)) + 1 :]]
+    assert all(
+        f'<span style="color:{tokens.STATUS_SHORTAGE}">■</span> <b>' in text for text in marks
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["DEMO-A", "DEMO 아주 긴 이름의 주요공정 Compression Mold Line", "A & B <공정> " * 4],
+    ids=["short", "long", "escaped"],
+)
+def test_the_name_fits_its_column_and_never_meets_the_first_short_month(name: str) -> None:
+    from capa_simulation.components.home_dimensions import (
+        KEY_PROCESS_NAME_FONT_SIZE_PX,
+        KEY_PROCESS_NAME_INSET_PX,
+    )
+    from capa_simulation.components.plotly_layout import table_text_max_width_px
+
+    ctx = _key_context(
+        [(name, 202612, 0.5), ("DEMO-B", 202612, 1.5)], [name, "DEMO-B"], calculated=[202612]
+    )
+    before = _key_labels(ctx)
+    after = home_touch.key_first_short(before, ctx)
+    _check_key_touch(before, after)
+    names_px = WIDTH - home_touch.KEY_FIRST_SHORT_PX
+    budget = (names_px - 2 * KEY_PROCESS_NAME_INSET_PX) / KEY_PROCESS_NAME_FONT_SIZE_PX
+    [drawn] = [
+        note
+        for note in _notes(after)
+        if note["font"]["size"] == KEY_PROCESS_NAME_FONT_SIZE_PX
+        and html.unescape(note["text"]).rstrip("…") in name
+        and note["text"]
+    ][:1]
+    assert _text_width_units(html.unescape(drawn["text"])) <= budget + 1e-9
+    # 이름은 줄임과 같은 셈(`_text_width_units`)으로 왼쪽 칸 안쪽 여백 안, 첫 부족 글은 넉넉한
+    # 셈(`table_text_max_width_px` — 그려질 수 있는 가장 넓은 폭)으로도 그 끝 밖에서 선다.
+    name_right = (
+        float(drawn["x"]) * WIDTH
+        + _text_width_units(html.unescape(drawn["text"])) * KEY_PROCESS_NAME_FONT_SIZE_PX / 2
+    )
+    [short] = _notes(after)[len(_notes(before)) + 1 :]
+    short_left = (
+        float(short["x"]) * WIDTH
+        - table_text_max_width_px(short["text"], home_touch.KEY_FIRST_SHORT_FONT_PX) / 2
+    )
+    assert name_right <= names_px - KEY_PROCESS_NAME_INSET_PX + 1e-9
+    assert short_left >= names_px - KEY_PROCESS_NAME_INSET_PX
+    head = _notes(after)[len(_notes(before))]
+    assert float(head["x"]) * WIDTH + table_text_max_width_px(head["text"], 12) / 2 <= WIDTH
+
+
+def test_no_key_process_keeps_the_notice_and_adds_nothing() -> None:
+    ctx = _key_context([("DEMO-A", 202612, 0.5)], [], calculated=[202612])
+    before = _key_labels(ctx)
+    assert home_touch.key_first_short(before, ctx) == before
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_the_key_labels_answer_the_first_short_month_the_marks_judge(
+    scene: HomeScene, shape: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """응답 길 — 이 카드 줄만 뺀 응답과 견줘 허용 밖 바뀜 0, 줄마다 첫 부족 달 = marks 가 판정한 그
+    공정 칸(계산 달 — 판정이 있는 칸) 가운데 가장 앞 부족 칸의 달."""
+    before = _without(scene, shape, monkeypatch, "hc-key-na")
+    blocks = home_blocks(scene.app, scene.query(shape))
+    after = figure_specs(blocks)
+    _same_except(before, after, {"key_process.labels": ("layout.annotations",)})
+    _check_key_touch(before["key_process.labels"], after["key_process.labels"])
+    marks = blocks["home/marks"]
+    labels = blocks["home/axis"]["month_labels"]
+    first: dict[str, int] = {}
+    for m, process, verdict, *_ in marks["key"]:
+        if verdict == "shortage" and (process not in first or m < first[process]):
+            first[process] = m
+    if shape == "execution":
+        assert first, "보정 켬 판에 부족 칸이 없다 — 장면이 첫 계산 달 B/N 을 80% 로 내린다"
+    shorts = _first_short_rows(before["key_process.labels"], after["key_process.labels"])
+    assert sorted(shorts.values()) == sorted(labels[m] for m in first.values())

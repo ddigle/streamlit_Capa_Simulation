@@ -827,6 +827,128 @@ def bn_thin_bars(spec: Spec, _ctx: TouchContext) -> Spec:
     return {**spec, "data": data}
 
 
+# 주요공정 공정 이름 옆 첫 부족 달(hc-key-na — 보드 답 home-key 나). 라벨 칸을 둘로 — 왼쪽 공정
+# 이름(칸 폭 − `KEY_FIRST_SHORT_PX`, 그 폭에 맞춰 다시 줄임) · 오른쪽 「첫 부족」 칸. 줄마다 계산
+# 달(과거 실적 · 연 합계 뺌) 가운데 처음 판정이 부족인 달을 「■ 26.12」 꼴로 적는다 — ■ 만 부족 색,
+# 달 글은 본문 색 굵게(앱 판정 글자 꼴 — 밝음 부족 색 글은 흰 바탕 4.5:1 에 못 미침). 부족이 없는
+# 줄은 빈칸이다(UI-DAT-06). 판정은 히트맵 칸 색과 같은 길(`thresholds.status(rate, month)` — 달
+# 예외 기준).
+KEY_FIRST_SHORT_PX: Final = 56
+KEY_FIRST_SHORT_FONT_PX: Final = 12
+KEY_FIRST_SHORT_HEAD: Final = "첫 부족"
+SHORTAGE: Final = "shortage"
+
+
+def key_first_shorts(ctx: TouchContext) -> dict[str, int]:
+    """고른 공정 → 계산 달 가운데 처음 부족인 달(`YYYYMM`). 부족이 없는 공정은 키가 없다."""
+    import pandas as pd
+
+    from capa_simulation.components.home_key_process_figures import key_process_rows
+
+    done = ctx.done
+    processes = [str(process) for process in done.applied_key_processes]
+    rows = key_process_rows(done.securement_rate, processes, done.month_labels)
+    calculated = {int(month) for month in done.calculated_months}
+    found: dict[str, int] = {}
+    for process, month, rate in sorted(
+        zip(rows["공정"].astype("string"), rows["생산계획년월"], rows["확보율"], strict=True),
+        key=lambda row: int(row[1]),
+    ):
+        name, number = str(process), int(month)
+        if name in found or number not in calculated or bool(pd.isna(rate)):
+            continue
+        if done.thresholds.status(float(rate), number) == SHORTAGE:
+            found[name] = number
+    return found
+
+
+def key_first_short_markup(month: int) -> str:
+    """「■ 26.12」 — ■ 만 부족 색(`tokens.STATUS_SHORTAGE`), 달 글은 굵게(글 색은 주석 글꼴 색)."""
+    from capa_simulation.design import tokens
+    from capa_simulation.services.month_columns import month_label
+
+    return f'<span style="color:{tokens.STATUS_SHORTAGE}">■</span> <b>{month_label(month)}</b>'
+
+
+def key_first_short(spec: Spec, ctx: TouchContext) -> Spec:
+    """주요공정 라벨 그림 — 이름 주석은 왼쪽 칸 가운데로 옮겨 그 폭으로 다시 줄이고(`text` ·
+    `x`), 머리 「주요공정」 도 왼쪽 칸 가운데로(`x`), 끝에 「첫 부족」 머리 · 줄마다 첫 부족 달
+    주석을 더한 새 사전. 공정이 없을 때의 표 자리 글은 그대로다."""
+    from capa_simulation.components.home_dimensions import (
+        KEY_PROCESS_HEADER_HEIGHT_PX,
+        KEY_PROCESS_NAME_FONT_SIZE_PX,
+        KEY_PROCESS_ROW_HEIGHT_PX,
+    )
+    from capa_simulation.components.process_labels import ProcessLabels
+    from capa_simulation.design import tokens
+
+    processes = [str(process) for process in ctx.done.applied_key_processes]
+    if not processes:
+        return {**spec}
+    labels = ctx.done.labels or ProcessLabels()
+    width = float(ctx.label_width)
+    names_width = width - KEY_FIRST_SHORT_PX
+    names_x = names_width / 2 / width
+    shorts_x = (width - KEY_FIRST_SHORT_PX / 2) / width
+    table_height = KEY_PROCESS_HEADER_HEIGHT_PX + len(processes) * KEY_PROCESS_ROW_HEIGHT_PX
+    header_y = 1 - KEY_PROCESS_HEADER_HEIGHT_PX / 2 / table_height
+    layout = spec.get("layout") or {}
+    annotations = list(layout.get("annotations") or [])
+    for index, annotation in enumerate(annotations):
+        if math.isclose(float(annotation.get("y") or 0.0), header_y, abs_tol=1e-9):
+            annotations[index] = {**annotation, "x": names_x}
+            break
+    shorts = key_first_shorts(ctx)
+    added: list[dict[str, Any]] = []
+    for row, process in enumerate(processes):
+        name = labels.label(process)
+        drawn = key_process_name_markup(name, width)
+        y = (
+            1
+            - (KEY_PROCESS_HEADER_HEIGHT_PX + (row + 0.5) * KEY_PROCESS_ROW_HEIGHT_PX)
+            / table_height
+        )
+        for index, annotation in enumerate(annotations):
+            font = annotation.get("font") or {}
+            if (
+                annotation.get("text") == drawn
+                and font.get("size") == KEY_PROCESS_NAME_FONT_SIZE_PX
+                and math.isclose(float(annotation.get("y") or 0.0), y, abs_tol=1e-9)
+            ):
+                annotations[index] = {
+                    **annotation,
+                    "text": key_process_name_markup(name, names_width),
+                    "x": names_x,
+                }
+                break
+        if process in shorts:
+            added.append(
+                _key_short_note(key_first_short_markup(shorts[process]), shorts_x, y, tokens.TEXT)
+            )
+    head = _key_short_note(KEY_FIRST_SHORT_HEAD, shorts_x, header_y, tokens.TEXT_MUTED)
+    return {**spec, "layout": {**layout, "annotations": [*annotations, head, *added]}}
+
+
+def _key_short_note(text: str, x: float, y: float, color: str) -> dict[str, Any]:
+    from capa_simulation.design import tokens
+
+    return {
+        "x": x,
+        "y": y,
+        "xref": "paper",
+        "yref": "paper",
+        "text": text,
+        "showarrow": False,
+        "xanchor": "center",
+        "yanchor": "middle",
+        "font": {
+            "color": color,
+            "size": KEY_FIRST_SHORT_FONT_PX,
+            "family": tokens.FONT_FAMILY,
+        },
+    }
+
+
 # --------------------------------------------------------------------------- 카드 손질 차례 표
 # 함수 자리(위 갈래 머리) 뒤에 둔다 — 표가 부를 함수가 먼저 서야 한다. 갈래는 제 묶음 안에만
 # 카드마다 한 줄씩 단다(묶음 안 차례는 그 갈래가 정함). 이음 두 줄은 고치지 않는다 — 라벨 칸
@@ -844,7 +966,10 @@ TOUCHES_L1: tuple[Touch, ...] = ()
 # 손질 묶음 L2a — 계획 세부수량 · 덤벨
 TOUCHES_L2A: tuple[Touch, ...] = ()
 # 손질 묶음 L3 — 주요공정 · 상세 B/N
-TOUCHES_L3: tuple[Touch, ...] = (Touch("hc-bn-na", "bottleneck.months", bn_thin_bars),)
+TOUCHES_L3: tuple[Touch, ...] = (
+    Touch("hc-bn-na", "bottleneck.months", bn_thin_bars),
+    Touch("hc-key-na", "key_process.labels", key_first_short),
+)
 # 손질 이음(고치지 않음)
 TOUCHES: tuple[Touch, ...] = (*TOUCHES_L0B, *TOUCHES_L1, *TOUCHES_L2A, *TOUCHES_L3)
 
