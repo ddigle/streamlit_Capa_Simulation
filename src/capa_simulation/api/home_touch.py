@@ -912,6 +912,224 @@ def top5_label(spec: Spec, ctx: TouchContext) -> Spec:
     return _line_label(spec, ctx, ctx.notes.get("top5.line_px"), TOP5_LABEL_TEXT)
 
 
+# 생산계획 LOB 과부족 보기(hc-lob-da — 2026-12-13 보드 답 home-lob 다 + 메모 「버튼을 누르면 다
+# 형태로도 … 계획대비 월별 과부족 비교」). 질의 `lob_chart=gap` 일 때만 B/N 막대를 「확보율 −
+# 100%」 로 100% 선(0 선) 위 · 아래에 세운다 — 기본(`cover`)은 손대지 않아 덩이가 바이트까지 지금과
+# 같다. 축은 이 기간 계산 달의 가장 큰 |확보율 − 100%| × 1.35 를 위아래 같은 폭으로(시트 전체
+# 하나 — 굴려도 그대로), 꺾은선(Density · 선행 B/O 전)은 빠진다. 막대 색 · customdata(이동 정보) ·
+# 폭 · 막대 글은 걷은 B/N 막대 그대로다.
+LOB_GAP_HEADROOM: Final = 1.35
+# 계산 달 확보율이 모두 100% 여도 축이 서는 가장 작은 차(%).
+LOB_GAP_MIN_PEAK: Final = 1.0
+LOB_GAP_ZERO_WIDTH_PX: Final = 1.5
+LOB_GAP_LABEL_TEXT: Final = "100%"
+# 라벨 칸 LOB 행 제목(그림 함수 주석 글 — `<b>…</b>` 안).
+LOB_TITLE: Final = "생산계획 LOB"
+# 걷은 B/N 막대 풍선의 Capa 자리(그림 함수 `hovertemplate` — y 가 Capa 였다).
+_CAPA_HOVER: Final = "%{y:,.2f}"
+
+
+def _gap(rate: Any) -> float | None:
+    """확보율(비율) → 100% 와의 차(%) — 값이 아니면 None(막대를 긋지 않음)."""
+    number = home_marks._number(rate)
+    return None if number is None else (number - 1) * 100
+
+
+def _lob_rates(ctx: TouchContext) -> dict[str, tuple[float | None, float | None]]:
+    """월 칸 글 → (확보율, 보정 전 확보율 — 없으면 None)(`frames.lob().bottleneck_capacity`)."""
+    frame = ctx.frames.lob().bottleneck_capacity
+    if frame is None or frame.empty:
+        return {}
+    bases = frame["기준 확보율"] if "기준 확보율" in frame.columns else [None] * len(frame)
+    return {
+        str(label): (home_marks._number(rate), home_marks._number(base))
+        for label, rate, base in zip(frame["년월"], frame["확보율"], bases, strict=True)
+    }
+
+
+def lob_gap_span(ctx: TouchContext) -> float:
+    """과부족 보기 축 반폭(%) — 계산 달의 가장 큰 |확보율 − 100%|(보정 전 확보율도 — 증감 조각이
+    축 안에 들게, 그림 함수가 보정 전 Capa 로 축을 잡는 것과 같은 뜻) × 1.35."""
+    from capa_simulation.services.month_columns import month_label
+
+    calculated = {month_label(int(month)) for month in ctx.done.calculated_months}
+    gaps = [
+        abs(gap)
+        for label, pair in _lob_rates(ctx).items()
+        if label in calculated
+        for gap in map(_gap, pair)
+        if gap is not None
+    ]
+    return max(max(gaps, default=0.0), LOB_GAP_MIN_PEAK) * LOB_GAP_HEADROOM
+
+
+def _gap_bar(trace: Mapping[str, Any]) -> Spec:
+    """B/N 값 막대 → 과부족 막대(값 = (확보율 − 1) × 100, 0 에서). 확보율은 customdata 둘째
+    칸(그림 함수 차례 — 년월 · 확보율 · 공정 · 이동 정보 일곱). 풍선의 Capa 는 걷은 막대 높이
+    그대로 글로 — y 가 차(%)가 되므로 `hovertemplate` 의 Capa 자리만 `hovertext` 로 바꾼다. 막대
+    글은 막대 안에 들지 않으면 막대 끝 밖으로(`auto`)."""
+    customs = list(trace.get("customdata") or [])
+    capas = home_marks._values(trace.get("y"))
+    gaps = [_gap(row[1]) if isinstance(row, (list, tuple)) else None for row in customs]
+    template = str(trace.get("hovertemplate") or "")
+    out = {
+        **trace,
+        "y": gaps,
+        "base": 0,
+        "textposition": "auto",
+        "hovertext": [
+            "" if (capa := home_marks._number(value)) is None else f"{capa:,.2f}" for value in capas
+        ],
+    }
+    if _CAPA_HOVER in template:
+        out["hovertemplate"] = template.replace(_CAPA_HOVER, "%{hovertext}")
+    return out
+
+
+def _month_rate(
+    place: Any,
+    labels: Sequence[str],
+    rates: Mapping[str, tuple[float | None, float | None]],
+) -> tuple[float | None, float | None]:
+    """막대 자리(달 칸 번호) → 그 달 (확보율, 보정 전 확보율)."""
+    at = home_marks._number(place)
+    if at is None or not 0 <= round(at) < len(labels):
+        return None, None
+    return rates.get(labels[round(at)], (None, None))
+
+
+def _gap_pieces(
+    trace: Mapping[str, Any],
+    labels: Sequence[str],
+    rates: Mapping[str, tuple[float | None, float | None]],
+) -> Spec:
+    """보정 증감 조각 → 과부족 축의 보정 전 → 후 조각(같은 색 · customdata · 풍선 — 자리만)."""
+    bottoms: list[float] = []
+    heights: list[float] = []
+    for place in home_marks._values(trace.get("x")):
+        rate, base = _month_rate(place, labels, rates)
+        now, before = _gap(rate), _gap(rate if base is None else base)
+        if now is None or before is None:
+            bottoms.append(0.0)
+            heights.append(0.0)
+            continue
+        bottoms.append(min(now, before))
+        heights.append(abs(now - before))
+    return {**trace, "base": bottoms, "y": heights}
+
+
+def _gap_ring(
+    trace: Mapping[str, Any],
+    labels: Sequence[str],
+    rates: Mapping[str, tuple[float | None, float | None]],
+) -> Spec:
+    """늘어난 결과 테 → 과부족 막대 테(0 에서 보정 뒤 차까지)."""
+    heights = [
+        _gap(_month_rate(place, labels, rates)[0]) for place in home_marks._values(trace.get("x"))
+    ]
+    return {**trace, "y": heights}
+
+
+def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
+    """과부족 보기(`lob_chart=gap`)면 생산계획 LOB 의 x 축 trace(B/N 막대 · 증감 조각 · 테 ·
+    꺾은선 둘)를 걷고 그 자리에 과부족 막대 · 증감 조각 · 테를 넣는다(역할로 찾음 — B/N 막대
+    이름 그대로라 겹층 재료 `marks` 가 이 막대에서 칸 자리 · 이동 정보를 읽는다).
+
+    확보율 보정을 켰으면 보정 전 → 후 조각을 지금 LOB 와 같은 증감 색 · 같은 꼴로 둔다. y 축
+    범위는 ±`lob_gap_span`, 달 칸 구간마다 0 선(흐린 글자색 1.5px)을 긋고 그 높이(그림 위 끝
+    px)를 `ctx.notes["lob.zero_px"]` 에 남긴다. 범위 밖 막대는 LOB 칸 끝에서 잘린다(잘린 막대는
+    풍선이 실제 값). Top 5 · 도넛 · 표는 그대로다. 기본 보기 · B/N 막대가 없는 그림은 손대지
+    않는다."""
+    from capa_simulation.api.home_view import LOB_CHART_GAP
+    from capa_simulation.design import tokens
+
+    found = roles("lob.months", spec)
+    if ctx.done.query.lob_chart != LOB_CHART_GAP or not found["lob_bar"]:
+        return {**spec}
+    data = list(spec.get("data") or [])
+    rates = _lob_rates(ctx)
+    labels = [str(label) for label in ctx.done.month_labels]
+    drawn = [
+        *(_gap_bar(data[index]) for index in found["lob_bar"]),
+        *(_gap_pieces(data[index], labels, rates) for index in found["lob_delta"]),
+        *(_gap_ring(data[index], labels, rates) for index in found["lob_ring"]),
+    ]
+    removed = {
+        index
+        for role in ("lob_bar", "lob_delta", "lob_ring", "density_line", "density_before_line")
+        for index in found[role]
+    }
+    first = min(removed)
+    kept = [trace for index, trace in enumerate(data) if index not in removed]
+    layout = spec.get("layout") or {}
+    span = lob_gap_span(ctx)
+    zero = [
+        {
+            "type": "line",
+            "x0": start - 0.5,
+            "x1": end + 0.5,
+            "y0": 0,
+            "y1": 0,
+            "xref": "x",
+            "yref": "y",
+            "line": {"color": tokens.TEXT_MUTED, "width": LOB_GAP_ZERO_WIDTH_PX},
+            "layer": "above",
+        }
+        for start, end in month_runs(ctx)
+    ]
+    out = {
+        **spec,
+        "data": [*kept[:first], *drawn, *kept[first:]],
+        "layout": {
+            **layout,
+            "yaxis": {**(layout.get("yaxis") or {}), "range": [-span, span]},
+            "shapes": [*(layout.get("shapes") or []), *zero],
+        },
+    }
+    px = _axis_px(out, "y", 0.0)
+    if px is not None:
+        ctx.notes["lob.zero_px"] = px
+    return out
+
+
+def lob_gap_label(spec: Spec, ctx: TouchContext) -> Spec:
+    """과부족 보기면 라벨 칸 오른쪽 끝 0 선 높이에 이름표 「100%」(Top 5 이름표와 같은 꼴).
+
+    0 선은 위아래 같은 폭 축이라 LOB 행 가운데 — 행 제목 「생산계획 LOB」 과 같은 높이라 제목 끝에
+    이름표가 붙어 읽힌다. 그래서 이 보기에서만 제목을 행 높이 4분의 1 만큼 올린다(`yshift` — 아래
+    절반에는 보기 고르기가 선다)."""
+    out = _line_label(spec, ctx, ctx.notes.get("lob.zero_px"), LOB_GAP_LABEL_TEXT)
+    if out.get("layout") == spec.get("layout"):
+        return out
+    layout = out["layout"]
+    plot = home_marks._Plot.of(out, width=float(ctx.label_width))
+    domain = (layout.get("yaxis") or {}).get("domain")
+    if plot is None or not isinstance(domain, (list, tuple)) or len(domain) != 2:
+        return out
+    lift = (float(domain[1]) - float(domain[0])) * plot.plot_height / 4
+    annotations = [
+        {**note, "yshift": lift} if LOB_TITLE in str(note.get("text") or "") else note
+        for note in layout.get("annotations") or []
+    ]
+    return {**out, "layout": {**layout, "annotations": annotations}}
+
+
+def lob_chart(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    """「생산계획 LOB」 보기 고르기 재료(`home/lob_chart` — 표 보기 `table_views` 와 같은 꼴). B/N
+    막대가 없는 그림은 과부족으로 그릴 것이 없어 잠근다(보기는 「확보 현황」)."""
+    from capa_simulation.api.home_view import LOB_CHART_COVER, LOB_CHARTS
+
+    spec = specs.get("lob.months")
+    if spec is None:
+        return None
+    locked = not roles("lob.months", spec)["lob_bar"]
+    return {
+        "options": [{"value": value, "label": label} for value, label in LOB_CHARTS],
+        "value": LOB_CHART_COVER if locked else ctx.done.query.lob_chart,
+        "locked": locked,
+    }
+
+
 # ---- L2b 요약 ----
 
 
@@ -933,7 +1151,9 @@ TOUCHES_L0B: tuple[Touch, ...] = (
 # 손질 묶음 L1 — 생산계획 LOB 덩이
 TOUCHES_L1: tuple[Touch, ...] = (
     Touch("hc-top5", "lob.months", top5_reference),
+    Touch("hc-lob-da", "lob.months", lob_gap),
     Touch("hc-top5", "lob.labels", top5_label),
+    Touch("hc-lob-da", "lob.labels", lob_gap_label),
 )
 # 손질 묶음 L2a — 계획 세부수량 · 덤벨
 TOUCHES_L2A: tuple[Touch, ...] = ()
@@ -945,7 +1165,7 @@ TOUCHES: tuple[Touch, ...] = (*TOUCHES_L0B, *TOUCHES_L1, *TOUCHES_L2A, *TOUCHES_
 # 새 덩이 묶음 L0a — marks(이음 맨 앞)
 EXTRA_L0A: tuple[Extra, ...] = (Extra("hc-marks", "marks", home_marks.marks),)
 # 새 덩이 묶음 L1 — 범례 · 생산계획 LOB 보기 · 제품 비중 범례
-EXTRA_L1: tuple[Extra, ...] = ()
+EXTRA_L1: tuple[Extra, ...] = (Extra("hc-lob-da", "lob_chart", lob_chart),)
 # 새 덩이 묶음 L2b — 요약
 EXTRA_L2B: tuple[Extra, ...] = ()
 # 새 덩이 묶음 L3 — 상세 B/N 접기

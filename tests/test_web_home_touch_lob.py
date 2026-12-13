@@ -9,10 +9,16 @@
 - **hc-top5**: Top 5 점선은 고정 100% 선 하나(높이 99.5% — 달 예외 달도 같은 높이) · 달 칸
   구간마다 · 110% 선 없음, 라벨 칸 오른쪽 끝 이름표 「100% ┄」 가 선 높이에 선다. 허용 밖 바뀜
   0(점선 밖 도형 · 주석은 차례까지 그대로).
+- **hc-lob-da**: 과부족 보기(`lob_chart=gap`)의 B/N 막대 = (확보율 − 1) × 100 · 0 에서, 막대 색 ·
+  customdata(이동 정보) · 폭 · 글은 확보 현황 막대 그대로, 풍선 Capa 는 걷은 막대 높이 글, 축 =
+  ±(계산 달 최대 차 × 1.35), 꺾은선 없음, 보정 켬에서 증감 조각 · 테가 보정 전 → 후 자리, 범위 밖
+  막대 칸은 LOB 칸 안에서 잘림, 0 선 · 이름표 「100%」, 기본 보기는 덩이가 바이트까지 같음, 고르기
+  덩이 · 질의 오류.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -21,16 +27,19 @@ import pandas as pd
 import pytest
 from home_touch_support import (
     SHAPES,
+    VIEW_PATH,
     HomeScene,
     changed_paths,
     home_blocks,
     home_scene,
     home_specs,
     outside,
+    plain_values,
     specs_without,
 )
 
 from capa_simulation.api import home_marks, home_touch
+from capa_simulation.api.home_touch import Touch, TouchContext
 from capa_simulation.services.securement_threshold import judgment_boundary
 
 # 심는 달 예외 판정 기준(비율) — 기본(110 · 100)과 다른 경계(114.5% · 104.5%)라 그림 함수
@@ -217,3 +226,291 @@ def test_no_top5_means_no_line_and_no_label() -> None:
     labels = {"data": [], "layout": {"annotations": [], "height": 701, "margin": {}}}
     out = home_touch.top5_label(labels, ctx)
     assert out == labels and out is not labels
+
+
+# --------------------------------------------------------------------------- hc-lob-da
+GAP_LEDGER = "hc-lob-da"
+# 과부족 보기 질의 꼴 넷 — 손질 시험 꼴(기본 · 보정 · 선행 · 차이 보기)에 `lob_chart=gap`.
+GAP_SHAPES = SHAPES
+
+
+def _gap_query(seeded: Seeded, shape: str, **extra: Any) -> str:
+    return seeded.scene.query(shape, lob_chart="gap", **extra)
+
+
+def _roles(spec: Mapping[str, Any]) -> dict[str, list[int]]:
+    return home_touch.roles("lob.months", spec)
+
+
+def _context(app: Any, query: str, monkeypatch: pytest.MonkeyPatch) -> TouchContext:
+    """손질 뒤 맥락(시험 줄 하나를 표 끝에 붙여 잡음 — 덩이는 그대로)."""
+    held: list[TouchContext] = []
+
+    def keep(spec: dict[str, Any], ctx: TouchContext) -> dict[str, Any]:
+        held.append(ctx)
+        return {**spec}
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            home_touch, "TOUCHES", (*home_touch.TOUCHES, Touch("hc-test", "lob.months", keep))
+        )
+        home_specs(app, query)
+    [ctx] = held
+    return ctx
+
+
+def _expected_span(ctx: TouchContext) -> float:
+    """계산 달의 가장 큰 |확보율 − 100%|(보정 전 확보율 포함) × 1.35 — 계산 결과에서 다시 셈."""
+    from capa_simulation.services.month_columns import month_label
+
+    frame = ctx.frames.lob().bottleneck_capacity
+    calculated = {month_label(int(month)) for month in ctx.done.calculated_months}
+    rows = frame.loc[frame["년월"].astype(str).isin(calculated)]
+    columns = [column for column in ("확보율", "기준 확보율") if column in rows.columns]
+    gaps = [abs(float(rate) - 1) * 100 for column in columns for rate in rows[column].dropna()]
+    assert gaps
+    return max(max(gaps), home_touch.LOB_GAP_MIN_PEAK) * home_touch.LOB_GAP_HEADROOM
+
+
+@pytest.mark.parametrize("shape", GAP_SHAPES)
+def test_gap_bars_stand_at_rate_minus_100_and_keep_the_bar_colour_link_and_text(
+    seeded: Seeded, shape: str
+) -> None:
+    """막대 값 = (확보율 − 1) × 100(0 에서), 막대 색 · customdata · 폭 · 글 · 머리 꼴은 확보 현황
+    막대 그대로 — 누르면 같은 공정 · 같은 달 상세(customdata 꼬리 그대로). 풍선 Capa 는 걷은 막대
+    높이 글이고 나머지 풍선 글은 그대로다."""
+    cover = home_specs(seeded.scene.app, seeded.scene.query(shape))["lob.months"]
+    gap = home_specs(seeded.scene.app, _gap_query(seeded, shape))["lob.months"]
+    before = [cover["data"][index] for index in _roles(cover)["lob_bar"]]
+    after = [gap["data"][index] for index in _roles(gap)["lob_bar"]]
+    assert len(before) == len(after) >= 1
+    for old, new in zip(before, after, strict=True):
+        for key in ("name", "marker", "customdata", "width", "text", "x", "insidetextanchor"):
+            assert new.get(key) == old.get(key), key
+        rates = [row[1] for row in new["customdata"]]
+        assert plain_values(new["y"]) == pytest.approx(
+            [None if rate is None else (rate - 1) * 100 for rate in rates]
+        )
+        assert new["base"] == 0
+        assert new["hovertext"] == [f"{value:,.2f}" for value in plain_values(old["y"])]
+        assert new["hovertemplate"] == old["hovertemplate"].replace("%{y:,.2f}", "%{hovertext}")
+        assert "%{y" not in new["hovertemplate"]
+
+
+@pytest.mark.parametrize("shape", GAP_SHAPES)
+def test_gap_axis_is_one_symmetric_span_and_the_lines_are_gone(
+    seeded: Seeded, shape: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    query = _gap_query(seeded, shape)
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    gap = home_specs(seeded.scene.app, query)["lob.months"]
+    span = _expected_span(ctx)
+    assert home_touch.lob_gap_span(ctx) == pytest.approx(span)
+    assert gap["layout"]["yaxis"]["range"] == pytest.approx([-span, span])
+    found = _roles(gap)
+    assert found["density_line"] == [] and found["density_before_line"] == []
+    assert not [trace for trace in gap["data"] if trace.get("type") == "scatter"]
+    zero = [
+        shape
+        for shape in gap["layout"]["shapes"]
+        if shape.get("yref") == "y" and shape.get("xref") == "x"
+    ]
+    blocks = home_blocks(seeded.scene.app, query)
+    assert [(line["x0"] + 0.5, line["x1"] - 0.5) for line in zero] == _month_runs(blocks)
+    assert {(line["y0"], line["y1"]) for line in zero} == {(0, 0)}
+    assert all(line["line"]["width"] == home_touch.LOB_GAP_ZERO_WIDTH_PX for line in zero)
+    # 축은 계산 달에서만 잡는다 — 굴려도 같은 눈금(시트 하나). 축 자리(domain)는 기본 보기와 같다.
+    cover = home_specs(seeded.scene.app, seeded.scene.query(shape))["lob.months"]
+    assert gap["layout"]["yaxis"]["domain"] == cover["layout"]["yaxis"]["domain"]
+
+
+def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """보정 켬 — 증감 조각은 보정 전 → 후 차 자리(같은 색 · customdata · 풍선), 늘어난 달 테는
+    0 에서 보정 뒤 차까지. 역할 찾기가 확보 현황과 같은 수를 낸다."""
+    query = _gap_query(seeded, "execution")
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    cover = home_specs(seeded.scene.app, seeded.scene.query("execution"))["lob.months"]
+    gap = home_specs(seeded.scene.app, query)["lob.months"]
+    before, after = _roles(cover), _roles(gap)
+    for role in ("lob_bar", "lob_delta", "lob_ring", "top5_bar", "top5_delta", "share_pie"):
+        assert len(after[role]) == len(before[role]), role
+    assert after["lob_delta"] and after["lob_ring"]
+    frame = ctx.frames.lob().bottleneck_capacity.set_index("년월")
+    labels = list(ctx.done.month_labels)
+    [old], [new] = (
+        (cover["data"][i] for i in before["lob_delta"]),
+        (gap["data"][i] for i in after["lob_delta"]),
+    )
+    for key in ("x", "marker", "customdata", "hovertemplate", "width"):
+        assert new[key] == old[key], key
+    for place, bottom, height in zip(new["x"], new["base"], new["y"], strict=True):
+        row = frame.loc[labels[round(place)]]
+        now, prior = (row["확보율"] - 1) * 100, (row["기준 확보율"] - 1) * 100
+        assert bottom == pytest.approx(min(now, prior))
+        assert height == pytest.approx(abs(now - prior))
+    [ring] = (gap["data"][i] for i in after["lob_ring"])
+    [old_ring] = (cover["data"][i] for i in before["lob_ring"])
+    assert ring["x"] == old_ring["x"] and ring["marker"] == old_ring["marker"]
+    assert "base" not in ring
+    for place, height in zip(ring["x"], ring["y"], strict=True):
+        assert height == pytest.approx((frame.loc[labels[round(place)]]["확보율"] - 1) * 100)
+
+
+@pytest.mark.parametrize("shape", GAP_SHAPES)
+def test_gap_changes_only_the_lob_traces_axis_range_and_zero_lines(
+    seeded: Seeded, shape: str
+) -> None:
+    """허용 밖 바뀜 0 — 확보 현황과 견주어 월 그림은 LOB x 축 trace · y 축 범위 · 0 선만, 라벨
+    그림은 이름표 주석 하나와 행 제목 올림만. Top 5 · 도넛 trace 와 그 밖 도형은 차례까지 그대로."""
+    cover = home_specs(seeded.scene.app, seeded.scene.query(shape))
+    gap = home_specs(seeded.scene.app, _gap_query(seeded, shape))
+    for name in cover:
+        paths = changed_paths(cover[name], gap[name])
+        allowed = {
+            "lob.months": ["data", "data[*]", "layout.yaxis.range*", "layout.shapes"],
+            "lob.labels": ["layout.annotations"],
+        }
+        assert not outside(paths, allowed.get(name, [])), (name, paths)
+    months_cover, months_gap = cover["lob.months"], gap["lob.months"]
+    lob_roles = ("lob_bar", "lob_delta", "lob_ring", "density_line", "density_before_line")
+
+    def keep(spec: Mapping[str, Any]) -> list[Any]:
+        found = _roles(spec)
+        gone = {index for role in lob_roles for index in found[role]}
+        return [trace for index, trace in enumerate(spec["data"]) if index not in gone]
+
+    assert keep(months_gap) == keep(months_cover)
+    shapes_cover = months_cover["layout"]["shapes"]
+    assert months_gap["layout"]["shapes"][: len(shapes_cover)] == shapes_cover
+    notes_cover = cover["lob.labels"]["layout"]["annotations"]
+    notes_gap = gap["lob.labels"]["layout"]["annotations"]
+    assert len(notes_gap) == len(notes_cover) + 1
+    assert notes_gap[-1]["text"] == home_touch.LOB_GAP_LABEL_TEXT
+    for old, new in zip(notes_cover, notes_gap, strict=False):
+        if home_touch.LOB_TITLE in old["text"]:
+            assert new == {**old, "yshift": pytest.approx(new["yshift"])} and new["yshift"] > 0
+        else:
+            assert new == old
+
+
+def test_the_zero_label_sits_on_the_zero_line(seeded: Seeded) -> None:
+    gap = home_specs(seeded.scene.app, _gap_query(seeded, "base"))
+    plot = home_marks._Plot.of(gap["lob.months"])
+    assert plot is not None
+    axis = plot.axis("y")
+    assert axis is not None
+    px = plot.y(0.0, axis)
+    [note] = [
+        note
+        for note in gap["lob.labels"]["layout"]["annotations"]
+        if note["text"] == home_touch.LOB_GAP_LABEL_TEXT
+    ]
+    assert (note["x"], note["xanchor"]) == (1, "right")
+    assert note["y"] == pytest.approx(1 - (px - plot.top) / plot.plot_height, abs=0.006 / 701)
+    # 위아래 같은 폭 축이라 0 선은 LOB 칸 가운데.
+    low, high = gap["lob.months"]["layout"]["yaxis"]["domain"]
+    assert note["y"] == pytest.approx((low + high) / 2, abs=1e-4)
+
+
+def test_out_of_range_bars_are_cut_at_the_lob_cell_and_keep_their_real_values(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """축 여유를 낮춰(시험 손질) 가장 큰 차의 막대가 범위를 넘게 하면 그 칸 상자(marks)는 LOB 칸
+    안에서 잘린다 — 모자람 쪽은 Top 5 칸 위끝을 넘지 않는다. 풍선 값(customdata 확보율 · Capa 글)은
+    자르지 않은 실제 값이다."""
+    monkeypatch.setattr(home_touch, "LOB_GAP_HEADROOM", 0.5)
+    blocks = home_blocks(seeded.scene.app, _gap_query(seeded, "execution"))
+    gap = blocks["home/lob.months"]
+    plot = home_marks._Plot.of(gap)
+    assert plot is not None
+    low, high = gap["layout"]["yaxis"]["domain"]
+    top = plot.top + (1 - high) * plot.plot_height
+    bottom = plot.top + (1 - low) * plot.plot_height
+    span = gap["layout"]["yaxis"]["range"][1]
+    beyond = [
+        (round(place), value, row)
+        for index in _roles(gap)["lob_bar"]
+        for place, value, row in zip(
+            gap["data"][index]["x"],
+            plain_values(gap["data"][index]["y"]),
+            gap["data"][index]["customdata"],
+            strict=True,
+        )
+        if value is not None and abs(value) > span
+    ]
+    assert beyond, "범위를 넘는 막대"
+    rows = {row[0]: row for row in blocks["home/marks"]["lob"]}
+    for m, value, custom in beyond:
+        _, _, _, rate, _x, y, _w, h, _link = rows[m]
+        assert top - 0.01 <= y and y + h <= bottom + 0.01, (m, y, h)
+        assert rate == f"{custom[1]:.0%}"
+        assert value == pytest.approx((custom[1] - 1) * 100)
+
+
+def test_the_cover_view_answers_byte_for_byte_like_the_lane_was_never_there(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """기본 보기(질의 없음 · `lob_chart=cover`)는 이 카드 줄을 모두 뺀 응답과 덩이가 바이트까지 같다
+    (고르기 덩이 하나 더 섬)."""
+    plain = home_blocks(seeded.scene.app, seeded.scene.query("execution"))
+    named = home_blocks(seeded.scene.app, seeded.scene.query("execution", lob_chart="cover"))
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            home_touch,
+            "TOUCHES",
+            tuple(row for row in home_touch.TOUCHES if row.ledger != GAP_LEDGER),
+        )
+        patch.setattr(
+            home_touch,
+            "EXTRA_BLOCKS",
+            tuple(row for row in home_touch.EXTRA_BLOCKS if row.ledger != GAP_LEDGER),
+        )
+        without = home_blocks(seeded.scene.app, seeded.scene.query("execution"))
+    for blocks in (plain, named):
+        assert blocks.pop("home/lob_chart")["value"] == "cover"
+        assert json.dumps(blocks, sort_keys=True) == json.dumps(without, sort_keys=True)
+
+
+@pytest.mark.parametrize("chart", ["cover", "gap"])
+def test_the_chart_block_names_the_two_views(seeded: Seeded, chart: str) -> None:
+    blocks = home_blocks(seeded.scene.app, seeded.scene.query("base", lob_chart=chart))
+    assert blocks["home/lob_chart"] == {
+        "options": [
+            {"value": "cover", "label": "확보 현황"},
+            {"value": "gap", "label": "과부족"},
+        ],
+        "value": chart,
+        "locked": False,
+    }
+
+
+def test_a_figure_without_bn_bars_locks_the_gap_view() -> None:
+    """B/N 막대가 없는 그림은 과부족으로 그릴 것이 없다 — 손질 없음 · 고르기 잠김(보기는 확보
+    현황)."""
+    from types import SimpleNamespace
+
+    ctx: Any = SimpleNamespace(
+        done=SimpleNamespace(query=SimpleNamespace(lob_chart="gap")), notes={}
+    )
+    spec = {"data": [{"type": "scatter", "name": "Density"}], "layout": {}}
+    out = home_touch.lob_gap(spec, ctx)
+    assert out == spec and out is not spec
+    assert home_touch.lob_chart({"lob.months": spec}, ctx) == {
+        "options": [
+            {"value": "cover", "label": "확보 현황"},
+            {"value": "gap", "label": "과부족"},
+        ],
+        "value": "cover",
+        "locked": True,
+    }
+    assert home_touch.lob_chart({"lob.months": None}, ctx) is None
+
+
+def test_an_unknown_chart_value_is_a_bad_query(seeded: Seeded) -> None:
+    from asgi_driver import http
+
+    refused = http(seeded.scene.app, "GET", f"{VIEW_PATH}?lob_chart=bars")
+    assert refused.status == 422
+    assert json.loads(refused.body)["error"] == "bad_query"

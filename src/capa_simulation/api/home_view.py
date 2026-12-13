@@ -126,6 +126,12 @@ TABLE_VIEWS: Final = (
     (TABLE_VIEW_PERCENT, "% 차이"),
 )
 TABLE_VIEW_PARAMS: Final = (("lob_view", "lob"), ("plan_view", "plan"))
+# 생산계획 LOB 그림 보기(hc-lob-da — 2026-12-13 HOME 차트 개선 보드 답 home-lob 다 + 메모) — 질의
+# `lob_chart` 값 · 단추 글. 「확보 현황」 은 지금 LOB 그대로, 「과부족」 은 막대를 확보율 − 100% 로
+# 100% 선 위 · 아래에 세운다(`home_touch.lob_gap`). 보는 꼴이지 계산 조건이 아니다.
+LOB_CHART_COVER: Final = "cover"
+LOB_CHART_GAP: Final = "gap"
+LOB_CHARTS: Final = ((LOB_CHART_COVER, "확보 현황"), (LOB_CHART_GAP, "과부족"))
 TABLE_VIEW_HEADING: Final = "차이 보기"
 # 계획 세부수량 거르기(개편 views-12 — 12-04 M6 (가) · one-side-rows (나)). 문턱 단위는 칸 글과
 # 같은 K.
@@ -161,6 +167,7 @@ class HomeQuery:
     changed_only: bool = False
     over_on: bool = False
     over_k: float = FILTER_K_DEFAULT
+    lob_chart: str = LOB_CHART_COVER
 
     def toggle(self, key: str) -> bool:
         return bool(self.toggles[key])
@@ -264,6 +271,9 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
         raise HomeQueryError(422, "bad_query", "k 칸은 0 이상 수여야 합니다.") from error
     if not (math.isfinite(over_k) and over_k >= 0):
         raise HomeQueryError(422, "bad_query", "k 칸은 0 이상 수여야 합니다.")
+    lob_chart = query.get("lob_chart") or LOB_CHART_COVER
+    if lob_chart not in {value for value, _label in LOB_CHARTS}:
+        raise HomeQueryError(422, "bad_query", "lob_chart 칸은 cover · gap 이어야 합니다.")
     return HomeQuery(
         toggles=toggles,
         basis=basis,
@@ -277,6 +287,7 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
         changed_only=flags["changed"],
         over_on=flags["over"],
         over_k=over_k,
+        lob_chart=lob_chart,
     )
 
 

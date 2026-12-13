@@ -129,6 +129,7 @@ export default function Home() {
   const toggles = useHome((state) => state.toggles)
   const views = useHome((state) => state.views)
   const filters = useHome((state) => state.filters)
+  const lobChart = useHome((state) => state.lobChart)
   const basis = useHome((state) => state.basis)
   const preset = useHome((state) => state.preset)
   const include = useHome((state) => state.include)
@@ -136,7 +137,7 @@ export default function Home() {
   const comparison = useHome((state) => state.comparison)
   const openDialog = useHome((state) => state.openDialog)
   const source: Source = { revision, period }
-  const view: HomeView = { toggles, views, filters, basis, preset, include, seen, comparison, theme }
+  const view: HomeView = { toggles, views, filters, lobChart, basis, preset, include, seen, comparison, theme }
   const query = useHomeView(source, view, resolved)
   const data = query.data
   // 받는 동안 계산 단계를 머리 띠 단계 막대로(지금 HOME 진행 막대 — 개편 progress-stop).
@@ -157,6 +158,7 @@ export default function Home() {
       toggles: held.toggles,
       views: held.views,
       filters: held.filters,
+      lobChart: held.lobChart,
       basis: held.basis,
       preset: settled.preset ?? held.preset,
       include: settled.include ?? held.include,

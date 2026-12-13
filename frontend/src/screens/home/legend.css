@@ -1,1 +1,15 @@
-/* HOME 차트 개선 범례 — 갈래 L1 이 채움 */
+/* HOME 차트 개선 범례 — 갈래 L1 이 채움(생산계획 LOB 보기 고르기 · 제품 비중 범례 누름 · 판정 범례 칩).
+   색은 토큰 변수뿐이다. */
+/* 「생산계획 LOB」 보기 고르기 — 라벨 칸 LOB 행 아래 절반 가운데(제목 글은 행 가운데 — 그림 주석). 자리 판은 그림을 가리지 않고 고르기만 누름을 받는다.
+   붙는 띠(5 ~ 7)보다 아래 층. */
+.capa-home-lob-chart {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.capa-home-lob-chart > .capa-segmented {
+  pointer-events: auto;
+}
