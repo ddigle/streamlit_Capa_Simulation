@@ -20,7 +20,7 @@ describe('붙여넣기 창 작업 단추 자리(P1)', () => {
     const head = box().querySelector('.stc-dialog-head')!
     expect(headOrder(head, '.stc-dialog-head-tools')).toEqual(['title', 'actions', 'close'])
     const tools = head.querySelector('.stc-dialog-head-tools')!
-    expect([...tools.querySelectorAll('button, a')].map((node) => node.textContent)).toEqual(['붙여넣기 적용', 'downloadCSV 양식 다운로드'])
+    expect([...tools.querySelectorAll('button, a')].map((node) => node.textContent)).toEqual(['content_paste붙여넣기 적용', 'downloadCSV 양식 다운로드'])
     expect(box().querySelector('.stc-dialog-foot')).toBeNull()
     expect(box().querySelectorAll('[data-capa-paste-handle]')).toHaveLength(3)
   })

@@ -49,7 +49,8 @@ export function PasteDialog(props: {
               onClick={() => props.onApply(text)}
               data-testid="stc-paste-apply"
             >
-              {props.texts.paste_apply}
+              <Icon name="content_paste" />
+              <span>{props.texts.paste_apply}</span>
             </button>
           </WithReason>
           <a className="stc-button stc-button-row" href={props.templateHref} download={props.templateName} data-testid="stc-template">
