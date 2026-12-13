@@ -1,9 +1,10 @@
-// Purpose: 시험 — Space 층 목록 표 도구 막대(칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면 — 지금 st.dataframe 막대 차례 · 칸 판 여는 초점)와 줄 누름.
+// Purpose: 시험 — Space 층 목록 표 도구 막대(칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면 — 지금 st.dataframe 막대 차례 · 칸 판 여는 초점 · 둘레 판 안에서 칸 판 자체 Esc 는 칸 판만)와 줄 누름.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FloorTable } from './api.ts'
 import { FloorTableView } from './FloorTable.tsx'
+import { StPopover } from './widgets.tsx'
 
 const TABLE: FloorTable = {
   columns: [
@@ -109,6 +110,28 @@ describe('Space 층 목록 표 도구 막대', () => {
     menu.focus()
     expect(fireEvent.keyDown(menu, { key: 'Tab' })).toBe(false)
     expect(document.activeElement).toBe(boxes[0])
+  })
+
+  it('「변경 내용」 판 안 층 표(전체 화면 없음) — 칸 판을 열고 판 자체에서 누른 Esc 는 칸 판만 닫고 둘레 판은 남는다', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const view = render(
+      <QueryClientProvider client={client}>
+        <StPopover label="변경 내용">
+          <FloorTableView table={TABLE} fullscreen={false} testId="tbl" />
+        </StPopover>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(view.getByRole('button', { name: /변경 내용/ }))
+    const toggle = tool('칸 보이기 · 숨기기')
+    toggle.focus()
+    fireEvent.click(toggle)
+    const menu = document.querySelector('.capa-table-pick-menu') as HTMLElement
+    expect(document.activeElement).toBe(menu)
+    expect(fireEvent.keyDown(menu, { key: 'Escape' })).toBe(false)
+    expect(document.querySelector('.capa-table-pick-menu')).toBeNull()
+    expect(document.activeElement).toBe(toggle)
+    // 둘레 판(변경 내용)은 열린 채 — 층 표 막대가 남아 있다.
+    expect(tool('칸 보이기 · 숨기기')).toBe(toggle)
   })
 
   it('칸 판 「(index)」 를 켜면 앞에 색인 칸(머리 빈칸 · 0 부터)이 서고 CSV 요청에 index 가 실린다 — 「모두 고르기」 도 색인을 함께 켠다', async () => {
