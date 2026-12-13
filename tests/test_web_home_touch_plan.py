@@ -390,32 +390,29 @@ def _plant_blank(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(home_view.Frames, "plan_detail", blanked)
 
 
-def _plant_residue(monkeypatch: pytest.MonkeyPatch, count: int = 2) -> None:
-    """덤벨 분류 가운데 차이가 가장 작은 `count` 개를 두 계획 합의 소수점 찌꺼기 차이(한 ulp — 화면
-    꼴 「+0」)로 바꾼다. 그림 · 손질 · 요약 엑셀이 함께 읽는 `plan_comparison_rows` 를 감싸므로 셋이
-    같은 줄을 본다."""
-    import numpy as np
+# 장면에 심는 덤벨 찌꺼기 분류(두 계획 합의 소수점 찌꺼기 — 화면 꼴 「+0 · −0」).
+PLANTED_RESIDUE = (
+    ("DEMO 찌꺼기 · 8H", 2_272.2229, 2_272.2229 - 4.5e-13),
+    ("DEMO 찌꺼기 · 12H", 946.1144, 946.1144 + 1.1e-13),
+)
 
+
+def _plant_residue(monkeypatch: pytest.MonkeyPatch) -> set[str]:
+    """덤벨 줄 끝에 소수점 찌꺼기 분류 줄(`PLANTED_RESIDUE`)을 붙이고 그 이름들을 돌려준다. 그림 ·
+    손질 · 요약 엑셀이 함께 읽는 `plan_comparison_rows` 를 감싸므로 셋이 같은 줄을 본다(장면 시드는
+    분류가 하나뿐이라 있는 분류를 찌꺼기로 바꾸면 덤벨이 빈다)."""
     from capa_simulation.components import plan_comparison_dumbbell as dumbbell
 
     real = dumbbell.plan_comparison_rows
 
     def with_residue(*args: Any, **kwargs: Any) -> pd.DataFrame | None:
-        everything = real(*args, **{**kwargs, "top_n": 10**6})
         rows = real(*args, **kwargs)
-        if everything is None or rows is None:
+        if rows is None:
             return rows
-        planted = set(everything[dumbbell.ROW_LABEL_COLUMN].iloc[-count:])
-        rows = rows.copy()
-        mask = rows[dumbbell.ROW_LABEL_COLUMN].isin(planted)
-        nudged = np.nextafter(rows.loc[mask, dumbbell.COMPARISON_NAME].to_numpy(float), np.inf)
-        rows.loc[mask, dumbbell.CURRENT_NAME] = nudged
-        rows.loc[mask, dumbbell.DIFFERENCE_COLUMN] = nudged - rows.loc[
-            mask, dumbbell.COMPARISON_NAME
-        ].to_numpy(float)
-        return rows
+        return pd.concat([rows, _dumbbell_frame(PLANTED_RESIDUE)], ignore_index=True)
 
     monkeypatch.setattr(dumbbell, "plan_comparison_rows", with_residue)
+    return {label for label, _, _ in PLANTED_RESIDUE}
 
 
 # --------------------------------------------------------------------------- hc-plan-ra 라
