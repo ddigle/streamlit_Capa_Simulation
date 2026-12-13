@@ -1310,22 +1310,29 @@ def cards(
 def rail_mark(units: Any, *, short: bool) -> str:
     """오른쪽 차례 줄 값(D3-Q4 가 — 공정 이름 · 점 곁 값 하나).
 
-    부족하지 않으면 「충족」, 당길 호기가 있으면 그 카드 호기 줄 「−N일」 의 가장 긴 값,
-    당길 호기 없이 신규만이면 「신규 N대」, 둘 다 없으면(부족한 달이 모두 지남) 「부족」."""
+    카드 호기 줄 갈래(`unit_rows` — 당김 · 신규 · 남는 호기)를 이 차례로 하나만 고른다.
+    부족하지 않으면 「충족」, 당길 호기가 있으면 그 줄 「−N일」 의 가장 긴 값,
+    당길 호기 없이 신규가 있으면 「신규 N대」, 남는 호기(현재 일정 없음)만이면 「남는 N대」
+    (차례 152px 줄에서 공정 이름을 가리지 않게 「신규 N대」 와 같은 길이), 호기 줄이 하나도
+    없으면(부족한 달이 모두 지남) 「부족」."""
     from capa_simulation.components.required_shortening_panel import _whole
     from capa_simulation.services.required_shortening import KIND_NEW
 
     if not short:
         return "충족"
+    records = units.to_dict("records")
     cuts = [
         _whole(record["단축일수"]) or 0
-        for record in units.to_dict("records")
+        for record in records
         if record["구분"] != KIND_NEW and isinstance(record["기존 Qual"], date)
     ]
     if cuts:
         return f"\u2212{max(cuts)}일"
-    new = int(units["구분"].eq(KIND_NEW).sum())
-    return f"신규 {new}대" if new else "부족"
+    new = sum(record["구분"] == KIND_NEW for record in records)
+    if new:
+        return f"신규 {new}대"
+    spare = len(records)
+    return f"남는 {spare}대" if spare else "부족"
 
 
 HIGHLIGHT_OFF_LABEL: Final = "강조 끄기"
