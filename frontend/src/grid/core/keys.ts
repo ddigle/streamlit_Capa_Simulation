@@ -154,7 +154,7 @@ const GRID_FILES = ['grid/core/keys.ts', 'grid/view/EditGrid.tsx'] as const
 export const APP_KEYS: readonly AppKeyRow[] = [
   {
     key: 'Enter',
-    does: '확정 · 열기 · 고르기(칸 편집 · 팝업 확인 · 목록 고름 · 날짜 판 · Alarm 줄 「그 화면으로」 · ⓘ 풍선 고정)',
+    does: '확정 · 열기 · 고르기(칸 편집 · 팝업 확인 · 칸 하나짜리 팝업 주 동작 · 목록 고름 · 날짜 판 · Alarm 줄 「그 화면으로」 · ⓘ 풍선 고정)',
     where: [
       ...GRID_FILES,
       'grid/core/list/ime.ts',
@@ -179,6 +179,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/space_status/widgets.tsx',
       'shell/AlertCenter.tsx',
       'ui/DataTable.tsx',
+      'ui/kit/Dialog.tsx',
       'ui/stlike/DateRangeField.tsx',
       'ui/stlike/MonthRangePicker.tsx',
       'ui/stlike/stlike.tsx',

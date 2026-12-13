@@ -14,8 +14,8 @@ describe('개발용 경로', () => {
     expect(devPageName('/_dev/chart/')).toBe('chart')
   })
 
-  it('편집 표 · 그림 · HOME 설정 시연이 있다', () => {
-    expect(Object.keys(DEV_PAGES)).toEqual(expect.arrayContaining(['chart', 'grid', 'home_settings']))
+  it('편집 표 · 그림 · HOME 설정 시연과 공통 부품 견본이 있다', () => {
+    expect(Object.keys(DEV_PAGES)).toEqual(expect.arrayContaining(['chart', 'grid', 'home_settings', 'kit']))
   })
 
   it('모르는 이름은 시연 목록을 그린다', () => {

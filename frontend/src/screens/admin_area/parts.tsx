@@ -1,13 +1,14 @@
 // Purpose: Admin Area 의 작은 부품 — 지금 Streamlit 단추 · 팝오버 · 팝업 · 알림 상자 · 풍선 · 알림창(flash) 꼴.
 // 이 화면 안에만 둔다(공용 부품으로 올리는 일은 통합 단계 몫). 꼴은 admin.css 의 토큰 변수만 쓴다.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { MODAL_PROPS, useModal, usePopoverDismiss } from '../../ui/modal.ts'
+import { usePopoverDismiss } from '../../ui/modal.ts'
+import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
+import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
-import { dragPasteSize, loadPasteSize, PASTE_HANDLE_LABEL, PASTE_KEY_STEP, pasteSizer, savePasteSize, type Axes, type PasteSize } from './pasteSize.ts'
 
 export function Button(props: {
   label: string
@@ -130,6 +131,9 @@ export function Popover(props: {
   )
 }
 
+/** 연 동안만 서는 팝업 — 짜임 · 여닫기 · 초점 · 가림막 누름은 공용 팝업 부품(ui/kit/Dialog — 옛 겉 adm, 꼴 바뀜 0). 걷히면 연 자리로 초점.
+ *  Esc 는 브라우저 닫기를 막고 onClose(부르는 쪽이 걷음). 'paste' 는 공용 붙여넣기 창(제목 옆 작업 줄 · 창 크기 손잡이 한 꼴 · 크기 기억 —
+ *  글 칸 밖 높이는 확인 체크까지). */
 export function Dialog(props: {
   title: string
   onClose: () => void
@@ -140,123 +144,18 @@ export function Dialog(props: {
   /** 창 제목 옆 작업 줄(지금 paste_form 이 창 제목 줄로 옮기는 「적용」 · 「CSV 양식 다운로드」). */
   actions?: ReactNode
 }) {
-  // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
-  const ref = useModal(true)
-  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
-  return (
-    <dialog
-      ref={ref}
-      className="adm-dialog"
-      data-wide={props.wide || undefined}
-      data-size={props.size}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault()
-        props.onClose()
-      }}
-      onClose={props.onClose}
-      {...MODAL_PROPS}
-    >
-      <div className="adm-dialog-head">
-        <h2 id={titleId}>{props.title}</h2>
-        {props.actions ? <div className="adm-dialog-actions">{props.actions}</div> : null}
-        <button type="button" className="adm-dialog-close" aria-label="닫기" onClick={props.onClose}>
-          <Icon name="close" />
-        </button>
-      </div>
-      <div className="adm-dialog-body">{props.children}</div>
-      {props.size === 'paste' ? <PasteHandles dialog={ref} /> : null}
-    </dialog>
-  )
-}
-
-/** 붙여넣기 창 손잡이 셋(오른쪽 변 · 아래 변 · 모서리) — 지금 paste_window 손잡이. 연 순간 그 브라우저가 기억한 크기를 입히고, 끌면 폭 · 글 칸 높이가
- *  따르고 놓을 때 기억한다. 두 번 누르면 기본 크기(기억 지움). 모서리는 Tab 으로 닿고 방향키로 40px 씩. */
-function PasteHandles(props: { dialog: RefObject<HTMLDialogElement | null> }) {
-  const drag = useRef<{ x: number; y: number; start: PasteSize; size: PasteSize | null; axes: Axes } | null>(null)
-  // 창은 손잡이를 감싼 <dialog> — 처음 그린 회차의 layout 효과에서는 부모 창 ref 가 아직 붙지 않아 손잡이 자신에서 찾는다.
-  const cornerRef = useRef<HTMLDivElement>(null)
-  const sizer = () => {
-    const dialog = cornerRef.current?.closest<HTMLElement>('dialog') ?? props.dialog.current
-    return dialog ? pasteSizer(dialog) : null
-  }
-  useEffect(() => {
-    // 기억한 크기는 창이 열린 뒤(공용 팝업 거동이 showModal 한 다음 그림)에 입힌다 — 닫힌 창에서는 글 칸 밖 높이를 잴 수 없어
-    // 글 칸 끝(창 높이 − 글 칸 밖 높이)이 맞지 않는다(지금 paste_window 도 창이 뜬 뒤 install · 칸이 설 때마다 다시 맞춘다).
-    const frame = window.requestAnimationFrame(() => {
-      const it = sizer()
-      if (!it) return
-      const remembered = loadPasteSize()
-      if (remembered) it.paint(remembered)
-      else it.unpaint()
-    })
-    return () => window.cancelAnimationFrame(frame)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  const handle = (name: 'right' | 'bottom' | 'corner', axes: Axes) => {
-    const corner = name === 'corner'
+  if (props.size === 'paste') {
     return (
-      // 변 손잡이 둘은 지금처럼 끌기만(키보드는 모서리 손잡이 — 단추 몫 · 이름 · Tab).
-      // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
-      <div
-        key={name}
-        ref={name === 'corner' ? cornerRef : undefined}
-        className={`adm-paste-handle adm-paste-handle-${name}`}
-        data-paste-handle={name}
-        {...(corner ? { role: 'button', tabIndex: 0, 'aria-label': PASTE_HANDLE_LABEL, title: PASTE_HANDLE_LABEL } : {})}
-        onPointerDown={(event) => {
-          const it = sizer()
-          if (event.button !== 0 || !it) return
-          event.preventDefault()
-          event.currentTarget.setPointerCapture?.(event.pointerId)
-          drag.current = { x: event.clientX, y: event.clientY, start: it.measured(), size: null, axes }
-          sizer()?.root.setAttribute('data-dragging', '')
-        }}
-        onPointerMove={(event) => {
-          const now = drag.current
-          const it = sizer()
-          if (!now || !it) return
-          now.size = it.paint(dragPasteSize(now.start, { x: event.clientX - now.x, y: event.clientY - now.y }, now.axes))
-        }}
-        onPointerUp={(event) => {
-          const now = drag.current
-          if (!now) return
-          if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
-          if (now.size) savePasteSize(now.size)
-          drag.current = null
-          sizer()?.root.removeAttribute('data-dragging')
-        }}
-        onPointerCancel={() => {
-          drag.current = null
-          sizer()?.root.removeAttribute('data-dragging')
-        }}
-        onDoubleClick={() => {
-          savePasteSize(null)
-          sizer()?.unpaint()
-        }}
-        onKeyDown={
-          corner
-            ? (event) => {
-                const steps: Record<string, { x: number; y: number }> = {
-                  ArrowRight: { x: PASTE_KEY_STEP, y: 0 },
-                  ArrowLeft: { x: -PASTE_KEY_STEP, y: 0 },
-                  ArrowDown: { x: 0, y: PASTE_KEY_STEP },
-                  ArrowUp: { x: 0, y: -PASTE_KEY_STEP },
-                }
-                const step = steps[event.key]
-                const it = sizer()
-                if (!step || !it) return
-                event.preventDefault()
-                const start = it.measured()
-                savePasteSize(it.paint({ width: start.width + step.x, text: start.text + step.y }))
-              }
-            : undefined
-        }
-      />
+      <PasteWindow look="adm" title={props.title} onClose={props.onClose} dataSize="paste" actions={props.actions} last=".adm-paste-confirm">
+        {props.children}
+      </PasteWindow>
     )
   }
-  return <>{[handle('right', { x: true, y: false }), handle('bottom', { x: false, y: true }), handle('corner', { x: true, y: true })]}</>
+  return (
+    <KitDialog look="adm" title={props.title} open onClose={props.onClose} wide={props.wide} actions={props.actions}>
+      {props.children}
+    </KitDialog>
+  )
 }
 
 // ---------------------------------------------------------------- 진단 글 복사(지금 diagnostic_copy — UI-NTF-10)

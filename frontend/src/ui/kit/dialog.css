@@ -1,0 +1,156 @@
+/* 공용 팝업 규격 겉(K1 — docs/react/kit.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 부품 크기 값(--c-dialog-*)은
+   여기 한 곳에 두고, 화면은 data-size(크기 단계)만 고른다. 옛 겉(look)은 그 자리 CSS 가 그린다(옮기는 동안만). */
+.kit-dialog {
+  /* 크기 단계 — 제안 값(검수 전): iX 모달 폭 계단(360 · 480 · 600 · 720 · 840) 가운데 sm 480 · md 720, lg 는 지금 큰 창 폭 1120. */
+  --c-dialog-w-sm: 480px;
+  --c-dialog-w-md: 720px;
+  --c-dialog-w-lg: 1120px;
+  --c-dialog-gutter: 32px;
+  --c-dialog-top: var(--t-sp-7);
+  --c-dialog-pad: var(--t-dialog-pad);
+  --c-dialog-gap: var(--t-gap-block);
+  --c-dialog-radius: var(--t-dialog-radius);
+  --c-dialog-shadow: var(--t-dialog-shadow);
+  --c-dialog-bg: var(--t-dialog-bg);
+  --c-dialog-title-size: var(--t-dialog-title-size);
+  --c-dialog-title-weight: var(--t-dialog-title-weight);
+  --c-dialog-close: var(--t-control-h-sm);
+  --c-dialog-w: var(--c-dialog-w-md);
+  box-sizing: border-box;
+  width: min(var(--c-dialog-w), calc(100vw - var(--c-dialog-gutter)));
+  max-width: calc(100vw - var(--c-dialog-gutter));
+  max-height: calc(100vh - 2 * var(--c-dialog-top));
+  margin: var(--c-dialog-top) auto auto;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: var(--c-dialog-radius);
+  background: var(--c-dialog-bg);
+  color: var(--t-text);
+  box-shadow: var(--c-dialog-shadow);
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-body-size);
+  font-weight: var(--t-type-body-weight);
+  line-height: var(--t-type-body-lh);
+}
+.kit-dialog *,
+.kit-dialog *::before,
+.kit-dialog *::after {
+  box-sizing: border-box;
+}
+.kit-dialog[open],
+.kit-dialog[data-specimen] {
+  display: flex;
+  flex-direction: column;
+}
+.kit-dialog[data-size='sm'] {
+  --c-dialog-w: var(--c-dialog-w-sm);
+}
+.kit-dialog[data-size='lg'] {
+  --c-dialog-w: var(--c-dialog-w-lg);
+}
+.kit-dialog[data-size='full'] {
+  --c-dialog-w: 100vw;
+  height: calc(100vh - 2 * var(--c-dialog-top));
+}
+.kit-dialog::backdrop {
+  background: var(--t-scrim);
+}
+/* 견본 화면에서는 모달이 아니라 제자리에 열린 채 선다(같은 짜임 · 같은 겉 — 손잡이는 상자 기준). */
+.kit-dialog[data-specimen] {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: var(--c-dialog-w);
+  max-height: none;
+  margin: 0;
+}
+.kit-dialog[data-specimen][data-size='full'] {
+  height: auto;
+}
+.kit-dialog-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--t-sp-3);
+  min-width: 0;
+  padding: var(--c-dialog-pad);
+  border-bottom: var(--t-dialog-head-divider-w) solid var(--t-dialog-divider);
+  background: var(--t-dialog-head-bg);
+}
+.kit-dialog-title {
+  display: flex;
+  align-items: center;
+  gap: var(--t-sp-3);
+  min-width: 0;
+  margin: 0;
+  color: var(--t-text);
+  font-size: var(--c-dialog-title-size);
+  font-weight: var(--c-dialog-title-weight);
+  line-height: var(--t-lh-tight);
+}
+.kit-dialog-title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-dialog-title .capa-icon {
+  font-size: var(--t-icon-md);
+}
+.kit-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--t-toolbar-gap);
+  min-width: 0;
+}
+.kit-dialog-close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--c-dialog-close);
+  height: var(--c-dialog-close);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--t-btn-radius);
+  background: transparent;
+  color: var(--t-text-2);
+  cursor: pointer;
+}
+.kit-dialog-close:hover {
+  background: var(--t-layer-hover);
+  color: var(--t-text);
+}
+.kit-dialog-close:focus-visible {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: var(--t-focus-offset);
+}
+.kit-dialog-x {
+  display: block;
+  width: var(--t-icon-md);
+  height: var(--t-icon-md);
+  stroke-width: var(--t-icon-stroke);
+}
+/* 몸만 굴러간다 — 머리 · 아래 줄은 붙박이(iX 모달 「내용이 넘치면 바닥을 붙박이로」). */
+.kit-dialog-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-dialog-gap);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--c-dialog-pad) var(--c-dialog-pad);
+}
+/* 아래 작업 줄 — 주 단추 앞(왼쪽)부터(보드 답 G-08 — iX 의 아래 오른쪽보다 앞선다). */
+.kit-dialog-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--t-toolbar-gap);
+  padding: var(--c-dialog-pad);
+  border-top: var(--t-dialog-foot-divider-w) solid var(--t-dialog-divider);
+  background: var(--t-dialog-foot-bg);
+}

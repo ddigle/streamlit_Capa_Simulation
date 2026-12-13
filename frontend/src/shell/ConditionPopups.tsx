@@ -1,7 +1,7 @@
 // Purpose: 사이드바 「조회 조건」 팝업 둘 — 시나리오 · 리비전(지금 scenario_status 팝업.
 // 구획 「불러오기 · 새 리비전 저장」, 불러오기 구획은
-// 머리 「올라와 있음」 줄 · 적용 전 편집 줄 · 「변경을 버리고 불러오기」 확인 · 「불러오기」 · 시나리오 고르기 · 리비전 라디오와 캡션 ·
-// 「시나리오 관리에서 이름 바꾸기」, 저장 구획은 이 탭의 두 화면 편집본을 한 리비전으로)과 조회기간(달 판 · 빠른 선택 · 「적용」).
+// 머리 「올라와 있음」 줄 · 적용 전 편집 줄 · 시나리오 고르기 · 리비전 라디오와 캡션 · 「시나리오 관리에서 이름 바꾸기」 · 끝 아래 줄
+// (「변경을 버리고 불러오기」 확인 · 「불러오기」 맨 앞), 저장 구획은 이 탭의 두 화면 편집본을 한 리비전으로)과 조회기간(달 판 · 빠른 선택 · 「적용」).
 // 글 · 목록은 서버가 짓고(결정 4), 불러오기 · 저장 · 적용은 이 탭의 리비전 · 조회기간을 바꾼다(결정 7).
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -190,8 +190,46 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
     }
   }
 
+  // 고른 뒤 아래서 누른다 — 「불러오기」 · 「변경을 버리고 불러오기」 확인 · 거절 글은 팝업 아래 작업 줄(붙박이 — 리비전이 많아 몸이 굴러도
+  // 창 아래 끝에 선다) 맨 앞(보드 답 D2-POPUP P3 · G-08 · 규격 K1).
+  const loadRow =
+    data && !data.empty && !(saving && state) ? (
+      <>
+        {failure ? <Notice kind="error">{failure}</Notice> : null}
+        {gated && state ? (
+          <Checkbox label={state.texts.discard} checked={discard} onChange={setDiscard} name="sidebar_discard_unsaved_changes" />
+        ) : null}
+        <div className="cnd-actions">
+          <StButton
+            kind="primary"
+            icon="download"
+            busy={busy}
+            disabled={!chosen || (gated && !discard)}
+            help={!chosen ? data.texts.no_revision_help : gated && !discard ? (state?.texts.discard_lock ?? null) : null}
+            name="sidebar_load_revision"
+            onClick={load}
+          >
+            {data.texts.load}
+          </StButton>
+          {state?.unsaved && state.texts.reset ? (
+            <StButton icon="restart_alt" busy={busy} help={state.texts.reset_help ?? null} name="sidebar_reset_active_scenario" onClick={reset}>
+              {state.texts.reset}
+            </StButton>
+          ) : null}
+        </div>
+      </>
+    ) : null
+
   return (
-    <Dialog title={data?.title ?? '시나리오·리비전'} icon="layers" width="medium" open onClose={props.onClose} name="sidebar_scenario_dialog">
+    <Dialog
+      title={data?.title ?? '시나리오·리비전'}
+      icon="layers"
+      width="medium"
+      open
+      onClose={props.onClose}
+      name="sidebar_scenario_dialog"
+      footer={loadRow}
+    >
       {data ? (
         <>
           {data.head ? (
@@ -219,28 +257,6 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
                       {state.texts.pending_notice}
                     </Caption>
                   ) : null}
-                  {gated && state ? (
-                    <Checkbox label={state.texts.discard} checked={discard} onChange={setDiscard} name="sidebar_discard_unsaved_changes" />
-                  ) : null}
-                  <div className="cnd-actions">
-                    <StButton
-                      kind="primary"
-                      icon="download"
-                      busy={busy}
-                      disabled={!chosen || (gated && !discard)}
-                      help={!chosen ? data.texts.no_revision_help : gated && !discard ? (state?.texts.discard_lock ?? null) : null}
-                      name="sidebar_load_revision"
-                      onClick={load}
-                    >
-                      {data.texts.load}
-                    </StButton>
-                    {state?.unsaved && state.texts.reset ? (
-                      <StButton icon="restart_alt" busy={busy} help={state.texts.reset_help ?? null} name="sidebar_reset_active_scenario" onClick={reset}>
-                        {state.texts.reset}
-                      </StButton>
-                    ) : null}
-                  </div>
-                  {failure ? <Notice kind="error">{failure}</Notice> : null}
                   <Select
                     label={data.texts.scenario ?? '시나리오'}
                     options={data.scenarios.map((item) => ({ value: item.id, label: item.label }))}

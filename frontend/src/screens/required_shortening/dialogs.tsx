@@ -2,12 +2,12 @@
 // 쓰기는 서버 창구로 보내고(결정 1 — 지금 저장소 함수), 결과 글 · 알림은 서버가 지은 것을 그린다(결정 4).
 // 겹친 저장 대조 값(그 주에서 본 일수 · 본 목표 version)은 팝업을 열 때 · 주차를 고를 때 · 쓴 뒤에만 잡는다 —
 // 뒤에서 다시 받은 값으로 바꾸지 않는다(남의 저장을 옛 값으로 덮지 않게 — 지금 `_seen_days` · `_seen_goal_version`).
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import { ForeignAnswerError, LostAnswerError } from '../../api/lostAnswer.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { sendJson, VIEW_PATH, WriteError, type Baselines, type Cumulative, type WriteResult } from './api.ts'
 import { Help, Popover } from './parts.tsx'
@@ -56,7 +56,8 @@ export function FlashLine(props: { flash: Flash }) {
   )
 }
 
-/** 큰 팝업(지금 st.dialog) — 열림은 부르는 쪽이 쥔다. Esc · 바깥 · × 로 닫힌다. */
+/** 큰 팝업(지금 st.dialog) — 열림은 부르는 쪽이 쥔다. Esc · 바깥 · × 로 닫힌다. 짜임 · 여닫기는 공용 팝업 부품(ui/kit/Dialog — 옛 겉 shk,
+ *  꼴 바뀜 0). */
 export function Modal(props: {
   open: boolean
   title: string
@@ -68,40 +69,27 @@ export function Modal(props: {
   onClose: () => void
   children: ReactNode
 }) {
-  // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
-  const dialog = useModal(props.open)
-  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
+  const width = props.widthCss
+    ? props.widthCss
+    : props.width === 'small'
+      ? 'min(420px, calc(100vw - 32px))'
+      : props.width === 'medium'
+        ? // st.dialog width="medium" — 750px · 좁은 창 양옆 14px(stlike Dialog 와 같은 값).
+          'min(750px, calc(100vw - 28px))'
+        : undefined
   return (
-    <dialog
-      ref={dialog}
-      className="capa-dialog"
-      data-key={props.name}
-      style={
-        props.widthCss
-          ? { width: props.widthCss, maxWidth: props.widthCss }
-          : props.width === 'small'
-            ? { width: 'min(420px, calc(100vw - 32px))' }
-            : props.width === 'medium'
-              ? // st.dialog width="medium" — 750px · 좁은 창 양옆 14px(stlike Dialog 와 같은 값).
-                { width: 'min(750px, calc(100vw - 28px))' }
-              : undefined
-      }
-      aria-labelledby={titleId}
+    <KitDialog
+      look="shk"
+      title={props.title}
+      icon={props.icon}
+      open={props.open}
       onClose={props.onClose}
-      {...MODAL_PROPS}
+      name={props.name}
+      width={width}
+      maxWidth={props.widthCss}
     >
-      <header className="capa-dialog-head">
-        <h2 id={titleId} className="shk-row-inline">
-          <Icon name={props.icon} />
-          {props.title}
-        </h2>
-        <button type="button" className="capa-button" aria-label="닫기" onClick={props.onClose}>
-          <Icon name="close" />
-        </button>
-      </header>
-      <div className="capa-dialog-body">{props.open ? props.children : null}</div>
-    </dialog>
+      {props.children}
+    </KitDialog>
   )
 }
 

@@ -22,6 +22,7 @@ export const DEV_PAGES: Readonly<Record<string, DevPage>> = {
     page: lazy(() => import('./ChartDevPage.tsx')),
   },
   home_settings: { title: 'HOME 설정', about: '「HOME 설정」 상자 · 팝업(공용 설정 다섯 탭)', page: lazy(() => import('./HomeSettingsDevPage.tsx')) },
+  kit: { title: '공통 부품 견본', about: '공통 부품 규격 열세 갈래를 고른 방향 겉으로(?theme=dark · ?density=view)', page: lazy(() => import('./KitDevPage.tsx')) },
 }
 
 export function isDevPath(pathname: string): boolean {

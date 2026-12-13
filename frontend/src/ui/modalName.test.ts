@@ -52,7 +52,9 @@ function dialogTags(body: string): string[] {
 describe('팝업 이름 · 닫기 한 길', () => {
   it('제목이 보이는 팝업은 이름을 제목에서 읽는다(aria-labelledby) — aria-label 로 따로 적지 않는다', () => {
     const titled = sources().filter((name) => !UNTITLED.has(name) && dialogTags(code(name)).length > 0)
-    expect(titled.length).toBeGreaterThanOrEqual(13)
+    // 옛 팝업 껍데기 여섯(stlike · 표준 목표 · 생산 계획 · HOME · Admin · 필요 단축)과 기준 정보 붙여넣기 창은 공용 팝업 부품(ui/kit/Dialog) 하나로 모였다.
+    expect(titled).toContain('ui/kit/Dialog.tsx')
+    expect(titled.length).toBeGreaterThanOrEqual(7)
     const off = titled.flatMap((name) =>
       dialogTags(code(name))
         .filter((tag) => !/\saria-labelledby=/.test(tag) || /\saria-label=/.test(tag))
