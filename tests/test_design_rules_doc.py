@@ -4479,7 +4479,8 @@ def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
     values = _chapter(document, 4)
     for name in ("간격 계단", "화면 성격별 여백", "단추 높이 세 단계"):
         row = next(line for line in values.splitlines() if line.startswith(f"| {name} |"))
-        assert "검수 전" in row, row
+        # 「검수 전」 은 v1.61 이 아침 확인 보드 MA-NUM 으로 걷었다(그 시험이 봄) — 받침만 남음.
+        assert "S1-" in row, row
     reference = _chapter(document, 7)
     overturned = reference[reference.index("\n### 7-1. ") : reference.index("\n### 7-2. ")]
     assert "S1-C2 (다)(권장 (나) 가 아닌 답)" in overturned
@@ -4545,11 +4546,10 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     UI-CON-09 · 구획 차례 예외 UI-TXT-03) · 4장 방향 값 줄(iX — D1-DIR)과 새 값 줄 셋. 「아님」
     인 G-15 의 앞 글은 7-3 에 남고 고쳐 쓴 글이 규칙이 된다. 6-51 은 카드마다 한 줄 · VOC 메모
     원문 · 「이 판이 답 밖에서 정한 것」 을 갖는다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는
-    v1.59 시험에서 옮김). 고쳐 쓴 마디는 그 문장에만 있는 낱말로 보고, UI-LAY-13 범위 칸은 있는
-    화면에 D3-Q5 로 고른 곳만 걸며, 원칙 문서 P-14 는 D0-WHEN (나) 의 목업 맞음 묶음을 갖는다."""
+    v1.59 시험에서 옮김 — v1.61 시험으로 다시 옮김). 고쳐 쓴 마디는 그 문장에만 있는 낱말로
+    보고, UI-LAY-13 범위 칸은 있는 화면에 D3-Q5 로 고른 곳만 걸며, 원칙 문서 P-14 는 D0-WHEN (나)
+    의 목업 맞음 묶음을 갖는다."""
     document = _text()
-    head = document.split("\n## 1. ")[0]
-    assert "판 v1.60" in head and "마지막 갱신일: 2026-12-13" in head
     rules = {rule.id: rule for rule in _rules()}
     for rule_id in ("UI-DAT-13", "UI-NAV-05"):
         rule = rules[rule_id]
@@ -4562,7 +4562,7 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     assert "같은 달에 선다" in rules["UI-DAT-13"].text
     nav05 = rules["UI-NAV-05"]
     assert "D3-Q4 (가)" in nav05.fields["근거"][0] and "static · home" in nav05.fields["근거"][0]
-    assert "차례는 접을 수 있고 접힘은 이 브라우저가 기억한다" in nav05.text
+    assert "이 브라우저가 기억한다" in nav05.text
     assert "UI-NAV-05" in rules["UI-TXT-03"].fields["예외"][0]
     lay14 = rules["UI-LAY-14"]
     assert "그 보드 답 뒤에" not in lay14.text and "한 그릇" in lay14.text
@@ -4676,3 +4676,89 @@ def test_the_eighteen_new_screen_lines_join_the_rules_in_v1_60() -> None:
     v160 = history[history.index("- **v1.60 — 2026-12-13.**") :]
     for phrase in ("H-LINES ① 가", "183,670 → ", "11,166", "test_the_eighteen_new_screen_lines"):
         assert phrase in v160, phrase
+
+
+# 2026-12-14 아침 확인 보드(6-52)의 카드 — 카드마다 한 줄(맨 위 「밤사이 제가 정한 것」 은 M-DEC).
+V161_BOARD_CARDS = (
+    "MA-IX",
+    "MA-NUM",
+    "MA-MARGIN",
+    "MA-WORDS",
+    "MA-FIT",
+    "MA-RAIL",
+    "MA-POP",
+    "MB-VOC",
+    "MB-RSVAL",
+    "MB-PCD",
+    "MB-ADMIN",
+    "MB-RESET",
+    "MB-ALERT",
+    "MB-JUDGE",
+    "MB-CHART1",
+    "MB-CHART2",
+    "MB-CHART3",
+    "MB-KEYS",
+    "MB-LIMIT",
+    "M-DEC",
+)
+
+
+def test_the_morning_board_joins_the_rules_in_v1_61() -> None:
+    """v1.61 — 아침 확인 보드(2026-12-14 — 6-52)의 답이 규칙 글로 든다(보드 MB-LIMIT ② 가 — 넣는
+    만큼 크기 상한을 올림). 고쳐 쓴 규칙 셋(머리 띠 목록 VOC UI-LAY-05 · 차례 처음 접힘
+    UI-NAV-05 · 새 화면 판정 색 UI-DAT-03 — MUST 라 「되도록」), 4장 iX 수치 여섯 줄은 「검수 전」
+    을 걷고 권하는 값(MA-NUM), 새 줄 「좌우 여백」(MA-MARGIN) · 「구획 차례 폭」 처음 접힘(MA-RAIL),
+    원칙 문서 N-5 의 필터 · 입력(MB-RESET). 6-52 는 카드마다 한 줄 · 「이 판이 답 밖에서 정한
+    것」 을 갖고, 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.60 시험에서 옮김)."""
+    document = _text()
+    head = document.split("\n## 1. ")[0]
+    assert "판 v1.61" in head and "마지막 갱신일: 2026-12-14" in head
+    rules = {rule.id: rule for rule in _rules()}
+    lay05 = rules["UI-LAY-05"]
+    assert "변경 칩 · VOC · 「공지」 칩 · Guide" in lay05.text
+    assert "React 판 「VOC」 단추" in lay05.text and "MB-VOC 나" in lay05.fields["근거"][0]
+    nav05 = rules["UI-NAV-05"]
+    assert "차례는 처음엔 접힌 채 서고, 펴거나 접은 것은 이 브라우저가 기억한다" in nav05.text
+    assert "MA-RAIL" in nav05.fields["근거"][0]
+    dat03 = rules["UI-DAT-03"]
+    assert _level_and_state(dat03) == ("MUST", "확정")
+    assert "되도록 새 화면 판정 색" in dat03.text and "어둠만 iX 상태색" in dat03.text
+    assert (
+        "네모만 판정 색 · 글은 본문 색" in dat03.text and "위험 단추는 판정 색과 따로" in dat03.text
+    )
+    assert "MB-JUDGE" in dat03.fields["근거"][0]
+    values = _chapter(document, 4)
+    rows = {line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")}
+    for name in (
+        "간격 계단",
+        "화면 성격별 여백",
+        "단추 높이 세 단계",
+        "옆 패널 폭 상한",
+        "팝업 폭",
+    ):
+        assert "MA-NUM" in rows[name] and "검수 전" not in rows[name], name
+    assert "작업 줄 8 은 아침 확인 보드 MA-NUM ① 가" in rows["작업 줄 단추 사이"]
+    assert "본문의 50%(760 까지" in rows["옆 패널 폭 상한"]
+    assert "480 · 720 · 1120, 아주 큰 것은 창 폭 95%" in rows["팝업 폭"]
+    assert "최소 폭 80 은 확인창 짝 단추만" in rows["단추 높이 세 단계"]
+    margin = rows["좌우 여백"]
+    assert "사이드바 폭 272 · 사이드바 안 좌우 여백 14 · 본문 좌우 여백 12" in margin
+    assert "MA-MARGIN" in margin and "UI-CON-06" in margin
+    rail = rows["구획 차례 폭"]
+    assert "처음엔 접힘" in rail and "MA-RAIL" in rail and "검수 전" not in rail
+    principle_text = (PROJECT_ROOT / "docs" / "design_principles.md").read_text(encoding="utf-8")
+    words = next(line for line in principle_text.splitlines() if line.startswith("| N-5 |"))
+    assert "기준선 · 필터 · 입력처럼 얹은 것을 걷으면 「지우기」" in words
+    assert "6-50 ~ 6-52 가 정본이다" in principle_text
+    board = _logged_board(52)
+    for card in V161_BOARD_CARDS:
+        assert f"\n- {card} · " in board, card
+    assert "이 판이 답 밖에서 정한 것" in board
+    history = _chapter(document, 8)
+    v161 = history[history.index("- **v1.61 — 2026-12-14.**") :]
+    for phrase in (
+        "186,603 → 187,604",
+        "16,032 → 16,063",
+        "test_the_morning_board_joins_the_rules_in_v1_61",
+    ):
+        assert phrase in v161, phrase
