@@ -42,11 +42,15 @@ export default function (component) {
   // React 판 주인이 넘기는 켬 깃발(`data.reactFlags` — 개편 1차 views-35 · 36 · 38, 창구 `api/space_editor.py` `ISLAND_FLAGS`).
   // 지금 앱(Streamlit 부품)은 넘기지 않아 모두 꺼지고 아래 깃발 갈래는 하나도 서지 않는다(지금 꼴 그대로). 켠 판만 — 끄는 호기가
   // 이웃 둘 사이와 같은 간격에 붙고 간격 수치를 보임(편집), 층 편집 왼쪽 칸 「선택 창」, Alt 누른 동안 · 「↔ 거리」 단추로 두 호기
-  // 사이 거리(층 보기 · 편집).
+  // 사이 거리(층 보기 · 편집). 저장 줄 깃발(`saveRow`)은 「적용」 · 「처음 상태로」 를 화면 저장 줄이
+  // 쥐게 한다 — 편집은 두 단추를 숨기고 적용 전 변경 수 · 잠긴 까닭을 `edits` 로 알리고 줄의 누름을 사건(`HOST_COMMAND`)으로
+  // 받으며, 보기는 첫 줄(층 기준일 줄 · FAB 도구 줄) 왼쪽 끝에 화면이 꽂는 칸(`<slot name="lead">` — 「배치 편집」 켜기)을 둔다.
   const REACT_FLAGS = data.reactFlags && typeof data.reactFlags === 'object' ? data.reactFlags : {}
   const EVEN_GAP = REACT_FLAGS.evenGap === true && !VIEW
   const SELECT_PANE = REACT_FLAGS.selectPane === true && !VIEW && !FAB
   const DISTANCE = REACT_FLAGS.distance === true && !FAB
+  const SAVE_ROW = REACT_FLAGS.saveRow === true
+  host.classList.toggle('is-host-save', SAVE_ROW && !VIEW)
   // 블록 글자(배치·미배치 대수, 점유율). epoch 밖이라 같은 epoch 회차에도 새 값으로 다시 쓴다.
   const LINK_STATS = data.linkStats || {}
   // 층을 열기 전 확인 창 글(`{target}` 자리 — 「C1 3F」). 버려질 층 사용 편집이 있을 때만 오고 epoch 밖이다.
@@ -262,6 +266,8 @@ export default function (component) {
   const HAS_RIGHT = !VIEW && !FAB
   // 스크롤 고정이 `<html>` 에 다는 속성(그 속성을 읽는 규칙은 페이지 서식 — 파이썬 `space_lock_style`).
   const LOCK_ATTR = 'data-space-lock'
+  // 저장 줄 깃발 — 화면 저장 줄이 「적용」 · 「처음 상태로」 누름을 보내는 그림자 뿌리 사건 이름(React 판 `space/bridge.ts` 와 같은 글).
+  const HOST_COMMAND = 'capa-island-command'
 
   const q = (selector) => host.querySelector(selector)
   // 글자·속성은 바뀐 때만 쓴다 — 같은 값을 다시 써도 그 줄의 배치·칠이 다시 돈다(회차·페이더 프레임마다 부른다).
@@ -320,6 +326,17 @@ export default function (component) {
     measure.setAttribute('aria-hidden', 'true')
     svg.append(measure)
   }
+  // 저장 줄 깃발(보기) — 첫 줄(층은 기준일 줄, FAB 은 도구 줄) 왼쪽 끝에 화면이 꽂는 칸 하나. 저장 줄이 서지 않은 동안 「배치 편집」
+  // 켜기가 여기 선다(본문 위에 켜기 혼자 한 줄을 세우지 않게 — UI-LAY-13). 꽂힌 것이 바뀌면 줄 폭이 바뀌어 다시 잰다.
+  if (SAVE_ROW && VIEW && !q('slot[name="lead"]')) {
+    const lead = document.createElement('slot')
+    lead.name = 'lead'
+    lead.className = 'sle-lead'
+    const first = FAB ? q('.sle-toolbar') : q('.sle-daterow')
+    first.prepend(lead)
+  }
+  const leadSlot = SAVE_ROW && VIEW ? q('slot[name="lead"]') : null
+  if (leadSlot) leadSlot.onslotchange = () => { if (S.onResize) S.onResize() }
   const selectPaneList = SELECT_PANE ? q('.sle-selpane-list') : null
   const distanceButton = DISTANCE ? q('.sle-distance-toggle') : null
   const distanceLayer = DISTANCE ? svg.querySelector('.sle-distance') : null
@@ -3909,8 +3926,8 @@ export default function (component) {
     return { ...spot, segments: g ? guideSegments(spot, g.boxes, GUIDE_EPS) : [] }
   }
 
-  // ---------------------------------------------------------------- 개편 켬 깃발 갈래(React 판 — views-35 · 36 · 38)
-  // 깃발을 켠 판에서만 부른다(`EVEN_GAP` · `SELECT_PANE` · `DISTANCE`). 꼴은 지금 앱 판 `editor.css` 를 그대로 두고 여기 서식표
+  // ---------------------------------------------------------------- 개편 켬 깃발 갈래(React 판 — views-35 · 36 · 38 · 저장 줄)
+  // 깃발을 켠 판에서만 부른다(`EVEN_GAP` · `SELECT_PANE` · `DISTANCE` · `SAVE_ROW`). 꼴은 지금 앱 판 `editor.css` 를 그대로 두고 여기 서식표
   // 하나로 단다 — 그림자 뿌리에 만든 서식표(지원하지 않으면 칸 안 <style>).
   const REFORM_CSS = `
 .sle-selpane-note { color: var(--sle-muted); font-size: 0.74rem; margin-bottom: 4px; }
@@ -3928,8 +3945,17 @@ export default function (component) {
 .sle-measure-ext { stroke: var(--sle-guide); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .sle-measure-tag rect { fill: var(--sle-guide); }
 .sle-measure-tag text { fill: var(--sle-surface); font-weight: 600; }
+.sle.is-host-save .sle-host-off { display: none !important; }
+.sle-lead::slotted(*) { flex: none; }
+.sle-daterow > .sle-lead::slotted(*) { margin-right: 12px; }
+.sle-toolbar > .sle-lead::slotted(*) { margin-right: 2px; }
+.sle-toolbar.is-hfit1:not(.is-fit6) .sle-keys-toggle-word, .sle-toolbar.is-hfit1:not(.is-fit6) .sle-lock-word {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.sle-toolbar.has-lead.is-hfit2:not(.is-fit6) > .sle-find { min-width: 100px; }
+.sle-toolbar.has-lead.is-fit6 > .sle-find { flex: 1 1 120px; max-width: 200px; }
 `
-  if (EVEN_GAP || SELECT_PANE || DISTANCE) adoptReformCss()
+  if (EVEN_GAP || SELECT_PANE || DISTANCE || SAVE_ROW) adoptReformCss()
   function adoptReformCss() {
     if (parentElement.__sleReformCss) return
     parentElement.__sleReformCss = true
@@ -6149,9 +6175,12 @@ export default function (component) {
     const noChange = changed === 0 ? '적용 안 한 변경 없음' : ''
     // 막힌(빨간) 창 칸이 있는 동안 「적용」 은 잠긴다 — 까닭은 칸 풍선이 말한다(5-6 메모 「창에서 즉시 막고」, UI-INP-07).
     const blockedCells = SHEET_EDIT ? sheetEditBlocked(sheetEditCells(), S.sheetVerdict || null) : 0
-    lockWith(applyButton, noChange || (blockedCells ? `「호기 정보」 막힌 칸 ${blockedCells}개` : ''))
+    const applyLock = noChange || (blockedCells ? `「호기 정보」 막힌 칸 ${blockedCells}개` : '')
+    lockWith(applyButton, applyLock)
     lockWith(resetButton, noChange)
     applyButton.classList.toggle('is-pending', changed > 0)
+    S.hostEdits = { changed, applyLock, resetLock: noChange }
+    reportEdits()
     lockWith(undoButton, S.undo.length === 0 ? '되돌릴 것 없음' : '')
     lockWith(unplaceButton, chosen.some((m) => onCanvas(m) || m.created) ? '' : noPickReason(chosen))
     lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))
@@ -6161,6 +6190,16 @@ export default function (component) {
     syncInspector()
     syncFormatPanel()
     renderSheet()
+  }
+  // 저장 줄 깃발(편집) — 적용 전 변경 수 · 「적용」 · 「처음 상태로」 의 잠긴 까닭 · 열린 「호기 정보」 칸(그 칸은 줄을 누르면 확정된다 —
+  // 「버리기 ▾」 가 그때도 서야 한다)을 화면에 알린다. 회차 · 칸 여닫기마다 부르고 바뀐 때만 보낸다.
+  function reportEdits() {
+    if (!SAVE_ROW || VIEW || !S.hostEdits) return
+    const edits = { epoch: S.epoch, ...S.hostEdits, cell: Boolean(S.sheetOpen) }
+    const sign = JSON.stringify(edits)
+    if (S.hostEditsSign === sign) return
+    S.hostEditsSign = sign
+    setStateValue('edits', edits)
   }
 
   // 이름 칸(호기 `이름`·요소 `이름`)에 적던 글자는 그 칸에 들어갈 때 고른 대상의 것이다. 고르는 것이 바뀌기 전에 칸을
@@ -7964,6 +8003,8 @@ export default function (component) {
     if (event.key === ' ') { S.spaceDown = false; svg.classList.remove('is-pan-ready') }
   }
   host.onkeydown = (event) => {
+    // 첫 줄 칸(`lead`)에 비친 화면 것(「배치 편집」 켜기)의 키는 도면 단축키가 아니다 — 그대로 화면으로 올려 보낸다.
+    if (leadSlot && !host.contains(event.target)) return
     // 칸의 Enter 는 초점을 뺀다(`input.blur()`) — 칸을 고친 뒤의 Esc 가 창에 닿아야 한다.
     if (event.key === 'Enter') keepKeysInSheet()
     // 단축키 판 · 레이아웃 인쇄 판은 Esc 가 먼저 닫는다(고른 것 · 붓은 그대로) — 마우스로 연 판은 초점이 판 밖(단추)에 있다.
@@ -8529,6 +8570,22 @@ export default function (component) {
       // 겹친 순서(설비 `0034`) — 호기 차례 · 올림이 바뀌었을 때만(요소 차례는 `marks` 가 싣는다). FAB 은 없다.
       stack: !FAB && stackChanged() ? stackPayload() : null,
     })
+  }
+  // 저장 줄 깃발(편집) — 「적용」 · 「처음 상태로」 는 화면 저장 줄이 쥔다. 두 단추는 칸째 숨기고 그대로 둔다 — 줄의 누름(그림자 뿌리
+  // 사건 `HOST_COMMAND` — act 'apply' · 'reset')이 숨은 단추를 누르므로 잠김 · 칸 확정 · 보낼 값이 지금 단추와 같다(잠긴 단추는
+  // 눌리지 않는다). act 'focus' 는 도면에 초점을 둔다(줄 메뉴가 걷혀 초점이 갈 곳을 잃었을 때 — 섬 단추를 누른 뒤처럼 단축키가 바로
+  // 산다). 듣는 쪽은 회차마다 이번 실행의 것으로 갈아 단다.
+  if (SAVE_ROW && !VIEW) for (const button of [applyButton, resetButton]) button.parentElement.classList.add('sle-host-off')
+  if (S.onHostCommand) parentElement.removeEventListener(HOST_COMMAND, S.onHostCommand)
+  S.onHostCommand = null
+  if (SAVE_ROW && !VIEW) {
+    S.onHostCommand = (event) => {
+      const act = event && event.detail ? event.detail.act : ''
+      if (act === 'apply') applyButton.click()
+      else if (act === 'reset') resetButton.click()
+      else if (act === 'focus') svg.focus({ preventScroll: true })
+    }
+    parentElement.addEventListener(HOST_COMMAND, S.onHostCommand)
   }
 
   // ---------------------------------------------------------------- 두 옆 칸 — 폭·접힘·기억(브라우저 안에서만)
@@ -10574,6 +10631,7 @@ export default function (component) {
     td.classList.add('is-open')
     td.replaceChildren(input)
     S.sheetOpen = { id, col, input, td }
+    reportEdits()
     revealSheetCell(td)
     input.focus({ preventScroll: true })
     if (!choices && seed === undefined) input.select()
@@ -10603,6 +10661,7 @@ export default function (component) {
     const open = S.sheetOpen
     if (!open) return
     S.sheetOpen = null
+    reportEdits()
     open.input.onblur = null
     const text = String(open.input.value)
     open.td.classList.remove('is-open')
@@ -10954,11 +11013,19 @@ export default function (component) {
   const FIT_STEPS = ['is-fit1', 'is-fit2', 'is-fit3', 'is-fit6']
   const EDIT_FIT_STEPS = ['is-efit1', 'is-fit6']
   const VIEW_FIT_STEPS = ['is-vfit1', 'is-fit6']
+  // 저장 줄 깃발(FAB 보기 · 첫 줄 왼쪽 끝에 켜기가 비친 동안 — `has-lead`) — 켜기 몫만큼 접는 차례를 늘려 두 줄로 접혀 도면이
+  // 내려가지 않게 한다: ① 다음 「단축키」 · 「화면 고정」 을 아이콘만으로(`is-hfit1` — 편집 ① 과 같은 꼴, 미확인 대수 글보다 먼저),
+  // ② · ③, 「설비 찾기」 칸 최소 폭 120 → 100(`is-hfit2`), 그래도 넘치면 ⑥. ⑥ 에서는 찾기 칸이 120 에서 제 폭(200)까지 남는 몫만
+  // 넓어진다 — 켜기 · 제목 · 찾기 · 확대 묶음이 첫 줄 하나에 남는다(세 줄로 접히지 않게). 켜기가 비치지 않으면 FAB 보기 차례 그대로다.
+  const LEAD_FIT_STEPS = ['is-fit1', 'is-hfit1', 'is-fit2', 'is-fit3', 'is-hfit2', 'is-fit6']
   function fitToolbar() {
     toolbar.classList.remove(...FIT_STEPS, ...EDIT_FIT_STEPS, ...VIEW_FIT_STEPS)
+    toolbar.classList.remove('is-hfit1', 'is-hfit2')
+    const lead = FAB && leadSlot !== null && leadSlot.assignedElements().length > 0
+    toolbar.classList.toggle('has-lead', lead)
     if (!toolbar.clientWidth) return
     const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : VIEW_FIT_STEPS
-    for (const step of steps) {
+    for (const step of lead ? LEAD_FIT_STEPS : steps) {
       if (toolbar.scrollWidth <= toolbar.clientWidth) return
       toolbar.classList.add(step)
     }
@@ -11365,6 +11432,8 @@ export default function (component) {
     S.onPrintPointer = null
     if (S.printFrame) S.printFrame.remove()
     S.printFrame = null
+    if (S.onHostCommand) parentElement.removeEventListener(HOST_COMMAND, S.onHostCommand)
+    S.onHostCommand = null
     if (S.resizeFrame) cancelAnimationFrame(S.resizeFrame)
     S.ro = null
     S.onWindowResize = null

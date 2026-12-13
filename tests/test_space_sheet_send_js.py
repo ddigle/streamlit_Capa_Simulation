@@ -876,6 +876,8 @@ const paintSheetCell = noop
 const renderSheet = noop
 const pushUndo = noop
 const updateStatus = noop
+// 저장 줄 깃발 알림(React 판만 — 여기서는 깃발이 꺼진 지금 앱 판이다).
+const reportEdits = noop
 // 「적용」 의 배치 몫 — 창 칸만 고친 적용이다.
 const applyButton = {}
 const FAB = false

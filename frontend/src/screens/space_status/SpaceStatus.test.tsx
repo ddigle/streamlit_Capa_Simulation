@@ -858,6 +858,45 @@ describe('Space 현황 화면', () => {
     await waitFor(() => expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R5' }))
   })
 
+  it('「배치 편집」 켜기 — 보기 · 저장할 변경 없음은 도면 첫 줄 칸(lead), 켜면 저장 줄 왼쪽 끝(사이드바 상자에는 없다)', async () => {
+    const { view, calls } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    const toggle = () => view.getByTestId('capa-space-edit')
+    expect(toggle().closest('[slot="lead"]')?.parentElement?.classList.contains('capa-space-island-host')).toBe(true)
+    expect(view.queryByTestId('capa-space-unsaved')).toBeNull()
+    expect(view.getByTestId('capa-space-screen').querySelector('.capa-space-controls [data-testid="capa-space-edit"]')).toBeNull()
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space-unsaved')).toBeTruthy())
+    const row = view.getByTestId('capa-space-unsaved').querySelector('.capa-space-saverow')
+    expect(row?.firstElementChild?.contains(toggle())).toBe(true)
+    expect(view.getByTestId('capa-space-screen').querySelector('[slot="lead"]')).toBeNull()
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.queryByTestId('capa-space-unsaved')).toBeNull())
+    expect(toggle().closest('[slot="lead"]')).toBeTruthy()
+  })
+
+  it('저장 줄 「적용」 · 「편집 취소」 는 섬 그림자 뿌리에 누름을 보내고, 섬이 알린 그린 epoch 의 적용 전 상태만 쓴다', async () => {
+    const { view, calls } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-2F'))
+    const editor = calls.at(-1)
+    const sent: unknown[] = []
+    editor?.parentElement.addEventListener('capa-island-command', (event) => sent.push((event as CustomEvent).detail))
+    const apply = () => view.getByTestId('capa-space-apply') as HTMLButtonElement
+    expect(apply().disabled).toBe(true)
+    // 옛 epoch 의 알림은 버린다.
+    act(() => editor?.setStateValue('edits', { epoch: 'editor|C1-2F|0', changed: 2, applyLock: '', resetLock: '', cell: false }))
+    expect(apply().disabled).toBe(true)
+    act(() => editor?.setStateValue('edits', { epoch: 'editor|C1-2F|1', changed: 2, applyLock: '', resetLock: '', cell: false }))
+    await waitFor(() => expect(apply().disabled).toBe(false))
+    expect(apply().classList.contains('st-button-primary')).toBe(true)
+    fireEvent.click(apply())
+    fireEvent.click(view.getByTestId('capa-space-discard'))
+    fireEvent.click(view.getByTestId('capa-space-cancel'))
+    expect(sent).toEqual([{ act: 'apply' }, { act: 'reset' }])
+  })
+
   it('「호기 정보」 창 칸 「확인만」 은 서버 판정을 같은 epoch 편집기 data(sheetVerdict)로 다시 부르고, 새로 막힌 칸 EQ-25 만 Alarm 에 선다', async () => {
     alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
     const sheetRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-25')

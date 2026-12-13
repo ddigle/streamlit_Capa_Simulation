@@ -1,4 +1,4 @@
-# Purpose: Space 섬의 React 판 켬 깃발 갈래(같은 간격 · 선택 창 · 거리)와 꺼짐 = 지금 꼴을 본다.
+# Purpose: Space 섬 React 판 깃발 갈래(간격 · 선택 창 · 거리 · 저장 줄)와 꺼짐 = 지금 꼴을 본다.
 
 """개편 1차 views-35 · 36 · 38 — 섬(editor.js)은 두 앱이 같은 JS 라 React 판 주인이
 넘기는 켬 깃발(`data.reactFlags` — 창구 `api/space_editor.py` `ISLAND_FLAGS`)로만 켠다.
@@ -10,6 +10,9 @@
   위 → 아래, 가려진 줄에 「가려짐」, 줄 · ↑↓ · Enter 로 고름(도면 누름과 같은 `select`).
 - 두 호기 거리(views-38): 호기를 고른 채 Alt 를 누른 동안(끌지 않을 때) · 「↔ 거리」 단추로
   마우스 아래 호기까지 변 → 변 가로 · 세로(겹치는 축은 뺌), 도면 단위 「칸」.
+- 저장 줄: 편집은 섬 「적용」 · 「처음 상태로」 를 칸째 숨기고 적용 전
+  상태(`edits`)를 알리며 화면 저장 줄의 누름(그림자 뿌리 사건)이 숨은 단추를 누른다. 보기는
+  첫 줄 왼쪽 끝에 화면이 꽂는 칸(`<slot name="lead">`)을 둔다.
 
 순수 판정은 `// <reform-tools>` 구획이고 node 로 떼어 돌린다(node·bun 이 없으면 건너뛰고
 CI 에서는 실패 — `test_space_module_group._node`). 둘레는 자산 글자로 붙잡고 실제 동작은
@@ -361,15 +364,76 @@ def test_flags_off_nothing_new_is_built_or_wired() -> None:
     assert "if (SELECT_PANE && !q('.sle-sec[data-sec=\"select-pane\"]'))" in JS
     assert "if (DISTANCE && !q('.sle-distance-toggle'))" in JS
     assert "if (DISTANCE && !svg.querySelector('.sle-distance'))" in JS
-    assert "if (EVEN_GAP || SELECT_PANE || DISTANCE) adoptReformCss()" in JS
+    assert "if (EVEN_GAP || SELECT_PANE || DISTANCE || SAVE_ROW) adoptReformCss()" in JS
+    assert "host.classList.toggle('is-host-save', SAVE_ROW && !VIEW)" in JS
+    assert "if (SAVE_ROW && VIEW && !q('slot[name=\"lead\"]')) {" in JS
+    assert "const leadSlot = SAVE_ROW && VIEW ? q('slot[name=\"lead\"]') : null" in JS
+    report = _between("  function reportEdits() {", "\n  }\n")
+    assert "    if (!SAVE_ROW || VIEW || !S.hostEdits) return\n" in report
+    keys = _between("  host.onkeydown = (event) => {\n", "    if (VIEW) {")
+    assert "    if (leadSlot && !host.contains(event.target)) return\n" in keys
+    assert "  if (SAVE_ROW && !VIEW) {\n" in _between("  S.onHostCommand = null\n", "  // ---")
     assert "const selectPaneList = SELECT_PANE ? q('.sle-selpane-list') : null" in JS
     assert "const distanceLayer = DISTANCE ? svg.querySelector('.sle-distance') : null" in JS
     assert "if (EVEN_GAP && drag.mode === 'move') drawEvenGaps(" in JS
     assert "if (EVEN_GAP || DISTANCE) {" in _between("  const keysScreen = ", "keysToggle.onclick")
     for hook in ("    if (SELECT_PANE) schedulePane()\n", "    if (DISTANCE) showDistance()\n"):
         assert hook in _between("  function markSelection() {", "  const overlaps = ")
-    for name in ("select-pane", "sle-selpane", "sle-distance", "sle-measure"):
+    fit = _between("  function fitToolbar() {", "\n  }\n")
+    lead = "const lead = FAB && leadSlot !== null && leadSlot.assignedElements().length > 0"
+    assert lead in fit
+    assert "toolbar.classList.toggle('has-lead', lead)" in fit
+    assert "for (const step of lead ? LEAD_FIT_STEPS : steps) {" in fit
+    names = ("select-pane", "sle-selpane", "sle-distance", "sle-measure", "sle-lead")
+    for name in (*names, "sle-host-off", "is-host-save", "is-hfit1", "is-hfit2", "has-lead"):
         assert name not in HTML and name not in CSS
+    assert "slot" not in HTML
+
+
+def test_a_lead_toggle_in_the_fab_toolbar_folds_before_a_second_line() -> None:
+    """FAB 보기 도구 줄 왼쪽 끝에 「배치 편집」 켜기가 비친 동안(`has-lead`)은 그 몫만큼 접는 차례가
+    늘어난다 — ① 다음 「단축키」 · 「화면 고정」 아이콘만(미확인 대수 글보다 먼저), ② · ③, 찾기 칸
+    최소 폭 100, 그래도 넘치면 ⑥. ⑥ 에서는 찾기 칸이 120 에서 제 폭까지만 넓어져 첫 줄이 다시
+    접히지 않는다. 켜기가 비치지 않으면 FAB 보기 차례 그대로다."""
+    steps = "['is-fit1', 'is-hfit1', 'is-fit2', 'is-fit3', 'is-hfit2', 'is-fit6']"
+    assert f"  const LEAD_FIT_STEPS = {steps}\n" in JS
+    assert "  const FIT_STEPS = ['is-fit1', 'is-fit2', 'is-fit3', 'is-fit6']\n" in JS
+    css = _between("  const REFORM_CSS = `", "\n`\n")
+    assert ".sle-toolbar.has-lead.is-hfit2:not(.is-fit6) > .sle-find { min-width: 100px; }" in css
+    assert ".sle-toolbar.has-lead.is-fit6 > .sle-find { flex: 1 1 120px; max-width: 200px; }" in css
+
+
+def test_save_row_hands_apply_and_reset_to_the_screen_row() -> None:
+    """저장 줄 깃발 — 편집은 섬 「적용」 · 「처음 상태로」 를 칸째 숨기고(단추 · 잠김 · 칸
+    확정은 그대로), 화면 저장 줄이 보낸 사건(React 판 `space/bridge.ts` `ISLAND_COMMAND` 와
+    같은 이름)이 숨은 단추를 누른다(잠긴 단추는 눌리지 않는다). 적용 전 변경 수 · 잠긴 까닭 ·
+    열린 칸은 회차 · 칸 여닫기마다 바뀐 때만 알린다. 듣는 쪽은 회차마다 갈아 달고 정리 함수가
+    걷는다."""
+    bridge_path = Path(__file__).resolve().parents[1] / "frontend/src/space/bridge.ts"
+    bridge = bridge_path.read_text(encoding="utf-8")
+    unlisten = (
+        "if (S.onHostCommand) parentElement.removeEventListener(HOST_COMMAND, S.onHostCommand)"
+    )
+    assert "  const HOST_COMMAND = 'capa-island-command'\n" in JS
+    assert "export const ISLAND_COMMAND = 'capa-island-command'\n" in bridge
+    wiring = _between("  if (SAVE_ROW && !VIEW) for (const button", "  // ---")
+    assert "button.parentElement.classList.add('sle-host-off')" in wiring
+    assert "if (act === 'apply') applyButton.click()" in wiring
+    assert "else if (act === 'reset') resetButton.click()" in wiring
+    assert "else if (act === 'focus') svg.focus({ preventScroll: true })" in wiring
+    assert "parentElement.addEventListener(HOST_COMMAND, S.onHostCommand)" in wiring
+    assert unlisten in wiring
+    cleanup = _between("  return () => {\n    if (S.ro) S.ro.disconnect()", "\n  }")
+    assert unlisten in cleanup
+    status = _between("  function updateStatus() {", "\n  }\n")
+    assert "S.hostEdits = { changed, applyLock, resetLock: noChange }\n    reportEdits()" in status
+    report = _between("  function reportEdits() {", "\n  }\n")
+    assert "const edits = { epoch: S.epoch, ...S.hostEdits, cell: Boolean(S.sheetOpen) }" in report
+    assert "if (S.hostEditsSign === sign) return" in report
+    assert "setStateValue('edits', edits)" in report
+    assert "    S.sheetOpen = { id, col, input, td }\n    reportEdits()\n" in JS
+    assert "    S.sheetOpen = null\n    reportEdits()\n" in JS
+    assert ".sle.is-host-save .sle-host-off { display: none !important; }" in JS
 
 
 def test_the_select_pane_picks_like_a_press_on_the_drawing() -> None:

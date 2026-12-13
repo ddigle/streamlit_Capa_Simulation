@@ -844,10 +844,46 @@
   box-shadow: inset 0 0 0 1px var(--capa-text-muted);
 }
 
-/* 저장 안 한 배치 상자 아래 → 다음 칸(도면 · 알림 줄)은 지금 Streamlit 블록 간격(1rem — 두 앱 잼 w12-space geo-before 층 배치 편집:
+/* 저장 줄 아래 → 다음 칸(도면 · 알림 줄)은 지금 Streamlit 블록 간격(1rem — 두 앱 잼 w12-space geo-before 층 배치 편집:
    지금 14 ↔ 새 7, 빈 설비 DB FAB 편집도 같은 몫 w11-sample 14 ↔ 6). 화면 칸 사이(0.5rem)에 모자란 몫을 아래 여백으로. */
 .st-widgets .capa-space-screen > .capa-space-unsaved {
   margin-bottom: calc(var(--capa-block-gap) - 0.5rem);
+}
+/* 저장 줄 — 상자 없는 한 줄(켜기 · 건수 · 단추). 1280 창에서도 접히지 않게 건수 글만 줄고 말줄임이다(단추 · 켜기는 줄지 않는다). */
+.capa-space-saverow {
+  flex-wrap: nowrap;
+}
+.capa-space-saverow > :not(.capa-space-unsaved-title):not(.capa-space-spacer) {
+  flex: none;
+}
+.capa-space-saverow > .st-toggle {
+  margin-right: 5px;
+}
+/* FAB 도면 첫 줄(섬 도구 줄)은 왼쪽 안쪽 여백 2px 뒤에 켜기가 비친다 — 줄에 다시 선 켜기도 같은 x 에 둔다(켜고 끌 때 옆으로 튀지 않게).
+   층은 기준일 줄에 여백이 없어 그대로다. */
+.capa-space-screen[data-scope='fab'] .capa-space-saverow > .st-toggle {
+  margin-left: 2px;
+}
+.capa-space-saverow > .st-caption {
+  white-space: nowrap;
+}
+.capa-space-unsaved-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 「버리기 ▾」 메뉴 묶음 머리(「적용 전」 · 「저장 전」). */
+.capa-space-menu-head {
+  margin: 0;
+  color: var(--capa-text-muted);
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.5;
+}
+/* 도면 첫 줄 왼쪽 끝에 비친 「배치 편집」 켜기(섬 칸 `lead` — 그림자 밖 아이라 이 서식이 선다). */
+.capa-space-lead {
+  display: inline-flex;
+  align-items: center;
 }
 
 /* 호기 없는 화면의 본문 머리(지금 render_pending_source — 제목 + 점선 「설비 운영 DB 연결 대기」). 제목 · 자리 사이와 그 아래 칸까지

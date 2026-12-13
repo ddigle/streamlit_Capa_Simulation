@@ -1,7 +1,10 @@
 // Purpose: Space 현황 — 편집기 섬(지금 editor.js 그대로) 위의 화면 전체.
 // 사이드바 「Space 도면」 상자(FAB 전체 · 층 바로 가기 ·
-// 배치 편집 · 공식과 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준 · 그룹), 본문(저장 안 한 배치 상자 · 도면 · 반출/이설 한 마디 ·
-// 층 목록과 층 사용 편집). 「설비 찾기」 칸은 FAB 도면 도구 줄(섬 — 후보는 도면 data `find`)이다. 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
+// 공식과 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준 · 그룹), 본문(저장 줄 · 도면 · 반출/이설 한 마디 ·
+// 층 목록과 층 사용 편집). 「배치 편집」 켜기는 저장 줄 왼쪽 끝이고, 줄이 서지 않는 동안(보기 · 저장할 배치 변경 없음)은 도면 첫 줄 왼쪽
+// 끝(섬 칸 `lead`)에 선다 — 본문 위에 켜기 혼자 한 줄을 세우지 않는다(UI-LAY-13). 저장 줄의 「적용」 · 「편집 취소」 는
+// 섬의 숨은 두 단추를 누르고(`commandRef`), 섬이 알린 적용 전 상태(`edits`)를 그린 편집기 · epoch 의 것만 쓴다.
+// 「설비 찾기」 칸은 FAB 도면 도구 줄(섬 — 후보는 도면 data `find`)이다. 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
 //   asOf → 기준일을 바꿔 다시 묻는다 · navigate → 그 층을 연다(비활성 층은 열지 않음, 층 사용 초안이 있으면 섬 확인 창의 답 discard
 //   만 열고 초안을 버림 — 묻지 않고 온 값은 열지 않고 층 목록 알림 칸에 경고 한 줄, 지금 `_open_unless_inactive` → `floor_open_allowed`) ·
 //   find → 고른 설비의 층을 연다(비활성 층도 연다 · 맞춤 · 도면 밖 알림 — 지금 `_find_unit`, 층 사용 초안은 섬 확인 창의 답 discard) ·
@@ -18,7 +21,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { postPrintNote } from '../../space/api.ts'
-import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
+import { islandEdits, type IslandCommand, type IslandEdits, type IslandEvent, type ModuleLoader } from '../../space/bridge.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { alertsStore } from '../../state/alerts.ts'
@@ -308,6 +311,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     }
   }, [call, epoch, sheetBack])
   const canEdit = meta?.toggles.edit.visible !== false
+  // 섬이 알린 적용 전 상태(편집기 열쇠와 함께 쥔다 — 다른 편집기 · epoch 의 것은 쓰지 않는다).
+  const [edits, setEdits] = useState<{ key: string; edits: IslandEdits } | null>(null)
+  const liveEdits = edits && call && edits.key === call.key && edits.edits.epoch === epoch ? edits.edits : null
+  // 저장 줄 「적용」 · 「편집 취소」 가 섬에 누름을 보내는 함수(섬이 서 있는 동안만).
+  const commandRef = useRef<((act: IslandCommand) => void) | null>(null)
+  // 「배치 편집」 켜기는 저장 줄 ↔ 도면 첫 줄로 자리를 옮겨 다시 선다 — 켜기에 있던 초점을 새 자리로 옮긴다(도면 첫 줄 칸은 섬이 다시 선
+  // 뒤에야 보여 몇 프레임 기다린다).
+  const screenRef = useRef<HTMLDivElement>(null)
+  const toggleFocus = useRef(false)
   const view = useScreenView(
     { theme, asOf, basis, off, compare: compare && !editing, arrival: false, processes, origin: processOrigin, revision, period, layer, editing },
     true,
@@ -560,6 +572,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     (event: IslandEvent) => {
       if (event.kind === 'state') {
         if (event.name === 'asOf' && typeof event.value === 'string' && DAY.test(event.value)) setAsOf(event.value)
+        if (event.name === 'edits' && call) {
+          const got = islandEdits(event.value)
+          if (got && got.epoch === epoch) setEdits({ key: call.key, edits: got })
+        }
         if (event.name === 'pick' && target.scope === 'floor') {
           // 층 상세에서 누른 호기(필요 단축 칸이 선 동안만 온다 — pickToServer). 옛 epoch 값은 버린다(지금 `_dispatch_pick`).
           const pick = record(event.value)
@@ -615,7 +631,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         })
       }
     },
-    [apply, checkSheet, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, showFloorNotice, target],
+    [apply, call, checkSheet, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, showFloorNotice, target],
   )
 
   // 필요 단축 일정 「도면에서 보기」 도착 — 색 기준 = 필요 단축, 목표 = target(받을 수 있는 값만), 그 층의 칩 = proc, 누른
@@ -813,16 +829,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           </Guarded>
         </div>
       </div>
-      {meta && meta.toggles.edit.visible !== false ? (
-        <StToggle
-          label={meta.toggles.edit.label}
-          checked={editing}
-          disabled={meta.toggles.edit.lock !== null}
-          help={meta.toggles.edit.lock || meta.toggles.edit.help}
-          onChange={target.scope === 'fab' ? setFabEdit : setFloorEdit}
-          testId="capa-space-edit"
-        />
-      ) : null}
       {meta?.session ? (
         <SessionLineView
           line={meta.session}
@@ -893,19 +899,59 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     </div>
   ) : null
 
-  const panel =
-    canEdit && summary.data ? (
-      <UnsavedPanel
-        summary={summary.data}
-        reserve={editing}
-        saving={busy}
-        onSave={(note, savedBy) => void saveLayout(note, savedBy)}
-        onDiscard={(scope) => void discard(scope)}
+  // 「배치 편집」 켜기 — 저장 줄 왼쪽 끝, 줄이 서지 않는 동안은 도면 첫 줄 왼쪽 끝(섬 칸 `lead`). 자리를 옮겨 다시 서도 누른 초점은
+  // 따라간다(`toggleFocus`).
+  const editToggle =
+    meta && meta.toggles.edit.visible !== false ? (
+      <StToggle
+        label={meta.toggles.edit.label}
+        checked={editing}
+        disabled={meta.toggles.edit.lock !== null}
+        help={meta.toggles.edit.lock || meta.toggles.edit.help}
+        onChange={(on) => {
+          toggleFocus.current = document.activeElement instanceof HTMLElement && document.activeElement.dataset['testid'] === 'capa-space-edit'
+          if (target.scope === 'fab') setFabEdit(on)
+          else setFloorEdit(on)
+        }}
+        testId="capa-space-edit"
       />
     ) : null
+  const islandShown = Boolean(assets.data && call && islandData)
+  // 저장 줄은 배치 편집 중이거나 저장할 배치 변경이 있을 때 선다. 도면이 서지 못한 회차(도면 · 편집기 파일 거절)는 켜기 자리가 없어 줄로
+  // 세운다(읽는 중에는 세우지 않는다 — 도면이 서면 곧 첫 줄로 옮겨 본문이 출렁인다).
+  const rowShown =
+    editToggle !== null && (editing || Boolean(summary.data?.pending) || (!islandShown && (drawing.isError || assets.isError)))
+  useEffect(() => {
+    if (!toggleFocus.current) return
+    let frame = 0
+    let tries = 0
+    const settle = () => {
+      const input = screenRef.current?.querySelector<HTMLInputElement>('[data-testid="capa-space-edit"]')
+      input?.focus({ preventScroll: true })
+      if ((input && document.activeElement === input) || ++tries > 30) toggleFocus.current = false
+      else frame = requestAnimationFrame(settle)
+    }
+    settle()
+    return () => cancelAnimationFrame(frame)
+  })
+  const panel = rowShown ? (
+    <UnsavedPanel
+      summary={summary.data ?? null}
+      toggle={editToggle}
+      editing={editing}
+      edits={liveEdits}
+      saving={busy}
+      onSave={(note, savedBy) => void saveLayout(note, savedBy)}
+      onDiscard={(scope) => void discard(scope)}
+      onApply={() => commandRef.current?.('apply')}
+      onCancel={() => commandRef.current?.('reset')}
+      onFocusDrawing={() => commandRef.current?.('focus')}
+    />
+  ) : null
 
   return (
     <div
+      ref={screenRef}
       className="capa-space-screen"
       data-testid="capa-space-screen"
       data-scope={target.scope}
@@ -974,6 +1020,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           assets={assets.data}
           data={islandData}
           onEvent={onEvent}
+          lead={rowShown || editing ? null : editToggle}
+          commandRef={commandRef}
+          saveRow
           {...(props.loadModule ? { loadModule: props.loadModule } : {})}
         />
       ) : null}

@@ -924,10 +924,13 @@ DETAILS_HELP: Final = "변경 메모 · 저장자를 적고 바뀐 호기 · 이
 DETAILS_NONE_HELP: Final = "FAB 전체 배치만 바뀌어 메모가 남을 리비전을 만들지 않습니다."
 IDLE_MARK: Final = "저장할 배치 변경 없음"
 IDLE_DETAILS_HELP: Final = "적용한 배치 변경이 없습니다."
-IDLE_SAVE_HELP: Final = (
-    "적용한 배치 변경이 없습니다 — 편집기에서 「적용」 을 누르면 저장할 수 있습니다."
-)
+# 「적용」 은 저장 줄의 바로 앞 단추다(지금 화면은 편집기 도구 줄 — 글이 「편집기에서」).
+IDLE_SAVE_HELP: Final = "적용한 배치 변경이 없습니다 — 먼저 「적용」 을 누르면 저장할 수 있습니다."
 IDLE_DISCARD_HELP: Final = "버릴 배치 변경이 없습니다."
+# 저장 줄 「버리기 ▾」 의 「편집 취소」 — 편집기에서 적용하지 않은 변경을 버린다
+# (편집기 「처음 상태로」 와 같은 일 · 같은 풍선 — 되돌릴 수 없는 결과라 평소 풍선이
+# 말한다, UI-NTF-09).
+CANCEL_HELP: Final = "적용 안 한 변경을 모두 버립니다 — 실행 취소로 돌아오지 않습니다."
 DISCARD_ALL_HELP: Final = (
     "저장 안 한 설비 편집을 모두 버리고 최신 저장본으로 돌아갑니다. 가용설비 설비 마스터 탭의 "
     "저장 안 한 편집과 FAB 전체 배치도 함께 버려집니다."
@@ -1103,6 +1106,7 @@ def summary(
             "saveHelp": IDLE_SAVE_HELP,
             "discardHelp": IDLE_DISCARD_HELP,
         },
+        "cancelHelp": CANCEL_HELP,
         "notePlaceholder": note_placeholder(NOTE_PLACEHOLDER_EXAMPLE),
         "noteLabel": NOTE_LABEL,
         "savedByLabel": SAVED_BY_LABEL,

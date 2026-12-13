@@ -105,7 +105,7 @@ export type DrawingMeta = {
 /** 옮길 설비 시나리오 쌍 하나(「최신 rM 불러오기」 · 「공식으로 바꾸기」). */
 export type SessionMove = { label: string; help: string; target: { scenario: string; revision: string | null } | null; done: string }
 
-/** 「Space 도면」 상자 `배치 편집` 밑 세션 줄 — 잠김 · 빨리 감기 표지와 옮기기 단추(지금 `_render_edit_lock_line`). */
+/** 「Space 도면」 상자 자리 줄 밑 세션 줄 — 잠김 · 빨리 감기 표지와 옮기기 단추(지금 `_render_edit_lock_line`). */
 export type SessionLine = {
   mark: { icon: string; text: string; help: string } | null
   action: SessionMove | null
@@ -216,6 +216,8 @@ export type TableRows = ReadTable
 export type DraftSummary = {
   pending: boolean
   idle: { mark: string; detailsHelp: string; saveHelp: string; discardHelp: string }
+  /** 저장 줄 「버리기 ▾」 의 「편집 취소」 풍선(편집기에서 적용하지 않은 변경을 버림 — 되돌릴 수 없음). */
+  cancelHelp?: string
   notePlaceholder: string
   noteLabel: string
   savedByLabel: string
