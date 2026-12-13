@@ -216,7 +216,6 @@ def test_the_context_carries_the_request_today_theme_and_label_width(
     scene: HomeScene, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from capa_simulation.api import shortening_view
-    from capa_simulation.components.home_dimensions import DASHBOARD_LABEL_COLUMN_WIDTH_PX
 
     held: list[TouchContext] = []
 
@@ -230,7 +229,7 @@ def test_the_context_carries_the_request_today_theme_and_label_width(
     # 스위치가 꺼져 있으면 질의 today 를 읽지 않는다 — 요청의 업무 오늘(응답 머리와 같은 값).
     assert ctx.today == date.fromisoformat(body["data"]["meta"]["today"])
     assert ctx.mode == "dark" and ctx.done.query.mode == "dark"
-    assert ctx.label_width == DASHBOARD_LABEL_COLUMN_WIDTH_PX
+    assert ctx.label_width == home_view.HOME_LABEL_WIDTH_PX
     assert ctx.notes == {"dumbbell.dropped": 0}
 
     monkeypatch.setenv(shortening_view.TODAY_QUERY_ENV, "1")
