@@ -4545,7 +4545,8 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     UI-CON-09 · 구획 차례 예외 UI-TXT-03) · 4장 방향 값 줄(iX — D1-DIR)과 새 값 줄 셋. 「아님」
     인 G-15 의 앞 글은 7-3 에 남고 고쳐 쓴 글이 규칙이 된다. 6-51 은 카드마다 한 줄 · VOC 메모
     원문 · 「이 판이 답 밖에서 정한 것」 을 갖는다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는
-    v1.59 시험에서 옮김)."""
+    v1.59 시험에서 옮김). 고쳐 쓴 마디는 그 문장에만 있는 낱말로 보고, UI-LAY-13 범위 칸은 있는
+    화면에 D3-Q5 로 고른 곳만 건다."""
     document = _text()
     head = document.split("\n## 1. ")[0]
     assert "판 v1.60" in head and "마지막 갱신일: 2026-12-13" in head
@@ -4561,21 +4562,28 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     assert "같은 달에 선다" in rules["UI-DAT-13"].text
     nav05 = rules["UI-NAV-05"]
     assert "D3-Q4 (가)" in nav05.fields["근거"][0] and "static · home" in nav05.fields["근거"][0]
+    assert "차례는 접을 수 있고 접힘은 이 브라우저가 기억한다" in nav05.text
     assert "UI-NAV-05" in rules["UI-TXT-03"].fields["예외"][0]
     lay14 = rules["UI-LAY-14"]
     assert "그 보드 답 뒤에" not in lay14.text and "한 그릇" in lay14.text
     assert "D3-FIT 줄 2" in lay14.fields["근거"][0] and "D3-BULK" in lay14.fields["근거"][0]
-    assert "4장 「작업 면 창 끝」" in lay14.fields["지금 값"][0]
+    assert "D3-BULK 줄 2 이의 없음 · 줄 3 보이기만" in lay14.fields["근거"][0]
+    assert "4장 「일하는 면 창 끝」" in lay14.fields["지금 값"][0]
     lay13 = rules["UI-LAY-13"]
     assert _level_and_state(lay13) == ("MUST", "확정")
     assert "되도록 작업 면(그 화면의 첫 내용 표 · 판 · 목록) 위" in lay13.text
     assert "D3-Q5" in lay13.fields["근거"][0]
+    assert "(새 화면 — 있는 화면은 범위 칸)" in lay13.text and "(React 판)" not in lay13.text
+    assert "있는 화면은 D3-Q5 로 고른 곳" in lay13.fields["범위"][0]
+    assert "전 · 후 카드로 여쭌 뒤다(AU-04)" in lay13.fields["범위"][0]
     lay09 = rules["UI-LAY-09"]
-    assert "사이드바 접힘도" in lay09.text and "표 전체를 두지 않는다" in lay09.text
+    assert "사이드바 접힘도" in lay09.text and "옆 칸 폭을 넘는 넓은 표" in lay09.text
+    assert "공정 Capa 상세 산출 근거 옆 판은 처음에 접힌 채" in lay09.text
     for answer in ("D3-Q5 줄 5", "D3-Q6 (가)", "D3-Q7 (가)"):
         assert answer in lay09.fields["근거"][0], answer
     lay17 = rules["UI-LAY-17"]
     assert "도면 첫 줄 왼쪽 끝" in lay17.text and "「화면 고정」" in lay17.text
+    assert "칸을 연 채 「적용」 을 한 번 누르면 칸 확정과 적용을 함께 한다" in lay17.text
     assert "P-14 한 장에 실어 답한 뒤" not in lay17.fields["범위"][0]
     assert "지금 앱(Streamlit)" in lay17.fields["범위"][0]
     for answer in ("D6-C2", "D6-OFF (가)", "D6-BULK ①"):
@@ -4587,8 +4595,10 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     assert "뜻은 지금 앱 그림" in con04.text and "D5-G15" in con04.fields["근거"][0]
     values = _chapter(document, 4)
     rows = {line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")}
-    for name in ("작업 면 창 끝", "작업 면 위 부가 줄", "구획 차례 폭"):
+    for name in ("일하는 면 창 끝", "작업 면 위 부가 줄", "구획 차례 폭"):
         assert "UI-" in rows[name], name
+    assert "아래 틈 24px, 최소 360px" in rows["일하는 면 창 끝"]
+    assert "펼침 152px · 접힘 28px" in rows["구획 차례 폭"] and "끌기 140" not in rows["구획 차례 폭"]
     for name in ("간격 계단", "단추 높이 세 단계", "옆 패널 폭 상한"):
         assert "D1-DIR" in rows[name] and "다시 고름 뒤" not in rows[name], name
     assert "D6-C2" in rows["Space 저장 줄"] and "짓기 전" not in rows["Space 저장 줄"]
@@ -4604,29 +4614,30 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     v160 = history[history.index("- **v1.60 — 2026-12-13.**") :]
     for phrase in ("178,772 → ", "93 → 95", "test_the_direction_board_joins_the_rules_in_v1_60"):
         assert phrase in v160, phrase
+    assert "186,486 → 186,603" in v160
 
 
-# 6-50 S3-BULK 권장대로 열여덟 → v1.60 에서 들어간 규칙(H-LINES ① 가). 줄마다 「새 화면은 …」 꼴이고
-# MUST 인 자리에는 「되도록」 이 붙는다.
+# 6-50 S3-BULK 권장대로 열여덟 → v1.60 에서 들어간 규칙(H-LINES ① 가)과 그 줄 문장에만 있는 낱말(고치기
+# 전 규칙 글에는 없음 — 문장을 지우거나 되돌리면 빨강). MUST 인 자리에는 「되도록」 이 붙는다.
 V160_NEW_SCREEN_LINES = {
-    "G-01": "UI-LAY-08",
-    "G-02": "UI-LAY-15",
-    "G-06": "UI-CON-04",
-    "G-07": "UI-CON-04",
-    "G-08": "UI-CON-03",
-    "G-09": "UI-LAY-10",
-    "G-10": "UI-PRF-05",
-    "G-11": "UI-NTF-08",
-    "G-12": "UI-CON-04",
-    "G-13": "UI-DAT-13",
-    "G-14": "UI-DAT-13",
-    "G-17": "UI-DAT-04",
-    "G-18": "UI-DAT-06",
-    "G-19": "UI-CON-09",
-    "G-23": "UI-LAY-11",
-    "G-25": "UI-ACC-02",
-    "G-28": "UI-INP-07",
-    "G-29": "UI-LAY-12",
+    "G-01": ("UI-LAY-08", "새 화면 틀은 머리 띠"),
+    "G-02": ("UI-LAY-15", "저장 줄 부품은 하나다"),
+    "G-06": ("UI-CON-04", "공용 폴더에 있는 것을 먼저"),
+    "G-07": ("UI-CON-04", "팝업 안에 팝업을 열지 않는다"),
+    "G-08": ("UI-CON-03", "새 팝업 닫기는 그림 단추 하나"),
+    "G-09": ("UI-LAY-10", "새 화면의 표 · 목록이 0 줄이면"),
+    "G-10": ("UI-PRF-05", "새 화면이 받는 동안은"),
+    "G-11": ("UI-NTF-08", "편집기는 연 채다"),
+    "G-12": ("UI-CON-04", "손수 짠 표는 짓지 않는다"),
+    "G-13": ("UI-DAT-13", "왼쪽 줄 이름 칸 묶음을 붙박고"),
+    "G-14": ("UI-DAT-13", "쪽으로 나누지 않고 한 장으로 굴리며"),
+    "G-17": ("UI-DAT-04", "새 그림 범례는 계열 이름만"),
+    "G-18": ("UI-DAT-06", "한 도우미가 짓는다"),
+    "G-19": ("UI-CON-09", "「뜻 → 그림」 이름표 한 파일"),
+    "G-23": ("UI-LAY-11", "새 화면 메뉴 안 항목은"),
+    "G-25": ("UI-ACC-02", "새 문턱은 640 · 900 · 1024 · 1400"),
+    "G-28": ("UI-INP-07", "「등급 넷 × 단추 · 탭 · 모드」"),
+    "G-29": ("UI-LAY-12", "새 화면 내려받기는 좁게"),
 }
 
 
@@ -4634,17 +4645,20 @@ def test_the_eighteen_new_screen_lines_join_the_rules_in_v1_60() -> None:
     """v1.60 — 구성 규칙 · 판단 원칙 보드에서 권장대로 받고 6-50 에 글째 미뤄 둔 새 화면 갈래
     열여덟이 디자인 방향 · 작업 면 보드 H-LINES ① 가(앞 승인 안)로 맞는 규칙에 「새 화면은 …」
     글로 든다.
-    근거 칸은 그 줄 번호를 대고, MUST 인 자리에는 「되도록」 이 붙어 MUST 를 물려받지 않는다.
+    규칙 글에 그 줄 문장의 낱말이 있고 근거 칸은 그 줄 번호를 대며, MUST 인 자리에는 「되도록」 이 붙어
+    MUST 를 물려받지 않는다(MUST 가 이미 말한 마디는 다시 적지 않는다 — 6-51 ⑨).
     7-3 의 「다음 판에 넣는다」 꼬리는 걷히고, 6-50 S3-BULK 줄은 v1.60 을 가리킨다."""
     document = _text()
     rules = {rule.id: rule for rule in _rules()}
-    for line, rule_id in V160_NEW_SCREEN_LINES.items():
+    for line, (rule_id, phrase) in V160_NEW_SCREEN_LINES.items():
         rule = rules[rule_id]
         cited = re.findall(r"S3-BULK ((?:G-\d{2}(?: · )?)+) 권장대로", rule.fields["근거"][0])
         assert any(line in group for group in cited), (line, rule_id)
-        assert "새 " in rule.text, rule_id
+        assert phrase in rule.text, (line, rule_id, phrase)
         if _level_and_state(rule)[0] == "MUST":
             assert "되도록 새 " in rule.text, rule_id
+    assert "「데이터 Error」 한 줄만" not in rules["UI-NTF-08"].text
+    assert "숫자를 한 길로" not in rules["UI-DAT-06"].text
     reference = _chapter(document, 7)
     held = reference[reference.index("\n### 7-3. ") : reference.index("\n### 7-4. ")]
     assert "다음 판에 맞는 자리에 넣는다" not in held
