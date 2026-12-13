@@ -115,7 +115,7 @@
   flex: 1 1 auto;
   width: auto;
 }
-.capa-home-month-step-key:hover:not(:disabled) {
+.capa-home-month-step-key:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--capa-accent);
   color: var(--capa-accent);
 }
@@ -123,7 +123,8 @@
   outline: 2px solid var(--st-primary-color);
   outline-offset: 1px;
 }
-.capa-home-month-step-key:disabled {
+.capa-home-month-step-key:disabled,
+.capa-home-month-step-key[aria-disabled='true'] {
   color: var(--capa-text-muted);
   cursor: default;
   opacity: 0.55;

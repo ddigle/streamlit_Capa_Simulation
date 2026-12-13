@@ -1,5 +1,6 @@
 // Purpose: HOME 달 넘기기 — 손잡이 줄 오른쪽 끝 작은 단추 셋 「‹ · 이번 달 · ›」. ‹ › 는 한 분기(3달)씩, 「이번 달」 은 이번 달 칸(서버 marks.now)을 왼쪽 끝으로
-// 월 칸을 가로로만 굴린다(움직임 줄이기면 곧바로). 양 끝에서는 그 쪽 단추가, 이번 달이 축에 없으면 「이번 달」 이 잠긴다.
+// 월 칸을 가로로만 굴린다(움직임 줄이기면 곧바로). 양 끝에서는 그 쪽 단추가, 이번 달이 축에 없으면 「이번 달」 이 잠긴다 — ‹ › 는 누르는 동안
+// 잠길 수 있어 aria-disabled 로 잠근다(disabled 로 바꾸면 초점이 문서로 빠져 키보드 · 읽기 도구 자리를 잃음).
 // 손잡이 줄 높이(layout.scrollbar)는 그대로 두고 18px 단추를 줄 가운데에 얹는다 — 손잡이 길은 MONTH_STEP_RESERVE_PX 만큼 오른쪽을 비운다.
 import { useEffect, useRef, useState } from 'react'
 
@@ -53,13 +54,13 @@ export function MonthStep(props: { monthWidth: number; now: { m: number } | null
   const now = props.now
   return (
     <fieldset ref={root} className="capa-home-month-step" aria-label="달 넘기기" data-key="home_month_step" style={{ width: MONTH_STEP_WIDTH_PX }}>
-      <button type="button" className="capa-home-month-step-key" aria-label="앞 3개월" disabled={ends.start} onClick={() => go(here() - step)}>
+      <button type="button" className="capa-home-month-step-key" aria-label="앞 3개월" aria-disabled={ends.start || undefined} onClick={() => ends.start || go(here() - step)}>
         ‹
       </button>
       <button type="button" className="capa-home-month-step-key" data-now disabled={!now} onClick={() => now && go(now.m * props.monthWidth)}>
         이번 달
       </button>
-      <button type="button" className="capa-home-month-step-key" aria-label="뒤 3개월" disabled={ends.end} onClick={() => go(here() + step)}>
+      <button type="button" className="capa-home-month-step-key" aria-label="뒤 3개월" aria-disabled={ends.end || undefined} onClick={() => ends.end || go(here() + step)}>
         ›
       </button>
     </fieldset>

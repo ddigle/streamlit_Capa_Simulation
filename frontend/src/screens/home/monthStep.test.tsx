@@ -1,4 +1,4 @@
-// Purpose: 시험 — HOME 달 넘기기(MonthStep): ‹ › 는 한 분기(3 × 칸 폭)씩 · 양 끝에서 잠김, 「이번 달」 은 칸 번호 × 칸 폭(끝 넘으면 끝) · 이번 달이 없으면 잠김, 움직임 줄이기면 곧바로, 손잡이 길은 단추 자리만큼 줄어든다.
+// Purpose: 시험 — HOME 달 넘기기(MonthStep): ‹ › 는 한 분기(3 × 칸 폭)씩 · 양 끝에서 잠김(초점은 그대로), 「이번 달」 은 칸 번호 × 칸 폭(끝 넘으면 끝) · 이번 달이 없으면 잠김, 움직임 줄이기면 곧바로, 손잡이 길 · 길 누름 셈은 단추 자리만큼 줄어든다.
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { homeStore } from '../../state/home.ts'
@@ -66,6 +66,11 @@ function board(slots: BoardSlots | undefined, rail = 1000) {
   return { view, box, track, calls, keys }
 }
 
+/** ‹ › 잠김 — 누르는 동안 잠기므로 disabled 가 아니라 aria-disabled 다(초점이 남음). */
+function locked(key: HTMLButtonElement): boolean {
+  return key.getAttribute('aria-disabled') === 'true' && !key.disabled
+}
+
 function stubMotion(reduce: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduce && query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
 }
@@ -105,17 +110,36 @@ describe('달 넘기기', () => {
     const { box, calls, keys } = board(slotsFor({ m: 13, label: 'M13' }))
     const [back, , forward] = keys()
     expect(box.scrollLeft).toBe(0)
-    expect([back!.disabled, forward!.disabled]).toEqual([true, false])
+    expect([locked(back!), forward!.hasAttribute('aria-disabled')]).toEqual([true, false])
+    act(() => back!.click())
+    expect(calls).toEqual([])
     act(() => forward!.click())
     expect(calls.at(-1)).toEqual({ left: 300, behavior: 'smooth' })
-    expect(back!.disabled).toBe(false)
+    expect(back!.hasAttribute('aria-disabled')).toBe(false)
     act(() => back!.click())
     expect(calls.at(-1)).toEqual({ left: 0, behavior: 'smooth' })
     box.scrollLeft = MAX - 100
     fireEvent.scroll(box)
     act(() => forward!.click())
     expect(calls.at(-1)).toEqual({ left: MAX, behavior: 'smooth' })
-    expect(forward!.disabled).toBe(true)
+    expect(locked(forward!)).toBe(true)
+  })
+
+  it('끝에 닿아 잠긴 단추는 초점을 그대로 갖고, 다시 눌러도 굴리지 않는다', () => {
+    stubMotion(false)
+    const { box, calls, keys } = board(slotsFor({ m: 13, label: 'M13' }))
+    const forward = keys()[2]!
+    box.scrollLeft = MAX - 100
+    fireEvent.scroll(box)
+    forward.focus()
+    act(() => forward.click())
+    expect(calls.at(-1)).toEqual({ left: MAX, behavior: 'smooth' })
+    expect(locked(forward)).toBe(true)
+    expect(document.activeElement).toBe(forward)
+    const count = calls.length
+    act(() => forward.click())
+    expect(calls).toHaveLength(count)
+    expect(document.activeElement).toBe(forward)
   })
 
   it('「이번 달」 은 칸 번호 × 칸 폭으로(끝을 넘으면 끝), 이번 달이 축에 없으면 잠긴다', () => {
@@ -164,5 +188,18 @@ describe('달 넘기기', () => {
     const without = board(undefined)
     const bare = without.view.container.querySelector('.capa-home-scrollbar-thumb') as HTMLElement
     expect(parseFloat(bare.style.width)).toBeCloseTo((VISIBLE / TOTAL) * 1000)
+  })
+
+  it('손잡이 길을 누르면 단추 자리를 뺀 길 위 자리로 옮긴다 — 길 끝 − 단추 자리 − 손잡이 반에서 맨 끝', () => {
+    stubMotion(false)
+    const { box, track } = board(slotsFor({ m: 13, label: 'M13' }))
+    const thumb = (VISIBLE / TOTAL) * (1000 - MONTH_STEP_RESERVE_PX)
+    const room = 1000 - MONTH_STEP_RESERVE_PX - thumb
+    fireEvent.pointerDown(track, { clientX: thumb / 2 + room })
+    expect(box.scrollLeft).toBeCloseTo(MAX)
+    fireEvent.pointerDown(track, { clientX: thumb / 2 + room / 2 })
+    expect(box.scrollLeft).toBeCloseTo(MAX / 2)
+    fireEvent.pointerDown(track, { clientX: 0 })
+    expect(box.scrollLeft).toBe(0)
   })
 })
