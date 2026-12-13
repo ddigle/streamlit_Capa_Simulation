@@ -1,4 +1,4 @@
-// Purpose: 시험 — HOME 판을 내렸을 때 붙는 띠(보드 답 D3-FIT 줄 1 · D3-BULK 줄 1): 가로 손잡이 · 다시 세운 달 머리 줄(서버 layout.head 글 · 읽기 도구에는 숨김 · 월 칸 가로 자리를 따름) · 구획 제목 띠가 붙고, 「Capa LOB 현황」 제목 줄은 붙지 않는다.
+// Purpose: 시험 — HOME 판을 내렸을 때 붙는 띠(보드 답 D3-FIT 줄 1 · D3-BULK 줄 1): 가로 손잡이 · 다시 세운 달 머리 줄(서버 layout.head 글 · 읽기 도구에는 숨김 · 월 칸 가로 자리를 따름) · 구획 제목 띠가 붙고(띠는 스크롤 연동을 아는 브라우저에서만 달 머리 줄 몫을 비움), 「Capa LOB 현황」 제목 줄은 붙지 않는다.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { HomeBoard } from './HomeBoard.tsx'
@@ -59,8 +59,13 @@ describe('HOME 판 붙는 띠', () => {
     expect(head).toContain('position: sticky;')
     expect(head).toContain('top: calc(var(--home-scrollbar, 10px) - 1rem);')
     expect(head).toContain('visibility: hidden;')
+    // 띠 — 기본(스크롤 연동을 모르는 브라우저 — 다시 세운 머리 줄이 늘 숨음)은 손잡이 바로 밑, 아는 브라우저만 머리 줄 몫을 더 비운다.
     const band = rule('.capa-home-labels > .capa-home-title-row[data-band]')
-    expect(band).toContain('top: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) - 1rem);')
+    expect(band).toContain('top: calc(var(--home-scrollbar, 10px) - 1rem);')
+    const supportedBand = css.slice(css.indexOf('@supports (animation-timeline: view())'))
+    const at = supportedBand.indexOf('.capa-home-labels > .capa-home-title-row[data-band] {')
+    expect(at).toBeGreaterThanOrEqual(0)
+    expect(supportedBand.slice(at, supportedBand.indexOf('}', at))).toContain('top: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) - 1rem);')
     // 붙은 띠 · 머리 줄은 누름을 받는다(밑에 지나가는 그림 칸을 누르지 않게) — 띠 오른쪽은 그림자가 아니라 덮개.
     expect(rule('.capa-home-labels > .capa-home-title-row[data-band]::after')).toContain('left: 100%;')
     expect(head).not.toContain('pointer-events: none;')

@@ -316,10 +316,11 @@
   flex: none;
 }
 /* 구획 제목 띠 — 그 구획을 보는 동안 달 머리 줄 밑에 붙고, 다음 구획 띠가 오면 그 위에 겹친다. 띠 오른쪽(월 칸 위)은 같은 바탕 덮개(::after)로
-   가려 밑에 지나가는 그림을 누르지 않게 한다(판 밖은 판이 잘라 낸다). 덮개가 띠 밖으로 나가도록 띠는 세로만 자른다. */
+   가려 밑에 지나가는 그림을 누르지 않게 한다(판 밖은 판이 잘라 낸다). 덮개가 띠 밖으로 나가도록 띠는 세로만 자른다.
+   스크롤 연동을 모르는 브라우저는 다시 세운 달 머리 줄이 늘 숨으므로 띠가 손잡이 바로 밑에 붙는다(머리 줄 몫은 아래 @supports 안에서만 비운다). */
 .capa-home-labels > .capa-home-title-row[data-band] {
   position: sticky;
-  top: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) - 1rem);
+  top: calc(var(--home-scrollbar, 10px) - 1rem);
   z-index: 5;
   overflow-x: visible;
   overflow-y: clip;
@@ -337,6 +338,9 @@
 @supports (animation-timeline: view()) {
   .capa-home-board {
     view-timeline: --capa-home-board block;
+  }
+  .capa-home-labels > .capa-home-title-row[data-band] {
+    top: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) - 1rem);
   }
   .capa-home-head {
     animation: capa-home-head linear both;
