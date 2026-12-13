@@ -4,13 +4,19 @@
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { KpiCard, Sparkline } from '../../ui/KpiCard.tsx'
+import { Sparkline } from '../../ui/KpiCard.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { usePageHead } from '../../ui/pageHead.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
+import { SCROLL_X_ATTR } from '../../ui/sharedScrollX.ts'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
+
+/** 같은 달 칸 폭으로 그린 달 표 무리(계획 · LOB 요약 · 공정 카드) — 한 표를 가로로 굴리면 다른 표도 같은 달에 선다(D3-Q3 가 ·
+ *  ui/sharedScrollX). 호기 일정 줄(날짜 축)은 축이 달라 이 무리에 넣지 않는다. */
+export const MONTHS_GROUP = 'shk-months'
+const MONTHS_SCROLL = { [SCROLL_X_ATTR]: MONTHS_GROUP }
 
 const LABEL_PX = 170
 const MONTH_PX = 74
@@ -66,17 +72,6 @@ function ChipView(props: { chip: Chip | null | undefined }) {
   )
 }
 
-/** 요약 넷 — 겉꼴만 공용 KPI 칸(개편 views-19 — 라벨 · 값만 그대로, 회색 줄 · 판정 글자 없음). */
-export function Kpis(props: { items: { label: string; value: string }[] }) {
-  return (
-    <section className="shk-kpis" aria-label="필요 단축 일정 요약" data-key="shk-kpis">
-      {props.items.map((item) => (
-        <KpiCard key={item.label} item={{ label: item.label, value: item.value }} />
-      ))}
-    </section>
-  )
-}
-
 function MonthHead(props: { months: string[]; first: string; stick?: boolean }) {
   // 공정 카드 달 머리는 페이지째 굴러도 그 카드가 보이는 동안 카드 머리 밑에 붙는다(ui/pageHead — D3-FIT 줄 1).
   const head = props.stick ? 'shk-head capa-pagehead-row' : 'shk-head'
@@ -106,12 +101,19 @@ function LobCellView(props: { cell: LobCell; bn: boolean }) {
   )
 }
 
-export function Lob(props: { lob: { title: string; months: string[]; rows: (GridRow & { cells: LobCell[] })[]; error: string | null } }) {
+/** 계획 · LOB 요약 — 제목 줄 끝 작은 글은 화면 기준 값(「Static 역산 가용(환산) · 오늘 …」 — D3-Q5 줄 3 move · UI-TXT-04). */
+export function Lob(props: {
+  lob: { title: string; months: string[]; rows: (GridRow & { cells: LobCell[] })[]; error: string | null }
+  basis?: string | null | undefined
+}) {
   const { lob } = props
   return (
     <section className="shk-panel" aria-label={lob.title} data-key="shk-lob">
-      <h2 className="shk-title">{lob.title}</h2>
-      <div className="shk-scroll">
+      <div className="shk-title-row">
+        <h2 className="shk-title">{lob.title}</h2>
+        {props.basis ? <span className="shk-basis">{props.basis}</span> : null}
+      </div>
+      <div className="shk-scroll" {...MONTHS_SCROLL}>
         <div className="shk-grid" style={gridStyle(lob.months.length)}>
           <MonthHead months={lob.months} first="월" />
           {lob.rows.map((row) => (
@@ -283,7 +285,7 @@ export function ProcessCard(props: { card: CardView; onLink?: (screen: string, p
           </div>
           <HScrollbar target={body} className="shk-card-bar" dataKey="shk-card-scrollbar" passVertical />
         </div>
-        <div ref={body} className="shk-card-body shk-scroll">
+        <div ref={body} className="shk-card-body shk-scroll" {...MONTHS_SCROLL}>
           <div className="shk-grid" style={gridStyle(card.months.length)}>
             <MonthHead months={card.months} first="" stick />
             {card.rows.map((row) => (

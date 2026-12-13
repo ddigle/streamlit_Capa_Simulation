@@ -1,7 +1,7 @@
-// Purpose: VOC — 지금 앱 app_pages/voc.py 와 같은 차례 · 모습 · 동작.
-// 맨 위 「적어 둔 답변」 칸 → 「새 글 쓰기」 테두리 칸(작성자는
-// 폼 밖 · 분류 · 제목 · 내용 · 글 올리기 · 초안 보관 · 곁 거절 칸) → 나눔 줄 → 사이드바 「VOC 필터」 카드 → 수 한 줄 → 글마다
-// 펼침 상자(배지 · 본문 · 답글 · 답변 폼 · 곁 거절 칸 · 개발자만 답변 완료 · 삭제 확인). 글 · 수 · 거르기는 서버가
+// Purpose: VOC — 지금 앱 app_pages/voc.py 와 같은 글 · 동작, 자리는 작업 면 우선(D3-Q5 줄 4).
+// 맨 위 머리 줄(수 한 줄 · 오른쪽 끝 「새 글 쓰기」 단추 — 메모 「우상단 헤더」) → 「적어 둔 답변」 칸 → 글마다
+// 펼침 상자(배지 · 본문 · 답글 · 답변 폼 · 곁 거절 칸 · 개발자만 답변 완료 · 삭제 확인). 「새 글 쓰기」 는 팝업(작성자 · 분류 · 제목 ·
+// 내용 · 글 올리기 · 초안 보관 · 곁 거절 칸 — 올리면 닫힘, 거절은 팝업 안 곁 한 줄), 사이드바에는 「VOC 필터」 카드. 글 · 수 · 거르기는 서버가
 // 짓고(결정 4), 쓰기는 지금 저장소 함수를 부르는 새 서버 창구로 보낸다(결정 1). 검색어 · 거르기 · 펼침 · 적던
 // 글은 화면 값 칸에 두어 탭을 다녀와도 남는다.
 import { useQueryClient } from '@tanstack/react-query'
@@ -16,12 +16,10 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import {
   Alert,
   Badge,
-  Box,
   Button,
   Checkbox,
   Divider,
   Expander,
-  Heading,
   MultiSelect,
   SearchInput,
   SelectBox,
@@ -30,6 +28,7 @@ import {
   Toggle,
 } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Dialog } from '../../ui/stlike/stlike.tsx'
 import {
   deleteVoc,
   postVoc,
@@ -92,14 +91,16 @@ function KeptReplies(props: { texts: Record<string, string> }) {
   )
 }
 
+/** 「새 글 쓰기」 — 화면 머리 줄 오른쪽 끝 단추와 그 팝업(D3-Q5 줄 4 move · 메모 「VOC도 우상단 헤더에 버튼 배치해줘」). 적던 글 ·
+ *  초안 보관 · 되살림(VO-02)은 이 부품이 늘 붙어 있어 지금처럼 화면을 열 때 돈다 — 팝업은 칸만 보인다. */
 function NewPost(props: {
   view: VocView
   author: string
   setAuthor: (value: string) => void
   once: ReturnType<typeof useOnce>
-  stale: 'true' | undefined
 }) {
   const { view, author, setAuthor, once } = props
+  const [open, setOpen] = useState(false)
   const texts = view.texts
   const queryClient = useQueryClient()
   const [category, setCategory] = useScreenValue(SCREEN, 'post.category', view.categories[0] ?? '')
@@ -156,6 +157,7 @@ function NewPost(props: {
           setBody('')
           setBeside(null)
           setGeneration(generation + 1)
+          setOpen(false)
           try {
             window.sessionStorage.removeItem(storageKey)
           } catch {
@@ -176,8 +178,9 @@ function NewPost(props: {
     })
 
   return (
-    <Box dataKey="voc_new_post" stale={props.stale}>
-      <Heading icon="edit_note" text={texts.new_post ?? ''} />
+    <>
+      <Button label={texts.new_post ?? ''} icon="edit_note" kind="primary" dataKey="voc_new_post_open" onClick={() => setOpen(true)} />
+      <Dialog title={texts.new_post ?? ''} icon="edit_note" width="medium" open={open} onClose={() => setOpen(false)} name="voc_new_post">
       <TextInput
         label={texts.author ?? ''}
         value={author}
@@ -220,7 +223,8 @@ function NewPost(props: {
       <div className="capa-voc-beside" data-key="voc_post_form_error">
         {beside ? <Alert kind={beside.kind}>{beside.text}</Alert> : null}
       </div>
-    </Box>
+      </Dialog>
+    </>
   )
 }
 
@@ -410,8 +414,8 @@ export default function Voc() {
   const query = useVocView(filter)
   const view = query.data
   const once = useOnce()
-  // 다시 읽는 동안(거르기를 바꿔 앞 목록을 둔 채 받기) 새 글 상자 · 요약 줄 · 「VOC 필터」 카드 안 칸을 0.3초 뒤 흐린다 — 지금 앱은 그
-  // 회차에 글 목록을 읽은 뒤에야 그 칸들을 다시 그려 낡음으로 흐린다. 글 펼침 머리는 st.expander 기본 낡음으로 천천히 흐린다(0.5초 뒤
+  // 다시 읽는 동안(거르기를 바꿔 앞 목록을 둔 채 받기) 요약 줄 · 「VOC 필터」 카드 안 칸을 0.3초 뒤 흐린다 — 지금 앱은 그
+  // 회차에 글 목록을 읽은 뒤에야 그 칸들을 다시 그려 낡음으로 흐린다(새 글은 팝업이라 머리 줄 단추는 진하다). 글 펼침 머리는 st.expander 기본 낡음으로 천천히 흐린다(0.5초 뒤
   // 1초 — 두 앱 장면 wait-s8late: 지금 앱 글 머리 0.93초부터 1.58초에 0.33), 카드 머리는 진하다(ui/stale.ts).
   const reading = staleMark(query)
 
@@ -423,6 +427,16 @@ export default function Voc() {
   return (
     <div className="capa-voc" data-testid="voc">
       <h1 className="capa-sr-only">{view ? block(view, 'title') : PAGE.title}</h1>
+      {view && !view.error ? (
+        // 머리 줄 — 수 한 줄(값) · 오른쪽 끝 「새 글 쓰기」(공정 Capa 상세 머리 줄 오른쪽 끝 이동 단추와 같은 자리 — UI-LAY-13). 다시 읽는
+        // 동안 수 한 줄만 흐리고 단추는 진하다.
+        <div className="capa-voc-head" data-key="voc_head">
+          <p className="st-caption" data-key="voc_summary" data-stale={staleMark(query)}>
+            {block(view, 'summary')}
+          </p>
+          <NewPost view={view} author={author} setAuthor={setAuthor} once={once} />
+        </div>
+      ) : null}
       {view ? <KeptReplies texts={view.texts} /> : null}
       {query.isError ? (
         <div className="capa-data-error" role="alert">
@@ -434,12 +448,7 @@ export default function Voc() {
       ) : null}
       {view && !view.error ? (
         <>
-          <NewPost view={view} author={author} setAuthor={setAuthor} once={once} stale={reading} />
-          <Divider />
           <FilterCard view={view} filter={filter} setFilter={setFilter} stale={reading} />
-          <p className="st-caption" data-key="voc_summary" data-stale={staleMark(query)}>
-            {block(view, 'summary')}
-          </p>
           {block(view, 'empty') ? (
             <p className="st-caption" data-stale={reading}>
               {block(view, 'empty')}

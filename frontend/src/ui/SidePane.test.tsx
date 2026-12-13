@@ -70,6 +70,43 @@ describe('공용 옆 판 그릇', () => {
     expect(rule('.capa-side-frame[data-folded] .capa-side-rail').top).toBe('0')
   })
 
+  it('기억이 없을 때의 접힘은 부르는 화면이 고른다(처음 접힘 — 공정 Capa 상세 산출 근거) · 한 번 펴거나 접으면 그 값', () => {
+    expect(readSideHeld(STORE).folded).toBe(false)
+    expect(readSideHeld(STORE, true).folded).toBe(true)
+    window.localStorage.setItem(STORE, JSON.stringify({ width: 400, folded: false }))
+    expect(readSideHeld(STORE, true)).toEqual({ width: 400, folded: false })
+    window.localStorage.setItem(STORE, 'not json')
+    expect(readSideHeld(STORE, true).folded).toBe(true)
+  })
+
+  it('펴기 단추 자리를 받으면 접힌 동안 그 자리에 서고 틀 위 자리(35px)를 비우지 않는다(혼자 한 줄 단추 없음 — UI-LAY-13)', () => {
+    function Slotted() {
+      const [slot, setSlot] = useState<HTMLElement | null>(null)
+      const [folded, setFolded] = useState(true)
+      return (
+        <>
+          <div data-testid="band-end" ref={setSlot} />
+          <SidePane left={<p>캔버스</p>} head={<span>산출 근거</span>} railLabel="산출 근거" folded={folded} onFold={setFolded} store={STORE} stackMedia="(max-width: 640px)" keys={KEYS} railSlot={slot}>
+            <p>근거</p>
+          </SidePane>
+        </>
+      )
+    }
+    const { container } = render(<Slotted />)
+    const frame = container.querySelector('[data-key=t_frame]') as HTMLElement
+    expect(frame.hasAttribute('data-rail-out')).toBe(true)
+    const rail = screen.getByRole('button', { name: '오른쪽 칸 펼치기 — 산출 근거' })
+    expect(screen.getByTestId('band-end').contains(rail)).toBe(true)
+    expect(rule('.capa-side-frame[data-folded][data-rail-out]')['padding-top']).toBe('0')
+    rail.focus()
+    fireEvent.click(rail)
+    expect(frame.hasAttribute('data-folded')).toBe(false)
+    expect(screen.getByTestId('band-end').childElementCount).toBe(0)
+    expect(container.querySelector('[data-key=t_body]')).not.toBeNull()
+    // 단추가 바깥 자리 → 칸 머리로 옮겨 서도 초점은 그 단추를 따라간다(키보드로 편 사람이 본문 맨 앞으로 떨어지지 않게).
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '오른쪽 칸 접기' }))
+  })
+
   it('← → 로 폭을 바꾸고(24px 씩, 360px · 40% ~ 760px · 60%) 그 폭이 이 브라우저에 남는다', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1200, height: 600, top: 0, left: 0, right: 1200, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
     const { container } = render(<Pane />)

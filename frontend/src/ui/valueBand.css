@@ -1,0 +1,84 @@
+/* 공용 한 줄 값 띠(ui/ValueBand — D3-Q5 줄 1 다 · 줄 2): 테 두른 한 줄 — 칸마다 「이름 · 값 · (판정) · (알약) · ⓘ」, 칸 사이 가는 세로 금,
+   작업 단추는 오른쪽 끝. 띠 높이는 48px 를 넘지 않고(작업 면 위 부가 줄 상한 — UI-LAY-13 고쳐 씀 후보 값), 좁은 창에서는 칸이 내려앉는다. */
+.capa-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 44px;
+  padding: 3px 6px 3px 0;
+  border: 1px solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+}
+.capa-band-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  min-width: 0;
+  margin: 0;
+}
+.capa-band-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px 0 12px;
+  border-right: 1px solid var(--capa-border);
+}
+.capa-band-item[data-tone='critical'] {
+  box-shadow: inset 3px 0 0 var(--capa-status-shortage);
+}
+.capa-band-item[data-tone='attention'] {
+  box-shadow: inset 3px 0 0 var(--capa-status-warning);
+}
+.capa-band-label {
+  font-size: var(--st-font-sizes-two-sm);
+  color: var(--capa-text-muted);
+  white-space: nowrap;
+}
+.capa-band-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+}
+.capa-band-number {
+  font-family: var(--capa-font-family-display);
+  font-size: var(--st-font-sizes-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.capa-band-verdict {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: var(--st-font-sizes-sm);
+}
+.capa-band-verdict-mark {
+  color: var(--capa-status-secure);
+}
+.capa-band-verdict[data-verdict='shortage'] .capa-band-verdict-mark {
+  color: var(--capa-status-shortage);
+}
+.capa-band-verdict[data-verdict='warning'] .capa-band-verdict-mark {
+  color: var(--capa-status-warning);
+}
+.capa-band-chip {
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: var(--capa-surface-subtle);
+  color: var(--capa-text-muted);
+  font-size: var(--st-font-sizes-two-sm);
+  font-variant-numeric: tabular-nums;
+}
+.capa-band-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}

@@ -27,30 +27,36 @@
 }
 /* 띠 접힌 높이(views-25) — 띠를 이 화면에서 아직 그리지 않은 회차에 기록을 못 읽으면 마크 그릇(StripErrorSlot)이 이 높이를 지켜 아래 KPI
    줄이 올라오지 않는다(띠를 한 번 그렸으면 그 접힌 높이를 잰 값). 띠 안쪽은 상자 폭에 따라 줄을 바꿔 높이가 계단으로 바뀌므로 감싼 칸
-   폭(= 띠 상자 폭)으로 고른다 — 합성 표본 누적 기록(일곱 주 + 최종 목표)으로 띠 상자 폭마다 잰 값(사이드바를 편 1440 창 상자 1105 → 64 ·
-   1024 창 689 → 96 · 390 창 358 → 133 · 360 창 328 → 160 · 320 창 288 → 185). */
+   폭(= 띠 상자 폭)으로 고른다 — 합성 표본 누적 기록(일곱 주 + 최종 목표)으로 「주차별」 단추가 한 줄로 제 폭을 지키는 꼴에서 띠 상자 폭을
+   2px(문턱 곁 1px) 간격으로 재어 찾은 문턱(876 이상 64 · 490–875 95 · 481–489 122 · 413–480 133 · 333–412 160 · 332 이하 185 — 사이드바를 편 1440 창 상자
+   1101 · 차례 레일을 편 1280 창 781 · 520 창 488 · 768 창 433 · 390 창 358 · 360 창 328). */
 .shk-strip-slot {
   container-type: inline-size;
 }
 .shk-strip-slot > .capa-state-box {
   --shk-strip-closed-height: 64px;
 }
-@container (max-width: 822px) {
+@container (max-width: 875.98px) {
   .shk-strip-slot > .capa-state-box {
-    --shk-strip-closed-height: 96px;
+    --shk-strip-closed-height: 95px;
   }
 }
-@container (max-width: 437.98px) {
+@container (max-width: 489.98px) {
+  .shk-strip-slot > .capa-state-box {
+    --shk-strip-closed-height: 122px;
+  }
+}
+@container (max-width: 480.98px) {
   .shk-strip-slot > .capa-state-box {
     --shk-strip-closed-height: 133px;
   }
 }
-@container (max-width: 356.98px) {
+@container (max-width: 412.98px) {
   .shk-strip-slot > .capa-state-box {
     --shk-strip-closed-height: 160px;
   }
 }
-@container (max-width: 309.98px) {
+@container (max-width: 332.98px) {
   .shk-strip-slot > .capa-state-box {
     --shk-strip-closed-height: 185px;
   }
@@ -190,11 +196,6 @@
 }
 
 /* ---------------------------------------------------------------- KPI · 패널 · 표 */
-.shk-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-}
 .shk-kpi {
   background: var(--capa-surface);
   border: 1px solid var(--capa-border);
@@ -204,10 +205,6 @@
   flex-direction: column;
   gap: 2px;
   color: var(--capa-text);
-}
-/* 요약 넷은 공용 KPI 칸(.capa-metric — 바탕 없음)으로 그리되 바탕은 이 화면 칸 꼴 그대로(지금 .shk-kpi — 어두운 테마 surface). */
-.shk-kpis > .capa-metric {
-  background: var(--capa-surface);
 }
 .shk-kpi-label {
   font-size: 12px;
@@ -229,6 +226,13 @@
   flex-direction: column;
   gap: 10px;
   color: var(--capa-text);
+}
+/* 계획 · LOB 요약 제목 줄 — 제목 · 오른쪽 끝 기준 값 작은 글(D3-Q5 줄 3 · UI-TXT-04). */
+.shk-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
 }
 .shk-title {
   display: flex;
@@ -786,9 +790,20 @@
 
 /* 작업 줄 · 팝오버 단추는 지금 st.popover · st.button 처럼 보통 굵기다. */
 .shk-toolbar .capa-button,
+.shk-band .capa-button,
 .shk-popover > .capa-button,
 .shk-cum-line > .capa-button {
   font-weight: 400;
+}
+/* 누적 진척 띠 끝 「주차별」 단추(풍선을 단 회차는 감싼 칸)는 띠 글이 줄을 바꿀 때도 제 폭을 지켜 한 줄로 선다 — 본문이 좁아져도(오른쪽
+   차례 레일을 편 1280 창 본문 781px) 「주차 / 별」 로 꺾여 띠가 높아지지 않게. 줄어드는 쪽은 띠 글(.shk-cum)이다. */
+.shk-cum-line > .capa-button,
+.shk-cum-line > .shk-weeks-tip {
+  flex: none;
+}
+.shk-cum-line > .capa-button,
+.shk-cum-line > .shk-weeks-tip > .capa-button {
+  white-space: nowrap;
 }
 /* 팝오버 여는 단추 — 지금 st.popover 단추 꼴: 높이 2.5rem · 안 여백 0.25rem 0.75rem · 아이콘 1rem, 앞 아이콘과 글 사이
    0.5rem · 글과 ▾ 사이 0.125rem(▾ 칸은 오른쪽으로 0.3125rem 당김). */

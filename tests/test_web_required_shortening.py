@@ -213,6 +213,10 @@ def test_the_drawn_values_say_what_the_panel_markup_says(host: Any, basis: str) 
             basis=opened.plan.basis,
         )
         assert _card_text(card) == fp_core.visible_text(expected), card["process"]
+    # 오른쪽 차례 줄 값(D3-Q4 가) — 이 표본은 모자란 달이 서지 않아 카드마다 「충족」
+    # (부족 갈래는 합성 호기 줄 시험이 본다).
+    assert all(card["rail"] == "충족" for card in cards if card["badge"]["status"] == "secure")
+    assert all(isinstance(card["rail"], str) and card["rail"] for card in cards)
     titles = {
         row["title"] for card in cards for row in card["units"]["rows"] if card["units"]["rows"]
     }
@@ -253,6 +257,41 @@ def _units_frame() -> pd.DataFrame:
     )
     frame["단축일수"] = frame["단축일수"].astype("Int64")
     return frame
+
+
+def test_the_rail_mark_is_the_longest_cut_then_new_count_then_spare_count_then_short() -> None:
+    """오른쪽 차례 줄 값(D3-Q4 가) — 부족 카드는 그 호기 줄 「−N일」 가운데 가장 긴 값.
+
+    당길 호기 없이 신규가 있으면 「신규 N대」, 남는 호기만이면 「남는 N대」, 호기 줄이 없으면
+    「부족」, 부족하지 않으면 「충족」."""
+    units = _units_frame()
+    months = [202603 + offset for offset in range(10)]
+    drawn = shortening_view.unit_rows(
+        units,
+        months,
+        today=date(2026, 3, 2),
+        short=True,
+        managers={},
+        other_dates={},
+        basis="Static",
+    )
+    cuts = [
+        int(row["result"].removeprefix("\u2212").removesuffix("일"))
+        for row in drawn["rows"]
+        if row["kind"] == "cut"
+    ]
+    assert shortening_view.rail_mark(units, short=True) == f"\u2212{max(cuts)}일" == "\u221279일"
+    only_new = units.loc[units["구분"].eq("신규")]
+    assert shortening_view.rail_mark(only_new, short=True) == "신규 1대"
+    # 남는 호기(현재 일정 없음 — 카드 줄 「남는 호기」)만인 카드는 「부족」 이 아니라 그 수.
+    spare = units.loc[units["구분"].ne("신규") & units["기존 Qual"].isna()]
+    assert [row["result"] for row in drawn["rows"] if row["name"] in set(spare["호기"])] == [
+        "남는 호기"
+    ]
+    assert shortening_view.rail_mark(spare, short=True) == "남는 1대"
+    assert shortening_view.rail_mark(pd.concat([only_new, spare]), short=True) == "신규 1대"
+    assert shortening_view.rail_mark(units.iloc[0:0], short=True) == "부족"
+    assert shortening_view.rail_mark(units, short=False) == "충족"
 
 
 @pytest.mark.parametrize("basis", ["Static", "설비 마스터"])

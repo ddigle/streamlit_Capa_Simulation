@@ -96,6 +96,19 @@
   position: relative;
   padding-top: 35px;
 }
+/* 펴기 단추를 바깥 자리(값 띠 오른쪽 끝)에 세운 틀은 위 자리를 비우지 않는다 — 단추는 그 자리 줄의 높이로 선다. */
+.capa-side-frame[data-folded][data-rail-out] {
+  padding-top: 0;
+}
+.capa-side-rail:not(.capa-side-frame .capa-side-rail) {
+  width: auto;
+  height: 28px;
+  gap: 4px;
+  padding: 0 10px;
+  color: var(--capa-text);
+  font: 600 13px/1 var(--capa-font-family);
+  white-space: nowrap;
+}
 .capa-side-frame[data-folded] .capa-side-rail {
   position: absolute;
   top: 0;

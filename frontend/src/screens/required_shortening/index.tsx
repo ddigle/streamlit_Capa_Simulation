@@ -19,10 +19,13 @@ import { appStore, useApp } from '../../state/app.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { ValueBand } from '../../ui/ValueBand.tsx'
+import { RailFrame } from '../../ui/SectionRail.tsx'
 import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
+import { useSharedScrollX } from '../../ui/sharedScrollX.ts'
 import {
   askParams,
   block,
@@ -45,8 +48,9 @@ import {
 } from './api.ts'
 import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, ProcessPicker, write, type LevelField } from './dialogs.tsx'
 import { QualDialog } from './qual.tsx'
-import { CumulativeStrip, Expander, Help, Kpis, Lob, ProcessCard, StripErrorSlot } from './parts.tsx'
+import { CumulativeStrip, Expander, Help, Lob, MONTHS_GROUP, ProcessCard, StripErrorSlot } from './parts.tsx'
 import { UpehControls } from './upeh.tsx'
+import { shorteningRail } from './rail.ts'
 import {
   ProgressCard,
   ProgressNoteLine,
@@ -233,6 +237,8 @@ export default function RequiredShortening() {
   // 띠 자리 높이(views-25) — 띠를 그린 회차마다 접힌 높이를 재 두고, 기록을 못 읽은 회차의 마크 그릇이 그 높이를 지킨다(아직 재지 않았으면
   // 띠 상자 폭에 따른 접힌 높이 CSS 변수 — StripErrorSlot).
   const rootRef = useRef<HTMLDivElement>(null)
+  // 계획 · LOB 요약과 공정 카드 달 표는 가로 자리 한 값 — 어느 표에서 굴려도 모두 같은 달에 선다(D3-Q3 가).
+  useSharedScrollX(rootRef, MONTHS_GROUP)
   const [stripHeight, setStripHeight] = useState<number | null>(null)
   const stripShown = Boolean(cumulative?.strip)
   useLayoutEffect(() => {
@@ -248,11 +254,15 @@ export default function RequiredShortening() {
     return () => observer?.disconnect()
   }, [stripShown])
 
+  // 오른쪽 차례(D3-Q4 가) — 계획 · LOB 요약 + 공정 카드마다 한 줄. 지금 보는 구획을 짚고 누르면 그 카드 머리로.
+  const rail = useMemo(() => shorteningRail(lob?.title, cards?.items, progressCards?.items), [lob?.title, cards?.items, progressCards?.items])
+
   // 다시 읽는 동안 사이드바 화면 줄 — 지금 앱은 사이드바 화면 줄(설비 시나리오 · 단축 수준)을 계산 앞에 그려 회차 동안 진하다 — 앞 줄만 남긴다(ui/stale.ts 「다시 읽는 중」).
   useReadingNote(SCREEN, staleMark(view), 'keep')
   return (
-    // 다시 읽는 동안(조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
-    // 다시 읽는 동안 맏칸마다 0.3초 뒤 흐리고 펼침 머리는 천천히(parts — screens.css · ui/stale.ts).
+    <RailFrame name={SCREEN} title={`공정 ${rail.filter((item) => !item.section).length}`} label={`${TITLE} 차례`} items={rail}>
+    {/* 다시 읽는 동안(조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+        다시 읽는 동안 맏칸마다 0.3초 뒤 흐리고 펼침 머리는 천천히(parts — screens.css · ui/stale.ts). */}
     <div ref={rootRef} className="shk-screen" data-testid="required-shortening" aria-busy={view.isFetching || undefined} data-stale={staleMark(view) && 'parts'}>
       <h1 className="capa-sr-only">{title}</h1>
       <SidebarBoxes>
@@ -333,36 +343,48 @@ export default function RequiredShortening() {
         <DataErrorMark code="RS-01" text={progressError.mark} next={progressError.next} dataKey={null} />
       ) : null}
       {progressSummary ? <ProgressSummaryView summary={progressSummary} /> : null}
-      {kpis ? <Kpis items={kpis.items} /> : null}
-      {downloads ? (
-        // 내려받기 · 기준선 저장 줄 — 지금 앱은 계산 앞에 다시 그려 다시 읽는 동안에도 진하다(.capa-stale-keep).
-        <div className="shk-toolbar capa-stale-keep" data-key="shk-toolbar">
-          <Downloads
-            label={downloads.label}
-            items={downloads.items.map((item) => ({ ...item, href: fileHref(source, ask, item.key) }))}
-          />
-          {baselines && save ? (
-            <BaselineSave
-              baselines={baselines}
-              refusal={save.refusal}
-              token={save.token}
-              query={query}
-              notify={notify}
-              onSaved={() => void refresh()}
-            />
-          ) : null}
-          {baselines?.selected && baselines.canSave ? (
-            <BaselineDelete
-              selected={baselines.selected}
-              notify={notify}
-              onDeleted={() => {
-                patch({ compare: null, compareName: null })
-                void refresh()
-              }}
-            />
-          ) : null}
-          {basis ? <span className="shk-basis">{basis.text}</span> : null}
-        </div>
+      {kpis || downloads ? (
+        // 요약 넷 · 작업 단추는 한 줄 값 띠(D3-Q5 줄 2 move) — 단추는 띠 오른쪽 끝. 지금 앱은 작업 줄을 계산 앞에 다시 그려 다시 읽는
+        // 동안에도 진하다(.capa-stale-keep) — 값 칸만 흐린다.
+        <ValueBand
+          items={kpis?.items ?? []}
+          label="필요 단축 일정 요약"
+          dataKey="shk-band"
+          className="shk-band capa-stale-keep"
+          stale={staleMark(view)}
+          actions={
+            downloads ? (
+              <>
+                <Downloads
+                  label={downloads.label}
+                  items={downloads.items.map((item) => ({ ...item, href: fileHref(source, ask, item.key) }))}
+                />
+                {baselines && save ? (
+                  <BaselineSave
+                    baselines={baselines}
+                    refusal={save.refusal}
+                    token={save.token}
+                    query={query}
+                    notify={notify}
+                    onSaved={() => void refresh()}
+                  />
+                ) : null}
+                {baselines?.selected && baselines.canSave ? (
+                  <BaselineDelete
+                    selected={baselines.selected}
+                    notify={notify}
+                    onDeleted={() => {
+                      patch({ compare: null, compareName: null })
+                      void refresh()
+                    }}
+                  />
+                ) : null}
+                {/* 기준 값 글은 계획 · LOB 요약 제목 줄 끝(D3-Q5 줄 3) — 그 요약이 없는 회차만 띠 끝에. */}
+                {basis && !lob ? <span className="shk-basis">{basis.text}</span> : null}
+              </>
+            ) : null
+          }
+        />
       ) : null}
 
       {progressNote ? <ProgressNoteLine note={progressNote} /> : null}
@@ -452,7 +474,7 @@ export default function RequiredShortening() {
         </Expander>
       ) : null}
 
-      {lob ? <Lob lob={lob} /> : null}
+      {lob ? <Lob lob={lob} basis={basis?.text ?? null} /> : null}
       {listEmpty ? <p className="shk-caption">{listEmpty}</p> : null}
       {notice ? (
         <div className="shk-highlight-notice" data-key="equipment_shortening_highlight_notice">
@@ -502,6 +524,7 @@ export default function RequiredShortening() {
       />
       <QualDialog open={qualOpen} title={QUAL_TITLE} icon="calculate" onClose={() => setQualOpen(false)} />
     </div>
+    </RailFrame>
   )
 
   /** 「모두의 기본으로 저장」 — 카드에 보인 기간 · 공정을 함께 공용 조회 조건으로 쓴다(관리자부터 — 창구 · 등급은 그대로, 부르는 때만

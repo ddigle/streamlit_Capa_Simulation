@@ -114,6 +114,8 @@ export type CardView = {
   original: string | null
   cutoff: string
   badge: { status: 'shortage' | 'secure'; text: string }
+  /** 오른쪽 차례 줄 값(서버 — 「충족」 · 「−N일」 · 「신규 N대」 · 「부족」). */
+  rail?: string | null
   highlight: string | null
   months: string[]
   rows: { label: string; cells: Cell[] }[]

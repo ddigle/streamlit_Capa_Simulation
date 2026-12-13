@@ -2,7 +2,7 @@
 // 머리(아이콘 · 글 · 배지) · 지표 · 부족 표(공용 읽기 표 — 정렬 · 찾기 · 화면 정렬 차례를 따르는 CSV) · 빈 상자 평문 한 줄. 사이드바에
 // 「판정 기준」 카드를 꽂고, 조회기간 「✓ 적용」 표지와 ST-01 상태 알림을 껍데기에 알린다. 그리는 값은 모두
 // 서버 덩이(지문 등록표 id) 그대로다(결정 4) — 화면은 수 · 글을 짓지 않는다.
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { useStaticCapa, type Source, type ViewData } from '../../api/queries.ts'
 import type { AlertNote, Conditions, Metric, TableBlock } from '../../api/types.ts'
@@ -16,11 +16,12 @@ import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { KpiCard } from '../../ui/KpiCard.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { RailFrame } from '../../ui/SectionRail.tsx'
+import { SECTIONS, staticRail } from './rail.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 
 const SCREEN = 'static_capa'
 const TITLE = 'Static Capa'
-const SECTIONS = ['warning', 'secure'] as const
 
 type Heading = { icon: string; text: string; badge: { text: string; color: string } }
 
@@ -102,8 +103,11 @@ export default function StaticCapa() {
   const error = data ? block<{ code: string; mark: string | null; next: string | null; line: string | null }>(data, 'error') : undefined
   // 다시 읽는 동안 사이드바 화면 줄 — 사이드바 화면 줄이 있으면 다시 읽는 동안 앞 줄을 남긴다(ui/stale.ts 「다시 읽는 중」).
   useReadingNote(SCREEN, staleMark(view), 'keep')
+  // 오른쪽 차례(D3-Q4 가 static same) — 두 결과 상자마다 한 줄. 오류 · 빈 회차는 줄이 없어 레일이 서지 않는다.
+  const rail = useMemo(() => (error ? [] : staticRail(data)), [data, error])
   return (
-    // 다시 읽는 동안 앞 결과를 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+    <RailFrame name={SCREEN} title={`구획 ${rail.length}`} label={`${TITLE} 차례`} items={rail}>
+    {/* 다시 읽는 동안 앞 결과를 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts). */}
     <div className="capa-static-capa" data-testid="static-capa" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data ?? { blocks: {}, meta: {} as ViewData['meta'] }, 'title')?.items[0] ?? TITLE}</h1>
       {card ? (
@@ -123,5 +127,6 @@ export default function StaticCapa() {
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {data && !error ? SECTIONS.map((section) => <ResultBox key={section} data={data} section={section} />) : null}
     </div>
+    </RailFrame>
   )
 }

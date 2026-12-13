@@ -2,7 +2,8 @@
 // 설비 마스터 두 칸 틀(screens/available_equipment_status/MasterSide.tsx MasterFrame — 지금 side_panel.split_frame 꼴)을 떼어 공용으로 둔 것이다.
 // 그 화면은 지금 DOM · 이름(eqm-*) · 저장 칸 그대로 이 그릇을 부르고(꼴 바뀜 0), 공정 Capa 상세 「산출 근거」 옆 판은 공용 이름(capa-side-* —
 // ui/sidePane.css)으로 부른다. 폭은 360px · 40% 와 760px · 60% 사이(지금 SIDE_MIN · SIDE_MAX), 처음 폭은 옛 7:3 의 오른쪽(30% − 28px).
-import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import './sidePane.css'
 
 const MIN_PX = 360
@@ -12,13 +13,14 @@ const MAX_SHARE = 0.6
 
 export type SideHeld = { width: number | null; folded: boolean }
 
-export function readSideHeld(store: string): SideHeld {
+/** 이 브라우저에 기억한 폭 · 접힘 — 기억이 없거나 못 읽으면 접힘은 `firstFolded`(부르는 화면이 고르는 처음 꼴 — 기본 펼침). */
+export function readSideHeld(store: string, firstFolded = false): SideHeld {
   try {
     const raw = window.localStorage.getItem(store)
     const value = raw ? (JSON.parse(raw) as Partial<SideHeld>) : {}
-    return { width: typeof value.width === 'number' ? value.width : null, folded: value.folded === true }
+    return { width: typeof value.width === 'number' ? value.width : null, folded: typeof value.folded === 'boolean' ? value.folded : firstFolded }
   } catch {
-    return { width: null, folded: false }
+    return { width: null, folded: firstFolded }
   }
 }
 
@@ -102,6 +104,8 @@ export function SidePane(props: {
   keys: SidePaneKeys
   /** 오른쪽 칸 본문 글자 언어(없으면 문서 언어). */
   bodyLang?: string | undefined
+  /** 접힌 동안 펴기 단추를 세울 바깥 자리(그 화면 값 띠 오른쪽 끝 등) — 주면 틀 위 자리(35px)를 비우지 않는다(혼자 한 줄 단추 없음 — UI-LAY-13). */
+  railSlot?: HTMLElement | null | undefined
   children: ReactNode
 }) {
   const names = props.names ?? SIDE_PANE_NAMES
@@ -132,8 +136,35 @@ export function SidePane(props: {
   // 넓은 창에서 접어 둔 채(기억한 값) 좁은 창으로 오면 펼친 꼴로 그린다 — 좁은 창에는 펴기 단추가 없어 막히지 않게(지금 side_panel).
   const stacked = useStacked(props.stackMedia)
   const folded = props.folded && !stacked
+  const railOut = folded && props.railSlot ? props.railSlot : null
+  // 접기 단추가 바깥 자리 ↔ 칸 머리로 옮겨 서면(다른 단추가 됨) 눌러 둔 초점을 새 단추로 옮긴다 — 키보드로 편 사람이 문서 맨 앞으로 떨어지지 않게.
+  const foldRef = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    if (foldRef.current && document.activeElement !== foldRef.current) foldRef.current.focus()
+  })
+  const foldButton = (
+    // 지금 side_panel splitter.js — 편 동안 「›」 접기 단추(28×28), 접힌 동안 영역 오른쪽 위에 뜬 「<지금 칸 이름>」 펴기 단추(ess-rail).
+    <button
+      ref={foldRef}
+      type="button"
+      className={folded ? `${names.fold} ${names.rail}` : names.fold}
+      title={folded ? '오른쪽 칸 펼치기' : '오른쪽 칸 접기'}
+      aria-label={folded ? `오른쪽 칸 펼치기 — ${props.railLabel}` : '오른쪽 칸 접기'}
+      aria-expanded={!folded}
+      onClick={(event) => {
+        refocus.current = document.activeElement === event.currentTarget
+        props.onFold(!props.folded)
+        writeSideHeld(props.store, { width: widthRef.current, folded: !props.folded })
+      }}
+    >
+      {folded ? <span className={names.railLabel}>{props.railLabel}</span> : '›'}
+    </button>
+  )
   return (
-    <div className={names.frame} ref={frame} data-key={props.keys.frame} data-folded={folded || undefined} style={style}>
+    <div className={names.frame} ref={frame} data-key={props.keys.frame} data-folded={folded || undefined} data-rail-out={railOut ? '' : undefined} style={style}>
       <div className={names.left} data-key={props.keys.left}>
         {props.left}
       </div>
@@ -156,20 +187,7 @@ export function SidePane(props: {
         </div>
         <div className={names.top}>
           {!folded ? props.head : null}
-          {/* 지금 side_panel splitter.js — 편 동안 「›」 접기 단추(28×28), 접힌 동안 영역 오른쪽 위에 뜬 「<지금 칸 이름>」 펴기 단추(ess-rail). */}
-          <button
-            type="button"
-            className={folded ? `${names.fold} ${names.rail}` : names.fold}
-            title={folded ? '오른쪽 칸 펼치기' : '오른쪽 칸 접기'}
-            aria-label={folded ? `오른쪽 칸 펼치기 — ${props.railLabel}` : '오른쪽 칸 접기'}
-            aria-expanded={!folded}
-            onClick={() => {
-              props.onFold(!props.folded)
-              writeSideHeld(props.store, { width: widthRef.current, folded: !props.folded })
-            }}
-          >
-            {folded ? <span className={names.railLabel}>{props.railLabel}</span> : '›'}
-          </button>
+          {railOut ? createPortal(foldButton, railOut) : foldButton}
         </div>
         {!folded ? (
           <div className={names.body} lang={props.bodyLang} data-key={props.keys.body}>

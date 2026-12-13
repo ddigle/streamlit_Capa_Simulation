@@ -1,0 +1,145 @@
+/* 공용 구획 차례 레일(ui/SectionRail — D3-Q4 가 · UI-NAV-05 가칭): 본문 칸 | 레일(펼침 152px · 접힘 28px — 제안 값) 두 칸.
+   레일은 본문 그릇(.capa-screen) 위끝에 붙고 그 그릇의 보이는 높이(--capa-rail-h — 잰 값)만큼 서서 안에서만 굴린다. 줄은 이름 · 점 · 값 하나,
+   지금 구획은 왼쪽 강조 띠 · 고른 면. 좁은 창(960px 아래)과 인쇄에서는 레일이 서지 않고 본문이 폭을 다 쓴다. */
+.capa-rail-frame {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.capa-rail-main {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.capa-rail {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 152px;
+  height: var(--capa-rail-h, auto);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+}
+.capa-rail-frame[data-rail-folded] .capa-rail {
+  flex: 0 0 28px;
+  height: auto;
+  border-color: transparent;
+  background: transparent;
+}
+.capa-rail-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--capa-border);
+  background: var(--capa-surface);
+  font-size: var(--st-font-sizes-two-sm);
+  font-weight: 700;
+}
+.capa-rail-frame[data-rail-folded] .capa-rail-head {
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+.capa-rail-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.capa-rail-fold {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--capa-border);
+  border-radius: 8px;
+  background: var(--capa-surface);
+  color: var(--capa-text-muted);
+  font: 700 15px/1 var(--capa-font-family);
+  cursor: pointer;
+}
+.capa-rail-fold:hover,
+.capa-rail-fold:focus-visible {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+.capa-rail-list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.capa-rail-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px 0 7px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: var(--st-font-sizes-two-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.capa-rail-item:hover {
+  background: var(--st-expander-hover-background-color);
+}
+.capa-rail-item[aria-current='true'] {
+  border-left-color: var(--capa-accent);
+  background: var(--capa-grid-selected-fill);
+  font-weight: 700;
+}
+.capa-rail-item[data-section] {
+  color: var(--capa-text-muted);
+}
+.capa-rail-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--capa-border-strong);
+}
+.capa-rail-dot[data-status='shortage'] {
+  background: var(--capa-status-shortage);
+}
+.capa-rail-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.capa-rail-value {
+  flex: 0 0 auto;
+  color: var(--capa-text-muted);
+  font-family: var(--capa-font-family-numeric);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 960px) {
+  .capa-rail {
+    display: none;
+  }
+}
+@media print {
+  .capa-rail {
+    display: none;
+  }
+}

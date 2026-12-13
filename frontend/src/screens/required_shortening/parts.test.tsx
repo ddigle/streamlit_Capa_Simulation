@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { askParams, FIRST_ASK, readHighlight, type CardView, type Strip } from './api.ts'
-import { CumulativeStrip, Help, Kpis, linkHref, Popover, ProcessCard } from './parts.tsx'
+import { ValueBand } from '../../ui/ValueBand.tsx'
+import { CumulativeStrip, Help, linkHref, Popover, ProcessCard } from './parts.tsx'
 
 afterEach(cleanup)
 
@@ -46,8 +47,8 @@ const CARD: CardView = {
 }
 
 describe('필요 단축 일정 부품', () => {
-  it('KPI 넷은 라벨 · 값만 그린다', () => {
-    render(<Kpis items={[{ label: '부족 공정', value: '6 / 12' }, { label: '최대 단축', value: '194일' }]} />)
+  it('요약 넷은 값 띠 칸 — 라벨 · 값만 그린다(회색 줄 · 판정 없음)', () => {
+    render(<ValueBand label="필요 단축 일정 요약" dataKey="shk-band" items={[{ label: '부족 공정', value: '6 / 12' }, { label: '최대 단축', value: '194일' }]} />)
     expect(screen.getByLabelText('필요 단축 일정 요약').textContent).toBe('부족 공정6 / 12최대 단축194일')
   })
 
