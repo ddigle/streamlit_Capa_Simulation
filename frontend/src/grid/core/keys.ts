@@ -191,7 +191,6 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       ...GRID_FILES,
       'grid/view/GridToolbar.tsx',
       'grid/view/LocalBar.tsx',
-      'screens/available_equipment_status/CutoffDialog.tsx',
       'screens/available_equipment_status/Loader.tsx',
       'screens/available_equipment_status/MasterGrid.tsx',
       'screens/available_equipment_status/UnitDetail.tsx',

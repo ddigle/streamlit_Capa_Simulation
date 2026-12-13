@@ -1,4 +1,4 @@
-// Purpose: 시험 — 팝업 · 팝오버 공용 거동(열면 팝업 칸 초점 · Tab 은 안에서만 · 가림막 누름 닫기 · 닫거나 걷히면 연 자리로 초점 · 팝오버 Esc 뒤 연 단추로 초점 · 팝오버 판 끝 Tab).
+// Purpose: 시험 — 팝업 · 팝오버 공용 거동(열면 팝업 칸 초점 · Tab 은 안에서만 · 가림막 누름 닫기 · 닫거나 걷히면 연 자리로 초점 · 팝오버 Esc 뒤 연 단추로 초점 · 판을 닫은 Esc 막음 · 팝오버 판 끝 Tab).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { useCallback, useRef, useState } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -145,6 +145,68 @@ describe('팝오버 공용 거동', () => {
     outside.focus()
     expect(view.queryByRole('button', { name: '불러오기' })).toBeNull()
     expect(document.activeElement).toBe(outside)
+  })
+})
+
+/** Esc 를 누른다 — 브라우저 기본 동작(둘레 <dialog> 닫기 요청)을 막았으면 false. */
+const esc = (node: Element) => fireEvent.keyDown(node, { key: 'Escape' })
+
+describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는다(지금 st.popover defaultPrevented)', () => {
+  it('팝업 안 판: 판 안 칸 · 연 단추 어디서 누른 Esc 든 판만 닫고 키를 막는다 — 몇 번을 거듭해도 같다', () => {
+    const view = render(
+      <Dialog title="팝업" open onClose={() => {}}>
+        <Popover label="보기">
+          <button type="button">첫째</button>
+        </Popover>
+      </Dialog>,
+    )
+    const toggle = view.getByRole('button', { name: '보기' })
+    for (let round = 0; round < 4; round += 1) {
+      toggle.focus()
+      fireEvent.click(toggle)
+      const inner = view.getByRole('button', { name: '첫째' })
+      const from = round % 2 ? toggle : inner
+      from.focus()
+      expect([round, esc(from)]).toEqual([round, false])
+      expect(view.queryByRole('button', { name: '첫째' })).toBeNull()
+      expect(document.activeElement).toBe(toggle)
+    }
+    // 판이 닫힌 뒤의 Esc 는 막지 않는다 — 브라우저가 팝업을 닫는다(지금 st.dialog 와 같다).
+    expect(esc(toggle)).toBe(true)
+  })
+
+  it('판이 둘 열려 있으면 한 Esc 로 둘 다 닫는다', () => {
+    const view = render(
+      <div>
+        <Popover label="하나">
+          <button type="button">하나 칸</button>
+        </Popover>
+        <Popover label="둘">
+          <button type="button">둘 칸</button>
+        </Popover>
+      </div>,
+    )
+    fireEvent.click(view.getByRole('button', { name: '하나' }))
+    const second = view.getByRole('button', { name: '둘' })
+    second.focus()
+    fireEvent.click(second)
+    expect(esc(second)).toBe(false)
+    expect(view.queryByRole('button', { name: '하나 칸' })).toBeNull()
+    expect(view.queryByRole('button', { name: '둘 칸' })).toBeNull()
+    expect(document.activeElement).toBe(second)
+  })
+
+  it('판 안 다른 손잡이가 먼저 막은 Esc 는 판을 닫지 않는다', () => {
+    const view = render(
+      <Popover label="보기">
+        <input aria-label="찾기" onKeyDown={(event) => event.key === 'Escape' && event.preventDefault()} />
+      </Popover>,
+    )
+    fireEvent.click(view.getByRole('button', { name: '보기' }))
+    const input = view.getByLabelText('찾기')
+    input.focus()
+    expect(esc(input)).toBe(false)
+    expect(view.getByLabelText('찾기')).toBe(input)
   })
 })
 

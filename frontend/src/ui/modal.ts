@@ -2,6 +2,7 @@
 // 팝업: 열면 초점이 팝업 칸 자신에 서고(브라우저 기본은 첫 단추), Tab · Shift+Tab 은 팝업 안에서만 돌고(브라우저 기본은 한 번 창 밖으로
 // 나간다), Esc · 바깥(가림막) 누름 · × 로 닫히며, 닫으면 연 자리로 초점이 돌아간다 — 팝업이 닫히지 않고 통째로 걷혀도 같다.
 // 팝오버: 바깥 누름 · Esc 로 닫히고, Esc 면 안에 있던 초점이 연 단추로 돌아간다(바깥 누름은 누른 곳에 초점을 둔다 — 브라우저 기본).
+// 판을 닫은 Esc 는 키를 막아(지금 st.popover — defaultPrevented) 둘레 팝업(<dialog>)의 닫기 요청으로 번지지 않는다.
 // 판 끝 Tab 은 맞댄 지금 판 꼴을 따른다(PopoverTab) — st.popover 는 끝 칸에 남고(팝업 안이면 팝업 첫 칸으로), st.dataframe 칸 보이기 ·
 // 숨기기 판은 돈다.
 // 여닫기는 부르는 쪽이 쥔다 — 이 파일은 브라우저 <dialog> 를 열고 닫고 초점만 옮긴다. 읽기 표 · Space 층 표 전체 화면(표를 싼 <dialog>)은
@@ -186,7 +187,13 @@ function popoverTab(event: globalThis.KeyboardEvent, tab: PopoverTab, box: HTMLE
   }
 }
 
+// 팝오버 손잡이가 판을 닫으며 막은 Esc — 판이 여럿 열려 있어도 한 Esc 로 모두 닫는다(판 안 다른 손잡이가 먼저 막은 Esc 는 건드리지 않는다).
+const dismissedEscapes = new WeakSet<Event>()
+
 /** 팝오버 닫기 — 열린 동안 바깥 누름(mousedown) · Esc 로 닫고, Esc 면 상자 안에 있던 초점을 연 단추로 돌린다(지금 st.popover).
+ *  판을 닫은 Esc 는 키를 막는다(지금 st.popover — defaultPrevented). 막지 않으면 판이 팝업(<dialog>) 안일 때 브라우저가 그 팝업에
+ *  닫기 요청(cancel)을 보낸다 — 팝업 쪽 onCancel 로 막아도 Chrome 은 막은 cancel 을 거듭 받지 않아(cancelable=false 로 옴) 몇 번째
+ *  Esc 에 팝업까지 닫힌다(두 앱 장면 esc-build — 가용설비 Cut-off 「표 보기」 셋째 Esc).
  *  판 끝 Tab 은 `tab` 꼴(기본 지금 st.popover — PopoverTab). */
 export function usePopoverDismiss(
   open: boolean,
@@ -205,7 +212,9 @@ export function usePopoverDismiss(
         popoverTab(event, tab, box.current, toggle.current)
         return
       }
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.key !== 'Escape' || (event.defaultPrevented && !dismissedEscapes.has(event))) return
+      event.preventDefault()
+      dismissedEscapes.add(event)
       const active = document.activeElement
       const inside = active === null || active === document.body || Boolean(box.current?.contains(active))
       close()
