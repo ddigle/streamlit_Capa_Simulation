@@ -1,9 +1,10 @@
-/* iX 겉 입힘(규격 ④ 미리 보기 — docs/react/kit.md 2장) — 테마 층 한 곳에서 지금 화면 토큰(--capa-* · --st-*)이 고른 방향 바탕 토큰
-   (--t-* · tokens/gen/kit-ix.css)을 가리키게 한다. 화면마다 덮지 않는다(보드 D2-Q3 가) — 꼴 규칙은 공용 부품 클래스에만 두고, 화면 고유
-   칸 · 단추는 그 화면을 공용 부품으로 옮길 때 따라온다. 범위는 문서 뿌리 표지 [data-kit-theme='ix'](index.html) — 표지를 걷으면 지금 겉
-   그대로다. 바꾸는 것은 색 · 모서리 · 단추 꼴 · 입력 칸 꼴뿐이고, 높이 · 간격 · 폭(자리)은 지금 값 그대로 둔다(iX 수치는 「하나 더」 수치
-   표에서 따로 고른다). 글꼴은 잇지 않는다 — iX 글꼴 파일을 싣기 전에 이름만 바꾸면 대체 글꼴로 그려져 글 폭 · 자리가 바뀐다(글꼴 판은
-   꾸러미를 고른 뒤 따로). 그림 색은 서버가 굽고(design/tokens.py) 판정 색(--capa-status-*)은 그림과 한 벌이라 여기서 잇지 않는다.
+/* iX 겉 입힘(규격 ④ — docs/react/kit.md 2장, 보드 MA-IX 맞음) — 테마 층 한 곳에서 지금 화면 토큰(--capa-* · --st-* · --shell-*)이 고른
+   방향 바탕 토큰(--t-* · tokens/gen/kit-ix.css)을 가리키게 한다. 화면마다 덮지 않는다(보드 D2-Q3 가) — 꼴 규칙은 공용 부품 클래스에만 두고,
+   화면 고유 칸 · 단추는 그 화면을 공용 부품으로 옮길 때 따라온다. 범위는 문서 뿌리 표지 [data-kit-theme='ix'](index.html) — 표지를 걷으면
+   지금 겉 그대로다. 바꾸는 것은 색 · 모서리 · 단추 꼴 · 입력 칸 꼴과, 아래 「치수」 묶음이 잇는 공용 이름의 높이 · 간격 · 폭(iX 수치 —
+   보드 MA-NUM · MA-MARGIN)이다. 화면 고유 낱값 치수는 그 화면을 공용 부품으로 옮길 때 따라온다. 글꼴은 잇지 않는다 — iX 글꼴 파일을
+   싣기 전에 이름만 바꾸면 대체 글꼴로 그려져 글 폭 · 자리가 바뀐다(글꼴 판은 꾸러미를 고른 뒤 따로). 그림 색은 서버가 굽고
+   (design/tokens.py) 판정 색(--capa-status-*)은 그림과 한 벌이라 여기서 잇지 않는다.
    토큰 잇기는 tokens.css 의 :root[data-theme] 와 같은 무게라 그 뒤에 싣는다(main.tsx).
    꼴 규칙은 범위를 :where() 로 감싸고 원소 이름 하나를 더해 그 부품 바탕 규칙보다 한 칸만 무겁게 둔다 — 늦게 실리는 CSS 차례와
    무관하게 바탕은 이기고, 상태 규칙(강조 · 잠김 · 초점 · 고름 — 클래스 하나 더)에는 진다. */
@@ -62,9 +63,15 @@
   --st-sidebar-base-radius: var(--t-radius-md);
   --st-button-radius: var(--t-btn-radius);
   --st-dialog-shadow: var(--t-dialog-shadow);
+  /* 치수 — 단추 높이 단계(보드 MA-NUM ② 가): 보통 32(단추 · 글 칸 · 고르기 상자 · 지금 앱 꼴 칸과 그 높이를 읽는 줄) · 사이드바 조회 조건
+     값 칸 32 · 작은 24(표 도구 막대) · 머리 띠 48. 27px 단추 셋(접힌 칸 단추 — 사용자 값)은 제 값 그대로. */
+  --st-min-element-height: var(--t-control-h);
+  --shell-condition-h: var(--t-control-h);
+  --capa-control-h-sm: var(--t-control-h-sm);
+  --capa-header-band: var(--t-header-h);
 }
 
-/* 단추 꼴 — iX: 보조는 주 색 테두리 · 주 색 글, 주는 주 색 칠, 셋째는 테두리 없이 주 색 글. 글은 굵게. 높이는 지금 그대로.
+/* 단추 꼴 — iX: 보조는 주 색 테두리 · 주 색 글, 주는 주 색 칠, 셋째는 테두리 없이 주 색 글. 글은 굵게. 높이는 위 「치수」.
    공용 단추 둘(바깥 틀 .capa-button · 위젯 꼴 .st-button)과 공용 고름 띠(.capa-sel-band) 단추 — 화면 고유 단추는 그 화면 갈래를 공용
    부품으로 옮길 때 따라온다. 테마 단추는 가려는 쪽 팔레트 면 · 글 그대로(제 규칙). */
 :where(:root[data-kit-theme='ix']) :is(a, button).capa-button:where(:not(.capa-theme-button)),
@@ -117,7 +124,7 @@
   background: var(--t-btn-secondary-hover);
 }
 
-/* 입력 칸 꼴 — iX: 칸 바탕 칠 · 옅은 테두리 · 아래 선만 진하게(보드 D7-LINES ④) · 모서리 작게. 높이 · 안 여백은 지금 그대로.
+/* 입력 칸 꼴 — iX: 칸 바탕 칠 · 옅은 테두리 · 아래 선만 진하게(보드 D7-LINES ④) · 모서리 작게. 높이는 위 「치수」, 안 여백은 지금 그대로.
    공용 칸(글 칸 · 글 상자 · 고르기 상자 · 사이드바 조회 조건 값 칸 · 지금 앱 꼴 칸과 그 숫자 단추 · 표 찾기 칸). */
 :where(:root[data-kit-theme='ix']) input.st-input,
 :where(:root[data-kit-theme='ix']) textarea.st-textarea,

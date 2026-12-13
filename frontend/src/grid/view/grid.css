@@ -342,7 +342,7 @@
 .cg-tb-q {
   box-sizing: border-box;
   width: 140px;
-  height: var(--cg-tb-height, 28px);
+  height: var(--cg-tb-height, var(--capa-control-h-sm));
   padding: 0 8px;
   border: 1px solid var(--capa-border-strong);
   border-radius: var(--cg-tb-radius, 6px);
@@ -377,7 +377,7 @@
 
 .cg-tb-btn {
   box-sizing: border-box;
-  height: var(--cg-tb-height, 28px);
+  height: var(--cg-tb-height, var(--capa-control-h-sm));
   padding: 0 10px;
   border: 1px solid var(--capa-border);
   border-radius: var(--cg-tb-radius, 6px);
@@ -418,8 +418,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--cg-tb-height, 28px);
-  min-width: var(--cg-tb-height, 28px);
+  width: var(--cg-tb-height, var(--capa-control-h-sm));
+  min-width: var(--cg-tb-height, var(--capa-control-h-sm));
   padding: 0;
   font-family: 'Material Symbols Rounded';
   font-size: 20px;
@@ -784,7 +784,7 @@
 .cg-dialog[open] {
   --cg-toolbar-justify: flex-start;
   --cg-toolbar-reserve: 0;
-  --cg-tb-height: 28px;
+  --cg-tb-height: var(--capa-control-h-sm);
   --cg-tb-radius: 6px;
   --cg-tb-font: 13px;
   box-sizing: border-box;
