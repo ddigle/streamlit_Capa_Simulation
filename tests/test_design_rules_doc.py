@@ -4546,7 +4546,7 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     인 G-15 의 앞 글은 7-3 에 남고 고쳐 쓴 글이 규칙이 된다. 6-51 은 카드마다 한 줄 · VOC 메모
     원문 · 「이 판이 답 밖에서 정한 것」 을 갖는다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는
     v1.59 시험에서 옮김). 고쳐 쓴 마디는 그 문장에만 있는 낱말로 보고, UI-LAY-13 범위 칸은 있는
-    화면에 D3-Q5 로 고른 곳만 건다."""
+    화면에 D3-Q5 로 고른 곳만 걸며, 원칙 문서 P-14 는 D0-WHEN (나) 의 목업 맞음 묶음을 갖는다."""
     document = _text()
     head = document.split("\n## 1. ")[0]
     assert "판 v1.60" in head and "마지막 갱신일: 2026-12-13" in head
@@ -4610,6 +4610,10 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
         assert f"\n- {card} · " in board, card
     assert "「VOC도 우상단 헤더에 버튼 배치해줘」" in board
     assert "이 판이 답 밖에서 정한 것" in board
+    principle_text = (PROJECT_ROOT / "docs" / "design_principles.md").read_text(encoding="utf-8")
+    when = principle_text[principle_text.index("- **P-14 ") : principle_text.index("### 2-4. ")]
+    assert "목업 맞음은 지은 뒤 보고 끝 전 · 후 묶음" in when and "그 뒤의 겉" not in when
+    assert "7장 표(새 화면이면 6-50 그 줄 덧말도)" in principle_text
     history = _chapter(document, 8)
     v160 = history[history.index("- **v1.60 — 2026-12-13.**") :]
     for phrase in ("178,772 → ", "93 → 95", "test_the_direction_board_joins_the_rules_in_v1_60"):
