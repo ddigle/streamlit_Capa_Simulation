@@ -4568,7 +4568,7 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     assert "4장 「작업 면 창 끝」" in lay14.fields["지금 값"][0]
     lay13 = rules["UI-LAY-13"]
     assert _level_and_state(lay13) == ("MUST", "확정")
-    assert "되도록 일하는 화면의 작업 면 위" in lay13.text
+    assert "되도록 작업 면(그 화면의 첫 내용 표 · 판 · 목록) 위" in lay13.text
     assert "D3-Q5" in lay13.fields["근거"][0]
     lay09 = rules["UI-LAY-09"]
     assert "사이드바 접힘도" in lay09.text and "표 전체를 두지 않는다" in lay09.text
@@ -4586,9 +4586,7 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     con04 = rules["UI-CON-04"]
     assert "뜻은 지금 앱 그림" in con04.text and "D5-G15" in con04.fields["근거"][0]
     values = _chapter(document, 4)
-    rows = {
-        line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")
-    }
+    rows = {line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")}
     for name in ("작업 면 창 끝", "작업 면 위 부가 줄", "구획 차례 폭"):
         assert "UI-" in rows[name], name
     for name in ("간격 계단", "단추 높이 세 단계", "옆 패널 폭 상한"):
@@ -4633,8 +4631,9 @@ V160_NEW_SCREEN_LINES = {
 
 
 def test_the_eighteen_new_screen_lines_join_the_rules_in_v1_60() -> None:
-    """v1.60 — 구성 규칙 · 판단 원칙 보드에서 권장대로 받고 6-50 에 글째 미뤄 둔 새 화면 갈래 열여덟이
-    디자인 방향 · 작업 면 보드 H-LINES ① 가(앞 승인 안)로 맞는 규칙에 「새 화면은 …」 글로 든다.
+    """v1.60 — 구성 규칙 · 판단 원칙 보드에서 권장대로 받고 6-50 에 글째 미뤄 둔 새 화면 갈래
+    열여덟이 디자인 방향 · 작업 면 보드 H-LINES ① 가(앞 승인 안)로 맞는 규칙에 「새 화면은 …」
+    글로 든다.
     근거 칸은 그 줄 번호를 대고, MUST 인 자리에는 「되도록」 이 붙어 MUST 를 물려받지 않는다.
     7-3 의 「다음 판에 넣는다」 꼬리는 걷히고, 6-50 S3-BULK 줄은 v1.60 을 가리킨다."""
     document = _text()

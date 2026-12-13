@@ -960,7 +960,7 @@
    "id": "UI-LAY-17",
    "title": "한 일 흐름의 단추는 한 작업 줄에 차례로",
    "level": "SHOULD · 확정",
-   "scope": "켜고 끄는 편집 모드가 있는 일하는 화면 — Space 배치 편집이 첫 자리다. 새 화면은 지을 때, 있는 화면은 원칙 문서(`docs/design_principles.md`) 2장 P-14 「입히는 때」 에 — Space 저장 줄은 디자인 방향 · 작업 면 보드에서 지은 꼴을 받아(W-SPACE 나) 새 화면(React 판)에 입히고, 새 화면 도움말 글을 따로 둔다(D6-BULK ④). 지금 앱(Streamlit)은 켜기가 사이드바 「Space 도면」 상자 안 · 「적용」 이 도구 줄 끝 그대로다",
+   "scope": "켜고 끄는 편집 모드가 있는 일하는 화면 — Space 배치 편집이 첫 자리다. 새 화면은 지을 때, 있는 화면은 원칙 문서(`docs/design_principles.md`) 2장 P-14 「입히는 때」 에 — Space 저장 줄은 디자인 방향 · 작업 면 보드에서 지은 꼴을 받아(W-SPACE 나) React 판에 입히고, React 판 도움말 글을 따로 둔다(D6-BULK ④). 지금 앱(Streamlit)은 켜기가 사이드바 「Space 도면」 상자 안 · 「적용」 이 도구 줄 끝 그대로다",
    "judgement": "이 흐름의 단추가 두 줄 · 두 자리로 나뉘었나? 메뉴를 여는 누름이 열린 칸을 버리나?",
    "items": 0,
    "screens": []
