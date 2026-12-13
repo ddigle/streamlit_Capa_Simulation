@@ -1,4 +1,4 @@
-// Purpose: 기준 정보 「표 조건」 카드 여러 고름 — 지금 st.multiselect(select_all=True) 처럼 「Select all」 · 찾은 것만 「Select n matches」 · 지우기.
+// Purpose: 기준 정보 「표 조건」 카드 여러 고름 — 지금 st.multiselect(select_all=True) 처럼 「Select all」 · 찾은 것만 「Select n matches」 · 지우기, 조회 조건 「공정」 판 찾기 글 Esc(찾기 칸이 받은 Esc 만 글을 지움).
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -84,5 +84,21 @@ describe('조회 조건 「공정」 판', () => {
     fireEvent(dialog, cancel)
     expect(cancel.defaultPrevented).toBe(false)
     expect(closed).toBe(0)
+  })
+
+  it('찾기 글이 있어도 찾기 칸 밖(팝업 칸 · 공정 단추)에서 누른 Esc 는 막지 않고 글도 두어 팝업이 닫힌다 — 찾기 칸이 받은 Esc 만 글을 지운다(지금 process_field · 보드 D7-KEYS ⑥)', () => {
+    const view = render(<ProcessDialog options={OPTIONS} selected={[]} onClose={() => {}} onApply={() => {}} />)
+    const search = view.getByRole('textbox', { name: '찾기' }) as HTMLInputElement
+    const dialog = view.container.querySelector('dialog') as HTMLDialogElement
+    for (const from of [dialog, view.getByRole('button', { name: 'Main' })]) {
+      fireEvent.change(search, { target: { value: 'M' } })
+      from.focus()
+      // 막지 않으면 브라우저가 팝업에 닫기 요청(cancel)을 보내 팝업이 닫힌다(지금 앱 — 팝업 제목을 눌러 둔 Esc 에 팝업 닫힘).
+      expect([from.tagName, fireEvent.keyDown(from, { key: 'Escape' })]).toEqual([from.tagName, true])
+      expect(search.value).toBe('M')
+    }
+    // 찾기 칸이 받은 Esc 는 여전히 글만 지운다.
+    expect(fireEvent.keyDown(search, { key: 'Escape' })).toBe(false)
+    expect(search.value).toBe('')
   })
 })
