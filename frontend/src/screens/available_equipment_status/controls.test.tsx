@@ -72,6 +72,39 @@ describe('MultiSelect', () => {
     expect(screen.queryByTestId('ms')).toBeNull()
     expect(document.activeElement).toBe(toggle)
   })
+
+  it('목록을 연 채 초점이 칸 밖(판 안 다른 칸)이면 Esc 는 여럿 고르기가 받지 않는다 — 판이 닫히고 초점은 연 단추', () => {
+    render(
+      <Dialog title="설정" open onClose={() => {}}>
+        <Popover label="표 보기">
+          <MultiSelect label="볼 컬럼" options={[{ value: 'Mold', label: '몰드' }]} value={[]} onChange={() => {}} placeholder="전체" testId="ms" />
+          <button type="button">다른 칸</button>
+        </Popover>
+      </Dialog>,
+    )
+    const toggle = screen.getByRole('button', { name: '표 보기' })
+    fireEvent.click(toggle)
+    fireEvent.click(screen.getByTestId('ms').querySelector('button.eq-multi-field') as HTMLButtonElement)
+    expect(screen.getByRole('checkbox', { name: '몰드' })).toBeTruthy()
+    const other = screen.getByRole('button', { name: '다른 칸' })
+    other.focus()
+    expect(fireEvent.keyDown(other, { key: 'Escape' })).toBe(false)
+    expect(screen.queryByTestId('ms')).toBeNull()
+    expect(document.activeElement).toBe(toggle)
+  })
+
+  it('목록 안 손잡이가 먼저 막은 Esc 는 목록을 닫지 않는다', () => {
+    render(<MultiSelect label="볼 컬럼" options={[{ value: 'Mold', label: '몰드' }]} value={[]} onChange={() => {}} placeholder="전체" testId="ms" />)
+    fireEvent.click(screen.getByTestId('ms').querySelector('button.eq-multi-field') as HTMLButtonElement)
+    const search = screen.getByRole('textbox', { name: '볼 컬럼' })
+    search.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') event.preventDefault()
+    })
+    search.focus()
+    expect(fireEvent.keyDown(search, { key: 'Escape' })).toBe(false)
+    expect(screen.getByRole('checkbox', { name: '몰드' })).toBeTruthy()
+    expect(document.activeElement).toBe(search)
+  })
 })
 
 describe('ScreenTabs', () => {
