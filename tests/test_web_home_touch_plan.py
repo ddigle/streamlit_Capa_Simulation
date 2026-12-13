@@ -685,7 +685,36 @@ def test_plan_blanks_add_points_only(scene: HomeScene, monkeypatch: pytest.Monke
 
 
 # --------------------------------------------------------------------------- hc-plan-da 다
-def test_plan_tint_paints_exactly_the_cells_the_diff_view_writes_a_delta_in() -> None:
+def _data_diff_cells(ctx: Any) -> dict[tuple[int, int], float]:
+    """데이터에서 센 차이 칸(칸, 줄) → 차이 — 견줄 달(GAP)과 연 합계(그 해 견줄 달의 합)만, 없는
+    쪽은 0, |차이| 0.5 이상. 그림 글은 보지 않는다."""
+    tables = ctx.frames.plan_detail()
+
+    def amount(frame: pd.DataFrame, month: str, row: int) -> float:
+        if month not in frame.columns:
+            return 0.0
+        value = pd.to_numeric(frame[month], errors="coerce").iloc[row]
+        return 0.0 if pd.isna(value) else float(value)
+
+    out: dict[tuple[int, int], float] = {}
+    for column, month in enumerate(MONTHS):
+        if month in YEARS:
+            members = [m for m in GAP if m.startswith(month[:2] + ".") and m in tables.detail]
+        else:
+            members = [month] if month in GAP else []
+        if not members:
+            continue
+        for row in range(len(tables.detail)):
+            difference = sum(
+                amount(tables.detail, m, row) - amount(tables.comparison_detail, m, row)
+                for m in members
+            )
+            if abs(difference) >= 0.5:
+                out[(column, row)] = difference
+    return out
+
+
+def test_plan_tint_paints_every_compared_cell_whose_data_differs() -> None:
     spec, ctx = _plan_case(home_view.TABLE_VIEW_DIFF)
     after = _touch(spec, ctx, home_touch.plan_diff_tint)
     assert changed_paths(spec, after) == ["layout.shapes"]
@@ -703,20 +732,24 @@ def test_plan_tint_paints_exactly_the_cells_the_diff_view_writes_a_delta_in() ->
         assert shape["x1"] == pytest.approx((column + 1) / len(MONTHS))
         assert shape["y0"] == pytest.approx(1 - (header + (index + 1) * row) / height)
         painted[(column, index)] = shape
-    assert set(painted) == _delta_cells(spec, ctx)
+    # 칠한 칸 = 데이터 차이 칸 전부 — 그림이 증감 글을 적는 칸보다 넓다.
+    differs = _data_diff_cells(ctx)
+    assert set(painted) == set(differs)
+    deltas = _delta_cells(spec, ctx)
+    assert deltas < set(painted)
+    # 양쪽에 있는 줄에서 현재가 비고 비교만 있는 칸(DEMO-A 27.01 · 그 해 27년)은 증감 글이 없어도
+    # 칠한다(줄어든 칸 — 파랑, 가장 진함).
+    for month in ("27.01", "27년"):
+        cell = (MONTHS.index(month), 0)
+        assert cell in painted and cell not in deltas
+        assert painted[cell]["fillcolor"] == _light("DELTA_DECREASE")
+        assert painted[cell]["opacity"] == home_touch.PLAN_TINT_CAP["light"]
     # 과거 달(견줄 짝 없음)과 0.5 아래 차이(DEMO-B 26.12 −0.2)는 칠하지 않는다.
     assert all(column != MONTHS.index("26.10") for column, _ in painted)
     assert (MONTHS.index("26.12"), 1) not in painted
     # 색 방향 = 데이터 차이 부호, 불투명은 바닥 ~ 밝음 상한.
-    tables = ctx.frames.plan_detail()
-    for (column, index), shape in painted.items():
-        month = MONTHS[column]
-        if month in YEARS:
-            continue
-        current = pd.to_numeric(tables.detail[month], errors="coerce").fillna(0.0).iloc[index]
-        before = pd.to_numeric(tables.comparison_detail[month], errors="coerce").fillna(0.0)
-        difference = float(current) - float(before.iloc[index])
-        token = "DELTA_DECREASE" if difference < 0 else "DELTA_INCREASE"
+    for cell, shape in painted.items():
+        token = "DELTA_DECREASE" if differs[cell] < 0 else "DELTA_INCREASE"
         assert shape["fillcolor"] == _light(token)
         assert home_touch.PLAN_TINT_FLOOR <= shape["opacity"] <= home_touch.PLAN_TINT_CAP["light"]
     # 줄어든 칸(DEMO-A 26.11 −10/110) · 가장 진한 칸(DEMO-A 26.12 +60/120 — 비율 0.5 ≥ 0.2).
@@ -726,6 +759,16 @@ def test_plan_tint_paints_exactly_the_cells_the_diff_view_writes_a_delta_in() ->
         10 / 110, "light"
     )
     assert all("rgb" not in str(shape["fillcolor"]) for shape in added)
+
+
+def test_plan_tint_opacity_ramps_from_the_floor_to_the_theme_cap() -> None:
+    assert (home_touch.PLAN_TINT_FLOOR, home_touch.PLAN_TINT_FULL_RATIO) == (0.05, 0.20)
+    assert dict(home_touch.PLAN_TINT_CAP) == {"light": 0.15, "dark": 0.20}
+    assert home_touch.plan_tint_opacity(0.0, "light") == 0.05
+    assert home_touch.plan_tint_opacity(0.10, "light") == 0.10
+    assert home_touch.plan_tint_opacity(0.20, "light") == 0.15
+    assert home_touch.plan_tint_opacity(0.05, "dark") == 0.0875
+    assert home_touch.plan_tint_opacity(1.0, "dark") == 0.20
 
 
 def test_plan_tint_follows_the_same_cells_in_the_percent_view_and_stays_off_in_the_value_view() -> (
@@ -772,7 +815,37 @@ def test_plan_tint_caps_keep_the_delta_text_at_four_point_five_on_every_painted_
     assert over < 4.5 <= min(value for key, value in measured.items() if key.startswith("light"))
 
 
+def test_plan_blank_dashes_on_painted_cells_keep_three_to_one() -> None:
+    """차이 보기에서 현재가 빈 칸은 「–」(나) 위에 바탕(다 — 늘 상한)이 깔린다. 그 칸의 「–」
+    (TEXT_MUTED)는 4.5:1 아래라 빈 칸 표지(비텍스트) 3:1 을 하한으로 둔다(답 전 기본 — 여쭐 것).
+    표에 든 계획 세부수량 손질을 표 차례로 모두 건다."""
+    from test_design_tokens import contrast_ratio
+
+    touches = [t.fn for t in home_touch.TOUCHES_L2A if t.block == "plan_detail.months"]
+    lowest: dict[str, float] = {}
+    for mode in ("light", "dark"):
+        spec, ctx = _plan_case(home_view.TABLE_VIEW_DIFF, mode)
+        after = _touch(spec, ctx, *touches)
+        trace = after["data"][_value_index(after)]
+        painted = _data_diff_cells(ctx)
+        cap = home_touch.PLAN_TINT_CAP[mode]
+        for x, y, text, ink in zip(
+            trace["x"], trace["y"], trace["text"], trace["textfont"]["color"], strict=True
+        ):
+            cell = (math.floor(x), _row_of(y, ctx))
+            if text != "\u2013" or cell not in painted:
+                continue
+            base = _cell_fill(spec, *cell, ctx)
+            tint = _in_mode(mode, lambda: str(tokens.DELTA_DECREASE))
+            ratio = contrast_ratio(ink, _blend(base, tint, cap))
+            lowest[mode] = min(lowest.get(mode, 99.0), ratio)
+            assert ratio >= 3.0, (mode, cell, round(ratio, 2))
+    if "plan_blanks" in [touch.__name__ for touch in touches]:
+        assert set(lowest) == {"light", "dark"}
+
+
 def test_plan_tint_only_appends_shapes(scene: HomeScene, monkeypatch: pytest.MonkeyPatch) -> None:
+    _plant_blank(monkeypatch)
     pairs = _only_allowed(
         scene, monkeypatch, "hc-plan-da", "plan_detail.months", lambda _spec: ["layout.shapes"]
     )
@@ -781,7 +854,10 @@ def test_plan_tint_only_appends_shapes(scene: HomeScene, monkeypatch: pytest.Mon
     for before, after in grown:
         old = before["layout"]["shapes"]
         assert after["layout"]["shapes"][: len(old)] == old
-        assert len(after["layout"]["shapes"]) - len(old) == len(after["layout"]["annotations"])
+        added = after["layout"]["shapes"][len(old) :]
+        assert all(shape["type"] == "rect" and shape["layer"] == "below" for shape in added)
+        # 심은 빈 칸(현재 없음 · 비교 > 0)은 증감 글 없이 칠한다 — 칠한 칸이 증감 글보다 많다.
+        assert len(added) > len(after["layout"]["annotations"])
 
 
 # --------------------------------------------------------------------------- hc-cmp-ga 가

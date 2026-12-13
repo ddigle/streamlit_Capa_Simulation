@@ -566,16 +566,15 @@ def plan_tint_opacity(ratio: float, mode: str) -> float:
 
 def plan_diff_tint(spec: Spec, ctx: TouchContext) -> Spec:
     """표 보기가 차이 · % 차이일 때 칸마다 바탕 사각형 — 줄어든 칸 `DELTA_DECREASE`, 늘어난 칸
-    `DELTA_INCREASE`(증감 글과 같은 토큰) + `opacity`. 칠하는 칸은 차이 보기에서 그림이 증감 글을
-    적는 칸이다(견줄 달 · 연 합계는 견줄 달의 합 · 없는 쪽은 0 · 화면 단위 차이 0.5 이상 · 값이
-    있거나 비교에만 있는 줄). % 차이 보기도 같은 칸을 칠한다 — 비교가 0 이거나 「0.00%」 라 % 글이
-    비는 칸도 칠한다. 숫자는 데이터에서 읽고 그림에서는 칸 자리만 읽는다. 도형은 `layout.shapes`
-    끝에 `below` 로 더한다 — 줄 바탕 사각형 위 · 글 trace 아래."""
+    `DELTA_INCREASE`(증감 글과 같은 토큰) + `opacity`.
+
+    칠하는 칸은 데이터 차이가 있는 칸 전부다(견줄 달 · 연 합계는 견줄 달의 합 · 없는 쪽은 0 · 화면
+    단위 |차이| 0.5 이상). 그래서 양쪽에 있는 줄에서 현재가 없음 · 0 으로 떨어진 칸(그림이 증감
+    글을 적지 않는 칸)도 칠한다. % 차이 보기도 같은 칸을 칠한다 — 비교가 0 이거나 「0.00%」 라 %
+    글이 비는 칸도 칠한다. 숫자는 데이터에서 읽고 그림에서는 칸 자리만 읽는다. 도형은
+    `layout.shapes` 끝에 `below` 로 더한다 — 줄 바탕 사각형 위 · 글 trace 아래."""
     from capa_simulation.api.home_view import TABLE_VIEW_VALUE, applied_view
-    from capa_simulation.components.home_plan_detail_figures import (
-        SIDE_COMPARISON_ONLY,
-        _compared_amounts,
-    )
+    from capa_simulation.components.home_plan_detail_figures import _compared_amounts
     from capa_simulation.design import tokens
 
     tables = ctx.frames.plan_detail()
@@ -584,8 +583,6 @@ def plan_diff_tint(spec: Spec, ctx: TouchContext) -> Spec:
     grid = _plan_grid(spec, ctx)
     if grid is None:
         return {**spec}
-    values = _plan_value_cells(ctx)
-    sides = list(tables.row_sides) if tables.row_sides is not None else [None] * grid.rows
     rects: list[dict[str, Any]] = []
     for column, month in enumerate(ctx.done.month_labels):
         amounts = _compared_amounts(
@@ -599,8 +596,7 @@ def plan_diff_tint(spec: Spec, ctx: TouchContext) -> Spec:
             continue
         for row, (current, before) in enumerate(zip(*amounts, strict=True)):
             difference = current - before
-            shown = bool(values[column][row]) or sides[row] == SIDE_COMPARISON_ONLY
-            if not shown or abs(difference) < 0.5:
+            if abs(difference) < 0.5:
                 continue
             ratio = abs(difference) / max(abs(current), abs(before), 1.0)
             rects.append(
