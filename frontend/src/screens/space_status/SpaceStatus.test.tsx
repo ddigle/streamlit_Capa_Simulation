@@ -1092,42 +1092,101 @@ describe('Space 현황 화면', () => {
     expect(cellRow()).toMatchObject({ resolvedAt: null })
   })
 
-  // 열쇠는 그 편집기(층 마운트 key)의 것만 쥔다 — 다른 층의 「편집 취소」 는 앞 층 칸의 막음 알림을 걷지 않는다(층을 옮겨 버려진 값의
-  // 알림은 지금처럼 남는다 — 걷을지는 ② 답 밖).
+  // 편집기를 떠나면(다른 층 · 「배치 편집」 끔) 그 편집기에서 적용하지 않은 칸 값은 버려진다 — 그 칸의 막음 알림도 풀린 것으로 걷는다
+  // (2026-12-14 보드 MB-ALERT 나). 열쇠는 지금 그린 편집기의 것만 쥔다 — 새 층의 「편집 취소」 는 앞 층 알림을 다시 건드리지 않는다.
   const moveToFirstFloor = async (calls: ComponentArgs[], from: ComponentArgs | undefined) => {
     act(() => from?.setTriggerValue('navigate', { epoch: String(from?.data['epoch']), target: 'C1 1F' }))
     await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1-1F'))
     const next = calls.at(-1)
     act(() => next?.setStateValue('edits', { epoch: String(next?.data['epoch']), changed: 1, applyLock: '', resetLock: '', cell: false }))
   }
+  const editOff = async (view: ReturnType<typeof setup>['view'], calls: ComponentArgs[]) => {
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_viewer_C1-2F'))
+  }
+  const settled = () => {
+    expect(cellRow()).toMatchObject({ resolvedWhy: 'gone', read: true })
+    expect(cellRow()?.resolvedAt).not.toBeNull()
+    expect(alertsStore.getState().toasts).not.toContain(cellRow()?.id)
+  }
 
-  it('다른 층으로 옮긴 뒤 그 층의 「편집 취소」 는 앞 층 칸의 막음 알림(EQ-25)을 걷지 않는다', async () => {
+  it('다른 층으로 옮기면 앞 층 칸에 친 막힌 값이 버려져 그 막음 알림(EQ-25)이 풀린 것으로 걷힌다 — 새 층의 「편집 취소」 를 누르기 전에', async () => {
     alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
     const { view, calls } = setup('C1-2F')
     const editor = await openCellAlarm(view, calls)
-    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null }))
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null, read: false }))
     await moveToFirstFloor(calls, editor)
+    settled()
     fireEvent.click(view.getByTestId('capa-space-discard'))
     fireEvent.click(view.getByTestId('capa-space-cancel'))
-    expect(cellRow()).toMatchObject({ resolvedAt: null, read: false })
-    expect(alertsStore.getState().toasts).toContain(cellRow()?.id)
+    expect(alertsStore.getState().rows.filter((row) => row.code === 'EQ-25')).toHaveLength(1)
+    settled()
   })
 
-  it('층을 옮긴 뒤 닿은 앞 층 칸의 확인 답 알림은 쥐지도 걷지도 않는다 — 새 층의 「편집 취소」 뒤에도 열린 채', async () => {
+  it('층을 옮긴 뒤 닿은 앞 층 칸의 확인 답 알림은 닿자마자 걷힌다(알림창 칸 없음)', async () => {
     alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
     holdChecks = true
     const { view, calls } = setup('C1-2F')
     const editor = await openCellAlarm(view, calls)
     await waitFor(() => expect(heldChecks).toHaveLength(1))
     await moveToFirstFloor(calls, editor)
+    expect(cellRow()).toBeUndefined()
     await act(async () => {
       for (const release of heldChecks.splice(0)) release()
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
+    await waitFor(() => expect(cellRow()).toBeTruthy())
+    settled()
+  })
+
+  it('「배치 편집」 을 끄면 그 칸에 친 막힌 값이 버려져 막음 알림(EQ-25)이 풀린 것으로 걷힌다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const { view, calls } = setup('C1-2F')
+    await openCellAlarm(view, calls)
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null, read: false }))
+    expect(alertsStore.getState().toasts).toContain(cellRow()?.id)
+    await editOff(view, calls)
+    settled()
+  })
+
+  it('「배치 편집」 을 끈 뒤 닿은 확인 답(끄기 누름이 확정한 칸)의 알림도 닿자마자 걷힌다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    holdChecks = true
+    const { view, calls } = setup('C1-2F')
+    await openCellAlarm(view, calls)
+    await waitFor(() => expect(heldChecks).toHaveLength(1))
+    await editOff(view, calls)
+    expect(cellRow()).toBeUndefined()
+    await act(async () => {
+      for (const release of heldChecks.splice(0)) release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await waitFor(() => expect(cellRow()).toBeTruthy())
+    settled()
+  })
+
+  const leaveAfterApply = async (leave: 'move' | 'off') => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const { view, calls } = setup('C1-2F')
+    const editor = await openCellAlarm(view, calls)
     await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null }))
-    fireEvent.click(view.getByTestId('capa-space-discard'))
-    fireEvent.click(view.getByTestId('capa-space-cancel'))
-    expect(cellRow()).toMatchObject({ resolvedAt: null, read: false })
+    await act(async () => {
+      editor?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [], cells: [] })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await waitFor(() => expect(requested.some((line) => line.startsWith('POST /api/v1/space/floors/C1-2F/apply'))).toBe(true))
+    await waitFor(() => expect(calls.at(-1)?.data['epoch']).toBe('editor|C1-2F|2'))
+    if (leave === 'move') await moveToFirstFloor(calls, calls.at(-1))
+    else await editOff(view, calls)
+    return cellRow()
+  }
+
+  it('받아들여진 적용 뒤에는 층을 옮겨도 앞 알림을 걷지 않는다 — 버린 값의 알림만 걷는다', async () => {
+    expect(await leaveAfterApply('move')).toMatchObject({ resolvedAt: null })
+  })
+
+  it('받아들여진 적용 뒤에는 「배치 편집」 을 꺼도 앞 알림을 걷지 않는다', async () => {
+    expect(await leaveAfterApply('off')).toMatchObject({ resolvedAt: null })
   })
 
   it('배치 편집본이 미저장 ↔ 저장됨으로 바뀌면 머리 띠 변경 칩 · 탭 점(껍데기 변경 목록)도 다시 묻는다 — 남의 저장이 편집을 버린 회차에도 걷힌다', async () => {
