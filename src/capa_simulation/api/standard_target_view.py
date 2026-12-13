@@ -113,7 +113,6 @@ LEVEL_LABEL: Final = "제품 분류 수준"
 PKG_LABEL: Final = "PKG 기준"
 OUTPUT_LABEL: Final = "표시 항목"
 PASTE_LABEL: Final = "가용설비 붙여넣기"
-CLEAR_LABEL: Final = "입력 초기화"
 CLEAR_CONFIRM_LABEL: Final = "지우는 것을 확인합니다."
 PASTE_TEXT_LABEL: Final = "가용설비 표 붙여넣기"
 PASTE_APPLY_LABEL: Final = "붙여넣기 적용"
@@ -907,6 +906,7 @@ def compute_view(
     source: calc_entry.CalcSource, selected: tuple[int, int], params: Params
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """화면 덩이(등록표 id → 자료)와 화면 값(`view`). 서지 않는 덩이는 키를 두지 않는다."""
+    from capa_simulation.api.react_words import INPUT_CLEAR_LABEL
     from capa_simulation.api.shell_status import conditions
     from capa_simulation.auth import request_context
 
@@ -993,7 +993,7 @@ def compute_view(
         "shown": can_write,
         "paste": {"label": PASTE_LABEL, "icon": "content_paste"},
         "clear": {
-            "label": CLEAR_LABEL,
+            "label": INPUT_CLEAR_LABEL,
             "icon": "delete",
             "disabled": bool(availability.empty),
             "help": CLEAR_LOCKED_HELP if availability.empty else None,
@@ -1023,6 +1023,8 @@ def compute_view(
 
 
 def _texts_block() -> dict[str, str]:
+    from capa_simulation.api.react_words import INPUT_CLEAR_LABEL
+
     return {
         "paste_title": PASTE_LABEL,
         "paste_opening": PASTE_OPENING,
@@ -1030,7 +1032,7 @@ def _texts_block() -> dict[str, str]:
         "paste_apply": PASTE_APPLY_LABEL,
         "template": "CSV 양식 내려받기",
         "paste_empty_why": "표를 붙여넣으면 누를 수 있습니다.",
-        "clear_title": CLEAR_LABEL,
+        "clear_title": INPUT_CLEAR_LABEL,
         "clear_opening": CLEAR_OPENING,
         "clear_confirm": CLEAR_CONFIRM_LABEL,
         "clear_confirm_help": CLEAR_CONFIRM_HELP,

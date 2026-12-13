@@ -48,6 +48,7 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
         "calculation_result",
         "reference_data",
         "space_status",
+        "standard_target_capa",
     ]
     for screen in SCREENS:
         assert (GUIDES / f"{screen}.md").is_file()
@@ -80,6 +81,19 @@ def test_every_edit_matches_the_source_exactly_once(screen: str) -> None:
     assert unsupported(shown) == []
     for old, new in pairs:
         assert old != new and new in shown
+
+
+def test_mb_reset_3_new_screen_guides_say_clear_the_input() -> None:
+    """보드 MB-RESET ③ — 새 화면 판 Guide 는 월별 확보율 기준 단추를 「입력 지우기」 로 쓰고(월별
+    확보율 기준 · HOME 접속 등급 표), 그 단추 뒤를 「지운 뒤」 로 쓴다. 지금 앱 원문은 「입력
+    초기화」 · 「초기화 뒤」 그대로다."""
+    assert RENAMED["입력 초기화"] == "입력 지우기"
+    source = _source("standard_target_capa")
+    shown = react_guide("standard_target_capa", source)
+    assert "- **입력 지우기** — 저장된 주차별 가용설비를" in shown and "초기화" not in shown
+    assert "(지운 뒤 내려받는 양식은 모두 빈칸입니다)" in shown
+    assert "- **입력 초기화** —" in source and "(초기화 뒤 내려받는" in source
+    assert "가용설비 붙여넣기 · 입력 지우기 |" in react_guide("home", _source("home"))
 
 
 def test_n1_new_screen_guides_say_undo_as_one_step_back() -> None:

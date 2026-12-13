@@ -128,7 +128,6 @@ def test_the_view_texts_are_the_page_texts() -> None:
         view.PKG_LABEL,
         view.OUTPUT_LABEL,
         view.PASTE_LABEL,
-        view.CLEAR_LABEL,
         view.CLEAR_CONFIRM_LABEL,
         view.PASTE_TEXT_LABEL,
         view.PASTE_APPLY_LABEL,
@@ -147,6 +146,8 @@ def test_the_view_texts_are_the_page_texts() -> None:
         "WF 속성",
     ):
         assert text in strings, text
+    # 「입력 초기화」 는 지금 앱 이름 — 새 화면은 「입력 지우기」(보드 MB-RESET ③ 나 · react_words).
+    assert "입력 초기화" in strings
     source = PAGE.read_text(encoding="utf-8")
     assert '"target.availability"' in source and view.PASTE_ACTION == "target.availability"
     assert "page_size=80" in source and view.PAGE_SIZE == 80
@@ -322,11 +323,12 @@ def test_the_route_walks_empty_paste_table_and_clear(host: Any) -> None:
         or shown["output"]["value"] not in view.AVAILABILITY_BASED_METRICS
     )
     assert shown["actions"]["clear"] == {
-        "label": "입력 초기화",
+        "label": "입력 지우기",
         "icon": "delete",
         "disabled": True,
         "help": view.CLEAR_LOCKED_HELP,
     }
+    assert shown["texts"]["clear_title"] == "입력 지우기"
     status, unit = _json(host, f"{BASE}?metric={quote('대당 일 Capa')}")
     assert status == 200 and unit["data"]["view"]["body"]["kind"] == "weekly"
     dates = shown["dates"]

@@ -79,5 +79,8 @@ UNIT_FILTER_CLEAR_LABEL: Final = "호기 필터 지우기"
 RENAMED["호기 필터 초기화"] = UNIT_FILTER_CLEAR_LABEL
 
 # -------------------------------- MB-RESET ③ 월별 확보율 기준은 「입력 지우기」
+# 저장된 주차별 가용설비 입력을 모두 걷는 단추 · 그 확인 창 제목 · 창 안 확정 단추(N-5).
+INPUT_CLEAR_LABEL: Final = "입력 지우기"
+RENAMED["입력 초기화"] = INPUT_CLEAR_LABEL
 
 # -------------------------------- MB-RESET ④ 시나리오 등록은 「선택 해제 · 입력 지우기」
