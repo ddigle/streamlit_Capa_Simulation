@@ -146,6 +146,35 @@ def test_the_diag_view_hides_every_section_off_the_production_server(host: Any) 
     assert status == 403
 
 
+def _sync_status(**changes: Any) -> Any:
+    from capa_simulation import object_sync_worker
+
+    return object_sync_worker.WorkerStatus(alive=True, phase="idle", last_tick=0.0, **changes)
+
+
+def test_the_sync_section_counts_the_next_try_on_the_workers_clock(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """「다음 시도 n초 뒤」 는 일꾼 시계(단조 시계)로 센다 — 지금 화면 `_render_body` 와 같다. 벽시계로
+    세면 다음 시도가 늘 「0초 뒤」 다."""
+    import time as clock
+
+    from capa_simulation import object_sync_worker
+    from capa_simulation.api import data_place
+    from capa_simulation.components import object_sync_status
+
+    status = _sync_status(next_try_at=clock.monotonic() + 90.0)
+    health = object_sync_worker.SyncHealth(object_sync_worker.TITLE_DIRTY)
+    monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
+    monkeypatch.setattr(object_sync_status, "current_health", lambda: (status, health))
+    _status, body = _get(host, "/admin/diag")
+    lines = body["data"]["blocks"]["admin_area/diag"]["sync"]["lines"]
+    waits = [line for line in lines if line.startswith("**다음 시도**")]
+    assert waits and waits[0] != "**다음 시도** · 0초 뒤", lines
+    seconds = int(waits[0].removeprefix("**다음 시도** · ").removesuffix("초 뒤"))
+    assert 80 <= seconds <= 90
+
+
 # --------------------------------------------------------------------------- 내려받기
 def test_downloads_are_the_service_bytes(host: Any) -> None:
     from capa_simulation.persistence.cache import (

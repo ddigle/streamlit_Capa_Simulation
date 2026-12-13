@@ -86,10 +86,11 @@ def sync_section() -> dict[str, Any]:
     from capa_simulation.components import object_sync_status as screen
 
     status, health = screen.current_health()
+    # 「다음 시도」 는 일꾼 시계(`time.monotonic` — `WorkerStatus.next_try_at`)로 센다(지금 `_render_body`).
     return {
         "visible": True,
         "title": screen.panel_title(health),
-        "lines": screen.status_lines(status, health, now=time.time()),
+        "lines": screen.status_lines(status, health, now=time.monotonic()),
         "upload": admin_walls.real_developer(),
     }
 
