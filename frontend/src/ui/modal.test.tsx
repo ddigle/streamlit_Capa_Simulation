@@ -1,4 +1,4 @@
-// Purpose: 시험 — 팝업 · 팝오버 공용 거동(열면 팝업 칸 초점 · Tab 은 안에서만 · 가림막 누름 닫기 · 닫거나 걷히면 연 자리로 초점 · 팝오버 Esc 뒤 연 단추로 초점 · 판을 닫은 Esc 막음 · 팝오버 판 끝 Tab).
+// Purpose: 시험 — 팝업 · 팝오버 공용 거동(열면 팝업 칸 초점 · Tab 은 안에서만 · 가림막 누름 닫기 · 닫거나 걷히면 연 자리로 초점 · 팝오버 Esc 뒤 연 단추로 초점 · 판을 닫은 Esc 막음(팝업 뒤 판은 막지 않음) · 팝오버 판 끝 Tab).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { useCallback, useRef, useState } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -194,6 +194,53 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
     expect(view.queryByRole('button', { name: '하나 칸' })).toBeNull()
     expect(view.queryByRole('button', { name: '둘 칸' })).toBeNull()
     expect(document.activeElement).toBe(second)
+  })
+
+  it('팝업 안 판: 초점이 판 밖(같은 팝업 안 다른 칸)이어도 판을 닫은 Esc 는 막는다 — 팝업은 남고 초점은 그 칸에 둔다', () => {
+    const view = render(
+      <Dialog title="팝업" open onClose={() => {}}>
+        <button type="button">팝업 칸</button>
+        <Popover label="보기">
+          <button type="button">첫째</button>
+        </Popover>
+      </Dialog>,
+    )
+    fireEvent.click(view.getByRole('button', { name: '보기' }))
+    const outside = view.getByRole('button', { name: '팝업 칸' })
+    outside.focus()
+    expect(esc(outside)).toBe(false)
+    expect(view.queryByRole('button', { name: '첫째' })).toBeNull()
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it('판을 연 채 판 밖 단추로 연 팝업 안 Esc 는 막지 않는다 — 뒤에 남은 판은 닫고 팝업이 닫기 요청을 받는다', () => {
+    function Behind() {
+      const [open, setOpen] = useState(false)
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            붙여넣기
+          </button>
+          <Popover label="더 보기">
+            <button type="button">판 칸</button>
+          </Popover>
+          <Dialog title="팝업" open={open} onClose={() => setOpen(false)}>
+            <button type="button">팝업 칸</button>
+          </Dialog>
+        </div>
+      )
+    }
+    const view = render(<Behind />)
+    fireEvent.click(view.getByRole('button', { name: '더 보기' }))
+    // 키보드 길 — Shift+Tab 으로 판 밖 단추에 가 Enter(바깥 누름이 없어 판은 열린 채 팝업이 뜬다).
+    const paste = view.getByRole('button', { name: '붙여넣기' })
+    paste.focus()
+    fireEvent.click(paste)
+    const inner = view.getByRole('button', { name: '팝업 칸' })
+    inner.focus()
+    expect(esc(inner)).toBe(true)
+    expect(view.queryByRole('button', { name: '판 칸' })).toBeNull()
+    expect(document.activeElement).toBe(inner)
   })
 
   it('판 안 다른 손잡이가 먼저 막은 Esc 는 판을 닫지 않는다', () => {
