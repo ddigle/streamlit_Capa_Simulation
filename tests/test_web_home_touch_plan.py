@@ -57,7 +57,13 @@ def _only_allowed(
 ) -> list[tuple[Spec, Spec]]:
     """질의 꼴 넷에서 그 카드 줄만 뺀 응답(전)과 지금 응답(후)을 견준다 — 그 덩이는 허용 경로 밖
     바뀜 0, 다른 덩이는 바뀜 0. 그 덩이의 (전, 후) 짝을 돌려준다. 넷 가운데 적어도 한 꼴에서는 그
-    덩이가 실제로 바뀌어야 한다(장면에 손질할 꼴이 없어 헛돌지 않게 — 없으면 시험이 심는다)."""
+    덩이가 실제로 바뀌어야 한다(장면에 손질할 꼴이 없어 헛돌지 않게). 장면 시드에 없는 꼴은 여기서
+    심는다 — 계획 세부수량은 빈 칸(`_plant_blank`), 덤벨은 찌꺼기 분류(`_plant_residue`). 시험이
+    먼저 심었으면 다시 심지 않는다."""
+    if block == "plan_detail.months":
+        _plant_blank(monkeypatch)
+    elif block == "dumbbell":
+        _plant_residue(monkeypatch)
     pairs: list[tuple[Spec, Spec]] = []
     for shape in SHAPES:
         query = scene.query(shape)
@@ -370,12 +376,18 @@ def _arrows(spec: Spec) -> list[dict[str, Any]]:
 
 
 # --------------------------------------------------------------------------- 장면에 심기
+# 심은 감싸개 표지 — 두 번 심어도 한 번만 감싼다.
+PLANTED = "_l2a_planted"
+
+
 def _plant_blank(monkeypatch: pytest.MonkeyPatch) -> None:
     """장면 계획 세부수량 첫 줄의 첫 견줄 달 값을 비운다(비교 쪽 값은 그대로 — 양쪽에 있는 줄의
     「현재 없음 · 비교 > 0」 칸). 그림과 손질이 같은 프레임(`Frames.plan_detail`)을 읽는다."""
     import dataclasses
 
     real = home_view.Frames.plan_detail
+    if getattr(real, PLANTED, False):
+        return
 
     def blanked(self: Any) -> Any:
         tables = real(self)
@@ -391,6 +403,7 @@ def _plant_blank(monkeypatch: pytest.MonkeyPatch) -> None:
         detail.loc[detail.index[0], months[0]] = NAN
         return dataclasses.replace(tables, detail=detail)
 
+    setattr(blanked, PLANTED, True)
     monkeypatch.setattr(home_view.Frames, "plan_detail", blanked)
 
 
@@ -408,6 +421,9 @@ def _plant_residue(monkeypatch: pytest.MonkeyPatch) -> set[str]:
     from capa_simulation.components import plan_comparison_dumbbell as dumbbell
 
     real = dumbbell.plan_comparison_rows
+    planted = {label for label, _, _ in PLANTED_RESIDUE}
+    if getattr(real, PLANTED, False):
+        return planted
 
     def with_residue(*args: Any, **kwargs: Any) -> pd.DataFrame | None:
         rows = real(*args, **kwargs)
@@ -415,8 +431,9 @@ def _plant_residue(monkeypatch: pytest.MonkeyPatch) -> set[str]:
             return rows
         return pd.concat([rows, _dumbbell_frame(PLANTED_RESIDUE)], ignore_index=True)
 
+    setattr(with_residue, PLANTED, True)
     monkeypatch.setattr(dumbbell, "plan_comparison_rows", with_residue)
-    return {label for label, _, _ in PLANTED_RESIDUE}
+    return planted
 
 
 # --------------------------------------------------------------------------- hc-plan-ra 라
