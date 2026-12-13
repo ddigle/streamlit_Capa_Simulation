@@ -4729,6 +4729,13 @@ def test_the_morning_board_joins_the_rules_in_v1_61() -> None:
     # MB-JUDGE ④ 는 KPI 칸 답이라 KPI 칸에만 건다(4.5:1 에 못 미치는 모든 칸으로 넓히지 않음).
     assert "KPI 칸 판정은 네모만" in dat03.text and "4.5:1 에 못 미치는 칸" not in dat03.text
     assert "MB-JUDGE" in dat03.fields["근거"][0]
+    # 그 값을 맡은 규칙의 근거 · 지금 값 칸도 같은 답을 든다(4장 줄만이 아니라).
+    lay09 = rules["UI-LAY-09"].fields["근거"][0]
+    assert "MA-NUM ③ 가" in lay09 and "이라 제안 값" not in lay09
+    con06 = rules["UI-CON-06"]
+    assert "MA-NUM ① 가 · MA-MARGIN" in con06.fields["근거"][0]
+    assert "「좌우 여백」" in con06.fields["지금 값"][0]
+    assert "MA-NUM ② 가" in rules["UI-CON-07"].fields["근거"][0]
     values = _chapter(document, 4)
     rows = {line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")}
     for name in (
