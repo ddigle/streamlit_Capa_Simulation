@@ -325,6 +325,99 @@ def _arrows(spec: Spec) -> list[dict[str, Any]]:
 
 
 # --------------------------------------------------------------------------- hc-plan-ra 라
+def test_plan_values_end_on_one_right_edge_per_column_and_the_year_totals_too() -> None:
+    spec, ctx = _plan_case()
+    after = _touch(spec, ctx, home_touch.plan_right_align)
+    value = _value_index(after)
+    trace = after["data"][value]
+    assert trace["textposition"] == "middle left"
+    before_x = spec["data"][value]["x"]
+    assert len(trace["x"]) == len(before_x)
+    # 값 글 오른쪽 끝(px) = 칸 왼쪽 + 0.86 × 칸 폭 — 달 · 연 합계 칸 모두 같은 자리.
+    width = tokens.MONTH_COLUMN_WIDTH_PX
+    ends: dict[int, set[float]] = {}
+    for old, new in zip(before_x, trace["x"], strict=True):
+        column = math.floor(old)
+        assert old == column + 0.5
+        ends.setdefault(column, set()).add(round(new * width, 6))
+    assert {MONTHS.index(year) for year in YEARS} <= set(ends)
+    assert all(edge == {round((column + 0.86) * width, 6)} for column, edge in ends.items())
+    # 머리 달 이름은 가운데 그대로.
+    [header] = home_touch.roles("plan_detail.months", after)["header_text"]
+    assert after["data"][header] == spec["data"][header]
+    assert spec["data"][value]["textposition"] == "middle center"
+
+
+def test_plan_delta_notes_end_on_the_value_right_edge() -> None:
+    spec, ctx = _plan_case(home_view.TABLE_VIEW_DIFF)
+    after = _touch(spec, ctx, home_touch.plan_right_align)
+    notes = after["layout"]["annotations"]
+    assert notes and len(notes) == len(spec["layout"]["annotations"])
+    width = len(MONTHS) * tokens.MONTH_COLUMN_WIDTH_PX
+    value_ends = {round(x * tokens.MONTH_COLUMN_WIDTH_PX, 6) for x in after["data"][1]["x"]}
+    for old, new in zip(spec["layout"]["annotations"], notes, strict=True):
+        assert new["xanchor"] == "right" and old["xanchor"] == "center"
+        assert {key: value for key, value in new.items() if key not in ("x", "xanchor")} == {
+            key: value for key, value in old.items() if key not in ("x", "xanchor")
+        }
+        column = math.floor(old["x"] * len(MONTHS))
+        assert round(new["x"] * width, 6) == round(
+            (column + 0.86) * tokens.MONTH_COLUMN_WIDTH_PX, 6
+        )
+        assert round(new["x"] * width, 6) in value_ends
+
+
+def test_plan_values_that_may_overflow_move_to_the_right_edge_too() -> None:
+    spec, ctx = _plan_case(wide=True)
+    clipped = home_touch.roles("plan_detail.months", spec)["other"]
+    # 긴 값 칸(26.12)과 그 해 연 합계 칸이 저마다 자르는 축에 선다.
+    assert len(clipped) == 2
+    after = _touch(spec, ctx, home_touch.plan_right_align)
+    for index in clipped:
+        before, trace = spec["data"][index], after["data"][index]
+        assert before["cliponaxis"] is True and before["textposition"] == "middle center"
+        assert trace["textposition"] == "middle left"
+        assert trace["x"] == [math.floor(x) + 0.86 for x in before["x"]]
+        assert trace["xaxis"] == before["xaxis"] and trace["text"] == before["text"]
+
+
+def test_plan_right_align_changes_only_value_x_and_delta_note_anchors(
+    scene: HomeScene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def allowed(spec: Spec) -> list[str]:
+        value = _value_index(spec)
+        return [
+            f"data[{value}].x",
+            f"data[{value}].x[*]",
+            f"data[{value}].textposition",
+            "layout.annotations[*].x",
+            "layout.annotations[*].xanchor",
+        ]
+
+    pairs = _only_allowed(scene, monkeypatch, "hc-plan-ra", "plan_detail.months", allowed)
+    assert any(changed_paths(before, after) for before, after in pairs)
+
+
+def test_plan_values_keep_the_row_middle_when_no_comparison_is_attached(scene: HomeScene) -> None:
+    """GAP 이 꺼진 판(비교 없음)은 분류 칸 · 월 칸 값 글이 같은 눈높이(행 한가운데)에 선다 — 오른쪽
+    맞춤은 가로만 옮긴다. 지금 앱 시험의 새 화면 짝 —
+    `test_home_page::test_both_detail_columns_center_when_the_gap_toggle_is_off`."""
+    from capa_simulation.components.plotly_layout import table_text_y
+
+    specs = home_specs(scene.app, scene.query("base"))
+    label, month = specs["plan_detail.labels"], specs["plan_detail.months"]
+    header, row = _grid(None)
+    centered = round(table_text_y(0, 14, markup=True), 6)
+    for name, spec in (("분류", label), ("월", month)):
+        values = spec["data"][1]
+        assert list(values["text"]), name
+        assert all(text and "<" not in text for text in values["text"]), name
+        assert {round((y - header) % row, 6) for y in values["y"]} == {centered}, name
+    assert label["layout"]["height"] == month["layout"]["height"]
+    assert month["data"][1]["textposition"] == "middle left"
+    assert {round(x % 1, 6) for x in month["data"][1]["x"]} == {0.86}
+
+
 # --------------------------------------------------------------------------- hc-plan-na 나
 # --------------------------------------------------------------------------- hc-plan-da 다
 # --------------------------------------------------------------------------- hc-cmp-ga 가

@@ -426,6 +426,58 @@ def _dumbbell_rows(spec: Mapping[str, Any], ctx: TouchContext) -> list[_Dumbbell
 
 
 # L2a 칸 — hc-plan-ra 라 숫자 오른쪽 맞춤
+def plan_right_align(spec: Spec, ctx: TouchContext) -> Spec:
+    """값 글을 칸 오른쪽 안쪽(칸 x + `PLAN_RIGHT_INSET`, 점 왼쪽 글 `middle left`)으로, 차이 보기
+    증감 주석도 같은 오른쪽 끝(`xanchor: right`)으로 옮긴다. 머리 달 이름은 가운데 그대로다. 자르는
+    축에 따로 선 긴 값 글(`other`)도 같은 꼴로 옮긴다 — 넘친 글은 칸 왼쪽 경계에서 잘린다."""
+    data = list(spec.get("data") or [])
+    found = roles("plan_detail.months", spec)
+    targets = [*found["value_text"], *(i for i in found["other"] if _plan_value_trace(data[i]))]
+    columns = _plan_column_count(spec)
+    if not targets or columns is None:
+        return {**spec}
+    for index in targets:
+        trace = data[index]
+        data[index] = {
+            **trace,
+            "x": [_plan_column(float(x)) + PLAN_RIGHT_INSET for x in _array(trace.get("x"))],
+            "textposition": "middle left",
+        }
+    out: Spec = {**spec, "data": data}
+    layout = spec.get("layout") or {}
+    if layout.get("annotations"):
+        out["layout"] = {
+            **layout,
+            "annotations": [
+                {
+                    **note,
+                    "x": (_plan_column(float(note["x"]) * columns) + PLAN_RIGHT_INSET) / columns,
+                    "xanchor": "right",
+                }
+                if _plan_delta_note(note)
+                else note
+                for note in layout["annotations"]
+            ],
+        }
+    return out
+
+
+def _plan_value_trace(trace: Mapping[str, Any]) -> bool:
+    """자르는 축에 따로 선 값 글 trace 인가 — 머리 글(`<b>달</b>`)만 든 trace 가 아닌 글 trace."""
+    texts = [str(text) for text in _array(trace.get("text"))]
+    return _kind(trace) == "scatter" and bool(texts) and not all(t.startswith("<b>") for t in texts)
+
+
+def _plan_delta_note(note: Mapping[str, Any]) -> bool:
+    """차이 보기 증감 주석(값 아래 — 칸 가운데 · 위 모서리 기준 `yshift`)인가."""
+    return (
+        note.get("xref") == "paper"
+        and note.get("xanchor") == "center"
+        and "yshift" in note
+        and not note.get("showarrow")
+    )
+
+
 # L2a 칸 — hc-plan-na 나 빈 칸에 「–」
 # L2a 칸 — hc-plan-da 다 차이 보기 칸 바탕
 # L2a 칸 — hc-cmp-ga 가 차이 없는 줄 빼기
@@ -454,6 +506,7 @@ TOUCHES_L1: tuple[Touch, ...] = ()
 # 손질 묶음 L2a — 계획 세부수량 · 덤벨
 TOUCHES_L2A: tuple[Touch, ...] = (
     # hc-plan-ra 라 숫자 오른쪽 맞춤(먼저 — 나 의 「–」 가 이 가로 자리를 따름)
+    Touch("hc-plan-ra", "plan_detail.months", plan_right_align),
     # hc-plan-na 나 빈 칸에 「–」
     # hc-plan-da 다 차이 보기 칸 바탕
     # hc-cmp-ga 가 차이 없는 줄 빼기(줄 거르기는 `comparison_rows`)
