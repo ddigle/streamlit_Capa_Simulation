@@ -14,13 +14,13 @@
 }
 
 /* ---------------------------------------------------------------- st.tabs */
+/* 아래 선은 탭 줄 칸 안쪽 아래 2px 에 그린다(안쪽 그림자 — 가로로 밀어도 선은 제자리). 고른 탭 밑줄(2px)은 그 선 위에 같은 두께로
+   겹친다(지금 st.tabs). 탭이 칸 밖으로 넘치지 않아(음수 margin 없음) 세로로 구를 몫이 없다(UI-PRF-03 — Admin .adm-tabs 와 같은 꼴). */
 .capa-st-tabs {
   display: flex;
   gap: 1rem;
-  border-bottom: 2px solid var(--capa-border);
   overflow-x: auto;
-  /* 탭이 아래 선에 겹치는 몫(margin-bottom 음수)이 세로 넘침으로 잡혀 1 ~ 2px 헛 막대가 서지 않게 세로는 자른다(가로 넘침만 굴림 — UI-PRF-03). */
-  overflow-y: hidden;
+  box-shadow: inset 0 -2px 0 var(--capa-border);
   scrollbar-width: none;
 }
 /* 지금 st.tabs 탭 한 칸 — 높이 35px(2.5rem) · 글 줄 19.6px 가운데(1440 창 탭 줄 102.5 → 137.5, 글 110.2). */
@@ -30,7 +30,6 @@
   align-items: center;
   gap: 6px;
   height: 35px;
-  margin-bottom: -2px;
   padding: 0;
   line-height: 1.6;
   border: 0;

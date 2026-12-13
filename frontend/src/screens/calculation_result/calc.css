@@ -11,15 +11,15 @@
 }
 
 /* ---------------------------------------------------------------- 안쪽 탭(st.tabs) */
+/* 아래 선은 탭 줄 칸 안쪽 아래 2px 에 그린다(안쪽 그림자 — 가로로 밀어도 선은 제자리). 고른 탭 밑줄(2px)은 그 선 위에 같은 두께로
+   겹친다(지금 st.tabs). 탭이 칸 밖으로 넘치지 않아(음수 margin 없음) 세로로 구를 몫이 없다(UI-PRF-03 — Admin .adm-tabs 와 같은 꼴). */
 .calc-tabs {
   display: flex;
   gap: 16px;
   /* 탭 줄 밑 → 표 제목 줄 14px(지금 st.tabs 칸 — 탭 줄 137.5 · 제목 줄 151.5, 1440 창). */
   margin: 0 0 14px;
-  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
   overflow-x: auto;
-  /* 탭이 아래 선에 겹치는 몫(margin-bottom 음수)이 세로 넘침으로 잡혀 1 ~ 2px 헛 막대가 서지 않게 세로는 자른다(가로 넘침만 굴림 — UI-PRF-03). */
-  overflow-y: hidden;
+  box-shadow: inset 0 -2px 0 var(--capa-border);
 }
 .calc-tab {
   display: inline-flex;
@@ -29,7 +29,6 @@
   padding: 0;
   border: 0;
   border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   background: transparent;
   color: var(--capa-text);
   font-size: 12.25px;
