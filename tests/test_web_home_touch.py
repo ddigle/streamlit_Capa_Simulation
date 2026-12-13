@@ -347,6 +347,74 @@ def test_roles_give_every_trace_one_role_by_name_axis_and_shape(
         assert [len(dumbbell[role]) for role in ("current", "comparison", "other")] == [1, 1, 0]
 
 
+def test_roles_split_unnamed_bars_into_delta_and_ring_on_each_axis() -> None:
+    """합성 표본이 세우지 못하는 꼴(Top 5 · 상세 B/N 증가 테 — 표본 확보율이 막대를 자르는 띠
+    위라 늘림이 보이지 않음)도 같은 규칙으로 가른다 — 손으로 지은 trace 꼴."""
+    lob = {
+        "data": [
+            {"type": "bar", "name": "B/N 공정", "xaxis": "x"},
+            {"type": "bar", "xaxis": "x", "base": [0]},
+            {"type": "bar", "xaxis": "x", "hoverinfo": "skip"},
+            {"type": "scatter", "name": "Density (선행 B/O 전)", "xaxis": "x"},
+            {"type": "scatter", "name": "Density", "xaxis": "x"},
+            {"type": "bar", "name": "B/N Capa Top 5", "xaxis": "x2"},
+            {"type": "bar", "xaxis": "x2", "base": [0]},
+            {"type": "bar", "xaxis": "x2", "hoverinfo": "skip"},
+            {"type": "pie"},
+            {"type": "bar", "name": "다른 막대", "xaxis": "x"},
+            {"type": "bar", "xaxis": "x3"},
+            {"type": "scatter", "name": "다른 선"},
+        ]
+    }
+    assert home_touch.roles("lob.months", lob) == {
+        "lob_bar": [0],
+        "lob_delta": [1],
+        "lob_ring": [2],
+        "density_line": [4],
+        "density_before_line": [3],
+        "top5_bar": [5],
+        "top5_delta": [6],
+        "top5_ring": [7],
+        "share_pie": [8],
+        "other": [9, 10, 11],
+    }
+    skip = {"type": "bar", "orientation": "h", "hoverinfo": "skip"}
+    bottleneck = {
+        "data": [
+            {"type": "bar", "orientation": "h", "hovertemplate": "%{customdata[0]}"},
+            {**skip, "marker": {"color": "track"}},
+            {**skip, "marker": {"color": ["delta"]}},
+            {**skip, "marker": {"color": ["value"]}},
+            {**skip, "marker": {"color": "ring"}},
+            {"type": "scatter", "mode": "text", "hoverinfo": "skip"},
+        ]
+    }
+    assert home_touch.roles("bottleneck.months", bottleneck) == {
+        "hit": [0],
+        "track": [1],
+        "delta": [2],
+        "value": [3],
+        "ring": [4],
+        "name": [5],
+        "other": [],
+    }
+    labels = {"data": [{"type": "scatter"}, {"type": "bar", "hoverinfo": "text"}]}
+    assert home_touch.roles("plan_detail.labels", labels) == {"hit": [1], "other": [0]}
+    plan = {
+        "data": [
+            {"type": "scatter", "mode": "text"},
+            {"type": "scatter", "mode": "text"},
+            {"type": "scatter", "mode": "text", "xaxis": "x2"},
+        ]
+    }
+    assert home_touch.roles("plan_detail.months", plan) == {
+        "header_text": [0],
+        "value_text": [1],
+        "hit": [],
+        "other": [2],
+    }
+
+
 def test_roles_of_an_unknown_block_are_all_other() -> None:
     assert home_touch.roles("nothing", {"data": [{}, {}]}) == {"other": [0, 1]}
     assert home_touch.roles("lob.months", {"data": []})["lob_bar"] == []
