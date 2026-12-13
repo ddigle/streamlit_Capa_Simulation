@@ -498,10 +498,11 @@ PLAN_BLANK_TEXT: Final = "–"
 
 
 def plan_blanks(spec: Spec, ctx: TouchContext) -> Spec:
-    """계획이 없는 칸(그림이 값 글을 비운 칸 — 달 · 연 합계 모두)에 옅은 「–」 를 적는다. 새
-    trace 를 두지 않고 값 글 trace 에 점으로 더하며(점 배열 꼬리), 글 색은 점마다(값 = 지금 색,
-    「–」 = `TEXT_MUTED`)다. 가로 자리는 있는 값 글 점을 따른다(라 를 걷으면 가운데). 차이
-    보기에서도 값 자리에만 적는다 — 증감 줄 자리는 비운다."""
+    """계획이 없는 칸(그림이 값 글을 비운 칸 — 없음 · 0, 달 · 연 합계 모두)에 옅은 「–」 를 적는다.
+    새 trace 를 두지 않고 값 글 trace 에 점으로 더하며(점 배열 꼬리), 글 색은 점마다(값 = 지금 색,
+    「–」 = `TEXT_MUTED`, 과거 칸은 `TEXT` — 과거 칸 바탕 위 `TEXT_MUTED` 는 밝음에서 4.5:1 아래)다.
+    가로 자리는 있는 값 글 점을 따른다(라 를 걷으면 가운데). 차이 보기에서도 값 자리에만 적는다 —
+    증감 줄 자리는 비운다."""
     from capa_simulation.design import tokens
 
     found = roles("plan_detail.months", spec)
@@ -528,12 +529,17 @@ def plan_blanks(spec: Spec, ctx: TouchContext) -> Spec:
     ink = font.get("color")
     inks = list(ink) if isinstance(ink, list) else [ink] * len(xs)
     added = len(blanks)
+    months = list(ctx.done.month_labels)
+    past = set(ctx.done.past_month_labels or ())
+    dash_inks = [
+        tokens.TEXT if months[column] in past else tokens.TEXT_MUTED for column, _ in blanks
+    ]
     grown: Spec = {
         **trace,
         "x": [*xs, *(column + offset for column, _ in blanks)],
         "y": [*_array(trace.get("y")), *(grid.value_y(row) for _, row in blanks)],
         "text": [*_array(trace.get("text")), *([PLAN_BLANK_TEXT] * added)],
-        "textfont": {**font, "color": [*inks, *([tokens.TEXT_MUTED] * added)]},
+        "textfont": {**font, "color": [*inks, *dash_inks]},
     }
     if "customdata" in trace:
         grown["customdata"] = [*_array(trace.get("customdata")), *([None] * added)]

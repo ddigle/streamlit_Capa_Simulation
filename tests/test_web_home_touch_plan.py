@@ -561,11 +561,15 @@ def test_plan_blanks_write_a_muted_dash_in_every_cell_the_figure_leaves_blank() 
     assert {round(x % 1, 6) for x, _, _ in dashes} == {0.86}
     rows_y = {_row_of(y, ctx): y for y in before_trace["y"]}
     assert all(y == rows_y[_row_of(y, ctx)] for _, y, _ in dashes if _row_of(y, ctx) in rows_y)
-    # 글 색은 점마다 — 값은 지금 색, 「–」 는 TEXT_MUTED(밝음 값).
+    # 글 색은 점마다 — 값은 지금 색, 「–」 는 TEXT_MUTED(밝음 값), 과거 칸(26.10)의 「–」 는 TEXT.
     colors = trace["textfont"]["color"]
-    assert colors == [before_trace["textfont"]["color"]] * kept + [_light("TEXT_MUTED")] * len(
-        dashes
-    )
+    assert colors[:kept] == [before_trace["textfont"]["color"]] * kept
+    expected = [
+        _light("TEXT") if MONTHS[math.floor(x)] in PAST else _light("TEXT_MUTED")
+        for x, _, _ in dashes
+    ]
+    assert colors[kept:] == expected
+    assert _light("TEXT") in expected and _light("TEXT_MUTED") in expected
     assert {key: value for key, value in trace["textfont"].items() if key != "color"} == {
         key: value for key, value in before_trace["textfont"].items() if key != "color"
     }
@@ -603,6 +607,67 @@ def test_plan_blanks_in_the_diff_view_sit_on_the_value_line_and_leave_the_delta_
     assert after["layout"]["annotations"] == spec["layout"]["annotations"]
 
 
+def test_plan_blank_text_is_the_en_dash() -> None:
+    assert home_touch.PLAN_BLANK_TEXT == "\u2013"
+
+
+def test_plan_blanks_grow_customdata_with_the_points_when_the_value_trace_carries_it() -> None:
+    spec, ctx = _plan_case()
+    value = _value_index(spec)
+    data = list(spec["data"])
+    carried = [[index] for index in range(len(data[value]["x"]))]
+    data[value] = {**data[value], "customdata": carried}
+    after = _touch({**spec, "data": data}, ctx, home_touch.plan_blanks)
+    grown = after["data"][value]
+    assert len(grown["customdata"]) == len(grown["x"]) > len(carried)
+    assert grown["customdata"] == [*carried, *([None] * (len(grown["x"]) - len(carried)))]
+
+
+def _cell_fill(spec: Spec, column: int, row: int, ctx: Any) -> str:
+    """그 칸 가운데를 덮는 마지막 칠한 paper 사각형의 색(칸 면색 · 과거 칸 면색 · 차이 보기
+    바탕)."""
+    header, height_row = _grid(ctx)
+    height = float(spec["layout"]["height"])
+    x = (column + 0.5) / len(MONTHS)
+    y = 1 - (header + (row + 0.5) * height_row) / height
+    fills = [
+        str(shape["fillcolor"])
+        for shape in spec["layout"]["shapes"]
+        if shape.get("type") == "rect"
+        and shape.get("xref") == "paper"
+        and str(shape.get("fillcolor", "")).startswith("#")
+        and min(shape["x0"], shape["x1"]) <= x <= max(shape["x0"], shape["x1"])
+        and min(shape["y0"], shape["y1"]) <= y <= max(shape["y0"], shape["y1"])
+    ]
+    assert fills, (column, row)
+    return fills[-1]
+
+
+# 합성 표에서 「–」 가 서는 칸 바탕(흰 칸 · 연 합계 · 과거 둘) — 시험이 모두 밟는지 본다.
+PLAIN_SURFACES = ("SURFACE", "SURFACE_YEAR_TOTAL", "SURFACE_PAST", "SURFACE_PAST_SUBTLE")
+
+
+def test_plan_blank_dashes_keep_four_point_five_on_the_surface_they_stand_on() -> None:
+    """「–」 는 서는 칸 바탕(줄무늬 둘 · 연 합계 · 과거 셋) 어디서도 4.5:1 — 과거 칸은 TEXT 라서다.
+    차이 보기 바탕이 칠해진 칸 위 하한은 다 카드 시험이 본다."""
+    from test_design_tokens import contrast_ratio
+
+    surfaces: set[tuple[str, str]] = set()
+    for mode in ("light", "dark"):
+        spec, ctx = _plan_case(mode=mode)
+        after = _touch(spec, ctx, home_touch.plan_blanks)
+        trace = after["data"][_value_index(after)]
+        kept = len(spec["data"][_value_index(spec)]["x"])
+        for x, y, ink in zip(
+            trace["x"][kept:], trace["y"][kept:], trace["textfont"]["color"][kept:], strict=True
+        ):
+            fill = _cell_fill(after, math.floor(x), _row_of(y, ctx), ctx)
+            surfaces.add((mode, fill))
+            assert contrast_ratio(ink, fill) >= 4.5, (mode, x, y, ink, fill)
+        wanted = _in_mode(mode, lambda: {str(getattr(tokens, name)) for name in PLAIN_SURFACES})
+        assert wanted <= {fill for seen, fill in surfaces if seen == mode}
+
+
 def test_plan_blanks_add_points_only(scene: HomeScene, monkeypatch: pytest.MonkeyPatch) -> None:
     def allowed(spec: Spec) -> list[str]:
         value = _value_index(spec)
@@ -610,7 +675,13 @@ def test_plan_blanks_add_points_only(scene: HomeScene, monkeypatch: pytest.Monke
             f"data[{value}].{key}" for key in ("x", "y", "text", "textfont.color", "customdata")
         ]
 
-    _only_allowed(scene, monkeypatch, "hc-plan-na", "plan_detail.months", allowed)
+    _plant_blank(monkeypatch)
+    pairs = _only_allowed(scene, monkeypatch, "hc-plan-na", "plan_detail.months", allowed)
+    # 심은 빈 칸이 질의 꼴 넷 모두에서 「–」 점 하나 이상을 세운다.
+    for before, after in pairs:
+        value = _value_index(after)
+        grown = after["data"][value]["text"][len(before["data"][value]["text"]) :]
+        assert grown and set(grown) == {home_touch.PLAN_BLANK_TEXT}
 
 
 # --------------------------------------------------------------------------- hc-plan-da 다
