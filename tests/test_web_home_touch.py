@@ -341,6 +341,15 @@ def test_roles_give_every_trace_one_role_by_name_axis_and_shape(
     assert len(plan["header_text"]) == len(plan["value_text"]) == 1
     assert plan["header_text"][0] < plan["value_text"][0]
     assert all(text.startswith("<b>") for text in plan_data[plan["header_text"][0]]["text"])
+    # 월 칸 그림에는 표적 막대가 없고, 자르는 축 글(있으면)만 other 다.
+    assert plan["hit"] == []
+    assert plan["other"] == [i for i, trace in enumerate(plan_data) if trace.get("xaxis")]
+
+    for name in home_touch.LABEL_BLOCKS:
+        label_data = specs[name]["data"]
+        bars = [i for i, trace in enumerate(label_data) if trace.get("type") == "bar"]
+        assert found[name]["hit"] == bars, name
+        assert len(found[name]["other"]) == len(label_data) - len(bars), name
 
     if shape == "gap":
         dumbbell = found["dumbbell"]
@@ -458,6 +467,19 @@ def test_the_seams_are_pinned_by_name_and_every_row_has_a_ledger(
     places = [source.index(head) for head in heads]
     assert places == sorted(places)
     assert places[-1] < source.index("TOUCHES_L0B: tuple[Touch, ...]")
+    # 묶음마다 바로 위에 칸막이 주석 한 줄 — 이웃 묶음을 나란히 채워도 합칠 때 줄이 맞닿지 않는다.
+    lines = source.splitlines()
+    bundles = [
+        f"{name}: tuple[{kind}, ...]"
+        for kind, names in (
+            ("Touch", ("TOUCHES_L0B", "TOUCHES_L1", "TOUCHES_L2A", "TOUCHES_L3", "TOUCHES")),
+            ("Extra", ("EXTRA_L0A", "EXTRA_L1", "EXTRA_L2B", "EXTRA_L3", "EXTRA_BLOCKS")),
+        )
+        for name in names
+    ]
+    for bundle in bundles:
+        [at] = [index for index, line in enumerate(lines) if line.startswith(bundle)]
+        assert lines[at - 1].startswith("# "), bundle
 
 
 def test_marks_answers_the_empty_shape_for_now() -> None:

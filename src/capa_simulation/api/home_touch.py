@@ -289,15 +289,26 @@ def _bottleneck_month_roles(data: list[Mapping[str, Any]]) -> list[tuple[str, in
 # --------------------------------------------------------------------------- 카드 손질 차례 표
 # 함수 자리(위 갈래 머리) 뒤에 둔다 — 표가 부를 함수가 먼저 서야 한다. 갈래는 제 묶음 안에만
 # 카드마다 한 줄씩 단다(묶음 안 차례는 그 갈래가 정함). 이음 두 줄은 고치지 않는다 — 라벨 칸
-# 줄임(L0b)이 라벨 글 더하기(L1 · L3)보다 먼저, marks(L0a)가 새 덩이 맨 앞이다.
+# 줄임(L0b)이 라벨 글 더하기(L1 · L3)보다 먼저, marks(L0a)가 새 덩이 맨 앞이다. 묶음 사이 주석 한
+# 줄은 지우지 않는다 — 나란한 두 갈래가 이웃 묶음을 채워도 합칠 때 줄이 맞닿지 않게 하는 칸막이다.
+# 손질 묶음 L0b — 라벨 칸 200 · 띠 40
 TOUCHES_L0B: tuple[Touch, ...] = ()
+# 손질 묶음 L1 — 생산계획 LOB 덩이
 TOUCHES_L1: tuple[Touch, ...] = ()
+# 손질 묶음 L2a — 계획 세부수량 · 덤벨
 TOUCHES_L2A: tuple[Touch, ...] = ()
+# 손질 묶음 L3 — 주요공정 · 상세 B/N
 TOUCHES_L3: tuple[Touch, ...] = ()
+# 손질 이음(고치지 않음)
 TOUCHES: tuple[Touch, ...] = (*TOUCHES_L0B, *TOUCHES_L1, *TOUCHES_L2A, *TOUCHES_L3)
 
+# 새 덩이 묶음 L0a — marks(이음 맨 앞)
 EXTRA_L0A: tuple[Extra, ...] = ()
+# 새 덩이 묶음 L1 — 범례 · 생산계획 LOB 보기 · 제품 비중 범례
 EXTRA_L1: tuple[Extra, ...] = ()
+# 새 덩이 묶음 L2b — 요약
 EXTRA_L2B: tuple[Extra, ...] = ()
+# 새 덩이 묶음 L3 — 상세 B/N 접기
 EXTRA_L3: tuple[Extra, ...] = ()
+# 새 덩이 이음(고치지 않음)
 EXTRA_BLOCKS: tuple[Extra, ...] = (*EXTRA_L0A, *EXTRA_L1, *EXTRA_L2B, *EXTRA_L3)
