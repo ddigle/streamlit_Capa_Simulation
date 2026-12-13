@@ -147,6 +147,24 @@ describe('「Capa 요약」 글 표지 — 링크 낱말', () => {
     expect(view.container.querySelector('[data-arrived], [data-flash]')).toBeNull()
   })
 
+  it('키보드 초점으로 뜬 풍선은 누르면(Enter) 닫힌다 — 굴려 표지가 창 밖으로 나간 뒤 그 자리에 남지 않는다', () => {
+    const { view, calls } = screen(TEXT, SPANS)
+    const link = view.container.querySelector('.capa-summary-link') as HTMLButtonElement
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    act(() => link.focus())
+    const tip = document.getElementById(link.getAttribute('aria-describedby') ?? '') as HTMLElement
+    expect(tip.hidden).toBe(false)
+    fireEvent.click(link)
+    expect(tip.hidden).toBe(true)
+    expect(calls.months).toEqual([{ left: LINK.m * MONTH_WIDTH, behavior: 'smooth' }])
+    // 초점은 그대로 단추에 남아도 풍선은 다시 서지 않는다.
+    act(() => {
+      vi.advanceTimersByTime(TIP_DELAY_FALLBACK_MS * 2)
+    })
+    expect(document.activeElement).toBe(link)
+    expect(tip.hidden).toBe(true)
+  })
+
   it('움직임 줄이기면 곧바로 옮긴다 · 레일에 없는 구획이면 가로만', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
     const { view, calls } = screen(TEXT, { items: [{ ...LINK, section: 'nowhere' }] })

@@ -74,7 +74,11 @@ function SummaryLink(props: { item: SummaryLinkSpan; text: string; rail: readonl
         data-section={props.item.section}
         aria-describedby={tip.id}
         {...tip.handlers}
-        onClick={(event) => goToCell(event.currentTarget, props.item, props.rail, props.monthWidth)}
+        onClick={(event) => {
+          // 누르면(마우스 · Enter) 풍선을 먼저 닫는다 — 키보드 초점 풍선은 고정이 아니라 굴려도 따라 다시 재지 않아, 표지가 창 밖으로 나간 뒤 그 자리에 남는다.
+          tip.hide()
+          goToCell(event.currentTarget, props.item, props.rail, props.monthWidth)
+        }}
       >
         {month ? <strong>{month}</strong> : null}
         {props.text.slice(month.length)}
