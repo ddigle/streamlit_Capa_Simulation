@@ -282,6 +282,49 @@ def _held_links(
     return [item for item in made["items"] if item["kind"] == "link"]
 
 
+def test_a_cell_without_a_rate_is_skipped_for_the_next_section(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 공정 · 같은 달이라도 확보율이 빈 칸은 건너 다음 구획 칸으로 잇는다(빈 값 풍선을 세우지
+    않음)."""
+    held = _hold_context(monkeypatch)
+    blocks = home_blocks(seeded.scene.app)
+    [(specs, ctx)] = held
+    marks = blocks["home/marks"]
+    cols = list(marks["cols"])
+    at_m, at_process, at_rate = (cols.index(name) for name in ("m", "process", "rate"))
+    target = next(row for row in marks["bn"] if row[at_rate] is not None)
+    blank = [*target[:at_rate], None, *target[at_rate + 1 :]]
+    cell = (target[at_m], target[at_process])
+    others = [row for row in marks["key"] if (row[at_m], row[at_process]) != cell]
+    planted = {**marks, "key": [blank, *others]}
+    month = blocks["home/axis"]["month_labels"][target[at_m]]
+    [link] = _held_links(specs, ctx, planted, f"{month} {target[at_process]}")
+    assert (link["section"], link["m"], link["tip"]["rate"]) == (
+        "bottleneck",
+        target[at_m],
+        target[at_rate],
+    )
+
+
+def test_a_no_break_space_between_month_and_name_links_too(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """달과 이름 사이 빈칸은 줄 바꿈 없는 빈칸(NBSP)이어도 · 여럿이어도 잇는다 — 링크 글은 쓴 글
+    그대로."""
+    held = _hold_context(monkeypatch)
+    blocks = home_blocks(seeded.scene.app)
+    [(specs, ctx)] = held
+    note = seeded.note
+    month = note.months[1]
+    text = f"{month} {note.bn} 점검 · {month}  {note.bn}"
+    links = _held_links(specs, ctx, blocks["home/marks"], text)
+    assert [_piece(text, item) for item in links] == [
+        f"{month} {note.bn}",
+        f"{month}  {note.bn}",
+    ]
+
+
 def test_hangul_right_after_a_name_links_only_as_a_particle(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch
 ) -> None:
