@@ -38,7 +38,10 @@ SCREENS = sorted(path.stem for path in EDITS_DIR.glob("*.md"))
 
 
 def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
-    """짝 목록은 원문이 있는 화면에만 있고, 짝 표지 줄 수가 맞아 하나도 흘리지 않는다."""
+    """짝 목록은 원문이 있는 화면에만 있고, 짝 표지 줄 수가 맞아 하나도 흘리지 않는다. 짝 목록은
+    새 서버 쪽(`api/`)에 두고 지금 앱 원문 자리(`guides/`)에는 새 화면 몫을 두지 않는다."""
+    assert EDITS_DIR == ROOT / "src" / "capa_simulation" / "api" / "guide_react_edits"
+    assert not (GUIDES / "react").exists()
     assert SCREENS == ["space_status"]
     for screen in SCREENS:
         assert (GUIDES / f"{screen}.md").is_file()
