@@ -1,0 +1,81 @@
+// Purpose: HOME 「Capa 요약」 접힌 상자 몸통 — 사람이 쓴 공용 요약 글을 서버 표지 자리(home/summary_note.spans) 그대로 그린다. 링크 낱말(「26.12 Pre B/D」)은
+// 점선 밑줄 표지 · 올림 · 초점이면 그 칸 값 풍선 · 누름 · Enter 면 그 구획으로 세로 굴림 + 월 칸을 그 달로 가로 굴림만 한다(도착 깜빡임 · 테 빛 없음 — UI-NAV-02).
+// 글 · 자리 · 풍선 값은 모두 서버 덩이 그대로다(결정 4 — 공정 표시명 · 판정은 서버 몫). 자리는 코드 포인트 차례(서버 파이썬 글자 차례와 같음)라
+// 글을 Array.from 으로 갈라 자른다. 표지가 없으면 지금과 같은 DOM(글 한 덩이)이다.
+import type { ReactNode } from 'react'
+import { useTip, TipBubble } from '../../ui/Tip.tsx'
+import { landing, type RailItem } from '../../ui/SectionRail.tsx'
+import './summary.css'
+
+/** 풍선 값 — 확보율 · 판정(서버 판정 이름과 낱말) · 가용 · 소요(그림 풍선과 같은 꼴 「12.0대」). */
+export type SummaryTip = { rate: string | null; verdict: string | null; word: string | null; avail: string; need: string }
+/** 링크 자리 — 달 · 공정 표시명 · 이을 구획(오른쪽 차례 줄 키) · 달 칸 번호 · 풍선 값. */
+export type SummaryLinkSpan = { start: number; end: number; kind: 'link'; month: string; process: string; section: string; m: number; tip: SummaryTip }
+export type SummarySpan = SummaryLinkSpan | { start: number; end: number; kind: string }
+export type SummarySpans = { items: SummarySpan[] }
+
+function calm(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** 풍선 글 — 「26.12 · Pre B/D — 확보율 96% · 부족 · 가용 12.0대 · 소요 13.0대」(값이 없는 칸은 뺌). */
+export function summaryTipText(item: SummaryLinkSpan): string {
+  const parts = [item.tip.rate !== null ? `확보율 ${item.tip.rate}` : null, item.tip.word, `가용 ${item.tip.avail}`, `소요 ${item.tip.need}`]
+  return `${item.month} · ${item.process} — ${parts.filter(Boolean).join(' · ')}`
+}
+
+/** 누른 링크의 구획 · 달로 — 세로는 그 구획 머리를 붙는 구획 띠 밑(SectionRail.landing)으로, 가로는 달 칸 번호 × 칸 폭. */
+export function goToCell(from: HTMLElement, item: SummaryLinkSpan, rail: readonly RailItem[], monthWidth: number): void {
+  const behavior: ScrollBehavior = calm() ? 'auto' : 'smooth'
+  const months = from.closest('.capa-home')?.querySelector<HTMLElement>('[data-key=production_lob_month_scroll]')
+  months?.scrollTo({ left: item.m * monthWidth, behavior })
+  const row = rail.find((entry) => entry.key === item.section)
+  const box = from.closest<HTMLElement>('.capa-screen')
+  if (!row || !box) return
+  const root = from.closest('.capa-rail-frame') ?? document
+  const head = root.querySelector(row.target)
+  const mark = row.anchor ? root.querySelector(row.anchor) : head
+  if (!mark) return
+  const top = box.scrollTop + mark.getBoundingClientRect().top - box.getBoundingClientRect().top - landing(box, head)
+  box.scrollTo({ top: Math.max(0, top), behavior })
+}
+
+function SummaryLink(props: { item: SummaryLinkSpan; text: string; rail: readonly RailItem[]; monthWidth: number }) {
+  const tip = useTip('center')
+  return (
+    <>
+      <button
+        type="button"
+        className="capa-summary-link"
+        data-section={props.item.section}
+        aria-describedby={tip.id}
+        {...tip.handlers}
+        onClick={(event) => goToCell(event.currentTarget, props.item, props.rail, props.monthWidth)}
+      >
+        {props.text}
+      </button>
+      <TipBubble tip={tip} text={summaryTipText(props.item)} />
+    </>
+  )
+}
+
+export function SummaryNote(props: { text: string; spans?: SummarySpans | undefined; rail: readonly RailItem[]; monthWidth: number }) {
+  const items = [...(props.spans?.items ?? [])].sort((a, b) => a.start - b.start)
+  if (!items.length) return <div className="capa-summary-note">{props.text}</div>
+  const chars = Array.from(props.text)
+  const parts: ReactNode[] = []
+  let at = 0
+  for (const item of items) {
+    if (item.start < at || item.end <= item.start || item.end > chars.length) continue
+    if (item.start > at) parts.push(chars.slice(at, item.start).join(''))
+    const text = chars.slice(item.start, item.end).join('')
+    if (item.kind === 'link') {
+      parts.push(<SummaryLink key={item.start} item={item as SummaryLinkSpan} text={text} rail={props.rail} monthWidth={props.monthWidth} />)
+    } else {
+      parts.push(text)
+    }
+    at = item.end
+  }
+  if (at < chars.length) parts.push(chars.slice(at).join(''))
+  return <div className="capa-summary-note">{parts}</div>
+}

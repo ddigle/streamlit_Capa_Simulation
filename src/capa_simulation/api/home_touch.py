@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -283,6 +284,136 @@ def _bottleneck_month_roles(data: list[Mapping[str, Any]]) -> list[tuple[str, in
 
 
 # ---- L2b 요약 ----
+# 「Capa 요약」 글은 사람이 HOME 설정에서 쓴 공용 자유 글이다(`app_meta.global_summary_note`
+# — 리비전과 상관없이 하나). 글은 고치지 않고 표지 자리(글자 차례 — 파이썬 글자 = 코드
+# 포인트)만 싣는다.
+#
+# - 링크: 「YY.MM + 빈칸 + 공정 이름」. 공정 이름은 이 회차의 표시명(Proc Rename)과 원래 이름
+#   둘 다, 긴 이름 먼저(「Pre B/D」 ⊃ 「Pre」). 달은 이 회차 월 축의 계산 달만(과거 실적 ·
+#   연 합계 · 축 밖 달 · 「26년 12월」 같은 다른 꼴은 잇지 않음). 이을 칸은 marks 에서
+#   주요공정 → 상세 B/N → 생산계획 LOB 차례로 그 공정 · 그 달의 확보율 있는 칸이 처음 있는
+#   곳이고, 없으면 잇지 않는다. 풍선 값(확보율 · 판정 · 가용 · 소요)은 그 칸 그대로다(판정은
+#   marks 가 데이터로 정한 값).
+SUMMARY_LINK_ORDER: Final = (("key", "key_process"), ("bn", "bottleneck"), ("lob", "lob"))
+SUMMARY_VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
+_SUMMARY_MONTH: Final = re.compile(r"(?<![0-9.])[0-9]{2}\.(?:0[1-9]|1[0-2])(?![0-9]|\.[0-9])")
+_SUMMARY_GAP: Final = re.compile(r"[ \u00a0]+")
+
+
+def summary_spans(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    """「Capa 요약」 글의 표지 자리(`home/summary_note.spans`) — 글이 비면 덩이를 세우지 않는다
+    (`home/summary_note` 와 같은 조건). 자리는 시작 차례로 겹치지 않는다."""
+    note = str(ctx.done.summary_profile.note)
+    if not note.strip():
+        return None
+    items = _summary_links(note, ctx)
+    return {"items": sorted(items, key=lambda item: int(item["start"]))}
+
+
+def _summary_links(note: str, ctx: TouchContext) -> list[dict[str, Any]]:
+    from capa_simulation.services.month_columns import month_label
+
+    marks: Mapping[str, Any] = ctx.notes.get("marks") or {}
+    labels = [str(label) for label in ctx.done.month_labels]
+    calculated = {month_label(int(month)) for month in ctx.done.calculated_months}
+    names = _summary_names(ctx, marks)
+    out: list[dict[str, Any]] = []
+    for found in _SUMMARY_MONTH.finditer(note):
+        month = found.group(0)
+        gap = _SUMMARY_GAP.match(note, found.end())
+        if gap is None or month not in calculated or month not in labels:
+            continue
+        named = _summary_name_at(note, gap.end(), names)
+        if named is None:
+            continue
+        name, process = named
+        m = labels.index(month)
+        cell = _summary_cell(marks, m, process)
+        if cell is None:
+            continue
+        section, row = cell
+        out.append(
+            {
+                "start": found.start(),
+                "end": gap.end() + len(name),
+                "kind": "link",
+                "month": month,
+                "process": str(ctx.done.labels.label(process)),
+                "section": section,
+                "m": m,
+                "tip": _summary_tip(row, list(marks.get("cols") or [])),
+            }
+        )
+    return out
+
+
+def _summary_names(ctx: TouchContext, marks: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """찾을 공정 이름(글 → 원 공정), 긴 이름 먼저. 원 공정은 이 회차 확보율 표 · marks 칸의
+    공정이다. 표시명이 다른 공정의 원래 이름과 같으면 표시명 쪽이다(화면에 그 글로 보이는
+    공정)."""
+    originals: set[str] = set()
+    rates = ctx.done.securement_rate
+    if rates is not None and not rates.empty:
+        originals.update(str(value).strip() for value in rates["공정"].dropna().tolist())
+    cols = list(marks.get("cols") or [])
+    if "process" in cols:
+        at = cols.index("process")
+        for name, _section in SUMMARY_LINK_ORDER:
+            originals.update(str(row[at]) for row in marks.get(name) or [] if row[at])
+    originals.discard("")
+    found = {name: name for name in originals}
+    for name in originals:
+        shown = str(ctx.done.labels.label(name)).strip()
+        if shown:
+            found[shown] = name
+    return sorted(found.items(), key=lambda item: (-len(item[0]), item[0]))
+
+
+def _summary_name_at(note: str, at: int, names: list[tuple[str, str]]) -> tuple[str, str] | None:
+    """`at` 에서 시작하는 공정 이름(긴 것 먼저) — 이름 바로 뒤가 영문 · 숫자면 다른 낱말(오타
+    등)이다."""
+    for name, process in names:
+        end = at + len(name)
+        if not note.startswith(name, at):
+            continue
+        if end < len(note) and note[end].isascii() and note[end].isalnum():
+            continue
+        return name, process
+    return None
+
+
+def _summary_cell(marks: Mapping[str, Any], m: int, process: str) -> tuple[str, list[Any]] | None:
+    """이을 칸 — 주요공정 → 상세 B/N → 생산계획 LOB 차례로 그 달 · 그 공정의 확보율 있는 칸."""
+    cols = list(marks.get("cols") or [])
+    if not {"m", "process", "rate"} <= set(cols):
+        return None
+    at_m, at_process, at_rate = (cols.index(name) for name in ("m", "process", "rate"))
+    for name, section in SUMMARY_LINK_ORDER:
+        for row in marks.get(name) or []:
+            if row[at_m] == m and row[at_process] == process and row[at_rate] is not None:
+                return section, list(row)
+    return None
+
+
+def _summary_tip(row: list[Any], cols: list[str]) -> dict[str, Any]:
+    """풍선 값 — 확보율 · 판정은 marks 칸, 가용 · 소요는 그 칸 이동 정보(그림 풍선과 같은 꼴
+    「12.0대」)."""
+    from capa_simulation.components.home_figure_common import _format_equipment_count
+    from capa_simulation.process_detail_state import HOME_CELL_LINK_FIELDS
+
+    cell = dict(zip(cols, row, strict=False))
+    link = cell.get("link")
+    values: dict[str, Any] = {}
+    if isinstance(link, (list, tuple)) and len(link) == len(HOME_CELL_LINK_FIELDS):
+        values = dict(zip(HOME_CELL_LINK_FIELDS, link, strict=True))
+    verdict = cell.get("verdict")
+    return {
+        "rate": cell.get("rate"),
+        "verdict": verdict,
+        "word": SUMMARY_VERDICT_WORDS.get(str(verdict)),
+        "avail": _format_equipment_count(values.get("available")),
+        "need": _format_equipment_count(values.get("required")),
+    }
 
 
 # ---- L3 주요공정 · 상세 B/N ----
@@ -309,7 +440,7 @@ EXTRA_L0A: tuple[Extra, ...] = (Extra("hc-marks", "marks", home_marks.marks),)
 # 새 덩이 묶음 L1 — 범례 · 생산계획 LOB 보기 · 제품 비중 범례
 EXTRA_L1: tuple[Extra, ...] = ()
 # 새 덩이 묶음 L2b — 요약
-EXTRA_L2B: tuple[Extra, ...] = ()
+EXTRA_L2B: tuple[Extra, ...] = (Extra("hc-sum-ga", "summary_note.spans", summary_spans),)
 # 새 덩이 묶음 L3 — 상세 B/N 접기
 EXTRA_L3: tuple[Extra, ...] = ()
 # 새 덩이 이음(고치지 않음)

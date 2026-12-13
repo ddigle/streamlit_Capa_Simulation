@@ -1,0 +1,168 @@
+// Purpose: 시험 — HOME 「Capa 요약」 글 표지(SummaryNote): 링크 낱말은 점선 밑줄 단추 · 올리면 그 칸 값 풍선 · 누르면 월 칸 가로 자리 = 달 칸 번호 × 칸 폭 · 세로는 SectionRail.landing 자리, 표지가 없으면 지금 DOM 그대로.
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { landing } from '../../ui/SectionRail.tsx'
+import { TIP_DELAY_FALLBACK_MS } from '../../ui/Tip.tsx'
+import { homeRail } from './rail.ts'
+import { SummaryNote, type SummaryLinkSpan, type SummarySpans } from './SummaryNote.tsx'
+import type { Sections } from './types.ts'
+
+vi.mock('../../ui/SectionRail.tsx', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../ui/SectionRail.tsx')>()
+  return { ...real, landing: vi.fn<typeof real.landing>(real.landing) }
+})
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const CSS = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/summary.css`, 'utf8')
+
+function rule(css: string, selector: string): Record<string, string> {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const out: Record<string, string> = {}
+  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!(match[1] ?? '').split(',').map((part) => part.trim()).includes(selector)) continue
+    for (const line of (match[2] ?? '').split(';')) {
+      const at = line.indexOf(':')
+      if (at >= 0) out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+    }
+  }
+  return out
+}
+
+const SECTIONS: Sections = { lob: 'Capa LOB 현황', plan_detail: '계획 세부수량', key_process: '주요공정 확보율', bottleneck: '상세 B/N 공정', bottleneck_mark: null }
+const RAIL = homeRail(SECTIONS)
+const MONTH_WIDTH = 100
+const TEXT = '26.12 Pre B/D 점검 · 나머지 글'
+const LINK: SummaryLinkSpan = {
+  start: 0,
+  end: 13,
+  kind: 'link',
+  month: '26.12',
+  process: 'Pre B/D',
+  section: 'key_process',
+  m: 3,
+  tip: { rate: '96%', verdict: 'shortage', word: '부족', avail: '12.0대', need: '12.5대' },
+}
+const SPANS: SummarySpans = { items: [LINK] }
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(Date.now() + 7_200_000)
+  vi.mocked(landing).mockClear()
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+/** 본문 그릇(.capa-screen) · 레일 틀 · HOME 판(월 칸 상자 · 구획 머리 줄 · 짝 빈 칸)을 세우고 그 안에 요약 글을 그린다. */
+function screen(text: string, spans: SummarySpans | undefined) {
+  const view = render(
+    <div className="capa-screen">
+      <div className="capa-rail-frame">
+        <div className="capa-home">
+          <SummaryNote text={text} spans={spans} rail={RAIL} monthWidth={MONTH_WIDTH} />
+          <div data-key="production_lob_month_scroll" />
+          <div data-key="key_process_title_row" />
+          <div data-key="key_process_title_spacer" />
+        </div>
+      </div>
+    </div>,
+  )
+  const box = view.container.querySelector('.capa-screen') as HTMLElement
+  const months = view.container.querySelector('[data-key=production_lob_month_scroll]') as HTMLElement
+  const spacer = view.container.querySelector('[data-key=key_process_title_spacer]') as HTMLElement
+  const calls = { box: [] as ScrollToOptions[], months: [] as ScrollToOptions[] }
+  box.scrollTo = ((options: ScrollToOptions) => {
+    calls.box.push(options)
+  }) as typeof box.scrollTo
+  months.scrollTo = ((options: ScrollToOptions) => {
+    calls.months.push(options)
+    months.scrollLeft = options.left ?? months.scrollLeft
+  }) as typeof months.scrollTo
+  return { view, box, months, spacer, calls }
+}
+
+/** 글 칸의 보이는 글(숨은 풍선 글 뺌). */
+function shownText(note: Element): string {
+  const copy = note.cloneNode(true) as Element
+  copy.querySelectorAll('[role=tooltip]').forEach((tip) => tip.remove())
+  return copy.textContent ?? ''
+}
+
+describe('「Capa 요약」 글 표지 — 링크 낱말', () => {
+  it('표지가 없으면(덩이 없음 · 빈 목록) 지금 DOM 그대로 — 글 한 덩이', () => {
+    const now = render(<div className="capa-summary-note">{TEXT}</div>).container.innerHTML
+    cleanup()
+    for (const spans of [undefined, { items: [] }]) {
+      const view = render(<SummaryNote text={TEXT} spans={spans} rail={RAIL} monthWidth={MONTH_WIDTH} />)
+      expect(view.container.innerHTML).toBe(now)
+      cleanup()
+    }
+  })
+
+  it('링크 낱말은 글 그대로 단추에 점선 밑줄 표지 — 나머지 글은 그대로', () => {
+    const { view } = screen(TEXT, SPANS)
+    const note = view.container.querySelector('.capa-summary-note') as HTMLElement
+    const link = note.querySelector('button.capa-summary-link') as HTMLButtonElement
+    expect(link.type).toBe('button')
+    expect(link.textContent).toBe('26.12 Pre B/D')
+    expect(shownText(note)).toBe(TEXT)
+    expect(rule(CSS, '.capa-summary-link')['text-decoration']).toBe('underline dotted var(--capa-text-muted)')
+    expect(rule(CSS, '.capa-summary-link').font).toBe('inherit')
+  })
+
+  it('올리면 공용 풍선에 그 칸 값 — 「달 · 공정 — 확보율 · 판정 · 가용 · 소요」', () => {
+    const { view } = screen(TEXT, SPANS)
+    const link = view.container.querySelector('.capa-summary-link') as HTMLButtonElement
+    fireEvent.pointerEnter(link, { pointerType: 'mouse' })
+    act(() => {
+      vi.advanceTimersByTime(TIP_DELAY_FALLBACK_MS)
+    })
+    const tip = document.getElementById(link.getAttribute('aria-describedby') ?? '') as HTMLElement
+    expect(tip.classList.contains('capa-tip')).toBe(true)
+    expect(tip.hidden).toBe(false)
+    expect(tip.textContent).toBe('26.12 · Pre B/D — 확보율 96% · 부족 · 가용 12.0대 · 소요 12.5대')
+  })
+
+  it('누르면 월 칸 가로 자리 = 달 칸 번호 × 칸 폭, 세로는 구획 짝 빈 칸을 landing 자리로 — 굴림만(깜빡임 · 테 없음)', () => {
+    const { view, box, months, spacer, calls } = screen(TEXT, SPANS)
+    Object.defineProperty(box, 'scrollTop', { configurable: true, value: 100 })
+    box.getBoundingClientRect = () => ({ top: 50 }) as DOMRect
+    spacer.getBoundingClientRect = () => ({ top: 500 }) as DOMRect
+    vi.mocked(landing).mockReturnValueOnce(33)
+    const link = view.container.querySelector('.capa-summary-link') as HTMLButtonElement
+    fireEvent.click(link)
+    expect(calls.months).toEqual([{ left: LINK.m * MONTH_WIDTH, behavior: 'smooth' }])
+    expect(months.scrollLeft).toBe(300)
+    const head = view.container.querySelector('[data-key=key_process_title_row]')
+    expect(vi.mocked(landing)).toHaveBeenCalledWith(box, head)
+    expect(calls.box).toEqual([{ top: 100 + 500 - 50 - 33, behavior: 'smooth' }])
+    // 도착 표지 없음 — 누른 뒤에도 판 DOM 에 새 칸 · 속성이 서지 않는다.
+    expect(view.container.querySelector('[data-arrived], [data-flash]')).toBeNull()
+  })
+
+  it('움직임 줄이기면 곧바로 옮긴다 · 레일에 없는 구획이면 가로만', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
+    const { view, calls } = screen(TEXT, { items: [{ ...LINK, section: 'nowhere' }] })
+    fireEvent.click(view.container.querySelector('.capa-summary-link') as HTMLButtonElement)
+    expect(calls.months).toEqual([{ left: 300, behavior: 'auto' }])
+    expect(calls.box).toEqual([])
+  })
+
+  it('자리는 코드 포인트 차례 — 앞에 이모지가 있어도 링크 글이 맞고, 어긋난 자리는 건너뛰어 글을 잃지 않는다', () => {
+    const text = `🙂 ${TEXT}`
+    const { view } = screen(text, {
+      items: [
+        { ...LINK, start: 2, end: 15 },
+        { ...LINK, start: 10, end: 20 },
+        { ...LINK, start: 30, end: 90 },
+      ],
+    })
+    const note = view.container.querySelector('.capa-summary-note') as HTMLElement
+    const links = [...note.querySelectorAll('.capa-summary-link')].map((link) => link.textContent)
+    expect(links).toEqual(['26.12 Pre B/D'])
+    expect(shownText(note)).toBe(text)
+  })
+})
