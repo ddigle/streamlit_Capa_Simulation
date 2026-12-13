@@ -97,7 +97,7 @@ export function Modal(props: {
           {props.title}
         </h2>
         <button type="button" className="capa-button" aria-label="닫기" onClick={props.onClose}>
-          ×
+          <Icon name="close" />
         </button>
       </header>
       <div className="capa-dialog-body">{props.open ? props.children : null}</div>

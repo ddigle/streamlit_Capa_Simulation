@@ -69,7 +69,7 @@ export function StepDialog(props: {
       <header className="capa-dialog-head">
         <h2 id={titleId}>{texts.title}</h2>
         <button type="button" className="capa-button" aria-label="닫기" onClick={props.onClose}>
-          ×
+          <Icon name="close" />
         </button>
       </header>
       <div className="capa-dialog-body capa-step-body">

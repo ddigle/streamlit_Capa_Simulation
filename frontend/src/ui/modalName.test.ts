@@ -1,4 +1,4 @@
-// Purpose: 팝업 이름 · 닫기 한 길 소스 훑기(M1 4-5) — 제목이 보이는 팝업(<dialog>)은 이름을 그 제목에서 읽고(aria-labelledby, aria-label 없음), 닫기 이름은 영어 「Close」 가 아니다.
+// Purpose: 팝업 이름 · 닫기 한 길 소스 훑기(M1 4-5) — 제목이 보이는 팝업(<dialog>)은 이름을 그 제목에서 읽고(aria-labelledby, aria-label 없음), 닫기 단추는 글자 「×」 가 아니라 그림이며, 닫기 이름은 영어 「Close」 가 아니다.
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
@@ -72,7 +72,9 @@ describe('팝업 이름 · 닫기 한 길', () => {
     for (const name of UNTITLED) expect(dialogTags(code(name)).length).toBeGreaterThan(0)
   })
 
-  it('팝업 닫기 이름은 「Close」 가 아니다', () => {
+  it('팝업 닫기 단추는 글자 「×」 가 아니라 그림이고, 닫기 이름은 「Close」 가 아니다', () => {
+    const titled = sources().filter((name) => !UNTITLED.has(name) && dialogTags(code(name)).length > 0)
+    expect(titled.filter((name) => />\s*[×✕]\s*<\/button>/.test(code(name)))).toEqual([])
     expect(sources().filter((name) => /aria-label=["'{`]*Close["'`}]/.test(code(name)))).toEqual([])
   })
 })
