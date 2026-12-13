@@ -9,6 +9,20 @@ import { MODAL_PROPS, useModal, usePopoverDismiss } from '../../ui/modal.ts'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { dragPasteSize, loadPasteSize, PASTE_HANDLE_LABEL, PASTE_KEY_STEP, pasteSizer, savePasteSize, type Axes, type PasteSize } from './pasteSize.ts'
 
+/** 단추 글 — `cut` 은 좁은 작업 면에서 걷는 몫(목업 꼴 「CSV<걷음 다운로드>」 · 「<걷음 Excel >붙여넣기」 — admin.css 좁은 꼴). 글은 늘
+ *  이름 전체라 알림 탭 길 · 찾기는 그대로이고, 읽기 이름은 부르는 쪽이 aria-label 로 이름 전체를 둔다. */
+function ButtonLabel(props: { label: string; cut?: string | undefined }) {
+  const at = props.cut ? props.label.indexOf(props.cut) : -1
+  if (!props.cut || at < 0) return <span>{props.label}</span>
+  return (
+    <span>
+      {props.label.slice(0, at)}
+      <span className="adm-cut">{props.cut}</span>
+      {props.label.slice(at + props.cut.length)}
+    </span>
+  )
+}
+
 export function Button(props: {
   label: string
   icon?: string
@@ -18,6 +32,8 @@ export function Button(props: {
   onClick?: () => void
   name?: string
   type?: 'button' | 'submit'
+  /** 좁은 작업 면에서 걷는 글 몫 — 원래 이름은 읽기 이름 · 브라우저 풍선(title)에 남는다(UI-LAY-11 줄이는 차례 · UI-TXT-02). */
+  cut?: string
 }) {
   const button = (
     <button
@@ -27,10 +43,11 @@ export function Button(props: {
       data-key={props.name}
       disabled={props.disabled}
       aria-label={props.label}
+      title={props.cut ? props.label : undefined}
       onClick={props.onClick}
     >
       {props.icon ? <Icon name={props.icon} /> : null}
-      <span>{props.label}</span>
+      <ButtonLabel label={props.label} cut={props.cut} />
     </button>
   )
   // 단추 풍선(지금 st.button(help=)) — 공용 풍선 부품. 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받아 까닭을 연다(UI-INP-07).
@@ -42,11 +59,19 @@ export function Button(props: {
   )
 }
 
-export function LinkButton(props: { label: string; icon?: string; href: string; help?: string; name?: string }) {
+export function LinkButton(props: { label: string; icon?: string; href: string; help?: string; name?: string; cut?: string }) {
   const link = (
-    <a className="adm-button" data-kind="secondary" data-key={props.name} href={props.href} download>
+    <a
+      className="adm-button"
+      data-kind="secondary"
+      data-key={props.name}
+      href={props.href}
+      download
+      aria-label={props.cut ? props.label : undefined}
+      title={props.cut ? props.label : undefined}
+    >
       {props.icon ? <Icon name={props.icon} /> : null}
-      <span>{props.label}</span>
+      <ButtonLabel label={props.label} cut={props.cut} />
     </a>
   )
   // 내려받기 단추 풍선(지금 st.download_button(help=)) — 공용 풍선 부품.
@@ -424,7 +449,12 @@ export function HeadingRow(props: {
           {props.title}
           <Help text={props.help} />
         </h4>
-        {props.caption ? <span className="adm-caption adm-version">{props.caption}</span> : null}
+        {props.caption ? (
+          // 좁은 작업 면에서는 한 줄 말줄임 — 전체 글은 브라우저 풍선(admin.css 좁은 꼴).
+          <span className="adm-caption adm-version" title={props.caption}>
+            {props.caption}
+          </span>
+        ) : null}
         {props.mark ? (
           <span className="adm-caption adm-mark">
             {props.mark.text}

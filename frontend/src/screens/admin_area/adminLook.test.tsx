@@ -9,8 +9,9 @@ const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(p
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
 const CSS = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/admin.css`, 'utf8')
 
-function rule(selector: string): Record<string, string> {
-  const text = CSS.replace(/\/\*[\s\S]*?\*\//g, '')
+/** 선택자 하나가 든 규칙들의 선언 — `source` 를 주면 그 글 안만(좁은 작업 면 @container 앞 = 넓은 꼴 값). */
+function rule(selector: string, source: string = CSS): Record<string, string> {
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, '')
   const out: Record<string, string> = {}
   for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!(match[1] ?? '').split(',').map((part) => part.trim()).includes(selector)) continue
@@ -77,7 +78,8 @@ describe('Admin Proc Rename · 표시순서 틀 — 지금 st.form · ACTION_ROW
     expect(wide).toMatch(/\.adm-edit-tools \{\s*position: absolute;\s*top: 1rem;\s*right: calc\(1rem \+ 120px\);/)
     expect(narrow).toMatch(/\.adm-edit-tools \{\s*position: static;/)
     expect(narrow).toMatch(/\.adm-save-row\[data-room='tools'\] \{\s*padding-right: 120px;/)
-    expect(rule('.adm-heading-row-scope .adm-select').width).toBe('240px')
+    // 넓은 작업 면은 지금 SCOPE_PICKER_WIDTH 240 — 좁은 작업 면(@container adm-work)의 180 은 아래 시험이 본다.
+    expect(rule('.adm-heading-row-scope .adm-select', CSS.slice(0, CSS.indexOf('@container adm-work'))).width).toBe('240px')
     expect(CSS).toContain('max-width: calc(100% - 512px);')
     expect(rule('.adm-select:not(.adm-select-multi)').height).toBe('35px')
     expect(rule('.adm-popover-body').width).toBe('280px')
@@ -87,5 +89,16 @@ describe('Admin Proc Rename · 표시순서 틀 — 지금 st.form · ACTION_ROW
     expect(rule(".adm-button[data-kind='primary']:disabled").background).toBe('transparent')
     expect(rule(".adm-button[data-kind='primary']:disabled").color).toBe('color-mix(in srgb, var(--st-text-color) 40%, transparent)')
     expect(rule(".adm-button[data-kind='primary']:disabled").opacity).toBe('1')
+  })
+
+  it('좁은 작업 면(1360 창 아래 — 목업 꼴)은 이름 붙은 잣대(adm-work)로 묻는다: 단추 글 걷는 몫 · 판 글 말줄임 · 고르기 180 · 저장 줄 14.5rem + 120', () => {
+    expect(rule('.adm-work').container).toBe('adm-work / inline-size')
+    const at = CSS.indexOf('@container adm-work (max-width: 879.98px)')
+    expect(at).toBeGreaterThan(0)
+    const narrow = CSS.slice(at)
+    expect(rule('.adm-cut', narrow).display).toBe('none')
+    expect(rule('.adm-heading-box > .adm-version', narrow)['text-overflow']).toBe('ellipsis')
+    expect(rule('.adm-heading-row-scope .adm-select', narrow).width).toBe('180px')
+    expect(narrow).toMatch(/\.adm-save-row\[data-room='tools'\] \{\s*padding-right: calc\(14\.5rem \+ 120px\);/)
   })
 })
