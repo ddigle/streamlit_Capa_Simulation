@@ -4598,7 +4598,9 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     for name in ("일하는 면 창 끝", "작업 면 위 부가 줄", "구획 차례 폭"):
         assert "UI-" in rows[name], name
     assert "아래 틈 24px, 최소 360px" in rows["일하는 면 창 끝"]
-    assert "펼침 152px · 접힘 28px" in rows["구획 차례 폭"] and "끌기 140" not in rows["구획 차례 폭"]
+    assert (
+        "펼침 152px · 접힘 28px" in rows["구획 차례 폭"] and "끌기 140" not in rows["구획 차례 폭"]
+    )
     for name in ("간격 계단", "단추 높이 세 단계", "옆 패널 폭 상한"):
         assert "D1-DIR" in rows[name] and "다시 고름 뒤" not in rows[name], name
     assert "D6-C2" in rows["Space 저장 줄"] and "짓기 전" not in rows["Space 저장 줄"]
@@ -4621,8 +4623,9 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     assert "186,486 → 186,603" in v160
 
 
-# 6-50 S3-BULK 권장대로 열여덟 → v1.60 에서 들어간 규칙(H-LINES ① 가)과 그 줄 문장에만 있는 낱말(고치기
-# 전 규칙 글에는 없음 — 문장을 지우거나 되돌리면 빨강). MUST 인 자리에는 「되도록」 이 붙는다.
+# 6-50 S3-BULK 권장대로 열여덟 → v1.60 에서 들어간 규칙(H-LINES ① 가)과 그 줄 문장에만 있는
+# 낱말(고치기 전 규칙 글에는 없음 — 문장을 지우거나 되돌리면 빨강). MUST 인 자리에는 「되도록」 이
+# 붙는다.
 V160_NEW_SCREEN_LINES = {
     "G-01": ("UI-LAY-08", "새 화면 틀은 머리 띠"),
     "G-02": ("UI-LAY-15", "저장 줄 부품은 하나다"),
@@ -4649,8 +4652,8 @@ def test_the_eighteen_new_screen_lines_join_the_rules_in_v1_60() -> None:
     """v1.60 — 구성 규칙 · 판단 원칙 보드에서 권장대로 받고 6-50 에 글째 미뤄 둔 새 화면 갈래
     열여덟이 디자인 방향 · 작업 면 보드 H-LINES ① 가(앞 승인 안)로 맞는 규칙에 「새 화면은 …」
     글로 든다.
-    규칙 글에 그 줄 문장의 낱말이 있고 근거 칸은 그 줄 번호를 대며, MUST 인 자리에는 「되도록」 이 붙어
-    MUST 를 물려받지 않는다(MUST 가 이미 말한 마디는 다시 적지 않는다 — 6-51 ⑨).
+    규칙 글에 그 줄 문장의 낱말이 있고 근거 칸은 그 줄 번호를 대며, MUST 인 자리에는 「되도록」 이
+    붙어 MUST 를 물려받지 않는다(MUST 가 이미 말한 마디는 다시 적지 않는다 — 6-51 ⑨).
     7-3 의 「다음 판에 넣는다」 꼬리는 걷히고, 6-50 S3-BULK 줄은 v1.60 을 가리킨다."""
     document = _text()
     rules = {rule.id: rule for rule in _rules()}

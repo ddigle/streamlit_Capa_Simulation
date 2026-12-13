@@ -1680,8 +1680,9 @@ def alerts(source: calc_entry.CalcSource, done: HomeComputed) -> list[dict[str, 
     return [_paged(hm02), _paged(hm04)]
 
 
-# LOB 판 머리 줄(그림 맨 윗줄 「구분 · 달」) 글 · 글 크기 — `home_lob_figures` 표 첫 줄과 같은 값. 화면은 판을 내렸을 때 이 글로
-# 머리 줄을 위에 다시 세운다(보드 답 D3-FIT 줄 1 · D3-BULK 줄 1 — 그림 안 머리는 붙일 수 없다).
+# LOB 판 머리 줄(그림 맨 윗줄 「구분 · 달」) 글 · 글 크기 — `home_lob_figures` 표 첫 줄과 같은 값.
+# 화면은 판을 내렸을 때 이 글로 머리 줄을 위에 다시 세운다(보드 답 D3-FIT 줄 1 · D3-BULK 줄 1 —
+# 그림 안 머리는 붙일 수 없다).
 LOB_HEAD_LABEL: Final = "구분"
 LOB_HEAD_FONT_PX: Final = 21
 
