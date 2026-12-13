@@ -290,7 +290,8 @@ _X_AXIS_KEY: Final = re.compile(r"xaxis\d*")
 def fit_labels(spec: Spec, ctx: TouchContext, *, block: str) -> Spec:
     """라벨 그림 `block` 을 라벨 칸 `ctx.label_width` 에 맞춘 새 사전.
 
-    - `lob.labels`: 제품별 비중 범례 이름을 끝을 남겨 다시 줄인다(`fit_legend_names`).
+    - `lob.labels`: 제품별 비중 범례 이름을 다시 줄인다 — 접힌 이름은 끝 남김(`fit_legend_names`),
+      부품을 가른 이름표는 그림 함수의 부품 이름표 규칙(`_fit_part_label`)을 이 폭으로.
     - `plan_detail.labels`: 분류 칸 글 trace · 넘치는 칸 풍선 · 「현재만 · 비교만」 알약 자리를 그
       폭으로 다시 짓는다(`plan_label_traces`).
     - `key_process.labels`: 공정 이름을 그 폭으로 다시 줄인다(`key_process_name_markup`).
@@ -325,8 +326,8 @@ def legend_name_budget_units(width: float) -> float:
 
 
 def fit_legend_names(names: Sequence[str], unit_budget: float) -> list[str]:
-    """한 범례의 이름들을 폭 예산(`_text_width_units` 단위)에 맞춘다 — 끝을 남긴다(여쭘 4 답 전
-    기본).
+    """한 범례의 접힌 이름들(부품을 가르지 않은 제품 — 가른 이름표는 `_fit_part_label`)을 폭
+    예산(`_text_width_units` 단위)에 맞춘다 — 끝을 남긴다(여쭘 4 답 전 기본).
 
     들면 그대로, 넘으면 앞을 말줄임 하나로 바꾸고 끝을 남긴다(「…O-H12A」 — 부품 이름표의 끝 남김
     꼴). 앞을 남기면 끝 글자만 다른 이름(「DEMO-H12A · H12B」)이 같은 글이 된다. 끝을 남겨도 겹친
@@ -407,8 +408,15 @@ def _common_suffix(left: str, right: str) -> int:
 def _fit_lob_labels(spec: Spec, ctx: TouchContext) -> Spec:
     """범례 칸 이름만 다시 줄인다 — 색 네모 · 자리(종이 좌표 비율이라 폭을 따라감)는 그대로. 온전한
     이름은 그 주석의 `hovertext`(줄였을 때) · 글(그대로일 때)이다
-    (`home_lob_figures._product_share_label_annotations`)."""
+    (`home_lob_figures._product_share_label_annotations`).
+
+    부품을 가른 제품의 이름표(「제품 (부품)」 · 과거 달 「제품 (-)」)는 그림 함수와 같은 부품 이름표
+    규칙(`_fit_part_label` — 부품을 남기고 제품을 줄임 · 함께 그리는 형제 부품을 넘김)을 이 폭
+    예산으로 쓴다. 제품 · 부품은 이름표 글을 가르지 않고 계산 결과의 도넛 칸(`product_share_cells`)
+    에서 읽는다. 접힌 이름만 끝 남김(`fit_legend_names`)이다."""
+    from capa_simulation.components.home_figure_common import _fit_part_label, _text_width_units
     from capa_simulation.components.home_lob_figures import PRODUCT_SHARE_LEGEND_FONT_SIZE_PX
+    from capa_simulation.services.product_parts import PART_NOT_SPLIT
 
     layout = spec.get("layout") or {}
     annotations = list(layout.get("annotations") or [])
@@ -419,9 +427,36 @@ def _fit_lob_labels(spec: Spec, ctx: TouchContext) -> Spec:
         if match is None or font.get("size") != PRODUCT_SHARE_LEGEND_FONT_SIZE_PX:
             continue
         entries.append((index, match.group(1), str(annotation.get("hovertext") or match.group(2))))
-    fitted = fit_legend_names(
-        [name for _, _, name in entries], legend_name_budget_units(ctx.label_width)
-    )
+    budget = legend_name_budget_units(ctx.label_width)
+    cells = ctx.frames.lob().product_share_cells if entries else {}
+    parts = {
+        piece.product: (piece.base_product or piece.product, piece.part)
+        for cell in cells.values()
+        for piece in cell.slices
+    }
+    labels = [parts.get(name, (name, PART_NOT_SPLIT)) for _, _, name in entries]
+    shown_parts: dict[str, set[str]] = {}
+    for base_product, part in labels:
+        if part != PART_NOT_SPLIT:
+            shown_parts.setdefault(base_product, set()).add(part)
+    folded = [
+        name
+        for (_, _, name), (_, part) in zip(entries, labels, strict=True)
+        if part == PART_NOT_SPLIT
+    ]
+    folded_fits = iter(fit_legend_names(folded, budget))
+    fitted = [
+        next(folded_fits)
+        if part == PART_NOT_SPLIT
+        else _fit_part_label(
+            base_product,
+            part,
+            budget,
+            _text_width_units,
+            siblings=shown_parts.get(base_product, ()),
+        )
+        for base_product, part in labels
+    ]
     for (index, swatch, name), text in zip(entries, fitted, strict=True):
         annotation = {key: value for key, value in annotations[index].items() if key != "hovertext"}
         annotation["text"] = f"{swatch}{text}"

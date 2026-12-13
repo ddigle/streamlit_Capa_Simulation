@@ -5,21 +5,25 @@
 - **맞대기(oracle)**: 시험 안에서만 라벨 칸 상수를 이름으로 들여온 모듈마다 200 으로 바꾸고
   (import 때 셈해 둔 풍선 줄 폭도 같은 차로) 손질 표를 비워 지은 그림(「200 그림」)과, 260 그림을
   손질한 응답을 맞댄다 — 라벨 그림 넷이 사전째 같다. 갈리는 곳은 제품별 비중 범례 글 하나다(200
-  그림 함수도 앞을 남겨 「DEMO PRODU…」 둘이 같아진다 — 새 HOME 은 끝을 남김, 여쭘 4 답 전 기본).
-  그 글만 비우고 맞대고 범례는 따로 단언한다.
+  그림 함수도 앞을 남겨 「DEMO PRODU…」 둘이 같아진다 — 새 HOME 은 접힌 이름의 끝을 남김, 여쭘 4 답
+  전 기본). 접힌 이름 글만 비우고 맞대고(부품을 가른 이름표는 그림 함수의 부품 이름표 규칙 그대로라
+  비우지 않음) 범례는 따로 단언한다.
 - 서버 코드에서 상수를 바꾸는 길은 쓰지 않는다(프로세스 공용 칸 — 다른 화면 요청에 샌다).
 - 응답 길(질의 꼴 · 상세 계획 · 어둠 · 두 부품 공식버전 · 주요공정 프리셋)과 그림 함수 길(표본이
   세우지 못하는 긴 이름 · 부품 · 알약 줄 · 긴 공정 이름)에서 맞댄다.
 - 같은 폭(260)으로 손질하면 받은 그림 그대로다 — 손질이 지금 그림 함수의 셈을 같은 차례로 따른다.
 - **허용 밖 바뀜 0**: 이 카드 줄만 뺀 응답(`specs_without`)과 손질 응답의 바뀐 경로가 덩이마다 허용
-  목록 안이고, 라벨 그림 밖 덩이는 바뀌지 않는다.
+  목록 안이고, 라벨 그림 밖 덩이는 바뀌지 않는다. 계획 세부수량 trace 는 경로가 아니라 trace 로
+  본다 — 분류 칸 글 trace 는 칸 자리(글 · 자리 · 자르는 축)만, 풍선 막대는 풍선 칸만 바뀌고, 그 밖
+  trace 는 차례까지 그대로다.
 """
 
 from __future__ import annotations
 
 import html
+import json
 import sys
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import date
@@ -57,7 +61,9 @@ from capa_simulation.components import (
 )
 from capa_simulation.components.home_figure_common import _fit_part_label, _text_width_units
 from capa_simulation.components.process_labels import ProcessLabels
+from capa_simulation.design import tokens
 from capa_simulation.services.product_parts import PART_NOT_SPLIT
+from capa_simulation.services.product_share import ProductShareCell, ProductShareSlice
 from capa_simulation.services.securement_threshold import SecurementThresholds
 
 LEDGER = "hc-frame-na"
@@ -72,19 +78,24 @@ PATCHED: tuple[ModuleType, ...] = (
     home_key_process_figures,
 )
 # 손질 응답에서 허용한 바뀜(`changed_paths` 경로 glob). 계획 세부수량은 글 trace 를 폭에 맞춰
-# 다시 지어(자르는 축 · 풍선 막대가 늘고 줆) trace 목록 · x 축 칸이 통째로 바뀔 수 있다 — 그 안은
-# 맞대기가 사전째 본다.
+# 다시 지어(자르는 축 · 풍선 막대가 늘고 줆) trace 수가 바뀔 수 있어 trace 는 경로 대신
+# `_assert_only_label_cells_moved` 가 보고, 여기는 layout 만이다(자르는 x 축 칸 · 풍선 막대 바탕 ·
+# 알약 자리).
 ALLOWED: Mapping[str, tuple[str, ...]] = {
     "lob.labels": ("layout.annotations[*].text", "layout.annotations[*].hovertext"),
     "plan_detail.labels": (
-        "data",
-        "data[*]",
         "layout.xaxis*",
         "layout.plot_bgcolor",
         "layout.annotations[*].x",
     ),
     "key_process.labels": ("layout.annotations[*].text",),
     "bottleneck.labels": (),
+}
+# 계획 세부수량 라벨 trace 가운데 폭을 따라 바뀌어도 되는 칸 — 글 trace(`table_text_layer`)는 칸
+# 글 · 자리 · 자르는 축(칸 경계에서 자를지), 풍선 막대는 풍선 글 · 막대 자리 · 축.
+PLAN_CELL_FIELDS: Mapping[str, frozenset[str]] = {
+    "scatter": frozenset({"text", "x", "y", "xaxis", "cliponaxis"}),
+    "bar": frozenset({"hovertext", "base", "x", "y", "xaxis"}),
 }
 LONG_PROCESS = "DEMO 아주 긴 이름의 주요공정 Compression Mold Line"
 
@@ -161,38 +172,100 @@ def _legend_entries(spec: Mapping[str, Any]) -> list[tuple[int, str, str]]:
     return found
 
 
-def _without_legend_names(spec: Mapping[str, Any]) -> dict[str, Any]:
-    """범례 이름 글만 비운 사본(맞대기가 갈리는 한 곳)."""
+def _full_legend_name(spec: Mapping[str, Any], index: int, text: str) -> str:
+    return str(spec["layout"]["annotations"][index].get("hovertext") or text)
+
+
+def _without_legend_names(
+    spec: Mapping[str, Any], split: Collection[str] = frozenset()
+) -> dict[str, Any]:
+    """접힌 범례 이름 글만 비운 사본(맞대기가 갈리는 한 곳). `split`(부품을 가른 이름표)은 그림
+    함수의 부품 이름표 규칙 그대로라 비우지 않는다."""
     layout = dict(spec["layout"])
     annotations = [dict(note) for note in layout.get("annotations") or []]
-    for index, swatch, _ in _legend_entries(spec):
-        annotations[index]["text"] = swatch
+    for index, swatch, text in _legend_entries(spec):
+        if _full_legend_name(spec, index, text) not in split:
+            annotations[index]["text"] = swatch
     layout["annotations"] = annotations
     return {**spec, "layout": layout}
 
 
-def _assert_matches_the_oracle(touched: Mapping[str, Any], oracle: Mapping[str, Any]) -> None:
+def _split_part_names(app: Any, query: str, monkeypatch: pytest.MonkeyPatch) -> frozenset[str]:
+    """그 응답 도넛 칸에서 부품을 가른 이름표(과거 달 「제품 (-)」 포함)."""
+    ctx = _captured_context(app, query, monkeypatch)
+    return frozenset(
+        piece.product
+        for cell in ctx.frames.lob().product_share_cells.values()
+        for piece in cell.slices
+        if piece.part != PART_NOT_SPLIT
+    )
+
+
+def _assert_matches_the_oracle(
+    touched: Mapping[str, Any], oracle: Mapping[str, Any], split: Collection[str] = frozenset()
+) -> None:
     for name in LABEL_BLOCKS:
         left, right = touched[name], oracle[name]
         if name == "lob.labels":
-            left, right = _without_legend_names(left), _without_legend_names(right)
+            left, right = _without_legend_names(left, split), _without_legend_names(right, split)
         assert left == right, name
 
 
-def _assert_legend_fits(spec: Mapping[str, Any]) -> None:
-    """범례 이름이 200 예산 안 · 서로 다름 · 줄였으면 온전한 이름이 그 주석 `hovertext` 이고 끝을
-    남긴 글(또는 겹친 이름끼리 갈리는 자리부터 남긴 글)이다."""
+def _assert_legend_fits(spec: Mapping[str, Any], split: Collection[str] = frozenset()) -> None:
+    """범례 이름이 200 예산 안 · 서로 다름 · 줄였으면 온전한 이름이 그 주석 `hovertext` 다. 접힌
+    이름은 끝을 남긴 글(또는 겹친 이름끼리 갈리는 자리부터 남긴 글)이고, 부품을 가른
+    이름표(`split`)는 맞대기가 200 그림과 같음을 본다."""
     budget = home_touch.legend_name_budget_units(WIDTH)
-    annotations = spec["layout"]["annotations"]
     texts = []
     for index, _, text in _legend_entries(spec):
-        full = annotations[index].get("hovertext") or text
+        full = _full_legend_name(spec, index, text)
         assert _text_width_units(text) <= budget + 1e-9, text
-        if text != full:
+        if text != full and full not in split:
             core = text.strip("…")
             assert text.startswith("…") and core and core in full, (text, full)
         texts.append(text)
     assert len(set(texts)) == len(texts), texts
+
+
+def _plan_cell_frame(trace: Mapping[str, Any]) -> dict[str, Any]:
+    """계획 세부수량 라벨 trace 에서 폭을 따라 바뀌어도 되는 칸(`PLAN_CELL_FIELDS`)을 뺀 꼴."""
+    fields = PLAN_CELL_FIELDS[home_touch._kind(trace)]
+    return {key: value for key, value in trace.items() if key not in fields}
+
+
+def _assert_only_label_cells_moved(before: Mapping[str, Any], after: Mapping[str, Any]) -> None:
+    """계획 세부수량 라벨 그림에서 손질이 다시 지은 trace(분류 칸 글 · 풍선 막대)는 칸만 바뀌고, 그
+    밖 trace 는 차례까지 그대로다(customdata · hovertemplate · marker 포함 — 사전째).
+
+    글 trace 는 폭에 따라 자르는 축 trace 로 나뉘어 수가 바뀌므로 칸을 뺀 꼴(글자 크기 · 정렬 · 풍선
+    없음 …)이 받은 그림의 글 trace 꼴 가운데 하나여야 한다. 풍선 막대는 받은 그림에 있었으면 그 꼴,
+    없었으면(260 에서는 넘치는 칸이 없던 판) 보이지 않는 풍선 막대 꼴이다."""
+    label = home_touch._plan_label_trace
+    assert [trace for trace in after["data"] if not label(trace)] == [
+        trace for trace in before["data"] if not label(trace)
+    ]
+    seen = {
+        json.dumps(_plan_cell_frame(trace), sort_keys=True)
+        for trace in before["data"]
+        if label(trace)
+    }
+    had_bar = any(home_touch._kind(trace) == "bar" and label(trace) for trace in before["data"])
+    for trace in after["data"]:
+        if not label(trace):
+            continue
+        frame = _plan_cell_frame(trace)
+        if home_touch._kind(trace) == "bar" and not had_bar:
+            width = frame.pop("width")
+            assert frame == {
+                "type": "bar",
+                "orientation": "h",
+                "hoverinfo": "text",
+                "showlegend": False,
+                "marker": {"color": tokens.HIT_TARGET, "line": {"width": 0}},
+            }
+            assert width > 0
+            continue
+        assert json.dumps(frame, sort_keys=True) in seen, trace
 
 
 # --------------------------------------------------------------------------- 맞대기 — 응답 길
@@ -212,12 +285,13 @@ def test_touched_label_figures_match_the_figures_built_at_the_home_width(
     touched = home_specs(scene.app, query)
     oracle = oracle_specs(scene.app, query, monkeypatch)
     before = untouched_specs(scene.app, query, monkeypatch)
+    split = _split_part_names(scene.app, query, monkeypatch)
     # 맞대기가 무는지 — 손질 전(260) 그림은 200 그림과 다르다(표본 제품 이름이 200 의 제품 칸을 넘어
     # 자르는 축 · 풍선 막대가 서고, 범례 이름이 더 줄어든다).
     assert before["plan_detail.labels"] != oracle["plan_detail.labels"]
     assert before["lob.labels"] != touched["lob.labels"]
-    _assert_matches_the_oracle(touched, oracle)
-    _assert_legend_fits(touched["lob.labels"])
+    _assert_matches_the_oracle(touched, oracle, split)
+    _assert_legend_fits(touched["lob.labels"], split)
 
 
 def test_the_preset_scene_draws_key_process_names(scene: HomeScene) -> None:
@@ -282,30 +356,41 @@ def test_fitting_at_the_source_width_gives_back_the_figure_it_got(
         _captured_context(scene.app, query, monkeypatch),
         label_width=home_dimensions.DASHBOARD_LABEL_COLUMN_WIDTH_PX,
     )
+    split = _split_part_names(scene.app, query, monkeypatch)
     for name in LABEL_BLOCKS:
         spec = before[name]
         if name == "lob.labels":
-            # 260 범례는 앞을 남긴 줄임이다 — 끝 남김과 갈리는 글만 비우고 맞댄다.
-            assert _without_legend_names(home_touch.fit_labels(spec, ctx, block=name)) == (
-                _without_legend_names(spec)
+            # 260 범례의 접힌 이름은 앞을 남긴 줄임이다 — 끝 남김과 갈리는 그 글만 비우고 맞댄다.
+            assert _without_legend_names(home_touch.fit_labels(spec, ctx, block=name), split) == (
+                _without_legend_names(spec, split)
             )
             continue
         assert home_touch.fit_labels(spec, ctx, block=name) == spec, name
 
 
 # --------------------------------------------------------------------------- 허용 밖 바뀜 0
-@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize(
+    ("shape", "extra"),
+    [*((shape, {}) for shape in SHAPES), ("base", {"customer": 1})],
+    ids=lambda value: str(value),
+)
 def test_the_label_touch_changes_only_the_allowed_paths(
-    scene: HomeScene, shape: str, monkeypatch: pytest.MonkeyPatch
+    scene: HomeScene, shape: str, extra: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    query = scene.query(shape)
+    query = scene.query(shape, **extra)
     before = specs_without(scene.app, query, monkeypatch, LEDGER)
     after = home_specs(scene.app, query)
     assert set(before) == set(after)
     for name in after:
-        paths = changed_paths(before[name], after[name])
+        left, right = before[name], after[name]
+        if name == "plan_detail.labels":
+            _assert_only_label_cells_moved(left, right)
+            left, right = {**left, "data": []}, {**right, "data": []}
+        paths = changed_paths(left, right)
         assert outside(paths, ALLOWED.get(name, ())) == [], name
     assert changed_paths(before["lob.labels"], after["lob.labels"])
+    # 표본 이름이 200 제품 칸을 넘어 trace 가 실제로 다시 지어진다(위 trace 단언이 헛돌지 않음).
+    assert before["plan_detail.labels"]["data"] != after["plan_detail.labels"]["data"]
     assert set(FIGURE_NAMES) - set(LABEL_BLOCKS) <= set(after)
 
 
@@ -483,11 +568,10 @@ def test_the_legend_budget_follows_the_figure_function_at_its_width() -> None:
     [
         ["DEMO-H12A", "DEMO-H12B", "DEMO-H12C", "DEMO-H8A", "기타"],
         ["DEMO PRODUCT A", "DEMO PRODUCT B"],
-        [f"DEMO-H12A ({PART_A})", f"DEMO-H12A ({PART_B})", "DEMO-H12A (-)"],
         ["DEMO_ALPHA_SHARED_TAIL_X", "DEMO_BRAVO_SHARED_TAIL_X", "DEMO_GAMMA_SHARED_TAIL_X"],
         ["SHARED_TAIL_X", "DEMO_SHARED_TAIL_X"],
     ],
-    ids=["tails", "sample", "parts", "same-tail", "suffix"],
+    ids=["tails", "sample", "same-tail", "suffix"],
 )
 def test_legend_names_keep_their_end_and_stay_apart(names: list[str]) -> None:
     budget = home_touch.legend_name_budget_units(WIDTH)
@@ -513,6 +597,92 @@ def test_a_legend_name_that_fits_stays_whole_and_a_cut_name_keeps_its_end() -> N
         for name in ("DEMO PRODUCT A", "DEMO PRODUCT B")
     ]
     assert front[0] == front[1]
+
+
+def _legend_cells(names: Sequence[tuple[str, str]]) -> dict[str, ProductShareCell]:
+    """범례 칸 하나 — (제품, 부품) 마다 조각 하나(이름표는 `product_part_label` 꼴)."""
+    from capa_simulation.services.product_parts import product_part_label
+
+    slices = tuple(
+        ProductShareSlice(
+            product_part_label(product, part),
+            1.0,
+            1 / len(names),
+            slot,
+            base_product=product,
+            part=part,
+        )
+        for slot, (product, part) in enumerate(names)
+    )
+    return {"26.09": ProductShareCell(label="26.09", total=float(len(names)), slices=slices)}
+
+
+def _legend_texts(spec: Mapping[str, Any]) -> dict[str, str]:
+    return {_full_legend_name(spec, index, text): text for index, _, text in _legend_entries(spec)}
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        [
+            ("DEMO-H12A", PART_A),
+            ("DEMO-H12A", PART_B),
+            ("DEMO-H12A", "-"),
+            ("DEMO-H12B", PART_NOT_SPLIT),
+            ("DEMO-H12C", PART_NOT_SPLIT),
+        ],
+        [("DEMO-H12A", PART_A), ("DEMO-H8A", PART_A), ("DEMO-H12A", PART_B)],
+    ],
+    ids=["one-product", "shared-part"],
+)
+def test_split_part_legend_names_keep_the_part_label_rule_at_the_home_width(
+    names: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """부품을 가른 이름표(「제품 (부품)」 · 과거 달 「제품 (-)」)는 200 그림 함수와 같은 부품 이름표
+    꼴(부품을 남기고 제품을 줄임 — 「(…OM_A)」 · 「DE… (-)」)이고 괄호 짝이 남는다. 접힌 이름만 끝
+    남김이다 — 한 제품이 범례와 계획 세부수량 제품 칸에서 같은 꼴로 줄어든다. 한 제품의 부품끼리는
+    서로 다르다. 다른 두 제품이 같은 부품을 쓰면 부품 이름표 규칙이 둘을 같은 글로 줄인다 — 260
+    그림 함수도 같다(「(…CUSTOM_A)」 둘 — 그림 함수 몫이라 손질이 따로 가르지 않음)."""
+    from capa_simulation.services.product_parts import product_part_label
+
+    cells = _legend_cells(names)
+
+    def legend() -> dict[str, Any]:
+        annotations = home_lob_figures._product_share_label_annotations(cells, "Wafer", row_top=0.3)
+        return {"data": [], "layout": {"annotations": annotations}}
+
+    source = legend()
+    with built_at(WIDTH, monkeypatch):
+        oracle = legend()
+    ctx = _context(
+        WIDTH, frames=SimpleNamespace(lob=lambda: SimpleNamespace(product_share_cells=cells))
+    )
+    touched = _legend_texts(home_touch.fit_labels(source, ctx, block="lob.labels"))
+    drawn = _legend_texts(oracle)
+    budget = home_touch.legend_name_budget_units(WIDTH)
+    split = [product_part_label(*name) for name in names if name[1] != PART_NOT_SPLIT]
+    folded = [product for product, part in names if part == PART_NOT_SPLIT]
+    assert set(touched) == {product_part_label(*name) for name in names}
+    for label in split:
+        assert touched[label] == drawn[label]
+        assert touched[label].endswith(")") and touched[label].count("(") == 1, touched[label]
+    assert touched[f"DEMO-H12A ({PART_A})"] != touched[f"DEMO-H12A ({PART_B})"]
+    for name in folded:
+        assert touched[name] == home_touch.fit_legend_names(folded, budget)[folded.index(name)]
+    assert len({touched[name] for name in folded}) == len(folded)
+    shared = [label for label in split if label.endswith(f"({PART_A})")]
+    if len(shared) > 1:
+        source_texts = _legend_texts(source)
+        assert len({source_texts[label] for label in shared}) == 1
+        assert len({touched[label] for label in shared}) == 1
+    for text in touched.values():
+        assert _text_width_units(text) <= budget + 1e-9, text
+    # 같은 폭이면 받은 그림 그대로(접힌 이름이 들면 끝 남김도 그대로).
+    at_source = replace(ctx, label_width=home_dimensions.DASHBOARD_LABEL_COLUMN_WIDTH_PX)
+    kept = _legend_texts(home_touch.fit_labels(source, at_source, block="lob.labels"))
+    assert {label: kept[label] for label in split} == {
+        label: _legend_texts(source)[label] for label in split
+    }
 
 
 # --------------------------------------------------------------------------- 폭 칸
@@ -543,6 +713,9 @@ def test_a_split_part_revision_matches_the_figures_built_at_the_home_width(
             query = encode(extra)
             touched = home_specs(app, query)
             oracle = oracle_specs(app, query, monkeypatch)
+            split = _split_part_names(app, query, monkeypatch)
+            # 두 부품 범례 줄이 서고 맞대기가 그 글을 비우지 않고 본다.
+            assert len(split & set(_legend_texts(touched["lob.labels"]))) >= 2, (extra, split)
             texts = [
                 text
                 for trace in touched["plan_detail.labels"]["data"]
@@ -553,5 +726,5 @@ def test_a_split_part_revision_matches_the_figures_built_at_the_home_width(
             parts = [text for text in texts if text.endswith(")")]
             assert len(parts) == len(set(parts)) == 2, (extra, texts)
             assert parts[0].endswith(f"{PART_A[-1]})") and parts[1].endswith(f"{PART_B[-1]})")
-            _assert_matches_the_oracle(touched, oracle)
-            _assert_legend_fits(touched["lob.labels"])
+            _assert_matches_the_oracle(touched, oracle, split)
+            _assert_legend_fits(touched["lob.labels"], split)
