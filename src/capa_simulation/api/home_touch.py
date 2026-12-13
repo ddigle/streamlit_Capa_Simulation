@@ -790,6 +790,41 @@ _LABEL_FITS: Final[Mapping[str, Callable[[Spec, TouchContext], Spec]]] = {
 
 
 # ---- L3 주요공정 · 상세 B/N ----
+# 상세 B/N 막대를 칸 바닥 얇은 띠로(hc-bn-na — 2026-12-13 HOME 차트 개선 보드 답 home-bn 나).
+# 길 · 증감 · 값 · 증가 테 막대를 칸 가운데에서 `BN_STRIP_DROP_PX` 아래로 내려 폭
+# `BN_STRIP_WIDTH_PX` 띠로 두고(테 0), 공정 이름 글은 `BN_NAME_LIFT_PX` 올려 칸 가운데에 다시
+# 놓는다. 그림은 「데이터 1 = 1px」 이라 y 를 px 로 옮긴다. 맨 앞 투명 표적(누름 · 풍선)과 판정 색
+# 배열 · customdata 는 그대로다.
+BN_STRIP_DROP_PX: Final = 9.5
+BN_STRIP_WIDTH_PX: Final = 4
+BN_NAME_LIFT_PX: Final = 2.2
+BN_BAR_ROLES: Final = ("track", "delta", "value", "ring")
+
+
+def bn_thin_bars(spec: Spec, _ctx: TouchContext) -> Spec:
+    """상세 B/N 월 그림의 막대 역할 trace 를 칸 아래 띠로, 이름 글을 칸 가운데로 옮긴 새 사전."""
+    found = roles("bottleneck.months", spec)
+    data = list(spec.get("data") or [])
+    for role in BN_BAR_ROLES:
+        for index in found[role]:
+            trace = data[index]
+            marker = dict(trace.get("marker") or {})
+            marker["line"] = {**(marker.get("line") or {}), "width": 0}
+            data[index] = {
+                **trace,
+                "y": [
+                    float(value) - BN_STRIP_DROP_PX for value in home_marks._values(trace.get("y"))
+                ],
+                "width": BN_STRIP_WIDTH_PX,
+                "marker": marker,
+            }
+    for index in found["name"]:
+        trace = data[index]
+        data[index] = {
+            **trace,
+            "y": [float(value) + BN_NAME_LIFT_PX for value in home_marks._values(trace.get("y"))],
+        }
+    return {**spec, "data": data}
 
 
 # --------------------------------------------------------------------------- 카드 손질 차례 표
@@ -809,7 +844,7 @@ TOUCHES_L1: tuple[Touch, ...] = ()
 # 손질 묶음 L2a — 계획 세부수량 · 덤벨
 TOUCHES_L2A: tuple[Touch, ...] = ()
 # 손질 묶음 L3 — 주요공정 · 상세 B/N
-TOUCHES_L3: tuple[Touch, ...] = ()
+TOUCHES_L3: tuple[Touch, ...] = (Touch("hc-bn-na", "bottleneck.months", bn_thin_bars),)
 # 손질 이음(고치지 않음)
 TOUCHES: tuple[Touch, ...] = (*TOUCHES_L0B, *TOUCHES_L1, *TOUCHES_L2A, *TOUCHES_L3)
 
