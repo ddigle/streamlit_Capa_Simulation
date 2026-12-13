@@ -164,7 +164,8 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
   }
   return (
     // 공용 붙여넣기 창(ui/kit/PasteWindow — 옛 겉 stl): 창 크기 손잡이 · 크기 기억은 다섯 붙여넣기 창 한 꼴(기억 칸 capa-paste-size:import).
-    // 작업 단추 줄은 글 칸 위 지금 자리 그대로(보드 답 D2-POPUP P1 — 이 창은 「이미 이 꼴」).
+    // 작업 단추 줄은 DOM 차례로는 글 칸 위지만 tables.css(display: contents · order: -1)가 제목 옆에 세운다 — 보드 답 D2-POPUP P1 「이미 이 꼴」.
+    // 그 줄을 PasteWindow actions 칸으로 넘기고 재배치 규칙을 걷는 일은 규격 ③(접힘 꼴을 같이 옮겨야 함).
     <PasteWindow
       look="stl"
       title={texts?.title ?? '엑셀·CSV로 한꺼번에'}
@@ -172,7 +173,7 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
       open={open}
       onClose={close}
       name="equipment_import_dialog"
-      style={{ width: dialogWidth('large') }}
+      width={dialogWidth('large')}
       sizeKey={PASTE_SIZE_KEY}
     >
       <div className="eq-import">

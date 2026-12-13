@@ -6,6 +6,11 @@ html[data-capa-paste-dragging] {
   -webkit-user-select: none;
 }
 .capa-paste-handle {
+  /* 부품 크기 값(규격 N4 — 낱값은 여기 한 곳) — 변 손잡이 두께 · 모서리 손잡이 크기 · 둥글기 · 창 테두리 안 띄움. */
+  --c-paste-edge: 6px;
+  --c-paste-corner: 18px;
+  --c-paste-corner-radius: 4px;
+  --c-paste-corner-inset: 1px;
   position: absolute;
   z-index: 2;
   touch-action: none;
@@ -17,23 +22,23 @@ html[data-capa-paste-dragging] {
 .capa-paste-handle-right {
   top: 0;
   right: 0;
-  bottom: 18px;
-  width: 6px;
+  bottom: var(--c-paste-corner);
+  width: var(--c-paste-edge);
   cursor: ew-resize;
 }
 .capa-paste-handle-bottom {
   left: 0;
-  right: 18px;
+  right: var(--c-paste-corner);
   bottom: 0;
-  height: 6px;
+  height: var(--c-paste-edge);
   cursor: ns-resize;
 }
 .capa-paste-handle-corner {
-  right: 1px;
-  bottom: 1px;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
+  right: var(--c-paste-corner-inset);
+  bottom: var(--c-paste-corner-inset);
+  width: var(--c-paste-corner);
+  height: var(--c-paste-corner);
+  border-radius: var(--c-paste-corner-radius);
   cursor: nwse-resize;
   opacity: 0.55;
   color: var(--capa-text);

@@ -67,8 +67,8 @@
   border-radius: var(--t-card-radius);
   background: var(--t-scrim);
 }
-.kx-dialogs .kit-dialog {
-  position: relative;
+.kx-dialogs > .kit-dialog[data-size='full'] {
+  grid-column: 1 / -1;
 }
 .kx-paste {
   width: 100%;
@@ -80,15 +80,6 @@
   color: var(--t-text);
   font: inherit;
   resize: none;
-}
-.kx-grip {
-  position: absolute;
-  right: var(--t-sp-1);
-  bottom: var(--t-sp-1);
-  width: var(--t-icon-md);
-  height: var(--t-icon-md);
-  color: var(--t-text-2);
-  background-image: linear-gradient(135deg, transparent 0 58%, currentColor 58% 66%, transparent 66% 74%, currentColor 74% 82%, transparent 82%);
 }
 .kx-line {
   margin: 0;

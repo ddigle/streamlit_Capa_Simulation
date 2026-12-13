@@ -2,7 +2,7 @@
 // 글은 모두 서버가 준 값이다(결정 4). 날짜 범위 칸은 공용 부품(ui/stlike/DateRangeField — 지금
 // date_panel 의 일 격자 · 빠른 선택 · 키보드)을 쓴다. 나머지는 공용 꼴(ui/stlike)과 속성 · 생김이 달라(고르기 잠금 · 팝업 크기 ·
 // 머리 칸 · 펼침 꺾쇠 자리 · 토글 · 여러 고르기 없음) 이 화면 안에 둔다.
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
@@ -257,31 +257,17 @@ export function Expander(props: {
 }
 
 /** 팝업(`st.dialog`) — 닫기(X · 바깥 · Esc)는 onClose. 큰 창 · 작은 창 폭은 지금 앱 값. 짜임 · 여닫기는 공용 팝업 부품(ui/kit/Dialog —
- *  옛 겉 stc, 꼴 바뀜 0). 본문이 없으면(거절한 창 — 지금 본문이 그리지 않고 돌아간 st.dialog) 제목 줄만 선다. */
+ *  옛 겉 stc, 꼴 바뀜 0). 본문이 없으면(거절한 창 — 지금 본문이 그리지 않고 돌아간 st.dialog) 제목 줄만 선다. 붙여넣기 창은 공용 붙여넣기 창. */
 export function Dialog(props: {
   title: string
   size: 'large' | 'small'
   open: boolean
   onClose: () => void
   children?: ReactNode
-  head?: ReactNode
   testId?: string
-  /** 창 상자 서식(붙여넣기 창의 기억한 폭)과 본문 뒤에 둘 것(붙여넣기 창 크기 손잡이). */
-  style?: CSSProperties | undefined
-  tail?: ReactNode
 }) {
   return (
-    <KitDialog
-      look="stc"
-      title={props.title}
-      open={props.open}
-      onClose={props.onClose}
-      dataSize={props.size}
-      testId={props.testId}
-      style={props.style}
-      actions={props.head}
-      tail={props.tail}
-    >
+    <KitDialog look="stc" title={props.title} open={props.open} onClose={props.onClose} dataSize={props.size} testId={props.testId}>
       {props.children}
     </KitDialog>
   )

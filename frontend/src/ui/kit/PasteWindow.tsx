@@ -1,8 +1,8 @@
 // Purpose: 공용 붙여넣기 창(규격 K1 paste) — 다섯 붙여넣기 · 양식 창이 쓰는 한 부품: 제목 옆 작업 줄(왼쪽 「적용」 · 그 오른쪽 「양식 다운로드」), 글 칸, 창 크기 손잡이 한 꼴 · 크기 기억.
 // 창 상자 · 여닫기는 공용 팝업 부품(Dialog kind paste) 그대로다. 손잡이 셋(오른쪽 변 · 아래 변 · 오른쪽 아래 모서리)은 끌거나(모서리는 Tab ·
 // 방향키 40px) 두 번 눌러 기본 크기로 — 셈 · 기억은 pasteSize.ts 한 벌. 글 칸은 창 안 첫 <textarea> 다.
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { Dialog, type DialogLook } from './Dialog.tsx'
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { DialogBox, type LegacyLook } from './Dialog.tsx'
 import { dragSize, loadSize, PASTE_HANDLE_LABEL, PASTE_KEY_STEP, pasteSizer, saveSize, type Axes, type PasteSize } from './pasteSize.ts'
 import './paste.css'
 
@@ -86,7 +86,7 @@ function PasteHandles(props: { dialog: RefObject<HTMLDialogElement | null>; size
   )
 }
 
-export function PasteWindow(props: {
+type PasteBase = {
   title: string
   icon?: string | null | undefined
   onClose: () => void
@@ -100,15 +100,17 @@ export function PasteWindow(props: {
   last?: string | undefined
   name?: string | undefined
   testId?: string | undefined
-  style?: CSSProperties | undefined
-  dataSize?: string | undefined
-  closeLabel?: string | undefined
-  look?: DialogLook | undefined
-}) {
+}
+/** 옮기는 동안만 — 옛 겉과 함께만 여는 탈출구(그 자리 지금 폭 · 옛 크기 표지 · 닫기 이름). */
+type PasteLegacy = { look: LegacyLook; width?: string | undefined; dataSize?: string | undefined; closeLabel?: string | undefined }
+type PasteKit = { look?: 'kit' | undefined } & { [K in Exclude<keyof PasteLegacy, 'look'>]?: never }
+export type PasteWindowProps = PasteBase & (PasteKit | PasteLegacy)
+
+export function PasteWindow(props: PasteWindowProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const open = props.open ?? true
   return (
-    <Dialog
+    <DialogBox
       look={props.look}
       kind="paste"
       size="lg"
@@ -119,13 +121,13 @@ export function PasteWindow(props: {
       actions={props.actions}
       name={props.name}
       testId={props.testId}
-      style={props.style}
+      width={props.width}
       dataSize={props.dataSize}
       closeLabel={props.closeLabel}
       dialogRef={dialog}
       tail={open ? <PasteHandles dialog={dialog} sizeKey={props.sizeKey ?? 'paste'} last={props.last} /> : null}
     >
       {props.children}
-    </Dialog>
+    </DialogBox>
   )
 }

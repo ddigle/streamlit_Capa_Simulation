@@ -1,9 +1,9 @@
-// Purpose: 공용 팝업 부품(K1) — 규격 겉 짜임(머리 · 작업 줄 · 몸 · 아래 줄 · 닫기 그림), 칸 하나짜리 Enter(한글 조합 · 여러 칸 · 글 상자 · 확인창은 아님), 옛 겉의 Esc · 닫기 길 · 그리는 때를 본다.
+// Purpose: 공용 팝업 부품(K1) — 규격 겉 짜임(머리 · 작업 줄 · 몸 · 아래 줄 · 닫기 그림), 칸 하나짜리 Enter(한글 조합 · 여러 칸 · 고르기 상자 · 글 상자 · 확인창은 아님), 겉마다(규격 겉 + 옛 겉 일곱) Esc · 닫기 길 · 그리는 때를 표 그대로 본다.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
-import { Dialog, DIALOG_LOOKS } from './Dialog.tsx'
+import { Dialog, DialogBox, DIALOG_LOOKS, type DialogLook } from './Dialog.tsx'
 
 afterEach(cleanup)
 
@@ -84,6 +84,20 @@ describe('공용 팝업 — 칸 하나짜리 Enter(보드 답 D2-BULK Q5)', () =
     expect(onEnter).not.toHaveBeenCalled()
   })
 
+  it('글 칸 하나 + 고르기 상자 하나도 칸 둘이다 — Enter 는 주 동작이 아니다', () => {
+    const onEnter = vi.fn<() => void>()
+    render(
+      <Dialog open title="DEMO 이름 · 갈래" onClose={() => undefined} onEnter={onEnter}>
+        <input aria-label="이름" />
+        <select aria-label="갈래">
+          <option>DEMO-A</option>
+        </select>
+      </Dialog>,
+    )
+    fireEvent.keyDown(screen.getByLabelText('이름'), { key: 'Enter' })
+    expect(onEnter).not.toHaveBeenCalled()
+  })
+
   it('칸이 둘이면 · 글 상자면 Enter 는 칸 몫이다', () => {
     const onEnter = vi.fn<() => void>()
     render(
@@ -117,27 +131,45 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
     expect([...DIALOG_LOOKS].sort()).toEqual(['adm', 'home', 'kit', 'paste', 'shk', 'st', 'stc', 'stl'])
   })
 
-  it('stl · adm 은 Esc 를 부르는 쪽에 넘기고, st 는 닫기 단추가 브라우저 닫기(close 사건으로 onClose)다', () => {
+  // 겉마다 Esc(own: 브라우저 닫기를 막고 onClose · native: 브라우저가 닫고 close 사건으로 onClose) · 닫기 단추(call: onClose · dialog: 브라우저
+  // close()) · 그리는 때(open: 열린 동안만 머리 · 몸 · frame: 머리 · 몸 칸은 늘) — 지금 그 자리 꼴을 옮겨 적은 표(부품 표를 읽지 않는다).
+  const SKIN_TABLE: [DialogLook, 'own' | 'native', 'call' | 'dialog', 'open' | 'frame'][] = [
+    ['kit', 'own', 'call', 'open'],
+    ['stl', 'own', 'call', 'open'],
+    ['stc', 'native', 'call', 'open'],
+    ['st', 'native', 'dialog', 'frame'],
+    ['adm', 'own', 'call', 'frame'],
+    ['home', 'native', 'call', 'frame'],
+    ['shk', 'native', 'call', 'frame'],
+    ['paste', 'native', 'call', 'frame'],
+  ]
+
+  it('표는 겉 이름 모두를 한 줄씩 덮는다', () => {
+    expect(SKIN_TABLE.map(([look]) => look).sort()).toEqual([...DIALOG_LOOKS].sort())
+  })
+
+  it.each(SKIN_TABLE)('%s — Esc %s · 닫기 단추 %s · 그리는 때 %s', (look, escape, closeVia, mount) => {
     const onClose = vi.fn<() => void>()
-    const { unmount } = render(
-      <Dialog look="adm" open title="DEMO" onClose={onClose}>
+    const view = render(
+      <DialogBox look={look} open title="DEMO" onClose={onClose}>
         <p>몸</p>
-      </Dialog>,
+      </DialogBox>,
     )
     const cancel = new Event('cancel', { cancelable: true })
     box().dispatchEvent(cancel)
-    expect(cancel.defaultPrevented).toBe(true)
-    expect(onClose).toHaveBeenCalledTimes(1)
-    unmount()
+    expect([cancel.defaultPrevented, onClose.mock.calls.length]).toEqual(escape === 'own' ? [true, 1] : [false, 0])
+    onClose.mockClear()
     const closeSpy = vi.fn<() => void>()
-    render(
-      <Dialog look="st" open title="DEMO" onClose={() => undefined} closeLabel="닫기">
-        <p>몸</p>
-      </Dialog>,
-    )
     box().close = closeSpy
     fireEvent.click(screen.getByRole('button', { name: '닫기' }))
-    expect(closeSpy).toHaveBeenCalledTimes(1)
+    expect([onClose.mock.calls.length, closeSpy.mock.calls.length]).toEqual(closeVia === 'call' ? [1, 0] : [0, 1])
+    view.unmount()
+    render(
+      <DialogBox look={look} open={false} title="DEMO" onClose={() => undefined}>
+        <p>몸</p>
+      </DialogBox>,
+    )
+    expect([box().children.length > 0, box().textContent?.includes('몸')]).toEqual(mount === 'frame' ? [true, false] : [false, false])
   })
 
   it('home · shk 는 닫힌 동안도 머리 · 몸 칸을 두고 몸 내용만 열린 동안 그린다', () => {

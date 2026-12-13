@@ -1,7 +1,7 @@
 // Purpose: 공용 확인창(규격 K1 confirm) — 잃을 것이 있을 때 한 번만 묻는 작은 팝업. 결과를 말하는 주 단추(위험이면 위험 칠) · 취소를 아래 줄에 두고, Enter 로는 확정하지 않는다.
 import type { ReactNode } from 'react'
 import { Button } from './Button.tsx'
-import { Dialog, type DialogLook } from './Dialog.tsx'
+import { Dialog } from './Dialog.tsx'
 
 export function ConfirmDialog(props: {
   open: boolean
@@ -17,7 +17,6 @@ export function ConfirmDialog(props: {
   onConfirm: () => void
   onClose: () => void
   name?: string | undefined
-  look?: DialogLook | undefined
 }) {
   return (
     <Dialog
@@ -27,7 +26,6 @@ export function ConfirmDialog(props: {
       kind="confirm"
       onClose={props.onClose}
       name={props.name}
-      look={props.look}
       footer={
         <>
           <Button

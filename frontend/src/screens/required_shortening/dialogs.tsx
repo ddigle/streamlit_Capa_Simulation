@@ -69,16 +69,25 @@ export function Modal(props: {
   onClose: () => void
   children: ReactNode
 }) {
-  const style = props.widthCss
-    ? { width: props.widthCss, maxWidth: props.widthCss }
+  const width = props.widthCss
+    ? props.widthCss
     : props.width === 'small'
-      ? { width: 'min(420px, calc(100vw - 32px))' }
+      ? 'min(420px, calc(100vw - 32px))'
       : props.width === 'medium'
         ? // st.dialog width="medium" — 750px · 좁은 창 양옆 14px(stlike Dialog 와 같은 값).
-          { width: 'min(750px, calc(100vw - 28px))' }
+          'min(750px, calc(100vw - 28px))'
         : undefined
   return (
-    <KitDialog look="shk" title={props.title} icon={props.icon} open={props.open} onClose={props.onClose} name={props.name} style={style}>
+    <KitDialog
+      look="shk"
+      title={props.title}
+      icon={props.icon}
+      open={props.open}
+      onClose={props.onClose}
+      name={props.name}
+      width={width}
+      maxWidth={props.widthCss}
+    >
       {props.children}
     </KitDialog>
   )

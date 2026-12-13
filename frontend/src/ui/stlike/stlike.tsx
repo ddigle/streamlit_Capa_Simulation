@@ -335,7 +335,7 @@ export function Dialog(props: {
       onClose={props.onClose}
       name={props.name}
       footer={props.footer}
-      style={{ width: dialogWidth(props.width ?? 'medium') }}
+      width={dialogWidth(props.width ?? 'medium')}
     >
       {props.children}
     </KitDialog>

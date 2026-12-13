@@ -1,8 +1,9 @@
 // Purpose: 공용 팝업 부품(규격 K1) — <dialog> 한 벌이 머리(아이콘 · 제목 · 작업 줄 · 닫기 그림) · 몸 · 아래 작업 줄을 그리고, 여닫기 · 초점 · Esc · 칸 하나짜리 Enter 는 ui/modal.ts 한 벌로 한다.
-// 화면은 정해 둔 변형(size · kind · actions · footer · onEnter)만 고른다(docs/react/kit.md — 화면이 머리 · 닫기 · 모서리를 따로 바꾸지 못함).
-// look 은 옮기는 동안만 쓰는 옛 겉 이름이다 — 그 자리 지금 꼴(짜임 · 클래스)을 그대로 그려 꼴 바뀜 0 으로 한 벌에 모으고(KPI 카드 ·
-// 옆 판 선례), 겉 입힘(규격 ④)에서 'kit' 하나로 걷는다.
-import { useId, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
+// 화면은 정해 둔 변형만 고른다(DialogProps — size · kind · actions · footer · onEnter · 이름표, docs/react/kit.md K1 — 화면이 머리 · 닫기 · 모서리를
+// 따로 바꾸지 못함). look 은 옮기는 동안만 쓰는 옛 겉 이름이다 — 그 자리 지금 꼴(짜임 · 클래스)을 그대로 그려 꼴 바뀜 0 으로 한 벌에 모으고
+// (KPI 카드 · 옆 판 선례), 옛 겉과 함께만 탈출구(LegacyDialogProps — 폭 · 옛 크기 표지 · Esc 먼저 받기 …)가 열린다. 겉 입힘(규격 ④)에서
+// 'kit' 하나로 걷는다. 부품 안 배관(손잡이 꼬리 · 상자 ref)은 DialogBox — ui/kit 안에서만(kitCoverage 그물).
+import { createContext, useContext, useId, type KeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { Icon } from '../Icon.tsx'
 import { MODAL_PROPS, useModal } from '../modal.ts'
 import './dialog.css'
@@ -12,7 +13,8 @@ export type DialogSize = 'sm' | 'md' | 'lg' | 'full'
 /** 종류 — 확인창(confirm)은 Enter 로 주 동작을 하지 않는다(되돌릴 수 없는 동작). */
 export type DialogKind = 'form' | 'picker' | 'paste' | 'confirm' | 'viewer'
 /** 겉 — kit = 규격 겉. 나머지는 옮기는 동안만 쓰는 옛 겉(규격 ④ 에서 걷는다). */
-export type DialogLook = 'kit' | 'stl' | 'stc' | 'st' | 'adm' | 'home' | 'shk' | 'paste'
+export type DialogLook = 'kit' | LegacyLook
+export type LegacyLook = 'stl' | 'stc' | 'st' | 'adm' | 'home' | 'shk' | 'paste'
 
 type Skin = {
   root: string
@@ -161,12 +163,13 @@ const SKINS: Record<DialogLook, Skin> = {
 /** 옛 겉 이름 목록(그물 · 견본이 읽는다) — 겉 입힘(규격 ④)이 끝나면 'kit' 하나만 남는다. */
 export const DIALOG_LOOKS = Object.keys(SKINS) as DialogLook[]
 
-/** Enter 로 고칠 칸 — 글 · 수 · 날짜를 치는 칸(고르기 · 켜기 · 단추 · 파일은 칸으로 세지 않는다). */
+/** Enter 로 고칠 칸 — 글 · 수 · 날짜를 치는 칸. 고르기 상자 · 글 상자도 칸으로 센다(칸 둘이면 Enter 는 주 동작이 아님 — 보드 답 D2-BULK Q5
+ *  「칸 하나짜리 팝업만」). 켜기 · 라디오 · 단추 · 파일은 칸으로 세지 않는다. */
 const TYPED = new Set(['text', 'search', 'number', 'password', 'email', 'tel', 'url', 'date', 'month', 'week', 'time'])
 
 function typedFields(dialog: HTMLElement): Element[] {
   return [...dialog.querySelectorAll('input, textarea, select')].filter((node) => {
-    if (node.closest('dialog') !== dialog && node.closest('[data-kit-dialog]') !== dialog) return false
+    if (node.closest('dialog') !== dialog) return false
     if (node instanceof HTMLInputElement) return TYPED.has(node.type) && !node.disabled
     return !(node as HTMLTextAreaElement | HTMLSelectElement).disabled
   })
@@ -234,7 +237,6 @@ type FrameProps = {
   /** 아래 작업 줄 — 본문 끝 아래, 주 단추 앞(왼쪽). */
   footer?: ReactNode
   closeLabel?: string | undefined
-  closeTitle?: string | undefined
   onCloseButton: () => void
   /** 몸 내용을 그리나(frame 겉의 닫힌 동안은 거짓). */
   showBody: boolean
@@ -242,8 +244,8 @@ type FrameProps = {
   tail?: ReactNode
 }
 
-/** 팝업 상자 안 짜임 한 벌(머리 · 몸 · 아래 줄 · 꼬리) — <dialog> 와 견본 화면이 같이 쓴다. */
-export function DialogFrame(props: FrameProps) {
+/** 팝업 상자 안 짜임 한 벌(머리 · 몸 · 아래 줄 · 꼬리). */
+function DialogFrame(props: FrameProps) {
   const skin = SKINS[props.look ?? 'kit']
   const { titleId } = props
   const Head = skin.headTag
@@ -257,7 +259,7 @@ export function DialogFrame(props: FrameProps) {
           <Title skin={skin} icon={props.icon} title={props.title} />
         </h2>
         {actions}
-        <button type="button" className={skin.close} aria-label={props.closeLabel ?? '닫기'} title={props.closeTitle} onClick={props.onCloseButton}>
+        <button type="button" className={skin.close} aria-label={props.closeLabel ?? '닫기'} onClick={props.onCloseButton}>
           <CloseGlyph glyph={skin.glyph} />
         </button>
       </Head>
@@ -273,41 +275,72 @@ export function DialogFrame(props: FrameProps) {
   )
 }
 
-export type DialogProps = {
+/** 화면이 고르는 정해 둔 변형(규격 K1 — 보드 답 D2-Q3 가). 겉(머리 · 닫기 · 모서리 · 폭 낱값)은 고르지 못한다. */
+type DialogVariant = {
   open: boolean
   title: ReactNode
   onClose: () => void
   icon?: string | null | undefined
   size?: DialogSize | undefined
   kind?: DialogKind | undefined
+  /** 머리 작업 줄 — 붙여넣기 · 양식 창만. */
   actions?: ReactNode
+  /** 아래 작업 줄(붙박이) — 그 밖 팝업의 작업 단추. */
   footer?: ReactNode
   /** 칸 하나짜리 팝업의 주 동작 — 그 칸에서 Enter(한글 조합 · 확인창은 밖). */
   onEnter?: (() => void) | undefined
   children?: ReactNode
-  /** 몸 뒤에 둘 것(붙여넣기 창 크기 손잡이). */
-  tail?: ReactNode
+  /** 이름표 — 지금 앱 위젯 열쇠(data-key) · 시험 표지(data-testid). 겉이 아니다. */
   name?: string | undefined
   testId?: string | undefined
-  style?: CSSProperties | undefined
-  closeLabel?: string | undefined
-  closeTitle?: string | undefined
+}
+
+/** 옮기는 동안만 여는 탈출구 — 옛 겉(look)과 함께만 쓰고, 부르는 곳은 장부(kitCoverage LEGACY_LOOK_CALLERS)에 묶인다. 겉 입힘(④)에서 걷는다. */
+type LegacyHatches = {
+  look: LegacyLook
+  /** 그 자리 지금 폭(인라인 width · max-width — 낱값은 옛 겉에서만). */
+  width?: string | undefined
+  maxWidth?: string | undefined
   /** 옛 겉의 크기 표지(data-size)와 넓은 창 표지(data-wide) — 그 자리 CSS 가 읽는다. */
   dataSize?: string | undefined
   wide?: boolean | undefined
+  /** 닫기 그림 이름을 지금 앱 글로(서버 글 「닫기」 등). */
+  closeLabel?: string | undefined
   /** Esc 를 먼저 받는 자리(찾기 글 지우기 등) — event.preventDefault() 면 닫지 않는다. */
   onCancel?: ((event: SyntheticEvent<HTMLDialogElement>) => void) | undefined
   onKeyDown?: ((event: KeyboardEvent<HTMLDialogElement>) => void) | undefined
-  /** 상자를 쥐어야 하는 부르는 쪽(붙여넣기 창 손잡이) — 주면 그 ref 에도 상자를 단다. */
-  dialogRef?: RefObject<HTMLDialogElement | null> | undefined
-  look?: DialogLook | undefined
 }
 
+type NoHatches = { look?: 'kit' | undefined } & { [K in Exclude<keyof LegacyHatches, 'look'>]?: never }
+
+/** 규격 겉 팝업 — 정해 둔 변형만. */
+export type DialogProps = DialogVariant & NoHatches
+/** 옛 겉 팝업 — 옮기는 동안만(장부). */
+export type LegacyDialogProps = DialogVariant & LegacyHatches
+
+/** 부품 안 배관 — 공용 붙여넣기 창 손잡이(몸 뒤 꼬리 · 상자 ref). ui/kit 안에서만 쓴다(kitCoverage 그물). */
+type BoxProps = DialogVariant &
+  Partial<Omit<LegacyHatches, 'look'>> & {
+    look?: DialogLook | undefined
+    tail?: ReactNode
+    dialogRef?: RefObject<HTMLDialogElement | null> | undefined
+  }
+
+/** 견본 화면 표지 — 이 칸 안의 공용 팝업은 모달이 아니라 제자리에 열린 채 선다(개발 길 /_dev/kit 만 — kitCoverage 그물). */
+const Specimen = createContext(false)
+export const KitSpecimen = Specimen.Provider
+
 /** 공용 팝업 — `open` 을 따라 모달로 열고 닫는다(연 자리 초점 · Tab 가둠 · Esc · 가림막 누름 — ui/modal.ts). */
-export function Dialog(props: DialogProps) {
+export function Dialog(props: DialogProps | LegacyDialogProps) {
+  return <DialogBox {...props} />
+}
+
+/** 팝업 상자 한 벌(배관 포함) — 화면은 Dialog 를 부른다. */
+export function DialogBox(props: BoxProps) {
   const look = props.look ?? 'kit'
   const skin = SKINS[look]
-  const elementRef = useModal(props.open)
+  const specimen = useContext(Specimen) && look === 'kit'
+  const elementRef = useModal(props.open && !specimen)
   const { dialogRef } = props
   // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
   const titleId = useId()
@@ -338,7 +371,6 @@ export function Dialog(props: DialogProps) {
       actions={props.actions}
       footer={props.footer}
       closeLabel={props.closeLabel}
-      closeTitle={props.closeTitle}
       onCloseButton={closeButton}
       showBody={skin.mount === 'open' || props.open}
       tail={props.tail}
@@ -346,20 +378,39 @@ export function Dialog(props: DialogProps) {
       {props.children}
     </DialogFrame>
   )
+  const box = {
+    className: skin.root,
+    'data-size': look === 'kit' ? (props.size ?? 'md') : props.dataSize,
+    'data-kind': look === 'kit' ? (props.kind ?? 'form') : props.kind,
+    'data-wide': props.wide || undefined,
+    'data-key': props.name,
+    'data-testid': props.testId,
+    style: props.width || props.maxWidth ? { width: props.width, maxWidth: props.maxWidth } : undefined,
+  }
+  if (specimen) {
+    // 견본 — 모달 여닫기 · 가림막 없이 제자리에 열린 채(같은 짜임 · 같은 겉).
+    return (
+      <dialog
+        ref={(node) => {
+          if (dialogRef) dialogRef.current = node
+        }}
+        open
+        data-specimen=""
+        aria-labelledby={titleId}
+        {...box}
+      >
+        {frame}
+      </dialog>
+    )
+  }
   return (
     <dialog
       ref={(node) => {
         elementRef.current = node
         if (dialogRef) dialogRef.current = node
       }}
-      className={skin.root}
-      data-size={look === 'kit' ? (props.size ?? 'md') : props.dataSize}
-      data-kind={look === 'kit' ? (props.kind ?? 'form') : props.kind}
-      data-wide={props.wide || undefined}
-      data-key={props.name}
-      data-testid={props.testId}
+      {...box}
       aria-labelledby={titleId}
-      style={props.style}
       onClose={props.onClose}
       onCancel={onCancel}
       {...MODAL_PROPS}

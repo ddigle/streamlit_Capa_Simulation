@@ -1,10 +1,13 @@
 // Purpose: 개발용 경로 /_dev/kit — 공통 부품 규격 열세 갈래(docs/react/kit.md)를 고른 방향 겉(iX)으로 한 장에 그린다(「하나 더」 확인 그림 재료 · 화면 목록 밖).
-// 팝업 · 확인창 · 붙여넣기 창 · 단추는 공용 부품(ui/kit) 그대로 그리고, 아직 부품을 짓지 않은 갈래는 규격 견본 짜임(kitSpecimen.css)으로 그린다.
+// 팝업 · 확인창 · 붙여넣기 창(손잡이 포함) · 단추는 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
+// 열린 채 선다. 아직 부품을 짓지 않은 갈래는 규격 견본 짜임(kitSpecimen.css)으로 그린다.
 // 질의: ?theme=dark · ?density=view(기본 work — 촘촘). 두 밀도는 「밀도」 띠에서 나란히 본다.
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { Button } from '../ui/kit/Button.tsx'
-import { DialogFrame } from '../ui/kit/Dialog.tsx'
+import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
+import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
+import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -20,18 +23,7 @@ function Section(props: { id: string; title: string; children: ReactNode; wide?:
   )
 }
 
-/** 팝업 견본 — 모달이 아니라 제자리(data-specimen)에 같은 짜임 · 같은 겉으로 선다. */
-function DialogSpecimen(props: { size: 'sm' | 'md' | 'lg'; kind: string; title: string; icon?: string; actions?: ReactNode; footer?: ReactNode; children?: ReactNode; grip?: boolean }) {
-  const titleId = useId()
-  return (
-    <section className="kit-dialog" data-specimen="" data-size={props.size} data-kind={props.kind} aria-labelledby={titleId}>
-      <DialogFrame title={props.title} titleId={titleId} icon={props.icon} actions={props.actions} footer={props.footer} onCloseButton={() => undefined} showBody>
-        {props.children}
-      </DialogFrame>
-      {props.grip ? <span className="kx-grip" aria-hidden="true" /> : null}
-    </section>
-  )
-}
+const shut = () => undefined
 
 function Field(props: { label: string; value: string; num?: boolean; trail?: string }) {
   return (
@@ -147,50 +139,68 @@ export default function KitDevPage() {
       <h1 className="kx-title">공통 부품 규격 견본 · iX</h1>
       <div className="kx-grid">
         <Section id="K1" title="팝업 · 확인창 · 붙여넣기 창" wide>
-          <div className="kx-dialogs">
-            <DialogSpecimen
-              size="lg"
-              kind="paste"
-              title="Excel 붙여넣기 · DEMO 표"
-              grip
-              actions={
-                <>
-                  <Button label="붙여넣기 적용" icon="content_paste" kind="primary" />
-                  <Button label="CSV 양식 다운로드" icon="download" href="#template" download />
-                </>
-              }
-            >
-              <textarea className="kx-paste" aria-label="붙여넣을 표" defaultValue={'공정\t26.11\t26.12\nDEMO-PROC-A\t104.2\t98.7'} />
-            </DialogSpecimen>
-            <DialogSpecimen
-              size="md"
-              kind="form"
-              icon="layers"
-              title="시나리오 · 리비전"
-              footer={
-                <>
-                  <Button label="불러오기" icon="download" kind="primary" />
-                  <Button label="편집 되돌리기" icon="restart_alt" />
-                </>
-              }
-            >
-              <Field label="시나리오" value="DEMO-SIM-01 · 정기 검토" trail="expand_more" />
-              <Field label="리비전 이름" value="r3 · 정기 확정" />
-            </DialogSpecimen>
-            <DialogSpecimen
-              size="sm"
-              kind="confirm"
-              title="입력 초기화"
-              footer={
-                <>
-                  <Button label="초기화" icon="delete" kind="danger" />
-                  <Button label="취소" />
-                </>
-              }
-            >
-              <p className="kx-line">DEMO 표 입력 12칸을 비웁니다. 되돌릴 수 없습니다.</p>
-            </DialogSpecimen>
-          </div>
+          <KitSpecimen value>
+            <div className="kx-dialogs">
+              <PasteWindow
+                title="Excel 붙여넣기 · DEMO 표"
+                onClose={shut}
+                sizeKey="kit-specimen"
+                actions={
+                  <>
+                    <Button label="붙여넣기 적용" icon="content_paste" kind="primary" />
+                    <Button label="CSV 양식 다운로드" icon="download" href="#template" download />
+                  </>
+                }
+              >
+                <textarea className="kx-paste" aria-label="붙여넣을 표" defaultValue={'공정\t26.11\t26.12\nDEMO-PROC-A\t104.2\t98.7'} />
+              </PasteWindow>
+              <Dialog
+                open
+                size="md"
+                icon="layers"
+                title="시나리오 · 리비전"
+                onClose={shut}
+                footer={
+                  <>
+                    <Button label="불러오기" icon="download" kind="primary" />
+                    <Button label="편집 되돌리기" icon="restart_alt" />
+                  </>
+                }
+              >
+                <Field label="시나리오" value="DEMO-SIM-01 · 정기 검토" trail="expand_more" />
+                <Field label="리비전 이름" value="r3 · 정기 확정" />
+              </Dialog>
+              <ConfirmDialog open title="입력 초기화" confirmLabel="초기화" confirmIcon="delete" danger onConfirm={shut} onClose={shut}>
+                <p className="kx-line">DEMO 표 입력 12칸을 비웁니다. 되돌릴 수 없습니다.</p>
+              </ConfirmDialog>
+              <Dialog
+                open
+                size="sm"
+                kind="picker"
+                icon="filter_alt"
+                title="공정 고르기"
+                onClose={shut}
+                footer={<Button label="적용" icon="check" kind="primary" />}
+              >
+                <Field label="찾기" value="DEMO-PROC" trail="search" />
+                <p className="kx-line">DEMO-PROC-A · DEMO-PROC-B · DEMO-PROC-C</p>
+              </Dialog>
+              <Dialog open size="md" kind="viewer" icon="help" title="Guide · DEMO 화면" onClose={shut}>
+                <p className="kx-line">보는 팝업 — 작업 단추 없이 닫기만.</p>
+              </Dialog>
+              <Dialog
+                open
+                size="full"
+                kind="viewer"
+                icon="fullscreen"
+                title="전체 화면 · DEMO 표"
+                onClose={shut}
+                footer={<Button label="닫기" />}
+              >
+                <Table />
+              </Dialog>
+            </div>
+          </KitSpecimen>
         </Section>
 
         <Section id="K5" title="단추 · 작업 줄 · 저장 줄">
