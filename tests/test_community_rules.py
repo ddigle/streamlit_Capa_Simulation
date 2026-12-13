@@ -124,6 +124,15 @@ def test_values_keep_identifier_keys_finite_numbers_and_bounded_depth() -> None:
     assert depth < rules.MAX_DEPTH
 
 
+def test_numbers_outside_the_safe_range_are_dropped_not_raised() -> None:
+    huge = rules.parse_json("1" + "0" * 400)
+    assert rules.clean_value({"x": huge, "y": 2**53 - 1, "z": -(2**53)}) == {"y": 2**53 - 1}
+    gate = rules.SayGate()
+    kept, _ = gate.admit([{"i": huge, "m": "큰 번호"}, {"i": 1, "m": "말", "t": huge}], 100.0)
+    assert kept == [{"i": 1, "m": "말", "t": 0}]
+    assert _patch({}, {"sy": [{"i": huge, "m": "x"}], "n": huge}).presence == {"sy": []}
+
+
 def test_json_constants_are_refused() -> None:
     for text in ('{"x": NaN}', '{"x": Infinity}', '{"x": -Infinity}'):
         with pytest.raises(ValueError):

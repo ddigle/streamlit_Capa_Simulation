@@ -44,7 +44,7 @@ from web_sso_support import api_headers, plugged, session_cookie, start_operatio
 from capa_simulation import load_metrics
 from capa_simulation.api import community, host
 from capa_simulation.api.app import API_PREFIX
-from capa_simulation.auth import grades
+from capa_simulation.auth import grades, runtime
 
 C = community
 
@@ -254,6 +254,18 @@ def test_on_mode_binds_a_poll_session_to_its_person(gated: tuple[Any, Any]) -> N
     kept = _post(served, C.LEAVE_PATH, {"session": data["session"]}, api_headers(other))
     assert kept.status == 200
     assert json.loads(C.current().status())["online"] == 1
+
+
+def test_on_mode_polling_adds_no_sso_event_per_request(gated: tuple[Any, Any]) -> None:
+    served, cfg = gated
+    cookie = session_cookie(cfg, GRADE_ACCOUNTS[grades.VIEWER])
+    data = _body(_post(served, C.JOIN_PATH, {"name": "감자"}, api_headers(cookie)))["data"]
+    before = len(runtime.recent_events())
+    for _ in range(10):
+        body = {"session": data["session"], "since": data["v"], "patch": {"x": 1}}
+        assert _post(served, C.SYNC_PATH, body, api_headers(cookie)).status == 200
+        http(served, "GET", C.STATUS_PATH, headers=api_headers(cookie))
+    assert len(runtime.recent_events()) == before
 
 
 def test_on_mode_socket_talk_refuse_and_moved(gated: tuple[Any, Any]) -> None:

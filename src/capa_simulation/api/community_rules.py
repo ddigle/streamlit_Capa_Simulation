@@ -9,10 +9,10 @@
   붙인다(손님이 붙여 보내도 · 맨 열쇠를 보내도 같은 사람).
 - **presence 고침**(`apply_patch`): 최상위 합침이고 값 null 은 그 칸을 지운다. 칸 이름은 식별자
   꼴(`[A-Za-z_][A-Za-z0-9_-]`, 32자 안 · 원형 오염 이름 셋 금지)이다. 문자열은 제어 · 보이지 않는
-  글자 · `<` · `>` 를 걷고(`clean_text` — 이모지 잇기 글자 ZWJ 는 둔다), 깊이 8, 수는 유한한 것만
-  둔다. `nm` 칸은 버리고(이름은 허브가 확인한 아이디만) `sid` 칸은 허브 값으로 덮는다. 합친
-  JSON(UTF-8, 빈칸 없는 꼴 — 게임의 `JSON.stringify` 셈과 같다)이 4096 바이트를 넘으면 그 고침을
-  통째로 버린다.
+  글자 · `<` · `>` 를 걷고(`clean_text` — 이모지 잇기 글자 ZWJ 는 둔다), 깊이 8, 수는 유한한
+  것 · 안전 범위 정수만 둔다. `nm` 칸은 버리고(이름은 허브가 확인한 아이디만) `sid` 칸은 허브
+  값으로 덮는다. 합친 JSON(UTF-8, 빈칸 없는 꼴 — 게임의 `JSON.stringify` 셈과 같다)이 4096
+  바이트를 넘으면 그 고침을 통째로 버린다.
 - **말**(`sy` 칸 — `SayGate`): 줄마다 80자, 마지막 셋. 새 말(번호가 받은 것보다 큼)은 토큰 통(3개,
   0.7초마다 하나)을 쓰고, 통이 비면 그 말은 버린다. 한 번 받은 번호는 다음 고침에서도 둔다.
 - **빈도**(`Bucket`): 고침 12/초 같은 상한의 토큰 통.
@@ -42,6 +42,8 @@ _DEVICE: Final = re.compile(r"[A-Za-z0-9_-]{16,64}")
 
 MAX_PRESENCE_BYTES: Final = 4096
 MAX_DEPTH: Final = 8
+# 정수 한도 — 브라우저 `Number.MAX_SAFE_INTEGER`.
+MAX_SAFE_INTEGER: Final = 2**53 - 1
 NAME_FIELD: Final = "nm"
 SID_FIELD: Final = "sid"
 SAY_FIELD: Final = "sy"
@@ -115,6 +117,14 @@ def clean_text(text: str) -> str:
     )
 
 
+def number_allowed(value: int | float) -> bool:
+    """수 하나 — 실수는 유한한 것, 정수는 JS 안전 범위(`MAX_SAFE_INTEGER`) 안. 아주 긴 정수
+    글자는 실수로 바꾸다 넘치고(`OverflowError`) 브라우저에서는 값이 뭉개진다."""
+    if isinstance(value, int):
+        return -MAX_SAFE_INTEGER <= value <= MAX_SAFE_INTEGER
+    return math.isfinite(value)
+
+
 def key_allowed(key: object) -> bool:
     """칸 이름이 식별자 꼴이고 원형 오염 이름이 아닌가."""
     return isinstance(key, str) and key not in _BLOCKED_KEYS and bool(_KEY.fullmatch(key))
@@ -123,10 +133,10 @@ def key_allowed(key: object) -> bool:
 def clean_value(value: object, depth: int = 1) -> Any:
     """값 하나를 걷는다 — 문자열은 `clean_text`, 수는 유한한 것만, 칸 이름은 `key_allowed`, 깊이는
     `MAX_DEPTH` 까지. 받을 수 없는 값은 `DROP`(목록 · 칸에서는 그 원소만 빠진다)."""
-    if value is None or isinstance(value, bool) or isinstance(value, int):
+    if value is None or isinstance(value, bool):
         return value
-    if isinstance(value, float):
-        return value if math.isfinite(value) else DROP
+    if isinstance(value, (int, float)):
+        return value if number_allowed(value) else DROP
     if isinstance(value, str):
         return clean_text(value)
     if depth >= MAX_DEPTH:
@@ -192,7 +202,8 @@ def patch_bucket() -> Bucket:
 
 
 def _finite(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    """받는 수인가 — 유한한 실수 · 안전 범위 안 정수(`number_allowed`)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and number_allowed(value)
 
 
 @dataclass

@@ -719,15 +719,19 @@ class Hub:
     # ----------------------------------------------------------------- 셈
     def snapshot(self) -> dict[str, Any]:
         """재기 셈(계약 7절) — 낱말 · 수 · 초만(이름 · 주소 · 사람 열쇠 없음)."""
+        # 다른 스레드(동기 처리기)에서 불려도 되게 살아 있는 표는 먼저 떠 둔다.
         now = self.now()
-        ws = sum(1 for s in self._sessions.values() if s.kind == "ws")
-        living = [now - sock.opened for sock in self._sockets if sock.session is not None]
-        closes = {str(code): self.tally.closes.get(code, 0) for code in COUNTED_CLOSES}
-        other = sum(n for code, n in self.tally.closes.items() if code not in COUNTED_CLOSES)
+        sessions = list(self._sessions.values())
+        sockets = list(self._sockets)
+        tallied = dict(self.tally.closes)
+        ws = sum(1 for s in sessions if s.kind == "ws")
+        living = [now - sock.opened for sock in sockets if sock.session is not None]
+        closes = {str(code): tallied.get(code, 0) for code in COUNTED_CLOSES}
+        other = sum(n for code, n in tallied.items() if code not in COUNTED_CLOSES)
         return {
             "enabled": community_enabled(),
             "ws": ws,
-            "poll": len(self._sessions) - ws,
+            "poll": len(sessions) - ws,
             "peak": self.tally.peak,
             "full": self.tally.full,
             "fellback": self.tally.fellback,

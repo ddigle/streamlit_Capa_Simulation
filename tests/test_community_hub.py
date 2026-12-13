@@ -345,6 +345,10 @@ def test_patches_past_twelve_a_second_and_oversized_frames_are_dropped(clock: Cl
             await guest.say({"t": "p", "patch": {"x": x}})
         assert hub.v - before == PATCH_RATE
         await guest.say(None, raw=json.dumps({"t": "p", "patch": {"x": "y" * 9000}}))
+        huge = "1" + "0" * 400
+        clock.advance(1)
+        await guest.say(None, raw='{"t":"p","patch":{"sy":[{"i":' + huge + ',"m":"x"}]}}')
+        assert guest.closed is None and not guest.done, "큰 정수에도 읽기가 서 있다"
         clock.advance(1)
         await guest.say({"t": "p", "patch": {"big": "가" * 2000}})
         assert guest.closed is None
