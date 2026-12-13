@@ -71,6 +71,8 @@ function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }
             return link ? () => openDetail(link) : null
           }}
           rowLinkLabel={(row) => table.rows[row]?.slice(0, 2).map((cell) => cell.text).join(' · ') ?? ''}
+          // 보는 화면 — 페이지째 굴려도 표 머리 줄은 탭 줄 밑에 붙는다(D3-FIT 줄 3 · UI-DAT-13 가칭).
+          pageHead
         />
       ) : null}
       {empty ? <p className="capa-empty-line">{empty}</p> : null}

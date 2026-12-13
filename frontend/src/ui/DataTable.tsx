@@ -15,6 +15,7 @@ import { noteLeft, returnTo } from '../state/returnFocus.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { FindBox } from './FindBox.tsx'
 import { Icon } from './Icon.tsx'
+import { usePageHead } from './pageHead.ts'
 import { Markdown } from './Markdown.tsx'
 import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
 import { TipBubble, Tipped, useTip } from './Tip.tsx'
@@ -421,6 +422,11 @@ export function DataTable(props: {
    *  무반응). `rowLinkLabel` 은 줄 이름(읽기 도구). */
   rowLink?: (row: number) => (() => void) | null
   rowLinkLabel?: (row: number) => string
+  /**
+   * 페이지째 구르는 보는 화면의 내용 높이 표 — 머리 줄이 화면 칸 굴림에 맞춰 탭 줄 밑에 붙는다(ui/pageHead · UI-DAT-13 가칭 · 보드 답 D3-FIT
+   * 줄 3). 높이 상한 표 · 전체 화면은 지금처럼 제 그릇 안에서 붙는다(켜도 쓰지 않음).
+   */
+  pageHead?: boolean
 }) {
   const { screen, name, table } = props
   // 줄 링크 속성(원래 줄 차례로) — 돌아올 자리 열쇠 · 갈 곳(표 덩이 links, 없으면 줄 이름 — state/returnFocus).
@@ -530,6 +536,8 @@ export function DataTable(props: {
   // 자기 scrollTop 은 늘 0 이다. 그 표는 창(viewport)에 든 표 몸 띠로 그릴 줄을 고른다(pageRows).
   const ownScroll = maxHeight !== undefined || full
   const pageRows = usePageRows(scroller, virtual && !ownScroll, headPx, rowPx)
+  const pageHead = Boolean(props.pageHead) && !ownScroll
+  usePageHead(scroller, ':scope > table > thead', [pageHead])
   // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
   const slice = !virtual
     ? { start: 0, end: order.length }
@@ -791,7 +799,7 @@ export function DataTable(props: {
         </div>
       ) : null}
       <div
-        className="capa-table-scroll"
+        className={pageHead ? 'capa-table-scroll capa-pagehead-box' : 'capa-table-scroll'}
         ref={scroller}
         style={style}
         onScroll={(event) => {
@@ -810,7 +818,7 @@ export function DataTable(props: {
               />
             ))}
           </colgroup>
-          <thead>
+          <thead className={pageHead ? 'capa-pagehead-row' : undefined}>
             <tr>
               {indexShown ? (
                 <th
