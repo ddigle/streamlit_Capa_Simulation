@@ -1,6 +1,6 @@
 // Purpose: 줄 편집 표 — 지금 `st.data_editor`(글 · 수 · 고르기 칸, 줄 더하기 · 지우기, 잠긴 칸)와 접속 명단 범용 그리드 꼴(분류 칸 · 줄 잠금 · 못 읽은 칸 · 상태 줄)의 이 화면 몫을 편집 표 바닥의 로컬 편집 꾸러미로.
 // 지금 st.data_editor 꼴 그대로 — 줄 표지 칸(눌러 줄 고름) · 머리 편집 표지 · 표 안 끝 줄(눌러 줄 더하기) · 고른 줄 지우기(Delete · 막대) ·
-// 표에 올리면 막대(줄 더하기 ↔ 고른 줄 지우기 · 칸 보이기 · CSV · 찾기 · 전체 화면) · 높이(준 높이는 못박음 — 지금 height=, 없으면 상한 350), 줄 수
+// 표에 올리면 막대(줄 더하기 ↔ 고른 줄 지우기 · 칸 보이기 · CSV · 찾기 · 전체 화면) · 높이(준 높이는 못박음 — 지금 height=, 없으면 상한 350 · fit 이면 그 숫자 대신 창 바닥까지), 줄 수
 // 고정 표(라인 그룹)는 줄 표지 · 끝 줄 없이. 고친 값은 화면 값 칸에 두어 탭 · 화면을 다녀와도 남고, 판(version)이 바뀌면 새 저장본으로 다시 선다.
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { parseInput, type CellValue, type Fmt } from '../../grid/core/format.ts'
@@ -101,6 +101,11 @@ export function RowEditor(props: {
   readOnly?: boolean
   /** 표 높이(px — 지금 st.data_editor height=: 내용이 적어도 그 높이). 없으면 내용 높이와 지금 기본 상한 350 가운데 작은 쪽. */
   height?: number
+  /**
+   * 높이 숫자 대신 창 바닥까지(ui/fitHeight — 아래 틈 24 · 최소 360, 보드 답 D3-FIT 줄 3). `height` 를 준 표는 맞춘 높이로 못박고, 주지 않은
+   * 표는 맞춘 높이를 상한으로(줄이 적으면 내용 높이).
+   */
+  fit?: boolean
   name: string
   /** 고른 줄 띠를 켠다(views-04 — Proc Rename · 표시순서) — 고른 줄이 바뀔 때마다 띠 상태(없으면 null). 막대 「고른 줄 지우기」 는 띠로. */
   onBand?: (state: LocalBand | null) => void
@@ -206,6 +211,7 @@ export function RowEditor(props: {
         sender={readOnly ? null : table.sender}
         readOnly={readOnly}
         label={props.label}
+        fitHeight={Boolean(props.fit)}
         local={{
           dynamic,
           onAddRow: () => table.addRow(),

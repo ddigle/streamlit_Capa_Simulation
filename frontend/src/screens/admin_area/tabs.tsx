@@ -241,6 +241,7 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
           onChange={editor.set}
           dynamic
           height={420}
+          fit
           onBand={setBand}
         />
       </div>
@@ -435,6 +436,7 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
             onChange={editor.set}
             dynamic
             height={460}
+            fit
             onBand={setBand}
           />
         </div>
@@ -554,8 +556,9 @@ export function ProcessGroupTab(props: { blocks: Blocks }) {
       <HeadingRow name="home_process_group" title={heading.title} caption={heading.caption} />
       {heading.empty ? <p className="adm-caption">{heading.empty}</p> : null}
       {table ? (
-        // 저장 줄 · 결과 · 편집 표를 한 테두리 상자 안에(지금 st.form — Proc Rename · 표시순서와 같은 폼 상자 13px · 1rem), 편집 표 높이는 지금 st.data_editor
-        // 기본 상한(350 — 칸은 표 아래 7.4px 를 더 먹는다), 저장 줄 오른쪽 끝은 표 도구 막대 자리(지금 toolbar_room_css 120px).
+        // 저장 줄 · 결과 · 편집 표를 한 테두리 상자 안에(지금 st.form — Proc Rename · 표시순서와 같은 폼 상자 13px · 1rem), 편집 표 높이 상한은 창
+        // 바닥까지(D3-FIT 줄 3 — 지금 st.data_editor 기본 상한 350 을 갈음, 줄이 적으면 내용 높이), 저장 줄 오른쪽 끝은 표 도구 막대 자리(지금
+        // toolbar_room_css 120px).
         <div className={heading.read_only ? undefined : 'adm-form adm-edit-form adm-edit-form-auto'} data-key="home_process_group_form">
           {heading.read_only ? null : (
             <SaveRow
@@ -582,6 +585,7 @@ export function ProcessGroupTab(props: { blocks: Blocks }) {
             rows={editor.rows}
             onChange={editor.set}
             readOnly={heading.read_only}
+            fit
           />
         </div>
       ) : null}

@@ -166,7 +166,7 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
     )
   }
   const table = loaded ? (
-    <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked) || !editable} label={parts.text} height={420} keyWidth={200} valueWidth={76} editorLook={locked ? 'whole' : 'partial'} bar={{ name: 'equipment_manual_downtime', csv: editable, fullscreen: true }} />
+    <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked) || !editable} label={parts.text} height={420} fitHeight keyWidth={200} valueWidth={76} editorLook={locked ? 'whole' : 'partial'} bar={{ name: 'equipment_manual_downtime', csv: editable, fullscreen: true }} />
   ) : null
   const notice = flash ? (
     <output className="eq-flash" data-kind={flash.kind}>
