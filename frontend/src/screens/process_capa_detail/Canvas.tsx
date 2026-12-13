@@ -1,17 +1,20 @@
-// Purpose: 결합 월 캔버스 — 지금 HOME 틀 그대로.
+// Purpose: 결합 월 캔버스 — 지금 HOME 틀 그대로, 판 안을 세로로 굴리면 손수 가로 막대와 달 머리 줄(서버 글로 다시 세운 줄)이 판 위에 붙는다.
 // 라벨 칸(260px · 좁은 창 150px)에 라벨 그림, 월 칸(가로 스크롤 상자 하나, 위에
 // 손수 가로 막대 — 지금 horizontal_scrollbar 와 같은 ui/HScrollbar, 상자 자체 막대는 숨김)에 월 그림. 그림은 서버가 지은 것을 그리기만 한다(결정 4). 지금 보는 달 표지(머리 밑줄 · 열 테두리 ·
 // 그 위 바깥 테두리)는 그림에 굽지 않고 겹쳐 그린다(지금 selected_month_style 과 같은 모양 · 같은 값 — 서버 frame).
 // 가로 위치는 화면 값 칸에 둔다 — 탭을 다녀와도 보던 자리(지금 「열린 탭은 이어 봄」).
 // 판(라벨 칸 + 월 칸)은 일하는 면이라 창 바닥까지 맞추고(ui/fitHeight — 아래 틈 24 · 최소 360, 보드 답 D3-BULK 줄 2) 판 안에서 세로로
 // 굴린다 — 손수 가로 막대는 판 위에 붙어 있다. 판이 내용보다 길면 내용 높이 그대로.
-import { useCallback, useLayoutEffect, useRef } from 'react'
+// 달 머리 줄은 그림 안이라 붙일 수 없어, 판을 굴린 동안에만 서버가 함께 낸 같은 글(frame head)로 머리 줄을 막대 밑에 다시 세운다(그림 머리
+// 위에 겹침 — 판이 맨 위일 때는 숨어 그림 머리의 풍선 · 누름이 그대로다, 보드 답 MA-FIT 줄 8 가). 그 줄의 달 칸 가로 자리는 월 칸 가로
+// 자리를 따르고, 부족 달 띠 · 지금 보는 달 표지도 그림 머리와 같은 자리에 선다. 읽기 도구에는 숨긴다.
+import { useCallback, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react'
 import { PlotlyFigure, type ChartPress } from '../../charts/index.ts'
 import type { FigurePayload } from '../../charts/types.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { useFitHeight } from '../../ui/fitHeight.ts'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
-import type { Frame } from './api.ts'
+import type { Frame, FrameHead } from './api.ts'
 import { fitScroll, SCREEN } from './state.ts'
 
 function SelectedMark(props: { frame: Frame; index: number }) {
@@ -37,6 +40,47 @@ function SelectedMark(props: { frame: Frame; index: number }) {
   )
 }
 
+/** 다시 세운 머리 줄의 달 칸 가로 자리 — 월 칸 가로 자리를 그대로 따른다. */
+function follow(strip: HTMLDivElement | null, left: number): void {
+  if (strip) strip.style.transform = `translateX(${-left}px)`
+}
+
+/** 판을 굴린 동안 막대 밑에 다시 세우는 머리 줄(라벨 칸 「구분 · 공정」 + 달 칸) — 글 · 높이 · 글 크기 · 들임은 그림 머리 줄과 같은 서버 값.
+ *  부족 달은 머리 아래끝 띠, 지금 보는 달은 그림 위 겹친 표지(SelectedMark)의 머리 몫(바깥 선 · 열 테두리 · 밑줄)을 같은 자리에 그린다. */
+function StuckHead(props: { frame: Frame; head: FrameHead; index: number; strip: RefObject<HTMLDivElement | null> }) {
+  const { frame, head, index, strip } = props
+  const width = frame.column_px
+  const height = frame.header_height
+  const shortage = new Set(head.shortage)
+  const line = height - 8
+  return (
+    <div className="pcd-stuck" aria-hidden="true" data-key="process_detail_stuck_head" style={{ height, marginTop: frame.scrollbar_px, top: frame.scrollbar_px }}>
+      <div className="pcd-stuck-label" style={{ fontSize: head.label_font, paddingLeft: head.inset }}>
+        {head.label}
+      </div>
+      <div className="pcd-stuck-months">
+        <div ref={strip} className="pcd-stuck-strip" style={{ width: head.months.length * width }}>
+          {head.months.map((month, at) => (
+            <div key={`${month}-${at}`} className="pcd-stuck-cell" style={{ width, fontSize: head.font }} data-shortage={shortage.has(at) || undefined}>
+              {month}
+              {shortage.has(at) ? (
+                <span className="pcd-stuck-shortage" style={{ height: head.strip_px, background: frame.colors.shortage } as CSSProperties} />
+              ) : null}
+              {at === index ? (
+                <svg className="pcd-stuck-selected" width={width} height={height} aria-hidden="true">
+                  <path d={`M1,${height}V1H${width - 1}V${height}`} fill="none" stroke={frame.colors.accent} strokeWidth={frame.border_px} />
+                  <path d={`M${width * 0.24},${line}H${width * 0.76}`} stroke={frame.colors.accent} strokeWidth={frame.underline_px} />
+                  <path d={`M0,0H${width}`} stroke={frame.colors.strong} strokeWidth={frame.outer_px} />
+                </svg>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function Canvas(props: {
   labels: FigurePayload | null
   months: FigurePayload | null
@@ -53,6 +97,7 @@ export function Canvas(props: {
   const { frame } = props
   const scroller = useRef<HTMLDivElement>(null)
   const board = useRef<HTMLDivElement>(null)
+  const headStrip = useRef<HTMLDivElement>(null)
   const fitted = useFitHeight(board, true)
   const contentWidth = frame.months.length * frame.column_px
   const index = props.month === null ? -1 : frame.months.indexOf(props.month)
@@ -64,12 +109,15 @@ export function Canvas(props: {
     const held = readScreenValue<{ anchor: string; left: number } | null>(SCREEN, 'canvas.scroll', null)
     const left = held && held.anchor === props.anchor ? held.left : fitScroll(props.anchorPx, props.anchorIndex ?? -1, frame.column_px, element.clientWidth)
     element.scrollLeft = left
+    follow(headStrip.current, element.scrollLeft)
     if (!held || held.anchor !== props.anchor) writeScreenValue(SCREEN, 'canvas.scroll', { anchor: props.anchor, left })
   }, [props.anchor, props.anchorPx, props.anchorIndex, frame.column_px])
 
   const remember = useCallback(() => {
     const element = scroller.current
-    if (element) writeScreenValue(SCREEN, 'canvas.scroll', { anchor: props.anchor, left: element.scrollLeft })
+    if (!element) return
+    follow(headStrip.current, element.scrollLeft)
+    writeScreenValue(SCREEN, 'canvas.scroll', { anchor: props.anchor, left: element.scrollLeft })
   }, [props.anchor])
 
   const onPress = (press: ChartPress) => {
@@ -84,6 +132,7 @@ export function Canvas(props: {
       data-key="process_detail_canvas_frame"
       style={{ ['--pcd-label-px' as string]: `${frame.label_px}px`, ['--pcd-narrow-label-px' as string]: `${frame.narrow_label_px}px`, ...(fitted !== null ? { maxHeight: fitted } : {}) }}
     >
+      {frame.head ? <StuckHead frame={frame} head={frame.head} index={index} strip={headStrip} /> : null}
       <div className="pcd-canvas-labels" data-key="process_detail_label_canvas" style={{ paddingTop: frame.scrollbar_px }}>
         <PlotlyFigure figure={props.labels} label="공정 Capa 상세 줄 이름" className="pcd-label-figure" />
       </div>

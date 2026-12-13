@@ -153,6 +153,57 @@ def test_the_view_serves_the_screen_blocks_without_a_schedule(host: Any) -> None
     assert rows[-1]["slug"] == "process"
 
 
+def test_the_frame_head_is_the_figure_header_text(host: Any) -> None:
+    """판 안을 굴리는 동안 화면이 다시 세우는 머리 줄(canvas.frame head — 보드 답 MA-FIT 줄 8 가)은
+    그림 머리 줄과 같은 글 · 크기 · 들임이고, 부족 달은 월 그림 머리 아래끝 띠 자리 그대로다."""
+    from capa_simulation.components.month_sheet_canvas import (
+        HEADER_FONT_PX,
+        LABEL_FONT_PX,
+        LABEL_INSET_PX,
+    )
+    from capa_simulation.components.process_capa_canvas import SHORTAGE_STRIP_PX
+
+    blocks = _blocks(host)
+    frame = blocks["canvas.frame"]
+    head = frame["head"]
+    first = blocks["canvas.labels"]["layout"]["annotations"][0]["text"]
+    assert first == f"<b>{head['label']}</b>" and head["label"].startswith("구분 · ")
+    middle = frame["height"] - frame["header_height"] / 2
+    months = blocks["canvas.months"]["layout"]
+    drawn = [note["text"] for note in months["annotations"] if note["y"] == middle]
+    assert drawn == [f"<b>{text}</b>" for text in head["months"]]
+    assert len(head["months"]) == len(frame["months"])
+    assert (head["label_font"], head["font"], head["inset"], head["strip_px"]) == (
+        LABEL_FONT_PX,
+        HEADER_FONT_PX,
+        LABEL_INSET_PX,
+        SHORTAGE_STRIP_PX,
+    )
+    bottom = frame["height"] - frame["header_height"]
+    strips = sorted(
+        int(shape["x0"])
+        for shape in months["shapes"]
+        if shape.get("type") == "rect"
+        and shape.get("y0") == bottom
+        and shape.get("y1") == bottom + SHORTAGE_STRIP_PX
+    )
+    assert head["shortage"] == strips
+    assert frame["colors"]["shortage"].startswith("#")
+
+
+def test_the_frame_head_marks_the_rows_model_shortage_months() -> None:
+    """머리 줄 부족 달은 그림 띠와 같은 행 모델 판정(`build_process_capa_rows`)을 넘긴 그대로다."""
+    from types import SimpleNamespace
+
+    note = SimpleNamespace(text="<b>구분 · A &amp; B</b>")
+    drawn = SimpleNamespace(labels=SimpleNamespace(layout=SimpleNamespace(annotations=[note])))
+    done = SimpleNamespace(months=(202701, 202702, 202703))
+    head = process_detail_view.frame_head(done, drawn, (0, 2))  # type: ignore[arg-type]
+    assert head["label"] == "구분 · A & B"
+    assert head["months"] == ["27.01", "27.02", "27.03"]
+    assert head["shortage"] == [0, 2]
+
+
 def test_a_dark_theme_bakes_another_template(host: Any) -> None:
     light = _blocks(host)["canvas.months"]
     dark = _blocks(host, "?theme=dark")["canvas.months"]

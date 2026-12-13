@@ -33,10 +33,14 @@ export type EvidenceMonth = {
   cards: EvidenceCard[]
   next_screens: { owned: string | null; mismatch: string | null; schedule: string | null }
 }
+/** 판 안을 세로로 굴리는 동안 판 위에 다시 세우는 머리 줄 — 그림 머리 줄과 같은 글(라벨 칸 「구분 · 공정」 · 달 글) · 글 크기 · 라벨 왼쪽
+ *  들임, 부족 달 자리(머리 아래끝 띠)와 그 띠 높이(px). 옛 응답은 없다. */
+export type FrameHead = { label: string; months: string[]; label_font: number; font: number; inset: number; shortage: number[]; strip_px: number }
 export type Frame = {
   months: number[]
   height: number
   header_height: number
+  head?: FrameHead
   column_px: number
   label_px: number
   narrow_label_px: number
@@ -45,7 +49,7 @@ export type Frame = {
   outer_px: number
   border_px: number
   underline_px: number
-  colors: { accent: string; strong: string }
+  colors: { accent: string; strong: string; shortage?: string }
   hidden_units: number
   hidden_arrow_units: number
 }
