@@ -558,7 +558,7 @@ def _plain(value: Any) -> Any:
 
 def table_info(ctx: Context, table: str, frame: pd.DataFrame) -> dict[str, Any]:
     """화면이 쓰는 표 정의 — 거름 칸 · 고를 값 · 글 · 큰 표 판정."""
-    from capa_simulation.api.react_words import CSV_TEMPLATE_LABEL
+    from capa_simulation.api.react_words import CSV_TEMPLATE_LABEL, FILTER_CLEAR_LABEL
     from capa_simulation.components.month_editor import APPLY_NOTICE, RENAME_HELP
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
     from capa_simulation.components.paste_form import PASTE_EMPTY_WHY, PASTE_OPENING_ALERT
@@ -630,7 +630,7 @@ def table_info(ctx: Context, table: str, frame: pd.DataFrame) -> dict[str, Any]:
             "csvTemplate": CSV_TEMPLATE_LABEL,
             "card": TABLE_CARD_LABEL,
             "cardIcon": _plain_icon_name(TABLE_CARD_ICON),
-            "cardReset": "필터 초기화",
+            "cardReset": FILTER_CLEAR_LABEL,
             "cardAll": "전체",
             # 지금 카드 여러 고름(`select_all=True`)의 Streamlit 1.63 모두 담기 · 찾은 것만 담기 줄.
             "cardSelectAll": SELECT_ALL_LABEL,

@@ -89,7 +89,6 @@ REQUIRED_PAGE_SIZE: Final = 60
 REQUIRED_SUMMARY_DIMENSIONS: Final = ("Area_Name", "공정")
 ERROR_CODE: Final = "ST-20"
 PROCESS_COLUMN: Final = "공정"
-FILTER_RESET_LABEL: Final = "필터 초기화"
 DETAIL_LABEL: Final = "상세"
 HEATMAP_LABEL: Final = "히트맵"
 # 「표시 범위」 칸 이름(지금 표 `render_hierarchical_monthly_table` — 이름은 숨김) · 여러 고름
@@ -1198,6 +1197,7 @@ def required_blocks(
     origin: str | None,
     page: int,
 ) -> dict[str, Any]:
+    from capa_simulation.api.react_words import FILTER_CLEAR_LABEL
     from capa_simulation.page_bootstrap import STOPPED_FIELD_VALUE
 
     tab = REQUIRED_TAB
@@ -1215,10 +1215,10 @@ def required_blocks(
     )
     out = _common(ctx, tab, row)
     out[f"{VIEW}@{tab}/card"] = {
-        "items": [CARD_LABEL, FILTER_RESET_LABEL] if done.card_filters else [CARD_LABEL],
+        "items": [CARD_LABEL, FILTER_CLEAR_LABEL] if done.card_filters else [CARD_LABEL],
         "icon": CARD_ICON,
         "detail": {"label": DETAIL_LABEL, "value": done.detail},
-        "reset": FILTER_RESET_LABEL,
+        "reset": FILTER_CLEAR_LABEL,
         "filters": done.card_filters,
     }
     notes, oversized = required_alerts(ctx)

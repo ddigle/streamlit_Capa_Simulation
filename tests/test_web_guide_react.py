@@ -46,6 +46,7 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
     assert not (GUIDES / "react").exists()
     assert SCREENS == [
         "calculation_result",
+        "reference_data",
         "space_status",
     ]
     for screen in SCREENS:
@@ -165,6 +166,20 @@ def test_n9_new_screen_guides_say_selection_is_cleared() -> None:
     for stem in named:
         assert "선택 해제" in react_guide(stem, sources[stem]), stem
     assert react_words("**선택 풀기** · Esc") == "**선택 해제** · Esc"
+
+
+def test_mb_reset_1_card_guides_say_clear_the_filter() -> None:
+    """보드 MB-RESET ① — 산출 결과 · 기준 정보 새 화면 판 Guide 는 표 조건 카드 단추를
+    「필터 지우기」 로 쓰고 지금 앱 원문은 「필터 초기화」 그대로다. 같은 이름의 Admin 접속 · 작업
+    기록 카드(새 화면에 없음)와 「호기 필터 초기화」(②)는 이 줄이 갈지 않는다."""
+    from capa_simulation.api.react_words import FILTER_CLEAR_LABEL
+
+    assert FILTER_CLEAR_LABEL == "필터 지우기" and "필터 초기화" not in RENAMED
+    for screen in ("calculation_result", "reference_data"):
+        shown = react_guide(screen, _source(screen))
+        assert "표 조건 카드의 **필터 지우기** 는" in shown and "필터 초기화" not in shown, screen
+        assert "표 조건 카드의 **필터 초기화** 는" in _source(screen), screen
+    assert "「필터 초기화」 는 사람" in react_guide("admin_area", _source("admin_area"))
 
 
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:

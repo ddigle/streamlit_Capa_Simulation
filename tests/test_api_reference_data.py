@@ -171,6 +171,8 @@ def test_views_carry_the_grid_body_and_scope_for_every_kind(app: Any) -> None:
         assert process["slug"] == "process" and process["value"].startswith("전체 ")
         table = body["data"]["table"]
         assert table["name"] == dataset and table["texts"]["apply"] == "변경사항 적용"
+        # 표 조건 카드 거름 걷기 — 새 화면 낱말(보드 MB-RESET ① 나, 지금 앱은 「필터 초기화」).
+        assert table["texts"]["cardReset"] == "필터 지우기"
 
 
 @pytest.mark.parametrize(
