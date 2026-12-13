@@ -1,5 +1,5 @@
 // Purpose: 진입 — 쿼리 클라이언트 · 바깥 틀을 세운다.
-// 색 · 글꼴 · 간격은 파이썬 토큰에서 뽑은 CSS 변수만 쓴다.
+// 색 · 글꼴 · 간격은 파이썬 토큰에서 뽑은 CSS 변수만 쓴다. 겉은 iX 테마 층(styles/skin-ix.css — 문서 뿌리 index.html 의 범위 표지)이 그 변수를 바탕 토큰에 잇는다.
 // 주소가 /_dev/ 로 시작하면 바깥 틀 대신 개발용 시연 경로(화면 목록 밖 — dev/DevRoutes.tsx)를 세운다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
@@ -8,6 +8,8 @@ import './tokens/gen/tokens.css'
 import './styles/fonts.css'
 import './styles/shell.css'
 import './styles/screens.css'
+import './tokens/gen/kit-ix.css'
+import './styles/skin-ix.css'
 import { busyRetryDelay, retryBusy, settleTabMark } from './api/client.ts'
 import { installWriteWatch } from './api/writeWatch.ts'
 import { DevRoutes, isDevPath } from './dev/DevRoutes.tsx'
