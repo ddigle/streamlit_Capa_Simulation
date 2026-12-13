@@ -37,7 +37,7 @@ def sources() -> dict[str, dict[str, Any]]:
     for path in sorted(SOURCE_DIR.glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         if data.get("id") != path.stem:
-            raise ValueError(f"{path.name}: id {data.get('id')!r} 가 파일 이름과 다르다")
+            raise ValueError(f"{path.name}: 파일 이름과 다른 id — {data.get('id')!r}")
         found[path.stem] = data
     return found
 
