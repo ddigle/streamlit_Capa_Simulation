@@ -1,12 +1,35 @@
-// Purpose: 시험 — st.dialog 꼴 팝업(stlike Dialog)의 폭이 지금 st.dialog 잰 값(small 437.5 · medium 750 · large 1120 · 좁은 창 양옆 14px)이다.
+// Purpose: 시험 — st.dialog 꼴 팝업(stlike Dialog)의 폭이 단계 이름(--capa-dialog-w-*)을 읽고, 틀에는 지금 st.dialog 잰 값(small 437.5 · medium 750 · large 1120), 테마 층은 iX 단계(480 · 720 · 1120)에 잇는다 · 좁은 창 양옆 14px.
 import { describe, expect, it } from 'vitest'
 import { dialogWidth, DIALOG_WIDTH } from './stlike.tsx'
 
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const src = here.slice(0, here.lastIndexOf('/ui/'))
+const read = (path: string) => fs.readFileSync(`${src}/${path}`, 'utf8')
+const value = (css: string, name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(css)?.[1]?.trim()
+
 describe('st.dialog 꼴 팝업 폭', () => {
-  it('small 437.5 · medium 750 · large 1120px 에서 멈추고 좁은 창은 창 − 28px', () => {
+  it('단계 이름에서 멈추고 좁은 창은 창 − 28px', () => {
+    expect(dialogWidth('large')).toBe('min(var(--capa-dialog-w-large), calc(100vw - 28px))')
+    expect(dialogWidth('medium')).toBe('min(var(--capa-dialog-w-medium), calc(100vw - 28px))')
+    expect(dialogWidth('small')).toBe('min(var(--capa-dialog-w-small), calc(100vw - 28px))')
+  })
+
+  it('틀은 지금 잰 값(437.5 · 750 · 1120), 테마 층은 원천 iX 단계(480 · 720 · 1120 — 보드 MA-NUM ④ 가)', () => {
+    const shell = read('styles/shell.css')
     expect(DIALOG_WIDTH).toEqual({ small: 437.5, medium: 750, large: 1120 })
-    expect(dialogWidth('large')).toBe('min(1120px, calc(100vw - 28px))')
-    expect(dialogWidth('medium')).toBe('min(750px, calc(100vw - 28px))')
-    expect(dialogWidth('small')).toBe('min(437.5px, calc(100vw - 28px))')
+    for (const [step, px] of Object.entries(DIALOG_WIDTH)) expect(value(shell, `--capa-dialog-w-${step}`)).toBe(`${px}px`)
+    const skin = read('styles/skin-ix.css')
+    const kit = JSON.parse(read('tokens/kit/ix.json')) as { base: Record<string, string> }
+    const steps = { small: 'sm', medium: 'md', large: 'lg' } as const
+    for (const [step, short] of Object.entries(steps)) {
+      expect(value(skin, `--capa-dialog-w-${step}`)).toBe(`var(--t-dialog-w-${short})`)
+    }
+    expect([kit.base['--t-dialog-w-sm'], kit.base['--t-dialog-w-md'], kit.base['--t-dialog-w-lg'], kit.base['--t-dialog-w-full']]).toEqual([
+      '480px',
+      '720px',
+      '1120px',
+      '95vw',
+    ])
   })
 })

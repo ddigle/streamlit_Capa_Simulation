@@ -420,7 +420,7 @@
    넣는다 — 사이드바 안 칸의 --st-background-color 는 사이드바 면이다. 맨 위 층이라 사이드바 · 펼침에 잘리지 않는다. */
 .capa-date-dialog {
   box-sizing: border-box;
-  width: min(437.5px, calc(100vw - 28px));
+  width: min(var(--capa-dialog-w-small), calc(100vw - 28px));
   max-width: none;
   max-height: calc(100vh - 56px);
   margin: 42px auto auto;

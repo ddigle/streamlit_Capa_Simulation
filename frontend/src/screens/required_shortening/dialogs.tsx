@@ -74,8 +74,8 @@ export function Modal(props: {
     : props.width === 'small'
       ? 'min(420px, calc(100vw - 32px))'
       : props.width === 'medium'
-        ? // st.dialog width="medium" — 750px · 좁은 창 양옆 14px(stlike Dialog 와 같은 값).
-          'min(750px, calc(100vw - 28px))'
+        ? // st.dialog width="medium" — 단계 이름(지금 750px) · 좁은 창 양옆 14px(stlike Dialog 와 같은 값).
+          'min(var(--capa-dialog-w-medium), calc(100vw - 28px))'
         : undefined
   return (
     <KitDialog

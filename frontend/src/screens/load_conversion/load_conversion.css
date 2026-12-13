@@ -365,9 +365,9 @@
   width: min(1120px, calc(100vw - 28px));
   max-width: calc(100vw - 28px);
 }
-/* st.dialog(width="medium") — 750px · 좁은 창 양옆 14(가상 제품 등록). */
+/* st.dialog(width="medium") — 단계 이름(지금 750px) · 좁은 창 양옆 14(가상 제품 등록). */
 .capa-st-dialog[data-size='medium'] {
-  width: min(750px, calc(100vw - 28px));
+  width: min(var(--capa-dialog-w-medium), calc(100vw - 28px));
   max-width: calc(100vw - 28px);
 }
 .capa-st-dialog::backdrop {

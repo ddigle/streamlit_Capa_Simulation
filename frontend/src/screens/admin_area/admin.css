@@ -740,7 +740,7 @@
   color: var(--st-text-color);
 }
 .adm-dialog[data-wide] {
-  width: min(750px, calc(100vw - 32px));
+  width: min(var(--capa-dialog-w-medium), calc(100vw - 32px));
 }
 /* 붙여넣기 창 — 지금 paste_window 꼴(잰 값 1440 · 390): 기본 크기 1120px(좁은 창은 양옆 14px — st.dialog), 창 위 3rem. 창 제목 줄은
    제목(위아래 · 왼쪽 1.5rem, 1.5rem 600 · 줄 32px, 닫기 몫 3.25rem 비움) 뒤에 작업 단추 줄(「적용」 · 「CSV 양식 다운로드」 — 아래에

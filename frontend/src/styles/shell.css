@@ -17,6 +17,10 @@
   /* 옆 판(ui/SidePane · 설비 마스터 두 칸 틀) — 오른쪽 칸 상한 몫(본문 폭에 곱함 · 760px 까지)과 공용 옆 판 안 여백. */
   --capa-side-max-share: 0.6;
   --capa-side-pad: 0 0 0 12px;
+  /* 팝업 폭 단계 — 지금 st.dialog 잰 값(small · medium · large — 좁은 창 양옆은 부르는 자리 몫). */
+  --capa-dialog-w-small: 437.5px;
+  --capa-dialog-w-medium: 750px;
+  --capa-dialog-w-large: 1120px;
   /* 고르기 줄(segmented_control) 칸 바탕 — 지금 Streamlit bgColor(본문은 바탕색, 사이드바는 아래에서 사이드바
      바탕색), 고른 칸은 주 색 10% 겹침(공용 토큰 R1). */
   --capa-segment-background: var(--st-background-color);

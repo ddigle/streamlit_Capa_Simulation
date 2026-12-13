@@ -1,10 +1,12 @@
 /* 공용 팝업 규격 겉(K1 — docs/react/kit.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 부품 크기 값(--c-dialog-*)은
    여기 한 곳에 두고, 화면은 data-size(크기 단계)만 고른다. 옛 겉(look)은 그 자리 CSS 가 그린다(옮기는 동안만). */
 .kit-dialog {
-  /* 크기 단계 — 제안 값(검수 전): iX 모달 폭 계단(360 · 480 · 600 · 720 · 840) 가운데 sm 480 · md 720, lg 는 지금 큰 창 폭 1120. */
-  --c-dialog-w-sm: 480px;
-  --c-dialog-w-md: 720px;
-  --c-dialog-w-lg: 1120px;
+  /* 크기 단계 — 바탕 토큰(보드 MA-NUM ④ 가): iX 모달 폭 계단(360 · 480 · 600 · 720 · 840) 가운데 sm 480 · md 720, lg 는 지금 큰 창 폭
+     1120, full 은 창 폭 95%(iX 「데이터가 많으면 전체 폭 95%」). */
+  --c-dialog-w-sm: var(--t-dialog-w-sm);
+  --c-dialog-w-md: var(--t-dialog-w-md);
+  --c-dialog-w-lg: var(--t-dialog-w-lg);
+  --c-dialog-w-full: var(--t-dialog-w-full);
   --c-dialog-gutter: 32px;
   --c-dialog-top: var(--t-sp-7);
   --c-dialog-pad: var(--t-dialog-pad);
@@ -52,7 +54,7 @@
   --c-dialog-w: var(--c-dialog-w-lg);
 }
 .kit-dialog[data-size='full'] {
-  --c-dialog-w: 100vw;
+  --c-dialog-w: var(--c-dialog-w-full);
   height: calc(100vh - 2 * var(--c-dialog-top));
 }
 .kit-dialog::backdrop {

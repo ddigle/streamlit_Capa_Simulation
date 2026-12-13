@@ -87,6 +87,10 @@
   --t-tab-selected-weight: 700;
   --t-tab-gap: 0px;
   --t-dialog-w: 480px;
+  --t-dialog-w-sm: 480px;
+  --t-dialog-w-md: 720px;
+  --t-dialog-w-lg: 1120px;
+  --t-dialog-w-full: 95vw;
   --t-side-max-share: 0.5;
   --t-side-pad: 8px 12px 16px;
   --t-dialog-head-divider-w: 0px;
