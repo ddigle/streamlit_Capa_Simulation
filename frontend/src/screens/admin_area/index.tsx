@@ -21,6 +21,7 @@ import { AccessListPanel } from './AccessList.tsx'
 import { SsoPanel } from './SsoStatus.tsx'
 import { DeployCheckPanel } from './DeployCheck.tsx'
 import { StartCheckPanel } from './StartCheck.tsx'
+import { SyncBody } from './SyncPanel.tsx'
 import { Button, DiagnosticCopy, Expander, flash, Help, Notice, Popover, useFlashCodes } from './parts.tsx'
 import {
   DisplayOrderTab,
@@ -77,19 +78,9 @@ function Locked(props: { text: string }) {
 }
 
 function SyncPanel(props: { section: Section }) {
-  const lines = (props.section.lines as string[] | undefined) ?? []
-  const upload = async () => {
-    const answer = await send('POST', '/admin/sync/upload', {})
-    flash(answer.message, answer.ok ? 'success' : 'error')
-  }
   return (
     <Expander title={String(props.section.title ?? 'DB 동기화')} icon="cloud_sync" name="object_sync_status">
-      {lines.map((line) => (
-        <p key={line} className="adm-caption">
-          {line}
-        </p>
-      ))}
-      {props.section.upload ? <Button label="지금 올리기" icon="cloud_upload" onClick={upload} name="object_sync_upload" /> : null}
+      <SyncBody section={props.section} />
     </Expander>
   )
 }

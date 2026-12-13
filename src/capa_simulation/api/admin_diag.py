@@ -85,12 +85,18 @@ def sync_section() -> dict[str, Any]:
 
     from capa_simulation.components import object_sync_status as screen
 
+    from capa_simulation.components.diagnostic_copy import diagnostic_text, plain_lines
+
     status, health = screen.current_health()
     # 「다음 시도」 는 일꾼 시계(`time.monotonic` — `WorkerStatus.next_try_at`)로 센다(지금 `_render_body`).
+    lines = screen.status_lines(status, health, now=time.monotonic())
+    title = screen.panel_title(health)
     return {
         "visible": True,
-        "title": screen.panel_title(health),
-        "lines": screen.status_lines(status, health, now=time.monotonic()),
+        "title": title,
+        "lines": lines,
+        # 「복사」 글 — 지금 `_render_body` 와 같은 제목(판정 + CI/CD 판정 낱말) · 평문 줄.
+        "copy": diagnostic_text(f"{title} · {screen.cicd_verdict(health)[1]}", plain_lines(lines)),
         "upload": admin_walls.real_developer(),
     }
 

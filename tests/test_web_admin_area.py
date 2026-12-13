@@ -175,6 +175,28 @@ def test_the_sync_section_counts_the_next_try_on_the_workers_clock(
     assert 80 <= seconds <= 90
 
 
+def test_the_sync_section_carries_the_copy_text_of_the_screen(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """「DB 동기화」 펼침의 「복사」 글 — 지금 화면 `_render_body` 와 같은 제목(판정 · CI/CD 판정 낱말)과
+    평문 줄이다."""
+    from capa_simulation import object_sync_worker
+    from capa_simulation.api import data_place
+    from capa_simulation.components import object_sync_status
+    from capa_simulation.components.diagnostic_copy import diagnostic_text, plain_lines
+
+    status = _sync_status(seq=7)
+    health = object_sync_worker.SyncHealth(object_sync_worker.TITLE_CLEAN)
+    monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
+    monkeypatch.setattr(object_sync_status, "current_health", lambda: (status, health))
+    _status, body = _get(host, "/admin/diag")
+    sync = body["data"]["blocks"]["admin_area/diag"]["sync"]
+    assert sync["copy"] == diagnostic_text(
+        "DB 동기화 · 올릴 것 없음 · CI/CD 눌러도 됨", plain_lines(sync["lines"])
+    )
+    assert "**" not in sync["copy"] and "\n세대 · 7\n" in sync["copy"]
+
+
 # --------------------------------------------------------------------------- 내려받기
 def test_downloads_are_the_service_bytes(host: Any) -> None:
     from capa_simulation.persistence.cache import (
