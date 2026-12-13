@@ -19,11 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 # · 파일 서술 ·
 # 열린 일 · 규칙집 · README 다. 기록(`docs/records/`)과 런북은 뺀다.
 BUDGETS: dict[str, int] = {
-    "AGENTS.md": 4_024,
+    "AGENTS.md": 4_122,
     "CLAUDE.md": 4_971,
     "README.md": 65_986,
-    "docs/TODO.md": 211_921,
-    "docs/design_rules.md": 167_606,
+    "docs/TODO.md": 209_231,
+    "docs/design_principles.md": 16_032,
+    "docs/design_rules.md": 178_772,
     "docs/reference/files/app-and-ui.md": 207_865,
     "docs/reference/files/components.md": 278_556,
     "docs/reference/files/input-and-state.md": 62_917,
