@@ -39,7 +39,6 @@ from home_touch_support import (
 from capa_simulation.api import home_touch, home_view
 from capa_simulation.api.figures import spec_of
 from capa_simulation.api.home_touch import TouchContext
-from capa_simulation.components.home_figure_common import _text_width_units
 from capa_simulation.design import tokens
 from capa_simulation.services.securement_threshold import SecurementThresholds
 
