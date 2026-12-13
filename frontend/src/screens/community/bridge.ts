@@ -1,0 +1,122 @@
+// Purpose: 게임 문서 ↔ 화면 다리 window.capaVillage(계약 6절) — 화면이 게임 창(iframe)을 띄우기 전에 세우고, 커뮤니티 탭을 닫으면 바깥 틀이 걷는다.
+// 게임은 부팅 때 window.parent.capaVillage 를 한 번 읽어 쥔다 — 그래서 다리 물건은 화면 수명 동안 하나이고, 통로(transport)에 일을 넘긴다.
+// 게임이 부르는 것은 던지지 않는다(presence 실패 · 듣는 쪽 오류는 삼킨다). 게임 안 입력은 이 문서에 닿지 않아 activity() 를 모듈 창 입력 다리와
+// 같은 사건(MODULE_INPUT_EVENT)으로 알린다 — 바깥 틀 로그인 늘리기가 사람 입력으로 센다.
+import { INPUT_FORWARD_GAP_MS } from '../internal_modules/ModuleWindows.tsx'
+import { MODULE_INPUT_EVENT } from '../../state/moduleEvents.ts'
+import { COMMUNITY_TAB } from './names.ts'
+import type { CommunityTransport, Peer, PeerDiff, Presence, Status } from './transport.ts'
+
+export type VillagePeer = Peer & { isMe: false }
+export type VillageDiff = { joined: VillagePeer[]; updated: VillagePeer[]; left: VillagePeer[] }
+export type VillageMe = { peer: string; by: string; name: string; sid: number; saveKey: string }
+
+export type CapaVillage = {
+  me(): VillageMe | null
+  room: {
+    presence(patch: Presence): void
+    onPeers(listener: (diff: VillageDiff) => void): () => void
+    onConnection(listener: (connected: boolean) => void): () => void
+  }
+  onHidden(listener: (hidden: boolean) => void): () => void
+  activity(): void
+  rename(): void
+  status(): Status
+}
+
+declare global {
+  interface Window {
+    capaVillage?: CapaVillage
+  }
+}
+
+function othersOf(peers: readonly Peer[]): VillagePeer[] {
+  return peers.map((peer) => ({ ...peer, presence: { ...peer.presence }, isMe: false }))
+}
+
+function villageDiff(diff: PeerDiff): VillageDiff {
+  return { joined: othersOf(diff.joined), updated: othersOf(diff.updated), left: othersOf(diff.left) }
+}
+
+function guarded<T>(listener: (value: T) => void): (value: T) => void {
+  return (value) => {
+    try {
+      listener(value)
+    } catch (error) {
+      console.error('village listener failed', error)
+    }
+  }
+}
+
+export type VillageBridge = {
+  bridge: CapaVillage
+  /** 화면이 숨으면 참 · 보이면 거짓 — 바뀔 때만 게임에 알린다. */
+  setHidden(hidden: boolean): void
+}
+
+export function createVillageBridge(options: {
+  transport: CommunityTransport
+  saveKey: () => string
+  onRename: () => void
+  target?: Window
+  now?: () => number
+}): VillageBridge {
+  const { transport } = options
+  const target = options.target ?? window
+  const now = options.now ?? (() => Date.now())
+  const hiddenListeners = new Set<(hidden: boolean) => void>()
+  let hidden = false
+  let lastActivity = Number.NEGATIVE_INFINITY
+  const bridge: CapaVillage = {
+    me: () => {
+      const me = transport.getState().me
+      return me ? { peer: me.peer, by: me.by, name: me.name, sid: me.sid, saveKey: options.saveKey() } : null
+    },
+    room: {
+      presence: (patch) => {
+        try {
+          transport.presence(patch)
+        } catch (error) {
+          console.error('village presence failed', error)
+        }
+      },
+      onPeers: (listener) => {
+        const safe = guarded(listener)
+        return transport.onPeers((diff) => safe(villageDiff(diff)))
+      },
+      onConnection: (listener) => transport.onConnection(guarded(listener)),
+    },
+    onHidden: (listener) => {
+      const safe = guarded(listener)
+      hiddenListeners.add(safe)
+      return () => hiddenListeners.delete(safe)
+    },
+    activity: () => {
+      const at = now()
+      if (at - lastActivity < INPUT_FORWARD_GAP_MS) return
+      lastActivity = at
+      target.dispatchEvent(new CustomEvent(MODULE_INPUT_EVENT, { detail: { module: COMMUNITY_TAB } }))
+    },
+    rename: () => options.onRename(),
+    status: () => transport.getState().status,
+  }
+  return {
+    bridge,
+    setHidden: (next) => {
+      if (next === hidden) return
+      hidden = next
+      for (const listener of [...hiddenListeners]) listener(next)
+    },
+  }
+}
+
+/** 부모 문서에 다리를 세운다(게임 창을 띄우기 전). */
+export function installVillageBridge(target: Window, bridge: CapaVillage): void {
+  target.capaVillage = bridge
+}
+
+/** 다리를 걷는다 — 커뮤니티 탭을 닫으면 바깥 틀이 부른다. 물건을 주면 그 다리일 때만. */
+export function dropVillageBridge(target: Window, bridge?: CapaVillage): void {
+  if (bridge && target.capaVillage !== bridge) return
+  delete target.capaVillage
+}

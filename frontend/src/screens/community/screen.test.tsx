@@ -1,0 +1,203 @@
+// Purpose: 시험 — 커뮤니티 화면: 저장된 아이디가 없으면 폼 → 들어가면 게임 창(/village.html · sandbox 없음)과 아이디 저장 · 다리는 창 전에 · 저장된 아이디면 바로 들어감 · 거절은 폼(입력 곁 글) · <Activity hidden> 이면 leave 와 숨김 알림, 다시 보이면 다시 들어감 · 다른 창 판 · 아이디 바꾸기.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Activity } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { identityOf, NAME_KEY_PREFIX } from './identity.ts'
+import { CommunityScreen, VILLAGE_PATH } from './index.tsx'
+import { COMMUNITY_TEXT } from './texts.ts'
+import type { SocketLike, TransportDeps } from './transport.ts'
+
+const API = { 'X-Capa-Api': '1', 'Content-Type': 'application/json' }
+const ME = {
+  signed_in: true,
+  loginid: 'demo_user',
+  name: '데모 사용자',
+  dept: null,
+  grade: 'editor',
+  grade_label: '실무자',
+  sso: 'on',
+}
+
+class FakeSocket implements SocketLike {
+  onopen: ((event: unknown) => void) | null = null
+  onmessage: ((event: { data: unknown }) => void) | null = null
+  onclose: ((event: { code: number }) => void) | null = null
+  onerror: ((event: unknown) => void) | null = null
+  readonly sent: Record<string, unknown>[] = []
+  closed: number | null = null
+  send(data: string): void {
+    this.sent.push(JSON.parse(data) as Record<string, unknown>)
+  }
+  close(code = 1000): void {
+    this.closed = code
+  }
+  receive(message: Record<string, unknown>): void {
+    act(() => this.onmessage?.({ data: JSON.stringify(message) }))
+  }
+}
+
+const peer = (id: string, name: string) => ({ peer: id, by: `b-${id}`, name, sid: 1, presence: {} })
+
+function serveMe() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.startsWith('/api/v1/me')) return new Response(JSON.stringify({ data: ME, alerts: [], versions: {} }), { headers: API })
+      return new Promise<Response>(() => undefined)
+    }),
+  )
+}
+
+function deps(sockets: FakeSocket[]): Partial<TransportDeps> {
+  return {
+    socket: () => {
+      const made = new FakeSocket()
+      sockets.push(made)
+      return made
+    },
+    fetch: vi.fn<typeof fetch>(async () => new Response('', { status: 502 })),
+    socketUrl: 'ws://test/api/v1/community/ws',
+    random: () => 0,
+  }
+}
+
+function mount(sockets: FakeSocket[], hidden = false) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const made = deps(sockets)
+  const tree = (hide: boolean) => (
+    <QueryClientProvider client={client}>
+      <Activity mode={hide ? 'hidden' : 'visible'}>
+        <CommunityScreen deps={made} />
+      </Activity>
+    </QueryClientProvider>
+  )
+  const view = render(tree(hidden))
+  return { ...view, hide: (hide: boolean) => view.rerender(tree(hide)) }
+}
+
+function welcome(socket: FakeSocket, name: string) {
+  act(() => socket.onopen?.({}))
+  socket.receive({ t: 'welcome', instance: 'i1', me: peer('me', name), v: 1, peers: [peer('p1', '고구마')] })
+}
+
+async function saveKey(): Promise<string> {
+  return (await identityOf({ sso: 'on', loginid: ME.loginid })).saveKey
+}
+
+beforeEach(() => {
+  window.localStorage.clear()
+  serveMe()
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  delete window.capaVillage
+})
+
+describe('커뮤니티 화면', () => {
+  it('저장된 아이디가 없으면 폼 — 다리는 먼저 서고, 들어가면 게임 창 · 실시간 표지 · 아이디 저장', async () => {
+    const sockets: FakeSocket[] = []
+    const view = mount(sockets)
+    const field = (await screen.findByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)) as HTMLInputElement
+    expect(window.capaVillage).toBeDefined()
+    expect(sockets).toEqual([])
+    expect(view.container.querySelector('iframe')).toBeNull()
+    fireEvent.change(field, { target: { value: '감자' } })
+    fireEvent.submit(field.closest('form') as HTMLFormElement)
+    expect(sockets).toHaveLength(1)
+    expect(screen.getByRole('button', { name: COMMUNITY_TEXT.enter }).getAttribute('aria-busy')).toBe('true')
+    welcome(sockets[0] as FakeSocket, '감자')
+    expect(sockets[0]?.sent[0]).toEqual({ t: 'join', name: '감자', fellback: false })
+    const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
+    expect(frame.getAttribute('src')).toBe(VILLAGE_PATH)
+    expect(VILLAGE_PATH).toBe('/village.html')
+    expect(frame.hasAttribute('sandbox')).toBe(false)
+    expect(frame.title).toBe(COMMUNITY_TEXT.frameTitle)
+    expect(frame.hidden).toBe(false)
+    expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
+    expect(view.container.querySelector('.cm-mark')?.textContent).toBe(COMMUNITY_TEXT.status.live)
+    expect(window.localStorage.getItem(`${NAME_KEY_PREFIX}${await saveKey()}`)).toBe('감자')
+    expect(window.capaVillage?.me()).toMatchObject({ name: '감자', saveKey: await saveKey() })
+  })
+
+  it('저장된 아이디면 폼 없이 바로 들어가고, 거절되면 폼(서버 글을 입력 곁에) — 게임 창은 띄우지 않는다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const view = mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
+    act(() => sockets[0]?.onopen?.({}))
+    sockets[0]?.receive({ t: 'refuse', code: 'name_taken', message: '이미 쓰는 아이디예요' })
+    const field = (await screen.findByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)) as HTMLInputElement
+    expect(field.value).toBe('감자')
+    expect(view.container.querySelector('.stl-notice[data-kind="error"]')?.textContent).toContain('이미 쓰는 아이디예요')
+    expect(view.container.querySelector('iframe')).toBeNull()
+    expect(view.container.querySelector('.cm-mark')).toBeNull()
+  })
+
+  it('숨으면(<Activity hidden>) 통로를 닫고 게임에 숨김을 알리며, 다시 보이면 그 아이디로 조용히 다시 들어간다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const view = mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    const hidden: boolean[] = []
+    const links: boolean[] = []
+    window.capaVillage?.onHidden((value) => hidden.push(value))
+    window.capaVillage?.room.onConnection((value) => links.push(value))
+    await act(async () => undefined)
+    view.hide(true)
+    expect(sockets[0]?.closed).toBe(1000)
+    expect(hidden).toEqual([true])
+    expect(links).toEqual([true, false])
+    expect(view.container.querySelector('iframe')).not.toBeNull()
+    view.hide(false)
+    expect(hidden).toEqual([true, false])
+    // 신원 효과도 다시 돌지만 같은 열쇠라 한 번만 다시 들어간다.
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 20))
+    })
+    expect(sockets).toHaveLength(2)
+    welcome(sockets[1] as FakeSocket, '감자')
+    expect(sockets[1]?.sent[0]).toMatchObject({ t: 'join', name: '감자' })
+    expect(links).toEqual([true, false, true])
+  })
+
+  it('다른 창에서 들어오면 가운데 판 — 「이 창으로 다시 들어오기」 로 다시 들어간다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const view = mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    sockets[0]?.receive({ t: 'moved' })
+    const hold = view.container.querySelector('.cm-hold')
+    expect(hold?.textContent).toContain(COMMUNITY_TEXT.status.moved)
+    expect(view.container.querySelector('.cm-mark')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: COMMUNITY_TEXT.back }))
+    expect(sockets).toHaveLength(2)
+    welcome(sockets[1] as FakeSocket, '감자')
+    expect(view.container.querySelector('.cm-hold')).toBeNull()
+  })
+
+  it('게임의 「아이디 바꾸기」 → 폼(취소 있음 · 게임 창은 숨김) → 새 아이디로 들어가면 폼이 닫히고 그 아이디를 적는다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    act(() => window.capaVillage?.rename())
+    const field = screen.getByPlaceholderText(COMMUNITY_TEXT.namePlaceholder) as HTMLInputElement
+    expect(field.value).toBe('감자')
+    expect(screen.getByRole('button', { name: COMMUNITY_TEXT.cancel })).toBeTruthy()
+    expect((screen.getByTestId('community-frame') as HTMLIFrameElement).hidden).toBe(true)
+    fireEvent.change(field, { target: { value: '고구마' } })
+    fireEvent.submit(field.closest('form') as HTMLFormElement)
+    expect(sockets).toHaveLength(2)
+    welcome(sockets[1] as FakeSocket, '고구마')
+    expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
+    expect((screen.getByTestId('community-frame') as HTMLIFrameElement).hidden).toBe(false)
+    expect(window.localStorage.getItem(`${NAME_KEY_PREFIX}${await saveKey()}`)).toBe('고구마')
+  })
+})

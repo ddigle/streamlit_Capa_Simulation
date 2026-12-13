@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createShellStore, MAX_TABS } from '../state/shell.ts'
 import { goToScreen } from '../screens/scenario_management/common.ts'
 import { readScreenValue } from '../state/screenValues.ts'
-import { mayOpen, navigateTo, openAddress, setTabGate, targetOf } from './navigate.ts'
+import { mayOpen, navigateTo, openAddress, pathFor, setTabGate, targetOf } from './navigate.ts'
 
 let release: (() => void) | null = null
 afterEach(() => {
@@ -56,6 +56,8 @@ describe('질의를 실은 화면 안 링크(가용설비 Gap · Space · 시나
     expect(targetOf('/')).toBe('home')
     expect(targetOf('/mod-demo_a-main')).toBe('mod-demo_a-main')
     expect(targetOf('/없는주소?x=1')).toBe('home')
+    expect(targetOf('/community')).toBe('community')
+    expect(pathFor('community')).toBe('/community')
   })
 
   it('상한이면 주소를 쌓지 않고 popstate 도 부르지 않는다(되돌림 없음) — TAB-01 은 refused 로', () => {

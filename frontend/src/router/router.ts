@@ -9,12 +9,15 @@ import {
   type LinkScreen,
   type ScreenId,
 } from './links.gen.ts'
+import { COMMUNITY_TAB } from '../screens/community/names.ts'
 
 export type Screen = (typeof SCREENS)[number]
 
 export type Route =
   | { kind: 'screen'; screen: ScreenId; params: Readonly<Record<string, string>> }
   | { kind: 'module'; moduleId: string; slug: string; address: string }
+  // 커뮤니티 — 껍데기 목록 밖 바깥 틀 전용 화면(계약 0절 · 화면 표 links.gen.ts 에 없음).
+  | { kind: 'community'; address: typeof COMMUNITY_TAB }
   | { kind: 'unknown'; address: string }
 
 const BY_HREF: ReadonlyMap<string, Screen> = new Map(SCREENS.map((screen) => [screen.href, screen]))
@@ -51,6 +54,7 @@ export function parseLocation(pathname: string, search: string): Route {
   if (word === '') return { kind: 'screen', screen: HOME.id, params: linkParams(HOME.id, query) }
   const screen = BY_HREF.get(word)
   if (screen) return { kind: 'screen', screen: screen.id, params: linkParams(screen.id, query) }
+  if (word === COMMUNITY_TAB) return { kind: 'community', address: COMMUNITY_TAB }
   const module = MODULE_ADDRESS.exec(word)
   if (module?.[1] && module[2]) return { kind: 'module', moduleId: module[1], slug: module[2], address: word }
   return { kind: 'unknown', address: word }

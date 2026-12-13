@@ -1,0 +1,715 @@
+// Purpose: 커뮤니티 손님 통로(계약 5절) — 웹소켓을 먼저 열고, 막히면 HTTP 폴링으로 물러서 그 화면 수명 동안 머문다. 다시 붙기는 늦춤 + 흔들림이다.
+// 물러서는 조건 넷: 거절(열리기 전 닫힘인데 상태 창구는 답함) · 5초 안에 열리지 않음 · 열린 뒤 5초 안에 welcome 없음 · 2분 안에 30초를 못 간 끊김 세 번.
+// 갈래: instance 가 바뀌면 다시 join, 아이디 거절(refuse)은 다시 붙지 않고 폼으로, 다른 창이 들어오면 moved, 꽉 차면 full(30초 늦춤으로 다시),
+// 꺼짐은 off, 401 · 열린 뒤 1008(상태 창구로 갈라 봄)은 바깥 틀의 로그인 끝 길(세션 띠)로 넘긴다.
+// 창구 쓰기(POST)는 감싸지 않은 fetch 로 보낸다 — 1초마다 도는 sync 가 바깥 틀 쓰기 셈(변경 칩 다시 묻기) · 회차 표지 · 쓰기 문을 건드리지 않게
+// (api/writeWatch rawFetch). 머리는 바깥 틀 쓰기 머리 둘(탭 표지 · 처음 받은 계정)만 싣는다.
+import { capaHeaders } from '../../api/client.ts'
+import { accountStopOf, noteAccountChanged, noteSignedOut, type AccountStopText } from '../../api/sessionBand.ts'
+import { rawFetch } from '../../api/writeWatch.ts'
+import { SESSION } from '../../text/gen/session.ts'
+import { COMMUNITY_API } from './status.ts'
+
+/** 연결 표지(계약 5절) — live 실시간 · slow 느린 연결(폴링) · retry 다시 붙는 중 · moved 다른 창에서 들어옴 · full 꽉 참 · off 꺼짐. */
+export type Status = 'live' | 'slow' | 'retry' | 'moved' | 'full' | 'off'
+export type Presence = Record<string, unknown>
+/** 허브가 찍은 사람 한 명(계약 3절 — loginid · 실명은 오지 않는다). */
+export type Peer = { peer: string; by: string; name: string; sid: number; presence: Presence }
+export type PeerDiff = { joined: Peer[]; updated: Peer[]; left: Peer[] }
+export type Refusal = { code: string; message: string | null }
+
+export type TransportState = {
+  status: Status
+  /** 허브와 이어져 있나(welcome · join 성공 뒤 참, 끊기면 거짓). */
+  connected: boolean
+  /** 마지막으로 받은 나(한 번 들어간 뒤로는 끊겨도 둔다 — 게임 문서가 부팅 때 읽는다). */
+  me: Peer | null
+  /** 아이디 거절(name_invalid · name_taken) — 화면이 폼을 띄우고 입력 곁에 글을 단다. */
+  refusal: Refusal | null
+  /** 폴링으로 물러섰나(그 화면 수명 동안 참으로 머문다). */
+  fellback: boolean
+  /** 들어가는(들어간) 아이디. */
+  name: string | null
+  /** 로그인 끝 · 계정 바뀜 — 다시 붙지 않는다(바깥 틀이 띠 · 멈춤 판으로 말한다). */
+  ended: boolean
+}
+
+/** 웹소켓 가운데 통로가 쓰는 몫(시험이 가짜를 끼운다). */
+export type SocketLike = {
+  onopen: ((event: unknown) => void) | null
+  onmessage: ((event: { data: unknown }) => void) | null
+  onclose: ((event: { code: number }) => void) | null
+  onerror: ((event: unknown) => void) | null
+  send(data: string): void
+  close(code?: number, reason?: string): void
+}
+
+export type TransportDeps = {
+  socket: (url: string) => SocketLike
+  fetch: typeof fetch
+  socketUrl: string
+  now: () => number
+  random: () => number
+  setTimer: (run: () => void, ms: number) => unknown
+  clearTimer: (handle: unknown) => void
+  /** 기기 열쇠(통합인증 꺼짐 — 허브가 사람 열쇠로 쓴다). 켜짐이면 null(싣지 않는다). */
+  key: () => string | null
+  /** 바깥 틀 쓰기 머리(X-Capa-Tab · X-Capa-Account). */
+  headers: () => Record<string, string>
+  onLoginEnded: (reason: string | null) => void
+  onAccountChanged: (stop: AccountStopText) => void
+  /** 허브가 꺼짐을 알렸다(바깥 틀이 상태를 다시 묻는다). */
+  onOff: () => void
+}
+
+export const OPEN_TIMEOUT_MS = 5_000
+export const WELCOME_TIMEOUT_MS = 5_000
+/** 이보다 짧게 산 연결의 끊김을 「짧은 끊김」 으로 센다. */
+export const SHORT_LIFE_MS = 30_000
+export const DROP_WINDOW_MS = 120_000
+export const DROP_LIMIT = 3
+export const POLL_MS = 1_000
+export const PING_MS = 20_000
+export const RETRY_MAX_MS = 30_000
+/** 웹소켓 presence 보내기 사이(허브 상한 12/초 아래 — 그 사이에 온 고침은 합쳐 한 번에). */
+export const SEND_GAP_MS = 100
+/** 꽉 참은 늦춤 끝(30초)부터 다시 묻는다. */
+const FULL_ATTEMPT = 5
+const NAME_CODES: ReadonlySet<string> = new Set(['name_invalid', 'name_taken'])
+const TAB_HEADER = 'X-Capa-Tab'
+const ACCOUNT_HEADER = 'X-Capa-Account'
+
+/** 다시 붙기까지(ms) — 1 · 2 · 4 · 8 … 최대 30초에 흔들림(그 값의 25% 안)을 더한다. */
+export function backoffMs(attempt: number, random: () => number): number {
+  const base = Math.min(RETRY_MAX_MS, 1_000 * 2 ** Math.max(0, attempt))
+  return base + Math.round(random() * base * 0.25)
+}
+
+/** 바깥 틀 쓰기 머리 둘만(공용 머리에서 고른다 — 설비 쌍 · 미리 보기 등급은 싣지 않는다). */
+export function writeHeaders(all: Record<string, string> = capaHeaders()): Record<string, string> {
+  const picked: Record<string, string> = {}
+  for (const name of [TAB_HEADER, ACCOUNT_HEADER]) {
+    const value = all[name]
+    if (value) picked[name] = value
+  }
+  return picked
+}
+
+/** 같은 출처 웹소켓 주소 — 질의 없음(서버가 ws 주소를 로그에 찍는다). */
+export function socketUrlOf(location: Pick<Location, 'protocol' | 'host'>): string {
+  return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${COMMUNITY_API}/ws`
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+}
+
+/** 허브가 보낸 사람 하나 — peer 가 없으면 버린다. */
+export function peerOf(value: unknown): Peer | null {
+  const raw = record(value)
+  if (!raw || typeof raw.peer !== 'string' || !raw.peer) return null
+  return {
+    peer: raw.peer,
+    by: typeof raw.by === 'string' ? raw.by : '',
+    name: typeof raw.name === 'string' ? raw.name : '',
+    sid: typeof raw.sid === 'number' ? raw.sid : -1,
+    presence: record(raw.presence) ?? {},
+  }
+}
+
+function peersIn(value: unknown): Peer[] {
+  return Array.isArray(value) ? value.map(peerOf).filter((peer): peer is Peer => peer !== null) : []
+}
+
+/** 떠난 사람 열쇠들 — peer 글이나 Peer 꼴 둘 다 받는다. */
+function leftIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item) => {
+    const id = typeof item === 'string' ? item : peerOf(item)?.peer
+    return id ? [id] : []
+  })
+}
+
+type Answer =
+  | { kind: 'ok'; data: Record<string, unknown> }
+  | { kind: 'refused'; code: string; message: string | null }
+  | { kind: 'ended' }
+  | { kind: 'fail' }
+
+type TimerName = 'open' | 'welcome' | 'ping' | 'retry' | 'poll' | 'flush'
+
+const START: TransportState = { status: 'retry', connected: false, me: null, refusal: null, fellback: false, name: null, ended: false }
+
+export function defaultDeps(): TransportDeps {
+  return {
+    socket: (url) => new WebSocket(url) as unknown as SocketLike,
+    fetch: rawFetch(),
+    socketUrl: socketUrlOf(window.location),
+    now: () => Date.now(),
+    random: () => Math.random(),
+    setTimer: (run, ms) => setTimeout(run, ms),
+    clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    key: () => null,
+    headers: () => writeHeaders(),
+    onLoginEnded: (reason) => noteSignedOut(reason),
+    onAccountChanged: (stop) => noteAccountChanged(stop),
+    onOff: () => undefined,
+  }
+}
+
+export class CommunityTransport {
+  private readonly deps: TransportDeps
+  private state: TransportState = START
+  private readonly listeners = new Set<() => void>()
+  private readonly peerListeners = new Set<(diff: PeerDiff) => void>()
+  private readonly connectionListeners = new Set<(connected: boolean) => void>()
+  private known = new Map<string, Peer>()
+  /** 들어감 한 번의 세대 — 멈추면 올라 낡은 답 · 타이머를 버린다. */
+  private run = 0
+  private active = false
+  private attempt = 0
+  private drops: number[] = []
+  private socket: SocketLike | null = null
+  private openedAt: number | null = null
+  private welcomed = false
+  private session: string | null = null
+  private instance: string | null = null
+  private version = 0
+  private pending: Presence | null = null
+  private lastSent = Number.NEGATIVE_INFINITY
+  private readonly timers = new Map<TimerName, unknown>()
+
+  constructor(deps: Partial<TransportDeps> = {}) {
+    this.deps = { ...defaultDeps(), ...deps }
+  }
+
+  // ------------------------------------------------------------ 바깥에서 부르는 것
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  readonly getState = (): TransportState => this.state
+
+  /** 지금 아는 다른 사람들. */
+  peers(): Peer[] {
+    return [...this.known.values()]
+  }
+
+  /** 사람 바뀜을 듣는다 — 이미 아는 사람이 있으면 다음 차례에 joined 로 한 번 준다(늦게 부팅한 게임도 같은 판에서 시작). */
+  onPeers(listener: (diff: PeerDiff) => void): () => void {
+    this.peerListeners.add(listener)
+    if (this.known.size) {
+      queueMicrotask(() => {
+        if (this.peerListeners.has(listener) && this.known.size) this.call(listener, { joined: this.peers(), updated: [], left: [] })
+      })
+    }
+    return () => this.peerListeners.delete(listener)
+  }
+
+  /** 이어짐 바뀜을 듣는다 — 이미 이어져 있으면 다음 차례에 참을 한 번 준다(게임이 presence 를 모두 보낸다). */
+  onConnection(listener: (connected: boolean) => void): () => void {
+    this.connectionListeners.add(listener)
+    if (this.state.connected) {
+      queueMicrotask(() => {
+        if (this.connectionListeners.has(listener) && this.state.connected) this.call(listener, true)
+      })
+    }
+    return () => this.connectionListeners.delete(listener)
+  }
+
+  /** 그 아이디로 들어간다(들어가 있으면 끊고 다시). 물러선 화면은 폴링으로 바로 간다. */
+  enter(name: string): void {
+    if (this.state.ended) return
+    this.halt(true)
+    this.active = true
+    this.attempt = 0
+    this.drops = []
+    this.set({ name, refusal: null, status: 'retry' })
+    this.connect()
+  }
+
+  /** 통로를 닫는다(숨음 · 탭 닫기) — 웹소켓은 닫고 폴링 세션은 leave 를 보낸다. 물러섬 · 아이디는 둔다. */
+  leave(): void {
+    this.active = false
+    this.halt(true)
+  }
+
+  /** presence 고침 — 최상위 합침(null 은 그 칸 지움). 웹소켓은 100ms 사이로 묶어, 폴링은 다음 sync 에 싣는다. */
+  presence(patch: Presence): void {
+    if (!record(patch)) return
+    this.pending = { ...(this.pending ?? {}), ...patch }
+    if (!this.state.fellback) this.scheduleFlush()
+  }
+
+  // ------------------------------------------------------------ 갈래
+  private connect(): void {
+    if (!this.active) return
+    if (!this.state.fellback) {
+      this.openSocket()
+      return
+    }
+    if (this.session) void this.sync()
+    else void this.pollJoin()
+  }
+
+  private openSocket(): void {
+    let socket: SocketLike
+    try {
+      socket = this.deps.socket(this.deps.socketUrl)
+    } catch {
+      this.fallBack()
+      return
+    }
+    this.socket = socket
+    this.openedAt = null
+    this.welcomed = false
+    this.later('open', OPEN_TIMEOUT_MS, () => {
+      if (this.socket === socket && this.openedAt === null) this.fallBack()
+    })
+    socket.onopen = () => {
+      if (this.socket !== socket) return
+      this.openedAt = this.deps.now()
+      this.clear('open')
+      this.send(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false })
+      this.later('welcome', WELCOME_TIMEOUT_MS, () => {
+        if (this.socket === socket && !this.welcomed) this.fallBack()
+      })
+    }
+    socket.onmessage = (event) => {
+      if (this.socket === socket) this.onSocketMessage(socket, event.data)
+    }
+    socket.onclose = (event) => {
+      if (this.socket === socket) this.onSocketClose(event.code)
+    }
+    socket.onerror = () => undefined
+  }
+
+  private onSocketMessage(socket: SocketLike, data: unknown): void {
+    let message: Record<string, unknown> | null = null
+    try {
+      message = record(JSON.parse(String(data)))
+    } catch {
+      return
+    }
+    if (!message) return
+    switch (message.t) {
+      case 'welcome':
+        this.clear('welcome')
+        this.welcomed = true
+        this.attempt = 0
+        this.adopt(message)
+        this.set({ status: 'live' })
+        this.connectedNow()
+        this.keepAlive(socket)
+        this.flush()
+        return
+      case 'peers':
+        this.applyDiff(message)
+        return
+      case 'refuse':
+        this.refused(typeof message.code === 'string' ? message.code : '', typeof message.message === 'string' ? message.message : null)
+        return
+      case 'moved':
+        this.moved()
+        return
+      default:
+        return
+    }
+  }
+
+  private onSocketClose(code: number): void {
+    const opened = this.openedAt !== null
+    const lived = opened ? this.deps.now() - (this.openedAt ?? 0) : 0
+    this.dropSocket()
+    this.disconnected()
+    if (!this.active) return
+    if (code === 4002) {
+      this.moved()
+      return
+    }
+    if (!opened) {
+      // 열리기 전 닫힘 — 서버가 없는지(다시 붙기) 웹소켓만 막혔는지(물러섬) 상태 창구로 가른다.
+      void this.probe(true)
+      return
+    }
+    if (code === 1008) {
+      // 열린 뒤 1008 — 로그인 끝인지 꺼짐인지 상태 창구로 가른다.
+      void this.probe(false)
+      return
+    }
+    if (lived < SHORT_LIFE_MS) {
+      const now = this.deps.now()
+      this.drops = [...this.drops.filter((at) => now - at < DROP_WINDOW_MS), now]
+      if (this.drops.length >= DROP_LIMIT) {
+        this.fallBack()
+        return
+      }
+    }
+    this.retry()
+  }
+
+  /** 상태 창구로 끊김을 가른다 — 로그인 끝 · 꺼짐 · 서버 있음(웹소켓만 막힘이면 물러섬) · 닿지 않음(다시 붙기). */
+  private async probe(beforeOpen: boolean): Promise<void> {
+    const run = this.run
+    this.set({ status: 'retry' })
+    let verdict: 'up' | 'off' | 'login' | 'down' = 'down'
+    let reason: string | null = null
+    try {
+      const response = await this.deps.fetch(`${COMMUNITY_API}/status`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'manual',
+        headers: { Accept: 'application/json' },
+      })
+      if (response.type === 'opaqueredirect' || response.status === 401) {
+        verdict = 'login'
+        reason = response.headers.get(SESSION.headers.reason)
+      } else if (response.status === 404) verdict = 'off'
+      else if (response.ok) {
+        const body = record(await response.json().catch(() => null))
+        verdict = record(body?.data)?.enabled === true ? 'up' : 'off'
+      }
+    } catch {
+      verdict = 'down'
+    }
+    if (run !== this.run || !this.active) return
+    if (verdict === 'login') this.loginEnded(reason)
+    else if (verdict === 'off') this.off()
+    else if (verdict === 'up' && beforeOpen) this.fallBack()
+    else this.retry()
+  }
+
+  private fallBack(): void {
+    this.dropSocket()
+    this.disconnected()
+    this.attempt = 0
+    this.set({ fellback: true, status: 'retry' })
+    if (this.active) void this.pollJoin()
+  }
+
+  private retry(status: Status = 'retry'): void {
+    if (!this.active) return
+    const delay = backoffMs(this.attempt, this.deps.random)
+    this.attempt += 1
+    this.set({ status })
+    this.later('retry', delay, () => this.connect())
+  }
+
+  private async pollJoin(): Promise<void> {
+    const run = this.run
+    const answer = await this.post('join', { name: this.state.name, ...this.keyField(), via: 'poll', fellback: true })
+    if (run !== this.run || !this.active) {
+      // 답을 기다리는 사이 멈췄다(숨음 · 다시 들어감) — 그 사이 생긴 세션은 남기지 않는다.
+      const late = answer.kind === 'ok' ? answer.data.session : null
+      if (typeof late === 'string' && late) void this.post('leave', { session: late }, true)
+      return
+    }
+    if (answer.kind === 'ok') {
+      const session = answer.data.session
+      if (typeof session !== 'string' || !session) {
+        this.retry()
+        return
+      }
+      this.session = session
+      this.attempt = 0
+      this.adopt(answer.data)
+      this.set({ status: 'slow' })
+      this.connectedNow()
+      this.later('poll', POLL_MS, () => void this.sync())
+      return
+    }
+    if (answer.kind === 'refused') this.refused(answer.code, answer.message)
+    else if (answer.kind === 'fail') this.retry()
+  }
+
+  private async sync(): Promise<void> {
+    const run = this.run
+    const session = this.session
+    if (!session) {
+      void this.pollJoin()
+      return
+    }
+    const patch = this.pending
+    this.pending = null
+    const answer = await this.post('sync', { session, since: this.version, ...(patch ? { patch } : {}) })
+    if (run !== this.run || !this.active) {
+      this.restore(patch)
+      return
+    }
+    if (answer.kind === 'ok') {
+      const instance = typeof answer.data.instance === 'string' ? answer.data.instance : null
+      if (instance && this.instance && instance !== this.instance) {
+        // 허브가 다시 섰다 — 세션을 버리고 늦춤 + 흔들림 뒤 다시 join.
+        this.session = null
+        this.disconnected()
+        this.retry()
+        return
+      }
+      this.attempt = 0
+      this.applyDiff(answer.data)
+      this.set({ status: 'slow' })
+      this.connectedNow()
+      this.later('poll', POLL_MS, () => void this.sync())
+      return
+    }
+    this.restore(patch)
+    if (answer.kind === 'refused') this.refused(answer.code, answer.message)
+    else if (answer.kind === 'fail') {
+      this.disconnected()
+      this.retry()
+    }
+  }
+
+  /** 거절 갈래 — 웹소켓 refuse · 창구 거절 봉투가 함께 쓴다. */
+  private refused(code: string, message: string | null): void {
+    if (NAME_CODES.has(code)) {
+      this.active = false
+      this.halt(false)
+      this.set({ refusal: { code, message }, status: 'retry' })
+      return
+    }
+    if (code === 'moved') return this.moved()
+    if (code === 'off') return this.off()
+    this.dropSocket()
+    this.disconnected()
+    if (code === 'no_session') {
+      this.session = null
+      void this.pollJoin()
+      return
+    }
+    if (code === 'full') {
+      this.session = null
+      this.attempt = Math.max(this.attempt, FULL_ATTEMPT)
+      this.retry('full')
+      return
+    }
+    this.retry()
+  }
+
+  private moved(): void {
+    this.active = false
+    this.halt(false)
+    this.set({ status: 'moved' })
+  }
+
+  private off(): void {
+    this.active = false
+    this.halt(false)
+    this.set({ status: 'off' })
+    this.deps.onOff()
+  }
+
+  private loginEnded(reason: string | null): void {
+    this.active = false
+    this.halt(false)
+    this.set({ ended: true })
+    this.deps.onLoginEnded(reason)
+  }
+
+  private accountChanged(stop: AccountStopText): void {
+    this.active = false
+    this.halt(false)
+    this.set({ ended: true })
+    this.deps.onAccountChanged(stop)
+  }
+
+  // ------------------------------------------------------------ 창구
+  private async post(path: 'join' | 'sync' | 'leave', body: Record<string, unknown>, keepalive = false): Promise<Answer> {
+    const url = `${COMMUNITY_API}/${path}`
+    let response: Response
+    try {
+      response = await this.deps.fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'manual',
+        keepalive,
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...this.deps.headers() },
+        body: JSON.stringify(body),
+      })
+    } catch {
+      return { kind: 'fail' }
+    }
+    if (path === 'leave') return { kind: 'ok', data: {} }
+    if (response.type === 'opaqueredirect' || response.status === 401) {
+      this.loginEnded(response.headers.get(SESSION.headers.reason))
+      return { kind: 'ended' }
+    }
+    const stop = await accountStopOf(url, response)
+    if (stop) {
+      this.accountChanged(stop)
+      return { kind: 'ended' }
+    }
+    const parsed = record(await response.json().catch(() => null))
+    if (response.ok) {
+      const data = record(parsed?.data)
+      return data ? { kind: 'ok', data } : { kind: 'fail' }
+    }
+    if (typeof parsed?.error === 'string') {
+      return { kind: 'refused', code: parsed.error, message: typeof parsed.message === 'string' ? parsed.message : null }
+    }
+    return { kind: 'fail' }
+  }
+
+  // ------------------------------------------------------------ 사람 장부
+  /** welcome · join 답 — 나 · 차례 · instance 를 들고, 아는 사람과 견줘 떠남 · 새로 옴 · 고침을 가른다(숨은 사이 떠난 사람이 남지 않게). */
+  private adopt(data: Record<string, unknown>): void {
+    const me = peerOf(data.me)
+    this.instance = typeof data.instance === 'string' ? data.instance : null
+    this.version = typeof data.v === 'number' ? data.v : 0
+    const list = peersIn(data.peers).filter((peer) => peer.peer !== me?.peer)
+    const next = new Map(list.map((peer) => [peer.peer, peer]))
+    const left = [...this.known.values()].filter((peer) => !next.has(peer.peer))
+    const joined = list.filter((peer) => !this.known.has(peer.peer))
+    const updated = list.filter((peer) => this.known.has(peer.peer))
+    this.known = next
+    if (me) this.set({ me })
+    this.emitPeers({ joined, updated, left })
+  }
+
+  /** peers 말 · sync 답 — 고침만 든다. 아는 사람의 joined 는 고침으로, 모르는 사람의 updated 는 새로 옴으로 읽는다. */
+  private applyDiff(data: Record<string, unknown>): void {
+    if (typeof data.v === 'number') this.version = data.v
+    const mine = this.state.me?.peer ?? null
+    const diff: PeerDiff = { joined: [], updated: [], left: [] }
+    for (const peer of [...peersIn(data.joined), ...peersIn(data.updated)]) {
+      if (peer.peer === mine) {
+        this.set({ me: { ...peer } })
+        continue
+      }
+      const held = this.known.get(peer.peer)
+      const merged = held ? { ...held, ...peer, presence: peer.presence } : peer
+      this.known.set(peer.peer, merged)
+      ;(held ? diff.updated : diff.joined).push(merged)
+    }
+    for (const id of leftIds(data.left)) {
+      const held = this.known.get(id)
+      if (!held) continue
+      this.known.delete(id)
+      diff.left.push(held)
+    }
+    this.emitPeers(diff)
+  }
+
+  // ------------------------------------------------------------ 웹소켓 보내기
+  private keyField(): { key?: string } {
+    const key = this.deps.key()
+    return key ? { key } : {}
+  }
+
+  private send(socket: SocketLike, message: Record<string, unknown>): void {
+    try {
+      socket.send(JSON.stringify(message))
+    } catch {
+      // 닫히는 중 — 닫힘 사건이 갈래를 맡는다.
+    }
+  }
+
+  private keepAlive(socket: SocketLike): void {
+    this.later('ping', PING_MS, () => {
+      if (this.socket !== socket) return
+      this.send(socket, { t: 'ping' })
+      this.keepAlive(socket)
+    })
+  }
+
+  private scheduleFlush(): void {
+    if (this.timers.has('flush') || !this.socket || !this.welcomed) return
+    const wait = Math.max(0, this.lastSent + SEND_GAP_MS - this.deps.now())
+    this.later('flush', wait, () => this.flush())
+  }
+
+  private flush(): void {
+    this.clear('flush')
+    const socket = this.socket
+    if (!socket || !this.welcomed || !this.pending) return
+    const patch = this.pending
+    this.pending = null
+    this.lastSent = this.deps.now()
+    this.send(socket, { t: 'p', patch })
+  }
+
+  private restore(patch: Presence | null): void {
+    if (patch) this.pending = { ...patch, ...(this.pending ?? {}) }
+  }
+
+  // ------------------------------------------------------------ 멈춤 · 알림
+  /** 지금 통로를 모두 멈춘다 — 웹소켓을 닫고(닫힘 갈래는 타지 않음), 폴링 세션은 sendLeave 면 leave 를 보낸다. */
+  private halt(sendLeave: boolean): void {
+    this.run += 1
+    for (const handle of this.timers.values()) this.deps.clearTimer(handle)
+    this.timers.clear()
+    this.dropSocket()
+    const session = this.session
+    this.session = null
+    if (session && sendLeave) void this.post('leave', { session }, true)
+    this.disconnected()
+  }
+
+  private dropSocket(): void {
+    for (const name of ['open', 'welcome', 'ping', 'flush'] as const) this.clear(name)
+    const socket = this.socket
+    this.socket = null
+    this.openedAt = null
+    this.welcomed = false
+    if (!socket) return
+    socket.onopen = null
+    socket.onmessage = null
+    socket.onclose = null
+    socket.onerror = null
+    try {
+      socket.close(1000)
+    } catch {
+      // 이미 닫힘.
+    }
+  }
+
+  private connectedNow(): void {
+    if (this.state.connected) return
+    this.set({ connected: true })
+    for (const listener of [...this.connectionListeners]) this.call(listener, true)
+  }
+
+  private disconnected(): void {
+    if (!this.state.connected) return
+    this.set({ connected: false })
+    for (const listener of [...this.connectionListeners]) this.call(listener, false)
+  }
+
+  private emitPeers(diff: PeerDiff): void {
+    if (!diff.joined.length && !diff.updated.length && !diff.left.length) return
+    for (const listener of [...this.peerListeners]) this.call(listener, diff)
+  }
+
+  private call<T>(listener: (value: T) => void, value: T): void {
+    try {
+      listener(value)
+    } catch (error) {
+      console.error('community listener failed', error)
+    }
+  }
+
+  private set(patch: Partial<TransportState>): void {
+    const next = { ...this.state, ...patch }
+    if ((Object.keys(patch) as (keyof TransportState)[]).every((name) => Object.is(this.state[name], next[name]))) return
+    this.state = next
+    for (const listener of [...this.listeners]) listener()
+  }
+
+  private later(name: TimerName, ms: number, run: () => void): void {
+    this.clear(name)
+    const handle = this.deps.setTimer(() => {
+      this.timers.delete(name)
+      run()
+    }, ms)
+    this.timers.set(name, handle)
+  }
+
+  private clear(name: TimerName): void {
+    const handle = this.timers.get(name)
+    if (handle === undefined) return
+    this.deps.clearTimer(handle)
+    this.timers.delete(name)
+  }
+}
