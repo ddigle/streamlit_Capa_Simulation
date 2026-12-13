@@ -76,7 +76,7 @@
 | UI-LAY-11 | 표 위 작업 줄은 기준 창에서 한 줄 | SHOULD · 확정 | 11 | `home` · `scenario_management` · `load_conversion` · `reference_data` · `standard_target_capa` · `calculation_result` · `process_capa_detail` · `available_equipment_status` · `admin_area` | 기준 창(4장)에서 이 작업 줄이 한 줄인가? 아니면 뺄 같은 일 단추 · 메뉴로 묶을 드문 단추 · 줄일 이름이 남았나? |
 | UI-LAY-12 | 같은 일을 하는 단추는 한 화면에 하나 | SHOULD · 확정 | 2 | `process_capa_detail` · `required_shortening` | 이 단추를 걷어도 같은 화면의 다른 자리에서 같은 대상에 같은 결과를 낼 수 있나? 그렇다면 대상 곁 하나만 남긴다. |
 | UI-LAY-13 | 페이지 상단을 비워 본문 핵심이 탭 줄 바로 아래에 선다 | MUST · 확정 | 2 | `process_capa_detail` · `available_equipment_status` | 화면 탭 줄 아래 첫 칸이 이 화면의 핵심 내용인가? 아니라면 그 칸은 칩 · 안내 · 값 · 단추 · 라벨 · 빈 틈 가운데 무엇이고, 늘 보여야 하면 머리 띠 · 탭 표지로, 아니면 위 갈 곳 가운데 어디로 가나? |
-| UI-LAY-14 | 일하는 면은 창 끝까지 채우고, 보는 화면은 페이지째 굴린다 | SHOULD · 확정 | 0 |  | 창을 키우면 일하는 면도 함께 커지나? 페이지 스크롤과 면 안 스크롤이 겹쳐 같은 손짓에 둘 다 구르나? |
+| UI-LAY-14 | 일하는 면은 창 끝까지 채우고, 보는 화면은 페이지째 굴린다 | SHOULD · 확정 | 0 |  | 창을 키우면 일하는 면도 함께 커지나? 이 화면에서 휠이 굴리는 것이 늘 같은 한 그릇인가 — 페이지 스크롤과 면 안 스크롤이 겹쳐 같은 손짓에 둘 다 구르나? |
 | UI-LAY-15 | 작업 줄은 왼쪽에 일의 흐름, 오른쪽 끝에 도구 막대 | SHOULD · 확정 | 0 |  | 이 줄을 왼쪽부터 읽으면 일의 차례인가? 도구 막대 단추가 흐름 단추 사이에 끼었나? |
 | UI-LAY-16 | 테두리 상자(카드)는 요약에만 | SHOULD · 확정 | 0 |  | 이 상자 안이 요약인가, 일하는 면인가? 상자 안에 또 상자가 있나? |
 | UI-LAY-17 | 한 일 흐름의 단추는 한 작업 줄에 차례로 | SHOULD · 확정 | 0 |  | 이 흐름의 단추가 두 줄 · 두 자리로 나뉘었나? 메뉴를 여는 누름이 열린 칸을 버리나? |
@@ -115,10 +115,12 @@
 | UI-DAT-10 | 화면은 표시명, 파일은 원본 | MUST · 확정 | 3 | `static_capa` · `process_capa_detail` · `admin_area` | 이 이름은 사람이 읽나, 파일로 돌아오나? |
 | UI-DAT-11 | 상태 표지는 일어난 것만 · 서로 어긋나지 않게 | MUST · 확정 | 9 | `home` · `scenario_management` · `load_conversion` · `reference_data` · `required_shortening` · `available_equipment_status` · `space_status` · `admin_area` · `voc` · `_shared` | 이 화면의 표지 둘이 서로 다른 말을 하나? 표지가 말하는 일이 실제로 일어났나? |
 | UI-DAT-12 | 표의 % 칸은 소수 둘째 자리 고정 · 한 도우미 | MUST · 확정 | 2 | `capa_chatbot` · `process_capa_detail` | 이 표의 % 칸이 줄마다 같은 자릿수인가? 새 % 칸을 도우미 밖 꼴(`format="percent"` · 100 배 한 열 + 「%%」)로 적었나? |
+| UI-DAT-13 | 긴 표 · 시트의 머리 줄과 가로 손잡이는 늘 보인다 | SHOULD · 확정 | 0 |  | 표 가운데로 내려도 이 칸이 어느 달 · 어느 열인지 바로 보이나? 가로로 옮길 손잡이가 화면에 있나? 같은 달 축 시트 둘이 서로 다른 달에 서 있나? |
 | UI-NAV-01 | 데려가면 그 자리까지 열고 짚는다 | SHOULD · 확정 | 10 | `scenario_management` · `load_conversion` · `calculation_result` · `admin_area` · `_shared` | 도착한 사용자가 첫 클릭을 어디에 할지 찾아야 하나? |
 | UI-NAV-02 | 움직임은 조용하게 · 한 번 | SHOULD · 확정 | 0 |  | 이 움직임이 반복될 때 거슬리나? 움직임 줄이기 설정에서는 어떻게 보이나? |
 | UI-NAV-03 | 찾아가기는 둘레 맥락이 보이게 | SHOULD · 확정 | 0 |  | 찾아간 뒤 이 대상이 어디쯤인지 둘레로 알 수 있나? |
 | UI-NAV-04 | 마우스를 올리면 뜨는 풍선은 1초 뒤에 | MUST · 확정 | 0 |  | 마우스가 지나가기만 해도 풍선이 뜨나? 새 풍선이 앱 전체 값(`--capa-tip-delay`)을 읽고 기다리는 동안 보이지 않게 숨나? 그림 안에서 옮길 때마다 다시 기다리나? 한 요소에 우리 풍선과 title 이 함께 뜨나? |
+| UI-NAV-05 | 긴 화면은 구획 차례를 오른쪽에 둔다 | SHOULD · 확정 | 0 |  | 마지막 구획까지 휠을 몇 번 굴려야 하나? 지금 어느 구획을 보는지 화면이 말하나? |
 | UI-STA-01 | 바뀐 것 없는 저장은 기록을 늘리지 않는다 | MUST · 확정 | 2 | `home` · `admin_area` | 같은 값을 두 번 저장하면 기록이 두 줄이 되나? |
 | UI-STA-02 | 확인 창은 잃을 것이 있을 때만 · 한 번 | MUST · 확정 | 7 | `home` · `available_equipment_status` · `space_status` | 잃을 것이 없는데도 묻나? 한 동작에 두 번 묻나? |
 | UI-STA-03 | 건 조건은 옮겨 다녀도 남는다 | MUST · 확정 | 4 | `home` · `scenario_management` · `available_equipment_status` · `reference_integrity` · `wip_status` | 다른 화면에 다녀오면 내가 건 조건이 그대로인가? |
