@@ -669,9 +669,19 @@ def test_each_donut_labels_its_big_slices_with_the_real_share_in_a_readable_ink(
         assert any(pie.text), "큰 조각이 하나는 있어야 이 시험이 글자를 본다."
 
 
+@pytest.mark.parametrize(
+    ("colors_name", "inks_name"),
+    [
+        ("PRODUCT_SHARE_COLORS", "PRODUCT_SHARE_LABEL_INKS"),
+        ("HOME_SHARE_COLORS", "HOME_SHARE_LABEL_INKS"),
+    ],
+)
 @pytest.mark.parametrize("mode", ["light", "dark"])
-def test_slice_label_inks_read_on_every_product_color(mode: str) -> None:
-    """조각 안 글자색은 제품색마다 4.5:1 이상이다(밝게 · 어둡게 두 팔레트 모두)."""
+def test_slice_label_inks_read_on_every_product_color(
+    mode: str, colors_name: str, inks_name: str
+) -> None:
+    """조각 안 글자색은 제품색마다 4.5:1 이상이다(밝게 · 어둡게 두 팔레트 모두 — 지금 앱 색과 HOME
+    새 화면 색 둘 다, 「기타」 는 함께 쓰는 `PRODUCT_SHARE_OTHER` · `_OTHER_INK`)."""
     from capa_simulation.design.tokens import palette_value
 
     def luminance(color: str) -> float:
@@ -683,8 +693,8 @@ def test_slice_label_inks_read_on_every_product_color(mode: str) -> None:
         high, low = sorted((luminance(one), luminance(other)), reverse=True)
         return (high + 0.05) / (low + 0.05)
 
-    colors = palette_value(mode, "PRODUCT_SHARE_COLORS")
-    inks = palette_value(mode, "PRODUCT_SHARE_LABEL_INKS")
+    colors = palette_value(mode, colors_name)
+    inks = palette_value(mode, inks_name)
     assert len(inks) == len(colors)
     pairs = [
         *zip(colors, inks, strict=True),

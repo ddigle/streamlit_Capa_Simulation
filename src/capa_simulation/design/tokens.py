@@ -274,6 +274,12 @@ _LIGHT: Final[dict[str, Any]] = {
         "#FFFFFF",
     ),
     "PRODUCT_SHARE_OTHER_INK": "#FFFFFF",
+    # HOME 새 화면 제품 비중 단계 색(2026-12-13 보드 답 home-share 가) — 지금 앱
+    # `PRODUCT_SHARE_*` 는 그대로. 같은 차례(파랑 · 장미 · 초록 · 보라 · 하늘 · 자주)이고
+    # 「기타」 는 `PRODUCT_SHARE_OTHER` 를 함께 쓴다. 모든 쌍 색각 ΔE ≥ 8 · 정상 ≥ 15 · 바탕 대비
+    # 3:1 · 조각 글 4.5:1(`tests/test_categorical_palettes.py` · `tests/test_product_share.py`).
+    "HOME_SHARE_COLORS": ("#0A54AF", "#D16B9D", "#2F9048", "#7B57F1", "#0996D6", "#7D2780"),
+    "HOME_SHARE_LABEL_INKS": ("#FFFFFF", "#111111", "#111111", "#FFFFFF", "#111111", "#FFFFFF"),
     # Qual 일정의 진행 상태. 계획 → 확정 → 완료로 갈수록 짙어지고 지연만 경고색이다.
     "QUAL_CONFIRMATION_COLORS": {
         "계획": "#CBD5E1",
@@ -532,6 +538,9 @@ _DARK: Final[dict[str, Any]] = {
         "#FFFFFF",
     ),
     "PRODUCT_SHARE_OTHER_INK": "#111111",
+    # HOME 새 화면 제품 비중 단계 색 — 밝음과 같은 규칙에 iX 어둠 상태색과도 ΔE ≥ 10.
+    "HOME_SHARE_COLORS": ("#435EE1", "#DB5392", "#5E912F", "#9781FF", "#0C9AC3", "#973AA4"),
+    "HOME_SHARE_LABEL_INKS": ("#FFFFFF", "#111111", "#111111", "#111111", "#111111", "#FFFFFF"),
     "QUAL_CONFIRMATION_COLORS": {
         "계획": "#7C8899",
         "확정": "#5C9BE8",
@@ -740,6 +749,8 @@ if TYPE_CHECKING:
     GRID_WARN_LINE: Final[str] = ""
     HEADER_BACKGROUND: Final[str] = ""
     HEADER_BAR: Final[str] = ""
+    HOME_SHARE_COLORS: Final[tuple[str, ...]] = ()
+    HOME_SHARE_LABEL_INKS: Final[tuple[str, ...]] = ()
     LINE: Final[str] = ""
     NAV_ACTIVE_RING: Final[str] = ""
     NAV_CONTROL_TINT: Final[str] = ""

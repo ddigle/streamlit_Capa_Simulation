@@ -137,13 +137,19 @@ def _normal_distance(first: str, second: str) -> float:
     return 100 * math.dist(_oklab(_linear(first)), _oklab(_linear(second)))
 
 
+# 제품 비중 단계 색 — 지금 앱(`PRODUCT_SHARE_COLORS`)과 HOME 새 화면(`HOME_SHARE_COLORS`)이 같은
+# 그물을 지난다(「기타」 는 둘 다 `PRODUCT_SHARE_OTHER`).
+SHARE_PALETTES = ["PRODUCT_SHARE_COLORS", "HOME_SHARE_COLORS"]
+
+
+@pytest.mark.parametrize("name", SHARE_PALETTES)
 @pytest.mark.parametrize("mode", ["light", "dark"])
-def test_product_share_colors_stay_apart_in_every_pair(mode: str) -> None:
+def test_product_share_colors_stay_apart_in_every_pair(mode: str, name: str) -> None:
     """같은 제품은 모든 도넛에서 같은 색이다 — 읽는 사람은 **떨어진 도넛끼리도** 색으로 제품을
     맞춘다. 한 도넛 안의 이웃 조각만이 아니라 여섯 색과 `기타` 의 **모든 쌍**이 색각이상 ΔE 8·
     정상 시야 15 를 넘어야 한다. 빠진 제품이 있으면 떨어져 있던 칸도 맞닿는다.
     """
-    colors = list(palette_value(mode, "PRODUCT_SHARE_COLORS"))
+    colors = list(palette_value(mode, name))
     everyone = [*colors, palette_value(mode, "PRODUCT_SHARE_OTHER")]
 
     assert len(colors) == PRODUCT_SHARE_SLOT_COUNT
@@ -155,11 +161,27 @@ def test_product_share_colors_stay_apart_in_every_pair(mode: str) -> None:
     assert _normal_distance(other, palette_value(mode, "STATUS_SECURE")) >= 15.0
 
 
+@pytest.mark.parametrize("name", SHARE_PALETTES)
 @pytest.mark.parametrize("mode", ["light", "dark"])
-def test_product_share_colors_do_not_impersonate_status_or_delta_fills(mode: str) -> None:
+def test_product_share_colors_do_not_impersonate_status_or_delta_fills(
+    mode: str, name: str
+) -> None:
     """제품 조각이 같은 Figure 의 판정색(`경고`·`부족`)이나 실행 증감 면색으로 읽히지 않는다."""
     reserved = ("STATUS_WARNING", "STATUS_SHORTAGE", "DELTA_AREA_INCREASE", "DELTA_AREA_DECREASE")
-    for named in palette_value(mode, "PRODUCT_SHARE_COLORS"):
+    for named in palette_value(mode, name):
         for name in reserved:
             distance = _normal_distance(named, palette_value(mode, name))
             assert distance >= 10.0, (mode, named, name, round(distance, 1))
+
+
+# iX 어둠 상태색(`frontend/src/tokens/kit/ix.json` dark — `--t-status-warning` ·
+# `--t-status-shortage`).
+IX_DARK_STATUS = ("#eb7a0a", "#ff2453")
+
+
+def test_home_share_dark_colors_do_not_impersonate_the_ix_dark_status_colors() -> None:
+    """HOME 새 화면 어둠 제품색은 iX 어둠 판정색(경고 · 부족)과도 정상 시야 ΔE 10 을 넘는다."""
+    for named in palette_value("dark", "HOME_SHARE_COLORS"):
+        for status in IX_DARK_STATUS:
+            distance = _normal_distance(named, status)
+            assert distance >= 10.0, (named, status, round(distance, 1))

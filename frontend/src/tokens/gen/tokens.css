@@ -1,4 +1,4 @@
-/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 d5c2ef85d98577a5 */
+/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 1c721e3cbf1d4a9f */
 :root {
   --capa-bar-corner-radius-medium: 5px;
   --capa-bar-corner-radius-narrow: 3px;
@@ -128,6 +128,18 @@
   --capa-grid-warn-line: #B45309;
   --capa-header-background: #E4E7EB;
   --capa-header-bar: #EFF1F5;
+  --capa-home-share-colors-0: #0A54AF;
+  --capa-home-share-colors-1: #D16B9D;
+  --capa-home-share-colors-2: #2F9048;
+  --capa-home-share-colors-3: #7B57F1;
+  --capa-home-share-colors-4: #0996D6;
+  --capa-home-share-colors-5: #7D2780;
+  --capa-home-share-label-inks-0: #FFFFFF;
+  --capa-home-share-label-inks-1: #111111;
+  --capa-home-share-label-inks-2: #111111;
+  --capa-home-share-label-inks-3: #FFFFFF;
+  --capa-home-share-label-inks-4: #111111;
+  --capa-home-share-label-inks-5: #FFFFFF;
   --capa-line: #3F3F46;
   --capa-nav-active-ring: rgba(15,118,110,0.14);
   --capa-nav-control-tint: rgba(15,118,110,0.12);
@@ -366,6 +378,18 @@
   --capa-grid-warn-line: #FBBF24;
   --capa-header-background: #2B2B33;
   --capa-header-bar: #191920;
+  --capa-home-share-colors-0: #435EE1;
+  --capa-home-share-colors-1: #DB5392;
+  --capa-home-share-colors-2: #5E912F;
+  --capa-home-share-colors-3: #9781FF;
+  --capa-home-share-colors-4: #0C9AC3;
+  --capa-home-share-colors-5: #973AA4;
+  --capa-home-share-label-inks-0: #FFFFFF;
+  --capa-home-share-label-inks-1: #111111;
+  --capa-home-share-label-inks-2: #111111;
+  --capa-home-share-label-inks-3: #111111;
+  --capa-home-share-label-inks-4: #111111;
+  --capa-home-share-label-inks-5: #FFFFFF;
   --capa-line: #C6C6CE;
   --capa-nav-active-ring: rgba(45,212,191,0.14);
   --capa-nav-control-tint: rgba(45,212,191,0.12);
