@@ -4454,11 +4454,9 @@ def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
     자리를 옮긴 것이 7-1 에, 「아님」 인 G-15 는 7-3 에 선다. 새 규칙 열의 범위 칸은 모두 있는
     화면에 입히는 때로 원칙 P-14 를 가리키고(Space 저장 줄도 — 바로 고칠 위반으로 읽히지 않게),
     권장대로 열여덟은 6-50 에 줄마다 글째 선다. 원칙 문서의 2장 원칙은 받침 수 · 반례 수를
-    단다(AU-14). 결정 기록 6-50 · 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.58 시험에서
-    옮김)."""
+    단다(AU-14). 결정 기록 6-50 · 8장 판 기록이 함께 선다(판 머리 · Space 저장 줄의 입히는 때 ·
+    4장 「Space 저장 줄」 줄은 v1.60 시험으로 옮김 — 디자인 방향 · 작업 면 보드가 그 때를 정함)."""
     document = _text()
-    head = document.split("\n## 1. ")[0]
-    assert "판 v1.59" in head and "마지막 갱신일: 2026-12-13" in head
     rules = {rule.id: rule for rule in _rules()}
     for rule_id in V159_NEW_RULES:
         rule = rules[rule_id]
@@ -4472,18 +4470,16 @@ def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
     assert "S1-C2 (다)" in rules["UI-LAY-17"].fields["근거"][0]
     assert "「편집 취소」" in rules["UI-LAY-17"].text
     assert "UI-LAY-17" in rules["UI-LAY-01"].fields["예외"][0]
-    assert "P-14 때 저장 줄 왼쪽 끝" in rules["UI-LAY-01"].fields["예외"][0]
     assert "켜기를 이 줄 왼쪽 끝에 두는 것은 Space 배치 편집뿐" in rules["UI-LAY-17"].text
-    assert "P-14 한 장에 실어 답한 뒤" in rules["UI-LAY-17"].fields["범위"][0]
     assert "처음부터 「<동사> ▾」" in rules["UI-LAY-11"].text
     assert "AU-03" in rules["PRC-02"].fields["예외"][0]
     assert "문턱은 셋" in rules["PRC-04"].text and "AU-17" in rules["PRC-04"].text
     assert "되도록 넷째로" in rules["PRC-07"].text and "AU-04" in rules["PRC-07"].text
     assert "되도록 분류 색은" in rules["UI-ACC-01"].text
     values = _chapter(document, 4)
-    for name in ("간격 계단", "화면 성격별 여백", "단추 높이 세 단계", "Space 저장 줄"):
+    for name in ("간격 계단", "화면 성격별 여백", "단추 높이 세 단계"):
         row = next(line for line in values.splitlines() if line.startswith(f"| {name} |"))
-        assert "검수 전" in row or "짓기 전" in row, row
+        assert "검수 전" in row, row
     reference = _chapter(document, 7)
     overturned = reference[reference.index("\n### 7-1. ") : reference.index("\n### 7-2. ")]
     assert "S1-C2 (다)(권장 (나) 가 아닌 답)" in overturned
@@ -4506,3 +4502,107 @@ def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
     v159 = history[history.index("- **v1.59 — 2026-12-13.**") :]
     for phrase in ("167,606 → ", "83 → 93", "test_the_composition_board_joins_the_rules_in_v1_59"):
         assert phrase in v159, phrase
+
+
+# 디자인 방향 · 작업 면 보드(6-51)의 카드 — 답이 있든 없든(목록 · 보이기만 · 「답변완료」 뒤
+# 권장대로 읽은 묶음) 카드마다 한 줄이 선다.
+V160_BOARD_CARDS = (
+    "H-LINES",
+    "D0-WHEN",
+    "D1-DIR",
+    "D1-ORDER",
+    "D2-PLAN",
+    "D2-Q2",
+    "D2-Q3",
+    "D2-POPUP",
+    "D2-BULK",
+    "D3-FIT",
+    "D3-Q3",
+    "D3-Q4",
+    "D3-Q5",
+    "D3-Q6",
+    "D3-Q7",
+    "D3-BULK",
+    "D4-A",
+    "D4-B",
+    "D4-C",
+    "D5-BN",
+    "D5-G15",
+    "D5-SWEEP",
+    "D5-SHOWN",
+    "D6-C2",
+    "D6-OFF",
+    "D6-BULK",
+    "H-DECIDED",
+)
+
+
+def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
+    """v1.60 — 디자인 방향 · 작업 면 보드(2026-12-13 — 6-51)의 답이 규칙 글로 든다(보드 H-LINES
+    ④ 가 — 넣는 만큼 크기 상한을 올림). 작업 면 새 규칙 둘(UI-DAT-13 머리 줄 · UI-NAV-05 구획
+    차례 — 모두 SHOULD) · 그림 줄 하나(UI-CON-04 — D5-G15) · 고쳐 쓴 규칙(작업 면 UI-LAY-14 ·
+    작업 면 위 UI-LAY-13 · 옆 칸 UI-LAY-09 · 저장 줄 UI-LAY-17 · UI-LAY-01 예외 · 그림 단추 예외
+    UI-CON-09 · 구획 차례 예외 UI-TXT-03) · 4장 방향 값 줄(iX — D1-DIR)과 새 값 줄 셋. 「아님」
+    인 G-15 의 앞 글은 7-3 에 남고 고쳐 쓴 글이 규칙이 된다. 6-51 은 카드마다 한 줄 · VOC 메모
+    원문 · 「이 판이 답 밖에서 정한 것」 을 갖는다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는
+    v1.59 시험에서 옮김)."""
+    document = _text()
+    head = document.split("\n## 1. ")[0]
+    assert "판 v1.60" in head and "마지막 갱신일: 2026-12-13" in head
+    rules = {rule.id: rule for rule in _rules()}
+    for rule_id in ("UI-DAT-13", "UI-NAV-05"):
+        rule = rules[rule_id]
+        assert _level_and_state(rule) == ("SHOULD", "확정"), rule_id
+        assert "6-51" in rule.fields["근거"][0], rule_id
+        assert "P-14 「입히는 때」" in rule.fields["범위"][0], rule_id
+        assert "M4" in rule.fields["근거"][0], rule_id
+    assert "D3-FIT 줄 1" in rules["UI-DAT-13"].fields["근거"][0]
+    assert "D3-Q3 (가)" in rules["UI-DAT-13"].fields["근거"][0]
+    assert "같은 달에 선다" in rules["UI-DAT-13"].text
+    nav05 = rules["UI-NAV-05"]
+    assert "D3-Q4 (가)" in nav05.fields["근거"][0] and "static · home" in nav05.fields["근거"][0]
+    assert "UI-NAV-05" in rules["UI-TXT-03"].fields["예외"][0]
+    lay14 = rules["UI-LAY-14"]
+    assert "그 보드 답 뒤에" not in lay14.text and "한 그릇" in lay14.text
+    assert "D3-FIT 줄 2" in lay14.fields["근거"][0] and "D3-BULK" in lay14.fields["근거"][0]
+    assert "4장 「작업 면 창 끝」" in lay14.fields["지금 값"][0]
+    lay13 = rules["UI-LAY-13"]
+    assert _level_and_state(lay13) == ("MUST", "확정")
+    assert "되도록 일하는 화면의 작업 면 위" in lay13.text
+    assert "D3-Q5" in lay13.fields["근거"][0]
+    lay09 = rules["UI-LAY-09"]
+    assert "사이드바 접힘도" in lay09.text and "표 전체를 두지 않는다" in lay09.text
+    for answer in ("D3-Q5 줄 5", "D3-Q6 (가)", "D3-Q7 (가)"):
+        assert answer in lay09.fields["근거"][0], answer
+    lay17 = rules["UI-LAY-17"]
+    assert "도면 첫 줄 왼쪽 끝" in lay17.text and "「화면 고정」" in lay17.text
+    assert "P-14 한 장에 실어 답한 뒤" not in lay17.fields["범위"][0]
+    assert "지금 앱(Streamlit)" in lay17.fields["범위"][0]
+    for answer in ("D6-C2", "D6-OFF (가)", "D6-BULK ①"):
+        assert answer in lay17.fields["근거"][0], answer
+    lay01 = rules["UI-LAY-01"].fields["예외"][0]
+    assert "P-14 때 저장 줄 왼쪽 끝" not in lay01 and "D6-OFF (가)" in lay01
+    assert "1366 ~ 1480" in rules["UI-CON-09"].fields["예외"][0]
+    con04 = rules["UI-CON-04"]
+    assert "뜻은 지금 앱 그림" in con04.text and "D5-G15" in con04.fields["근거"][0]
+    values = _chapter(document, 4)
+    rows = {
+        line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")
+    }
+    for name in ("작업 면 창 끝", "작업 면 위 부가 줄", "구획 차례 폭"):
+        assert "UI-" in rows[name], name
+    for name in ("간격 계단", "단추 높이 세 단계", "옆 패널 폭 상한"):
+        assert "D1-DIR" in rows[name] and "다시 고름 뒤" not in rows[name], name
+    assert "D6-C2" in rows["Space 저장 줄"] and "짓기 전" not in rows["Space 저장 줄"]
+    reference = _chapter(document, 7)
+    held = reference[reference.index("\n### 7-3. ") : reference.index("\n### 7-4. ")]
+    assert "D5-G15" in held
+    board = _logged_board(51)
+    for card in V160_BOARD_CARDS:
+        assert f"\n- {card} · " in board, card
+    assert "「VOC도 우상단 헤더에 버튼 배치해줘」" in board
+    assert "이 판이 답 밖에서 정한 것" in board
+    history = _chapter(document, 8)
+    v160 = history[history.index("- **v1.60 — 2026-12-13.**") :]
+    for phrase in ("178,772 → ", "93 → 95", "test_the_direction_board_joins_the_rules_in_v1_60"):
+        assert phrase in v160, phrase
