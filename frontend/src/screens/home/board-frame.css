@@ -1,1 +1,15 @@
-/* HOME 차트 개선 보드 틀 — 갈래 L0b 가 채움 */
+/* HOME 차트 개선 보드 틀 — 라벨 칸 200 에서 구획 제목 띠의 제목 · 표 보기 단추 · 계산 밖 표지가 말줄임 없이 제 폭 그대로 서고, 넘친 끝은
+   월 칸 쪽 같은 높이 빈 짝 칸(*_title_spacer) 위로 나간다(2026-12-13 보드 답 home-frame 나 메모 — 「...으로 잘리지 않고 그 줄 여백에
+   그대로」). 띠의 가로 넘침 · 붙는 띠 덮개(::after)는 home.css 붙는 띠 규칙 그대로다 — 띠 자식만 덮개 위(z 1)에 둔다. 이 파일은
+   home.css 보다 먼저 깔리므로(HomeBoard.tsx 가 index.tsx 의 home.css 보다 먼저 들여옴) 선택자를 라벨 칸 띠(.capa-home-labels >)로
+   좁혀 같은 자리 home.css 규칙(max-width: 100% · flex: 1 1 auto)을 특이도로 이긴다. */
+.capa-home-labels > .capa-home-title-row[data-band] * {
+  max-width: none;
+}
+.capa-home-labels > .capa-home-title-row[data-band] .capa-home-title {
+  flex: none;
+}
+.capa-home-labels > .capa-home-title-row[data-band] > * {
+  position: relative;
+  z-index: 1;
+}
