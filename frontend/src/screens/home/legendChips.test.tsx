@@ -1,12 +1,13 @@
-// Purpose: 시험 — HOME 판정 범례 칩(서버 home/legend): 확보 · 경고 · 부족 셋이 제목 줄의 바로 아래 자식(capa-status-legend)으로 서고, 경고 · 부족 뒤에만 달 수를 적는다.
-import { cleanup, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+// Purpose: 시험 — HOME 판정 범례 칩(서버 home/legend): 확보 · 경고 · 부족 셋이 제목 줄의 바로 아래 자식(capa-status-legend)으로 서고 경고 · 부족 뒤에만 달 수를 적으며, 누르면 네 그림의 그 판정 칸을 막으로 덮고(다시 누름 · 화면 숨김에 걷힘) 인쇄에 남긴다.
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { Activity } from 'react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHomeStore } from '../../state/home.ts'
 import { HomeBoard } from './HomeBoard.tsx'
-import type { LegendBlock } from './LegendChips.tsx'
+import { legendOffStore, type LegendBlock } from './LegendChips.tsx'
 import { mergeSlots, type SlotContext } from './slots.tsx'
 import { slotsL1 } from './slotsL1.tsx'
-import type { BoardLayout, Sections } from './types.ts'
+import type { BoardLayout, HomeMarks, MarkRow, Sections } from './types.ts'
 
 const LAYOUT: BoardLayout = {
   label_width: 200,
@@ -28,16 +29,49 @@ const LEGEND: LegendBlock = {
   ],
 }
 
+const LINK = ['DEMO-공정 A', 202601, 0.9, 0.9, 3, 4, 0]
+function cell(m: number, verdict: MarkRow[2], rank?: number): MarkRow {
+  return rank === undefined ? [m, 'DEMO-공정 A', verdict, '96%', m * 100 + 15, 200, 70, 40, LINK] : [m, 'DEMO-공정 A', verdict, '96%', m * 100 + 15, 200, 70, 40, LINK, rank]
+}
+// 그림마다 판정이 섞인 칸 — 과거 실적 칸(판정 없음)도 하나.
+const MARKS: HomeMarks = {
+  cols: ['m', 'process', 'verdict', 'rate', 'x', 'y', 'w', 'h', 'link'],
+  lob: [cell(0, 'secure'), cell(1, 'warning'), cell(2, null)],
+  top5: [cell(0, 'secure', 1), cell(0, 'secure', 2), cell(1, 'shortage', 1)],
+  key: [cell(0, 'warning'), cell(1, 'secure')],
+  bn: [cell(0, 'shortage', 1), cell(1, 'secure', 1), cell(1, 'secure', 2)],
+  now: null,
+  lob_label: { x: 0, y: 171, w: 200, h: 150 },
+}
+
+beforeEach(() => legendOffStore.getState().clear())
 afterEach(() => cleanup())
 
 function context(blocks: Record<string, unknown>): SlotContext {
   return { block: <T,>(name: string) => blocks[name] as T | undefined, layout: LAYOUT, monthLabels: ['26.01'], figures: {}, home: createHomeStore() }
 }
 
+function tree(blocks: Record<string, unknown>) {
+  return <HomeBoard layout={LAYOUT} sections={SECTIONS} monthLabels={['26.01']} leadingPast={0} figures={{}} toggles={{}} sheet={null} slots={mergeSlots(slotsL1(context(blocks)))} />
+}
+
 function board(blocks: Record<string, unknown>) {
-  return render(
-    <HomeBoard layout={LAYOUT} sections={SECTIONS} monthLabels={['26.01']} leadingPast={0} figures={{}} toggles={{}} sheet={null} slots={mergeSlots(slotsL1(context(blocks)))} />,
-  )
+  return render(tree(blocks))
+}
+
+function chip(container: HTMLElement, verdict: string): HTMLButtonElement {
+  return container.querySelector(`[data-key=home_status_legend] button[data-verdict=${verdict}]`) as HTMLButtonElement
+}
+
+/** 그림 자리마다 막 수(LOB 월 그림 — Top 5 포함 · 주요공정 · 상세 B/N). */
+function veils(container: HTMLElement): Record<string, number> {
+  const count = (fig: string) => container.querySelectorAll(`[data-fig=${fig}] .capa-home-veil`).length
+  return { lob: count('lob'), key: count('key'), bn: count('bn') }
+}
+
+function expected(verdicts: string[]): Record<string, number> {
+  const hit = (rows: MarkRow[]) => rows.filter((one) => one[2] !== null && verdicts.includes(one[2])).length
+  return { lob: hit(MARKS.lob) + hit(MARKS.top5), key: hit(MARKS.key), bn: hit(MARKS.bn) }
 }
 
 describe('판정 범례 칩', () => {
@@ -48,6 +82,7 @@ describe('판정 범례 칩', () => {
     expect(legend).not.toBeNull()
     expect(row.querySelectorAll('.capa-status-legend')).toHaveLength(1)
     const items = [...legend.querySelectorAll<HTMLElement>('.capa-status-legend-item')]
+    expect(items.every((item) => item.tagName === 'BUTTON' && (item as HTMLButtonElement).type === 'button')).toBe(true)
     expect(items.map((item) => item.getAttribute('data-verdict'))).toEqual(['secure', 'warning', 'shortage'])
     expect(items.map((item) => item.textContent)).toEqual(['확보', '경고4', '부족0'])
     expect(items[0]?.querySelector('.capa-home-legend-count')).toBeNull()
@@ -59,5 +94,49 @@ describe('판정 범례 칩', () => {
     const view = board({})
     const legend = view.container.querySelector('[data-key=lob_title_row] > .capa-status-legend') as HTMLElement
     expect(legend.textContent).toBe('확보경고부족')
+  })
+})
+
+describe('판정 끄기(칩 누름)', () => {
+  it('누르면 네 그림에서 그 판정 칸만 막으로 덮고 칩은 aria-pressed — 다시 누르면 걷는다', () => {
+    const view = board({ legend: LEGEND, marks: MARKS })
+    expect(veils(view.container)).toEqual({ lob: 0, key: 0, bn: 0 })
+    const secure = chip(view.container, 'secure')
+    expect(secure.getAttribute('aria-pressed')).toBe('false')
+    secure.focus()
+    expect(document.activeElement).toBe(secure)
+    fireEvent.click(secure)
+    expect(secure.getAttribute('aria-pressed')).toBe('true')
+    expect(veils(view.container)).toEqual(expected(['secure']))
+    expect(expected(['secure'])).toEqual({ lob: 3, key: 1, bn: 2 })
+    fireEvent.click(chip(view.container, 'shortage'))
+    expect(veils(view.container)).toEqual(expected(['secure', 'shortage']))
+    fireEvent.click(secure)
+    fireEvent.click(chip(view.container, 'shortage'))
+    expect(veils(view.container)).toEqual({ lob: 0, key: 0, bn: 0 })
+    expect(secure.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('막은 서버 칸 자리 그대로 · 인쇄에 남는 판 · 판정 없는 칸(과거 실적)은 덮지 않는다', () => {
+    const view = board({ legend: LEGEND, marks: MARKS })
+    fireEvent.click(chip(view.container, 'warning'))
+    const layer = view.container.querySelector('[data-fig=lob] .capa-home-layer') as HTMLElement
+    expect(layer.getAttribute('data-print')).toBe('keep')
+    expect(layer.getAttribute('aria-hidden')).toBe('true')
+    const [veil] = [...layer.querySelectorAll<HTMLElement>('.capa-home-veil')]
+    expect([veil?.style.left, veil?.style.top, veil?.style.width, veil?.style.height]).toEqual(['115px', '200px', '70px', '40px'])
+    expect(veils(view.container)).toEqual(expected(['warning']))
+  })
+
+  it('화면이 숨으면(<Activity hidden>) 끔이 풀린다 · 범례는 제목 줄의 바로 아래 자식 그대로', () => {
+    const wrap = (mode: 'visible' | 'hidden') => <Activity mode={mode}>{tree({ legend: LEGEND, marks: MARKS })}</Activity>
+    const view = render(wrap('visible'))
+    fireEvent.click(chip(view.container, 'secure'))
+    expect(legendOffStore.getState().off).toEqual(['secure'])
+    view.rerender(wrap('hidden'))
+    expect(legendOffStore.getState().off).toEqual([])
+    view.rerender(wrap('visible'))
+    expect(veils(view.container)).toEqual({ lob: 0, key: 0, bn: 0 })
+    expect(view.container.querySelector('[data-key=lob_title_row] > .capa-status-legend')).not.toBeNull()
   })
 })

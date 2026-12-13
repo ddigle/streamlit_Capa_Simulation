@@ -48,3 +48,27 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* 판정 범례 칩(누르면 그 판정 끄기) — 지금 범례 칸 꼴 그대로인 단추. 끈 칩은 흐리고 이름에 가로줄. */
+.capa-home-legend-chip {
+  margin-top: 0;
+  margin-bottom: 0;
+  margin-left: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  line-height: inherit;
+  cursor: pointer;
+}
+.capa-home-legend-chip[aria-pressed='true'] {
+  opacity: 0.45;
+}
+.capa-home-legend-chip[aria-pressed='true'] .capa-home-legend-name {
+  text-decoration: line-through;
+}
+.capa-home-legend-chip:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}
