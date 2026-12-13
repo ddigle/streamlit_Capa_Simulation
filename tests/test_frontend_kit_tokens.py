@@ -103,14 +103,23 @@ def _contrast(one: tuple[float, float, float], two: tuple[float, float, float]) 
 
 
 def test_light_field_bottom_line_meets_three_to_one() -> None:
-    """밝음 입력 칸 아래 선은 칸 바탕 · 칸이 놓이는 면마다 3:1 이상(보드 D7-LINES ④)."""
+    """밝음 입력 칸 아래 선은 칸 바탕 · 칸이 놓이는 면마다 3:1 이상(보드 D7-LINES ④).
+
+    면에는 지금 사이드바 조회 조건 패널도 든다 —
+    사이드바 바탕 위 주 색 12% 겹침(지금 화면이 값 칸을 놓는 면).
+    """
     white = (255.0, 255.0, 255.0)
     for name, data in export.sources().items():
         light = data["light"]
         field = _rgb(light["--t-field"], white)
         line = _rgb(light["--t-field-bottom"], field)
-        for surface in ("--t-field", "--t-bg", "--t-layer-2", "--t-cond-bg", "--t-dialog-bg"):
-            ratio = _contrast(line, _rgb(light[surface], white))
+        keys = ("--t-field", "--t-bg", "--t-layer-2", "--t-cond-bg", "--t-dialog-bg")
+        surfaces = {key: _rgb(light[key], white) for key in keys}
+        nav = _rgb(light["--t-nav-bg"], white)
+        red, green, blue = _rgb(light["--t-brand"], white)
+        surfaces["--t-nav-bg + --t-brand 12%"] = _rgb(f"rgba({red},{green},{blue},0.12)", nav)
+        for surface, under in surfaces.items():
+            ratio = _contrast(line, under)
             assert ratio >= 3.0, f"{name} {surface}: {ratio:.2f}"
 
 
