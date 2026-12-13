@@ -3,7 +3,7 @@
 // 글 · 자리 · 풍선 값은 모두 서버 덩이 그대로다(결정 4 — 공정 표시명 · 판정은 서버 몫). 자리는 코드 포인트 차례(서버 파이썬 글자 차례와 같음)라
 // 글을 Array.from 으로 갈라 자른다. 표지가 없으면 지금과 같은 DOM(글 한 덩이)이다.
 // 달 · 퍼센트 · 「경고」 · 「확보」 는 굵게, 「부족」 은 KPI 칸과 같은 판정 글자(VerdictMark — 네모만 판정 색 · 낱말은 본문 색), 링크 글 앞 달도 굵게.
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { useTip, TipBubble } from '../../ui/Tip.tsx'
 import { landing, type RailItem } from '../../ui/SectionRail.tsx'
 import { VerdictMark } from '../../ui/VerdictMark.tsx'
@@ -22,10 +22,23 @@ function calm(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** 풍선 글 — 「26.12 · Pre B/D — 확보율 96% · 부족 · 가용 12.0대 · 소요 13.0대」(값이 없는 칸은 뺌). */
+/** 풍선 조각 하나 — 판정 갈래(tone)가 있으면 판정 글자(VerdictMark)로 그린다. */
+type TipPart = { text: string; tone?: string | undefined }
+
+/** 풍선 머리 「26.12 · Pre B/D — 」 와 조각(확보율 · 판정 낱말 · 가용 · 소요 — 값이 없는 칸은 뺌). 맨 글(summaryTipText)과 풍선 몸(TipBody)이 이 하나에서 짓는다. */
+function tipParts(item: SummaryLinkSpan): { head: string; parts: TipPart[] } {
+  const { tip } = item
+  const parts: TipPart[] = []
+  if (tip.rate !== null) parts.push({ text: `확보율 ${tip.rate}` })
+  if (tip.word) parts.push({ text: tip.word, tone: tip.verdict ?? undefined })
+  parts.push({ text: `가용 ${tip.avail}` }, { text: `소요 ${tip.need}` })
+  return { head: `${item.month} · ${item.process} — `, parts }
+}
+
+/** 풍선 맨 글 — 「26.12 · Pre B/D — 확보율 96% · 부족 · 가용 12.0대 · 소요 13.0대」(풍선 몸과 같은 글 · 판정 네모 없이). */
 export function summaryTipText(item: SummaryLinkSpan): string {
-  const parts = [item.tip.rate !== null ? `확보율 ${item.tip.rate}` : null, item.tip.word, `가용 ${item.tip.avail}`, `소요 ${item.tip.need}`]
-  return `${item.month} · ${item.process} — ${parts.filter(Boolean).join(' · ')}`
+  const { head, parts } = tipParts(item)
+  return head + parts.map((part) => part.text).join(' · ')
 }
 
 /** 누른 링크의 구획 · 달로 — 세로는 그 구획 머리를 붙는 구획 띠 밑(SectionRail.landing)으로, 가로는 달 칸 번호 × 칸 폭. */
@@ -44,21 +57,18 @@ export function goToCell(from: HTMLElement, item: SummaryLinkSpan, rail: readonl
   box.scrollTo({ top: Math.max(0, top), behavior })
 }
 
-/** 풍선 몸 — 글은 summaryTipText 와 같고 판정 낱말만 판정 글자(VerdictMark). */
+/** 풍선 몸 — 글은 summaryTipText 와 같은 조각이고 판정 낱말만 판정 글자(VerdictMark). */
 function TipBody(props: { item: SummaryLinkSpan }) {
-  const { tip } = props.item
-  const tail = [`가용 ${tip.avail}`, `소요 ${tip.need}`].join(' · ')
+  const { head, parts } = tipParts(props.item)
   return (
     <>
-      {`${props.item.month} · ${props.item.process} — `}
-      {tip.rate !== null ? `확보율 ${tip.rate} · ` : null}
-      {tip.verdict && tip.word ? (
-        <>
-          <VerdictMark tone={tip.verdict} text={tip.word} />
-          {' · '}
-        </>
-      ) : null}
-      {tail}
+      {head}
+      {parts.map((part, at) => (
+        <Fragment key={at}>
+          {at ? ' · ' : null}
+          {part.tone ? <VerdictMark tone={part.tone} text={part.text} /> : part.text}
+        </Fragment>
+      ))}
     </>
   )
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { landing } from '../../ui/SectionRail.tsx'
 import { TIP_DELAY_FALLBACK_MS } from '../../ui/Tip.tsx'
 import { homeRail } from './rail.ts'
-import { SummaryNote, type SummaryLinkSpan, type SummarySpans } from './SummaryNote.tsx'
+import { SummaryNote, summaryTipText, type SummaryLinkSpan, type SummarySpans } from './SummaryNote.tsx'
 import type { Sections } from './types.ts'
 
 vi.mock('../../ui/SectionRail.tsx', async (importOriginal) => {
@@ -128,6 +128,19 @@ describe('「Capa 요약」 글 표지 — 링크 낱말', () => {
     const mark = tip.querySelector('.capa-metric-verdict') as HTMLElement
     expect(mark.dataset.verdict).toBe('shortage')
     expect(mark.querySelector('[aria-hidden=true]')?.textContent).toBe('■')
+  })
+
+  it('풍선 몸과 맨 글(summaryTipText)은 한 곳에서 지어 같은 글 — 판정 네모만 다르다(확보율 · 판정이 빈 칸도)', () => {
+    const tips = [LINK.tip, { ...LINK.tip, rate: null }, { ...LINK.tip, verdict: null, word: null }, { ...LINK.tip, verdict: null }]
+    for (const tip of tips) {
+      const item: SummaryLinkSpan = { ...LINK, tip }
+      const { view } = screen(TEXT, { items: [item] })
+      const link = view.container.querySelector('.capa-summary-link') as HTMLButtonElement
+      const bubble = document.getElementById(link.getAttribute('aria-describedby') ?? '') as HTMLElement
+      expect((bubble.textContent ?? '').replace('■', '')).toBe(summaryTipText(item))
+      expect(bubble.querySelectorAll('.capa-metric-verdict').length).toBe(tip.verdict && tip.word ? 1 : 0)
+      cleanup()
+    }
   })
 
   it('누르면 월 칸 가로 자리 = 달 칸 번호 × 칸 폭, 세로는 구획 짝 빈 칸을 landing 자리로 — 굴림만(깜빡임 · 테 없음)', () => {
