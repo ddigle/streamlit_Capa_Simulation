@@ -290,17 +290,17 @@ def test_the_first_short_month_is_the_first_calculated_month_judged_short() -> N
             ("DEMO-PAST", 202611, 0.80),
             ("DEMO-PAST", 202612, 1.20),
             ("DEMO-PAST", 202702, 0.95),
-            ("DEMO-EXCEPTION", 202612, float("nan")),
-            ("DEMO-EXCEPTION", 202701, 0.95),
-            ("DEMO-EXCEPTION", 202702, 0.97),
+            ("DEMO-EXC", 202612, float("nan")),
+            ("DEMO-EXC", 202701, 0.95),
+            ("DEMO-EXC", 202702, 0.97),
             ("DEMO-NONE", 202612, 1.20),
             ("DEMO-NONE", 202701, 1.00),
         ],
-        ["DEMO-PAST", "DEMO-EXCEPTION", "DEMO-NONE"],
+        ["DEMO-PAST", "DEMO-EXC", "DEMO-NONE"],
         calculated=[202612, 202701, 202702],
         thresholds=exception,
     )
-    assert home_touch.key_first_shorts(ctx) == {"DEMO-PAST": 202702, "DEMO-EXCEPTION": 202702}
+    assert home_touch.key_first_shorts(ctx) == {"DEMO-PAST": 202702, "DEMO-EXC": 202702}
     before = _key_labels(ctx)
     after = home_touch.key_first_short(before, ctx)
     _check_key_touch(before, after)
@@ -309,7 +309,7 @@ def test_the_first_short_month_is_the_first_calculated_month_judged_short() -> N
     ]
     shorts = _first_short_rows(before, after)
     by_name = {note["text"]: shorts.get(round(float(note["y"]), 9)) for note in names}
-    assert by_name == {"DEMO-PAST": "27.02", "DEMO-EXCEPTION": "27.02", "DEMO-NONE": None}
+    assert by_name == {"DEMO-PAST": "27.02", "DEMO-EXC": "27.02", "DEMO-NONE": None}
     marks = [note["text"] for note in _notes(after)[len(_notes(before)) + 1 :]]
     assert all(
         f'<span style="color:{tokens.STATUS_SHORTAGE}">■</span> <b>' in text for text in marks
@@ -318,14 +318,26 @@ def test_the_first_short_month_is_the_first_calculated_month_judged_short() -> N
 
 @pytest.mark.parametrize(
     "name",
-    ["DEMO-A", "DEMO 아주 긴 이름의 주요공정 Compression Mold Line", "A & B <공정> " * 4],
-    ids=["short", "long", "escaped"],
+    [
+        "DEMO-A",
+        "DEMO 아주 긴 이름의 주요공정 Compression Mold Line",
+        "A & B <공정> " * 4,
+        "DEMO_WAFER_INSPECTION_MAIN_LINE",
+        "M" * 30,
+        "W" * 30,
+    ],
+    ids=["short", "long", "escaped", "upper", "m", "w"],
 )
 def test_the_name_fits_its_column_and_never_meets_the_first_short_month(name: str) -> None:
+    """이름은 잰 글꼴 폭(`_table_label_width_units` — 글꼴마다 잰 가장 넓은 폭, 브라우저 실측보다
+    넓게 잡음)으로 왼쪽 칸 안쪽 여백 안이고, 첫 부족 글은 넉넉한 셈(`table_text_max_width_px`)
+    으로도 그 끝 밖에서 선다 — 대문자 · 넓은 글자 이름(브라우저에서 반각 0.6 셈 줄임이 12.8px
+    덮던 꼴)도."""
     from capa_simulation.components.home_dimensions import (
         KEY_PROCESS_NAME_FONT_SIZE_PX,
         KEY_PROCESS_NAME_INSET_PX,
     )
+    from capa_simulation.components.home_figure_common import _table_label_width_units
     from capa_simulation.components.plotly_layout import table_text_max_width_px
 
     ctx = _key_context(
@@ -335,20 +347,12 @@ def test_the_name_fits_its_column_and_never_meets_the_first_short_month(name: st
     after = home_touch.key_first_short(before, ctx)
     _check_key_touch(before, after)
     names_px = WIDTH - home_touch.KEY_FIRST_SHORT_PX
-    budget = (names_px - 2 * KEY_PROCESS_NAME_INSET_PX) / KEY_PROCESS_NAME_FONT_SIZE_PX
-    [drawn] = [
-        note
-        for note in _notes(after)
-        if note["font"]["size"] == KEY_PROCESS_NAME_FONT_SIZE_PX
-        and html.unescape(note["text"]).rstrip("…") in name
-        and note["text"]
-    ][:1]
-    assert _text_width_units(html.unescape(drawn["text"])) <= budget + 1e-9
-    # 이름은 줄임과 같은 셈(`_text_width_units`)으로 왼쪽 칸 안쪽 여백 안, 첫 부족 글은 넉넉한
-    # 셈(`table_text_max_width_px` — 그려질 수 있는 가장 넓은 폭)으로도 그 끝 밖에서 선다.
+    drawn = _notes(after)[1]
+    text = html.unescape(drawn["text"])
+    assert text == name or (text.endswith("…") and name.startswith(text[:-1]))
     name_right = (
         float(drawn["x"]) * WIDTH
-        + _text_width_units(html.unescape(drawn["text"])) * KEY_PROCESS_NAME_FONT_SIZE_PX / 2
+        + _table_label_width_units(text) * KEY_PROCESS_NAME_FONT_SIZE_PX / 2
     )
     [short] = _notes(after)[len(_notes(before)) + 1 :]
     short_left = (

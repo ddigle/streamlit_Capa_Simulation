@@ -828,11 +828,11 @@ def bn_thin_bars(spec: Spec, _ctx: TouchContext) -> Spec:
 
 
 # 주요공정 공정 이름 옆 첫 부족 달(hc-key-na — 보드 답 home-key 나). 라벨 칸을 둘로 — 왼쪽 공정
-# 이름(칸 폭 − `KEY_FIRST_SHORT_PX`, 그 폭에 맞춰 다시 줄임) · 오른쪽 「첫 부족」 칸. 줄마다 계산
-# 달(과거 실적 · 연 합계 뺌) 가운데 처음 판정이 부족인 달을 「■ 26.12」 꼴로 적는다 — ■ 만 부족 색,
-# 달 글은 본문 색 굵게(앱 판정 글자 꼴 — 밝음 부족 색 글은 흰 바탕 4.5:1 에 못 미침). 부족이 없는
-# 줄은 빈칸이다(UI-DAT-06). 판정은 히트맵 칸 색과 같은 길(`thresholds.status(rate, month)` — 달
-# 예외 기준).
+# 이름(칸 폭 − `KEY_FIRST_SHORT_PX`, 그 폭에 맞춰 잰 글꼴 폭으로 다시 줄임) · 오른쪽 「첫 부족」
+# 칸. 줄마다 계산 달(과거 실적 · 연 합계 뺌) 가운데 처음 판정이 부족인 달을 「■ 26.12」 꼴로
+# 적는다 — ■ 만 부족 색, 달 글은 본문 색 굵게(앱 판정 글자 꼴 — 밝음 부족 색 글은 흰 바탕 4.5:1
+# 에 못 미침). 부족이 없는 줄은 빈칸이다(UI-DAT-06). 판정은 히트맵 칸 색과 같은 길
+# (`thresholds.status(rate, month)` — 달 예외 기준).
 KEY_FIRST_SHORT_PX: Final = 56
 KEY_FIRST_SHORT_FONT_PX: Final = 12
 KEY_FIRST_SHORT_HEAD: Final = "첫 부족"
@@ -860,6 +860,36 @@ def key_first_shorts(ctx: TouchContext) -> dict[str, int]:
         if done.thresholds.status(float(rate), number) == SHORTAGE:
             found[name] = number
     return found
+
+
+def key_short_name_markup(value: object, width: float) -> str:
+    """첫 부족 칸 옆 이름 칸 `width` 에 맞춰 자른 공정명. 폭은 잰 글꼴 폭
+    (`home_figure_common._table_label_width_units` — 계획 세부수량 분류 칸 줄임과 같은 셈)으로
+    센다 — 반각 0.6 셈(`_text_width_units`)은 대문자 · 넓은 글자가 많은 이름을 좁게 잡아 바로 옆
+    첫 부족 달 글을 덮는다(「WWWWWWWWWWWWWW…」 12.8px — 브라우저 잼)."""
+    from capa_simulation.components.home_dimensions import (
+        KEY_PROCESS_NAME_FONT_SIZE_PX,
+        KEY_PROCESS_NAME_INSET_PX,
+    )
+    from capa_simulation.components.home_figure_common import (
+        BOTTLENECK_NAME_ELLIPSIS,
+        _table_label_width_units,
+    )
+
+    process = str(value)
+    budget = (width - 2 * KEY_PROCESS_NAME_INSET_PX) / KEY_PROCESS_NAME_FONT_SIZE_PX
+    if _table_label_width_units(process) <= budget:
+        return html.escape(process)
+    room = budget - _table_label_width_units(BOTTLENECK_NAME_ELLIPSIS)
+    kept: list[str] = []
+    used = 0.0
+    for character in process:
+        units = _table_label_width_units(character)
+        if used + units > room:
+            break
+        kept.append(character)
+        used += units
+    return html.escape("".join(kept) + BOTTLENECK_NAME_ELLIPSIS)
 
 
 def key_first_short_markup(month: int) -> str:
@@ -917,7 +947,7 @@ def key_first_short(spec: Spec, ctx: TouchContext) -> Spec:
             ):
                 annotations[index] = {
                     **annotation,
-                    "text": key_process_name_markup(name, names_width),
+                    "text": key_short_name_markup(name, names_width),
                     "x": names_x,
                 }
                 break
