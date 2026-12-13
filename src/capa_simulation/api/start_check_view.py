@@ -368,31 +368,39 @@ def start_check_view(request: Request) -> JSONResponse:
     return envelope(data)
 
 
-def deploy_check_section() -> dict[str, Any]:
-    """「배포 확인」 펼침 재료 — 「서버 시작 점검」 과 같은 보임(`start_check_alert_possible`)."""
+def deploy_check_now() -> str:
+    """이 서버(새 화면 입구)의 「배포 확인」 한 줄 — 펼침의 「한 줄 복사」 와 「전달 묶음」 의 압축
+    줄이 함께
+    부른다(같은 줄)."""
     from capa_simulation import deploy_check
     from capa_simulation.api import calc_entry
     from capa_simulation.api.app import database
     from capa_simulation.api.data_place import sync_panel_applies
-    from capa_simulation.components import container_start_check as screen
 
-    if not screen.start_check_alert_possible():
-        return {"visible": False}
     try:
         simulation_db = database()
     except calc_entry.SourceError:
         simulation_db = ""
-    line = deploy_check.deploy_check_line(
+    return deploy_check.deploy_check_line(
         "react",
         simulation_db=simulation_db,
         sync_managed=sync_panel_applies(),
         probe_routed=False,
     )
+
+
+def deploy_check_section() -> dict[str, Any]:
+    """「배포 확인」 펼침 재료 — 「서버 시작 점검」 과 같은 보임(`start_check_alert_possible`)."""
+    from capa_simulation import deploy_check
+    from capa_simulation.components import container_start_check as screen
+
+    if not screen.start_check_alert_possible():
+        return {"visible": False}
     return {
         "visible": True,
         "icon": deploy_check.ICON,
         "title": deploy_check.TITLE,
-        "line": line,
+        "line": deploy_check_now(),
     }
 
 

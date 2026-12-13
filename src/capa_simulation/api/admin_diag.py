@@ -84,11 +84,11 @@ def sync_section() -> dict[str, Any]:
     import time
 
     from capa_simulation.components import object_sync_status as screen
-
     from capa_simulation.components.diagnostic_copy import diagnostic_text, plain_lines
 
     status, health = screen.current_health()
-    # 「다음 시도」 는 일꾼 시계(`time.monotonic` — `WorkerStatus.next_try_at`)로 센다(지금 `_render_body`).
+    # 「다음 시도」 는 일꾼 시계(`time.monotonic` — `WorkerStatus.next_try_at`)로 센다(지금
+    # `_render_body`).
     lines = screen.status_lines(status, health, now=time.monotonic())
     title = screen.panel_title(health)
     return {
@@ -208,11 +208,12 @@ def _walled_route(work: Callable[[Mapping[str, Any]], admin_walls.Outcome]) -> C
 
 def routes() -> list[Route]:
     """`api/app.py` 가 꽂는 진단 창구들 — 접속 운영 창구(`admin_access` — 통합인증 점검 · 접속
-    명단)도 여기서 함께 꽂는다."""
-    from capa_simulation.api import admin_access
+    명단)와 「전달 묶음」(`handoff_bundle`)도 여기서 함께 꽂는다."""
+    from capa_simulation.api import admin_access, handoff_bundle
 
     return [
         *admin_access.routes(),
+        *handoff_bundle.routes(),
         Route("/admin/diag", diag_view, methods=["GET"]),
         Route("/admin/audit", audit_view, methods=["GET"]),
         Route(
