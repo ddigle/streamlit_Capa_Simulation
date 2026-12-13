@@ -3,10 +3,13 @@
 // (코드 · 단계 · 처음 · 마지막 · 횟수 · 화면 이름만 — 짧은 글 · 전문은 보내지 않음)을 본문으로 보낸다. 「묶음 복사」 는 누르는 순간 지금 값으로
 // 다시 지어 복사하고(다시 짓기가 실패하면 복사하지 않는다), 「.txt」 는 보이는 같은 글을 파일로 내린다. 클립보드가 막히면 글 칸을 고른 채 Ctrl+C 를 청한다(지금 「복사」 와 같은 물러섬).
 // 왼쪽 칸 목록(칸마다 줄 수 · 없으면 「없음」)을 누르면 글 칸이 그 칸으로 간다. 칸마다 있는 「복사」 는 그대로다(D4-C 줄 4).
+// 「운영 탐침」 면이 서는 사람이면 이 탭이 잰 탐침 낱말 넷(끊김 · 머리 · 유예 · 겹침 — 탐침 모듈 handoffTokens)도 보낸다 — 서버가 정한 꼴만
+// 받아 압축 줄에 「한 줄 복사」 와 같은 꼴로 다시 짓는다(MB-ADMIN ①).
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { alertsStore, type AlarmRow } from '../../state/alerts.ts'
 import { SCREEN, send } from './api.ts'
+import { probeTokens, type OpsProbe } from './OpsProbe.tsx'
 import { Button, COPIED_MESSAGE, MANUAL_MESSAGE, writeClipboard } from './parts.tsx'
 
 /** 목록 줄 이름 — 배포 · 업데이트 무리 끝(새 이름 — 보드 답 D4-A · D4-C). */
@@ -39,8 +42,11 @@ export function openAlarms(rows: readonly AlarmRow[]): Record<string, unknown>[]
     .map((row) => ({ code: row.code, kind: row.kind, level: row.level, first: row.first, last: row.at, n: row.n, page: row.page, resolved: false }))
 }
 
-async function build(): Promise<Handoff> {
-  const answer = await send('POST', '/admin/handoff', { alarms: openAlarms(alertsStore.getState().rows) })
+async function build(probe: OpsProbe | undefined): Promise<Handoff> {
+  const tokens = await probeTokens(probe)
+  const body: Record<string, unknown> = { alarms: openAlarms(alertsStore.getState().rows) }
+  if (tokens) body['probe'] = tokens
+  const answer = await send('POST', '/admin/handoff', body)
   const blocks = (answer.data?.blocks ?? {}) as Record<string, Handoff | undefined>
   const bundle = answer.ok ? blocks[HANDOFF_BLOCK] : undefined
   if (!bundle) throw new Error(answer.message || '전달 묶음을 짓지 못했습니다')
@@ -48,9 +54,9 @@ async function build(): Promise<Handoff> {
 }
 
 /** 묶음 — 고를 때 · 「다시 짓기」 · 「묶음 복사」 마다 지금 값으로 다시 짓는다(메모리 · 진단 줄은 그 pod 메모리에만 있다). */
-export function useHandoff(enabled: boolean) {
+export function useHandoff(enabled: boolean, probe?: OpsProbe) {
   // 창으로 돌아올 때 다시 짓지 않는다 — 붙여넣고 돌아온 사이 글이 바뀌지 않게(다시 짓기는 고름 · 단추로만).
-  return useQuery({ queryKey: HANDOFF_KEY, queryFn: build, enabled, staleTime: 0, retry: false, refetchOnWindowFocus: false })
+  return useQuery({ queryKey: HANDOFF_KEY, queryFn: () => build(probe), enabled, staleTime: 0, retry: false, refetchOnWindowFocus: false })
 }
 
 function download(text: string, name: string): void {
@@ -77,8 +83,8 @@ function reveal(area: HTMLTextAreaElement | null, text: string, name: string): v
   area.scrollTop = line * height
 }
 
-export function HandoffPane(props: { enabled: boolean }) {
-  const query = useHandoff(props.enabled)
+export function HandoffPane(props: { enabled: boolean; probe?: OpsProbe | undefined }) {
+  const query = useHandoff(props.enabled, props.probe)
   const bundle = query.data ?? null
   const [state, setState] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)

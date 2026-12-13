@@ -34,7 +34,8 @@ Streamlit 을 들인다 — 떼어 내기는 지킴 밖 몫). 이 모듈 자체�
   `PUT /admin/bdq-login/token` — `admin_walls` 가 벽 · 감사 줄을 진다).
 - **배포 확인**(`GET /api/v1/admin/deploy-check`): 같은 보임 · 같은 잠금으로 「배포 확인」 한 줄
   (`deploy_check.deploy_check_line` — 입구 `react`, 동기화는 `data_place.sync_panel_applies`, 운영
-  탐침 창구는 새 서버에 없다)을 싣는다. 펼칠 때마다 다시 묻는다.
+  탐침 창구는 붙인 서버(C-DEP 새 입구 — `ops_probe_view.routed`)만)을 싣는다. 펼칠 때마다 다시
+  묻는다.
 """
 
 from __future__ import annotations
@@ -385,7 +386,7 @@ def deploy_check_now() -> str:
     줄이 함께
     부른다(같은 줄)."""
     from capa_simulation import deploy_check
-    from capa_simulation.api import calc_entry
+    from capa_simulation.api import calc_entry, ops_probe_view
     from capa_simulation.api.app import database
     from capa_simulation.api.data_place import sync_panel_applies
 
@@ -397,7 +398,7 @@ def deploy_check_now() -> str:
         "react",
         simulation_db=simulation_db,
         sync_managed=sync_panel_applies(),
-        probe_routed=False,
+        probe_routed=ops_probe_view.routed(),
     )
 
 

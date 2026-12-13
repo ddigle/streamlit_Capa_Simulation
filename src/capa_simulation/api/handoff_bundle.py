@@ -33,6 +33,9 @@
 - **알림 칸**: 새 화면의 Alarm 은 브라우저(탭)에 있다 — 화면이 열린 상태 알림 줄(코드 · 단계 · 처음
   · 마지막 · 횟수 · 화면 이름)을 요청 본문으로 보내고, 이 모듈이 같은 거름으로 싣는다(짧은 글 ·
   전문은 받지 않는다).
+- **탐침 한 줄**: 「운영 탐침」 재기 결과도 브라우저(탭)에 있다 — 화면이 낱말 넷(끊김 · 머리 · 유예
+  · 겹침)을 요청 본문으로 보내고, 정한 꼴만 받아(`ops_probe_view.probe_tokens`) 압축 줄 칸에
+  「한 줄 복사」 와 같은 꼴로 다시 짓는다.
 """
 
 from __future__ import annotations
@@ -93,7 +96,6 @@ SECTIONS: Final = (
 _KEPT: Final = frozenset({COMPACT})
 # 없음 칸의 까닭 — 정한 낱말만.
 NOT_HERE: Final = "이 서버에 없음"
-NOT_THIS_ENTRY: Final = "이 입구에 없음"
 
 # 값 꼴 — 판 번호(세 마디까지 — 네 마디는 IP 꼴) · 크기 · 수(좁은 꼴만 — 열거가 있는 값은 목록으로
 # 받는다) · 환경변수 이름 · 한글 짧은 까닭 · 화면 이름.
@@ -340,19 +342,26 @@ class Part:
 
 @dataclass
 class Facts:
-    """칸을 짓는 재료 모음 — 시험이 칸마다 합성 재료를 끼운다. 기본값은 지금 프로세스에서 모은다."""
+    """칸을 짓는 재료 모음 — 시험이 칸마다 합성 재료를 끼운다. 기본값은 지금 프로세스에서 모은다.
+    `probe` 는 화면이 보낸 탐침 낱말 넷(끊김 · 머리 · 유예 · 겹침 — 거르기 전 그대로)."""
 
     alarms: Sequence[Mapping[str, Any]] = ()
+    probe: object = None
     now: dt.datetime | None = None
     builders: dict[str, Callable[[Scrub], Part]] = field(default_factory=dict)
 
 
-def compact_part(scrub: Scrub) -> Part:
-    """압축 줄 — 「배포 확인」 의 한 줄 그대로(`deploy_check_now` — 「한 줄 복사」 와 같은 함수)."""
+def compact_part(scrub: Scrub, probe: object = None) -> Part:
+    """압축 줄 — 「배포 확인」 의 한 줄 그대로(`deploy_check_now` — 「한 줄 복사」 와 같은 함수)와,
+    「운영 탐침」 면이 서는 사람이면 그 면 「한 줄 복사」 와 같은 꼴의 탐침 한 줄(`ops_probe_view.
+    probe_line` — 화면이 보낸 낱말 넷은 허용 꼴만, 검사 · 이미지는 서버의 지금 값)."""
+    from capa_simulation.api import ops_probe_view
     from capa_simulation.api.start_check_view import deploy_check_now
 
-    del scrub
-    return Part(COMPACT, (deploy_check_now(),))
+    lines = [deploy_check_now()]
+    if ops_probe_view.visible():
+        lines.append(ops_probe_view.probe_line(ops_probe_view.probe_tokens(probe, scrub.hide)))
+    return Part(COMPACT, tuple(lines))
 
 
 def _start_steps(report: Any) -> list[tuple[str, str, str]]:
@@ -794,9 +803,14 @@ def access_part(scrub: Scrub) -> Part:
 
 
 def probe_part(scrub: Scrub) -> Part:
-    """운영 탐침 — 창구는 지금 화면 진입 파일(`capa_server.py`)에만 있다. 새 화면은 늘 없음."""
-    del scrub
-    return Part(PROBE, None, NOT_THIS_ENTRY)
+    """운영 탐침 — 「운영 탐침」 면이 서는 사람만(`ops_probe_view.visible` — 탐침을 붙인 C-DEP 새
+    입구의 실제 개발자). 관측 · 이미지 · (경로, UA 꼴) 묶음 · 서버가 본 기다림(`bundle_lines` — 보낸
+    곳 · UA 원문 · 머리 값은 싣지 않음). 브라우저가 잰 한 줄은 압축 줄 칸 몫이다."""
+    from capa_simulation.api import ops_probe_view
+
+    if not ops_probe_view.visible():
+        return Part(PROBE, None)
+    return Part(PROBE, ops_probe_view.bundle_lines(scrub.hide, scrub.clock, cells))
 
 
 def modules_part(scrub: Scrub) -> Part:
@@ -1101,6 +1115,8 @@ def build(facts: Facts | None = None) -> Bundle:
     scrub = Scrub()
     builders: dict[str, Callable[[Scrub], Part]] = {**BUILDERS, **facts.builders}
     builders[ALARMS] = lambda scrub: alarms_part(scrub, facts.alarms)
+    if COMPACT not in facts.builders:
+        builders[COMPACT] = lambda scrub: compact_part(scrub, facts.probe)
     parts = [_guarded(name, partial(builders[name], scrub)) for name in SECTIONS]
     now = facts.now or dt.datetime.now(dt.timezone.utc)
     return assemble(parts, scrub, now)
@@ -1140,7 +1156,7 @@ def _alarm_rows(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 async def handoff_view(request: Request) -> JSONResponse:
     """POST /admin/handoff — 지금 값으로 묶음을 다시 짓는다(본문 `alarms` — 화면의 열린 상태 알림
-    줄).
+    줄, `probe` — 이 탭이 잰 탐침 낱말 넷).
     """
     from capa_simulation.api import admin_area, read_gate
     from capa_simulation.api.app import envelope, refusal, served_meta
@@ -1152,7 +1168,8 @@ async def handoff_view(request: Request) -> JSONResponse:
     except admin_area.AdminError as error:
         return admin_area._refuse(error)
     now = dt.datetime.now(dt.timezone.utc)
-    bundle = await run_in_threadpool(build, Facts(alarms=_alarm_rows(body), now=now))
+    facts = Facts(alarms=_alarm_rows(body), probe=body.get("probe"), now=now)
+    bundle = await run_in_threadpool(build, facts)
     return envelope({"blocks": {BLOCK: payload(bundle, now)}, "meta": served_meta()})
 
 

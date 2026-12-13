@@ -130,7 +130,7 @@ def test_the_bundle_always_carries_twelve_sections_in_order_and_names_the_absent
         "작업 기록",
     ):
         assert _section(text, name) == ["없음 이 서버에 없음"], name
-    assert _section(text, "운영 탐침") == ["없음 이 입구에 없음"]
+    assert _section(text, "운영 탐침") == ["없음 이 서버에 없음"]
     absent = [item["name"] for item in block["sections"] if not item["present"]]
     assert f"칸 {12 - len(absent)}/12(없음 " in lines[0]
     assert _section(text, "알림") == ["열린 0 = 확인 0 + 조치 0 + 오류 0"]
@@ -405,7 +405,17 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
         prepare_process_rename_rules(rules), source="DEMO_MEMO 공정 바꿈 /home/x"
     )
     clear_global_process_rename_cache()
+    # 운영 탐침 — 면이 서는 사람 꼴, 고리에 보낸 곳(사내 주소 꼴)과 알려진 이름 밖 UA 를 심는다.
+    from capa_simulation import ops_probe
+    from capa_simulation.api import ops_probe_view
+
+    monkeypatch.setattr(ops_probe_view, "visible", lambda: True)
+    ops_probe.reset()
+    for agent in ("kube-probe", "DemoWatch-Agent"):
+        hit = ops_probe.ProbeHit(1_000.0, "GET", ops_probe.OTHER_PATH, agent, None, "10.20.30.40")
+        ops_probe.note_hit(hit, 200)
     yield
+    ops_probe.reset()
     clear_global_process_rename_cache()
 
 
@@ -442,14 +452,23 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
 ) -> None:
     """칸 열하나가 모두 서는 운영 꼴에서, 원천마다 심은 계정 · pod · 경로 · 주소 · 토큰 자리 · 모듈
     id · 공정명 · 변경 메모 · 공지 본문 · 알림 글이 하나도 묶음에 없고, 가린 수가 머리 줄에 선다."""
-    block = _bundle(host, {"alarms": ALARMS})
+    probe = {"cut": "DEMO_CUT /home/x", "head": "있음 XFF·DEMO_HDR 없음 -", "grace": "약 3초"}
+    block = _bundle(host, {"alarms": ALARMS, "probe": probe})
     text = block["text"]
-    for secret in SECRETS:
+    for secret in (*SECRETS, "10.20.30.40", "DemoWatch"):
         assert secret not in text, (secret, text)
     for line in text.split("\n"):
         assert KEYBOARD.fullmatch(line), line
     absent = [item["name"] for item in block["sections"] if not item["present"]]
-    assert absent == ["운영 탐침"]
+    assert absent == []
+    compact = _section(text, "압축 줄")
+    assert compact[1].startswith(
+        "탐침 끊김 가림; 검사 기타경로 모름 기타 실패0, 기타경로 모름 kube-probe 실패0; "
+    )
+    assert "; 머리 가림; 유예 약 3초; 겹침 모름; " in compact[1]
+    assert "검사 기타경로; 횟수 1; 간격 모름; 꼴 기타; 응답 200; 실패 0" in _section(
+        text, "운영 탐침"
+    )
     assert block["hidden"] > 0 and f"; 가림 {block['hidden']}" in text.split("\n")[0]
     start = _section(text, "서버 시작 점검")
     assert start[0] == "판정 실패있음"

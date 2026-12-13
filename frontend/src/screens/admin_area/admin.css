@@ -674,6 +674,83 @@
   display: grid;
   gap: 10px;
 }
+/* 운영 탐침(MB-ADMIN ①) — 몸은 모듈 상태와 같은 칸 사이. 브라우저 재기 칸은 지금 펼침 HTML 그대로(capa-ops-probe-* — 모듈이 단추 잠금 ·
+   멈춤 · 상태 글 · 잰 줄 · 한 줄을 고친다)를 이 화면 부품 꼴(단추 = .adm-button 보조 · 한 줄 칸 = 「배포 확인」 한 줄 칸)로 입힌다. */
+.adm-ops-probe {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.adm-ops-probe-runner .capa-ops-probe {
+  display: grid;
+  gap: 8px;
+  color: var(--st-text-color);
+}
+.adm-ops-probe-runner .capa-ops-probe-actions,
+.adm-ops-probe-runner .capa-ops-probe-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.adm-ops-probe-runner .capa-ops-probe button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--st-min-element-height);
+  padding: var(--st-button-padding);
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-button-radius);
+  background: var(--st-button-background-color);
+  color: var(--st-text-color);
+  font: inherit;
+  font-weight: 400;
+  line-height: var(--st-button-line-height);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.adm-ops-probe-runner .capa-ops-probe button[hidden] {
+  display: none;
+}
+.adm-ops-probe-runner .capa-ops-probe button:hover:not(:disabled) {
+  border-color: var(--st-primary-color);
+  color: var(--st-primary-color);
+}
+.adm-ops-probe-runner .capa-ops-probe button:focus-visible,
+.adm-ops-probe-runner .capa-ops-probe-text:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
+}
+.adm-ops-probe-runner .capa-ops-probe button:disabled {
+  border-color: var(--st-border-color);
+  background: transparent;
+  color: color-mix(in srgb, var(--st-text-color) 40%, transparent);
+  cursor: not-allowed;
+}
+.adm-ops-probe-runner .capa-ops-probe-state,
+.adm-ops-probe-runner .capa-ops-probe-rows {
+  color: var(--capa-text-muted);
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.5;
+}
+.adm-ops-probe-runner .capa-ops-probe-state:empty,
+.adm-ops-probe-runner .capa-ops-probe-rows:empty {
+  display: none;
+}
+.adm-ops-probe-runner .capa-ops-probe-text {
+  flex: 1 1 336px;
+  min-width: 0;
+  min-height: 35px;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+  color: inherit;
+  font-family: var(--st-code-font, 'Source Code Pro', ui-monospace, Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .adm-caption-icon {
   display: flex;
   align-items: center;
