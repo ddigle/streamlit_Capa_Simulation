@@ -1030,6 +1030,11 @@ a.capa-button {
   padding: 1rem 1.25rem 40px;
   font-size: var(--st-font-sizes-sm);
 }
+/* 창 바닥까지 맞춘 일하는 면이 보이는 화면(ui/fitHeight 가 다는 표지) — 면 · 그 아래 글이 창 바닥 위 24px 에서 끝나므로 칸 아래 여백을
+   걷어 페이지가 따로 구르지 않게 한다(스크롤 주인 하나 — UI-LAY-14 가칭 · UI-PRF-03). */
+.capa-screen[data-fit] {
+  padding-bottom: 0;
+}
 /* 모듈 화면 창(R1) — 탭 칸과 같은 자리에 겹친다(창 안 여백 · 바탕은 손님 문서가 탭 칸과 같게 둔다). 숨은 창은 살아 있다. */
 .capa-module-frame {
   position: absolute;

@@ -468,11 +468,11 @@ describe('편집 표 부품 — 상태 줄 · 높이(B4)', () => {
     expect(where()).toBe('데모 › DEMO_P1 · 202702')
   })
 
-  it('fitHeight 면 높이를 화면 아래 끝까지(창 높이 − 위 끝 − 상태 줄 − 24px, 최소 360px) 맞춘다', () => {
+  it('fitHeight 면 높이를 공용 창 끝 셈(ui/fitHeight)으로 화면 아래 끝까지 맞춘다 — 화면 칸 밖은 창 높이 − 위 끝 − 24px, 최소 360px', () => {
     const store = new GridStore(shell(20))
     const view = render(<EditGrid store={store} label="데모 표" height={300} fitHeight />)
     const box = view.container.querySelector('.cg-scroll') as HTMLDivElement
-    expect(box.style.height).toBe(`${Math.max(window.innerHeight - 24 - 24, 360)}px`)
+    expect(box.style.height).toBe(`${Math.max(window.innerHeight - 24, 360)}px`)
   })
 })
 

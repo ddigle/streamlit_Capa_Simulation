@@ -47,6 +47,7 @@ import { glideAutoWidth, growWidths, useFontsReady } from './glideWidth.ts'
 import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
 import { shortRowName } from './rowName.ts'
 import { ContextMenu } from '../../ui/ContextMenu.tsx'
+import { useFitHeight } from '../../ui/fitHeight.ts'
 import { StateBox } from '../../ui/StateBox.tsx'
 import './grid.css'
 
@@ -161,10 +162,6 @@ export interface EditGridProps {
    */
   onUndoApply?: (() => Promise<boolean>) | undefined
 }
-
-// 화면 끝까지 맞춘 높이의 아래 여백 · 최소 높이 — 지금 그리드 EG_BOTTOM_GAP · EG_MIN_HEIGHT.
-const FIT_BOTTOM_GAP = 24
-const FIT_MIN_HEIGHT = 360
 
 // 줄 높이 — 범용 편집 그리드 30px(줄 높이 단계 「보통」 TOKENS.rowSteps.regular — views-01 단계 이름, 값은 지금 MONTH_GRID_ROW_HEIGHT_PX 와 같음 · 이음매 S3).
 // 머리 줄 — 범용 편집 그리드는 본문 줄 높이를 따른다(views-02 — 표 머리 줄 = 본문 줄, 12-04 M6 (가) · 9차 B25 의 32 를 내림). glide 꼴 표
@@ -630,38 +627,10 @@ export function EditGrid(props: EditGridProps) {
     [texts],
   )
 
-  // 화면 아래 끝까지 맞춘 높이(fitHeight) — 표 위 끝은 스크롤 칸이 맨 위일 때의 자리(지금 egLayout 과 같은 셈).
+  // 화면 아래 끝까지 맞춘 높이(fitHeight) — 공용 셈 ui/fitHeight(표 위 끝은 화면 칸이 맨 위일 때의 자리, 표 아래 상태 줄 · 그 아래 글을
+  // 빼고 창 바닥 위 24px · 최소 360 — 지금 egLayout 과 같은 값). 전체 화면에서는 쓰지 않는다.
   const statusRef = useRef<HTMLDivElement>(null)
-  const [fitH, setFitH] = useState<number | null>(null)
   const fitOn = Boolean(props.fitHeight)
-  useLayoutEffect(() => {
-    const node = scroller.current
-    if (!fitOn || !node || typeof window === 'undefined') return
-    const fit = () => {
-      let parent = node.parentElement
-      while (parent && !(parent.scrollHeight > parent.clientHeight && /(auto|scroll)/.test(getComputedStyle(parent).overflowY))) parent = parent.parentElement
-      const top = node.getBoundingClientRect().top + (parent ? parent.scrollTop : window.scrollY)
-      const statusH = statusRef.current?.offsetHeight || 24
-      const next = Math.max(Math.round(window.innerHeight - top - statusH - FIT_BOTTOM_GAP), FIT_MIN_HEIGHT)
-      setFitH((held) => (held === next ? held : next))
-    }
-    fit()
-    window.addEventListener('resize', fit)
-    // 표 위 글(칩 · 알림 줄)이 늘고 줄거나 숨은 탭이 다시 보일 때도 다시 잰다 — 지금 egWatchPage(본문 블록 관찰)와 같은 몫. 숨은
-    // 동안(크기 0)은 재지 않는다.
-    const page = node.closest('.capa-screen') ?? node.parentElement?.parentElement ?? null
-    const observer =
-      typeof ResizeObserver === 'undefined' || !page
-        ? null
-        : new ResizeObserver(() => {
-            if (node.clientWidth > 0) fit()
-          })
-    if (observer && page) observer.observe(page)
-    return () => {
-      window.removeEventListener('resize', fit)
-      observer?.disconnect()
-    }
-  }, [fitOn])
 
   // 창 크기 — 숨긴 동안(0)은 마지막 값을 쓴다(0 크기로 줄을 내리지 않게).
   useLayoutEffect(() => {
@@ -1080,6 +1049,7 @@ export function EditGrid(props: EditGridProps) {
     cellMenuOpen.current = cellMenu !== null
   }, [cellMenu])
   const [full, setFull] = useState(false)
+  const fitH = useFitHeight(scroller, fitOn && !full)
   // 「틀린 값 모두 표시」 — 서버가 범위 밖 칸 목록을 실은 표(기준 정보 효율 · Lot · WF 측정률)에만 막대 단추가 선다(grid-14).
   const outOn = toolbarOn && store.shell.outOfRange !== undefined
   const [showOut, setShowOut] = useState(false)
@@ -1894,7 +1864,10 @@ export function EditGrid(props: EditGridProps) {
   // 내용 아래 빈자리에 glide 처럼 빈 줄(줄 선 · 칸 선 · 줄 표지 칸 머리 바탕)을 31px 마다 그린다(그때 끝 줄 선은 빈 줄과의 사이 선).
   const bodyRows = rows + (appendOn ? 1 : 0)
   const contentH = headH + bodyRows * rowH
-  const fixedH = glideLook ? (local?.fixedHeight ?? null) : null
+  // 창 끝 맞춤(fitHeight)을 켠 glide 꼴 표는 맞춘 높이가 그 표의 높이 숫자를 갈음한다 — 못박은 표(fixedHeight)는 맞춘 높이로 못박고,
+  // 상한 표는 맞춘 높이를 상한으로(내용이 적으면 내용 높이 그대로).
+  const fitCap = fitOn && !full ? fitH : null
+  const fixedH = glideLook && local?.fixedHeight !== undefined ? (fitCap ?? local.fixedHeight) : null
   const fillerH = fixedH !== null ? Math.max(fixedH - 2 - hbar - contentH, 0) : 0
   const trimLast = glideLook && bodyRows > 0 && fillerH === 0
   const sizerH = contentH - (trimLast ? 1 : 0)
@@ -2202,7 +2175,7 @@ export function EditGrid(props: EditGridProps) {
   const redoOn = !readOnly && Boolean(status?.counts.redo)
   // glide 꼴 표 — 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 상한(350) 가운데 작은 쪽(지금 glide 표 높이). glide 는 막대가 자리를 차지하지
   // 않지만 브라우저 가로 막대는 자리를 차지하므로, 가로로 넘친 표는 막대 두께만큼 더해 마지막 줄을 덮지 않는다(상한 안에서).
-  const localHeight = glideLook ? (fixedH ?? Math.min(local?.maxHeight ?? LOCAL_MAX_H, sizerH + 2 + hbar)) : null
+  const localHeight = glideLook ? (fixedH ?? Math.min(fitCap ?? local?.maxHeight ?? LOCAL_MAX_H, sizerH + 2 + hbar)) : null
   const localColumns = useMemo(() => {
     if (!localBarOn) return []
     const out: { c: number; label: string; hidden: boolean }[] = []
@@ -2325,7 +2298,7 @@ export function EditGrid(props: EditGridProps) {
         <div
           ref={scroller}
           className="cg-scroll"
-          style={{ height: localHeight ?? (fitOn && !full ? fitH : null) ?? props.height ?? 480 }}
+          style={{ height: localHeight ?? fitCap ?? props.height ?? 480 }}
           onScroll={onScroll}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
