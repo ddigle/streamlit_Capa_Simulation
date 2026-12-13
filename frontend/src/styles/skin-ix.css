@@ -83,6 +83,9 @@
   --shell-sidebar-width: var(--t-sidebar-w);
   /* 사이드바 안 좌우 여백 14 — 폭 272 와 짝으로 사이드바 글 폭이 지금(243)과 같다. */
   --shell-gutter: var(--t-sidebar-pad-x);
+  /* 본문 좌우 여백 12(iX 단) — 화면 칸 · 탭 줄 · 머리 띠가 한 값(iX 본문 틀 32 는 지금보다 넓어 쓰지 않음 — 보드 줄 답). */
+  --shell-main-pad-x: var(--t-page-pad-x);
+  --shell-band-pad-x: var(--t-page-pad-x);
 }
 
 /* 밀도 표지를 단 칸(화면 칸 · 팝업)은 제 밀도의 덩이 사이를 다시 읽는다 — 뿌리에서 풀린 값이 물려 내려오지 않게. */

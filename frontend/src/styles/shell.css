@@ -21,6 +21,9 @@
   --capa-dialog-w-small: 437.5px;
   --capa-dialog-w-medium: 750px;
   --capa-dialog-w-large: 1120px;
+  /* 본문 좌우 여백 — 화면 칸 · 탭 줄은 지금 본문 칸(stMainBlockContainer) 1.25rem, 머리 띠는 지금 툴바 20px. */
+  --shell-main-pad-x: 1.25rem;
+  --shell-band-pad-x: 20px;
   /* 고르기 줄(segmented_control) 칸 바탕 — 지금 Streamlit bgColor(본문은 바탕색, 사이드바는 아래에서 사이드바
      바탕색), 고른 칸은 주 색 10% 겹침(공용 토큰 R1). */
   --capa-segment-background: var(--st-background-color);
@@ -740,7 +743,7 @@ a.capa-button {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 0 20px;
+  padding: 0 var(--shell-band-pad-x);
   background: var(--capa-surface);
   border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
   border-top: 3px solid var(--capa-accent);
@@ -865,13 +868,13 @@ a.capa-button {
 }
 
 /* ---------------------------------------------------------------- 탭 줄 */
-/* 탭 줄 — 지금 탭 줄은 본문 칸(stMainBlockContainer) 안 부품이라 좌우 1.25rem 안쪽에 서고 아래 선도 그 폭이다(두 앱 잼 outerprobe ·
+/* 탭 줄 — 지금 탭 줄은 본문 칸(stMainBlockContainer) 안 부품이라 좌우 본문 여백(지금 1.25rem) 안쪽에 서고 아래 선도 그 폭이다(두 앱 잼 outerprobe ·
    frameprobe — 넓은 창 x 317.5 · 폭 1105, 390 창 x 17.5 · 폭 355). */
 .capa-page-tabs {
   display: flex;
   align-items: flex-end;
   gap: 12px;
-  margin: 0 1.25rem;
+  margin: 0 var(--shell-main-pad-x);
   padding: 0;
   background: var(--capa-surface-page);
   border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
@@ -1037,7 +1040,7 @@ a.capa-button {
   overflow: auto;
   /* 본문 끝에서 굴린 휠을 문서로 넘기지 않는다(머리 띠 · 탭 줄 · 사이드바는 늘 제자리 — UI-PRF-03). */
   overscroll-behavior: contain;
-  padding: 1rem 1.25rem 40px;
+  padding: 1rem var(--shell-main-pad-x) 40px;
   font-size: var(--st-font-sizes-sm);
 }
 /* 창 바닥까지 맞춘 일하는 면이 보이는 화면(ui/fitHeight 가 다는 표지) — 면 · 그 아래 글이 창 바닥 위 24px 에서 끝나므로 칸 아래 여백을
@@ -1966,9 +1969,9 @@ a.capa-button {
   .capa-header-band .capa-sidebar-toggle {
     display: inline-flex;
   }
-  /* 오른쪽 끝은 넓은 창과 같은 20px(지금 툴바 — 390 창 테마 단추 오른쪽 끝 370 잼), 왼쪽만 좁힌다. */
+  /* 오른쪽 끝은 넓은 창과 같은 값(지금 툴바 20px — 390 창 테마 단추 오른쪽 끝 370 잼), 왼쪽만 좁힌다. */
   .capa-header-band {
-    padding: 0 20px 0 10px;
+    padding: 0 var(--shell-band-pad-x) 0 10px;
     gap: 8px;
   }
 }

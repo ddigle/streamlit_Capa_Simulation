@@ -15,7 +15,7 @@ function rule(file: string, selector: string): string {
 
 describe('기준 정보 화면 칸 아래 여백', () => {
   it('공용 화면 칸 아래 여백(40px)을 기준 정보 편집 표 보기에서만 19px 로 줄인다(STEP 구성 보기는 그대로) — 맞춘 높이 표 아래 남는 틈(19.5px) 안이라 넘치지 않고, 낮은 창에서 끝까지 굴려도 표 아래 틈이 남는다', () => {
-    expect(rule('styles/shell.css', '.capa-screen')).toContain('padding: 1rem 1.25rem 40px;')
+    expect(rule('styles/shell.css', '.capa-screen')).toContain('padding: 1rem var(--shell-main-pad-x) 40px;')
     expect(rule('screens/reference_data/reference.css', '.capa-screen:has(.capa-reference):not(:has(.capa-reference-steps))')).toBe('padding-bottom: 19px;')
     // 기준 정보 화면 칸 전체에 걸지 않는다 — 맞춘 높이 표가 없는 「STEP 구성」 보기는 낮은 창에서 끝까지 굴렸을 때 아래 여백(40px)이 남는다.
     expect(rule('screens/reference_data/reference.css', '.capa-screen:has(.capa-reference)')).toBe('')
