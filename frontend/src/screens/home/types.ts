@@ -1,4 +1,5 @@
 // Purpose: HOME 덩이 꼴 — 서버 api/home_view.py 가 싣는 그대로(화면은 그리기만 한다 — 결정 4).
+import type { ReactNode } from 'react'
 import type { HomeToggleKey, TableView } from '../../state/home.ts'
 
 export const SCREEN = 'home'
@@ -86,6 +87,41 @@ export type BoardLayout = {
   scroll_threshold: number
   /** LOB 판 머리 줄(그림 맨 윗줄 「구분 · 달」) 글 · 높이 · 글 크기 — 판을 내렸을 때 화면이 이 값으로 머리 줄을 위에 다시 세운다(D3-FIT 줄 1). 옛 응답은 없음. */
   head?: { label: string; height: number; font: number }
+}
+
+/** 「Capa LOB 현황」 판의 화면 자리(HOME 차트 개선 — 갈래 짓개 slotsL0a · slotsL1 · slotsL3 을 slots.mergeSlots 로 이음). 그림 자리
+ *  (…Label · …Months)는 있으면 그 그림과 한 감싸개(capa-home-fig)에 든다 — 없으면 판 DOM 은 자리 없는 판과 같다. */
+export type BoardSlots = {
+  /** 제목 줄 판정 범례 — 있으면 StatusLegend 대신(제목 줄 바로 아래 자식이어야 한다). */
+  legend?: ReactNode
+  lobLabel?: ReactNode
+  lobMonths?: ReactNode
+  planMonths?: ReactNode
+  keyLabel?: ReactNode
+  keyMonths?: ReactNode
+  bnLabel?: ReactNode
+  bnMonths?: ReactNode
+  /** 월 칸 전체 높이 겹층 — capa-home-month-canvas 안 맨 끝. */
+  canvas?: ReactNode
+  /** 손잡이 줄(capa-home-scrollbar) 오른쪽 끝. */
+  scrollEnd?: ReactNode
+  /** 상세 B/N 접기 — 라벨 · 월 그림을 감싸고, foot 짝을 두 칸 끝에 하나씩 둔다(두 칸 짝 유지). */
+  bnFold?: {
+    labels: (figure: ReactNode) => ReactNode
+    months: (figure: ReactNode) => ReactNode
+    foot?: [ReactNode, ReactNode] | undefined
+  }
+}
+
+/** 서버 새 덩이 home/marks 꼴(api/home_marks.Marks — 달 칸 · 그림마다 칸 자리 · 판정 · 이번 달 · 라벨 칸 「생산계획 LOB」 행 자리). 줄 꼴은 겹층 갈래가 채운다. */
+export type HomeMarks = {
+  cols: Record<string, unknown>[]
+  lob: Record<string, unknown>[]
+  top5: Record<string, unknown>[]
+  key: Record<string, unknown>[]
+  bn: Record<string, unknown>[]
+  now: Record<string, unknown> | null
+  lob_label: Record<string, unknown> | null
 }
 
 export type Sections = {

@@ -21,7 +21,11 @@ import { Icon } from '../../ui/Icon.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { checkChip, homeSearch, homeViewKey, summaryHref, useHomeView, type ChipCheck, type HomeData, type HomeView } from './api.ts'
 import { useHomeStages } from './stages.ts'
-import { HomeBoard, ViewSwitch } from './HomeBoard.tsx'
+import { HomeBoard, ViewSwitch, type BoardFigures } from './HomeBoard.tsx'
+import { mergeSlots, type SlotContext } from './slots.tsx'
+import { slotsL0a } from './slotsL0a.tsx'
+import { slotsL1 } from './slotsL1.tsx'
+import { slotsL3 } from './slotsL3.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
 import { HomeConditionFields, HomeViewCard } from './HomeSidebar.tsx'
 import { HomeSettingsBox } from '../home_settings/index.tsx'
@@ -192,6 +196,29 @@ export default function Home() {
   const top5Keys = block<{ items: Top5Key[] }>(data, 'top5.keys')?.items
   // 고른 보기는 이 탭의 값이 먼저다 — 잠긴 판(비교 시나리오 없음)은 서버가 「값」 으로 푼 값.
   const shownViews = tableViews?.locked ? { lob: tableViews.lob, plan: tableViews.plan } : views
+  const boardFigures: BoardFigures = {
+    lobLabels: figure('lob.labels'),
+    lobMonths: figure('lob.months'),
+    planLabels: figure('plan_detail.labels'),
+    planMonths: figure('plan_detail.months'),
+    keyLabels: figure('key_process.labels'),
+    keyMonths: figure('key_process.months'),
+    bnLabels: figure('bottleneck.labels'),
+    bnMonths: figure('bottleneck.months'),
+  }
+  // 판 화면 자리(HOME 차트 개선 — 갈래 짓개는 제 파일만 채운다). 짓개는 아래 차례 메모보다 먼저 부른다 — 짓개에 넘긴 값을
+  // 메모 뒤에 건드리면 React Compiler 가 메모를 지키지 못한다.
+  const slotContext: SlotContext | undefined =
+    layout && axis
+      ? {
+          block: <T,>(name: string) => block<T>(data, name),
+          layout,
+          monthLabels: axis.month_labels,
+          figures: boardFigures,
+          home: homeStore,
+        }
+      : undefined
+  const boardSlots = slotContext && mergeSlots(slotsL0a(slotContext), slotsL1(slotContext), slotsL3(slotContext))
 
   // 칩 = 사이드바에서 그 리비전을 불러온 것과 같다(지금 칩 콜백 `_open_slot` 차례). 누르는 순간 서버가 그린 짝을 지금 짝과 다시
   // 견주고(낡은 칩 · 보관된 시나리오 · 새 공식버전 — 알림만), 미지정이면 「HOME 설정」 비교 · 주요 Case 탭(그 Case 칸 강조), 저장하지
@@ -295,16 +322,8 @@ export default function Home() {
                 }
               : undefined
           }
-          figures={{
-            lobLabels: figure('lob.labels'),
-            lobMonths: figure('lob.months'),
-            planLabels: figure('plan_detail.labels'),
-            planMonths: figure('plan_detail.months'),
-            keyLabels: figure('key_process.labels'),
-            keyMonths: figure('key_process.months'),
-            bnLabels: figure('bottleneck.labels'),
-            bnMonths: figure('bottleneck.months'),
-          }}
+          figures={boardFigures}
+          slots={boardSlots}
           sheet={sheet ? <SummarySheet href={summaryHref(source, view)} make={sheet.make} label={sheet.label} /> : null}
         />
       ) : null}
