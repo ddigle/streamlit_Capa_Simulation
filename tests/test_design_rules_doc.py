@@ -4726,6 +4726,8 @@ def test_the_morning_board_joins_the_rules_in_v1_61() -> None:
     assert (
         "네모만 판정 색 · 글은 본문 색" in dat03.text and "위험 단추는 판정 색과 따로" in dat03.text
     )
+    # MB-JUDGE ④ 는 KPI 칸 답이라 KPI 칸에만 건다(4.5:1 에 못 미치는 모든 칸으로 넓히지 않음).
+    assert "KPI 칸 판정은 네모만" in dat03.text and "4.5:1 에 못 미치는 칸" not in dat03.text
     assert "MB-JUDGE" in dat03.fields["근거"][0]
     values = _chapter(document, 4)
     rows = {line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")}
@@ -4801,6 +4803,9 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
     assert "검수 전" not in rows["Admin 좁은 제목 줄"]
     assert "React 판 HOME 라벨 칸은 200px" in rows["부품 이름표"]
     assert "MB-CHART2 ④ 가" in rows["부품 이름표"]
+    # ㉞ 의 줄 목록 칸은 저장자(바뀐 칸 수는 서버에 없는 값).
+    lay09 = rules["UI-LAY-09"]
+    assert "시각 · 리비전 · 저장자 같은" in lay09.text and "바뀐 칸 수" not in lay09.text
     dat03 = rules["UI-DAT-03"]
     assert "고정 100% 점선 하나" in dat03.fields["예외"][0]
     assert "MB-CHART1 ① ② 가" in dat03.fields["근거"][0]
