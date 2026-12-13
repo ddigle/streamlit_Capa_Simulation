@@ -99,9 +99,11 @@ export function HideColumnsButton(props: { store: GridStore; texts: GridTexts | 
   const t = (name: string, fallback: string) => tbText(props.texts, name, fallback)
   const [picking, setPicking] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
-  const { pickToggle, pickMenu } = usePickMenu(picking)
+  // 열면 초점이 판 자체에 선다 — 겉이 같은 읽기 표 · 편집 표 막대 칸 판과 같은 걸음(맞댈 지금 판은 없음 — 보드 MB-KEYS 가).
+  const { pickToggle, pickMenu } = usePickMenu(picking, true)
   const close = useCallback(() => setPicking(false), [])
-  // 판 끝 Tab 은 겉이 같은 읽기 표 칸 판처럼 돈다(맞댈 지금 판은 없음 — 보드 D7-KEYS ④).
+  // 판 끝 Tab 은 겉이 같은 읽기 표 칸 판처럼 돈다(맞댈 지금 판은 없음 — 보드 D7-KEYS ④). 판 자체 · 판 줄의 Esc 는 이 손잡이가 받아
+  // 판만 닫고 초점을 단추로 돌린다.
   usePopoverDismiss(picking, close, box, pickToggle, 'cycle')
   const count = columns.hidden.length
   const label = tbFill(t('hideCols', '열 {n}개 숨김'), { n: tbNumber(count) })
@@ -126,7 +128,7 @@ export function HideColumnsButton(props: { store: GridStore; texts: GridTexts | 
         {label}
       </button>
       {picking ? (
-        <fieldset ref={pickMenu} className="capa-table-pick-menu" aria-label={title} data-key={`${props.dataKey}_menu`}>
+        <fieldset ref={pickMenu} className="capa-table-pick-menu" tabIndex={-1} aria-label={title} data-key={`${props.dataKey}_menu`}>
           <div className="capa-table-pick-list">
             <PickRow
               label={t('hideColsAll', '모두 고르기')}

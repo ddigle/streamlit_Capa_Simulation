@@ -1,4 +1,4 @@
-// Purpose: 열 숨김(grid-21 toolbar-lang (가)) — 범용 편집 그리드 작업 줄 「열 n개 숨김」 판으로 분류 칸 셋을 숨기면 달 칸이 곁에 오고 다시 그려도(이 브라우저 기억) 그대로 · 다른 표는 모두 보임, 읽기 표 · 로컬 편집 표 눈 단추에 숨긴 수(덩이가 처음 숨긴 칸이 있으면 첫 그림부터), 판 끝 Tab 은 읽기 표 칸 판처럼 돎(D7-KEYS ④).
+// Purpose: 열 숨김(grid-21 toolbar-lang (가)) — 범용 편집 그리드 작업 줄 「열 n개 숨김」 판으로 분류 칸 셋을 숨기면 달 칸이 곁에 오고 다시 그려도(이 브라우저 기억) 그대로 · 다른 표는 모두 보임, 읽기 표 · 로컬 편집 표 눈 단추에 숨긴 수(덩이가 처음 숨긴 칸이 있으면 첫 그림부터), 판 끝 Tab 은 읽기 표 칸 판처럼 돎(D7-KEYS ④) · 열 때 판 자체 초점(MB-KEYS 가).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { TableBlock } from '../../api/types.ts'
@@ -97,6 +97,28 @@ describe('범용 편집 그리드 열 숨김', () => {
     expect(document.activeElement).toBe(last)
     // 판은 열린 채다.
     expect(view.container.querySelector('[data-key="demo_hide_menu"]')).not.toBeNull()
+  })
+
+  it('판을 열면 초점이 판 자체에 서고, 판 자체에서 Tab 은 첫 칸 · Shift+Tab 은 끝 칸, Esc 는 판만 닫고 단추로 — 다른 칸 판과 같은 걸음(보드 MB-KEYS 가)', () => {
+    const view = mount()
+    const button = view.container.querySelector('[data-key="demo_hide"]') as HTMLButtonElement
+    button.focus()
+    fireEvent.click(button)
+    const menu = view.container.querySelector('[data-key="demo_hide_menu"]') as HTMLElement
+    expect(document.activeElement).toBe(menu)
+    const stops = [...menu.querySelectorAll<HTMLElement>('input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    const first = stops[0] as HTMLElement
+    const last = stops[stops.length - 1] as HTMLElement
+    // 막았으면 false — 판 자체에서 Tab · Shift+Tab 은 판 밖으로 나가지 않는다.
+    expect(fireEvent.keyDown(menu, { key: 'Tab' })).toBe(false)
+    expect(document.activeElement).toBe(first)
+    menu.focus()
+    expect(fireEvent.keyDown(menu, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(document.activeElement).toBe(last)
+    menu.focus()
+    expect(fireEvent.keyDown(menu, { key: 'Escape' })).toBe(false)
+    expect(view.container.querySelector('[data-key="demo_hide_menu"]')).toBeNull()
+    expect(document.activeElement).toBe(button)
   })
 })
 
