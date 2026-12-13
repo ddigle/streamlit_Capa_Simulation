@@ -1165,6 +1165,30 @@ describe('Space 현황 화면', () => {
     settled()
   })
 
+  it('「FAB 전체」 로 옮겨도 앞 층 칸에 친 막힌 값이 버려져 그 막음 알림(EQ-25)이 풀린 것으로 걷힌다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const { view, calls } = setup('C1-2F')
+    await openCellAlarm(view, calls)
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null, read: false }))
+    fireEvent.click(view.getByTestId('capa-space-fab'))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_fab_viewer'))
+    settled()
+  })
+
+  it('배치 편집을 켠 채 그 사이 잠겨(편집기 답 editLocked) 편집이 꺼져도 그 칸의 막음 알림(EQ-25)이 풀린 것으로 걷힌다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const { view, calls } = setup('C1-2F')
+    await openCellAlarm(view, calls)
+    await waitFor(() => expect(cellRow()).toMatchObject({ resolvedAt: null, read: false }))
+    // 남이 그 시나리오에 다른 배치를 저장했다 — 다음 누름이 표지를 묻고 다시 받은 편집기 답이 잠김 까닭을 싣는다.
+    editorLocked = true
+    liveStamp = 'S-2'
+    fireEvent.pointerDown(view.getByTestId('capa-space-screen'))
+    await waitFor(() => expect((view.getByTestId('capa-space-edit') as HTMLInputElement).checked).toBe(false))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_viewer_C1-2F'))
+    settled()
+  })
+
   const leaveAfterApply = async (leave: 'move' | 'off') => {
     alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
     const { view, calls } = setup('C1-2F')
