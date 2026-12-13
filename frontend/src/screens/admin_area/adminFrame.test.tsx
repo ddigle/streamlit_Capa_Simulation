@@ -207,14 +207,21 @@ describe('Admin 왼쪽 목록 + 작업 면', () => {
     await waitFor(() => expect(view.container.querySelector('.adm-list-item[aria-selected="true"]')?.textContent).toBe('부대공정'))
   })
 
-  it('목록 접기 — 접으면 펴기 단추 하나만 남고 이 브라우저에 기억한다', async () => {
+  it('목록 접기 — 접으면 펴기 단추 하나만 보이고 이 브라우저에 기억하며, 접힌 동안에도 알림 탭 길이 줄을 고른다', async () => {
     serve()
     const view = mount()
     await waitFor(() => expect(rows(view)).toHaveLength(9))
     fireEvent.click(view.getByRole('button', { name: '목록 접기' }))
-    expect(view.container.querySelector('.adm-list-item')).toBeNull()
+    expect((view.container.querySelector('.adm-list-scroll') as HTMLElement).hidden).toBe(true)
+    expect(view.queryByRole('tab', { name: 'Proc Rename' })).toBeNull()
     expect(view.container.querySelector('.adm-split')?.getAttribute('data-folded')).toBe('true')
     expect(window.localStorage.getItem(FOLD_STORE)).toBe('1')
+    // 접힌 동안에도 알림의 안쪽 탭 길(「부대공정」)은 숨은 줄 단추를 눌러 그 면을 고른다 — 목록은 접힌 채.
+    gotoStore.getState().start('admin_area', '부대공정', null)
+    expect(settleStep(view.container)).toBe('done')
+    await waitFor(() => expect(view.container.querySelector('.adm-list-item[aria-selected="true"]')?.textContent).toBe('부대공정'))
+    expect((view.container.querySelector('[data-item="부대공정"]') as HTMLElement).hidden).toBe(false)
+    expect(view.container.querySelector('.adm-split')?.getAttribute('data-folded')).toBe('true')
     fireEvent.click(view.getByRole('button', { name: '목록 펴기' }))
     expect(rows(view)).toHaveLength(9)
     expect(window.localStorage.getItem(FOLD_STORE)).toBe('0')

@@ -74,21 +74,12 @@ export function AdminList(props: {
 }) {
   const base = useId()
   const groups = props.groups.filter((group) => group.items.length > 0)
-  if (props.folded) {
-    return (
-      <nav className="adm-list" data-folded="true" aria-label="Admin Area 목록" data-key="admin_area_list">
-        <div className="adm-list-foot">
-          <button type="button" className="adm-list-fold" aria-label={UNFOLD_LABEL} title={UNFOLD_LABEL} onClick={() => props.onFold(false)}>
-            <Icon name="chevron_right" />
-          </button>
-        </div>
-      </nav>
-    )
-  }
+  const folded = props.folded
   return (
-    <nav className="adm-list" aria-label="Admin Area 목록" data-key="admin_area_list">
-      {/* 줄은 모두 Tab 으로 닿는다(새 단축키를 두지 않음 — 앱 단축키 등록표 밖). */}
-      <div className="adm-list-scroll">
+    <nav className="adm-list" data-folded={folded || undefined} aria-label="Admin Area 목록" data-key="admin_area_list">
+      {/* 줄은 모두 Tab 으로 닿는다(새 단축키를 두지 않음 — 앱 단축키 등록표 밖). 접어도 줄은 숨긴 채 남는다 — 알림 「그 화면으로」 의
+          안쪽 탭 길(state/goto.ts settleStep)이 그 줄 단추를 눌러 면을 고른다. */}
+      <div className="adm-list-scroll" hidden={folded}>
         {groups.map((group, index) => (
           <section key={group.label} className="adm-list-group" data-key={`admin_list_group_${index}`}>
             <h2 className="adm-list-head" id={`${base}-${index}`}>
@@ -103,9 +94,15 @@ export function AdminList(props: {
         ))}
       </div>
       <div className="adm-list-foot">
-        <span className="adm-list-foot-tools">{props.foot}</span>
-        <button type="button" className="adm-list-fold" aria-label={FOLD_LABEL} title={FOLD_LABEL} onClick={() => props.onFold(true)}>
-          <Icon name="chevron_left" />
+        {folded ? null : <span className="adm-list-foot-tools">{props.foot}</span>}
+        <button
+          type="button"
+          className="adm-list-fold"
+          aria-label={folded ? UNFOLD_LABEL : FOLD_LABEL}
+          title={folded ? UNFOLD_LABEL : FOLD_LABEL}
+          onClick={() => props.onFold(!folded)}
+        >
+          <Icon name={folded ? 'chevron_right' : 'chevron_left'} />
         </button>
       </div>
     </nav>
