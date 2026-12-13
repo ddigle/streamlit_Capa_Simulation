@@ -66,6 +66,7 @@ const SKINS: Record<DialogLook, Skin> = {
     glyph: 'stl',
     body: 'stl-dialog-body',
     bodyWhenEmpty: true,
+    foot: 'stl-dialog-foot',
     mount: 'open',
     escape: 'own',
     closeVia: 'call',

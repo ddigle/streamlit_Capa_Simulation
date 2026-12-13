@@ -368,6 +368,21 @@
   gap: 14px;
   padding: 20px 1.5rem 1.5rem;
 }
+/* 아래 작업 줄(규격 K1 붙박이) — st.dialog 겉은 상자가 통째로 굴러가므로 끝 줄을 굴림 칸 아래 끝에 붙여 세운다(몸이 길어도 주 단추가
+   창 안에 보임). 짧을 때는 본문 끝 칸과 같은 자리 · 같은 틈(14px · 아래 1.5rem)이다. */
+.stl-dialog-body:has(+ .stl-dialog-foot) {
+  padding-bottom: 0;
+}
+.stl-dialog-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 1.5rem 1.5rem;
+  background: var(--st-background-color);
+}
 
 /* ---------------------------------------------------------------- 팝오버 · 펼침 상자 */
 .stl-popover {

@@ -315,7 +315,7 @@ export function dialogWidth(width: keyof typeof DIALOG_WIDTH): string {
 }
 
 /** st.dialog — 바탕을 덮고 가운데 선다(브라우저 dialog 의 모달). Esc · 바깥 누름 · ✕ 로 닫는다. 한 번에 하나. 짜임 · 여닫기는 공용 팝업
- *  부품(ui/kit/Dialog — 옛 겉 stl, 꼴 바뀜 0). */
+ *  부품(ui/kit/Dialog — 옛 겉 stl, 꼴 바뀜 0). `footer` 는 아래 작업 줄(규격 K1 붙박이 — 몸이 길어 상자가 굴러도 창 아래 끝에 선다). */
 export function Dialog(props: {
   title: string
   icon?: string | null | undefined
@@ -323,6 +323,7 @@ export function Dialog(props: {
   open: boolean
   onClose: () => void
   name?: string | undefined
+  footer?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -333,6 +334,7 @@ export function Dialog(props: {
       open={props.open}
       onClose={props.onClose}
       name={props.name}
+      footer={props.footer}
       style={{ width: dialogWidth(props.width ?? 'medium') }}
     >
       {props.children}

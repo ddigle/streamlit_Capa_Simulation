@@ -190,8 +190,46 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
     }
   }
 
+  // 고른 뒤 아래서 누른다 — 「불러오기」 · 「변경을 버리고 불러오기」 확인 · 거절 글은 팝업 아래 작업 줄(붙박이 — 리비전이 많아 몸이 굴러도
+  // 창 아래 끝에 선다) 맨 앞(보드 답 D2-POPUP P3 · G-08 · 규격 K1).
+  const loadRow =
+    data && !data.empty && !(saving && state) ? (
+      <>
+        {failure ? <Notice kind="error">{failure}</Notice> : null}
+        {gated && state ? (
+          <Checkbox label={state.texts.discard} checked={discard} onChange={setDiscard} name="sidebar_discard_unsaved_changes" />
+        ) : null}
+        <div className="cnd-actions">
+          <StButton
+            kind="primary"
+            icon="download"
+            busy={busy}
+            disabled={!chosen || (gated && !discard)}
+            help={!chosen ? data.texts.no_revision_help : gated && !discard ? (state?.texts.discard_lock ?? null) : null}
+            name="sidebar_load_revision"
+            onClick={load}
+          >
+            {data.texts.load}
+          </StButton>
+          {state?.unsaved && state.texts.reset ? (
+            <StButton icon="restart_alt" busy={busy} help={state.texts.reset_help ?? null} name="sidebar_reset_active_scenario" onClick={reset}>
+              {state.texts.reset}
+            </StButton>
+          ) : null}
+        </div>
+      </>
+    ) : null
+
   return (
-    <Dialog title={data?.title ?? '시나리오·리비전'} icon="layers" width="medium" open onClose={props.onClose} name="sidebar_scenario_dialog">
+    <Dialog
+      title={data?.title ?? '시나리오·리비전'}
+      icon="layers"
+      width="medium"
+      open
+      onClose={props.onClose}
+      name="sidebar_scenario_dialog"
+      footer={loadRow}
+    >
       {data ? (
         <>
           {data.head ? (
@@ -247,29 +285,6 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
                       </StButton>
                     </div>
                   ) : null}
-                  {/* 고른 뒤 아래서 누른다 — 「불러오기」 · 「변경을 버리고 불러오기」 확인은 본문 끝 아래 줄 맨 앞(보드 답 D2-POPUP P3 · G-08). */}
-                  {failure ? <Notice kind="error">{failure}</Notice> : null}
-                  {gated && state ? (
-                    <Checkbox label={state.texts.discard} checked={discard} onChange={setDiscard} name="sidebar_discard_unsaved_changes" />
-                  ) : null}
-                  <div className="cnd-actions">
-                    <StButton
-                      kind="primary"
-                      icon="download"
-                      busy={busy}
-                      disabled={!chosen || (gated && !discard)}
-                      help={!chosen ? data.texts.no_revision_help : gated && !discard ? (state?.texts.discard_lock ?? null) : null}
-                      name="sidebar_load_revision"
-                      onClick={load}
-                    >
-                      {data.texts.load}
-                    </StButton>
-                    {state?.unsaved && state.texts.reset ? (
-                      <StButton icon="restart_alt" busy={busy} help={state.texts.reset_help ?? null} name="sidebar_reset_active_scenario" onClick={reset}>
-                        {state.texts.reset}
-                      </StButton>
-                    ) : null}
-                  </div>
                 </>
               )}
             </>
