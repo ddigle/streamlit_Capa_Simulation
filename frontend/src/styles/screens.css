@@ -671,6 +671,11 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   border: var(--capa-bar-outline-width) solid var(--st-dataframe-border-color);
   border-radius: var(--st-base-radius);
 }
+/* 페이지째 구르는 표(pageHead — ui/pageHead.css): 머리 줄은 상자 위 테두리 안에 서므로, 상자 위끝이 붙는 선을 그 테두리 몫만큼 지난 뒤부터
+   내려 머리 줄 위끝이 붙는 선(탭 줄 · 손잡이 아래끝)에 딱 닿는다 — 그 틈으로 밑에 지나가는 줄이 비치지 않게. */
+.capa-table-scroll.capa-pagehead-box {
+  --capa-pagehead-start: var(--capa-bar-outline-width);
+}
 /* 표 글 — 지금 st.dataframe(glide) 머리 · 칸 모두 400 sm(12.25px) · 칸 안 여백 0.5rem(7px). glide 는 칸 선을 칸 폭
    안에 겹쳐 그리므로 오른쪽 선이 있는 칸은 오른쪽 여백에서 선 1px 을 뺀다(자동 폭 = 글 폭 + 14 가 꼭 맞게). 숫자는 glide
    캔버스처럼 글꼴 기본 폭(고른 폭 숫자를 켜지 않는다 — 켜면 잰 폭보다 넓어져 꼭 맞춘 칸 끝이 잘린다). 넘친 글은 glide

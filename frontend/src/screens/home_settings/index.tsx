@@ -138,7 +138,8 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
     const row = tabRow.current
     const box = dialog.current
     if (!shown || !row || !box) return
-    const measure = () => box.style.setProperty('--capa-pagehead-inset', `${row.offsetHeight}px`)
+    // 소수 높이 그대로(offsetHeight 는 정수로 반올림해 붙은 머리 줄이 탭 줄 밑에서 뜬다).
+    const measure = () => box.style.setProperty('--capa-pagehead-inset', `${row.getBoundingClientRect().height}px`)
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)

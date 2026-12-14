@@ -1,4 +1,4 @@
-// Purpose: 바깥 그릇이 구르는 로컬 편집 표(EditGrid local.pageHead — HOME 설정 팝업 「라인 그룹」, 보드 답 MA-FIT 줄 9)가 높이 상한 없이 내용 높이로 서고, 머리 줄을 바깥 굴림에 붙이며(ui/pageHead 표지 · 굴림 거리), 세로 휠은 바깥 그릇으로 넘기고, 키로 옮긴 칸은 바깥 그릇에서 붙은 머리 밑에 숨지 않게 보이는지 본다.
+// Purpose: 바깥 그릇이 구르는 로컬 편집 표(EditGrid local.pageHead — HOME 설정 팝업 「라인 그룹」, 보드 답 MA-FIT 줄 9)가 높이 상한 없이 내용 높이로 서고, 머리 줄을 바깥 굴림에 붙이며(ui/pageHead 표지 · 굴림 거리 · 상자 테두리 몫 늦춤 — 탭 줄에 딱 닿음), 세로 휠은 바깥 그릇으로 넘기고, 키로 옮긴 칸은 바깥 그릇에서 붙은 머리 밑에 숨지 않게 보이는지 본다.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PAGEHEAD_TRAVEL } from '../../ui/pageHead.ts'
@@ -81,7 +81,12 @@ describe('바깥 그릇이 구르는 로컬 편집 표', () => {
   it('HOME 설정 「라인 그룹」 표가 켜고, 팝업은 붙박이 탭 줄 높이를 안 표에 물려준다', () => {
     expect(fs.readFileSync(`${src}/screens/home_settings/DisplayTab.tsx`, 'utf8')).toContain("name: 'home_process_group_table', pageHead: true")
     const dialog = fs.readFileSync(`${src}/screens/home_settings/index.tsx`, 'utf8')
-    expect(dialog).toContain("box.style.setProperty('--capa-pagehead-inset', `${row.offsetHeight}px`)")
+    // 탭 줄 높이는 소수 그대로(정수로 반올림하면 붙은 머리 줄이 탭 줄 밑에서 뜬다).
+    expect(dialog).toContain("box.style.setProperty('--capa-pagehead-inset', `${row.getBoundingClientRect().height}px`)")
+    // 머리 줄은 표 상자 위 테두리 안에 서므로 그 몫만큼 늦게 내려 탭 줄 아래끝에 딱 닿는다.
+    const grid = fs.readFileSync(`${src}/grid/view/grid.css`, 'utf8')
+    const rule = grid.slice(grid.indexOf('.cg-scroll.capa-pagehead-box {'), grid.indexOf('}', grid.indexOf('.cg-scroll.capa-pagehead-box {')))
+    expect(rule).toContain('--capa-pagehead-start: max(var(--capa-grid-line-width), 1px);')
     expect(dialog).toContain('<div ref={tabRow} className="hs-tabs" role="tablist"')
   })
 })

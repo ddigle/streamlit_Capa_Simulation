@@ -1,4 +1,4 @@
-// Purpose: 공용 읽기 표(DataTable) 머리 줄 페이지 붙임 — pageHead 를 켠 내용 높이 표만 머리 줄이 탭 줄 밑에 붙고 굴림 거리 · 머리 높이를 재며(Static Capa 두 표 — 보드 답 D3-FIT 줄 3 · 원천 품질 · 가용설비 Summary 표 — MA-FIT 줄 9), 손잡이를 켠 표(pageBar — Summary 표 둘)가 가로로 넘칠 때만 표 위 붙박이 손잡이를 세우고(켜지 않은 Static Capa 두 표는 넘쳐도 머리 줄만 — MA-FIT 줄 2), 높이 상한 표 · 켜지 않은 표는 재지 않고 지금처럼 제 그릇 안에서 붙는지 본다.
+// Purpose: 공용 읽기 표(DataTable) 머리 줄 페이지 붙임 — pageHead 를 켠 내용 높이 표만 머리 줄이 탭 줄 밑에 붙고 굴림 거리 · 머리 높이를 재며(Static Capa 두 표 — 보드 답 D3-FIT 줄 3 · 원천 품질 · 가용설비 Summary 표 — MA-FIT 줄 9), 손잡이를 켠 표(pageBar — Summary 표 둘)가 가로로 넘칠 때만 표 위 붙박이 손잡이를 세우고(켜지 않은 Static Capa 두 표는 넘쳐도 머리 줄만 — MA-FIT 줄 2), 머리 줄은 상자 테두리 몫만큼 늦게 내려 붙는 선에 딱 닿으며, 높이 상한 표 · 켜지 않은 표는 재지 않고 지금처럼 제 그릇 안에서 붙는지 본다.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TableBlock } from '../api/types.ts'
@@ -88,6 +88,14 @@ describe('읽기 표 머리 줄 페이지 붙임', () => {
     cleanup()
     // 높이 상한 표는 넘쳐도 손잡이를 세우지 않는다(제 그릇 바닥 막대 그대로).
     expect(box(300, true, true).parentElement?.querySelector('.capa-hscroll')).toBeNull()
+  })
+
+  it('머리 줄은 표 상자 위 테두리 안에 서므로 그 몫만큼 늦게 내려 붙는 선(탭 줄 · 손잡이 아래끝)에 딱 닿는다', () => {
+    const screens = fs.readFileSync(`${src}/styles/screens.css`, 'utf8')
+    const at = screens.indexOf('.capa-table-scroll.capa-pagehead-box {')
+    expect(at).toBeGreaterThanOrEqual(0)
+    expect(screens.slice(at, screens.indexOf('}', at))).toContain('--capa-pagehead-start: var(--capa-bar-outline-width);')
+    expect(screens.slice(screens.indexOf('.capa-table-scroll {'), at)).toContain('border: var(--capa-bar-outline-width) solid')
   })
 
   it('손잡이를 켜지 않은 표(Static Capa 두 표 · 원천 품질)는 가로로 넘쳐도 손잡이 없이 머리 줄만 — 받은 꼴(MA-FIT 줄 2) 그대로', () => {
