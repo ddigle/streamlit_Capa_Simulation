@@ -1101,8 +1101,9 @@ def test_the_process_rename_heading_carries_the_short_caption_of_the_saved_versi
     _status, body = _get(host, "/views/admin-area")
     shown = body["data"]["blocks"][heading]
     assert shown["version"] == profile.version > 0
-    stamp = format(profile.updated_at, "%m-%d %H:%M")
-    assert shown["short"] == f"공용 버전 v{profile.version} · {stamp}"
+    updated = profile.updated_at
+    assert updated is not None
+    assert shown["short"] == f"공용 버전 v{profile.version} · {updated:%m-%d %H:%M}"
     assert note in shown["caption"] and note not in shown["short"]
-    assert str(profile.updated_at.year) in shown["caption"]
-    assert str(profile.updated_at.year) not in shown["short"]
+    assert str(updated.year) in shown["caption"]
+    assert str(updated.year) not in shown["short"]
