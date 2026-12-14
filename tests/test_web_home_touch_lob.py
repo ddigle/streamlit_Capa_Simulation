@@ -13,7 +13,7 @@
   customdata(이동 정보) · 폭 · 글은 확보 현황 막대 그대로, 풍선 Capa 는 걷은 막대 높이 글, 축 =
   ±(계산 달 최대 차 × 1.35), 꺾은선 없음, 보정 켬에서 증감 조각 · 테가 보정 전 → 후 자리, 범위 밖
   막대 칸은 LOB 칸 안에서 잘림, 0 선 · 이름표 「100%」, 기본 보기는 덩이가 바이트까지 같음, 고르기
-  덩이 · 질의 오류.
+  덩이 · 질의 오류, 짧은 막대의 막대 끝 밖 글 자리(고르기 덩이 `texts` — 판정 끔 막이 합침).
 - **hc-share-ga**: 도넛 조각 색 · 조각 글 색은 같은 칸의 새 색(두 테마 · 여섯 칸), 「기타」 는
   그대로, 범례 ■ = 그 제품 조각 색, 칠한 조각 글 대비 ≥ 4.5:1, 허용 밖 바뀜 0(조각 색 · 글 색 ·
   범례 색 span 만).
@@ -538,7 +538,11 @@ def test_the_cover_view_answers_byte_for_byte_like_the_lane_was_never_there(
 
 @pytest.mark.parametrize("chart", ["cover", "gap"])
 def test_the_chart_block_names_the_two_views(seeded: Seeded, chart: str) -> None:
+    """고르기 덩이 — 두 보기 · 고른 값 · 잠김. 막대 끝 밖 글 자리(`texts`)는 과부족 보기에만 실린다
+    (확보 현황 덩이는 그대로)."""
     blocks = home_blocks(seeded.scene.app, seeded.scene.query("base", lob_chart=chart))
+    texts = blocks["home/lob_chart"].pop("texts", None)
+    assert (texts is None) == (chart == "cover")
     assert blocks["home/lob_chart"] == {
         "options": [
             {"value": "cover", "label": "확보 현황"},
@@ -916,3 +920,98 @@ def test_gap_hit_points_carry_the_bar_link_and_balloon_on_the_zero_line(seeded: 
     assert _roles(gap)["other"] and all(
         gap["data"][index].get("type") == "scatter" for index in _roles(gap)["other"]
     )
+
+
+def _gap_bar_points(spec: Mapping[str, Any]) -> list[tuple[int, float, str]]:
+    """과부족 막대 점마다 (달 칸 번호, 값(%), 막대 글) — 글이 있고 값이 0 이 아닌 점만."""
+    points = []
+    for index in _roles(spec)["lob_bar"]:
+        trace = spec["data"][index]
+        for place, value, text in zip(
+            plain_values(trace["x"]), plain_values(trace["y"]), trace["text"], strict=True
+        ):
+            if value and text:
+                points.append((round(place), float(value), str(text)))
+    return points
+
+
+@pytest.mark.parametrize("headroom", [None, 400.0])
+@pytest.mark.parametrize("shape", GAP_SHAPES)
+def test_gap_text_boxes_reach_past_short_bar_ends_inside_the_lob_cell(
+    seeded: Seeded, shape: str, headroom: float | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """판정 끔 막이 막대 끝 밖 글까지 덮게 — `home/lob_chart.texts` 는 막대 안 높이가 글 어림보다
+    낮은 막대마다 그 달 칸(marks LOB 줄)과 같은 폭으로 막대 끝(넘침 위 · 모자람 아래)에서 틈 + 글
+    어림만큼 뻗고, LOB 칸(축 domain) 안이다. 긴 막대(글이 막대 안)는 글 자리가 없다. 막(화면)은 칸
+    상자에 이 자리를 합친다 — 합친 상자가 막대 끝 밖 글 자리를 품는다.
+
+    시험 장면의 확보율은 100% 와 멀어 막대가 대개 길다 — 축 여유를 크게 올린(시험 손질) 판에서는
+    모든 막대가 짧아져 넘침 · 모자람 양쪽 글 자리를 다 본다."""
+    if headroom is not None:
+        monkeypatch.setattr(home_touch, "LOB_GAP_HEADROOM", headroom)
+    blocks = home_blocks(seeded.scene.app, _gap_query(seeded, shape))
+    spec = blocks["home/lob.months"]
+    plot = home_marks._Plot.of(spec)
+    assert plot is not None
+    axis = plot.axis("y")
+    assert axis is not None
+    low, high = spec["layout"]["yaxis"]["domain"]
+    top = plot.top + (1 - high) * plot.plot_height
+    bottom = plot.top + (1 - low) * plot.plot_height
+    zero = plot.y(0.0, axis)
+    span = spec["layout"]["yaxis"]["range"][1]
+    texts = {row[0]: row[1:] for row in blocks["home/lob_chart"]["texts"]}
+    cells = {row[0]: row[4:8] for row in blocks["home/marks"]["lob"]}
+    pad = home_touch.LOB_GAP_TEXT_PAD_PX
+    short = 0
+    for m, value, text in _gap_bar_points(spec):
+        end = plot.y(max(-span, min(span, value)), axis)
+        need = home_touch.gap_text_px(text)
+        if abs(end - zero) - 2 * pad >= need:
+            assert m not in texts, (m, value)
+            continue
+        short += 1
+        x, y, w, h = texts[m]
+        cell_x, cell_y, cell_w, cell_h = cells[m]
+        assert (x, w) == pytest.approx((cell_x, cell_w), abs=0.01)
+        assert top - 0.01 <= y and y + h <= bottom + 0.01
+        # 막대 끝에 붙어 바깥쪽으로 틈 + 글 어림(LOB 칸 끝에서 잘림).
+        if value > 0:
+            assert y + h == pytest.approx(end, abs=0.01) and y + h <= zero + 0.01
+            assert y == pytest.approx(max(end - pad - need, top), abs=0.01)
+        else:
+            assert y == pytest.approx(end, abs=0.01) and y >= zero - 0.01
+            assert y + h == pytest.approx(min(end + pad + need, bottom), abs=0.01)
+        # 막(칸 상자 ∪ 글 자리)이 막대 몸통과 글 자리를 함께 품는다.
+        union_top, union_bottom = min(cell_y, y), max(cell_y + cell_h, y + h)
+        assert union_top <= min(end, zero) + 0.01 and union_bottom >= max(end, zero) - 0.01
+    points = _gap_bar_points(spec)
+    assert len(texts) == short
+    if headroom is not None:
+        # 축 여유를 올린 판은 모든 막대가 짧아 모두 글 자리가 있다 — 보정 켬 장면은 첫 계산 달
+        # B/N 을 80% 로 내려 모자람(아래) 글 자리도 본다.
+        assert short == len(points) >= 1
+        signs = {value > 0 for _, value, _ in points}
+        assert True in signs and (False in signs or shape != "execution")
+
+
+def test_the_text_height_guess_is_not_below_the_drawn_label_ink() -> None:
+    """글 어림은 그린 글 높이보다 낮지 않다 — 그림 함수 글 꼴 그대로 한 줄(확보율) · 두 줄(증감 +
+    확보율). 기준 높이는 샘플 관측(Linux Chrome 막대 글 상자 — 한 줄 25px · 두 줄 31.6px)과
+    Calibri 글꼴 상자(위 0.952em · 아래 0.269em — 사내 Windows 셈)의 큰 쪽이다."""
+    from capa_simulation.components.home_lob_figures import (
+        LOB_BAR_LABEL_FONT_SIZE_PX,
+        _bar_rate_text,
+    )
+
+    one = _bar_rate_text(1.13)
+    two = f"+3%<br>{_bar_rate_text(1.08)}"
+    calibri_one = (0.952 + 0.269) * LOB_BAR_LABEL_FONT_SIZE_PX
+    calibri_two = (
+        0.952 * tokens.DELTA_FONT_SIZE_PX
+        + 1.3 * tokens.DELTA_FONT_SIZE_PX
+        + 0.269 * LOB_BAR_LABEL_FONT_SIZE_PX
+    )
+    assert home_touch.gap_text_px(one) >= max(25.0, calibri_one)
+    assert home_touch.gap_text_px(two) >= max(31.6, calibri_two)
+    assert home_touch.gap_text_px(two) > home_touch.gap_text_px(one)

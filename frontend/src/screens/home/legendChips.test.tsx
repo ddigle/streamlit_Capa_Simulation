@@ -1,10 +1,11 @@
-// Purpose: 시험 — HOME 판정 범례 칩(서버 home/legend): 확보 · 경고 · 부족 셋이 제목 줄의 바로 아래 자식(capa-status-legend)으로 서고 경고 · 부족 뒤에만 달 수를 적으며, 누르면 네 그림의 그 판정 칸을 막으로 덮고(다시 누름 · 화면 숨김에 걷힘) 인쇄에 남긴다.
+// Purpose: 시험 — HOME 판정 범례 칩(서버 home/legend): 확보 · 경고 · 부족 셋이 제목 줄의 바로 아래 자식(capa-status-legend)으로 서고 경고 · 부족 뒤에만 달 수를 적으며, 누르면 네 그림의 그 판정 칸(과부족 보기 LOB 칸은 막대 끝 밖 글 자리까지)을 막으로 덮고(다시 누름 · 화면 숨김에 걷힘) 인쇄에 남긴다.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHomeStore } from '../../state/home.ts'
 import { HomeBoard } from './HomeBoard.tsx'
 import { legendOffStore, type LegendBlock } from './LegendChips.tsx'
+import type { LobChartBlock, LobTextBox } from './LobChartSwitch.tsx'
 import { mergeSlots, type SlotContext } from './slots.tsx'
 import { slotsL1 } from './slotsL1.tsx'
 import type { BoardLayout, HomeMarks, MarkRow, Sections } from './types.ts'
@@ -126,6 +127,31 @@ describe('판정 끄기(칩 누름)', () => {
     const [veil] = [...layer.querySelectorAll<HTMLElement>('.capa-home-veil')]
     expect([veil?.style.left, veil?.style.top, veil?.style.width, veil?.style.height]).toEqual(['115px', '200px', '70px', '40px'])
     expect(veils(view.container)).toEqual(expected(['warning']))
+  })
+
+  it('과부족 보기 LOB 칸은 그 달 막대 끝 밖 글 자리(서버 lob_chart texts)까지 덮는다 — Top 5 · 다른 달 · 다른 그림 칸은 칸 상자 그대로', () => {
+    // 확보 달(0) 막대 위 글 자리 · 경고 달(1) 막대 아래 글 자리(경고는 켜 둔 판정).
+    const texts: LobTextBox[] = [
+      [0, 15, 170, 70, 28],
+      [1, 115, 240, 70, 28],
+    ]
+    const chart: LobChartBlock = { options: [{ value: 'cover', label: '확보 현황' }, { value: 'gap', label: '과부족' }], value: 'gap', locked: false, texts }
+    const place = (veil: HTMLElement) => [veil.style.left, veil.style.top, veil.style.width, veil.style.height]
+    const view = board({ legend: LEGEND, marks: MARKS, lob_chart: chart })
+    fireEvent.click(chip(view.container, 'secure'))
+    const lob = [...view.container.querySelectorAll<HTMLElement>('[data-fig=lob] .capa-home-veil')].map(place)
+    // LOB 확보 칸(15 · 200 · 70 · 40) ∪ 글 자리(15 · 170 · 70 · 28) — 뒤 둘은 Top 5 확보 칸(글 자리 없음).
+    expect(lob).toEqual([
+      ['15px', '170px', '70px', '70px'],
+      ['15px', '200px', '70px', '40px'],
+      ['15px', '200px', '70px', '40px'],
+    ])
+    fireEvent.click(chip(view.container, 'secure'))
+    fireEvent.click(chip(view.container, 'warning'))
+    const warned = [...view.container.querySelectorAll<HTMLElement>('[data-fig=lob] .capa-home-veil')].map(place)
+    expect(warned).toEqual([['115px', '200px', '70px', '68px']])
+    const key = [...view.container.querySelectorAll<HTMLElement>('[data-fig=key] .capa-home-veil')].map(place)
+    expect(key).toEqual([['15px', '200px', '70px', '40px']])
   })
 
   it('화면이 숨으면(<Activity hidden>) 끔이 풀린다 · 범례는 제목 줄의 바로 아래 자식 그대로', () => {

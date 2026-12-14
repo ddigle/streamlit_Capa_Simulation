@@ -5,8 +5,10 @@ import { useStore } from 'zustand'
 import type { HomeStore, LobChart } from '../../state/home.ts'
 import type { MarkBox } from './types.ts'
 
-/** 서버 새 덩이 home/lob_chart 꼴(api/home_touch.lob_chart — 표 보기 table_views 와 같은 꼴). */
-export type LobChartBlock = { options: { value: LobChart; label: string }[]; value: LobChart; locked: boolean }
+/** 서버 새 덩이 home/lob_chart 꼴(api/home_touch.lob_chart — 표 보기 table_views 와 같은 꼴). 과부족 보기면 `texts` 에 막대 끝 밖 글 자리
+ *  `[m, x, y, w, h]`(LOB 월 그림 왼쪽 위 기준 px — 판정 끔 막이 그 달 칸 상자에 합친다). */
+export type LobChartBlock = { options: { value: LobChart; label: string }[]; value: LobChart; locked: boolean; texts?: LobTextBox[] }
+export type LobTextBox = readonly [m: number, x: number, y: number, w: number, h: number]
 
 /** `box` 는 라벨 그림 기준 「생산계획 LOB」 행 자리(marks.lob_label) — 고르기는 그 아래 절반 가운데에 선다(제목 글은 행 가운데). */
 export function LobChartSwitch(props: { block: LobChartBlock; box: MarkBox; store: HomeStore }) {

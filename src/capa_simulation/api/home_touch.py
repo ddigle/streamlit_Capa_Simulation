@@ -1156,20 +1156,100 @@ def lob_gap_label(spec: Spec, ctx: TouchContext) -> Spec:
     return {**out, "layout": {**layout, "annotations": annotations}}
 
 
+# 과부족 막대 끝 밖 글 자리(`home/lob_chart` 의 `texts` — 판정 끔 막이 막대 글까지 덮게). Plotly 는
+# 막대 글이 막대 안(위아래 틈 3px 을 뺀 높이)에 들지 않으면 막대 끝에서 3px 띄운 밖에 세운다 — 안 ·
+# 밖은 그리는 쪽 글꼴 상자로 정해져 서버가 알 수 없다. 그래서 글 높이를 넉넉히 어림해(글꼴 위
+# 0.95em · 아래 0.30em, `<br>` 줄 간격 1.3em — 샘플 관측: Linux Chrome 한 줄 25px · 두 줄 31.6px)
+# 막대 안 높이가 그 어림보다 낮은 막대에만 막대 끝 밖 글 자리를 준다. 글이 실제로는 안에 섰으면 그
+# 자리는 빈 그림 바탕이고, 막 색이 그림 바탕색이라 보이지 않는다.
+LOB_GAP_TEXT_PAD_PX: Final = 3
+LOB_GAP_TEXT_ASCENT_EM: Final = 0.95
+LOB_GAP_TEXT_DESCENT_EM: Final = 0.30
+LOB_GAP_TEXT_LINE_EM: Final = 1.3
+
+
+def gap_text_px(text: str) -> float:
+    """막대 글 높이 어림(px). 글은 그림 함수 `_bottleneck_rate_labels` 꼴 — 확보율 한 줄(큰 글
+    `LOB_BAR_LABEL_FONT_SIZE_PX`), 선행 기준이 있으면 그 위에 증감 줄(trace 글 크기
+    `DELTA_FONT_SIZE_PX` — `<br>` 줄 간격도 이 크기로 정해진다)."""
+    from capa_simulation.components.home_lob_figures import LOB_BAR_LABEL_FONT_SIZE_PX
+    from capa_simulation.design import tokens
+
+    lines = text.count("<br>") + 1
+    first = tokens.DELTA_FONT_SIZE_PX if lines > 1 else LOB_BAR_LABEL_FONT_SIZE_PX
+    return (
+        LOB_GAP_TEXT_ASCENT_EM * first
+        + (lines - 1) * LOB_GAP_TEXT_LINE_EM * tokens.DELTA_FONT_SIZE_PX
+        + LOB_GAP_TEXT_DESCENT_EM * LOB_BAR_LABEL_FONT_SIZE_PX
+    )
+
+
+def gap_text_boxes(spec: Mapping[str, Any]) -> list[list[Any]]:
+    """과부족 막대마다 막대 끝 밖 글 자리 `[m, x, y, w, h]`(그림 왼쪽 위 기준 px — `home/marks` 와
+    같은 셈). 막대 안 높이(− 위아래 틈)가 글 어림(`gap_text_px`)보다 낮은 막대만 — 막대 끝(값이
+    넘침이면 위 · 모자람이면 아래)에서 틈 + 글 어림만큼, 폭은 막대 폭(밖 글은 막대 폭 안으로 줄여
+    선다), LOB 칸(축 `domain`) 안으로 자른다. 글이 없거나 값이 0 인 막대는 글을 그리지 않는다."""
+    plot = home_marks._Plot.of(spec)
+    x_axis = None if plot is None else plot.axis("x")
+    y_axis = None if plot is None else plot.axis("y")
+    if plot is None or x_axis is None or y_axis is None:
+        return []
+    data = list(spec.get("data") or [])
+    low, high = sorted(y_axis[:2])
+    top, bottom = plot.y(high, y_axis), plot.y(low, y_axis)
+    boxes: list[list[Any]] = []
+    for index in roles("lob.months", spec)["lob_bar"]:
+        trace = data[index]
+        places = home_marks._values(trace.get("x"))
+        values = home_marks._values(trace.get("y"))
+        count = min(len(places), len(values))
+        texts = home_marks._per_point(trace.get("text"), count, "")
+        widths = home_marks._per_point(trace.get("width"), count, 0.8)
+        bases = home_marks._per_point(trace.get("base"), count, 0.0)
+        offsets = home_marks._per_point(trace.get("offset"), count, None)
+        for point in range(count):
+            place, value = home_marks._number(places[point]), home_marks._number(values[point])
+            thick, base = home_marks._number(widths[point]), home_marks._number(bases[point]) or 0.0
+            text = "" if texts[point] is None else str(texts[point])
+            if place is None or value is None or thick is None or not value or not text:
+                continue
+            start = plot.y(home_marks._clip(base, y_axis), y_axis)
+            end = plot.y(home_marks._clip(base + value, y_axis), y_axis)
+            need = gap_text_px(text)
+            if abs(end - start) - 2 * LOB_GAP_TEXT_PAD_PX >= need:
+                continue
+            reach = LOB_GAP_TEXT_PAD_PX + need
+            near, far = (end - reach, end) if value > 0 else (end, end + reach)
+            near, far = max(near, top), min(far, bottom)
+            if far <= near:
+                continue
+            offset = home_marks._number(offsets[point])
+            left = place - thick / 2 if offset is None else place + offset
+            box = (plot.x(left, x_axis), near, plot.x(left + thick, x_axis), far)
+            boxes.append([round(place), *home_marks._place(box)])
+    return boxes
+
+
 def lob_chart(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
     """「생산계획 LOB」 보기 고르기 재료(`home/lob_chart` — 표 보기 `table_views` 와 같은 꼴). B/N
-    막대가 없는 그림은 과부족으로 그릴 것이 없어 잠근다(보기는 「확보 현황」)."""
-    from capa_simulation.api.home_view import LOB_CHART_COVER, LOB_CHARTS
+    막대가 없는 그림은 과부족으로 그릴 것이 없어 잠근다(보기는 「확보 현황」). 과부족 보기면
+    막대 끝 밖 글 자리(`texts` — `gap_text_boxes`)를 싣는다 — 판정 끔 막이 그 달 칸 상자에
+    합친다."""
+    from capa_simulation.api.home_view import LOB_CHART_COVER, LOB_CHART_GAP, LOB_CHARTS
 
     spec = specs.get("lob.months")
     if spec is None:
         return None
     locked = not roles("lob.months", spec)["lob_bar"]
-    return {
+    chosen = LOB_CHART_COVER if locked else ctx.done.query.lob_chart
+    block: dict[str, Any] = {
         "options": [{"value": value, "label": label} for value, label in LOB_CHARTS],
-        "value": LOB_CHART_COVER if locked else ctx.done.query.lob_chart,
+        "value": chosen,
         "locked": locked,
     }
+    if chosen == LOB_CHART_GAP:
+        block["texts"] = gap_text_boxes(spec)
+    return block
 
 
 # 제품 비중 새 색(hc-share-ga — 2026-12-13 보드 답 home-share 가 「같은 색 차례, 검사 통과

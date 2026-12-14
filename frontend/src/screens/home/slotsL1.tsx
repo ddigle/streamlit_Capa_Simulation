@@ -16,11 +16,11 @@ export function slotsL1(ctx: SlotContext): Partial<BoardSlots> {
     chart && row ? <LobChartSwitch key="lob-chart" block={chart} box={row} store={ctx.home} /> : null,
     share?.items.length ? <ShareFocus key="share-focus" legend={share} /> : null,
   ].filter(Boolean)
-  // 판정 끔 막 — 범례 칩이 끈 판정의 칸(네 그림 — Top 5 는 LOB 월 그림 안)을 덮는다.
+  // 판정 끔 막 — 범례 칩이 끈 판정의 칸(네 그림 — Top 5 는 LOB 월 그림 안 · 과부족 보기 LOB 칸은 막대 끝 밖 글 자리까지)을 덮는다.
   const veils: Partial<BoardSlots> =
     legend && marks
       ? {
-          lobMonths: <LegendVeil marks={marks} figures={['lob', 'top5']} />,
+          lobMonths: <LegendVeil marks={marks} figures={['lob', 'top5']} lobTexts={chart?.texts} />,
           keyMonths: <LegendVeil marks={marks} figures={['key']} />,
           bnMonths: <LegendVeil marks={marks} figures={['bn']} />,
         }
