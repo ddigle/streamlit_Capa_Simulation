@@ -4,8 +4,9 @@
 
 게임은 남이 보낸 이름 · 말을 그리므로 HTML 로 넣는 길(`innerHTML` 등)을 아예 두지 않고, 문서에는
 인라인 스크립트 · 꼴 · 바깥 주소를 두지 않는다(사내 PC 는 바깥에 못 나간다). 색은 `palette.js`
-한곳에 이름으로 두고 본문 · 꼴 파일은 이름만 쓴다. 남의 글을 다듬는 규칙은 허브와 같아야 한다 —
-제어 문자(Cc) · `<` · `>` 만 걷고 코드 포인트로 자른다(이모지 결합 글자가 깨지지 않게).
+한곳에 이름으로 두고 본문 · 꼴 파일은 이름만 쓴다. 남의 글을 다듬는 규칙(`rules/text.js` 의
+`cleanText`)은 허브와 같아야 한다 — 제어 문자(Cc) · `<` · `>` 만 걷고 코드 포인트로 자른다(이모지
+결합 글자가 깨지지 않게).
 
 Purpose 머리 · HTML 주입 · 직접 통신 · 모듈 문법은 입구 `game.js` 하나가 아니라
 `frontend/village` 아래 모든 `.js` 에 건다 — 하위 폴더까지 훑어 나눈 모듈이 그물 밖으로 빠지지
@@ -29,6 +30,7 @@ GAME_DIR = FRONTEND / "village"
 GAME = GAME_DIR / "game.js"
 PALETTE = GAME_DIR / "palette.js"
 STYLE = GAME_DIR / "village.css"
+TEXT_RULES = GAME_DIR / "rules" / "text.js"
 _COLOR_LITERAL = re.compile(r"#[0-9A-Fa-f]{3,8}\b|\brgba?\(|\bhsla?\(")
 _HTML_SINK = re.compile(
     r"\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write|\beval\s*\(|new\s+Function\b"
@@ -179,11 +181,13 @@ CLEAN_VECTORS: list[tuple[str, int, str]] = [
 
 
 def test_clean_text_follows_the_hub_rule() -> None:
-    source = GAME.read_text(encoding="utf-8")
-    match = re.search(r"^function cleanText\(s, max\) \{\n.*?^\}", source, re.MULTILINE | re.DOTALL)
-    assert match, "game.js 에 cleanText 가 없음"
+    source = TEXT_RULES.read_text(encoding="utf-8")
+    match = re.search(
+        r"^export function cleanText\(s, max\) \{\n.*?^\}", source, re.MULTILINE | re.DOTALL
+    )
+    assert match, "rules/text.js 에 내보낸 cleanText 가 없음"
     script = (
-        match.group(0)
+        match.group(0).removeprefix("export ")
         + "\nconst cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
         + "\nprocess.stdout.write(JSON.stringify(cases.map(([s, max]) => cleanText(s, max))));"
     )

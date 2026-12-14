@@ -1,0 +1,359 @@
+// Purpose: 텃밭마을 그리기 돌림 — 카메라 · 장면 · 빛 · 이름표 · 말풍선을 그리고, rAF · 느린 타이머 · 숨음과 그 박자의 브라우저 저장 · 하루 넘김을 맡는다.
+import { PAL, withAlpha } from './palette.js';
+import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darknessAt, dayLabel, bridgeCall } from './base.js';
+import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
+import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct } from './scenes.js';
+import { netTick, forgetHeard, nameOf, myName } from './net.js';
+import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
+import { charSprite } from './art/people.js';
+import { fenceSprite, mailSprite } from './art/objects.js';
+import { furnSprite } from './art/furniture.js';
+import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
+import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
+import { fixSave, SAVE_PREFIX, genOf } from './rules/save.js';
+
+// ---- 그리기 ----------------------------------------------------------------
+export function resize() {
+  const r = cv.getBoundingClientRect(); V.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  V.cw = Math.max(1, Math.round(r.width * V.dpr)); V.ch = Math.max(1, Math.round(r.height * V.dpr));
+  cv.width = V.cw; cv.height = V.ch;
+  const css = clamp(Math.floor(Math.min(r.width / 300, r.height / 190)), 2, 4);
+  V.S = Math.max(2, Math.round(css * V.dpr));
+  LC.width = Math.ceil(V.cw / 4); LC.height = Math.ceil(V.ch / 4);
+  measureInsets(); snapCamera();
+}
+// 아래 띠(말하기 · 도구)와 펼친 꾸미기 판이 가리는 만큼을 빼고 그 나머지 가운데에 장면을 둔다
+export function measureInsets() {
+  const st = $('#stage').getBoundingClientRect(); let top = st.bottom, right = st.left;
+  for (const id of ['#hotbar', '#sayForm']) { const r = $(id).getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); }
+  $('#stage').style.setProperty('--botH', Math.max(0, st.bottom - top) + 'px');
+  // 좁은 화면에서 펼친 꾸미기 판은 아래 띠 위에 붙고(그만큼 위로), 넓으면 왼쪽에 선다(그만큼 오른쪽으로)
+  const d = $('#deco');
+  if (!d.hidden && d.classList.contains('open')) { const r = d.getBoundingClientRect(); if (matchMedia('(max-width:760px)').matches) top = Math.min(top, r.top); else right = Math.max(right, r.right + 8); }
+  const k = V.dpr / V.S; V.insB = Math.max(0, st.bottom - top) * k; V.insL = Math.max(0, right - st.left) * k;
+  cv.dataset.ins = V.insL.toFixed(2) + ',' + V.insB.toFixed(2);
+}
+function camTarget() {
+  const sc = S.scene; V.vw = V.cw / V.S; V.vh = V.ch / V.S; const W = sc.w * 16, H = sc.h * 16;
+  const aw = Math.max(16, V.vw - V.insL), ah = Math.max(16, V.vh - V.insB);
+  // 꾸미는 동안은 사람 대신 방 안(벽 줄 ~ 문 앞 줄) 가운데를 본다 — 누르는 대로 놓이니 카메라가 따라 움직일 일이 없어서
+  const deco = S.deco.on && sc === SC.h, fx = deco ? sc.w * 8 : S.me.x, fy = deco ? 84 : S.me.y;
+  const tx = W > aw ? clamp(fx - V.insL - aw / 2, -V.insL, W - V.vw) : (W - aw) / 2 - V.insL;
+  const ty = H > ah ? clamp(fy - 12 - ah / 2, 0, H - ah) : (H - ah) / 2;
+  return [tx, ty];
+}
+export function snapCamera() { if (!S.scene) return; const [x, y] = camTarget(); V.camX = x; V.camY = y; }
+const toScreen = (wx, wy) => [(wx - V.camX) * V.S, (wy - V.camY) * V.S];
+function frameOf(e) { return e.m || e.moving ? [1, 0, 2, 0][Math.floor(e.anim || 0) % 4] : 0; }
+const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
+
+function draw(t) {
+  const sc = S.scene; const Sx = V.S;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = sc.indoor ? PAL.indoorBg : PAL.outdoorBg; ctx.fillRect(0, 0, V.cw, V.ch);
+  const ox = Math.round(V.camX * Sx), oy = Math.round(V.camY * Sx);
+  ctx.setTransform(Sx, 0, 0, Sx, -ox, -oy);
+  const house = sc.indoor ? viewedHouse() || { w: 0, f: 0, items: [] } : null;
+  const wf = Math.floor(t / 420) % 3;
+  ctx.drawImage(bakeGround(sc, sc.indoor ? 0 : wf, house ? [house.w, house.f] : null), 0, 0);
+  const vx0 = V.camX - 48, vx1 = V.camX + V.vw + 48, vy0 = V.camY - 64, vy1 = V.camY + V.vh + 64;
+  const vis = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
+  const L = []; const shadows = [];
+  // 밭
+  const rain = isRaining(), realRain = weatherOf(dayNow()) === 'rain';
+  if (sc === SC.f) {
+    const farm = viewedFarm();
+    if (farm) for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) {
+      const v = farm[j * FW + i]; if (!tTill(v)) continue; const px = (FIELD.x + i) * 16, py = (FIELD.y + j) * 16;
+      ctx.drawImage(ART.soil[tWet(v) || realRain ? 1 : 0], px, py);
+      const c = tCrop(v); if (c >= 0) L.push({ sy: py + 13, spr: ART.crop[c][tStage(v)], x: px - 1, y: py - 18, glow: ripe(v) });
+    }
+    for (let ty = 0; ty < sc.h; ty++) for (let tx = 0; tx < sc.w; tx++) if (sc.fence[ty * sc.w + tx]) {
+      const f = (dx, dy) => inb(sc, tx + dx, ty + dy) && sc.fence[(ty + dy) * sc.w + tx + dx];
+      const m = (f(-1, 0) ? 1 : 0) | (f(1, 0) ? 2 : 0) | (f(0, -1) ? 4 : 0) | (f(0, 1) ? 8 : 0);
+      L.push({ sy: ty * 16 + 12, spr: fenceSprite(m), x: tx * 16 - 1, y: ty * 16 - 3 });
+    }
+  }
+  // 집 안 가구
+  if (house) {
+    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), it.x * 16 - 1, (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1); }
+    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer === 'solid') L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x: it.x * 16 - 1, y: (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1 }); }
+  }
+  for (const o of sc.objs) if (vis(o.x + 20, o.y + 20)) { L.push(o); if (o.sh) shadows.push(o.sh); }
+  if (sc === SC.v) for (const mb of S.mail) L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 16 - 27 });
+  // 사람
+  const people = everyoneHere();
+  for (const e of people) if (vis(e.rx, e.ry)) { L.push({ sy: e.ry, who: e }); shadows.push([e.rx, e.ry - 1, 5, 2]); }
+  L.push({ sy: S.me.y, who: null }); shadows.push([S.me.x, S.me.y - 1, 5, 2]);
+  ctx.fillStyle = PAL.groundShadow;
+  for (const [x, y, rx, ry] of shadows) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+  L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
+  for (const d of L) {
+    if (d.who !== undefined) { drawPerson(d.who, t); continue; }
+    ctx.drawImage(d.spr, Math.round(d.x), Math.round(d.y));
+    if (d.kind === 'fountain') drawSpray(d, t);
+    if (d.glow && Math.floor(t / 500) % 2) { ctx.fillStyle = PAL.sparkle; ctx.fillRect(d.x + 14, d.y + 14, 1, 1); ctx.fillRect(d.x + 3, d.y + 20, 1, 1); }
+  }
+  // 손에 든 칸 · 꾸미기 그림자
+  drawCursor(sc, house, t);
+  // 튀는 알갱이
+  for (const p of S.fx) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
+  ctx.globalAlpha = 1;
+  // 머리 위 감정
+  for (const e of [null, ...people]) { const o = e || S.me; if (o.emo && o.emo.until > t) { const x = Math.round((e ? e.rx : S.me.x) - 8), y = Math.round((e ? e.ry : S.me.y) - 46 - Math.sin((o.emo.until - t) / 150) * 1.5); ctx.fillStyle = PAL.bubble; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = PAL.outline; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[o.emo.k], x - 1, y - 1); } }
+  // 화면 좌표로: 빛 · 비 · 이름 · 말풍선
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  drawWeatherLight(sc, house, t, rain);
+  drawLabels(people, t);
+}
+function drawPerson(e, t) {
+  const me = !e; const p = me ? null : e.p;
+  const x = Math.round(me ? S.me.x : e.rx), y = Math.round(me ? S.me.y : e.ry);
+  const lk = me ? S.save.look : p.lk, dir = me ? S.me.dir : p.d;
+  const fr = me ? frameOf(S.me) : p.m ? [1, 0, 2, 0][Math.floor(t / 120) % 4] : 0;
+  ctx.drawImage(charSprite(lk, dir, fr), x - 9, y - 27);
+  const act = me ? S.me.act : e.act;
+  if (act && act.until > t) {
+    const k = TOOLS[act.k].k; const ic = ART.icon[k]; const sw = Math.sin(((act.until - t) / 260) * Math.PI) * 3;
+    ctx.drawImage(ic, x - 6 + FACE_DX[dir] * 0.7, y - 16 + FACE_DY[dir] * 0.35 - sw, 12, 12);
+  }
+}
+function drawSpray(d, t) {
+  const cx = d.x + 33, top = d.y + 6;
+  for (let k = 0; k < 14; k++) {
+    const ph = ((t / 1100) + k / 14) % 1, side = k % 2 ? 1 : -1, sp = 8 + (k % 5) * 3;
+    const x = cx + side * ph * sp, y = top + ph * -6 + ph * ph * 22;
+    ctx.fillStyle = k % 3 ? PAL.blue25 : PAL.white; ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+  }
+}
+function drawCursor(sc, house, t) {
+  if (house && S.deco.on && S.owner === S.sid) {
+    const h = S.hover; if (!h) return;
+    const tx = Math.floor(h.x / 16), ty = Math.floor(h.y / 16), hold = S.deco.hold;
+    if (hold) {
+      const f = FURN_BY[hold.t]; const ok = canPlace(house, hold.t, tx, ty, null, meBox());
+      ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), tx * 16 - 1, (ty + f.h) * 16 - (f.h * 16 + f.up) - 1); ctx.globalAlpha = 1;
+      ctx.strokeStyle = ok ? PAL.placeOk : PAL.placeBad; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1);
+    } else { const it = itemAt(house, tx, ty); if (it) { const f = FURN_BY[it.t]; ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(it.x * 16 + 0.5, it.y * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1); } }
+    return;
+  }
+  if (sc === SC.f && S.owner === S.sid) {
+    const [tx, ty] = cursorTile(); if (!inField(tx, ty)) return;
+    const a = 0.55 + 0.35 * Math.sin(t / 180);
+    ctx.strokeStyle = withAlpha(PAL.white, a); ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, 15, 15);
+  }
+}
+function isRaining() { return weatherOf(dayNow()) === 'rain'; }
+function lightsNow(sc, house) {
+  const out = sc.lights.slice();
+  if (house) for (const it of house.items) if (FURN_BY[it.t].light) out.push([it.x * 16 + 8, it.y * 16 + 2, 44]);
+  out.push([S.me.x, S.me.y - 12, sc.indoor ? 26 : 30]);
+  return out;
+}
+function drawWeatherLight(sc, house, t, rain) {
+  const hr = gameHour(); let dark = darknessAt(hr);
+  if (sc.indoor) dark *= 0.55;
+  if (!sc.indoor && hr > 16.5 && hr < 19.5) { const k = 1 - Math.abs(hr - 18) / 1.5; ctx.fillStyle = withAlpha(PAL.dusk, 0.13 * k); ctx.fillRect(0, 0, V.cw, V.ch); }
+  if (rain && !sc.indoor) { ctx.fillStyle = PAL.rainVeil; ctx.fillRect(0, 0, V.cw, V.ch); }
+  if (dark > 0.01) {
+    const w = LC.width, h = LC.height;
+    lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, w, h);
+    lx.fillStyle = withAlpha(PAL.night, dark); lx.fillRect(0, 0, w, h);
+    lx.globalCompositeOperation = 'destination-out';
+    for (const [wx, wy, r] of lightsNow(sc, house)) {
+      const [sx, sy] = toScreen(wx, wy); const qx = sx / 4, qy = sy / 4, rr = (r * V.S / 4) * (1 + 0.04 * Math.sin(t / 260 + wx));
+      if (qx < -rr || qy < -rr || qx > w + rr || qy > h + rr) continue;
+      const g = lx.createRadialGradient(qx, qy, 0, qx, qy, rr); g.addColorStop(0, PAL.maskFull); g.addColorStop(0.55, PAL.maskSoft); g.addColorStop(1, PAL.maskNone);
+      lx.fillStyle = g; lx.fillRect(qx - rr, qy - rr, rr * 2, rr * 2);
+    }
+    lx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(LC, 0, 0, V.cw, V.ch); ctx.imageSmoothingEnabled = false;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [wx, wy, r] of lightsNow(sc, house)) {
+      const [sx, sy] = toScreen(wx, wy); const rr = r * V.S * 0.55; if (sx < -rr || sy < -rr || sx > V.cw + rr || sy > V.ch + rr) continue;
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr); g.addColorStop(0, withAlpha(PAL.lampLight, 0.22 * dark)); g.addColorStop(1, withAlpha(PAL.lampLight, 0));
+      ctx.fillStyle = g; ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (rain && !sc.indoor && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    ctx.strokeStyle = PAL.rainStreak; ctx.lineWidth = Math.max(1, V.dpr); ctx.beginPath();
+    const n = Math.floor((V.cw * V.ch) / 9000), L2 = 9 * V.dpr;
+    for (let i = 0; i < n; i++) { const sp = 0.55 + ((i * 37) % 10) / 20; const x = (i * 193.7 + t * 0.06 * sp) % (V.cw + 40) - 20; const y = (i * 91.3 + t * 0.6 * sp) % (V.ch + 20) - 10; ctx.moveTo(x, y); ctx.lineTo(x - 2 * V.dpr, y + L2); }
+    ctx.stroke();
+  }
+}
+function wrapText(text, maxW) {
+  const out = []; let line = '', over = false;
+  const push = (l) => { if (out.length < 3) out.push(l); else over = true; };
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const nl = line ? line + ' ' + word : word;
+    if (ctx.measureText(nl).width <= maxW) { line = nl; continue; }
+    if (line) { push(line); line = ''; }
+    if (ctx.measureText(word).width <= maxW) { line = word; continue; }
+    for (const ch of word) { const n2 = line + ch; if (ctx.measureText(n2).width > maxW && line) { push(line); line = ch; } else line = n2; }
+  }
+  if (line) push(line);
+  if (over) out[2] = out[2].slice(0, -1) + '…';
+  return out;
+}
+function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function drawLabels(people, t) {
+  const d = V.dpr; const near = (x, y, r) => Math.hypot(x - S.me.x, y - S.me.y) < r;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // 이름표
+  ctx.font = `700 ${13 * d}px ${FONT}`;
+  const tag = (name, wx, wy, col, dim) => {
+    const [sx0, sy0] = toScreen(wx, wy); const w = ctx.measureText(name).width + 10 * d, h = 18 * d;
+    // 화면 가장자리에 걸친 것만 안으로 당긴다 — 멀리 화면 밖에 있는 사람 이름은 그리지 않는다
+    if (sx0 < -w / 2 || sx0 > V.cw + w / 2 || sy0 < -40 * V.S || sy0 > V.ch + h) return;
+    const sx = clamp(sx0, w / 2 + 4 * d, V.cw - w / 2 - 4 * d), sy = clamp(sy0, h / 2 + 4 * d, V.ch - h / 2 - 4 * d);
+    ctx.globalAlpha = dim ? 0.8 : 1; ctx.fillStyle = PAL.tagBack; rrect(sx - w / 2, sy - h / 2, w, h, 6 * d); ctx.fill();
+    ctx.fillStyle = col; ctx.fillText(name, sx, sy + d); ctx.globalAlpha = 1;
+  };
+  for (const e of people) tag(nameOf(e), e.rx, e.ry - 33, PAL.nameTag, false);
+  tag(myName(), S.me.x, S.me.y - 33, PAL.gold, false);
+  if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
+  // 가까운 것 안내
+  const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
+  // 말풍선
+  ctx.font = `${15 * d}px ${FONT}`;
+  const bub = (o, wx, wy) => {
+    if (!o.bubble || o.bubble.until < t) return;
+    const lines = wrapText(o.bubble.m, 170 * d); const lh = 19 * d; let w = 0; for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
+    w += 18 * d; const h = lines.length * lh + 12 * d; const [sx1, sy0] = toScreen(wx, wy);
+    if (sx1 < -w / 2 || sx1 > V.cw + w / 2 || sy0 < -44 * V.S || sy0 > V.ch + h) return; // 화면 밖 사람의 말풍선은 그리지 않는다(대화창에는 남음)
+    const sx = clamp(sx1, w / 2 + 4 * d, V.cw - w / 2 - 4 * d);
+    // 위가 모자라면 발밑에 꼬리 없이 — 머리와 이름표를 가리지 않게
+    const below = sy0 - h < 4 * d, sy = below ? sy0 + 52 * V.S : sy0 - h;
+    const fade = clamp((o.bubble.until - t) / 400, 0, 1); ctx.globalAlpha = fade;
+    ctx.fillStyle = PAL.bubble; ctx.strokeStyle = PAL.outline; ctx.lineWidth = 2 * d; rrect(sx - w / 2, sy, w, h, 9 * d); ctx.fill(); ctx.stroke();
+    if (!below) {
+      ctx.beginPath(); ctx.moveTo(sx - 6 * d, sy + h - 1); ctx.lineTo(sx, sy + h + 8 * d); ctx.lineTo(sx + 6 * d, sy + h - 1); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = PAL.bubble; ctx.fillRect(sx - 5 * d, sy + h - 3 * d, 10 * d, 3 * d);
+    }
+    ctx.fillStyle = PAL.outline; lines.forEach((l, i) => ctx.fillText(l, sx, sy + 6 * d + lh * i + lh / 2 + d));
+    ctx.globalAlpha = 1;
+  };
+  for (const e of people) bub(e, e.rx, e.ry - 44);
+  bub(S.me, S.me.x, S.me.y - 44);
+  // 떠오르는 글
+  ctx.font = `700 ${16 * d}px ${FONT}`;
+  for (const f of S.floats) { const k = (t - f.t0) / 1300; if (k > 1) continue; const [sx, sy] = toScreen(f.x, f.y - k * 18); ctx.globalAlpha = 1 - k * k; ctx.fillStyle = PAL.outline; ctx.fillText(f.text, sx + d, sy + d); ctx.fillStyle = f.col; ctx.fillText(f.text, sx, sy); }
+  ctx.globalAlpha = 1;
+}
+export function burst(x, y, col, n, up) { for (let i = 0; i < n; i++) S.fx.push({ x: x + (rand() - 0.5) * 8, y: y + (rand() - 0.5) * 4, vx: (rand() - 0.5) * 50, vy: -rand() * (up ? 70 : 40) - 10, g: 160, life: 0.5 + rand() * 0.4, max: 0.9, col, s: rand() < 0.3 ? 2 : 1 }); }
+export function float(x, y, text, col) { S.floats.push({ x, y, text, col: col || PAL.gold, t0: performance.now() }); }
+function stepFx(dt) {
+  for (const p of S.fx) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+  S.fx = S.fx.filter((p) => p.life > 0); const t = performance.now(); S.floats = S.floats.filter((f) => t - f.t0 < 1300);
+}
+
+// ---- 저장: 이 브라우저에 남기기 · 다른 창이 쓴 판 불러오기 ----------------------------
+// 저장은 이 브라우저에 사람별 열쇠로(앞사람의 농장이 뜨지 않게). 열쇠는 부모가 신원에서 지은 saveKey.
+// 같은 사람의 창 둘은 한 열쇠를 함께 쓴다 — 쓸 때마다 gen 을 하나 늘리고, 다른 창에서 들어와 밀린 창(표지 moved)은 쓰지 않는다.
+// 쓰기 전에 저장된 gen 이 내가 마지막으로 읽거나 쓴 것보다 크면 그사이 다른 창이 쓴 것이다 — 덮지 않고 그 판을 불러온다(잠든 옛 창이 깨어나도).
+// 옛 판 게임은 gen 을 모르는 칸이라 지우고 쓴다 — 없으면 0 으로 친다(그 판은 불러오지 않고 내 다음 쓰기가 내 gen 에서 이어 센다).
+export function loadSave() {
+  let raw = null;
+  if (S.saveKey) { try { raw = JSON.parse(store.get(SAVE_PREFIX + S.saveKey) || 'null'); } catch { raw = null; } }
+  S.save = fixSave(raw); S.saveGen = genOf(raw);
+  return !raw;
+}
+// 지금 저장소에 든 판 — 없거나 못 읽거나 v1 이 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
+function storedSave() {
+  try { const r = JSON.parse(store.get(SAVE_PREFIX + S.saveKey) || 'null'); return r && typeof r === 'object' && r.v === 1 ? r : null; } catch { return null; }
+}
+const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
+// 들고 있는 가구는 저장할 때 제자리(또는 창고)에 있는 것으로 친다 — 화면을 닫아도 잃지 않게
+function saveView() {
+  const h = S.deco.hold; if (!h) return S.save;
+  const c = JSON.parse(JSON.stringify(S.save));
+  if (h.from === 'room') c.house.items.push(h.orig); else c.inv[h.t] = (c.inv[h.t] || 0) + 1;
+  return c;
+}
+// 2초 저장 · 숨음 · pagehide 가 모두 여기로 온다. 밀린 창은 쓰지 않고 손댄 표시를 남긴다(다시 들어오면 그때 쓴다 — 그사이 다른 창이 썼으면
+// gen 비교가 막는다)
+export function writeSave() {
+  if (!S.saveKey || !store.ok) { S.dirty = false; return; }
+  if (movedAway()) return;
+  const cur = storedSave();
+  if (genOf(cur) > S.saveGen) { takeSave(cur, true); return; }
+  const gen = S.saveGen + 1;
+  store.set(SAVE_PREFIX + S.saveKey, JSON.stringify(Object.assign({}, saveView(), { gen })));
+  if (store.ok) S.saveGen = gen;
+  S.dirty = false;
+}
+// 다른 창이 쓴 판으로 바꾼다. 들고 있던 가구는 손만 놓는다 — 불러온 판이 그 가구를 제자리 · 창고에 이미 셌다(cancelHold 는 한 번 더 넣는다).
+// 열린 창은 닫는다(창이 쥔 옛 값으로 다시 쓰지 않게). 표시 · 부호 · 부딪힘만 다시 짓고 손댄 표시는 남기지 않는다 — 두 창이 다시 읽고 쓰기를 주고받지 않게
+function takeSave(raw, note) {
+  S.save = fixSave(raw); S.saveGen = genOf(raw); S.dirty = false; S.deco.hold = null;
+  S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
+  if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); }
+  if (UI.modalOpen()) UI.close();
+  UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true;
+  if (note) UI.toast('다른 창에서 바뀐 것을 불러왔어요');
+}
+// 손대지 않은 동안 다른 창이 쓴 더 새 판(gen 큼)을 불러온다 — storage 사건 · 다시 보일 때. 밀린 창에서는 알림 없이
+function pullSave() {
+  if (!S.saveKey || !store.ok || S.dirty) return;
+  const cur = storedSave(); if (genOf(cur) > S.saveGen) takeSave(cur, !movedAway());
+}
+export function watchSave() {
+  addEventListener('storage', (ev) => { if (S.saveKey && ev.key === SAVE_PREFIX + S.saveKey && ev.newValue != null) pullSave(); });
+}
+export function markDirty() { S.dirty = true; }
+export function farmChanged() { S.farmEnc = encFarm(S.save.farm.t); markDirty(); }
+export function houseChanged() { S.houseEnc = encHouse(S.save.house); if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); } markDirty(); }
+export function checkDay() {
+  const d = dayNow(), f = S.save.farm;
+  if (d < f.day) { f.day = d; markDirty(); return; } // 기기 시계가 뒤로 갔으면 오늘부터 다시 센다
+  if (d === f.day) return;
+  const days = Math.min(d - f.day, 7); let n = 0;
+  for (let k = 0; k < days; k++) n += growDay(f.t, weatherOf(f.day + k) === 'rain');
+  f.day = d; farmChanged();
+  UI.sys(dayLabel(d) + '일 아침 · ' + WEATHER_KO[weatherOf(d)] + (n ? ' · 내 밭 ' + n + '칸이 자랐어요' : ''));
+  if (n) UI.toast('새 날이에요 — 내 밭 ' + n + '칸이 자랐어요');
+}
+
+// ---- 돌림 --------------------------------------------------------------------
+let lastT = performance.now();
+function update(dt) {
+  moveMe(dt);
+  const k = 1 - Math.exp(-dt * 12);
+  for (const e of NET.peers.values()) if (e.p) { e.rx += (e.p.x - e.rx) * k; e.ry += (e.p.y - e.ry) * k; }
+  const [cx, cy] = camTarget(); const ck = 1 - Math.exp(-dt * 9); V.camX += (cx - V.camX) * ck; V.camY += (cy - V.camY) * ck;
+  if (Math.abs(cx - V.camX) < 0.05) V.camX = cx; if (Math.abs(cy - V.camY) < 0.05) V.camY = cy;
+  stepFx(dt); netTick();
+}
+function frame(t) {
+  S.raf = 0; if (S.hidden) return;
+  const dt = Math.min(0.05, Math.max(0, (t - lastT) / 1000)); lastT = t;
+  try { update(dt); draw(t); } catch (err) { if (!S.err) { S.err = 1; console.error(err); UI.toast('화면을 그리다 문제가 생겼어요 — 커뮤니티 화면을 다시 열어 주세요'); } }
+  S.raf = requestAnimationFrame(frame);
+}
+function slowTick() {
+  const now = performance.now();
+  UI.hud(); UI.net(); UI.peopleTick(); checkDay(); measureInsets(); forgetHeard();
+  // 주인이 5초 넘게 안 보이면 마을로(다시 붙는 몇 초는 기다린다)
+  if (S.owner && S.owner !== S.sid) {
+    if (ownerEntry(S.owner)) S.ownerGone = 0;
+    else if (!S.ownerGone) S.ownerGone = now;
+    else if (now - S.ownerGone > 5000) { UI.toast('이웃이 나가서 마을로 돌아왔어요'); enter('v', 38, 11, 2, true); }
+  }
+  if (S.dirty && now - (S.savedAt || 0) > 2000) { S.savedAt = now; writeSave(); }
+}
+// 화면이 숨으면(다른 탭 · 다른 화면) 그리기 · 타이머를 멈추고 저장한다. 다시 보이면 숨은 동안 다른 창이 쓴 판을 먼저 불러오고(사건을 못 들었어도) 잇는다
+export function startLoops() {
+  if (!S.slowT) { S.slowT = setInterval(slowTick, 500); slowTick(); }
+  if (!S.raf) S.raf = requestAnimationFrame((t) => { lastT = t; frame(t); });
+}
+function stopLoops() {
+  if (S.slowT) { clearInterval(S.slowT); S.slowT = 0; }
+  if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
+}
+export function onHidden(h) {
+  h = !!h; if (h === S.hidden) return; S.hidden = h;
+  if (h) { if (UI.modalOpen()) UI.close(); keys.clear(); S.me.path = null; S.me.pending = null; if (S.dirty) writeSave(); stopLoops(); }
+  else { pullSave(); startLoops(); }
+}

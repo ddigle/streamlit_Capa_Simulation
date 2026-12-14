@@ -1,0 +1,178 @@
+// Purpose: 텃밭마을 조작 — 걷기 · 부딪힘 · 길 따라가기 · 도구 쓰기(농사) · 누르기 · 키를 맡는다.
+import { PAL } from './palette.js';
+import { $, clamp, bridgeCall } from './base.js';
+import { BRIDGE, S, TOOLS, SC, cv, V, UI } from './state.js';
+import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit, freeNear, takeExit, actDist, nearestAct, actAt, openAct } from './scenes.js';
+import { resize, burst, float, writeSave, farmChanged } from './draw.js';
+import { netClose } from './net.js';
+import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
+import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
+
+// ---- 걷기 -------------------------------------------------------------------
+export const keys = new Set();
+const MOVE = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
+// 발 상자(10×6)가 걸친 칸들
+function boxTiles(x, y) {
+  const out = [], x0 = Math.floor((x - 5) / 16), x1 = Math.floor((x + 4.99) / 16), y0 = Math.floor((y - 6) / 16), y1 = Math.floor((y - 0.01) / 16);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) out.push([tx, ty]);
+  return out;
+}
+export const meBox = () => boxTiles(S.me.x, S.me.y);
+const boxHits = (x, y) => boxTiles(x, y).filter(([tx, ty]) => blocked(tx, ty)).map(([tx, ty]) => tx + ',' + ty);
+function boxFree(x, y) { return !boxHits(x, y).length; }
+// 막힌 칸에 새로 들어가는 걸음은 막는다. 이미 걸친 칸 안에서 빠져나가는 걸음만 허용 — 벽을 뚫고 지나가지 못하게.
+function tryMove(dx, dy) {
+  const nx = S.me.x + dx, ny = S.me.y + dy, nb = boxHits(nx, ny);
+  if (nb.length) { const ob = boxHits(S.me.x, S.me.y); if (!nb.every((k) => ob.includes(k))) return false; }
+  S.me.x = nx; S.me.y = ny; return true;
+}
+// 발밑에 무엇이 새로 생기면(이웃이 가구를 놓음 · 우편함 자리 바뀜) 가장 가까운 빈칸으로 비켜 선다
+// 집에서는 문 앞(5,7)까지 걸어갈 수 있는 칸만 — 가구로 둘러막힌 구석에 서거나 갇히지 않게(문 앞 칸은 늘 비어 있다)
+const doorReach = (sc, x, y) => sc !== SC.h || (x === 5 && y === 7) || !!findPath(sc, x, y, 5, 7, (a, b) => blockedIn(sc, a, b));
+export function safeSpot(sc, tx, ty) { const [fx, fy] = freeNear(sc, tx, ty); return doorReach(sc, fx, fy) ? [fx, fy] : [5, 7]; }
+export function unstick() {
+  if (!S.scene) return; const [mx, my] = meTile();
+  if (boxFree(S.me.x, S.me.y) && doorReach(S.scene, mx, my)) return;
+  const [fx, fy] = safeSpot(S.scene, mx, my);
+  Object.assign(S.me, { x: fx * 16 + 8, y: fy * 16 + 11, path: null, pending: null });
+}
+export function faceTo(tx, ty) { const [mx, my] = meTile(); const dx = tx - mx, dy = ty - my; if (!dx && !dy) return; S.me.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : dy < 0 ? 1 : 0; }
+function walkTo(goals, pending) {
+  const [sx, sy] = meTile(); let best = null;
+  for (const [gx, gy] of goals) {
+    if (blocked(gx, gy) && !(gx === sx && gy === sy)) continue;
+    if (gx === sx && gy === sy) { best = []; break; }
+    const p = findPath(S.scene, sx, sy, gx, gy, blocked); if (p && (!best || p.length < best.length)) best = p;
+  }
+  if (!best) { UI.toast('거기로는 못 가요'); return; }
+  const cx = sx * 16 + 8, cy = sy * 16 + 11;
+  if (Math.hypot(S.me.x - cx, S.me.y - cy) > 3) best.unshift([sx, sy]);
+  S.me.path = best; S.me.pending = pending || null; S.me.stuck = 0;
+  if (!best.length) arrive();
+}
+function around(x, y, w, h) {
+  const out = [];
+  for (let i = x - 1; i <= x + w; i++) for (let j = y - 1; j <= y + h; j++) if (i < x || j < y || i >= x + w || j >= y + h) out.push([i, j]);
+  const [mx, my] = meTile(); return out.sort((a, b) => Math.abs(a[0] - mx) + Math.abs(a[1] - my) - Math.abs(b[0] - mx) - Math.abs(b[1] - my)).slice(0, 6);
+}
+function arrive() {
+  const p = S.me.pending; S.me.pending = null; if (!p) return;
+  if (p.tile) { faceTo(p.tile[0], p.tile[1]); doTool(p.tile[0], p.tile[1]); }
+  else if (p.act) openAct(p.act);
+}
+export function moveMe(dt) {
+  if (UI.modalOpen()) { S.me.moving = false; return; }
+  let ix = 0, iy = 0;
+  if (!typing()) for (const k of keys) { const v = MOVE[k]; if (v) { ix += v[0]; iy += v[1]; } }
+  if (ix || iy) { S.me.path = null; S.me.pending = null; }
+  let vx = ix, vy = iy;
+  if (!ix && !iy && S.me.path) {
+    if (!S.me.path.length) { S.me.path = null; arrive(); }
+    else {
+      const [tx, ty] = S.me.path[0]; const gx = tx * 16 + 8, gy = ty * 16 + 11, dx = gx - S.me.x, dy = gy - S.me.y, d = Math.hypot(dx, dy);
+      if (d <= Math.max(80 * dt, 0.5)) { S.me.x = gx; S.me.y = gy; S.me.path.shift(); if (!S.me.path.length) { S.me.path = null; arrive(); } }
+      else { vx = dx / d; vy = dy / d; }
+    }
+  }
+  const moving = !!(vx || vy);
+  if (moving) {
+    const len = Math.hypot(vx, vy); vx /= len; vy /= len; const sp = 80 * dt, ox = S.me.x, oy = S.me.y;
+    tryMove(vx * sp, 0); tryMove(0, vy * sp);
+    S.me.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 2 : 3) : vy < 0 ? 1 : 0; S.me.anim += dt * 8;
+    if (S.me.path && Math.hypot(S.me.x - ox, S.me.y - oy) < sp * 0.2) { S.me.stuck += dt; if (S.me.stuck > 0.4) { S.me.path = null; S.me.pending = null; } } else S.me.stuck = 0;
+  } else S.me.anim = 0;
+  S.me.moving = moving;
+  const [mx, my] = meTile(); const ex = onExit(S.scene, mx, my); if (ex) takeExit(ex); else S.exitFail = null;
+}
+
+// ---- 농사 · 말 · 감정 ----------------------------------------------------------
+export function setTool(i) { S.tool = clamp(i, 0, TOOLS.length - 1); UI.hotbar(); }
+function swing() { const t = performance.now(); S.me.act = { k: S.tool, until: t + 260 }; S.ac = { i: ++S.acId, k: S.tool }; }
+export function cursorTile() {
+  const h = S.hover; if (h) { const tx = Math.floor(h.x / 16), ty = Math.floor(h.y / 16); if (reachTile(tx, ty)) return [tx, ty]; }
+  const [mx, my] = meTile(); const v = DIRV[S.me.dir]; return [mx + v[0], my + v[1]];
+}
+function doTool(tx, ty) {
+  if (S.scene !== SC.f || !inField(tx, ty)) return false;
+  if (S.owner !== S.sid) { UI.toast('남의 밭은 구경만 할 수 있어요'); return true; }
+  const now = performance.now(); if (now < S.cool) return true; S.cool = now + 200;
+  const i = (ty - FIELD.y) * FW + (tx - FIELD.x), t = S.save.farm.t, v = t[i], tool = TOOLS[S.tool], c = tCrop(v);
+  const px = tx * 16 + 8, py = ty * 16 + 9;
+  faceTo(tx, ty); swing();
+  if (tool.k === 'hand') {
+    if (ripe(v)) {
+      S.save.crops[c]++; const reg = CROPS[c].regrow; t[i] = reg ? mkTile(1, 0, c, CROPS[c].days - reg) : mkTile(1, 0, -1, 0);
+      burst(px, py - 6, [PAL.white, PAL.red07, PAL.gold][c], 10, true); float(px, py - 14, CROPS[c].n + ' +1'); farmChanged();
+    } else if (c >= 0) UI.toast(CROPS[c].n + ' — ' + (CROPS[c].days - tStage(v)) + '일 더 자라야 해요');
+    else if (!tTill(v)) UI.toast('괭이(2)로 땅을 갈아 보세요');
+  } else if (tool.k === 'hoe') {
+    if (!tTill(v)) { t[i] = mkTile(1, 0, -1, 0); burst(px, py, PAL.brown26, 8, false); farmChanged(); }
+    else if (c < 0) UI.toast('이미 갈아 둔 땅이에요 — 씨앗(4 ~ 6)을 심어요');
+  } else if (tool.k === 'can') {
+    if (!tTill(v)) UI.toast('먼저 괭이로 땅을 갈아요');
+    else if (!tWet(v)) { t[i] = v | 2; burst(px, py - 4, PAL.sky, 9, false); farmChanged(); }
+  } else if (tool.seed != null) {
+    const sd = tool.seed;
+    if (!tTill(v)) UI.toast('먼저 괭이로 땅을 갈아요');
+    else if (c >= 0) UI.toast('이미 ' + CROPS[c].n + '가 심겨 있어요');
+    else if (S.save.seeds[sd] <= 0) UI.toast(CROPS[sd].n + ' 씨앗이 없어요 — 마을 가게에서 사요');
+    else { t[i] = mkTile(1, tWet(v), sd, 0); S.save.seeds[sd]--; burst(px, py, PAL.yellow10, 5, false); farmChanged(); UI.hotbar(); }
+  }
+  return true;
+}
+function actFront() {
+  if (S.deco.on) return;
+  const [tx, ty] = cursorTile();
+  if (doTool(tx, ty)) return;
+  const a = nearestAct(); if (a) openAct(a.act);
+}
+
+// ---- 누르기 · 키 --------------------------------------------------------------
+function toWorld(ev) {
+  const r = cv.getBoundingClientRect();
+  return [((ev.clientX - r.left) * V.dpr + Math.round(V.camX * V.S)) / V.S, ((ev.clientY - r.top) * V.dpr + Math.round(V.camY * V.S)) / V.S];
+}
+function clickWorld(wx, wy) {
+  const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
+  if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty); return; }
+  if (S.scene === SC.f && inField(tx, ty)) {
+    if (reachTile(tx, ty)) { doTool(tx, ty); return; }
+    walkTo(around(tx, ty, 1, 1), { tile: [tx, ty] }); return;
+  }
+  const a = actAt(tx, ty);
+  if (a) { const [mx, my] = meTile(); if (actDist(a, mx, my) <= 1) openAct(a); else walkTo(around(a.x, a.y, a.w, a.h), { act: a }); return; }
+  if (!blocked(tx, ty)) walkTo([[tx, ty]]); else walkTo(around(tx, ty, 1, 1));
+}
+export function bindInput() {
+  cv.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return; cv.focus({ preventScroll: true }); S.ptrType = ev.pointerType; S.ptrT = performance.now();
+    const [wx, wy] = toWorld(ev); S.hover = { x: wx, y: wy }; clickWorld(wx, wy);
+  });
+  cv.addEventListener('pointermove', (ev) => { const [wx, wy] = toWorld(ev); S.hover = { x: wx, y: wy }; });
+  cv.addEventListener('pointerleave', () => (S.hover = null));
+  cv.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  addEventListener('keydown', (ev) => {
+    if (UI.modalOpen()) { if (ev.key === 'Escape') { ev.preventDefault(); UI.close(); } else if (ev.key === 'Tab') UI.trapTab(ev); return; }
+    if (typing()) return;
+    const tag = ev.target && ev.target.tagName;
+    if (tag === 'BUTTON' && (ev.code === 'Space' || ev.code === 'Enter')) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const k = ev.code;
+    if (MOVE[k]) { keys.add(k); ev.preventDefault(); }
+    else if (k === 'Space' || k === 'KeyE') { ev.preventDefault(); if (!ev.repeat) actFront(); }
+    else if (k === 'Enter') { ev.preventDefault(); $('#sayIn').focus(); }
+    else if (/^Digit[1-6]$/.test(k)) setTool(+k.slice(5) - 1);
+    else if (k === 'KeyR' && S.deco.hold) S.deco.hold.r ^= 1;
+    else if ((k === 'Delete' || k === 'Backspace') && S.deco.hold) { ev.preventDefault(); stow(); }
+    // 쓴 Esc 만 막는다 — 닫을 것이 없을 때의 Esc 는 바깥 틀이 받아 떠 있는 판을 닫는다
+    else if (k === 'Escape') { if (S.deco.hold) { ev.preventDefault(); cancelHold(); UI.deco(); } else if (S.deco.on) { ev.preventDefault(); setDeco(false); } }
+  });
+  addEventListener('keyup', (ev) => keys.delete(ev.code));
+  addEventListener('blur', () => keys.clear());
+  // 게임 안 입력은 부모에게 알린다(로그인 늘리기 입력으로 센다) — 5초에 한 번까지
+  const poke = () => { const t = performance.now(); if (t - S.actT < 5000) return; S.actT = t; bridgeCall(() => BRIDGE.activity()); };
+  for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, poke, { capture: true, passive: true });
+  new ResizeObserver(() => resize()).observe($('#stage'));
+  addEventListener('pagehide', () => { if (S.dirty) writeSave(); netClose(); });
+}
