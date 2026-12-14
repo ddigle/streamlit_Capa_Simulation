@@ -16,7 +16,7 @@ export type Screen = (typeof SCREENS)[number]
 export type Route =
   | { kind: 'screen'; screen: ScreenId; params: Readonly<Record<string, string>> }
   | { kind: 'module'; moduleId: string; slug: string; address: string }
-  // 커뮤니티 — 껍데기 목록 밖 바깥 틀 전용 화면(계약 0절 · 화면 표 links.gen.ts 에 없음).
+  // 커뮤니티 — 껍데기 목록 밖 바깥 틀 전용 화면(화면 표 links.gen.ts 에 없음).
   | { kind: 'community'; address: typeof COMMUNITY_TAB }
   | { kind: 'unknown'; address: string }
 

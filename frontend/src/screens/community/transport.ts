@@ -1,4 +1,4 @@
-// Purpose: 커뮤니티 손님 통로(계약 5절) — 웹소켓을 먼저 열고, 막히면 HTTP 폴링으로 물러서 그 화면 수명 동안 머문다. 다시 붙기는 늦춤 + 흔들림이다.
+// Purpose: 커뮤니티 손님 통로 — 웹소켓을 먼저 열고, 막히면 HTTP 폴링으로 물러서 그 화면 수명 동안 머문다. 다시 붙기는 늦춤 + 흔들림이다.
 // 물러서는 조건 넷: 거절(열리기 전 닫힘인데 상태 창구는 답함) · 5초 안에 열리지 않음 · 열린 뒤 5초 안에 welcome 없음 · 2분 안에 30초를 못 간 끊김 세 번.
 // 앞 셋은 한 번도 welcome 을 받지 못한 화면만 곧바로 물러선다 — 실시간이던 화면이 다시 붙다 걸리면(서버를 다시 띄우는 사이) 짧은 끊김 하나로
 // 세어 늦춤 다시 붙기로 가고, 그런 끊김이 2분 안에 셋이면 물러선다.
@@ -14,10 +14,10 @@ import { rawFetch } from '../../api/writeWatch.ts'
 import { SESSION } from '../../text/gen/session.ts'
 import { COMMUNITY_API } from './status.ts'
 
-/** 연결 표지(계약 5절) — live 실시간 · slow 느린 연결(폴링) · retry 다시 붙는 중 · moved 다른 창에서 들어옴 · full 꽉 참 · off 꺼짐. */
+/** 연결 표지 — live 실시간 · slow 느린 연결(폴링) · retry 다시 붙는 중 · moved 다른 창에서 들어왔어요 · full 마을이 꽉 찼어요 · off 꺼짐. */
 export type Status = 'live' | 'slow' | 'retry' | 'moved' | 'full' | 'off'
 export type Presence = Record<string, unknown>
-/** 허브가 찍은 사람 한 명(계약 3절 — loginid · 실명은 오지 않는다). */
+/** 허브가 찍은 사람 한 명(loginid · 실명은 오지 않는다 — api/community.py). */
 export type Peer = { peer: string; by: string; name: string; sid: number; presence: Presence }
 export type PeerDiff = { joined: Peer[]; updated: Peer[]; left: Peer[] }
 export type Refusal = { code: string; message: string | null }

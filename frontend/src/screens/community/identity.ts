@@ -5,7 +5,7 @@ import type { Me } from '../../api/client.ts'
 
 export const DEVICE_KEY = 'tbm.device.v1'
 export const NAME_KEY_PREFIX = 'tbm.name.v1:'
-/** 허브가 받는 기기 열쇠 꼴(계약 3절 — 16~64자 [A-Za-z0-9_-]). */
+/** 허브가 받는 기기 열쇠 꼴(허브 community_rules.device_key 와 같은 꼴 — 16~64자 [A-Za-z0-9_-]). */
 const DEVICE_SHAPE = /^[A-Za-z0-9_-]{16,64}$/
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>

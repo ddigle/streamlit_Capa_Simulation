@@ -1,4 +1,4 @@
-// Purpose: 시험 — 게임 다리 window.capaVillage(계약 6절: me · presence · onPeers · onConnection · onHidden · activity · rename · status)와 저장 열쇠(saveKey · 기기 열쇠 · 사람별 아이디).
+// Purpose: 시험 — 게임 다리 window.capaVillage(me · presence · onPeers · onConnection · onHidden · activity · rename · status)와 저장 열쇠(saveKey · 기기 열쇠 · 사람별 아이디).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MODULE_INPUT_EVENT } from '../../state/moduleEvents.ts'
 import { createVillageBridge, dropVillageBridge, installVillageBridge, type VillageDiff } from './bridge.ts'
@@ -62,7 +62,7 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-describe('다리 — 계약 6절', () => {
+describe('다리 — window.capaVillage 꼴', () => {
   it('me() 는 들어가기 전 null, 들어간 뒤 허브가 찍은 나 + saveKey(presence 는 싣지 않는다)', () => {
     const r = rig()
     expect(r.village.bridge.me()).toBeNull()
@@ -143,7 +143,7 @@ describe('다리 — 계약 6절', () => {
   })
 })
 
-describe('저장 열쇠 — 계약 5절', () => {
+describe('저장 열쇠 — saveKey · 사람별 아이디', () => {
   it('saveKey 는 SHA-256 앞 16자(소문자 16진)', async () => {
     // 빈 글의 SHA-256 은 e3b0c442 98fc1c14 … 로 알려져 있다.
     expect(await saveKeyOf('')).toBe('e3b0c44298fc1c14')

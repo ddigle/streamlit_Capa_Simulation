@@ -18,7 +18,7 @@ import { COMMUNITY_TEXT } from './texts.ts'
 import { CommunityTransport, type TransportDeps } from './transport.ts'
 import './community.css'
 
-/** 게임 문서 주소(계약 0절 — Vite 둘째 입구). */
+/** 게임 문서 주소(Vite 둘째 입구 frontend/village.html). */
 export const VILLAGE_PATH = appPath('/village.html')
 
 /** 들어가 이어진 아이디 — 이어지지 않았으면 null. */
@@ -156,7 +156,7 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
       {gameShown ? (
         // 게임은 같은 출처 문서이고 부모의 다리(window.capaVillage)를 읽어야 서서 sandbox 를 걸지 않는다 — allow-scripts 만 걸면 출처가 null 이
         // 되어 다리 · 웹소켓 출처 확인이 막히고, allow-same-origin 을 함께 두면 칸막이가 되지 않는다(모듈 창과 같은 판단). 남이 보낸 글은 게임이
-        // textContent · fillText 로만 그린다(계약 6절).
+        // textContent · fillText 로만 그린다(tests/test_village_game_files.py 가 지킨다).
         // oxlint-disable-next-line react/iframe-missing-sandbox
         <iframe
           ref={frame}

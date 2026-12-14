@@ -1,4 +1,4 @@
-// Purpose: 게임 문서 ↔ 화면 다리 window.capaVillage(계약 6절) — 화면이 게임 창(iframe)을 띄우기 전에 세우고, 커뮤니티 탭을 닫으면 바깥 틀이 걷는다.
+// Purpose: 게임 문서 ↔ 화면 다리 window.capaVillage(me · room · onHidden · activity · rename · status) — 화면이 게임 창(iframe)을 띄우기 전에 세우고, 커뮤니티 탭을 닫으면 바깥 틀이 걷는다.
 // 게임은 부팅 때 window.parent.capaVillage 를 한 번 읽어 쥔다 — 그래서 다리 물건은 화면 수명 동안 하나이고, 통로(transport)에 일을 넘긴다.
 // 게임이 부르는 것은 던지지 않는다(presence 실패 · 듣는 쪽 오류는 삼킨다). 게임 안 입력은 이 문서에 닿지 않아 activity() 를 모듈 창 입력 다리와
 // 같은 사건(MODULE_INPUT_EVENT)으로 알린다 — 바깥 틀 로그인 늘리기가 사람 입력으로 센다.
