@@ -521,15 +521,20 @@ describe('로그인 끝 · 계정 바뀜', () => {
     await tick(0)
     expect([b.transport.getState().status, b.offed.mock.calls.length, b.loginEnded.mock.calls.length]).toEqual(['off', 1, 0])
 
+    // 허브의 말 없음 닫기(얼었다 깨어난 탭) — 상태 창구가 켜짐이면 로그인 끝 · 꺼짐 없이 「다시 붙는 중」 뒤 새 웹소켓으로 실시간.
     const c = rig()
     c.transport.enter('감자')
     welcome(c.last())
     await tick(40_000)
     c.last().drop(1008)
     await tick(0)
+    expect(c.posts('status')).toHaveLength(1)
+    expect(c.transport.getState()).toMatchObject({ status: 'retry', connected: false, ended: false, fellback: false })
     await tick(1000)
     expect(c.sockets).toHaveLength(2)
-    expect(c.transport.getState().fellback).toBe(false)
+    welcome(c.last())
+    expect(c.transport.getState()).toMatchObject({ status: 'live', connected: true, ended: false, fellback: false })
+    expect([c.loginEnded.mock.calls.length, c.offed.mock.calls.length, c.accountChanged.mock.calls.length]).toEqual([0, 0, 0])
   })
 
   it('409 계정 바뀜은 바깥 틀 멈춤 판 길로', async () => {
