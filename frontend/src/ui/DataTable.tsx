@@ -419,10 +419,15 @@ export function DataTable(props: {
   rowLinkLabel?: (row: number) => string
   /**
    * 페이지째 구르는 보는 화면의 내용 높이 표 — 머리 줄이 화면 칸 굴림에 맞춰 탭 줄 밑에 붙는다(ui/pageHead · UI-DAT-13 가칭 · 보드 답 D3-FIT
-   * 줄 3). 가로로 넘치는 표는 표 위에 손수 가로 손잡이(붙박이 줄 — 세로 휠은 페이지로)를 세우고 머리 줄은 그 밑에 붙는다(넘치지 않는 표는
-   * 손잡이 없이 머리 줄만 — 보드 답 MA-FIT 줄 2). 높이 상한 표 · 전체 화면은 지금처럼 제 그릇 안에서 붙는다(켜도 쓰지 않음).
+   * 줄 3). 높이 상한 표 · 전체 화면은 지금처럼 제 그릇 안에서 붙는다(켜도 쓰지 않음).
    */
   pageHead?: boolean
+  /**
+   * pageHead 와 함께 — 가로로 넘치면 표 위에 손수 가로 손잡이(붙박이 줄 — 세로 휠은 페이지로, 표 바닥 기본 막대는 숨김)를 세우고 머리 줄은
+   * 그 밑에 붙는다(가용설비 Summary 표 — 보드 답 MA-FIT 줄 9). 켜지 않은 표(Static Capa 두 표 · 원천 품질)는 넘쳐도 손잡이 없이 머리 줄만
+   * (MA-FIT 줄 2 맞음 꼴 그대로).
+   */
+  pageBar?: boolean
 }) {
   const { screen, name, table } = props
   // 줄 링크 속성(원래 줄 차례로) — 돌아올 자리 열쇠 · 갈 곳(표 덩이 links, 없으면 줄 이름 — state/returnFocus).
@@ -534,11 +539,12 @@ export function DataTable(props: {
   const pageRows = usePageRows(scroller, virtual && !ownScroll, headPx, rowPx)
   const pageHead = Boolean(props.pageHead) && !ownScroll
   usePageHead(pageHead ? scroller : NO_BOX, ':scope > table > thead', [pageHead])
-  // 페이지째 구르는 표가 가로로 넘치는가 — 넘치면 표 위 손잡이(붙박이 줄)를 세운다(표 바닥 기본 막대는 숨김).
+  // 손잡이를 켠 페이지째 구르는 표(pageBar)가 가로로 넘치는가 — 넘치면 표 위 손잡이(붙박이 줄)를 세운다(표 바닥 기본 막대는 숨김).
+  const barOn = pageHead && Boolean(props.pageBar)
   const [wide, setWide] = useState(false)
   useLayoutEffect(() => {
     const element = scroller.current
-    if (!pageHead || !element) return
+    if (!barOn || !element) return
     const measure = () => setWide(element.scrollWidth > element.clientWidth + 1)
     measure()
     if (typeof ResizeObserver === 'undefined') return
@@ -546,8 +552,8 @@ export function DataTable(props: {
     observer.observe(element)
     if (tableRef.current) observer.observe(tableRef.current)
     return () => observer.disconnect()
-  }, [pageHead])
-  const pageBar = pageHead && wide
+  }, [barOn])
+  const pageBar = barOn && wide
   // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
   const slice = !virtual
     ? { start: 0, end: order.length }
