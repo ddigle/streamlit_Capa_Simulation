@@ -122,6 +122,17 @@ export function columnShares(basePx: readonly number[], boxWidth: number, grow?:
   return basePx.map((width, index) => ((width + ((grow?.[index] ?? true) ? extra : 0)) / filled) * 100)
 }
 
+/** 줄이는 칸 하나(보드 답 NB-FIT-STATIC 다): 기준 폭 합(`lead` — 색인 칸 몫 포함)이 표 칸 안 폭보다 넓으면 `at` 칸 기준 폭만 모자란 만큼
+ *  줄인다 — 바닥 `floorPx` 아래로는 줄이지 않고(그래도 넘치면 지금처럼 표 안에서 가로로 민다), 다른 칸 기준 폭은 그대로다. 칸 안 폭을
+ *  아직 재지 못했거나(0) 넉넉하면, 또는 그 칸이 없으면(`at` < 0 · 숨긴 칸 0) 기준 폭 그대로다. */
+export function fitColumnPx(basePx: readonly number[], boxWidth: number, at: number, floorPx: number, lead = 0): number[] {
+  const width = basePx[at] ?? 0
+  const total = basePx.reduce((sum, px) => sum + px, 0) + lead
+  if (at < 0 || !width || boxWidth <= 0 || total <= boxWidth) return [...basePx]
+  const give = Math.min(total - boxWidth, Math.max(0, width - floorPx))
+  return basePx.map((px, index) => (index === at ? px - give : px))
+}
+
 /** 자동 폭(glide — 칸 설정 없는 st.dataframe 칸): 머리 · 칸 글 폭 가운데 가장 넓은 것 + 칸 안 여백 0.5rem 둘,
  *  최소 3.125rem · 최대 31.25rem(뿌리 14px — 44 · 438px). */
 export const AUTO_PAD_PX = 14

@@ -20,7 +20,7 @@ import { pageHeadCover, revealBand, usePageHead } from './pageHead.ts'
 import { Markdown } from './Markdown.tsx'
 import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
 import { TipBubble, Tipped, useTip } from './Tip.tsx'
-import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, indexCells, nextSort, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
+import { barFill, columnShares, fitColumnPx, glideAutoPx, glideSampleRows, INDEX_COLUMN, indexCells, nextSort, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
 const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — static_capa 표 높이 시험)
@@ -429,6 +429,12 @@ export function DataTable(props: {
    * (MA-FIT 줄 2 맞음 꼴 그대로).
    */
   pageBar?: boolean
+  /**
+   * 가로로 넘치면 이 칸(이름)만 바닥(Streamlit 칸 갈래 폭 — `floor`)까지 줄여 표 칸 폭에 맞춘다 — 다른 칸 기준 폭은 그대로, 줄인 칸 글은
+   * 그 칸에서만 잘리고 바닥까지 줄여도 넘치면 지금처럼 표 안에서 가로로 민다(보드 답 NB-FIT-STATIC 다 — Static Capa 두 표의 「공정」).
+   * 주지 않은 표는 지금 그대로.
+   */
+  fitColumn?: { name: string; floor: keyof typeof WIDTH_PX }
 }) {
   const { screen, name, table } = props
   // 줄 링크 속성(원래 줄 차례로) — 돌아올 자리 열쇠 · 갈 곳(표 덩이 links, 없으면 줄 이름 — state/returnFocus).
@@ -669,8 +675,16 @@ export function DataTable(props: {
   // 색인 칸(켠 동안)은 맨 앞에 잰 폭 그대로 서고, 붙박이 칸처럼 남는 폭을 받지 않는다(glide 색인 · 붙박이 칸은 늘지 않는다 — 지금 잰
   // 색인 폭 약 45px · Qual 「호기」 80px).
   const shownIndex = table.columns.flatMap((_, index) => (off.has(index) ? [] : [index]))
-  const basePx = table.columns.map((item, index) => (off.has(index) ? 0 : columnPx(item, measured[index])))
   const indexPx = indexShown ? indexWidth : 0
+  // 줄이는 칸(fitColumn)을 준 표는 넘칠 때 그 칸 기준 폭만 바닥까지 줄인다 — 아래 셈(헛 막대 · 같은 몫 나눔)은 줄인 기준 폭으로 그대로 간다.
+  const fitAt = props.fitColumn ? table.columns.findIndex((column) => column.name === props.fitColumn?.name) : -1
+  const basePx = fitColumnPx(
+    table.columns.map((item, index) => (off.has(index) ? 0 : columnPx(item, measured[index]))),
+    boxWidth,
+    fitAt,
+    props.fitColumn ? WIDTH_PX[props.fitColumn.floor] : 0,
+    indexPx,
+  )
   const baseWidth = basePx.reduce((sum, width) => sum + width, 0) + indexPx
   // 막대만 서는 가로 넘침(칸 기준 폭 합이 표 칸 안 폭보다 SQUEEZE_PX 이하로 넓음 — 오른쪽 칸 300px 에 75px 칸 넷이면 테두리 몫 2px)은
   // 표를 칸 안 폭에 맞춰 칸마다 같은 비로 조금 줄인다(헛 막대 — UI-PRF-03). 더 넓으면 그대로 가로로 민다.
