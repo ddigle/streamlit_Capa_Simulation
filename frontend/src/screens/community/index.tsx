@@ -56,6 +56,7 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
   const frame = useRef<HTMLIFrameElement>(null)
   // 앞 그림에서 게임 창이 서 있었고 폼 · 가운데 판이 그 앞을 막았나 — 막음이 걷히면 초점을 게임으로 돌린다.
   const lastBlock = useRef({ shown: false, blocked: false })
+  const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!me) return undefined
@@ -125,12 +126,15 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
   useEffect(() => {
     const was = lastBlock.current
     lastBlock.current = { shown: gameShown, blocked }
-    if (was.shown && was.blocked && gameShown && !blocked) focusFrame(frame.current)
+    if (!(was.shown && was.blocked && gameShown && !blocked)) return
+    // 초점이 이 화면 안(걷힌 폼 · 판)이나 빈 곳일 때만 게임 창으로 — 꽉 참이 저절로 풀리는 동안 사람이 연 바깥 판(Alarm 등)의 초점을 빼앗지 않는다.
+    const active = document.activeElement
+    if (active === null || active === document.body || root.current?.contains(active)) focusFrame(frame.current)
   }, [gameShown, blocked])
 
   if (!identity) return <StateBox state="loading" />
   return (
-    <div className="cm-root" data-testid="community-screen">
+    <div ref={root} className="cm-root" data-testid="community-screen">
       {formOpen ? (
         <IdForm
           key={renameOpen ? 'rename' : 'enter'}

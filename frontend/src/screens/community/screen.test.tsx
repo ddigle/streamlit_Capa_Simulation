@@ -323,6 +323,46 @@ describe('커뮤니티 화면', () => {
     expect(focused).toHaveBeenCalledTimes(2)
   })
 
+  it('꽉 참이 저절로 풀릴 때 초점이 바깥 판(이 화면 밖)에 있으면 게임 창으로 옮기지 않는다 — 화면 안이나 빈 곳이면 옮긴다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const timers: { run: () => void; ms: number }[] = []
+    mount(sockets, false, {
+      setTimer: (run, ms) => timers.push({ run, ms }),
+      clearTimer: () => undefined,
+    })
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
+    const focused = fakeFrameWindow()
+    /** 꽉 참 거절 뒤 가장 긴 늦춤(다시 묻기)을 돌려 새 소켓을 받는다. */
+    const fullThenRelease = (socket: FakeSocket) => {
+      const from = timers.length
+      act(() => socket.receive({ t: 'refuse', code: 'full', message: '' }))
+      expect(frame.hasAttribute('inert')).toBe(true)
+      const later = timers.slice(from).sort((a, b) => b.ms - a.ms)[0]
+      act(() => later?.run())
+    }
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    try {
+      fullThenRelease(sockets[0] as FakeSocket)
+      outside.focus()
+      await waitFor(() => expect(sockets).toHaveLength(2))
+      welcome(sockets[1] as FakeSocket, '감자')
+      expect(frame.hasAttribute('inert')).toBe(false)
+      expect(document.activeElement).toBe(outside)
+      expect(focused).not.toHaveBeenCalled()
+      fullThenRelease(sockets[1] as FakeSocket)
+      outside.blur()
+      await waitFor(() => expect(sockets).toHaveLength(3))
+      welcome(sockets[2] as FakeSocket, '감자')
+      expect(focused).toHaveBeenCalledTimes(1)
+    } finally {
+      outside.remove()
+    }
+  })
+
   it('다른 창 판이 서면 게임 창은 입력을 받지 않고(inert) 초점은 판의 단추로 — 다시 들어가면 게임 창으로', async () => {
     window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
     const sockets: FakeSocket[] = []

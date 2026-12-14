@@ -61,7 +61,8 @@ export async function fetchCommunityStatus(fetcher: typeof fetch = rawFetch()): 
 }
 
 /** 바깥 틀이 한 번 묻고 오래 둔다(끄개는 서버를 다시 띄울 때만 바뀐다 — 통로가 「꺼짐」 을 받으면 다시 묻는다). 답하지 못함은 늦춰 다시 묻고,
- *  그래도 오류로 남으면 창이 다시 초점을 받을 때 묻는다(주기 타이머는 두지 않는다). */
+ *  그래도 오류로 남으면 탭이 다시 보일 때 묻는다(질의 라이브러리의 「초점」 은 visibilitychange 만 듣는다 — 다른 앱에서 돌아오는 창 focus 에는
+ *  묻지 않음. 주기 타이머는 두지 않는다). */
 export function useCommunityStatus() {
   return useQuery({
     queryKey: STATUS_QUERY_KEY,
