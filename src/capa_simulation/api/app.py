@@ -11,9 +11,10 @@
   `api.md` 11-1 의 오류 객체 꼴(`{error: {code, alarm, level, text, …}}`)로 맞출지는 창구 계약
   틀(N2)에서 정한다(가정). 공식버전 없음은 거절이 아니라 장면이다(`calc_entry.NoRevision`).
 - 모든 응답에 `Cache-Control: no-store` · `X-Content-Type-Options: nosniff` · `X-Capa-Api: 1` 을
-  단다(머리가 이미 있으면 덮지 않는다 — 예외는 Space 편집기 등록 js
-  `GET /space/editor/module/<지문>.js` 하나로, 지문이 든 주소라 제
-  `Cache-Control: public, max-age=31536000, immutable` 을 지킨다).
+  단다(머리가 이미 있으면 덮지 않는다 — 예외는 지문이 든 주소의 등록 js 모듈로, 제
+  `Cache-Control: … max-age=31536000, immutable` 을 지킨다. Space 편집기
+  `GET /space/editor/module/<지문>.js` · 입장 화면 모듈은 `public`, Admin 잠금 뒤의 운영 탐침
+  `GET /admin/ops-probe/module/<지문>.js` 는 `private`).
   판 머리가 없거나 JSON 이 아니면 새 화면은 「서버가 바뀌었다」 로 읽는다(되돌린 날 Streamlit
   이 모르는 GET 에 `index.html` 을 내는 자리).
 - 저장소 · 계산에 닿는 처리기는 **동기 `def`** 로 짓는다 — 스레드 풀 일꾼 하나가 처음부터 끝까지

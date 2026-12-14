@@ -244,6 +244,8 @@ def test_the_module_is_the_current_runner_plus_one_export(folder: Path, tmp_path
     answer = http(app, "GET", V + path)
     assert answer.status == 200
     assert (answer.header("content-type") or "").startswith("text/javascript")
+    # Admin 잠금 뒤 응답이라 앞단 공유 캐시가 두지 않는다(지문 주소라 브라우저에는 오래).
+    assert answer.header("cache-control") == "private, max-age=31536000, immutable"
     text = answer.body.decode("utf-8")
     assert text.startswith(ops_probe_panel._JS)
     assert text.count("export default function") == 1

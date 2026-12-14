@@ -22,7 +22,8 @@ Streamlit 을 들인다 — 기동 길에는 들이지 않는다). 지금 앱 �
 - **`GET /admin/ops-probe/module/<지문>.js`**: 브라우저 재기 — 지금 펼침의 등록 js(`_JS` — 판정 ·
   재기 · 그리기 그대로)에 전달 묶음용 낱말 내보내기(`handoffTokens` — 이 탭의 재기 결과를 한 줄
   낱말 넷으로) 하나를 덧붙인 글. 같은 출처 모듈이라 CSP `'self'` 를 지난다(입장 화면 섬과 같은
-  길). 값이 아니라 코드라 Admin 잠금만 본다.
+  길). 값이 아니라 코드라 Admin 잠금만 본다. 지문 주소라 오래 두되 잠금 뒤 응답이라 브라우저만
+  둔다(`private` — 앞단 공유 캐시가 잠금을 지나지 않은 요청에 내주지 않게).
 - **전달 묶음**: `probe_line` — 화면이 보낸 낱말 넷(끊김 · 머리 · 유예 · 겹침)을 허용 꼴로 거른 뒤
   서버의 지금 「검사」 칸 · 이미지 조각과 이어 지금 「한 줄 복사」 와 같은 꼴 한 줄로 다시 짓는다.
   `bundle_lines` — 관측 · 이미지 · (경로, UA 꼴) 묶음 · 기다림 기록(보낸 곳 · UA 원문 · 머리 값은
@@ -45,7 +46,7 @@ from starlette.routing import BaseRoute, Route
 VIEW: Final = "admin_area"
 BLOCK: Final = f"{VIEW}/ops_probe"
 TITLE: Final = "운영 탐침"
-MODULE_CACHE_CONTROL: Final = "public, max-age=31536000, immutable"
+MODULE_CACHE_CONTROL: Final = "private, max-age=31536000, immutable"
 # 전달 묶음 칸에 싣는 (경로, UA 꼴) 묶음 · 기다림 기록 수(많이 온 · 새것 차례).
 BUNDLE_GROUPS: Final = 10
 BUNDLE_WAITS: Final = 5
