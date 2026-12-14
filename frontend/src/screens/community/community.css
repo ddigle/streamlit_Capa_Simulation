@@ -1,4 +1,4 @@
-/* 커뮤니티 — 화면 칸을 꽉 채운다(게임 창 · 겹친 표지의 자리 — 모듈 창과 같은 꼴). 아이디 폼은 화면 칸 여백 그대로 맨 위 첫 입력 줄. */
+/* 커뮤니티 — 화면 칸을 꽉 채운다(게임 창 · 가운데 판의 자리 — 모듈 창과 같은 꼴). 아이디 폼은 화면 칸 여백 그대로 맨 위 첫 입력 줄. */
 .cm-root {
   position: absolute;
   inset: 0;
@@ -29,36 +29,6 @@
 }
 .cm-frame[hidden] {
   display: none;
-}
-/* 연결 표지 — 창 오른쪽 위에 겹친다(높이를 먹지 않음 · 누름은 아래 게임으로). */
-.cm-mark {
-  position: absolute;
-  top: 8px;
-  right: 12px;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 10px;
-  border: 1px solid var(--capa-border);
-  border-radius: 999px;
-  background: var(--capa-surface);
-  color: var(--capa-text-muted);
-  font-size: var(--st-font-sizes-sm);
-  line-height: 1.6;
-  pointer-events: none;
-}
-.cm-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--capa-text-muted);
-}
-.cm-mark[data-status='live'] .cm-dot {
-  background: var(--capa-status-secure);
-}
-.cm-mark[data-status='slow'] .cm-dot {
-  background: var(--capa-status-warning);
 }
 /* 다른 창에서 들어옴 · 꽉 참 — 창 가운데 판. */
 .cm-hold {

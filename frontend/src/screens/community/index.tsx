@@ -102,13 +102,14 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
   // 허브 글이 먼저, 비었으면 갈래 글.
   const refusal = state.refusal ? state.refusal.message || COMMUNITY_TEXT.refusal[state.refusal.code] || null : null
   const gameShown = state.me !== null
-  // 표지는 처음 들어간 뒤부터(처음 붙는 동안은 빈 자리) — 다른 창 · 꽉 참 판은 그 전에도.
+  // 다른 창 · 꽉 참은 가운데 판. 실시간 · 느린 연결 · 다시 붙는 중은 게임 창 머리 띠가 다리의 status() 로 그린다 — 화면이 그 위에 표지를
+  // 또 겹치면 게임 머리 단추를 가린다.
   const marked =
     state.name !== null &&
     state.refusal === null &&
     !renameOpen &&
     !state.ended &&
-    (gameShown || state.status === 'moved' || state.status === 'full')
+    (state.status === 'moved' || state.status === 'full')
   return (
     <div className="cm-root" data-testid="community-screen">
       {formOpen ? (

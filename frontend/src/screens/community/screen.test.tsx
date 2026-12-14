@@ -101,7 +101,7 @@ afterEach(() => {
 })
 
 describe('커뮤니티 화면', () => {
-  it('저장된 아이디가 없으면 폼 — 다리는 먼저 서고, 들어가면 게임 창 · 실시간 표지 · 아이디 저장', async () => {
+  it('저장된 아이디가 없으면 폼 — 다리는 먼저 서고, 들어가면 게임 창만(실시간은 게임 머리가 status() 로) · 아이디 저장', async () => {
     const sockets: FakeSocket[] = []
     const view = mount(sockets)
     const field = (await screen.findByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)) as HTMLInputElement
@@ -121,7 +121,9 @@ describe('커뮤니티 화면', () => {
     expect(frame.title).toBe(COMMUNITY_TEXT.frameTitle)
     expect(frame.hidden).toBe(false)
     expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
-    expect(view.container.querySelector('.cm-mark')?.textContent).toBe(COMMUNITY_TEXT.status.live)
+    expect(window.capaVillage?.status()).toBe('live')
+    // 게임 머리 단추를 가리지 않게 화면은 게임 창 위에 아무것도 겹치지 않는다.
+    expect([...(view.container.querySelector('.cm-root')?.children ?? [])].map((node) => node.tagName)).toEqual(['IFRAME'])
     expect(window.localStorage.getItem(`${NAME_KEY_PREFIX}${await saveKey()}`)).toBe('감자')
     expect(window.capaVillage?.me()).toMatchObject({ name: '감자', saveKey: await saveKey() })
   })
@@ -138,7 +140,7 @@ describe('커뮤니티 화면', () => {
     expect(field.value).toBe('감자')
     expect(view.container.querySelector('.stl-notice[data-kind="error"]')?.textContent).toContain('이미 쓰는 아이디예요')
     expect(view.container.querySelector('iframe')).toBeNull()
-    expect(view.container.querySelector('.cm-mark')).toBeNull()
+    expect(view.container.querySelector('.cm-hold')).toBeNull()
   })
 
   it('숨으면(<Activity hidden>) 통로를 닫고 게임에 숨김을 알리며, 다시 보이면 그 아이디로 조용히 다시 들어간다', async () => {
@@ -178,7 +180,7 @@ describe('커뮤니티 화면', () => {
     sockets[0]?.receive({ t: 'moved' })
     const hold = view.container.querySelector('.cm-hold')
     expect(hold?.textContent).toContain(COMMUNITY_TEXT.status.moved)
-    expect(view.container.querySelector('.cm-mark')).toBeNull()
+    expect(window.capaVillage?.status()).toBe('moved')
     fireEvent.click(screen.getByRole('button', { name: COMMUNITY_TEXT.back }))
     expect(sockets).toHaveLength(2)
     welcome(sockets[1] as FakeSocket, '감자')
@@ -221,7 +223,8 @@ describe('커뮤니티 화면', () => {
     act(() => sockets[1]?.onclose?.({ code: 1006 }))
     expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
     expect((screen.getByTestId('community-frame') as HTMLIFrameElement).hidden).toBe(false)
-    expect(view.container.querySelector('.cm-mark')?.textContent).toBe(COMMUNITY_TEXT.status.retry)
+    expect(window.capaVillage?.status()).toBe('retry')
+    expect(view.container.querySelector('.cm-hold')).toBeNull()
     view.hide(true)
     view.hide(false)
     expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()

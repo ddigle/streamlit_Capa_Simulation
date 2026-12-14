@@ -1,5 +1,4 @@
-// Purpose: 커뮤니티 화면 글 — 아이디 칸 · 단추 · 연결 표지 · 아이디 거절 물러섬 글(서버가 글을 주면 그 글이 먼저다).
-import type { Status } from './transport.ts'
+// Purpose: 커뮤니티 화면 글 — 아이디 칸 · 단추 · 가운데 판(다른 창 · 꽉 참) · 아이디 거절 물러섬 글(서버가 글을 주면 그 글이 먼저다).
 
 export const COMMUNITY_TEXT = {
   /** 게임 창 이름(읽기 도구) — 게임 이름. */
@@ -10,14 +9,11 @@ export const COMMUNITY_TEXT = {
   enter: '들어가기',
   cancel: '취소',
   back: '이 창으로 다시 들어오기',
+  /** 가운데 판 — 실시간 · 느린 연결 · 다시 붙는 중은 게임 창 머리 띠가 제 글로 그린다. */
   status: {
-    live: '실시간',
-    slow: '느린 연결',
-    retry: '다시 붙는 중',
     moved: '다른 창에서 들어왔어요',
     full: '마을이 꽉 찼어요',
-    off: '',
-  } satisfies Record<Status, string>,
+  },
   /** 허브 거절 글이 비었을 때만. */
   refusal: {
     name_invalid: '쓸 수 없는 아이디예요',
