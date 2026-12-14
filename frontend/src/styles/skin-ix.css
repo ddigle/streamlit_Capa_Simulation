@@ -78,8 +78,10 @@
   --capa-side-max-share: var(--t-side-max-share);
   --capa-side-pad: var(--t-side-pad);
   --capa-split-right-max: var(--t-side-max-share);
-  /* 치수 — 팝업 폭 단계(보드 MA-NUM ④ 가): 480 · 720 · 1120(아주 큰 것은 창 폭 95% — 공용 팝업 full). 팝업 안쪽 14 는 그대로. */
+  /* 치수 — 팝업 폭 단계(보드 MA-NUM ④ 가): 480 · 720 · 1120(아주 큰 것은 창 폭 95% — 공용 팝업 full). 팝업 안쪽 14 는 그대로. 손 팝업 small 꼴
+     (지금 500)도 sm 480. */
   --capa-dialog-w-small: var(--t-dialog-w-sm);
+  --capa-dialog-w-form: var(--t-dialog-w-sm);
   --capa-dialog-w-medium: var(--t-dialog-w-md);
   --capa-dialog-w-large: var(--t-dialog-w-lg);
   /* 치수 — 좌우 여백(보드 MA-MARGIN): 사이드바 폭 272. */

@@ -315,6 +315,7 @@ _BOARD_BRIDGES = {
     "--capa-dialog-w-small": "var(--t-dialog-w-sm)",
     "--capa-dialog-w-medium": "var(--t-dialog-w-md)",
     "--capa-dialog-w-large": "var(--t-dialog-w-lg)",
+    "--capa-dialog-w-form": "var(--t-dialog-w-sm)",
 }
 # 같은 보드 답의 수치 — 원천 바탕(base).
 _BOARD_BASE = {

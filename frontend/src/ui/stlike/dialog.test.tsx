@@ -1,4 +1,4 @@
-// Purpose: 시험 — st.dialog 꼴 팝업(stlike Dialog)의 폭이 단계 이름(--capa-dialog-w-*)을 읽고, 틀에는 지금 st.dialog 잰 값(small 437.5 · medium 750 · large 1120), 테마 층은 iX 단계(480 · 720 · 1120)에 잇는다 · 좁은 창 양옆 14px.
+// Purpose: 시험 — st.dialog 꼴 팝업(stlike Dialog)의 폭이 단계 이름(--capa-dialog-w-*)을 읽고, 틀에는 지금 st.dialog 잰 값(small 437.5 · medium 750 · large 1120), 테마 층은 iX 단계(480 · 720 · 1120)에 잇는다 · 좁은 창 양옆 14px · 손 팝업 small 꼴(지금 500)도 한 이름.
 import { describe, expect, it } from 'vitest'
 import { dialogWidth, DIALOG_WIDTH } from './stlike.tsx'
 
@@ -31,5 +31,22 @@ describe('st.dialog 꼴 팝업 폭', () => {
       '1120px',
       '95vw',
     ])
+  })
+
+  it('손 팝업 small 꼴 넷(지금 500 — HOME 공정 필터 · 표준 목표 small · 생산 계획 st.dialog 기본 · Admin 기본)은 한 이름을 읽어 테마 층이 sm 480 에 잇는다(검토 R5)', () => {
+    expect(value(read('styles/shell.css'), '--capa-dialog-w-form')).toBe('500px')
+    expect(value(read('styles/skin-ix.css'), '--capa-dialog-w-form')).toBe('var(--t-dialog-w-sm)')
+    const sites = [
+      ['screens/home/home.css', ".capa-home-dialog[data-size='small']"],
+      ['screens/standard_target_capa/standard_target.css', ".stc-dialog[data-size='small']"],
+      ['screens/load_conversion/load_conversion.css', '.capa-st-dialog'],
+      ['screens/admin_area/admin.css', '.adm-dialog'],
+    ] as const
+    for (const [path, selector] of sites) {
+      const css = read(path).replace(/\/\*[\s\S]*?\*\//g, '')
+      const body = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((match) => (match[1] ?? '').trim() === selector)?.[2] ?? ''
+      expect(value(body, 'width'), path).toBe('min(var(--capa-dialog-w-form), calc(100vw - 32px))')
+      expect(css, path).not.toMatch(/min\(500px/)
+    }
   })
 })

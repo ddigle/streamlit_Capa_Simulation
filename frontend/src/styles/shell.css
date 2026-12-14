@@ -23,6 +23,8 @@
   --capa-dialog-w-small: 437.5px;
   --capa-dialog-w-medium: 750px;
   --capa-dialog-w-large: 1120px;
+  /* 손 팝업 small 꼴 — 지금 st.dialog 기본 500px(HOME 공정 필터 · 표준 목표 small · 생산 계획 st.dialog 기본 · Admin 기본 팝업). */
+  --capa-dialog-w-form: 500px;
   /* 본문 좌우 여백 — 화면 칸 · 탭 줄은 지금 본문 칸(stMainBlockContainer) 1.25rem, 머리 띠는 지금 툴바 20px. */
   --shell-main-pad-x: 1.25rem;
   --shell-band-pad-x: 20px;

@@ -544,7 +544,7 @@
   color: var(--capa-text);
 }
 .stc-dialog[data-size='small'] {
-  width: min(500px, calc(100vw - 32px));
+  width: min(var(--capa-dialog-w-form), calc(100vw - 32px));
 }
 .stc-dialog::backdrop {
   background: var(--capa-nav-shadow);
