@@ -180,6 +180,29 @@ describe('상세 B/N 접기', () => {
     expect(rule('.capa-home-bn-fold-pair')).toContain('z-index: 1;')
   })
 
+  it('접힘 동안 읽기 도구에 드는 같은 이름 그림은 하나 — 짝 밑에 가려진 받은 그림만 숨기고(키보드 칸 판은 그대로), 펼치면 풀린다', () => {
+    const exposed = (container: HTMLElement, side: string) =>
+      [...container.querySelectorAll(`figure[aria-label="${SECTIONS.bottleneck} ${side}"]`)].filter((figure) => !figure.closest('[aria-hidden="true"]'))
+    const view = board()
+    for (const side of ['라벨', '월']) {
+      const [shown] = exposed(view.container, side)
+      expect(exposed(view.container, side)).toHaveLength(1)
+      expect(shown!.closest('.capa-home-bn-fold-pair')).not.toBeNull()
+    }
+    expect(view.container.querySelectorAll(`figure[aria-label="${SECTIONS.bottleneck} 월"]`)).toHaveLength(2)
+    const grid = view.container.querySelector('[data-key=home_bn_keys]') as HTMLElement
+    expect(grid.closest('[aria-hidden]')).toBeNull()
+    fireEvent.click(unfoldKey(view.container))
+    for (const side of ['라벨', '월']) expect(exposed(view.container, side)).toHaveLength(1)
+    expect(view.container.querySelector('figure[aria-hidden]')).toBeNull()
+    fireEvent.click(unfoldKey(view.container))
+    expect(view.container.querySelectorAll('figure[aria-hidden="true"]')).toHaveLength(2)
+    view.unmount()
+    // 짝 덩이가 없는 응답(옛 응답)은 받은 그림이 보이는 그림이라 숨기지 않는다.
+    const old = board({ marks: MARKS, sections: SECTIONS, 'bottleneck.fold': FOLD })
+    expect(old.container.querySelector('figure[aria-hidden]')).toBeNull()
+  })
+
   it('짝 줄 단추로 펼치고 접는다 — 펼침은 화면 값으로 기억하고(다시 그려도 펼친 채), 두 칸 자식 수는 같다', () => {
     const view = board()
     const key = unfoldKey(view.container)
