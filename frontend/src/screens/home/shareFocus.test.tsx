@@ -106,13 +106,14 @@ describe('범례 따라 보기 단추', () => {
     }
   })
 
-  it('누름(Enter · Space 와 같음) → 그 제품만 남은 덩이, 다시 누름 → 받은 덩이 객체 그대로', () => {
+  it('누름(초점이 서는 type=button — Enter · Space 키 누름은 브라우저 기본 동작) → 그 제품만 남은 덩이, 다시 누름 → 받은 덩이 객체 그대로', () => {
     const view = render(<ShareFocus legend={LEGEND} />)
     const hook = renderHook(() => useShareFocused(FIGURE, LEGEND))
     expect(hook.result.current).toBe(FIGURE)
     const second = keys(view.container)[1] as HTMLButtonElement
     second.focus()
     expect(document.activeElement).toBe(second)
+    expect(second.type).toBe('button')
     fireEvent.click(second)
     expect(second.getAttribute('aria-pressed')).toBe('true')
     hook.rerender()
