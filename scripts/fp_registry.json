@@ -2100,7 +2100,7 @@
        "required_equipment_filter_Area_Name"
       ]
      },
-     "producer": "「표 조건」 카드 고른 값(상세 토글 · 분류 칸 거름 Area — 이름표 · 보이는 값) ↔ React card detail.value · filters[0](Area_Name — 상세를 끈 첫 화면의 유일한 카드 거름) selected(F7 — 카드 덩이 calculation_result@소요대수/card 는 카드 이름 · 필터 초기화만 견줌). 상세를 켠 회차의 다른 거름 칸은 첫 화면에 없다",
+     "producer": "「표 조건」 카드 고른 값(상세 토글 · 분류 칸 거름 Area — 이름표 · 보이는 값) ↔ React card detail.value · filters[0](Area_Name — 상세를 끈 첫 화면의 유일한 카드 거름) selected(F7 — 카드 덩이 calculation_result@소요대수/card 는 카드 이름 · 거름 걷기 단추 글만 견줌 — 지금 앱 「필터 초기화」 · 새 화면 「필터 지우기」, docs/react/fp_declared.json 선언). 상세를 켠 회차의 다른 거름 칸은 첫 화면에 없다",
      "api": {
       "view": "calculation-result/required",
       "block": "calculation_result@소요대수/card",
