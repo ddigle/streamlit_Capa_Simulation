@@ -1,0 +1,365 @@
+// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 화면 자리 · 바닥 칠 돌림 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+import { TOKENS } from '../tokens/gen/tokens.ts'
+import { EYE_M, ORBIT_DISTANCE_FACTOR, ORBIT_PITCH_RAD, WALL_THICK_M } from './dims.ts'
+import {
+  atlasCell,
+  edgeColor,
+  fitFontPx,
+  gridTilePx,
+  labelAtlasPlan,
+  luminance,
+  mixHex,
+  parseHex,
+  scenePalette,
+  seededRandom,
+  shadeHex,
+  tagInk,
+  truncateToFit,
+} from './materials.ts'
+import {
+  DprGovernor,
+  ORBIT_EL_MAX,
+  ORBIT_EL_MIN,
+  decalFrame,
+  decalPoint,
+  framePoint,
+  initialOrbit,
+  lightRows,
+  ndcToScreen,
+  openingFrame,
+  orbitBy,
+  orbitEye,
+  passageTone,
+  placeOrbitCamera,
+  placeWalkCamera,
+  plateLayout,
+  rectCorners,
+  signText,
+  topOrder,
+  triggerReach,
+  WALK_FOV_DEG,
+  WALK_HFOV_MAX_DEG,
+  walkFov,
+} from './renderer.ts'
+import type { Opening, Portal } from './types.ts'
+
+const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
+
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('값이 없다')
+  return value
+}
+
+function portal(over: Partial<Portal> = {}): Portal {
+  return {
+    markId: 'DEMO-MK-1',
+    kind: 'shutter',
+    label: '',
+    center: { x: 10, y: 0 },
+    normal: { x: 0, y: 1 },
+    width: 4,
+    trigger: { x: 8, y: 0, w: 4, h: 1 },
+    target: 'C1 2F',
+    targetParam: 'C1-2F',
+    locked: null,
+    ...over,
+  }
+}
+
+describe('색 셈', () => {
+  it('hex 글을 #RRGGBB 로 맞추고 틀린 글은 대체 색으로 둔다', () => {
+    expect(parseHex('#abc', '#000000')).toBe('#AABBCC')
+    expect(parseHex(' #0f766e ', '#000000')).toBe('#0F766E')
+    expect(parseHex('', '#123456')).toBe('#123456')
+    expect(parseHex('red', '#123456')).toBe('#123456')
+    expect(parseHex(12, '#123456')).toBe('#123456')
+    expect(parseHex('#12345', '#123456')).toBe('#123456')
+  })
+
+  it('밝히기 · 어둡게 · 섞기는 끝을 넘지 않는다', () => {
+    expect(shadeHex('#000000', 0.5)).toBe('#808080')
+    expect(shadeHex('#FFFFFF', -0.5)).toBe('#808080')
+    expect(shadeHex('#336699', 0)).toBe('#336699')
+    expect(shadeHex('#336699', 5)).toBe('#FFFFFF')
+    expect(shadeHex('#336699', -5)).toBe('#000000')
+    expect(mixHex('#000000', '#FFFFFF', 0.5)).toBe('#808080')
+    expect(mixHex('#000000', '#FFFFFF', 2)).toBe('#FFFFFF')
+  })
+
+  it('밝기는 검정 0 · 흰색 1 이고 밝힐수록 는다', () => {
+    expect(luminance('#000000')).toBe(0)
+    expect(near(luminance('#FFFFFF'), 1)).toBe(true)
+    expect(luminance(shadeHex('#7BCA8A', 0.3))).toBeGreaterThan(luminance('#7BCA8A'))
+  })
+
+  it('모서리 선은 채움을 어둡게, 아주 어두운 채움(보관 설비)은 글자 색', () => {
+    expect(edgeColor('#161616', '#A3A3A3')).toBe('#A3A3A3')
+    const green = edgeColor('#7BCA8A', '#111111')
+    expect(luminance(green)).toBeLessThan(luminance('#7BCA8A'))
+    expect(edgeColor('', '#111111')).toBe(shadeHex('#9AA1AB', -0.55))
+  })
+
+  it('칠한 꼬리표 글은 밝은 바탕에 짙게 · 어두운 바탕에 희게', () => {
+    expect(tagInk(TOKENS.palettes.dark.ACCENT)).toBe('#131316')
+    expect(tagInk(TOKENS.palettes.light.ACCENT)).toBe('#FFFFFF')
+  })
+
+  it('3D 색 표는 두 테마가 같은 이름이고 강조 · 글자 색은 앱 토큰을 따른다', () => {
+    const light = scenePalette('light')
+    const dark = scenePalette('dark')
+    expect(Object.keys(light).sort()).toEqual(Object.keys(dark).sort())
+    expect(light.accent).toBe(TOKENS.palettes.light.ACCENT)
+    expect(dark.accent).toBe(TOKENS.palettes.dark.ACCENT)
+    expect(dark.text).toBe(TOKENS.palettes.dark.SPACE_TEXT)
+    for (const value of [...Object.values(light), ...Object.values(dark)]) expect(value).toMatch(/^#[0-9A-Fa-f]{6}$/)
+    expect(light.floor).not.toBe(dark.floor)
+    expect(luminance(dark.background)).toBeLessThan(luminance(light.background))
+  })
+})
+
+describe('무늬 · 글자판 짜임', () => {
+  it('바닥 격자 한 판은 굵은 선 한 칸의 px 이다', () => {
+    expect(gridTilePx(64, 6)).toBe(384)
+    expect(gridTilePx(1, 1)).toBe(16)
+  })
+
+  it('글자판 수가 많으면 칸을 줄이고 쪽을 나눈다', () => {
+    const few = labelAtlasPlan(9, 16384)
+    expect([few.cellW, few.cellH, few.cols, few.rows, few.pages]).toEqual([256, 64, 8, 2, 1])
+    expect([few.pageW, few.pageH]).toEqual([2048, 128])
+    const many = labelAtlasPlan(1000, 2048)
+    expect([many.cellW, many.cellH, many.pages]).toEqual([128, 32, 1])
+    expect(labelAtlasPlan(3000, 2048).pages).toBe(3)
+    expect(labelAtlasPlan(0, 4096).pages).toBe(0)
+    expect(labelAtlasPlan(300, 1024).pageW).toBeLessThanOrEqual(1024)
+  })
+
+  it('칸 UV 는 0 ~ 1 안이고 캔버스 첫 줄이 위(v = 1)다', () => {
+    const plan = labelAtlasPlan(9, 4096)
+    const first = atlasCell(plan, 0)
+    const tenth = atlasCell(plan, 9)
+    expect([first.page, first.px, first.py]).toEqual([0, 0, 0])
+    expect([tenth.page, tenth.px, tenth.py]).toEqual([0, 256, 64])
+    for (const cell of [first, tenth]) {
+      expect(cell.u0).toBeGreaterThanOrEqual(0)
+      expect(cell.u1).toBeLessThanOrEqual(1)
+      expect(cell.v0).toBeGreaterThanOrEqual(0)
+      expect(cell.v1).toBeLessThanOrEqual(1)
+      expect(cell.u1).toBeGreaterThan(cell.u0)
+      expect(cell.v1).toBeGreaterThan(cell.v0)
+    }
+    expect(first.v1).toBeGreaterThan(tenth.v1)
+    const paged = labelAtlasPlan(3000, 2048)
+    expect(atlasCell(paged, paged.perPage).page).toBe(1)
+  })
+
+  it('글자 크기는 칸 높이 · 폭 안에서 고르고, 긴 글은 끝을 줄인다', () => {
+    expect(fitFontPx(100, 256, 64)).toBeCloseTo(64 * 0.56)
+    expect(fitFontPx(2000, 256, 64)).toBeLessThan(64 * 0.56)
+    expect(fitFontPx(0, 256, 64)).toBeCloseTo(64 * 0.56)
+    const measure = (value: string) => Array.from(value).length * 10
+    expect(truncateToFit('ABCDEFGHIJ', measure, 55)).toBe('ABCD…')
+    expect(truncateToFit('ABC', measure, 55)).toBe('ABC')
+    expect(truncateToFit('ABC', measure, 5)).toBe('…')
+  })
+
+  it('무늬 난수는 씨앗이 같으면 같다', () => {
+    const a = seededRandom(7)
+    const b = seededRandom(7)
+    const first = [a(), a(), a()]
+    expect([b(), b(), b()]).toEqual(first)
+    for (const v of first) expect(v >= 0 && v < 1).toBe(true)
+  })
+})
+
+describe('카메라 방향 규약(motion.ts 와 같음)', () => {
+  it('걷기 카메라는 눈높이에서 yaw 쪽을 보고 화면 오른쪽이 (−sin yaw, 0, cos yaw)', () => {
+    const camera = new THREE.PerspectiveCamera(70, 1.5, 0.05, 100)
+    for (const yaw of [0, Math.PI / 2, -2.3, 1]) {
+      placeWalkCamera(camera, { x: 3, y: 7, yaw, pitch: 0 })
+      expect([camera.position.x, camera.position.y, camera.position.z]).toEqual([3, EYE_M, 7])
+      const dir = camera.getWorldDirection(new THREE.Vector3())
+      expect(near(dir.x, Math.cos(yaw)) && near(dir.z, Math.sin(yaw)) && near(dir.y, 0)).toBe(true)
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+      expect(near(right.x, -Math.sin(yaw)) && near(right.y, 0) && near(right.z, Math.cos(yaw))).toBe(true)
+    }
+    placeWalkCamera(camera, { x: 0, y: 0, yaw: 0, pitch: 0.5 })
+    expect(camera.getWorldDirection(new THREE.Vector3()).y).toBeCloseTo(Math.sin(0.5))
+  })
+
+  it('걷기 화각은 넓은 칸에서 가로 화각이 끝을 넘지 않게 줄인다', () => {
+    expect(walkFov(1.5)).toBe(WALK_FOV_DEG)
+    expect(walkFov(0)).toBe(WALK_FOV_DEG)
+    const wide = walkFov(2.2)
+    expect(wide).toBeLessThan(WALK_FOV_DEG)
+    const hfov = (2 * Math.atan(Math.tan((wide * Math.PI) / 360) * 2.2) * 180) / Math.PI
+    expect(hfov).toBeCloseTo(WALK_HFOV_MAX_DEG)
+  })
+
+  it('둘러보기는 처음에 도면 아래쪽(남)에서 내려다보아 도면 x 가 화면 오른쪽이다', () => {
+    const orbit = initialOrbit({ w: 60, h: 40 })
+    expect(orbit.dist).toBeCloseTo(60 * ORBIT_DISTANCE_FACTOR)
+    expect(orbit.el).toBe(ORBIT_PITCH_RAD)
+    const target = { x: 30, y: 0, z: 20 }
+    const eye = orbitEye(target, orbit)
+    expect(eye.z).toBeGreaterThan(target.z)
+    expect(near(eye.x, target.x)).toBe(true)
+    expect(eye.y).toBeCloseTo(Math.sin(ORBIT_PITCH_RAD) * orbit.dist)
+    const camera = new THREE.PerspectiveCamera(45, 1.5, 0.1, 500)
+    placeOrbitCamera(camera, target, orbit)
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+    expect(near(right.x, 1) && near(right.z, 0)).toBe(true)
+  })
+
+  it('끌기 · 바퀴는 돌리고 · 들고 · 가깝게 하며 끝에서 멈춘다', () => {
+    const start = initialOrbit({ w: 60, h: 40 })
+    const turned = orbitBy(start, 100, 0, 0, 60)
+    expect(turned.az).toBeGreaterThan(start.az)
+    expect(orbitBy(start, 0, 50, 0, 60).el).toBeGreaterThan(start.el)
+    expect(orbitBy(start, 0, 99999, 0, 60).el).toBe(ORBIT_EL_MAX)
+    expect(orbitBy(start, 0, -99999, 0, 60).el).toBe(ORBIT_EL_MIN)
+    expect(orbitBy(start, 0, 0, 2, 60).dist).toBeLessThan(start.dist)
+    expect(orbitBy(start, 0, 0, -2, 60).dist).toBeGreaterThan(start.dist)
+    expect(orbitBy(start, 0, 0, 500, 60).dist).toBe(3)
+    expect(orbitBy(start, 0, 0, -500, 60).dist).toBe(180)
+  })
+})
+
+describe('화면 자리', () => {
+  it('NDC 를 캔버스 px 로 — 가운데 · 모서리 · 화면 밖', () => {
+    expect(ndcToScreen(0, 0, 0.5, false, 800, 400)).toEqual({ x: 400, y: 200, visible: true })
+    expect(ndcToScreen(1, 1, 0.5, false, 800, 400)).toEqual({ x: 800, y: 0, visible: true })
+    expect(ndcToScreen(1.5, 0, 0.5, false, 800, 400).visible).toBe(false)
+    expect(ndcToScreen(0, 0, 1.2, false, 800, 400).visible).toBe(false)
+  })
+
+  it('카메라 뒤는 방향을 되돌려 화면 밖 가장자리로 낸다', () => {
+    const back = ndcToScreen(0.2, 0, 0.5, true, 800, 400)
+    expect(back.visible).toBe(false)
+    expect(back.x).toBeLessThan(0)
+    const straight = ndcToScreen(0, 0, 0.5, true, 800, 400)
+    expect(straight.visible).toBe(false)
+    expect(straight.y).toBeGreaterThan(400)
+  })
+})
+
+describe('바닥 칠 · 이름판 · 조명 줄', () => {
+  it('바닥 다각형은 위에서 본 앞면 차례로 맞춘다', () => {
+    const rect = rectCorners(0, 0, 2, 1)
+    expect(topOrder(rect)).toEqual(rect)
+    expect(topOrder([...rect].reverse())).toEqual(rect)
+  })
+
+  it('돌림은 도면에서 시계 방향 — 0° 동선 끝은 오른쪽, 90° 는 아래, 180° 왼쪽, 270° 위', () => {
+    const rect = { x: 10, y: 10, w: 8, h: 2 }
+    const f0 = decalFrame(rect, 0)
+    expect(decalPoint(f0, f0.lw, f0.lh / 2)).toEqual({ x: 18, y: 11 })
+    const tall = { x: 10, y: 10, w: 2, h: 8 }
+    const f90 = decalFrame(tall, 90)
+    expect([f90.lw, f90.lh]).toEqual([8, 2])
+    const tip90 = decalPoint(f90, f90.lw, f90.lh / 2)
+    expect(near(tip90.x, 11) && near(tip90.y, 18)).toBe(true)
+    const f180 = decalFrame(rect, 180)
+    const tip180 = decalPoint(f180, f180.lw, f180.lh / 2)
+    expect(near(tip180.x, 10) && near(tip180.y, 11)).toBe(true)
+    const f270 = decalFrame(tall, 270)
+    const tip270 = decalPoint(f270, f270.lw, f270.lh / 2)
+    expect(near(tip270.x, 11) && near(tip270.y, 10)).toBe(true)
+    const corner = decalPoint(f90, 0, 0)
+    expect(near(corner.x, 12) && near(corner.y, 10)).toBe(true)
+  })
+
+  it('조명 줄은 깊이를 고르게 나눈 칸 가운데', () => {
+    const rows = lightRows(36)
+    expect(rows).toHaveLength(10)
+    expect(rows[0]).toBeCloseTo(1.8)
+    expect(rows[9]).toBeCloseTo(34.2)
+    expect(lightRows(0)).toEqual([])
+    expect(lightRows(1)).toEqual([0.5])
+  })
+
+  it('윗면 이름판은 4:1 로 상자 안에 들고 세로로 긴 상자에서는 돌린다', () => {
+    const wide = plateLayout({ x: 0, y: 0, w: 12, h: 7 })
+    expect(wide.turned).toBe(false)
+    expect(wide.w / wide.h).toBeCloseTo(4)
+    expect(wide.w).toBeLessThanOrEqual(12 * 0.82)
+    const tall = plateLayout({ x: 0, y: 0, w: 2, h: 9 })
+    expect(tall.turned).toBe(true)
+    expect(tall.h).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('문 · 반입구 틀', () => {
+  const size = { w: 60, h: 40 }
+  const opening = (over: Partial<Opening>): Opening => ({ markId: 'DEMO-MK-1', kind: 'shutter', rect: { x: 8, y: 0, w: 4, h: 2 }, side: 'n', height: 3.6, ...over })
+
+  it('벽 구멍은 그 벽 가운데 선에 서고 안쪽이 방 쪽이다', () => {
+    const n = must(openingFrame(opening({}), null, size, WALL_THICK_M))
+    expect([n.s0, n.s1, n.inward.x, n.inward.y, n.onWall]).toEqual([8, 12, 0, 1, true])
+    expect(framePoint(n, 9, 0).y).toBeCloseTo(-WALL_THICK_M / 2)
+    const e = must(openingFrame(opening({ side: 'e', rect: { x: 59, y: 5, w: 1, h: 3 } }), null, size, WALL_THICK_M))
+    expect([e.s0, e.s1, e.inward.x]).toEqual([5, 8, -1])
+    expect(framePoint(e, 6, 0).x).toBeCloseTo(60 + WALL_THICK_M / 2)
+    const s = must(openingFrame(opening({ side: 's', rect: { x: 58, y: 38, w: 6, h: 2 } }), null, size, WALL_THICK_M))
+    expect([s.s0, s.s1, s.inward.y]).toEqual([58, 60, -1])
+    const w = must(openingFrame(opening({ side: 'w', rect: { x: 0, y: 3, w: 1, h: 2 } }), null, size, WALL_THICK_M))
+    expect([w.inward.x, w.inward.y]).toEqual([1, 0])
+    expect(openingFrame(opening({ rect: { x: 70, y: 0, w: 4, h: 2 } }), null, size, WALL_THICK_M)).toBeNull()
+  })
+
+  it('안쪽 문은 통로 normal 에 맞선 면, 통로가 없으면 상자의 긴 변을 따른다', () => {
+    const inner = opening({ kind: 'door', side: null, rect: { x: 20, y: 10, w: 2, h: 4 } })
+    const byNormal = must(openingFrame(inner, portal({ normal: { x: 0, y: -1 } }), size, WALL_THICK_M))
+    expect([byNormal.along.x, byNormal.inward.y, byNormal.s0, byNormal.s1, byNormal.onWall]).toEqual([1, -1, 20, 22, false])
+    const byShape = must(openingFrame(inner, null, size, WALL_THICK_M))
+    expect([byShape.along.y, byShape.s0, byShape.s1]).toEqual([1, 10, 14])
+  })
+
+  it('통로 띠의 방 쪽 끝은 틀 가운데 선에서 안쪽으로 잰 거리다', () => {
+    const f = must(openingFrame(opening({ rect: { x: 8, y: 0, w: 4, h: 0.5 } }), null, size, WALL_THICK_M))
+    expect(triggerReach({ x: 8, y: 0, w: 4, h: 1 }, f)).toBeCloseTo(1 + WALL_THICK_M / 2)
+    expect(triggerReach({ x: 0, y: 0, w: 0, h: 0 }, f)).toBeCloseTo(WALL_THICK_M / 2 + 1)
+    const e = must(openingFrame(opening({ side: 'e', rect: { x: 59, y: 5, w: 1, h: 3 } }), null, size, WALL_THICK_M))
+    expect(triggerReach({ x: 59, y: 5, w: 1, h: 3 }, e)).toBeCloseTo(1 + WALL_THICK_M / 2)
+  })
+
+  it('안내판 글 — 이어진 통로는 「→ 층」, 잠긴 통로는 「층 · 까닭」, 이름이 없으면 종류', () => {
+    expect(signText(portal())).toEqual({ main: '→ C1 2F', sub: '반입구' })
+    expect(signText(portal({ kind: 'door', label: '동쪽 문', target: 'C2 1F', locked: '비활성 층' }))).toEqual({ main: 'C2 1F · 비활성 층', sub: '동쪽 문' })
+    expect(signText(portal({ kind: 'door' })).sub).toBe('문')
+  })
+
+  it('통로 너머 복도는 이어지면 강조색, 잠기면 회색을 어둡게 한다', () => {
+    const palette = scenePalette('light')
+    const open = passageTone({ locked: null }, palette)
+    const shut = passageTone({ locked: '없는 층' }, palette)
+    expect(open).not.toBe(shut)
+    expect(luminance(open)).toBeLessThan(luminance(palette.accent))
+    expect(luminance(shut)).toBeLessThan(luminance(palette.locked))
+  })
+})
+
+describe('DPR 낮추기', () => {
+  it('느린 틀이 30번 이어지면 한 번 알리고 다시 센다', () => {
+    const gov = new DprGovernor(34, 30, 500)
+    for (let i = 0; i < 29; i += 1) expect(gov.note(40)).toBe(false)
+    expect(gov.note(40)).toBe(true)
+    expect(gov.note(40)).toBe(false)
+  })
+
+  it('빠른 틀 · 멈췄다 돌아온 긴 틈은 셈을 처음부터', () => {
+    const gov = new DprGovernor(34, 3, 500)
+    gov.note(40)
+    gov.note(40)
+    expect(gov.note(16)).toBe(false)
+    gov.note(40)
+    gov.note(40)
+    expect(gov.note(2000)).toBe(false)
+    expect(gov.note(40)).toBe(false)
+    expect(gov.note(40)).toBe(false)
+    expect(gov.note(40)).toBe(true)
+    expect(gov.note(Number.NaN)).toBe(false)
+  })
+})
