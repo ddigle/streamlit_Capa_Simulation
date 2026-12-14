@@ -6,6 +6,10 @@
 인라인 스크립트 · 꼴 · 바깥 주소를 두지 않는다(사내 PC 는 바깥에 못 나간다). 색은 `palette.js`
 한곳에 이름으로 두고 본문 · 꼴 파일은 이름만 쓴다. 남의 글을 다듬는 규칙은 허브와 같아야 한다 —
 제어 문자(Cc) · `<` · `>` 만 걷고 코드 포인트로 자른다(이모지 결합 글자가 깨지지 않게).
+
+Purpose 머리 · HTML 주입 · 직접 통신 · 모듈 문법은 입구 `game.js` 하나가 아니라
+`frontend/village` 아래 모든 `.js` 에 건다 — 하위 폴더까지 훑어 나눈 모듈이 그물 밖으로 빠지지
+않게. 부모 다리는 입구가 잡는다.
 """
 
 from __future__ import annotations
@@ -33,6 +37,18 @@ _NETWORK = re.compile(
     r"\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|window\.claude"
 )
 _EXTERNAL = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*:|//)")
+
+
+def _game_modules() -> list[Path]:
+    """`frontend/village` 아래 모든 `.js` — 하위 폴더까지(`glob("*.js")` 는 하위를 빠뜨린다)."""
+    modules = sorted(GAME_DIR.rglob("*.js"))
+    assert GAME in modules and PALETTE in modules, "게임 모듈을 훑는 자리가 바뀌었는가"
+    return modules
+
+
+def _label(path: Path) -> str:
+    """실패 말 · 시험 id 에 쓰는 이름 — 하위 폴더에 같은 파일 이름이 있어도 갈리게 폴더까지."""
+    return path.relative_to(FRONTEND).as_posix()
 
 
 def _code_lines(path: Path) -> list[tuple[int, str]]:
@@ -82,8 +98,8 @@ class _PageScan(HTMLParser):
 
 
 def test_the_game_files_start_with_their_purpose() -> None:
-    for path in (GAME, PALETTE):
-        assert path.read_text(encoding="utf-8").startswith("// Purpose: "), path.name
+    for path in _game_modules():
+        assert path.read_text(encoding="utf-8").startswith("// Purpose: "), _label(path)
     assert STYLE.read_text(encoding="utf-8").startswith("/* Purpose: ")
 
 
@@ -92,7 +108,7 @@ def test_colors_live_only_in_the_palette() -> None:
     files = sorted(path for path in GAME_DIR.rglob("*") if path.is_file()) + [PAGE]
     assert PALETTE in files
     found = [
-        f"{path.relative_to(FRONTEND).as_posix()}:{number}"
+        f"{_label(path)}:{number}"
         for path in files
         if path != PALETTE
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
@@ -105,8 +121,8 @@ def test_colors_live_only_in_the_palette() -> None:
 def test_the_game_never_writes_html_from_strings() -> None:
     """남이 보낸 이름 · 말이 HTML 로 들어갈 길이 없다 — HTML 로 넣는 API 를 하나도 쓰지 않는다."""
     found = [
-        f"{path.name}:{number}"
-        for path in (GAME, PALETTE)
+        f"{_label(path)}:{number}"
+        for path in _game_modules()
         for number, line in _code_lines(path)
         if _HTML_SINK.search(line)
     ]
@@ -116,8 +132,8 @@ def test_the_game_never_writes_html_from_strings() -> None:
 def test_the_game_talks_only_through_the_parent_bridge() -> None:
     """게임은 스스로 바깥에 나가지 않는다 — 소통은 부모가 단 `capaVillage` 하나로만."""
     found = [
-        f"{path.name}:{number}"
-        for path in (GAME, PALETTE)
+        f"{_label(path)}:{number}"
+        for path in _game_modules()
         for number, line in _code_lines(path)
         if _NETWORK.search(line)
     ]
@@ -139,9 +155,9 @@ def test_the_page_has_no_inline_code_or_outside_address() -> None:
     assert not [a for a in scan.addresses if _EXTERNAL.match(a) or not a.startswith("/")]
 
 
-@pytest.mark.parametrize("path", [GAME, PALETTE], ids=lambda path: path.name)
+@pytest.mark.parametrize("path", _game_modules(), ids=_label)
 def test_the_game_modules_parse_as_es_modules(path: Path) -> None:
-    completed = check_js_module(path.read_text(encoding="utf-8"), what=f"village/{path.name}")
+    completed = check_js_module(path.read_text(encoding="utf-8"), what=_label(path))
 
     assert completed.returncode == 0, completed.stderr
 
