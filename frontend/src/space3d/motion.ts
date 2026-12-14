@@ -38,6 +38,8 @@ const SUB_STEP_M = BODY_RADIUS_M / 2
 
 /** 닿음 · 겹침 판정의 여유(m · m²). 꼭 맞닿은 몸은 빈 자리로 본다. */
 const TOUCH_EPS = 1e-9
+/** 시선 원뿔 길에서 다른 설비가 가렸다고 볼 때 덜 재는 길이(m) — 맞닿아 선 이웃 상자의 겉면은 가림이 아니다. */
+const OCCLUDE_EPS_M = 0.01
 
 const FULL_TURN = Math.PI * 2
 
@@ -291,11 +293,22 @@ function nearestBlock(o: Vec3, d: Vec3, scene: GazeScene): number {
   return nearest
 }
 
+/** 눈 → 설비 가운데 줄이 그 설비 겉면(distance)보다 먼저 다른 설비 상자에 드는가(맞닿은 이웃은 가리지 않게 조금 덜 잰다). */
+function hiddenByUnit(o: Vec3, d: Vec3, distance: number, units: readonly UnitBox[], self: UnitBox): boolean {
+  for (const other of units) {
+    if (other === self) continue
+    const box = unitBox3(other)
+    const t = box ? rayEnter(o, d, box) : null
+    if (t !== null && t < distance - OCCLUDE_EPS_M) return true
+  }
+  return false
+}
+
 /**
  * 시선이 향한 설비 — 눈 (x, EYE_M, y) 에서 눈길 한가운데 줄이 GAZE_RANGE_M 안에서 먼저 닿은 설비 상자(바닥 0 ~ 높이).
  * 벽 · 기둥이 먼저 닿으면 그 설비는 아니다. 한가운데 줄에 닿은 설비가 없으면, 설비 가운데(높이 절반)가 눈길에서 GAZE_CONE_RAD
- * 안이고 벽 · 기둥에 가리지 않은 것 가운데 각이 가장 작은 것(같으면 가까운 것 · id 차례). distance 는 두 길 모두 눈에서 그 줄을 따라
- * 상자 겉면까지(m) — 원뿔 길은 눈 → 설비 가운데 줄로 잰다.
+ * 안이고 벽 · 기둥 · 다른 설비에 가리지 않은 것(눈 → 그 설비 가운데 줄로 본다) 가운데 각이 가장 작은 것(같으면 가까운 것 · id 차례).
+ * distance 는 두 길 모두 눈에서 그 줄을 따라 상자 겉면까지(m) — 원뿔 길은 눈 → 설비 가운데 줄로 잰다.
  */
 export function gazeTarget(pose: Pose, scene: GazeScene): GazeHit | null {
   if (!Number.isFinite(pose.x) || !Number.isFinite(pose.y) || !Number.isFinite(pose.yaw) || !Number.isFinite(pose.pitch)) return null
@@ -321,12 +334,14 @@ export function gazeTarget(pose: Pose, scene: GazeScene): GazeHit | null {
     const angle = Math.acos(Math.min(1, Math.max(-1, way.x * dir.x + way.y * dir.y + way.z * dir.z)))
     if (angle > GAZE_CONE_RAD) continue
     const distance = rayEnter(eye, way, box) ?? length
-    if (distance > GAZE_RANGE_M || nearestBlock(eye, way, scene) < distance) continue
+    if (distance > GAZE_RANGE_M) continue
     const better =
       best === null ||
       angle < best.angle ||
       (angle === best.angle && (distance < best.distance || (distance === best.distance && unit.id < best.id)))
-    if (better) best = { id: unit.id, distance, angle }
+    // 가림은 더 나은 후보에만 본다(설비끼리 견줌이 비싸다).
+    if (!better || nearestBlock(eye, way, scene) < distance || hiddenByUnit(eye, way, distance, scene.units, unit)) continue
+    best = { id: unit.id, distance, angle }
   }
   return best === null ? null : { id: best.id, distance: best.distance }
 }

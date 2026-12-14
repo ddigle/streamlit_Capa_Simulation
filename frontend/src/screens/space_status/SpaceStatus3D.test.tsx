@@ -1,19 +1,20 @@
-// Purpose: 시험 — Space 현황의 「3D 보기」 잇기(3D 칸은 흉내): 켜기 잠김 셋 · 섬 자리에 섬 · 「배치 편집」 켜기 자리 · 통로 옮김 · 쓸 수 없음 → 끔 + 알림.
+// Purpose: 시험 — Space 현황의 「3D 보기」 잇기(3D 칸은 흉내): 켜기 잠김 셋 · 섬 자리에 섬 · 「배치 편집」 켜기 자리 · 통로 옮김 · 쓸 수 없음 → 끔 + 알림 · 도면 전용 토글 잠김 · 도면 자리로 가는 길은 3D 를 끔 · 칸이 멈추면 끔.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EditorModule } from '../../space/bridge.ts'
+import type { ComponentArgs, EditorModule } from '../../space/bridge.ts'
 import type { Space3DViewProps } from '../../space3d/Space3DView.tsx'
 import { SPACE3D_CODES, SPACE3D_TEXT } from '../../space3d/texts.ts'
-import { readScreenValue, screenValues } from '../../state/screenValues.ts'
-import { SpaceStatusScreen, type SpaceNotice } from './SpaceStatusScreen.tsx'
+import { readScreenValue, screenValues, writeScreenValue } from '../../state/screenValues.ts'
+import { SpaceStatusScreen, type LayerLink, type SpaceNotice } from './SpaceStatusScreen.tsx'
 
-const hold = vi.hoisted(() => ({ props: null as Space3DViewProps | null, mounts: 0 }))
+const hold = vi.hoisted(() => ({ props: null as Space3DViewProps | null, mounts: 0, crash: false }))
 
 vi.mock('../../space3d/Space3DView.tsx', async () => {
   const { useEffect } = await import('react')
   return {
     default: function FakeSpace3D(props: Space3DViewProps) {
+      if (hold.crash) throw new Error('3D 조각을 받지 못함(흉내)')
       hold.props = props
       useEffect(() => {
         hold.mounts += 1
@@ -75,7 +76,7 @@ const SCREEN_VIEW = {
       inactive: null,
       inactiveLabel: null,
     },
-    search: { label: '설비 찾기', targets: {} },
+    search: { label: '설비 찾기', targets: { 'DEMO-EQ-05': { floor: 'C1-2F', place: 'placed', focus: 'DEMO-EQ-05', message: null } } },
     card: { label: '색 기준', help: '도면 상자', options: ['공정구분', '투자Capa'], locked: {}, value: '공정구분', groups: [], capaEmpty: null },
     fabButton: { label: 'FAB 전체', help: 'FAB 전체 배치로' },
     exited: null,
@@ -106,6 +107,7 @@ function envelope(data: unknown, status = 200): Response {
 beforeEach(() => {
   hold.props = null
   hold.mounts = 0
+  hold.crash = false
   requested = []
   screenValues.setState({ values: {} })
   vi.stubGlobal(
@@ -132,22 +134,26 @@ afterEach(() => {
 })
 
 function setup(initialFloor: string | null) {
-  const module: EditorModule = { default: () => undefined }
+  const calls: ComponentArgs[] = []
+  const module: EditorModule = { default: (component) => void calls.push(component) }
   const notices: SpaceNotice[] = []
   const floors: (string | null)[] = []
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = render(
+  const tree = (link: LayerLink | null) => (
     <QueryClientProvider client={client}>
       <SpaceStatusScreen
         initialFloor={initialFloor}
         onFloorChange={(floor) => floors.push(floor)}
         onNotice={(notice) => notices.push(notice)}
         loadModule={() => Promise.resolve(module)}
+        link={link}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const view = render(tree(null))
   const toggle = () => view.getByTestId('capa-space-3d') as HTMLInputElement
-  return { view, notices, floors, toggle }
+  const relink = (link: LayerLink) => view.rerender(tree(link))
+  return { view, notices, floors, toggle, calls, relink }
 }
 
 async function helpText(input: HTMLElement): Promise<string> {
@@ -256,6 +262,72 @@ describe('Space 현황 「3D 보기」', () => {
     expect(toggle().checked).toBe(false)
     expect(readScreenValue('space_status', 'view3d', true)).toBe(false)
     expect(notices.filter((notice) => notice.code === SPACE3D_CODES.off)).toEqual([{ kind: 'warning', code: SPACE3D_CODES.off, text: SPACE3D_TEXT.unavailable }])
+  })
+
+  it('3D 칸이 선 동안 「공식과 견주기」 · 「반입 일정」 은 값을 쥔 채 잠기고 풍선이 까닭을 말한다 — 3D 를 끄면 돌아온다', async () => {
+    const { view, toggle } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    const arrival = () => view.getByTestId('capa-space-arrival') as HTMLInputElement
+    const compare = () => view.getByTestId('capa-space-compare') as HTMLInputElement
+    fireEvent.click(arrival())
+    expect(arrival().checked).toBe(true)
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space3d')).toBeTruthy())
+    expect(arrival().disabled).toBe(true)
+    expect(await helpText(arrival())).toContain(SPACE3D_TEXT.lockIn3d)
+    // 서버가 먼저 잠근 토글은 그 까닭을 그대로 말한다.
+    expect(compare().disabled).toBe(true)
+    expect(await helpText(compare())).toContain(TOGGLES.compare.lock)
+    expect(readScreenValue('space_status', 'arrival', false)).toBe(true)
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    expect(arrival().disabled).toBe(false)
+    expect(arrival().checked).toBe(true)
+  })
+
+  it('FAB 「설비 찾기」 로 층을 열면 3D 를 끄고 도면에서 그 호기를 맞춘다', async () => {
+    writeScreenValue('space_status', 'view3d', true)
+    const { view, calls, floors, toggle } = setup(null)
+    await waitFor(() => expect(calls.at(-1)?.data['scope']).toBe('fab'))
+    const epoch = calls.at(-1)?.data['epoch']
+    await act(async () => {
+      calls.at(-1)?.setTriggerValue('find', { epoch, name: 'DEMO-EQ-05', discard: false })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    expect(view.queryByTestId('capa-space3d')).toBeNull()
+    expect(requested.some((line) => line.includes('focus=DEMO-EQ-05'))).toBe(true)
+    expect(toggle().checked).toBe(false)
+    expect(readScreenValue('space_status', 'view3d', true)).toBe(false)
+  })
+
+  it('필요 단축 일정 「도면에서 보기」 로 오면 3D 를 끄고 도면을 연다', async () => {
+    const { view, toggle, relink } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space3d')).toBeTruthy())
+    relink({ nonce: 1, floor: 'C1-1F', process: null, target: null })
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    expect(view.queryByTestId('capa-space3d')).toBeNull()
+    expect(readScreenValue('space_status', 'view3d', true)).toBe(false)
+  })
+
+  it('3D 칸을 세우다 멈추면(조각을 못 받음 등) 화면은 그대로 두고 3D 를 끄며 경고 한 번 — 다시 켜면 다시 받는다', async () => {
+    const { view, toggle, notices } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    hold.crash = true
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    fireEvent.click(toggle())
+    await waitFor(() => expect(notices.some((notice) => notice.code === SPACE3D_CODES.off)).toBe(true))
+    quiet.mockRestore()
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    expect(notices.filter((notice) => notice.code === SPACE3D_CODES.off)).toEqual([{ kind: 'warning', code: SPACE3D_CODES.off, text: SPACE3D_TEXT.loadFailed }])
+    expect(toggle().checked).toBe(false)
+    expect(view.getByTestId('capa-space-screen')).toBeTruthy()
+    hold.crash = false
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space3d')).toBeTruthy())
   })
 
   it('3D 칸 안에서 친 걷기 키는 설비 세션 표지를 묻지 않는다', async () => {

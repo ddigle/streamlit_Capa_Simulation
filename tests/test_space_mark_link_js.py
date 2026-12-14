@@ -234,6 +234,25 @@ def test_a_copied_door_keeps_its_link_in_the_look_only() -> None:
     assert [item[-1] for item in out["paste1"]["items"]] == ["", ""]
 
 
+def test_a_door_pasted_on_the_floor_it_links_to_drops_the_link() -> None:
+    """다른 층에서 복사한 문 · 반입구를 그것이 가리키던 층에 붙이면 연결을 뗀다(자기 층으로 가는
+    통로는 없다 — 3D 도 통로로 치지 않는다). 다른 층을 가리키는 연결은 그대로 따라간다."""
+    out = _run_clipboard(
+        fab=False,
+        blocked=False,
+        floor="C1 2F",
+        marks=[
+            ["D1", "door", 10, 20, 4, 4, {"look": {"link": "C1-2F"}}],
+            ["S1", "shutter", 40, 20, 8, 4, {"label": "반입구", "look": {"link": "C1 3F"}}],
+        ],
+        copy=["D1", "S1"],
+    )
+    assert out["paste1"]["marks"] == [
+        ["door", "", ""],
+        ["shutter", '{"link":"C1 3F"}', "반입구"],
+    ]
+
+
 # ------------------------------------------------------------------------------- 그림 글
 
 

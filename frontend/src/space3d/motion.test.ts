@@ -408,6 +408,19 @@ describe('시선 — 눈길이 향한 설비', () => {
     expect(gazeTarget(eye, gazeWorld([side], [{ rect: { x: 5, y: 5.2, w: 0.6, h: 0.6 } }]))).toBeNull()
   })
 
+  it('원뿔 길은 다른 설비에 가린 설비를 고르지 않는다', () => {
+    // 앞 설비 A 가 시야 오른쪽을 막고, 그 뒤 B 는 A 에 완전히 가린다(한가운데 줄은 둘 다 비껴간다 · A 는 원뿔 밖).
+    const front = unit('A-FRONT', { x: 2, y: 0.05, w: 1, h: 2.95 }, 2.8)
+    const hidden = unit('B-HIDDEN', { x: 6, y: 0.4, w: 2, h: 0.6 }, 2.4)
+    const eye = pose(0, 0, 0, -0.1)
+    expect(gazeTarget(eye, gazeWorld([hidden]))?.id).toBe('B-HIDDEN')
+    expect(gazeTarget(eye, gazeWorld([front, hidden]))).toBeNull()
+    expect(gazeTarget(eye, gazeWorld([hidden, front]))).toBeNull()
+    // 가린 후보는 건너뛰고 다음으로 나은 후보를 고른다 — 왼쪽으로 트인 C.
+    const open = unit('C-OPEN', { x: 8, y: -1.2, w: 1, h: 0.6 })
+    expect(gazeTarget(eye, gazeWorld([front, hidden, open]))?.id).toBe('C-OPEN')
+  })
+
   it('꼴이 틀린 설비 · 벽 · 자세에서도 던지지 않는다', () => {
     const broken = gazeWorld(
       [unit('BAD', { x: Number.NaN, y: 4, w: 2, h: 2 }), unit('ZERO', { x: 4, y: 4, w: 2, h: 2 }, 0), U1],

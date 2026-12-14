@@ -456,12 +456,16 @@ function sidePortalGeometry(hole: Hole, size: Frame): { center: Vec2; normal: Ve
   }
 }
 
-/** 안쪽에 선 문 · 반입구 — normal 은 도면 가운데 쪽 큰 축(같으면 x 축, 가운데 위면 +x), trigger 는 상자를 사방 PORTAL_DEPTH_M/2 넓힌 것. */
+/**
+ * 안쪽에 선 문 · 반입구 — 문은 상자의 긴 변을 따라 서고(세로가 가로보다 길 때만 세로, 같으면 가로 — 그리는 쪽 openingFrame 의 연결 없는
+ * 문과 같은 규칙이라 연결을 달아도 꼴이 그대로다) normal 은 짧은 변 축에서 도면 가운데 쪽(가운데 위면 +), width 는 긴 변, trigger 는
+ * 상자를 사방 PORTAL_DEPTH_M/2 넓힌 것.
+ */
 function innerPortalGeometry(rect: Rect, size: Frame): { center: Vec2; normal: Vec2; width: number; trigger: Rect } {
   const center = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }
   const dx = size.w / 2 - center.x
   const dy = size.h / 2 - center.y
-  const alongX = Math.abs(dx) >= Math.abs(dy)
+  const alongX = rect.h > rect.w
   const normal = alongX ? { x: dx < 0 ? -1 : 1, y: 0 } : { x: 0, y: dy < 0 ? -1 : 1 }
   const grow = PORTAL_DEPTH_M / 2
   return {

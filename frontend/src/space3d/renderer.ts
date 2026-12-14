@@ -244,7 +244,43 @@ export function signText(portal: Portal): { main: string; sub: string } {
   return portal.locked ? { main: `${portal.target} · ${portal.locked}`, sub } : { main: `→ ${portal.target}`, sub }
 }
 
-/** 프레임 틈을 세어 DPR 을 낮출 때를 알린다 — 느린 틀이 이어진 수만 센다(빠른 틀 · 긴 틈은 처음부터). */
+/**
+ * 그린 틀 사이에 그리지 않고 지나간 화면 틀(requestAnimationFrame)이 있었는지 본다 — 부르는 쪽은 바뀐 틀만 그리므로, 쉰 틀이 낀 틈은
+ * 그리기 비용이 아니라 쉰 시간이다(휠 눈금 · 느린 끌기). 그릴 때마다 다음 틀 · 그다음 틀에 하나씩 걸어, 둘째가 새 그림 없이 돌면
+ * 사이의 틀을 쉬었다고 친다(그리는 틀 안에서는 이 칸이 부르는 쪽 고리보다 먼저 걸려 먼저 돈다).
+ */
+export class IdleFrameWatch {
+  private pending = 0
+  private idle = false
+  private readonly schedule: (run: () => void) => number
+  private readonly cancel: (id: number) => void
+
+  constructor(schedule: (run: () => void) => number, cancel: (id: number) => void) {
+    this.schedule = schedule
+    this.cancel = cancel
+  }
+
+  /** 그림 한 번 — 앞 그림 뒤 쉰 틀이 있었으면 true. 다음 그림까지 다시 본다. */
+  rendered(): boolean {
+    const idle = this.idle
+    this.idle = false
+    if (this.pending) this.cancel(this.pending)
+    this.pending = this.schedule(() => {
+      this.pending = this.schedule(() => {
+        this.pending = 0
+        this.idle = true
+      })
+    })
+    return idle
+  }
+
+  stop(): void {
+    if (this.pending) this.cancel(this.pending)
+    this.pending = 0
+  }
+}
+
+/** 프레임 틈을 세어 DPR 을 낮출 때를 알린다 — 느린 틀이 이어진 수만 센다(빠른 틀 · 긴 틈 · 쉰 틀이 낀 틈은 처음부터). */
 export class DprGovernor {
   private streak = 0
   private readonly limitMs: number
@@ -257,9 +293,9 @@ export class DprGovernor {
     this.gapMs = gapMs
   }
 
-  /** 틀 사이 ms 를 넣는다 — 낮출 때가 되면 true(그 뒤 다시 처음부터 센다). */
-  note(intervalMs: number): boolean {
-    if (!(intervalMs > 0) || intervalMs > this.gapMs) {
+  /** 틀 사이 ms 를 넣는다(continuous 거짓 = 사이에 쉰 틀이 있었다) — 낮출 때가 되면 true(그 뒤 다시 처음부터 센다). */
+  note(intervalMs: number, continuous = true): boolean {
+    if (!continuous || !(intervalMs > 0) || intervalMs > this.gapMs) {
       this.streak = 0
       return false
     }
@@ -1170,6 +1206,13 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
   const camera = new THREE.PerspectiveCamera(WALK_FOV_DEG, 1, 0.05, 300)
   const raycaster = new THREE.Raycaster()
   const governor = new DprGovernor()
+  const idleWatch =
+    typeof requestAnimationFrame === 'function'
+      ? new IdleFrameWatch(
+          (run) => requestAnimationFrame(run),
+          (id) => cancelAnimationFrame(id),
+        )
+      : null
 
   let built: Built | null = null
   let mode: ViewMode = 'walk'
@@ -1389,10 +1432,12 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
     render() {
       if (disposed) return
       const now = performance.now()
+      // 쉰 틀이 낀 틈(바뀐 것이 없어 그리지 않은 틀)은 프레임 시간으로 세지 않는다.
+      const continuous = !(idleWatch?.rendered() ?? false)
       if (lastFrame > 0) {
         const gap = now - lastFrame
-        if (gap > 0 && gap <= FRAME_GAP_MS) frameMs = frameMs > 0 ? frameMs * 0.9 + gap * 0.1 : gap
-        if (governor.note(gap) && dpr > 1) {
+        if (continuous && gap > 0 && gap <= FRAME_GAP_MS) frameMs = frameMs > 0 ? frameMs * 0.9 + gap * 0.1 : gap
+        if (governor.note(gap, continuous) && dpr > 1) {
           dpr = 1
           renderer.setPixelRatio(dpr)
           renderer.setSize(cssW, cssH, false)
@@ -1410,6 +1455,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
     dispose() {
       if (disposed) return
       disposed = true
+      idleWatch?.stop()
       disposeBuilt()
       kit.dispose()
       renderer.dispose()

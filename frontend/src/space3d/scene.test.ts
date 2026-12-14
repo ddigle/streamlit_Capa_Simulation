@@ -162,7 +162,7 @@ describe('buildScene — 통로', () => {
     expect(normals).toEqual({ N: { x: 0, y: 1 }, S: { x: 0, y: -1 }, W: { x: 1, y: 0 }, E: { x: -1, y: 0 } })
   })
 
-  it('안쪽 문 통로: normal 은 도면 가운데 쪽 큰 축, trigger 는 상자를 사방 깊이 절반 넓힌 것', () => {
+  it('안쪽 문 통로: normal 은 상자 짧은 변 축의 도면 가운데 쪽, trigger 는 상자를 사방 깊이 절반 넓힌 것', () => {
     const scene = buildScene(demoFloorInput())
     const inner = scene.portals.find((portal) => portal.markId === DEMO_IDS.doorInner)
     const grow = PORTAL_DEPTH_M / 2
@@ -174,6 +174,30 @@ describe('buildScene — 통로', () => {
     expect(inner?.trigger.y).toBeCloseTo(3.6 - grow)
     expect(inner?.trigger.w).toBeCloseTo(2 + grow * 2)
     expect(inner?.trigger.h).toBeCloseTo(0.4 + grow * 2)
+  })
+
+  it('안쪽 문은 연결을 달아도 꼴이 그대로다 — 가로로 긴 문은 가운데 쪽이 옆이어도 normal 이 짧은 변 축, 도착은 문 앞', () => {
+    // 60 × 40 층 동쪽 반쪽, 벽에서 멀리 선 가로 2 m 문(편집기 x 50 · y 20) — 가운데 쪽 큰 축은 x 지만 문은 x 를 따라 선다.
+    const floor = (extra: Record<string, unknown>) =>
+      buildScene({ data: { floor: DEMO_FLOOR_1F, canvas: { width: 60, height: 40 }, marks: [door('X', 50, 20, 2, 0.4, extra)], items: [] }, floors: DEMO_FLOORS })
+    const plain = floor({})
+    const linked = floor({ link: DEMO_FLOOR_2F })
+    expect(plain.openings[0]).toEqual(linked.openings[0])
+    const portal = linked.portals[0]
+    expect(portal?.normal).toEqual({ x: 0, y: 1 })
+    expect(portal?.width).toBeCloseTo(2)
+    const arrived = arrivalPose(linked, DEMO_FLOOR_2F)
+    // 문(x 50~52 · y 19.6~20)의 앞(아래 — 가운데 쪽)에 서서 문 쪽이 아니라 방 쪽(+y)을 본다.
+    expect(arrived.x).toBeCloseTo(51)
+    expect(arrived.y).toBeGreaterThan(20)
+    expect(arrived.yaw).toBeCloseTo(Math.PI / 2)
+    // 세로로 긴 문은 x 축 normal — 가운데(x 30)가 왼쪽이라 −x.
+    const tall = buildScene({
+      data: { floor: DEMO_FLOOR_1F, canvas: { width: 60, height: 40 }, marks: [door('Y', 50, 25, 0.4, 2, { link: DEMO_FLOOR_2F })], items: [] },
+      floors: DEMO_FLOORS,
+    })
+    expect(tall.portals[0]?.normal).toEqual({ x: -1, y: 0 })
+    expect(tall.portals[0]?.width).toBeCloseTo(2)
   })
 
   it('잠김 — 층 목록에 없으면 「없는 층」, 비활성이면 「비활성 층」', () => {

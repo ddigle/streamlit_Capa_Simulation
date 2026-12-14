@@ -6778,6 +6778,8 @@ export default function (component) {
       const id = `MK-${Date.now().toString(36)}-${S.seq}`
       const item = readMark({ ...source, id, x: source.x + shift.dx, y: source.y + shift.dy })
       if (item.kind === 'block') item.link = links.shift()
+      // 다른 층에서 복사한 문 · 반입구가 이 층을 가리키면 연결을 뗀다(자기 층으로 가는 통로는 없다 — 3D 도 통로로 치지 않는다).
+      if (!FAB && item.look && item.look.link && item.look.link === linkName(FLOOR)) item.look = patchLook(item.look, { link: null }, item.kind)
       fit(item)
       S.items.set(id, item)
       ids.push(id)

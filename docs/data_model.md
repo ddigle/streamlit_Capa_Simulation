@@ -482,7 +482,8 @@ DDL 순이라 둘 다 원래 칸 뒤에 있다 — 메모리 프레임 순서를
   도 같다). 발자국(`footprints`, 층·FAB — 2026-11-12)은 발 모양 `foot`(`sole`·`toes`·`dots`·`cat`·`bird`·`heel` — 처음 `sole`)·
   걸음 간격 `gap`(`narrow`·`normal`·`wide` — 처음 `normal`)·선 색 `line`(동선과 같은 여덟 — 처음 `accent`)·`flip` 이다. 발자국
   상자는 새 칸 없이 지금 칸에 담는다 — 0·180° 는 `x_size` 가 길이·`y_size` 가 띠, 90·270° 는 그 반대이고, 띠는 3, 길이는 3 이상이다
-  (`footprint_box` — 어긋나면 저장 거부. 띠 값은 저장 계약이다). NULL 은 모두 처음 값(동선은 지금 모습)이고 그 밖 종류는 늘 NULL
+  (`footprint_box` — 어긋나면 저장 거부. 띠 값은 저장 계약이다). 문(`door`)·반입구(`shutter`)는 연결 층 `link`(층 이름
+  「C1 2F」 꼴 24자까지 — 3D 보기 통로, 처음 빈 글)다. NULL 은 모두 처음 값(동선은 지금 모습)이고 그 밖 종류는 늘 NULL
   이다. 검사는 `services/floor_layout_mark.mark_look`.
 - `floor_layout_group_label`(마이그레이션 25): 층마다 Main 설비 모듈 묶음 이름표의 위치(`center`·`top`·`bottom`).
   설비 마스터 칸이 아니라 `floor_layout_mark` 처럼 리비전 없는 층 현행값이다. 행이 없는 묶음은 모양의 처음

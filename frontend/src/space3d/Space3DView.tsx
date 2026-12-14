@@ -1,8 +1,8 @@
 // Purpose: 3D 보기 화면 — 층 보기 data 로 장면을 짓고 그리는 쪽(renderer)을 늦게 불러 걷기 · 둘러보기 · 데이터 창 · 작은 지도 · 통로 옮김을 한 칸에 세운다.
 // 프레임 고리(requestAnimationFrame)는 이 칸이 쥔다: 키 → 걸음(stepPose) → 시선 돌림(lookBy) → 통로(portalAt) → 시선 설비(gazeTarget) →
 // 강조 · 데이터 창 자리(project) → 그림(render). 바뀐 것이 없는 프레임은 그리지 않고, 문서가 숨거나 칸이 화면 밖이면 고리를 멈춘다.
-// 키는 칸 자체에 초점이 있을 때만 받는다(페이지 단축키 · 머리 조각 입력을 빼앗지 않음). 누르면 마우스를 잡아(포인터 잠금) 둘러보고, 잡지
-// 못하면 끌기로 둘러본다. 통로 띠에 들면 덮개를 어둡게 덮은 뒤 한 번 옮김을 청하고(잠긴 통로는 알림 한 번), 띠를 벗어날 때까지 다시
+// 키는 칸 자체에 초점이 있을 때만 받는다(페이지 단축키 · 머리 조각 입력을 빼앗지 않음 — 통로로 옮긴 새 칸 · 마우스로 바꾼 보는 법은
+// 초점을 칸에 돌린다). 누르면 마우스를 잡아(포인터 잠금) 둘러보고, 잡지 못하면 끌기로 둘러본다. 통로 띠에 들면 덮개를 어둡게 덮은 뒤 한 번 옮김을 청하고(잠긴 통로는 알림 한 번), 띠를 벗어날 때까지 다시
 // 청하지 않는다. 층마다 마지막에 선 자리는 이 모듈이 기억한다(새로고침이면 사라짐 — 브라우저 안 보기 상태, UI-PRF-04).
 // 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-info 와 그 칸에 보내는
 // `capa-space3d-command` 사건(pose · walk · mode · pick).
@@ -24,7 +24,7 @@ import { DataPanel, panelPlace } from './DataPanel.tsx'
 import { FADE_MS } from './dims.ts'
 import { Minimap } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
-import { arrivalPose, buildScene } from './scene.ts'
+import { arrivalPose, buildScene, sameFloor } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { Space3DUnavailable, type FloorRef, type Pose, type Portal, type Viewer, type ViewerTheme, type ViewMode } from './types.ts'
 import './space3d.css'
@@ -43,11 +43,15 @@ const CLICK_SLOP_PX = 4
 // 층마다 마지막에 선 자리 · 마지막 보는 법(층을 옮겨 칸이 다시 서도 이어진다).
 const lastPoses = new Map<string, Pose>()
 let lastMode: ViewMode = 'walk'
+// 통로로 옮김을 청할 때 칸이 쥐고 있던 초점 · 마우스 잡기 — 떠나온 층(from)이 아닌 층으로 TRAVEL_WAIT_MS 안에 선 새 칸이 한 번
+// 이어받는다(칸이 새로 서면 초점이 body 로 떨어져 키 걷기가 말없이 멈추므로).
+let carried: { from: string; lock: boolean; at: number } | null = null
 
 /** 기억한 자리 · 보는 법을 잊는다(시험이 갈래마다 처음부터 서게). */
 export function forgetSpace3DPoses(): void {
   lastPoses.clear()
   lastMode = 'walk'
+  carried = null
 }
 
 /** 탐침 자세 글 — 「x,y,yaw,pitch」 소수 둘째. */
@@ -111,6 +115,9 @@ export default function Space3DView(props: Space3DViewProps) {
   const dragRef = useRef<{ id: number; x: number; y: number; moved: number } | null>(null)
   const drawMapRef = useRef<((pose: Pose) => void) | null>(null)
   const timersRef = useRef<number[]>([])
+  // 칸 안을 마우스로 누른 뒤 아직 키를 치지 않았다 — 보는 법 두 칸을 마우스로 바꾸면 초점을 칸으로 돌려 곧바로 걷게 한다(키로 고른
+  // 것은 그 자리에 둔다).
+  const pointerPickRef = useRef(false)
   const propsRef = useRef(props)
   useLayoutEffect(() => {
     propsRef.current = props
@@ -197,12 +204,16 @@ export default function Space3DView(props: Space3DViewProps) {
       if (travelRef.current) return
       travelRef.current = true
       keysRef.current.clear()
+      const wasLocked = lockedRef.current
       if (document.pointerLockElement) document.exitPointerLock?.()
       setFading(true)
       const from = sceneRef.current.floorLabel
       later(FADE_MS, () => {
+        const focused = Boolean(boxRef.current?.contains(document.activeElement))
         const taken = propsRef.current.onTravel(portal.targetParam, from)
+        carried = taken !== false && focused ? { from, lock: wasLocked, at: performance.now() } : null
         later(taken === false ? 0 : TRAVEL_WAIT_MS, () => {
+          carried = null
           travelRef.current = false
           setFading(false)
         })
@@ -296,6 +307,27 @@ export default function Space3DView(props: Space3DViewProps) {
     highlightRef.current = undefined
     updateGaze()
     paint(true)
+    // 통로로 닿은 층 — 떠나온 칸이 쥐던 초점을 이어받아 곧바로 걷는다(그 사이 다른 곳을 눌렀으면 빼앗지 않는다). 마우스를 잡고 있었으면
+    // 다시 잡아 본다(스크립트로 푼 잡기만 몸짓 없이 다시 잡힌다 — 안 되면 칸을 누를 때 잡는다).
+    const hand = carried
+    if (changed && hand && !sameFloor(hand.from, scene.floorLabel)) {
+      carried = null
+      if (performance.now() - hand.at > TRAVEL_WAIT_MS) return
+      const box = boxRef.current
+      const idle = !document.activeElement || document.activeElement === document.body
+      if (box && idle) {
+        box.focus({ preventScroll: true })
+        const stage = stageRef.current
+        if (hand.lock && modeRef.current === 'walk' && stage && typeof stage.requestPointerLock === 'function') {
+          try {
+            const asked: unknown = stage.requestPointerLock()
+            if (asked instanceof Promise) asked.catch(() => undefined)
+          } catch {
+            // 잡지 못하면 칸을 누를 때 잡는다.
+          }
+        }
+      }
+    }
   }, [scene, paint, placePose, updateGaze])
 
   // 그리는 쪽 — 처음 설 때 늦게 불러(three 는 따로 조각) 새 캔버스에 세운다. 내려갈 때(숨김 · 다시 세움 포함) 모두 풀고 캔버스를 걷는다.
@@ -417,11 +449,16 @@ export default function Space3DView(props: Space3DViewProps) {
     }
   }, [advance, paint])
 
-  // 걸어 둔 시계는 내려갈 때 모두 걷는다(덮은 뒤 옮김 청하기 포함).
+  // 걸어 둔 시계는 내려갈 때 모두 걷는다(덮은 뒤 옮김 청하기 포함). 화면이 숨을 때(다른 화면 탭 — 상태는 지킨 채 effect 만 걷힘)도
+  // 같아서, 덮개 도중 숨었다 돌아오면 덮인 채 걷기가 막히지 않게 옮김 중 표지와 덮개도 함께 걷는다(띠는 벗어났다 다시 들 때 청한다).
   useEffect(
     () => () => {
       for (const id of timersRef.current) window.clearTimeout(id)
       timersRef.current = []
+      if (travelRef.current) {
+        travelRef.current = false
+        setFading(false)
+      }
     },
     [],
   )
@@ -521,6 +558,7 @@ export default function Space3DView(props: Space3DViewProps) {
   )
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    pointerPickRef.current = false
     if (event.target !== event.currentTarget) return
     if (event.key === 'Escape') {
       if (modeRef.current === 'orbit' && picked !== null) {
@@ -595,6 +633,9 @@ export default function Space3DView(props: Space3DViewProps) {
       role="application"
       aria-label={`${SPACE3D_TEXT.paneLabel} · ${scene.floorLabel}`}
       onKeyDown={onKeyDown}
+      onPointerDownCapture={() => {
+        pointerPickRef.current = true
+      }}
       onKeyUp={(event) => keysRef.current.delete(event.code)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) keysRef.current.clear()
@@ -625,7 +666,10 @@ export default function Space3DView(props: Space3DViewProps) {
           compact
           options={[SPACE3D_TEXT.walk, SPACE3D_TEXT.orbit]}
           value={mode === 'walk' ? SPACE3D_TEXT.walk : SPACE3D_TEXT.orbit}
-          onChange={(label) => changeMode(label === SPACE3D_TEXT.walk ? 'walk' : 'orbit')}
+          onChange={(label) => {
+            changeMode(label === SPACE3D_TEXT.walk ? 'walk' : 'orbit')
+            if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
+          }}
           name="space3d-mode"
         />
         <Help text={SPACE3D_TEXT.help} />

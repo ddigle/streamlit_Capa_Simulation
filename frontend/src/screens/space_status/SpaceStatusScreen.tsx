@@ -21,7 +21,7 @@
 // 서고, 「배치 편집」 켜기는 그 칸 머리 조각에 선다. 3D 통로는 층 사용 초안이 없을 때만 그 층을 열고, 닿은 층의 3D 칸이 떠나온 층의
 // 통로 앞에 선다. 3D 를 그릴 수 없으면 토글을 끄고 알린다.
 import { useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { postPrintNote } from '../../space/api.ts'
 import { islandEdits, type IslandCommand, type IslandEdits, type IslandEvent, type ModuleLoader } from '../../space/bridge.ts'
@@ -76,8 +76,29 @@ import { ApiError } from '../../api/client.ts'
 import { rebuiltNoticeId } from '../../state/rebuiltNotice.ts'
 import { Heading, Slot } from '../../ui/controls.tsx'
 
-// 3D 보기 — three 를 실은 조각은 켰을 때만 받는다.
-const Space3DView = lazy(() => import('../../space3d/Space3DView.tsx'))
+// 3D 보기 — three 를 실은 조각은 켰을 때만 받는다. React.lazy 는 한 번 거절된 받기를 쥐고 있어, 못 받으면 늦게 부르기를 새로 지어
+// 다음에 켤 때 다시 받는다.
+const loadSpace3D = () => import('../../space3d/Space3DView.tsx')
+let Space3DView = lazy(loadSpace3D)
+
+/** 3D 칸 울타리 — 조각을 못 받았거나 칸이 그리다 멈추면 화면 전체를 멈춤 판으로 바꾸지 않고 3D 를 끄고 도면으로 돌아간다(onFail). */
+class Space3DBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+
+  override componentDidCatch(error: unknown): void {
+    console.error('Space3D', error)
+    Space3DView = lazy(loadSpace3D)
+    this.props.onFail()
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? <div className="capa-space3d" data-testid="capa-space3d-wait" /> : this.props.children
+  }
+}
 
 const SCREEN = 'space_status'
 const SHORTENING_SCREEN = 'required_shortening'
@@ -620,8 +641,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       if (found.message) notify('info', 'SP-SEARCH', found.message)
       openTarget({ scope: 'floor', floor: found.floor }, { discard, focus: found.focus ? { id: found.focus } : null })
       if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
+      // 찾은 호기는 도면에서 맞춘다 — 3D 를 켜 두었어도 끄고 도면으로 연다(3D 는 맞춤을 그리지 않는다).
+      setView3d(false)
+      setArrival3d(null)
     },
-    [epoch, target, targets, floorPending, refusedTexts, notify, showFloorNotice, openTarget, readsCommon, setPicked],
+    [epoch, target, targets, floorPending, refusedTexts, notify, showFloorNotice, openTarget, readsCommon, setPicked, setView3d],
   )
 
   const onEvent = useCallback(
@@ -703,13 +727,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     setPicked(null)
     setFloorEdit(false)
     setFabEdit(false)
+    // 도면의 칩 강조로 오는 길이다 — 3D 는 칩을 그리지 않아 끈다.
+    setView3d(false)
+    setArrival3d(null)
     const entry = link.floor ? meta?.floors.find((floor) => floor.param === link.floor) : undefined
     const floor = link.floor && !entry?.inactive ? link.floor : null
     if (floor && link.process) setChips({ ...chips, [floor]: { value: link.process, level: null } })
     setTarget(floor ? { scope: 'floor', floor } : { scope: 'fab' })
     setFocus(null)
     onLinkTaken?.(floor)
-  }, [link, onLinkTaken, meta, chips, setChips, setBasis, setSpaceLevel, setPicked])
+  }, [link, onLinkTaken, meta, chips, setChips, setBasis, setSpaceLevel, setPicked, setView3d])
 
   const openBoard = useCallback(
     (process: string, chosen: number) => {
@@ -891,6 +918,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     },
     [notify, setView3d],
   )
+  const fail3d = useCallback(() => off3d(SPACE3D_TEXT.loadFailed), [off3d])
+  // 도면의 그 자리를 보이는 길(FAB 「설비 찾기」 · 필요 단축 일정 「도면에서 보기」 · 층 아래 칸 목록 누름)은 3D 를 끄고 도면을 연다 —
+  // 3D 는 그 호기 맞춤 · 칩 강조 · 누른 호기 표지를 그리지 않는다.
+  const leave3d = useCallback(() => {
+    setView3d(false)
+    setArrival3d(null)
+  }, [setView3d])
+  // 3D 칸이 서는 동안 도면에만 그리는 토글(공식과 견주기 · 반입 일정)은 값을 쥔 채 잠근다.
+  const lock2d = view3d && lock3d === null ? SPACE3D_TEXT.lockIn3d : null
   const jumpOptions = floors.filter((floor) => floor.selectable).map((floor) => floor.label)
   const currentLabel = target.scope === 'floor' ? floors.find((floor) => floor.param === target.floor)?.label ?? null : null
   const discardLabel = floorEditor.data?.openDiscardLabel ?? ''
@@ -934,16 +970,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           <StToggle
             label={meta.toggles.compare.label}
             checked={compare}
-            disabled={meta.toggles.compare.lock !== null}
-            help={meta.toggles.compare.lock ?? meta.toggles.compare.help}
+            disabled={meta.toggles.compare.lock !== null || lock2d !== null}
+            help={meta.toggles.compare.lock ?? lock2d ?? meta.toggles.compare.help}
             onChange={setCompare}
             testId="capa-space-compare"
           />
           <StToggle
             label={meta.toggles.arrival.label}
             checked={arrival}
-            disabled={meta.toggles.arrival.lock !== null}
-            help={meta.toggles.arrival.lock ?? meta.toggles.arrival.help}
+            disabled={meta.toggles.arrival.lock !== null || lock2d !== null}
+            help={meta.toggles.arrival.lock ?? lock2d ?? meta.toggles.arrival.help}
             onChange={setArrival}
             testId="capa-space-arrival"
           />
@@ -1129,19 +1165,21 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       ) : null}
       {show3d && call && islandData ? (
         // 3D 칸 — 섬 자리에 같은 폭 · 비슷한 높이로 선다. 조각을 받는 동안은 같은 높이 빈 칸이다.
-        <Suspense fallback={<div className="capa-space3d" data-testid="capa-space3d-wait" />}>
-          <Space3DView
-            key={call.key}
-            data={islandData}
-            floors={floors3d}
-            theme={theme}
-            arrivalFrom={arrivalFrom}
-            onTravel={travel3d}
-            onNotice={notice3d}
-            onUnavailable={off3d}
-            lead={rowShown || editing ? null : editToggle}
-          />
-        </Suspense>
+        <Space3DBoundary onFail={fail3d}>
+          <Suspense fallback={<div className="capa-space3d" data-testid="capa-space3d-wait" />}>
+            <Space3DView
+              key={call.key}
+              data={islandData}
+              floors={floors3d}
+              theme={theme}
+              arrivalFrom={arrivalFrom}
+              onTravel={travel3d}
+              onNotice={notice3d}
+              onUnavailable={off3d}
+              lead={rowShown || editing ? null : editToggle}
+            />
+          </Suspense>
+        </Space3DBoundary>
       ) : assets.data && call && islandData ? (
         <SpaceIsland
           key={call.key}
@@ -1160,7 +1198,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         <FloorLayerPanel
           panel={floorLayerMeta.panel}
           onChip={(value) => setChips({ ...chips, [target.floor]: { value, level: value ? (screenLayer?.level.value ?? null) : null } })}
-          onPick={(unit) => setPicked({ floor: target.floor, unit, now: true })}
+          onPick={(unit) => {
+            setPicked({ floor: target.floor, unit, now: true })
+            if (show3d) leave3d()
+          }}
           onOpenBoard={openBoard}
         />
       ) : null}

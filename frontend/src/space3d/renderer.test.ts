@@ -20,6 +20,7 @@ import {
 } from './materials.ts'
 import {
   DprGovernor,
+  IdleFrameWatch,
   ORBIT_EL_MAX,
   ORBIT_EL_MIN,
   decalFrame,
@@ -43,6 +44,8 @@ import {
   WALK_HFOV_MAX_DEG,
   walkFov,
 } from './renderer.ts'
+import { DEMO_FLOORS } from './fixtures.ts'
+import { buildScene } from './scene.ts'
 import type { Opening, Portal } from './types.ts'
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
@@ -317,6 +320,24 @@ describe('문 · 반입구 틀', () => {
     expect([byShape.along.y, byShape.s0, byShape.s1]).toEqual([1, 10, 14])
   })
 
+  it('안쪽 문은 장면이 준 통로 normal 로 그려도 연결 없는 문과 같은 면 · 같은 폭에 선다', () => {
+    for (const box of [
+      { x: 50, y: 20, w: 2, h: 0.4 },
+      { x: 50, y: 25, w: 0.4, h: 2 },
+      { x: 10, y: 30, w: 3, h: 0.5 },
+      { x: 30, y: 20, w: 1, h: 1 },
+    ]) {
+      const marks = [{ id: 'X', kind: 'door', rot: 0, label: '', ...box }]
+      const data = (extra: Record<string, unknown>) => ({ floor: 'C1 1F', canvas: { width: 60, height: 40 }, items: [], marks: [{ ...marks[0], ...extra }] })
+      const plain = buildScene({ data: data({}), floors: DEMO_FLOORS })
+      const linked = buildScene({ data: data({ link: 'C1 2F' }), floors: DEMO_FLOORS })
+      const a = must(openingFrame(must(plain.openings[0]), null, size, WALL_THICK_M))
+      const b = must(openingFrame(must(linked.openings[0]), must(linked.portals[0]), size, WALL_THICK_M))
+      expect([b.along, b.s0, b.s1]).toEqual([a.along, a.s0, a.s1])
+      expect(b.s1 - b.s0).toBeCloseTo(must(linked.portals[0]).width)
+    }
+  })
+
   it('통로 띠의 방 쪽 끝은 틀 가운데 선에서 안쪽으로 잰 거리다', () => {
     const f = must(openingFrame(opening({ rect: { x: 8, y: 0, w: 4, h: 0.5 } }), null, size, WALL_THICK_M))
     expect(triggerReach({ x: 8, y: 0, w: 4, h: 1 }, f)).toBeCloseTo(1 + WALL_THICK_M / 2)
@@ -342,6 +363,53 @@ describe('문 · 반입구 틀', () => {
 })
 
 describe('DPR 낮추기', () => {
+  /** 가짜 화면 틀 — 건 차례대로 다음 틀에 돈다. */
+  function fakeFrames() {
+    let queue: { id: number; run: () => void }[] = []
+    let seq = 0
+    return {
+      schedule: (run: () => void) => {
+        seq += 1
+        queue.push({ id: seq, run })
+        return seq
+      },
+      cancel: (id: number) => {
+        queue = queue.filter((item) => item.id !== id)
+      },
+      /** 한 틀 — 앞서 건 것을 돌린 뒤 draw(그 틀의 부르는 쪽 고리)를 돈다. */
+      tick(draw?: () => void) {
+        const due = queue
+        queue = []
+        for (const item of due) item.run()
+        draw?.()
+      },
+    }
+  }
+
+  it('쉰 틀 보기 — 틀마다 그리면 이어진 틈, 그리지 않은 틀이 끼면 쉰 틈', () => {
+    const frames = fakeFrames()
+    const watch = new IdleFrameWatch(frames.schedule, frames.cancel)
+    const seen: boolean[] = []
+    frames.tick(() => seen.push(watch.rendered()))
+    for (let i = 0; i < 5; i += 1) frames.tick(() => seen.push(watch.rendered()))
+    expect(seen).toEqual([false, false, false, false, false, false])
+    // 한 틀을 쉬고 그리면 쉰 틈이다 — 그다음 틀마다 그리면 다시 이어진다.
+    frames.tick()
+    frames.tick(() => seen.push(watch.rendered()))
+    frames.tick(() => seen.push(watch.rendered()))
+    expect(seen.slice(-2)).toEqual([true, false])
+    watch.stop()
+  })
+
+  it('띄엄띄엄 그린 틈(휠 눈금 70 ms)은 몇 번이어도 낮추지 않고, 틀마다 느리게 그린 것만 센다', () => {
+    const gov = new DprGovernor(34, 30, 500)
+    for (let i = 0; i < 100; i += 1) expect(gov.note(70, false)).toBe(false)
+    for (let i = 0; i < 29; i += 1) expect(gov.note(70)).toBe(false)
+    expect(gov.note(70, false)).toBe(false)
+    for (let i = 0; i < 29; i += 1) expect(gov.note(70)).toBe(false)
+    expect(gov.note(70)).toBe(true)
+  })
+
   it('느린 틀이 30번 이어지면 한 번 알리고 다시 센다', () => {
     const gov = new DprGovernor(34, 30, 500)
     for (let i = 0; i < 29; i += 1) expect(gov.note(40)).toBe(false)

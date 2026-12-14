@@ -1,7 +1,9 @@
 // Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 쓸 수 없음.
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { distanceText, panelFacts, panelPlace, PANEL_EDGE_PX, PANEL_ROWS } from './DataPanel.tsx'
+import { FADE_MS } from './dims.ts'
 import { DEMO_FLOORS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
 import { minimapSize, minimapToFloor } from './Minimap.tsx'
 import { isFree } from './motion.ts'
@@ -305,6 +307,112 @@ describe('3D 보기 화면', () => {
     fireEvent.keyDown(box(), { code: 'KeyW', key: 'w' })
     await waitFor(() => expect(box().dataset['pose']).not.toBe(before))
     fireEvent.keyUp(box(), { code: 'KeyW', key: 'w' })
+  })
+
+  it('통로로 옮겨 칸이 새로 서면 떠나온 칸의 초점을 이어받아 곧바로 키로 걷는다', async () => {
+    const travels: string[] = []
+    const props: Space3DViewProps = {
+      data: demoFloor1FData(),
+      floors: DEMO_FLOORS,
+      theme: 'light',
+      arrivalFrom: null,
+      onTravel: (param) => {
+        travels.push(param)
+        return true
+      },
+      onNotice: () => undefined,
+      onUnavailable: () => undefined,
+    }
+    const view = render(<Space3DView key="C1-1F" {...props} />)
+    const box = () => view.getByTestId('capa-space3d')
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const open = SCENE_1F.portals.find((portal) => portal.locked === null)
+    if (!open) throw new Error('열린 통로가 없다')
+    act(() => box().focus())
+    act(() => void box().dispatchEvent(new CustomEvent(SPACE3D_COMMAND, { detail: { act: 'pose', ...facing(open.center, open.normal, 4) } })))
+    act(() => void box().dispatchEvent(new CustomEvent(SPACE3D_COMMAND, { detail: { act: 'walk', forward: 1, ms: 3000 } })))
+    await waitFor(() => expect(travels).toEqual([open.targetParam]))
+    view.rerender(<Space3DView key="C1-2F" {...props} data={demoFloor2FData()} arrivalFrom="C1 1F" />)
+    await waitFor(() => expect(box().dataset['floor']).toBe('C1 2F'))
+    expect(document.activeElement).toBe(box())
+    const before = box().dataset['pose']
+    fireEvent.keyDown(box(), { code: 'KeyW', key: 'w' })
+    await waitFor(() => expect(box().dataset['pose']).not.toBe(before))
+    fireEvent.keyUp(box(), { code: 'KeyW', key: 'w' })
+    // 다른 길로 연 층(통로가 아님)은 초점을 빼앗지 않는다.
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    view.rerender(<Space3DView key="C1-1F-again" {...props} />)
+    await waitFor(() => expect(box().dataset['floor']).toBe('C1 1F'))
+    expect(document.activeElement).not.toBe(box())
+  })
+
+  it('보는 법 두 칸을 마우스로 바꾸면 초점이 칸으로 돌아와 걷고, 키로 고르면 그 칸에 둔다', async () => {
+    const { view, box } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const orbit = view.getByLabelText(SPACE3D_TEXT.orbit)
+    const walk = view.getByLabelText(SPACE3D_TEXT.walk)
+    fireEvent.pointerDown(orbit)
+    act(() => orbit.focus())
+    fireEvent.click(orbit)
+    expect(box().dataset['mode']).toBe('orbit')
+    fireEvent.pointerDown(walk)
+    act(() => walk.focus())
+    fireEvent.click(walk)
+    expect(box().dataset['mode']).toBe('walk')
+    expect(document.activeElement).toBe(box())
+    const before = box().dataset['pose']
+    fireEvent.keyDown(box(), { code: 'KeyW', key: 'w' })
+    await waitFor(() => expect(box().dataset['pose']).not.toBe(before))
+    fireEvent.keyUp(box(), { code: 'KeyW', key: 'w' })
+    // 키로 고른 것(radio 묶음 이동)은 초점을 옮기지 않는다.
+    act(() => walk.focus())
+    fireEvent.keyDown(walk, { code: 'ArrowRight', key: 'ArrowRight' })
+    act(() => orbit.focus())
+    fireEvent.click(orbit)
+    expect(box().dataset['mode']).toBe('orbit')
+    expect(document.activeElement).toBe(orbit)
+  })
+
+  it('덮개 도중 화면이 숨었다 돌아오면(Activity) 덮개를 걷고 다시 걷는다 — 옮김은 띠를 벗어났다 다시 들 때 청한다', async () => {
+    const travels: string[] = []
+    const props: Space3DViewProps = {
+      data: demoFloor1FData(),
+      floors: DEMO_FLOORS,
+      theme: 'light',
+      arrivalFrom: null,
+      onTravel: (param) => {
+        travels.push(param)
+        return true
+      },
+      onNotice: () => undefined,
+      onUnavailable: () => undefined,
+    }
+    const tree = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <Space3DView {...props} />
+      </Activity>
+    )
+    const view = render(tree('visible'))
+    const box = () => view.getByTestId('capa-space3d')
+    const send = (detail: Record<string, unknown>) => act(() => void box().dispatchEvent(new CustomEvent(SPACE3D_COMMAND, { detail })))
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const open = SCENE_1F.portals.find((portal) => portal.locked === null)
+    if (!open) throw new Error('열린 통로가 없다')
+    send({ act: 'pose', ...facing(open.center, open.normal, 4) })
+    send({ act: 'walk', forward: 1, ms: 3000 })
+    const fade = () => view.container.querySelector('.capa-space3d-fade')?.hasAttribute('data-on')
+    expect(fade()).toBe(true)
+    view.rerender(tree('hidden'))
+    view.rerender(tree('visible'))
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    await new Promise((resolve) => setTimeout(resolve, FADE_MS + 100))
+    expect(travels).toEqual([])
+    expect(fade()).toBe(false)
+    const before = box().dataset['pose']
+    send({ act: 'walk', forward: -1, ms: 1500 })
+    expect(box().dataset['pose']).not.toBe(before)
+    send({ act: 'walk', forward: 1, ms: 2500 })
+    await waitFor(() => expect(travels).toEqual([open.targetParam]))
   })
 
   it('작은 지도를 누르면 빈 자리로 옮기고, 설비 위는 옮기지 않는다', async () => {
