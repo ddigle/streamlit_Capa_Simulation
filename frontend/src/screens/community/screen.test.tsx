@@ -1,4 +1,4 @@
-// Purpose: 시험 — 커뮤니티 화면: 저장된 아이디가 없으면 폼 → 들어가면 게임 창(/village.html · sandbox 없음)과 아이디 저장 · 다리는 창 전에 · 저장된 아이디면 바로 들어감 · 거절은 폼(입력 곁 글) · <Activity hidden> 이면 leave 와 숨김 알림, 다시 보이면 다시 들어감 · 다른 창 판 · 아이디 바꾸기.
+// Purpose: 시험 — 커뮤니티 화면: 저장된 아이디가 없으면 폼 → 들어가면 게임 창(/village.html · sandbox 없음)과 아이디 저장 · 다리는 창 전에 · 저장된 아이디면 바로 들어감 · 거절은 폼(입력 곁 글) · <Activity hidden> 이면 leave 와 숨김 알림, 다시 보이면 다시 들어감 · 다른 창 판 · 아이디 바꾸기 · 말 없음 닫기(1008) 뒤 다시 붙는 중.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Activity } from 'react'
@@ -65,9 +65,9 @@ function deps(sockets: FakeSocket[]): Partial<TransportDeps> {
   }
 }
 
-function mount(sockets: FakeSocket[], hidden = false) {
+function mount(sockets: FakeSocket[], hidden = false, extra: Partial<TransportDeps> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const made = deps(sockets)
+  const made = { ...deps(sockets), ...extra }
   const tree = (hide: boolean) => (
     <QueryClientProvider client={client}>
       <Activity mode={hide ? 'hidden' : 'visible'}>
@@ -242,6 +242,27 @@ describe('커뮤니티 화면', () => {
     expect(sockets.at(-1)?.sent).toEqual([])
     act(() => sockets.at(-1)?.onopen?.({}))
     expect(sockets.at(-1)?.sent[0]).toMatchObject({ t: 'join', name: '고구마' })
+  })
+
+  it('열린 뒤 1008(말 없음 닫기)에 상태 창구가 켜짐이면 게임 창 · 표지 「다시 붙는 중」 그대로 — 가운데 판 · 폼 · 로그인 끝 없이 다시 붙는다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const ended = vi.fn<(reason: string | null) => void>()
+    const on = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ data: { enabled: true, online: 1, full: false, instance: 'i1' } }), { headers: API }))
+    const view = mount(sockets, false, { fetch: on, onLoginEnded: ended })
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    act(() => sockets[0]?.onclose?.({ code: 1008 }))
+    await waitFor(() => expect(on).toHaveBeenCalledTimes(1))
+    expect(window.capaVillage?.status()).toBe('retry')
+    const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
+    expect([frame.hidden, frame.hasAttribute('inert')]).toEqual([false, false])
+    expect(view.container.querySelector('.cm-hold')).toBeNull()
+    expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 3000 })
+    welcome(sockets[1] as FakeSocket, '감자')
+    expect(window.capaVillage?.status()).toBe('live')
+    expect(ended).not.toHaveBeenCalled()
   })
 
   it('바꾸려던 아이디가 거절되면 폼에 글, 취소하면 적어 둔 아이디로 다시 들어가 폼이 닫힌다', async () => {
