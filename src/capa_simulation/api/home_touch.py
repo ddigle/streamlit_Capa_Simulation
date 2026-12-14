@@ -984,10 +984,10 @@ def _key_short_note(text: str, x: float, y: float, color: str) -> dict[str, Any]
 #   순위 × 줄).
 # - `bottleneck.labels.fold` · `bottleneck.months.fold`: 접은 꼴 10줄 짝 — 순위 ≤ 10 으로 거른 줄로
 #   같은 그림 함수(`build_bottleneck_detail_figures` — 고치지 않음)를 한 번 더 불러 같은 손질
-#   (`apply`)을 건 그림. 받은 덩이를 그릇으로 자르면 10위 칸 풍선이 그릇 아래끝에 잘려(풍선은 그림
-#   높이 안에서 자리를 잡음 — 10위 칸 풍선 아래끝 352.7px > 326, 샘플 관측) 접은 꼴은 그림 높이
-#   자체가 326 인 짝을 그린다. 위 열 줄의 px 자리는 두 짝이 같다(머리 · 줄 높이가 같고 위에서부터
-#   셈). 순위가 접는 순위 이하면 짝을 짓지 않는다(접기 단추 없음).
+#   (`apply`)을 건 그림. 받은 그림을 그릇으로 자르기만 하면 아래 순위 칸 풍선이 그릇 밖에서
+#   잘리므로(풍선은 그림 높이 안에서 자리를 잡음) 접은 꼴은 그림 높이 자체가 접은 높이인 짝을
+#   그린다. 위 열 줄의 px 자리는 두 짝이 같다(머리 · 줄 높이가 같고 위에서부터 셈). 순위가 접는
+#   순위 이하면 짝을 짓지 않는다(접기 단추 없음).
 BN_FOLD_RANK: Final = 10
 _BN_FOLD_PAIR: Final = "bottleneck.fold.pair"
 
