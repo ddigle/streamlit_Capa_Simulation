@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import date
@@ -416,6 +417,34 @@ def _rank_notes(block: Mapping[str, Any]) -> dict[str, float]:
     }
 
 
+def _role_points(block: Mapping[str, Any], height: float) -> dict[str, list[str]]:
+    """그림 역할(표적 밖 — 막대 넷 · 이름 글)마다 위 기준 `height` 안 점 — 점마다 그 trace 의
+    점 칸(`y` 는 위 기준 px) · 공통 칸(폭 · 테 · 글꼴 …)을 한 줄 JSON 으로, 차례 없이."""
+    figure_height = float(block["layout"]["height"])
+    found = home_touch.roles("bottleneck.months", block)
+    points: dict[str, list[str]] = {}
+    for role in (*home_touch.BN_BAR_ROLES, "name"):
+        rows: list[str] = []
+        for index in found[role]:
+            trace = dict(block["data"][index])
+            marker = dict(trace.pop("marker", None) or {})
+            ys = [figure_height - float(value) for value in plain_values(trace.pop("y"))]
+            arrays: dict[str, list[Any]] = {
+                field: plain_values(trace.pop(field))
+                for field in ("x", "base", "text")
+                if isinstance(trace.get(field), list | Mapping)
+            }
+            if isinstance(marker.get("color"), list):
+                arrays["marker.color"] = list(marker.pop("color"))
+            shared = json.dumps({**trace, "marker": marker}, sort_keys=True, default=str)
+            for at, top in enumerate(ys):
+                if top < height:
+                    point = {field: values[at] for field, values in arrays.items()}
+                    rows.append(json.dumps([shared, round(top, 6), point], default=str))
+        points[role] = sorted(rows)
+    return points
+
+
 @pytest.mark.parametrize("shape", SHAPES)
 def test_the_fold_block_carries_the_fold_geometry_and_no_pair_when_ranks_fit(
     scene: HomeScene, shape: str
@@ -445,7 +474,8 @@ def test_the_folded_pair_keeps_the_top_rows_where_the_received_figure_has_them(
 ) -> None:
     """표본 순위가 접는 순위(10)를 넘지 않아 접는 순위를 2 로 낮춰 응답 길을 돈다 — 짝의 줄은
     순위 ≤ 2 뿐이고, 그 줄의 칸 가운데 px · 풍선 칸 · 순위 글 px 가 받은 덩이와 같으며, 설정 ·
-    누름 꼴도 같다."""
+    누름 꼴도 같다. 받은 덩이에 건 손질은 짝에도 같이 걸린다 — 역할 trace 마다 공통 칸과 위 열
+    줄 점이 받은 덩이와 같다(카드 값을 박지 않아 어느 카드 줄을 걷어도 같은 셈)."""
     from capa_simulation.components.home_dimensions import (
         BOTTLENECK_DETAIL_HEADER_HEIGHT_PX,
         BOTTLENECK_DETAIL_ROW_HEIGHT_PX,
@@ -475,11 +505,8 @@ def test_the_folded_pair_keeps_the_top_rows_where_the_received_figure_has_them(
     # 겹층 칸(marks — 받은 덩이에서 잼)의 위 두 줄 자리가 짝 칸 자리와 같다.
     top = [row for row in blocks["home/marks"]["bn"] if row[-1] <= fold]
     assert sorted((row[5] + row[7] / 2) for row in top) == sorted(hit[1] for hit in _hits(pair))
-    # 손질(띠)이 짝에도 걸렸다.
-    found = home_touch.roles("bottleneck.months", pair)
-    assert all(
-        pair["data"][index]["width"] == home_touch.BN_STRIP_WIDTH_PX for index in found["track"]
-    )
+    # 받은 덩이에 건 손질이 짝에도 같이 걸렸다 — 어느 카드 줄을 걷어도 같은 셈이다.
+    assert _role_points(pair, height) == _role_points(full, height)
 
 
 def test_the_fold_lines_add_blocks_only_and_leave_every_other_block_alone(
