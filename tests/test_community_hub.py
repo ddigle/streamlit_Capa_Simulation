@@ -214,8 +214,8 @@ def test_sockets_join_receive_each_other_and_ticks_batch_changes() -> None:
     hub = community.current()
 
     async def scene() -> None:
-        a = await _guest().open()
-        b = await _guest().open()
+        a = await _guest().connect()
+        b = await _guest().connect()
         assert a.accepted and b.accepted
         await a.say(join_say("감자", 1))
         welcome_a = a.last("welcome")
@@ -266,14 +266,14 @@ def test_a_second_socket_of_the_same_person_moves_the_first() -> None:
     hub = community.current()
 
     async def scene() -> None:
-        watcher = await _guest().open()
+        watcher = await _guest().connect()
         await watcher.say(join_say("구경꾼", 9))
-        first = await _guest().open()
+        first = await _guest().connect()
         await first.say(join_say("감자", 1))
         old_peer = first.last("welcome")["me"]["peer"]
         hub.tick()
         await settle()
-        second = await _guest().open()
+        second = await _guest().connect()
         await second.say(join_say("감자", 1))
         assert first.says()[-1] == {"t": "moved"}
         assert first.closed == community.CLOSE_MOVED
@@ -295,7 +295,7 @@ def test_refusals_close_with_4001_and_bad_first_words_too(monkeypatch: pytest.Mo
     hub = community.current()
 
     async def scene() -> None:
-        holder = await _guest().open()
+        holder = await _guest().connect()
         await holder.say(join_say("감자", 1))
         cases: list[tuple[object, str | None, str]] = [
             (join_say("고구마", 2), None, community.FULL),
@@ -305,7 +305,7 @@ def test_refusals_close_with_4001_and_bad_first_words_too(monkeypatch: pytest.Mo
             ({"t": "join", "name": "옥수수", "key": "short"}, None, community.BAD_REQUEST),
         ]
         for say, raw, code in cases:
-            guest = await _guest().open()
+            guest = await _guest().connect()
             await guest.say(say, raw=raw)
             assert guest.last("refuse")["code"] == code, say
             assert guest.closed == community.CLOSE_REFUSED
@@ -320,7 +320,7 @@ def test_a_socket_that_never_joins_is_closed_after_five_seconds(clock: Clock) ->
     hub = community.current()
 
     async def scene() -> None:
-        guest = await _guest().open()
+        guest = await _guest().connect()
         clock.advance(community.JOIN_WAIT_SECONDS - 0.1)
         hub.tick()
         await settle()
@@ -338,7 +338,7 @@ def test_patches_past_twelve_a_second_and_oversized_frames_are_dropped(clock: Cl
     hub = community.current()
 
     async def scene() -> None:
-        guest = await _guest().open()
+        guest = await _guest().connect()
         await guest.say(join_say("감자", 1))
         before = hub.v
         for x in range(20):
@@ -363,9 +363,9 @@ def test_a_slow_guest_is_cut_off_and_leaves(clock: Clock) -> None:
     hub = community.current()
 
     async def scene() -> None:
-        slow = await _guest(stall=True).open()
+        slow = await _guest(stall=True).connect()
         await slow.say(join_say("느림보", 1))
-        busy = await _guest().open()
+        busy = await _guest().connect()
         await busy.say(join_say("바쁨", 2))
         for x in range(community.OUTBOX_LIMIT + 3):
             clock.advance(0.1)
@@ -389,7 +389,7 @@ def test_the_switch_off_closes_open_sockets_with_1008_on_the_next_tick(
     hub = community.current()
 
     async def scene() -> None:
-        guest = await _guest().open()
+        guest = await _guest().connect()
         await guest.say(join_say("감자", 1))
         monkeypatch.setenv(community.COMMUNITY_SWITCH_ENV, " OFF ")
         hub.tick()
@@ -406,7 +406,7 @@ def test_fellback_joins_and_the_longest_socket_are_counted(clock: Clock) -> None
     _data(_poll(1, "감자", fellback=True))
 
     async def scene() -> None:
-        guest = await _guest().open()
+        guest = await _guest().connect()
         await guest.say(join_say("고구마", 2, fellback=True))
         clock.advance(42)
         assert hub.snapshot()["longest_ws_seconds"] == 42
@@ -432,11 +432,11 @@ def test_the_ticker_starts_with_the_first_socket_and_stops_when_the_village_empt
 
     async def scene() -> None:
         hub = community.reset(clock=Clock(), sleep=sleep, autotick=True)
-        a = await _guest().open()
+        a = await _guest().connect()
         ticker = hub._ticker
         assert ticker is not None and not ticker.done()
         await a.say(join_say("감자", 1))
-        b = await _guest().open()
+        b = await _guest().connect()
         assert hub._ticker is ticker, "틱 작업은 하나"
         await b.say(join_say("고구마", 2))
         gates[-1].set_result(None)

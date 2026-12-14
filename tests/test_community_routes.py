@@ -171,8 +171,8 @@ def test_no_chat_name_or_key_reaches_the_server_log(
     line = "비밀 말 한 줄"
 
     async def scene() -> None:
-        a = await Guest(app, C.SOCKET_PATH, SAME_ORIGIN).open()
-        b = await Guest(app, C.SOCKET_PATH, SAME_ORIGIN).open()
+        a = await Guest(app, C.SOCKET_PATH, SAME_ORIGIN).connect()
+        b = await Guest(app, C.SOCKET_PATH, SAME_ORIGIN).connect()
         await a.say(join_say("감자", 1))
         await b.say(join_say("고구마", 2))
         await a.say({"t": "p", "patch": {"sy": [{"i": 1, "m": line, "t": 0}]}})
@@ -274,23 +274,23 @@ def test_on_mode_socket_talk_refuse_and_moved(gated: tuple[Any, Any]) -> None:
     viewer = session_cookie(cfg, GRADE_ACCOUNTS[grades.VIEWER])
 
     async def scene() -> None:
-        a = await Guest(served, C.SOCKET_PATH, _socket_headers(editor)).open()
+        a = await Guest(served, C.SOCKET_PATH, _socket_headers(editor)).connect()
         assert a.accepted
         # 켜짐에서는 손님 열쇠를 보지 않는다(없어도 · 꼴 밖이어도 문지기 신원).
         await a.say({"t": "join", "name": "감자", "key": "x", "fellback": False})
         welcome = a.last("welcome")
         assert welcome["me"]["name"] == "감자"
-        b = await Guest(served, C.SOCKET_PATH, _socket_headers(viewer)).open()
+        b = await Guest(served, C.SOCKET_PATH, _socket_headers(viewer)).connect()
         await b.say({"t": "join", "name": "감자", "fellback": False})
         assert b.last("refuse")["code"] == C.NAME_TAKEN
         assert b.closed == C.CLOSE_REFUSED
-        c = await Guest(served, C.SOCKET_PATH, _socket_headers(viewer)).open()
+        c = await Guest(served, C.SOCKET_PATH, _socket_headers(viewer)).connect()
         await c.say({"t": "join", "name": "고구마", "fellback": False})
         assert [peer["name"] for peer in c.last("welcome")["peers"]] == ["감자"]
         C.current().tick()
         await settle()
         assert [peer["name"] for peer in a.last("peers")["joined"]] == ["고구마"]
-        again = await Guest(served, C.SOCKET_PATH, _socket_headers(editor)).open()
+        again = await Guest(served, C.SOCKET_PATH, _socket_headers(editor)).connect()
         await again.say({"t": "join", "name": "감자", "fellback": False})
         assert a.says()[-1] == {"t": "moved"} and a.closed == C.CLOSE_MOVED
         assert again.last("welcome")["me"]["by"] == welcome["me"]["by"]

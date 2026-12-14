@@ -101,7 +101,7 @@ class Guest:
         if self.stall and message["type"] == "websocket.send":
             await asyncio.Event().wait()
 
-    async def open(self) -> Guest:
+    async def connect(self) -> Guest:
         self.inbox.put_nowait({"type": "websocket.connect"})
         self.task = asyncio.ensure_future(self.app(self.scope, self._receive, self._send))
         await settle()
