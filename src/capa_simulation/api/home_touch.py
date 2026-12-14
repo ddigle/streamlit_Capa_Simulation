@@ -1983,6 +1983,231 @@ def legend(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any
 
 
 # ---- L2b 요약 ----
+# 「Capa 요약」 글은 사람이 HOME 설정에서 쓴 공용 자유 글이다(`app_meta.global_summary_note`
+# — 리비전과 상관없이 하나). 글은 고치지 않고 표지 자리(글자 차례 — 파이썬 글자 = 코드
+# 포인트)만 싣는다.
+#
+# - 링크: 「YY.MM + 빈칸 + 공정 이름」. 공정 이름은 이 회차의 표시명(Proc Rename)과 원래 이름
+#   둘 다, 긴 이름 먼저(「Pre B/D」 ⊃ 「Pre」) — 이름 바로 뒤가 영문 · 숫자면 다른 낱말이고,
+#   한글이면 그 한글 덩이가 통째로 닫힌 조사 · 어미 목록(`_SUMMARY_TAILS`)에 있을 때만 이름이다
+#   (「Pre B/D는」 은 잇고, 한글로 끝나는 이름 뒤 「기」 처럼 다른 낱말이 붙으면 잇지 않음).
+#   달은 이 회차 월 축의 계산 달만(과거 실적 ·
+#   연 합계 · 축 밖 달 · 「26년 12월」 같은 다른 꼴은 잇지 않음). 이을 칸은 marks 에서
+#   주요공정 → 상세 B/N → 생산계획 LOB 차례로 그 공정 · 그 달의 확보율 있는 칸이 처음 있는
+#   곳이고, 없으면 잇지 않는다. 풍선 값(확보율 · 판정 · 가용 · 소요)은 그 칸 그대로다(판정은
+#   marks 가 데이터로 정한 값).
+# - 굵게 · 판정: 달(YY.MM) · 퍼센트 · 「경고」 · 「확보」 는 굵게(`bold`), 「부족」 은 판정 글자 꼴
+#   (`verdict` — ■ + 낱말). 판정 꼴은 「부족」 하나다 — 사람이 쓴 글의 판정 낱말을 넓히면 지금
+#   회차 계산 판정처럼 읽힌다(UI-DAT-03). 낱말은 앞이 한글 · 영문 · 숫자가 아니고 뒤에 붙은 한글
+#   덩이가 없거나 통째로 닫힌 조사 · 어미 목록(`_SUMMARY_TAILS`)에 있을 때만이다
+#   (「부족으로」 · 「부족이지만」 은 「부족」 두 글자, 「부족분」 · 「부족요인」 · 「부족과다」 ·
+#   「확보율」 · 「확보라인」 · 「미확보」 · 「부족한」 은 낱말 밖). 링크 안의 달은 링크 하나다
+#   (겹치지 않음 — 굵게는 화면이 링크 글 앞 달에 함께 단다).
+SUMMARY_LINK_ORDER: Final = (("key", "key_process"), ("bn", "bottleneck"), ("lob", "lob"))
+SUMMARY_VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
+# 달 꼴 YY.MM — 앞뒤에 숫자 · 점이 이어지면 날짜(「2026.12」 · 「26.12.31」), 뒤에 단위 글자가
+# 붙으면 소수 값(「12.05대」 · 「32.10%」 · 「12.10개」 · 「12.05배」)이라 달이 아니다(「26.12대비」
+# 는 달).
+_SUMMARY_MONTH: Final = re.compile(
+    r"(?<![0-9.])[0-9]{2}\.(?:0[1-9]|1[0-2])(?![0-9%개배]|대(?!비)|\.[0-9])"
+)
+_SUMMARY_GAP: Final = re.compile(r"[ \u00a0]+")
+_SUMMARY_PERCENT: Final = re.compile(r"(?<![0-9A-Za-z.])[+\-\u2212]?[0-9]+(?:\.[0-9]+)?%")
+SUMMARY_BOLD_WORDS: Final = ("경고", "확보")
+SUMMARY_VERDICT_WORD: Final = ("부족", "shortage")
+
+
+def summary_spans(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    """「Capa 요약」 글의 표지 자리(`home/summary_note.spans`) — 글이 비면 덩이를 세우지 않는다
+    (`home/summary_note` 와 같은 조건). 자리는 시작 차례로 겹치지 않는다."""
+    note = str(ctx.done.summary_profile.note)
+    if not note.strip():
+        return None
+    items = _summary_links(note, ctx)
+    items += _summary_marks(note, items)
+    return {"items": sorted(items, key=lambda item: int(item["start"]))}
+
+
+def _summary_links(note: str, ctx: TouchContext) -> list[dict[str, Any]]:
+    from capa_simulation.services.month_columns import month_label
+
+    marks: Mapping[str, Any] = ctx.notes.get("marks") or {}
+    labels = [str(label) for label in ctx.done.month_labels]
+    calculated = {month_label(int(month)) for month in ctx.done.calculated_months}
+    names = _summary_names(ctx, marks)
+    out: list[dict[str, Any]] = []
+    for found in _SUMMARY_MONTH.finditer(note):
+        month = found.group(0)
+        gap = _SUMMARY_GAP.match(note, found.end())
+        if gap is None or month not in calculated or month not in labels:
+            continue
+        named = _summary_name_at(note, gap.end(), names)
+        if named is None:
+            continue
+        name, process = named
+        m = labels.index(month)
+        cell = _summary_cell(marks, m, process)
+        if cell is None:
+            continue
+        section, row = cell
+        out.append(
+            {
+                "start": found.start(),
+                "end": gap.end() + len(name),
+                "kind": "link",
+                "month": month,
+                "process": str(ctx.done.labels.label(process)),
+                "section": section,
+                "m": m,
+                "tip": _summary_tip(row, list(marks.get("cols") or [])),
+            }
+        )
+    return out
+
+
+def _summary_names(ctx: TouchContext, marks: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """찾을 공정 이름(글 → 원 공정), 긴 이름 먼저. 원 공정은 이 회차 확보율 표 · marks 칸의
+    공정이다. 표시명이 다른 공정의 원래 이름과 같으면 표시명 쪽이다(화면에 그 글로 보이는
+    공정)."""
+    originals: set[str] = set()
+    rates = ctx.done.securement_rate
+    if rates is not None and not rates.empty:
+        originals.update(str(value).strip() for value in rates["공정"].dropna().tolist())
+    cols = list(marks.get("cols") or [])
+    if "process" in cols:
+        at = cols.index("process")
+        for name, _section in SUMMARY_LINK_ORDER:
+            originals.update(str(row[at]) for row in marks.get(name) or [] if row[at])
+    originals.discard("")
+    found = {name: name for name in originals}
+    # 표시명을 가진 공정만 다시 쓴다 — 표시명이 없는 공정이 제 이름으로 되쓰면 같은 글의 주인이
+    # 도는 차례(집합 · 해시 씨앗)를 따라 바뀐다. 두 공정이 같은 표시명이면 이름 차례로 뒤가 이긴다.
+    for name in sorted(originals):
+        shown = str(ctx.done.labels.label(name)).strip()
+        if shown and shown != name:
+            found[shown] = name
+    return sorted(found.items(), key=lambda item: (-len(item[0]), item[0]))
+
+
+def _summary_name_at(note: str, at: int, names: list[tuple[str, str]]) -> tuple[str, str] | None:
+    """`at` 에서 시작하는 공정 이름(긴 것 먼저) — 이름 바로 뒤가 영문 · 숫자면 다른 낱말(오타
+    등)이고, 한글이면 조사 · 어미 덩이일 때만 그 이름이다."""
+    for name, process in names:
+        end = at + len(name)
+        if not note.startswith(name, at):
+            continue
+        if end < len(note) and note[end].isascii() and note[end].isalnum():
+            continue
+        if not _summary_tail(note, end):
+            continue
+        return name, process
+    return None
+
+
+# 이름 · 낱말 바로 뒤에 붙어도 그 이름 · 낱말로 보는 한글 덩이 — 조각을 잇지 않고 덩이 통째로만
+# 맞춘다(「요인」 · 「과다」 · 「라인」 같은 다른 낱말이 조각 둘로 갈려 들지 않게). 하다 · 되다 꼴
+# (「부족한」 · 「부족하여」 · 「확보됨」)은 넣지 않는다. 빠진 꼴은 표지 없이 글 그대로일 뿐이라
+# 모자라는 쪽으로 둔다.
+_SUMMARY_TAILS: Final = frozenset(
+    # 조사
+    "이 가 은 는 을 를 의 에 에서 에게 께 한테 으로 로 와 과 랑 이랑 도 만 까지 부터 보다 처럼"
+    " 만큼 마다 뿐 이나 나 이든 든 이라도 라도 조차 마저 밖에"
+    # 겹친 조사
+    " 에는 에도 에만 에서는 에서도 에서만 에서의 에게는 으로는 으로도 으로만 으로의 로는 로도 로만"
+    " 로의 와는 과는 와도 과도 와의 과의 까지는 까지도 까지의 부터는 부터도 만은 만도 만이 만을"
+    " 보다는 보다도 처럼은 처럼도 은요 는요 도요 만요"
+    # 이다 꼴(받침 뒤)
+    " 이다 이며 이고 이면 이라 이라서 이라고 이라는 이라면 이란 이지만 이므로 이니 이니까 이어서"
+    " 이어도 이었다 이었고 이었으며 이었음 이었는데 이었지만 이었으나 이었던 인 인데 인데도 인지"
+    " 임 입니다 입니다만 이에요 이죠 이지요 이고요 이네요"
+    # 이다 꼴(홀소리 뒤 — 「확보다」 · 「경고였다」)
+    " 다 며 고 면 라 라서 라고 라는 라면 란 지만 므로 니 니까 여서 여도 였다 였고 였으며 였음"
+    " 였는데 였지만 였으나 였던 예요 죠 지요 고요 네요".split()
+)
+_SUMMARY_HANGUL_RUN: Final = re.compile("[\uac00-\ud7a3]*")
+
+
+def _summary_tail(note: str, at: int) -> bool:
+    """`at` 에서 이어지는 한글 덩이가 없거나, 통째로 닫힌 조사 · 어미 목록에 있나."""
+    match = _SUMMARY_HANGUL_RUN.match(note, at)
+    run = match.group(0) if match else ""
+    return not run or run in _SUMMARY_TAILS
+
+
+def _summary_cell(marks: Mapping[str, Any], m: int, process: str) -> tuple[str, list[Any]] | None:
+    """이을 칸 — 주요공정 → 상세 B/N → 생산계획 LOB 차례로 그 달 · 그 공정의 확보율 있는 칸."""
+    cols = list(marks.get("cols") or [])
+    if not {"m", "process", "rate"} <= set(cols):
+        return None
+    at_m, at_process, at_rate = (cols.index(name) for name in ("m", "process", "rate"))
+    for name, section in SUMMARY_LINK_ORDER:
+        for row in marks.get(name) or []:
+            if row[at_m] == m and row[at_process] == process and row[at_rate] is not None:
+                return section, list(row)
+    return None
+
+
+def _summary_tip(row: list[Any], cols: list[str]) -> dict[str, Any]:
+    """풍선 값 — 확보율 · 판정은 marks 칸, 가용 · 소요는 그 칸 이동 정보(그림 풍선과 같은 꼴
+    「12.0대」)."""
+    from capa_simulation.components.home_figure_common import _format_equipment_count
+    from capa_simulation.process_detail_state import HOME_CELL_LINK_FIELDS
+
+    cell = dict(zip(cols, row, strict=False))
+    link = cell.get("link")
+    values: dict[str, Any] = {}
+    if isinstance(link, (list, tuple)) and len(link) == len(HOME_CELL_LINK_FIELDS):
+        values = dict(zip(HOME_CELL_LINK_FIELDS, link, strict=True))
+    verdict = cell.get("verdict")
+    return {
+        "rate": cell.get("rate"),
+        "verdict": verdict,
+        "word": SUMMARY_VERDICT_WORDS.get(str(verdict)),
+        "avail": _format_equipment_count(values.get("available")),
+        "need": _format_equipment_count(values.get("required")),
+    }
+
+
+def _summary_marks(note: str, taken: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """굵게 · 판정 자리 — 이미 선 자리(링크)와 앞에 선 자리에 겹치는 것은 뺀다(같은 시작이면 긴
+    것)."""
+    found: list[tuple[int, int, dict[str, Any]]] = []
+    for pattern in (_SUMMARY_MONTH, _SUMMARY_PERCENT):
+        found += [(hit.start(), hit.end(), {"kind": "bold"}) for hit in pattern.finditer(note)]
+    for word in SUMMARY_BOLD_WORDS:
+        found += [(start, end, {"kind": "bold"}) for start, end in _summary_words(note, word)]
+    word, tone = SUMMARY_VERDICT_WORD
+    marked = {"kind": "verdict", "tone": tone}
+    found += [(start, end, dict(marked)) for start, end in _summary_words(note, word)]
+    claimed = [(int(item["start"]), int(item["end"])) for item in taken]
+    out: list[dict[str, Any]] = []
+    for start, end, extra in sorted(found, key=lambda hit: (hit[0], -hit[1])):
+        if any(start < right and left < end for left, right in claimed):
+            continue
+        claimed.append((start, end))
+        out.append({"start": start, "end": end, **extra})
+    return out
+
+
+def _summary_words(note: str, word: str) -> list[tuple[int, int]]:
+    """낱말 자리 — 앞이 한글 · 영문 · 숫자가 아니고, 뒤에 붙은 한글 덩이가 없거나 조사 · 어미
+    덩이일 때만."""
+    out = []
+    for hit in re.finditer(re.escape(word), note):
+        start, end = hit.span()
+        if start and _summary_letter(note[start - 1]):
+            continue
+        if _summary_tail(note, end):
+            out.append((start, end))
+    return out
+
+
+def _summary_hangul(char: str) -> bool:
+    return "\uac00" <= char <= "\ud7a3"
+
+
+def _summary_letter(char: str) -> bool:
+    return _summary_hangul(char) or (char.isascii() and char.isalnum())
 
 
 # ---- L3 주요공정 · 상세 B/N ----
@@ -2038,7 +2263,7 @@ EXTRA_L1: tuple[Extra, ...] = (
     Extra("hc-head-da", "legend", legend),
 )
 # 새 덩이 묶음 L2b — 요약
-EXTRA_L2B: tuple[Extra, ...] = ()
+EXTRA_L2B: tuple[Extra, ...] = (Extra("hc-sum-ga", "summary_note.spans", summary_spans),)
 # 새 덩이 묶음 L3 — 상세 B/N 접기
 EXTRA_L3: tuple[Extra, ...] = ()
 # 새 덩이 이음(고치지 않음)

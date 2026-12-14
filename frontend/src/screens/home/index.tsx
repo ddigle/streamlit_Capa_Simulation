@@ -47,6 +47,7 @@ import {
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { RailFrame } from '../../ui/SectionRail.tsx'
 import { homeRail } from './rail.ts'
+import { SummaryNote, type SummarySpans } from './SummaryNote.tsx'
 
 const TITLE = 'HOME'
 
@@ -189,6 +190,7 @@ export default function Home() {
   const sections = block<Sections>(data, 'sections')
   const axis = block<{ month_labels: string[]; leading_past: number }>(data, 'axis')
   const note = block<{ items: string[]; label: string }>(data, 'summary_note')
+  const noteSpans = block<SummarySpans>(data, 'summary_note.spans')
   const sheet = block<{ make: string; label: string }>(data, 'summary_sheet')
   const dumbbell = block<FigurePayload>(data, 'dumbbell')
   const dumbbellEmpty = block<{ items: string[] }>(data, 'dumbbell.empty')
@@ -305,7 +307,7 @@ export default function Home() {
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {!error && note ? (
         <Expander label={note.label} name="home_summary_notice" className="capa-home-summary">
-          <div className="capa-summary-note">{note.items[0]}</div>
+          <SummaryNote text={note.items[0] ?? ''} spans={noteSpans} rail={rail} monthWidth={layout?.month_width ?? 0} />
         </Expander>
       ) : null}
       {!error && layout && sections && axis ? (

@@ -3,6 +3,7 @@
 // st.metric(border=True) 잰 꼴 — styles/screens.css)이고, 지금 st.metric 꼴 그대로인 자리(가져오기 창 · 시나리오 관리 시프트 판 — stl ·
 // 표준 목표 — stc)는 같은 부품을 그 자리 겉꼴 이름으로 부른다(꼴 바뀜 0).
 import type { ReactNode } from 'react'
+import { VerdictMark } from './VerdictMark.tsx'
 
 /** 판정 글자 — 서버가 실은 낱말(부족 · 경고 · 확보)과 판정 갈래(색). 색 없이도 「■ 부족」 글로 읽힌다(UI-ACC-03). */
 export type KpiVerdict = { text: string; tone: 'shortage' | 'warning' | 'secure' | string }
@@ -102,12 +103,7 @@ export function KpiCard(props: {
       {verdict ? (
         <div className={join(look.value, props.valueClass)} data-verdict-row="">
           <span className="capa-metric-number">{item.value}</span>
-          <span className="capa-metric-verdict" data-verdict={verdict.tone}>
-            <span className="capa-metric-verdict-mark" aria-hidden="true">
-              ■
-            </span>
-            {verdict.text}
-          </span>
+          <VerdictMark tone={verdict.tone} text={verdict.text} />
         </div>
       ) : (
         <div className={join(look.value, props.valueClass)}>{item.value}</div>

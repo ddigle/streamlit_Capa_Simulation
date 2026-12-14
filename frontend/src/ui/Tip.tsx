@@ -354,8 +354,9 @@ function placeBubble(bubble: HTMLElement, target: HTMLElement, align: Align): vo
 
 /** 풍선 상자 — 뜬 동안만 보인다. `markdown` 이면 글을 Markdown 으로 그리고(help= 글) 뜬 동안만 짓는다 — 아니면 맨 글을 늘 두고
  *  숨겨(읽기 도구가 aria-describedby 로 읽는다) 뜰 때 보인다. 자리는 그리기 전(레이아웃 효과)에 재어 상자에 바로 적는다.
- *  `className` 을 주면 그 꼴 · 자리를 부르는 쪽 CSS 가 맡는다(모은 갈래 — 표지 안에 붙은 상자, 창 고정 자리를 재지 않는다). */
-export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | undefined; className?: string | undefined }) {
+ *  `className` 을 주면 그 꼴 · 자리를 부르는 쪽 CSS 가 맡는다(모은 갈래 — 표지 안에 붙은 상자, 창 고정 자리를 재지 않는다).
+ *  `children` 을 주면 맨 글 대신 그것을 그린다(판정 글자처럼 글 속에 작은 부품이 드는 풍선 — 읽는 글은 그 내용 그대로). */
+export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | undefined; className?: string | undefined; children?: ReactNode }) {
   const { open, pinned, clock, align } = props.tip
   const placed = props.className === undefined
   const box = useRef<HTMLSpanElement>(null)
@@ -393,7 +394,7 @@ export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | 
   if (props.markdown && !open) return null
   return (
     <span ref={box} className={props.className ?? 'capa-tip'} role="tooltip" id={props.tip.id} hidden={!open}>
-      {props.markdown ? <Markdown text={props.text} /> : props.text}
+      {props.markdown ? <Markdown text={props.text} /> : (props.children ?? props.text)}
     </span>
   )
 }
