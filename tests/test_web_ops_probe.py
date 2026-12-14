@@ -207,6 +207,30 @@ def test_the_pane_stands_only_for_a_real_developer_of_a_probed_server(
     assert shown() == {"visible": False}
 
 
+def test_the_pane_and_the_module_refuse_below_developer_with_admin_locked(
+    folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """두 창구(면 값 · 모듈)는 Admin 잠금을 스스로 본다 — 열람 등급이면 면이 설 서버(보임 참)여도
+    403 `admin_locked` 이고, 막힌 읽기마다 감사 한 줄(다른 Admin 읽기 거절과 같은 사건)."""
+    from capa_simulation.audit import recorder
+    from capa_simulation.auth import grades, request_context
+
+    app = create_host(tmp_path / "www", data_dir=folder)
+    monkeypatch.setattr(ops_probe_view, "visible", lambda: True)
+    events: list[str] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **_kw: events.append(ev))
+    module = ops_probe_view.module_path(ops_probe_view.module_digest())
+    grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
+    try:
+        for path in ("/admin/ops-probe", module):
+            answer = http(app, "GET", V + path)
+            assert answer.status == 403, path
+            assert json.loads(answer.body)["error"] == "admin_locked", path
+    finally:
+        request_context.install_api_judge()
+    assert events == ["authz_fail_grade"] * 2
+
+
 def test_the_pane_carries_the_current_panel_texts_and_tables(
     folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
