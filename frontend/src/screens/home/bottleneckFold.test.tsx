@@ -173,7 +173,8 @@ describe('상세 B/N 접기', () => {
       const pair = box!.querySelector(':scope > .capa-home-bn-fold-pair > figure.capa-chart') as HTMLElement
       expect(pair.style.minHeight).toBe(`${FOLD.height}px`)
     }
-    expect(months!.querySelector(':scope > .capa-home-fig[data-fig=bn] > figure.capa-chart')?.getAttribute('style')).toContain(`min-height: ${FULL}px`)
+    // 받은 그림 — 그릇 바로 밑, 또는 화면 자리 감싸개(따라 보기 · 키보드 칸이 있으면) 밑.
+    expect(months!.querySelector(':scope > figure.capa-chart, :scope > .capa-home-fig > figure.capa-chart')?.getAttribute('style')).toContain(`min-height: ${FULL}px`)
     expect(rule('.capa-home-bn-fold[data-folded]')).toContain('height: var(--home-bn-fold);')
     expect(rule('.capa-home-bn-fold[data-folded]')).toContain('overflow: clip;')
     // 짝은 받은 그림 위 · 겹층(2) 아래.
