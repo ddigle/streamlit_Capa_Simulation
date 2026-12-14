@@ -14,8 +14,9 @@
   값으로 덮는다. 합친 JSON(UTF-8, 빈칸 없는 꼴 — 게임의 `JSON.stringify` 셈과 같다)이 4096
   바이트를 넘으면 그 고침을 통째로 버린다.
 - **말**(`sy` 칸 — `SayGate`): 줄마다 80자, 마지막 셋. 새 말(번호가 받은 것보다 큼)은 토큰 통(3개,
-  0.7초마다 하나)을 쓰고, 통이 비면 그 말은 버린다. 한 번 받은 번호는 다음 고침에서도 둔다.
-- **빈도**(`Bucket`): 고침 12/초 같은 상한의 토큰 통.
+  0.7초마다 하나 — `say_bucket`)을 쓰고, 통이 비면 그 말은 버린다. 한 번 받은 번호는 다음 고침에서도
+  둔다.
+- **빈도**(`Bucket`): 고침 12/초 같은 상한의 토큰 통(`patch_bucket`).
 """
 
 from __future__ import annotations
@@ -201,6 +202,11 @@ def patch_bucket() -> Bucket:
     return Bucket(size=PATCH_RATE, per_second=PATCH_RATE)
 
 
+def say_bucket() -> Bucket:
+    """새 말 토큰 통(3개, 0.7초마다 하나)."""
+    return Bucket(size=SAY_BURST, per_second=1 / SAY_REFILL_SECONDS)
+
+
 def _finite(value: object) -> bool:
     """받는 수인가 — 유한한 실수 · 안전 범위 안 정수(`number_allowed`)."""
     return isinstance(value, (int, float)) and not isinstance(value, bool) and number_allowed(value)
@@ -208,11 +214,11 @@ def _finite(value: object) -> bool:
 
 @dataclass
 class SayGate:
-    """한 세션의 말(`sy`) 문지기 — 받은 번호 · 토큰 통(모듈 설명)."""
+    """한 세션의 말(`sy`) 문지기 — 받은 번호 · 토큰 통(모듈 설명). 통은 부르는 쪽이 사람마다
+    하나를 넘겨 세션을 넘어 이어 쓴다(다시 들어오기로 통이 새로 차지 않게). 받은 번호는 세션마다다 —
+    다른 기기의 게임은 번호를 제 시계에서 새로 짓는다."""
 
-    bucket: Bucket = field(
-        default_factory=lambda: Bucket(size=SAY_BURST, per_second=1 / SAY_REFILL_SECONDS)
-    )
+    bucket: Bucket = field(default_factory=say_bucket)
     top: float = -math.inf
     kept: deque[float] = field(default_factory=lambda: deque(maxlen=SAY_KEEP * 4))
 

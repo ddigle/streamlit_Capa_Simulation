@@ -31,7 +31,8 @@ http · 웹소켓 모두 처리기가 직접 — 신원 칸 미들웨어는 웹�
 요청 Host(또는 공개 주소)와 같아야 한다. 열쇠는 해시로만 쥔다. 손님에게 가는 것은 세션마다 새
 `peer`, 사람마다 프로세스 수명 동안 같은 무작위 `by` · 농장 번호 `sid`(앞 16명 0~15, 그 뒤 -1),
 확인한 아이디 `name` 과 presence 뿐이다. 한 사람 한 세션 — 같은 사람이 다시 들어오면 앞 세션은
-`moved`. 아이디는 프로세스 수명 동안 그 사람 몫으로 잡아 둔다.
+`moved`. 아이디는 프로세스 수명 동안 그 사람 몫으로 잡아 둔다. 고침 빈도 통 · 새 말 통도
+사람에게 두어 다시 들어오기로 새로 차지 않는다.
 
 **남기지 않는 것.** 채팅 · 이름 · 사람 열쇠는 로그 · 감사 · 통합인증 사건에 쓰지 않는다. 처리 못 한
 오류는 종류 이름과 이 저장소 안 마지막 자리만 서버 로그에 적는다(오류 글은 손님 값을 품을 수 있다).
@@ -69,6 +70,7 @@ from capa_simulation.api.community_rules import (
     name_fold,
     parse_json,
     patch_bucket,
+    say_bucket,
 )
 from capa_simulation.auth import runtime
 from capa_simulation.auth.config import SsoConfig, SsoMode
@@ -219,11 +221,15 @@ def _log_failure(where: str, error: BaseException) -> None:
 # --------------------------------------------------------------------------- 마을
 @dataclass(eq=False)
 class _Person:
+    """사람 하나 — 고침 빈도 통 · 새 말 통은 사람에게 둔다(새 세션이 서도 통은 이어진다)."""
+
     key: str
     by: str
     sid: int
     name: str | None = None
     session: _Session | None = None
+    patches: Bucket = field(default_factory=patch_bucket)
+    say_tokens: Bucket = field(default_factory=say_bucket)
 
 
 @dataclass(eq=False)
@@ -237,7 +243,6 @@ class _Session:
     changed_v: int = 0
     token: str | None = None
     presence: dict[str, Any] = field(default_factory=dict)
-    patches: Bucket = field(default_factory=patch_bucket)
     says: SayGate = field(default_factory=SayGate)
     cached: str | None = None
 
@@ -420,7 +425,12 @@ class Hub:
         if fellback:
             self.tally.fellback += 1
         session = _Session(
-            peer=secrets.token_hex(8), person=person, kind=kind, started=now, seen=now
+            peer=secrets.token_hex(8),
+            person=person,
+            kind=kind,
+            started=now,
+            seen=now,
+            says=SayGate(bucket=person.say_tokens),
         )
         self.v += 1
         session.joined_v = session.changed_v = self.v
@@ -455,7 +465,7 @@ class Hub:
         self._left.append(_Left(self.v, now, session.peer, compact_json({**gone, "presence": {}})))
 
     def _patch(self, session: _Session, patch: object, now: float) -> None:
-        if not session.patches.take(now):
+        if not session.person.patches.take(now):
             self.tally.dropped += 1
             return
         result = apply_patch(

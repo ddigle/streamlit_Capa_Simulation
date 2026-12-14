@@ -359,6 +359,64 @@ def test_patches_past_twelve_a_second_and_oversized_frames_are_dropped(clock: Cl
     assert hub.snapshot()["dropped"] == 8 + 1 + 1
 
 
+def _heard(reply: tuple[int, str], into: set[float]) -> None:
+    data = _data(reply)
+    for peer in [*data["joined"], *data["updated"]]:
+        for line in peer["presence"].get("sy", []):
+            into.add(line["i"])
+
+
+def test_coming_back_in_does_not_refill_the_say_and_patch_buckets(clock: Clock) -> None:
+    hub = community.current()
+    neighbor = _data(_poll(1, "이웃"))
+    heard: set[float] = set()
+    said = 0
+    since = neighbor["v"]
+    for cycle in range(10):
+        token = _data(_poll(2, "도배"))["session"]
+        lines = [{"i": 10_000 + cycle * 3 + n, "m": f"말{cycle}-{n}", "t": 1} for n in range(3)]
+        said += len(lines)
+        _data(hub.sync(None, {"session": token, "since": 0, "patch": {"v": 1, "sy": lines}}))
+        reply = hub.sync(None, {"session": neighbor["session"], "since": since})
+        since = _data(reply)["v"]
+        _heard(reply, heard)
+        clock.advance(0.1)
+    # 1초 동안 — 통 셋 + 0.7초마다 하나. 다시 들어와도 통은 사람에게 남는다.
+    assert said == 30 and len(heard) <= 4, sorted(heard)
+    assert hub.snapshot()["says_dropped"] >= 26
+    clock.advance(10)
+    first = _data(_poll(3, "고침"))["session"]
+    for x in range(PATCH_RATE):
+        _data(hub.sync(None, {"session": first, "since": 0, "patch": {"x": x}}))
+    again = _data(_poll(3, "고침"))["session"]
+    dropped = hub.snapshot()["dropped"]
+    for x in range(PATCH_RATE):
+        _data(hub.sync(None, {"session": again, "since": 0, "patch": {"x": 100 + x}}))
+    assert hub.snapshot()["dropped"] - dropped == PATCH_RATE, "고침 통도 사람에게 남는다"
+
+
+def test_a_new_session_accepts_lower_say_numbers_from_another_device(clock: Clock) -> None:
+    hub = community.current()
+    neighbor = _data(_poll(1, "이웃"))
+    first = _data(_poll(2, "감자"))["session"]
+    _data(
+        hub.sync(
+            None, {"session": first, "since": 0, "patch": {"sy": [{"i": 9000, "m": "앞", "t": 1}]}}
+        )
+    )
+    clock.advance(5)
+    # 시계가 뒤처진 다른 기기 — 번호가 앞 세션의 것보다 작다.
+    second = _data(_poll(2, "감자"))["session"]
+    _data(
+        hub.sync(
+            None, {"session": second, "since": 0, "patch": {"sy": [{"i": 10, "m": "뒤", "t": 1}]}}
+        )
+    )
+    heard: set[float] = set()
+    _heard(hub.sync(None, {"session": neighbor["session"], "since": 0}), heard)
+    assert heard == {10}
+
+
 def test_a_slow_guest_is_cut_off_and_leaves(clock: Clock) -> None:
     hub = community.current()
 
