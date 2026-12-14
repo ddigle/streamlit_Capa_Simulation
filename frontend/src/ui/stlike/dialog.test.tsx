@@ -45,8 +45,8 @@ describe('st.dialog 꼴 팝업 폭', () => {
     for (const [path, selector] of sites) {
       const css = read(path).replace(/\/\*[\s\S]*?\*\//g, '')
       const body = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((match) => (match[1] ?? '').trim() === selector)?.[2] ?? ''
-      expect(value(body, 'width'), path).toBe('min(var(--capa-dialog-w-form), calc(100vw - 32px))')
-      expect(css, path).not.toMatch(/min\(500px/)
+      expect({ path, width: value(body, 'width') }).toEqual({ path, width: 'min(var(--capa-dialog-w-form), calc(100vw - 32px))' })
+      expect({ path, literal: /min\(500px/.test(css) }).toEqual({ path, literal: false })
     }
   })
 })

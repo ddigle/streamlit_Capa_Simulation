@@ -32,7 +32,7 @@ describe('화면 칸 여백 밀도', () => {
   it('원칙 문서 3장 표의 여백 열 그대로 — 「한 단계 덜」 은 view, 촘촘 · 표에 없는 화면은 work', () => {
     const rows = tableRows()
     expect(rows.length).toBeGreaterThan(0)
-    const titles = new Map(SCREENS.map((item) => [item.title, item.id]))
+    const titles = new Map<string, string>(SCREENS.map((item) => [item.title, item.id]))
     // 앱 화면 제목이 아닌 줄(자리 상자 · 입장 · 틀 · 팝업 · 사이드바)은 촘촘이나 규칙 밖이다 — 「한 단계 덜」 줄은 모두 화면 제목에 닿는다.
     expect(rows.filter((row) => !titles.has(row.name) && row.margin.startsWith('한 단계 덜'))).toEqual([])
     const want = new Map<string, Set<string>>()
