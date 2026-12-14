@@ -701,7 +701,10 @@ function bridgeCall(fn, fallback) { try { return fn(); } catch { return fallback
 const PRES_MAX = 4096, SEND_GAP = 100, SAY_TOKENS = 3, SAY_REFILL = 700, SAY_MAX = 80, NAME_MAX = 12, MAIL_SLOTS = 16;
 // 장면 열쇠: 'v'(마을) · 'f:<사람 열쇠>'(농장) · 'h:<사람 열쇠>'(집)
 const SC_MAX = 2 + 64;
-const NET = { connected: false, myPeer: null, peers: new Map(), last: {}, lastSendT: -1e9, heard: new Map(), unsub: [] };
+// 몇 초마다 내 상태를 다 다시 보낸다 — 허브가 빈도로 버린 고침(장면 · 밭 · 집)이 그 칸이 다시 바뀔 때까지 이웃에게 어긋나 남지 않게.
+// 바뀐 것 없는 다시 보냄은 허브가 이웃에게 퍼뜨리지 않는다
+const PRES_REFRESH = 5000;
+const NET = { connected: false, myPeer: null, peers: new Map(), last: {}, lastSendT: -1e9, fullT: -1e9, heard: new Map(), unsub: [], ownerLeft: null };
 function numOr(v, d) { return Number.isFinite(v) ? v : d; }
 const validSc = (sc) => typeof sc === 'string' && (sc === 'v' || (sc.length > 2 && sc.length <= SC_MAX && (sc[0] === 'f' || sc[0] === 'h') && sc[1] === ':'));
 function sanitizePres(r) {
@@ -731,20 +734,36 @@ function myPresence() {
   while (p.sy && presBytes(p) > PRES_MAX) { p.sy = p.sy.length > 1 ? p.sy.slice(1) : null; }
   return p;
 }
-// 바뀐 칸만 보낸다. 허브가 버린 고침은 알 길이 없으니 한도 안에서만 보낸다 — 간격은 force 여도 지킨다
+// 바뀐 칸만 보낸다. 허브가 버린 고침은 알 길이 없으니 한도 안에서만 보내고, 몇 초마다 다 다시 보낸다 — 간격은 force 여도 지킨다
 function netTick() {
   if (!BRIDGE || !NET.connected || !S.save) return;
   const t = performance.now(); if (t - NET.lastSendT < SEND_GAP) return;
   const p = myPresence(); if (presBytes(p) > PRES_MAX) return;
+  if (t - NET.fullT >= PRES_REFRESH) { NET.last = {}; NET.fullT = t; }
   const patch = {}; let n = 0;
   for (const k in p) { const v = JSON.stringify(p[k]); if (NET.last[k] !== v) { patch[k] = p[k]; NET.last[k] = v; n++; } }
   if (!n) return;
   NET.lastSendT = t;
   bridgeCall(() => BRIDGE.room.presence(patch));
 }
+// 들은 말 열쇠 — 보낸 게임이 지은 번호 · 시각 · 글(허브는 고치지 않는다). 사람 열쇠(by)는 서버가 다시 뜨면 바뀌므로 쓰지 않는다
+const heardKey = (s) => s.i + '|' + s.t + '|' + s.m;
+// 구경하던 집 · 농장 주인이 떠난 뒤 같은 아이디가 곧 다시 오면(서버가 다시 떠 by 가 바뀜) 그 사람으로 장면 주인을 옮긴다
+const OWNER_BACK_MS = 15000;
+function followOwner(e) {
+  const gone = NET.ownerLeft;
+  if (!gone || !S.owner || S.owner === S.sid || e.key === S.owner || !e.name || e.name !== gone.name) return;
+  if (performance.now() - gone.at > OWNER_BACK_MS) { NET.ownerLeft = null; return; }
+  NET.ownerLeft = null; S.owner = e.key; S.sceneKey = S.sceneKey[0] + ':' + e.key; S.ownerGone = 0; S.peopleDirty = true; UI.where();
+}
 function onPeers(ch) {
   if (!ch || typeof ch !== 'object') return;
-  for (const p of Array.isArray(ch.left) ? ch.left : []) if (p && typeof p.peer === 'string') NET.peers.delete(p.peer);
+  for (const p of Array.isArray(ch.left) ? ch.left : []) {
+    if (!p || typeof p.peer !== 'string') continue;
+    const gone = NET.peers.get(p.peer);
+    if (gone && S.owner && S.owner !== S.sid && gone.key === S.owner && gone.name) NET.ownerLeft = { name: gone.name, at: performance.now() };
+    NET.peers.delete(p.peer);
+  }
   const seen = [...(Array.isArray(ch.joined) ? ch.joined : []), ...(Array.isArray(ch.updated) ? ch.updated : [])];
   for (const p of seen) {
     if (!p || typeof p !== 'object' || typeof p.peer !== 'string' || p.peer === NET.myPeer || p.isMe) continue;
@@ -753,13 +772,14 @@ function onPeers(ch) {
     e.by = typeof p.by === 'string' && p.by ? p.by : null; e.key = e.by || 'peer:' + p.peer;
     e.name = cleanText(p.name, NAME_MAX).trim();
     e.sid = Number.isInteger(p.sid) && p.sid >= 0 && p.sid < MAIL_SLOTS ? p.sid : -1;
+    followOwner(e);
     const pr = sanitizePres(p.presence);
     if (!pr) { e.p = null; continue; }
     const prev = e.p; e.p = pr;
     if (!prev || prev.sc !== pr.sc || Math.hypot(prev.x - pr.x, prev.y - pr.y) > 96) { e.rx = pr.x; e.ry = pr.y; }
     if (pr.sy) for (const s of pr.sy) {
-      // 같은 사람(by)의 같은 말(id)은 한 번만 — 다시 붙어 새 peer 로 와도 다시 보이지 않는다. 기억은 받는 쪽 시계로 2분
-      const k = e.key + '|' + s.i; if (NET.heard.has(k)) continue; NET.heard.set(k, Date.now());
+      // 같은 말은 한 번만 — 다시 붙어 새 peer 로 와도 · 서버가 다시 떠 by 가 바뀌어도 다시 보이지 않는다. 기억은 받는 쪽 시계로 2분
+      const k = heardKey(s); if (NET.heard.has(k)) continue; NET.heard.set(k, Date.now());
       // 처음 보는 사람의 지난 말은 15초 안 것만
       if (!prev && Math.abs(Date.now() - s.t) >= 15000) continue;
       // 한 사람 말은 0.7초에 한 줄, 몰아서 셋까지만 보인다(넘친 것은 건너뜀)
@@ -781,7 +801,7 @@ function onPeers(ch) {
 // (손을 놓은 이웃의 지난 말이 오래 숨었다 돌아온 뒤 다시 보이지 않게)
 function forgetHeard() {
   const now = Date.now(), carried = new Set();
-  for (const e of NET.peers.values()) if (e.p && e.p.sy) for (const s of e.p.sy) carried.add(e.key + '|' + s.i);
+  for (const e of NET.peers.values()) if (e.p && e.p.sy) for (const s of e.p.sy) carried.add(heardKey(s));
   for (const [k, t] of NET.heard) if (now - t > 120000 && !carried.has(k)) NET.heard.delete(k);
 }
 // 나: 사람 열쇠(by) · 아이디 · 우편함 번호는 다시 붙을 때마다 다시 읽는다(허브가 다시 뜨면 바뀔 수 있다)
@@ -801,7 +821,7 @@ function syncMe() {
 function onConnection(v) {
   NET.connected = !!v;
   // 다시 붙으면 다 보낸다 — 끊긴 동안 방이 내 상태를 잊었다
-  if (NET.connected) { syncMe(); NET.last = {}; NET.lastSendT = -1e9; netTick(); }
+  if (NET.connected) { syncMe(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); netTick(); }
   UI.net();
 }
 function netInit() {
@@ -1125,7 +1145,8 @@ UI.log = (name, m, where, announce) => {
 };
 UI.sys = (m) => { addLog(el('p', 'sys', m)); $('#sayLive').textContent = m; };
 // 연결 표지는 부모 화면의 표지 값(status)을 작게 옮긴다
-const NET_WORDS = { live: '실시간', slow: '느린 연결', retry: '다시 붙는 중', moved: '다른 창에서 들어옴', full: '마을이 꽉 참', off: '꺼짐' };
+// 낱말은 부모 화면 가운데 판과 같다(한 상태 한 글)
+const NET_WORDS = { live: '실시간', slow: '느린 연결', retry: '다시 붙는 중', moved: '다른 창에서 들어왔어요', full: '마을이 꽉 찼어요', off: '꺼짐' };
 UI.net = () => {
   const st = bridgeCall(() => String(BRIDGE.status()), '');
   const known = Object.prototype.hasOwnProperty.call(NET_WORDS, st);
@@ -1578,6 +1599,8 @@ function actFront() {
 }
 // 새 말은 허브와 같은 통(셋, 0.7초마다 하나) — 넘치면 보내지 않는다(허브가 버린 말이 내 화면에만 남지 않게)
 function say(m) {
+  // 끊긴 동안 친 말은 보내지 않는다 — 내 화면에만 남고 다시 이어진 뒤 이웃에게 닿지 않을 수 있다(글은 칸에 둔다)
+  if (!NET.connected) { UI.toast('연결이 끊겨 말을 보내지 못했어요 — 다시 이어지면 말해요'); return false; }
   const t = performance.now();
   S.sayTok = Math.min(SAY_TOKENS, S.sayTok + (t - S.sayTokT) / SAY_REFILL); S.sayTokT = t;
   if (S.sayTok < 1) { UI.toast('말이 너무 빨라요 — 잠깐 뒤에 말해요'); return false; }
