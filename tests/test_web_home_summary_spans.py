@@ -471,11 +471,36 @@ def test_months_percents_and_words_are_marked_with_word_bounds(
         ("bold", "경고", None),
         ("bold", "확보", None),
         shortage,
+        shortage,
         ("bold", "-3.5%", None),
+        shortage,
+        shortage,
         *[shortage] * 3,
         ("bold", "확보", None),
         ("bold", "경고", None),
     ]
+
+
+def test_shortage_also_marks_its_do_forms_but_not_a_negation_or_other_words(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """보드 「Capa 다음 판 물음」 NB-HOME-WORD 나 — 판정 낱말 「부족」 은 하다 꼴(「부족하여 ·
+    부족한 · 부족합니다」 등)에도 「부족」 두 글자에 판정 글자가 붙는다. 닫힌 목록이라 뒤에 부정이
+    오는 「부족하지 않다」 · 다른 낱말이 붙은 「부족하다면서도」 같은 덩이는 글 그대로다. 굵게
+    낱말(「확보」 · 「경고」)과 링크 이름은 하다 꼴을 받지 않는다(「확보한」 · 「경고했다」 는
+    낱말 밖)."""
+    note = seeded.note
+    key_month = note.months[0]
+    marked = (
+        "설비가 부족하여 대여를 검토합니다 — 부족한 달은 부족합니다 · 부족했다 · 부족해서 · "
+        "부족할 · 부족함 · 부족하지만 · 부족해졌다"
+    )
+    shortage = ("verdict", "부족", "shortage")
+    assert _marks_of(seeded, monkeypatch, marked) == [shortage] * 9
+    plain = "부족하지 않다 · 부족하진 않음 · 부족하다면서도 · 과부족해 · 확보한 · 경고했다"
+    assert _marks_of(seeded, monkeypatch, plain) == []
+    linked = f"{key_month} {note.key}한 달"
+    assert [kind for kind, _piece, _tone in _marks_of(seeded, monkeypatch, linked)] == ["bold"]
 
 
 def test_only_shortage_takes_the_verdict_shape(

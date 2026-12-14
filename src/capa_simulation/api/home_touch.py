@@ -2033,10 +2033,12 @@ def legend(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any
 # - 굵게 · 판정: 달(YY.MM) · 퍼센트 · 「경고」 · 「확보」 는 굵게(`bold`), 「부족」 은 판정 글자 꼴
 #   (`verdict` — ■ + 낱말). 판정 꼴은 「부족」 하나다 — 사람이 쓴 글의 판정 낱말을 넓히면 지금
 #   회차 계산 판정처럼 읽힌다(UI-DAT-03). 낱말은 앞이 한글 · 영문 · 숫자가 아니고 뒤에 붙은 한글
-#   덩이가 없거나 통째로 닫힌 조사 · 어미 목록(`_SUMMARY_TAILS`)에 있을 때만이다
-#   (「부족으로」 · 「부족이지만」 은 「부족」 두 글자, 「부족분」 · 「부족요인」 · 「부족과다」 ·
-#   「확보율」 · 「확보라인」 · 「미확보」 · 「부족한」 은 낱말 밖). 링크 안의 달은 링크 하나다
-#   (겹치지 않음 — 굵게는 화면이 링크 글 앞 달에 함께 단다).
+#   덩이가 없거나 통째로 닫힌 조사 · 어미 목록(`_SUMMARY_TAILS`)에 있을 때만이다 — 「부족」 은
+#   하다 꼴 목록(`_SUMMARY_DO_TAILS`)도 받는다(보드 「Capa 다음 판 물음」 NB-HOME-WORD 나)
+#   (「부족으로」 · 「부족이지만」 · 「부족하여」 · 「부족한」 · 「부족합니다」 는 「부족」 두 글자,
+#   「부족분」 · 「부족요인」 · 「부족과다」 · 「확보율」 · 「확보라인」 · 「미확보」 · 「확보한」 ·
+#   「부족하지 않다」 는 낱말 밖). 링크 안의 달은 링크 하나다(겹치지 않음 — 굵게는 화면이 링크 글
+#   앞 달에 함께 단다).
 SUMMARY_LINK_ORDER: Final = (("key", "key_process"), ("bn", "bottleneck"), ("lob", "lob"))
 SUMMARY_VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
 # 달 꼴 YY.MM — 앞뒤에 숫자 · 점이 이어지면 날짜(「2026.12」 · 「26.12.31」), 뒤에 단위 글자가
@@ -2140,8 +2142,9 @@ def _summary_name_at(note: str, at: int, names: list[tuple[str, str]]) -> tuple[
 
 # 이름 · 낱말 바로 뒤에 붙어도 그 이름 · 낱말로 보는 한글 덩이 — 조각을 잇지 않고 덩이 통째로만
 # 맞춘다(「요인」 · 「과다」 · 「라인」 같은 다른 낱말이 조각 둘로 갈려 들지 않게). 하다 · 되다 꼴
-# (「부족한」 · 「부족하여」 · 「확보됨」)은 넣지 않는다. 빠진 꼴은 표지 없이 글 그대로일 뿐이라
-# 모자라는 쪽으로 둔다.
+# (「확보한」 · 「확보됨」)은 넣지 않는다 — 링크 이름 · 굵게 낱말이 함께 쓰는 목록이라, 판정 낱말
+# 「부족」 의 하다 꼴은 아래 `_SUMMARY_DO_TAILS` 로 따로 받는다. 빠진 꼴은 표지 없이 글 그대로일
+# 뿐이라 모자라는 쪽으로 둔다.
 _SUMMARY_TAILS: Final = frozenset(
     # 조사
     "이 가 은 는 을 를 의 에 에서 에게 께 한테 으로 로 와 과 랑 이랑 도 만 까지 부터 보다 처럼"
@@ -2158,14 +2161,33 @@ _SUMMARY_TAILS: Final = frozenset(
     " 다 며 고 면 라 라서 라고 라는 라면 란 지만 므로 니 니까 여서 여도 였다 였고 였으며 였음"
     " 였는데 였지만 였으나 였던 예요 죠 지요 고요 네요".split()
 )
+# 판정 낱말 「부족」 뒤에만 더 받는 하다 꼴 덩이(보드 「Capa 다음 판 물음」 NB-HOME-WORD 나 —
+# 「부족하여 · 부족한 · 부족합니다」 의 「부족」 두 글자에도 판정 글자). 닫힌 목록이라
+# 「부족하지 않다」 처럼 뒤에 부정이 오는 「하지」 · 「하진」 · 「하지는」 · 「하지도」 는 넣지
+# 않는다(「하지만」 은 넣음).
+_SUMMARY_DO_TAILS: Final = frozenset(
+    # 맺음
+    "하다 한다 합니다 합니다만 합니까 해요 하죠 하지요 하네요 하군요 하고요 했다 했습니다 했어요"
+    " 했죠 했네요 했음 하였다 하였습니다 하였음"
+    # 이음
+    " 하고 하며 하면 하여 하여서 하여도 해 해서 해도 해야 하니 하니까 하므로 하나 하지만 하는데"
+    " 한데 하던데 하더라도 하더니 하다가 하다면 하다고 하다는 한다고 한다는 한다면 한다며 했고"
+    " 했으며 했는데 했지만 했으나 하였고 하였으며 하였는데 하였지만 하였으나"
+    # 꾸밈 · 이름 꼴
+    " 한 할 하는 하던 했던 하였던 함 함을 함이 함은 함도 함에 함으로 하기 하기에 하기도 하기는"
+    " 하기로 하기만 하게"
+    # 앞날 · 해지다 꼴
+    " 하겠다 하겠습니다 하겠고 하겠지만 하겠으나 할지 할까 할수록 해지다 해지고 해지면 해지는"
+    " 해져 해져서 해졌다 해졌고 해졌으며 해졌습니다 해진 해질".split()
+)
 _SUMMARY_HANGUL_RUN: Final = re.compile("[\uac00-\ud7a3]*")
 
 
-def _summary_tail(note: str, at: int) -> bool:
-    """`at` 에서 이어지는 한글 덩이가 없거나, 통째로 닫힌 조사 · 어미 목록에 있나."""
+def _summary_tail(note: str, at: int, tails: frozenset[str] = _SUMMARY_TAILS) -> bool:
+    """`at` 에서 이어지는 한글 덩이가 없거나, 통째로 닫힌 목록(기본은 조사 · 어미)에 있나."""
     match = _SUMMARY_HANGUL_RUN.match(note, at)
     run = match.group(0) if match else ""
-    return not run or run in _SUMMARY_TAILS
+    return not run or run in tails
 
 
 def _summary_cell(marks: Mapping[str, Any], m: int, process: str) -> tuple[str, list[Any]] | None:
@@ -2212,7 +2234,10 @@ def _summary_marks(note: str, taken: list[dict[str, Any]]) -> list[dict[str, Any
         found += [(start, end, {"kind": "bold"}) for start, end in _summary_words(note, word)]
     word, tone = SUMMARY_VERDICT_WORD
     marked = {"kind": "verdict", "tone": tone}
-    found += [(start, end, dict(marked)) for start, end in _summary_words(note, word)]
+    verdict_tails = _SUMMARY_TAILS | _SUMMARY_DO_TAILS
+    found += [
+        (start, end, dict(marked)) for start, end in _summary_words(note, word, verdict_tails)
+    ]
     claimed = [(int(item["start"]), int(item["end"])) for item in taken]
     out: list[dict[str, Any]] = []
     for start, end, extra in sorted(found, key=lambda hit: (hit[0], -hit[1])):
@@ -2223,15 +2248,17 @@ def _summary_marks(note: str, taken: list[dict[str, Any]]) -> list[dict[str, Any
     return out
 
 
-def _summary_words(note: str, word: str) -> list[tuple[int, int]]:
-    """낱말 자리 — 앞이 한글 · 영문 · 숫자가 아니고, 뒤에 붙은 한글 덩이가 없거나 조사 · 어미
-    덩이일 때만."""
+def _summary_words(
+    note: str, word: str, tails: frozenset[str] = _SUMMARY_TAILS
+) -> list[tuple[int, int]]:
+    """낱말 자리 — 앞이 한글 · 영문 · 숫자가 아니고, 뒤에 붙은 한글 덩이가 없거나 받는 덩이
+    (`tails` — 기본은 조사 · 어미, 판정 낱말은 하다 꼴까지)일 때만."""
     out = []
     for hit in re.finditer(re.escape(word), note):
         start, end = hit.span()
         if start and _summary_letter(note[start - 1]):
             continue
-        if _summary_tail(note, end):
+        if _summary_tail(note, end, tails):
             out.append((start, end))
     return out
 
