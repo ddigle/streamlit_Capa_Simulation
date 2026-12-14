@@ -1067,3 +1067,42 @@ def test_the_short_version_caption_drops_the_source_and_the_year() -> None:
     assert admin_area.short_version_caption(unstamped) == "공용 버전 v3"
     never = SimpleNamespace(version=0, source="", updated_at=None)
     assert admin_area.short_version_caption(never) is None
+
+
+def test_the_process_rename_heading_carries_the_short_caption_of_the_saved_version(
+    host: Any, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """MB-ADMIN ③ 서버 계약 — Proc Rename 머리 덩이의 `short` 는 저장한 판이면 출처 · 해를 뺀
+    `공용 버전 v<판> · MM-DD HH:MM`(넓은 꼴 caption 은 출처를 그대로 싣는다), 저장한 적 없는
+    판(v0)이면 None 이라 화면이 넓은 꼴 글을 쓴다."""
+    from capa_simulation.persistence.cache import (
+        get_scenario_repository,
+        load_global_process_rename,
+    )
+
+    heading = "admin_area/process_rename.heading"
+    fresh = str((tmp_path_factory.mktemp("shortdb") / "capa_simulation.duckdb").resolve())
+    get_scenario_repository(fresh)
+    never = admin_area.process_rename_blocks(fresh, [])[heading]
+    assert never["version"] == 0 and never["short"] is None
+
+    _status, body = _get(host, "/views/admin-area")
+    blocks = body["data"]["blocks"]
+    rows = [*blocks["admin_area/process_rename.table"]["rows"], ["DEMO-SHORT-공정", "DEMO 짧은 글"]]
+    note = "DEMO 짧은 판 글 메모"
+    status, saved = _send(
+        host,
+        "PUT",
+        "/admin/process-rename",
+        {"rows": rows, "note": note, "expected_version": blocks[heading]["version"]},
+    )
+    assert status == 200 and saved["data"]["saved"] is True
+    profile = load_global_process_rename(str(settings.DUCKDB_PATH.resolve()))
+    _status, body = _get(host, "/views/admin-area")
+    shown = body["data"]["blocks"][heading]
+    assert shown["version"] == profile.version > 0
+    stamp = format(profile.updated_at, "%m-%d %H:%M")
+    assert shown["short"] == f"공용 버전 v{profile.version} · {stamp}"
+    assert note in shown["caption"] and note not in shown["short"]
+    assert str(profile.updated_at.year) in shown["caption"]
+    assert str(profile.updated_at.year) not in shown["short"]
