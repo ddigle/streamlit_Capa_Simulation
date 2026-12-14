@@ -274,7 +274,8 @@
   background: var(--st-background-color);
 }
 /* 달 머리 줄 — 그림 안 머리는 붙일 수 없어 같은 글로 다시 세운 줄(HomeBoard StuckHead). 판 전체 높이를 칸으로 잡아 그 안에서 붙고,
-   판이 제자리일 때는 숨는다(아래 스크롤 연동 — 모르는 브라우저는 늘 숨어 지금처럼 그림 머리만). */
+   판이 제자리일 때는 숨는다(아래 스크롤 연동 — 모르는 브라우저는 늘 숨어 지금처럼 그림 머리만). 바탕 · 글 · 선은 그림 머리에 구운 팔레트
+   값(--capa-figure-head-* — charts/figureHead, 줄에 싣는다)이라 붙는 순간 색이 바뀌지 않는다. */
 .capa-home-head {
   grid-row: 1;
   grid-column: 1 / -1;
@@ -285,10 +286,10 @@
   display: grid;
   grid-template-columns: var(--home-label, 260px) minmax(0, 1fr);
   visibility: hidden;
-  border-top: var(--capa-outer-border-width) solid var(--capa-border-strong);
-  border-bottom: var(--capa-outer-border-width) solid var(--capa-border-strong);
-  background: var(--capa-header-background);
-  color: var(--capa-text);
+  border-top: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
+  border-bottom: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
+  background: var(--capa-figure-head-bg, var(--capa-header-background));
+  color: var(--capa-figure-head-ink, var(--capa-text));
   font-family: var(--capa-font-family);
   font-weight: 700;
 }
@@ -298,12 +299,12 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  border-right: var(--capa-grid-line-width) solid var(--capa-border);
+  border-right: var(--capa-grid-line-width) solid var(--capa-figure-head-grid, var(--capa-border));
   white-space: nowrap;
 }
 .capa-home-head-label {
-  border-left: var(--capa-outer-border-width) solid var(--capa-border-strong);
-  border-right: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-left: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
+  border-right: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
 }
 .capa-home-head-months {
   min-width: 0;
