@@ -7,13 +7,14 @@
 
 1. 지문 목록(`frontend/release.sha256` — 파일마다 sha256, 이름 차례, LF)이 디스크와 같다 — 빠짐 ·
    남음 · 다름이 없다. 빌드 감싸개가 아니라 이 스크립트가 쓴다(`--write`).
-2. `index.html` 이 가리키는 결과물 파일과 이름표(`.vite/manifest.json`)의 파일이 모두 있다.
-3. 바깥에서 **받아 오는** 주소가 없다 — `index.html` 의 `src` · `href`, CSS 의 `url()` ·
+2. 입구 문서(`index.html` 과 곁의 `*.html` — 커뮤니티 게임 문서 등)가 가리키는 결과물 파일과 이름표
+   (`.vite/manifest.json`)의 파일 · 입구 문서가 모두 있다.
+3. 바깥에서 **받아 오는** 주소가 없다 — 입구 문서의 `src` · `href`, CSS 의 `url()` ·
    `@import`, JS 의 `import` 가 `http(s)://` · `//` 로 시작하지 않는다. 사내 PC 는 바깥에 못
    나간다. JS 글 전체를 훑지는 않는다(이름공간 · 오류 설명 주소가 많다 — 받아 오는 주소가 아니다).
 4. 소스 지도(`.map` · `sourceMappingURL`)가 없다.
 5. 꾸러미 라이선스가 허용 목록 안이다(`export_frontend_licenses` — 잠금 파일만 읽는다).
-6. 고정한 접두(`base: '/'`)대로 지어졌다 — `index.html` 의 스크립트 주소가 `/assets/` 로 시작한다.
+6. 고정한 접두(`base: '/'`)대로 지어졌다 — 입구 문서마다 스크립트 주소가 `/assets/` 로 시작한다.
 
 결과물이 없으면(지문 목록도 없음) 볼 것이 없다 — 지금 앱만 싣는 판(main)은 그대로 지난다. 지문
 목록만 있고 결과물이 없거나 그 반대면 실패다.
@@ -110,32 +111,50 @@ def listing_problems(root: Path) -> list[str]:
     return problems
 
 
+def entry_pages(root: Path) -> list[str]:
+    """결과물 맨 위의 입구 문서 — `index.html` 이 먼저, 나머지는 이름 차례."""
+    folder = root / RELEASE_NAME
+    pages = sorted(path.name for path in folder.glob("*.html") if path.is_file())
+    return sorted(pages, key=lambda name: (name != "index.html", name))
+
+
+def _page_problems(folder: Path, page_name: str) -> list[str]:
+    """입구 문서 하나의 정책(2 · 3 · 6) — 바깥 주소 · 가리키는 파일 · 스크립트 접두."""
+    problems: list[str] = []
+    page = (folder / page_name).read_text(encoding="utf-8")
+    for reference in _HTML_REFERENCE.findall(page):
+        if _EXTERNAL.match(reference):
+            problems.append(f"입구 문서 {page_name}: 바깥 주소를 가리킴 {reference}")
+        elif reference.startswith(ASSET_PREFIX) and not (folder / reference.lstrip("/")).is_file():
+            problems.append(f"입구 문서 {page_name}: 가리키는 파일이 없음 {reference}")
+    scripts = _SCRIPT_SRC.findall(page)
+    if not scripts or not all(src.startswith(ASSET_PREFIX) for src in scripts):
+        problems.append(
+            f"입구 문서 {page_name}: 스크립트 주소가 접두 {ASSET_PREFIX} 가 아님 {scripts}"
+        )
+    return problems
+
+
 def policy_problems(root: Path) -> list[str]:
     """정책(2 ~ 6) — 결과물이 없으면 빈 목록."""
     folder = root / RELEASE_NAME
     files = release_files(root)
     if not files:
         return []
-    problems: list[str] = []
-    index = folder / "index.html"
-    if not index.is_file():
+    if not (folder / "index.html").is_file():
         return ["index.html 이 없음"]
-    page = index.read_text(encoding="utf-8")
-    for reference in _HTML_REFERENCE.findall(page):
-        if _EXTERNAL.match(reference):
-            problems.append(f"index.html 이 바깥 주소를 가리킴 {reference}")
-        elif reference.startswith(ASSET_PREFIX) and not (folder / reference.lstrip("/")).is_file():
-            problems.append(f"index.html 이 가리키는 파일이 없음 {reference}")
-    scripts = _SCRIPT_SRC.findall(page)
-    if not scripts or not all(src.startswith(ASSET_PREFIX) for src in scripts):
-        problems.append(f"index.html 스크립트 주소가 접두 {ASSET_PREFIX} 가 아님 {scripts}")
+    problems: list[str] = []
+    for page_name in entry_pages(root):
+        problems += _page_problems(folder, page_name)
     manifest = folder / ".vite" / "manifest.json"
     if manifest.is_file():
         entries = json.loads(manifest.read_text(encoding="utf-8"))
-        for entry in entries.values():
+        for key, entry in entries.items():
             for name in [entry.get("file"), *entry.get("css", []), *entry.get("assets", [])]:
                 if name and not (folder / name).is_file():
                     problems.append(f"이름표가 가리키는 파일이 없음 {name}")
+            if entry.get("isEntry") and key.endswith(".html") and not (folder / key).is_file():
+                problems.append(f"이름표의 입구 문서가 없음 {key}")
     for name in files:
         path = folder / name
         if name.endswith(".map"):

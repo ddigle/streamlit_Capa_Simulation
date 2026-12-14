@@ -341,7 +341,7 @@ def test_polled_marks_are_left_out_of_the_response_samples_but_keep_the_tab() ->
     묻는 진단 · 표지라 「화면 응답」 표본에 넣지 않는다(지금 앱 부하 줄이 프래그먼트만 도는 회차를
     세지 않는 것과 같은 뜻) — 느린 받기 하나에 빠른 물음이 덧붙어 느린 쪽이 묽어지지 않는다. 탭 칸은
     그대로 적고, 사람이 누른 가벼운 창구(칩 누름 확인)는 센다."""
-    from capa_simulation.api import admin_diag, heavy_gate, home_view
+    from capa_simulation.api import admin_diag, community, heavy_gate, home_view
 
     paths = {route.path for route in home_view.ROUTES}
     assert f"{home_view.VIEW_PATH}/progress" in paths
@@ -350,6 +350,8 @@ def test_polled_marks_are_left_out_of_the_response_samples_but_keep_the_tab() ->
         f"{V}{heavy_gate.LINE_PATH}",
         f"{V}{home_view.VIEW_PATH}/progress",
         f"{V}/admin/diag",
+        community.STATUS_PATH,
+        community.SYNC_PATH,
     }
 
     async def ok(request: Request) -> PlainTextResponse:

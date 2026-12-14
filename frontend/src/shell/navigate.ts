@@ -4,11 +4,13 @@
 import { useCallback } from 'react'
 import { MODULE_ADDRESS, SCREENS } from '../router/links.gen.ts'
 import { HOME_SCREEN, parseLocation } from '../router/router.ts'
+import { COMMUNITY_PATH, COMMUNITY_TAB } from '../screens/community/names.ts'
 
-/** 화면 id(또는 모듈 주소 mod-…) → 주소. 모르는 이름이면 null. */
+/** 화면 id(또는 모듈 주소 mod-… · 커뮤니티) → 주소. 모르는 이름이면 null. */
 export function pathFor(target: string): string | null {
   const screen = SCREENS.find((item) => item.id === target)
   if (screen) return screen.path
+  if (target === COMMUNITY_TAB) return COMMUNITY_PATH
   return MODULE_ADDRESS.test(target) ? `/${target}` : null
 }
 
@@ -47,12 +49,12 @@ export function navigateTo(target: string): void {
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
-/** 주소(경로 · 질의)가 여는 탭 열쇠 — 바깥 틀 탭 길(AppShell tabOf)과 같은 판정: 화면 id · 모듈 주소, 모르는 주소는 HOME. */
+/** 주소(경로 · 질의)가 여는 탭 열쇠 — 바깥 틀 탭 길(AppShell tabOf)과 같은 판정: 화면 id · 모듈 주소 · 커뮤니티, 모르는 주소는 HOME. */
 export function targetOf(href: string): string {
   const at = href.indexOf('?')
   const route = parseLocation(at < 0 ? href : href.slice(0, at), at < 0 ? '' : href.slice(at))
   if (route.kind === 'screen') return route.screen
-  if (route.kind === 'module') return route.address
+  if (route.kind === 'module' || route.kind === 'community') return route.address
   return HOME_SCREEN
 }
 

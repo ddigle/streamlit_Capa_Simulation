@@ -46,5 +46,9 @@ export default defineConfig({
     license: true,
     manifest: true,
     sourcemap: false,
+    // 둘째 입구 — 커뮤니티 화면이 같은 출처 iframe 으로 띄우는 게임 문서(/village.html).
+    rolldownOptions: {
+      input: { index: `${HERE}index.html`, village: `${HERE}village.html` },
+    },
   },
 })

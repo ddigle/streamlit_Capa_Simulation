@@ -16,6 +16,13 @@ describe('주소 풀기', () => {
     expect(parseLocation('/reference_integrity', '')).toEqual({ kind: 'unknown', address: 'reference_integrity' })
   })
 
+  it('커뮤니티 주소는 껍데기 목록 밖 바깥 틀 화면 꼴(질의 · 끝 빗금은 떼고, 비슷한 낱말은 모르는 주소)', () => {
+    expect(parseLocation('/community', '')).toEqual({ kind: 'community', address: 'community' })
+    expect(parseLocation('/community/', '?x=1')).toEqual({ kind: 'community', address: 'community' })
+    expect(parseLocation('/communityx', '')).toEqual({ kind: 'unknown', address: 'communityx' })
+    expect(parseLocation('/village.html', '')).toMatchObject({ kind: 'unknown' })
+  })
+
   it('그 화면이 받는 인자만 남기고 테마 사본은 버린다', () => {
     const route = parseLocation('/space_status', '?layer=short&proc=W%2FB&theme=Dark&process=X')
     expect(route).toEqual({ kind: 'screen', screen: 'space_status', params: { layer: 'short', proc: 'W/B' } })

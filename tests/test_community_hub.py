@@ -1,0 +1,548 @@
+# Purpose: 커뮤니티 허브(시계 주입 · 손 틱)의 들어옴 · 묶음 · moved · full · 만료 · 셈을 본다.
+
+"""허브(`api/community.py`) — 통합인증 꺼짐(기기 열쇠 · 같은 출처)에서 허브 메서드와 웹소켓 경로를
+한 루프 안에서 부른다(`community_support.Guest`). 틱은 손으로 민다(`Hub.tick` — 벽시계 잠 없음)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from community_support import SAME_ORIGIN, Clock, Guest, device, join_say, run, settle
+from starlette.applications import Starlette
+
+from capa_simulation.api import community
+from capa_simulation.api.app import API_PREFIX, ApiHeaders
+from capa_simulation.api.community_rules import PATCH_RATE
+
+WS = community.SOCKET_PATH
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch: pytest.MonkeyPatch) -> Iterator[Clock]:
+    monkeypatch.delenv(community.COMMUNITY_SWITCH_ENV, raising=False)
+    ticking = Clock()
+    community.reset(clock=ticking, autotick=False)
+    yield ticking
+    community.reset()
+
+
+def _app() -> Starlette:
+    return Starlette(routes=community.routes(ApiHeaders))
+
+
+def _data(reply: tuple[int, str]) -> dict[str, Any]:
+    status, text = reply
+    assert status == 200, text
+    body = json.loads(text)
+    assert set(body) == {"data", "alerts", "versions"}
+    return dict(body["data"])
+
+
+def _refused(reply: tuple[int, str]) -> tuple[int, str]:
+    status, text = reply
+    body = json.loads(text)
+    assert body["data"] is None and isinstance(body["message"], str) and body["message"]
+    return status, str(body["error"])
+
+
+def _poll(index: int, name: str, **extra: Any) -> tuple[int, str]:
+    return community.current().join_poll(f"dev:{device(index)}", {"name": name, **extra})
+
+
+def _guest(headers: dict[str, str] | None = None, *, stall: bool = False) -> Guest:
+    return Guest(_app(), WS, SAME_ORIGIN if headers is None else headers, stall=stall)
+
+
+def test_the_paths_live_under_the_api_prefix() -> None:
+    assert community.BASE_PATH.startswith(API_PREFIX + "/")
+    assert {route.path for route in community.routes(ApiHeaders)} == {  # type: ignore[attr-defined]
+        community.STATUS_PATH,
+        community.JOIN_PATH,
+        community.SYNC_PATH,
+        community.LEAVE_PATH,
+        community.SOCKET_PATH,
+    }
+    assert community.POLLED_PATHS == {community.STATUS_PATH, community.SYNC_PATH}
+
+
+def test_a_poll_join_welcomes_with_me_and_the_others() -> None:
+    first = _data(_poll(1, "감자"))
+    assert set(first) == {"session", "instance", "me", "v", "peers"}
+    assert first["peers"] == []
+    me = first["me"]
+    assert set(me) == {"peer", "by", "name", "sid", "presence"}
+    assert me["name"] == "감자" and me["sid"] == 0 and me["presence"] == {}
+    second = _data(_poll(2, "고구마"))
+    assert [peer["name"] for peer in second["peers"]] == ["감자"]
+    assert second["instance"] == first["instance"] == community.current().instance
+    assert second["v"] > first["v"]
+    synced = _data(
+        community.current().sync(None, {"session": first["session"], "since": first["v"]})
+    )
+    assert [peer["name"] for peer in synced["joined"]] == ["고구마"]
+    assert synced["updated"] == [] and synced["left"] == []
+
+
+def test_device_keys_names_and_session_tokens_do_not_reach_other_guests() -> None:
+    hub = community.current()
+    first = _data(_poll(1, "감자"))
+    second = _data(_poll(2, "고구마"))
+    hub.sync(None, {"session": second["session"], "since": 0, "patch": {"x": 1}})
+    text = hub.sync(None, {"session": first["session"], "since": 0})[1]
+    for secret in (device(1), device(2), second["session"]):
+        assert secret not in text
+    assert first["me"]["by"] != second["me"]["by"]
+
+
+def test_the_same_person_keeps_by_and_farm_number_across_joins() -> None:
+    hub = community.current()
+    first = _data(_poll(1, "감자"))
+    hub.leave(None, {"session": first["session"]})
+    again = _data(_poll(1, "감자밭"))
+    assert again["me"]["by"] == first["me"]["by"]
+    assert again["me"]["sid"] == first["me"]["sid"]
+    assert again["me"]["peer"] != first["me"]["peer"]
+
+
+def test_sixteen_people_get_farms_and_the_rest_get_none() -> None:
+    hub = community.current()
+    farms = []
+    for index in range(18):
+        joined = _data(_poll(index, f"이웃{index}"))
+        farms.append(joined["me"]["sid"])
+        hub.leave(None, {"session": joined["session"]})
+    assert farms == [*range(16), -1, -1]
+
+
+def test_names_are_held_per_person_regardless_of_case_until_renamed() -> None:
+    hub = community.current()
+    first = _data(_poll(1, "Farmer"))
+    hub.leave(None, {"session": first["session"]})
+    assert _refused(_poll(2, "farmer")) == (409, community.NAME_TAKEN)
+    assert _refused(_poll(2, "FARMER")) == (409, community.NAME_TAKEN)
+    _data(_poll(1, "고구마"))
+    taken = _data(_poll(2, "farmer"))
+    assert taken["me"]["name"] == "farmer"
+
+
+def test_names_out_of_rule_are_refused_with_the_reserved_message_apart() -> None:
+    status, text = _poll(1, "a")
+    assert (status, json.loads(text)["error"]) == (400, community.NAME_INVALID)
+    reserved = json.loads(_poll(1, "관리자")[1])
+    assert reserved["error"] == community.NAME_INVALID
+    assert reserved["message"] == community.MESSAGES["reserved"]
+    assert json.loads(text)["message"] != reserved["message"]
+
+
+def test_a_full_village_refuses_newcomers_but_lets_a_member_come_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(community, "MAX_SESSIONS", 2)
+    _data(_poll(1, "하나"))
+    _data(_poll(2, "둘째"))
+    assert _refused(_poll(3, "셋째")) == (503, community.FULL)
+    assert json.loads(community.current().status())["full"] is True
+    again = _data(_poll(2, "둘째"))
+    assert again["me"]["name"] == "둘째"
+    assert community.current().snapshot()["full"] == 1
+
+
+def test_a_second_poll_join_moves_the_first_session() -> None:
+    hub = community.current()
+    first = _data(_poll(1, "감자"))
+    _data(_poll(1, "감자"))
+    assert _refused(hub.sync(None, {"session": first["session"], "since": 0})) == (
+        409,
+        community.MOVED,
+    )
+    assert _refused(hub.sync(None, {"session": "nobody", "since": 0})) == (
+        410,
+        community.NO_SESSION,
+    )
+    assert json.loads(hub.status())["online"] == 1
+
+
+def test_a_poll_session_ends_after_fifteen_quiet_seconds(clock: Clock) -> None:
+    hub = community.current()
+    first = _data(_poll(1, "감자"))
+    second = _data(_poll(2, "고구마"))
+    clock.advance(10)
+    _data(hub.sync(None, {"session": second["session"], "since": second["v"]}))
+    clock.advance(5.0)
+    assert json.loads(hub.status())["online"] == 2
+    clock.advance(0.5)
+    left = _data(hub.sync(None, {"session": second["session"], "since": second["v"]}))
+    assert [peer["peer"] for peer in left["left"]] == [first["me"]["peer"]]
+    assert left["left"][0]["presence"] == {}
+    assert _refused(hub.sync(None, {"session": first["session"], "since": 0})) == (
+        410,
+        community.NO_SESSION,
+    )
+    assert hub.snapshot()["expired"] == 1
+
+
+def test_a_stale_or_foreign_since_gets_everyone_in_joined(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hub = community.current()
+    first = _data(_poll(1, "감자"))
+    _data(_poll(2, "고구마"))
+    gone = _data(_poll(3, "옥수수"))
+    hub.leave(None, {"session": gone["session"]})
+    for since in (-1, hub.v + 5, "3", None, True):
+        everyone = _data(hub.sync(None, {"session": first["session"], "since": since}))
+        assert [peer["name"] for peer in everyone["joined"]] == ["고구마"], since
+        assert everyone["left"] == [] and everyone["updated"] == []
+    # 떠남 기록이 걷힌 뒤 그보다 옛 번호도 「모두」.
+    old = hub.v - 1
+    monkeypatch.setattr(community, "LEFT_KEEP_SECONDS", 1.0)
+    clock.advance(2)
+    everyone = _data(hub.sync(None, {"session": first["session"], "since": old}))
+    assert [peer["name"] for peer in everyone["joined"]] == ["고구마"]
+
+
+def test_leave_is_quiet_for_unknown_sessions() -> None:
+    assert _data(community.current().leave(None, {"session": "nobody"})) == {}
+    assert _data(community.current().leave(None, {})) == {}
+
+
+def test_sockets_join_receive_each_other_and_ticks_batch_changes() -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        a = await _guest().connect()
+        b = await _guest().connect()
+        assert a.accepted and b.accepted
+        await a.say(join_say("감자", 1))
+        welcome_a = a.last("welcome")
+        assert welcome_a["peers"] == [] and welcome_a["me"]["name"] == "감자"
+        await b.say(join_say("고구마", 2))
+        welcome_b = b.last("welcome")
+        assert [peer["name"] for peer in welcome_b["peers"]] == ["감자"]
+        hub.tick()
+        await settle()
+        joined = a.last("peers")
+        assert [peer["name"] for peer in joined["joined"]] == ["고구마"]
+        assert b.says("peers") == []
+        for x in (1, 2, 3):
+            await a.say({"t": "p", "patch": {"x": x, "y": 9}})
+        hub.tick()
+        await settle()
+        batch = b.says("peers")
+        assert len(batch) == 1
+        assert batch[0]["updated"][0]["presence"] == {"x": 3, "y": 9}
+        assert batch[0]["v"] == hub.v
+        assert len(a.says("peers")) == 1, "제 고침은 저에게 오지 않는다"
+        hub.tick()
+        await settle()
+        assert len(b.says("peers")) == 1, "바뀐 것 없으면 안 보낸다"
+        await a.say({"t": "p", "patch": {"y": None}})
+        await a.say({"t": "p", "patch": {"nm": "사칭", "sid": 9}})
+        hub.tick()
+        await settle()
+        update = b.last("peers")["updated"][0]
+        assert update["presence"] == {"x": 3, "sid": welcome_a["me"]["sid"]}
+        assert update["name"] == "감자"
+        await a.say({"t": "ping"})
+        assert a.says()[-1] == {"t": "pong"}
+        await a.hang_up(1001)
+        hub.tick()
+        await settle()
+        assert [peer["name"] for peer in b.last("peers")["left"]] == ["감자"]
+        await b.stop()
+        await a.stop()
+
+    run(scene)
+    snapshot = hub.snapshot()
+    assert snapshot["closes"]["1001"] == 1 and snapshot["closes"]["1000"] == 1
+    assert snapshot["ws"] == 0 and snapshot["peak"] == 2
+
+
+def test_a_second_socket_of_the_same_person_moves_the_first() -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        watcher = await _guest().connect()
+        await watcher.say(join_say("구경꾼", 9))
+        first = await _guest().connect()
+        await first.say(join_say("감자", 1))
+        old_peer = first.last("welcome")["me"]["peer"]
+        hub.tick()
+        await settle()
+        second = await _guest().connect()
+        await second.say(join_say("감자", 1))
+        assert first.says()[-1] == {"t": "moved"}
+        assert first.closed == community.CLOSE_MOVED
+        assert second.last("welcome")["me"]["peer"] != old_peer
+        hub.tick()
+        await settle()
+        change = watcher.last("peers")
+        assert [peer["peer"] for peer in change["left"]] == [old_peer]
+        assert [peer["name"] for peer in change["joined"]] == ["감자"]
+        for guest in (first, second, watcher):
+            await guest.stop()
+
+    run(scene)
+    assert hub.snapshot()["closes"]["4002"] == 1
+
+
+def test_refusals_close_with_4001_and_bad_first_words_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(community, "MAX_SESSIONS", 1)
+    hub = community.current()
+
+    async def scene() -> None:
+        holder = await _guest().connect()
+        await holder.say(join_say("감자", 1))
+        cases: list[tuple[object, str | None, str]] = [
+            (join_say("고구마", 2), None, community.FULL),
+            (join_say("a", 3), None, community.NAME_INVALID),
+            ({"t": "p", "patch": {}}, None, community.BAD_REQUEST),
+            (None, "not json", community.BAD_REQUEST),
+            ({"t": "join", "name": "옥수수", "key": "short"}, None, community.BAD_REQUEST),
+        ]
+        for say, raw, code in cases:
+            guest = await _guest().connect()
+            await guest.say(say, raw=raw)
+            assert guest.last("refuse")["code"] == code, say
+            assert guest.closed == community.CLOSE_REFUSED
+            await guest.stop()
+        await holder.stop()
+
+    run(scene)
+    assert hub.snapshot()["closes"]["4001"] == 5
+
+
+def test_a_socket_that_never_joins_is_closed_after_five_seconds(clock: Clock) -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        guest = await _guest().connect()
+        clock.advance(community.JOIN_WAIT_SECONDS - 0.1)
+        hub.tick()
+        await settle()
+        assert guest.closed is None
+        clock.advance(0.2)
+        hub.tick()
+        await settle()
+        assert guest.closed == community.CLOSE_NORMAL
+        await guest.stop()
+
+    run(scene)
+
+
+def test_patches_past_twelve_a_second_are_dropped_and_oversized_frames_close(
+    clock: Clock,
+) -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        guest = await _guest().connect()
+        await guest.say(join_say("감자", 1))
+        before = hub.v
+        for x in range(20):
+            await guest.say({"t": "p", "patch": {"x": x}})
+        assert hub.v - before == PATCH_RATE
+        huge = "1" + "0" * 400
+        clock.advance(1)
+        await guest.say(None, raw='{"t":"p","patch":{"sy":[{"i":' + huge + ',"m":"x"}]}}')
+        assert guest.closed is None and not guest.done, "큰 정수에도 읽기가 서 있다"
+        clock.advance(1)
+        await guest.say({"t": "p", "patch": {"big": "가" * 2000}})
+        assert guest.closed is None, "합친 presence 상한을 넘는 고침은 버리고 연결은 둔다"
+        await guest.say(None, raw=json.dumps({"t": "p", "patch": {"x": "y" * 9000}}))
+        assert guest.closed == community.CLOSE_TOO_BIG, "틀 상한을 넘는 말은 그 연결을 닫는다"
+        await guest.stop()
+
+    run(scene)
+    assert hub.v >= 12
+    assert hub.snapshot()["dropped"] == 8 + 1 + 1
+
+
+def test_a_joined_socket_that_stays_silent_is_closed_and_pings_keep_it(clock: Clock) -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        guest = await _guest().connect()
+        await guest.say(join_say("감자", 1))
+        clock.advance(community.SILENT_SECONDS - 1)
+        await guest.say({"t": "ping"})
+        clock.advance(community.SILENT_SECONDS - 1)
+        hub.tick()
+        await settle()
+        assert guest.closed is None, "ping 이 오면 말 없는 시간을 새로 센다"
+        clock.advance(2)
+        hub.tick()
+        await settle()
+        assert guest.closed == community.CLOSE_POLICY
+        await guest.stop()
+
+    run(scene)
+    assert json.loads(hub.status())["online"] == 0
+
+
+def test_one_person_holds_at_most_a_few_open_sockets() -> None:
+    hub = community.current()
+    held = [hub.open_socket("id:demo-person") for _ in range(community.PERSON_SOCKET_LIMIT)]
+    assert all(sock is not None for sock in held)
+    assert hub.open_socket("id:demo-person") is None
+    assert hub.open_socket("id:demo-other") is not None, "다른 사람은 받는다"
+    assert hub.snapshot()["overflow"] == 1
+    first = held[0]
+    assert first is not None
+    first.finish(community.CLOSE_MOVED)
+    assert hub.open_socket("id:demo-person") is not None, "닫히는 중인 연결은 세지 않는다"
+    assert hub.open_socket(None) is not None, "꺼짐(손잡기 때 사람을 모름)은 전체 상한만"
+
+
+def _heard(reply: tuple[int, str], into: set[float]) -> None:
+    data = _data(reply)
+    for peer in [*data["joined"], *data["updated"]]:
+        for line in peer["presence"].get("sy", []):
+            into.add(line["i"])
+
+
+def test_coming_back_in_does_not_refill_the_say_and_patch_buckets(clock: Clock) -> None:
+    hub = community.current()
+    neighbor = _data(_poll(1, "이웃"))
+    heard: set[float] = set()
+    said = 0
+    since = neighbor["v"]
+    for cycle in range(10):
+        token = _data(_poll(2, "도배"))["session"]
+        lines = [{"i": 10_000 + cycle * 3 + n, "m": f"말{cycle}-{n}", "t": 1} for n in range(3)]
+        said += len(lines)
+        _data(hub.sync(None, {"session": token, "since": 0, "patch": {"v": 1, "sy": lines}}))
+        reply = hub.sync(None, {"session": neighbor["session"], "since": since})
+        since = _data(reply)["v"]
+        _heard(reply, heard)
+        clock.advance(0.1)
+    # 1초 동안 — 통 셋 + 0.7초마다 하나. 다시 들어와도 통은 사람에게 남는다.
+    assert said == 30 and len(heard) <= 4, sorted(heard)
+    assert hub.snapshot()["says_dropped"] >= 26
+    clock.advance(10)
+    first = _data(_poll(3, "고침"))["session"]
+    for x in range(PATCH_RATE):
+        _data(hub.sync(None, {"session": first, "since": 0, "patch": {"x": x}}))
+    again = _data(_poll(3, "고침"))["session"]
+    dropped = hub.snapshot()["dropped"]
+    for x in range(PATCH_RATE):
+        _data(hub.sync(None, {"session": again, "since": 0, "patch": {"x": 100 + x}}))
+    assert hub.snapshot()["dropped"] - dropped == PATCH_RATE, "고침 통도 사람에게 남는다"
+
+
+def test_a_new_session_accepts_lower_say_numbers_from_another_device(clock: Clock) -> None:
+    hub = community.current()
+    neighbor = _data(_poll(1, "이웃"))
+    first = _data(_poll(2, "감자"))["session"]
+    _data(
+        hub.sync(
+            None, {"session": first, "since": 0, "patch": {"sy": [{"i": 9000, "m": "앞", "t": 1}]}}
+        )
+    )
+    clock.advance(5)
+    # 시계가 뒤처진 다른 기기 — 번호가 앞 세션의 것보다 작다.
+    second = _data(_poll(2, "감자"))["session"]
+    _data(
+        hub.sync(
+            None, {"session": second, "since": 0, "patch": {"sy": [{"i": 10, "m": "뒤", "t": 1}]}}
+        )
+    )
+    heard: set[float] = set()
+    _heard(hub.sync(None, {"session": neighbor["session"], "since": 0}), heard)
+    assert heard == {10}
+
+
+def test_a_slow_guest_is_cut_off_and_leaves(clock: Clock) -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        slow = await _guest(stall=True).connect()
+        await slow.say(join_say("느림보", 1))
+        busy = await _guest().connect()
+        await busy.say(join_say("바쁨", 2))
+        for x in range(community.OUTBOX_LIMIT + 3):
+            clock.advance(0.1)
+            await busy.say({"t": "p", "patch": {"x": x}})
+            hub.tick()
+            await settle()
+        assert slow.done, "막힌 손님은 끊긴다"
+        hub.tick()
+        await settle()
+        assert busy.last("peers")["left"][0]["name"] == "느림보"
+        await busy.stop()
+        await slow.stop()
+
+    run(scene)
+    assert hub.snapshot()["slow"] == 1
+
+
+def test_the_switch_off_closes_open_sockets_with_1008_on_the_next_tick(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        guest = await _guest().connect()
+        await guest.say(join_say("감자", 1))
+        monkeypatch.setenv(community.COMMUNITY_SWITCH_ENV, " OFF ")
+        hub.tick()
+        await settle()
+        assert guest.closed == community.CLOSE_POLICY
+        await guest.stop()
+
+    run(scene)
+    assert json.loads(hub.status())["online"] == 0
+
+
+def test_fellback_joins_and_the_longest_socket_are_counted(clock: Clock) -> None:
+    hub = community.current()
+    _data(_poll(1, "감자", fellback=True))
+
+    async def scene() -> None:
+        guest = await _guest().connect()
+        await guest.say(join_say("고구마", 2, fellback=True))
+        clock.advance(42)
+        assert hub.snapshot()["longest_ws_seconds"] == 42
+        await guest.stop()
+
+    run(scene)
+    snapshot = hub.snapshot()
+    assert snapshot["fellback"] == 2 and snapshot["poll"] == 1
+    assert snapshot["longest_ws_seconds"] == 42
+    words = json.dumps(snapshot, ensure_ascii=False)
+    for secret in (device(1), device(2), "감자", "고구마"):
+        assert secret not in words
+
+
+def test_the_ticker_starts_with_the_first_socket_and_stops_when_the_village_empties() -> None:
+    gates: list[asyncio.Future[None]] = []
+
+    async def sleep(seconds: float) -> None:
+        assert seconds == community.TICK_SECONDS
+        gate: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        gates.append(gate)
+        await gate
+
+    async def scene() -> None:
+        hub = community.reset(clock=Clock(), sleep=sleep, autotick=True)
+        a = await _guest().connect()
+        ticker = hub._ticker
+        assert ticker is not None and not ticker.done()
+        await a.say(join_say("감자", 1))
+        b = await _guest().connect()
+        assert hub._ticker is ticker, "틱 작업은 하나"
+        await b.say(join_say("고구마", 2))
+        gates[-1].set_result(None)
+        await settle()
+        assert [peer["name"] for peer in a.last("peers")["joined"]] == ["고구마"]
+        await a.stop()
+        await b.stop()
+        gates[-1].set_result(None)
+        await settle()
+        assert ticker.done(), "빈 마을이면 멈춘다"
+
+    run(scene)

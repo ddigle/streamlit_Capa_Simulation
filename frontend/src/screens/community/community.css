@@ -1,0 +1,60 @@
+/* 커뮤니티 — 화면 칸을 꽉 채운다(게임 창 · 가운데 판의 자리 — 모듈 창과 같은 꼴). 아이디 폼은 화면 칸 여백 그대로 맨 위 첫 입력 줄. */
+.cm-root {
+  position: absolute;
+  inset: 0;
+}
+.cm-form {
+  display: grid;
+  gap: var(--capa-block-gap);
+  max-width: 560px;
+  padding: 1rem 1.25rem;
+}
+.cm-form-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.cm-form-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cm-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--capa-surface-page);
+}
+.cm-frame[hidden] {
+  display: none;
+}
+/* 다른 창에서 들어옴 · 꽉 참 · (게임 창 전) 다시 붙는 중 — 창 가운데 판. */
+.cm-hold {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  border: 1px solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  transform: translate(-50%, -50%);
+}
+/* 다시 붙는 중은 1초 뒤에 보인다 — 곧 들어가는 보통 길에서 깜박이지 않게. */
+.cm-hold[data-status='retry'] {
+  animation: cm-late 0s linear 1s both;
+}
+@keyframes cm-late {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}

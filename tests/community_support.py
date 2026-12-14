@@ -1,0 +1,164 @@
+# Purpose: 커뮤니티 허브 시험 도우미 — 가짜 시계 · 한 루프 안 웹소켓 손님 여럿 · 합성 열쇠와 머리.
+
+"""커뮤니티 시험 재료(httpx 없이 ASGI 를 직접 부른다 — `asgi_driver` 꼴).
+
+- `Clock` — 손으로 미는 단조 시계(`community.reset(clock=…)`). 벽시계 잠은 쓰지 않는다.
+- `Guest` — 한 이벤트 루프 안의 웹소켓 손님 하나. 말을 보내면 루프를 몇 바퀴 돌려(`settle` —
+  `asyncio.sleep(0)` 만) 앱이 보낸 것을 모은다. 여럿을 한 루프에 띄워 서로 받는지 본다.
+  `stall` 이면 첫 말 뒤 보내기가 막힌다(느린 손님).
+- `run` — 코루틴 하나를 새 루프에서(30초 안전 한도).
+- 기기 열쇠 · 출처 머리는 합성 값이다.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Awaitable, Callable, Mapping, MutableMapping
+from typing import Any, Final, TypeVar
+
+Scope = MutableMapping[str, Any]
+Message = MutableMapping[str, Any]
+App = Callable[[Scope, Callable[[], Awaitable[Message]], Callable[[Message], Awaitable[None]]], Any]
+T = TypeVar("T")
+
+HOST: Final = "127.0.0.1:8770"
+ORIGIN: Final = f"http://{HOST}"
+SAME_ORIGIN: Final = {"host": HOST, "origin": ORIGIN}
+TAB: Final = "tab-community-1"
+WRITE: Final = {**SAME_ORIGIN, "x-capa-tab": TAB, "content-type": "application/json"}
+
+
+def device(index: int) -> str:
+    """합성 기기 열쇠(16자 넘게)."""
+    return f"demo-device-{index:08d}"
+
+
+class Clock:
+    """손으로 미는 시계."""
+
+    def __init__(self, start: float = 1000.0) -> None:
+        self.at = start
+
+    def __call__(self) -> float:
+        return self.at
+
+    def advance(self, seconds: float) -> None:
+        self.at += seconds
+
+
+async def settle(rounds: int = 40) -> None:
+    """루프를 몇 바퀴 돌린다(시간은 흐르지 않는다)."""
+    for _ in range(rounds):
+        await asyncio.sleep(0)
+
+
+def run(make: Callable[[], Awaitable[T]]) -> T:
+    async def guarded() -> T:
+        return await asyncio.wait_for(make(), timeout=30)
+
+    return asyncio.run(guarded())
+
+
+def socket_scope(path: str, headers: Mapping[str, str]) -> Scope:
+    return {
+        "type": "websocket",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "scheme": "ws",
+        "path": path,
+        "raw_path": path.encode("ascii"),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [
+            (key.lower().encode("latin-1"), value.encode("latin-1"))
+            for key, value in headers.items()
+        ],
+        "client": ("127.0.0.1", 50001),
+        "server": ("127.0.0.1", 8770),
+        "subprotocols": [],
+    }
+
+
+class Guest:
+    """웹소켓 손님 하나(모듈 설명)."""
+
+    def __init__(
+        self, app: App, path: str, headers: Mapping[str, str], *, stall: bool = False
+    ) -> None:
+        self.app = app
+        self.scope = socket_scope(path, headers)
+        self.inbox: asyncio.Queue[Message] = asyncio.Queue()
+        self.sent: list[Message] = []
+        self.stall = stall
+        self.task: asyncio.Future[Any] | None = None
+
+    async def _receive(self) -> Message:
+        return await self.inbox.get()
+
+    async def _send(self, message: Message) -> None:
+        self.sent.append(message)
+        if self.stall and message["type"] == "websocket.send":
+            await asyncio.Event().wait()
+
+    async def connect(self) -> Guest:
+        self.inbox.put_nowait({"type": "websocket.connect"})
+        self.task = asyncio.ensure_future(self.app(self.scope, self._receive, self._send))
+        await settle()
+        return self
+
+    async def say(self, message: object, *, raw: str | None = None) -> None:
+        text = raw if raw is not None else json.dumps(message, ensure_ascii=False)
+        self.inbox.put_nowait({"type": "websocket.receive", "text": text})
+        await settle()
+
+    async def hang_up(self, code: int = 1000) -> None:
+        self.inbox.put_nowait({"type": "websocket.disconnect", "code": code})
+        await settle()
+
+    @property
+    def accepted(self) -> bool:
+        return any(message["type"] == "websocket.accept" for message in self.sent)
+
+    @property
+    def closed(self) -> int | None:
+        for message in self.sent:
+            if message["type"] == "websocket.close":
+                return int(message.get("code", 1000))
+        return None
+
+    @property
+    def done(self) -> bool:
+        return self.task is not None and self.task.done()
+
+    def says(self, kind: str | None = None) -> list[dict[str, Any]]:
+        """앱이 보낸 글 말(JSON) — `kind` 를 주면 그 `t` 만."""
+        found = [
+            json.loads(message["text"])
+            for message in self.sent
+            if message["type"] == "websocket.send" and "text" in message
+        ]
+        return [item for item in found if kind is None or item.get("t") == kind]
+
+    def last(self, kind: str) -> dict[str, Any]:
+        items = self.says(kind)
+        assert items, f"{kind} 말이 없다: {self.says()}"
+        return items[-1]
+
+    async def stop(self) -> None:
+        """끝까지 — 아직 돌면 끊김을 보내고 기다린다."""
+        if self.task is None:
+            return
+        if not self.task.done():
+            self.inbox.put_nowait({"type": "websocket.disconnect", "code": 1000})
+            await settle()
+        if not self.task.done():
+            self.task.cancel()
+        try:
+            await self.task
+        except asyncio.CancelledError:
+            pass
+
+
+def join_say(name: str, index: int, *, fellback: bool = False) -> dict[str, Any]:
+    return {"t": "join", "name": name, "key": device(index), "fellback": fellback}

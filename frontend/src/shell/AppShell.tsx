@@ -66,6 +66,9 @@ import { ModuleWindow, useModuleTabs, useModuleWip } from '../screens/internal_m
 import { missingModuleNote, ModuleWindows } from '../screens/internal_modules/ModuleWindows.tsx'
 import { useModuleBox } from '../screens/internal_modules/api.ts'
 import { PENDING_SCREENS } from '../screens/pending/screens.ts'
+import { dropVillageBridge } from '../screens/community/bridge.ts'
+import { COMMUNITY_ICON, COMMUNITY_LABEL, COMMUNITY_PATH, COMMUNITY_TAB } from '../screens/community/names.ts'
+import { useCommunityStatus } from '../screens/community/status.ts'
 import { CardSlotContext, PageBoxSlotContext, PageConditionSlotContext, useCardSlot } from './slots.tsx'
 import { useScreenReading } from '../ui/stale.ts'
 import { noticeWanted, startNoticePoll, useNotice } from '../state/notice.ts'
@@ -97,6 +100,8 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   available_equipment_status: lazy(() => import('../screens/available_equipment_status/index.tsx')),
   space_status: lazy(() => import('../screens/space_status/index.tsx')),
   admin_area: lazy(() => import('../screens/admin_area/index.tsx')),
+  // 커뮤니티 — 껍데기 목록 밖 바깥 틀 전용 화면(주소 꼴 · 탭 이름 · 아이콘은 이 파일 아래 shellOnly).
+  [COMMUNITY_TAB]: lazy(() => import('../screens/community/index.tsx')),
 }
 // 머리 띠 「VOC」 단추의 새 글 팝업(보드 MB-VOC 나) — 처음 누를 때 싣고 그 뒤로 붙어 있다(적던 글 초안 보관이 이어 돈다).
 const VocPostDialog = lazy(() => import('../screens/voc/postDialog.tsx'))
@@ -104,18 +109,30 @@ const VocPostDialog = lazy(() => import('../screens/voc/postDialog.tsx'))
 const WRITE_GATE_MS = 10_000
 
 
-function tabOf(route: Route): TabKey {
+export function tabOf(route: Route): TabKey {
   if (route.kind === 'screen') return route.screen
-  if (route.kind === 'module') return route.address
+  if (route.kind === 'module' || route.kind === 'community') return route.address
   return HOME_SCREEN
 }
 
-function isScreen(key: TabKey): key is ScreenId {
-  return !key.startsWith('mod-')
+/** 모듈 화면 탭(주소 낱말 mod-…). */
+function isModuleTab(key: TabKey): boolean {
+  return key.startsWith('mod-')
 }
 
-function pathOf(key: TabKey): string {
+/** 코어 화면 탭(화면 표 links.gen.ts 의 id) — 모듈 화면 · 커뮤니티(껍데기 목록 밖)가 아니다. */
+export function isScreen(key: TabKey): key is ScreenId {
+  return !isModuleTab(key) && key !== COMMUNITY_TAB
+}
+
+export function pathOf(key: TabKey): string {
+  if (key === COMMUNITY_TAB) return COMMUNITY_PATH
   return isScreen(key) ? screenOf(key).path : `/${key}`
+}
+
+/** 껍데기 목록 밖 바깥 틀 화면(커뮤니티)의 탭 이름 · 아이콘 — 서버 선언이 없어 바깥 틀이 쥔다(Guide · 구현중 표지 없음). */
+export function shellOnly(key: TabKey): { label: string; icon: string } | null {
+  return key === COMMUNITY_TAB ? { label: COMMUNITY_LABEL, icon: COMMUNITY_ICON } : null
 }
 
 /** 화면 하나의 알림 화면 칸(지금 alerts.note_page — 탭 이름 · 주소). 모듈 화면은 그 탭 이름(`moduleLabel`) · 주소. 첫 화면(HOME)의
@@ -316,7 +333,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   useEffect(() => {
     if (!refused) return
     const spec = manifest.texts.tab_limit
-    const label = manifest.screens.find((screen) => screen.id === refused)?.tab_label ?? refused
+    const label = manifest.screens.find((screen) => screen.id === refused)?.tab_label ?? shellOnly(refused)?.label ?? refused
     const pick = limitPick(store.getState(), (key) => Boolean(tabMarks.current[key]))
     const full = limitNotice(manifest.texts.tabs, {
       label,
@@ -327,7 +344,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     const here = manifest.screens.find((screen) => screen.id === current)
     alertsStore.getState().ingest(
       [{ code: spec.code, kind: 'event', level: spec.level, short: shortText(full, spec.short_limit), full }],
-      { title: here?.tab_label ?? current, href: here ? here.href : current },
+      { title: tabLabel.current(current), href: here ? here.href : current },
     )
     store.getState().clearRefused()
   }, [refused, store, manifest])
@@ -460,13 +477,14 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const { labels: moduleLabels, icons: moduleIcons, titles: moduleTitles } = useModuleTabs()
   useEffect(() => {
     tabMarks.current = changes?.marks ?? {}
-    tabLabel.current = (key) => manifest.screens.find((screen) => screen.id === key)?.tab_label ?? moduleLabels.get(key) ?? key
+    tabLabel.current = (key) =>
+      manifest.screens.find((screen) => screen.id === key)?.tab_label ?? moduleLabels.get(key) ?? shellOnly(key)?.label ?? key
   })
   const moduleWip = useModuleWip()
   const moduleBox = useModuleBox().data
   // 지금 보는 화면을 적는다 — 바깥 틀이 넣는 알림(쌍 옮김 · 껍데기 상태 · 사이드바 팝업 · 표 도구 막대 · 없는 화면)이 그 화면에 달려 Alarm
   // 화면 거르기에 남는다(지금 앱은 그 회차 화면에 단다). 화면 · 바깥 틀의 알림 효과보다 먼저 적히게 레이아웃 효과로 둔다.
-  const shownTitle = alarmPage(manifest, active, moduleLabels.get(active)).title
+  const shownTitle = alarmPage(manifest, active, moduleLabels.get(active) ?? shellOnly(active)?.label).title
   const shownHref = alarmPage(manifest, active).href
   useLayoutEffect(() => notePage({ title: shownTitle, href: shownHref }), [shownTitle, shownHref])
 
@@ -476,7 +494,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     if (!moduleBox) return
     const live = new Set((moduleBox.box?.pages ?? []).map((page) => page.href))
     for (const key of tabs) {
-      if (isScreen(key) || live.has(key)) continue
+      if (!isModuleTab(key) || live.has(key)) continue
       const route = parseLocation(`/${key}`, '')
       const moduleId = route.kind === 'module' ? route.moduleId : null
       const wasActive = store.getState().active === key
@@ -488,6 +506,25 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
       if (wasActive) window.history.replaceState(null, '', pathOf(store.getState().active))
     }
   }, [moduleBox, tabs, store, manifest])
+
+  // 커뮤니티가 꺼졌거나 없는 서버(상태 창구가 켜짐이 아님)에서 연 커뮤니티 탭 — 모듈 주소와 같이 HOME 을 열고 「없는 화면 주소」 사건 알림
+  // 한 번(FL-02 — 새 글 없음). 상태 창구가 답하지 못한 것(질의 오류)은 꺼짐이 아니라 탭을 둔다. 커뮤니티 탭이 닫히면 게임 다리
+  // (window.capaVillage)를 걷는다.
+  const communityOn = useCommunityStatus()
+  const communityOff = communityOn.isSuccess && communityOn.data === null
+  useEffect(() => {
+    if (!tabs.includes(COMMUNITY_TAB)) {
+      dropVillageBridge(window)
+      return
+    }
+    if (!communityOff) return
+    const wasActive = store.getState().active === COMMUNITY_TAB
+    const page = wasActive ? alarmPage(manifest, manifest.home) : currentPage()
+    alertsStore.getState().ingest([missingModuleNote(COMMUNITY_TAB, null, {}, manifest.texts.missing)], page)
+    if (wasActive) store.getState().open(manifest.home)
+    store.getState().close(COMMUNITY_TAB)
+    if (wasActive) window.history.replaceState(null, '', pathOf(store.getState().active))
+  }, [communityOff, tabs, store, manifest])
   const decl = byId.get(active)
   const vocDecl = byId.get('voc')
   const vocShown = Boolean(vocDecl && !(manifest.hide_unfinished && vocDecl.unfinished))
@@ -539,14 +576,14 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const views = tabs.map((key) => ({
     key,
     // 탭 이름은 「 (구현중)」 을 뗀 글 — 구현 중이라는 것은 곁 표지가 말한다(지금 탭 줄).
-    label: byId.get(key)?.tab_label ?? moduleLabels.get(key) ?? key,
+    label: byId.get(key)?.tab_label ?? moduleLabels.get(key) ?? shellOnly(key)?.label ?? key,
     // HOME 은 사이드바에는 아이콘이 없고 탭에는 집 아이콘이 선다(지금 탭 줄). 모듈 화면은 그 선언 아이콘(지금 tab_icon).
-    icon: byId.get(key)?.icon ?? moduleIcons.get(key) ?? (key === manifest.home ? 'home' : null),
+    icon: byId.get(key)?.icon ?? moduleIcons.get(key) ?? shellOnly(key)?.icon ?? (key === manifest.home ? 'home' : null),
     pinned: pinned.includes(key),
     // 모듈 화면 탭도 성숙도 L0 · L1 이면 「구현중」 표지(지금 page_tabs — 모듈 상자 답의 implementing · wip_title).
     implementing: byId.get(key)?.implementing ?? moduleWip.has(key),
     wipTitle: byId.get(key)?.wip_title ?? moduleWip.get(key),
-    title: byId.get(key)?.title ?? moduleTitles.get(key),
+    title: byId.get(key)?.title ?? moduleTitles.get(key) ?? shellOnly(key)?.label,
     dirty: changes?.marks[key],
     proc: tabProc(key),
   }))

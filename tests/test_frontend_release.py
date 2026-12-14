@@ -31,6 +31,12 @@ GOOD_INDEX = (
     "</head><body><div id=root></div></body></html>"
 )
 
+GOOD_VILLAGE = (
+    '<!doctype html><html lang="ko"><head>'
+    '<script type="module" crossorigin src="/assets/village-abc.js"></script>'
+    "</head><body><canvas id=cv></canvas></body></html>"
+)
+
 
 def _fake_release(root: Path, *, listing: bool = True) -> Path:
     folder = root / release.RELEASE_NAME
@@ -165,6 +171,66 @@ def test_namespace_and_document_addresses_in_js_are_not_fetches(tmp_path: Path) 
     )
 
     assert not any("JS" in line for line in release.policy_problems(tmp_path))
+
+
+def _add_village(folder: Path, page: str = GOOD_VILLAGE) -> None:
+    """둘째 입구(커뮤니티 게임 문서)를 가짜 결과물에 더한다 — 이름표에도 입구로 싣는다."""
+    (folder / "village.html").write_text(page, encoding="utf-8")
+    (folder / "assets" / "village-abc.js").write_text("export const v=1;", encoding="utf-8")
+    manifest = folder / ".vite" / "manifest.json"
+    entries = json.loads(manifest.read_text(encoding="utf-8"))
+    entries["village.html"] = {"file": "assets/village-abc.js", "isEntry": True}
+    manifest.write_text(json.dumps(entries), encoding="utf-8")
+
+
+def test_a_second_entry_page_passes_the_same_net(tmp_path: Path) -> None:
+    folder = _fake_release(tmp_path, listing=False)
+    _add_village(folder)
+    (tmp_path / release.LISTING_NAME).write_text(release.render_listing(tmp_path), encoding="utf-8")
+
+    assert release.entry_pages(tmp_path) == ["index.html", "village.html"]
+    assert release.problems(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [
+        (
+            GOOD_VILLAGE.replace("</head>", '<link href="https://fonts.example.invalid/a.css">'),
+            "입구 문서 village.html: 바깥 주소",
+        ),
+        (
+            GOOD_VILLAGE.replace('src="/assets/', 'src="/village/'),
+            "입구 문서 village.html: 스크립트 주소가 접두",
+        ),
+        (
+            GOOD_VILLAGE.replace("village-abc.js", "village-gone.js"),
+            "입구 문서 village.html: 가리키는 파일이 없음",
+        ),
+        (
+            "<!doctype html><html><body>inline only</body></html>",
+            "입구 문서 village.html: 스크립트 주소가 접두",
+        ),
+    ],
+)
+def test_a_second_entry_page_break_is_named(tmp_path: Path, page: str, expected: str) -> None:
+    folder = _fake_release(tmp_path)
+    _add_village(folder, page)
+
+    found = release.policy_problems(tmp_path)
+
+    assert any(expected in line for line in found), found
+
+
+def test_an_entry_page_named_in_the_manifest_must_exist(tmp_path: Path) -> None:
+    folder = _fake_release(tmp_path)
+    _add_village(folder)
+    (folder / "village.html").unlink()
+
+    assert any(
+        "이름표의 입구 문서가 없음 village.html" in line
+        for line in release.policy_problems(tmp_path)
+    )
 
 
 def test_the_builder_stops_before_the_list_when_the_release_drifts(
