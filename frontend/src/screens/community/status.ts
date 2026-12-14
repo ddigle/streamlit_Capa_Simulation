@@ -28,8 +28,11 @@ export function statusOf(body: unknown): CommunityStatus | null {
 /** 상태 창구가 답하지 못함(망 오류 · 5xx · 옮김 · 401) — 꺼짐이 아니다. */
 export class CommunityStatusUnavailable extends Error {}
 
-/** 오류로 남은 상태를 다시 묻는 횟수(늦춤은 질의 기본 1 · 2 · 4초). */
-export const STATUS_RETRIES = 3
+/** 오류로 남은 상태를 다시 묻는 횟수와 늦춤 1 · 2 · 4 · 8 · 16초 — 서버를 다시 띄우는 30초 남짓을 덮는다(앱 질의 기본 늦춤은 바쁨이 아니면 0이다). */
+export const STATUS_RETRIES = 5
+export function statusRetryDelay(attempt: number): number {
+  return Math.min(16_000, 1000 * 2 ** attempt)
+}
 
 /** 상태를 한 번 묻는다 — 옮김은 따라가지 않는다(세션이 끝나 문지기가 IdP 로 보내도 교차 출처 요청을 내지 않게). 404 · 앱이 아닌 답 · 켜짐
  *  아님은 null, 답하지 못함은 CommunityStatusUnavailable. */
@@ -54,7 +57,15 @@ export async function fetchCommunityStatus(fetcher: typeof fetch = rawFetch()): 
   }
 }
 
-/** 바깥 틀이 한 번 묻고 오래 둔다(끄개는 서버를 다시 띄울 때만 바뀐다 — 통로가 「꺼짐」 을 받으면 다시 묻는다). 답하지 못함은 몇 번 늦춰 다시 묻는다. */
+/** 바깥 틀이 한 번 묻고 오래 둔다(끄개는 서버를 다시 띄울 때만 바뀐다 — 통로가 「꺼짐」 을 받으면 다시 묻는다). 답하지 못함은 늦춰 다시 묻고,
+ *  그래도 오류로 남으면 창이 다시 초점을 받을 때 묻는다(주기 타이머는 두지 않는다). */
 export function useCommunityStatus() {
-  return useQuery({ queryKey: STATUS_QUERY_KEY, queryFn: () => fetchCommunityStatus(), staleTime: Infinity, retry: STATUS_RETRIES })
+  return useQuery({
+    queryKey: STATUS_QUERY_KEY,
+    queryFn: () => fetchCommunityStatus(),
+    staleTime: Infinity,
+    retry: STATUS_RETRIES,
+    retryDelay: statusRetryDelay,
+    refetchOnWindowFocus: (query) => query.state.status === 'error',
+  })
 }

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Manifest } from '../../api/types.ts'
 import { Sidebar } from '../../shell/Sidebar.tsx'
 import { COMMUNITY_BOX_KEY, COMMUNITY_ICON, COMMUNITY_LABEL, COMMUNITY_PATH, COMMUNITY_TAB } from './names.ts'
-import { CommunityStatusUnavailable, fetchCommunityStatus, statusOf } from './status.ts'
+import { CommunityStatusUnavailable, fetchCommunityStatus, STATUS_RETRIES, statusOf, statusRetryDelay } from './status.ts'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -120,6 +120,12 @@ describe('사이드바 커뮤니티 상자', () => {
     await expect(answer(() => Promise.reject(new TypeError('Failed to fetch')))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
     await expect(answer(() => Promise.resolve(new Response('', { status: 502 })))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
     await expect(answer(() => Promise.resolve(Response.error()))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
+  })
+
+  it('답하지 못한 상태는 1 · 2 · 4 · 8 · 16초 늦춰 다시 묻는다(서버를 다시 띄우는 30초 남짓을 덮는다)', () => {
+    const waits = Array.from({ length: STATUS_RETRIES }, (_, attempt) => statusRetryDelay(attempt))
+    expect(waits).toEqual([1000, 2000, 4000, 8000, 16000])
+    expect(waits.reduce((sum, wait) => sum + wait, 0)).toBeGreaterThanOrEqual(30_000)
   })
 
   it('상태는 감싸지 않은 fetch 로 옮김을 따르지 않고 묻는다', async () => {
