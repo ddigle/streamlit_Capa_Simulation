@@ -6,6 +6,7 @@
 // Altair 그림 그대로(서버가 Vega-Lite 명세를 짓고 VegaFigure 가 vega-embed 로 그림 — 끝 검토 R7 (가)). 카드 칸은 고른 볼 내용 · 보기가
 // 쓰는 칸만 선다(지금 uses_period · uses_as_of · 단계 전환 거름). 호기 없는 설비 DB 는 지금 「샘플 데이터」 끈 모습(12-06 물음 1 (가)) — 카드에
 // 값 한 마디 「조회할 호기 없음」 + 풍선, 본문에 「등록된 호기가 없습니다.」 한 줄만(볼 내용 줄 · 카드 칸 · 공용 공정 줄 없음 — 서버 @Summary/no_units).
+import { useMemo } from 'react'
 import { VegaFigure } from '../../charts/VegaFigure.tsx'
 import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import type { TableBlock } from '../../api/types.ts'
@@ -134,6 +135,9 @@ export function SummaryMain(props: {
   const needView = TEXT.availabilityViews[2] as string
   const processHeading = items(data, 'process.heading')[0]
   const processTable = block<TableBlock>(data, `${S}/process.table`)
+  // 내용 높이 표 덩이는 서버 덩이가 바뀔 때만 새로 짓는다 — 그릴 때마다 새 객체면 표가 칸 폭 재기를 다시 돈다.
+  const trendTable = useMemo(() => (trend ? pageTable(trend) : null), [trend])
+  const processPageTable = useMemo(() => (processTable ? pageTable(processTable) : null), [processTable])
   const isAvailability = question === TEXT.questions[0]
   const expressed = EXPRESSION_VIEWS.has(view)
   if (noUnitsOf(data)) {
@@ -203,8 +207,8 @@ export function SummaryMain(props: {
             {weekly ? <HeadingValue {...headingParts(weekly)} title={headingParts(weekly).text} value={value} push /> : null}
             {expression === TEXT.expressions[0] ? (
               <VegaFigure payload={figure} label={headingParts(weekly ?? '').text} />
-            ) : trend ? (
-              <DataTable screen={SCREEN} name="weekly_trend" table={pageTable(trend)} label={headingParts(weekly ?? '').text} pageHead pageBar />
+            ) : trendTable ? (
+              <DataTable screen={SCREEN} name="weekly_trend" table={trendTable} label={headingParts(weekly ?? '').text} pageHead pageBar />
             ) : null}
           </>
         ) : view === needView ? (
@@ -223,8 +227,8 @@ export function SummaryMain(props: {
         ) : processHeading ? (
           <>
             <HeadingValue title={headingParts(processHeading).text} value={value} push />
-            {processTable ? (
-              <DataTable screen={SCREEN} name="process_counts" table={pageTable(processTable)} label={headingParts(processHeading).text} pageHead pageBar />
+            {processPageTable ? (
+              <DataTable screen={SCREEN} name="process_counts" table={processPageTable} label={headingParts(processHeading).text} pageHead pageBar />
             ) : null}
           </>
         ) : null}

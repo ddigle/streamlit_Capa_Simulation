@@ -100,6 +100,10 @@ describe('읽기 표 머리 줄 페이지 붙임', () => {
     expect(admin).toContain('<DataTable screen={SCREEN} name="source_quality" table={shaped} label="원천 품질" pageHead />')
     const summary = fs.readFileSync(`${src}/screens/available_equipment_status/Summary.tsx`, 'utf8')
     expect(summary).toContain("return { ...table, height: 'content' }")
-    for (const name of ['weekly_trend', 'process_counts']) expect(summary).toMatch(new RegExp(`name="${name}" table=\\{pageTable\\([^)]*\\)\\}[^>]*pageHead pageBar />`))
+    // 덩이가 바뀔 때만 새로 지은 표(useMemo)를 넘긴다 — 그릴 때마다 새 객체면 칸 폭 재기가 다시 돈다.
+    expect(summary).toContain('const trendTable = useMemo(() => (trend ? pageTable(trend) : null), [trend])')
+    expect(summary).toContain('const processPageTable = useMemo(() => (processTable ? pageTable(processTable) : null), [processTable])')
+    expect(summary).toMatch(/name="weekly_trend" table=\{trendTable\}[^>]*pageHead pageBar \/>/)
+    expect(summary).toMatch(/name="process_counts" table=\{processPageTable\}[^>]*pageHead pageBar \/>/)
   })
 })
