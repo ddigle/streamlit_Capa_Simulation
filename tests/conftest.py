@@ -181,6 +181,9 @@ _Blank = Callable[[dict[Any, Any]], dict[Any, Any]]
 _PROCESS_REGISTRIES: tuple[tuple[str, str, _Blank], ...] = (
     ("capa_simulation.api.app", "_SERVED", dict.fromkeys),
     ("capa_simulation.persistence.sync_state", "_ENABLED", lambda _registry: {}),
+    # 운영 탐침을 붙였다는 표지(`build_host(probe=True)` — C-DEP 새 입구 꼴)가 남으면 뒤 시험의 배포
+    # 확인 줄 `탐침` 칸이 `창구없음` 대신 붙은 서버 꼴이 된다.
+    ("capa_simulation.api.ops_probe_view", "_ROUTED", lambda _registry: {}),
 )
 
 

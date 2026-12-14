@@ -33,6 +33,9 @@
 - **알림 칸**: 새 화면의 Alarm 은 브라우저(탭)에 있다 — 화면이 열린 상태 알림 줄(코드 · 단계 · 처음
   · 마지막 · 횟수 · 화면 이름)을 요청 본문으로 보내고, 이 모듈이 같은 거름으로 싣는다(짧은 글 ·
   전문은 받지 않는다).
+- **탐침 한 줄**: 「운영 탐침」 재기 결과도 브라우저(탭)에 있다 — 화면이 낱말 넷(끊김 · 머리 · 유예
+  · 겹침)을 요청 본문으로 보내고, 정한 꼴만 받아(`ops_probe_view.probe_tokens`) 압축 줄 칸에
+  「한 줄 복사」 와 같은 꼴로 다시 짓는다.
 """
 
 from __future__ import annotations
@@ -93,7 +96,6 @@ SECTIONS: Final = (
 _KEPT: Final = frozenset({COMPACT})
 # 없음 칸의 까닭 — 정한 낱말만.
 NOT_HERE: Final = "이 서버에 없음"
-NOT_THIS_ENTRY: Final = "이 입구에 없음"
 
 # 값 꼴 — 판 번호(세 마디까지 — 네 마디는 IP 꼴) · 크기 · 수(좁은 꼴만 — 열거가 있는 값은 목록으로
 # 받는다) · 환경변수 이름 · 한글 짧은 까닭 · 화면 이름.
@@ -340,19 +342,26 @@ class Part:
 
 @dataclass
 class Facts:
-    """칸을 짓는 재료 모음 — 시험이 칸마다 합성 재료를 끼운다. 기본값은 지금 프로세스에서 모은다."""
+    """칸을 짓는 재료 모음 — 시험이 칸마다 합성 재료를 끼운다. 기본값은 지금 프로세스에서 모은다.
+    `probe` 는 화면이 보낸 탐침 낱말 넷(끊김 · 머리 · 유예 · 겹침 — 거르기 전 그대로)."""
 
     alarms: Sequence[Mapping[str, Any]] = ()
+    probe: object = None
     now: dt.datetime | None = None
     builders: dict[str, Callable[[Scrub], Part]] = field(default_factory=dict)
 
 
-def compact_part(scrub: Scrub) -> Part:
-    """압축 줄 — 「배포 확인」 의 한 줄 그대로(`deploy_check_now` — 「한 줄 복사」 와 같은 함수)."""
+def compact_part(scrub: Scrub, probe: object = None) -> Part:
+    """압축 줄 — 「배포 확인」 의 한 줄 그대로(`deploy_check_now` — 「한 줄 복사」 와 같은 함수)와,
+    「운영 탐침」 면이 서는 사람이면 그 면 「한 줄 복사」 와 같은 꼴의 탐침 한 줄(`ops_probe_view.
+    probe_line` — 화면이 보낸 낱말 넷은 허용 꼴만, 검사 · 이미지는 서버의 지금 값)."""
+    from capa_simulation.api import ops_probe_view
     from capa_simulation.api.start_check_view import deploy_check_now
 
-    del scrub
-    return Part(COMPACT, (deploy_check_now(),))
+    lines = [deploy_check_now()]
+    if ops_probe_view.visible():
+        lines.append(ops_probe_view.probe_line(ops_probe_view.probe_tokens(probe, scrub.hide)))
+    return Part(COMPACT, tuple(lines))
 
 
 def _start_steps(report: Any) -> list[tuple[str, str, str]]:
@@ -488,6 +497,7 @@ def _memory_lines(scrub: Scrub) -> list[str]:
     cgroup = cgroup_memory()
     events = dict(cgroup.events)
     limit = ABSENT if cgroup.unlimited else scrub.mib(cgroup.limit_bytes)
+    reads = memory.snapshot_reads()
     return [
         cells(
             f"메모리 RSS {scrub.mib(process.rss_bytes)}",
@@ -504,6 +514,12 @@ def _memory_lines(scrub: Scrub) -> list[str]:
                 for name in EVENT_FIELDS
                 if _FIELD.fullmatch(name)
             ),
+        ),
+        # 공용 칸 — 「서버 시작 점검」 의 「공용 칸」 줄(`memory_diagnostic.shared_line`)과 같은 셋.
+        cells(
+            f"공용칸 스냅샷리비전읽음 {UNKNOWN if reads is None else scrub.count(reads[0])}",
+            f"같은리비전다시읽음 {UNKNOWN if reads is None else scrub.count(reads[1])}",
+            f"HOME그림 {scrub.mib(memory.figure_bytes())}",
         ),
     ]
 
@@ -538,6 +554,7 @@ def _gate_lines(scrub: Scrub) -> list[str]:
 def _load_lines(scrub: Scrub) -> list[str]:
     from capa_simulation import load_metrics
     from capa_simulation.api.start_check_view import recent_tabs
+    from capa_simulation.components.load_diagnostic import cores_text
 
     response = load_metrics.response_view()
     cpu = load_metrics.cpu_view()
@@ -548,9 +565,11 @@ def _load_lines(scrub: Scrub) -> list[str]:
             f"느린쪽 {scrub.seconds(response.slow_seconds)}",
             f"최고 {scrub.seconds(response.max_seconds)}",
         ),
+        # CPU — 「서버 시작 점검」 의 CPU 줄(`load_diagnostic.cpu_line`)과 같은 값 · 단위(코어, 소수
+        # 둘째 자리): 5분 평균 · 기동 뒤 최고. 못 잰 값은 「모름」.
         cells(
-            f"CPU 코어 {UNKNOWN if cpu.cores is None else f'{cpu.cores:.2f}'}",
-            f"최고 {UNKNOWN if cpu.peak_cores is None else f'{cpu.peak_cores:.2f}'}",
+            f"CPU 5분평균 {cores_text(cpu.cores)}",
+            f"기동뒤최고 {cores_text(cpu.peak_cores)}",
             f"동시탭 지금 {scrub.count(session.now)}",
             f"최고 {scrub.count(session.peak)}",
         ),
@@ -646,7 +665,13 @@ def sso_part(scrub: Scrub) -> Part:
         screen.VERDICT_OFF_PROD,
         screen.VERDICT_BROKEN,
     )
-    lines = [f"결론 {scrub.word(screen.sso_verdict(cfg), verdicts)}"]
+    lines = [
+        cells(
+            f"결론 {scrub.word(screen.sso_verdict(cfg), verdicts)}",
+            readiness_cell(cfg),
+            cert_cell(cfg),
+        )
+    ]
     table = screen.environment_table(cfg)
     lines.append(
         "환경변수 "
@@ -697,6 +722,32 @@ def sso_part(scrub: Scrub) -> Part:
         )
     )
     return Part(SSO, tuple(lines))
+
+
+def readiness_cell(cfg: Any) -> str:
+    """`준비 됨` · `준비 안됨(문제 n)` — 켜짐 · 막힘은 설정 문제(`problems`), 꺼짐은 「켜면 막힐
+    문제」(`readiness` — 「통합인증 점검」 의 「켜면 막힐 문제」 줄)가 없는가. 까닭 글은 싣지 않고
+    수만."""
+    from capa_simulation.auth.config import SsoMode
+
+    found = cfg.readiness if cfg.mode is SsoMode.OFF else cfg.problems
+    return "준비 됨" if not found else f"준비 안됨(문제 {len(found):,})"
+
+
+def cert_cell(cfg: Any, now: dt.datetime | None = None) -> str:
+    """`서명인증서 남은날 n[(만료 30일 안)]` — 인증서마다(「통합인증 점검」 사실 줄의 「남은 날」).
+    만료 임박 낱말은 그 펼침의 알림(`AD-03` — `CERT_WARNING_DAYS` 일 안)과 같은 문턱이다. 지문 ·
+    만료 날짜는 싣지 않는다."""
+    from capa_simulation.components.sso_status import CERT_WARNING_DAYS
+
+    moment = now or dt.datetime.now(dt.timezone.utc)
+    days = [int((cert.not_after - moment).days) for cert in cfg.signing_certs]
+    if not days:
+        return f"서명인증서 {ABSENT}"
+    near = f"(만료 {CERT_WARNING_DAYS}일 안)"
+    return "서명인증서 남은날 " + VALUE.join(
+        f"{left:,}{near if left <= CERT_WARNING_DAYS else ''}" for left in days
+    )
 
 
 def anonymous_keys(cfg: Any) -> frozenset[str]:
@@ -752,9 +803,14 @@ def access_part(scrub: Scrub) -> Part:
 
 
 def probe_part(scrub: Scrub) -> Part:
-    """운영 탐침 — 창구는 지금 화면 진입 파일(`capa_server.py`)에만 있다. 새 화면은 늘 없음."""
-    del scrub
-    return Part(PROBE, None, NOT_THIS_ENTRY)
+    """운영 탐침 — 「운영 탐침」 면이 서는 사람만(`ops_probe_view.visible` — 탐침을 붙인 C-DEP 새
+    입구의 실제 개발자). 관측 · 이미지 · (경로, UA 꼴) 묶음 · 서버가 본 기다림(`bundle_lines` — 보낸
+    곳 · UA 원문 · 머리 값은 싣지 않음). 브라우저가 잰 한 줄은 압축 줄 칸 몫이다."""
+    from capa_simulation.api import ops_probe_view
+
+    if not ops_probe_view.visible():
+        return Part(PROBE, None)
+    return Part(PROBE, ops_probe_view.bundle_lines(scrub.hide, scrub.clock, cells))
 
 
 def modules_part(scrub: Scrub) -> Part:
@@ -1059,6 +1115,8 @@ def build(facts: Facts | None = None) -> Bundle:
     scrub = Scrub()
     builders: dict[str, Callable[[Scrub], Part]] = {**BUILDERS, **facts.builders}
     builders[ALARMS] = lambda scrub: alarms_part(scrub, facts.alarms)
+    if COMPACT not in facts.builders:
+        builders[COMPACT] = lambda scrub: compact_part(scrub, facts.probe)
     parts = [_guarded(name, partial(builders[name], scrub)) for name in SECTIONS]
     now = facts.now or dt.datetime.now(dt.timezone.utc)
     return assemble(parts, scrub, now)
@@ -1098,7 +1156,7 @@ def _alarm_rows(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 async def handoff_view(request: Request) -> JSONResponse:
     """POST /admin/handoff — 지금 값으로 묶음을 다시 짓는다(본문 `alarms` — 화면의 열린 상태 알림
-    줄).
+    줄, `probe` — 이 탭이 잰 탐침 낱말 넷).
     """
     from capa_simulation.api import admin_area, read_gate
     from capa_simulation.api.app import envelope, refusal, served_meta
@@ -1110,7 +1168,8 @@ async def handoff_view(request: Request) -> JSONResponse:
     except admin_area.AdminError as error:
         return admin_area._refuse(error)
     now = dt.datetime.now(dt.timezone.utc)
-    bundle = await run_in_threadpool(build, Facts(alarms=_alarm_rows(body), now=now))
+    facts = Facts(alarms=_alarm_rows(body), probe=body.get("probe"), now=now)
+    bundle = await run_in_threadpool(build, facts)
     return envelope({"blocks": {BLOCK: payload(bundle, now)}, "meta": served_meta()})
 
 

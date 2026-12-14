@@ -147,6 +147,7 @@ function PasteDialog(props: { paste: Paste; template: string; templateName: stri
 type RenameHeading = {
   title: string
   caption: string
+  short: string | null
   version: number
   mark: { text: string; help: string } | null
   available: string | null
@@ -195,6 +196,7 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
         name="admin_area_process_rename_heading_row"
         title={heading.title}
         caption={heading.caption}
+        short={heading.short}
         mark={heading.mark}
         tools={
           <>

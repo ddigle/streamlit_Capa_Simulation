@@ -253,13 +253,15 @@ def _walled_route(work: Callable[[Mapping[str, Any]], admin_walls.Outcome]) -> C
 
 def routes() -> list[Route]:
     """`api/app.py` 가 꽂는 진단 창구들 — 접속 운영 창구(`admin_access` — 통합인증 점검 · 접속 명단)
-    · 「전달 묶음」(`handoff_bundle`) · 「설정 판 이력」(`setting_history`)도 여기서 함께 꽂는다."""
-    from capa_simulation.api import admin_access, handoff_bundle, setting_history
+    · 「전달 묶음」(`handoff_bundle`) · 「설정 판 이력」(`setting_history`) · 「운영 탐침」 면
+    (`ops_probe_view`)도 여기서 함께 꽂는다."""
+    from capa_simulation.api import admin_access, handoff_bundle, ops_probe_view, setting_history
 
     return [
         *admin_access.routes(),
         *handoff_bundle.routes(),
         *setting_history.routes(),
+        *ops_probe_view.routes(),
         Route("/admin/diag", diag_view, methods=["GET"]),
         Route("/admin/audit", audit_view, methods=["GET"]),
         Route(

@@ -130,7 +130,7 @@ def test_the_bundle_always_carries_twelve_sections_in_order_and_names_the_absent
         "작업 기록",
     ):
         assert _section(text, name) == ["없음 이 서버에 없음"], name
-    assert _section(text, "운영 탐침") == ["없음 이 입구에 없음"]
+    assert _section(text, "운영 탐침") == ["없음 이 서버에 없음"]
     absent = [item["name"] for item in block["sections"] if not item["present"]]
     assert f"칸 {12 - len(absent)}/12(없음 " in lines[0]
     assert _section(text, "알림") == ["열린 0 = 확인 0 + 조치 0 + 오류 0"]
@@ -304,7 +304,20 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
         ),
     )
     # 통합인증
-    cfg = types.SimpleNamespace(mode=SsoMode.ON, prod=True, claim_loginid="loginid")
+    cert = types.SimpleNamespace(
+        not_after=datetime.now(timezone.utc) + timedelta(days=212, hours=12),
+        x5t="DEMO_X5T_SECRET",
+        sha256="DEMO_SHA256_SECRET",
+        key_bits=2048,
+    )
+    cfg = types.SimpleNamespace(
+        mode=SsoMode.ON,
+        prod=True,
+        claim_loginid="loginid",
+        problems=(),
+        readiness=(),
+        signing_certs=(cert,),
+    )
     monkeypatch.setattr(runtime, "config", lambda: cfg)
     monkeypatch.setattr(sso_status, "sso_verdict", lambda _c: "켜짐")
     monkeypatch.setattr(
@@ -392,7 +405,17 @@ def planted(monkeypatch: pytest.MonkeyPatch, host: Any) -> Iterator[None]:
         prepare_process_rename_rules(rules), source="DEMO_MEMO 공정 바꿈 /home/x"
     )
     clear_global_process_rename_cache()
+    # 운영 탐침 — 면이 서는 사람 꼴, 고리에 보낸 곳(사내 주소 꼴)과 알려진 이름 밖 UA 를 심는다.
+    from capa_simulation import ops_probe
+    from capa_simulation.api import ops_probe_view
+
+    monkeypatch.setattr(ops_probe_view, "visible", lambda: True)
+    ops_probe.reset()
+    for agent in ("kube-probe", "DemoWatch-Agent"):
+        hit = ops_probe.ProbeHit(1_000.0, "GET", ops_probe.OTHER_PATH, agent, None, "10.20.30.40")
+        ops_probe.note_hit(hit, 200)
     yield
+    ops_probe.reset()
     clear_global_process_rename_cache()
 
 
@@ -429,14 +452,23 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
 ) -> None:
     """칸 열하나가 모두 서는 운영 꼴에서, 원천마다 심은 계정 · pod · 경로 · 주소 · 토큰 자리 · 모듈
     id · 공정명 · 변경 메모 · 공지 본문 · 알림 글이 하나도 묶음에 없고, 가린 수가 머리 줄에 선다."""
-    block = _bundle(host, {"alarms": ALARMS})
+    probe = {"cut": "DEMO_CUT /home/x", "head": "있음 XFF·DEMO_HDR 없음 -", "grace": "약 3초"}
+    block = _bundle(host, {"alarms": ALARMS, "probe": probe})
     text = block["text"]
-    for secret in SECRETS:
+    for secret in (*SECRETS, "10.20.30.40", "DemoWatch"):
         assert secret not in text, (secret, text)
     for line in text.split("\n"):
         assert KEYBOARD.fullmatch(line), line
     absent = [item["name"] for item in block["sections"] if not item["present"]]
-    assert absent == ["운영 탐침"]
+    assert absent == []
+    compact = _section(text, "압축 줄")
+    assert compact[1].startswith(
+        "탐침 끊김 가림; 검사 기타경로 모름 기타 실패0, 기타경로 모름 kube-probe 실패0; "
+    )
+    assert "; 머리 가림; 유예 약 3초; 겹침 모름; " in compact[1]
+    assert "검사 기타경로; 횟수 1; 간격 모름; 꼴 기타; 응답 200; 실패 0" in _section(
+        text, "운영 탐침"
+    )
     assert block["hidden"] > 0 and f"; 가림 {block['hidden']}" in text.split("\n")[0]
     start = _section(text, "서버 시작 점검")
     assert start[0] == "판정 실패있음"
@@ -469,13 +501,80 @@ def test_secret_shaped_values_planted_at_every_source_never_reach_the_bundle(
     )
     assert alarms[2] == "가림 조치; 처음 가림; 마지막 모름; 횟수 모름; 화면 가림"
     sso = _section(text, "통합인증")
-    assert sso[0] == "결론 켜짐"
+    assert sso[0] == "결론 켜짐; 준비 됨; 서명인증서 남은날 212"
     assert sso[1] == "환경변수 ADFS_CLIENT_ID 정상, 가림 있음, 가림 정상"
     assert "클레임이름 loginid, groups, 가림, 가림" in sso
     assert "로그인전실패 login_fail:state_mismatch 2, 가림 1, 가림 1, 가림 1" in sso
     sync = _section(text, "DB 동기화")
     assert sync[2].startswith("연속실패 2; 실패갈래 가림; 멈춘까닭 가림"), sync
     assert _section(text, "공지")[0].startswith("지금 있음; 끝 ")
+
+
+def test_the_start_section_carries_the_shared_cells_and_the_five_minute_cpu(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """견본에 있던 칸(보드 답 MB-ADMIN ②) — 「서버 시작 점검」 의 공용 칸 줄(스냅샷 리비전 읽음 ·
+    같은 리비전 다시 읽음 · HOME 그림)과 CPU 줄(5분 평균 · 기동 뒤 최고 — 화면과 같은 코어 단위).
+    못 잰 값은 「모름」."""
+    from capa_simulation import load_metrics
+    from capa_simulation.components import memory_diagnostic
+
+    monkeypatch.setattr(memory_diagnostic, "snapshot_reads", lambda: (3, 0))
+    monkeypatch.setattr(memory_diagnostic, "figure_bytes", lambda: 12 * 1024**2)
+    monkeypatch.setattr(
+        load_metrics,
+        "cpu_view",
+        lambda: load_metrics.CpuView(cores=0.2234, peak_cores=0.71, peak_at=0.0),
+    )
+    memory = handoff_bundle._memory_lines(handoff_bundle.Scrub())
+    assert memory[-1] == "공용칸 스냅샷리비전읽음 3; 같은리비전다시읽음 0; HOME그림 12MiB"
+    load = handoff_bundle._load_lines(handoff_bundle.Scrub())
+    assert load[1].startswith("CPU 5분평균 0.22코어; 기동뒤최고 0.71코어; 동시탭 지금 ")
+
+    monkeypatch.setattr(memory_diagnostic, "snapshot_reads", lambda: None)
+    monkeypatch.setattr(memory_diagnostic, "figure_bytes", lambda: None)
+    monkeypatch.setattr(
+        load_metrics,
+        "cpu_view",
+        lambda: load_metrics.CpuView(cores=None, peak_cores=None, peak_at=None),
+    )
+    memory = handoff_bundle._memory_lines(handoff_bundle.Scrub())
+    assert memory[-1] == "공용칸 스냅샷리비전읽음 모름; 같은리비전다시읽음 모름; HOME그림 모름"
+    load = handoff_bundle._load_lines(handoff_bundle.Scrub())
+    assert load[1].startswith("CPU 5분평균 모름; 기동뒤최고 모름; ")
+
+
+def test_the_sso_section_says_ready_and_the_certificate_days_left() -> None:
+    """견본에 있던 칸 — 「준비」 는 그 모드가 막히는 문제(켜짐 · 막힘 `problems` · 꺼짐 「켜면 막힐
+    문제」 `readiness`)가 없는가의 수만, 인증서는 남은 날(알림 `AD-03` 과 같은 30일 문턱 안이면
+    「만료 30일 안」). 지문 · 까닭 글은 싣지 않는다."""
+    from capa_simulation.auth.config import SsoMode
+
+    now = datetime(2026, 12, 14, tzinfo=timezone.utc)
+    on = types.SimpleNamespace(mode=SsoMode.ON, problems=(), readiness=("x",))
+    broken = types.SimpleNamespace(mode=SsoMode.BROKEN, problems=("a", "b"), readiness=())
+    off = types.SimpleNamespace(mode=SsoMode.OFF, problems=(), readiness=("a",))
+    assert handoff_bundle.readiness_cell(on) == "준비 됨"
+    assert handoff_bundle.readiness_cell(broken) == "준비 안됨(문제 2)"
+    assert handoff_bundle.readiness_cell(off) == "준비 안됨(문제 1)"
+    certs = types.SimpleNamespace(
+        signing_certs=(
+            types.SimpleNamespace(not_after=now + timedelta(days=212, hours=3), x5t="DEMO_X5T"),
+            types.SimpleNamespace(not_after=now + timedelta(days=12), x5t="DEMO_X5T_2"),
+        )
+    )
+    assert handoff_bundle.cert_cell(certs, now) == "서명인증서 남은날 212, 12(만료 30일 안)"
+    # 문턱 경계 — 알림 AD-03(`sso_status._expiring_certs` 의 `<=`)과 같은 날에 갈린다.
+    edge = types.SimpleNamespace(
+        signing_certs=(
+            types.SimpleNamespace(not_after=now + timedelta(days=30, hours=3), x5t="DEMO_X5T"),
+            types.SimpleNamespace(not_after=now + timedelta(days=31), x5t="DEMO_X5T_2"),
+        )
+    )
+    assert handoff_bundle.cert_cell(edge, now) == "서명인증서 남은날 30(만료 30일 안), 31"
+    assert handoff_bundle.cert_cell(types.SimpleNamespace(signing_certs=()), now) == (
+        "서명인증서 없음"
+    )
 
 
 # 빈칸 · `/` · `@` 없는 낱말 — 꼴만 보는 거름(영문 · 수 · `._-`)이면 그대로 지나는 값들.

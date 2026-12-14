@@ -125,4 +125,23 @@ describe('Admin Proc Rename · 표시순서 틀 — 지금 st.form · ACTION_ROW
     expect(rule('.adm-heading-row-scope .adm-select', narrow).width).toBe('180px')
     expect(narrow).toMatch(/\.adm-save-row\[data-room='tools'\] \{\s*padding-right: calc\(14\.5rem \+ 120px\);/)
   })
+
+  it('Proc Rename 판 글 — 넓은 작업 면은 넓은 꼴 글, 좁은 작업 면은 서버가 지은 짧은 글(출처 뺌)로 바꿔 서고 전체 글은 풍선(MB-ADMIN ③)', () => {
+    const heading = { ...(BLOCKS['admin_area/process_rename.heading'] as object), caption: '공용 버전 v4 · 웹 직접 편집 · 2026-12-02 17:58', short: '공용 버전 v4 · 12-02 17:58' }
+    const view = mount(<ProcessRenameTab blocks={{ ...BLOCKS, 'admin_area/process_rename.heading': heading }} />)
+    const version = view.container.querySelector('[data-key="admin_area_process_rename_heading_row"] .adm-version') as HTMLElement
+    expect(version.title).toBe('공용 버전 v4 · 웹 직접 편집 · 2026-12-02 17:58')
+    expect(version.querySelector('.adm-version-wide')?.textContent).toBe('공용 버전 v4 · 웹 직접 편집 · 2026-12-02 17:58')
+    expect(version.querySelector('.adm-version-narrow')?.textContent).toBe('공용 버전 v4 · 12-02 17:58')
+    const wide = CSS.slice(0, CSS.indexOf('@container adm-work (max-width: 879.98px)'))
+    const narrow = CSS.slice(CSS.indexOf('@container adm-work (max-width: 879.98px)'))
+    expect(rule('.adm-version-narrow', wide).display).toBe('none')
+    expect(rule('.adm-version-wide', wide).display).toBeUndefined()
+    expect(rule('.adm-version-wide', narrow).display).toBe('none')
+    expect(rule('.adm-version-narrow', narrow).display).toBe('inline')
+    // 짧은 글이 없는 판 글(v0 · 다른 탭)은 지금처럼 글 하나.
+    const plain = mount(<ProcessRenameTab blocks={BLOCKS} />)
+    const only = plain.container.querySelectorAll('[data-key="admin_area_process_rename_heading_row"] .adm-version')
+    expect(only[only.length - 1]?.querySelector('.adm-version-narrow')).toBeNull()
+  })
 })

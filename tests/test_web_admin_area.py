@@ -1053,3 +1053,59 @@ def test_the_heading_captions_are_plain_text_of_the_current_markdown() -> None:
     )
     caption = admin_area.caption_text(profile_version_caption(profile, empty="-"))
     assert caption == "공용 버전 v2 · 검사 전 저장본(합성 장면) · 2026-12-04 15:56"
+
+
+def test_the_short_version_caption_drops_the_source_and_the_year() -> None:
+    """좁은 작업 면의 짧은 판 글(보드 답 MB-ADMIN ③) — 출처(사람이 적은 메모일 수 있음)와 해를 뺀
+    `공용 버전 v<판> · MM-DD HH:MM`. 저장한 적 없는 판은 None(화면이 넓은 꼴 글을 쓴다)."""
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    saved = SimpleNamespace(
+        version=4, source="웹 직접 편집", updated_at=datetime(2026, 12, 2, 17, 58)
+    )
+    assert admin_area.short_version_caption(saved) == "공용 버전 v4 · 12-02 17:58"
+    unstamped = SimpleNamespace(version=3, source="DEMO 메모", updated_at=None)
+    assert admin_area.short_version_caption(unstamped) == "공용 버전 v3"
+    never = SimpleNamespace(version=0, source="", updated_at=None)
+    assert admin_area.short_version_caption(never) is None
+
+
+def test_the_process_rename_heading_carries_the_short_caption_of_the_saved_version(
+    host: Any, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """MB-ADMIN ③ 서버 계약 — Proc Rename 머리 덩이의 `short` 는 저장한 판이면 출처 · 해를 뺀
+    `공용 버전 v<판> · MM-DD HH:MM`(넓은 꼴 caption 은 출처를 그대로 싣는다), 저장한 적 없는
+    판(v0)이면 None 이라 화면이 넓은 꼴 글을 쓴다."""
+    from capa_simulation.persistence.cache import (
+        get_scenario_repository,
+        load_global_process_rename,
+    )
+
+    heading = "admin_area/process_rename.heading"
+    fresh = str((tmp_path_factory.mktemp("shortdb") / "capa_simulation.duckdb").resolve())
+    get_scenario_repository(fresh)
+    never = admin_area.process_rename_blocks(fresh, [])[heading]
+    assert never["version"] == 0 and never["short"] is None
+
+    _status, body = _get(host, "/views/admin-area")
+    blocks = body["data"]["blocks"]
+    rows = [*blocks["admin_area/process_rename.table"]["rows"], ["DEMO-SHORT-공정", "DEMO 짧은 글"]]
+    note = "DEMO 짧은 판 글 메모"
+    status, saved = _send(
+        host,
+        "PUT",
+        "/admin/process-rename",
+        {"rows": rows, "note": note, "expected_version": blocks[heading]["version"]},
+    )
+    assert status == 200 and saved["data"]["saved"] is True
+    profile = load_global_process_rename(str(settings.DUCKDB_PATH.resolve()))
+    _status, body = _get(host, "/views/admin-area")
+    shown = body["data"]["blocks"][heading]
+    assert shown["version"] == profile.version > 0
+    updated = profile.updated_at
+    assert updated is not None
+    assert shown["short"] == f"공용 버전 v{profile.version} · {updated:%m-%d %H:%M}"
+    assert note in shown["caption"] and note not in shown["short"]
+    assert str(updated.year) in shown["caption"]
+    assert str(updated.year) not in shown["short"]

@@ -45,6 +45,7 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
     assert EDITS_DIR == ROOT / "src" / "capa_simulation" / "api" / "guide_react_edits"
     assert not (GUIDES / "react").exists()
     assert SCREENS == [
+        "admin_area",
         "calculation_result",
         "reference_data",
         "space_status",

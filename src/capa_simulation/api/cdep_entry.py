@@ -24,7 +24,8 @@
 **지금 입구(Streamlit)로 물러서는 길은 없다**(사용자 12-09 지시 「React 로만 구성」 — 실패 시험은
 사내 PC 사본에서 한다). 되돌리기는 시작 스크립트의 입구 칸을 걷고 CI/CD 다.
 3. **앱**(`build_app` → `host.build_host`) — 통합인증 묶음(`sso_stack` — `api/session_gate.py`
-   의 로그인 경로 · 공지 물음 · 문지기)과 무거운 계산 문(`heavy_gate`)을 함께 세운다.
+   의 로그인 경로 · 공지 물음 · 문지기)과 무거운 계산 문(`heavy_gate`) · 운영 탐침
+   (`ops_probe_view` — 지금 진입 파일과 같은 `ops_probe` 창구 넷 · 상태 검사 감싸개)을 함께 세운다.
 4. **준비 끝 표**(`ready_lifespan` → `note_app_ready`) — uvicorn 이 받기 직전, 「앱 응답까지
    n초」 의 끝. 끝날 때는 감사 큐 비우기 타이머를 멈춰 남은 줄을 한 번 더 스풀에 적고 서버 생애
    표지를 「끝남」 으로 고쳐 쓴다(`server_life` — 「도는 중」 은 기동 차례 맨 앞에서 쓴다).
@@ -237,7 +238,8 @@ def build_app(
     www: Path | None = None,
     lifespan: Callable[[Any], AbstractAsyncContextManager[None]] | None = None,
 ) -> Starlette:
-    """판정을 지난 값으로 새 서버 앱을 세운다 — 통합인증 묶음 · 무거운 계산 문과 함께."""
+    """판정을 지난 값으로 새 서버 앱을 세운다 — 통합인증 묶음 · 무거운 계산 문 · 운영 탐침(지금
+    `capa_server.py` 와 같은 창구 넷 · 상태 검사 감싸개 — `ops_probe_view`)과 함께."""
     routes, middleware = sso_stack()
     return build_host(
         plan,
@@ -247,6 +249,7 @@ def build_app(
         sso_routes=routes,
         sso_middleware=middleware,
         gate=True,
+        probe=True,
     )
 
 

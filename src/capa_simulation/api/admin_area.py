@@ -120,6 +120,26 @@ def caption_text(markdown: str) -> str:
     return _ESCAPED_PUNCTUATION.sub(r"\1", markdown)
 
 
+SHORT_STAMP_FORMAT: Final = "%m-%d %H:%M"
+
+
+def short_version_caption(profile: Any) -> str | None:
+    """좁은 작업 면의 짧은 판 글(보드 답 MB-ADMIN ③) — `공용 버전 v<판> · MM-DD HH:MM`. 출처(사람이
+    적은 변경 메모일 수 있는 글)와 해를 뺀다. 넓은 작업 면 · 지금 화면은 `profile_version_caption`
+    그대로다. 저장한 적 없는 판(v0)은 줄일 출처가 없어 None — 화면은 넓은 꼴 글을 그대로 쓴다."""
+    from capa_simulation.components.profile_caption import (
+        CAPTION_SEPARATOR,
+        VERSION_CAPTION_PREFIX,
+    )
+
+    if int(profile.version) <= 0:
+        return None
+    parts = [f"v{int(profile.version)}"]
+    if profile.updated_at is not None:
+        parts.append(format(profile.updated_at, SHORT_STAMP_FORMAT))
+    return VERSION_CAPTION_PREFIX + CAPTION_SEPARATOR.join(parts)
+
+
 def _database() -> str:
     from capa_simulation.api.app import database
 
@@ -339,6 +359,8 @@ def process_rename_blocks(database: str, available: Sequence[str]) -> dict[str, 
             "caption": caption_text(
                 profile_version_caption(profile, empty="아직 지정한 표시명이 없습니다")
             ),
+            # 좁은 작업 면(1280 창)에서 판 글 자리에 서는 짧은 글 — 넓은 꼴 글은 위 caption 그대로.
+            "short": short_version_caption(profile),
             "version": int(profile.version),
             "mark": (
                 {

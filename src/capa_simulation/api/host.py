@@ -616,6 +616,7 @@ def build_host(
     sso_routes: Sequence[BaseRoute] = (),
     sso_middleware: Sequence[Middleware] = (),
     gate: bool = False,
+    probe: bool = False,
 ) -> Starlette:
     """판정을 지난 값으로 앱 하나를 세운다(DB 자리 · 입력 정체 · 등급 판정기 · 경로 · 미들웨어).
 
@@ -626,7 +627,15 @@ def build_host(
 
     `gate` 면 창구를 무거운 계산 문(`heavy_gate.wrap` — 동시 상한 · 줄 · 같은 요청 합류 · HOME 응답
     기억)으로 감싼다 — 진입 스크립트만 고른다. 시험 호스트 · 지문 입구는 문 없이 둔다(앞 시험이
-    남긴 기억이 뒤 시험에 나가지 않게, 지문이 늘 새로 지은 답을 견주게)."""
+    남긴 기억이 뒤 시험에 나가지 않게, 지문이 늘 새로 지은 답을 견주게).
+
+    `probe` 면 운영 탐침(`ops_probe_view` — 지금 `capa_server.py` 와 같은 `ops_probe` 창구 넷 ·
+    상태 검사 감싸개)을 붙인다 — C-DEP 새 입구만 고른다. 창구는 `/capa` 404 앞, 감싸개는 미들웨어
+    맨 바깥(문지기의 302 · 401 · 503 까지 응답 코드로 적는다). 붙였는지는 세울 때마다 적는다
+    (`ops_probe_view.mark_routed` — Admin 「운영 탐침」 줄 · 배포 확인 `탐침` 칸이 그것을 본다)."""
+    from capa_simulation.api import ops_probe_view
+
+    ops_probe_view.mark_routed(False)
     remember_data_dir(None)
     if plan.data_dir is not None:
         use_data_dir(plan.data_dir)
@@ -659,6 +668,8 @@ def build_host(
         Route("/api", api_not_found, methods=ALL_METHODS),
     ]
     routes.extend(sso_routes)
+    if probe:
+        routes.extend(ops_probe_view.probe_routes())
     for prefix in ("/_stcore", "/auth", "/capa"):
         routes.append(Route(prefix + "/{rest:path}", plain_not_found, methods=ALL_METHODS))
     if STATIC_DIR.is_dir():
@@ -666,7 +677,9 @@ def build_host(
     routes.extend(module_window_routes())
     routes.append(Mount("/", app=ScreenFiles(www or DEFAULT_WWW)))
     middleware = [
-        # 본문 상한이 맨 바깥 — 압축 · 문지기 · 창구 어느 것도 상한 넘는 본문을 읽지 않게.
+        # 운영 탐침 상태 검사 감싸개(붙일 때만) — 맨 바깥에서 본문을 읽지 않고 응답 코드만 적는다.
+        *(ops_probe_view.probe_middleware() if probe else ()),
+        # 본문 상한이 그다음 바깥 — 압축 · 문지기 · 창구 어느 것도 상한 넘는 본문을 읽지 않게.
         Middleware(BodyLimit, limit=MAX_REQUEST_BYTES),
         Middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES),
         # 통합인증 문지기(`session_gate.SessionGate`) — 신원 칸보다 바깥.
@@ -684,7 +697,9 @@ def build_host(
     problem = session_gate.plug_problem(routes, middleware)
     if problem is not None:
         raise HostStartError(problem, code="plug:session_gate")
-    return Starlette(routes=routes, middleware=middleware, lifespan=lifespan)
+    app = Starlette(routes=routes, middleware=middleware, lifespan=lifespan)
+    ops_probe_view.mark_routed(probe)
+    return app
 
 
 def create_host(

@@ -337,6 +337,8 @@ export function InlineMarkdown(props: { text: string }) {
 export function HeadingRow(props: {
   title: string
   caption?: string
+  /** 좁은 작업 면의 짧은 판 글(서버가 출처를 뺀 글 — 보드 답 MB-ADMIN ③). 없으면 좁은 면에서도 caption 을 말줄임한다. */
+  short?: string | null | undefined
   help?: string | null
   mark?: { text: string; help: string } | null
   tools?: ReactNode
@@ -350,9 +352,16 @@ export function HeadingRow(props: {
           <Help text={props.help} />
         </h4>
         {props.caption ? (
-          // 좁은 작업 면에서는 한 줄 말줄임 — 전체 글은 브라우저 풍선(admin.css 좁은 꼴).
+          // 좁은 작업 면에서는 한 줄 말줄임 — 전체 글은 브라우저 풍선(admin.css 좁은 꼴). 짧은 글이 있으면 좁은 면은 그 글로 바꿔 선다.
           <span className="adm-caption adm-version" title={props.caption}>
-            {props.caption}
+            {props.short ? (
+              <>
+                <span className="adm-version-wide">{props.caption}</span>
+                <span className="adm-version-narrow">{props.short}</span>
+              </>
+            ) : (
+              props.caption
+            )}
           </span>
         ) : null}
         {props.mark ? (

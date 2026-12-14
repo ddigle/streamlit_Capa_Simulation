@@ -201,6 +201,10 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* 짧은 판 글(보드 답 MB-ADMIN ③) — 넓은 작업 면은 넓은 꼴 글, 좁은 작업 면(아래 adm-work 잣대 좁은 꼴)은 짧은 글. */
+.adm-version-narrow {
+  display: none;
+}
 .adm-mark {
   white-space: nowrap;
 }
@@ -672,6 +676,83 @@
   display: grid;
   gap: 10px;
 }
+/* 운영 탐침(MB-ADMIN ①) — 몸은 모듈 상태와 같은 칸 사이. 브라우저 재기 칸은 지금 펼침 HTML 그대로(capa-ops-probe-* — 모듈이 단추 잠금 ·
+   멈춤 · 상태 글 · 잰 줄 · 한 줄을 고친다)를 이 화면 부품 꼴(단추 = .adm-button 보조 · 한 줄 칸 = 「배포 확인」 한 줄 칸)로 입힌다. */
+.adm-ops-probe {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.adm-ops-probe-runner .capa-ops-probe {
+  display: grid;
+  gap: 8px;
+  color: var(--st-text-color);
+}
+.adm-ops-probe-runner .capa-ops-probe-actions,
+.adm-ops-probe-runner .capa-ops-probe-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.adm-ops-probe-runner .capa-ops-probe button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--st-min-element-height);
+  padding: var(--st-button-padding);
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-button-radius);
+  background: var(--st-button-background-color);
+  color: var(--st-text-color);
+  font: inherit;
+  font-weight: 400;
+  line-height: var(--st-button-line-height);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.adm-ops-probe-runner .capa-ops-probe button[hidden] {
+  display: none;
+}
+.adm-ops-probe-runner .capa-ops-probe button:hover:not(:disabled) {
+  border-color: var(--st-primary-color);
+  color: var(--st-primary-color);
+}
+.adm-ops-probe-runner .capa-ops-probe button:focus-visible,
+.adm-ops-probe-runner .capa-ops-probe-text:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
+}
+.adm-ops-probe-runner .capa-ops-probe button:disabled {
+  border-color: var(--st-border-color);
+  background: transparent;
+  color: color-mix(in srgb, var(--st-text-color) 40%, transparent);
+  cursor: not-allowed;
+}
+.adm-ops-probe-runner .capa-ops-probe-state,
+.adm-ops-probe-runner .capa-ops-probe-rows {
+  color: var(--capa-text-muted);
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.5;
+}
+.adm-ops-probe-runner .capa-ops-probe-state:empty,
+.adm-ops-probe-runner .capa-ops-probe-rows:empty {
+  display: none;
+}
+.adm-ops-probe-runner .capa-ops-probe-text {
+  flex: 1 1 336px;
+  min-width: 0;
+  min-height: 35px;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+  color: inherit;
+  font-family: var(--st-code-font, 'Source Code Pro', ui-monospace, Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .adm-caption-icon {
   display: flex;
   align-items: center;
@@ -988,7 +1069,7 @@
 /* ---------------------------------------------------------------- 좁은 작업 면(보드 답 D4-A 목업 · 계획 3-2 「1360px 아래는 값 줄 · 단추 글을 줄인 꼴」)
    작업 면이 넓은 꼴 제목 줄 한 줄 몫(잰 값 — Proc Rename 842 · 표시순서 관리 872px)보다 좁으면(1280 창 731 · 1360 창 811px) 제목 줄을
    한 줄로 두려고 줄인다(UI-LAY-11 줄이는 차례 · UI-ACC-02): 단추 글 「CSV」 · 「붙여넣기」(원래 이름은 읽기 이름 · 브라우저 풍선), 판 글은
-   한 줄 말줄임(전체 글은 풍선), 표시순서 범위 고르기 둘은 180px, 그 편집 상자 저장 줄이 비우는 몫은 줄인 단추 칸(165px — 넓은 꼴
+   한 줄 말줄임(전체 글은 풍선 — 서버가 짧은 글을 지은 판 글(Proc Rename)은 그 글로 바꿔 선다), 표시순서 범위 고르기 둘은 180px, 그 편집 상자 저장 줄이 비우는 몫은 줄인 단추 칸(165px — 넓은 꼴
    20rem 과 같은 틈을 둔 14.5rem) + 표 도구 막대 자리. 1440 창(891)과 목록을 접거나 앱 사이드바를 닫아 넓어진 면은 지금 꼴 그대로. 작업 면은 이름 붙은 잣대다 — 제목 줄 · 편집
    상자는 저마다 이름 없는 잣대라 이름으로 묻는다. 제목 칸은 바닥 200px 에서 남는 폭을 다 쓰고, 그보다 좁으면 단추 묶음이 다음 줄로. */
 .adm-work {
@@ -1008,6 +1089,12 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  .adm-version-wide {
+    display: none;
+  }
+  .adm-version-narrow {
+    display: inline;
   }
   .adm-heading-row-scope .adm-select {
     width: 180px;
