@@ -28,6 +28,7 @@ import { readScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { lastFailure, releaseScreenFailure, screenFailures } from '../state/screenFailures.ts'
 import { chartRetention, holdsCharts, releaseCharts, released } from './chartRetention.ts'
 import { StopPanel, failureOf, type ScreenFailure } from './StopPanel.tsx'
+import { screenDensity } from './screenDensity.ts'
 
 type BoundaryState = { failed: boolean; failure: ScreenFailure | null }
 
@@ -161,6 +162,7 @@ export function ScreenHost(props: { tabKey: string; label: string; active: boole
         }}
         className="capa-screen"
         data-testid={`capa-screen-${props.tabKey}`}
+        data-density={screenDensity(props.tabKey)}
         aria-label={props.label}
         onScroll={(event) => writeScreenValue(props.tabKey, SCROLL, event.currentTarget.scrollTop)}
       >

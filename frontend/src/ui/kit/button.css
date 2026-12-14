@@ -46,11 +46,12 @@
   --c-btn-hover: var(--t-btn-ghost-hover);
   box-shadow: none;
 }
+/* 위험 칠은 판정 색(--t-status-*)과 따로 이름 — 밝음 판정 색이 지금 앱 색으로 남아도 위험 단추는 iX 값 그대로. */
 .kit-btn[data-kind='danger'] {
-  --c-btn-bg: var(--t-status-shortage);
-  --c-btn-ink: var(--t-status-shortage-ink);
-  --c-btn-line: var(--t-status-shortage);
-  --c-btn-hover: var(--t-status-shortage);
+  --c-btn-bg: var(--t-danger);
+  --c-btn-ink: var(--t-danger-ink);
+  --c-btn-line: var(--t-danger);
+  --c-btn-hover: var(--t-danger);
 }
 .kit-btn:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--c-btn-hover);

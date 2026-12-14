@@ -307,11 +307,12 @@ export function Radio(props: {
 }
 
 /** st.dialog 폭(지금 잰 값) — small 437.5px(조회기간 팝업) · medium 750px(시나리오 팝업) · large 는 창이 넓어도 1120px(80rem — 뿌리
- *  14px)에서 멈춘다(1280 · 1440 · 1920 창 실측, 지금 앱 qual_deadline_calculator 주석과 같음). 좁은 창은 양옆 14px. */
+ *  14px)에서 멈춘다(1280 · 1440 · 1920 창 실측, 지금 앱 qual_deadline_calculator 주석과 같음). 좁은 창은 양옆 14px. 폭은 단계 이름
+ *  (--capa-dialog-w-* — 틀 shell.css 에 이 값)으로 읽어 테마 층이 iX 단계(480 · 720 · 1120 — 보드 MA-NUM ④ 가)에 잇는다. */
 export const DIALOG_WIDTH = { small: 437.5, medium: 750, large: 1120 } as const
 
 export function dialogWidth(width: keyof typeof DIALOG_WIDTH): string {
-  return `min(${DIALOG_WIDTH[width]}px, calc(100vw - 28px))`
+  return `min(var(--capa-dialog-w-${width}), calc(100vw - 28px))`
 }
 
 /** st.dialog — 바탕을 덮고 가운데 선다(브라우저 dialog 의 모달). Esc · 바깥 누름 · ✕ 로 닫는다. 한 번에 하나. 짜임 · 여닫기는 공용 팝업

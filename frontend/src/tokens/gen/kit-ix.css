@@ -24,6 +24,7 @@
   --t-sp-5: 16px;
   --t-sp-6: 24px;
   --t-sp-7: 32px;
+  --t-sp-8: 48px;
   --t-radius-sm: 2px;
   --t-radius-md: 4px;
   --t-radius-lg: 4px;
@@ -36,7 +37,9 @@
   --t-head-row-h: 30px;
   --t-nav-item-h: 36px;
   --t-header-h: 48px;
-  --t-sidebar-w: 300px;
+  --t-sidebar-w: 272px;
+  --t-sidebar-pad-x: 14px;
+  --t-page-pad-x: 12px;
   --t-header-accent-h: 0px;
   --t-title-bar-w: 0px;
   --t-nav-indicator-w: 4px;
@@ -86,6 +89,13 @@
   --t-tab-selected-weight: 700;
   --t-tab-gap: 0px;
   --t-dialog-w: 480px;
+  --t-dialog-w-sm: 480px;
+  --t-dialog-w-md: 720px;
+  --t-dialog-w-lg: 1120px;
+  --t-dialog-w-full: 95vw;
+  --t-side-max-share: 0.5;
+  --t-side-max-w: 760px;
+  --t-side-pad: 8px 12px 16px;
   --t-dialog-head-divider-w: 0px;
   --t-dialog-foot-divider-w: 0px;
   --t-dialog-foot-justify: flex-end;
@@ -113,7 +123,7 @@
   --t-tab-pad-x: 24px;
   --t-toolbar-h: 40px;
   --t-toolbar-gap: 8px;
-  --t-dialog-pad: 8px;
+  --t-dialog-pad: 14px;
   --t-bg: #ffffff;
   --t-layer-1: #ffffff;
   --t-layer-2: #eff0f1;
@@ -151,12 +161,16 @@
   --t-row-selected: rgba(0, 234, 255, 0.2);
   --t-cell-selected: #005e66;
   --t-row-stripe: #ffffff;
-  --t-status-secure: #cfd2d5;
-  --t-status-secure-ink: rgba(0, 10, 20, 0.9);
-  --t-status-warning: #bc5b01;
-  --t-status-warning-ink: #ffffff;
-  --t-status-shortage: #b81e3f;
-  --t-status-shortage-ink: #ffffff;
+  --t-status-secure: #d4d4d8;
+  --t-status-secure-ink: #18181b;
+  --t-status-warning: #fb923c;
+  --t-status-warning-ink: #18181b;
+  --t-status-shortage: #f43f5e;
+  --t-status-shortage-ink: #18181b;
+  --t-danger: #b81e3f;
+  --t-danger-ink: #ffffff;
+  --t-changed-line: #bc5b01;
+  --t-rail-dot: #A3A9B2;
   --t-surface-past: #e2e4e6;
   --t-surface-total: #eff0f1;
   --t-lob-line: #66727e;
@@ -188,7 +202,7 @@
   --t-btn-ghost-text: #006e93;
   --t-btn-ghost-hover: #ccfbff;
   --t-field-border: rgba(0,20,40,.3);
-  --t-field-bottom: rgba(0,20,40,.3);
+  --t-field-bottom: rgba(0,20,40,.55);
   --t-th-divider: rgba(35,48,60,.15);
   --t-th-underline: rgba(0,20,40,.3);
   --t-row-divider: rgba(35,48,60,.15);
@@ -260,6 +274,10 @@
   --t-status-warning-ink: #000000;
   --t-status-shortage: #ff2453;
   --t-status-shortage-ink: #000000;
+  --t-danger: #ff2453;
+  --t-danger-ink: #000000;
+  --t-changed-line: #eb7a0a;
+  --t-rail-dot: #59686f;
   --t-surface-past: #3c484d;
   --t-surface-total: #283236;
   --t-lob-line: #b6b8b9;
@@ -333,7 +351,7 @@
   --t-tab-pad-x: 24px;
   --t-toolbar-h: 40px;
   --t-toolbar-gap: 8px;
-  --t-dialog-pad: 8px;
+  --t-dialog-pad: 14px;
   --t-gap-block: 8px;
   --t-pad-box: 12px;
 }
@@ -353,7 +371,7 @@
   --t-tab-pad-x: 24px;
   --t-toolbar-h: 40px;
   --t-toolbar-gap: 8px;
-  --t-dialog-pad: 8px;
+  --t-dialog-pad: 14px;
   --t-gap-block: 12px;
   --t-pad-box: 16px;
 }

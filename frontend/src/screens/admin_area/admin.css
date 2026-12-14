@@ -118,10 +118,11 @@
   width: 100%;
   resize: vertical;
 }
-/* 한 줄 입력 · 고르기 칸 높이 — 지금 st.text_input · st.selectbox · st.time_input 상자 35px(2.5rem — 잰 「변경 메모」 · 범위 고르기). */
+/* 한 줄 입력 · 고르기 칸 높이 — 지금 st.text_input · st.selectbox · st.time_input 상자 35px(2.5rem — 잰 「변경 메모」 · 범위 고르기). 같은 줄 단추
+   (.adm-button)와 한 높이 이름(--st-min-element-height — 틀 2.5rem = 35)을 읽어 테마 층이 단추 높이 단계를 바꿔도 저장 줄 높이가 섞이지 않는다. */
 .adm-input,
 .adm-select:not(.adm-select-multi) {
-  height: 35px;
+  height: var(--st-min-element-height);
   min-height: 0;
 }
 /* 고르기 칸 글 자리 — 지금 st.selectbox 글은 상자 왼쪽 7px(브라우저 고르기 칸 안쪽 4px 를 뺀 몫). */
@@ -656,9 +657,10 @@
   box-shadow: none;
 }
 /* 모듈 상태 팝오버 몸 — 12칸 표의 까닭 칸이 넓게 서게 넓히되 펼친 사이드바를 덮지 않게 창 폭에서 뺀다(지금
-   module_status.CONTENT_WIDTH = min(64rem, calc(100vw - 27rem)) · rem 14px). 좁은 창에서는 보통 팝오버 폭으로 물러선다. */
+   module_status.CONTENT_WIDTH = min(64rem, calc(100vw - 27rem)) · rem 14px — 27rem 378 = 사이드바 폭 300 + 78). 좁은 창에서는 보통 팝오버 폭으로
+   물러선다. */
 .adm-popover-body[data-wide] {
-  width: max(min(896px, calc(100vw - 378px)), min(420px, calc(100vw - 32px)));
+  width: max(min(896px, calc(100vw - var(--shell-sidebar-width) - 78px)), min(420px, calc(100vw - 32px)));
   max-width: calc(100vw - 28px);
   padding: 12px;
   border-color: var(--st-border-color);
@@ -731,7 +733,7 @@
   align-self: center;
 }
 .adm-dialog {
-  width: min(500px, calc(100vw - 32px));
+  width: min(var(--capa-dialog-w-form), calc(100vw - 32px));
   max-height: calc(100vh - 64px);
   padding: 0;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
@@ -740,7 +742,7 @@
   color: var(--st-text-color);
 }
 .adm-dialog[data-wide] {
-  width: min(750px, calc(100vw - 32px));
+  width: min(var(--capa-dialog-w-medium), calc(100vw - 32px));
 }
 /* 붙여넣기 창 — 지금 paste_window 꼴(잰 값 1440 · 390): 기본 크기 1120px(좁은 창은 양옆 14px — st.dialog), 창 위 3rem. 창 제목 줄은
    제목(위아래 · 왼쪽 1.5rem, 1.5rem 600 · 줄 32px, 닫기 몫 3.25rem 비움) 뒤에 작업 단추 줄(「적용」 · 「CSV 양식 다운로드」 — 아래에

@@ -1,7 +1,8 @@
 // Purpose: 공용 옆 판 그릇(개편 grid-26 · UI-LAY-09) — 왼쪽 본문 · 오른쪽 칸 두 칸 틀: 칸막이 끌기 · ← → · 머리 접기 단추 · 접힌 동안 떠 있는 이름 단추 · 폭 · 접힘을 이 브라우저에 기억 · 좁은 창에서 위아래로 쌓임.
 // 설비 마스터 두 칸 틀(screens/available_equipment_status/MasterSide.tsx MasterFrame — 지금 side_panel.split_frame 꼴)을 떼어 공용으로 둔 것이다.
 // 그 화면은 지금 DOM · 이름(eqm-*) · 저장 칸 그대로 이 그릇을 부르고(꼴 바뀜 0), 공정 Capa 상세 「산출 근거」 옆 판은 공용 이름(capa-side-* —
-// ui/sidePane.css)으로 부른다. 폭은 360px · 40% 와 760px · 60% 사이(지금 SIDE_MIN · SIDE_MAX), 처음 폭은 옛 7:3 의 오른쪽(30% − 28px).
+// ui/sidePane.css)으로 부른다. 폭은 360px · 40% 와 760px · 본문 몫(--capa-side-max-share — 지금 60%, 테마 층 iX 50%) 사이(지금 SIDE_MIN ·
+// SIDE_MAX), 처음 폭은 옛 7:3 의 오른쪽(30% − 28px).
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import './sidePane.css'
@@ -10,6 +11,14 @@ const MIN_PX = 360
 const MIN_SHARE = 0.4
 const MAX_PX = 760
 const MAX_SHARE = 0.6
+/** 상한 몫 — 틀 CSS 와 같은 이름(--capa-side-max-share)을 그 틀에서 읽는다(끌기 · ← → 가 CSS 상한과 어긋나지 않게). */
+const MAX_SHARE_VAR = '--capa-side-max-share'
+
+export function sideMaxShare(node: Element | null | undefined): number {
+  if (!node || typeof getComputedStyle !== 'function') return MAX_SHARE
+  const value = Number.parseFloat(getComputedStyle(node).getPropertyValue(MAX_SHARE_VAR))
+  return value > 0 && value <= 1 ? value : MAX_SHARE
+}
 
 export type SideHeld = { width: number | null; folded: boolean }
 
@@ -32,9 +41,9 @@ export function writeSideHeld(store: string, held: SideHeld): void {
   }
 }
 
-export function clampSide(width: number, frame: number): number {
+export function clampSide(width: number, frame: number, maxShare: number = MAX_SHARE): number {
   const low = Math.min(MIN_PX, frame * MIN_SHARE)
-  const high = Math.min(MAX_PX, frame * MAX_SHARE)
+  const high = Math.min(MAX_PX, frame * maxShare)
   return Math.round(Math.min(Math.max(width, low), Math.max(low, high)))
 }
 
@@ -123,7 +132,8 @@ export function SidePane(props: {
     const rect = frame.current?.getBoundingClientRect()
     if (!rect) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    const onMove = (moveEvent: PointerEvent) => setWidth(clampSide(rect.right - moveEvent.clientX, rect.width))
+    const share = sideMaxShare(frame.current)
+    const onMove = (moveEvent: PointerEvent) => setWidth(clampSide(rect.right - moveEvent.clientX, rect.width, share))
     const onUp = () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
@@ -179,7 +189,7 @@ export function SidePane(props: {
               const step = event.key === 'ArrowLeft' ? 24 : event.key === 'ArrowRight' ? -24 : 0
               if (!step) return
               event.preventDefault()
-              const next = clampSide(current() + step, box())
+              const next = clampSide(current() + step, box(), sideMaxShare(frame.current))
               setWidth(next)
               writeSideHeld(props.store, { width: next, folded: props.folded })
             }}

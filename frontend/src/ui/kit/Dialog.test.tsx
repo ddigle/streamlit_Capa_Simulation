@@ -1,9 +1,22 @@
-// Purpose: 공용 팝업 부품(K1) — 규격 겉 짜임(머리 · 작업 줄 · 몸 · 아래 줄 · 닫기 그림), 칸 하나짜리 Enter(한글 조합 · 여러 칸 · 고르기 상자 · 글 상자 · 확인창은 아님), 겉마다(규격 겉 + 옛 겉 일곱) Esc · 닫기 길 · 그리는 때를 표 그대로 보고, 옛 겉이 Esc 를 먼저 받는 길은 keydown 막음 하나다.
+// Purpose: 공용 팝업 부품(K1) — 규격 겉 짜임(머리 · 작업 줄 · 몸 · 아래 줄 · 닫기 그림), 칸 하나짜리 Enter(한글 조합 · 여러 칸 · 고르기 상자 · 글 상자 · 확인창은 아님), 겉마다(규격 겉 + 옛 겉 일곱) Esc · 닫기 길 · 그리는 때를 표 그대로 보고, 옛 겉이 Esc 를 먼저 받는 길은 keydown 막음 하나다. 팝업은 늘 촘촘 표지를 달고, 최소 폭 80 은 확인창 짝 단추만이다.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Dialog, DialogBox, DIALOG_LOOKS, type DialogLook, type LegacyDialogProps } from './Dialog.tsx'
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const DIALOG_CSS = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/dialog.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+
+/** 선택자 → 선언(공백 한 칸으로 줄임). */
+function declarations(selector: string): string[] {
+  const found: string[] = []
+  for (const match of DIALOG_CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if ((match[1] ?? '').trim() === selector) found.push((match[2] ?? '').replace(/\s+/g, ' ').trim())
+  }
+  return found
+}
 
 afterEach(cleanup)
 
@@ -123,6 +136,22 @@ describe('공용 팝업 — 칸 하나짜리 Enter(보드 답 D2-BULK Q5)', () =
       ['취소', 'secondary'],
     ])
     expect(box().dataset.kind).toBe('confirm')
+  })
+
+  it('팝업은 늘 촘촘 표지(data-density="work")를 단다 — 보는 화면 안에서 열려도(보드 MA-NUM ① 가)', () => {
+    render(
+      <Dialog open title="DEMO 팝업" onClose={() => undefined}>
+        <p>몸</p>
+      </Dialog>,
+    )
+    expect(box().dataset.density).toBe('work')
+  })
+
+  it('최소 폭 80 은 확인창 짝 단추(결과 단추 · 취소)만 — 다른 팝업 아래 줄 단추는 글 폭 그대로(보드 MA-NUM ② 가)', () => {
+    expect(declarations('.kit-dialog').join(' ')).toContain('--c-dialog-confirm-btn-min-w: 80px;')
+    expect(declarations(".kit-dialog[data-kind='confirm'] .kit-dialog-foot > .kit-btn")).toEqual(['min-width: var(--c-dialog-confirm-btn-min-w);'])
+    const readers = [...DIALOG_CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((match) => /min-width:\s*var\(--c-dialog-confirm-btn-min-w\)/.test(match[2] ?? ''))
+    expect(readers.map((match) => (match[1] ?? '').trim())).toEqual([".kit-dialog[data-kind='confirm'] .kit-dialog-foot > .kit-btn"])
   })
 })
 
