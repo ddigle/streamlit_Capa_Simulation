@@ -503,11 +503,12 @@ def test_past_data_paste_box_says_its_rules_by_alert_and_serves_its_template(hos
     tests/test_past_data.py)."""
     from urllib.parse import quote
 
+    # 단추 이름만 새 화면 낱말(「CSV 양식 내려받기」 — 낱말 표 N-7, 보드 D0-WHEN W-WORDS 나).
+    from capa_simulation.api.react_words import CSV_TEMPLATE_LABEL
     from capa_simulation.components.past_data_management import (
         PAST_REPLACE_NOTICE,
         PAST_TABLE_SPECS,
     )
-    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
 
     data = _get(host)
     assert data["texts"]["past"]["template"] == CSV_TEMPLATE_LABEL

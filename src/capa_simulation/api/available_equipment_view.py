@@ -1231,11 +1231,11 @@ CUTOFF_DAYS_HELP: Final = (
 
 def cutoff_payload(opened: Opened) -> dict[str, Any]:
     """「가용설비 설정」 팝업 재료 — 저장된 표 · 지문 · 빠진 공정 · 잠금 · 등급."""
+    from capa_simulation.api.react_words import CSV_DOWNLOAD_LABEL
     from capa_simulation.auth import request_context
     from capa_simulation.components.cutoff_management import CUTOFF_SAVE_HELP
     from capa_simulation.components.equipment_scenario_status import PREFERENCE_LOCK_MESSAGE
     from capa_simulation.components.equipment_settings_dialog import SETTINGS_HELP
-    from capa_simulation.components.table_toolbar import CSV_DOWNLOAD_LABEL
     from capa_simulation.persistence.equipment_cache import load_process_cutoff
     from capa_simulation.services.process_cutoff import (
         PROCESS_CUTOFF_EDIT_COLUMNS,

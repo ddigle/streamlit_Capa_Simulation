@@ -180,6 +180,8 @@ def test_the_sheet_draws_a_canvas_pair_and_an_empty_evidence_slot(app: Starlette
     assert (
         units["label"] == "호기 필터" and "공정구분" in units["columns"] and units["values"] == []
     )
+    # 컬럼 · 값을 모두 걷는 단추 — 새 화면 낱말(보드 MB-RESET ② 나, 지금 앱은 「호기 필터 초기화」).
+    assert units["reset"] == "호기 필터 지우기"
 
 
 def test_a_clicked_schedule_cell_shows_the_input_line_and_says_the_overflow(app: Starlette) -> None:

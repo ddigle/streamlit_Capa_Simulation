@@ -1,4 +1,4 @@
-// Purpose: 시험 — 「DB 등록」 DB 조회 길(조회 → 찾기 · 표시 범위 → 행 고르기 → 처음 값 · 기간 → 저장 · 거부 · 초기화, 편집본을 버린 등록 뒤 가용설비 현황 적용 전 편집)과 저장 중 기간 글.
+// Purpose: 시험 — 「DB 등록」 DB 조회 길(조회 → 찾기 · 표시 범위 → 행 고르기 → 처음 값 · 기간 → 저장 · 거부 · 입력 지우기, 편집본을 버린 등록 뒤 가용설비 현황 적용 전 편집)과 저장 중 기간 글.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -36,7 +36,7 @@ const TEXTS = {
     hidden_help: '숨은 고름 풍선',
     list_height: 390,
     row_height: 30,
-    reset: '선택 해제 · 폼 초기화',
+    reset: '선택 해제 · 입력 지우기',
     detail_label: '상세 조회 기간',
     detail_help: '기간 풍선',
     detail_empty: '비어 있음',
@@ -241,7 +241,7 @@ describe('「DB 등록」 DB 조회 길', () => {
     expect(view.container.querySelector('[data-key="bigdataquery_registration_result"] .stl-notice')).not.toBeNull()
   })
 
-  it('저장할 수 없는 행을 고르면 저장 단추가 그 까닭 풍선으로 잠기고, 초기화는 등록 칸 · 기간 · 등록일 줄을 비운다', async () => {
+  it('저장할 수 없는 행을 고르면 저장 단추가 그 까닭 풍선으로 잠기고, 「선택 해제 · 입력 지우기」 는 등록 칸 · 기간 · 등록일 줄을 비운다', async () => {
     const view = mount()
     await queried(view)
     fireEvent.click(view.getByText('DEMO SIM 43'))
@@ -250,7 +250,7 @@ describe('「DB 등록」 DB 조회 길', () => {
     expect(save.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(save)
     expect(posted('/db/save')).toHaveLength(0)
-    fireEvent.click(view.getByText('선택 해제 · 폼 초기화'))
+    fireEvent.click(view.getByText('선택 해제 · 입력 지우기'))
     await waitFor(() => expect(field(view, 'code').value).toBe(''))
     expect(posted('/catalog/reset')).toHaveLength(1)
     expect(view.container.querySelector('.smg-reg-value')).toBeNull()

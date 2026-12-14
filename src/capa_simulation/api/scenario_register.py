@@ -301,6 +301,7 @@ def save_lock(config: Mapping[str, Any]) -> str | None:
 
 def tab_texts(config: Mapping[str, Any]) -> dict[str, Any]:
     """칸 글 · 풍선 · 잠금 까닭 — 지금 두 길의 상수 그대로(결정 4)."""
+    from capa_simulation.api.react_words import REGISTER_RESET_LABEL
     from capa_simulation.components import bigdataquery_registration as bq
     from capa_simulation.components import source_csv_registration as sc
     from capa_simulation.design import tokens
@@ -345,7 +346,7 @@ def tab_texts(config: Mapping[str, Any]) -> dict[str, Any]:
             "hidden_help": bq.PICK_HIDDEN_HELP,
             "list_height": bq.CATALOG_LIST_HEIGHT_PX,
             "row_height": tokens.CATALOG_LIST_ROW_HEIGHT_PX,
-            "reset": "선택 해제 · 폼 초기화",
+            "reset": REGISTER_RESET_LABEL,
             "detail_label": "상세 조회 기간",
             "detail_help": bq.DETAIL_WINDOW_HELP,
             "detail_empty": "비어 있음",

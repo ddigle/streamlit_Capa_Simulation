@@ -481,12 +481,14 @@ def test_the_paste_windows_carry_the_paste_form_texts(host: Any) -> None:
     """붙여넣기 창 두 벌(표시명 · 표시순서)은 지금 paste_form 의 글을 싣는다 — 제목 줄 「CSV 양식
     다운로드」 · 잠긴 「적용」 까닭 둘 · 연 회차 알림 PA-01(확인 필요). 창 안에 글을 두지 않는다."""
     from capa_simulation import alerts
+
+    # 단추 이름만 새 화면 낱말(「CSV 양식 내려받기」 — 낱말 표 N-7, 보드 D0-WHEN W-WORDS 나).
+    from capa_simulation.api.react_words import CSV_TEMPLATE_LABEL
     from capa_simulation.components.paste_form import (
         PASTE_CONFIRM_WHY,
         PASTE_EMPTY_WHY,
         PASTE_OPENING_ALERT,
     )
-    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
 
     _status, body = _get(host, "/views/admin-area")
     blocks = body["data"]["blocks"]

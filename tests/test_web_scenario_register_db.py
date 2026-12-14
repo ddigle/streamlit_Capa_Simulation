@@ -195,7 +195,8 @@ def test_the_configured_tab_opens_the_db_save_and_carries_the_list_texts(
     assert db["scope_label"] == "표시 범위" and db["scopes"] == ["전체", "미등록만", "등록됨만"]
     assert db["hidden_help"] == bq.PICK_HIDDEN_HELP and db["unsavable"] == UNSAVABLE_REASON
     assert db["list_height"] == bq.CATALOG_LIST_HEIGHT_PX
-    assert db["reset"] == "선택 해제 · 폼 초기화"
+    # 새 화면 낱말(보드 MB-RESET ④ 나 — 지금 앱은 「선택 해제 · 폼 초기화」).
+    assert db["reset"] == "선택 해제 · 입력 지우기"
 
 
 def test_the_catalog_lists_code_plan_rows_newest_first_and_holds_them_for_the_tab(

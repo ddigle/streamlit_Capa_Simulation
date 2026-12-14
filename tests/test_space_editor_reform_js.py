@@ -277,6 +277,7 @@ process.stdout.write(JSON.stringify({
   gap: pick({ evenGap: true }),
   distance: pick({ distance: true }),
   both: pick({ evenGap: true, distance: true }),
+  words: pick({ words: true }),
 }))
 """
 
@@ -376,7 +377,8 @@ def test_flags_off_nothing_new_is_built_or_wired() -> None:
     assert "const selectPaneList = SELECT_PANE ? q('.sle-selpane-list') : null" in JS
     assert "const distanceLayer = DISTANCE ? svg.querySelector('.sle-distance') : null" in JS
     assert "if (EVEN_GAP && drag.mode === 'move') drawEvenGaps(" in JS
-    assert "if (EVEN_GAP || DISTANCE) {" in _between("  const keysScreen = ", "keysToggle.onclick")
+    keys = _between("  const keysScreen = ", "keysToggle.onclick")
+    assert "if (EVEN_GAP || DISTANCE || WORDS) {" in keys
     for hook in ("    if (SELECT_PANE) schedulePane()\n", "    if (DISTANCE) showDistance()\n"):
         assert hook in _between("  function markSelection() {", "  const overlaps = ")
     fit = _between("  function fitToolbar() {", "\n  }\n")
@@ -605,6 +607,36 @@ def test_the_host_lock_picks_holds_and_frees_the_nearest_screen_scroller() -> No
     assert (off["owner"], off["scroller"], off["main"]) == (None, None, "stMain")
     assert off["anchor"] == "sle"
     assert off["held"]["locked"] == [] and off["freed"]["locked"] == []
+
+
+def test_the_words_flag_names_one_step_back_undo_on_the_new_screen() -> None:
+    """낱말 깃발(`words` — 2026-12-13 보드 D0-WHEN W-WORDS 나 · 낱말 표 N-1) — 한 걸음
+    거꾸로의 이름을 「실행 취소」 에서 「되돌리기」 로 쓴다: 도구 줄 단추 글, 편집 화면 단축키 판
+    「Ctrl+Z」 줄, 다른 층으로 보내기 칩 풍선. 다른 줄은 그대로이고 깃발이 없으면(지금 앱)
+    「실행 취소」 그대로다."""
+    rows = _shortcuts()
+    for screen in ("ef", "eb"):
+        plain = dict(map(tuple, rows["plain"][screen]))
+        named = dict(map(tuple, rows["words"][screen]))
+        assert plain["Ctrl+Z"] == "실행 취소" and named["Ctrl+Z"] == "되돌리기"
+        assert {k: v for k, v in named.items() if k != "Ctrl+Z"} == {
+            k: v for k, v in plain.items() if k != "Ctrl+Z"
+        }
+    for screen in ("vf", "vb"):
+        assert rows["words"][screen] == rows["plain"][screen]
+    flags = _between("  const REACT_FLAGS = ", "  // ---")
+    assert "const WORDS = REACT_FLAGS.words === true" in flags
+    assert "const UNDO_NAME = WORDS ? '되돌리기' : '실행 취소'" in flags
+    named_button = (
+        "  const undoButton = q('.sle-undo')\n  if (WORDS) setText(undoButton, UNDO_NAME)\n"
+    )
+    assert named_button in JS
+    chip = _between("      chip.title = WORDS", "\n      chip.")
+    assert "「되돌리기」 로 돌아옵니다." in chip and "되돌리려면 실행 취소." in chip
+    keys = _between("  const keysScreen = ", "keysToggle.onclick")
+    assert "if (EVEN_GAP || DISTANCE || WORDS) {" in keys
+    assert "{ evenGap: EVEN_GAP, distance: DISTANCE, words: WORDS }" in keys
+    assert ">실행 취소</button>" in HTML
 
 
 def test_the_select_pane_picks_like_a_press_on_the_drawing() -> None:

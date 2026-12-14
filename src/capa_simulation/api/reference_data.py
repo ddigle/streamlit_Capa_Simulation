@@ -117,7 +117,7 @@ PASTE_TEXTS: Final[Mapping[str, str]] = {
     "title": "Excel 붙여넣기 · {table}",
     "textLabel": "{table} 표 붙여넣기",
     "apply": "붙여넣기 적용",
-    "template": "양식 다운로드",
+    "template": "양식 내려받기",
 }
 # 작업 줄 단추 글(지금 `reference_grid.render_actions`).
 ACTION_TEXTS: Final[Mapping[str, str]] = {
@@ -558,6 +558,7 @@ def _plain(value: Any) -> Any:
 
 def table_info(ctx: Context, table: str, frame: pd.DataFrame) -> dict[str, Any]:
     """화면이 쓰는 표 정의 — 거름 칸 · 고를 값 · 글 · 큰 표 판정."""
+    from capa_simulation.api.react_words import CSV_TEMPLATE_LABEL, FILTER_CLEAR_LABEL
     from capa_simulation.components.month_editor import APPLY_NOTICE, RENAME_HELP
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
     from capa_simulation.components.paste_form import PASTE_EMPTY_WHY, PASTE_OPENING_ALERT
@@ -576,7 +577,6 @@ def table_info(ctx: Context, table: str, frame: pd.DataFrame) -> dict[str, Any]:
         OUTSIDE_NOTICE,
         PASTE_DROPS_DRAFT_NOTICE,
     )
-    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
     from capa_simulation.services.korean_particle import direction_particle
     from capa_simulation.sidebar_status import TABLE_CARD_ICON, TABLE_CARD_LABEL
 
@@ -630,7 +630,7 @@ def table_info(ctx: Context, table: str, frame: pd.DataFrame) -> dict[str, Any]:
             "csvTemplate": CSV_TEMPLATE_LABEL,
             "card": TABLE_CARD_LABEL,
             "cardIcon": _plain_icon_name(TABLE_CARD_ICON),
-            "cardReset": "필터 초기화",
+            "cardReset": FILTER_CLEAR_LABEL,
             "cardAll": "전체",
             # 지금 카드 여러 고름(`select_all=True`)의 Streamlit 1.63 모두 담기 · 찾은 것만 담기 줄.
             "cardSelectAll": SELECT_ALL_LABEL,
@@ -1175,9 +1175,11 @@ def flash_note(text: str, *, kind: str = "success", origin: str = "") -> dict[st
 
 
 def _message(exc: BaseException) -> str:
+    from capa_simulation.api.react_words import react_words
     from capa_simulation.page_bootstrap import bootstrap_error_message
 
-    return bootstrap_error_message(exc, markdown=False)
+    # 붙여넣기 거부 글이 가리키는 단추 이름은 새 화면 이름이다(「CSV 양식 내려받기」 — N-7).
+    return react_words(bootstrap_error_message(exc, markdown=False))
 
 
 def _refresh(ctx: Context, item: grid_drafts.GridDraft, table: str) -> None:

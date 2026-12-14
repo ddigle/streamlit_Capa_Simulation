@@ -44,7 +44,12 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
     새 서버 쪽(`api/`)에 두고 지금 앱 원문 자리(`guides/`)에는 새 화면 몫을 두지 않는다."""
     assert EDITS_DIR == ROOT / "src" / "capa_simulation" / "api" / "guide_react_edits"
     assert not (GUIDES / "react").exists()
-    assert SCREENS == ["space_status"]
+    assert SCREENS == [
+        "calculation_result",
+        "reference_data",
+        "space_status",
+        "standard_target_capa",
+    ]
     for screen in SCREENS:
         assert (GUIDES / f"{screen}.md").is_file()
         text = (EDITS_DIR / f"{screen}.md").read_text(encoding="utf-8")
@@ -52,6 +57,16 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
         assert len(pairs) == text.count("\n<<<< 원문\n") == text.count("\n==== 새 화면\n")
         assert len(pairs) == text.count("\n>>>>\n") and all(old and new for old, new in pairs)
     assert parse_edits("머리\n<<<< 원문\n가\n나\n==== 새 화면\n다\n>>>>\n") == [("가\n나", "다")]
+
+
+def test_mb_reset_2_the_gap_guide_says_clear_the_unit_filter() -> None:
+    """보드 MB-RESET ② — 가용설비 새 화면 판 Guide 는 Static 대비 일정 호기 필터 단추를 「호기 필터
+    지우기」 로 쓰고 지금 앱 원문은 「호기 필터 초기화」 그대로다."""
+    assert RENAMED["호기 필터 초기화"] == "호기 필터 지우기"
+    source = _source("available_equipment_status")
+    shown = react_guide("available_equipment_status", source)
+    assert "**호기 필터 지우기** 는 전부 풉니다" in shown and "호기 필터 초기화" not in shown
+    assert "**호기 필터 초기화** 는 전부 풉니다" in source
 
 
 @pytest.mark.parametrize("screen", SCREENS)
@@ -66,6 +81,38 @@ def test_every_edit_matches_the_source_exactly_once(screen: str) -> None:
     assert unsupported(shown) == []
     for old, new in pairs:
         assert old != new and new in shown
+
+
+def test_mb_reset_3_new_screen_guides_say_clear_the_input() -> None:
+    """보드 MB-RESET ③ — 새 화면 판 Guide 는 월별 확보율 기준 단추를 「입력 지우기」 로 쓰고(월별
+    확보율 기준 · HOME 접속 등급 표), 그 단추 뒤를 「지운 뒤」 로 쓴다. 지금 앱 원문은 「입력
+    초기화」 · 「초기화 뒤」 그대로다."""
+    assert RENAMED["입력 초기화"] == "입력 지우기"
+    source = _source("standard_target_capa")
+    shown = react_guide("standard_target_capa", source)
+    assert "- **입력 지우기** — 저장된 주차별 가용설비를" in shown and "초기화" not in shown
+    assert "(지운 뒤 내려받는 양식은 모두 빈칸입니다)" in shown
+    assert "- **입력 초기화** —" in source and "(초기화 뒤 내려받는" in source
+    assert "가용설비 붙여넣기 · 입력 지우기 |" in react_guide("home", _source("home"))
+
+
+def test_n1_new_screen_guides_say_undo_as_one_step_back() -> None:
+    """낱말 N-1 — 새 화면 판 Guide 는 한 걸음 거꾸로를 「되돌리기」 로 쓰고 지금 앱 원문은
+    「실행 취소」 그대로다."""
+    assert RENAMED["실행 취소"] == "되돌리기"
+    space = react_guide("space_status", _source("space_status"))
+    assert "`되돌리기` 한 번" in space and "`실행 취소` 한 번" in _source("space_status")
+    assert react_words("**선택** · `실행 취소`") == "**선택** · `되돌리기`"
+
+
+def test_mb_reset_4_the_register_guide_says_clear_the_input() -> None:
+    """보드 MB-RESET ④ — 시나리오 관리 새 화면 판 Guide 는 등록 단추를 「선택 해제 · 입력
+    지우기」 로 쓰고 지금 앱 원문은 「선택 해제 · 폼 초기화」 그대로다."""
+    assert RENAMED["선택 해제 · 폼 초기화"] == "선택 해제 · 입력 지우기"
+    source = _source("scenario_management")
+    shown = react_guide("scenario_management", source)
+    assert "**선택 해제 · 입력 지우기** 를 누르면" in shown and "폼 초기화" not in shown
+    assert "**선택 해제 · 폼 초기화** 를 누르면" in source
 
 
 def test_space_guide_tells_the_new_screen_save_row() -> None:
@@ -102,6 +149,36 @@ def test_space_guide_tells_the_new_screen_save_row() -> None:
     )
 
 
+def test_n7_new_screen_guides_say_files_are_taken_and_put() -> None:
+    """낱말 N-7 — 새 화면 판 Guide 는 파일을 「내려받기 · 올리기」 로 쓰고 지금 앱 원문은
+    「다운로드 · 업로드」 그대로다. 「CSV 양식 다운로드」 는 「CSV 양식 내려받기」 이고(「양식
+    다운로드」 로 먼저 갈리지 않음), 이름이 아닌 꼴(「다운로드 양식」)은 「내려받은 양식」 이다."""
+    from capa_simulation.api.react_words import CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL
+
+    assert (CSV_DOWNLOAD_LABEL, CSV_TEMPLATE_LABEL) == ("CSV 내려받기", "CSV 양식 내려받기")
+    admin = react_guide("admin_area", _source("admin_area"))
+    assert "`CSV 내려받기` 옆" in admin and "`CSV 다운로드` 옆" in _source("admin_area")
+    assert react_words("「CSV 양식 다운로드」로 다시 받아") == "「CSV 양식 내려받기」로 다시 받아"
+    assert react_words("열이 다운로드 양식과 다릅니다") == "열이 내려받은 양식과 다릅니다"
+    assert react_words("또는 CSV 파일 업로드") == "또는 CSV 파일 올리기"
+
+
+def test_ma_words_4_the_calc_menu_item_is_csv_like_the_static_gap_menu() -> None:
+    """보드 MA-WORDS ④ — 산출 결과 「내려받기 ▾」 메뉴 안 CSV 항목은 「CSV」(Static 대비 일정
+    「내려받기 ▾」 메뉴와 같은 이름)이고 메뉴 밖 홑 단추 · 제외 목록 단추는 「CSV 내려받기」
+    그대로다. 새 화면 판 Guide 도 메뉴 항목을 「CSV」 로 쓰고, 지금 앱 원문은 「CSV 다운로드」
+    그대로다."""
+    from capa_simulation.api.calculation_result_view import texts_block
+
+    texts = texts_block()
+    assert (texts["csv_menu"], texts["csv"]) == ("CSV", "CSV 내려받기")
+    gap = ROOT / "frontend/src/screens/available_equipment_status/Gap.tsx"
+    assert "{ label: 'CSV', href: gapFileHref('units.csv'" in gap.read_text(encoding="utf-8")
+    calc = react_guide("calculation_result", _source("calculation_result"))
+    assert "메뉴에 `CSV` 와 함께 있는 `시트 엑셀`" in calc
+    assert "메뉴에 `CSV 다운로드` 와 함께" in _source("calculation_result")
+
+
 def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
     """새 서버 Guide 창구는 새 화면 판을 글 나무로 내고, 갈아 끼움이 없는 화면은 원문 그대로다.
     지금 앱 Guide(`page_guide`)는 이 판을 읽지 않는다."""
@@ -112,6 +189,31 @@ def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
     assert plain["blocks"] == guide_tree(_source("static_capa"))
     page_guide = (ROOT / "src/capa_simulation/components/page_guide.py").read_text(encoding="utf-8")
     assert "guide_react" not in page_guide
+
+
+def test_n9_new_screen_guides_say_selection_is_cleared() -> None:
+    """낱말 N-9 — 새 화면 판 Guide 는 고른 것을 풂을 「선택 해제」 로 쓰고 지금 앱 원문은
+    「선택 풀기」 그대로다."""
+    sources = {path.stem: path.read_text(encoding="utf-8") for path in GUIDES.glob("*.md")}
+    named = [stem for stem, text in sources.items() if "선택 풀기" in text]
+    assert named
+    for stem in named:
+        assert "선택 해제" in react_guide(stem, sources[stem]), stem
+    assert react_words("**선택 풀기** · Esc") == "**선택 해제** · Esc"
+
+
+def test_mb_reset_1_card_guides_say_clear_the_filter() -> None:
+    """보드 MB-RESET ① — 산출 결과 · 기준 정보 새 화면 판 Guide 는 표 조건 카드 단추를
+    「필터 지우기」 로 쓰고 지금 앱 원문은 「필터 초기화」 그대로다. 같은 이름의 Admin 접속 · 작업
+    기록 카드(새 화면에 없음)와 「호기 필터 초기화」(②)는 이 줄이 갈지 않는다."""
+    from capa_simulation.api.react_words import FILTER_CLEAR_LABEL
+
+    assert FILTER_CLEAR_LABEL == "필터 지우기" and "필터 초기화" not in RENAMED
+    for screen in ("calculation_result", "reference_data"):
+        shown = react_guide(screen, _source(screen))
+        assert "표 조건 카드의 **필터 지우기** 는" in shown and "필터 초기화" not in shown, screen
+        assert "표 조건 카드의 **필터 초기화** 는" in _source(screen), screen
+    assert "「필터 초기화」 는 사람" in react_guide("admin_area", _source("admin_area"))
 
 
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:

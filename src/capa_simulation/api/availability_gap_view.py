@@ -98,7 +98,6 @@ DETAIL_LINK_LABEL: Final = "공정 Capa 상세 비가동 일정에서 화살표�
 UNIT_FILTER_LABEL: Final = "호기 필터"
 UNIT_FILTER_COLUMNS_LABEL: Final = "필터할 컬럼"
 UNIT_FILTER_COLUMNS_PLACEHOLDER: Final = "컬럼 선택 · 공정구분·Model·동 …"
-UNIT_FILTER_RESET: Final = "호기 필터 초기화"
 CATEGORY_LABEL: Final = "분류"
 CATEGORY_PLACEHOLDER: Final = "전체 분류"
 _ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])")
@@ -487,6 +486,7 @@ def _unit_filters(
     """패널 `_render_unit_filters` — 카드 재료 · 걸린 호기 · 걸린 값 글(풍선) · 엑셀 머리 글."""
     import pandas as pd
 
+    from capa_simulation.api.react_words import UNIT_FILTER_CLEAR_LABEL
     from capa_simulation.components.availability_gap_panel import (
         UNIT_FILTER_COLUMNS,
         _text_values,
@@ -501,7 +501,7 @@ def _unit_filters(
         "label": UNIT_FILTER_LABEL,
         "columns_label": UNIT_FILTER_COLUMNS_LABEL,
         "placeholder": UNIT_FILTER_COLUMNS_PLACEHOLDER,
-        "reset": UNIT_FILTER_RESET,
+        "reset": UNIT_FILTER_CLEAR_LABEL,
         "columns": offered,
         "chosen": chosen_columns,
         "values": [],

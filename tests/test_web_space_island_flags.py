@@ -46,7 +46,8 @@ def fleet(tmp_path: Path) -> Path:
 
 
 def test_flags_route_answers_the_island_flags_and_views_stay_like_the_page(fleet: Path) -> None:
-    """깃발 창구는 깃발(같은 간격 · 선택 창 · 거리 · 저장 줄 · 화면 고정 — 모두 켬)을 봉투에 싣고,
+    """깃발 창구는 깃발(같은 간격 · 선택 창 · 거리 · 저장 줄 · 화면 고정 · 낱말 — 모두 켬)을 봉투에
+    싣고,
     층 · FAB 보기 · 편집 네 응답의 부품 data 에는 깃발이 없다."""
     assert space_editor.ISLAND_FLAGS == {
         "evenGap": True,
@@ -54,6 +55,7 @@ def test_flags_route_answers_the_island_flags_and_views_stay_like_the_page(fleet
         "distance": True,
         "saveRow": True,
         "hostLock": True,
+        "words": True,
     }
     app = _api(fleet)
     answer = http(app, "GET", "/api/v1/space/editor/flags")

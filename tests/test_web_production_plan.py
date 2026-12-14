@@ -27,6 +27,7 @@ from capa_simulation import settings
 from capa_simulation.api import calc_entry, plan_workspace, production_plan
 from capa_simulation.api import production_plan_view as view
 from capa_simulation.api.host import create_host
+from capa_simulation.api.react_words import react_words
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PAGE = PROJECT_ROOT / "app_pages" / "load_conversion.py"
@@ -64,7 +65,8 @@ def _page_constants() -> dict[str, Any]:
 
 @pytest.mark.parametrize("name", SHARED_NAMES)
 def test_the_server_copy_of_a_screen_text_matches_the_screen_file(name: str) -> None:
-    assert getattr(view, name) == _page_constants()[name]
+    # CSV 단추 이름은 새 화면 낱말이다(「… CSV 내려받기」 — 낱말 표 N-7, 보드 D0-WHEN W-WORDS 나).
+    assert getattr(view, name) == react_words(_page_constants()[name])
 
 
 def test_the_tab_labels_match_the_screen_tabs() -> None:
@@ -371,6 +373,10 @@ def test_edit_apply_refuse_paste_register_and_save_end_to_end(host: Any) -> None
     assert body["data"]["refusal"]["code"] == "empty_paste"
     status, body = _post(host, f"{base}/paste/pkg", {"text": "a\tb\n1\t2", "expected_epoch": 1})
     assert body["data"]["refusal"]["code"] == "paste_refused"
+    # 거부 글이 가리키는 단추 · 양식 이름은 새 화면 이름이다(낱말 N-7 — 「CSV 양식 내려받기」).
+    refused = body["data"]["refusal"]["text"]
+    assert "「CSV 양식 내려받기」로" in refused and "내려받은 양식과 다릅니다" in refused
+    assert "다운로드" not in refused
     # 양식 그대로는 대기 표로 올라간다(적용 아님 — 판 그대로)
     response = http(host, "GET", f"{base}/paste/pkg/template.csv")
     assert response.status == 200

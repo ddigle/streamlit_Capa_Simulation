@@ -929,6 +929,7 @@ async def discard_route(request: Request) -> JSONResponse:
 
 def paste_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) -> dict[str, Any]:
     """「Excel 붙여넣기」 — PKG PLAN 은 대기 표로 올리고(적용 아님), 수율은 곧바로 적용한다."""
+    from capa_simulation.api.react_words import react_words
     from capa_simulation.page_bootstrap import bootstrap_error_message
     from capa_simulation.services.load_calculator import (
         PLAN_EDITOR_DIMENSIONS,
@@ -972,7 +973,9 @@ def paste_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) -> d
                     )
                 )
         except ValueError as error:
-            raise PlanError(422, "paste_refused", bootstrap_error_message(error)) from error
+            # 거부 글이 가리키는 단추 이름은 새 화면 이름이다(「CSV 양식 내려받기」 — N-7).
+            refused = react_words(bootstrap_error_message(error))
+            raise PlanError(422, "paste_refused", refused) from error
         # 붙여넣은 표가 그리드의 새 원본이다 — 앞 원본에 붙은 초안 · 이력은 버린다.
         _drop_grid(item, table)
         return _after_change(item, table, period, notice)

@@ -304,6 +304,12 @@ def test_each_tab_serves_its_registry_blocks(host: Any) -> None:
         "ST-01",
     ]
     assert blocks["calculation_result@소요대수/card"]["detail"]["value"] is True
+    # 표 조건 카드 거름 걷기 — 새 화면 낱말(보드 MB-RESET ① 나, 지금 앱은 「필터 초기화」).
+    # 카드 글(items — 지문 등록표)도 단추 이름과 같은 낱말이다.
+    card = blocks["calculation_result@소요대수/card"]
+    assert card["filters"]
+    assert card["reset"] == "필터 지우기"
+    assert card["items"] == ["표 조건", "필터 지우기"]
     status, body = _json(host, f"{BASE}/securement")
     blocks = body["data"]["blocks"]
     assert "calculation_result@확보율/table" in blocks

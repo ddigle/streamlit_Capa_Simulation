@@ -12,7 +12,7 @@ import { TipBubble, useTip } from '../../ui/Tip.tsx'
 export const LOCAL_TEXT = {
   /** 고른 줄 띠(views-04 — 띠를 켠 표): 고른 수 · 풀기. */
   bandCount: '고른 {n}줄',
-  bandClear: '선택 풀기',
+  bandClear: '선택 해제',
   add: '줄 더하기',
   remove: '고른 줄 지우기',
   columns: '칸 보이기 · 숨기기',

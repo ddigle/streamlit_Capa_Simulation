@@ -104,7 +104,7 @@ function PastTableBox(props: { data: SettingsData; table: PastTable; pending: Pe
             <Button name={`home_past_clipboard_${table.name}_close`} label={t.close ?? ''} icon="close" onClick={() => props.onOpen(null)} />
             <a className="hs-button" data-key={`home_past_download_${table.name}`} href={pastTemplateHref(table.name)} download={`PAST_${table.name}.csv`}>
               <Icon name="download" />
-              <span>{t.template ?? 'CSV 양식 다운로드'}</span>
+              <span>{t.template ?? 'CSV 양식 내려받기'}</span>
             </a>
           </div>
         </div>

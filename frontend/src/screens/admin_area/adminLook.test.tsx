@@ -1,4 +1,4 @@
-// Purpose: 시험 — Admin Proc Rename · 표시순서 틀이 지금 앱 잰 값 그대로다(폼 상자 13px · 저장 줄 막대 자리 120 / 20rem + 120 · CSV · Excel 칸 차례와 자리 · 범위 고르기 240 · 칸 높이 35(단추와 한 이름) · 팝오버 몸 280 · 넓은 팝오버는 사이드바 폭 이름에서 뺌 — 12차 a25 · a26 · c03 · c04 · b77 · b85).
+// Purpose: 시험 — Admin Proc Rename · 표시순서 틀이 지금 앱 잰 값 그대로다(폼 상자 13px · 저장 줄 막대 자리 120 / 20rem + 120 · CSV · Excel 칸 차례와 자리 · 범위 고르기 240 · 칸 높이 35(단추와 한 이름) · 팝오버 몸 280 · 넓은 팝오버는 사이드바 폭 이름에서 뺌 — 12차 a25 · a26 · c03 · c04 · b77 · b85) · 좁은 작업 면 단추 글은 이름의 한 토막만 걷는다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -58,11 +58,29 @@ describe('Admin Proc Rename · 표시순서 틀 — 지금 st.form · ACTION_ROW
     const box = view.container.querySelector('.adm-edit-box') as HTMLElement
     const tools = box.firstElementChild as HTMLElement
     expect(tools.getAttribute('data-key')).toBe('display_order_edit_tools')
-    expect([...tools.querySelectorAll('a, button')].map((node) => node.querySelector('span:last-child')?.textContent)).toEqual(['CSV 다운로드', 'Excel 붙여넣기'])
+    expect([...tools.querySelectorAll('a, button')].map((node) => node.querySelector('span:last-child')?.textContent)).toEqual(['CSV 내려받기', 'Excel 붙여넣기'])
     expect(tools.nextElementSibling?.classList.contains('adm-edit-form')).toBe(true)
     expect(box.querySelector('form.adm-save-row')?.getAttribute('data-room')).toBe('tools')
     expect(box.querySelector('form.adm-save-row .adm-save-tools')).toBeNull()
     expect(view.container.querySelector('.adm-heading-row-scope .adm-heading-tools')?.querySelectorAll('select')).toHaveLength(2)
+  })
+
+  it('좁은 작업 면에서 걷는 몫(.adm-cut)은 단추 이름의 한 토막 — CSV 는 「 내려받기」 를 걷어 「CSV」, Excel 은 「Excel 」 을 걷어 「붙여넣기」 가 남고 읽기 이름은 이름 전체', () => {
+    /** [걷는 몫, 남는 글, 읽기 이름] — 단추 글은 앞 아이콘 뒤 맏칸. */
+    const parts = (root: HTMLElement, key: string) => {
+      const node = root.querySelector(`[data-key="${key}"]`) as HTMLElement
+      const text = node.lastElementChild as HTMLElement
+      const cut = text.querySelector(':scope > .adm-cut')
+      const kept = [...text.childNodes].filter((child) => child !== cut).map((child) => child.textContent).join('')
+      return [cut?.textContent, kept, node.getAttribute('aria-label')]
+    }
+    const rename = mount(<ProcessRenameTab blocks={BLOCKS} />).container
+    expect(parts(rename, 'admin_area_process_rename_download')).toEqual([' 내려받기', 'CSV', 'CSV 내려받기'])
+    expect(parts(rename, 'admin_area_process_rename_open_paste')).toEqual(['Excel ', '붙여넣기', 'Excel 붙여넣기'])
+    cleanup()
+    const order = mount(<DisplayOrderTab blocks={BLOCKS} />).container
+    expect(parts(order, 'display_order_download')).toEqual([' 내려받기', 'CSV', 'CSV 내려받기'])
+    expect(parts(order, 'display_order_open_paste')).toEqual(['Excel ', '붙여넣기', 'Excel 붙여넣기'])
   })
 
   it('꼴 값 — 폼 상자 13px · 1rem, 막대 자리 120 / 20rem + 120, CSV · Excel 칸 위 1rem · 오른쪽 1rem + 120, 고르기 240, 칸 35, 팝오버 몸 280 · 20px', () => {

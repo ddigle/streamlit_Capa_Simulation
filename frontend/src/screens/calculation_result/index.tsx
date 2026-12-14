@@ -1,6 +1,6 @@
 // Purpose: 산출 결과 — 지금 앱 app_pages/calculation_result.py 와 같은 꼴.
 // 안쪽 탭 셋(대당 Capa · 소요대수 · 확보율), 사이드바 「표 조건」
-// 카드 하나를 열린 탭이 채우고(대당 Capa: 표시 방식 · 집계 수준 / 소요대수: 상세 · 필터 초기화 · 분류 칸 거름 / 확보율: 카드 없음),
+// 카드 하나를 열린 탭이 채우고(대당 Capa: 표시 방식 · 집계 수준 / 소요대수: 상세 · 필터 지우기 · 분류 칸 거름 / 확보율: 카드 없음),
 // 조회 조건 패널의 공용 공정 칸이 세 탭에 걸린다. 탭 본문은 표 제목 줄(제목 · 「계산 밖 n공정」 표지 + 풍선 · 「내려받기 ▾」) →
 // 계층 월 표, 소요대수 상세는 「표시 범위」 60줄씩, 확보율은 접힌 「히트맵」. 알림(HM-02 · ST-14 · ST-15 · ST-21 · ST-22 · ST-01 ·
 // ST-20)은 서버가 지어 덩이로 내리고 화면은 알림 칸에 넘기기만 한다. 그리는 값 · 글은 모두 서버 덩이(지문 등록표 id)다(결정 4).
@@ -47,6 +47,8 @@ type Blocks = Record<string, unknown>
 type Texts = {
   download: string
   csv: string
+  /** 「내려받기 ▾」 메뉴 안 CSV 항목 — 메뉴 밖 홑 단추 · 제외 목록 단추는 `csv`. */
+  csv_menu: string
   sheet: string
   page: string
   placeholder: string
@@ -119,7 +121,7 @@ function HeadingRow(props: {
         <DownloadMenu
           name={`download_menu_${tab}`}
           label={texts.download}
-          items={[csv, { label: texts.sheet, href: tabFileHref(source, tab, conditions, 'xlsx'), file: heading.files.xlsx }]}
+          items={[{ ...csv, label: texts.csv_menu }, { label: texts.sheet, href: tabFileHref(source, tab, conditions, 'xlsx'), file: heading.files.xlsx }]}
         />
       ) : (
         <DownloadButton name={`download_${tab}_csv`} label={csv.label} href={csv.href} file={csv.file} />
@@ -159,7 +161,7 @@ function Lists(props: { lists: ListBlock[] | undefined; source: Source; csvLabel
               <DownloadButton
                 full
                 name={`download_exclusion_list_${key}_csv`}
-                label={props.csvLabel ?? 'CSV 다운로드'}
+                label={props.csvLabel ?? 'CSV 내려받기'}
                 href={listFileHref(props.source, list.tab, list.index)}
                 file={list.file}
               />

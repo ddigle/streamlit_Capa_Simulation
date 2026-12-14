@@ -28,7 +28,7 @@ import { TITLE } from './text.ts'
 const T = {
   target: '등록할 표',
   paste: 'Excel 표 붙여넣기',
-  upload: '또는 CSV 파일 업로드',
+  upload: '또는 CSV 파일 올리기',
   preview: '변경 미리보기',
   failed: '서버에 닿지 않았습니다 — 잠시 뒤 다시 합니다.',
   tooBig: (limit: number) => `CSV 파일은 ${limit}MB 까지 올립니다.`,
@@ -195,7 +195,7 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
           {target ? (
             <a className="stl-button stl-button-secondary" href={templateHref(target)} download data-key={`equipment_import_template_${tableSlug(target)}`}>
               <Icon name="download" />
-              <span>{texts?.templateLabel ?? 'CSV 양식 다운로드'}</span>
+              <span>{texts?.templateLabel ?? 'CSV 양식 내려받기'}</span>
             </a>
           ) : null}
         </div>
