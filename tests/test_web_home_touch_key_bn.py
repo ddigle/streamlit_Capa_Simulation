@@ -45,6 +45,8 @@ from capa_simulation.services.securement_threshold import SecurementThresholds
 
 THRESHOLDS = SecurementThresholds(1.095, 0.995)
 WIDTH = home_view.HOME_LABEL_WIDTH_PX
+# 주요공정 라벨 그림 표 머리 글(그림 함수 `build_key_process_heatmap_figures` 가 다는 글 그대로).
+KEY_PROCESS_HEAD = "<b>주요공정</b>"
 
 
 @pytest.fixture(scope="module")
@@ -314,6 +316,11 @@ def test_the_first_short_month_is_the_first_calculated_month_judged_short() -> N
     assert all(
         f'<span style="color:{tokens.STATUS_SHORTAGE}">■</span> <b>' in text for text in marks
     )
+    # 표 머리 「주요공정」 도 제 칸(이름 칸) 가운데에 선다 — 「첫 부족」 머리와 나란히.
+    [head] = [note for note in _notes(after) if note["text"] == KEY_PROCESS_HEAD]
+    [received] = [note for note in _notes(before) if note["text"] == KEY_PROCESS_HEAD]
+    assert float(received["x"]) == pytest.approx(0.5)
+    assert float(head["x"]) == pytest.approx((WIDTH - home_touch.KEY_FIRST_SHORT_PX) / 2 / WIDTH)
 
 
 @pytest.mark.parametrize(
