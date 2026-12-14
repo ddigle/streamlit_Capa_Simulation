@@ -35,8 +35,9 @@ type Card = {
 }
 
 type Heading = { items: string[]; help: string | null; csv: string }
-/** 다시 세우는 머리 줄 — 분류 · 달 머리 글(그림 머리와 같은 글), 분기가 바뀌는 달 자리(굵은 선), 높이 · 글 크기(px). 옛 응답은 없다. */
-export type SplitHead = { labels: string[]; months: string[]; strong: number[]; height: number; font: number }
+/** 다시 세우는 머리 줄 — 분류 · 달 머리 글(그림 머리와 같은 글), 분기가 바뀌는 달 자리(굵은 선), 높이 · 글 크기(px), 글 기준선(표 위끝에서
+ *  px — 그림 머리 글자와 같은 셈, 없으면 칸 가운데). 옛 응답은 없다. */
+export type SplitHead = { labels: string[]; months: string[]; strong: number[]; height: number; font: number; baseline?: number }
 export type Layout = { widths: number[]; floor_px: number; month_count: number; head?: SplitHead }
 
 /** 다시 세운 머리 줄의 가로 자리 — 그 칸 가로 자리를 그대로 따른다. */
@@ -61,8 +62,19 @@ function StuckHead(props: {
   const strip: CSSProperties = props.widths
     ? { gridTemplateColumns: props.widths.map((width) => `${width}fr`).join(' '), minWidth: props.floor }
     : { gridTemplateColumns: `repeat(${cells.length}, ${MONTH_PX}px)`, width: props.width }
+  // 기준선 글의 그림은 머리 줄 위끝(표 위끝)부터 잡는다 — 칸 위끝은 그린 위 테두리만큼 아래라(테두리 1.8px 는 화면 화소에 맞춰 그려진다) 그
+  // 거리를 재어 적는다.
+  const box = useRef<HTMLDivElement>(null)
+  const baseline = head.baseline
+  useLayoutEffect(() => {
+    const element = box.current
+    const row = stripRef.current
+    if (baseline === undefined || !element || !row) return
+    element.style.setProperty('--capa-split-head-inset', `${row.getBoundingClientRect().top - element.getBoundingClientRect().top}px`)
+  }, [baseline, stripRef])
   return (
     <div
+      ref={box}
       className="capa-split-head"
       data-side={props.side}
       aria-hidden="true"
@@ -72,7 +84,16 @@ function StuckHead(props: {
       <div ref={stripRef} className="capa-split-head-strip" style={strip}>
         {cells.map((text, index) => (
           <div key={`${text}-${index}`} className="capa-split-head-cell" data-strong={strong.has(index) || undefined}>
-            {text}
+            {head.baseline === undefined ? (
+              text
+            ) : (
+              // 글은 그림 머리 글자와 같은 기준선에 놓는다 — 가운데 맞춤은 글꼴 어센트를 따라 그림 머리 글보다 2 ~ 3px 위에 섰다.
+              <svg className="capa-split-head-text" height={head.height} aria-hidden="true">
+                <text x="50%" y={head.baseline} textAnchor="middle">
+                  {text}
+                </text>
+              </svg>
+            )}
           </div>
         ))}
       </div>

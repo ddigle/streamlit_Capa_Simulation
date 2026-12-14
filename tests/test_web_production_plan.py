@@ -897,6 +897,11 @@ def test_the_conversion_head_is_the_figure_header_text() -> None:
     head = split.head
     assert _drawn_head(split.labels) == (head["labels"], head["font"])
     assert _drawn_head(split.months) == (head["months"], head["font"])
+    # 기준선 = 그림 머리 글자 점(그림 위에서 잰 px — 뒤집힌 축) + plotly 기준선 몫(0.25em).
+    for spec in (split.labels, split.months):
+        points = set(spec["data"][1]["y"])
+        assert points == {head["baseline"] - 0.25 * head["font"]}
+        assert spec["layout"]["yaxis"]["range"][1] == 0
     assert head["height"] == row_steps()["regular"]
     assert head["strong"] == []
     assert view.split_table(_conversion_across_quarters()).head["strong"] == [1]  # type: ignore[union-attr]

@@ -1,4 +1,4 @@
-// Purpose: 시험 — 생산 계획 환산 표를 내렸을 때 붙는 자리(보드 답 MA-FIT 줄 7 가): 두 칸 손잡이는 붙박이 줄, 머리 줄은 서버 글(table.layout head)로 칸마다 다시 세워 읽기 도구에는 숨기고 그 칸 가로 자리를 따르며, 표가 제자리일 때는 숨는다(스크롤 연동을 아는 브라우저에서만 보임) · 옛 응답은 그림 머리만.
+// Purpose: 시험 — 생산 계획 환산 표를 내렸을 때 붙는 자리(보드 답 MA-FIT 줄 7 가): 두 칸 손잡이는 붙박이 줄, 머리 줄은 서버 글(table.layout head)로 칸마다 다시 세워 읽기 도구에는 숨기고 글은 서버 기준선(그림 머리 글자와 같은 셈)에 놓으며 그 칸 가로 자리를 따르며, 표가 제자리일 때는 숨는다(스크롤 연동을 아는 브라우저에서만 보임) · 옛 응답은 그림 머리만.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SplitTable, type Layout } from './ConversionTab.tsx'
@@ -39,6 +39,31 @@ describe('생산 계획 환산 표 붙는 머리 줄', () => {
     expect(cells.map((cell) => cell.hasAttribute('data-strong'))).toEqual([false, false, true, false])
     const monthStrip = months.querySelector('.capa-split-head-strip') as HTMLElement
     expect([monthStrip.style.gridTemplateColumns, monthStrip.style.width]).toEqual(['repeat(4, 100px)', '400px'])
+  })
+
+  it('서버가 글 기준선을 주면 글을 그 기준선(표 위끝에서 px — 그림 머리 글자와 같은 셈)에 놓는다 · 없으면 칸 가운데 글', () => {
+    const view = render(<SplitTable labels={null} months={null} layout={{ ...LAYOUT, head: { ...LAYOUT.head!, baseline: 23.12 } }} name="환산" />)
+    const months = view.container.querySelector('[data-key=conversion_volume_stuck_head_months]') as HTMLElement
+    const texts = [...months.querySelectorAll('.capa-split-head-cell > svg.capa-split-head-text > text')]
+    expect(texts.map((text) => [text.textContent, text.getAttribute('y'), text.getAttribute('x'), text.getAttribute('text-anchor')])).toEqual([
+      ['26.11', '23.12', '50%', 'middle'],
+      ['26.12', '23.12', '50%', 'middle'],
+      ['27.01', '23.12', '50%', 'middle'],
+      ['27.02', '23.12', '50%', 'middle'],
+    ])
+    expect(months.querySelector('svg.capa-split-head-text')?.getAttribute('height')).toBe('30')
+    const label = view.container.querySelector('[data-key=conversion_volume_stuck_head_labels] .capa-split-head-cell text') as SVGTextElement
+    expect([label.textContent, label.getAttribute('y')]).toEqual(['양산', '23.12'])
+    // 그림은 머리 줄 위끝(위 테두리 바깥)부터 잡는다 — 표 위끝에서 잰 기준선이 그대로 맞게.
+    const svg = rule('.capa-split-head-text')
+    expect(svg).toContain('position: absolute;')
+    expect(svg).toContain('top: calc(-1 * var(--capa-split-head-inset, var(--capa-outer-border-width)));')
+    // 그린 위 테두리 굵기(칸 위끝 − 머리 줄 위끝)를 재어 적는다.
+    expect(months.style.getPropertyValue('--capa-split-head-inset')).toMatch(/px$/)
+    expect(rule('.capa-split-head-text text')).toContain('fill: currentColor;')
+    cleanup()
+    const plain = render(<SplitTable labels={null} months={null} layout={LAYOUT} name="환산" />)
+    expect(plain.container.querySelector('.capa-split-head-text')).toBeNull()
   })
 
   it('다시 세운 머리 줄은 그 칸 가로 자리를 따른다(분류 칸 · 달 칸 따로)', () => {

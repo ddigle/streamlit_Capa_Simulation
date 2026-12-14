@@ -640,6 +640,11 @@ class SplitTable:
 # 월 표 머리 글 크기 — `build_split_table_figures` 의 머리 글자 trace 와 같은 값.
 SPLIT_HEAD_FONT_PX: Final = 14
 
+# 그림 머리 글자 trace(scatter · `middle center`)는 기준선을 점보다 글자 크기의 이 배수만큼 아래에
+# 놓는다(plotly.js `textPointPosition` — 0.75em − 0.5em, 글꼴과 무관). `plotly_layout.table_text_y`
+# 설명과 같은 값.
+SCATTER_TEXT_BASELINE_EM: Final = 0.25
+
 
 def sized_table_spec(
     figure: Any, *, row_count: int, row_px: float, header_px: float
@@ -700,6 +705,7 @@ def split_table(done: Conversion) -> SplitTable | None:
         month_label,
         quarter_key,
     )
+    from capa_simulation.components.plotly_layout import table_text_y
 
     data = done.monthly
     classification = done.classification
@@ -759,6 +765,14 @@ def split_table(done: Conversion) -> SplitTable | None:
             ],
             "height": step,
             "font": SPLIT_HEAD_FONT_PX,
+            # 머리 글 기준선(표 위끝에서 px) — 그림 머리 글자 점(`build_split_table_figures` 의
+            # header_y)과 같은 셈 + 기준선 몫. 화면은 글을 이 기준선에 놓아 글꼴과 상관없이 그림
+            # 머리 글과 같은 높이에 선다(가운데 맞춤은 글꼴 어센트를 따라 2 ~ 3px 어긋났다).
+            "baseline": round(
+                table_text_y(0, SPLIT_HEAD_FONT_PX, markup=True)
+                + SCATTER_TEXT_BASELINE_EM * SPLIT_HEAD_FONT_PX,
+                3,
+            ),
         },
     )
 
