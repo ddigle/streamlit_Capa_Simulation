@@ -76,6 +76,15 @@ describe('읽기 표 머리 줄 페이지 붙임', () => {
     expect(bar.getAttribute('data-key')).toBe('demo_page_scrollbar')
     expect(wide.classList.contains('capa-hscroll-target')).toBe(true)
     expect(wide.style.getPropertyValue('--capa-pagehead-inset')).toBe('10px')
+    // 붙은 손잡이 위 세로 휠은 막지 않아 페이지가 계속 내려가고(휠 갇힘 — UI-PRF-03), 가로 휠은 손잡이가 받아 표를 옮긴다.
+    const track = bar.querySelector('[role=scrollbar]') as HTMLElement
+    const vertical = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 })
+    track.dispatchEvent(vertical)
+    expect(vertical.defaultPrevented).toBe(false)
+    const sideways = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: 120 })
+    track.dispatchEvent(sideways)
+    expect(sideways.defaultPrevented).toBe(true)
+    expect(wide.scrollLeft).toBe(120)
     cleanup()
     // 높이 상한 표는 넘쳐도 손잡이를 세우지 않는다(제 그릇 바닥 막대 그대로).
     expect(box(300, true, true).parentElement?.querySelector('.capa-hscroll')).toBeNull()

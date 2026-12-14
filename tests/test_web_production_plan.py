@@ -895,20 +895,34 @@ def test_the_conversion_head_is_the_figure_header_text() -> None:
     split = view.split_table(done)
     assert split is not None
     head = split.head
-
-    def drawn(spec: dict[str, Any]) -> tuple[list[str], int]:
-        trace = spec["data"][1]
-        texts = [
-            text.removeprefix("<b>").removesuffix("</b>").replace(chr(0xA0), " ")
-            for text in trace["text"]
-        ]
-        return texts, trace["textfont"]["size"]
-
-    assert drawn(split.labels) == (head["labels"], head["font"])
-    assert drawn(split.months) == (head["months"], head["font"])
+    assert _drawn_head(split.labels) == (head["labels"], head["font"])
+    assert _drawn_head(split.months) == (head["months"], head["font"])
     assert head["height"] == row_steps()["regular"]
     assert head["strong"] == []
     assert view.split_table(_conversion_across_quarters()).head["strong"] == [1]  # type: ignore[union-attr]
+
+
+def _drawn_head(spec: dict[str, Any]) -> tuple[list[str], int]:
+    """월 표 그림의 머리 글자 trace(둘째 trace) 글(굵게 · 줄바꿈 없는 공백을 뺀 맨 글)과 글 크기."""
+    trace = spec["data"][1]
+    texts = [
+        text.removeprefix("<b>").removesuffix("</b>").replace(chr(0xA0), " ")
+        for text in trace["text"]
+    ]
+    return texts, trace["textfont"]["size"]
+
+
+def test_the_served_conversion_layout_carries_the_figure_head_text(host: Any) -> None:
+    """환산 답의 table.layout 덩이는 머리 줄 글(head)을 싣고, 그 글 · 글 크기는 같은 답에 실은 두
+    그림의 머리 글자 trace 그대로다 — 덩이에서 빠지면 화면은 말없이 그림 머리만으로 돌아간다."""
+    status, body = _get(host, "/api/v1/views/load-conversion")
+    assert status == 200
+    blocks = body["data"]["blocks"]
+    head = blocks["load_conversion/table.layout"]["head"]
+    assert head["labels"] and head["months"]
+    assert _drawn_head(blocks["load_conversion/table.labels"]) == (head["labels"], head["font"])
+    assert _drawn_head(blocks["load_conversion/table.months"]) == (head["months"], head["font"])
+    assert len(head["months"]) == blocks["load_conversion/table.layout"]["month_count"]
 
 
 def _conversion_across_quarters() -> Any:
