@@ -656,9 +656,10 @@
   box-shadow: none;
 }
 /* 모듈 상태 팝오버 몸 — 12칸 표의 까닭 칸이 넓게 서게 넓히되 펼친 사이드바를 덮지 않게 창 폭에서 뺀다(지금
-   module_status.CONTENT_WIDTH = min(64rem, calc(100vw - 27rem)) · rem 14px). 좁은 창에서는 보통 팝오버 폭으로 물러선다. */
+   module_status.CONTENT_WIDTH = min(64rem, calc(100vw - 27rem)) · rem 14px — 27rem 378 = 사이드바 폭 300 + 78). 좁은 창에서는 보통 팝오버 폭으로
+   물러선다. */
 .adm-popover-body[data-wide] {
-  width: max(min(896px, calc(100vw - 378px)), min(420px, calc(100vw - 32px)));
+  width: max(min(896px, calc(100vw - var(--shell-sidebar-width) - 78px)), min(420px, calc(100vw - 32px)));
   max-width: calc(100vw - 28px);
   padding: 12px;
   border-color: var(--st-border-color);

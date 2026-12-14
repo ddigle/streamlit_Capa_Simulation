@@ -1,4 +1,4 @@
-// Purpose: 시험 — Admin Proc Rename · 표시순서 틀이 지금 앱 잰 값 그대로다(폼 상자 13px · 저장 줄 막대 자리 120 / 20rem + 120 · CSV · Excel 칸 차례와 자리 · 범위 고르기 240 · 칸 높이 35 · 팝오버 몸 280 — 12차 a25 · a26 · c03 · c04 · b77 · b85).
+// Purpose: 시험 — Admin Proc Rename · 표시순서 틀이 지금 앱 잰 값 그대로다(폼 상자 13px · 저장 줄 막대 자리 120 / 20rem + 120 · CSV · Excel 칸 차례와 자리 · 범위 고르기 240 · 칸 높이 35 · 팝오버 몸 280 · 넓은 팝오버는 사이드바 폭 이름에서 뺌 — 12차 a25 · a26 · c03 · c04 · b77 · b85).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -85,6 +85,9 @@ describe('Admin Proc Rename · 표시순서 틀 — 지금 st.form · ACTION_ROW
     expect(rule('.adm-popover-body').width).toBe('280px')
     expect(rule('.adm-popover-body').padding).toBe('calc(1.5rem - var(--capa-bar-outline-width))')
     expect(rule('.adm-popover-body[data-wide]').padding).toBe('12px')
+    // 넓은 팝오버는 펼친 사이드바를 덮지 않게 사이드바 폭 이름에서 뺀다(지금 300 + 78 = 27rem 378 — iX 테마 층 사이드바 272 를 따른다, 검토 R8).
+    expect(rule('.adm-popover-body[data-wide]').width).toBe('max(min(896px, calc(100vw - var(--shell-sidebar-width) - 78px)), min(420px, calc(100vw - 32px)))')
+    expect(/--shell-sidebar-width:\s*([^;]+);/.exec(fs.readFileSync(`${here.slice(0, here.lastIndexOf('/screens/'))}/styles/shell.css`, 'utf8'))?.[1]?.trim()).toBe('300px')
     // 꺼진 단추 — 지금 Streamlit 꺼진 단추(바탕 없음 · 테두리 색 테 · 글자색 40% · 흐림 없음).
     expect(rule(".adm-button[data-kind='primary']:disabled").background).toBe('transparent')
     expect(rule(".adm-button[data-kind='primary']:disabled").color).toBe('color-mix(in srgb, var(--st-text-color) 40%, transparent)')
