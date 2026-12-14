@@ -147,8 +147,11 @@
 .shk-cum-route-from {
   flex: 0 1000 auto;
 }
+/* 목표 글은 줄지 않는다 — 모자란 폭은 「첫 기록」 이 다 먹는다(줄임 몫을 나눠 받으면 소수 픽셀이 모자라 목표 주차가 말줄임으로 잘림).
+   경로 칸이 목표 글보다 좁을 때만 칸 폭에서 말줄임. */
 .shk-cum-route-goal {
-  flex: 0 1 auto;
+  flex: none;
+  max-width: 100%;
 }
 @container (max-width: 220px) {
   .shk-cum-route-from {
