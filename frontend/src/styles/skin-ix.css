@@ -73,11 +73,12 @@
      사용자가 정한 값(상단 띠 14 · 조건 줄 8.4 · 저장 줄 → 표 14 · HOME 10 / 24 · 팝업 안쪽 14)은 그대로다 — 이 이름을 읽던 저장 줄 → 다음 칸
      자리(가용설비 Preference 저장 줄 → 표 · Space 저장 줄 → 도면)는 그 화면 칸에 1rem 으로 못박는다. */
   --capa-block-gap: var(--t-gap-block);
-  /* 치수 — 옆 판(보드 MA-NUM ③ 가): 상한은 본문의 50%(760 까지 — 하한 · 처음 폭 그대로 · 시나리오 목록 두 칸 오른쪽도 50%), 공용 옆 판 안 여백
-     위 8 · 좌우 12 · 아래 16. */
+  /* 치수 — 옆 판(보드 MA-NUM ③ 가): 상한은 본문의 50%(760 까지 — 하한 · 처음 폭 그대로 · 시나리오 목록 두 칸 오른쪽도 50% · 760 까지), 공용 옆 판
+     안 여백 위 8 · 좌우 12 · 아래 16. */
   --capa-side-max-share: var(--t-side-max-share);
   --capa-side-pad: var(--t-side-pad);
   --capa-split-right-max: var(--t-side-max-share);
+  --capa-split-right-cap: var(--t-side-max-w);
   /* 치수 — 팝업 폭 단계(보드 MA-NUM ④ 가): 480 · 720 · 1120(아주 큰 것은 창 폭 95% — 공용 팝업 full). 팝업 안쪽 14 는 그대로. 손 팝업 small 꼴
      (지금 500)도 sm 480. */
   --capa-dialog-w-small: var(--t-dialog-w-sm);

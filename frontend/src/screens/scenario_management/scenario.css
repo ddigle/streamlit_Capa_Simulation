@@ -97,8 +97,10 @@
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
 }
+/* 오른쪽 칸 폭(칸 폭 − 왼쪽 − 칸막이 24)은 상한 폭(--capa-split-right-cap — 틀 창 폭이라 지금 상한 없음, iX 760)을 넘지 않는다 — 넓은 창에서
+   기억 몫보다 왼쪽이 넓어진다(끌기 · ← → 하한은 ListManagement leftFloorAt 이 같은 셈). */
 .smg-left {
-  flex: 0 0 calc(var(--smg-left) - 12px);
+  flex: 0 0 max(calc(var(--smg-left) - 12px), calc(100% - 24px - var(--capa-split-right-cap)));
   min-width: 0;
 }
 .smg-split[data-collapsed] .smg-left {

@@ -107,6 +107,7 @@
     "--t-dialog-w-lg": "1120px",
     "--t-dialog-w-full": "95vw",
     "--t-side-max-share": "0.5",
+    "--t-side-max-w": "760px",
     "--t-side-pad": "8px 12px 16px",
     "--t-dialog-head-divider-w": "0px",
     "--t-dialog-foot-divider-w": "0px",

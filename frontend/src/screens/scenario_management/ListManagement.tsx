@@ -31,6 +31,25 @@ export function leftFloor(node: Element | null): number {
   return value > 0 && value <= 0.75 ? 1 - value : 0.25
 }
 
+/** 오른쪽 칸 상한 폭(px) — 틀 이름 --capa-split-right-cap(틀 shell.css 에 창 폭 — 상한 없음, 테마 층 iX 760px · 보드 MA-NUM ③ 가). px 가 아니면 없음. */
+export function rightCapPx(node: Element | null): number | null {
+  if (!node || typeof getComputedStyle !== 'function') return null
+  const found = /^(\d+(?:\.\d+)?)px$/.exec(getComputedStyle(node).getPropertyValue('--capa-split-right-cap').trim())
+  return found ? Number(found[1]) : null
+}
+
+/** 지금 폭의 틀에서 왼쪽 몫 하한 — 몫 하한(leftFloor)과 오른쪽 칸이 상한 폭을 넘지 않는 몫 가운데 큰 값(0.75 까지). 오른쪽 칸 =
+ *  칸 폭 × (1 − 몫) − 12(왼쪽 칸은 몫 − 12px, 칸막이 24) — scenario.css .smg-left 의 max() 와 같은 셈. */
+export function leftFloorAt(node: HTMLElement | null): number {
+  const floor = leftFloor(node)
+  const cap = rightCapPx(node)
+  if (!node || cap === null) return floor
+  const style = getComputedStyle(node)
+  const width = node.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0)
+  if (!(width > 0)) return floor
+  return Math.min(0.75, Math.max(floor, 1 - (cap + 12) / width))
+}
+
 function readShare(): number {
   try {
     const value = Number(window.localStorage.getItem(SPLIT_KEY))
@@ -93,7 +112,7 @@ export function ListManagement(props: {
     if (!box) return
     event.currentTarget.setPointerCapture(event.pointerId)
     const onMove = (moveEvent: PointerEvent) => {
-      const next = Math.min(0.75, Math.max(leftFloor(frame.current), (moveEvent.clientX - box.left) / box.width))
+      const next = Math.min(0.75, Math.max(leftFloorAt(frame.current), (moveEvent.clientX - box.left) / box.width))
       setShare(next)
     }
     const onUp = () => {
@@ -152,8 +171,11 @@ export function ListManagement(props: {
           aria-label="칸막이 — 끌거나 ← → 로 폭 바꾸기"
           onPointerDown={startDrag}
           onKeyDown={(event) => {
-            if (event.key === 'ArrowLeft') setShare(Math.max(floor, leftShare - 0.02))
-            if (event.key === 'ArrowRight') setShare(Math.min(0.75, leftShare + 0.02))
+            // 그려진 몫(상한 폭 하한까지) 에서 한 걸음 — 보이지 않는 걸음이 없게.
+            const low = leftFloorAt(frame.current)
+            const at = Math.max(low, leftShare)
+            if (event.key === 'ArrowLeft') setShare(Math.max(low, at - 0.02))
+            if (event.key === 'ArrowRight') setShare(Math.min(0.75, at + 0.02))
           }}
         />
         <button

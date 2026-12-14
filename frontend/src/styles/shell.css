@@ -17,8 +17,9 @@
   /* 옆 판(ui/SidePane · 설비 마스터 두 칸 틀) — 오른쪽 칸 상한 몫(본문 폭에 곱함 · 760px 까지)과 공용 옆 판 안 여백. */
   --capa-side-max-share: 0.6;
   --capa-side-pad: 0 0 0 12px;
-  /* 시나리오 목록 두 칸 — 오른쪽 칸 상한 몫(왼쪽 몫 하한 = 1 − 이 값, 지금 0.75). */
+  /* 시나리오 목록 두 칸 — 오른쪽 칸 상한 몫(왼쪽 몫 하한 = 1 − 이 값, 지금 0.75)과 상한 폭(지금 없음 — 창 폭). */
   --capa-split-right-max: 0.75;
+  --capa-split-right-cap: 100vw;
   /* 팝업 폭 단계 — 지금 st.dialog 잰 값(small · medium · large — 좁은 창 양옆은 부르는 자리 몫). */
   --capa-dialog-w-small: 437.5px;
   --capa-dialog-w-medium: 750px;
