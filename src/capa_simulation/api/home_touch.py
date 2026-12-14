@@ -923,6 +923,8 @@ LOB_GAP_HEADROOM: Final = 1.35
 LOB_GAP_MIN_PEAK: Final = 1.0
 LOB_GAP_ZERO_WIDTH_PX: Final = 1.5
 LOB_GAP_LABEL_TEXT: Final = "100%"
+# 0 선 위 보이지 않는 누름 점 지름(px — 막대 폭 70 안).
+LOB_GAP_HIT_PX: Final = 24
 # 라벨 칸 LOB 행 제목(그림 함수 주석 글 — `<b>…</b>` 안).
 LOB_TITLE: Final = "생산계획 LOB"
 # 걷은 B/N 막대 풍선의 Capa 자리(그림 함수 `hovertemplate` — y 가 Capa 였다).
@@ -1003,7 +1005,11 @@ def _gap_pieces(
     labels: Sequence[str],
     rates: Mapping[str, tuple[float | None, float | None]],
 ) -> Spec:
-    """보정 증감 조각 → 과부족 축의 보정 전 → 후 조각(같은 색 · customdata · 풍선 — 자리만)."""
+    """보정 증감 조각 → 과부족 축의 보정 전 → 후 조각(같은 색 · customdata · 풍선 — 자리만).
+
+    보정 전 · 뒤가 100% 같은 쪽이면 둘 사이(지금 LOB 의 증감 조각과 같은 자리 뜻). 보정이 100% 를
+    넘나들면(보정 전 넘침 → 뒤 모자람, 또는 반대) 둘 사이 조각이 보정 뒤 막대를 통째로 덮어 판정
+    색이 사라지므로 0 선 건너편 보정 전 몫(0 ~ 보정 전)만 둔다."""
     bottoms: list[float] = []
     heights: list[float] = []
     for place in home_marks._values(trace.get("x")):
@@ -1013,9 +1019,41 @@ def _gap_pieces(
             bottoms.append(0.0)
             heights.append(0.0)
             continue
-        bottoms.append(min(now, before))
-        heights.append(abs(now - before))
+        low, high = sorted((0.0, before) if now * before < 0 else (now, before))
+        bottoms.append(low)
+        heights.append(high - low)
     return {**trace, "base": bottoms, "y": heights}
+
+
+def _gap_hits(bars: Sequence[Mapping[str, Any]]) -> Spec | None:
+    """달마다 0 선 위 보이지 않는 점 — 과부족 막대와 같은 이동 정보(customdata) · 풍선. 100% 에
+    가까운 달은 막대 높이가 거의 0 이라 누를 자리가 없다(확보 현황 보기는 그 달 막대를 누름 —
+    지금 그림 함수의 Density 점이 같은 이동 정보를 싣는 것과 같은 길)."""
+    from capa_simulation.design import tokens
+
+    places: list[Any] = []
+    customs: list[Any] = []
+    texts: list[Any] = []
+    for bar in bars:
+        places.extend(home_marks._values(bar.get("x")))
+        customs.extend(bar.get("customdata") or [])
+        texts.extend(bar.get("hovertext") or [])
+    if not places:
+        return None
+    return {
+        "type": "scatter",
+        "mode": "markers",
+        "x": places,
+        "y": [0] * len(places),
+        "customdata": customs,
+        "hovertext": texts,
+        "hovertemplate": bars[0].get("hovertemplate"),
+        "marker": {"color": tokens.TRANSPARENT, "size": LOB_GAP_HIT_PX},
+        "cliponaxis": False,
+        "showlegend": False,
+        "xaxis": "x",
+        "yaxis": "y",
+    }
 
 
 def _gap_ring(
@@ -1035,7 +1073,8 @@ def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
     꺾은선 둘)를 걷고 그 자리에 과부족 막대 · 증감 조각 · 테를 넣는다(역할로 찾음 — B/N 막대
     이름 그대로라 겹층 재료 `marks` 가 이 막대에서 칸 자리 · 이동 정보를 읽는다).
 
-    확보율 보정을 켰으면 보정 전 → 후 조각을 지금 LOB 와 같은 증감 색 · 같은 꼴로 둔다. y 축
+    확보율 보정을 켰으면 보정 전 → 후 조각을 지금 LOB 와 같은 증감 색 · 같은 꼴로 둔다. 달마다
+    0 선 위에 보이지 않는 누름 점(같은 이동 정보 · 풍선)을 둔다(100% 에 가까운 달). y 축
     범위는 ±`lob_gap_span`, 달 칸 구간마다 0 선(흐린 글자색 1.5px)을 긋고 그 높이(그림 위 끝
     px)를 `ctx.notes["lob.zero_px"]` 에 남긴다. 범위 밖 막대는 LOB 칸 끝에서 잘린다(잘린 막대는
     풍선이 실제 값). Top 5 · 도넛 · 표는 그대로다. 기본 보기 · B/N 막대가 없는 그림은 손대지
@@ -1049,10 +1088,13 @@ def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
     data = list(spec.get("data") or [])
     rates = _lob_rates(ctx)
     labels = [str(label) for label in ctx.done.month_labels]
+    bars = [_gap_bar(data[index]) for index in found["lob_bar"]]
+    hits = _gap_hits(bars)
     drawn = [
-        *(_gap_bar(data[index]) for index in found["lob_bar"]),
+        *bars,
         *(_gap_pieces(data[index], labels, rates) for index in found["lob_delta"]),
         *(_gap_ring(data[index], labels, rates) for index in found["lob_ring"]),
+        *([] if hits is None else [hits]),
     ]
     removed = {
         index

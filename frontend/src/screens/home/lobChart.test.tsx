@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createHomeStore, HOME_TOGGLE_DEFAULTS } from '../../state/home.ts'
-import { homeSearch, homeViewKey, type HomeView } from './api.ts'
+import { homeSearch, homeViewKey, summaryHref, type HomeView } from './api.ts'
 import { LobChartSwitch, type LobChartBlock } from './LobChartSwitch.tsx'
 import { slotsL1 } from './slotsL1.tsx'
 import type { SlotContext } from './slots.tsx'
@@ -54,6 +54,11 @@ describe('생산계획 LOB 보기 고르기', () => {
     const after = homeViewKey(SOURCE, { ...VIEW, lobChart: store.getState().lobChart })
     expect(after).not.toEqual(before)
     expect(after.at(-1)).toBe('gap')
+  })
+
+  it('요약 엑셀 주소는 그림 보기를 싣지 않는다(보기를 바꿔도 지은 「요약 엑셀」 이 그대로)', () => {
+    expect(summaryHref(SOURCE, { ...VIEW, lobChart: 'gap' })).toBe(summaryHref(SOURCE, { ...VIEW, lobChart: 'cover' }))
+    expect(summaryHref(SOURCE, { ...VIEW, lobChart: 'gap' })).not.toContain('lob_chart')
   })
 
   it('리비전을 불러와도(resetForScenario) 보기는 남는다 — 보는 꼴이지 계산 조건이 아니다', () => {

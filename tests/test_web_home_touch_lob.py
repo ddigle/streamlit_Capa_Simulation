@@ -50,6 +50,7 @@ from home_touch_support import (
 
 from capa_simulation.api import home_marks, home_touch
 from capa_simulation.api.home_touch import Touch, TouchContext
+from capa_simulation.design import tokens
 from capa_simulation.design.tokens import palette_value
 from capa_simulation.services.securement_threshold import judgment_boundary
 
@@ -355,7 +356,9 @@ def test_gap_axis_is_one_symmetric_span_and_the_lines_are_gone(
     assert gap["layout"]["yaxis"]["range"] == pytest.approx([-span, span])
     found = _roles(gap)
     assert found["density_line"] == [] and found["density_before_line"] == []
-    assert not [trace for trace in gap["data"] if trace.get("type") == "scatter"]
+    # 꺾은선은 없고 점 trace 는 0 선 위 보이지 않는 누름 점 하나뿐이다.
+    [hits] = [trace for trace in gap["data"] if trace.get("type") == "scatter"]
+    assert hits["mode"] == "markers" and set(plain_values(hits["y"])) == {0}
     zero = [
         shape
         for shape in gap["layout"]["shapes"]
@@ -391,11 +394,20 @@ def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
     )
     for key in ("x", "marker", "customdata", "hovertemplate", "width"):
         assert new[key] == old[key], key
+    crossed = 0
     for place, bottom, height in zip(new["x"], new["base"], new["y"], strict=True):
         row = frame.loc[labels[round(place)]]
         now, prior = (row["확보율"] - 1) * 100, (row["기준 확보율"] - 1) * 100
-        assert bottom == pytest.approx(min(now, prior))
-        assert height == pytest.approx(abs(now - prior))
+        if now * prior < 0:
+            # 100% 를 넘나든 보정 — 조각은 0 선 건너편 보정 전 몫만(보정 뒤 막대 판정 색을
+            # 덮지 않음).
+            crossed += 1
+            assert (bottom, bottom + height) == pytest.approx(tuple(sorted((0.0, prior))))
+        else:
+            assert bottom == pytest.approx(min(now, prior))
+            assert height == pytest.approx(abs(now - prior))
+    # 장면은 첫 계산 달 B/N 을 80% 로 내림 — 보정 전 넘침 → 뒤 모자람.
+    assert crossed >= 1
     [ring] = (gap["data"][i] for i in after["lob_ring"])
     [old_ring] = (cover["data"][i] for i in before["lob_ring"])
     assert ring["x"] == old_ring["x"] and ring["marker"] == old_ring["marker"]
@@ -415,7 +427,7 @@ def test_gap_changes_only_the_lob_traces_axis_range_and_zero_lines(
     for name in cover:
         paths = changed_paths(cover[name], gap[name])
         allowed = {
-            "lob.months": ["data", "data[*]", "layout.yaxis.range*", "layout.shapes"],
+            "lob.months": ["data", "data[*]*", "layout.yaxis.range*", "layout.shapes"],
             "lob.labels": ["layout.annotations"],
         }
         assert not outside(paths, allowed.get(name, [])), (name, paths)
@@ -425,7 +437,12 @@ def test_gap_changes_only_the_lob_traces_axis_range_and_zero_lines(
     def keep(spec: Mapping[str, Any]) -> list[Any]:
         found = _roles(spec)
         gone = {index for role in lob_roles for index in found[role]}
-        return [trace for index, trace in enumerate(spec["data"]) if index not in gone]
+        # 과부족 보기의 0 선 누름 점(역할 밖 점 trace)도 LOB 몫이다.
+        return [
+            trace
+            for index, trace in enumerate(spec["data"])
+            if index not in gone and trace.get("type") != "scatter"
+        ]
 
     assert keep(months_gap) == keep(months_cover)
     shapes_cover = months_cover["layout"]["shapes"]
@@ -882,3 +899,20 @@ def test_no_marks_means_no_legend_block() -> None:
             {"verdict": "shortage", "label": "부족", "count": 0},
         ]
     }
+
+
+def test_gap_hit_points_carry_the_bar_link_and_balloon_on_the_zero_line(seeded: Seeded) -> None:
+    """과부족 보기 — 100% 에 가까운 달은 막대 높이가 거의 0 이라 0 선 위 보이지 않는 점이 그 달
+    막대와 같은 이동 정보 · 풍선을 싣는다(누르면 같은 공정 · 달 상세)."""
+    gap = home_specs(seeded.scene.app, _gap_query(seeded, "execution"))["lob.months"]
+    bars = [gap["data"][index] for index in _roles(gap)["lob_bar"]]
+    [hits] = [trace for trace in gap["data"] if trace.get("type") == "scatter"]
+    assert plain_values(hits["x"]) == [place for bar in bars for place in plain_values(bar["x"])]
+    assert hits["customdata"] == [row for bar in bars for row in bar["customdata"]]
+    assert hits["hovertext"] == [text for bar in bars for text in bar["hovertext"]]
+    assert hits["hovertemplate"] == bars[0]["hovertemplate"]
+    assert hits["marker"]["size"] == home_touch.LOB_GAP_HIT_PX
+    assert hits["marker"]["color"] == tokens.TRANSPARENT
+    assert _roles(gap)["other"] and all(
+        gap["data"][index].get("type") == "scatter" for index in _roles(gap)["other"]
+    )
