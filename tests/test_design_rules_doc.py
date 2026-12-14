@@ -4709,10 +4709,8 @@ def test_the_morning_board_joins_the_rules_in_v1_61() -> None:
     UI-NAV-05 · 새 화면 판정 색 UI-DAT-03 — MUST 라 「되도록」), 4장 iX 수치 여섯 줄은 「검수 전」
     을 걷고 권하는 값(MA-NUM), 새 줄 「좌우 여백」(MA-MARGIN) · 「구획 차례 폭」 처음 접힘(MA-RAIL),
     원칙 문서 N-5 의 필터 · 입력(MB-RESET). 6-52 는 카드마다 한 줄 · 「이 판이 답 밖에서 정한
-    것」 을 갖고, 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.60 시험에서 옮김)."""
+    것」 을 갖고, 8장 판 기록이 함께 선다(판 머리는 v1.62 시험으로 옮김)."""
     document = _text()
-    head = document.split("\n## 1. ")[0]
-    assert "판 v1.61" in head and "마지막 갱신일: 2026-12-14" in head
     rules = {rule.id: rule for rule in _rules()}
     lay05 = rules["UI-LAY-05"]
     assert "변경 칩 · VOC · 「공지」 칩 · Guide" in lay05.text
@@ -4800,8 +4798,8 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
     줄)은 받은 답(MB-CHART3 ① 이대로 · 답 밖 ㊵ 「되돌려」 0)이라 「검수 전」 이 없고, 「부품
     이름표」 줄은 HOME 라벨 칸 200 을 갖는다. 검토 고침으로 UI-DAT-03 예외에 HOME 범례 수 · Top 5
     100% 한 직선(MB-CHART1 ① ②)이 들고 UI-DAT-04 예외가 그리로 가리키며, 지었으나 확인 묶음
-    전인 4장 「상세 B/N 접는 순위」 는 「검수 전」 이다. 8장 v1.61 둘째 줄이 상한 올림과 이 시험을
-    적는다."""
+    전인 4장 「상세 B/N 접는 순위」 가 선다(「검수 전」 은 v1.62 에서 걷힘). 8장 v1.61 둘째 줄이
+    상한 올림과 이 시험을 적는다."""
     document = _text()
     rules = {rule.id: rule for rule in _rules()}
     for rule_id, phrase in V161_LANE_LINES.items():
@@ -4827,7 +4825,7 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
     assert "MB-CHART1 ① ② 가" in dat03.fields["근거"][0]
     assert "UI-DAT-03" in rules["UI-DAT-04"].fields["예외"][0]
     fold = rows["상세 B/N 접는 순위"]
-    assert "처음 1 – 10위만" in fold and "검수 전" in fold and "UI-STA-04" in fold
+    assert "처음 1 – 10위만" in fold and "UI-STA-04" in fold
     assert "4장 「상세 B/N 접는 순위」" in rules["UI-STA-04"].fields["지금 값"][0]
     history = _chapter(document, 8)
     v161 = history[history.index("- **v1.61 — 2026-12-14.**") :]
@@ -4838,3 +4836,39 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
         "tests/test_react_kit_doc.py",
     ):
         assert phrase in v161, phrase
+
+
+def test_the_chart_board_record_joins_in_v1_62() -> None:
+    """v1.62 — HOME 차트 개선 보드(2026-12-13 — 6-53)의 판 기록 절이 서고, 보드 「Capa 다음 판
+    물음」(2026-12-15) NB-HOME-KEEP 「넷 모두 이대로」 로 4장 「상세 B/N 접는 순위」 의 「검수 전」
+    이 걷힌다(NC-LIMIT ③ — 규칙집 상한 +24). 규칙 글은 v1.61 이 이미 실어 이 판은 가리키기만
+    한다(새 규칙 없음). 판 머리 · 접는 순위 단언은 v1.61 시험에서 옮김."""
+    document = _text()
+    head = document.split("\n## 1. ")[0]
+    assert "판 v1.62" in head and "마지막 갱신일: 2026-12-15" in head
+    values = _chapter(document, 4)
+    rows = {line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")}
+    fold = rows["상세 B/N 접는 순위"]
+    assert "처음 1 – 10위만" in fold and "확인 묶음 이대로" in fold and "검수 전" not in fold
+    board = _logged_board(53)
+    for card in (
+        "home-sum",
+        "home-head",
+        "home-status",
+        "home-table",
+        "home-lob",
+        "home-top5",
+        "home-share",
+        "home-plan",
+        "home-key",
+        "home-bn",
+        "home-cmp",
+        "home-frame",
+    ):
+        assert f"\n- {card} · " in board, card
+    assert "재어 짓지 않음" in board and "이 판이 답 밖에서 정한 것" in board
+    assert "**넷 모두 이대로**" in board and "(답 자리)" not in board
+    history = _chapter(document, 8)
+    v162 = history[history.index("- **v1.62 — 2026-12-15.**") :]
+    for phrase in ("6-53", "189,836 → 189,860", "test_the_chart_board_record_joins_in_v1_62"):
+        assert phrase in v162, phrase
