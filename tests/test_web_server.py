@@ -453,28 +453,26 @@ def test_a_failed_migration_refuses_the_start_with_a_readable_line(
     assert line in capsys.readouterr().err
 
 
-# 런북 7장이 새 화면 사본 서버를 띄우는 펜스의 자리 — (시작 글, 끝 글). 앞에서부터 처음 있는
-# 것을 쓴다. 7장은 배포마다 새로 쓰므로 그 판의 7장이 그 펜스를 싣지 않으면 건너뛴다.
-COPY_LAUNCH_PLACES = (
-    ("**새 화면 사본 서버 띄우기**", "\n1) **"),
-    ("② **사내 PC 사본 미리 써 보기 — L1**", "③ **지문 대조 — L2**"),
-)
+# 런북 7장이 새 화면 사본 서버를 띄우는 펜스의 머리 — 런북 6-2 「새 화면 판 · 지문 도구」 가 정한다.
+# 7장은 배포마다 새로 쓰므로 그 판의 7장이 그 머리 · 펜스를 싣지 않으면 건너뛴다.
+COPY_LAUNCH_PLACE = "**새 화면 사본 서버 띄우기**"
 
 
 def _runbook_copy_launch_fence() -> list[str]:
-    """런북 7장 새 화면 사본 서버 펜스의 줄 — 그 판의 7장에 없으면 건너뛴다."""
+    """런북 7장 새 화면 사본 서버 펜스의 줄 — 그 판의 7장에 없으면 건너뛴다(6-2 는 머리 이름만
+    부르므로 7장 안에서만 찾는다)."""
     text = RUNBOOK.read_text(encoding="utf-8")
-    for start, end in COPY_LAUNCH_PLACES:
-        if start in text:
-            return _runbook_fence(start, end)
-    pytest.skip("이번 7장은 새 화면 사본 서버를 띄우지 않는다")
+    seven = text.split("\n## 7. ", 1)[1].split("\n## 8. ", 1)[0]
+    if COPY_LAUNCH_PLACE not in seven:
+        pytest.skip("이번 7장은 새 화면 사본 서버를 띄우지 않는다")
+    return _runbook_fence(seven, COPY_LAUNCH_PLACE)
 
 
-def _runbook_fence(start: str, end: str) -> list[str]:
-    """런북의 그 절(시작 글 ~ 끝 글) 첫 PowerShell 펜스의 줄(빈 줄 뺌)."""
-    text = RUNBOOK.read_text(encoding="utf-8")
+def _runbook_fence(text: str, start: str) -> list[str]:
+    """글의 그 머리 뒤 다음 절 머리(`###` · `####`) 앞까지 첫 PowerShell 펜스의 줄(빈 줄 뺌)."""
     begin = text.index(start)
-    part = text[begin : text.index(end, begin)]
+    ends = [at for at in (text.find("\n### ", begin), text.find("\n#### ", begin)) if at > 0]
+    part = text[begin : min(ends, default=len(text))]
     fence = part.split("```powershell\n", 1)[1].split("```", 1)[0]
     return [line.strip() for line in fence.splitlines() if line.strip()]
 
