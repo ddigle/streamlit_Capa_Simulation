@@ -377,10 +377,11 @@
   flex: 1 1 0;
   min-width: 8rem;
 }
-/* 지금 st.text_input 상자는 35px(두 앱 잰 값 — 저장 줄 높이 35). */
+/* 지금 st.text_input 상자는 35px(두 앱 잰 값 — 저장 줄 높이 35) — 같은 줄 단추와 한 높이 이름(--st-min-element-height — 틀 2.5rem = 35)을
+   읽어 테마 층이 단추 높이 단계를 바꿔도 줄 높이가 섞이지 않는다. */
 .eq-pref-field .stl-input {
-  min-height: 35px;
-  height: 35px;
+  min-height: var(--st-min-element-height);
+  height: var(--st-min-element-height);
 }
 /* 잠김 표지 — 지금 st.caption(":material/lock: …", help=까닭): 아이콘 · 글 · ⓘ 한 줄. */
 .eq-lock-mark {
