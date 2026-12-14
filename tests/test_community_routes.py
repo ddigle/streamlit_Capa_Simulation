@@ -8,7 +8,7 @@
 - 꺼짐(개발): 출처(Origin == Host)를 허브가 직접 본다. 쓰기는 탭 표지(`WriteMarkGate`)도 지난다.
 - 켜짐(`web_sso_support.plugged` · `start_operational`): 로그인 없는 http 401 · ws 받기 전 닫힘 ·
   탭 표지 없는 POST 403, 열람 등급도 들어온다. loginid 는 어느 답에도 없다. ws 말 차례 · refuse
-  4001 · moved 4002.
+  4001 · moved 4002. 허브가 말 없는 ws 를 닫아도(1008) 세션이 살아 있으면 상태 창구는 200 이다.
 - 거듭 묻는 경로(상태 · 폴링)는 「화면 응답」 부하 표본에 들지 않는다.
 
 이 창구는 창구 묶음(`api_app`) 밖이라 등급 그물(`test_web_route_grade_net`)이 훑지 않는다 — 등급
@@ -266,6 +266,33 @@ def test_on_mode_polling_adds_no_sso_event_per_request(gated: tuple[Any, Any]) -
         assert _post(served, C.SYNC_PATH, body, api_headers(cookie)).status == 200
         http(served, "GET", C.STATUS_PATH, headers=api_headers(cookie))
     assert len(runtime.recent_events()) == before
+
+
+def test_on_mode_a_silent_socket_is_closed_but_the_login_stands(
+    gated: tuple[Any, Any], clock: Clock
+) -> None:
+    """얼었다 깨어난 탭 — 허브가 말 없는 ws 를 닫아도(1008) 세션이 살아 있으면 손님이 다시 묻는 상태
+    창구가 200 이다(손님 통로는 그 답으로 로그인 끝이 아니라 다시 붙기로 간다). 문지기는 그 닫힘을
+    세션 끝 사건으로 적지 않는다."""
+    served, cfg = gated
+    cookie = session_cookie(cfg, GRADE_ACCOUNTS[grades.EDITOR])
+    before = [event.event for event in runtime.recent_events()]
+
+    async def scene() -> None:
+        guest = await Guest(served, C.SOCKET_PATH, _socket_headers(cookie)).connect()
+        await guest.say({"t": "join", "name": "감자", "fellback": False})
+        assert guest.last("welcome")["me"]["name"] == "감자"
+        clock.advance(C.SILENT_SECONDS + 1)
+        C.current().tick()
+        await settle()
+        assert guest.closed == C.CLOSE_POLICY
+        await guest.stop()
+
+    run(scene)
+    status = http(served, "GET", C.STATUS_PATH, headers=api_headers(cookie))
+    assert status.status == 200 and _body(status)["data"]["enabled"] is True
+    after = [event.event for event in runtime.recent_events()]
+    assert after.count("session_closed") == before.count("session_closed")
 
 
 def test_on_mode_socket_talk_refuse_and_moved(gated: tuple[Any, Any]) -> None:

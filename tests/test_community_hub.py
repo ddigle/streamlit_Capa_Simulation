@@ -108,14 +108,58 @@ def test_the_same_person_keeps_by_and_farm_number_across_joins() -> None:
     assert again["me"]["peer"] != first["me"]["peer"]
 
 
-def test_sixteen_people_get_farms_and_the_rest_get_none() -> None:
-    hub = community.current()
-    farms = []
-    for index in range(18):
-        joined = _data(_poll(index, f"이웃{index}"))
-        farms.append(joined["me"]["sid"])
-        hub.leave(None, {"session": joined["session"]})
+def test_sixteen_people_online_get_farms_and_the_rest_get_none() -> None:
+    farms = [_data(_poll(index, f"이웃{index}"))["me"]["sid"] for index in range(18)]
     assert farms == [*range(16), -1, -1]
+
+
+def test_farm_numbers_are_shared_by_who_is_in_and_freed_when_they_leave() -> None:
+    hub = community.current()
+    joined = [_data(_poll(index, f"이웃{index}")) for index in range(17)]
+    assert joined[16]["me"]["sid"] == -1
+    left = _data(hub.leave(None, {"session": joined[3]["session"]}))
+    assert left == {}
+    gone = _data(hub.sync(None, {"session": joined[0]["session"], "since": joined[16]["v"]}))
+    assert [(peer["name"], peer["sid"]) for peer in gone["left"]] == [("이웃3", 3)]
+    # 번호가 없던 사람은 다시 들어올 때 풀린 번호를 받는다.
+    again = _data(_poll(16, "이웃16"))
+    assert again["me"]["sid"] == 3
+    # 번호를 놓은 사람은 비어 있지 않으면 -1, 다시 비면 그 번호를.
+    assert _data(_poll(3, "이웃3"))["me"]["sid"] == -1
+    hub.leave(None, {"session": joined[7]["session"]})
+    assert _data(_poll(3, "이웃3"))["me"]["sid"] == 7
+
+
+def test_a_returning_person_gets_the_old_farm_number_back_when_it_is_free() -> None:
+    hub = community.current()
+    first = _data(_poll(1, "감자"))
+    second = _data(_poll(2, "고구마"))
+    assert (first["me"]["sid"], second["me"]["sid"]) == (0, 1)
+    hub.leave(None, {"session": second["session"]})
+    hub.leave(None, {"session": first["session"]})
+    assert _data(_poll(2, "고구마"))["me"]["sid"] == 1
+    assert _data(_poll(3, "옥수수"))["me"]["sid"] == 0
+    assert _data(_poll(1, "감자"))["me"]["sid"] == 2
+
+
+def test_a_moved_session_keeps_the_farm_number(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(community, "FARM_SLOTS", 2)
+    _data(_poll(1, "감자"))
+    second = _data(_poll(2, "고구마"))
+    assert _data(_poll(3, "옥수수"))["me"]["sid"] == -1
+    again = _data(_poll(2, "고구마"))
+    assert again["me"]["sid"] == second["me"]["sid"] == 1
+
+
+def test_an_expired_poll_session_frees_its_farm_number(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(community, "FARM_SLOTS", 1)
+    first = _data(_poll(1, "감자"))
+    second = _data(_poll(2, "고구마"))
+    assert (first["me"]["sid"], second["me"]["sid"]) == (0, -1)
+    clock.advance(community.POLL_EXPIRY_SECONDS + 1)
+    assert _data(_poll(2, "고구마"))["me"]["sid"] == 0
 
 
 def test_names_are_held_per_person_regardless_of_case_until_renamed() -> None:

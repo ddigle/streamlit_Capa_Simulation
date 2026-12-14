@@ -1,4 +1,4 @@
-// Purpose: 시험 — 커뮤니티 통로를 가짜 웹소켓 · 가짜 fetch · 가짜 시계로 몬다: 웹소켓 길 · 물러섬 넷 · 늦춤 · instance 바뀜 · 아이디 거절 · moved · full · 꺼짐 · 로그인 끝 · 숨김 leave 와 다시 들어감.
+// Purpose: 시험 — 커뮤니티 통로를 가짜 웹소켓 · 가짜 fetch · 가짜 시계로 몬다: 웹소켓 길 · 물러섬 넷 · 늦춤 · instance 바뀜 · 아이디 거절 · moved · full · 꺼짐 · 시작 임시 응답 · 로그인 끝 · 숨김 leave 와 다시 들어감.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SESSION } from '../../text/gen/session.ts'
 import {
@@ -488,6 +488,26 @@ describe('거절 · 옮김 · 꽉 참 · 꺼짐', () => {
     await tick(60_000)
     expect(r.posts('join')).toHaveLength(1)
   })
+
+  it('시작 임시 응답(재시작 중 — X-Capa-Stage 200 안내 쪽)은 꺼짐이 아니다 — 다시 붙는 중으로 기다렸다가 앱이 다시 서면 실시간', async () => {
+    const r = rig()
+    r.transport.enter('감자')
+    welcome(r.last())
+    await tick(40_000)
+    r.answer(() => new Response('<!doctype html><title>점검 중</title>', { headers: { 'Content-Type': 'text/html', [SESSION.headers.stage]: '1' } }))
+    r.last().drop(1012)
+    await tick(1_000)
+    r.last().drop(1006)
+    await tick(0)
+    expect(r.posts('status')).toHaveLength(1)
+    expect(r.transport.getState()).toMatchObject({ status: 'retry', connected: false, fellback: false, ended: false })
+    expect([r.offed.mock.calls.length, r.loginEnded.mock.calls.length]).toEqual([0, 0])
+    r.answer((path) => (path === 'status' ? ok({ enabled: true, online: 0, full: false, instance: 'i2' }) : new Response('', { status: 502 })))
+    await tick(2_000)
+    expect(r.sockets).toHaveLength(3)
+    welcome(r.last(), { instance: 'i2' })
+    expect(r.transport.getState()).toMatchObject({ status: 'live', connected: true, fellback: false })
+  })
 })
 
 describe('로그인 끝 · 계정 바뀜', () => {
@@ -521,15 +541,20 @@ describe('로그인 끝 · 계정 바뀜', () => {
     await tick(0)
     expect([b.transport.getState().status, b.offed.mock.calls.length, b.loginEnded.mock.calls.length]).toEqual(['off', 1, 0])
 
+    // 허브의 말 없음 닫기(얼었다 깨어난 탭) — 상태 창구가 켜짐이면 로그인 끝 · 꺼짐 없이 「다시 붙는 중」 뒤 새 웹소켓으로 실시간.
     const c = rig()
     c.transport.enter('감자')
     welcome(c.last())
     await tick(40_000)
     c.last().drop(1008)
     await tick(0)
+    expect(c.posts('status')).toHaveLength(1)
+    expect(c.transport.getState()).toMatchObject({ status: 'retry', connected: false, ended: false, fellback: false })
     await tick(1000)
     expect(c.sockets).toHaveLength(2)
-    expect(c.transport.getState().fellback).toBe(false)
+    welcome(c.last())
+    expect(c.transport.getState()).toMatchObject({ status: 'live', connected: true, ended: false, fellback: false })
+    expect([c.loginEnded.mock.calls.length, c.offed.mock.calls.length, c.accountChanged.mock.calls.length]).toEqual([0, 0, 0])
   })
 
   it('409 계정 바뀜은 바깥 틀 멈춤 판 길로', async () => {
@@ -541,6 +566,73 @@ describe('로그인 끝 · 계정 바뀜', () => {
     await tick(0)
     expect(r.accountChanged).toHaveBeenCalledWith(stop)
     expect(r.transport.getState().ended).toBe(true)
+  })
+})
+
+describe('통합인증 켜짐 — 웹소켓을 열기 전 계정 확인', () => {
+  const STOP = { headline: '다른 계정', icon: 'block', refresh: '새로고침', tip: '', contact: null, reference: '' }
+  const signedIn = () => rig({ key: () => null })
+
+  it('기기 열쇠가 없고 계정 머리가 있으면 상태 창구에 쓰기 머리를 실어 묻고, 답이 오면 연다(join 에 key 없음)', async () => {
+    const r = signedIn()
+    r.transport.enter('감자')
+    expect(r.sockets).toHaveLength(0)
+    await tick(0)
+    expect(r.posts('status')).toHaveLength(1)
+    expect(r.posts('status')[0]?.init?.headers).toMatchObject({ 'X-Capa-Tab': 'tab-1', 'X-Capa-Account': 'demo%20user' })
+    expect(r.posts('status')[0]?.init?.redirect).toBe('manual')
+    expect(r.sockets).toHaveLength(1)
+    r.last().open()
+    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', fellback: false })
+  })
+
+  it('다시 붙을 때마다 다시 묻는다 — 같은 브라우저에서 다른 사람이 로그인했으면(409) 웹소켓을 열지 않고 멈춤 판 길로', async () => {
+    const r = signedIn()
+    r.transport.enter('감자')
+    await tick(0)
+    welcome(r.last())
+    await tick(40_000)
+    r.answer((path) => (path === 'status' ? new Response(JSON.stringify({ error: 'account_changed', stop: STOP }), { status: 409, headers: API }) : ok({})))
+    r.last().drop(1006)
+    await tick(1_000)
+    expect(r.posts('status')).toHaveLength(2)
+    expect(r.sockets).toHaveLength(1)
+    expect(r.accountChanged).toHaveBeenCalledWith(STOP)
+    expect(r.transport.getState()).toMatchObject({ ended: true, connected: false })
+    await tick(60_000)
+    expect(r.sockets).toHaveLength(1)
+  })
+
+  it('그 물음이 401 이면 로그인 끝 길로(까닭 머리) — 웹소켓을 열지 않는다', async () => {
+    const r = signedIn()
+    r.answer(() => new Response('', { status: 401, headers: { ...API, [SESSION.headers.reason]: 'other' } }))
+    r.transport.enter('감자')
+    await tick(0)
+    expect(r.loginEnded).toHaveBeenCalledWith('other')
+    expect(r.sockets).toHaveLength(0)
+  })
+
+  it('그 물음이 답하지 못하면(망 오류) 그대로 연다 — 닫힘 갈래가 가른다', async () => {
+    const r = signedIn()
+    r.answer(() => Promise.reject(new TypeError('network')))
+    r.transport.enter('감자')
+    await tick(0)
+    expect(r.sockets).toHaveLength(1)
+  })
+
+  it('묻는 사이 멈추면(숨음) 열지 않는다', async () => {
+    const r = signedIn()
+    r.transport.enter('감자')
+    r.transport.leave()
+    await tick(0)
+    expect(r.sockets).toHaveLength(0)
+  })
+
+  it('꺼짐(기기 열쇠 있음)은 묻지 않고 곧바로 연다', () => {
+    const r = rig()
+    r.transport.enter('감자')
+    expect(r.sockets).toHaveLength(1)
+    expect(r.posts('status')).toHaveLength(0)
   })
 })
 

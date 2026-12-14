@@ -5,7 +5,9 @@
 // 기다림 상한: 창구 · 상태 요청은 10초에 끊어 실패로 읽고, 웹소켓은 앞 ping 뒤로 아무것도 받지 못한 채 다음 ping 때가 되면(FIN/RST 없이 끊긴 연결)
 // 스스로 닫고 다시 붙는다. 시계는 단조 시계(performance.now — 벽시계를 맞춰도 보내기 사이 · 산 시간이 어긋나지 않게)다.
 // 갈래: instance 가 바뀌면 다시 join, 아이디 거절(refuse)은 다시 붙지 않고 폼으로, 다른 창이 들어오면 moved, 꽉 차면 full(30초 늦춤으로 다시),
-// 꺼짐은 off, 401 · 열린 뒤 1008(상태 창구로 갈라 봄)은 바깥 틀의 로그인 끝 길(세션 띠)로 넘긴다.
+// 꺼짐은 off, 401 · 열린 뒤 1008(상태 창구로 갈라 봄)은 바깥 틀의 로그인 끝 길(세션 띠)로 넘긴다. 통합인증 켜짐은 웹소켓을 열 때마다 먼저 상태 창구에
+// 쓰기 머리를 실어 계정을 본다(409 계정 바뀜은 바깥 틀 멈춤 판 — 폴링은 POST 마다 같은 머리를 싣는다). 시작 임시 응답(재시작 중 새 컨테이너가 모든
+// 경로에 200 안내 쪽 — X-Capa-Stage)은 꺼짐이 아니라 닿지 않음으로 읽어 늦춤 다시 붙기로 간다.
 // 창구 쓰기(POST)는 감싸지 않은 fetch 로 보낸다 — 1초마다 도는 sync 가 바깥 틀 쓰기 셈(변경 칩 다시 묻기) · 회차 표지 · 쓰기 문을 건드리지 않게
 // (api/writeWatch rawFetch). 머리는 바깥 틀 쓰기 머리 둘(탭 표지 · 처음 받은 계정)만 싣는다.
 import { capaHeaders } from '../../api/client.ts'
@@ -257,11 +259,52 @@ export class CommunityTransport {
   private connect(): void {
     if (!this.active) return
     if (!this.state.fellback) {
-      this.openSocket()
+      if (this.accountKnown()) void this.checkAccountThenOpen()
+      else this.openSocket()
       return
     }
     if (this.session) void this.sync()
     else void this.pollJoin()
+  }
+
+  /** 통합인증 켜짐(기기 열쇠 없음)이고 바깥 틀이 처음 받은 계정이 있다 — 웹소켓을 열기 전에 계정을 본다. */
+  private accountKnown(): boolean {
+    return this.deps.key() === null && Boolean(this.deps.headers()[ACCOUNT_HEADER])
+  }
+
+  /** 웹소켓을 열기 전 계정 확인 — 상태 창구에 쓰기 머리(탭 표지 · 처음 받은 계정)를 실어 묻는다. 웹소켓은 손잡기 때의 쿠키로 사람을 정하고
+   *  계정 머리를 싣지 못해, 같은 브라우저에서 다른 사람이 로그인한 뒤 열면 그 사람이 앞사람 아이디 · 저장 열쇠로 들어간다(앞사람 저장 아이디를
+   *  덮고 그 사람의 다른 창을 민다). 409 계정 바뀜 · 401 은 그 길로, 그 밖(답 없음 포함)은 연다 — 닫힘 갈래가 가른다. */
+  private async checkAccountThenOpen(): Promise<void> {
+    const run = this.run
+    const url = `${COMMUNITY_API}/status`
+    const limit = this.limit()
+    let response: Response | null = null
+    try {
+      response = await this.deps.fetch(url, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'manual',
+        headers: { Accept: 'application/json', ...this.deps.headers() },
+        signal: limit.signal,
+      })
+    } catch {
+      response = null
+    } finally {
+      limit.done()
+    }
+    if (run !== this.run || !this.active) return
+    if (response && (response.type === 'opaqueredirect' || response.status === 401)) {
+      this.loginEnded(response.headers.get(SESSION.headers.reason))
+      return
+    }
+    const stop = response ? await accountStopOf(url, response) : null
+    if (run !== this.run || !this.active) return
+    if (stop) {
+      this.accountChanged(stop)
+      return
+    }
+    this.openSocket()
   }
 
   private openSocket(): void {
@@ -379,7 +422,7 @@ export class CommunityTransport {
     this.shortDrop()
   }
 
-  /** 상태 창구로 끊김을 가른다 — 로그인 끝 · 꺼짐 · 서버 있음(웹소켓만 막힘이면 물러섬) · 닿지 않음(다시 붙기). */
+  /** 상태 창구로 끊김을 가른다 — 로그인 끝 · 꺼짐 · 서버 있음(웹소켓만 막힘이면 물러섬) · 닿지 않음(다시 붙기 — 시작 임시 응답 포함). */
   private async probe(beforeOpen: boolean): Promise<void> {
     const run = this.run
     this.set({ status: 'retry' })
@@ -394,7 +437,8 @@ export class CommunityTransport {
         headers: { Accept: 'application/json' },
         signal: limit.signal,
       })
-      if (response.type === 'opaqueredirect' || response.status === 401) {
+      if (response.headers.has(SESSION.headers.stage)) verdict = 'down'
+      else if (response.type === 'opaqueredirect' || response.status === 401) {
         verdict = 'login'
         reason = response.headers.get(SESSION.headers.reason)
       } else if (response.status === 404) verdict = 'off'
