@@ -1,5 +1,9 @@
 // Purpose: 커뮤니티 손님 통로(계약 5절) — 웹소켓을 먼저 열고, 막히면 HTTP 폴링으로 물러서 그 화면 수명 동안 머문다. 다시 붙기는 늦춤 + 흔들림이다.
 // 물러서는 조건 넷: 거절(열리기 전 닫힘인데 상태 창구는 답함) · 5초 안에 열리지 않음 · 열린 뒤 5초 안에 welcome 없음 · 2분 안에 30초를 못 간 끊김 세 번.
+// 앞 셋은 한 번도 welcome 을 받지 못한 화면만 곧바로 물러선다 — 실시간이던 화면이 다시 붙다 걸리면(서버를 다시 띄우는 사이) 짧은 끊김 하나로
+// 세어 늦춤 다시 붙기로 가고, 그런 끊김이 2분 안에 셋이면 물러선다.
+// 기다림 상한: 창구 · 상태 요청은 10초에 끊어 실패로 읽고, 웹소켓은 앞 ping 뒤로 아무것도 받지 못한 채 다음 ping 때가 되면(FIN/RST 없이 끊긴 연결)
+// 스스로 닫고 다시 붙는다. 시계는 단조 시계(performance.now — 벽시계를 맞춰도 보내기 사이 · 산 시간이 어긋나지 않게)다.
 // 갈래: instance 가 바뀌면 다시 join, 아이디 거절(refuse)은 다시 붙지 않고 폼으로, 다른 창이 들어오면 moved, 꽉 차면 full(30초 늦춤으로 다시),
 // 꺼짐은 off, 401 · 열린 뒤 1008(상태 창구로 갈라 봄)은 바깥 틀의 로그인 끝 길(세션 띠)로 넘긴다.
 // 창구 쓰기(POST)는 감싸지 않은 fetch 로 보낸다 — 1초마다 도는 sync 가 바깥 틀 쓰기 셈(변경 칩 다시 묻기) · 회차 표지 · 쓰기 문을 건드리지 않게
@@ -73,6 +77,8 @@ export const PING_MS = 20_000
 export const RETRY_MAX_MS = 30_000
 /** 웹소켓 presence 보내기 사이(허브 상한 12/초 아래 — 그 사이에 온 고침은 합쳐 한 번에). */
 export const SEND_GAP_MS = 100
+/** 창구 · 상태 요청 하나를 기다리는 상한 — 넘으면 끊고 실패로 읽는다(폴링 세션은 허브가 15초에 걷는다). */
+export const REQUEST_TIMEOUT_MS = 10_000
 /** 꽉 참은 늦춤 끝(30초)부터 다시 묻는다. */
 const FULL_ATTEMPT = 5
 const NAME_CODES: ReadonlySet<string> = new Set(['name_invalid', 'name_taken'])
@@ -145,7 +151,7 @@ export function defaultDeps(): TransportDeps {
     socket: (url) => new WebSocket(url) as unknown as SocketLike,
     fetch: rawFetch(),
     socketUrl: socketUrlOf(window.location),
-    now: () => Date.now(),
+    now: () => performance.now(),
     random: () => Math.random(),
     setTimer: (run, ms) => setTimeout(run, ms),
     clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
@@ -172,6 +178,11 @@ export class CommunityTransport {
   private socket: SocketLike | null = null
   private openedAt: number | null = null
   private welcomed = false
+  /** 이 화면이 한 번이라도 welcome 을 받았나(물러섬 조건 앞 셋은 처음 붙을 때만 곧바로 — 머리 설명). */
+  private everWelcomed = false
+  /** 지금 웹소켓에서 마지막으로 무엇이든 받은 때 · 마지막 ping 을 보낸 때. */
+  private heardAt = Number.NEGATIVE_INFINITY
+  private pingAt: number | null = null
   private session: string | null = null
   private instance: string | null = null
   private version = 0
@@ -265,19 +276,22 @@ export class CommunityTransport {
     this.openedAt = null
     this.welcomed = false
     this.later('open', OPEN_TIMEOUT_MS, () => {
-      if (this.socket === socket && this.openedAt === null) this.fallBack()
+      if (this.socket === socket && this.openedAt === null) this.stuck()
     })
     socket.onopen = () => {
       if (this.socket !== socket) return
       this.openedAt = this.deps.now()
+      this.heardAt = this.openedAt
       this.clear('open')
       this.send(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false })
       this.later('welcome', WELCOME_TIMEOUT_MS, () => {
-        if (this.socket === socket && !this.welcomed) this.fallBack()
+        if (this.socket === socket && !this.welcomed) this.stuck()
       })
     }
     socket.onmessage = (event) => {
-      if (this.socket === socket) this.onSocketMessage(socket, event.data)
+      if (this.socket !== socket) return
+      this.heardAt = this.deps.now()
+      this.onSocketMessage(socket, event.data)
     }
     socket.onclose = (event) => {
       if (this.socket === socket) this.onSocketClose(event.code)
@@ -297,6 +311,7 @@ export class CommunityTransport {
       case 'welcome':
         this.clear('welcome')
         this.welcomed = true
+        this.everWelcomed = true
         this.attempt = 0
         this.adopt(message)
         this.set({ status: 'live' })
@@ -339,14 +354,29 @@ export class CommunityTransport {
       return
     }
     if (lived < SHORT_LIFE_MS) {
-      const now = this.deps.now()
-      this.drops = [...this.drops.filter((at) => now - at < DROP_WINDOW_MS), now]
-      if (this.drops.length >= DROP_LIMIT) {
-        this.fallBack()
-        return
-      }
+      this.shortDrop()
+      return
     }
     this.retry()
+  }
+
+  /** 짧은 끊김 하나를 센다 — 2분 안에 셋이면 물러서고, 아니면 늦춤 다시 붙기. */
+  private shortDrop(): void {
+    const now = this.deps.now()
+    this.drops = [...this.drops.filter((at) => now - at < DROP_WINDOW_MS), now]
+    if (this.drops.length >= DROP_LIMIT) this.fallBack()
+    else this.retry()
+  }
+
+  /** 걸림 · 거절 · welcome 없음 — 처음 붙는 화면은 곧바로 물러서고, 실시간이던 화면은 짧은 끊김으로 센다(머리 설명). */
+  private stuck(): void {
+    if (!this.everWelcomed) {
+      this.fallBack()
+      return
+    }
+    this.dropSocket()
+    this.disconnected()
+    this.shortDrop()
   }
 
   /** 상태 창구로 끊김을 가른다 — 로그인 끝 · 꺼짐 · 서버 있음(웹소켓만 막힘이면 물러섬) · 닿지 않음(다시 붙기). */
@@ -355,12 +385,14 @@ export class CommunityTransport {
     this.set({ status: 'retry' })
     let verdict: 'up' | 'off' | 'login' | 'down' = 'down'
     let reason: string | null = null
+    const limit = this.limit()
     try {
       const response = await this.deps.fetch(`${COMMUNITY_API}/status`, {
         credentials: 'same-origin',
         cache: 'no-store',
         redirect: 'manual',
         headers: { Accept: 'application/json' },
+        signal: limit.signal,
       })
       if (response.type === 'opaqueredirect' || response.status === 401) {
         verdict = 'login'
@@ -372,12 +404,21 @@ export class CommunityTransport {
       }
     } catch {
       verdict = 'down'
+    } finally {
+      limit.done()
     }
     if (run !== this.run || !this.active) return
     if (verdict === 'login') this.loginEnded(reason)
     else if (verdict === 'off') this.off()
-    else if (verdict === 'up' && beforeOpen) this.fallBack()
+    else if (verdict === 'up' && beforeOpen) this.stuck()
     else this.retry()
+  }
+
+  /** 요청 하나의 기다림 상한(REQUEST_TIMEOUT_MS) — 끝나면 done 으로 타이머를 걷는다. 이름 붙은 타이머 칸은 하나씩이라 겹치는 요청마다 따로 쥔다. */
+  private limit(): { signal: AbortSignal; done: () => void } {
+    const abort = new AbortController()
+    const handle = this.deps.setTimer(() => abort.abort(), REQUEST_TIMEOUT_MS)
+    return { signal: abort.signal, done: () => this.deps.clearTimer(handle) }
   }
 
   private fallBack(): void {
@@ -516,6 +557,15 @@ export class CommunityTransport {
 
   // ------------------------------------------------------------ 창구
   private async post(path: 'join' | 'sync' | 'leave', body: Record<string, unknown>, keepalive = false): Promise<Answer> {
+    const limit = this.limit()
+    try {
+      return await this.postWithin(path, body, keepalive, limit.signal)
+    } finally {
+      limit.done()
+    }
+  }
+
+  private async postWithin(path: 'join' | 'sync' | 'leave', body: Record<string, unknown>, keepalive: boolean, signal: AbortSignal): Promise<Answer> {
     const url = `${COMMUNITY_API}/${path}`
     let response: Response
     try {
@@ -527,6 +577,7 @@ export class CommunityTransport {
         keepalive,
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...this.deps.headers() },
         body: JSON.stringify(body),
+        signal,
       })
     } catch {
       return { kind: 'fail' }
@@ -609,6 +660,12 @@ export class CommunityTransport {
   private keepAlive(socket: SocketLike): void {
     this.later('ping', PING_MS, () => {
       if (this.socket !== socket) return
+      if (this.pingAt !== null && this.heardAt < this.pingAt) {
+        // 앞 ping 뒤로 아무것도 받지 못했다(pong 도) — FIN/RST 없이 끊긴 연결. 닫고 끊김 갈래로.
+        this.onSocketClose(1006)
+        return
+      }
+      this.pingAt = this.deps.now()
       this.send(socket, { t: 'ping' })
       this.keepAlive(socket)
     })
@@ -653,6 +710,8 @@ export class CommunityTransport {
     this.socket = null
     this.openedAt = null
     this.welcomed = false
+    this.pingAt = null
+    this.heardAt = Number.NEGATIVE_INFINITY
     if (!socket) return
     socket.onopen = null
     socket.onmessage = null

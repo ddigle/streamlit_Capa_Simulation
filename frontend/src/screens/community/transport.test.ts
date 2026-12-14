@@ -4,6 +4,8 @@ import { SESSION } from '../../text/gen/session.ts'
 import {
   backoffMs,
   CommunityTransport,
+  PING_MS,
+  REQUEST_TIMEOUT_MS,
   peerOf,
   socketUrlOf,
   writeHeaders,
@@ -22,9 +24,14 @@ class FakeSocket implements SocketLike {
   onerror: ((event: unknown) => void) | null = null
   readonly sent: Record<string, unknown>[] = []
   closed: number | null = null
+  /** 참이면 ping 에 pong 을 돌려주지 않는다(FIN/RST 없이 끊긴 연결). */
+  silent = false
   constructor(readonly url: string) {}
   send(data: string): void {
-    this.sent.push(JSON.parse(data) as Record<string, unknown>)
+    const message = JSON.parse(data) as Record<string, unknown>
+    this.sent.push(message)
+    // 허브처럼 ping 에는 pong.
+    if (message.t === 'ping' && !this.silent) this.receive({ t: 'pong' })
   }
   close(code = 1000): void {
     this.closed = code
@@ -579,5 +586,115 @@ describe('주소', () => {
   it('같은 출처 웹소켓 주소 — 질의 없음', () => {
     expect(socketUrlOf({ protocol: 'https:', host: 'capa.example:8443' })).toBe('wss://capa.example:8443/api/v1/community/ws')
     expect(socketUrlOf({ protocol: 'http:', host: 'localhost:8760' })).toBe('ws://localhost:8760/api/v1/community/ws')
+  })
+})
+
+describe('다시 붙기 · 기다림 상한 · 시계', () => {
+  it('실시간이던 화면이 다시 붙다 걸리면(5초 안에 열리지 않음) 곧바로 물러서지 않고 짧은 끊김으로 세어 다시 붙는다', async () => {
+    const r = rig()
+    pollHub(r)
+    r.transport.enter('감자')
+    welcome(r.last())
+    await tick(60_000)
+    r.last().drop(1012)
+    await tick(1_000)
+    expect(r.sockets).toHaveLength(2)
+    await tick(5_000)
+    expect(r.sockets[1]?.closed).toBe(1000)
+    expect(r.transport.getState()).toMatchObject({ fellback: false, status: 'retry' })
+    expect(r.posts('join')).toEqual([])
+    await tick(2_000)
+    expect(r.sockets).toHaveLength(3)
+    welcome(r.last())
+    expect(r.transport.getState()).toMatchObject({ fellback: false, status: 'live' })
+  })
+
+  it('실시간이던 화면도 그런 걸림이 2분 안에 셋이면 물러선다', async () => {
+    const r = rig()
+    pollHub(r)
+    r.transport.enter('감자')
+    welcome(r.last())
+    await tick(60_000)
+    r.last().drop(1012)
+    for (const wait of [1_000, 2_000, 4_000]) {
+      await tick(wait)
+      await tick(5_000)
+    }
+    expect(r.transport.getState().fellback).toBe(true)
+    expect(r.posts('join')).toHaveLength(1)
+  })
+
+  it('실시간이던 화면의 다시 붙기가 열리기 전 닫히고 상태 창구가 답해도 곧바로 물러서지 않는다', async () => {
+    const r = rig()
+    pollHub(r)
+    r.transport.enter('감자')
+    welcome(r.last())
+    await tick(60_000)
+    r.last().drop(1006)
+    await tick(1_000)
+    r.last().drop(1006)
+    await tick(0)
+    expect(r.posts('status')).toHaveLength(1)
+    expect(r.transport.getState()).toMatchObject({ fellback: false, status: 'retry' })
+    await tick(2_000)
+    expect(r.sockets).toHaveLength(3)
+  })
+
+  it('웹소켓이 앞 ping 뒤로 아무것도 받지 못한 채 다음 ping 때가 되면 스스로 닫고 다시 붙는다', async () => {
+    const r = rig()
+    r.transport.enter('감자')
+    welcome(r.last())
+    await tick(PING_MS * 3)
+    expect(r.sockets).toHaveLength(1)
+    r.last().silent = true
+    await tick(PING_MS)
+    expect(r.sockets).toHaveLength(1)
+    await tick(PING_MS)
+    expect(r.sockets[0]?.closed).toBe(1000)
+    expect(r.transport.getState()).toMatchObject({ status: 'retry', connected: false })
+    await tick(1_000)
+    expect(r.sockets).toHaveLength(2)
+  })
+
+  it('매달린 sync 는 10초에 끊어 실패로 읽고 다시 붙는다(답을 기다리며 「느린 연결」 로 멈추지 않는다)', async () => {
+    const r = rig()
+    let hang = false
+    let v = 1
+    r.answer((path, _body) => {
+      if (path === 'status') return ok({ enabled: true, online: 1, full: false, instance: 'i1' })
+      if (path === 'join') return ok({ session: 's1', instance: 'i1', me: ME, v, peers: [] })
+      if (path === 'sync' && hang) {
+        const signal = r.calls.at(-1)?.init?.signal
+        return new Promise<Response>((_resolve, reject) => signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+      }
+      return ok({ instance: 'i1', v: (v += 1), joined: [], updated: [], left: [] })
+    })
+    r.transport.enter('감자')
+    r.last().drop(1006)
+    await tick(0)
+    expect(r.transport.getState().status).toBe('slow')
+    hang = true
+    await tick(1_000)
+    const hung = r.posts('sync').length
+    await tick(REQUEST_TIMEOUT_MS - 1)
+    expect(r.transport.getState()).toMatchObject({ status: 'slow', connected: true })
+    await tick(1)
+    expect(r.transport.getState()).toMatchObject({ status: 'retry', connected: false })
+    hang = false
+    await tick(1_000)
+    expect(r.posts('sync').length).toBe(hung + 1)
+    expect(r.transport.getState()).toMatchObject({ status: 'slow', connected: true })
+  })
+
+  it('보내기 사이는 단조 시계로 잰다 — 벽시계가 뒤로 맞춰져도 presence 가 멈추지 않는다', async () => {
+    const r = rig()
+    r.transport.enter('감자')
+    welcome(r.last())
+    r.transport.presence({ x: 1 })
+    await tick(0)
+    vi.setSystemTime(Date.now() - 5_000)
+    r.transport.presence({ x: 2 })
+    await tick(100)
+    expect(r.last().sent.at(-1)).toEqual({ t: 'p', patch: { x: 2 } })
   })
 })

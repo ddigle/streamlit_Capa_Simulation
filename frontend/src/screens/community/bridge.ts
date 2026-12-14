@@ -63,7 +63,8 @@ export function createVillageBridge(options: {
 }): VillageBridge {
   const { transport } = options
   const target = options.target ?? window
-  const now = options.now ?? (() => Date.now())
+  // 단조 시계 — 벽시계를 맞춰도 입력 알림 쓰로틀이 멈추지 않게.
+  const now = options.now ?? (() => performance.now())
   const hiddenListeners = new Set<(hidden: boolean) => void>()
   let hidden = false
   let lastActivity = Number.NEGATIVE_INFINITY
