@@ -4,12 +4,13 @@
 // 보여도 남는다. 다리는 게임 창을 띄우기 전에 세우고, 탭을 닫으면 바깥 틀이 걷는다(AppShell). 게임 창은 처음 들어간 뒤에만 띄운다
 // (게임이 부팅 때 me() 를 읽는다).
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useMe } from '../../api/client.ts'
 import { appPath } from '../../api/root.ts'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { createVillageBridge, installVillageBridge } from './bridge.ts'
 import { ConnectionMark } from './ConnectionMark.tsx'
+import { focusFrame, forwardFrameInput } from './frameInput.ts'
 import { IdForm } from './IdForm.tsx'
 import { identityOf, saveName, savedName, type Identity } from './identity.ts'
 import { STATUS_QUERY_KEY } from './status.ts'
@@ -52,6 +53,9 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
   })
   const { keys, transport, village } = held
   const state = useSyncExternalStore(transport.subscribe, transport.getState)
+  const frame = useRef<HTMLIFrameElement>(null)
+  // 앞 그림에서 게임 창이 서 있었고 폼 · 가운데 판이 그 앞을 막았나 — 막음이 걷히면 초점을 게임으로 돌린다.
+  const lastBlock = useRef({ shown: false, blocked: false })
 
   useEffect(() => {
     if (!me) return undefined
@@ -89,27 +93,42 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
     if (identity && joined) saveName(identity.saveKey, joined)
   }, [identity, joined])
 
-  if (!identity) return <StateBox state="loading" />
-  const saved = savedName(identity.saveKey)
+  const gameShown = state.me !== null
+  // 게임 창이 서 있는 동안 창 안의 F8 · Esc · 누름을 바깥 틀에 넘긴다.
+  useEffect(() => {
+    const node = frame.current
+    return gameShown && node ? forwardFrameInput(node) : undefined
+  }, [gameShown])
+
+  const saved = identity ? savedName(identity.saveKey) : null
   // 보낸 아이디로 새로 들어갔나 — 한 번 들어가면 뒤의 끊김 · 숨김 · 다른 창으로 풀리지 않는다.
   const sentDone = sent !== null && state.me !== null && state.me.peer !== sent.from && state.refusal === null
   // 아이디 바꾸기 폼은 보낸 아이디로 들어가면 닫힌다.
   const renameOpen = renaming && !sentDone
   // 폼에서 처음 들어가는 동안은 폼을 두고 단추만 흐린다(거절이면 그 자리에 글).
   const firstWait = sent !== null && state.me === null && !state.ended
-  const formOpen = renameOpen || firstWait || state.refusal !== null || (state.name === null && saved === null)
+  const formOpen = identity !== null && (renameOpen || firstWait || state.refusal !== null || (state.name === null && saved === null))
   const busy = sent !== null && !sentDone && state.refusal === null && !state.ended
   // 허브 글이 먼저, 비었으면 갈래 글.
   const refusal = state.refusal ? state.refusal.message || COMMUNITY_TEXT.refusal[state.refusal.code] || null : null
-  const gameShown = state.me !== null
-  // 다른 창 · 꽉 참은 가운데 판. 실시간 · 느린 연결 · 다시 붙는 중은 게임 창 머리 띠가 다리의 status() 로 그린다 — 화면이 그 위에 표지를
-  // 또 겹치면 게임 머리 단추를 가린다.
+  // 다른 창 · 꽉 참은 가운데 판. 게임 창이 선 뒤의 실시간 · 느린 연결 · 다시 붙는 중은 게임 창 머리 띠가 다리의 status() 로 그린다 — 화면이
+  // 그 위에 표지를 또 겹치면 게임 머리 단추를 가린다.
   const marked =
     state.name !== null &&
     state.refusal === null &&
     !renameOpen &&
     !state.ended &&
     (state.status === 'moved' || state.status === 'full')
+  // 저장된 아이디로 들어가는 동안(게임 창이 아직 없음) — 표지를 그릴 게임 머리가 없으니 가운데 판이 「다시 붙는 중」 을 맡는다.
+  const waiting = !formOpen && !gameShown && state.name !== null && state.refusal === null && !state.ended && state.status === 'retry'
+  const blocked = formOpen || marked
+  useEffect(() => {
+    const was = lastBlock.current
+    lastBlock.current = { shown: gameShown, blocked }
+    if (was.shown && was.blocked && gameShown && !blocked) focusFrame(frame.current)
+  }, [gameShown, blocked])
+
+  if (!identity) return <StateBox state="loading" />
   return (
     <div className="cm-root" data-testid="community-screen">
       {formOpen ? (
@@ -139,9 +158,18 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
         // 되어 다리 · 웹소켓 출처 확인이 막히고, allow-same-origin 을 함께 두면 칸막이가 되지 않는다(모듈 창과 같은 판단). 남이 보낸 글은 게임이
         // textContent · fillText 로만 그린다(계약 6절).
         // oxlint-disable-next-line react/iframe-missing-sandbox
-        <iframe className="cm-frame" data-testid="community-frame" title={COMMUNITY_TEXT.frameTitle} src={VILLAGE_PATH} hidden={formOpen} />
+        <iframe
+          ref={frame}
+          className="cm-frame"
+          data-testid="community-frame"
+          title={COMMUNITY_TEXT.frameTitle}
+          src={VILLAGE_PATH}
+          hidden={formOpen}
+          // 다른 창 · 꽉 참 판이 선 동안은 게임이 입력을 받지 않는다(끊긴 채 친 말이 보낸 것처럼 남지 않게).
+          inert={marked || undefined}
+        />
       ) : null}
-      {marked ? (
+      {marked || waiting ? (
         <ConnectionMark
           status={state.status}
           onBack={() => {

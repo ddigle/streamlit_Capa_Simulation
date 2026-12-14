@@ -86,6 +86,13 @@ function welcome(socket: FakeSocket, name: string) {
   socket.receive({ t: 'welcome', instance: 'i1', me: peer(`me${sessions}`, name), v: 1, peers: [peer('p1', '고구마')] })
 }
 
+/** 게임 창 문서의 창을 가짜로(시험 문서는 창 문서를 읽지 않는다) — 초점 돌리기를 센다. */
+function fakeFrameWindow() {
+  const focus = vi.fn<() => void>()
+  vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get').mockReturnValue({ focus } as unknown as Window)
+  return focus
+}
+
 async function saveKey(): Promise<string> {
   return (await identityOf({ sso: 'on', loginid: ME.loginid })).saveKey
 }
@@ -97,6 +104,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   delete window.capaVillage
 })
 
@@ -253,4 +261,60 @@ describe('커뮤니티 화면', () => {
     expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
     expect(sockets[2]?.sent[0]).toMatchObject({ t: 'join', name: '감자' })
   })
+
+  it('저장된 아이디로 들어가는 동안(게임 창 전) 빈 칸이 아니라 가운데 판 「다시 붙는 중」 — 들어가면 걷히고 게임 머리가 표지를 맡는다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const view = mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    const hold = view.container.querySelector('.cm-hold')
+    expect(hold?.getAttribute('data-status')).toBe('retry')
+    expect(hold?.textContent).toBe(COMMUNITY_TEXT.status.retry)
+    expect(view.container.querySelector('iframe')).toBeNull()
+    // 열리지도 못하고 끊겨도(서버 없음 — 상태 창구 502) 판은 그대로다.
+    act(() => sockets[0]?.onclose?.({ code: 1006 }))
+    await act(async () => undefined)
+    expect(view.container.querySelector('.cm-hold')?.getAttribute('data-status')).toBe('retry')
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 3000 })
+    welcome(sockets[1] as FakeSocket, '감자')
+    expect(view.container.querySelector('.cm-hold')).toBeNull()
+    expect(view.container.querySelector('iframe')).not.toBeNull()
+  })
+
+  it('아이디 바꾸기 폼을 보내거나 취소하면 초점을 게임 창으로 돌린다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    const focused = fakeFrameWindow()
+    act(() => window.capaVillage?.rename())
+    fireEvent.click(screen.getByRole('button', { name: COMMUNITY_TEXT.cancel }))
+    expect(focused).toHaveBeenCalledTimes(1)
+    act(() => window.capaVillage?.rename())
+    const field = screen.getByPlaceholderText(COMMUNITY_TEXT.namePlaceholder) as HTMLInputElement
+    fireEvent.change(field, { target: { value: '고구마' } })
+    fireEvent.submit(field.closest('form') as HTMLFormElement)
+    expect(focused).toHaveBeenCalledTimes(1)
+    welcome(sockets[1] as FakeSocket, '고구마')
+    expect(focused).toHaveBeenCalledTimes(2)
+  })
+
+  it('다른 창 판이 서면 게임 창은 입력을 받지 않고(inert) 초점은 판의 단추로 — 다시 들어가면 게임 창으로', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
+    const focused = fakeFrameWindow()
+    sockets[0]?.receive({ t: 'moved' })
+    expect(frame.hasAttribute('inert')).toBe(true)
+    const back = screen.getByRole('button', { name: COMMUNITY_TEXT.back })
+    expect(document.activeElement).toBe(back)
+    fireEvent.click(back)
+    expect(frame.hasAttribute('inert')).toBe(false)
+    expect(focused).toHaveBeenCalledTimes(1)
+  })
+
 })
