@@ -1,4 +1,4 @@
-// Purpose: 시험 — HOME 「생산계획 LOB」 그림 보기 고르기(확보 현황 · 과부족): 고르면 보는 조건 저장소가 바뀌어 질의 글 · 질의 키에 lob_chart=gap 이 실리고, 잠긴 판은 서버 값을 보이며 과부족을 잠그고, 키보드(Tab · Enter)로 고른다.
+// Purpose: 시험 — HOME 「생산계획 LOB」 그림 보기 고르기(확보 현황 · 과부족): 고르면 보는 조건 저장소가 바뀌어 질의 글 · 질의 키에 lob_chart=gap 이 실리고, 잠긴 판은 서버 값을 보이며 과부족을 잠그고, 칸은 초점이 서는 type=button 이다(Enter · Space 키 누름은 브라우저 기본 동작 — jsdom 은 키를 누름으로 바꾸지 않아 브라우저에서 본다).
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createHomeStore, HOME_TOGGLE_DEFAULTS } from '../../state/home.ts'
