@@ -18,7 +18,8 @@
 - `POST …/leave` `{session}` → `{}`(없는 세션도 성공).
 - `WS …/ws` — 첫 말 `join`(5초), 그 뒤 `p`(presence 고침) · `ping`. 허브는 `welcome` ·
   `refuse`(뒤 4001) · `peers`(100ms 틱 묶음) · `pong` · `moved`(뒤 4002)를 보낸다. 주소에 질의를
-  쓰지 않는다.
+  쓰지 않는다. 들어온 뒤 90초 동안 말이 없으면 1008, 틀 상한을 넘는 말은 1009 로 닫는다. 통합인증
+  켜짐에서 한 사람이 함께 쥐는 연결은 넷까지다(넘으면 받기 전에 닫음).
 
 거절 봉투는 창구 꼴(`error` · `message`)이고 상태는 `name_invalid` 400 · `name_taken` 409 · `full`
 503 · `no_session` 410 · `moved` 409 · `off` 404 · `bad_request` 400 · `too_large` 413 이다.
@@ -107,6 +108,12 @@ MAX_BODY_BYTES: Final = 8192
 OUTBOX_LIMIT: Final = 20
 # 받기 전 연결까지 센 열린 웹소켓 상한 — 넘으면 받기 전에 닫는다.
 SOCKET_LIMIT: Final = MAX_SESSIONS + 40
+# 한 사람(통합인증 켜짐 — 손잡기 때 사람 열쇠를 안다)이 함께 쥘 수 있는 열린 웹소켓 — 창 둘 · 다시
+# 붙는 사이 겹침을 넉넉히 두고, 한 사람이 받기 전 상한을 다 쥐지 못하게.
+PERSON_SOCKET_LIMIT: Final = 4
+# 들어온 웹소켓이 아무 말 없이 있을 수 있는 시간 — 손님은 20초마다 ping 을 보낸다(숨은 탭의 타이머가
+# 1분 남짓으로 늦춰져도 끊지 않게 넉넉히). 넘으면 닫는다 — 신원 재확인(손님 말마다)이 늘 돌게.
+SILENT_SECONDS: Final = 90.0
 LEFT_KEEP_SECONDS: Final = 60.0
 LEFT_KEEP_MAX: Final = 4096
 MOVED_KEEP_SECONDS: Final = 60.0
@@ -118,6 +125,7 @@ CLOSE_POLICY: Final = 1008
 CLOSE_REFUSED: Final = 4001
 CLOSE_MOVED: Final = 4002
 CLOSE_FAILED: Final = 1011
+CLOSE_TOO_BIG: Final = 1009
 # 셈에서 갈래로 세는 닫힘 코드(계약 7절) — 그 밖은 「기타」.
 COUNTED_CLOSES: Final = (1000, 1001, 1006, 1008, 1011, 1012, 4001, 4002)
 
@@ -281,6 +289,7 @@ class _Socket:
     def __init__(self, person: str | None, opened: float) -> None:
         self.person = person
         self.opened = opened
+        self.heard = opened
         self.session: _Session | None = None
         self.outbox: deque[str] = deque()
         self.seen_v = 0
@@ -483,14 +492,18 @@ class Hub:
         session.changed_v = self.v
 
     def _sweep(self, now: float) -> None:
-        """폴링 만료 · 첫 말 기다림 · 옛 표지 걷기."""
+        """폴링 만료 · 첫 말 기다림 · 말 없는 웹소켓 · 옛 표지 걷기."""
         for session in list(self._sessions.values()):
             if session.kind == "poll" and now - session.seen > POLL_EXPIRY_SECONDS:
                 self._remove(session, now)
                 self.tally.expired += 1
         for sock in self._sockets:
-            if sock.session is None and sock.open and now - sock.opened > JOIN_WAIT_SECONDS:
+            if not sock.open:
+                continue
+            if sock.session is None and now - sock.opened > JOIN_WAIT_SECONDS:
                 sock.finish(CLOSE_NORMAL)
+            elif sock.session is not None and now - sock.heard > SILENT_SECONDS:
+                sock.finish(CLOSE_POLICY)
         while self._moved and next(iter(self._moved.values())) < now:
             self._moved.popitem(last=False)
         while self._left and (
@@ -578,8 +591,12 @@ class Hub:
 
     # ----------------------------------------------------------------- 웹소켓
     def open_socket(self, person: str | None) -> _Socket | None:
-        """받기 전 연결 하나 — 열린 것이 상한이면 None(받기 전에 닫는다)."""
-        if len(self._sockets) >= SOCKET_LIMIT:
+        """받기 전 연결 하나 — 열린 것이 상한이거나 그 사람이 쥔 것이 사람 상한이면 None(받기 전에
+        닫는다)."""
+        held = 0
+        if person is not None:
+            held = sum(1 for sock in self._sockets if sock.person == person and sock.open)
+        if len(self._sockets) >= SOCKET_LIMIT or held >= PERSON_SOCKET_LIMIT:
             self.tally.overflow += 1
             return None
         sock = _Socket(person, self.now())
@@ -591,8 +608,11 @@ class Hub:
         if not sock.open:
             return
         now = self.now()
+        sock.heard = now
         if len(text) > MAX_FRAME_BYTES or len(text.encode("utf-8", "replace")) > MAX_FRAME_BYTES:
+            # 손님 게임은 이 크기를 넘지 않는다 — 넘는 틀은 그 연결을 닫는다(다시 붙어야 또 보낸다).
             self.tally.dropped += 1
+            sock.finish(CLOSE_TOO_BIG)
             return
         try:
             message = parse_json(text)

@@ -334,7 +334,9 @@ def test_a_socket_that_never_joins_is_closed_after_five_seconds(clock: Clock) ->
     run(scene)
 
 
-def test_patches_past_twelve_a_second_and_oversized_frames_are_dropped(clock: Clock) -> None:
+def test_patches_past_twelve_a_second_are_dropped_and_oversized_frames_close(
+    clock: Clock,
+) -> None:
     hub = community.current()
 
     async def scene() -> None:
@@ -344,19 +346,56 @@ def test_patches_past_twelve_a_second_and_oversized_frames_are_dropped(clock: Cl
         for x in range(20):
             await guest.say({"t": "p", "patch": {"x": x}})
         assert hub.v - before == PATCH_RATE
-        await guest.say(None, raw=json.dumps({"t": "p", "patch": {"x": "y" * 9000}}))
         huge = "1" + "0" * 400
         clock.advance(1)
         await guest.say(None, raw='{"t":"p","patch":{"sy":[{"i":' + huge + ',"m":"x"}]}}')
         assert guest.closed is None and not guest.done, "큰 정수에도 읽기가 서 있다"
         clock.advance(1)
         await guest.say({"t": "p", "patch": {"big": "가" * 2000}})
-        assert guest.closed is None
+        assert guest.closed is None, "합친 presence 상한을 넘는 고침은 버리고 연결은 둔다"
+        await guest.say(None, raw=json.dumps({"t": "p", "patch": {"x": "y" * 9000}}))
+        assert guest.closed == community.CLOSE_TOO_BIG, "틀 상한을 넘는 말은 그 연결을 닫는다"
         await guest.stop()
 
     run(scene)
     assert hub.v >= 12
     assert hub.snapshot()["dropped"] == 8 + 1 + 1
+
+
+def test_a_joined_socket_that_stays_silent_is_closed_and_pings_keep_it(clock: Clock) -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        guest = await _guest().connect()
+        await guest.say(join_say("감자", 1))
+        clock.advance(community.SILENT_SECONDS - 1)
+        await guest.say({"t": "ping"})
+        clock.advance(community.SILENT_SECONDS - 1)
+        hub.tick()
+        await settle()
+        assert guest.closed is None, "ping 이 오면 말 없는 시간을 새로 센다"
+        clock.advance(2)
+        hub.tick()
+        await settle()
+        assert guest.closed == community.CLOSE_POLICY
+        await guest.stop()
+
+    run(scene)
+    assert json.loads(hub.status())["online"] == 0
+
+
+def test_one_person_holds_at_most_a_few_open_sockets() -> None:
+    hub = community.current()
+    held = [hub.open_socket("id:demo-person") for _ in range(community.PERSON_SOCKET_LIMIT)]
+    assert all(sock is not None for sock in held)
+    assert hub.open_socket("id:demo-person") is None
+    assert hub.open_socket("id:demo-other") is not None, "다른 사람은 받는다"
+    assert hub.snapshot()["overflow"] == 1
+    first = held[0]
+    assert first is not None
+    first.finish(community.CLOSE_MOVED)
+    assert hub.open_socket("id:demo-person") is not None, "닫히는 중인 연결은 세지 않는다"
+    assert hub.open_socket(None) is not None, "꺼짐(손잡기 때 사람을 모름)은 전체 상한만"
 
 
 def _heard(reply: tuple[int, str], into: set[float]) -> None:
