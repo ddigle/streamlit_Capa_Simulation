@@ -296,3 +296,86 @@ def test_the_changed_cell_line_reads_its_own_name_and_meets_three_to_one() -> No
             for surface in ("--t-bg", "--t-row-stripe", "--t-field", "--t-row-selected"):
                 ratio = _contrast(line, _rgb(tokens[surface], base))
                 assert ratio >= 3.0, f"{name} {theme} {surface}: {ratio:.2f}"
+
+
+# 보드 MA-NUM · MA-MARGIN 이 테마 층에서 잇는 치수 — 지금 화면 이름 → 바탕 토큰(표지를 걷으면 틀 값 그대로).
+_BOARD_BRIDGES = {
+    "--shell-sidebar-width": "var(--t-sidebar-w)",
+    "--shell-gutter": "var(--t-sidebar-pad-x)",
+    "--shell-main-pad-x": "var(--t-page-pad-x)",
+    "--shell-band-pad-x": "var(--t-page-pad-x)",
+    "--st-min-element-height": "var(--t-control-h)",
+    "--shell-condition-h": "var(--t-control-h)",
+    "--capa-control-h-sm": "var(--t-control-h-sm)",
+    "--capa-header-band": "var(--t-header-h)",
+    "--capa-block-gap": "var(--t-gap-block)",
+    "--capa-side-max-share": "var(--t-side-max-share)",
+    "--capa-side-pad": "var(--t-side-pad)",
+    "--capa-split-right-max": "var(--t-side-max-share)",
+    "--capa-dialog-w-small": "var(--t-dialog-w-sm)",
+    "--capa-dialog-w-medium": "var(--t-dialog-w-md)",
+    "--capa-dialog-w-large": "var(--t-dialog-w-lg)",
+}
+# 같은 보드 답의 수치 — 원천 바탕(base).
+_BOARD_BASE = {
+    "--t-sidebar-w": "272px",
+    "--t-sidebar-pad-x": "14px",
+    "--t-page-pad-x": "12px",
+    "--t-control-h": "32px",
+    "--t-control-h-sm": "24px",
+    "--t-control-h-lg": "40px",
+    "--t-header-h": "48px",
+    **{f"--t-sp-{step}": f"{px}px" for step, px in enumerate((2, 4, 8, 12, 16, 24, 32, 48), 1)},
+    "--t-side-max-share": "0.5",
+    "--t-side-pad": "8px 12px 16px",
+    "--t-dialog-w-sm": "480px",
+    "--t-dialog-w-md": "720px",
+    "--t-dialog-w-lg": "1120px",
+    "--t-dialog-w-full": "95vw",
+    "--t-dialog-pad": "14px",
+}
+# 밀도마다 — 덩이 사이 촘촘 8 · 덜 12, 상자 안 12 · 16, 단추 높이 · 팝업 안쪽(사용자 값 14)은 두 밀도 같은 값.
+_BOARD_DENSITY = {
+    "work": {"--t-gap-block": "8px", "--t-pad-box": "12px"},
+    "view": {"--t-gap-block": "12px", "--t-pad-box": "16px"},
+}
+_BOARD_BOTH_DENSITIES = {
+    "--t-control-h": "32px",
+    "--t-control-h-sm": "24px",
+    "--t-control-h-lg": "40px",
+    "--t-dialog-pad": "14px",
+}
+
+
+def test_the_skin_layer_bridges_the_board_dimensions_to_the_kit_source() -> None:
+    """보드 MA-NUM · MA-MARGIN 치수 — 테마 층 잇기와 원천 수치가 답 그대로다.
+
+    잇기 한 줄을 지우거나 원천 값을 바꾸면 빨강이다(새 화면 수치가 답과 어긋남).
+    """
+    values = _skin_values()
+    bridged = {name: values.get(name) for name in _BOARD_BRIDGES}
+    assert bridged == _BOARD_BRIDGES
+    source = export.sources()["ix"]
+    assert {name: source["base"].get(name) for name in _BOARD_BASE} == _BOARD_BASE
+    for step, expected in _BOARD_DENSITY.items():
+        density = source["density"][step]
+        want = {**expected, **_BOARD_BOTH_DENSITIES}
+        assert {name: density.get(name) for name in want} == want, step
+
+
+def test_density_marked_boxes_reread_the_density_names() -> None:
+    """밀도 표지를 단 칸(화면 칸 · 팝업)은 밀도를 읽는 이름을 제 칸에서 다시 푼다.
+
+    뿌리에서 풀린 값(촘촘)이 보는 화면 칸에 물려 내려오지 않게. 문서 뿌리는 촘촘 표지를 단다.
+    """
+    body = re.sub(r"/\*[\s\S]*?\*/", "", SKIN.read_text(encoding="utf-8"))
+    reread = {
+        name: value.strip()
+        for head, decls in _RULE.findall(body)
+        if [part.strip() for part in _top_level(head)] == [":where(:root[data-kit-theme='ix']) [data-density]"]
+        for name, value in re.findall(r"(--[A-Za-z0-9-]+)\s*:\s*([^;]+);", decls)
+    }
+    assert reread == {"--capa-block-gap": "var(--t-gap-block)"}
+    page = (PROJECT_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+    root = re.search(r"<html\b[^>]*>", page)
+    assert root is not None and 'data-density="work"' in root.group(0)

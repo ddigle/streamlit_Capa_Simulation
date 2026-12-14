@@ -125,6 +125,28 @@ describe('공용 옆 판 그릇', () => {
     expect(rule('.capa-side-right').padding).toBe('var(--capa-side-pad)')
   })
 
+  it('끌기 · ← → 는 틀에 선 상한 몫(iX 테마 층 0.5)에서 멈춘다 — 1200 틀에서 600', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1200, height: 600, top: 0, left: 0, right: 1200, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
+    const capture = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'setPointerCapture')
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined })
+    try {
+      const { container } = render(<Pane />)
+      const frame = container.querySelector('[data-key=t_frame]') as HTMLElement
+      frame.style.setProperty('--capa-side-max-share', '0.5')
+      const grip = screen.getByRole('button', { name: /칸막이/ })
+      fireEvent.pointerDown(grip, { pointerId: 1, clientX: 900 })
+      fireEvent.pointerMove(window, { clientX: 0 })
+      fireEvent.pointerUp(window, { clientX: 0 })
+      expect(frame.style.getPropertyValue('--capa-side-w')).toBe('600px')
+      for (let step = 0; step < 12; step += 1) fireEvent.keyDown(grip, { key: 'ArrowLeft' })
+      expect(readSideHeld(STORE).width).toBe(600)
+      expect(frame.style.getPropertyValue('--capa-side-w')).toBe('600px')
+    } finally {
+      if (capture) Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', capture)
+      else delete (HTMLElement.prototype as { setPointerCapture?: unknown }).setPointerCapture
+    }
+  })
+
   it('상한 몫은 틀에 선 이름에서 읽고, 없거나 틀리면 지금 값 0.6 이다', () => {
     const node = document.createElement('div')
     document.body.append(node)
