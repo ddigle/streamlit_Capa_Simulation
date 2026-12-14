@@ -339,7 +339,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     const here = manifest.screens.find((screen) => screen.id === current)
     alertsStore.getState().ingest(
       [{ code: spec.code, kind: 'event', level: spec.level, short: shortText(full, spec.short_limit), full }],
-      { title: here?.tab_label ?? current, href: here ? here.href : current },
+      { title: tabLabel.current(current), href: here ? here.href : current },
     )
     store.getState().clearRefused()
   }, [refused, store, manifest])
@@ -503,7 +503,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   }, [moduleBox, tabs, store, manifest])
 
   // 커뮤니티가 꺼졌거나 없는 서버(상태 창구가 켜짐이 아님)에서 연 커뮤니티 탭 — 모듈 주소와 같이 HOME 을 열고 「없는 화면 주소」 사건 알림
-  // 한 번(FL-02 — 새 글 없음). 커뮤니티 탭이 닫히면 게임 다리(window.capaVillage)를 걷는다.
+  // 한 번(FL-02 — 새 글 없음). 상태 창구가 답하지 못한 것(질의 오류)은 꺼짐이 아니라 탭을 둔다. 커뮤니티 탭이 닫히면 게임 다리
+  // (window.capaVillage)를 걷는다.
   const communityOn = useCommunityStatus()
   const communityOff = communityOn.isSuccess && communityOn.data === null
   useEffect(() => {

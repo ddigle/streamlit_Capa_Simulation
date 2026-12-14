@@ -1,4 +1,5 @@
-// Purpose: 커뮤니티 상태 창구(GET /api/v1/community/status) — 켜짐이면 그 값, 404 · 꺼짐 · 오류 · 꼴이 다르면 null(사이드바 상자 없음).
+// Purpose: 커뮤니티 상태 창구(GET /api/v1/community/status) — 켜짐이면 그 값, 404 · 꺼짐 · 꼴이 다르면 null(사이드바 상자 없음). 망 오류 · 5xx · 옮김은
+// 던진다(질의가 오류로 남아 몇 번 늦춰 다시 묻고, 바깥 틀은 꺼짐으로 읽지 않는다 — 한 번 닿지 않았다고 열린 커뮤니티 탭을 걷지 않게).
 // 감싸지 않은 fetch 로 묻는다 — 없는 창구(옛 서버) · 앱이 아닌 답이 세션 띠(서버 바뀜 · 끊김) 표지가 되지 않게(api/writeWatch rawFetch).
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX } from '../../api/client.ts'
@@ -24,23 +25,36 @@ export function statusOf(body: unknown): CommunityStatus | null {
   }
 }
 
-/** 상태를 한 번 묻는다 — 옮김은 따라가지 않는다(세션이 끝나 문지기가 IdP 로 보내도 교차 출처 요청을 내지 않게). */
+/** 상태 창구가 답하지 못함(망 오류 · 5xx · 옮김 · 401) — 꺼짐이 아니다. */
+export class CommunityStatusUnavailable extends Error {}
+
+/** 오류로 남은 상태를 다시 묻는 횟수(늦춤은 질의 기본 1 · 2 · 4초). */
+export const STATUS_RETRIES = 3
+
+/** 상태를 한 번 묻는다 — 옮김은 따라가지 않는다(세션이 끝나 문지기가 IdP 로 보내도 교차 출처 요청을 내지 않게). 404 · 앱이 아닌 답 · 켜짐
+ *  아님은 null, 답하지 못함은 CommunityStatusUnavailable. */
 export async function fetchCommunityStatus(fetcher: typeof fetch = rawFetch()): Promise<CommunityStatus | null> {
+  let response: Response
   try {
-    const response = await fetcher(`${COMMUNITY_API}/status`, {
+    response = await fetcher(`${COMMUNITY_API}/status`, {
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'manual',
       headers: { Accept: 'application/json' },
     })
-    if (!response.ok) return null
+  } catch {
+    throw new CommunityStatusUnavailable('community status unreachable')
+  }
+  if (response.status === 404) return null
+  if (!response.ok) throw new CommunityStatusUnavailable(`community status ${response.status || response.type}`)
+  try {
     return statusOf(await response.json())
   } catch {
     return null
   }
 }
 
-/** 바깥 틀이 한 번 묻고 오래 둔다(끄개는 서버를 다시 띄울 때만 바뀐다 — 통로가 「꺼짐」 을 받으면 다시 묻는다). */
+/** 바깥 틀이 한 번 묻고 오래 둔다(끄개는 서버를 다시 띄울 때만 바뀐다 — 통로가 「꺼짐」 을 받으면 다시 묻는다). 답하지 못함은 몇 번 늦춰 다시 묻는다. */
 export function useCommunityStatus() {
-  return useQuery({ queryKey: STATUS_QUERY_KEY, queryFn: () => fetchCommunityStatus(), staleTime: Infinity, retry: false })
+  return useQuery({ queryKey: STATUS_QUERY_KEY, queryFn: () => fetchCommunityStatus(), staleTime: Infinity, retry: STATUS_RETRIES })
 }

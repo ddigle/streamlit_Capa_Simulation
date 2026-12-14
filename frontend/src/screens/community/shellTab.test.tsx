@@ -1,4 +1,4 @@
-// Purpose: 시험 — 바깥 틀 커뮤니티 탭 길: /community 로 열면 탭 이름 「커뮤니티」 · 아이콘 · Guide 없음 · 화면 · 다리, 탭을 닫으면 다리를 걷음, 사이드바 상자로 열기, 꺼진 서버면 HOME + FL-02 한 번, 탭 상한 알림 이름.
+// Purpose: 시험 — 바깥 틀 커뮤니티 탭 길: /community 로 열면 탭 이름 「커뮤니티」 · 아이콘 · Guide 없음 · 화면 · 다리, 탭을 닫으면 다리를 걷음, 사이드바 상자로 열기, 꺼진 서버면 HOME + FL-02 한 번, 상태 창구가 한 번 답하지 못해도 탭을 둠, 탭 상한 알림 이름 · 화면 칸.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,8 +33,10 @@ const API = { 'X-Capa-Api': '1', 'Content-Type': 'application/json' }
 const ME = { signed_in: true, loginid: 'demo_user', name: '데모 사용자', dept: null, grade: 'editor', grade_label: '실무자', sso: 'on' }
 const envelope = (data: unknown) => new Response(JSON.stringify({ data, alerts: [], versions: {} }), { headers: API })
 
-/** 「나」 · 껍데기 목록 · 커뮤니티 상태만 답하는 시험 서버(그 밖은 답하지 않아 화면은 읽는 중에 머문다). */
-function serve(community: 'on' | 'off') {
+/** 「나」 · 껍데기 목록 · 커뮤니티 상태만 답하는 시험 서버(그 밖은 답하지 않아 화면은 읽는 중에 머문다). `flaky` 면 상태 창구가 처음 한 번
+ *  502 로 답한다(앞단이 잠깐 닿지 않음). */
+function serve(community: 'on' | 'off' | 'flaky') {
+  let statusCalls = 0
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>(async (input) => {
@@ -42,7 +44,9 @@ function serve(community: 'on' | 'off') {
       if (url.startsWith('/api/v1/me')) return envelope(ME)
       if (url.startsWith('/api/v1/shell/manifest')) return envelope({ ...manifest(), blocks: {}, meta: {} })
       if (url.endsWith('/api/v1/community/status')) {
-        return community === 'on'
+        statusCalls += 1
+        if (community === 'flaky' && statusCalls === 1) return new Response('bad gateway', { status: 502 })
+        return community !== 'off'
           ? envelope({ enabled: true, online: 0, full: false, instance: 'a1' })
           : new Response(JSON.stringify({ data: null, error: 'off', message: '' }), { status: 404, headers: API })
       }
@@ -137,6 +141,31 @@ describe('바깥 틀 커뮤니티 탭', () => {
     expect(after).not.toBe(JSON.stringify(before))
     expect(after).toContain('missing:community')
     expect(after).toContain('FL-02')
+  })
+
+  it('상태 창구가 한 번 답하지 못해도 열린 커뮤니티 탭을 걷지 않고, 다시 물어 상자가 선다', async () => {
+    serve('flaky')
+    window.history.replaceState(null, '', COMMUNITY_PATH)
+    const before = JSON.stringify(alertsStore.getState())
+    const { store, view } = mount(COMMUNITY_TAB)
+    await waitFor(() => expect(view.container.querySelector('[data-key="community_box"] a')).not.toBeNull(), { timeout: 4000 })
+    expect(store.getState().tabs).toContain(COMMUNITY_TAB)
+    expect(store.getState().active).toBe(COMMUNITY_TAB)
+    expect(window.location.pathname).toBe(COMMUNITY_PATH)
+    expect(JSON.stringify(alertsStore.getState()).includes('missing:community') && !before.includes('missing:community')).toBe(false)
+  })
+
+  it('커뮤니티 탭에서 받은 탭 상한 알림의 화면 칸은 탭 이름 「커뮤니티」(탭 열쇠가 아니다)', async () => {
+    serve('on')
+    const { store, view } = mount(HOME_SCREEN)
+    await waitFor(() => expect(view.container.querySelector('[data-key="community_box"] a')).not.toBeNull())
+    for (let index = 1; index < MAX_TABS - 1; index += 1) store.getState().open(`screen_${index}`)
+    fireEvent.click(view.container.querySelector('[data-key="community_box"] a') as HTMLElement)
+    await waitFor(() => expect(store.getState().active).toBe(COMMUNITY_TAB))
+    store.getState().open('screen_extra')
+    await waitFor(() => expect(JSON.stringify(alertsStore.getState())).toContain('TAB-01'))
+    const rows = alertsStore.getState().rows.filter((row) => row.code === 'TAB-01')
+    expect(rows.at(-1)?.page).toBe(COMMUNITY_LABEL)
   })
 
   it('탭 상한 알림은 커뮤니티 이름으로 말한다(TAB-01)', async () => {

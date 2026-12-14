@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Manifest } from '../../api/types.ts'
 import { Sidebar } from '../../shell/Sidebar.tsx'
 import { COMMUNITY_BOX_KEY, COMMUNITY_ICON, COMMUNITY_LABEL, COMMUNITY_PATH, COMMUNITY_TAB } from './names.ts'
-import { fetchCommunityStatus, statusOf } from './status.ts'
+import { CommunityStatusUnavailable, fetchCommunityStatus, statusOf } from './status.ts'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -111,6 +111,15 @@ describe('사이드바 커뮤니티 상자', () => {
     await waitFor(() => expect(fetcher.mock.calls.some(([input]) => String(input).endsWith('/community/status'))).toBe(true))
     await new Promise((done) => setTimeout(done, 20))
     expect(view.container.querySelector(`[data-key=${COMMUNITY_BOX_KEY}]`)).toBeNull()
+  })
+
+  it('404 · 앱이 아닌 답은 꺼짐(null), 망 오류 · 5xx · 옮김은 답하지 못함(던짐 — 꺼짐으로 읽지 않는다)', async () => {
+    const answer = (response: () => Promise<Response>) => fetchCommunityStatus(vi.fn<typeof fetch>(response))
+    expect(await answer(() => Promise.resolve(new Response('{}', { status: 404, headers: API })))).toBeNull()
+    expect(await answer(() => Promise.resolve(new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })))).toBeNull()
+    await expect(answer(() => Promise.reject(new TypeError('Failed to fetch')))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
+    await expect(answer(() => Promise.resolve(new Response('', { status: 502 })))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
+    await expect(answer(() => Promise.resolve(Response.error()))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
   })
 
   it('상태는 감싸지 않은 fetch 로 옮김을 따르지 않고 묻는다', async () => {
