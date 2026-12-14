@@ -91,7 +91,9 @@ SOCKET_PATH: Final = f"{BASE_PATH}/ws"
 # 화면이 거듭 묻는 경로 — 「화면 응답」 부하 표본 밖(`start_check_view.UNTIMED_PATHS`).
 POLLED_PATHS: Final = frozenset({STATUS_PATH, SYNC_PATH})
 
-MAX_SESSIONS: Final = 80
+# 세션 상한(웹소켓 + 폴링, 넘으면 `full`) — 모두가 10Hz 로 움직이는 최악에서도 같은
+# 프로세스의 업무 창구 응답이 눈에 띄게 늘지 않는 선.
+MAX_SESSIONS: Final = 60
 FARM_SLOTS: Final = 16
 NO_FARM: Final = -1
 TICK_SECONDS: Final = 0.1
