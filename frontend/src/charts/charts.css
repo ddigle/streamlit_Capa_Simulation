@@ -22,7 +22,7 @@
   border-radius: 8px;
   background: var(--capa-surface);
   color: var(--capa-text);
-  padding: var(--capa-block-gap) calc(var(--capa-block-gap) * 1.5);
+  padding: var(--capa-box-pad) var(--capa-box-pad-x);
 }
 
 /* Altair 그림(vega-embed — VegaFigure) — 지금 Streamlit 그림 칸(ArrowVegaLiteChart 상자) 꼴 그대로: 칸 폭 100% · vega-embed 상자는

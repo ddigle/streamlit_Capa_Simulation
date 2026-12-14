@@ -309,6 +309,8 @@ _BOARD_BRIDGES = {
     "--capa-control-h-sm": "var(--t-control-h-sm)",
     "--capa-header-band": "var(--t-header-h)",
     "--capa-block-gap": "var(--t-gap-block)",
+    "--capa-box-pad": "var(--t-pad-box)",
+    "--capa-box-pad-x": "var(--t-pad-box)",
     "--capa-side-max-share": "var(--t-side-max-share)",
     "--capa-side-pad": "var(--t-side-pad)",
     "--capa-split-right-max": "var(--t-side-max-share)",
@@ -378,7 +380,11 @@ def test_density_marked_boxes_reread_the_density_names() -> None:
         if [part.strip() for part in _top_level(head)] == [":where(:root[data-kit-theme='ix']) [data-density]"]
         for name, value in re.findall(r"(--[A-Za-z0-9-]+)\s*:\s*([^;]+);", decls)
     }
-    assert reread == {"--capa-block-gap": "var(--t-gap-block)"}
+    assert reread == {
+        "--capa-block-gap": "var(--t-gap-block)",
+        "--capa-box-pad": "var(--t-pad-box)",
+        "--capa-box-pad-x": "var(--t-pad-box)",
+    }
     page = (PROJECT_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
     root = re.search(r"<html\b[^>]*>", page)
     assert root is not None and 'data-density="work"' in root.group(0)

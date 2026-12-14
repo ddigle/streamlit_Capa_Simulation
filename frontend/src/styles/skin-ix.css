@@ -73,6 +73,9 @@
      사용자가 정한 값(상단 띠 14 · 조건 줄 8.4 · 저장 줄 → 표 14 · HOME 10 / 24 · 팝업 안쪽 14)은 그대로다 — 이 이름을 읽던 저장 줄 → 다음 칸
      자리(가용설비 Preference 저장 줄 → 표 · Space 저장 줄 → 도면)는 그 화면 칸에 1rem 으로 못박는다. */
   --capa-block-gap: var(--t-gap-block);
+  /* 상자 안 여백은 밀도의 --t-pad-box(촘촘 12 · 덜 16) — 위아래 · 좌우 한 값(계단 값 — 지금 좌우 1.5배는 18 · 24 로 계단 밖이 섞인다). */
+  --capa-box-pad: var(--t-pad-box);
+  --capa-box-pad-x: var(--t-pad-box);
   /* 치수 — 옆 판(보드 MA-NUM ③ 가): 상한은 본문의 50%(760 까지 — 하한 · 처음 폭 그대로 · 시나리오 목록 두 칸 오른쪽도 50% · 760 까지), 공용 옆 판
      안 여백 위 8 · 좌우 12 · 아래 16. */
   --capa-side-max-share: var(--t-side-max-share);
@@ -94,9 +97,11 @@
   --shell-band-pad-x: var(--t-page-pad-x);
 }
 
-/* 밀도 표지를 단 칸(화면 칸 · 팝업)은 제 밀도의 덩이 사이를 다시 읽는다 — 뿌리에서 풀린 값이 물려 내려오지 않게. */
+/* 밀도 표지를 단 칸(화면 칸 · 팝업)은 제 밀도의 덩이 사이 · 상자 안 여백을 다시 읽는다 — 뿌리에서 풀린 값이 물려 내려오지 않게. */
 :where(:root[data-kit-theme='ix']) [data-density] {
   --capa-block-gap: var(--t-gap-block);
+  --capa-box-pad: var(--t-pad-box);
+  --capa-box-pad-x: var(--t-pad-box);
 }
 
 /* 단추 꼴 — iX: 보조는 주 색 테두리 · 주 색 글, 주는 주 색 칠, 셋째는 테두리 없이 주 색 글. 글은 굵게. 높이는 위 「치수」.
