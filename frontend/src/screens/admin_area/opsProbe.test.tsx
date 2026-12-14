@@ -1,6 +1,6 @@
 // Purpose: 시험 — Admin 「운영 탐침」(MB-ADMIN ①): 면이 서는 사람만 배포 · 업데이트 무리(배포 확인과 전달 묶음 사이)에 줄이 서고, 면은 지금 펼침 차례
 // (관측 · 이미지 · 상태 검사 표 · 기다림 표 · 브라우저 재기)로 서며 「복사」 는 면 머리. 브라우저 재기는 받은 모듈 기본 내보내기를 펼침 HTML 위에서
-// 부르고(한 번이 끝나면 면 값을 다시 읽음), 전달 묶음은 모듈의 낱말 넷을 함께 보낸다.
+// 부르고(한 번이 끝나면 면 값을 다시 읽음), 전달 묶음은 모듈의 낱말 넷을 함께 보낸다(면 값이 늦으면 기다려서).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -38,7 +38,7 @@ const BUNDLE = { text: '전달묶음 1\n끝 전달묶음; 칸 1/1; 줄 1; 글자
 
 const posted: Record<string, unknown>[] = []
 
-function serve(probe: OpsProbe | { visible: false } = PROBE): string[] {
+function serve(probe: OpsProbe | { visible: false } = PROBE, held?: Promise<void>): string[] {
   const reads: string[] = []
   posted.length = 0
   const headers = () => new Headers({ 'Content-Type': 'application/json', 'X-Capa-Api': '1' })
@@ -56,7 +56,10 @@ function serve(probe: OpsProbe | { visible: false } = PROBE): string[] {
       if (url.endsWith('/views/admin-area')) return reply({ blocks: { 'admin_area/tabs': { items: TABS } }, meta: { today: null } })
       if (url.endsWith('/admin/diag')) return reply({ blocks: { 'admin_area/diag': { audit: HIDDEN, bdq: HIDDEN, sync: HIDDEN, modules: HIDDEN } } })
       if (url.endsWith('/admin/deploy-check')) return reply({ blocks: { [DEPLOY_CHECK_BLOCK]: { visible: true, icon: 'checklist', title: '배포 확인', line: '배포확인 판 1' } } })
-      if (url.endsWith('/admin/ops-probe')) return reply({ blocks: { [OPS_PROBE_BLOCK]: probe } })
+      if (url.endsWith('/admin/ops-probe')) {
+        if (held) await held
+        return reply({ blocks: { [OPS_PROBE_BLOCK]: probe } })
+      }
       return reply({ blocks: {} })
     }),
   )
@@ -157,5 +160,24 @@ describe('Admin 「운영 탐침」', () => {
     fireEvent.click(hidden.container.querySelector('[data-key="admin_list_전달 묶음"]') as HTMLElement)
     await waitFor(() => expect(posted.length).toBeGreaterThan(0))
     expect(posted.at(-1)).not.toHaveProperty('probe')
+  })
+
+  it('전달 묶음은 탐침 면 값이 아직 오지 않았으면 그 값을 기다려 낱말 넷을 함께 보낸다', async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    serve(PROBE, held)
+    fakeModule()
+    const view = mount()
+    await waitFor(() => expect(rows(view)).toContain('전달 묶음'))
+    expect(rows(view)).not.toContain('운영 탐침')
+    fireEvent.click(view.container.querySelector('[data-key="admin_list_전달 묶음"]') as HTMLElement)
+    await new Promise((resolve) => window.setTimeout(resolve, 50))
+    expect(posted).toEqual([])
+    release()
+    await waitFor(() => expect(posted.length).toBeGreaterThan(0))
+    await waitFor(() => expect(rows(view)).toContain('운영 탐침'))
+    expect(posted.map((body) => body['probe'])).toEqual(posted.map(() => ({ cut: '안 잼', head: '안 잼', grace: '모름', overlap: '모름' })))
   })
 })

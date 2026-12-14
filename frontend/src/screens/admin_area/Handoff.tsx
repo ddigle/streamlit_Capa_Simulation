@@ -4,12 +4,12 @@
 // 다시 지어 복사하고(다시 짓기가 실패하면 복사하지 않는다), 「.txt」 는 보이는 같은 글을 파일로 내린다. 클립보드가 막히면 글 칸을 고른 채 Ctrl+C 를 청한다(지금 「복사」 와 같은 물러섬).
 // 왼쪽 칸 목록(칸마다 줄 수 · 없으면 「없음」)을 누르면 글 칸이 그 칸으로 간다. 칸마다 있는 「복사」 는 그대로다(D4-C 줄 4).
 // 「운영 탐침」 면이 서는 사람이면 이 탭이 잰 탐침 낱말 넷(끊김 · 머리 · 유예 · 겹침 — 탐침 모듈 handoffTokens)도 보낸다 — 서버가 정한 꼴만
-// 받아 압축 줄에 「한 줄 복사」 와 같은 꼴로 다시 짓는다(MB-ADMIN ①).
+// 받아 압축 줄에 「한 줄 복사」 와 같은 꼴로 다시 짓는다(MB-ADMIN ①). 탐침 면 값이 아직 없으면 그 읽기를 기다린 뒤 짓는다.
 import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { alertsStore, type AlarmRow } from '../../state/alerts.ts'
 import { SCREEN, send } from './api.ts'
-import { probeTokens, type OpsProbe } from './OpsProbe.tsx'
+import { probeTokens, readProbe, type OpsProbe } from './OpsProbe.tsx'
 import { Button, COPIED_MESSAGE, MANUAL_MESSAGE, writeClipboard } from './parts.tsx'
 
 /** 목록 줄 이름 — 배포 · 업데이트 무리 끝(새 이름 — 보드 답 D4-A · D4-C). */
@@ -42,8 +42,9 @@ export function openAlarms(rows: readonly AlarmRow[]): Record<string, unknown>[]
     .map((row) => ({ code: row.code, kind: row.kind, level: row.level, first: row.first, last: row.at, n: row.n, page: row.page, resolved: false }))
 }
 
-async function build(probe: OpsProbe | undefined): Promise<Handoff> {
-  const tokens = await probeTokens(probe)
+async function build(client: QueryClient, probe: OpsProbe | undefined): Promise<Handoff> {
+  // 면 값 없이 지으면 서버가 탐침 칸을 「안 잼」 으로 세운다 — 면 쿼리가 걷혔거나 아직 읽는 중이면 그 값을 기다린다.
+  const tokens = await probeTokens(probe ?? (await readProbe(client)))
   const body: Record<string, unknown> = { alarms: openAlarms(alertsStore.getState().rows) }
   if (tokens) body['probe'] = tokens
   const answer = await send('POST', '/admin/handoff', body)
@@ -55,8 +56,9 @@ async function build(probe: OpsProbe | undefined): Promise<Handoff> {
 
 /** 묶음 — 고를 때 · 「다시 짓기」 · 「묶음 복사」 마다 지금 값으로 다시 짓는다(메모리 · 진단 줄은 그 pod 메모리에만 있다). */
 export function useHandoff(enabled: boolean, probe?: OpsProbe) {
+  const client = useQueryClient()
   // 창으로 돌아올 때 다시 짓지 않는다 — 붙여넣고 돌아온 사이 글이 바뀌지 않게(다시 짓기는 고름 · 단추로만).
-  return useQuery({ queryKey: HANDOFF_KEY, queryFn: () => build(probe), enabled, staleTime: 0, retry: false, refetchOnWindowFocus: false })
+  return useQuery({ queryKey: HANDOFF_KEY, queryFn: () => build(client, probe), enabled, staleTime: 0, retry: false, refetchOnWindowFocus: false })
 }
 
 function download(text: string, name: string): void {

@@ -4,7 +4,7 @@
 // 그 펼침 HTML 그대로에 얹는다(입장 화면 섬과 같은 길 — 판정 · 재기 글이 두 앱에서 하나). 한 번이 끝나면 면 값을 다시 읽는다(지금 트리거
 // 회차). 재기 결과는 이 탭에만(지금처럼 세션 저장소) 있고, 전달 묶음은 모듈의 낱말 내보내기(handoffTokens)로 그 낱말 넷만 보낸다.
 import { useEffect, useRef } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { API_PREFIX, getJson } from '../../api/client.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { SCREEN, type RawTable } from './api.ts'
@@ -36,14 +36,26 @@ export type OpsProbe =
     }
 type OpsProbeAnswer = { blocks: Record<string, OpsProbe> }
 
+/** 면 값 읽기 — 면(useOpsProbe)과 전달 묶음(readProbe)이 같은 열쇠 · 읽기 · 신선 시간을 쓴다. */
+const probeQuery = queryOptions({
+  queryKey: OPS_PROBE_KEY,
+  queryFn: () => getJson<OpsProbeAnswer>('/admin/ops-probe'),
+  staleTime: 30_000,
+  retry: false,
+})
+
 export function useOpsProbe(enabled: boolean) {
-  return useQuery({
-    queryKey: OPS_PROBE_KEY,
-    queryFn: () => getJson<OpsProbeAnswer>('/admin/ops-probe'),
-    staleTime: 30_000,
-    enabled,
-    retry: false,
-  })
+  return useQuery({ ...probeQuery, enabled })
+}
+
+/** 지금 면 값 — 캐시에 있으면 그것, 없으면(걷혔거나 아직 읽는 중) 같은 읽기를 기다린다. 읽지 못하면 없음. */
+export async function readProbe(client: QueryClient): Promise<OpsProbe | undefined> {
+  try {
+    const answer = client.getQueryData(probeQuery.queryKey) ?? (await client.fetchQuery(probeQuery))
+    return answer.blocks[OPS_PROBE_BLOCK]
+  } catch {
+    return undefined
+  }
 }
 
 /** 지금 등록 js 가 받는 부품 꼴(Streamlit Components v2 — parentElement · data · setTriggerValue). */
