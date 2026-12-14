@@ -328,7 +328,8 @@ def probe_cell(facts: ProbeFacts) -> str:
     기다림(「끊김 재기」 한 번)과, 서버가 뜬 뒤 상태 검사로 본 요청 n건 · 그 가운데 실패 m건(m 도
     뜬 뒤 전부 — 「운영 탐침」 표의 최근 200건 고리가 아니다). 브라우저가 잰 한 줄(머리 ·
     지켜보기)은 「운영 탐침」 펼침의 「한 줄 복사」 몫이다. 창구는 지금 화면 진입 파일
-    (`capa_server.py`)에만 있다 — 새 화면은 `창구없음`."""
+    (`capa_server.py`)과 C-DEP 새 입구(`api/ops_probe_view` — `host.build_host(probe=True)`)에만
+    붙는다 — 그 밖의 새 화면 서버(시험 · 사본 · 개발 PC)는 `창구없음`."""
     if not facts.routed:
         return f"탐침 {PROBE_NO_ROUTE}"
     if facts.asked is None or facts.waited is None:
@@ -557,7 +558,7 @@ def deploy_check_line(
     """지금 프로세스의 「배포 확인」 한 줄. 부르는 쪽(입구)이 자기 시뮬레이션 DB 자리(빈 글이면
     DB 칸은 `모름`) · 동기화 판정 · 탐침 창구 유무를 넘긴다 — 지금 화면은
     `sync_boot.is_managed` · `runtime.gate_installed`, 새 화면은 `data_place.sync_panel_applies`
-    · 창구 없음."""
+    · `ops_probe_view.routed`."""
     start: tuple[str, str] | None = None
 
     def start_part(index: int) -> str:
