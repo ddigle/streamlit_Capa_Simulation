@@ -233,6 +233,36 @@ def test_links_go_to_the_first_section_that_has_the_cell(seeded: Seeded) -> None
     assert sections == ["key_process", "bottleneck", "bottleneck", "bottleneck"]
 
 
+def test_bottleneck_links_carry_the_rank_of_their_cell(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """보드 「Capa 다음 판 물음」 NB-HOME-LINK 나 — 상세 B/N 칸 링크는 그 칸 순위(marks `bn` 줄
+    끝)를 싣고(화면이 접힌 순위면 펼쳐 그 줄까지), 다른 구획 링크는 None 이다. 순위는 이을 칸
+    하나의 것이다 — 같은 공정이라도 다른 달 칸 순위가 아니다."""
+    held = _hold_context(monkeypatch)
+    blocks = home_blocks(seeded.scene.app)
+    [(specs, ctx)] = held
+    marks = blocks["home/marks"]
+    cols = list(marks["cols"])
+    at_m, at_process, at_rate = (cols.index(name) for name in ("m", "process", "rate"))
+    links = _links(blocks)
+    assert [item["rank"] is None for item in links] == [True, False, False, False]
+    for item in links[1:]:
+        [rank] = [
+            row[len(cols)]
+            for row in marks["bn"]
+            if row[at_m] == item["m"]
+            and str(ctx.done.labels.label(row[at_process])) == item["process"]
+            and row[at_rate] is not None
+        ]
+        assert item["rank"] == rank and isinstance(rank, int)
+    # 아래 순위 칸 — 접는 순위(10) 밖 칸으로 잇는 글도 그 순위를 싣는다.
+    deep = max((row for row in marks["bn"] if row[at_rate] is not None), key=lambda row: row[-1])
+    month = blocks["home/axis"]["month_labels"][deep[at_m]]
+    [link] = _held_links(specs, ctx, {**marks, "key": []}, f"{month} {deep[at_process]}")
+    assert (link["section"], link["rank"]) == ("bottleneck", deep[len(cols)])
+
+
 def test_link_order_falls_back_to_bn_then_lob_then_plain(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch
 ) -> None:

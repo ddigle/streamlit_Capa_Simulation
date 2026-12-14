@@ -2029,7 +2029,9 @@ def legend(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any
 #   연 합계 · 축 밖 달 · 「26년 12월」 같은 다른 꼴은 잇지 않음). 이을 칸은 marks 에서
 #   주요공정 → 상세 B/N → 생산계획 LOB 차례로 그 공정 · 그 달의 확보율 있는 칸이 처음 있는
 #   곳이고, 없으면 잇지 않는다. 풍선 값(확보율 · 판정 · 가용 · 소요)은 그 칸 그대로다(판정은
-#   marks 가 데이터로 정한 값).
+#   marks 가 데이터로 정한 값). 상세 B/N 칸이면 그 칸 순위(`rank` — marks `bn` 줄 끝)를 싣는다 —
+#   화면이 접힌 순위(11위 아래)면 펼치고 그 줄까지 내려간다(보드 「Capa 다음 판 물음」
+#   NB-HOME-LINK 나). 다른 구획은 `None`.
 # - 굵게 · 판정: 달(YY.MM) · 퍼센트 · 「경고」 · 「확보」 는 굵게(`bold`), 「부족」 은 판정 글자 꼴
 #   (`verdict` — ■ + 낱말). 판정 꼴은 「부족」 하나다 — 사람이 쓴 글의 판정 낱말을 넓히면 지금
 #   회차 계산 판정처럼 읽힌다(UI-DAT-03). 낱말은 앞이 한글 · 영문 · 숫자가 아니고 뒤에 붙은 한글
@@ -2086,6 +2088,7 @@ def _summary_links(note: str, ctx: TouchContext) -> list[dict[str, Any]]:
         if cell is None:
             continue
         section, row = cell
+        cols = list(marks.get("cols") or [])
         out.append(
             {
                 "start": found.start(),
@@ -2095,10 +2098,20 @@ def _summary_links(note: str, ctx: TouchContext) -> list[dict[str, Any]]:
                 "process": str(ctx.done.labels.label(process)),
                 "section": section,
                 "m": m,
-                "tip": _summary_tip(row, list(marks.get("cols") or [])),
+                "rank": _summary_rank(section, row, cols),
+                "tip": _summary_tip(row, cols),
             }
         )
     return out
+
+
+def _summary_rank(section: str, row: list[Any], cols: list[str]) -> int | None:
+    """이을 칸의 상세 B/N 순위 — `bn` 줄은 줄 꼴(`cols`) 뒤에 순위가 하나 더 붙는다. 다른 구획
+    칸 · 순위가 없는 줄은 None."""
+    if section != "bottleneck" or len(row) <= len(cols):
+        return None
+    rank = home_marks._number(row[len(cols)])
+    return None if rank is None else int(rank)
 
 
 def _summary_names(ctx: TouchContext, marks: Mapping[str, Any]) -> list[tuple[str, str]]:

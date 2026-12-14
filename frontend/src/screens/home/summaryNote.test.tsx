@@ -1,11 +1,13 @@
-// Purpose: 시험 — HOME 「Capa 요약」 글 표지(SummaryNote): 링크 낱말은 점선 밑줄 단추 · 올리면 그 칸 값 풍선 · 누르면 월 칸 가로 자리 = 달 칸 번호 × 칸 폭 · 세로는 SectionRail.landing 자리, 달 · 퍼센트 굵게 · 「부족」 판정 글자, 표지가 없으면 지금 DOM 그대로.
+// Purpose: 시험 — HOME 「Capa 요약」 글 표지(SummaryNote): 링크 낱말은 점선 밑줄 단추 · 올리면 그 칸 값 풍선 · 누르면 월 칸 가로 자리 = 달 칸 번호 × 칸 폭 · 세로는 SectionRail.landing 자리(상세 B/N 접힌 순위면 펼친 뒤 그 줄을 보이는 몫 가운데로), 달 · 퍼센트 굵게 · 「부족」 판정 글자, 표지가 없으면 지금 DOM 그대로.
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readScreenValue, screenValues, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { landing } from '../../ui/SectionRail.tsx'
 import { TIP_DELAY_FALLBACK_MS } from '../../ui/Tip.tsx'
+import { BN_UNFOLD, type FoldBlock } from './BottleneckFold.tsx'
 import { homeRail } from './rail.ts'
 import { SummaryNote, summaryTipText, type SummaryLinkSpan, type SummarySpans } from './SummaryNote.tsx'
-import type { Sections } from './types.ts'
+import { SCREEN, type Sections } from './types.ts'
 
 vi.mock('../../ui/SectionRail.tsx', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../ui/SectionRail.tsx')>()
@@ -199,6 +201,106 @@ describe('「Capa 요약」 글 표지 — 링크 낱말', () => {
     const links = [...note.querySelectorAll('.capa-summary-link')].map((link) => link.textContent)
     expect(links).toEqual(['26.12 Pre B/D'])
     expect(shownText(note)).toBe(text)
+  })
+})
+
+describe('「Capa 요약」 링크 — 상세 B/N 접힌 순위(NB-HOME-LINK 나)', () => {
+  // 서버 접는 자리 — 머리 40 · 줄 29 · 10위까지 접음 · 20위까지.
+  const FOLD: FoldBlock = { head: 40, row: 29, fold_rank: 10, ranks: 20, height: 330 }
+  const DEEP: SummaryLinkSpan = { ...LINK, section: 'bottleneck', process: 'PMC', rank: 15 }
+
+  /** 접기 그릇 짝(라벨 칸) — 펼침 화면 값을 따라 data-open 이 바뀐다(굴릴 때 펼침이 이미 그려졌는지 본다). */
+  function Frame() {
+    const [open] = useScreenValue(SCREEN, BN_UNFOLD, false)
+    return <div className="capa-home-bn-fold" data-side="labels" data-open={open ? 'yes' : 'no'} />
+  }
+
+  /** 접힌 판은 이미 굴림 끝(scrollTop 1244) — 본문 그릇 위 84 · 높이 816, 접기 그릇 위 483, 상세 B/N 짝 빈 칸 위 450. */
+  function deepScreen(item: SummaryLinkSpan, fold: FoldBlock | undefined) {
+    const view = render(
+      <div className="capa-screen">
+        <div className="capa-rail-frame">
+          <div className="capa-home">
+            <SummaryNote text={TEXT} spans={{ items: [item] }} rail={RAIL} monthWidth={MONTH_WIDTH} fold={fold} />
+            <div data-key="production_lob_month_scroll" />
+            <div data-key="bottleneck_title_row" />
+            <div data-key="bottleneck_title_spacer" />
+            <Frame />
+          </div>
+        </div>
+      </div>,
+    )
+    const box = view.container.querySelector('.capa-screen') as HTMLElement
+    const months = view.container.querySelector('[data-key=production_lob_month_scroll]') as HTMLElement
+    const frame = view.container.querySelector('.capa-home-bn-fold') as HTMLElement
+    const spacer = view.container.querySelector('[data-key=bottleneck_title_spacer]') as HTMLElement
+    const calls = { box: [] as (ScrollToOptions & { open?: string | undefined })[], months: [] as ScrollToOptions[] }
+    box.scrollTo = ((options: ScrollToOptions) => {
+      calls.box.push({ ...options, open: frame.dataset.open })
+    }) as typeof box.scrollTo
+    months.scrollTo = ((options: ScrollToOptions) => {
+      calls.months.push(options)
+    }) as typeof months.scrollTo
+    Object.defineProperty(box, 'scrollTop', { configurable: true, value: 1244 })
+    Object.defineProperty(box, 'clientHeight', { configurable: true, value: 816 })
+    box.getBoundingClientRect = () => ({ top: 84 }) as DOMRect
+    frame.getBoundingClientRect = () => ({ top: 483 }) as DOMRect
+    spacer.getBoundingClientRect = () => ({ top: 450 }) as DOMRect
+    const press = () => {
+      vi.mocked(landing).mockReturnValueOnce(60)
+      fireEvent.click(view.container.querySelector('.capa-summary-link') as HTMLButtonElement)
+    }
+    return { view, box, calls, press }
+  }
+
+  const unfolded = () => readScreenValue(SCREEN, BN_UNFOLD, false)
+  // 15위 줄 가운데 483 + 40 + 14.5 × 29 = 943.5 → 붙는 띠(60) 밑 보이는 몫 가운데 84 + 60 + (816 − 60) / 2 = 522 에.
+  const CENTER_15 = 1244 + 943.5 - 522
+
+  beforeEach(() => screenValues.setState({ values: {} }))
+
+  it('11위 아래 칸이면 펼친 뒤(굴릴 때 이미 펼침) 그 순위 줄이 보이는 몫 가운데 오게 내려간다 — 펼침은 펼치기 단추와 같은 화면 값', () => {
+    const { view, box, calls, press } = deepScreen(DEEP, FOLD)
+    press()
+    expect(unfolded()).toBe(true)
+    expect(calls.box).toEqual([{ top: CENTER_15, behavior: 'smooth', open: 'yes' }])
+    expect(calls.months).toEqual([{ left: DEEP.m * MONTH_WIDTH, behavior: 'smooth' }])
+    const head = view.container.querySelector('[data-key=bottleneck_title_row]')
+    expect(vi.mocked(landing)).toHaveBeenCalledWith(box, head)
+    expect(view.container.querySelector('[data-arrived], [data-flash]')).toBeNull()
+  })
+
+  it('이미 펼쳤어도 11위 아래 칸이면 그 줄 가운데로 — 펼침은 그대로', () => {
+    writeScreenValue(SCREEN, BN_UNFOLD, true)
+    const { calls, press } = deepScreen(DEEP, FOLD)
+    press()
+    expect(unfolded()).toBe(true)
+    expect(calls.box).toEqual([{ top: CENTER_15, behavior: 'smooth', open: 'yes' }])
+  })
+
+  it('1 – 10위 칸 · 순위 없는 옛 응답 · 접기 덩이 없음은 지금과 같다 — 구획 짝 빈 칸을 landing 자리로, 펼치지 않음', () => {
+    for (const [item, fold] of [
+      [{ ...DEEP, rank: 10 }, FOLD],
+      [{ ...DEEP, rank: undefined }, FOLD],
+      [{ ...DEEP, rank: null }, FOLD],
+      [DEEP, undefined],
+      [DEEP, { ...FOLD, ranks: 10 }],
+    ] as const) {
+      const { calls, press } = deepScreen(item, fold)
+      press()
+      expect(unfolded()).toBe(false)
+      expect(calls.box).toEqual([{ top: 1244 + 450 - 84 - 60, behavior: 'smooth', open: 'no' }])
+      cleanup()
+    }
+  })
+
+  it('다른 구획 링크는 순위가 있어도 펼치지 않는다', () => {
+    const { view, calls } = deepScreen({ ...DEEP, section: 'key_process' }, FOLD)
+    fireEvent.click(view.container.querySelector('.capa-summary-link') as HTMLButtonElement)
+    expect(unfolded()).toBe(false)
+    // 판에 주요공정 머리가 없어 가로만 — 펼침 · 세로 굴림 없음.
+    expect(calls.box).toEqual([])
+    expect(vi.mocked(landing)).not.toHaveBeenCalled()
   })
 })
 
