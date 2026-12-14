@@ -2,7 +2,7 @@
 
 > 새 화면(`frontend/`) 공용 부품을 갈래마다 한 벌로 짓는 규격의 정본이다. 규칙 id 는 [`docs/design_rules.md`](../design_rules.md),
 > 규칙이 답하지 않는 갈래는 [`docs/design_principles.md`](../design_principles.md) 가 이긴다. 지금 앱(Streamlit)은 밖이다. 수치는
-> 규칙집 4장 권하는 값(아침 보드 MA-NUM)이고 TODO 「iX 겉 · 수치 싣기」 가 입힌다. 이 문서는 색인 · 세 층 · 공통 규칙(맞춤 원칙 ·
+> 규칙집 4장 권하는 값(아침 보드 MA-NUM)이고 TODO 「iX 겉 · 수치 싣기」 가 입혔다. 이 문서는 색인 · 세 층 · 공통 규칙(맞춤 원칙 ·
 > 그물 · 견본)이고, 갈래 K1 ~ K13 규격은 하위 문서 한 장씩(`docs/react/kit/`)이다.
 
 ## 1. 세 층
