@@ -150,6 +150,7 @@ from capa_simulation.persistence.cache import (
     load_global_advance_load,
     load_global_execution_capacity,
     load_global_past_data,
+    load_global_process_group,
 )
 from capa_simulation.persistence.equipment_cache import (
     get_equipment_repository,
@@ -179,7 +180,10 @@ from capa_simulation.scenario_activation import (
     has_unsaved_scenario_changes,
     newer_active_revision_no,
 )
-from capa_simulation.services.advance_load import build_advance_load_ratio
+from capa_simulation.services.advance_load import (
+    advance_target_processes,
+    build_advance_load_ratio,
+)
 from capa_simulation.services.display_order_scopes import (
     PAGE_CALCULATION,
     TAB_REQUIRED,
@@ -681,6 +685,13 @@ def home_rates_or_none() -> dict[int, float | None] | None:
             months=months,
             execution_rows=execution_rows,
             advance_ratio=advance_ratio,
+            advance_processes=(
+                advance_target_processes(
+                    load_global_process_group(str(DUCKDB_PATH.resolve())).assignments
+                )
+                if show_advance
+                else ()
+            ),
         )
     except BOOTSTRAP_ERRORS:
         return None

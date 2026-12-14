@@ -103,6 +103,7 @@ def _payload() -> dict[str, Any]:
         advance_rows=pd.DataFrame(
             {"생산계획년월": [202609, 202612, 202701], "선행 물량": [-50.0, 3.0, 3.0]}
         ),
+        advance_processes=tuple(INCLUDED),
         thresholds=THRESHOLDS,
     )
     comparison = build_comparison_summary(

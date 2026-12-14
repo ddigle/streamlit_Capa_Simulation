@@ -38,12 +38,16 @@ from capa_simulation.services.equipment_samples import sample_equipment_master
 
 @pytest.fixture
 def app(tmp_path: Path) -> Any:
+    yield from _served(tmp_path, sample_equipment_master(anchor_date=date.today()))
+
+
+def _served(tmp_path: Path, master: pd.DataFrame) -> Any:
+    """설비 마스터 하나를 저장본으로 세운 사본 DB 위의 창구 앱(시험이 끝나면 설정 · 캐시를
+    되돌린다)."""
     from capa_simulation.api import app as api_app
 
     before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"])
-    database = _saved_fleet(
-        tmp_path / "equipment.duckdb", sample_equipment_master(anchor_date=date.today())
-    )
+    database = _saved_fleet(tmp_path / "equipment.duckdb", master)
     repository = DuckDBEquipmentRepository(database)
     # Cut-off 는 공정 하나만 — 나머지 공정은 「Cut-off 를 적지 않은 공정」(EQ-12) 이다.
     repository.save_process_cutoff(
@@ -92,6 +96,7 @@ def test_the_view_gives_each_tab_its_alerts_in_the_screen_order(app: Any) -> Non
         "EQ-04",
         "EQ-12",
         "EQ-19",
+        "EQ-26",
     ]
     assert _codes(blocks["available_equipment_status@Summary/alerts"]) == [
         "SB-19",
@@ -107,9 +112,56 @@ def test_the_view_gives_each_tab_its_alerts_in_the_screen_order(app: Any) -> Non
         "EQ-04",
         "EQ-12",
     ]
+    # 합성 데모 fleet 에는 Main 설비 묶음이 없어 모듈 환산비 합 점검은 꺼진 표지다.
+    assert blocks["available_equipment_status/alerts"]["items"][-1]["active"] is False
     missing = blocks["available_equipment_status/alerts"]["items"][3]
     assert missing["active"] is True and "Cut-off 를 적지 않은 공정" in missing["short"]
     assert missing["page"] == "가용설비 현황" and missing["href"] == "available_equipment_status"
+
+
+def _module_master() -> pd.DataFrame:
+    """합성 데모 fleet + Main 설비 DEMO-MAIN-01 에 묶은 모듈 둘(환산비 0.6 · 0.6 — 합 1.2). 모듈은
+    한 호기를 베낀 미배치 줄이라 묶음 칸이 모두 같다."""
+    master = sample_equipment_master(anchor_date=date.today())
+    row = master.iloc[0].to_dict()
+    modules = [
+        {
+            **row,
+            "설비명": name,
+            "Main 설비": "DEMO-MAIN-01",
+            "환산비": 0.6,
+            "X좌표": None,
+            "Y좌표": None,
+            "레이아웃표시": "N",
+        }
+        for name in ("DEMO-M1", "DEMO-M2")
+    ]
+    extra = pd.DataFrame(modules).astype(master.dtypes.to_dict())
+    return pd.concat([master, extra], ignore_index=True)
+
+
+@pytest.fixture
+def module_app(tmp_path: Path) -> Any:
+    yield from _served(tmp_path, _module_master())
+
+
+def test_the_master_tab_flags_module_groups_whose_ratios_do_not_add_up_to_one(
+    module_app: Any,
+) -> None:
+    """지금 `equipment_master_tab.report_module_ratio_sums` — 설비 마스터 탭 알림 끝의 `EQ-26` 이
+    저장본에서 환산비 합이 1 이 아닌 Main 설비 묶음을 센다(DEMO-MAIN-01 0.6 + 0.6 = 1.2). 글은
+    「합이 1 이 아닌 모듈 환산비 묶음 1개」 · 고칠 곳은 설비 마스터 탭, 묶음 표가 딸린다. Summary ·
+    Preference 탭에는 싣지 않는다(묶음이 없는 fleet 의 꺼진 표지는 위 탭 차례 시험)."""
+    blocks = _blocks(module_app)
+    note = blocks["available_equipment_status/alerts"]["items"][-1]
+    assert note["code"] == "EQ-26" and note["active"] is True
+    assert note["short"] == "합이 1 이 아닌 모듈 환산비 묶음 1개 — 설비 마스터 환산비 칸"
+    assert "DEMO-MAIN-01 1.2" in note["full"]
+    assert note["tab"] == "설비 마스터"
+    (listed,) = note["tables"]
+    assert [row[:3] for row in listed["rows"]] == [["DEMO-MAIN-01", 2, 1.2]]
+    for tab in ("Summary", "Preference"):
+        assert "EQ-26" not in _codes(blocks[f"available_equipment_status@{tab}/alerts"])
 
 
 HEAD_BLOCKS = [

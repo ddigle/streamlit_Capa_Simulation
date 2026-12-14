@@ -98,6 +98,10 @@ _LEGEND_POSITIONS: Final = {"right": "r", "left": "l", "top": "t", "bottom": "b"
 # 선 계열 굵기 — Excel 기본 꺾은선 굵기 2.25pt(EMU). 색만 적고 굵기를 비우면 Excel 이 가는
 # 선으로 그린다.
 _LINE_WIDTH_EMU: Final = 28575
+# 선 계열 점 표지(`ChartSeries.markers`) — Excel 「표식이 있는 꺾은선」 기본 크기 5 ·
+# 동그라미, 테두리 0.75pt(EMU). 색은 그 계열 선 색이다.
+_MARKER_SIZE: Final = 5
+_MARKER_EDGE_EMU: Final = 9525
 
 
 @dataclass(frozen=True)
@@ -234,6 +238,10 @@ class ChartSeries:
     dashed: bool = False
     """선 계열을 점선으로(목표 수평선 같은 것)."""
 
+    markers: bool = False
+    """선 계열의 값 칸마다 점 표지(동그라미 — 선 색). 빈 칸에는 서지 않고, 앞뒤 칸이 빈 값도 점
+    하나로 보인다. 끄면 표지 없음(`symbol none`)이다."""
+
     def __post_init__(self) -> None:
         if self.color is not None:
             _argb(self.color)
@@ -292,6 +300,8 @@ class Chart:
             raise ValueError("`line=True` 는 막대+선 차트에서만 씁니다.")
         if any(item.dashed and self.kind != "line" and not item.line for item in self.series):
             raise ValueError("점선은 선 계열에만 씁니다.")
+        if any(item.markers and self.kind != "line" and not item.line for item in self.series):
+            raise ValueError("점 표지는 선 계열에만 씁니다.")
         (top, left), (bottom, right) = self.top_left, self.bottom_right
         if min(top, left) < 0 or bottom < top or right < left:
             raise ValueError("차트 자리는 왼쪽 위 칸 → 오른쪽 아래 칸, 0 이상입니다.")
@@ -1122,7 +1132,8 @@ def _series_xml(
     categories: Sequence[CellValue],
     numeric_categories: bool,
 ) -> str:
-    """계열 하나 — idx · order · 이름 · 선/칠 · (선이면) 표지 없음 · 항목 · 값."""
+    """계열 하나 — idx · order · 이름 · 선/칠 · (선이면) 점 표지(`markers` — 없으면 표지 없음) ·
+    항목 · 값."""
     parts = [f'<c:ser><c:idx val="{index}"/><c:order val="{index}"/>']
     if isinstance(series.name, tuple):
         row, column = series.name
@@ -1138,7 +1149,13 @@ def _series_xml(
     if shape == "line":
         dash = '<a:prstDash val="dash"/>' if series.dashed else ""
         parts.append(f'<c:spPr><a:ln w="{_LINE_WIDTH_EMU}">{fill}{dash}</a:ln></c:spPr>')
-        parts.append('<c:marker><c:symbol val="none"/></c:marker>')
+        if series.markers:
+            parts.append(
+                f'<c:marker><c:symbol val="circle"/><c:size val="{_MARKER_SIZE}"/>'
+                + f'<c:spPr>{fill}<a:ln w="{_MARKER_EDGE_EMU}">{fill}</a:ln></c:spPr></c:marker>'
+            )
+        else:
+            parts.append('<c:marker><c:symbol val="none"/></c:marker>')
     else:
         parts.append(f"<c:spPr>{fill}</c:spPr>")
     categories_formula = escape(_range_formula(sheet.name, categories_range))

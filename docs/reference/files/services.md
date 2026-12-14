@@ -32,9 +32,9 @@
   `PERFORMANCE_ROUTE_COLUMNS`)는 Stack 뒤에 `CUSTOM` 을 싣고, 함께 처리하는 수요 변형은 Capa Code · Customer · CS 셋이다.
 - `src/capa_simulation/services/process_rename.py` — 공용 공정 표시명의 정규화·검증·직렬화다(치환은
   `components/process_labels.py` 에만, 8장).
-- `src/capa_simulation/services/process_group.py` — 공용 라인 그룹 대응의 칸 계약 · 정규화 · 검증, 편집 표 줄(한 열쇠 한 줄),
-  HOME 그룹 단추 묶음. 열쇠는 원본 공정(`process_group_key` — 표시명과 같은 정규화, 대소문자 가림)이고 그룹 목록은 설비
-  마스터 공정구분 표기(`equipment_contract.LINE_TYPE_GROUPS`), 단추 차례는 FRONT · PKG · MI · TEST · FDY · 물류다.
+- `src/capa_simulation/services/process_group.py` — 공용 라인 그룹 대응 칸 계약 · 정규화 · 검증, 편집 표 줄(한 열쇠 한 줄),
+  HOME 그룹 단추 · 선행 B/O 공정 묶음. 열쇠는 원본 공정(`process_group_key` — 표시명 정규화, 대소문자 가림)이고 그룹 목록은 설비
+  마스터 공정구분(`equipment_contract.LINE_TYPE_GROUPS`), 단추 차례는 FRONT · PKG · MI · TEST · FDY · 물류다.
 - `src/capa_simulation/services/required_equipment.py` — `RQ_REQB` 경로 연결·소요대수와 제외 셈을 낸다(6장).
   - `calculate_required_equipment(route_exceptions=)` 는 공정별 부하 산출 예외 선언(원본 공정명 → 산식 id)을 받는다.
     **기본값이 없다** — 호출처가 모두 넘기고 빠뜨리면 mypy 가 잡는다. 빈 선언이면 결과 · attrs 는 일반 산식 그대로다. 선언
@@ -248,8 +248,8 @@
   행 수, DB 목록과 같은 표지), 값 줄(「**원천 CSV** · 코드 k · n행」), 처음 고른 행(코드가 하나면 첫 행), 등록 칸 처음 값
   (`source_csv_prefill` — 원천 시뮬레이션명 = 코드 · 시나리오명 「<코드> (<코드>)」 로 DB 폼이 이름 빈 행을 채우는 꼴과 같다, 원천 웹
   파일 이름에는 시뮬레이션명 · 주차가 없다 — 시나리오명 끝에 다리 꼬리 「 · CSV」(`source_bridge.BRIDGE_NAME_TAIL`), 메모는 그 코드의
-  PLAN 모두), 리비전 메모(`source_csv_note` — 「CSV 파일 <이름>」 ·
-  「CUSTOM 파일 값 — 종류 n」, 파일 이름은 `safe_file_name` 로 경로 · 제어 글자를 떼고 60자), 원천 등록시점 판정
+  PLAN 모두), 리비전 메모(`source_csv_note` — 꼴은 7장 「원천은 두 길」, 이름은 `safe_file_name` 로 경로 · 제어 글자를 떼고
+  60자, 새 화면 파일 시각 `file_modified_at`), 원천 등록시점 판정
   (`optional_registered_at` — DB 폼 `_optional_datetime` 과 같은 판정 · 같은 칸 정규식, 하나로 모으기는 1.0.x).
 - `src/capa_simulation/services/source_bridge.py` — 원천 CSV 를 「다리」 원천으로 가리는 판정 한 곳이다(사용자 결정 Q-C1 (나) —
   2026-11-25, 7장 「원천은 두 길」). 원천 유형이 `CSV_CORE_DATA_UPLOAD` 와 글자 그대로 같을 때만 다리다(`is_bridge_source` — 초기 이관
@@ -379,10 +379,10 @@
 - `src/capa_simulation/services/equipment_units.py` — 모듈 행을 설비 한 대로 묶는 `설비키`·`설비지분`과 소수 대수 표기,
   모듈 묶음 판정(`module_group_rows` · `parent_equipment` — `space_layout_edit` 가 같은 이름으로 다시 내보낸다)과 묶음 같이 쓰기
   계획(`plan_group_writes` → `GroupPlan` — 형제는 넘긴 표 전체, 한 번에 같은 묶음 · 칸에 다른 값이 오면 같이 바꾸지 않고
-  `split`, 같은 계획이 Main 설비 값을 바꾸는 줄은 같이 온 칸도 그 줄만(답 3-2 move), 잠금 · 값 다듬기는 호출부 몫)의 단일 정의다. 대수를 세는 곳은 행 수 대신 지분을 더한다. 모듈 묶음 환산비 경고는 줄 판정(`module_ratio_warning_rows`)과
-  문장(`module_group_warnings`)이 같은 판정·같은 문구 조각(`MODULE_RATIO_WARNING`)이다 — 검증 전 편집본도 받고, Main 설비를
-  적은 줄만 묶음으로 센다(설비명이 겹친 줄·설비명이 빈 줄은 묶음이 아니다). 화면 경고는 줄 판정 쪽(규칙 표 `module_ratio_default`
-  → 설비 마스터 표 칸 경고 표지)이다 — 문장 쪽은 개편 D 뒤 운영 호출자가 없고 시험만 부른다(TODO 2장 「다음 손볼 때」).
+  `split`, 같은 계획이 Main 설비 값을 바꾸는 줄은 같이 온 칸도 그 줄만(답 3-2 move), 잠금 · 값 다듬기는 호출부 몫)의 단일 정의다. 대수를 세는 곳은 행 수 대신 지분을 더한다. 묶음 환산비 점검 둘 — 모두 1 인 묶음(줄 판정 `module_ratio_warning_rows` ·
+  문장 `module_group_warnings` · 문구 `MODULE_RATIO_WARNING`, 화면은 규칙 표 `module_ratio_default` → 칸 경고, 문장은
+  시험만 — TODO 2장 「다음 손볼 때」)과 합이 1±0.01 밖인 묶음(`module_ratio_sum_groups` — 설비 마스터 탭 `EQ-26`)은 한 묶음
+  판정이다 — 검증 전 편집본도 받고 설비명 · Main 설비를 모두 적은 줄만 센다.
 - `src/capa_simulation/services/undated_equipment.py` — 반입·Qual 일정이 비어 가용대수에 들지 못하는 신규 설비를 지분으로
   세고 「일정 미정 N대」 한 줄을 만든다(화면은 `simulation_cache.get_undated_equipment`).
 - `src/capa_simulation/services/schedule_confirmation.py` — 일정·실적·상태로 미확인·실적 누락·상태 갱신 필요를 고른다.

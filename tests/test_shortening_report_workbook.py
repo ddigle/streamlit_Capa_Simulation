@@ -371,6 +371,9 @@ def test_the_cumulative_sheet_carries_a_line_chart_with_a_dashed_goal() -> None:
     assert days.values == [40, 35, None, 33] and days.value_count == 4
     assert goal.values == [20, 20, 20, 20]
     assert [days.dashed, goal.dashed] == [False, True]
+    # 기록 선은 기록이 있는 주마다 점 표지(선 색), 목표선은 표지 없음.
+    assert [days.marker, goal.marker] == ["circle", "none"]
+    assert days.marker_color == days.color
     assert [days.color, goal.color] == [
         str(tokens.palette_value("light", name)).lstrip("#").upper() for name in ("ACCENT", "TEXT")
     ]
@@ -380,19 +383,22 @@ def test_the_cumulative_sheet_carries_a_line_chart_with_a_dashed_goal() -> None:
     assert chart.anchor == ((top, left), (bottom + 1, right + 1))
 
 
-def test_the_chart_needs_records_in_two_neighbouring_weeks() -> None:
-    """선 계열은 점 표지가 없고 빈 주에서 끊겨 앞뒤 주가 빈 기록은 그려지지 않는다 — 이웃한 두
-    주에 기록이 있어야 차트가 선다. 기록이 하나 · 없음 · 떨어진 기록뿐(격주)이면 차트가 없다(빈
+def test_a_lone_record_is_a_marked_point_on_the_chart() -> None:
+    """기록 선은 기록이 있는 주마다 점 표지라 앞뒤 주가 빈 기록(외톨이)도 그림에 점 하나로 보인다 —
+    기록이 하나라도 있으면 차트가 선다(하나 · 떨어진 기록뿐인 격주도). 기록이 없으면 차트가 없다(빈
     차트를 싣지 않는다)."""
-    one = ProgressLog(entries=(ProgressEntry(W47, 33),))
-    assert cumulative_sheet(_request(log=one, snapshots={}))[0].charts == ()
     assert cumulative_sheet(_request(log=ProgressLog(), snapshots={}))[0].charts == ()
+    one = ProgressLog(entries=(ProgressEntry(W47, 33),))
+    (chart,) = cumulative_sheet(_request(log=one, snapshots={}))[0].charts
+    assert len(chart.series) == 1 and chart.series[0].markers
     apart = ProgressLog(entries=(ProgressEntry(W45, 35), ProgressEntry(W47, 33)))
-    assert cumulative_sheet(_request(log=apart, snapshots={}))[0].charts == ()
-    assert cumulative_sheet(_long_request(8, step=2))[0].charts == ()
-    near = ProgressLog(entries=(ProgressEntry(W44, 40), ProgressEntry(W45, 35)))
-    (chart,) = cumulative_sheet(_request(log=near, snapshots={}))[0].charts
-    assert len(chart.series) == 1
+    request = _request(log=apart, snapshots={})
+    assert len(cumulative_sheet(request)[0].charts) == 1
+    (written,) = read_charts(shortening_report_workbook(request))[CUMULATIVE_SHEET]
+    (days,) = written.series
+    assert days.values == [35, None, 33] and days.marker == "circle"
+    (spread,) = cumulative_sheet(_long_request(8, step=2))[0].charts
+    assert spread.series[0].markers
 
 
 def test_without_a_goal_the_chart_is_the_record_line_only() -> None:

@@ -38,14 +38,15 @@ def test_registry_codes_are_unique_well_formed_and_levelled() -> None:
         ("EQ-21", "check", "가용설비 Main — 일정이 지났는데 실적이 빈 호기(미확인)"),
         ("EQ-22", "info", "가용설비 Summary — 사용기준이 HBM · EDP 밖이라 뺀 호기"),
         ("EQ-23", "info", "Static 대비 일정 — 입력 비가동을 일정기준 가용에서 뺌"),
+        ("EQ-26", "check", "설비 마스터 — 모듈 환산비 합이 1 이 아닌 Main 설비 묶음"),
     ],
 )
 def test_state_codes_for_the_screen_bundles_are_registered(
     code: str, level: str, title: str
 ) -> None:
-    """설비 마스터 남의 저장 표지 · 필요 단축 일정 상태(일정 미정 · 사용기준 밖 · 입력 비가동) ·
-    제약 시뮬레이션 입력 비가동 · UPEH 가정 미적용이 낼 상태 알림 코드는 등록부에 먼저 선다 — 부르는
-    자리를 짓는 쪽이 이 코드로 낸다."""
+    """설비 마스터 남의 저장 표지 · 모듈 환산비 합 점검 · 필요 단축 일정 상태(일정 미정 ·
+    사용기준 밖 · 입력 비가동) · 제약 시뮬레이션 입력 비가동 · UPEH 가정 미적용이 낼 상태 알림
+    코드는 등록부에 먼저 선다 — 부르는 자리를 짓는 쪽이 이 코드로 낸다."""
     spec = alerts.spec(code)
     assert (spec.level, spec.kind, spec.title) == (level, "state", title)
 

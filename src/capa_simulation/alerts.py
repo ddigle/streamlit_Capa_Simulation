@@ -479,6 +479,10 @@ SPECS: Final[tuple[AlertSpec, ...]] = (
     # 서버의 개발자 회차(`components/object_sync_status.py`). 지문에 남은 날이 들어 하루에 한 번 새
     # 줄이 선다.
     AlertSpec("SY-08", "action", "state", "S3 키 기한이 가까움 · 지남 — 새 키로 바꿀 차례"),
+    # 설비 마스터 탭 — 저장본에서 Main 설비로 묶은 모듈 행의 환산비 합이 1(± 허용 오차)이 아닌
+    # 묶음(`equipment_units.module_ratio_sum_groups`). 계산은 적힌 값 그대로이고 알리기만 한다 —
+    # 환산비 칸을 고쳐 저장하면 풀린다. 묶음 목록은 그 Alarm 줄의 표다.
+    AlertSpec("EQ-26", "check", "state", "설비 마스터 — 모듈 환산비 합이 1 이 아닌 Main 설비 묶음"),
 )
 
 

@@ -464,6 +464,7 @@ CHART_ORDER: dict[str, list[str]] = {
         "minorUnit dispUnits extLst"
     ).split(),
     "legend": "legendPos legendEntry layout overlay spPr txPr extLst".split(),
+    "marker": "symbol size spPr extLst".split(),
     "title": "tx layout overlay spPr txPr extLst".split(),
     "strRef": "f strCache extLst".split(),
     "numRef": "f numCache extLst".split(),
@@ -761,6 +762,9 @@ def _chart(**changes: object) -> Chart:
         lambda: _chart(
             kind="percent_column", series=(ChartSeries(CellRange((1, 1), (1, 3)), dashed=True),)
         ),
+        lambda: _chart(
+            kind="percent_column", series=(ChartSeries(CellRange((1, 1), (1, 3)), markers=True),)
+        ),
         lambda: _chart(kind="pie"),
         lambda: _chart(legend="middle"),
         lambda: _chart(top_left=(5, 0), bottom_right=(4, 5)),
@@ -807,6 +811,44 @@ def test_a_dashed_line_series_beside_a_bar_is_drawn_dashed() -> None:
     bar, goal = read_charts(data)["표"][0].series
     assert (bar.shape, goal.shape) == ("bar", "line")
     assert not bar.dashed and goal.dashed
+
+
+def test_a_marked_bar_beside_a_line_series_is_refused() -> None:
+    """점 표지도 선 계열에만 쓴다 — 선 계열이 있어 앞 검사를 지난 막대+선 차트의 표지 막대도
+    거절한다."""
+    with pytest.raises(ValueError, match="점 표지는 선 계열에만"):
+        _chart(
+            kind="column_line",
+            series=(
+                ChartSeries(CellRange((1, 1), (1, 3)), markers=True),
+                ChartSeries(CellRange((2, 1), (2, 3)), line=True),
+            ),
+        )
+
+
+def test_a_marked_line_series_draws_a_circle_on_each_value_in_its_colour() -> None:
+    """`markers=True` 인 선 계열은 표지가 동그라미(크기 5)이고 칠 · 테두리가 그 계열 선 색이다 —
+    빈 칸은 캐시 점이 없어 표지도 서지 않는다. 표지를 고르지 않은 선(점선 목표선 포함)은 지금처럼
+    표지 없음(`none`)이다. 표지 원소 차례도 스키마 차례다."""
+    rows = [_row("주", 1, 2, 3, 4), _row("값", 5, None, 3, None), _row("목표", 2, 2, 2, 2)]
+    chart = _chart(
+        categories=CellRange((0, 1), (0, 4)),
+        series=(
+            ChartSeries(CellRange((1, 1), (1, 4)), markers=True),
+            ChartSeries(CellRange((2, 1), (2, 4)), color=MUTED, dashed=True),
+        ),
+    )
+    data = workbook_bytes([Sheet(name="표", rows=rows, charts=(chart,))])
+    marked, goal = read_charts(data)["표"][0].series
+    assert (marked.marker, goal.marker) == ("circle", "none")
+    assert marked.marker_color == marked.color == PALETTE[0].lstrip("#").upper()
+    assert goal.marker_color is None and goal.dashed
+    assert marked.values == [5.0, None, 3.0, None]
+    parts = _parts(data)
+    (name,) = [name for name in parts if name.startswith("xl/charts/")]
+    _check_order(parts[name])
+    (size,) = parts[name].iter(f"{{{CHART_NS['c']}}}size")
+    assert size.get("val") == "5"
 
 
 def test_series_without_a_colour_take_the_chart_palette_in_turn() -> None:

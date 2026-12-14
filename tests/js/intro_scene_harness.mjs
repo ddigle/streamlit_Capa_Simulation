@@ -242,4 +242,31 @@ for (const [w, h] of [[390, 844], [768, 1024], [1100, 800]]) {
   results.past_texts = await pastTexts({ ...plain, mix: emptyFirst, past: plain.months.map((_, i) => i === 0) });
   results.past_plain_texts = await pastTexts({ ...plain, mix: emptyFirst });
 }
+// 8) 선행 B/O 는 FRONT 공정에만 곱해 B/N 공정이 바뀔 수 있다 — 바뀐 달의 막대 밑 공정 이름은 켜면 선행 B/O 쪽 이름이고
+// 끄면 요약 이름이다(값은 하네스가 첫 달 하나만 바꾼 합성).
+{
+  const swapped = JSON.parse(JSON.stringify(payload));
+  const i = swapped.toggles.advance.bn.findIndex((b) => b);
+  swapped.toggles.advance.bn[i].process = "DEMO-SWAP";
+  const names = async (on) => {
+    const scene = await open(swapped);
+    scene.tick(scene.now() + 3000);
+    if (on) {
+      scene.send(view(true, false, false));
+      scene.tick(scene.now() + 2500);
+    }
+    return scene
+      .frame()
+      .filter((c) => c[0] === "fillText" && Number(String(c[c.length - 1]).split("|")[0]) > 0.5)
+      .map((c) => String(c[1]));
+  };
+  const count = (texts, name) => texts.filter((t) => t === name).length;
+  const off = await names(false);
+  const on = await names(true);
+  const own = swapped.bn[i].process;
+  results.swap_names = {
+    off: [count(off, "DEMO-SWAP"), count(off, own)],
+    on: [count(on, "DEMO-SWAP"), count(on, own)],
+  };
+}
 console.log(JSON.stringify(results));

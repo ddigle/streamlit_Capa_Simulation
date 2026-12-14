@@ -124,7 +124,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/reference/files/app-and-ui.md": {
-        "날짜": 187,
+        "날짜": 184,
         "사용자 결정": 37,
         "가지 이름": 0,
         "보드 답": 27,
@@ -136,8 +136,8 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 11,
     },
     "docs/reference/files/input-and-state.md": {
-        "날짜": 38,
-        "사용자 결정": 12,
+        "날짜": 34,
+        "사용자 결정": 9,
         "가지 이름": 0,
         "보드 답": 2,
     },

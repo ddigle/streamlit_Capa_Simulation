@@ -1592,9 +1592,9 @@
   정상 회차처럼 잠그지 않고 세워(`equipment_scenario_status.render_stopped_equipment_scenario_row` — 설비 DB 를 못 읽으면 줄 없음,
   2026-11-10 답 Q2-29 · 2026-11-11 보드 C1) 같은 높이다. 선택지 기록 · 표지는 남기지
   않는다(머리 칩 · 탭 표지의 짐작을 빈 목록으로 덮지 않게).
-- `src/capa_simulation/services/advance_load.py` — 선행 B/O 정규화와 월별 변동률(`기존 계획 ÷ 선행 반영 계획`)·역산.
-  - 변동률을 확보율에 곱하고 Wafer 는 나눠 Capa·B/N 순위가 그대로다. 선행을 넣은 달 가운데 선행 반영 계획이 0 이하인
-    달만 미적용으로 알린다.
+- `src/capa_simulation/services/advance_load.py` — 선행 B/O 정규화와 월별 변동률(`기존 계획 ÷ 선행 반영 계획`).
+  - FRONT 공정 확보율에만 곱해 B/N 이 바뀔 수 있고 곱하지 않은 몫(`Capa 변동률`)으로 Capa 는 그대로다. 반영
+    계획 0 이하 입력 달은 미적용.
 - `src/capa_simulation/services/advance_shipment.py` — 선행 입고 실적 정규화·편집 병합과 LOB 칸 글자
   (`advance_shipment_notes`). 계산에 들지 않는 표시값이다.
 - `src/capa_simulation/services/monthly_amount.py` — 월별 억Gb 한 칸 공용 프로필(선행 B/O·선행 입고 실적)의 정규화·보인
@@ -2903,7 +2903,7 @@
   `plan_detail_month_cells` · 풍선 글 · 꼴 상수)로 반올림한 숫자, GAP 이면 `시나리오 비교`(`plan_comparison_rows`). 틀 고정은
   구분 열만, `LOB 요약` 표 아래 차트 자료(달만) 칸과 차트 둘. Streamlit 없음.
 - `src/capa_simulation/components/shortening_report_workbook.py` — 필요 단축 일정 「진척 보고」 엑셀:
-  「누적 진척」(첫 기록 주 ~ 받은 날의 주 — 남긴 값 · 빈 주 빈 칸, 이웃 주 기록부터 꺾은선 + 목표 점선) · 「지난 주
+  「누적 진척」(첫 기록 주 ~ 받은 날의 주 — 남긴 값 · 빈 주 빈 칸, 기록마다 점 표지 꺾은선 + 목표 점선) · 「지난 주
   대비」(스냅숏 있는 가장 가까운 두 주) · 기준선을 고르면 「진척 비교」 · 「이행 지연」(받은 날의 계획과 견줌). 머리 「바탕」 이
   남긴 값 / 받은 날을 가르고, 이름 바꿈 의심 · 기준선과 견줌은 화면 글(`RENAMED_NOTE` · `scope_note`), 스냅숏 못 읽음은 조건 표지다.
   순수 함수다.

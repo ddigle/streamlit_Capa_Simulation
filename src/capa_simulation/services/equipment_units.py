@@ -147,19 +147,108 @@ def module_ratio_warning_rows(equipment: pd.DataFrame) -> pd.Series:
     줄은 저장이 조용히 빼므로 세지 않는다. 못 읽은 환산비는 빈 칸처럼 1 로 본다.
     """
     none = pd.Series(False, index=equipment.index, dtype=bool)
-    if equipment.empty or PARENT_EQUIPMENT_COLUMN not in equipment.columns:
-        return none
-    units = equipment[EQUIPMENT_ID_COLUMN].astype("string").str.strip()
-    parents = equipment[PARENT_EQUIPMENT_COLUMN].astype("string").str.strip()
-    modules = units.notna() & units.ne("") & parents.notna() & parents.ne("")
-    keys = parents.where(modules.fillna(False).to_numpy(dtype=bool))
-    grouped = keys.map(keys.value_counts()).gt(1).fillna(False).astype(bool)
+    keys, grouped = _module_group_keys(equipment)
     if not grouped.any():
         return none
     ratios = pd.to_numeric(equipment.loc[grouped, CONVERSION_RATIO_COLUMN], errors="coerce")
     all_one = ratios.fillna(1.0).eq(1.0).groupby(keys.loc[grouped]).all()
     suspicious = all_one.index[all_one.to_numpy(dtype=bool)]
     return grouped & keys.isin(suspicious).fillna(False).astype(bool)
+
+
+def _module_group_keys(equipment: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """(줄마다 Main 설비 — 앞뒤 공백 걷음, 설비명 · Main 설비를 모두 적은 줄만 · 그 밖은 NA, 그 줄이
+    모듈 묶음 — 같은 Main 설비 줄이 둘 이상 — 에 드는가). 두 환산비 점검(`module_ratio_warning_rows`
+    · `module_ratio_sum_groups`)의 한 묶음 판정이다."""
+    if equipment.empty or PARENT_EQUIPMENT_COLUMN not in equipment.columns:
+        none = pd.Series(False, index=equipment.index, dtype=bool)
+        return pd.Series(pd.NA, index=equipment.index, dtype="string"), none
+    units = equipment[EQUIPMENT_ID_COLUMN].astype("string").str.strip()
+    parents = equipment[PARENT_EQUIPMENT_COLUMN].astype("string").str.strip()
+    modules = units.notna() & units.ne("") & parents.notna() & parents.ne("")
+    keys = parents.where(modules.fillna(False).to_numpy(dtype=bool))
+    grouped = keys.map(keys.value_counts()).gt(1).fillna(False).astype(bool)
+    return keys, grouped
+
+
+# 모듈 묶음 환산비 합 점검(`module_ratio_sum_groups`) — 합이 1 ± 이 값 안이면 맞다(0.33 · 0.333 셋도
+# 맞음). 런북 8장 `8-4m` 의 「합이 1 ± 0.01 밖」 과 같은 잣대이고, 경계는 맞는 쪽이다 — 부동소수
+# 끝자리(0.33 + 0.33 + 0.33 = 0.98999…)로 밖에 새지 않게 `_SUM_SLACK` 을 더 본다.
+MODULE_RATIO_SUM_TOLERANCE = 0.01
+_SUM_SLACK = 1e-9
+MODULE_COUNT_COLUMN = "모듈 수"
+MODULE_RATIO_SUM_COLUMN = "환산비 합"
+MODULE_RATIO_SUM_COLUMNS = (PARENT_EQUIPMENT_COLUMN, MODULE_COUNT_COLUMN, MODULE_RATIO_SUM_COLUMN)
+# 점검 결과의 환산비 합 반올림 자리(보이는 값 · 지문).
+_SUM_DECIMALS = 4
+
+
+def module_ratio_sum_groups(equipment: pd.DataFrame) -> pd.DataFrame:
+    """환산비 합이 1(± `MODULE_RATIO_SUM_TOLERANCE`)이 아닌 모듈 묶음 — `Main 설비` · `모듈 수` ·
+    `환산비 합`(넷째 자리 반올림) 한 줄씩, Main 설비 차례. 없으면 빈 표(같은 칸).
+
+    Main 설비로 묶은 모듈 행의 환산비를 더하면 그 설비 한 대의 능력(기준 모델 대수)이고, 묶음 합은
+    1 이어야 한다(4모듈이면 0.25씩). 알리기만 한다 — 계산은 적힌 값 그대로이고 저장도 막지 않는다.
+    묶음은 `module_ratio_warning_rows` 와 같은 판정(설비명 · Main 설비를 모두 적은 줄이 둘
+    이상)이고, 빈 · 못 읽은 환산비는 1 로 센다(저장 정규화와 같다)."""
+    keys, grouped = _module_group_keys(equipment)
+    if not grouped.any():
+        return pd.DataFrame(
+            {
+                PARENT_EQUIPMENT_COLUMN: pd.Series(dtype="string"),
+                MODULE_COUNT_COLUMN: pd.Series(dtype="int64"),
+                MODULE_RATIO_SUM_COLUMN: pd.Series(dtype="float64"),
+            }
+        )
+    by = keys.loc[grouped]
+    ratios = pd.to_numeric(equipment.loc[grouped, CONVERSION_RATIO_COLUMN], errors="coerce")
+    totals = ratios.fillna(1.0).astype("float64").groupby(by).agg(["size", "sum"])
+    off = totals.loc[(totals["sum"] - 1.0).abs() > MODULE_RATIO_SUM_TOLERANCE + _SUM_SLACK]
+    return pd.DataFrame(
+        {
+            PARENT_EQUIPMENT_COLUMN: pd.Series(off.index.astype(str), dtype="string"),
+            MODULE_COUNT_COLUMN: off["size"].astype("int64").to_numpy(),
+            MODULE_RATIO_SUM_COLUMN: off["sum"].round(_SUM_DECIMALS).to_numpy(),
+        }
+    )
+
+
+def module_ratio_sum_content(groups: pd.DataFrame) -> list[tuple[str, float]]:
+    """점검 알림 지문 내용 — (Main 설비, 환산비 합) 목록. 글이 아니라 구조 값이라 문구만 고친 배포가
+    같은 조건을 다시 띄우지 않는다."""
+    return [
+        (str(parent), float(total))
+        for parent, total in zip(
+            groups[PARENT_EQUIPMENT_COLUMN], groups[MODULE_RATIO_SUM_COLUMN], strict=True
+        )
+    ]
+
+
+def module_ratio_sum_mark(groups: pd.DataFrame) -> str | None:
+    """점검 알림 머리 한 마디 — 「합이 1 이 아닌 모듈 환산비 묶음 n개」, 없으면 None."""
+    if groups.empty:
+        return None
+    return f"합이 1 이 아닌 모듈 환산비 묶음 {len(groups):,}개"
+
+
+def module_ratio_sum_full(groups: pd.DataFrame) -> str | None:
+    """점검 알림 전문 — 머리 · 앞 다섯 묶음(Main 설비 합) · 무엇이 어긋나는지 · 고칠 곳. 없으면
+    None."""
+    mark = module_ratio_sum_mark(groups)
+    if mark is None:
+        return None
+    named = [
+        f"{parent} {total:g}"
+        for parent, total in zip(
+            groups[PARENT_EQUIPMENT_COLUMN], groups[MODULE_RATIO_SUM_COLUMN], strict=True
+        )
+    ]
+    shown = ", ".join(named[:5]) + (f" 외 {len(named) - 5:,}개" if len(named) > 5 else "")
+    return (
+        f"{mark} — Main 설비로 묶은 모듈 행의 환산비 합이 1(±{MODULE_RATIO_SUM_TOLERANCE:g})이 "
+        f"아닙니다: {shown}. 계산은 적힌 환산비 그대로라 그 설비의 능력이 1대 몫과 다릅니다. 설비 "
+        "마스터의 환산비 칸을 묶음 합이 1 이 되게(4모듈이면 0.25씩) 고쳐 저장하면 풀립니다."
+    )
 
 
 def module_group_warnings(equipment: pd.DataFrame) -> list[str]:

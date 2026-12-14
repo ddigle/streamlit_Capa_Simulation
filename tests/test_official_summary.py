@@ -475,6 +475,8 @@ def summary_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         parts=[],
         part_fail=None,
         comparison_target=("S-CMP", "R-CMP"),
+        # 공용 라인 그룹에서 낸 FRONT 공정(선행 B/O 를 거는 공정).
+        advance_processes=("DEMO-F1",),
         # 지금 부하 예외 선언 판(공용 프로필) — 빈 판이 기본이다. 요약 계산이 받은 선언을 적어 둔다.
         route_profile=RouteLoadExceptionState().profile,
         declarations=[],
@@ -490,6 +492,7 @@ def summary_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
                 scenario_id=env.comparison_target[0],
                 revision_id=env.comparison_target[1],
             ),
+            advance_processes=env.advance_processes,
         )
 
     def fake_build(
@@ -513,7 +516,7 @@ def summary_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         }
 
     def fake_part(name: str) -> Callable[..., dict[str, object]]:
-        def build(*args: object) -> dict[str, object]:
+        def build(*args: object, **kwargs: object) -> dict[str, object]:
             env.parts.append(name)
             if env.part_fail is not None:
                 raise env.part_fail
@@ -646,6 +649,24 @@ def test_a_saved_toggle_profile_rebuilds_only_its_own_part(
     assert summary_env.builds == ["rel-1"]
     assert summary_env.parts == [profile]
     assert sent["toggles"][profile]["version"] == 1
+
+
+def test_a_saved_line_group_rebuilds_only_the_advance_part(summary_env: SimpleNamespace) -> None:
+    """선행 B/O 는 라인 그룹 FRONT 공정에만 걸린다 — 그 공정 묶음이 바뀌면 선행 B/O 몫만 다시
+    만들고 요약 · 선행 입고 · GAP 은 그대로 꺼낸다. FRONT 공정이 그대로인 저장(다른 그룹만 고침)은
+    같은 칸이다."""
+    data = summary_env.module.official_summary_data
+    data("db")
+    summary_env.parts.clear()
+    summary_env.advance_processes = ("DEMO-F1", "DEMO-F2")
+    summary_env.module.forget_intro_summary_check()
+    data("db")
+    assert summary_env.builds == ["rel-1"]
+    assert summary_env.parts == ["advance"]
+    summary_env.parts.clear()
+    summary_env.module.forget_intro_summary_check()
+    data("db")
+    assert summary_env.parts == []
 
 
 def _declared_profile(seq: int, process: str) -> RouteLoadExceptionProfile:

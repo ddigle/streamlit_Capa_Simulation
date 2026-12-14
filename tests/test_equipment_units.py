@@ -42,11 +42,16 @@ from capa_simulation.services.equipment_contract import (
 )
 from capa_simulation.services.equipment_csv import equipment_csv_bytes
 from capa_simulation.services.equipment_units import (
+    MODULE_RATIO_SUM_COLUMNS,
     UNIT_KEY_COLUMN,
     UNIT_SHARE_COLUMN,
     format_unit_count,
     held_unit_shares,
     module_group_warnings,
+    module_ratio_sum_content,
+    module_ratio_sum_full,
+    module_ratio_sum_groups,
+    module_ratio_sum_mark,
     placed_unit_rows,
     static_unit_shares,
     unit_keys,
@@ -288,6 +293,80 @@ def test_modules_whose_ratios_were_left_at_one_are_flagged() -> None:
     assert module_group_warnings(inflated)
     assert "APW01" in module_group_warnings(inflated)[0]
     assert module_group_warnings(prepare_equipment_master(_modules())) == []
+
+
+def _ratio_groups() -> pd.DataFrame:
+    """Main 설비 묶음 다섯 — 합 1.2(0.6 둘) · 1(0.25 넷) · 0.99(0.33 셋 — 허용 오차 안) ·
+    2(빈 환산비 둘 — 1 로 셈) · 0.9(0.3 셋), 한 줄 묶음 하나(0.5 — 묶음이 아니다), 비모듈 설비
+    하나(1.2)."""
+    rows = [
+        _row("DEMO-M1", "DEMO-MAIN-01", 0.6),
+        _row("DEMO-M2", " DEMO-MAIN-01 ", 0.6),
+        *(_row(f"DEMO-Q{n}", "DEMO-MAIN-02", 0.25) for n in range(4)),
+        *(_row(f"DEMO-T{n}", "DEMO-MAIN-03", 0.33) for n in range(3)),
+        _row("DEMO-B1", "DEMO-MAIN-04", None),  # type: ignore[arg-type]
+        _row("DEMO-B2", "DEMO-MAIN-04", None),  # type: ignore[arg-type]
+        *(_row(f"DEMO-L{n}", "DEMO-MAIN-05", 0.3) for n in range(3)),
+        _row("DEMO-S1", "DEMO-MAIN-06", 0.5),
+        _row("DEMO-DA01", None, 1.2),
+    ]
+    return pd.DataFrame(rows, columns=list(EQUIPMENT_COLUMNS))
+
+
+def test_module_groups_whose_ratios_do_not_add_up_to_one_are_listed() -> None:
+    """Main 설비 묶음의 환산비 합이 1(±0.01)이 아니면 점검 결과에 Main 설비 · 모듈 수 ·
+    합(넷째 자리) 한 줄씩 — 0.6 둘(1.2) · 빈 환산비 둘(1 로 세어 2) · 0.3 셋(0.9). 0.25 넷 ·
+    0.33 셋(0.99 — 부동소수 끝자리로 경계 밖에 새지 않는다)은 맞고, 한 줄 묶음 · 비모듈 설비는
+    묶음이 아니다. Main 설비 앞뒤 공백은 걷어 한 묶음이다. 계산 · 저장은 그대로라 저장 정규화도
+    받는다."""
+    frame = _ratio_groups()
+    groups = module_ratio_sum_groups(frame)
+    assert list(groups.columns) == list(MODULE_RATIO_SUM_COLUMNS)
+    assert groups.to_dict("records") == [
+        {PARENT_EQUIPMENT_COLUMN: "DEMO-MAIN-01", "모듈 수": 2, "환산비 합": 1.2},
+        {PARENT_EQUIPMENT_COLUMN: "DEMO-MAIN-04", "모듈 수": 2, "환산비 합": 2.0},
+        {PARENT_EQUIPMENT_COLUMN: "DEMO-MAIN-05", "모듈 수": 3, "환산비 합": 0.9},
+    ]
+    saved = prepare_equipment_master(frame)
+    assert module_ratio_sum_content(module_ratio_sum_groups(saved)) == [
+        ("DEMO-MAIN-01", 1.2),
+        ("DEMO-MAIN-04", 2.0),
+        ("DEMO-MAIN-05", 0.9),
+    ]
+    assert module_ratio_sum_mark(groups) == "합이 1 이 아닌 모듈 환산비 묶음 3개"
+    full = module_ratio_sum_full(groups)
+    assert full is not None
+    assert full.startswith("합이 1 이 아닌 모듈 환산비 묶음 3개 — ")
+    assert "DEMO-MAIN-01 1.2, DEMO-MAIN-04 2, DEMO-MAIN-05 0.9." in full
+    assert "환산비 칸" in full
+
+
+def test_module_groups_that_add_up_to_one_raise_nothing() -> None:
+    """합이 맞는 표 · 묶음 없는 표 · 빈 표 · Main 설비 칸이 없는 표는 빈 결과(같은 칸)이고 글이
+    없다."""
+    for frame in (
+        _modules(),
+        _modules().drop(columns=[PARENT_EQUIPMENT_COLUMN]),
+        _modules().iloc[0:0],
+        _modules().assign(**{PARENT_EQUIPMENT_COLUMN: None}),
+    ):
+        groups = module_ratio_sum_groups(frame)
+        assert groups.empty and list(groups.columns) == list(MODULE_RATIO_SUM_COLUMNS)
+        assert module_ratio_sum_mark(groups) is None
+        assert module_ratio_sum_full(groups) is None
+
+
+def test_the_full_text_names_five_groups_and_counts_the_rest() -> None:
+    """전문은 앞 다섯 묶음만 이름과 합으로 적고 나머지는 「외 n개」 다."""
+    rows = [
+        _row(f"DEMO-G{group}-{n}", f"DEMO-MAIN-{group:02d}", 0.6)
+        for group in range(1, 8)
+        for n in range(2)
+    ]
+    groups = module_ratio_sum_groups(pd.DataFrame(rows, columns=list(EQUIPMENT_COLUMNS)))
+    full = module_ratio_sum_full(groups)
+    assert full is not None
+    assert "DEMO-MAIN-05 1.2 외 2개." in full and "DEMO-MAIN-06" not in full
 
 
 # ---------------------------------------------------------------------- 대수 축

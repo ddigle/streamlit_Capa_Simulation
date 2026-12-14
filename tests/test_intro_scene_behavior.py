@@ -99,6 +99,7 @@ def _payload() -> dict[str, Any]:
         advance_rows=pd.DataFrame(
             {"생산계획년월": [202612, 202701, 202702], "선행 물량": [3.0, 3.0, -6.0]}
         ),
+        advance_processes=tuple(INCLUDED),
         thresholds=THRESHOLDS,
     )
     comparison_density = density.assign(부하량=[10.48, 11.13, 14.06, 15.34, 19.71, 16.86])
@@ -237,3 +238,14 @@ def test_a_past_month_names_its_empty_donut(scene_results: dict[str, Any]) -> No
     적는다(풍선·낭독 표와 같은 말). 과거가 아닌 달은 도넛이 비어도 적지 않는다."""
     assert scene_results["past_texts"] == 1
     assert scene_results["past_plain_texts"] == 0
+
+
+def test_a_bottleneck_changed_by_the_advance_shows_its_own_name_under_the_bar(
+    scene_results: dict[str, Any],
+) -> None:
+    """선행 B/O 는 라인 그룹 FRONT 공정에만 곱해 B/N 공정이 바뀔 수 있다 — 켜면 그 달 막대 밑
+    이름이 선행 B/O 쪽 B/N 이고(요약 이름 하나가 빠진다), 끄면 요약 이름 그대로다."""
+    off_swap, off_own = scene_results["swap_names"]["off"]
+    on_swap, on_own = scene_results["swap_names"]["on"]
+    assert off_swap == 0 and on_swap == 1
+    assert on_own == off_own - 1

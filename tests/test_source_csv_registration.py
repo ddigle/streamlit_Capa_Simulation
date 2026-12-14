@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -194,11 +195,13 @@ def test_without_a_file_the_form_stands_with_a_locked_save(tmp_path: Path) -> No
 
 def test_uploading_a_csv_fills_the_form_and_saves_a_csv_scenario(tmp_path: Path) -> None:
     """올리면 목록 한 행(코드 하나 — 첫 행이 골라짐)과 등록 칸 처음 값이 서고, 저장하면 DB 등록과
-    같은 저장 길로 시나리오가 선다. 원천 유형은 `CSV_CORE_DATA_UPLOAD`, 메모 꼬리는 파일 이름과
-    CUSTOM 파일 값 종류 수이고, 성공 알림은 DB 등록과 같은 글이다. 저장하면 올림 칸이 비고 업로드
-    관리자가 쥔 바이트도 지운다. 합성 시드 — 샘플 관측."""
+    같은 저장 길로 시나리오가 선다. 원천 유형은 `CSV_CORE_DATA_UPLOAD`, 메모 꼬리는 파일 이름 ·
+    원천 파일 기록(수정 시각 — 이 올림 칸은 받지 못해 「모름」, 새 화면은 파일 수정 시각 · 올린
+    바이트 해시 앞 8자리)과 CUSTOM 파일 값 종류 수이고, 성공 알림은 DB 등록과 같은 글이다.
+    저장하면 올림 칸이 비고 업로드 관리자가 쥔 바이트도 지운다. 합성 시드 — 샘플 관측."""
     database = _database(tmp_path)
-    app = _upload(_csv_route(_app(database)), source_csv_bytes(_rows()))
+    data = source_csv_bytes(_rows())
+    app = _upload(_csv_route(_app(database)), data)
 
     assert not place_errors(app)
     assert app.session_state["__held__"] == 1
@@ -228,8 +231,10 @@ def test_uploading_a_csv_fills_the_form_and_saves_a_csv_scenario(tmp_path: Path)
     assert scenario.source_registered_at is None
     repository = DuckDBScenarioRepository(database)
     snapshot = repository.load_revision(scenario.active_revision_id)
+    digest = hashlib.sha256(data).hexdigest()[:8]
     assert str(snapshot.revision.note).startswith(
-        f"{note} · CSV 파일 DEMO_원천.csv · CUSTOM 파일 값 — 종류 {len(PART_CUSTOM)}"
+        f"{note} · CSV 파일 DEMO_원천.csv (수정 모름 · 해시 {digest}) · "
+        f"CUSTOM 파일 값 — 종류 {len(PART_CUSTOM)}"
     )
     source = repository.load_source_data(scenario.scenario_id)
     assert set(source["CUSTOM"]) == set(PART_CUSTOM.values())

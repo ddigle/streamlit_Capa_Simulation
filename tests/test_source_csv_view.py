@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -25,6 +25,7 @@ from capa_simulation.services.source_csv_view import (
     build_source_csv_display_frame,
     code_rows,
     default_pick,
+    file_modified_at,
     optional_registered_at,
     safe_file_name,
     source_csv_note,
@@ -130,17 +131,63 @@ def test_value_line_counts_codes_and_rows() -> None:
     assert source_csv_value_line(summary) == "**원천 CSV** · 코드 2 · 1,235행"
 
 
-def test_note_names_the_file_and_custom_kinds() -> None:
-    """리비전 메모는 적은 메모 뒤 「CSV 파일 <이름>」 · 「CUSTOM 파일 값 — 종류 n」 이다. 적은
-    메모가 비면 그 조각은 없다."""
+DEMO_HASH = "1a2b3c4d" + "e" * 56
+# 2026-12-01 09:30 KST 의 UTC 시각(합성 값).
+DEMO_MODIFIED = datetime(2026, 12, 1, 0, 30, 15, tzinfo=timezone.utc)
+
+
+def test_note_names_the_file_with_its_record_and_custom_kinds() -> None:
+    """리비전 메모는 적은 메모 뒤 「CSV 파일 <이름> (수정 <KST 분> · 해시 <앞 8자리>)」 ·
+    「CUSTOM 파일 값 — 종류 n」 이다. 수정 시각을 모르면 「모름」 이고, 적은 메모가 비면 그
+    조각은 없다."""
     assert (
-        source_csv_note(" 원천 PLAN P1 ", "DEMO_원천.csv", 2)
-        == "원천 PLAN P1 · CSV 파일 DEMO_원천.csv · CUSTOM 파일 값 — 종류 2"
+        source_csv_note(
+            " 원천 PLAN P1 ",
+            "DEMO_원천.csv",
+            2,
+            file_hash=DEMO_HASH,
+            modified_at=DEMO_MODIFIED,
+        )
+        == "원천 PLAN P1 · CSV 파일 DEMO_원천.csv (수정 2026-12-01 09:30 · 해시 1a2b3c4d) · "
+        "CUSTOM 파일 값 — 종류 2"
     )
-    assert source_csv_note("", "C:\\받은 파일\\DEMO.csv", 0) == (
-        "CSV 파일 DEMO.csv · CUSTOM 파일 값 — 종류 0"
+    assert source_csv_note(
+        "", "C:\\받은 파일\\DEMO.csv", 0, file_hash=DEMO_HASH, modified_at=None
+    ) == ("CSV 파일 DEMO.csv (수정 모름 · 해시 1a2b3c4d) · CUSTOM 파일 값 — 종류 0")
+    assert source_csv_note("메모", "\x00", 1, file_hash=DEMO_HASH, modified_at=None) == (
+        "메모 · CSV 파일 (수정 모름 · 해시 1a2b3c4d) · CUSTOM 파일 값 — 종류 1"
     )
-    assert source_csv_note("메모", "\x00", 1) == "메모 · CSV 파일 · CUSTOM 파일 값 — 종류 1"
+    # 시각대가 다른 시각도 KST 로 옮겨 적는다.
+    shifted = DEMO_MODIFIED.astimezone(timezone(timedelta(hours=-5)))
+    assert "(수정 2026-12-01 09:30 · " in source_csv_note(
+        "", "DEMO.csv", 0, file_hash=DEMO_HASH, modified_at=shifted
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("1796085015000", DEMO_MODIFIED),
+        (" 1796085015000 ", DEMO_MODIFIED),
+        ("1796085015999", DEMO_MODIFIED + timedelta(milliseconds=999)),
+        (None, None),
+        ("", None),
+        ("0", None),
+        ("-1796085015000", None),
+        ("1796085015000.5", None),
+        ("abc", None),
+        ("\u00b2", None),
+        ("9" * 40, None),
+        ("9" * 5000, None),
+        ("253402300799000", None),
+    ],
+)
+def test_file_modified_at_reads_epoch_milliseconds_or_gives_none(
+    text: str | None, expected: datetime | None
+) -> None:
+    """새 화면이 보낸 `File.lastModified`(UNIX 밀리초 글)는 UTC 시각이 되고, 없거나 · 0 이하 ·
+    수 글자가 아님 · 옮길 수 없는 먼 값은 None(메모 「모름」)이다."""
+    assert file_modified_at(text) == expected
 
 
 def test_safe_file_name_drops_paths_and_control_characters() -> None:

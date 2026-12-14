@@ -206,7 +206,8 @@ class GlobalKeyProcess:
 
 @dataclass(frozen=True)
 class GlobalProcessGroup:
-    """HOME 공정 필터 그룹 단추가 쓰는 공정 → 라인 그룹 대응(시나리오 독립 공용 프로필, 계산 밖).
+    """HOME 공정 필터 그룹 단추와 선행 B/O(FRONT 공정에만 건다)가 쓰는 공정 → 라인 그룹
+    대응(시나리오 독립 공용 프로필, 계산 캐시 밖).
 
     프로필이 한 번도 저장되지 않은 상태가 정상이다. 그때는 `version=0`, `updated_at=None`, 빈
     대응이다. 대응을 모두 비운 저장도 version 이 오른다 — 캐시가 version 을 본다.

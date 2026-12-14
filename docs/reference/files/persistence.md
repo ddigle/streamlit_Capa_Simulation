@@ -45,8 +45,8 @@
   찍는 표지는 `BEFORE_ROUTE_EXCEPTION_COPY`(`사본 0040 전`)다.
 - `src/capa_simulation/persistence/key_process_store.py` — 공용 주요공정 프리셋 프로필(`0024`·`0028`)의 조회·교체 SQL.
   맨 앞 프리셋이 기본, 공정 차례가 행 순서다.
-- `src/capa_simulation/persistence/process_group_store.py` — 공용 라인 그룹 프로필(`0041`)의 조회·교체 SQL. 소유 칸이 없고 계산 밖이며,
-  저장소 쓰기(`replace_global_process_group`)는 잠금 전에 서비스로 검증하고 `home.settings` 벽 뒤 버전 대조다.
+- `src/capa_simulation/persistence/process_group_store.py` — 공용 라인 그룹 프로필(`0041`) 조회·교체 SQL. 소유 칸 없고 계산 캐시 밖이며,
+  저장소 쓰기(`replace_global_process_group`)는 잠금 전 서비스로 검증하고 `home.settings` 벽 뒤 버전 대조다.
 - `src/capa_simulation/persistence/home_profile_store.py` — HOME 공용 Top5 구간·Capa 요약·GAP 비교 대상(`0020`)·주요
   Case(`0036`)의 조회·교체·해제 SQL.
   - 주요 Case 는 한 행에 Case 마다 칸 둘(`case1_scenario_id`…)이다. 칸 이름이 `scenario_id` 가 아니라 `_owned_tables`

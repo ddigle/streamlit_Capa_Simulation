@@ -11,16 +11,17 @@ import pandas as pd
 import pytest
 
 from capa_simulation.components import intro_summary
+from capa_simulation.components.home_lob_figures import bottleneck_rate_deltas
 from capa_simulation.services.advance_load import (
     apply_advance_to_density,
     apply_advance_to_securement,
     apply_advance_to_wafer,
     build_advance_load_ratio,
-    revert_advance_from_securement,
     unapplicable_advance_months,
 )
 from capa_simulation.services.advance_shipment import advance_shipment_notes
 from capa_simulation.services.dashboard import (
+    build_bottleneck_capacity,
     build_monthly_bottleneck_ranking,
     build_monthly_bottlenecks_from_ranking,
     build_production_lob_summary,
@@ -46,12 +47,15 @@ from capa_simulation.services.route_load_exceptions import (
     NO_ROUTE_LOAD_EXCEPTIONS,
     RouteLoadDeclaration,
 )
+from capa_simulation.services.securement_rate import warning_need_units
 from capa_simulation.services.securement_threshold import SecurementThresholds
 
 MONTHS = [202610, 202611, 202612, 202701, 202702, 202703]
 LABELS = [month_label(month) for month in MONTHS]
 INCLUDED = ["P-A", "P-B"]
 THRESHOLDS = SecurementThresholds(1.095, 0.995)
+# 라인 그룹 FRONT 공정(선행 B/O 변동률을 거는 공정). P-A 는 그룹 밖이라 선행을 켜도 그대로다.
+ADVANCE_PROCESSES = ("P-B",)
 
 
 def _density() -> pd.DataFrame:
@@ -109,47 +113,62 @@ ADVANCE_ROWS = pd.DataFrame(
 )
 
 
-def _home_advance_frames() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """HOME 이 「선행 B/O」를 켰을 때 `Capa LOB 현황` 이 쓰는 프레임(`app_pages/home.py` 차례)."""
+def _home_advance_frames() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """HOME 이 「선행 B/O」를 켰을 때 `Capa LOB 현황` 이 쓰는 프레임(`app_pages/home.py` 차례 —
+    선행 전 B/N 은 선행 전 확보율로 따로 매긴다)."""
     ratio = build_advance_load_ratio(_density(), ADVANCE_ROWS)
     density = apply_advance_to_density(_density(), ratio)
     wafer = apply_advance_to_wafer(_wafer(), ratio)
-    securement = apply_advance_to_securement(_securement(), ratio)
+    securement = apply_advance_to_securement(_securement(), ratio, processes=ADVANCE_PROCESSES)
     bottlenecks = build_monthly_bottlenecks_from_ranking(
         build_monthly_bottleneck_ranking(securement, INCLUDED)
     )
     lob_summary = build_production_lob_summary(density, wafer, bottlenecks)
     baseline = build_production_lob_summary(
-        _density(), _wafer(), revert_advance_from_securement(bottlenecks, ratio)
+        _density(),
+        _wafer(),
+        build_monthly_bottlenecks_from_ranking(
+            build_monthly_bottleneck_ranking(_securement(), INCLUDED)
+        ),
     )
-    return lob_summary, baseline, bottlenecks
+    return lob_summary, baseline, bottlenecks, build_bottleneck_capacity(density, bottlenecks)
 
 
-def test_advance_values_come_from_the_same_functions_as_home() -> None:
-    """같은 달·같은 입력에서 HOME 「선행 B/O」의 Density·Wafer·B/N 확보율·증감 글자와 같다."""
-    base = _summary()
-    advance = build_advance_summary(
+def _advance_summary(processes: tuple[str, ...] = ADVANCE_PROCESSES) -> Any:
+    return build_advance_summary(
         months=MONTHS,
         monthly_density=_density(),
         monthly_wafer=_wafer(),
         securement_rate=_securement(),
         included_processes=INCLUDED,
         advance_rows=ADVANCE_ROWS,
+        advance_processes=processes,
         thresholds=THRESHOLDS,
     )
-    lob_summary, baseline, bottlenecks = _home_advance_frames()
+
+
+def test_advance_values_come_from_the_same_functions_as_home() -> None:
+    """같은 달·같은 입력에서 HOME 「선행 B/O」의 Density·Wafer·B/N 공정 · 확보율·증감 글자와
+    같다."""
+    base = _summary()
+    advance = _advance_summary()
+    lob_summary, baseline, bottlenecks, capacity = _home_advance_frames()
 
     assert list(advance.density) == pytest.approx(list(lob_summary["부하량"]))
     assert list(advance.wafer) == pytest.approx(list(lob_summary["Wafer 부하량"]))
     rates = [month.rate if month else None for month in advance.bottlenecks]
     assert rates == pytest.approx(list(bottlenecks["확보율"]))
-    # 공정은 바뀌지 않는다(한 달 안의 모든 공정에 같은 수를 곱한다). 소요·가용대수도 HOME 처럼
-    # 그대로다.
-    assert [m.process for m in advance.bottlenecks if m] == [
-        m.process for m in base.bottlenecks if m
-    ]
-    assert [m.short_units for m in advance.bottlenecks if m] == [
-        m.short_units for m in base.bottlenecks if m
+    # 변동률은 FRONT 공정(P-B)에만 곱해 B/N 이 바뀔 수 있다 — 26.12 는 P-A(그대로 100%) 대신 P-B
+    # (112% × 14.8/17.8)가 B/N 이 된다. 27.01 은 P-B 가 올라 B/N 이 P-A 그대로다.
+    assert [m.process for m in advance.bottlenecks if m] == list(bottlenecks["공정"])
+    assert [m.process if m else None for m in base.bottlenecks] == ["P-A"] * 5 + ["P-B"]
+    assert [m.process if m else None for m in advance.bottlenecks] == [
+        "P-A",
+        "P-A",
+        "P-B",
+        "P-A",
+        "P-A",
+        "P-B",
     ]
     # 증감 글자는 HOME 이 값 위에 적는 것과 같은 함수·형식이다.
     home_density = plan_gap_texts(lob_summary, baseline, "부하량", DENSITY_GAP_FORMAT)
@@ -159,11 +178,14 @@ def test_advance_values_come_from_the_same_functions_as_home() -> None:
     assert list(advance.density_delta) == home_density
     assert list(advance.wafer_delta) == home_wafer
     assert advance.density_delta[2] == "+3.00" and advance.density_delta[3] == "-1.50"
-    # HOME B/N 막대 안 증감과 같은 글자(`{:+.0f}%`).
+    # B/N 막대 안 증감은 HOME 과 같은 글자(`bottleneck_rate_deltas` — 선행 전 B/N 과의 차이라 공정이
+    # 바뀐 달도 끈 때와 켠 때의 차이다). FRONT 밖 공정이 B/N 인 27.01 은 적을 것이 없다.
+    assert list(advance.rate_delta) == bottleneck_rate_deltas(capacity, baseline)
     third = base.bottlenecks[2]
     assert third is not None and advance.bottlenecks[2] is not None
     expected = f"{(advance.bottlenecks[2].rate - third.rate) * 100:+.0f}%"
     assert advance.rate_delta[2] == expected and advance.rate_delta[0] == ""
+    assert advance.rate_delta[3] == ""
     # 계획이 0 이하가 되는 달은 반영하지 못한다(HOME 경고와 같은 규칙). 기간 밖 입력은 보지 않는다.
     assert advance.applied == (202612, 202701)
     assert advance.unapplied == (202702,)
@@ -178,6 +200,7 @@ def test_the_advance_payload_judges_each_month_and_keeps_the_summary_shape() -> 
         securement_rate=_securement(),
         included_processes=INCLUDED,
         advance_rows=ADVANCE_ROWS,
+        advance_processes=ADVANCE_PROCESSES,
         thresholds=THRESHOLDS,
     )
     payload = intro_summary.advance_payload(
@@ -201,6 +224,83 @@ def test_the_advance_payload_judges_each_month_and_keeps_the_summary_shape() -> 
     assert payload["unapplied"] == ["27.02"]
 
 
+def test_turning_the_advance_on_recounts_the_bottleneck_units_with_the_advanced_demand() -> None:
+    """선행 B/O 를 켠 Summary 는 소요 · 가용 · 부족 대수를 선행 반영 소요대수로 다시 센다 — 켠
+    뒤에만 「부족」 이 된 달도 막대 판정과 같은 「부족 n대」 다(HOME 은 대수를 바꾸지 않는다).
+
+    합성: FRONT 공정 DEMO-F1 가용 40 · 소요 36(111% 확보) 인 달에 계획 10 → 12.5(변동률 0.8)라
+    확보율 89%(부족), 선행 반영 소요 45 대."""
+    months = [202610, 202611]
+    labels = [month_label(month) for month in months]
+    density = pd.DataFrame({"생산계획년월": months, "년월": labels, "부하량": [10.0, 10.0]})
+    wafer = pd.DataFrame(
+        {"생산계획년월": months, "년월": labels, "Wafer 부하량": [100000.0, 100000.0]}
+    )
+    securement = pd.DataFrame(
+        [
+            (202610, "DEMO-F1", 40.0 / 36.0, 40.0, 36.0),
+            (202610, "DEMO-P1", 50.0 / 40.0, 50.0, 40.0),
+            (202611, "DEMO-F1", 40.0 / 36.0, 40.0, 36.0),
+            (202611, "DEMO-P1", 50.0 / 40.0, 50.0, 40.0),
+        ],
+        columns=["생산계획년월", "공정", "확보율", "가용대수", "소요대수"],
+    )
+    rows = pd.DataFrame({"생산계획년월": [202610], "선행 물량": [2.5]})
+    included = ["DEMO-F1", "DEMO-P1"]
+    base = build_official_summary(
+        months=months,
+        monthly_density=density,
+        monthly_wafer=wafer,
+        securement_rate=securement,
+        product_volume=_volume().iloc[:0],
+        slot_volume=_volume().iloc[:0],
+        display_order=None,
+        included_processes=included,
+        thresholds=THRESHOLDS,
+    )
+    advance = build_advance_summary(
+        months=months,
+        monthly_density=density,
+        monthly_wafer=wafer,
+        securement_rate=securement,
+        included_processes=included,
+        advance_rows=rows,
+        advance_processes=("DEMO-F1",),
+        thresholds=THRESHOLDS,
+    )
+
+    before, after = base.bottlenecks[0], advance.bottlenecks[0]
+    assert before is not None and after is not None
+    assert THRESHOLDS.status(before.rate, 202610) == "secure" and before.short_units == 0
+    assert after.process == "DEMO-F1" and after.rate == pytest.approx(40.0 / 45.0)
+    assert THRESHOLDS.status(after.rate, 202610) == "shortage"
+    # 소요는 선행 반영(36 ÷ 0.8 = 45), 가용은 그대로, 부족 대수는 같은 식(경고 기준까지)으로
+    # 다시 센다.
+    assert after.required == pytest.approx(45.0) and after.available == 40.0
+    assert after.short_units == warning_need_units(45.0, 40.0, THRESHOLDS.warning_for(202610))
+    assert after.short_units is not None and after.short_units > 0
+    # 선행이 걸리지 않은 달은 대수도 그대로다.
+    assert advance.bottlenecks[1] == base.bottlenecks[1]
+    payload = intro_summary.advance_payload(
+        months, advance, thresholds=THRESHOLDS, process_label=str
+    )
+    assert payload["bn"][0]["need"] == 45.0 and payload["bn"][0]["have"] == 40.0
+    assert payload["bn"][0]["short"] == after.short_units
+    assert payload["bn"][0]["status"] == "shortage"
+    # 라인 그룹에 FRONT 공정이 없으면 켜도 B/N 확보율 · 대수가 그대로다.
+    untouched = build_advance_summary(
+        months=months,
+        monthly_density=density,
+        monthly_wafer=wafer,
+        securement_rate=securement,
+        included_processes=included,
+        advance_rows=rows,
+        advance_processes=(),
+        thresholds=THRESHOLDS,
+    )
+    assert untouched.bottlenecks == base.bottlenecks
+
+
 def test_unapplied_advance_months_match_the_home_warning_when_a_month_has_no_load() -> None:
     """부하량 0 인 달에 선행을 넣지 않았으면 HOME 경고와 Summary 어느 쪽도 그 달을 적지 않는다."""
     density = _density()
@@ -214,6 +314,7 @@ def test_unapplied_advance_months_match_the_home_warning_when_a_month_has_no_loa
         securement_rate=_securement(),
         included_processes=INCLUDED,
         advance_rows=rows,
+        advance_processes=ADVANCE_PROCESSES,
         thresholds=THRESHOLDS,
     )
     home_warning = unapplicable_advance_months(build_advance_load_ratio(density, rows))
@@ -240,6 +341,7 @@ def test_advance_without_an_applied_month_is_off_with_a_reason() -> None:
             securement_rate=_securement(),
             included_processes=INCLUDED,
             advance_rows=rows,
+            advance_processes=ADVANCE_PROCESSES,
             thresholds=THRESHOLDS,
         )
         payload = intro_summary.advance_payload(
@@ -602,6 +704,7 @@ def test_the_summary_and_its_parts_use_the_edp_free_plan_of_every_month(
         SimpleNamespace(rows=ADVANCE_ROWS),  # type: ignore[arg-type]
         THRESHOLDS,
         str,
+        advance_processes=ADVANCE_PROCESSES,
     )
     assert advance["density"][2] == pytest.approx(round(14.8 + 3.0, 2))
     # GAP 은 같은 키·EDP 제외로 비교 계획을 환산한다.

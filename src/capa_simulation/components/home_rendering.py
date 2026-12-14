@@ -93,6 +93,9 @@ class HomeFigureCacheKey(NamedTuple):
     comparison_revision_id: str
     show_advance: bool
     advance_profile_version: int
+    # 선행 B/O 를 거는 FRONT 공정(`advance_target_processes` — 공용 라인 그룹에서 낸 열쇠, 선행이
+    # 꺼져 있으면 빈 묶음). 라인 그룹을 고치면 확보율이 바뀐다.
+    advance_processes: tuple[str, ...]
     show_execution: bool
     execution_profile_version: int
     top5_band_version: int
@@ -144,7 +147,7 @@ class HomeFigureCacheKey(NamedTuple):
 #   EDP 포함                       O    O             △         O     (4)
 #   상세 계획(Customer)            -    O             -         -
 #   GAP(실제로 붙은 비교 리비전)    O    O             -         -     (5)
-#   선행 B/O                       O    -             O         O     (6)
+#   선행 B/O(FRONT 라인 그룹 포함)  O    -             O         O     (6)
 #   확보율 보정                    O    -             O         O
 #   Top 5 구간                     O    -             -         -
 #   제품별 비중 단위               O    -             -         -
@@ -159,7 +162,8 @@ class HomeFigureCacheKey(NamedTuple):
 #       변동률을 화면 계획(EDP 를 뺀 화면이면 뺀 계획)으로 내어 확보율에 곱한다
 #       (`HomeFigureCacheKey.advance_ratio_includes_edp`).
 #   (5) Density·Wafer 계획 증감, 세부수량 증감·덤벨. 비교 Density·Wafer 는 분류와 무관하다.
-#   (6) Density·Wafer·확보율에 변동률을 건다. 세부수량에는 걸지 않는다.
+#   (6) Density·Wafer·확보율에 변동률을 건다(확보율은 라인 그룹 FRONT 공정만). 세부수량에는 걸지
+#       않는다.
 #   (7) Density 칸 글자. 계산은 바꾸지 않는다.
 #   (8) 선언 공정의 소요대수 · 확보율. Wafer · Density 집계는 바꾸지 않는다(AGENTS 6장 「공정별 부하
 #       산출 예외」 (d)).
@@ -196,6 +200,7 @@ class LobFigureKey(NamedTuple):
     comparison_revision_id: str
     show_advance: bool
     advance_profile_version: int
+    advance_processes: tuple[str, ...]
     show_execution: bool
     execution_profile_version: int
     top5_band_version: int
@@ -224,6 +229,7 @@ class KeyProcessFigureKey(NamedTuple):
     route_exception_digest: str
     show_advance: bool
     advance_profile_version: int
+    advance_processes: tuple[str, ...]
     advance_ratio_includes_edp: bool
     show_execution: bool
     execution_profile_version: int
@@ -243,6 +249,7 @@ class BottleneckFigureKey(NamedTuple):
     include_edp: bool
     show_advance: bool
     advance_profile_version: int
+    advance_processes: tuple[str, ...]
     show_execution: bool
     execution_profile_version: int
 

@@ -379,6 +379,55 @@ def stale_note(session: EquipmentSession) -> dict[str, Any]:
     )
 
 
+def module_ratio_note(session: EquipmentSession) -> dict[str, Any]:
+    """`equipment_master_tab.report_module_ratio_sums` 의 `EQ-26`(모듈 환산비 합이 1 이 아닌 묶음) —
+    재료는 저장본 설비 마스터(지금 화면의 저장본 사본과 같은 표), 글 · 지문 · 표는 같은 함수로."""
+    from capa_simulation.auth import request_context
+    from capa_simulation.components.state_alerts import alert_table, equipment_scope, tab_name
+    from capa_simulation.navigation import EQUIPMENT_MASTER_TAB
+    from capa_simulation.services.equipment_units import (
+        module_ratio_sum_content,
+        module_ratio_sum_full,
+        module_ratio_sum_groups,
+        module_ratio_sum_mark,
+    )
+
+    snapshot = session.snapshot
+    groups = module_ratio_sum_groups(
+        snapshot.equipment if snapshot is not None else _empty_master()
+    )
+    mark = module_ratio_sum_mark(groups)
+    scope = equipment_scope(session)
+    return _note(
+        "EQ-26",
+        scope=scope.scope,
+        scope_label=scope.label,
+        content=module_ratio_sum_content(groups) if mark is not None else None,
+        active=mark is not None,
+        text=f"{mark} — 설비 마스터 환산비 칸" if mark is not None else None,
+        full=module_ratio_sum_full(groups),
+        tab=tab_name(EQUIPMENT_MASTER_TAB),
+        tables=(
+            [
+                alert_table(
+                    groups,
+                    title="환산비 합이 1 이 아닌 묶음",
+                    file_name="module_ratio_sums.csv",
+                    csv=request_context.screen_allowed("equipment.export"),
+                )
+            ]
+            if mark is not None
+            else []
+        ),
+    )
+
+
+def _empty_master() -> pd.DataFrame:
+    from capa_simulation.services.equipment_contract import empty_equipment_master
+
+    return empty_equipment_master()
+
+
 def unit_notes(opened: Opened, equipment: pd.DataFrame) -> list[dict[str, Any]]:
     """`equipment_explorer.report_unit_notices` 의 `EQ-20`(일정 미정) · `EQ-22`(사용기준 밖)."""
     from capa_simulation.auth import request_context
@@ -1668,7 +1717,9 @@ def view_blocks(opened: Opened, query: Mapping[str, str]) -> dict[str, Any]:
 
     blocks: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
     if tab in (None, "master"):
-        blocks[f"{VIEW}/alerts"] = {"items": [*common(), stale_note(opened.session)]}
+        blocks[f"{VIEW}/alerts"] = {
+            "items": [*common(), stale_note(opened.session), module_ratio_note(opened.session)]
+        }
     explore: dict[str, Any] = {}
     if tab in (None, "summary"):
         mode = "dark" if query.get("theme") == "dark" else "light"

@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import unicodedata
 from collections.abc import Collection
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Final
 
 import pandas as pd
 
 from capa_simulation.io.company_bigdataquery_adapter import is_valid_simulation_code
 from capa_simulation.io.source_csv import SourceCsvSummary
+from capa_simulation.korea_time import kst_clock
 from capa_simulation.services.bigdataquery_catalog_view import (
     DEFAULT_REVISION_NAME,
     REGISTERED_LABEL,
@@ -46,6 +47,12 @@ REGISTERED_AT_FIELD_ERROR: Final = "등록시점은 YYYY-MM-DD HH:MM:SS 형식�
 REGISTERED_AT_ERROR: Final = "원천 등록시점은 YYYY-MM-DD HH:MM:SS 형식이어야 합니다."
 # 리비전 메모에 싣는 파일 이름의 글자 수 상한.
 SAFE_FILE_NAME_LIMIT: Final = 60
+# 리비전 메모의 원천 파일 기록 — 해시는 올린 바이트 sha256(16진)의 앞 8자리, 수정 시각은 KST 분까지.
+FILE_HASH_SHOWN: Final = 8
+FILE_MODIFIED_LAYOUT: Final = "%Y-%m-%d %H:%M"
+# 수정 시각을 모르는 올림 — 지금 화면 올림 칸은 파일 수정 시각을 서버에 보내지 않는다.
+UNKNOWN_MODIFIED_TEXT: Final = "모름"
+EPOCH: Final = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 def build_source_csv_display_frame(
@@ -120,14 +127,55 @@ def safe_file_name(name: str) -> str:
     return cleaned.strip()[:SAFE_FILE_NAME_LIMIT]
 
 
-def source_csv_note(note: str, file_name: str, kinds: int) -> str:
-    """리비전 1 메모 — 적은 메모 뒤에 「CSV 파일 <이름>」 · 「CUSTOM 파일 값 — 종류 n」 을 붙인다.
+def source_file_record(file_hash: str, modified_at: datetime | None) -> str:
+    """원천 파일 기록 — 「수정 2026-12-01 09:30 · 해시 1a2b3c4d」(수정 시각은 KST, 모르면 「모름」 ·
+    해시는 앞 8자리)."""
+    modified = (
+        UNKNOWN_MODIFIED_TEXT
+        if modified_at is None
+        else kst_clock(modified_at, FILE_MODIFIED_LAYOUT)
+    )
+    return f"수정 {modified} · 해시 {file_hash[:FILE_HASH_SHOWN]}"
 
-    `kinds` 는 붙은 CUSTOM 값 종류 수(공급자 `custom_kinds` — 대소문자 표기를 하나로 모은 뒤, DB 길
-    메모 「CUSTOM 원천 대조 — 종류 n」 과 같은 셈)다. 저장 길(`save_bigdataquery_scenario`)이 그
-    뒤에 업무 키 충돌 · CS 빈 행 · 부대공정 · 대당 Capa 조각을 DB 등록과 같은 차례로 붙인다."""
+
+def file_modified_at(epoch_ms: str | None) -> datetime | None:
+    """새 화면이 올림과 함께 보낸 파일 수정 시각(브라우저 `File.lastModified` — UNIX 밀리초 글) →
+    UTC 시각. 없거나 · 0 이하이거나 · 수 글자가 아니거나 · 옮길 수 없는 먼 값이면 None(「모름」)."""
+    text = (epoch_ms or "").strip()
+    if not (text.isascii() and text.isdigit()):
+        return None
+    try:
+        milliseconds = int(text)
+        moment = EPOCH + timedelta(milliseconds=milliseconds)
+        # 메모가 KST 로 옮겨 적는다 — 그 끝(9999-12-31)을 넘는 값도 「모름」 이다. 수 글자가 너무
+        # 길면 `int` 가 `ValueError`(자릿수 끝)다 — 올림을 거절하지 않고 이 칸만 「모름」 이다.
+        kst_clock(moment, FILE_MODIFIED_LAYOUT)
+    except (OverflowError, ValueError):
+        return None
+    return moment if milliseconds > 0 else None
+
+
+def source_csv_note(
+    note: str,
+    file_name: str,
+    kinds: int,
+    *,
+    file_hash: str,
+    modified_at: datetime | None,
+) -> str:
+    """리비전 1 메모 — 적은 메모 뒤에 「CSV 파일 <이름> (<원천 파일 기록>)」 · 「CUSTOM 파일
+    값 — 종류 n」 을 붙인다.
+
+    원천 파일 기록(`source_file_record`)은 이름 · 수정 시각 · 해시만이다 — 데이터셋의
+    `source_data_hash` 는 고른 코드 행의 정규화 해시라 파일 해시를 둘 구조 칸이 없어 메모에
+    싣는다. `file_hash` 는 올린 바이트의 sha256(16진), `modified_at` 은 시각대가 붙은 파일 수정
+    시각(모르면 None)이다. `kinds` 는 붙은 CUSTOM 값 종류 수(공급자 `custom_kinds` — 대소문자
+    표기를 하나로 모은 뒤, DB 길 메모 「CUSTOM 원천 대조 — 종류 n」 과 같은 셈)다. 저장
+    길(`save_bigdataquery_scenario`)이 그 뒤에 업무 키 충돌 · CS 빈 행 · 부대공정 · 대당 Capa
+    조각을 DB 등록과 같은 차례로 붙인다."""
     shown = safe_file_name(file_name)
-    file_part = f"CSV 파일 {shown}" if shown else "CSV 파일"
+    record = f"({source_file_record(file_hash, modified_at)})"
+    file_part = " ".join(part for part in ("CSV 파일", shown, record) if part)
     pieces = (note.strip(), file_part, f"CUSTOM 파일 값 — 종류 {kinds:,}")
     return " · ".join(piece for piece in pieces if piece)
 
