@@ -526,8 +526,8 @@
 .sle-inspector-ext, .sle-markprops, .sle-markprops-kind, .sle-zone-props, .sle-block-props, .sle-sendto {
   display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0;
 }
-/* 동선·베이의 선·머리 칸(여럿 골라도 선다) — 도면 요소 속성 칸과 같은 꼴. */
-.sle-lineprops { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
+/* 동선·베이의 선·머리 칸 · 문·반입구의 연결 층 칸(여럿 골라도 선다) — 도면 요소 속성 칸과 같은 꼴. */
+.sle-lineprops, .sle-linkprops { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
 .sle-inspector-ext .sle-field:not(.sle-sendto):not(:has(> input[type="checkbox"])) {
   display: grid; grid-template-columns: 5.6em minmax(0, 1fr);
 }
@@ -537,7 +537,7 @@
 .sle-group-name[hidden], .sle-block-props[hidden] {
   display: none !important;
 }
-.sle-lineprops[hidden], .sle-head-gallery[hidden], .sle-bay-prefix[hidden] { display: none !important; }
+.sle-lineprops[hidden], .sle-linkprops[hidden], .sle-head-gallery[hidden], .sle-bay-prefix[hidden] { display: none !important; }
 /* 돌리기·뒤집기 한 줄(2026-11-04 Space 결정 보드 답 — 뒤집기를 찾기 쉽게 이름표 칸 바로 밑, 90° 돌리기 곁). 돌리기는 요소 하나일
    때만, 뒤집기는 고른 것 가운데 베이·비대칭 도형이 있을 때만 선다(대칭 꼴만이면 숨김). */
 .sle-turns { display: flex; flex-wrap: wrap; gap: 6px; }

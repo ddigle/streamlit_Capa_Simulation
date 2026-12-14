@@ -244,6 +244,13 @@ export default function (component) {
   }
   // 베이 가운데 글 — 늘 「B」 를 앞에 붙인다(번호가 비면 「B」 만).
   const bayCaption = (item) => `B${item.label || ''}`
+  // 문 · 반입구의 연결 층(look.link — 없으면 '').
+  const linkOf = (item) => (item.kind === 'door' || item.kind === 'shutter' ? lookValue(item.look, item.kind, 'link') || '' : '')
+  // 문 · 반입구 · 동선 · 발자국의 바깥 이름표 — 문 · 반입구는 이름표 뒤에 연결 층 「→ C1 2F」 를 잇는다(이름표가 없으면 연결 층만).
+  const sideCaption = (item) => {
+    const link = linkOf(item)
+    return link ? `${item.label ? `${item.label} ` : ''}→ ${link}` : (item.label || '')
+  }
   // 요소의 풍선·선택 칸 이름 — 「종류 · 이름표」(베이는 「베이 · B80」, 도형은 「도형(ㄴ자 박스) · 창고」).
   const markKindName = (item) => (item.kind === 'shape' ? `도형(${SHAPE_PRESETS[shapeOf(item.look)].name})` : MARK_KINDS[item.kind].name)
   const markTitle = (item) => {
@@ -251,7 +258,8 @@ export default function (component) {
     // 발자국은 값만 하나 더 — 발 개수(「발자국 · 발 4개」).
     const feet = item.kind === 'footprints'
       ? ` · 발 ${footCount(footLength(item.rot, item.w, item.h), lookValue(item.look, 'footprints', 'gap'))}개` : ''
-    return `${markKindName(item)}${shown ? ` · ${shown}` : ''}${feet}`
+    const link = linkOf(item)
+    return `${markKindName(item)}${shown ? ` · ${shown}` : ''}${feet}${link ? ` · → ${link}` : ''}`
   }
   // 두 옆 칸(2026-11-03 사용자 요청 — 왼쪽 도구 칸 · 오른쪽 미배치 칸, 폭 끌기·접기·기억). 칸 폭 한계는 `panelBounds`(아래
   // 순수 구획), 기억은 `capa.space.panels.v1`(범위·모드별 {left, right: {w, min}}). 편집기 폭이 NARROW_PX 아래면 두 칸이
@@ -496,6 +504,9 @@ export default function (component) {
   const headField = headToggle.closest('.sle-head-field')
   const lineWidthField = lineWidth.closest('.sle-field')
   const lineStyleField = lineStyle.closest('.sle-field')
+  // 문 · 반입구의 연결 층(층 편집 — 여럿 골라도 고른 문 · 반입구 모두에 건다).
+  const linkProps = q('.sle-linkprops')
+  const markLink = q('.sle-mark-link')
   // 발자국 서식(여럿 골라도 — 고른 것 가운데 발자국 모두에 건다) — 발 모양 그림 판 · 간격.
   const footProps = q('.sle-footprops')
   const footToggle = q('.sle-foot-toggle')
@@ -1531,12 +1542,16 @@ export default function (component) {
     footprints: ['foot', 'gap', 'line', 'flip'],
     bay: ['head', 'line', 'lineWidth', 'lineStyle', 'flip'],
     shape: ['shape', 'adj', 'fillAlpha', 'line', 'lineWidth', 'lineStyle', 'flip'],
+    shutter: ['link'],
+    door: ['link'],
   }
   const LOOK_DEFAULTS = {
     arrow: { head: 'MM', line: 'accent', lineStyle: 'dashed' },
     footprints: { foot: 'sole', gap: 'normal', line: 'accent', flip: false },
     bay: { head: 'MM', line: 'ink', lineWidth: 2, lineStyle: 'solid', flip: false },
     shape: { shape: 'rect', fillAlpha: 20, line: 'auto', lineWidth: 1.5, lineStyle: 'solid', flip: false },
+    shutter: { link: '' },
+    door: { link: '' },
   }
   const HEAD_SIZES = ['S', 'M', 'L']
   const ARROW_HEADS = HEAD_SIZES.flatMap((w) => HEAD_SIZES.map((l) => w + l))
@@ -1584,6 +1599,14 @@ export default function (component) {
   const HEAD_L = { S: 0.7, M: 1.1, L: 1.6 }
   const HEAD_CAP = { S: 0.25, M: 0.35, L: 0.45 }
   const BAY_NUMBER_MAX = 10
+  // 문 · 반입구의 연결 층(look.link — 3D 보기에서 들어서면 옮겨 가는 층, 파이썬 `link_name`) — 앞뒤 공백을 떼고 「-」 · 빈칸 거듭을 빈칸
+  // 하나로 맞춘 「<동> <층>」 꼴(LINK_NAME_MAX 자까지)이고, 아니면 ''(연결 없음). 층 목록과 견주지 않는다.
+  const LINK_NAME_MAX = 24
+  function linkName(value) {
+    if (typeof value !== 'string') return ''
+    const text = value.replace(/[\s-]+/g, ' ').trim()
+    return text.length <= LINK_NAME_MAX && /^[0-9A-Za-z가-힣]+ [0-9A-Za-z가-힣]+$/.test(text) ? text : ''
+  }
   // 모양 값 하나가 그 종류(kind)의 그 키의 값인가. 도형의 선 색은 auto·none 이 있고 강조색이 없다.
   function lookAllowed(key, value, kind) {
     if (key === 'head') return ARROW_HEADS.includes(value)
@@ -1595,6 +1618,7 @@ export default function (component) {
     if (key === 'foot') return FOOT_SHAPE_KEYS.includes(value)
     if (key === 'gap') return FOOT_GAP_KEYS.includes(value)
     if (key === 'fillAlpha') return Number.isInteger(value) && value >= 0 && value <= 100 && value % FILL_ALPHA_STEP === 0
+    if (key === 'link') return typeof value === 'string' && value !== '' && linkName(value) === value
     return false
   }
   // 도형 프리셋 키 — 모르는 값이면 사각형.
@@ -1627,7 +1651,8 @@ export default function (component) {
     const defaults = LOOK_DEFAULTS[kind]
     const preset = presetOf(raw.shape)
     for (const key of keys) {
-      const value = raw[key]
+      // 연결 층은 층 이름 꼴로 맞춘 뒤 본다(「C1-2F」 → 「C1 2F」 — 파이썬과 같은 정규 글).
+      const value = key === 'link' && typeof raw[key] === 'string' ? linkName(raw[key]) : raw[key]
       if (value === undefined || value === null) continue
       if (key === 'adj') {
         const adj = adjOf(value, preset)
@@ -4586,7 +4611,9 @@ export default function (component) {
     // 반입구·문·동선의 이름표는 돌리지 않는다(세로 글자가 되지 않게). 상자 바깥, 방 쪽(반입구·문)이나
     // 옆(동선 — 발자국도 같다)에 가로로 쓴다. 0° 일 때 방은 위쪽이다(아래 변이 벽).
     const lineLike = item.kind === 'arrow' || item.kind === 'footprints'
-    if (item.label && caption.shown && (item.kind === 'shutter' || item.kind === 'door' || lineLike)) {
+    // 문 · 반입구는 연결 층 「→ C1 2F」 를 이름표 뒤에 잇는다(이름표가 없어도 선다 — `sideCaption`).
+    const words = sideCaption(item)
+    if (words && caption.shown && (item.kind === 'shutter' || item.kind === 'door' || lineLike)) {
       const gap = fs * 0.4
       const sides = lineLike
         ? (rot % 180 ? 'right' : 'up')
@@ -4599,7 +4626,7 @@ export default function (component) {
         right: [right + gap, cy, 'start'],
         left: [left - gap, cy, 'end'],
       }[sides]
-      shape.append(text(item.label, placement[0], placement[1], fs, placement[2]))
+      shape.append(text(words, placement[0], placement[1], fs, placement[2]))
     }
     const tip = group.querySelector('title')
     if (item.kind === 'block') {
@@ -5719,6 +5746,7 @@ export default function (component) {
     syncTurns(chosen, mark)
     syncOrder()
     syncLineProps(chosen)
+    syncLinkProps(chosen)
     syncShapeProps(chosen)
     footSyncProps(chosen, editable && single && isFootprints(single) ? single : null)
     if (mark) {
@@ -5831,6 +5859,41 @@ export default function (component) {
     const ops = []
     for (const m of lined) {
       const next = patchLook(m.look, patch, m.kind)
+      if (lookText(next) === lookText(m.look)) continue
+      ops.push({ op: 'set', id: m.id, before: snapshot(m) })
+      m.look = next
+    }
+    if (!ops.length) { syncInspector(); return }
+    pushUndo(ops)
+    for (const op of ops) position(S.groups.get(op.id), S.items.get(op.id))
+    drawSelectionBox()
+    updateStatus()
+  }
+  // ---------------------------------------------------------------- 문 · 반입구의 연결 층(선택 칸)
+  // 고른 것 가운데 문 · 반입구가 있으면 「연결」 칸이 선다(층 편집 — FAB 에는 문 · 반입구가 없다). 목록은 「연결 없음」 + `linkTargets`(이 층을
+  // 뺀 고를 수 있는 층)에, 고른 것이 가리킨 목록 밖 층(비활성이 되었거나 없는 층)을 더한다 — 값이 「연결 없음」 으로 잘못 보이지 않게. 값이
+  // 서로 다르면 「여러 값」. 바꾸면 모양 값(look.link)이라 적용 · 복사 · 되돌리기가 다른 모양 값처럼 따라간다.
+  const isLinkable = (m) => isMark(m) && (m.kind === 'door' || m.kind === 'shutter')
+  function syncLinkProps(chosen) {
+    const linked = FAB ? [] : chosen.filter(isLinkable)
+    linkProps.hidden = !linked.length
+    if (!linked.length) return
+    const values = linked.map(linkOf)
+    const wanted = ['', ...LINK_TARGETS, ...new Set(values.filter((value) => value && !LINK_TARGETS.includes(value)))]
+    const listed = [...markLink.options].filter((option) => option.value !== MIXED).map((option) => option.value)
+    if (listed.join('|') !== wanted.join('|')) {
+      const mixed = new Option('여러 값', MIXED)
+      mixed.disabled = true
+      mixed.hidden = true
+      markLink.replaceChildren(mixed, ...wanted.map((value) => new Option(value || '연결 없음', value)))
+    }
+    markLink.value = new Set(values).size === 1 ? values[0] : MIXED
+  }
+  // 고른 문 · 반입구 모두의 연결 층을 바꾼다(빈 값은 연결 없음). 바뀐 것이 있으면 되돌리기 한 번.
+  function setLinks(value) {
+    const ops = []
+    for (const m of selectedItems().filter(isLinkable)) {
+      const next = patchLook(m.look, { link: value || null }, m.kind)
       if (lookText(next) === lookText(m.look)) continue
       ops.push({ op: 'set', id: m.id, before: snapshot(m) })
       m.look = next
@@ -6715,6 +6778,8 @@ export default function (component) {
       const id = `MK-${Date.now().toString(36)}-${S.seq}`
       const item = readMark({ ...source, id, x: source.x + shift.dx, y: source.y + shift.dy })
       if (item.kind === 'block') item.link = links.shift()
+      // 다른 층에서 복사한 문 · 반입구가 이 층을 가리키면 연결을 뗀다(자기 층으로 가는 통로는 없다 — 3D 도 통로로 치지 않는다).
+      if (!FAB && item.look && item.look.link && item.look.link === linkName(FLOOR)) item.look = patchLook(item.look, { link: null }, item.kind)
       fit(item)
       S.items.set(id, item)
       ids.push(id)
@@ -7402,7 +7467,8 @@ export default function (component) {
     id: String(raw.id), kind: String(raw.kind), label: String(raw.label || ''), stage: '', group: null,
     x: num(raw.x), y: num(raw.y), w: num(raw.w), h: num(raw.h), rot: Number(raw.rot) || 0,
     color: String(raw.color || ''), hatch: Boolean(raw.hatch), keepOut: Boolean(raw.keepOut),
-    link: String(raw.link || ''), placed: true, moveTo: null, isNew: false, arrived: false,
+    // 바깥 link 는 FAB 층 블록의 연결이다 — 문 · 반입구의 연결 층은 모양 값(look.link)에만 쥔다(파이썬이 펼쳐 싣는 바깥 칸은 읽지 않는다).
+    link: String(raw.kind) === 'block' ? String(raw.link || '') : '', placed: true, moveTo: null, isNew: false, arrived: false,
     // 호기 위로 올린 영역·도형(설비 `0034` — 파이썬이 층 순서 표대로 단다). 복사본 · 새 요소는 처음 겹이다(`clipOf` 가 싣지 않는다).
     raised: !FAB && raw.raised === true && RAISABLE_KINDS.has(String(raw.kind)),
     fontSize: fontSizeOf(raw.fontSize), fontColor: String(raw.fontColor || ''),
@@ -8331,6 +8397,7 @@ export default function (component) {
     button.onclick = (event) => { if (event.detail === 0) addMark('shape', null, false, key) }
   }))
   blockLink.onchange = () => { const mark = selectedMark(); if (mark && mark.kind === 'block' && blockLink.value) setMarkProps(mark, { link: blockLink.value }) }
+  markLink.onchange = () => { if (markLink.value !== MIXED) setLinks(markLink.value) }
   blockColor.onchange = () => { const mark = selectedMark(); if (mark && mark.kind === 'block') setMarkProps(mark, { color: blockColor.value }) }
   blockOpen.onclick = () => openFloor(selectedMark(), true)
   for (const button of host.querySelectorAll('.sle-palette [data-kind]')) {
@@ -9058,7 +9125,7 @@ export default function (component) {
       } else if (item.kind === 'shape' && item.label) {
         const auto = ptOf(Math.min(item.h * 0.45, (item.w * 0.9) / Math.max(em(item.label, 700), 1e-9)))
         put({ text: item.label, x: cx, y: cy, size: units(chosen(auto)), anchor: 'middle', ink })
-      } else if (item.label && (item.kind === 'shutter' || item.kind === 'door' || item.kind === 'arrow' || item.kind === 'footprints')) {
+      } else if (sideCaption(item) && (item.kind === 'shutter' || item.kind === 'door' || item.kind === 'arrow' || item.kind === 'footprints')) {
         const fs = units(chosen(printMarkPt(item.fontSize, minPt)))
         const gap = fs * 0.4
         const lineLike = item.kind === 'arrow' || item.kind === 'footprints'
@@ -9069,7 +9136,7 @@ export default function (component) {
           right: [item.x + item.w + gap, cy, 'start'],
           left: [item.x - gap, cy, 'end'],
         }[side]
-        put({ text: item.label, x: spot[0], y: spot[1], size: fs, anchor: spot[2], ink })
+        put({ text: sideCaption(item), x: spot[0], y: spot[1], size: fs, anchor: spot[2], ink })
       }
     }
     return out

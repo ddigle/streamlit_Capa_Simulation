@@ -607,8 +607,8 @@
   - 영역만 테두리 모양·이름표 정렬(`ZONE_BORDER_STYLES`·`ZONE_LABEL_ALIGNS`, 첫 값이 처음 값이자 옛 행의 값 —
     `zone_look`)을 갖는다. FAB 요소(`fab_layout.prepare_fab_layout_marks`)도 같은 규칙이다.
   - 요소 모양 값 `look`(설비 `0033`, 정규 JSON 글 — `mark_look`)은 종류마다 받는 키(`LOOK_KEYS` — 동선 머리·선 셋, 베이는
-    + 뒤집기)만 받고 처음 값(`LOOK_DEFAULTS`)인 키는 빼며 다 처음 값이면 빈 글이다. 받지 않는 키·틀린 값은 거부, 모양 값이
-    없는 종류는 보낸 값을 보지 않는다. `editor_payload` 는 빈 모양 값의 `look` 키를 싣지 않는다(요소 지문이 0033 전과 같다).
+    + 뒤집기, 문·반입구 `link`)만 받고 처음 값(`LOOK_DEFAULTS`)인 키는 빼며 다 처음 값이면 빈 글이다. 받지 않는
+    키·틀린 값은 거부, 모양 값 없는 종류는 보낸 값을 안 본다. `editor_payload` 는 빈 `look` 을 싣지 않는다(지문이 0033 전과 같다).
     베이(`bay`, 층만)의 이름표는 번호다(`bay_label` — 앞 B 를 떼고 10자). FAB 요소도 같은 `mark_look` 이다(동선·도형).
   - 도형(`shape`, 층·FAB)은 프리셋 `look.shape`(`SHAPE_PRESETS` 아홉 — 없으면 사각형)를 먼저 정하고 모양 조절 값 `adj` 를 그
     프리셋의 개수·범위·0.01 단위로 본다(`SHAPE_ADJUST` — 처음 값과 모두 같으면 뺀다. 두께·둥글기·머리 길이는 짧은 변
