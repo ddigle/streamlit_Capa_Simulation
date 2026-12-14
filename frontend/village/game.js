@@ -1347,7 +1347,7 @@ UI.init = () => {
   $('#bTurn').onclick = () => { if (S.deco.hold) S.deco.hold.r ^= 1; };
   const inp = $('#sayIn');
   inp.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') { inp.blur(); cv.focus(); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); inp.blur(); cv.focus(); return; }
     if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229) return; sendSay();
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
@@ -1730,7 +1730,8 @@ function bindInput() {
     else if (/^Digit[1-6]$/.test(k)) setTool(+k.slice(5) - 1);
     else if (k === 'KeyR' && S.deco.hold) S.deco.hold.r ^= 1;
     else if ((k === 'Delete' || k === 'Backspace') && S.deco.hold) { ev.preventDefault(); stow(); }
-    else if (k === 'Escape') { if (S.deco.hold) { cancelHold(); UI.deco(); } else if (S.deco.on) setDeco(false); }
+    // 쓴 Esc 만 막는다 — 닫을 것이 없을 때의 Esc 는 바깥 틀이 받아 떠 있는 판을 닫는다
+    else if (k === 'Escape') { if (S.deco.hold) { ev.preventDefault(); cancelHold(); UI.deco(); } else if (S.deco.on) { ev.preventDefault(); setDeco(false); } }
   });
   addEventListener('keyup', (ev) => keys.delete(ev.code));
   addEventListener('blur', () => keys.clear());
