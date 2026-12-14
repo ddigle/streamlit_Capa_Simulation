@@ -1,4 +1,4 @@
-// Purpose: 시험 — 커뮤니티 화면: 저장된 아이디가 없으면 폼 → 들어가면 게임 창(/village.html · sandbox 없음)과 아이디 저장 · 다리는 창 전에 · 저장된 아이디면 바로 들어감 · 거절은 폼(입력 곁 글) · <Activity hidden> 이면 leave 와 숨김 알림, 다시 보이면 다시 들어감 · 다른 창 판 · 아이디 바꾸기.
+// Purpose: 시험 — 커뮤니티 화면: 저장된 아이디가 없으면 폼 → 들어가면 게임 창(/village.html · sandbox 없음)과 아이디 저장 · 다리는 창 전에 · 저장된 아이디면 바로 들어감 · 거절은 폼(입력 곁 글) · <Activity hidden> 이면 leave 와 숨김 알림, 다시 보이면 다시 들어감 · 다른 창 판 · 아이디 바꾸기 · 말 없음 닫기(1008) 뒤 다시 붙는 중.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Activity } from 'react'
@@ -60,12 +60,14 @@ function deps(sockets: FakeSocket[]): Partial<TransportDeps> {
     fetch: vi.fn<typeof fetch>(async () => new Response('', { status: 502 })),
     socketUrl: 'ws://test/api/v1/community/ws',
     random: () => 0,
+    // 계정 머리를 빼 웹소켓을 곧바로 연다 — 열기 전 계정 확인(통합인증 켜짐)은 transport.test.ts 가 본다.
+    headers: () => ({ 'X-Capa-Tab': 'tab-1' }),
   }
 }
 
-function mount(sockets: FakeSocket[], hidden = false) {
+function mount(sockets: FakeSocket[], hidden = false, extra: Partial<TransportDeps> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const made = deps(sockets)
+  const made = { ...deps(sockets), ...extra }
   const tree = (hide: boolean) => (
     <QueryClientProvider client={client}>
       <Activity mode={hide ? 'hidden' : 'visible'}>
@@ -242,6 +244,27 @@ describe('커뮤니티 화면', () => {
     expect(sockets.at(-1)?.sent[0]).toMatchObject({ t: 'join', name: '고구마' })
   })
 
+  it('열린 뒤 1008(말 없음 닫기)에 상태 창구가 켜짐이면 게임 창 · 표지 「다시 붙는 중」 그대로 — 가운데 판 · 폼 · 로그인 끝 없이 다시 붙는다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const ended = vi.fn<(reason: string | null) => void>()
+    const on = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ data: { enabled: true, online: 1, full: false, instance: 'i1' } }), { headers: API }))
+    const view = mount(sockets, false, { fetch: on, onLoginEnded: ended })
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    act(() => sockets[0]?.onclose?.({ code: 1008 }))
+    await waitFor(() => expect(on).toHaveBeenCalledTimes(1))
+    expect(window.capaVillage?.status()).toBe('retry')
+    const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
+    expect([frame.hidden, frame.hasAttribute('inert')]).toEqual([false, false])
+    expect(view.container.querySelector('.cm-hold')).toBeNull()
+    expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 3000 })
+    welcome(sockets[1] as FakeSocket, '감자')
+    expect(window.capaVillage?.status()).toBe('live')
+    expect(ended).not.toHaveBeenCalled()
+  })
+
   it('바꾸려던 아이디가 거절되면 폼에 글, 취소하면 적어 둔 아이디로 다시 들어가 폼이 닫힌다', async () => {
     window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
     const sockets: FakeSocket[] = []
@@ -298,6 +321,46 @@ describe('커뮤니티 화면', () => {
     expect(focused).toHaveBeenCalledTimes(1)
     welcome(sockets[1] as FakeSocket, '고구마')
     expect(focused).toHaveBeenCalledTimes(2)
+  })
+
+  it('꽉 참이 저절로 풀릴 때 초점이 바깥 판(이 화면 밖)에 있으면 게임 창으로 옮기지 않는다 — 화면 안이나 빈 곳이면 옮긴다', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const timers: { run: () => void; ms: number }[] = []
+    mount(sockets, false, {
+      setTimer: (run, ms) => timers.push({ run, ms }),
+      clearTimer: () => undefined,
+    })
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
+    const focused = fakeFrameWindow()
+    /** 꽉 참 거절 뒤 가장 긴 늦춤(다시 묻기)을 돌려 새 소켓을 받는다. */
+    const fullThenRelease = (socket: FakeSocket) => {
+      const from = timers.length
+      act(() => socket.receive({ t: 'refuse', code: 'full', message: '' }))
+      expect(frame.hasAttribute('inert')).toBe(true)
+      const later = timers.slice(from).sort((a, b) => b.ms - a.ms)[0]
+      act(() => later?.run())
+    }
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    try {
+      fullThenRelease(sockets[0] as FakeSocket)
+      outside.focus()
+      await waitFor(() => expect(sockets).toHaveLength(2))
+      welcome(sockets[1] as FakeSocket, '감자')
+      expect(frame.hasAttribute('inert')).toBe(false)
+      expect(document.activeElement).toBe(outside)
+      expect(focused).not.toHaveBeenCalled()
+      fullThenRelease(sockets[1] as FakeSocket)
+      outside.blur()
+      await waitFor(() => expect(sockets).toHaveLength(3))
+      welcome(sockets[2] as FakeSocket, '감자')
+      expect(focused).toHaveBeenCalledTimes(1)
+    } finally {
+      outside.remove()
+    }
   })
 
   it('다른 창 판이 서면 게임 창은 입력을 받지 않고(inert) 초점은 판의 단추로 — 다시 들어가면 게임 창으로', async () => {

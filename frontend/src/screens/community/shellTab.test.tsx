@@ -1,4 +1,4 @@
-// Purpose: 시험 — 바깥 틀 커뮤니티 탭 길: /community 로 열면 탭 이름 「커뮤니티」 · 아이콘 · Guide 없음 · 화면 · 다리, 탭을 닫으면 다리를 걷음, 사이드바 상자로 열기, 꺼진 서버면 HOME + FL-02 한 번, 상태 창구가 한 번 답하지 못해도 탭을 둠, 탭 상한 알림 이름 · 화면 칸.
+// Purpose: 시험 — 바깥 틀 커뮤니티 탭 길: /community 로 열면 탭 이름 「커뮤니티」 · 아이콘 · Guide 없음 · 화면 · 다리, 탭을 닫으면 다리를 걷음, 사이드바 상자로 열기, 꺼진 서버면 HOME + FL-02 한 번, 상태 창구가 한 번 답하지 못해도(시작 임시 응답 포함) 탭을 둠, 탭 상한 알림 이름 · 화면 칸.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -34,8 +34,8 @@ const ME = { signed_in: true, loginid: 'demo_user', name: '데모 사용자', de
 const envelope = (data: unknown) => new Response(JSON.stringify({ data, alerts: [], versions: {} }), { headers: API })
 
 /** 「나」 · 껍데기 목록 · 커뮤니티 상태만 답하는 시험 서버(그 밖은 답하지 않아 화면은 읽는 중에 머문다). `flaky` 면 상태 창구가 처음 한 번
- *  502 로 답한다(앞단이 잠깐 닿지 않음). */
-function serve(community: 'on' | 'off' | 'flaky') {
+ *  502 로(앞단이 잠깐 닿지 않음), `staged` 면 처음 한 번 시작 임시 응답(재시작 중 200 안내 쪽 · X-Capa-Stage)으로 답한다. */
+function serve(community: 'on' | 'off' | 'flaky' | 'staged') {
   let statusCalls = 0
   vi.stubGlobal(
     'fetch',
@@ -46,6 +46,7 @@ function serve(community: 'on' | 'off' | 'flaky') {
       if (url.endsWith('/api/v1/community/status')) {
         statusCalls += 1
         if (community === 'flaky' && statusCalls === 1) return new Response('bad gateway', { status: 502 })
+        if (community === 'staged' && statusCalls === 1) return new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html', 'X-Capa-Stage': '1' } })
         return community !== 'off'
           ? envelope({ enabled: true, online: 0, full: false, instance: 'a1' })
           : new Response(JSON.stringify({ data: null, error: 'off', message: '' }), { status: 404, headers: API })
@@ -143,8 +144,11 @@ describe('바깥 틀 커뮤니티 탭', () => {
     expect(after).toContain('FL-02')
   })
 
-  it('상태 창구가 한 번 답하지 못해도 열린 커뮤니티 탭을 걷지 않고, 다시 물어 상자가 선다', async () => {
-    serve('flaky')
+  it.each([
+    ['502', 'flaky'],
+    ['시작 임시 응답', 'staged'],
+  ] as const)('상태 창구가 한 번 답하지 못해도(%s) 열린 커뮤니티 탭을 걷지 않고, 다시 물어 상자가 선다', async (_name, mode) => {
+    serve(mode)
     window.history.replaceState(null, '', COMMUNITY_PATH)
     const before = JSON.stringify(alertsStore.getState())
     const { store, view } = mount(COMMUNITY_TAB)
