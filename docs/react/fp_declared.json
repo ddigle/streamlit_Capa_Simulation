@@ -27,10 +27,52 @@
    "why": "빈 설비 DB Summary 카드 「조회할 호기 없음」 풍선을 새 글로(stale-texts (가)) — 빈 설비 회차에만 선다"
   },
   {
+   "block": "home/bottleneck.months",
+   "shape": {"figure": {"same": [0]}, "figure-style": {}},
+   "ledger": ["hc-bn-na"],
+   "why": "상세 B/N 막대를 칸 바닥 4px 띠로(hc-bn-na) — 막대 역할 trace(자리 1 ~ 3)의 y · width · marker.line 과 이름 글 y 만 바뀌고 맨 앞 투명 표적(0 — 누름 · 풍선 · customdata)은 그대로, 막대 폭 · 테는 꼴(합성 표본 세 벌 · 밝음 · 어둠 같은 자리)"
+  },
+  {
    "block": "home/card.toggles",
    "shape": {"items": {"left_only": [["96f941742c86"], ["47336ad7d51d"]], "right_only": []}},
    "ledger": ["views-11", "views-12"],
    "why": "「LOB 표시 조건」 카드에서 GAP 토글이 빠지고 표 위 「값 · 차이 · % 차이」 단추로(home-diff-view (나)) · 거르기 줄(M6 (가)) — 빠진 줄은 [GAP, 끔, 잠김] 이라 DB 상태로 후보 둘: 96f9…(공용 비교 대상 시나리오 · 리비전 있음 — 열림) · 4733…(비교 대상 줄 없음 · 비움 · 리비전 없음 · 보관 — 잠김)"
+  },
+  {
+   "block": "home/dumbbell",
+   "shape": {"figure": {"same": []}, "figure-style": {}},
+   "ledger": ["hc-cmp-ga", "hc-cmp-da", "hc-cmp-ra"],
+   "why": "덤벨 가 · 다 · 라 세 카드가 함께 드는 한 줄 — 가 가 「+0 · −0」 줄을 빼면 비교 · 현재 trace 점이 함께 줄어 same 은 비움(합성 데모 DB 기본 짝 [0, 1] · 지문 표본 두 벌 [1] — 셋 모두 받음), 현재 trace 점 옆 글 걷음(다), 「차이 없음 n줄」 · 열 · 머리 주석 · 여백(가 · 다)과 안내선 · 화살촉(라 — 잇는 선 도형은 그대로)은 꼴. trace 수 2 그대로. 한 카드만 되돌리면 이 줄은 남기고 ledger 에서 그 id 만 뺀다"
+  },
+  {
+   "block": "home/key_process.labels",
+   "shape": {"figure": {"same": [0]}, "figure-style": {}},
+   "ledger": ["hc-frame-na", "hc-key-na"],
+   "why": "표 trace(0) 그대로 · 주석만 — 라벨 칸 200 이름 다시 줄임(hc-frame-na — 합성 표본 프리셋 이름은 다 들어 바뀜 없음)과 첫 부족 칸(hc-key-na — 이름 주석 text · x 를 왼쪽 칸 144px 로, 머리 「주요공정」 x, 끝에 「첫 부족」 머리 · 줄마다 「■ YY.MM」 주석)"
+  },
+  {
+   "block": "home/lob.labels",
+   "shape": {"figure": {"same": []}, "figure-style": {}},
+   "ledger": ["hc-frame-na", "hc-top5", "hc-share-ga"],
+   "why": "trace 없는 그림이라 덩이 통째 — 주석만: 제품 비중 범례 이름을 라벨 칸 200 으로 다시 줄임(hc-frame-na — 접힌 이름 끝 남김), Top 5 이름표 「100% ┄」(hc-top5), 범례 ■ 색 span(hc-share-ga). 과부족 보기 「100%」 이름표(hc-lob-da)는 lob_chart=gap 질의라 등록표 회차 밖"
+  },
+  {
+   "block": "home/lob.months",
+   "shape": {"figure-style": {}},
+   "ledger": ["hc-top5", "hc-share-ga"],
+   "why": "그림 꼴만 — Top 5 점선 도형(달 예외 계단 → 100% 한 직선, hc-top5) · 도넛 조각 색 · 조각 글 색(hc-share-ga). 값 해시 바뀜 없음(합성 표본 세 벌 — figure 줄을 두지 않음). 과부족 보기(hc-lob-da)는 회차 밖"
+  },
+  {
+   "block": "home/plan_detail.labels",
+   "shape": {"figure": {"same": [0, 1, 3]}, "figure-style": {}},
+   "ledger": ["hc-frame-na"],
+   "why": "라벨 칸 200 — 분류 칸 글 trace(지문 표본 두 벌 자리 2)를 200 으로 다시 짓고 넘치는 글은 자르는 축 · 풍선 막대로 옮김, 다른 trace 그대로(합성 데모 DB 는 바뀜 없음). trace 수가 바뀌는 판(상세 계획 보기 6 → 7 — 등록표 회차 밖)의 [figure:n] 은 이 줄이 받지 않음"
+  },
+  {
+   "block": "home/plan_detail.months",
+   "shape": {"figure": {"same": [0]}, "figure-style": {}},
+   "ledger": ["hc-plan-ra", "hc-plan-na", "hc-plan-da"],
+   "why": "계획 세부수량 라 · 나 · 다 세 카드가 함께 드는 한 줄 — 값 글 trace(자리 1) x 오른쪽 맞춤(라) · 「–」 점 더함과 점마다 글 색(나), 차이 보기 칸 바탕 도형 · 증감 주석 x(다 · 라)는 꼴. trace 수 그대로 · 머리 trace 0 그대로(자르는 축 긴 값 trace 도 그대로). 한 카드만 되돌리면 이 줄은 남기고 ledger 에서 그 id 만 뺀다"
   },
   {
    "block": "load_conversion/table.labels",
