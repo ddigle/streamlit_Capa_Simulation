@@ -3598,10 +3598,10 @@ def test_the_deploy_chapter_names_what_the_app_and_the_script_show() -> None:
 
 
 def test_the_deploy_chapter_b_count_matches_its_hand_checks() -> None:
-    """7장 머리의 압축본 B 줄 기대(`B <N> = 기록 <n> + 미기록 <N-n>` · 시간이 없을 때의 한 줄)의
-    N 이 7-43 B 의 번호 항목 수와 같고, 항목마다 압축본 항목 줄 꼴(`B <i>)ok…@u`)을 적는다(5장
-    「B 세는 법」 — N 은 그 배포 7장 B 의 번호 항목 수). 항목을 더하고 머리 수를 그대로 두면
-    사내가 셈 줄을 틀리게 옮긴다."""
+    """7장 머리의 압축본 B 줄 기대(`B <N> = 기록 <n> + 미기록 <N-n>` · 시간이 없을 때의 한 줄 —
+    꼴은 5장 그대로)의 N 이 7-43 B 의 번호 항목 수와 같고, 항목마다 압축본 항목 줄
+    꼴(`B <i>)ok…@u`)을 적는다(5장 「B 세는 법」 — N 은 그 배포 7장 B 의 번호 항목 수).
+    항목을 더하고 머리 수를 그대로 두면 사내가 셈 줄을 틀리게 옮긴다."""
     runbook = _text(PROJECT_ROOT / "docs" / "internal_update_runbook.md")
     chapter = runbook.split("\n## 7. ", 1)[1].split("\n## 8. ", 1)[0]
     draft = chapter.split("### 7-43. ", 1)[1].split("### 7-5. ", 1)[0]
@@ -3610,8 +3610,11 @@ def test_the_deploy_chapter_b_count_matches_its_hand_checks() -> None:
     assert numbers == list(range(1, len(numbers) + 1)) and numbers
     count = len(numbers)
     head = chapter.split("### 7-0. ", 1)[0]
-    assert f"`B {count} = 기록 <n> + 미기록 <{count}-n>; u<u>; na칸 <m>; 빈칸 <k>`" in head
-    assert f"`B {count} = 기록 0 + 미기록 {count}; u0; na <까닭>`" in head
+    # 셈 줄 꼴의 정본은 5장(차례 4 · 「B 세는 법」)이다 — 7장은 그 꼴에 N 을 넣어 적는다.
+    assert "`B <N> = 기록 <n> + 미기록 <N-n>; u<u> a<a>; na칸 <m>`" in runbook
+    assert "`B <N> = 기록 0 + 미기록 <N>; u0 a0; na <까닭>`" in runbook
+    assert f"`B {count} = 기록 <n> + 미기록 <{count}-n>; u<u> a<a>; na칸 <m>`" in head
+    assert f"`B {count} = 기록 0 + 미기록 {count}; u0 a0; na <까닭>`" in head
     for number in numbers:
         assert f"`B {number})ok" in b_part, number
 

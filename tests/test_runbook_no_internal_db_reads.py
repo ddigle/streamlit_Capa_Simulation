@@ -36,6 +36,13 @@ RUNBOOK = PROJECT_ROOT / "docs" / "internal_update_runbook.md"
 DUAL_ENV = PROJECT_ROOT / "docs" / "dual_env_workflow.md"
 TEMPLATE = PROJECT_ROOT / "docs" / "internal_claude_settings.json"
 USER_WINDOW = "별도 PowerShell 창"
+# 지문 대조를 부르는 판의 7장이 펜스를 두는 머리(런북 6-2 「새 화면 판 · 지문 도구」 가 정한다 —
+# 7장은 배포마다 새로 쓰고, 부르지 않는 판에는 없다).
+FINGERPRINT_PLACE = "**지문 대조 — L2**"
+# 운영 탐침(런북 7-45)이 못 가른 상태 검사를 사용자가 화면에서 보는 차례의 머리.
+PROBE_UNSORTED = (
+    "**탐침이 못 가른 때 — 사용자가 C-DEP 화면에서 보고 정본 개발 에이전트에게 직접 알린다**"
+)
 SHIPPED_SEVEN = "**이 절은 stamp `202611131000` 배포용이다.**"
 BOUNDARY_WORDS = ("에이전트가 직접 한다", "그대로 금지", "사용자 손")
 BUNDLE = "scripts/run_deploy_checks.py"
@@ -772,13 +779,16 @@ def test_the_fingerprint_results_are_read_but_only_the_head_line_is_moved() -> N
     것은 견줌 머리 한 줄 · 종료 코드뿐이다. 지문 대조 사본 폴더는 사본 DB 자리라 그대로 막는다."""
     text = RUNBOOK.read_text(encoding="utf-8")
     screens = " ".join(_section(text, "## 6-2. ", "## 6-3. ").split())
-    third = _section(text, "③ **지문 대조 — L2**", "### 7-47. ")
-    fence = next(block for language, block in _pieces(third) if language == "powershell")
 
     assert "결과 json(`$HOME\\fp-*.json`)은 앱 API 의 응답이라 에이전트가 열어도 된다" in screens
     assert "옮기는 것은 견줌 머리 한 줄과 끝 줄의 종료 코드 셋" in screens
     assert "`$HOME\\fp_work` 는 사본 DB 가 든 자리라 읽지 않는다" in screens
-    assert '$w = "$HOME\\fp_work"' in fence
+    # 지문 대조 펜스는 그 판의 7장이 부를 때만 싣는다(6-2) — 실었으면 사본 자리가 막는 폴더다.
+    seven = _section(text, "\n## 7. ", "\n## 8. ")
+    if FINGERPRINT_PLACE in seven:
+        third = _section(seven + "\n### ", FINGERPRINT_PLACE, "\n### ")
+        fence = next(block for language, block in _pieces(third) if language == "powershell")
+        assert '$w = "$HOME\\fp_work"' in fence
     reads = [rule for rule in _permissions()["deny"] if rule.startswith("Read(")]
     work = _windows_path("C:\\Users\\someone\\fp_work\\n\\capa_simulation.duckdb")
     assert any(_read_rule_matches(rule, work) for rule in reads)
@@ -787,29 +797,30 @@ def test_the_fingerprint_results_are_read_but_only_the_head_line_is_moved() -> N
 def test_a_health_check_the_probe_could_not_sort_goes_from_the_user_straight_to_the_dev_agent() -> (
     None
 ):
-    """런북 7-47 문 2 — 탐침이 못 가른 상태 검사(`기타경로` · 다시 재도 `검사 모름` · `탐침 na …`)는
+    """런북 7-45 — 탐침이 못 가른 상태 검사(`기타경로` · 다시 재도 `검사 모름` · `탐침 na …`)는
     사용자가 C-DEP 설정 화면에서 보고 정본 개발 에이전트에게 직접 알린다(2026-12-09 사용자 결정 —
     탐침이 못 잰 것은 사용자가 화면에서 본다). 사내 에이전트는 경로 · 방식을 리뷰에 옮기지 않고,
-    「정본 개발 에이전트에게 돌려준다」 로만 끝나는 옛 꼴이 돌아오지 않는다."""
+    「정본 개발 에이전트에게 돌려준다」 로만 끝나는 옛 꼴이 돌아오지 않는다. 운영 탐침은 운영이 어느
+    화면이든 7장 7-45 에 선다(바꾸는 날 문 2 에 있던 차례를 옮겼다)."""
     text = RUNBOOK.read_text(encoding="utf-8")
-    door = _section(text, "2. **문 2 — ", "3. **문 3 — ")
+    probe = _section(text, "\n### 7-45. ", "\n### ")
+    assert PROBE_UNSORTED in probe
+    block = probe[probe.index(PROBE_UNSORTED) :]
     unsorted = [
         line
-        for line in door.splitlines()
-        if line.lstrip().startswith(
-            ("- `기타경로`", "- `검사 모름`", "- 이 판 리뷰의 줄이 `탐침 na")
+        for line in block.splitlines()
+        if line.startswith(
+            ("- `검사` 칸에 `기타경로`", "- 다시 재도 `검사 모름`", "- 이 판 리뷰의 줄이 `탐침 na")
         )
     ]
 
     assert len(unsorted) == 3, unsorted
-    assert all("「탐침이 못 가른 때」 차례로 간다" in line for line in unsorted), unsorted
-    assert "돌려준" not in door
-    assert (
-        "**탐침이 못 가른 때 — 사용자가 C-DEP 화면에서 보고 정본 개발 에이전트에게 직접 알린다**"
-        in door
-    )
+    assert "아래 셋 가운데 하나면 아래 글을 사용자에게 그대로 알린다" in block
+    assert "돌려준" not in probe
     assert (
         "> HTTP 면 그 경로를 정본 개발 에이전트에게 직접 알려 주세요. 리뷰 파일에는 적지 않습니다."
-        in door
+        in block
     )
-    assert "사내 에이전트는 사용자가 본 경로 · 방식을 받아 적지 않는다" in door
+    assert "사내 에이전트는 사용자가 본 경로 · 방식을 받아 적지 않는다" in block
+    # 탐침 낱말 풀이의 알려진 경로 밖은 늘 `기타경로` 로만 찍힌다 — 한 줄에 경로가 실리지 않는다.
+    assert "밖은 `기타경로` 다" in probe

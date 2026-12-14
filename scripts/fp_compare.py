@@ -476,7 +476,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("  " + finding.line())
             continue
         # 선언 판은 꼴 이름(+ 좁힘을 벗어난 까닭 낱말)을 대괄호에 싣는다 — 값이 아니라 덩이 id 와
-        # 함께 옮길 수 있다(런북 7-46 ③).
+        # 함께 옮길 수 있다(런북 6-2 「새 화면 판 · 지문 도구」).
         reason = missed.get(finding)
         print("  " + finding.line(finding.code if reason is None else f"{finding.code}:{reason}"))
     for finding in apart:

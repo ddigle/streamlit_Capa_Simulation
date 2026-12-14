@@ -72,7 +72,7 @@
     "",
     "실데이터 폴더 · 사본 폴더 · 백업 폴더는 읽지 못하게 막습니다(2026-11-12 사용자 답 — 그대로). DB 파일 날 내용이라 (가) · (나) 밖입니다.",
     "저장소 `data/`(운영 DB · `data/input` 원천 · `data/temp` · `data/modules`), 사본 폴더 `e2e_copy`(런북 6-3 — 사본 DB · 사본 트리) · `capa-copy`",
-    "(`docs/objectstore_setup.md` 5장의 사본 받기 예) · 지문 대조 사본 `fp_work`(런북 7-46 ③), 백업 폴더 `deploy_backup`(런북 1-3 · 1-5)이고,",
+    "(`docs/objectstore_setup.md` 5장의 사본 받기 예) · 지문 대조 사본 `fp_work`(런북 6-2 「새 화면 판 · 지문 도구」), 백업 폴더 `deploy_backup`(런북 1-3 · 1-5)이고,",
     "`Read` 도구 꼴과 셸에서 파일을 읽는 꼴(Bash `cat` · `head` · `tail`, PowerShell `Get-Content` · `gc` · `cat` · `type` ·",
     "`Select-String -Path`)을 함께 둡니다. 에이전트가 읽는 것은 스크립트가 `--output` 으로 쓴 결과 파일이고, 런북은 그 파일을",
     "`$HOME\\<이름>.md` 처럼 이 폴더들 밖에 둡니다 — 그 자리는 막지 않습니다(결과 파일을 이 폴더 안에 두라고 하지 않습니다).",

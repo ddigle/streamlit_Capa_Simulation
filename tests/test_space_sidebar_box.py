@@ -353,7 +353,7 @@ def test_the_runbook_space_lines_name_the_box_and_not_the_old_head() -> None:
         "층 CSV 내려받기 한 줄은 남았다",
     ):
         assert gone not in chapter, gone
-    assert "오른쪽 아래 알림창 「가정 배치 · 공식과 같음」" in chapter
+    assert "오른쪽 아래 알림창 · `Alarm` 의 `EQ-13`" in chapter
 
 
 # ------------------------------------------------------------------ 공용 공정 칸(P1)
