@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MODULE_INPUT_EVENT } from '../../state/moduleEvents.ts'
 import { createVillageBridge, dropVillageBridge, installVillageBridge, type VillageDiff } from './bridge.ts'
-import { DEVICE_KEY, deviceKey, identityOf, NAME_KEY_PREFIX, saveKeyOf, saveName, savedName } from './identity.ts'
+import { DEVICE_KEY, deviceKey, fnv64, identityOf, NAME_KEY_PREFIX, saveKeyOf, saveName, savedName } from './identity.ts'
 import { CommunityTransport, type SocketLike } from './transport.ts'
 
 class FakeSocket implements SocketLike {
@@ -148,6 +148,23 @@ describe('저장 열쇠 — saveKey · 사람별 아이디', () => {
     // 빈 글의 SHA-256 은 e3b0c442 98fc1c14 … 로 알려져 있다.
     expect(await saveKeyOf('')).toBe('e3b0c44298fc1c14')
     expect(await saveKeyOf('demo_user')).toMatch(/^[0-9a-f]{16}$/)
+  })
+
+  it('보안 맥락이 아니라 crypto.subtle · randomUUID 가 없어도 열쇠를 짓는다 — 지문은 FNV-1a 64비트, 기기 열쇠는 getRandomValues', async () => {
+    // FNV-1a 64비트의 알려진 값: 빈 글 cbf29ce484222325 · 'a' af63dc4c8601ec8c.
+    expect(fnv64(new TextEncoder().encode(''))).toBe('cbf29ce484222325')
+    expect(fnv64(new TextEncoder().encode('a'))).toBe('af63dc4c8601ec8c')
+    const real = globalThis.crypto
+    vi.stubGlobal('crypto', { getRandomValues: <T extends Uint8Array<ArrayBuffer>>(array: T) => real.getRandomValues(array) })
+    try {
+      expect(await saveKeyOf('demo_user')).toBe(fnv64(new TextEncoder().encode('demo_user')))
+      window.localStorage.removeItem(DEVICE_KEY)
+      const off = await identityOf({ sso: 'off', loginid: null })
+      expect(off.deviceKey).toMatch(/^[0-9a-f]{32}$/)
+      expect(off.saveKey).toBe(fnv64(new TextEncoder().encode(off.deviceKey ?? '')))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('통합인증 켜짐 · 신원 있음은 신원에서(기기 열쇠를 싣지 않음), 꺼짐은 기기 열쇠에서 — 기기 열쇠는 지어 두고 다시 쓴다', async () => {
