@@ -39,6 +39,9 @@ USER_WINDOW = "별도 PowerShell 창"
 # 지문 대조를 부르는 판의 7장이 펜스를 두는 머리(런북 6-2 「새 화면 판 · 지문 도구」 가 정한다 —
 # 7장은 배포마다 새로 쓰고, 부르지 않는 판에는 없다).
 FINGERPRINT_PLACE = "**지문 대조 — L2**"
+# 이번 7장이 그 머리를 싣지 않으면 마지막으로 펜스를 실은 판의 견본을 본다(test_fp_tools 와 같은
+# 파일).
+FINGERPRINT_SAMPLE = PROJECT_ROOT / "tests" / "fixtures" / "runbook_l2_fence.md"
 # 운영 탐침(런북 7-45)이 못 가른 상태 검사를 사용자가 화면에서 보는 차례의 머리.
 PROBE_UNSORTED = (
     "**탐침이 못 가른 때 — 사용자가 C-DEP 화면에서 보고 정본 개발 에이전트에게 직접 알린다**"
@@ -783,15 +786,23 @@ def test_the_fingerprint_results_are_read_but_only_the_head_line_is_moved() -> N
     assert "결과 json(`$HOME\\fp-*.json`)은 앱 API 의 응답이라 에이전트가 열어도 된다" in screens
     assert "옮기는 것은 견줌 머리 한 줄과 끝 줄의 종료 코드 셋" in screens
     assert "`$HOME\\fp_work` 는 사본 DB 가 든 자리라 읽지 않는다" in screens
-    # 지문 대조 펜스는 그 판의 7장이 부를 때만 싣는다(6-2) — 실었으면 사본 자리가 막는 폴더다.
-    seven = _section(text, "\n## 7. ", "\n## 8. ")
-    if FINGERPRINT_PLACE in seven:
-        third = _section(seven + "\n### ", FINGERPRINT_PLACE, "\n### ")
-        fence = next(block for language, block in _pieces(third) if language == "powershell")
-        assert '$w = "$HOME\\fp_work"' in fence
     reads = [rule for rule in _permissions()["deny"] if rule.startswith("Read(")]
     work = _windows_path("C:\\Users\\someone\\fp_work\\n\\capa_simulation.duckdb")
     assert any(_read_rule_matches(rule, work) for rule in reads)
+
+
+def test_the_fingerprint_fence_copies_into_the_folder_the_template_blocks() -> None:
+    """런북 6-2 — 지문 대조 펜스는 그 판의 7장이 부를 때만 싣고, 실었으면 사본의 사본을 권한
+    템플릿이 읽기를 막는 `$HOME\\fp_work` 에 둔다. 이번 7장이 부르지 않으면 마지막으로 펜스를 실은
+    판의 견본(`tests/fixtures/runbook_l2_fence.md` — 다음에 부르는 판이 옮길 꼴)을 본다."""
+    seven = _section(RUNBOOK.read_text(encoding="utf-8"), "\n## 7. ", "\n## 8. ")
+    if FINGERPRINT_PLACE not in seven:
+        seven = FINGERPRINT_SAMPLE.read_text(encoding="utf-8")
+    third = _section(seven + "\n### ", FINGERPRINT_PLACE, "\n### ")
+    fence = next(block for language, block in _pieces(third) if language == "powershell")
+
+    assert '$w = "$HOME\\fp_work"' in fence
+    assert '--work "$w\\s"' in fence and 'Copy-Item "$d\\*.duckdb" "$w\\n\\"' in fence
 
 
 def test_a_health_check_the_probe_could_not_sort_goes_from_the_user_straight_to_the_dev_agent() -> (
