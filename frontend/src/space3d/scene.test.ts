@@ -1,8 +1,21 @@
-// Purpose: 시험 — 3D 보기 장면 짓기(좌표 뒤집기 · 벽 끊기 · 구멍 변 · 통로 · 잠김 · 데이터 창 줄 · 범례 · 높이 · 처음 자리 · 도착 자리 · 틀린 data).
+// Purpose: 시험 — 3D 보기 장면 짓기(좌표 뒤집기 · 벽 끊기 · 구멍 변 · 통로 · 잠김 · 기준일 판정 · 겹친 반입 예정 숨기기 · 데이터 창 줄 · 범례 · 높이 · 처음 자리 · 도착 자리 · 틀린 data).
 import { describe, expect, it } from 'vitest'
 import { ARRIVE_OFFSET_M, BODY_RADIUS_M, CEILING_M, DOOR_HEIGHT_M, PORTAL_DEPTH_M, SHUTTER_HEIGHT_M, STORAGE_HEIGHT_M, UNIT_HEIGHT_M, UNIT_HEIGHT_SPREAD_M, WALL_THICK_M } from './dims.ts'
-import { DEMO_FLOORS, DEMO_FLOOR_1F, DEMO_FLOOR_2F, DEMO_IDS, demoFloor1FData, demoFloorInput } from './fixtures.ts'
-import { FACT_COLUMNS, LOCK_INACTIVE, LOCK_MISSING, arrivalPose, buildScene, floorLabelOf, sameFloor, unitHeight } from './scene.ts'
+import { TOKENS } from '../tokens/gen/tokens.ts'
+import { DEMO_FILLS, DEMO_FLOORS, DEMO_FLOOR_1F, DEMO_FLOOR_2F, DEMO_IDS, DEMO_MARK_COLORS, DEMO_PALETTE, demoFloor1FData, demoFloorInput } from './fixtures.ts'
+import {
+  FACT_COLUMNS,
+  LOCK_INACTIVE,
+  LOCK_MISSING,
+  arrivalPose,
+  buildScene,
+  coveredUnitIds,
+  floorLabelOf,
+  sameFloor,
+  unitHeight,
+  unitState,
+} from './scene.ts'
+import type { CoverUnit, UnitState } from './scene.ts'
 import type { FloorScene, Pose, Rect } from './types.ts'
 
 const T = WALL_THICK_M
@@ -291,7 +304,13 @@ describe('buildScene — 설비', () => {
     expect(legend['DEMO-EQ-04']).toBe('그룹 B')
     expect(legend[DEMO_IDS.delayedUnit]).toBe('지연')
     expect(legend[DEMO_IDS.storageUnit]).toBe('보관')
-    const plain = tinyFloor([], [{ id: 'U1', placed: true, x: 1, y: 1, w: 2, h: 2, fill: '#123456' }])
+    // 범례 칸은 그룹 A 채움을 소문자로 싣는다 — 글 꼴이 실제로 달라야 대소문자 무시를 시험한다.
+    expect(DEMO_FILLS.groupA.toLowerCase()).not.toBe(DEMO_FILLS.groupA)
+    // 범례에 없는 채움은 null.
+    const stray = TOKENS.palettes.light.SPACE_GUIDE
+    expect(Object.values(DEMO_FILLS).map((fill) => fill.toLowerCase())).not.toContain(stray.toLowerCase())
+    const plain = buildScene({ data: { ...demoFloor1FData(), items: [{ id: 'U1', placed: true, x: 1, y: 1, w: 2, h: 2, fill: stray }] }, floors: DEMO_FLOORS })
+    expect(plain.units[0]?.fill).toBe(stray)
     expect(plain.units[0]?.legend).toBeNull()
   })
 
@@ -312,17 +331,165 @@ describe('buildScene — 설비', () => {
   })
 })
 
+const AS_OF = '2026-12-14'
+/** 기준일 전에 반입한 실물 · 기준일 뒤에 들어올 반입 예정. */
+const ARRIVED = { realFrom: '2026-01-05' }
+const PLANNED = { realFrom: '2027-02-01' }
+
+/** 기준일을 실은 작은 층(캔버스 20 × 10). asOf null 이면 기준일 칸이 없다. */
+function datedFloor(items: unknown[], asOf: string | null = AS_OF): FloorScene {
+  const data: Record<string, unknown> = { floor: DEMO_FLOOR_1F, canvas: { width: 20, height: 10 }, marks: [], items }
+  if (asOf !== null) data['asOf'] = asOf
+  return buildScene({ data, floors: DEMO_FLOORS })
+}
+
+function unitAt(id: string, x: number, y: number, w: number, h: number, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return { id, placed: true, x, y, w, h, ...extra }
+}
+
+function drawn(scene: FloorScene): string[] {
+  return scene.units.map((unit) => unit.id)
+}
+
+describe('unitState — 기준일 판정(층 보기 그림과 같음)', () => {
+  it('기준일이 없거나 날짜가 아니면 모두 보이고 모두 반입한 것으로 본다', () => {
+    for (const asOf of ['', '2026/12/14', 'x']) {
+      expect(unitState({ exitOn: '2026-01-01', realFrom: null }, asOf)).toMatchObject({ visible: true, real: true, exitPlan: false, stopped: false })
+    }
+  })
+
+  it('반출/이설 날 당일부터 빠지고, 실물시작일 당일부터 반입한 것이다(「처음부터」 0000-01-01 포함)', () => {
+    expect(unitState({ exitOn: AS_OF }, AS_OF)).toMatchObject({ visible: false, exitPlan: false })
+    expect(unitState({ exitOn: '2026-12-15' }, AS_OF)).toMatchObject({ visible: true, exitPlan: true })
+    expect(unitState({ realFrom: AS_OF }, AS_OF).real).toBe(true)
+    expect(unitState({ realFrom: '0000-01-01' }, AS_OF).real).toBe(true)
+    expect(unitState({ realFrom: '2026-12-15' }, AS_OF).real).toBe(false)
+    // 날짜 꼴이 아닌 실물시작일 · 없는 실물시작일은 반입 전.
+    expect(unitState({ realFrom: '2026.01.05' }, AS_OF).real).toBe(false)
+    expect(unitState({}, AS_OF)).toMatchObject({ visible: true, real: false })
+  })
+
+  it('정지 중은 정지 날 ≤ 기준일 < 반출/이설 날, 지연 구간은 끝 날을 빼고 비가동 구간은 끝 날까지 든다', () => {
+    expect(unitState({ stopOn: '2026-12-01', exitOn: '2027-01-01' }, AS_OF).stopped).toBe(true)
+    expect(unitState({ stopOn: '2026-12-01' }, AS_OF).stopped).toBe(false)
+    const ending: UnitState = unitState({ delays: [['2026-12-01', AS_OF]], offline: [['2026-12-01', AS_OF]] }, AS_OF)
+    expect([ending.delay, ending.offline]).toEqual([false, true])
+    const open = unitState({ delays: [['2026-12-01', null]], offline: [['2026-12-14', 'nope']] }, AS_OF)
+    expect([open.delay, open.offline]).toEqual([true, true])
+    // 시작이 날짜가 아니거나 배열이 아닌 원소는 건너뛴다.
+    expect(unitState({ delays: [[null, null], '2026-12-01', { from: '2026-12-01' }], offline: 'x' }, AS_OF)).toMatchObject({ delay: false, offline: false })
+    expect(unitState({ delays: [['2026-12-15', null]] }, AS_OF).delay).toBe(false)
+  })
+})
+
+describe('buildScene — 겹친 반입 예정 숨기기(층 보기 그림과 같음)', () => {
+  it('그날 보이고 반입한 호기와 넓이가 겹친 반입 전 호기는 그리지 않고 부딪히지도 않는다', () => {
+    const covered = unitAt('P', 4, 3, 4, 3, PLANNED)
+    const scene = datedFloor([unitAt('R', 2, 2, 4, 3, ARRIVED), covered, unitAt('N', 5, 4, 2, 2, { realFrom: null }), unitAt('F', 12, 2, 4, 3, PLANNED)])
+    expect(drawn(scene)).toEqual(['R', 'F'])
+    expect(scene.obstacles).toHaveLength(scene.walls.length + 2)
+    const hiddenRect = { x: 4, y: 10 - 6, w: 4, h: 3 }
+    expect(scene.obstacles).not.toContainEqual(hiddenRect)
+  })
+
+  it('맞닿음 · 소수 끝 오차는 겹침이 아니다(저장 정밀도로 끝을 맞춰 견줌)', () => {
+    expect(drawn(datedFloor([unitAt('R', 2, 2, 4, 3, ARRIVED), unitAt('P', 6, 2, 4, 3, PLANNED)]))).toEqual(['R', 'P'])
+    expect(drawn(datedFloor([unitAt('R', 0.1, 2, 0.2, 3, ARRIVED), unitAt('P', 0.3, 2, 4, 3, PLANNED)]))).toEqual(['R', 'P'])
+    // 소수 자리(`decimals`)가 끝을 정한다 — 한 자리면 2.96 끝은 3 으로 맞춰 2.98 과 겹치고, 두 자리면 겹치지 않는다.
+    const near = [unitAt('R', 0, 2, 2.96, 3, ARRIVED), unitAt('P', 2.98, 2, 4, 3, PLANNED)]
+    expect(drawn(datedFloor(near))).toEqual(['R'])
+    const fine = buildScene({ data: { floor: DEMO_FLOOR_1F, canvas: { width: 20, height: 10 }, asOf: AS_OF, decimals: 2, items: near }, floors: DEMO_FLOORS })
+    expect(drawn(fine)).toEqual(['R', 'P'])
+  })
+
+  it('반입 전끼리만 겹치면 둘 다 그린다 · 실물시작일 당일이면 반입한 호기로 덮는다', () => {
+    expect(drawn(datedFloor([unitAt('P1', 2, 2, 4, 3, PLANNED), unitAt('P2', 3, 3, 4, 3, { realFrom: null })]))).toEqual(['P1', 'P2'])
+    expect(drawn(datedFloor([unitAt('R', 2, 2, 4, 3, { realFrom: AS_OF }), unitAt('P', 3, 3, 4, 3, PLANNED)]))).toEqual(['R'])
+  })
+
+  it('모듈은 Main 설비 묶음째 — 반입 전 모듈 하나라도 덮이면 묶음의 반입 전 모듈을 모두 숨기고 반입한 모듈은 남긴다', () => {
+    const scene = datedFloor([
+      unitAt('R', 2, 2, 3, 3, ARRIVED),
+      unitAt('G1', 4, 2, 2, 2, { ...PLANNED, group: 'DEMO-MAIN-1' }),
+      unitAt('G2', 10, 2, 2, 2, { ...PLANNED, group: 'DEMO-MAIN-1' }),
+      unitAt('G3', 13, 2, 2, 2, { ...ARRIVED, group: 'DEMO-MAIN-1' }),
+      // 다른 묶음의 반입 전 모듈은 숨은 모듈과 겹쳐도 남는다(덮는 쪽은 반입한 호기뿐).
+      unitAt('H1', 10.5, 2.5, 2, 2, { ...PLANNED, group: 'DEMO-MAIN-2' }),
+    ])
+    expect(drawn(scene)).toEqual(['R', 'G3', 'H1'])
+  })
+
+  it('같은 묶음 모듈끼리의 겹침은 셈하지 않는다', () => {
+    const items = [unitAt('G1', 2, 2, 4, 3, { ...ARRIVED, group: 'DEMO-MAIN-1' }), unitAt('G2', 3, 3, 4, 3, { ...PLANNED, group: 'DEMO-MAIN-1' })]
+    expect(drawn(datedFloor(items))).toEqual(['G1', 'G2'])
+  })
+
+  it('「필요 단축」 표시 호기는 숨기지 않고, 묶음에 표시 모듈이 있으면 묶음을 숨기지 않는다(표시는 s · m · l · x 만)', () => {
+    const real = unitAt('R', 2, 2, 6, 6, ARRIVED)
+    expect(drawn(datedFloor([real, unitAt('P', 3, 3, 2, 2, { ...PLANNED, layer: 's' })]))).toEqual(['R', 'P'])
+    expect(drawn(datedFloor([real, unitAt('P', 3, 3, 2, 2, { ...PLANNED, layer: 'z' })]))).toEqual(['R'])
+    const marked = [
+      real,
+      unitAt('G1', 3, 3, 2, 2, { ...PLANNED, group: 'DEMO-MAIN-1' }),
+      unitAt('G2', 12, 3, 2, 2, { ...PLANNED, group: 'DEMO-MAIN-1', layer: 'm' }),
+    ]
+    expect(drawn(datedFloor(marked))).toEqual(['R', 'G1', 'G2'])
+  })
+
+  it('기준일이 없으면 숨기지 않는다(반출 날도 보지 않음)', () => {
+    const items = [unitAt('R', 2, 2, 4, 3, { ...ARRIVED, exitOn: '2026-01-01' }), unitAt('P', 3, 3, 4, 3, PLANNED)]
+    expect(drawn(datedFloor(items, null))).toEqual(['R', 'P'])
+    expect(drawn(datedFloor(items, 'x'))).toEqual(['R', 'P'])
+  })
+
+  it('반출 뒤 — 기존 설비가 빠지는 날부터 그 자리의 반입 예정이 보이고, 반입 날부터는 반입한 호기다', () => {
+    const items = [unitAt('OLD', 2, 2, 6, 3, { ...ARRIVED, exitOn: '2027-03-01' }), unitAt('NEW', 2, 2, 6, 3, { realFrom: '2027-03-05' })]
+    expect(drawn(datedFloor(items, AS_OF))).toEqual(['OLD'])
+    expect(drawn(datedFloor(items, '2027-02-28'))).toEqual(['OLD'])
+    expect(drawn(datedFloor(items, '2027-03-01'))).toEqual(['NEW'])
+    expect(drawn(datedFloor(items, '2027-03-05'))).toEqual(['NEW'])
+  })
+})
+
+describe('coveredUnitIds', () => {
+  const state = (real: boolean, visible = true): UnitState => ({ ...unitState({}, ''), real, visible })
+  const cover = (id: string, box: Rect, real: boolean, extra: Partial<CoverUnit> = {}): CoverUnit => ({ id, box, group: null, layer: false, state: state(real), ...extra })
+
+  it('그날 빠진 호기는 덮지 않고, 빠진 반입 전 호기는 숨김 판정에 들지 않는다', () => {
+    const gone = cover('R', { x: 0, y: 0, w: 4, h: 4 }, true, { state: state(true, false) })
+    expect([...coveredUnitIds([gone, cover('P', { x: 1, y: 1, w: 2, h: 2 }, false)])]).toEqual([])
+    const goneLater = cover('Q', { x: 1, y: 1, w: 2, h: 2 }, false, { state: state(false, false) })
+    expect([...coveredUnitIds([cover('R', { x: 0, y: 0, w: 4, h: 4 }, true), goneLater])]).toEqual([])
+  })
+
+  it('그날 빠진 모듈의 「필요 단축」 표시도 묶음을 지킨다(층 보기 그림과 같음)', () => {
+    const units = [
+      cover('R', { x: 0, y: 0, w: 4, h: 4 }, true),
+      cover('G1', { x: 1, y: 1, w: 2, h: 2 }, false, { group: 'DEMO-MAIN-1' }),
+      cover('G2', { x: 9, y: 1, w: 2, h: 2 }, true, { group: 'DEMO-MAIN-1', layer: true, state: state(true, false) }),
+    ]
+    expect([...coveredUnitIds(units)]).toEqual([])
+    expect([...coveredUnitIds(units.slice(0, 2))]).toEqual(['G1'])
+  })
+})
+
 describe('buildScene — 바닥 칠 · 기둥', () => {
   it('영역 · 동선 · 발자국 · 베이 · 도형 · 글자를 색 hex 와 함께 싣는다', () => {
     const scene = buildScene(demoFloorInput())
     const decals = Object.fromEntries(scene.decals.map((decal) => [decal.markId, decal]))
     expect(Object.keys(decals).sort()).toEqual(['DEMO-MK-AR1', 'DEMO-MK-BY1', 'DEMO-MK-FP1', 'DEMO-MK-SP1', 'DEMO-MK-TX1', 'DEMO-MK-ZN1', 'DEMO-MK-ZN2'])
-    expect(decals['DEMO-MK-ZN1']).toMatchObject({ kind: 'zone', color: '#0154C6', label: 'DEMO 베이 A', keepOut: false })
-    expect(decals['DEMO-MK-AR1']).toMatchObject({ kind: 'arrow', color: '#0F766E' })
-    expect(decals['DEMO-MK-FP1']).toMatchObject({ kind: 'footprints', color: '#2F9E44', rot: 90 })
-    expect(decals['DEMO-MK-BY1']).toMatchObject({ kind: 'bay', color: '#1F2933', label: 'B12' })
-    expect(decals['DEMO-MK-SP1']).toMatchObject({ kind: 'shape', color: '#7048E8' })
-    expect(decals['DEMO-MK-TX1']).toMatchObject({ kind: 'text', color: '#868E96', label: 'DEMO 라인 A' })
+    // 색 키 · 선 처음 값이 고르는 색이 서로 달라야 어느 색을 골랐는지 가린다.
+    const picked = [DEMO_MARK_COLORS.blue, DEMO_PALETTE.accent, DEMO_MARK_COLORS.green, DEMO_PALETTE.text, DEMO_MARK_COLORS.violet, DEMO_MARK_COLORS.gray]
+    expect(new Set(picked).size).toBe(picked.length)
+    expect(decals['DEMO-MK-ZN1']).toMatchObject({ kind: 'zone', color: DEMO_MARK_COLORS.blue, label: 'DEMO 베이 A', keepOut: false })
+    // 동선은 색 키가 비면 선 처음 값 accent → 색 묶음 accent.
+    expect(decals['DEMO-MK-AR1']).toMatchObject({ kind: 'arrow', color: DEMO_PALETTE.accent })
+    // 발자국은 모양 값 look.line 의 색 키.
+    expect(decals['DEMO-MK-FP1']).toMatchObject({ kind: 'footprints', color: DEMO_MARK_COLORS.green, rot: 90 })
+    // 베이는 선 처음 값 ink → 색 묶음 text.
+    expect(decals['DEMO-MK-BY1']).toMatchObject({ kind: 'bay', color: DEMO_PALETTE.text, label: 'B12' })
+    expect(decals['DEMO-MK-SP1']).toMatchObject({ kind: 'shape', color: DEMO_MARK_COLORS.violet })
+    expect(decals['DEMO-MK-TX1']).toMatchObject({ kind: 'text', color: DEMO_MARK_COLORS.gray, label: 'DEMO 라인 A' })
   })
 
   it('모르는 색 키는 빈 글, rot 은 0 · 90 · 180 · 270 밖이면 0', () => {

@@ -1,5 +1,6 @@
-// Purpose: 3D 보기 장면 짓기 — 층 보기 data(편집기 data)를 믿지 않고 읽어 벽 · 구멍 · 통로 · 기둥 · 바닥 칠 · 설비 상자 · 부딪힘 · 처음 자리로 바꾼다.
-// three 를 쓰지 않는 순수 모듈이다. 편집기 data 는 원점이 도면 왼쪽 아래(Y 위로)이고 장면(types.ts)은 왼쪽 위(y 아래로)라 상자마다
+// Purpose: 3D 보기 장면 짓기 — 층 보기 data(편집기 data)를 믿지 않고 읽어 벽 · 구멍 · 통로 · 기둥 · 바닥 칠 · 기준일에 보이는 설비 상자 · 부딪힘 · 처음 자리로 바꾼다.
+// three 를 쓰지 않는 순수 모듈이다. 설비의 기준일 판정(반출 · 반입)과 겹친 반입 예정 숨기기는 층 보기 그림(편집기 `unitState` ·
+// `coveredBy` · `coveredWithMates` · `overlaps`)과 같은 규칙이다. 편집기 data 는 원점이 도면 왼쪽 아래(Y 위로)이고 장면(types.ts)은 왼쪽 위(y 아래로)라 상자마다
 // 장면 y = (캔버스 높이 − (Y + 높이)) × CELL_M 로 뒤집는다 — 편집기 화면 그림과 같은 방향이다. 요소 rot 은 편집기 화면(SVG — y 아래로)
 // 기준 시계 방향이라 그대로 싣는다.
 import {
@@ -301,25 +302,166 @@ function sceneRect(box: Box, frame: Frame): Rect {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
-/** 기준일(`asOf`)에 이미 도면에서 빠진(반출/이설 날 `exitOn` ≤ 기준일) 설비인가 — 층 보기 그림(편집기 `unitState` 의 visible)과 같다. */
-function exitedBy(item: Raw, asOf: string): boolean {
-  const exitOn = asText(item.exitOn)
-  return asOf !== '' && DAY.test(exitOn) && exitOn <= asOf
+/** 「필요 단축」 표시 구간 — 이 값일 때만 표시된 호기다(편집기 SHORT_LAYERS). */
+const SHORT_LAYERS: ReadonlySet<string> = new Set(['s', 'm', 'l', 'x'])
+
+/** 편집기 data 의 소수 자리(`decimals`) — 겹침을 견줄 때 끝을 이 자리로 반올림한다. 없거나 틀리면 1. */
+const DEFAULT_DECIMALS = 1
+const MAX_DECIMALS = 10
+
+/** 날짜 글(`YYYY-MM-DD`)이면 그대로, 아니면 null. 날짜는 글자 비교가 곧 날짜 비교다(「처음부터」 는 `0000-01-01`). */
+function dayOr(value: unknown): string | null {
+  return typeof value === 'string' && DAY.test(value) ? value : null
 }
 
+type Span = readonly [string, string | null]
+
+/** 구간 목록 `[시작, 끝 | null]` — 시작이 날짜인 것만, 끝은 날짜가 아니면 null(열린 구간). */
+function spansOf(value: unknown): Span[] {
+  const spans: Span[] = []
+  for (const span of asList(value)) {
+    if (!Array.isArray(span)) continue
+    const from = dayOr(span[0])
+    if (from) spans.push([from, dayOr(span[1])])
+  }
+  return spans
+}
+
+/** 호기의 기준일 판정 — 층 보기 그림(편집기 `unitState`)과 같다. */
+export type UnitState = {
+  /** 그날 도면에 있다(반출/이설 날 전). */
+  visible: boolean
+  /** 그날 반입한 실물이 있다(실물시작일 ≤ 기준일). */
+  real: boolean
+  /** 반출/이설 날이 정해졌고 아직 그날 전. */
+  exitPlan: boolean
+  /** 정지 날 ≤ 기준일 < 반출/이설 날. */
+  stopped: boolean
+  /** 지연 구간 안(끝 날은 들지 않음). */
+  delay: boolean
+  /** 운영 비가동 구간 안(끝 날 포함). */
+  offline: boolean
+  storage: boolean
+  flag: boolean
+}
+
+/** 기준일 `asOf`(`YYYY-MM-DD`)에 호기 하나의 판정. 기준일이 없으면(날짜가 아니면) 모두 보이고 모두 반입한 것으로 본다. */
+export function unitState(item: unknown, asOf: string): UnitState {
+  const raw = asRecord(item) ?? {}
+  const storage = raw.storage === true
+  const flag = raw.flag === true
+  const today = dayOr(asOf)
+  if (!today) return { visible: true, real: true, exitPlan: false, stopped: false, delay: false, offline: false, storage, flag }
+  const exitOn = dayOr(raw.exitOn)
+  const realFrom = dayOr(raw.realFrom)
+  const stopOn = dayOr(raw.stopOn)
+  return {
+    visible: exitOn === null || today < exitOn,
+    real: realFrom !== null && realFrom <= today,
+    exitPlan: exitOn !== null && today < exitOn,
+    stopped: stopOn !== null && exitOn !== null && stopOn <= today && today < exitOn,
+    delay: spansOf(raw.delays).some(([from, until]) => from <= today && (until === null || today < until)),
+    offline: spansOf(raw.offline).some(([from, until]) => from <= today && (until === null || today <= until)),
+    storage,
+    flag,
+  }
+}
+
+/** 겹친 반입 예정 숨기기의 재료 한 호기 — 편집기 좌표(칸 · 원점 왼쪽 아래) 상자 · Main 설비 묶음 · 「필요 단축」 표시 · 기준일 판정. */
+export type CoverUnit = { id: string; box: Rect; group: string | null; layer: boolean; state: UnitState }
+
+/** 넓이가 0 보다 크게 겹치는가 — 편집기 `overlaps` 와 같다(남의 오른쪽 · 위 끝만 저장 정밀도로 반올림해 엄격히 견줌 — 맞닿음은 겹침 아님). */
+function overlaps(p: Rect, q: Rect, scale: number): boolean {
+  const roundTo = (value: number): number => Math.round(value * scale) / scale
+  return p.x < roundTo(q.x + q.w) && q.x < roundTo(p.x + p.w) && p.y < roundTo(q.y + q.h) && q.y < roundTo(p.y + p.h)
+}
+
+/**
+ * 겹친 반입 예정으로 숨길 호기 id — 층 보기 그림(편집기 `coveredBy` · `coveredWithMates`)과 같다. 그날 보이고 반입 전인 호기가 그날 보이고
+ * 반입한 다른 호기와 넓이가 겹치면 숨긴다. 반입 전끼리의 겹침 · 같은 Main 설비 묶음 모듈끼리의 겹침은 셈하지 않는다. 모듈은 묶음째다 — 반입 전
+ * 모듈 하나라도 덮이면 그 묶음의 반입 전 모듈을 모두 숨기고 반입한 모듈은 남긴다. 「필요 단축」 표시 호기는 숨기지 않고, 묶음에 표시 모듈이
+ * 있으면(그날 빠진 모듈이어도) 묶음을 숨기지 않는다. 덮는 쪽은 늘 반입한 호기라 숨김이 묶음을 건너 번지지 않는다.
+ */
+export function coveredUnitIds(units: readonly CoverUnit[], decimals: number = DEFAULT_DECIMALS): Set<string> {
+  const scale = 10 ** decimals
+  const mates = new Map<string, CoverUnit[]>()
+  for (const unit of units) {
+    if (!unit.group) continue
+    const list = mates.get(unit.group)
+    if (list) list.push(unit)
+    else mates.set(unit.group, [unit])
+  }
+  const memo = new Map<CoverUnit, boolean>()
+  /** 상자 하나만 본 판정(편집기 `coveredBy`). */
+  const alone = (unit: CoverUnit): boolean => {
+    const known = memo.get(unit)
+    if (known !== undefined) return known
+    const covered =
+      !unit.layer &&
+      unit.state.visible &&
+      !unit.state.real &&
+      units.some(
+        (other) =>
+          other !== unit &&
+          !(unit.group && other.group === unit.group) &&
+          other.state.visible &&
+          other.state.real &&
+          overlaps(unit.box, other.box, scale),
+      )
+    memo.set(unit, covered)
+    return covered
+  }
+  const hidden = new Set<string>()
+  for (const unit of units) {
+    if (unit.layer || unit.state.real || !unit.state.visible) continue
+    const group = unit.group ? (mates.get(unit.group) ?? [unit]) : null
+    const covered = group ? !group.some((mate) => mate.layer) && group.some(alone) : alone(unit)
+    if (covered) hidden.add(unit.id)
+  }
+  return hidden
+}
+
+function groupOf(value: unknown): string | null {
+  if (typeof value === 'string') return value || null
+  return typeof value === 'number' && Number.isFinite(value) && value !== 0 ? String(value) : null
+}
+
+function decimalsOf(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_DECIMALS ? value : DEFAULT_DECIMALS
+}
+
+type Candidate = CoverUnit & { item: Raw }
+
+/**
+ * 그릴 설비 — 놓였고(`placed`) 도면이 있는(`floorless` 아님) 호기 가운데 기준일에 보이고(`visible`) 겹친 반입 예정으로 숨지 않은 것.
+ * 숨김 판정은 그날 빠진 호기까지 놓인 호기 전부를 재료로 한다(편집기 `overlapPairs` · `groupMates` 와 같다).
+ */
 function readUnits(data: Raw, frame: Frame): UnitBox[] {
   const sheet = readSheet(data.sheet)
   const legend = legendNames(data.legend)
-  const asOf = DAY.test(asText(data.asOf)) ? asText(data.asOf) : ''
+  const asOf = dayOr(data.asOf) ?? ''
   const seen = new Set<string>()
-  const units: UnitBox[] = []
+  const candidates: Candidate[] = []
   for (const raw of asList(data.items)) {
     const item = asRecord(raw)
-    if (!item || item.placed !== true || item.floorless === true || exitedBy(item, asOf)) continue
+    if (!item || item.placed !== true || item.floorless === true) continue
     const id = asText(item.id)
     const box = rawBox(item)
     if (!id.trim() || !box || seen.has(id)) continue
     seen.add(id)
+    candidates.push({
+      id,
+      box,
+      group: groupOf(item.group),
+      layer: typeof item.layer === 'string' && SHORT_LAYERS.has(item.layer),
+      state: unitState(item, asOf),
+      item,
+    })
+  }
+  const covered = coveredUnitIds(candidates, decimalsOf(data.decimals))
+  const units: UnitBox[] = []
+  for (const { id, box, state, item } of candidates) {
+    if (!state.visible || covered.has(id)) continue
     const detail = asText(item.detail)
     const storage = item.storage === true
     const fill = hexOrEmpty(item.fill)

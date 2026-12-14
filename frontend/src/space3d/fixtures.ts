@@ -1,7 +1,9 @@
 // Purpose: 3D 보기 시험 · 탐침용 합성 층 data 두 벌(C1 1F · C1 2F — 편집기 data 꼴, 모든 요소 종류)과 층 목록을 짓는다.
 // 실제 운영 값이 아니라 DEMO- 꼴 합성이다. 좌표는 편집기 data 그대로(칸 · 원점 도면 왼쪽 아래 · Y 위로) — 「북쪽 벽」 은 Y + 높이 = 캔버스
-// 높이인 변이다. 부를 때마다 새 객체를 낸다(시험이 고쳐도 다음 시험에 새지 않는다).
+// 높이인 변이다. 부를 때마다 새 객체를 낸다(시험이 고쳐도 다음 시험에 새지 않는다). 채움 · 범례 · 요소 색 · 색 묶음은 밝은 테마 디자인
+// 토큰에서 읽어 짓는다(UI-ACC-01).
 import type { EditorData } from '../space/bridge.ts'
+import { TOKENS } from '../tokens/gen/tokens.ts'
 import type { FloorInput, FloorRef } from './types.ts'
 
 export const DEMO_FLOOR_1F = 'C1 1F'
@@ -85,29 +87,38 @@ const DATE_COLUMNS: ReadonlySet<string> = new Set([
   '반출/이설일정',
 ])
 
-const FILL = {
-  groupA: '#4E79A7',
-  groupB: '#59A14F',
-  other: '#C9CED6',
-  delay: '#C81E1E',
-  storage: '#B7A27A',
+const LIGHT = TOKENS.palettes.light
+
+/** 설비 채움(지금 색 기준) — 밝은 테마 토큰에서 서로 다른 다섯. 범례 칸은 그룹 A 채움을 소문자로 실어 대소문자를 가리지 않는 범례 맞춤을 시험한다. */
+export const DEMO_FILLS = {
+  groupA: LIGHT.EQUIPMENT_STAGE_COLORS['입고 예정'],
+  groupB: LIGHT.EQUIPMENT_STAGE_COLORS['가용'],
+  other: LIGHT.SPACE_UNIT_DEFAULT_FILL,
+  delay: LIGHT.SPACE_UNIT_DELAY_FILL,
+  storage: LIGHT.SPACE_UNIT_STORAGE_FILL,
 } as const
 
-const MARK_COLORS = {
-  blue: '#0154C6',
-  rose: '#D6336C',
-  green: '#2F9E44',
-  violet: '#7048E8',
-  sky: '#1C7ED6',
-  gray: '#868E96',
+const UNIT_INK = LIGHT.SPACE_UNIT_DEFAULT_INK
+
+const [SHARE_BLUE, SHARE_ROSE, SHARE_GREEN, SHARE_VIOLET, SHARE_SKY] = LIGHT.PRODUCT_SHARE_COLORS
+
+/** 도면 요소 색 키 → 색 — 창구 `markColors` 와 같은 짜임(범주 팔레트 앞 다섯 + 「그 밖」 색). */
+export const DEMO_MARK_COLORS = {
+  blue: SHARE_BLUE,
+  rose: SHARE_ROSE,
+  green: SHARE_GREEN,
+  violet: SHARE_VIOLET,
+  sky: SHARE_SKY,
+  gray: LIGHT.PRODUCT_SHARE_OTHER,
 } as const
 
-const PALETTE = {
-  canvas: '#FFFFFF',
-  frame: '#C9CED6',
-  text: '#1F2933',
-  surface: '#FFFFFF',
-  accent: '#0F766E',
+/** 편집기 색 묶음(창구 `palette`)에서 장면이 읽는 칸. */
+export const DEMO_PALETTE = {
+  canvas: LIGHT.SPACE_CANVAS,
+  frame: LIGHT.SPACE_BORDER,
+  text: LIGHT.SPACE_TEXT,
+  surface: LIGHT.SURFACE,
+  accent: LIGHT.ACCENT,
 } as const
 
 type UnitSpec = {
@@ -141,7 +152,7 @@ function unit(spec: UnitSpec): Record<string, unknown> {
     floorless: spec.floorless ?? false,
     group: null,
     fill: spec.fill,
-    ink: '#1F2933',
+    ink: UNIT_INK,
     storage: spec.storage ?? false,
     realFrom: null,
     exitOn: spec.exitOn ?? null,
@@ -214,26 +225,26 @@ function frame(floor: string, epoch: string, canvas: { width: number; height: nu
     today: '2026-12-14',
     asOf: '2026-12-14',
     canvas,
-    palette: { ...PALETTE },
-    markColors: { ...MARK_COLORS },
+    palette: { ...DEMO_PALETTE },
+    markColors: { ...DEMO_MARK_COLORS },
   }
 }
 
 /** C1 1F — 캔버스 60 × 40. 북쪽 벽 반입구 → C1 2F · 동쪽 벽 문 → C2 1F(비활성) · 안쪽 문 → C3 1F(없음) · 서쪽 벽 닫힌 반입구 · 기둥 넷 · 영역 둘(설비 금지 하나) · 동선 · 발자국 · 베이 · 도형 · 글자 · 설비 열두 줄(그리는 것 아홉). */
 export function demoFloor1FData(): EditorData {
   const items = [
-    unit({ id: 'DEMO-EQ-01', detail: 'DEMO-공정A', stage: '가용', box: [6, 28, 6, 3], fill: FILL.groupA }),
-    unit({ id: 'DEMO-EQ-02', detail: 'DEMO-공정A', stage: '셋업 진행중', box: [16, 28, 6, 3], fill: FILL.delay, delays: [['2026-11-25', '2026-12-10']] }),
-    unit({ id: 'DEMO-EQ-03', detail: 'DEMO-공정A', stage: '입고 예정', box: [36, 28, 6, 3], fill: FILL.groupA }),
-    unit({ id: 'DEMO-EQ-04', detail: 'DEMO-공정B', stage: '가용', box: [6, 18.5, 6, 3], fill: FILL.groupB }),
-    unit({ id: 'DEMO-EQ-05', detail: 'DEMO-공정B', stage: '가용', box: [27, 18.5, 6, 3], fill: FILL.groupB, offline: [['2026-12-01', null]] }),
-    unit({ id: 'DEMO-EQ-06', detail: 'DEMO-공정B', stage: '가용', box: [44, 18.5, 6, 3], fill: FILL.groupB, exitOn: '2027-03-01' }),
-    unit({ id: 'DEMO-EQ-07', detail: 'DEMO-공정C', stage: '가용', box: [6, 8, 6, 3], fill: FILL.other }),
-    unit({ id: 'DEMO-EQ-08', detail: 'DEMO-공정C', stage: '가용', box: [36, 8, 6, 3], fill: FILL.other }),
-    unit({ id: 'DEMO-EQ-09', detail: 'DEMO-보관', stage: '가용', box: [48, 4, 4, 2], fill: FILL.storage, storage: true }),
+    unit({ id: 'DEMO-EQ-01', detail: 'DEMO-공정A', stage: '가용', box: [6, 28, 6, 3], fill: DEMO_FILLS.groupA }),
+    unit({ id: 'DEMO-EQ-02', detail: 'DEMO-공정A', stage: '셋업 진행중', box: [16, 28, 6, 3], fill: DEMO_FILLS.delay, delays: [['2026-11-25', '2026-12-10']] }),
+    unit({ id: 'DEMO-EQ-03', detail: 'DEMO-공정A', stage: '입고 예정', box: [36, 28, 6, 3], fill: DEMO_FILLS.groupA }),
+    unit({ id: 'DEMO-EQ-04', detail: 'DEMO-공정B', stage: '가용', box: [6, 18.5, 6, 3], fill: DEMO_FILLS.groupB }),
+    unit({ id: 'DEMO-EQ-05', detail: 'DEMO-공정B', stage: '가용', box: [27, 18.5, 6, 3], fill: DEMO_FILLS.groupB, offline: [['2026-12-01', null]] }),
+    unit({ id: 'DEMO-EQ-06', detail: 'DEMO-공정B', stage: '가용', box: [44, 18.5, 6, 3], fill: DEMO_FILLS.groupB, exitOn: '2027-03-01' }),
+    unit({ id: 'DEMO-EQ-07', detail: 'DEMO-공정C', stage: '가용', box: [6, 8, 6, 3], fill: DEMO_FILLS.other }),
+    unit({ id: 'DEMO-EQ-08', detail: 'DEMO-공정C', stage: '가용', box: [36, 8, 6, 3], fill: DEMO_FILLS.other }),
+    unit({ id: 'DEMO-EQ-09', detail: 'DEMO-보관', stage: '가용', box: [48, 4, 4, 2], fill: DEMO_FILLS.storage, storage: true }),
     unit({ id: 'DEMO-EQ-10', detail: 'DEMO-공정C', stage: '입고 예정', box: null, fill: '', placed: false }),
-    unit({ id: 'DEMO-EQ-11', detail: 'DEMO-공정C', stage: '가용', box: [50, 30, 6, 3], fill: FILL.other, floorless: true }),
-    unit({ id: 'DEMO-EQ-12', detail: 'DEMO-공정C', stage: '가용', box: [16, 8, 6, 3], fill: FILL.other, exitOn: '2026-12-01' }),
+    unit({ id: 'DEMO-EQ-11', detail: 'DEMO-공정C', stage: '가용', box: [50, 30, 6, 3], fill: DEMO_FILLS.other, floorless: true }),
+    unit({ id: 'DEMO-EQ-12', detail: 'DEMO-공정C', stage: '가용', box: [16, 8, 6, 3], fill: DEMO_FILLS.other, exitOn: '2026-12-01' }),
   ]
   const marks = [
     mark({ id: 'DEMO-MK-SH1', kind: 'shutter', box: [26, 39.5, 8, 0.5], rot: 180, label: 'DEMO 반입구 북', extra: { link: DEMO_FLOOR_2F } }),
@@ -292,11 +303,11 @@ export function demoFloor1FData(): EditorData {
     marks,
     legend: {
       entries: [
-        { label: '그룹 A 2대', css: '', inner: '', look: 'fill', fill: FILL.groupA.toLowerCase() },
-        { label: '그룹 B 3대', css: '', inner: '', look: 'fill', fill: FILL.groupB },
-        { label: '그 밖 2대', css: '', inner: '', look: 'fill', fill: FILL.other },
-        { label: '보관 0.25대', css: '', inner: '', look: 'fill', fill: FILL.storage },
-        { label: '지연 1대', css: '', inner: '', look: 'fill', fill: FILL.delay },
+        { label: '그룹 A 2대', css: '', inner: '', look: 'fill', fill: DEMO_FILLS.groupA.toLowerCase() },
+        { label: '그룹 B 3대', css: '', inner: '', look: 'fill', fill: DEMO_FILLS.groupB },
+        { label: '그 밖 2대', css: '', inner: '', look: 'fill', fill: DEMO_FILLS.other },
+        { label: '보관 0.25대', css: '', inner: '', look: 'fill', fill: DEMO_FILLS.storage },
+        { label: '지연 1대', css: '', inner: '', look: 'fill', fill: DEMO_FILLS.delay },
         { label: '반입 전 1대', css: '', inner: '', look: 'dashed', fill: '' },
       ],
       asOf: '기준 2026-12-14',
@@ -308,9 +319,9 @@ export function demoFloor1FData(): EditorData {
 /** C1 2F — 캔버스 40 × 30. 남쪽 벽 반입구 → C1 1F(모양 값 `look.link` · 「C1-1F」 꼴) · 기둥 하나 · 영역 하나 · 설비 셋. */
 export function demoFloor2FData(): EditorData {
   const items = [
-    unit({ id: 'DEMO-EQ-21', detail: 'DEMO-공정D', stage: '가용', box: [6, 10, 6, 3], fill: FILL.groupA }),
-    unit({ id: 'DEMO-EQ-22', detail: 'DEMO-공정D', stage: '셋업 진행중', box: [16, 18, 6, 3], fill: FILL.groupA }),
-    unit({ id: 'DEMO-EQ-23', detail: 'DEMO-공정E', stage: '입고 예정', box: [28, 10, 6, 3], fill: FILL.other }),
+    unit({ id: 'DEMO-EQ-21', detail: 'DEMO-공정D', stage: '가용', box: [6, 10, 6, 3], fill: DEMO_FILLS.groupA }),
+    unit({ id: 'DEMO-EQ-22', detail: 'DEMO-공정D', stage: '셋업 진행중', box: [16, 18, 6, 3], fill: DEMO_FILLS.groupA }),
+    unit({ id: 'DEMO-EQ-23', detail: 'DEMO-공정E', stage: '입고 예정', box: [28, 10, 6, 3], fill: DEMO_FILLS.other }),
   ]
   const marks = [
     mark({ id: 'DEMO-MK-SH21', kind: 'shutter', box: [16, 0, 8, 0.5], extra: { look: { link: 'C1-1F' } } }),
@@ -328,8 +339,8 @@ export function demoFloor2FData(): EditorData {
     marks,
     legend: {
       entries: [
-        { label: '그룹 A 2대', css: '', inner: '', look: 'fill', fill: FILL.groupA },
-        { label: '그 밖 1대', css: '', inner: '', look: 'fill', fill: FILL.other },
+        { label: '그룹 A 2대', css: '', inner: '', look: 'fill', fill: DEMO_FILLS.groupA },
+        { label: '그 밖 1대', css: '', inner: '', look: 'fill', fill: DEMO_FILLS.other },
       ],
       asOf: '기준 2026-12-14',
     },
