@@ -41,8 +41,8 @@ ALLOWED_MANAGER_PHRASES: Final = (
     # 합성 견본의 지정자 이름(`scripts/review_sample_story.py` — 공식 지정자 = 새 「관리자」 뜻).
     "DEMO 관리자",
 )
-# 등급 이름표 자체(낱말 하나 「관리자」)를 둘 수 있는 파일 — 등급 표 · 감사 등급 값 표 · 커뮤니티 아이디 예약어 표
-# (운영 쪽 사칭을 막으려고 그 낱말을 품은 아이디를 거절한다).
+# 등급 이름표 자체(낱말 하나 「관리자」)를 둘 수 있는 파일 — 등급 표 · 감사 등급 값 표 ·
+# 커뮤니티 아이디 예약어 표(운영 쪽 사칭을 막으려고 그 낱말을 품은 아이디를 거절한다).
 LABEL_TABLE_FILES: Final = (
     "src/capa_simulation/auth/grades.py",
     "src/capa_simulation/audit/events.py",
