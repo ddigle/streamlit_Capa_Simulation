@@ -244,6 +244,20 @@ describe('상세 B/N 키보드 한 칸', () => {
     expect(readScreenValue(SCREEN, BN_FOLLOW, null)).toBeNull()
   })
 
+  it('처음 닿는 칸은 가로로 굴린 월 칸에 보이는 첫 달의 1위 — 칸 없는 연 합계 열은 건너뛴다', async () => {
+    const view = board()
+    await drawAll()
+    const grid = view.container.querySelector('[data-key=home_bn_keys]') as HTMLElement
+    const scroller = grid.closest('.capa-home-month-scroll') as HTMLElement
+    // 월 칸을 두 달 굴린 자리 — 보이는 첫 열은 연 합계(26년, 칸 없음)라 그 다음 달 27.01 의 1위.
+    Object.defineProperty(scroller, 'scrollLeft', { configurable: true, writable: true, value: 2 * LAYOUT.month_width })
+    act(() => grid.focus())
+    const active = document.getElementById(grid.getAttribute('aria-activedescendant') ?? '') as HTMLElement
+    expect(active.getAttribute('aria-colindex')).toBe(String(MONTHS.indexOf('27.01') + 1))
+    expect(active.parentElement?.getAttribute('aria-rowindex')).toBe('1')
+    expect(readScreenValue(SCREEN, BN_FOLLOW, null)).toBe('DEMO-AVI')
+  })
+
   it('Enter · Space 는 그 칸 공정 Capa 상세 — 누름과 같은 이동, 과거 실적 칸(이동 없음)은 그대로', async () => {
     const view = board()
     await drawAll()
