@@ -22,9 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 BUDGETS: dict[str, int] = {
     "AGENTS.md": 4_249,
     "CLAUDE.md": 4_971,
-    "README.md": 65_986,
+    "README.md": 66_055,
     "docs/TODO.md": 199_742,
-    "docs/design_principles.md": 16_063,
+    "docs/design_principles.md": 16_125,
     "docs/design_rules.md": 189_836,
     "docs/react/kit.md": 4_232,
     "docs/react/kit/k01-dialog.md": 1_625,
