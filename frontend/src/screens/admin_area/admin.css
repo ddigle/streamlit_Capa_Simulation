@@ -118,10 +118,11 @@
   width: 100%;
   resize: vertical;
 }
-/* 한 줄 입력 · 고르기 칸 높이 — 지금 st.text_input · st.selectbox · st.time_input 상자 35px(2.5rem — 잰 「변경 메모」 · 범위 고르기). */
+/* 한 줄 입력 · 고르기 칸 높이 — 지금 st.text_input · st.selectbox · st.time_input 상자 35px(2.5rem — 잰 「변경 메모」 · 범위 고르기). 같은 줄 단추
+   (.adm-button)와 한 높이 이름(--st-min-element-height — 틀 2.5rem = 35)을 읽어 테마 층이 단추 높이 단계를 바꿔도 저장 줄 높이가 섞이지 않는다. */
 .adm-input,
 .adm-select:not(.adm-select-multi) {
-  height: 35px;
+  height: var(--st-min-element-height);
   min-height: 0;
 }
 /* 고르기 칸 글 자리 — 지금 st.selectbox 글은 상자 왼쪽 7px(브라우저 고르기 칸 안쪽 4px 를 뺀 몫). */
