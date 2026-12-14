@@ -865,8 +865,8 @@ def key_first_shorts(ctx: TouchContext) -> dict[str, int]:
 def key_short_name_markup(value: object, width: float) -> str:
     """첫 부족 칸 옆 이름 칸 `width` 에 맞춰 자른 공정명. 폭은 잰 글꼴 폭
     (`home_figure_common._table_label_width_units` — 계획 세부수량 분류 칸 줄임과 같은 셈)으로
-    센다 — 반각 0.6 셈(`_text_width_units`)은 대문자 · 넓은 글자가 많은 이름을 좁게 잡아 바로 옆
-    첫 부족 달 글을 덮는다(「WWWWWWWWWWWWWW…」 12.8px — 브라우저 잼)."""
+    센다 — 반각 셈(`_text_width_units`)은 대문자 · 넓은 글자가 많은 이름을 좁게 잡아 바로 옆
+    첫 부족 달 글을 덮는다."""
     from capa_simulation.components.home_dimensions import (
         KEY_PROCESS_NAME_FONT_SIZE_PX,
         KEY_PROCESS_NAME_INSET_PX,

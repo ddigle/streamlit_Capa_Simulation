@@ -338,8 +338,7 @@ def test_the_first_short_month_is_the_first_calculated_month_judged_short() -> N
 def test_the_name_fits_its_column_and_never_meets_the_first_short_month(name: str) -> None:
     """이름은 잰 글꼴 폭(`_table_label_width_units` — 글꼴마다 잰 가장 넓은 폭, 브라우저 실측보다
     넓게 잡음)으로 왼쪽 칸 안쪽 여백 안이고, 첫 부족 글은 넉넉한 셈(`table_text_max_width_px`)
-    으로도 그 끝 밖에서 선다 — 대문자 · 넓은 글자 이름(브라우저에서 반각 0.6 셈 줄임이 12.8px
-    덮던 꼴)도."""
+    으로도 그 끝 밖에서 선다 — 반각 셈이면 좁게 잡혀 옆 달 글을 덮는 대문자 · 넓은 글자 이름도."""
     from capa_simulation.components.home_dimensions import (
         KEY_PROCESS_NAME_FONT_SIZE_PX,
         KEY_PROCESS_NAME_INSET_PX,
