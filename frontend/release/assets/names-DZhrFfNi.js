@@ -1,0 +1,1 @@
+import{t as e}from"./root-q4MLbN-h.js";var t=`community`,n=e(`/${t}`),r=`커뮤니티`,i=`groups`,a=`community_box`;export{t as a,n as i,i as n,r,a as t};

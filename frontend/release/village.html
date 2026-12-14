@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>텃밭마을</title>
+  <script type="module" crossorigin src="/assets/village-DbRo_WV7.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="stylesheet" crossorigin href="/assets/village-Y9VuEhRN.css">
+</head>
+<body>
+<header class="top">
+  <h1>텃밭마을</h1>
+  <span class="grow"></span>
+  <span class="net" id="net"><b></b><span id="netTxt">연결 중</span></span>
+  <button class="btn ghost" id="bPeople" aria-pressed="false">사람들 <span id="nPeople">1</span></button>
+  <button class="btn ghost" id="bMe">내 모습</button>
+  <button class="btn ghost" id="bRename">아이디 바꾸기</button>
+  <button class="btn ghost" id="bHelp">도움말</button>
+</header>
+<main id="stage">
+  <canvas id="cv" tabindex="0" aria-label="게임 화면 — 눌러서 조작"></canvas>
+  <div class="hud-tl panel" id="hudTL"><div class="t" id="hClock">06:00</div><div id="hDay">1일 · 맑음</div><div class="c" id="hCoin">100원</div></div>
+  <div class="hud-tr"><div class="where panel" id="hWhere">마을 광장</div></div>
+  <section class="deco panel" id="deco" hidden aria-label="집 꾸미기">
+    <div class="row"><button class="btn" id="bDeco" aria-pressed="false">집 꾸미기</button><button class="btn" id="bTurn" disabled hidden>방향 바꾸기</button><button class="btn" id="bStow" disabled hidden>창고에 넣기</button></div>
+    <div id="decoBody" hidden>
+      <div class="fl" id="furnList"></div>
+      <h3 class="dh">벽지</h3>
+      <div class="sw" id="wallSw"></div>
+      <h3 class="dh">바닥</h3>
+      <div class="sw" id="floorSw"></div>
+      <p class="note" id="decoHint"></p>
+    </div>
+  </section>
+  <aside class="side panel" id="side" hidden>
+    <section id="peoplePane">
+      <h2>지금 마을에 있는 사람</h2>
+      <div class="who" id="whoList"></div>
+    </section>
+  </aside>
+  <div class="bottom">
+    <div class="chat">
+      <div class="log" id="log"></div>
+      <div class="sr" id="sayLive" aria-live="polite"></div>
+      <form class="say" id="sayForm" autocomplete="off"><input id="sayIn" maxlength="80" placeholder="Enter 눌러 말하기" aria-label="채팅 입력"><div class="emos" id="emos"></div></form>
+    </div>
+    <div class="hotbar panel" id="hotbar" role="toolbar" aria-label="도구"></div>
+  </div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <div class="veil" id="veil"></div>
+  <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="card panel" id="card"></div></div>
+</main>
+</body>
+</html>
