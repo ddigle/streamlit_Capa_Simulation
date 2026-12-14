@@ -406,8 +406,9 @@ def test_gap_axis_leaves_out_the_past_actual_months(
 def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """보정 켬 — 증감 조각은 보정 전 → 후 차 자리(같은 색 · customdata · 풍선), 늘어난 달 테는
-    0 에서 보정 뒤 차까지. 역할 찾기가 확보 현황과 같은 수를 낸다."""
+    """보정 켬 — 증감 조각은 보정 전 → 후 차 자리(같은 customdata · 풍선, 색은 100% 아래에서 더
+    모자라진 달만 옅은 면 + 테 — 칠 규칙은 아래 단위 시험), 늘어난 달 테는 0 에서 보정 뒤 차까지.
+    역할 찾기가 확보 현황과 같은 수를 낸다."""
     query = _gap_query(seeded, "execution")
     ctx = _context(seeded.scene.app, query, monkeypatch)
     cover = home_specs(seeded.scene.app, seeded.scene.query("execution"))["lob.months"]
@@ -422,12 +423,14 @@ def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
         (cover["data"][i] for i in before["lob_delta"]),
         (gap["data"][i] for i in after["lob_delta"]),
     )
-    for key in ("x", "marker", "customdata", "hovertemplate", "width"):
+    for key in ("x", "customdata", "hovertemplate", "width"):
         assert new[key] == old[key], key
     crossed = 0
+    worse: list[bool] = []
     for place, bottom, height in zip(new["x"], new["base"], new["y"], strict=True):
         row = frame.loc[labels[round(place)]]
         now, prior = (row["확보율"] - 1) * 100, (row["기준 확보율"] - 1) * 100
+        worse.append(now < prior <= 0)
         if now * prior < 0:
             # 100% 를 넘나든 보정 — 조각은 0 선 건너편 보정 전 몫만(보정 뒤 막대 판정 색을
             # 덮지 않음).
@@ -438,12 +441,59 @@ def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
             assert height == pytest.approx(abs(now - prior))
     # 장면은 첫 계산 달 B/N 을 80% 로 내림 — 보정 전 넘침 → 뒤 모자람.
     assert crossed >= 1
+    # 칠 — 더 모자라진 달만 옅은 면(나머지 조각 색 · 테 굵기 0 은 확보 현황 그대로).
+    old_colors = old["marker"]["color"]
+    if any(worse):
+        assert new["marker"]["color"] == [
+            tokens.GAP_AREA_SHORTFALL if light else color
+            for light, color in zip(worse, old_colors, strict=True)
+        ]
+    else:
+        assert new["marker"] == old["marker"]
     [ring] = (gap["data"][i] for i in after["lob_ring"])
     [old_ring] = (cover["data"][i] for i in before["lob_ring"])
     assert ring["x"] == old_ring["x"] and ring["marker"] == old_ring["marker"]
     assert "base" not in ring
     for place, height in zip(ring["x"], ring["y"], strict=True):
         assert height == pytest.approx((frame.loc[labels[round(place)]]["확보율"] - 1) * 100)
+
+
+def test_only_months_that_got_shorter_below_100_paint_a_light_piece_with_a_ring() -> None:
+    """보드 「Capa 다음 판 물음」 NB-HOME-GAP 나 — 100% 아래에서 보정으로 더 모자라진 달(보정 전이
+    딱 100% 인 달 포함)만 조각이 옅은 면(`GAP_AREA_SHORTFALL`) + 줄어든 증감 색 테(LOB 막대 테
+    굵기)다 — 밑의 부족 색 막대(0 ~ 보정 뒤)가 비친다. 100% 를 넘나든 달 · 100% 쪽으로 돌아온 달 ·
+    넘침 쪽 달은 색 · 테 0 그대로, 자리(base · y)는 칠과 상관없이 같은 셈이다."""
+    from capa_simulation.components.home_dimensions import LOB_BAR_OUTLINE_WIDTH_PX
+
+    dec, inc = tokens.DELTA_AREA_DECREASE, tokens.DELTA_AREA_INCREASE
+    labels = ["27.01", "27.02", "27.03", "27.04", "27.05"]
+    rates = {
+        "27.01": (0.90, 0.98),  # 98% → 90% — 더 모자라짐
+        "27.02": (1.02, 0.96),  # 96% → 102% — 넘나듦
+        "27.03": (0.95, 0.90),  # 90% → 95% — 100% 쪽으로 돌아옴
+        "27.04": (1.10, 1.05),  # 105% → 110% — 넘침 쪽
+        "27.05": (0.95, 1.00),  # 100% → 95% — 보정 전 딱 100%
+    }
+    trace = {
+        "type": "bar",
+        "x": [0, 1, 2, 3, 4],
+        "y": [1, 1, 1, 1, 1],
+        "base": [0, 0, 0, 0, 0],
+        "marker": {"color": [dec, inc, inc, inc, dec], "line": {"width": 0}},
+        "customdata": [["a"], ["b"], ["c"], ["d"], ["e"]],
+    }
+    piece = home_touch._gap_pieces(trace, labels, rates)
+    assert piece["base"] == pytest.approx([-10.0, -4.0, -10.0, 5.0, -5.0])
+    assert piece["y"] == pytest.approx([8.0, 4.0, 5.0, 5.0, 5.0])
+    light = tokens.GAP_AREA_SHORTFALL
+    assert piece["marker"]["color"] == [light, inc, inc, inc, light]
+    assert piece["marker"]["line"]["color"] == [dec, inc, inc, inc, dec]
+    ring = LOB_BAR_OUTLINE_WIDTH_PX
+    assert piece["marker"]["line"]["width"] == [ring, 0, 0, 0, ring]
+    assert piece["customdata"] == trace["customdata"]
+    # 더 모자라진 달이 없으면 칠은 바이트까지 그대로다.
+    calm = {**rates, "27.01": (0.98, 0.90), "27.05": (1.0, 1.0)}
+    assert home_touch._gap_pieces(trace, labels, calm)["marker"] == trace["marker"]
 
 
 @pytest.mark.parametrize("shape", GAP_SHAPES)
