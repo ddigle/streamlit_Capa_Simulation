@@ -4828,12 +4828,13 @@ def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
     assert "UI-DAT-03" in rules["UI-DAT-04"].fields["예외"][0]
     fold = rows["상세 B/N 접는 순위"]
     assert "처음 1 – 10위만" in fold and "검수 전" in fold and "UI-STA-04" in fold
+    assert "4장 「상세 B/N 접는 순위」" in rules["UI-STA-04"].fields["지금 값"][0]
     history = _chapter(document, 8)
     v161 = history[history.index("- **v1.61 — 2026-12-14.**") :]
     for phrase in (
         "187,604 → 188,982",
         "test_the_lane_rule_lines_join_the_rules_in_v1_61",
-        "188,982 → 189,812",
+        "188,982 → 189,836",
         "tests/test_react_kit_doc.py",
     ):
         assert phrase in v161, phrase
