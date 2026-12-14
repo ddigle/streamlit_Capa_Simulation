@@ -1,8 +1,21 @@
-// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 화면 자리 · 바닥 칠 돌림 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
+// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 화면 자리 · 바닥 칠 돌림 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
-import { EYE_M, ORBIT_DISTANCE_FACTOR, ORBIT_PITCH_RAD, WALL_THICK_M } from './dims.ts'
+import {
+  EYE_M,
+  ORBIT_DISTANCE_FACTOR,
+  ORBIT_EL_MAX,
+  ORBIT_EL_MIN,
+  ORBIT_FOV_DEG,
+  ORBIT_NEAR_M,
+  ORBIT_PITCH_RAD,
+  ORBIT_START_AZ,
+  ORBIT_WALL_M,
+  WALK_FOV_DEG,
+  WALK_HFOV_MAX_DEG,
+  WALL_THICK_M,
+} from './dims.ts'
 import {
   atlasCell,
   edgeColor,
@@ -12,6 +25,7 @@ import {
   luminance,
   mixHex,
   parseHex,
+  patternPalette,
   scenePalette,
   seededRandom,
   shadeHex,
@@ -21,8 +35,7 @@ import {
 import {
   DprGovernor,
   IdleFrameWatch,
-  ORBIT_EL_MAX,
-  ORBIT_EL_MIN,
+  OrbitView,
   decalFrame,
   decalPoint,
   framePoint,
@@ -32,6 +45,8 @@ import {
   openingFrame,
   orbitBy,
   orbitEye,
+  orbitFitDistance,
+  orbitTarget,
   passageTone,
   placeOrbitCamera,
   placeWalkCamera,
@@ -40,8 +55,6 @@ import {
   signText,
   topOrder,
   triggerReach,
-  WALK_FOV_DEG,
-  WALK_HFOV_MAX_DEG,
   walkFov,
 } from './renderer.ts'
 import { DEMO_FLOORS } from './fixtures.ts'
@@ -72,41 +85,69 @@ function portal(over: Partial<Portal> = {}): Portal {
 }
 
 describe('색 셈', () => {
+  // 시험의 색은 모두 토큰에서 읽는다 — 흰색 · 검정은 3D 무늬의 밝힘 · 그늘 토큰, 섞어 볼 색은 강조색 · 「가용」 단계 색이다.
+  const palette = scenePalette('light')
+  const white = palette.sheen
+  const black = palette.shade
+  const accent = TOKENS.palettes.light.ACCENT
+  const green = TOKENS.palettes.light.EQUIPMENT_STAGE_COLORS['가용']
+  /** 두 자리씩 같은 숫자인 토큰 색의 줄임 꼴(세 자리) — 줄임 꼴 입력을 토큰에서 짓는다. */
+  const shortForm = (hex: string): string => {
+    expect([hex[1], hex[3], hex[5]]).toEqual([hex[2], hex[4], hex[6]])
+    return `#${hex[1]}${hex[3]}${hex[5]}`
+  }
+
   it('hex 글을 #RRGGBB 로 맞추고 틀린 글은 대체 색으로 둔다', () => {
-    expect(parseHex('#abc', '#000000')).toBe('#AABBCC')
-    expect(parseHex(' #0f766e ', '#000000')).toBe('#0F766E')
-    expect(parseHex('', '#123456')).toBe('#123456')
-    expect(parseHex('red', '#123456')).toBe('#123456')
-    expect(parseHex(12, '#123456')).toBe('#123456')
-    expect(parseHex('#12345', '#123456')).toBe('#123456')
+    expect(white).toBe(white.toUpperCase())
+    expect(parseHex(shortForm(white).toLowerCase(), black)).toBe(white)
+    expect(parseHex(` ${accent.toLowerCase()} `, black)).toBe(accent)
+    expect(parseHex('', accent)).toBe(accent)
+    expect(parseHex('red', accent)).toBe(accent)
+    expect(parseHex(12, accent)).toBe(accent)
+    expect(parseHex(accent.slice(0, -1), black)).toBe(black)
   })
 
   it('밝히기 · 어둡게 · 섞기는 끝을 넘지 않는다', () => {
-    expect(shadeHex('#000000', 0.5)).toBe('#808080')
-    expect(shadeHex('#FFFFFF', -0.5)).toBe('#808080')
-    expect(shadeHex('#336699', 0)).toBe('#336699')
-    expect(shadeHex('#336699', 5)).toBe('#FFFFFF')
-    expect(shadeHex('#336699', -5)).toBe('#000000')
-    expect(mixHex('#000000', '#FFFFFF', 0.5)).toBe('#808080')
-    expect(mixHex('#000000', '#FFFFFF', 2)).toBe('#FFFFFF')
+    const mid = shadeHex(black, 0.5)
+    expect(shadeHex(white, -0.5)).toBe(mid)
+    expect(mixHex(black, white, 0.5)).toBe(mid)
+    // 가운데 회색은 채널 128 — sRGB 128 의 상대 밝기(127 · 129 와 0.003 넘게 갈린다).
+    expect(luminance(mid)).toBeCloseTo(0.2159, 3)
+    expect(shadeHex(accent, 0)).toBe(accent)
+    expect(shadeHex(accent, 5)).toBe(white)
+    expect(shadeHex(accent, -5)).toBe(black)
+    expect(mixHex(black, white, 2)).toBe(white)
+    expect(mixHex(accent, white, 0)).toBe(accent)
   })
 
-  it('밝기는 검정 0 · 흰색 1 이고 밝힐수록 는다', () => {
-    expect(luminance('#000000')).toBe(0)
-    expect(near(luminance('#FFFFFF'), 1)).toBe(true)
-    expect(luminance(shadeHex('#7BCA8A', 0.3))).toBeGreaterThan(luminance('#7BCA8A'))
+  it('밝기는 검정 0 · 흰색 1 이고 밝힐수록 는다 — 읽지 못한 글은 검정으로 본다', () => {
+    expect(luminance(black)).toBe(0)
+    expect(near(luminance(white), 1)).toBe(true)
+    expect(luminance(shadeHex(green, 0.3))).toBeGreaterThan(luminance(green))
+    expect(luminance('')).toBe(0)
   })
 
-  it('모서리 선은 채움을 어둡게, 아주 어두운 채움(보관 설비)은 글자 색', () => {
-    expect(edgeColor('#161616', '#A3A3A3')).toBe('#A3A3A3')
-    const green = edgeColor('#7BCA8A', '#111111')
-    expect(luminance(green)).toBeLessThan(luminance('#7BCA8A'))
-    expect(edgeColor('', '#111111')).toBe(shadeHex('#9AA1AB', -0.55))
+  it('모서리 선은 채움을 어둡게, 아주 어두운 채움(보관 설비)은 글자 색 — 틀린 글은 팔레트 값', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const p = scenePalette(theme)
+      const storage = TOKENS.palettes[theme].SPACE_UNIT_STORAGE_FILL
+      expect(p.storageInk).toBe(TOKENS.palettes[theme].SPACE_UNIT_STORAGE_INK)
+      expect(edgeColor(storage, p.storageInk, p)).toBe(p.storageInk)
+      expect(edgeColor(storage, '', p)).toBe(p.storageInk)
+    }
+    const ink = TOKENS.palettes.light.SPACE_UNIT_DEFAULT_INK
+    expect(luminance(edgeColor(green, ink, palette))).toBeLessThan(luminance(green))
+    expect(edgeColor('', ink, palette)).toBe(shadeHex(palette.decalDefault, -0.55))
   })
 
-  it('칠한 꼬리표 글은 밝은 바탕에 짙게 · 어두운 바탕에 희게', () => {
-    expect(tagInk(TOKENS.palettes.dark.ACCENT)).toBe('#131316')
-    expect(tagInk(TOKENS.palettes.light.ACCENT)).toBe('#FFFFFF')
+  it('칠한 꼬리표 글은 밝은 바탕에 짙게 · 어두운 바탕에 희게(두 벌은 테마를 타지 않는다)', () => {
+    expect(tagInk(TOKENS.palettes.dark.ACCENT, palette)).toBe(palette.tagInkDark)
+    expect(tagInk(TOKENS.palettes.light.ACCENT, palette)).toBe(palette.tagInkLight)
+    expect(palette.tagInkDark).toBe(TOKENS.palettes.dark.ACCENT_TEXT)
+    expect(palette.tagInkLight).toBe(TOKENS.palettes.light.ACCENT_TEXT)
+    expect(scenePalette('dark').tagInkDark).toBe(palette.tagInkDark)
+    // 잠긴 통로 안내판의 회색 위 글자는 두 테마 모두 흰 글이다.
+    for (const theme of ['light', 'dark'] as const) expect(tagInk(scenePalette(theme).locked, palette)).toBe(palette.tagInkLight)
   })
 
   it('3D 색 표는 두 테마가 같은 이름이고 강조 · 글자 색은 앱 토큰을 따른다', () => {
@@ -116,9 +157,22 @@ describe('색 셈', () => {
     expect(light.accent).toBe(TOKENS.palettes.light.ACCENT)
     expect(dark.accent).toBe(TOKENS.palettes.dark.ACCENT)
     expect(dark.text).toBe(TOKENS.palettes.dark.SPACE_TEXT)
+    expect(light.floor).toBe(TOKENS.palettes.light.SPACE3D_FLOOR)
+    expect(dark.background).toBe(TOKENS.palettes.dark.SPACE3D_BACKGROUND)
     for (const value of [...Object.values(light), ...Object.values(dark)]) expect(value).toMatch(/^#[0-9A-Fa-f]{6}$/)
     expect(light.floor).not.toBe(dark.floor)
     expect(luminance(dark.background)).toBeLessThan(luminance(light.background))
+  })
+
+  it('무늬 칠은 테마를 타지 않고 모두 #RRGGBB, 통로 빛 결만 위로 옅어지는 세 마디', () => {
+    const light = patternPalette('light')
+    expect(patternPalette('dark')).toEqual(light)
+    const { glowStops, ...surfaces } = light
+    for (const group of Object.values(surfaces)) {
+      for (const value of Object.values(group)) expect(value).toMatch(/^#[0-9A-Fa-f]{6}$/)
+    }
+    expect(glowStops).toEqual(TOKENS.palettes.light.SPACE3D_PORTAL_GLOW_STOPS)
+    expect(glowStops).toHaveLength(3)
   })
 })
 
@@ -202,8 +256,8 @@ describe('카메라 방향 규약(motion.ts 와 같음)', () => {
   })
 
   it('둘러보기는 처음에 도면 아래쪽(남)에서 내려다보아 도면 x 가 화면 오른쪽이다', () => {
-    const orbit = initialOrbit({ w: 60, h: 40 })
-    expect(orbit.dist).toBeCloseTo(60 * ORBIT_DISTANCE_FACTOR)
+    const orbit = initialOrbit({ w: 60, h: 40 }, 1.5)
+    expect(orbit.az).toBe(ORBIT_START_AZ)
     expect(orbit.el).toBe(ORBIT_PITCH_RAD)
     const target = { x: 30, y: 0, z: 20 }
     const eye = orbitEye(target, orbit)
@@ -216,8 +270,60 @@ describe('카메라 방향 규약(motion.ts 와 같음)', () => {
     expect(near(right.x, 1) && near(right.z, 0)).toBe(true)
   })
 
+  /** 층 바닥(벽 바깥 끝까지) 네 모서리와 낮춘 벽 위 네 모서리를 진짜 three 카메라로 비춘 NDC. */
+  function cornersNdc(size: { w: number; h: number }, orbit: { az: number; el: number; dist: number }, aspect: number): THREE.Vector3[] {
+    const camera = new THREE.PerspectiveCamera(ORBIT_FOV_DEG, aspect, 0.1, 10000)
+    placeOrbitCamera(camera, orbitTarget(size), orbit)
+    camera.updateProjectionMatrix()
+    const T = WALL_THICK_M
+    const out: THREE.Vector3[] = []
+    for (const x of [-T, size.w + T]) {
+      for (const z of [-T, size.h + T]) {
+        for (const y of [0, ORBIT_WALL_M]) out.push(new THREE.Vector3(x, y, z).project(camera))
+      }
+    }
+    return out
+  }
+  /** 가장 바깥 모서리의 NDC 자리(가로 · 세로 가운데 큰 쪽 — 1 이면 화면 가장자리). */
+  const reach = (ndc: readonly THREE.Vector3[]) => Math.max(...ndc.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))))
+
+  it('첫 화면은 층 바닥 네 모서리와 낮춘 벽이 화면 안에 들고, 가장 바깥 모서리가 둘레 여유만큼 안쪽에 선다', () => {
+    const cases: [{ w: number; h: number }, number][] = [
+      [{ w: 60, h: 40 }, 16 / 9],
+      [{ w: 160, h: 100 }, 16 / 9],
+      [{ w: 160, h: 100 }, 2.6],
+      [{ w: 160, h: 100 }, 0.45],
+      [{ w: 60, h: 40 }, 0.6],
+      [{ w: 40, h: 120 }, 1.2],
+    ]
+    for (const [size, aspect] of cases) {
+      const orbit = initialOrbit(size, aspect)
+      const ndc = cornersNdc(size, orbit, aspect)
+      for (const p of ndc) {
+        expect(Math.abs(p.x)).toBeLessThanOrEqual(1)
+        expect(Math.abs(p.y)).toBeLessThanOrEqual(1)
+        expect(p.z).toBeLessThan(1)
+      }
+      expect(reach(ndc)).toBeCloseTo(1 / ORBIT_DISTANCE_FACTOR, 6)
+      // 둘레 여유 없이 맞춘 거리는 가장 바깥 모서리가 꼭 가장자리이고, 3% 만 다가서도 어느 모서리가 화면 밖이다.
+      const tight = orbitFitDistance(size, orbit, aspect, 1)
+      expect(reach(cornersNdc(size, { ...orbit, dist: tight }, aspect))).toBeCloseTo(1, 6)
+      expect(reach(cornersNdc(size, { ...orbit, dist: tight * 0.97 }, aspect))).toBeGreaterThan(1)
+    }
+  })
+
+  it('첫 화면 거리는 좁은 세로 칸일수록 멀고, 아무리 작은 층도 가장 가까운 거리보다 멀다', () => {
+    const size = { w: 160, h: 100 }
+    const wide = initialOrbit(size, 16 / 9).dist
+    const narrow = initialOrbit(size, 0.45).dist
+    expect(narrow).toBeGreaterThan(wide)
+    expect(initialOrbit(size, 0).dist).toBe(initialOrbit(size, 1).dist)
+    expect(initialOrbit(size, Number.NaN).dist).toBe(initialOrbit(size, 1).dist)
+    expect(initialOrbit({ w: 0.5, h: 0.5 }, 1).dist).toBeGreaterThanOrEqual(ORBIT_NEAR_M)
+  })
+
   it('끌기 · 바퀴는 돌리고 · 들고 · 가깝게 하며 끝에서 멈춘다', () => {
-    const start = initialOrbit({ w: 60, h: 40 })
+    const start = initialOrbit({ w: 60, h: 40 }, 1.5)
     const turned = orbitBy(start, 100, 0, 0, 60)
     expect(turned.az).toBeGreaterThan(start.az)
     expect(orbitBy(start, 0, 50, 0, 60).el).toBeGreaterThan(start.el)
@@ -225,8 +331,31 @@ describe('카메라 방향 규약(motion.ts 와 같음)', () => {
     expect(orbitBy(start, 0, -99999, 0, 60).el).toBe(ORBIT_EL_MIN)
     expect(orbitBy(start, 0, 0, 2, 60).dist).toBeLessThan(start.dist)
     expect(orbitBy(start, 0, 0, -2, 60).dist).toBeGreaterThan(start.dist)
-    expect(orbitBy(start, 0, 0, 500, 60).dist).toBe(3)
-    expect(orbitBy(start, 0, 0, -500, 60).dist).toBe(180)
+    expect(orbitBy(start, 0, 0, 500, 60).dist).toBe(ORBIT_NEAR_M)
+    expect(orbitBy(start, 0, 0, -500, 60).dist).toBe(60 * 3)
+    // 첫 화면 거리가 긴 변의 세 배보다 멀면(좁은 칸) 그 거리까지 물러설 수 있다.
+    expect(orbitBy(start, 0, 0, -500, 60, 400).dist).toBe(400)
+  })
+
+  it('둘러보기 자리는 움직이기 전에는 크기를 따라 다시 맞추고, 움직인 뒤에는 쥐며, 다른 층이면 처음부터', () => {
+    const size = { w: 160, h: 100 }
+    const view = new OrbitView(size, 16 / 9)
+    expect(view.state).toEqual(initialOrbit(size, 16 / 9))
+    view.refit(size, 0.5)
+    expect(view.state).toEqual(initialOrbit(size, 0.5))
+    view.move(0, 0, 0, size, 0.5)
+    view.refit(size, 1.2)
+    expect(view.state).toEqual(initialOrbit(size, 1.2))
+    view.move(40, 0, 1, size, 1.2)
+    const moved = view.state
+    expect(moved).not.toEqual(initialOrbit(size, 1.2))
+    view.refit(size, 2)
+    expect(view.state).toEqual(moved)
+    const next = { w: 40, h: 30 }
+    view.refit(next, 2, true)
+    expect(view.state).toEqual(initialOrbit(next, 2))
+    view.refit(next, 0.8)
+    expect(view.state).toEqual(initialOrbit(next, 0.8))
   })
 })
 

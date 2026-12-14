@@ -5,14 +5,43 @@
 // 같다) 설비는 InstancedMesh 라 그리기 부름 수가 설비 수를 따라 늘지 않는다. 좌표 · 방향 규약은 types.ts · motion.ts 와 같다
 // (X = 도면 x, Z = 도면 y, Y 위, 눈길 = lookDirection). three 0.187 은 WebGL2 만 연다 — WebGL2 를 못 열면 Space3DUnavailable.
 import * as THREE from 'three'
-import { CEILING_M, EYE_M, ORBIT_DISTANCE_FACTOR, ORBIT_PITCH_RAD, PORTAL_DEPTH_M, WALL_THICK_M } from './dims.ts'
 import {
-  DECAL_LAYER,
+  CEILING_M,
+  DOOR_HEIGHT_M,
+  EYE_M,
   FFU_M,
   FLOOR_MAJOR_M,
+  FOG_FAR_M,
+  FOG_NEAR_M,
+  FRAME_M,
   HATCH_M,
+  INNER_DOOR_DEPTH_M,
+  LIGHT_ROW_M,
+  ORBIT_DISTANCE_FACTOR,
+  ORBIT_EL_MAX,
+  ORBIT_EL_MIN,
+  ORBIT_FOV_DEG,
+  ORBIT_NEAR_M,
+  ORBIT_PITCH_RAD,
+  ORBIT_RAD_PER_PX,
+  ORBIT_START_AZ,
+  ORBIT_TARGET_M,
+  ORBIT_WALL_M,
+  ORBIT_ZOOM_STEP,
   PANEL_M,
+  PASSAGE_M,
+  PLINTH_M,
+  PORTAL_DEPTH_M,
+  RING_GAP_M,
+  RING_WIDTH_M,
+  SKIRTING_M,
   SLAT_M,
+  WALK_FOV_DEG,
+  WALK_HFOV_MAX_DEG,
+  WALL_THICK_M,
+} from './dims.ts'
+import {
+  DECAL_LAYER,
   buildLabelAtlas,
   createMaterialKit,
   edgeColor,
@@ -43,24 +72,6 @@ import {
   type ViewMode,
 } from './types.ts'
 
-/** 그리는 쪽에만 있는 임의 치수(m) — 둘러보기에서 낮춘 벽 · 설비 받침 · 걸레받이 · 천장 조명 줄 사이 · 문틀 굵기 · 강조 고리. */
-export const ORBIT_WALL_M = 1.2
-export const PLINTH_M = 0.12
-export const SKIRTING_M = 0.15
-export const LIGHT_ROW_M = 3.6
-export const FRAME_M = 0.1
-export const RING_GAP_M = 0.3
-export const RING_WIDTH_M = 0.14
-export const PASSAGE_M = 2.5
-/** 카메라 화각(세로, 도 — 걷기는 넓은 칸에서 가로 화각이 WALK_HFOV_MAX_DEG 를 넘지 않게 줄인다) · 둘러보기 끌기 감도 · 바퀴 한 눈금 배율. */
-export const WALK_FOV_DEG = 70
-export const WALK_HFOV_MAX_DEG = 100
-export const ORBIT_FOV_DEG = 45
-export const ORBIT_RAD_PER_PX = 0.006
-export const ORBIT_ZOOM_STEP = 0.88
-/** 걷기 안개(m) — 둘러보기는 카메라 거리에 맞춰 민다. */
-export const FOG_NEAR_M = 15
-export const FOG_FAR_M = 90
 /** 프레임이 이 ms 를 넘는 것이 이 수만큼 이어지면 DPR 1 로 낮춘다. 이보다 긴 틈은 멈췄다 돌아온 것이라 세지 않는다. */
 export const SLOW_FRAME_MS = 34
 export const SLOW_FRAME_STREAK = 30
@@ -89,19 +100,84 @@ export function walkFov(aspect: number): number {
 /** 둘러보기 카메라 — 도면 가운데 둘레 구면(az 는 도면 방향각 — π/2 면 도면 아래쪽(남)에서 위쪽을 본다, el 은 올려본 각). */
 export type OrbitState = { az: number; el: number; dist: number }
 
-export const ORBIT_EL_MIN = 0.12
-export const ORBIT_EL_MAX = 1.52
-
-export function initialOrbit(size: { w: number; h: number }): OrbitState {
-  return { az: Math.PI / 2, el: ORBIT_PITCH_RAD, dist: Math.max(size.w, size.h, 4) * ORBIT_DISTANCE_FACTOR }
+/** 둘러보기 카메라가 보는 점 — 도면 가운데 ORBIT_TARGET_M 높이. */
+export function orbitTarget(size: { w: number; h: number }): V3 {
+  return { x: size.w / 2, y: ORBIT_TARGET_M, z: size.h / 2 }
 }
 
-/** 끌기(px) · 바퀴 눈금으로 돌린 둘러보기 — 오른쪽으로 끌면 장면이 끈 쪽으로 돌고, 아래로 끌면 더 내려다보며, zoomSteps 양수는 가깝게. */
-export function orbitBy(state: OrbitState, dxPx: number, dyPx: number, zoomSteps: number, longSide: number): OrbitState {
-  const far = Math.max(longSide, 4) * 3
+/**
+ * 둘러보기 첫 화면 거리 — 층 바닥(벽 바깥 끝까지) 네 모서리와 낮춘 벽(ORBIT_WALL_M) 위 네 모서리가 화면(세로 화각 ORBIT_FOV_DEG,
+ * 가로는 캔버스 가로세로 비 aspect)에 들도록 닫힌 꼴로 센다. 보는 점에서 잰 모서리 p 를 카메라 오른쪽 r · 위 u · 눈 쪽 e 로 나누면 거리
+ * d 에서 화면 가로 자리는 (p·r) / ((d − p·e) · tan 가로 반각)이다(세로도 같은 꼴). 그 자리를 margin 배 한 것이 1 을 넘지 않는 가장 가까운
+ * d 라, 가장 바깥 모서리가 화면 가운데에서 가장자리까지의 1/margin 자리에 든다. 아무리 작은 층도 ORBIT_NEAR_M 보다 가깝지 않다.
+ */
+export function orbitFitDistance(size: { w: number; h: number }, view: { az: number; el: number }, aspect: number, margin: number = ORBIT_DISTANCE_FACTOR): number {
+  const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 1
+  const tanV = Math.tan((ORBIT_FOV_DEG * Math.PI) / 360)
+  const tanH = tanV * ratio
+  const ce = Math.cos(view.el)
+  const e = { x: ce * Math.cos(view.az), y: Math.sin(view.el), z: ce * Math.sin(view.az) }
+  // 오른쪽 = 위 × 눈 쪽(three lookAt 과 같다 — 바로 위에서 보아도 az 로 정해진다), 위 = 눈 쪽 × 오른쪽.
+  const r = { x: Math.sin(view.az), y: 0, z: -Math.cos(view.az) }
+  const u = { x: e.y * r.z - e.z * r.y, y: e.z * r.x - e.x * r.z, z: e.x * r.y - e.y * r.x }
+  const t = orbitTarget(size)
+  const T = WALL_THICK_M
+  let need = ORBIT_NEAR_M
+  for (const x of [-T, size.w + T]) {
+    for (const z of [-T, size.h + T]) {
+      for (const y of [0, ORBIT_WALL_M]) {
+        const p = { x: x - t.x, y: y - t.y, z: z - t.z }
+        const toward = p.x * e.x + p.y * e.y + p.z * e.z
+        const across = Math.abs(p.x * r.x + p.y * r.y + p.z * r.z)
+        const up = Math.abs(p.x * u.x + p.y * u.y + p.z * u.z)
+        need = Math.max(need, (margin * across) / tanH + toward, (margin * up) / tanV + toward)
+      }
+    }
+  }
+  return need
+}
+
+/** 처음 둘러보기 — 남쪽에서 ORBIT_PITCH_RAD 로 내려다보며 층 전체가 화면에 드는 거리(aspect 는 캔버스 가로 ÷ 세로). */
+export function initialOrbit(size: { w: number; h: number }, aspect: number = 1): OrbitState {
+  const view = { az: ORBIT_START_AZ, el: ORBIT_PITCH_RAD }
+  return { ...view, dist: orbitFitDistance(size, view, aspect) }
+}
+
+/**
+ * 끌기(px) · 바퀴 눈금으로 돌린 둘러보기 — 오른쪽으로 끌면 장면이 끈 쪽으로 돌고, 아래로 끌면 더 내려다보며, zoomSteps 양수는 가깝게.
+ * 가장 먼 거리는 긴 변의 세 배이고, 첫 화면 거리(fitDist)가 그보다 멀면 그 거리다(좁은 칸에서 첫 바퀴에 확 다가서지 않게).
+ */
+export function orbitBy(state: OrbitState, dxPx: number, dyPx: number, zoomSteps: number, longSide: number, fitDist: number = 0): OrbitState {
+  const far = Math.max(Math.max(longSide, 4) * 3, fitDist)
   const el = Math.min(ORBIT_EL_MAX, Math.max(ORBIT_EL_MIN, state.el + dyPx * ORBIT_RAD_PER_PX))
-  const dist = Math.min(far, Math.max(3, state.dist * ORBIT_ZOOM_STEP ** zoomSteps))
+  const dist = Math.min(far, Math.max(ORBIT_NEAR_M, state.dist * ORBIT_ZOOM_STEP ** zoomSteps))
   return { az: state.az + dxPx * ORBIT_RAD_PER_PX, el, dist }
+}
+
+/**
+ * 둘러보기 카메라 자리 — 사용자가 끌거나 바퀴를 돌리기 전에는 층 · 캔버스 크기가 바뀔 때마다 첫 화면(initialOrbit)을 다시 맞추고,
+ * 한 번 움직인 뒤에는 그 자리를 쥔다. 다른 층으로 옮기면 처음부터 다시 맞춘다.
+ */
+export class OrbitView {
+  state: OrbitState
+  private moved = false
+
+  constructor(size: { w: number; h: number }, aspect: number) {
+    this.state = initialOrbit(size, aspect)
+  }
+
+  /** 크기가 바뀜 · 장면이 바뀜(otherFloor 면 다른 층) — 움직이지 않았으면 다시 맞춘다. */
+  refit(size: { w: number; h: number }, aspect: number, otherFloor = false): void {
+    if (otherFloor) this.moved = false
+    if (!this.moved) this.state = initialOrbit(size, aspect)
+  }
+
+  /** 끌기 px · 바퀴 눈금 — 0 이 아닌 움직임이면 그 뒤로 다시 맞추지 않는다. */
+  move(dxPx: number, dyPx: number, zoomSteps: number, size: { w: number; h: number }, aspect: number): void {
+    if (dxPx || dyPx || zoomSteps) this.moved = true
+    const fit = initialOrbit(size, aspect).dist
+    this.state = orbitBy(this.state, dxPx, dyPx, zoomSteps, Math.max(size.w, size.h, 4), fit)
+  }
 }
 
 export function orbitEye(target: V3, state: OrbitState): V3 {
@@ -228,10 +304,10 @@ export function openingFrame(opening: Opening, portal: Portal | null, size: { w:
   const cy = r.y + r.h / 2
   if (byNormal) {
     const nx = portal && portal.normal.x < 0 ? -1 : 1
-    return { origin: { x: cx, y: 0 }, along: { x: 0, y: 1 }, inward: { x: nx, y: 0 }, s0: r.y, s1: r.y + r.h, depth: 0.16, onWall: false }
+    return { origin: { x: cx, y: 0 }, along: { x: 0, y: 1 }, inward: { x: nx, y: 0 }, s0: r.y, s1: r.y + r.h, depth: INNER_DOOR_DEPTH_M, onWall: false }
   }
   const ny = portal && portal.normal.y < 0 ? -1 : 1
-  return { origin: { x: 0, y: cy }, along: { x: 1, y: 0 }, inward: { x: 0, y: ny }, s0: r.x, s1: r.x + r.w, depth: 0.16, onWall: false }
+  return { origin: { x: 0, y: cy }, along: { x: 1, y: 0 }, inward: { x: 0, y: ny }, s0: r.x, s1: r.x + r.w, depth: INNER_DOOR_DEPTH_M, onWall: false }
 }
 
 export function framePoint(f: OpeningFrame, s: number, d: number): Vec2 {
@@ -705,7 +781,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     const portal = portals.get(opening.markId) ?? null
     const f = openingFrame(opening, portal, { w: W, h: H }, T)
     if (!f) continue
-    const oh = Math.min(opening.height > 0 ? opening.height : 2.4, ceiling - 0.05)
+    const oh = Math.min(opening.height > 0 ? opening.height : DOOR_HEIGHT_M, ceiling - 0.05)
     const half = f.depth / 2 + 0.04
     const box = (sa: number, sb: number, da: number, db: number) => [framePoint(f, sa, da), framePoint(f, sa, db), framePoint(f, sb, db), framePoint(f, sb, da)]
     frames.prism(box(f.s0 - FRAME_M * 0.6, f.s0 + FRAME_M * 0.4, -half, half), 0, oh + FRAME_M)
@@ -872,7 +948,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
         [2, 6],
         [3, 7],
       ] as const
-      const ec = linear(edgeColor(fill, u.ink))
+      const ec = linear(edgeColor(fill, u.ink, palette))
       for (const [a, b] of pairs) {
         for (const k of [a, b]) {
           const p = corners[k]
@@ -1194,9 +1270,9 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
   const kit = createMaterialKit(theme, anisotropy)
   const world = new THREE.Scene()
   const hemi = new THREE.HemisphereLight(kit.palette.hemiSky, kit.palette.hemiGround, 2.5)
-  const sun = new THREE.DirectionalLight('#FFFFFF', 1.1)
+  const sun = new THREE.DirectionalLight(kit.palette.sun, 1.1)
   // 해 반대쪽 낮은 채움 빛 — 해를 등진 설비 옆면이 채움 색에서 너무 멀어지지 않게.
-  const fillLight = new THREE.DirectionalLight('#FFFFFF', 0.75)
+  const fillLight = new THREE.DirectionalLight(kit.palette.sun, 0.75)
   world.add(hemi, sun, sun.target, fillLight, fillLight.target)
   const background = new THREE.Color(kit.palette.background)
   world.background = background
@@ -1217,10 +1293,10 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
   let built: Built | null = null
   let mode: ViewMode = 'walk'
   let pose: Pose = { x: 0, y: 0, yaw: 0, pitch: 0 }
-  let orbit: OrbitState = initialOrbit({ w: 10, h: 10 })
   let highlight: string | null = null
   let cssW = Math.max(1, canvas.clientWidth || canvas.width || 1)
   let cssH = Math.max(1, canvas.clientHeight || canvas.height || 1)
+  const orbit = new OrbitView({ w: 10, h: 10 }, cssW / cssH)
   let lastFrame = 0
   let frameMs = 0
   let disposed = false
@@ -1229,12 +1305,10 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
   renderer.setPixelRatio(dpr)
   renderer.setSize(cssW, cssH, false)
 
-  const target = (): V3 => {
-    const s = built?.scene.size ?? { w: 10, h: 10 }
-    return { x: s.w / 2, y: 0.6, z: s.h / 2 }
-  }
+  const floorSize = () => built?.scene.size ?? { w: 10, h: 10 }
+  const target = (): V3 => orbitTarget(floorSize())
   const longSide = () => {
-    const s = built?.scene.size ?? { w: 10, h: 10 }
+    const s = floorSize()
     return Math.max(s.w, s.h, 4)
   }
 
@@ -1248,12 +1322,13 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       placeWalkCamera(camera, pose)
     } else {
       camera.fov = ORBIT_FOV_DEG
-      camera.near = Math.max(0.1, orbit.dist * 0.01)
-      camera.far = orbit.dist * 4 + longSide() * 2
-      fog.near = orbit.dist * 1.4
-      fog.far = orbit.dist * 4 + longSide()
-      placeOrbitCamera(camera, target(), orbit)
-      const k = orbit.dist * 0.028
+      const dist = orbit.state.dist
+      camera.near = Math.max(0.1, dist * 0.01)
+      camera.far = dist * 4 + longSide() * 2
+      fog.near = dist * 1.4
+      fog.far = dist * 4 + longSide()
+      placeOrbitCamera(camera, target(), orbit.state)
+      const k = dist * 0.028
       for (const sprite of built?.sprites ?? []) sprite.scale.set(k * 4, k, 1)
     }
     camera.aspect = cssW / cssH
@@ -1365,7 +1440,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       const prev = built?.scene
       const same = prev !== undefined && prev.floorLabel === scene.floorLabel && prev.size.w === scene.size.w && prev.size.h === scene.size.h
       build(scene)
-      if (!same) orbit = initialOrbit(scene.size)
+      orbit.refit(scene.size, cssW / cssH, !same)
       updateCamera()
     },
     setTheme(next: ViewerTheme) {
@@ -1374,6 +1449,8 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       kit.applyTheme(next)
       hemi.color.set(kit.palette.hemiSky)
       hemi.groundColor.set(kit.palette.hemiGround)
+      sun.color.set(kit.palette.sun)
+      fillLight.color.set(kit.palette.sun)
       background.set(kit.palette.background)
       fog.color.set(kit.palette.background)
       // 글자판 · 안내판 · 바닥 칠 색은 장면에 구워져 있어 다시 세운다(카메라 · 강조는 그대로).
@@ -1394,7 +1471,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
     },
     orbit(dxPx: number, dyPx: number, zoomSteps: number) {
       if (disposed) return
-      orbit = orbitBy(orbit, dxPx, dyPx, zoomSteps, longSide())
+      orbit.move(dxPx, dyPx, zoomSteps, floorSize(), cssW / cssH)
       if (mode === 'orbit') updateCamera()
     },
     setHighlight(unitId: string | null) {
@@ -1427,6 +1504,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       cssH = Math.max(1, Math.round(heightPx))
       renderer.setPixelRatio(dpr)
       renderer.setSize(cssW, cssH, false)
+      orbit.refit(floorSize(), cssW / cssH)
       updateCamera()
     },
     render() {

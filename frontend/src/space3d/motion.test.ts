@@ -1,6 +1,7 @@
 // Purpose: 시험 — 3D 보기 움직임 · 시선(motion.ts): 방향 규약(three 카메라와 맞댐) · 벽 따라 미끄러짐 · 모서리 · 큰 dt 뚫림 없음 · 도면 묶음 · 시선 가장 가까운 것 · 가림 · 원뿔 · 통로 띠 · 키 묶음.
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
+import { TOKENS } from '../tokens/gen/tokens.ts'
 import { BODY_RADIUS_M, EYE_M, GAZE_RANGE_M, LOOK_RAD_PER_PX, PITCH_LIMIT_RAD, PORTAL_DEPTH_M, RUN_MPS, TURN_RAD_PER_S, WALK_MPS } from './dims.ts'
 import {
   MAX_STEP_S,
@@ -25,7 +26,8 @@ const R = BODY_RADIUS_M
 const FRAME = 1 / 60
 
 function unit(id: string, rect: Rect, height = 2.4): UnitBox {
-  return { id, label: `SAMPLE-${id}`, rect, height, fill: '#0154C6', ink: '#FFFFFF', stage: '가용', detail: 'DEMO-공정', storage: false, legend: null, facts: [] }
+  const tokens = TOKENS.palettes.light
+  return { id, label: `SAMPLE-${id}`, rect, height, fill: tokens.SPACE_UNIT_DEFAULT_FILL, ink: tokens.SPACE_UNIT_DEFAULT_INK, stage: '가용', detail: 'DEMO-공정', storage: false, legend: null, facts: [] }
 }
 
 function wall(a: [number, number], b: [number, number], height = 4.2, thickness = 0.3): WallSeg {
