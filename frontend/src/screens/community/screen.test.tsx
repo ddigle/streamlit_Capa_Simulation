@@ -60,6 +60,8 @@ function deps(sockets: FakeSocket[]): Partial<TransportDeps> {
     fetch: vi.fn<typeof fetch>(async () => new Response('', { status: 502 })),
     socketUrl: 'ws://test/api/v1/community/ws',
     random: () => 0,
+    // 계정 머리를 빼 웹소켓을 곧바로 연다 — 열기 전 계정 확인(통합인증 켜짐)은 transport.test.ts 가 본다.
+    headers: () => ({ 'X-Capa-Tab': 'tab-1' }),
   }
 }
 

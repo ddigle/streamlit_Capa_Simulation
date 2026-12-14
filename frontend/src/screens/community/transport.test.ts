@@ -544,6 +544,73 @@ describe('로그인 끝 · 계정 바뀜', () => {
   })
 })
 
+describe('통합인증 켜짐 — 웹소켓을 열기 전 계정 확인', () => {
+  const STOP = { headline: '다른 계정', icon: 'block', refresh: '새로고침', tip: '', contact: null, reference: '' }
+  const signedIn = () => rig({ key: () => null })
+
+  it('기기 열쇠가 없고 계정 머리가 있으면 상태 창구에 쓰기 머리를 실어 묻고, 답이 오면 연다(join 에 key 없음)', async () => {
+    const r = signedIn()
+    r.transport.enter('감자')
+    expect(r.sockets).toHaveLength(0)
+    await tick(0)
+    expect(r.posts('status')).toHaveLength(1)
+    expect(r.posts('status')[0]?.init?.headers).toMatchObject({ 'X-Capa-Tab': 'tab-1', 'X-Capa-Account': 'demo%20user' })
+    expect(r.posts('status')[0]?.init?.redirect).toBe('manual')
+    expect(r.sockets).toHaveLength(1)
+    r.last().open()
+    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', fellback: false })
+  })
+
+  it('다시 붙을 때마다 다시 묻는다 — 같은 브라우저에서 다른 사람이 로그인했으면(409) 웹소켓을 열지 않고 멈춤 판 길로', async () => {
+    const r = signedIn()
+    r.transport.enter('감자')
+    await tick(0)
+    welcome(r.last())
+    await tick(40_000)
+    r.answer((path) => (path === 'status' ? new Response(JSON.stringify({ error: 'account_changed', stop: STOP }), { status: 409, headers: API }) : ok({})))
+    r.last().drop(1006)
+    await tick(1_000)
+    expect(r.posts('status')).toHaveLength(2)
+    expect(r.sockets).toHaveLength(1)
+    expect(r.accountChanged).toHaveBeenCalledWith(STOP)
+    expect(r.transport.getState()).toMatchObject({ ended: true, connected: false })
+    await tick(60_000)
+    expect(r.sockets).toHaveLength(1)
+  })
+
+  it('그 물음이 401 이면 로그인 끝 길로(까닭 머리) — 웹소켓을 열지 않는다', async () => {
+    const r = signedIn()
+    r.answer(() => new Response('', { status: 401, headers: { ...API, [SESSION.headers.reason]: 'other' } }))
+    r.transport.enter('감자')
+    await tick(0)
+    expect(r.loginEnded).toHaveBeenCalledWith('other')
+    expect(r.sockets).toHaveLength(0)
+  })
+
+  it('그 물음이 답하지 못하면(망 오류) 그대로 연다 — 닫힘 갈래가 가른다', async () => {
+    const r = signedIn()
+    r.answer(() => Promise.reject(new TypeError('network')))
+    r.transport.enter('감자')
+    await tick(0)
+    expect(r.sockets).toHaveLength(1)
+  })
+
+  it('묻는 사이 멈추면(숨음) 열지 않는다', async () => {
+    const r = signedIn()
+    r.transport.enter('감자')
+    r.transport.leave()
+    await tick(0)
+    expect(r.sockets).toHaveLength(0)
+  })
+
+  it('꺼짐(기기 열쇠 있음)은 묻지 않고 곧바로 연다', () => {
+    const r = rig()
+    r.transport.enter('감자')
+    expect(r.sockets).toHaveLength(1)
+    expect(r.posts('status')).toHaveLength(0)
+  })
+})
+
 describe('숨김 · 다시 들어감', () => {
   it('leave 는 웹소켓을 닫고(닫힘 갈래를 타지 않음) 이어짐 거짓을 알리며, 다시 enter 하면 새로 붙는다', async () => {
     const r = rig()
