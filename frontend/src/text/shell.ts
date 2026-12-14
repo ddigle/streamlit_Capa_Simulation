@@ -5,6 +5,9 @@ export const SHELL_TEXT = {
   // 머리 띠 「VOC」 단추(Guide 왼쪽 — 보드 MB-VOC 나) — 누르면 어느 화면에서나 VOC 새 글 팝업. 풍선 · 접근성 이름 · 팝업을 열지 못한 때 제목.
   voc: 'VOC',
   vocTitle: 'VOC 새 글 쓰기',
+  // 그 팝업의 글 올리기가 처리 못 한 오류로 끝난 때 곁 한 줄(보드 NB-VOC-1 나) — 무엇이 안 됐는지와 오류 기록을 볼 자리(멈춤 판은 VOC 탭에
+  // 선다). 서버 봉투 글(「이 화면에 오류가 났습니다 …」)은 보던 화면이 고장 난 것처럼 읽혀 팝업에는 이 글을 쓴다.
+  vocPostFailed: '글을 올리지 못했습니다 — VOC 화면에 오류 기록',
   // 툴바 단추 풍선(브라우저 title) · 접근성 이름 — 지금 page_guide · print_button · theme_toggle 스크립트 글 그대로.
   guideTitle: '이 화면의 설정과 쓰는 법',
   print: 'Print',
