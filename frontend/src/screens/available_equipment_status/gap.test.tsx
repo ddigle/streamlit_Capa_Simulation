@@ -133,7 +133,7 @@ describe('GapConditions', () => {
     return { slot, node: <CardSlotContext.Provider value={slot}>{node}</CardSlotContext.Provider> }
   }
 
-  it('호기 필터 컬럼을 빼면 그 컬럼의 값 선택도 풀리고, 초기화는 모두 비운다', () => {
+  it('호기 필터 컬럼을 빼면 그 컬럼의 값 선택도 풀리고, 「호기 필터 지우기」 는 모두 비운다', () => {
     const setPicks = vi.fn<(next: GapPicks) => void>()
     const picks: GapPicks = { ...GAP_EMPTY, result: '분류별 내역', ucols: ['공정구분', 'Model'], uvals: { 공정구분: ['Line-A'], Model: ['M-1'] } }
     const card = {

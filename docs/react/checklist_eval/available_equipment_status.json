@@ -302,7 +302,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "frontend gap.test.tsx — 호기 필터 컬럼을 빼면 그 컬럼의 값 선택도 풀리고, 초기화는 모두 비운다",
+   "evidence": "frontend gap.test.tsx — 호기 필터 컬럼을 빼면 그 컬럼의 값 선택도 풀리고, 「호기 필터 지우기」 는 모두 비운다",
    "id": "test_availability_gap_unit_filter::test_removing_a_column_releases_its_values",
    "confidence": "하",
    "verdict": "통과",
