@@ -2,7 +2,7 @@
 // 하는 일은 넷:
 // ① 엔진을 처음 그릴 때 늦게 받기(loader.ts) ② 상자 폭에 맞추기(Streamlit width="stretch" 꼴 — 높이는 그림 값)
 // ③ 숨은 상자(폭 0)에서는 그리지 않고 보일 때 그리거나 한 번 다시 맞추기(숨은 탭에서 글자 폭이 0 으로 재지는 문제 — HOME R1)
-// ④ 누름(plotly_click)을 화면 처리기로 넘기기(HOME 칸이면 이동 정보를 읽어 같이).
+// ④ 누름(plotly_click)을 화면 처리기로 넘기기(HOME 칸이면 이동 정보를 읽어 같이) · 올림(plotly_hover) · 떠남(plotly_unhover)도 같은 자리에서 넘기기.
 // 테마를 바꾸면 서버가 새 그림을 주고(색이 구워짐) 감싸개는 그것을 다시 그린다.
 // 그림 칸 높이는 그림 값 높이로 늘 잡는다 — 앞 그림을 두고 새 그림을 기다리는 동안(stale)과 그리지 못한 동안(오류 · 바깥이 알린 문제)에도
 // 앞 그림을 흐리게 남기고(지금 앱 낡음 흐림 — ui/stale.ts) 문제 글은 그 위에 얹어 높이를 바꾸지 않는다(UI-PRF-03).
@@ -44,6 +44,10 @@ export type PlotlyFigureProps = {
   /** 그림이 없는 동안 자리의 상태(기본 받는 중) — slot 을 줄 때만 쓴다. */
   phase?: SlotPhase | undefined
   onPress?: (press: ChartPress) => void
+  /** 점에 올림(plotly_hover) — 겹층 따라 보기가 읽는다. */
+  onHover?: (points: ChartPoint[]) => void
+  /** 점에서 떠남(plotly_unhover). */
+  onUnhover?: () => void
   onDrawn?: (drawn: ChartDrawn) => void
   /** 시험이 엔진을 바꿔 끼운다. */
   loadEngine?: () => Promise<PlotlyEngine>
@@ -52,6 +56,8 @@ export type PlotlyFigureProps = {
 
 type Handlers = {
   onPress?: PlotlyFigureProps['onPress'] | undefined
+  onHover?: PlotlyFigureProps['onHover'] | undefined
+  onUnhover?: PlotlyFigureProps['onUnhover'] | undefined
   onDrawn?: PlotlyFigureProps['onDrawn'] | undefined
   loadEngine: () => Promise<PlotlyEngine>
 }
@@ -120,6 +126,8 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
   useEffect(() => {
     handlers.current = {
       onPress: props.onPress,
+      onHover: props.onHover,
+      onUnhover: props.onUnhover,
       onDrawn: props.onDrawn,
       loadEngine: props.loadEngine ?? loadPlotly,
     }
@@ -147,15 +155,27 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
       press({ points, link: click?.kind === 'home_cell' ? firstHomeCellLink(points) : null })
     }
 
+    function onHover(event: unknown) {
+      handlers.current.onHover?.(pointsOf(event))
+    }
+
+    function onUnhover() {
+      handlers.current.onUnhover?.()
+    }
+
     function listen(target: PlotlyRoot) {
       if (current.listening || !target.on) return
       target.on('plotly_click', onClick)
+      target.on('plotly_hover', onHover)
+      target.on('plotly_unhover', onUnhover)
       current.listening = true
     }
 
     function stopListening(target: PlotlyRoot) {
       if (!current.listening) return
       target.removeListener?.('plotly_click', onClick)
+      target.removeListener?.('plotly_hover', onHover)
+      target.removeListener?.('plotly_unhover', onUnhover)
       current.listening = false
     }
 

@@ -1,4 +1,5 @@
 // Purpose: HOME 덩이 꼴 — 서버 api/home_view.py 가 싣는 그대로(화면은 그리기만 한다 — 결정 4).
+import type { ReactNode } from 'react'
 import type { HomeToggleKey, TableView } from '../../state/home.ts'
 
 export const SCREEN = 'home'
@@ -78,6 +79,8 @@ export type BoardLayout = {
   label_width: number
   month_width: number
   title_band: number
+  /** 구획 제목 띠의 위 · 아래 안쪽 여백(px — 띠 = 위 + 제목 글줄 + 아래, 보드 답 home-frame 라). 옛 응답은 없음(띠는 구획 사이 · 제목→시트 그대로). */
+  band_pad?: [number, number]
   title_line: number
   scrollbar: number
   panel_gap: number
@@ -86,6 +89,63 @@ export type BoardLayout = {
   scroll_threshold: number
   /** LOB 판 머리 줄(그림 맨 윗줄 「구분 · 달」) 글 · 높이 · 글 크기 — 판을 내렸을 때 화면이 이 값으로 머리 줄을 위에 다시 세운다(D3-FIT 줄 1). 옛 응답은 없음. */
   head?: { label: string; height: number; font: number }
+}
+
+/** 「Capa LOB 현황」 판의 화면 자리(HOME 차트 개선 — 갈래 짓개 slotsL0a · slotsL1 · slotsL3 을 slots.mergeSlots 로 이음). 그림 자리
+ *  (…Label · …Months)는 있으면 그 그림과 한 감싸개(capa-home-fig)에 든다 — 없으면 판 DOM 은 자리 없는 판과 같다. */
+export type BoardSlots = {
+  /** 제목 줄 판정 범례 — 있으면 StatusLegend 대신(제목 줄 바로 아래 자식이어야 한다). */
+  legend?: ReactNode
+  lobLabel?: ReactNode
+  lobMonths?: ReactNode
+  planMonths?: ReactNode
+  keyLabel?: ReactNode
+  keyMonths?: ReactNode
+  bnLabel?: ReactNode
+  bnMonths?: ReactNode
+  /** 월 칸 전체 높이 겹층 — capa-home-month-canvas 안 맨 끝. */
+  canvas?: ReactNode
+  /** 판을 내렸을 때 다시 세우는 달 머리 줄(StuckHead)의 달 칸 strip 안 맨 끝 — 가로 자리는 월 칸을 따라간다. */
+  head?: ReactNode
+  /** 손잡이 줄(capa-home-scrollbar) 오른쪽 끝. */
+  scrollEnd?: ReactNode
+  /** 손잡이 줄 끝 자리가 차지하는 폭(px) — 손잡이 길은 그만큼 오른쪽을 비운다(짓개 여럿이면 더함). */
+  scrollEndWidth?: number
+  /** 상세 B/N 접기 — 라벨 · 월 그림을 감싸고, foot 짝을 두 칸 끝에 하나씩 둔다(두 칸 짝 유지). */
+  bnFold?: {
+    labels: (figure: ReactNode) => ReactNode
+    months: (figure: ReactNode) => ReactNode
+    foot?: [ReactNode, ReactNode] | undefined
+  }
+}
+
+/** 칸 판정 — 서버가 데이터로 정한 값(thresholds.status). 과거 실적 · 연 합계 · 빈 칸은 null. */
+export type MarkVerdict = 'secure' | 'warning' | 'shortage'
+/** 칸 한 줄(cols 차례) — 달 칸 번호 · 원 공정 이름 · 판정 · 확보율 글(「96%」) · 그림 왼쪽 위 기준 px 상자 · 공정 Capa 상세 이동 정보
+ *  일곱 칸(top5.keys 의 link 와 같음 — 이동이 없는 칸은 null). top5 · bn 줄은 끝에 순위가 하나 더 붙는다. */
+export type MarkRow = [
+  m: number,
+  process: string | null,
+  verdict: MarkVerdict | null,
+  rate: string | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  link: unknown[] | null,
+  rank?: number,
+]
+export type MarkBox = { x: number; y: number; w: number; h: number }
+/** 서버 새 덩이 home/marks 꼴(api/home_marks.Marks) — 그림마다 칸(lob · top5 · key · bn — 자리는 그 그림 왼쪽 위 기준 px) · 이번 달(축에
+ *  없으면 null) · 라벨 칸 「생산계획 LOB」 행 자리(라벨 그림 기준). 줄은 overlay/marks.ts 의 markCells 로 읽는다. */
+export type HomeMarks = {
+  cols: string[]
+  lob: MarkRow[]
+  top5: MarkRow[]
+  key: MarkRow[]
+  bn: MarkRow[]
+  now: { m: number; label: string } | null
+  lob_label: MarkBox | null
 }
 
 export type Sections = {

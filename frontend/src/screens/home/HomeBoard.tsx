@@ -5,13 +5,20 @@
 // 판을 내리면 가로 손잡이 · 달 머리 줄 · 지금 구획 제목 띠가 탭 줄 밑에 붙는다(보드 답 D3-FIT 줄 1 · D3-BULK 줄 1 — 「Capa LOB 현황」 제목 줄은 굴러감).
 // 달 머리 줄은 그림 안이라 붙일 수 없어, 판이 내려간 동안에만 같은 글(서버 layout.head)로 머리 줄을 위에 다시 세운다(그림 머리 위에 겹침 —
 // 읽기 도구에는 숨김). 그 줄의 가로 자리는 월 칸 가로 자리를 따른다.
+// 화면 자리(slots — HOME 차트 개선 갈래 짓개를 mergeSlots 로 이음)는 있을 때만 그림을 감싼다 — 없으면 DOM 이 자리 없는 판과 같다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { homeCellLink, PlotlyFigure, processDetailHref, type ChartPress, type FigurePayload } from '../../charts/index.ts'
 import { mayOpen } from '../../shell/navigate.ts'
 import type { TableView } from '../../state/home.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
-import { SCREEN, type BoardLayout, type Sections, type TableViewsBlock, type Top5Key } from './types.ts'
+import { thumbOf } from './monthScroll.ts'
+import { filled } from './slots.tsx'
+import { SCREEN, type BoardLayout, type BoardSlots, type Sections, type TableViewsBlock, type Top5Key } from './types.ts'
+import './overlay.css'
+import './board-frame.css'
+import './legend.css'
+import './follow.css'
 
 const LEGEND: readonly [string, string][] = [
   ['var(--capa-status-secure)', '확보'],
@@ -109,6 +116,18 @@ function Top5Keys(props: { items: Top5Key[]; onOpen: (press: ChartPress) => void
   )
 }
 
+/** 그림 자리(BoardSlots) — 자리가 있으면 그림과 자리를 한 감싸개에(겹층이 그 그림 상자를 기준으로 선다), 없으면 그림 그대로(DOM 이 자리 없는 판과 같다). */
+function withSlot(figure: ReactNode, slot: ReactNode, name: string): ReactNode {
+  return filled(slot) ? (
+    <div className="capa-home-fig" data-fig={name}>
+      {figure}
+      {slot}
+    </div>
+  ) : (
+    figure
+  )
+}
+
 /** 판정 색의 뜻(경계 숫자는 적지 않는다 — 월별 기준이 다를 수 있다). */
 export function StatusLegend() {
   return (
@@ -144,25 +163,28 @@ function follow(strip: HTMLDivElement | null | undefined, left: number): void {
 
 /** 월 칸 위에 얹은 가로 스크롤바(지금 horizontal_scrollbar — 대상 상자 scrollLeft 를 잡는 얇은 손잡이). 손잡이를 끌거나 길을 누르면
  *  월 칸이 따라가고, 월 칸을 (터치 · 휠로) 옮기면 손잡이가 따라간다. 판을 내리면 손잡이는 위에 붙는다. */
-function MonthScroller(props: { layout: BoardLayout; width: number; leading: number; head?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+function MonthScroller(props: {
+  layout: BoardLayout
+  width: number
+  leading: number
+  head?: RefObject<HTMLDivElement | null>
+  /** 월 칸 전체 높이 겹층(BoardSlots.canvas) · 손잡이 줄 오른쪽 끝(BoardSlots.scrollEnd) · 그 끝 자리 폭(손잡이 길이 비움). */
+  canvas?: ReactNode
+  end?: ReactNode
+  reserve?: number | undefined
+  children: ReactNode
+}) {
   const canvas = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const [thumb, setThumb] = useState({ left: 0, width: 0 })
+  const reserve = props.reserve ?? 0
   const measure = useCallback(() => {
     const box = canvas.current
     const rail = track.current
     if (!box || !rail) return
-    const visible = box.clientWidth
-    const total = box.scrollWidth
-    const railWidth = rail.clientWidth
-    if (total <= visible || railWidth <= 0) {
-      setThumb({ left: 0, width: 0 })
-      return
-    }
-    const width = Math.max(24, (visible / total) * railWidth)
-    const left = (box.scrollLeft / (total - visible)) * (railWidth - width)
-    setThumb((before) => (before.left === left && before.width === width ? before : { left, width }))
-  }, [])
+    const next = thumbOf({ visible: box.clientWidth, total: box.scrollWidth, left: box.scrollLeft }, rail.clientWidth, reserve)
+    setThumb((before) => (before.left === next.left && before.width === next.width ? before : next))
+  }, [reserve])
   // 처음 위치는 과거 칸 수 × 칸 폭(지금 initial_offset_px). 탭을 다녀오면 옮겨 둔 자리 그대로.
   useLayoutEffect(() => {
     if (props.width <= 0 || !canvas.current) return
@@ -182,7 +204,7 @@ function MonthScroller(props: { layout: BoardLayout; width: number; leading: num
     const box = canvas.current
     const rail = track.current
     if (!box || !rail) return
-    const room = rail.clientWidth - thumb.width
+    const room = rail.clientWidth - reserve - thumb.width
     if (room <= 0) return
     const ratio = Math.min(1, Math.max(0, (clientX - rail.getBoundingClientRect().left - grab) / room))
     box.scrollLeft = ratio * (box.scrollWidth - box.clientWidth)
@@ -216,6 +238,7 @@ function MonthScroller(props: { layout: BoardLayout; width: number; leading: num
             }}
           />
         ) : null}
+        {props.end}
       </div>
       <div
         ref={canvas}
@@ -229,6 +252,7 @@ function MonthScroller(props: { layout: BoardLayout; width: number; leading: num
       >
         <div className="capa-home-month-canvas" style={{ width: props.width }}>
           {props.children}
+          {props.canvas}
         </div>
       </div>
     </div>
@@ -236,8 +260,9 @@ function MonthScroller(props: { layout: BoardLayout; width: number; leading: num
 }
 
 /** 판을 내린 동안 탭 줄 밑(손잡이 밑)에 다시 세우는 달 머리 줄 — 글 · 높이 · 글 크기는 그림 머리 줄과 같은 서버 값(layout.head). 판이
- *  제자리일 때는 숨어 그림 머리가 보이고, 판이 위로 지나가는 동안만 보인다(home.css 스크롤 연동). 그림 머리와 같은 글이라 읽기 도구에는 숨긴다. */
-function StuckHead(props: { layout: BoardLayout; head: NonNullable<BoardLayout['head']>; months: string[]; width: number; strip: RefObject<HTMLDivElement | null> }) {
+ *  제자리일 때는 숨어 그림 머리가 보이고, 판이 위로 지나가는 동안만 보인다(home.css 스크롤 연동). 그림 머리와 같은 글이라 읽기 도구에는 숨긴다.
+ *  extra 는 달 칸 strip 안 맨 끝 자리(BoardSlots.head — 이번 달 줄)다. */
+function StuckHead(props: { layout: BoardLayout; head: NonNullable<BoardLayout['head']>; months: string[]; width: number; strip: RefObject<HTMLDivElement | null>; extra?: ReactNode }) {
   const { layout, head, months, width, strip } = props
   const cell: CSSProperties = { height: head.height, fontSize: head.font }
   return (
@@ -252,6 +277,7 @@ function StuckHead(props: { layout: BoardLayout; head: NonNullable<BoardLayout['
               {month}
             </div>
           ))}
+          {props.extra}
         </div>
       </div>
     </div>
@@ -283,12 +309,23 @@ export function HomeBoard(props: {
   planEmpty?: { items: string[]; top: number; height: number } | undefined
   /** 표 보기 덩이와 고른 값 — 없으면(옛 응답) 단추 줄을 세우지 않는다. */
   views?: { block: TableViewsBlock; lob: TableView; plan: TableView; onChange: (table: 'lob' | 'plan', view: TableView) => void } | undefined
+  /** 화면 자리(HOME 차트 개선 — slots.mergeSlots). 없거나 비면 판은 지금 그대로. */
+  slots?: BoardSlots | undefined
 }) {
   const { layout, sections, figures } = props
   const headStrip = useRef<HTMLDivElement>(null)
   const width = props.monthLabels.length * layout.month_width
   const band: CSSProperties = { height: layout.title_band }
   const press = (section: HomeSection) => (event: ChartPress) => openProcessDetail(event, props.toggles, section)
+  const slots = props.slots ?? {}
+  const fold = slots.bnFold
+  const lobMonths = <PlotlyFigure figure={figures.lobMonths ?? null} label={`${sections.lob} 월`} onPress={press('lob')} />
+  const bnLabels = withSlot(<PlotlyFigure figure={figures.bnLabels ?? null} label={`${sections.bottleneck} 라벨`} />, slots.bnLabel, 'bn-label')
+  const bnMonths = withSlot(
+    <PlotlyFigure figure={figures.bnMonths ?? null} label={`${sections.bottleneck} 월`} onPress={press('bottleneck')} />,
+    slots.bnMonths,
+    'bn',
+  )
   // 라벨 칸은 px 로 못박고 월 칸이 나머지를 가진다(scroll_shell.split_scroll_columns_style) — 좁은 창에서도 월 칸이 가로로 스크롤한다.
   const grid: CSSProperties = {
     gridTemplateColumns: `${layout.label_width}px minmax(0, 1fr)`,
@@ -296,6 +333,9 @@ export function HomeBoard(props: {
     ['--home-title-band' as string]: `${layout.title_band}px`,
     ['--home-section-gap' as string]: `${layout.section_gap}px`,
     ['--home-title-sheet-gap' as string]: `${layout.title_sheet_gap}px`,
+    // 구획 제목 띠의 위 · 아래 안쪽 여백(board-frame.css — 띠 줄에만).
+    ['--home-band-top' as string]: layout.band_pad ? `${layout.band_pad[0]}px` : undefined,
+    ['--home-band-bottom' as string]: layout.band_pad ? `${layout.band_pad[1]}px` : undefined,
     // 판을 내렸을 때 붙는 자리 — 손잡이(scrollbar) 밑에 달 머리 줄(head.height), 그 밑에 구획 제목 띠.
     ['--home-label' as string]: `${layout.label_width}px`,
     ['--home-scrollbar' as string]: `${layout.scrollbar}px`,
@@ -318,13 +358,13 @@ export function HomeBoard(props: {
           ) : null
         }
       >
-        <StatusLegend />
+        {filled(slots.legend) ? slots.legend : <StatusLegend />}
         {props.sheet}
       </SectionTitle>
       <div className="capa-home-board" style={grid}>
-        {layout.head ? <StuckHead layout={layout} head={layout.head} months={props.monthLabels} width={width} strip={headStrip} /> : null}
+        {layout.head ? <StuckHead layout={layout} head={layout.head} months={props.monthLabels} width={width} strip={headStrip} extra={slots.head} /> : null}
         <div className="capa-home-labels" data-key="production_lob_label_canvas" style={{ paddingTop: layout.scrollbar }}>
-          <PlotlyFigure figure={figures.lobLabels ?? null} label={`${sections.lob} 라벨`} />
+          {withSlot(<PlotlyFigure figure={figures.lobLabels ?? null} label={`${sections.lob} 라벨`} />, slots.lobLabel, 'lob-label')}
           <SectionTitle text={sections.plan_detail} band name="plan_detail_title_row">
             {props.views ? (
               <ViewSwitch
@@ -351,25 +391,32 @@ export function HomeBoard(props: {
             <PlotlyFigure figure={figures.planLabels ?? null} label={`${sections.plan_detail} 라벨`} />
           )}
           <SectionTitle text={sections.key_process} band name="key_process_title_row" />
-          <PlotlyFigure figure={figures.keyLabels ?? null} label={`${sections.key_process} 라벨`} />
+          {withSlot(<PlotlyFigure figure={figures.keyLabels ?? null} label={`${sections.key_process} 라벨`} />, slots.keyLabel, 'key-label')}
           <SectionTitle text={sections.bottleneck} band mark={sections.bottleneck_mark} name="bottleneck_title_row" />
-          <PlotlyFigure figure={figures.bnLabels ?? null} label={`${sections.bottleneck} 라벨`} />
+          {fold ? fold.labels(bnLabels) : bnLabels}
+          {fold?.foot?.[0]}
         </div>
-        <MonthScroller layout={layout} width={width} leading={props.leadingPast} head={headStrip}>
+        <MonthScroller layout={layout} width={width} leading={props.leadingPast} head={headStrip} canvas={slots.canvas} end={slots.scrollEnd} reserve={slots.scrollEndWidth}>
           {props.top5Keys?.length ? (
             <div className="capa-home-top5-wrap">
-              <PlotlyFigure figure={figures.lobMonths ?? null} label={`${sections.lob} 월`} onPress={press('lob')} />
+              {lobMonths}
               <Top5Keys items={props.top5Keys} onOpen={press('lob')} />
+              {slots.lobMonths}
             </div>
           ) : (
-            <PlotlyFigure figure={figures.lobMonths ?? null} label={`${sections.lob} 월`} onPress={press('lob')} />
+            withSlot(lobMonths, slots.lobMonths, 'lob')
           )}
           <div className="capa-home-spacer" data-key="plan_detail_title_spacer" style={band} />
-          <PlotlyFigure figure={figures.planMonths ?? null} label={`${sections.plan_detail} 월`} />
+          {withSlot(<PlotlyFigure figure={figures.planMonths ?? null} label={`${sections.plan_detail} 월`} />, slots.planMonths, 'plan')}
           <div className="capa-home-spacer" data-key="key_process_title_spacer" style={band} />
-          <PlotlyFigure figure={figures.keyMonths ?? null} label={`${sections.key_process} 월`} onPress={press('key_process')} />
+          {withSlot(
+            <PlotlyFigure figure={figures.keyMonths ?? null} label={`${sections.key_process} 월`} onPress={press('key_process')} />,
+            slots.keyMonths,
+            'key',
+          )}
           <div className="capa-home-spacer" data-key="bottleneck_title_spacer" style={band} />
-          <PlotlyFigure figure={figures.bnMonths ?? null} label={`${sections.bottleneck} 월`} onPress={press('bottleneck')} />
+          {fold ? fold.months(bnMonths) : bnMonths}
+          {fold?.foot?.[1]}
         </MonthScroller>
       </div>
     </section>

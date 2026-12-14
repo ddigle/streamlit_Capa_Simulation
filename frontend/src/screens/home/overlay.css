@@ -1,0 +1,138 @@
+/* HOME 차트 개선 겹층(그림 위 같은 크기 판 · 이번 달 띠 · 달 넘기기) — 갈래 L0a.
+   그림 자리 감싸개(capa-home-fig)와 월 칸(capa-home-month-canvas)이 겹층의 위치 기준이다. 겹층은 붙는 띠(손잡이 7 · 달 머리 6 · 구획 제목 5)보다
+   아래 층(1 ~ 3)이고 누름 · 풍선은 그림이 받는다(pointer-events 없음). 색은 토큰 변수와 그 비침(color-mix)뿐이다. */
+.capa-home-fig {
+  position: relative;
+}
+.capa-home-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  /* 인쇄에 남기는 판(print="keep" — 판정 끔 막)은 바탕색이라 브라우저 인쇄 기본(배경 그래픽 끔)에서도 찍히게 한다(안 칸이 물려받음). */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.capa-home-veil,
+.capa-home-ring,
+.capa-home-band,
+.capa-home-chip {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.capa-home-veil {
+  background: color-mix(in srgb, var(--capa-surface-page) 72%, transparent);
+}
+.capa-home-ring {
+  border: 2px solid var(--capa-text);
+}
+.capa-home-band {
+  background: color-mix(in srgb, var(--capa-accent) 10%, transparent);
+}
+.capa-home-chip {
+  z-index: 1;
+  padding: 0 4px;
+  border: 1px solid var(--capa-border);
+  border-radius: 3px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: 400 12px/16px var(--capa-font-family-numeric);
+  white-space: nowrap;
+  transform: translate(-100%, -50%);
+}
+/* 이번 달 세로 띠(보드 답 home-frame 가) — 월 칸 전체 높이의 옅은 띠 + 손잡이 줄 바로 아래 3px 줄, 다시 세운 달 머리 줄에도 같은 칸 3px 줄.
+   색은 필요 단축 일정 「이번 주 띠」 꼴(중립 테두리색 비침 · 흐린 글자색 줄). 띠는 그림 위에 얹히므로 밑 글자를 흐리지 않게 섞어 칠한다
+   (밝음은 곱하기 — 어두운 글자는 그대로 · 어둠은 스크린 — 밝은 글자는 그대로).
+   칸 자리는 왼쪽 0 에서 가로 옮김(transform — MonthBand.tsx)으로 둔다. left 로 옮기면 인쇄 배치가 굴린 상자 안인데도 그 left 를 문서 폭에 넣어
+   쪽 전체를 줄여 찍는다(Chrome — 이번 달 칸이 뒤일수록 더 줄어듦). 바탕색이라 브라우저 인쇄 기본(배경 그래픽 끔)에서도 찍히게 한다. */
+.capa-home-month-canvas,
+.capa-home-head-strip {
+  position: relative;
+}
+.capa-home-month-band,
+.capa-home-month-head-line {
+  left: 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.capa-home-month-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--capa-border) 50%, transparent);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+:root[data-theme='dark'] .capa-home-month-band {
+  mix-blend-mode: screen;
+}
+.capa-home-month-band::before,
+.capa-home-month-head-line {
+  position: absolute;
+  top: 0;
+  height: 3px;
+  background: var(--capa-text-muted);
+  pointer-events: none;
+}
+.capa-home-month-band::before {
+  content: '';
+  left: 0;
+  right: 0;
+}
+/* 달 넘기기(보드 답 home-frame 다) — 손잡이 줄(높이 그대로) 오른쪽 끝에 18px 단추 셋을 줄 가운데로 얹는다(위아래로 삐져나옴). 손잡이 줄 안이라
+   판을 내리면 함께 붙고, 그 줄의 쌓임 안에서 손잡이 뒤에 그려 손잡이를 덮는다. */
+.capa-home-month-step {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  transform: translateY(-50%);
+}
+.capa-home-month-step-key {
+  flex: none;
+  width: 20px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--capa-border);
+  border-radius: 4px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: 400 11px/16px var(--capa-font-family);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.capa-home-month-step-key[data-now] {
+  flex: 1 1 auto;
+  width: auto;
+}
+.capa-home-month-step-key:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+.capa-home-month-step-key:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
+}
+.capa-home-month-step-key:disabled,
+.capa-home-month-step-key[aria-disabled='true'] {
+  color: var(--capa-text-muted);
+  cursor: default;
+  opacity: 0.55;
+}
+/* 인쇄 — 올림 · 따라 보기 판은 숨기고, 판정 끔 막(print="keep") · 이번 달 띠는 남긴다. 누르는 달 넘기기 단추도 숨긴다. */
+@media print {
+  .capa-home-layer[data-print='hide'],
+  .capa-home-month-step {
+    display: none;
+  }
+}

@@ -54,6 +54,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
+from datetime import date
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from urllib.parse import urlencode
 
@@ -125,6 +126,12 @@ TABLE_VIEWS: Final = (
     (TABLE_VIEW_PERCENT, "% 차이"),
 )
 TABLE_VIEW_PARAMS: Final = (("lob_view", "lob"), ("plan_view", "plan"))
+# 생산계획 LOB 그림 보기(hc-lob-da — 2026-12-13 HOME 차트 개선 보드 답 home-lob 다 + 메모) — 질의
+# `lob_chart` 값 · 단추 글. 「확보 현황」 은 지금 LOB 그대로, 「과부족」 은 막대를 확보율 − 100% 로
+# 100% 선 위 · 아래에 세운다(`home_touch.lob_gap`). 보는 꼴이지 계산 조건이 아니다.
+LOB_CHART_COVER: Final = "cover"
+LOB_CHART_GAP: Final = "gap"
+LOB_CHARTS: Final = ((LOB_CHART_COVER, "확보 현황"), (LOB_CHART_GAP, "과부족"))
 TABLE_VIEW_HEADING: Final = "차이 보기"
 # 계획 세부수량 거르기(개편 views-12 — 12-04 M6 (가) · one-side-rows (나)). 문턱 단위는 칸 글과
 # 같은 K.
@@ -160,6 +167,7 @@ class HomeQuery:
     changed_only: bool = False
     over_on: bool = False
     over_k: float = FILTER_K_DEFAULT
+    lob_chart: str = LOB_CHART_COVER
 
     def toggle(self, key: str) -> bool:
         return bool(self.toggles[key])
@@ -263,6 +271,9 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
         raise HomeQueryError(422, "bad_query", "k 칸은 0 이상 수여야 합니다.") from error
     if not (math.isfinite(over_k) and over_k >= 0):
         raise HomeQueryError(422, "bad_query", "k 칸은 0 이상 수여야 합니다.")
+    lob_chart = query.get("lob_chart") or LOB_CHART_COVER
+    if lob_chart not in {value for value, _label in LOB_CHARTS}:
+        raise HomeQueryError(422, "bad_query", "lob_chart 칸은 cover · gap 이어야 합니다.")
     return HomeQuery(
         toggles=toggles,
         basis=basis,
@@ -276,6 +287,7 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
         changed_only=flags["changed"],
         over_on=flags["over"],
         over_k=over_k,
+        lob_chart=lob_chart,
     )
 
 
@@ -1142,9 +1154,17 @@ FIGURE_BLOCKS: Final = (
 
 
 def build_figures(
-    source: calc_entry.CalcSource, done: HomeComputed, frames: Frames
+    source: calc_entry.CalcSource,
+    done: HomeComputed,
+    frames: Frames,
+    *,
+    today: date | None = None,
 ) -> dict[str, Any]:
-    """그림 여덟(+ 덤벨) — 지금 그림 함수를 테마 `mode` 로 못박고 부른다."""
+    """그림 여덟(+ 덤벨) — 지금 그림 함수를 테마 `mode` 로 못박고 부른다. 푼 그림 사전은 같은 테마
+    핀 안에서 카드 손질 차례 표대로 고치고 새 덩이를 덧붙인다(`home_touch`). `today` 는 요청의 업무
+    오늘(`_built` 가 질의로 읽음 — 비우면 요청 문맥의 업무 오늘)."""
+    from capa_simulation.api import home_touch
+    from capa_simulation.api.app import business_today
     from capa_simulation.api.figures import build_in_mode, figure_payload, home_cell_click
     from capa_simulation.components.home_figures import (
         build_bottleneck_detail_figures,
@@ -1152,13 +1172,21 @@ def build_figures(
         build_lob_summary_figures,
         build_plan_detail_figures,
     )
+    from capa_simulation.components.home_lob_figures import top5_bar_targets
     from capa_simulation.components.plan_comparison_dumbbell import plan_comparison_figure
     from capa_simulation.components.plotly_layout import hover_chart_config, static_chart_config
 
     mode = done.query.mode
     thresholds = done.thresholds
+    context = home_touch.TouchContext(
+        done=done,
+        frames=frames,
+        mode=mode,
+        today=business_today() if today is None else today,
+        label_width=HOME_LABEL_WIDTH_PX,
+    )
 
-    def build() -> dict[str, Any]:
+    def build() -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, dict[str, Any]]]:
         # B/N 단일 순위(같은 요청 칸 — 아래 표들이 다시 쓴다) 뒤가 지금 화면 셋째 자리 —
         # 「차트를 그리는 중」.
         frames.ranking()
@@ -1195,11 +1223,11 @@ def build_figures(
             row_sides=detail.row_sides,
             percent=detail.percent,
         )
-        dumbbell = (
-            plan_comparison_figure(detail.comparison_rows)
-            if detail.comparison_rows is not None
-            else None
-        )
+        # 덤벨 줄은 줄 단계에서 거른다(`detail.comparison_rows` 는 그대로 — 요약 엑셀이 같은 줄을
+        # 읽음). 모두 빠지면 빈 글 길(`DUMBBELL_SAME_TEXT`)이다.
+        rows, dropped = home_touch.comparison_rows(detail.comparison_rows)
+        context.notes["dumbbell.dropped"] = dropped
+        dumbbell = plan_comparison_figure(rows) if rows is not None and not rows.empty else None
         key_labels, key_months = build_key_process_heatmap_figures(
             securement_rate=done.securement_rate,
             key_processes=done.applied_key_processes,
@@ -1218,7 +1246,7 @@ def build_figures(
             year_total_labels=done.year_total_labels,
             past_month_labels=done.past_month_labels,
         )
-        return {
+        figures = {
             "lob.labels": lob_labels,
             "lob.months": lob_months,
             "plan_detail.labels": detail_labels,
@@ -1229,8 +1257,12 @@ def build_figures(
             "bottleneck.months": bottleneck_months,
             "dumbbell": dumbbell,
         }
+        # B/N Top 5 키보드 자리는 지금처럼 Figure 에서 센다(손질 전 그림).
+        top5_items = top5_bar_targets(lob_months)
+        specs = home_touch.apply_all(home_touch.specs_of(figures), context)
+        return specs, top5_items, home_touch.extras(specs, context)
 
-    built = build_in_mode(mode, build)
+    specs, top5_items, extra = build_in_mode(mode, build)
     # 지금 화면 넷째 자리(그림 뒤) — 「화면에 전달하는 중」.
     _stage(4)
     configs = {
@@ -1238,24 +1270,24 @@ def build_figures(
         "hover": hover_chart_config(),
         "lob": dict(LOB_MONTHS_CONFIG),
     }
-    from capa_simulation.components.home_lob_figures import top5_bar_targets
 
     out: dict[str, Any] = {}
     # B/N Top 5 막대마다 키보드 자리 · 이동 정보(화면이 막대 위에 단추를 얹어 Tab · Enter 로 연다).
-    out[f"{VIEW}/top5.keys"] = {"items": top5_bar_targets(built["lob.months"])}
+    out[f"{VIEW}/top5.keys"] = {"items": top5_items}
     click = home_cell_click()
     for name, config, clickable in FIGURE_BLOCKS:
         out[f"{VIEW}/{name}"] = figure_payload(
-            built[name], mode=mode, config=configs[config], click=click if clickable else None
+            specs[name], mode=mode, config=configs[config], click=click if clickable else None
         )
     # 「시나리오 비교 · 차이 큰 분류」 는 계획 세부수량 보기가 차이 · % 차이일 때만(개편 views-11).
     if done.applied_comparison_revision_id and applied_view(done, "plan") != TABLE_VIEW_VALUE:
-        if built["dumbbell"] is None:
+        if specs["dumbbell"] is None:
             out[f"{VIEW}/dumbbell.empty"] = {"items": [DUMBBELL_SAME_TEXT]}
         else:
             out[f"{VIEW}/dumbbell"] = figure_payload(
-                built["dumbbell"], mode=mode, config={"staticPlot": False}
+                specs["dumbbell"], mode=mode, config={"staticPlot": False}
             )
+    out.update(extra)
     return out
 
 
@@ -1685,24 +1717,34 @@ def alerts(source: calc_entry.CalcSource, done: HomeComputed) -> list[dict[str, 
 # 그림 안 머리는 붙일 수 없다).
 LOB_HEAD_LABEL: Final = "구분"
 LOB_HEAD_FONT_PX: Final = 21
+# 새 HOME 라벨 칸 폭(px — 2026-12-13 HOME 차트 개선 보드 답 home-frame 나). 그림 함수는 지금 앱
+# 상수 `home_dimensions.DASHBOARD_LABEL_COLUMN_WIDTH_PX`(260 — 공정 Capa 상세 · 제약 시뮬레이션 ·
+# 가용설비 GAP 도 같은 상수)로 짓고, 라벨 그림 넷의 260 기준 셈은 손질(`home_touch.fit_labels`)이 이
+# 폭으로 다시 한다.
+HOME_LABEL_WIDTH_PX: Final = 200
+# 새 HOME 구획 제목 띠(계획 세부수량 · 주요공정 · 상세 B/N — 라벨 칸 제목 줄과 월 칸 짝 빈 줄이 같은
+# 높이)의 위 · 아래 안쪽 여백(px — 2026-12-13 보드 답 home-frame 라). 띠 = 위 + 제목 글줄 + 아래 =
+# 40(지금 앱 `DASHBOARD_TITLE_BAND_PX` 58 = 구획 사이 24 + 글줄 + 제목→시트 10 은 그대로).
+HOME_BAND_PAD_PX: Final = (10, 6)
 
 
 # --------------------------------------------------------------------------- 덩이
 def layout() -> dict[str, Any]:
-    """두 칸 그림 틀 치수(`home_dimensions` · `tokens`) — 화면은 이 값으로 격자를 짓는다."""
+    """두 칸 그림 틀 치수(`home_dimensions` · `tokens` · 새 HOME 라벨 칸 · 제목 띠) — 화면은 이
+    값으로 격자를 짓는다. `band_pad` 는 구획 제목 띠의 위 · 아래 안쪽 여백이다(띠 = 위 + 글줄 +
+    아래)."""
     from capa_simulation.components.home_dimensions import (
-        DASHBOARD_LABEL_COLUMN_WIDTH_PX,
         DASHBOARD_PANEL_TITLE_GAP_PX,
-        DASHBOARD_TITLE_BAND_PX,
         DASHBOARD_TITLE_LINE_PX,
         LOB_TABLE_HEADER_HEIGHT_PX,
     )
     from capa_simulation.design import tokens
 
     return {
-        "label_width": DASHBOARD_LABEL_COLUMN_WIDTH_PX,
+        "label_width": HOME_LABEL_WIDTH_PX,
         "month_width": tokens.MONTH_COLUMN_WIDTH_PX,
-        "title_band": DASHBOARD_TITLE_BAND_PX,
+        "title_band": HOME_BAND_PAD_PX[0] + DASHBOARD_TITLE_LINE_PX + HOME_BAND_PAD_PX[1],
+        "band_pad": list(HOME_BAND_PAD_PX),
         "title_line": DASHBOARD_TITLE_LINE_PX,
         "scrollbar": tokens.SCROLLBAR_HEIGHT_PX,
         "panel_gap": DASHBOARD_PANEL_TITLE_GAP_PX,
@@ -1800,9 +1842,14 @@ def stopped_blocks(
 
 
 def blocks(
-    source: calc_entry.CalcSource, done: HomeComputed, *, with_figures: bool = True
+    source: calc_entry.CalcSource,
+    done: HomeComputed,
+    *,
+    with_figures: bool = True,
+    today: date | None = None,
 ) -> dict[str, Any]:
-    """화면 덩이(등록표 id → 자료). 서지 않는 덩이는 키를 두지 않는다(등록표 `contract.absent`)."""
+    """화면 덩이(등록표 id → 자료). 서지 않는 덩이는 키를 두지 않는다(등록표 `contract.absent`).
+    `today` 는 그림 손질이 읽는 요청의 업무 오늘(`build_figures`)."""
     database = source.database
     if done.error is not None:
         return stopped_blocks(
@@ -1878,7 +1925,7 @@ def blocks(
         }
     if with_figures:
         frames = Frames(source, done)
-        out.update(build_figures(source, done, frames))
+        out.update(build_figures(source, done, frames, today=today))
         if (
             done.query.filters_on
             and done.applied_comparison_revision_id
@@ -2388,10 +2435,15 @@ def _built(
     다음 회차에 다시 계산한다)."""
     from capa_simulation.api.app import _meta, _versions, envelope, refusal
     from capa_simulation.api.figures import FigureError
+    from capa_simulation.api.shortening_view import ViewRequestError, request_today
 
+    try:
+        today = request_today(request.query_params)
+    except ViewRequestError as error:
+        return refusal(error.status, error.code, error.message)
     done = compute(source, opened.selected, opened.q)
     try:
-        made = blocks(source, done)
+        made = blocks(source, done, today=today)
     except FigureError as error:
         return refusal(500, "figure_refused", f"그림을 브라우저 꼴로 싣지 못했습니다 — {error}")
     meta = {

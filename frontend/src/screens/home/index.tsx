@@ -21,7 +21,12 @@ import { Icon } from '../../ui/Icon.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { checkChip, homeSearch, homeViewKey, summaryHref, useHomeView, type ChipCheck, type HomeData, type HomeView } from './api.ts'
 import { useHomeStages } from './stages.ts'
-import { HomeBoard, ViewSwitch } from './HomeBoard.tsx'
+import { HomeBoard, ViewSwitch, type BoardFigures } from './HomeBoard.tsx'
+import { mergeSlots, type SlotContext } from './slots.tsx'
+import { slotsL0a } from './slotsL0a.tsx'
+import { slotsL1 } from './slotsL1.tsx'
+import { slotsL3 } from './slotsL3.tsx'
+import { useShareFocused, type ShareLegend } from './ShareFocus.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
 import { HomeConditionFields, HomeViewCard } from './HomeSidebar.tsx'
 import { HomeSettingsBox } from '../home_settings/index.tsx'
@@ -125,6 +130,7 @@ export default function Home() {
   const toggles = useHome((state) => state.toggles)
   const views = useHome((state) => state.views)
   const filters = useHome((state) => state.filters)
+  const lobChart = useHome((state) => state.lobChart)
   const basis = useHome((state) => state.basis)
   const preset = useHome((state) => state.preset)
   const include = useHome((state) => state.include)
@@ -132,7 +138,7 @@ export default function Home() {
   const comparison = useHome((state) => state.comparison)
   const openDialog = useHome((state) => state.openDialog)
   const source: Source = { revision, period }
-  const view: HomeView = { toggles, views, filters, basis, preset, include, seen, comparison, theme }
+  const view: HomeView = { toggles, views, filters, lobChart, basis, preset, include, seen, comparison, theme }
   const query = useHomeView(source, view, resolved)
   const data = query.data
   // 받는 동안 계산 단계를 머리 띠 단계 막대로(지금 HOME 진행 막대 — 개편 progress-stop).
@@ -153,6 +159,7 @@ export default function Home() {
       toggles: held.toggles,
       views: held.views,
       filters: held.filters,
+      lobChart: held.lobChart,
       basis: held.basis,
       preset: settled.preset ?? held.preset,
       include: settled.include ?? held.include,
@@ -192,6 +199,31 @@ export default function Home() {
   const top5Keys = block<{ items: Top5Key[] }>(data, 'top5.keys')?.items
   // 고른 보기는 이 탭의 값이 먼저다 — 잠긴 판(비교 시나리오 없음)은 서버가 「값」 으로 푼 값.
   const shownViews = tableViews?.locked ? { lob: tableViews.lob, plan: tableViews.plan } : views
+  // 제품 비중 범례 눌러 따라 보기(ShareFocus — 그 제품 도넛 조각만 색을 남긴 덩이, 풀면 받은 덩이 그대로).
+  const lobMonths = useShareFocused(figure('lob.months'), block<ShareLegend>(data, 'share.legend'))
+  const boardFigures: BoardFigures = {
+    lobLabels: figure('lob.labels'),
+    lobMonths,
+    planLabels: figure('plan_detail.labels'),
+    planMonths: figure('plan_detail.months'),
+    keyLabels: figure('key_process.labels'),
+    keyMonths: figure('key_process.months'),
+    bnLabels: figure('bottleneck.labels'),
+    bnMonths: figure('bottleneck.months'),
+  }
+  // 판 화면 자리(HOME 차트 개선 — 갈래 짓개는 제 파일만 채운다). 짓개는 아래 차례 메모보다 먼저 부른다 — 짓개에 넘긴 값을
+  // 메모 뒤에 건드리면 React Compiler 가 메모를 지키지 못한다.
+  const slotContext: SlotContext | undefined =
+    layout && axis
+      ? {
+          block: <T,>(name: string) => block<T>(data, name),
+          layout,
+          monthLabels: axis.month_labels,
+          figures: boardFigures,
+          home: homeStore,
+        }
+      : undefined
+  const boardSlots = slotContext && mergeSlots(slotsL0a(slotContext), slotsL1(slotContext), slotsL3(slotContext))
 
   // 칩 = 사이드바에서 그 리비전을 불러온 것과 같다(지금 칩 콜백 `_open_slot` 차례). 누르는 순간 서버가 그린 짝을 지금 짝과 다시
   // 견주고(낡은 칩 · 보관된 시나리오 · 새 공식버전 — 알림만), 미지정이면 「HOME 설정」 비교 · 주요 Case 탭(그 Case 칸 강조), 저장하지
@@ -295,16 +327,8 @@ export default function Home() {
                 }
               : undefined
           }
-          figures={{
-            lobLabels: figure('lob.labels'),
-            lobMonths: figure('lob.months'),
-            planLabels: figure('plan_detail.labels'),
-            planMonths: figure('plan_detail.months'),
-            keyLabels: figure('key_process.labels'),
-            keyMonths: figure('key_process.months'),
-            bnLabels: figure('bottleneck.labels'),
-            bnMonths: figure('bottleneck.months'),
-          }}
+          figures={boardFigures}
+          slots={boardSlots}
           sheet={sheet ? <SummarySheet href={summaryHref(source, view)} make={sheet.make} label={sheet.label} /> : null}
         />
       ) : null}

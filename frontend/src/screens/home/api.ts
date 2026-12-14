@@ -6,11 +6,13 @@ import { API_PREFIX, getJson } from '../../api/client.ts'
 import type { Source, ViewData } from '../../api/queries.ts'
 import { RECHECK_MS } from '../../api/queries.ts'
 import {
+  LOB_CHART_DEFAULT,
   PLAN_FILTER_DEFAULTS,
   TABLE_VIEW_DEFAULTS,
   type HomeResolved,
   type HomeState,
   type HomeToggleKey,
+  type LobChart,
   type PlanFilters,
   type TableViews,
 } from '../../state/home.ts'
@@ -31,6 +33,8 @@ export type HomeView = Pick<HomeState, 'toggles' | 'basis' | 'preset' | 'include
   views?: TableViews | undefined
   /** 계획 세부수량 거르기 — 비우면 끔. */
   filters?: PlanFilters | undefined
+  /** 「생산계획 LOB」 그림 보기 — 비우면 확보 현황(팝업 재료 질의처럼 그림이 상관없는 부름). */
+  lobChart?: LobChart | undefined
   theme: 'light' | 'dark'
 }
 
@@ -55,6 +59,8 @@ export function homeSearch(source: Source, view: HomeView): string {
   params.set('changed', filters.changed ? '1' : '0')
   params.set('over', filters.over ? '1' : '0')
   if (filters.over) params.set('k', String(filters.k))
+  // 「생산계획 LOB」 그림 보기(api/home_view.py lob_chart) — 과부족일 때만 싣는다(확보 현황 질의 글은 지금 그대로).
+  if (view.lobChart === 'gap') params.set('lob_chart', 'gap')
   if (view.basis) params.set('basis', view.basis)
   if (view.preset) params.set('preset', view.preset)
   if (view.include) params.set('include', JSON.stringify(view.include))
@@ -86,9 +92,10 @@ function viewKey(source: Source, view: HomeView): unknown[] {
   ]
 }
 
-/** 화면 값 묶음 질의 키 — 받은 답을 서버가 고친 보는 조건의 키에도 심을 때 같은 꼴로 짓는다. */
+/** 화면 값 묶음 질의 키 — 받은 답을 서버가 고친 보는 조건의 키에도 심을 때 같은 꼴로 짓는다. 그림 보기(lobChart)는 이 묶음만
+ *  싣는다(팝업 재료 질의는 그림과 상관없다). */
 export function homeViewKey(source: Source, view: HomeView): unknown[] {
-  return ['home', 'view', ...viewKey(source, view)]
+  return ['home', 'view', ...viewKey(source, view), view.lobChart ?? LOB_CHART_DEFAULT]
 }
 
 export function useHomeView(source: Source, view: HomeView, enabled: boolean) {
@@ -125,9 +132,10 @@ export function useKeyProcessPresets(source: Source, view: HomeView, opened: num
   })
 }
 
-/** 요약 엑셀 주소 — 서버가 누를 때 짓는다(밝은 테마로 못박음). */
+/** 요약 엑셀 주소 — 서버가 누를 때 짓는다(밝은 테마로 못박음). 엑셀은 그림 보기(lobChart)와 상관없어 싣지 않는다 — 보기를 바꿔도 지은
+ *  「요약 엑셀」 이 「만들기」 로 돌아가지 않게. */
 export function summaryHref(source: Source, view: HomeView): string {
-  return `${API_PREFIX}/views/home/summary.xlsx${homeSearch(source, { ...view, theme: 'light' })}`
+  return `${API_PREFIX}/views/home/summary.xlsx${homeSearch(source, { ...view, lobChart: undefined, theme: 'light' })}`
 }
 
 /** 칩 누름 확인 답(api/home_chips.py) — load 면 사이드바 불러오기와 같은 확인을 지난 리비전 · 프리셋 조회기간 · 성공 글(FL-01). */
