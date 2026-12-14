@@ -1,0 +1,278 @@
+# Purpose: 텃밭마을 순수 규칙(밭 · 집 부호 · 놓기 · 자라기)과 presence 예산 최악 표본을 벡터로 본다.
+
+"""게임 문서의 순수 규칙(`frontend/village/rules/*.js` — DOM · 캔버스 · 다리 0)을 node 에서
+ES 모듈로 들여 벡터와 견준다.
+
+벡터는 `tests/fixtures/community/*.json` 한 곳에 둔다 — 허브(파이썬)도 같은 파일을 읽을 수 있게 꼴은
+글 · 수 · 목록 · 사전뿐이다. 값은 지금 코드로 돌려 얻은 것이라 동작이 바뀌면 여기서 빨강이 된다
+(고친 동작이 맞으면 벡터를 다시 짓는다). 손으로 셀 수 있는 닻 — 빈 밭 부호는 `A` 168자, 밭 부호는
+84칸 × 2 = 168자, 가구 60개 집 부호는 2 + 60 × 4 = 242자 — 은 따로 본다.
+
+- **밭**(`village_farm.json`): 칸 비트 · 밭 부호 · 받은 부호 거름 · 하루 자라기.
+- **집**(`village_house.json`): 집 부호 · 받은 부호 거름(꼴이 틀리면 통째로, 규칙에 안 맞는 가구만
+  뺌) · 놓기 판정 · 다시 맞추기 · 누른 칸의 가구 · 부딪힘 칸.
+- **presence 예산**(`presence_budget.json`): 게임 셈(`net.js` 의 `presBytes` — ASCII 밖 UTF-16
+  단위를 6바이트로 침)이 허브 셈(UTF-8 바이트)보다 작지 않은지와 최악 표본 둘. `reach` 는 화면으로
+  닿는 가장 큰 꼴이라 허브 한도 4096 에서 허브가 찍을 몫 · 여유를 뺀 게임 몫(`budget.game`) 안이어야
+  하고, `cap` 은 게임 자체 상한(장면 열쇠 66자 · 글 다듬기 80 코드 포인트 · 안전 정수)만 남긴 꼴이라
+  허브 한도 안이면 된다 — 넘으면 게임이 말을 덜어 내거나 보내지 않는다. 이름은 presence 에 없다
+  (허브가 확인한 아이디를 따로 찍는다).
+
+`presBytes` 는 통로(`net.js`)가 다리 · 그리기를 들여 node 에서 모듈째 들일 수 없으므로 함수 한 줄만
+떼어 돌린다.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from js_runner import run_js_json
+
+from capa_simulation.api.community_rules import MAX_PRESENCE_BYTES, presence_bytes
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+GAME_DIR = PROJECT_ROOT / "frontend" / "village"
+RULES = GAME_DIR / "rules"
+NET = GAME_DIR / "net.js"
+VECTORS = Path(__file__).resolve().parent / "fixtures" / "community"
+_PRES_BYTES = re.compile(r"^function presBytes\(p\) \{.*\}$", re.MULTILINE)
+# 순수 규칙이 들여도 되는 곳 — 바탕 · 팔레트 · 다른 규칙(잎끼리)뿐
+_LEAF_IMPORT = re.compile(r"^import .* from '(\.\./base\.js|\.\./palette\.js|\./[a-z]+\.js)';$")
+
+_RUNNER = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+let PRES_MAX;
+__PRES_BYTES__
+async function main() {
+  for (const url of input.every) await import(url);
+  const farm = await import(input.urls.farm);
+  const house = await import(input.urls.house);
+  const look = await import(input.urls.look);
+  const text = await import(input.urls.text);
+  ({ PRES_MAX } = await import(input.urls.base));
+  const F = input.farm, H = input.house, P = input.budget;
+  const tiles = (cells) => {
+    const t = new Array(farm.FN).fill(0);
+    for (const [i, v] of cells) t[i] = v;
+    return t;
+  };
+  const cells = (t) => (t === null ? null : t.flatMap((v, i) => (v ? [[i, v]] : [])));
+  const items = (rows) => rows.map(([t, x, y, r]) => ({ t, x, y, r }));
+  const rows = (list) => list.map((it) => [it.t, it.x, it.y, it.r]);
+  const home = (h) => ({ w: h.w, f: h.f, items: items(h.items) });
+  const plain = (h) => (h === null ? null : { w: h.w, f: h.f, items: rows(h.items) });
+  const named = (h) => home(typeof h === 'string' ? H.houses[h] : h);
+  const omit = (p, keys) =>
+    Object.fromEntries(Object.entries(p).filter(([k]) => !keys.includes(k)));
+  const cyclic = {};
+  cyclic.self = cyclic;
+  return {
+    limits: {
+      FW: farm.FW, FH: farm.FH, FN: farm.FN, days: farm.CROPS.map((c) => c.days), PRES_MAX,
+      HOUSE_MAX: house.HOUSE_MAX, walls: house.WALLS.length, floors: house.FLOORS.length,
+      furniture: house.FURN.map((f) => [f.id, f.w, f.h, f.layer]),
+    },
+    tile: F.tile.map((c) => {
+      const v = farm.mkTile(c.till, c.wet, c.crop, c.stage);
+      return {
+        v, till: farm.tTill(v), wet: farm.tWet(v), crop: farm.tCrop(v),
+        stage: farm.tStage(v), ripe: farm.ripe(v),
+      };
+    }),
+    farm_encode: F.encode.map((c) => farm.encFarm(tiles(c.cells))),
+    farm_decode: F.decode.map((c) => cells(farm.decFarm(c.code))),
+    grow: F.grow.map((c) => {
+      const t = tiles(c.cells);
+      const grown = farm.growDay(t, c.rainy);
+      return { grown, cells: cells(t) };
+    }),
+    house_encode: H.encode.map((c) => house.encHouse(home(c.house))),
+    house_decode: H.decode.map((c) => plain(house.decHouse(c.code))),
+    place: H.place.map((c) => {
+      const h = named(c.house);
+      const skip = c.skip === null ? undefined : h.items[c.skip];
+      return house.canPlace(h, c.id, c.x, c.y, skip, c.pbox === null ? undefined : c.pbox);
+    }),
+    settle: H.settle.map((c) => {
+      const dropped = [];
+      const kept = house.settleItems(items(c.items), (it) => dropped.push(it));
+      return { kept: rows(kept), dropped: rows(dropped) };
+    }),
+    item_at: H.item_at.map((c) => {
+      const h = named(c.house);
+      const it = house.itemAt(h, c.x, c.y);
+      return it === null ? null : h.items.indexOf(it);
+    }),
+    solid: H.solid.map((c) => [...house.houseSolid(named(c.house))].sort((a, b) => a - b)),
+    measure: P.measure.map((c) => presBytes(c.value)),
+    unmeasurable: presBytes(cyclic),
+    samples: P.samples.map((c) => {
+      const p = c.presence, total = presBytes(p);
+      const less = (key) => total - presBytes(omit(p, [key]));
+      const say = less('sy'), farmB = less('fa'), houseB = less('ho');
+      const settled = house.decHouse(p.ho);
+      return {
+        bytes: { total, say, farm: farmB, house: houseB, base: total - say - farmB - houseB },
+        farm_code: farm.encFarm(new Array(farm.FN).fill(P.farm_fill)),
+        farm_ok: farm.decFarm(p.fa) !== null,
+        house_code: house.encHouse(home(P.full_house)),
+        house_kept: settled === null ? -1 : settled.items.length,
+        look_ok: look.validLook(p.lk),
+        says: p.sy.map((s) => ({
+          kept: text.cleanText(s.m, 80).trim() === s.m, units: s.m.length,
+        })),
+      };
+    }),
+  };
+}
+main().then(
+  (out) => process.stdout.write(JSON.stringify(out)),
+  (e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); },
+);
+"""
+
+
+def _read(name: str) -> dict[str, Any]:
+    data = json.loads((VECTORS / name).read_text(encoding="utf-8"))
+    assert isinstance(data, dict), name
+    return data
+
+
+FARM = _read("village_farm.json")
+HOUSE = _read("village_house.json")
+BUDGET = _read("presence_budget.json")
+
+
+def _pres_bytes_source() -> str:
+    match = _PRES_BYTES.search(NET.read_text(encoding="utf-8"))
+    assert match, "net.js 에 한 줄짜리 presBytes 가 없음 — 옮겼으면 이 시험이 그곳을 들이게 고친다"
+    return match.group(0)
+
+
+@pytest.fixture(scope="module")
+def ran() -> dict[str, Any]:
+    """node 한 번으로 모든 벡터를 지금 규칙에 돌린 값."""
+    urls = {name: (RULES / f"{name}.js").as_uri() for name in ("farm", "house", "look", "text")}
+    urls["base"] = (GAME_DIR / "base.js").as_uri()
+    stdin = {
+        "urls": urls,
+        "every": [path.as_uri() for path in sorted(RULES.glob("*.js"))],
+        "farm": FARM,
+        "house": HOUSE,
+        "budget": BUDGET,
+    }
+    script = _RUNNER.replace("__PRES_BYTES__", _pres_bytes_source())
+    got = run_js_json(script, what="village rules", stdin=json.dumps(stdin, ensure_ascii=False))
+    assert isinstance(got, dict)
+    return got
+
+
+def _differ(cases: list[dict[str, Any]], got: list[Any]) -> str:
+    """기대와 다른 벡터를 `why` 와 함께 한 줄씩."""
+    assert len(got) == len(cases)
+    return "\n".join(
+        f"{case['why']}: 기대 {case['want']!r} · 실제 {value!r}"
+        for case, value in zip(cases, got, strict=True)
+        if value != case["want"]
+    )
+
+
+def test_rules_import_only_leaves() -> None:
+    """규칙 모듈은 바탕 · 팔레트 · 다른 규칙만 들인다 — 상태 · 그리기 · 다리를 들이면 node 로
+    못 잰다."""
+    found = [
+        f"{path.name}: {line}"
+        for path in sorted(RULES.glob("*.js"))
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.startswith("import ") and not _LEAF_IMPORT.match(line)
+    ]
+    assert not found, "규칙 밖을 들이는 줄:\n" + "\n".join(found)
+
+
+def test_the_vectors_see_the_same_limits(ran: dict[str, Any]) -> None:
+    """부호 길이가 기대는 상수 — 밭 칸 수 · 작물 날 수 · 가구 표 · 가구 상한 · presence 한도."""
+    limits = ran["limits"]
+    assert {key: limits[key] for key in FARM["limits"]} == FARM["limits"]
+    assert {key: limits[key] for key in HOUSE["limits"]} == HOUSE["limits"]
+    assert limits["PRES_MAX"] == BUDGET["budget"]["limit"] == MAX_PRESENCE_BYTES
+
+
+def test_farm_tiles_pack_and_unpack(ran: dict[str, Any]) -> None:
+    assert not _differ(FARM["tile"], ran["tile"])
+
+
+def test_farm_code(ran: dict[str, Any]) -> None:
+    assert not _differ(FARM["encode"], ran["farm_encode"])
+    cells = FARM["limits"]["FN"]
+    assert FARM["limits"]["FW"] * FARM["limits"]["FH"] == cells == 84
+    assert FARM["encode"][0]["cells"] == [] and FARM["encode"][0]["want"] == "A" * 168
+    assert all(len(case["want"]) == 2 * cells for case in FARM["encode"])
+
+
+def test_farm_code_from_others_is_checked(ran: dict[str, Any]) -> None:
+    """받은 밭 부호 — 길이 · B64 밖 글자 · 127 넘는 값 · 날 수를 넘는 단계는 통째로 버린다."""
+    assert not _differ(FARM["decode"], ran["farm_decode"])
+    assert any(case["want"] is None for case in FARM["decode"])
+
+
+def test_farm_grows_one_day(ran: dict[str, Any]) -> None:
+    assert not _differ(FARM["grow"], ran["grow"])
+
+
+def test_house_code(ran: dict[str, Any]) -> None:
+    assert not _differ(HOUSE["encode"], ran["house_encode"])
+    full = HOUSE["encode"][-1]
+    assert len(full["house"]["items"]) == HOUSE["limits"]["HOUSE_MAX"] == 60
+    assert len(full["want"]) == 2 + 4 * 60 == 242
+
+
+def test_house_code_from_others_is_checked(ran: dict[str, Any]) -> None:
+    """받은 집 부호 — 꼴이 틀리면 통째로 버리고, 꼴이 맞으면 규칙에 안 맞는 가구만 뺀다."""
+    assert not _differ(HOUSE["decode"], ran["house_decode"])
+
+
+def test_house_placing(ran: dict[str, Any]) -> None:
+    """놓기 판정 — 방 안 · 같은 층 겹침 · 문 앞 · 서 있는 사람 칸 · 자기 자신 빼기 · 모르는 id."""
+    assert not _differ(HOUSE["place"], ran["place"])
+
+
+def test_house_settles_in_order(ran: dict[str, Any]) -> None:
+    assert not _differ(HOUSE["settle"], ran["settle"])
+
+
+def test_house_item_at_and_solid_cells(ran: dict[str, Any]) -> None:
+    assert not _differ(HOUSE["item_at"], ran["item_at"])
+    assert not _differ(HOUSE["solid"], ran["solid"])
+
+
+def test_the_game_never_counts_fewer_bytes_than_the_hub(ran: dict[str, Any]) -> None:
+    """게임 셈은 허브가 재는 UTF-8 바이트보다 작지 않다 — 작으면 허브가 고침을 말없이 버린다."""
+    assert not _differ(BUDGET["measure"], ran["measure"])
+    for case, game in zip(BUDGET["measure"], ran["measure"], strict=True):
+        assert presence_bytes(case["value"]) <= game, case["why"]
+    assert ran["unmeasurable"] == MAX_PRESENCE_BYTES + 1
+
+
+@pytest.mark.parametrize("sample", BUDGET["samples"], ids=lambda sample: str(sample["name"]))
+def test_the_worst_presence_fits_the_budget(ran: dict[str, Any], sample: dict[str, Any]) -> None:
+    got = ran["samples"][BUDGET["samples"].index(sample)]
+    presence = sample["presence"]
+    budget = BUDGET["budget"]
+
+    # 표본이 지어낸 글이 아니라 게임이 실제로 내는 꼴인지 — 밭 · 집 부호 · 모습 · 말
+    assert presence["fa"] == got["farm_code"] and got["farm_ok"]
+    assert presence["ho"] == got["house_code"]
+    assert got["house_kept"] == HOUSE["limits"]["HOUSE_MAX"]
+    assert got["look_ok"]
+    assert all(say["kept"] for say in got["says"])
+    if sample["name"] == "reach":
+        assert all(say["units"] <= 80 for say in got["says"]), "말 칸 maxlength 80 을 넘는 말"
+
+    assert got["bytes"] == sample["want"]
+    assert presence_bytes(presence) <= got["bytes"]["total"] <= budget["limit"]
+    if sample["name"] == "reach":
+        assert got["bytes"]["total"] <= budget["game"] <= budget["limit"] - budget["hub"]
