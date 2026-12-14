@@ -298,7 +298,8 @@ def test_the_changed_cell_line_reads_its_own_name_and_meets_three_to_one() -> No
                 assert ratio >= 3.0, f"{name} {theme} {surface}: {ratio:.2f}"
 
 
-# 보드 MA-NUM · MA-MARGIN 이 테마 층에서 잇는 치수 — 지금 화면 이름 → 바탕 토큰(표지를 걷으면 틀 값 그대로).
+# 보드 MA-NUM · MA-MARGIN 이 테마 층에서 잇는 치수 — 지금 화면 이름 → 바탕 토큰.
+# 표지를 걷으면 틀 값 그대로다.
 _BOARD_BRIDGES = {
     "--shell-sidebar-width": "var(--t-sidebar-w)",
     "--shell-gutter": "var(--t-sidebar-pad-x)",
@@ -339,7 +340,8 @@ _BOARD_BASE = {
     "--t-dialog-w-full": "95vw",
     "--t-dialog-pad": "14px",
 }
-# 밀도마다 — 덩이 사이 촘촘 8 · 덜 12, 상자 안 12 · 16, 단추 높이 · 팝업 안쪽(사용자 값 14)은 두 밀도 같은 값.
+# 밀도마다 — 덩이 사이 촘촘 8 · 덜 12, 상자 안 12 · 16.
+# 단추 높이 · 팝업 안쪽(사용자 값 14)은 두 밀도 같은 값.
 _BOARD_DENSITY = {
     "work": {"--t-gap-block": "8px", "--t-pad-box": "12px"},
     "view": {"--t-gap-block": "12px", "--t-pad-box": "16px"},
@@ -374,10 +376,11 @@ def test_density_marked_boxes_reread_the_density_names() -> None:
     뿌리에서 풀린 값(촘촘)이 보는 화면 칸에 물려 내려오지 않게. 문서 뿌리는 촘촘 표지를 단다.
     """
     body = re.sub(r"/\*[\s\S]*?\*/", "", SKIN.read_text(encoding="utf-8"))
+    marked = [":where(:root[data-kit-theme='ix']) [data-density]"]
     reread = {
         name: value.strip()
         for head, decls in _RULE.findall(body)
-        if [part.strip() for part in _top_level(head)] == [":where(:root[data-kit-theme='ix']) [data-density]"]
+        if [part.strip() for part in _top_level(head)] == marked
         for name, value in re.findall(r"(--[A-Za-z0-9-]+)\s*:\s*([^;]+);", decls)
     }
     assert reread == {
