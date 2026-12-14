@@ -17,15 +17,29 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # 파일 → 글자 수 상한(str 길이 — 바이트가 아니다). 대상은 늘 읽는 문서 — 진입점 · 색인 · 규칙 장
 # · 파일 서술 ·
-# 열린 일 · 규칙집 · README 다. 기록(`docs/records/`)과 런북은 뺀다.
+# 열린 일 · 규칙집 · README · 공통 부품 규격(머리 · 갈래 하위 문서 — 상한은 저마다 첫 판 크기)이다.
+# 기록(`docs/records/`)과 런북은 뺀다.
 BUDGETS: dict[str, int] = {
-    "AGENTS.md": 4_210,
+    "AGENTS.md": 4_249,
     "CLAUDE.md": 4_971,
     "README.md": 65_986,
-    "docs/TODO.md": 209_105,
-    "docs/design_principles.md": 16_032,
-    "docs/design_rules.md": 186_603,
-    "docs/react/kit.md": 8_500,
+    "docs/TODO.md": 199_742,
+    "docs/design_principles.md": 16_063,
+    "docs/design_rules.md": 189_836,
+    "docs/react/kit.md": 4_232,
+    "docs/react/kit/k01-dialog.md": 1_625,
+    "docs/react/kit/k02-edit-grid.md": 868,
+    "docs/react/kit/k03-data-table.md": 416,
+    "docs/react/kit/k04-figure-frame.md": 555,
+    "docs/react/kit/k05-button.md": 741,
+    "docs/react/kit/k06-fields.md": 432,
+    "docs/react/kit/k07-tabs.md": 281,
+    "docs/react/kit/k08-side-pane.md": 164,
+    "docs/react/kit/k09-state-box.md": 276,
+    "docs/react/kit/k10-kpi-card.md": 164,
+    "docs/react/kit/k11-expander.md": 137,
+    "docs/react/kit/k12-popover-menu.md": 240,
+    "docs/react/kit/k13-chip-badge.md": 231,
     "docs/reference/files/app-and-ui.md": 207_865,
     "docs/reference/files/components.md": 278_556,
     "docs/reference/files/input-and-state.md": 62_917,
@@ -85,10 +99,10 @@ def test_every_budgeted_document_exists() -> None:
 def test_every_rules_and_reference_file_has_a_budget() -> None:
     files = sorted(
         p.relative_to(ROOT).as_posix()
-        for folder in ("docs/rules", "docs/reference/files")
+        for folder in ("docs/rules", "docs/reference/files", "docs/react/kit")
         for p in (ROOT / folder).glob("*.md")
     )
-    assert files, "규칙 · 파일 서술 문서를 하나도 찾지 못했다"
+    assert files, "규칙 · 파일 서술 · 공통 부품 갈래 문서를 하나도 찾지 못했다"
     missing = [path for path in files if path not in BUDGETS]
     assert not missing, f"상한이 없는 문서 — 새 파일이면 지금 크기로 상한을 더한다: {missing}"
 

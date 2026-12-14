@@ -4479,7 +4479,8 @@ def test_the_composition_board_joins_the_rules_in_v1_59() -> None:
     values = _chapter(document, 4)
     for name in ("간격 계단", "화면 성격별 여백", "단추 높이 세 단계"):
         row = next(line for line in values.splitlines() if line.startswith(f"| {name} |"))
-        assert "검수 전" in row, row
+        # 「검수 전」 은 v1.61 이 아침 확인 보드 MA-NUM 으로 걷었다(그 시험이 봄) — 받침만 남음.
+        assert "S1-" in row, row
     reference = _chapter(document, 7)
     overturned = reference[reference.index("\n### 7-1. ") : reference.index("\n### 7-2. ")]
     assert "S1-C2 (다)(권장 (나) 가 아닌 답)" in overturned
@@ -4545,11 +4546,10 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     UI-CON-09 · 구획 차례 예외 UI-TXT-03) · 4장 방향 값 줄(iX — D1-DIR)과 새 값 줄 셋. 「아님」
     인 G-15 의 앞 글은 7-3 에 남고 고쳐 쓴 글이 규칙이 된다. 6-51 은 카드마다 한 줄 · VOC 메모
     원문 · 「이 판이 답 밖에서 정한 것」 을 갖는다. 판 머리 · 8장 판 기록이 함께 선다(판 머리는
-    v1.59 시험에서 옮김). 고쳐 쓴 마디는 그 문장에만 있는 낱말로 보고, UI-LAY-13 범위 칸은 있는
-    화면에 D3-Q5 로 고른 곳만 걸며, 원칙 문서 P-14 는 D0-WHEN (나) 의 목업 맞음 묶음을 갖는다."""
+    v1.59 시험에서 옮김 — v1.61 시험으로 다시 옮김). 고쳐 쓴 마디는 그 문장에만 있는 낱말로
+    보고, UI-LAY-13 범위 칸은 있는 화면에 D3-Q5 로 고른 곳만 걸며, 원칙 문서 P-14 는 D0-WHEN (나)
+    의 목업 맞음 묶음을 갖는다."""
     document = _text()
-    head = document.split("\n## 1. ")[0]
-    assert "판 v1.60" in head and "마지막 갱신일: 2026-12-13" in head
     rules = {rule.id: rule for rule in _rules()}
     for rule_id in ("UI-DAT-13", "UI-NAV-05"):
         rule = rules[rule_id]
@@ -4562,7 +4562,7 @@ def test_the_direction_board_joins_the_rules_in_v1_60() -> None:
     assert "같은 달에 선다" in rules["UI-DAT-13"].text
     nav05 = rules["UI-NAV-05"]
     assert "D3-Q4 (가)" in nav05.fields["근거"][0] and "static · home" in nav05.fields["근거"][0]
-    assert "차례는 접을 수 있고 접힘은 이 브라우저가 기억한다" in nav05.text
+    assert "이 브라우저가 기억한다" in nav05.text
     assert "UI-NAV-05" in rules["UI-TXT-03"].fields["예외"][0]
     lay14 = rules["UI-LAY-14"]
     assert "그 보드 답 뒤에" not in lay14.text and "한 그릇" in lay14.text
@@ -4676,3 +4676,165 @@ def test_the_eighteen_new_screen_lines_join_the_rules_in_v1_60() -> None:
     v160 = history[history.index("- **v1.60 — 2026-12-13.**") :]
     for phrase in ("H-LINES ① 가", "183,670 → ", "11,166", "test_the_eighteen_new_screen_lines"):
         assert phrase in v160, phrase
+
+
+# 2026-12-14 아침 확인 보드(6-52)의 카드 — 카드마다 한 줄(맨 위 「밤사이 제가 정한 것」 은 M-DEC).
+V161_BOARD_CARDS = (
+    "MA-IX",
+    "MA-NUM",
+    "MA-MARGIN",
+    "MA-WORDS",
+    "MA-FIT",
+    "MA-RAIL",
+    "MA-POP",
+    "MB-VOC",
+    "MB-RSVAL",
+    "MB-PCD",
+    "MB-ADMIN",
+    "MB-RESET",
+    "MB-ALERT",
+    "MB-JUDGE",
+    "MB-CHART1",
+    "MB-CHART2",
+    "MB-CHART3",
+    "MB-KEYS",
+    "MB-LIMIT",
+    "M-DEC",
+)
+
+
+def test_the_morning_board_joins_the_rules_in_v1_61() -> None:
+    """v1.61 — 아침 확인 보드(2026-12-14 — 6-52)의 답이 규칙 글로 든다(보드 MB-LIMIT ② 가 — 넣는
+    만큼 크기 상한을 올림). 고쳐 쓴 규칙 셋(머리 띠 목록 VOC UI-LAY-05 · 차례 처음 접힘
+    UI-NAV-05 · 새 화면 판정 색 UI-DAT-03 — MUST 라 「되도록」), 4장 iX 수치 여섯 줄은 「검수 전」
+    을 걷고 권하는 값(MA-NUM), 새 줄 「좌우 여백」(MA-MARGIN) · 「구획 차례 폭」 처음 접힘(MA-RAIL),
+    원칙 문서 N-5 의 필터 · 입력(MB-RESET). 6-52 는 카드마다 한 줄 · 「이 판이 답 밖에서 정한
+    것」 을 갖고, 판 머리 · 8장 판 기록이 함께 선다(판 머리는 v1.60 시험에서 옮김)."""
+    document = _text()
+    head = document.split("\n## 1. ")[0]
+    assert "판 v1.61" in head and "마지막 갱신일: 2026-12-14" in head
+    rules = {rule.id: rule for rule in _rules()}
+    lay05 = rules["UI-LAY-05"]
+    assert "변경 칩 · VOC · 「공지」 칩 · Guide" in lay05.text
+    assert "React 판 「VOC」 단추" in lay05.text and "MB-VOC 나" in lay05.fields["근거"][0]
+    nav05 = rules["UI-NAV-05"]
+    assert "차례는 처음엔 접힌 채 서고, 펴거나 접은 것은 이 브라우저가 기억한다" in nav05.text
+    assert "MA-RAIL" in nav05.fields["근거"][0]
+    dat03 = rules["UI-DAT-03"]
+    assert _level_and_state(dat03) == ("MUST", "확정")
+    assert "되도록 새 화면 판정 색" in dat03.text and "어둠만 iX 상태색" in dat03.text
+    assert (
+        "네모만 판정 색 · 글은 본문 색" in dat03.text and "위험 단추는 판정 색과 따로" in dat03.text
+    )
+    # MB-JUDGE ④ 는 KPI 칸 답이라 KPI 칸에만 건다(4.5:1 에 못 미치는 모든 칸으로 넓히지 않음).
+    assert "KPI 칸 판정은 네모만" in dat03.text and "4.5:1 에 못 미치는 칸" not in dat03.text
+    assert "MB-JUDGE" in dat03.fields["근거"][0]
+    # 그 값을 맡은 규칙의 근거 · 지금 값 칸도 같은 답을 든다(4장 줄만이 아니라).
+    lay09 = rules["UI-LAY-09"].fields["근거"][0]
+    assert "MA-NUM ③ 가" in lay09 and "이라 제안 값" not in lay09
+    con06 = rules["UI-CON-06"]
+    assert "MA-NUM ① 가 · MA-MARGIN" in con06.fields["근거"][0]
+    assert "「좌우 여백」" in con06.fields["지금 값"][0]
+    assert "MA-NUM ② 가" in rules["UI-CON-07"].fields["근거"][0]
+    values = _chapter(document, 4)
+    rows = {line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")}
+    for name in (
+        "간격 계단",
+        "화면 성격별 여백",
+        "단추 높이 세 단계",
+        "옆 패널 폭 상한",
+        "팝업 폭",
+    ):
+        assert "MA-NUM" in rows[name] and "검수 전" not in rows[name], name
+    assert "작업 줄 8 은 아침 확인 보드 MA-NUM ① 가" in rows["작업 줄 단추 사이"]
+    # 머리 띠 목록의 VOC 자리(UI-LAY-05)가 그 차례를 적는 4장 두 줄에도 선다.
+    assert "React 판은 변경 칩과 이 칩 사이에 VOC" in rows["「공지」 칩"]
+    assert "React 판은 변경 칩과 「공지」 칩 사이에 VOC" in rows["「정본 아님」 표지"]
+    assert "본문의 50%(760 까지" in rows["옆 패널 폭 상한"]
+    assert "안쪽 여백 위 8 · 좌우 12 · 아래 16" in rows["옆 패널 폭 상한"]
+    assert "480 · 720 · 1120, 아주 큰 것은 창 폭 95%" in rows["팝업 폭"]
+    # 그 줄을 가리키는 UI-CON-04 도 셋 + 아주 큰 것(「세 폭」 이 아님).
+    con04 = rules["UI-CON-04"].text
+    assert "공용 폭 단계(4장 「팝업 폭」 — 셋과 아주 큰 것)" in con04 and "공용 세 폭" not in con04
+    assert "최소 폭 80 은 확인창 짝 단추만" in rows["단추 높이 세 단계"]
+    margin = rows["좌우 여백"]
+    assert "사이드바 폭 272 · 사이드바 안 좌우 여백 14 · 본문 좌우 여백 12" in margin
+    assert "MA-MARGIN" in margin and "UI-CON-06" in margin
+    rail = rows["구획 차례 폭"]
+    assert "처음엔 접힘" in rail and "MA-RAIL" in rail and "검수 전" not in rail
+    principle_text = (PROJECT_ROOT / "docs" / "design_principles.md").read_text(encoding="utf-8")
+    words = next(line for line in principle_text.splitlines() if line.startswith("| N-5 |"))
+    assert "기준선 · 필터 · 입력처럼 얹은 것을 걷으면 「지우기」" in words
+    assert "6-50 ~ 6-52 가 정본이다" in principle_text
+    board = _logged_board(52)
+    for card in V161_BOARD_CARDS:
+        assert f"\n- {card} · " in board, card
+    assert "이 판이 답 밖에서 정한 것" in board
+    history = _chapter(document, 8)
+    v161 = history[history.index("- **v1.61 — 2026-12-14.**") :]
+    for phrase in (
+        "186,603 → 187,604",
+        "16,032 → 16,063",
+        "test_the_morning_board_joins_the_rules_in_v1_61",
+    ):
+        assert phrase in v161, phrase
+
+
+# 아침 확인 보드 MB-LIMIT ② 가 로 v1.61 에 든 짓는 갈래 규칙 줄 — 규칙 → 그 문장에만 있는
+# 낱말(고치기 전 규칙 글에는 없음 — 문장을 지우거나 되돌리면 빨강).
+V161_LANE_LINES = {
+    "UI-CON-05": "React 판 HOME 구획 제목 띠는 40px(위 10 · 아래 6)",
+    "UI-DAT-06": "React 판 HOME 계획 세부수량은 계획 없음 · 0 모두 「–」",
+    "UI-LAY-09": "덧 표(공통 대장 같은)도 칸에는 「… n건」 한 줄만",
+    "UI-DAT-13": "붙은 머리 줄 · 손잡이 밑으로 초점 · 찾은 칸이 숨지 않게",
+    "UI-PRF-03": "되도록 새 화면의 붙는 가로 손잡이 위 세로 휠은 페이지로",
+    "UI-NAV-05": "머리가 붙는 구획이면 붙는 선에 틈 없이 데려간다",
+    "UI-DAT-03": "React 판 HOME 「Capa LOB 현황」 범례 칩은 경고 · 부족의 계산 달 수만",
+}
+
+
+def test_the_lane_rule_lines_join_the_rules_in_v1_61() -> None:
+    """v1.61 — HOME 차트 · 작업 면 · Admin 갈래가 짓다가 결정 기록에만 적어 둔 규칙 줄이 아침 확인
+    보드 MB-LIMIT ② 가(넣는 만큼)로 맞는 규칙 · 4장 줄에 든다. 규칙마다 그 문장의 낱말이 있고,
+    MUST 인 UI-PRF-03 에는 「되도록」 이 붙는다. 4장 새 줄 둘(HOME 제목 띠 · Admin 좁은 제목
+    줄)은 받은 답(MB-CHART3 ① 이대로 · 답 밖 ㊵ 「되돌려」 0)이라 「검수 전」 이 없고, 「부품
+    이름표」 줄은 HOME 라벨 칸 200 을 갖는다. 검토 고침으로 UI-DAT-03 예외에 HOME 범례 수 · Top 5
+    100% 한 직선(MB-CHART1 ① ②)이 들고 UI-DAT-04 예외가 그리로 가리키며, 지었으나 확인 묶음
+    전인 4장 「상세 B/N 접는 순위」 는 「검수 전」 이다. 8장 v1.61 둘째 줄이 상한 올림과 이 시험을
+    적는다."""
+    document = _text()
+    rules = {rule.id: rule for rule in _rules()}
+    for rule_id, phrase in V161_LANE_LINES.items():
+        rule = rules[rule_id]
+        assert phrase in rule.text or phrase in rule.fields["예외"][0], (rule_id, phrase)
+    assert _level_and_state(rules["UI-PRF-03"])[0] == "MUST"
+    assert "4장 「HOME 제목 띠」" in rules["UI-CON-05"].fields["지금 값"][0]
+    assert "「Admin 좁은 제목 줄」" in rules["UI-LAY-11"].fields["지금 값"][0]
+    values = _chapter(document, 4)
+    rows = {line.split(" | ")[0][2:]: line for line in values.splitlines() if line.startswith("| ")}
+    assert "40px — 위 10 · 제목 글줄 24 · 아래 6" in rows["HOME 제목 띠"]
+    assert "MB-CHART3 ①" in rows["HOME 제목 띠"] and "검수 전" not in rows["HOME 제목 띠"]
+    assert "작업 면 880px 미만이면" in rows["Admin 좁은 제목 줄"]
+    assert "검수 전" not in rows["Admin 좁은 제목 줄"]
+    assert "React 판 HOME 라벨 칸은 200px" in rows["부품 이름표"]
+    assert "MB-CHART2 ④ 가" in rows["부품 이름표"]
+    # ㉞ 의 줄 목록 칸은 저장자(바뀐 칸 수는 서버에 없는 값) — 덧 표 문장의 받침도 ㉞.
+    lay09 = rules["UI-LAY-09"]
+    assert "시각 · 리비전 · 저장자 같은" in lay09.text and "바뀐 칸 수" not in lay09.text
+    assert "답 밖 ㉞" in lay09.fields["근거"][0]
+    dat03 = rules["UI-DAT-03"]
+    assert "고정 100% 점선 하나" in dat03.fields["예외"][0]
+    assert "MB-CHART1 ① ② 가" in dat03.fields["근거"][0]
+    assert "UI-DAT-03" in rules["UI-DAT-04"].fields["예외"][0]
+    fold = rows["상세 B/N 접는 순위"]
+    assert "처음 1 – 10위만" in fold and "검수 전" in fold and "UI-STA-04" in fold
+    assert "4장 「상세 B/N 접는 순위」" in rules["UI-STA-04"].fields["지금 값"][0]
+    history = _chapter(document, 8)
+    v161 = history[history.index("- **v1.61 — 2026-12-14.**") :]
+    for phrase in (
+        "187,604 → 188,982",
+        "test_the_lane_rule_lines_join_the_rules_in_v1_61",
+        "188,982 → 189,836",
+        "tests/test_react_kit_doc.py",
+    ):
+        assert phrase in v161, phrase
