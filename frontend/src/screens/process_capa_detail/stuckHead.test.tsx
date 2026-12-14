@@ -1,4 +1,4 @@
-// Purpose: 시험 — 공정 Capa 상세 판 안을 세로로 굴리면 붙는 달 머리 줄(보드 답 MA-FIT 줄 8 가): 서버 글(frame head — 라벨 칸 「구분 · 공정」 · 달 글)로 다시 세워 읽기 도구에는 숨기고, 달 칸은 월 칸 가로 자리를 따르며, 부족 달 띠 · 지금 보는 달 표지를 그림 머리와 같은 자리에 두고, 판이 맨 위일 때는 숨는다 · 옛 응답은 그림 머리만.
+// Purpose: 시험 — 공정 Capa 상세 판 안을 세로로 굴리면 붙는 달 머리 줄(보드 답 MA-FIT 줄 8 가): 서버 글(frame head — 라벨 칸 「구분 · 공정」 · 달 글)로 다시 세워 읽기 도구에는 숨기고, 달 칸은 월 칸 가로 자리를 따르며, 부족 달 띠 · 지금 보는 달 표지를 그림 머리와 같은 자리에 두고, 달 칸 누름은 그 달을 고르며, 판이 맨 위일 때는 숨는다 · 옛 응답은 그림 머리만.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Frame } from './api.ts'
@@ -28,8 +28,8 @@ const FRAME: Frame = {
   hidden_arrow_units: 0,
 }
 
-function draw(frame: Frame, month: number | null = 202703) {
-  return render(<Canvas labels={null} months={null} frame={frame} month={month} anchor="a" anchorPx={0} onMonth={() => undefined} pressedMonth={() => null} />)
+function draw(frame: Frame, month: number | null = 202703, onMonth: (month: number | null) => void = () => undefined) {
+  return render(<Canvas labels={null} months={null} frame={frame} month={month} anchor="a" anchorPx={0} onMonth={onMonth} pressedMonth={() => null} />)
 }
 
 function rule(selector: string, text = css): string {
@@ -65,6 +65,16 @@ describe('공정 Capa 상세 판 안 달 머리 줄', () => {
     scroll.scrollLeft = 130
     fireEvent.scroll(scroll)
     expect((view.container.querySelector('.pcd-stuck-strip') as HTMLElement).style.transform).toBe('translateX(-130px)')
+  })
+
+  it('붙은 달 칸을 누르면 그림 머리 달 칸 누름과 같이 그 달을 고른다(판을 굴린 깊이와 상관없이)', () => {
+    const picked: (number | null)[] = []
+    const view = draw(FRAME, 202703, (month) => picked.push(month))
+    const cells = [...view.container.querySelectorAll('[data-key=process_detail_stuck_head] .pcd-stuck-cell')] as HTMLElement[]
+    fireEvent.click(cells[0] as HTMLElement)
+    fireEvent.click(cells[1] as HTMLElement)
+    expect(picked).toEqual([202701, 202702])
+    expect(rule('.pcd-stuck-cell')).toContain('cursor: pointer;')
   })
 
   it('옛 응답(머리 글 없음)은 다시 세운 줄 없이 그림 머리만 · 고른 달이 없으면 표지 없음', () => {

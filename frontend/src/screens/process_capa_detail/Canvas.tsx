@@ -7,7 +7,8 @@
 // 굴린다 — 손수 가로 막대는 판 위에 붙어 있다. 판이 내용보다 길면 내용 높이 그대로.
 // 달 머리 줄은 그림 안이라 붙일 수 없어, 판을 굴린 동안에만 서버가 함께 낸 같은 글(frame head)로 머리 줄을 막대 밑에 다시 세운다(그림 머리
 // 위에 겹침 — 판이 맨 위일 때는 숨어 그림 머리의 풍선 · 누름이 그대로다, 보드 답 MA-FIT 줄 8 가). 그 줄의 달 칸 가로 자리는 월 칸 가로
-// 자리를 따르고, 부족 달 띠 · 지금 보는 달 표지도 그림 머리와 같은 자리에 선다. 읽기 도구에는 숨긴다.
+// 자리를 따르고, 부족 달 띠 · 지금 보는 달 표지도 그림 머리와 같은 자리에 선다. 붙은 동안 달 칸 누름은 그림 머리 누름과 같다(그 달 고르기 ·
+// 산출 근거 열기). 읽기 도구에는 숨긴다.
 import { useCallback, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react'
 import { PlotlyFigure, type ChartPress } from '../../charts/index.ts'
 import type { FigurePayload } from '../../charts/types.ts'
@@ -46,9 +47,10 @@ function follow(strip: HTMLDivElement | null, left: number): void {
 }
 
 /** 판을 굴린 동안 막대 밑에 다시 세우는 머리 줄(라벨 칸 「구분 · 공정」 + 달 칸) — 글 · 높이 · 글 크기 · 들임은 그림 머리 줄과 같은 서버 값.
- *  부족 달은 머리 아래끝 띠, 지금 보는 달은 그림 위 겹친 표지(SelectedMark)의 머리 몫(바깥 선 · 열 테두리 · 밑줄)을 같은 자리에 그린다. */
-function StuckHead(props: { frame: Frame; head: FrameHead; index: number; strip: RefObject<HTMLDivElement | null> }) {
-  const { frame, head, index, strip } = props
+ *  부족 달은 머리 아래끝 띠, 지금 보는 달은 그림 위 겹친 표지(SelectedMark)의 머리 몫(바깥 선 · 열 테두리 · 밑줄)을 같은 자리에 그린다.
+ *  달 칸 누름은 그림 머리 달 칸 누름과 같다(그 달 고르기 · 산출 근거 열기 — 붙은 동안 그림 머리를 덮어도 누름이 이어진다). */
+function StuckHead(props: { frame: Frame; head: FrameHead; index: number; strip: RefObject<HTMLDivElement | null>; onMonth: (month: number) => void }) {
+  const { frame, head, index, strip, onMonth } = props
   const width = frame.column_px
   const height = frame.header_height
   const shortage = new Set(head.shortage)
@@ -61,7 +63,17 @@ function StuckHead(props: { frame: Frame; head: FrameHead; index: number; strip:
       <div className="pcd-stuck-months">
         <div ref={strip} className="pcd-stuck-strip" style={{ width: head.months.length * width }}>
           {head.months.map((month, at) => (
-            <div key={`${month}-${at}`} className="pcd-stuck-cell" style={{ width, fontSize: head.font }} data-shortage={shortage.has(at) || undefined}>
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 읽기 도구에 숨긴 겹친 줄(aria-hidden)의 마우스 몫 — 키보드 · 읽기 도구의 달 옮김은 산출 근거 판 머리 ◀ ▶ 그대로
+            <div
+              key={`${month}-${at}`}
+              className="pcd-stuck-cell"
+              style={{ width, fontSize: head.font }}
+              data-shortage={shortage.has(at) || undefined}
+              onClick={() => {
+                const picked = frame.months[at]
+                if (picked !== undefined) onMonth(picked)
+              }}
+            >
               {month}
               {shortage.has(at) ? (
                 <span className="pcd-stuck-shortage" style={{ height: head.strip_px, background: frame.colors.shortage } as CSSProperties} />
@@ -132,7 +144,7 @@ export function Canvas(props: {
       data-key="process_detail_canvas_frame"
       style={{ ['--pcd-label-px' as string]: `${frame.label_px}px`, ['--pcd-narrow-label-px' as string]: `${frame.narrow_label_px}px`, ...(fitted !== null ? { maxHeight: fitted } : {}) }}
     >
-      {frame.head ? <StuckHead frame={frame} head={frame.head} index={index} strip={headStrip} /> : null}
+      {frame.head ? <StuckHead frame={frame} head={frame.head} index={index} strip={headStrip} onMonth={props.onMonth} /> : null}
       <div className="pcd-canvas-labels" data-key="process_detail_label_canvas" style={{ paddingTop: frame.scrollbar_px }}>
         <PlotlyFigure figure={props.labels} label="공정 Capa 상세 줄 이름" className="pcd-label-figure" />
       </div>
