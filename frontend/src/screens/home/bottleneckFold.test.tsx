@@ -274,7 +274,7 @@ describe('접기 × 따라 보기', () => {
     expect((view.container.querySelector('[data-key=home_bn_keys]') as HTMLElement).getAttribute('aria-rowcount')).toBe(String(RANKS))
   })
 
-  it('따라 본 공정이 접힌 순위에도 있으면 펼치기 단추 공용 풍선에만 「접힌 순위에 같은 공정 n칸」 — 손을 단추로 옮겨도(떠남) 그 공정을 쥔다', async () => {
+  it('따라 본 공정이 접힌 순위에도 있으면 펼치기 단추 공용 풍선에만 「접힌 순위에 같은 공정 n칸」 — 손을 단추로 옮겨도(떠남) 그 공정을 쥐고, 다른 그림에 올리면 놓는다', async () => {
     const view = board()
     await drawAll()
     expect(view.container.querySelector('.capa-home-bn-foot [role=tooltip]')).toBeNull()
@@ -284,6 +284,15 @@ describe('접기 × 따라 보기', () => {
     const tip = view.container.querySelector('.capa-home-bn-foot [role=tooltip]') as HTMLElement
     expect(tip.textContent).toBe(FOLD_TEXT.hidden(2))
     expect(view.container.querySelector('.capa-home-bn-foot')?.textContent).toBe(`${FOLD_TEXT.open(FOLD)}${FOLD_TEXT.hidden(2)}`)
+    // 상세 B/N 그릇 안(라벨 그림 · 단추 줄)을 지나도 쥔 채, 다른 그림에 올리면 놓는다.
+    fireEvent.pointerOver(view.container.querySelector(`figure[aria-label="${SECTIONS.bottleneck} 라벨"]`)!)
+    fireEvent.pointerOver(view.container.querySelector('.capa-home-bn-foot[data-side=months]')!)
+    expect(view.container.querySelector('.capa-home-bn-foot [role=tooltip]')?.textContent).toBe(FOLD_TEXT.hidden(2))
+    fireEvent.pointerOver(view.container.querySelector(`figure[aria-label="${SECTIONS.key_process} 월"]`)!)
+    expect(view.container.querySelector('.capa-home-bn-foot [role=tooltip]')).toBeNull()
+    hover(view.container, 0, 1, FOLD.height)
+    act(() => plot.handlers!.plotly_unhover!({ points: [] }))
+    expect(view.container.querySelector('.capa-home-bn-foot [role=tooltip]')?.textContent).toBe(FOLD_TEXT.hidden(2))
     hover(view.container, 1, 1, FOLD.height)
     expect(view.container.querySelector('.capa-home-bn-foot [role=tooltip]')).toBeNull()
     // 펼치면 접힌 칸이 보이므로 풍선을 더하지 않는다.

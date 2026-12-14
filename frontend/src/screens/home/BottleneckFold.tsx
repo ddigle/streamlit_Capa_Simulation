@@ -2,7 +2,7 @@
 // 짝 그림은 그림 높이 자체가 접은 높이라 9 · 10위 칸 풍선이 그릇 안에서 선다(받은 그림을 자르기만 하면 10위 풍선 아래가 잘림). 받은 그림은 짝 밑에 그대로 그려 둔다 —
 // 인쇄는 자르기를 풀고 짝을 숨겨 받은 그림(스무 줄)을 찍는다(접힌 줄이 인쇄에서 빠지지 않게). 펼침은 이 화면에 머무는 동안 기억한다(화면 값).
 // 따라 보는 공정이 접힌 순위에도 있으면 펼치기 단추의 공용 풍선에만 「접힌 순위에 같은 공정 n칸」 을 그때 더한다(화면 글 · 배지 없음).
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { FigurePayload } from '../../charts/index.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
@@ -52,9 +52,19 @@ function FoldBox(props: { side: 'labels' | 'months'; figure: ReactNode; draw?: F
 function FoldKey(props: { fold: FoldBlock; cells: readonly MarkCell[] }) {
   const [open, setOpen] = useScreenValue(SCREEN, BN_UNFOLD, false)
   const [process] = useScreenValue<string | null>(SCREEN, BN_FOLLOW, null)
-  // 마지막으로 따라 본 공정 — 칸에서 단추로 손을 옮기면(떠남) 따라 보기는 걷히므로 그 공정을 쥔다.
+  // 마지막으로 따라 본 공정 — 칸에서 단추로 손을 옮기면(떠남) 따라 보기는 걷히므로 그 공정을 쥔다. 상세 B/N 두 그릇 밖 다른 그림에 올리면
+  // 놓는다(한참 전에 따라 본 공정 몫이 풍선에 남지 않게).
   const [last, setLast] = useState<string | null>(null)
   if (process !== null && process !== last) setLast(process)
+  useEffect(() => {
+    if (last === null) return
+    const elsewhere = (event: Event) => {
+      const figure = event.target instanceof Element ? event.target.closest('figure.capa-chart') : null
+      if (figure && !figure.closest('.capa-home-bn-fold')) setLast(null)
+    }
+    document.addEventListener('pointerover', elsewhere)
+    return () => document.removeEventListener('pointerover', elsewhere)
+  }, [last])
   const tip = useTip('center')
   const hidden = last === null ? 0 : props.cells.filter((cell) => cell.process === last && (cell.rank ?? 0) > props.fold.fold_rank).length
   const text = !open && hidden > 0 ? FOLD_TEXT.hidden(hidden) : null
