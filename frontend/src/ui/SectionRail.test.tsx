@@ -1,6 +1,6 @@
-// Purpose: 시험 — 공용 구획 차례 레일(ui/SectionRail — D3-Q4 가 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04): 본문 오른쪽 차례(줄마다 이름 · 점 · 값), 지금 보는 구획 짚음(aria-current — 끝까지 굴리면 마지막 구획), 누르면 그 구획 머리로(움직임 줄이기면 곧바로 · 붙는 머리는 붙지 않는 짝을 재 붙는 선에), 접을 수 있고 접힘은 이 브라우저에 기억, 좁은 창 · 인쇄에서는 서지 않는다.
+// Purpose: 시험 — 공용 구획 차례 레일(ui/SectionRail — D3-Q4 가 · MA-RAIL 나 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04): 본문 오른쪽 차례(줄마다 이름 · 점 · 값), 지금 보는 구획 짚음(aria-current — 끝까지 굴리면 마지막 구획), 누르면 그 구획 머리로(움직임 줄이기면 곧바로 · 붙는 머리는 붙지 않는 짝을 재 붙는 선에), 처음엔 접힌 채이고 펴고 접은 뜻은 이 브라우저에 기억, 좁은 창 · 인쇄에서는 서지 않는다.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { currentIndex, landing, RailFrame, readRailFolded, type RailItem } from './SectionRail.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
@@ -18,6 +18,11 @@ function rule(selector: string, text = CSS): Record<string, string> {
   }
   return out
 }
+
+// 차례 줄을 보는 시험은 편 차례에서 — 처음(기억 없음)은 접힌 채다(아래 「처음엔 접힌 채」 시험).
+beforeEach(() => {
+  for (const name of ['demo', 'sticky']) window.localStorage.setItem(`capa-rail-${name}-v1`, JSON.stringify({ folded: false }))
+})
 
 afterEach(() => {
   cleanup()
@@ -192,6 +197,26 @@ describe('구획 차례 레일', () => {
     expect(again.container.querySelector('.capa-rail-frame')?.hasAttribute('data-rail-folded')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: '차례 펼치기' }))
     expect(readRailFolded('demo')).toBe(false)
+  })
+
+  it('처음(기억 없음)에는 접힌 채(28px — 펴기 단추 하나) 서고, 펴면 그 뜻을 기억해 다음에도 편 채로 선다 · 깨진 값 · 막힌 저장소도 접힘', () => {
+    window.localStorage.clear()
+    expect(readRailFolded('demo')).toBe(true)
+    const view = render(<Page />)
+    expect(view.container.querySelector('.capa-rail-frame')?.hasAttribute('data-rail-folded')).toBe(true)
+    expect(view.container.querySelector('.capa-rail-item')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '차례 펼치기' }))
+    expect(readRailFolded('demo')).toBe(false)
+    cleanup()
+    const again = render(<Page />)
+    expect(again.container.querySelector('.capa-rail-frame')?.hasAttribute('data-rail-folded')).toBe(false)
+    expect(again.container.querySelectorAll('.capa-rail-item')).toHaveLength(3)
+    window.localStorage.setItem('capa-rail-broken-v1', '{')
+    expect(readRailFolded('broken')).toBe(true)
+    vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
+      throw new Error('막힘')
+    })
+    expect(readRailFolded('demo')).toBe(true)
   })
 
   it('펼침 폭 152px · 창 위에 붙어 안에서만 굴림 · 좁은 창과 인쇄에서는 서지 않는다', () => {

@@ -1,4 +1,4 @@
-// Purpose: 공용 구획 차례 레일 — 긴 화면 본문 오른쪽에 구획마다 한 줄(이름 · 점 · 값)을 두고 지금 보는 구획을 짚으며, 누르면 그 구획 머리로 데려간다. 접을 수 있고 접힘은 이 브라우저에 기억한다(D3-Q4 가 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04).
+// Purpose: 공용 구획 차례 레일 — 긴 화면 본문 오른쪽에 구획마다 한 줄(이름 · 점 · 값)을 두고 지금 보는 구획을 짚으며, 누르면 그 구획 머리로 데려간다. 처음엔 접힌 채(28px) 서고 펴거나 접은 뜻은 이 브라우저에 기억한다(D3-Q4 가 · MA-RAIL 나 · UI-NAV-05 가칭 · UI-LAY-09 · UI-PRF-04).
 // 본문을 굴리는 그릇은 화면 탭 칸(.capa-screen)이다 — 레일은 그 그릇 위에 붙어(sticky) 안에서만 구르고, 구획 자리는 그 그릇 기준으로 잰다.
 // 줄 글 · 값은 부르는 화면이 서버 덩이 그대로 넘긴다(결정 4). 도착은 굴림 하나뿐 — 깜빡임 · 테 빛은 두지 않는다(UI-NAV-02: 같은 화면 안
 // 이동은 시선 끌기 자리가 아니다), 움직임 줄이기면 곧바로 옮긴다. 좁은 창 · 인쇄에서는 레일이 서지 않는다(sectionRail.css).
@@ -41,12 +41,14 @@ export function landing(box: Element, head: Element | null): number {
 
 const storeOf = (name: string) => `capa-rail-${name}-v1`
 
+/** 접힘 기억 — 적어 둔 값이 없으면(처음 · 막힌 저장소 · 깨진 값) 접힌 채 연다(보드 답 MA-RAIL 나 — 처음엔 28px 접힘으로 달 칸이 지금과
+ *  거의 같고, 펴면 그 뜻을 기억한다). */
 export function readRailFolded(name: string): boolean {
   try {
     const raw = window.localStorage.getItem(storeOf(name))
-    return raw ? (JSON.parse(raw) as { folded?: unknown }).folded === true : false
+    return raw ? (JSON.parse(raw) as { folded?: unknown }).folded !== false : true
   } catch {
-    return false
+    return true
   }
 }
 

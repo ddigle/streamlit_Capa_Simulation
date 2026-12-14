@@ -402,6 +402,110 @@
     grid-template-columns: var(--pcd-narrow-label-px, 150px) minmax(0, 1fr);
   }
 }
+/* 판의 두 칸 · 다시 세운 머리 줄은 같은 첫 줄에 선다 — 셋째 아이가 줄을 하나 더 세워 판 높이(창 끝 맞춤이 재는 값)를 바꾸지 않게 자리를 못박는다. */
+.pcd-canvas-labels,
+.pcd-canvas-months,
+.pcd-stuck {
+  grid-row: 1;
+}
+.pcd-canvas-labels {
+  grid-column: 1;
+}
+.pcd-canvas-months {
+  grid-column: 2;
+}
+/* 판 안 달 머리 줄(보드 답 MA-FIT 줄 8 가 — UI-DAT-13 가칭): 그림 안 머리는 붙일 수 없어 같은 글로 다시 세운 줄(Canvas StuckHead). 판 전체를
+   칸으로 잡아 그 안에서 막대 밑(top · margin-top = 막대 높이 — 자리 값)에 붙고, 판이 맨 위일 때는 숨는다(아래 스크롤 연동 — 모르는
+   브라우저는 늘 숨어 지금처럼 그림 머리만). 판 맨 위에서 그림 머리 위에 겹치므로 글 · 칸 · 선은 그림 머리와 같은 값. */
+.pcd-stuck {
+  grid-column: 1 / -1;
+  align-self: start;
+  position: sticky;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: var(--pcd-label-px, 260px) minmax(0, 1fr);
+  box-sizing: border-box;
+  visibility: hidden;
+  border-top: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-bottom: calc(var(--capa-outer-border-width) / 2) solid var(--capa-border-strong);
+  background: var(--capa-header-background);
+  color: var(--capa-text);
+  font-family: var(--capa-font-family);
+  font-weight: 700;
+}
+.pcd-stuck-label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  border-left: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-right: var(--capa-outer-border-width) solid var(--capa-border-strong);
+}
+.pcd-stuck-months {
+  min-width: 0;
+  overflow: hidden;
+}
+.pcd-stuck-strip {
+  display: flex;
+  height: 100%;
+}
+.pcd-stuck-cell {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pcd-stuck-cell + .pcd-stuck-cell {
+  border-left: var(--capa-grid-line-width) solid var(--capa-border);
+}
+/* 부족 달 — 머리 아래끝 띠(그림 머리와 같은 높이 · 양 끝 1px 들임). */
+.pcd-stuck-shortage {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 0;
+}
+/* 지금 보는 달 — 그림 위 겹친 표지(SelectedMark)의 머리 몫. */
+.pcd-stuck-selected {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .pcd-canvas {
+    scroll-timeline: --pcd-canvas block;
+  }
+  .pcd-stuck {
+    animation: pcd-stuck linear both;
+    animation-timeline: --pcd-canvas;
+    animation-range: 0px 1px;
+  }
+}
+@keyframes pcd-stuck {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@media print {
+  .pcd-stuck {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .pcd-stuck {
+    grid-template-columns: var(--pcd-narrow-label-px, 150px) minmax(0, 1fr);
+  }
+}
 .pcd-canvas-labels {
   position: relative;
   z-index: 2;

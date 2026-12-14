@@ -454,7 +454,7 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
 export function SourceQualityTab(props: { blocks: Blocks }) {
   const key = `${SCREEN}@원천 품질/source_quality`
   const table = block<RawTable>(props.blocks, `${key}.table`)
-  const caption = block<{ items: string[]; grade_help?: string; full_rows?: number }>(props.blocks, `${key}.caption`)
+  const caption = block<{ items: string[]; grade_help?: string }>(props.blocks, `${key}.caption`)
   const items = caption?.items ?? []
   if (!table) {
     return (
@@ -467,13 +467,13 @@ export function SourceQualityTab(props: { blocks: Blocks }) {
       </div>
     )
   }
-  const rows = table.rows.length
-  const shaped = toTable(table, rows <= (caption?.full_rows ?? 16) ? 'content' : 560)
+  // 보는 표 — 높이 상한(560) 없이 내용 높이로 페이지째 굴리고 머리 줄은 탭 줄 밑에 붙는다(보드 답 MA-FIT 줄 9 · D3-FIT 줄 1 꼴 — UI-DAT-13 가칭).
+  const shaped = toTable(table, 'content')
   shaped.bar = { column: '결측률', min: 0, max: 1, tone: 'warning' }
   return (
     <div className="adm-tab-body" data-key="admin_area_source_quality">
       <p className="adm-caption">{items[0]}</p>
-      <DataTable screen={SCREEN} name="source_quality" table={shaped} label="원천 품질" />
+      <DataTable screen={SCREEN} name="source_quality" table={shaped} label="원천 품질" pageHead />
       <p className="adm-caption">
         <strong>{(items[1] ?? '').split(' · ')[0]}</strong>
         {items[1]?.includes(' · ') ? ` · ${items[1].split(' · ').slice(1).join(' · ')}` : ''}

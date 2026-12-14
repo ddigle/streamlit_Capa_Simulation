@@ -48,6 +48,7 @@ import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
 import { shortRowName } from './rowName.ts'
 import { ContextMenu } from '../../ui/ContextMenu.tsx'
 import { useFitHeight } from '../../ui/fitHeight.ts'
+import { pageHeadCover, revealBand, usePageHead } from '../../ui/pageHead.ts'
 import { StateBox } from '../../ui/StateBox.tsx'
 import './grid.css'
 
@@ -71,6 +72,11 @@ export interface LocalGridOptions {
   shrink?: boolean
   /** 표 높이를 못박는다(지금 st.data_editor height= — 내용이 적어도 그 높이). 없으면 내용 높이와 상한 가운데 작은 쪽. */
   fixedHeight?: number
+  /**
+   * 바깥 그릇이 구르는 표(팝업 몸 안 — 겹친 굴림을 걷음): 높이 상한 없이 내용 높이로 서고, 머리 줄은 바깥 그릇 굴림에 맞춰 위(그릇 위끝 +
+   * 조상이 준 --capa-pagehead-inset)에 붙는다(ui/pageHead — 보드 답 MA-FIT 줄 9 · UI-DAT-13 가칭). 전체 화면에서는 쓰지 않는다.
+   */
+  pageHead?: boolean
   /** 막대 단추 data-key 앞머리. */
   name?: string
   /** 막대에 「전체 화면」 을 둔다(지금 st.data_editor 막대 — 팝업 밖 표만, 팝업 안 표는 없다). */
@@ -183,6 +189,8 @@ const NO_SKELETON: readonly SkeletonGroup[] = []
 const GAP_STYLE = (width: number): CSSProperties => ({ width, flex: 'none', height: '100%' })
 // 서버 편집본 표 막대의 쌓임 — 로컬 편집 표 막대(.cg-root.is-local > .capa-table-tools 9)와 같이 표 안 쌓임 위(칸 판이 머리 밑에 갇히지 않게).
 const BAR_LAYER = 9
+// 머리 줄 바깥 굴림 붙임을 켜지 않은 표 — 굴림 거리를 재지 않는다(ui/pageHead).
+const NO_PAGE_HEAD = { current: null }
 // 로컬 편집 표 높이 상한 — 지금 glide defaultTableHeight round(25rem) = 350px.
 const LOCAL_MAX_H = 350
 const KEY_W = 104
@@ -682,7 +690,9 @@ export function EditGrid(props: EditGridProps) {
       if (!node) return
       const bodyH = Math.max(view.height - headH, rowH)
       const top = cell.r * rowH
-      if (top < node.scrollTop) node.scrollTop = top
+      // 바깥 그릇이 구르는 표(local.pageHead)는 그 줄이 바깥 그릇에서 보이게 — 붙은 머리 줄(+ 탭 줄 몫) 밑에 숨지 않게 비운다.
+      if (node.classList.contains('capa-pagehead-box')) revealBand(node, headH + top, rowH, pageHeadCover(node))
+      else if (top < node.scrollTop) node.scrollTop = top
       else if (top + rowH > node.scrollTop + bodyH) node.scrollTop = top + rowH - bodyH
       if (cell.c >= frozen) {
         const left = lefts[cell.c] ?? 0
@@ -1050,6 +1060,9 @@ export function EditGrid(props: EditGridProps) {
   }, [cellMenu])
   const [full, setFull] = useState(false)
   const fitH = useFitHeight(scroller, fitOn && !full)
+  // 바깥 그릇이 구르는 표(local.pageHead) — 머리 줄을 바깥 굴림에 붙인다(전체 화면 · 다른 표는 재지 않음).
+  const pageHeadOn = Boolean(props.local?.pageHead) && !full
+  usePageHead(pageHeadOn ? scroller : NO_PAGE_HEAD, ':scope > .cg-sizer > .cg-head', [pageHeadOn])
   // 「틀린 값 모두 표시」 — 서버가 범위 밖 칸 목록을 실은 표(기준 정보 효율 · Lot · WF 측정률)에만 막대 단추가 선다(grid-14).
   const outOn = toolbarOn && store.shell.outOfRange !== undefined
   const [showOut, setShowOut] = useState(false)
@@ -2175,7 +2188,7 @@ export function EditGrid(props: EditGridProps) {
   const redoOn = !readOnly && Boolean(status?.counts.redo)
   // glide 꼴 표 — 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 상한(350) 가운데 작은 쪽(지금 glide 표 높이). glide 는 막대가 자리를 차지하지
   // 않지만 브라우저 가로 막대는 자리를 차지하므로, 가로로 넘친 표는 막대 두께만큼 더해 마지막 줄을 덮지 않는다(상한 안에서).
-  const localHeight = glideLook ? (fixedH ?? Math.min(fitCap ?? local?.maxHeight ?? LOCAL_MAX_H, sizerH + 2 + hbar)) : null
+  const localHeight = glideLook ? (fixedH ?? Math.min(pageHeadOn ? Number.POSITIVE_INFINITY : (fitCap ?? local?.maxHeight ?? LOCAL_MAX_H), sizerH + 2 + hbar)) : null
   const localColumns = useMemo(() => {
     if (!localBarOn) return []
     const out: { c: number; label: string; hidden: boolean }[] = []
@@ -2297,7 +2310,7 @@ export function EditGrid(props: EditGridProps) {
       <div ref={frameRef} className={drawer ? 'cg-frame has-drawer' : 'cg-frame'}>
         <div
           ref={scroller}
-          className="cg-scroll"
+          className={pageHeadOn ? 'cg-scroll capa-pagehead-box' : 'cg-scroll'}
           style={{ height: localHeight ?? fitCap ?? props.height ?? 480 }}
           onScroll={onScroll}
           onPointerDown={onPointerDown}
@@ -2318,7 +2331,7 @@ export function EditGrid(props: EditGridProps) {
             style={{ width: total, height: sizerH }}
           >
             {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
-            <div role="row" aria-rowindex={1} className="cg-head" style={{ height: headH, width: total, '--cg-head-h': `${headH}px` } as CSSProperties} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
+            <div role="row" aria-rowindex={1} className={pageHeadOn ? 'cg-head capa-pagehead-row' : 'cg-head'} style={{ height: headH, width: total, '--cg-head-h': `${headH}px` } as CSSProperties} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
               {heads}
             </div>
             {rowElements}

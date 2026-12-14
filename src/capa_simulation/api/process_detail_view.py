@@ -1624,6 +1624,51 @@ def canvas(done: Done, mode: str) -> tuple[Any, dict[str, Any]]:
     return figures.build_in_mode(mode, build), inputs  # type: ignore[arg-type]
 
 
+def shortage_months(layout: Mapping[str, Any], *, height: float, header_height: float) -> list[int]:
+    """월 그림(`canvas.months` 덩이의 layout)에 이미 그린 부족 달 자리 — 머리 아래끝 띠(높이
+    `SHORTAGE_STRIP_PX` 의 rect, 달 칸 안 1px 들임이라 x0 의 정수 몫이 그 달 차례)를 읽는다. 띠는
+    그림을 지을 때 행 모델(`build_process_capa_rows`)의 판정으로 그렸으므로 같은 셈을 한 벌 더 하지
+    않는다. 색은 테마마다 달라 자리로만 고른다."""
+    from capa_simulation.components.process_capa_canvas import SHORTAGE_STRIP_PX
+
+    bottom = height - header_height
+    return sorted(
+        {
+            int(shape["x0"])
+            for shape in layout.get("shapes") or ()
+            if shape.get("type") == "rect"
+            and shape.get("y0") == bottom
+            and shape.get("y1") == bottom + SHORTAGE_STRIP_PX
+        }
+    )
+
+
+def frame_head(done: Done, drawn: Any, shortage: Sequence[int]) -> dict[str, Any]:
+    """판 안을 세로로 굴리는 동안 화면이 판 위에 다시 세우는 머리 줄(보드 답 MA-FIT 줄 8 가 — 그림
+    안 머리는 붙일 수 없다) — 그림 머리 줄과 같은 글: 라벨 칸은 라벨 그림 첫 줄 글(「구분 · 공정」,
+    폭에 맞춰 줄인 그대로), 달 칸은 달 글. 글 크기 · 라벨 왼쪽 들임 · 부족 달 띠 높이도 그림 값."""
+    import html
+
+    from capa_simulation.components.month_sheet_canvas import (
+        HEADER_FONT_PX,
+        LABEL_FONT_PX,
+        LABEL_INSET_PX,
+    )
+    from capa_simulation.components.process_capa_canvas import SHORTAGE_STRIP_PX
+    from capa_simulation.services.month_columns import month_label
+
+    first = drawn.labels.layout.annotations[0].text
+    return {
+        "label": html.unescape(str(first).removeprefix("<b>").removesuffix("</b>")),
+        "months": [month_label(int(month)) for month in done.months],
+        "label_font": LABEL_FONT_PX,
+        "font": HEADER_FONT_PX,
+        "inset": LABEL_INSET_PX,
+        "shortage": list(shortage),
+        "strip_px": SHORTAGE_STRIP_PX,
+    }
+
+
 def evidence_months(done: Done) -> dict[str, Any]:
     """달마다 근거 카드 · 다음 화면 · ◀▶ 달 글 — 달 칸 누름은 브라우저가 이 표에서 고른다."""
     from capa_simulation.components.process_capa_view import (
@@ -2338,7 +2383,11 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
     )
     with_tokens = figures.build_in_mode(
         mode,  # type: ignore[arg-type]
-        lambda: {"accent": str(tokens.ACCENT), "strong": str(tokens.BORDER_STRONG)},
+        lambda: {
+            "accent": str(tokens.ACCENT),
+            "strong": str(tokens.BORDER_STRONG),
+            "shortage": str(tokens.STATUS_SHORTAGE),
+        },
     )
     out[f"{VIEW}/canvas.frame"] = {
         "months": list(done.months),
@@ -2356,6 +2405,15 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
         "hidden_units": drawn.hidden_units,
         "hidden_arrow_units": drawn.hidden_arrow_units,
         "row_ids": list(drawn.row_ids),
+        "head": frame_head(
+            done,
+            drawn,
+            shortage_months(
+                out[f"{VIEW}/canvas.months"]["layout"],
+                height=drawn.height,
+                header_height=drawn.header_height,
+            ),
+        ),
     }
     absent = absent_block(done)
     if absent is not None:

@@ -22,6 +22,14 @@
   user-select: none;
   touch-action: none;
 }
+/* 바깥 그릇이 구르는 표(local.pageHead — 내용 높이, 머리 줄은 바깥 굴림에 붙음)는 세로로 구르지 않으니 세로 휠을 바깥 그릇으로 넘긴다
+   (가두면 표 위 휠이 팝업을 굴리지 못한다). 머리 줄은 상자 위 테두리 안에 서므로 그 몫만큼 늦게 내려 붙는 선(탭 줄 아래끝)에 딱 닿는다
+   (ui/pageHead.css 의 --capa-pagehead-start — 틈으로 밑 줄이 비치지 않게). 칸 선(0.8px)은 화면에 한 화소 아래로는 그려지지 않아 1px 로
+   센다(덜 세면 틈, 더 세면 머리 줄 위끝이 탭 줄 밑에 숨을 뿐이다). */
+.cg-scroll.capa-pagehead-box {
+  overscroll-behavior-y: auto;
+  --capa-pagehead-start: max(var(--capa-grid-line-width), 1px);
+}
 
 .cg-sizer {
   position: relative;

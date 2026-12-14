@@ -8,7 +8,7 @@
 //   사라진다(Past Data 대기만 남는다 — Q8 가).
 // - 재료는 팝업을 열 때마다 다시 받는다(남의 저장을 놓치지 않게). 저장은 편집기마다 그 자리에서 하고 결과 글은 누른 단추 바로 밑.
 import { useQueryClient } from '@tanstack/react-query'
-import { useContext, useEffect, useRef, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Source } from '../../api/queries.ts'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
@@ -130,6 +130,22 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
   const failed = settings.data?.error ?? null
   const data = failed ? undefined : settings.data
   const tabs = data?.texts.tabs ?? []
+  // 팝업 몸이 구르는 동안 붙는 표 머리 줄(라인 그룹 — local.pageHead)은 붙박이 탭 줄 밑에 선다 — 탭 줄 높이를 팝업에 적는다(ui/pageHead 의
+  // --capa-pagehead-inset 을 안 표가 물려받음).
+  const tabRow = useRef<HTMLDivElement>(null)
+  const shown = Boolean(props.open && data)
+  useLayoutEffect(() => {
+    const row = tabRow.current
+    const box = dialog.current
+    if (!shown || !row || !box) return
+    // 소수 높이 그대로(offsetHeight 는 정수로 반올림해 붙은 머리 줄이 탭 줄 밑에서 뜬다).
+    const measure = () => box.style.setProperty('--capa-pagehead-inset', `${row.getBoundingClientRect().height}px`)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [shown])
   // 공용 프로필을 읽지 못하면 지금 화면처럼 「데이터 Error」 마크와 HM-01 알림(알림창 · Alarm)이다.
   useEffect(() => {
     if (failed) alertsStore.getState().ingest([failed.note], { title: 'HOME', href: '' })
@@ -155,7 +171,7 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
       <div className="capa-dialog-body hs-dialog-body">
         {props.open && data ? (
           <>
-            <div className="hs-tabs" role="tablist" aria-label={data.texts.title}>
+            <div ref={tabRow} className="hs-tabs" role="tablist" aria-label={data.texts.title}>
               {tabs.map((item, index) => (
                 <button
                   key={item.label}

@@ -14,8 +14,9 @@ import { alertsStore, currentPage } from '../state/alerts.ts'
 import { noteLeft, returnTo } from '../state/returnFocus.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { FindBox } from './FindBox.tsx'
+import { HScrollbar, SCROLLBAR_PX } from './HScrollbar.tsx'
 import { Icon } from './Icon.tsx'
-import { pageHeadCover, usePageHead } from './pageHead.ts'
+import { pageHeadCover, revealBand, usePageHead } from './pageHead.ts'
 import { Markdown } from './Markdown.tsx'
 import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
 import { TipBubble, Tipped, useTip } from './Tip.tsx'
@@ -389,21 +390,6 @@ function usePageRows(scroller: RefObject<HTMLDivElement | null>, on: boolean, he
   return { top: on ? top : 0, view }
 }
 
-/** 표 칸 안 세로 띠(`top` — 칸 위끝에서 px, 높이 `height`)가 보이도록 바깥 스크롤 그릇을 안쪽부터 차례로 가장 적게 굴린다
- *  (scrollIntoView block 'nearest' 와 같은 셈 — 그 줄이 아직 그려지지 않았어도 된다). `clear` 는 그릇 위끝에서 비워 둘 높이(그릇 위끝에
- *  붙은 찾기 상자 몫 — 위로 옮긴 줄이 상자 밑에 숨지 않게). */
-function revealBand(element: HTMLElement, top: number, height: number, clear: number): void {
-  for (let owner = element.parentElement; owner; owner = owner.parentElement) {
-    const style = getComputedStyle(owner)
-    if (!/(auto|scroll|overlay)/.test(style.overflowY) || owner.scrollHeight <= owner.clientHeight) continue
-    const room = owner.getBoundingClientRect()
-    const roomTop = room.top + clear
-    const bandTop = element.getBoundingClientRect().top + top
-    if (bandTop < roomTop) owner.scrollTop -= roomTop - bandTop
-    else if (bandTop + height > room.bottom) owner.scrollTop += Math.min(bandTop + height - room.bottom, bandTop - roomTop)
-  }
-}
-
 /** 찾기 상자가 그릇 위끝에서 차지하는 높이(붙는 자리 top + 상자 높이) — 상자가 없으면 0. */
 function findCover(rail: HTMLElement | null): number {
   const box = rail?.firstElementChild
@@ -436,6 +422,12 @@ export function DataTable(props: {
    * 줄 3). 높이 상한 표 · 전체 화면은 지금처럼 제 그릇 안에서 붙는다(켜도 쓰지 않음).
    */
   pageHead?: boolean
+  /**
+   * pageHead 와 함께 — 가로로 넘치면 표 위에 손수 가로 손잡이(붙박이 줄 — 세로 휠은 페이지로, 표 바닥 기본 막대는 숨김)를 세우고 머리 줄은
+   * 그 밑에 붙는다(가용설비 Summary 표 — 보드 답 MA-FIT 줄 9). 켜지 않은 표(Static Capa 두 표 · 원천 품질)는 넘쳐도 손잡이 없이 머리 줄만
+   * (MA-FIT 줄 2 맞음 꼴 그대로).
+   */
+  pageBar?: boolean
 }) {
   const { screen, name, table } = props
   // 줄 링크 속성(원래 줄 차례로) — 돌아올 자리 열쇠 · 갈 곳(표 덩이 links, 없으면 줄 이름 — state/returnFocus).
@@ -547,6 +539,21 @@ export function DataTable(props: {
   const pageRows = usePageRows(scroller, virtual && !ownScroll, headPx, rowPx)
   const pageHead = Boolean(props.pageHead) && !ownScroll
   usePageHead(pageHead ? scroller : NO_BOX, ':scope > table > thead', [pageHead])
+  // 손잡이를 켠 페이지째 구르는 표(pageBar)가 가로로 넘치는가 — 넘치면 표 위 손잡이(붙박이 줄)를 세운다(표 바닥 기본 막대는 숨김).
+  const barOn = pageHead && Boolean(props.pageBar)
+  const [wide, setWide] = useState(false)
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!barOn || !element) return
+    const measure = () => setWide(element.scrollWidth > element.clientWidth + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    if (tableRef.current) observer.observe(tableRef.current)
+    return () => observer.disconnect()
+  }, [barOn])
+  const pageBar = barOn && wide
   // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
   const slice = !virtual
     ? { start: 0, end: order.length }
@@ -819,10 +826,11 @@ export function DataTable(props: {
           />
         </div>
       ) : null}
+      {pageBar ? <HScrollbar target={scroller} className="capa-pagehead-bar" dataKey={`${name}_page_scrollbar`} passVertical /> : null}
       <div
-        className={pageHead ? 'capa-table-scroll capa-pagehead-box' : 'capa-table-scroll'}
+        className={pageHead ? (pageBar ? 'capa-table-scroll capa-pagehead-box capa-hscroll-target' : 'capa-table-scroll capa-pagehead-box') : 'capa-table-scroll'}
         ref={scroller}
-        style={style}
+        style={pageBar ? ({ ...style, ['--capa-pagehead-inset' as string]: `${SCROLLBAR_PX}px` } as CSSProperties) : style}
         onScroll={(event) => {
           const top = event.currentTarget.scrollTop
           writeScreenValue(screen, `${name}.scroll`, top)
