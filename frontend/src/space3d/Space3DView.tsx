@@ -1,0 +1,637 @@
+// Purpose: 3D 보기 화면 — 층 보기 data 로 장면을 짓고 그리는 쪽(renderer)을 늦게 불러 걷기 · 둘러보기 · 데이터 창 · 작은 지도 · 통로 옮김을 한 칸에 세운다.
+// 프레임 고리(requestAnimationFrame)는 이 칸이 쥔다: 키 → 걸음(stepPose) → 시선 돌림(lookBy) → 통로(portalAt) → 시선 설비(gazeTarget) →
+// 강조 · 데이터 창 자리(project) → 그림(render). 바뀐 것이 없는 프레임은 그리지 않고, 문서가 숨거나 칸이 화면 밖이면 고리를 멈춘다.
+// 키는 칸 자체에 초점이 있을 때만 받는다(페이지 단축키 · 머리 조각 입력을 빼앗지 않음). 누르면 마우스를 잡아(포인터 잠금) 둘러보고, 잡지
+// 못하면 끌기로 둘러본다. 통로 띠에 들면 덮개를 어둡게 덮은 뒤 한 번 옮김을 청하고(잠긴 통로는 알림 한 번), 띠를 벗어날 때까지 다시
+// 청하지 않는다. 층마다 마지막에 선 자리는 이 모듈이 기억한다(새로고침이면 사라짐 — 브라우저 안 보기 상태, UI-PRF-04).
+// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-info 와 그 칸에 보내는
+// `capa-space3d-command` 사건(pose · walk · mode · pick).
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
+import type { EditorData } from '../space/bridge.ts'
+import { Segmented } from '../ui/stlike/stlike.tsx'
+import { Help } from '../ui/Tip.tsx'
+import { DataPanel, panelPlace } from './DataPanel.tsx'
+import { FADE_MS } from './dims.ts'
+import { Minimap } from './Minimap.tsx'
+import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
+import { arrivalPose, buildScene } from './scene.ts'
+import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
+import { Space3DUnavailable, type FloorRef, type Pose, type Portal, type Viewer, type ViewerTheme, type ViewMode } from './types.ts'
+import './space3d.css'
+
+/** 탐침 · 시험이 바깥 칸에 보내는 명령 사건 이름. */
+export const SPACE3D_COMMAND = 'capa-space3d-command'
+/** 걷기 명령의 한 걸음(초). */
+const STEP_S = 1 / 60
+/** 걷기 명령 한 번의 가장 많은 걸음(100초). */
+const MAX_STEPS = 6000
+/** 옮김을 받은 뒤 새 층이 서지 않으면 덮개를 걷는 시간(ms) — 답이 늦는 동안 옛 층이 다시 보이지 않게 넉넉히 둔다. */
+const TRAVEL_WAIT_MS = 8000
+/** 둘러보기에서 누름으로 칠 만큼 덜 움직인 끌기(px). */
+const CLICK_SLOP_PX = 4
+
+// 층마다 마지막에 선 자리 · 마지막 보는 법(층을 옮겨 칸이 다시 서도 이어진다).
+const lastPoses = new Map<string, Pose>()
+let lastMode: ViewMode = 'walk'
+
+/** 기억한 자리 · 보는 법을 잊는다(시험이 갈래마다 처음부터 서게). */
+export function forgetSpace3DPoses(): void {
+  lastPoses.clear()
+  lastMode = 'walk'
+}
+
+/** 탐침 자세 글 — 「x,y,yaw,pitch」 소수 둘째. */
+export function poseText(pose: Pose): string {
+  return [pose.x, pose.y, pose.yaw, pose.pitch].map((value) => value.toFixed(2)).join(',')
+}
+
+function finite(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function unit(value: unknown): number {
+  return Math.max(-1, Math.min(1, finite(value, 0)))
+}
+
+export type Space3DViewProps = {
+  data: EditorData
+  floors: readonly FloorRef[]
+  theme: ViewerTheme
+  /** 통로로 떠나온 층 — 있으면 이 층의 그 통로 앞에 선다(없으면 이 층에서 마지막에 선 자리 · 처음 자리). */
+  arrivalFrom: string | null
+  /** 통로로 옮김을 청한다 — 거짓을 돌려주면(층 사용 초안 등으로 옮기지 않음) 덮개를 곧바로 걷는다. */
+  onTravel: (targetParam: string, fromLabel: string) => boolean | void
+  onNotice: (kind: 'info' | 'warning' | 'error', code: string, text: string) => void
+  /** 3D 를 그릴 수 없다(WebGL 없음 · 문맥 잃음 · 불러오기 실패) — 화면은 3D 를 끄고 도면으로 돌아간다. */
+  onUnavailable: (text: string) => void
+  /** 머리 조각 맨 앞에 비칠 것(「배치 편집」 켜기 — 섬 보기 첫 줄 lead 와 같은 자리). */
+  lead?: ReactNode
+}
+
+type Gaze = { id: string; distance: number }
+
+export default function Space3DView(props: Space3DViewProps) {
+  const { data, floors, theme } = props
+  // 장면은 data 가 바뀔 때마다 한 번 — 같은 epoch 로 색 기준 · 기준일만 바뀐 답도 새 색을 받는다.
+  const scene = useMemo(() => buildScene({ data, floors }), [data, floors])
+  const [mode, setMode] = useState<ViewMode>(lastMode)
+  const [gaze, setGaze] = useState<Gaze | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [fading, setFading] = useState(false)
+  const [ready, setReady] = useState(false)
+
+  const boxRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const hostRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const viewerRef = useRef<Viewer | null>(null)
+  const sceneRef = useRef(scene)
+  const poseRef = useRef<Pose>(scene.spawn)
+  const floorRef = useRef<string | null>(null)
+  const modeRef = useRef<ViewMode>(mode)
+  const shownRef = useRef<string | null>(null)
+  // 그리는 쪽에 마지막으로 건 강조(undefined = 아직 걸지 않음 — 장면 · 그리는 쪽이 새로 서면 다시 건다).
+  const highlightRef = useRef<string | null | undefined>(undefined)
+  const keysRef = useRef(new Set<string>())
+  const lookRef = useRef({ dx: 0, dy: 0 })
+  const insideRef = useRef<string | null>(null)
+  const travelRef = useRef(false)
+  const dirtyRef = useRef(true)
+  const lockedRef = useRef(false)
+  const dragRef = useRef<{ id: number; x: number; y: number; moved: number } | null>(null)
+  const drawMapRef = useRef<((pose: Pose) => void) | null>(null)
+  const timersRef = useRef<number[]>([])
+  const propsRef = useRef(props)
+  useLayoutEffect(() => {
+    propsRef.current = props
+  })
+
+  const writeMarks = useCallback(() => {
+    const box = boxRef.current
+    if (!box) return
+    box.dataset['pose'] = poseText(poseRef.current)
+    box.dataset['gaze'] = shownRef.current ?? ''
+    const viewer = viewerRef.current
+    if (viewer) box.dataset['info'] = `${viewer.info.drawCalls},${viewer.info.triangles}`
+  }, [])
+
+  // 데이터 창을 설비 윗면 자리에 붙인다(칸 밖 · 카메라 뒤면 가장자리 안으로).
+  const placePanel = useCallback(() => {
+    const panel = panelRef.current
+    const stage = stageRef.current
+    const viewer = viewerRef.current
+    const id = shownRef.current
+    if (!panel || !stage || !id) return
+    const point = viewer?.project(id) ?? null
+    if (!point) {
+      panel.style.visibility = 'hidden'
+      return
+    }
+    panel.style.visibility = ''
+    const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, { w: stage.clientWidth, h: stage.clientHeight })
+    panel.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`
+    panel.dataset['edge'] = place.edge ? '1' : ''
+  }, [])
+
+  // 한 프레임 그림 — 바뀐 것이 없으면 건너뛴다(force 면 그린다).
+  const paint = useCallback(
+    (force = false) => {
+      if (!force && !dirtyRef.current) return
+      dirtyRef.current = false
+      const viewer = viewerRef.current
+      if (viewer) {
+        viewer.setPose(poseRef.current)
+        if (highlightRef.current !== shownRef.current) {
+          viewer.setHighlight(shownRef.current)
+          highlightRef.current = shownRef.current
+        }
+        viewer.render()
+        if (boxRef.current) boxRef.current.dataset['ready'] = '1'
+      }
+      placePanel()
+      drawMapRef.current?.(poseRef.current)
+      writeMarks()
+    },
+    [placePanel, writeMarks],
+  )
+
+  const placePose = useCallback((pose: Pose) => {
+    poseRef.current = pose
+    lastPoses.set(sceneRef.current.floorLabel, pose)
+    dirtyRef.current = true
+  }, [])
+
+  // 걷기에서 시선이 향한 설비 — 바뀐 때만 다시 그린다(거리는 데이터 창 글의 자릿수로).
+  const updateGaze = useCallback(() => {
+    if (modeRef.current !== 'walk') return
+    const hit = gazeTarget(poseRef.current, sceneRef.current)
+    setGaze((held) => {
+      if (!hit) return held === null ? held : null
+      const distance = hit.distance < 10 ? Math.round(hit.distance * 10) / 10 : Math.round(hit.distance)
+      return held && held.id === hit.id && held.distance === distance ? held : { id: hit.id, distance }
+    })
+  }, [])
+
+  const later = useCallback((ms: number, run: () => void) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((held) => held !== id)
+      run()
+    }, ms)
+    timersRef.current.push(id)
+  }, [])
+
+  // 통로 옮김 — 덮개를 덮고 FADE_MS 뒤 한 번 청한다. 옮기지 않았다고 답하면(거짓) 곧바로, 아니면 새 층이 서지 않은 채 TRAVEL_WAIT_MS 가
+  // 지나면 덮개를 걷는다(새 층이 서면 이 칸은 내려가고 새 칸이 선다).
+  const travel = useCallback(
+    (portal: Portal) => {
+      if (travelRef.current) return
+      travelRef.current = true
+      keysRef.current.clear()
+      if (document.pointerLockElement) document.exitPointerLock?.()
+      setFading(true)
+      const from = sceneRef.current.floorLabel
+      later(FADE_MS, () => {
+        const taken = propsRef.current.onTravel(portal.targetParam, from)
+        later(taken === false ? 0 : TRAVEL_WAIT_MS, () => {
+          travelRef.current = false
+          setFading(false)
+        })
+      })
+    },
+    [later],
+  )
+
+  // 통로 띠 — 새로 든 띠만 본다(띠를 벗어날 때까지 다시 내지 않음). 잠긴 통로는 알림 한 번.
+  const checkPortal = useCallback(() => {
+    const portal = portalAt(poseRef.current, sceneRef.current.portals)
+    const inside = portal?.markId ?? null
+    if (inside === insideRef.current) return
+    insideRef.current = inside
+    if (!portal) return
+    if (portal.locked) propsRef.current.onNotice('info', SPACE3D_CODES.portal, SPACE3D_TEXT.portalLocked(portal.target, portal.locked))
+    else travel(portal)
+  }, [travel])
+
+  // 자리를 곧바로 옮긴다(명령 · 작은 지도) — 띠 안에 내려놓아도 옮기지 않는다(띠를 벗어났다 다시 들 때 옮김).
+  const jump = useCallback(
+    (pose: Pose) => {
+      placePose(pose)
+      insideRef.current = portalAt(pose, sceneRef.current.portals)?.markId ?? null
+      updateGaze()
+      paint(true)
+    },
+    [paint, placePose, updateGaze],
+  )
+
+  const advance = useCallback(
+    (dt: number) => {
+      const look = lookRef.current
+      if (travelRef.current || modeRef.current !== 'walk') {
+        look.dx = 0
+        look.dy = 0
+        return
+      }
+      let pose = poseRef.current
+      let moved = false
+      const input = keysToInput(keysRef.current)
+      if (dt > 0 && (input.forward || input.strafe || input.turn)) {
+        pose = stepPose(pose, input, dt, sceneRef.current)
+        moved = true
+      }
+      if (look.dx || look.dy) {
+        pose = lookBy(pose, look.dx, look.dy)
+        look.dx = 0
+        look.dy = 0
+        moved = true
+      }
+      if (!moved) return
+      placePose(pose)
+      checkPortal()
+      updateGaze()
+    },
+    [checkPortal, placePose, updateGaze],
+  )
+
+  const changeMode = useCallback(
+    (next: ViewMode) => {
+      lastMode = next
+      modeRef.current = next
+      setMode(next)
+      setPicked(null)
+      keysRef.current.clear()
+      if (next === 'orbit' && document.pointerLockElement) document.exitPointerLock?.()
+      viewerRef.current?.setMode(next)
+      dirtyRef.current = true
+      updateGaze()
+    },
+    [updateGaze],
+  )
+
+  // 장면이 바뀜 — 층이 바뀌었으면(처음 섬 포함) 자리를 고른다: 떠나온 층의 통로 앞 → 이 층 마지막 자리 → 처음 자리.
+  // 같은 층의 새 답이면 선 자리를 지킨다(막힌 자리가 되었으면 처음 자리로).
+  useLayoutEffect(() => {
+    const changed = floorRef.current !== scene.floorLabel
+    floorRef.current = scene.floorLabel
+    sceneRef.current = scene
+    let pose = poseRef.current
+    if (changed) {
+      const from = propsRef.current.arrivalFrom
+      pose = from ? arrivalPose(scene, from) : (lastPoses.get(scene.floorLabel) ?? scene.spawn)
+    }
+    if (!isFree(pose.x, pose.y, scene)) pose = scene.spawn
+    placePose(pose)
+    // 처음 자리에서 띠를 쥔다 — 기억한 자리가 띠 안이어도 벗어났다 다시 들 때까지 옮기지 않는다.
+    insideRef.current = portalAt(pose, scene.portals)?.markId ?? null
+    viewerRef.current?.setScene(scene)
+    highlightRef.current = undefined
+    updateGaze()
+    paint(true)
+  }, [scene, paint, placePose, updateGaze])
+
+  // 그리는 쪽 — 처음 설 때 늦게 불러(three 는 따로 조각) 새 캔버스에 세운다. 내려갈 때(숨김 · 다시 세움 포함) 모두 풀고 캔버스를 걷는다.
+  useEffect(() => {
+    const host = hostRef.current
+    const stage = stageRef.current
+    const box = boxRef.current
+    if (!host || !stage) return
+    let live = true
+    let viewer: Viewer | null = null
+    const canvas = document.createElement('canvas')
+    canvas.className = 'capa-space3d-canvas'
+    host.appendChild(canvas)
+    const lost = (event: Event) => {
+      event.preventDefault()
+      if (live) propsRef.current.onUnavailable(SPACE3D_TEXT.contextLost)
+    }
+    canvas.addEventListener('webglcontextlost', lost)
+    import('./renderer.ts').then(
+      (module) => {
+        if (!live) return
+        let made: Viewer
+        try {
+          made = module.createViewer(canvas, { theme: propsRef.current.theme })
+        } catch (error) {
+          if (!(error instanceof Space3DUnavailable)) console.error('Space3D', error)
+          propsRef.current.onUnavailable(error instanceof Space3DUnavailable ? SPACE3D_TEXT.unavailable : SPACE3D_TEXT.loadFailed)
+          return
+        }
+        viewer = made
+        viewerRef.current = made
+        made.resize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight))
+        made.setScene(sceneRef.current)
+        made.setMode(modeRef.current)
+        highlightRef.current = undefined
+        paint(true)
+        setReady(true)
+      },
+      (error: unknown) => {
+        console.error('Space3D', error)
+        if (live) propsRef.current.onUnavailable(SPACE3D_TEXT.loadFailed)
+      },
+    )
+    return () => {
+      live = false
+      canvas.removeEventListener('webglcontextlost', lost)
+      if (viewerRef.current === viewer) viewerRef.current = null
+      viewer?.dispose()
+      canvas.remove()
+      if (box) delete box.dataset['ready']
+    }
+  }, [paint])
+
+  useEffect(() => {
+    viewerRef.current?.setTheme(theme)
+    dirtyRef.current = true
+  }, [theme])
+
+  // 칸 크기 → 그리는 쪽 크기.
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      viewerRef.current?.resize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight))
+      dirtyRef.current = true
+    })
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [])
+
+  // 프레임 고리 — 문서가 숨거나 칸이 화면 밖이면 멈춘다(관찰자가 없거나 알리지 않으면 보이는 것으로 친다).
+  useEffect(() => {
+    const box = boxRef.current
+    let frame = 0
+    let last = 0
+    let shown = !document.hidden
+    let inView = true
+    const tick = (now: number) => {
+      frame = 0
+      const dt = last ? Math.min(0.1, Math.max(0, (now - last) / 1000)) : 0
+      last = now
+      advance(dt)
+      paint()
+      schedule()
+    }
+    const schedule = () => {
+      if (!frame && shown && inView) frame = requestAnimationFrame(tick)
+    }
+    const stop = () => {
+      if (frame) cancelAnimationFrame(frame)
+      frame = 0
+      last = 0
+    }
+    const onVisible = () => {
+      shown = !document.hidden
+      if (shown) schedule()
+      else {
+        stop()
+        keysRef.current.clear()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    let observer: IntersectionObserver | null = null
+    if (box && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver((entries) => {
+        const entry = entries[entries.length - 1]
+        if (!entry) return
+        inView = entry.isIntersecting
+        if (inView) schedule()
+        else stop()
+      })
+      observer.observe(box)
+    }
+    schedule()
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', onVisible)
+      observer?.disconnect()
+    }
+  }, [advance, paint])
+
+  // 걸어 둔 시계는 내려갈 때 모두 걷는다(덮은 뒤 옮김 청하기 포함).
+  useEffect(
+    () => () => {
+      for (const id of timersRef.current) window.clearTimeout(id)
+      timersRef.current = []
+    },
+    [],
+  )
+
+  // 포인터 잠금 — 잡힌 동안 마우스 움직임이 시선이 된다. 풀리면 누른 키를 놓는다.
+  useEffect(() => {
+    const onMove = (event: MouseEvent) => {
+      if (!lockedRef.current) return
+      lookRef.current.dx += event.movementX || 0
+      lookRef.current.dy += event.movementY || 0
+    }
+    const onLock = () => {
+      const locked = Boolean(stageRef.current) && document.pointerLockElement === stageRef.current
+      if (lockedRef.current && !locked) keysRef.current.clear()
+      lockedRef.current = locked
+      if (boxRef.current) boxRef.current.dataset['locked'] = locked ? '1' : ''
+    }
+    document.addEventListener('mousemove', onMove)
+    document.addEventListener('pointerlockchange', onLock)
+    return () => {
+      document.removeEventListener('mousemove', onMove)
+      document.removeEventListener('pointerlockchange', onLock)
+      if (lockedRef.current) document.exitPointerLock?.()
+    }
+  }, [])
+
+  // 둘러보기 휠 — 가깝게 · 멀게(걷기에서는 페이지가 그대로 구른다).
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    const onWheel = (event: WheelEvent) => {
+      if (modeRef.current !== 'orbit') return
+      event.preventDefault()
+      if (event.deltaY) viewerRef.current?.orbit(0, 0, -Math.sign(event.deltaY))
+      dirtyRef.current = true
+    }
+    stage.addEventListener('wheel', onWheel, { passive: false })
+    return () => stage.removeEventListener('wheel', onWheel)
+  }, [])
+
+  // 탐침 · 시험 명령.
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const onCommand = (event: Event) => {
+      const raw = event instanceof CustomEvent ? (event.detail as unknown) : null
+      if (!raw || typeof raw !== 'object') return
+      const detail = raw as Record<string, unknown>
+      const now = poseRef.current
+      if (detail['act'] === 'pose') {
+        jump({
+          x: finite(detail['x'], now.x),
+          y: finite(detail['y'], now.y),
+          yaw: finite(detail['yaw'], now.yaw),
+          pitch: finite(detail['pitch'], now.pitch),
+        })
+      } else if (detail['act'] === 'walk') {
+        const input: MoveInput = {
+          forward: unit(detail['forward']),
+          strafe: unit(detail['strafe']),
+          turn: unit(detail['turn']),
+          run: detail['run'] === true,
+        }
+        const steps = Math.min(MAX_STEPS, Math.max(1, Math.round(finite(detail['ms'], 0) / (1000 * STEP_S))))
+        for (let step = 0; step < steps && !travelRef.current; step += 1) {
+          placePose(stepPose(poseRef.current, input, STEP_S, sceneRef.current))
+          checkPortal()
+        }
+        updateGaze()
+        paint(true)
+      } else if (detail['act'] === 'mode' && (detail['mode'] === 'walk' || detail['mode'] === 'orbit')) {
+        changeMode(detail['mode'])
+      } else if (detail['act'] === 'pick') {
+        const id = typeof detail['id'] === 'string' ? detail['id'] : ''
+        if (modeRef.current !== 'orbit') changeMode('orbit')
+        setPicked(sceneRef.current.units.some((item) => item.id === id) ? id : null)
+      }
+    }
+    box.addEventListener(SPACE3D_COMMAND, onCommand)
+    return () => box.removeEventListener(SPACE3D_COMMAND, onCommand)
+  }, [changeMode, checkPortal, jump, paint, placePose, updateGaze])
+
+  const shownId = mode === 'walk' ? (gaze?.id ?? null) : picked
+  const shownUnit = useMemo(() => (shownId ? (scene.units.find((item) => item.id === shownId) ?? null) : null), [scene, shownId])
+  useLayoutEffect(() => {
+    shownRef.current = shownUnit?.id ?? null
+    dirtyRef.current = true
+    paint()
+  }, [shownUnit, paint])
+
+  const onMapPick = useCallback(
+    (x: number, y: number) => {
+      if (travelRef.current || !isFree(x, y, sceneRef.current)) return
+      jump({ ...poseRef.current, x, y })
+    },
+    [jump],
+  )
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return
+    if (event.key === 'Escape') {
+      if (modeRef.current === 'orbit' && picked !== null) {
+        event.preventDefault()
+        setPicked(null)
+      }
+      return
+    }
+    if (modeRef.current !== 'walk' || travelRef.current) return
+    if (event.ctrlKey || event.metaKey || event.altKey || !MOVE_CODES.has(event.code)) return
+    event.preventDefault()
+    keysRef.current.add(event.code)
+  }
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    boxRef.current?.focus({ preventScroll: true })
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 }
+    const stage = event.currentTarget
+    if (modeRef.current === 'walk' && !travelRef.current && typeof stage.requestPointerLock === 'function') {
+      try {
+        // 잡지 못하는 창(권한 · 틀 안)은 끌기로 둘러본다 — 거절은 조용히 둔다.
+        const asked: unknown = stage.requestPointerLock()
+        if (asked instanceof Promise) asked.catch(() => undefined)
+      } catch {
+        // 위와 같다.
+      }
+    }
+    try {
+      stage.setPointerCapture(event.pointerId)
+    } catch {
+      // 누름을 잡지 못해도 끌기는 칸 안에서 이어진다.
+    }
+  }
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const held = dragRef.current
+    if (!held || held.id !== event.pointerId || lockedRef.current) return
+    const dx = event.clientX - held.x
+    const dy = event.clientY - held.y
+    held.x = event.clientX
+    held.y = event.clientY
+    held.moved += Math.abs(dx) + Math.abs(dy)
+    if (modeRef.current === 'walk') {
+      lookRef.current.dx += dx
+      lookRef.current.dy += dy
+    } else {
+      viewerRef.current?.orbit(dx, dy, 0)
+      dirtyRef.current = true
+    }
+  }
+
+  const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const held = dragRef.current
+    dragRef.current = null
+    if (!held || held.id !== event.pointerId) return
+    if (modeRef.current === 'orbit' && held.moved < CLICK_SLOP_PX) setPicked(viewerRef.current?.pickAt(event.clientX, event.clientY) ?? null)
+  }
+
+  return (
+    // 키를 받는 그림 칸 하나(role application) — 초점이 있을 때만 걷는다(UI-INP-02). 마우스 대안은 보는 법 두 칸 · 작은 지도 · 끌기다.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- 그림 칸 자체가 키 · 누름을 받는 응용 칸이다
+    <div
+      ref={boxRef}
+      className="capa-space3d"
+      data-testid="capa-space3d"
+      data-floor={scene.floorLabel}
+      data-mode={mode}
+      data-portals={scene.portals.length}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 키를 받으려면 칸 자체가 Tab 차례에 든다
+      tabIndex={0}
+      role="application"
+      aria-label={`${SPACE3D_TEXT.paneLabel} · ${scene.floorLabel}`}
+      onKeyDown={onKeyDown}
+      onKeyUp={(event) => keysRef.current.delete(event.code)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) keysRef.current.clear()
+      }}
+    >
+      <div
+        ref={stageRef}
+        className="capa-space3d-stage"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          dragRef.current = null
+        }}
+      >
+        <div ref={hostRef} className="capa-space3d-host" />
+        {mode === 'walk' ? <span className="capa-space3d-aim" aria-hidden="true" /> : null}
+        {shownUnit ? (
+          <DataPanel key={shownUnit.id} unit={shownUnit} distance={mode === 'walk' ? (gaze?.distance ?? null) : null} ref={panelRef} />
+        ) : null}
+      </div>
+      <div className="capa-space3d-head st-widgets">
+        {props.lead ? <span className="capa-space3d-lead">{props.lead}</span> : null}
+        <span className="capa-space3d-floor">{scene.floorLabel}</span>
+        <Segmented
+          label={SPACE3D_TEXT.modeLabel}
+          labelHidden
+          compact
+          options={[SPACE3D_TEXT.walk, SPACE3D_TEXT.orbit]}
+          value={mode === 'walk' ? SPACE3D_TEXT.walk : SPACE3D_TEXT.orbit}
+          onChange={(label) => changeMode(label === SPACE3D_TEXT.walk ? 'walk' : 'orbit')}
+          name="space3d-mode"
+        />
+        <Help text={SPACE3D_TEXT.help} />
+      </div>
+      <Minimap scene={scene} theme={theme} label={SPACE3D_TEXT.minimap} drawRef={drawMapRef} onPick={onMapPick} />
+      <div className="capa-space3d-fade" data-on={fading || !ready ? '1' : undefined} aria-hidden="true" />
+    </div>
+  )
+}

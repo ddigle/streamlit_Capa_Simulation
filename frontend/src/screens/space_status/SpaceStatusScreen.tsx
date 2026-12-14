@@ -17,13 +17,20 @@
 // 색 기준 「필요 단축」(지금 space_shortening_view): 카드에 현재 일정 기준 전환 · 흐리게 · 기준 달 줄, 조회 조건 패널에 목표 확보율
 // 줄(누르면 필요 단축 일정과 같은 팝업), FAB 아래 요약 · 추가 호기, 층 아래 칸(칩 · 누른 호기 · 목록). 배치 편집 중에는 쉰다.
 // 필요 단축 일정 「도면에서 보기」 주소(?layer=short&floor=&proc=&target=)는 받는 즉시 색 기준 · 목표 · 칩 · 층을 적고 걷는다.
+// 「3D 보기」(상자 반입 일정 밑 토글 — FAB 전체 · 배치 편집 중에는 값을 쥔 채 잠김)를 켠 층 보기는 섬 자리에 3D 칸(늦게 받는 조각)이
+// 서고, 「배치 편집」 켜기는 그 칸 머리 조각에 선다. 3D 통로는 층 사용 초안이 없을 때만 그 층을 열고, 닿은 층의 3D 칸이 떠나온 층의
+// 통로 앞에 선다. 3D 를 그릴 수 없으면 토글을 끄고 알린다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { postPrintNote } from '../../space/api.ts'
 import { islandEdits, type IslandCommand, type IslandEdits, type IslandEvent, type ModuleLoader } from '../../space/bridge.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
+import { SPACE3D_CODES, SPACE3D_TEXT } from '../../space3d/texts.ts'
+import type { FloorRef } from '../../space3d/types.ts'
+// 3D 칸의 기다림 칸(같은 높이 빈 칸)이 조각을 받기 전에도 서게 칸 꼴을 함께 싣는다.
+import '../../space3d/space3d.css'
 import { alertsStore, eventKey } from '../../state/alerts.ts'
 import { CHANGES_KEY } from '../../state/changes.ts'
 import { appStore, useApp } from '../../state/app.ts'
@@ -68,6 +75,9 @@ import { fetchEquipmentActivation } from '../../api/scenarioMgmt.ts'
 import { ApiError } from '../../api/client.ts'
 import { rebuiltNoticeId } from '../../state/rebuiltNotice.ts'
 import { Heading, Slot } from '../../ui/controls.tsx'
+
+// 3D 보기 — three 를 실은 조각은 켰을 때만 받는다.
+const Space3DView = lazy(() => import('../../space3d/Space3DView.tsx'))
 
 const SCREEN = 'space_status'
 const SHORTENING_SCREEN = 'required_shortening'
@@ -194,6 +204,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const [off, setOff] = useScreenValue<readonly string[]>(SCREEN, `off.${basis ?? ''}`, [])
   const [compare, setCompare] = useScreenValue(SCREEN, 'compare', false)
   const [arrival, setArrival] = useScreenValue(SCREEN, 'arrival', false)
+  const [view3d, setView3d] = useScreenValue(SCREEN, 'view3d', false)
+  // 3D 통로로 연 층과 떠나온 층 이름 — 그 층의 3D 칸이 떠나온 층의 통로 앞에 선다. 다른 길로 층을 열면 걷는다.
+  const [arrival3d, setArrival3d] = useState<{ floor: string; from: string } | null>(null)
   const [focus, setFocus] = useState<{ floor: string; id: string; token: string } | null>(null)
   const [floorEditing, setFloorEditing] = useScreenValue(SCREEN, 'floorState.editing', false)
   const [floorDraft, setFloorDraft] = useScreenValue<FloorDraft | null>(SCREEN, 'floorState.draft', null)
@@ -466,6 +479,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const openTarget = useCallback(
     (next: SpaceTarget, options?: { discard?: boolean; focus?: { id: string } | null }) => {
       if (options?.discard) forgetFloorDraft()
+      setArrival3d(null)
       setTarget(next)
       setFocus(next.scope === 'floor' && options?.focus ? { floor: next.floor, id: options.focus.id, token: crypto.randomUUID().slice(0, 8) } : null)
       onFloorChange?.(next.scope === 'floor' ? next.floor : null)
@@ -842,6 +856,41 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   }, [floorToggle, floorEditing, floorDraft, floorEditor.data, floorEditor.isFetching, forgetFloorDraft, notify])
 
   const floors = meta?.floors ?? []
+  const metaFloors = meta?.floors
+  // 3D 보기 잠김 — FAB 전체 · 배치 편집 중(값은 쥔 채 — 풀리면 돌아온다, 반입 일정 토글과 같은 규칙).
+  const lock3d = target.scope !== 'floor' ? SPACE3D_TEXT.lockFab : editing ? SPACE3D_TEXT.lockEdit : null
+  const floors3d: readonly FloorRef[] = useMemo(
+    () => (metaFloors ?? []).map(({ label, param, inactive }) => ({ label, param, inactive })),
+    [metaFloors],
+  )
+  const arrivalFrom = arrival3d && target.scope === 'floor' && arrival3d.floor === target.floor ? arrival3d.from : null
+  // 3D 통로 — 층 사용 초안이 있으면 옮기지 않고 경고 한 줄(FAB 블록 누름과 같은 판정 · 같은 글), 비활성 · 없는 층은 열지 않는다(장면이 이미
+  // 잠근 통로다). 연 층의 3D 칸이 떠나온 층의 통로 앞에 서게 떠나온 층을 쥔다.
+  const travel3d = useCallback(
+    (param: string, from: string): boolean => {
+      const entry = metaFloors?.find((floor) => floor.param === param)
+      if (!entry || entry.inactive) return false
+      if (floorPending) {
+        const refused = refusedTexts?.[param]
+        if (refused) showFloorNotice('warning', refused)
+        else notify('warning', SPACE3D_CODES.held, SPACE3D_TEXT.travelHeld(entry.label))
+        return false
+      }
+      openTarget({ scope: 'floor', floor: param })
+      setArrival3d({ floor: param, from })
+      return true
+    },
+    [metaFloors, floorPending, refusedTexts, showFloorNotice, notify, openTarget],
+  )
+  const notice3d = useCallback((kind: 'info' | 'warning' | 'error', code: string, text: string) => notify(kind, code, text), [notify])
+  const off3d = useCallback(
+    (text: string) => {
+      setView3d(false)
+      setArrival3d(null)
+      notify('warning', SPACE3D_CODES.off, text)
+    },
+    [notify, setView3d],
+  )
   const jumpOptions = floors.filter((floor) => floor.selectable).map((floor) => floor.label)
   const currentLabel = target.scope === 'floor' ? floors.find((floor) => floor.param === target.floor)?.label ?? null : null
   const discardLabel = floorEditor.data?.openDiscardLabel ?? ''
@@ -897,6 +946,17 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
             help={meta.toggles.arrival.lock ?? meta.toggles.arrival.help}
             onChange={setArrival}
             testId="capa-space-arrival"
+          />
+          <StToggle
+            label={SPACE3D_TEXT.toggle}
+            checked={view3d}
+            disabled={lock3d !== null}
+            help={lock3d ?? SPACE3D_TEXT.toggleHelp}
+            onChange={(on) => {
+              setView3d(on)
+              if (!on) setArrival3d(null)
+            }}
+            testId="capa-space-3d"
           />
         </>
       ) : null}
@@ -956,11 +1016,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           toggleFocus.current = document.activeElement instanceof HTMLElement && document.activeElement.dataset['testid'] === 'capa-space-edit'
           if (target.scope === 'fab') setFabEdit(on)
           else setFloorEdit(on)
+          // 편집을 켜면 통로로 온 자리는 끝난다 — 편집을 끄고 3D 가 다시 서면 그 층에서 마지막에 선 자리로 선다.
+          if (on) setArrival3d(null)
         }}
         testId="capa-space-edit"
       />
     ) : null
-  const islandShown = Boolean(assets.data && call && islandData)
+  // 3D 칸은 켜져 있고 잠기지 않았고 층 보기 data 가 섰을 때 섬 자리에 선다(층을 옮기는 동안 쥔 FAB data · 편집기 data 로는 세우지 않는다).
+  const show3d = view3d && lock3d === null && Boolean(islandData) && call?.data['scope'] === 'floor' && call.data['mode'] === 'view'
+  const islandShown = Boolean(call && islandData && (assets.data || show3d))
   // 저장 줄은 배치 편집 중이거나 저장할 배치 변경이 있을 때 선다. 도면이 서지 못한 회차(도면 · 편집기 파일 거절)는 켜기 자리가 없어 줄로
   // 세운다(읽는 중에는 세우지 않는다 — 도면이 서면 곧 첫 줄로 옮겨 본문이 출렁인다).
   const rowShown =
@@ -1003,7 +1067,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       data-testid="capa-space-screen"
       data-scope={target.scope}
       onPointerDownCapture={recheckStamp}
-      onKeyDownCapture={recheckStamp}
+      // 3D 칸의 걷기 키는 편집 누름이 아니다 — 설비 세션 표지를 묻지 않는다(누르고 있는 동안 1초마다 묻지 않게).
+      onKeyDownCapture={(event) => {
+        if (!(event.target instanceof Element && event.target.matches('[data-testid="capa-space3d"]'))) recheckStamp()
+      }}
     >
       {props.placeControls ? (
         props.placeControls({ box, conditions })
@@ -1060,7 +1127,22 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       {target.scope === 'floor' && editing && meta?.newUnitLock ? (
         <StCaption icon="lock_clock" text={meta.newUnitLock} testId="capa-space-new-unit-lock" />
       ) : null}
-      {assets.data && call && islandData ? (
+      {show3d && call && islandData ? (
+        // 3D 칸 — 섬 자리에 같은 폭 · 비슷한 높이로 선다. 조각을 받는 동안은 같은 높이 빈 칸이다.
+        <Suspense fallback={<div className="capa-space3d" data-testid="capa-space3d-wait" />}>
+          <Space3DView
+            key={call.key}
+            data={islandData}
+            floors={floors3d}
+            theme={theme}
+            arrivalFrom={arrivalFrom}
+            onTravel={travel3d}
+            onNotice={notice3d}
+            onUnavailable={off3d}
+            lead={rowShown || editing ? null : editToggle}
+          />
+        </Suspense>
+      ) : assets.data && call && islandData ? (
         <SpaceIsland
           key={call.key}
           islandKey={call.key}
