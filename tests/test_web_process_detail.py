@@ -191,8 +191,53 @@ def test_the_frame_head_is_the_figure_header_text(host: Any) -> None:
     assert frame["colors"]["shortage"].startswith("#")
 
 
-def test_the_frame_head_marks_the_rows_model_shortage_months() -> None:
-    """머리 줄 부족 달은 그림 띠와 같은 행 모델 판정(`build_process_capa_rows`)을 넘긴 그대로다."""
+def test_the_frame_head_reads_the_shortage_strips_the_month_figure_drew() -> None:
+    """머리 줄 부족 달은 월 그림에 이미 그린 머리 아래끝 띠 자리(행 모델을 한 벌 더 짓지 않음) —
+    판정이 경고 · 부족인 달 그대로다. 합성 견본(`test_process_capa_canvas` 의 DEMO 공정 요약)에는
+    부족 달이 서고, 테마가 바뀌어 띠 색이 달라도 같은 자리를 읽는다."""
+    from test_process_capa_canvas import _canvas, _summary
+
+    from capa_simulation.api import figures
+
+    summary = _summary()
+    expected = [
+        index for index, status in enumerate(summary["판정"]) if status in ("warning", "shortage")
+    ]
+    assert expected
+    for mode in ("light", "dark"):
+        drawn = figures.build_in_mode(mode, lambda: _canvas(summary=summary))
+        layout = figures.spec_of(drawn.months)["layout"]
+        read = process_detail_view.shortage_months(
+            layout, height=drawn.height, header_height=drawn.header_height
+        )
+        assert read == expected, mode
+
+
+def test_the_frame_head_carries_the_strips_read_off_the_served_month_figure(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """화면 덩이의 머리 줄 부족 달은 같은 답에 실은 월 그림(`canvas.months`)에서 읽은 값 그대로다
+    (빈 저장소 견본에는 부족 달이 없어 읽은 값을 바꿔 길을 본다)."""
+    seen: list[dict[str, Any]] = []
+
+    def marked(layout: Any, *, height: float, header_height: float) -> list[int]:
+        seen.append({"layout": layout, "height": height, "header_height": header_height})
+        return [7]
+
+    monkeypatch.setattr(process_detail_view, "shortage_months", marked)
+    blocks = _blocks(host, "?theme=dark")
+    frame = blocks["canvas.frame"]
+    assert frame["head"]["shortage"] == [7]
+    assert len(seen) == 1
+    assert seen[0]["layout"] == blocks["canvas.months"]["layout"]
+    assert (seen[0]["height"], seen[0]["header_height"]) == (
+        frame["height"],
+        frame["header_height"],
+    )
+
+
+def test_the_frame_head_marks_the_shortage_months_it_is_given() -> None:
+    """머리 줄 글은 라벨 그림 첫 줄 글(마크업만 뺌) · 달 글이고, 부족 달은 넘긴 자리 그대로다."""
     from types import SimpleNamespace
 
     note = SimpleNamespace(text="<b>구분 · A &amp; B</b>")

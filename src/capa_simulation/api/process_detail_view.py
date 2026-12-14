@@ -1573,14 +1573,12 @@ def _canvas_inputs(done: Done) -> dict[str, Any]:
     }
 
 
-def canvas(done: Done, mode: str) -> tuple[Any, dict[str, Any], tuple[int, ...]]:
-    """결합 캔버스 — `remembered_canvas` 와 같은 인자(세대 0 · 고른 달 없음)로 짓는다. 셋째 값은
-    부족 달 자리(그림 머리 아래끝 띠 — 같은 행 모델 `build_process_capa_rows` 의 판정)다."""
+def canvas(done: Done, mode: str) -> tuple[Any, dict[str, Any]]:
+    """결합 캔버스 — `remembered_canvas` 와 같은 인자(세대 0 · 고른 달 없음)로 짓는다."""
     from capa_simulation.api import figures
     from capa_simulation.components.process_capa_canvas import (
         AssumptionCanvasInput,
         build_process_capa_canvas,
-        build_process_capa_rows,
     )
     from capa_simulation.components.process_capa_view import CANVAS_EPOCH_META
     from capa_simulation.services.upeh_assumption import token_months, token_percent
@@ -1600,38 +1598,48 @@ def canvas(done: Done, mode: str) -> tuple[Any, dict[str, Any], tuple[int, ...]]
         else None
     )
 
-    arguments: dict[str, Any] = {
-        "process_label": view.process_label,
-        "months": view.months,
-        "summary": view.summary,
-        "thresholds": view.thresholds,
-        "product_demand": inputs["product_demand"],
-        "home_rates": view.home_rates,
-        "dynamic": dynamic,
-        "collapsed": inputs["collapsed"],
-        "assumption": (
-            AssumptionCanvasInput(
-                percent=token_percent(view.upeh_token),
-                months=token_months(view.upeh_token),
-                summary=view.assumed_summary,
-            )
-            if view.upeh_token and view.assumed_summary is not None
-            else None
-        ),
-    }
-
     def build() -> Any:
         return build_process_capa_canvas(
-            **arguments, selected_month=None, meta={CANVAS_EPOCH_META: 0}
+            process_label=view.process_label,
+            months=view.months,
+            summary=view.summary,
+            thresholds=view.thresholds,
+            selected_month=None,
+            product_demand=inputs["product_demand"],
+            home_rates=view.home_rates,
+            dynamic=dynamic,
+            collapsed=inputs["collapsed"],
+            assumption=(
+                AssumptionCanvasInput(
+                    percent=token_percent(view.upeh_token),
+                    months=token_months(view.upeh_token),
+                    summary=view.assumed_summary,
+                )
+                if view.upeh_token and view.assumed_summary is not None
+                else None
+            ),
+            meta={CANVAS_EPOCH_META: 0},
         )
 
-    def shortage() -> tuple[int, ...]:
-        return build_process_capa_rows(**arguments).shortage_indices
+    return figures.build_in_mode(mode, build), inputs  # type: ignore[arg-type]
 
-    return (
-        figures.build_in_mode(mode, build),  # type: ignore[arg-type]
-        inputs,
-        figures.build_in_mode(mode, shortage),  # type: ignore[arg-type]
+
+def shortage_months(layout: Mapping[str, Any], *, height: float, header_height: float) -> list[int]:
+    """월 그림(`canvas.months` 덩이의 layout)에 이미 그린 부족 달 자리 — 머리 아래끝 띠(높이
+    `SHORTAGE_STRIP_PX` 의 rect, 달 칸 안 1px 들임이라 x0 의 정수 몫이 그 달 차례)를 읽는다. 띠는
+    그림을 지을 때 행 모델(`build_process_capa_rows`)의 판정으로 그렸으므로 같은 셈을 한 벌 더 하지
+    않는다. 색은 테마마다 달라 자리로만 고른다."""
+    from capa_simulation.components.process_capa_canvas import SHORTAGE_STRIP_PX
+
+    bottom = height - header_height
+    return sorted(
+        {
+            int(shape["x0"])
+            for shape in layout.get("shapes") or ()
+            if shape.get("type") == "rect"
+            and shape.get("y0") == bottom
+            and shape.get("y1") == bottom + SHORTAGE_STRIP_PX
+        }
     )
 
 
@@ -2361,7 +2369,7 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
         out[f"{VIEW}/effect"] = line
     out[f"{VIEW}/bands"] = bands_block(done)
     out[f"{VIEW}/kpis"] = kpi_block(done)
-    drawn, inputs, shortage = canvas(done, mode)
+    drawn, inputs = canvas(done, mode)
     out[f"{VIEW}/tools"] = tool_block(done, inputs, drawn)
     out[f"{VIEW}/canvas.labels"] = figures.figure_payload(
         drawn.labels,
@@ -2397,7 +2405,15 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
         "hidden_units": drawn.hidden_units,
         "hidden_arrow_units": drawn.hidden_arrow_units,
         "row_ids": list(drawn.row_ids),
-        "head": frame_head(done, drawn, shortage),
+        "head": frame_head(
+            done,
+            drawn,
+            shortage_months(
+                out[f"{VIEW}/canvas.months"]["layout"],
+                height=drawn.height,
+                header_height=drawn.header_height,
+            ),
+        ),
     }
     absent = absent_block(done)
     if absent is not None:
