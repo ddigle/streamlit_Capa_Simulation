@@ -1697,6 +1697,34 @@
    "answers": []
   },
   {
+   "id": "community-link",
+   "plain": "새 화면 사이드바 「커뮤니티」 로 들어가 게임 창 머리 띠의 연결 표지가 「실시간」 인지 「느린 연결」 인지(운영 앞단이 웹소켓을 넘기나)",
+   "area": "상시",
+   "source": "런북 7-48 · 7-0",
+   "keys": [
+    "review:커뮤니티"
+   ],
+   "kind": "conditional",
+   "when": {
+    "paths": [
+     "src/capa_simulation/api/community*.py",
+     "frontend/src/screens/community/*",
+     "frontend/village/*",
+     "frontend/village.html"
+    ],
+    "manual": "커뮤니티 게임을 처음 싣는 판 · 운영 앞단이나 C-DEP 서버 수가 바뀐 뒤 첫 판"
+   },
+   "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
+   "hand": 2,
+   "why": "커뮤니티 허브 · 화면 · 게임 파일을 바꾼 배포에만. 「느린 연결」 도 정상(HTTP 폴링으로 물러섬)이라 판정이 아니라 앞단이 웹소켓을 넘기는지 보는 값이다. 「실시간」 이 한 번 오면 앞단이 바뀔 때만 다시 본다. 아이디 · 말은 옮기지 않는다",
+   "fold": "same",
+   "audit": {
+    "verdict": "새 항목",
+    "state": "확정"
+   },
+   "answers": []
+  },
+  {
    "id": "source-shape",
    "plain": "원천 품질 표 일곱 열이 숫자로 오는지 글자로 오는지",
    "area": "상시",
