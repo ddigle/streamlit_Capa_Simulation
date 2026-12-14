@@ -480,20 +480,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   // 알림을 그대로 낸다(지금 화면은 다시 보낸 확인이 「「호기 정보」 칸 확정」 으로 알림).
   const pendingCheck = useRef<{ done: Promise<void>; mount: string; seq: number } | null>(null)
   const heldAlerts = useRef<AlertNote[] | null>(null)
-  // 「호기 정보」 창 칸 막음 알림(EQ-25)의 사건 열쇠 — 저장 줄 「편집 취소」 · 「모두 버리기」 가 그 칸 값을 버리면 풀린 것으로 걷는다(알림창
-  // 칸 걷음 · Alarm 줄 해소 — 2026-12-13 보드 D6-BULK ② 나, 칸을 먼저 확정한 길도). 버린 차례(`cellRounds` — 편집기마다, 「모두 버리기」 는
-  // 모든 편집기)가 오른 뒤에 닿은 답(「버리기 ▾」 누름이 확정한 칸의 확인 등)의 알림은 닿자마자 걷는다. 받아들여진 적용은 막힌 칸이 없었다는
-  // 뜻이라 쥔 열쇠를 놓는다. 열쇠는 그 편집기(층 · FAB 마운트 key)의 것만 쥔다 — 다른 층으로 옮기면 앞 층 열쇠를 놓아 새 층의 「편집 취소」
-  // 가 앞 층 알림을 걷지 않고, 옮긴 뒤 닿은 앞 층 답의 알림은 쥐지도 걷지도 않는다(층을 옮겨 버려진 값의 알림은 지금처럼 남는다).
+  // 「호기 정보」 창 칸 막음 알림(EQ-25)의 사건 열쇠 — 그 칸 값을 버리면 풀린 것으로 걷는다(알림창 칸 걷음 · Alarm 줄 해소). 버리는 길은
+  // 저장 줄 「편집 취소」 · 「모두 버리기」(2026-12-13 보드 D6-BULK ② 나, 칸을 먼저 확정한 길도)와, 편집기를 떠나는 것 — 다른 층 · FAB 으로
+  // 옮기거나 「배치 편집」 을 꺼(잠겨 꺼진 것도) 그린 편집기(층 · FAB 마운트 key)가 바뀌면 그 편집기에서 적용하지 않은 칸 값이 버려진다(2026-12-14
+  // 보드 MB-ALERT 나). 버린 차례(`cellRounds` — 편집기마다, 「모두 버리기」 는 모든 편집기)가 오른 뒤에 닿은 그 편집기 답(「버리기 ▾」 · 켜기
+  // 누름이 확정한 칸의 확인 등)의 알림은 닿자마자 걷는다. 받아들여진 적용은 막힌 칸이 없었다는 뜻이라 쥔 열쇠를 놓는다(그 뒤 버림 · 떠남은
+  // 앞 알림을 걷지 않는다). 열쇠는 지금 그린 편집기의 것만 쥔다 — 새 층의 「편집 취소」 는 앞 층 알림을 걷지 않는다(앞 층 알림은 떠날 때 걷혔다).
   const cellAlerts = useRef(new Set<string>())
   const cellRounds = useRef({ all: 0, by: new Map<string, number>() })
   const cellEditor = useRef<string | null>(null)
   const drawnEditor = call?.key ?? null
-  useEffect(() => {
-    if (!drawnEditor || drawnEditor === cellEditor.current) return
-    cellEditor.current = drawnEditor
-    cellAlerts.current.clear()
-  }, [drawnEditor])
   const cellRoundOf = useCallback((editor: string | null) => {
     const rounds = cellRounds.current
     return `${rounds.all}|${editor ? (rounds.by.get(editor) ?? 0) : 0}`
@@ -508,15 +504,22 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     },
     [cellRoundOf, page],
   )
-  const settleCellAlerts = useCallback((scope: 'editor' | 'all') => {
+  const settleCellAlerts = useCallback((scope: 'editor' | 'all', editor: string | null = cellEditor.current) => {
     const rounds = cellRounds.current
-    const editor = cellEditor.current
     if (scope === 'all') rounds.all += 1
     else if (editor) rounds.by.set(editor, (rounds.by.get(editor) ?? 0) + 1)
     const keys = [...cellAlerts.current]
     cellAlerts.current.clear()
     if (keys.length) alertsStore.getState().settle(keys)
   }, [])
+  // 그린 편집기가 바뀌면(층 · FAB 옮김 · 「배치 편집」 끔) 떠난 편집기의 칸 값은 버려졌다 — 그 편집기 차례를 올리고 쥔 열쇠를 걷는다. 정의된
+  // key 가 다른 key 로 바뀔 때만이다(다시 받는 동안 key 가 비는 회차는 건드리지 않는다).
+  useEffect(() => {
+    if (!drawnEditor || drawnEditor === cellEditor.current) return
+    const left = cellEditor.current
+    cellEditor.current = drawnEditor
+    if (left) settleCellAlerts('editor', left)
+  }, [drawnEditor, settleCellAlerts])
 
   const apply = useCallback(
     async (payload: unknown) => {

@@ -4,19 +4,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--capa-block-gap);
 }
-/* 머리 줄 — 수 한 줄 왼쪽 · 「새 글 쓰기」 단추 오른쪽 끝(D3-Q5 줄 4 — 화면 머리 오른쪽 위). 좁은 창에서는 단추가 다음 줄 오른쪽으로. */
-.capa-voc-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-.capa-voc-head > .st-caption {
+/* 첫 줄 — 수 한 줄만(「새 글 쓰기」 는 머리 띠 「VOC」 단추의 팝업 — 보드 MB-VOC 나). */
+.capa-voc-summary {
   margin: 0;
-}
-.capa-voc-head > [data-key='voc_new_post_open'] {
-  margin-left: auto;
 }
 .capa-voc-kept {
   display: grid;

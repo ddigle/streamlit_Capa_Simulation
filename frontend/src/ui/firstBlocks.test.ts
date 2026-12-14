@@ -27,11 +27,12 @@ describe('첫 블록 자리 — 두 앱 장면 w12-fx12-1 r7(제목 글 124.5 ·
     }
   })
 
-  it('VOC 「새 글 쓰기」 는 본문 칸 제목이 아니라 팝업 제목이다(D3-Q5 줄 4 — 본문 위 칸 제목 규칙을 걷음)', () => {
+  it('VOC 「새 글 쓰기」 는 본문 칸 제목이 아니라 팝업 제목이다(D3-Q5 줄 4 — 본문 위 칸 제목 규칙을 걷음 · 팝업은 머리 띠 「VOC」 — MB-VOC 나)', () => {
     expect(rule(read('screens/voc/voc.css'), '.capa-voc .st-heading')).toEqual({})
     const voc = read('screens/voc/index.tsx')
     expect(voc).not.toContain('<Heading')
-    expect(voc).toMatch(/<Dialog title=\{texts\.new_post \?\? ''\}/)
+    expect(voc).not.toContain('<Dialog')
+    expect(read('screens/voc/postDialog.tsx')).toMatch(/<Dialog title=\{texts\.new_post \?\? ''\}/)
   })
 
   it('필요 단축 일정 블록 사이는 Streamlit 칸 사이 1rem, 누적 진척 상자는 테 1 + 안 여백 calc(1rem - 1px)', () => {

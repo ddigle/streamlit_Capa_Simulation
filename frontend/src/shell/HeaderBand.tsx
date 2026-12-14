@@ -1,6 +1,7 @@
 // Purpose: 머리 띠 — 앱 전체의 것만 선다(UI-LAY-05).
 // 왼쪽은 지금 적용 중인 시나리오 두 줄(서버가 지은 글 —
-// app_header.header_lines), 오른쪽은 툴바(지금 TOOLBAR_BUTTON_ORDER — 공정 칩 · 「정본 아님」 표지 · 변경 칩 · 공지 칩 · Guide · Alarm · Print · 테마).
+// app_header.header_lines), 오른쪽은 툴바(지금 TOOLBAR_BUTTON_ORDER — 공정 칩 · 「정본 아님」 표지 · 변경 칩 · 공지 칩 · Guide · Alarm · Print · 테마에
+// 새 화면만 Guide 왼쪽 「VOC」 — 보드 MB-VOC 나. 지금 앱 선언(theme_toggle)은 그대로라 차례는 shell/headerToolbar.test 가 지킨다).
 // 진행 막대는 창구가 도는 동안 띠 위에 선다 — HOME 단계 막대(개편 progress-stop)가 선 동안의 HOME 값 받기는 그 막대 몫이라 빼고, 그 밖 읽기 몫으로 그대로.
 import { useIsFetching } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -27,6 +28,9 @@ export function HeaderBand(props: {
   /** 「정본 아님」 표지(정본이 아닌 데이터로 뜬 서버만 — 글 · 풍선은 지금 알림 칸 글). 누르면 Alarm 판이 그 코드 줄을 연다. */
   canon?: { label: string; title: string } | null
   onCanon?: () => void
+  /** 「VOC」 단추(Guide 왼쪽) — VOC 화면이 있는 앱이면 어느 화면에서나 서고, 누르면 VOC 새 글 팝업(보드 MB-VOC 나). */
+  voc?: boolean
+  onVoc?: () => void
   /** 바꾼 것이 있나 — 좁은 창(칩이 숨는 폭)에서 Alarm 단추에 주황 점(지금 :host([data-changes]) .dot). */
   changes?: boolean
   theme: Theme
@@ -79,6 +83,19 @@ export function HeaderBand(props: {
         ) : null}
         {props.changesChip}
         {props.noticeChip}
+        {props.voc ? (
+          <button
+            type="button"
+            className="capa-button capa-voc-button"
+            data-key="voc_new_post_open"
+            title={SHELL_TEXT.vocTitle}
+            aria-label={SHELL_TEXT.vocTitle}
+            aria-haspopup="dialog"
+            onClick={props.onVoc}
+          >
+            {SHELL_TEXT.voc}
+          </button>
+        ) : null}
         {props.guide ? (
           <button
             type="button"

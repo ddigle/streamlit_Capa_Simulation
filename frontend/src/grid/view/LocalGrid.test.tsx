@@ -182,6 +182,8 @@ describe('로컬 편집 꾸러미 꼴(EditGrid local)', () => {
     fireEvent.click(toggle)
     const menu = view.container.querySelector('[data-key="demo_columns_menu"]') as HTMLElement
     expect(document.activeElement).toBe(menu)
+    // 판(fieldset)은 tabindex -1 이어야 Chrome 이 초점을 준다 — happy-dom 은 tabindex 없는 fieldset 에도 초점을 주어 위 줄만으로는 못 잡는다.
+    expect(menu.getAttribute('tabindex')).toBe('-1')
     const boxes = [...menu.querySelectorAll<HTMLInputElement>('input')]
     const first = boxes[0] as HTMLInputElement
     const last = boxes[boxes.length - 1] as HTMLInputElement

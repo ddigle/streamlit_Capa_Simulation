@@ -154,7 +154,8 @@ export function ToolButton({
  *  없고 위가 더 넓으면 단추 위로 뒤집는다(지금 판 — 표가 창 아래 끝 가까우면 위로 선다). 굴림 · 창 크기가 바뀌면 다시 잰다.
  *  단추 · 판 ref 를 이 훅이 쥐고 돌려준다. 손으로 그린 막대(Space 층 목록)도 같은 자리 셈을 쓴다(판 꼴 .capa-table-pick-menu 는 창에
  *  고정이라 자리를 주지 않으면 창 왼쪽 위). `focusPanel` 이면 열 때 자리를 잡은 뒤 판 자체(tabIndex -1)에 초점을 둔다 — 지금
- *  st.dataframe · st.data_editor 칸 보이기 · 숨기기 판(읽기 표 · Space 층 표 · 편집 표 막대 — 두 앱 장면 pop-build · d7 R2). 판에서 Tab · Shift+Tab 은 팝오버 손잡이 cycle 이 받는다. */
+ *  st.dataframe · st.data_editor 칸 보이기 · 숨기기 판(읽기 표 · Space 층 표 · 편집 표 막대 — 두 앱 장면 pop-build · d7 R2)과 겉이 같은 편집 표
+ *  「열 n개 숨김」 판(맞댈 지금 판 없음 — 보드 MB-KEYS 가). 판에서 Tab · Shift+Tab 은 팝오버 손잡이 cycle 이 받는다. */
 export function usePickMenu(
   picking: boolean,
   focusPanel = false,
