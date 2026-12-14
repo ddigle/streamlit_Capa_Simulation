@@ -190,8 +190,8 @@ describe('상세 B/N 접기', () => {
       expect(shown!.closest('.capa-home-bn-fold-pair')).not.toBeNull()
     }
     expect(view.container.querySelectorAll(`figure[aria-label="${SECTIONS.bottleneck} 월"]`)).toHaveLength(2)
-    const grid = view.container.querySelector('[data-key=home_bn_keys]') as HTMLElement
-    expect(grid.closest('[aria-hidden]')).toBeNull()
+    // 숨긴 자리 안에 초점이 닿는 것은 없다(월 칸 감싸개의 키보드 칸 판 · 단추는 숨김 밖).
+    expect(view.container.querySelectorAll('[aria-hidden="true"] [tabindex], [aria-hidden="true"] button')).toHaveLength(0)
     fireEvent.click(unfoldKey(view.container))
     for (const side of ['라벨', '월']) expect(exposed(view.container, side)).toHaveLength(1)
     expect(view.container.querySelector('figure[aria-hidden]')).toBeNull()
