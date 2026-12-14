@@ -373,6 +373,36 @@ def test_gap_axis_is_one_symmetric_span_and_the_lines_are_gone(
     assert gap["layout"]["yaxis"]["domain"] == cover["layout"]["yaxis"]["domain"]
 
 
+def test_gap_axis_leaves_out_the_past_actual_months(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """과부족 축은 계산 달에서만 잡는다 — 과거 실적 달(장면이 조회기간 앞 달에 심은 실적)은 차가
+    계산 달 최대 차보다 커도 축을 넓히지 않는다(그 막대는 LOB 칸 끝에서 잘리고 풍선에 실제 값).
+    시험 장면의 계산 달 확보율은 100% 와 아주 멀어, 과거 실적 달 확보율만 그보다 두 배 먼 값으로
+    바꾼(시험 손질) 판에서 본다."""
+    from capa_simulation.services.month_columns import month_label
+
+    query = f"{seeded.past_query}&lob_chart=gap"
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    span = _expected_span(ctx)
+    calculated = {month_label(int(month)) for month in ctx.done.calculated_months}
+    real = home_touch._lob_rates
+    # 과거 실적 달이 LOB 확보율에 든다 — 거르기가 볼 것이 있다.
+    assert set(real(ctx)) - calculated
+    far = 1 + 2 * span / home_touch.LOB_GAP_HEADROOM / 100
+
+    def rates(context: TouchContext) -> dict[str, tuple[float | None, float | None]]:
+        return {
+            label: pair if label in calculated else (far, far)
+            for label, pair in real(context).items()
+        }
+
+    monkeypatch.setattr(home_touch, "_lob_rates", rates)
+    assert home_touch.lob_gap_span(ctx) == pytest.approx(span)
+    gap = home_specs(seeded.scene.app, query)["lob.months"]
+    assert gap["layout"]["yaxis"]["range"] == pytest.approx([-span, span])
+
+
 def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch
 ) -> None:
