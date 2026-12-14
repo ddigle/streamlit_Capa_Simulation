@@ -460,7 +460,8 @@ def collect() -> dict[str, Any]:
 
 
 def kebab(name: str) -> str:
-    """`SURFACE_PAGE` → `surface-page`, `primaryColor` → `primary-color`, `SPACE3D_WALL` → `space3d-wall`."""
+    """`SURFACE_PAGE` → `surface-page`, `primaryColor` → `primary-color`,
+    `SPACE3D_WALL` → `space3d-wall`."""
     spaced = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[0-9])(?=[A-Z][a-z])", "-", name)
     return re.sub(r"[^a-z0-9]+", "-", spaced.lower()).strip("-")
 
