@@ -30,10 +30,13 @@
 http · 웹소켓 모두 처리기가 직접 — 신원 칸 미들웨어는 웹소켓을 보지 않는다), 꺼짐은 손님 기기 열쇠
 (`community_rules.device_key`)다. 꺼짐은 문지기가 출처를 보지 않으므로 웹소켓 · 쓰기의 Origin 이
 요청 Host(또는 공개 주소)와 같아야 한다. 열쇠는 해시로만 쥔다. 손님에게 가는 것은 세션마다 새
-`peer`, 사람마다 프로세스 수명 동안 같은 무작위 `by` · 농장 번호 `sid`(앞 16명 0~15, 그 뒤 -1),
-확인한 아이디 `name` 과 presence 뿐이다. 한 사람 한 세션 — 같은 사람이 다시 들어오면 앞 세션은
-`moved`. 아이디는 프로세스 수명 동안 그 사람 몫으로 잡아 둔다. 고침 빈도 통 · 새 말 통도
-사람에게 두어 다시 들어오기로 새로 차지 않는다.
+`peer`, 사람마다 프로세스 수명 동안 같은 무작위 `by`, 세션마다 농장 번호 `sid`, 확인한 아이디
+`name` 과 presence 뿐이다. 농장 번호는 우편함 자리일 뿐이다(장면 열쇠는 `by`, 농장 · 집 저장은 손님
+쪽 저장 열쇠) — 지금 들어와 있는 세션끼리 0~15 를 나누고 세션이 끝나면 풀린다. 들어올 때 그 사람이
+앞서 받은 번호가 비어 있으면 그것, 아니면 가장 작은 빈 번호, 다 찼으면 -1 이다. 한 세션 동안은
+번호가 그대로다(-1 인 사람은 다시 들어올 때 빈 번호를 받는다). 한 사람 한 세션 — 같은 사람이 다시
+들어오면 앞 세션은 `moved`. 아이디는 프로세스 수명 동안 그 사람 몫으로 잡아 둔다. 고침 빈도 통 ·
+새 말 통도 사람에게 두어 다시 들어오기로 새로 차지 않는다.
 
 **남기지 않는 것.** 채팅 · 이름 · 사람 열쇠는 로그 · 감사 · 통합인증 사건에 쓰지 않는다. 처리 못 한
 오류는 종류 이름과 이 저장소 안 마지막 자리만 서버 로그에 적는다(오류 글은 손님 값을 품을 수 있다).
@@ -97,6 +100,7 @@ POLLED_PATHS: Final = frozenset({STATUS_PATH, SYNC_PATH})
 # 세션 상한(웹소켓 + 폴링, 넘으면 `full`) — 모두가 10Hz 로 움직이는 최악에서도 같은
 # 프로세스의 업무 창구 응답이 눈에 띄게 늘지 않는 선.
 MAX_SESSIONS: Final = 60
+# 농장 번호(우편함 자리) 수 — 지금 들어와 있는 세션끼리 나눈다. 부를 때마다 모듈 이름을 읽는다.
 FARM_SLOTS: Final = 16
 NO_FARM: Final = -1
 TICK_SECONDS: Final = 0.1
@@ -229,11 +233,13 @@ def _log_failure(where: str, error: BaseException) -> None:
 # --------------------------------------------------------------------------- 마을
 @dataclass(eq=False)
 class _Person:
-    """사람 하나 — 고침 빈도 통 · 새 말 통은 사람에게 둔다(새 세션이 서도 통은 이어진다)."""
+    """사람 하나 — 고침 빈도 통 · 새 말 통은 사람에게 둔다(새 세션이 서도 통은 이어진다). `farm` 은
+    마지막으로 받은 농장 번호다(다시 들어올 때 비어 있으면 그 번호를 먼저 준다 — 다른 화면 탭에
+    다녀와도 우편함이 그대로)."""
 
     key: str
     by: str
-    sid: int
+    farm: int = NO_FARM
     name: str | None = None
     session: _Session | None = None
     patches: Bucket = field(default_factory=patch_bucket)
@@ -247,6 +253,7 @@ class _Session:
     kind: Literal["ws", "poll"]
     started: float
     seen: float
+    sid: int = NO_FARM
     joined_v: int = 0
     changed_v: int = 0
     token: str | None = None
@@ -261,7 +268,7 @@ class _Session:
                     "peer": self.peer,
                     "by": self.person.by,
                     "name": self.person.name,
-                    "sid": self.person.sid,
+                    "sid": self.sid,
                     "presence": self.presence,
                 }
             )
@@ -370,8 +377,6 @@ class Hub:
         self._moved: OrderedDict[str, float] = OrderedDict()
         self._left: deque[_Left] = deque()
         self._sockets: set[_Socket] = set()
-        self._next_farm = 0
-        self._free_farms: list[int] = []
         self._ticker: asyncio.Task[None] | None = None
         self.tally = _Tally()
 
@@ -386,14 +391,7 @@ class Hub:
             return person
         if len(self._persons) >= PERSON_LIMIT:
             self._evict()
-        if self._free_farms:
-            sid = self._free_farms.pop(0)
-        elif self._next_farm < FARM_SLOTS:
-            sid = self._next_farm
-            self._next_farm += 1
-        else:
-            sid = NO_FARM
-        person = _Person(key=key, by=secrets.token_hex(6), sid=sid)
+        person = _Person(key=key, by=secrets.token_hex(6))
         self._persons[key] = person
         return person
 
@@ -403,10 +401,14 @@ class Hub:
                 del self._persons[key]
                 if person.name is not None:
                     self._names.pop(name_fold(person.name), None)
-                if person.sid != NO_FARM:
-                    self._free_farms.append(person.sid)
-                    self._free_farms.sort()
                 return
+
+    def _farm_for(self, person: _Person) -> int:
+        """지금 세션이 쥐지 않은 농장 번호 — 앞서 받은 번호가 비었으면 그것, 아니면 가장 작은 것."""
+        taken = {session.sid for session in self._sessions.values()}
+        if 0 <= person.farm < FARM_SLOTS and person.farm not in taken:
+            return person.farm
+        return next((number for number in range(FARM_SLOTS) if number not in taken), NO_FARM)
 
     def _join(
         self, key: str, raw_name: object, kind: Literal["ws", "poll"], fellback: bool, now: float
@@ -433,12 +435,16 @@ class Hub:
         self._names[fold] = key
         if fellback:
             self.tally.fellback += 1
+        sid = self._farm_for(person)
+        if sid != NO_FARM:
+            person.farm = sid
         session = _Session(
             peer=secrets.token_hex(8),
             person=person,
             kind=kind,
             started=now,
             seen=now,
+            sid=sid,
             says=SayGate(bucket=person.say_tokens),
         )
         self.v += 1
@@ -470,16 +476,14 @@ class Hub:
         if person.session is session:
             person.session = None
         self.v += 1
-        gone = {"peer": session.peer, "by": person.by, "name": person.name, "sid": person.sid}
+        gone = {"peer": session.peer, "by": person.by, "name": person.name, "sid": session.sid}
         self._left.append(_Left(self.v, now, session.peer, compact_json({**gone, "presence": {}})))
 
     def _patch(self, session: _Session, patch: object, now: float) -> None:
         if not session.person.patches.take(now):
             self.tally.dropped += 1
             return
-        result = apply_patch(
-            session.presence, patch, sid=session.person.sid, says=session.says, now=now
-        )
+        result = apply_patch(session.presence, patch, sid=session.sid, says=session.says, now=now)
         self.tally.says_dropped += result.says_dropped
         if result.presence is None:
             self.tally.dropped += 1
