@@ -1,9 +1,11 @@
-// Purpose: 커뮤니티 상태 창구(GET /api/v1/community/status) — 켜짐이면 그 값, 404 · 꺼짐 · 꼴이 다르면 null(사이드바 상자 없음). 망 오류 · 5xx · 옮김은
-// 던진다(질의가 오류로 남아 몇 번 늦춰 다시 묻고, 바깥 틀은 꺼짐으로 읽지 않는다 — 한 번 닿지 않았다고 열린 커뮤니티 탭을 걷지 않게).
+// Purpose: 커뮤니티 상태 창구(GET /api/v1/community/status) — 켜짐이면 그 값, 404 · 꺼짐 · 꼴이 다르면 null(사이드바 상자 없음). 망 오류 · 5xx · 옮김 ·
+// 시작 임시 응답(재시작 중 — X-Capa-Stage)은 던진다(질의가 오류로 남아 몇 번 늦춰 다시 묻고, 바깥 틀은 꺼짐으로 읽지 않는다 — 한 번 닿지 않았다고 열린
+// 커뮤니티 탭을 걷지 않게).
 // 감싸지 않은 fetch 로 묻는다 — 없는 창구(옛 서버) · 앱이 아닌 답이 세션 띠(서버 바뀜 · 끊김) 표지가 되지 않게(api/writeWatch rawFetch).
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX } from '../../api/client.ts'
 import { rawFetch } from '../../api/writeWatch.ts'
+import { SESSION } from '../../text/gen/session.ts'
 
 export type CommunityStatus = { enabled: true; online: number; full: boolean; instance: string }
 
@@ -35,7 +37,7 @@ export function statusRetryDelay(attempt: number): number {
 }
 
 /** 상태를 한 번 묻는다 — 옮김은 따라가지 않는다(세션이 끝나 문지기가 IdP 로 보내도 교차 출처 요청을 내지 않게). 404 · 앱이 아닌 답 · 켜짐
- *  아님은 null, 답하지 못함은 CommunityStatusUnavailable. */
+ *  아님은 null, 답하지 못함(시작 임시 응답 포함)은 CommunityStatusUnavailable. */
 export async function fetchCommunityStatus(fetcher: typeof fetch = rawFetch()): Promise<CommunityStatus | null> {
   let response: Response
   try {
@@ -48,6 +50,7 @@ export async function fetchCommunityStatus(fetcher: typeof fetch = rawFetch()): 
   } catch {
     throw new CommunityStatusUnavailable('community status unreachable')
   }
+  if (response.headers.has(SESSION.headers.stage)) throw new CommunityStatusUnavailable('community status staged')
   if (response.status === 404) return null
   if (!response.ok) throw new CommunityStatusUnavailable(`community status ${response.status || response.type}`)
   try {

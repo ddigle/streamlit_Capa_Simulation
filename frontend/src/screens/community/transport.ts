@@ -6,7 +6,8 @@
 // 스스로 닫고 다시 붙는다. 시계는 단조 시계(performance.now — 벽시계를 맞춰도 보내기 사이 · 산 시간이 어긋나지 않게)다.
 // 갈래: instance 가 바뀌면 다시 join, 아이디 거절(refuse)은 다시 붙지 않고 폼으로, 다른 창이 들어오면 moved, 꽉 차면 full(30초 늦춤으로 다시),
 // 꺼짐은 off, 401 · 열린 뒤 1008(상태 창구로 갈라 봄)은 바깥 틀의 로그인 끝 길(세션 띠)로 넘긴다. 통합인증 켜짐은 웹소켓을 열 때마다 먼저 상태 창구에
-// 쓰기 머리를 실어 계정을 본다(409 계정 바뀜은 바깥 틀 멈춤 판 — 폴링은 POST 마다 같은 머리를 싣는다).
+// 쓰기 머리를 실어 계정을 본다(409 계정 바뀜은 바깥 틀 멈춤 판 — 폴링은 POST 마다 같은 머리를 싣는다). 시작 임시 응답(재시작 중 새 컨테이너가 모든
+// 경로에 200 안내 쪽 — X-Capa-Stage)은 꺼짐이 아니라 닿지 않음으로 읽어 늦춤 다시 붙기로 간다.
 // 창구 쓰기(POST)는 감싸지 않은 fetch 로 보낸다 — 1초마다 도는 sync 가 바깥 틀 쓰기 셈(변경 칩 다시 묻기) · 회차 표지 · 쓰기 문을 건드리지 않게
 // (api/writeWatch rawFetch). 머리는 바깥 틀 쓰기 머리 둘(탭 표지 · 처음 받은 계정)만 싣는다.
 import { capaHeaders } from '../../api/client.ts'
@@ -421,7 +422,7 @@ export class CommunityTransport {
     this.shortDrop()
   }
 
-  /** 상태 창구로 끊김을 가른다 — 로그인 끝 · 꺼짐 · 서버 있음(웹소켓만 막힘이면 물러섬) · 닿지 않음(다시 붙기). */
+  /** 상태 창구로 끊김을 가른다 — 로그인 끝 · 꺼짐 · 서버 있음(웹소켓만 막힘이면 물러섬) · 닿지 않음(다시 붙기 — 시작 임시 응답 포함). */
   private async probe(beforeOpen: boolean): Promise<void> {
     const run = this.run
     this.set({ status: 'retry' })
@@ -436,7 +437,8 @@ export class CommunityTransport {
         headers: { Accept: 'application/json' },
         signal: limit.signal,
       })
-      if (response.type === 'opaqueredirect' || response.status === 401) {
+      if (response.headers.has(SESSION.headers.stage)) verdict = 'down'
+      else if (response.type === 'opaqueredirect' || response.status === 401) {
         verdict = 'login'
         reason = response.headers.get(SESSION.headers.reason)
       } else if (response.status === 404) verdict = 'off'

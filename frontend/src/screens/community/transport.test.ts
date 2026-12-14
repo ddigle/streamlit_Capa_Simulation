@@ -1,4 +1,4 @@
-// Purpose: 시험 — 커뮤니티 통로를 가짜 웹소켓 · 가짜 fetch · 가짜 시계로 몬다: 웹소켓 길 · 물러섬 넷 · 늦춤 · instance 바뀜 · 아이디 거절 · moved · full · 꺼짐 · 로그인 끝 · 숨김 leave 와 다시 들어감.
+// Purpose: 시험 — 커뮤니티 통로를 가짜 웹소켓 · 가짜 fetch · 가짜 시계로 몬다: 웹소켓 길 · 물러섬 넷 · 늦춤 · instance 바뀜 · 아이디 거절 · moved · full · 꺼짐 · 시작 임시 응답 · 로그인 끝 · 숨김 leave 와 다시 들어감.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SESSION } from '../../text/gen/session.ts'
 import {
@@ -487,6 +487,26 @@ describe('거절 · 옮김 · 꽉 참 · 꺼짐', () => {
     expect(r.offed).toHaveBeenCalledTimes(1)
     await tick(60_000)
     expect(r.posts('join')).toHaveLength(1)
+  })
+
+  it('시작 임시 응답(재시작 중 — X-Capa-Stage 200 안내 쪽)은 꺼짐이 아니다 — 다시 붙는 중으로 기다렸다가 앱이 다시 서면 실시간', async () => {
+    const r = rig()
+    r.transport.enter('감자')
+    welcome(r.last())
+    await tick(40_000)
+    r.answer(() => new Response('<!doctype html><title>점검 중</title>', { headers: { 'Content-Type': 'text/html', [SESSION.headers.stage]: '1' } }))
+    r.last().drop(1012)
+    await tick(1_000)
+    r.last().drop(1006)
+    await tick(0)
+    expect(r.posts('status')).toHaveLength(1)
+    expect(r.transport.getState()).toMatchObject({ status: 'retry', connected: false, fellback: false, ended: false })
+    expect([r.offed.mock.calls.length, r.loginEnded.mock.calls.length]).toEqual([0, 0])
+    r.answer((path) => (path === 'status' ? ok({ enabled: true, online: 0, full: false, instance: 'i2' }) : new Response('', { status: 502 })))
+    await tick(2_000)
+    expect(r.sockets).toHaveLength(3)
+    welcome(r.last(), { instance: 'i2' })
+    expect(r.transport.getState()).toMatchObject({ status: 'live', connected: true, fellback: false })
   })
 })
 

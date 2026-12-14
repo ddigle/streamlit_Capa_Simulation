@@ -113,10 +113,12 @@ describe('사이드바 커뮤니티 상자', () => {
     expect(view.container.querySelector(`[data-key=${COMMUNITY_BOX_KEY}]`)).toBeNull()
   })
 
-  it('404 · 앱이 아닌 답은 꺼짐(null), 망 오류 · 5xx · 옮김은 답하지 못함(던짐 — 꺼짐으로 읽지 않는다)', async () => {
+  it('404 · 앱이 아닌 답은 꺼짐(null), 망 오류 · 5xx · 옮김 · 시작 임시 응답은 답하지 못함(던짐 — 꺼짐으로 읽지 않는다)', async () => {
     const answer = (response: () => Promise<Response>) => fetchCommunityStatus(vi.fn<typeof fetch>(response))
     expect(await answer(() => Promise.resolve(new Response('{}', { status: 404, headers: API })))).toBeNull()
     expect(await answer(() => Promise.resolve(new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })))).toBeNull()
+    const staged = new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html', 'X-Capa-Stage': '1' } })
+    await expect(answer(() => Promise.resolve(staged))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
     await expect(answer(() => Promise.reject(new TypeError('Failed to fetch')))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
     await expect(answer(() => Promise.resolve(new Response('', { status: 502 })))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
     await expect(answer(() => Promise.resolve(Response.error()))).rejects.toBeInstanceOf(CommunityStatusUnavailable)
