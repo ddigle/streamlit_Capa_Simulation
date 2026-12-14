@@ -23,7 +23,7 @@ export function filled(node: ReactNode): boolean {
 const JOINED = ['lobLabel', 'lobMonths', 'planMonths', 'keyLabel', 'keyMonths', 'bnLabel', 'bnMonths', 'canvas', 'head', 'scrollEnd'] as const
 
 /** 짓개 자리들을 잇는다 — 같은 키는 차례대로 한 Fragment 로, 빈 자리는 키를 두지 않는다. 손잡이 줄 끝 폭(scrollEndWidth)은 더한다. 범례(legend) ·
- *  상세 B/N 접기(bnFold)를 둘이 내면 멈춘다. */
+ *  올림 귀(keyHover · bnHover) · 상세 B/N 접기(bnFold)를 둘이 내면 멈춘다. */
 export function mergeSlots(...parts: Partial<BoardSlots>[]): BoardSlots {
   const merged: BoardSlots = {}
   for (const key of JOINED) {
@@ -36,6 +36,12 @@ export function mergeSlots(...parts: Partial<BoardSlots>[]): BoardSlots {
   const legends = parts.map((part) => part.legend).filter(filled)
   if (legends.length > 1) throw new Error('HOME 판 범례 자리는 하나만 둔다 — 짓개 둘이 legend 를 냈다')
   if (legends.length === 1) merged.legend = legends[0]
+  for (const key of ['keyHover', 'bnHover'] as const) {
+    const hovers = parts.flatMap((part) => (part[key] ? [part[key]] : []))
+    if (hovers.length > 1) throw new Error(`HOME 판 그림 올림 귀는 하나만 둔다 — 짓개 둘이 ${key} 를 냈다`)
+    const [hover] = hovers
+    if (hover) merged[key] = hover
+  }
   const folds = parts.flatMap((part) => (part.bnFold ? [part.bnFold] : []))
   if (folds.length > 1) throw new Error('HOME 판 상세 B/N 접기 자리는 하나만 둔다 — 짓개 둘이 bnFold 를 냈다')
   const [fold] = folds

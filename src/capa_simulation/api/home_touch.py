@@ -35,7 +35,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from functools import partial
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from capa_simulation.api import home_marks
 
@@ -2211,6 +2211,296 @@ def _summary_letter(char: str) -> bool:
 
 
 # ---- L3 주요공정 · 상세 B/N ----
+# 상세 B/N 막대를 칸 바닥 얇은 띠로(hc-bn-na — 2026-12-13 HOME 차트 개선 보드 답 home-bn 나).
+# 길 · 증감 · 값 · 증가 테 막대를 칸 가운데에서 `BN_STRIP_DROP_PX` 아래로 내려 폭
+# `BN_STRIP_WIDTH_PX` 띠로 두고(테 0), 공정 이름 글은 `BN_NAME_LIFT_PX` 올려 칸 가운데에 다시
+# 놓는다. 그림은 「데이터 1 = 1px」 이라 y 를 px 로 옮긴다. 맨 앞 투명 표적(누름 · 풍선)과 판정 색
+# 배열 · customdata 는 그대로다.
+BN_STRIP_DROP_PX: Final = 9.5
+BN_STRIP_WIDTH_PX: Final = 4
+BN_NAME_LIFT_PX: Final = 2.2
+BN_BAR_ROLES: Final = ("track", "delta", "value", "ring")
+
+
+def bn_thin_bars(spec: Spec, _ctx: TouchContext) -> Spec:
+    """상세 B/N 월 그림의 막대 역할 trace 를 칸 아래 띠로, 이름 글을 칸 가운데로 옮긴 새 사전."""
+    found = roles("bottleneck.months", spec)
+    data = list(spec.get("data") or [])
+    for role in BN_BAR_ROLES:
+        for index in found[role]:
+            trace = data[index]
+            marker = dict(trace.get("marker") or {})
+            marker["line"] = {**(marker.get("line") or {}), "width": 0}
+            data[index] = {
+                **trace,
+                "y": [
+                    float(value) - BN_STRIP_DROP_PX for value in home_marks._values(trace.get("y"))
+                ],
+                "width": BN_STRIP_WIDTH_PX,
+                "marker": marker,
+            }
+    for index in found["name"]:
+        trace = data[index]
+        data[index] = {
+            **trace,
+            "y": [float(value) + BN_NAME_LIFT_PX for value in home_marks._values(trace.get("y"))],
+        }
+    return {**spec, "data": data}
+
+
+# 주요공정 공정 이름 옆 첫 부족 달(hc-key-na — 보드 답 home-key 나). 라벨 칸을 둘로 — 왼쪽 공정
+# 이름(칸 폭 − `KEY_FIRST_SHORT_PX`, 그 폭에 맞춰 잰 글꼴 폭으로 다시 줄임) · 오른쪽 「첫 부족」
+# 칸. 줄마다 계산 달(과거 실적 · 연 합계 뺌) 가운데 처음 판정이 부족인 달을 「■ 26.12」 꼴로
+# 적는다 — ■ 만 부족 색, 달 글은 본문 색 굵게(앱 판정 글자 꼴 — 밝음 부족 색 글은 흰 바탕 4.5:1
+# 에 못 미침). 부족이 없는 줄은 빈칸이다(UI-DAT-06). 판정은 히트맵 칸 색과 같은 길
+# (`thresholds.status(rate, month)` — 달 예외 기준).
+KEY_FIRST_SHORT_PX: Final = 56
+KEY_FIRST_SHORT_FONT_PX: Final = 12
+KEY_FIRST_SHORT_HEAD: Final = "첫 부족"
+SHORTAGE: Final = "shortage"
+
+
+def key_first_shorts(ctx: TouchContext) -> dict[str, int]:
+    """고른 공정 → 계산 달 가운데 처음 부족인 달(`YYYYMM`). 부족이 없는 공정은 키가 없다."""
+    import pandas as pd
+
+    from capa_simulation.components.home_key_process_figures import key_process_rows
+
+    done = ctx.done
+    processes = [str(process) for process in done.applied_key_processes]
+    rows = key_process_rows(done.securement_rate, processes, done.month_labels)
+    calculated = {int(month) for month in done.calculated_months}
+    found: dict[str, int] = {}
+    for process, month, rate in sorted(
+        zip(rows["공정"].astype("string"), rows["생산계획년월"], rows["확보율"], strict=True),
+        key=lambda row: int(row[1]),
+    ):
+        name, number = str(process), int(month)
+        if name in found or number not in calculated or bool(pd.isna(rate)):
+            continue
+        if done.thresholds.status(float(rate), number) == SHORTAGE:
+            found[name] = number
+    return found
+
+
+def key_short_name_markup(value: object, width: float) -> str:
+    """첫 부족 칸 옆 이름 칸 `width` 에 맞춰 자른 공정명. 폭은 잰 글꼴 폭
+    (`home_figure_common._table_label_width_units` — 계획 세부수량 분류 칸 줄임과 같은 셈)으로
+    센다 — 반각 셈(`_text_width_units`)은 대문자 · 넓은 글자가 많은 이름을 좁게 잡아 바로 옆
+    첫 부족 달 글을 덮는다."""
+    from capa_simulation.components.home_dimensions import (
+        KEY_PROCESS_NAME_FONT_SIZE_PX,
+        KEY_PROCESS_NAME_INSET_PX,
+    )
+    from capa_simulation.components.home_figure_common import (
+        BOTTLENECK_NAME_ELLIPSIS,
+        _table_label_width_units,
+    )
+
+    process = str(value)
+    budget = (width - 2 * KEY_PROCESS_NAME_INSET_PX) / KEY_PROCESS_NAME_FONT_SIZE_PX
+    if _table_label_width_units(process) <= budget:
+        return html.escape(process)
+    room = budget - _table_label_width_units(BOTTLENECK_NAME_ELLIPSIS)
+    kept: list[str] = []
+    used = 0.0
+    for character in process:
+        units = _table_label_width_units(character)
+        if used + units > room:
+            break
+        kept.append(character)
+        used += units
+    return html.escape("".join(kept) + BOTTLENECK_NAME_ELLIPSIS)
+
+
+def key_first_short_markup(month: int) -> str:
+    """「■ 26.12」 — ■ 만 부족 색(`tokens.STATUS_SHORTAGE`), 달 글은 굵게(글 색은 주석 글꼴 색)."""
+    from capa_simulation.design import tokens
+    from capa_simulation.services.month_columns import month_label
+
+    return f'<span style="color:{tokens.STATUS_SHORTAGE}">■</span> <b>{month_label(month)}</b>'
+
+
+def key_first_short(spec: Spec, ctx: TouchContext) -> Spec:
+    """주요공정 라벨 그림 — 이름 주석은 왼쪽 칸 가운데로 옮겨 그 폭으로 다시 줄이고(`text` ·
+    `x`), 머리 「주요공정」 도 왼쪽 칸 가운데로(`x`), 끝에 「첫 부족」 머리 · 줄마다 첫 부족 달
+    주석을 더한 새 사전. 공정이 없을 때의 표 자리 글은 그대로다."""
+    from capa_simulation.components.home_dimensions import (
+        KEY_PROCESS_HEADER_HEIGHT_PX,
+        KEY_PROCESS_NAME_FONT_SIZE_PX,
+        KEY_PROCESS_ROW_HEIGHT_PX,
+    )
+    from capa_simulation.components.process_labels import ProcessLabels
+    from capa_simulation.design import tokens
+
+    processes = [str(process) for process in ctx.done.applied_key_processes]
+    if not processes:
+        return {**spec}
+    labels = ctx.done.labels or ProcessLabels()
+    width = float(ctx.label_width)
+    names_width = width - KEY_FIRST_SHORT_PX
+    names_x = names_width / 2 / width
+    shorts_x = (width - KEY_FIRST_SHORT_PX / 2) / width
+    table_height = KEY_PROCESS_HEADER_HEIGHT_PX + len(processes) * KEY_PROCESS_ROW_HEIGHT_PX
+    header_y = 1 - KEY_PROCESS_HEADER_HEIGHT_PX / 2 / table_height
+    layout = spec.get("layout") or {}
+    annotations = list(layout.get("annotations") or [])
+    for index, annotation in enumerate(annotations):
+        if math.isclose(float(annotation.get("y") or 0.0), header_y, abs_tol=1e-9):
+            annotations[index] = {**annotation, "x": names_x}
+            break
+    shorts = key_first_shorts(ctx)
+    added: list[dict[str, Any]] = []
+    for row, process in enumerate(processes):
+        name = labels.label(process)
+        drawn = key_process_name_markup(name, width)
+        y = (
+            1
+            - (KEY_PROCESS_HEADER_HEIGHT_PX + (row + 0.5) * KEY_PROCESS_ROW_HEIGHT_PX)
+            / table_height
+        )
+        for index, annotation in enumerate(annotations):
+            font = annotation.get("font") or {}
+            if (
+                annotation.get("text") == drawn
+                and font.get("size") == KEY_PROCESS_NAME_FONT_SIZE_PX
+                and math.isclose(float(annotation.get("y") or 0.0), y, abs_tol=1e-9)
+            ):
+                annotations[index] = {
+                    **annotation,
+                    "text": key_short_name_markup(name, names_width),
+                    "x": names_x,
+                }
+                break
+        if process in shorts:
+            added.append(
+                _key_short_note(key_first_short_markup(shorts[process]), shorts_x, y, tokens.TEXT)
+            )
+    head = _key_short_note(KEY_FIRST_SHORT_HEAD, shorts_x, header_y, tokens.TEXT_MUTED)
+    return {**spec, "layout": {**layout, "annotations": [*annotations, head, *added]}}
+
+
+def _key_short_note(text: str, x: float, y: float, color: str) -> dict[str, Any]:
+    from capa_simulation.design import tokens
+
+    return {
+        "x": x,
+        "y": y,
+        "xref": "paper",
+        "yref": "paper",
+        "text": text,
+        "showarrow": False,
+        "xanchor": "center",
+        "yanchor": "middle",
+        "font": {
+            "color": color,
+            "size": KEY_FIRST_SHORT_FONT_PX,
+            "family": tokens.FONT_FAMILY,
+        },
+    }
+
+
+# 상세 B/N 10위까지 + 펼치기(hc-bn-da — 보드 답 home-bn 다). 새 덩이 셋(`EXTRA_L3`):
+# - `bottleneck.fold`: 접는 자리 — 머리 · 줄 높이 · 접는 순위 · 순위 수 · 접은 높이(머리 + 접는
+#   순위 × 줄).
+# - `bottleneck.labels.fold` · `bottleneck.months.fold`: 접은 꼴 10줄 짝 — 순위 ≤ 10 으로 거른 줄로
+#   같은 그림 함수(`build_bottleneck_detail_figures` — 고치지 않음)를 한 번 더 불러 같은 손질
+#   (`apply`)을 건 그림. 받은 그림을 그릇으로 자르기만 하면 아래 순위 칸 풍선이 그릇 밖에서
+#   잘리므로(풍선은 그림 높이 안에서 자리를 잡음) 접은 꼴은 그림 높이 자체가 접은 높이인 짝을
+#   그린다. 위 열 줄의 px 자리는 두 짝이 같다(머리 · 줄 높이가 같고 위에서부터 셈). 순위가 접는
+#   순위 이하면 짝을 짓지 않는다(접기 단추 없음).
+BN_FOLD_RANK: Final = 10
+_BN_FOLD_PAIR: Final = "bottleneck.fold.pair"
+
+
+def bn_fold(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    """접는 자리 덩이 — 상세 B/N 월 그림이 서지 않으면 None."""
+    from capa_simulation.components.home_dimensions import (
+        BOTTLENECK_DETAIL_HEADER_HEIGHT_PX,
+        BOTTLENECK_DETAIL_ROW_HEIGHT_PX,
+    )
+
+    if specs.get("bottleneck.months") is None:
+        return None
+    head, row = BOTTLENECK_DETAIL_HEADER_HEIGHT_PX, BOTTLENECK_DETAIL_ROW_HEIGHT_PX
+    return {
+        "head": head,
+        "row": row,
+        "fold_rank": BN_FOLD_RANK,
+        "ranks": bn_rank_count(ctx),
+        "height": head + BN_FOLD_RANK * row,
+    }
+
+
+def bn_rank_count(ctx: TouchContext) -> int:
+    """상세 B/N 그림의 줄 수 — 그림 함수와 같은 셈(월 축 달의 가장 큰 순위, 없으면 1)."""
+    frame = ctx.frames.bottleneck_details()
+    shown = frame.loc[frame["년월"].astype("string").isin(ctx.done.month_labels)]
+    return 1 if shown.empty else max(int(shown["순위"].max()), 1)
+
+
+def bn_fold_pair(ctx: TouchContext) -> tuple[Spec, Spec] | None:
+    """접은 꼴 10줄 짝(라벨 · 월 — 손질 뒤 사전). 순위가 접는 순위 이하면 None. 두 덩이 줄이
+    함께 쓰도록 한 요청에 한 번 짓는다(요청 프레임 칸 `Frames._once` — `ctx.notes` 는 손질 ·
+    덩이 값만)."""
+
+    def build() -> tuple[Spec, Spec] | None:
+        if bn_rank_count(ctx) <= BN_FOLD_RANK:
+            return None
+        from capa_simulation.components.home_figures import build_bottleneck_detail_figures
+
+        frame = ctx.frames.bottleneck_details()
+        done = ctx.done
+        labels, months = build_bottleneck_detail_figures(
+            monthly_bottleneck_details=frame.loc[frame["순위"] <= BN_FOLD_RANK],
+            month_labels=done.month_labels,
+            thresholds=done.thresholds,
+            process_labels=done.labels,
+            year_total_labels=done.year_total_labels,
+            past_month_labels=done.past_month_labels,
+        )
+        drawn = specs_of({"bottleneck.labels": labels, "bottleneck.months": months})
+        return (
+            apply("bottleneck.labels", cast(Spec, drawn["bottleneck.labels"]), ctx),
+            apply("bottleneck.months", cast(Spec, drawn["bottleneck.months"]), ctx),
+        )
+
+    pair: tuple[Spec, Spec] | None = ctx.frames._once(_BN_FOLD_PAIR, build)
+    return pair
+
+
+def _bn_fold_payload(side: Literal["labels", "months"], ctx: TouchContext) -> dict[str, Any] | None:
+    """짝 하나를 받은 덩이와 같은 설정(`home_view.FIGURE_BLOCKS` — 라벨 static · 월 hover +
+    누름)으로 싣는다."""
+    from capa_simulation.api.figures import figure_payload, home_cell_click
+    from capa_simulation.api.home_view import FIGURE_BLOCKS, LOB_MONTHS_CONFIG
+    from capa_simulation.components.plotly_layout import hover_chart_config, static_chart_config
+
+    pair = bn_fold_pair(ctx)
+    if pair is None:
+        return None
+    name = f"bottleneck.{side}"
+    [(config, clickable)] = [(kind, click) for block, kind, click in FIGURE_BLOCKS if block == name]
+    configs = {
+        "static": static_chart_config(),
+        "hover": hover_chart_config(),
+        "lob": dict(LOB_MONTHS_CONFIG),
+    }
+    payload: dict[str, Any] = figure_payload(
+        pair[0 if side == "labels" else 1],
+        mode=ctx.mode,
+        config=configs[config],
+        click=home_cell_click() if clickable else None,
+    )
+    return payload
+
+
+def bn_fold_labels(_specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    return _bn_fold_payload("labels", ctx)
+
+
+def bn_fold_months(_specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any] | None:
+    return _bn_fold_payload("months", ctx)
 
 
 # --------------------------------------------------------------------------- 카드 손질 차례 표
@@ -2250,7 +2540,10 @@ TOUCHES_L2A: tuple[Touch, ...] = (
     Touch("hc-cmp-ra", "dumbbell", dumbbell_arrows),
 )
 # 손질 묶음 L3 — 주요공정 · 상세 B/N
-TOUCHES_L3: tuple[Touch, ...] = ()
+TOUCHES_L3: tuple[Touch, ...] = (
+    Touch("hc-bn-na", "bottleneck.months", bn_thin_bars),
+    Touch("hc-key-na", "key_process.labels", key_first_short),
+)
 # 손질 이음(고치지 않음)
 TOUCHES: tuple[Touch, ...] = (*TOUCHES_L0B, *TOUCHES_L1, *TOUCHES_L2A, *TOUCHES_L3)
 
@@ -2265,6 +2558,10 @@ EXTRA_L1: tuple[Extra, ...] = (
 # 새 덩이 묶음 L2b — 요약
 EXTRA_L2B: tuple[Extra, ...] = (Extra("hc-sum-ga", "summary_note.spans", summary_spans),)
 # 새 덩이 묶음 L3 — 상세 B/N 접기
-EXTRA_L3: tuple[Extra, ...] = ()
+EXTRA_L3: tuple[Extra, ...] = (
+    Extra("hc-bn-da", "bottleneck.fold", bn_fold),
+    Extra("hc-bn-da", "bottleneck.labels.fold", bn_fold_labels),
+    Extra("hc-bn-da", "bottleneck.months.fold", bn_fold_months),
+)
 # 새 덩이 이음(고치지 않음)
 EXTRA_BLOCKS: tuple[Extra, ...] = (*EXTRA_L0A, *EXTRA_L1, *EXTRA_L2B, *EXTRA_L3)

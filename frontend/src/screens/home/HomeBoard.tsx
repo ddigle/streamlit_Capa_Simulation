@@ -7,7 +7,7 @@
 // 읽기 도구에는 숨김). 그 줄의 가로 자리는 월 칸 가로 자리를 따른다.
 // 화면 자리(slots — HOME 차트 개선 갈래 짓개를 mergeSlots 로 이음)는 있을 때만 그림을 감싼다 — 없으면 DOM 이 자리 없는 판과 같다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { homeCellLink, PlotlyFigure, processDetailHref, type ChartPress, type FigurePayload } from '../../charts/index.ts'
+import { homeCellLink, PlotlyFigure, processDetailHref, type ChartPoint, type ChartPress, type FigurePayload } from '../../charts/index.ts'
 import { mayOpen } from '../../shell/navigate.ts'
 import type { TableView } from '../../state/home.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
@@ -148,7 +148,7 @@ export function StatusLegend() {
 /** 누른 그림 — 공정 Capa 상세 서버가 출처 띠 구획 이름(HOME_LOB_SECTION 등)으로 읽는다(h_section). */
 export type HomeSection = 'lob' | 'key_process' | 'bottleneck'
 
-function openProcessDetail(press: ChartPress, toggles: Record<string, boolean>, section: HomeSection): void {
+export function openProcessDetail(press: ChartPress, toggles: Record<string, boolean>, section: HomeSection): void {
   if (!press.link) return
   if (!mayOpen('process_capa_detail')) return
   const href = processDetailHref(press.link)
@@ -322,9 +322,20 @@ export function HomeBoard(props: {
   const lobMonths = <PlotlyFigure figure={figures.lobMonths ?? null} label={`${sections.lob} 월`} onPress={press('lob')} />
   const bnLabels = withSlot(<PlotlyFigure figure={figures.bnLabels ?? null} label={`${sections.bottleneck} 라벨`} />, slots.bnLabel, 'bn-label')
   const bnMonths = withSlot(
-    <PlotlyFigure figure={figures.bnMonths ?? null} label={`${sections.bottleneck} 월`} onPress={press('bottleneck')} />,
+    <PlotlyFigure figure={figures.bnMonths ?? null} label={`${sections.bottleneck} 월`} onPress={press('bottleneck')} {...slots.bnHover} />,
     slots.bnMonths,
     'bn',
+  )
+  // 접기 감싸개가 접은 꼴 짝 덩이를 같은 이름 · 누름 · 올림 귀로 그린다.
+  const drawBnLabels = (payload: FigurePayload) => <PlotlyFigure figure={payload} label={`${sections.bottleneck} 라벨`} />
+  const bnHover = slots.bnHover
+  const drawBnMonths = (payload: FigurePayload) => (
+    <PlotlyFigure
+      figure={payload}
+      label={`${sections.bottleneck} 월`}
+      onPress={press('bottleneck')}
+      {...(bnHover ? { onHover: (points: ChartPoint[]) => bnHover.onHover(points, payload), onUnhover: bnHover.onUnhover } : {})}
+    />
   )
   // 라벨 칸은 px 로 못박고 월 칸이 나머지를 가진다(scroll_shell.split_scroll_columns_style) — 좁은 창에서도 월 칸이 가로로 스크롤한다.
   const grid: CSSProperties = {
@@ -393,7 +404,7 @@ export function HomeBoard(props: {
           <SectionTitle text={sections.key_process} band name="key_process_title_row" />
           {withSlot(<PlotlyFigure figure={figures.keyLabels ?? null} label={`${sections.key_process} 라벨`} />, slots.keyLabel, 'key-label')}
           <SectionTitle text={sections.bottleneck} band mark={sections.bottleneck_mark} name="bottleneck_title_row" />
-          {fold ? fold.labels(bnLabels) : bnLabels}
+          {fold ? fold.labels(bnLabels, drawBnLabels) : bnLabels}
           {fold?.foot?.[0]}
         </div>
         <MonthScroller layout={layout} width={width} leading={props.leadingPast} head={headStrip} canvas={slots.canvas} end={slots.scrollEnd} reserve={slots.scrollEndWidth}>
@@ -410,12 +421,12 @@ export function HomeBoard(props: {
           {withSlot(<PlotlyFigure figure={figures.planMonths ?? null} label={`${sections.plan_detail} 월`} />, slots.planMonths, 'plan')}
           <div className="capa-home-spacer" data-key="key_process_title_spacer" style={band} />
           {withSlot(
-            <PlotlyFigure figure={figures.keyMonths ?? null} label={`${sections.key_process} 월`} onPress={press('key_process')} />,
+            <PlotlyFigure figure={figures.keyMonths ?? null} label={`${sections.key_process} 월`} onPress={press('key_process')} {...slots.keyHover} />,
             slots.keyMonths,
             'key',
           )}
           <div className="capa-home-spacer" data-key="bottleneck_title_spacer" style={band} />
-          {fold ? fold.months(bnMonths) : bnMonths}
+          {fold ? fold.months(bnMonths, drawBnMonths) : bnMonths}
           {fold?.foot?.[1]}
         </MonthScroller>
       </div>
