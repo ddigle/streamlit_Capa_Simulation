@@ -2076,11 +2076,11 @@
   },
   {
    "owner": "home",
-   "evidence": "지문",
+   "evidence": "서버 시험 tests/test_web_home_touch_plan.py::test_plan_values_keep_the_row_middle_when_no_comparison_is_attached",
    "id": "test_home_page::test_both_detail_columns_center_when_the_gap_toggle_is_off",
    "confidence": "중",
    "verdict": "통과",
-   "note": "지문 — 그림 여덟이 지금 앱과 같음(기본 · 토글 모두 켬 · Past Data 끔+PKG+다른 프리셋 · 공정 일부)",
+   "note": "세로 가운데는 그대로(분류 칸 · 월 칸 같은 눈높이 · 두 그림 높이 같음), 가로는 새 화면만 오른쪽 맞춤(hc-plan-ra) — 월 칸 그림 지문이 선언으로 갈려 근거를 pytest 로 옮김 — HOME 차트 개선 hc-plan-ra(2026-12-13)",
    "sentence": "GAP 이 꺼져 있으면 분류 칸과 월 칸의 글자가 같은 눈높이(행 한가운데)에 선다."
   },
   {
@@ -2229,11 +2229,11 @@
   },
   {
    "owner": "home",
-   "evidence": "서버 시험 · 브라우저",
+   "evidence": "서버 시험 · 브라우저 · 서버 시험 tests/test_web_home_touch_lob.py::test_gap_bars_stand_at_rate_minus_100_and_keep_the_bar_colour_link_and_text",
    "id": "test_home_page::test_only_the_three_month_figures_open_the_process_detail_on_a_cell_click",
    "confidence": "중",
    "verdict": "통과",
-   "note": "누름 꼴이 월 그림 셋에만 · C10 · C21 진짜 마우스 누름(주요공정 칸 · LOB B/N 막대) → 공정 Capa 상세 주소",
+   "note": "과부족 보기 막대도 같은 이동(customdata 꼬리 그대로 — L1 끝 브라우저 확인: 부족 막대 누름 → 공정 Capa 상세 Pre B/D · 202612, 샘플 관측) — HOME 차트 개선 hc-lob-da(2026-12-13)",
    "sentence": "칸·막대를 누르면 공정 Capa 상세가 열리는 그림은 `Capa LOB 현황`(생산계획 LOB 의 B/N 막대 · B/N Top 5 막대 — 2026-10-18 사용자 요청)·`주요공정 확보율`·`상세 B/N 공정` 월 그림 셋뿐이다."
   },
   {
@@ -2359,25 +2359,25 @@
    "id": "test_home_page::test_the_bottleneck_detail_chart_keeps_hover_on",
    "confidence": "중",
    "verdict": "통과",
-   "note": "서버 시험 — 상세 B/N 월 그림 config hover · 누름 꼴(test_the_view_serves_registry_blocks…)",
+   "note": "그대로 — 상세 B/N 월 그림 hover 설정이 따라 보기 올림 길이다(FIGURE_BLOCKS hover · 접은 꼴 짝도 같은 설정 — test_the_folded_pair_keeps_the_top_rows_where_the_received_figure_has_them) — HOME 차트 개선 hc-bn-gara(2026-12-13)",
    "sentence": "상세 B/N 월 Figure 의 hover 는 `staticPlot` 을 빼 둔 것이 유일한 근거다."
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "화면 시험 frontend/src/screens/home/boardFrame.test.tsx(띠 줄 판 폭 · 띠 안 풍선 폭 끝 규칙) · 브라우저(L0b 끝 확인 — 1440 · 1280 레일 편 꼴 · 접은 꼴, 표지 다 보임 · 끝점 맨 위 = ⓘ · 붙은 띠 덮개 위 · 띠 안 풍선 폭 ≤ 680)",
    "id": "test_home_page::test_the_bottleneck_title_row_carries_the_outside_calculation_mark",
    "confidence": "중",
    "verdict": "장면",
-   "note": "장면 — BOX · PCB 경로 표본 없음. 표지 · 풍선은 outside_calculation_mark 그대로",
+   "note": "라벨 칸 200 에서 「상세 B/N 공정」 + 계산 밖 표지가 말줄임 없이 판 폭 띠 줄 안에 다 보임(월 칸 쪽 빈 짝 칸 위) · 표지 ⓘ 풍선은 공용 풍선 끝(680px · 좁은 창 창 - 2rem)으로 줄바꿈 — 긴 풍선 글(까닭 + 공정 10개)도 680 · 565–1245px(합성 DB 에 표지가 없어 응답을 덧입혀 잼) — HOME 차트 개선 hc-frame-na(2026-12-13)",
    "sentence": "「상세 B/N 공정」 제목 줄 오른쪽 끝에 「계산 밖 n공정」 표지가 서고 풍선이 까닭과 공정 표시명 · 빠진 소요기준을 말한다(2026-11-24 사용자 Q5 (가) — B/N 순위가 그 공정 없이 정해지는 자리). 목록은 산출 결과 표 제목 줄 · 공정 필터 단추와 같은 칸이고 경고 알림이 아니다. 표지는 그 제목 줄의 자식이라 두 칸의 짝 줄 차례 ·"
   },
   {
    "owner": "home",
-   "evidence": "지문",
+   "evidence": "서버 시험 tests/test_web_home_touch_lob.py::test_top5_changes_only_the_dotted_shapes_and_adds_one_label · ::test_share_colours_change_only_slice_colours_inks_and_swatch_spans · tests/test_web_home_touch_labels.py::test_the_label_touch_changes_only_the_allowed_paths",
    "id": "test_home_page::test_the_chart_rows_share_the_table_rows_label_color",
    "confidence": "중",
    "verdict": "통과",
-   "note": "지문 — 그림 여덟이 지금 앱과 같음(기본 · 토글 모두 켬 · Past Data 끔+PKG+다른 프리셋 · 공정 일부)",
+   "note": "새 HOME lob.labels 는 선언 줄(주석 — Top 5 이름표 · 범례 색 · 라벨 칸 200 범례 이름) — 행 이름 · 면색은 허용 밖 바뀜 0 시험이 그대로임을 봄 — HOME 차트 개선 hc-top5(2026-12-13)",
    "sentence": "`생산계획 LOB`·`B/N Top 5` 도 `Density (억Gb)` 와 같은 구분 칸의 행 이름이다."
   },
   {
@@ -2391,11 +2391,11 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저",
+   "evidence": "서버 시험 tests/test_web_home_touch_labels.py::test_the_home_layout_pins_the_new_label_column_and_other_screens_keep_theirs · tests/test_web_home_view.py::test_layout_title_band_is_40_with_its_own_padding",
    "id": "test_home_page::test_the_label_column_keeps_its_pinned_width",
    "confidence": "중",
    "verdict": "통과",
-   "note": "home/layout 260px · C17 행 맞춤",
+   "note": "새 HOME 구분 컬럼 200px(2026-12-13 보드 답 home-frame 나 — 사용자 결정, api HOME_LABEL_WIDTH_PX) · 지금 앱 상수 260 그대로 · 분류 칸 그림은 제 폭을 싣지 않음(손질이 layout.width 를 더하지 않음 — 맞대기가 200 그림과 사전째 같음을 봄) — HOME 차트 개선 hc-frame-na(2026-12-13)",
    "sentence": "HOME 구분 컬럼은 `DASHBOARD_LABEL_COLUMN_WIDTH_PX` 로 못박히고 계획 세부수량 분류 칸 그림은 제 폭을 싣지 않는다. 부품을 가른 제품이 있는 공식버전도 같은 폭이다(그림 보드 4 답 q7-shared-col (나) — `tests/test_plan_detail_figures.py` 가 두 부품 견본으로 본다)."
   },
   {
@@ -2490,29 +2490,29 @@
   },
   {
    "owner": "home",
-   "evidence": "지문 · 브라우저",
+   "evidence": "서버 시험 tests/test_web_home_touch_key_bn.py::test_the_key_labels_answer_the_first_short_month_the_marks_judge · 브라우저",
    "id": "test_home_page::test_the_sidebar_picks_a_key_process_preset_and_the_heatmap_follows",
    "confidence": "중",
    "verdict": "통과",
-   "note": "지문 — 그림 여덟이 지금 앱과 같음(기본 · 토글 모두 켬 · Past Data 끔+PKG+다른 프리셋 · 공정 일부) — 다른 프리셋 판 · C08",
+   "note": "새 HOME 주요공정 라벨 그림은 프리셋 공정 줄마다 첫 부족 달을 marks 판정(thresholds.status — 달 예외 기준)과 같게 적고, 받은 주석은 text · x 만 바뀜(질의 꼴 넷). key_process.labels 선언 same [0] — HOME 차트 개선 hc-key-na(2026-12-13)",
    "sentence": "주요공정 히트맵은 사이드바 `주요공정 히트맵` 줄에서 고른 프리셋의 공정을 그린다."
   },
   {
    "owner": "home",
-   "evidence": "브라우저",
+   "evidence": "서버 시험 tests/test_web_home_view.py::test_layout_title_band_is_40_with_its_own_padding · 화면 시험 frontend/src/screens/home/boardFrame.test.tsx(띠 · 짝 빈 칸 40)",
    "id": "test_home_page::test_the_title_spacers_keep_their_pinned_height",
    "confidence": "중",
    "verdict": "통과",
-   "note": "C17 — 짝 빈 줄 높이 58 = 제목 띠",
+   "note": "짝 빈 칸 높이 = 제목 띠 40(2026-12-13 보드 답 home-frame 라 — 사용자 결정, 위 10 · 글줄 24 · 아래 6) · 지금 앱 58 그대로 — HOME 차트 개선 hc-frame-ra(2026-12-13)",
    "sentence": "빈 컨테이너는 높이를 주지 않으면 Streamlit 이 아예 그리지 않는다."
   },
   {
    "owner": "home",
-   "evidence": "브라우저",
+   "evidence": "브라우저 · 화면 시험 frontend/src/screens/home/bottleneckFold.test.tsx",
    "id": "test_home_page::test_the_two_columns_keep_paired_children",
    "confidence": "중",
    "verdict": "통과",
-   "note": "C17 — 세 구획 제목 줄과 짝 빈 줄 윗선 같음",
+   "note": "새 HOME 은 접기 끝 짝 줄을 두 칸 끝에 하나씩(라벨 칸 단추 · 월 칸 빈 짝 32px) — 두 칸 자식 수 같음(접힘 · 펼침 · 다시 그림) — HOME 차트 개선 hc-bn-da(2026-12-13)",
    "sentence": "왼쪽 라벨 칸과 오른쪽 월 칸은 자식 수·차례가 같아야 행이 맞는다."
   },
   {
@@ -2562,11 +2562,11 @@
   },
   {
    "owner": "home",
-   "evidence": "지문",
+   "evidence": "서버 시험 tests/test_web_home_touch_key_bn.py::test_the_bottleneck_bars_drop_to_a_strip_and_nothing_else_moves",
    "id": "test_home_page::test_wafer_capa_year_total_and_bottleneck_wafer_capa_follow_the_home_wafer_plan",
    "confidence": "중",
    "verdict": "통과",
-   "note": "지문 — 그림 여덟이 지금 앱과 같음(기본 · 토글 모두 켬 · Past Data 끔+PKG+다른 프리셋 · 공정 일부)",
+   "note": "상세 B/N Wafer Capa 는 표적 customdata(풍선) 칸 — 띠 손질의 허용 밖 바뀜 0(질의 꼴 넷)이 customdata · 판정 색 배열을 그대로 지킨다(선언 same [0] 밖 글도 이 시험이 봄) — HOME 차트 개선 hc-bn-na(2026-12-13)",
    "sentence": "같은 HOME 표의 `Wafer Capa` · 연간 Total · B/N Top 5 · 상세 B/N 의 Wafer Capa 는 `Wafer 계획` 과 같은 HOME 집계 기준(Dummy 계열 뺌) 월 합에서 난다 — 거르지 않은 합이 섞이면 확보율 100% 에서 Wafer Capa 가 Wafer 계획을 넘는다."
   },
   {
@@ -2969,20 +2969,20 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 tests/test_web_home_touch_labels.py::test_a_split_part_revision_matches_the_figures_built_at_the_home_width",
    "id": "test_plan_detail_figures::test_home_draws_one_plan_detail_band_per_part",
    "confidence": "하",
    "verdict": "장면",
-   "note": "장면 — 부품을 가른 공식버전 표본이 기본 합성 표본에 없다. 그림 · 도넛 칸은 같은 함수(home_plan_detail_figures · product_share)",
+   "note": "부품마다 한 줄 그대로 · 200 제품 칸에서 부품 이름표는 부품 끝만(「(…O_CUSTOM_A)」 · 두 부품 서로 다름) · 온전한 이름은 풍선(줄 폭 191) — HOME 차트 개선 hc-frame-na(2026-12-13)",
    "sentence": "두 부품 공식버전을 연 HOME 의 계획 세부수량은 그 제품을 부품마다 한 줄로 그린다(전체 이름표는 좁은 제품 칸 대신 풍선이 나른다)."
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 tests/test_web_home_touch_labels.py::test_a_split_part_revision_matches_the_figures_built_at_the_home_width",
    "id": "test_plan_detail_figures::test_home_keeps_the_shared_label_column_with_a_split_part",
    "confidence": "하",
    "verdict": "장면",
-   "note": "장면 — 부품을 가른 공식버전 표본이 기본 합성 표본에 없다. 그림 · 도넛 칸은 같은 함수(home_plan_detail_figures · product_share)",
+   "note": "두 부품 공식버전 — 새 HOME 은 같은 함수로 지은 260 그림을 손질해 라벨 칸 200 으로 낸다(상수 200 으로 지은 그림과 사전째 같음 · 분류 칸 그림 폭 미탑재 그대로) — HOME 차트 개선 hc-frame-na(2026-12-13)",
    "sentence": "두 부품 공식버전을 연 HOME 도 네 구획이 함께 쓰는 구분 컬럼은 `DASHBOARD_LABEL_COLUMN_WIDTH_PX` 다 — 계획 세부수량 분류 칸 그림이 폭을 싣지 않는다(그림 보드 4 답 q7-shared-col (나))."
   },
   {
@@ -3617,29 +3617,29 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 tests/test_web_home_touch_lob.py::test_share_legend_keys_sit_on_the_legend_entries_and_name_the_slices",
    "id": "test_product_share_parts::test_home_draws_one_donut_slice_and_legend_entry_per_part",
    "confidence": "하",
    "verdict": "장면",
-   "note": "장면 — 부품을 가른 공식버전 표본이 기본 합성 표본에 없다. 그림 · 도넛 칸은 같은 함수(home_plan_detail_figures · product_share)",
+   "note": "범례 칸이 누르는 칸 — 범례 항목(그림 함수 차례) = 단추, 이름 = 도넛 조각 이름, 칸 자리 = 범례 주석 자리(200 칸에서 겹침 없음) — HOME 차트 개선 hc-share-da(2026-12-13)",
    "sentence": "(home draws one donut slice and legend entry per part)"
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 tests/test_web_home_touch_labels.py::test_a_split_part_revision_matches_the_figures_built_at_the_home_width",
    "id": "test_product_share_parts::test_home_judges_the_past_parts_again_after_an_edit_in_the_same_scenario",
    "confidence": "하",
    "verdict": "장면",
-   "note": "장면 — 부품을 가른 공식버전 표본이 기본 합성 표본에 없다. 그림 · 도넛 칸은 같은 함수(home_plan_detail_figures · product_share)",
+   "note": "과거 부품 다시 판정은 계산 · 그림 함수 몫이고 손질은 라벨 칸 셈만 바꾼다 — 두 부품 · Past Data 판이 200 그림과 같음(접힌 범례 이름 글만 끝 남김, 부품 이름표는 200 그림과 같은 글) — HOME 차트 개선 hc-frame-na(2026-12-13)",
    "sentence": "과거 열 · 조각의 부품 판정 메모(`home._remembered(\"product_parts\", …)`)는 HOME 계산 키의 계산 토큰으로 갈린다. 시나리오를 바꾸면 메모 칸이 지워지지만(`_STALE_VALUE_KEYS`), 같은 시나리오에서 편집을 적용하면 내용 토큰만 바뀌고 메모 칸은 남는다 — 그때 앞 판정이 남으면 둘째 부품을 넣은 제품의 과거"
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 tests/test_web_home_touch_labels.py::test_a_split_part_revision_matches_the_figures_built_at_the_home_width · tests/test_web_home_touch_labels.py::test_split_part_legend_names_keep_the_part_label_rule_at_the_home_width",
    "id": "test_product_share_parts::test_home_names_the_past_of_a_split_product_with_the_marker",
    "confidence": "하",
    "verdict": "장면",
-   "note": "장면 — 부품을 가른 공식버전 표본이 기본 합성 표본에 없다. 그림 · 도넛 칸은 같은 함수(home_plan_detail_figures · product_share)",
+   "note": "「제품 (-)」 범례 줄 · 과거 열 그대로 — 가른 부품 이름표는 그림 함수의 부품 이름표 규칙을 200 폭으로(「DE… (-)」 — 표지 「(-)」 · 괄호 짝 남음, 200 그림과 사전째 같음) — HOME 차트 개선 hc-frame-na(2026-12-13)",
    "sentence": "Past Data 를 켠 HOME 은 부품을 가르는 제품의 과거 달을 「제품 (-)」 조각 · 줄로 그린다 — 페이지가 리비전 계획 전체로 낸 판정을 과거 조각(`past_product_volume`)과 계획 세부수량 과거 열(`past_plan_detail_to_wide`)에 넘기는지 본다. 판정이 비면 과거가 접힌 제품 이름(그 제품 전체처럼 읽히는 줄"
   },
   {
