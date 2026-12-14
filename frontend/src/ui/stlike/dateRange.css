@@ -342,7 +342,7 @@
   gap: 6.3px;
   box-sizing: border-box;
   width: 100%;
-  min-height: 35px;
+  min-height: var(--st-min-element-height);
   padding: 3.5px 7.7px 3.5px 8.4px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);

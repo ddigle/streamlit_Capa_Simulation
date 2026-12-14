@@ -86,17 +86,21 @@
 }
 /* 오른쪽 칸 고르기(st.segmented_control)는 지금 앱처럼 12.25px 로 — 14px 면 「저장 이력」 이 둘째 줄로 꺾인다. */
 .eqm-side-top .stl-segment {
-  min-height: 28px;
+  min-height: var(--capa-control-h-sm);
   font-size: calc(var(--st-base-font-size) * 0.875);
 }
-/* 접기 단추 — 지금 splitter.css .ess-toggle(28×28 · 「›」 700 16px/1 · 흐린 글 · 마우스 올림 강조색 선 · 글). */
+/* 작은 단추 높이에 서게 위아래 안 여백은 0(공용 촘촘 고르기 줄 안 여백 4px 12px 보다 한 칸 무겁게 — 좌우는 그대로). */
+.eqm-side-top .stl-segmented[data-compact] .stl-segment {
+  padding-block: 0;
+}
+/* 접기 단추 — 지금 splitter.css .ess-toggle(네모 · 작은 단추 높이 — 틀 28 · 「›」 700 16px/1 · 흐린 글 · 마우스 올림 강조색 선 · 글). */
 .eqm-fold {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   padding: 0;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: 8px;
@@ -206,10 +210,10 @@
 .eqm-grid-note > span {
   flex: 1;
 }
-/* 닫기 단추 자리는 지금 .emg-icon(28px 네모 · 안 여백 0 · 줄지 않음) — 글이 접히는 폭이 같게. */
+/* 닫기 단추 자리는 지금 .emg-icon(작은 단추 높이 네모 · 안 여백 0 · 줄지 않음) — 글이 접히는 폭이 같게. */
 .eqm-grid-note > .eqm-icon {
-  width: 28px;
-  height: 28px;
+  width: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   padding: 0;
   flex: none;
 }
@@ -655,8 +659,8 @@
   width: 5em;
 }
 .capa-button.capa-button-small {
-  min-height: 28px;
-  padding: 2px 10px;
+  min-height: var(--capa-control-h-sm);
+  padding: 0 10px;
   font-size: 13px;
 }
 .capa-button.capa-button-ghost {

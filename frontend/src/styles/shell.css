@@ -1111,7 +1111,7 @@ a.capa-button {
   color: var(--st-text-color);
 }
 .capa-diag-copy-button {
-  min-height: 2.5rem;
+  min-height: var(--st-min-element-height);
   padding: 0.25rem 0.75rem;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-button-radius);

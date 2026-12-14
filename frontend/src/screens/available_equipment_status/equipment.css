@@ -67,7 +67,7 @@
   max-width: 100%;
 }
 .eq-segment {
-  min-height: 28px;
+  min-height: var(--capa-control-h-sm);
   margin-right: -1px;
   padding: 0 14px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);

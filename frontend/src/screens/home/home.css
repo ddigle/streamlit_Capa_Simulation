@@ -217,14 +217,14 @@
   white-space: nowrap;
   pointer-events: none;
 }
-/* 「요약 엑셀 만들기」 — 지금 표 도구 줄 단추 높이 28px(위아래 안 여백 0 — table_toolbar 의 메뉴 높이와 같은 줄). */
+/* 「요약 엑셀 만들기」 — 표 도구 줄 단추와 같은 작은 단추 높이(틀 28 · 위아래 안 여백 0 — table_toolbar 의 메뉴 높이와 같은 줄). */
 .capa-home-sheet {
   flex: none;
   padding-block: 0;
   font-size: var(--st-font-sizes-sm);
   font-weight: 400;
-  min-height: 28px;
-  height: 28px;
+  min-height: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
 }
 .capa-home-board {
   display: grid;
@@ -611,7 +611,7 @@
   line-height: 1.6;
 }
 /* 사이드바 「제품별 비중 단위」 — 지금 st.segmented_control(폭 채움) 꼴: 칸마다 1px 테두리(이웃 칸과 1px 겹침) · 바깥
-   모서리만 둥긂 · 안 여백 0.25rem 1rem · 글 폭에 남는 폭을 나눔. 고른 칸은 primary 테두리 · 옅은 primary 바탕 · primary 글.
+   모서리만 둥긂 · 작은 단추 높이 · 안 여백 좌우 1rem · 글 폭에 남는 폭을 나눔. 고른 칸은 primary 테두리 · 옅은 primary 바탕 · primary 글.
    칸 규칙은 .capa-segmented 안으로 좁힌다 — 기준 정보 화면 CSS 도 .capa-segment 를 쓴다. */
 .capa-segmented {
   display: flex;
@@ -620,11 +620,11 @@
 .capa-segmented > .capa-segment {
   position: relative;
   flex: 1 1 auto;
-  min-height: 2rem;
-  height: 2rem;
+  min-height: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   line-height: 1.6;
   margin-left: calc(-1 * var(--capa-bar-outline-width));
-  padding: 0.25rem 1rem;
+  padding: 0 1rem;
   border: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);
   border-radius: 0;
   background: var(--capa-segment-background);
@@ -675,7 +675,7 @@
   padding: 0 24px 24px;
 }
 .capa-home-picker-actions .capa-button {
-  min-height: 2.5rem;
+  min-height: var(--st-min-element-height);
   padding: 0.25rem 0.75rem;
   font-size: 13px;
   font-weight: 400;
@@ -753,7 +753,7 @@
   justify-content: center;
   gap: 4px;
   width: 168px;
-  min-height: 2.5rem;
+  min-height: var(--st-min-element-height);
   padding: 4px 8px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);

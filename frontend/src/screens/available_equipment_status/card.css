@@ -193,7 +193,7 @@
   text-decoration: underline wavy var(--capa-grid-warn-line);
 }
 .eqm-card .eqm-chip {
-  height: 28px;
+  height: var(--capa-control-h-sm);
   padding: 0 9px;
   border-radius: 14px;
   font-size: 12px;

@@ -64,7 +64,7 @@
   justify-content: center;
   gap: 6px;
   width: 100%;
-  min-height: 2rem;
+  min-height: var(--capa-control-h-sm);
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
   background: var(--capa-surface);
@@ -77,7 +77,7 @@
   color: var(--capa-accent);
 }
 
-/* 「내려받기 ▾」 — 곁 전환 단추와 같은 28px */
+/* 「내려받기 ▾」 — 곁 전환 단추와 같은 작은 단추 높이(--capa-control-h-sm) */
 .eqg-download {
   position: relative;
 }
@@ -85,7 +85,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 28px;
+  height: var(--capa-control-h-sm);
   padding: 0 10px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);

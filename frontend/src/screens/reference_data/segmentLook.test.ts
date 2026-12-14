@@ -36,11 +36,11 @@ describe('기준 정보 종류 단추 — 지금 st.segmented_control 꼴', () =
     expect(dot.background).toBe('var(--capa-pending-mark)')
   })
 
-  it('무리 테두리 없이 단추마다 1px 테두리를 겹쳐 잇고, 양 끝만 둥글며, 고른 단추는 청록 테두리 · 안쪽은 0.25rem 1rem', () => {
+  it('무리 테두리 없이 단추마다 1px 테두리를 겹쳐 잇고, 양 끝만 둥글며, 고른 단추는 청록 테두리 · 안쪽은 좌우 1rem · 높이는 작은 단추 높이 이름(틀 28 · iX 24 — 보드 NB-IX-HEIGHT 가)', () => {
     expect(rule(CSS, '.capa-segments').border).toBeUndefined()
     const button = rule(CSS, '.capa-segment')
-    expect(button.padding).toBe('0.25rem 1rem')
-    expect(button.height).toBe('2rem')
+    expect(button.padding).toBe('0 1rem')
+    expect(button.height).toBe('var(--capa-control-h-sm)')
     expect(button.border).toBe('var(--capa-bar-outline-width) solid var(--capa-border)')
     expect(button['margin-left']).toBe('calc(-1 * var(--capa-bar-outline-width))')
     expect(rule(CSS, '.capa-segment:first-child')['border-radius']).toBe('var(--st-button-radius) 0 0 var(--st-button-radius)')

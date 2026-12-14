@@ -723,7 +723,7 @@
   outline-offset: 0;
 }
 /* 사이드바 「현재 일정 기준」 — 지금 st.segmented_control 꼴: 칸마다 1px 테두리(이웃 칸과 1px 겹침) · 바깥 모서리만 둥긂 ·
-   높이 2rem · 안 여백 0.25rem 1rem. 고른 칸은 primary 테두리 · 옅은 primary 바탕 · primary 글(굵기 그대로). */
+   작은 단추 높이(틀 2rem) · 안 여백 좌우 1rem(위아래 0). 고른 칸은 primary 테두리 · 옅은 primary 바탕 · primary 글(굵기 그대로). */
 .shk-segmented {
   margin: 0;
   padding: 0;
@@ -735,10 +735,10 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 2rem;
-  height: 2rem;
+  min-height: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   margin-left: calc(-1 * var(--capa-bar-outline-width));
-  padding: 0.25rem 1rem;
+  padding: 0 1rem;
   border: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);
   background: var(--capa-segment-background);
   color: var(--st-sidebar-text-color);
@@ -808,10 +808,10 @@
 .shk-cum-line > .shk-weeks-tip > .capa-button {
   white-space: nowrap;
 }
-/* 팝오버 여는 단추 — 지금 st.popover 단추 꼴: 높이 2.5rem · 안 여백 0.25rem 0.75rem · 아이콘 1rem, 앞 아이콘과 글 사이
+/* 팝오버 여는 단추 — 지금 st.popover 단추 꼴: 보통 단추 높이(틀 2.5rem) · 안 여백 0.25rem 0.75rem · 아이콘 1rem, 앞 아이콘과 글 사이
    0.5rem · 글과 ▾ 사이 0.125rem(▾ 칸은 오른쪽으로 0.3125rem 당김). */
 .shk-popover > .capa-button {
-  min-height: 2.5rem;
+  min-height: var(--st-min-element-height);
   padding: 0.25rem 0.75rem;
   gap: 0;
 }

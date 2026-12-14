@@ -149,7 +149,7 @@
   display: grid;
   place-items: center;
   width: 20px;
-  height: 28px;
+  height: var(--capa-control-h-sm);
   padding: 0;
   border: 1px solid var(--st-border-color);
   border-radius: 6px;
@@ -859,8 +859,8 @@
   min-height: 21px;
 }
 .smg-reg-form .stl-input:not(.stl-textarea) {
-  min-height: 35px;
-  height: 35px;
+  min-height: var(--st-min-element-height);
+  height: var(--st-min-element-height);
 }
 .smg-field-error {
   margin: 4px 0 0;

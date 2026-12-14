@@ -35,8 +35,8 @@ describe('「HOME 설정」 상자 꼴 — 지금 st.container(border) · st.for
     expect(rule('.hs-save-row[data-room]')['padding-right']).toBe('120px')
     expect(rule('.hs-heading:has(.hs-heading-caption)')['min-height']).toBe('23.6px')
     expect(rule('.hs-heading').gap).toBe('1rem')
-    // 칸 높이 35 · 메모 · 폼 안 가로 줄 칸은 최소 8rem(지금 늘어나는 칸).
-    expect(rule('.hs-input')['min-height']).toBe('35px')
+    // 칸 높이는 보통 단추 높이 이름(틀 35 · iX 32 — 보드 NB-IX-HEIGHT 가) · 메모 · 폼 안 가로 줄 칸은 최소 8rem(지금 늘어나는 칸).
+    expect(rule('.hs-input')['min-height']).toBe('var(--st-min-element-height)')
     expect(rule('.hs-note')['min-width']).toBe('min(8rem, 100%)')
     expect(rule('.hs-form > .hs-row > .hs-field')['min-width']).toBe('min(8rem, 100%)')
   })
