@@ -63,14 +63,22 @@ function StuckHead(props: {
     ? { gridTemplateColumns: props.widths.map((width) => `${width}fr`).join(' '), minWidth: props.floor }
     : { gridTemplateColumns: `repeat(${cells.length}, ${MONTH_PX}px)`, width: props.width }
   // 기준선 글의 그림은 머리 줄 위끝(표 위끝)부터 잡는다 — 칸 위끝은 그린 위 테두리만큼 아래라(테두리 1.8px 는 화면 화소에 맞춰 그려진다) 그
-  // 거리를 재어 적는다.
+  // 거리를 재어 적는다. 숨은 탭에서 처음 선 줄은 잴 수 없어(크기 0) 보일 때 다시 잰다.
   const box = useRef<HTMLDivElement>(null)
   const baseline = head.baseline
   useLayoutEffect(() => {
     const element = box.current
     const row = stripRef.current
     if (baseline === undefined || !element || !row) return
-    element.style.setProperty('--capa-split-head-inset', `${row.getBoundingClientRect().top - element.getBoundingClientRect().top}px`)
+    const measure = () => {
+      const outer = element.getBoundingClientRect()
+      if (outer.height > 0) element.style.setProperty('--capa-split-head-inset', `${row.getBoundingClientRect().top - outer.top}px`)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
   }, [baseline, stripRef])
   return (
     <div

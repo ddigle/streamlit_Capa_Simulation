@@ -1,6 +1,6 @@
 // Purpose: 시험 — 생산 계획 환산 표를 내렸을 때 붙는 자리(보드 답 MA-FIT 줄 7 가): 두 칸 손잡이는 붙박이 줄, 머리 줄은 서버 글(table.layout head)로 칸마다 다시 세워 읽기 도구에는 숨기고 글은 서버 기준선(그림 머리 글자와 같은 셈)에 놓으며 그 칸 가로 자리를 따르며, 표가 제자리일 때는 숨는다(스크롤 연동을 아는 브라우저에서만 보임) · 옛 응답은 그림 머리만.
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SplitTable, type Layout } from './ConversionTab.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
@@ -20,7 +20,10 @@ function rule(selector: string, text = css): string {
   return text.slice(at, text.indexOf('}', at))
 }
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('생산 계획 환산 표 붙는 머리 줄', () => {
   it('분류 · 달 머리 글을 서버 글 · 높이 · 글 크기로 칸마다 다시 세우고 읽기 도구에는 숨긴다 — 분류 칸은 칸 폭 비율 · 바닥 폭, 달 칸은 100px · 분기 앞 굵은 선', () => {
@@ -58,12 +61,24 @@ describe('생산 계획 환산 표 붙는 머리 줄', () => {
     const svg = rule('.capa-split-head-text')
     expect(svg).toContain('position: absolute;')
     expect(svg).toContain('top: calc(-1 * var(--capa-split-head-inset, var(--capa-outer-border-width)));')
-    // 그린 위 테두리 굵기(칸 위끝 − 머리 줄 위끝)를 재어 적는다.
-    expect(months.style.getPropertyValue('--capa-split-head-inset')).toMatch(/px$/)
+    // 그린 위 테두리 굵기(칸 위끝 − 머리 줄 위끝)를 재어 적는다 — 크기가 0 인(숨은 탭) 줄은 적지 않고 보일 때 잰다.
+    expect(months.style.getPropertyValue('--capa-split-head-inset')).toBe('')
     expect(rule('.capa-split-head-text text')).toContain('fill: currentColor;')
     cleanup()
     const plain = render(<SplitTable labels={null} months={null} layout={LAYOUT} name="환산" />)
     expect(plain.container.querySelector('.capa-split-head-text')).toBeNull()
+  })
+
+  it('보이는 머리 줄은 그린 위 테두리 굵기(칸 위끝 − 머리 줄 위끝)를 재어 적는다', () => {
+    const rect = (top: number, height: number) => ({ top, bottom: top + height, left: 0, right: 100, width: 100, height, x: 0, y: top, toJSON: () => ({}) })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('capa-split-head')) return rect(200, 30)
+      if (this.classList.contains('capa-split-head-strip')) return rect(201, 28)
+      return rect(0, 0)
+    })
+    const view = render(<SplitTable labels={null} months={null} layout={{ ...LAYOUT, head: { ...LAYOUT.head!, baseline: 23.12 } }} name="환산" />)
+    const months = view.container.querySelector('[data-key=conversion_volume_stuck_head_months]') as HTMLElement
+    expect(months.style.getPropertyValue('--capa-split-head-inset')).toBe('1px')
   })
 
   it('다시 세운 머리 줄은 그 칸 가로 자리를 따른다(분류 칸 · 달 칸 따로)', () => {
