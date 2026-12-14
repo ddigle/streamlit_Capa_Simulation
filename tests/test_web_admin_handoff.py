@@ -564,6 +564,14 @@ def test_the_sso_section_says_ready_and_the_certificate_days_left() -> None:
         )
     )
     assert handoff_bundle.cert_cell(certs, now) == "서명인증서 남은날 212, 12(만료 30일 안)"
+    # 문턱 경계 — 알림 AD-03(`sso_status._expiring_certs` 의 `<=`)과 같은 날에 갈린다.
+    edge = types.SimpleNamespace(
+        signing_certs=(
+            types.SimpleNamespace(not_after=now + timedelta(days=30, hours=3), x5t="DEMO_X5T"),
+            types.SimpleNamespace(not_after=now + timedelta(days=31), x5t="DEMO_X5T_2"),
+        )
+    )
+    assert handoff_bundle.cert_cell(edge, now) == "서명인증서 남은날 30(만료 30일 안), 31"
     assert handoff_bundle.cert_cell(types.SimpleNamespace(signing_certs=()), now) == (
         "서명인증서 없음"
     )
