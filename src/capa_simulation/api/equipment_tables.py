@@ -28,7 +28,8 @@
   `apply_import_review` 의 차례(통째 되돌리기 단계 하나 · 새로 든 설비명은 불러온 목록 맨 위 · 칸
   초안 비움). 붙여넣기와 CSV 를 함께 보내면 거절한다(지금 글). CSV 는 base64 로 받는다(50MB —
   `CSV_UPLOAD_LIMIT_MB`). 사용자가 고칠 거절(미리보기 거부 글 · 입력 없음 · 둘 다)은 200 +
-  `refused` 다(`IMPORT_REFUSALS` — 콘솔에 요청 실패가 남지 않게).
+  `refused` 다(`IMPORT_REFUSALS` — 콘솔에 요청 실패가 남지 않게). 미리본 후보는 넣을 세 표와 입력
+  지문만 든다 — 올린 바이트 · 붙여넣은 글은 요청이 끝나면 놓는다(`_held_review`).
 - **양식 · 현재 데이터**(`GET /equipment/templates/{table}` · `GET /equipment/files`): 메뉴
   「엑셀·CSV」 의 양식 셋과 현재 데이터 셋(편집본이 있으면 편집본, 없으면 그 쌍의 저장본 — 지금
   `_render_current_data_downloads` 의 같은 바이트 · 같은 파일 이름 · 같은 「저장본과 같음 / 저장하지
@@ -40,6 +41,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import importlib
 import json
 import threading
@@ -804,6 +806,22 @@ def _import_input(body: Mapping[str, Any]) -> _ImportInput:
     )
 
 
+def _input_digest(content: str | bytes) -> str:
+    """넣기 대조에 쓰는 입력 지문 — 길(붙여넣은 글 · 올린 파일)을 앞에 붙여 같은 글의 CSV 와
+    붙여넣기를 가른다(읽는 길이 달라 같은 후보가 아니다)."""
+    if isinstance(content, bytes):
+        return "csv:" + hashlib.sha256(content).hexdigest()
+    return "text:" + hashlib.sha256(content.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _held_review(review: ImportReview) -> ImportReview:
+    """편집본 곁에 둘 미리본 후보 — 원문 자리에 지문만 남긴다. 지금 팝업은 닫거나 넣으면 올림 칸을
+    지우는데, 여기서는 원문을 들 까닭이 넣기 대조(`ImportReview.matches`)뿐이라 지문으로 족하다.
+    원문을 들면 CSV 바이트(최대 `CSV_UPLOAD_LIMIT_MB`)가 넣거나 다시 미리보거나 탭 편집본이 버려질
+    때까지 서버 메모리에 남는다."""
+    return replace(review, payload=_input_digest(review.payload))
+
+
 def _layout_mode(item: EquipmentDraft) -> str:
     """그 요청의 배치 칸 판정(지금 팝업 `context.layout_mode` — `space_edit_mode(session,
     stamped_role=live_layout_role())`) — 세션 · 살아 있는 찍힌 역할로 맞춘 뒤의 것."""
@@ -979,7 +997,7 @@ def preview(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
             held.review = None
             raise TableError(422, "invalid", _refusal_text(item, error)) from error
         token = uuid.uuid4().hex
-        held.review, held.token, held.file_name = review, token, given.file_name
+        held.review, held.token, held.file_name = _held_review(review), token, given.file_name
         return {"applied": False, "review": _review_payload(review, token)}
 
 
@@ -1009,7 +1027,9 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
         if (
             review is None
             or body.get("token") != held.token
-            or not review.matches(given.target, given.content, frames, layout_pasted=layout_pasted)
+            or not review.matches(
+                given.target, _input_digest(given.content), frames, layout_pasted=layout_pasted
+            )
         ):
             try:
                 fresh = _review(item, given)
@@ -1017,7 +1037,7 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
                 held.review = None
                 raise TableError(422, "invalid", _refusal_text(item, error)) from error
             token = uuid.uuid4().hex
-            held.review, held.token, held.file_name = fresh, token, given.file_name
+            held.review, held.token, held.file_name = _held_review(fresh), token, given.file_name
             payload = _review_payload(fresh, token)
             payload["notices"].append(_notice("info", REVIEW_REFRESHED))
             return {"applied": False, "review": payload}
