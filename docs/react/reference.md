@@ -83,7 +83,8 @@
   지움 · 4096 바이트 · 깊이 8) · 말 토큰 통(3개 · 0.7초) · 고침 빈도(12/초) · 글 다듬기(제어 · 형식 글자 · `<` `>` 걷음). 시험 `tests/test_community_rules.py`.
 - `frontend/src/screens/community/` — 화면. `index.tsx` 아이디 → 게임 창 · 통로 · 다리를 쥐는 화면, `transport.ts` 손님 통로, `bridge.ts` 게임 다리,
   `CommunityBox.tsx` 사이드바 상자, `IdForm.tsx` 아이디 폼, `ConnectionMark.tsx` 가운데 판(다른 창 · 꽉 참 · 창이 서기 전 다시 붙는 중), `status.ts` 상태 창구,
-  `identity.ts` 저장 열쇠 · 사람별 아이디 저장, `frameInput.ts` 게임 창 입력 다리(F8 · Esc · 누름을 바깥 문서로), `names.ts` · `texts.ts` 이름 · 글 한 곳.
+  `identity.ts` 저장 열쇠 · 사람별 아이디 저장, `frameInput.ts` 게임 창 입력 다리(F8 · 누름은 곧바로, Esc 는 게임이 쓰지 않았을 때만
+  한 바퀴 뒤 바깥 문서로), `names.ts` · `texts.ts` 이름 · 글 한 곳.
 - `frontend/village.html` · `frontend/village/`(`game.js` · `palette.js` · `village.css`) — 게임 문서(Vite 둘째 입구, 결과물 `/village.html` · `/assets/village-*`).
   tsc 범위 밖이라 `tests/test_village_game_files.py` 가 지킨다(팔레트 밖 색 0 · HTML 주입 0 · 직접 통신 0 · 인라인 0 · 모듈 문법 · 글 다듬기).
 
@@ -114,11 +115,15 @@
   꺼졌거나 · 아이디가 거절된 뒤는 아니다).
 - **저장 열쇠** — `saveKey` = `/me` 신원(켜짐) 또는 기기 열쇠(꺼짐)의 SHA-256 앞 16자(보안 맥락 밖이면 64비트 FNV-1a — 다만 새 화면은 https 전제다. http 면
   바깥 틀이 먼저 `crypto.randomUUID` 에서 멈춰 새 화면 전체가 빈다) — 허브 id 와 무관해 재시작 · 배포를 넘어 농장 · 아이디가 남는다. 아이디
-  `tbm.name.v1:<saveKey>` · 게임 저장 `tbm.save.v1:<saveKey>`(브라우저 사람별 — 공용 PC 에서 앞사람 아이디가 뜨지 않게).
+  `tbm.name.v1:<saveKey>` · 게임 저장 `tbm.save.v1:<saveKey>`(브라우저 사람별 — 공용 PC 에서 앞사람 아이디가 뜨지 않게). 같은 사람의 창 둘은 한 열쇠를
+  함께 쓴다 — 저장에 칸 `gen`(쓸 때마다 +1 — 쥔 gen 이 0, 곧 처음이거나 gen 없는 판을 읽었으면 시계 ms 에서 센다)을 두고, 다리 `status()` 가 `moved` 인 창은 쓰지
+  않으며(2초 · 숨음 · pagehide 모두), 쓰기 전에 저장된 `gen` 이 마지막으로 읽거나 쓴 것보다 크면 덮지 않고 다시 읽어 「다른 창에서 바뀐 것을 불러왔어요」 를 알린다.
+  `storage` 사건 · 다시 보일 때는 손대지 않은 동안(밀린 창은 손댄 채여도, 알림 없이) 더 새 판을 불러온다. 12-14 판 게임은 `gen` 을 모르는 칸이라 쓸 때 지운다 — 없으면
+  0 으로 쳐서 그 판은 불러오지 않는다.
 - **다리**(`bridge.ts`) — 같은 출처 iframe(sandbox 없음). 화면이 창을 띄우기 전에 부모 `window.capaVillage` 를 세우고 탭을 닫으면 걷는다. 게임은 부팅 때
   `window.parent.capaVillage` 를 한 번 쥔다(없으면 「커뮤니티 화면에서 열어 주세요」 한 줄만). 꼴 — `me()` `{peer, by, name, sid, saveKey}` ·
   `room.presence(patch)`(던지지 않음) · `room.onPeers(cb({joined, updated, left}))`(원소 = Peer + `isMe: false`) · `room.onConnection(cb(connected))`(다시 붙으면
   참 — 게임은 presence 전부를 다시 보냄) · `onHidden(cb(hidden))`(숨으면 rAF · 타이머 멈춤) · `activity()`(게임 안 입력 — 바깥 틀 로그인 늘리기가 사람 입력으로 셈) ·
-  `rename()`(아이디 바꾸기 폼) · `status()`(표지 값). 듣는 쪽 오류는 삼킨다.
+  `rename()`(아이디 바꾸기 폼) · `status()`(표지 값 — 게임은 `moved` 면 저장을 쓰지 않는다). 듣는 쪽 오류는 삼킨다.
 - **게임 문서 지킴** — 남이 보낸 글은 캔버스 `fillText` · `textContent` 로만 그린다(innerHTML 에 바깥 값 0). 색은 `frontend/village/palette.js` 한 곳에 이름으로
   (색 토큰 규칙 밖 — 결정 기록). 결과물 검사(`scripts/check_frontend_release.py`)는 맨 위의 모든 입구 문서(`index.html` 과 곁의 `*.html`)를 같은 그물로 본다.
