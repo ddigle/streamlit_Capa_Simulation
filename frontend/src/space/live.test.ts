@@ -1,5 +1,6 @@
 // Purpose: 시험 — 새 색 기준 칸 읽기(`readLive` · `readLiveHead` · `readLegend` · `isLiveBasis`): 모르는 부호 · 글 아닌 값은 버리고 나머지는 그대로 싣는다.
 import { describe, expect, it } from 'vitest'
+import { TOKENS } from '../tokens/gen/tokens.ts'
 import { isLiveBasis, LIVE_BASES, LIVE_CODES, readLegend, readLive, readLiveHead } from './live.ts'
 
 describe('새 색 기준 칸 읽기', () => {
@@ -36,7 +37,7 @@ describe('새 색 기준 칸 읽기', () => {
   })
 
   it('범례는 칸 통째에서 이름 있는 칸만 싣고 꼴이 어긋나면 빈 목록이다', () => {
-    const entry = { label: '상태 모름 2대', css: 'width:14px', inner: '', look: 'fill', fill: '#FFFFFF', hatch: true }
+    const entry = { label: '상태 모름 2대', css: 'width:14px', inner: '', look: 'fill', fill: TOKENS.palettes.light.SURFACE, hatch: true }
     expect(readLegend({ entries: [entry, { label: '들여다볼 설비 3대', css: 'a', inner: '', look: 'watch', fill: '' }, { look: 'fill' }, null, 4], asOf: '기준' })).toEqual([
       entry,
       { label: '들여다볼 설비 3대', css: 'a', inner: '', look: 'watch', fill: '' },

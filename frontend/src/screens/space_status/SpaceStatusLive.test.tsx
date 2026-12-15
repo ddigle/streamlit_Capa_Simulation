@@ -7,6 +7,7 @@ import type { ComponentArgs, EditorModule } from '../../space/bridge.ts'
 import { isLiveBasis } from '../../space/live.ts'
 import { appStore } from '../../state/app.ts'
 import { readScreenValue, screenValues, writeScreenValue } from '../../state/screenValues.ts'
+import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { applyPath, BASIS_HIDDEN, type Drawing, drawingPath, type DrawingQuery, liveDelay, screenPath, sheetCheckPath } from './api.ts'
 import { SpaceStatusScreen } from './SpaceStatusScreen.tsx'
 
@@ -111,7 +112,7 @@ function screenView(params: URLSearchParams) {
         options: ['공정구분', '투자Capa', '필요 단축'],
         locked: {},
         value: basis,
-        groups: isLiveBasis(basis) ? [] : [{ name: 'D/A', on: true, fill: '#4F81BD' }],
+        groups: isLiveBasis(basis) ? [] : [{ name: 'D/A', on: true, fill: TOKENS.palettes.light.SPACE_UNIT_DEFAULT_FILL }],
         capaEmpty: null,
         live: server.card && !server.blocked ? { options: [STATE, EFFICIENCY], help: '「설비 상태」 는 지금 상태를 칠합니다.', picked } : null,
       },
