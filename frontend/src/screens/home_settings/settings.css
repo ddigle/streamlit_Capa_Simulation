@@ -502,7 +502,8 @@
   min-height: calc(var(--st-min-element-height) - 2 * 4px - 2 * 1px);
   border: 0;
   background: transparent;
-  font-size: 14px;
+  font-family: inherit;
+  font-size: var(--st-font-sizes-sm);
   color: var(--capa-text-muted);
 }
 

@@ -48,6 +48,11 @@ describe('「HOME 설정」 상자 꼴 — 지금 st.container(border) · st.for
     }
   })
 
+  it('프리셋 「공정」 고르기 칸(.hs-chip-add)은 같은 팝업 칸과 한 글꼴 · 한 크기다 — 고르기 상자는 글꼴을 물려받지 않아 적지 않으면 브라우저 기본 글꼴로 선다', () => {
+    expect(rule('.hs-chip-add')['font-family']).toBe('inherit')
+    expect(rule('.hs-chip-add')['font-size']).toBe(rule('.hs-select')['font-size'])
+  })
+
   it('Past Data 「현재 n행 확인」 펼침 — 몸 안쪽은 펼침 한 벌만(표 상자 바깥 여백 없음), 몸 안 표 상자 높이 240(지금 st.dataframe(height=240))', () => {
     expect(rule('.hs-expander-body .hs-table-tall')['max-height']).toBe('240px')
     expect(rule('.hs-expander[data-open] .hs-table-scroll')).toEqual({})
