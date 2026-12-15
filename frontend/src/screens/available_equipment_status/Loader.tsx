@@ -57,6 +57,9 @@ const LT = {
   // 불러오기 줄은 줄인 이름 「일정 확인」 이다 — 원래 뜻은 풍선이 말한다.
   alertsTip: '일정 확인 필요 — 일정이 지났는데 실적이 없거나, 상태와 실적이 맞지 않는 호기',
   alertsLabel: '일정 확인',
+  unscheduled: (count: number) => `일정 없음 ${count.toLocaleString()}대`,
+  unscheduledTip: '이 설비 시나리오에 일정이 없는 호기를 불러옵니다 — 「이 시나리오에 넣기」 로 넣습니다',
+  unscheduledLabel: '일정 없음',
   loadedHead: '불러온 호기 ',
   loadedTail2: (total: number) => `대 / 전체 ${total.toLocaleString()}대`,
   clear: '목록 비우기',
@@ -446,6 +449,7 @@ export function Loader(props: {
 
   const loaded = useMemo(() => new Set(loader?.loaded ?? []), [loader])
   const alertIds = loader?.alertIds ?? []
+  const unscheduledIds = loader?.unscheduledIds ?? []
   const total = loader?.total ?? 0
   const listed = loader?.loaded.length ?? 0
   // 불러온 수는 전체(살아 있는 호기)와 같은 기준 — 지울 목록에 든 호기는 표에 남아도 세지 않는다.
@@ -457,6 +461,8 @@ export function Loader(props: {
     onLoad(body)
   }
   const loadAlerts = () => load({ kind: 'alerts', ids: [...alertIds], missing: [], label: LT.alertsLabel })
+  // 갈래는 조건으로 고른 호기와 같다 — 서버 불러오기는 받은 행 id 와 이름만 본다.
+  const loadUnscheduled = () => load({ kind: 'conditions', ids: [...unscheduledIds], missing: [], label: LT.unscheduledLabel })
   const loadAll = () => load({ kind: 'all', ids: [], missing: [], label: LT.allLabel })
   const allLock = loadAllLockText(shown, total)
 
@@ -513,6 +519,11 @@ export function Loader(props: {
           <button type="button" className="eql-btn eql-btn-warn" disabled={off || !alertIds.length} title={LT.alertsTip} onClick={loadAlerts} data-testid="equipment_loader_alerts">
             {LT.alerts(alertIds.length)}
           </button>
+          {unscheduledIds.length ? (
+            <button type="button" className="eql-btn eql-btn-warn" disabled={off} title={LT.unscheduledTip} onClick={loadUnscheduled} data-testid="equipment_loader_unscheduled">
+              {LT.unscheduled(unscheduledIds.length)}
+            </button>
+          ) : null}
         </div>
       </div>
       {props.menu ? (

@@ -57,6 +57,8 @@ function DetailBody(props: { data: DetailPayload; unit: DetailUnit; onOps: Ops; 
         {unit.meta ? <div className="eqm-muted">{unit.meta}</div> : null}
         {unit.tag === 'deleted' ? <span className="eqm-tag" data-tag="deleted">{MT.deletedTag}</span> : null}
         {unit.tag === 'new' ? <span className="eqm-tag" data-tag="new">{MT.newTag}</span> : null}
+        {unit.schedule === 'none' ? <span className="eqm-tag" data-tag="unscheduled" title={MT.noScheduleTip}>{MT.noScheduleTag}</span> : null}
+        {unit.schedule === 'included' ? <span className="eqm-tag" data-tag="included" title={MT.includedTip}>{MT.includedTag}</span> : null}
       </div>
       {data.groups.map((group) => (
         <section key={group[0]} className="eqm-group">
@@ -71,6 +73,20 @@ function DetailBody(props: { data: DetailPayload; unit: DetailUnit; onOps: Ops; 
               columns[k] ? <DetailField key={k} data={data} unit={unit} column={columns[k] as MasterColumn} k={k} readOnly={readOnly} onOps={onOps} /> : null,
             )}
           </div>
+          {group[0] === 'schedule' && unit.include && !unit.include.done && !readOnly ? (
+            <div className="eqm-official">
+              <button
+                type="button"
+                className="eqm-link"
+                disabled={Boolean(unit.include.lock)}
+                title={unit.include.lock || unit.include.tip}
+                onClick={() => onOps([{ op: 'include', ids: [unit.id] }])}
+                data-testid="equipment_detail_include"
+              >
+                {MT.include}
+              </button>
+            </div>
+          ) : null}
           {group[0] === 'place' && unit.official && unit.tag !== 'deleted' ? (
             <div className="eqm-official">
               <span className="eqm-muted">{unit.official.text}</span>

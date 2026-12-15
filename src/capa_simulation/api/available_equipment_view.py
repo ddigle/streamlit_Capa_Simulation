@@ -303,9 +303,17 @@ def unmerged_note(session: EquipmentSession) -> dict[str, Any]:
     )
 
 
+UNSCHEDULED_HOW: Final = (
+    "넣으려면 설비 마스터에서 「일정 없음」 으로 불러와 「이 시나리오에 넣기」 를 누르고 "
+    "저장하세요."
+)
+
+
 def unscheduled_note(session: EquipmentSession) -> dict[str, Any]:
     """`equipment_scenario_status.report_unscheduled_units` 의 `EQ-04` — 재료는 저장본의 일정 없음
-    호기(지금 화면 `draft_unscheduled_units` 의 저장본 쪽)."""
+    호기(지금 화면 `draft_unscheduled_units` 의 저장본 쪽). 넣는 길만 새 화면의 것으로 말한다 —
+    일정 칸에 값을 적는 대신 「이 시나리오에 넣기」 단추가 있다. Space 도 이 글을
+    쓴다(`space_status.state_notes`)."""
     from capa_simulation.components.equipment_scenario_status import unscheduled_notice
     from capa_simulation.components.state_alerts import equipment_scope, tab_name
     from capa_simulation.navigation import AVAILABLE_EQUIPMENT_STATUS, EQUIPMENT_MASTER_TAB
@@ -321,13 +329,14 @@ def unscheduled_note(session: EquipmentSession) -> dict[str, Any]:
         else f"이 설비 시나리오에 일정이 없는 호기 {count:,}대"
     )
     scope = equipment_scope(session)
+    facts = (unscheduled_notice(count, official=official) or "").partition("넣으려면")[0]
     return _note(
         "EQ-04",
         scope=scope.scope,
         content=names or None,
         active=bool(names),
-        text=f"{head} — 도면 · 계산에서 빠짐 · 설비 마스터 일정 칸에 적어 저장",
-        full=unscheduled_notice(count, official=official),
+        text=f"{head} — 도면 · 계산에서 빠짐 · 설비 마스터 「이 시나리오에 넣기」",
+        full=f"{facts}{UNSCHEDULED_HOW}" if facts else None,
         scope_label=scope.label,
         tab=tab_name(EQUIPMENT_MASTER_TAB),
         goto=(tab_label(AVAILABLE_EQUIPMENT_STATUS), AVAILABLE_EQUIPMENT_STATUS.href),

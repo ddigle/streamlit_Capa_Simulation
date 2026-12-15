@@ -533,9 +533,19 @@
   font-weight: 500;
   text-decoration: none;
 }
-.eqm-tag[data-tag='new'] {
+.eqm-tag[data-tag='new'],
+.eqm-tag[data-tag='included'] {
   background: var(--st-green-background-color);
   color: var(--st-green-text-color);
+}
+/* 일정 없음 — 그림 하나(이름 칸 · 표 아래 범례). */
+.eqm-tag[data-tag='unscheduled'] {
+  flex: none;
+  padding: 0 2px;
+}
+.eqm-tag[data-tag='unscheduled'] .capa-icon {
+  font-size: 15px;
+  vertical-align: -3px;
 }
 .eqm-tag[data-tag='deleted'] {
   background: var(--st-red-background-color);
@@ -831,6 +841,10 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.eqm-link:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .eqm-mini {
   border-collapse: collapse;
   font-size: 12.5px;
@@ -914,6 +928,9 @@
   font-size: 13px;
   line-height: 1.45;
 }
+.eqm-sum[data-included] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
 .eqm-sum div {
   padding: 10px 6px;
   background: var(--capa-surface);
@@ -929,7 +946,8 @@
   color: var(--capa-grid-error-line);
 }
 @media (max-width: 640px) {
-  .eqm-sum {
+  .eqm-sum,
+  .eqm-sum[data-included] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
