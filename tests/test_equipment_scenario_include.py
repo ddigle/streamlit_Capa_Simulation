@@ -661,7 +661,9 @@ def test_a_blank_include_alone_is_unsaved_saved_and_discarded(world: Any) -> Non
     assert _session(repository, setup).unscheduled_units == frozenset()
 
 
-def test_someone_elses_save_tells_that_the_include_was_dropped(world: Any) -> None:  # noqa: F811
+def test_someone_elses_common_save_keeps_the_include(world: Any) -> None:  # noqa: F811
+    """남이 공통 칸만 저장했으면 넣은 호기도 고치던 일정처럼 새 저장본 위에 남는다 — 공통 칸을 친
+    그 누름만 얹지 않는다(다시 얹는 규칙은 `test_web_equipment_schedule_carry.py`)."""
     from capa_simulation.api import space_draft
 
     app, repository = world
@@ -680,22 +682,26 @@ def test_someone_elses_save_tells_that_the_include_was_dropped(world: Any) -> No
         app, pair, draft["draft_id"], {"op": "cell", "id": "s:EQ-01", "col": "담당자", "text": "Z"}
     )
 
-    assert "설비 편집(설비 마스터·Space 배치)을 버리고" in answer["draftReopened"]["notice"]
-    (row,) = answer["draftReopened"]["grid"]["rows"]
-    assert row["schedule"] == "none"
+    reopened = answer["draftReopened"]
+    assert "그 위에 다시 얹었습니다" in reopened["notice"], reopened["notice"]
+    (row,) = reopened["grid"]["rows"]
+    assert row["schedule"] == "included"
+    held = space_draft.peek("", TAB)
+    assert held is not None and (held.included, held.copied) == ({"EQ-LATE"}, COPIED)
 
 
-def test_someone_elses_save_tells_that_even_a_blank_include_was_dropped(
+def test_someone_elses_schedule_save_tells_that_even_a_blank_include_was_dropped(
     world: Any,  # noqa: F811
 ) -> None:
-    """바뀐 칸이 없는 넣기도 사람이 한 일이다 — 남의 저장으로 버리면 같은 알림을 낸다."""
+    """바뀐 칸이 없는 넣기도 사람이 한 일이다 — 남이 이 시나리오의 일정을 저장해 버리면 다른 편집과
+    같은 알림을 낸다."""
     app, repository = world
-    _setup, pair, draft = _blank_include(app, repository)
-    session = _session(repository)
-    repository.save_equipment(
-        _request(session, equipment=_set(session.equipment, "EQ-01", "담당자", "담당Q"))
-    )
-    clear_equipment_snapshot_cache()
+    setup, pair, draft = _blank_include(app, repository)
+    for scenario, column, value in ((setup, "Qual일정", "2027-02-01"), (None, "담당자", "담당Q")):
+        session = _session(repository, scenario or OPERATIONS)
+        equipment = _set(session.equipment, "EQ-01", column, value)
+        repository.save_equipment(_request(session, scenario or OPERATIONS, equipment=equipment))
+        clear_equipment_snapshot_cache()
 
     answer = _ops(app, pair, draft, {"op": "cell", "id": "s:EQ-01", "col": "담당자", "text": "Z"})
 

@@ -615,11 +615,9 @@ def test_a_pair_switch_over_an_unsaved_draft_is_refused_until_the_edits_are_disc
     assert opened["data"]["notice"] is None and opened["data"]["summary"]["pending"] == 0
 
 
-def test_someone_elses_save_rebuilds_a_downtime_only_draft_with_the_discard_notice(
-    world: Any,
-) -> None:
+def test_someone_elses_common_save_keeps_a_downtime_only_draft_and_says_so(world: Any) -> None:
     """D1 — 같은 쌍(새 세션 기본값)에서 남이 공통 칸을 저장해 저장본이 옮으면 거절하지 않고 새
-    저장본으로 다시 세우되, 비가동 일정만 고친 편집본을 버린 것도 알린다. 남이 일정 칸만 저장하면
+    저장본으로 다시 세우며, 비가동 일정만 고친 편집도 그 위에 남기고 알린다. 남이 일정 칸만 저장하면
     (기본값이 새 리비전으로 옮음) 그 탭은 편집이 선 쌍에 남아 낡은 세션이다(지금 앱 — 6차 반박 B1,
     `test_web_equipment_scenes`)."""
     app, repository = world
@@ -634,13 +632,9 @@ def test_someone_elses_save_rebuilds_a_downtime_only_draft_with_the_discard_noti
     assert status == 200, opened
     data = opened["data"]
     assert data["draft_id"] != draft_id
-    # 버림 알림은 Space 와 한 벌(지금 `discarded_notice`) — 버린 까닭이 된 저장 이름과 버린 편집을
-    # 적는다.
-    assert (
-        data["notice"]
-        and "저장하지 않은 설비 편집(설비 마스터·Space 배치)을 버리고" in data["notice"]
-    )
-    assert data["summary"]["pending"] == 0
+    # 알림은 Space 와 한 벌 — 까닭이 된 저장 이름과 다시 얹은 일정 편집 수를 적는다.
+    assert data["notice"] and "일정 편집 1건은 그 위에 다시 얹었습니다" in data["notice"]
+    assert data["summary"]["pending"] == 1
 
 
 def test_equipment_scenario_tables_size_unset_columns_to_their_text(world: Any) -> None:

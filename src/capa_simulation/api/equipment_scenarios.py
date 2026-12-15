@@ -145,7 +145,8 @@ class EquipmentPairGate:
 
 def _moved_sender(send: Send, pair: tuple[str, str | None] | None) -> Send:
     """응답 머리에 옮긴 쌍을 단다 — 이 요청 탭이 실은 쌍에서 옮겼으면(`pair_move` — 고른 쌍이 지금
-    공통 대장과 합쳐지지 않음) `X-Capa-Eq-Moved` · `X-Capa-Eq-Moved-Note`. 화면이 그 쌍을 든다."""
+    공통 대장과 합쳐지지 않음 · 고치던 일정을 들고 앞당김) `X-Capa-Eq-Moved` ·
+    `X-Capa-Eq-Moved-Note`(앞당긴 때는 없음). 화면이 그 쌍을 든다."""
     if pair is None:
         return send
 
@@ -162,9 +163,15 @@ def _moved_sender(send: Send, pair: tuple[str, str | None] | None) -> Send:
     return sender
 
 
-def open_session(database: str, pair: tuple[str, str | None] | None) -> EquipmentSession:
+def open_session(
+    database: str, pair: tuple[str, str | None] | None, *, advance: bool = True
+) -> EquipmentSession:
     """고른 쌍(없으면 새 세션 기본값)의 설비 세션 — 세션 칸을 읽지도 쓰지도 않는다. 고른
     시나리오가 목록에 없으면(보관 · 영구 삭제) 공식으로 옮겨 연다(`pair_move.leave_missing`).
+
+    이 탭이 그 쌍 위에서 일정을 고치고 있는데 그 뒤로 다른 시나리오의 「함께 넣기」 만 들어왔으면 그
+    시나리오 최신으로 앞당겨 연다(`pair_move.advance` — 편집은 남는다). 껍데기 상태 같은 곁 요청은
+    `advance` 를 끈다.
 
     옛 배포 흔적(경계 뒤 계약 v3 공통)이 옮길 곳(그 시나리오 최신 → 공식)과도 합쳐지지 않으면
     멈추지 않고 공통만 읽어 **일정 없이** 연다(`unmerged` — 지금 `resolve_equipment_session` 의 그
@@ -173,6 +180,7 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
     않아도 일정 없이 엶). 흔적이 없거나 마지막 예외가 합치기 예외가 아니면 그 예외를 낸다(지금 화면
     「준비하지 못했습니다」)."""
     from capa_simulation import equipment_scenario_activation as activation
+    from capa_simulation.api import pair_move
     from capa_simulation.persistence.equipment_cache import (
         latest_equipment_revision_id,
         load_equipment_scenario_catalog,
@@ -186,8 +194,6 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
         scenario = catalog.scenario(selection[0])
         if scenario is None:
             # 남이 그 시나리오를 보관하거나 지웠다 — 공식으로 옮기고 그 탭에 알린다.
-            from capa_simulation.api import pair_move
-
             selection = pair_move.leave_missing(catalog, selection)
         elif selection[1] is None:
             selection = (scenario.equipment_scenario_id, scenario.latest_schedule_revision_id)
@@ -197,7 +203,12 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
         return activation.EquipmentSession(catalog=catalog)
     common_id = latest_equipment_revision_id(database)
     snapshot = None
-    if common_id is not None:
+    advanced = None
+    if common_id is not None and pair is not None:
+        advanced = pair_move.advance(database, catalog, common_id, selection, take=advance)
+    if advanced is not None:
+        selection, snapshot = advanced
+    elif common_id is not None:
         try:
             snapshot = load_merged_equipment_snapshot(database, common_id, selection[1])
         except (EquipmentScenarioIncompatible, KeyError) as error:
@@ -207,8 +218,6 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
             moved = None
             failures: list[Exception] = []
             if pair is not None:
-                from capa_simulation.api import pair_move
-
                 moved = pair_move.resolve(
                     database, catalog, common_id, selection, error, failures=failures
                 )
@@ -231,8 +240,6 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
             selection, snapshot = moved
         else:
             if pair is not None:
-                from capa_simulation.api import pair_move
-
                 # 다시 합쳐진 쌍 — 이 탭이 그 쌍에서 옮긴 기록을 걷는다.
                 pair_move.settled(selection)
     return activation.EquipmentSession(
@@ -548,8 +555,8 @@ def activation_route(request: Request) -> Response:
                 404, "no_revision", "그 리비전을 찾을 수 없습니다 — 목록을 다시 보세요."
             ) from error
         no = snapshot.schedule.revision_no if snapshot.schedule is not None else None
-    # 사람이 다시 고른 쌍 — 이 탭이 그 쌍에서 옮긴 기록으로 다시 옮기지 않는다.
-    pair_move.settled((scenario_id, revision_id))
+    # 사람이 다시 고른 쌍 — 이 탭이 그 쌍에서 옮긴 · 편집을 들고 앞당긴 기록으로 다시 옮기지 않는다.
+    pair_move.settled((scenario_id, revision_id), picked=True)
     title = f"r{no}" if no is not None else ""
     # 알림창은 평문이다 — 이름의 물결표 · 별표를 막은 역빗금을 푼다(지금 알림창도 평문).
     message = plain_text(

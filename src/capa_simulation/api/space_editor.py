@@ -83,6 +83,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.api.equipment_scenario_tools",
     "capa_simulation.api.equipment_scenarios",
     "capa_simulation.api.manual_values",
+    "capa_simulation.api.pair_move",
     "capa_simulation.api.pending_view",
     "capa_simulation.api.shell_status",
     "capa_simulation.api.shortening_view",
@@ -126,6 +127,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.services.equipment_bulk_delete",
     "capa_simulation.services.equipment_contract",
     "capa_simulation.services.equipment_grid",
+    "capa_simulation.services.equipment_schedule_rebase",
     "capa_simulation.services.equipment_units",
     "capa_simulation.services.equipment_validation",
     "capa_simulation.services.fab_layout",
@@ -345,7 +347,7 @@ def parse_day(word: str | None, *, name: str) -> date | None:
 
 
 # --------------------------------------------------------------------------- 세션 없는 설비 세션
-def open_session(database: str) -> EquipmentSession:
+def open_session(database: str, *, advance: bool = True) -> EquipmentSession:
     """요청이 실은 설비 시나리오 쌍(질의 `eq` — `equipment_scenarios.EquipmentPairGate`)의 설비
     세션. 쌍이 없으면 새 세션 기본값(최신 공식 발행 → 공식으로 볼 시나리오 최신 —
     `resolve_equipment_session` 의 선택 없는 갈래와 같은 쌍)이다. 세션 칸을 읽지도 쓰지도 않는다.
@@ -354,7 +356,9 @@ def open_session(database: str) -> EquipmentSession:
     **일정 없이** 연다(`unmerged` — 배치 편집 · 견주기 잠금은 그 세션 표지가 맡는다)."""
     from capa_simulation.api import equipment_scenarios
 
-    return equipment_scenarios.open_session(database, equipment_scenarios.requested_pair())
+    return equipment_scenarios.open_session(
+        database, equipment_scenarios.requested_pair(), advance=advance
+    )
 
 
 # --------------------------------------------------------------------------- 화면 문맥

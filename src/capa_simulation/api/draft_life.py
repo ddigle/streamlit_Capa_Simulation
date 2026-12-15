@@ -277,6 +277,14 @@ def _equipment_work(user: str, tab: str) -> bool:
     return count > 0 or fab
 
 
+def _schedule_work(user: str, tab: str) -> bool:
+    """저장 안 한 **일정** 편집이 있나(일곱 칸 · 비가동 일정 — `space_draft.schedule_edits`)."""
+    from capa_simulation.api import space_draft
+
+    held = space_draft.peek(user, tab)
+    return held is not None and space_draft.schedule_edits(held) > 0
+
+
 def _manual_source(user: str, tab: str) -> Pair | None:
     """저장 안 한 입력 비가동 초안이 선 (설비 시나리오, 일정 리비전). 고친 칸이 없으면 None."""
     from capa_simulation.api.available_equipment_view import manual_draft_source
@@ -481,24 +489,30 @@ def _default_selection() -> Pair | None:
         return None
 
 
-def _follows(pair: Pair, default: Pair | None, *, equipment: bool, manual: bool) -> bool:
+def _follows(
+    pair: Pair, default: Pair | None, *, equipment: bool, manual: bool, schedule: bool
+) -> bool:
     """옮은 기본값에서도 이 탭의 편집이 같은 저장본 위의 고침인가 — 설비 편집(`equipment`)은 일정 쪽
     내용이, 입력 비가동 초안(`manual`)은 그 값이 같으면 그렇다. 그 사이 공식 발행이 다른 쪽만 바꾼
-    것이면 옛 쌍에 묶지 않고 새 기본값을 따라간다. 설비 DB 를 못 열면 아니다."""
+    것이면 옛 쌍에 묶지 않고 새 기본값을 따라간다. 일정 편집(`schedule`)을 든 탭은 그 사이가 다른
+    시나리오의 「함께 넣기」 뿐이어도 따라간다 — 새 기본값 위에 다시 얹는다(`space_draft._rebuild`).
+    설비 DB 를 못 열면 아니다."""
     if default is None or pair[0] != default[0] or pair[1] is None or default[1] is None:
         return False
-    from capa_simulation.api import space_editor
+    from capa_simulation.api import pair_move, space_editor
     from capa_simulation.persistence.equipment_cache import get_equipment_repository
 
     try:
-        repository = get_equipment_repository(str(space_editor.equipment_database()))
+        database = str(space_editor.equipment_database())
+        repository = get_equipment_repository(database)
         found = [repository.schedule_revision_summary(item) for item in (pair[1], default[1])]
+        spread = schedule and pair_move.spread_only(database, pair[1], default[1])
     except Exception:  # noqa: BLE001 — 판정 못 하면 그 편집이 선 쌍으로 읽는다.
         return False
     before, after = found
     if before is None or after is None:
         return False
-    return (not equipment or before.content_id == after.content_id) and (
+    return (not equipment or spread or before.content_id == after.content_id) and (
         not manual or before.manual_hash == after.manual_hash
     )
 
@@ -530,7 +544,9 @@ def _resume_pair(key: Key) -> tuple[Pair | None, bool]:
     if equipment or manual:
         if from_default:
             default = _default_selection()
-            if pair == default or _follows(pair, default, equipment=equipment, manual=manual):
+            if pair == default or _follows(
+                pair, default, equipment=equipment, manual=manual, schedule=_schedule_work(*key)
+            ):
                 return None, False
         return pair, from_default
     with BOOK.lock:
@@ -693,14 +709,15 @@ def rewrite_source(query: bytes, sources: dict[str, str]) -> bytes | None:
 
 
 def _pinned_sender(send: Send, pair: Pair) -> Send:
-    """응답 머리에 쌍 옮김 머리(`X-Capa-Eq-Moved` — 알림 표지 없이)를 단다."""
-    from capa_simulation.api.pair_move import MOVED_HEADER
-
-    value = f"{pair[0]}:{pair[1] or ''}".encode("latin-1")
+    """응답 머리에 쌍 옮김 머리(`X-Capa-Eq-Moved` — 알림 표지 없이)를 단다. 이 요청이 그 쌍에서 더
+    앞당겼으면(`pair_move.advance`) 앞당긴 쌍이다."""
+    from capa_simulation.api import pair_move
 
     async def sender(message: Message) -> None:
         if message["type"] == "http.response.start":
-            headers = [*message.get("headers", []), (MOVED_HEADER, value)]
+            held = pair_move.effective(pair) or pair
+            value = f"{held[0]}:{held[1] or ''}".encode("latin-1")
+            headers = [*message.get("headers", []), (pair_move.MOVED_HEADER, value)]
             message = {**message, "headers": headers}
         await send(message)
 

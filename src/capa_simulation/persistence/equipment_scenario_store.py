@@ -263,6 +263,40 @@ def schedule_revision_rows(
     )
 
 
+def schedule_origins_after(
+    connection: duckdb.DuckDBPyConnection, base_revision_id: str, target_revision_id: str
+) -> tuple[str, ...] | None:
+    """같은 시나리오에서 `base_revision_id` 뒤부터 `target_revision_id` 까지의 일정 리비전 출처(번호
+    차례). 같은 리비전이면 빈 튜플, 둘 가운데 하나가 없거나 시나리오가 다르거나 `target` 이 앞
+    리비전이면 None."""
+    found = _rows(
+        connection,
+        """
+        SELECT b.revision_no AS base_no, t.revision_no AS target_no,
+               b.equipment_scenario_id AS scenario_id
+        FROM equipment_ops.equipment_schedule_revision b
+        JOIN equipment_ops.equipment_schedule_revision t
+          ON t.equipment_scenario_id = b.equipment_scenario_id
+        WHERE b.schedule_revision_id = ? AND t.schedule_revision_id = ?
+          AND b.revision_no <= t.revision_no
+        """,
+        [base_revision_id, target_revision_id],
+    )
+    if not found:
+        return None
+    (span,) = found
+    rows = _rows(
+        connection,
+        """
+        SELECT origin FROM equipment_ops.equipment_schedule_revision
+        WHERE equipment_scenario_id = ? AND revision_no > ? AND revision_no <= ?
+        ORDER BY revision_no
+        """,
+        [span["scenario_id"], span["base_no"], span["target_no"]],
+    )
+    return tuple(str(row["origin"]) for row in rows)
+
+
 def scenario_rows(connection: duckdb.DuckDBPyConnection) -> list[dict[str, object]]:
     """설비 시나리오 목록 — 각 최신(`MAX(revision_no)`)·리비전 수와 함께, `list_order`·이름 차례.
 

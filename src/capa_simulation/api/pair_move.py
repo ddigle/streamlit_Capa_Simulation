@@ -1,4 +1,4 @@
-# Purpose: 탭이 든 설비 쌍을 더 열 수 없으면 옮길 쌍을 정하고 편집본을 버린 뒤 알린다.
+# Purpose: 탭이 든 설비 쌍을 옮길 때(열 수 없음 · 함께 넣기 들어옴)와 옮길 쌍을 정해 알린다.
 
 """고정 쌍 「합칠 수 없음」 옮기기(지금 `equipment_scenario_activation._move_after_incompatible`).
 
@@ -26,6 +26,15 @@
 되살리기 → 다시 불러오기) 거기서 같은 공식 쌍으로 또 옮길 때 화면이 이미 본 id 로 거르면, 화면은 옛
 쌍에 남은 채 서버만 공식을 읽어 그 탭의 저장이 공식에 들어간다. 그래서 그 쌍이 다시 열리면
 (`settled` — 요청이 그 쌍을 열거나 사람이 다시 고름) 옮김 기록도 걷는다.
+
+**편집을 들고 앞당기기**(`advance` — 새 서버만). 쌍이 고정한 리비전 뒤가 다른 시나리오 저장의 「함께
+넣기」(와 입력 비가동 저장)뿐이면 같은 시나리오의 일정을 남이 고친 것이 아니다. 그런데 쌍을 그대로
+두면 낡은 세션이 되어 고치던 일정이 저장에서 막히고 나갈 길이 「변경 버림」 뿐이다. 그래서 그 탭이
+일정 편집을 들었을 때만 쌍을 그 시나리오 최신으로 앞당겨 이 요청을 읽고, 편집본은 버리지 않는다 —
+다음에 여는 길(`space_draft.open_draft`)이 그 편집을 새 저장본 위에 다시 얹고 사건 알림 `EQ-05` 로
+말한다. 옮긴 쌍은 같은 머리로 알리되 알림 표지는 없다. 일정 편집이 없는 탭은 지금처럼 고정한
+리비전에 남고(배지 「최신 rN 있음」), 그 사이 입력 비가동도 저장됐는데 그 값을 적던 탭도 옮기지
+않는다(적던 칸이 버려진다).
 """
 
 from __future__ import annotations
@@ -35,7 +44,7 @@ import threading
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import partial
+from functools import lru_cache, partial
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import quote
 
@@ -58,15 +67,24 @@ DISCARDED_TAIL: Final = " 저장하지 않은 설비 편집은 버렸습니다."
 
 @dataclass(frozen=True)
 class Move:
-    """한 탭의 옮김 — 옛 쌍 → 옮긴 쌍과 그 알림 표지."""
+    """한 탭의 옮김 — 옛 쌍 → 옮긴 쌍과 그 알림 표지. 표지가 비었으면 편집을 들고 앞당긴
+    것이다(`advance`)."""
 
     old: Pair
     new: Pair
     note: dict[str, Any]
 
+    @property
+    def carried(self) -> bool:
+        """편집본을 버리지 않은 옮김인가."""
+        return not self.note
+
     def header_values(self) -> list[tuple[bytes, bytes]]:
         pair = f"{self.new[0]}:{self.new[1] or ''}".encode("latin-1")
-        return [(MOVED_HEADER, pair), (MOVED_NOTE_HEADER, _encoded(self.note))]
+        values = [(MOVED_HEADER, pair)]
+        if self.note:
+            values.append((MOVED_NOTE_HEADER, _encoded(self.note)))
+        return values
 
 
 # 응답 머리 하나의 상한(바이트) — 앞단 프록시의 머리 버퍼(흔히 4 ~ 8KB)를 넘지 않게. 까닭 글(합치지
@@ -120,15 +138,16 @@ def missing_text(pair: Pair | None) -> str | None:
     return str(found.note["full"])
 
 
-def settled(pair: Pair | None) -> None:
+def settled(pair: Pair | None, *, picked: bool = False) -> None:
     """`pair` 가 다시 합쳐졌다 — 이 탭이 그 쌍에서 옮긴 기록이 있으면 걷는다(다시 고른 쌍을 옛
-    옮김으로 막지 않게)."""
+    옮김으로 막지 않게). 편집을 들고 앞당긴 기록은 사람이 그 쌍을 다시 골랐을 때만(`picked`)
+    걷는다 — 옛 쌍은 늘 합쳐진다."""
     if pair is None:
         return
     key = _who()
     with _LOCK:
         found = _MOVES.get(key)
-        if found is not None and found.old == pair:
+        if found is not None and found.old == pair and (picked or not found.carried):
             del _MOVES[key]
 
 
@@ -136,6 +155,78 @@ def effective(pair: Pair | None) -> Pair | None:
     """요청이 실은 쌍 — 이 요청 탭이 그 쌍에서 옮겼으면 옮긴 쌍."""
     found = moved_from(pair)
     return found.new if found is not None else pair
+
+
+# 그 사이에 서도 이 시나리오의 일정을 남이 고친 것이 아닌 리비전 — 다른 시나리오 저장의 「함께
+# 넣기」 와 입력 비가동 저장.
+SPREAD_ORIGINS: Final = frozenset({"propagate", "manual"})
+
+
+@lru_cache(maxsize=256)
+def _origins_after(database: str, base: str, target: str) -> tuple[str, ...] | None:
+    """두 일정 리비전 사이의 출처 — 선 리비전은 바뀌지 않아 한 번만 읽는다."""
+    from capa_simulation.persistence.equipment_cache import get_equipment_repository
+
+    return get_equipment_repository(database).schedule_origins_after(base, target)
+
+
+def spread_only(database: str, base: str | None, target: str | None) -> bool:
+    """`base` 뒤 `target` 까지가 「함께 넣기」 · 입력 비가동 저장뿐인가(같은 리비전이면 참)."""
+    if base is None or target is None:
+        return False
+    if base == target:
+        return True
+    origins = _origins_after(database, base, target)
+    return origins is not None and set(origins) <= SPREAD_ORIGINS
+
+
+def _manual_between(database: str, at: Pair, latest: Pair) -> bool:
+    """두 쌍 사이에 입력 비가동 저장이 있나 — 있으면 그 값을 적던 탭은 옮기지 않는다(옮기면 적던
+    칸이 버려진다)."""
+    if at[1] is None or latest[1] is None:
+        return False
+    return "manual" in (_origins_after(database, at[1], latest[1]) or ())
+
+
+def advance(
+    database: str, catalog: EquipmentScenarioCatalog, common_id: str, pair: Pair, *, take: bool
+) -> tuple[Pair, EquipmentSnapshot] | None:
+    """이 요청 탭의 쌍(`pair`)을 편집을 들고 앞당긴 (쌍, 스냅샷) — 앞당길 것이 없으면 None.
+
+    앞서 앞당긴 옛 쌍을 실은 늦은 요청은 그 옮김을 다시 쓴다. `take` 가 거짓이면(껍데기 상태 같은 곁
+    요청) 새로 앞당기지 않는다 — 화면이 쌍을 바꾸며 표를 다시 지어 치던 칸이 사라지지 않게, 다음
+    조작 때 앞당긴다."""
+    from capa_simulation.api import equipment_scenarios, space_draft
+    from capa_simulation.persistence.equipment_cache import load_merged_equipment_snapshot
+    from capa_simulation.persistence.equipment_repository import EquipmentScenarioIncompatible
+
+    if equipment_scenarios.requested_pair() != pair:
+        return None
+    found = moved_from(pair)
+    at = found.new if found is not None and found.carried else pair
+    scenario = catalog.scenario(at[0])
+    user, tab = _who()
+    target: Pair | None = None
+    if take and scenario is not None and scenario.latest_schedule_revision_id != at[1]:
+        latest = (at[0], scenario.latest_schedule_revision_id)
+        with space_draft.STORE.tab_lock(user, tab):
+            if space_draft.spreads_to(database, user, tab, at, scenario) and not (
+                _manual_between(database, at, latest)
+                and equipment_scenarios.manual_edits(user, tab)
+            ):
+                target = latest
+    chosen = target or at
+    if chosen == pair:
+        return None
+    try:
+        snapshot = load_merged_equipment_snapshot(database, common_id, chosen[1])
+    except (EquipmentScenarioIncompatible, KeyError):
+        return None
+    if target is not None:
+        with _LOCK:
+            _MOVES[(user, tab)] = Move(pair, target, {})
+    equipment_scenarios._CURRENT_PAIR.set(chosen)
+    return chosen, snapshot
 
 
 def move_message(

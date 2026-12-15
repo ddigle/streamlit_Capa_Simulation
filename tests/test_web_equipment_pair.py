@@ -55,7 +55,7 @@ def test_every_equipment_route_opens_the_requested_pair(monkeypatch: pytest.Monk
     편집본)는 모두 `space_editor.open_session` 으로 세션을 연다 — 그 입구가 요청의 쌍을 넘긴다."""
     opened: list[Any] = []
 
-    def fake(database: str, pair: Any) -> str:
+    def fake(database: str, pair: Any, **_options: Any) -> str:
         opened.append((database, pair))
         return "session"
 
@@ -100,7 +100,7 @@ def test_the_header_tail_names_the_requested_pair(monkeypatch: pytest.MonkeyPatc
             }
 
     monkeypatch.setattr(space_editor, "equipment_database", lambda: "eq.duckdb")
-    monkeypatch.setattr(space_editor, "open_session", lambda _database: Session())
+    monkeypatch.setattr(space_editor, "open_session", lambda _database, **_options: Session())
     assert shell_status.equipment_suffix() == "설비 시나리오 · 운영 일정 · r3 · 공식 v3"
 
 
@@ -123,7 +123,7 @@ def test_the_condition_row_names_the_requested_pair(monkeypatch: pytest.MonkeyPa
         layout_differs=False,
     )
     monkeypatch.setattr(space_editor, "equipment_database", lambda: "eq.duckdb")
-    monkeypatch.setattr(space_editor, "open_session", lambda _database: session)
+    monkeypatch.setattr(space_editor, "open_session", lambda _database, **_options: session)
     row = shell_status.equipment_row()
     assert row is not None
     assert (row["slug"], row["name"]) == ("equipment", "설비 시나리오")

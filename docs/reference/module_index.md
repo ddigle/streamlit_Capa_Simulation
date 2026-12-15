@@ -476,6 +476,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/services/equipment_samples.py`
 - `src/capa_simulation/services/equipment_scenario.py`
 - `src/capa_simulation/services/equipment_scenario_compare.py`
+- `src/capa_simulation/services/equipment_schedule_rebase.py`
 - `src/capa_simulation/services/equipment_units.py`
 - `src/capa_simulation/services/equipment_validation.py`
 - `src/capa_simulation/services/excel_csv.py`
