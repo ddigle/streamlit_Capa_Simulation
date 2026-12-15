@@ -21,7 +21,8 @@
 — 카드로 그 공정만 고른 때와 같은 키라, 고르지 않은 공정의 오류가 표를 막지 않는다). 카드 값 ·
 공용 기본값 배지 · 프리셋 · 양식 · 로직 분석 · 빈칸 알림(ST-17)에는 닿지 않는다. 카드가 고르지
 않은 공정은 걸리지 않고 「이 화면에 없음」 이다. 사이드바 「공정」 줄은 지금 앱에 짝이 없어 지문
-덩이가 아니라 `view.process` 에 싣고, 본문이 멈춘 회차에는 잠긴다.
+덩이가 아니라 `view.process` 에 싣는다 — 주차 표가 선 회차에만 세우고(로직 분석 · 저장된 가용대수
+없음은 이 값이 결과를 바꾸지 않는다), 본문이 멈춘 회차에는 잠긴 줄이다.
 
 **쓰기.** 붙여넣기 적용 · 입력 초기화는 등급 `target.availability`(관리자부터)를 서버가 먼저 보고,
 저장소 벽(`@audited` 바닥 동작)이 한 번 더 본다. 두 번 누름 막이(지금 세대 칸)는 요청마다 멱등
@@ -935,23 +936,27 @@ def source_token(opened: Opened) -> str:
 
 
 def shared_process_view(
-    opened: Opened, params: Params, stop: Mapping[str, Any] | None
+    opened: Opened, params: Params, kind: str, stop: Mapping[str, Any] | None
 ) -> dict[str, Any]:
-    """사이드바 「공정」 줄(공용 공정 — 여러 개 따라감)과 그 판 글. 본문이 멈춘 회차(`stop` — 오류
-    덩이)는 공정 선택지가 있어도 잠긴 줄이다."""
+    """사이드바 「공정」 줄(공용 공정 — 여러 개 따라감)과 그 판 글. 본문(`kind`)이 주차 표가 아닌
+    회차는 줄이 없다(`row` None). 본문이 멈춘 회차(`stop` — 오류 덩이)는 공정 선택지가 있어도 잠긴
+    줄이다. `options` 는 머리 칩 · 화면 탭 표지가 읽는 선택지라 줄이 없는 회차에도 싣는다(표지는
+    화면 단위다)."""
     from capa_simulation.api.shared_process_row import picker_texts, process_row
 
     if stop is not None:
         return stopped_process_view(stop["message"])
     choices = card_processes(opened)
-    row = process_row(
-        choices,
-        opened.labels.unique_format_func(choices) if choices else str,
-        screen=TITLE,
-        shared=params.shared,
-        origin=params.origin,
-    )
-    return {"row": row, "picker": picker_texts()}
+    row = None
+    if kind == "weekly":
+        row = process_row(
+            choices,
+            opened.labels.unique_format_func(choices) if choices else str,
+            screen=TITLE,
+            shared=params.shared,
+            origin=params.origin,
+        )
+    return {"row": row, "options": choices, "picker": picker_texts()}
 
 
 def stopped_process_view(message: str) -> dict[str, Any]:
@@ -960,7 +965,7 @@ def stopped_process_view(message: str) -> dict[str, Any]:
     from capa_simulation.page_bootstrap import stopped_field_value
 
     row = process_row((), screen=TITLE, stopped=stopped_field_value(message))
-    return {"row": row, "picker": picker_texts()}
+    return {"row": row, "options": [], "picker": picker_texts()}
 
 
 def compute_view(
@@ -970,7 +975,8 @@ def compute_view(
     opened = open_view(source, selected, params)
     blocks, view = _screen(opened, params)
     # 「공정」 줄은 본문이 정해진 뒤 정한다 — 주차 계산은 공정 선택지가 선 뒤에도 멈출 수 있다.
-    view["process"] = shared_process_view(opened, params, blocks.get(f"{VIEW}/error"))
+    stop = blocks.get(f"{VIEW}/error")
+    view["process"] = shared_process_view(opened, params, view["body"]["kind"], stop)
     return blocks, view
 
 

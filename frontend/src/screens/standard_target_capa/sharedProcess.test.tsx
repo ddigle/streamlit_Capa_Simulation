@@ -1,4 +1,4 @@
-// Purpose: 시험 — 표준 목표가 공용 공정을 주차 표 · CSV 질의에만 싣고 카드 「공정 필터」 · 리비전 저장 · 양식 · 붙여넣기에는 넣지 않는 것, 사이드바 「공정」 줄 · 표지 · 판의 보냄.
+// Purpose: 시험 — 표준 목표가 공용 공정을 주차 표 · CSV 질의에만 싣고 카드 「공정 필터」 · 리비전 저장 · 양식 · 붙여넣기에는 넣지 않는 것, 사이드바 「공정」 줄(주차 표가 선 회차에만) · 표지 · 판의 보냄.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,13 +15,29 @@ const OPTIONS = ['Saw', 'DA', 'Mold']
 const PICKER = { title: '공정', icon: 'filter_alt', search: '찾기', search_label: '공정 찾기', all: '전체', apply: '적용', none: '없음', count: '선택 {n} / {total}' }
 const SOURCE = { revision: 'r1', period: [202611, 202712] as const }
 
+const TABLE = {
+  columns: [{ name: '공정', label: '공정' }],
+  widths: [120],
+  weeks: [{ name: '2026-W45', label: '26-W45' }],
+  rows: [{ cells: ['Saw'], values: ['360'], group: 0, boundary: null }],
+  page: null,
+}
+const BODIES: Record<string, Record<string, unknown>> = {
+  '대당 일 Capa': { kind: 'weekly', heading: '주차별 대당 일 Capa', csv: { name: 'x.csv' }, missing: null, table: TABLE },
+  가용대수: { kind: 'empty', heading: '주차별 가용대수', line: '저장된 주차별 가용대수가 없습니다.' },
+  '로직 분석': { kind: 'logic', heading: '로직 분석' },
+}
+
 function viewOf(url: string): Record<string, unknown> {
   const query = new URL(url, 'http://x').searchParams
-  const held = query.getAll('process').filter((value) => OPTIONS.includes(value))
   const picked = JSON.parse(query.get('processes') ?? '[]') as string[]
+  const metric = query.get('metric') ?? '대당 일 Capa'
+  // 공용 공정 줄의 선택지는 카드가 고른 공정(비면 전체)이고, 줄은 주차 표가 선 회차에만 선다(서버 shared_process_view).
+  const card = picked.length ? OPTIONS.filter((value) => picked.includes(value)) : OPTIONS
+  const held = card.filter((value) => query.getAll('process').includes(value))
   return {
-    body: { kind: 'empty', heading: '주차별', line: '없음' },
-    texts: {},
+    body: BODIES[metric],
+    texts: { csv: 'CSV 내려받기' },
     card: { label: '표준 목표 조건', icon: 'tune' },
     dates: { label: '조회일', start: '2026-11-01', end: '2027-12-31', min: '2026-11-01', max: '2027-12-31' },
     filter: {
@@ -37,22 +53,26 @@ function viewOf(url: string): Record<string, unknown> {
       restore: '복원',
       clear: '선택 해제',
     },
-    output: { label: '표시 항목', options: ['가용대수'], value: '가용대수', help: '' },
+    output: { label: '표시 항목', options: Object.keys(BODIES), value: metric, help: '' },
     detail: { label: '상세', value: false, shown: true },
     level: { label: '수준', options: [], value: '제품정보', shown: false },
     process: {
-      row: {
-        slug: 'process',
-        name: '공정',
-        screen: '표준 목표',
-        status: null,
-        value: held.length ? held.join(' · ') : '전체 3공정',
-        pending: false,
-        disabled: false,
-        options: OPTIONS,
-        texts: OPTIONS,
-        selected: held,
-      },
+      row:
+        metric === '대당 일 Capa'
+          ? {
+              slug: 'process',
+              name: '공정',
+              screen: '표준 목표',
+              status: null,
+              value: held.length ? held.join(' · ') : `전체 ${card.length}공정`,
+              pending: false,
+              disabled: false,
+              options: card,
+              texts: card,
+              selected: held,
+            }
+          : null,
+      options: card,
       picker: PICKER,
     },
   }
@@ -137,6 +157,22 @@ describe('표준 목표 — 공용 공정은 주차 표 · CSV 만 좁힌다', (
     expect(markOf(sharedProcessStore.getState(), SCREEN)).toMatchObject({ on: true, inside: ['Mold'], missing: ['PMC'] })
   })
 
+  it('이 값이 결과를 바꾸지 않는 본문(로직 분석 · 가용대수 없음)에는 「공정」 줄을 세우지 않는다 — 선택지는 그대로 적어 바깥 틀 표지는 화면 단위다', async () => {
+    act(() => sharedProcessStore.getState().set(['Mold'], 'HOME'))
+    const shown = await mount()
+    const slugs = () => appStore.getState().screenConditions[SCREEN]?.conditions.rows.map((row) => row.slug)
+    expect(slugs()).toEqual(['period', 'process'])
+    for (const metric of ['로직 분석', '가용대수']) {
+      fireEvent.click(shown.getByRole('button', { name: metric }))
+      await waitFor(() => expect(slugs()).toEqual(['period']))
+      act(() => pressField())
+      expect(shown.container.querySelector('dialog.calc-picker')).toBeNull()
+      expect(sharedProcessStore.getState().drawn['표준 목표']?.options).toEqual(OPTIONS)
+      fireEvent.click(shown.getByRole('button', { name: '대당 일 Capa' }))
+      await waitFor(() => expect(slugs()).toEqual(['period', 'process']))
+    }
+  })
+
   it('판 「적용」 은 다른 화면으로도 보내고 카드 값은 건드리지 않는다 — 이 화면에 없는 공정은 남는다', async () => {
     act(() => sharedProcessStore.getState().set(['PMC'], 'HOME'))
     const shown = await mount()
@@ -173,7 +209,7 @@ describe('멈춘 회차', () => {
     const before = globalThis.fetch
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       const body = (await (await before(input)).json()) as { data: { view: Record<string, unknown> } }
-      const view = { body: { kind: 'error' }, process: { row: { slug: 'process', name: '공정', status: null, value: '계산 멈춤', pending: false, disabled: true, options: [], texts: [], selected: [] }, picker: PICKER } }
+      const view = { body: { kind: 'error' }, process: { row: { slug: 'process', name: '공정', status: null, value: '계산 멈춤', pending: false, disabled: true, options: [], texts: [], selected: [] }, options: [], picker: PICKER } }
       return new Response(JSON.stringify({ ...body, data: { ...body.data, view } }), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' } })
     })
     const shown = await mount()

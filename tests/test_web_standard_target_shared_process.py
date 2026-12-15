@@ -8,6 +8,8 @@
   그대로다.
 - 사이드바 「공정」 줄의 선택지는 카드가 고른 공정이다. 카드 밖 공용 공정은 걸리지 않고 「이 화면에
   없음」 이다.
+- 줄은 주차 표가 선 회차에만 선다 — 로직 분석 · 저장된 가용대수 없음에는 이 값이 결과를 바꾸지 않아
+  세우지 않는다.
 - 계산이 멈춘 회차의 줄은 잠긴다 — 공정 선택지 앞에서 멈추든 주차 계산에서 멈추든 같다.
 - 고르지 않은 공정의 오류는 공용 공정으로 좁힌 표 · CSV 를 막지 않는다(카드로 그 공정만 고른 때와
   같다).
@@ -114,6 +116,19 @@ def test_the_paste_template_and_the_logic_analysis_keep_the_card_pick(host: Any)
     _status, before = _json(host, f"{BASE}?{logic}&{card}")
     _status, after = _json(host, f"{BASE}?{logic}&{card}&{shared}")
     assert after["data"]["view"]["body"] == before["data"]["view"]["body"]
+
+
+def test_the_row_stands_only_with_the_weekly_table(host: Any) -> None:
+    """이 값이 결과를 바꾸지 않는 본문에는 조건 줄을 세우지 않는다 — 머리 칩 · 탭 표지가 읽는
+    선택지는 화면 단위라 그대로 싣는다."""
+    drawn = _processes(_csv(host))
+    asked = f"{_card(drawn[:2])}&process={quote(drawn[0])}&origin=HOME"
+    for metric, kind in (("로직 분석", "logic"), ("가용대수", "empty"), ("대당 일 Capa", "weekly")):
+        _status, body = _json(host, f"{BASE}?metric={quote(metric)}&{asked}")
+        shown = body["data"]["view"]
+        assert shown["body"]["kind"] == kind
+        assert (shown["process"]["row"] is not None) == (kind == "weekly"), metric
+        assert shown["process"]["options"] == drawn[:2]
 
 
 def test_a_stop_before_the_choices_locks_the_row(

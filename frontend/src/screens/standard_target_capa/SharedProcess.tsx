@@ -12,9 +12,11 @@ import { SCREEN, type SharedAsk } from './api.ts'
 /** 공용 공정 칸의 이 화면 이름(선언 한 곳 — FOLLOWERS). */
 export const SHARED_NAME = FOLLOWERS[SCREEN]?.name ?? '표준 목표'
 
-/** 서버 `view.process` — 사이드바 줄과 판 글. 멈춘 회차의 줄은 잠긴 채 선택지가 없다. */
+/** 서버 `view.process` — 사이드바 줄 · 바깥 틀 표지가 읽는 선택지 · 판 글. 줄은 주차 표가 선 회차에만 서고(로직 분석 · 가용대수 없음은 null), 멈춘
+ *  회차의 줄은 잠긴 채 선택지가 없다. */
 export type ProcessView = {
-  row: ConditionRow & { options: string[]; texts: string[]; selected: string[] }
+  row: (ConditionRow & { options: string[]; texts: string[]; selected: string[] }) | null
+  options: string[]
   picker: PickerTexts
 }
 
@@ -30,7 +32,7 @@ export function noteProcessRow(conditions: ShellConditions | undefined, process:
   if (!conditions) return
   const row = process?.row
   appStore.getState().noteConditions(SCREEN, row ? { ...conditions, rows: [...conditions.rows, row], items: [...conditions.items, row.name, row.value] } : conditions)
-  if (row?.options.length) sharedProcessStore.getState().noteDrawn(SHARED_NAME, 'multi', row.options)
+  if (process?.options.length) sharedProcessStore.getState().noteDrawn(SHARED_NAME, 'multi', process.options)
 }
 
 /** 사이드바 「공정」 칸(껍데기가 그린 단추)을 누르면 뜨는 판 — 이 화면이 보일 때만(숨으면 <Activity> 가 effect 를 걷는다). */
