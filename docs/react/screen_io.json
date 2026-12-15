@@ -10728,6 +10728,12 @@
     {
      "layer": "서비스",
      "module": "services.shortening_progress_reasons",
+     "function": "snapshot_lineage",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.shortening_progress_reasons",
      "function": "snapshot_weeks",
      "sites": 2
     },
@@ -17128,6 +17134,12 @@
      "layer": "서비스",
      "module": "services.shortening_progress_reasons",
      "function": "snapshot_draft",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.shortening_progress_reasons",
+     "function": "snapshot_lineage",
      "sites": 1
     },
     {
