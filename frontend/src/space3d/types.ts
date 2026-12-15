@@ -3,6 +3,8 @@
 // x 는 오른쪽 · y 는 아래쪽이다. 3D 로는 X = x, Z = y, Y 가 위다. 방향 yaw 는 도면에서 앞 방향이 (cos yaw, sin yaw) 인 각도
 // (0 = 오른쪽, π/2 = 아래쪽)이고 pitch 는 위로 들수록 양수다.
 import type { EditorData } from '../space/bridge.ts'
+import type { LiveMark } from '../space/live.ts'
+import type { PaintKey, UnitMark, UnitSign } from './unitPaint.ts'
 
 export type Vec2 = { x: number; y: number }
 
@@ -23,9 +25,19 @@ export type UnitBox = {
   label: string
   rect: Rect
   height: number
-  /** 지금 색 기준의 채움 · 글자 색(층 보기 data 그대로). */
+  /** 지금 칠할 면 · 글자 색 — 테마까지 푼 hex 라 빈 글이 없다(차례는 unitPaint.ts). */
   fill: string
   ink: string
+  /** 면 색의 뜻 — 시험 · 탐침 · 범례 이름이 쓴다(그림은 fill · ink 를 쓴다). */
+  paint: PaintKey
+  /** 흐림 — 필요 단축에서 단축 없는 호기. */
+  dim: boolean
+  /** 덧표시(정해진 차례, 참인 것만) — 지연 · 보관은 면 색이 이미 말해도 싣는다(기준일을 고정한 동안 글로만 남는다). */
+  marks: readonly UnitMark[]
+  /** 표지 글 — 판정의 짧은 글, 없으면 단축 배지 윗줄. 없으면 null. */
+  sign: UnitSign | null
+  /** 설비 상태 · 효율 차이의 판정과 그 원천 표지 낱말(실제 원천이면 빈 글). 판정이 없으면 null. */
+  live: (LiveMark & { mark: string }) | null
   stage: string
   detail: string
   storage: boolean
@@ -33,10 +45,12 @@ export type UnitBox = {
   pre: boolean
   /** 반출/이설 날이 정해졌고 아직 그날 전. */
   exitPlan: boolean
-  /** 범례에서 같은 채움의 이름(「지연 1대」 → 「지연」), 없으면 null. */
+  /** 판정 이름 → 범례에서 같은 채움의 이름(「그룹 A 2대」 → 「그룹 A」) → 지연 · 보관, 없으면 null. */
   legend: string | null
   /** 데이터 창 줄 — 차례 고정(호기 정보 창 칸 · 지연 · 비가동). */
   facts: readonly Fact[]
+  /** 데이터 창 맨 앞 줄 — 판정의 줄, 또는 필요 단축 한 줄. */
+  lead: readonly Fact[]
 }
 
 /** 벽 한 토막(가운데 선 a → b). */
@@ -98,8 +112,8 @@ export type FloorScene = {
 /** 층 목록 한 줄(창구 meta.floors 와 같은 꼴). */
 export type FloorRef = { label: string; param: string; inactive: boolean }
 
-/** 장면을 짓는 재료 — 층 보기 data(편집기 data 그대로)와 층 목록. */
-export type FloorInput = { data: EditorData; floors: readonly FloorRef[] }
+/** 장면을 짓는 재료 — 층 보기 data(편집기 data 그대로)와 층 목록, 설비 색을 풀 테마(없으면 밝음). */
+export type FloorInput = { data: EditorData; floors: readonly FloorRef[]; theme?: ViewerTheme }
 
 export type ViewMode = 'walk' | 'orbit'
 

@@ -22,7 +22,8 @@
 // 단계 · 테 이름 · 거리(걷기만)를, 순회를 옮기면 차례와 그 설비를(멈춘 뒤 거듭 읽지 않음), 새 답으로 기준일이 바뀌면 그 날을, 찾은 설비가 없게 되면 그
 // 글을 쓴다.
 // 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-orbit · data-glide · data-drag · data-ready · data-portals · data-rings ·
-// data-units · data-info · data-map · data-asof(보이는 날) · data-asof-wait(고른 날의 답을 기다림) · data-tour(「2/5」) · data-tour-id(지금 차례 설비), 읽기 구역
+// data-units · data-paints(면 색의 뜻마다 설비 수 · 흐린 수) · data-unit-marks(덧표시마다 설비 수) · data-signs(표지 글이 선 설비 수) · data-live(설비 상태 · 효율 차이의 종류) ·
+// data-info · data-map · data-asof(보이는 날) · data-asof-wait(고른 날의 답을 기다림) · data-tour(「2/5」) · data-tour-id(지금 차례 설비), 읽기 구역
 // capa-space3d-said, 그 칸에 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick · tour — ids 빈 배열이면 끝냄 · look · fit · pan), 찾기 칸 · 목록
 // data-testid(capa-space3d-find · capa-space3d-find-list), 큰 지도 도면 data-active(짚은 설비) · data-marks(테두리 친 후보 수) · data-tour(「1:id,2:id」) ·
 // data-tour-at(지금 차례) · data-tour-dots(찍은 번호).
@@ -38,6 +39,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { EditorData } from '../space/bridge.ts'
+import { readLegend, readLiveHead } from '../space/live.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { Segmented, StButton } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
@@ -48,10 +50,12 @@ import { FADE_MS, ORBIT_GLIDE_MS } from './dims.ts'
 import { frontOfUnit, mapPickPose, nearestFree, type MapHit } from './mapPick.ts'
 import { BigMap, Minimap, PRESS_SLOP_PX } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
+import { LegendRow } from './LegendRow.tsx'
 import { arrivalPose, buildScene, sameFloor, unitRing } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { makeTour, presentIds, tourMarks, tourStep, tourView, type Tour } from './tour.ts'
 import { TourBar } from './TourBar.tsx'
+import { markTally, paintTally } from './unitPaint.ts'
 import {
   Space3DUnavailable,
   type FloorRef,
@@ -163,8 +167,12 @@ type Room = { w: number; h: number; top: number; bottom: number }
 
 export default function Space3DView(props: Space3DViewProps) {
   const { data, floors, theme } = props
-  // 장면은 data 가 바뀔 때마다 한 번 — 같은 epoch 로 색 기준 · 기준일만 바뀐 답도 새 색을 받는다.
-  const scene = useMemo(() => buildScene({ data, floors }), [data, floors])
+  // 장면은 data 가 바뀔 때마다 한 번 — 같은 epoch 로 색 기준 · 기준일만 바뀐 답도 새 색을 받는다. 설비 색은 테마까지 풀어 싣는다.
+  const scene = useMemo(() => buildScene({ data, floors, theme }), [data, floors, theme])
+  // 기준일을 고정하는 색 기준(필요 단축 · 설비 상태 · 효율 차이)에서만 발치에 범례 줄이 선다.
+  const pinned = typeof data['asOfPinned'] === 'string' && data['asOfPinned'] !== ''
+  const legend = useMemo(() => readLegend(data['legend']), [data])
+  const liveHead = useMemo(() => readLiveHead(data['live']), [data])
   // 테가 선 설비 수 「반입 전,반출/이설 예정」(탐침 갈고리).
   const ringCount = useMemo(() => {
     const rings = scene.units.map(unitRing)
@@ -1243,6 +1251,10 @@ export default function Space3DView(props: Space3DViewProps) {
       data-portals={scene.portals.length}
       data-rings={ringCount}
       data-units={scene.units.length}
+      data-paints={paintTally(scene)}
+      data-unit-marks={markTally(scene)}
+      data-signs={scene.units.filter(({ sign }) => sign).length}
+      data-live={liveHead?.kind}
       data-asof={shownDay}
       data-asof-wait={waitingDay ? '1' : undefined}
       data-map={mapOpen ? '1' : undefined}
@@ -1369,6 +1381,7 @@ export default function Space3DView(props: Space3DViewProps) {
           boxRef.current?.focus({ preventScroll: true })
         }}
       >
+        {pinned ? <LegendRow entries={legend} live={liveHead} /> : null}
         {view ? <TourBar view={view} onStep={stepTour} onEnd={endTour} /> : null}
         <div className="capa-space3d-foot-row">
           {days ? (

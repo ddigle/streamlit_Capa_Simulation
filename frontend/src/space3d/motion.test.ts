@@ -27,7 +27,7 @@ const FRAME = 1 / 60
 
 function unit(id: string, rect: Rect, height = 2.4): UnitBox {
   const tokens = TOKENS.palettes.light
-  return { id, label: `SAMPLE-${id}`, rect, height, fill: tokens.SPACE_UNIT_DEFAULT_FILL, ink: tokens.SPACE_UNIT_DEFAULT_INK, stage: '가용', detail: 'DEMO-공정', storage: false, pre: false, exitPlan: false, legend: null, facts: [] }
+  return { id, label: `SAMPLE-${id}`, rect, height, fill: tokens.SPACE_UNIT_DEFAULT_FILL, ink: tokens.SPACE_UNIT_DEFAULT_INK, paint: 'default', dim: false, marks: [], sign: null, live: null, stage: '가용', detail: 'DEMO-공정', storage: false, pre: false, exitPlan: false, legend: null, facts: [], lead: [] }
 }
 
 function wall(a: [number, number], b: [number, number], height = 4.2, thickness = 0.3): WallSeg {

@@ -7,7 +7,7 @@ export const SPACE3D_CODES = { portal: 'SP3D-PORTAL', off: 'SP3D-OFF', stand: 'S
 export const SPACE3D_TEXT = {
   /** 사이드바 「Space 도면」 상자의 켜기. */
   toggle: '3D 보기',
-  toggleHelp: '층 도면을 3D 로 세워 걸어 다니며 봅니다. 벽 · 천장 높이와 설비 높이는 임의 값입니다.',
+  toggleHelp: '층 도면을 3D 로 세워 걸어 다니며 봅니다. 벽 · 천장 높이와 설비 높이는 임의 값입니다. 도면에서 고른 설비 앞에서 시작하고, 끄면 보던 설비를 도면에서 고릅니다.',
   lockFab: '층 도면에서 씁니다.',
   lockEdit: '배치 편집 중에는 쓰지 않습니다.',
   /** 3D 칸이 서는 동안 잠그는 도면 전용 토글(공식과 견주기 · 반입 일정)의 까닭. */
@@ -96,4 +96,6 @@ export const SPACE3D_TEXT = {
   /** 화면 읽기 — 기준일이 바뀐 때 · 순회를 옮긴 때. */
   saidDay: (day: string) => `기준일 ${day}`,
   saidTour: (index: number, count: number, name: string, words: readonly string[]) => [`순회 ${index} / ${count}`, name, ...words].join(' · '),
+  /** 덧표시 낱말 — 도면 풍선과 같은 낱말 · 차례(UI-CON-02). */
+  mark: { stopped: '정지 중', delay: '지연', storage: '보관', offline: '운영 비가동', flag: '미확인(오늘 기준)' },
 } as const
