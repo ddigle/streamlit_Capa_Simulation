@@ -1019,16 +1019,8 @@
     background: #121313;
   }
 
-  /* dusk — 저녁 바다 지평선 영상. 위아래 검은 띠(장면이 그린다 — 높이 `--bar`)를 두른 극장 자막: 타이틀은 지평선 위
-     가운데, 단계와 단추는 지평선 아래 가운데, 단추 줄은 아래 띠 안. 지평선과 걷는 사람이 그 사이에 늘 보인다. */
-  .stage.film-on[data-look="dusk"] {
-    --bar: clamp(40px, 7vh, 84px);
-  }
-
-  .stage.film-on[data-look="dusk"] .entry {
-    padding-bottom: calc(var(--bar) + clamp(16px, 3vh, 32px));
-  }
-
+  /* dusk — 저녁 바다 지평선 영상. 화면을 가득 채운 영상 가운데에 선다: 타이틀은 지평선 위, 단계와 단추는 지평선 아래.
+     지평선과 걷는 사람이 그 사이에 늘 보인다. 영상 단추 줄은 밤 능선처럼 오른쪽 위, 심볼과 같은 줄이다. */
   .stage.film-on[data-look="dusk"] .main {
     align-self: stretch;
     justify-self: center;
@@ -1077,22 +1069,8 @@
   }
 
   .stage.film-on[data-look="dusk"] .film {
-    bottom: calc((var(--bar) - 34px) / 2);
-    gap: 2px;
-  }
-
-  .stage.film-on[data-look="dusk"] .film-btn {
-    border-color: transparent;
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    color: rgb(255 255 255 / 72%);
-  }
-
-  .stage.film-on[data-look="dusk"] .film-btn:hover {
-    border-color: transparent;
-    background: rgb(255 255 255 / 10%);
-    color: #fff;
+    top: clamp(18px, 3vw, 36px);
+    bottom: auto;
   }
 
   .stage.film-on[data-look="dusk"] .film-dots i {
