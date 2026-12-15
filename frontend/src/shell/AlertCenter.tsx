@@ -14,17 +14,13 @@ import {
   type AlarmFilter,
   type AlarmRow,
 } from '../state/alerts.ts'
+import { csvField } from '../text/excelCsv.ts'
 import { fill } from './PageTabs.tsx'
 
 /** 알림에 딸린 표의 CSV — 머리 줄 + 행(원본 값). 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 감싼다(지금 alert_center `tableCsv` — BOM 은
- *  내려받을 때 붙인다). */
+ *  내려받을 때 붙인다). 글 칸의 수식 꼴은 앞에 `'`(text/excelCsv — 내려받는 CSV 의 Excel 지킴). */
 export function tableCsv(table: AlertTable): string {
-  const cell = (value: unknown) => {
-    if (value === null || value === undefined) return ''
-    const text = String(value)
-    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-  }
-  return [table.columns, ...table.rows].map((row) => row.map(cell).join(',')).join('\r\n')
+  return [table.columns, ...table.rows].map((row) => row.map(csvField).join(',')).join('\r\n')
 }
 
 /** 표 칸에 보일 글 — 화면 표시명(`shown`)이 있으면 그것, 수는 끝자리를 넷까지만(지금 `tableCell`). */

@@ -55,13 +55,10 @@ from capa_simulation.services.equipment_validation import (
     prepare_equipment_baseline,
     prepare_equipment_master,
 )
+from capa_simulation.services.excel_csv import excel_csv_bytes, restore_csv_frame
 from capa_simulation.services.floor_layout_profile import FloorCanvasMap
 from capa_simulation.services.frame_contracts import require_columns, scalar_match_key
 from capa_simulation.services.korean_particle import with_direction_particle, with_topic_particle
-from capa_simulation.services.reference_csv import (
-    guard_excel_text,
-    strip_excel_text_guard,
-)
 
 SAMPLE_EQUIPMENT_ID = "SAM01"
 SAMPLE_EQUIPMENT_MANAGER = "홍길동"
@@ -268,13 +265,12 @@ def _export_csv_bytes(
     - 날짜는 `YYYY-MM-DD` 다. 준비된 프레임의 날짜 컬럼은 `datetime64` 라 그냥 두면
       `2026-09-01 00:00:00` 처럼 시각까지 붙어 나갈 수 있다.
     - 빈 프레임은 헤더 한 줄만 나간다. 그 파일을 그대로 붙여넣으면 0행으로 읽힌다.
-    - 식별 컬럼의 값 중 Excel 이 바꿔 놓을 것만 `="…"` 로 묶는다. 읽는 쪽(`_select_columns`·
-      `_select_update_columns`)이 그 껍데기를 벗기므로 고치지 않고 그대로 되돌려도 통과한다.
+    - 식별 컬럼의 값 중 Excel 이 바꿔 놓을 것은 `="…"` 로 묶고, 그 밖의 글 칸(메모 · 비고 …)은 수식
+      꼴만 앞에 `'` 를 붙인다(`excel_csv`). 읽는 두 입구(`_read_csv_frame` · 붙여넣기
+      `parse_clipboard_table`)가 그 지킴을 한 겹 벗기므로 고치지 않고 그대로 되돌려도 통과한다.
     """
-    exported = frame.reindex(columns=list(columns)).copy()
-    for column in guarded_columns:
-        exported[column] = exported[column].map(guard_excel_text)
-    return exported.to_csv(index=False, date_format="%Y-%m-%d").encode("utf-8-sig")
+    exported = frame.reindex(columns=list(columns))
+    return excel_csv_bytes(exported, key_columns=guarded_columns, date_format="%Y-%m-%d")
 
 
 def read_baseline_csv(payload: bytes) -> pd.DataFrame:
@@ -684,7 +680,8 @@ def _read_csv_frame(payload: bytes, label: str) -> pd.DataFrame:
     else:
         raise ValueError(f"{label} CSV 인코딩은 UTF-8 또는 CP949여야 합니다.") from last_error
     _reject_duplicate_csv_headers(frame, label)
-    return drop_empty_unnamed_columns(frame)
+    # 내보내기가 씌운 Excel 지킴을 붙여넣기 입구(`parse_clipboard_table`)처럼 여기서 한 겹 벗긴다.
+    return restore_csv_frame(drop_empty_unnamed_columns(frame))
 
 
 # pandas 가 겹친 머리글의 둘째부터 붙이는 이름(「담당자」 → 「담당자.1」).
@@ -717,12 +714,10 @@ def _select_columns(frame: pd.DataFrame, headers: _TableHeaders) -> pd.DataFrame
     label, columns = headers.label, headers.columns
     frame, _ = rename_legacy_headers(frame, columns, headers.aliases, label)
     require_columns(frame, columns, label)
-    selected = frame.loc[:, columns].copy()
-    # 내보내기가 식별 컬럼에 씌운 `="…"` 껍데기를 벗긴다. Excel 을 거친 값은 이미 벗겨져
-    # 오고, 고치지 않고 그대로 되돌린 파일만 껍데기를 달고 온다 — 어느 쪽이든 같은 값이다.
-    for column in columns:
-        selected[column] = selected[column].map(strip_excel_text_guard)
-    return selected
+    # 내보내기가 씌운 Excel 지킴(`="…"` · `'` 접두)은 두 입구(`_read_csv_frame` ·
+    # `parse_clipboard_table`)가 이미 한 겹 벗겼다 — Excel 을 거친 값은 벗겨진 채 오고, 고치지 않고
+    # 그대로 되돌린 파일만 지킴을 달고 온다. 여기서 또 벗기지 않는다(`excel_csv`).
+    return frame.loc[:, columns].copy()
 
 
 def _reject_lookalike_headers(
@@ -811,10 +806,7 @@ def _select_update_columns(
             f"{label} 붙여넣기에 {EQUIPMENT_ID_COLUMN} 말고 바꿀 열이 없습니다 — "
             f"{EQUIPMENT_ID_COLUMN}과 함께 바꿀 열을 머리글째 붙여넣으세요."
         )
-    selected = frame.loc[:, present].copy()
-    for column in present:
-        selected[column] = selected[column].map(strip_excel_text_guard)
-    return selected
+    return frame.loc[:, present].copy()
 
 
 # 머리글이 비었지만 값이 있는 열의 이름(`drop_empty_unnamed_columns` 가 붙인다).
@@ -1028,4 +1020,4 @@ def _format_value(value: object) -> str:
 
 
 def _to_csv_bytes(frame: pd.DataFrame) -> bytes:
-    return frame.to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(frame)

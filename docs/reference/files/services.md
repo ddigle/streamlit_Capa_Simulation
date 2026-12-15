@@ -125,7 +125,8 @@
     바뀔 수 있는 날마다 그날 일정·비가동 경계가 걸린 설비키 묶음만 쌓아 한 번 부른다(날마다 전 호기를 다시 판정하지
     않는다). 판정 줄을 고치면 두 길이 같은지 `tests/test_equipment_lifecycle_stacked.py` 가 본다.
 - `src/capa_simulation/services/equipment_csv.py` — 설비 세 표의 CSV 양식·내보내기·붙여넣기 검증과 자연키 병합을 맡는다.
-  - 내보낸 파일을 그대로 되붙여도 통과해야 한다(읽는 쪽 `*_COLUMNS` 와 같은 이름·차례, `reference_csv.guard_excel_text`).
+  - 내보낸 파일을 그대로 되붙여도 통과해야 한다(읽는 쪽 `*_COLUMNS` 와 같은 이름·차례, 식별 칸 `="…"` · 글 칸 `'` —
+    `excel_csv.excel_csv_bytes`, 벗기기는 두 입구 `_read_csv_frame` · `parse_clipboard_table` 한 번).
   - 일부 열 붙여넣기(`read_equipment_update`)는 붙여넣은 열만 바꾸고(빈 칸 = 지움) 겹친 머리글을 막는다. 모르는
     머리글은 39열이 다 있거나 옛 36열·옛 38열(`시나리오 메모` 만 없음) 꼴일 때만 알림과 함께 넘기고 그 밖에는 막는다.
   - 편집본에 없는 설비명(새 호기)은 새 호기에 필요한 열(선택 컬럼 밖)이 붙여넣은 표에 다 있어야 한다. 하나라도 없으면 검증 앞에서 거절한다 — 반만 채운 호기를 받지 않는다.
@@ -170,7 +171,12 @@
     건다(`tests/test_reference_data_page.py` 가 표시순서 교체를 본다).
   - UPEH 편집 차원(`PERFORMANCE_EDITOR_DIMENSIONS`)과 측정률 화면 차원(`app_pages/reference_data.py` `RATIO_DIMENSIONS`)은
     Stack 뒤에 `CUSTOM` 을 싣는다. 붙여넣기 · CSV 양식이 차원을 따라가므로 CUSTOM 칸이 없는 옛 양식은 막힌다.
+- `src/capa_simulation/services/excel_csv.py` — 내려받는 CSV 의 Excel 지킴(식별 칸 `="…"` · 글 칸 수식 꼴 `'` 접두)과 되올릴 때
+  한 겹 벗기기의 한 곳이다(7장 「내려받는 CSV 의 Excel 지킴」). 바이트는 `excel_csv_bytes`(글은 `excel_csv_text`), 되올린 표는
+  `restore_csv_frame`, 칸 하나는 `guard_excel_text` · `guard_formula_text` · `strip_excel_text_guard` 다. 글 함수는 pandas 없이 돈다.
 - `src/capa_simulation/services/clipboard_table.py`, `reference_csv.py` — Excel 복사 TSV 파싱과 RQ Wide 표 검증이다.
+  - 붙여넣기 입구 `parse_clipboard_table` 이 내려받기의 Excel 지킴을 한 겹 벗긴다(`excel_csv.restore_csv_frame`) — 받는 쪽은 다시
+    벗기지 않는다.
   - 빈 열은 `drop_empty_unnamed_columns` 가 빼고, 못 읽는 값·범위 밖 값(`assert_edit_value_range`)은 막고 빈 칸은 센다.
 - `src/capa_simulation/services/reference_consistency.py` — 기준정보 편집이 다른 표의 행을 빠뜨렸는지 저장 전에 가린다
   (`validate_upeh_edit`·`validate_required_edit`). 줄이는 규칙은 `unit_capacity._join_reference` 와 같아야 한다.

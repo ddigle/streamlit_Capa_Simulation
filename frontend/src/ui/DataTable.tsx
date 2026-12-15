@@ -13,6 +13,7 @@ import type { Cell, TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
 import { noteLeft, returnTo } from '../state/returnFocus.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
+import { csvField } from '../text/excelCsv.ts'
 import { FindBox } from './FindBox.tsx'
 import { HScrollbar, SCROLLBAR_PX } from './HScrollbar.tsx'
 import { Icon } from './Icon.tsx'
@@ -266,12 +267,12 @@ export function exportName(now: Date = new Date()): string {
   return `${now.toISOString().slice(0, 16).replace(':', '-')}_export.csv`
 }
 
-/** 서버가 칸마다 지은 CSV 칸 글(`csv_cells` — 싸기까지 마친 글)을 보이는 칸 · 지금 정렬 차례로 이어 파일 글로(머리 앞 BOM). 색인을 켠
- *  표는 앞 칸이 색인이다(머리 빈칸 · 기본 색인 줄 차례). 화면 값을 POST 로 받는 표(Qual 계산기 결과)처럼 표 CSV 창구가 다시 부를 수
+/** 서버가 칸마다 지은 CSV 칸 글(`csv_cells` — 수식 꼴 막기 · 싸기까지 마친 글)을 보이는 칸 · 지금 정렬 차례로 이어 파일 글로(머리 앞
+ *  BOM). 색인을 켠 표는 앞 칸이 색인이다(머리 빈칸 · 기본 색인 줄 차례 — 보일 글이라 여기서 막고 싼다, text/excelCsv). 화면 값을 POST 로 받는 표(Qual 계산기 결과)처럼 표 CSV 창구가 다시 부를 수
  *  없는 표의 내려받기다 — 글은 서버가, 차례 · 칸 고르기는 화면이 맡는 B21 과 같은 몫. */
 export function cellsCsv(cells: NonNullable<TableBlock['csv_cells']>, order: readonly number[], shown: readonly number[], index: readonly Cell[] | null): string {
   const lead = (texts: readonly string[], row: number | null) =>
-    [...(index ? [row === null ? '' : (index[row]?.text ?? String(row))] : []), ...shown.map((column) => texts[column] ?? '')].join(',')
+    [...(index ? [row === null ? '' : csvField(index[row]?.text ?? String(row))] : []), ...shown.map((column) => texts[column] ?? '')].join(',')
   return `\uFEFF${lead(cells.head, null)}\n${order.map((row) => `${lead(cells.rows[row] ?? [], row)}\n`).join('')}`
 }
 

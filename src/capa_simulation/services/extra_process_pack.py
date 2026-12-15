@@ -48,12 +48,12 @@ from typing import Final
 import pandas as pd
 
 from capa_simulation.services.core_data_derivation import normalize_product_names
+from capa_simulation.services.excel_csv import guard_excel_text, strip_excel_text_guard
 from capa_simulation.services.frame_contracts import (
     AREA_NAMES,
     DEMAND_BASES,
     normalize_demand_basis_value,
 )
-from capa_simulation.services.reference_csv import guard_excel_text, strip_excel_text_guard
 
 FORMAT_VERSION: Final = 1
 KNOWN_FORMATS: Final = frozenset({FORMAT_VERSION})
@@ -583,7 +583,8 @@ def _zip_members(members: Mapping[str, bytes]) -> bytes:
 
 
 def text_cell(value: str) -> str:
-    """글자 칸 — Excel 이 바꿔 놓을 글만 `="..."` 로 감싼다(`guard_excel_text`)."""
+    """글자 칸 — Excel 이 바꿔 놓을 글만 `="..."` 로 감싸고, 감쌀 수 없는 수식 꼴 글(큰따옴표 ·
+    255자 넘음)은 앞에 `'` 를 붙인다(`guard_excel_text`). 읽기는 칸마다 한 번 벗긴다(`_clean`)."""
     guarded = guard_excel_text(value)
     return guarded if isinstance(guarded, str) else value
 

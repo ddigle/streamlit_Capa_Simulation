@@ -11,6 +11,8 @@ from typing import Any
 
 import pandas as pd
 
+from capa_simulation.services.excel_csv import restore_csv_frame
+
 # 표를 **글자 그대로** 읽는 옵션. pandas 기본값은 `NA`·`NULL`·`None`·`N/A`·`NaN` 을 결측으로
 # 바꾸는데, 이것들은 업무 값일 수 있다 — 지역 코드 `NA`(North America) 가 결측이 되면 그
 # 행의 식별이 통째로 사라진다. 빈 칸만 결측으로 본다.
@@ -58,7 +60,11 @@ def drop_empty_unnamed_columns(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def parse_clipboard_table(content: str, label: str) -> pd.DataFrame:
-    """Return a DataFrame from a header-inclusive tab-delimited clipboard block."""
+    """Return a DataFrame from a header-inclusive tab-delimited clipboard block.
+
+    붙여넣기로 되올리는 모든 표의 입구라, 내려받기가 씌운 Excel 지킴(`="…"` · `'` 접두)을 여기서
+    한 겹 벗긴다(`excel_csv.restore_csv_frame`) — 받는 쪽은 다시 벗기지 않는다.
+    """
     if not isinstance(content, str) or not content.strip():
         raise ValueError(f"{label} 붙여넣기 내용이 비어 있습니다.")
 
@@ -89,4 +95,6 @@ def parse_clipboard_table(content: str, label: str) -> pd.DataFrame:
         raise ValueError(
             f"{label} 붙여넣기는 Excel에서 헤더를 포함한 여러 셀을 복사해 넣어야 합니다."
         )
-    return drop_empty_unnamed_columns(result.dropna(how="all")).reset_index(drop=True)
+    return restore_csv_frame(
+        drop_empty_unnamed_columns(result.dropna(how="all")).reset_index(drop=True)
+    )

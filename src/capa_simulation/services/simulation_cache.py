@@ -49,6 +49,7 @@ from capa_simulation.services.equipment_validation import (
     prepare_downtime_for_prepared_equipment,
     prepare_equipment_master,
 )
+from capa_simulation.services.excel_csv import excel_csv_bytes
 from capa_simulation.services.floor_layout_profile import CanvasSize, FloorCanvasMap, FloorKey
 from capa_simulation.services.frame_contracts import (
     UnimplementedProcess,
@@ -1314,7 +1315,7 @@ def get_weekly_availability_template_csv(
     template = build_weekly_availability_template(
         list(processes), start_date, end_date, saved=_saved
     )
-    return template.to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(template)
 
 
 # 내려받기 CSV 바이트의 키 — (용도, 표 내용 지문, 분류 컬럼, 서식). 서식은 소수 자리·값 서식처럼
@@ -2595,9 +2596,7 @@ def get_required_shortening_csvs(
         unit_export_frame(plan, TARGET_LEVELS, processes),
         process_month_export_frame(plan, (level,), processes, months),
     )
-    units, all_levels, process_months = (
-        frame.to_csv(index=False).encode("utf-8-sig") for frame in frames
-    )
+    units, all_levels, process_months = (excel_csv_bytes(frame) for frame in frames)
     return units, all_levels, process_months
 
 
@@ -2662,8 +2661,7 @@ def get_shortening_progress_csv(
     """
     _require_official(shortening_key_token(cache_key), "get_shortening_progress_csv")
     del baseline_id
-    frame = progress_export_frame(_rows, level=level, processes=processes)
-    return frame.to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(progress_export_frame(_rows, level=level, processes=processes))
 
 
 # Static 대비 일정의 구간 → 월별 → 비교. 필요 단축 일정과 같은 방식이다 — 프레임은 `_` 인자로

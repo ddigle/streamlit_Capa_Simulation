@@ -545,6 +545,7 @@ def weekly_csv(
         build_hierarchical_monthly_export,
     )
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
+    from capa_simulation.services.excel_csv import excel_csv_bytes
 
     export = build_hierarchical_monthly_export(
         table,
@@ -552,7 +553,7 @@ def weekly_csv(
         column_labels=COLUMN_LABELS,
         decimal_places=decimal_places,
     )
-    return bytes(export.to_csv(index=False).encode("utf-8-sig"))
+    return excel_csv_bytes(export)
 
 
 def _frame_table(frame: pd.DataFrame, formats: Mapping[str, str] | None = None) -> dict[str, Any]:
