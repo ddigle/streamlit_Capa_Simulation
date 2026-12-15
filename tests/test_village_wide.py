@@ -266,6 +266,13 @@ async function main() {
     const kept = JSON.stringify(game) === before;
     return { n: s.farm.t.length, farm: W.joinSave(s, V.day).farm, kept };
   });
+  out.odd_farms = input.odd_farms.map((farm) => {
+    const game = { ...copy(one), farm };
+    try {
+      const s = W.splitSave(game);
+      return s.farm === farm ? 'same' : [s.farm.z, s.farm.t.length, s.wide.farm.t.length];
+    } catch (e) { return String(e); }
+  });
   out.raw_wide = input.raw_wide.map((wide) => {
     const s = W.joinSave({ ...W.splitSave(copy(one)), wide }, V.day);
     const left = s.wide === undefined ? null : s.wide;
@@ -555,6 +562,16 @@ NO_FARM = [
     GAMES["밭만 넓힘"] | {"farm": bad, "wide": {"farm": {"day": DAY, "t": [1] * 60}}}
     for bad in (None, 5, {"t": "x"})
 ]
+# 쓰려는 판의 밭이 온전하지 않을 때 [밭, 나눈 밭의 단계 · 옛 칸 · 나머지 칸 — 'same' 은 받은 그대로]
+ODD_FARMS: list[tuple[dict[str, Any], str | list[int]]] = [
+    ({"z": 0}, "same"),
+    ({"z": 2, "t": None}, "same"),
+    ({"day": DAY, "t": [0] * 84}, "same"),
+    ({"day": DAY, "t": [1] * 144}, [2, 84, 60]),
+    ({"z": 3, "day": DAY, "t": [1] * 112}, [1, 84, 28]),
+    ({"z": "2", "day": DAY, "t": [1] * 112}, [1, 84, 28]),
+    ({"z": 2, "day": DAY, "t": [1] * 90}, "same"),
+]
 _OK_ITEM = {"t": "table", "x": 4, "y": 5, "r": 0}
 # 자리 · 방향이 깨진 가구 [까닭, 가구, 창고로 가는 것]
 BAD_PLACES: list[tuple[str, list[Any], list[str]]] = [
@@ -624,6 +641,7 @@ def ran(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
         "raw_wide": RAW_WIDE,
         "saved": [raw for _, raw, _ in SAVED] + [raw for _, raw, _ in BROKEN_ITEMS] + NO_FARM,
         "cut": [raw for _, raw, _ in SAVED[:UNSPLIT]],
+        "odd_farms": [farm for farm, _ in ODD_FARMS],
         "join_house": JOIN_HOUSE,
         "full": [_full_game(z) for z in range(3)],
         "read_farm": READ_FARM,
@@ -901,6 +919,12 @@ def test_a_save_never_carries_a_wide_field_in_the_old_place(ran: dict[str, Any])
     for (why, _, (z, tiles)), got in zip(SAVED[:UNSPLIT], ran["cut"], strict=True):
         assert got["n"] == OLD_W * OLD_H and got["kept"], why
         assert (got["farm"]["z"], got["farm"]["t"]) == (z, tiles), why
+
+
+def test_an_odd_field_never_stops_the_save(ran: dict[str, Any]) -> None:
+    """쓰려는 판의 밭 칸이나 단계가 온전하지 않아도 나누기는 던지지 않는다 — 던지면 그 저장이
+    통째로 안 써진다."""
+    assert ran["odd_farms"] == [want for _, want in ODD_FARMS]
 
 
 def test_furniture_with_a_broken_place_goes_back(ran: dict[str, Any]) -> None:

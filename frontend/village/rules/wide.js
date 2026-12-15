@@ -35,11 +35,11 @@ export function widenField(t, from, to) {
 }
 // 칸 수 n 이 말하는 넓힌 단계(size 는 한 밭인가 나머지인가) — 어느 단계의 것도 아니면 0
 const stageBy = (size, n) => Math.max(0, PARTS.findIndex((P, z) => z > 0 && size(P) === n));
-// 아직 안 나눈 넓힌 밭 → { z, old 옛 84칸, rest 나머지 }. 이미 나눈 84칸이거나 틀린 칸 수면 null. 적힌 단계와 칸 수가 어긋나면(한쪽만 넓힘) 큰 단계로 맞춰
+// 아직 안 나눈 넓힌 밭 → { z, old 옛 84칸, rest 나머지 }. 이미 나눈 84칸이거나 틀린 칸 수 · 목록이 아니면 null. 적힌 단계와 칸 수가 어긋나면(한쪽만 넓힘) 큰 단계로 맞춰
 // 심은 것이 제 칸에 남는다
 function cutField(t, z) {
-  const from = stageBy((P) => P.n, t.length); if (!from) return null;
-  const to = Math.max(from, z), [old, rest] = splitField(from < to ? widenField(t, from, to) : t, to);
+  const from = Array.isArray(t) ? stageBy((P) => P.n, t.length) : 0; if (!from) return null;
+  const to = Math.max(from, stageIn(z, PARTS)), [old, rest] = splitField(from < to ? widenField(t, from, to) : t, to);
   return { z: to, old, rest };
 }
 
@@ -83,7 +83,7 @@ const fixTile = (v) => (Number.isInteger(v) && v >= 0 && v < 128 && decFarm(encF
 export function mendField(save) {
   const f = isObj(save.farm) ? save.farm : {}, w = isObj(save.wide) ? save.wide : {}, ok = Number.isInteger(f.z) && f.z >= 0 && f.z < PARTS.length;
   const z = ok ? f.z : stageBy((P) => P.rest.length, isObj(w.farm) && Array.isArray(w.farm.t) ? w.farm.t.length : 0);
-  const cut = Array.isArray(f.t) ? cutField(f.t, z) : null;
+  const cut = cutField(f.t, z);
   if (cut) return { ...save, farm: { ...f, z: cut.z, t: cut.old }, wide: { ...w, farm: { day: f.day, t: cut.rest } } };
   return ok || !z ? save : { ...save, farm: { ...f, z } };
 }
