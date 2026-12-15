@@ -1831,6 +1831,12 @@ a.capa-button {
 .capa-dialog-body {
   padding: 4px 18px 18px;
 }
+/* 조회 조건 팝업 저장 구획(설비 시나리오 「저장」 · 시나리오 「새 리비전 저장」) — 칸 · 단추를 덩이 사이만큼 띄운다. */
+.cnd-save {
+  display: flex;
+  flex-direction: column;
+  gap: var(--capa-block-gap);
+}
 .capa-markdown {
   line-height: 1.65;
 }
