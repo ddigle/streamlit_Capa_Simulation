@@ -165,6 +165,19 @@ describe('겹층 판', () => {
     expect(layers.every((value) => value >= 1 && value <= 3)).toBe(true)
   })
 
+  it('그림 풍선 판은 겹층 · 이번 달 띠 위, 붙는 띠 아래에 뜨고 그 사이에 쌓임 칸이 없다 — 따라 보기 막이 풍선 글을 덮지 않는다', () => {
+    const z = (body: string) => Number(/z-index:\s*(\d+)/.exec(body)?.[1] ?? Number.NaN)
+    const bubble = z(rule('.capa-home-month-canvas .main-svg:has(> .hoverlayer)'))
+    expect(bubble).toBeGreaterThan(z(rule('.capa-home-layer')))
+    expect(bubble).toBeGreaterThan(z(rule('.capa-home-month-band')))
+    expect(bubble).toBeLessThan(5)
+    // 그림을 감싼 칸에 z-index 가 있으면 풍선 판이 그 안에 갇힌다.
+    const follow = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/../follow.css`, 'utf8')
+    for (const body of [rule('.capa-home-fig'), rule('.capa-home-bn-fold', follow), rule('.capa-home-bn-fold-pair', follow)]) {
+      expect(body).not.toContain('z-index')
+    }
+  })
+
   it('색은 토큰 변수와 그 비침뿐 — 막 · 테 · 띠 · 값 글', () => {
     expect(rule('.capa-home-veil')).toContain('background: color-mix(in srgb, var(--capa-surface-page) 72%, transparent);')
     expect(rule('.capa-home-ring')).toContain('border: 2px solid var(--capa-text);')
@@ -267,6 +280,14 @@ describe('이번 달 세로 띠', () => {
     cleanup()
     const view = boardWith(marksWith(null))
     expect(view.container.querySelector('.capa-home-month-band, .capa-home-month-head-line')).toBeNull()
+  })
+
+  it('상세 B/N 끝 짝 줄이 있으면 띠는 그 줄 위(시트 아래 테)에서 끝난다 — 빼는 높이는 짝 줄 높이와 같고 인쇄에는 걸지 않는다', () => {
+    const follow = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/../follow.css`, 'utf8')
+    const foot = /height:\s*(\d+px)/.exec(rule('.capa-home-bn-foot', follow))?.[1]
+    const selector = '.capa-home-month-canvas:has(> .capa-home-bn-foot) > .capa-home-month-band'
+    expect(rule(selector)).toContain(`bottom: ${foot};`)
+    expect(css.slice(0, css.indexOf(selector)).trimEnd().endsWith('@media screen {')).toBe(true)
   })
 
   it('띠 색은 중립 테두리색 비침 · 위 줄은 흐린 글자색, 밑 글자를 흐리지 않게 섞어 칠하고 인쇄에서도(배경 그래픽 끔 포함) 남는다', () => {
