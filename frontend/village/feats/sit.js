@@ -1,11 +1,11 @@
-// Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 집 의자 · 소파) · 바닥에 앉기와 일어서기, 보이는 사람의 자세 · 발 점(그리기와 누르기가 함께 쓴다 — 같은 자리를 둘이 쥐면 하나만), 감정 띠 끝 「앉기」 단추를 맡는다.
+// Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 걸상 · 그네 · 집 의자 · 소파) · 바닥에 앉기와 일어서기, 보이는 사람의 자세 · 발 점(그리기와 누르기가 함께 쓴다 — 같은 자리를 둘이 쥐면 하나만), 감정 띠 끝 「앉기」 단추를 맡는다.
 import { $ } from '../base.js';
 import { S, SC, UI, cv } from '../state.js';
 import { blockedIn, everyoneHere, meTile, viewedHouse } from '../scenes.js';
 import { safeSpot } from '../input.js';
 import { netTick } from '../net.js';
 import { el } from '../ui.js';
-import { PO, seatKey, seatFoot, findSeat, seatNear, readPose, floorOk, seatWinner, settleSeats, houseSeats } from '../rules/pose.js';
+import { PO, seatKey, seatFoot, findSeat, seatNear, readPose, floorOk, seatWinner, settleSeats, houseSeats, swingSway } from '../rules/pose.js';
 import { FIELD } from '../rules/farm.js';
 import { DOOR_FRONT, encHouse } from '../rules/house.js';
 import { FARM_WAYS } from '../rules/stages.js';
@@ -49,12 +49,16 @@ function posesHere(people) {
   }
   return out;
 }
+// 그네 자리가 지금 흔들린 만큼(그 밖의 자리 · 서 있음은 0). 움직임을 줄인 브라우저에서는 흔들지 않는다
+export const swayOf = (s) => (s && s.kind === 'swing' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? swingSway(Date.now(), s.x) : 0);
 // 보이는 사람마다 자세와 발 점 — 그리기 · 사람 누르기 · 사람 카드 자리가 모두 이것을 쓴다(그린 곳과 누르는 곳이 같게). 이웃은 받은 자세를 이 장면 자리
-// 표로 판정한 것이고 자리에 앉았으면 그 자리 발 점, 아니면 따라 그리는 자리(rx · ry)다. 나(null)는 내 자세 그대로
+// 표로 판정한 것이고 자리에 앉았으면 그 자리 발 점, 아니면 따라 그리는 자리(rx · ry)다. 나(null)는 내 자세 그대로. y 는 그네가 흔들린 만큼 옮긴 값, y0 은
+// 흔들기 앞의 발 줄(그리는 차례 · 그림자 · 카드 자리가 쓴다). 흔들림은 여기서만 더하고 내 자리(S.me) · 보내는 presence 에는 넣지 않는다
 export function spotsOf(people) {
   const poses = posesHere(people), out = new Map();
-  for (const e of people) { const r = poses.get(e); const [x, y] = r.seat ? seatFoot(r.seat) : [e.rx, e.ry]; out.set(e, { po: r.po, x, y }); }
-  const me = { po: S.me.po, x: S.me.x, y: S.me.y };
+  const spot = (po, seat, x, y0) => ({ po, x, y: y0 + swayOf(seat), y0 });
+  for (const e of people) { const r = poses.get(e); out.set(e, spot(r.po, r.seat, ...(r.seat ? seatFoot(r.seat) : [e.rx, e.ry]))); }
+  const me = spot(S.me.po, S.me.seat, S.me.x, S.me.y);
   return (e) => (e ? out.get(e) : me);
 }
 // 내 화면에 이웃이 앉아 보이는 자리 열쇠들 — 그 자리에는 앉을 수 없다(누르면 앉은 사람의 카드가 뜬다)

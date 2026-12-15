@@ -19,8 +19,9 @@ ES 모듈로 들여 벡터와 견준다.
   판을 읽은 뒤 같은 열쇠 창 둘의 차례. 게임이 v1 열쇠를 읽기만 하는지는 글로 본다(열쇠 글 ·
   이름이 `rules/save.js` 의 `openSave` 밖에 없음). 창 둘 · storage 사건 · 다리 status 를
   실제로 도는 몫은 저장소 밖 하네스(`save_race.py` · `save_migrate.py`)다.
-- **장면 단계 표**(`village_stages.json`): 마을 크기와 농장 · 집 단계마다 장면 크기 · 밭 ·
-  방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 지금은 단계 0 하나). 표를 못박고,
+- **장면 단계 표**(`village_stages.json`): 마을 크기 · 놀이 마당 첫 줄과 농장 · 집 단계마다
+  장면 크기 · 밭 · 방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 지금은 단계 0 하나).
+  표를 못박고,
   밭 · 집 규칙이 표에서 읽은 값(밭 자리 · 가구 한도 · 문 앞 칸)과 표 안 자리가 장면 안에
   맞물리는지(울타리 · 벽 · 문 · 출구 옆 도착 칸)를 본다. 표의 장면 크기는 `dims` 와 같아야
   한다 — 저장소 밖 하네스의 장면 크기 파일이 같은 꼴이고, 하네스가 그 파일과 이 표를 견준다.
@@ -28,7 +29,8 @@ ES 모듈로 들여 벡터와 견준다.
   9, 27)을 왼 3 · 위 7 여백으로 품는지와 `personBox` — 머리 모양 · 자세(서기 · 바닥 앉음 · 자리
   앉음)마다 그림의 불투명 상자 · 틀린 모습은 기본 모습 상자. 그림과 상자가 실제로 맞는지는 저장소
   밖 하네스(`people_px.py` — 모든 모습 × 방향 × 걸음, `people_sit.py` — 모든 모습 × 앉은 자세 ×
-  방향)가 본다.
+  방향)가 본다. 얹을 자리(`FIT` — 머리 · 목 · 몸 상자)는 자세 · 방향마다의 칸 좌표와, 턱 줄 · 옷깃
+  줄이 목으로 이어지고 오른쪽이 왼쪽을 뒤집은 자리인지를 본다.
 - **presence 예산**(`presence_budget.json`): 게임 셈(`net.js` 의 `presBytes` — ASCII 밖 UTF-16
   단위를 6바이트로 침)이 허브 셈(UTF-8 바이트)보다 작지 않은지와 최악 표본 둘. `reach` 는 화면으로
   닿는 가장 큰 꼴이라 허브 한도 4096 에서 허브가 찍을 몫 · 여유를 뺀 게임 몫(`budget.game`) 안이어야
@@ -207,6 +209,7 @@ async function main() {
     solid: H.solid.map((c) => [...house.houseSolid(named(c.house))].sort((a, b) => a - b)),
     ...saved,
     person_cell: { ...look.PERSON },
+    person_fit: PE.fit.map((c) => look.FIT[c.pose]),
     person_box: PE.box.map((c) => look.personBox(c.lk, c.lx, c.pose)),
     measure: P.measure.map((c) => presBytes(c.value)),
     unmeasurable: presBytes(cyclic),
@@ -421,7 +424,7 @@ def test_the_stage_places_fit_their_scene(ran: dict[str, Any]) -> None:
     """표 안 자리가 장면과 맞물린다 — 칸 수는 B64 한 글자(63 아래) · 밭과 둘레 울타리는
     테두리 나무 안 · 울타리 틈(마을 쪽 출구 줄)은 밭 줄 안 · 방 위는 벽 두 줄 · 문은 맨 아래 줄
     방 폭 안 · 출구는 장면 가장자리 · 도착 칸은 출구 바로 안쪽에서 출구를 등진다 · 첫 자리는
-    장면 안."""
+    놀이 마당 위(광장) 안."""
     table = ran["stages"]["table"]
     village, ways = table["VILLAGE"], table["FARM_WAYS"]
     scenes = [village, *table["FARM_STAGES"], *table["HOUSE_STAGES"]]
@@ -429,7 +432,7 @@ def test_the_stage_places_fit_their_scene(ran: dict[str, Any]) -> None:
 
     out = village["toFarm"]
     sx, sy, _ = village["start"]
-    assert 0 < sx < village["w"] - 1 and 0 < sy < village["h"] - 1
+    assert 0 < sx < village["w"] - 1 and 0 < sy < village["yard"] < village["h"] - 1
     assert out["x"] == village["w"] - 1 and village["fromFarm"] == [out["x"] - 1, out["y"], 2]
 
     gate, door = ways["toVillage"], ways["toHouse"]
@@ -597,6 +600,25 @@ def test_the_person_cell_only_moves_the_old_picture(ran: dict[str, Any]) -> None
     assert (cell["w"] - old["w"]) // 2 == 3 and cell["w"] - old["w"] == 6
     assert cell["h"] - old["h"] == 7
     assert cell["ox"] - 3 == old["ox"] and cell["oy"] - 7 == old["oy"]
+
+
+def test_the_fit_boxes_follow_the_pose(ran: dict[str, Any]) -> None:
+    """얹을 자리(FIT) — 머리 · 목 · 몸 상자는 앉으면 머리를 내린 만큼 내려가고, 오른쪽은 왼쪽을
+    뒤집은 자리다. 턱 줄과 옷깃 줄이 목으로 이어지고 셋 다 칸 안이다."""
+    assert not _differ(PERSON["fit"], ran["person_fit"])
+    cell = PERSON["cell"]
+    for case in PERSON["fit"]:
+        for dir_, fit in enumerate(case["want"]):
+            why = f"{case['why']} · 방향 {dir_}"
+            head, neck, body = fit["head"], fit["neck"], fit["body"]
+            assert head["y"] + head["h"] - 1 == neck["y"], why
+            assert neck["y"] + neck["h"] - 1 == body["y"], why
+            for box in (head, neck, body):
+                assert box["x"] >= 0 and box["x"] + box["w"] <= cell["w"], why
+                assert box["y"] >= 0 and box["y"] + box["h"] <= cell["h"], why
+        left, right = case["want"][2], case["want"][3]
+        for name, box in left.items():
+            assert right[name] == {**box, "x": cell["w"] - box["x"] - box["w"]}, case["why"]
 
 
 def test_person_box_by_look(ran: dict[str, Any]) -> None:

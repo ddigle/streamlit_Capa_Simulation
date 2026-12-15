@@ -1,5 +1,5 @@
 {
- "about": "앉기 규칙(frontend/village/rules/pose.js) 벡터. 자리는 {x, y, dir(0 아래 · 1 위 · 2 왼쪽 · 3 오른쪽), kind, px, py(엉덩이 점), stand(일어설 칸), table} 꼴이고, 그림을 놓는 발 점은 (px, py + hip) = 자리 칸 맨 아래 줄이다. 자리 열쇠는 \"x,y\". 다툼 셈은 FNV-1a 32비트를 by + \"|\" + 자리 열쇠의 UTF-16 단위에 돌린 것이고 가장 작은 사람이 남는다(같으면 by 글자 차례). 마을 자리 표는 scenes.js 가 지은 마을에서 읽는다. 기대값은 JS 와 따로 파이썬으로 셈했다. pose_in · pose_fields 는 presence 칸 po · se 를 거르고(poseIn) 짓는 것(poseFields)이다.",
+ "about": "앉기 규칙(frontend/village/rules/pose.js) 벡터. 자리는 {x, y, dir(0 아래 · 1 위 · 2 왼쪽 · 3 오른쪽), kind, px, py(엉덩이 점), stand(일어설 칸), table} 꼴이고, 그림을 놓는 발 점은 (px, py + hip) = 자리 칸 맨 아래 줄이다. 자리 열쇠는 \"x,y\". 다툼 셈은 FNV-1a 32비트를 by + \"|\" + 자리 열쇠의 UTF-16 단위에 돌린 것이고 가장 작은 사람이 남는다(같으면 by 글자 차례). 마을 자리 표는 scenes.js 가 지은 마을에서 읽는다. 기대값은 JS 와 따로 파이썬으로 셈했다. pose_in · pose_fields 는 presence 칸 po · se 를 거르고(poseIn) 짓는 것(poseFields)이다. stool · swing 은 놀이 탁자 · 그네 틀의 자리이고, sway 는 시각(ms)과 자리 칸 x 마다 그네가 앞(+) · 뒤(−)로 흔들린 점이다. spread 는 광장 자리만 본다.",
  "consts": {
   "PO": {
    "STAND": 0,
@@ -122,6 +122,33 @@
      1
     ],
     "table": null
+   }
+  },
+  {
+   "why": "놀이 탁자 곁 걸상 — 앞이 탁자라 일어설 칸을 따로 준다",
+   "args": [
+    4,
+    28,
+    3,
+    "stool",
+    1,
+    [
+     4,
+     29
+    ]
+   ],
+   "want": {
+    "x": 4,
+    "y": 28,
+    "dir": 3,
+    "kind": "stool",
+    "px": 72,
+    "py": 458,
+    "stand": [
+     4,
+     29
+    ],
+    "table": 1
    }
   }
  ],
@@ -1186,6 +1213,292 @@
     15
    ],
    "table": null
+  },
+  {
+   "x": 15,
+   "y": 9,
+   "dir": 0,
+   "kind": "bench",
+   "px": 248,
+   "py": 154,
+   "stand": [
+    15,
+    10
+   ],
+   "table": null
+  },
+  {
+   "x": 16,
+   "y": 9,
+   "dir": 0,
+   "kind": "bench",
+   "px": 264,
+   "py": 154,
+   "stand": [
+    16,
+    10
+   ],
+   "table": null
+  },
+  {
+   "x": 23,
+   "y": 9,
+   "dir": 0,
+   "kind": "bench",
+   "px": 376,
+   "py": 154,
+   "stand": [
+    23,
+    10
+   ],
+   "table": null
+  },
+  {
+   "x": 24,
+   "y": 9,
+   "dir": 0,
+   "kind": "bench",
+   "px": 392,
+   "py": 154,
+   "stand": [
+    24,
+    10
+   ],
+   "table": null
+  },
+  {
+   "x": 4,
+   "y": 28,
+   "dir": 3,
+   "kind": "stool",
+   "px": 72,
+   "py": 458,
+   "stand": [
+    4,
+    29
+   ],
+   "table": 1
+  },
+  {
+   "x": 7,
+   "y": 28,
+   "dir": 2,
+   "kind": "stool",
+   "px": 120,
+   "py": 458,
+   "stand": [
+    7,
+    29
+   ],
+   "table": 1
+  },
+  {
+   "x": 12,
+   "y": 28,
+   "dir": 3,
+   "kind": "stool",
+   "px": 200,
+   "py": 458,
+   "stand": [
+    12,
+    29
+   ],
+   "table": 2
+  },
+  {
+   "x": 15,
+   "y": 28,
+   "dir": 2,
+   "kind": "stool",
+   "px": 248,
+   "py": 458,
+   "stand": [
+    15,
+    29
+   ],
+   "table": 2
+  },
+  {
+   "x": 4,
+   "y": 32,
+   "dir": 3,
+   "kind": "stool",
+   "px": 72,
+   "py": 522,
+   "stand": [
+    4,
+    33
+   ],
+   "table": 3
+  },
+  {
+   "x": 7,
+   "y": 32,
+   "dir": 2,
+   "kind": "stool",
+   "px": 120,
+   "py": 522,
+   "stand": [
+    7,
+    33
+   ],
+   "table": 3
+  },
+  {
+   "x": 12,
+   "y": 32,
+   "dir": 3,
+   "kind": "stool",
+   "px": 200,
+   "py": 522,
+   "stand": [
+    12,
+    33
+   ],
+   "table": 4
+  },
+  {
+   "x": 15,
+   "y": 32,
+   "dir": 2,
+   "kind": "stool",
+   "px": 248,
+   "py": 522,
+   "stand": [
+    15,
+    33
+   ],
+   "table": 4
+  },
+  {
+   "x": 9,
+   "y": 28,
+   "dir": 0,
+   "kind": "bench",
+   "px": 152,
+   "py": 458,
+   "stand": [
+    9,
+    29
+   ],
+   "table": null
+  },
+  {
+   "x": 10,
+   "y": 28,
+   "dir": 0,
+   "kind": "bench",
+   "px": 168,
+   "py": 458,
+   "stand": [
+    10,
+    29
+   ],
+   "table": null
+  },
+  {
+   "x": 23,
+   "y": 28,
+   "dir": 0,
+   "kind": "bench",
+   "px": 376,
+   "py": 458,
+   "stand": [
+    23,
+    29
+   ],
+   "table": null
+  },
+  {
+   "x": 24,
+   "y": 28,
+   "dir": 0,
+   "kind": "bench",
+   "px": 392,
+   "py": 458,
+   "stand": [
+    24,
+    29
+   ],
+   "table": null
+  },
+  {
+   "x": 28,
+   "y": 28,
+   "dir": 0,
+   "kind": "bench",
+   "px": 456,
+   "py": 458,
+   "stand": [
+    28,
+    29
+   ],
+   "table": null
+  },
+  {
+   "x": 29,
+   "y": 28,
+   "dir": 0,
+   "kind": "bench",
+   "px": 472,
+   "py": 458,
+   "stand": [
+    29,
+    29
+   ],
+   "table": null
+  },
+  {
+   "x": 33,
+   "y": 28,
+   "dir": 0,
+   "kind": "bench",
+   "px": 536,
+   "py": 458,
+   "stand": [
+    33,
+    29
+   ],
+   "table": null
+  },
+  {
+   "x": 34,
+   "y": 28,
+   "dir": 0,
+   "kind": "bench",
+   "px": 552,
+   "py": 458,
+   "stand": [
+    34,
+    29
+   ],
+   "table": null
+  },
+  {
+   "x": 23,
+   "y": 33,
+   "dir": 0,
+   "kind": "swing",
+   "px": 376,
+   "py": 538,
+   "stand": [
+    23,
+    34
+   ],
+   "table": null
+  },
+  {
+   "x": 25,
+   "y": 33,
+   "dir": 0,
+   "kind": "swing",
+   "px": 408,
+   "py": 538,
+   "stand": [
+    25,
+    34
+   ],
+   "table": null
   }
  ],
  "winner": [
@@ -1999,6 +2312,196 @@
     "po": 0,
     "se": null
    }
+  }
+ ],
+ "stool": [
+  {
+   "why": "마당 첫 탁자 — 두 걸상이 마주 보고 같은 번호",
+   "args": [
+    4,
+    28,
+    1
+   ],
+   "want": [
+    {
+     "x": 4,
+     "y": 28,
+     "dir": 3,
+     "kind": "stool",
+     "px": 72,
+     "py": 458,
+     "stand": [
+      4,
+      29
+     ],
+     "table": 1
+    },
+    {
+     "x": 7,
+     "y": 28,
+     "dir": 2,
+     "kind": "stool",
+     "px": 120,
+     "py": 458,
+     "stand": [
+      7,
+      29
+     ],
+     "table": 1
+    }
+   ]
+  },
+  {
+   "why": "맨 구석",
+   "args": [
+    0,
+    0,
+    7
+   ],
+   "want": [
+    {
+     "x": 0,
+     "y": 0,
+     "dir": 3,
+     "kind": "stool",
+     "px": 8,
+     "py": 10,
+     "stand": [
+      0,
+      1
+     ],
+     "table": 7
+    },
+    {
+     "x": 3,
+     "y": 0,
+     "dir": 2,
+     "kind": "stool",
+     "px": 56,
+     "py": 10,
+     "stand": [
+      3,
+      1
+     ],
+     "table": 7
+    }
+   ]
+  }
+ ],
+ "swing": [
+  {
+   "why": "마당 그네 틀",
+   "args": [
+    22,
+    33
+   ],
+   "want": [
+    {
+     "x": 23,
+     "y": 33,
+     "dir": 0,
+     "kind": "swing",
+     "px": 376,
+     "py": 538,
+     "stand": [
+      23,
+      34
+     ],
+     "table": null
+    },
+    {
+     "x": 25,
+     "y": 33,
+     "dir": 0,
+     "kind": "swing",
+     "px": 408,
+     "py": 538,
+     "stand": [
+      25,
+      34
+     ],
+     "table": null
+    }
+   ]
+  },
+  {
+   "why": "맨 구석",
+   "args": [
+    0,
+    0
+   ],
+   "want": [
+    {
+     "x": 1,
+     "y": 0,
+     "dir": 0,
+     "kind": "swing",
+     "px": 24,
+     "py": 10,
+     "stand": [
+      1,
+      1
+     ],
+     "table": null
+    },
+    {
+     "x": 3,
+     "y": 0,
+     "dir": 0,
+     "kind": "swing",
+     "px": 56,
+     "py": 10,
+     "stand": [
+      3,
+      1
+     ],
+     "table": null
+    }
+   ]
+  }
+ ],
+ "sway": [
+  {
+   "why": "바퀴 처음 — 쉬는 자리",
+   "now": 0,
+   "x": 24,
+   "want": 0
+  },
+  {
+   "why": "4분의 1 바퀴 — 앞 끝",
+   "now": 600,
+   "x": 24,
+   "want": 4
+  },
+  {
+   "why": "반 바퀴 — 쉬는 자리",
+   "now": 1200,
+   "x": 24,
+   "want": 0
+  },
+  {
+   "why": "4분의 3 바퀴 — 뒤 끝",
+   "now": 1800,
+   "x": 24,
+   "want": -4
+  },
+  {
+   "why": "12분의 1 바퀴 — 앞으로 반",
+   "now": 200,
+   "x": 24,
+   "want": 2
+  },
+  {
+   "why": "옆 그네는 같은 때 반대쪽",
+   "now": 600,
+   "x": 22,
+   "want": -4
+  },
+  {
+   "why": "큰 시각(ms)도 같은 바퀴",
+   "now": 1778400000600,
+   "x": 24,
+   "want": 4
   }
  ]
 }

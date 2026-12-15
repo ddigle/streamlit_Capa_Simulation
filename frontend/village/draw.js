@@ -1,18 +1,19 @@
 // Purpose: 텃밭마을 그리기 돌림 — 카메라 · 장면 · 빛 · 이름표 · 말풍선을 그리고, rAF · 느린 타이머 · 숨음과 그 박자의 브라우저 저장 · 하루 넘김을 맡는다.
-import { PAL, withAlpha } from './palette.js';
+import { PAL, RAMP, withAlpha } from './palette.js';
 import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darknessAt, dayLabel, bridgeCall } from './base.js';
 import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
-import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct } from './scenes.js';
-import { netTick, forgetHeard, nameOf, myName } from './net.js';
+import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, visitFarm } from './scenes.js';
+import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
 import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
-import { fenceSprite, mailSprite } from './art/objects.js';
+import { shadowSprite } from './art/kit.js';
+import { SIZE, fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
-import { spotsOf } from './feats/sit.js';
+import { spotsOf, swayOf } from './feats/sit.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
-import { VILLAGE } from './rules/stages.js';
+import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox } from './rules/look.js';
 
 // ---- 그리기 ----------------------------------------------------------------
@@ -53,6 +54,16 @@ const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
 // 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이, 앉으면 머리를 내린 만큼 내린다
 const upOf = (e, po) => personBox(e ? e.p.lk : S.save.look, null, po).up;
 
+// 발 점 (x, y) 에 선 사람의 얼굴이 물건 o 뒤에 드는가 — 비쳐 보이는 물건(see)이 사람보다 앞에 그려질 때만. 얼굴 가운데가 그림 폭에서 양 끝 pad 를 뺀
+// 안에 있고, 위 끝보다 내려오고, 밑동(맨 아래 12점)보다는 위일 때다
+export function hidesFace(o, x, y) {
+  const pad = o.pad || 0, fx = x - o.x, fy = y - 17 - o.y;
+  return !!o.see && o.sy > y && fx > pad && fx < o.spr.width - pad && fy >= 0 && fy < o.spr.height - 12;
+}
+// 뒤에 사람이 들면 그 물건만 see 까지 서서히 옅어진다(사람이 나가면 되돌아온다)
+let fadeT = 0;
+function seeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y)) ? o.see : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
+
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -64,7 +75,9 @@ function draw(t) {
   ctx.drawImage(bakeGround(sc, sc.indoor ? 0 : wf, house ? [house.w, house.f] : null), 0, 0);
   const vx0 = V.camX - 48, vx1 = V.camX + V.vw + 48, vy0 = V.camY - 64, vy1 = V.camY + V.vh + 64;
   const vis = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
-  const L = []; const shadows = [];
+  // 물건은 그림 상자가 화면에 걸치는 동안 그린다(4점은 그림 밖으로 나온 그림자 몫)
+  const inView = (o) => o.x + o.spr.width > V.camX - 4 && o.x < V.camX + V.vw + 4 && o.y + o.spr.height > V.camY - 4 && o.y < V.camY + V.vh + 4;
+  const L = [], shadows = [], feet = [];
   // 밭
   const rain = isRaining(), realRain = weatherOf(dayNow()) === 'rain';
   if (sc === SC.f) {
@@ -77,7 +90,7 @@ function draw(t) {
     for (let ty = 0; ty < sc.h; ty++) for (let tx = 0; tx < sc.w; tx++) if (sc.fence[ty * sc.w + tx]) {
       const f = (dx, dy) => inb(sc, tx + dx, ty + dy) && sc.fence[(ty + dy) * sc.w + tx + dx];
       const m = (f(-1, 0) ? 1 : 0) | (f(1, 0) ? 2 : 0) | (f(0, -1) ? 4 : 0) | (f(0, 1) ? 8 : 0);
-      L.push({ sy: ty * 16 + 12, spr: fenceSprite(m), x: tx * 16 - 1, y: ty * 16 - 3 });
+      L.push({ sy: ty * 16 + 12, spr: fenceSprite(m), x: tx * 16 - 1, y: ty * 16 + 17 - SIZE.fence[1] }); shadows.push([tx * 16 + 8, ty * 16 + 14, 3, 1]);
     }
   }
   // 집 안 가구
@@ -85,19 +98,22 @@ function draw(t) {
     for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), it.x * 16 - 1, (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1); }
     for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer === 'solid') L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x: it.x * 16 - 1, y: (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1 }); }
   }
-  for (const o of sc.objs) if (vis(o.x + 20, o.y + 20)) { L.push(o); if (o.sh) shadows.push(o.sh); }
-  if (sc === SC.v) for (const mb of S.mail) L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 16 - 27 });
+  for (const o of sc.objs) if (inView(o)) { L.push(o); if (o.sh) shadows.push(o.sh); if (o.feet) feet.push(...o.feet); }
+  if (sc === SC.v) for (const mb of S.mail) { L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 17 - SIZE.mail[1] }); shadows.push([mb.x * 16 + 8, mb.y * 16 + 14, 4, 1]); }
   // 사람
   const people = everyoneHere(), at = spotsOf(people);
-  for (const e of people) { const o = at(e); if (vis(o.x, o.y)) { L.push({ sy: o.y, who: e }); shadows.push([o.x, o.y - 1, 5, 2]); } }
+  for (const e of people) { const o = at(e); if (vis(o.x, o.y)) { L.push({ sy: o.y0, who: e }); shadows.push([o.x, o.y0 - 1, 5, 2]); } }
   L.push({ sy: S.me.y, who: null }); shadows.push([S.me.x, S.me.y - 1, 5, 2]);
-  ctx.fillStyle = PAL.groundShadow;
-  for (const [x, y, rx, ry] of shadows) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+  // 발이 여럿인 물건(그네) — 앉은 사람의 그림자가 이미 있는 자리는 뺀다
+  for (const f of feet) if (!shadows.some((q) => q[0] === f[0] && q[1] === f[1])) shadows.push(f);
+  for (const [x, y, rx, ry] of shadows) ctx.drawImage(shadowSprite(rx, ry), Math.round(x) - rx - 1, Math.round(y) - ry - 1);
   L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
+  const spots = [null, ...people].map(at), ease = 1 - Math.exp(-clamp(t - fadeT, 0, 100) / 80); fadeT = t;
   for (const d of L) {
     if (d.who !== undefined) { drawPerson(d.who, t, at(d.who)); continue; }
-    ctx.drawImage(d.spr, Math.round(d.x), Math.round(d.y));
-    if (d.kind === 'fountain') drawSpray(d, t);
+    ctx.globalAlpha = d.see ? seeAlpha(d, spots, ease) : 1;
+    ctx.drawImage(d.spr, Math.round(d.x), Math.round(d.y)); ctx.globalAlpha = 1;
+    const k = ACT_KINDS[d.kind]; if (k && k.draw) k.draw(d, t);
     if (d.glow && Math.floor(t / 500) % 2) { ctx.fillStyle = PAL.sparkle; ctx.fillRect(d.x + 14, d.y + 14, 1, 1); ctx.fillRect(d.x + 3, d.y + 20, 1, 1); }
   }
   // 손에 든 칸 · 꾸미기 그림자
@@ -124,11 +140,42 @@ function drawPerson(e, t, o) {
     ctx.drawImage(ic, x - 6 + FACE_DX[dir] * 0.7, y - 16 + FACE_DY[dir] * 0.35 - sw, 12, 12);
   }
 }
+// ---- 물건 동작 표 -------------------------------------------------------------
+// 물건 갈래(kind)마다 — open(a): 장면 쓸 거리(acts)를 쓰면(Space · 누르기) 하는 일, draw(o, t): 장면 물건(objs)의 구운 그림 위에 더 그리는 움직임 · 글.
+// 나무(비쳐 보임) · 집처럼 표에 없는 갈래는 구운 그림만 그린다
+export const ACT_KINDS = {
+  shop: { open: () => UI.shop() },
+  board: { open: () => UI.board() },
+  bin: { open: () => UI.bin() },
+  mail: { open: ({ mb }) => { if (mb.sid === S.sid) enter('f:' + S.sid, ...FARM_WAYS.fromVillage); else visitFarm(mb.sid, mb.ent); } },
+  bed: { open: (a) => openBed(a) },
+  fountain: { draw: (o, t) => drawSpray(o, t) },
+  swing: { draw: (o) => drawSwing(o) },
+  sign: { draw: (o) => drawSign(o) },
+};
+// 화단 — 꽃잎 여섯이 날리고 내 감정 「좋아요」 를 낸다(이웃에게도 보인다). 한 번 하면 1.5초 동안은 다시 하지 않는다
+const BED_WAIT = 1500;
+let bedT = -1e9;
+function openBed(a) {
+  const now = performance.now(); if (now - bedT < BED_WAIT) return; bedT = now;
+  for (let i = 0; i < 6; i++) burst((a.x + ((i + 0.5) * a.w) / 6) * 16, a.y * 16 + 2, [RAMP.blossom[2], RAMP.coin[3], RAMP.apple[3]][i % 3], 1, true);
+  emote('heart');
+}
+// 그네의 쇠줄 · 앉는 판 — 틀의 가로대(맨 위)에서 흔들린 자리까지. 앉은 사람도 같은 만큼 옮겨 그린다(feats/sit.js spotsOf)
+function drawSwing(o) {
+  const spr = ART.swingSeat, w = spr.width, top = o.y + 6;
+  for (const s of o.seats) { const n = s.py + 4 + swayOf(s) - top; ctx.drawImage(spr, 0, spr.height - n, w, n, s.px - w / 2, top, w, n); }
+}
+// 표지판 글 — 우리 글이라 그대로 쓴다. 판 그림 위 가운데
+function drawSign(o) {
+  ctx.font = `700 8px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = RAMP.bark[0];
+  ctx.fillText(o.text, o.x + o.spr.width / 2, o.y + 9.5);
+}
 function drawSpray(d, t) {
   const cx = d.x + 33, top = d.y + 6;
   for (let k = 0; k < 14; k++) {
     const ph = ((t / 1100) + k / 14) % 1, side = k % 2 ? 1 : -1, sp = 8 + (k % 5) * 3;
-    const x = cx + side * ph * sp, y = top + ph * -6 + ph * ph * 22;
+    const x = cx + side * ph * sp, y = top + ph * -6 + ph * ph * (sp > 12 ? 38 : 20); // 가까운 것은 큰 받침에, 먼 것은 아래 물에 떨어진다
     ctx.fillStyle = k % 3 ? PAL.blue25 : PAL.white; ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
   }
 }
@@ -218,7 +265,7 @@ function drawLabels(people, t, at) {
     ctx.fillStyle = col; ctx.fillText(name, sx, sy + d); ctx.globalAlpha = 1;
   };
   for (const e of people) { const o = at(e); tag(nameOf(e), o.x, o.y - 33 - upOf(e, o.po), PAL.nameTag, false); }
-  tag(myName(), S.me.x, S.me.y - 33 - upOf(null, S.me.po), PAL.gold, false);
+  const my = at(null); tag(myName(), my.x, my.y - 33 - upOf(null, my.po), PAL.gold, false);
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
   const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
@@ -242,7 +289,7 @@ function drawLabels(people, t, at) {
     ctx.globalAlpha = 1;
   };
   for (const e of people) { const o = at(e); bub(e, o.x, o.y, upOf(e, o.po)); }
-  bub(S.me, S.me.x, S.me.y, upOf(null, S.me.po));
+  bub(S.me, my.x, my.y, upOf(null, my.po));
   // 떠오르는 글
   ctx.font = `700 ${16 * d}px ${FONT}`;
   for (const f of S.floats) { const k = (t - f.t0) / 1300; if (k > 1) continue; const [sx, sy] = toScreen(f.x, f.y - k * 18); ctx.globalAlpha = 1 - k * k; ctx.fillStyle = PAL.outline; ctx.fillText(f.text, sx + d, sy + d); ctx.fillStyle = f.col; ctx.fillText(f.text, sx, sy); }

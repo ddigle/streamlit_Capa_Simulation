@@ -171,7 +171,7 @@ function measureCard() { const c = CARD.el; CARD.w = c.offsetWidth; CARD.h = c.o
 // 그 사람(그린 발 점 — 자리에 앉았으면 그 자리) 오른쪽(모자라면 왼쪽)에 머리 높이로 놓고, 무대(아래 띠가 가린 만큼은 뺌) 안으로 당긴다. 바뀐 때만 자리를 쓴다
 function placeCard() {
   if (CARD.vw !== V.cw) measureCard();
-  const { x: fx, y: fy } = spotsOf(everyoneHere())(cardPeer(CARD.k));
+  const { x: fx, y0: fy } = spotsOf(everyoneHere())(cardPeer(CARD.k));
   const W = V.cw / V.dpr, H = V.ch / V.dpr, bot = (V.insB * V.S) / V.dpr;
   const sx = (wx) => (wx * V.S - Math.round(V.camX * V.S)) / V.dpr, sy = (wy) => (wy * V.S - Math.round(V.camY * V.S)) / V.dpr;
   let left = sx(fx + 10) + 6; if (left + CARD.w > W - 8) left = sx(fx - 10) - 6 - CARD.w;

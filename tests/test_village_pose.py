@@ -7,7 +7,10 @@ ES 모듈로 들여 벡터(`tests/fixtures/community/village_pose.json`)와 견�
 적은 기대값이다). 지은 마을 장면의 자리가 물건 위 · 걸을 수 있는 칸 앞에 있는지도 본다.
 
 - **자리 표**: 자리 꼴(칸 · 보는 쪽 · 갈래 · 엉덩이 점 · 일어설 칸 · 탁자 번호) · 긴 의자 ·
-  분수 가장자리 · 집 가구(가구 표의 `seat` — 뒤집은 가구 포함) 자리와 앉은 그림을 놓는 발 점.
+  분수 가장자리 · 놀이 탁자의 걸상 · 그네 · 집 가구(가구 표의 `seat` — 뒤집은 가구 포함)
+  자리와 앉은 그림을 놓는 발 점.
+- **놀이 탁자**: 같은 탁자 번호를 단 걸상은 둘이고 서로 마주 본다 — 맞은편은 번호로 찾는다.
+- **그네 흔들림**: 시각(`Date.now()`)과 자리 칸으로만 정해져 모두에게 같은 때 같은 만큼이다.
 - **마을 자리 표**: `scenes.js` 의 `buildVillage` 를 node 에서 지어(그림은 빈 자리) 나온 자리
   표를 못박고, 자리마다 칸이 막힌 물건 칸 · 일어설 칸이 걸을 수 있고 출구 · 우편함 자리가
   아니며 바닥 앉기도 되는 칸인지, 갈래 · 보는 쪽이 앉은 그림이 있는 것인지 본다.
@@ -75,6 +78,9 @@ async function main() {
     foot: V.make.map((c) => Q.seatFoot(Q.makeSeat(...c.args))),
     bench: V.bench.map((c) => plain(Q.benchSeats(...c.args))),
     rim: V.rim.map((c) => plain(Q.rimSeats(...c.args))),
+    stool: V.stool.map((c) => plain(Q.stoolSeats(...c.args))),
+    swing: V.swing.map((c) => plain(Q.swingSeats(...c.args))),
+    sway: V.sway.map((c) => Q.swingSway(c.now, c.x)),
     house: V.house.map((c) => plain(Q.houseSeats({ items: items(c.items) }))),
     default_house: plain(Q.houseSeats(H.defaultHouse())),
     furniture: H.FURN.filter((f) => f.seat).map((f) => [f.id, f.w, f.h, f.seat]),
@@ -84,6 +90,7 @@ async function main() {
         key: Q.seatKey(s.x, s.y),
         solid: !!village.solid[s.y * village.w + s.x],
         stand_walk: !SC.blockedIn(village, ...s.stand),
+        stand_near: Math.abs(s.stand[0] - s.x) + Math.abs(s.stand[1] - s.y) === 1,
         stand_exit: !!SC.onExit(village, ...s.stand),
         stand_mail: mail(...s.stand),
         stand_floor: Q.floorOk(vat, ...s.stand),
@@ -164,8 +171,8 @@ def test_pose_numbers_and_sitting_art_are_pinned(ran: dict[str, Any]) -> None:
 
 def test_a_seat_record(ran: dict[str, Any]) -> None:
     """자리 꼴 — 엉덩이 점은 칸 가운데 · 칸 맨 아래 줄에서 hip 만큼 위, 일어설 칸은 보는 쪽 앞
-    칸, 그림을 놓는 발 점은 칸 맨 아래 줄(자리 물건이 그리는 차례 y 보다 1 아래 — 물건보다
-    앞에 보임)."""
+    칸(앞이 막힌 걸상은 따로 준 칸), 그림을 놓는 발 점은 칸 맨 아래 줄(자리 물건이 그리는
+    차례 y 보다 1 아래 — 물건보다 앞에 보임)."""
     assert not _differ(POSE["make"], ran["make"])
     hip = POSE["consts"]["SIT"]["2"]["hip"]
     for case, foot in zip(POSE["make"], ran["foot"], strict=True):
@@ -176,17 +183,21 @@ def test_a_seat_record(ran: dict[str, Any]) -> None:
 
 def test_bench_rim_and_house_seats(ran: dict[str, Any]) -> None:
     """긴 의자 · 분수 가장자리 · 집 가구 자리 — 가구 표의 seat(의자 하나 · 소파 둘), 뒤집은
-    소파는 자리 차례가 바뀌고, seat 가 없거나 모르는 가구는 자리 없음."""
+    소파는 자리 차례가 바뀌고, seat 가 없거나 모르는 가구는 자리 없음. 놀이 탁자 걸상 둘은
+    탁자를 사이에 두고 마주 보고, 그네는 기둥 사이 두 칸이다."""
     assert not _differ(POSE["bench"], ran["bench"])
     assert not _differ(POSE["rim"], ran["rim"])
+    assert not _differ(POSE["stool"], ran["stool"])
+    assert not _differ(POSE["swing"], ran["swing"])
     assert not _differ(POSE["house"], ran["house"])
     assert ran["furniture"] == POSE["furniture"]
     assert ran["default_house"] == POSE["default_house"]
 
 
 def test_the_village_seat_table(ran: dict[str, Any]) -> None:
-    """지은 마을의 자리 표 — 분수 가장자리 둘 · 긴 의자 둘의 넷. 자리 칸은 막힌 물건 칸이고,
-    일어설 칸은 걸을 수 있고 출구 · 우편함 자리가 아니며 바닥 앉기도 되는 칸, 갈래 · 보는 쪽은
+    """지은 마을의 자리 표 — 광장(분수 가장자리 둘 · 긴 의자 넷의 여덟) · 놀이 마당(걸상 여덟 ·
+    긴 의자 넷의 여덟 · 그네 둘). 자리 칸은 막힌 물건 칸이고, 일어설 칸은 바로 곁이며 걸을 수
+    있고 출구 · 우편함 자리가 아니며 바닥 앉기도 되는 칸, 갈래 · 보는 쪽은
     앉은 그림이 있는 것, 자리 열쇠는 겹치지 않는다."""
     village = ran["village"]
     assert village["seats"] == POSE["village"]
@@ -197,10 +208,34 @@ def test_the_village_seat_table(ran: dict[str, Any]) -> None:
         fit
         for fit in village["fit"]
         if not (fit["solid"] and fit["stand_walk"] and fit["art"] and fit["stand_floor"])
+        or not fit["stand_near"]
         or fit["stand_exit"]
         or fit["stand_mail"]
     ]
     assert not bad, bad
+    kinds = [s["kind"] for s in village["seats"]]
+    assert {k: kinds.count(k) for k in kinds} == {"rim": 2, "bench": 16, "stool": 8, "swing": 2}
+
+
+def test_stools_of_one_table_face_each_other(ran: dict[str, Any]) -> None:
+    """놀이 탁자 번호는 1부터 하나씩이고 걸상에만 있다 — 한 번호의 자리는 꼭 둘이며, 같은 줄에서
+    탁자 두 칸을 사이에 두고 왼쪽은 오른쪽을 · 오른쪽은 왼쪽을 본다."""
+    tables: dict[int, list[dict[str, Any]]] = {}
+    for seat in ran["village"]["seats"]:
+        assert (seat["table"] is not None) == (seat["kind"] == "stool"), seat
+        if seat["table"] is not None:
+            tables.setdefault(seat["table"], []).append(seat)
+    assert sorted(tables) == [1, 2, 3, 4]
+    for pair in tables.values():
+        left, right = sorted(pair, key=lambda s: int(s["x"]))
+        assert (left["dir"], right["dir"]) == (3, 2)
+        assert (right["x"] - left["x"], left["y"]) == (3, right["y"])
+
+
+def test_a_swing_moves_by_the_clock(ran: dict[str, Any]) -> None:
+    """그네가 흔들린 점 — 시각과 자리 칸으로만 정해져 누가 언제 들어와도 같다. 나란한 두 그네는
+    같은 때 반대쪽에 있다."""
+    assert not _differ(POSE["sway"], ran["sway"])
 
 
 def test_finding_a_seat(ran: dict[str, Any]) -> None:
