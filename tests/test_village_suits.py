@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을 동물 머리탈 그림이 걷고 앉아도 맞는지, 보이는 것만 굽는지 본다.
+# Purpose: 텃밭마을 동물 탈(머리탈 · 전신탈) 그림이 걷고 앉아도 맞는지, 보이는 것만 굽는지 본다.
 
 """사람 그림(`frontend/village/art/people.js` 의 `charSprite`)에 탈을 씌워 node 의 점 캔버스
 (`test_village_scene_table.py` 의 `CANVAS_JS`)로 굽고 점을 읽는다. 장마다 열아홉 — 선 그림 네
@@ -9,7 +9,7 @@
   어느 방향에서도 멀다(옆 칸과 헷갈리지 않게).
 - **움직임**: 걸어도 머리와 귀는 안 흔들리고, 앉으면 자세의 높이만큼만 통째로 내려간다.
 - **덮는 것**: 머리탈은 머리카락 · 모자 · 소품을 덮고 얼굴 구멍으로 피부와 고른 눈이 보인다.
-  덮인 것은 그림 열쇠에 없고(`seenAs`) 보이는 것은 모두 열쇠에 있다.
+  전신탈은 모두를 덮는다. 덮인 것은 그림 열쇠에 없고(`seenAs`) 보이는 것은 모두 열쇠에 있다.
 - **굽기 몫**: 광장이 가득 차 모두 탈을 쓰고 걷고 앉아도 캐시 상한 아래이고 한 프레임에 새로
   굽는 것은 여섯 장까지다.
 - **닮은 꼴 표**(`LOOKALIKES`): 동물마다 이미 널리 알려진 꾸밈새로 읽히는 색 · 생김의 짝을 특성
@@ -35,6 +35,7 @@ SHOTS = json.loads(
     ).read_text(encoding="utf-8")
 )["shots"]
 HEADS = ["bear", "cat", "dog", "rabbit", "chick", "frog", "panda", "fox"]
+SUITS = ["bear", "rabbit", "cat", "penguin", "sheep", "dino"]
 NAMES = {
     "bear": "곰",
     "cat": "고양이",
@@ -229,6 +230,7 @@ async function main() {
   const under = (i) => ({ eye: i % 4, top: i % 4, hat: 1 + i % 6, item: i % 5, hair: i % 4 });
   const dressed = {
     head: (i) => lxOf({ ...under(i), head: 1 + i % 8 }),
+    suit: (i) => lxOf({ ...under(i), head: i % 9, suit: 1 + i % 6 }),
   };
 
   // 4) 가득 찬 자리 — 모두 걷고 앉으며 돌아볼 때 캐시 칸 수와 프레임마다 새로 굽는 장수
@@ -262,6 +264,8 @@ SEEN = [
     (("31452", "BCDBBBCDAA"), ("31452", "BCDBBBCDAA")),
     (("31452", "BCDBBBCDCA"), ("30052", "BAABBBAACA")),
     (("31452", "BCDBBBCDzA"), ("31452", "BCDBBBCDAA")),
+    (("31452", "BCDBBBCDCD"), ("00000", "AAAAAAAAAD")),
+    (("31452", "AAAAAAAAAD"), ("00000", "AAAAAAAAAD")),
 ]
 
 
@@ -271,7 +275,7 @@ def ran() -> dict[str, Any]:
     payload = {
         "game": GAME_DIR.as_uri() + "/",
         "shots": SHOTS,
-        "slots": ["head"],
+        "slots": ["head", "suit"],
         "seen": [given for given, _ in SEEN],
         "crowd": CROWD,
         "brow": [8, 12],
@@ -287,7 +291,10 @@ def _wrong(rows: list[dict[str, Any]], name: str) -> list[Any]:
 
 def test_the_rows_are_the_animals_in_the_wear_table(ran: dict[str, Any]) -> None:
     """그림의 줄 차례가 옷 표의 줄 차례다 — 뒤통수에 그 동물의 털이 칠해져 있다."""
-    assert [(r["slot"], r["id"]) for r in ran["rows"]] == [("head", a) for a in HEADS]
+    assert [(r["slot"], r["id"]) for r in ran["rows"]] == [
+        *(("head", a) for a in HEADS),
+        *(("suit", a) for a in SUITS),
+    ]
     assert len(SHOTS) == 19
     thin = [(r["slot"], r["id"], r["fur"]) for r in ran["rows"] if r["fur"] < 100]
     assert thin == []
@@ -312,9 +319,11 @@ def test_suits_are_lit_from_the_left_whichever_way_one_faces(ran: dict[str, Any]
 
 def test_animals_stand_apart_from_every_side(ran: dict[str, Any]) -> None:
     """같은 자리의 두 탈은 앞 · 뒤 · 옆 어디서도 50 점 넘게 다르다(머리 하나가 200 점 안팎)."""
-    pairs = ran["apart"]["head"]
-    assert len(pairs) == len(HEADS) * (len(HEADS) - 1) // 2
-    assert [pair for pair in pairs if min(pair[2:]) <= 50] == []
+    for slot, count in (("head", len(HEADS)), ("suit", len(SUITS))):
+        pairs = ran["apart"][slot]
+        assert len(pairs) == count * (count - 1) // 2
+        near = [pair for pair in pairs if min(pair[2:]) <= 50]
+        assert near == []
 
 
 def test_the_person_box_hugs_every_suit(ran: dict[str, Any]) -> None:
@@ -344,8 +353,9 @@ def test_only_what_shows_is_in_the_key(ran: dict[str, Any]) -> None:
 
 
 def test_a_full_plaza_in_suits_stays_under_the_cache(ran: dict[str, Any]) -> None:
-    """모두 탈을 쓰고 열아홉 장을 다 돌아도 상한 아래다."""
-    head = ran["crowd"]["head"]
+    """모두 탈을 쓰고 열아홉 장을 다 돌아도 상한 아래 — 같은 전신탈은 누가 입어도 한 벌이다."""
+    head, suit = ran["crowd"]["head"], ran["crowd"]["suit"]
+    assert suit == {"cells": len(SUITS) * len(SHOTS), "most": 6, "blank": 0}
     assert head["cells"] <= CROWD * len(SHOTS) < CACHE
     assert (head["most"], head["blank"]) == (6, 0)
 
@@ -393,8 +403,7 @@ def test_the_colour_words_mean_what_they_say() -> None:
 def test_no_animal_reads_as_somebody_elses(ran: dict[str, Any]) -> None:
     """특성 표가 닮은 꼴 짝에 안 걸리고, 이름은 동물 이름뿐이다. 동물끼리도 같은 줄이 없다."""
     animals = ran["animals"]
-    assert set(animals) == set(LOOKALIKES) == set(NAMES)
-    assert set(HEADS) <= set(animals)
+    assert set(animals) == set(LOOKALIKES) == set(NAMES) == {*HEADS, *SUITS}
     caught = []
     for animal, pairs in LOOKALIKES.items():
         traits = animals[animal]

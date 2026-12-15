@@ -5,10 +5,11 @@ import { ART } from '../state.js';
 import { mk, outline, mirror, pen } from './kit.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, SIT, FIT, LX, BASE_LOOK, readLx, seenAs, hairUnder } from '../rules/look.js';
 import { eyesOn, hairOn, hatOn, hatRest, itemOn, lensOn, dressOn } from './wear.js';
-import { maskOn } from './suits.js';
+import { maskOn, suitOn } from './suits.js';
 
 // ---- 사람 --------------------------------------------------------------
-// 뒤에서 앞으로 네 겹 — 뒷머리 · 몸(다리 · 몸통 · 팔) · 얼굴 · 머리카락(또는 모자). 겹마다 함수 하나이고 몸통은 FIT 의 몸 상자에 놓는다(머리 · 목 상자는 얹는 것이 쓸 자리).
+// 뒤에서 앞으로 네 겹 — 뒷머리 · 몸(다리 · 몸통 · 팔) · 얼굴 · 머리카락(또는 모자 · 머리탈). 전신탈은 네 겹을 통째로 갈음한다.
+// 겹마다 함수 하나이고 몸통은 FIT 의 몸 상자에 놓는다(머리 · 목 상자는 얹는 것이 쓸 자리).
 // po 는 자세(0 섬 · 1 바닥 · 2 자리 — rules/look.js 의 SIT). 앉으면 머리 쪽 겹은 drop 만큼 내린 펜(H)으로, 몸은 자세대로 그린다(펜 B)
 const IN_W = 18, IN_H = 29, IN_X = (PERSON.w - IN_W) / 2, IN_Y = PERSON.h - IN_H, STRIPE = 1;
 // 칸 좌표 상자 → 그림 펜(테두리 1px 안) 좌표 [x, y, w, h]
@@ -33,10 +34,11 @@ function tonesOf(lk, lx, flip) {
 }
 function charCanvas(lk, dir, fr, po, flip, lx) {
   const dy = po ? SIT[po].drop : 0, torso = penBox(FIT[po][dir].body), k = { ...tonesOf(lk, lx, flip), ty: torso[1] };
-  // 모자 · 더 고른 머리는 둘레 여백까지 나가므로 사람 칸 통째로, 나머지는 18×29 안에 그린다(올림 머리 뭉치의 위 테두리가 잘린 모양까지 그대로)
-  const full = k.hat || k.more || k.head, [c, x] = full ? mk(PERSON.w, PERSON.h) : mk(IN_W, IN_H), { P } = pen(x);
+  // 모자 · 더 고른 머리 · 탈은 둘레 여백까지 나가므로 사람 칸 통째로, 나머지는 18×29 안에 그린다(올림 머리 뭉치의 위 테두리가 잘린 모양까지 그대로)
+  const full = k.hat || k.more || k.head || k.suit, [c, x] = full ? mk(PERSON.w, PERSON.h) : mk(IN_W, IN_H), { P } = pen(x);
   const B = full ? (X, Y, W, h, col) => P(X + IN_X, Y + IN_Y, W, h, col) : P;
   const H = dy ? (X, Y, W, h, col) => B(X, Y + dy, W, h, col) : B, U = k.rest ? under(H, k) : H;
+  if (k.suit) { suitOn(H, B, po, dir, fr, k); return outline(c); }
   backHair(U, dir, k);
   if (po) sitBody(B, po, dir, k, torso); else standBody(B, dir, fr, k, torso);
   face(U, dir, k);

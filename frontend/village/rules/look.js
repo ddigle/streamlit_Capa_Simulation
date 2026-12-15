@@ -54,12 +54,13 @@ const SIT_BOX = {
 // 차림(lx)의 머리 모양 · 모자가 넓히는 만큼 — [발 점에서 양옆, 위 끝](선 그림, 테두리 포함)이고 WEAR.hair · WEAR.hat 의 줄 차례다. 옷 · 신발 · 소품은 상자 안에 든다.
 // 모자와 함께 쓴 올림 머리는 뭉치의 위 테두리까지 그려 한 줄 더 위이고, 뭉치를 두는 모자는 뭉치 밑으로 내려 쓰므로 위 끝은 늘 뭉치다
 const HAIR_REACH = [[7, -26], [7, -26], [10, -26], [8, -27]], HAT_REACH = [[7, -26], [9, -28], [7, -26], [9, -30], [7, -31], [8, -32], [7, -29]], BUN_TOP = -28;
-// 머리탈이 넓히는 만큼 — WEAR.head 의 줄 차례. 탈 밑의 머리 모양 · 모자는 안 보이므로 세지 않고, 앉은 다리도 이 안에 든다
+// 탈이 넓히는 만큼 — WEAR.head · WEAR.suit 의 줄 차례(전신탈은 꼬리까지). 탈 밑의 머리 모양 · 모자는 안 보이므로 세지 않고, 앉은 다리도 이 안에 든다
 const HEAD_REACH = [null, [9, -31], [9, -32], [11, -28], [9, -34], [10, -31], [9, -31], [9, -31], [10, -34]];
+const SUIT_REACH = [null, [11, -31], [10, -34], [11, -32], [11, -28], [11, -28], [12, -30]];
 // 틀린 모습 글자는 기본 모습(받는 쪽이 바꾸는 것과 같음)으로 본다. 자세는 1 · 2 만 앉음이고 그 밖은 서 있음. 머리 모양 · 모자를 더 고르지 않았으면 다섯 자리 모습의 상자 그대로
 export function personBox(lk, lx, pose) {
   const po = pose === 1 || pose === 2 ? pose : 0, rows = po ? SIT_BOX[po] : BOX, w = lx ? readLx(lx) : [], drop = po ? SIT[po].drop : 0, more = w[HAIR_AT] || 0, hat = w[HAT_AT] || 0;
-  const worn = HEAD_REACH[w[HEAD_AT]];
+  const worn = SUIT_REACH[w[SUIT_AT]] || HEAD_REACH[w[HEAD_AT]];
   if (worn) return { x: -worn[0], y: worn[1] + drop, w: worn[0] * 2, h: 1 - worn[1] - drop, up: BOX[0].y - worn[1] - drop };
   if (!more && !hat) return rows[validLook(lk) ? +lk[1] : 0];
   const bun = hairUnder(lk, lx) === BUN, half = Math.max(-rows[0].x, HAIR_REACH[more][0], HAT_REACH[hat][0]);
@@ -70,7 +71,7 @@ export function personBox(lk, lx, pose) {
 // 차림(lx) — 다섯 자리 모습 위에 더 고르는 꾸밈. 자리 열에 B64 한 글자씩이고 글자는 그 자리 표(WEAR)의 줄 번호다. 줄 0 은 다섯 자리 모습 그대로 · 안 씀.
 // 번호가 곧 부호라 자리도 줄도 끝에만 덧붙인다. 앞 여섯 자리와 줄 0 은 공짜(free)이고 나머지는 산 것 목록(own)에 그 id 가 있어야 입는다
 export const LX = Object.freeze(['eye', 'hair', 'hairc', 'top', 'bottom', 'shoes', 'hat', 'item', 'head', 'suit']);
-const HAIR_AT = LX.indexOf('hair'), HAT_AT = LX.indexOf('hat'), HEAD_AT = LX.indexOf('head');
+const HAIR_AT = LX.indexOf('hair'), HAT_AT = LX.indexOf('hat'), HEAD_AT = LX.indexOf('head'), SUIT_AT = LX.indexOf('suit');
 const wearRows = (zero, rows, more = {}) => Object.freeze([{ id: '', n: zero, free: true }, ...rows.map(([id, n, hair]) => ({ id, n, ...more, ...(hair && { hair }) }))].map(Object.freeze));
 const FREE = { free: true };
 // 모자의 hair — 올림 머리의 위 뭉치를 숨기나(hide) 두나(keep)
@@ -115,12 +116,13 @@ export function fixWear(wear, own) {
   const list = readLx(typeof wear === 'string' ? wear.slice(0, LX.length) : '');
   return writeLx(list.map((n, i) => (hasWear(own, LX[i], n) ? n : 0)));
 }
-// 탈이 덮고 남은 것 — 보이는 것만 적은 [모습 글자, 차림 글자]. 머리탈은 머리카락 · 모자 · 소품을
+// 탈이 덮고 남은 것 — 보이는 것만 적은 [모습 글자, 차림 글자]. 전신탈은 모두를 덮어 누가 입어도 같은 그림이고(그 탈 번호만 남음), 머리탈은 머리카락 · 모자 · 소품을
 // 덮고 얼굴(피부 · 눈)과 옷은 남긴다. 탈이 없으면 모습은 그대로이고 차림은 아는 글자만 남는다. 그림과 그림 열쇠가 이것 하나를 쓴다
 export const BASE_LOOK = '00000';
 const HIDDEN = ['hair', 'hairc', 'hat', 'item'].map((slot) => LX.indexOf(slot));
 export function seenAs(lk, lx) {
   const w = readLx(lx), face = validLook(lk) ? lk : BASE_LOOK;
+  if (w[SUIT_AT]) return [BASE_LOOK, writeLx(w.map((n, i) => (i === SUIT_AT ? n : 0)))];
   if (w[HEAD_AT]) return [face[0] + '00' + face.slice(3), writeLx(w.map((n, i) => (HIDDEN.includes(i) ? 0 : n)))];
   return [lk, writeLx(w)];
 }

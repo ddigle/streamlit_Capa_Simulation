@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 동물 탈 그림 — 동물마다 한 줄인 특성 표(ANIMALS)로 머리탈(얼굴이 보이는 둥근 탈)을 그린다(사람 그림 art/people.js 가 부른다. 순수 — 상태를 안 읽는다).
+// Purpose: 텃밭마을 동물 탈 그림 — 동물마다 한 줄인 특성 표(ANIMALS)로 머리탈(얼굴이 보이는 둥근 탈)과 전신탈(머리 · 몸 · 꼬리 · 걸음 · 앉은 몸)을 그린다(사람 그림 art/people.js 가 부른다. 순수 — 상태를 안 읽는다).
 import { PAL, RAMP, FUR } from '../palette.js';
 import { dots, legOf, face3 } from './wear.js';
 
@@ -96,8 +96,8 @@ export const ANIMALS = {
   sheep: { fur: FUR.wool, alt: FUR.skin, limb: FUR.skin, inn: pink, ear: 'side', shell: CURL, body: 'wool', tail: 'pom', bare: true },
   dino: { fur: [PAL.teal01, PAL.teal03, PAL.teal04, PAL.teal05, PAL.green23], alt: FUR.cream, limb: [PAL.teal01, PAL.teal03, PAL.teal04, PAL.teal05, PAL.green23], inn: pink, ear: 'crest', tone: RAMP.coin, body: 'plump', tail: 'thick', shine: PAL.white },
 };
-// WEAR.head 의 줄 차례
-const HEADS = [null, 'bear', 'cat', 'dog', 'rabbit', 'chick', 'frog', 'panda', 'fox'];
+// WEAR.head · WEAR.suit 의 줄 차례
+const HEADS = [null, 'bear', 'cat', 'dog', 'rabbit', 'chick', 'frog', 'panda', 'fox'], SUITS = [null, 'bear', 'rabbit', 'cat', 'penguin', 'sheep', 'dino'];
 const inkOf = (a) => ({ ...legOf(a.fur, a.alt, a.limb), '%': a.inn[0], '&': a.inn[1], '^': a.shine || RAMP.iron[3], ':': a.fur[1], ...MARKS });
 const toneOf = (a, leg) => (a.tone ? { ...leg, ...legOf(a.tone) } : leg);
 
@@ -111,3 +111,88 @@ function head(H, dir, id, leg, open, flip) {
   if (ears && ears.over) earOn();
 }
 export function maskOn(H, dir, k) { const id = HEADS[k.head]; head(H, dir, id, inkOf(ANIMALS[id]), true, k.flip); }
+
+// ---- 몸 ---------------------------------------------------------------------
+// 몸통 — [왼쪽 끝 x, 글자판]을 방향(앞 · 뒤 · 옆)마다. 위 줄은 y 12 이고, 앉으면 네 줄째부터 쓴다
+const BODY = {
+  plump: [
+    [3, ['.22222111.', '3322222211', '33ddddcc21', '3deedddcc1', '3dedddddc1', '3ddddddcc1', '3dddddccc1', '3ddddccbb1', '32ccccbb11', '3222222111', '.22222111.']],
+    [3, ['.11111111.', '3322222211', '3332222221', '3332222221', '3322222221', '3322222211', '3222222211', '3222222211', '2222222111', '2222221111', '.22221111.']],
+    [3, ['..222211..', '.33222221.', 'dd33322221', 'edd3322221', 'edd3322211', 'ddd3222211', 'ddc3222211', 'dcc2222111', '.cc2221111', '.222221111', '..2221111.']],
+  ],
+  egg: [
+    [2, ['..22222111..', '.3322222211.', '.33ddddcc21.', '33deedddcc21', '33dedddddc21', '33ddddddcc11', '33ddddddcc11', '33dddddccc11', '32dddddccc11', '.2ddddcccb1.', '.22cccccb11.', '..22222111..']],
+    [2, ['..11111111..', '.3322222211.', '.3332222221.', '333322222221', '333222222221', '333222222221', '332222222211', '332222222211', '322222222111', '.2222222111.', '.2222221111.', '..22221111..']],
+    [3, ['..222211..', '.d3322221.', 'dd33322211', 'edd3322211', 'edd3322221', 'edd3322221', 'ddd3222211', 'ddc3222211', 'ddc2222111', 'dcc2222111', '.cc222111.', '..222111..']],
+  ],
+  wool: [
+    [2, ['..22322122..', '.3443233222.', '333322332221', '332332222321', '233322332211', '332233222121', '333322332211', '323322222111', '322322122121', '.2332112211.', '..221.1121..']],
+    [2, ['..11211211..', '.3443233222.', '333322332221', '332332222321', '233322332211', '332233222121', '333322332211', '323322222111', '322322122121', '.2332112211.', '..221.1121..']],
+    [3, ['..232211..', '.34432222.', '3333223221', '3323322321', '2333223211', '3322332121', '3333223211', '3233222111', '3223221121', '.233211211', '..22.112..']],
+  ],
+};
+// 꼬리 — [뒤, 옆, 앞에서 비치는 쪽], 저마다 [x, y, 글자판](선 자세). 옆 · 앞은 몸 뒤에, 뒤는 몸 앞에 놓인다
+const TAIL = {
+  bob: [[5, 17, ['.1111.', '134321', '133221', '012210', '.0000.']], [12, 18, ['.32', '332', '.21']]],
+  pom: [[4, 16, ['..1111..', '.134431.', '13443320', '13333220', '.032200.', '..0000..']], [11, 17, ['.343.', '33432', '33322', '.221.']]],
+  long: [[7, 13, ['....dd.', '...dddc', '...3321', '...0001', '..03321', '..13321', '.133221', '1332211', '.12211.']], [12, 11, ['....dd', '...ddc', '...332', '..000.', '..332.', '..332.', '.000..', '.332..', '3332..', '3321..', '221...']], [13, 12, ['...dc', '..ddc', '...21', '...00', '...21', '..221', '.2211', '2211.']]],
+  nub: [[6, 21, ['.32.', '3321', '.21.']], [12, 20, ['2..', '22.', '221', '.11']]],
+  thick: [[4, 16, ['..1331..', '.133320.', '.133320.', '13333220', '13333220', '13332220', '.1332220', '.0332200', '..03220.', '...000..']], [11, 16, ['33......', '3332....', '33322...', '333222..', '3333222.', '33332222', '.2222221', '..211111']], [13, 20, ['...2.', '..221', '22211', '22111', '.111.']]],
+};
+// 등돌기(공룡) — [뒤, 옆]. 꼬리와 함께 움직인다
+const RIDGE = [[[6, 13, ['.33.', '3321', '.21.']], [6, 17, ['.33.', '3321', '.21.']], [7, 21, ['32', '21']]], [[12, 13, ['3.', '32', '2.']], [13, 15, ['.3.', '332', '322']], [16, 17, ['.3', '32', '32']]]];
+// 팔다리 — 왼쪽 것만 적고 오른쪽은 far. 옆모습은 가까운 쪽(밝음) · 먼 쪽(어둠). SOLE 은 앉아서 보이는 발바닥
+const ARM = ['.33', '333', '332', '321', 'DDC', '.CC'], FLIPPER = ['.33', '332', '332', '322', '321', '32.', '2..'], SHIN = ['3332', '3322', '3322'], FOOT = ['EDDDC', 'CCCCB'], SOLE = ['.DDDC.', 'DD!!DC', 'DD!!CC', '.CCCB.'];
+const SIDE_ARM = ['3321', '3321', '3221', '3221', 'DDCB', '.CB.'], SIDE_FLIPPER = ['3321', '3321', '3221', '3221', '3211', '.211'];
+const GROUND = 25; // 발바닥 줄 — 앉아서 내려간 꼬리도 이 줄을 넘지 않는다
+const bare = (rows) => rows.map((row) => row.replace(/[0-4]/g, (ch) => 'ABCDE'[ch])), furry = (rows) => rows.map((row) => row.replace(/[A-E]/g, (ch) => 'ABCDE'.indexOf(ch))), same = (rows) => rows;
+
+// 한 동물의 몸을 그리는 손잡이 — put 글자판 · torso 몸통 · tail 꼬리(등돌기까지) · skin 은 다리(맨살이면 손발 색), hand 는 손(날개면 털 색)
+function limbsOf(B, a, leg, v, flip) {
+  const put = (x, y, rows, l = leg) => dots(B, x, y, rows, l, flip), [bx, rows] = BODY[a.body][v];
+  const low = (x, y, t, l) => put(x, Math.min(y, GROUND + 1 - t.length), t, l);
+  const ridge = (dx, dy) => { if (a.ear === 'crest' && v) for (const [x, y, t] of RIDGE[v - 1]) low(x + dx, y + dy, t, toneOf(a, leg)); };
+  const tail = (dx, dy) => { const t = TAIL[a.tail][v ? v - 1 : 2]; if (v === 2) ridge(dx, dy); if (t) low(t[0] + dx, t[1] + dy, t[2]); if (v === 1) ridge(dx, dy); };
+  const egg = a.body === 'egg';
+  return { v, put, tail, egg, skin: a.bare ? bare : same, hand: egg ? furry : same, stand: () => put(bx, 12, rows), sit: (y) => put(bx, y, rows.slice(4, 11)) };
+}
+// 걸음 — 앞 · 뒤는 발을 번갈아 들고 팔은 반대로, 꼬리는 좌우로. 옆은 다리를 앞뒤로 벌리고 꼬리가 한 점 들린다
+function walkBody({ v, put, tail, egg, skin, hand, stand }, fr) {
+  const l = fr === 1 ? -1 : 0, r = fr === 2 ? -1 : 0, s = l - r, arm = egg ? FLIPPER : ARM;
+  if (v < 2) {
+    if (!v) tail(0, fr ? -1 : 0);
+    if (!egg) { put(3, 21 + l, skin(SHIN)); put(9, 21 + r, skin(far(SHIN))); }
+    put(2, 24 + l, FOOT); put(9, 24 + r, far(FOOT)); put(0, 13 + s, arm); put(13, 13 - s, far(arm)); stand();
+    if (v) tail(-s, 0);
+    return;
+  }
+  tail(0, fr ? -1 : 0);
+  if (fr) {
+    // 짧은 다리(알 꼴 몸)는 한 점 덜 벌린다
+    const [near, rear] = fr === 1 ? [2, 9] : [9, 2], in1 = egg ? Math.sign(rear - near) : 0;
+    if (!egg) { put(rear, 21, skin(['2211', '2211', '2211'])); put(near, 21, skin(SHIN)); }
+    put(rear - 1 - in1, 24, ['DCCBB', 'CBBBB']); put(near - 1 + in1, 24, FOOT);
+  } else { if (!egg) put(5, 21, skin(['33221', '33221', '33221'])); put(4, 24, ['EDDDCB', 'CCCCBB']); }
+  stand(); put(6 - 2 * s, 13, egg ? SIDE_FLIPPER : SIDE_ARM);
+}
+// 의자 — 앞은 두 발바닥이 보이고, 옆은 허벅지를 앞으로 뻗어 정강이가 내려온다(알 꼴 몸은 짧은 다리만)
+function chairBody({ v, put, tail, egg, skin, hand, sit }) {
+  if (!v) { tail(0, 1); sit(16); put(1, 22, SOLE); put(9, 22, far(SOLE)); put(1, 17, hand(['33.', '332', '.DD'])); put(12, 17, hand(['.22', '221', 'CC.'])); return; }
+  tail(0, 2); sit(16);
+  if (egg) { put(2, 21, ['DDC', 'DDC', 'DDC']); put(0, 24, FOOT); } else { put(1, 20, skin(['.33333222', '333322221', '222211111'])); put(0, 23, ['.DDC', 'EDDC', 'CCCB']); }
+  put(6, 17, hand(['3321', '3221', 'DDCB', '.CB.']));
+}
+// 바닥 — 앞은 다리를 벌려 발바닥이 보이고, 뒤는 엉덩이와 꼬리, 옆은 다리를 앞으로 뻗는다
+function floorBody({ v, put, tail, skin, hand, sit }) {
+  if (v === 2) { tail(0, 3); sit(19); put(2, 23, skin(['3333322', '3332221', '2222111'])); put(-1, 21, ['EDC', 'D!C', 'D!C', 'D!C', '.CB']); put(6, 20, hand(['3321', '3221', 'DDCB'])); return; }
+  if (!v) tail(0, 1);
+  sit(19);
+  if (v) { put(0, 23, skin(['3322', '3222', '.222'])); put(12, 23, skin(['2211', '2211', '211.'])); tail(0, 3); } else { put(0, 22, SOLE); put(10, 22, far(SOLE)); }
+  put(0, 19, hand(['.33', '332', 'DDC'])); put(13, 19, hand(['22.', '221', 'CCB']));
+}
+// 전신탈 — B 는 몸 펜, H 는 앉으면 내려가는 머리 펜
+export function suitOn(H, B, po, dir, fr, k) {
+  const id = SUITS[k.suit], a = ANIMALS[id], leg = inkOf(a), limbs = limbsOf(B, a, leg, face3(dir), k.flip);
+  if (po === 2) chairBody(limbs); else if (po) floorBody(limbs); else walkBody(limbs, fr);
+  head(H, dir, id, leg, false, k.flip);
+}
