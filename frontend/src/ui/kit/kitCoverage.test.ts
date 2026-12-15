@@ -107,7 +107,6 @@ const LEGACY_LOOK_CALLERS: Record<string, string> = {
   'screens/required_shortening/qual.tsx QualDialog': 'shk 제 폭',
   'screens/scenario_management/CheckPanel.tsx CheckPanel': 'stl lg',
   'screens/scenario_management/OfficialDialog.tsx OfficialDialog': 'stl md',
-  'screens/standard_target_capa/dialogs.tsx ClearDialog': 'stc sm',
   'screens/standard_target_capa/dialogs.tsx PasteDialog': 'stc lg · stc 붙여넣기',
   'screens/voc/postDialog.tsx NewPost': 'stl md',
   'screens/voc/postDialog.tsx VocPostDialog': 'stl md',
