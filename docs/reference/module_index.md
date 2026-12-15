@@ -62,6 +62,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/equipment_explore_views.py`
 - `src/capa_simulation/api/equipment_loader.py`
 - `src/capa_simulation/api/equipment_main_view.py`
+- `src/capa_simulation/api/equipment_scenario_compare.py`
 - `src/capa_simulation/api/equipment_scenario_tools.py`
 - `src/capa_simulation/api/equipment_scenarios.py`
 - `src/capa_simulation/api/equipment_tables.py`
@@ -198,6 +199,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/components/edit_file_tail.py`
 - `src/capa_simulation/components/edit_grid.py`
 - `src/capa_simulation/components/editor_state.py`
+- `src/capa_simulation/components/equipment_compare_workbook.py`
 - `src/capa_simulation/components/equipment_data_workspace.py`
 - `src/capa_simulation/components/equipment_explorer.py`
 - `src/capa_simulation/components/equipment_import_dialog.py`

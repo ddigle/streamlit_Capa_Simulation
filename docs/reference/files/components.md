@@ -2837,12 +2837,12 @@
   (`formula_text`). Static 가용 식 줄은 결과가 앞 줄이라 어긋날 때만 줄 앞에 두고, 원값부터 다른 ⚠ 달은 두지 않는다.
 - `src/capa_simulation/components/availability_sheet_keys.py` — 비교 시트 key(`GAP_SHEET_CHART_KEY` 등)를 가벼운 모듈에
   둔다 — `app.py` 가 패널·서비스를 import 하지 않고 터치 스크롤 막이(`components/plotly_touch_scroll.py`)에 넣게.
-- `src/capa_simulation/components/availability_sheet_workbook.py` — 가용설비 현황 `Static 대비 일정` 「시트 엑셀」(시트 엑셀
-  넓히기 2 — 「표시」 의 시트 · 호기 목록 둘). 화면 시트와 같은 행 모델(`build_availability_sheet_rows`)을 공정 Capa 상세 시트 엑셀과 같은 길
-  (`process_capa_workbook.month_rows_sheet`)로 옮긴다 — 칸 글 · GAP 증감 글자색 · Static 묶음 면 · 「—」 · ⚠ 를 다시 셈하지 않고,
-  고른 칸 표지는 옮기지 않는다. 호기 목록(`unit_list_workbook`)은 화면 표 그대로(표시명 · 화면 숫자 꼴 · 빈 값은 빈 칸 · 회색 머리
-  줄 고정)에 맨 위 값 줄(공정 · 시나리오 · 조회기간 · 설비 시나리오 · 호기 필터 · 분류)이다. 밝은 테마 토큰 · 새 의존성 없음. Streamlit 을 import 하지 않는다
-  (`tests/test_availability_sheet_workbook.py`).
+- `src/capa_simulation/components/availability_sheet_workbook.py` — 가용설비 현황 `Static 대비 일정` 「시트 엑셀」(「표시」 의 시트 ·
+  호기 목록 둘). 화면 시트와 같은 행 모델(`build_availability_sheet_rows`)을 공정 Capa 상세 시트 엑셀과 같은 길
+  (`process_capa_workbook.month_rows_sheet`)로 옮긴다 — 칸 글 · 글자색 · 면 · 「—」 · ⚠ 를 다시 셈하지 않고, 고른 칸 표지는
+  옮기지 않는다. 호기 목록(`unit_list_workbook`)은 화면 표 그대로다(밝은 테마).
+  목록 표 한 장(`list_sheet`)은 설비 시나리오 「견주기」 엑셀(`components/equipment_compare_workbook.py` — 표 셋이 시트 셋, 공정은
+  원본 공정명)과 한 벌이다(`tests/test_availability_sheet_workbook.py` · `tests/test_equipment_compare_workbook.py`).
 - `src/capa_simulation/components/process_capa_canvas.py` — `공정 Capa 상세` 결합 월 캔버스(① Static 기준 ② 일정 가용
   ③ 비가동 ④ 단축 ⑤ 비가동 일정 — 2026-11-12 사용자 답 k-c0)의 순수 그림 함수 `build_process_capa_canvas`. 세션·캐시·DB 를 보지 않는다. 행 모델은
   `build_process_capa_rows`(행 · 칸 글 · 칠 · 부족 띠 열)이고 그림과 시트 엑셀이 같은 것을 읽는다. ④ · ⑤ 를 글로 옮기는

@@ -47,6 +47,7 @@ __all__ = [
     "UnitListWorkbookRequest",
     "availability_sheet_workbook",
     "excel_number_format",
+    "list_sheet",
     "unit_list_workbook",
 ]
 
@@ -119,14 +120,31 @@ def unit_list_workbook(request: UnitListWorkbookRequest) -> bytes:
 
 
 def _unit_list_sheet(request: UnitListWorkbookRequest) -> Sheet:
-    """맨 위 제목 · 머리 값 줄, 한 줄 띄고 머리(고정) · 행. 숫자 열은 화면 자릿수 꼴의 숫자
-    칸이다."""
+    return list_sheet(
+        name=UNIT_LIST_SHEET,
+        title=UNIT_LIST_TITLE,
+        table=request.table,
+        formats={name: excel_number_format(digits) for name, digits in request.digits.items()},
+        heading=request.heading,
+    )
+
+
+def list_sheet(
+    *,
+    name: str,
+    title: str,
+    table: pd.DataFrame,
+    formats: Mapping[str, str],
+    heading: Sequence[tuple[str, str]],
+) -> Sheet:
+    """목록 표 한 장 — 맨 위 제목 · 머리 값 줄, 한 줄 띄고 머리(고정) · 행. `formats` 는 숫자 열의
+    엑셀 숫자 꼴이다. 색은 지금 테마의 토큰이다 — 부르는 쪽이 밝게로 못박고 부른다."""
     text = _hex(tokens.TEXT)
     muted = _hex(tokens.TEXT_MUTED)
     rows: list[list[XlsxCell | None]] = [
-        [XlsxCell(UNIT_LIST_TITLE, Style(bold=True, size=TITLE_SIZE, color=text))]
+        [XlsxCell(title, Style(bold=True, size=TITLE_SIZE, color=text))]
     ]
-    for item, value in request.heading:
+    for item, value in heading:
         rows.append(
             [
                 XlsxCell(item, Style(color=muted, size=SMALL_SIZE)),
@@ -142,22 +160,15 @@ def _unit_list_sheet(request: UnitListWorkbookRequest) -> Sheet:
         horizontal="center",
         bottom=Edge("medium", _hex(tokens.BORDER_STRONG)),
     )
-    columns = [str(column) for column in request.table.columns]
-    rows.append([XlsxCell(name, header_style) for name in columns])
+    columns = [str(column) for column in table.columns]
+    rows.append([XlsxCell(column, header_style) for column in columns])
     grid = Edge("thin", _hex(tokens.BORDER))
     styles = [
-        Style(
-            color=text,
-            size=VALUE_SIZE,
-            number_format=(
-                excel_number_format(request.digits[name]) if name in request.digits else None
-            ),
-            bottom=grid,
-        )
-        for name in columns
+        Style(color=text, size=VALUE_SIZE, number_format=formats.get(column), bottom=grid)
+        for column in columns
     ]
-    widths = [_text_width(name) for name in columns]
-    for record in request.table.itertuples(index=False, name=None):
+    widths = [_text_width(column) for column in columns]
+    for record in table.itertuples(index=False, name=None):
         line: list[XlsxCell | None] = []
         for position, value in enumerate(record):
             cell_value = _plain_value(value)
@@ -166,7 +177,7 @@ def _unit_list_sheet(request: UnitListWorkbookRequest) -> Sheet:
                 widths[position] = max(widths[position], _text_width(str(cell_value)))
         rows.append(line)
     return Sheet(
-        name=UNIT_LIST_SHEET,
+        name=name,
         rows=rows,
         widths={
             position: min(MAX_WIDTH, max(MIN_WIDTH, width + 2))
