@@ -877,7 +877,7 @@ def first_press_refusal(held: SpaceDraft | None, words: str) -> str:
     return plain_text(common_conflict_reopened(words))
 
 
-def _same_base(held: SpaceDraft, pair: tuple[str, str | None] | None) -> bool:
+def same_base(held: SpaceDraft, pair: tuple[str, str | None] | None) -> bool:
     """이 요청이 편집본을 세운 쌍을 실었나. 쌍 없이(새 세션 기본값) 세운 편집본은 그때 기본값이던
     쌍을 실은 요청(기본값이 옮은 뒤 수명 문지기가 그 쌍으로 읽음 — `draft_life`)도 같은 쌍이다."""
     return held.pair == pair or (held.pair is None and pair == (held.scenario_id, held.schedule_id))
@@ -906,7 +906,7 @@ def open_draft(context: Any, *, create: bool) -> Opened:
     with STORE.tab_lock(user, tab):
         held = STORE.peek(key)
         if held is not None and held.token != revision_token(context.snapshot):
-            if not _same_base(held, pair) and not _moved_on(held, context.session):
+            if not same_base(held, pair) and not _moved_on(held, context.session):
                 # 이 탭이 쌍을 바꿨다 — 저장 안 한 설비 편집이면 말없이 버리지 않는다(지금 앱은
                 # 「변경을 버리고 불러오기」 체크 없이는 쌍을 옮기지 않는다).
                 if held.unsaved():
@@ -1430,7 +1430,7 @@ def unsaved_state(user: str, tab: str, session: Any = None) -> tuple[int, bool]:
             return 0, False
         fab = held.fab is not None
         snapshot = getattr(session, "snapshot", None) if session is not None else None
-        if snapshot is not None and _same_base(held, requested_pair()):
+        if snapshot is not None and same_base(held, requested_pair()):
             token = revision_token(snapshot)
             if held.token != token:
                 spread = _moved_on(held, session)

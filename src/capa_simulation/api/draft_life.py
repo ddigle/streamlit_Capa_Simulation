@@ -710,14 +710,13 @@ def rewrite_source(query: bytes, sources: dict[str, str]) -> bytes | None:
 
 def _pinned_sender(send: Send, pair: Pair) -> Send:
     """응답 머리에 쌍 옮김 머리(`X-Capa-Eq-Moved` — 알림 표지 없이)를 단다. 이 요청이 그 쌍에서 더
-    앞당겼으면(`pair_move.advance`) 앞당긴 쌍이다."""
+    옮겼으면 옮긴 쌍과 그 알림 표지다(`pair_move` — 편집을 들고 앞당긴 때는 표지 없음)."""
     from capa_simulation.api import pair_move
 
     async def sender(message: Message) -> None:
         if message["type"] == "http.response.start":
-            held = pair_move.effective(pair) or pair
-            value = f"{held[0]}:{held[1] or ''}".encode("latin-1")
-            headers = [*message.get("headers", []), (pair_move.MOVED_HEADER, value)]
+            moved = pair_move.moved_from(pair) or pair_move.Move(pair, pair, {})
+            headers = [*message.get("headers", []), *moved.header_values()]
             message = {**message, "headers": headers}
         await send(message)
 

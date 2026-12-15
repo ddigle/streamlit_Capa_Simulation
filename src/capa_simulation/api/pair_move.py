@@ -254,13 +254,18 @@ def move_message(
     return message + (DISCARDED_TAIL if discarded else "")
 
 
-def _discard(user: str, tab: str, old: Pair) -> bool:
-    """그 탭 설비 편집본이 옛 쌍의 것이면 버린다(FAB 대기분은 남김 — 지금
-    `discard_drafts_for_session_move`). 버린 설비 편집(미저장)이 있었으면 참."""
+def _discard(user: str, tab: str, old: Pair, *, gone: bool = False) -> bool:
+    """그 탭 설비 편집본이 옛 쌍의 것이면(쌍 없이 세운 편집본은 그때 기본값이 옛 쌍이면) 버린다(FAB
+    대기분은 남김 — 지금 `discard_drafts_for_session_move`). 시나리오가 사라졌으면(`gone`) 그
+    시나리오의 어느 리비전 위의 편집이든 버린다 — 편집을 들고 앞당긴 뒤 옛 쌍을 실은 늦은 요청이
+    먼저 알아채도, 저장할 곳 없는 편집이 남아 공식을 여는 길을 막지 않게. 버린 설비 편집(미저장)이
+    있었으면 참."""
     from capa_simulation.api import space_draft
 
     held = space_draft.peek(user, tab)
-    if held is None or held.pair != old:
+    if held is None:
+        return False
+    if not (held.scenario_id == old[0] if gone else space_draft.same_base(held, old)):
         return False
     unsaved = bool(held.unsaved())
     space_draft.reset(user, tab, keep_fab=True)
@@ -327,7 +332,7 @@ def leave_missing(catalog: EquipmentScenarioCatalog, pair: Pair) -> Pair | None:
     moved = target
 
     def words(user: str, tab: str) -> str:
-        dropped = _discard(user, tab, pair)
+        dropped = _discard(user, tab, pair, gone=True)
         dropped = _discard_manual(user, tab, pair) or dropped
         return missing_message(catalog, pair, moved, discarded=dropped)
 

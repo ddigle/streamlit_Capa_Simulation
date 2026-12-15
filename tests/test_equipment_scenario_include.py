@@ -663,7 +663,7 @@ def test_a_blank_include_alone_is_unsaved_saved_and_discarded(world: Any) -> Non
 
 def test_someone_elses_common_save_keeps_the_include(world: Any) -> None:  # noqa: F811
     """남이 공통 칸만 저장했으면 넣은 호기도 고치던 일정처럼 새 저장본 위에 남는다 — 공통 칸을 친
-    그 누름만 얹지 않는다(다시 얹는 규칙은 `test_web_equipment_schedule_carry.py`)."""
+    그 누름만 얹지 않는다(다시 얹는 규칙의 나머지는 `test_web_equipment_scenario_seams.py`)."""
     from capa_simulation.api import space_draft
 
     app, repository = world
