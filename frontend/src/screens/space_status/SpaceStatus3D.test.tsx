@@ -426,8 +426,8 @@ describe('도면과 3D 잇기 — 고른 호기로 켜고, 보던 설비로 끈�
   const [FIRST, OTHER] = ['DEMO-EQ-01', 'DEMO-EQ-02']
   const STATE = '설비 상태'
   const SHORT = '필요 단축'
-  /** 흉내 서버 — 새 색 기준을 막을지 · 다음 답의 판정 표지(글이 바뀌면 data 도 새것이다). */
-  const server = { blocked: false, sign: '1' }
+  /** 흉내 서버 — 새 색 기준을 막을지 · 도면 물음이 실패할지 · 다음 답의 판정 표지(글이 바뀌면 data 도 새것이다). */
+  const server = { blocked: false, down: false, sign: '1' }
 
   const panel = (picked: string | null) => ({
     key: 'C1_2F',
@@ -446,6 +446,7 @@ describe('도면과 3D 잇기 — 고른 호기로 켜고, 보던 설비로 끈�
     const basis = url.searchParams.get('basis')
     const viewer = /\/space\/(floors\/[^/]+|fab)\/view$/.test(decodeURIComponent(url.pathname))
     if (!viewer && !url.pathname.includes('/views/space-status')) return response
+    if (viewer && server.down) return new Response(JSON.stringify({ error: 'boom', message: '흉내 오류' }), { status: 500, headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' } })
     if (basis === STATE && server.blocked)
       return new Response(JSON.stringify({ error: BASIS_HIDDEN, message: '막힘' }), { status: 403, headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' } })
     const { data } = (await response.json()) as { data: ReturnType<typeof drawing> & typeof SCREEN_VIEW }
@@ -467,7 +468,7 @@ describe('도면과 3D 잇기 — 고른 호기로 켜고, 보던 설비로 끈�
   }
 
   beforeEach(() => {
-    Object.assign(server, { blocked: false, sign: '1' })
+    Object.assign(server, { blocked: false, down: false, sign: '1' })
     const base = vi.mocked(fetch).getMockImplementation() as (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
     vi.mocked(fetch).mockImplementation((input, init) => answer(base, input, init))
   })
@@ -754,5 +755,59 @@ describe('도면과 3D 잇기 — 고른 호기로 켜고, 보던 설비로 끈�
     expect(asked().some((line) => line.includes(`picked=${FIRST}`))).toBe(false)
     expect(focusOf(calls.at(-1))).toBeNull()
     expect(readScreenValue('space_status', 'layer.picked', null)).toMatchObject({ floor: 'C1-2F', unit: OTHER })
+  })
+
+  it('끈 도면에서 다른 호기를 고른 뒤 도면이 내려갔다(물음 실패 · 막힌 색 기준) 다시 서면 3D 에서 넘긴 옛 호기로 되맞추지 않는다 — 고른 채면 그대로 맞춘다', async () => {
+    const { view, client, calls, choose, on, off, look } = await join('C1-2F', { 'space_status::basis': STATE })
+    const again = () => act(() => client.resetQueries({ queryKey: ['space', 'drawing'] }))
+    /** 도면 물음이 한 번 실패해 섬이 내려갔다, 다시 물어 선다. */
+    const fall = async () => {
+      server.down = true
+      await again()
+      await waitFor(() => expect(view.queryByTestId('capa-space-island')).toBeNull())
+      server.down = false
+      const before = calls.length
+      await again()
+      await waitFor(() => expect(calls.length).toBeGreaterThan(before))
+      return focusOf(calls.at(-1))?.id ?? null
+    }
+    await on()
+    look(OTHER)
+    expect((await off())?.id).toBe(OTHER)
+    choose(OTHER)
+    expect(await fall()).toBe(OTHER)
+    choose(FIRST)
+    expect(await fall()).toBeNull()
+
+    await on()
+    look(OTHER)
+    expect((await off())?.id).toBe(OTHER)
+    choose(FIRST)
+    server.blocked = true
+    const before = calls.length
+    await again()
+    await waitFor(() => expect(readScreenValue('space_status', 'basis', '')).toBeNull())
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before))
+    expect(focusOf(calls.at(-1))).toBeNull()
+  })
+
+  it('「도면에서 보기」 로 다른 층을 거쳐 돌아온 층에는 3D 에서 넘긴 호기가 남지 않는다', async () => {
+    const { view, calls, toggle, relink } = setup('C1-2F')
+    await waitFor(() => expect(calls.at(-1)?.data['floor']).toBe('C1 2F'))
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space3d')).toBeTruthy())
+    const ref = hold.props?.lookedRef
+    if (ref) ref.current = () => OTHER
+    fireEvent.click(toggle())
+    await waitFor(() => expect(focusOf(calls.at(-1))?.id).toBe(OTHER))
+    const epoch = calls.at(-1)?.data['epoch']
+    act(() => calls.at(-1)?.setStateValue('chosen', { epoch, id: OTHER }))
+    let nonce = 0
+    for (const floor of ['C1-1F', 'C1-2F']) {
+      nonce += 1
+      relink({ nonce, floor, process: null, target: null })
+      await waitFor(() => expect(calls.at(-1)?.data['floor']).toBe(floor.replace('-', ' ')))
+      expect(focusOf(calls.at(-1))).toBeNull()
+    }
   })
 })

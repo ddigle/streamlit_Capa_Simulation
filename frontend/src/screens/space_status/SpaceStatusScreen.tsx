@@ -375,8 +375,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     delete rest['focus']
     return handed.id === null ? rest : { ...rest, focus: { id: handed.id, token: handed.token } }
   }, [islandData, handed, callKey])
-  // 그려 둔 도면의 층(층을 옮기는 동안은 떠나온 층의 도면이 서 있다).
-  const drawnFloor = call?.data['scope'] === 'floor' && typeof call.data['floor'] === 'string' ? floorParam(call.data['floor']) : null
+  const drawnFloor = drawnFloorOf(call?.data)
   const canEdit = meta?.toggles.edit.visible !== false
   // 섬이 알린 적용 전 상태(편집기 열쇠와 함께 쥔다 — 다른 편집기 · epoch 의 것은 쓰지 않는다).
   const [edits, setEdits] = useState<{ key: string; edits: IslandEdits } | null>(null)
@@ -717,10 +716,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       if (event.name === 'pick') {
         // 층 상세에서 누른 호기(필요 단축 칸이 선 동안만 온다 — pickToServer). 옛 epoch 값은 버린다(지금 `_dispatch_pick`). 연 층이 아니라 그린 층의
         // 것으로 쥔다 — 층을 옮기는 동안 떠나온 층의 도면에서 누른 호기가 새 층 물음에 섞이지 않는다.
-        const floor = drawnFloorOf(call?.data)
-        if (!value || value['epoch'] !== epoch || floor === null) return
+        if (!value || value['epoch'] !== epoch || drawnFloor === null) return
         const id = typeof value['id'] === 'string' && value['id'].trim() ? value['id'].trim() : null
-        setPicked({ floor, unit: id, now: id !== null })
+        setPicked({ floor: drawnFloor, unit: id, now: id !== null })
       } else if (event.name === 'navigate') {
         if (!value || value['epoch'] !== epoch || typeof value['target'] !== 'string') return
         const param = floorParam(value['target'])
@@ -766,7 +764,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         })
       }
     },
-    [apply, call, checkSheet, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, showFloorNotice, target],
+    [apply, call, checkSheet, drawnFloor, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, showFloorNotice, target],
   )
 
   // 필요 단축 일정 「도면에서 보기」 도착 — 색 기준 = 필요 단축, 목표 = target(받을 수 있는 값만), 그 층의 칩 = proc, 누른
@@ -975,7 +973,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     const held = chosenRef.current
     const unit = held && held.key === callKey && held.epoch === epoch ? held.id : null
     setView3d(true)
-    setHanded(null)
     setArrival3d(unit !== null && target.scope === 'floor' && drawnFloor === target.floor ? { floor: target.floor, from: null, unit } : null)
   }, [callKey, drawnFloor, epoch, setView3d, target])
   // 3D 끄기 — carry 면 보던 설비를 도면에 넘긴다(칸이 서지 못했으면 도면에서 데려가던 것 그대로). 색 기준 「필요 단축」 의 층 칸도 도면에서 그 호기를
@@ -1149,6 +1146,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     return () => setArrival3d((held) => (held?.floor === stood3d ? null : held))
   }, [stood3d])
   const islandShown = Boolean(call && islandData && (assets.data || show3d))
+  // 넘겨받은 호기는 도면이 그것을 고른 채인 동안만 쥔다 — 다른 것을 고른 뒤 도면이 내려가면(물음 실패 · 막힌 색 기준) 걷어, 같은 도면이 다시 설 때 옛
+  // 호기로 되맞추지 않는다.
+  const stoodPlan = islandShown && !show3d ? callKey : null
+  useEffect(() => {
+    if (stoodPlan === null) return
+    return () => {
+      const last = chosenRef.current?.id ?? null
+      setHanded((held) => (held?.id && held.id !== last ? { ...held, id: null } : held))
+    }
+  }, [stoodPlan])
   // 저장 줄은 배치 편집 중이거나 저장할 배치 변경이 있을 때 선다. 도면이 서지 못한 회차(도면 · 편집기 파일 거절)는 켜기 자리가 없어 줄로
   // 세운다(읽는 중에는 세우지 않는다 — 도면이 서면 곧 첫 줄로 옮겨 본문이 출렁인다).
   const rowShown =
@@ -1293,7 +1300,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           panel={floorLayerMeta.panel}
           onChip={(value) => setChips({ ...chips, [target.floor]: { value, level: value ? (screenLayer?.level.value ?? null) : null } })}
           onPick={(unit) => {
-            setPicked({ floor: drawnFloorOf(call?.data) ?? target.floor, unit, now: true })
+            setPicked({ floor: drawnFloor ?? target.floor, unit, now: true })
             if (show3d) leave3d()
           }}
           onOpenBoard={openBoard}
