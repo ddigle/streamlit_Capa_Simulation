@@ -138,7 +138,7 @@ describe('다리 — window.capaVillage 꼴', () => {
     const socket = r.sockets.at(-1) as FakeSocket
     socket.onopen?.({})
     socket.receive({ t: 'welcome', instance: 'i1', me: peer('me'), v: 1, peers: [], caps: ['delta'], build: 'village-Demo_1.js' })
-    expect(r.village.bridge.features()).toEqual({ delta: false, dm: false, play: false, build: 'village-Demo_1.js' })
+    expect(r.village.bridge.features()).toEqual({ delta: true, dm: false, play: false, build: 'village-Demo_1.js' })
     const held = r.village.bridge.features()
     held.build = 'changed'
     expect(r.village.bridge.features().build).toBe('village-Demo_1.js')

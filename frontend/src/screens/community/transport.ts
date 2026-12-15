@@ -12,6 +12,9 @@
 // (api/writeWatch rawFetch). 머리는 바깥 틀 쓰기 머리 둘(탭 표지 · 처음 받은 계정)만 싣는다.
 // 기능 이름표: join 에 이 화면이 아는 기능 이름(caps)을 싣고, welcome · join 답의 허브 caps · build(게임 파일 이름)를 쥐어 features() 로 낸다 —
 // 기능은 둘 다 아는 것만 참, 옛 허브(caps 칸 없음)면 모두 거짓 · build null. 허브가 Peer 에 찍은 그 사람의 이름표 cp 는 Peer 에 그대로 싣는다.
+// 바뀐 칸: 허브와 함께 delta 를 알면 updated 원소는 바뀐 칸만 온다 — 쥔 Peer 에 합쳐(presence 의 null 은 그 칸 지움) 듣는 쪽(게임)에는 지금처럼
+// 합친 전체를 넘긴다. joined 는 전부라 갈아 끼운다. 제 바뀐 칸은 버리고, 모르는 사람의 바뀐 칸이면 전부를 다시 청한다(웹소켓 x full · 폴링 다음
+// sync since 0 — 10초에 한 번). delta 를 함께 모르면(옛 허브) updated 도 전부라 지금처럼 갈아 끼운다.
 import { capaHeaders } from '../../api/client.ts'
 import { accountStopOf, noteAccountChanged, noteSignedOut, type AccountStopText } from '../../api/sessionBand.ts'
 import { rawFetch } from '../../api/writeWatch.ts'
@@ -75,7 +78,9 @@ export type TransportDeps = {
 }
 
 /** 이 화면이 아는 기능 이름표 — 그 기능을 짓는 단계가 이름을 더한다(허브 api/community.py CAPS 와 같은 이름). */
-export const CAPS: readonly string[] = []
+export const CAPS: readonly string[] = ['delta']
+/** 모르는 사람의 바뀐 칸을 받았을 때 전부를 다시 청하는 사이(허브도 사람마다 이 사이로 받는다). */
+export const FULL_GAP_MS = 10_000
 
 export const OPEN_TIMEOUT_MS = 5_000
 export const WELCOME_TIMEOUT_MS = 5_000
@@ -138,6 +143,27 @@ export function peerOf(value: unknown): Peer | null {
 /** 글 목록만 — 그 밖의 원소는 버린다. */
 function names(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+}
+
+/** 쥔 presence 에 바뀐 칸을 합친 새 물건 — 값 null 은 그 칸을 지운다(__proto__ 칸은 건너뛴다). */
+export function mergePresence(held: Presence, changed: Presence | null): Presence {
+  const next: Presence = { ...held }
+  for (const [key, value] of Object.entries(changed ?? {})) {
+    if (key === '__proto__') continue
+    if (value === null) delete next[key]
+    else next[key] = value
+  }
+  return next
+}
+
+/** 바뀐 칸 원소에 실려 온 사람 칸만(by · name · sid · cp — 허브는 한 세션 동안 바뀌지 않아 보통 싣지 않는다). */
+function namedOf(raw: Record<string, unknown>): Partial<Peer> {
+  return {
+    ...(typeof raw.by === 'string' ? { by: raw.by } : {}),
+    ...(typeof raw.name === 'string' ? { name: raw.name } : {}),
+    ...(typeof raw.sid === 'number' ? { sid: raw.sid } : {}),
+    ...(Array.isArray(raw.cp) ? { cp: names(raw.cp) } : {}),
+  }
 }
 
 function peersIn(value: unknown): Peer[] {
@@ -209,6 +235,9 @@ export class CommunityTransport {
   /** 마지막 welcome · join 답의 허브 기능 이름표 · 게임 파일 이름(옛 허브면 빈 목록 · null). */
   private hubCaps: readonly string[] = []
   private build: string | null = null
+  /** 전부 다시 청함 — 마지막으로 청한 때 · 폴링이면 다음 sync 를 since 0 으로. */
+  private fullAskedAt = Number.NEGATIVE_INFINITY
+  private wantFull = false
   private readonly timers = new Map<TimerName, unknown>()
 
   constructor(deps: Partial<TransportDeps> = {}) {
@@ -542,7 +571,8 @@ export class CommunityTransport {
     }
     const patch = this.pending
     this.pending = null
-    const answer = await this.post('sync', { session, since: this.version, ...(patch ? { patch } : {}) })
+    const full = this.wantFull
+    const answer = await this.post('sync', { session, since: full ? 0 : this.version, ...(patch ? { patch } : {}) })
     if (run !== this.run || !this.active) {
       this.restore(patch)
       return
@@ -557,6 +587,7 @@ export class CommunityTransport {
         return
       }
       this.attempt = 0
+      if (full) this.wantFull = false
       this.applyDiff(answer.data)
       this.set({ status: 'slow' })
       this.connectedNow()
@@ -681,6 +712,7 @@ export class CommunityTransport {
     this.version = typeof data.v === 'number' ? data.v : 0
     this.hubCaps = names(data.caps)
     this.build = typeof data.build === 'string' && data.build ? data.build : null
+    this.wantFull = false
     const list = peersIn(data.peers).filter((peer) => peer.peer !== me?.peer)
     const next = new Map(list.map((peer) => [peer.peer, peer]))
     const left = [...this.known.values()].filter((peer) => !next.has(peer.peer))
@@ -691,21 +723,15 @@ export class CommunityTransport {
     this.emitPeers({ joined, updated, left })
   }
 
-  /** peers 말 · sync 답 — 고침만 든다. 아는 사람의 joined 는 고침으로, 모르는 사람의 updated 는 새로 옴으로 읽는다. */
+  /** peers 말 · sync 답 — 고침만 든다. 아는 사람의 joined 는 고침으로 읽는다. updated 는 허브와 함께 delta 를 알면 바뀐 칸 합침(머리 설명),
+   *  아니면 전부라 joined 와 같이(모르는 사람이면 새로 옴). */
   private applyDiff(data: Record<string, unknown>): void {
     if (typeof data.v === 'number') this.version = data.v
     const mine = this.state.me?.peer ?? null
     const diff: PeerDiff = { joined: [], updated: [], left: [] }
-    for (const peer of [...peersIn(data.joined), ...peersIn(data.updated)]) {
-      if (peer.peer === mine) {
-        this.set({ me: { ...peer } })
-        continue
-      }
-      const held = this.known.get(peer.peer)
-      const merged = held ? { ...held, ...peer, presence: peer.presence } : peer
-      this.known.set(peer.peer, merged)
-      ;(held ? diff.updated : diff.joined).push(merged)
-    }
+    const delta = this.features().delta
+    for (const peer of [...peersIn(data.joined), ...(delta ? [] : peersIn(data.updated))]) this.takeWhole(peer, mine, diff)
+    const missing = delta && this.mergeChanged(data.updated, mine, diff)
     for (const id of leftIds(data.left)) {
       const held = this.known.get(id)
       if (!held) continue
@@ -713,6 +739,46 @@ export class CommunityTransport {
       diff.left.push(held)
     }
     this.emitPeers(diff)
+    if (missing) this.askFull()
+  }
+
+  /** 전부 꼴 Peer 하나 — 나면 me 로, 아는 사람이면 고침(presence 갈아 끼움), 모르면 새로 옴. */
+  private takeWhole(peer: Peer, mine: string | null, diff: PeerDiff): void {
+    if (peer.peer === mine) {
+      this.set({ me: { ...peer } })
+      return
+    }
+    const held = this.known.get(peer.peer)
+    const merged = held ? { ...held, ...peer, presence: peer.presence } : peer
+    this.known.set(peer.peer, merged)
+    ;(held ? diff.updated : diff.joined).push(merged)
+  }
+
+  /** 바뀐 칸 원소들 — 쥔 Peer 에 합친다. 제 것은 버리고(나는 presence 를 쥐지 않는다), 모르는 사람이면 버리고 참(전부 다시 청할 까닭)을 낸다. */
+  private mergeChanged(value: unknown, mine: string | null, diff: PeerDiff): boolean {
+    let missing = false
+    for (const item of Array.isArray(value) ? value : []) {
+      const raw = record(item)
+      if (!raw || typeof raw.peer !== 'string' || !raw.peer || raw.peer === mine) continue
+      const held = this.known.get(raw.peer)
+      if (!held) {
+        missing = true
+        continue
+      }
+      const merged: Peer = { ...held, ...namedOf(raw), presence: mergePresence(held.presence, record(raw.presence)) }
+      this.known.set(raw.peer, merged)
+      diff.updated.push(merged)
+    }
+    return missing
+  }
+
+  /** 허브에 전부를 다시 청한다(FULL_GAP_MS 에 한 번) — 웹소켓은 x full, 폴링은 다음 sync 의 since 0. */
+  private askFull(): void {
+    const now = this.deps.now()
+    if (now - this.fullAskedAt < FULL_GAP_MS) return
+    this.fullAskedAt = now
+    if (this.socket && this.welcomed) this.send(this.socket, { t: 'x', k: 'full' })
+    else if (this.session) this.wantFull = true
   }
 
   // ------------------------------------------------------------ 웹소켓 보내기

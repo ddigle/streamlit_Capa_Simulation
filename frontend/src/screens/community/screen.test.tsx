@@ -123,7 +123,7 @@ describe('커뮤니티 화면', () => {
     expect(sockets).toHaveLength(1)
     expect(screen.getByRole('button', { name: COMMUNITY_TEXT.enter }).getAttribute('aria-busy')).toBe('true')
     welcome(sockets[0] as FakeSocket, '감자')
-    expect(sockets[0]?.sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: [] })
+    expect(sockets[0]?.sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: ['delta'] })
     const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
     expect(frame.getAttribute('src')).toBe(VILLAGE_PATH)
     expect(VILLAGE_PATH).toBe('/village.html')

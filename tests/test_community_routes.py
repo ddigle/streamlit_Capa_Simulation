@@ -1,4 +1,4 @@
-# Purpose: 커뮤니티 창구의 경로 차례 · 끄개 · 문지기 · 등급 · ws 말 차례 · 이름표를 새 서버로 본다.
+# Purpose: 커뮤니티 창구의 경로 차례 · 끄개 · 문지기 · 등급 · ws 말 차례 · 이름표 · 바뀐 칸을 새 서버로 본다.
 
 """커뮤니티 경로(`api/community.py`)를 새 서버 앱(`host.create_host`)에 그대로 꽂아 부른다.
 
@@ -149,6 +149,24 @@ def test_off_mode_poll_round_trip_through_the_server(app: Any) -> None:
     assert broken.status == 400 and _body(broken)["error"] == C.BAD_REQUEST
 
 
+def test_a_delta_poll_guest_gets_only_changed_fields_through_the_server(app: Any) -> None:
+    delta = {"caps": ["delta"]}
+    first = _body(_post(app, C.JOIN_PATH, {**_join_body("감자", 1), **delta}, WRITE))["data"]
+    second = _body(_post(app, C.JOIN_PATH, {**_join_body("고구마", 2), **delta}, WRITE))["data"]
+    patch = {"session": second["session"], "since": second["v"], "patch": {"x": 3, "y": 4}}
+    _post(app, C.SYNC_PATH, patch, WRITE)
+    seen = _body(
+        _post(app, C.SYNC_PATH, {"session": first["session"], "since": first["v"]}, WRITE)
+    )["data"]
+    assert seen["joined"][0]["presence"] == {"x": 3, "y": 4}
+    patch = {"session": second["session"], "since": 0, "patch": {"x": 5, "y": 4, "sy": None}}
+    _post(app, C.SYNC_PATH, patch, WRITE)
+    again = _body(
+        _post(app, C.SYNC_PATH, {"session": first["session"], "since": seen["v"]}, WRITE)
+    )["data"]
+    assert again["updated"] == [{"peer": second["me"]["peer"], "presence": {"x": 5}}]
+
+
 def _runs() -> int:
     """부하 표본 수(`response_view` 는 5초 기억이라 날 표본을 센다)."""
     return len(load_metrics._STATE.runs)
@@ -197,12 +215,15 @@ def _unlabeled_through_the_server(
     monkeypatch.setattr(C, "secrets", FixedIds())
     hub = C.reset(clock=clock, autotick=False)
     label: dict[str, Any] = {"caps": ["delta", "dm"]} if labeled else {}
+    # 이름표 이웃은 열셋 밖 칸도 같은 고침에 싣는다(차례는 그대로).
+    extra: dict[str, Any] = {"po": 1, "lx": "AB"} if labeled else {}
     seen: list[str] = []
     first = _post(app, C.JOIN_PATH, _join_body("감자", 1), WRITE)
     seen.append(first.text)
     a = _body(first)["data"]
     b = _body(_post(app, C.JOIN_PATH, {**_join_body("고구마", 2), **label}, WRITE))["data"]
-    _post(app, C.SYNC_PATH, {"session": b["session"], "since": 0, "patch": {"x": 3}}, WRITE)
+    patch = {"session": b["session"], "since": 0, "patch": {**extra, "x": 3}}
+    _post(app, C.SYNC_PATH, patch, WRITE)
     seen.append(_post(app, C.SYNC_PATH, {"session": a["session"], "since": a["v"]}, WRITE).text)
 
     async def scene() -> None:
@@ -210,7 +231,7 @@ def _unlabeled_through_the_server(
         await c.say(join_say("옥수수", 3))
         clock.advance(0.1)
         # 루프 안이라 창구 대신 허브를 부른다(창구가 부르는 그 메서드).
-        hub.sync(None, {"session": b["session"], "since": 0, "patch": {"x": 4}})
+        hub.sync(None, {"session": b["session"], "since": 0, "patch": {"x": 4, **extra}})
         hub.tick()
         await settle()
         seen.extend(c.texts())
@@ -234,7 +255,7 @@ def test_unlabeled_guests_get_the_same_bytes_through_the_server(
     pinned = _PINNED["server"]
     assert _unlabeled_through_the_server(app, monkeypatch, Clock(), labeled=False) == pinned
     assert _unlabeled_through_the_server(app, monkeypatch, Clock(), labeled=True) == pinned, (
-        "이웃이 이름표를 내도 이름표 없는 손님이 받는 글은 바이트까지 같다"
+        "이웃이 이름표를 내고 열셋 밖 칸을 실어도 이름표 없는 손님이 받는 글은 바이트까지 같다"
     )
 
 

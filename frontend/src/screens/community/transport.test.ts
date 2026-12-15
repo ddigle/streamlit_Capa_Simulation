@@ -1,4 +1,4 @@
-// Purpose: 시험 — 커뮤니티 통로를 가짜 웹소켓 · 가짜 fetch · 가짜 시계로 몬다: 웹소켓 길 · 기능 이름표 · 물러섬 넷 · 늦춤 · instance 바뀜 · 아이디 거절 · moved · full · 꺼짐 · 시작 임시 응답 · 로그인 끝 · 숨김 leave 와 다시 들어감.
+// Purpose: 시험 — 커뮤니티 통로를 가짜 웹소켓 · 가짜 fetch · 가짜 시계로 몬다: 웹소켓 길 · 기능 이름표 · 바뀐 칸 합침 · 전부 다시 청함 · 물러섬 넷 · 늦춤 · instance 바뀜 · 아이디 거절 · moved · full · 꺼짐 · 시작 임시 응답 · 로그인 끝 · 숨김 leave 와 다시 들어감.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SESSION } from '../../text/gen/session.ts'
 import {
@@ -137,7 +137,7 @@ describe('웹소켓 길', () => {
     r.transport.enter('감자')
     expect(r.last().url).toBe('ws://test/api/v1/community/ws')
     welcome(r.last())
-    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', key: DEVICE, fellback: false, caps: [] })
+    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', key: DEVICE, fellback: false, caps: ['delta'] })
     const state = r.transport.getState()
     expect([state.status, state.connected, state.me?.peer, state.fellback]).toEqual(['live', true, 'me', false])
     expect(r.diffs).toEqual([{ joined: [peerOf(peer('p1'))], updated: [], left: [] }])
@@ -170,7 +170,7 @@ describe('웹소켓 길', () => {
     r.transport.presence({ x: 1 })
     welcome(r.last())
     expect(r.last().sent).toEqual([
-      { t: 'join', name: '감자', key: DEVICE, fellback: false, caps: [] },
+      { t: 'join', name: '감자', key: DEVICE, fellback: false, caps: ['delta'] },
       { t: 'p', patch: { x: 1 } },
     ])
   })
@@ -254,12 +254,123 @@ describe('기능 이름표 — caps · features · cp', () => {
     expect(r.transport.getState().me?.cp).toEqual(['dm'])
   })
 
-  it('기본 caps 는 CAPS(이 판은 빈 목록 — 기능을 짓는 단계가 더한다)', () => {
-    expect(CAPS).toEqual([])
+  it('기본 caps 는 CAPS(바뀐 칸 delta 하나 — 1:1 · 놀이는 그 기능을 짓는 단계가 더한다)', () => {
+    expect(CAPS).toEqual(['delta'])
     const r = rig()
     r.transport.enter('감자')
     welcome(r.last(), { caps: ['delta', 'dm', 'play'], build: 'village-C.js' })
-    expect(r.transport.features()).toEqual({ delta: false, dm: false, play: false, build: 'village-C.js' })
+    expect(r.transport.features()).toEqual({ delta: true, dm: false, play: false, build: 'village-C.js' })
+  })
+})
+
+describe('바뀐 칸 — 합치기 · 전부 다시 청함', () => {
+  const SAID = [{ i: 1, m: '안녕', t: 0 }]
+  const held = (presence: Record<string, unknown>) => peer('p1', { cp: ['delta'], presence })
+
+  it('delta 를 함께 아는 허브의 updated 는 쥔 presence 에 합치고(null 은 그 칸 지움) joined 는 갈아 끼운다 — 듣는 쪽에는 합친 전체', () => {
+    const r = rig()
+    r.transport.enter('감자')
+    welcome(r.last(), { caps: ['delta'], peers: [ME, held({ v: 1, x: 1, y: 2, sy: SAID })] })
+    r.last().receive({ t: 'peers', v: 2, joined: [], updated: [{ peer: 'p1', presence: { x: 5, sy: null } }], left: [] })
+    const merged = { ...peerOf(held({})), presence: { v: 1, x: 5, y: 2 } }
+    expect(r.diffs.at(-1)).toEqual({ joined: [], updated: [merged], left: [] })
+    expect(r.transport.peers()).toEqual([merged])
+    r.last().receive({ t: 'peers', v: 3, joined: [held({ v: 1, x: 9 })], updated: [], left: [] })
+    expect(r.transport.peers()[0]?.presence).toEqual({ v: 1, x: 9 })
+    expect(r.last().sent.filter((m) => m.t === 'x')).toEqual([])
+  })
+
+  it('delta 를 모르는 허브(옛 허브 · 이름표 없는 허브)의 updated 는 전부라 갈아 끼운다 — 지운 칸이 남지 않는다', () => {
+    for (const extra of [{}, { caps: [] }]) {
+      const r = rig()
+      r.transport.enter('감자')
+      welcome(r.last(), { ...extra, peers: [ME, peer('p1', { presence: { x: 1, sy: SAID } })] })
+      r.last().receive({ t: 'peers', v: 2, joined: [], updated: [peer('p1', { presence: { x: 5 } })], left: [] })
+      expect(r.transport.peers()[0]?.presence).toEqual({ x: 5 })
+    }
+  })
+
+  it('이 화면이 delta 를 모르면(caps 빈 목록) 허브가 알아도 갈아 끼운다', () => {
+    const r = rig({ caps: [] })
+    r.transport.enter('감자')
+    welcome(r.last(), { caps: ['delta'], peers: [ME, peer('p1', { presence: { x: 1, sy: SAID } })] })
+    r.last().receive({ t: 'peers', v: 2, joined: [], updated: [peer('p1', { presence: { x: 5 } })], left: [] })
+    expect(r.transport.peers()[0]?.presence).toEqual({ x: 5 })
+  })
+
+  it('바뀐 칸 원소에 by · name · sid · cp 가 실려 오면 그 칸만 고치고, 없으면 쥔 값 그대로 · __proto__ 칸은 건너뛴다', () => {
+    const r = rig()
+    r.transport.enter('감자')
+    welcome(r.last(), { caps: ['delta'], peers: [ME, held({ x: 1 })] })
+    r.last().receive({ t: 'peers', v: 2, joined: [], updated: [{ peer: 'p1', presence: { y: 3 } }], left: [] })
+    expect(r.transport.peers()[0]).toEqual({ ...peerOf(held({})), presence: { x: 1, y: 3 } })
+    r.last().onmessage?.({ data: '{"t":"peers","v":3,"joined":[],"updated":[{"peer":"p1","name":"새이름","sid":4,"cp":["delta",2],"presence":{"__proto__":{"x":9},"y":4}}],"left":[]}' })
+    const now = r.transport.peers()[0]
+    expect(now).toEqual({ ...peerOf(held({})), name: '새이름', sid: 4, cp: ['delta'], presence: { x: 1, y: 4 } })
+    expect(Object.getPrototypeOf(now?.presence)).toBe(Object.prototype)
+  })
+
+  it('제 바뀐 칸은 버린다 — 나(me)를 건드리지 않고 상태 알림 · 사람 바뀜도 없다', () => {
+    const r = rig()
+    r.transport.enter('감자')
+    welcome(r.last(), { caps: ['delta'] })
+    const me = r.transport.getState().me
+    const heard = vi.fn<() => void>()
+    r.transport.subscribe(heard)
+    r.last().receive({ t: 'peers', v: 2, joined: [], updated: [{ peer: 'me', presence: { x: 3 } }], left: [] })
+    expect(r.transport.getState().me).toBe(me)
+    expect(heard).not.toHaveBeenCalled()
+    expect(r.diffs).toHaveLength(1)
+  })
+
+  it('웹소켓: 모르는 사람의 바뀐 칸은 버리고 x full 을 10초에 한 번 청한다 — 허브가 준 전부(joined)로 메운다', () => {
+    let at = 0
+    const r = rig({ now: () => at })
+    r.transport.enter('감자')
+    welcome(r.last(), { caps: ['delta'] })
+    const ghost = { t: 'peers', v: 2, joined: [], updated: [{ peer: 'ghost', presence: { x: 1 } }, { peer: 'p1', presence: { x: 2 } }], left: [] }
+    const asks = () => r.last().sent.filter((m) => m.t === 'x')
+    r.last().receive(ghost)
+    expect(r.transport.peers().map((item) => [item.peer, item.presence])).toEqual([['p1', { x: 2 }]])
+    expect(asks()).toEqual([{ t: 'x', k: 'full' }])
+    at += 9_999
+    r.last().receive(ghost)
+    expect(asks()).toHaveLength(1)
+    at += 1
+    r.last().receive(ghost)
+    expect(asks()).toHaveLength(2)
+    r.last().receive({ t: 'peers', v: 3, joined: [ME, peer('p1', { presence: { x: 2 } }), peer('ghost', { presence: { x: 1, y: 1 } })], updated: [], left: [] })
+    expect(r.transport.peers().map((item) => [item.peer, item.presence])).toEqual([
+      ['p1', { x: 2 }],
+      ['ghost', { x: 1, y: 1 }],
+    ])
+  })
+
+  it('폴링: 모르는 사람의 바뀐 칸을 받으면 다음 sync 의 since 를 0 으로(10초에 한 번) — 그다음은 다시 받은 차례', async () => {
+    let at = 0
+    const r = rig({ now: () => at })
+    let v = 1
+    const updates: unknown[][] = [[{ peer: 'ghost', presence: { x: 1 } }]]
+    r.answer((path) => {
+      if (path === 'status') return ok({ enabled: true, online: 1, full: false, instance: 'i1' })
+      if (path === 'join') return ok({ session: 's1', instance: 'i1', me: ME, v, peers: [held({ x: 0 })], caps: ['delta'], build: null })
+      if (path === 'sync') return ok({ instance: 'i1', v: (v += 1), joined: [], updated: updates.shift() ?? [], left: [] })
+      return ok({})
+    })
+    r.transport.enter('감자')
+    r.last().drop(1006)
+    await tick(0)
+    await tick(1000)
+    expect(r.posts('sync').map((call) => call.body?.since)).toEqual([1])
+    await tick(1000)
+    expect(r.posts('sync').map((call) => call.body?.since)).toEqual([1, 0])
+    await tick(1000)
+    expect(r.posts('sync').map((call) => call.body?.since)).toEqual([1, 0, 3])
+    updates.push([{ peer: 'ghost2', presence: {} }])
+    await tick(1000)
+    await tick(1000)
+    expect(r.posts('sync').map((call) => call.body?.since).slice(-2)).toEqual([4, 5])
+    expect(r.sockets.at(-1)?.sent.filter((m) => m.t === 'x')).toEqual([])
   })
 })
 
@@ -297,7 +408,7 @@ describe('폴링으로 물러섬 — 넷', () => {
     r.last().drop(1006)
     await tick(0)
     expect(r.posts('status')).toHaveLength(1)
-    expect(r.posts('join')[0]?.body).toEqual({ name: '감자', key: DEVICE, via: 'poll', fellback: true, caps: [] })
+    expect(r.posts('join')[0]?.body).toEqual({ name: '감자', key: DEVICE, via: 'poll', fellback: true, caps: ['delta'] })
     expect(r.transport.getState()).toMatchObject({ status: 'slow', connected: true, fellback: true })
     r.transport.presence({ x: 1 })
     r.transport.presence({ y: 2 })
@@ -641,7 +752,7 @@ describe('통합인증 켜짐 — 웹소켓을 열기 전 계정 확인', () => 
     expect(r.posts('status')[0]?.init?.redirect).toBe('manual')
     expect(r.sockets).toHaveLength(1)
     r.last().open()
-    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: [] })
+    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: ['delta'] })
   })
 
   it('다시 붙을 때마다 다시 묻는다 — 같은 브라우저에서 다른 사람이 로그인했으면(409) 웹소켓을 열지 않고 멈춤 판 길로', async () => {

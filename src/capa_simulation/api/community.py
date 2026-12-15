@@ -17,7 +17,8 @@
   (+ `caps` · `build` — 아래 기능 이름표).
 - `POST …/sync` `{session, since, patch?}` → `{instance, v, joined, updated, left}`.
 - `POST …/leave` `{session}` → `{}`(없는 세션도 성공).
-- `WS …/ws` — 첫 말 `join`(5초 — 칸은 폴링 join 과 같다), 그 뒤 `p`(presence 고침) · `ping`. 허브는
+- `WS …/ws` — 첫 말 `join`(5초 — 칸은 폴링 join 과 같다), 그 뒤 `p`(presence 고침) · `ping` ·
+  `x`(`k:"full"` — 아래 바뀐 칸의 전부 다시 청함, 그 밖의 `k` 는 버림). 허브는
   `welcome`(폴링 join 답과 같은 칸) · `refuse`(뒤 4001) · `peers`(100ms 틱 묶음) · `pong` ·
   `moved`(뒤 4002)를 보낸다. 주소에 질의를 쓰지 않는다. 들어온 뒤 90초 동안 말이 없으면 1008, 틀
   상한을 넘는 말은 1009 로 닫는다. 통합인증 켜짐에서 한 사람이 함께 쥐는 연결은 넷까지다(넘으면
@@ -33,6 +34,23 @@
 이름표 앞 판과 바이트까지 같다(`tests/fixtures/community/hub_unlabeled.json`). `cp` 는 presence
 밖이라 차례(`v`)를 올리지 않는다. 한 사람에게 가는 말이 그 기능을 쓰는데 받는 사람의 `cp` 에 그
 기능이 없으면 그 말은 까닭 `old` 로 답한다(`_Session.knows` — 그런 말은 아직 없다).
+
+**바뀐 칸.** 고침(`updated`)의 꼴은 받는 손님마다 셋이다.
+
+- 이름표에 `delta` 를 낸 손님 — 원소가 `{peer, presence}` 이고 presence 는 `since`
+  (웹소켓은 그 소켓이 마지막으로 받은 차례, 폴링은 손님이 보낸 `since`) 뒤 바뀐 칸만이다.
+  지운 칸은 `null` 이다. `by` · `name` · `sid` · `cp` 는 한 세션 동안 바뀌지 않아 싣지 않는다.
+  새로 온 사람(`joined`)과 바닥 아래 `since` 는 지금처럼 전부(이름표 꼴)다. 세션마다 칸별로
+  바뀐 차례(`marks` — 지운 칸 포함)를 쥐고, 지운 칸 표지는 `GONE_KEEP` 개까지만 둔다 — 걷은
+  표지보다 옛 `since` 에는 그 사람을 전부(`joined`)로 낸다. 틱은 같은 `seen_v` 의 이런 소켓에
+  한 글을 함께 보낸다(받는 사람 제 것도 실린다 — 통로가 거른다). 폴링 답에는 제 것을 싣지
+  않는다. 손님이 모르는 사람의 바뀐 칸을 받으면 웹소켓은 `{t:"x", k:"full"}` 을 보내고(사람마다
+  `FULL_GAP_SECONDS` 에 한 번 — 넘는 청함은 버림), 허브는 그 소켓을 차례 0 부터 보게 해 다음
+  틱(마을이 조용해도)에 모두를 `joined` 로 낸다. 폴링은 `since` 0 이면 전부다.
+- 이름표 없는 손님 — presence 를 지금 칸 열셋(`LEGACY_FIELDS` — 얼린 목록)만 넣은 차례
+  그대로 전부 싣는다. 열셋 밖 칸만 바뀐 사람은 고침으로 보내지 않는다(새 칸이 늘어도 옛 탭이
+  받는 양은 지금 크기).
+- `delta` 를 내지 않은 이름표 손님 — 전부(모든 칸) + `cp`.
 
 거절 봉투는 창구 꼴(`error` · `message`)이고 상태는 `name_invalid` 400 · `name_taken` 409 · `full`
 503 · `no_session` 410 · `moved` 409 · `off` 404 · `bad_request` 400 · `too_large` 413 이다.
@@ -97,9 +115,18 @@ from capa_simulation.auth.web import origin_allowed
 _LOGGER = logging.getLogger(__name__)
 
 # 기능 이름표(모듈 설명) — 허브가 아는 기능 이름. 기능을 짓는 단계가 그 이름을 더한다.
-CAPS: Final[tuple[str, ...]] = ()
+CAPS: Final[tuple[str, ...]] = ("delta",)
 # 기능별 까닭 코드 — 받는 사람이 그 기능을 모름(`_Session.knows`).
 OLD: Final = "old"
+# 바뀐 칸(모듈 설명) — 기능 이름 · 이름표 없는 손님이 받는 presence 칸(12-14 판 게임의 열셋 — 얼린
+# 목록, 다시 늘리지 않는다) · 세션마다 쥐는 지운 칸 표지 수 · 전부 다시 청함과 그 사이(사람마다).
+DELTA: Final = "delta"
+LEGACY_FIELDS: Final = frozenset(
+    {"v", "sid", "lk", "sc", "x", "y", "d", "m", "fa", "ho", "sy", "em", "ac"}
+)
+GONE_KEEP: Final = 32
+FULL_ASK: Final = "full"
+FULL_GAP_SECONDS: Final = 10.0
 
 # 끄개 — 칸이 없으면 켬, 값이 `off`(앞뒤 공백 · 대소문자 무시)면 끔.
 COMMUNITY_SWITCH_ENV: Final = "CAPA_COMMUNITY"
@@ -237,6 +264,24 @@ def build_name() -> str | None:
     return _BUILD
 
 
+_MISSING: Final = object()
+
+
+def _changed_keys(
+    before: Mapping[str, Any], after: Mapping[str, Any], patch: Mapping[str, Any]
+) -> list[str]:
+    """고침이 실제로 바꾼 칸(지운 칸 포함) — 고침에 든 칸만 본다. 값은 JSON 글로 견준다(1 과 true 를
+    가른다)."""
+    changed: list[str] = []
+    for key in patch:
+        old, new = before.get(key, _MISSING), after.get(key, _MISSING)
+        if old is _MISSING and new is _MISSING:
+            continue
+        if old is _MISSING or new is _MISSING or compact_json(old) != compact_json(new):
+            changed.append(key)
+    return changed
+
+
 def _person_key(kind: str, raw: str) -> str:
     """사람 열쇠 — 갈래(`id` · `dev`) + 해시(원값을 쥐지 않는다)."""
     return f"{kind}:{hashlib.sha256(raw.encode('utf-8')).hexdigest()[:32]}"
@@ -286,6 +331,8 @@ class _Person:
     session: _Session | None = None
     patches: Bucket = field(default_factory=patch_bucket)
     say_tokens: Bucket = field(default_factory=say_bucket)
+    # 전부 다시 청함을 마지막으로 받은 때(모듈 설명 바뀐 칸).
+    full_at: float = float("-inf")
 
 
 @dataclass(eq=False)
@@ -305,10 +352,39 @@ class _Session:
     caps: tuple[str, ...] | None = None
     cached: str | None = None
     cached_cp: str | None = None
+    # 칸마다 마지막으로 바뀐 차례(지운 칸 포함 — 바뀐 차례 순) · 걷은 지운 칸 표지의 가장 큰 차례 ·
+    # 열셋(`LEGACY_FIELDS`) 안 칸이 마지막으로 바뀐 차례.
+    marks: dict[str, int] = field(default_factory=dict)
+    cut_v: int = 0
+    legacy_v: int = 0
 
     def knows(self, cap: str) -> bool:
         """이 세션 화면이 그 기능을 아는가 — 모르면 그 기능 말은 `OLD` 로 답한다."""
         return self.caps is not None and cap in self.caps
+
+    def mark(self, keys: list[str], v: int) -> None:
+        """바뀐 칸을 그 차례로 찍고, 지운 칸 표지는 `GONE_KEEP` 개만 남긴다(오래된 것부터 걷음)."""
+        for key in keys:
+            self.marks.pop(key, None)
+            self.marks[key] = v
+            if key in LEGACY_FIELDS:
+                self.legacy_v = v
+        gone = [key for key in self.marks if key not in self.presence]
+        for key in gone[: max(0, len(gone) - GONE_KEEP)]:
+            self.cut_v = max(self.cut_v, self.marks.pop(key))
+
+    def whole_since(self, since: int) -> bool:
+        """since 뒤를 바뀐 칸만으로는 맞출 수 없나(걷은 지운 칸 표지) — 그러면 전부로 낸다."""
+        return since < self.cut_v
+
+    def legacy_since(self, since: int) -> bool:
+        """since 뒤 열셋 안 칸이 바뀌었나 — 이름표 없는 손님에게 고침을 보낼 까닭."""
+        return self.legacy_v > since
+
+    def delta_json(self, since: int) -> str:
+        """바뀐 칸 원소 — since 뒤 바뀐 칸만(지운 칸은 null)."""
+        changed = {key: self.presence.get(key) for key, v in self.marks.items() if v > since}
+        return f'{{"peer":"{self.peer}","presence":{compact_json(changed)}}}'
 
     def peer_json(self, labeled: bool = False) -> str:
         """Peer 글 — `labeled` 면 이름표 손님에게 가는 꼴(`sid` 뒤 `cp`)."""
@@ -329,7 +405,9 @@ class _Session:
         }
         if cp is not None:
             peer["cp"] = cp
-        peer["presence"] = self.presence
+            peer["presence"] = self.presence
+        else:
+            peer["presence"] = {k: v for k, v in self.presence.items() if k in LEGACY_FIELDS}
         return peer
 
 
@@ -553,12 +631,14 @@ class Hub:
         if result.presence is None:
             self.tally.dropped += 1
             return
-        if not result.changed:
+        if not result.changed or not isinstance(patch, dict):
             return
+        before = session.presence
         session.presence = result.presence
         session.cached = session.cached_cp = None
         self.v += 1
         session.changed_v = self.v
+        session.mark(_changed_keys(before, result.presence, patch), self.v)
 
     def _sweep(self, now: float) -> None:
         """폴링 만료 · 첫 말 기다림 · 말 없는 웹소켓 · 옛 표지 걷기."""
@@ -595,15 +675,45 @@ class Hub:
         return _Parts(joined, updated, left, False)
 
     @staticmethod
-    def _lists(parts: _Parts, me: _Session) -> tuple[str, str, str]:
-        """받는 사람 몫 글 셋 — Peer 꼴은 받는 사람이 이름표 손님인지로 가른다(떠남 글은 같다)."""
+    def _lists(parts: _Parts, me: _Session, since: int) -> tuple[str, str, str]:
+        """바뀐 칸을 모르는 손님 몫 글 셋 — Peer 꼴은 이름표 손님인지로 가르고, 이름표 없는
+        손님은 열셋 안 칸이 바뀐 사람만 고침으로 받는다(떠남 글은 같다)."""
         labeled = me.caps is not None
-
-        def keep(items: list[_Session]) -> str:
-            return ",".join(session.peer_json(labeled) for session in items if session is not me)
-
+        joined = ",".join(s.peer_json(labeled) for s in parts.joined if s is not me)
+        updated = ",".join(
+            s.peer_json(labeled)
+            for s in parts.updated
+            if s is not me and (labeled or s.legacy_since(since))
+        )
         left = ",".join(item.text for item in parts.left if item.peer != me.peer)
-        return keep(parts.joined), keep(parts.updated), left
+        return joined, updated, left
+
+    @staticmethod
+    def _delta_lists(parts: _Parts, since: int, skip: _Session | None) -> tuple[str, str, str]:
+        """바뀐 칸 손님 몫 글 셋 — 새로 온 사람 · 걷은 표지보다 옛 since 는 전부(이름표 꼴),
+        그 밖은 since 뒤 바뀐 칸만. `skip` 이 None 이면 모두 싣는다(틱이 같은 seen_v 소켓에
+        함께 보낸다)."""
+        whole = [s for s in parts.joined if s is not skip]
+        changed: list[str] = []
+        for s in parts.updated:
+            if s is skip:
+                continue
+            if s.whole_since(since):
+                whole.append(s)
+            else:
+                changed.append(s.delta_json(since))
+        left = ",".join(item.text for item in parts.left if skip is None or item.peer != skip.peer)
+        return ",".join(s.peer_json(True) for s in whole), ",".join(changed), left
+
+    def _peers_say(self, lists: tuple[str, str, str]) -> str | None:
+        """틱 묶음 말 — 실을 것이 없으면 None."""
+        joined, updated, left = lists
+        if not (joined or updated or left):
+            return None
+        return (
+            f'{{"t":"peers","v":{self.v},"joined":[{joined}],'
+            f'"updated":[{updated}],"left":[{left}]}}'
+        )
 
     def _others(self, me: _Session) -> str:
         labeled = me.caps is not None
@@ -618,7 +728,8 @@ class Hub:
 
     # ----------------------------------------------------------------- 틱
     def tick(self) -> None:
-        """틱 한 번 — 만료를 걷고 웹소켓마다 바뀐 것을 한 말로 묶어 보낸다(없으면 안 보냄)."""
+        """틱 한 번 — 만료를 걷고 웹소켓마다 바뀐 것을 한 말로 묶어 보낸다(없으면 안 보냄). 바뀐 칸
+        소켓은 같은 seen_v 끼리 한 글을 함께 쓴다."""
         now = self.now()
         if not community_enabled():
             self._shut(CLOSE_POLICY)
@@ -627,20 +738,24 @@ class Hub:
         if self.v == self._tick_v:
             return
         cache: dict[int, _Parts] = {}
+        shared: dict[int, str | None] = {}
         for sock in list(self._sockets):
             me = sock.session
-            if me is None or not sock.open or sock.seen_v >= self.v:
+            since = sock.seen_v
+            if me is None or not sock.open or since >= self.v:
                 continue
-            parts = cache.get(sock.seen_v)
+            parts = cache.get(since)
             if parts is None:
-                parts = cache[sock.seen_v] = self._parts(sock.seen_v)
-            joined, updated, left = self._lists(parts, me)
+                parts = cache[since] = self._parts(since)
+            if me.knows(DELTA):
+                if since not in shared:
+                    shared[since] = self._peers_say(self._delta_lists(parts, since, None))
+                say = shared[since]
+            else:
+                say = self._peers_say(self._lists(parts, me, since))
             sock.seen_v = self.v
-            if joined or updated or left:
-                sock.offer(
-                    f'{{"t":"peers","v":{self.v},"joined":[{joined}],'
-                    f'"updated":[{updated}],"left":[{left}]}}'
-                )
+            if say is not None:
+                sock.offer(say)
         self._tick_v = self.v
 
     def _shut(self, code: int) -> None:
@@ -714,8 +829,21 @@ class Hub:
             self._patch(session, message.get("patch"), now)
         elif kind == "ping":
             sock.offer(_PONG)
+        elif kind == "x" and message.get("k") == FULL_ASK:
+            self._ask_full(sock, session, now)
         else:
             self.tally.dropped += 1
+
+    def _ask_full(self, sock: _Socket, session: _Session, now: float) -> None:
+        """전부 다시 청함(모듈 설명 바뀐 칸) — 그 소켓을 차례 0 부터 보게 하고 다음 틱이 조용한
+        마을에서도 돌게 한다. 사람마다 `FULL_GAP_SECONDS` 에 한 번."""
+        person = session.person
+        if now - person.full_at < FULL_GAP_SECONDS:
+            self.tally.dropped += 1
+            return
+        person.full_at = now
+        sock.seen_v = 0
+        self._tick_v = -1
 
     def _refuse(self, sock: _Socket, refusal: _Refusal) -> None:
         say = {
@@ -824,9 +952,13 @@ class Hub:
         session.seen = now
         if body.get("patch") is not None:
             self._patch(session, body.get("patch"), now)
-        since = body.get("since")
-        parts = self._parts(since if isinstance(since, int) and not isinstance(since, bool) else -1)
-        joined, updated, left = self._lists(parts, session)
+        raw = body.get("since")
+        since = raw if isinstance(raw, int) and not isinstance(raw, bool) else -1
+        parts = self._parts(since)
+        if session.knows(DELTA):
+            joined, updated, left = self._delta_lists(parts, since, session)
+        else:
+            joined, updated, left = self._lists(parts, session, since)
         return _ok(
             f'{{"instance":"{self.instance}","v":{self.v},"joined":[{joined}],'
             f'"updated":[{updated}],"left":[{left}]}}'
