@@ -246,6 +246,7 @@ def test_a_save_is_taken_only_from_the_turn_in_hand_and_only_when_newer() -> Non
         {"turn": None},
         {"turn": ""},
         {"turn": "x" * 65},
+        {"turn": "\ud800"},
         {"rev": None},
         {"rev": 0},
         {"rev": -1},
@@ -254,6 +255,7 @@ def test_a_save_is_taken_only_from_the_turn_in_hand_and_only_when_newer() -> Non
         {"rev": 2**53},
         {"made": None},
         {"made": ""},
+        {"made": "\ud800"},
         {"save": None},
         {"save": []},
         {"save": {"v": 1}},
@@ -319,6 +321,35 @@ def test_nobody_waits_for_a_window_that_already_left() -> None:
         w.leave(KIM)
         assert coins(await w.open(KIM)) == 3
         assert all(waiting.done() for _when, waiting in w.waits), "마지막 저장을 기다리지 않는다"
+
+    scene(play)
+
+
+@pytest.mark.parametrize("sign", ["save", "check", "join"])
+def test_a_window_that_plays_on_after_its_last_save_is_waited_for_again(sign: str) -> None:
+    """늦게 닿은 마지막 저장 — 그 창이 다시 움직이면 떠난 것이 아니다."""
+
+    async def play(w: World) -> None:
+        a = (await w.enter(KIM, "감자")).turn
+        w.save(KIM, a, 1)
+        w.leave(KIM)
+        assert (await w.open(KIM, a)).same, "곧바로 돌아왔다"
+        if sign == "join":
+            w.save(KIM, a, 1, last=True)
+            assert w.join(KIM, "감자", a) is None
+        else:
+            assert w.join(KIM, "감자", a) is None
+            w.save(KIM, a, 1, last=True)
+            if sign == "save":
+                assert w.save(KIM, a, 2) == Saved(2, False)
+            else:
+                assert w.shelf.save(person(KIM), {"turn": a}) == Saved(1, False)
+        opening = asyncio.ensure_future(w.shelf.open(KIM, None))
+        await settle()
+        assert w.sent_off == [person(KIM)] and not opening.done(), "앞 창의 마지막 판을 기다린다"
+        assert w.save(KIM, a, 3, last=True) == Saved(3, False)
+        b = await opening
+        assert isinstance(b, Opened) and (b.rev, coins(b)) == (3, 3)
 
     scene(play)
 
@@ -892,6 +923,50 @@ def test_a_dead_store_at_the_day_copy_keeps_both_for_later() -> None:
         await w.advance(S.BACKOFF[0])
         await w.step()
         assert w.drive.objects[day_key(KIM, 0)] == body and w.drive.stored(KIM)["rev"] == 6
+
+    scene(play)
+
+
+def test_a_box_holding_a_refused_day_copy_is_kept_until_it_lands() -> None:
+    async def play(w: World) -> None:
+        body = file(5, "x", "감자", at="2026-12-14T03:00:00+00:00")
+        w.drive.objects[save_key(KIM)] = body
+        w.drive.fail["PUT", day_key(KIM, 0)] = DENIED
+        a = (await w.enter(KIM, "감자")).turn
+        w.save(KIM, a, 6, last=True)
+        await w.step()
+        w.leave(KIM)
+        for _ in range(int(2 * S.KEEP / S.PUT_GAP)):
+            await w.advance(S.PUT_GAP)
+            await w.step()
+        assert w.drive.stored(KIM)["rev"] == 6 and w.shelf.snapshot()["boxes"] == 1
+        w.drive.fail.clear()
+        await w.advance(S.PUT_GAP)
+        await w.step()
+        assert w.drive.objects[day_key(KIM, 0)] == body, "창이 떠난 뒤에도 앞 날 판이 남는다"
+        await w.advance(S.KEEP)
+        await w.step()
+        assert w.shelf.snapshot()["boxes"] == 0
+
+    scene(play)
+
+
+def test_a_day_copy_that_never_lands_does_not_hold_the_box_for_good() -> None:
+    async def play(w: World) -> None:
+        w.drive.objects[save_key(KIM)] = file(5, "x", "감자", at="2026-12-14T03:00:00+00:00")
+        w.drive.fail["PUT", day_key(KIM, 0)] = DENIED
+        a = (await w.enter(KIM, "감자")).turn
+        w.save(KIM, a, 6, last=True)
+        await w.step()
+        w.leave(KIM)
+        for _ in range(S.DAY_TRIES):
+            await w.advance(S.PUT_GAP)
+            await w.step()
+        for _ in range(2):
+            await w.advance(S.KEEP)
+            await w.step()
+        assert w.shelf.snapshot()["boxes"] == 0 and w.drive.stored(KIM)["rev"] == 6
+        assert w.drive.count("PUT", day_key(KIM, 0)) <= S.DAY_TRIES + 2
 
     scene(play)
 
