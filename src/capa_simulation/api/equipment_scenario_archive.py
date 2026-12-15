@@ -27,7 +27,7 @@ from starlette.requests import Request
 from starlette.routing import Route
 
 from capa_simulation.api import equipment_scenario_tools as tools
-from capa_simulation.api.equipment_scenario_tools import Refused
+from capa_simulation.api.equipment_scenario_tools import Refused, _writing
 
 if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
@@ -291,7 +291,7 @@ def _view(request: Request) -> dict[str, Any]:
 def routes() -> list[Route]:
     return [
         Route("/equipment-scenarios/archived", tools._reading(_view), methods=["GET"]),
-        Route("/equipment-scenarios/archive", tools._writing(archive), methods=["POST"]),
-        Route("/equipment-scenarios/unarchive", tools._writing(unarchive), methods=["POST"]),
-        Route("/equipment-scenarios/purge", tools._writing(purge), methods=["POST"]),
+        Route("/equipment-scenarios/archive", _writing(archive), methods=["POST"]),
+        Route("/equipment-scenarios/unarchive", _writing(unarchive), methods=["POST"]),
+        Route("/equipment-scenarios/purge", _writing(purge), methods=["POST"]),
     ]

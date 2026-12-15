@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pandas as pd
@@ -151,7 +152,7 @@ def test_typed_cells_and_the_same_downtime_are_not_overwritten() -> None:
     ).state
     own = pd.DataFrame([{"설비명": name, **EVENT, "상세사유": "내가 적은 것"}])
     downtime = pd.concat([typed.frames[2], own.astype(typed.frames[2].dtypes)], ignore_index=True)
-    typed = eg.replace(typed, frames=(typed.frames[0], typed.frames[1], downtime))
+    typed = replace(typed, frames=(typed.frames[0], typed.frames[1], downtime))
 
     result = _apply(typed, _op("include", seq=3, ids=[row]), context=context)
 
@@ -221,7 +222,7 @@ def test_existing_and_stored_units_without_a_date_are_named_in_the_result() -> N
     master = state.frames[1].copy()
     master.loc[0, ["기존설비여부", "보관유무"]] = ["Y", "N"]
     master.loc[1, ["기존설비여부", "보관유무"]] = ["N", "N"]
-    state = eg.replace(state, frames=(state.frames[0], master, state.frames[2]))
+    state = replace(state, frames=(state.frames[0], master, state.frames[2]))
     result = _apply(state, _op("include", ids=[_id(state, 0), _id(state, 1)]), context=context)
     assert result.toast is not None
     assert result.toast.endswith("· 날짜 없이 바로 셈에 드는 기존 · 보관 호기 1대")

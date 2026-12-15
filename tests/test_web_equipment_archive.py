@@ -282,7 +282,8 @@ def test_a_tab_on_a_gone_scenario_moves_to_the_official_one_and_is_told_once(
         f"{why} 「운영 일정」 r2로 열었습니다. 저장하지 않은 설비 편집은 버렸습니다."
     )
     assert note["code"] == "SB-14" and "보관하거나 영구 삭제" in note["cause"]
-    assert space_draft.peek("", TAB) is None or not space_draft.peek("", TAB).unsaved()
+    held_draft = space_draft.peek("", TAB)
+    assert held_draft is None or not held_draft.unsaved()
     # 같은 탭의 다음 요청이 아직 옛 쌍이어도 같은 알림(같은 id)이고 새로 버리지 않는다.
     again, second = _moved(app, "/equipment-scenarios/unsaved", held)
     assert (again, second["id"], second["full"]) == (moved, note["id"], note["full"])
