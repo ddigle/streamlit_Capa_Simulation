@@ -81,6 +81,14 @@
   `community_enabled` 하나) · 상한 · 셈(`Hub.snapshot()`)도 여기다. 시험 `tests/test_community_hub.py` · `tests/test_community_routes.py`.
 - `src/capa_simulation/api/community_rules.py` — 허브의 상태 없는 규칙(시계는 부르는 쪽이 줌): 아이디 · 기기 열쇠 · presence 고침(최상위 합침 · `null` 은 그 칸
   지움 · 4096 바이트 · 깊이 8) · 말 토큰 통(3개 · 0.7초) · 고침 빈도(12/초) · 글 다듬기(제어 · 형식 글자 · `<` `>` 걷음). 시험 `tests/test_community_rules.py`.
+- `src/capa_simulation/api/community_store.py` — 저장 허브: 사람마다의 상자(지금 판을 메모리에 쥠) · 차례표(`turn`) · 이름 표 · S3 로 모아 올리기(사람마다 15초에
+  한 번, 첫 판 · 마지막 저장 · 별명 바뀜은 다음 바퀴) · 저장소가 막혔을 때의 쉼. S3 부르기만 스레드 풀로 넘긴다. 시험 `tests/test_community_store.py` ·
+  `tests/test_community_store_routes.py`(새 서버 + 가짜 S3).
+- `src/capa_simulation/io/village_saves.py` — 저장 객체의 열쇠 · 꼴 · S3 부르기 한 곳(버킷 `community/` — 사람마다 `saves/<열쇠>.json`, 요일마다 앞 판
+  `days/<열쇠>/<0~6>.json`, 별명 표 `names.json` — `io/s3_small` 로 받고 쓴다). 열쇠는 정규화한 loginid 에서 셈하고 파일에 loginid 는 없다. 객체 없음만
+  「없음」 이고 꼴이 어긋나면 `BrokenSave` 다. 켜지는 곳은 `place()`. 시험 `tests/test_village_saves.py`.
+- `scripts/village_save_name.py` — loginid 로 저장 파일의 이름 한 줄을 찍는다(개발자가 그 사람의 파일을 되살리거나 지울 때 — `docs/objectstore_setup.md`). S3 를
+  부르지 않는다. 가짜 S3 는 `scripts/s3_mock_store.py` 다.
 - `frontend/src/screens/community/` — 화면. `index.tsx` 아이디 → 게임 창 · 통로 · 다리를 쥐는 화면, `transport.ts` 손님 통로, `bridge.ts` 게임 다리,
   `CommunityBox.tsx` 사이드바 상자, `IdForm.tsx` 아이디 폼, `ConnectionMark.tsx` 가운데 판(다른 창 · 꽉 참 · 창이 서기 전 다시 붙는 중), `status.ts` 상태 창구,
   `identity.ts` 저장 열쇠 · 사람별 아이디 저장, `frameInput.ts` 게임 창 입력 다리(F8 · 누름은 곧바로, Esc 는 게임이 쓰지 않았을 때만
