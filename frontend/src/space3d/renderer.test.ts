@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 그림 내리기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
+// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 그림 내리기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 문 · 반입구 틀 · 강조 색 · DPR 낮춤(WebGL 없이).
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
@@ -57,6 +57,7 @@ import {
   framePoint,
   initialOrbit,
   lightRows,
+  litHex,
   ndcToScreen,
   openingFrame,
   orbitBy,
@@ -937,5 +938,15 @@ describe('DPR 낮추기', () => {
     expect(gov.note(40)).toBe(false)
     expect(gov.note(40)).toBe(true)
     expect(gov.note(Number.NaN)).toBe(false)
+  })
+})
+
+describe('설비 면의 강조', () => {
+  it('강조는 제 색을 조금 밝힌 색이고 강조색이 섞이지 않는다', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const fill = TOKENS.palettes[theme].SPACE_SHORT_FILLS.s
+      expect(litHex(fill)).toBe(shadeHex(fill, 0.14))
+      expect(luminance(litHex(fill))).toBeGreaterThan(luminance(fill))
+    }
   })
 })

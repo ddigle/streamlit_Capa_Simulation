@@ -55,7 +55,6 @@ import {
   createMaterialKit,
   edgeColor,
   makeSignTexture,
-  mixHex,
   parseHex,
   shadeHex,
   type LabelAtlas,
@@ -520,6 +519,11 @@ export function unitSlots(units: readonly Pick<UnitBox, 'pre' | 'exitPlan'>[]): 
     list.push(i)
   })
   return { slots, bodyUnits, ghostUnits }
+}
+
+/** 바라본 · 고른 설비의 몸통 색 — 제 색을 조금 밝힌다. 면 색이 뜻이라 강조색을 섞지 않는다(강조는 모서리 선 · 바닥 고리가 맡는다). */
+export function litHex(fill: string): string {
+  return shadeHex(fill, 0.14)
 }
 
 /** 문 · 반입구 틀의 제자리 — origin + along·s + inward·d(d 는 벽 가운데 선에서 방 안쪽으로). s0 · s1 은 구멍 끝. */
@@ -1715,7 +1719,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
     const fill = built.fills[i]
     if (!unit || !fill) return
     const accentHex = kit.palette.accent
-    paintBody(i, linear(mixHex(shadeHex(parseHex(unit.fill, kit.palette.decalDefault), 0.18), accentHex, 0.35)))
+    paintBody(i, linear(litHex(unit.fill)))
     if (built.edgeColors) {
       const arr = built.edgeColors.array as Float32Array
       const a = linear(accentHex)
