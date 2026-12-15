@@ -41,6 +41,13 @@ describe('「HOME 설정」 상자 꼴 — 지금 st.container(border) · st.for
     expect(rule('.hs-form > .hs-row > .hs-field')['min-width']).toBe('min(8rem, 100%)')
   })
 
+  it('글 칸 · 고르기 상자 · 글 상자(.hs-input · .hs-select)는 바탕과 함께 글자색을 적는다 — 고르기 상자 · 글 상자는 글자색을 물려받지 않아 어두운 테마에서 검은 글이 된다(UI-ACC-05)', () => {
+    for (const selector of ['.hs-input', '.hs-select']) {
+      expect(rule(selector).background).toBe('var(--st-secondary-background-color)')
+      expect(rule(selector).color).toBe('var(--capa-text)')
+    }
+  })
+
   it('Past Data 「현재 n행 확인」 펼침 — 몸 안쪽은 펼침 한 벌만(표 상자 바깥 여백 없음), 몸 안 표 상자 높이 240(지금 st.dataframe(height=240))', () => {
     expect(rule('.hs-expander-body .hs-table-tall')['max-height']).toBe('240px')
     expect(rule('.hs-expander[data-open] .hs-table-scroll')).toEqual({})
