@@ -159,8 +159,16 @@ def test_equipment_writes_ask_for_an_upload_only_when_they_published(
 
 
 def test_every_equipment_release_marks_the_outcome() -> None:
-    """`insert_release` 를 부르는 자리는 모두 발행 표시를 세운다. 빠지면 그 발행은 모아서 간다."""
+    """공식 발행을 쓰는 자리는 모두 발행 표시를 세운다. 빠지면 그 발행은 모아서 간다.
+
+    공식 발행은 `_publish_revision` 하나가 쓴다. 설비 저장 · 공식 지정 · 되돌리기가 직접 부르고,
+    입력 비가동의 두 저장 길(새 화면 · 공식 값만 쓰는 옛 길)은 `_save_manual_revision` 을 거친다."""
     source = Path(equipment_repository.__file__).read_text(encoding="utf-8")
 
-    assert source.count("scenario_store.insert_release(") == 3
-    assert source.count("outcome.published = ") == 3
+    def calls(name: str) -> int:
+        return source.count(f"{name}(") - source.count(f"def {name}(")
+
+    assert source.count("scenario_store.insert_release(") == 1
+    assert calls("_publish_revision") == 3 + 1
+    assert calls("_save_manual_revision") == 2
+    assert source.count("outcome.published = ") == 3 + 2

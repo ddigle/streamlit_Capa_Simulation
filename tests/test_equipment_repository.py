@@ -69,6 +69,7 @@ def _repository(path: Path) -> DuckDBEquipmentRepository:
         35,
         36,
         37,
+        39,
     )
     assert repository.initialize() == ()
     return repository
@@ -348,6 +349,7 @@ def test_legacy_revision_loads_after_contract_migration(tmp_path: Path) -> None:
         35,
         36,
         37,
+        39,
     )
     snapshot = repository.load_snapshot("legacy-r1")
 
