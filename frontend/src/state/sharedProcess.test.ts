@@ -1,6 +1,6 @@
 // Purpose: 공용 공정 저장소 — 지금 shared_process 의 따라가기 규칙(follow_single · pick_single · screen_mark · publish_from_home)과 같은 답.
 import { beforeEach, describe, expect, it } from 'vitest'
-import { markOf, screenMark, screenOrder, sharedProcessStore, singleApplied } from './sharedProcess.ts'
+import { markOf, nextValues, screenMark, screenOrder, sharedProcessStore, singleApplied } from './sharedProcess.ts'
 
 const DETAIL = '공정 Capa 상세'
 
@@ -66,6 +66,20 @@ describe('화면 표지(screen_mark · screen_order)', () => {
     expect(screenMark(sharedProcessStore.getState(), DETAIL, 'single')).toMatchObject({ follows: true, on: false })
     sharedProcessStore.getState().noteDrawn(DETAIL, 'single', ['Saw', 'Mold'], 'Mold')
     expect(screenMark(sharedProcessStore.getState(), DETAIL, 'single')).toMatchObject({ on: true, inside: ['Mold'] })
+  })
+})
+
+describe('판 「적용」 의 새 값(apply_from_screen)', () => {
+  it('판의 공정을 모두 켜면 이 화면 몫은 전체다 — 이 화면에 없는 공정은 남는다', () => {
+    expect(nextValues(['PMC', 'Mold'], ['Saw', 'Mold'], ['Saw', 'Mold'])).toEqual(['PMC'])
+  })
+
+  it('판이 이 화면 공정의 일부만 보이면 모두 켜도 그 공정을 고른 것이다 — 이 화면 공정을 모두 켰을 때만 전체', () => {
+    const whole = ['Saw', 'DA', 'Mold']
+    expect(nextValues(['Mold'], ['Saw', 'Mold'], ['Saw', 'Mold'], whole)).toEqual(['Saw', 'Mold'])
+    // 판 밖이면서 이 화면에는 있는 공정(카드가 고르지 않은 DA)은 이 화면에 없는 공정처럼 남는다.
+    expect(nextValues(['Mold', 'DA'], ['Saw', 'Mold'], ['Saw', 'Mold'], whole)).toEqual(['Saw', 'Mold', 'DA'])
+    expect(nextValues(['Mold', 'PMC'], whole, whole, whole)).toEqual(['PMC'])
   })
 })
 

@@ -582,6 +582,7 @@ def sync_part(scrub: Scrub) -> Part:
     import time
 
     from capa_simulation import object_sync_worker as worker
+    from capa_simulation.api import admin_diag
     from capa_simulation.api.data_place import sync_panel_applies
     from capa_simulation.audit import recorder as audit_recorder
     from capa_simulation.audit import spool as audit_spool
@@ -598,8 +599,8 @@ def sync_part(scrub: Scrub) -> Part:
         worker.TITLE_FAILED,
         worker.TITLE_BLOCKED,
     )
-    verdicts = {word for _color, word in screen.CICD_VERDICTS.values()}
-    cicd = scrub.word(screen.cicd_verdict(health)[1], verdicts)
+    # CI/CD 판정은 새 화면 「DB 동기화」 와 같은 셈(감사 올리기 실패 · 밀림 포함 — `admin_diag`).
+    cicd = scrub.word(admin_diag.cicd_verdict(health, time.monotonic())[1], admin_diag.cicd_words())
     head = f"판정 {scrub.word(health.title, titles)} · {cicd}"
     if status is None:
         return Part(SYNC, (head, f"까닭 {scrub.listed(health.overdue, FAILURE_LABELS)}"))

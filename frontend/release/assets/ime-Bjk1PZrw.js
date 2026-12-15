@@ -1,0 +1,1 @@
+function e(e){return!!e.isComposing||e.keyCode===229}function t(t){return e(t)&&(t.code===`Enter`||t.key===`Enter`)}export{t as n,e as t};

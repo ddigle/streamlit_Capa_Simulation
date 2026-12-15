@@ -305,7 +305,7 @@ ZIP 바이트를 쓴 뒤 재기 때문이다. **그래서 런북 7장 기대값�
 | 의존성 | `pyproject.toml` · `uv.lock` | 새 판이 바꾸지 않았으면 되돌림에 4-1 · 이미지 차이가 없다. 바꿨으면 되돌림 7장에 4-1 을 싣는다 |
 
 **되감지 않는 것**(세대 밖 — 되돌린 뒤에도 새 판 때 그대로다): 접속 명단 · 등급(`access/`), 감사(`audit/`), 자동 로그인 계정(`secrets/`),
-모듈(`modules/`), S3 Drive 부대공정 파일(`extra_process/`), C-DEP 환경변수 표. 새 판이 더한 환경변수(1.0 이면 실린 것만 — `CAPA_BDQ_CUSTOM_TABLE` ·
+모듈(`modules/`), S3 Drive 부대공정 파일(`extra_process/`), 텃밭마을 저장(`community/`), C-DEP 환경변수 표. 새 판이 더한 환경변수(1.0 이면 실린 것만 — `CAPA_BDQ_CUSTOM_TABLE` ·
 `CAPA_BDQ_LOGIN_LIGHT` 와 끄개 `CAPA_BDQ_CUSTOM_SOURCE` · `CAPA_EDITOR_SCOPES`)는 옛 코드가 읽지 않으니 지우지 않고 둔다. **다만 다시 나아갈 때
 넣어 둔 끄개가 남아 있으면 1.0.x 도 꺼진 채 뜬다** — 그래서 1.0.x 7장 맨 앞 줄은 「넣어 둔 끄개를 걷고 CI/CD」 다(1.0 이 첫 CI/CD 부터 넣은
 `CAPA_BDQ_LOGIN_LIGHT` 는 빼고 — 걷는 때는 그 판 런북이 따로 정한다). 부대공정 첫 판을 새 판 뒤에

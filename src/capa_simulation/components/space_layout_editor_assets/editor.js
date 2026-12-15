@@ -244,6 +244,13 @@ export default function (component) {
   }
   // 베이 가운데 글 — 늘 「B」 를 앞에 붙인다(번호가 비면 「B」 만).
   const bayCaption = (item) => `B${item.label || ''}`
+  // 문 · 반입구의 연결 층(look.link — 없으면 '').
+  const linkOf = (item) => (item.kind === 'door' || item.kind === 'shutter' ? lookValue(item.look, item.kind, 'link') || '' : '')
+  // 문 · 반입구 · 동선 · 발자국의 바깥 이름표 — 문 · 반입구는 이름표 뒤에 연결 층 「→ C1 2F」 를 잇는다(이름표가 없으면 연결 층만).
+  const sideCaption = (item) => {
+    const link = linkOf(item)
+    return link ? `${item.label ? `${item.label} ` : ''}→ ${link}` : (item.label || '')
+  }
   // 요소의 풍선·선택 칸 이름 — 「종류 · 이름표」(베이는 「베이 · B80」, 도형은 「도형(ㄴ자 박스) · 창고」).
   const markKindName = (item) => (item.kind === 'shape' ? `도형(${SHAPE_PRESETS[shapeOf(item.look)].name})` : MARK_KINDS[item.kind].name)
   const markTitle = (item) => {
@@ -251,7 +258,8 @@ export default function (component) {
     // 발자국은 값만 하나 더 — 발 개수(「발자국 · 발 4개」).
     const feet = item.kind === 'footprints'
       ? ` · 발 ${footCount(footLength(item.rot, item.w, item.h), lookValue(item.look, 'footprints', 'gap'))}개` : ''
-    return `${markKindName(item)}${shown ? ` · ${shown}` : ''}${feet}`
+    const link = linkOf(item)
+    return `${markKindName(item)}${shown ? ` · ${shown}` : ''}${feet}${link ? ` · → ${link}` : ''}`
   }
   // 두 옆 칸(2026-11-03 사용자 요청 — 왼쪽 도구 칸 · 오른쪽 미배치 칸, 폭 끌기·접기·기억). 칸 폭 한계는 `panelBounds`(아래
   // 순수 구획), 기억은 `capa.space.panels.v1`(범위·모드별 {left, right: {w, min}}). 편집기 폭이 NARROW_PX 아래면 두 칸이
@@ -496,6 +504,9 @@ export default function (component) {
   const headField = headToggle.closest('.sle-head-field')
   const lineWidthField = lineWidth.closest('.sle-field')
   const lineStyleField = lineStyle.closest('.sle-field')
+  // 문 · 반입구의 연결 층(층 편집 — 여럿 골라도 고른 문 · 반입구 모두에 건다).
+  const linkProps = q('.sle-linkprops')
+  const markLink = q('.sle-mark-link')
   // 발자국 서식(여럿 골라도 — 고른 것 가운데 발자국 모두에 건다) — 발 모양 그림 판 · 간격.
   const footProps = q('.sle-footprops')
   const footToggle = q('.sle-foot-toggle')
@@ -1531,12 +1542,16 @@ export default function (component) {
     footprints: ['foot', 'gap', 'line', 'flip'],
     bay: ['head', 'line', 'lineWidth', 'lineStyle', 'flip'],
     shape: ['shape', 'adj', 'fillAlpha', 'line', 'lineWidth', 'lineStyle', 'flip'],
+    shutter: ['link'],
+    door: ['link'],
   }
   const LOOK_DEFAULTS = {
     arrow: { head: 'MM', line: 'accent', lineStyle: 'dashed' },
     footprints: { foot: 'sole', gap: 'normal', line: 'accent', flip: false },
     bay: { head: 'MM', line: 'ink', lineWidth: 2, lineStyle: 'solid', flip: false },
     shape: { shape: 'rect', fillAlpha: 20, line: 'auto', lineWidth: 1.5, lineStyle: 'solid', flip: false },
+    shutter: { link: '' },
+    door: { link: '' },
   }
   const HEAD_SIZES = ['S', 'M', 'L']
   const ARROW_HEADS = HEAD_SIZES.flatMap((w) => HEAD_SIZES.map((l) => w + l))
@@ -1584,6 +1599,14 @@ export default function (component) {
   const HEAD_L = { S: 0.7, M: 1.1, L: 1.6 }
   const HEAD_CAP = { S: 0.25, M: 0.35, L: 0.45 }
   const BAY_NUMBER_MAX = 10
+  // 문 · 반입구의 연결 층(look.link — 3D 보기에서 들어서면 옮겨 가는 층, 파이썬 `link_name`) — 앞뒤 공백을 떼고 「-」 · 빈칸 거듭을 빈칸
+  // 하나로 맞춘 「<동> <층>」 꼴(LINK_NAME_MAX 자까지)이고, 아니면 ''(연결 없음). 층 목록과 견주지 않는다.
+  const LINK_NAME_MAX = 24
+  function linkName(value) {
+    if (typeof value !== 'string') return ''
+    const text = value.replace(/[\s-]+/g, ' ').trim()
+    return text.length <= LINK_NAME_MAX && /^[0-9A-Za-z가-힣]+ [0-9A-Za-z가-힣]+$/.test(text) ? text : ''
+  }
   // 모양 값 하나가 그 종류(kind)의 그 키의 값인가. 도형의 선 색은 auto·none 이 있고 강조색이 없다.
   function lookAllowed(key, value, kind) {
     if (key === 'head') return ARROW_HEADS.includes(value)
@@ -1595,6 +1618,7 @@ export default function (component) {
     if (key === 'foot') return FOOT_SHAPE_KEYS.includes(value)
     if (key === 'gap') return FOOT_GAP_KEYS.includes(value)
     if (key === 'fillAlpha') return Number.isInteger(value) && value >= 0 && value <= 100 && value % FILL_ALPHA_STEP === 0
+    if (key === 'link') return typeof value === 'string' && value !== '' && linkName(value) === value
     return false
   }
   // 도형 프리셋 키 — 모르는 값이면 사각형.
@@ -1627,7 +1651,8 @@ export default function (component) {
     const defaults = LOOK_DEFAULTS[kind]
     const preset = presetOf(raw.shape)
     for (const key of keys) {
-      const value = raw[key]
+      // 연결 층은 층 이름 꼴로 맞춘 뒤 본다(「C1-2F」 → 「C1 2F」 — 파이썬과 같은 정규 글).
+      const value = key === 'link' && typeof raw[key] === 'string' ? linkName(raw[key]) : raw[key]
       if (value === undefined || value === null) continue
       if (key === 'adj') {
         const adj = adjOf(value, preset)
@@ -2956,12 +2981,21 @@ export default function (component) {
     }
     return out
   }
-  // 창의 칸·줄 → CSV 글(BOM 없음 — 내려받을 때 붙인다). 값은 창이 받은 그대로(날짜 「YYYY-MM-DD」 글, 수는 수 글, 빈 값은 빈칸)이고
-  // 쉼표·큰따옴표·줄바꿈이 든 칸은 큰따옴표로 싸고 안의 큰따옴표는 둘로 적는다(파이썬 `csv` 의 QUOTE_MINIMAL 과 같다). 줄 끝은
-  // LF 이고 마지막 줄 뒤에도 붙는다(pandas `to_csv` 와 같은 꼴).
+  // 내려받는 CSV 글 칸의 Excel 지킴 — 수식 꼴 글(`=` · `+` · `@` 나 수가 아닌 `-` 로 시작, 앞에 `'` 가 이어져도)만 앞에 `'` 하나를
+  // 붙인다. 「모든 칸」 을 짓는 파이썬 `services/excel_csv.guard_formula_text` 와 같은 규칙이다(사례 `tests/fixtures/excel_csv_cases.json`
+  // 을 함께 읽는다). 수인 `-`(-5 · -1,234 · -3.2%)와 `-` 만으로 된 글은 Excel 이 수식으로 읽지 않아 그대로 둔다.
+  function sheetGuardText(text) {
+    const body = text.replace(/^'+/, '')
+    const plain = /^-(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?%?$/
+    const formula = /^[=+@]/.test(body) || (body.startsWith('-') && !plain.test(body) && !/^-+$/.test(body))
+    return formula ? `'${text}` : text
+  }
+  // 창의 칸·줄 → CSV 글(BOM 없음 — 내려받을 때 붙인다). 값은 창이 받은 그대로(날짜 「YYYY-MM-DD」 글, 수는 수 글, 빈 값은 빈칸)이고 글 값과
+  // 머리만 Excel 지킴을 거친다. 쉼표·큰따옴표·줄바꿈이 든 칸은 큰따옴표로 싸고 안의 큰따옴표는 둘로 적는다(파이썬 `csv` 의
+  // QUOTE_MINIMAL 과 같다). 줄 끝은 LF 이고 마지막 줄 뒤에도 붙는다(pandas `to_csv` 와 같은 꼴).
   function sheetCsv(columns, rows) {
     const cell = (value) => {
-      const text = value === null || value === undefined ? '' : typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : String(value)
+      const text = value === null || value === undefined ? '' : typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : sheetGuardText(String(value))
       return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
     }
     const lines = [columns.map((column) => cell(column.name)).join(',')]
@@ -4586,7 +4620,9 @@ export default function (component) {
     // 반입구·문·동선의 이름표는 돌리지 않는다(세로 글자가 되지 않게). 상자 바깥, 방 쪽(반입구·문)이나
     // 옆(동선 — 발자국도 같다)에 가로로 쓴다. 0° 일 때 방은 위쪽이다(아래 변이 벽).
     const lineLike = item.kind === 'arrow' || item.kind === 'footprints'
-    if (item.label && caption.shown && (item.kind === 'shutter' || item.kind === 'door' || lineLike)) {
+    // 문 · 반입구는 연결 층 「→ C1 2F」 를 이름표 뒤에 잇는다(이름표가 없어도 선다 — `sideCaption`).
+    const words = sideCaption(item)
+    if (words && caption.shown && (item.kind === 'shutter' || item.kind === 'door' || lineLike)) {
       const gap = fs * 0.4
       const sides = lineLike
         ? (rot % 180 ? 'right' : 'up')
@@ -4599,7 +4635,7 @@ export default function (component) {
         right: [right + gap, cy, 'start'],
         left: [left - gap, cy, 'end'],
       }[sides]
-      shape.append(text(item.label, placement[0], placement[1], fs, placement[2]))
+      shape.append(text(words, placement[0], placement[1], fs, placement[2]))
     }
     const tip = group.querySelector('title')
     if (item.kind === 'block') {
@@ -5719,6 +5755,7 @@ export default function (component) {
     syncTurns(chosen, mark)
     syncOrder()
     syncLineProps(chosen)
+    syncLinkProps(chosen)
     syncShapeProps(chosen)
     footSyncProps(chosen, editable && single && isFootprints(single) ? single : null)
     if (mark) {
@@ -5831,6 +5868,41 @@ export default function (component) {
     const ops = []
     for (const m of lined) {
       const next = patchLook(m.look, patch, m.kind)
+      if (lookText(next) === lookText(m.look)) continue
+      ops.push({ op: 'set', id: m.id, before: snapshot(m) })
+      m.look = next
+    }
+    if (!ops.length) { syncInspector(); return }
+    pushUndo(ops)
+    for (const op of ops) position(S.groups.get(op.id), S.items.get(op.id))
+    drawSelectionBox()
+    updateStatus()
+  }
+  // ---------------------------------------------------------------- 문 · 반입구의 연결 층(선택 칸)
+  // 고른 것 가운데 문 · 반입구가 있으면 「연결」 칸이 선다(층 편집 — FAB 에는 문 · 반입구가 없다). 목록은 「연결 없음」 + `linkTargets`(이 층을
+  // 뺀 고를 수 있는 층)에, 고른 것이 가리킨 목록 밖 층(비활성이 되었거나 없는 층)을 더한다 — 값이 「연결 없음」 으로 잘못 보이지 않게. 값이
+  // 서로 다르면 「여러 값」. 바꾸면 모양 값(look.link)이라 적용 · 복사 · 되돌리기가 다른 모양 값처럼 따라간다.
+  const isLinkable = (m) => isMark(m) && (m.kind === 'door' || m.kind === 'shutter')
+  function syncLinkProps(chosen) {
+    const linked = FAB ? [] : chosen.filter(isLinkable)
+    linkProps.hidden = !linked.length
+    if (!linked.length) return
+    const values = linked.map(linkOf)
+    const wanted = ['', ...LINK_TARGETS, ...new Set(values.filter((value) => value && !LINK_TARGETS.includes(value)))]
+    const listed = [...markLink.options].filter((option) => option.value !== MIXED).map((option) => option.value)
+    if (listed.join('|') !== wanted.join('|')) {
+      const mixed = new Option('여러 값', MIXED)
+      mixed.disabled = true
+      mixed.hidden = true
+      markLink.replaceChildren(mixed, ...wanted.map((value) => new Option(value || '연결 없음', value)))
+    }
+    markLink.value = new Set(values).size === 1 ? values[0] : MIXED
+  }
+  // 고른 문 · 반입구 모두의 연결 층을 바꾼다(빈 값은 연결 없음). 바뀐 것이 있으면 되돌리기 한 번.
+  function setLinks(value) {
+    const ops = []
+    for (const m of selectedItems().filter(isLinkable)) {
+      const next = patchLook(m.look, { link: value || null }, m.kind)
       if (lookText(next) === lookText(m.look)) continue
       ops.push({ op: 'set', id: m.id, before: snapshot(m) })
       m.look = next
@@ -6715,6 +6787,8 @@ export default function (component) {
       const id = `MK-${Date.now().toString(36)}-${S.seq}`
       const item = readMark({ ...source, id, x: source.x + shift.dx, y: source.y + shift.dy })
       if (item.kind === 'block') item.link = links.shift()
+      // 다른 층에서 복사한 문 · 반입구가 이 층을 가리키면 연결을 뗀다(자기 층으로 가는 통로는 없다 — 3D 도 통로로 치지 않는다).
+      if (!FAB && item.look && item.look.link && item.look.link === linkName(FLOOR)) item.look = patchLook(item.look, { link: null }, item.kind)
       fit(item)
       S.items.set(id, item)
       ids.push(id)
@@ -7402,7 +7476,8 @@ export default function (component) {
     id: String(raw.id), kind: String(raw.kind), label: String(raw.label || ''), stage: '', group: null,
     x: num(raw.x), y: num(raw.y), w: num(raw.w), h: num(raw.h), rot: Number(raw.rot) || 0,
     color: String(raw.color || ''), hatch: Boolean(raw.hatch), keepOut: Boolean(raw.keepOut),
-    link: String(raw.link || ''), placed: true, moveTo: null, isNew: false, arrived: false,
+    // 바깥 link 는 FAB 층 블록의 연결이다 — 문 · 반입구의 연결 층은 모양 값(look.link)에만 쥔다(파이썬이 펼쳐 싣는 바깥 칸은 읽지 않는다).
+    link: String(raw.kind) === 'block' ? String(raw.link || '') : '', placed: true, moveTo: null, isNew: false, arrived: false,
     // 호기 위로 올린 영역·도형(설비 `0034` — 파이썬이 층 순서 표대로 단다). 복사본 · 새 요소는 처음 겹이다(`clipOf` 가 싣지 않는다).
     raised: !FAB && raw.raised === true && RAISABLE_KINDS.has(String(raw.kind)),
     fontSize: fontSizeOf(raw.fontSize), fontColor: String(raw.fontColor || ''),
@@ -8331,6 +8406,7 @@ export default function (component) {
     button.onclick = (event) => { if (event.detail === 0) addMark('shape', null, false, key) }
   }))
   blockLink.onchange = () => { const mark = selectedMark(); if (mark && mark.kind === 'block' && blockLink.value) setMarkProps(mark, { link: blockLink.value }) }
+  markLink.onchange = () => { if (markLink.value !== MIXED) setLinks(markLink.value) }
   blockColor.onchange = () => { const mark = selectedMark(); if (mark && mark.kind === 'block') setMarkProps(mark, { color: blockColor.value }) }
   blockOpen.onclick = () => openFloor(selectedMark(), true)
   for (const button of host.querySelectorAll('.sle-palette [data-kind]')) {
@@ -8906,12 +8982,12 @@ export default function (component) {
   // ---------------------------------------------------------------- 레이아웃 인쇄(층 보기 도구 줄 「레이아웃 인쇄」 — 2026-12-01 요청)
   // 단추를 누르면 작은 설정 판(용지 · 최소 글자 · 여백 · 범위 — 설명 글 없이 풍선만)이 뜨고, 「인쇄」 를 누르면 이 층 도면만 종이
   // 크기로 다시 그린 인쇄 전용 문서(숨은 iframe — 그 문서만의 `@page` 용지 · 여백 0, 앱 전역 인쇄 여백과 부딪히지 않는다)를 브라우저
-  // 인쇄 창으로 보낸다. 화면을 찍지 않는다 — 이름(설비명 · Main 설비명 · 기둥 · 영역 · 요소 이름표)은 도면 재료(`S.items`)에서 다시
-  // 쓰고, 1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 비키기는 순수 셈(`print_fit.js`)이 한다. 상자 · 테 · 요소 모양은 지금 화면 SVG 를 떠서
-  // 쓰되(그리기를 두 벌 두지 않는다) 화면 전용 꾸밈과 글자를 걷고, 색은 파이썬이 실은 밝은 팔레트(`data.print`)로 바꾼다 — 어두운
-  // 테마여도 늘 밝다. 서식은 편집기 서식(그림자 뿌리의 것)을 그대로 옮긴다. 판 열림은 보기 상태라 보내지 않고, 고른 값은 이
-  // 브라우저에만 기억한다(`PRINT_STORE_KEY`). 빠진 설비명 · 인쇄 실패는 `printNote` 를 한 번 보내 파이썬이 알림창으로 말한다(보낼
-  // 것이 있을 때만 — 보내면 앱이 한 번 돈다).
+  // 인쇄 창으로 보낸다. 화면을 찍지 않는다 — 이름(설비명 · 기둥 · 영역 · 요소 이름표)은 도면 재료(`S.items`)에서 다시 쓰고, 모듈로
+  // 나뉜 설비는 Main 설비 하나로 모으며, 1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 비키기는 순수 셈(`print_fit.js`)이 한다. 상자 · 테 ·
+  // 요소 모양은 지금 화면 SVG 를 떠서 쓰되(그리기를 두 벌 두지 않는다) 화면 전용 꾸밈과 글자를 걷고, 색은 파이썬이 실은 밝은
+  // 팔레트(`data.print`)로 바꾼다 — 어두운 테마여도 늘 밝다. 서식은 편집기 서식(그림자 뿌리의 것)을 그대로 옮긴다. 판 열림은 보기
+  // 상태라 보내지 않고, 고른 값은 이 브라우저에만 기억한다(`PRINT_STORE_KEY`). 빠진 설비명 · 인쇄 실패는 `printNote` 를 한 번 보내
+  // 파이썬이 알림창으로 말한다(보낼 것이 있을 때만 — 보내면 앱이 한 번 돈다).
   const PRINT_STORE_KEY = 'capa.space.print.v1'
   const PRINT = VIEW && !FAB && data.print && typeof data.print === 'object' ? data.print : null
   const printToggle = q('.sle-print-toggle')
@@ -8962,15 +9038,14 @@ export default function (component) {
     if (scope !== 'pick') return { x: 0, top: 0, w: W(), h: H() }
     return printPickView(expanded(selectedItems()), { w: W(), h: H() }, baseBox(), margin(), MAX_ZOOM)
   }
-  // 도면 재료 — 그 날 보이는 호기(기준일 · 겹쳐 숨김은 화면과 같은 판정 `__visible`), 보이는 모듈 묶음 범위, 이름 있는 기둥, 영역.
+  // 도면 재료 — 그 날 보이는 호기(기준일 · 겹쳐 숨김은 화면과 같은 판정 `__visible` — 모듈은 Main 설비명 `group` 을 싣고 한 객체로
+  // 모으는 것은 순수 셈 `printObjects` 다), 이름 있는 기둥, 영역.
   function printMaterial() {
-    const bundles = moduleGroups()
     const units = []
     for (const item of S.items.values()) {
       if (!isUnit(item) || !onCanvas(item) || item.ghost) continue
       const group = S.groups.get(item.id)
       if (!group || group.__visible === false) continue
-      const key = item.group ? groupKeyOf(item) : null
       units.push({
         id: item.id,
         name: String(item.label || item.id),
@@ -8978,22 +9053,11 @@ export default function (component) {
         top: svgTop(item),
         w: item.w,
         h: item.h,
-        group: key && bundles.has(key) ? key : null,
+        group: item.group ? String(item.group) : null,
         flag: group.classList.contains('has-flag'),
         offline: group.classList.contains('is-offline'),
         looks: PRINT_BUNDLE_LOOKS.flat().filter((look) => group.classList.contains(look)),
       })
-    }
-    const groups = []
-    for (const [key, lead] of bundles) {
-      const mods = moduleMembers(lead)
-      const range = mods ? shownRange(mods.filter(seenModule)) : null
-      if (range) {
-        groups.push({
-          key, name: String(lead.group), x: range.x, top: H() - (range.y + range.h), w: range.w, h: range.h,
-          names: mods.map((m) => String(m.label || m.id)),
-        })
-      }
     }
     const columns = []
     const zones = []
@@ -9003,7 +9067,7 @@ export default function (component) {
       if (item.kind === 'column' && item.label) columns.push({ ...box, label: String(item.label) })
       if (item.kind === 'zone') zones.push({ ...box, label: (item.label || '영역') + (item.keepOut ? ' · 설비 금지' : ''), align: item.labelAlign })
     }
-    return { units, groups, columns, zones }
+    return { units, columns, zones }
   }
   // 제목 칸 재료 — 낱말(`print.words`) · 범례 칸(화면 범례 `data.legend` 와 같은 글) · 값(기준일 · 인쇄일 · 가정 배치). 칸은 순수 셈
   // `printTitleCells` 가 짓는다(여기서는 값만 모은다).
@@ -9058,7 +9122,7 @@ export default function (component) {
       } else if (item.kind === 'shape' && item.label) {
         const auto = ptOf(Math.min(item.h * 0.45, (item.w * 0.9) / Math.max(em(item.label, 700), 1e-9)))
         put({ text: item.label, x: cx, y: cy, size: units(chosen(auto)), anchor: 'middle', ink })
-      } else if (item.label && (item.kind === 'shutter' || item.kind === 'door' || item.kind === 'arrow' || item.kind === 'footprints')) {
+      } else if (sideCaption(item) && (item.kind === 'shutter' || item.kind === 'door' || item.kind === 'arrow' || item.kind === 'footprints')) {
         const fs = units(chosen(printMarkPt(item.fontSize, minPt)))
         const gap = fs * 0.4
         const lineLike = item.kind === 'arrow' || item.kind === 'footprints'
@@ -9069,7 +9133,7 @@ export default function (component) {
           right: [item.x + item.w + gap, cy, 'start'],
           left: [item.x - gap, cy, 'end'],
         }[side]
-        put({ text: item.label, x: spot[0], y: spot[1], size: fs, anchor: spot[2], ink })
+        put({ text: sideCaption(item), x: spot[0], y: spot[1], size: fs, anchor: spot[2], ink })
       }
     }
     return out
@@ -9120,11 +9184,11 @@ export default function (component) {
   // 쪽 하나의 제목 칸(SVG, mm 단위) — 칸 글 · 범례 견본, 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리. 자리는 순수 셈
   // `printBandPage`(짜기가 잡은 띠 높이 · 글 폭 그대로)이고 여기서는 그리기만 한다.
   function printBandSvg(plan, page, cells, em, pal, recolor) {
-    const width = plan.sheet.w - 2 * plan.margin
-    const height = Math.max(plan.sheet.h - plan.margin - plan.band.top, 1)
+    const width = printRoomW(plan.sheet)
+    const height = Math.max(plan.sheet.h - plan.sheet.foot - plan.band.top, 1)
     const layout = printBandPage(plan, cells, page, em)
     const node = el('svg', { class: 'lp-band', viewBox: `0 0 ${width} ${height}` })
-    node.setAttribute('style', printPlace(plan.sheet, { left: plan.margin, top: plan.band.top, w: width, h: height }))
+    node.setAttribute('style', printPlace(plan.sheet, { left: plan.sheet.left, top: plan.band.top, w: width, h: height }))
     for (const item of layout.items) {
       const size = item.pt * PRINT_PT_MM
       if (item.swatch) {
@@ -9157,8 +9221,8 @@ export default function (component) {
       group.classList.remove('is-selected', 'is-filter-hit', 'is-filter-out', 'is-hover', 'is-overlap')
     }
     for (const group of base.querySelectorAll('.sle-mark')) group.classList.remove('is-selected', 'is-grouped', 'is-violated', 'is-overlap-live')
-    // 메인 설비 한 객체로 그리는 묶음(줄인 배율 — `printPlan` 의 merged) — 첫 모듈 상자를 묶음 범위로 넓히고(면 · 글자 색은 그
-    // 모듈 것) 나머지 모듈 상자는 걷는다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태)대로
+    // 모듈로 나뉜 설비(`printPlan` 의 merged) — 첫 모듈 상자를 모듈을 모두 감싼 범위로 넓히고(면 · 글자 색은 그 모듈 것) 나머지
+    // 모듈 상자는 걷는다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태)대로
     // `PRINT_BUNDLE_LOOKS` class 를 모두 다시 단다(꼴에 없는 것은 걷는다 — 첫 모듈의 반입 전 점선이 반출 노란 테에 섞이지 않게).
     // 「!」 · 운영 비가동은 모듈 가운데 하나라도 있으면 단다(자리는 아래 표지 다시 놓기).
     for (const bundle of plan.merged || []) {
@@ -9211,7 +9275,7 @@ export default function (component) {
       }
     }
     const labels = el('g', { class: 'lp-labels' })
-    // 설비명 — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로.
+    // 설비명(모듈로 나뉜 설비는 Main 설비명) — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로.
     for (const label of plan.units || []) {
       const live = S.groups.get(label.id)?.querySelector('.sle-label')
       const size = units(label.pt)
@@ -9225,16 +9289,6 @@ export default function (component) {
         text.append(span)
       })
       labels.append(text)
-    }
-    // Main 설비명 — 나눠 그린 묶음마다 화면과 같은 알약(한 객체로 그린 묶음은 위 설비명 자리에 쓴다).
-    for (const group of plan.groups || []) {
-      const size = units(group.pt)
-      const tag = el('g', { class: 'sle-group-name-tag' })
-      tag.append(el('rect', { class: 'sle-group-name-pill', x: group.x - group.w / 2, y: group.y - group.h / 2, width: group.w, height: group.h, rx: group.h / 2 }))
-      const text = el('text', { class: 'sle-group-name-text', x: group.x, y: group.y, 'font-size': size })
-      text.textContent = group.name
-      tag.append(text)
-      labels.append(tag)
     }
     // 영역 이름표 — 위 변 안쪽 꼬리표.
     for (const zone of plan.zones || []) {
@@ -9357,7 +9411,7 @@ export default function (component) {
   const printValueWord = (field, value, pages) => {
     if (field === 'paper') return pages ? `${value} · ${pages}장` : String(value)
     if (field === 'minPt') return `${value}pt`
-    if (field === 'margin') return value ? `${value}mm` : '여백 없음'
+    if (field === 'margin') return value ? `${value}mm` : '표기 자리만'
     return value === 'pick' ? '고른 곳' : '층 전체'
   }
   function syncPrint() {

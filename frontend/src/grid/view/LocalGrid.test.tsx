@@ -49,6 +49,23 @@ async function settle() {
 afterEach(() => cleanup())
 
 describe('로컬 편집 꾸러미 꼴(EditGrid local)', () => {
+  it('한 칸 붙이기 — 고른 칸이든 열린 편집 칸(글 전체를 갈아 끼울 때)이든 Excel 지킴을 한 겹 벗긴다', async () => {
+    const { table, input } = setup(2)
+    const paste = (text: string) => !fireEvent.paste(input, { clipboardData: { getData: () => text } })
+    expect(paste("'-DEMO 이름\r\n")).toBe(true)
+    await settle()
+    expect(table.store.rawText(0, 0)).toBe('-DEMO 이름')
+    fireEvent.keyDown(input, { key: 'F2' })
+    expect(input.className).toContain('is-editing')
+    // 글 끝에 끼우는 붙여넣기는 브라우저 기본 그대로다.
+    expect(paste("'=x")).toBe(false)
+    input.select()
+    expect(paste("''=x")).toBe(true)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(table.store.rawText(0, 0)).toBe("'=x")
+  })
+
   it('줄 31px(머리 32 아래) · 높이는 내용(머리 + 줄 + 끝 줄 + 둘레 − 1 — glide 는 끝 줄 아래 선이 둘레 선)과 350 가운데 작은 쪽 · 상태 줄 없음', () => {
     const small = setup(3)
     const scroll = small.view.container.querySelector('.cg-scroll') as HTMLElement

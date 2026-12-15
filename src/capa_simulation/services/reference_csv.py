@@ -5,66 +5,11 @@
 from __future__ import annotations
 
 import math
-import re
 
 import pandas as pd
 
 from capa_simulation.services.clipboard_table import parse_clipboard_table
-
-# Excel 은 CSV 를 열 때 셀 내용을 **글자로 읽지 않고 해석한다.** 그래서 내려받은 양식을
-# Excel 에서 열었다 그대로 복사해 붙여넣는 것만으로 분류 행이 달라진다 — 예를 들어
-# `4.00E+02` 는 지수 표기로 보고 숫자 400 으로, `007` 은 7 로 바꾼다. 아래 꼴에 걸리는
-# 분류 값은 `="..."` 로 감싸 텍스트임을 명시한다.
-#
-# **되돌아온 문자열이 달라지는 것만 감싼다.** `579` 처럼 숫자로 읽혀도 다시 `579` 가 되는
-# 값까지 감싸면 사람이 텍스트 편집기로 열었을 때 온통 수식뿐인 파일이 된다.
-_EXCEL_SCIENTIFIC = re.compile(r"^[+-]?\d+(?:\.\d+)?[eE][-+]?\d+$")
-_EXCEL_LEADING_ZERO = re.compile(r"^[+-]?0\d")
-_EXCEL_DATE_LIKE = re.compile(r"^\d{1,4}[-/.]\d{1,2}(?:[-/.]\d{1,4})?$")
-_EXCEL_LONG_DIGITS = re.compile(r"^\d{12,}$")
-# `1.10` 은 1.1 로, `3.0` 은 3 으로 줄어든다. 소수점이 있고 끝이 0 인 것만 해당한다.
-_EXCEL_TRAILING_ZERO = re.compile(r"^[+-]?\d+\.\d*0$")
-# `=`·`+`·`@` 로 시작하면 수식으로 계산한다. `-` 는 숫자 앞일 때만 안전하다.
-_EXCEL_FORMULA = re.compile(r"^[=+@]|^-(?!\d)")
-_EXCEL_BOOLEAN = re.compile(r"^(?:TRUE|FALSE)$", re.IGNORECASE)
-_EXCEL_GUARDS = (
-    _EXCEL_SCIENTIFIC,
-    _EXCEL_LEADING_ZERO,
-    _EXCEL_DATE_LIKE,
-    _EXCEL_LONG_DIGITS,
-    _EXCEL_TRAILING_ZERO,
-    _EXCEL_FORMULA,
-    _EXCEL_BOOLEAN,
-)
-# 내보낼 때 씌우고 읽을 때 벗기는 껍데기. Excel 은 이것을 「문자열을 돌려주는 수식」으로
-# 읽어 값을 손대지 않고, 그 셀을 복사하면 안의 글자만 따라온다.
-_TEXT_GUARD = re.compile(r'^="(.*)"$', re.DOTALL)
-
-
-def excel_text_guard_needed(value: str) -> bool:
-    """Excel 이 이 값을 열었다 복사하면 글자가 달라지는가."""
-    if not value or '"' in value:
-        return False
-    return any(pattern.search(value) for pattern in _EXCEL_GUARDS)
-
-
-def guard_excel_text(value: object) -> object:
-    """Excel 이 바꿔 놓을 문자열만 `="..."` 로 감싼다.
-
-    기준정보 편집 CSV(`reference_edit_csv_bytes`)와 설비 현재 데이터 내보내기
-    (`equipment_csv._export_csv_bytes`)가 함께 쓰는 한 벌이다.
-    """
-    if not isinstance(value, str) or not excel_text_guard_needed(value):
-        return value
-    return f'="{value}"'
-
-
-def strip_excel_text_guard(value: object) -> object:
-    """`="..."` 껍데기를 벗긴다. 씌우지 않은 값은 그대로 돌려준다."""
-    if not isinstance(value, str):
-        return value
-    matched = _TEXT_GUARD.match(value.strip())
-    return matched.group(1) if matched else value
+from capa_simulation.services.excel_csv import excel_csv_bytes
 
 
 def reference_edit_csv_bytes(
@@ -73,17 +18,12 @@ def reference_edit_csv_bytes(
 ) -> bytes:
     """Encode an editable table as an Excel-friendly UTF-8 CSV.
 
-    `key_columns` 를 주면 그 컬럼의 **Excel 이 바꿔 놓을 값만** 텍스트로 묶는다. 분류 행이
-    왕복에서 어긋나면 표 전체를 못 받으므로, 식별에 쓰는 컬럼만 지킨다. 월 수치 컬럼은
-    숫자로 읽히는 것이 맞으니 그대로 둔다.
+    `key_columns` 를 주면 그 컬럼의 **Excel 이 바꿔 놓을 값만** `="…"` 로 묶는다(`excel_csv` —
+    분류 행이 왕복에서 어긋나면 표 전체를 못 받으므로 식별에 쓰는 컬럼만). 월 수치 컬럼은 숫자로
+    읽히는 것이 맞으니 그대로 둔다. 되올릴 때 껍데기는 붙여넣기 입구(`parse_clipboard_table`)가
+    벗긴다.
     """
-    prepared = data
-    if key_columns:
-        prepared = data.copy()
-        for column in key_columns:
-            if column in prepared.columns:
-                prepared[column] = prepared[column].map(guard_excel_text)
-    return prepared.to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(data, key_columns=key_columns or ())
 
 
 def parse_reference_edit_clipboard(
@@ -472,10 +412,10 @@ def _normalized_keys(
     # `label` 은 화면에 적는 이름이고 `from_template` 은 처방을 가르는 값이다. 둘을 한
     # 변수로 겸하면 라벨을 다듬는 순간 처방이 조용히 뒤집힌다.
     result = data[key_columns].copy()
+    # 내보낼 때 씌운 `="..."` 껍데기는 붙여넣기 입구(`parse_clipboard_table`)가 이미 한 겹 벗겼다 —
+    # 여기서 또 벗기면 원래 `'=x` 였던 글이 `=x` 로 바뀐다(`excel_csv`).
     for column in key_columns:
-        # 내보낼 때 씌운 `="..."` 껍데기를 벗긴다. Excel 을 거치면 껍데기 없이 값만
-        # 돌아오지만, 내려받은 파일을 그대로 올리는 길도 막지 않아야 한다.
-        result[column] = result[column].map(strip_excel_text_guard).astype("string").str.strip()
+        result[column] = result[column].astype("string").str.strip()
     blank_columns = [
         column
         for column in key_columns

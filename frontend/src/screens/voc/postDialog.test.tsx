@@ -1,4 +1,4 @@
-// Purpose: 시험 — 머리 띠 「VOC」 단추가 여는 VOC 새 글 팝업(보드 MB-VOC 나): 처음 누를 때 받고 연다 · 닫으면 단추로 초점 · 거절은 팝업 안 곁 한 줄 · 처리 못 한 오류는 VOC 탭 몫 · 올리면 닫고 비우며 새 열쇠 · 열린 VOC 화면 목록도 다시 받음 · 재료는 열린 동안만 받음(실패 뒤 다시 누르면 다시 받음) · 처음 열 때 초안 되살림(VO-02).
+// Purpose: 시험 — 머리 띠 「VOC」 단추가 여는 VOC 새 글 팝업(보드 MB-VOC 나): 처음 누를 때 받고 연다 · 닫으면 단추로 초점 · 거절은 팝업 안 곁 한 줄 · 처리 못 한 오류는 VOC 탭 몫(곁 줄은 팝업 전용 짧은 글) · 올리면 닫고 비우며 새 열쇠 · 열린 VOC 화면 목록도 다시 받음 · 재료는 열린 동안만 받음(실패 뒤 다시 누르면 다시 받음) · 처음 열 때 초안 되살림(VO-02).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { useState } from 'react'
@@ -175,7 +175,7 @@ describe('VOC 새 글 팝업(머리 띠 「VOC」)', () => {
     expect(alertsStore.getState().rows.some((row) => row.code === 'FL-04')).toBe(true)
   })
 
-  it('글 올리기가 처리 못 한 오류(500)로 끝나면 보던 화면(HOME)이 아니라 VOC 탭에 적고, 팝업 곁 한 줄에 봉투 글을 세운다(열린 채 · 적은 글 그대로)', async () => {
+  it('글 올리기가 처리 못 한 오류(500)로 끝나면 보던 화면(HOME)이 아니라 VOC 탭에 적고, 팝업 곁 한 줄에는 봉투 글 대신 팝업 전용 짧은 글을 세운다(NB-VOC-1 나 · 열린 채 · 적은 글 그대로)', async () => {
     const headline = '이 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다'
     postAnswer = () =>
       new Response(
@@ -189,7 +189,8 @@ describe('VOC 새 글 팝업(머리 띠 「VOC」)', () => {
     await press()
     fireEvent.change(title() as HTMLInputElement, { target: { value: '제목 E' } })
     fireEvent.submit(view.container.querySelector('[data-key=voc_post_form]') as HTMLFormElement)
-    await waitFor(() => expect(dialog()?.querySelector('[data-key=voc_post_form_error] [role=alert]')?.textContent).toBe(headline))
+    await waitFor(() => expect(dialog()?.querySelector('[data-key=voc_post_form_error] [role=alert]')?.textContent).toBe('글을 올리지 못했습니다 — VOC 화면에 오류 기록'))
+    expect(dialog()?.textContent).not.toContain(headline)
     expect(screenFailures.getState().notes.home).toBeUndefined()
     expect(screenFailures.getState().notes.voc?.failure).toEqual({ kind: 'RuntimeError', line: '합성 실패' })
     expect(dialog()?.open).toBe(true)

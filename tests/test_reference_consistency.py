@@ -21,6 +21,7 @@ from collections.abc import Mapping
 import pandas as pd
 import pytest
 
+from capa_simulation.alerts import SHORT_LIMIT, short_text
 from capa_simulation.services.core_data_derivation import CUSTOM_BLANK
 from capa_simulation.services.reference_consistency import (
     added_performance_keys,
@@ -32,6 +33,8 @@ from capa_simulation.services.reference_consistency import (
     missing_ratio_rows,
     missing_required_rows,
     nonpositive_keys_in_use,
+    revived_ratio_notice,
+    revived_route_rows,
     validate_required_edit,
     validate_upeh_edit,
 )
@@ -798,6 +801,179 @@ def test_reviving_a_run_rate_route_whose_rows_are_there_or_that_stays_dropped_pa
         {**sparse, "RQ_UPEH": still_dropped},
     )
     assert not _calculation_halts(still_dropped, {**sparse, "RQ_RUN_RATE": after})
+
+
+# ---------------------- 측정률 편집이 0 이하에서 살린 경로는 같은 판정으로 보되 막지 않고 알린다
+# (2026-12-08 사용자 결정). 측정률 0 이하 경로는 그 경로의 효율·여유율·일수를 보지 않으므로, 그
+# 칸을 양수 · 빈칸(1.0)으로 고치면 그 경로의 빈 칸 · 행 없음이 계산을 멈춘다. 적용은 그대로 하고
+# 무엇이 멈추는지와 고칠 칸을 알린다.
+
+_RATIO_COLUMNS = {"RQ_LOT_RATIO": "Lot 측정률", "RQ_WF_RATIO": "WF측정률"}
+
+
+def _ratio_tables(**dropped: float | None) -> dict[str, pd.DataFrame]:
+    """202608 · 202609 두 달 Process-A 경로의 측정률 두 표. `dropped` 는 표 이름마다 202609 칸
+    값이고 `None` 이면 그 달 행이 없다(빈칸 — 1.0)."""
+    tables = _tables([_row(202608), _row(202609)], [_row(202608), _row(202609)])
+    for table_name, value in dropped.items():
+        column = _RATIO_COLUMNS[table_name]
+        if value is None:
+            tables[table_name] = tables[table_name].iloc[:1].reset_index(drop=True)
+        else:
+            tables[table_name].loc[1, column] = value
+    return tables
+
+
+def _sparse_route_tables() -> dict[str, pd.DataFrame]:
+    """202609 의 효율·여유율·일수 행이 없는 Process-A 경로와 UPEH."""
+    return {
+        "RQ_UPEH": _upeh([_row(202608), _row(202609)]),
+        **_required_tables(run_rate={202608: 0.9}, vital={202608: 1.0}, run_day={202608: 30.0}),
+    }
+
+
+@pytest.mark.parametrize("table_name", ["RQ_LOT_RATIO", "RQ_WF_RATIO"])
+@pytest.mark.parametrize(
+    ("was", "now"),
+    [
+        pytest.param(0.0, 0.5, id="0 → 양수"),
+        pytest.param(0.0, None, id="0 → 빈칸"),
+        pytest.param(-0.5, 0.5, id="음수 → 양수"),
+    ],
+)
+def test_reviving_a_zero_ratio_route_is_noticed_with_the_rows_to_fill(
+    table_name: str, was: float, now: float | None
+) -> None:
+    base = _sparse_route_tables()
+    before = _ratio_tables(**{table_name: was})
+    after = _ratio_tables(**{table_name: now})
+    assert not _calculation_halts(base["RQ_UPEH"], {**base, **before})
+    assert _calculation_halts(base["RQ_UPEH"], {**base, **after})
+
+    missing = revived_route_rows(
+        table_name, before[table_name], after[table_name], {**base, **before}
+    )
+    found = revived_ratio_notice(
+        table_name, before[table_name], after[table_name], {**base, **before}
+    )
+
+    assert set(missing) == {"RQ_RUN_RATE", "RQ_VITAL", "RQ_RUN_DAY"}
+    assert found is not None
+    short, full = found
+    label = {"RQ_LOT_RATIO": "Lot측정률", "RQ_WF_RATIO": "WF측정률"}[table_name]
+    assert short == f"{label} 적용 뒤 계산 멈춤 — 고칠 칸 효율 1건 · 여유율 1건 · 일수 1건"
+    assert full.startswith(
+        f"「{label}」 적용은 했지만 대당 Capa 계산이 멈춥니다 — 0 이하이던 칸을 고쳐 다시 계산에 "
+        "드는 경로가 쓰는 기준정보 행이 없습니다. 「효율」 표에 1건 — 202609 · 공정=Process-A / "
+        "양산구분=양산."
+    )
+    assert "「RQ_RUN_RATE 연결값이 없는 대당 Capa 기준이 있습니다」" in full
+    assert full.endswith(f"그 경로의 소요를 0 으로 두려면 「{label}」 칸을 다시 0 으로 두세요.")
+
+
+@pytest.mark.parametrize("table_name", ["RQ_LOT_RATIO", "RQ_WF_RATIO"])
+def test_the_short_ratio_notice_keeps_every_count_when_many_routes_revive(table_name: str) -> None:
+    """붙여넣기로 경로 1,234개를 한 번에 살려도 짧은 글이 알림창 글 상한에 잘리지 않는다 — 뒤에 선
+    표의 건수가 남는다."""
+    rows = [_row(202609, f"Process-{number:04d}") for number in range(1_234)]
+    base = {"RQ_UPEH": _upeh(rows), **_required_tables(run_rate={}, vital={}, run_day={})}
+    before, after = _tables(rows, rows), _tables(rows, rows)
+    before[table_name][_RATIO_COLUMNS[table_name]] = 0.0
+
+    found = revived_ratio_notice(
+        table_name, before[table_name], after[table_name], {**base, **before}
+    )
+
+    assert found is not None
+    short, full = found
+    assert short.endswith("고칠 칸 효율 1,234건 · 여유율 1,234건 · 일수 1,234건")
+    assert len(short) <= SHORT_LIMIT and short_text(short) == short
+    assert "「효율」 표에 1,234건 — " in full and " 외 1,231건" in full
+
+
+def test_a_ratio_edit_that_revives_nothing_new_is_not_noticed() -> None:
+    base = _sparse_route_tables()
+    zero = _ratio_tables(RQ_LOT_RATIO=0.0)
+    revived = _ratio_tables(RQ_LOT_RATIO=0.5)
+
+    # 다른 측정률이 0 이라 여전히 소요 0 경로 — 계산도 멈추지 않는다.
+    still_zero = {**base, "RQ_WF_RATIO": _ratio_tables(RQ_WF_RATIO=0.0)["RQ_WF_RATIO"]}
+    assert (
+        revived_ratio_notice(
+            "RQ_LOT_RATIO", zero["RQ_LOT_RATIO"], revived["RQ_LOT_RATIO"], still_zero
+        )
+        is None
+    )
+    assert not _calculation_halts(
+        base["RQ_UPEH"], {**still_zero, "RQ_LOT_RATIO": revived["RQ_LOT_RATIO"]}
+    )
+    # 효율 0 으로 여전히 빠지는 경로.
+    dropped = {
+        **base,
+        **_required_tables(
+            run_rate={202608: 0.9, 202609: 0.0}, vital={202608: 1.0}, run_day={202608: 30.0}
+        ),
+    }
+    assert (
+        revived_ratio_notice("RQ_LOT_RATIO", zero["RQ_LOT_RATIO"], revived["RQ_LOT_RATIO"], dropped)
+        is None
+    )
+    # 살린 경로의 세 표 행이 다 있다.
+    whole = {
+        **base,
+        **_required_tables(
+            run_rate={202608: 0.9, 202609: 0.9},
+            vital={202608: 1.0, 202609: 1.0},
+            run_day={202608: 30.0, 202609: 30.0},
+        ),
+    }
+    assert (
+        revived_ratio_notice("RQ_LOT_RATIO", zero["RQ_LOT_RATIO"], revived["RQ_LOT_RATIO"], whole)
+        is None
+    )
+    # 처음부터 살아 있던 경로의 측정률을 고친 것 — 이번 편집이 만든 멈춤이 아니다.
+    live = _ratio_tables(RQ_LOT_RATIO=0.8)
+    assert (
+        revived_ratio_notice("RQ_LOT_RATIO", live["RQ_LOT_RATIO"], revived["RQ_LOT_RATIO"], base)
+        is None
+    )
+    # 양수를 0 으로 내리는 것은 경로를 빼는 쪽이다.
+    assert (
+        revived_ratio_notice("RQ_LOT_RATIO", revived["RQ_LOT_RATIO"], zero["RQ_LOT_RATIO"], base)
+        is None
+    )
+
+
+def test_a_revived_ratio_route_quotes_the_halt_each_table_would_raise() -> None:
+    """여유율은 행이 있고 0 이하, 일수는 값이 빈 행 — 계산이 낼 멈춤 글을 표마다 고른다."""
+    base = _sparse_route_tables()
+    base.update(
+        _required_tables(
+            run_rate={202608: 0.9, 202609: 0.9},
+            vital={202608: 1.0, 202609: 0.0},
+            run_day={202608: 30.0},
+        )
+    )
+    base["RQ_RUN_DAY"] = _with_blank_row(base["RQ_RUN_DAY"], "RUN_DAY", 202609)
+    before = _ratio_tables(RQ_WF_RATIO=0.0)
+    after = _ratio_tables(RQ_WF_RATIO=0.7)
+
+    found = revived_ratio_notice(
+        "RQ_WF_RATIO", before["RQ_WF_RATIO"], after["RQ_WF_RATIO"], {**base, **before}
+    )
+
+    assert found is not None
+    short, full = found
+    assert short.endswith("고칠 칸 여유율 1건 · 일수 1건")
+    assert "「여유율」 표에 1건 — 202609 · 공정=Process-A / 양산구분=양산 (지금 값 0)" in full
+    assert "「RQ_VITAL의 편중률 값은 0보다 커야 합니다」" in full
+    assert "「RQ_RUN_DAY의 RUN_DAY 값이 빈 대당 Capa 기준이 있습니다」" in full
+    assert _calculation_halts(base["RQ_UPEH"], {**base, **after})
+
+
+def test_a_ratio_notice_is_only_for_the_ratio_tables() -> None:
+    base = _sparse_route_tables()
+    assert revived_route_rows("RQ_VITAL", base["RQ_VITAL"], base["RQ_VITAL"], base) == {}
 
 
 # ---------------------- 거절 글이 인용하는 멈춤 글은 계산이 실제로 내는 글이다(E2E 2026-11-02).

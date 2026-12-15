@@ -408,10 +408,10 @@ def test_a_db_failure_shows_paths_and_process_only_to_the_admin(
 
 
 def test_an_empty_source_table_points_at_the_registration_tab() -> None:
-    """경로 · 계획 표가 빈 리비전은 원천을 고쳐 다시 등록해야 풀린다 — 화면이 고칠 곳을 주지 않아도
-    「그 화면으로」 가 시나리오 관리 「DB 등록」 을 연다."""
+    """경로 · 계획 표가 빈 리비전은 원천을 고쳐 새 코드로 등록해야 풀린다 — 화면이 고칠 곳을
+    주지 않아도 「그 화면으로」 가 시나리오 관리 「DB 등록」 을 연다."""
     note = data_error_note(
-        "「STEP 구성」 표가 비어 계산이 멈춥니다 — 원천을 고쳐 다시 등록하세요.", code="HM-01"
+        "「STEP 구성」 표가 비어 계산이 멈춥니다 — 원천을 고쳐 새 코드로 등록하세요.", code="HM-01"
     )
     assert (note["page"], note["href"], note["tab"]) == (
         "시나리오 관리",

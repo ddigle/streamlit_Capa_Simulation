@@ -1349,6 +1349,7 @@ def cutoff_csv() -> bytes:
     from capa_simulation.api import space_editor
     from capa_simulation.api.write_gate import screen_refusal
     from capa_simulation.persistence.equipment_cache import load_process_cutoff
+    from capa_simulation.services.excel_csv import excel_csv_bytes
     from capa_simulation.services.process_cutoff import PROCESS_CUTOFF_COLUMNS
 
     refused = screen_refusal("equipment.export")
@@ -1361,7 +1362,7 @@ def cutoff_csv() -> bytes:
     stored = load_process_cutoff(database)
     missing = [column for column in PROCESS_CUTOFF_COLUMNS if column not in stored.columns]
     frame = stored.reindex(columns=[*stored.columns, *missing]) if missing else stored
-    return bytes(frame.to_csv(index=False).encode("utf-8-sig"))
+    return excel_csv_bytes(frame)
 
 
 def _filter_labels(opened: Opened, values: Sequence[str]) -> dict[str, str]:

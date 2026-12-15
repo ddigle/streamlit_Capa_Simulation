@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을이 다시 이어질 때 옛 자리 · 구경하던 집 주인 · 판 알림을 바르게 다루는지 본다.
+# Purpose: 텃밭마을이 다시 이어질 때 옛 자리 · 구경하던 곳의 주인과 이름 · 판 알림을 본다.
 
 """게임 문서의 통로(`frontend/village/net.js` 의 `onConnection`)를 node 에서 그대로 들여, 부모
 다리를 흉내 내 이웃을 먼저 넣고 이어짐을 나중에 알린다 — 실제 통로(`transport.ts`)가 다시 붙을 때와
@@ -10,6 +10,8 @@
 - **구경하던 집 주인**: 주인이 떠난 뒤 같은 아이디로 온 사람은 서버가 다시 떠 사람 열쇠가 모두
   바뀌었을 때만(떠난 지 — 끊긴 사이 떠났으면 끊긴 지 — 15초 안) 그 주인이다. 같은 서버면 아이디를
   이어 가진 남이라 잇지 않는다.
+- **구경하던 곳의 이름**: 서버가 다시 떠 주인이 나보다 늦게 돌아와도(사람 열쇠는 바뀜) 장소 판에 그
+  사람 이름이 다시 선다 — 주인의 상태가 이어짐과 함께 오든 조금 늦게 오든 같다.
 - **판 알림**: 결과물 게임인데 바깥 틀이 이름표를 모르거나(다리에 `features` 없음 — 탭이 옛 판)
   허브가 아는 게임 파일이 다르면 새로 고치라고 한 번만 알린다. 새 판 · 되돌린 판을 가리지 않는다.
 
@@ -121,6 +123,25 @@ async function main() {
   }
   me.by = 'by-me';
 
+  // 서버가 다시 떠(내 열쇠도 바뀜) 구경하던 농장의 주인이 늦게 돌아옴 — [돌아온 때 상태가 있나,
+  // 없다가 오나]마다 장소 판 글들
+  const owner = (n, presence) => (
+    { peer: 'p-owner' + n, by: 'by-owner' + n, name: '주인님', sid: 3, presence });
+  const home = { v: 1, lk: '00000', sc: 'v', x: 100, y: 100, d: 0, m: 0, fa: '', ho: '' };
+  out.places = ['together', 'later'].map((when, i) => {
+    let label = []; UI.where = () => label.push(Scenes.sceneLabelOf(S.sceneKey));
+    const gone = owner(i + 'a', home), come = owner(i + 'b', when === 'later' ? null : home);
+    me.by = 'by-me'; onConnection(true); onPeers({ joined: [gone], updated: [], left: [] });
+    Object.assign(S, { scene: SC.f, owner: gone.by, sceneKey: 'f:' + gone.by });
+    label = []; UI.where(); onConnection(false); onPeers({ joined: [], updated: [], left: [gone] });
+    me.by = 'by-me-2'; onConnection(true); onPeers({ joined: [come], updated: [], left: [] });
+    if (when === 'later') onPeers({ joined: [], updated: [{ ...come, presence: home }], left: [] });
+    onPeers({ joined: [], updated: [], left: [come] });
+    return [when, S.owner === come.by, label[0], label[label.length - 1]];
+  });
+  me.by = 'by-me'; UI.where = () => {};
+  Object.assign(S, { scene: SC.v, owner: null, sceneKey: 'v' });
+
   // 판 알림 — 이어질 때마다 보되 한 번만
   out.notices = {};
   for (const [why, [build, features]] of Object.entries(input.notices)) {
@@ -175,6 +196,12 @@ def test_only_a_restarted_hub_hands_the_visit_to_the_same_name(
     아이디로 잇는다."""
     key = "host-2" if OWNERS[why][4] else "host-1"
     assert ran["owner"][why] == [key, f"h:{key}"]
+
+
+def test_the_place_gets_its_owner_name_back(ran: dict[str, Any]) -> None:
+    """구경하던 농장 주인이 나보다 늦게 돌아와도 장소 판의 끝 글이 그 사람 이름이다."""
+    name = "주인님네 농장"
+    assert ran["places"] == [[when, True, name, name] for when in ("together", "later")]
 
 
 @pytest.mark.parametrize("why", NOTICES)

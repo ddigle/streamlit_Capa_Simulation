@@ -82,6 +82,43 @@ def opaque_over(color: str, base: str) -> str | None:
     return opaque_mix(f"#{red:02X}{green:02X}{blue:02X}", base, alpha)
 
 
+# 새 화면 Space 3D 보기(`frontend/src/space3d/materials.ts`)의 테마를 타지 않는 색. 두 팔레트에
+# 같은 값으로 펼쳐 넣는다(이름이 두 팔레트에 꼭 같이 선다). 방향광은 흰 빛이다. 무늬(캔버스로
+# 그린 텍스처)는 흰 바탕의 결이라 재료 색(테마 색)이 그 위에 곱해진다 — 밝힘(SHEEN) · 그늘
+# (SHADE)은 무늬 위에 알파로 얹고, 물들임 판(TINT_MASK — 빗금 줄 · 통로 빛)은 꼭짓점 색 ·
+# 강조색이 곱해 칠한다. 판넬 벽 · FFU 천장 · 콘크리트 · 셔터 살 · 문짝은 판 한 장 안의 칠
+# 몇 가지이고, 설비 금지 빗금만 노랑 그대로 찍는다.
+_SPACE3D_THEME_FREE: Final[dict[str, Any]] = {
+    "SPACE3D_SUN": "#FFFFFF",
+    "SPACE3D_SHEEN": "#FFFFFF",
+    "SPACE3D_SHADE": "#000000",
+    "SPACE3D_TINT_MASK": "#FFFFFF",
+    "SPACE3D_KEEP_OUT_STRIPE": "#F2C200",
+    "SPACE3D_WALL_PANEL": {
+        "edge": "#F2F3F5",
+        "face": "#FFFFFF",
+        "faceEnd": "#FBFBFC",
+        "edgeEnd": "#EDEFF2",
+        "seam": "#AEB5BE",
+    },
+    "SPACE3D_CEILING_TILE": {
+        "base": "#F7F8FA",
+        "panel": "#EEF0F3",
+        "perforation": "#78808A",
+        "bar": "#B4BBC4",
+    },
+    # 골재 알갱이는 aggregate 에서 SHEEN 쪽으로 무늬 난수만큼 섞은 회색이다.
+    "SPACE3D_CONCRETE": {"base": "#F4F4F4", "aggregate": "#C8C8C8"},
+    "SPACE3D_SHUTTER_SLAT": {"face": "#E6E9EC", "highlight": "#FFFFFF", "groove": "#9EA6B0"},
+    "SPACE3D_DOOR_LEAF": {
+        "face": "#F4F5F7",
+        "panelLine": "#B9C0C8",
+        "window": "#38414C",
+        "seam": "#8B939D",
+        "handle": "#5C646E",
+    },
+}
+
 # 라이트 팔레트. 아래 주석이 값마다의 근거다.
 _LIGHT: Final[dict[str, Any]] = {
     # ---------------------------------------------------------------- 면과 텍스트
@@ -392,6 +429,36 @@ _LIGHT: Final[dict[str, Any]] = {
     # 흐림과 곱해진다.
     "SPACE_FILTER_RING": "#4F46E5",
     "SPACE_FILTER_DIM_OPACITY": "0.25",
+    # ------------------------------------------------------------- Space 3D 보기 전용
+    # 새 화면 「3D 보기」(`frontend/src/space3d/materials.ts`)의 클린룸 꼴 면 색 — 배경(안개도
+    # 같은 색) · 에폭시 바닥과 격자 두 굵기 · 판넬 벽 · 걸레받이(벽 · 기둥 윗면도) · 천장 ·
+    # 조명 띠 · 콘크리트 기둥 · 설비 받침 · 신호등 기둥과 꺼진 칸 · 문틀 · 셔터 · 문짝 · 잠긴
+    # 통로 · 설비 이름판 바탕과 글자 · 색을 고르지 않은 바닥 칠 · 설비 금지 테 · 반구광 위 ·
+    # 아래. 2D 도면 팔레트(SPACE_*)와 섞어 쓰지 않는다. 강조(통로 빛 · 강조 고리)와 바닥
+    # 글자는 앱 토큰(ACCENT · ACCENT_TEXT · SPACE_TEXT)을 그대로 쓴다.
+    "SPACE3D_BACKGROUND": "#D9DEE4",
+    "SPACE3D_FLOOR": "#E6E9ED",
+    "SPACE3D_FLOOR_GRID_MINOR": "#CDD3DA",
+    "SPACE3D_FLOOR_GRID_MAJOR": "#AEB6C0",
+    "SPACE3D_WALL": "#F1F3F5",
+    "SPACE3D_SKIRTING": "#4B5159",
+    "SPACE3D_CEILING": "#EEF0F3",
+    "SPACE3D_LIGHT": "#FFFFFF",
+    "SPACE3D_COLUMN": "#B3B6B9",
+    "SPACE3D_PLINTH": "#3A3F46",
+    "SPACE3D_POLE": "#5B626B",
+    "SPACE3D_LAMP_OFF": "#C9CFD6",
+    "SPACE3D_FRAME": "#5B6370",
+    "SPACE3D_SHUTTER": "#A3ABB5",
+    "SPACE3D_DOOR": "#C9CFD6",
+    "SPACE3D_LOCKED": "#7D858F",
+    "SPACE3D_PLATE": "#1E232A",
+    "SPACE3D_PLATE_INK": "#F4F6F8",
+    "SPACE3D_DECAL": "#59636E",
+    "SPACE3D_KEEP_OUT_LINE": "#DC2626",
+    "SPACE3D_HEMI_SKY": "#FFFFFF",
+    "SPACE3D_HEMI_GROUND": "#AEB4BC",
+    **_SPACE3D_THEME_FREE,
     # ------------------------------------------------------------- 설비 마스터 표
     # 가용설비 현황 설비 마스터 탭 표(Components v2)의 칸 표지. 색만으로 뜻을 싣지 않는다 — 바뀐
     # 칸은 오른쪽 위 삼각(MARK), 오류는 안쪽 테(LINE), 경고는 밑줄(WARN_LINE), 잠긴 칸은 커서·풍선이
@@ -625,6 +692,31 @@ _DARK: Final[dict[str, Any]] = {
     # 어두운 캔버스에서는 밝은 남보라가 앞으로 나온다.
     "SPACE_FILTER_RING": "#818CF8",
     "SPACE_FILTER_DIM_OPACITY": "0.25",
+    # Space 3D 보기 — 어두운 클린룸(바닥 · 벽 · 천장은 낮은 밝기, 조명 띠 · 문틀 · 신호등
+    # 기둥은 밝게).
+    "SPACE3D_BACKGROUND": "#14171C",
+    "SPACE3D_FLOOR": "#23272E",
+    "SPACE3D_FLOOR_GRID_MINOR": "#2F343C",
+    "SPACE3D_FLOOR_GRID_MAJOR": "#414852",
+    "SPACE3D_WALL": "#3A4049",
+    "SPACE3D_SKIRTING": "#191C21",
+    "SPACE3D_CEILING": "#2C3139",
+    "SPACE3D_LIGHT": "#F3F7FF",
+    "SPACE3D_COLUMN": "#61656B",
+    "SPACE3D_PLINTH": "#14171B",
+    "SPACE3D_POLE": "#7A828C",
+    "SPACE3D_LAMP_OFF": "#59606A",
+    "SPACE3D_FRAME": "#7A8492",
+    "SPACE3D_SHUTTER": "#5A626D",
+    "SPACE3D_DOOR": "#4C545F",
+    "SPACE3D_LOCKED": "#5E6670",
+    "SPACE3D_PLATE": "#0E1115",
+    "SPACE3D_PLATE_INK": "#E8ECF1",
+    "SPACE3D_DECAL": "#9AA3AE",
+    "SPACE3D_KEEP_OUT_LINE": "#F87171",
+    "SPACE3D_HEMI_SKY": "#DCE3EE",
+    "SPACE3D_HEMI_GROUND": "#3A3F47",
+    **_SPACE3D_THEME_FREE,
     # 설비 마스터 표 칸 표지 — 어두운 면 위에서 같은 뜻(면은 낮은 밝기, 표지 선은 밝게).
     "GRID_CHANGED_FILL": "#3A2F12",
     "GRID_CHANGED_MARK": "#F0B37A",
@@ -691,6 +783,11 @@ def _complete(palette: dict[str, Any], *, shortage_band_alpha: float) -> dict[st
     )
     # Space 보기 화면의 선택 후광(상자 밖 2px). 상호작용 표시라 강조색이다.
     filled["SPACE_RING_HALO"] = palette["ACCENT"]
+    # 3D 보기 통로 빛 판의 세로 결 — 바닥에서 위로 옅어지는 물들임 판(강조색이 곱한다)의
+    # 아래 · 가운데 · 위 마디.
+    filled["SPACE3D_PORTAL_GLOW_STOPS"] = tuple(
+        _with_alpha(palette["SPACE3D_TINT_MASK"], alpha) for alpha in (0.95, 0.45, 0.08)
+    )
     return filled
 
 
@@ -772,6 +869,39 @@ if TYPE_CHECKING:
     SERIES_EFFECTIVE: Final[str] = ""
     SERIES_STANDARD: Final[str] = ""
     SHORTAGE_MONTH_BAND: Final[str] = ""
+    SPACE3D_BACKGROUND: Final[str] = ""
+    SPACE3D_CEILING: Final[str] = ""
+    SPACE3D_CEILING_TILE: Final[dict[str, str]] = {}
+    SPACE3D_COLUMN: Final[str] = ""
+    SPACE3D_CONCRETE: Final[dict[str, str]] = {}
+    SPACE3D_DECAL: Final[str] = ""
+    SPACE3D_DOOR: Final[str] = ""
+    SPACE3D_DOOR_LEAF: Final[dict[str, str]] = {}
+    SPACE3D_FLOOR: Final[str] = ""
+    SPACE3D_FLOOR_GRID_MAJOR: Final[str] = ""
+    SPACE3D_FLOOR_GRID_MINOR: Final[str] = ""
+    SPACE3D_FRAME: Final[str] = ""
+    SPACE3D_HEMI_GROUND: Final[str] = ""
+    SPACE3D_HEMI_SKY: Final[str] = ""
+    SPACE3D_KEEP_OUT_LINE: Final[str] = ""
+    SPACE3D_KEEP_OUT_STRIPE: Final[str] = ""
+    SPACE3D_LAMP_OFF: Final[str] = ""
+    SPACE3D_LIGHT: Final[str] = ""
+    SPACE3D_LOCKED: Final[str] = ""
+    SPACE3D_PLATE: Final[str] = ""
+    SPACE3D_PLATE_INK: Final[str] = ""
+    SPACE3D_PLINTH: Final[str] = ""
+    SPACE3D_POLE: Final[str] = ""
+    SPACE3D_PORTAL_GLOW_STOPS: Final[tuple[str, ...]] = ()
+    SPACE3D_SHADE: Final[str] = ""
+    SPACE3D_SHEEN: Final[str] = ""
+    SPACE3D_SHUTTER: Final[str] = ""
+    SPACE3D_SHUTTER_SLAT: Final[dict[str, str]] = {}
+    SPACE3D_SKIRTING: Final[str] = ""
+    SPACE3D_SUN: Final[str] = ""
+    SPACE3D_TINT_MASK: Final[str] = ""
+    SPACE3D_WALL: Final[str] = ""
+    SPACE3D_WALL_PANEL: Final[dict[str, str]] = {}
     SPACE_ADJUST: Final[str] = ""
     SPACE_BLOCK_FILL: Final[str] = ""
     SPACE_BLOCK_OFF_FILL: Final[str] = ""

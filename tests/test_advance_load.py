@@ -27,6 +27,7 @@ from capa_simulation.services.dashboard import (
     build_monthly_bottleneck_top5_from_ranking,
     build_monthly_bottlenecks_from_ranking,
     build_production_lob_summary,
+    lob_bottleneck_rates,
 )
 from capa_simulation.services.process_group import PROCESS_GROUPS
 
@@ -204,7 +205,7 @@ def _capacities(
     ids=["라인 그룹 없음", "FRONT 하나", "모두 FRONT"],
 )
 def test_the_advance_changes_no_capacity_of_any_process(front: tuple[str, ...]) -> None:
-    """선행은 B/N 순위만 바꿀 수 있고 Capa 는 바꾸지 않는다 — 어느 공정이 B/N 이어도 Capa 는
+    """선행은 B/N 과 확보율을 바꿀 수 있고 Capa 는 바꾸지 않는다 — 어느 공정이 B/N 이어도 Capa 는
     `기존 계획 × 선행 전 확보율` 이다. FRONT 밖 공정은 확보율이 그대로라 곱하지 않은 변동률을
     `Capa 변동률` 칸에 싣는다(라인 그룹을 하나도 저장하지 않은 극단이 첫 칸 — 그대로 곱하면 B/N
     Capa 가 선행 비율만큼 부푼다)."""
@@ -260,9 +261,109 @@ def test_the_advance_changes_no_capacity_of_any_process(front: tuple[str, ...]) 
     assert {bottleneck[202602], bottleneck[202603]} == {"DEMO-P1"}
 
 
-def test_the_advanced_required_units_pair_with_the_advanced_rate() -> None:
-    """선행 반영 소요대수(입장 Summary 만 쓴다)는 FRONT 공정의 소요를 변동률로 나눈다 — 가용은
-    그대로라 `가용 ÷ 소요` 가 선행 반영 확보율과 같다. FRONT 밖 공정 · 변동률 표 밖 달은
+@pytest.mark.parametrize(
+    "front",
+    [(), ("DEMO-F1",), ("DEMO-F1", "DEMO-P1")],
+    ids=["라인 그룹 없음", "FRONT 하나", "모두 FRONT"],
+)
+def test_the_lob_rate_is_the_bottleneck_capa_over_the_advanced_plan(
+    front: tuple[str, ...],
+) -> None:
+    """월 LOB 확보율(막대 글 · 판정 색 · 과부족 · 증감 글 · 요약 엑셀 · 입장 Summary)은 그 달 B/N 의
+    Capa ÷ 선행 반영 계획이다(2026-12-15 보드 NA-RULE 메모 답 — 막대 높이(Capa)는 그대로, 글자는
+    늘어난 계획으로: 10억Gb 100% 와 20억Gb 50% 가 같은 높이). 그래서 Density · Wafer 두 줄 모두
+    `확보율 × 선행 반영 계획 = Capa` 로 검산되고(확보율 보정의 조정 전 값도), 어느 공정이 B/N 이든
+    `선행 전 확보율 × 변동률` 이다. B/N 을 고르는 순위와 Top 5 · 상세 B/N 의 확보율은 그대로다 —
+    FRONT 밖 공정은 선행 전 확보율이다."""
+    density = _monthly_density()
+    wafer = pd.DataFrame({"생산계획년월": MONTHS, "Wafer 부하량": [1_000.0, 2_000.0, 4_000.0]})
+    securement = pd.DataFrame(
+        {
+            "생산계획년월": [202601, 202601, 202602, 202602, 202603, 202603],
+            "공정": ["DEMO-F1", "DEMO-P1"] * 3,
+            "가용대수": [10.0, 9.0, 10.0, 9.5, 10.0, 9.0],
+            "소요대수": [10.0, 10.0, 10.0, 10.0, 10.0, 10.0],
+            "확보율": [1.0, 0.9, 1.0, 0.95, 1.0, 0.9],
+            "기준 확보율": [1.05, 0.9, 1.0, 1.0, 1.0, 0.92],
+        }
+    )
+    ratio = build_advance_load_ratio(density, _advance())
+    advanced = apply_advance_to_securement(securement, ratio, processes=front)
+    advanced_density = apply_advance_to_density(density, ratio)
+    advanced_wafer = apply_advance_to_wafer(wafer, ratio)
+    ranking = build_monthly_bottleneck_ranking(advanced, ["DEMO-F1", "DEMO-P1"])
+    top = build_monthly_bottlenecks_from_ranking(ranking)
+
+    lob = build_production_lob_summary(advanced_density, advanced_wafer, top)
+    capacity = build_bottleneck_capacity(advanced_density, top)
+
+    # 검산 — 막대 글(확보율) × 그 달 선행 반영 계획 = 막대 높이 · 표의 Wafer Capa.
+    assert (lob["확보율"] * lob["Wafer 부하량"]).to_numpy() == pytest.approx(
+        lob["Wafer Capa"].to_numpy()
+    )
+    assert (capacity["확보율"] * capacity["부하량"]).to_numpy() == pytest.approx(
+        capacity["B/N Capa"].to_numpy()
+    )
+    assert (capacity["기준 확보율"] * capacity["부하량"]).to_numpy() == pytest.approx(
+        capacity["기준 B/N Capa"].to_numpy()
+    )
+    # 값 — 어느 공정이 B/N 이든 선행 전 확보율 × 그 달 변동률(FRONT 여부와 상관없이 같다).
+    month_ratio = dict(zip(ratio["생산계획년월"], ratio["변동률"], strict=True))
+    keys = list(zip(securement["생산계획년월"], securement["공정"], strict=True))
+    rate = dict(zip(keys, securement["확보율"], strict=True))
+    base_rate = dict(zip(keys, securement["기준 확보율"], strict=True))
+    shown = list(zip(capacity["생산계획년월"], capacity["공정"], strict=True))
+    assert capacity["확보율"].to_numpy() == pytest.approx(
+        [rate[key] * month_ratio[key[0]] for key in shown]
+    )
+    assert capacity["기준 확보율"].to_numpy() == pytest.approx(
+        [base_rate[key] * month_ratio[key[0]] for key in shown]
+    )
+    assert lob["확보율"].tolist() == capacity["확보율"].tolist()
+    # FRONT 공정이 B/N 인 달은 순위 확보율 그대로(이미 선행 반영 확보율)다 — 끝자리까지.
+    ranked = dict(zip(top["생산계획년월"], top["확보율"], strict=True))
+    for (month, process), value in zip(shown, capacity["확보율"], strict=True):
+        if process in front:
+            assert value == ranked[month]
+    # Capa 변동률 칸은 곱해 걷혔다 — 뒤에서 두 번 곱하지 않는다.
+    assert ADVANCE_CAPACITY_FACTOR_COLUMN not in capacity.columns
+    assert ADVANCE_CAPACITY_FACTOR_COLUMN not in lob.columns
+    # B/N 을 고르는 쪽(순위 · Top 5)은 공정 확보율 그대로 — FRONT 밖 공정은 선행 전 확보율.
+    top5 = build_monthly_bottleneck_top5_from_ranking(
+        ranking, advanced_density, monthly_wafer=advanced_wafer
+    )
+    expected_top5 = [
+        rate[(month, process)] * (month_ratio[month] if process in front else 1.0)
+        for month, process in zip(top5["생산계획년월"], top5["공정"], strict=True)
+    ]
+    assert top5["확보율"].to_numpy() == pytest.approx(expected_top5)
+
+
+def test_without_the_advance_the_lob_rate_is_the_ranking_rate() -> None:
+    """선행을 끄면(`Capa 변동률` 칸 없음) 월 LOB 확보율은 순위 확보율 그대로이고 프레임도 그대로다
+    — LOB 확보율 셈은 선행을 켠 화면에서만 숫자를 바꾼다."""
+    density = _monthly_density()
+    securement = pd.DataFrame(
+        {
+            "생산계획년월": [202601, 202601, 202602, 202603],
+            "공정": ["DEMO-F1", "DEMO-P1", "DEMO-F1", "DEMO-F1"],
+            "확보율": [1.0, 0.9, 1.1, 0.95],
+        }
+    )
+    top = build_monthly_bottlenecks_from_ranking(
+        build_monthly_bottleneck_ranking(securement, ["DEMO-F1", "DEMO-P1"])
+    )
+
+    assert lob_bottleneck_rates(top) is top
+    capacity = build_bottleneck_capacity(density, top)
+    assert capacity["확보율"].tolist() == top["확보율"].tolist()
+    assert capacity["B/N Capa"].tolist() == (density["부하량"] * top["확보율"]).tolist()
+
+
+def test_the_advanced_required_units_pair_with_the_lob_rate() -> None:
+    """선행 반영 소요대수(입장 Summary 만 쓴다)는 모든 공정의 소요를 그 달 변동률로 나눈다 — 가용은
+    그대로라 `가용 ÷ 소요` 가 그 공정이 B/N 일 때의 LOB 확보율(`확보율 × Capa 변동률` — FRONT
+    공정은 선행 반영 확보율, FRONT 밖 공정은 선행 전 확보율 × 변동률)과 같다. 변동률 표 밖 달은
     그대로다."""
     density = _monthly_density()
     ratio = build_advance_load_ratio(density, _advance())
@@ -277,15 +378,13 @@ def test_the_advanced_required_units_pair_with_the_advanced_rate() -> None:
     )
 
     advanced = apply_advance_to_required(
-        apply_advance_to_securement(securement, ratio, processes=("DEMO-F1",)),
-        ratio,
-        processes=("DEMO-F1",),
+        apply_advance_to_securement(securement, ratio, processes=("DEMO-F1",)), ratio
     )
 
-    assert advanced["소요대수"].to_numpy() == pytest.approx([36.0, 20.0, 30.0, 30.0 * 38 / 40])
+    assert advanced["소요대수"].to_numpy() == pytest.approx([36.0, 24.0, 30.0, 30.0 * 38 / 40])
     assert advanced["가용대수"].tolist() == securement["가용대수"].tolist()
-    assert advanced["확보율"].to_numpy() == pytest.approx(
-        (advanced["가용대수"] / advanced["소요대수"]).to_numpy()
+    assert (advanced["확보율"] * advanced[ADVANCE_CAPACITY_FACTOR_COLUMN]).to_numpy() == (
+        pytest.approx((advanced["가용대수"] / advanced["소요대수"]).to_numpy())
     )
 
 

@@ -60,17 +60,39 @@ describe('HOME 판 붙는 띠', () => {
     expect(head).toContain('top: calc(var(--home-scrollbar, 10px) - 1rem);')
     expect(head).toContain('visibility: hidden;')
     // 띠 — 기본(스크롤 연동을 모르는 브라우저 — 다시 세운 머리 줄이 늘 숨음)은 손잡이 바로 밑, 아는 브라우저만 머리 줄 몫을 더 비운다.
-    const band = rule('.capa-home-labels > .capa-home-title-row[data-band]')
+    const band = rule('.capa-home-label-part > .capa-home-title-row[data-band]')
     expect(band).toContain('top: calc(var(--home-scrollbar, 10px) - 1rem);')
     const supportedBand = css.slice(css.indexOf('@supports (animation-timeline: view())'))
-    const at = supportedBand.indexOf('.capa-home-labels > .capa-home-title-row[data-band] {')
+    const at = supportedBand.indexOf('.capa-home-label-part > .capa-home-title-row[data-band] {')
     expect(at).toBeGreaterThanOrEqual(0)
     expect(supportedBand.slice(at, supportedBand.indexOf('}', at))).toContain('top: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) - 1rem);')
     // 붙은 띠 · 머리 줄은 누름을 받는다(밑에 지나가는 그림 칸을 누르지 않게) — 띠 오른쪽은 그림자가 아니라 덮개.
-    expect(rule('.capa-home-labels > .capa-home-title-row[data-band]::after')).toContain('left: 100%;')
+    expect(rule('.capa-home-label-part > .capa-home-title-row[data-band]::after')).toContain('left: 100%;')
     expect(head).not.toContain('pointer-events: none;')
     expect(css).not.toMatch(/\.capa-home-title-row:not\(\[data-band\]\)[^{]*\{[^}]*position: sticky/)
     const supported = css.slice(css.indexOf('@supports (animation-timeline: view())'))
     expect(supported).toContain('animation-timeline: --capa-home-board;')
+  })
+
+  it('앞 구획 띠는 제 구획 칸 끝에서 밀려 올라간다 — 구획마다 띠 + 그림을 한 칸에 두고, 밀리는 띠의 글은 잘리기 전에 사라진다', () => {
+    const view = render(<HomeBoard layout={LAYOUT} sections={SECTIONS} monthLabels={MONTHS} leadingPast={0} figures={{}} toggles={{}} sheet={null} />)
+    const parts = [...view.container.querySelectorAll<HTMLElement>('.capa-home-labels > .capa-home-label-part')]
+    expect(parts.map((part) => (part.firstElementChild as HTMLElement).dataset.key)).toEqual(['plan_detail_title_row', 'key_process_title_row', 'bottleneck_title_row'])
+    expect(parts.every((part) => part.children.length > 1)).toBe(true)
+    const supported = css.slice(css.indexOf('@supports (animation-timeline: view())'))
+    expect(supported).toContain('view-timeline: --capa-home-part block;')
+    expect(supported).toContain('animation-timeline: --capa-home-part;')
+    // 밀려 사라진 띠의 보기 단추는 빈 자리에서 눌리지 않는다.
+    expect(css.slice(css.indexOf('@keyframes capa-home-band-out {')).split('\n}')[0]).toContain('visibility: hidden;')
+    expect(supported).toContain('--home-band-end: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) + var(--home-title-band, 58px));')
+  })
+
+  it('달 넘기기 단추는 손잡이 줄이 붙을 때 줄 위로 삐져나온 몫만큼 내려 화면 칸 위끝에 잘리지 않는다', () => {
+    const overlay = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/overlay.css`, 'utf8')
+    const supported = overlay.slice(overlay.indexOf('@supports (animation-timeline: view())'))
+    expect(supported).toContain('--home-step-over: calc((18px - var(--home-scrollbar, 10px)) / 2);')
+    expect(supported).toContain('animation-range: exit-crossing calc(-1 * var(--home-step-over)) exit-crossing 0px;')
+    expect(supported).toContain('translate: 0 var(--home-step-over);')
+    expect(overlay).toMatch(/\.capa-home-month-step-key \{[^}]*height: 18px;/)
   })
 })

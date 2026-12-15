@@ -1910,7 +1910,7 @@
   - 안 보임 「short」 (소스 조각)
   - 보임 dataframe — dataframe
   - 안 보임 「shortBadges」 (소스 조각)
-  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
+  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 고른 날로 돌아갑니다」
 - [ ] T-P7 — 조회기간에 소요대수가 없으면 필요 단축 일정과 같은 까닭 글로 멈춘다(경고 한 줄, Space 는 그대로). — `tests/test_space_shortening_layer_page.py::test_a_period_without_demand_stops_with_the_board_reason` · 확신 하
   - 보임 「필요 단축을 칠하지 못했습니다」
   - 보임 「소요대수 산출 기준이 없습니다」
@@ -1920,7 +1920,7 @@
 - [ ] (a process chip outside this floor is cleared before the widget) — `tests/test_space_shortening_layer_page.py::test_a_process_chip_outside_this_floor_is_cleared_before_the_widget` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] R5·D12 — 켠 동안 계획을 못 읽은 회차는 고정 줄이 실려 뷰어가 모든 호기의 지연·보관 면을 끈다. 범례도 채우기 칸(그 밖·지연·보관)을 싣지 않고 테·덧표시만이다 — 도면에 없는 빨강·검정 견본을 세우지 않는다(리뷰: C1 1F 「지연 1대」). 공정구분이면 그 칸이 그대로 선다(대조). — `tests/test_space_shortening_layer_page.py::test_a_stopped_layer_legend_shows_no_fill_swatches_the_drawing_does_not_paint` · 확신 하
-  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
+  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 고른 날로 돌아갑니다」
 - [ ] Space 「필요 단축」 보기의 목표 팝업도 필요 단축 일정과 **같은 부품**이라 직접 입력 칸이 선다(2026-11-11 사용자 고칠 것 Q2-26 — 부품을 가르지 않아 넓게 입힘). 다섯 밖 값(175%)을 넣으면 곧바로 닫히며 그 목표로 도면 · 요약을 그리고(계획은 필요 단축 일정과 같은 키 · 같은 길로 그 값 하나를 더한다), 범위 밖은 칸 밑 거부 한 줄이다. 「도면에서 보기」 주소의 `target` 도 같은 범위로 받는다. — `tests/test_space_shortening_layer_page.py::test_a_target_typed_in_the_space_picker_paints_that_target_with_the_same_part` · 확신 하
   - 손으로 봄 — 못 푼 기대 `LEVEL_ENTRY_KEY`(코어 글을 풀지 못함)
   - 같음 화면 값 `space_shortening_level_v1` = `1.1`
@@ -1933,7 +1933,7 @@
   - 안 보임 「다를 수 있습니다」
 - [ ] 층 사용 명세 8-2 — 비활성 층 상세에서도 보기는 배너 아래 그대로 선다(그 층에 남은 호기를 열어 보여 준다). 추가N 은 붙이지 않는다(새 호기를 들일 자리가 아니다). 처음 판은 그 층에서 보기를 쉬어 페이더·공정구분 색으로 돌아갔다. — `tests/test_space_shortening_layer_page.py::test_an_inactive_floor_detail_keeps_the_view_but_carries_no_virtual_units` · 확신 하
   - 보임 「추가」
-  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
+  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 고른 날로 돌아갑니다」
   - 앞이 같음 「:material/block: **비활성 층** ·」
   - 안 보임 「비활성 층에는 필요 단축 보기를 싣지 않습니다」
   - 안 보임 「추가」
@@ -2014,7 +2014,7 @@
   - 안 보임 「필요 단축 일정과 같은 계산」
   - 보임 「오늘 …」 (틀)
   - 보임 「필요 단축 · 설비 합성 샘플 기준 · 」
-  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
+  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 고른 날로 돌아갑니다」
   - 같음 「」 — fill · items · layer
   - 안 보임 「asOfPinned」 (소스 조각)
   - 안 보임 「shortBadges」 (소스 조각)

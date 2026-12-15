@@ -1,0 +1,685 @@
+// Purpose: 3D 보기 지도 두 벌 — 칸 오른쪽 아래 작은 지도와 「지도」 로 여는 큰 지도를 같은 캔버스 2D 그림(도면 바닥 · 설비와 그 테(반입 전 흐린 채움 · 점선, 반출/이설 예정 두 겹) · 기둥 · 통로 · 내 자리와 바라보는 쪽)으로 그리고, 누른 자리를 도면 m 로 알리며, 큰 지도 도면 위에 「설비 찾기」 줄 · 후보 테두리 · 순회 차례 번호를 세운다.
+// 움직이지 않는 것은 장면 · 테마 · 크기마다 한 번 숨은 캔버스에 그려 두고, 자세가 바뀔 때는 그것을 옮겨 찍은 위에 내 자리만 그린다(새로 서면
+// 곧바로 한 번 그림). 도면은 그림 버퍼를, 버퍼는 캔버스 내용 칸(테두리 안 — content-box 라 style 크기와 같음)을 꽉 채운다 — 누른 자리는
+// 잰 내용 칸에 대한 몫으로 m 를 셈하므로(mapToFloor) 그린 자리 · 짚는 자리가 늘 같다. 큰 지도는 화면에서 이름이 들 만큼 큰 설비에만 이름을, 통로마다 「→ 층」 을 적고(UI-ACC-04 — 덮을 바에는 숨김),
+// 마우스를 올린 설비 · 통로를 테두리로 짚어 이름 · 범례 · 단계 · 테 이름(순회 설비면 차례 번호도) · 갈 층을 풍선으로 보인다(지도에 처음 들 때만 앱 풍선 지연
+// 뒤 — 그 안에서 옮기면 곧바로 따라감, UI-NAV-04). 순회 설비에는 왼쪽 위 모서리에 차례 번호 동그라미를 찍는다 — 지금 차례는 칠하고 나머지는 테두리이며,
+// 작게 그려졌거나 이름 · 통로 표와 겹치는 자리의 번호는 지금 차례만 남기고 풍선에 둔다. 누름은 두 지도 모두 같은 도우미(usePress)로 받는다 — 덜 움직이고
+// 뗄 때 뗀 자리로 고르고, 끌거나 취소된 누름은 고르지 않는다(손가락으로 쓸어도 자리가 옮겨지지 않음). 색은 설비 채움 · 글자(층 보기 data)와 토큰 변수(그린
+// 회차에 칸에서 읽음 — UI-ACC-01)만 쓴다.
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { TipBubble, useTip } from '../ui/Tip.tsx'
+import { unitWords } from './DataPanel.tsx'
+import { PORTAL_DEPTH_M } from './dims.ts'
+import { MapFind } from './MapFind.tsx'
+import { mapHit, type MapHit } from './mapPick.ts'
+import { unitRing } from './scene.ts'
+import { SPACE3D_TEXT } from './texts.ts'
+import { tourDots, tourSpot, type TextBox, type TourDot, type TourMark } from './tour.ts'
+import type { FloorScene, Portal, Pose, UnitBox, UnitRing, ViewerTheme } from './types.ts'
+import { unitName } from './unitFind.ts'
+
+/** 작은 지도의 가장 큰 폭 · 높이(CSS px). */
+export const MINIMAP_MAX_W = 200
+export const MINIMAP_MAX_H = 140
+/** 큰 지도가 차지하는 칸(머리 조각 아래)의 몫 · 칸을 못 잰 때 쓰는 칸 크기(px). */
+export const BIG_MAP_FILL = 0.92
+export const BIG_MAP_FALLBACK = { w: 960, h: 600 } as const
+/** 큰 지도 글 크기 · 얇은 통로 띠를 누르기 쉽게 넓혀 보는 폭(px) · 풍선이 마우스에서 떨어진 틈(px). */
+export const MAP_LABEL_PX = 11
+export const MAP_HIT_PAD_PX = 4
+const TAG_GAP_PX = 14
+/** 순회 번호 동그라미 — 가장 작은 반지름 · 글 양옆 틈 · 둘레 선 굵기(px). */
+const TOUR_DOT_R_PX = 9
+const TOUR_DOT_PAD_PX = 4
+const TOUR_DOT_LINE_PX = 1.5
+/** 큰 지도 「설비 찾기」 줄 높이(--st-min-element-height 와 같은 값) · 도면과의 틈(space3d.css 덮개 gap 과 같은 값) · 도면이 좁게 선 층의 가장
+ * 좁은 줄 폭(찾기 칸 240 + 틈 8 + 곁에 설 단추 하나) · 후보 목록 높이의 위 · 아래 끝(px). */
+export const MAP_FIND_ROW_PX = 32
+export const MAP_FIND_GAP_PX = 8
+export const MAP_FIND_ROW_MIN_PX = 328
+export const MAP_FIND_LIST_MAX_PX = 320
+export const MAP_FIND_LIST_MIN_PX = 96
+/** 찾기 줄이 칸 양옆에서 떨어지는 틈의 합(px). */
+const MAP_FIND_SIDE_PX = 16
+/** 큰 지도 풍선의 가장 큰 폭 · 칸 가장자리와 두는 틈 · 마우스 아래에 세 줄이 들 높이(px). */
+export const TAG_MAX_PX = 260
+const TAG_EDGE_PX = 8
+export const TAG_ROOM_PX = 64
+/** 반입 전 설비의 흐린 채움 — 바탕에 이만큼만 섞어 이름(테마 글자색)이 어느 채움 위에서도 대비 4.5 이상이다(임의 값). */
+export const MAP_PRE_ALPHA = 0.3
+/** 설비 상자의 짧은 변이 이보다 작으면(px) 테를 그리지 않는다(덮을 바에는 숨김 — UI-ACC-04). */
+export const MAP_RING_MIN_PX = 4
+/** 누름으로 칠 만큼 덜 움직인 끌기(px) — 두 지도와 둘러보기 칸이 함께 쓴다. */
+export const PRESS_SLOP_PX = 4
+/** 내 자리 부채꼴 — 반지름(m) · 반각(라디안). */
+const FAN_M = 4
+const FAN_HALF_RAD = 0.5
+
+type Fit = { scale: number; w: number; h: number }
+
+/** 도면 크기(m)를 작은 지도 칸에 맞춘 배율과 크기(px). */
+export function minimapSize(size: { w: number; h: number }): Fit {
+  const w = Math.max(1, size.w)
+  const h = Math.max(1, size.h)
+  const scale = Math.min(MINIMAP_MAX_W / w, MINIMAP_MAX_H / h)
+  return { scale, w: Math.round(w * scale), h: Math.round(h * scale) }
+}
+
+/** 도면 크기(m)를 큰 지도 자리(칸에서 머리 조각 띠 · 발치 조작을 뺀 곳 — 못 쟀으면 BIG_MAP_FALLBACK)의 BIG_MAP_FILL 몫에 맞춘 배율과 크기(px). */
+export function bigMapSize(size: { w: number; h: number }, room: { w: number; h: number; top?: number; bottom?: number }): Fit {
+  const w = Math.max(1, size.w)
+  const h = Math.max(1, size.h)
+  const measured = room.w > 0 && room.h > 0
+  const roomW = measured ? room.w : BIG_MAP_FALLBACK.w
+  const roomH = measured ? Math.max(1, room.h - Math.max(0, room.top ?? 0) - Math.max(0, room.bottom ?? 0)) : BIG_MAP_FALLBACK.h
+  const scale = Math.min((roomW * BIG_MAP_FILL) / w, (roomH * BIG_MAP_FILL) / h)
+  return { scale, w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) }
+}
+
+/** 지도 내용 칸 안 누른 자리(px)를 도면 m 로 — 그림이 내용 칸(box — 잰 폭 · 높이, 못 쟀으면 fit)을 꽉 채우므로 칸에 대한 몫으로 셈한다. */
+export function mapToFloor(px: number, py: number, size: { w: number; h: number }, box: { w: number; h: number }): { x: number; y: number } {
+  return { x: (px * Math.max(1, size.w)) / Math.max(1, box.w), y: (py * Math.max(1, size.h)) / Math.max(1, box.h) }
+}
+
+/** 도면을 그림 버퍼(buffer px)에 꽉 채우는 가로 · 세로 배율 — 그리는 함수는 fit.scale 로 그리고 이 배율이 버퍼에 맞춘다(칸 크기를 정수 px 로
+ * 반올림한 만큼만 두 축이 다름). */
+export function bufferStretch(buffer: { w: number; h: number }, size: { w: number; h: number }, scale: number): { x: number; y: number } {
+  return { x: buffer.w / (Math.max(1, size.w) * scale), y: buffer.h / (Math.max(1, size.h) * scale) }
+}
+
+export type MapRingStroke = { tone: 'pre' | 'exit' | 'outline'; width: number; dash: readonly number[] }
+
+/** 지도 설비 상자의 꼴 — 채움 세기와 테 획(그리는 차례). sidePx 는 상자의 짧은 변(px). */
+export function mapRingStyle(ring: UnitRing | null, big: boolean, sidePx: number): { alpha: number; strokes: MapRingStroke[] } {
+  const alpha = ring === 'pre' ? MAP_PRE_ALPHA : 1
+  if (!ring || sidePx < MAP_RING_MIN_PX) return { alpha, strokes: [] }
+  if (ring === 'pre') return { alpha, strokes: [big ? { tone: 'pre', width: 2.5, dash: [6, 3.5] } : { tone: 'pre', width: 1.5, dash: [3, 2] }] }
+  return {
+    alpha,
+    strokes: [
+      { tone: 'outline', width: big ? 4 : 2.5, dash: [] },
+      { tone: 'exit', width: big ? 2 : 1.2, dash: [] },
+    ],
+  }
+}
+
+/**
+ * 큰 지도 풍선 자리 — 덮개 안 마우스 자리(at, px)와 잰 칸(room — bottom 은 발치 몫). 왼 · 오른쪽 가운데 넓은 쪽에 서고(flip 이면 왼쪽), 마우스
+ * 아래에 세 줄이 들지 않으면 위에 선다(up). 폭은 그쪽에 남은 만큼까지라 칸 밖으로 나가지 않는다. 칸을 못 쟀으면 오른쪽 아래 · 가장 큰 폭.
+ */
+export function tagPlace(at: { x: number; y: number }, room: { w: number; h: number; bottom?: number }): { x: number; y: number; flip: boolean; up: boolean; maxW: number } {
+  const measured = room.w > 0 && room.h > 0
+  const flip = measured && at.x > room.w - at.x
+  const up = measured && room.h - Math.max(0, room.bottom ?? 0) - at.y - TAG_GAP_PX < TAG_ROOM_PX
+  const side = flip ? at.x : room.w - at.x
+  return {
+    x: at.x + (flip ? -TAG_GAP_PX : TAG_GAP_PX),
+    y: at.y + (up ? -TAG_GAP_PX : TAG_GAP_PX),
+    flip,
+    up,
+    maxW: measured ? Math.max(1, Math.min(TAG_MAX_PX, Math.floor(side - TAG_GAP_PX - TAG_EDGE_PX))) : TAG_MAX_PX,
+  }
+}
+
+/** 큰 지도 풍선 글 — 설비는 이름 · 범례 · 단계 · 테 이름(tail 이 있으면 그 뒤에 — 순회 차례), 통로는 갈 층(잠긴 통로는 까닭과 함께). 바닥은 없음. */
+export function mapHitText(hit: MapHit | null, tail = ''): string {
+  if (!hit || hit.kind === 'floor') return ''
+  if (hit.kind === 'unit') return SPACE3D_TEXT.unitTag(unitName(hit.unit), [...unitWords(hit.unit), ...(tail ? [tail] : [])])
+  return hit.portal.locked ? SPACE3D_TEXT.portalLocked(hit.portal.target, hit.portal.locked) : SPACE3D_TEXT.portalSign(hit.portal.target)
+}
+
+function hitKey(hit: MapHit | null): string {
+  if (!hit || hit.kind === 'floor') return ''
+  return hit.kind === 'unit' ? hit.unit.id : hit.portal.markId
+}
+
+type Look = {
+  surface: string
+  line: string
+  text: string
+  muted: string
+  accent: string
+  accentText: string
+  ringPre: string
+  ringExit: string
+  ringExitOutline: string
+  font: string
+}
+
+function readLook(node: Element): Look {
+  const style = getComputedStyle(node)
+  const read = (name: string) => style.getPropertyValue(name).trim()
+  return {
+    surface: read('--capa-surface'),
+    line: read('--capa-border-strong'),
+    text: read('--capa-text'),
+    muted: read('--capa-text-muted'),
+    accent: read('--capa-accent'),
+    accentText: read('--capa-accent-text'),
+    ringPre: read('--capa-space-ring-pre-arrival'),
+    ringExit: read('--capa-space-ring-exit'),
+    ringExitOutline: read('--capa-space-ring-exit-outline'),
+    font: read('--capa-font-family'),
+  }
+}
+
+function context(canvas: HTMLCanvasElement | null): CanvasRenderingContext2D | null {
+  try {
+    return canvas?.getContext('2d') ?? null
+  } catch {
+    return null
+  }
+}
+
+function paintStatic(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: number, look: Look, big: boolean): void {
+  const { w, h } = scene.size
+  ctx.fillStyle = look.surface
+  ctx.fillRect(0, 0, w * scale, h * scale)
+  const tones = { pre: look.ringPre, exit: look.ringExit, outline: look.ringExitOutline }
+  for (const unit of scene.units) {
+    const x = unit.rect.x * scale
+    const y = unit.rect.y * scale
+    const boxW = Math.max(1, unit.rect.w * scale)
+    const boxH = Math.max(1, unit.rect.h * scale)
+    const style = mapRingStyle(unitRing(unit), big, Math.min(boxW, boxH))
+    ctx.globalAlpha = style.alpha
+    ctx.fillStyle = unit.fill || look.muted
+    ctx.fillRect(x, y, boxW, boxH)
+    ctx.globalAlpha = 1
+    for (const stroke of style.strokes) {
+      ctx.strokeStyle = tones[stroke.tone]
+      ctx.lineWidth = stroke.width
+      ctx.setLineDash([...stroke.dash])
+      ctx.strokeRect(x, y, boxW, boxH)
+    }
+    if (style.strokes.length > 0) ctx.setLineDash([])
+  }
+  ctx.fillStyle = look.muted
+  for (const column of scene.columns) {
+    ctx.fillRect(column.rect.x * scale, column.rect.y * scale, Math.max(1, column.rect.w * scale), Math.max(1, column.rect.h * scale))
+  }
+  for (const portal of scene.portals) {
+    ctx.fillStyle = portal.locked ? look.muted : look.accent
+    const { x, y, w: pw, h: ph } = portal.trigger
+    ctx.fillRect(x * scale, y * scale, Math.max(2, pw * scale), Math.max(2, ph * scale))
+  }
+  ctx.strokeStyle = look.line
+  ctx.lineWidth = 1
+  ctx.strokeRect(0.5, 0.5, w * scale - 1, h * scale - 1)
+}
+
+/** 통로 이름표 자리(px) — 통로 가운데에서 방 안쪽으로 띠 깊이 + 글 한 줄 떨어진 곳. */
+function portalLabelAt(portal: Portal, scale: number): { x: number; y: number } {
+  const reach = PORTAL_DEPTH_M * scale + MAP_LABEL_PX
+  return { x: portal.center.x * scale + portal.normal.x * reach, y: portal.center.y * scale + portal.normal.y * reach }
+}
+
+/** 큰 지도에 그려지는 설비 이름 하나 — 글 가운데(x, y)와 글자리 사각(px). */
+export type NameBox = TextBox & { unit: UnitBox; name: string; x: number; y: number }
+
+/** 이름이 그려지는 설비와 그 글자리 — 이름이 들 만큼 크게 그려진 설비만. measure 는 MAP_LABEL_PX 글의 폭(px). */
+export function nameBoxes(scene: Pick<FloorScene, 'units'>, scale: number, measure: (name: string) => number): NameBox[] {
+  const boxes: NameBox[] = []
+  for (const unit of scene.units) {
+    const name = unitName(unit)
+    const w = measure(name)
+    if (unit.rect.h * scale < MAP_LABEL_PX + 4 || w + 6 > unit.rect.w * scale) continue
+    const x = (unit.rect.x + unit.rect.w / 2) * scale
+    const y = (unit.rect.y + unit.rect.h / 2) * scale
+    boxes.push({ unit, name, x, y, left: x - w / 2, top: y - MAP_LABEL_PX / 2, w, h: MAP_LABEL_PX })
+  }
+  return boxes
+}
+
+/** 큰 지도 설비 이름(설비 글자 색, 채움이 흐린 반입 전은 테마 글자색) — 움직이지 않는 층에 한 번 그리고, 그린 글자리를 돌려준다. */
+function paintNames(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: number, look: Look): NameBox[] {
+  ctx.font = `${MAP_LABEL_PX}px ${look.font || 'sans-serif'}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const boxes = nameBoxes(scene, scale, (name) => ctx.measureText(name).width)
+  for (const { unit, name, x, y } of boxes) {
+    ctx.fillStyle = unit.pre ? look.text : unit.ink || look.text
+    ctx.fillText(name, x, y)
+  }
+  return boxes
+}
+
+/** 큰 지도에 그려지는 통로 표 하나 — 글과 바탕 사각(px). */
+type TagBox = TextBox & { portal: Portal; text: string }
+
+/** 통로 표 자리 — 지도 안에 들게 민다. measure 는 MAP_LABEL_PX 글의 폭(px). */
+export function tagBoxes(scene: Pick<FloorScene, 'portals' | 'size'>, scale: number, measure: (text: string) => number): TagBox[] {
+  const width = scene.size.w * scale
+  const height = scene.size.h * scale
+  return scene.portals.map((portal) => {
+    const text = mapHitText({ kind: 'portal', portal })
+    const at = portalLabelAt(portal, scale)
+    const w = measure(text) + 8
+    const h = MAP_LABEL_PX + 6
+    const left = Math.min(Math.max(1, at.x - w / 2), Math.max(1, width - w - 1))
+    const top = Math.min(Math.max(1, at.y - h / 2), Math.max(1, height - h - 1))
+    return { portal, text, left, top, w, h }
+  })
+}
+
+/**
+ * 큰 지도 통로 표 — 통로마다 3D 안내판과 같은 글(열린 통로 「→ 층」, 잠긴 통로 「층 · 까닭」 — 색만으로 가르지 않음, UI-ACC-03)을 바탕 ·
+ * 테두리 · 글로. 내 자리 점 · 부채꼴 위에 그려 통로 앞에 서도 가리지 않는다.
+ */
+function paintTags(ctx: CanvasRenderingContext2D, tags: readonly TagBox[], look: Look): void {
+  ctx.font = `${MAP_LABEL_PX}px ${look.font || 'sans-serif'}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const { portal, text, left, top, w, h } of tags) {
+    const tone = portal.locked ? look.muted : look.accent
+    ctx.fillStyle = look.surface
+    ctx.fillRect(left, top, w, h)
+    ctx.strokeStyle = tone
+    ctx.lineWidth = 1
+    ctx.strokeRect(left + 0.5, top + 0.5, w - 1, h - 1)
+    ctx.fillStyle = tone
+    ctx.fillText(text, left + w / 2, top + h / 2)
+  }
+}
+
+/** 마우스를 올린 설비 · 통로 테두리(강조색 — 누를 수 있는 것). */
+function paintHover(ctx: CanvasRenderingContext2D, hit: MapHit | null, scale: number, look: Look): void {
+  if (!hit || hit.kind === 'floor') return
+  const rect = hit.kind === 'unit' ? hit.unit.rect : hit.portal.trigger
+  ctx.strokeStyle = look.accent
+  ctx.lineWidth = 2
+  ctx.strokeRect(rect.x * scale - 1, rect.y * scale - 1, Math.max(2, rect.w * scale) + 2, Math.max(2, rect.h * scale) + 2)
+}
+
+/** 도면에 짚을 것 — 「설비 찾기」 후보(없으면 null) · 짚은 설비 id · 순회 차례 번호. */
+export type MapMarks = { ids: ReadonlySet<string> | null; active: string | null; tour?: readonly TourMark[] | undefined }
+
+/** 찾기 후보 설비는 1px, 짚은 후보는 올린 설비와 같은 2px 강조색 테두리 — 굵기로도 갈린다(UI-ACC-03). */
+function paintFind(ctx: CanvasRenderingContext2D, scene: FloorScene, marks: MapMarks, scale: number, look: Look): void {
+  if (marks.ids?.size) {
+    ctx.strokeStyle = look.accent
+    ctx.lineWidth = 1
+    for (const unit of scene.units) {
+      if (!marks.ids.has(unit.id) || unit.id === marks.active) continue
+      ctx.strokeRect(unit.rect.x * scale - 0.5, unit.rect.y * scale - 0.5, Math.max(1, unit.rect.w * scale) + 1, Math.max(1, unit.rect.h * scale) + 1)
+    }
+  }
+  const active = marks.active === null ? undefined : scene.units.find((unit) => unit.id === marks.active)
+  if (active) paintHover(ctx, { kind: 'unit', unit: active }, scale, look)
+}
+
+function paintMe(ctx: CanvasRenderingContext2D, pose: Pose, scale: number, look: Look, dot: number): void {
+  const x = pose.x * scale
+  const y = pose.y * scale
+  ctx.fillStyle = look.accent
+  ctx.globalAlpha = 0.28
+  ctx.beginPath()
+  ctx.moveTo(x, y)
+  ctx.arc(x, y, FAN_M * scale, pose.yaw - FAN_HALF_RAD, pose.yaw + FAN_HALF_RAD)
+  ctx.closePath()
+  ctx.fill()
+  ctx.globalAlpha = 1
+  ctx.beginPath()
+  ctx.arc(x, y, dot, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = look.surface
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+}
+
+/** 순회 차례 번호 — 설비 왼쪽 위 모서리(도면 안으로 당김)의 동그라미. 지금 차례는 강조색으로 칠하고 나머지는 테두리다(칠함으로도 갈림 — UI-ACC-03).
+ * 통로 표는 이 위에 그려진다 — 표에 덮일 지금 차례 번호는 그 설비의 덜 덮이는 모서리로 비킨다. 찍은 번호를 돌려준다. */
+function paintTour(ctx: CanvasRenderingContext2D, scene: FloorScene, marks: readonly TourMark[], names: readonly TextBox[], tags: readonly TextBox[], scale: number, look: Look): number[] {
+  ctx.font = `700 ${MAP_LABEL_PX}px ${look.font || 'sans-serif'}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const size = { w: scene.size.w * scale, h: scene.size.h * scale }
+  const units = new Map(scene.units.map((unit) => [unit.id, unit]))
+  const dots: TourDot[] = []
+  for (const mark of marks) {
+    const unit = units.get(mark.id)
+    if (!unit) continue
+    const r = Math.max(TOUR_DOT_R_PX, ctx.measureText(String(mark.n)).width / 2 + TOUR_DOT_PAD_PX)
+    const { x, y, w, h } = unit.rect
+    const at = tourSpot({ left: x * scale, top: y * scale, w: w * scale, h: h * scale }, r, size, mark.current ? tags : [])
+    dots.push({ mark, ...at, r, short: Math.min(w, h) * scale })
+  }
+  const shown = tourDots(dots, [...names, ...tags])
+  for (const dot of shown) {
+    ctx.beginPath()
+    ctx.arc(dot.x, dot.y, dot.r - TOUR_DOT_LINE_PX / 2, 0, Math.PI * 2)
+    ctx.fillStyle = dot.mark.current ? look.accent : look.surface
+    ctx.fill()
+    ctx.strokeStyle = dot.mark.current ? look.surface : look.text
+    ctx.lineWidth = TOUR_DOT_LINE_PX
+    ctx.stroke()
+    ctx.fillStyle = dot.mark.current ? look.accentText : look.text
+    ctx.fillText(String(dot.mark.n), dot.x, dot.y)
+  }
+  return shown.map((dot) => dot.mark.n).sort((a, b) => a - b)
+}
+
+/** 큰 지도 풍선 — 짚은 것 · 글 · 덮개 안 자리(tagPlace). */
+type Tag = { key: string; text: string } & ReturnType<typeof tagPlace>
+
+type DrawRef = MutableRefObject<((pose: Pose) => void) | null>
+
+/** 지도 캔버스 한 장 — 크기 · 숨은 정지 그림을 짓고, 자세를 받아 그리는 함수를 drawRef 에 건 뒤 지금 자세로 한 번 그린다. */
+function useMapCanvas(
+  canvasRef: { readonly current: HTMLCanvasElement | null },
+  scene: FloorScene,
+  theme: ViewerTheme,
+  fit: Fit,
+  big: boolean,
+  drawRef: DrawRef,
+  poseRef: { readonly current: Pose },
+  hoverRef: { readonly current: MapHit | null } | null,
+  marksRef: { readonly current: MapMarks } | null,
+): void {
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ratio = Math.min(2, window.devicePixelRatio || 1)
+    canvas.width = Math.round(fit.w * ratio)
+    canvas.height = Math.round(fit.h * ratio)
+    const stretch = bufferStretch({ w: canvas.width, h: canvas.height }, scene.size, fit.scale)
+    const ctx = context(canvas)
+    // 색은 그린 테마의 토큰 값이다 — 테마가 바뀌면 다시 읽어 다시 그린다(탐침이 그린 테마를 읽는다).
+    canvas.dataset['theme'] = theme
+    const look = readLook(canvas)
+    // 움직이지 않는 층 — 숨은 캔버스에 한 번.
+    const still = document.createElement('canvas')
+    still.width = canvas.width
+    still.height = canvas.height
+    const stillCtx = context(still)
+    let names: readonly NameBox[] = []
+    let tags: readonly TagBox[] = []
+    if (stillCtx) {
+      stillCtx.setTransform(stretch.x, 0, 0, stretch.y, 0, 0)
+      paintStatic(stillCtx, scene, fit.scale, look, big)
+      if (big) {
+        names = paintNames(stillCtx, scene, fit.scale, look)
+        tags = tagBoxes(scene, fit.scale, (text) => stillCtx.measureText(text).width)
+      }
+    }
+    const draw = (pose: Pose) => {
+      if (!ctx) return
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      if (stillCtx) ctx.drawImage(still, 0, 0)
+      ctx.setTransform(stretch.x, 0, 0, stretch.y, 0, 0)
+      if (hoverRef) paintHover(ctx, hoverRef.current, fit.scale, look)
+      if (marksRef) paintFind(ctx, scene, marksRef.current, fit.scale, look)
+      paintMe(ctx, pose, fit.scale, look, big ? 6 : 3.5)
+      const tour = marksRef?.current.tour
+      const drawn = tour?.length ? paintTour(ctx, scene, tour, names, tags, fit.scale, look).join(',') : undefined
+      if (drawn === undefined) delete canvas.dataset['tourDots']
+      else canvas.dataset['tourDots'] = drawn
+      if (big) paintTags(ctx, tags, look)
+    }
+    drawRef.current = draw
+    draw(poseRef.current)
+    return () => {
+      if (drawRef.current === draw) drawRef.current = null
+    }
+  }, [canvasRef, scene, theme, fit, big, drawRef, poseRef, hoverRef, marksRef])
+}
+
+/** 지도 위 한 자리 — 그 캔버스와 창 px. */
+type MapPoint = Pick<ReactPointerEvent<HTMLCanvasElement>, 'currentTarget' | 'clientX' | 'clientY'>
+
+/** 누른 · 올린 자리 — 내용 칸(테두리 안쪽) 기준 px 와 도면 m(잰 내용 칸에 대한 몫 — 시험 창처럼 못 재면 fit 크기). */
+function pointerAt(event: MapPoint, size: { w: number; h: number }, fit: Fit): { at: { x: number; y: number }; floor: { x: number; y: number } } {
+  const canvas = event.currentTarget
+  const rect = canvas.getBoundingClientRect()
+  const at = { x: event.clientX - rect.left - canvas.clientLeft, y: event.clientY - rect.top - canvas.clientTop }
+  const box = { w: canvas.clientWidth || fit.w, h: canvas.clientHeight || fit.h }
+  return { at, floor: mapToFloor(at.x, at.y, size, box) }
+}
+
+type PressEvent = ReactPointerEvent<HTMLCanvasElement>
+
+/** 누름 확정 — 누를 때는 쥐기만 하고, 같은 손이 PRESS_SLOP_PX 아래로 움직인 채 뗄 때 뗀 자리로 알린다(취소 · 끌기 · 누르기만은 버림). */
+function usePress(onPress: (event: PressEvent) => void) {
+  const heldRef = useRef<{ id: number; x: number; y: number; moved: number } | null>(null)
+  return {
+    onPointerDown: (event: PressEvent) => {
+      event.stopPropagation()
+      if (event.button !== 0) return
+      heldRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 }
+      try {
+        // 지도 밖에서 떼도 이 누름을 놓치지 않게 잡는다.
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+      } catch {
+        // 잡지 못해도 지도 안에서는 이어진다.
+      }
+    },
+    onPointerMove: (event: PressEvent) => {
+      const held = heldRef.current
+      if (!held || held.id !== event.pointerId) return
+      held.moved += Math.abs(event.clientX - held.x) + Math.abs(event.clientY - held.y)
+      held.x = event.clientX
+      held.y = event.clientY
+    },
+    onPointerUp: (event: PressEvent) => {
+      const held = heldRef.current
+      if (!held || held.id !== event.pointerId) return
+      heldRef.current = null
+      if (held.moved < PRESS_SLOP_PX) onPress(event)
+    },
+    onPointerCancel: (event: PressEvent) => {
+      if (heldRef.current?.id === event.pointerId) heldRef.current = null
+    },
+  }
+}
+
+type MapProps = {
+  scene: FloorScene
+  theme: ViewerTheme
+  label: string
+  /** 그리는 함수를 받는 자리 — 부르는 쪽이 자세가 바뀐 프레임마다 부른다. */
+  drawRef: DrawRef
+  /** 지금 자세 — 지도가 새로 서거나 다시 지어질 때 곧바로 그린다. */
+  poseRef: { readonly current: Pose }
+}
+
+export function Minimap(props: MapProps & { onPick: (x: number, y: number) => void; mapRef?: MutableRefObject<HTMLCanvasElement | null> }) {
+  const { scene, theme, drawRef, poseRef, onPick, mapRef } = props
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const fit = useMemo(() => minimapSize(scene.size), [scene.size])
+  useMapCanvas(canvasRef, scene, theme, fit, false, drawRef, poseRef, null, null)
+  useLayoutEffect(() => {
+    if (!mapRef) return
+    const canvas = canvasRef.current
+    mapRef.current = canvas
+    return () => {
+      if (mapRef.current === canvas) mapRef.current = null
+    }
+  }, [mapRef])
+  const press = usePress((event) => {
+    const { floor } = pointerAt(event, scene.size, fit)
+    onPick(floor.x, floor.y)
+  })
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="capa-space3d-minimap"
+      data-testid="capa-space3d-minimap"
+      aria-label={props.label}
+      style={{ width: `${fit.w}px`, height: `${fit.h}px` }}
+      {...press}
+    />
+  )
+}
+
+/**
+ * 큰 지도 — 3D 칸 위 덮개 가운데(머리 조각 띠 아래)에 도면을 크게 그린다. 도면을 눌렀다 떼면 그 자리 · 그 위의 것(mapHit)을 알리고,
+ * 도면 밖 덮개를 누르면 닫힘을 청한다. 마우스를 올린 설비 · 통로는 테두리로 짚고 이름 · 갈 층 풍선을 단다. `find` 를 주면 도면 바로 위에
+ * 「설비 찾기」 줄이 서고, 도면은 그 줄 몫만큼 낮은 자리에 맞춘다(목록은 도면 위에 겹쳐 떠 치는 동안 도면이 흔들리지 않는다 — UI-PRF-03).
+ * `tour` 를 주면 순회 설비에 차례 번호를 찍는다.
+ */
+export function BigMap(
+  props: MapProps & {
+    /** 덮개 칸 크기와 위 · 아래에 비울 머리 조각 띠 · 발치 조작(px). */
+    room: { w: number; h: number; top: number; bottom: number }
+    onPick: (x: number, y: number, hit: MapHit) => void
+    onClose: () => void
+    /** 「설비 찾기」 줄 — 칸 자리 · 고른 설비로 가기 · 거른 목록으로 순회 시작 · 없음 읽기(MapFind 로 넘긴다). */
+    find?:
+      | {
+          inputRef: RefObject<HTMLInputElement | null>
+          onGo: (unit: UnitBox) => boolean
+          onTour?: ((units: readonly UnitBox[]) => void) | undefined
+          onSay?: ((text: string) => void) | undefined
+        }
+      | undefined
+    /** 순회 차례 번호 — 같은 값이면 같은 배열을 준다(바뀔 때마다 다시 그림). */
+    tour?: readonly TourMark[] | undefined
+  },
+) {
+  const { scene, theme, drawRef, poseRef, room, onPick, onClose, find, tour } = props
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const hoverRef = useRef<MapHit | null>(null)
+  const marksRef = useRef<MapMarks>({ ids: null, active: null })
+  const finding = Boolean(find)
+  const fit = useMemo(
+    () => bigMapSize(scene.size, finding && room.h > 0 ? { ...room, h: Math.max(1, room.h - MAP_FIND_ROW_PX - MAP_FIND_GAP_PX) } : room),
+    [scene.size, room, finding],
+  )
+  // 번호를 먼저 쥔 뒤 지도를 짓는다 — 처음 그림에도 번호가 든다.
+  useLayoutEffect(() => {
+    marksRef.current = { ...marksRef.current, tour }
+    drawRef.current?.(poseRef.current)
+  }, [tour, drawRef, poseRef])
+  useMapCanvas(canvasRef, scene, theme, fit, true, drawRef, poseRef, hoverRef, marksRef)
+  const onMarks = useCallback(
+    (ids: ReadonlySet<string> | null, active: string | null) => {
+      marksRef.current = { ...marksRef.current, ids, active }
+      const canvas = canvasRef.current
+      if (canvas) {
+        canvas.dataset['active'] = active ?? ''
+        canvas.dataset['marks'] = ids ? String(ids.size) : ''
+      }
+      drawRef.current?.(poseRef.current)
+    },
+    [drawRef, poseRef],
+  )
+  const [hover, setHover] = useState<Tag | null>(null)
+  // 풍선 — 공용 풍선 부품의 그림 값 갈래: 지도에 처음 들 때만 앱 풍선 지연을 기다리고(지나가기만 하면 뜨지 않음), 그 안에서 옮기면 곧바로
+  // 따라간다. 자리는 마우스 곁(아래 감싼 칸)이다.
+  const tip = useTip('start', { kind: 'plot' })
+
+  /** 지도 위 마우스 — 지도 밖이면 없음. */
+  const mouseRef = useRef<MapPoint | null>(null)
+  const hitAt = (event: MapPoint) => {
+    mouseRef.current = { currentTarget: event.currentTarget, clientX: event.clientX, clientY: event.clientY }
+    const { at, floor } = pointerAt(event, scene.size, fit)
+    return { at, floor, hit: mapHit(floor.x, floor.y, scene, MAP_HIT_PAD_PX / fit.scale) }
+  }
+
+  const showHover = (hit: MapHit | null, at: { x: number; y: number }) => {
+    const key = hitKey(hit)
+    const canvas = canvasRef.current
+    if (key !== hitKey(hoverRef.current)) {
+      hoverRef.current = hit && hit.kind !== 'floor' ? hit : null
+      if (canvas) canvas.dataset['hover'] = key
+      drawRef.current?.(poseRef.current)
+    }
+    // 풍선은 마우스 곁 넓은 쪽에 서고 덮개 · 발치 밖으로 나가지 않는다(tagPlace).
+    const left = (canvas?.offsetLeft ?? 0) + (canvas?.clientLeft ?? 0)
+    const top = (canvas?.offsetTop ?? 0) + (canvas?.clientTop ?? 0)
+    const mark = hit?.kind === 'unit' ? tour?.find((item) => item.id === hit.unit.id) : undefined
+    const text = mapHitText(hit, mark ? SPACE3D_TEXT.tourMark(mark.n) : '')
+    setHover(key ? { key, text, ...tagPlace({ x: left + at.x, y: top + at.y }, room) } : null)
+  }
+
+  // 지도가 새로 지어지거나(기준일을 넘긴 답 · 칸 크기) 순회 차례가 바뀌면 멈춘 마우스 아래를 다시 짚는다 — 그날 사라진 설비나 지난 테 · 차례 글을 쥐지
+  // 않는다.
+  const builtRef = useRef({ scene, fit, tour })
+  useLayoutEffect(() => {
+    const built = builtRef.current
+    if (built.scene === scene && built.fit === fit && built.tour === tour) return
+    builtRef.current = { scene, fit, tour }
+    if (!mouseRef.current) return
+    hoverRef.current = null
+    if (canvasRef.current) canvasRef.current.dataset['hover'] = ''
+    drawRef.current?.(poseRef.current)
+    const { at, hit } = hitAt(mouseRef.current)
+    showHover(hit, at)
+  })
+
+  const press = usePress((event) => {
+    const { floor, hit } = hitAt(event)
+    if (hit) onPick(floor.x, floor.y, hit)
+  })
+
+  return (
+    // 덮개 누름은 칸의 둘러보기 · 마우스 잡기로 번지지 않는다 — 도면 밖 덮개를 누르면 닫는다.
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- 덮개 바깥 누름 닫기(키보드 대안은 「지도」 단추 · M · Esc)
+    <div
+      className="capa-space3d-map"
+      data-testid="capa-space3d-map"
+      style={{ paddingTop: `${Math.max(0, room.top)}px`, paddingBottom: `${Math.max(0, room.bottom)}px` }}
+      onPointerDown={(event) => {
+        event.stopPropagation()
+        if (event.target === event.currentTarget && event.button === 0) onClose()
+      }}
+    >
+      {find ? (
+        <MapFind
+          units={scene.units}
+          width={Math.max(fit.w, Math.min(MAP_FIND_ROW_MIN_PX, room.w - MAP_FIND_SIDE_PX))}
+          listMaxPx={Math.min(MAP_FIND_LIST_MAX_PX, Math.max(MAP_FIND_LIST_MIN_PX, fit.h))}
+          inputRef={find.inputRef}
+          onMarks={onMarks}
+          onGo={find.onGo}
+          onTour={find.onTour}
+          onSay={find.onSay}
+        />
+      ) : null}
+      <canvas
+        ref={canvasRef}
+        className="capa-space3d-map-plan"
+        aria-label={props.label}
+        data-tour={tour?.length ? tour.map((mark) => `${mark.n}:${mark.id}`).join(',') : undefined}
+        data-tour-at={tour?.find((mark) => mark.current)?.n}
+        style={{ width: `${fit.w}px`, height: `${fit.h}px` }}
+        aria-describedby={tip.open && hover ? tip.id : undefined}
+        onPointerEnter={tip.handlers.onPointerEnter}
+        {...press}
+        onPointerMove={(event) => {
+          // 움직임도 들어옴으로 친다(걸린 지연은 밀리지 않음) — 마우스 아래 있던 데이터 창이 지도를 열며 걷히면 브라우저가 나감을 보내지 않아
+          // React 가 들어옴을 버린다.
+          tip.handlers.onPointerEnter(event)
+          press.onPointerMove(event)
+          const { at, hit } = hitAt(event)
+          showHover(hit, at)
+        }}
+        onPointerLeave={(event) => {
+          tip.handlers.onPointerLeave(event)
+          mouseRef.current = null
+          setHover(null)
+          if (hoverRef.current) {
+            hoverRef.current = null
+            if (canvasRef.current) canvasRef.current.dataset['hover'] = ''
+            drawRef.current?.(poseRef.current)
+          }
+        }}
+      />
+      {hover ? (
+        <div
+          className="capa-space3d-map-tagbox"
+          style={{
+            width: 'max-content',
+            maxWidth: `${hover.maxW}px`,
+            transform: `translate(${Math.round(hover.x)}px, ${Math.round(hover.y)}px)${hover.flip ? ' translateX(-100%)' : ''}${hover.up ? ' translateY(-100%)' : ''}`,
+          }}
+        >
+          <TipBubble tip={tip} text={hover.text} className="capa-space3d-map-tag" />
+        </div>
+      ) : null}
+    </div>
+  )
+}

@@ -1,7 +1,7 @@
 // Purpose: 공용 공정 팝업 — 사이드바 조회 조건 「공정」 칸을 누르면 뜨는 판(지금 process_field 의 st.dialog(width large) · 판(process_field.js)과 같은 꼴 · 동작).
 // 머리: 「filter_alt 공정」 큰 제목 + 테두리 없는 ×. 판: 머리 줄(굵은 수 「선택 n / N」 · 하나 고름은 「N개 공정」 + 찾기 칸 240px), 여러 개
 // 고름만 「전체」 · 「적용」 줄, 공정 타일(168 × 38 · 표식 아이콘이 앞 · 고른 타일은 강조색 면). 여러 개 고름은 타일이 초안만 켜고 끄고
-// 「적용」 이 초안을 보낸다(초안이 지금 값 그대로면 잠김 — 모두 켬은 고르지 않음과 같다), 「전체」 는 공용 값을 지우고 닫는다(지울 값이
+// 「적용」 이 초안을 보낸다(초안이 지금 값 그대로면 잠김 — 모두 켬은 고르지 않음과 같다, 판이 공정 일부만 보이면 다르다), 「전체」 는 공용 값을 지우고 닫는다(지울 값이
 // 없으면 잠김 — 지우개를 받지 않은 부름은 초안만 비운다). 하나 고름(공정 Capa 상세 · 제약 시뮬레이션)은 다른 타일을 누르면 곧바로 그
 // 공정을 보내고 닫힌다 · 지금 공정을 다시 누르면 보내지 않는다. 키: 찾기 칸 Enter · ↓ 는 보이는 첫 타일, 판 안 ←→↑↓ · Home · End,
 // Ctrl(⌘)+Enter 는 「적용」, 찾기 칸에 글이 있을 때 Esc 는 글만 지운다(팝업은 그대로). 판 Tab 자리는 타일 하나(나머지 -1). 열면 찾기 칸에
@@ -26,7 +26,8 @@ export function countText(template: string, n: number, total: number): string {
   return template.replace('{n}', String(n)).replace('{total}', String(total))
 }
 
-/** 「적용」 상태 — 지금 process_field.js applyState: 하나 고름은 none, 초안이 지금 값 그대로면 same(모두 켬 = 고르지 않음). */
+/** 「적용」 상태 — 지금 process_field.js applyState: 하나 고름은 none, 초안이 지금 값 그대로면 same(모두 켬 = 고르지 않음). `total` 0 은
+ *  모두 켬을 고르지 않음으로 보지 않는다(지금 판 data `wholeIsAll: false`). */
 export function applyState(single: boolean, draft: readonly string[], applied: readonly string[], total: number): 'none' | 'same' | 'ready' {
   if (single) return 'none'
   const whole = (picked: readonly string[]) => (total > 0 && picked.length >= total ? [] : picked)
@@ -57,6 +58,8 @@ export function ProcessPicker(props: {
   mode?: 'multi' | 'single'
   /** 공용 값이 있나 — 「전체」 가 지울 값(없으면 잠김). 지우개(onClear)와 함께 준다. */
   hasShared?: boolean
+  /** 판이 그 화면의 전체 공정을 보이나(기본 그렇다) — 일부만 보이면 모두 켬도 고른 것이라 「적용」 이 그대로 보낸다. */
+  wholeIsAll?: boolean
   /** 「전체」 — 공용 값을 지운다(지금 shared_process.clear). 주지 않으면 「전체」 는 초안만 비운다. */
   onClear?: () => void
   onApply: (chosen: string[]) => void
@@ -89,7 +92,7 @@ export function ProcessPicker(props: {
   }, [options, labels, query])
   const visible = shown.filter((item) => !item.hidden)
   const tabTile = shown[focus] && !shown[focus].hidden ? focus : (visible[0]?.index ?? -1)
-  const status = applyState(single, draft, applied, options.length)
+  const status = applyState(single, draft, applied, props.wholeIsAll === false ? 0 : options.length)
   // 지우개가 있으면 지울 공용 값이 있을 때만, 없으면(초안만 비움) 늘 누를 수 있다.
   const clearable = props.onClear ? Boolean(props.hasShared) : true
 

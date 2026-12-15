@@ -222,24 +222,25 @@ def build_production_lob_summary(
     monthly_wafer: pd.DataFrame,
     monthly_bottlenecks: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Combine Density, Wafer load, and bottleneck-adjusted Wafer capacity."""
+    """Combine Density, Wafer load, and bottleneck-adjusted Wafer capacity.
+
+    `확보율` 은 월 LOB 확보율(`lob_bottleneck_rates` — 그 달 B/N Capa ÷ 선행 반영 계획)이라
+    `Wafer 부하량 × 확보율 = Wafer Capa` 가 늘 맞는다.
+    """
     result = monthly_density[["생산계획년월", "년월", "부하량"]].merge(
         monthly_wafer[["생산계획년월", "Wafer 부하량"]],
         on="생산계획년월",
         how="left",
         validate="one_to_one",
     )
-    factor = (
-        [ADVANCE_CAPACITY_FACTOR_COLUMN] if _carries_capacity_factor(monthly_bottlenecks) else []
-    )
     result = result.merge(
-        monthly_bottlenecks[["생산계획년월", "확보율", *factor]],
+        lob_bottleneck_rates(monthly_bottlenecks)[["생산계획년월", "확보율"]],
         on="생산계획년월",
         how="left",
         validate="one_to_one",
     )
-    result["Wafer Capa"] = result["Wafer 부하량"] * _capacity_rate(result, "확보율")
-    return result.drop(columns=factor)
+    result["Wafer Capa"] = result["Wafer 부하량"] * result["확보율"]
+    return result
 
 
 # 순위 파생이 **있을 때만** 함께 나르는 컬럼. 앞의 둘은 원래부터 상세 화면이 쓰던 것이고,
@@ -266,8 +267,9 @@ def _capacity_rate(frame: pd.DataFrame, rate_column: str) -> pd.Series:
     """Capa 를 내는 확보율 — 계획(선행 반영)에 곱하면 Capa 다.
 
     선행 B/O 를 건 프레임은 그 행 확보율에 곱하지 않은 변동률(`Capa 변동률`)을 함께 곱해 어느 공정이
-    B/N 이어도 `기존 계획 × 선행 전 확보율` 이다 — 선행은 B/N 순위만 바꾸고 Capa 는 바꾸지 않는다.
-    칸이 없으면(선행 끔) 확보율 그대로다.
+    B/N 이어도 `기존 계획 × 선행 전 확보율` 이다 — 선행은 Capa 를 바꾸지 않는다.
+    칸이 없으면(선행 끔) 확보율 그대로다. 월 B/N 줄에서는 이 값이 곧 LOB 확보율이다
+    (`lob_bottleneck_rates`).
     """
     rate = frame[rate_column]
     if not _carries_capacity_factor(frame):
@@ -277,6 +279,30 @@ def _capacity_rate(frame: pd.DataFrame, rate_column: str) -> pd.Series:
 
 def _carries_capacity_factor(frame: pd.DataFrame) -> bool:
     return ADVANCE_CAPACITY_FACTOR_COLUMN in frame.columns
+
+
+def lob_bottleneck_rates(monthly_bottlenecks: pd.DataFrame) -> pd.DataFrame:
+    """월 B/N 줄의 확보율을 **월 LOB 확보율** — 그 달 B/N Capa ÷ 선행 반영 계획 — 으로 바꾼다.
+
+    2026-12-15 보드 NA-RULE 메모 답(「글자도 바뀐 계획으로」): 생산계획 LOB 막대 높이(Capa)는
+    그대로 두고, 막대 글 · 판정 색 · 과부족 보기 · 증감 글 · 요약 엑셀 · 입장 Summary 가 늘어나거나
+    줄어든 계획을 따른다(10억Gb 에서 100% 인 막대는 20억Gb 가 되면 같은 높이에 50%). 선행 B/O 를
+    건 프레임(`Capa 변동률` 칸)은 `확보율` · `기준 확보율` 에 그 칸을 곱하고(`_capacity_rate`) 칸을
+    걷는다 — FRONT 공정은 칸이 1 이라 순위 확보율 그대로, FRONT 밖 공정은 선행 전 확보율 × 그 달
+    변동률이다. `계획 × 확보율` 은 곱하기 전 Capa 와 같다. 칸이 없으면(선행 끔) 받은 프레임
+    그대로다.
+
+    B/N 을 **고르는** 순위와 Top 5 · 상세 B/N 은 이 함수를 거치지 않는다 — 공정 확보율(선행은
+    FRONT 공정에만)이 그 자리의 값이다. 대수 칸(`가용대수` · `소요대수`)은 그대로 둔다(HOME 은
+    대수를 바꾸지 않는다 — 입장 Summary 는 `advance_load.apply_advance_to_required` 로 따로 센다).
+    """
+    if not _carries_capacity_factor(monthly_bottlenecks):
+        return monthly_bottlenecks
+    result = monthly_bottlenecks.copy()
+    for column in ("확보율", "기준 확보율"):
+        if column in result.columns:
+            result[column] = _capacity_rate(result, column)
+    return result.drop(columns=[ADVANCE_CAPACITY_FACTOR_COLUMN])
 
 
 def unapplied_process_months(prepared: pd.DataFrame) -> pd.Series:
@@ -340,7 +366,12 @@ def build_bottleneck_capacity(
     monthly_density: pd.DataFrame,
     monthly_bottlenecks: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Convert monthly bottleneck securement rates to Density capacity."""
+    """Convert monthly bottleneck securement rates to Density capacity.
+
+    `확보율` · `기준 확보율` 은 월 LOB 확보율(`lob_bottleneck_rates`)이다 — 막대 글 · 판정 색 ·
+    과부족 보기 · 요약 엑셀이 이 프레임을 읽고, `부하량 × 확보율 = B/N Capa`(막대 높이)가 늘
+    맞는다.
+    """
     density_required = ["생산계획년월", "부하량", "년월"]
     bottleneck_required = ["생산계획년월", "공정", "확보율"]
     for data, required, label in (
@@ -349,18 +380,19 @@ def build_bottleneck_capacity(
     ):
         require_columns(data, required, label)
 
-    carried = [*bottleneck_required, *_passthrough(monthly_bottlenecks)]
+    bottlenecks = lob_bottleneck_rates(monthly_bottlenecks)
+    carried = [*bottleneck_required, *_passthrough(bottlenecks)]
     result = monthly_density[density_required].merge(
-        monthly_bottlenecks[carried],
+        bottlenecks[carried],
         on="생산계획년월",
         how="left",
         validate="one_to_one",
     )
-    result["B/N Capa"] = result["부하량"] * _capacity_rate(result, "확보율")
+    result["B/N Capa"] = result["부하량"] * result["확보율"]
     if "기준 확보율" in result.columns:
         # 증감 영역은 조정 전 Capa 와의 차이로 그린다. 여기서 만들지 않으면 Figure 가
         # 부하량을 다시 들고 와 곱해야 한다.
-        result["기준 B/N Capa"] = result["부하량"] * _capacity_rate(result, "기준 확보율")
+        result["기준 B/N Capa"] = result["부하량"] * result["기준 확보율"]
     return result
 
 

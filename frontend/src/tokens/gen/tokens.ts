@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 1c721e3cbf1d4a9f
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 3be4194f8c7de7db
 export const TOKENS = {
   "palettes": {
     "light": {
@@ -103,6 +103,67 @@ export const TOKENS = {
       "SERIES_EFFECTIVE": "#A1A1AA",
       "SERIES_STANDARD": "#3F3F46",
       "SHORTAGE_MONTH_BAND": "rgba(244,63,94,0.12)",
+      "SPACE3D_BACKGROUND": "#D9DEE4",
+      "SPACE3D_CEILING": "#EEF0F3",
+      "SPACE3D_CEILING_TILE": {
+        "base": "#F7F8FA",
+        "panel": "#EEF0F3",
+        "perforation": "#78808A",
+        "bar": "#B4BBC4"
+      },
+      "SPACE3D_COLUMN": "#B3B6B9",
+      "SPACE3D_CONCRETE": {
+        "base": "#F4F4F4",
+        "aggregate": "#C8C8C8"
+      },
+      "SPACE3D_DECAL": "#59636E",
+      "SPACE3D_DOOR": "#C9CFD6",
+      "SPACE3D_DOOR_LEAF": {
+        "face": "#F4F5F7",
+        "panelLine": "#B9C0C8",
+        "window": "#38414C",
+        "seam": "#8B939D",
+        "handle": "#5C646E"
+      },
+      "SPACE3D_FLOOR": "#E6E9ED",
+      "SPACE3D_FLOOR_GRID_MAJOR": "#AEB6C0",
+      "SPACE3D_FLOOR_GRID_MINOR": "#CDD3DA",
+      "SPACE3D_FRAME": "#5B6370",
+      "SPACE3D_HEMI_GROUND": "#AEB4BC",
+      "SPACE3D_HEMI_SKY": "#FFFFFF",
+      "SPACE3D_KEEP_OUT_LINE": "#DC2626",
+      "SPACE3D_KEEP_OUT_STRIPE": "#F2C200",
+      "SPACE3D_LAMP_OFF": "#C9CFD6",
+      "SPACE3D_LIGHT": "#FFFFFF",
+      "SPACE3D_LOCKED": "#7D858F",
+      "SPACE3D_PLATE": "#1E232A",
+      "SPACE3D_PLATE_INK": "#F4F6F8",
+      "SPACE3D_PLINTH": "#3A3F46",
+      "SPACE3D_POLE": "#5B626B",
+      "SPACE3D_PORTAL_GLOW_STOPS": [
+        "rgba(255,255,255,0.95)",
+        "rgba(255,255,255,0.45)",
+        "rgba(255,255,255,0.08)"
+      ],
+      "SPACE3D_SHADE": "#000000",
+      "SPACE3D_SHEEN": "#FFFFFF",
+      "SPACE3D_SHUTTER": "#A3ABB5",
+      "SPACE3D_SHUTTER_SLAT": {
+        "face": "#E6E9EC",
+        "highlight": "#FFFFFF",
+        "groove": "#9EA6B0"
+      },
+      "SPACE3D_SKIRTING": "#4B5159",
+      "SPACE3D_SUN": "#FFFFFF",
+      "SPACE3D_TINT_MASK": "#FFFFFF",
+      "SPACE3D_WALL": "#F1F3F5",
+      "SPACE3D_WALL_PANEL": {
+        "edge": "#F2F3F5",
+        "face": "#FFFFFF",
+        "faceEnd": "#FBFBFC",
+        "edgeEnd": "#EDEFF2",
+        "seam": "#AEB5BE"
+      },
       "SPACE_ADJUST": "#F5B800",
       "SPACE_BLOCK_FILL": "#E7EDF2",
       "SPACE_BLOCK_OFF_FILL": "#F0F1F3",
@@ -312,6 +373,67 @@ export const TOKENS = {
       "SERIES_EFFECTIVE": "#71717A",
       "SERIES_STANDARD": "#D4D4D8",
       "SHORTAGE_MONTH_BAND": "rgba(143,0,64,0.3)",
+      "SPACE3D_BACKGROUND": "#14171C",
+      "SPACE3D_CEILING": "#2C3139",
+      "SPACE3D_CEILING_TILE": {
+        "base": "#F7F8FA",
+        "panel": "#EEF0F3",
+        "perforation": "#78808A",
+        "bar": "#B4BBC4"
+      },
+      "SPACE3D_COLUMN": "#61656B",
+      "SPACE3D_CONCRETE": {
+        "base": "#F4F4F4",
+        "aggregate": "#C8C8C8"
+      },
+      "SPACE3D_DECAL": "#9AA3AE",
+      "SPACE3D_DOOR": "#4C545F",
+      "SPACE3D_DOOR_LEAF": {
+        "face": "#F4F5F7",
+        "panelLine": "#B9C0C8",
+        "window": "#38414C",
+        "seam": "#8B939D",
+        "handle": "#5C646E"
+      },
+      "SPACE3D_FLOOR": "#23272E",
+      "SPACE3D_FLOOR_GRID_MAJOR": "#414852",
+      "SPACE3D_FLOOR_GRID_MINOR": "#2F343C",
+      "SPACE3D_FRAME": "#7A8492",
+      "SPACE3D_HEMI_GROUND": "#3A3F47",
+      "SPACE3D_HEMI_SKY": "#DCE3EE",
+      "SPACE3D_KEEP_OUT_LINE": "#F87171",
+      "SPACE3D_KEEP_OUT_STRIPE": "#F2C200",
+      "SPACE3D_LAMP_OFF": "#59606A",
+      "SPACE3D_LIGHT": "#F3F7FF",
+      "SPACE3D_LOCKED": "#5E6670",
+      "SPACE3D_PLATE": "#0E1115",
+      "SPACE3D_PLATE_INK": "#E8ECF1",
+      "SPACE3D_PLINTH": "#14171B",
+      "SPACE3D_POLE": "#7A828C",
+      "SPACE3D_PORTAL_GLOW_STOPS": [
+        "rgba(255,255,255,0.95)",
+        "rgba(255,255,255,0.45)",
+        "rgba(255,255,255,0.08)"
+      ],
+      "SPACE3D_SHADE": "#000000",
+      "SPACE3D_SHEEN": "#FFFFFF",
+      "SPACE3D_SHUTTER": "#5A626D",
+      "SPACE3D_SHUTTER_SLAT": {
+        "face": "#E6E9EC",
+        "highlight": "#FFFFFF",
+        "groove": "#9EA6B0"
+      },
+      "SPACE3D_SKIRTING": "#191C21",
+      "SPACE3D_SUN": "#FFFFFF",
+      "SPACE3D_TINT_MASK": "#FFFFFF",
+      "SPACE3D_WALL": "#3A4049",
+      "SPACE3D_WALL_PANEL": {
+        "edge": "#F2F3F5",
+        "face": "#FFFFFF",
+        "faceEnd": "#FBFBFC",
+        "edgeEnd": "#EDEFF2",
+        "seam": "#AEB5BE"
+      },
       "SPACE_ADJUST": "#FACC15",
       "SPACE_BLOCK_FILL": "#1E2630",
       "SPACE_BLOCK_OFF_FILL": "#191E24",
