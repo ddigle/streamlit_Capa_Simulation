@@ -11,11 +11,15 @@ import { SKIN, HAIRC, SHIRT, PANTS, PERSON, SIT, FIT } from '../rules/look.js';
 const IN_W = 18, IN_H = 29;
 // 칸 좌표 상자 → 그림 펜(테두리 1px 안) 좌표 [x, y, w, h]
 const penBox = (b) => [b.x - (PERSON.w - IN_W) / 2 - 1, b.y - (PERSON.h - IN_H) - 1, b.w, b.h];
+// 모습 글자 → 색 사다리. 끝 글자 G 반짝 점 · L 빛 · M 여린 빛 · D 그늘 · DD 짙은 그늘(빛은 왼쪽 위). 피부 빛은 짙은 피부일수록 여리다(흰 쪽으로 밝혀 회색 줄로 보이지 않게)
 function tonesOf(lk) {
-  const sk = SKIN[+lk[0]], hc = HAIRC[+lk[2]], sh = SHIRT[+lk[3]], pa = PANTS[+lk[4]], cap = shade(sh, -0.35);
+  const sk = SKIN[+lk[0]], hc = HAIRC[+lk[2]], sh = SHIRT[+lk[3]], pa = PANTS[+lk[4]], cap = shade(sh, -0.35), shoe = PAL.brown02;
   return {
-    hs: +lk[1], sk, skD: shade(sk, -0.14), hc, hcL: shade(hc, 0.28), hcD: shade(hc, -0.14), sh, shL: shade(sh, 0.35), shD: shade(sh, -0.24),
-    pa, paD: shade(pa, -0.28), cap, capL: shade(cap, 0.35), shoe: PAL.brown02,
+    hs: +lk[1], sk, skL: shade(sk, 0.28 - 0.05 * +lk[0]), skD: shade(sk, -0.14),
+    hc, hcG: shade(hc, 0.6), hcL: shade(hc, 0.28), hcM: shade(hc, 0.14), hcD: shade(hc, -0.14), hcDD: shade(hc, -0.28),
+    sh, shG: shade(sh, 0.35), shL: shade(sh, 0.22), shD: shade(sh, -0.24), shDD: shade(sh, -0.4),
+    pa, paL: shade(pa, 0.24), paD: shade(pa, -0.28), paDD: shade(pa, -0.45),
+    cap, capG: PAL.white, capL: shade(cap, 0.35), capD: shade(cap, -0.2), shoe, shoeL: shade(shoe, 0.4),
   };
 }
 function charCanvas(lk, dir, fr, po = 0) {
@@ -27,84 +31,116 @@ function charCanvas(lk, dir, fr, po = 0) {
   (k.hs === 3 ? hat : hair)(H, dir, k);
   return outline(c);
 }
+// 긴 머리의 어깨 뒤로 넘어간 판
 function backHair(H, dir, k) {
   if (k.hs !== 1) return;
-  if (dir < 2) H(2, 4, 12, 11, k.hcD); else H(8, 4, 5, 11, k.hcD);
+  if (dir < 2) { H(2, 4, 12, 11, k.hcD); H(2, 5, 1, 6, k.hc); H(13, 4, 1, 11, k.hcDD); } else { H(8, 4, 5, 11, k.hcD); H(8, 14, 5, 1, k.hcDD); }
 }
+// 몸통 — 왼쪽 두 줄 빛 · 오른쪽 그늘 · 밑단. 앞은 옷깃, 뒤는 머리 밑 그늘
 function torsoOn(B, dir, k, [x, y, w, h]) {
-  B(x, y, w, h, k.sh); B(x + w - 1, y, 1, h, k.shD);
-  if (dir === 0) B(x + 3, y, 2, 1, k.shL);
+  B(x, y, w, h, k.sh); B(x, y, 2, h - 1, k.shL); B(x + w - 1, y, 1, h, k.shD);
+  if (dir < 2) B(x + w - 2, y + 1, 1, h - 2, k.shD);
+  if (h > 4) { B(x, y + h - 2, w, 1, k.shD); B(x, y + h - 1, w, 1, k.shDD); } else B(x, y + h - 1, w, 1, k.shD);
+  if (dir === 0) B(x + 3, y, 2, 1, k.shG); else if (dir === 1) B(x + 2, y, w - 3, 1, k.shD);
 }
 function standBody(B, dir, fr, k, torso) {
-  const [tx, ty, tw, th] = torso;
   // 다리
   if (dir < 2) {
     const l = fr === 1 ? -1 : 0, rr = fr === 2 ? -1 : 0;
-    B(5, 19 + l, 3, 5, k.pa); B(5, 24 + l, 3, 2, k.shoe); B(8, 19 + rr, 3, 5, k.paD); B(8, 24 + rr, 3, 2, k.shoe);
-  } else if (fr === 0) { B(6, 19, 4, 5, k.pa); B(5, 24, 5, 2, k.shoe); }
-  else { const a = fr === 1 ? 4 : 8, b = fr === 1 ? 8 : 4; B(b, 19, 3, 5, k.paD); B(b, 24, 3, 2, k.shoe); B(a, 19, 3, 5, k.pa); B(a - 1, 24, 4, 2, k.shoe); }
+    B(5, 19 + l, 3, 5, k.pa); B(5, 19 + l, 1, 5, k.paL); B(6, 20 + l, 1, 1, k.paL); B(7, 19 + l, 1, 5, k.paD); B(5, 24 + l, 3, 2, k.shoe); B(5, 24 + l, 2, 1, k.shoeL);
+    B(8, 19 + rr, 3, 5, k.paD); B(10, 19 + rr, 1, 5, k.paDD); B(8, 24 + rr, 3, 2, k.shoe); B(8, 24 + rr, 1, 1, k.shoeL);
+  } else if (fr === 0) { B(6, 19, 4, 5, k.pa); B(6, 19, 1, 5, k.paL); B(9, 19, 1, 5, k.paD); B(5, 24, 5, 2, k.shoe); B(5, 24, 2, 1, k.shoeL); }
+  else {
+    const a = fr === 1 ? 4 : 8, b = fr === 1 ? 8 : 4;
+    B(b, 19, 3, 5, k.paD); B(b + 2, 19, 1, 5, k.paDD); B(b, 24, 3, 2, k.shoe);
+    B(a, 19, 3, 5, k.pa); B(a, 19, 1, 5, k.paL); B(a + 2, 19, 1, 5, k.paD); B(a - 1, 24, 4, 2, k.shoe); B(a - 1, 24, 2, 1, k.shoeL);
+  }
   // 몸통 · 팔
-  torsoOn(B, dir, k, torso); B(tx, ty + th - 1, tw, 1, k.shD);
+  torsoOn(B, dir, k, torso);
   if (dir < 2) {
     const a = fr === 1 ? 1 : fr === 2 ? -1 : 0;
-    B(2, 12 - a, 2, 3, k.sh); B(2, 15 - a, 2, 2, k.sk); B(12, 12 + a, 2, 3, k.shD); B(12, 15 + a, 2, 2, k.skD);
-  } else { const ax = fr === 1 ? 5 : fr === 2 ? 9 : 7; B(ax, 13, 2, 3, k.shD); B(ax, 16, 2, 2, k.sk); }
+    armL(B, 2, 12 - a, 3, k); B(2, 15 - a, 2, 2, k.sk); B(2, 15 - a, 1, 1, k.skL);
+    armR(B, 12, 12 + a, 3, k); B(12, 15 + a, 2, 2, k.skD);
+  } else { const ax = fr === 1 ? 5 : fr === 2 ? 9 : 7; armR(B, ax, 13, 3, k); B(ax, 16, 2, 2, k.sk); B(ax, 16, 1, 1, k.skL); }
 }
+// 소매 — 빛 쪽(왼팔) · 그늘 쪽(오른팔 · 옆모습 팔). 끝 줄은 소맷단
+function armL(B, x, y, h, k) { B(x, y, 2, h, k.sh); B(x, y, 1, h - 1, k.shL); B(x, y + h - 1, 2, 1, k.shD); }
+function armR(B, x, y, h, k) { B(x, y, 2, h, k.shD); B(x, y + h - 1, 2, 1, k.shDD); }
 // 앉은 몸(몸통 · 팔 · 다리) — 몸통 윗줄과 팔은 선 그림보다 drop 만큼 아래라 목 · 어깨 둘레가 선 그림과 같다. 모두 발 점 줄(펜 25)까지 내려와 발 자리는 그대로다.
 // 자리(2) — 앞: 무릎이 앞으로 나와 허벅지가 몸통 아래를 덮고 정강이가 늘어진다. 옆: 허벅지가 앞으로 뻗고 무릎에서 정강이가 내려온다. 허벅지 윗줄이 엉덩이(hip)
-// 바닥(1) — 앞 · 뒤: 책상다리(무릎이 양옆으로). 옆: 다리를 앞으로 뻗고 발끝이 선다
+// 바닥(1) — 앞 · 뒤: 책상다리(무릎이 양옆으로). 옆: 다리를 앞으로 뻗고 발끝이 선다. 허벅지 윗면이 빛을 받고 정강이 · 바닥 쪽이 그늘이다
 function sitBody(B, po, dir, k, torso) {
   if (po === 2) {
     if (dir < 2) {
-      B(5, 23, 3, 1, k.pa); B(8, 23, 3, 1, k.paD); B(5, 24, 3, 2, k.shoe); B(8, 24, 3, 2, k.shoe);
+      B(5, 23, 3, 1, k.paD); B(8, 23, 3, 1, k.paDD); B(5, 24, 3, 2, k.shoe); B(5, 24, 2, 1, k.shoeL); B(8, 24, 3, 2, k.shoe); B(8, 24, 1, 1, k.shoeL);
       torsoOn(B, dir, k, torso);
-      B(4, 21, 4, 2, k.pa); B(8, 21, 4, 2, k.paD);
-      B(2, 17, 2, 4, k.sh); B(3, 21, 2, 1, k.sk); B(12, 17, 2, 4, k.shD); B(11, 21, 2, 1, k.skD);
+      B(4, 21, 4, 2, k.pa); B(5, 21, 2, 1, k.paL); B(8, 21, 4, 2, k.paD); B(8, 21, 3, 1, k.pa);
+      armL(B, 2, 17, 4, k); B(3, 21, 2, 1, k.sk); armR(B, 12, 17, 4, k); B(11, 21, 2, 1, k.skD);
     } else {
-      B(2, 23, 3, 1, k.pa); B(1, 24, 4, 2, k.shoe);
+      B(2, 23, 3, 1, k.paD); B(1, 24, 4, 2, k.shoe); B(1, 24, 2, 1, k.shoeL);
       torsoOn(B, dir, k, torso);
-      B(2, 21, 9, 2, k.pa); B(2, 22, 9, 1, k.paD);
-      B(7, 17, 2, 4, k.shD); B(6, 21, 2, 1, k.sk);
+      B(2, 21, 9, 2, k.pa); B(2, 21, 3, 1, k.paL); B(2, 22, 9, 1, k.paD);
+      armR(B, 7, 17, 4, k); B(6, 21, 2, 1, k.sk); B(6, 21, 1, 1, k.skL);
     }
     return;
   }
   if (dir < 2) {
     const up = dir === 1;
     torsoOn(B, dir, k, torso);
-    B(1, 23, 7, 3, up ? k.paD : k.pa); B(8, 23, 7, 3, k.paD);
-    if (!up) { B(5, 24, 3, 1, k.shoe); B(8, 25, 3, 1, k.shoe); }
-    else B(4, 23, 8, 2, k.shD);
-    B(2, 20, 2, 3, k.sh); B(2, 23, 2, 1, k.sk); B(12, 20, 2, 3, k.shD); B(12, 23, 2, 1, k.skD);
+    B(1, 23, 7, 3, up ? k.paD : k.pa); B(8, 23, 7, 3, k.paD); B(1, 25, 7, 1, k.paD); B(8, 25, 7, 1, k.paDD);
+    if (!up) { B(4, 23, 3, 1, k.paL); B(1, 24, 1, 1, k.paL); B(9, 23, 3, 1, k.pa); B(5, 24, 3, 1, k.shoe); B(5, 24, 1, 1, k.shoeL); B(8, 25, 3, 1, k.shoe); }
+    else { B(1, 24, 2, 1, k.pa); B(4, 23, 8, 1, k.shD); B(4, 24, 8, 1, k.shDD); }
+    armL(B, 2, 20, 3, k); B(2, 23, 2, 1, k.sk); B(2, 23, 1, 1, k.skL); armR(B, 12, 20, 3, k); B(12, 23, 2, 1, k.skD);
   } else {
-    B(1, 24, 9, 2, k.pa); B(1, 25, 9, 1, k.paD); B(0, 22, 2, 3, k.shoe);
-    torsoOn(B, dir, k, torso); B(5, 24, 6, 2, k.paD);
-    B(7, 20, 2, 3, k.shD); B(6, 23, 2, 1, k.sk);
+    B(1, 24, 9, 2, k.pa); B(2, 24, 3, 1, k.paL); B(1, 25, 9, 1, k.paD); B(0, 22, 2, 3, k.shoe); B(0, 22, 1, 1, k.shoeL);
+    torsoOn(B, dir, k, torso); B(5, 24, 6, 1, k.paD); B(5, 25, 6, 1, k.paDD);
+    armR(B, 7, 20, 3, k); B(6, 23, 2, 1, k.sk); B(6, 23, 1, 1, k.skL);
   }
 }
+// 얼굴 — 왼쪽 볼 빛 · 오른쪽과 턱 그늘 · 앞머리(모자 챙) 밑 그늘. 눈은 테두리 색 그대로라 작은 크기에서도 보는 쪽이 읽힌다
 function face(H, dir, k) {
-  H(4, 2, 8, 10, k.sk); if (dir < 2) { H(3, 3, 1, 8, k.sk); H(12, 3, 1, 8, k.skD); } else H(3, 4, 1, 6, k.sk);
+  H(4, 2, 8, 10, k.sk); if (dir < 2) { H(3, 3, 1, 8, k.skL); H(12, 3, 1, 8, k.skD); } else H(3, 4, 1, 6, k.skL);
   H(4, 11, 8, 1, k.skD);
-  if (dir !== 1) { H(5, 7, 1, 2, PAL.outline); H(dir ? 5 : 4, 9, 2, 1, PAL.red14); }
+  if (dir === 1) return;
+  const brim = k.hs === 3;
+  if (dir === 0) H(4, 5, brim ? 8 : 4, 1, k.skD); else if (brim) { H(3, 5, 4, 1, k.skD); H(7, 4, 2, 1, k.skD); } else { H(4, 5, 2, 1, k.skD); H(6, 4, 3, 1, k.skD); }
+  H(5, 7, 1, 2, PAL.outline); H(dir ? 5 : 4, 9, 2, 1, PAL.red14);
   if (dir === 0) { H(10, 7, 1, 2, PAL.outline); H(10, 9, 2, 1, PAL.red14); }
 }
+// 모자 — 왼쪽 위 빛과 반짝 점 · 오른쪽 그늘 · 짙은 챙. 밑으로 나온 머리카락은 챙 밑 그늘부터
 function hat(H, dir, k) {
-  if (dir === 0) { H(3, 1, 10, 3, k.cap); H(2, 4, 12, 1, k.cap); H(3, 5, 1, 2, k.hc); H(12, 5, 1, 2, k.hc); H(5, 1, 3, 1, k.capL); }
-  else if (dir === 1) { H(3, 1, 10, 4, k.cap); H(3, 5, 10, 5, k.hc); H(5, 1, 3, 1, k.capL); }
-  else { H(4, 1, 8, 3, k.cap); H(1, 4, 6, 1, k.cap); H(9, 4, 3, 4, k.hc); H(5, 1, 3, 1, k.capL); }
-}
-function hair(H, dir, k) {
-  const long = k.hs === 1;
   if (dir === 0) {
-    H(3, 1, 10, 3, k.hc); H(3, 4, 1, long ? 8 : 3, k.hc); H(12, 4, 1, long ? 8 : 3, k.hc); H(4, 4, 4, 1, k.hc); H(5, 1, 4, 1, k.hcL);
+    H(3, 1, 10, 3, k.cap); H(11, 2, 2, 2, k.capD); H(4, 1, 4, 1, k.capL); H(4, 2, 1, 1, k.capL); H(5, 1, 1, 1, k.capG); H(2, 4, 12, 1, k.capD);
+    H(3, 5, 1, 2, k.hc); H(12, 5, 1, 2, k.hcD);
   } else if (dir === 1) {
-    H(3, 1, 10, long ? 13 : 10, k.hc); H(4, long ? 14 : 11, 8, 1, k.hcD); H(5, 2, 3, 1, k.hcL);
+    H(3, 1, 10, 4, k.cap); H(11, 2, 2, 2, k.capD); H(3, 4, 10, 1, k.capD); H(4, 1, 4, 1, k.capL); H(4, 2, 1, 1, k.capL); H(5, 1, 1, 1, k.capG);
+    H(3, 5, 10, 5, k.hc); H(3, 5, 10, 1, k.hcD); H(11, 5, 2, 5, k.hcD); H(5, 7, 1, 3, k.hcD); H(8, 6, 1, 4, k.hcD);
   } else {
-    H(4, 1, 8, 3, k.hc); H(9, 4, long ? 4 : 3, long ? 10 : 5, k.hc); H(4, 4, 2, 1, k.hc); H(5, 1, 3, 1, k.hcL);
+    H(4, 1, 8, 3, k.cap); H(10, 2, 2, 2, k.capD); H(4, 1, 4, 1, k.capL); H(4, 2, 1, 1, k.capL); H(5, 1, 1, 1, k.capG); H(1, 4, 6, 1, k.capD);
+    H(9, 4, 3, 4, k.hc); H(9, 4, 3, 1, k.hcD); H(11, 4, 1, 4, k.hcD);
   }
-  // 올림 머리 뭉치
-  if (k.hs === 2) { if (dir >= 2) { H(10, -1, 3, 3, k.hc); H(11, -1, 1, 1, k.hcL); } else { H(6, -1, 4, 2, k.hc); H(7, -1, 2, 1, k.hcL); } }
 }
-// 다섯 자리 모습 그림(18×29 — 테두리까지 그 안에서 두름)을 사람 칸 가운데 아래(왼 3 · 위 7)에 놓는다 — 칸만 커지고 그림은 픽셀까지 같다
+// 머리카락 — 정수리 왼쪽 빛과 반짝 점 · 오른쪽 그늘. 긴 머리는 옆 가닥과 윤기 띠, 올림 머리는 뭉치와 뭉치 밑 그늘이 더 있다
+function hair(H, dir, k) {
+  const long = k.hs === 1, bun = k.hs === 2;
+  if (dir === 0) {
+    H(3, 1, 10, 3, k.hc); H(10, 2, 3, 2, k.hcD); H(3, 4, 1, long ? 8 : 3, k.hc); H(12, 4, 1, long ? 8 : 3, k.hcD); H(4, 4, 4, 1, k.hcD); H(3, 3, 1, 1, k.hcD);
+    if (long) { H(2, 6, 2, 1, k.hcM); H(3, 7, 1, 1, k.hcM); H(3, 9, 1, 3, k.hcD); }
+  } else if (dir === 1) {
+    const h = long ? 13 : 10;
+    H(3, 1, 10, h, k.hc); H(11, 2, 2, h - 1, k.hcD); H(4, long ? 14 : 11, 8, 1, k.hcD);
+    H(5, long ? 8 : 6, 1, long ? 6 : 5, k.hcD); H(8, long ? 7 : 5, 1, long ? 7 : 6, k.hcD);
+    if (long) { H(4, 5, 7, 1, k.hcM); H(3, 6, 1, 1, k.hcM); }
+  } else {
+    H(4, 1, 8, 3, k.hc); H(9, 4, long ? 4 : 3, long ? 10 : 5, k.hc); H(9, 2, 3, 2, k.hcD); H(11, 4, long ? 2 : 1, long ? 10 : 5, k.hcD); H(4, 4, 2, 1, k.hcD);
+    if (long) { H(9, 6, 2, 1, k.hcM); H(9, 12, 2, 2, k.hcD); }
+  }
+  if (!bun) { H(4, 1, dir < 2 ? 6 : 5, 1, k.hcL); if (dir < 2) H(4, 2, 2, 1, k.hcL); H(5, 1, 1, 1, k.hcG); return; }
+  // 올림 머리 뭉치
+  if (dir < 2) { H(4, 1, 2, 1, k.hcL); H(4, 2, 2, 1, k.hcL); H(6, 1, 4, 1, k.hcD); H(6, -1, 4, 2, k.hc); H(9, -1, 1, 2, k.hcD); H(6, -1, 3, 1, k.hcL); H(7, -1, 1, 1, k.hcG); }
+  else { H(4, 1, 4, 1, k.hcL); H(5, 1, 1, 1, k.hcG); H(10, -1, 3, 3, k.hc); H(12, -1, 1, 3, k.hcD); H(10, 1, 3, 1, k.hcD); H(10, -1, 2, 1, k.hcL); }
+}
+// 다섯 자리 모습 그림(18×29 — 테두리까지 그 안에서 두름)을 사람 칸 가운데 아래(왼 3 · 위 7)에 놓는다 — 둘레 여백은 비어 있고, 얹는 것이 쓸 자리다
 function cellOf(c) { const [k, x] = mk(PERSON.w, PERSON.h); x.drawImage(c, (PERSON.w - IN_W) / 2, PERSON.h - IN_H); return k; }
 
 // 그림 열쇠 — 선 그림은 모습 + 방향 + 걸음(7자), 앉은 그림은 모습 + 방향 + 's' + 자세(8자)라 겹치지 않는다. 앉은 그림은 걸음이 없고,
