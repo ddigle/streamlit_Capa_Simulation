@@ -46,9 +46,14 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
     assert not (GUIDES / "react").exists()
     assert SCREENS == [
         "admin_area",
+        "available_equipment_status",
         "calculation_result",
+        "constraint_simulation",
         "home",
+        "process_capa_detail",
         "reference_data",
+        "required_shortening",
+        "scenario_management",
         "space_status",
         "standard_target_capa",
     ]
@@ -244,6 +249,24 @@ def test_only_the_new_screen_guide_names_the_gap_view_of_the_lob_chart() -> None
     assert "막대 위 확보율 · 판정 색은 **그 달 B/N Capa ÷ 선행 반영 계획**" in source
     shown = react_guide("home", source)
     assert f"판정 색 · `{name}` 보기는 **그 달 B/N Capa ÷ 선행 반영 계획**" in shown
+
+
+def test_only_the_new_screen_guides_tell_the_second_round_of_process_sharing() -> None:
+    """공정 공유 2차(공용 공정을 받는 세 자리 · 달 값 칸 네 자리)는 새 화면에만 있다 — 새 화면 판
+    Guide 만 그 칸 이름과 받는 만큼을 말하고, 지금 앱이 함께 읽는 원문은 상자 둘 그대로다."""
+    for screen, told, boxes in (
+        ("required_shortening", "**다른 화면에서 고른 공정** — ", "시작 월·끝 월"),
+        ("required_shortening", "**기간** 칸(", "UPEH 적용 시작/끝"),
+        ("process_capa_detail", "**UPEH 적용 기간**", "UPEH 적용 시작/끝"),
+        ("constraint_simulation", "**제약 기간**", "**제약 시작 · 제약 끝**"),
+        ("scenario_management", "**덧붙일 월 범위** 칸(", ""),
+        ("standard_target_capa", "**주차 표와 그 CSV 만 좁힙니다**", ""),
+        ("available_equipment_status", "다른 화면의 공정 거름은 그대로이고", "카드의 **공정**에서"),
+    ):
+        source = _source(screen)
+        shown = react_guide(screen, source)
+        assert told in shown and told not in source, screen
+        assert boxes in source and (not boxes or boxes not in shown), screen
 
 
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:
