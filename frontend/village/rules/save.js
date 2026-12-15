@@ -26,7 +26,9 @@ const objOr = (o) => (isObj(o) ? o : {});
 const listOr = (o) => (Array.isArray(o) ? o : []);
 const textOr = (o) => (typeof o === 'string' ? o : '');
 const stageOr = (z) => (Number.isInteger(z) && z >= 0 && z <= 2 ? z : 0);
-// 저장된 것을 믿지 않고 하나씩 다시 맞춘다. v2 는 그대로, v1(옮길 때)은 v1 칸만 읽어 v2 꼴로 — 뒤 단계 칸은 기본값, 모르는 칸 · gen 은 옮기지 않는다
+// 모르는 가구 id — 가구를 늘린 뒤 판 탭에서 산 것이라 v2 판에서는 버리지 않고 창고에 지킨다. 물건 뿌리의 이름(__proto__ · constructor 등)은 뺀다
+const laterFurn = (t) => typeof t === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(t) && !(t in FURN_BY);
+// 저장된 것을 믿지 않고 하나씩 다시 맞춘다. v2 는 그대로, v1(옮길 때)은 v1 칸만 읽어 v2 꼴로 — 뒤 단계 칸은 기본값, 모르는 칸 · 가구 · gen 은 옮기지 않는다
 export function fixSave(s) {
   const d = defaultSave(), v = isObj(s) ? s.v : 0; if (v !== 1 && v !== 2) return d;
   const later = v === 2 ? s : {}, h = objOr(later.house), f = objOr(later.farm);
@@ -35,8 +37,9 @@ export function fixSave(s) {
   out.seeds = [0, 1, 2].map((i) => num(s.seeds && s.seeds[i], d.seeds[i]));
   out.crops = [0, 1, 2].map((i) => num(s.crops && s.crops[i], 0));
   out.inv = {}; if (s.inv && typeof s.inv === 'object') for (const fu of FURN) { const n = num(s.inv[fu.id], 0); if (n) out.inv[fu.id] = n; }
+  if (v === 2 && isObj(s.inv)) for (const id of Object.keys(s.inv)) if (laterFurn(id) && Number.isSafeInteger(s.inv[id]) && s.inv[id] > 0) out.inv[id] = s.inv[id];
   out.tiles = objOr(later.tiles);
-  out.house = Object.assign({ z: stageOr(h.z) }, fixHouse(s.house, out.inv) || defaultHouse());
+  out.house = Object.assign({ z: stageOr(h.z) }, fixHouse(s.house, out.inv, v === 2) || defaultHouse());
   const ft = s.farm && Array.isArray(s.farm.t) && decFarm(encFarmSafe(s.farm.t));
   out.farm = Object.assign({ z: stageOr(f.z) }, ft ? { day: Math.min(num(s.farm.day, dayNow()), dayNow()), t: ft } : defaultFarm(), { deco: objOr(f.deco) });
   out.blk = listOr(later.blk); out.off = objOr(later.off); out.win = objOr(later.win); out.gs = objOr(later.gs);
@@ -44,14 +47,17 @@ export function fixSave(s) {
   if (v === 2) for (const k of Object.keys(s)) if (!KNOWN.has(k) && k !== '__proto__') out[k] = s[k];
   return out;
 }
-// 내 저장의 집: 벽지 · 바닥이 틀리면 기본 집, 가구는 하나씩 — 규칙에 안 맞거나 개수를 넘는 것은 창고로 돌려준다
-function fixHouse(h, inv) {
+// 내 저장의 집: 가구는 하나씩 — 규칙에 안 맞거나 개수를 넘는 것은 창고로 돌려준다. 벽지 · 바닥 번호가 틀리면 v1 은 기본 집, v2(keep)는 그 칸만 0 이고
+// 놓인 모르는 가구도 창고로 센다 — 벽지 · 가구를 늘린 뒤 판 탭에서 꾸민 집을 이 판 탭이 지우지 않게
+function fixHouse(h, inv, keep) {
   if (!h || typeof h !== 'object' || !Array.isArray(h.items)) return null;
-  if (!Number.isInteger(h.w) || h.w < 0 || h.w >= WALLS.length || !Number.isInteger(h.f) || h.f < 0 || h.f >= FLOORS.length) return null;
+  const num = (n, list) => (Number.isInteger(n) && n >= 0 && n < list.length ? n : keep ? 0 : -1), w = num(h.w, WALLS), f = num(h.f, FLOORS);
+  if (w < 0 || f < 0) return null;
+  if (keep) for (const it of h.items) if (isObj(it) && laterFurn(it.t)) inv[it.t] = (inv[it.t] || 0) + 1;
   const ok = (it) => it && typeof it === 'object' && Object.prototype.hasOwnProperty.call(FURN_BY, it.t) && Number.isInteger(it.x) && Number.isInteger(it.y) && (it.r === 0 || it.r === 1);
   const list = h.items.filter(ok).map((it) => ({ t: it.t, x: it.x, y: it.y, r: it.r }));
   const items = settleItems(list, (it) => (inv[it.t] = (inv[it.t] || 0) + 1));
-  return { w: h.w, f: h.f, items };
+  return { w, f, items };
 }
 function encFarmSafe(t) { try { return t.length === FN && t.every((v) => Number.isInteger(v) && v >= 0 && v < 128) ? encFarm(t) : ''; } catch { return ''; } }
 // 저장소 글 하나를 판으로 — 없거나 못 읽거나(JSON 아님 · 물건 아님) v 가 다르면 null

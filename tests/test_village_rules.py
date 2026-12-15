@@ -497,7 +497,8 @@ def test_a_gen_less_save_keeps_the_order_of_two_windows(ran: dict[str, Any]) -> 
 def test_fix_save_keeps_the_v2_fields_and_unknown_ones(ran: dict[str, Any]) -> None:
     """fixSave 는 3-6 칸 목록으로 다시 맞춘다 — 이 판이 쓰는 칸은 하나씩 고치고, 뒤 단계 칸은
     꼴이 맞으면 그대로 · 틀리면 기본값, v2 의 모르는 맨 위 칸은 그대로(__proto__ 빼고), gen 은
-    싣지 않는다. v1 은 v1 칸만 옮긴다."""
+    싣지 않는다. v2 의 모르는 가구는 창고에 지키고 표 밖 벽지 · 바닥은 그 칸만 0 이다(가구를 늘린
+    뒤 판 탭이 꾸민 집을 이 판 탭이 지우지 않게). v1 은 v1 칸만 옮긴다."""
     bad = [
         line
         for case, got in zip(SAVE["fix_save"], ran["fix_save"], strict=True)
