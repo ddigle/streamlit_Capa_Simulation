@@ -492,7 +492,7 @@ export function PeriodField(props: { period: NonNullable<Card['period']>; today:
   const box = useRef<HTMLDivElement>(null)
   const left = period.reset?.start || period.reset?.end
   return (
-    <div ref={box}>
+    <div ref={box} className="cs-field">
       <MonthRangeField
         label={period.label}
         start={period.start}

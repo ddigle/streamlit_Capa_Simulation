@@ -555,7 +555,8 @@
 .cs-reset-tip {
   display: inline-flex;
 }
-.cs-reset-button {
+/* 달 값 칸(날짜 칸 뿌리)의 이름 줄에도 선다 — 그 뿌리의 단추 글자 이어받기보다 이 크기가 이긴다. */
+.cs-reset .cs-reset-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
