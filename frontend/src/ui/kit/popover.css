@@ -1,0 +1,35 @@
+/* 공용 팝오버 규격 겉(K12 — docs/react/kit/k12-popover-menu.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 판은 여는 단추를 감싼 칸에
+   붙어 굴림을 따라가고, 보이는 칸을 넘으면 ui/popoverPlace 가 당긴다. 옛 겉(look)은 그 자리 CSS 가 그린다(옮기는 동안만). */
+.kit-pop {
+  position: relative;
+  display: inline-flex;
+}
+.kit-pop-panel {
+  --c-pop-min-w: 220px;
+  --c-pop-max-w: 420px;
+  --c-pop-gutter: 32px;
+  --c-pop-layer: 50;
+  position: absolute;
+  z-index: var(--c-pop-layer);
+  top: calc(100% + var(--t-sp-1));
+  left: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--t-gap-block);
+  width: max-content;
+  min-width: var(--c-pop-min-w);
+  max-width: min(var(--c-pop-max-w), calc(100vw - var(--c-pop-gutter)));
+  padding: var(--t-gap-block);
+  border-radius: var(--t-menu-radius);
+  background: var(--t-menu-bg);
+  color: var(--t-text);
+  box-shadow: var(--t-menu-shadow);
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-body-size);
+  line-height: var(--t-type-body-lh);
+}
+.kit-pop-panel[data-align='end'] {
+  right: 0;
+  left: auto;
+}

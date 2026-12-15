@@ -44,7 +44,7 @@ describe('팝업 · 팝오버 초점 한 벌', () => {
     }
   })
 
-  it('손 팝오버 넷(내려받기 ▾ 두 벌 · 공정 Capa 상세 메뉴 · 부하 환산 「⋯」)은 공용 팝오버 손잡이를 쓴다', () => {
+  it('손 팝오버 넷(내려받기 ▾ 두 벌 · 공정 Capa 상세 메뉴 · 부하 환산 「⋯」)은 공용 팝오버 부품이나 손잡이를 쓴다', () => {
     const cases: [string, string][] = [
       ['screens/calculation_result/controls.tsx', 'export function DownloadMenu'],
       ['screens/available_equipment_status/Gap.tsx', 'function DownloadMenu'],
@@ -57,7 +57,7 @@ describe('팝업 · 팝오버 초점 한 벌', () => {
       expect(at).toBeGreaterThanOrEqual(0)
       const next = body.indexOf('\nexport function ', at + head.length)
       const part = body.slice(at, next < 0 ? undefined : next)
-      expect([name, /usePopoverDismiss\(/.test(part)]).toEqual([name, true])
+      expect([name, /usePopoverDismiss\(|<Kit(?:Popover|Menu|DownloadMenu)[\s>]/.test(part)]).toEqual([name, true])
       expect([name, /addEventListener\('keydown'/.test(part)]).toEqual([name, false])
     }
   })
@@ -69,6 +69,8 @@ describe('팝업 · 팝오버 초점 한 벌', () => {
       'grid/view/LocalBar.tsx': "'cycle'",
       'grid/view/HideColumns.tsx': "'cycle'",
       'grid/view/GridToolbar.tsx': "'free'",
+      // 공용 팝오버 — 겉마다 정한 꼴(불러오기 줄 겉 eql 만 free — 초점이 나가면 닫힌다).
+      'ui/kit/Popover.tsx': 'skin.tab',
     }
     const calls = sources().flatMap((name) =>
       [...code(name).matchAll(/usePopoverDismiss\((.*)\)\s*$/gm)].map((match) => {
@@ -76,7 +78,8 @@ describe('팝업 · 팝오버 초점 한 벌', () => {
         return [name, args.length > 4 ? args[4] : 'hold'] as const
       }),
     )
-    expect(calls.length).toBeGreaterThanOrEqual(13)
+    expect(calls.length).toBeGreaterThanOrEqual(Object.keys(modes).length)
+    expect([...code('ui/kit/Popover.tsx').matchAll(/\btab: '(\w+)'/g)].map((match) => match[1])).toEqual(['hold', 'hold', 'hold', 'hold', 'hold', 'hold', 'free'])
     for (const [name, mode] of calls) expect([name, mode]).toEqual([name, modes[name] ?? 'hold'])
     for (const name of Object.keys(modes)) expect(calls.some(([file]) => file === name)).toBe(true)
   })

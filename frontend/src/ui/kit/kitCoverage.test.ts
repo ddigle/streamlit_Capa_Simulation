@@ -279,3 +279,58 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
     expect(loose).toEqual([])
   })
 })
+
+// ---------------------------------------------------------------- 팝오버 · 메뉴(K12)
+// N1 — 화면 팝오버 부품 — 이름만 남은 얇은 감싸개. 모두 공용 팝오버를 부르고 제 여는 단추 · 판 · 닫기를 짓지 않는다. 겉을 걷을 때(규격 ④) 줄을 지운다.
+const POPOVER_WRAPPERS = [
+  'screens/admin_area/parts.tsx Popover',
+  'screens/available_equipment_status/Loader.tsx Popover',
+  'screens/process_capa_detail/Controls.tsx Menu',
+  'screens/required_shortening/parts.tsx Popover',
+  'screens/space_status/widgets.tsx StPopover',
+  'ui/stlike/stlike.tsx Popover',
+]
+// 판 닫기 손잡이(usePopoverDismiss)를 바로 부르는 곳 — 공용 팝오버 말고는 아직 부품으로 모으지 않은 판이다(내려받기 메뉴 둘 · 생산 계획 「⋯」 · 표 칸 판 넷 ·
+// 편집 표 「단축키」 판).
+const DISMISS_CALLERS = [
+  'grid/view/GridToolbar.tsx',
+  'grid/view/HideColumns.tsx',
+  'grid/view/LocalBar.tsx',
+  'screens/available_equipment_status/Gap.tsx',
+  'screens/calculation_result/controls.tsx',
+  'screens/load_conversion/GridTab.tsx',
+  'screens/space_status/FloorTable.tsx',
+  'ui/DataTable.tsx',
+  'ui/kit/Popover.tsx',
+]
+
+describe('갈라 쓰기 금지 그물 — 팝오버 · 메뉴', () => {
+  it('옛 겉 팝오버는 장부의 얇은 감싸개에서만 부른다 — 감싸개는 제 단추 · 판을 짓지 않는다', () => {
+    const drawn = new Set<string>()
+    for (const name of files(/\.tsx$/)) {
+      if (name.startsWith('ui/kit/')) continue
+      const body = code(name)
+      for (const { local } of kitImports(body, 'Popover')) {
+        for (const { at, attrs } of openings(body, local)) {
+          if (!/(?:^|\s)look=/.test(attrs)) continue
+          const owner = definitionAt(body, at)
+          const from = body.search(new RegExp(`^(?:export )?function ${owner}\\b`, 'm'))
+          const end = [...body.matchAll(DEFINITION)].map((item) => item.index ?? 0).find((value) => value > from)
+          expect([name, owner, /<(?:button|section|a)[\s>]/.test(body.slice(from, end))]).toEqual([name, owner, false])
+          drawn.add(`${name} ${owner}`)
+        }
+      }
+    }
+    expect([...drawn].sort()).toEqual([...POPOVER_WRAPPERS].sort())
+  })
+
+  it('판 닫기 손잡이를 바로 부르는 곳은 장부뿐이다 — 새 판은 공용 팝오버로 짓는다', () => {
+    const calling = files(/\.tsx$/).filter((name) => /\busePopoverDismiss\(/.test(code(name)))
+    expect(calling).toEqual([...DISMISS_CALLERS].sort())
+  })
+
+  it('화면 CSS · 소스는 공용 팝오버 클래스(kit-pop…)를 달거나 고르지 않는다', () => {
+    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/') && /\bkit-pop\b/.test(code(name)))
+    expect(touching).toEqual([])
+  })
+})

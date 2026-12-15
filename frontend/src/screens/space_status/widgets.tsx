@@ -4,8 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
-import { usePopoverDismiss } from '../../ui/modal.ts'
-import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
+import { Popover as KitPopover } from '../../ui/kit/Popover.tsx'
+import { Help as TipHelp } from '../../ui/Tip.tsx'
 import { fuzzyFilter } from './fuzzy.ts'
 
 /** 이름 곁 「?」 풍선 — 지금 앱 위젯 help 표지(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). 글은 지금 help= 처럼
@@ -242,7 +242,7 @@ export function StSelect(props: {
   )
 }
 
-/** 팝오버 — 단추를 누르면 그 아래 칸이 열린다(지금 st.popover). 바깥을 누르거나 Esc 면 닫는다. */
+/** 팝오버 — 단추를 누르면 그 아래 칸이 열린다(지금 st.popover — 공용 팝오버 ui/kit/Popover 옛 겉 space). */
 export function StPopover(props: {
   label: string
   icon?: string | undefined
@@ -255,43 +255,8 @@ export function StPopover(props: {
   open?: boolean | undefined
   onOpenChange?: (open: boolean) => void | undefined
 }) {
-  const [held, setHeld] = useState(false)
-  const open = props.open ?? held
-  const setOpen = (value: boolean) => {
-    setHeld(value)
-    props.onOpenChange?.(value)
-  }
-  const box = useRef<HTMLDivElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  // 단추 풍선(지금 st.popover(help=)) — 공용 풍선 부품(Streamlit 풍선 모습 · 마우스 1초 · Esc 닫힘).
-  const tip = useTip('center')
-  // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
-  usePopoverDismiss(open, () => setOpen(false), box, toggle)
-  return (
-    <div className={`st-popover${props.stretch ? ' st-stretch' : ''}`} ref={box}>
-      <button
-        ref={toggle}
-        type="button"
-        className="st-button st-button-secondary st-popover-button"
-        aria-expanded={open}
-        disabled={props.disabled}
-        aria-describedby={props.help && tip.open ? tip.id : undefined}
-        data-testid={props.testId}
-        onClick={() => setOpen(!open)}
-        {...(props.help ? tip.handlers : {})}
-      >
-        {props.icon ? <Icon name={props.icon} /> : null}
-        <span>{props.label}</span>
-        <Icon name={open ? 'expand_less' : 'expand_more'} />
-      </button>
-      {props.help ? <TipBubble tip={tip} text={props.help} markdown /> : null}
-      {open ? (
-        <div className="st-popover-body" style={props.width ? { width: `min(${props.width}px, 92vw)` } : undefined}>
-          {props.children}
-        </div>
-      ) : null}
-    </div>
-  )
+  const { stretch, ...rest } = props
+  return <KitPopover look="space" wide={stretch} {...rest} />
 }
 
 /** 펼침 상자(지금 st.expander) — 머리는 공용 한 벌(ui/ExpanderHead — 왼쪽 세모 · 33px). 열림은 이 상자가 쥐고, 상자가 걷히거나(그리지

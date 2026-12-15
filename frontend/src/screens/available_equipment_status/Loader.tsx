@@ -4,8 +4,9 @@
 // 좁으면 제 줄), 값 줄(「불러온 호기 n대 / 전체 N대」 · 「목록 비우기」 · 「전체 N대 불러오기」 · 못 찾은 설비명), 불러온 호기가
 // 없으면 점선 빈 상자(일정 확인 · 전체 불러오기 단추 — 저장된 데이터가 없으면 「엑셀·CSV로 한꺼번에」 · 「+ 새 호기」).
 // 설비명 · 공정 · 조건을 행 id 로 푸는 것은 브라우저 몫이고(loaderModel), 결과 글은 서버가 짓는다(알림창 — equipment_loader.load).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'
+import { Popover as KitPopover } from '../../ui/kit/Popover.tsx'
 import { SCREEN } from './api.ts'
 import {
   CONDITION_LIMIT,
@@ -89,14 +90,6 @@ function SearchGlyph() {
   )
 }
 
-function Caret() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M6 9l6 6 6-6" />
-    </svg>
-  )
-}
-
 /** 잠긴 단추 — 꺼진 단추는 풍선을 못 받아 감싼 칸이 까닭을 든다(설계 규칙 UI-INP-07 — 지금 grid.js tipWrap 의 표 부품 풍선). */
 function Locked(props: { reason: string; children: ReactNode }) {
   return (
@@ -106,14 +99,8 @@ function Locked(props: { reason: string; children: ReactNode }) {
   )
 }
 
-/** 팝오버가 화면 오른쪽 밖으로 나가면 왼쪽으로 당길 px(왼쪽 끝 margin 은 남김 — 지금 popoverShift). */
-export function popoverShift(left: number, width: number, viewport: number, margin: number): number {
-  const over = left + width - (viewport - margin)
-  if (over <= 0) return 0
-  return -Math.min(over, Math.max(left - margin, 0))
-}
-
-function Popover(props: {
+/** 줄 단추 판(「공정별」 · 「조건별」) — 공용 팝오버(ui/kit/Popover) 옛 겉 eql: 열면 판 첫 칸으로 초점, 초점이 밖으로 나가면 닫힌다. 열림은 줄이 쥔다. */
+export function Popover(props: {
   label: string
   fullName: string
   title: string
@@ -123,66 +110,10 @@ function Popover(props: {
   onToggle: (open: boolean) => void
   children: ReactNode
 }) {
-  const { open, onToggle } = props
-  const wrap = useRef<HTMLDivElement>(null)
-  const panel = useRef<HTMLElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDown = (event: MouseEvent) => {
-      if (wrap.current && !wrap.current.contains(event.target as Node)) onToggle(false)
-    }
-    // 패널 · 여는 단추 안에서 누른 Esc 는 닫고 초점을 여는 단추로 돌린다(바깥 칸의 Esc 는 건드리지 않는다).
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape' || !wrap.current?.contains(document.activeElement)) return
-      event.stopPropagation()
-      onToggle(false)
-      toggle.current?.focus()
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey, true)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey, true)
-    }
-  }, [open, onToggle])
-  useLayoutEffect(() => {
-    const node = panel.current
-    if (!open || !node) return
-    node.style.left = ''
-    const rect = node.getBoundingClientRect()
-    const shift = popoverShift(rect.left, rect.width, document.documentElement.clientWidth, 8)
-    if (shift) node.style.left = `${shift}px`
-    // 열자마자 누른 Esc 가 패널에 닿게 — 패널 안 첫 칸으로(이미 안이면 그대로).
-    if (!node.contains(document.activeElement)) node.querySelector<HTMLElement>('input, select, button')?.focus()
-  }, [open])
   return (
-    <div
-      className="eql-pop-wrap"
-      ref={wrap}
-      onBlur={(event) => {
-        const next = event.relatedTarget as Node | null
-        if (open && next && wrap.current && !wrap.current.contains(next)) onToggle(false)
-      }}
-    >
-      <button
-        ref={toggle}
-        type="button"
-        className="eql-btn"
-        title={props.title}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        data-testid={props.testId}
-        onClick={() => onToggle(!open)}
-      >
-        {props.label} <Caret />
-      </button>
-      {open ? (
-        <section ref={panel} className={`eql-pop${props.wide ? ' eql-pop-wide' : ''}`} aria-label={props.fullName}>
-          {props.children}
-        </section>
-      ) : null}
-    </div>
+    <KitPopover look="eql" label={props.label} panelName={props.fullName} help={props.title} open={props.open} onOpenChange={props.onToggle} wide={props.wide} testId={props.testId}>
+      {props.children}
+    </KitPopover>
   )
 }
 

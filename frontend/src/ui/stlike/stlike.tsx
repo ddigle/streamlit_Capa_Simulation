@@ -1,14 +1,13 @@
 // Purpose: 지금 앱(Streamlit 1.6x) 위젯과 같은 모습의 작은 부품 — 단추 셋(primary · secondary · tertiary) · 고르기 줄 (segmented_control) · 체크 · 글 칸 · 숫자 칸 · 고르기 상자 · 라디오 · 팝오버 · 펼침 상자 · 풍선(help=) · 배지 · 탭 줄(st.tabs).
 // 색 · 둥글기 · 글꼴은 토큰 변수만 쓴다(결정 9 — 모습은 그대로).
 // 잠긴 단추의 까닭 풍선은 잠긴 동안만 단다(설계 규칙 UI-INP-07) — 단추를 감싼 칸이 마우스 · 키보드 초점을 받는다.
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../ExpanderHead.tsx'
 import { Icon } from '../Icon.tsx'
 import { Button as KitButton } from '../kit/Button.tsx'
+import { Popover as KitPopover } from '../kit/Popover.tsx'
 import { KpiCard } from '../KpiCard.tsx'
-import { usePopoverDismiss } from '../modal.ts'
-import { usePanelPlace } from '../popoverPlace.ts'
-import { Help as TipHelp, TipBubble, useTip } from '../Tip.tsx'
+import { Help as TipHelp } from '../Tip.tsx'
 import './stlike.css'
 
 export type ButtonKind = 'primary' | 'secondary' | 'tertiary'
@@ -279,7 +278,7 @@ export function Radio(props: {
   )
 }
 
-/** st.popover — 단추 아래 떠 있는 칸. 바깥 누름 · Esc 로 닫는다. */
+/** st.popover — 단추 아래 떠 있는 칸(공용 팝오버 ui/kit/Popover 옛 겉 stl). */
 export function Popover(props: {
   label: string
   icon?: string | null | undefined
@@ -289,39 +288,7 @@ export function Popover(props: {
   help?: string | null | undefined
   children: ReactNode | ((close: () => void) => ReactNode)
 }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLElement>(null)
-  const tip = useTip('center')
-  const close = useCallback(() => setOpen(false), [])
-  // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — ui/modal.ts).
-  usePopoverDismiss(open, close, box, toggle)
-  usePanelPlace(open, panel, toggle)
-  return (
-    <div className="stl-popover" ref={box} data-key={props.name}>
-      <button
-        ref={toggle}
-        type="button"
-        className="stl-button stl-button-secondary"
-        aria-expanded={open}
-        aria-describedby={props.help ? tip.id : undefined}
-        disabled={props.disabled}
-        onClick={() => setOpen(!open)}
-        {...(props.help ? tip.handlers : {})}
-      >
-        <Icon name={props.icon} />
-        <span>{props.label}</span>
-        <Icon name={open ? 'expand_less' : 'expand_more'} />
-      </button>
-      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
-      {open ? (
-        <section ref={panel} className="stl-popover-panel" aria-label={props.label}>
-          {typeof props.children === 'function' ? props.children(close) : props.children}
-        </section>
-      ) : null}
-    </div>
-  )
+  return <KitPopover look="stl" {...props} />
 }
 
 export function Expander(props: {

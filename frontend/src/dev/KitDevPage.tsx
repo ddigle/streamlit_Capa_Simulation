@@ -9,6 +9,7 @@ import { Button } from '../ui/kit/Button.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
+import { Popover } from '../ui/kit/Popover.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -356,6 +357,20 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K12" title="팝오버 · 메뉴">
+          <div className="kx-pop-room">
+            <Popover open label="표 보기" icon="tune" onOpenChange={shut}>
+              <Field label="줄" value="고른 공정만" trail="expand_more" />
+            </Popover>
+            <Popover label="줄 끝 판" align="end">
+              DEMO
+            </Popover>
+            <Popover label="더 보기" icon="more_horiz" iconOnly quiet>
+              DEMO
+            </Popover>
+            <Popover label="잠긴 판" disabled>
+              DEMO
+            </Popover>
+          </div>
           <div className="kx-menu" role="menu" aria-label="내려받기">
             <span className="kx-menu-item" role="menuitem">
               CSV

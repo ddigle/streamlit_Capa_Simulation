@@ -1,5 +1,10 @@
 // Purpose: 팝오버 여는 단추 자리(지금 st.popover — 앞 아이콘 ↔ 글 7px · 글 ↔ 펼침 아이콘 1.75px · 펼침 아이콘 오른쪽 -4.375px · 오른쪽 안 여백 0.75rem)가 공용 꼴 하나로 있고 손으로 지은 팝오버 단추 셋이 그 꼴을 쓰는지 본다.
+import { render } from '@testing-library/react'
+import { createElement, type FC } from 'react'
 import { describe, expect, it } from 'vitest'
+import { Popover as AdminPopover } from '../screens/admin_area/parts.tsx'
+import { DownloadMenu as CalcDownloads } from '../screens/calculation_result/controls.tsx'
+import { Menu } from '../screens/process_capa_detail/Controls.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -22,8 +27,15 @@ describe('팝오버 여는 단추 자리(지금 st.popover 잰 값)', () => {
   })
 
   it('산출 결과 · 공정 Capa 상세 「내려받기 ▾」 · Admin 팝오버 단추가 그 꼴을 쓴다', () => {
-    for (const file of ['screens/calculation_result/controls.tsx', 'screens/process_capa_detail/Controls.tsx', 'screens/admin_area/parts.tsx']) {
-      expect(fs.readFileSync(`${src}/${file}`, 'utf8')).toContain('capa-popover-toggle')
+    const drawn = [
+      createElement(CalcDownloads, { label: '내려받기', name: 'demo', items: [] }),
+      createElement(Menu as FC<{ label: string; dataKey: string }>, { label: '내려받기', dataKey: 'demo' }),
+      createElement(AdminPopover as FC<{ label: string; name: string }>, { label: 'DEMO 판', name: 'demo' }),
+    ]
+    for (const item of drawn) {
+      const view = render(item)
+      expect(view.getByRole('button').classList.contains('capa-popover-toggle')).toBe(true)
+      view.unmount()
     }
   })
 })

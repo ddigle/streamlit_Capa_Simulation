@@ -1,10 +1,10 @@
 // Purpose: 공정 Capa 상세가 쓰는 작은 조작 부품 — 지금 Streamlit 위젯 꼴(tertiary 단추 · pills · segmented_control · toggle · 팝오버 메뉴 · 접는 상자 · 캡션 풍선 ⓘ · 배지)을 이 화면 안에서 같은 모습으로 짓는다(결정 9).
 // 글은 서버가 준다.
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
-import { usePopoverDismiss } from '../../ui/modal.ts'
+import { useId, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Popover as KitPopover } from '../../ui/kit/Popover.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
@@ -126,25 +126,12 @@ export function Toggle(props: { label: string; on: boolean; disabled?: boolean; 
   )
 }
 
-/** st.popover 꼴 메뉴 — 단추를 누르면 아래에 판이 서고, 밖을 누르거나 Esc 면 닫힌다. */
+/** st.popover 꼴 메뉴 — 공용 팝오버(ui/kit/Popover) 옛 겉 pcd. */
 export function Menu(props: { label: string; icon?: string; dataKey: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLSpanElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  const close = useCallback(() => setOpen(false), [])
-  // 바깥 누름 · Esc 로 닫고, Esc 면 판 안 초점을 연 단추로 돌린다(공용 팝오버 손잡이 — shell-17).
-  usePopoverDismiss(open, close, box, toggle)
   return (
-    <span className="pcd-menu" ref={box} data-key={props.dataKey}>
-      <button ref={toggle} type="button" className="pcd-secondary capa-popover-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {props.icon ? <Icon name={props.icon} /> : null}
-        <span>{props.label}</span>
-        <Icon name={open ? 'expand_less' : 'expand_more'} />
-      </button>
-      {open ? (
-        <span className="pcd-menu-panel">{props.children}</span>
-      ) : null}
-    </span>
+    <KitPopover look="pcd" label={props.label} icon={props.icon} name={props.dataKey}>
+      {props.children}
+    </KitPopover>
   )
 }
 

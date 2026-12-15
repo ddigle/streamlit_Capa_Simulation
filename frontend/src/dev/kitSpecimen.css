@@ -470,6 +470,14 @@
   padding: 0 var(--t-sp-3) var(--t-sp-3);
   color: var(--t-text-2);
 }
+/* 열린 판이 아래로 펴지는 자리 — 판은 흐름 밖이라 칸 높이를 따로 둔다. */
+.kx-pop-room {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--t-sp-3);
+  min-height: 132px;
+}
 /* 메뉴 */
 .kx-menu {
   display: grid;
