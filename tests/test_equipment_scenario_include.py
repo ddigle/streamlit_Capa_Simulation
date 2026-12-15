@@ -89,7 +89,7 @@ def _view(state: eg.GridState, context: eg.GridContext) -> eg.GridView:
 def _same(left: eg.GridState, right: eg.GridState) -> None:
     for before, after in zip(left.frames, right.frames, strict=True):
         pd.testing.assert_frame_equal(before, after)
-    assert left.included == right.included
+    assert (left.included, left.copied) == (right.included, right.copied)
 
 
 def test_including_copies_the_official_dates_and_downtime_in_one_undoable_step() -> None:
@@ -190,12 +190,71 @@ def test_reverting_a_unit_takes_it_out_again_with_the_copied_downtime() -> None:
     assert both.changed and both.state.included == frozenset()
 
 
+def _downtime_of(state: eg.GridState, position: int) -> pd.DataFrame:
+    """그 저장본 호기의 편집본 비가동 줄."""
+    name = str(state.saved[1].iloc[position]["설비명"])
+    return state.frames[2].loc[state.frames[2]["설비명"].eq(name)].reset_index(drop=True)
+
+
+def test_reverting_keeps_the_downtime_the_user_typed_before_including() -> None:
+    """공식과 유형 · 시작일이 같아도 먼저 적은 줄은 넣기가 끼운 줄이 아니다."""
+    state, context = _grid()
+    row = _id(state, 0)
+    own = pd.DataFrame(
+        [{"설비명": state.frames[1].iloc[0]["설비명"], **EVENT, "상세사유": "내 것"}]
+    )
+    downtime = pd.concat([state.frames[2], own.astype(state.frames[2].dtypes)], ignore_index=True)
+    typed = replace(state, frames=(state.frames[0], state.frames[1], downtime))
+    included = _apply(typed, _op("include", ids=[row]), context=context).state
+
+    back = _apply(included, _op("revert", seq=2, id=row, col=None), context=context)
+
+    assert back.state.included == frozenset()
+    assert _downtime_of(back.state, 0)["상세사유"].tolist() == ["내 것"]
+    assert back.toast is not None and back.toast.endswith(
+        "· 비가동 1건은 그대로 둡니다 — 저장하면 이 시나리오에 듭니다"
+    )
+
+
+def test_reverting_takes_out_the_copied_downtime_even_if_the_official_one_moved() -> None:
+    """걷을 줄은 넣을 때 끼운 줄이다 — 그 뒤 공식 비가동이 바뀌어도 남지 않는다."""
+    state, context = _grid()
+    row, name = _id(state, 0), str(state.frames[1].iloc[0]["설비명"])
+    included = _apply(state, _op("include", ids=[row]), context=context).state
+    moved = {**EVENT, "시작일": pd.Timestamp("2027-06-01"), "종료일": pd.Timestamp("2027-06-05")}
+
+    later = replace(context, include_downtime={name: (moved,)})
+    back = _apply(included, _op("revert", seq=2, id=row, col=None), context=later)
+
+    assert _downtime_of(back.state, 0).empty
+    assert _view(back.state, later).schedules[row] == "none"
+    _same(back.state, state)
+
+
+def test_reverting_keeps_a_copied_downtime_whose_start_was_changed_and_says_so() -> None:
+    state, context = _grid()
+    row, name = _id(state, 0), str(state.frames[1].iloc[0]["설비명"])
+    included = _apply(state, _op("include", ids=[row]), context=context).state
+    downtime = included.frames[2].copy()
+    downtime.loc[downtime["설비명"].eq(name), "시작일"] = pd.Timestamp("2027-05-04")
+    edited = replace(included, frames=(included.frames[0], included.frames[1], downtime))
+
+    back = _apply(edited, _op("revert", seq=2, id=row, col=None), context=context)
+
+    assert back.state.included == frozenset()
+    assert _downtime_of(back.state, 0)["시작일"].tolist() == [pd.Timestamp("2027-05-04")]
+    # 고친 줄도 공식에서 온 것이다 — 그 기록은 남아 저장이 새 비가동으로 보지 않는다.
+    assert back.state.copied == included.copied
+    assert back.toast is not None and "비가동 1건은 그대로 둡니다" in back.toast
+    _same(_apply(back.state, _op("undo", seq=3), context=context).state, edited)
+
+
 def test_deleting_an_included_unit_drops_it_from_the_list() -> None:
     state, context = _grid()
     row = _id(state, 0)
     included = _apply(state, _op("include", ids=[row]), context=context).state
     gone = _apply(included, _op("delete", seq=2, ids=[row]), context=context).state
-    assert gone.included == frozenset()
+    assert gone.included == frozenset() and gone.copied == frozenset()
     _same(_apply(gone, _op("undo", seq=3), context=context).state, included)
 
 

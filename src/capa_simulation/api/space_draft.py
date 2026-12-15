@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from capa_simulation.api.space_editor import SpaceContext
     from capa_simulation.equipment_scenario_activation import EquipmentSession
     from capa_simulation.persistence.equipment_repository import EquipmentSnapshot
+    from capa_simulation.services.equipment_grid import CopiedDowntime
     from capa_simulation.services.fab_layout import FabLayoutMark
     from capa_simulation.services.floor_layout_mark import FloorLayoutMark
     from capa_simulation.services.floor_layout_profile import FloorKey
@@ -158,6 +159,8 @@ class SpaceDraft:
     # 잇는다). 공식에도 일정이 없는 호기는 세 표가 그대로라 이 목록이 유일한 고침이다. 저장 요청이
     # 싣는다.
     included: frozenset[str] = frozenset()
+    # 그때 끼운 공식 비가동(`equipment_grid.GridState.copied`) — `included` 와 늘 함께 다닌다.
+    copied: frozenset[CopiedDowntime] = frozenset()
 
     # ------------------------------------------------------------------ 읽기
     def pending_renames(self) -> PendingRenames:
@@ -598,6 +601,7 @@ def _cleared(held: SpaceDraft, *, fab: FabPending | None) -> SpaceDraft:
         master_count=None,
         sheet_cells=frozenset(),
         included=frozenset(),
+        copied=frozenset(),
     )
 
 

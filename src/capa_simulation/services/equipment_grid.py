@@ -2080,6 +2080,12 @@ def new_unit_data(
 # ------------------------------------------------------------------ 되돌리기
 
 
+# 「이 시나리오에 넣기」 가 끼운 공식 비가동 한 줄 — (저장본 설비명, 유형, 시작일 `YYYY-MM-DD`).
+CopiedDowntime = tuple[str, str, str]
+# 「이 시나리오에 넣기」 기록 한 벌 — 넣은 호기와 끼운 비가동(`GridState.included` · `copied`).
+Inclusion = tuple[frozenset[str], frozenset[CopiedDowntime]]
+
+
 @dataclass(frozen=True)
 class UndoStep:
     """한 조작의 역 patch. 칸은 (편집본 줄 자리, 칸, 옛 값)이고 조작 **뒤** 자리다.
@@ -2093,7 +2099,7 @@ class UndoStep:
       (지운 새 호기). 되돌리면 그 자리에 다시 넣는다. 불러온 목록은 화면 조작(불러오기·빼기)으로도
       바뀌므로 사진으로 되돌리지 않는다.
     - `loaded`·`frames` — 통째 단계의 옛 불러온 목록·세 표(사진 그대로 되돌린다).
-    - `included` — 조작 앞의 「이 시나리오에 넣기」 호기(바뀌었을 때만).
+    - `included` — 조작 앞의 「이 시나리오에 넣기」 기록(바뀌었을 때만 — `Inclusion`).
     """
 
     label: str
@@ -2110,7 +2116,7 @@ class UndoStep:
     unloaded: tuple[tuple[int, str], ...] = ()
     loaded: tuple[str, ...] | None = None
     frames: Frames | None = None
-    included: frozenset[str] | None = None
+    included: Inclusion | None = None
 
 
 def undo_to_state(steps: Sequence[UndoStep]) -> tuple[dict[str, Any], ...]:
@@ -2224,6 +2230,8 @@ class GridState:
     # 「이 시나리오에 넣기」 로 넣은 저장본 설비명 — 공식에도 일정이 없으면 칸이 하나도 바뀌지 않아
     # 표만 보고는 넣었는지 알 수 없다. 저장 요청(`include_units`)이 이 목록을 싣는다.
     included: frozenset[str] = frozenset()
+    # 그때 끼운 공식 비가동 — 사람이 적은 줄과 가린다. 호기 통째 되돌리기가 이 줄만 걷는다.
+    copied: frozenset[CopiedDowntime] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -2320,17 +2328,18 @@ class _Work:
     draft_seq: int = 0
     inserted: list[str] = field(default_factory=list)
     included: frozenset[str] = frozenset()
+    copied: frozenset[CopiedDowntime] = frozenset()
     included_changed: bool = False
 
     def index(self) -> GridIndex:
         return grid_index(self.master, self.saved[1], self.renames.units)
 
-    def include(self, names: frozenset[str]) -> frozenset[str] | None:
-        """넣을 호기 목록을 갈고 앞 목록을 돌려준다(그대로면 None — 역 patch 재료)."""
-        before = self.included
-        if names == before:
+    def include(self, after: Inclusion) -> Inclusion | None:
+        """넣기 기록을 갈고 앞 기록을 돌려준다(그대로면 None — 역 patch 재료)."""
+        before = (self.included, self.copied)
+        if after == before:
             return None
-        self.included = names
+        self.included, self.copied = after
         self.included_changed = True
         return before
 
@@ -2350,7 +2359,7 @@ class _Patch:
     renames: PendingRenames | None = None
     moved: dict[str, str] = field(default_factory=dict)
     cells: int = 0
-    included: frozenset[str] | None = None
+    included: Inclusion | None = None
     downtime_added: tuple[int, ...] = ()
     downtime_removed: pd.DataFrame | None = None
 
@@ -2752,8 +2761,12 @@ def _delete(work: _Work, ids: Sequence[str]) -> UndoStep | None:
             overlay_before[key] = work.overlay.pop(key)
             work.overlay_changed = True
     renames_before = work.renames
+    gone_names = {index.saved_name(row_id) or "" for row_id in removed_ids}
     included_before = work.include(
-        work.included - {index.saved_name(row_id) or "" for row_id in removed_ids}
+        (
+            work.included - gone_names,
+            frozenset(line for line in work.copied if line[0] not in gone_names),
+        )
     )
     remaining = {now: origin for now, origin in work.renames.units.items() if now not in names}
     if remaining != dict(work.renames.units):
@@ -2875,12 +2888,13 @@ def _restore(work: _Work, ids: Sequence[str]) -> UndoStep | None:
 
 @dataclass
 class _Reverted:
-    """칸·호기 되돌리기 한 번의 셈 — 되돌린 칸·모듈 잠금으로 남긴 칸·같이 되돌린 형제 칸, 행을
-    넣고 뺀 단계."""
+    """칸·호기 되돌리기 한 번의 셈 — 되돌린 칸·모듈 잠금으로 남긴 칸·같이 되돌린 형제 칸·넣은 호기를
+    빼며 남긴 비가동, 행을 넣고 뺀 단계."""
 
     cells: int = 0
     kept: int = 0
     together: int = 0
+    downtime_left: int = 0
     step: UndoStep | None = None
     restored: bool = False
     dropped: bool = False
@@ -2912,11 +2926,13 @@ def _revert(work: _Work, patch: _Patch, row_id: str, column: str | None) -> _Rev
         else [c for c in EQUIPMENT_COLUMNS if c != EQUIPMENT_ID_COLUMN]
     )
     position = index.live[row_id]
+    result = _Reverted()
     if column is None:
-        _leave_scenario(work, patch, index.saved_name(row_id) or "", _unit_name(work, position))
+        result.downtime_left = _leave_scenario(
+            work, patch, index.saved_name(row_id) or "", _unit_name(work, position)
+        )
     modules = _module_flags(work.master)
     siblings = _revert_siblings(work, index, position, saved_row, whole=column is None)
-    result = _Reverted()
     for name in columns:
         if name == EQUIPMENT_ID_COLUMN or name not in work.master.columns:
             continue
@@ -2953,23 +2969,31 @@ def _downtime_marks(rows: Iterable[Mapping[Any, Any]]) -> set[tuple[str, str]]:
     return {(cell_text(row.get("비가동유형")), cell_text(row.get("시작일"))) for row in rows}
 
 
-def _leave_scenario(work: _Work, patch: _Patch, saved_name: str, name: str) -> None:
-    """호기 통째 되돌리기가 「이 시나리오에 넣기」 도 되돌린다 — 넣을 목록에서 빼고, 넣을 때 복사한
-    공식 비가동 줄을 걷는다(남으면 비가동이 그 호기를 다시 이 시나리오에 끌어 온다). 이름을
-    되돌리기 앞에 부른다(비가동 줄은 지금 이름을 든다)."""
-    patch.included = work.include(work.included - {saved_name})
-    if patch.included is None:
-        return
-    copied = _downtime_marks(work.context.include_downtime.get(saved_name, ()))
+def _leave_scenario(work: _Work, patch: _Patch, saved_name: str, name: str) -> int:
+    """호기 통째 되돌리기가 「이 시나리오에 넣기」 도 되돌린다 — 넣을 목록에서 빼고, 넣을 때 끼운
+    비가동 줄(`GridState.copied`)만 걷는다(남으면 비가동이 그 호기를 다시 이 시나리오에 끌어 온다).
+    사람이 적은 줄과 시작일 · 유형을 고친 줄은 남기고 그 수를 돌려준다. 이름을 되돌리기 앞에
+    부른다(비가동 줄은 지금 이름을 든다)."""
+    if saved_name not in work.included:
+        return 0
     owned = _downtime_mask(work.downtime, {name})
-    flags = [
-        mine and bool(_downtime_marks([row]) & copied)
-        for mine, row in zip(owned, work.downtime.to_dict(orient="records"), strict=True)
+    marks = [
+        (saved_name, cell_text(row.get("비가동유형")), cell_text(row.get("시작일")))
+        for row in work.downtime.to_dict(orient="records")
     ]
+    flags = [mine and mark in work.copied for mine, mark in zip(owned, marks, strict=True)]
+    left = sum(owned) - sum(flags)
+    taken = {mark for mark, flag in zip(marks, flags, strict=True) if flag}
+    # 고쳐서 남은 줄은 여전히 공식에서 온 것이다 — 그 기록은 남긴다.
+    still = frozenset(
+        line for line in work.copied if line[0] != saved_name or (left and line not in taken)
+    )
+    patch.included = work.include((work.included - {saved_name}, still))
     if any(flags):
         patch.downtime_removed = work.downtime.loc[flags].copy()
         work.downtime = work.downtime.loc[[not flag for flag in flags]].reset_index(drop=True)
         work.changed[2] = True
+    return left
 
 
 def _revert_siblings(
@@ -3049,7 +3073,7 @@ def _apply_inverse(work: _Work, step: UndoStep) -> None:
             work.renames_changed = True
         if step.loaded is not None:
             work.loaded = list(step.loaded)
-        work.include(step.included or frozenset())
+        work.include(step.included or (frozenset(), frozenset()))
         return
     for position, column, old in step.master:
         if position < len(work.master) and column in work.master.columns:
@@ -3312,6 +3336,11 @@ def _restore_op(work: _Work, op: Mapping[str, Any]) -> UndoStep | None:
     return step
 
 
+# 「이 시나리오에 넣기」 로 넣은 호기를 되돌릴 때 사람이 적거나 고친 비가동 — 남으면 저장 때 그
+# 호기가 다시 든다.
+REVERT_DOWNTIME_LEFT: Final = "비가동 {count:,}건은 그대로 둡니다 — 저장하면 이 시나리오에 듭니다"
+
+
 def _revert_op(work: _Work, op: Mapping[str, Any]) -> UndoStep | None:
     row_id, column = op.get("id"), op.get("col")
     if not isinstance(row_id, str) or (column is not None and not isinstance(column, str)):
@@ -3340,6 +3369,9 @@ def _revert_op(work: _Work, op: Mapping[str, Any]) -> UndoStep | None:
     if result.kept:
         kept = f"{MODULE_LOCK_REASON} — {result.kept:,}칸은 그대로 둡니다"
         text = f"{text} · {kept}" if text else kept
+    if result.downtime_left:
+        left = REVERT_DOWNTIME_LEFT.format(count=result.downtime_left)
+        text = f"{text} · {left}" if text else left
     if text:
         work.say(text)
     return patch.step("되돌림")
@@ -3436,6 +3468,7 @@ def _include_op(work: _Work, op: Mapping[str, Any]) -> UndoStep | None:
         return None
     patch = _Patch()
     rows: list[dict[str, Any]] = []
+    copied: set[CopiedDowntime] = set()
     held = work.downtime.to_dict(orient="records")
     counted = 0
     for saved_name, position in targets.items():
@@ -3449,11 +3482,11 @@ def _include_op(work: _Work, op: Mapping[str, Any]) -> UndoStep | None:
         present = _downtime_marks(
             row for row in held if cell_text(row.get(EQUIPMENT_ID_COLUMN)) == name
         )
-        rows.extend(
-            {**row, EQUIPMENT_ID_COLUMN: name}
-            for row in context.include_downtime.get(saved_name, ())
-            if not _downtime_marks([row]) & present
-        )
+        for row in context.include_downtime.get(saved_name, ()):
+            mark = (cell_text(row.get("비가동유형")), cell_text(row.get("시작일")))
+            if mark not in present:
+                rows.append({**row, EQUIPMENT_ID_COLUMN: name})
+                copied.add((saved_name, *mark))
         counted += int(_counted_without_dates(work, position))
     if rows:
         start = len(work.downtime)
@@ -3462,7 +3495,7 @@ def _include_op(work: _Work, op: Mapping[str, Any]) -> UndoStep | None:
         work.downtime = _insert_row(work.downtime, start, piece)
         patch.downtime_added = tuple(range(start, start + len(piece)))
         work.changed[2] = True
-    patch.included = work.include(work.included | set(targets))
+    patch.included = work.include((work.included | set(targets), work.copied | copied))
     blank = sum(1 for name in targets if name not in context.include_cells)
     if blank == len(targets):
         text = INCLUDED_BLANK_TOAST.format(count=len(targets))
@@ -3670,6 +3703,7 @@ def apply_ops(
         context=context,
         draft_seq=state.draft_seq,
         included=state.included,
+        copied=state.copied,
     )
     for op in ops:
         if op.get("base") != context.base:
@@ -3707,6 +3741,7 @@ def apply_ops(
         undo=tuple(work.undo),
         loaded=tuple(work.loaded),
         included=work.included,
+        copied=work.copied,
     )
     return GridApplied(
         state=new_state,
@@ -3733,5 +3768,5 @@ def whole_step(label: str, state: GridState) -> UndoStep:
         overlay=tuple((key, text) for key, text in state.overlay.items()),
         renames=state.renames,
         loaded=state.loaded,
-        included=state.included,
+        included=(state.included, state.copied),
     )

@@ -274,6 +274,7 @@ class EquipmentDraft:
             loaded=self.loaded,
             draft_seq=self.draft_seq,
             included=held.included,
+            copied=held.copied,
         )
 
     @state.setter
@@ -296,7 +297,7 @@ class EquipmentDraft:
             or held.pending_renames() != value.renames
             or dict(held.overlay) != dict(value.overlay)
             or not _same_steps(held.undo, value.undo)
-            or held.included != value.included
+            or (held.included, held.copied) != (value.included, value.copied)
         )
         if any(new is not old for old, new in zip(held.frames, value.frames, strict=True)):
             # 표가 그대로인 쓰기(행 불러오기 등)는 표 묶음을 새로 짓지 않는다 — 편집본 수명 표지
@@ -305,7 +306,7 @@ class EquipmentDraft:
         held.renames = renames
         held.overlay = dict(value.overlay)
         held.undo = tuple(value.undo)
-        held.included = frozenset(value.included)
+        held.included, held.copied = frozenset(value.included), frozenset(value.copied)
         self.loaded = tuple(value.loaded)
         if changed:
             held.bump()
