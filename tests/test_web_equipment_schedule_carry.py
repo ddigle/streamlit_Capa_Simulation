@@ -323,6 +323,7 @@ def test_the_cell_typed_right_after_their_save_is_kept_too(world: Any) -> None: 
     assert set(answer) == {REOPENED_ANSWER}, sorted(answer)
     reopened = answer[REOPENED_ANSWER]
     assert "일정 편집 1건은 다시 얹었습니다" in reopened["noticeShort"]
+    assert reopened["result"]["text"].endswith("방금 고친 칸도 얹었습니다"), reopened["result"]
     assert reopened["summary"]["total"] == 2, reopened["summary"]
     assert _day("EQ-02", "Qual일정") == "2026-09-02"
 
@@ -402,6 +403,7 @@ def test_a_unit_spread_from_another_scenario_moves_the_pair_and_keeps_the_edits(
         "얹었습니다"
     )
     assert reopened["marks"]["stale"] is None and reopened["summary"]["total"] == 2
+    assert reopened["result"]["text"].endswith("방금 고친 칸도 얹었습니다"), reopened["result"]
     assert _held().frames[1]["설비명"].tolist() == ["EQ-01", "EQ-02", "EQ-03"]
 
     saved = _save(app, str(reopened["draft_id"]), new)

@@ -190,3 +190,42 @@ def test_a_press_over_a_removed_unit_still_lands_on_the_others(world: Any, kind:
     assert reopened["result"]["text"].endswith(
         "칸 바뀜 · 공통 대장에서 빠진 호기 1대(EQ-01)에 방금 고친 것은 버렸습니다"
     ), reopened["result"]
+
+
+# ---------------------------------------------------------------- 그 누름이 남았다는 말
+@pytest.mark.parametrize("edited", [False, True])
+def test_the_cell_laid_by_the_press_is_told_next_to_the_carried_count(
+    world: Any,  # noqa: F811
+    edited: bool,
+) -> None:
+    """알림의 수는 고치던 편집만 센다 — 방금 친 칸도 얹었으면 결과 글이 그것을 말해, 화면의 「저장
+    전 변경」 수가 하나 더 많은 까닭이 보인다."""
+    app, repository = world
+    draft_id = str(_open(app, None)["draft_id"])
+    if edited:
+        _ops(app, draft_id, None, _cell("EQ-01", "Qual일정", "2026-09-01"))
+    _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    press = _cell("EQ-02", "Qual일정", "2026-09-02")
+    reopened = _ops(app, draft_id, None, press)[REOPENED_ANSWER]
+    assert reopened["summary"]["total"] == 1 + edited, reopened["summary"]
+    assert reopened["result"]["kind"] == "success"
+    if edited:
+        assert "일정 편집 1건은 다시 얹었습니다" in reopened["noticeShort"]
+        assert reopened["result"]["text"].endswith("방금 고친 칸도 얹었습니다")
+    else:
+        assert not reopened["notice"]
+        assert reopened["result"]["text"] == (
+            "다른 사용자가 공통 대장 r2를 저장해 최신 저장본으로 다시 열었습니다 · 방금 고친 칸도 "
+            "얹었습니다"
+        )
+
+
+def test_a_press_that_changed_nothing_is_not_told_as_laid(world: Any) -> None:  # noqa: F811
+    """저장본과 같은 값을 친 누름은 얹은 것이 없다 — 다시 열었다는 안내만 선다."""
+    app, repository = world
+    draft_id = str(_open(app, None)["draft_id"])
+    _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    press = _cell("EQ-02", "Qual일정", cell_text(_saved("EQ-02", "Qual일정")))
+    reopened = _ops(app, draft_id, None, press)[REOPENED_ANSWER]
+    assert reopened["summary"]["pending"] == 0
+    assert reopened["result"]["text"].endswith("최신 저장본으로 다시 열었습니다")

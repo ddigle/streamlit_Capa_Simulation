@@ -158,7 +158,9 @@ UNREADABLE: Final = "unreadable"
 GRID_UNDO_CLEARED: Final = (
     "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다"
 )
-# 남의 저장을 처음 알아챈 일정 누름 가운데 그 사이 남이 지운 호기의 몫(다시 연 표의 결과 글).
+# 남의 저장을 처음 알아챈 일정 누름의 결과 글 — 친 칸도 다시 연 표에 얹었다(EQ-05 의 수는 고치던
+# 편집만 센다) · 그 가운데 남이 지운 호기의 몫은 버렸다.
+LATE_LAID: Final = "방금 고친 칸도 얹었습니다"
 LATE_GONE: Final = "공통 대장에서 빠진 호기 {count:,}대({names})에 방금 고친 것은 버렸습니다"
 # 「최신 rN 불러오기(변경 버림)」 단추 풍선 — 지금 `render_load_latest_button` 의 help 글.
 LOAD_LATEST_HELP: Final = (
@@ -1457,10 +1459,11 @@ def _with_late_edits(
         done = apply(again, [op for op in late if op is not None])
         if REOPENED_ANSWER in done:
             return done
-        # 그 누름의 결과 글(막힌 칸 · 붙여넣은 수 · 버린 호기)은 다시 연 안내 뒤에 잇는다.
+        # 그 누름의 결과 글(얹은 칸 · 막힌 칸 · 붙여넣은 수 · 버린 호기)은 다시 연 안내 뒤에 잇는다.
         result = reopened.get("result")
         gone = _gone_words(item, ops, rows)
-        said = [text for text in (done["toast"], gone) if text]
+        laid = done["toast"] or (LATE_LAID if done["toastKind"] == "success" else "")
+        said = [text for text in (laid, gone) if text]
         if said:
             result = {
                 "kind": "warning" if gone else done["toastKind"],
