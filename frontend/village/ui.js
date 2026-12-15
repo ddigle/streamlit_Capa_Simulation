@@ -219,8 +219,10 @@ UI.init = () => {
   $('#bStow').onclick = () => stow();
   $('#bTurn').onclick = () => { if (S.deco.hold) S.deco.hold.r ^= 1; };
   const inp = $('#sayIn');
+  // 말 칸의 Esc 는 말 칸에서 빠지는 데만 쓴다 — 창 처리기까지 오르면 초점이 캔버스로 옮겨진 뒤라 들고 있던 가구 · 꾸미기까지 닫는다(Esc 는 맨 위 하나만).
+  // 막음(preventDefault)은 바깥 틀이 이 Esc 를 바깥 판에 넘기지 않게 하는 표지다
   inp.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') { ev.preventDefault(); inp.blur(); cv.focus(); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); inp.blur(); cv.focus(); return; }
     if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229) return; sendSay();
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
