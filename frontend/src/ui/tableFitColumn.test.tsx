@@ -1,5 +1,5 @@
 // Purpose: 시험 — 줄이는 칸을 준 읽기 표(Static Capa 두 표 — 보드 답 NB-FIT-STATIC 다)는 칸보다 넓으면 그 칸만 줄여 표 칸 폭에 맞추고, 바닥까지 줄여도 넘치면 옆으로 밀며, 주지 않은 표는 지금 그대로 민다. 마지막 칸 머리 글이 칸보다 길어도 머리 단추 안에서 잘려 표 칸 가로 넘침을 만들지 않는다.
-import { cleanup, render } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TableBlock } from '../api/types.ts'
 import { DataTable } from './DataTable.tsx'
@@ -53,6 +53,7 @@ const px = (cols: number[], width: number) => cols.map((share) => Math.round((sh
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('읽기 표 — 줄이는 칸(fitColumn)', () => {
@@ -91,5 +92,71 @@ describe('읽기 표 — 줄이는 칸(fitColumn)', () => {
     const last = document.querySelectorAll('thead th')[SECOND_NAMES.length - 1]
     expect(last?.querySelector('.capa-th')?.textContent).toBe('확보까지 추가')
     expect(rule('.capa-th')).toMatchObject({ overflow: 'hidden', 'white-space': 'nowrap', width: '100%' })
+  })
+})
+
+describe('읽기 표 — 줄이는 칸 · 높이 상한 표(둘째 표 17줄 · 상한 560)', () => {
+  // 배치 흉내(막대 15px, 테두리 0 — jsdom 계산 꼴): 내용 높이 561(상한보다 1 김), 칸 바깥 폭 FULL. 세로 막대는 칸 폭을, 가로 막대(표가 칸보다
+  // 넓음)는 칸 높이를 15 씩 먹고 서로를 부른다 — 브라우저처럼 고정점까지 되풀이한다.
+  const BAR = 15
+  const CONTENT = 561
+  function lay(element: HTMLElement, full: number) {
+    const cap = Number.parseFloat(element.style.maxHeight || '0') || CONTENT
+    const table = element.querySelector<HTMLTableElement>('table')
+    const minWidth = Number.parseFloat(table?.style.minWidth || '0') || 0
+    let across = false
+    let down = false
+    for (let step = 0; step < 4; step += 1) {
+      const outer = Math.min(cap, CONTENT + (across ? BAR : 0))
+      down = CONTENT > outer - (across ? BAR : 0)
+      across = minWidth > full - (down ? BAR : 0)
+    }
+    const outer = Math.min(cap, CONTENT + (across ? BAR : 0))
+    const clientWidth = full - (down ? BAR : 0)
+    const clientHeight = outer - (across ? BAR : 0)
+    return { clientWidth, clientHeight, scrollWidth: Math.max(minWidth, clientWidth), scrollHeight: Math.max(CONTENT, clientHeight), offsetWidth: full, offsetHeight: outer }
+  }
+
+  function settle(full: number, screen: string): string[] {
+    const observers: Array<() => void> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe() {
+          observers.push(() => this.callback())
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    for (const name of ['clientWidth', 'clientHeight', 'scrollWidth', 'scrollHeight', 'offsetWidth', 'offsetHeight'] as const) {
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('capa-table-scroll') ? lay(this, full)[name] : 0
+      })
+    }
+    const rows = Array.from({ length: 17 }, (_, index) => SECOND_NAMES.map((name) => ({ value: `${name}${index}`, text: `${name}${index}` })))
+    const view = render(<DataTable screen={screen} name="t" table={{ ...SECOND, rows, height: 560 }} csv={null} fitColumn={FIT} />)
+    const box = view.container.querySelector<HTMLElement>('.capa-table-scroll')
+    const seen: string[] = []
+    for (let round = 0; round < 8; round += 1) {
+      act(() => observers.forEach((notify) => notify()))
+      if (!box) break
+      const now = lay(box, full)
+      seen.push(`${box.style.maxHeight} ${view.container.querySelector('table')?.style.minWidth} ${now.clientWidth}/${now.scrollWidth}`)
+    }
+    return seen
+  }
+
+  it('1280 차례 펼침(칸 775 · 세로 막대 서면 760)은 상한을 561 로 늘린 채 막대 없이 멈춘다 — 칸 폭이 바뀌어도 늘림을 놓았다 받는 것을 되풀이하지 않는다', () => {
+    const seen = settle(775, 'fit_g')
+    expect(seen.at(-1)).toBe('561px 775px 775/775')
+    expect(new Set(seen.slice(-4)).size).toBe(1)
+  })
+
+  it('1230 차례 펼침(칸 725)도 공정 칸을 줄인 표 725 · 상한 561 에서 막대 없이 멈춘다', () => {
+    const seen = settle(725, 'fit_h')
+    expect(seen.at(-1)).toBe('561px 725px 725/725')
+    expect(new Set(seen.slice(-4)).size).toBe(1)
   })
 })

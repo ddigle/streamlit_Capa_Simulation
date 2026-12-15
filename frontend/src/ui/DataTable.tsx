@@ -618,7 +618,15 @@ export function DataTable(props: {
   useLayoutEffect(() => {
     const element = scroller.current
     if (!element || maxHeight === undefined || full || virtual) return
-    const over = element.scrollHeight - element.clientHeight
+    // 세로 막대가 칸을 좁혀서만 선 가로 막대(가로 넘침이 세로 막대 폭 안)는 상한을 늘려 세로 막대가 걷히면 함께 걷히므로 넘침에서 뺀다 —
+    // 빼면 칸 폭에 맞춘 표(fitColumn · 헛 가로 막대)가 칸 폭이 바뀔 때마다 늘림을 놓았다 다시 받는 것을 되풀이하지 않고(두 막대가
+    // 번갈아 섬), 늘린 상한에서 멈춘다. 막대 몫은 바깥 폭 − 안 폭 − 테두리(재지 못하면 0 — 지금 셈 그대로).
+    const style = getComputedStyle(element)
+    const edge = (a: string, b: string) => (Number.parseFloat(a) || 0) + (Number.parseFloat(b) || 0)
+    const barX = Math.max(0, element.offsetWidth - element.clientWidth - edge(style.borderLeftWidth, style.borderRightWidth))
+    const barY = Math.max(0, element.offsetHeight - element.clientHeight - edge(style.borderTopWidth, style.borderBottomWidth))
+    const induced = barX > 0 && barY > 0 && element.scrollWidth <= element.clientWidth + barX
+    const over = element.scrollHeight - element.clientHeight - (induced ? barY : 0)
     if (over > 0 && growPx + over <= SQUEEZE_PX) setGrow({ key: growKey, px: growPx + over })
   }, [maxHeight, full, virtual, growKey, growPx])
 
