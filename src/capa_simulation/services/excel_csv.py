@@ -46,6 +46,8 @@ _EXCEL_DATE_LIKE = re.compile(r"^\d{1,4}[-/.]\d{1,2}(?:[-/.]\d{1,4})?$")
 _EXCEL_LONG_DIGITS = re.compile(r"^\d{12,}$")
 # `1.10` 은 1.1 로, `3.0` 은 3 으로 줄어든다. 소수점이 있고 끝이 0 인 것만 해당한다.
 _EXCEL_TRAILING_ZERO = re.compile(r"^[+-]?\d+\.\d*0$")
+# `-.5` 는 -0.5 로 바뀐다(수라서 수식 꼴에는 들지 않는다).
+_EXCEL_NEGATIVE_POINT = re.compile(r"^-\.\d")
 _EXCEL_BOOLEAN = re.compile(r"^(?:TRUE|FALSE)$", re.IGNORECASE)
 # `-` 뒤가 그냥 수(`-5` · `-.5` · `-1e3` · 천 단위 쉼표 `-1,234` · 퍼센트 `-3.2%`)면 Excel 이 수로
 # 읽어 수식이 아니다 — 접두를 붙이면 수가 글이 된다. `-1+2` 처럼 수 뒤에 글이 더 있으면 수식이다.
@@ -102,6 +104,7 @@ def excel_text_guard_needed(value: str) -> bool:
             _EXCEL_DATE_LIKE,
             _EXCEL_LONG_DIGITS,
             _EXCEL_TRAILING_ZERO,
+            _EXCEL_NEGATIVE_POINT,
             _EXCEL_BOOLEAN,
             _DASHES,
         )
