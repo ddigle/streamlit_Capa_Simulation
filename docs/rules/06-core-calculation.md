@@ -902,17 +902,12 @@ HOME 표시 확보율 줄도 같은 함수(`home_display_rates`)를 쓴다.
   순위에 드는 확보율(보정 · 선행 B/O 뒤) 0 인 (달, 공정). 대수가 빈 과거 구간 줄 · 보정으로 0 이 아닌 줄은 들고, 모두 빠진
   달은 B/N 이 빈다. 공정별 화면은 0% 그대로다.
 - **선행 B/O 는 B/N 순위만 바꿀 수 있고 Capa 는 바꾸지 않는다.** `변동률 = 기존 계획 ÷ 선행 반영 계획` 으로
-  Wafer 는 나누고 확보율은 라인 그룹(`0041`)이 FRONT 인 공정에만 곱한다 — 이 공정 확보율로 B/N 을 고르고 B/N Top 5 ·
-  상세 B/N · 주요공정 · 공정 Capa 상세 HOME 표시 줄도 이 값이다(FRONT 밖 공정은 선행 전 확보율). Capa 는 공정마다
-  `기존 계획 × 선행 전 확보율`(`dashboard._capacity_rate`)이라 B/N 이 바뀐 달만 B/N Capa(막대 높이)가 바뀐다.
-  **월 LOB 확보율은 그 달 B/N 의 Capa ÷ 선행 반영 계획이다**(`dashboard.lob_bottleneck_rates`, 2026-12-15 보드 NA-RULE
-  메모 답 — 10억Gb 에서 100% 인 막대는 계획이 20억Gb 가 되면 같은 높이에 50%): 생산계획 LOB 막대 글 · 판정 색 · 풍선 ·
-  과부족 보기 · 증감 글 · HOME 요약 엑셀 · 입장 Summary 가 이 값이라 `Wafer 계획 × 확보율 = Wafer Capa` 로 검산된다. FRONT
-  밖 공정이 B/N 인 달은 `선행 전 확보율 × 변동률`, FRONT 공정이 B/N 인 달과 선행을 끈 화면은 순위 확보율 그대로다. 선행 전
-  B/N(막대 증감)은 선행 전 확보율로 매긴다. 계획 세부수량에는 걸지 않아 둘의 합이 어긋나는 것이 맞다. 변동률은 화면
-  계획(EDP 를 뺀 화면이면 뺀 계획) 기준이고, 선행을 넣은 달 중 선행 반영 계획이 0 이하인 달만 미적용으로 두고
-  알린다(부하량 0 인 달도 넣지 않았으면 알리지 않는다). `선행 입고` 는 계산을 바꾸지 않고 값 옆에 적기만 한다.
-  변동률 표에 없는 달(과거 구간 달 등)은 변동률 1 이다.
+  Wafer 는 나누고 확보율은 라인 그룹(`0041`)이 FRONT 인 공정에만 곱해 B/N 을 고른다. Capa 는 공정마다 `기존 계획 ×
+  선행 전 확보율`이라 B/N 이 바뀐 달만 막대 높이가 바뀌고, 월 LOB 확보율(막대 글 · 판정)은 `B/N Capa ÷ 선행 반영
+  계획`(`lob_bottleneck_rates`)이다. 선행 전 B/N(막대 증감)은 선행 전 확보율로 매긴다. 계획 세부수량에는 걸지
+  않아 둘의 합이 어긋나는 것이 맞다. 변동률은 화면 계획(EDP 를 뺐으면 뺀 계획) 기준이고, 선행 반영 계획이 0 이하인
+  입력 달만 미적용으로 알린다. `선행 입고` 는 계산에 들지 않는 표시다. 변동률 표에 없는 달(과거 구간 달 등)은
+  변동률 1 이다.
 - 과거 구간(Past Data) 달에는 EDP 제외와 비교 GAP 이 걸리지 않는다 — 입력값 하나뿐이라 뗄 EDP 도 비교할 계획도
   없다. 확보율 보정과 선행 B/O 는 계산 구간 달처럼 걸린다 — 보정은 과거 확보율 행을 합친(`merge_past_frame`) 뒤이고,
   Preference 의 입력 표 년월에도 과거 달이 든다(`tests/test_home_page.py`).
@@ -922,4 +917,4 @@ HOME 표시 확보율 줄도 같은 함수(`home_display_rates`)를 쓴다.
   과거 구간 병합·달 범위는 HOME 과 같은 함수(`official_summary` 의 순위·`apply_advance_to_*`, `plan_gap`,
   `SecurementThresholds.status`, `get_home_comparison_plan`, `past_data.merge_past_months`·`merge_past_frame`·
   `display_month_range`)로 낸다 — HOME 쪽 규칙을 바꾸면 Summary 도 함께 본다. 단 선행 B/O 를 켠 Summary 는 B/N 대수를
-  선행 반영 소요(`apply_advance_to_required` — 모든 공정의 소요 ÷ 변동률, 가용 ÷ 소요 = LOB 확보율)로 다시 센다(HOME 그대로).
+  선행 반영 소요로 다시 센다(HOME 그대로).

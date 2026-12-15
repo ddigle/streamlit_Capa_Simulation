@@ -985,8 +985,7 @@
   같은 순위 함수다. 달은 `summary_months`(빈 달도 칸), 기본 창은 `default_window_start`(지난달부터 — 데이터 밖이면 가장 가까운
   여섯 달), 과거 구간은 `merge_summary_past`(계산이 있는 달은 계산이 이긴다, 과거 확보율 행은 대수가 없어 부족 대수가 빈다).
   부족 대수는 B/N 공정이 그 달 실효 경고 기준까지 모자란 정수 대수다(6장 「경고 기준 필요대수」와 같은 식).
-  - 토글 값은 `build_advance_summary`(HOME 「선행 B/O」와 같은 차례 — B/N 확보율은 LOB 확보율
-    `lob_bottleneck_rates`)·`build_comparison_summary`(선행 전 − 비교)다.
+  - 토글 값은 `build_advance_summary`(HOME 「선행 B/O」와 같은 차례)·`build_comparison_summary`(선행 전 − 비교)다.
 - `src/capa_simulation/services/plan_gap.py` — 계획 증감 글자(선행 B/O 전후·비교 GAP)의 형식과 0 근처를 적지
   않는 규칙(`GAP_EPSILON`·`visible_gap`·`format_gap`)이다. HOME `home_lob_figures` 와 Summary 가 함께 쓴다.
   비교 계획을 현재 수율 · Chip 표로 환산하기 전에 계획 행의 CUSTOM 을 현재 표에 다시 짝짓는 순수 함수
@@ -1595,7 +1594,7 @@
   않는다(머리 칩 · 탭 표지의 짐작을 빈 목록으로 덮지 않게).
 - `src/capa_simulation/services/advance_load.py` — 선행 B/O 정규화와 월별 변동률(`기존 계획 ÷ 선행 반영 계획`).
   - FRONT 공정 확보율에만 곱해 B/N 이 바뀔 수 있고 곱하지 않은 몫(`Capa 변동률`)으로 Capa 는 그대로다. 반영
-    계획 0 이하 입력 달은 미적용. 입장 Summary 의 선행 반영 소요는 모든 공정의 소요 ÷ 변동률(가용 ÷ 소요 = LOB 확보율).
+    계획 0 이하 입력 달은 미적용.
 - `src/capa_simulation/services/advance_shipment.py` — 선행 입고 실적 정규화·편집 병합과 LOB 칸 글자
   (`advance_shipment_notes`). 계산에 들지 않는 표시값이다.
 - `src/capa_simulation/services/monthly_amount.py` — 월별 억Gb 한 칸 공용 프로필(선행 B/O·선행 입고 실적)의 정규화·보인
