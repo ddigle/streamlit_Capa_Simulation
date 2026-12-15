@@ -195,6 +195,21 @@ def test_a_role_changed_behind_the_screen_refuses_the_save(world: Any) -> None:
     assert _rows(repository, scenario_id) == ()
 
 
+def test_a_draft_of_another_scenario_is_not_saved(world: Any) -> None:
+    """화면이 보는 시나리오와 초안의 시나리오가 다르면 어느 쪽에도 쓰지 않는다."""
+    app, repository, _clock = world
+    scenario_id, eq = _assumption(repository)
+    draft = _typed(app, 4.0, eq)
+    official = f"{OPERATIONS}:{_latest(repository, OPERATIONS)[0]}"
+    before = [_latest(repository, item) for item in (scenario_id, OPERATIONS)]
+
+    for role in (False, True):
+        status, body = _save(app, draft, official, official=role)
+        assert (status, body["error"]) == (409, "stale"), body
+
+    assert [_latest(repository, item) for item in (scenario_id, OPERATIONS)] == before
+
+
 # ── 잠금 ─────────────────────────────────────────────────────────────────────────────
 
 

@@ -22,6 +22,7 @@ from pandas.testing import assert_frame_equal
 from test_equipment_layout_overlay_repository import _moved
 from test_equipment_scenario_repository import (
     OPERATIONS,
+    _add_unmergeable_trace,
     _clone,
     _migrated,
     _request,
@@ -35,6 +36,7 @@ from test_equipment_scenario_repository import (
 from capa_simulation.persistence import equipment_repository, equipment_scenario_store
 from capa_simulation.persistence.equipment_repository import (
     DuckDBEquipmentRepository,
+    EquipmentLegacyTraceError,
     EquipmentReleaseMoved,
     EquipmentRevisionConflict,
     EquipmentSnapshot,
@@ -222,6 +224,20 @@ def test_every_other_way_of_writing_a_revision_carries_the_value(tmp_path: Path)
     assert _rows(repository, scenario_id) == ((PROCESS, AUGUST, 4.0),)
 
 
+def test_cloning_an_older_revision_carries_the_value_of_that_revision(tmp_path: Path) -> None:
+    """「여기서 새 시나리오」 — 고른 리비전의 값이지 그 시나리오 최신의 값이 아니다."""
+    repository = _seeded(tmp_path)
+    older = _save(repository, OPERATIONS, 2.0).schedule
+    _save(repository, OPERATIONS, 5.0)
+
+    clone = repository.clone_equipment_scenario(
+        older.schedule_revision_id, name="r2 에서", created_by=None
+    )
+
+    assert _rows(repository, clone.equipment_scenario_id) == ((PROCESS, AUGUST, 2.0),)
+    assert clone.latest_manual_hash == older.manual_hash
+
+
 def test_publishing_a_cleaned_layout_keeps_the_value(tmp_path: Path) -> None:
     """공식과 같아진 배치 차이를 걷고 발행하는 길 — 새로 쓰는 정리 리비전도 값을 잇는다."""
     repository = _seeded(tmp_path)
@@ -373,6 +389,40 @@ def test_a_role_that_changed_since_the_screen_was_drawn_stops_the_save(tmp_path:
     with pytest.raises(ManualDowntimeRoleChanged, match="공식에서 내려왔습니다"):
         _save(repository, OPERATIONS, 2.0, expected_official=True)
     assert _rows(repository, clone.equipment_scenario_id) == ()
+
+
+def test_an_archived_scenario_cannot_take_a_value(tmp_path: Path) -> None:
+    repository = _seeded(tmp_path)
+    scenario_id = _clone(repository, "보관안").equipment_scenario_id
+    with duckdb.connect(str(repository.database_path)) as connection:
+        connection.execute(
+            "UPDATE equipment_ops.equipment_scenario SET status = 'ARCHIVED' "
+            "WHERE equipment_scenario_id = ?",
+            [scenario_id],
+        )
+
+    with pytest.raises(ValueError, match="「보관안」은 보관한 설비 시나리오라 저장"):
+        _save(repository, scenario_id, 2.0)
+
+    assert _rows(repository, scenario_id) == ()
+
+
+def test_a_legacy_trace_blocks_both_ways_of_saving_until_it_is_settled(tmp_path: Path) -> None:
+    """이관 경계 뒤에 옛 배포가 저장한 흔적이 있으면 설비 저장처럼 막는다 — 새 화면의 길과 공식 값만
+    보는 길 모두."""
+    repository = _seeded(tmp_path)
+    _add_unmergeable_trace(repository)
+    count = _scenario(repository, OPERATIONS).revision_count
+
+    with pytest.raises(EquipmentLegacyTraceError):
+        _save(repository, OPERATIONS, 2.0)
+    with pytest.raises(EquipmentLegacyTraceError):
+        repository.save_manual_downtime(
+            {(PROCESS, AUGUST): 2.0}, processes=[PROCESS], months=[AUGUST], expected_version=None
+        )
+
+    assert _scenario(repository, OPERATIONS).revision_count == count
+    assert _rows(repository, OPERATIONS) == ()
 
 
 def test_a_scenario_without_a_saved_schedule_cannot_take_a_value(tmp_path: Path) -> None:
