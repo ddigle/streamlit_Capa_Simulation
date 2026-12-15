@@ -123,6 +123,9 @@ async function mount() {
   return shown
 }
 
+/** 이 화면이 든 카드 「공정 필터」 값(고른 공정). */
+const pickCard = (...processes: string[]) =>
+  act(() => screenValues.getState().set(screenValueKey(SCREEN, 'conditions'), { revision: 'r1', values: { ...EMPTY_CONDITIONS, processes } }))
 const params = (url: string) => new URL(url, 'http://x').searchParams
 const pressField = () => {
   const field = document.createElement('button')
@@ -182,6 +185,36 @@ describe('표준 목표 — 공용 공정은 주차 표 · CSV 만 좁힌다', (
     expect(sharedProcessStore.getState()).toMatchObject({ values: ['DA', 'PMC'], origin: '표준 목표' })
     await waitFor(() => expect(params(asked.at(-1) ?? '').getAll('process')).toEqual(['DA', 'PMC']))
     expect(params(asked.at(-1) ?? '').has('processes')).toBe(false)
+  })
+})
+
+describe('판의 공정을 모두 켠 「적용」', () => {
+  const turnAllOn = (shown: Awaited<ReturnType<typeof mount>>) => {
+    act(() => pressField())
+    for (const tile of shown.getAllByRole('option')) if (tile.getAttribute('aria-selected') !== 'true') fireEvent.click(tile)
+    fireEvent.click(shown.getByRole('button', { name: /적용/ }))
+  }
+
+  it('카드가 일부만 골랐으면 켠 공정을 그대로 보낸다 — 카드 밖 공정도 남는다', async () => {
+    pickCard('DA', 'Mold')
+    act(() => sharedProcessStore.getState().set(['Mold', 'Saw'], 'HOME'))
+    const shown = await mount()
+    turnAllOn(shown)
+    expect(sharedProcessStore.getState()).toMatchObject({ values: ['DA', 'Mold', 'Saw'], origin: '표준 목표' })
+  })
+
+  it('고른 공용 공정이 없을 때도 「적용」 이 잠기지 않고 켠 공정을 보낸다', async () => {
+    pickCard('DA', 'Mold')
+    const shown = await mount()
+    turnAllOn(shown)
+    expect(sharedProcessStore.getState()).toMatchObject({ values: ['DA', 'Mold'], origin: '표준 목표' })
+  })
+
+  it('카드가 전체면 모두 켬은 「전체」 다 — 이 화면 몫을 지운다', async () => {
+    act(() => sharedProcessStore.getState().set(['Mold'], 'HOME'))
+    const shown = await mount()
+    turnAllOn(shown)
+    expect(sharedProcessStore.getState().values).toEqual([])
   })
 })
 

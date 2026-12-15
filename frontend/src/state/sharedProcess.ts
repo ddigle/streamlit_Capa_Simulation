@@ -61,6 +61,7 @@ export type SharedProcessState = {
     options: readonly string[],
     screen: string,
     labels?: Readonly<Record<string, string>>,
+    whole?: readonly string[],
   ) => void
   /** 고른 값을 그대로 둔다(기준 정보 판의 「적용」). */
   set: (values: readonly string[], origin: string, labels?: Readonly<Record<string, string>>) => void
@@ -75,11 +76,17 @@ export type SharedProcessState = {
   pickSingle: (screen: string, process: string, labels?: Readonly<Record<string, string>>) => void
 }
 
-/** 지금 shared_process.apply_from_screen 과 같은 규칙. */
-export function nextValues(values: readonly string[], chosen: readonly string[], options: readonly string[]): string[] {
+/** 지금 shared_process.apply_from_screen 과 같은 규칙. `whole` 은 이 화면의 전체 공정이다(주지 않으면 판 선택지) — 판이 그 일부만 보이는
+ *  화면(표준 목표 — 카드 「공정 필터」 가 고른 공정)에서 보이는 공정을 모두 켠 것은 「전체」 가 아니라 그 공정을 고른 것이다. */
+export function nextValues(
+  values: readonly string[],
+  chosen: readonly string[],
+  options: readonly string[],
+  whole: readonly string[] = options,
+): string[] {
   const allowed = new Set(options)
   let picked = chosen.filter((value) => allowed.has(value))
-  if (allowed.size > 0 && [...allowed].every((value) => picked.includes(value))) picked = []
+  if (whole.length > 0 && whole.every((value) => picked.includes(value))) picked = []
   const missing = values.filter((value) => !allowed.has(value))
   return [...new Set([...picked, ...missing])]
 }
@@ -191,7 +198,7 @@ export const sharedProcessStore = createStore<SharedProcessState>()((set, get) =
     drawn: {},
     seen: {},
     followed: {},
-    applyFromScreen: (chosen, options, screen, labels) => publish(nextValues(get().values, chosen, options), screen, labels),
+    applyFromScreen: (chosen, options, screen, labels, whole) => publish(nextValues(get().values, chosen, options, whole), screen, labels),
     set: (next, origin, labels) => publish(next, origin, labels),
     clear: () => publish([], ''),
     publishFromHome: (included, options, labels) => {

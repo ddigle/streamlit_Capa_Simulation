@@ -260,7 +260,7 @@ export default function StandardTarget() {
           </div>
         </SidebarCard>
       ) : null}
-      <SharedProcessPicker process={shown?.process} />
+      <SharedProcessPicker process={shown?.process} whole={(shown?.filter?.options ?? []).map((option) => option.value)} />
       {view.isError ? (
         <div className="capa-data-error" role="alert">
           {(view.error instanceof ApiError ? view.error.detail : null) ?? SHELL_TEXT.failed}
