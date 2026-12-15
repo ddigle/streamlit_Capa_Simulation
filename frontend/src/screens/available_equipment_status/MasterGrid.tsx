@@ -23,7 +23,7 @@ import {
 import { holdOrder } from '../../grid/core/equip/hold.ts'
 import { nextSort, sortOrder, type ColSort } from '../../grid/core/equip/sort.ts'
 import { appStore } from '../../state/app.ts'
-import { stripPasted } from '../../text/excelCsv.ts'
+import { pasteWholeCell, stripPasted } from '../../text/excelCsv.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { useFitHeight } from '../../ui/fitHeight.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -830,6 +830,7 @@ export function MasterGrid(props: {
                                 placeholder={column.kind === 'date' ? DATE_PLACEHOLDER : ''}
                                 defaultValue={row.values[col]}
                                 onBlur={(event) => commit(row, col, event.currentTarget.value)}
+                                onPaste={pasteWholeCell}
                                 onKeyDown={(event) => {
                                   if (event.key === 'Enter') {
                                     closeByKey()

@@ -46,7 +46,7 @@ import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyActi
 import { glideAutoWidth, growWidths, useFontsReady } from './glideWidth.ts'
 import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
 import { shortRowName } from './rowName.ts'
-import { stripPasted } from '../../text/excelCsv.ts'
+import { pasteWholeCell, stripPasted } from '../../text/excelCsv.ts'
 import { ContextMenu } from '../../ui/ContextMenu.tsx'
 import { useFitHeight } from '../../ui/fitHeight.ts'
 import { pageHeadCover, revealBand, usePageHead } from '../../ui/pageHead.ts'
@@ -1633,7 +1633,10 @@ export function EditGrid(props: EditGridProps) {
 
   const onPaste = useCallback(
     (event: ReactClipboardEvent<HTMLTextAreaElement>) => {
-      if (editingRef.current) return
+      if (editingRef.current) {
+        pasteWholeCell(event)
+        return
+      }
       event.preventDefault()
       // 끝 줄을 고른 동안은 붙이지 않는다(가려진 마지막 줄로 번지지 않게).
       if (onAppendRef.current) return

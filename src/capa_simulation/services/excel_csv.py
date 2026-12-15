@@ -17,16 +17,23 @@ Excel 은 CSV 를 열 때 칸 글을 **글자로 읽지 않고 해석한다.** �
 벗기기는 「`'` 가 1개 이상 이어진 뒤 수식 꼴」 인 글에서 `'` 하나만 뗀다 — 원래 `'=x` 였던 글은
 `''=x` 로 나가 `'=x` 로 돌아온다. `="…"` 껍데기는 `=` 로 시작하는 글 통째라, 원래 그 꼴이던 글은
 `'` 를 달고 나가 껍데기로 읽히지 않는다. 그래서 벗기기(`strip_excel_text_guard`)는 어느 꼴이든
-**한 겹만** 벗기고, 되올리는 입구마다 **한 번만** 부른다 — 붙여넣기 칸은
-`clipboard_table.parse_clipboard_table`, 파일은 그 입구(설비 CSV · 표시순서 CSV · 부대공정 판)가
-`restore_csv_frame` · `strip_excel_text_guard` 로, 새 화면 표에 바로 붙이기는 화면의
-쌍둥이(`stripPasted`)가 벗긴다. 두 번 벗기면 `''=x` 가 `=x` 로 바뀐다.
+**한 겹만** 벗기고, 되올리는 입구마다 **한 번만** 부른다 — 두 번 벗기면 `''=x` 가 `=x` 로 바뀐다.
+
+- 붙여넣기 칸 — `clipboard_table.parse_clipboard_table` 한 곳.
+- 파일 — 그 입구(설비 CSV `_read_csv_frame` · 표시순서 CSV · 부대공정 판 `_clean`).
+- 새 화면 표에 바로 붙이기 — 화면의 쌍둥이가 여러 칸은 `stripPasted`, 열린 칸 편집 입력의 한 칸은
+  글 전체를 갈아 끼울 때 `pasteWholeCell` 로(편집 표 · 설비 마스터 표).
+- 그 뒤의 받는 쪽(설비 `_select_columns` · 기준정보 분류 칸 …)은 다시 벗기지 않는다. 지금 앱 표에
+  바로 붙이기는 벗기지 않는다.
 
 내려받는 바이트는 `excel_csv_bytes` 한 곳이 짓는다(`tests/test_excel_csv.py` 의 AST 그물이 그
-밖의 `.to_csv(` 자리를 막는다). 표 도구 막대 CSV(`api/table_csv.cell_text`)와 새 화면이 짓는
-CSV(`frontend/src/text/excelCsv.ts`)는 같은 규칙의 쌍둥이다(사례
-`tests/fixtures/excel_csv_cases.json`). 글 함수는 pandas 없이 돈다 — 표 도구 막대 창구가 칸마다
-부른다(pandas 는 표 함수 안에서만 들인다).
+밖의 `.to_csv(` · `csv.writer(` 자리를 막는다 — 지금 앱 Streamlit 화면의 자리와 부대공정 판 제
+쓰개만 목록). 표 도구 막대 CSV(`api/table_csv.cell_text` — 글 값만, 수 칸은 그대로)와 새 화면이
+짓는 CSV(`frontend/src/text/excelCsv.ts` — 편집 표 · 알림 표 · 읽기 표 색인 칸)는 같은 규칙의
+쌍둥이다(사례 `tests/fixtures/excel_csv_cases.json`, 새 화면의 자리 그물은 `excelCsv.test.ts`).
+지금 앱 Streamlit 표 도구 막대 「Download as CSV」 는 앱이 고칠 수 없어 지킴 없이 나간다(열람에게만
+감춤). 글 함수는 pandas 없이 돈다 — 표 도구 막대 창구가 칸마다 부른다(pandas 는 표 함수 안에서만
+들인다).
 """
 
 from __future__ import annotations

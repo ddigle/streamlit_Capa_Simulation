@@ -1,4 +1,4 @@
-// Purpose: 시험 — 설비 마스터 표에 바로 붙인 글의 Excel 지킴 벗기기: 값 칸부터 편 여러 칸(onPaste).
+// Purpose: 시험 — 설비 마스터 표에 바로 붙인 글의 Excel 지킴 벗기기: 값 칸부터 편 여러 칸(onPaste)과 열린 칸 편집 입력의 한 칸(pasteWholeCell — 글 전체를 갈아 끼울 때만).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MasterGrid } from './MasterGrid.tsx'
@@ -62,5 +62,25 @@ describe('설비 마스터 칸 붙여넣기 — 내려받은 CSV 를 Excel 로 �
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(paste(body, "''=x\n'-DEMO\n")).toBe(true)
     expect(onOps.mock.calls.map(([ops]) => ops)).toEqual([[{ op: 'paste', ids: ['s:DEMO-AVI-003', 's:DEMO-AVI-007'], cols: ['담당자'], rows: [["'=x"], ['-DEMO']] }]])
+  })
+
+  it('빈 칸의 편집 입력에 한 칸을 붙이면 한 겹 벗긴 글이 들어가 그 글로 보낸다', () => {
+    const { onOps, input } = openManager(0)
+    expect(paste(input, "'-DEMO 편집칸\r\n")).toBe(true)
+    expect(input.value).toBe('-DEMO 편집칸')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onOps.mock.calls.map(([ops]) => ops)).toEqual([[{ op: 'cell', id: 's:DEMO-AVI-003', col: '담당자', text: '-DEMO 편집칸' }]])
+  })
+
+  it('글이 있는 칸은 모두 고른 채 붙일 때만 벗긴다 — 글 가운데 끼우기와 벗길 것 없는 글은 브라우저 기본 그대로', () => {
+    const { input } = openManager(1)
+    input.setSelectionRange(input.value.length, input.value.length)
+    expect(paste(input, "'-DEMO")).toBe(false)
+    input.select()
+    expect(paste(input, 'DEMO 보통')).toBe(false)
+    expect(paste(input, "'-DEMO\tAVI")).toBe(false)
+    expect(input.value).toBe('DEMO 담당')
+    expect(paste(input, "'-DEMO")).toBe(true)
+    expect(input.value).toBe('-DEMO')
   })
 })
