@@ -1,8 +1,9 @@
-// Purpose: 표준 목표 화면이 쓰는 입력 부품 — 지금 앱 Streamlit 위젯(전환 단추 줄 · 토글 · 고르기 · 여러 고르기 · 체크 · 펼침 · 풍선)과 같은 꼴 · 같은 동작.
+// Purpose: 표준 목표 화면이 쓰는 입력 부품 — 지금 앱 Streamlit 위젯(전환 단추 줄 · 토글 · 고르기 · 체크 · 펼침 · 풍선)과 같은 꼴 · 같은 동작.
 // 글은 모두 서버가 준 값이다(결정 4). 날짜 범위 칸은 공용 부품(ui/stlike/DateRangeField — 지금
-// date_panel 의 일 격자 · 빠른 선택 · 키보드)을 쓴다. 나머지는 공용 꼴(ui/stlike)과 속성 · 생김이 달라(고르기 잠금 ·
-// 머리 칸 · 펼침 꺾쇠 자리 · 토글 · 여러 고르기 없음) 이 화면 안에 둔다.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+// date_panel 의 일 격자 · 빠른 선택 · 키보드), 「공정 필터」 는 필요 단축 일정 카드와 같은 고르기 칸(required_shortening/dialogs.tsx
+// ProcessPicker)을 쓴다. 나머지는 공용 꼴(ui/stlike)과 속성 · 생김이 달라(고르기 잠금 · 머리 칸 · 펼침 꺾쇠 자리 · 토글)
+// 이 화면 안에 둔다.
+import { useId, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
@@ -124,101 +125,6 @@ export function Select(props: {
           ))}
         </select>
         <Icon name="expand_more" className="stc-select-chevron" />
-      </div>
-    </div>
-  )
-}
-
-/** 여러 고르기(`st.multiselect`) — 고른 값은 칸 안 표(칩), 칸을 누르면 남은 선택지 목록이 선다. */
-export function MultiSelect(props: {
-  label: string
-  options: readonly Option[]
-  selected: readonly string[]
-  placeholder: string
-  onChange: (values: string[]) => void
-  testId?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const listId = useId()
-  const labelId = useId()
-  const byValue = new Map(props.options.map((option) => [option.value, option.label]))
-  const rest = props.options.filter((option) => !props.selected.includes(option.value))
-
-  useEffect(() => {
-    if (!open) return
-    const away = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', away)
-    return () => document.removeEventListener('mousedown', away)
-  }, [open])
-
-  return (
-    <div className="stc-field" data-testid={props.testId} ref={box}>
-      <div className="stc-field-label" id={labelId}>
-        {props.label}
-      </div>
-      <div className="stc-multi" data-open={open || undefined}>
-        <div className="stc-chips">
-          {props.selected.map((value) => (
-            <span key={value} className="stc-chip">
-              <span className="stc-chip-text">{byValue.get(value) ?? value}</span>
-              <button
-                type="button"
-                className="stc-chip-remove"
-                aria-label={`${byValue.get(value) ?? value} 빼기`}
-                onClick={() => props.onChange(props.selected.filter((item) => item !== value))}
-              >
-                <Icon name="close" />
-              </button>
-            </span>
-          ))}
-          <button
-            type="button"
-            className="stc-multi-open"
-            aria-haspopup="true"
-            aria-expanded={open}
-            aria-controls={listId}
-            aria-labelledby={labelId}
-            onClick={() => setOpen(!open)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') setOpen(false)
-            }}
-          >
-            {props.selected.length ? '' : <span className="stc-placeholder">{props.placeholder}</span>}
-          </button>
-        </div>
-        <div className="stc-multi-tools">
-          {props.selected.length ? (
-            <button type="button" className="stc-multi-clear" aria-label="모두 빼기" onClick={() => props.onChange([])}>
-              <Icon name="close" />
-            </button>
-          ) : null}
-          <Icon name="expand_more" className="stc-select-chevron" />
-        </div>
-        {open ? (
-          <ul className="stc-menu" id={listId} aria-labelledby={labelId}>
-            {rest.length ? (
-              rest.map((option) => (
-                <li key={option.value}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      props.onChange([...props.selected, option.value])
-                    }}
-                  >
-                    {option.label}
-                  </button>
-                </li>
-              ))
-            ) : (
-              <li className="stc-menu-empty">
-                고를 것이 없습니다
-              </li>
-            )}
-          </ul>
-        ) : null}
       </div>
     </div>
   )

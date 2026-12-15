@@ -1732,6 +1732,7 @@ def evidence_months(done: Done) -> dict[str, Any]:
 def card_block(done: Done) -> dict[str, Any]:
     """사이드바 「공정 상세 조건」 카드 — 제품 거르기 · UPEH 가정 · 역산(화면 파일 481 ~ 508 ·
     1124 ~ 1150 줄). `items` 는 지금 카드의 보이는 글 차례(지문)다."""
+    from capa_simulation.api.shortening_view import UPEH_MONTHS
     from capa_simulation.components.upeh_assumption_controls import (
         GROUP_CAPTION,
         GROUP_HELP,
@@ -1831,7 +1832,12 @@ def card_block(done: Done) -> dict[str, Any]:
             "text": " · UPEH 가정",
             "help": GROUP_HELP,
         },
-        "upeh": {**(upeh or {}), "label": "UPEH 가정 (%)", "help": PERCENT_HELP},
+        "upeh": {
+            **(upeh or {}),
+            **UPEH_MONTHS,
+            "label": "UPEH 가정 (%)",
+            "help": PERCENT_HELP,
+        },
         "inverse": inverse,
     }
 

@@ -34,6 +34,7 @@ import { ScreenTabs, SettingsBox } from './controls.tsx'
 import { CutoffDialog } from './CutoffDialog.tsx'
 import { FirstData, IMPORT_ASK, type FirstDataBlock } from './FirstData.tsx'
 import { GapConditions, GapMain } from './Gap.tsx'
+import { GapProcessPicker, useFollowGap, useGapProcessRow, type GapProcessRow } from './GapProcess.tsx'
 import { useMainAsk, useMainView } from './MainUnits.tsx'
 import { Master } from './Master.tsx'
 import { Preference } from './Preference.tsx'
@@ -102,6 +103,10 @@ export default function AvailableEquipmentStatus() {
   const [gapPicks, setGapPicks] = useScreenValue<GapPicks>(SCREEN, 'gap', GAP_EMPTY)
   const gapQuery = gapSearch(source, asked, gapPicks, theme)
   const gapView = useGapView(gapQuery, resolved && gap)
+  // 공정은 조회 조건 패널 「공정」 줄(하나 고름)이고, 다른 화면에서 고른 공정 하나를 받기만 한다(GapProcess.tsx).
+  const gapRow = block<GapProcessRow>(gapView.data, `${SCREEN}@Summary/gap.process`)
+  useFollowGap(gapRow, gap && !gapView.isPlaceholderData, gapPicks, setGapPicks)
+  const gapProcess = useGapProcessRow(gapRow)
   // Main 의 가용대수 밖 볼 내용 넷(호기 현황 · 비가동 호기 · Qual 일정 · 단계 전환)은 따로 부른다 — Main 이 보이고 그 볼 내용을
   // 고른 동안만(지금 앱도 숨은 Main 은 셈하지 않는다).
   const mainAsk = useMainAsk(explore)
@@ -136,8 +141,9 @@ export default function AvailableEquipmentStatus() {
     if (notes) alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
   }, [viewData, viewFetching, gapView.data, gapView.isFetching, mainView.data, mainView.isFetching, mainOn, tab, gap])
 
-  // 조회 조건 패널의 공용 공정 줄 — Summary › Main 을 볼 때만 선다(지금 render_process_filter 가 Main 탭 안에서만 돈다). 그 밖
-  // 탭은 껍데기 상태 줄(화면 표 선언 · 탭마다 공통 줄)로 돌아간다. 바깥 틀 표지(머리 공정 칩 · 탭 깔때기)가 읽는 선택지도 적는다.
+  // 조회 조건 패널의 「공정」 줄 — Summary › Main 은 공용 공정(여러 개), 「Static 대비 일정」 은 하나 고름(공통 줄 시나리오 · 조회기간은
+  // 껍데기가 앞에 세운다). 그 밖 탭은 껍데기 상태 줄(화면 표 선언 · 탭마다 공통 줄)로 돌아간다. 바깥 틀 표지(머리 공정 칩 · 탭 깔때기)가
+  // 읽는 선택지는 Main 의 것만 적는다.
   const processRow = block<ConditionRow & { screen: string; options: string[]; texts: string[]; selected: string[] }>(
     summaryData,
     `${SCREEN}@Summary/process`,
@@ -146,16 +152,19 @@ export default function AvailableEquipmentStatus() {
   const firstData = block<FirstDataBlock>(summaryData, `${SCREEN}@Summary/first_data`)
   const appRevision = revision
   const appPeriod = period
+  const shownRow: ConditionRow | undefined = mainVisible ? processRow : gap ? gapProcess : undefined
   useEffect(() => {
-    if (!mainVisible || !processRow) {
+    if (!shownRow) {
       appStore.getState().forgetConditions(SCREEN)
       return
     }
-    const items = [processRow.name, ...(processRow.status ? [processRow.status.text] : []), processRow.value]
-    appStore.getState().noteConditions(SCREEN, { items, rows: [processRow], selected: appPeriod ? [appPeriod[0], appPeriod[1]] : [0, 0] })
-    if (processRow.options.length) sharedProcessStore.getState().noteDrawn(processRow.screen, 'multi', processRow.options)
+    const items = [shownRow.name, ...(shownRow.status ? [shownRow.status.text] : []), shownRow.value]
+    appStore.getState().noteConditions(SCREEN, { items, rows: [shownRow], selected: appPeriod ? [appPeriod[0], appPeriod[1]] : [0, 0] })
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- 알린 줄은 그때 리비전 · 조회기간과 함께 든다(바뀌면 다시 알림).
-  }, [mainVisible, processRow, appRevision, appPeriod])
+  }, [shownRow, appRevision, appPeriod])
+  useEffect(() => {
+    if (mainVisible && processRow?.options.length) sharedProcessStore.getState().noteDrawn(processRow.screen, 'multi', processRow.options)
+  }, [mainVisible, processRow])
   useEffect(() => () => appStore.getState().forgetConditions(SCREEN), [])
   // 조회 조건 패널의 「공정」 칸(껍데기가 그린 단추)을 누르면 이 화면이 판을 띄운다 — Main 을 볼 때만(숨은 화면은 <Activity> 가
   // effect 를 걷는다).
@@ -202,6 +211,7 @@ export default function AvailableEquipmentStatus() {
       <SettingsBox label={cutoff?.title ?? TEXT.settings} help={cutoff?.help ?? ''} onOpen={() => setDialog(true)} disabled={!cutoff} />
       {tab === 'summary' && summaryTab === 'main' ? <SummaryConditions data={summaryData} explore={explore} setExplore={setExplore} /> : null}
       {gap ? <GapConditions data={gapView.data} explore={explore} setExplore={setExplore} picks={gapPicks} setPicks={setGapPicks} /> : null}
+      {gap ? <GapProcessPicker row={gapRow} picks={gapPicks} setPicks={setGapPicks} /> : null}
       <CutoffDialog open={dialog} onClose={() => setDialog(false)} />
       {picking && mainVisible && picker && processRow && !processRow.disabled ? (
         <ProcessPicker

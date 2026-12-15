@@ -198,17 +198,19 @@ def test_the_print_document_is_tied_to_the_page_not_to_mm() -> None:
     ]
 
 
-def test_the_title_strip_ends_above_the_foot_of_the_sheet() -> None:
-    """제목 칸은 도면 아래 남는 자리를 다 쓰되 쪽 아래 비운 자리(`plan.sheet.foot` — 사내 프린터가
-    출력한 사람 정보를 찍는 자리)에는 들어가지 않는다. 여백 고르기는 「5mm · 아래만」 이다 — 아래는
-    늘 비우므로 「여백 없음」 이라 하지 않는다."""
+def test_the_title_strip_stays_inside_the_sheet_margins_and_off_the_stamp_edge() -> None:
+    """제목 칸은 도면 아래 남는 자리를 다 쓰되 쪽의 여백(`plan.sheet` 의 left · right · foot) 안에
+    선다 — 사내 프린터가 출력한 사람 정보를 찍는 짧은 변까지다. 여백 고르기는 「5mm · 표기 자리만」
+    이다. 그 변은 늘 비우므로 「여백 없음」 이라 하지 않는다."""
     section = _section()
     band = section[section.index("function printBandSvg(") :]
     assert "Math.max(plan.sheet.h - plan.sheet.foot - plan.band.top, 1)" in band
-    assert "if (field === 'margin') return value ? `${value}mm` : '아래만'" in section
+    assert "const width = printRoomW(plan.sheet)" in band
+    assert "{ left: plan.sheet.left, top: plan.band.top, w: width, h: height }" in band
+    assert "if (field === 'margin') return value ? `${value}mm` : '표기 자리만'" in section
     start = HTML.index('<section class="sle-print')
     panel = HTML[start : HTML.index("</section>", start)]
-    assert "아래 1cm(A3 는 1.4cm)는 늘 비웁니다" in panel and "여백 없음" not in panel
+    assert "용지의 짧은 변 1cm(A3 는 1.4cm)는 늘 비웁니다" in panel and "여백 없음" not in panel
 
 
 def test_names_come_from_the_material_and_screen_text_is_dropped() -> None:

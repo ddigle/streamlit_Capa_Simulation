@@ -107,16 +107,6 @@ export function conditionSearch(
   return params.toString()
 }
 
-/** 「제약 시작」 을 고름 — 시작을 끝 뒤로 고르면 끝이 따라온다(지금 follow_period_start). 고친 표지가 선다. */
-export function pickStart(conditions: Conditions, start: number, currentEnd: number): Conditions {
-  return { ...conditions, start, end: start > currentEnd ? start : currentEnd }
-}
-
-/** 「제약 끝」 을 고름 — 끝을 시작 앞으로 고르면 시작이 따라온다(지금 follow_period_end). */
-export function pickEnd(conditions: Conditions, end: number, currentStart: number): Conditions {
-  return { ...conditions, end, start: end < currentStart ? end : currentStart }
-}
-
 /** 공정마다의 보유 호기 고름을 바꾼다 — 다른 공정의 고름은 그대로다. */
 export function pickHeld(conditions: Conditions, process: string, units: readonly string[]): Conditions {
   return { ...conditions, held: { ...conditions.held, [process]: [...units] } }

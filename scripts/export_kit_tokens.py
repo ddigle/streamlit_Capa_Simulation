@@ -82,7 +82,8 @@ def render() -> dict[str, str]:
 
 
 def render_figures() -> dict[str, str]:
-    """서버 그림 겉 생성물 파일 이름 → 글 — 어둠 범주 색 차례와 글자 크기(px 수)."""
+    """서버 그림 겉 생성물 파일 이름 → 글 — 어둠 범주 색 차례 · 넓은 면의 첫 색(밝은
+    테마 첫 색 — 같은 계열의 한 단 어두운 값) · 글자 크기(px 수)."""
     found: dict[str, str] = {}
     for name, data in sources().items():
         dark = dict(data["dark"])
@@ -93,7 +94,7 @@ def render_figures() -> dict[str, str]:
         origin = f"frontend/src/tokens/kit/{name}.json"
         held = {
             "generated": f"손대지 않음 · 짓는 곳 {GENERATOR} · 원천 {origin}",
-            "dark": {"categorical": colors, **sizes},
+            "dark": {"categorical": colors, "face": data["light"]["--t-cat-1"], **sizes},
         }
         found[f"figure_{name}.json"] = json.dumps(held, ensure_ascii=False, indent=2) + "\n"
     return found

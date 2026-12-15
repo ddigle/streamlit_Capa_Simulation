@@ -133,13 +133,14 @@ def _plan(units: list[dict[str, Any]], **settings: Any) -> dict[str, Any]:
 def test_the_first_cut_defaults_are_the_board_recommendations_in_one_table() -> None:
     """기본값(결정 보드 답 · 인쇄 물음 보드 답)은 표 한 곳에 있다. 바꾸면 이 시험도 바뀐다. 최소
     글자 기본은 용지마다다 — A4 6pt · A3 7pt(2026-12-01 보드 답 B2), 칸이 없는 더 큰 용지는 7pt.
-    영역 이름표는 늘 8pt(인쇄 물음 보드 답 P3) — 고를 최소 글자 어느 것보다 작지 않다. 쪽 아래에 늘
-    비우는 자리는 A4 10mm(2026-12-15 요청 「A4용지 기준 하단 1cm만큼」) · A3 같은 비율 14mm 다.
+    영역 이름표는 늘 8pt(인쇄 물음 보드 답 P3) — 고를 최소 글자 어느 것보다 작지 않다. 용지의
+    짧은 변에 늘 비우는 자리는 A4 10mm(2026-12-15 요청 「A4용지 기준 하단 1cm만큼」) · A3 같은 비율
+    14mm 다.
     「다른 안」 임시 칸은 답을 받아 걷었다."""
     settings = _run({"settings": [None]})["settings"][0]
     assert [paper["id"] for paper in settings["papers"]] == ["A4", "A3"]
     assert [paper["minPt"] for paper in settings["papers"]] == [6, 7]
-    assert [paper["foot"] for paper in settings["papers"]] == [10, 14]
+    assert [paper["stamp"] for paper in settings["papers"]] == [10, 14]
     assert settings["paper"] == "A4"
     assert settings["minPts"] == [6, 7, 8]
     assert settings["minPt"] == 7
@@ -184,8 +185,8 @@ def test_the_minimum_letter_follows_the_paper_and_bigger_papers_keep_seven() -> 
     out = _run({"paperMinPt": ["A4", "A3", "B5"]})["paperMinPt"]
     assert out == [6, 7, 6]
     bigger = PRINT_JS.replace(
-        "    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7, foot: 14 }),\n",
-        "    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7, foot: 14 }),\n"
+        "    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7, stamp: 14 }),\n",
+        "    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7, stamp: 14 }),\n"
         "    Object.freeze({ id: 'A2', w: 420, h: 594 }),\n",
     )
     assert bigger != PRINT_JS
@@ -222,36 +223,43 @@ def test_the_orientation_follows_the_drawing_shape() -> None:
             ]
         }
     )["orient"]
-    assert out[0] == {"w": 420, "h": 297, "landscape": True, "id": "A3", "foot": 14}
-    assert out[1] == {"w": 297, "h": 420, "landscape": False, "id": "A3", "foot": 14}
+    assert out[0] == {
+        **{"w": 420, "h": 297, "landscape": True, "id": "A3"},
+        **{"left": 14, "right": 14, "foot": 5},
+    }
+    assert out[1] == {
+        **{"w": 297, "h": 420, "landscape": False, "id": "A3"},
+        **{"left": 5, "right": 5, "foot": 14},
+    }
     assert out[2]["landscape"] is True
-    # 정사각 범위는 아래를 비운 몫만큼 세로가 크게 찍힌다. 두 방향의 1칸이 같으면 넓적한 범위는
-    # 가로다.
-    assert out[3]["landscape"] is False
+    # 두 방향의 1칸이 같으면 넓적한(정사각 포함) 범위는 가로다.
+    assert out[3]["landscape"] is True
     assert out[4]["landscape"] is True
 
 
 def test_one_cell_in_mm_fills_one_direction_inside_the_margin_and_the_title_strip() -> None:
     view = {"x": 0, "top": 0, "w": 160, "h": 100}
-    a3 = {"w": 420, "h": 297, "foot": 14}
-    a4 = {"w": 297, "h": 210, "foot": 10}
-    out = _run({"fit": [[view, a3, 0, 14], [view, a3, 5, 14], [view, a4, 5, 14]]})["fit"]
-    assert abs(out[0] - min(420 / 160, (297 - 14 - 14) / 100)) < 1e-9
-    assert abs(out[1] - min(410 / 160, (297 - 5 - 14 - 14) / 100)) < 1e-9
-    assert abs(out[2] - min(287 / 160, (210 - 5 - 10 - 14) / 100)) < 1e-9
+    a3 = {"w": 420, "h": 297, "left": 14, "right": 14, "foot": 5}
+    a4 = {"w": 210, "h": 297, "left": 5, "right": 5, "foot": 10}
+    out = _run({"fit": [[view, a3, 5, 14], [view, a4, 5, 14], [view, a3, 5, 100]]})["fit"]
+    assert abs(out[0] - min((420 - 28) / 160, (297 - 5 - 5 - 14) / 100)) < 1e-9
+    assert abs(out[1] - min(200 / 160, (297 - 5 - 10 - 14) / 100)) < 1e-9
+    assert abs(out[2] - (297 - 5 - 5 - 100) / 100) < 1e-9
 
 
-def test_the_foot_is_kept_whatever_the_margin_and_is_not_added_to_it() -> None:
-    """쪽 아래는 여백을 무엇으로 골라도(0 이어도) 그 용지의 `foot` 만큼 비운다 — 사내 프린터가
-    출력한 사람 정보를 찍는 자리다(2026-12-15 요청 「하단 1cm만큼 이부분만 여백을 두고」). 여백과
-    더하지 않고 큰 쪽이며, 가로로 눕힌 쪽도 보는 방향의 아래다."""
+def test_the_short_edge_of_the_paper_is_kept_whatever_the_margin_and_is_not_added_to_it() -> None:
+    """용지의 짧은 변은 여백을 무엇으로 골라도(0 이어도) 그 용지의 `stamp` 만큼 비운다 — 사내
+    프린터가 출력한 사람 정보를 찍는 자리다(요청 「하단 1cm만큼 이부분만 여백을 두고」, 답 「가로로
+    찍으면 짧은 변」). 세로 쪽은 아래, 가로로 눕힌 쪽은 양옆이고 나머지 변은 고른 여백 그대로다.
+    여백과 더하지 않고 큰 쪽이다."""
     out = _run({"sheets": [["A4", 0], ["A4", 5], ["A3", 0], ["A3", 5], ["A4", 12]]})["sheets"]
-    assert [[sheet["foot"] for sheet in pair] for pair in out] == [
-        [10, 10],
-        [10, 10],
-        [14, 14],
-        [14, 14],
-        [12, 12],
+    sides = [[(s["left"], s["right"], s["foot"]) for s in pair] for pair in out]
+    assert sides == [
+        [(0, 0, 10), (10, 10, 0)],
+        [(5, 5, 10), (10, 10, 5)],
+        [(0, 0, 14), (14, 14, 0)],
+        [(5, 5, 14), (14, 14, 5)],
+        [(12, 12, 12), (12, 12, 12)],
     ]
     assert [(sheet["w"], sheet["h"], sheet["landscape"]) for sheet in out[0]] == [
         (210, 297, False),
@@ -301,10 +309,10 @@ def test_a3_fits_the_whole_floor_on_one_sheet_with_two_line_names() -> None:
     assert all(len(label["lines"]) == 2 for label in plan["units"])
     assert all(7 <= label["pt"] <= 9 for label in plan["units"])
     assert plan["prefix"] == ""
-    # 여백 5mm 안쪽 — 도면은 한 방향 끝까지, 남는 띠는 제목 칸.
+    # 여백 안쪽(가로 쪽 — 짧은 변 14mm · 나머지 5mm) — 도면은 한 방향 끝까지, 남는 띠는 제목 칸.
     page = plan["pages"][0]
-    room = 297 - 5 - 14 - plan["band"]["height"]
-    assert abs(page["map"]["w"] - 410) < 1e-6 or abs(page["map"]["h"] - room) < 1e-6
+    room = 297 - 5 - 5 - plan["band"]["height"]
+    assert abs(page["map"]["w"] - (420 - 28)) < 1e-6 or abs(page["map"]["h"] - room) < 1e-6
     assert page["map"]["top"] == 5
     assert plan["band"]["top"] >= 5 + page["map"]["h"] - 1e-9
 
@@ -340,7 +348,7 @@ def test_the_split_takes_the_fewest_sheets_that_reach_the_need() -> None:
     """한 변 200mm 용지에 100 × 100칸(여백 · 제목 칸 0, 겹침 10mm) — 쪽 수 상한 안에서 need 에
     닿는 가장 적은 쪽, 아무것도 못 닿으면 1칸이 가장 큰 나눔."""
     view = {"x": 0, "top": 0, "w": 100, "h": 100}
-    sheet = {"w": 200, "h": 200, "foot": 0}
+    sheet = {"w": 200, "h": 200, "left": 0, "right": 0, "foot": 0}
     out = _run({"splitAt": [[view, need, sheet, 0, 0] for need in (1.5, 3.0, 4.0, 6.0)]})["splitAt"]
     picked = [(cut["cols"], cut["rows"], round(cut["mpu"], 6)) for cut in out]
     assert picked == [(1, 1, 2.0), (2, 2, 3.9), (3, 3, 5.8), (3, 3, 5.8)]
@@ -1400,7 +1408,8 @@ def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
     for page in out["pages"]:
         mini = page["mini"]
         assert mini["y"] + mini["h"] <= strip["height"] + 1e-6
-        assert abs(mini["x"] + mini["w"] - (plan["sheet"]["w"] - 2 * plan["margin"])) < 1e-6
+        sheet = plan["sheet"]
+        assert abs(mini["x"] + mini["w"] - (sheet["w"] - sheet["left"] - sheet["right"])) < 1e-6
         frame = mini["frame"]
         assert (
             mini["x"] - 1e-6 <= frame["x"]
@@ -1600,7 +1609,7 @@ def test_the_sheet_follows_the_printed_page_instead_of_a_length_in_mm() -> None:
     assert [name for name, body in rules.items() if "mm" in body] == ["@page"]
 
 
-@pytest.mark.parametrize(("paper", "foot"), [("A4", 10), ("A3", 14)])
+@pytest.mark.parametrize(("paper", "stamp"), [("A4", 10), ("A3", 14)])
 @pytest.mark.parametrize("margin", [5, 0])
 @pytest.mark.parametrize(
     ("view", "sheets"),
@@ -1611,13 +1620,13 @@ def test_the_sheet_follows_the_printed_page_instead_of_a_length_in_mm() -> None:
         ((200, 300), "위아래로"),
     ],
 )
-def test_drawing_and_title_strip_use_all_the_room_above_the_foot_on_every_sheet(
-    view: tuple[int, int], sheets: str, margin: int, paper: str, foot: int
+def test_drawing_and_title_strip_use_all_the_room_beside_the_short_edge_on_every_sheet(
+    view: tuple[int, int], sheets: str, margin: int, paper: str, stamp: int
 ) -> None:
     """도면 · 제목 칸 자리(`printPlace`)는 쪽에 견준 %이고, 쪽마다 도면이 가로나 세로 한쪽을 여백
-    안에서 다 쓴다(한 장 · 옆으로 나눔 · 위아래로 나눔). 쪽 아래 `foot`(A4 10mm · A3 14mm)은
-    여백을 「아래만」(0)으로 골라도 도면도 제목 칸도 들어가지 않는다 — 나머지 세 변은 고른 여백
-    그대로다."""
+    안에서 다 쓴다(한 장 · 옆으로 나눔 · 위아래로 나눔). 용지의 짧은 변(A4
+    10mm · A3 14mm — 세로 쪽은 아래, 가로 쪽은 양옆)에는 여백을 「표기 자리만」(0)으로 골라도 도면도
+    제목 칸도 들어가지 않는다 — 나머지 변은 고른 여백 그대로다."""
     body = {
         "view": {"x": 0, "top": 0, "w": view[0], "h": view[1]},
         "units": _grid_units(8, 8, prefix="", tags=("LGR-", "WGR-", "PBD-")),
@@ -1633,10 +1642,13 @@ def test_drawing_and_title_strip_use_all_the_room_above_the_foot_on_every_sheet(
         "위아래로": (plan["cols"] > 1, True),
     }[sheets]
     sheet = plan["sheet"]
-    assert (plan["margin"], sheet["foot"]) == (margin, foot)
-    # 제목 칸은 도면 바로 아래에서 시작해 비운 자리 위에서 끝난다.
+    assert plan["margin"] == margin
+    side, foot = (stamp, margin) if sheet["landscape"] else (margin, stamp)
+    assert (sheet["left"], sheet["right"], sheet["foot"]) == (side, side, foot)
+    # 제목 칸은 도면 바로 아래에서 시작해 아래 여백 위에서 끝난다.
     strip = plan["band"]
     assert strip["top"] + strip["height"] <= sheet["h"] - foot + 1e-6
+    assert strip["text"] <= sheet["w"] - 2 * side + 1e-6
     for page in plan["pages"]:
         assert page["map"]["top"] + page["map"]["h"] <= strip["top"] + 1e-9
     for text, box in zip(
@@ -1650,9 +1662,10 @@ def test_drawing_and_title_strip_use_all_the_room_above_the_foot_on_every_sheet(
         left, top, width, height = (float(value[:-1]) for value in parts.values())
         assert width * sheet["w"] / 100 == pytest.approx(box["w"], abs=1e-3)
         assert height * sheet["h"] / 100 == pytest.approx(box["h"], abs=1e-3)
-        assert left >= 100 * margin / sheet["w"] - 1e-3
+        assert left >= 100 * side / sheet["w"] - 1e-3
+        assert left + width <= 100 - 100 * side / sheet["w"] + 1e-3
         assert top == pytest.approx(100 * margin / sheet["h"], abs=1e-3)
-        wide = width == pytest.approx(100 - 200 * margin / sheet["w"], abs=1e-2)
+        wide = width == pytest.approx(100 - 200 * side / sheet["w"], abs=1e-2)
         room = 100 * (sheet["h"] - margin - foot - strip["height"]) / sheet["h"]
         assert wide or height == pytest.approx(room, abs=1e-2)
 
@@ -1945,7 +1958,9 @@ def test_a_left_out_name_is_written_in_the_title_strip_on_the_same_single_sheet(
 
 def test_many_left_out_names_list_the_first_three_and_count_the_rest() -> None:
     """빠진 설비명이 많으면 앞 세 개(`missingMax`)와 「외 n」 — 칸은 띠 안에 든다."""
-    out = _run({"planBand": [_missing_body(5)]})["planBand"][0]
+    body = _missing_body(5)
+    body["settings"]["paper"] = "A3"
+    out = _run({"planBand": [body]})["planBand"][0]
     plan = out["plan"]
     assert plan["hidden"] == [f"edge{k}" for k in range(5)]
     assert plan["missing"] == {
@@ -1999,7 +2014,7 @@ def test_missing_name_cells_fill_python_words_and_drop_the_printed_prefix() -> N
 @pytest.mark.parametrize(
     ("edges", "legend", "scenario", "outcome"),
     [
-        (5, 60, "가" * 60, "fewer"),
+        (5, 60, "가" * 55, "fewer"),
         (3, 40, "설비 시나리오 · 가정 · 증설안 r3 (2026-11-30) " * 3, "taller"),
     ],
     ids=["fewer-names", "taller-strip"],

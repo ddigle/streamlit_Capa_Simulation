@@ -904,6 +904,10 @@
 .shk-picker-actions .capa-button {
   font-size: var(--st-font-sizes-md);
 }
+/* 판을 열 때 이 줄까지 굴려 보인다 — 판 아래 안쪽(12) · 테(1)와 창 아래 끝 틈. */
+.shk-picker-actions {
+  scroll-margin-bottom: 20px;
+}
 .shk-tile[aria-pressed='true'] {
   background: var(--capa-accent);
   border-color: var(--capa-accent);

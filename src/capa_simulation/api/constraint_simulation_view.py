@@ -1130,6 +1130,7 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
         OWNED_HELP,
         OWNED_LABEL,
         PERIOD_FIELDS,
+        PERIOD_MONTHS,
         PERIOD_MOVED,
         PRODUCT_FIELD,
         PROPORTIONAL_FIELD,
@@ -1178,6 +1179,7 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
         default_period = (default_start if default_start in months else months[0], months[-1])
     card["period"] = {
         **PERIOD_FIELDS,
+        **PERIOD_MONTHS,
         "options": _month_options(months),
         "start": None if period is None else period[0],
         "end": None if period is None else period[1],

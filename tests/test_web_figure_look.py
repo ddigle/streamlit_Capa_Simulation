@@ -130,7 +130,9 @@ def test_dark_swaps_only_series_colours_and_light_stays_as_built() -> None:
     built, payload = _payload("dark")
     cats = figure_look.figure_look("dark").colors.categorical
     warning = tokens.palette_value("dark", "STATUS_WARNING")
-    assert payload["data"][0]["marker"]["color"] == cats[0]
+    # 막대(넓은 면)의 첫 색은 선 · 점과 같은 계열의 한 단 어두운 색 — iX 밝은 테마의 첫 색이다.
+    face = export.sources()["ix"]["light"]["--t-cat-1"]
+    assert payload["data"][0]["marker"]["color"] == face != cats[0]
     assert payload["data"][1]["line"]["color"] == cats[1]
     assert payload["data"][1]["marker"]["color"] == [cats[0], warning]
     # 글자색 · 판정 색 · 축 · 도형은 지은 그대로다.
@@ -248,11 +250,19 @@ def test_dark_vega_swaps_only_the_series_range() -> None:
         },
     }
     cats = figure_look.figure_look("dark").colors.categorical
+    face = figure_look.face_colors("dark")[accent.lower()]
     made = figure_look.recolor_vega(spec, "dark")
-    assert made["mark"]["color"] == cats[0]
-    assert made["encoding"]["color"]["scale"]["range"] == [cats[0], warning]
+    assert made["mark"]["color"] == face
+    assert made["encoding"]["color"]["scale"]["range"] == [face, warning]
     assert made["encoding"]["color"]["scale"]["domain"] == ["DEMO"]
     assert made["encoding"]["text"] == {"value": accent}
+    # 겹친 그림은 칸마다 제 표지를 본다 — 선은 iX 색, 막대는 한 단 어두운 색.
+    layered = {"layer": [spec, {**spec, "mark": {"type": "line"}}, {**spec, "mark": "line"}]}
+    ranges = [
+        unit["encoding"]["color"]["scale"]["range"][0]
+        for unit in figure_look.recolor_vega(layered, "dark")["layer"]
+    ]
+    assert ranges == [face, cats[0], cats[0]]
     assert figure_look.recolor_vega(spec, "light") == spec
 
 

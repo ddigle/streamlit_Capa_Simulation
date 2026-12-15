@@ -1,11 +1,13 @@
 // Purpose: 표준 목표 창구 — 화면 값 묶음 · 주차 CSV · 양식 CSV · 붙여넣기 저장 · 비우기.
 // 질의 키는 여기 한 곳에서 짓는다
-// (TanStack Query 키 꼴: [화면, 'view', 리비전, 조회기간, 화면 값] — 빠뜨리면 낡은 결과가 조용히 보인다, state 9-3).
+// (TanStack Query 키 꼴: [화면, 'view', 리비전, 조회기간, 화면 값, 공용 공정] — 빠뜨리면 낡은 결과가 조용히 보인다, state 9-3).
+// 공용 공정은 화면 값 묶음에 넣지 않는다 — 주차 표와 그 CSV 만 싣고, 양식 · 붙여넣기 · 비우기는 카드 값만 싣는다.
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'
 import { RECHECK_MS, type Source, type ViewData } from '../../api/queries.ts'
 import type { AlertNote, Cell, TableBlock } from '../../api/types.ts'
 import { sourceText } from '../../state/draftSource.ts'
+import type { ProcessView } from './SharedProcess.tsx'
 
 export const SCREEN = 'standard_target_capa'
 const BASE = '/views/standard-target'
@@ -36,6 +38,10 @@ export const EMPTY_CONDITIONS: Conditions = {
 }
 
 export type Option = { value: string; label: string }
+
+/** 화면들이 같이 쓰는 공용 공정(다른 화면에서 고른 값)과 그 값을 고른 화면 이름. */
+export type SharedAsk = { processes: readonly string[]; origin: string }
+export const NO_SHARED: SharedAsk = { processes: [], origin: '' }
 
 export type WeekTable = {
   columns: { name: string; label: string }[]
@@ -129,6 +135,8 @@ export type TargetView = {
   data_months?: [number, number]
   filter?: {
     label: string
+    /** 이름 줄 끝 풍선 — 조회 조건의 「공정」(공용 거름)과 가르는 글. */
+    help: string
     placeholder: string
     options: Option[]
     selected: string[]
@@ -137,6 +145,8 @@ export type TargetView = {
     badge: { text: string; color: string }
     caption: string
     restore: string
+    /** 고르기 판 「선택 해제」 단추 글. */
+    clear: string
   }
   output?: { label: string; options: string[]; value: string; help: string }
   detail?: { label: string; value: boolean; shown: boolean }
@@ -148,6 +158,8 @@ export type TargetView = {
     clear: { label: string; icon: string; disabled: boolean; help: string | null }
   }
   exceptions?: { label: string }
+  /** 사이드바 「공정」 줄과 판 글(공용 공정 — 지금 앱에 짝 없음). */
+  process?: ProcessView
   body: Body
 }
 
@@ -168,7 +180,7 @@ export function conditionParams(values: Conditions): Record<string, string> {
   return out
 }
 
-export function queryText(source: Source, extra: Record<string, string>): string {
+export function queryText(source: Source, extra: Record<string, string>, shared: SharedAsk = NO_SHARED): string {
   const params = new URLSearchParams()
   if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
@@ -176,18 +188,20 @@ export function queryText(source: Source, extra: Record<string, string>): string
     params.set('to', String(source.period[1]))
   }
   for (const [name, value] of Object.entries(extra)) params.set(name, value)
+  for (const process of shared.processes) params.append('process', process)
+  if (shared.processes.length && shared.origin) params.set('origin', shared.origin)
   const text = params.toString()
   return text ? `?${text}` : ''
 }
 
-export function targetKey(source: Source, values: Conditions) {
-  return [SCREEN, 'view', source.revision, source.period, conditionParams(values)] as const
+export function targetKey(source: Source, values: Conditions, shared: SharedAsk = NO_SHARED) {
+  return [SCREEN, 'view', source.revision, source.period, conditionParams(values), shared] as const
 }
 
-export function useTargetView(source: Source, values: Conditions, enabled: boolean) {
+export function useTargetView(source: Source, values: Conditions, shared: SharedAsk, enabled: boolean) {
   return useQuery({
-    queryKey: targetKey(source, values),
-    queryFn: () => getJson<TargetData>(`${BASE}${queryText(source, conditionParams(values))}`),
+    queryKey: targetKey(source, values, shared),
+    queryFn: () => getJson<TargetData>(`${BASE}${queryText(source, conditionParams(values), shared)}`),
     staleTime: RECHECK_MS,
     enabled,
     // 화면 값을 바꾸는 동안 앞 결과를 그대로 두고 새 결과로 갈아 끼운다(지금 앱처럼 화면이 비지 않는다).
@@ -195,8 +209,8 @@ export function useTargetView(source: Source, values: Conditions, enabled: boole
   })
 }
 
-export function weeklyCsvHref(source: Source, values: Conditions): string {
-  return `${API_PREFIX}${BASE}/weekly.csv${queryText(source, conditionParams(values))}`
+export function weeklyCsvHref(source: Source, values: Conditions, shared: SharedAsk): string {
+  return `${API_PREFIX}${BASE}/weekly.csv${queryText(source, conditionParams(values), shared)}`
 }
 
 export function templateCsvHref(source: Source, values: Conditions): string {

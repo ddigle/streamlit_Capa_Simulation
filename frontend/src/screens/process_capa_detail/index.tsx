@@ -331,6 +331,7 @@ export default function ProcessCapaDetail() {
           setProducts={(products) => setView({ ...view, products })}
           upeh={upeh}
           setUpeh={setUpeh}
+          today={result.data?.meta.today}
         />
       ) : null}
       {entry ? <ProcessPicker options={entry.options} current={entry.process} onPick={pickProcess} /> : null}

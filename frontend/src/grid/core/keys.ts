@@ -209,7 +209,6 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/space_status/FloorList.tsx',
       'screens/space_status/FloorTable.tsx',
       'screens/space_status/widgets.tsx',
-      'screens/standard_target_capa/widgets.tsx',
       'shell/AlertCenter.tsx',
       'shell/HeaderChips.tsx',
       'space3d/MapFind.tsx',

@@ -9184,11 +9184,11 @@ export default function (component) {
   // 쪽 하나의 제목 칸(SVG, mm 단위) — 칸 글 · 범례 견본, 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리. 자리는 순수 셈
   // `printBandPage`(짜기가 잡은 띠 높이 · 글 폭 그대로)이고 여기서는 그리기만 한다.
   function printBandSvg(plan, page, cells, em, pal, recolor) {
-    const width = plan.sheet.w - 2 * plan.margin
+    const width = printRoomW(plan.sheet)
     const height = Math.max(plan.sheet.h - plan.sheet.foot - plan.band.top, 1)
     const layout = printBandPage(plan, cells, page, em)
     const node = el('svg', { class: 'lp-band', viewBox: `0 0 ${width} ${height}` })
-    node.setAttribute('style', printPlace(plan.sheet, { left: plan.margin, top: plan.band.top, w: width, h: height }))
+    node.setAttribute('style', printPlace(plan.sheet, { left: plan.sheet.left, top: plan.band.top, w: width, h: height }))
     for (const item of layout.items) {
       const size = item.pt * PRINT_PT_MM
       if (item.swatch) {
@@ -9411,7 +9411,7 @@ export default function (component) {
   const printValueWord = (field, value, pages) => {
     if (field === 'paper') return pages ? `${value} · ${pages}장` : String(value)
     if (field === 'minPt') return `${value}pt`
-    if (field === 'margin') return value ? `${value}mm` : '아래만'
+    if (field === 'margin') return value ? `${value}mm` : '표기 자리만'
     return value === 'pick' ? '고른 곳' : '층 전체'
   }
   function syncPrint() {

@@ -236,6 +236,8 @@ def test_the_upeh_assumption_marks_the_card_and_refuses_a_baseline_but_keeps_the
 ) -> None:
     plain = _blocks(host)
     field = plain["required_shortening/card.values"]["upeh"]
+    # 적용 구간은 시작 · 끝 한 벌인 달 값 칸이다 — 이름과 100% 라 잠긴 까닭(풍선)은 서버 글.
+    assert field["monthsLabel"] == "UPEH 적용 기간" and "100%" in field["lockedHelp"]
     assert field["percent"] == 100 and field["notApplied"] is None and field["reset"] is None
     assert field["help"].endswith(NOT_APPLIED_HELP)
     assert plain["required_shortening/save"]["refusal"] is None

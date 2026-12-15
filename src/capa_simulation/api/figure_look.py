@@ -10,7 +10,8 @@
   값으로 바꾼다(`figure_look` — 값은 생성물 `gen/figure_ix.json`, 원천은 공통 부품 바탕 토큰).
   바탕 · 격자 · 글자색과 판정 색은 두 테마 모두 그대로다.
 - 그림 함수가 trace(막대 · 점 · 선 · 테두리)와 주석 글 조각에 바로 적은 계열 색(강조 계열 ·
-  표준 · 실효 · 실적)도 어둠에서는 같은 색 차례의 자리로 바꾼다(`series_colors`). 뜻이 정해진
+  표준 · 실효 · 실적)도 어둠에서는 같은 색 차례의 자리로 바꾼다(`series_colors`). 막대처럼 넓은
+  면의 강조 계열은 같은 계열의 한 단 어두운 색이다(`face_colors`). 뜻이 정해진
   색(판정 · 설비 상태 · 제품 · Qual)과 고른 달 · 고른 칸 표지(도형)는 아니다.
 - 바탕은 지금 앱(Streamlit 1.63 프런트)이 `.streamlit/config.toml` 두 테마로 푼 값이다
   (`streamlit_look` — 색은 색 토큰 모듈의 `STREAMLIT_CHART_THEMES`).
@@ -40,6 +41,10 @@ IX_FILE: Final = Path(__file__).resolve().parent / "gen" / "figure_ix.json"
 CATEGORY_SLOTS: Final = 10
 # 그림 함수가 trace 에 바로 적는 계열 색 이름 — 색 차례의 첫 자리부터(강조 · 표준 · 실효 · 실적).
 SERIES_TOKENS: Final = ("ACCENT", "SERIES_STANDARD", "SERIES_EFFECTIVE", "SERIES_ACTUAL")
+
+# 넓은 면으로 그리는 것 — Plotly trace 종류 · Vega-Lite 표지 종류. 나머지는 선 · 점이다.
+FACE_TRACES: Final = frozenset({"bar", "waterfall", "pie"})
+FACE_MARKS: Final = frozenset({"bar", "area", "rect", "arc"})
 
 # Streamlit 1.63 기본 글꼴(본문)과 config.toml `headingFont` 를 프런트가 이어 붙인 글 그대로.
 STREAMLIT_BODY_FONT: Final = '"Source Sans", sans-serif, "Source Sans", sans-serif'
@@ -147,6 +152,17 @@ def series_colors(mode: Mode) -> Mapping[str, str]:
     }
 
 
+@cache
+def face_colors(mode: Mode) -> Mapping[str, str]:
+    """막대처럼 넓은 면이 읽는 표 — 선 · 점의 표(`series_colors`)에서 첫 색(강조 계열)만 같은 계열의
+    한 단 어두운 색이다(넓은 면에서는 첫 색이 화면에서 가장 밝은 곳이 된다)."""
+    colors = series_colors(mode)
+    if not colors:
+        return colors
+    held = json.loads(IX_FILE.read_text(encoding="utf-8"))["dark"]
+    return {**colors, next(iter(colors)): str(held["face"])}
+
+
 def _swap(value: Any, colors: Mapping[str, str]) -> Any:
     if isinstance(value, str):
         return colors.get(value.lower(), value)
@@ -157,24 +173,27 @@ def _swap(value: Any, colors: Mapping[str, str]) -> Any:
 
 def recolor_traces(traces: list[dict[str, Any]], mode: Mode) -> list[dict[str, Any]]:
     """Plotly trace 의 막대 · 점 · 선 색(`marker.color` · `line.color`)과 점 · 막대 테두리 색
-    (`marker.line.color` — 선 색 테두리로 점을 가르는 그림)만 계열 색 표로 바꾼다."""
-    colors = series_colors(mode)
-    if not colors:
+    (`marker.line.color` — 선 색 테두리로 점을 가르는 그림)만 계열 색 표로 바꾼다. 막대는 넓은 면의
+    표(`face_colors`)를 읽는다."""
+    if not series_colors(mode):
         return traces
 
-    def painted(part: Any) -> Any:
+    def painted(part: Any, colors: Mapping[str, str]) -> Any:
         if not isinstance(part, dict):
             return part
         made = dict(part)
         if "color" in made:
             made["color"] = _swap(made["color"], colors)
         if "line" in made:
-            made["line"] = painted(made["line"])
+            made["line"] = painted(made["line"], colors)
         return made
+
+    def table(trace: Mapping[str, Any]) -> Mapping[str, str]:
+        return face_colors(mode) if trace.get("type") in FACE_TRACES else series_colors(mode)
 
     return [
         {
-            key: painted(value) if key in ("marker", "line") else value
+            key: painted(value, table(trace)) if key in ("marker", "line") else value
             for key, value in trace.items()
         }
         for trace in traces
@@ -205,20 +224,24 @@ def recolor_annotations(notes: list[Any], mode: Mode) -> list[Any]:
 
 
 def recolor_vega(spec: Any, mode: Mode) -> Any:
-    """Vega-Lite 명세의 계열 색(색 눈금 `range` · 표지 `color`)만 같은 표로 바꾼다."""
-    colors = series_colors(mode)
+    """Vega-Lite 명세의 계열 색(색 눈금 `range` · 표지 `color`)만 같은 표로 바꾼다. 표지가 막대처럼
+    넓은 면인 칸은 넓은 면의 표(`face_colors`)를 읽는다."""
 
-    def walk(node: Any) -> Any:
+    def walk(node: Any, colors: Mapping[str, str]) -> Any:
         if isinstance(node, dict):
+            mark = node.get("mark")
+            kind = mark.get("type") if isinstance(mark, dict) else mark
+            if isinstance(kind, str):
+                colors = face_colors(mode) if kind in FACE_MARKS else series_colors(mode)
             return {
                 key: _swap(item, colors)
                 if key in ("range", "color") and isinstance(item, (str, list))
-                else walk(item)
+                else walk(item, colors)
                 for key, item in node.items()
             }
-        return [walk(item) for item in node] if isinstance(node, list) else node
+        return [walk(item, colors) for item in node] if isinstance(node, list) else node
 
-    return walk(spec) if colors else spec
+    return walk(spec, series_colors(mode)) if series_colors(mode) else spec
 
 
 # --------------------------------------------------------------------------- Plotly 견본

@@ -116,6 +116,7 @@ const LEGACY_LOOK_CALLERS: Record<string, string> = {
   'shell/ConditionPopups.tsx ScenarioPopup': 'stl md',
   'shell/EquipmentPopup.tsx EquipmentPopup': 'stl md',
   'shell/GuideDialog.tsx GuideDialog': 'guide 없음',
+  'ui/stlike/MonthRangeField.tsx MonthRangeField': 'stl sm',
 }
 /** 옛 겉과 함께만 여는 탈출구를 쓰는 자리(속성 이름까지). */
 const LEGACY_HATCHES = [
