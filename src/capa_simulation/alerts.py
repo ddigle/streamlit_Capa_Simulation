@@ -483,6 +483,12 @@ SPECS: Final[tuple[AlertSpec, ...]] = (
     # 묶음(`equipment_units.module_ratio_sum_groups`). 계산은 적힌 값 그대로이고 알리기만 한다 —
     # 환산비 칸을 고쳐 저장하면 풀린다. 묶음 목록은 그 Alarm 줄의 표다.
     AlertSpec("EQ-26", "check", "state", "설비 마스터 — 모듈 환산비 합이 1 이 아닌 Main 설비 묶음"),
+    # 정본 버킷 동기화 — 올리기가 멈춘(`SY-03`) 동안 저장한 DB 가 버킷에 오르지 않았다(저장은
+    # 받는다). 누구에게나 서고 내용은 그 DB 이름 목록이다 — 새 DB 가 더해지면 다시 뜬다. 새 서버만
+    # 낸다(`api/ops_alerts.py`).
+    AlertSpec(
+        "SY-09", "error", "state", "저장이 아직 버킷에 오르지 않음 — 올리기가 멈춘 동안의 저장"
+    ),
 )
 
 

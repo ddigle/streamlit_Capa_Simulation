@@ -18,6 +18,10 @@
   토큰 넷 `AD-10` · `AD-11` · `AD-23` · `AD-24` · 동기화 여덟 `SY-01` ~ `SY-08`. 낼 일이 있을 수
   없는 프로세스(결과 파일 · CD 전용 환경변수 · 동기화 설정이 없는 개발 PC — 프로세스 동안 그대로)는
   빌린 함수가 아무것도 내지 않아 빈 목록이다(지문 덩이 `shell/alerts` 그대로).
+- **새 서버만의 갈래**(`_own`) — 지금 앱에 없는 알림은 빌릴 함수가 없어 여기서 짓는다. 지금은
+  `SY-09` 하나다(`render_unsynced_saves_alert` — 올리기가 멈춘 동안 저장한 DB 가 버킷에 오르지
+  않음, 누구에게나). 재료는 빌린 동기화 갈래와 같은 일꾼 사본이고 같은 조건(`sync_alerts_possible`)
+  에서만 표지를 쓴다.
 - **넘어져도 상태 창구는 선다**: 갈래 하나가 예외를 내면 그 갈래만 빼고 로그 한 줄.
 - **로그인 최대 시간 10분 전**(`AD-20` — `expiry_notes`): 요청 칸 신원의 최대 시간 끝이 10분 안이면
   사건 알림 하나(고정 id — 그 로그인 묶음 지문, 화면이 같은 탭에서 한 번만 띄운다). 판정은 지금
@@ -36,7 +40,10 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
+
+if TYPE_CHECKING:
+    from capa_simulation.services.object_storage_manifest import DatasetName
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -131,6 +138,79 @@ def _borrowed() -> list[tuple[str, Callable[[], Any]]]:
     ]
 
 
+def _own() -> list[tuple[str, Callable[[], Any]]]:
+    """새 서버만 내는 알림 함수(빌린 갈래 뒤)."""
+    return [("unsynced_saves", render_unsynced_saves_alert)]
+
+
+UNSYNCED_SAVES_CODE: Final = "SY-09"
+UNSYNCED_SAVES_SHORT: Final = "저장이 아직 버킷에 오르지 않음"
+
+
+def unsynced_saves() -> tuple[str | None, tuple[DatasetName, ...]]:
+    """(멈춘 까닭, 버킷에 오르지 않은 DB) — 올리기가 멈춘(`SY-03` 판정) 동안 바뀐 DB 가 있을 때만
+    DB 가 찬다. 올리기 실패(`SY-02`)는 그 알림이 이미 「저장이 정본에 올라가지 못함」 이다."""
+    from capa_simulation import sync_boot
+    from capa_simulation.components import object_sync_status as screen
+    from capa_simulation.services.object_storage_manifest import DATASET_NAMES
+
+    if not sync_boot.is_managed():
+        return None, ()
+    status, health = screen.current_health()
+    if health.blocked is None or status is None:
+        return health.blocked, ()
+    return health.blocked, tuple(name for name in DATASET_NAMES if status.dirty.get(name))
+
+
+def render_unsynced_saves_alert() -> None:
+    """`SY-09` — 저장은 받되(막지 않는다) 그 저장이 아직 버킷에 오르지 않았음을 누구에게나 알린다.
+
+    지문 내용은 DB 이름 목록이라 멈춘 동안 다른 DB 에 첫 저장이 들면 다시 뜬다. 짧은 글 · 전문은
+    지금 `SY-02` · `SY-03` 과 같은 꼴 — 누구나 읽는 꼴(끝 「개발자에게 알려 주세요」)과 개발자 몫
+    전문(멈춘 까닭 · CI/CD · 환경변수 표 · 「그 화면으로」 Admin 「DB 동기화」)이다.
+    """
+    from capa_simulation import alerts, sync_boot
+    from capa_simulation.components import object_sync_status as screen
+    from capa_simulation.navigation import ADMIN_AREA
+    from capa_simulation.page_bootstrap import ADMIN_TAIL
+    from capa_simulation.page_tabs_state import tab_label
+    from capa_simulation.services.object_storage_manifest import DATASET_LABELS
+
+    if not sync_boot.sync_alerts_possible():
+        return
+    admin = developer_alerts_visible()
+    blocked, names = unsynced_saves()
+    active = bool(names)
+    labels = " · ".join(DATASET_LABELS[name] for name in names)
+    reason = "" if blocked is None else screen.BLOCKED_LABELS.get(blocked, blocked)
+    if not active:
+        text = full = None
+    elif admin:
+        text = f"{UNSYNCED_SAVES_SHORT} — {labels}"
+        full = (
+            f"올리기가 멈춘 동안({reason}) 저장한 {labels} DB 가 아직 버킷에 오르지 않았습니다. "
+            "이 서버에만 있어 CI/CD 를 누르거나 C-DEP 환경변수 표를 고치면(어느 칸이든 pod 가 다시 "
+            "뜸) 사라집니다. Admin 「DB 동기화」 와 런북 「세대 되돌리기」 를 보세요."
+        )
+    else:
+        text = f"{UNSYNCED_SAVES_SHORT}{ADMIN_TAIL}"
+        full = (
+            "올리기가 멈춘 동안 저장한 것이 아직 버킷(정본)에 오르지 않았습니다 — 이 서버에만 "
+            "있어 다음 배포에 사라질 수 있습니다. 개발자에게 알려 주세요."
+        )
+    to_panel = admin and active
+    alerts.state(
+        UNSYNCED_SAVES_CODE,
+        scope=None,
+        content=list(names) or None,
+        active=active,
+        text=text,
+        full=full,
+        goto=(tab_label(ADMIN_AREA), ADMIN_AREA.href) if to_panel else None,
+        target=screen.sync_panel_target() if to_panel else None,
+    )
+
+
 def _without_blank_page(note: dict[str, Any]) -> dict[str, Any]:
     """화면이 없는 표지(「그 화면으로」 없는 알림)는 화면 칸을 걷는다 — 바깥 틀이 지금 화면을
     단다."""
@@ -145,7 +225,7 @@ def state_notes() -> list[dict[str, Any]]:
     from capa_simulation.api.alert_capture import captured
 
     notes: list[dict[str, Any]] = []
-    for name, render in _borrowed():
+    for name, render in (*_borrowed(), *_own()):
         try:
             with captured("", "") as bucket, _judged_by_request():
                 render()
