@@ -17,6 +17,9 @@ export type DialogKind = 'form' | 'picker' | 'paste' | 'confirm' | 'viewer'
 export type DialogLook = 'kit' | LegacyLook
 export type LegacyLook = 'stl' | 'stc' | 'st' | 'adm' | 'home' | 'shk' | 'paste' | 'ref' | 'guide' | 'eq' | 'calc' | 'hs'
 
+/** 크기 단계를 지닌 옛 겉 → 그 겉이 지닌 단계. 이 겉들은 폭이 단계에서만 온다 — 부르는 쪽이 꼭 하나를 고른다(타입이 막는다). 빠뜨리면 내용
+ *  폭으로 줄어든 팝업이 선다. */
+type LegacySteps = { stl: 'sm' | 'md' | 'lg'; stc: 'sm' | 'lg'; st: 'md' | 'lg'; home: 'sm' | 'lg'; ref: 'sm' | 'lg'; shk: 'sm' | 'md' }
 /** 옛 겉의 크기 단계 — 그 자리 CSS 가 읽는 표지(data-size · 뿌리 · 몸 클래스)나 그 자리 폭. 부르는 쪽은 규격과 같은 단계 이름(size)만 준다. */
 type LegacySize = { data?: string; width?: string; root?: string; body?: string }
 /** st.dialog 세 폭 — 값은 바깥 틀 CSS 의 단계 이름(--capa-dialog-w-*), 좁은 창에서는 양옆 14px 안으로. */
@@ -54,7 +57,10 @@ type Skin = {
   pasteSize?: string
 }
 
-const SKINS: Record<DialogLook, Skin> = {
+/** 겉 표의 한 줄 — 단계를 지닌 옛 겉은 그 단계를 모두 적고(LegacySteps), 나머지 겉은 단계를 두지 않는다. */
+type SkinOf<L extends DialogLook> = Omit<Skin, 'sizes'> & (L extends keyof LegacySteps ? { sizes: Record<LegacySteps[L], LegacySize> } : unknown)
+
+const SKINS: { [L in DialogLook]: SkinOf<L> } = {
   kit: {
     root: 'kit-dialog',
     head: 'kit-dialog-head',
@@ -339,7 +345,7 @@ type FrameProps = {
 
 /** 팝업 상자 안 짜임 한 벌(머리 · 몸 · 아래 줄 · 꼬리). */
 function DialogFrame(props: FrameProps) {
-  const skin = SKINS[props.look ?? 'kit']
+  const skin: Skin = SKINS[props.look ?? 'kit']
   const { titleId } = props
   const Head = skin.headTag
   const actions = skin.actions && (skin.actionsAlways || props.actions != null) ? <div className={skin.actions}>{props.actions}</div> : null
@@ -398,8 +404,7 @@ type DialogVariant = {
 
 /** 옮기는 동안만 여는 탈출구 — 옛 겉(look)과 함께만 쓰고, 부르는 곳은 장부(kitCoverage LEGACY_LOOK_CALLERS)에 묶인다. 겉 입힘(④)에서 걷는다. */
 type LegacyHatches = {
-  look: LegacyLook
-  /** 크기 단계 밖 그 자리 폭(인라인 width · max-width — 창 폭을 따라 넓히는 팝업). */
+  /** 크기 단계 밖 그 자리 폭(인라인 width · max-width — 창 폭을 따라 넓히는 팝업). 크기 단계와 함께 주지 않는다. */
   width?: string | undefined
   /** 닫기 그림 이름을 지금 앱 글로(서버 글 「닫기」 등). */
   closeLabel?: string | undefined
@@ -409,16 +414,22 @@ type LegacyHatches = {
   onKeyDown?: ((event: KeyboardEvent<HTMLDialogElement>) => void) | undefined
 }
 
-type NoHatches = { look?: 'kit' | undefined } & { [K in Exclude<keyof LegacyHatches, 'look'>]?: never }
+type NoHatches = { look?: 'kit' | undefined } & { [K in keyof LegacyHatches]?: never }
+
+/** 옛 겉과 폭의 짝 — 단계를 지닌 겉은 제 단계 하나(shk 는 제 폭으로 갈음할 수 있음), 단계가 없는 겉(폭을 그 자리 CSS 가 쥠)은 아무것도 주지 않는다. */
+type LegacyWidth =
+  | { [L in keyof LegacySteps]: { look: L; size: LegacySteps[L]; width?: undefined } }[keyof LegacySteps]
+  | { look: 'shk'; size?: undefined; width: string }
+  | { look: Exclude<LegacyLook, keyof LegacySteps>; size?: undefined; width?: undefined }
 
 /** 규격 겉 팝업 — 정해 둔 변형만. */
 export type DialogProps = DialogVariant & NoHatches
 /** 옛 겉 팝업 — 옮기는 동안만(장부). */
-export type LegacyDialogProps = DialogVariant & LegacyHatches
+export type LegacyDialogProps = Omit<DialogVariant, 'size'> & Omit<LegacyHatches, 'width'> & LegacyWidth
 
 /** 부품 안 배관 — 공용 붙여넣기 창 손잡이(몸 뒤 꼬리 · 상자 ref). ui/kit 안에서만 쓴다(kitCoverage 그물). */
 type BoxProps = DialogVariant &
-  Partial<Omit<LegacyHatches, 'look'>> & {
+  LegacyHatches & {
     look?: DialogLook | undefined
     tail?: ReactNode
     dialogRef?: RefObject<HTMLDialogElement | null> | undefined
@@ -436,7 +447,7 @@ export function Dialog(props: DialogProps | LegacyDialogProps) {
 /** 팝업 상자 한 벌(배관 포함) — 화면은 Dialog 를 부른다. */
 export function DialogBox(props: BoxProps) {
   const look = props.look ?? 'kit'
-  const skin = SKINS[look]
+  const skin: Skin = SKINS[look]
   const sized = look === 'kit' || !props.size ? undefined : skin.sizes?.[props.size]
   const { staysOpen } = props
   // 숨어 닫힌 것인가 — useModal 이 걷히며 닫는 것보다 먼저 적는다(효과 차례 그대로 걷힌다). 다시 보이면 useModal 이 다시 연다.

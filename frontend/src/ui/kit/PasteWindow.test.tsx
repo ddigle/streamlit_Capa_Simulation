@@ -1,6 +1,8 @@
-// Purpose: 공용 붙여넣기 창 — 크기 셈(폭 · 글 칸 끝 맞춤 · 끈 크기 · 기억 칸 글) · 손잡이 셋(모서리 Tab · 이름 · 방향키 · 두 번 누름 기본 크기) · 연 때 기억한 크기 · 닫으면 기본 크기 · 제목 옆 작업 줄을 본다(다섯 창이 함께 쓰는 한 벌).
+// Purpose: 공용 붙여넣기 창 — 크기 셈(폭 · 글 칸 끝 맞춤 · 끈 크기 · 기억 칸 글) · 손잡이 셋(모서리 Tab · 이름 · 방향키 · 두 번 누름 기본 크기) · 연 때 기억한 크기 · 겉마다 기본 크기 · 닫으면 기본 크기 · 제목 옆 작업 줄을 본다(다섯 창이 함께 쓰는 한 벌).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { LegacyLook } from './Dialog.tsx'
 import { PasteWindow } from './PasteWindow.tsx'
 import { clampSize, dragSize, PASTE_HANDLE_LABEL, PASTE_SIZE_PREFIX, parseSize, pasteSizer } from './pasteSize.ts'
 
@@ -94,6 +96,24 @@ describe('공용 붙여넣기 창', () => {
     const head = box().querySelector('.kit-dialog-head')!
     expect([...head.children].map((node) => node.className)).toEqual(['kit-dialog-title', 'kit-dialog-actions', 'kit-dialog-close'])
     expect([...head.querySelectorAll('.kit-dialog-actions > *')].map((node) => node.textContent)).toEqual(['붙여넣기 적용', 'CSV 양식 다운로드'])
+  })
+
+  // 크기는 이 부품이 쥔다(큰 창) — 겉마다 그 자리 CSS 가 읽는 표지나 폭으로 풀린다. 기대값은 옮기기 전 다섯 창이 주던 값이다.
+  it.each([
+    [undefined, 'lg', undefined],
+    ['stl', undefined, 'min(var(--capa-dialog-w-large), calc(100vw - 28px))'],
+    ['stc', 'large', undefined],
+    ['st', 'large', undefined],
+    ['adm', 'paste', undefined],
+    ['paste', undefined, undefined],
+  ] as [LegacyLook | undefined, string | undefined, string | undefined][])('%s 겉의 기본 크기 — 표지 %s · 폭 %s', (look, mark, width) => {
+    const markup = renderToStaticMarkup(
+      <PasteWindow {...(look ? { look } : {})} title="DEMO" onClose={() => undefined}>
+        <textarea />
+      </PasteWindow>,
+    )
+    const opening = /^<dialog[^>]*>/.exec(markup)?.[0] ?? ''
+    expect([/\sdata-size="([^"]*)"/.exec(opening)?.[1], /\sstyle="width:([^";]+)/.exec(opening)?.[1]]).toEqual([mark, width])
   })
 
   it('손잡이 셋 — 모서리는 탭 자리 · 이름 · 방향키로 크기를 바꾸고 기억, 두 번 누르면 기본 크기로 돌아가 기억을 지운다', () => {

@@ -1,4 +1,4 @@
-// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업 · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 둔다(장부는 줄기만 한다 — 낡은 줄도 실패).
+// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업(겉 · 크기 단계까지) · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 둔다(장부는 줄기만 한다 — 낡은 줄도 실패).
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
@@ -45,6 +45,12 @@ function openings(body: string, name: string): { at: number; attrs: string }[] {
   return out
 }
 
+/** 여는 꼬리표의 속성 값 — 글로 적은 값 그대로, 식으로 준 값은 「?」(장부와 견줄 수 없음), 없으면 null. */
+function written(attrs: string, name: string): string | null {
+  const match = new RegExp(`(?:^|\\s)${name}=(?:"([^"]*)")?`).exec(attrs)
+  return match ? (match[1] ?? '?') : null
+}
+
 /** 그 파일이 ui/kit 의 부품 파일에서 들인 이름들(기본은 팝업 — Dialog · DialogBox · PasteWindow · ConfirmDialog). */
 function kitImports(body: string, modules = 'Dialog|PasteWindow|ConfirmDialog'): { local: string; imported: string }[] {
   const out: { local: string; imported: string }[] = []
@@ -77,37 +83,39 @@ const OUTSIDE = [
   'ui/stlike/DateRangeField.tsx',
 ]
 
-// D2-Q3 가 — 옛 겉(look)으로 여는 팝업(컴포넌트 이름까지 · 한 컴포넌트가 여럿이면 그 수). 화면마다 겉을 걷을 때(규격 ④) 줄을 지운다 — 새
-// 팝업은 look 없이(규격 겉) 부른다. 겉 밖 탈출구(폭 · 닫기 이름 · 키 먼저 받기)를 쓰는 줄은 LEGACY_HATCHES 가 따로 센다.
-const LEGACY_LOOK_CALLERS: Record<string, number> = {
-  'screens/admin_area/StartCheck.tsx TokenRow': 1,
-  'screens/admin_area/tabs.tsx NoticeTab': 1,
-  'screens/admin_area/tabs.tsx PasteDialog': 1,
-  'screens/available_equipment_status/CutoffDialog.tsx CutoffDialog': 1,
-  'screens/available_equipment_status/ImportDialog.tsx ImportDialog': 1,
-  'screens/available_equipment_status/SaveHistory.tsx SaveHistory': 1,
-  'screens/calculation_result/ProcessPicker.tsx ProcessPicker': 1,
-  'screens/home/HomeDialogs.tsx KeyProcessDialog': 1,
-  'screens/home/HomeDialogs.tsx ProcessFilterDialog': 1,
-  'screens/home_settings/index.tsx HomeSettingsDialog': 1,
-  'screens/load_conversion/dialogs.tsx PasteDialog': 1,
-  'screens/load_conversion/dialogs.tsx VirtualProductDialog': 1,
-  'screens/reference_data/PasteDialog.tsx PasteDialog': 1,
-  'screens/reference_data/StepDialog.tsx StepDialog': 1,
-  'screens/reference_data/pickers.tsx ProcessDialog': 1,
-  'screens/required_shortening/dialogs.tsx CumulativeDialog': 1,
-  'screens/required_shortening/dialogs.tsx LevelDialog': 1,
-  'screens/required_shortening/qual.tsx QualDialog': 1,
-  'screens/scenario_management/CheckPanel.tsx CheckPanel': 1,
-  'screens/scenario_management/OfficialDialog.tsx OfficialDialog': 1,
-  'screens/standard_target_capa/dialogs.tsx ClearDialog': 1,
-  'screens/standard_target_capa/dialogs.tsx PasteDialog': 2,
-  'screens/voc/postDialog.tsx NewPost': 1,
-  'screens/voc/postDialog.tsx VocPostDialog': 1,
-  'shell/ConditionPopups.tsx PeriodPopup': 1,
-  'shell/ConditionPopups.tsx ScenarioPopup': 1,
-  'shell/EquipmentPopup.tsx EquipmentPopup': 1,
-  'shell/GuideDialog.tsx GuideDialog': 1,
+// D2-Q3 가 — 옛 겉(look)으로 여는 팝업(컴포넌트 이름까지)과 그 겉 · 크기 단계 — 옮기기 전 그 자리 폭 · 크기 표지를 단계 이름으로 적은 것이다(한
+// 컴포넌트가 여럿이면 「·」 로 차례대로). 「없음」 은 폭을 그 자리 CSS 가 쥐는 겉, 「제 폭」 은 창 폭을 따라 넓히는 팝업, 「붙여넣기」 는 크기를 공용
+// 붙여넣기 창이 쥔 것. 화면마다 겉을 걷을 때(규격 ④) 줄을 지운다 — 새 팝업은 look 없이(규격 겉) 부른다. 겉 밖 탈출구(폭 · 닫기 이름 · 키 먼저
+// 받기)를 쓰는 줄은 LEGACY_HATCHES 가 따로 센다.
+const LEGACY_LOOK_CALLERS: Record<string, string> = {
+  'screens/admin_area/StartCheck.tsx TokenRow': 'adm 없음',
+  'screens/admin_area/tabs.tsx NoticeTab': 'adm 없음',
+  'screens/admin_area/tabs.tsx PasteDialog': 'adm 붙여넣기',
+  'screens/available_equipment_status/CutoffDialog.tsx CutoffDialog': 'eq 없음',
+  'screens/available_equipment_status/ImportDialog.tsx ImportDialog': 'stl 붙여넣기',
+  'screens/available_equipment_status/SaveHistory.tsx SaveHistory': 'stl lg',
+  'screens/calculation_result/ProcessPicker.tsx ProcessPicker': 'calc 없음',
+  'screens/home/HomeDialogs.tsx KeyProcessDialog': 'home sm',
+  'screens/home/HomeDialogs.tsx ProcessFilterDialog': 'home lg',
+  'screens/home_settings/index.tsx HomeSettingsDialog': 'hs 없음',
+  'screens/load_conversion/dialogs.tsx PasteDialog': 'st 붙여넣기',
+  'screens/load_conversion/dialogs.tsx VirtualProductDialog': 'st md',
+  'screens/reference_data/PasteDialog.tsx PasteDialog': 'paste 붙여넣기',
+  'screens/reference_data/StepDialog.tsx StepDialog': 'ref lg',
+  'screens/reference_data/pickers.tsx ProcessDialog': 'ref sm',
+  'screens/required_shortening/dialogs.tsx CumulativeDialog': 'shk md',
+  'screens/required_shortening/dialogs.tsx LevelDialog': 'shk sm',
+  'screens/required_shortening/qual.tsx QualDialog': 'shk 제 폭',
+  'screens/scenario_management/CheckPanel.tsx CheckPanel': 'stl lg',
+  'screens/scenario_management/OfficialDialog.tsx OfficialDialog': 'stl md',
+  'screens/standard_target_capa/dialogs.tsx ClearDialog': 'stc sm',
+  'screens/standard_target_capa/dialogs.tsx PasteDialog': 'stc lg · stc 붙여넣기',
+  'screens/voc/postDialog.tsx NewPost': 'stl md',
+  'screens/voc/postDialog.tsx VocPostDialog': 'stl md',
+  'shell/ConditionPopups.tsx PeriodPopup': 'stl sm',
+  'shell/ConditionPopups.tsx ScenarioPopup': 'stl md',
+  'shell/EquipmentPopup.tsx EquipmentPopup': 'stl md',
+  'shell/GuideDialog.tsx GuideDialog': 'guide 없음',
 }
 /** 옛 겉과 함께만 여는 탈출구를 쓰는 자리(속성 이름까지). */
 const LEGACY_HATCHES = [
@@ -222,8 +230,8 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
     )
     expect([...roots].sort()).toEqual(DIALOG_ROOTS)
   })
-  it('옛 겉(look) 팝업 · 탈출구는 장부의 자리에서만 쓴다 — 배관(DialogBox)은 ui/kit 안, 견본 표지(KitSpecimen)는 개발 길 안', () => {
-    const legacy: Record<string, number> = {}
+  it('옛 겉(look) 팝업 · 탈출구는 장부의 자리에서만 그 겉 · 그 크기로 쓴다 — 배관(DialogBox)은 ui/kit 안, 견본 표지(KitSpecimen)는 개발 길 안', () => {
+    const legacy: Record<string, string> = {}
     const hatches = new Set<string>()
     const box: string[] = []
     const specimen: string[] = []
@@ -234,9 +242,11 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
         if (imported === 'DialogBox') box.push(name)
         if (imported === 'KitSpecimen' && !name.startsWith('dev/')) specimen.push(name)
         for (const { at, attrs } of openings(body, local)) {
-          if (!/(?:^|\s)look=/.test(attrs)) continue
+          const look = written(attrs, 'look')
+          if (look === null) continue
           const owner = `${name} ${definitionAt(body, at)}`
-          legacy[owner] = (legacy[owner] ?? 0) + 1
+          const step = imported === 'PasteWindow' ? '붙여넣기' : (written(attrs, 'size') ?? (written(attrs, 'width') === null ? '없음' : '제 폭'))
+          legacy[owner] = legacy[owner] ? `${legacy[owner]} · ${look} ${step}` : `${look} ${step}`
           for (const match of attrs.matchAll(/(?:^|\s)(width|closeLabel|onKeyDown)=/g)) hatches.add(`${name} ${match[1] ?? ''}`)
         }
       }

@@ -216,6 +216,7 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
     render(
       <Dialog
         look="stl"
+        size="md"
         open
         title="DEMO"
         onClose={onClose}
@@ -255,11 +256,32 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
     ['adm', undefined, undefined, 'adm-dialog', 'adm-dialog-body'],
   ] as const)('%s 겉의 크기 %s → 표지 %s · %s', (look, size, mark, root, body) => {
     render(
-      <Dialog look={look} size={size} open title="DEMO" onClose={() => undefined}>
+      <DialogBox look={look} size={size} open title="DEMO" onClose={() => undefined}>
         <p>몸</p>
-      </Dialog>,
+      </DialogBox>,
     )
     expect([box().dataset.size, box().className, box().querySelector('p')?.parentElement?.className]).toEqual([mark, root, body])
+  })
+
+  it('크기 단계를 지닌 옛 겉은 size 를 빠뜨리거나 그 겉에 없는 단계를 주면 타입이 막는다 — 폭을 따로 주는 것은 shk 하나, 나머지 겉은 크기를 받지 않는다', () => {
+    // 폭이 단계에서만 오는 겉이라 빠뜨리면 내용 폭으로 줄어든 팝업이 선다 — 아래 줄의 참 · 거짓이 바뀌면 tsc 가 빨강이다.
+    type Common = { open: true; title: string; onClose: () => void }
+    type Takes<P> = Common & P extends LegacyDialogProps ? true : false
+    const takes: [
+      Takes<{ look: 'stl' }>,
+      Takes<{ look: 'stc' }>,
+      Takes<{ look: 'st' }>,
+      Takes<{ look: 'home' }>,
+      Takes<{ look: 'ref' }>,
+      Takes<{ look: 'shk' }>,
+      Takes<{ look: 'home'; size: 'md' }>,
+      Takes<{ look: 'stl'; size: 'md' }>,
+      Takes<{ look: 'shk'; width: string }>,
+      Takes<{ look: 'stl'; width: string }>,
+      Takes<{ look: 'adm' }>,
+      Takes<{ look: 'adm'; size: 'md' }>,
+    ] = [false, false, false, false, false, false, false, true, true, false, true, false]
+    expect(takes).toHaveLength(12)
   })
 
   it('Admin 붙여넣기 창은 크기 표지 paste, 가용설비 설정은 닫기 그림에 이름 풍선, 공용 공정 판은 몸 글이 ko', () => {
@@ -286,7 +308,7 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
 
   it('home · shk 는 닫힌 동안도 머리 · 몸 칸을 두고 몸 내용만 열린 동안 그린다', () => {
     render(
-      <Dialog look="home" open={false} title="공정 필터" icon="filter_alt" onClose={() => undefined}>
+      <Dialog look="home" size="lg" open={false} title="공정 필터" icon="filter_alt" onClose={() => undefined}>
         <p>몸</p>
       </Dialog>,
     )

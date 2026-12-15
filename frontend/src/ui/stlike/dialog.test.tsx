@@ -1,7 +1,7 @@
 // Purpose: 시험 — st.dialog 꼴 팝업(공용 팝업 옛 겉 stl)의 폭이 단계 이름(--capa-dialog-w-*)을 읽고, 틀에는 지금 st.dialog 잰 값(small 437.5 · medium 750 · large 1120), 테마 층은 iX 단계(480 · 720 · 1120)에 잇는다 · 좁은 창 양옆 14px · 손 팝업 small 꼴(지금 500 — 필요 단축 일정 「목표 확보율」 포함)도 한 이름.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { Dialog, type DialogSize, type LegacyLook } from '../kit/Dialog.tsx'
+import { DialogBox, type DialogSize, type LegacyLook } from '../kit/Dialog.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -14,7 +14,7 @@ const DIALOG_WIDTH = { small: 437.5, medium: 750, large: 1120 } as const
 
 /** 옛 겉 팝업이 크기 단계에 다는 폭(그려 낸 글에서 — 시험 문서의 style 은 min() 을 버린다). */
 function widthOf(look: LegacyLook, size: DialogSize): string | undefined {
-  const markup = renderToStaticMarkup(<Dialog look={look} size={size} open title="DEMO" onClose={() => undefined} />)
+  const markup = renderToStaticMarkup(<DialogBox look={look} size={size} open title="DEMO" onClose={() => undefined} />)
   return /^<dialog[^>]*\sstyle="width:([^";]+)/.exec(markup)?.[1]
 }
 
@@ -23,11 +23,12 @@ describe('st.dialog 꼴 팝업 폭', () => {
     expect(widthOf('stl', 'lg')).toBe('min(var(--capa-dialog-w-large), calc(100vw - 28px))')
     expect(widthOf('stl', 'md')).toBe('min(var(--capa-dialog-w-medium), calc(100vw - 28px))')
     expect(widthOf('stl', 'sm')).toBe('min(var(--capa-dialog-w-small), calc(100vw - 28px))')
+    // 필요 단축 일정 「누적 진척」(옛 겉 shk) — 같은 medium 단계.
+    expect(widthOf('shk', 'md')).toBe('min(var(--capa-dialog-w-medium), calc(100vw - 28px))')
   })
 
   it('틀은 지금 잰 값(437.5 · 750 · 1120), 테마 층은 원천 iX 단계(480 · 720 · 1120 — 보드 MA-NUM ④ 가)', () => {
     const shell = read('styles/shell.css')
-    expect(DIALOG_WIDTH).toEqual({ small: 437.5, medium: 750, large: 1120 })
     for (const [step, px] of Object.entries(DIALOG_WIDTH)) expect(value(shell, `--capa-dialog-w-${step}`)).toBe(`${px}px`)
     const skin = read('styles/skin-ix.css')
     const kit = JSON.parse(read('tokens/kit/ix.json')) as { base: Record<string, string> }
