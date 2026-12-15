@@ -264,19 +264,22 @@ function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo
 // 이름표 치수(화면 점) — 높이 · 양옆 여백 합 · 이름표끼리와 화면 끝에서 띄움 · 이웃 이름표를 올리는 끝
 const TAG = { h: 18, pad: 10, gap: 1, edge: 4, most: 80 };
 const tagFont = () => `700 ${13 * V.dpr}px ${FONT}`;
+// 놀이 탁자에 마주 앉았으면 내 이름표 위에 서는 안내 — [글, 장면 점 x, y](아니면 null). my 는 내 자리(at(null))
+const playHint = (my) => (tableMate() ? ['같이 놀기 · Space', my.x, my.y0 - 45 - headUp(null, my.po)] : null);
 // 이름표 상자(캔버스 점 — 가운데 x · y, rawX · rawY 는 당기기 앞). 화면 가장자리에 걸친 것만 안으로 당긴다 — 멀리 화면 밖에 있는 사람 이름은 없다(null)
 function tagBox(name, wx, wy) {
   const d = V.dpr, [rawX, rawY] = toScreen(wx, wy), w = ctx.measureText(name).width + TAG.pad * d, h = TAG.h * d, edge = TAG.edge * d;
   if (rawX < -w / 2 || rawX > V.cw + w / 2 || rawY < -40 * V.S || rawY > V.ch + h) return null;
   return { x: clamp(rawX, w / 2 + edge, V.cw - w / 2 - edge), y: clamp(rawY, h / 2 + edge, V.ch - h / 2 - edge), rawX, rawY, w, h };
 }
-// 겹친 이름표를 벌린다 — 내 이름표는 제자리이고, 이웃은 앞에 선 사람부터 자리를 잡아 겹친 이름표 바로 위로 올라간다(rise — 장면 점, 말풍선 · 감정도 함께).
+// 겹친 이름표를 벌린다 — 내 이름표(놀이 탁자의 안내 글도)는 제자리이고, 이웃은 앞에 선 사람부터 자리를 잡아 겹친 이름표 바로 위로 올라간다(rise — 장면 점,
+// 말풍선 · 감정도 함께).
 // 화면 위 끝이라 못 올라가면 겹친 이름표의 가까운 옆(막혔으면 반대쪽)으로 비키고(aside), 한곳에 많이 뭉쳐 둘 다 안 되면 제자리다. 옮길 때는 서서히 간다.
 // 그네에 앉은 사람은 쉬는 줄에서 재고 흔들리는 폭까지 상자로 쳐서, 흔들리는 동안 이름표가 오르내리지 않는다
 function spreadTags(people, at, ease) {
   const d = V.dpr, gap = TAG.gap * d, edge = TAG.edge * d; ctx.font = tagFont();
   const boxOf = (e) => { const o = at(e), b = tagBox(e ? nameOf(e) : myName(), o.x, o.y0 - 33 - headUp(e, o.po)); if (b && o.swings) b.h += 2 * SWING.px * V.S; return b && { ...b, e }; };
-  const taken = [boxOf(null)].filter(Boolean);
+  const hint = playHint(at(null)), taken = [boxOf(null), hint && tagBox(...hint)].filter(Boolean);
   const hitBy = (b, x, y) => taken.find((r) => Math.abs(r.x - x) < (r.w + b.w) / 2 && Math.abs(r.y - y) < (r.h + b.h) / 2);
   const glide = (v, to) => (v === undefined || Math.abs(to - v) < 0.1 ? to : v + (to - v) * ease);
   for (const b of people.map(boxOf).filter(Boolean).sort((p, q) => q.y - p.y)) {
@@ -306,8 +309,7 @@ function drawLabels(people, t, at) {
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
   const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
-  // 놀이 탁자에 마주 앉았으면 내 이름표 위에
-  if (tableMate()) tag('같이 놀기 · Space', my.x, my.y - 45 - upOf(null, my.po), PAL.white, false);
+  const hint = playHint(my); if (hint) tag(...hint, PAL.white, false);
   // 말풍선
   ctx.font = `${15 * d}px ${FONT}`;
   const bub = (o, wx, fy, up) => {

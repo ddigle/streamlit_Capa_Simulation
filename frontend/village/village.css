@@ -142,8 +142,10 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .pltalk .say input{flex:1 1 60px;width:100%}
 .pltalk .say .btn{flex:none;padding:0 12px;font-size:15px}
 .playchip{position:absolute;z-index:2;right:12px;bottom:calc(var(--botH,120px) + 10px);max-width:calc(100% - 24px)}
-#stage.playChip .side{max-height:calc(100% - 130px - var(--botH,120px))}
 #stage.playChip.decoOpen .playchip{bottom:calc(var(--botH,120px) + 36% + 20px)}
+/* 접은 놀이 단추는 「사람들」 판 아래에 서고 판이 그만큼 낮다. 낮은 창에서는 판 왼쪽에 서고(판 높이는 그대로) 대화 줄이 그 위로 비킨다 */
+@media (min-height:601px),(max-width:539px) and (min-height:481px){#stage.playChip .side{max-height:calc(100% - 130px - var(--botH,120px))}}
+@media (min-width:540px) and (max-height:600px){#side:not([hidden])~.playchip{right:340px;max-width:calc(100% - 352px)}#stage.playChip #side:not([hidden])~.bottom .log{max-height:66px;margin-bottom:52px}}
 .games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media (min-width:701px) and (max-height:720px){.play{width:min(620px,calc(100% - 24px))}}
 @media (min-width:701px) and (max-height:500px){#stage.playOpen .bottom{display:none}}
@@ -205,7 +207,9 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 [hidden]{display:none!important}
 @media (max-width:760px){.deco.open{left:12px;right:12px;top:auto;width:auto;bottom:calc(var(--botH,120px) + 10px);max-height:36%}#stage.decoOpen .log,#stage.decoOpen .hotbar,#stage.decoOpen .emos{display:none}.deco.open .fl{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:64px;overflow-x:auto;padding-bottom:4px}}
 @media (max-width:700px){.pmenu .acts{grid-template-columns:repeat(2,minmax(0,1fr))}.pmenu .why{grid-column:1/-1}.talkhead h2{margin:0}.talk .lines{flex-basis:140px}h1{font-size:24px}.log{max-height:66px}.slot{width:46px;height:46px}.hotbar{gap:4px;padding:5px}.chat{flex-basis:100%}.hud-tl{font-size:15px;padding:6px 10px}.hud-tl .t{font-size:20px}.side{top:60px}.deco{top:96px}.where{font-size:15px;padding:8px 10px}.hud-tr{max-width:calc(100% - 150px)}}
-/* 낮은 창 — 아래 띠 위만으로는 「사람들」 판에 편 카드의 단추가 안 들어가, 위로 올리고 모자라면 띠 위로 겹친다. 대화 줄은 시계 판 오른쪽으로 비킨다 */
-@media (max-height:480px){.side{top:8px;max-height:max(calc(100% - 20px - var(--botH,120px)),min(240px,calc(100% - 16px)))}.log{margin-left:144px}}
+/* 낮은 창 — 사람 카드의 단추는 두 줄씩 선다. 아래 띠 위만으로는 「사람들」 판에 편 카드의 단추가 안 들어가, 위로 올리고 모자라면 띠 위로 겹친다. 대화 줄은
+   시계 판 오른쪽으로 비키고, 출석 카드가 떠 있으면 그 아래까지만 찬다. 좁기도 하면 접은 놀이 단추는 판 뒤다 */
+@media (max-height:600px){.pmenu .acts{grid-template-columns:repeat(2,minmax(0,1fr))}.pmenu .why{grid-column:1/-1}}
+@media (max-height:480px){.side{top:8px;max-height:max(calc(100% - 20px - var(--botH,120px)),min(240px,calc(100% - 16px)))}.log{margin-left:144px}#stampCard:not([hidden])~.bottom .log{max-height:66px}.playchip{z-index:1}}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}.veil{transition:none}}
 .outside{margin:24px 16px;font:16px/1.5 var(--font)}
