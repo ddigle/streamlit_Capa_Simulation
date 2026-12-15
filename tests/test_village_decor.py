@@ -81,7 +81,7 @@ async function main() {
         return Object.keys(by).length === list.length && list.every((f) => by[f.id] === f);
       }),
     }),
-    furniture: async () => (await import(input.urls.house)).FURN.map((f) => f.id),
+    furniture: async () => (await import(input.urls.house)).FURN_ALL.map((f) => f.id),
     encode: (d) => [D.encTiles(d.tiles), D.encItems(items(d.items))],
     read: (deco) => { const d = D.readDeco(deco); return { ...plain(d), write: D.writeDeco(d) }; },
     fit: (d, [kind, id, x, y], z, l, skip = null) => {

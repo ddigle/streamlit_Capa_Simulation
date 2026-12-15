@@ -30,6 +30,9 @@ ES 모듈로 들여 벡터와 견준다.
   밭 · 집 규칙이 표에서 읽은 값(밭 자리 · 가구 한도 · 문 앞 칸)과 표 안 자리가 장면 안에
   맞물리는지(울타리 · 벽 · 문 · 출구 옆 도착 칸)를 본다. 표의 장면 크기는 `dims` 와 같아야
   한다 — 저장소 밖 하네스의 장면 크기 파일이 같은 꼴이고, 하네스가 그 파일과 이 표를 견준다.
+- **표끼리 맞물림**: 가축 우리와 먹이통이 농장 단계마다 장면 안 · 밭 울타리 밖에 서고 농장 꾸밈
+  시험이 손으로 그린 우리 지도와 같은지, 창고(`inv`)를 함께 쓰는 가구 · 농장 물건과 산 것
+  목록(`own`)을 함께 쓰는 차림 · 반려 옷의 id 가 안 겹치는지.
 - **사람 상자**(`village_person.json`): 사람 그림 칸(24×36 · 발 점 12, 34)이 옛 칸(18×29 · 발 점
   9, 27)을 왼 3 · 위 7 여백으로 품는지와 `personBox` — 머리 모양 · 자세(서기 · 바닥 앉음 · 자리
   앉음)마다 그림의 불투명 상자 · 틀린 모습은 기본 모습 상자. 그림과 상자가 실제로 맞는지는 저장소
@@ -209,6 +212,19 @@ async function main() {
       },
       derived: { FIELD: farm.FIELD, HOUSE_MAX: house.HOUSE_MAX, DOOR_FRONT: house.DOOR_FRONT },
     },
+    pens: stages.FARM_STAGES.map(({ w }) => {
+      const P = herd.pens(w), { fence, solid } = herd.penCells(w, { hen: true, big: true });
+      return {
+        fence, solid: [...solid].map((i) => [i % w, Math.floor(i / w)]), trough: herd.TROUGH,
+        doors: [herd.TROUGH, P.hen.gate, P.big.gate], inside: [P.hen.in, P.big.in],
+      };
+    }),
+    caps: [stages.FARM_STAGES, stages.HOUSE_STAGES, herd.HERD_MAX, decor.DECO_MAX]
+      .map((list) => list.length),
+    ids: [
+      [...house.FURN_ALL, ...decor.FDECO].map((f) => f.id), decor.FTILE.map((f) => f.id),
+      [...Object.values(look.WEAR).flat(), ...pet.PWEAR].map((r) => r.id).filter((id) => id),
+    ],
     limits: {
       FW: farm.FW, FH: farm.FH, FN: farm.FN, days: farm.CROPS.map((c) => c.days), PRES_MAX,
       HOUSE_MAX: house.HOUSE_MAX, walls: house.WALLS.length, floors: house.FLOORS.length,
@@ -645,7 +661,8 @@ def test_house_code(ran: dict[str, Any]) -> None:
 
 
 def test_house_code_from_others_is_checked(ran: dict[str, Any]) -> None:
-    """받은 집 부호 — 꼴이 틀리면 통째로 버리고, 꼴이 맞으면 규칙에 안 맞는 가구만 뺀다."""
+    """받은 집 부호 — 꼴이 틀리면 통째로 버리고, 꼴이 맞으면 모르는 번호(그 하나만)와 규칙에 안 맞는
+    가구만 뺀다."""
     assert not _differ(HOUSE["decode"], ran["house_decode"])
 
 
@@ -721,6 +738,42 @@ def test_the_stage_places_fit_their_scene(ran: dict[str, Any]) -> None:
         assert room["y"] + room["h"] == front["y"] == house["h"] - 1
         assert room["x"] <= front["x"] and front["x"] + front["w"] <= room["x"] + room["w"]
         assert house["max"] > 0
+
+
+def test_the_pens_stand_inside_every_farm(ran: dict[str, Any]) -> None:
+    """가축 우리 · 먹이통은 농장 단계마다 테두리 나무 안, 밭 울타리와 한 줄 떨어진 북쪽에 선다 —
+    출구 · 도착 칸을 막지 않고, 문 · 먹이통 앞은 빈칸이다. 단계 0 의 자리는 농장 꾸밈 시험이 쓰는
+    우리 지도 · 목표 칸과 같다."""
+    table, ways = ran["stages"]["table"], ran["stages"]["table"]["FARM_WAYS"]
+    assert ran["caps"] == [len(table["FARM_STAGES"])] * 4
+    for farm, pens in zip(table["FARM_STAGES"], ran["pens"], strict=True):
+        field, solid = farm["field"], {(x, y) for x, y in pens["solid"]}
+        assert all(1 <= x <= farm["w"] - 2 and 1 <= y < field["y"] - 2 for x, y in solid)
+        assert all(q["x"] + q["w"] <= farm["w"] - 1 for q in pens["inside"])
+        taken = {(e["x"], e["y"]) for e in (ways["toVillage"], ways["toHouse"])}
+        taken |= {(e[0], e[1]) for e in (ways["fromVillage"], ways["fromHouse"])}
+        taken |= {(door["x"], door["y"] + 1) for door in pens["doors"]}
+        assert not taken & solid
+    pens, drawn = ran["pens"][0], _read("village_decor.json")["farm"]
+    left, top = drawn["pens_at"]
+    shut = [
+        [x, y]
+        for y, row in enumerate(drawn["pens"], start=top)
+        for x, char in enumerate(row, start=left)
+        if char != "o"
+    ]
+    # 지도의 맨 오른쪽 울타리 줄은 장면 테두리 나무다 — 우리 셈에는 없다
+    edge = table["FARM_STAGES"][0]["w"] - 1
+    assert sorted(pens["solid"]) == sorted(cell for cell in shut if cell[0] != edge)
+    assert [[door["x"], door["y"] + 1] for door in pens["doors"]] == drawn["pen_goals"]
+
+
+def test_things_kept_together_never_share_a_name(ran: dict[str, Any]) -> None:
+    """가구와 농장 물건은 창고 한 곳(`inv`)에, 차림과 반려 옷은 산 것 목록 한 곳(`own`)에 id 로
+    든다 — 표마다 겹치는 id 가 없고, 앞 판이 모르는 채로 지켜 주는 꼴이다."""
+    for ids in ran["ids"]:
+        assert len(ids) == len(set(ids)) > 0
+        assert not [i for i in ids if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", i)]
 
 
 def _keys_and_fields(case: dict[str, Any], got: dict[str, Any]) -> list[str]:
