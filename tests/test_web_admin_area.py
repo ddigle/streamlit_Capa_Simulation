@@ -222,6 +222,89 @@ def test_the_list_row_of_db_sync_carries_the_panel_verdict_words_and_a_tone(
     assert (sync["verdict"], sync["tone"]) == (verdict, tone)
 
 
+@pytest.mark.parametrize(
+    ("title", "audit", "verdict", "tone", "overdue_line"),
+    [
+        # 미전송만 있는 감사(실패 없음 · 30분 안)는 판정을 바꾸지 않는다 — 쓰는 동안 늘 있다.
+        ("올릴 것 없음", {"unshipped_since": -60.0}, "올릴 것 없음 · CI/CD 눌러도 됨", "ok", False),
+        ("올릴 것 없음", {"failures": 1}, "올릴 것 없음 · 기다리세요", "wait", False),
+        (
+            "올릴 것 없음",
+            {"unshipped_since": -1_801.0},
+            "올릴 것 없음 · 누르면 감사 기록 잃음",
+            "bad",
+            True,
+        ),
+        ("올릴 것 있음", {"failures": 2}, "올릴 것 있음 · 기다리세요", "wait", False),
+        (
+            "올리는 중",
+            {"failures": 3, "unshipped_since": -3_600.0},
+            "올리는 중 · 누르면 감사 기록 잃음",
+            "bad",
+            True,
+        ),
+        # DB 가 이미 빨강이면 DB 낱말이 선다(더 나쁜 쪽이 이김 — 같으면 DB).
+        ("실패", {"unshipped_since": -3_600.0}, "실패 · 누르면 저장 잃음", "bad", True),
+    ],
+)
+def test_the_cicd_verdict_of_the_new_screen_watches_audit_failures_and_the_30_minute_limit(
+    host: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    title: str,
+    audit: dict[str, Any],
+    verdict: str,
+    tone: str,
+    overdue_line: bool,
+) -> None:
+    """감사 올리기는 실패이거나 올리지 못한 줄이 30분 넘게 남았을 때만 판정을 주황 · 빨강으로
+    올린다(감사 미전송 수는 보지 않음). 빨강의 까닭은 값 줄 「감사 올리기 밀림 · 30분 넘음」 이고
+    「복사」 글 제목도 같은 낱말이다. 지금 화면 배지 표는 그대로다."""
+    import time as clock
+
+    from capa_simulation import object_sync_worker
+    from capa_simulation.api import data_place
+    from capa_simulation.audit import shipper
+    from capa_simulation.components import object_sync_status
+
+    now = clock.monotonic()
+    state = dict(audit)
+    if "unshipped_since" in state:
+        state["unshipped_since"] = now + state["unshipped_since"]
+    health = object_sync_worker.SyncHealth(title)
+    monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
+    monkeypatch.setattr(object_sync_status, "current_health", lambda: (_sync_status(), health))
+    monkeypatch.setattr(audit_recorder, "enabled", lambda: True)
+    monkeypatch.setattr(shipper, "health", lambda: shipper.AuditHealth(worker=True, **state))
+    _status, body = _get(host, "/admin/diag")
+    sync = body["data"]["blocks"]["admin_area/diag"]["sync"]
+    assert (sync["verdict"], sync["tone"]) == (verdict, tone)
+    assert sync["copy"].startswith(f"DB 동기화 · {verdict}\n")
+    assert ("**감사 올리기 밀림** · 30분 넘음" in sync["lines"]) is overdue_line
+    assert object_sync_status.cicd_verdict(health) == object_sync_status.CICD_VERDICTS[title]
+
+
+def test_the_cicd_verdict_ignores_audit_on_a_server_without_audit(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """감사 기록이 꺼진 서버는 감사 상태가 남아 있어도 DB 판정 그대로다."""
+    import time as clock
+
+    from capa_simulation import object_sync_worker
+    from capa_simulation.api import data_place
+    from capa_simulation.audit import shipper
+    from capa_simulation.components import object_sync_status
+
+    stale = shipper.AuditHealth(failures=4, unshipped_since=clock.monotonic() - 7_200.0)
+    health = object_sync_worker.SyncHealth(object_sync_worker.TITLE_CLEAN)
+    monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
+    monkeypatch.setattr(object_sync_status, "current_health", lambda: (_sync_status(), health))
+    monkeypatch.setattr(audit_recorder, "enabled", lambda: False)
+    monkeypatch.setattr(shipper, "health", lambda: stale)
+    _status, body = _get(host, "/admin/diag")
+    sync = body["data"]["blocks"]["admin_area/diag"]["sync"]
+    assert (sync["verdict"], sync["tone"]) == ("올릴 것 없음 · CI/CD 눌러도 됨", "ok")
+
+
 def test_the_list_rows_of_modules_and_login_carry_their_words_and_tones(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

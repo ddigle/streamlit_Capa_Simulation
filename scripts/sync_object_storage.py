@@ -14,6 +14,11 @@
 · `adopt --source local` 을 거절한다 — `--override-writer` 만 통과한다. 사내 PC 가 읽을 때는
 `fetch-copy` 로 사본을 받는다.
 
+**`rollback` 은 이 코드보다 새 판의 세대를 거절한다.** 고른 세대의 멤버 마이그레이션 판이 이 코드가
+아는 것보다 새로우면 새 HEAD 를 내지 않고 `[중단]`(요약 `멈춤 코드보다 새 판`)이다 — 그 세대로
+되돌린 서버는 받지 못하고 「점검 중」 에 머문다. 이 PC 의 코드가 운영보다 뒤인 것을 알 때만
+`--allow-newer` 로 덮는다(요약 칸 `덮개 allow-newer`).
+
 **앱을 끈 상태에서 쓴다.** DuckDB 파일은 프로세스 배타 잠금이라 앱이 떠 있으면 설치가 실패한다.
 `status` · `generations` · `doctor` · `probe` · `fetch-copy` · `rollback` · `prune` · `keep` ·
 `unkeep` 은 앱이 떠 있어도 안전하다. `boot-pull` 은 컨테이너 시작 스크립트가 앱을 띄우기 전에
@@ -66,7 +71,7 @@ import sys
 import tempfile
 import traceback
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -159,6 +164,8 @@ SUMMARY_LABEL = "전송용 요약:"
 NO_SUMMARY = frozenset({"profile", "boot-pull"})
 # 스크립트가 받지 않은 요청(없는 세대 · 운영 DB 자리 · 빈 원격 등) — 엔진의 `ValueError`.
 STOP_REQUEST = "요청 거절"
+# `rollback` 이 고른 세대의 DB 판이 이 코드보다 새로워 거절했다(`--allow-newer` 로 덮는다).
+STOP_NEWER = "코드보다 새 판"
 _CLI_VERSION = re.compile(r"aws-cli/[0-9][0-9.]*")
 
 
@@ -455,6 +462,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     rollback.add_argument("--to", type=int, required=True, help="이어 갈 세대.")
     rollback.add_argument("--token", help="같은 세대에 포인터가 둘일 때 고를 키 꼬리 8자리.")
     rollback.add_argument("--note", default="세대 되돌림", help="포인터에 남길 메모.")
+    rollback.add_argument(
+        "--allow-newer",
+        action="store_true",
+        help="DB 판이 이 코드보다 새 세대도 낸다 — 운영 서버 코드가 그 판 이상일 때만.",
+    )
     rollback.add_argument("--yes", action="store_true", help="확인 없이 실제로 낸다.")
 
     generations = sub.add_parser("generations", help="되돌릴 세대를 고를 목록을 찍는다.")
@@ -1135,7 +1147,18 @@ def command_rollback(args: argparse.Namespace) -> int:
         return 0
     client = build_client(args)
     try:
-        pointer = engine.rollback(client, to_seq=args.to, token=args.token, note=args.note)
+        pointer = engine.rollback(
+            client,
+            to_seq=args.to,
+            token=args.token,
+            note=args.note,
+            allow_newer=args.allow_newer,
+        )
+    except engine.RollbackNewerThanCode as exc:
+        print(_stop_line(exc))
+        _stopped(STOP_NEWER)
+        _fact(_newer_fact(exc.newer))
+        return 1
     except ValueError as exc:
         # 포인터를 낸 뒤의 멤버 확인 실패는 aws 진단 글을 감싸 온다(값이 든다).
         print(_stop_line(exc))
@@ -1144,7 +1167,22 @@ def command_rollback(args: argparse.Namespace) -> int:
     _AUDIT_DETAIL.update(seq_from=args.to, seq_to=pointer.seq)
     print(f"새 HEAD : seq {pointer.seq} — seq {args.to} 의 멤버를 이어 갑니다.")
     _fact(f"새 HEAD seq {pointer.seq} · 이은 세대 seq {args.to}")
+    newer = engine.members_newer_than_code(pointer.members)
+    if newer:
+        print(
+            f"[주의] --allow-newer 로 냈습니다 — DB 판이 이 코드보다 새롭습니다"
+            f"({engine.newer_text(newer)}). 운영 서버에 그 판 이상의 코드가 실려야 뜹니다."
+        )
+        _fact(f"덮개 allow-newer · {_newer_fact(newer)}")
     return 0
+
+
+def _newer_fact(newer: Collection[engine.NewerMember]) -> str:
+    """요약 칸 — 「새 판 S42>41」 꼴(DB 머리글자 · 그 판 · 코드 판). 수뿐이다."""
+    marks = {"simulation": "S", "equipment": "E"}
+    return "새 판 " + " ".join(
+        f"{marks[item.dataset]}{item.file_version}>{item.code_version}" for item in newer
+    )
 
 
 def _boot_line(outcome: engine.BootOutcome) -> str:

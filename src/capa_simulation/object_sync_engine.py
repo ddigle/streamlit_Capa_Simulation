@@ -1300,12 +1300,62 @@ def fetch_copy(
         scratch.rmdir()
 
 
+@dataclass(frozen=True)
+class NewerMember:
+    """마이그레이션 판이 이 코드보다 새로운 멤버 하나(DB 이름 · 그 판 · 코드 판)."""
+
+    dataset: DatasetName
+    file_version: int
+    code_version: int
+
+
+def members_newer_than_code(members: Mapping[DatasetName, Member]) -> tuple[NewerMember, ...]:
+    """멤버 판이 이 코드가 아는 마이그레이션보다 새로운 DB 들 — 받기(`boot_pull`)가
+    `FAILURE_SCHEMA_NEWER` 로 머무는 것과 같은 대조다. 포인터에 실린 값이라 받지 않는다."""
+    found: list[NewerMember] = []
+    for name in DATASET_NAMES:
+        member = members.get(name)
+        if member is None:
+            continue
+        code_version = snapshot_export.code_migration_version(name)
+        verdict = manifest.compare_migration_version(
+            file_version=member.migration_version, code_version=code_version
+        )
+        if verdict == "newer":
+            found.append(NewerMember(name, member.migration_version, code_version))
+    return tuple(found)
+
+
+def newer_text(newer: Collection[NewerMember]) -> str:
+    """「시뮬레이션 판 42 · 코드 41」 꼴 — DB 이름 · 수뿐이다."""
+    return " · ".join(
+        f"{manifest.DATASET_LABELS[item.dataset]} 판 {item.file_version} · 코드 {item.code_version}"
+        for item in newer
+    )
+
+
+class RollbackNewerThanCode(ValueError):
+    """되돌릴 세대의 DB 판이 이 코드보다 새롭다 — 이 코드로 뜬 서버는 그 세대를 받지 않고
+    「점검 중」(`FAILURE_SCHEMA_NEWER`)에 머문다. 기본으로 거절하고 `allow_newer` 만 지난다."""
+
+    def __init__(self, seq: int, newer: tuple[NewerMember, ...]) -> None:
+        self.seq = seq
+        self.newer = newer
+        super().__init__(
+            f"세대 seq {seq} 의 DB 판이 이 코드보다 새롭습니다({newer_text(newer)}) — 이 코드로 뜬 "
+            "서버는 그 세대를 받지 못하고 「점검 중」 에 머뭅니다. 멤버 판이 이 코드 이하인 다른 "
+            "세대를 고르세요. 운영 서버에 실린 코드가 그 판 이상인 것을 알 때만 --allow-newer 를 "
+            "붙입니다."
+        )
+
+
 def rollback(
     client: ObjectStorageClient,
     *,
     to_seq: int,
     token: str | None = None,
     note: str,
+    allow_newer: bool = False,
     scratch_dir: Path | None = None,
 ) -> Pointer:
     """그 세대의 멤버를 그대로 적은 새 HEAD 를 낸다. 지우지 않고 앞으로만 간다.
@@ -1313,11 +1363,18 @@ def rollback(
     갈라졌어도 맨 위 seq + 1 이라 풀린다. 쓰던 앱이 있으면 그 일꾼은 HEAD 가 움직인 것을 보고
     멈춘다(CI/CD 로 새 pod 가 이 세대를 받는다). 멤버 스냅샷이 저장소에 있는지 먼저 본다.
 
+    그 세대의 멤버 판이 이 코드보다 새로우면 아무것도 내지 않고 거절한다(`RollbackNewerThanCode`
+    — 이 코드로 뜬 서버가 「점검 중」 에 묶인다). `allow_newer` 는 운영 서버 코드가 그 판 이상인
+    것을 사람이 알 때의 덮개다(이 PC 의 코드가 운영보다 뒤인 경우).
+
     포인터를 낸 뒤 한 번 더 본다 — 보존 밖 세대는 정리가 옛 판정대로 지우는 틈이 있다(`prune`). 그
     멤버가 사라졌으면 이 HEAD 로는 새 pod 가 뜨지 못하므로 성공으로 끝내지 않는다.
     """
     scratch = scratch_dir or snapshot_export.prepare_scratch()
     target = _choose_pointer(client, to_seq, token=token, scratch=scratch)
+    newer = members_newer_than_code(target.members)
+    if newer and not allow_newer:
+        raise RollbackNewerThanCode(target.seq, newer)
     _require_members(client, target.members)
     remote = read_remote_head(client)
     assert remote.head_key is not None
