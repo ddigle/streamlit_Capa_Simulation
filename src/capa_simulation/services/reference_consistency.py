@@ -26,9 +26,10 @@ reference_from_edit_table` 가 빈 칸을 `dropna` 로 버린다). 그래서 칸
   빠질 경로에만 붙은 칸을 막으면 계산이 받는 편집을 편집기만 막는다. 거꾸로 **빠지던 경로를
   살리는 편집**(UPEH·효율 0 이하 → 0 보다 큼)은 새 경로와 같다 — 빠지는 동안 멈추지 않던 그
   경로의 빈 칸 · 행 없음이 살아나면 계산을 멈추므로 세 표의 행을 먼저 갖추게 한다
-  (`missing_required_rows`·`revived_route_rows`). 측정률 편집에는 이 검사가 없다 — 0 이하
-  측정률을 양수 · 빈칸으로 고쳐 살린 경로의 빈 칸은 적용 뒤 계산을 멈출 수 있다(`docs/TODO.md`
-  2장 「발견 1 후속」 (1-2)).
+  (`missing_required_rows`·`revived_route_rows`). 측정률 편집이 0 이하를 양수 · 빈칸(1.0)으로
+  고쳐 살린 경로는 같은 판정으로 보되 **적용은 막지 않고** 적용 뒤 알림 한 줄로 알린다
+  (`revived_ratio_notice` — 2026-12-08 사용자 결정, 원천 등록 때 대당 Capa 미리 보기 「알리기만」 과
+  같은 꼴).
 - **UPEH 의 MI 행 ST** — 0 이하면 계산 전체가 멈추는데 편집기 하한은 0 이다.
   `nonpositive_mi_st_rows`.
 
@@ -41,8 +42,9 @@ reference_from_edit_table` 가 빈 칸을 `dropna` 로 버린다). 그래서 칸
 **측정률 두 표를 함께 본다.** Lot 만 채우면 바로 다음 적용에서 `RQ_WF_RATIO` 로 같은
 문구가 이어진다 — 한 번에 알려 주지 않으면 사용자가 같은 일을 두 번 겪는다.
 
-적용 경계가 부르는 것은 판정과 문구를 묶은 `validate_upeh_edit`·`validate_required_edit` 다.
-행 생성(`capacity_reference_editor`)은 부르는 쪽이 하고 결과 행만 넘긴다.
+적용 경계가 부르는 것은 판정과 문구를 묶은 `validate_upeh_edit`·`validate_required_edit` 와,
+측정률 표의 막지 않는 알림 `revived_ratio_notice` 다. 행 생성(`capacity_reference_editor`)은
+부르는 쪽이 하고 결과 행만 넘긴다.
 """
 
 from __future__ import annotations
@@ -147,9 +149,13 @@ def missing_ratio_rows(
     return result
 
 
+# 측정률 두 표의 기준 정보 화면 이름(종류 단추 글).
+RATIO_TABLE_LABELS: dict[str, str] = {"RQ_LOT_RATIO": "Lot측정률", "RQ_WF_RATIO": "WF측정률"}
+
+
 def _ratio_parts(missing: dict[str, pd.DataFrame], limit: int) -> list[str]:
     """측정률 결손을 탭마다 한 토막으로. 편집표 차원이 월을 뺀 8개라 월과 분류를 함께 적는다."""
-    labels = {"RQ_LOT_RATIO": "Lot측정률", "RQ_WF_RATIO": "WF측정률"}
+    labels = RATIO_TABLE_LABELS
     parts: list[str] = []
     for table_name, gap in missing.items():
         examples = []
@@ -533,22 +539,10 @@ def _missing_required_for(
     return result
 
 
-def describe_missing_path_rows(
-    missing_ratio: dict[str, pd.DataFrame],
-    missing_required: dict[str, pd.DataFrame],
-    limit: int = 3,
-    *,
-    subject: str = "UPEH 에 새로 만들었거나 0 이하에서 다시 살린 경로",
-    retry: str = "UPEH 를",
-) -> str:
-    """UPEH 에 새로 만든 경로가 기다리는 행을 **한 오류문**으로 적는다.
-
-    측정률만 빠졌으면 `describe_missing_ratio_rows` 그대로다. 효율·여유율·일수가 빠졌으면 그 셋을
-    먼저 적는다 — 이대로 두면 계산 전체가 멈춘다(측정률은 1.0 으로 가정하므로 정책으로 막는다).
-    따로 알리면 하나를 채운 뒤 다음 적용에서 다른 표로 같은 일을 또 겪는다.
-    """
-    if not missing_required:
-        return describe_missing_ratio_rows(missing_ratio, limit)
+def _required_parts(
+    missing_required: dict[str, pd.DataFrame], limit: int
+) -> tuple[list[str], list[str]]:
+    """효율·여유율·일수 결손을 표마다 한 토막(건수와 예시 칸)으로, 그리고 계산이 낼 멈춤 글들로."""
     parts: list[str] = []
     halts: list[str] = []
     for table_name, gap in missing_required.items():
@@ -569,6 +563,26 @@ def describe_missing_path_rows(
             halts.append(f"「{table_name} 연결값이 없는 대당 Capa 기준이 있습니다」")
         if values.le(0).any():
             halts.append(f"「{table_name}의 {value_column} 값은 0보다 커야 합니다」")
+    return parts, halts
+
+
+def describe_missing_path_rows(
+    missing_ratio: dict[str, pd.DataFrame],
+    missing_required: dict[str, pd.DataFrame],
+    limit: int = 3,
+    *,
+    subject: str = "UPEH 에 새로 만들었거나 0 이하에서 다시 살린 경로",
+    retry: str = "UPEH 를",
+) -> str:
+    """UPEH 에 새로 만든 경로가 기다리는 행을 **한 오류문**으로 적는다.
+
+    측정률만 빠졌으면 `describe_missing_ratio_rows` 그대로다. 효율·여유율·일수가 빠졌으면 그 셋을
+    먼저 적는다 — 이대로 두면 계산 전체가 멈춘다(측정률은 1.0 으로 가정하므로 정책으로 막는다).
+    따로 알리면 하나를 채운 뒤 다음 적용에서 다른 표로 같은 일을 또 겪는다.
+    """
+    if not missing_required:
+        return describe_missing_ratio_rows(missing_ratio, limit)
+    parts, halts = _required_parts(missing_required, limit)
     ratio_note = ""
     neutral_note = "."
     if missing_ratio:
@@ -745,16 +759,22 @@ def revived_route_rows(
     after: pd.DataFrame,
     tables: Mapping[str, pd.DataFrame],
 ) -> dict[str, pd.DataFrame]:
-    """이번 효율 편집이 0 이하에서 0 보다 크게 바꿔 **다시 계산에 드는** 경로 가운데 여유율·일수
-    행이 없거나 0 이하인 것. 효율(`RQ_RUN_RATE`) 밖의 표는 경로를 빼지 않아 빈 결과다.
+    """이번 효율 · 측정률 편집이 0 이하에서 고쳐 **다시 계산에 드는** 경로 가운데 그 경로가
+    쓰는 기준정보 행이 없거나(값이 비거나 숫자 아님 포함) 여유율·일수가 0 이하인 것. 효율은
+    여유율·일수를, 측정률(`RATIO_TABLES`)은 효율·여유율·일수를 본다. 그 밖의 표는 경로를 빼지
+    않아 빈 결과다.
 
-    효율 0 이하 경로는 계산에서 빠지므로 그 경로에만 붙은 여유율·일수의 빈 칸 · 행 없음은 계산을
-    멈추지 않는다(2026-11-01 사용자 결정 — 0655 결정 7). 그 효율을 0 보다 크게 고치면 경로가 살아나
-    멈추므로, 이 편집이 만든 멈춤으로 막는다. `before` 는 편집표를 만든 같은 기간의 원본, `after` 는
-    적용할 행, `tables` 는 적용 전 활성 시나리오의 표다(`validate_required_edit` 와 같다). 살아나는
-    경로는 그 기간 안의 칸만이다 — 다른 측정률 0 이하 · Main UPEH 0 이하로 여전히 빠지면 세지
-    않는다.
+    효율 0 이하 · 측정률 음수 경로는 계산에서 빠지고 측정률 0 경로는 소요 0 으로 남아 그 경로의
+    다른 칸을 보지 않으므로, 그 경로에만 붙은 빈 칸 · 행 없음은 계산을 멈추지 않는다
+    (2026-11-01 사용자 결정 — 0655 결정 7). 그 값을 고치면 경로가 살아나 멈추므로 이 편집이 만든
+    멈춤이다. 효율은 0 보다 크게 바꾼 칸만 세고(비운 칸은 `cleared_keys_in_use` 가 막는다),
+    측정률은 빈칸도 1.0 이라 0 이하가 아니게 된 칸을 모두 센다. `before` 는 편집표를 만든 같은
+    기간의 원본, `after` 는 적용할 행, `tables` 는 적용 전 활성 시나리오의 표다
+    (`validate_required_edit` 와 같다). 살아나는 경로는 그 기간 안의 칸만이다 — 다른 측정률 0
+    이하 · 효율 0 이하 · Main UPEH 0 이하로 여전히 빠지면 세지 않는다.
     """
+    if table_name in RATIO_TABLES:
+        return _revived_ratio_rows(table_name, before, after, tables)
     if table_name != "RQ_RUN_RATE" or before.empty or after.empty:
         return {}
     keys = REQUIRED_TABLE_KEYS[table_name]
@@ -772,3 +792,66 @@ def revived_route_rows(
         return {}
     routes = _performance_keys(live, "RQ_UPEH").merge(revived, on=keys, how="inner")
     return _missing_required_for(routes, tables, ("RQ_VITAL", "RQ_RUN_DAY"))
+
+
+def _revived_ratio_rows(
+    table_name: str,
+    before: pd.DataFrame,
+    after: pd.DataFrame,
+    tables: Mapping[str, pd.DataFrame],
+) -> dict[str, pd.DataFrame]:
+    """측정률 편집의 `revived_route_rows` — 그 표만 원본 · 적용할 행으로 갈아 끼운 두 「경로가
+    쓰는」 판정(`_live_upeh`)을 맞대, 적용 뒤에만 남는 경로가 쓰는 효율·여유율·일수의 결손을
+    돌려준다.
+
+    두 판정은 그 표의 그 기간 칸만 다르므로 갈린 경로가 곧 이 편집이 0 이하에서 고친 칸의 경로다.
+    빈칸 · 행 없음(1.0)과 양수가 모두 살리는 값이고, 다른 표로 여전히 빠지는 경로는 두 판정에서 함께
+    빠져 세지 않는다.
+    """
+    upeh = tables.get("RQ_UPEH")
+    if before.empty or upeh is None or upeh.empty:
+        return {}
+    upeh = upeh.reset_index(drop=True)
+    was_live = _live_upeh(upeh, {**tables, table_name: before}).index
+    live = _live_upeh(upeh, {**tables, table_name: after})
+    revived = live.loc[~live.index.isin(was_live)]
+    if revived.empty:
+        return {}
+    return _missing_required_for(
+        _performance_keys(revived, "RQ_UPEH"), tables, tuple(REQUIRED_TABLE_KEYS)
+    )
+
+
+def revived_ratio_notice(
+    table_name: str,
+    before: pd.DataFrame,
+    after: pd.DataFrame,
+    tables: Mapping[str, pd.DataFrame],
+) -> tuple[str, str] | None:
+    """측정률 편집이 0 이하에서 양수 · 빈칸으로 고쳐 살린 경로에 효율·여유율·일수 결손이 있으면 적용
+    뒤 알림의 (짧은 글, 전문), 없으면 None.
+
+    **적용은 막지 않는다**(2026-12-08 사용자 결정). UPEH · 효율 편집은 같은 결손을 적용 전에 막지만
+    (`revived_route_rows`), 측정률은 값 0 이 「측정 0%」 라 편집기로 자주 오가는 값이고 막지 않던
+    표다. 원천 등록 때 대당 Capa 미리 보기와 같은 「알리기만」 꼴로, 적용은 그대로 하고 무엇이
+    멈추는지와 고칠 칸을 알린다. 짧은 글은 멈춤 · 고칠 표 · 건수만이고 전문이 칸과 푸는 길을 적는다.
+    인자의 뜻은 `revived_route_rows` 와 같다.
+    """
+    missing = revived_route_rows(table_name, before, after, tables)
+    if not missing:
+        return None
+    label = RATIO_TABLE_LABELS[table_name]
+    counts = " · ".join(
+        f"「{REQUIRED_TABLE_LABELS[name]}」 {len(gap):,}건" for name, gap in missing.items()
+    )
+    parts, halts = _required_parts(missing, 3)
+    full = (
+        f"「{label}」 적용은 했지만 대당 Capa 계산이 멈춥니다 — 0 이하이던 칸을 고쳐 다시 "
+        "계산에 드는 경로가 쓰는 기준정보 행이 없습니다. "
+        + "".join(f"{part}. " for part in parts)
+        + "효율·여유율·일수에는 중립값이 없어 그 칸을 고칠 때까지 계산 전체가 멈춥니다("
+        + ", ".join(halts)
+        + "). 그 표에서 같은 행의 같은 달 칸에 0보다 큰 값을 넣고 「변경사항 적용」을 "
+        f"누르세요 — 그 경로의 소요를 0 으로 두려면 「{label}」 칸을 다시 0 으로 두세요."
+    )
+    return f"「{label}」 적용 뒤 대당 Capa 멈춤 — 고칠 칸 {counts}", full
