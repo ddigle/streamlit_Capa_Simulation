@@ -118,6 +118,11 @@ def clean_text(text: str) -> str:
     )
 
 
+def clean_line(raw: object) -> str:
+    """말 한 줄(공개 말 · 1:1 이 함께 씀) — 걷은 글의 앞 `SAY_CHARS` 자, 글이 아니면 빈 글."""
+    return clean_text(raw)[:SAY_CHARS].strip() if isinstance(raw, str) else ""
+
+
 def number_allowed(value: int | float) -> bool:
     """수 하나 — 실수는 유한한 것, 정수는 JS 안전 범위(`MAX_SAFE_INTEGER`) 안. 아주 긴 정수
     글자는 실수로 바꾸다 넘치고(`OverflowError`) 브라우저에서는 값이 뭉개진다."""
@@ -231,8 +236,7 @@ class SayGate:
         for item in items:
             if not isinstance(item, dict) or not _finite(item.get("i")):
                 continue
-            text = item.get("m")
-            line = clean_text(text)[:SAY_CHARS].strip() if isinstance(text, str) else ""
+            line = clean_line(item.get("m"))
             if line:
                 stamp = item.get("t")
                 lines.append({"i": item["i"], "m": line, "t": stamp if _finite(stamp) else 0})

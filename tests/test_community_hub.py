@@ -658,7 +658,7 @@ _PINNED: dict[str, Any] = json.loads(
 
 
 def _hub_caps(monkeypatch: pytest.MonkeyPatch) -> None:
-    """허브가 아는 이름표 둘(합성) — 이름표 손님에게 실제로 `cp` 가 붙게."""
+    """허브가 아는 이름표를 둘로 못박는다 — 허브가 기능을 더 알게 되어도 이 시험들의 글은 그대로."""
     monkeypatch.setattr(community, "CAPS", ("delta", "dm"))
 
 
@@ -774,7 +774,6 @@ def test_a_session_knows_only_the_labels_both_sides_know(monkeypatch: pytest.Mon
     assert sessions["새판"].knows("delta")
     assert not sessions["새판"].knows("dm"), "내지 않은 기능"
     assert not sessions["새판"].knows("zz"), "허브가 모르는 기능"
-    assert community.OLD == "old"
 
 
 def test_the_build_is_null_until_the_host_names_it_and_a_reset_clears_it(
@@ -786,7 +785,7 @@ def test_the_build_is_null_until_the_host_names_it_and_a_reset_clears_it(
     assert _data(_poll(2, "고구마", caps=[]))["build"] == "village-Demo_2.js"
     community.reset(clock=Clock(), autotick=False)
     assert community.build_name() is None
-    assert community.CAPS == ("delta",), "바뀐 칸 하나 — 1:1 · 놀이는 그 기능을 짓는 단계가 더한다"
+    assert community.CAPS == ("delta", "dm"), "바뀐 칸 · 1:1 — 놀이는 그 기능을 짓는 단계가 더한다"
 
 
 # --------------------------------------------------------------------------- 바뀐 칸만
@@ -979,6 +978,83 @@ def test_everyone_asked_below_the_kept_leavers_is_marked_whole(
         await a.stop()
 
     run(scene)
+
+
+def _delta_view(monkeypatch: pytest.MonkeyPatch, clock: Clock, *, talk: bool) -> list[str]:
+    """바뀐 칸 손님 둘(폴링 A · 웹소켓 C — 이름표 `delta` 하나, ① 판 화면)이 받은 글 그대로.
+
+    들어옴 · 고침 · 지운 칸 · 전부 다시 청함 · 떠남 · 다시 묻기를 한 번씩 지난다. `talk` 이면 이웃
+    둘(폴링 B · 웹소켓 D)이 1:1 이름표도 내고 그 사이 서로 말하고 막는다."""
+    monkeypatch.setattr(community, "secrets", FixedIds())
+    hub = community.reset(clock=clock, autotick=False)
+    label = {"caps": ["delta", "dm"] if talk else ["delta"]}
+    seen: list[str] = []
+    first = hub.join_poll(f"dev:{device(1)}", {"name": "감자", "caps": ["delta"]})
+    seen.append(first[1])
+    a = json.loads(first[1])["data"]
+    b = json.loads(hub.join_poll(f"dev:{device(2)}", {"name": "고구마", **label})[1])["data"]
+
+    def sync_b(patch: dict[str, Any], out: list[dict[str, Any]]) -> None:
+        body: dict[str, Any] = {"session": b["session"], "since": 0, "patch": patch}
+        assert hub.sync(None, {**body, "out": out} if talk else body)[0] == 200
+
+    async def scene() -> None:
+        c = await _guest().connect()
+        await c.say(_delta_join("옥수수", 3))
+        d = await _guest().connect()
+        await d.say({**join_say("당근", 4), **label})
+        d_by = d.last("welcome")["me"]["by"]
+        sync_b({"v": 1, "x": 5}, [{"t": "x", "i": 1, "k": "dm", "to": d_by, "b": {"m": "안녕"}}])
+        await _tick()
+        seen.append(hub.sync(None, {"session": a["session"], "since": a["v"]})[1])
+        clock.advance(0.1)
+        await d.say({"t": "p", "patch": {"x": 7, "po": 2, "sy": [{"i": 1, "m": "말", "t": 0}]}})
+        if talk:
+            by_b = b["me"]["by"]
+            await d.say({"t": "x", "i": 1, "k": "dm", "to": by_b, "b": {"m": "반가워"}})
+            await d.say({"t": "x", "i": 2, "k": "blk", "to": by_b, "b": {"on": True}})
+        await _tick()
+        clock.advance(0.1)
+        await d.say({"t": "p", "patch": {"po": None}})
+        sync_b({"x": 6}, [{"t": "x", "i": 2, "k": "dm", "to": d_by, "b": {"m": "또"}}])
+        await _tick()
+        await _tick()
+        await c.say({"t": "x", "k": "full"})
+        await _tick()
+        hub.leave(None, {"session": b["session"]})
+        await d.stop()
+        await _tick()
+        seen.append(hub.sync(None, {"session": a["session"], "since": a["v"]})[1])
+        seen.extend(c.texts())
+        await c.stop()
+
+    run(scene)
+    return seen
+
+
+_PINNED_DELTA: list[str] = json.loads(
+    (Path(__file__).parent / "fixtures" / "community" / "hub_delta.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+def test_delta_only_guests_get_the_same_bytes_as_before_envelopes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """① 판 화면(이름표 `delta` 하나)이 받는 글 — 봉투를 모르는 허브가 주던 것과 바이트까지 같다.
+
+    1:1 을 끈 허브(`village`)면 그대로이고, 켠 허브에서는 이웃끼리 말하고 막아도 허브 · 이웃의
+    이름표 목록(`caps` · `cp`)에 `dm` 이 더해지는 것 말고는 같다."""
+    with monkeypatch.context() as quiet:
+        quiet.setenv(community.COMMUNITY_SWITCH_ENV, community.SWITCH_VILLAGE)
+        assert _delta_view(quiet, Clock(), talk=False) == _PINNED_DELTA
+        assert _delta_view(quiet, Clock(), talk=True) == _PINNED_DELTA
+    talked = _delta_view(monkeypatch, Clock(), talk=True)
+    sent = community.current().snapshot()["sent"]
+    assert sent == {"dm": 2, "blk": 1}, "이웃 사이 말이 실제로 오갔다"
+    assert [text.replace('["delta","dm"]', '["delta"]') for text in talked] == _PINNED_DELTA
+    assert not any('"in":' in text for text in talked)
 
 
 def test_removed_field_marks_are_kept_only_so_far(
