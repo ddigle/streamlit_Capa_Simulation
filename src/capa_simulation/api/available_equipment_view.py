@@ -1269,10 +1269,7 @@ def manual_history_frame(changes: Sequence[ManualDowntimeChange]) -> pd.DataFram
             "저장 시각": [f"{change.saved_at:%Y-%m-%d %H:%M}" for change in changes],
             "저장자": [change.saved_by for change in changes],
             "메모": [
-                f"공용 v{change.shared_version}{_object(f'v{change.shared_version}')} 모든 설비 "
-                "시나리오에 복사"
-                if change.migrated
-                else change.note
+                f"공용 v{change.shared_version}에서 복사" if change.migrated else change.note
                 for change in changes
             ],
             "바뀐 칸": pd.Series(

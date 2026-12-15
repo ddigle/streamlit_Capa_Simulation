@@ -107,6 +107,14 @@ describe('Preference — 설비 시나리오마다 따로', () => {
     expect(saveMock.mock.calls[0]?.[1]).toMatchObject({ draft_id: 'md-assumed/a', expected_rev: 0, official: false })
     expect(appStore.getState().equipment).toEqual({ scenario: 'assumed', revision: 'rev-4' })
     expect(view.container.querySelector('.eq-flash')?.textContent).toBe(SAVED)
+
+    // 저장이 값을 바꿔 화면 값이 새로 와도 알림은 남고, 다른 설비 시나리오를 열면 걷힌다.
+    view.rerender(tree(new QueryClient(), 'assumed/b'))
+    await settle()
+    expect(view.container.querySelector('.eq-flash')?.textContent).toBe(SAVED)
+    view.rerender(tree(new QueryClient(), 'operations/a', true))
+    await settle()
+    expect(view.container.querySelector('.eq-flash')).toBeNull()
   })
 
   it('옮길 쌍이 없는 답(새 세션 기본값 — 공식을 저절로 따라감)이면 쌍을 세우지 않는다', async () => {

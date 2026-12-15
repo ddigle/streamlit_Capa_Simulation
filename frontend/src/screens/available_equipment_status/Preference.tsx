@@ -70,6 +70,9 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
   // 값이면 서버가 같은 번호 · 같은 초안을 준다. 연 편집본이 이미 그 값의 것이면(저장 뒤 화면 값이 뒤따라 옴) 다시 열지 않는다.
   const value = meta?.value ?? null
   const openedFor = useRef('')
+  // 저장 줄 아래 알림은 그 저장의 결과다 — 다른 설비 시나리오를 열면 앞 시나리오의 글을 걷는다(제 저장이 값만 바꾼 것은 남긴다).
+  const scenario = value === null ? null : (value.split('/')[0] ?? null)
+  useEffect(() => setFlash(null), [scenario])
   useEffect(() => {
     const round = `${period}|${opening}|${lostGen}|`
     if (value === null || openedFor.current === round + value) return

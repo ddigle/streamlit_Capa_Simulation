@@ -336,7 +336,7 @@ def test_the_history_lists_the_revisions_that_changed_the_value(world: Any) -> N
     clear_equipment_repository()
     repository.initialize()
     copied = [
-        ["이관", "", "공용 v1을 모든 설비 시나리오에 복사", "", "1", "2"],
+        ["이관", "", "공용 v1에서 복사", "", "1", "2"],
         ["공용 v1", "담당 A", "PM", "1", "1", "2"],
     ]
     assert _history(app) == copied
