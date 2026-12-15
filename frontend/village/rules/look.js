@@ -51,12 +51,22 @@ const SIT_BOX = {
   1: boxes([[-9, -18, 18, 19], [-9, -18, 18, 19], [-9, -20, 18, 21], [-9, -18, 18, 19]], -SIT[1].drop),
   2: boxes([[-8, -21, 16, 22], [-8, -21, 16, 22], [-8, -23, 16, 24], [-8, -21, 16, 22]], -SIT[2].drop),
 };
-// 틀린 모습 글자는 기본 모습(받는 쪽이 바꾸는 것과 같음)으로 본다. 자세는 1 · 2 만 앉음이고 그 밖은 서 있음. 꾸밈(lx)은 아직 상자를 바꾸지 않는다
-export function personBox(lk, _lx, pose) { return (pose === 1 || pose === 2 ? SIT_BOX[pose] : BOX)[validLook(lk) ? +lk[1] : 0]; }
+// 차림(lx)의 머리 모양 · 모자가 넓히는 만큼 — [발 점에서 양옆, 위 끝](선 그림, 테두리 포함)이고 WEAR.hair · WEAR.hat 의 줄 차례다. 옷 · 신발 · 소품은 상자 안에 든다.
+// 모자와 함께 쓴 올림 머리는 뭉치의 위 테두리까지 그려 한 줄 더 위이고, 뭉치를 두는 모자는 뭉치 밑으로 내려 쓰므로 위 끝은 늘 뭉치다
+const HAIR_REACH = [[7, -26], [7, -26], [10, -26], [8, -27]], HAT_REACH = [[7, -26], [9, -28], [7, -26], [9, -30], [7, -31], [8, -32], [7, -29]], BUN_TOP = -28;
+// 틀린 모습 글자는 기본 모습(받는 쪽이 바꾸는 것과 같음)으로 본다. 자세는 1 · 2 만 앉음이고 그 밖은 서 있음. 머리 모양 · 모자를 더 고르지 않았으면 다섯 자리 모습의 상자 그대로
+export function personBox(lk, lx, pose) {
+  const po = pose === 1 || pose === 2 ? pose : 0, rows = po ? SIT_BOX[po] : BOX, w = lx ? readLx(lx) : [], more = w[HAIR_AT] || 0, hat = w[HAT_AT] || 0;
+  if (!more && !hat) return rows[validLook(lk) ? +lk[1] : 0];
+  const bun = hairUnder(lk, lx) === BUN, drop = po ? SIT[po].drop : 0, half = Math.max(-rows[0].x, HAIR_REACH[more][0], HAT_REACH[hat][0]);
+  const top = bun ? BUN_TOP : Math.min(HAIR_REACH[more][1], HAT_REACH[hat][1]), y = top + drop;
+  return { x: -half, y, w: half * 2, h: 1 - y, up: (bun ? 0 : BOX[0].y - top) - drop };
+}
 
 // 차림(lx) — 다섯 자리 모습 위에 더 고르는 꾸밈. 자리 열에 B64 한 글자씩이고 글자는 그 자리 표(WEAR)의 줄 번호다. 줄 0 은 다섯 자리 모습 그대로 · 안 씀.
 // 번호가 곧 부호라 자리도 줄도 끝에만 덧붙인다. 앞 여섯 자리와 줄 0 은 공짜(free)이고 나머지는 산 것 목록(own)에 그 id 가 있어야 입는다
 export const LX = Object.freeze(['eye', 'hair', 'hairc', 'top', 'bottom', 'shoes', 'hat', 'item', 'head', 'suit']);
+const HAIR_AT = LX.indexOf('hair'), HAT_AT = LX.indexOf('hat');
 const wearRows = (zero, rows, more = {}) => Object.freeze([{ id: '', n: zero, free: true }, ...rows.map(([id, n, hair]) => ({ id, n, ...more, ...(hair && { hair }) }))].map(Object.freeze));
 const FREE = { free: true };
 // 모자의 hair — 올림 머리의 위 뭉치를 숨기나(hide) 두나(keep)
@@ -111,7 +121,7 @@ export function setWear(wear, slot, n) {
 // 올림 머리는 뭉치를 숨기는 모자 밑에서 짧은 머리로 바뀐다
 const BUN = 2, CAP = 3;
 export function hairUnder(lk, lx) {
-  const w = readLx(lx), more = w[LX.indexOf('hair')], hat = w[LX.indexOf('hat')];
+  const w = readLx(lx), more = w[HAIR_AT], hat = w[HAT_AT];
   const n = more ? HAIRS.length - 1 + more : validLook(lk) ? +lk[1] : 0;
   return hat && (n === CAP || (n === BUN && WEAR.hat[hat].hair === 'hide')) ? 0 : n;
 }

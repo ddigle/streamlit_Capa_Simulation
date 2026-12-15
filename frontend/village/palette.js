@@ -385,3 +385,12 @@ export function withAlpha(hex, a) {
   const k = Math.round(Math.min(1, Math.max(0, a)) * 1000) / 1000;
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + k + ')';
 }
+
+// 차림(lx)의 색 — 더 고르는 머리 색 · 신발(밑색 · 빛)은 표(rules/look.js 의 WEAR)와 같은 줄 차례이고 줄 0 은 다섯 자리 모습 그대로라 비워 둔다. 그 밖은 모자 · 소품의 재료로 RAMP 처럼 0 이 가장 어둡다.
+export const LOOK_X = Object.freeze({
+  hair: Object.freeze([null, PAL.blue17, PAL.pink05, PAL.blue15, PAL.blue16]),
+  shoes: Object.freeze([null, [PAL.red05, PAL.red12], [PAL.cream01, PAL.white], [RAMP.iron[0], PAL.blue17], [PAL.yellow02, PAL.yellow08]].map(Object.freeze)),
+  bow: Object.freeze([PAL.red01, PAL.pink01, PAL.pink02, PAL.pink07, PAL.pink09]),
+  straw: Object.freeze([PAL.brown32, PAL.tan08, PAL.tan11, PAL.yellow09, PAL.cream10]),
+  frame: Object.freeze([PAL.brown06, PAL.brown32]),
+});

@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을 차림 규칙(꾸밈 글자 lx · 옷 표 · 벗기기 · 산 것 목록 · 모자 밑 머리)을 본다.
+# Purpose: 텃밭마을 차림 규칙(꾸밈 글자 lx · 옷 표 · 산 것 · 모자 밑 머리 · 사람 상자)을 본다.
 
 """게임 문서의 차림 규칙(`frontend/village/rules/look.js` — DOM · 캔버스 · 다리 0)을 node 에서
 그대로 들여 벡터(`tests/fixtures/community/village_wear.json`)와 견준다. 기대값은 정한 꼴을 손으로
@@ -13,6 +13,8 @@
 - **산 것 목록**: 줄지 않고, 반려동물 옷(`pet_…`) · 모르는 id 가 남고, 두 번 들지 않는다.
   저장 규칙(`rules/save.js`)을 거친 뒤에도 그렇다.
 - **모자 밑 머리**(`hairUnder`): 옛 머리 모양 「모자」 와 올림 머리가 모자마다 어떻게 바뀌나.
+- **사람 상자**(`personBox`): 모자 · 머리 모양이 넓히는 만큼과 머리 위 글을 올릴 만큼. 그림과
+  맞는지는 `test_village_wear_art.py` 가 본다.
 """
 
 from __future__ import annotations
@@ -50,6 +52,7 @@ async function main() {
     own: V.own.map((c) => L.addOwn(c.own, c.id)),
     own_is_new: V.own.map((c) => L.addOwn(c.own, c.id) !== c.own),
     hair: V.hair.map((c) => L.hairUnder(c.lk, c.lx)),
+    box: V.box.map((c) => L.personBox(c.lk, c.lx, c.pose)),
     // 자리마다 줄 하나씩 — 글로 갔다가 같은 번호로 돌아오나
     round: L.LX.flatMap((slot, i) => L.WEAR[slot].map((_, n) => {
       const list = L.LX.map((_s, j) => (j === i ? n : 0)), text = L.writeLx(list);
@@ -182,3 +185,7 @@ def test_hair_under_a_hat(ran: dict[str, Any]) -> None:
         if bun and (hair == 3 or bun == "hide"):
             want[hair][n] = 0
     assert ran["hairs"] == want
+
+
+def test_the_person_box_grows_with_hats_and_hair(ran: dict[str, Any]) -> None:
+    assert not (wrong := _wrong("box", ran["box"])), wrong
