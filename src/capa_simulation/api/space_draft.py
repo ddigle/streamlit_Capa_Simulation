@@ -851,10 +851,8 @@ def _carried_note(
     gone = tuple(dict.fromkeys((*carried.units, *(reapplied.dropped if reapplied else ()))))
     if gone:
         names = ", ".join(gone[:3]) + (" 외" if len(gone) > 3 else "")
-        count = f"(일정 편집 {carried.dropped:,}건)" if carried.dropped else ""
-        text += (
-            f" 그 사이 공통 대장에서 빠진 호기 {len(gone):,}대({names})의 편집{count}은 버렸습니다."
-        )
+        lost = f"편집(일정 편집 {carried.dropped:,}건)은" if carried.dropped else "편집은"
+        text += f" 그 사이 공통 대장에서 빠진 호기 {len(gone):,}대({names})의 {lost} 버렸습니다."
     if rest and whole:
         text += " 그 밖의 저장하지 않은 설비 편집도 그대로 남았습니다."
     elif rest:
