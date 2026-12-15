@@ -68,8 +68,8 @@
   읽기는 그 값이 기록 줄과 같은 머리만이다. 갈아 쓰기는 새 `snapshot_id`(머리 제자리 · 새 자식 넣고 옛 자식 지움), 같은 수 ·
   같은 구성 글이면 쓰지 않고 같은 수 · 다른 구성이면 스냅숏만 갈아 쓴다. 넣기 없이 고친 저장은 고치기 전 기록과 함께 쓴 스냅숏을
   새 기록 시각으로 옮기고(`carry_progress_snapshot` — 차이는 까닭 「손 고침」) 그 밖의 머리는 지운다. 기록 지우기는 같은
-  트랜잭션에서 셋 다 지운다(`delete_progress_snapshot`). 캐시는 `equipment_cache.load_shortening_progress_snapshots`(기록과 같은 쓰기
-  세대 `shortening_progress` — `clear_shortening_progress_cache` 가 함께 비움)이고, 띠는 그 위 까닭 캐시
+  트랜잭션에서 셋 다 지운다(`delete_progress_snapshot`). 캐시는 `equipment_cache.load_shortening_progress_snapshots`(쓰기
+  세대 `shortening_progress` 를 기록과 나눔)이고, 띠는 그 위 까닭 캐시
   `load_shortening_progress_reasons`(같은 세대 — 편 「주차별」)만, 「진척 보고」 는 스냅숏 캐시를 부른다. 감사 사건은 기록 저장 그대로
   (`data_progress_log_save` — 호기 표 · 값 원문은 안 싣는다).
 - `src/capa_simulation/persistence/floor_state_store.py` — Space 동·층 사용 상태(설비 DB `0029` — 머리
@@ -156,7 +156,7 @@
   - 공용 스냅샷 칸의 리비전 읽음 · 다시 읽음 수(`snapshot_read_counts` — Admin 진단 줄)는 빗나갈 때만 도는 본문이 센다.
   - 설비 쪽은 **리비전 내용(불변)과 바뀔 수 있는 것**을 나눈다. 합친 본문 `_load_merged_payload`(공개
     `load_merged_equipment_snapshot`)는 (DB, 공통 id, 일정 id) **쌍 키**에 세대가 없다(`MERGED_SNAPSHOT_CACHE_ENTRIES` 16칸).
-    이름 잇기는 `load_unit_ledger`(공통 id).
+    이름 잇기는 `load_unit_ledger`(공통 id) — 넣기 스냅숏은 모든 주가 한 칸.
     설비 시나리오 목록(`load_equipment_scenario_catalog`)과 시나리오 리비전
     목록(`load_equipment_schedule_revisions` — 그 시나리오 리비전 전부, 같은 칸에 같은 줄에서 센 출처별 수
     `load_equipment_schedule_revision_counts` 를 함께 실어 표와 그 아래 「전체 N줄」 이 함께 갈린다. 팝업 라디오의 최근

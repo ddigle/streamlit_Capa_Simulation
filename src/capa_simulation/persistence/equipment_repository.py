@@ -2168,6 +2168,20 @@ class DuckDBEquipmentRepository:
         with self._connect() as connection:
             return read_unit_ledger(connection, common_revision_id)
 
+    def load_unit_ledgers(self, common_revision_ids: Iterable[str]) -> dict[str, UnitLedger]:
+        """공통 리비전 여럿의 호기 이름 대장 — 한 연결에서 모두 읽는다. 없는 리비전은 빈 대장이다.
+        리비전마다 거의 같은 행이라 같은 행은 한 벌만 든다."""
+        rows: dict[tuple[str, str, str], tuple[str, str, str]] = {}
+        ledgers: dict[str, UnitLedger] = {}
+        with self._connect() as connection:
+            for revision_id in common_revision_ids:
+                try:
+                    ledger = read_unit_ledger(connection, revision_id)
+                except KeyError:
+                    ledger = ()
+                ledgers[revision_id] = tuple(rows.setdefault(row, row) for row in ledger)
+        return ledgers
+
     def load_layout_overlay(self, schedule_revision_id: str | None) -> LayoutOverlay:
         """일정 리비전 하나의 배치 차이(설비 0031 — 차이가 없으면 질의 없이 빈 값)."""
         with self._connect() as connection:
@@ -3164,11 +3178,18 @@ def read_unit_ledger(connection: duckdb.DuckDBPyConnection, common_revision_id: 
     """공통 리비전 하나의 (설비명, Main 설비, 호기 키)만 — 합친 본문을 읽지 않는 가벼운 읽기.
 
     키가 빈 옛 행은 합친 읽기와 같은 `'n' || md5(설비명)` 이다. 마스터 표 밖에 든 계약 v2 이하는 옛
-    길로 읽은 설비명에 같은 키를 붙인다.
+    길로 읽은 설비명에 같은 키를 붙인다. 리비전 줄에서는 계약 버전만 읽는다 — 요약
+    (`_revision_row`)은 호기 수까지 세어 대장보다 무겁다.
     """
-    summary, contract_version = _revision_row(connection, common_revision_id)
-    if contract_version < 3:
-        legacy = _legacy_snapshot(connection, common_revision_id, summary, contract_version)
+    stored = connection.execute(
+        "SELECT equipment_contract_version FROM equipment_ops.revision WHERE revision_id = ?",
+        [common_revision_id],
+    ).fetchone()
+    if stored is None or (stored[0] or 2) < 3:
+        # 모르는 리비전은 이 읽기가 `KeyError` 다.
+        legacy = _legacy_snapshot(
+            connection, common_revision_id, *_revision_row(connection, common_revision_id)
+        )
         rows: Iterable[tuple[Any, ...]] = (
             (name, parent, legacy_unit_key(str(name)))
             for name, parent in zip(
