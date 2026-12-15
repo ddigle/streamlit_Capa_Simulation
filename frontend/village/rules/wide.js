@@ -98,9 +98,10 @@ export function joinSave(save, today) {
   if (Object.keys(left).length) out.wide = left; else delete out.wide;
   return out;
 }
-// 게임의 판 → 저장할 판. 나눌 것이 없으면(단계 0 · 옛 벽지 · 옛 가구) 받은 물건 그대로라 저장 글이 한 글자도 안 바뀐다. 이미 나눈 판도 그대로
+// 게임의 판 → 저장할 판. 나눌 것이 없으면(단계 0 · 옛 벽지 · 옛 가구) 받은 물건 그대로라 저장 글이 한 글자도 안 바뀐다. 이미 나눈 판도
+// 더 나눌 것이 없어 그대로다(밭 칸 수가 단계와 다르면 붙이지 않은 밭)
 export function splitSave(save) {
-  if (!isObj(save) || !isObj(save.farm) || !isObj(save.house) || (isObj(save.wide) && (save.wide.farm || save.wide.house))) return save;
+  if (!isObj(save) || !isObj(save.farm) || !isObj(save.house)) return save;
   const { farm, house } = save, wide = {}, out = Object.assign({}, save);
   if (farm.z > 0 && farm.t.length === PARTS[farm.z].n) {
     const [old, rest] = splitField(farm.t, farm.z);

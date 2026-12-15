@@ -211,13 +211,19 @@ async function main() {
       const days = c.days.map((d) => V.day + d), back = V.day + c.back;
       const wrote = JSON.parse(tab(old, text, days, (o, s) => acts[c.act](o, s, c)));
       clock(back);
-      const open = (save) => { const s = W.joinSave(save, back); passDay(now, s, back); return s; };
+      let kept = true;
+      const open = (save) => {
+        const before = JSON.stringify(save), s = W.joinSave(save, back);
+        passDay(now, s, back);
+        kept = kept && JSON.stringify(save) === before;
+        return s;
+      };
       const raw = open(wrote), fixed = open(now.save.fixSave(copy(wrote)));
       const [t0, t1] = W.splitField(game.farm.t, game.farm.z);
       const start = c.act === 'water' ? t0.map((v) => (v & 1 ? v | 2 : v)) : t0;
       out.rounds[[tag, name, c.why].join(' | ')] = {
         raw: { ...raw, house: plain(raw.house) }, fixed: { ...fixed, house: plain(fixed.house) },
-        old: grown(start, (game.farm.z ? null : c.old_0) || c.old), rest: grown(t1, c.wide),
+        kept, old: grown(start, (game.farm.z ? null : c.old_0) || c.old), rest: grown(t1, c.wide),
       };
     }
   }
@@ -239,7 +245,8 @@ async function main() {
   out.raw_wide = input.raw_wide.map((wide) => {
     const s = W.joinSave({ ...W.splitSave(copy(one)), wide }, V.day);
     const left = s.wide === undefined ? null : s.wide;
-    return { inv: s.inv, n: s.farm.t.length, house: plain(s.house), wide: left };
+    const split = Object.keys(W.splitSave(s).wide).sort();
+    return { inv: s.inv, n: s.farm.t.length, house: plain(s.house), wide: left, split };
   });
   out.join_house = input.join_house.map((c) => {
     const dropped = [], h = (o) => o && { ...o, items: items(o.items) };
@@ -733,6 +740,7 @@ def test_a_round_trip_through_the_earlier_game(
         assert "wide" not in save and save["zz"] == game["zz"]
     # 창고는 앞 판이 쓴 글에서 본다 — 이 판의 fixSave 가 새 가구를 창고에 지키는 것은 save.js 몫이다
     assert got["raw"]["inv"] == dict(inv)
+    assert got["kept"], "받은 판을 고침"
     assert _bag(got["raw"]["house"]["items"], got["raw"]["inv"]) == _bag(g["items"], game["inv"])
 
 
@@ -761,12 +769,15 @@ def test_fix_wide_mends_one_thing_at_a_time(ran: dict[str, Any]) -> None:
 
 
 def test_a_broken_wide_still_opens(ran: dict[str, Any]) -> None:
-    """wide 가 깨진 판도 열린다 — 나머지 칸은 빈 땅, 집은 옛 자리만. 모르는 칸은 남는다."""
+    """wide 가 깨진 판도 열린다 — 나머지 칸은 빈 땅, 집은 옛 자리만. 모르는 칸은 남고,
+    다시 나눌 때도 함께 실린다."""
     front, _ = _front_and_rest(JOIN_GAME)
     for raw, got in zip(RAW_WIDE, ran["raw_wide"], strict=True):
         assert got["n"] == 144 and got["house"]["items"] == front, raw
         assert got["inv"] == GAMES[JOIN_GAME]["inv"]
-        assert got["wide"] == ({"zz": 1} if isinstance(raw, dict) and "zz" in raw else None)
+        later = ["zz"] if isinstance(raw, dict) and "zz" in raw else []
+        assert got["wide"] == ({"zz": 1} if later else None)
+        assert got["split"] == ["farm", *later]
 
 
 # ---- 이웃에게 보내는 칸 --------------------------------------------------------------
