@@ -535,3 +535,29 @@ def test_the_floor_view_carries_the_print_material_and_left_out_names_reach_the_
     assert any("C1 1F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다" in note for note in errors), (
         errors
     )
+
+
+def test_the_live_print_tables_cover_every_face_in_dark_and_are_empty_in_light() -> None:
+    """새 두 색 기준을 켠 어두운 화면의 인쇄 — 열두 면이 모두 밝은 면으로 바뀌고 글자색은 면으로
+    찾는다(어두운 「가동」 의 흰 글자는 밝은 면에서 검정이다). 있던 색 바꿈표와 같은 열쇠는 같은
+    값을 낸다. 밝은 화면은 바꿀 것이 없다."""
+    with theme.pinned_mode("light"):
+        assert space_layout_editor.print_live_colors() == ({}, {})
+    with theme.pinned_mode("dark"):
+        fills, inks = space_layout_editor.print_live_colors()
+        recolor = space_layout_editor.print_recolor()
+    now, light, light_inks = (
+        tokens.palette_value(mode, name)
+        for mode, name in (
+            ("dark", "SPACE_LIVE_FILLS"),
+            ("light", "SPACE_LIVE_FILLS"),
+            ("light", "SPACE_LIVE_INKS"),
+        )
+    )
+    assert len(now) == 12
+    for code, fill in now.items():
+        assert fills[fill.upper()] == light[code].upper(), code
+        assert inks[fill.upper()] == light_inks[code].upper(), code
+    assert tokens.palette_value("dark", "SPACE_LIVE_INKS")["run"] == "#FFFFFF"
+    assert inks[now["run"].upper()] == "#111111"
+    assert {key: value for key, value in recolor.items() if fills.get(key, value) != value} == {}

@@ -417,6 +417,15 @@ def apply_layer_looks(
     return out
 
 
+def apply_live_looks(
+    looks: Mapping[str, Mapping[str, Any]], live_looks: Mapping[str, Mapping[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """`unit_appearance` 결과에 「설비 상태」 · 「효율 차이」 의 면 · 글자색 · 칸(`live`)을 얹는다 —
+    판정이 없는 호기는 빈 면(`absent`)이고 칸이 없다."""
+    blank = {"fill": tokens.SPACE_LIVE_FILLS["absent"], "ink": tokens.SPACE_LIVE_INKS["absent"]}
+    return {name: {**look, **live_looks.get(name, blank)} for name, look in looks.items()}
+
+
 def fill_kinds(states: pd.DataFrame, groups: pd.Series, enabled: Collection[str]) -> pd.Series:
     """행마다 채우기의 뜻(범례 칸). 지연 → 보관 → 체크한 그룹 → 그 밖, 위가 이긴다."""
     checked = groups.isin(set(enabled)).fillna(False).astype(bool)
@@ -658,6 +667,63 @@ def shortening_legend_entries(
         label = entry["label"]
         if mark_counts.get(label, 0) > 0:
             entries.append({**entry, "label": f"{label} {format_unit_count(mark_counts[label])}대"})
+    return entries
+
+
+def _hatch_swatch(code: str) -> str:
+    """판정 빗금 칸의 견본 — 도면(`.sle-live-hatch`)과 같은 쪽(왼쪽 위 → 오른쪽 아래)으로 기움."""
+    fill, ink = tokens.SPACE_LIVE_FILLS[code], tokens.SPACE_LIVE_INKS[code]
+    line = f"color-mix(in srgb,{ink} 55%,{fill})"
+    return (
+        f"{_SWATCH}width:14px;height:11px;border-radius:2px;border:1px solid {tokens.SPACE_BORDER};"
+        f"background:repeating-linear-gradient(45deg,{line} 0 1px,{fill} 1px 4px)"
+    )
+
+
+def live_legend_entries(
+    kinds: Sequence[tuple[str, str, float]],
+    mark_counts: Mapping[str, float],
+    *,
+    watch: float = 0.0,
+    mixed: float = 0.0,
+) -> list[dict[str, Any]]:
+    """색 기준 「설비 상태」 · 「효율 차이」 의 범례 칸 — 면 칸(부호 · 이름 · 대수, 합이 배치
+    대수) → 들여다볼 설비 → 모델 섞어 견줌 → 테 · 덧표시. 대수가 있는 칸만 싣는다.
+
+    빗금 칸은 `hatch` 를 함께 싣는다(인쇄 견본). 「정지 중」 견본은 기운 쪽을 도면 무늬
+    (`#sle-unit-hatch`)에 맞춘다 — 판정 빗금과 반대로 기운 것이 둘을 가르는 표시다.
+    """
+    entries: list[dict[str, Any]] = []
+    for code, label, count in kinds:
+        if count > 0:
+            name = f"{label} {format_unit_count(count)}대"
+            entry: dict[str, Any] = dict(_fill_entry(name, tokens.SPACE_LIVE_FILLS[code]))
+            if code in ("unknown", "none"):
+                entry |= {"css": _hatch_swatch(code), "hatch": True}
+            entries.append(entry)
+    if watch > 0:
+        entries.append(
+            {
+                "label": f"들여다볼 설비 {format_unit_count(watch)}대",
+                "css": f"{_SWATCH}width:16px;height:11px;border-radius:2px;"
+                f"border:3px solid {tokens.SPACE_SHORT_IMMINENT}",
+                "inner": "",
+                "look": "watch",
+                "fill": "",
+            }
+        )
+    if mixed > 0:
+        name = f"모델 섞어 견줌 {format_unit_count(mixed)}대"
+        base = _fill_entry(name, tokens.SPACE_LIVE_FILLS["mid"])
+        entries.append({**base, "look": "mixed", "css": _hatch_swatch("mid"), "hatch": True})
+    for mark in _mark_entries():
+        label = mark["label"]
+        if mark_counts.get(label, 0) > 0:
+            name = f"{label} {format_unit_count(mark_counts[label])}대"
+            css = mark["css"]
+            if label == LEGEND_STOPPED:
+                css = css.replace("(45deg", "(-45deg")
+            entries.append({**mark, "css": css, "label": name})
     return entries
 
 
