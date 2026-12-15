@@ -12,18 +12,20 @@
 // 기본값 · 고를 값(2026-12-01 요청 — 결정 보드 답 B1 ~ B8 · 인쇄 물음 보드 답의 값). 값을 바꾸면 이 표 한 곳을 고친다. 용지는
 // 세로 기준 mm 이고 방향은 도면 모양에 맞춰 저절로 고른다(`printOrient`). 최소 글자 기본은 용지마다다(용지 칸 `minPt` — A4 6pt ·
 // A3 7pt, 칸이 없는 더 큰 용지는 `minPt`). 용지를 고르면 최소 글자가 그 용지 값으로 돌아가고, 그 뒤 고른 최소 글자는 기억한다.
-// `foot` 은 쪽 아래에 늘 비우는 자리(mm)다 — 프린터가 출력한 사람 정보를 찍는 자리라 도면 · 제목 칸을 두지 않는다. A3 는 A4 와 같은
-// 비율(√2 배)이고, 칸이 없는 더 큰 용지는 `foot` 이다.
+// `stamp` 는 용지의 짧은 변에 늘 비우는 자리(mm)다 — 프린터가 출력한 사람 정보를 찍는 자리라 도면 · 제목 칸을 두지 않는다. 세로 쪽은
+// 아래이고, 가로로 눕힌 쪽은 `stampSides` 의 변(왼쪽 · 오른쪽)이다. A3 는 A4 와 같은 비율(√2 배)이고, 칸이 없는 더 큰 용지는 `stamp` 다.
 const PRINT_SETTINGS = Object.freeze({
   papers: Object.freeze([
-    Object.freeze({ id: 'A4', w: 210, h: 297, minPt: 6, foot: 10 }),
-    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7, foot: 14 }),
+    Object.freeze({ id: 'A4', w: 210, h: 297, minPt: 6, stamp: 10 }),
+    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7, stamp: 14 }),
   ]),
   paper: 'A4',
   minPts: Object.freeze([6, 7, 8]),
   minPt: 7,
-  foot: 14,
-  // 위 · 왼쪽 · 오른쪽 여백(아래는 위 `foot` 과 이 값 가운데 큰 쪽 — `printFoot`). 0 은 「아래만」(테두리 없는 인쇄가 되는 프린터 ·
+  stamp: 14,
+  // 눕힌 쪽에서 비울 짧은 변. 어느 쪽에 찍히는지 정해지면 그 하나만 둔다.
+  stampSides: Object.freeze(['left', 'right']),
+  // 나머지 변의 여백(비우는 변은 위 `stamp` 과 이 값 가운데 큰 쪽 — `printSheets`). 0 은 「표기 자리만」(테두리 없는 인쇄가 되는 프린터 ·
   // 플로터), 기본 5mm 는 프린터가 못 찍는 가장자리 몫이다.
   margins: Object.freeze([5, 0]),
   margin: 5,
@@ -96,23 +98,26 @@ function printPaperMinPt(id) {
   return PRINT_SETTINGS.minPts.includes(own) ? own : PRINT_SETTINGS.minPt
 }
 
-// 쪽 아래 여백(mm) — 용지 칸 `foot`(칸이 없으면 `PRINT_SETTINGS.foot`)과 고른 여백 margin 가운데 큰 쪽. 더하지 않는다.
-function printFoot(paper, margin) {
-  return Math.max(margin, paper.foot ?? PRINT_SETTINGS.foot)
-}
-
-// 용지를 세로 · 가로로 놓은 쪽 [{w, h, landscape, id, foot}] — foot 은 그 쪽을 보는 방향의 아래 여백이다(가로로 눕혀도 아래 변).
+// 용지를 세로 · 가로로 놓은 쪽 [{w, h, landscape, id, left, right, foot}] — left · right · foot 은 그 쪽을 보는 방향의 왼쪽 · 오른쪽 · 아래
+// 여백(mm, 위는 margin)이다. 출력한 사람 정보가 찍히는 짧은 변은 용지 칸 `stamp`(칸이 없으면 `PRINT_SETTINGS.stamp`)와 고른 여백 margin
+// 가운데 큰 쪽이고(더하지 않는다), 나머지 변은 margin 이다.
 function printSheets(paper, margin) {
-  const foot = printFoot(paper, margin)
+  const stamp = Math.max(margin, paper.stamp ?? PRINT_SETTINGS.stamp)
+  const side = (name) => (PRINT_SETTINGS.stampSides.includes(name) ? stamp : margin)
   return [
-    { w: paper.w, h: paper.h, landscape: false, id: paper.id, foot },
-    { w: paper.h, h: paper.w, landscape: true, id: paper.id, foot },
+    { w: paper.w, h: paper.h, landscape: false, id: paper.id, left: margin, right: margin, foot: stamp },
+    { w: paper.h, h: paper.w, landscape: true, id: paper.id, left: side('left'), right: side('right'), foot: margin },
   ]
 }
 
-// 한 장에 범위(view {w, h})를 넣을 때 1칸 = mm — 쪽 sheet {w, h, foot}, 여백 margin, 아래 제목 칸 band.
+// 쪽 안에서 도면 · 제목 칸이 쓸 폭(mm).
+function printRoomW(sheet) {
+  return sheet.w - sheet.left - sheet.right
+}
+
+// 한 장에 범위(view {w, h})를 넣을 때 1칸 = mm — 쪽 sheet(`printSheets` 의 것), 위 여백 margin, 아래 제목 칸 band.
 function printFitMpu(view, sheet, margin, band) {
-  const roomW = sheet.w - 2 * margin
+  const roomW = printRoomW(sheet)
   const roomH = sheet.h - margin - sheet.foot - band
   if (!(view.w > 0) || !(view.h > 0) || roomW <= 0 || roomH <= 0) return 0
   return Math.min(roomW / view.w, roomH / view.h)
@@ -329,7 +334,7 @@ function printObjects(units) {
 // 여러 장 나누기 — cols × rows ≤ maxSheets 가운데 1칸이 need 이상이 되는 가장 적은 쪽 수(같으면 1칸이 큰 쪽). 아무 나눔도
 // need 에 못 미치면 1칸이 가장 큰 나눔. 쪽마다 겹침 overlap mm. {cols, rows, mpu}.
 function printSplit(view, need, sheet, margin, band) {
-  const tileW = sheet.w - 2 * margin
+  const tileW = printRoomW(sheet)
   const tileH = sheet.h - margin - sheet.foot - band
   const overlap = PRINT_SETTINGS.sheetOverlap
   let best = null
@@ -350,7 +355,7 @@ function printSplit(view, need, sheet, margin, band) {
 // 나눈 쪽마다 볼 범위(칸)와 종이 위 도면 자리(mm). 쪽이 하나인 방향은 범위 전체를 가운데에, 여럿인 방향은 같은 걸음으로 겹쳐 덮는다.
 function printWindows(view, split, sheet, margin, band) {
   const { cols, rows, mpu } = split
-  const roomW = sheet.w - 2 * margin
+  const roomW = printRoomW(sheet)
   const roomH = sheet.h - margin - sheet.foot - band
   const winW = cols === 1 ? view.w : Math.min(view.w, roomW / mpu)
   const winH = rows === 1 ? view.h : Math.min(view.h, roomH / mpu)
@@ -364,7 +369,7 @@ function printWindows(view, split, sheet, margin, band) {
         col: c,
         row: r,
         window: { x: view.x + c * stepX, top: view.top + r * stepY, w: winW, h: winH },
-        map: { left: margin + (roomW - winW * mpu) / 2, top: margin, w: winW * mpu, h: winH * mpu },
+        map: { left: sheet.left + (roomW - winW * mpu) / 2, top: margin, w: winW * mpu, h: winH * mpu },
       })
     }
   }
@@ -607,11 +612,11 @@ function printMini(view, width) {
   return { w, h }
 }
 
-// 제목 칸 자리 — 그 방향 용지 폭 sheetW(여백 안)에 칸을 늘어놓은 높이(글 위아래 `bandLift`, 최소 `bandMin`). 여러 장(many)이면
+// 제목 칸 자리 — 그 방향 쪽 sheet 의 여백 안 폭에 칸을 늘어놓은 높이(글 위아래 `bandLift`, 최소 `bandMin`). 여러 장(many)이면
 // 오른쪽 끝 작은 지도 몫을 뺀 폭에 늘어놓는다 — 쪽마다 그리는 칸(`printBandPage`)과 같은 폭이라 띠가 모자라 글이 잘리지 않는다.
 // {height, text(글 폭), mini {w, h} | null}(mm).
-function printBandRoom(cells, sheetW, margin, view, many, em) {
-  const width = sheetW - 2 * margin
+function printBandRoom(cells, sheet, view, many, em) {
+  const width = printRoomW(sheet)
   const mini = many ? printMini(view, width) : null
   const text = Math.max(width - (mini ? mini.w + PRINT_SETTINGS.bandGap : 0), 1)
   const lift = PRINT_SETTINGS.bandLift
@@ -627,7 +632,7 @@ function printBandPage(plan, cells, page, em) {
   const box = plan.band.mini
   if (!box || plan.pages.length < 2) return { items, mini: null }
   const view = plan.view
-  const left = plan.sheet.w - 2 * plan.margin - box.w
+  const left = printRoomW(plan.sheet) - box.w
   const k = box.h / view.h
   const win = page.window
   return {
@@ -667,7 +672,7 @@ function printRecolor(value, map) {
 //   band: [{text, pt, weight, swatch?, row}]   (title 이 없을 때) 잴 제목 칸 칸 그대로
 //   em(text, weight)
 // }
-// 돌려줌: {sheet {w, h, landscape, id, foot(쪽 아래 여백 mm)}, view, margin, minPt(이 짜기가 지킨 최소 글자 — 요소 이름표 · 알림도 이 값), mpu, cols, rows,
+// 돌려줌: {sheet(`printSheets` 의 것 — 여백 left · right · foot 까지), view, margin(위 여백), minPt(이 짜기가 지킨 최소 글자 — 요소 이름표 · 알림도 이 값), mpu, cols, rows,
 // pages [{index, col, row, window, map}], band {height, top, text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units
 // [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림), missing(제목 칸 「이름 빠짐」 칸 재료 `printMissing` | null),
 // cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 고른 범위가 자른 것이라 알리지 않는다. 층 전체는
@@ -692,7 +697,7 @@ function printPlan(input) {
         ...(title.values || {}), mm: PRINT_WIDEST.mm, page: PRINT_SETTINGS.maxSheets, pages: PRINT_SETTINGS.maxSheets,
         prefix: layout.bandPrefix, missing,
       }, title.entries)
-      const room = printBandRoom(cells, layout.sheet.w, layout.margin, layout.view, layout.pages.length > 1, input.em)
+      const room = printBandRoom(cells, layout.sheet, layout.view, layout.pages.length > 1, input.em)
       if (room.height <= layout.band.height + 1e-9) return missing
     }
     return null
@@ -733,7 +738,7 @@ function printLayout(input, missing) {
     }, title.entries)
     : input.band || []
   const [portrait, wide] = printSheets(paper, margin)
-  const roomOf = (sheetOf, many) => printBandRoom(bandCells, sheetOf.w, margin, view, many, em)
+  const roomOf = (sheetOf, many) => printBandRoom(bandCells, sheetOf, view, many, em)
   const single = [roomOf(portrait, false), roomOf(wide, false)]
   let sheet = printOrient(view, paper, margin, single[0].height, single[1].height).landscape ? wide : portrait
   let bandRoom = sheet.landscape ? single[1] : single[0]
