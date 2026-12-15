@@ -935,6 +935,78 @@ describe('3D 보는 점', () => {
     expect(box().querySelector('.capa-space3d-foot-row')?.childNodes).toHaveLength(0)
   })
 
+  it('발치 「전체 보기」 에 초점이 있어도 0 · M 을 받는다', async () => {
+    const { view, box, viewer } = await inOrbit()
+    const fit = view.getByTestId('capa-space3d-fit')
+    act(() => fit.focus())
+    expect(fireEvent.keyDown(fit, { code: 'Digit0', key: '0' })).toBe(false)
+    expect(viewer.glides).toEqual([[{ kind: 'fit' }, ORBIT_GLIDE_MS]])
+    expect(fireEvent.keyDown(fit, { code: 'KeyM', key: 'm' })).toBe(false)
+    expect(box().dataset['map']).toBe('1')
+  })
+
+  it('층을 옮기는 덮개가 덮인 동안 둘러보기로 바꿔도 0 · 「전체 보기」 · 작은 지도 누름은 쉰다', async () => {
+    const { view, box, send, travels } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const viewer = hold.made[0]
+    send({ act: 'pose', ...facing(openPortal.center, openPortal.normal, 4) })
+    send({ act: 'walk', forward: 1, ms: 3000 })
+    expect(box().querySelector('.capa-space3d-fade')?.hasAttribute('data-on')).toBe(true)
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    const before = box().dataset['pose']
+    fireEvent.keyDown(box(), { code: 'Digit0', key: '0' })
+    fireEvent.click(view.getByTestId('capa-space3d-fit'))
+    const free = farFree(SCENE_1F, SCENE_1F.size.w * 0.5, SCENE_1F.size.h * 0.6)
+    press(view.getByTestId('capa-space3d-minimap'), fitPoint(SCENE_1F, minimapSize(SCENE_1F.size), free.x, free.y))
+    expect(viewer?.glides).toEqual([])
+    expect(box().dataset['pose']).toBe(before)
+    await waitFor(() => expect(travels).toHaveLength(1))
+  })
+
+  it('큰 지도를 두 번 누르면 둘째 누름은 지도 밑에 있던 그림 · 작은 지도를 고르지 않고, 잠시 뒤의 누름은 그대로 받는다', async () => {
+    const { view, box, viewer, stage, openMap } = await inOrbit()
+    let late = 0
+    const clock = performance.now.bind(performance)
+    vi.spyOn(performance, 'now').mockImplementation(() => clock() + late)
+    // 둘째 누름 자리의 그림에는 다른 설비가 있다.
+    hold.pick = DEMO_IDS.centerUnit
+    const at = bigMapPoint(SCENE_1F, middleOf(storage.rect).x, middleOf(storage.rect).y)
+    press(openMap(), at)
+    press(stage, at)
+    expect(viewer.picks).toEqual([])
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(storage.id)
+    const before = { glides: viewer.glides.length, pose: box().dataset['pose'] }
+    const free = farFree(SCENE_1F, SCENE_1F.size.w * 0.5, SCENE_1F.size.h * 0.6)
+    const mini = fitPoint(SCENE_1F, minimapSize(SCENE_1F.size), free.x, free.y)
+    press(view.getByTestId('capa-space3d-minimap'), mini)
+    expect([viewer.glides.length, box().dataset['pose']]).toEqual([before.glides, before.pose])
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(storage.id)
+    // 끌기는 그 사이에도 손을 따른다.
+    fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 50, clientY: 60 })
+    fireEvent.pointerMove(stage, { pointerId: 1, clientX: 80, clientY: 70 })
+    fireEvent.pointerUp(stage, { pointerId: 1, button: 0, clientX: 80, clientY: 70 })
+    expect(viewer.orbits.at(-1)).toEqual([30, 10, 0])
+    // 잠시 뒤.
+    late += 600
+    press(stage, at)
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(DEMO_IDS.centerUnit)
+    press(view.getByTestId('capa-space3d-minimap'), mini)
+    expect(viewer.glides).toHaveLength(before.glides + 1)
+
+    // 도면 밖 덮개를 두 번 눌러 닫아도 같고, 키로 닫은 뒤의 누름은 곧바로 받는다.
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    openMap()
+    const picks = viewer.picks.length
+    press(view.getByTestId('capa-space3d-map'), {})
+    press(stage, at)
+    expect(viewer.picks).toHaveLength(picks)
+    late += 600
+    openMap()
+    fireEvent.keyDown(box(), { code: 'Escape', key: 'Escape' })
+    press(stage, at)
+    expect(viewer.picks).toHaveLength(picks + 1)
+  })
+
   it('움직임 줄이기 설정이면 0 · 지도 누름이 곧바로(0 ms) 간다', async () => {
     const { box, viewer, openMap } = await inOrbit()
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener: () => {}, removeEventListener: () => {} }))
@@ -1289,6 +1361,19 @@ describe('3D 화면 읽기 · 누름', () => {
     expect(opened.said()).toBe(line)
   })
 
+  it('층을 옮기는 덮개가 덮인 동안에는 바라본 설비를 읽지 않는다', async () => {
+    const { box, send, said, wait } = await quiet()
+    const open = SCENE_1F.portals.find((portal) => portal.locked === null)
+    if (!open) throw new Error('열린 통로가 없다')
+    send({ act: 'pose', ...facing(open.center, open.normal, 4) })
+    send({ act: 'walk', forward: 1, ms: 3000 })
+    expect(box().querySelector('.capa-space3d-fade')?.hasAttribute('data-on')).toBe(true)
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    expect(box().dataset['gaze']).toBe(UNIT_A)
+    wait(3 * SAY_SETTLE_MS)
+    expect(said()).toBe('')
+  })
+
   it('큰 지도 — 설비 위에서 눌러 20px 끌고 떼거나 취소되면 지도는 연 채 자리 그대로이고, 떼지 않은 누름도 고르지 않는다', async () => {
     const { view, box } = mount()
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
@@ -1427,6 +1512,34 @@ describe('3D 화면 읽기 · 누름', () => {
     await waitFor(() => expect(bare.box().dataset['ready']).toBe('1'))
     bare.send({ act: 'pose', ...seeing(UNIT_A) })
     expect(bare.view.getByTestId('capa-space3d-panel').style.maxHeight).toBe('')
+  })
+
+  it('「n줄 더 보기」 를 마우스로 누르면 초점이 칸으로 돌아와 곧바로 키를 받고, 키로 누르면 단추에 남는다', async () => {
+    // 비가동 구간을 실어 줄을 10줄 넘게 늘린다.
+    const data = demoFloor1FData()
+    const item = (data['items'] as Record<string, unknown>[]).find((row) => row['id'] === UNIT_A)
+    if (!item) throw new Error('늘릴 설비가 없다')
+    item['offline'] = [['2026-12-05', null]]
+    const unit = buildScene({ data, floors: DEMO_FLOORS }).units.find((held) => held.id === UNIT_A)
+    if (!unit || panelFacts(unit).length <= PANEL_ROWS) throw new Error(`상태 줄이 ${PANEL_ROWS}줄을 넘지 않는다`)
+    const { view, box, send } = mount({ data })
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    send({ act: 'pick', id: unit.id })
+    const more = () => view.getByTestId('capa-space3d-panel').querySelector('.capa-space3d-more') as HTMLElement
+    const rows = () => view.getByTestId('capa-space3d-panel').querySelectorAll('.capa-space3d-fact').length
+    act(() => more().focus())
+    fireEvent.keyDown(more(), { code: 'Enter', key: 'Enter' })
+    fireEvent.click(more())
+    expect(rows()).toBe(panelFacts(unit).length)
+    expect(document.activeElement).toBe(more())
+    fireEvent.pointerDown(more())
+    act(() => more().focus())
+    fireEvent.click(more())
+    expect(rows()).toBe(PANEL_ROWS)
+    expect(document.activeElement).toBe(box())
+    fireEvent.keyDown(document.activeElement as Element, { code: 'Escape', key: 'Escape' })
+    expect(view.queryByTestId('capa-space3d-panel')).toBeNull()
   })
 
   it('데이터 창 크기가 바뀌면(줄을 펴고 접음) 선 채로도 곧바로 자리를 다시 잡는다', async () => {

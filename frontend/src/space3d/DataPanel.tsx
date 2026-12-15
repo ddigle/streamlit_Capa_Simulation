@@ -81,6 +81,8 @@ export function DataPanel(props: {
   distance: number | null
   /** 카드의 가장 큰 높이(px) — 칸을 못 쟀으면 주지 않는다. */
   maxH?: number | undefined
+  /** 줄을 펴고 접은 뒤 — 부르는 쪽이 초점 둘 곳을 고른다. */
+  onMore?: (() => void) | undefined
   ref?: Ref<HTMLDivElement> | undefined
 }) {
   const { unit, ref } = props
@@ -122,7 +124,15 @@ export function DataPanel(props: {
         </dl>
       ) : null}
       {rest > 0 ? (
-        <button type="button" className="capa-space3d-more" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <button
+          type="button"
+          className="capa-space3d-more"
+          onClick={() => {
+            setOpen(!open)
+            props.onMore?.()
+          }}
+          aria-expanded={open}
+        >
           {open ? SPACE3D_TEXT.less : SPACE3D_TEXT.more(rest)}
         </button>
       ) : null}

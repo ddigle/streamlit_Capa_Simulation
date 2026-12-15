@@ -8,7 +8,8 @@
 // 통로는 그 앞)에 서고, 둘러보기는 보는 법 그대로 보는 곳을 그 자리로 옮겨 간다(lookAtHit). Esc 는 큰 지도부터 닫는다. 둘러보기에서는 왼쪽
 // 끌기가 돌리기, 오른쪽 · Shift 끌기가 보는 곳 옮기기이고, 발치 「전체 보기」 · 0 이 처음 맞춤으로 되돌린다(fitView). 옮겨 가기는 그리는 쪽이 셈하고
 // 이 칸의 프레임 고리가 회차마다 잇는다. 조작(머리 조각 · 발치 · 지도)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 밖에 서며
-// 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림). 큰 지도를 연 동안 데이터 창 · 조준 점은 걷는다.
+// 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림). 큰 지도를 연 동안 데이터 창 · 조준 점은 걷는다. 큰 지도를 눌러 닫은 뒤
+// 곧바로 온 누름(두 번 누름의 둘째)은 지도 밑에 있던 그림 · 작은 지도를 고르지 않는다.
 // 화면 읽기 — 칸 안에 늘 서 있는 읽기 구역 한 곳(say)에, 걷기는 바라본 설비가 바뀌고 멈춘 뒤 한 번 · 둘러보기는 고르면 곧바로 이름 · 범례 ·
 // 단계 · 거리(걷기만)를 쓴다.
 // 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-orbit · data-glide · data-drag · data-ready · data-portals ·
@@ -60,6 +61,8 @@ const TRAVEL_WAIT_MS = 8000
 export const SAY_SETTLE_MS = 700
 /** 오른쪽 밀기를 뗀 뒤 브라우저 오른쪽 누름 메뉴를 막고 있는 시간(ms) — 메뉴가 누를 때가 아니라 뗀 뒤 그 자리에 오는 브라우저가 있다. */
 const MENU_GUARD_MS = 300
+/** 큰 지도를 눌러 닫은 뒤 두 번 누름의 둘째로 치는 시간(ms). */
+const DOUBLE_PRESS_MS = 500
 /** 칸 폭이 이보다 좁으면 작은 지도를 걷는다(「지도」 단추는 남음) — UI-ACC-02 문턱 640 · 900 · 1024 · 1400 가운데 가장 좁은 것. */
 export const MINIMAP_NARROW_PX = 640
 
@@ -161,8 +164,9 @@ export default function Space3DView(props: Space3DViewProps) {
   const travelRef = useRef(false)
   const dirtyRef = useRef(true)
   const lockedRef = useRef(false)
-  // 칸 끌기 — pan 은 누를 때 한 번 정한다(둘러보기의 오른쪽 · Shift+왼쪽 끌기 = 보는 곳 옮기기).
-  const dragRef = useRef<{ id: number; x: number; y: number; moved: number; pan: boolean } | null>(null)
+  // 칸 끌기 — pan 은 누를 때 한 번 정한다(둘러보기의 오른쪽 · Shift+왼쪽 끌기 = 보는 곳 옮기기). echo 는 큰 지도를 두 번 누른 둘째 누름 —
+  // 설비를 고르지 않는다.
+  const dragRef = useRef<{ id: number; x: number; y: number; moved: number; pan: boolean; echo: boolean } | null>(null)
   // 오른쪽 밀기가 건 메뉴 막기 듣개를 걷는 함수.
   const menuGuardRef = useRef<(() => void) | null>(null)
   const drawMapRef = useRef<((pose: Pose) => void) | null>(null)
@@ -172,6 +176,8 @@ export default function Space3DView(props: Space3DViewProps) {
   // 것은 그 자리에 둔다).
   const pointerPickRef = useRef(false)
   const mapButtonRef = useRef<HTMLButtonElement>(null)
+  // 큰 지도가 누름으로 닫힌 때(performance.now 시계).
+  const mapPressRef = useRef(Number.NEGATIVE_INFINITY)
   // 마지막에 읽은 설비 · 멈춤을 재는 읽기 시계.
   const saidIdRef = useRef<string | null>(null)
   const settleRef = useRef(0)
@@ -734,8 +740,10 @@ export default function Space3DView(props: Space3DViewProps) {
   }, [shownUnit, paint, waitToSay])
 
   // 큰 지도가 닫힌 회차 — 다시 선 데이터 창을 그리기 전에 제자리에 놓고(왼쪽 위에 한 프레임 비치지 않게), 쉬던 읽기 시계를 다시 건다.
+  // 누름으로 닫혔으면 그때를 적는다 — 같은 자리를 두 번 누르면 둘째 누름이 지도 밑에 있던 그림 · 작은 지도에 닿는다.
   useLayoutEffect(() => {
     if (mapOpen) return
+    if (pointerPickRef.current) mapPressRef.current = performance.now()
     placePanel()
     waitToSay()
   }, [mapOpen, placePanel, waitToSay])
@@ -752,10 +760,12 @@ export default function Space3DView(props: Space3DViewProps) {
     return () => observer.disconnect()
   }, [panelId, placePanel])
 
+  const doublePress = useCallback(() => performance.now() - mapPressRef.current < DOUBLE_PRESS_MS, [])
+
   // 작은 지도 누름 — 빈 자리면 거기로 옮긴다. 둘러보기에서는 무엇을 눌렀든 보는 곳이 그 자리로 옮겨 가고(설비는 고르지 않음) 데이터 창을 닫는다.
   const onMapPick = useCallback(
     (x: number, y: number) => {
-      if (travelRef.current) return
+      if (travelRef.current || doublePress()) return
       if (modeRef.current === 'orbit') {
         viewerRef.current?.glideOrbit({ kind: 'look', x, y }, glideMs())
         setPicked(null)
@@ -763,7 +773,7 @@ export default function Space3DView(props: Space3DViewProps) {
       }
       if (isFree(x, y, sceneRef.current)) jump({ ...poseRef.current, x, y })
     },
-    [jump],
+    [doublePress, jump],
   )
 
   // 둘러보기에서 지도의 한 곳으로 가기 — 보는 법 · 방향각 · 고개는 그대로 두고 보는 곳을 설비 · 통로 가운데(바닥은 누른 자리)로 옮겨 간다. 설비면
@@ -867,7 +877,7 @@ export default function Space3DView(props: Space3DViewProps) {
     const pan = modeRef.current === 'orbit' && (event.button === 2 || (event.button === 0 && event.shiftKey))
     if (event.button !== 0 && !pan) return
     boxRef.current?.focus({ preventScroll: true })
-    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0, pan }
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0, pan, echo: doublePress() }
     if (pan && boxRef.current) boxRef.current.dataset['drag'] = 'pan'
     if (event.button === 2) guardMenu()
     const stage = event.currentTarget
@@ -907,7 +917,7 @@ export default function Space3DView(props: Space3DViewProps) {
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const held = dropDrag()
-    if (!held || held.id !== event.pointerId || held.pan) return
+    if (!held || held.id !== event.pointerId || held.pan || held.echo) return
     if (modeRef.current === 'orbit' && held.moved < PRESS_SLOP_PX) setPicked(viewerRef.current?.pickAt(event.clientX, event.clientY) ?? null)
   }
 
@@ -949,7 +959,17 @@ export default function Space3DView(props: Space3DViewProps) {
         <div ref={hostRef} className="capa-space3d-host" />
         {mode === 'walk' && !mapOpen ? <span className="capa-space3d-aim" aria-hidden="true" /> : null}
         {panelUnit ? (
-          <DataPanel key={panelUnit.id} unit={panelUnit} distance={mode === 'walk' ? (gaze?.distance ?? null) : null} maxH={panelMaxH} ref={panelRef} />
+          <DataPanel
+            key={panelUnit.id}
+            unit={panelUnit}
+            distance={mode === 'walk' ? (gaze?.distance ?? null) : null}
+            maxH={panelMaxH}
+            onMore={() => {
+              // 마우스로 누른 것은 초점을 칸으로 돌려 곧바로 걷기 키 · Esc 를 받고, 키로 누른 것은 단추에 둔다(「지도」 단추와 같은 길).
+              if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
+            }}
+            ref={panelRef}
+          />
         ) : null}
       </div>
       <div ref={headRef} className="capa-space3d-head st-widgets">
