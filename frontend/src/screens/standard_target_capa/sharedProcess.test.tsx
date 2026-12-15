@@ -247,7 +247,7 @@ describe('카드 「공정 필터」 — 한 줄 값 칸 + 고르기 판', () =>
     await waitFor(() => expect(cell()?.textContent).toContain('전체 공정'))
     fireEvent.click(cell() as HTMLButtonElement)
     const panel = document.querySelector('[data-key="stc-filter"] .shk-popover-panel') as HTMLElement
-    for (const name of ['DA', 'Saw']) fireEvent.click([...panel.querySelectorAll<HTMLButtonElement>('.shk-tile')].find((tile) => tile.textContent === name) as HTMLButtonElement)
+    for (const name of ['DA', 'Saw']) fireEvent.click(panel.querySelector(`[role=option][data-value="${name}"]`) as HTMLButtonElement)
     expect(params(asked.at(-1) ?? '').has('processes')).toBe(false)
     fireEvent.click(shown.getByRole('button', { name: /적용/ }))
     await waitFor(() => expect(cell()?.textContent).toContain('DA 외 1개'))
