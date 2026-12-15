@@ -71,14 +71,17 @@ def _scenes(repository: DuckDBEquipmentRepository, *, blank: bool = False) -> tu
     official = _session(repository)
     values = dict.fromkeys(SCENARIO_SCHEDULE_COLUMNS)
     values.update({} if blank else {"Qual일정": QUAL})
-    late = {
-        "equipment": _with_unit(official.equipment, LATE, 85.0, **values),
-        "downtime": official.downtime
-        if blank
-        else _with_downtime(official.downtime, LATE, "PM", "2027-05-03"),
-    }
+    downtime = official.downtime
+    if not blank:
+        downtime = _with_downtime(downtime, LATE, "PM", "2027-05-03")
     repository.save_equipment(
-        _request(official, propagate_new_units=False, propagate_new_downtime=False, **late)
+        _request(
+            official,
+            equipment=_with_unit(official.equipment, LATE, 85.0, **values),
+            downtime=downtime,
+            propagate_new_units=False,
+            propagate_new_downtime=False,
+        )
     )
     _forget()
     other = _clone(repository, "비가동 뺀 안")
@@ -155,7 +158,7 @@ def test_an_included_unit_stays_and_spreads_nowhere_after_their_save(
     again = _open(app, old)
 
     assert again["draft_id"] != draft_id
-    assert (_held().included, _held().copied) == ({LATE}, COPIED)
+    assert _held().included == {LATE} and _held().copied == COPIED
     assert _pending(again) == before and before["pending"] > 0
     # 알림의 수 = 복사한 칸 1 + 끼운 비가동 1 + 넣은 호기 1.
     assert "일정 편집 3건은 다시 얹었습니다" in again["noticeShort"], again["noticeShort"]

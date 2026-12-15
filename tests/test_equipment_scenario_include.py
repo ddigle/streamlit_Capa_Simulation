@@ -687,7 +687,7 @@ def test_someone_elses_common_save_keeps_the_include(world: Any) -> None:  # noq
     (row,) = reopened["grid"]["rows"]
     assert row["schedule"] == "included"
     held = space_draft.peek("", TAB)
-    assert held is not None and (held.included, held.copied) == ({"EQ-LATE"}, COPIED)
+    assert held is not None and held.included == {"EQ-LATE"} and held.copied == COPIED
 
 
 def test_someone_elses_schedule_save_tells_that_even_a_blank_include_was_dropped(
