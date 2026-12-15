@@ -1,4 +1,4 @@
-// Purpose: 앉기 규칙 — 자리 표(물건마다 앉는 칸 · 엉덩이 점 · 일어설 칸) · 자리 찾기 · presence 칸 po · se 짓기와 받은 자세 거름 · 판정 · 바닥 앉기 칸 판정 · 같은 자리 다툼(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 앉기 규칙 — 자리 표(물건마다 앉는 칸 · 엉덩이 점 · 일어설 칸) · 그네 흔들림 · 자리 찾기 · presence 칸 po · se 짓기와 받은 자세 거름 · 판정 · 바닥 앉기 칸 판정 · 같은 자리 다툼(순수 — DOM · 캔버스 · 다리 0).
 import { FURN_BY } from './house.js';
 import { SIT } from './look.js';
 
@@ -12,10 +12,10 @@ const STEP = [[0, 1], [0, -1], [-1, 0], [1, 0]];
 export const seatKey = (x, y) => x + ',' + y;
 
 // 자리 하나 — 칸 (x, y)(막힌 물건 칸), dir 은 앉아서 보는 쪽, (px, py) 는 엉덩이 점(칸 가운데 · 칸 맨 아래 줄에서 hip 만큼 위), stand 는 일어설 칸
-// (보는 쪽 앞 칸), table 은 놀이 탁자 번호(탁자 곁 걸상만 — 그 밖은 null)
-export function makeSeat(x, y, dir, kind, table = null) {
+// (보는 쪽 앞 칸 — 앞이 막힌 자리는 stand 로 따로 준다), table 은 놀이 탁자 번호(1부터, 탁자 곁 걸상만 — 그 밖은 null)
+export function makeSeat(x, y, dir, kind, table = null, stand = null) {
   const [dx, dy] = STEP[dir];
-  return Object.freeze({ x, y, dir, kind, px: x * 16 + 8, py: y * 16 + 15 - SIT[PO.SEAT].hip, stand: Object.freeze([x + dx, y + dy]), table });
+  return Object.freeze({ x, y, dir, kind, px: x * 16 + 8, py: y * 16 + 15 - SIT[PO.SEAT].hip, stand: Object.freeze(stand || [x + dx, y + dy]), table });
 }
 // 앉은 그림을 놓는 발 점 — 엉덩이 점에서 hip 만큼 아래, 곧 자리 칸 맨 아래 줄이다. 자리 물건(그리는 차례 y 가 칸 맨 아래 줄 위)보다 늦게 그려 앞에 보인다
 export const seatFoot = (s) => [s.px, s.py + SIT[PO.SEAT].hip];
@@ -33,6 +33,15 @@ export function rimSeats(x, y, w, h) {
   for (let i = 1; i < w - 1; i++) out.push(makeSeat(x + i, y + h - 1, 0, 'rim'));
   return out;
 }
+// 놀이 탁자(걸상 · 탁자 두 칸 · 걸상, 맨 왼쪽 걸상이 x) — 두 걸상이 탁자를 사이에 두고 마주 본다. 같은 탁자 번호가 맞은편이다. 앞이 탁자라 아래 칸에 일어선다
+export function stoolSeats(x, y, table) {
+  return [makeSeat(x, y, 3, 'stool', table, [x, y + 1]), makeSeat(x + 3, y, 2, 'stool', table, [x + 3, y + 1])];
+}
+// 그네 틀(가로 다섯 칸, 맨 왼쪽 기둥이 x) — 기둥 사이 둘째 · 넷째 칸에 한 자리씩, 앞(아래)을 본다
+export function swingSeats(x, y) { return [makeSeat(x + 1, y, 0, 'swing'), makeSeat(x + 3, y, 0, 'swing')]; }
+// 그네가 앞(아래, +) · 뒤(위, −)로 흔들린 만큼(점) — 모두가 같은 때에 같은 만큼 보도록 시계(now — Date.now())와 자리 칸으로만 정한다. 나란한 두 그네는 엇갈린다
+export const SWING = Object.freeze({ ms: 2400, px: 4 });
+export function swingSway(now, x) { return Math.round(SWING.px * Math.sin(((now % SWING.ms) / SWING.ms + ((x >> 1) & 1) / 2) * Math.PI * 2)); }
 // 집 자리 — 가구 표에 seat([[dx, dy, 보는 쪽]])가 있는 가구마다(가구 차례 · 자리 차례). 뒤집은 가구(r 1)는 칸과 옆 방향도 뒤집는다.
 // 일어설 칸은 앞 칸이라 벽 · 다른 가구일 수 있다 — 일어설 때 그 둘레에서 문까지 갈 수 있는 칸을 찾는다
 export function houseSeats(house) {

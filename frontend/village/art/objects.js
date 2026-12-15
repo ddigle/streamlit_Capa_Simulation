@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 광장 · 농장 물건 그림 — 물건 그림 크기 표(SIZE)를 두고 작물 · 나무 · 가게 · 집 · 울타리 · 흙과 도구 · 감정 아이콘을 그려 미리 굽는다.
+// Purpose: 텃밭마을 마을 · 농장 물건 그림 — 물건 그림 크기 표(SIZE)를 두고 작물 · 나무 · 가게 · 집 · 울타리 · 놀이 마당 물건 · 흙과 도구 · 감정 아이콘을 그려 미리 굽는다.
 import { PAL, RAMP } from '../palette.js';
 import { clamp, mulberry32, shade } from '../base.js';
 import { ART } from '../state.js';
@@ -33,6 +33,7 @@ function cropCanvas(ci, s) {
 export const SIZE = Object.freeze({
   tree: [34, 54], bush: [22, 22], rock: [18, 16], lamp: [12, 40], fountain: [66, 58], shop: [66, 68], board: [34, 38],
   mail: [16, 30], bench: [34, 24], house: [98, 98], fence: [18, 24],
+  bed: [34, 26], table: [36, 28], stool: [16, 14], swing: [82, 55], sign: [46, 34],
 });
 // 나무 — v 0 잎만 · 1 열매 · 2 꽃. 잎 덩어리 넷은 뒤에서 앞으로
 const CLUMPS = [[16, 30, 15, 9], [22, 21, 8, 7], [8, 22, 8, 7], [15, 11, 10, 8]];
@@ -272,6 +273,97 @@ function benchCanvas() {
   for (const p of [0, 30]) { k.P(p, 6 + o, 2, 1, I[4]); k.P(p, 7 + o, 2, 1, I[2]); k.P(p, 8 + o, 1, 4, I[3]); k.P(p + 1, 8 + o, 1, 4, I[1]); }
   return rim(c);
 }
+// 화단 — 돌 테 안 흙에 꽃 세 줄. 뒤에서 앞으로 겹쳐 그린다
+const TULIP = ['a.b', 'abb', 'bbc', '.d.'];
+const DAISY = ['.a.', 'aya', '.b.', '.d.'];
+function bedCanvas() {
+  const [c, x] = mk(...SIZE.bed); const k = kit(x); const T = RAMP.stone, G = RAMP.greens, L = RAMP.leaf;
+  // 뒤 테 · 흙 · 옆 테
+  k.P(0, 8, 32, 9, T[3]); k.P(0, 8, 32, 1, T[4]); k.P(2, 10, 28, 8, RAMP.bark[0]); k.D(2, 11, 28, 6, RAMP.bark[1]); k.P(0, 9, 1, 9, T[4]); k.P(31, 9, 1, 9, T[1]);
+  // 잎 — 뒤는 짙고 앞은 밝다
+  for (let i = 0; i < 14; i++) { const X = 2 + i * 2, h = 4 + ((i * 5) % 3); k.P(X, 13 - h, 1, h, L[1]); k.P(X + 1, 14 - h, 1, h, L[2]); }
+  const r = mulberry32(23), kinds = [RAMP.apple, RAMP.coin, RAMP.blossom, RAMP.berry, RAMP.citrus];
+  // 꽃 — 세 줄, 줄마다 어긋나게. 짝수 송이는 봉오리, 홀수 송이는 활짝 핀 꽃
+  [[3, 1, 6], [1, 5, 7], [3, 9, 6]].forEach(([X0, Y0, n], row) => {
+    for (let i = 0; i < n; i++) {
+      const X = X0 + Math.round((i * 28) / n), Y = Y0 + ((r() * 2) | 0), q = kinds[(i * 2 + row * 3) % 5], tulip = (i + row) % 2 === 0;
+      k.P(X + 1, Y + 3, 1, 15 - Y - 3, G[1]); k.px(X, Y + 5, G[2]); k.px(X + 2, Y + 6, G[3]); k.px(X + 1, Y + 4, G[0]);
+      (tulip ? TULIP : DAISY).forEach((s, j) => { for (let m = 0; m < 3; m++) { const ch = s[m]; if (ch !== '.') k.px(X + m, Y + j, ch === 'a' ? q[4] : ch === 'b' ? q[3] : ch === 'c' ? q[1] : ch === 'y' ? (q === RAMP.coin ? RAMP.citrus[1] : RAMP.coin[2]) : G[0]); } });
+      if (!tulip) k.px(X + 1, Y + 2, q[2]);
+    }
+  });
+  for (let X = 2; X < 30; X += 3) { k.P(X, 15, 1, 2, G[(X >> 1) % 3 + 1]); k.px(X + 1, 16, G[2]); }
+  // 앞 테 — 윗면과 돌 이음이 난 앞면
+  k.P(0, 17, 32, 2, T[3]); k.P(0, 17, 32, 1, T[4]); k.P(0, 19, 32, 5, T[2]); k.P(0, 19, 32, 1, T[1]); k.P(0, 23, 32, 1, T[0]); k.P(0, 19, 1, 4, T[3]); k.P(31, 18, 1, 6, T[0]);
+  for (const X of [7, 15, 23]) { k.P(X, 17, 1, 2, T[2]); k.P(X, 20, 1, 3, T[0]); k.P(X + 1, 20, 1, 3, T[3]); }
+  k.P(3, 21, 2, 1, T[3]); k.P(18, 22, 3, 1, T[1]); k.P(27, 21, 2, 1, T[1]);
+  return rim(c);
+}
+// 놀이 탁자 — 줄 친 판이 새겨진 윗면과 두꺼운 다리. 판 위에 두다 만 돌, 판 곁에 돌 그릇 둘
+function tableCanvas() {
+  const [c, x] = mk(...SIZE.table); const k = kit(x); const W = RAMP.wood, K = RAMP.plank, B = RAMP.bark, I = RAMP.iron, C = RAMP.cloth;
+  // 다리 · 밑 그늘
+  k.P(4, 17, 26, 4, B[0]); for (const p of [2, 27]) { k.P(p, 16, 5, 10, B[2]); k.P(p, 16, 1, 10, B[3]); k.P(p + 4, 16, 1, 10, B[1]); k.P(p, 16, 5, 2, B[0]); k.P(p, 25, 5, 1, B[1]); }
+  k.P(7, 20, 20, 2, B[1]); k.P(7, 20, 20, 1, B[2]);
+  // 윗면 — 모서리를 깎고 나뭇결을 넣는다
+  k.P(1, 0, 32, 14, W[3]); k.P(0, 1, 34, 12, W[3]); k.P(1, 0, 32, 1, W[4]); k.P(0, 1, 1, 12, W[4]); k.P(33, 1, 1, 12, W[2]);
+  for (const [a, b, w] of [[2, 3, 4], [1, 8, 5], [28, 5, 4], [27, 10, 5], [3, 11, 3]]) k.P(a, b, w, 1, W[2]);
+  // 앞 옆면
+  k.P(0, 13, 34, 3, W[1]); k.P(1, 13, 32, 1, W[2]); k.P(1, 15, 32, 1, W[0]);
+  // 판 — 가로 넷 · 세로 여섯 줄
+  k.P(7, 1, 20, 12, K[1]); k.P(7, 1, 20, 1, K[3]); k.P(8, 2, 18, 10, K[3]); k.P(8, 11, 18, 1, K[2]); k.P(26, 2, 1, 10, K[0]);
+  for (let i = 0; i < 4; i++) k.P(9, 3 + i * 2 + (i > 1 ? 1 : 0), 16, 1, K[1]); for (let i = 0; i < 6; i++) k.P(9 + i * 3, 3, 1, 8, K[1]);
+  // 돌 — 검은 것 둘 · 흰 것 둘(두 점 폭, 아래에 그늘)
+  const stone = (X, Y, r, hi, lo) => { k.P(X, Y + 1, 2, 1, K[0]); k.P(X, Y - 1, 2, 2, r[hi]); k.px(X, Y - 1, r[4]); k.px(X + 1, Y, r[lo]); };
+  for (const [X, Y] of [[11, 5], [20, 8]]) stone(X, Y, I, 1, 0);
+  for (const [X, Y] of [[14, 8], [20, 4]]) stone(X, Y, C, 3, 0);
+  // 돌 그릇 — 왼쪽은 흰 돌, 오른쪽은 검은 돌
+  for (const [X, q] of [[2, C], [29, I]]) { k.P(X, 5, 4, 4, B[1]); k.P(X, 5, 4, 1, B[3]); k.P(X, 8, 4, 1, B[0]); k.P(X + 1, 5, 2, 2, q[2]); k.px(X + 1, 5, q[4]); }
+  return rim(c);
+}
+// 걸상 — 앉는 윗면은 앉은 사람 엉덩이 줄에 온다
+function stoolCanvas() {
+  const [c, x] = mk(...SIZE.stool); const k = kit(x); const W = RAMP.wood, B = RAMP.bark;
+  for (const p of [2, 10]) { k.P(p, 6, 2, 6, B[2]); k.P(p, 6, 1, 6, B[3]); k.P(p + 1, 7, 1, 5, B[1]); }
+  k.P(6, 7, 2, 4, B[1]); k.P(4, 9, 6, 1, B[1]);
+  k.P(2, 0, 10, 1, W[4]); k.P(1, 1, 12, 1, W[4]); k.P(0, 2, 14, 2, W[3]); k.P(1, 4, 12, 1, W[3]); k.P(0, 4, 1, 1, W[2]); k.P(13, 4, 1, 1, W[1]);
+  k.P(0, 5, 14, 1, W[2]); k.P(1, 6, 12, 1, W[1]); k.P(2, 7, 10, 1, W[0]); k.P(4, 2, 5, 1, W[2]); k.P(7, 3, 4, 1, W[2]); k.P(3, 1, 3, 1, PAL.sparkle);
+  return rim(c);
+}
+// 그네 틀 — 양 끝에 벌어진 두 다리, 위에 가로대. 줄과 앉는 판은 흔들리므로 따로 굽는다(swingSeatCanvas)
+function swingCanvas() {
+  const [c, x] = mk(...SIZE.swing); const k = kit(x); const W = RAMP.wood, B = RAMP.bark, I = RAMP.iron, A = RAMP.awning;
+  const leg = (x0, dx, y1, r, hi) => { for (let Y = 3; Y < y1; Y++) { const X = Math.round(x0 + (dx * (Y - 3)) / (y1 - 3)); k.P(X, Y, 3, 1, r[2]); k.px(X, Y, r[hi]); k.px(X + 2, Y, r[1]); } };
+  // 뒤 다리(안쪽 · 짙음) → 앞 다리(바깥쪽)
+  leg(3, 4, 46, B, 2); leg(74, -4, 46, B, 2); leg(3, -3, 53, W, 4); leg(74, 3, 53, W, 4);
+  for (const [X, w] of [[3, 6], [71, 6]]) { k.P(X, 31, w, 2, W[2]); k.P(X, 31, w, 1, W[3]); k.P(X, 33, w, 1, W[0]); }
+  // 가로대 — 줄무늬 감은 양 끝 · 줄 고리
+  k.P(2, 1, 76, 4, W[2]); k.P(2, 1, 76, 1, W[4]); k.P(2, 2, 76, 1, W[3]); k.P(2, 4, 76, 1, W[0]);
+  for (const X of [14, 40, 58]) k.P(X, 3, 7, 1, W[1]);
+  for (const X0 of [2, 70]) for (let i = 0; i < 8; i += 4) { k.P(X0 + i, 1, 2, 4, A[2]); k.P(X0 + i, 1, 2, 1, A[4]); k.P(X0 + i, 4, 2, 1, A[0]); }
+  for (const s of [24, 56]) for (const d of [-10, 9]) { k.P(s + d - 1, 1, 3, 5, I[1]); k.P(s + d - 1, 1, 3, 1, I[4]); k.px(s + d, 3, I[3]); }
+  return rim(c);
+}
+// 그네의 쇠줄 둘과 앉는 판 — 줄은 넉넉히 길게 굽고, 그릴 때 가로대에서 흔들린 자리까지만 위를 잘라 붙인다
+function swingSeatCanvas() {
+  const [c, x] = mk(24, 56); const k = kit(x); const W = RAMP.wood, I = RAMP.iron;
+  for (const X of [1, 20]) for (let Y = 0; Y < 51; Y++) k.px(X, Y, I[Y % 3 === 2 ? 1 : Y % 3 ? 3 : 4]);
+  k.P(0, 50, 22, 1, W[4]); k.P(0, 51, 22, 1, W[3]); k.P(0, 52, 22, 1, W[1]); k.P(5, 51, 4, 1, W[2]); k.P(13, 51, 5, 1, W[2]);
+  for (const X of [1, 20]) { k.px(X, 50, I[4]); k.px(X, 51, I[1]); }
+  return rim(c);
+}
+// 표지판 — 기둥 둘에 판 하나. 글은 그릴 때 쓴다(draw.js drawSign)
+function signCanvas() {
+  const [c, x] = mk(...SIZE.sign); const k = kit(x); const W = RAMP.wood, B = RAMP.bark, K = RAMP.plank, L = RAMP.leaf, G = RAMP.greens;
+  for (const p of [8, 32]) { k.P(p, 15, 4, 17, B[2]); k.P(p, 15, 1, 17, B[3]); k.P(p + 3, 15, 1, 17, B[1]); k.P(p, 16, 4, 2, B[0]); k.px(p + 1, 22, B[1]); k.px(p + 2, 26, B[3]); }
+  k.P(1, 0, 42, 16, W[1]); k.P(0, 1, 44, 14, W[1]); k.P(1, 0, 42, 1, W[3]); k.P(0, 1, 1, 14, W[2]); k.P(1, 15, 42, 1, W[0]); k.P(43, 1, 1, 14, W[0]);
+  k.P(2, 2, 40, 12, K[3]); k.P(2, 2, 40, 1, K[1]); k.P(2, 3, 1, 11, K[2]); k.P(3, 13, 39, 1, K[4]);
+  for (const [a, b, w] of [[5, 4, 4], [30, 12, 6], [12, 12, 5], [35, 5, 4]]) k.P(a, b, w, 1, K[2]);
+  for (const [a, b] of [[1, 1], [42, 1], [1, 14], [42, 14]]) k.px(a, b, W[4]);
+  // 기둥 밑 풀
+  for (const [a, h] of [[5, 2], [6, 4], [12, 3], [13, 2], [30, 3], [31, 2], [36, 4], [37, 2]]) { k.P(a, 32 - h, 1, h, L[1]); k.px(a, 32 - h, G[2]); }
+  return rim(c);
+}
 function binCanvas() { const [c, x] = mk(26, 22); const { P } = pen(x); P(0, 6, 24, 14, PAL.brown32); P(0, 6, 24, 2, PAL.tan05); P(0, 2, 24, 5, PAL.brown21); P(0, 2, 24, 1, PAL.brown36); P(5, 6, 2, 14, PAL.brown21); P(17, 6, 2, 14, PAL.brown21); P(9, 11, 6, 4, PAL.gold); P(10, 12, 4, 2, PAL.yellow01); return outline(c); }
 // 집(바깥 · 단계 0) — 창 둘과 문은 빛 자리 · 들어가는 칸에 맞춰 그대로, 위로 키운 몫은 지붕 마루 · 굴뚝이다
 function houseCanvas() {
@@ -386,6 +478,7 @@ export function buildArt() {
   ART.tree = [treeCanvas(0), treeCanvas(1), treeCanvas(2)];
   ART.bush = bushCanvas(); ART.rock = rockCanvas(); ART.lamp = lampCanvas(); ART.fountain = fountainCanvas();
   ART.shop = shopCanvas(); ART.board = boardCanvas(); ART.bench = benchCanvas(); ART.bin = binCanvas(); ART.house = houseCanvas();
+  ART.bed = bedCanvas(); ART.table = tableCanvas(); ART.stool = stoolCanvas(); ART.swing = swingCanvas(); ART.swingSeat = swingSeatCanvas(); ART.sign = signCanvas();
   ART.soil = [soilCanvas(false), soilCanvas(true)];
   for (let ci = 0; ci < 3; ci++) { ART.crop[ci] = []; for (let s = 0; s <= [3, 4, 5][ci]; s++) ART.crop[ci][s] = cropCanvas(ci, s); }
   ['hand', 'hoe', 'can', 'seed0', 'seed1', 'seed2'].forEach((k) => (ART.icon[k] = iconCanvas(k)));

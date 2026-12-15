@@ -1,15 +1,15 @@
 // Purpose: 텃밭마을 그리기 돌림 — 카메라 · 장면 · 빛 · 이름표 · 말풍선을 그리고, rAF · 느린 타이머 · 숨음과 그 박자의 브라우저 저장 · 하루 넘김을 맡는다.
-import { PAL, withAlpha } from './palette.js';
+import { PAL, RAMP, withAlpha } from './palette.js';
 import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darknessAt, dayLabel, bridgeCall } from './base.js';
 import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
 import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, visitFarm } from './scenes.js';
-import { netTick, forgetHeard, nameOf, myName } from './net.js';
+import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
 import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
 import { shadowSprite } from './art/kit.js';
 import { SIZE, fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
-import { spotsOf } from './feats/sit.js';
+import { spotsOf, swayOf } from './feats/sit.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
@@ -99,7 +99,7 @@ function draw(t) {
   if (sc === SC.v) for (const mb of S.mail) { L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 17 - SIZE.mail[1] }); shadows.push([mb.x * 16 + 8, mb.y * 16 + 14, 4, 1]); }
   // 사람
   const people = everyoneHere(), at = spotsOf(people);
-  for (const e of people) { const o = at(e); if (vis(o.x, o.y)) { L.push({ sy: o.y, who: e }); shadows.push([o.x, o.y - 1, 5, 2]); } }
+  for (const e of people) { const o = at(e); if (vis(o.x, o.y)) { L.push({ sy: o.y0, who: e }); shadows.push([o.x, o.y0 - 1, 5, 2]); } }
   L.push({ sy: S.me.y, who: null }); shadows.push([S.me.x, S.me.y - 1, 5, 2]);
   for (const [x, y, rx, ry] of shadows) ctx.drawImage(shadowSprite(rx, ry), Math.round(x) - rx - 1, Math.round(y) - ry - 1);
   L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
@@ -143,8 +143,29 @@ export const ACT_KINDS = {
   board: { open: () => UI.board() },
   bin: { open: () => UI.bin() },
   mail: { open: ({ mb }) => { if (mb.sid === S.sid) enter('f:' + S.sid, ...FARM_WAYS.fromVillage); else visitFarm(mb.sid, mb.ent); } },
+  bed: { open: (a) => openBed(a) },
   fountain: { draw: (o, t) => drawSpray(o, t) },
+  swing: { draw: (o) => drawSwing(o) },
+  sign: { draw: (o) => drawSign(o) },
 };
+// 화단 — 꽃잎 여섯이 날리고 내 감정 「좋아요」 를 낸다(이웃에게도 보인다). 한 번 하면 1.5초 동안은 다시 하지 않는다
+const BED_WAIT = 1500;
+let bedT = -1e9;
+function openBed(a) {
+  const now = performance.now(); if (now - bedT < BED_WAIT) return; bedT = now;
+  for (let i = 0; i < 6; i++) burst((a.x + ((i + 0.5) * a.w) / 6) * 16, a.y * 16 + 2, [RAMP.blossom[2], RAMP.coin[3], RAMP.apple[3]][i % 3], 1, true);
+  emote('heart');
+}
+// 그네의 쇠줄 · 앉는 판 — 틀의 가로대(맨 위)에서 흔들린 자리까지. 앉은 사람도 같은 만큼 옮겨 그린다(feats/sit.js spotsOf)
+function drawSwing(o) {
+  const spr = ART.swingSeat, w = spr.width, top = o.y + 6;
+  for (const s of o.seats) { const n = s.py + 4 + swayOf(s) - top; ctx.drawImage(spr, 0, spr.height - n, w, n, s.px - w / 2, top, w, n); }
+}
+// 표지판 글 — 우리 글이라 그대로 쓴다. 판 그림 위 가운데
+function drawSign(o) {
+  ctx.font = `700 8px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = RAMP.bark[0];
+  ctx.fillText(o.text, o.x + o.spr.width / 2, o.y + 9.5);
+}
 function drawSpray(d, t) {
   const cx = d.x + 33, top = d.y + 6;
   for (let k = 0; k < 14; k++) {
@@ -239,7 +260,7 @@ function drawLabels(people, t, at) {
     ctx.fillStyle = col; ctx.fillText(name, sx, sy + d); ctx.globalAlpha = 1;
   };
   for (const e of people) { const o = at(e); tag(nameOf(e), o.x, o.y - 33 - upOf(e, o.po), PAL.nameTag, false); }
-  tag(myName(), S.me.x, S.me.y - 33 - upOf(null, S.me.po), PAL.gold, false);
+  const my = at(null); tag(myName(), my.x, my.y - 33 - upOf(null, my.po), PAL.gold, false);
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
   const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
@@ -263,7 +284,7 @@ function drawLabels(people, t, at) {
     ctx.globalAlpha = 1;
   };
   for (const e of people) { const o = at(e); bub(e, o.x, o.y, upOf(e, o.po)); }
-  bub(S.me, S.me.x, S.me.y, upOf(null, S.me.po));
+  bub(S.me, my.x, my.y, upOf(null, my.po));
   // 떠오르는 글
   ctx.font = `700 ${16 * d}px ${FONT}`;
   for (const f of S.floats) { const k = (t - f.t0) / 1300; if (k > 1) continue; const [sx, sy] = toScreen(f.x, f.y - k * 18); ctx.globalAlpha = 1 - k * k; ctx.fillStyle = PAL.outline; ctx.fillText(f.text, sx + d, sy + d); ctx.fillStyle = f.col; ctx.fillText(f.text, sx, sy); }

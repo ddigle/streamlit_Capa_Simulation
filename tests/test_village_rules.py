@@ -19,8 +19,9 @@ ES 모듈로 들여 벡터와 견준다.
   판을 읽은 뒤 같은 열쇠 창 둘의 차례. 게임이 v1 열쇠를 읽기만 하는지는 글로 본다(열쇠 글 ·
   이름이 `rules/save.js` 의 `openSave` 밖에 없음). 창 둘 · storage 사건 · 다리 status 를
   실제로 도는 몫은 저장소 밖 하네스(`save_race.py` · `save_migrate.py`)다.
-- **장면 단계 표**(`village_stages.json`): 마을 크기와 농장 · 집 단계마다 장면 크기 · 밭 ·
-  방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 지금은 단계 0 하나). 표를 못박고,
+- **장면 단계 표**(`village_stages.json`): 마을 크기 · 놀이 마당 첫 줄과 농장 · 집 단계마다
+  장면 크기 · 밭 · 방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 지금은 단계 0 하나).
+  표를 못박고,
   밭 · 집 규칙이 표에서 읽은 값(밭 자리 · 가구 한도 · 문 앞 칸)과 표 안 자리가 장면 안에
   맞물리는지(울타리 · 벽 · 문 · 출구 옆 도착 칸)를 본다. 표의 장면 크기는 `dims` 와 같아야
   한다 — 저장소 밖 하네스의 장면 크기 파일이 같은 꼴이고, 하네스가 그 파일과 이 표를 견준다.
@@ -423,7 +424,7 @@ def test_the_stage_places_fit_their_scene(ran: dict[str, Any]) -> None:
     """표 안 자리가 장면과 맞물린다 — 칸 수는 B64 한 글자(63 아래) · 밭과 둘레 울타리는
     테두리 나무 안 · 울타리 틈(마을 쪽 출구 줄)은 밭 줄 안 · 방 위는 벽 두 줄 · 문은 맨 아래 줄
     방 폭 안 · 출구는 장면 가장자리 · 도착 칸은 출구 바로 안쪽에서 출구를 등진다 · 첫 자리는
-    장면 안."""
+    놀이 마당 위(광장) 안."""
     table = ran["stages"]["table"]
     village, ways = table["VILLAGE"], table["FARM_WAYS"]
     scenes = [village, *table["FARM_STAGES"], *table["HOUSE_STAGES"]]
@@ -431,7 +432,7 @@ def test_the_stage_places_fit_their_scene(ran: dict[str, Any]) -> None:
 
     out = village["toFarm"]
     sx, sy, _ = village["start"]
-    assert 0 < sx < village["w"] - 1 and 0 < sy < village["h"] - 1
+    assert 0 < sx < village["w"] - 1 and 0 < sy < village["yard"] < village["h"] - 1
     assert out["x"] == village["w"] - 1 and village["fromFarm"] == [out["x"] - 1, out["y"], 2]
 
     gate, door = ways["toVillage"], ways["toHouse"]

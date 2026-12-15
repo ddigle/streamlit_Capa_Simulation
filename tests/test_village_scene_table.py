@@ -8,6 +8,10 @@ village_scene_table.json` 과 견준다. 캔버스는 이 파일의 작은 점 �
 그림을 다시 그려도 놀이는 그대로여야 한다 — 그래서 벡터에는 그림이 아니라 **자리**만 둔다.
 
 - **장면**: 칸마다 땅 · 꽃 · 막힘 · 울타리, 나가는 칸, 쓸 거리(act), 빛, 앉는 자리, 우편함 자리.
+- **광장**: 벡터의 `v` 는 놀이 마당을 잇기 앞 광장(위 26줄)이다. 마당을 이은 마을에서도 그 안의
+  것은 하나도 움직이지 않는다 — 다른 것은 마당으로 내려가는 길 칸(`WAY`)과 더한 긴 의자 둘 ·
+  화단 넷(`BENCHES` · `BEDS`)뿐이다. 이 벡터는 다시 짓지 않는다.
+- **놀이 마당**(`yard`): 아래 열 줄의 칸 · 물건 · 빛. 첫 자리에서 마당 어디든 걸어갈 수 있다.
 - **물건**: 놓은 차례대로 그림 이름 · 왼쪽 끝 · 아래 끝(그림을 놓은 y + 그림 높이) · 그리는 차례
   y · 바닥 그림자 · 갈래. 그림자 · 갈래가 없던 물건에 새로 다는 것은 된다.
 - **그림 상자**: 폭은 그대로, 높이는 위로 8점까지만 는다. 맨 아래 불투명 줄은 그림 아래 끝에서
@@ -31,6 +35,14 @@ GAME_DIR = PROJECT_ROOT / "frontend" / "village"
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "community" / "village_scene_table.json"
 # 그림 상자가 위로 자랄 수 있는 점 수
 GROW_MAX = 8
+# 놀이 마당이 시작하는 줄 — 그 위가 광장
+YARD = 26
+# 광장에서 마당으로 내려가는 길이 된 칸 · 그 위에서 걷은 테두리 나무 · 더한 긴 의자 · 화단
+# (모두 [x, y])
+WAY = {(x, y) for x in (19, 20) for y in range(22, YARD)}
+CUT = [(19, 25), (20, 25)]
+BENCHES = [(15, 9), (23, 9)]
+BEDS = [(11, 7), (27, 7), (11, 15), (27, 15)]
 # 불 켜진 유리 · 창의 밝기(0~255) — 테 · 기둥은 이보다 어둡다
 BRIGHT = 180
 
@@ -116,9 +128,9 @@ async function main() {
   SC.v = Scenes.buildVillage(); SC.f = Scenes.buildFarm();
   const names = new Map();
   ART.tree.forEach((s, i) => names.set(s, 'tree' + i));
-  for (const k of ['bush', 'rock', 'lamp', 'fountain', 'shop', 'board', 'bench', 'bin', 'house']) {
-    names.set(ART[k], k);
-  }
+  const plain = ['bush', 'rock', 'lamp', 'fountain', 'shop', 'board', 'bench', 'bin', 'house'];
+  const yard = ['bed', 'table', 'stool', 'swing', 'swingSeat', 'sign'];
+  for (const k of [...plain, ...yard]) names.set(ART[k], k);
   const sprites = { fence: Objects.fenceSprite(15), mail: Objects.mailSprite(input.mailColor) };
   for (const [s, name] of names) sprites[name] = s;
   const boxes = {};
@@ -151,6 +163,7 @@ async function main() {
   const table = (sc) => ({
     w: sc.w, h: sc.h, ground: rows(sc, sc.g), flowers: rows(sc, sc.deco),
     solid: rows(sc, sc.solid), fence: rows(sc, sc.fence),
+    walk: rows(sc, sc.solid.map((_, i) => +!Scenes.blockedIn(sc, i % sc.w, (i / sc.w) | 0))),
     exits: sc.exits, acts: sc.acts, lights: sc.lights, seats: sc.seats, mail: sc.mailSlots || [],
     objs: sc.objs.map((o) => [
       names.get(o.spr), o.x, o.y + o.spr.height, o.sy, o.sh || null, o.kind || null,
@@ -212,7 +225,6 @@ def want() -> dict[str, Any]:
     return loaded
 
 
-@pytest.mark.parametrize("scene", ["v", "f"])
 @pytest.mark.parametrize(
     "part",
     [
@@ -229,23 +241,121 @@ def want() -> dict[str, Any]:
         "mail",
     ],
 )
-def test_the_scene_table_does_not_move(
-    now: dict[str, Any], want: dict[str, Any], scene: str, part: str
-) -> None:
-    assert now[scene][part] == want[scene][part]
+def test_the_farm_table_does_not_move(now: dict[str, Any], want: dict[str, Any], part: str) -> None:
+    assert now["f"][part] == want["f"][part]
 
 
-@pytest.mark.parametrize("scene", ["v", "f"])
-def test_every_object_stands_on_the_same_spot(
-    now: dict[str, Any], want: dict[str, Any], scene: str
-) -> None:
+def _same_spots(got: list[Any], old: list[Any]) -> None:
     """그림 이름 · 왼쪽 끝 · 아래 끝 · 그리는 차례 — 그림을 키워도 아래 끝은 그대로다."""
-    got, old = now[scene]["objs"], want[scene]["objs"]
     assert len(got) == len(old)
     for mine, base in zip(got, old, strict=True):
         assert mine[:4] == base[:4]
         assert base[4] is None or mine[4] == base[4], base
         assert base[5] is None or mine[5] == base[5], base
+
+
+def test_every_farm_object_stands_on_the_same_spot(
+    now: dict[str, Any], want: dict[str, Any]
+) -> None:
+    _same_spots(now["f"]["objs"], want["f"]["objs"])
+
+
+def _changed(got: list[str], old: list[str]) -> dict[tuple[int, int], str]:
+    """광장 줄에서 값이 바뀐 칸과 지금 값."""
+    rows = zip(got[:YARD], old, strict=True)
+    return {
+        (x, y): a
+        for y, (mine, base) in enumerate(rows)
+        for x, (a, b) in enumerate(zip(mine, base, strict=True))
+        if a != b
+    }
+
+
+def test_the_square_keeps_every_cell(now: dict[str, Any], want: dict[str, Any]) -> None:
+    """놀이 마당을 이어도 광장의 땅 · 꽃 · 막힘 · 울타리는 그대로 — 다른 것은 길이 된 칸(흙길 ·
+    꽃 없음 · 막힘 없음)과 더한 긴 의자 · 화단 칸(막힘)뿐이다."""
+    mine, old = now["v"], want["v"]
+    assert (mine["w"], len(old["ground"])) == (old["w"], YARD)
+    path = mine["ground"][17][19]
+    assert set(_changed(mine["ground"], old["ground"]).items()) == {(c, path) for c in WAY}
+    flowers = _changed(mine["flowers"], old["flowers"])
+    assert set(flowers) <= WAY and set(flowers.values()) <= {"0"}
+    assert {mine["flowers"][y][x] for x, y in WAY} == {"0"}
+    solid = {cell: "0" for cell in CUT}
+    solid |= {(x + i, y): "1" for x, y in BENCHES + BEDS for i in range(2)}
+    assert _changed(mine["solid"], old["solid"]) == solid
+    assert {mine["solid"][y][x] for x, y in WAY} == {"0"}
+    assert _changed(mine["fence"], old["fence"]) == {}
+
+
+def test_the_square_keeps_its_places(now: dict[str, Any], want: dict[str, Any]) -> None:
+    """출구 · 우편함 자리는 그대로, 쓸 거리 · 빛 · 앉는 자리는 옛것이 앞에 그대로 있고 더한 것이
+    뒤에 붙는다 — 광장에 더한 쓸 거리는 화단 넷, 자리는 긴 의자 둘의 넷뿐이다."""
+    mine, old = now["v"], want["v"]
+    assert mine["exits"] == old["exits"] and mine["mail"] == old["mail"]
+    for part in ("acts", "lights", "seats"):
+        assert mine[part][: len(old[part])] == old[part], part
+    assert mine["acts"][len(old["acts"]) :] == [
+        {"kind": "bed", "x": x, "y": y, "w": 2, "h": 1, "label": "화단"} for x, y in BEDS
+    ]
+    assert all(light[1] >= YARD * 16 for light in mine["lights"][len(old["lights"]) :])
+    added = [s for s in mine["seats"][len(old["seats"]) :] if s["y"] < YARD]
+    assert [(s["kind"], s["x"], s["y"]) for s in added] == [
+        ("bench", x + i, y) for x, y in BENCHES for i in range(2)
+    ]
+
+
+def test_every_square_object_stands_on_the_same_spot(
+    now: dict[str, Any], want: dict[str, Any]
+) -> None:
+    """놓은 차례까지 그대로 — 길 위 테두리 나무 둘만 걷고, 더한 의자 · 화단은 그 뒤에 온다."""
+    cut = {(x * 16 + 8, y * 16 + 14) for x, y in CUT}
+    old = [o for o in want["v"]["objs"] if tuple((o[4] or [])[:2]) not in cut]
+    assert len(old) == len(want["v"]["objs"]) - len(CUT)
+    objs = now["v"]["objs"]
+    _same_spots(objs[: len(old)], old)
+    added = [(o[0], (o[1] + 1) // 16, (o[2] - 17) // 16) for o in objs[len(old) :]]
+    new = [("bench", *cell) for cell in BENCHES] + [("bed", *cell) for cell in BEDS]
+    assert added[: len(new)] == new
+    assert all(y >= YARD for _, _, y in added[len(new) :])
+
+
+def test_the_yard_is_pinned(now: dict[str, Any], want: dict[str, Any]) -> None:
+    """놀이 마당 열 줄 — 칸 · 물건 · 빛. 놀이 탁자 넷(탁자 하나에 걸상 둘) · 그네 틀 하나 ·
+    긴 의자 넷 · 가로등 넷 · 표지판 하나."""
+    mine, yard = now["v"], want["yard"]
+    assert mine["h"] == YARD + len(yard["ground"])
+    for part in ("ground", "flowers", "solid", "fence"):
+        assert mine[part][YARD:] == yard[part], part
+    objs = [o for o in mine["objs"] if (o[2] - 17) // 16 >= YARD]
+    _same_spots(objs, yard["objs"])
+    assert [light for light in mine["lights"] if light[1] >= YARD * 16] == yard["lights"]
+    count = {name: sum(o[0] == name for o in objs) for name in ("table", "stool", "swing")}
+    count |= {name: sum(o[0] == name for o in objs) for name in ("bench", "lamp", "sign")}
+    assert count == {"table": 4, "stool": 8, "swing": 1, "bench": 4, "lamp": 4, "sign": 1}
+
+
+def test_everywhere_in_the_yard_can_be_walked_to(now: dict[str, Any]) -> None:
+    """마을 첫 자리에서 걸어서 — 마당의 걸을 수 있는 칸은 모두 이어지고, 자리마다 일어설 칸 ·
+    화단마다 곁 칸에 닿는다."""
+    walk = now["v"]["walk"]
+    stages = json.loads(FIXTURE.with_name("village_stages.json").read_text(encoding="utf-8"))
+    x0, y0, _ = stages["table"]["VILLAGE"]["start"]
+    seen, todo = {(x0, y0)}, [(x0, y0)]
+    while todo:
+        x, y = todo.pop()
+        for cell in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            i, j = cell
+            inside = 0 <= j < len(walk) and 0 <= i < len(walk[0])
+            if inside and walk[j][i] == "1" and cell not in seen:
+                seen.add(cell)
+                todo.append(cell)
+    rows = range(YARD, len(walk))
+    cells = {(x, y) for y in rows for x in range(len(walk[0])) if walk[y][x] == "1"}
+    assert cells and not cells - seen
+    assert [s for s in now["v"]["seats"] if tuple(s["stand"]) not in seen] == []
+    beds = [a for a in now["v"]["acts"] if a["kind"] == "bed"]
+    assert all((a["x"] + i, a["y"] + 1) in seen for a in beds for i in range(2))
 
 
 def test_sprites_grow_only_upward(now: dict[str, Any], want: dict[str, Any]) -> None:
