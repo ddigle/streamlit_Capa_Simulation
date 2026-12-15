@@ -12,8 +12,8 @@
 // 기본값 · 고를 값(2026-12-01 요청 — 결정 보드 답 B1 ~ B8 · 인쇄 물음 보드 답의 값). 값을 바꾸면 이 표 한 곳을 고친다. 용지는
 // 세로 기준 mm 이고 방향은 도면 모양에 맞춰 저절로 고른다(`printOrient`). 최소 글자 기본은 용지마다다(용지 칸 `minPt` — A4 6pt ·
 // A3 7pt, 칸이 없는 더 큰 용지는 `minPt`). 용지를 고르면 최소 글자가 그 용지 값으로 돌아가고, 그 뒤 고른 최소 글자는 기억한다.
-// `foot` 은 쪽 아래에 늘 비우는 자리(mm)다 — 사내 프린터가 출력한 사람 정보를 찍는 자리(2026-12-15 요청 「A4용지 기준 하단 1cm」).
-// A3 는 같은 비율(√2 배)이고, 칸이 없는 더 큰 용지는 `foot` 이다.
+// `foot` 은 쪽 아래에 늘 비우는 자리(mm)다 — 프린터가 출력한 사람 정보를 찍는 자리라 도면 · 제목 칸을 두지 않는다. A3 는 A4 와 같은
+// 비율(√2 배)이고, 칸이 없는 더 큰 용지는 `foot` 이다.
 const PRINT_SETTINGS = Object.freeze({
   papers: Object.freeze([
     Object.freeze({ id: 'A4', w: 210, h: 297, minPt: 6, foot: 10 }),
@@ -60,6 +60,8 @@ const PRINT_SETTINGS = Object.freeze({
   badgeMm: 1.1,
   // 「고른 곳」 둘레(칸).
   pickPad: 3,
+  // 덩어리로 나뉜 모듈 설비에서 맞붙은 것으로 볼 틈(칸) — 이 안이면 이름을 한 번만 쓴다(`printObjects`).
+  pieceGap: 1,
   // 제목 칸 「이름 빠짐」 칸에 적을 설비명 수 상한 — 더 빠지면 「외 n」(띠에 안 들면 더 적게, 적어도 하나).
   missingMax: 3,
 })
@@ -226,47 +228,101 @@ function printBundleLook(mods) {
   return []
 }
 
-// 종이에 그릴 설비 — 모듈로 나뉜 설비는 모듈로 나누지 않고 Main 설비 하나로 그린다(2026-12-15 요청 「모듈명 표시하지말고 메인설비명
-// 기준 단일 객체로 표시하고, 폰트사이즈를 적용해」). units 의 group(Main 설비 — 모듈이 아니면 빈 값)이 같은 것을 첫 모듈 자리에 하나로
-// 모은다: 이름은 Main 설비명, 상자는 모듈을 모두 감싼 범위, 「!」 · 운영 비가동은 하나라도 있으면, 꼴(look)은 가장 무거운 상태
-// (`printBundleLook`). 이름 꼴 · 글자 크기 · 쪽 수는 그 뒤 보통 설비와 같은 셈을 탄다. id 는 첫 모듈 것이고(상자의 면 · 글자 색을 그
-// 모듈에서 쓴다) ids 는 모인 모듈 전부다. 보통 설비와, 그 층에 모듈이 하나만 선 설비(이름만 Main 설비명)는 ids 가 없다.
-function printObjects(units) {
-  const out = []
-  const seen = new Map()
-  for (const unit of units) {
-    if (!unit.group) { out.push(unit); continue }
-    const mods = seen.get(unit.group)
-    if (mods) { mods.push(unit); continue }
-    const own = [unit]
-    seen.set(unit.group, own)
-    out.push(own)
-  }
-  return out.map((entry) => {
-    if (!Array.isArray(entry)) return entry
-    if (entry.length === 1) return { ...entry[0], name: String(entry[0].group) }
-    const x = Math.min(...entry.map((unit) => unit.x))
-    const top = Math.min(...entry.map((unit) => unit.top))
-    return {
-      id: entry[0].id,
-      name: String(entry[0].group),
-      x,
-      top,
-      w: Math.max(...entry.map((unit) => unit.x + unit.w)) - x,
-      h: Math.max(...entry.map((unit) => unit.top + unit.h)) - top,
-      flag: entry.some((unit) => unit.flag),
-      offline: entry.some((unit) => unit.offline),
-      look: printBundleLook(entry),
-      ids: entry.map((unit) => unit.id),
-    }
-  })
-}
-
 // 두 상자 {x, y, w, h} 가 겹친 넓이.
 function printOverlap(a, b) {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
   const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
   return w > 0 && h > 0 ? w * h : 0
+}
+
+// 모듈 상자 mods 를 감싼 네모로 모은 덩어리들 — 모듈이 아닌 설비 · 다른 설비의 모듈(others)을 덮지 않는 한 하나다. 빠진 모듈 자리나
+// 떨어진 모듈 사이에 다른 설비가 서 있으면 그 설비를 덮지 않는 네모끼리만 모은다(넓어지는 빈 몫이 적은 짝부터). 자료에서 이미 겹쳐 선
+// 몫은 덮는 것으로 치지 않는다. [{x, top, w, h, mods}].
+function printPieces(mods, others) {
+  const rect = (box) => ({ x: box.x, y: box.top, w: box.w, h: box.h })
+  const hull = (list) => {
+    const x = Math.min(...list.map((box) => box.x))
+    const top = Math.min(...list.map((box) => box.top))
+    return {
+      x,
+      top,
+      w: Math.max(...list.map((box) => box.x + box.w)) - x,
+      h: Math.max(...list.map((box) => box.top + box.h)) - top,
+      mods: list.flatMap((box) => box.mods),
+    }
+  }
+  // 네모 whole 이 거기 모인 상자 parts 보다 다른 설비를 더 덮지 않는가.
+  const clear = (whole, parts) => others.every((other) => {
+    const held = parts.reduce((sum, part) => sum + printOverlap(rect(part), rect(other)), 0)
+    return printOverlap(rect(whole), rect(other)) <= held + 1e-9
+  })
+  let pieces = mods.map((unit) => ({ x: unit.x, top: unit.top, w: unit.w, h: unit.h, mods: [unit] }))
+  const all = hull(pieces)
+  if (clear(all, pieces)) return [all]
+  for (;;) {
+    let best = null
+    for (let a = 0; a < pieces.length; a += 1) {
+      for (let b = a + 1; b < pieces.length; b += 1) {
+        const pair = [pieces[a], pieces[b]]
+        const whole = hull(pair)
+        const waste = whole.w * whole.h - pair[0].w * pair[0].h - pair[1].w * pair[1].h
+        if (best && waste >= best.waste - 1e-9) continue
+        if (!clear(whole, pair)) continue
+        if (pieces.some((piece) => !pair.includes(piece) && printOverlap(rect(whole), rect(piece)) > 1e-9)) continue
+        best = { whole, pair, waste }
+      }
+    }
+    if (!best) return pieces
+    pieces = pieces.flatMap((piece) => (piece === best.pair[0] ? [best.whole] : piece === best.pair[1] ? [] : [piece]))
+  }
+}
+
+// 종이에 그릴 설비 — 모듈로 나뉜 설비는 모듈로 나누지 않고 Main 설비 하나로 그린다. units 의 group(Main 설비 — 모듈이 아니면 빈 값)이
+// 같은 것을 첫 모듈 자리에 하나로 모은다: 이름은 Main 설비명, 상자는 모듈을 모두 감싼 범위, 「!」 · 운영 비가동은 하나라도 있으면,
+// 꼴(look)은 가장 무거운 상태(`printBundleLook`). 이름 꼴 · 글자 크기 · 쪽 수는 그 뒤 보통 설비와 같은 셈을 탄다. 감싼 범위가 다른
+// 설비를 덮으면 덩어리로 나누고(`printPieces`), 이름은 맞붙은(틈 `pieceGap` 칸 안) 덩어리끼리 가장 넓은 것에 한 번 쓴다 — 나머지는
+// 이름 없는 상자(bare)다. id 는 덩어리의 첫 모듈 것이고(상자의 면 · 글자 색을 그 모듈에서 쓴다) ids 는 모인 모듈 전부다. 보통 설비와,
+// 그 층에 모듈이 하나만 선 설비(이름만 Main 설비명)는 ids 가 없다.
+function printObjects(units) {
+  const groups = new Map()
+  for (const unit of units) {
+    if (!unit.group) continue
+    if (!groups.has(unit.group)) groups.set(unit.group, [])
+    groups.get(unit.group).push(unit)
+  }
+  const gap = PRINT_SETTINGS.pieceGap
+  const beside = (a, b) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.top < b.top + b.h + gap && b.top < a.top + a.h + gap
+  return units.flatMap((unit) => {
+    if (!unit.group) return [unit]
+    const mods = groups.get(unit.group)
+    if (mods[0] !== unit) return []
+    const name = String(unit.group)
+    if (mods.length === 1) return [{ ...unit, name }]
+    const look = printBundleLook(mods)
+    const pieces = printPieces(mods, units.filter((other) => other.group !== unit.group))
+    // 맞붙은 덩어리 무리마다 가장 넓은 것 하나에 이름.
+    const left = new Set(pieces)
+    const named = new Set()
+    for (const piece of pieces) {
+      if (!left.delete(piece)) continue
+      const cluster = [piece]
+      for (const at of cluster) for (const other of [...left]) if (beside(at, other)) { left.delete(other); cluster.push(other) }
+      named.add(cluster.reduce((wide, other) => (other.w * other.h > wide.w * wide.h + 1e-9 ? other : wide)))
+    }
+    return pieces.map((piece) => ({
+      id: piece.mods[0].id,
+      name,
+      bare: !named.has(piece),
+      x: piece.x,
+      top: piece.top,
+      w: piece.w,
+      h: piece.h,
+      flag: piece.mods.some((mod) => mod.flag),
+      offline: piece.mods.some((mod) => mod.offline),
+      look,
+      ids: piece.mods.map((mod) => mod.id),
+    }))
+  })
 }
 
 // 여러 장 나누기 — cols × rows ≤ maxSheets 가운데 1칸이 need 이상이 되는 가장 적은 쪽 수(같으면 1칸이 큰 쪽). 아무 나눔도
@@ -664,8 +720,10 @@ function printLayout(input, missing) {
   const whole = (box) => box.x >= view.x - 1e-9 && box.x + box.w <= view.x + view.w + 1e-9
     && box.top >= view.top - 1e-9 && box.top + box.h <= view.top + view.h + 1e-9
   const units = printObjects(input.units || []).filter(inView)
-  const prefix = printCommonPrefix(units.map((unit) => unit.name))
-  const tries = new Map(units.map((unit) => [unit.id, printLabelTries(unit.name, prefix, em)]))
+  // 이름을 쓸 것 — 덩어리로 나뉜 모듈 설비의 이름 없는 상자(`printObjects` 의 bare)는 뺀다.
+  const named = units.filter((unit) => !unit.bare)
+  const prefix = printCommonPrefix(named.map((unit) => unit.name))
+  const tries = new Map(named.map((unit) => [unit.id, printLabelTries(unit.name, prefix, em)]))
   // 제목 칸 높이는 1칸을 정하기 전에 방향마다 잰다(그 방향 용지 폭에 늘어놓은 줄 수 — 여러 장이면 작은 지도 몫을 뺀 폭).
   const title = input.title
   const bandCells = title
@@ -695,7 +753,7 @@ function printLayout(input, missing) {
     return { x: x0, top: t0, w, h: Math.max(Math.min(box.top + box.h, view.top + view.h) - t0, 0) }
   }
   let need = 0
-  for (const unit of units) {
+  for (const unit of named) {
     if (!whole(unit)) continue
     const own = Math.min(...tries.get(unit.id).map((option) => printNeedMpu(unit, reserveMm(unit), option.lines, minPt, em)))
     if (own <= reach + 1e-9) need = Math.max(need, own)
@@ -734,6 +792,7 @@ function printLayout(input, missing) {
   for (const unit of units) {
     const badge = printBadge(unit, mpu)
     if (badge) badges[unit.id] = badge
+    if (unit.bare) continue
     const reserve = badge ? badge.reserve : 0
     // 이름 자리 — 상자 안 표지 몫 아래. 범위 끝에 걸린 곁 호기는 그 가운데 범위 안 몫이다(범위 밖은 자른다 — 이름이 잘리지 않게).
     let spot = { x: unit.x, top: unit.top + reserve, w: unit.w, h: Math.max(unit.h - reserve, 0) }

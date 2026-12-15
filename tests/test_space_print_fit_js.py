@@ -420,6 +420,7 @@ def test_modules_of_one_main_unit_become_one_object_with_the_main_name() -> None
     assert out[0] == {
         "id": "m0",
         "name": "DEMO-PBD-001",
+        "bare": False,
         "x": 20,
         "top": 30,
         "w": 6,
@@ -431,6 +432,76 @@ def test_modules_of_one_main_unit_become_one_object_with_the_main_name() -> None
     }
     assert out[1] == plain
     assert out[2] == {**alone, "name": "DEMO-WLD-007"}
+
+
+def test_the_box_around_the_modules_never_covers_another_unit() -> None:
+    """감싼 상자가 다른 설비를 덮으면 덮지 않는 상자로 나눈다 — 덮으면 먼저 그려진 설비의 상자가
+    종이에서 사라지고 이름끼리 포개진다. (1) 2 × 2 에서 빠진 모듈 자리에 다른 설비가 섬 — 붙어 선
+    상자 둘, 이름은 넓은 것에 한 번. (2) 떨어진 모듈 사이에 다른 설비가 섬 — 따로 선 상자마다 이름.
+    (3) 사이가 비었으면 떨어져 있어도 하나. (4) 자료에서 이미 겹쳐 선 설비는 나누는 까닭이 되지
+    않는다. 상태 꼴은 설비 전체의 것이고 「!」 는 그 모듈이 든 상자에 선다."""
+    a, b, c = (
+        _module(f"m{tail}", f"DEMO-PBD-001{tail}", x, top, 3, 2, group="DEMO-PBD-001")
+        for tail, x, top in [("A", 20, 30), ("B", 23, 30), ("C", 20, 32)]
+    )
+    c = {**c, "flag": True, "looks": ["is-pre"]}
+    guest = _module("u1", "DEMO-LGR-001", 23, 32, 3, 2)
+    far = {**c, "x": 40, "top": 30}
+    between = _module("u2", "DEMO-LGR-002", 30, 30, 6, 4)
+    over = _module("u3", "DEMO-LGR-003", 19, 29, 2, 2)
+    hole, apart, alone, stacked = _run(
+        {"objects": [[guest, a, b, c], [a, b, between, far], [a, b, far], [a, b, c, over]]}
+    )["objects"]
+
+    def boxes(out: list[dict[str, Any]]) -> list[Any]:
+        return [
+            (u["id"], u["x"], u["top"], u["w"], u["h"], u["bare"], u["flag"])
+            for u in out
+            if "ids" in u
+        ]
+
+    assert boxes(hole) == [("mA", 20, 30, 6, 2, False, False), ("mC", 20, 32, 3, 2, True, True)]
+    assert boxes(apart) == [("mA", 20, 30, 6, 2, False, False), ("mC", 40, 30, 3, 2, False, True)]
+    assert boxes(alone) == [("mA", 20, 30, 23, 2, False, True)]
+    assert boxes(stacked) == [("mA", 20, 30, 6, 4, False, True)]
+    for out in (hole, apart):
+        assert [u["look"] for u in out if "ids" in u] == [["is-pre"], ["is-pre"]]
+        others = [u for u in out if "ids" not in u]
+        for piece in (u for u in out if "ids" in u):
+            for other in others:
+                rects = [
+                    {"x": u["x"], "y": u["top"], "w": u["w"], "h": u["h"]} for u in (piece, other)
+                ]
+                assert _area(*rects) == 0
+
+
+def test_a_split_moduled_unit_prints_one_name_and_stays_out_of_other_ranges() -> None:
+    """나뉜 모듈 설비의 이름 없는 상자는 빠진 이름으로 세지 않고, 떨어진 모듈 사이만 걸친
+    「고른 곳」 범위에는 그 설비를 찍지 않는다."""
+    floor = _c2_floor()
+    guest = next(u for u in floor["units"] if u["id"] == "DEMO-TCB-049")
+    guest.update({"x": 120.5, "top": 27.5, "w": 3, "h": 2})
+    body = {**floor, "settings": {"paper": "A3", "minPt": 6, "margin": 5}}
+    plan = _run({"plan": [body]})["plan"][0]
+    assert plan["hidden"] == [] and plan["missing"] is None
+    m01 = [unit for unit in plan["merged"] if unit["name"] == "DEMO-TCB-M01"]
+    assert [unit["ids"] for unit in m01] == [["DEMO-TCB-M01A", "DEMO-TCB-M01B"], ["DEMO-TCB-M01C"]]
+    written = [label["id"] for label in plan["units"] if label["id"].startswith("DEMO-TCB-M01")]
+    assert written == ["DEMO-TCB-M01A"]
+    mods = [
+        _module("mA", "DEMO-PBD-001A", 2, 10, 6, 4, group="DEMO-PBD-001"),
+        _module("mB", "DEMO-PBD-001B", 60, 10, 6, 4, group="DEMO-PBD-001"),
+    ]
+    body = {
+        "view": {"x": 25, "top": 4, "w": 20, "h": 14},
+        "units": [*mods, _module("u1", "DEMO-LGR-001", 32, 10, 6, 4)],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "scope": "pick"},
+        "band": [],
+    }
+    plan = _run({"plan": [body]})["plan"][0]
+    assert plan["merged"] == [] and [label["id"] for label in plan["units"]] == ["u1"]
 
 
 @pytest.mark.parametrize("min_pt", [6, 7, 8])

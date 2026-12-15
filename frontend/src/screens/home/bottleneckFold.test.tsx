@@ -177,8 +177,9 @@ describe('상세 B/N 접기', () => {
     expect(months!.querySelector(':scope > figure.capa-chart, :scope > .capa-home-fig > figure.capa-chart')?.getAttribute('style')).toContain(`min-height: ${FULL}px`)
     expect(rule('.capa-home-bn-fold[data-folded]')).toContain('height: var(--home-bn-fold);')
     expect(rule('.capa-home-bn-fold[data-folded]')).toContain('overflow: clip;')
-    // 짝은 받은 그림 위 · 겹층(2) 아래.
-    expect(rule('.capa-home-bn-fold-pair')).toContain('z-index: 1;')
+    // 짝은 받은 그림 뒤에 선 자리 잡힌 칸이라 그 위에 · 겹층(2) 아래에 그려진다(z-index 없음 — 짝 그림 풍선이 겹층 위로 나온다).
+    expect(rule('.capa-home-bn-fold-pair')).toContain('position: absolute;')
+    expect(rule('.capa-home-bn-fold-pair')).not.toContain('z-index')
   })
 
   it('접힘 동안 읽기 도구에 드는 같은 이름 그림은 하나 — 짝 밑에 가려진 받은 그림만 숨기고(키보드 칸 판은 그대로), 펼치면 풀린다', () => {
