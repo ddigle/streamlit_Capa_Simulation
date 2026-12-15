@@ -269,6 +269,25 @@ def test_only_the_new_screen_guides_tell_the_second_round_of_process_sharing() -
         assert boxes in source and (not boxes or boxes not in shown), screen
 
 
+@pytest.mark.parametrize(
+    ("screen", "told"),
+    [
+        ("calculation_result", "`표준 목표` 에서 고른 공정이"),
+        ("reference_data", "`표준 목표` 에서 고른 공정이"),
+        ("space_status", "표준 목표 에서 고른 공정이"),
+        ("available_equipment_status", "표준 목표 · HOME 과 같이 씁니다"),
+        ("process_capa_detail", "`표준 목표` · `제약 시뮬레이션` 에서 공정을 **하나**로"),
+    ],
+)
+def test_guides_that_list_the_sending_screens_name_the_standard_target(
+    screen: str, told: str
+) -> None:
+    """표준 목표 「공정」 줄에서 고른 공정도 다른 화면에 걸린다 — 공정을 보내는 화면을 낱낱이 적은
+    Guide 는 새 화면 판에서 그 이름을 함께 적는다(지금 앱의 표준 목표에는 그 줄이 없다)."""
+    source = _source(screen)
+    assert told in react_guide(screen, source) and told not in source
+
+
 def test_the_gap_tab_guide_says_how_the_process_is_released() -> None:
     """「Static 대비 일정」 은 받기만 하는 탭이라 「모든 화면에서 해제」 뒤에도 보던 공정이다 —
     무엇으로 푸는지를 같은 자리에서 말한다(공정 Capa 상세의 「보던 공정 그대로」 와 같은 동작)."""
