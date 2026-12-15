@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/kit/Badge.tsx'
+import { Expander } from '../../ui/kit/Expander.tsx'
 import { Help, linkHref } from './parts.tsx'
 
 export type Tone = 'accent' | 'increase' | 'muted' | 'text'
@@ -251,13 +252,19 @@ export function ProgressCard(props: { card: ProgressCardView; onLink?: (screen: 
   const { card } = props
   if (card.outside) {
     return (
-      <details className="shk-prog-out" aria-label={`진척 ${card.name}`} data-key="shk-prog-out">
-        <summary>
-          <CardName card={card} />
-          <span>{card.outsideText}</span>
-        </summary>
+      <Expander
+        look="out"
+        boxLabel={`진척 ${card.name}`}
+        name="shk-prog-out"
+        label={
+          <>
+            <CardName card={card} />
+            <span>{card.outsideText}</span>
+          </>
+        }
+      >
         <ProgressUnitsView units={card.units} />
-      </details>
+      </Expander>
     )
   }
   const link = (path: string, params: Record<string, string>, icon: string, label: string, key: string) => (

@@ -232,6 +232,11 @@ const PARTS: Record<string, { looks: readonly string[]; cases: Record<string, Re
           {body}
         </ShorteningExpander>
       ),
+      'out 이름': (
+        <Expander look="out" boxLabel="진척 DEMO_P01" name="demo" label={<b>DEMO_P01</b>}>
+          {body}
+        </Expander>
+      ),
       'home 접힘': (
         <HomeExpander label="합성 글" name="demo" className="capa-home-summary">
           {body}

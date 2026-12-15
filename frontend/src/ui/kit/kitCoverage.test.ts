@@ -429,6 +429,7 @@ const SMALL: Record<string, Small> = {
     looks: {
       'screens/constraint_simulation/index.tsx ShortMonths': 'cs',
       'screens/home_settings/PastTab.tsx PastTableBox': 'hs',
+      'screens/required_shortening/progress.tsx ProgressCard': 'out',
     },
     css: ['adm-expander', 'calc-expander', 'capa-home-expander', 'cs-expander'],
     drawn: [],
@@ -518,8 +519,7 @@ const SMALL: Record<string, Small> = {
 // N3 — 작은 부품이 맡은 요소 · 역할을 화면이 바로 적는 자리. 공용 부품 밖에 남은 것은 부품과 일이 다른 것뿐이다.
 const ELEMENTS: Record<string, { pattern: RegExp; sites: string[] }> = {
   '밀이 단추(role=switch)': { pattern: /role="switch"/, sites: [] },
-  // 진척 비교의 「지금 범위 밖 공정」 접은 상자.
-  '펼침(<details>)': { pattern: /<details[\s>]/, sites: ['screens/required_shortening/progress.tsx'] },
+  '펼침(<details>)': { pattern: /<details[\s>]/, sites: [] },
   '라디오(type=radio · role=radio · radiogroup)': {
     pattern: /type="radio"|role="radio(?:group)?"/,
     // 「STEP 추가·삭제」 팝업의 작업 고르기(위 Segmented 장부와 같은 자리).

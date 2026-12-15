@@ -113,6 +113,8 @@ export const WIDGET_LOOKS: Record<string, Record<string, string>> = {
       '<details class="shk-expander capa-exp capa-stale-split" data-key="demo"><summary class="capa-exp-head capa-stale-head" data-icon=""><span class="capa-icon capa-exp-icon capa-exp-own" aria-hidden="true">alarm</span><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_right</span><span class="capa-exp-label">합성 글</span></summary><div class="shk-expander-body"><p>본문</p></div></details>',
     'shk 펼침':
       '<details class="shk-expander capa-exp capa-stale-split" open="" data-key="demo"><summary class="capa-exp-head capa-stale-head"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_down</span><span class="capa-exp-label">합성 글</span></summary><div class="shk-expander-body"><p>본문</p></div></details>',
+    'out 이름':
+      '<details class="shk-prog-out" aria-label="진척 DEMO_P01" data-key="demo"><summary><b>DEMO_P01</b></summary><p>본문</p></details>',
     'home 접힘':
       '<details class="capa-home-expander capa-stale-split capa-home-summary" data-key="demo"><summary class="capa-stale-head"><span class="capa-home-expander-label">합성 글</span></summary><div class="capa-home-expander-body"><p>본문</p></div></details>',
     'cs 접힘':
