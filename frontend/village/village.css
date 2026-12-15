@@ -1,4 +1,4 @@
-/* Purpose: 텃밭마을 게임 문서의 꼴 — 머리 띠 · 판 · 대화 · 1:1 대화 쪽 · 사람 카드 · 도구 띠 · 창. */
+/* Purpose: 텃밭마을 게임 문서의 꼴 — 머리 띠 · 판 · 대화 · 1:1 대화 쪽 · 사람 카드 · 출석 도장 · 도구 띠 · 창. */
 :root{color-scheme:dark;--font:'Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -31,6 +31,24 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .hud-tl{position:absolute;left:12px;top:10px;padding:8px 14px 10px;font:700 17px/1.25 var(--font);pointer-events:none}
 .hud-tl .t{font-size:24px}
 .hud-tl .c{color:var(--c-coinText)}
+/* 출석 도장 — 카드(#stampCard)와 게시판 도장판. 넓으면 시계 판 아래, 넓고 낮으면(눕힌 전화) 시계 판 옆 — 말 기록이 다 차도 안 겹치게, 좁으면 아래 띠 위 가운데(말 기록 자리 78px 는 비움). 낮은 화면에서는 도장 줄을 접는다 */
+.stampCard{position:absolute;z-index:2;left:12px;top:104px;display:grid;gap:6px;padding:8px 10px 11px}
+.stampRow{display:flex;gap:3px}
+.stampRow span{width:22px;height:22px;border-radius:50%;background:var(--c-slot);box-shadow:inset 0 0 0 2px var(--c-slotEdge);display:grid;place-items:center}
+.stampRow span:nth-child(5){margin-right:6px}
+.stampRow .more{border-radius:6px}
+.stampDo{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+.stampDo .btn{padding:0 10px}
+.stampGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.stampGrid span{min-height:52px;border-radius:10px;background:var(--c-slot);box-shadow:inset 0 0 0 2px var(--c-slotEdge);display:grid;place-items:center;font:700 14px/1 var(--font);color:var(--c-noteText)}
+.stampGrid .more{background:var(--c-slotOn)}
+.stampRow .on,.stampGrid .on{background:none;box-shadow:none}
+.stampCard .hit canvas,.stampGrid .hit canvas{animation:stampIn .16s ease-out}
+@keyframes stampIn{from{transform:scale(1.4)}}
+@media (max-width:700px){.stampCard{top:auto;bottom:calc(var(--botH,120px) + 78px);left:50%;width:max-content;transform:translateX(-50%)}}
+@media (max-width:700px) and (max-height:680px){.stampRow{display:none}}
+@media (min-width:701px) and (max-height:540px){.stampCard{left:140px;top:10px}.stampRow{display:none}}
+@media (prefers-reduced-motion:reduce){.stampCard .hit canvas,.stampGrid .hit canvas{animation:none}}
 .hud-tr{position:absolute;right:12px;top:10px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 200px);pointer-events:none}
 .where{padding:10px 14px;font:700 17px/1 var(--font);pointer-events:none}
 .bottom{position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;pointer-events:none}

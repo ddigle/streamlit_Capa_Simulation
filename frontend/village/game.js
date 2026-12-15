@@ -11,6 +11,7 @@ import { buildArt } from './art/objects.js';
 import { buildPeople } from './art/people.js';
 import { encFarm } from './rules/farm.js';
 import { encHouse } from './rules/house.js';
+import { stampWait } from './feats/stamp.js';
 import { SAVE_PREFIX, SAVE_KEY_RE } from './rules/save.js';
 import { VILLAGE } from './rules/stages.js';
 
@@ -46,6 +47,7 @@ function boot() {
   S.scene = SC.v; resize();
   enter('v', ...VILLAGE.start, true);
   checkDay();
+  if (fresh) stampWait(7000); // 처음 온 사람에게는 조작 알림 둘이 지나간 뒤
   startLoops();
   NET.build = BUILD;
   netInit();

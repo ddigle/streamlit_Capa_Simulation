@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을의 「오늘」(한국 0시) · 이긴 보상 · 전적 · 출석 도장을 본다.
+# Purpose: 텃밭마을의 「오늘」(한국 0시) · 이긴 보상 · 전적 · 출석 도장과 도장 카드의 이음을 본다.
 
 """게임 문서의 동전 규칙(`frontend/village/rules/econ.js`)과 「오늘」(`base.js` 의 `today`)을
 node 에서 그대로 들여 벡터(`tests/fixtures/community/village_econ.json`)와 견준다. 값 표가 바뀌면
@@ -9,6 +9,10 @@ node 에서 그대로 들여 벡터(`tests/fixtures/community/village_econ.json`
 - **이긴 보상**: 하루 합 200원 · 보상 번호 하나에 한 번(날이 바뀌어도) · 진 사람이 잃는 것은 없다.
 - **출석 도장**: 하루 한 번 · 모두 몇 번째인가로만 덤 · 쉬어도 이어짐 · 창 둘이 같은 날 저마다
   찍으면 하나만 남음.
+
+도장 카드(`feats/stamp.js`)는 작은 가짜 DOM 위에서 실제로 돌린다 — 뜨는 자리 · 찍자마자 적기 ·
+닫은 날 · 초점. 그림 · 겹침 · 폭은 저장소 밖 하네스(`stamp.py`), 서버 저장과 함께는 저장소 밖 E2E
+(`store_mix.py` 의 `stamp`)가 본다.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from typing import Any
 
 import pytest
 from js_runner import run_js_json
+from test_village_scene_table import CANVAS_JS
 
 from capa_simulation.api import community_games as games
 from capa_simulation.api import community_rooms as rooms
@@ -240,3 +245,212 @@ def test_two_windows_leave_one_stamp(rules: dict[str, Any]) -> None:
     assert got["got"] == [100, "write", 100, "take"]
     assert (got["b"], got["again"]) == ([250, 1], 0)
     assert got["moved"] == ["stay", True]
+
+
+_CARD = (
+    CANVAS_JS
+    + _PRELUDE
+    + r"""
+class Node {
+  constructor(tag) {
+    Object.assign(this, { tag, kids: [], up: null, hidden: false, className: '', disabled: false,
+      style: {}, attrs: {}, text: '' });
+  }
+  set textContent(v) { for (const k of this.kids) k.up = null; this.kids = []; this.text = v; }
+  get textContent() { return this.text + this.kids.map((k) => k.textContent ?? '').join(''); }
+  append(...more) { for (const k of more) { k.up = this; this.kids.push(k); } }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  contains(n) { for (let x = n; x; x = x.up) if (x === this) return true; return false; }
+  get isConnected() { return roots.some((r) => r.contains(this)); }
+  focus() { document.activeElement = this; }
+  click() { if (!this.disabled && this.onclick) this.onclick(); }
+}
+const canvas = document.createElement, at = {}, roots = [];
+for (const id of ['#stampCard', '#side', '#sayLive']) roots.push(at[id] = new Node(id));
+at['#stampCard'].hidden = at['#side'].hidden = true;
+const face = new Node('game');
+document.createElement = (tag) => (tag === 'canvas' ? Object.assign(canvas(), { style: {} })
+  : new Node(tag));
+document.querySelector = (s) => at[s] ?? null;
+document.activeElement = face;
+let narrow = false;
+globalThis.matchMedia = () => ({ matches: narrow });
+run(async () => {
+  const shelf = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (k) => shelf.get(k) ?? null, setItem: (k, v) => shelf.set(k, v),
+  } });
+  globalThis.addEventListener = () => {};
+  const { S, SC, UI, holdStage } = await import(input.urls.state);
+  const Draw = await import(input.urls.draw), Stamp = await import(input.urls.stamp);
+  const Save = await import(input.urls.save), B = await import(input.urls.base);
+  const E = await import(input.urls.econ);
+  const now = performance.now.bind(performance); let skip = 0; performance.now = () => now() + skip;
+  let clock = input.noon, modal = false, busy = false, status = 'live', hud = 0;
+  B.holdClock(() => clock);
+  const at1 = Save.SAVE_PREFIX + 'person_0001', disk = () => Save.parseSave(shelf.get(at1), 2);
+  holdStage(face, null, null, null, { status: () => status, me: () => ({}), room: {} });
+  for (const k of ['hotbar', 'deco', 'people', 'net', 'sys', 'toast']) UI[k] = () => {};
+  UI.hud = () => { hud += 1; }; UI.modalOpen = () => modal; UI.playBusy = () => busy;
+  SC.v = { key: 'v' }; SC.f = { key: 'f' }; S.scene = SC.v; S.saveKey = 'person_0001';
+  S.me = { x: 100, y: 100 }; S.fx = []; S.floats = [];
+  const fresh = (att) => { S.save = Save.fixSave({ v: 2, coins: 150, att }); S.saveGen = 0;
+    S.dirty = false; shelf.clear(); Draw.markDirty(); Draw.writeSave(); };
+  const day = B.today(), card = at['#stampCard'], out = { day };
+  const tick = (ms = 500) => {
+    skip += ms; Stamp.stampTick(performance.now()); return !card.hidden;
+  };
+  const goOf = (box) => box.kids.flatMap((k) => [k, ...k.kids]).find((k) => k.tag === 'button');
+  const count = (box) => box.kids.filter((k) => k.className.split(' ')[0] === 'on').length;
+
+  // 이음이 서기 전의 느린 박자는 아무 일도 하지 않는다
+  fresh(null); Stamp.stampTick(0); Stamp.stampSaved(); out.idle = card.hidden;
+  Stamp.stampInit();
+  const row = card.kids[0], go = goOf(card), shut = card.kids[1].kids[1];
+  Stamp.stampWait(7000); out.wait = [tick(6000), tick(1500)];
+  out.first = [document.activeElement === face, at['#sayLive'].textContent, go.textContent,
+    count(row), row.kids.length, row.kids.map((k) => +(k.className === 'more'))];
+
+  // 안 뜨는 자리 — 걸리는 것이 걷히면 다시 뜬다
+  const blocked = {};
+  const hold = (why, on, off) => { on(); const a = tick(); off(); blocked[why] = [a, tick()]; };
+  hold('farm', () => { S.scene = SC.f; }, () => { S.scene = SC.v; });
+  hold('modal', () => { modal = true; }, () => { modal = false; });
+  hold('play', () => { busy = true; }, () => { busy = false; });
+  hold('moved', () => { status = 'moved'; }, () => { status = 'live'; });
+  hold('side', () => { narrow = true; at['#side'].hidden = false; },
+    () => { narrow = false; at['#side'].hidden = true; });
+  at['#side'].hidden = false; blocked.wideSide = [tick()]; at['#side'].hidden = true;
+  out.blocked = blocked;
+
+  // 찍는다 — 바로 적고, 초점은 캔버스로, 0.7초 뒤 느린 박자에 걷힌다
+  go.focus(); go.click();
+  out.pressed = { coins: S.save.coins, att: S.save.att, disk: [disk().coins, disk().att], hud,
+    floats: S.floats.map((f) => f.text), live: at['#sayLive'].textContent, text: go.textContent,
+    off: go.disabled, on: count(row), hit: row.kids[0].className, dirty: S.dirty,
+    focus: document.activeElement === face };
+  out.gone = [tick(400), tick(400), tick()];
+  go.disabled = false; go.click(); out.twice = [S.save.coins, S.floats.length];
+
+  // 같은 날 다시 열어도 안 뜨고, 다음 날은 켜 둔 채로도 뜬다
+  S.save = Save.fixSave(disk()); out.reopen = tick();
+  clock += 864e5; out.next = [tick(), go.disabled, go.textContent];
+
+  // 닫는다 — 초점은 캔버스로, 그날은 안 뜬다. Esc 도 같고, 닫을 것이 없으면 쓰지 않는다
+  shut.focus(); shut.click();
+  out.shut = [card.hidden, S.save.att, S.dirty, document.activeElement === face, tick()];
+  fresh(null); tick(); out.esc = [UI.stampEsc(), S.save.att, card.hidden, UI.stampEsc()];
+
+  // 게시판 — 닫은 날에도 찍힌다. 초점은 닫기 단추로
+  { const board = new Node('board'), x = new Node('x'); roots.push(board);
+    board.querySelector = (s) => (s === '.x' ? x : null); board.append(x);
+    Stamp.stampBoard(board); const [, title, box, press] = board.kids;
+    const look = () => [title.textContent, count(box), press.textContent, press.disabled,
+      box.attrs['aria-label']];
+    const before = look(), money = box.kids.map((k) => k.textContent);
+    press.focus(); press.click();
+    const after = look(), mine = [S.save.coins, document.activeElement === x];
+    clock += 864e5; modal = true; tick(); const next = look(); modal = false;
+    out.board = { before, money, after, mine, next, size: box.kids[0].kids[0].style.width }; }
+
+  // 다른 창이 먼저 찍었다 — 내 도장은 없던 것이 되고 동전도 그 판의 것이다
+  fresh(null); tick();
+  { const other = Save.fixSave(disk()); E.takeStamp(other, B.today());
+    shelf.set(at1, Save.saveText(other, S.saveGen + 1)); S.floats = [];
+    go.click(); out.other = [S.save.coins, S.save.att.n, S.floats.length, tick()]; }
+
+  // 앞날로 적힌 판 — 여는 길이 오늘로 고쳐 판에 다시 적는다. 오늘은 쉬고 내일은 찍힌다
+  { const ahead = B.today() + 900;
+    const bad = { ...Save.fixSave(null), coins: 10, att: { n: 4, d: ahead, s: ahead } };
+    shelf.set(at1, JSON.stringify({ ...bad, gen: 5 })); Draw.loadSave();
+    const marked = [S.dirty, S.hand]; Draw.writeSave();
+    const shown = tick(); clock += 864e5;
+    out.ahead = { marked, disk: disk().att.d - ahead + 900, shown, next: tick() };
+    // 켜 둔 사이 시계가 뒤로 가도(날이 바뀐 것을 본 박자) 같다
+    clock -= 3 * 864e5; go.click(); tick();
+    out.back = [S.save.att.d - B.today(), S.dirty]; }
+  return out;
+});
+"""
+)
+
+
+@pytest.fixture(scope="module")
+def card() -> dict[str, Any]:
+    data = {
+        "urls": _urls(
+            state="state.js",
+            draw="draw.js",
+            stamp="feats/stamp.js",
+            save="rules/save.js",
+            base="base.js",
+            econ="rules/econ.js",
+        ),
+        "noon": NOON,
+    }
+    got = run_js_json(_CARD, what="village stamp card", stdin=json.dumps(data))
+    assert isinstance(got, dict)
+    return got
+
+
+def test_the_card_comes_by_itself_and_takes_no_focus(card: dict[str, Any]) -> None:
+    assert card["idle"] is True
+    assert card["wait"] == [False, True]
+    focus, live, text, on, cells, more = card["first"]
+    assert (focus, live) == (True, "오늘 출석 도장을 찍을 수 있어요")
+    assert (text, on, cells) == ("출석 도장 · +100원", 0, 10)
+    assert more == [0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+
+
+def test_the_card_steps_aside(card: dict[str, Any]) -> None:
+    """농장 · 창 · 놀이 · 밀린 창 · 좁은 화면의 「사람들」 판에서는 걷히고, 지나면 다시 뜬다."""
+    got = card["blocked"]
+    assert got.pop("wideSide") == [True]
+    assert got == {why: [False, True] for why in ("farm", "modal", "play", "moved", "side")}
+
+
+def test_a_press_is_written_at_once_and_only_once(card: dict[str, Any]) -> None:
+    got, day = card["pressed"], card["day"]
+    att = {"n": 1, "d": day, "s": day}
+    assert (got["coins"], got["att"], got["disk"]) == (250, att, [250, att])
+    assert (got["hud"], got["floats"]) == (1, ["+100원"])
+    assert got["live"] == "출석 도장을 찍었어요 · +100원"
+    assert (got["text"], got["off"], got["on"]) == ("오늘은 찍었어요", True, 1)
+    assert (got["hit"], got["dirty"], got["focus"]) == ("on hit", False, True)
+    assert card["gone"] == [True, False, False]
+    assert card["twice"] == [250, 1]
+    assert card["reopen"] is False
+    assert card["next"] == [True, False, "출석 도장 · +100원"]
+
+
+def test_a_shut_card_stays_shut_for_the_day(card: dict[str, Any]) -> None:
+    day = card["day"]
+    assert card["shut"] == [True, {"n": 1, "d": day, "s": day + 1}, True, True, False]
+    assert card["esc"] == [True, {"n": 0, "d": 0, "s": day + 1}, True, False]
+
+
+def test_the_board_takes_a_stamp_too(card: dict[str, Any]) -> None:
+    got = card["board"]
+    assert got["before"] == [
+        "출석 도장",
+        0,
+        "도장 찍기 · +100원",
+        False,
+        "도장 10칸 가운데 0칸 찍음",
+    ]
+    assert got["money"] == [f"{won}원" for won in VECTORS["stamp_pay"][:10]]
+    assert got["after"] == ["출석 도장", 1, "오늘은 찍었어요", True, "도장 10칸 가운데 1칸 찍음"]
+    assert got["mine"] == [250, True]
+    # 펼쳐 둔 채 날이 바뀌면 다시 찍을 수 있다
+    assert got["next"][1:4] == [1, "도장 찍기 · +100원", False]
+    assert got["size"] == "38px"
+
+
+def test_another_window_got_there_first(card: dict[str, Any]) -> None:
+    assert card["other"] == [250, 1, 0, False]
+
+
+def test_a_day_ahead_is_written_back_as_today(card: dict[str, Any]) -> None:
+    """읽을 때만 자르면 날마다 다시 「오늘」 이 되어 그 앞날이 올 때까지 못 찍는다."""
+    assert card["ahead"] == {"marked": [True, False], "disk": 0, "shown": False, "next": True}
+    assert card["back"] == [0, True]
