@@ -7,8 +7,8 @@
 않는다(올린 스냅샷은 고아로 남지만 어느 것이 그 세대인지 모른다). 그래서 미게시로 옮길 때 버킷에도
 사본을 남긴다.
 
-- 사본은 덤이다 — 못 올려도 회차 결과(멈춤 · 막힘)는 그대로이고, 막힌 동안 다시 판정마다 있는지 보고
-  없으면 다시 올린다. `dry_run` 은 올리지 않는다.
+- 사본은 덤이다 — 못 올려도 회차 결과(멈춤 · 막힘)는 그대로이고, 막힌 동안 다시 판정마다(일꾼) ·
+  시도마다(시작 받기) 있는지 보고 없으면 다시 올린다. `dry_run` 은 올리지 않는다.
 - 담은 저장이 없는 펜스는 미게시로 옮기지 않으므로 사본도 없다.
 - 사본은 포인터 키 꼴이 아니라 HEAD 고르기 · 갈라짐 판정 · 받기가 보지 않고, 정리 접두 밖이라 어느
   정리도 지우지 않는다. 포인터가 들어가지 않은 세대의 스냅샷은 고아라 하루 한 번 정리가 지키고,
@@ -267,6 +267,53 @@ def test_a_failed_copy_at_boot_does_not_change_the_boot_outcome(
     assert outcome.kind == manifest.FAILURE_DIVERGED
     assert _state(rig).unpublished is not None
     assert rig.store.keys(PREFIX) == []
+
+
+def test_the_next_boot_attempt_puts_the_copy_the_first_one_could_not(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    """「원격과 어긋남」 에 머무는 동안은 일꾼이 없다 — 시작 받기의 다음 시도가 못 올린 사본을
+    올리고, 이미 있으면 다시 쓰지 않는다."""
+    _leave_a_pending_that_lost_the_race(rig)
+    rig.store.failures.append(Failure("put-object", PREFIX, times=3))
+    assert engine.boot_pull(rig.client, rig.paths).kind == manifest.FAILURE_DIVERGED
+    assert rig.store.keys(PREFIX) == []
+
+    assert engine.boot_pull(rig.client, rig.paths).kind == manifest.FAILURE_DIVERGED
+
+    assert _copy(rig).own == ("simulation",)
+    rig.store.calls.clear()
+    assert engine.boot_pull(rig.client, rig.paths).kind == manifest.FAILURE_DIVERGED
+    assert rig.store.puts() == []
+
+
+@pytest.mark.parametrize("forked", [False, True], ids=["moved", "forked"])
+def test_a_boot_on_the_same_disk_puts_the_copy_the_worker_could_not(
+    rig: SimpleNamespace,  # noqa: F811
+    forked: bool,
+) -> None:
+    """일꾼이 사본을 못 올린 채 컨테이너만 다시 섰다 — 게시 상태에는 pending 이 아니라 미게시가 있다."""
+    rig.store.failures.append(Failure("put-object", PREFIX, times=3))
+    parked = _park_on_a_fork(rig) if forked else _park_on_a_moved_head(rig)
+    assert parked.unpublished_copy is not None and not parked.unpublished_copy.stored
+    assert _state(rig).pending is None
+    assert rig.store.keys(PREFIX) == []
+
+    outcome = engine.boot_pull(rig.client, rig.paths)
+
+    assert outcome.kind == (manifest.FAILURE_FORKED if forked else manifest.FAILURE_DIVERGED)
+    assert _copy(rig).key == parked.unpublished_copy.key
+
+
+def test_a_boot_with_nothing_parked_never_asks_for_a_copy(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    rig.store.calls.clear()
+    assert engine.boot_pull(rig.client, rig.paths).action == engine.ACTION_KEPT
+    _wipe_disk(rig)
+    assert engine.boot_pull(rig.client, rig.paths).action == engine.ACTION_DOWNLOADED
+
+    assert not [key for _op, key in rig.store.operations() if key.startswith(PREFIX)]
 
 
 def test_a_check_that_cannot_start_aws_changes_neither_the_boot_nor_the_round(

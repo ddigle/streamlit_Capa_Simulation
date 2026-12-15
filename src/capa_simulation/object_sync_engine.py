@@ -25,8 +25,8 @@
 
 게시하지 못한 세대(미게시)는 로컬 게시 상태 파일에 더해 버킷 `generations/unpublished/` 에도 사본을
 남긴다(`_keep_unpublished_copy`). 디스크가 사라지는 서버에서는 로컬 파일만으로 그 세대를 되찾지
-못한다. 사본은 덤이다 — 못 올려도 회차 결과는 그대로이고, 막힌 동안의 다시 판정(일꾼 300초)마다
-있는지 보고 없으면 다시 올린다.
+못한다. 사본은 덤이다 — 못 올려도 회차 · 시작 받기 결과는 그대로이고, 막힌 동안의 다시 판정(일꾼
+300초)과 시작 받기의 시도마다 있는지 보고 없으면 다시 올린다.
 
 print 도 종료 코드도 내지 않는다. 결과를 값으로 돌려주고, 사람이 읽을 글은 부르는 쪽이 그 결과로
 찍는다. 진행 중에 찍어야 하는 줄(스냅샷을 떴다·올렸다)은 `report` 로 구조화된 사건을 넘긴다.
@@ -1087,8 +1087,10 @@ def _boot_once(
         )
         if settle is _Settle.UNCONFIRMED:
             return None
-        if settle is _Settle.PARKED:
-            _keep_unpublished_copy(client, state, scratch_dir=scratch)
+    if read.readable:
+        # 앞 시도 · 앞 일꾼이 올리지 못한 사본도 여기서 다시 본다 — 「원격과 어긋남」 에 머무는 동안은
+        # 대신 올려 줄 일꾼이 없다.
+        _keep_unpublished_copy(client, state, scratch_dir=scratch)
     decision = manifest.decide_boot(
         head_key=remote.head_key,
         forked=bool(remote.forked),
