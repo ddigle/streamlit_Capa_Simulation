@@ -8727,7 +8727,8 @@
   "home/bottleneck.months.fold": "접은 꼴 10줄 짝 월 그림(HOME 차트 개선 hc-bn-da — 지금 앱 짝 없음, 같은 그림 함수에 순위 ≤ 10 으로 거른 줄 + 같은 손질 · 받은 덩이와 같은 설정 · 누름 꼴). tests/test_web_home_touch_key_bn.py::test_the_folded_pair_keeps_the_top_rows_where_the_received_figure_has_them 가 본다",
   "available_equipment_status@Summary/need.lock": "가용설비 보기 「가용 대 필요」 의 잠김 표지(개편 views-17 — React 단독, 지금 앱 짝 없음). 잠김 까닭 · 풍선은 tests/test_web_equipment_need_view.py 가 본다",
   "available_equipment_status@Summary/need.figure": "가용설비 보기 「가용 대 필요」 그림(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). 계단 · 부족 세모는 tests/test_web_equipment_need_view.py 가 본다",
-  "available_equipment_status@Summary/need.short": "가용설비 보기 「가용 대 필요」 부족 달 목록(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). tests/test_web_equipment_need_view.py 가 본다"
+  "available_equipment_status@Summary/need.short": "가용설비 보기 「가용 대 필요」 부족 달 목록(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). tests/test_web_equipment_need_view.py 가 본다",
+  "required_shortening/shared_process": "공용 공정 강조 재료(공정 공유 2차 — 맞댄 공정 · 글자, 지금 앱 짝 없음). 강조 · 배지 · 공정 선택 그대로는 tests/test_web_shortening_shared_process.py, 받기 규칙은 frontend/src/screens/required_shortening/sharedHighlight.test.ts 가 본다"
  },
  "covered": {
   "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(필터 · 기간 · 기간 범위 끝). 지금 앱 공정 고르기는 조회 조건 패널 공용 공정 칸(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다(새 서버 @Summary/process 줄). 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
