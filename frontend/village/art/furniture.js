@@ -217,7 +217,7 @@ const DRAW = {
     for (const p of [2, 12]) { k.post(p, 1, 2, H - 4, W, 3, 1); k.px(p, 0, W[4]); k.px(p + 1, 0, W[2]); }
     k.box(4, 1, 8, 4, W, 2); k.P(4, 5, 8, 1, W[0]); k.box(4, 7, 8, 3, W, 2); k.P(4, 10, 8, 1, W[0]); k.box(4, 12, 8, 2, W, 2);
     k.dots(6, 1, ['a.b.', 'bbbc', '.cc.'], { a: ROOM.rose[3], b: ROOM.rose[2], c: ROOM.rose[1] }, 1);
-    k.P(1, 15, 14, 7, W[1]); k.puff(1, 14, 14, 7, Q, 2.8, 2); k.P(5, 17, 2, 1, Q[1]); k.P(9, 17, 2, 1, Q[1]);
+    k.P(1, 15, 14, 7, W[1]); k.puff(1, 14, 14, 7, Q, 2.8, 2); k.P(7, 16, 2, 1, Q[1]); k.px(7, 15, Q[4]); for (const [a, w] of [[2, 3], [6, 4], [11, 3]]) k.P(a, 19, w, 1, Q[4]);
     k.box(1, 21, 14, 2, W, 2); for (const p of [1, 12]) k.post(p, 22, 3, H - 24, W, 2.6, 0.8);
     k.under.push([4, 23, 8, H - 25]);
   },
@@ -278,10 +278,10 @@ const DRAW = {
   teddy(k, H) {
     const F = ROOM.fur, O = PAL.outline, G = ROOM.rose;
     const part = (X, Y, w, h, hi = 2.9, lo = 1.2) => { k.disc(X - 1, Y, w + 2, h + 1, F, 0); k.orb(X, Y, w, h, F, hi, lo); };
-    for (const p of [1, 10]) { part(p, 0, 5, 5); k.P(p + 2, 2, 2, 2, G[2]); }
+    for (const p of [1, 10]) { part(p, 0, 5, 5); k.P(p === 1 ? 2 : 12, 2, 2, 2, G[2]); }
     part(3, 9, 10, H - 12, 2.4, 1); k.disc(5, 12, 6, 5, F, 4); for (const p of [1, 11]) part(p, 10, 4, 6, 2.8, 1);
-    k.disc(1, 1, 14, 11, F, 0); k.disc(2, 1, 12, 10, F, (u, v) => (u + v < -0.85 ? 3 : u + v > 0.75 ? 1 : 2)); k.disc(5, 6, 6, 4, F, 4); k.P(7, 6, 2, 1, O); k.px(7, 8, F[1]); k.px(8, 8, F[1]);
-    for (const p of [4, 11]) k.P(p, 5, 1, 2, O); k.px(3, 8, G[2]); k.px(12, 8, G[2]);
+    k.disc(1, 1, 14, 11, F, 0); k.disc(2, 1, 12, 10, F, (u, v) => (Math.hypot(u + 0.45, v + 0.6) < 0.36 ? 3 : Math.hypot(u + 0.3, v + 0.35) > 1.15 ? 1 : 2)); k.disc(5, 6, 6, 5, F, 4); k.P(7, 6, 2, 1, O); k.px(6, 8, F[0]); k.px(9, 8, F[0]); k.P(7, 9, 2, 1, F[0]);
+    for (const p of [3, 11]) { k.P(p, 4, 2, 3, O); k.raw(k.at(p, 2), 4, PAL.white); k.P(p - (p < 8 ? 1 : 0), 7, 3, 1, G[2]); }
     for (const p of [1, 10]) { part(p, H - 7, 5, 5); k.P(p + 1, H - 5, 3, 2, G[3]); }
     // 목 리본
     k.P(5, 11, 6, 1, RAMP.awning[3]); k.dots(8, 10, ['a.b', 'bbc', 'b.c'], { a: RAMP.awning[4], b: RAMP.awning[3], c: RAMP.awning[1] });
@@ -380,7 +380,7 @@ const DRAW = {
     k.box(0, 1, 48, 3, N, 3); k.P(1, 4, 46, 1, N[0]); k.box(1, 5, 46, H - 9, N, 2);
     for (let d = 0; d < 3; d++) {
       const X = 2 + d * 15; k.P(X, 6, 14, 15, N[3]); k.P(X + 1, 7, 12, 13, PAL.brown01); k.P(X + 1, 13, 12, 1, N[3]); k.P(X + 1, 19, 12, 1, N[2]);
-      if (d !== 1) for (const a of [X + 1, X + 7]) { k.disc(a, 7, 6, 6, C, 3); k.P(a + 1, 11, 4, 1, C[1]); k.P(a + 2, 9, 2, 2, Q[2]); k.px(a + 1, 8, Q[3]); k.px(a + 4, 8, Q[3]); k.px(a + 1, 11, Q[3]); k.px(a + 4, 11, Q[3]); }
+      if (d !== 1) for (const a of [X + 1, X + 8]) k.dots(a, 8, ['.aaa.', 'aaeab', 'aeqeb', 'aaeab', '.bbb.'], { a: C[3], b: C[1], e: Q[2], q: ROOM.honey[2] }, 1);
       else { k.orb(X + 3, 8, 7, 5, ROOM.rose, 3.8, 1.6); k.P(X + 6, 7, 2, 1, B[3]); k.px(X + 2, 9, ROOM.rose[2]); k.px(X + 1, 8, ROOM.rose[2]); k.px(X + 10, 9, ROOM.rose[1]); k.px(X + 11, 10, ROOM.rose[1]); k.px(X + 10, 11, ROOM.rose[1]); }
       for (const a of [2, 6, 10]) { const V = [ROOM.honey, ROOM.sage, C][((a - 2) / 4 + d) % 3]; k.P(X + a, 16, 3, 3, V[2]); k.sides(X + a, 16, 3, 3, V[3], V[1]); k.P(X + a, 15, 3, 1, V[4]); }
       drawerOn(k, X, 24, 14, H - 29, N, 2, [X + (d === 0 ? 11 : d === 2 ? 2 : 7), 27]);
@@ -389,14 +389,14 @@ const DRAW = {
     for (const p of [2, 43]) k.P(p, H - 4, 3, 2, N[1]); k.under.push([5, H - 4, 38, 2]);
   },
   gramophone(k, H) {
-    const B = ROOM.brass, W = RAMP.wood, I = RAMP.iron, V = ROOM.clay;
+    const B = ROOM.brass, W = RAMP.wood, I = RAMP.iron;
     for (const p of [2, 12]) k.post(p, 24, 2, H - 26, W, 2, 0.6);
-    k.box(1, 18, 14, 7, W, 2); k.well(3, 20, 10, 4, W, 2); k.P(7, 21, 2, 2, B[3]); k.grad(1, 15, 14, 3, W, 4, 2.8); k.disc(2, 14, 9, 4, I, 1); k.P(4, 15, 3, 1, I[3]); k.P(6, 16, 2, 1, V[2]);
+    k.box(1, 18, 14, 7, W, 2); k.well(3, 20, 10, 4, W, 2); k.P(7, 21, 2, 2, B[3]); k.grad(1, 15, 14, 3, W, 4, 2.8); k.disc(2, 14, 9, 4, I, 1); k.P(4, 15, 3, 1, I[3]); k.P(6, 16, 2, 1, ROOM.clay[2]);
     // 나팔 — 한쪽으로 벌어진 놋쇠 나팔과 굽은 목
     k.P(13, 11, 2, 5, B[2]); k.sides(13, 11, 2, 5, B[3], B[1]); k.P(10, 14, 3, 1, B[1]);
     for (let X = 4; X < 15; X++) { const n = (X - 4) / 10, c = 6 + n * 4.4, a = 6.4 * (1 - n) ** 1.6 + 1.1; for (let Y = Math.max(0, Math.ceil(c - a)); Y <= c + a; Y++) { const q = (Y - c) / a; k.px(X, Y, B[q < -0.55 ? 4 : q < 0.05 ? 3 : q < 0.6 ? 2 : 1]); } }
     for (const [X, Y, n] of [[6, 3, 4], [7, 6, 5], [6, 10, 4]]) k.P(X, Y, n, 1, B[1]);
-    k.disc(0, 0, 7, 13, B, (u, v) => (v < -0.2 ? 4 : v < 0.6 ? 3 : 1)); k.disc(1, 1, 5, 11, V, (u, v) => (v < -0.3 ? 1 : v < 0.4 ? 2 : 3)); k.disc(2, 3, 3, 7, V, 0);
+    k.disc(0, 0, 7, 13, B, (u, v, i, j) => (v > 0.6 ? 2 : 4) - (j % 3 === 2 ? 1 : 0)); k.disc(1, 1, 5, 11, B, (u, v) => (v > 0.2 ? 2 : 1)); k.disc(2, 2, 3, 9, B, 0); k.P(3, 4, 1, 5, PAL.outline);
     k.px(15, 21, B[2]); k.px(15, 20, B[3]);
   },
   sink(k) {
@@ -404,7 +404,7 @@ const DRAW = {
     counterOn(k, 32, M); for (const p of [2, 16]) drawerOn(k, p, 12, 14, 10, M, 2, [p === 2 ? 13 : 18, 14]);
     k.grad(0, 4, 32, 6, C, 3.7, 3); k.P(0, 10, 32, 1, C[1]); k.P(0, 4, 32, 1, C[4]);
     k.P(3, 5, 13, 5, S[1]); k.grad(4, 6, 11, 3, S, 1, 2.4, 0); k.P(4, 9, 11, 1, S[3]); k.P(6, 7, 4, 1, RAMP.water[4]); k.px(11, 7, PAL.white); k.px(12, 8, RAMP.water[4]);
-    k.P(9, 0, 4, 1, S[4]); k.P(8, 1, 1, 3, S[3]); k.P(12, 1, 2, 4, S[2]); k.P(13, 1, 1, 4, S[1]); k.px(8, 4, RAMP.water[3]);
+    k.P(11, 1, 3, 5, S[2]); k.sides(11, 1, 3, 5, S[4], S[1]); k.P(8, 0, 5, 1, S[4]); k.P(7, 1, 4, 1, S[2]); k.P(7, 2, 2, 1, S[1]); k.late.push(() => { k.P(7, 3, 1, 4, RAMP.water[4]); k.P(8, 3, 1, 3, RAMP.water[3]); }); k.P(14, 3, 2, 1, ROOM.clay[2]);
     // 그릇 걸이 · 행주
     k.P(19, 7, 11, 2, RAMP.wood[1]); k.P(19, 7, 11, 1, RAMP.wood[3]); for (const p of [20, 23, 26]) { k.disc(p, 1, 4, 7, RAMP.cloth, (u) => 3.4 - u); k.P(p + 1, 3, 1, 3, ROOM.quilt[3]); }
     k.P(6, 12, 5, 6, RAMP.cloth[3]); k.P(6, 15, 5, 1, ROOM.clay[2]); k.P(6, 17, 5, 1, ROOM.clay[2]); k.P(10, 12, 1, 6, RAMP.cloth[1]);
@@ -431,7 +431,7 @@ const DRAW = {
     for (const p of [2, 12]) { k.post(p, 1, 2, H - 4, W, 3.2, 1.4); k.px(p, 0, W[4]); k.px(p + 1, 0, W[3]); }
     for (let i = 4; i < 12; i++) k.post(i, 2, 1, 12, W, i % 3 === 1 ? 2.6 : i % 3 === 2 ? 1 : 0, 0); k.P(4, 4, 8, 9, W[0]); for (const p of [5, 8, 11]) k.P(p - 1, 4, 1, 9, W[3]);
     k.box(3, 1, 10, 3, W, 3); k.box(3, 12, 10, 2, W, 2);
-    k.P(1, 15, 14, 7, W[1]); k.puff(1, 14, 14, 7, RAMP.cloth, 3, 2); for (const [a, b] of [[4, 16], [10, 16], [7, 18], [8, 18]]) k.px(a, b, ROOM.clay[2]);
+    k.P(1, 15, 14, 7, W[1]); k.puff(1, 14, 14, 7, RAMP.cloth, 3, 2); k.P(1, 18, 14, 1, ROOM.clay[2]); k.P(2, 20, 12, 1, ROOM.clay[2]); k.P(1, 19, 14, 1, ROOM.clay[4]); for (const a of [3, 7, 11]) k.P(a, 19, 2, 1, ROOM.clay[2]);
     k.box(1, 21, 14, 2, W, 2); for (const p of [1, 12]) k.post(p, 22, 3, H - 24, W, 3, 1);
     k.under.push([4, 23, 8, H - 25]);
   },
@@ -458,8 +458,11 @@ const DRAW = {
     const A = RAMP.awning; k.dots(4, 11, ['aab.bbc', 'abbkbbc', '.bb.cc.', '.b...c.'], { a: A[4], b: A[3], c: A[1], k: A[0] });
   },
   string_lights(k, H, on) {
-    const at = (X) => 1 + Math.round(5 * Math.sin((((X % 16) + 0.5) / 16) * Math.PI)), S = on ? RAMP.glow : RAMP.cloth, m = on ? 1 : 0;
-    for (const X of [2, 7, 12, 18, 23, 28]) { const y = at(X) + 1; k.P(X, y, 2, 1, ROOM.brass[1]); k.P(X, y + 1, 2, 4, S[1 + m]); k.sides(X, y + 1, 2, 3, S[2 + 2 * m], S[1 + 2 * m]); k.P(X, y + 4, 2, 1, S[m]); }
+    const at = (X) => 1 + Math.round(5 * Math.sin((((X % 16) + 0.5) / 16) * Math.PI)), T = [ROOM.rose, ROOM.mint, ROOM.honey];
+    [2, 7, 12, 17, 22, 27].forEach((X, i) => {
+      const y = at(X + 1) + 1, C = T[i % 3], [a, b, c, d] = on ? [PAL.white, C[4], C[3], C[2]] : [C[3], C[1], C[1], C[0]];
+      k.P(X + 1, y, 1, 1, ROOM.brass[1]); k.dots(X, y + 1, ['.b.', 'abc', 'bbc', 'bcd'], { a, b, c, d }, 1);
+    });
     k.late.push(() => { for (let X = 0; X < 32; X++) k.px(X, at(X), ROOM.walnut[1]); for (const p of [0, 15, 16, 31]) k.px(p, 0, ROOM.brass[2]); });
   },
   round_rug(k) {
@@ -492,8 +495,9 @@ const DRAW = {
     const W = RAMP.wood, S = on ? RAMP.glow : RAMP.cloth, m = on ? 1 : 0;
     k.disc(2, H - 7, 12, 5, W, (u) => (u < -0.3 ? 3 : u < 0.5 ? 2 : 1)); k.disc(4, H - 7, 8, 3, W, (u) => (u < 0 ? 4 : 3)); k.P(7, 14, 2, 4, W[1]);
     k.disc(0, 2, 16, 14, W, (u, v) => (v > 0.3 ? (u < 0 ? 2 : 1) : null));
-    k.disc(1, 0, 14, 14, S, (u, v) => (u + v > 0.75 ? 1 + m : u + v > -0.65 ? 2 + m : 3 + m));
-    for (const [a, b, w, h] of [[4, 3, 3, 3], [9, 6, 3, 3], [5, 9, 2, 2], [10, 2, 2, 1]]) { k.disc(a, b, w, h, S, 1 + m); k.raw(k.at(a, w), b, S[m ? 1 : 0]); k.raw(k.at(a, w) + w - 1, b + h - 1, S[4]); }
+    // 둥근 달 — 왼쪽 위가 밝고 오른쪽 아래로 초승 그늘, 크기 다른 분화구 넷
+    k.disc(1, 0, 14, 14, S, (u, v) => (u * u + v * v > 0.98 ? null : Math.hypot(u + 0.34, v + 0.34) > 1.06 ? 1 + m : Math.hypot(u - 0.24, v - 0.24) > 1.02 ? 3 + m : 2 + m));
+    for (const [a, b, w, h] of [[8, 3, 4, 4], [3, 7, 3, 3], [8, 10, 2, 2], [5, 4, 2, 2]]) k.disc(a, b, w, h, S, 1 + m);
   },
   paper_lamp(k, H, on) {
     const N = ROOM.walnut, S = on ? RAMP.glow : ROOM.paper;
@@ -525,7 +529,7 @@ const DRAW = {
 // 그림 굽기 — 그리기 → 테두리 → 술(late) → 그늘. 꺼진 그림(off)은 빛나는 가구에만 따로 있다
 function furnCanvas(f, r, off) {
   const W = f.w * 16, H = f.h * 16 + f.up, [c, x] = mk(W + 2, H + 2), k = brush(x, W, r);
-  (DRAW[f.id] || (() => k.box(1, f.up, W - 2, H - f.up - 3, RAMP.cloth)))(k, H, !off);
+  DRAW[f.id](k, H, !off);
   rim(c); for (const fn of k.late) fn();
   return ground(c, f.layer === 'floor' ? 2 : f.layer === 'wall' ? H : 7, k.under.map(([X, Y, w, h]) => [k.at(X, w) + 1, Y + 1, w, h]));
 }
