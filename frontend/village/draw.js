@@ -6,7 +6,8 @@ import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inF
 import { netTick, forgetHeard, nameOf, myName } from './net.js';
 import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
-import { fenceSprite, mailSprite } from './art/objects.js';
+import { shadowSprite } from './art/kit.js';
+import { SIZE, fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { spotsOf } from './feats/sit.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
@@ -53,6 +54,15 @@ const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
 // 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이, 앉으면 머리를 내린 만큼 내린다
 const upOf = (e, po) => personBox(e ? e.p.lk : S.save.look, null, po).up;
 
+// 발 점 (x, y) 에 선 사람의 얼굴이 나무 o 의 잎 뒤에 드는가 — 나무 그림이 사람보다 앞에 그려질 때만
+export function hidesFace(o, x, y) {
+  const fy = y - 17 - o.y;
+  return o.sy > y && Math.abs(x - o.x - 17) < 17 && fy > 2 && fy < 42;
+}
+// 잎 뒤에 사람이 들면 그 나무만 서서히 비쳐 보인다(사람이 나가면 되돌아온다)
+let fadeT = 0;
+function treeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y)) ? 0.4 : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
+
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -77,7 +87,7 @@ function draw(t) {
     for (let ty = 0; ty < sc.h; ty++) for (let tx = 0; tx < sc.w; tx++) if (sc.fence[ty * sc.w + tx]) {
       const f = (dx, dy) => inb(sc, tx + dx, ty + dy) && sc.fence[(ty + dy) * sc.w + tx + dx];
       const m = (f(-1, 0) ? 1 : 0) | (f(1, 0) ? 2 : 0) | (f(0, -1) ? 4 : 0) | (f(0, 1) ? 8 : 0);
-      L.push({ sy: ty * 16 + 12, spr: fenceSprite(m), x: tx * 16 - 1, y: ty * 16 - 3 });
+      L.push({ sy: ty * 16 + 12, spr: fenceSprite(m), x: tx * 16 - 1, y: ty * 16 + 17 - SIZE.fence[1] }); shadows.push([tx * 16 + 8, ty * 16 + 14, 3, 1]);
     }
   }
   // 집 안 가구
@@ -86,17 +96,18 @@ function draw(t) {
     for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer === 'solid') L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x: it.x * 16 - 1, y: (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1 }); }
   }
   for (const o of sc.objs) if (vis(o.x + 20, o.y + 20)) { L.push(o); if (o.sh) shadows.push(o.sh); }
-  if (sc === SC.v) for (const mb of S.mail) L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 16 - 27 });
+  if (sc === SC.v) for (const mb of S.mail) { L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 17 - SIZE.mail[1] }); shadows.push([mb.x * 16 + 8, mb.y * 16 + 14, 4, 1]); }
   // 사람
   const people = everyoneHere(), at = spotsOf(people);
   for (const e of people) { const o = at(e); if (vis(o.x, o.y)) { L.push({ sy: o.y, who: e }); shadows.push([o.x, o.y - 1, 5, 2]); } }
   L.push({ sy: S.me.y, who: null }); shadows.push([S.me.x, S.me.y - 1, 5, 2]);
-  ctx.fillStyle = PAL.groundShadow;
-  for (const [x, y, rx, ry] of shadows) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+  for (const [x, y, rx, ry] of shadows) ctx.drawImage(shadowSprite(rx, ry), Math.round(x) - rx - 1, Math.round(y) - ry - 1);
   L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
+  const spots = [null, ...people].map(at), ease = 1 - Math.exp(-clamp(t - fadeT, 0, 100) / 80); fadeT = t;
   for (const d of L) {
     if (d.who !== undefined) { drawPerson(d.who, t, at(d.who)); continue; }
-    ctx.drawImage(d.spr, Math.round(d.x), Math.round(d.y));
+    ctx.globalAlpha = d.kind === 'tree' ? treeAlpha(d, spots, ease) : 1;
+    ctx.drawImage(d.spr, Math.round(d.x), Math.round(d.y)); ctx.globalAlpha = 1;
     if (d.kind === 'fountain') drawSpray(d, t);
     if (d.glow && Math.floor(t / 500) % 2) { ctx.fillStyle = PAL.sparkle; ctx.fillRect(d.x + 14, d.y + 14, 1, 1); ctx.fillRect(d.x + 3, d.y + 20, 1, 1); }
   }
@@ -128,7 +139,7 @@ function drawSpray(d, t) {
   const cx = d.x + 33, top = d.y + 6;
   for (let k = 0; k < 14; k++) {
     const ph = ((t / 1100) + k / 14) % 1, side = k % 2 ? 1 : -1, sp = 8 + (k % 5) * 3;
-    const x = cx + side * ph * sp, y = top + ph * -6 + ph * ph * 22;
+    const x = cx + side * ph * sp, y = top + ph * -6 + ph * ph * (sp > 12 ? 38 : 20); // 가까운 것은 큰 받침에, 먼 것은 아래 물에 떨어진다
     ctx.fillStyle = k % 3 ? PAL.blue25 : PAL.white; ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
   }
 }

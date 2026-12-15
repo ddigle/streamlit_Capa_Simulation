@@ -7,6 +7,7 @@ import { netTick, nameOf } from './net.js';
 import { toggleSide } from './ui.js';
 import { safeSpot, unstick, faceTo } from './input.js';
 import { mk, R } from './art/kit.js';
+import { SIZE } from './art/objects.js';
 import { pFloor, pWall } from './art/furniture.js';
 import { cancelHold } from './feats/deco.js';
 import { benchSeats, rimSeats } from './rules/pose.js';
@@ -88,7 +89,7 @@ function rectSolid(sc, x, y, w, h, v = 1) { for (let j = y; j < y + h; j++) for 
 function ellG(sc, cx, cy, rx, ry, t) { for (let j = 0; j < sc.h; j++) for (let i = 0; i < sc.w; i++) if (((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 <= 1) sc.g[j * sc.w + i] = t; }
 function obj(sc, o) { sc.objs.push(o); return o; }
 function tree(sc, tx, ty, v) {
-  obj(sc, { spr: ART.tree[v], x: tx * 16 + 8 - 17, y: ty * 16 + 16 - 43, sy: ty * 16 + 14, sh: [tx * 16 + 8, ty * 16 + 14, 11, 3] });
+  obj(sc, { spr: ART.tree[v], x: tx * 16 + 8 - 17, y: ty * 16 + 19 - SIZE.tree[1], sy: ty * 16 + 14, sh: [tx * 16 + 8, ty * 16 + 14, 11, 3], kind: 'tree', fade: 1 });
   rectSolid(sc, tx, ty, 1, 1);
 }
 function freeAround(sc, x, y, r, ok) { for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) { const t = gAt(sc, i, j); if (!ok(t) || (inb(sc, i, j) && sc.solid[j * sc.w + i])) return false; } return true; }
@@ -99,8 +100,8 @@ function scatter(sc, seed, n, reserve) {
     if (reserve(x, y) || !freeAround(sc, x, y, 1, (t) => t === G.GRASS)) continue;
     const roll = r();
     if (roll < 0.6) tree(sc, x, y, roll < 0.12 ? 1 : roll < 0.2 ? 2 : 0);
-    else if (roll < 0.85) { obj(sc, { spr: ART.bush, x: x * 16 - 3, y: y * 16 + 16 - 17, sy: y * 16 + 13, sh: [x * 16 + 8, y * 16 + 14, 9, 2] }); rectSolid(sc, x, y, 1, 1); }
-    else { obj(sc, { spr: ART.rock, x: x * 16 - 1, y: y * 16 + 16 - 13, sy: y * 16 + 12 }); rectSolid(sc, x, y, 1, 1); }
+    else if (roll < 0.85) { obj(sc, { spr: ART.bush, x: x * 16 - 3, y: y * 16 + 17 - SIZE.bush[1], sy: y * 16 + 13, sh: [x * 16 + 8, y * 16 + 14, 9, 2] }); rectSolid(sc, x, y, 1, 1); }
+    else { obj(sc, { spr: ART.rock, x: x * 16 - 1, y: y * 16 + 17 - SIZE.rock[1], sy: y * 16 + 12, sh: [x * 16 + 8, y * 16 + 14, 8, 2] }); rectSolid(sc, x, y, 1, 1); }
     n--;
   }
 }
@@ -121,19 +122,19 @@ export function buildVillage() {
   rectG(sc, 16, 6, 2, 1, G.PATH); rectG(sc, 9, 11, 4, 2, G.PATH);
   ellG(sc, 4.6, 10, 4.3, 3.3, G.WATER);
   // 분수 · 가게 · 게시판 · 가로등 · 긴 의자
-  obj(sc, { spr: ART.fountain, x: 18 * 16 - 1, y: 10 * 16 - 3, sy: 13 * 16 - 2, kind: 'fountain', sh: [20 * 16, 13 * 16 - 3, 30, 4] });
+  obj(sc, { spr: ART.fountain, x: 18 * 16 - 1, y: 13 * 16 + 1 - SIZE.fountain[1], sy: 13 * 16 - 2, kind: 'fountain', sh: [20 * 16, 13 * 16 - 3, 30, 4] });
   rectSolid(sc, 18, 11, 4, 2); rectSolid(sc, 19, 10, 2, 1); sc.seats.push(...rimSeats(18, 11, 4, 2));
-  obj(sc, { spr: ART.shop, x: 15 * 16 - 1, y: 6 * 16 - 59, sy: 6 * 16 - 1, sh: [17 * 16, 6 * 16 - 2, 32, 3] });
+  obj(sc, { spr: ART.shop, x: 15 * 16 - 1, y: 6 * 16 + 1 - SIZE.shop[1], sy: 6 * 16 - 1, sh: [17 * 16, 6 * 16 - 2, 32, 3] });
   rectSolid(sc, 15, 3, 4, 3);
   sc.acts.push({ kind: 'shop', x: 15, y: 3, w: 4, h: 4, label: '씨앗 · 가구 가게' });
-  obj(sc, { spr: ART.board, x: 23 * 16 - 1, y: 7 * 16 - 36, sy: 7 * 16 - 2, sh: [24 * 16, 7 * 16 - 2, 14, 2] });
+  obj(sc, { spr: ART.board, x: 23 * 16 - 1, y: 7 * 16 - SIZE.board[1], sy: 7 * 16 - 2, sh: [24 * 16, 7 * 16 - 2, 14, 2] });
   rectSolid(sc, 23, 6, 2, 1);
   sc.acts.push({ kind: 'board', x: 23, y: 5, w: 2, h: 3, label: '마을 게시판' });
   for (const [tx, ty] of [[13, 7], [26, 7], [13, 15], [26, 15], [30, 13], [8, 19]]) {
-    obj(sc, { spr: ART.lamp, x: tx * 16 + 2, y: ty * 16 + 16 - 33, sy: ty * 16 + 14, sh: [tx * 16 + 8, ty * 16 + 14, 5, 2] });
+    obj(sc, { spr: ART.lamp, x: tx * 16 + 2, y: ty * 16 + 17 - SIZE.lamp[1], sy: ty * 16 + 14, sh: [tx * 16 + 8, ty * 16 + 14, 5, 2] });
     rectSolid(sc, tx, ty, 1, 1); sc.lights.push([tx * 16 + 8, ty * 16 - 9, 46]);
   }
-  for (const tx of [15, 23]) { obj(sc, { spr: ART.bench, x: tx * 16 - 1, y: 14 * 16 + 16 - 21, sy: 14 * 16 + 14 }); rectSolid(sc, tx, 14, 2, 1); sc.seats.push(...benchSeats(tx, 14)); }
+  for (const tx of [15, 23]) { obj(sc, { spr: ART.bench, x: tx * 16 - 1, y: 14 * 16 + 17 - SIZE.bench[1], sy: 14 * 16 + 14, sh: [tx * 16 + 16, 14 * 16 + 14, 15, 2] }); rectSolid(sc, tx, 14, 2, 1); sc.seats.push(...benchSeats(tx, 14)); }
   // 우편함 자리(이웃마다 하나 — 그릴 때 채운다)
   sc.mailSlots = [];
   for (const y of [19, 22]) for (const x of [6, 9, 12, 15, 23, 26, 29, 32]) sc.mailSlots.push([x, y]);
@@ -150,7 +151,7 @@ export function buildFarm() {
   rectG(sc, F.x, F.y, F.w, F.h, G.FIELD);
   rectG(sc, 0, gate.y, F.x - 1, gate.h, G.PATH); rectG(sc, 5, 7, 2, 3, G.PATH);
   ellG(sc, 4.5, 15.6, 3.4, 2.4, G.WATER);
-  obj(sc, { spr: ART.house, x: 3 * 16 - 1, y: 2 * 16 - 1, sy: 7 * 16 - 1, kind: 'house', sh: [6 * 16, 7 * 16, 46, 3] });
+  obj(sc, { spr: ART.house, x: 3 * 16 - 1, y: 7 * 16 + 9 - SIZE.house[1], sy: 7 * 16 - 1, kind: 'house', sh: [6 * 16, 7 * 16, 46, 3] });
   rectSolid(sc, 3, 2, 6, 5); sc.solid[door.y * sc.w + door.x] = 0;
   sc.lights.push([3 * 16 + 19, 2 * 16 + 58, 30], [3 * 16 + 71, 2 * 16 + 58, 30]);
   obj(sc, { spr: ART.bin, x: 9 * 16 - 5, y: 7 * 16 - 21, sy: 7 * 16 - 2, sh: [9 * 16 + 8, 7 * 16 - 2, 11, 2] });
@@ -160,8 +161,8 @@ export function buildFarm() {
   for (let y = F.y; y < F.y + F.h; y++) { fence(sc, F.x + F.w, y); if (y < gate.y || y >= gate.y + gate.h) fence(sc, F.x - 1, y); }
   sc.exits.push({ ...gate, to: 'village', label: '마을로' });
   sc.exits.push({ ...door, to: 'house', label: '집 안으로' });
-  obj(sc, { spr: ART.lamp, x: 7 * 16 + 2, y: 8 * 16 + 16 - 33, sy: 8 * 16 + 14 }); rectSolid(sc, 7, 8, 1, 1); sc.lights.push([7 * 16 + 8, 8 * 16 - 9, 40]);
-  for (const [x, y] of [[2, 7], [9, 3], [10, 4]]) { obj(sc, { spr: ART.bush, x: x * 16 - 3, y: y * 16 + 16 - 17, sy: y * 16 + 13 }); rectSolid(sc, x, y, 1, 1); }
+  obj(sc, { spr: ART.lamp, x: 7 * 16 + 2, y: 8 * 16 + 17 - SIZE.lamp[1], sy: 8 * 16 + 14, sh: [7 * 16 + 8, 8 * 16 + 14, 5, 2] }); rectSolid(sc, 7, 8, 1, 1); sc.lights.push([7 * 16 + 8, 8 * 16 - 9, 40]);
+  for (const [x, y] of [[2, 7], [9, 3], [10, 4]]) { obj(sc, { spr: ART.bush, x: x * 16 - 3, y: y * 16 + 17 - SIZE.bush[1], sy: y * 16 + 13, sh: [x * 16 + 8, y * 16 + 14, 9, 2] }); rectSolid(sc, x, y, 1, 1); }
   borderTrees(sc, 3, exitGap(gate));
   scatter(sc, 9, 10, (x, y) => (x >= 1 && x <= 11 && y >= 1 && y <= 12) || (x >= F.x - 2 && x <= F.x + F.w + 1 && y >= F.y - 2 && y <= F.y + F.h + 1));
   sprinkleFlowers(sc, 13, 0.05);
