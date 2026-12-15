@@ -50,6 +50,7 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
         "home",
         "reference_data",
         "required_shortening",
+        "scenario_management",
         "space_status",
         "standard_target_capa",
     ]
@@ -106,6 +107,22 @@ def test_n1_new_screen_guides_say_undo_as_one_step_back() -> None:
     space = react_guide("space_status", _source("space_status"))
     assert "`되돌리기` 한 번" in space and "`실행 취소` 한 번" in _source("space_status")
     assert react_words("**선택** · `실행 취소`") == "**선택** · `되돌리기`"
+
+
+def test_the_compare_panel_is_only_in_the_new_screen_guide() -> None:
+    """설비 시나리오 「견주기」 는 새 화면에만 있다 — 지금 앱 원문은 그대로이고 새 화면 판만 표 셋과
+    엑셀을 적는다."""
+    from capa_simulation.components.equipment_compare_workbook import (
+        AVAILABILITY_SHEET,
+        CHANGES_SHEET,
+        ONE_SIDED_SHEET,
+    )
+
+    source = _source("scenario_management")
+    shown = react_guide("scenario_management", source)
+    words = ("**견주기**", "**엑셀로 받기**", CHANGES_SHEET, ONE_SIDED_SHEET, AVAILABILITY_SHEET)
+    assert all(word in shown and word not in source for word in words)
+    assert "시나리오끼리 일정 비교는 다음 단계" in source and "일정 비교는 다음" not in shown
 
 
 def test_mb_reset_4_the_register_guide_says_clear_the_input() -> None:
