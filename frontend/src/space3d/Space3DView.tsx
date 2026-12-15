@@ -91,7 +91,7 @@ export type Space3DViewProps = {
 type Gaze = { id: string; distance: number }
 
 /** 칸 크기와 머리 조각 아래 끝(px) — 못 잰 동안(0)은 넓은 칸으로 본다. */
-type Room = { w: number; h: number; top: number }
+type Room = { w: number; h: number; top: number; bottom: number }
 
 export default function Space3DView(props: Space3DViewProps) {
   const { data, floors, theme } = props
@@ -103,13 +103,14 @@ export default function Space3DView(props: Space3DViewProps) {
   const [fading, setFading] = useState(false)
   const [ready, setReady] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
-  const [room, setRoom] = useState<Room>({ w: 0, h: 0, top: 0 })
+  const [room, setRoom] = useState<Room>({ w: 0, h: 0, top: 0, bottom: 0 })
 
   const boxRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
+  const footRef = useRef<HTMLDivElement>(null)
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
   const mapOpenRef = useRef(false)
   const viewerRef = useRef<Viewer | null>(null)
@@ -161,14 +162,19 @@ export default function Space3DView(props: Space3DViewProps) {
       return
     }
     panel.style.visibility = ''
-    // 머리 조각 아래 · 작은 지도 밖에 선다(조작이 카드 위에 그려지지만 카드가 그 밑에 숨지 않게).
+    // 머리 조각 아래 · 작은 지도 · 발치 밖에 선다(조작이 카드 위에 그려지지만 카드가 그 밑에 숨지 않게).
     const head = headRef.current
+    const foot = footRef.current
     const map = minimapRef.current
     const reserve: PanelReserve = {
       top: head ? head.offsetTop + head.offsetHeight + PANEL_EDGE_PX : 0,
       corner:
         map && map.offsetWidth > 0
           ? { w: stage.clientWidth - map.offsetLeft + PANEL_EDGE_PX, h: stage.clientHeight - map.offsetTop + PANEL_EDGE_PX }
+          : null,
+      foot:
+        foot && foot.offsetHeight > 0
+          ? { w: foot.offsetLeft + foot.offsetWidth + PANEL_EDGE_PX, h: stage.clientHeight - foot.offsetTop + PANEL_EDGE_PX }
           : null,
     }
     const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, { w: stage.clientWidth, h: stage.clientHeight }, reserve)
@@ -413,15 +419,21 @@ export default function Space3DView(props: Space3DViewProps) {
     dirtyRef.current = true
   }, [theme])
 
-  // 칸 크기 · 머리 조각 아래 끝을 잰다 — 좁은 칸의 작은 지도 걷기 · 큰 지도 크기가 따르고 데이터 창 자리를 다시 셈한다(같은 값이면 그대로).
-  const roomRef = useRef<Room>({ w: 0, h: 0, top: 0 })
+  // 칸 크기 · 머리 조각 아래 끝 · 발치 위 끝을 잰다 — 좁은 칸의 작은 지도 걷기 · 큰 지도 크기가 따르고 데이터 창 자리를 다시 셈한다(같은 값이면 그대로).
+  const roomRef = useRef<Room>({ w: 0, h: 0, top: 0, bottom: 0 })
   const measure = useCallback(() => {
     const stage = stageRef.current
     if (!stage) return
     const head = headRef.current
-    const next: Room = { w: stage.clientWidth, h: stage.clientHeight, top: head ? head.offsetTop + head.offsetHeight : 0 }
+    const foot = footRef.current
+    const next: Room = {
+      w: stage.clientWidth,
+      h: stage.clientHeight,
+      top: head ? head.offsetTop + head.offsetHeight : 0,
+      bottom: foot && foot.offsetHeight > 0 ? stage.clientHeight - foot.offsetTop : 0,
+    }
     const held = roomRef.current
-    if (held.w === next.w && held.h === next.h && held.top === next.top) return
+    if (held.w === next.w && held.h === next.h && held.top === next.top && held.bottom === next.bottom) return
     roomRef.current = next
     dirtyRef.current = true
     setRoom(next)
@@ -431,7 +443,7 @@ export default function Space3DView(props: Space3DViewProps) {
     measure()
   }, [measure])
 
-  // 칸 크기 → 그리는 쪽 크기 · 잰 칸(머리 조각이 줄을 바꿔 높이가 바뀌어도 다시 잰다).
+  // 칸 크기 → 그리는 쪽 크기 · 잰 칸(머리 조각이 줄을 바꾸거나 발치 줄이 서고 걷혀 높이가 바뀌어도 다시 잰다).
   useEffect(() => {
     const stage = stageRef.current
     if (!stage || typeof ResizeObserver === 'undefined') return
@@ -442,6 +454,7 @@ export default function Space3DView(props: Space3DViewProps) {
     })
     observer.observe(stage)
     if (headRef.current) observer.observe(headRef.current)
+    if (footRef.current) observer.observe(footRef.current)
     return () => observer.disconnect()
   }, [measure])
 
@@ -639,6 +652,9 @@ export default function Space3DView(props: Space3DViewProps) {
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     pointerPickRef.current = false
+    const target = event.target as Element
+    // 칸 안에서 연 창(날짜 판)의 키는 그 창이 맡는다.
+    if (target.closest('dialog')) return
     // 큰 지도는 칸 안 어디에 초점이 있든 Esc 로 먼저 닫는다(고정한 풍선의 Esc 는 풍선이 먼저 받아 멈춘다).
     if (event.key === 'Escape' && mapOpenRef.current) {
       event.preventDefault()
@@ -646,9 +662,11 @@ export default function Space3DView(props: Space3DViewProps) {
       showMap(false)
       return
     }
-    const own = event.target === event.currentTarget
-    // M — 칸 · 「지도」 단추에 초점이 있을 때 큰 지도를 열고 닫는다(글쇠 자리로 읽음 — 한글 입력기 · 자판 배열과 상관없음).
-    if (event.code === 'KeyM' && (own || event.target === mapButtonRef.current)) {
+    const own = target === event.currentTarget
+    // 글자 키는 칸 · 「지도」 단추 · 발치 단추에 초점이 있을 때 받는다(글쇠 자리로 읽음 — 한글 입력기 · 자판 배열과 상관없음).
+    const near = own || target === mapButtonRef.current || Boolean(footRef.current?.contains(target))
+    // M — 큰 지도를 열고 닫는다.
+    if (event.code === 'KeyM' && near) {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       event.preventDefault()
       if (!event.repeat) showMap(!mapOpenRef.current)
@@ -800,6 +818,9 @@ export default function Space3DView(props: Space3DViewProps) {
       ) : narrow ? null : (
         <Minimap scene={scene} theme={theme} label={SPACE3D_TEXT.minimap} drawRef={drawMapRef} poseRef={poseRef} mapRef={minimapRef} onPick={onMapPick} />
       )}
+      <div ref={footRef} className="capa-space3d-foot st-widgets" data-testid="capa-space3d-foot">
+        <div className="capa-space3d-foot-row" />
+      </div>
       <div className="capa-space3d-fade" data-on={fading || !ready ? '1' : undefined} aria-hidden="true" />
     </div>
   )

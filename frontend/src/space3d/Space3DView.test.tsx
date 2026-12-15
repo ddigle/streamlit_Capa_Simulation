@@ -722,6 +722,40 @@ describe('3D 보기 도우미', () => {
     expect(tight.x).toBeGreaterThanOrEqual(PANEL_EDGE_PX)
     expect(tight.y).toBeGreaterThanOrEqual(PANEL_EDGE_PX)
     expect(Number.isFinite(tight.x) && Number.isFinite(tight.y)).toBe(true)
+    // 왼쪽 아래 발치 상자 — 겹치면 위로 올리거나 오른쪽으로 민다(덜 옮기는 쪽), 안 겹치면 그대로.
+    const foot = { w: 320, h: 100 }
+    expect(panelPlace({ x: 120, y: 600, visible: true }, panel, box, { top: 70, foot })).toEqual({ x: 20, y: 400, edge: true })
+    expect(panelPlace({ x: 400, y: 600, visible: true }, panel, box, { top: 70, foot })).toEqual({ x: 320, y: 488, edge: true })
+    expect(panelPlace({ x: 500, y: 600, visible: true }, panel, box, { top: 70, foot })).toEqual({ x: 400, y: 488, edge: false })
+    // 두 상자가 함께 서면 하나를 비키다 다른 하나 밑으로 들지 않는다 — 둘 다 안 겹치는 자리 가운데 덜 옮기는 쪽.
+    expect(panelPlace({ x: 420, y: 600, visible: true }, panel, box, { top: 70, corner, foot: { w: 426, h: 122 } })).toEqual({ x: 320, y: 378, edge: true })
+    expect(panelPlace({ x: 500, y: 600, visible: true }, panel, box, { top: 70, corner, foot: { w: 426, h: 100 } })).toEqual({ x: 380, y: 400, edge: true })
+  })
+
+  it('데이터 창 자리 — 칸 폭 640 ~ 1300 어디서나 작은 지도 · 발치 두 상자와 겹치지 않는다', () => {
+    const corner = { w: 218, h: 151 }
+    const bad: string[] = []
+    for (const foot of [{ w: 426, h: 124 }, { w: 356, h: 66 }]) {
+      for (const panel of [{ w: 190, h: 120 }, { w: 300, h: 317 }]) {
+        for (let w = 640; w <= 1300; w += 10) {
+          const box = { w, h: 578 }
+          for (let px = 0; px <= w; px += 30) {
+            for (let py = 100; py <= 578; py += 30) {
+              const at = panelPlace({ x: px, y: py, visible: true }, panel, box, { top: 62, corner, foot })
+              const low = at.y + panel.h
+              if ((at.x + panel.w > w - corner.w && low > box.h - corner.h) || (at.x < foot.w && low > box.h - foot.h) || at.y < 62) bad.push(`${w} ${px},${py} → ${at.x},${at.y}`)
+            }
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('데이터 창 자리 — 값이 수가 아니면 가장자리 안에 선다', () => {
+    const panel = { w: 200, h: 100 }
+    const box = { w: 800, h: 600 }
+    const corner = { w: 220, h: 160 }
     expect(panelPlace({ x: Number.NaN, y: Number.NaN, visible: false }, panel, box, { top: Number.NaN, corner })).toEqual({ x: PANEL_EDGE_PX, y: PANEL_EDGE_PX, edge: true })
   })
 
@@ -731,6 +765,8 @@ describe('3D 보기 도우미', () => {
     expect(fit.h).toBeLessThanOrEqual(Math.round((700 - 60) * 0.92))
     expect(Math.max(fit.w / Math.round(1000 * 0.92), fit.h / Math.round(640 * 0.92))).toBeCloseTo(1, 1)
     expect(bigMapSize({ w: 60, h: 40 }, { w: 0, h: 0, top: 0 }).scale).toBeGreaterThan(0)
+    // 발치 조작이 선 만큼 아래도 비운다.
+    expect(bigMapSize({ w: 60, h: 40 }, { w: 1000, h: 700, top: 60, bottom: 60 }).h).toBeLessThan(fit.h)
     const unit = SCENE_1F.units[0]
     if (!unit) throw new Error('설비가 없다')
     expect(mapHitText({ kind: 'unit', unit })).toBe(unit.label || unit.id)

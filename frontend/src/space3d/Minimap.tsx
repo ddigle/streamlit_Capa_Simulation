@@ -35,13 +35,13 @@ export function minimapSize(size: { w: number; h: number }): Fit {
   return { scale, w: Math.round(w * scale), h: Math.round(h * scale) }
 }
 
-/** 도면 크기(m)를 큰 지도 자리(칸에서 머리 조각 띠를 뺀 곳 — 못 쟀으면 BIG_MAP_FALLBACK)의 BIG_MAP_FILL 몫에 맞춘 배율과 크기(px). */
-export function bigMapSize(size: { w: number; h: number }, room: { w: number; h: number; top?: number }): Fit {
+/** 도면 크기(m)를 큰 지도 자리(칸에서 머리 조각 띠 · 발치 조작을 뺀 곳 — 못 쟀으면 BIG_MAP_FALLBACK)의 BIG_MAP_FILL 몫에 맞춘 배율과 크기(px). */
+export function bigMapSize(size: { w: number; h: number }, room: { w: number; h: number; top?: number; bottom?: number }): Fit {
   const w = Math.max(1, size.w)
   const h = Math.max(1, size.h)
   const measured = room.w > 0 && room.h > 0
   const roomW = measured ? room.w : BIG_MAP_FALLBACK.w
-  const roomH = measured ? Math.max(1, room.h - Math.max(0, room.top ?? 0)) : BIG_MAP_FALLBACK.h
+  const roomH = measured ? Math.max(1, room.h - Math.max(0, room.top ?? 0) - Math.max(0, room.bottom ?? 0)) : BIG_MAP_FALLBACK.h
   const scale = Math.min((roomW * BIG_MAP_FILL) / w, (roomH * BIG_MAP_FILL) / h)
   return { scale, w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) }
 }
@@ -301,8 +301,8 @@ export function Minimap(props: MapProps & { onPick: (x: number, y: number) => vo
  */
 export function BigMap(
   props: MapProps & {
-    /** 덮개 칸 크기와 위에 비울 머리 조각 띠(px). */
-    room: { w: number; h: number; top: number }
+    /** 덮개 칸 크기와 위 · 아래에 비울 머리 조각 띠 · 발치 조작(px). */
+    room: { w: number; h: number; top: number; bottom: number }
     onPick: (x: number, y: number, hit: MapHit) => void
     onClose: () => void
   },
@@ -344,7 +344,7 @@ export function BigMap(
     <div
       className="capa-space3d-map"
       data-testid="capa-space3d-map"
-      style={{ paddingTop: `${Math.max(0, room.top)}px` }}
+      style={{ paddingTop: `${Math.max(0, room.top)}px`, paddingBottom: `${Math.max(0, room.bottom)}px` }}
       onPointerDown={(event) => {
         event.stopPropagation()
         if (event.target === event.currentTarget && event.button === 0) onClose()

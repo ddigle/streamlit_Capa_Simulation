@@ -1,6 +1,7 @@
 /* 3D 보기 칸 — 도면 섬 자리에 같은 폭으로 선다. 높이는 창 높이에 맞추고 420px 아래로 줄지 않는다.
-   머리 조각(층 이름 · 보는 법 · 「지도」 · 풍선 · 「배치 편집」 켜기)은 칸 안 왼쪽 위, 작은 지도는 오른쪽 아래, 데이터 창은 설비 위에 뜬다.
-   겹침 차례: 데이터 창(2) < 작은 지도 · 큰 지도 덮개(3) < 머리 조각(4) < 층 옮김 덮개(5) — 조작은 데이터 창에 덮이지 않고, 큰 지도를 연 채
+   머리 조각(층 이름 · 보는 법 · 「지도」 · 풍선 · 「배치 편집」 켜기)은 칸 안 왼쪽 위, 작은 지도는 오른쪽 아래, 발치 조작은
+   왼쪽 아래, 데이터 창은 설비 위에 뜬다.
+   겹침 차례: 데이터 창(2) < 작은 지도 · 큰 지도 덮개(3) < 머리 조각 · 발치 조작(4) < 층 옮김 덮개(5) — 조작은 데이터 창에 덮이지 않고, 큰 지도를 연 채
    머리 조각 「지도」 로 닫을 수 있으며, 층을 옮길 때는 덮개가 모두 덮는다. 색은 토큰 변수만 쓴다(UI-ACC-01) — 그림 안 색은 그리는
    쪽(renderer)이 테마로 고른다. */
 .capa-space3d {
@@ -93,6 +94,42 @@
 .capa-space3d-floor {
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* 발치 조작 — 칸 왼쪽 아래에 줄마다 한 상자로 쌓는다(없는 줄은 서지 않음). 폭 상한은 640 칸에서도 오른쪽 아래 작은 지도에 닿지 않는 값. */
+.capa-space3d-foot {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(410px, calc(100% - 16px));
+  pointer-events: none;
+}
+
+/* 상자 사이 빈 틈의 누름은 뒤(그림 · 큰 지도 덮개)로 보낸다. */
+.capa-space3d-foot > * {
+  pointer-events: auto;
+}
+
+.capa-space3d-foot-row:empty {
+  display: none;
+}
+
+.capa-space3d-foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--capa-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--capa-surface) 90%, transparent);
 }
 
 /* 두 지도 캔버스는 content-box — 내용 칸이 style 크기 = 그림 버퍼(꽉 채운 도면)와 같고 테두리는 바깥에 붙는다(누름 셈 mapToFloor 와 같은 칸). */
