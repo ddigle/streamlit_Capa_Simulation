@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태(자세 po · se 포함)를 거르고, 내 presence 를 지어 바뀐 칸만 보내고, 말 · 감정을 내며, 이어질 때마다 앉아 있던 자리를 다시 보고 기능 이름표를 읽어 바깥 틀 · 허브와 판이 다르면 한 번 알린다.
+// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태(자세 po · se 포함)를 거르고, 내 presence 를 지어 바뀐 칸만 보내고, 말 · 감정을 내고(막은 사람의 말은 거름), 1:1 로 온 말을 넘기며, 이어질 때마다 앉아 있던 자리를 다시 보고 기능 이름표를 읽어 바깥 틀 · 허브와 판이 다르면 한 번 알린다.
 import { clamp, bridgeCall, SAY_TOKENS, SAY_REFILL, MAIL_SLOTS, PRES_MAX, NAME_MAX, SAY_MAX, SEND_GAP } from './base.js';
 import { BRIDGE, NET, S, SC, UI, store } from './state.js';
 import { sceneLabelOf } from './scenes.js';
@@ -6,6 +6,7 @@ import { onHidden } from './draw.js';
 import { unstick } from './input.js';
 import { EMOTES } from './art/objects.js';
 import { checkSeat } from './feats/sit.js';
+import { dmPeople, dmLinked, fitHub, isBlocked, knowPeople, onMail } from './feats/dm.js';
 import { cleanText } from './rules/text.js';
 import { validLook } from './rules/look.js';
 import { FN, decFarm } from './rules/farm.js';
@@ -85,12 +86,15 @@ function onPeers(ch) {
     NET.peers.delete(p.peer);
   }
   const seen = [...(Array.isArray(ch.joined) ? ch.joined : []), ...(Array.isArray(ch.updated) ? ch.updated : [])];
+  knowPeople(seen);
   for (const p of seen) {
     if (!p || typeof p !== 'object' || typeof p.peer !== 'string' || p.peer === NET.myPeer || p.isMe) continue;
     let e = NET.peers.get(p.peer);
-    if (!e) { e = { peer: p.peer, rx: 0, ry: 0, p: null, farm: null, house: null, emo: null, bubble: null, act: null, tok: SAY_TOKENS, tokT: performance.now() }; NET.peers.set(p.peer, e); }
+    if (!e) { e = { peer: p.peer, rx: 0, ry: 0, p: null, farm: null, house: null, emo: null, mail: 0, bubble: null, act: null, cp: [], tok: SAY_TOKENS, tokT: performance.now() }; NET.peers.set(p.peer, e); }
     e.by = typeof p.by === 'string' && p.by ? p.by : null; e.key = e.by || 'peer:' + p.peer;
     e.name = cleanText(p.name, NAME_MAX).trim();
+    // 허브가 찍은 그 사람 화면의 기능 이름표 — 옛 판 손님에게는 없다
+    e.cp = Array.isArray(p.cp) ? p.cp.filter((c) => typeof c === 'string') : [];
     e.sid = Number.isInteger(p.sid) && p.sid >= 0 && p.sid < MAIL_SLOTS ? p.sid : -1;
     followOwner(e);
     const pr = sanitizePres(p.presence);
@@ -115,7 +119,7 @@ function onPeers(ch) {
       if (S.scene === SC.h && S.owner === e.key) { S.houseSolid = houseSolid(e.house || { items: [] }); unstick(); }
     }
   }
-  checkSeat();
+  checkSeat(); dmPeople();
   UI.people();
 }
 // 들은 말은 2분 뒤 잊되, 남아 있는 이웃의 지금 상태가 아직 그 말을 싣고 있으면 잊지 않는다
@@ -153,20 +157,23 @@ function readFeatures() {
 function onConnection(v) {
   NET.connected = !!v;
   // 다시 붙으면 다 보낸다 — 끊긴 동안 방이 내 상태를 잊었다. 앉아 있던 자리에 그사이 누가 앉았으면 일어선 상태로 보낸다(통로는 사람들을 먼저 준다)
-  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); checkSeat(true); netTick(); }
+  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); checkSeat(true); netTick(); dmLinked(); }
   UI.net();
 }
 export function netInit() {
-  const r = BRIDGE.room;
-  for (const off of [bridgeCall(() => r.onConnection(onConnection), null), bridgeCall(() => r.onPeers(onPeers), null), bridgeCall(() => BRIDGE.onHidden(onHidden), null)]) if (typeof off === 'function') NET.unsub.push(off);
+  // 막은 목록 · 받지 않기를 먼저 건넨다 — 이 뒤의 들어가기(join)부터 실린다. 1:1 로 온 말은 사람들을 받은 뒤에 듣는다
+  const r = BRIDGE.room; fitHub();
+  for (const off of [bridgeCall(() => r.onConnection(onConnection), null), bridgeCall(() => r.onPeers(onPeers), null), bridgeCall(() => r.onMessage(onMail), null), bridgeCall(() => BRIDGE.onHidden(onHidden), null)]) if (typeof off === 'function') NET.unsub.push(off);
 }
 export function netClose() { for (const off of NET.unsub.splice(0)) bridgeCall(off); }
 export const nameOf = (e) => e.name || '이웃';
 export const myName = () => S.name || '나';
+// 막은 사람의 말은 말풍선 · 대화창 · 게시판 어디에도 보이지 않는다
 function heardSay(e, m) {
+  if (isBlocked(e)) return;
   e.bubble = { m, until: performance.now() + Math.min(9000, 3500 + m.length * 120) };
   const where = e.p && e.p.sc !== S.sceneKey ? sceneLabelOf(e.p.sc) : '';
-  UI.log(nameOf(e), m, where, true);
+  UI.log(nameOf(e), m, where, true, e.by);
 }
 // 새 말은 허브와 같은 통(셋, 0.7초마다 하나) — 넘치면 보내지 않는다(허브가 버린 말이 내 화면에만 남지 않게)
 export function say(m) {

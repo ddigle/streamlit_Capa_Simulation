@@ -308,6 +308,7 @@ export const CSS_VARS = Object.freeze({
   leaf: PAL.leaf,
   red: PAL.tomato,
   sky: PAL.sky,
+  'c-badge': PAL.red05,
   'c-black': PAL.black,
   'c-blackA20': PAL.blackA20,
   'c-blackA25': PAL.blackA25,

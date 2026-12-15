@@ -127,6 +127,7 @@ function iconCanvas(kind) {
   else if (kind === 'what') { P(5, 3, 6, 2, PAL.teal02); P(10, 4, 2, 4, PAL.teal02); P(7, 8, 3, 2, PAL.teal02); P(7, 12, 3, 3, PAL.teal02); P(4, 4, 2, 2, PAL.teal02); }
   else if (kind === 'wave') { P(5, 6, 7, 7, PAL.hand); P(5, 2, 2, 6, PAL.hand); P(7, 1, 2, 6, PAL.hand); P(9, 2, 2, 5, PAL.hand); P(11, 4, 2, 4, PAL.hand); P(2, 7, 3, 2, PAL.hand); P(13, 1, 1, 3, PAL.gold); P(14, 5, 2, 1, PAL.gold); }
   else if (kind === 'zzz') { P(3, 9, 6, 1, PAL.blue14); P(7, 10, 1, 1, PAL.blue14); P(6, 11, 1, 1, PAL.blue14); P(5, 12, 1, 1, PAL.blue14); P(4, 13, 1, 1, PAL.blue14); P(3, 14, 6, 1, PAL.blue14); P(9, 3, 5, 1, PAL.blue16); P(12, 4, 1, 1, PAL.blue16); P(11, 5, 1, 1, PAL.blue16); P(10, 6, 1, 1, PAL.blue16); P(9, 7, 5, 1, PAL.blue16); }
+  else if (kind === 'mail') { P(3, 3, 12, 8, PAL.cream04); P(3, 10, 12, 1, PAL.tan18); for (let i = 0; i < 4; i++) { P(3 + i, 3 + i, 2, 1, PAL.brown36); P(13 - i, 3 + i, 2, 1, PAL.brown36); } P(8, 6, 2, 2, PAL.tomato); }
   return outline(c);
 }
 export const EMOTES = [{ k: 'wave', n: '손 흔들기' }, { k: 'heart', n: '좋아요' }, { k: 'note', n: '흥얼흥얼' }, { k: 'wow', n: '놀람' }, { k: 'what', n: '궁금' }];
@@ -137,5 +138,5 @@ export function buildArt() {
   ART.soil = [soilCanvas(false), soilCanvas(true)];
   for (let ci = 0; ci < 3; ci++) { ART.crop[ci] = []; for (let s = 0; s <= [3, 4, 5][ci]; s++) ART.crop[ci][s] = cropCanvas(ci, s); }
   ['hand', 'hoe', 'can', 'seed0', 'seed1', 'seed2'].forEach((k) => (ART.icon[k] = iconCanvas(k)));
-  [...EMOTES.map((e) => e.k), 'zzz'].forEach((k) => (ART.emo[k] = iconCanvas(k)));
+  [...EMOTES.map((e) => e.k), 'zzz', 'mail'].forEach((k) => (ART.emo[k] = iconCanvas(k)));
 }

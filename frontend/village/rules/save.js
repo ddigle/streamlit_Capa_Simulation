@@ -3,6 +3,7 @@ import { dayNow } from '../base.js';
 import { validLook, randomLook } from './look.js';
 import { FN, encFarm, decFarm, defaultFarm } from './farm.js';
 import { FLOORS, WALLS, FURN, FURN_BY, settleItems, defaultHouse } from './house.js';
+import { fixBlocked } from './dm.js';
 
 // 저장은 사람마다 열쇠 하나(v2). 옛 판(12-14 · F0) 게임은 v1 열쇠를 쓴다 — 옛 fixSave 는 v 가 1 이 아니면 기본 판으로 덮으니 v1 열쇠에는
 // 쓰지도 지우지도 않고, 처음 열 때 v2 가 없거나 못 읽으면 한 번 읽어 옮기기만 한다(openSave)
@@ -21,7 +22,8 @@ function defaultSave() {
     house: Object.assign({ z: 0 }, defaultHouse()), farm: Object.assign({ z: 0 }, defaultFarm(), { deco: {} }), blk: [], off: {}, win: {}, gs: {} };
 }
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
-// 뒤 단계 칸(이 판은 쓰지 않음) — 꼴만 보고, 맞으면 그대로 두고 없거나 틀리면 기본값(뒤 판이 쓴 값을 이 판이 지우지 않게)
+// 뒤 단계 칸(이 판은 쓰지 않음) — 꼴만 보고, 맞으면 그대로 두고 없거나 틀리면 기본값(뒤 판이 쓴 값을 이 판이 지우지 않게). 받지 않기 off 도 꼴만 본다 —
+// dm 이 참일 때만 1:1 을 받지 않고, 놀이 칸(play)은 그대로 둔다. 막은 아이디 blk 는 하나씩 다시 맞춘다(fixBlocked)
 const objOr = (o) => (isObj(o) ? o : {});
 const listOr = (o) => (Array.isArray(o) ? o : []);
 const textOr = (o) => (typeof o === 'string' ? o : '');
@@ -42,7 +44,7 @@ export function fixSave(s) {
   out.house = Object.assign({ z: stageOr(h.z) }, fixHouse(s.house, out.inv, v === 2) || defaultHouse());
   const ft = s.farm && Array.isArray(s.farm.t) && decFarm(encFarmSafe(s.farm.t));
   out.farm = Object.assign({ z: stageOr(f.z) }, ft ? { day: Math.min(num(s.farm.day, dayNow()), dayNow()), t: ft } : defaultFarm(), { deco: objOr(f.deco) });
-  out.blk = listOr(later.blk); out.off = objOr(later.off); out.win = objOr(later.win); out.gs = objOr(later.gs);
+  out.blk = fixBlocked(later.blk); out.off = objOr(later.off); out.win = objOr(later.win); out.gs = objOr(later.gs);
   // __proto__ 는 옮겨 적으면 물건 뿌리를 바꾸므로 뺀다
   if (v === 2) for (const k of Object.keys(s)) if (!KNOWN.has(k) && k !== '__proto__') out[k] = s[k];
   return out;

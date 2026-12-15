@@ -12,7 +12,7 @@
   <h1>텃밭마을</h1>
   <span class="grow"></span>
   <span class="net" id="net"><b></b><span id="netTxt">연결 중</span></span>
-  <button class="btn ghost" id="bPeople" aria-pressed="false">사람들 <span id="nPeople">1</span></button>
+  <button class="btn ghost" id="bPeople" aria-pressed="false">사람들 <span id="nPeople">1</span><span class="cnt" id="nDm" hidden><span class="sr"> 안 읽은 1:1 </span><span id="nDmNum">0</span></span></button>
   <button class="btn ghost" id="bMe">내 모습</button>
   <button class="btn ghost" id="bRename">아이디 바꾸기</button>
   <button class="btn ghost" id="bHelp">도움말</button>
@@ -33,9 +33,17 @@
     </div>
   </section>
   <aside class="side panel" id="side" hidden>
+    <div class="top" id="dmTop" hidden><button class="btn ghost" id="bDmTake" type="button">1:1 받기: 켬</button></div>
+    <div class="talkhead" id="talkHead" hidden><button class="btn ghost" id="bTalkBack" type="button">◀ 사람들</button><h2 id="talkName"></h2><button class="btn ghost" id="bTalkShut" type="button">막기</button><button class="btn ghost" id="bTalkEnd" type="button">닫기</button></div>
+    <div class="chips" id="talkChips" role="group" aria-label="열린 1:1 대화" hidden></div>
     <section id="peoplePane">
       <h2>지금 마을에 있는 사람</h2>
       <div class="who" id="whoList"></div>
+      <div id="shutPane" hidden><h3>막은 사람</h3><div class="who" id="shutList"></div></div>
+    </section>
+    <section class="talk" id="talkPane" aria-labelledby="talkName" hidden>
+      <div class="lines" id="talkLog" role="log" aria-live="off" tabindex="0"></div>
+      <form id="talkForm" autocomplete="off"><label id="talkTo" for="talkIn"></label><div class="say"><input id="talkIn" maxlength="80" placeholder="1:1 로 말하기"><button class="btn" id="bTalkSend" type="submit">보내기</button></div></form>
     </section>
   </aside>
   <div class="bottom">

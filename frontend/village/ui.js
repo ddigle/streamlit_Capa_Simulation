@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창 · 사람들 판 · 사람 카드 · 도구 띠 · 창(가게 · 출하 상자 · 게시판 · 내 모습 · 도움말)을 맡는다.
+// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창(1:1 줄 포함) · 사람들 판 · 사람 카드 · 도구 띠 · 창(가게 · 출하 상자 · 게시판 · 내 모습 · 도움말)을 맡는다.
 import { PAL } from './palette.js';
 import { $, clamp, dayNow, clockText, weatherOf, WEATHER_KO, dayLabel, bridgeCall, SAY_MAX } from './base.js';
 import { ART, BRIDGE, NET, S, TOOLS, cv, V, UI, store } from './state.js';
@@ -10,6 +10,7 @@ import { charSprite } from './art/people.js';
 import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
+import { dmInit, dmOn, dmAway, hearsDm, isBlocked, talkTo, block, unblock, paint as dmPaint } from './feats/dm.js';
 import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
@@ -18,7 +19,7 @@ import { FURN } from './rules/house.js';
 
 // ---- 화면 둘레: 머리 띠 · 알림 · 대화 · 도구 · 창 ------------------------------------
 export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-function btn(text, cls, on) { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; if (on) b.onclick = on; return b; }
+export function btn(text, cls, on) { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; if (on) b.onclick = on; return b; }
 // 도트 그림을 DOM 에 붙일 때는 새 캔버스에 옮겨 그리고 정수 배로 키운다.
 export function thumb(spr, box) {
   const c = document.createElement('canvas'); c.width = spr.width; c.height = spr.height; c.getContext('2d').drawImage(spr, 0, 0);
@@ -33,12 +34,18 @@ UI.toast = (m) => {
   setTimeout(() => t.remove(), 2800);
 };
 function addLog(p) { const L = $('#log'); L.append(p); while (L.children.length > 40) L.firstChild.remove(); L.scrollTop = L.scrollHeight; }
+// 말한 사람이 있는 줄에는 그 사람 열쇠 · 아이디를 달아 둔다 — 막으면 그 줄을 찾아 걷는다
+function sayLine(name, m, by) { const p = el('p'); p.append(el('b', null, name), document.createTextNode(m)); if (by) { p.dataset.by = by; p.dataset.name = name; } return p; }
 // 화면 읽기 프로그램에는 남의 말을 읽어 준다(내 말은 대화창에만)
-UI.log = (name, m, where, announce) => {
-  const p = el('p'); p.append(el('b', null, name), document.createTextNode(m)); if (where) p.append(el('i', null, where)); addLog(p);
-  S.talk.push({ name, m, t: Date.now() }); if (S.talk.length > 12) S.talk.shift();
+UI.log = (name, m, where, announce, by) => {
+  const p = sayLine(name, m, by); if (where) p.append(el('i', null, where)); addLog(p);
+  S.talk.push({ name, m, t: Date.now(), by: by || null }); if (S.talk.length > 12) S.talk.shift();
   if (announce) $('#sayLive').textContent = name + ': ' + m;
 };
+// 1:1 로 온 말 — 앞에 「1:1」 표를 단다. 게시판 「최근 이야기」(S.talk)에는 넣지 않는다
+UI.dmLog = (name, m, by) => { const p = sayLine(name, m, by); p.classList.add('dm'); p.prepend(el('span', 'tag', '1:1')); addLog(p); };
+// 막은 사람의 줄을 걷는다 — his(사람 열쇠, 아이디) 가 참인 줄
+UI.hush = (his) => { for (const p of document.querySelectorAll('#log p[data-by]')) if (his(p.dataset.by, p.dataset.name)) p.remove(); };
 UI.sys = (m) => { addLog(el('p', 'sys', m)); $('#sayLive').textContent = m; };
 // 연결 표지는 부모 화면의 표지 값(status)을 작게 옮긴다
 // 낱말은 부모 화면 가운데 판과 같다(한 상태 한 글)
@@ -53,8 +60,8 @@ UI.net = () => {
 UI.people = () => { S.peopleDirty = true; };
 function realPeers() { return [...NET.peers.values()].filter((e) => e.p); }
 function peopleSig() {
-  const r = realPeers().map((e) => e.peer + '|' + nameOf(e) + '|' + e.p.sc + '|' + e.sid + (e.farm ? 1 : 0)).join('#');
-  return r + '#' + S.sceneKey + '#' + myName() + '#' + S.sidNum;
+  const r = realPeers().map((e) => e.peer + '|' + nameOf(e) + '|' + e.p.sc + '|' + e.sid + (e.farm ? 1 : 0) + (hearsDm(e) ? 1 : 0) + (isBlocked(e) ? 1 : 0)).join('#');
+  return r + '#' + dmOn() + '#' + S.sceneKey + '#' + myName() + '#' + S.sidNum;
 }
 UI.peopleTick = () => {
   if (!S.peopleDirty) return; S.peopleDirty = false;
@@ -77,14 +84,15 @@ function renderWho() {
   for (const e of realPeers()) {
     const b = btn('고르기', '', () => (CARD.at === 'side' && CARD.k === e.peer ? UI.cardClose(true) : UI.card(e.peer, 'side', b)));
     b.dataset.cardFor = e.peer; b.setAttribute('aria-controls', 'pmenu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', nameOf(e) + ' 고르기');
-    whoRow(L, lookShirt(e.p.lk), nameOf(e), sceneLabelOf(e.p.sc), b);
+    whoRow(L, lookShirt(e.p.lk), nameOf(e), sceneLabelOf(e.p.sc) + (dmOn() && isBlocked(e) ? ' · 막은 사람' : ''), b);
   }
   if (focusRow) ((focusRow === 'me' ? L.querySelector('button') : pickBtn(focusRow)) || cv).focus({ preventScroll: true });
   if (!side) return;
   const at = pickBtn(CARD.k);
   if (!at) { UI.cardClose(); if (focusAct) cv.focus({ preventScroll: true }); return; }
   fillCard(CARD.k); at.after(c); markPicked();
-  const f = focusAct && [...c.querySelectorAll('button')].find((x) => x.dataset.act === focusAct); if (f) f.focus({ preventScroll: true });
+  // 그사이 꺼진 단추(말 걸기)는 초점을 받지 못한다 — 그 줄의 「고르기」 로
+  const f = focusAct && [...c.querySelectorAll('button')].find((x) => x.dataset.act === focusAct); if (focusAct) (f && !f.disabled ? f : at).focus({ preventScroll: true });
 }
 UI.hotbar = () => {
   const hb = $('#hotbar'); hb.textContent = '';
@@ -108,13 +116,14 @@ UI.hud = () => {
   $('#hCoin').textContent = S.save.coins.toLocaleString('ko-KR') + '원';
 };
 UI.where = () => { const visit = S.owner && S.owner !== S.sid; $('#hWhere').textContent = sceneLabelOf(S.sceneKey) + (visit ? ' · 구경 중' : ''); };
-// 사람들 판 열고 닫기
-export function toggleSide() {
-  const side = $('#side'), open = side.hidden; side.hidden = !open;
-  if (!open && CARD.at === 'side') UI.cardClose();
+// 사람들 판 열고 닫기 — 닫으면 보던 1:1 대화도 닫혀, 단추로 다시 열면 사람들 쪽이다
+export function showSide(open) {
+  const side = $('#side'); if (side.hidden === !open) return; side.hidden = !open;
+  if (!open) { if (CARD.at === 'side') UI.cardClose(); dmAway(); }
   $('#bPeople').classList.toggle('on', open); $('#bPeople').setAttribute('aria-pressed', String(open));
-  if (open) { S.peopleSig = ''; S.peopleDirty = true; UI.peopleTick(); renderWho(); }
+  if (open) { S.peopleSig = ''; S.peopleDirty = true; UI.peopleTick(); renderWho(); dmPaint(); }
 }
+export function toggleSide() { showSide($('#side').hidden); }
 
 // ---- 사람 카드(#pmenu) ---------------------------------------------------------------
 // 사람을 누르거나 「사람들」 판 줄에서 고르면 뜨는 카드 하나 — 창(모달)이 아니라 걷기 · 그리기는 그대로 돈다. 자리는 둘이다:
@@ -124,19 +133,24 @@ const CARD = { el: null, k: null, at: null, sc: '', t: 0, w: 0, h: 0, vw: 0, lef
 const cardPeer = (k) => (k === 'me' ? null : NET.peers.get(k) || null);
 const pickBtn = (k) => [...document.querySelectorAll('#whoList [data-card-for]')].find((b) => b.dataset.cardFor === k) || null;
 function markPicked() { for (const b of document.querySelectorAll('#whoList [data-card-for]')) { const on = CARD.at === 'side' && b.dataset.cardFor === CARD.k; b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); } }
-// 단추 [표지, 글, 하는 일] — 이웃: 찾아가기 · 농장 구경 · 집 구경, 나: 바닥 앉기 · 일어서기(감정 띠 끝 「앉기」 단추를 눌러 같은 동작을 한다) · 내 모습
+// 단추 [표지, 글, 하는 일, 끈 까닭] — 이웃: 찾아가기 · 농장 구경 · 집 구경, 1:1 이 되는 허브면 말 걸기 · 막기(풀기)까지, 나: 바닥 앉기 · 일어서기(감정 띠 끝 「앉기」 단추를 눌러 같은 동작을 한다) · 내 모습
 const sitLabel = () => (S.me.po ? '일어서기' : '앉기');
 function cardActs(k) {
   if (k === 'me') return [['sit', sitLabel(), () => $('#bSit').click()], ['look', '내 모습', () => UI.avatar()]];
   const e = cardPeer(k);
-  return [['go', '찾아가기', () => goToPeer(e)], ['farm', '농장 구경', () => visitFarm(e.key, e)], ['house', '집 구경', () => visitHouse(e.key, e)]];
+  const acts = [['go', '찾아가기', () => goToPeer(e)], ['farm', '농장 구경', () => visitFarm(e.key, e)], ['house', '집 구경', () => visitHouse(e.key, e)]];
+  if (dmOn() && e.by && e.name) acts.push(['talk', '말 걸기', () => talkTo(e), hearsDm(e) ? '' : '상대 화면이 옛 판이에요'], isBlocked(e) ? ['free', '풀기', () => unblock(e.name)] : ['block', '막기', () => block(e.by, e.name)]);
+  return acts;
 }
 function fillCard(k) {
   const c = CARD.el, e = cardPeer(k), name = k === 'me' ? myName() : nameOf(e);
   c.textContent = '';
   const head = el('p', 'pn', k === 'me' ? name + ' · 나' : name); head.append(el('span', 'at', sceneLabelOf(k === 'me' ? S.sceneKey : e.p.sc)));
   const acts = el('div', 'acts');
-  for (const [a, label, run] of cardActs(k)) { const b = btn(label, '', () => { UI.cardClose(); cv.focus({ preventScroll: true }); run(); }); b.dataset.act = a; acts.append(b); }
+  for (const [a, label, run, why] of cardActs(k)) {
+    const b = btn(label, '', () => { UI.cardClose(); cv.focus({ preventScroll: true }); run(); }); b.dataset.act = a; acts.append(b);
+    if (why) { const w = el('span', 'why', why); w.id = 'cardWhy'; b.disabled = true; b.setAttribute('aria-describedby', w.id); acts.append(w); }
+  }
   c.append(head, acts); c.setAttribute('aria-label', name + ' 사람 카드');
 }
 UI.cardOpen = () => CARD.k !== null;
@@ -294,6 +308,7 @@ UI.help = () => UI.open('도움말', (card) => {
   for (const s of ['마을에 들어온 사람끼리 위치 · 말 · 감정 표현이 바로 오가요. 우편함이나 사람 카드(사람을 누르거나 「사람들」 판에서 고르기)로 이웃을 찾아가고 농장과 집을 구경할 수 있어요.',
     store.ok ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈은 이 브라우저에만 남아요.' : '말은 어디에도 남지 않아요. 이 브라우저에서는 농장 · 집 · 돈도 저장이 안 돼서 화면을 닫으면 처음부터 다시 시작해요.'])
     card.append(el('p', null, s));
+  if (dmOn()) card.append(el('p', null, '사람 카드의 「말 걸기」 로 둘이서만 말할 수 있어요(1:1). 「막기」 를 누른 사람의 1:1 과 말은 보이지 않아요.'));
   card.append(el('h3', null, '하루'));
   card.append(el('p', null, '하루는 실제 5분이에요(06:00 ~ 02:00). 물 준 날이나 비 온 날 지나면 작물이 한 단계 자라요. 모든 사람이 같은 시계 · 같은 날씨를 봐요.'));
 });
@@ -323,6 +338,7 @@ UI.init = () => {
     if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229) return; sendSay();
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
+  dmInit();
   UI.hotbar(); UI.emotes(); UI.net(); UI.hud();
 };
 function sendSay() {

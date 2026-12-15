@@ -1,0 +1,437 @@
+# Purpose: 텃밭마을 1:1 대화 규칙(줄 상태 · 알림 · 막은 목록 · 허브 맞춤 줄)과 통로 이음을 본다.
+
+"""게임 문서의 1:1 규칙(`frontend/village/rules/dm.js` — DOM · 다리 0, 시계는 인자)을 node 에서
+그대로 들여 기대값과 견준다. 기대값은 계획(1:1 — 대화 여덟 · 40줄 · 6초 무답 · 20초 알림 · 10분
+읽기만 · 15초 이어 붙임 · 막은 아이디 50개)을 손으로 적은 것이다.
+
+- **줄 상태**: 보내는 중 → 닿음 · 까닭 글 넷(그 밖의 까닭은 한 글) · 6초 무답 「전해졌는지
+  몰라요」, 그 뒤 늦게 온 확인이면 고친다.
+- **대화 묶음**: 안 읽은 수 · 알림 사이 · 오래된 대화 걷기(보고 있는 것은 두고) · 떠난 상대.
+- **막은 목록**: 저장 거름 · 아이디를 바꾼 사람 따라가기(놓은 아이디를 가져간 남은 막지 않음).
+- **허브 맞춤 줄**: 받음 확인을 받을 때까지 남고, 설정 통(10개 + 초당 하나)보다 빨리 보내지 않는다.
+
+통로 이음(`net.js` · `feats/dm.js`)은 부모 다리를 흉내 내 본다 — 막은 목록 · 받지 않기가 들어가기
+전 값(prefs)과 처음 이어졌을 때 · 다시 이어졌을 때 · 사람 열쇠가 바뀐 뒤(서버 다시 뜸)에 허브로
+가는지, 막은 사람의 공개 말이 대화창에 오지 않는지, 1:1 을 모르는 허브 · 옛 바깥 틀이면 아무것도
+보내지 않는지. 화면(대화 쪽 · 수 · 알림 · 막기 단추)은 저장소 밖 하네스 · E2E(`dm.py` ·
+`dm_mix.py`)가 본다.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from js_runner import run_js_json
+
+from capa_simulation.api import community_relay as relay
+from capa_simulation.api.community_rules import NAME_MAX
+
+GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
+
+_PRELUDE = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const run = (main) => main().then(
+  (out) => process.stdout.write(JSON.stringify(out)),
+  (e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); },
+);
+"""
+
+_RULES = (
+    _PRELUDE
+    + r"""
+run(async () => {
+  const D = await import(input.urls.rules);
+  const out = { limits: {
+    TALKS: D.TALKS, LINES: D.LINES, WAIT_MS: D.WAIT_MS, TOAST_GAP: D.TOAST_GAP,
+    MARK_MS: D.MARK_MS, KEEP_MS: D.KEEP_MS, BACK_MS: D.BACK_MS, BLOCK_MAX: D.BLOCK_MAX,
+    SET_TOKENS: D.SET_TOKENS, SET_REFILL: D.SET_REFILL,
+  } };
+  const notes = (t) => t.lines.map((l) => D.lineNote(l));
+
+  // 줄 상태
+  {
+    const b = D.newBook(), t = D.talkWith(b, 'by-1', '감자', 0);
+    const steps = [];
+    D.addSent(t, 7, '하나', 1000); steps.push(notes(t));
+    steps.push([D.waitLines(b, 6999), ...notes(t)]);
+    steps.push([D.waitLines(b, 7000), ...notes(t)]);
+    steps.push([D.waitLines(b, 9000), ...notes(t)]);
+    D.ackLine(b, 7, true); steps.push(notes(t));
+    D.addSent(t, 8, '두울', 9000); D.ackLine(b, 8, true); steps.push(notes(t));
+    steps.push([D.waitLines(b, 99000), D.ackLine(b, 12345, true)]);
+    out.states = steps;
+    out.reasons = Object.fromEntries(input.codes.map((code, k) => {
+      const l = D.addSent(t, 100 + k, 'x', 0); D.ackLine(b, 100 + k, false, code);
+      return [String(code), D.lineNote(l)];
+    }));
+    D.addSent(t, 200, 'x', 0); D.ackLine(b, 200, false, 'gone'); D.ackLine(b, 200, true);
+    out.fixed = D.lineNote(t.lines[t.lines.length - 1]);
+  }
+
+  // 받은 말 · 수 · 알림 사이
+  {
+    const b = D.newBook(), got = [];
+    const hear = (by, at, here = true) => {
+      const r = D.addHeard(b, by, by, 'm' + at, at, here);
+      got.push([r.toast, r.talk.unread, D.unreadOf(b)]); return r.talk;
+    };
+    const t = hear('a', 0); hear('a', 19999); hear('b', 19999); hear('a', 20000);
+    D.readTalk(b, t.id); got.push(['open', t.unread, D.unreadOf(b)]);
+    hear('a', 90000); hear('a', 90001, false);
+    out.heard = got;
+    for (let k = 0; k < 60; k++) D.addHeard(b, 'b', 'b', 'n' + k, 100000 + k, true);
+    const n = D.talkBy(b, 'b');
+    out.lines = [n.lines.length, n.lines[0].m, n.lines[39].m, n.unread];
+  }
+
+  // 대화 여덟 — 보고 있는 것은 두고 가장 오래된 것을 걷는다
+  {
+    const b = D.newBook();
+    for (let k = 1; k <= 8; k++) D.addHeard(b, 'p' + k, 'p' + k, 'm', k, true);
+    D.readTalk(b, D.talkBy(b, 'p1').id); D.addHeard(b, 'p2', 'p2', '또', 50, true);
+    D.addHeard(b, 'p9', 'p9', 'm', 60, true);
+    out.eight = b.talks.map((t) => t.by);
+    // 줄도 쓰던 글도 없이 연 대화는 다른 대화로 옮기면 걷힌다
+    const e = D.newBook(), one = D.talkWith(e, 'x', '가', 0); D.readTalk(e, one.id);
+    const two = D.talkWith(e, 'y', '나', 1); two.draft = '쓰던 글'; D.readTalk(e, two.id);
+    D.readTalk(e, 0); out.empty = e.talks.map((t) => [t.by, e.open]);
+  }
+
+  // 떠난 상대 — 15초 안 같은 아이디면 새 사람 열쇠로 잇고, 10분 뒤 걷는다
+  {
+    const seen = (people, at, b) => {
+      D.seeTalks(b, people, at); const t = b.talks[0];
+      return t ? [t.by, t.name, t.gone] : null;
+    };
+    const make = () => {
+      const b = D.newBook(); D.addHeard(b, 'old', '감자', 'm', 0, true); return b;
+    };
+    const b = make(), late = make(), other = make(), here = { by: 'old', name: '감자' };
+    out.gone = {
+      stays: seen([here], 10, b), renamed: seen([{ by: 'old', name: '왕감자' }], 20, b),
+      left: seen([], 100, b), held: seen([], 200, b),
+      back: seen([{ by: 'new', name: '왕감자' }], 15100, b),
+      late: [seen([], 100, late), seen([{ by: 'new', name: '감자' }], 15101, late)],
+      other: [seen([], 100, other), seen([{ by: 'new', name: '옥수수' }], 200, other)],
+    };
+    out.keep = [600100, 600101].flatMap((at) => [D.dropGone(late, at), late.talks.length]);
+    const open = make(); D.readTalk(open, open.talks[0].id); D.seeTalks(open, [], 0);
+    out.keep_open = [D.dropGone(open, 9e9), open.talks.length];
+    // 이미 새 열쇠로 온 대화가 있으면 두 대화를 한 사람에게 묶지 않는다
+    const two = make(); D.addHeard(two, 'new', '감자', 'm2', 5, true);
+    D.seeTalks(two, [{ by: 'new', name: '감자' }], 10);
+    out.twice = two.talks.map((t) => [t.by, t.gone]);
+  }
+
+  // 막은 목록
+  out.fix = input.fix.map((raw) => D.fixBlocked(raw));
+  {
+    const known = new Map(), keep = () => [...known.entries()];
+    const follow = (list, people) => [D.followBlocked(list, known, people), keep()];
+    out.follow = [
+      follow(['감자', 'Corn'], [
+        { by: '1', name: '감자' }, { by: '2', name: 'corn' }, { by: '3', name: '무' },
+      ]),
+      // 감자가 당근이 되고, 같은 때 다른 사람이 놓인 감자를 가져간다 — 남은 막지 않는다
+      follow(['감자', 'Corn'], [{ by: '4', name: '감자' }, { by: '1', name: '당근' }]),
+      follow(['당근', 'Corn'], [{ by: '1', name: '당근' }]),
+    ];
+    D.forgetFreed(known, ['당근']); out.freed = keep();
+  }
+
+  // 허브 맞춤 줄
+  {
+    const d = D.newDesk(), sent = []; let i = 0;
+    const pump = (at) => {
+      const now = [];
+      for (let j; (j = D.nextJob(d, at));) { D.sentJob(d, j, ++i, at); now.push(j.key); }
+      sent.push(now.length); return now;
+    };
+    for (let k = 0; k < 13; k++) D.putJob(d, 'n' + k, 'blk', null, { n: 'n' + k, on: true });
+    pump(100000); pump(100500); pump(101100); pump(102200);
+    D.putJob(d, 'now', 'blk', null, { n: 'now', on: true }, true);
+    const first = pump(103300);
+    out.paced = { sent, first };
+    // 받음 확인 · 너무 빠름 · 막자마자 풀기 · 6초 무답 · 다시 이어짐
+    const q = D.newDesk(), log = [];
+    const step = (at) => {
+      const j = D.nextJob(q, at); if (j) D.sentJob(q, j, ++i, at);
+      log.push(j ? [j.key, j.b.on] : null); return j;
+    };
+    D.putJob(q, 'a', 'blk', null, { on: true }); D.putJob(q, 'a', 'blk', null, { on: false });
+    const a = step(1000); log.push(D.ackJob(q, a.i, false, 'rate', 1100)); step(1200); step(2200);
+    D.ackJob(q, i, true, undefined, 2300); step(9000);
+    log.push(D.ackJob(q, 999, true, undefined, 9000));
+    D.putJob(q, 'b', 'set', null, { on: null }); step(9000); step(14999); step(15000);
+    D.againJobs(q); step(15001); D.ackJob(q, i, false, 'off', 15002); step(99999);
+    out.desk = log;
+  }
+  return out;
+});
+"""
+)
+
+_WIRE = (
+    _PRELUDE
+    + r"""
+run(async () => {
+  const { ART, S, SC, NET, UI, holdStage } = await import(input.urls.state);
+  const Scenes = await import(input.urls.scenes);
+  const Net = await import(input.urls.net);
+  const Dm = await import(input.urls.dm);
+  const quiet = ['sit', 'net', 'people', 'where', 'sys', 'hush', 'deco', 'hud', 'hotbar', 'toast'];
+  for (const k of quiet) UI[k] = () => {};
+  let logged = []; UI.log = (name, m) => logged.push(name + ': ' + m);
+  ART.tree = [null, null, null]; SC.v = Scenes.buildVillage(); S.scene = SC.v; S.sceneKey = 'v';
+  const start = ({ features, old, save }) => {
+    const B = { sent: [], prefs: [], order: [], i: 0, code: null };
+    Object.assign(S, { save: { look: '00000', ...save }, dirty: false });
+    for (const f of NET.unsub.splice(0)) f();
+    NET.peers.clear(); NET.connected = false;
+    const room = {
+      presence: () => {}, onPeers: (f) => { B.peers = f; },
+      onConnection: (f) => { B.conn = f; B.order.push('conn'); },
+    };
+    if (!old) Object.assign(room, {
+      send: (k, to, b) => { B.sent.push([k, to, b]); B.i += 1; return B.i; },
+      onMessage: (f) => { B.mail = f; }, prefs: (p) => { B.prefs.push(p); B.order.push('prefs'); },
+    });
+    const me = { peer: 'p-me', by: 'by-me', name: '나', sid: 1 };
+    const bridge = { me: () => me, room, onHidden: () => {} };
+    if (!old) bridge.features = () => ({ delta: true, play: false, build: null, ...features });
+    holdStage(null, null, null, null, bridge); Net.netInit();
+    return B;
+  };
+  const still = { v: 1, lk: '00000', sc: 'v', x: 1, y: 1, d: 0, m: 0, fa: '', ho: '' };
+  let say = 0;
+  const peer = (by, name, m) => ({ peer: 'p-' + by, by, name, sid: 2, cp: ['delta', 'dm'],
+    presence: { ...still, sy: [{ i: ++say, m, t: Date.now() }] } });
+  const join = (B, ...list) => B.peers({ joined: list, updated: [], left: [] });
+  const leave = (B, ...list) => B.peers({ joined: [], updated: [], left: list });
+  const take = (B) => B.sent.splice(0);
+  const out = {}, dm = { dm: true };
+
+  // 처음 이어짐 — 게임이 서기 전에 들어간 세션이라 다 보낸다. 다시 이어지면 들어가기(prefs)가
+  // 실어 새로 보낼 것이 없다
+  {
+    const B = start({ features: dm, save: { blk: ['감자', '무'], off: { dm: true, play: true } } });
+    out.order = B.order; out.prefs = B.prefs[0]; B.conn(true); out.first = take(B);
+    B.mail([1, 2, 3].map((i) => ({ k: 'ack', i, ok: true })));
+    B.conn(false); B.conn(true); out.again = take(B);
+    // 막은 사람의 공개 말은 처음 보는 사람 열쇠로 와도(서버 다시 뜸) 거른다
+    logged = []; join(B, peer('by-1', '감자', '막힌 말'), peer('by-2', '옥수수', '들리는 말'));
+    leave(B, peer('by-1', '감자')); join(B, peer('by-9', '감자', '또 막힌 말'));
+    out.logged = logged;
+    // 이름을 바꾸면 저장 · prefs · 허브가 새 이름으로 — 옛 이름을 푸는 말은 없다
+    S.dirty = false; join(B, peer('by-9', '왕감자', '바꾼 뒤 말'));
+    out.renamed = { blk: S.save.blk, dirty: S.dirty, sent: take(B), logged: logged.length };
+    out.renamed.prefs = B.prefs.at(-1).blk;
+    // 다른 창이 푼 것 · 받기로 바꾼 것을 불러오면 허브에도 푼다
+    S.save = { look: '00000', blk: ['왕감자'], off: {} }; Dm.dmSaved(); out.loaded = take(B);
+    logged = []; join(B, peer('by-9', '왕감자', '여전히')); out.still = logged;
+  }
+  // 1:1 을 모르는 허브 · 옛 바깥 틀 — 보내지 않고, 막은 사람의 공개 말은 그대로 거른다
+  for (const [why, how] of [['off', { features: { dm: false } }], ['old', { old: true }]]) {
+    const B = start({ ...how, save: { blk: ['무'], off: {} } }); B.conn(true);
+    logged = []; join(B, peer('by-3', '무', '막힌 말'));
+    out[why] = { sent: B.sent, on: Dm.dmOn(), logged };
+  }
+  return out;
+});
+"""
+)
+
+
+def _run(source: str, what: str, files: dict[str, str], **more: Any) -> dict[str, Any]:
+    urls = {name: (GAME_DIR / path).as_uri() for name, path in files.items()}
+    got = run_js_json(source, what=what, stdin=json.dumps({"urls": urls, **more}))
+    assert isinstance(got, dict)
+    return got
+
+
+# 까닭 코드 → 줄 곁 글. 계획의 넷과, 그 밖은 한 글
+REASONS = {
+    "gone": "마을에 없어요",
+    "closed": "지금 1:1 을 받지 않아요",
+    "rate": "너무 빨라요",
+    "old": "상대 화면이 옛 판이에요",
+}
+OTHER = "보내지 못했어요"
+CODES = [*relay.REASONS, "lost", "constructor", None]
+
+MANY = [f"아이디{n}" for n in range(60)]
+FIX: list[tuple[Any, list[str]]] = [
+    (["감자", "무"], ["감자", "무"]),
+    (["감자", "", 3, None, "가" * 12, "가" * 13, ["무"]], ["감자", "가" * 12]),
+    (["Corn", "corn", "CORN", "감자", "감자"], ["Corn", "감자"]),
+    (MANY, MANY[:50]),
+    ("감자", []),
+    (None, []),
+]
+
+
+@pytest.fixture(scope="module")
+def rules() -> dict[str, Any]:
+    return _run(
+        _RULES,
+        "village dm rules",
+        {"rules": "rules/dm.js"},
+        codes=CODES,
+        fix=[raw for raw, _ in FIX],
+    )
+
+
+@pytest.fixture(scope="module")
+def wire() -> dict[str, Any]:
+    files = {"state": "state.js", "scenes": "scenes.js", "net": "net.js", "dm": "feats/dm.js"}
+    return _run(_WIRE, "village dm wire", files)
+
+
+def test_the_limits_follow_the_plan_and_the_hub(rules: dict[str, Any]) -> None:
+    """한도는 계획대로이고, 허브와 나눠 쓰는 값(막은 수 · 설정 통)은 허브 값과 같거나 느리다."""
+    limits = rules["limits"]
+    assert limits["TALKS"] == 8
+    assert limits["LINES"] == 40
+    assert (limits["WAIT_MS"], limits["TOAST_GAP"], limits["MARK_MS"]) == (6_000, 20_000, 10_000)
+    assert (limits["KEEP_MS"], limits["BACK_MS"]) == (600_000, 15_000)
+    assert limits["BLOCK_MAX"] == relay.BLOCK_LIMIT
+    assert limits["SET_TOKENS"] == relay.SETTING_BURST
+    assert limits["SET_REFILL"] >= relay.SETTING_REFILL_SECONDS * 1000
+    assert NAME_MAX == 12
+
+
+def test_a_line_waits_six_seconds_and_a_late_receipt_fixes_it(rules: dict[str, Any]) -> None:
+    assert rules["states"] == [
+        ["보내는 중"],
+        [False, "보내는 중"],
+        [True, "전해졌는지 몰라요"],
+        [False, "전해졌는지 몰라요"],
+        [""],
+        ["", ""],
+        [False, None],
+    ]
+    assert rules["fixed"] == ""
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_every_reason_has_its_words(rules: dict[str, Any], code: str | None) -> None:
+    """허브 · 통로가 주는 까닭마다 글이 있다 — 물건 뿌리 이름이 와도 글로만 읽는다."""
+    key = "null" if code is None else code
+    assert rules["reasons"][key] == REASONS.get(key, OTHER)
+
+
+def test_heard_lines_count_and_tell_once_in_twenty_seconds(rules: dict[str, Any]) -> None:
+    """[알림을 띄우나, 그 대화 안 읽은 수, 모두 더한 수] — 보고 있는 대화는 세지 않지만 화면이
+    숨은 동안 온 것은 센다."""
+    assert rules["heard"] == [
+        [True, 1, 1],
+        [False, 2, 2],
+        [True, 1, 3],
+        [True, 3, 4],
+        ["open", 0, 1],
+        [False, 0, 1],
+        [True, 1, 2],
+    ]
+    assert rules["lines"] == [40, "n20", "n59", 40]
+
+
+def test_eight_talks_keep_the_open_one(rules: dict[str, Any]) -> None:
+    assert rules["eight"] == ["p1", "p2", "p4", "p5", "p6", "p7", "p8", "p9"]
+    assert rules["empty"] == [["y", 0]]
+
+
+def test_a_person_who_left_is_read_only_until_the_same_name_is_back(rules: dict[str, Any]) -> None:
+    """[사람 열쇠, 아이디, 떠난 때]."""
+    assert rules["gone"] == {
+        "stays": ["old", "감자", None],
+        "renamed": ["old", "왕감자", None],
+        "left": ["old", "왕감자", 100],
+        "held": ["old", "왕감자", 100],
+        "back": ["new", "왕감자", None],
+        "late": [["old", "감자", 100], ["old", "감자", 100]],
+        "other": [["old", "감자", 100], ["old", "감자", 100]],
+    }
+    assert rules["keep"] == [False, 1, True, 0]
+    assert rules["keep_open"] == [False, 1]
+    assert rules["twice"] == [["old", 10], ["new", None]]
+
+
+def test_the_stored_block_list_is_checked_name_by_name(rules: dict[str, Any]) -> None:
+    assert rules["fix"] == [want for _, want in FIX]
+
+
+def test_a_blocked_person_is_followed_not_the_name_left_behind(rules: dict[str, Any]) -> None:
+    """[새 목록(안 바뀌면 null), 아는 막은 사람]."""
+    assert rules["follow"] == [
+        [None, [["1", "감자"], ["2", "corn"]]],
+        [["당근", "Corn"], [["1", "당근"], ["2", "corn"]]],
+        [None, [["1", "당근"], ["2", "corn"]]],
+    ]
+    assert rules["freed"] == [["1", "당근"]]
+
+
+def test_settings_are_sent_no_faster_than_the_hub_takes(rules: dict[str, Any]) -> None:
+    """열 개까지 잇달아, 그 뒤 하나씩 — 지금 누른 것이 먼저 나간다."""
+    assert rules["paced"] == {"sent": [10, 0, 1, 1, 1], "first": ["now"]}
+
+
+def test_a_setting_stays_until_the_hub_answers(rules: dict[str, Any]) -> None:
+    assert rules["desk"] == [
+        ["a", False],  # 막자마자 풀면 풀기만
+        True,  # 너무 빠름 — 줄에 남는다
+        None,  # 잠깐 쉰다
+        ["a", False],
+        None,  # 받음 확인을 받아 걷혔다
+        False,  # 이 줄의 번호가 아니다
+        ["b", None],
+        None,
+        ["b", None],  # 6초 무답
+        ["b", None],  # 다시 이어짐
+        None,  # 끄개 값이면 더 보내지 않는다
+    ]
+
+
+def test_the_first_link_tells_the_hub_everything_once(wire: dict[str, Any]) -> None:
+    """들어가기에 실을 값은 이어짐을 듣기 전에 건네고, 게임보다 먼저 들어가 있던 세션에는 받지
+    않기 · 막은 아이디를 한 번씩 보낸다. 다시 이어지면 들어가기가 실어 새로 보낼 것이 없다."""
+    assert wire["order"][:2] == ["prefs", "conn"]
+    assert wire["prefs"] == {"blk": ["감자", "무"], "off": {"dm": True, "play": True}}
+    assert wire["first"] == [
+        ["set", None, {"dm": True, "play": True}],
+        ["blk", None, {"n": "감자", "on": True}],
+        ["blk", None, {"n": "무", "on": True}],
+    ]
+    assert wire["again"] == []
+
+
+def test_a_blocked_person_is_not_heard_in_public(wire: dict[str, Any]) -> None:
+    assert wire["logged"][:1] == ["옥수수: 들리는 말"]
+    assert len(wire["logged"]) == 1
+
+
+def test_a_renamed_blocked_person_stays_blocked(wire: dict[str, Any]) -> None:
+    """새 아이디로 저장 · 들어가기 값 · 허브를 고친다 — 옛 아이디를 푸는 말은 허브가 쥔 그
+    사람까지 풀므로 보내지 않는다."""
+    got = wire["renamed"]
+    assert got["blk"] == ["왕감자", "무"] == got["prefs"]
+    assert got["dirty"] is True
+    assert got["sent"] == [["blk", None, {"n": "왕감자", "on": True}]]
+    assert got["logged"] == 1
+
+
+def test_a_save_from_another_window_is_told_to_the_hub(wire: dict[str, Any]) -> None:
+    assert wire["loaded"] == [
+        ["set", None, {"dm": False, "play": False}],
+        ["blk", None, {"n": "무", "on": False}],
+    ]
+    assert wire["still"] == []
+
+
+@pytest.mark.parametrize("why", ["off", "old"])
+def test_a_hub_without_talks_gets_nothing(wire: dict[str, Any], why: str) -> None:
+    """끄개 값 · 옛 허브(`off`)와 옛 바깥 틀(`old`) — 1:1 은 꺼진 채이고, 막은 사람의 공개 말은
+    그대로 보이지 않는다."""
+    assert wire[why] == {"sent": [], "on": False, "logged": []}
