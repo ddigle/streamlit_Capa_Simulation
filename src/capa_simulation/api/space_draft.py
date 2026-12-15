@@ -90,8 +90,8 @@ REBUILT_MESSAGE: Final = (
 REBUILT_SHORT: Final = "다른 사용자가 {number} 저장해 내 설비 편집을 버렸습니다"
 # 고치던 일정을 새 저장본 위에 다시 얹었을 때의 짧은 글 — 버린 것이 없을 때 · 일정 밖 편집은 버렸을
 # 때 · 남이 지운 호기의 편집만 있었을 때 · 지운 호기의 몫이 섞였을 때 · 함께 들어온 같은 비가동을 내
-# 값이 대신했을 때. 둘이 겹치면 지운 호기 → 같은 비가동 → 일정 밖 편집 차례로 하나만 말하고 전문이
-# 모두 말한다.
+# 값이 대신했을 때. 둘이 겹치면 잃은 것이 먼저다 — 지운 호기 → 일정 밖 편집 → 같은 비가동 차례로
+# 하나만 말하고 전문이 모두 말한다.
 CARRIED_SHORT: Final = "{cause} 편집본을 새로 세웠습니다 — 일정 편집 {count:,}건은 다시 얹었습니다"
 CARRIED_REST_SHORT: Final = (
     "{cause} 일정 밖 편집을 버렸습니다 — 일정 편집 {count:,}건은 다시 얹었습니다"
@@ -101,7 +101,7 @@ CARRIED_GONE_SHORT: Final = (
     "{cause} 일정 편집 {count:,}건은 다시 얹고 지운 호기의 {gone:,}건은 버렸습니다"
 )
 CARRIED_OVER_SHORT: Final = (
-    "{cause} 일정 편집 {count:,}건을 다시 얹었습니다 — 같은 비가동 {over:,}건은 내 값입니다"
+    "{cause} 일정 편집 {count:,}건을 다시 얹었습니다 — 같은 비가동 {over:,}건은 내 값"
 )
 # 남의 저장을 처음 알아챈 저장 누름의 거절(세 저장 창구) — 고치던 일정을 다시 얹었을 때.
 CARRIED_REFUSAL: Final = (
@@ -774,7 +774,7 @@ def _carried_short(cause: str, carried: _Carried, *, dropped: bool, number: str)
         )
     if carried.dropped:
         return CARRIED_GONE_SHORT.format(cause=cause, count=carried.kept, gone=carried.dropped)
-    if carried.replaced:
+    if carried.replaced and not dropped:
         return CARRIED_OVER_SHORT.format(cause=cause, count=carried.kept, over=carried.replaced)
     text = CARRIED_REST_SHORT if dropped else CARRIED_SHORT
     return text.format(cause=cause, count=carried.kept)

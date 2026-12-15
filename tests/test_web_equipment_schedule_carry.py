@@ -487,35 +487,44 @@ def test_downtime_spread_from_another_scenario_keeps_every_edit(world: Any) -> N
     assert stored["상세사유"].fillna("").tolist() == ["당겨 봄", ""]
 
 
-@pytest.mark.parametrize("with_unit", [False, True])
-def test_my_downtime_standing_over_theirs_is_told(world: Any, with_unit: bool) -> None:  # noqa: F811
+@pytest.mark.parametrize("kind", ["downtime", "unit", "dropped"])
+def test_my_downtime_standing_over_theirs_is_told(world: Any, kind: str) -> None:  # noqa: F811
     """함께 들어온 비가동과 내가 넣은 비가동의 (호기 · 유형 · 시작일)이 같으면 내 값으로 한 줄이
     선다 — 저장하면 이 시나리오에서 남의 종료일 · 사유가 사라지므로 알림이 그 수를 말한다(새
-    비가동만 들어왔든 새 호기와 함께든)."""
+    비가동만 들어왔든 새 호기와 함께든). 공통 칸 편집도 함께 버렸으면 짧은 글은 잃은 것을 먼저
+    말하고 전문이 둘 다 말한다."""
     app, repository = world
     chosen = _clone(repository, "셋업 실무")
     old = _pair(repository, chosen)
     draft_id = str(_open(app, old)["draft_id"])
     mine = ["EQ-02", "개조", "2026-10-01", "2026-10-05", "내 것", ""]
     _put_downtime(app, draft_id, old, _added(mine))
+    if kind == "dropped":
+        _ops(app, draft_id, old, _cell("EQ-01", "담당자", "A 담당"))
 
     def change(master: Any, downtime: Any) -> dict[str, Any]:
         events = _with_downtime(downtime, "EQ-02", "개조", "2026-10-01", end="2026-12-31")
         return {
             "downtime": events,
-            "equipment": _with_unit(master, "EQ-03", 50.0) if with_unit else master,
+            "equipment": master if kind == "downtime" else _with_unit(master, "EQ-03", 50.0),
         }
 
     _their_master(repository, OPERATIONS, change)
     again = _open(app, old)
     cause = (
-        "다른 사용자가 공통 대장 r2를 저장해"
-        if with_unit
-        else "다른 시나리오의 「함께 넣기」 r2가 들어와"
+        "다른 시나리오의 「함께 넣기」 r2가 들어와"
+        if kind == "downtime"
+        else "다른 사용자가 공통 대장 r2를 저장해"
     )
-    assert again["noticeShort"] == (
-        f"{cause} 일정 편집 1건을 다시 얹었습니다 — 같은 비가동 1건은 내 값입니다"
-    )
+    if kind == "dropped":
+        assert again["noticeShort"] == (
+            f"{cause} 일정 밖 편집을 버렸습니다 — 일정 편집 1건은 다시 얹었습니다"
+        )
+        assert "그 밖의 저장하지 않은 설비 편집" in again["notice"]
+    else:
+        assert again["noticeShort"] == (
+            f"{cause} 일정 편집 1건을 다시 얹었습니다 — 같은 비가동 1건은 내 값"
+        )
     assert (
         "그 사이 들어온 비가동 1건은 호기 · 유형 · 시작일이 같아 내 값으로 남겼습니다"
         in again["notice"]
