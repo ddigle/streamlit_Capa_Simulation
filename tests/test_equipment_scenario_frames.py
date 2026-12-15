@@ -224,6 +224,7 @@ def test_rows_pointing_at_keys_missing_from_the_common_ledger_are_dropped_and_co
     merged = merge_equipment(common, stray_schedule, stray_events)
 
     assert merged.orphan_rows == 3
+    assert merged.orphan_keys == {"gone", "x"}
     assert merged.downtime["설비명"].tolist() == ["EQ-01"]
     assert_frame_equal(merged.equipment, master)
 

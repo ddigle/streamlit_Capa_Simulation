@@ -321,6 +321,58 @@ def test_units_gone_from_the_ledger_and_uncut_processes_are_marked(world: World)
     ]
 
 
+def test_a_gone_unit_without_a_schedule_on_either_side_is_not_marked(world: World) -> None:
+    """저장할 때 공통 대장에 있었다는 것만으로는 세지 않는다 — 그 리비전에 일정도 비가동도 없던
+    호기는 견주지 못한 것이 아니다."""
+    session = _session(world.repository)
+    world.repository.save_equipment(
+        _request(
+            session,
+            equipment=_with_unit(session.equipment, "EQ-NEW", 70),
+            propagate_new_units=False,
+        )
+    )
+    world.edit(world.plan, "EQ-02", "Qual일정", "2026-09-03")
+    with_unit = world.latest(OPERATIONS)
+    session = _session(world.repository)
+    world.repository.save_equipment(
+        _request(session, equipment=session.equipment.loc[session.equipment["설비명"].ne("EQ-NEW")])
+    )
+
+    data = world.view(a=world.pair(world.plan), b=world.pair(OPERATIONS))
+    assert data["marks"] == []
+    # 그 호기의 일정이 든 리비전이면 선다.
+    data = world.view(a=world.pair(world.plan), b=world.pair(OPERATIONS, with_unit))
+    assert data["marks"] == [{"text": "지금 대장에 없는 호기 1대", "help": r"EQ\-NEW"}]
+
+
+def test_a_unit_put_back_under_the_same_name_is_told_apart_in_the_mark(world: World) -> None:
+    """지운 뒤 같은 이름으로 다시 넣은 호기는 다른 호기다 — 표에 그 이름이 서 있으므로 표지의 이름에
+    그렇다고 적는다(화면 풍선과 엑셀 머리 줄)."""
+    old = world.latest(OPERATIONS)
+    session = _session(world.repository)
+    unit = session.equipment["설비명"].eq("EQ-02")
+    world.repository.save_equipment(_request(session, equipment=session.equipment.loc[~unit]))
+    again = _session(world.repository)
+    world.repository.save_equipment(
+        _request(
+            again,
+            equipment=pd.concat([again.equipment, session.equipment.loc[unit]], ignore_index=True),
+        )
+    )
+    query = {"a": world.pair(OPERATIONS), "b": world.pair(OPERATIONS, old)}
+
+    data = world.view(**query)
+
+    assert [row[:3] for row in _rows(data, "one_sided")] == [["EQ-02", PROCESS, "운영 일정 r3"]]
+    (mark,) = data["marks"]
+    assert mark["text"] == "지금 대장에 없는 호기 1대"
+    assert mark["help"].replace("\\", "") == "EQ-02 (지금 같은 이름은 다른 호기)"
+    sheets = read_workbook(world.call("/equipment-scenarios/compare.xlsx", **query).body)
+    heads = [sheets["한쪽에만 있는 호기"].row(index)[:2] for index in range(8)]
+    assert ["지금 대장에 없는 호기", "EQ-02 (지금 같은 이름은 다른 호기)"] in heads
+
+
 def test_a_revision_that_no_longer_fits_the_ledger_says_why(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -97,6 +97,7 @@ class _MergedSnapshotPayload(TypedDict):
     unit_key_pairs: tuple[tuple[str, str], ...]
     unscheduled_units: frozenset[str]
     orphan_rows: int
+    orphan_keys: frozenset[str]
     layout_official_places: tuple[tuple[str, Place], ...]
     layout_orphans: int
     layout_regrouped: tuple[str, ...]
@@ -160,6 +161,7 @@ def _load_merged_payload(
         "unit_key_pairs": tuple(snapshot.unit_key_pairs),
         "unscheduled_units": frozenset(snapshot.unscheduled_units),
         "orphan_rows": int(snapshot.orphan_rows),
+        "orphan_keys": frozenset(snapshot.orphan_keys),
         "layout_official_places": tuple(
             (str(key), place) for key, place in snapshot.layout_official_places
         ),
@@ -187,6 +189,7 @@ def load_merged_equipment_snapshot(
         unit_key_pairs=payload["unit_key_pairs"],
         unscheduled_units=payload["unscheduled_units"],
         orphan_rows=payload["orphan_rows"],
+        orphan_keys=payload["orphan_keys"],
         layout_official_places=payload["layout_official_places"],
         layout_orphans=payload["layout_orphans"],
         layout_regrouped=payload["layout_regrouped"],

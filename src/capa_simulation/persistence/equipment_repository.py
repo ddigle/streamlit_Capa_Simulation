@@ -471,6 +471,7 @@ class EquipmentSnapshot:
       계산에는 `calculation_frames()` 를 쓴다.
     - `schedule` 이 None 이면 일정 리비전 없이 읽은 것이다(옛 길 `_read_legacy_snapshot`, 또는
       발행이 없는 공통 리비전).
+    - `orphan_rows` · `orphan_keys` 는 공통에서 지운 호기라 합칠 때 버린 일정·비가동 행 수와 키다.
     - 호기 키는 (설비명, 키) 쌍 튜플로 든다 — 캐시 본문에 실리는 모델이라 `MappingProxyType` 처럼
       pickle 이 안 되는 값을 두지 않는다. 꺼낼 때 `unit_keys` 가 dict 를 만든다.
     - 시나리오명·공식 번호 같은 라벨은 싣지 않는다 — 바뀔 수 있는 값이라 목록에서 읽는다.
@@ -489,6 +490,7 @@ class EquipmentSnapshot:
     unit_key_pairs: tuple[tuple[str, str], ...] = ()
     unscheduled_units: frozenset[str] = frozenset()
     orphan_rows: int = 0
+    orphan_keys: frozenset[str] = frozenset()
     layout_official_places: tuple[tuple[str, Place], ...] = ()
     layout_orphans: int = 0
     layout_regrouped: tuple[str, ...] = ()
@@ -3620,6 +3622,7 @@ def _merge_read(
         unit_key_pairs=merged.unit_key_pairs,
         unscheduled_units=merged.unscheduled_units,
         orphan_rows=merged.orphan_rows,
+        orphan_keys=merged.orphan_keys,
         layout_official_places=applied.official_places,
         layout_orphans=applied.orphans,
         layout_regrouped=applied.regrouped,

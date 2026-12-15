@@ -58,6 +58,7 @@ MINUS: Final = "−"
 NAMED_LIMIT: Final = 20
 # 가로로 밀어도 남는 첫 칸(줄 이름)의 폭 한도(px) — 좁은 창 표 폭의 45% 안(설계 규칙 UI-DAT-13).
 PINNED_PX: Final = 150
+REUSED_NAME: Final = " (지금 같은 이름은 다른 호기)"
 SHIFT_HELP: Final = "기준에서 견줄 쪽으로 본 차이입니다. 비가동은 시작 · 종료를 따로 셉니다."
 UNITS_HELP: Final = "설비 일정 기준 가용대수(환산)에서 그 리비전의 입력 비가동을 뺀 값입니다."
 UNITS_GAP_HELP: Final = "견줄 쪽 − 기준. 괄호는 그 가운데 입력 비가동 때문에 달라진 몫입니다."
@@ -92,7 +93,7 @@ class Compared:
     former: Mapping[str, str]
     """지금 이름 → 그 리비전을 저장할 때의 이름(둘이면 「 · 」 로 잇는다)."""
     gone: tuple[str, ...]
-    """두 리비전을 저장할 때는 있었는데 지금 공통 대장에 없는 호기(그때 이름)."""
+    """두 리비전에 일정이나 비가동이 있는데 지금 공통 대장에 없는 호기 — 그때 이름."""
     processes: tuple[str, ...]
     """지금 공통 대장의 공정(원본 이름) — 표시명이 겹치는 공정을 가르는 모집단."""
 
@@ -216,11 +217,13 @@ def _compared(database: str, base: Side, other: Side, months: tuple[int, ...]) -
 def _past_names(
     database: str, current: EquipmentSnapshot, sides: Sequence[EquipmentSnapshot]
 ) -> tuple[dict[str, str], tuple[str, ...]]:
-    """두 리비전을 저장할 때 본 공통 대장의 이름을 호기 키로 지금 이름에 맞댄다 — 바뀐 이름과 지금
-    대장에 없는 호기."""
+    """두 리비전을 저장할 때 본 공통 대장의 이름을 호기 키로 지금 이름에 맞댄다 — 바뀐 이름과, 지금
+    대장에 없어 합칠 때 일정 · 비가동을 버린 호기. 그 이름을 지금 다른 호기가 쓰면 이름 뒤에
+    적는다(지운 뒤 같은 이름으로 다시 넣은 호기는 키가 달라 다른 호기다)."""
     from capa_simulation.persistence.equipment_cache import load_unit_ledger
 
     now = {key: name for name, key in current.unit_key_pairs}
+    taken = set(now.values())
     former: dict[str, list[str]] = {}
     gone: dict[str, str] = {}
     for side in sides:
@@ -228,7 +231,8 @@ def _past_names(
         for past, _, key in load_unit_ledger(database, saved_with):
             name = now.get(key)
             if name is None:
-                gone.setdefault(key, past)
+                if key in side.orphan_keys:
+                    gone.setdefault(key, f"{past}{REUSED_NAME}" if past in taken else past)
             elif name != past and past not in former.setdefault(name, []):
                 former[name].append(past)
     return (
