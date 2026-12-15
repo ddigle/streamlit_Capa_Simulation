@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 그리기 돌림 — 카메라 · 장면 · 빛 · 이름표 · 말풍선을 그리고, rAF · 느린 타이머 · 숨음과 그 박자의 브라우저 저장 · 하루 넘김을 맡는다.
+// Purpose: 텃밭마을 그리기 돌림 — 카메라 · 장면 · 빛 · 이름표 · 말풍선을 그리고, rAF · 느린 타이머 · 숨음과 그 박자의 저장(서버 저장 다리나 이 브라우저) · 하루 넘김을 맡는다.
 import { PAL, RAMP, withAlpha } from './palette.js';
 import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darknessAt, dayLabel, bridgeCall } from './base.js';
 import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
@@ -14,7 +14,7 @@ import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } fro
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
-import { PERSON, personBox } from './rules/look.js';
+import { PERSON, personBox, lookFrom } from './rules/look.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -302,7 +302,10 @@ function stepFx(dt) {
   S.fx = S.fx.filter((p) => p.life > 0); const t = performance.now(); S.floats = S.floats.filter((f) => t - f.t0 < 1300);
 }
 
-// ---- 저장: 이 브라우저에 남기기 · 다른 창이 쓴 판 불러오기 ----------------------------
+// ---- 저장: 서버(다리의 store)나 이 브라우저에 남기기 · 다른 곳 · 다른 창의 판 불러오기 ------
+// 다리에 서버 저장이 있으면(S.srv) 판을 다리에서 읽고 다리에만 적는다 — 보내기 · 사본 · 번호 · 창 옮김은 바깥 화면(store.ts)이 맡는다. 적을 때 사람이
+// 손댄 바뀜인지(S.hand)를 함께 준다: 날 넘김만으로는 서버의 판을 바꾸지 않는다. 서버에 판이 없으면 이 브라우저의 v2 · v1 을 읽어 옮기고(손댄 것으로 친다),
+// 그것도 없으면 새 판으로 시작하되 손대기 전에는 어디에도 남기지 않는다. 아래 v2 쓰기 · gen 견주기는 서버 저장이 없을 때만이다.
 // 저장은 이 브라우저에 사람별 열쇠 하나(v2 — tbm.save.v2:<saveKey>)로(앞사람의 농장이 뜨지 않게). 열쇠는 부모가 신원에서 지은 saveKey.
 // 처음 열 때 v2 가 없거나 못 읽으면 옛 판의 v1 열쇠를 읽어 옮기고(그 판을 손댄 것으로 쳐 2초 저장으로 v2 에 한 번 쓴다), v1 열쇠는 다시 쓰지도
 // 지우지도 않는다 — 옛 판 탭이 v1 에 써도 v2 는 그대로다. 열쇠 · 판 꼴 · 옮기기 · 64KB 상한은 rules/save.js
@@ -311,9 +314,12 @@ function stepFx(dt) {
 // gen 이 없거나 틀린 판은 0 으로 쳐서 불러오지 않는다. 0 을 쥔 창(처음 · 옮긴 판 · gen 없는 판을 읽음)은 다음 쓰기에서 gen 을 시계에서
 // 다시 세므로, 그 앞 gen 을 쥔 낡은 창이 그 뒤의 판을 덮지 않는다. 판정은 rules/save.js(saveStep · pullStep)
 export function loadSave() {
+  const held = S.srv ? bridgeCall(() => S.srv.read(), null) : null;
+  if (held) { S.save = fixSave(held); return false; }
   const o = S.saveKey ? openSave((k) => store.get(k), S.saveKey) : { from: 'none', save: fixSave(null), gen: 0 };
   S.save = o.save; S.saveGen = o.gen;
-  if (o.from === 'v1') markDirty();
+  if (o.from === 'v1' || (S.srv && o.from === 'v2')) markDirty();
+  if (S.srv && S.saveKey && o.from === 'none') S.save.look = lookFrom(S.saveKey);
   return o.from === 'none';
 }
 // 지금 저장소에 든 판 — 없거나 못 읽거나 v2 가 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
@@ -329,10 +335,11 @@ function saveView() {
 // 2초 저장 · 숨음 · pagehide 가 모두 여기로 온다. 밀린 창은 쓰지 않고 손댄 표시를 남긴다(다시 들어오면 그때 쓴다 — 그사이 다른 창이 썼으면
 // gen 비교가 막는다). 64KB 를 넘는 판도 쓰지 않고 손댄 표시를 남긴다 — 알림은 넘을 때 한 번(줄어 다시 쓰면 다음에 넘을 때 또)
 export function writeSave() {
+  if (S.srv) { sendSave(); return; }
   if (!S.saveKey || !store.ok) { S.dirty = false; return; }
   const cur = storedSave(), step = saveStep(movedAway(), genOf(cur), S.saveGen);
   if (step === 'stay') return;
-  if (step === 'take') { takeSave(cur, true); return; }
+  if (step === 'take') { takeSave(cur, OTHER_WINDOW); return; }
   const gen = nextGen(S.saveGen, Date.now()), text = saveText(saveView(), gen);
   if (text === null) { if (!S.saveBig) { S.saveBig = true; UI.sys('저장할 것이 너무 많아 이 브라우저에 남기지 못했어요 — 화면을 닫으면 마지막으로 남긴 데까지만 남아요.'); } return; }
   S.saveBig = false;
@@ -340,36 +347,52 @@ export function writeSave() {
   if (store.ok) S.saveGen = gen;
   S.dirty = false;
 }
-// 다른 창이 쓴 판으로 바꾼다. 들고 있던 가구는 손만 놓는다 — 불러온 판이 그 가구를 제자리 · 창고에 이미 셌다(cancelHold 는 한 번 더 넣는다).
+// 서버 저장에 넘긴다 — 이 브라우저의 저장이 막혔어도 · 밀린 창이어도 부르고, 닫혀서 안 받았으면(거짓) 표시를 남겨 다시 열린 뒤에 쓴다
+function sendSave() {
+  const view = saveView();
+  if (saveText(view, 0) === null) { if (!S.saveBig) { S.saveBig = true; UI.sys('저장할 것이 너무 많아 저장하지 못했어요 — 화면을 닫으면 마지막으로 저장한 데까지만 남아요.'); } return; }
+  S.saveBig = false;
+  if (bridgeCall(() => S.srv.write(view, S.hand), false) === true) { S.dirty = false; S.hand = false; }
+}
+// 다른 창 · 다른 곳이 쓴 판으로 바꾼다(note 는 띄울 알림 글 — 없으면 조용히). 들고 있던 가구는 손만 놓는다 — 불러온 판이 그 가구를 제자리 · 창고에 이미 셌다(cancelHold 는 한 번 더 넣는다).
 // 열린 창은 닫는다(창이 쥔 옛 값으로 다시 쓰지 않게). 표시 · 부호 · 부딪힘만 다시 짓고 손댄 표시는 남기지 않는다 — 두 창이 다시 읽고 쓰기를 주고받지 않게
+const OTHER_WINDOW = '다른 창에서 바뀐 것을 불러왔어요';
 function takeSave(raw, note) {
-  S.save = fixSave(raw); S.saveGen = genOf(raw); S.dirty = false; S.deco.hold = null;
+  S.save = fixSave(raw); S.saveGen = genOf(raw); S.dirty = false; S.hand = false; S.deco.hold = null;
   S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
   if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); }
   if (UI.modalOpen()) UI.close();
   UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true;
-  if (note) UI.toast('다른 창에서 바뀐 것을 불러왔어요');
+  if (note) UI.toast(note);
 }
 // 다른 창이 쓴 더 새 판(gen 큼)을 불러온다 — storage 사건 · 다시 보일 때. 손대지 않은 동안만, 밀린 창은 손댄 채여도(어차피 쓰지 않고, 날 넘김이
 // 날마다 손댄다 — 막으면 낡은 판을 쥔 채 다시 들어와 이웃에게 먼저 보낸다). 밀린 창에서는 알림 없이
 function pullSave() {
-  if (!S.saveKey || !store.ok) return;
+  if (S.srv || !S.saveKey || !store.ok) return;
   const moved = movedAway(), cur = storedSave();
-  if (pullStep(moved, S.dirty, genOf(cur), S.saveGen)) takeSave(cur, !moved);
+  if (pullStep(moved, S.dirty, genOf(cur), S.saveGen)) takeSave(cur, moved ? '' : OTHER_WINDOW);
 }
 export function watchSave() {
+  if (S.srv) {
+    // 다른 곳에서 이어 한 판이 오면 바꾸고, 떠나거나 닫히기 앞에는 그 자리에서 적는다
+    const load = (raw) => { if (S.srv) takeSave(raw, '다른 곳에서 이어 한 판을 불러왔어요'); }, last = () => { if (S.dirty) writeSave(); };
+    for (const off of [bridgeCall(() => S.srv.onLoad(load), null), bridgeCall(() => S.srv.onLast(last), null)]) if (typeof off === 'function') NET.unsub.push(off);
+    return;
+  }
   addEventListener('storage', (ev) => { if (S.saveKey && ev.key === SAVE_PREFIX + S.saveKey && ev.newValue != null) pullSave(); });
 }
-export function markDirty() { S.dirty = true; }
+// 사람이 바꾼 것 · 날이 넘어가 저절로 바뀐 것
+export function markDirty() { S.dirty = true; S.hand = true; }
+function dayDirty() { S.dirty = true; }
 export function farmChanged() { S.farmEnc = encFarm(S.save.farm.t); markDirty(); }
 export function houseChanged() { S.houseEnc = encHouse(S.save.house); if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); } markDirty(); }
 export function checkDay() {
   const d = dayNow(), f = S.save.farm;
-  if (d < f.day) { f.day = d; markDirty(); return; } // 기기 시계가 뒤로 갔으면 오늘부터 다시 센다
+  if (d < f.day) { f.day = d; dayDirty(); return; } // 기기 시계가 뒤로 갔으면 오늘부터 다시 센다
   if (d === f.day) return;
   const days = Math.min(d - f.day, 7); let n = 0;
   for (let k = 0; k < days; k++) n += growDay(f.t, weatherOf(f.day + k) === 'rain');
-  f.day = d; farmChanged();
+  f.day = d; S.farmEnc = encFarm(f.t); dayDirty();
   UI.sys(dayLabel(d) + '일 아침 · ' + WEATHER_KO[weatherOf(d)] + (n ? ' · 내 밭 ' + n + '칸이 자랐어요' : ''));
   if (n) UI.toast('새 날이에요 — 내 밭 ' + n + '칸이 자랐어요');
 }

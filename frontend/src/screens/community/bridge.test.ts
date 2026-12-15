@@ -187,11 +187,11 @@ describe('저장 열쇠 — saveKey · 사람별 아이디', () => {
 
   it('통합인증 켜짐 · 신원 있음은 신원에서(기기 열쇠를 싣지 않음), 꺼짐은 기기 열쇠에서 — 기기 열쇠는 지어 두고 다시 쓴다', async () => {
     const on = await identityOf({ sso: 'on', loginid: 'demo_user' })
-    expect(on).toEqual({ saveKey: await saveKeyOf('demo_user'), deviceKey: null })
+    expect(on).toEqual({ saveKey: await saveKeyOf('demo_user'), deviceKey: null, boxKey: await saveKeyOf('demo_user') })
     const off = await identityOf({ sso: 'off', loginid: null })
     const held = window.localStorage.getItem(DEVICE_KEY)
     expect(held).toMatch(/^[A-Za-z0-9_-]{16,64}$/)
-    expect(off).toEqual({ saveKey: await saveKeyOf(held ?? ''), deviceKey: held })
+    expect(off).toEqual({ saveKey: await saveKeyOf(held ?? ''), deviceKey: held, boxKey: off.saveKey })
     expect(deviceKey()).toBe(held)
     window.localStorage.setItem(DEVICE_KEY, 'bad key!')
     expect(deviceKey()).not.toBe('bad key!')

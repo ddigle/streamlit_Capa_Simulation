@@ -30,7 +30,7 @@
 .cm-frame[hidden] {
   display: none;
 }
-/* 다른 창에서 들어옴 · 꽉 참 · (게임 창 전) 다시 붙는 중 — 창 가운데 판. */
+/* 다른 창 · 다른 곳에서 들어옴 · 꽉 참 · 판을 불러오는 중 · 못 읽음 · (게임 창 전) 다시 붙는 중 — 창 가운데 판. */
 .cm-hold {
   position: absolute;
   top: 50%;
@@ -39,6 +39,8 @@
   display: grid;
   justify-items: center;
   gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
   padding: 16px 24px;
   border: 1px solid var(--capa-border);
   border-radius: var(--st-base-radius);
@@ -46,8 +48,9 @@
   color: var(--capa-text);
   transform: translate(-50%, -50%);
 }
-/* 다시 붙는 중은 1초 뒤에 보인다 — 곧 들어가는 보통 길에서 깜박이지 않게. */
-.cm-hold[data-status='retry'] {
+/* 다시 붙는 중 · 불러오는 중은 1초 뒤에 보인다 — 곧 들어가는 보통 길에서 깜박이지 않게. */
+.cm-hold[data-status='retry'],
+.cm-hold[data-status='load'] {
   animation: cm-late 0s linear 1s both;
 }
 @keyframes cm-late {

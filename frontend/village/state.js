@@ -31,3 +31,5 @@ export const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { store.ok = false; /* 저장 못 해도 판은 돈다 */ } },
 };
 S.talk = []; S.peopleDirty = true; S.peopleSig = ''; S.saveGen = 0; S.saveBig = false;
+// srv: 다리의 서버 저장(입구가 한 번 읽는다 — 없으면 이 브라우저에 저장) · hand: 바뀐 것에 사람이 손댄 것이 있나(날 넘김만이면 거짓)
+S.srv = null; S.hand = false;

@@ -74,9 +74,16 @@ def test_the_paths_live_under_the_api_prefix() -> None:
         community.JOIN_PATH,
         community.SYNC_PATH,
         community.LEAVE_PATH,
+        community.OPEN_PATH,
+        community.SAVE_PATH,
         community.SOCKET_PATH,
     }
-    assert community.POLLED_PATHS == {community.STATUS_PATH, community.SYNC_PATH}
+    assert community.POLLED_PATHS == {
+        community.STATUS_PATH,
+        community.SYNC_PATH,
+        community.OPEN_PATH,
+        community.SAVE_PATH,
+    }
 
 
 def test_a_poll_join_welcomes_with_me_and_the_others() -> None:
