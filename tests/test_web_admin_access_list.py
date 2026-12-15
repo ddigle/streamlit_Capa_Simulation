@@ -510,6 +510,94 @@ def test_the_restore_stands_only_while_the_file_is_gone_and_writes_the_list_back
     assert body["data"]["level"] == "success", "다시 만든 파일 위에 그 사이 바뀜 없이 저장된다"
 
 
+def test_a_save_refused_by_the_missing_file_names_the_restore_not_the_reread(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """파일이 없는 동안 「다시 읽기」 는 또 「파일 없음」 이다 — 사라진 것을 안 뒤의 저장 거절은
+    푸는 단추를 말하고, 그대로 하면 같은 저장이 된다. 아직 모르는 동안(다시 읽기 전)은 지금 글이
+    맞다."""
+    bucket = _signed_in(monkeypatch)
+    section = _section(host)
+    body = {
+        "grades": {DEMO_VIEWER: "개발자"},
+        "removed": [DEMO_EDITOR],
+        "origins": _origins(section, DEMO_VIEWER, DEMO_EDITOR),
+    }
+    _gone(bucket)
+
+    _, early = _send(host, "PUT", "/admin/access-list", body)
+    assert early["data"]["message"] == screen.CONFLICT_MESSAGE
+    _send(host, "POST", "/admin/access-list/reread", {})
+    status, reply = _send(host, "PUT", "/admin/access-list", body)
+
+    assert status == 200
+    assert reply["data"] == {
+        "saved": False,
+        "level": "error",
+        "message": admin_access.GONE_MESSAGE,
+        "done": [],
+    }
+    assert admin_access.RESTORE_LABEL in admin_access.GONE_MESSAGE
+    assert "다시 읽기" not in admin_access.GONE_MESSAGE
+    _send(host, "POST", "/admin/access-list/restore", {})
+    _, again = _send(host, "PUT", "/admin/access-list", body)
+    assert again["data"]["level"] == "success", again
+
+
+def test_a_half_saved_lowering_names_the_restore_while_the_file_is_gone(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """개발자 → 아래는 등급 파일을 먼저 쓰고 명단을 쓴다 — 명단만 막힌 반쪽 저장도 같은 단추를
+    말하고, 다시 만든 뒤의 같은 저장이 나머지를 마친다."""
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    raised = {"grades": {DEMO_VIEWER: "개발자"}, "origins": _origins(_section(host), DEMO_VIEWER)}
+    assert _send(host, "PUT", "/admin/access-list", raised)[1]["data"]["level"] == "success"
+    lowered = {"grades": {DEMO_VIEWER: "관리자"}, "origins": _origins(_section(host), DEMO_VIEWER)}
+    _gone(bucket)
+    _send(host, "POST", "/admin/access-list/reread", {})
+
+    _, reply = _send(host, "PUT", "/admin/access-list", lowered)
+
+    assert reply["data"]["level"] == "error" and reply["data"]["done"] == []
+    assert reply["data"]["message"].startswith(admin_access.GONE_DOWN_MESSAGE)
+    assert admin_access.RESTORE_LABEL in admin_access.GONE_DOWN_MESSAGE
+    assert grade_store.grade_of(cfg, DEMO_VIEWER) == grades.DEVELOPER
+    _send(host, "POST", "/admin/access-list/restore", {})
+    _, again = _send(host, "PUT", "/admin/access-list", lowered)
+    assert again["data"]["level"] == "success", again
+    assert grade_store.grade_of(cfg, DEMO_VIEWER) == grades.MANAGER
+
+
+def test_a_conflict_that_the_restore_cannot_clear_keeps_the_reread_message(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 「그 사이 바뀜」 이라도 파일이 있는데 바뀐 명단과, 명단이 사라진 동안 등급 파일에서 막힌
+    저장은 다시 만들기로 풀리지 않는다 — 지금 글 그대로다."""
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    section = _section(host)
+    key = cfg.access_object_key
+    changed = access_store.render_document(ListDocument(revision=7))
+    held = bucket.objects[key]
+    bucket.put(None, key, changed)
+    remove = {"removed": [DEMO_VIEWER], "origins": _origins(section, DEMO_VIEWER)}
+
+    _, reply = _send(host, "PUT", "/admin/access-list", remove)
+
+    assert reply["data"]["message"] == screen.CONFLICT_MESSAGE
+    bucket.objects[key] = held
+    _gone(bucket)
+    _send(host, "POST", "/admin/access-list/reread", {})
+    del bucket.objects[grade_store.object_key(cfg)]
+    regrade = {"grades": {DEMO_VIEWER: "실무자"}, "origins": _origins(section, DEMO_VIEWER)}
+    _, reply = _send(host, "PUT", "/admin/access-list", regrade)
+    assert _section(host)["restore"] is not None
+    assert reply["data"]["message"] == screen.CONFLICT_MESSAGE
+    _, reply = _send(host, "PUT", "/admin/access-list", remove)
+    assert reply["data"]["message"] == admin_access.GONE_MESSAGE, "앞 등급 충돌에 끌려가지 않는다"
+
+
 def test_the_restore_does_not_write_the_grade_file_back(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

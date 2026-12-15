@@ -75,6 +75,15 @@ RESTORE_PRESENT_MESSAGE: Final = (
     "S3 에 접속 명단 파일이 있어 다시 만들지 않았습니다 — 「다시 읽기」 로 받으세요"
 )
 RESTORE_NOTHING_MESSAGE: Final = "서버가 파일에서 받아 둔 명단이 없어 다시 만들지 않았습니다"
+# 사라진 파일 때문에 막힌 저장 — 지금 앱 글(`CONFLICT_MESSAGE` · `DOWN_LIST_FAILED_MESSAGE`)의
+# 「다시 읽기」 는 또 「파일 없음」 이라 풀리지 않으므로 그 단추를 말한다.
+GONE_MESSAGE: Final = (
+    f"S3 의 접속 명단 파일이 사라져 저장하지 않았습니다 — 「{RESTORE_LABEL}」 뒤 다시 저장하세요"
+)
+GONE_DOWN_MESSAGE: Final = (
+    "등급 파일에는 적었고 명단은 파일이 사라져 저장하지 못해 개발자로 남았습니다 — "
+    f"「{RESTORE_LABEL}」 뒤 다시 저장하세요"
+)
 
 
 def _table(frame: pd.DataFrame, widths: dict[str, int] | None = None) -> dict[str, Any]:
@@ -625,10 +634,30 @@ def draft_of(body: dict[str, Any]) -> tuple[Any, tuple[str, ...]]:
     return draft, tuple(fresh)
 
 
+def _say_the_file_is_gone(cfg: Any, saved: Any, grades_before: Any) -> None:
+    """명단 파일이 사라졌다고 읽힌 동안(`access_store.can_restore`) 명단 쓰기가 막힌 글을 「기억한
+    명단으로 파일 다시 만들기」 를 말하는 글로 바꾼다. 같은 글이라도 이번 저장이 등급 파일에서
+    「그 사이 바뀜」 으로 막혔으면 명단을 다시 만들어도 풀리지 않으므로 그대로 둔다."""
+    from capa_simulation.auth import access_store, runtime
+    from capa_simulation.components import access_list_admin as screen
+
+    if not access_store.can_restore(cfg):
+        return
+    saved.warnings = [
+        GONE_DOWN_MESSAGE if text == screen.DOWN_LIST_FAILED_MESSAGE else text
+        for text in saved.warnings
+    ]
+    now = runtime.grade_source()
+    problem = None if now is None or now is grades_before else now.save_problem
+    if saved.refusal == screen.CONFLICT_MESSAGE and (problem is None or problem.kind != "conflict"):
+        saved.refusal = GONE_MESSAGE
+
+
 def save_access_list(body: dict[str, Any]) -> dict[str, Any]:
     """「저장」 — 보낸 고침을 저장 판으로 읽어(`access_list_plan.plan_changes`) 문제가 없으면 지금
     저장 함수 차례(빼기 → 등급 → 넣기 — `access_list_admin._write_plan`)로 쓴다. 결과 글은 지금
-    알림 글 그대로이고, 쓴 줄 키(`done`)를 돌려준다(화면이 그 고침만 걷는다)."""
+    알림 글 그대로이고(명단 파일이 사라진 동안 막힌 글만 `_say_the_file_is_gone`), 쓴 줄
+    키(`done`)를 돌려준다(화면이 그 고침만 걷는다)."""
     from capa_simulation.api.admin_area import caption_text
     from capa_simulation.auth import access_store, runtime
     from capa_simulation.auth.access import entry_key
@@ -667,7 +696,9 @@ def save_access_list(body: dict[str, Any]) -> dict[str, Any]:
         }
     if changes.empty:
         return {"saved": False, "level": "info", "message": screen.NOTHING_CHANGED, "done": []}
+    grades_before = runtime.grade_source()
     saved = screen._write_plan(cfg, identity, changes)
+    _say_the_file_is_gone(cfg, saved, grades_before)
     parts = saved.parts()
     done = sorted(saved.done)
     if saved.refusal is not None:
