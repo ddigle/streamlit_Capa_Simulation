@@ -6,11 +6,14 @@
 // 청하지 않는다. 층마다 마지막에 선 자리는 이 모듈이 기억한다(새로고침이면 사라짐 — 브라우저 안 보기 상태, UI-PRF-04).
 // 큰 지도(「지도」 단추 · M · F)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누른 자리(설비 · 통로는 그 앞)로 옮기면 닫고 걷기로 칸에
 // 초점을 돌린다. F 는 덮개 안 「설비 찾기」 칸으로 간다 — 거기서 고른 설비도 도면에서 누른 설비와 같은 길(goToUnit)로 그 앞에 선다. 찾기 칸 Esc 는
-// 친 글부터 걷고, 그다음 Esc 가 큰 지도를 닫는다(초점이 덮개 안에 있었으면 칸으로). 조작(머리 조각 · 지도)은 데이터 창 위에 그리고, 데이터 창은
-// 머리 조각 아래 · 작은 지도 밖에 선다.
-// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-info · data-map 과 그 칸에
-// 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick), 찾기 칸 · 목록 data-testid(capa-space3d-find · capa-space3d-find-list), 큰 지도
-// 도면 data-active(짚은 설비) · data-marks(테두리 친 후보 수).
+// 친 글부터 걷고, 그다음 Esc 가 큰 지도를 닫는다(초점이 덮개 안에 있었으면 칸으로). 조작(머리 조각 · 지도 · 발치)은 데이터 창 위에 그리고, 데이터 창은
+// 머리 조각 아래 · 작은 지도 · 발치 밖에 선다.
+// 순회 — 「설비 찾기」 로 거른 목록을 차례로 삼아 발치 띠(앞 · 다음 · 끝내기) · N · P · 큰 지도의 번호 설비 누름으로 하나씩 그 앞에 선다(tour.ts 셈).
+// 층마다 이 모듈이 기억하고(새로고침이면 사라짐), 같은 층 새 답에서 빠진 설비는 차례에 남긴 채 건너뛴다. Esc 로는 끝나지 않는다.
+// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-info · data-map · data-tour(「2/5」) ·
+// data-tour-id(지금 차례 설비) 와 그 칸에 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick · tour — ids 빈 배열이면 끝냄), 찾기 칸 · 목록
+// data-testid(capa-space3d-find · capa-space3d-find-list), 큰 지도 도면 data-active(짚은 설비) · data-marks(테두리 친 후보 수) · data-tour(「1:id,2:id」)
+// · data-tour-at(지금 차례) · data-tour-dots(찍은 번호).
 import {
   useCallback,
   useEffect,
@@ -33,6 +36,8 @@ import { BigMap, Minimap } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
 import { arrivalPose, buildScene, sameFloor } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
+import { makeTour, presentIds, tourAtId, tourMarks, tourStep, tourView, type Tour } from './tour.ts'
+import { TourBar } from './TourBar.tsx'
 import { Space3DUnavailable, type FloorRef, type Pose, type Portal, type UnitBox, type Viewer, type ViewerTheme, type ViewMode } from './types.ts'
 import { unitName } from './unitFind.ts'
 import './space3d.css'
@@ -52,14 +57,17 @@ export const MINIMAP_NARROW_PX = 640
 
 // 층마다 마지막에 선 자리 · 마지막 보는 법(층을 옮겨 칸이 다시 서도 이어진다).
 const lastPoses = new Map<string, Pose>()
+// 층마다 건 순회 — 선 자리와 같은 기준(층을 옮기거나 3D 를 껐다 켜도 남고 새로고침이면 사라짐).
+const tours = new Map<string, Tour>()
 let lastMode: ViewMode = 'walk'
 // 통로로 옮김을 청할 때 칸이 쥐고 있던 초점 · 마우스 잡기 — 떠나온 층(from)이 아닌 층으로 TRAVEL_WAIT_MS 안에 선 새 칸이 한 번
 // 이어받는다(칸이 새로 서면 초점이 body 로 떨어져 키 걷기가 말없이 멈추므로).
 let carried: { from: string; lock: boolean; at: number } | null = null
 
-/** 기억한 자리 · 보는 법을 잊는다(시험이 갈래마다 처음부터 서게). */
+/** 기억한 자리 · 순회 · 보는 법을 잊는다(시험이 갈래마다 처음부터 서게). */
 export function forgetSpace3DPoses(): void {
   lastPoses.clear()
+  tours.clear()
   lastMode = 'walk'
   carried = null
 }
@@ -108,6 +116,7 @@ export default function Space3DView(props: Space3DViewProps) {
   const [ready, setReady] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
   const [room, setRoom] = useState<Room>({ w: 0, h: 0, top: 0, bottom: 0 })
+  const [tour, setTourState] = useState<Tour | null>(() => tours.get(scene.floorLabel) ?? null)
 
   const boxRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -122,6 +131,8 @@ export default function Space3DView(props: Space3DViewProps) {
   const poseRef = useRef<Pose>(scene.spawn)
   const floorRef = useRef<string | null>(null)
   const modeRef = useRef<ViewMode>(mode)
+  // 순회의 정본 — 같은 회차에 새로 세우고 곧바로 옮겨도 앞 순회를 읽지 않게(상태 tour 는 그리기용).
+  const tourRef = useRef<Tour | null>(tour)
   const shownRef = useRef<string | null>(null)
   // 그리는 쪽에 마지막으로 건 강조(undefined = 아직 걸지 않음 — 장면 · 그리는 쪽이 새로 서면 다시 건다).
   const highlightRef = useRef<string | null | undefined>(undefined)
@@ -603,6 +614,83 @@ export default function Space3DView(props: Space3DViewProps) {
     return () => stage.removeEventListener('wheel', onWheel)
   }, [])
 
+  // 걷기로 서기 — 둘러보기였으면 걷기로 바꿔 시선 데이터 창이 서게 하고, 큰 지도를 닫고 칸에 초점을 돌려 곧바로 키로 걷는다(focus 가 거짓이면
+  // 키로 누른 발치 단추에 초점을 둔다).
+  const standAt = useCallback(
+    (pose: Pose, focus = true) => {
+      if (modeRef.current !== 'walk') changeMode('walk')
+      jump(pose)
+      showMap(false)
+      if (focus) boxRef.current?.focus({ preventScroll: true })
+    },
+    [changeMode, jump, showMap],
+  )
+
+  // 설비로 가기 — 찾기 칸에서 고른 설비 · 도면에서 누른 설비 · 순회가 모두 이 길로 그 앞에 선다. 설 곳이 없으면 옮기지 않고(지도 · 친 글 그대로)
+  // 알림 한 번.
+  const goToUnit = useCallback(
+    (target: UnitBox, focus = true): boolean => {
+      if (travelRef.current) return false
+      const pose = frontOfUnit(target, poseRef.current, sceneRef.current)
+      if (!pose) {
+        propsRef.current.onNotice('info', SPACE3D_CODES.stand, SPACE3D_TEXT.noStand(unitName(target)))
+        return false
+      }
+      standAt(pose, focus)
+      return true
+    },
+    [standAt],
+  )
+
+  const setTour = useCallback((next: Tour | null) => {
+    const floor = sceneRef.current.floorLabel
+    tourRef.current = next
+    if (next) tours.set(floor, next)
+    else tours.delete(floor)
+    setTourState(next)
+  }, [])
+
+  // 순회의 그 차례로 — 차례를 맞춘 뒤 그 설비로 간다. 설 자리가 없으면 차례만 옮긴다(알림은 goToUnit). 초점은 칸으로 돌리되 발치 단추를 키로 누른
+  // 때만 그 단추에 둔다(「지도」 단추와 같음).
+  const goStop = useCallback(
+    (index: number) => {
+      const held = tourRef.current
+      if (travelRef.current || !held) return
+      const target = sceneRef.current.units.find((item) => item.id === held.ids[index])
+      if (!target) return
+      const focus = pointerPickRef.current || !footRef.current?.contains(document.activeElement)
+      setTour({ ...held, at: index })
+      if (!goToUnit(target, focus) && focus) boxRef.current?.focus({ preventScroll: true })
+    },
+    [goToUnit, setTour],
+  )
+
+  const stepTour = useCallback(
+    (dir: 1 | -1) => {
+      const held = tourRef.current
+      const next = held ? tourStep(held, presentIds(sceneRef.current.units), dir) : null
+      if (next !== null) goStop(next)
+    },
+    [goStop],
+  )
+
+  // 받은 설비 차례 그대로 새 순회를 세우고 첫 설비로 간다(이미 있던 순회는 바뀐다).
+  const startTour = useCallback(
+    (units: readonly UnitBox[]) => {
+      const next = makeTour(units)
+      if (travelRef.current || !next) return
+      setTour(next)
+      goStop(0)
+    },
+    [goStop, setTour],
+  )
+
+  // 끝내면 띠가 걷힌다 — 누른 단추가 사라지므로 초점은 늘 칸으로 돌린다.
+  const endTour = useCallback(() => {
+    setTour(null)
+    boxRef.current?.focus({ preventScroll: true })
+  }, [setTour])
+
   // 탐침 · 시험 명령.
   useEffect(() => {
     const box = boxRef.current
@@ -639,11 +727,15 @@ export default function Space3DView(props: Space3DViewProps) {
         const id = typeof detail['id'] === 'string' ? detail['id'] : ''
         if (modeRef.current !== 'orbit') changeMode('orbit')
         setPicked(sceneRef.current.units.some((item) => item.id === id) ? id : null)
+      } else if (detail['act'] === 'tour' && Array.isArray(detail['ids'])) {
+        const ids: unknown[] = detail['ids']
+        if (ids.length) startTour(ids.flatMap((id) => sceneRef.current.units.find((item) => item.id === id) ?? []))
+        else endTour()
       }
     }
     box.addEventListener(SPACE3D_COMMAND, onCommand)
     return () => box.removeEventListener(SPACE3D_COMMAND, onCommand)
-  }, [changeMode, checkPortal, jump, paint, placePose, updateGaze])
+  }, [changeMode, checkPortal, endTour, jump, paint, placePose, startTour, updateGaze])
 
   const shownId = mode === 'walk' ? (gaze?.id ?? null) : picked
   const shownUnit = useMemo(() => (shownId ? (scene.units.find((item) => item.id === shownId) ?? null) : null), [scene, shownId])
@@ -661,48 +753,26 @@ export default function Space3DView(props: Space3DViewProps) {
     [jump],
   )
 
-  // 걷기로 서기 — 둘러보기였으면 걷기로 바꿔 시선 데이터 창이 서게 하고, 큰 지도를 닫고 칸에 초점을 돌려 곧바로 키로 걷는다.
-  const standAt = useCallback(
-    (pose: Pose) => {
-      if (modeRef.current !== 'walk') changeMode('walk')
-      jump(pose)
-      showMap(false)
-      boxRef.current?.focus({ preventScroll: true })
-    },
-    [changeMode, jump, showMap],
-  )
-
-  // 설비로 가기 — 찾기 칸에서 고른 설비 · 도면에서 누른 설비가 모두 이 길로 그 앞에 선다. 설 곳이 없으면 옮기지 않고(지도 · 친 글 그대로)
-  // 알림 한 번.
-  const goToUnit = useCallback(
-    (target: UnitBox): boolean => {
-      if (travelRef.current) return false
-      const pose = frontOfUnit(target, poseRef.current, sceneRef.current)
-      if (!pose) {
-        propsRef.current.onNotice('info', SPACE3D_CODES.stand, SPACE3D_TEXT.noStand(unitName(target)))
-        return false
-      }
-      standAt(pose)
-      return true
-    },
-    [standAt],
-  )
-
-  // 큰 지도 누름 — 그 자리(설비 · 통로는 그 앞)로 옮기고 닫는다. 설 곳이 없으면 지도를 연 채 둔다.
+  // 큰 지도 누름 — 그 자리(설비 · 통로는 그 앞)로 옮기고 닫는다. 순회 설비면 차례도 그 번호로 맞춘다. 설 곳이 없으면 지도를 연 채 둔다.
   const onBigPick = useCallback(
     (x: number, y: number, hit: MapHit) => {
       if (travelRef.current) return
       if (hit.kind === 'unit') {
+        const held = tourRef.current
+        if (held?.ids.includes(hit.unit.id)) setTour(tourAtId(held, hit.unit.id))
         goToUnit(hit.unit)
         return
       }
       const pose = mapPickPose(hit, { x, y }, poseRef.current, sceneRef.current)
       if (pose) standAt(pose)
     },
-    [goToUnit, standAt],
+    [goToUnit, setTour, standAt],
   )
 
-  const mapFind = useMemo(() => ({ inputRef: findInputRef, onGo: goToUnit }), [goToUnit])
+  const mapFind = useMemo(() => ({ inputRef: findInputRef, onGo: goToUnit, onTour: startTour }), [goToUnit, startTour])
+  const present = useMemo(() => presentIds(scene.units), [scene])
+  const view = useMemo(() => (tour ? tourView(tour, present) : null), [tour, present])
+  const marks = useMemo(() => (tour ? tourMarks(tour, present) : undefined), [tour, present])
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     pointerPickRef.current = false
@@ -736,6 +806,13 @@ export default function Space3DView(props: Space3DViewProps) {
         findAskRef.current = true
         showMap(true)
       }
+      return
+    }
+    // N · P — 순회 다음 · 앞 설비로(순회가 없거나 끝이면 아무 일 없음).
+    if ((event.code === 'KeyN' || event.code === 'KeyP') && near) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      event.preventDefault()
+      if (!event.repeat) stepTour(event.code === 'KeyN' ? 1 : -1)
       return
     }
     if (!own) return
@@ -808,6 +885,8 @@ export default function Space3DView(props: Space3DViewProps) {
       data-mode={mode}
       data-portals={scene.portals.length}
       data-map={mapOpen ? '1' : undefined}
+      data-tour={view ? `${view.n}/${view.m}` : undefined}
+      data-tour-id={view?.id}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 키를 받으려면 칸 자체가 Tab 차례에 든다
       tabIndex={0}
       role="application"
@@ -881,11 +960,13 @@ export default function Space3DView(props: Space3DViewProps) {
           onPick={onBigPick}
           onClose={() => showMap(false)}
           find={mapFind}
+          tour={marks}
         />
       ) : narrow ? null : (
         <Minimap scene={scene} theme={theme} label={SPACE3D_TEXT.minimap} drawRef={drawMapRef} poseRef={poseRef} mapRef={minimapRef} onPick={onMapPick} />
       )}
       <div ref={footRef} className="capa-space3d-foot st-widgets" data-testid="capa-space3d-foot">
+        {view ? <TourBar view={view} onStep={stepTour} onEnd={endTour} /> : null}
         <div className="capa-space3d-foot-row" />
       </div>
       <div className="capa-space3d-fade" data-on={fading || !ready ? '1' : undefined} aria-hidden="true" />

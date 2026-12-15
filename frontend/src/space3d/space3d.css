@@ -119,7 +119,8 @@
   display: none;
 }
 
-.capa-space3d-foot-row {
+.capa-space3d-foot-row,
+.capa-space3d-tour {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -375,7 +376,9 @@
 }
 
 .capa-space3d-find .capa-space3d-find-input {
-  width: min(240px, 100%);
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 240px;
   height: var(--st-min-element-height);
   min-height: var(--st-min-element-height);
   padding: 0 10px 0 28px;
@@ -393,7 +396,9 @@
 /* 설비가 없는 층 — 잠긴 칸은 마우스 · 초점을 받지 못해 감싼 칸이 까닭 풍선을 연다(UI-INP-07). */
 .capa-space3d-find-lock {
   display: inline-flex;
-  width: min(240px, 100%);
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 240px;
 }
 
 .capa-space3d-find-lock:focus-visible {
@@ -463,4 +468,58 @@
 .capa-space3d-find-detail {
   color: var(--capa-text-muted);
   font-size: 0.75rem;
+}
+
+/* 찾기 줄 오른쪽 「순회 시작」 — 줄어드는 것은 찾기 칸이다. 잠긴 단추는 바탕이 비치므로 감싼 칸에 면을 깔아 덮개 밑 데이터 창 글이 겹쳐 읽히지 않게 한다. */
+.capa-space3d-find > .stl-tipwrap {
+  flex: none;
+  border-radius: var(--st-button-radius);
+  background: var(--capa-surface);
+}
+
+/* 순회 띠 — 발치 맨 위 줄(틀은 발치 아래 줄과 같은 값). 칸이 좁으면 줄을 바꾸지 않고 설비명만 말줄임으로 준다. */
+.capa-space3d-tour {
+  flex-wrap: nowrap;
+}
+
+.capa-space3d-tour > .stl-tipwrap {
+  flex: none;
+}
+
+.capa-space3d-tour-at {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.capa-space3d-tour-count {
+  flex: none;
+  font-family: var(--capa-font-family-numeric);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.capa-space3d-tour-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.capa-space3d-tour-name > [data-gone],
+.capa-space3d-tour-missing {
+  color: var(--capa-text-muted);
+}
+
+.capa-space3d-tour-missing {
+  flex: none;
+}
+
+.capa-space3d-tour-name:focus-visible,
+.capa-space3d-tour-missing:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
 }

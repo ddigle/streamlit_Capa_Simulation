@@ -1,12 +1,15 @@
-// Purpose: 3D 큰 지도 「설비 찾기」 칸 — FAB 도면 머리 칸과 같은 꼴(combobox + 펼침 후보 목록)로 이 층 설비를 거르고 짚어 고른다.
+// Purpose: 3D 큰 지도 「설비 찾기」 줄 — FAB 도면 머리 칸과 같은 꼴(combobox + 펼침 후보 목록)로 이 층 설비를 거르고 짚어 고르며, 거른 목록을 그대로 차례로 삼아 순회를 시작한다.
 // 목록은 칸을 누르거나 글을 치거나 ↓ 일 때 열리고(초점만으로는 열리지 않음), 초점을 잃으면 닫힌다. 목록 상자 어디를 눌러도 초점은 칸에 남는다.
 // Esc 는 글과 목록을 함께 걷고, 걷을 것이 없으면 흘려 보내 3D 칸이 큰 지도를 닫는다. 한글 조합 중 키는 받지도 흘리지도 않는다.
+// 「순회 시작」 은 글을 쳐 두 대 이상 걸렸을 때만 켜진다 — 목록이 닫혀 있어도 친 글로 거른 차례를 쓴다.
 // 장면이 다시 서면 짚은 줄을 id 로 이어 쥔다. 친 글 · 짚은 줄은 이 칸이 서 있는 동안만 남는다(UI-PRF-04).
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import { composingKey } from '../grid/core/list/ime.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { StButton } from '../ui/stlike/stlike.tsx'
 import { Tipped } from '../ui/Tip.tsx'
 import { SPACE3D_TEXT } from './texts.ts'
+import { TOUR_MIN } from './tour.ts'
 import type { UnitBox } from './types.ts'
 import { findUnits, unitName } from './unitFind.ts'
 
@@ -23,10 +26,12 @@ export function MapFind(props: {
   onMarks: (ids: ReadonlySet<string> | null, active: string | null) => void
   /** 고른 설비로 간다 — 가지 못했으면(설 자리 없음) 거짓. */
   onGo: (unit: UnitBox) => boolean
+  /** 거른 설비를 보이는 차례 그대로 순회로 삼는다 — 없으면 「순회 시작」 을 세우지 않는다. */
+  onTour?: ((units: readonly UnitBox[]) => void) | undefined
   /** 친 글로 후보가 없게 된 때 그 글을 읽어 준다. */
   onSay?: ((text: string) => void) | undefined
 }) {
-  const { units, width, listMaxPx, inputRef, onMarks, onGo, onSay } = props
+  const { units, width, listMaxPx, inputRef, onMarks, onGo, onTour, onSay } = props
   const listId = useId()
   const listRef = useRef<HTMLDivElement>(null)
   // 마우스로 짚은 줄은 이미 보이는 자리라 목록을 굴리지 않는다.
@@ -39,6 +44,7 @@ export function MapFind(props: {
   const at = !open || !shown.length ? -1 : Math.max(0, held)
   const active = shown[at] ?? null
   const none = open && !shown.length
+  const tourable = query.trim() !== '' && shown.length >= TOUR_MIN
 
   useEffect(() => {
     onMarks(open && query.trim() ? new Set(shown.map((unit) => unit.id)) : null, active?.id ?? null)
@@ -142,6 +148,19 @@ export function MapFind(props: {
       ) : (
         input
       )}
+      {onTour ? (
+        <StButton
+          testId="capa-space3d-tour-start"
+          disabled={!tourable}
+          help={tourable ? SPACE3D_TEXT.tourStartHelp(shown.length) : SPACE3D_TEXT.tourNeedTwo}
+          onClick={() => {
+            onTour(shown)
+            clear()
+          }}
+        >
+          {SPACE3D_TEXT.tourStart}
+        </StButton>
+      ) : null}
       {open && !locked ? (
         <div
           ref={listRef}

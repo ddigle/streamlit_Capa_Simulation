@@ -268,7 +268,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
     does: '오른쪽 칸 · 다음 탭 · 다음 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김) · 3D 걷기 오른쪽으로 돌기',
     where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx'],
   },
-  // 3D 보기 걷기 · 지도 — 글쇠 자리(code)로 읽고 Ctrl · ⌘ · Alt 가 함께면 받지 않는다(Space3DView). 마우스 대안은 끌기 · 「둘러보기」 · 「지도」 · 작은 지도 · 찾기 칸 누름.
+  // 3D 보기 걷기 · 지도 · 순회 — 글쇠 자리(code)로 읽고 Ctrl · ⌘ · Alt 가 함께면 받지 않는다(Space3DView). 마우스 대안은 끌기 · 「둘러보기」 · 「지도」 · 작은 지도 · 찾기 칸 누름 · 순회 띠.
   { key: 'KeyW', does: '3D 걷기 앞으로(↑ 와 같음)', where: ['space3d/motion.ts'] },
   { key: 'KeyS', does: '3D 걷기 뒤로(↓ 와 같음)', where: ['space3d/motion.ts'] },
   { key: 'KeyA', does: '3D 걷기 왼쪽 옆걸음', where: ['space3d/motion.ts'] },
@@ -279,6 +279,8 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   { key: 'ShiftRight', does: '3D 걷기 누르는 동안 달리기', where: ['space3d/motion.ts'] },
   { key: 'KeyM', does: '3D 큰 지도 열고 닫기', where: ['space3d/Space3DView.tsx'] },
   { key: 'KeyF', does: '3D 큰 지도를 열고 설비 찾기 칸으로(열려 있으면 찾기 칸으로)', where: ['space3d/Space3DView.tsx'] },
+  { key: 'KeyN', does: '3D 순회 다음 설비 앞으로', where: ['space3d/Space3DView.tsx'] },
+  { key: 'KeyP', does: '3D 순회 앞 설비 앞으로', where: ['space3d/Space3DView.tsx'] },
   { key: 'PageUp', does: '한 화면 위(Alt 는 왼쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'PageDown', does: '한 화면 아래(Alt 는 오른쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸) · 메뉴 첫 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx'] },
@@ -346,7 +348,7 @@ const KEY_NAMES: ReadonlySet<string> = new Set([
   'Insert',
   'Process',
   ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
-  // 3D 글쇠 자리(code) — 글자 키라 걷기는 `*_CODES` 묶음, 큰 지도 · 설비 찾기는 code 같음 비교로만 견준다.
+  // 3D 글쇠 자리(code) — 글자 키라 걷기는 `*_CODES` 묶음, 큰 지도 · 설비 찾기 · 순회는 code 같음 비교로만 견준다.
   'KeyW',
   'KeyA',
   'KeyS',
@@ -357,6 +359,8 @@ const KEY_NAMES: ReadonlySet<string> = new Set([
   'ShiftRight',
   'KeyM',
   'KeyF',
+  'KeyN',
+  'KeyP',
 ])
 
 /** 소스 한 파일이 키로 견주는 키 이름 · Ctrl 글자 — `key|.key|.code ===/!== '<키>'` · `[…].includes(key)` · `case '<키>':` · 단축키 글자 비교 ·
