@@ -70,7 +70,13 @@ export function shownConditions(
     return withEquipment({ ...base, rows: [...own, ...dimmed(kept)] }, equipment, decl)
   }
   const shellScenario: ConditionRow | undefined = base?.rows.find((row) => row.slug === 'scenario')
-  const rows = fresh.rows
+  // 화면이 제 줄(공정)만 알린 탭 — 그 탭이 읽는 공통 줄은 껍데기 줄을 그 앞에 세운다(가용설비 「Static 대비 일정」).
+  const lacking = common
+    ? (base?.rows ?? [])
+        .filter((row) => shared(row.slug) && reads(row.slug) && !fresh.rows.some((item) => item.slug === row.slug))
+        .map((row) => (row.slug === 'period' && early ? { ...row, status: early } : row))
+    : []
+  const rows = [...lacking, ...fresh.rows]
     .map((row) => (row.slug === 'scenario' && shellScenario ? shellScenario : row))
     .filter((row) => !common || reads(row.slug))
   return withEquipment({ ...fresh, rows: dimmed(rows) }, equipment, decl)

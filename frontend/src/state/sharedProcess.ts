@@ -110,6 +110,21 @@ export function singleApplied(
   return state.followed[screen] === selected && state.values.includes(selected)
 }
 
+/** 하나 고름 화면의 「공정」 줄 표지(지금 render_process_choice) — 강조 · 다른 화면에서 온 출처 · 공용 값이 이 화면 목록에 하나도 없음. */
+export function singleMarks(
+  state: Pick<SharedProcessState, 'values' | 'origin' | 'followed'>,
+  screen: string,
+  options: readonly string[],
+  selected: string | null,
+): { on: boolean; origin: string; gone: boolean } {
+  const on = singleApplied(state, screen, selected)
+  return {
+    on,
+    origin: on && state.origin && state.origin !== screen ? state.origin : '',
+    gone: insideOf(state.values, options).length === 0 && missingOf(state.values, options).length > 0,
+  }
+}
+
 /** 지금 공용 값이 이 화면에 어떻게 걸리나 — 값이 없으면 null(지금 screen_mark). */
 export function screenMark(
   state: Pick<SharedProcessState, 'values' | 'drawn' | 'seen' | 'followed' | 'version'>,

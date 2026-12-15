@@ -19,6 +19,9 @@
   패널의
   순수 글 함수 · 상수는 그대로 들여 쓴다. 세션을 읽는 함수(`_sheet_heading` · `scenario_line` ·
   `remembered_equipment_suffix` · `viewer_can`)는 부르지 않고 요청 값으로 다시 짓는다.
+- **공정**은 조회 조건 패널의 「공정」 줄(`gap.process` — 하나 고름)이다. 판 맨 앞 타일이 「전체
+  합계」 고, 공용 공정을 따라 열지는 브라우저가 정해 `process` 로 묻는다(이 탭은 받기만 — 여기서
+  고른 공정은 다른 화면에 걸리지 않는다). 선택지 앞에서 멈추면 잠긴 줄이다.
 - **설비 표**는 Main 과 같은 계산 사본(`available_equipment_view.calculation_frames` — 저장본
   쪽)이다.
 - **상태 알림**은 지금 회차 차례 — 머리 넷(SB-19 · SB-20 · EQ-04 · EQ-12) → EQ-07 → EQ-08 → EQ-06 →
@@ -59,6 +62,7 @@ from capa_simulation.api.available_equipment_view import (
     period_limits,
     unit_notes,
 )
+from capa_simulation.api.shared_process_row import SINGLE, process_row
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -75,6 +79,9 @@ GAP_TAB_PATH: Final = "Summary › Static 대비 일정"
 # 시트 CSV 「항목」 · 시트 엑셀은 지금 「가용」 그대로).
 SHEET_SUM_LABEL: Final = "= 가용"
 ALL_PROCESSES: Final = "전체 합계"
+# 조회 조건 패널 「공정」 줄의 이름 — Main(「가용설비」 — 여러 개 따라감)과 따로 받는다. 이 탭은
+# 받기만 하므로 다른 화면의 출처 글이 되지 않는다.
+SHARED_PROCESS_SCREEN: Final = "Static 대비 일정"
 RESULT_VIEWS: Final = ("가용대수 비교", "분류별 내역", "확보율 교차검증")
 DETAIL_MODES: Final = ("시트", "호기 목록")
 FILE_NAMES: Final = ("sheet.csv", "sheet.xlsx", "units.csv", "units.xlsx")
@@ -788,7 +795,11 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     from capa_simulation.components.plotly_layout import hover_chart_config, static_chart_config
     from capa_simulation.components.sample_data import NO_UNITS_MARK
     from capa_simulation.design import tokens
-    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
+    from capa_simulation.page_bootstrap import (
+        BOOTSTRAP_ERRORS,
+        STOPPED_FIELD_VALUE,
+        bootstrap_error_message,
+    )
     from capa_simulation.persistence.equipment_cache import (
         load_manual_downtime,
         load_process_cutoff,
@@ -828,8 +839,15 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         "period_limits": period_limits(ask.start, ask.end, opened.today),
     }
     gap.blocks[f"{GAP}.card"] = card
+    # 공정은 조회 조건 패널의 「공정」 줄이다(하나 고름) — 선택지가 서기 전에 멈추면 잠긴 줄로
+    # 남는다.
     if _no_units(opened):
         gap.blocks[f"{GAP}.mark"] = {"text": NO_UNITS_MARK, "help": NO_UNITS_HELP}
+        gap.blocks[f"{GAP}.process"] = process_row((), screen=SHARED_PROCESS_SCREEN, mode=SINGLE)
+    else:
+        gap.blocks[f"{GAP}.process"] = process_row(
+            (), screen=SHARED_PROCESS_SCREEN, mode=SINGLE, stopped=STOPPED_FIELD_VALUE
+        )
 
     if ask.start > ask.end:
         # 새 화면의 조회일은 시작 · 끝 칸 둘이라 거꾸로 고를 수 있다(지금 범위 칸은 거꾸로
@@ -937,12 +955,15 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     process_format = labels.unique_format_func([ALL_PROCESSES, *known], reserved=(ALL_PROCESSES,))
     options = [ALL_PROCESSES, *sorted(processes, key=lambda name: (process_format(name), name))]
     selected = ask.process if ask.process in options else ALL_PROCESSES
-    card["process"] = {
-        "label": "공정",
-        "options": [{"value": name, "label": process_format(name)} for name in options],
-        "value": selected,
-    }
     process = None if selected == ALL_PROCESSES else selected
+    gap.blocks[f"{GAP}.process"] = process_row(
+        options[1:],
+        process_format,
+        screen=SHARED_PROCESS_SCREEN,
+        mode=SINGLE,
+        selected=process,
+        whole=ALL_PROCESSES,
+    )
 
     if ask.result == RESULT_VIEWS[2]:
         checked = _cross_check(
