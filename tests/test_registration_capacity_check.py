@@ -39,6 +39,7 @@ from capa_simulation.services.core_data_pipeline import (
 from capa_simulation.services.unit_capacity import (
     JOIN_BLANK_VALUE,
     JOIN_DUPLICATE_KEY,
+    JOIN_NONPOSITIVE,
     ReferenceJoinProblem,
 )
 
@@ -90,6 +91,33 @@ def test_a_blank_run_rate_on_a_live_route_is_caught_before_saving() -> None:
     assert PROCESS in notice
     assert "기준 정보 화면 「효율」 표에서 그 칸에 0보다 큰 값을 넣고" in notice
     assert "새 리비전으로 저장하면 r2부터 계산이 섭니다." in notice
+
+
+def test_a_zero_vital_on_a_live_route_names_its_shape_and_points_to_the_vital_table() -> None:
+    """편중률 0 이하 멈춤도 꼴 「0 이하」 와 수가 메모에 실리고(꼴 없는 「(RQ_VITAL)」 이
+    아니다), 푸는 길은 기준 정보 「여유율」 표다."""
+    frame = SEED.source_data.copy()
+    month = int(frame.loc[frame["공정"].eq(PROCESS), "생산계획년월"].min())
+    frame.loc[frame["공정"].eq(PROCESS) & frame["생산계획년월"].eq(month), "편중률"] = 0.0
+
+    check = check_registration_capacity(_prepared(frame).reference_tables)
+
+    assert check.stopped and check.problem is not None
+    assert (check.problem.table, check.problem.shape) == ("RQ_VITAL", JOIN_NONPOSITIVE)
+    assert check.memo().startswith("대당 Capa 계산 멈춤(RQ_VITAL 0 이하 키 ")
+    assert PROCESS not in check.memo()
+    assert "기준 정보 화면 「여유율」 표에서 그 칸에 0보다 큰 값을 넣고" in check.fix_hint(1)
+    assert not check.fixed_at_source
+
+
+def test_a_broken_table_hint_names_area_name_among_the_shapes() -> None:
+    """원천 다시 등록으로만 푸는 꼴의 글은 Area_Name 도 꼽는다(표 자체가 깨진 꼴 넷)."""
+    check = RegistrationCapacityCheck("RQ_UPEH의 Area_Name은 Main 또는 MI여야 합니다: ['X']")
+
+    assert check.fix_hint(1) == (
+        "표 자체가 깨진 꼴(컬럼 · 월 형식 · 연결 키 · Area_Name)이라 기준 정보 화면에서는 고칠 수 "
+        "없습니다 — 원천을 고쳐 다시 등록하세요."
+    )
 
 
 def _upeh_table_damaged(area: str, process: str, column: str, value: float | None) -> pd.DataFrame:

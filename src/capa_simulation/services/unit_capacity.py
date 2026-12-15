@@ -166,8 +166,9 @@ _VALUE_NO_MATCH = 3
 
 # 기준정보 한 표를 경로에 붙이다 멈춘 꼴(`ReferenceJoinProblem.shape`). 여러 꼴이 모두 같은 표
 # 이름의 `ValueError` 로 올라오므로, 문구를 찍지 못하는 집계(사내 런북 6-3 a)는 이 이름과 개수로
-# 가른다. `RQ_UPEH` 표 자체의 검사(`_prepare_performance`)도 같은 이름을 쓰고, MI 행 ST 0 이하만
-# 그 표의 꼴(`JOIN_NONPOSITIVE`)이다.
+# 가른다. `RQ_UPEH` 표 자체의 검사(`_prepare_performance`)도 같은 이름을 쓴다. 「0 이하」
+# (`JOIN_NONPOSITIVE`)는 붙인 뒤 편중률 · 모듈수 · RUN_DAY(`_assert_positive`)와 그 표의 MI 행
+# ST 다.
 JOIN_MISSING_COLUMN = "컬럼 없음"
 JOIN_BAD_MONTH = "월 형식"
 JOIN_BAD_AREA = "Area_Name 값"
@@ -193,9 +194,10 @@ class ReferenceJoinProblem:
     찍는다.
 
     - `keys` — 걸린 업무 키 수. `rows` — 걸린 행 수다. 붙인 뒤에 보는 꼴(빈 값·숫자 아님·
-      연결값 없음)은 그 키에 붙은 대당 Capa **경로** 행 가운데 제외 뒤에 남은 것, 붙이기 전에 보는
-      꼴(월 형식·연결 키)은 그 기준정보 표의 행이다. 경로의 바탕 표(`RQ_UPEH`)의 값 꼴(빈 값 ·
-      0 이하)은 그 표의 행이 곧 경로라 키와 경로가 같고, 어느 칸인지(UPEH · ST)는 `columns` 다.
+      연결값 없음 · 0 이하)은 그 키에 붙은 대당 Capa **경로** 행 가운데 제외 뒤에 남은 것,
+      붙이기 전에 보는 꼴(월 형식·연결 키)은 그 기준정보 표의 행이다. 경로의 바탕
+      표(`RQ_UPEH`)의 값 꼴(빈 값 · 0 이하)은 그 표의 행이 곧 경로라 키와 경로가 같고, 어느
+      칸인지(UPEH · ST)는 `columns` 다.
     - `spacing_keys` — 연결 키 중복 가운데 원래 글자로는 다르고 앞뒤 공백을 떼면 같아지는 키.
       등록은 원래 글자로 접고 계산은 공백을 떼고 붙여서 생기는 겹침이다.
     """
@@ -869,15 +871,23 @@ def _assert_positive(
 
     건수는 걸린 계산 행이 아니라 그 행들이 쓴 키 조합(기준정보 표의 칸) 수다 — 빈 값·숫자 아님
     칸의 건수(`_attached_error`)와 같다. 한 칸이 여러 계산 경로에 붙으므로 행으로 세면 고칠 칸보다
-    크게 나온다.
+    크게 나온다. 다른 값 꼴처럼 `ReferenceJoinError` 로 올려 꼴 「0 이하」 와 키 · 경로 수를
+    든다 — 글을 찍지 못하는 집계(6-3 a · 8-2D)가 꼴 없는 멈춤(`-`)으로 적지 않게.
     """
     nonpositive = data[column].le(0)
     if not bool(nonpositive.any()):
         return
     distinct = data.loc[nonpositive, [*keys, column]].drop_duplicates(subset=keys)
-    raise ValueError(
+    raise ReferenceJoinError(
         f"{table_name}의 {column} 값은 0보다 커야 합니다:"
-        f" {len(distinct):,}건, 예시 {distinct.head(5).to_dict('records')}"
+        f" {len(distinct):,}건, 예시 {distinct.head(5).to_dict('records')}",
+        ReferenceJoinProblem(
+            table_name,
+            JOIN_NONPOSITIVE,
+            columns=(column,),
+            keys=len(distinct),
+            rows=int(nonpositive.sum()),
+        ),
     )
 
 

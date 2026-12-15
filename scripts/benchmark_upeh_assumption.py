@@ -69,7 +69,7 @@ from capa_simulation.services.required_equipment import calculate_required_equip
 from capa_simulation.services.required_shortening import TARGET_LEVELS, plan_required_shortening
 from capa_simulation.services.revision_compatibility import CUSTOM_MIGRATION, custom_blank_filled
 from capa_simulation.services.route_load_exceptions import NO_ROUTE_LOAD_EXCEPTIONS
-from capa_simulation.services.unit_capacity import calculate_unit_capacity
+from capa_simulation.services.unit_capacity import calculate_unit_capacity, failure_kind
 from capa_simulation.services.upeh_assumption import (
     PERCENT_MAX,
     PERCENT_MIN,
@@ -242,7 +242,8 @@ def measure(data_dir: Path, *, percent: int, today: date) -> dict[str, object]:
         scale_seconds = time.perf_counter() - started
         assumed_seconds, _, assumed_units = plan(scaled)
     except Exception as exc:  # 사본의 문구에는 공정·제품 이름이 실린다 — 단계와 종류만 남긴다
-        raise RuntimeError(f"{stage} 실패 — {type(exc).__name__}") from None
+        # 종류 이름은 앱 집계와 같이 적는다 — 기준정보 연결 오류도 `ValueError`(`failure_kind`).
+        raise RuntimeError(f"{stage} 실패 — {failure_kind(exc)}") from None
     assumed_total = scale_seconds + assumed_seconds
     return {
         "percent": percent,
