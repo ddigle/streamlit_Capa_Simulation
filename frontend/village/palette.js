@@ -312,6 +312,8 @@ export const RAMP = Object.freeze({
   roof: ['#5e1c20', PAL.red03, PAL.red04, PAL.red09, '#e28d80'],
   plaster: ['#b3996f', PAL.tan22, PAL.cream02, '#f9edd3', PAL.white],
   glass: ['#4d7f9d', '#78b3cd', PAL.blue19, '#cbecf7', PAL.white],
+  board: ['#6f4a21', '#a97a3c', '#dbb26c', '#e6c07c', '#f5dca6'],
+  felt: ['#2f5240', PAL.green03, PAL.green09, PAL.green14, PAL.green19],
 });
 for (const steps of Object.values(RAMP)) Object.freeze(steps);
 
