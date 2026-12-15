@@ -60,6 +60,13 @@ from capa_simulation.services.floor_layout_profile import FloorCanvasMap
 from capa_simulation.services.frame_contracts import require_columns, scalar_match_key
 from capa_simulation.services.korean_particle import with_direction_particle, with_topic_particle
 
+# 설비 CSV 를 글로 읽지 못했을 때(UTF-8 · CP949 둘 다 아님)의 거절 글. 사내 문서 보안(DRM)이 바꾼
+# 파일도 여기로 온다 — 바이트로 DRM 을 가르지 않고, 설계된 길인 곁의 붙여넣기 칸을 가리킨다.
+UNREADABLE_CSV_TEXT = (
+    "{label} CSV 글자를 읽지 못했습니다 — UTF-8 · CP949 CSV 가 아닙니다(문서 보안(DRM)이 걸렸거나 "
+    "다른 꼴로 저장된 파일). 파일을 Excel 로 열어 표를 머리글째 복사해 「Excel 표 붙여넣기」 칸에 "
+    "붙여넣으세요."
+)
 SAMPLE_EQUIPMENT_ID = "SAM01"
 SAMPLE_EQUIPMENT_MANAGER = "홍길동"
 SAMPLE_EQUIPMENT_NOTE = "이력 기록"
@@ -678,7 +685,7 @@ def _read_csv_frame(payload: bytes, label: str) -> pd.DataFrame:
         except UnicodeDecodeError as exc:
             last_error = exc
     else:
-        raise ValueError(f"{label} CSV 인코딩은 UTF-8 또는 CP949여야 합니다.") from last_error
+        raise ValueError(UNREADABLE_CSV_TEXT.format(label=label)) from last_error
     _reject_duplicate_csv_headers(frame, label)
     # 내보내기가 씌운 Excel 지킴을 붙여넣기 입구(`parse_clipboard_table`)처럼 여기서 한 겹 벗긴다.
     return restore_csv_frame(drop_empty_unnamed_columns(frame))
