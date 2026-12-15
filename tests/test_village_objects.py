@@ -41,6 +41,8 @@ async function main() {
   const F = await import(input.urls.farm);
   const quiet = ['sit', 'net', 'people', 'where', 'sys', 'log', 'deco', 'hud', 'hotbar'];
   for (const k of quiet) UI[k] = () => {};
+  // 여기서 보지 않는 화면 부름은 아무 일도 하지 않는다
+  Object.setPrototypeOf(UI, new Proxy({}, { get: () => () => {} }));
   UI.modalOpen = () => false;
   let used = [], now = 0, wall = 0, reduce = false, cb = null, room = {};
   for (const k of ['shop', 'board', 'bin']) UI[k] = (...a) => { used.push([k, a.length]); };

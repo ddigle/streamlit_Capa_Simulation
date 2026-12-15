@@ -40,7 +40,8 @@ async function main() {
   Object.defineProperty(globalThis, 'performance', { value: { now: () => now } });
   globalThis.requestAnimationFrame = (f) => { next = f; return 1; };
   globalThis.matchMedia = () => ({ matches: false });
-  for (const k of ['modalOpen', 'cardTick', 'cardClose', 'sit']) UI[k] = () => false;
+  // 화면 부름은 아무 일도 하지 않는다 — 알림창(그리다 멈춤)만 바로 알린다
+  for (const k of Object.keys(UI)) UI[k] = () => false;
   UI.toast = (m) => { throw new Error(m); };
   const { weatherOf, dayNow } = await load('base.js');
   let wall = Date.UTC(2026, 5, 1) + 90000;
