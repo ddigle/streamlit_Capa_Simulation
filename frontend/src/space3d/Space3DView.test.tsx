@@ -649,7 +649,7 @@ describe('3D 보기 화면', () => {
     fireEvent.pointerEnter(plan)
     fireEvent.pointerMove(plan, bigMapPoint(SCENE_1F, unit.rect.x + unit.rect.w / 2, unit.rect.y + unit.rect.h / 2))
     expect(plan.dataset['hover']).toBe(unit.id)
-    expect(view.getByTestId('capa-space3d-map').querySelector('.capa-space3d-map-tag')).toBeNull()
+    expect(view.queryByRole('tooltip')).toBeNull()
     await waitFor(() => expect(view.getByRole('tooltip').textContent).toBe(unit.label || unit.id), { timeout: 2500 })
     // 그 안에서 옮기면 곧바로 따라간다.
     const locked = SCENE_1F.portals.find((portal) => portal.locked !== null)

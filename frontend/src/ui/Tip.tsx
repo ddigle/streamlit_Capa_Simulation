@@ -1,4 +1,4 @@
-// Purpose: 풍선 한 부품 — 물음표 ⓘ(help=) · 단추 까닭 · 칩 풍선 · 표 부품 잠긴 단추 · HOME 공정 타일이 함께 쓰는 시계 · 자리 · 모습.
+// Purpose: 풍선 한 부품 — 물음표 ⓘ(help=) · 단추 까닭 · 칩 풍선 · 표 부품 잠긴 단추 · HOME 공정 타일 · 3D 큰 지도 그림 값이 함께 쓰는 시계 · 자리 · 모습.
 // 마우스는 앱 전체 지연 하나(--capa-tip-delay — 지금 앱 tip_delay 1초) 뒤에 뜬다(설계 규칙 UI-NAV-04). 키보드 초점(:focus-visible —
 // Tab 으로 닿음)은 기다리지 않고 곧바로 뜨고(개편 kbd-tip (가)), 누른 초점은 0.2초 이르게(0.8초 — 지금 Streamlit 풍선이 초점이면 JS 지연
 // 없이 글 상자를 세우고 CSS 나머지만 기다림 · UI-NAV-04 예외 · 6-44 ①) 뜬다. 꺼진 단추는 지금처럼 감싼 칸이 Tab 을 받는다.
@@ -15,6 +15,8 @@
 // 모은 두 갈래(표 부품 잠긴 단추 'grid' · HOME 공정 타일 'tile' — 따로 지었던 풍선)는 시계만 이 부품을 쓰고 꼴 · 자리 · 여는 길은 지금
 // 그대로다: 마우스는 앱 전체 지연 뒤 · 떼면 곧바로 닫힘 · Esc · 한 번에 하나 · 이어 가기와 무관, 'grid' 는 키보드 초점이면 곧바로(지금
 // :focus-visible — 누른 초점은 열지 않음), 'tile' 은 초점과 무관(마우스만). 상자 꼴 · 자리는 부르는 쪽 CSS 가 맡는다(TipBubble className).
+// 그림 값 갈래 'plot'(3D 큰 지도 — 마우스를 따라 옮기는 풍선)은 'tile' 과 같은 길이다 — 그림에 처음 들 때만 앱 전체 지연을 기다리고, 그 안에서
+// 옮기는 동안은 열린 채(글 · 자리는 부르는 쪽이 바꿈), 떠나면 곧바로 닫힌다(UI-NAV-04 그림 값 풍선).
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Icon } from './Icon.tsx'
 import { Markdown } from './Markdown.tsx'
@@ -89,8 +91,8 @@ function enterOther(own: () => void): boolean {
 type Align = 'start' | 'end' | 'center'
 
 /** 풍선 갈래 — 'help'(공용: ⓘ · 단추 까닭 · 팝오버 · 칩 · 화면 손 풍선), 'grid'(표 부품 잠긴 단추 — 지금 grid.js tipWrap),
- *  'tile'(HOME 공정 타일 — 지금 process_picker 제 풍선). 모은 둘의 여는 길은 머리말 그대로. */
-export type TipKind = 'help' | 'grid' | 'tile'
+ *  'tile'(HOME 공정 타일 — 지금 process_picker 제 풍선), 'plot'(그림 값 — 3D 큰 지도). 모은 셋의 여는 길은 머리말 그대로. */
+export type TipKind = 'help' | 'grid' | 'tile' | 'plot'
 
 /** 풍선 하나의 시계 · 표지 — 부품마다 한 번 지어 같은 것을 쓴다(회차마다 새로 짓지 않아 「한 번에 하나」 를 가를 수 있다). */
 class TipClock {

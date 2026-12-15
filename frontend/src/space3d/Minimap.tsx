@@ -5,7 +5,7 @@
 // 마우스를 올린 설비 · 통로를 테두리로 짚어 이름 · 갈 층을 풍선으로 보인다(지도에 처음 들 때만 앱 풍선 지연 뒤 — 그 안에서 옮기면 곧바로
 // 따라감, UI-NAV-04). 색은 설비 채움 · 글자(층 보기 data)와 토큰 변수(그린 회차에 칸에서 읽음 — UI-ACC-01)만 쓴다.
 import { useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react'
-import { tipDelayMs } from '../ui/Tip.tsx'
+import { TipBubble, useTip } from '../ui/Tip.tsx'
 import { PORTAL_DEPTH_M } from './dims.ts'
 import { mapHit, type MapHit } from './mapPick.ts'
 import { SPACE3D_TEXT } from './texts.ts'
@@ -313,14 +313,9 @@ export function BigMap(
   const fit = useMemo(() => bigMapSize(scene.size, room), [scene.size, room])
   useMapCanvas(canvasRef, scene, theme, fit, true, drawRef, poseRef, hoverRef)
   const [hover, setHover] = useState<Tag | null>(null)
-  // 풍선 — 지도에 처음 들 때만 앱 풍선 지연을 기다리고(지나가기만 하면 뜨지 않음), 그 안에서 옮기면 곧바로 따라간다.
-  const tipRef = useRef<{ ready: boolean; timer: number }>({ ready: false, timer: 0 })
-  const lastRef = useRef<Tag | null>(null)
-
-  useLayoutEffect(() => {
-    const tip = tipRef.current
-    return () => window.clearTimeout(tip.timer)
-  }, [])
+  // 풍선 — 공용 풍선 부품의 그림 값 갈래: 지도에 처음 들 때만 앱 풍선 지연을 기다리고(지나가기만 하면 뜨지 않음), 그 안에서 옮기면 곧바로
+  // 따라간다. 자리는 마우스 곁(아래 감싼 칸)이다.
+  const tip = useTip('start', { kind: 'plot' })
 
   const hitAt = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const { at, floor } = pointerAt(event, scene.size, fit)
@@ -340,8 +335,7 @@ export function BigMap(
     const top = (canvas?.offsetTop ?? 0) + (canvas?.clientTop ?? 0)
     const flip = at.x > fit.w * 0.6
     const next = key ? { key, text: mapHitText(hit), x: left + at.x + (flip ? -TAG_GAP_PX : TAG_GAP_PX), y: top + at.y + TAG_GAP_PX, flip } : null
-    lastRef.current = next
-    if (tipRef.current.ready) setHover(next)
+    setHover(next)
   }
 
   return (
@@ -361,24 +355,14 @@ export function BigMap(
         className="capa-space3d-map-plan"
         aria-label={props.label}
         style={{ width: `${fit.w}px`, height: `${fit.h}px` }}
-        onPointerEnter={() => {
-          const tip = tipRef.current
-          window.clearTimeout(tip.timer)
-          tip.ready = false
-          tip.timer = window.setTimeout(() => {
-            tip.ready = true
-            setHover(lastRef.current)
-          }, tipDelayMs())
-        }}
+        aria-describedby={tip.open && hover ? tip.id : undefined}
+        onPointerEnter={tip.handlers.onPointerEnter}
         onPointerMove={(event) => {
           const { at, hit } = hitAt(event)
           showHover(hit, at)
         }}
-        onPointerLeave={() => {
-          const tip = tipRef.current
-          window.clearTimeout(tip.timer)
-          tip.ready = false
-          lastRef.current = null
+        onPointerLeave={(event) => {
+          tip.handlers.onPointerLeave(event)
           setHover(null)
           if (hoverRef.current) {
             hoverRef.current = null
@@ -395,11 +379,10 @@ export function BigMap(
       />
       {hover ? (
         <div
-          className="capa-space3d-map-tag"
-          role="tooltip"
+          className="capa-space3d-map-tagbox"
           style={{ transform: `translate(${Math.round(hover.x)}px, ${Math.round(hover.y)}px)${hover.flip ? ' translateX(-100%)' : ''}` }}
         >
-          {hover.text}
+          <TipBubble tip={tip} text={hover.text} className="capa-space3d-map-tag" />
         </div>
       ) : null}
     </div>
