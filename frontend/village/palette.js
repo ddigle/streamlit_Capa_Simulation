@@ -413,3 +413,20 @@ export const FUR = Object.freeze({
   skin: ['#8a5a44', '#c08a6c', '#e3b094', '#f4ccb2', '#ffe6d6'],
 });
 for (const steps of Object.values(FUR)) Object.freeze(steps);
+
+// 집 안 물건의 재료 사다리 — RAMP 와 같은 꼴(다섯 단, 0 이 가장 어둡다)이고 art/furniture.js 만 쓴다. 되도록 위의 색으로 채우고, 없는 단만 새 색이다.
+// quilt 이불 · sage 소파 천 · rose 분홍 천 · walnut 짙은 나무 · clay 질그릇 · 벽돌 · honey 겨자 천 · mint 부엌 칠 · steel 쇠 · brass 놋쇠 · fur 인형 털 · paper 한지
+export const ROOM = Object.freeze({
+  quilt: [PAL.blue05, PAL.blue08, PAL.blue12, PAL.blue18, PAL.blue27],
+  sage: ['#35604a', PAL.green03, PAL.green14, PAL.green19, PAL.green23],
+  rose: [PAL.pink01, '#d17a8d', PAL.pink03, PAL.pink09, PAL.cream18],
+  walnut: [PAL.brown02, PAL.brown08, PAL.brown22, PAL.brown36, PAL.tan12],
+  clay: [PAL.brown27, PAL.orange01, PAL.orange03, PAL.orange05, PAL.cream03],
+  honey: [PAL.woodShade, PAL.goldEdge, PAL.yellow06, PAL.yellow09, PAL.cream10],
+  mint: [PAL.teal03, '#74b3a5', PAL.green22, PAL.green23, PAL.green24],
+  steel: ['#5d6975', PAL.gray07, PAL.blue17, PAL.blue28, PAL.white],
+  brass: [PAL.brown21, PAL.brown42, PAL.tan11, PAL.yellow09, PAL.cream10],
+  fur: [PAL.brown16, PAL.brown33, PAL.tan05, PAL.tan21, PAL.tan29],
+  paper: [PAL.tan22, PAL.cream02, PAL.cream10, PAL.cream17, PAL.white],
+});
+for (const steps of Object.values(ROOM)) Object.freeze(steps);
