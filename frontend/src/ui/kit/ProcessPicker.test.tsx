@@ -3,6 +3,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applyReady, ProcessBoard, ProcessPicker, stepTile, type ProcessOption } from './ProcessPicker.tsx'
 
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const CSS = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/processPicker.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+/** 선택자의 선언 글. */
+const rule = (selector: string) => [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((match) => (match[1] ?? '').trim() === selector)?.[2] ?? ''
+
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
@@ -39,6 +45,13 @@ describe('어느 화면에서나 같은 판', () => {
     const stops = [...box().querySelectorAll<HTMLElement>('.kit-dialog-body input, .kit-dialog-body button')].filter((node) => node.tabIndex >= 0 && !(node as HTMLButtonElement).disabled)
     expect(stops.map((node) => node.getAttribute('aria-label') ?? node.dataset.key ?? node.dataset.value)).toEqual(['공정 찾기', 'sidebar_process_all', 'sidebar_process_apply', 'DEMO_P04'])
     await waitFor(() => expect(document.activeElement).toBe(find()))
+  })
+
+  it('덩이 사이는 한 틈이고(단추 줄이 타일 · 값 줄에 붙지 않음), 팝업 몸을 굴려도 찾기 · 「적용」 줄이 위에 붙으며, 타일은 폭이 같은 칸이다', () => {
+    expect(rule('.kit-proc')).toMatch(/flex-direction: column;\s+gap: var\(--t-gap-block\)/)
+    expect(rule(".kit-proc[data-in='dialog'] > .kit-proc-bar")).toMatch(/position: sticky;[\s\S]*top: 0;/)
+    expect(rule('.kit-proc-grid')).toMatch(/repeat\(auto-fill, minmax\(min\(var\(--c-proc-tile-w\), 100%\), 1fr\)\)/)
+    expect(rule('.kit-proc-name')).toMatch(/text-overflow: ellipsis/)
   })
 
   it('타일은 초안만 바꾸고 「적용」 이 선택지 차례로 보낸 뒤 닫는다 — 초안이 지금 값 그대로면 잠긴다', () => {

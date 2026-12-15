@@ -99,7 +99,6 @@ const LEGACY_LOOK_CALLERS: Record<string, string> = {
   'screens/load_conversion/dialogs.tsx VirtualProductDialog': 'st md',
   'screens/reference_data/PasteDialog.tsx PasteDialog': 'paste 붙여넣기',
   'screens/reference_data/StepDialog.tsx StepDialog': 'ref lg',
-  'screens/reference_data/pickers.tsx ProcessDialog': 'ref sm',
   'screens/required_shortening/dialogs.tsx CumulativeDialog': 'shk md',
   'screens/required_shortening/dialogs.tsx LevelDialog': 'shk sm',
   'screens/required_shortening/qual.tsx QualDialog': 'shk 제 폭',
@@ -118,7 +117,6 @@ const LEGACY_LOOK_CALLERS: Record<string, string> = {
 const LEGACY_HATCHES = [
   'screens/available_equipment_status/CutoffDialog.tsx closeLabel',
   'screens/load_conversion/dialogs.tsx closeLabel',
-  'screens/reference_data/pickers.tsx onKeyDown',
   'screens/required_shortening/qual.tsx width',
   'shell/GuideDialog.tsx closeLabel',
 ]

@@ -297,31 +297,6 @@
   cursor: pointer;
 }
 
-/* 조회 조건 「공정」 판 — 단추 줄 · 찾기 칸 · 공정 알약 사이는 같은 틈 10. */
-[data-key='sidebar_process_dialog'] .capa-action-row {
-  margin-bottom: 10px;
-}
-.capa-process-tiles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-.capa-process-tile {
-  padding: 4px 10px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: 999px;
-  background: var(--capa-surface);
-  color: var(--capa-text);
-  font: inherit;
-  cursor: pointer;
-}
-.capa-process-tile[aria-pressed='true'] {
-  border-color: var(--capa-accent);
-  background: var(--capa-accent);
-  color: var(--capa-accent-text);
-}
-
 /* 작업 줄은 제 폭만 차지하고 그리드보다 위에 선다 — 한 줄 꼴에서 표 도구 막대(왼쪽 비움)가 단추를 덮지 않고 둘 다 눌린다(지금
    edit_grid.one_line_style 의 단추 줄 규칙). */
 .capa-action-row[data-key='reference_action_row'] {

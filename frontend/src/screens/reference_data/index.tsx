@@ -27,7 +27,8 @@ import { newMonthColumns } from '../../ui/newColumns.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceDraft, type ReferenceView, type TableInfo } from './api.ts'
 import { editMarkMoved, GridBook, type EditMark, type LoadedGrid } from './grids.ts'
-import { MultiPick, ProcessDialog } from './pickers.tsx'
+import { SharedProcessPicker } from '../../shell/processField.tsx'
+import { MultiPick } from './pickers.tsx'
 import { PasteDialog } from './PasteDialog.tsx'
 import { StepDialog } from './StepDialog.tsx'
 import './reference.css'
@@ -36,7 +37,6 @@ import { StateBox } from '../../ui/StateBox.tsx'
 const TITLE = '기준 정보'
 const STEP = 'STEP'
 const DEFAULT_DATASET = 'RQ_UPEH'
-const PROCESS_FIELD = 'sidebar_process_field'
 const KEY_SEPARATOR = '\u001f'
 const DUPLICATE_SEPARATOR = '\u001e'
 // 표 도구 막대 칸 폭 저장 열쇠의 호스트(지금 reference_grid_keys.GRID_HOST).
@@ -136,7 +136,6 @@ export default function ReferenceData() {
   const [notice, setNotice] = useState<Notice>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [stepOpen, setStepOpen] = useState(false)
-  const [processOpen, setProcessOpen] = useState(false)
   const kinds = block<{ items: [string, string][] }>(data, 'kinds')?.items ?? []
   const pending = book.pending()
   // 표마다 마지막으로 받은 표 정의 — 숨긴 표의 그리드도 같은 꼴로 살아 있게(부품 나무가 바뀌면 다시 세워진다).
@@ -183,17 +182,6 @@ export default function ReferenceData() {
     // 편집본을 버렸거나(editsGen · bookGen) 다시 불러왔거나(loads) 다른 화면 적용으로 책을 비웠으면(otherGen) 고른 표를 다시 연다.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- 네 세대는 book.follow 가 책을 비운 표지다.
   }, [book, dataset, source, resolved, isTable, table, editsGen, bookGen, loads, otherGen])
-
-  // 조회 조건 「공정」 칸 — 바깥 틀의 값 칸을 누르면 이 화면이 고르는 판을 연다(공용 공정 판은 바깥 틀 몫 — 그 전까지).
-  useEffect(() => {
-    if (!isTable) return
-    const onClick = (event: MouseEvent) => {
-      const target = event.target instanceof Element ? event.target.closest(`[data-key="${PROCESS_FIELD}"]`) : null
-      if (target) setProcessOpen(true)
-    }
-    document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
-  }, [isTable])
 
   // 종류를 바꾸면 그 자리 알림(오류 · 경고)을 걷는다 — 지금 화면도 다른 종류의 작업 줄 칸에 앞 표의 알림이 남지 않는다.
   const pick = useCallback(
@@ -420,22 +408,10 @@ export default function ReferenceData() {
           }}
         />
       ) : null}
-      {processOpen && isTable && table?.process ? (
-        <ProcessDialog
-          options={table.process}
-          selected={process}
-          onClose={() => setProcessOpen(false)}
-          onApply={(values) => {
-            // 지금 shared_process.apply_from_screen 규칙 — 이 화면에 없는 공용 값은 남기고, 이 화면 공정을 모두 켜면 이 화면 몫은 전체.
-            const options = table.process ?? []
-            sharedProcess.getState().applyFromScreen(
-              values,
-              options.map((option) => String(option.value)),
-              TITLE,
-              Object.fromEntries(options.map((option) => [String(option.value), option.text])),
-            )
-            setProcessOpen(false)
-          }}
+      {isTable && table?.process ? (
+        <SharedProcessPicker
+          row={{ options: table.process.map((option) => String(option.value)), texts: table.process.map((option) => option.text), selected: process }}
+          screen={TITLE}
         />
       ) : null}
     </div>

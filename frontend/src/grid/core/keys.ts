@@ -202,7 +202,6 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/constraint_simulation/widgets.tsx',
       'screens/home/BottleneckKeys.tsx',
       'screens/home/ShareFocus.tsx',
-      'screens/reference_data/pickers.tsx',
       'screens/required_shortening/dialogs.tsx',
       'screens/scenario_management/ListGrid.tsx',
       'screens/space_status/FloorList.tsx',
