@@ -268,6 +268,11 @@
   cursor: default;
 }
 
+/* 달 값 칸(MonthRangeField) — 잠긴 칸을 감싼 풍선 칸이 값 칸 폭을 지킨다. 값 칸 겉은 날짜 칸(dateRange.css)과 한 벌이다. */
+.capa-month-locked {
+  display: block;
+}
+
 /* 새 판: 격자 · 빠른 선택은 fieldset(무리 이름은 숨은 legend) — 칸 틀을 걷는다. */
 fieldset.capa-month-grid,
 fieldset.capa-month-quick {
