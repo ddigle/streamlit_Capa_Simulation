@@ -1,20 +1,21 @@
-// Purpose: 집 규칙 — 벽지 · 바닥 · 가구 표 · 집 부호 · 놓기 규칙 · 부딪힘 칸 · 기본 집(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 집 규칙 — 벽지 · 바닥 · 가구 표(앉는 자리 포함) · 집 부호 · 놓기 규칙 · 부딪힘 칸 · 기본 집(순수 — DOM · 캔버스 · 다리 0).
 import { PAL } from '../palette.js';
 import { B64 } from '../base.js';
 import { HOUSE_STAGES } from './stages.js';
 
 export const FLOORS = [{ n: '밝은 나무', c: PAL.tan07 }, { n: '체크 타일', c: PAL.cream05 }, { n: '짙은 나무', c: PAL.brown22 }, { n: '분홍 카펫', c: PAL.pink03 }];
 export const WALLS = [{ n: '크림 꽃무늬', c: PAL.cream06 }, { n: '민트 줄무늬', c: PAL.green23 }, { n: '나무 판자', c: PAL.wood }, { n: '하늘 물방울', c: PAL.blue23 }];
-// w · h 는 바닥 칸 수, up 은 칸 위로 솟는 높이(px), layer 는 solid(부딪힘) · floor(밟고 다님) · wall(벽에 걺)
+// w · h 는 바닥 칸 수, up 은 칸 위로 솟는 높이(px), layer 는 solid(부딪힘) · floor(밟고 다님) · wall(벽에 걺).
+// seat 는 앉는 자리 [[가구 안 dx, dy, 보는 쪽(0 아래 · 2 왼쪽 · 3 오른쪽)]] — 자리 표는 rules/pose.js 의 houseSeats
 export const FURN = [
   { id: 'bed', n: '침대', w: 2, h: 2, up: 6, price: 120, layer: 'solid' },
   { id: 'table', n: '탁자', w: 2, h: 1, up: 6, price: 60, layer: 'solid' },
-  { id: 'chair', n: '의자', w: 1, h: 1, up: 8, price: 25, layer: 'solid' },
+  { id: 'chair', n: '의자', w: 1, h: 1, up: 8, price: 25, layer: 'solid', seat: [[0, 0, 0]] },
   { id: 'plant', n: '화분', w: 1, h: 1, up: 12, price: 30, layer: 'solid' },
   { id: 'shelf', n: '책장', w: 2, h: 1, up: 18, price: 80, layer: 'solid' },
   { id: 'rug', n: '러그', w: 3, h: 2, up: 0, price: 50, layer: 'floor' },
   { id: 'lamp', n: '스탠드', w: 1, h: 1, up: 14, price: 40, layer: 'solid', light: 1 },
-  { id: 'sofa', n: '소파', w: 2, h: 1, up: 9, price: 100, layer: 'solid' },
+  { id: 'sofa', n: '소파', w: 2, h: 1, up: 9, price: 100, layer: 'solid', seat: [[0, 0, 0], [1, 0, 0]] },
   { id: 'frame', n: '그림 액자', w: 1, h: 1, up: 0, price: 35, layer: 'wall' },
   { id: 'teddy', n: '곰 인형', w: 1, h: 1, up: 4, price: 20, layer: 'solid' },
   { id: 'bowl', n: '어항', w: 1, h: 1, up: 10, price: 70, layer: 'solid' },

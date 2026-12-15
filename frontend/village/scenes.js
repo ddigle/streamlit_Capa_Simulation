@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 장면 — 광장 · 농장 · 집 안을 짓고 땅을 굽고, 길 찾기 · 장면 옮기기 · 장면 안 쓸 거리(가게 · 게시판 · 우편함 · 출하 상자)를 맡는다.
+// Purpose: 텃밭마을 장면 — 광장 · 농장 · 집 안을 짓고(앉는 자리 표 포함) 땅을 굽고, 길 찾기 · 장면 옮기기 · 장면 안 쓸 거리(가게 · 게시판 · 우편함 · 출하 상자)를 맡는다.
 import { PAL } from './palette.js';
 import { $, clamp, mulberry32 } from './base.js';
 import { ART, NET, S, SC, UI } from './state.js';
@@ -9,6 +9,7 @@ import { safeSpot, unstick, faceTo } from './input.js';
 import { mk, R } from './art/kit.js';
 import { pFloor, pWall } from './art/furniture.js';
 import { cancelHold } from './feats/deco.js';
+import { benchSeats, rimSeats } from './rules/pose.js';
 import { lookShirt } from './rules/look.js';
 import { FIELD } from './rules/farm.js';
 import { houseSolid, DOOR_FRONT } from './rules/house.js';
@@ -76,8 +77,9 @@ function pWater(x, px, py, r, nb, f) {
 }
 
 // ---- 장면: 마을 광장 · 농장 · 집 안 -----------------------------------------------
+// seats 는 앉는 자리 표(rules/pose.js 의 자리 꼴) — 물건을 놓는 줄이 물건과 함께 넣는다. 집 안 자리는 가구에서 따로 낸다(houseSeats)
 function Scene(id, w, h, name) {
-  return { id, w, h, name, g: new Uint8Array(w * h).fill(G.GRASS), deco: new Uint8Array(w * h), solid: new Uint8Array(w * h), objs: [], exits: [], acts: [], lights: [], fence: new Uint8Array(w * h), grounds: new Map() };
+  return { id, w, h, name, g: new Uint8Array(w * h).fill(G.GRASS), deco: new Uint8Array(w * h), solid: new Uint8Array(w * h), objs: [], exits: [], acts: [], lights: [], seats: [], fence: new Uint8Array(w * h), grounds: new Map() };
 }
 export const inb = (sc, x, y) => x >= 0 && y >= 0 && x < sc.w && y < sc.h;
 const gAt = (sc, x, y) => (inb(sc, x, y) ? sc.g[y * sc.w + x] : G.VOID);
@@ -120,7 +122,7 @@ export function buildVillage() {
   ellG(sc, 4.6, 10, 4.3, 3.3, G.WATER);
   // 분수 · 가게 · 게시판 · 가로등 · 긴 의자
   obj(sc, { spr: ART.fountain, x: 18 * 16 - 1, y: 10 * 16 - 3, sy: 13 * 16 - 2, kind: 'fountain', sh: [20 * 16, 13 * 16 - 3, 30, 4] });
-  rectSolid(sc, 18, 11, 4, 2); rectSolid(sc, 19, 10, 2, 1);
+  rectSolid(sc, 18, 11, 4, 2); rectSolid(sc, 19, 10, 2, 1); sc.seats.push(...rimSeats(18, 11, 4, 2));
   obj(sc, { spr: ART.shop, x: 15 * 16 - 1, y: 6 * 16 - 59, sy: 6 * 16 - 1, sh: [17 * 16, 6 * 16 - 2, 32, 3] });
   rectSolid(sc, 15, 3, 4, 3);
   sc.acts.push({ kind: 'shop', x: 15, y: 3, w: 4, h: 4, label: '씨앗 · 가구 가게' });
@@ -131,7 +133,7 @@ export function buildVillage() {
     obj(sc, { spr: ART.lamp, x: tx * 16 + 2, y: ty * 16 + 16 - 33, sy: ty * 16 + 14, sh: [tx * 16 + 8, ty * 16 + 14, 5, 2] });
     rectSolid(sc, tx, ty, 1, 1); sc.lights.push([tx * 16 + 8, ty * 16 - 9, 46]);
   }
-  for (const tx of [15, 23]) { obj(sc, { spr: ART.bench, x: tx * 16 - 1, y: 14 * 16 + 16 - 21, sy: 14 * 16 + 14 }); rectSolid(sc, tx, 14, 2, 1); }
+  for (const tx of [15, 23]) { obj(sc, { spr: ART.bench, x: tx * 16 - 1, y: 14 * 16 + 16 - 21, sy: 14 * 16 + 14 }); rectSolid(sc, tx, 14, 2, 1); sc.seats.push(...benchSeats(tx, 14)); }
   // 우편함 자리(이웃마다 하나 — 그릴 때 채운다)
   sc.mailSlots = [];
   for (const y of [19, 22]) for (const x of [6, 9, 12, 15, 23, 26, 29, 32]) sc.mailSlots.push([x, y]);
