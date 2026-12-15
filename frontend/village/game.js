@@ -1362,9 +1362,10 @@ function sendSay() {
 
 // ---- 게임 흐름: 저장 · 장면 옮기기 · 조작 · 농사 · 꾸미기 · 돌림 --------------------------
 // 저장은 이 브라우저에 사람별 열쇠로(앞사람의 농장이 뜨지 않게). 열쇠는 부모가 신원에서 지은 saveKey.
-// 같은 사람의 창 둘은 한 열쇠를 함께 쓴다 — 쓸 때마다 gen 을 하나 늘리고, 다른 창에서 들어와 밀린 창(표지 moved)은 쓰지 않는다.
+// 같은 사람의 창 둘은 한 열쇠를 함께 쓴다 — 쓸 때마다 gen 을 늘리고(nextGen), 다른 창에서 들어와 밀린 창(표지 moved)은 쓰지 않는다.
 // 쓰기 전에 저장된 gen 이 내가 마지막으로 읽거나 쓴 것보다 크면 그사이 다른 창이 쓴 것이다 — 덮지 않고 그 판을 불러온다(잠든 옛 창이 깨어나도).
-// 옛 판 게임은 gen 을 모르는 칸이라 지우고 쓴다 — 없으면 0 으로 친다(그 판은 불러오지 않고 내 다음 쓰기가 내 gen 에서 이어 센다).
+// 옛 판 게임은 gen 을 모르는 칸이라 지우고 쓴다 — 없으면 0 으로 쳐서 그 판은 불러오지 않는다. 0 을 쥔 창은 다음 쓰기에서 gen 을 시계에서
+// 다시 세므로, 그 앞 gen 을 쥔 낡은 창이 그 뒤의 판을 덮지 않는다
 const SAVE_PREFIX = 'tbm.save.v1:';
 const SAVE_KEY_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const store = {
@@ -1373,7 +1374,10 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { store.ok = false; /* 저장 못 해도 판은 돈다 */ } },
 };
 S.talk = []; S.peopleDirty = true; S.peopleSig = ''; S.saveGen = 0;
-const genOf = (r) => (r && typeof r === 'object' && r.v === 1 && Number.isInteger(r.gen) && r.gen >= 0 ? r.gen : 0);
+const genOf = (r) => (r && typeof r === 'object' && r.v === 1 && Number.isSafeInteger(r.gen) && r.gen >= 0 ? r.gen : 0);
+// 다음에 쓸 gen — 쥔 gen 이 있으면 하나 늘린다. 0(처음 · 옛 판 탭이 지운 판을 읽음)이면 시계 ms 에서 다시 센다 — 0 부터 세면 앞 gen 을 쥔
+// 낡은 창이 더 새 판을 덮는다. 같은 브라우저의 창끼리는 시계가 같고, 2초 저장으로 하나씩 느는 수는 시계보다 한참 느리다
+const nextGen = (gen, now) => (gen > 0 ? gen + 1 : Number.isFinite(now) ? Math.max(1, Math.floor(now)) : 1);
 function loadSave() {
   let raw = null;
   if (S.saveKey) { try { raw = JSON.parse(store.get(SAVE_PREFIX + S.saveKey) || 'null'); } catch { raw = null; } }
@@ -1399,7 +1403,7 @@ function writeSave() {
   if (movedAway()) return;
   const cur = storedSave();
   if (genOf(cur) > S.saveGen) { takeSave(cur, true); return; }
-  const gen = S.saveGen + 1;
+  const gen = nextGen(S.saveGen, Date.now());
   store.set(SAVE_PREFIX + S.saveKey, JSON.stringify(Object.assign({}, saveView(), { gen })));
   if (store.ok) S.saveGen = gen;
   S.dirty = false;
@@ -1414,10 +1418,12 @@ function takeSave(raw, note) {
   UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true;
   if (note) UI.toast('다른 창에서 바뀐 것을 불러왔어요');
 }
-// 손대지 않은 동안 다른 창이 쓴 더 새 판(gen 큼)을 불러온다 — storage 사건 · 다시 보일 때. 밀린 창에서는 알림 없이
+// 다른 창이 쓴 더 새 판(gen 큼)을 불러온다 — storage 사건 · 다시 보일 때. 손대지 않은 동안만, 밀린 창은 손댄 채여도(어차피 쓰지 않고, 날 넘김이
+// 날마다 손댄다 — 막으면 낡은 판을 쥔 채 다시 들어와 이웃에게 먼저 보낸다). 밀린 창에서는 알림 없이
 function pullSave() {
-  if (!S.saveKey || !store.ok || S.dirty) return;
-  const cur = storedSave(); if (genOf(cur) > S.saveGen) takeSave(cur, !movedAway());
+  if (!S.saveKey || !store.ok) return;
+  const moved = movedAway(), cur = storedSave();
+  if ((!S.dirty || moved) && genOf(cur) > S.saveGen) takeSave(cur, !moved);
 }
 function watchSave() {
   addEventListener('storage', (ev) => { if (S.saveKey && ev.key === SAVE_PREFIX + S.saveKey && ev.newValue != null) pullSave(); });
