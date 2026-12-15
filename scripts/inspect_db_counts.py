@@ -389,7 +389,8 @@ def count_line(simulation: duckdb.DuckDBPyConnection, equipment: duckdb.DuckDBPy
 
     def schedule_manual() -> list[object]:
         # 설비 0039 — 일정 리비전이 든 입력 비가동: 칸 수 · 이관한 리비전 수 · 어긋난 리비전
-        # 수(칸에서 다시 잰 지문이 머리의 지문과 다름 — 이관이 칸을 빠뜨렸으면 0 이 아니다). 표가
+        # 수(칸에서 다시 잰 지문이 머리의 지문과 다름 — 칸이 뒤에 상했으면 0 이 아니다). 이관이 칸을
+        # 다 옮겼는지는 칸 수로 본다(이관 바로 뒤 칸 수 = 이관한 리비전 수 × 공용 칸 수). 표가
         # 없으면 셋 다 None.
         table = "equipment_schedule_manual_downtime"
         if not _has_table(equipment, "equipment_ops", table):
