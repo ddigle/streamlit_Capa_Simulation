@@ -134,7 +134,7 @@ export const WIDGET_LOOKS: Record<string, Record<string, string>> = {
     'stc 보통':
       '<fieldset class="stc-segmented" aria-label="보기" data-testid="stc-output"><button type="button" aria-pressed="true" class="stc-segment" data-selected="true">A</button><button type="button" aria-pressed="false" class="stc-segment">B</button></fieldset>',
     'pcd 보통':
-      '<fieldset class="pcd-segmented" data-key="demo"><legend class="capa-sr-only">보기</legend><label class="pcd-segment" data-on="true"><input type="radio" value="a" checked="" name="ID"><span>A</span></label><label class="pcd-segment"><input type="radio" value="b" name="ID"><span>B</span></label></fieldset>',
+      '<fieldset class="pcd-segmented" data-key="demo"><legend class="capa-sr-only">보기</legend><button type="button" aria-pressed="true" class="pcd-segment" data-on="true"><span>A</span></button><button type="button" aria-pressed="false" class="pcd-segment"><span>B</span></button></fieldset>',
     'cs 풍선':
       '<div class="cs-segmented-row" data-key="demo"><fieldset class="cs-segmented"><legend class="capa-sr-only">보기</legend><button type="button" aria-pressed="true" class="cs-segment">A</button><button type="button" aria-pressed="false" class="cs-segment">B</button></fieldset><button type="button" class="cs-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></div>',
     'cs 잠김':

@@ -263,6 +263,7 @@ const PARTS: Record<string, { looks: readonly string[]; cases: Record<string, Re
       'calc 풍선': <CalcSegmented label="표시 방식" help="풍선 글" options={AB} value="A" onPick={press} name="demo" />,
       'eq 못 세는 갈래': <EquipmentSegmented label="보기" options={AB} value="A" onChange={press} disabled={new Set(['B'])} testId="demo-id" />,
       'stc 보통': <TargetSegmented label="보기" options={AB} value="A" onChange={press} />,
+      // 숨은 라디오를 걷고 누름 단추로 — 다른 묶음과 같은 글쇠(겉은 그대로).
       'pcd 보통': <DetailSegmented label="보기" options={LETTERS} value="a" dataKey="demo" onChange={press} />,
       'cs 풍선': <ConstraintSegmented name="demo" label="보기" help="풍선 글" options={TEXTS} value="a" onChange={press} />,
       'cs 잠김': <ConstraintSegmented name="demo" label="보기" disabled options={TEXTS} value="a" onChange={press} />,

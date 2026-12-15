@@ -66,7 +66,7 @@ const SKINS: Record<LegacySegmentedLook, Skin> = {
   calc: { tag: 'fieldset', root: 'calc-segmented', legend: 'shown', item: 'calc-segment', kind: 'button', again: true },
   eq: { tag: 'div', role: 'group', root: 'eq-segmented', legend: 'shown', item: 'eq-segment', kind: 'button', again: true },
   stc: { tag: 'fieldset', root: 'stc-segmented', legend: 'shown', item: 'stc-segment', kind: 'button', on: 'data-selected' },
-  pcd: { tag: 'fieldset', root: 'pcd-segmented', legend: 'always', item: 'pcd-segment', kind: 'input', on: 'data-on', span: true },
+  pcd: { tag: 'fieldset', root: 'pcd-segmented', legend: 'always', item: 'pcd-segment', kind: 'button', on: 'data-on', span: true },
   cs: { tag: 'fieldset', root: 'cs-segmented', legend: 'always', item: 'cs-segment', kind: 'button', lock: 'root' },
   home: { tag: 'fieldset', root: 'capa-segmented-field', legend: 'always', legendClass: 'capa-segmented-label', inner: 'capa-segmented', item: 'capa-segment', kind: 'button', on: 'data-active', again: true },
   homeview: { tag: 'fieldset', root: 'capa-segmented capa-home-view-switch', legend: 'shown', item: 'capa-segment', kind: 'button', on: 'data-active', again: true },

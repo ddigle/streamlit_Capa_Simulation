@@ -85,7 +85,7 @@ export function Pills(props: { label: string; options: [string, string][]; selec
   )
 }
 
-/** st.segmented_control(required) — 붙은 단추 하나 고름(라디오). */
+/** st.segmented_control(required) — 붙은 단추 하나 고름(단추마다 Tab · Enter · Space — 다른 고르기 묶음과 같은 글쇠). */
 export function Segmented(props: { label: string; options: [string, string][]; value: string; dataKey: string; onChange: (value: string) => void }) {
   const { options, dataKey, ...rest } = props
   return <KitSegmented look="pcd" {...rest} options={options.map(([value, label]) => ({ value, label }))} name={dataKey} />

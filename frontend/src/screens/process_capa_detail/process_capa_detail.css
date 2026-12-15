@@ -711,7 +711,7 @@
   gap: 4px;
 }
 
-/* ---------------------------------------------------------------- fieldset · 라디오 · dialog 바탕 걷기 */
+/* ---------------------------------------------------------------- fieldset · dialog 바탕 걷기 */
 .pcd-pills,
 .pcd-segmented {
   min-width: 0;
@@ -723,17 +723,6 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-}
-.pcd-segment input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-.pcd-segment:has(input:focus-visible) {
-  outline: 2px solid var(--st-primary-color);
-  outline-offset: 1px;
 }
 .pcd-multiselect-open {
   position: absolute;

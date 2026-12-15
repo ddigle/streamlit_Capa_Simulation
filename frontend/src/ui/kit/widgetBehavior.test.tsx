@@ -61,6 +61,21 @@ describe('고르기 묶음 — 고른 것을 다시 누르면', () => {
   })
 })
 
+describe('고르기 묶음 글쇠', () => {
+  it('공정 Capa 상세도 단추마다 Tab 으로 닿고 화살표 키로 옮기지 않는다 — 숨은 라디오는 지금 앱 꼴 묶음에만 남는다', () => {
+    const { container, rerender } = render(<DetailSegmented label="보기" options={PAIRS} value="A" dataKey="demo" onChange={() => undefined} />)
+    expect([container.querySelector('input'), items(container).map((item) => [item.tagName, item.tabIndex, item.getAttribute('aria-pressed')])]).toEqual([
+      null,
+      [
+        ['BUTTON', 0, 'true'],
+        ['BUTTON', 0, 'false'],
+      ],
+    ])
+    rerender(<LikeSegmented label="보기" options={AB} value="A" onChange={() => undefined} />)
+    expect(items(container).map((item) => item.tagName)).toEqual(['INPUT', 'INPUT'])
+  })
+})
+
 describe('칩 고르기', () => {
   it('Space 공정 칩은 고른 것을 다시 누르면 비운다', () => {
     const pick = vi.fn<Pick>()
