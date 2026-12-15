@@ -109,7 +109,8 @@ describe('읽기 표 머리 줄 페이지 붙임', () => {
 
   it('Static Capa 두 표 · Admin 원천 품질(내용 높이) · 가용설비 Summary 표 둘(내용 높이)이 켠다 — 손잡이는 Summary 표 둘만', () => {
     const staticCapa = fs.readFileSync(`${src}/screens/static_capa/index.tsx`, 'utf8')
-    expect(staticCapa).toMatch(/<DataTable[\s\S]*?\n\s+pageHead\n\s+\/>/)
+    // pageHead 뒤 줄이는 칸(fitColumn — NB-FIT-STATIC 다)만 더 — 손잡이는 없다.
+    expect(staticCapa).toMatch(/<DataTable[\s\S]*?\n\s+pageHead\n[^<>]*?\n\s+fitColumn=\{PROCESS_FIT\}\n\s+\/>/)
     expect(staticCapa).not.toContain('pageBar')
     const admin = fs.readFileSync(`${src}/screens/admin_area/tabs.tsx`, 'utf8')
     expect(admin).not.toContain('pageBar')

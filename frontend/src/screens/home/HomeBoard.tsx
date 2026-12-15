@@ -7,7 +7,7 @@
 // 읽기 도구에는 숨김). 그 줄의 가로 자리는 월 칸 가로 자리를 따른다.
 // 화면 자리(slots — HOME 차트 개선 갈래 짓개를 mergeSlots 로 이음)는 있을 때만 그림을 감싼다 — 없으면 DOM 이 자리 없는 판과 같다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { homeCellLink, PlotlyFigure, processDetailHref, type ChartPoint, type ChartPress, type FigurePayload } from '../../charts/index.ts'
+import { homeCellLink, PlotlyFigure, processDetailHref, useFigureHeadStyle, type ChartPoint, type ChartPress, type FigurePayload } from '../../charts/index.ts'
 import { mayOpen } from '../../shell/navigate.ts'
 import type { TableView } from '../../state/home.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
@@ -265,8 +265,10 @@ function MonthScroller(props: {
 function StuckHead(props: { layout: BoardLayout; head: NonNullable<BoardLayout['head']>; months: string[]; width: number; strip: RefObject<HTMLDivElement | null>; extra?: ReactNode }) {
   const { layout, head, months, width, strip } = props
   const cell: CSSProperties = { height: head.height, fontSize: head.font }
+  // 바탕 · 글 · 선은 그림 머리에 구운 값(charts/figureHead) — 붙는 순간 색이 바뀌지 않는다.
+  const colors = useFigureHeadStyle()
   return (
-    <div className="capa-home-head" aria-hidden="true" data-key="home_lob_stuck_head" style={{ marginTop: layout.scrollbar }}>
+    <div className="capa-home-head" aria-hidden="true" data-key="home_lob_stuck_head" style={{ ...colors, marginTop: layout.scrollbar }}>
       <div className="capa-home-head-label" style={cell}>
         {head.label}
       </div>

@@ -6,6 +6,7 @@ import {
   barFill,
   cellMatches,
   columnShares,
+  fitColumnPx,
   glideAutoPx,
   glideSampleRows,
   matches,
@@ -114,6 +115,28 @@ describe('읽기 표 — 칸 폭 나눔(지금 glide grow)', () => {
     // 붙박이 칸은 늘지 않는다 — 지금 Qual 「호기별」 표(874px 칸: 붙박이 80 + 다섯 칸이 187px 를 고루 → 109.4 · 117.4 · 145.4 · 133.4 · 287.4).
     const pinned = columnShares([80, 72, 80, 108, 96, 250], 873, [false, true, true, true, true, true]).map((share) => ((share * 873) / 100).toFixed(1))
     expect(pinned).toEqual(['80.0', '109.4', '117.4', '145.4', '133.4', '287.4'])
+  })
+})
+
+describe('읽기 표 — 줄이는 칸 하나(보드 답 NB-FIT-STATIC 다)', () => {
+  // Static Capa 경고 표 — 년월 75 · 공정 large 400 · 숫자 칸 75 여섯(기준 폭 합 925).
+  const base = [75, 400, 75, 75, 75, 75, 75, 75]
+  it('넘치면 그 칸만 모자란 만큼 줄이고 다른 칸은 그대로다(1280 차례 접힘 899 · 펼침 760 — 막대 보임 칸)', () => {
+    expect(fitColumnPx(base, 899, 1, 200)).toEqual([75, 374, 75, 75, 75, 75, 75, 75])
+    expect(fitColumnPx(base, 760, 1, 200)).toEqual([75, 235, 75, 75, 75, 75, 75, 75])
+  })
+  it('바닥 아래로는 줄이지 않는다 — 그래도 넘치면 표 안에서 가로로 민다', () => {
+    expect(fitColumnPx(base, 600, 1, 200)).toEqual([75, 200, 75, 75, 75, 75, 75, 75])
+  })
+  it('넉넉하거나 아직 재지 않았으면(0) · 칸이 없거나 숨겼으면(0) 기준 폭 그대로다', () => {
+    expect(fitColumnPx(base, 1074, 1, 200)).toEqual(base)
+    expect(fitColumnPx(base, 925, 1, 200)).toEqual(base)
+    expect(fitColumnPx(base, 0, 1, 200)).toEqual(base)
+    expect(fitColumnPx(base, 899, -1, 200)).toEqual(base)
+    expect(fitColumnPx([75, 0, 75], 100, 1, 0)).toEqual([75, 0, 75])
+  })
+  it('앞 몫(색인 칸)도 넘침에 든다', () => {
+    expect(fitColumnPx(base, 899, 1, 200, 45)).toEqual([75, 329, 75, 75, 75, 75, 75, 75])
   })
 })
 

@@ -416,7 +416,8 @@
 }
 /* 판 안 달 머리 줄(보드 답 MA-FIT 줄 8 가 — UI-DAT-13 가칭): 그림 안 머리는 붙일 수 없어 같은 글로 다시 세운 줄(Canvas StuckHead). 판 전체를
    칸으로 잡아 그 안에서 막대 밑(top · margin-top = 막대 높이 — 자리 값)에 붙고, 판이 맨 위일 때는 숨는다(아래 스크롤 연동 — 모르는
-   브라우저는 늘 숨어 지금처럼 그림 머리만). 판 맨 위에서 그림 머리 위에 겹치므로 글 · 칸 · 선은 그림 머리와 같은 값. */
+   브라우저는 늘 숨어 지금처럼 그림 머리만). 판 맨 위에서 그림 머리 위에 겹치므로 글 · 칸 · 선은 그림 머리와 같은 값 — 바탕 · 글 · 선
+   색은 겉 층(iX)이 잇는 이름이 아니라 그림에 구운 팔레트 값(--capa-figure-head-* — charts/figureHead, 줄에 싣는다)을 읽는다. */
 .pcd-stuck {
   grid-column: 1 / -1;
   align-self: start;
@@ -426,10 +427,10 @@
   grid-template-columns: var(--pcd-label-px, 260px) minmax(0, 1fr);
   box-sizing: border-box;
   visibility: hidden;
-  border-top: var(--capa-outer-border-width) solid var(--capa-border-strong);
-  border-bottom: calc(var(--capa-outer-border-width) / 2) solid var(--capa-border-strong);
-  background: var(--capa-header-background);
-  color: var(--capa-text);
+  border-top: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
+  border-bottom: calc(var(--capa-outer-border-width) / 2) solid var(--capa-figure-head-line, var(--capa-border-strong));
+  background: var(--capa-figure-head-bg, var(--capa-header-background));
+  color: var(--capa-figure-head-ink, var(--capa-text));
   font-family: var(--capa-font-family);
   font-weight: 700;
 }
@@ -440,8 +441,8 @@
   box-sizing: border-box;
   overflow: hidden;
   white-space: nowrap;
-  border-left: var(--capa-outer-border-width) solid var(--capa-border-strong);
-  border-right: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-left: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
+  border-right: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
 }
 .pcd-stuck-months {
   min-width: 0;
@@ -462,7 +463,7 @@
   cursor: pointer;
 }
 .pcd-stuck-cell + .pcd-stuck-cell {
-  border-left: var(--capa-grid-line-width) solid var(--capa-border);
+  border-left: var(--capa-grid-line-width) solid var(--capa-figure-head-grid, var(--capa-border));
 }
 /* 부족 달 — 머리 아래끝 띠(그림 머리와 같은 높이 · 양 끝 1px 들임). */
 .pcd-stuck-shortage {

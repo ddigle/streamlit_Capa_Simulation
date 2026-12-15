@@ -349,7 +349,8 @@
 /* ---------------------------------------------------------------- 표를 내리면 붙는 자리(보드 답 MA-FIT 줄 7 가 — UI-DAT-13 가칭)
    칸마다 손잡이(붙박이 줄 — ui/pageHead.css capa-pagehead-bar)와 그 밑에 다시 세운 머리 줄(ConversionTab StuckHead)이 탭 줄 밑에 붙는다.
    머리 줄은 그림과 같은 칸(둘째 줄)에 겹쳐 서서 그 칸 안에서만 붙고(표 끝에서 함께 올라감), 표가 제자리일 때는 숨는다(아래 스크롤 연동 —
-   모르는 브라우저는 늘 숨어 지금처럼 그림 머리만). 손잡이 바탕은 표 상자 바탕. */
+   모르는 브라우저는 늘 숨어 지금처럼 그림 머리만). 손잡이 바탕은 표 상자 바탕. 머리 줄 바탕 · 글 · 선은 그림 머리에 구운 팔레트 값
+   (--capa-figure-head-* — charts/figureHead, 줄에 싣는다)이라 붙는 순간 색이 바뀌지 않는다. */
 .capa-split-labels,
 .capa-split-months {
   display: grid;
@@ -377,10 +378,10 @@
   overflow: hidden;
   visibility: hidden;
   box-sizing: border-box;
-  border-top: var(--capa-outer-border-width) solid var(--capa-border-strong);
-  border-bottom: calc(var(--capa-outer-border-width) / 2) solid var(--capa-border-strong);
-  background: var(--capa-header-background);
-  color: var(--capa-text);
+  border-top: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
+  border-bottom: calc(var(--capa-outer-border-width) / 2) solid var(--capa-figure-head-line, var(--capa-border-strong));
+  background: var(--capa-figure-head-bg, var(--capa-header-background));
+  color: var(--capa-figure-head-ink, var(--capa-text));
   font-family: var(--capa-font-family);
   font-weight: 700;
 }
@@ -412,16 +413,16 @@
   fill: currentColor;
 }
 .capa-split-head-cell + .capa-split-head-cell {
-  border-left: var(--capa-grid-line-width) solid var(--capa-border);
+  border-left: var(--capa-grid-line-width) solid var(--capa-figure-head-grid, var(--capa-border));
 }
 .capa-split-head-cell[data-strong] {
-  border-left: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-left: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
 }
 .capa-split-head[data-side='labels'] .capa-split-head-cell:first-child {
-  border-left: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-left: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
 }
 .capa-split-head-cell:last-child {
-  border-right: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-right: var(--capa-outer-border-width) solid var(--capa-figure-head-line, var(--capa-border-strong));
 }
 @supports (animation-timeline: view()) {
   .capa-split-table {
