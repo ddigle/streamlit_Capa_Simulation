@@ -484,11 +484,49 @@ def test_the_same_unusable_reference_on_a_measured_route_still_stops() -> None:
 
     with pytest.raises(ReferenceJoinError) as caught:
         calculate_unit_capacity(**blank)
-    with pytest.raises(ValueError, match="RQ_VITAL의 편중률 값은 0보다 커야 합니다"):
+    with pytest.raises(
+        ReferenceJoinError, match="RQ_VITAL의 편중률 값은 0보다 커야 합니다"
+    ) as zero:
         calculate_unit_capacity(**zero_vital)
 
     assert caught.value.problem.table == "RQ_RUN_RATE"
     assert caught.value.problem.shape == JOIN_BLANK_VALUE
+    assert zero.value.problem.table == "RQ_VITAL"
+    assert zero.value.problem.shape == JOIN_NONPOSITIVE
+
+
+@pytest.mark.parametrize(
+    ("input_name", "column", "table_name"),
+    [
+        ("vital", "편중률", "RQ_VITAL"),
+        ("module", "모듈수", "RQ_MODULE"),
+        ("run_day", "RUN_DAY", "RQ_RUN_DAY"),
+    ],
+)
+def test_a_nonpositive_reference_stop_carries_the_shape_and_counts(
+    input_name: str, column: str, table_name: str
+) -> None:
+    """편중률 · 모듈수 · RUN_DAY 0 이하 멈춤도 꼴 「0 이하」 와 키 · 경로 수를 든다 — 글은
+    그대로이고 집계(6-3 a · 8-2D)가 꼴 없는 멈춤 `-` 로 적지 않는다. 종류 이름은 `ValueError`
+    그대로다."""
+    inputs = _capacity_inputs(["Process-A", "Process-B"])
+    frame = inputs[input_name]
+    inputs[input_name] = frame.assign(**{column: [0.0] * len(frame)})
+
+    with pytest.raises(ReferenceJoinError) as caught:
+        calculate_unit_capacity(**inputs)
+
+    problem = caught.value.problem
+    assert str(caught.value).startswith(f"{table_name}의 {column} 값은 0보다 커야 합니다: ")
+    assert (problem.table, problem.shape, problem.columns) == (
+        table_name,
+        JOIN_NONPOSITIVE,
+        (column,),
+    )
+    assert problem.label == "0 이하"
+    assert problem.summary() == f"0 이하 키 {problem.keys:,} · 경로 {problem.rows:,}"
+    assert problem.keys == len(frame) and problem.rows == 2
+    assert failure_kind(caught.value) == "ValueError"
 
 
 def test_negative_lot_ratio_excludes_the_row_instead_of_stopping_the_page() -> None:
