@@ -815,10 +815,10 @@ def _input_digest(content: str | bytes) -> str:
 
 
 def _held_review(review: ImportReview) -> ImportReview:
-    """편집본 곁에 둘 미리본 후보 — 원문 자리에 지문만 남긴다. 지금 팝업은 닫거나 넣으면 올림 칸을
-    지우는데, 여기서는 원문을 들 까닭이 넣기 대조(`ImportReview.matches`)뿐이라 지문으로 족하다.
-    원문을 들면 CSV 바이트(최대 `CSV_UPLOAD_LIMIT_MB`)가 넣거나 다시 미리보거나 탭 편집본이 버려질
-    때까지 서버 메모리에 남는다."""
+    """편집본 곁에 둘 미리본 후보 — 원문 자리에 지문만 남긴다. 원문을 들 까닭이 넣기 대조
+    (`ImportReview.matches`)뿐이라 지문으로 족하다. 원문을 들면 CSV 바이트(최대
+    `CSV_UPLOAD_LIMIT_MB`)가 넣거나 다시 미리보거나 탭 편집본이 버려질 때까지 서버 메모리에
+    남는다."""
     return replace(review, payload=_input_digest(review.payload))
 
 
