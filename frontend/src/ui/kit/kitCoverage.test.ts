@@ -225,6 +225,11 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
     expect(handles).toEqual([])
   })
 
+  it('브라우저 확인 창(confirm · alert · prompt)은 새 화면 소스에 없다 — 묻는 자리는 앱 안 확인창이다', () => {
+    const native = files(/\.tsx?$/).filter((name) => /(?:\bwindow\.|(?<![\w.]))(?:confirm|alert|prompt)\(/.test(code(name)))
+    expect(native).toEqual([])
+  })
+
   it('팝업 CSS 뿌리 이름(…-dialog)은 장부 밖에서 새로 생기지 않는다', () => {
     const roots = new Set(
       files(/\.css$/).flatMap((name) => [...code(name).matchAll(/\.([a-z][a-z0-9-]*-dialog)\b/g)].map((match) => match[1] ?? '')),

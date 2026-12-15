@@ -3,7 +3,7 @@
 // 읽는다(지금 change_summary.session_changes 의 small_editor_edits 줄 · page_unsaved_marks 의 「적용 전 편집: 제목 · 이름」 ·
 // leave_notice). 지금 앱은 그 화면일 때만 싣는다(화면을 떠나면 편집표가 사라진다) — 새 판은 화면을 살려 두어 편집이 남으므로
 // 편집이 사는 동안 싣는다. 화면 탭을 옮겨 숨어도(<Activity hidden> 은 effect 를 정리한다) 남기고, 화면 탭 × 를 확인했거나 화면이
-// 정말 내려놓일 때만 걷는다. 화면 탭 × 는 이 목록으로 한 번 묻는다(closeAsk — 지금 탭 줄 leaveOk · UI-STA-02).
+// 정말 내려놓일 때만 걷는다. 화면 탭 닫기는 이 목록으로 한 번 묻는다(shell/tabClose — UI-STA-02).
 import { useEffect, type RefObject } from 'react'
 import { createStore, useStore } from 'zustand'
 import { appStore, type AppState } from './app.ts'
@@ -76,15 +76,6 @@ export function mergeChanges(changes: Changes | undefined, edits: Readonly<Recor
 /** 떠나기 글의 목록 — 지금 leave_notice 처럼 「제목 · 이름」 을 쉼표로 잇는다. */
 export function leaveList(edit: LocalEdit): string {
   return edit.names.map((name) => `${edit.page} · ${name}`).join(', ')
-}
-
-/** 화면 탭 × 를 눌렀을 때 물을 글 — 그 화면에만 있는 적용 전 편집이 있으면 떠나기 글, 없으면 null(묻지 않음). 서버 편집본은 탭을
- *  닫아도 남아 묻지 않는다(잃을 것이 있을 때만 — UI-STA-02). 숨은 탭도 닫으면 잃으므로 같다(지금 앱은 지금 탭만 물었다 — 떠난 화면은
- *  편집이 이미 사라졌다). */
-export function closeAsk(screen: string, template: string): string | null {
-  const edit = localEditsStore.getState().edits[screen]
-  if (!edit || !edit.names.length) return null
-  return template.replace('{list}', leaveList(edit))
 }
 
 /** 그 화면이 정말 내려놓일 때만 그 화면의 적용 전 편집을 걷는다 — 화면 · 안쪽 탭을 옮겨 숨으면(<Activity hidden>) effect 는

@@ -53,6 +53,14 @@ export function revealScroll(left: number, right: number, scrollLeft: number, cl
   return scrollLeft
 }
 
+/** 초점 둘 곳이 사라졌으면(닫은 탭의 단추가 함께 걷혀 문서나 닫힌 확인창 칸에 남음) 지금 탭 단추에 초점을 둔다 — 사용자가 다른 곳에 둔 초점은 그대로. */
+export function focusActiveTab(): void {
+  const held = document.activeElement
+  const lost = held === null || held === document.body || (held instanceof HTMLDialogElement && !held.open)
+  if (!lost) return
+  document.querySelector<HTMLElement>('[data-testid="capa-shell-tabs"] [data-active] .capa-page-tab-label')?.focus({ preventScroll: true })
+}
+
 /** 탭 메뉴 여럿 닫기 — 「다른 탭 모두 닫기」(누른 탭 · 고정 탭 남음) · 「모두 닫기」(고정 탭 남음). */
 export type CloseManyMode = 'others' | 'all'
 
@@ -242,10 +250,11 @@ export function PageTabs(props: {
             disabled: mode === 'others' ? !closable(menu.key) : !props.tabs.some((tab) => !tab.pinned),
             onPick: () => {
               const key = menu.key
+              // 초점은 누른 탭 단추로 먼저 — 확인창이 서면 그곳이 연 자리라 닫을 때 돌아온다. 그 탭이 닫혔으면 지금 탭 단추로.
+              labelButton(key)?.focus({ preventScroll: true })
               setMenu(null)
               props.onCloseMany?.(key, mode)
-              // 닫은 뒤 초점은 누른 탭 단추(남았으면), 아니면 지금 탭 단추로.
-              window.requestAnimationFrame(() => (labelButton(key) ?? list.current?.querySelector<HTMLElement>('[data-active] .capa-page-tab-label'))?.focus({ preventScroll: true }))
+              window.requestAnimationFrame(focusActiveTab)
             },
           }))}
         />
