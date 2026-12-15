@@ -382,3 +382,39 @@
   border: 2px solid var(--capa-space-ring-exit);
   box-shadow: 0 0 0 1px var(--capa-space-ring-exit-outline);
 }
+
+/* 발치 기준일 칸 — 전날 · 날짜 칸 · 다음 날 · 오늘을 한 묶음으로 쪼개지 않는다. 단추 · 날짜 칸은 공용 꼴 그대로이고 이 묶음 안에서만 폭 · 높이를
+   단추 줄에 맞춘다(이름 줄은 감추고 이름은 값 칸 · 판 제목에 남는다). */
+.capa-space3d-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.capa-space3d-day-step {
+  display: inline-flex;
+}
+
+.capa-space3d-day-step .stl-button {
+  padding-inline: 8px;
+}
+
+.capa-space3d-day .capa-date-root {
+  display: inline-flex;
+  width: auto;
+}
+
+.capa-space3d-day .capa-date-labelrow {
+  display: none;
+}
+
+.capa-space3d-day .capa-date-field {
+  width: auto;
+  min-height: var(--st-min-element-height);
+}
+
+/* 색 기준 「필요 단축」 — 값 칸 하나(도면 고정 줄과 같은 글). */
+.capa-space3d-day.is-pinned {
+  min-height: var(--st-min-element-height);
+}

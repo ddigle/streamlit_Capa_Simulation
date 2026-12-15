@@ -229,6 +229,8 @@ function frame(floor: string, epoch: string, canvas: { width: number; height: nu
     floor,
     today: '2026-12-14',
     asOf: '2026-12-14',
+    asOfMin: '2025-12-14',
+    asOfMax: '2027-12-14',
     canvas,
     palette: { ...DEMO_PALETTE },
     markColors: { ...DEMO_MARK_COLORS },

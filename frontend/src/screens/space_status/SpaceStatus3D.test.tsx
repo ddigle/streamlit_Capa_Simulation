@@ -1,4 +1,4 @@
-// Purpose: 시험 — Space 현황의 「3D 보기」 잇기(3D 칸은 흉내): 켜기 잠김 셋 · 섬 자리에 섬 · 「배치 편집」 켜기 자리 · 통로 옮김 · 쓸 수 없음 → 끔 + 알림 · 도면 전용 토글 잠김 · 도면 자리로 가는 길은 3D 를 끔 · 칸이 멈추면 끔.
+// Purpose: 시험 — Space 현황의 「3D 보기」 잇기(3D 칸은 흉내): 켜기 잠김 셋 · 섬 자리에 섬 · 「배치 편집」 켜기 자리 · 통로 옮김 · 쓸 수 없음 → 끔 + 알림 · 도면 전용 토글 잠김 · 도면 자리로 가는 길은 3D 를 끔 · 3D 에서 넘긴 기준일로 다시 물음 · 칸이 멈추면 끔.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -311,6 +311,44 @@ describe('Space 현황 「3D 보기」', () => {
     await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
     expect(view.queryByTestId('capa-space3d')).toBeNull()
     expect(readScreenValue('space_status', 'view3d', true)).toBe(false)
+  })
+
+  it('3D 칸이 넘긴 기준일로 도면 · 화면 묶음을 다시 묻고 칸은 다시 서지 않는다 — 꼴이 틀린 날은 받지 않는다', async () => {
+    const { view, toggle } = setup('C1-1F')
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space3d')).toBeTruthy())
+    expect(hold.mounts).toBe(1)
+    const before = requested.length
+    act(() => hold.props?.onAsOf?.('2027-1-31'))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(requested.slice(before).filter((line) => line.includes('asOf'))).toEqual([])
+    act(() => hold.props?.onAsOf?.('2027-01-31'))
+    const asked = (path: string) => requested.filter((line) => line.includes(path) && line.includes('asOf=2027-01-31')).length
+    await waitFor(() => expect(asked('/space/floors/C1-1F/view?')).toBe(1))
+    await waitFor(() => expect(asked('/views/space-status?')).toBe(1))
+    expect(view.getByTestId('capa-space3d').dataset['floor']).toBe('C1 1F')
+    expect(hold.mounts).toBe(1)
+  })
+
+  it('3D 에서 고른 날은 통로로 옮긴 층과 3D 를 끈 도면에도 실린다', async () => {
+    const { view, toggle, calls } = setup('C1-1F')
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space3d')).toBeTruthy())
+    const before = requested.length
+    act(() => hold.props?.onAsOf?.('2027-01-31'))
+    act(() => void hold.props?.onTravel('C1-2F', 'C1 1F'))
+    await waitFor(() => expect(view.getByTestId('capa-space3d').dataset['floor']).toBe('C1 2F'))
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    // 3D 를 끈 도면은 3D 가 그리던 그 날의 답을 그대로 그린다 — 날을 되돌려 묻는 요청이 없다.
+    const asked = requested.slice(before).filter((line) => /\/space\/floors\/[^/]+\/view/.test(line))
+    expect(asked.some((line) => line.includes('/space/floors/C1-2F/view'))).toBe(true)
+    expect(asked.filter((line) => !line.includes('asOf=2027-01-31'))).toEqual([])
+    await waitFor(() => expect(calls.at(-1)?.data['floor']).toBe('C1 2F'))
   })
 
   it('3D 칸을 세우다 멈추면(조각을 못 받음 등) 화면은 그대로 두고 3D 를 끄며 경고 한 번 — 다시 켜면 다시 받는다', async () => {
