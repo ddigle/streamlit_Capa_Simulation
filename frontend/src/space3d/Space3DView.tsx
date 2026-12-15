@@ -4,10 +4,13 @@
 // 키는 칸 자체에 초점이 있을 때만 받는다(페이지 단축키 · 머리 조각 입력을 빼앗지 않음 — 통로로 옮긴 새 칸 · 마우스로 바꾼 보는 법은
 // 초점을 칸에 돌린다). 누르면 마우스를 잡아(포인터 잠금) 둘러보고, 잡지 못하면 끌기로 둘러본다. 통로 띠에 들면 덮개를 어둡게 덮은 뒤 한 번 옮김을 청하고(잠긴 통로는 알림 한 번), 띠를 벗어날 때까지 다시
 // 청하지 않는다. 층마다 마지막에 선 자리는 이 모듈이 기억한다(새로고침이면 사라짐 — 브라우저 안 보기 상태, UI-PRF-04).
-// 큰 지도(「지도」 단추 · M)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누른 자리(설비 · 통로는 그 앞)로 옮기면 닫고 걷기로 칸에
-// 초점을 돌린다. Esc 는 큰 지도부터 닫는다. 조작(머리 조각 · 지도)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 밖에 선다.
+// 큰 지도(「지도」 단추 · M · F)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누른 자리(설비 · 통로는 그 앞)로 옮기면 닫고 걷기로 칸에
+// 초점을 돌린다. F 는 덮개 안 「설비 찾기」 칸으로 간다 — 거기서 고른 설비도 도면에서 누른 설비와 같은 길(goToUnit)로 그 앞에 선다. 찾기 칸 Esc 는
+// 친 글부터 걷고, 그다음 Esc 가 큰 지도를 닫는다(초점이 덮개 안에 있었으면 칸으로). 조작(머리 조각 · 지도)은 데이터 창 위에 그리고, 데이터 창은
+// 머리 조각 아래 · 작은 지도 밖에 선다.
 // 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-info · data-map 과 그 칸에
-// 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick).
+// 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick), 찾기 칸 · 목록 data-testid(capa-space3d-find · capa-space3d-find-list), 큰 지도
+// 도면 data-active(짚은 설비) · data-marks(테두리 친 후보 수).
 import {
   useCallback,
   useEffect,
@@ -25,12 +28,13 @@ import { Segmented } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
 import { DataPanel, PANEL_EDGE_PX, panelPlace, type PanelReserve } from './DataPanel.tsx'
 import { FADE_MS } from './dims.ts'
-import { mapPickPose, type MapHit } from './mapPick.ts'
+import { frontOfUnit, mapPickPose, type MapHit } from './mapPick.ts'
 import { BigMap, Minimap } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
 import { arrivalPose, buildScene, sameFloor } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
-import { Space3DUnavailable, type FloorRef, type Pose, type Portal, type Viewer, type ViewerTheme, type ViewMode } from './types.ts'
+import { Space3DUnavailable, type FloorRef, type Pose, type Portal, type UnitBox, type Viewer, type ViewerTheme, type ViewMode } from './types.ts'
+import { unitName } from './unitFind.ts'
 import './space3d.css'
 
 /** 탐침 · 시험이 바깥 칸에 보내는 명령 사건 이름. */
@@ -135,6 +139,9 @@ export default function Space3DView(props: Space3DViewProps) {
   // 것은 그 자리에 둔다).
   const pointerPickRef = useRef(false)
   const mapButtonRef = useRef<HTMLButtonElement>(null)
+  const findInputRef = useRef<HTMLInputElement>(null)
+  // 큰 지도가 서면 찾기 칸에 초점을 둔다(F 로 연 때 한 번).
+  const findAskRef = useRef(false)
   const propsRef = useRef(props)
   useLayoutEffect(() => {
     propsRef.current = props
@@ -463,18 +470,37 @@ export default function Space3DView(props: Space3DViewProps) {
   // 큰 지도 열기 · 닫기 — 옮기는 동안은 열지 않는다. 열면 누른 걷기 키를 놓고 마우스 잡기를 풀어 지도를 누를 수 있게 한다.
   const showMap = useCallback(
     (open: boolean) => {
-      if (open === mapOpenRef.current || (open && travelRef.current)) return
+      if (open === mapOpenRef.current || (open && travelRef.current)) {
+        findAskRef.current = false
+        return
+      }
       mapOpenRef.current = open
       keysRef.current.clear()
       if (open) {
         if (document.pointerLockElement) document.exitPointerLock?.()
         measure()
+      } else if (document.activeElement?.closest('.capa-space3d-map')) {
+        // 덮개와 함께 걷힐 칸(찾기 칸)이 쥔 초점은 3D 칸으로 — body 로 떨어지면 키가 멎는다.
+        boxRef.current?.focus({ preventScroll: true })
       }
       setMapOpen(open)
       dirtyRef.current = true
     },
     [measure],
   )
+
+  // 찾기 칸에 초점 — 설비가 없는 층은 잠긴 칸 대신 까닭 풍선을 다는 감싼 칸이 받는다.
+  const focusFind = useCallback(() => {
+    const lock = boxRef.current?.querySelector<HTMLElement>('.capa-space3d-find-lock')
+    const target = lock ?? findInputRef.current
+    target?.focus({ preventScroll: true })
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!mapOpen || !findAskRef.current) return
+    findAskRef.current = false
+    focusFind()
+  }, [mapOpen, focusFind])
 
   // 프레임 고리 — 문서가 숨거나 칸이 화면 밖이면 멈춘다(관찰자가 없거나 알리지 않으면 보이는 것으로 친다).
   useEffect(() => {
@@ -635,13 +661,9 @@ export default function Space3DView(props: Space3DViewProps) {
     [jump],
   )
 
-  // 큰 지도 누름 — 그 자리(설비 · 통로는 그 앞)로 옮기고 닫는다. 둘러보기였으면 걷기로 바꿔 시선 데이터 창이 서게 하고, 칸에 초점을
-  // 돌려 곧바로 키로 걷는다. 설 곳이 없으면 지도를 연 채 둔다.
-  const onBigPick = useCallback(
-    (x: number, y: number, hit: MapHit) => {
-      if (travelRef.current) return
-      const pose = mapPickPose(hit, { x, y }, poseRef.current, sceneRef.current)
-      if (!pose) return
+  // 걷기로 서기 — 둘러보기였으면 걷기로 바꿔 시선 데이터 창이 서게 하고, 큰 지도를 닫고 칸에 초점을 돌려 곧바로 키로 걷는다.
+  const standAt = useCallback(
+    (pose: Pose) => {
       if (modeRef.current !== 'walk') changeMode('walk')
       jump(pose)
       showMap(false)
@@ -649,6 +671,38 @@ export default function Space3DView(props: Space3DViewProps) {
     },
     [changeMode, jump, showMap],
   )
+
+  // 설비로 가기 — 찾기 칸에서 고른 설비 · 도면에서 누른 설비가 모두 이 길로 그 앞에 선다. 설 곳이 없으면 옮기지 않고(지도 · 친 글 그대로)
+  // 알림 한 번.
+  const goToUnit = useCallback(
+    (target: UnitBox): boolean => {
+      if (travelRef.current) return false
+      const pose = frontOfUnit(target, poseRef.current, sceneRef.current)
+      if (!pose) {
+        propsRef.current.onNotice('info', SPACE3D_CODES.stand, SPACE3D_TEXT.noStand(unitName(target)))
+        return false
+      }
+      standAt(pose)
+      return true
+    },
+    [standAt],
+  )
+
+  // 큰 지도 누름 — 그 자리(설비 · 통로는 그 앞)로 옮기고 닫는다. 설 곳이 없으면 지도를 연 채 둔다.
+  const onBigPick = useCallback(
+    (x: number, y: number, hit: MapHit) => {
+      if (travelRef.current) return
+      if (hit.kind === 'unit') {
+        goToUnit(hit.unit)
+        return
+      }
+      const pose = mapPickPose(hit, { x, y }, poseRef.current, sceneRef.current)
+      if (pose) standAt(pose)
+    },
+    [goToUnit, standAt],
+  )
+
+  const mapFind = useMemo(() => ({ inputRef: findInputRef, onGo: goToUnit }), [goToUnit])
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     pointerPickRef.current = false
@@ -670,6 +724,18 @@ export default function Space3DView(props: Space3DViewProps) {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       event.preventDefault()
       if (!event.repeat) showMap(!mapOpenRef.current)
+      return
+    }
+    // F — 큰 지도를 열고 「설비 찾기」 칸으로(열려 있으면 찾기 칸으로).
+    if (event.code === 'KeyF' && near) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      event.preventDefault()
+      if (event.repeat) return
+      if (mapOpenRef.current) focusFind()
+      else {
+        findAskRef.current = true
+        showMap(true)
+      }
       return
     }
     if (!own) return
@@ -814,6 +880,7 @@ export default function Space3DView(props: Space3DViewProps) {
           room={room}
           onPick={onBigPick}
           onClose={() => showMap(false)}
+          find={mapFind}
         />
       ) : narrow ? null : (
         <Minimap scene={scene} theme={theme} label={SPACE3D_TEXT.minimap} drawRef={drawMapRef} poseRef={poseRef} mapRef={minimapRef} onPick={onMapPick} />

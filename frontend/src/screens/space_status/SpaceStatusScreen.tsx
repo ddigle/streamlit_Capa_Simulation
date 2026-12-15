@@ -1103,9 +1103,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       data-testid="capa-space-screen"
       data-scope={target.scope}
       onPointerDownCapture={recheckStamp}
-      // 3D 칸의 걷기 키는 편집 누름이 아니다 — 설비 세션 표지를 묻지 않는다(누르고 있는 동안 1초마다 묻지 않게).
+      // 3D 칸 안에서 친 키(걷기 · 찾기 글 · 칸 안 단추)는 편집 누름이 아니다 — 설비 세션 표지를 묻지 않는다(누르고 있는 동안 1초마다 묻지
+      // 않게). 편집기를 세우는 「배치 편집」 켜기 자리만 그대로 묻는다.
       onKeyDownCapture={(event) => {
-        if (!(event.target instanceof Element && event.target.matches('[data-testid="capa-space3d"]'))) recheckStamp()
+        const node = event.target instanceof Element ? event.target : null
+        if (!node?.closest('[data-testid="capa-space3d"]') || node.closest('.capa-space3d-lead')) recheckStamp()
       }}
     >
       {props.placeControls ? (

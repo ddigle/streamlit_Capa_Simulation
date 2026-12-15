@@ -1,15 +1,16 @@
-// Purpose: 3D 보기 지도 두 벌 — 칸 오른쪽 아래 작은 지도와 「지도」 로 여는 큰 지도를 같은 캔버스 2D 그림(도면 바닥 · 설비 · 기둥 · 통로 · 내 자리와 바라보는 쪽)으로 그리고, 누른 자리를 도면 m 로 알린다.
+// Purpose: 3D 보기 지도 두 벌 — 칸 오른쪽 아래 작은 지도와 「지도」 로 여는 큰 지도를 같은 캔버스 2D 그림(도면 바닥 · 설비 · 기둥 · 통로 · 내 자리와 바라보는 쪽)으로 그리고, 누른 자리를 도면 m 로 알리며, 큰 지도 도면 위에 「설비 찾기」 줄 · 후보 테두리를 세운다.
 // 움직이지 않는 것은 장면 · 테마 · 크기마다 한 번 숨은 캔버스에 그려 두고, 자세가 바뀔 때는 그것을 옮겨 찍은 위에 내 자리만 그린다(새로 서면
 // 곧바로 한 번 그림). 도면은 그림 버퍼를, 버퍼는 캔버스 내용 칸(테두리 안 — content-box 라 style 크기와 같음)을 꽉 채운다 — 누른 자리는
 // 잰 내용 칸에 대한 몫으로 m 를 셈하므로(mapToFloor) 그린 자리 · 짚는 자리가 늘 같다. 큰 지도는 화면에서 이름이 들 만큼 큰 설비에만 이름을, 통로마다 「→ 층」 을 적고(UI-ACC-04 — 덮을 바에는 숨김),
 // 마우스를 올린 설비 · 통로를 테두리로 짚어 이름 · 갈 층을 풍선으로 보인다(지도에 처음 들 때만 앱 풍선 지연 뒤 — 그 안에서 옮기면 곧바로
 // 따라감, UI-NAV-04). 색은 설비 채움 · 글자(층 보기 data)와 토큰 변수(그린 회차에 칸에서 읽음 — UI-ACC-01)만 쓴다.
-import { useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { TipBubble, useTip } from '../ui/Tip.tsx'
 import { PORTAL_DEPTH_M } from './dims.ts'
+import { MapFind } from './MapFind.tsx'
 import { mapHit, type MapHit } from './mapPick.ts'
 import { SPACE3D_TEXT } from './texts.ts'
-import type { FloorScene, Portal, Pose, ViewerTheme } from './types.ts'
+import type { FloorScene, Portal, Pose, UnitBox, ViewerTheme } from './types.ts'
 
 /** 작은 지도의 가장 큰 폭 · 높이(CSS px). */
 export const MINIMAP_MAX_W = 200
@@ -21,6 +22,15 @@ export const BIG_MAP_FALLBACK = { w: 960, h: 600 } as const
 export const MAP_LABEL_PX = 11
 export const MAP_HIT_PAD_PX = 4
 const TAG_GAP_PX = 14
+/** 큰 지도 「설비 찾기」 줄 높이(--st-min-element-height 와 같은 값) · 도면과의 틈(space3d.css 덮개 gap 과 같은 값) · 도면이 좁게 선 층의 가장
+ * 좁은 줄 폭(찾기 칸 240 + 틈 8 + 곁에 설 단추 하나) · 후보 목록 높이의 위 · 아래 끝(px). */
+export const MAP_FIND_ROW_PX = 32
+export const MAP_FIND_GAP_PX = 8
+export const MAP_FIND_ROW_MIN_PX = 328
+export const MAP_FIND_LIST_MAX_PX = 320
+export const MAP_FIND_LIST_MIN_PX = 96
+/** 찾기 줄이 칸 양옆에서 떨어지는 틈의 합(px). */
+const MAP_FIND_SIDE_PX = 16
 /** 내 자리 부채꼴 — 반지름(m) · 반각(라디안). */
 const FAN_M = 4
 const FAN_HALF_RAD = 0.5
@@ -172,6 +182,23 @@ function paintHover(ctx: CanvasRenderingContext2D, hit: MapHit | null, scale: nu
   ctx.strokeRect(rect.x * scale - 1, rect.y * scale - 1, Math.max(2, rect.w * scale) + 2, Math.max(2, rect.h * scale) + 2)
 }
 
+/** 도면에 짚을 것 — 「설비 찾기」 후보(없으면 null) · 짚은 설비 id. */
+export type MapMarks = { ids: ReadonlySet<string> | null; active: string | null }
+
+/** 찾기 후보 설비는 1px, 짚은 후보는 올린 설비와 같은 2px 강조색 테두리 — 굵기로도 갈린다(UI-ACC-03). */
+function paintFind(ctx: CanvasRenderingContext2D, scene: FloorScene, marks: MapMarks, scale: number, look: Look): void {
+  if (marks.ids?.size) {
+    ctx.strokeStyle = look.accent
+    ctx.lineWidth = 1
+    for (const unit of scene.units) {
+      if (!marks.ids.has(unit.id) || unit.id === marks.active) continue
+      ctx.strokeRect(unit.rect.x * scale - 0.5, unit.rect.y * scale - 0.5, Math.max(1, unit.rect.w * scale) + 1, Math.max(1, unit.rect.h * scale) + 1)
+    }
+  }
+  const active = marks.active === null ? undefined : scene.units.find((unit) => unit.id === marks.active)
+  if (active) paintHover(ctx, { kind: 'unit', unit: active }, scale, look)
+}
+
 function paintMe(ctx: CanvasRenderingContext2D, pose: Pose, scale: number, look: Look, dot: number): void {
   const x = pose.x * scale
   const y = pose.y * scale
@@ -206,6 +233,7 @@ function useMapCanvas(
   drawRef: DrawRef,
   poseRef: { readonly current: Pose },
   hoverRef: { readonly current: MapHit | null } | null,
+  marksRef: { readonly current: MapMarks } | null,
 ): void {
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -235,6 +263,7 @@ function useMapCanvas(
       if (stillCtx) ctx.drawImage(still, 0, 0)
       ctx.setTransform(stretch.x, 0, 0, stretch.y, 0, 0)
       if (hoverRef) paintHover(ctx, hoverRef.current, fit.scale, look)
+      if (marksRef) paintFind(ctx, scene, marksRef.current, fit.scale, look)
       paintMe(ctx, pose, fit.scale, look, big ? 6 : 3.5)
       if (big) paintTags(ctx, scene, fit.scale, look)
     }
@@ -243,7 +272,7 @@ function useMapCanvas(
     return () => {
       if (drawRef.current === draw) drawRef.current = null
     }
-  }, [canvasRef, scene, theme, fit, big, drawRef, poseRef, hoverRef])
+  }, [canvasRef, scene, theme, fit, big, drawRef, poseRef, hoverRef, marksRef])
 }
 
 /** 누른 · 올린 자리 — 내용 칸(테두리 안쪽) 기준 px 와 도면 m(잰 내용 칸에 대한 몫 — 시험 창처럼 못 재면 fit 크기). */
@@ -269,7 +298,7 @@ export function Minimap(props: MapProps & { onPick: (x: number, y: number) => vo
   const { scene, theme, drawRef, poseRef, onPick, mapRef } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fit = useMemo(() => minimapSize(scene.size), [scene.size])
-  useMapCanvas(canvasRef, scene, theme, fit, false, drawRef, poseRef, null)
+  useMapCanvas(canvasRef, scene, theme, fit, false, drawRef, poseRef, null, null)
   useLayoutEffect(() => {
     if (!mapRef) return
     const canvas = canvasRef.current
@@ -297,7 +326,8 @@ export function Minimap(props: MapProps & { onPick: (x: number, y: number) => vo
 
 /**
  * 큰 지도 — 3D 칸 위 덮개 가운데(머리 조각 띠 아래)에 도면을 크게 그린다. 도면을 누르면 그 자리 · 그 위의 것(mapHit)을 알리고, 도면
- * 밖 덮개를 누르면 닫힘을 청한다. 마우스를 올린 설비 · 통로는 테두리로 짚고 이름 · 갈 층 풍선을 단다.
+ * 밖 덮개를 누르면 닫힘을 청한다. 마우스를 올린 설비 · 통로는 테두리로 짚고 이름 · 갈 층 풍선을 단다. `find` 를 주면 도면 바로 위에
+ * 「설비 찾기」 줄이 서고, 도면은 그 줄 몫만큼 낮은 자리에 맞춘다(목록은 도면 위에 겹쳐 떠 치는 동안 도면이 흔들리지 않는다 — UI-PRF-03).
  */
 export function BigMap(
   props: MapProps & {
@@ -305,13 +335,32 @@ export function BigMap(
     room: { w: number; h: number; top: number; bottom: number }
     onPick: (x: number, y: number, hit: MapHit) => void
     onClose: () => void
+    /** 「설비 찾기」 줄 — 칸 자리 · 고른 설비로 가기 · 없음 읽기(MapFind 로 넘긴다). */
+    find?: { inputRef: RefObject<HTMLInputElement | null>; onGo: (unit: UnitBox) => boolean; onSay?: ((text: string) => void) | undefined } | undefined
   },
 ) {
-  const { scene, theme, drawRef, poseRef, room, onPick, onClose } = props
+  const { scene, theme, drawRef, poseRef, room, onPick, onClose, find } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const hoverRef = useRef<MapHit | null>(null)
-  const fit = useMemo(() => bigMapSize(scene.size, room), [scene.size, room])
-  useMapCanvas(canvasRef, scene, theme, fit, true, drawRef, poseRef, hoverRef)
+  const marksRef = useRef<MapMarks>({ ids: null, active: null })
+  const finding = Boolean(find)
+  const fit = useMemo(
+    () => bigMapSize(scene.size, finding && room.h > 0 ? { ...room, h: Math.max(1, room.h - MAP_FIND_ROW_PX - MAP_FIND_GAP_PX) } : room),
+    [scene.size, room, finding],
+  )
+  useMapCanvas(canvasRef, scene, theme, fit, true, drawRef, poseRef, hoverRef, marksRef)
+  const onMarks = useCallback(
+    (ids: ReadonlySet<string> | null, active: string | null) => {
+      marksRef.current = { ids, active }
+      const canvas = canvasRef.current
+      if (canvas) {
+        canvas.dataset['active'] = active ?? ''
+        canvas.dataset['marks'] = ids ? String(ids.size) : ''
+      }
+      drawRef.current?.(poseRef.current)
+    },
+    [drawRef, poseRef],
+  )
   const [hover, setHover] = useState<Tag | null>(null)
   // 풍선 — 공용 풍선 부품의 그림 값 갈래: 지도에 처음 들 때만 앱 풍선 지연을 기다리고(지나가기만 하면 뜨지 않음), 그 안에서 옮기면 곧바로
   // 따라간다. 자리는 마우스 곁(아래 감싼 칸)이다.
@@ -350,6 +399,17 @@ export function BigMap(
         if (event.target === event.currentTarget && event.button === 0) onClose()
       }}
     >
+      {find ? (
+        <MapFind
+          units={scene.units}
+          width={Math.max(fit.w, Math.min(MAP_FIND_ROW_MIN_PX, room.w - MAP_FIND_SIDE_PX))}
+          listMaxPx={Math.min(MAP_FIND_LIST_MAX_PX, Math.max(MAP_FIND_LIST_MIN_PX, fit.h))}
+          inputRef={find.inputRef}
+          onMarks={onMarks}
+          onGo={find.onGo}
+          onSay={find.onSay}
+        />
+      ) : null}
       <canvas
         ref={canvasRef}
         className="capa-space3d-map-plan"

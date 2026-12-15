@@ -1,7 +1,7 @@
 /* 3D 보기 칸 — 도면 섬 자리에 같은 폭으로 선다. 높이는 창 높이에 맞추고 420px 아래로 줄지 않는다.
    머리 조각(층 이름 · 보는 법 · 「지도」 · 풍선 · 「배치 편집」 켜기)은 칸 안 왼쪽 위, 작은 지도는 오른쪽 아래, 발치 조작은
    왼쪽 아래, 데이터 창은 설비 위에 뜬다.
-   겹침 차례: 데이터 창(2) < 작은 지도 · 큰 지도 덮개(3) < 머리 조각 · 발치 조작(4) < 층 옮김 덮개(5) — 조작은 데이터 창에 덮이지 않고, 큰 지도를 연 채
+   겹침 차례: 데이터 창(2) < 작은 지도 · 큰 지도 덮개(3 — 덮개 안에서 찾기 목록은 도면 위 1) < 머리 조각 · 발치 조작(4) < 층 옮김 덮개(5) — 조작은 데이터 창에 덮이지 않고, 큰 지도를 연 채
    머리 조각 「지도」 로 닫을 수 있으며, 층을 옮길 때는 덮개가 모두 덮는다. 색은 토큰 변수만 쓴다(UI-ACC-01) — 그림 안 색은 그리는
    쪽(renderer)이 테마로 고른다. */
 .capa-space3d {
@@ -178,14 +178,16 @@
   outline-offset: 1px;
 }
 
-/* 큰 지도 — 칸 전체를 흐리게 덮고 머리 조각 띠 아래 가운데에 도면을 크게 세운다(띠 높이는 잰 값을 위 여백 style 로 받는다). */
+/* 큰 지도 — 칸 전체를 흐리게 덮고 머리 조각 띠 아래 가운데에 「설비 찾기」 줄과 도면을 크게 세운다(띠 높이는 잰 값을 위 여백 style 로 받는다). */
 .capa-space3d-map {
   position: absolute;
   inset: 0;
   z-index: 3;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   box-sizing: border-box;
   background: color-mix(in srgb, var(--capa-space-canvas) 78%, transparent);
   cursor: default;
@@ -355,4 +357,110 @@
   .capa-space3d-fade {
     transition: none;
   }
+}
+
+/* 큰 지도 「설비 찾기」 — 도면 바로 위 한 줄(폭은 style). 줄의 빈 곳을 누르면 지도 밖 누름과 같이 닫히게 누름을 덮개로 보낸다. */
+.capa-space3d-find {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--st-min-element-height);
+  pointer-events: none;
+}
+
+.capa-space3d-find > * {
+  pointer-events: auto;
+}
+
+.capa-space3d-find .capa-space3d-find-input {
+  width: min(240px, 100%);
+  height: var(--st-min-element-height);
+  min-height: var(--st-min-element-height);
+  padding: 0 10px 0 28px;
+  box-sizing: border-box;
+  user-select: text;
+}
+
+.capa-space3d-find > .capa-icon {
+  position: absolute;
+  left: 8px;
+  color: var(--capa-text-muted);
+  pointer-events: none;
+}
+
+/* 설비가 없는 층 — 잠긴 칸은 마우스 · 초점을 받지 못해 감싼 칸이 까닭 풍선을 연다(UI-INP-07). */
+.capa-space3d-find-lock {
+  display: inline-flex;
+  width: min(240px, 100%);
+}
+
+.capa-space3d-find-lock:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
+}
+
+.capa-space3d-find-lock > .capa-space3d-find-input:disabled {
+  width: 100%;
+  pointer-events: none;
+}
+
+/* 찾기 줄에서 뜨는 풍선 — 표지 위에 서면 머리 조각 밑에 숨는다(덮개 3 < 머리 조각 4). 풍선 높이 + 줄 높이 + 위아래 틈 10씩 내려 도면 쪽에 세운다. */
+.capa-space3d-find .capa-tip {
+  translate: 0 calc(100% + var(--st-min-element-height) + 20px);
+}
+
+/* 후보 목록 — 찾기 줄 바로 아래 도면 위에 겹쳐 뜬다. 그림자 대신 테두리(UI-ACC-03). */
+.capa-space3d-find-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1;
+  width: min(320px, 100%);
+  padding: 4px 0;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 8px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font-size: 0.8125rem;
+}
+
+.capa-space3d-find-opt {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 짚은 줄 — 캔버스 면 + 왼쪽 강조색 띠(FAB 「설비 찾기」 짚은 줄과 같은 꼴). */
+.capa-space3d-find-opt[aria-selected='true'] {
+  background: var(--capa-space-canvas);
+  box-shadow: inset 3px 0 0 var(--capa-accent);
+}
+
+.capa-space3d-find-opt[aria-disabled='true'] {
+  color: var(--capa-text-muted);
+  cursor: default;
+}
+
+.capa-space3d-find-name,
+.capa-space3d-find-detail {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.capa-space3d-find-detail {
+  color: var(--capa-text-muted);
+  font-size: 0.75rem;
 }
