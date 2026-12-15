@@ -60,6 +60,11 @@ describe('공용 표 도구 막대', () => {
     expect(bar.dataset.open).toBeUndefined()
     fireEvent.click(view.getByRole('button', { name: '칸 보이기 · 숨기기' }))
     expect(bar.dataset.open).toBe('true')
+    // 판을 연 채 표가 비어 칸 단추가 걷히면 막대도 닫히고, 돌아온 단추는 닫힌 채다.
+    view.rerender(<TableTools look="tool" columns={null} onFind={press} />)
+    expect(view.getByRole('toolbar').dataset.open).toBeUndefined()
+    view.rerender(<TableTools look="tool" columns={CHOICE} />)
+    expect([view.getByRole('toolbar').dataset.open, view.queryByRole('group')]).toEqual([undefined, null])
     view.rerender(<TableTools look="tool" open />)
     expect(view.getByRole('toolbar').dataset.open).toBe('true')
   })

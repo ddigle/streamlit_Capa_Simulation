@@ -39,6 +39,8 @@ export type TableToolsProps = {
 export function TableTools(props: TableToolsProps) {
   const { look = 'kit', name, rows, columns, onCsv, onFind, full } = props
   const [picking, setPicking] = useState(false)
+  // 칸 판을 연 채 칸 단추가 걷히면(표가 비었다) 막대가 열린 채 남지 않게 — 단추가 돌아오면 닫힌 채 다시 선다.
+  if (picking && !columns) setPicking(false)
   const key = (part: string) => (name ? `${name}_${part}` : undefined)
   const tool = (text: string, icon: string, onClick: () => void, part: string | undefined, buttonRef?: Ref<HTMLButtonElement>) =>
     look === 'kit' ? (
