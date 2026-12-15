@@ -36,9 +36,10 @@ export const FIRST_ASK: Ask = {
 }
 
 /** 강조 공정 — 공정 Capa 상세 · 진척 보드 · Space 도면이 이 화면 값 칸(`highlight`)에 적는다. 공정 필터는 건드리지 않는다.
- *  공정 Capa 상세는 공정 이름 글만 적는다(그 화면 판 그대로) — 글이면 「공정 Capa 상세에서」 로 읽는다. */
-export type HighlightSource = 'detail' | 'board' | 'space'
-export type Highlight = { process: string; source: HighlightSource }
+ *  공정 Capa 상세는 공정 이름 글만 적는다(그 화면 판 그대로) — 글이면 「공정 Capa 상세에서」 로 읽는다. 공용 공정(shared — 값을 고른
+ *  화면 이름 `origin` 과 함께)은 칸에 적지 않고 공용 저장소에서 읽는다(sharedHighlight.ts). */
+export type HighlightSource = 'detail' | 'board' | 'space' | 'shared'
+export type Highlight = { process: string; source: HighlightSource; origin?: string }
 
 export function readHighlight(raw: unknown): Highlight | null {
   if (typeof raw === 'string') return raw ? { process: raw, source: 'detail' } : null
@@ -80,6 +81,7 @@ export function askParams(source: Source, ask: Ask, extra: Extra = NO_EXTRA): UR
   if (extra.highlight) {
     params.set('highlight', extra.highlight.process)
     if (extra.highlight.source !== 'detail') params.set('highlight_from', extra.highlight.source)
+    if (extra.highlight.origin) params.set('highlight_origin', extra.highlight.origin)
   }
   return params
 }

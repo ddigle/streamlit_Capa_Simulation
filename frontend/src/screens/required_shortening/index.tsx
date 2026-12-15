@@ -43,7 +43,6 @@ import {
   type GridRow,
   type HighlightNotice,
   type LobCell,
-  readHighlight,
   type Extra,
 } from './api.ts'
 import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, ProcessPicker, write, type LevelField } from './dialogs.tsx'
@@ -51,6 +50,7 @@ import { QualDialog } from './qual.tsx'
 import { CumulativeStrip, Expander, Help, Lob, MONTHS_GROUP, ProcessCard, StripErrorSlot } from './parts.tsx'
 import { UpehControls } from './upeh.tsx'
 import { shorteningRail } from './rail.ts'
+import { useHighlight, useReceiveShared, type SharedBlock } from './sharedHighlight.ts'
 import {
   ProgressCard,
   ProgressNoteLine,
@@ -131,13 +131,14 @@ export default function RequiredShortening() {
   const [ask, patch] = useAsk()
   // UPEH 가정은 공정 Capa 상세와 나눠 쓰는 앱 값, 강조 공정은 다른 화면이 이 화면 값 칸에 적는 값이다.
   const [upeh, setUpeh] = useScreenValue<Upeh>(UPEH_SCREEN, UPEH_NAME, DEFAULT_UPEH)
-  const [rawHighlight, setHighlight] = useScreenValue<unknown>(SCREEN, 'highlight', null)
-  const highlight = useMemo(() => readHighlight(rawHighlight), [rawHighlight])
+  // 공용 공정은 강조로만 받는다(sharedHighlight.ts).
+  const { highlight, off: highlightOff, pickBoard } = useHighlight()
   const extra: Extra = useMemo(() => ({ upeh, highlight }), [upeh, highlight])
   // 보드 줄을 누른 회차 — 받은 화면에서 그 공정 카드로 한 번 굴린다(지금 _pick_board_row · _CARD_REVEAL).
   const reveal = useRef<string | null>(null)
   const view = useShorteningView(source, ask, extra, resolved)
   const data = view.data
+  useReceiveShared(block<SharedBlock>(data, 'shared_process'), view.isPlaceholderData, highlight)
   const queryClient = useQueryClient()
   const theme = useDocumentTheme()
   const [levelOpen, setLevelOpen] = useState(false)
@@ -445,7 +446,7 @@ export default function RequiredShortening() {
               const hit = board.rowProcesses?.find(([text]) => text === label)
               if (!hit) return
               reveal.current = hit[1]
-              setHighlight({ process: hit[1], source: 'board' })
+              pickBoard(hit[1])
             }}
           >
             <DataTable screen={SCREEN} name="board" table={board.table} label={board.title} />
@@ -484,7 +485,7 @@ export default function RequiredShortening() {
               {notice.text}
             </p>
           ) : null}
-          <Button label={notice.off} kind="tertiary" icon="close" dataKey="equipment_shortening_highlight_off" onClick={() => setHighlight(null)} />
+          <Button label={notice.off} kind="tertiary" icon="close" dataKey="equipment_shortening_highlight_off" onClick={highlightOff} />
         </div>
       ) : null}
       {progressCards ? (

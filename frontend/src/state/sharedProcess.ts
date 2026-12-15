@@ -1,4 +1,4 @@
-// Purpose: 공용 공정 값(공정 공유 1차 — 지금 shared_process.py).
+// Purpose: 공용 공정 값과 따라가는 화면 선언(공정 공유 — 1차는 지금 shared_process.py 와 같은 규칙, 2차 화면은 새 화면에만).
 // 원본 공정명의 차례 있는 목록 하나를 앱 전체가 같이 쓴다 —
 // 빈 목록이면 「고르지 않음」(화면은 전체). 이 브라우저 탭 동안만 산다(지금 「앱을 연 동안만」 · 결정 7 브라우저 값).
 // 화면은 「그 화면 선택지에 있는 공정」 만 건다(서버가 질의 process 로 받아 같은 규칙으로 가른다). 여러 개 따라감
@@ -26,7 +26,7 @@ export type ScreenMark = {
   missing: readonly string[]
 }
 
-/** 공용 값을 따라가는 화면 — 화면 id → (출처 이름, 갈래)(지금 shared_process.FOLLOWERS). 출처 이름은 그 화면이 값을 보낼 때 쓰는
+/** 공용 값을 따라가는 화면 — 화면 id → (출처 이름, 갈래). 앞 여섯은 지금 shared_process.FOLLOWERS 와 같다. 출처 이름은 그 화면이 값을 보낼 때 쓰는
  *  이름과 같다(Space 는 서버 space_editor.SHARED_PROCESS_SCREEN 「Space」). */
 export const FOLLOWERS: Readonly<Record<string, { name: string; mode: Mode }>> = {
   reference_data: { name: '기준 정보', mode: 'multi' },
@@ -35,6 +35,8 @@ export const FOLLOWERS: Readonly<Record<string, { name: string; mode: Mode }>> =
   space_status: { name: 'Space', mode: 'multi' },
   process_capa_detail: { name: '공정 Capa 상세', mode: 'single' },
   constraint_simulation: { name: '제약 시뮬레이션', mode: 'single' },
+  // 공정 공유 2차 — 모두의 기본이 저장되는 화면이라 저장값은 건드리지 않는다. 필요 단축 일정은 받기만 하고 강조로만 건다(공정 칸이 없다).
+  required_shortening: { name: '필요 단축 일정', mode: 'single' },
 }
 
 /** HOME 이 보낸 값의 출처 이름(지금 shared_process.HOME). */
