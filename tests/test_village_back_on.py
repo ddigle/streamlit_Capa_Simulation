@@ -1,0 +1,142 @@
+# Purpose: 텃밭마을이 다시 이어질 때 옛 자리를 내주는지, 판이 다르면 한 번 알리는지 본다.
+
+"""게임 문서의 통로(`frontend/village/net.js` 의 `onConnection`)를 node 에서 그대로 들여, 부모
+다리를 흉내 내 이웃을 먼저 넣고 이어짐을 나중에 알린다 — 실제 통로(`transport.ts`)가 다시 붙을 때와
+같은 차례다. 캔버스 · DOM 은 쓰지 않는다.
+
+- **옛 자리**: 다른 화면에 다녀오거나 끊겼다 붙은 사람의 자리는 그사이 비어 있던 것이다. 이웃이
+  거기 앉아 보이면 같은 자리 다툼의 hash 를 보지 않고 돌아온 쪽이 일어서고, 아무도 없으면 앉은 채
+  그 자리를 다시 보낸다.
+- **판 알림**: 결과물 게임인데 바깥 틀이 이름표를 모르거나(다리에 `features` 없음 — 탭이 옛 판)
+  허브가 아는 게임 파일이 다르면 새로 고치라고 한 번만 알린다. 새 판 · 되돌린 판을 가리지 않는다.
+
+실제 서버 · 옛 결과물 탭으로 보는 것은 저장소 밖 E2E(`sit_mix.py` · `caps_mix.py`)가 한다.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from js_runner import run_js_json
+
+GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
+
+BENCH = [15, 14]
+BENCH_STAND = [15, 15]
+BUILD = "village-AAAA1111.js"
+SAME = {"delta": True, "dm": False, "play": False, "build": BUILD}
+
+# 판 알림 — [게임 파일 이름(개발 문서는 없음), 다리가 낸 이름표, 알림 수]. 이름표 false 는
+# `features` 가 없는 옛 바깥 틀
+NOTICES: dict[str, list[Any]] = {
+    "same": [BUILD, SAME, 0],
+    "other-hub-build": [BUILD, {**SAME, "build": "village-BBBB2222.js"}, 1],
+    "old-hub": [BUILD, {**SAME, "delta": False, "build": None}, 0],
+    "old-frame": [BUILD, False, 1],
+    "dev-document": [None, False, 0],
+}
+
+_RUNNER = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+async function main() {
+  const { ART, S, SC, NET, UI, holdStage } = await import(input.urls.state);
+  const Scenes = await import(input.urls.scenes);
+  const Net = await import(input.urls.net);
+  const Sit = await import(input.urls.sit);
+  const P = await import(input.urls.pose);
+  const quiet = ['sit', 'net', 'people', 'where', 'log', 'deco', 'hud', 'hotbar'];
+  for (const k of quiet) UI[k] = () => {};
+  let told = [], toasts = [], sent = [], onPeers = null, onConnection = null;
+  UI.sys = (m) => told.push(m); UI.toast = (m) => toasts.push(m);
+  const bridge = (features) => ({
+    me: () => ({ peer: 'p-me', by: 'by-me', name: '나', sid: 1 }),
+    room: {
+      presence: (patch) => sent.push(patch),
+      onPeers: (f) => { onPeers = f; }, onConnection: (f) => { onConnection = f; },
+    },
+    onHidden: () => {},
+    ...(features ? { features: () => features } : {}),
+  });
+  const hold = (features) => {
+    holdStage(null, null, null, null, bridge(features)); Net.netInit();
+  };
+  ART.tree = [null, null, null]; SC.v = Scenes.buildVillage(); S.scene = SC.v; S.sceneKey = 'v';
+  S.save = { look: '00000' };
+
+  // 옛 자리 — hash 로 내가 이기는 이웃과 지는 이웃을 하나씩 고른다
+  hold(input.same);
+  const seat = Sit.seatAt(...input.bench), key = P.seatKey(...input.bench), by = {};
+  for (let i = 0; !by.wins || !by.loses; i++) {
+    const id = 'by-' + i; by[P.seatWinner(key, ['by-me', id]) === 'by-me' ? 'wins' : 'loses'] = id;
+  }
+  const back = (who) => {
+    const [x, y] = P.seatFoot(seat);
+    onConnection(true);
+    Object.assign(S.me, { x: 0, y: 0, po: 0, seat: null }); Sit.sitSeat(seat);
+    onConnection(false);
+    sent = []; toasts = [];
+    const presence = { v: 1, lk: '00000', sc: 'v', x, y, d: 0, m: 0, fa: '', ho: '' };
+    const seated = { ...presence, po: 2, se: input.bench };
+    const peer = { peer: 'p-' + who, by: who, name: '이웃', sid: 2, presence: seated };
+    if (who) onPeers({ joined: [peer], updated: [], left: [] });
+    onConnection(true);
+    const got = { po: S.me.po, tile: Scenes.meTile(), toasts, first: sent[0] };
+    if (who) onPeers({ joined: [], updated: [], left: [peer] });
+    return got;
+  };
+  const out = { seat: { wins: back(by.wins), loses: back(by.loses), nobody: back(null) } };
+
+  // 판 알림 — 이어질 때마다 보되 한 번만
+  out.notices = {};
+  for (const [why, [build, features]] of Object.entries(input.notices)) {
+    hold(features); NET.build = build; NET.newTold = false; told = []; toasts = [];
+    onConnection(true); onConnection(false); onConnection(true);
+    out.notices[why] = { told, toasts };
+  }
+  return out;
+}
+main().then(
+  (out) => process.stdout.write(JSON.stringify(out)),
+  (e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); },
+);
+"""
+
+
+@pytest.fixture(scope="module")
+def ran() -> dict[str, Any]:
+    """node 한 번으로 모든 경우를 돌린 값."""
+    files = {"state": "state.js", "scenes": "scenes.js", "net": "net.js"}
+    files |= {"sit": "feats/sit.js", "pose": "rules/pose.js"}
+    urls = {name: (GAME_DIR / path).as_uri() for name, path in files.items()}
+    data = {"urls": urls, "bench": BENCH, "same": SAME, "notices": NOTICES}
+    got = run_js_json(_RUNNER, what="village back on", stdin=json.dumps(data, ensure_ascii=False))
+    assert isinstance(got, dict)
+    return got
+
+
+@pytest.mark.parametrize("who", ["wins", "loses"])
+def test_the_one_who_comes_back_gives_the_seat(ran: dict[str, Any], who: str) -> None:
+    """다녀온 사이 이웃이 앉은 자리면 hash 로 이기든 지든 돌아온 내가 일어설 칸에 서고 알림이 뜬다
+    — 처음 보내는 상태부터 앉음이 없다."""
+    got = ran["seat"][who]
+    assert (got["po"], got["tile"]) == (0, BENCH_STAND)
+    assert got["toasts"] == ["먼저 앉은 사람이 있어요"]
+    assert (got["first"]["po"], got["first"]["se"]) == (None, None)
+
+
+def test_a_seat_nobody_took_is_kept(ran: dict[str, Any]) -> None:
+    """그 자리에 아무도 없으면 앉은 채이고 자리 칸을 다시 보낸다."""
+    got = ran["seat"]["nobody"]
+    assert (got["po"], got["tile"], got["toasts"]) == (2, BENCH, [])
+    assert (got["first"]["po"], got["first"]["se"]) == (2, BENCH)
+
+
+@pytest.mark.parametrize("why", NOTICES)
+def test_a_different_build_is_told_once(ran: dict[str, Any], why: str) -> None:
+    """바깥 틀 · 허브와 게임의 판이 다를 때만, 여러 번 이어져도 대화창 줄과 알림창에 한 번이다."""
+    got, count = ran["notices"][why], NOTICES[why][2]
+    assert (len(got["told"]), len(got["toasts"])) == (count, count)
+    assert all("새로 고쳐" in text for text in [*got["told"], *got["toasts"]])

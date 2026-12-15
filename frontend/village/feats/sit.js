@@ -98,12 +98,13 @@ export function sitFront() {
   if (seatNear(seats, mx, my, S.me.dir, null)) { UI.toast(TAKEN); return true; }
   return false;
 }
-// 같은 자리를 거의 같이 쥔 이웃이 보이면 hash 로 가른다 — 내가 지면 일어설 칸에 서고 알림. 이웃 화면도 같은 셈이라 허브 없이 한 사람만 남는다
-export function checkSeat() {
+// 같은 자리를 거의 같이 쥔 이웃이 보이면 hash 로 가른다 — 내가 지면 일어설 칸에 서고 알림. 이웃 화면도 같은 셈이라 허브 없이 한 사람만 남는다.
+// back(다시 붙음 — 다른 화면에 다녀왔거나 끊겼던 사이 그 자리는 비어 보였다)이면 hash 를 보지 않고, 앉아 있는 이웃이 있으면 내가 일어선다
+export function checkSeat(back) {
   const s = S.me.seat; if (!s) return;
   const key = seatKey(s.x, s.y), seats = seatsHere(), bys = [S.sid];
-  for (const e of everyoneHere()) { const r = readPose(e.p.po, e.p.se, seats); if (r.seat && seatKey(r.seat.x, r.seat.y) === key) bys.push(e.key); }
-  if (bys.length > 1 && seatWinner(key, bys) !== S.sid) { standUp(); UI.toast(TAKEN); }
+  for (const e of everyoneHere()) if (e.key !== S.sid) { const r = readPose(e.p.po, e.p.se, seats); if (r.seat && seatKey(r.seat.x, r.seat.y) === key) bys.push(e.key); }
+  if (bys.length > 1 && (back || seatWinner(key, bys) !== S.sid)) { standUp(); UI.toast(TAKEN); }
 }
 
 // ---- 감정 띠 끝 「앉기」 단추 ------------------------------------------------------

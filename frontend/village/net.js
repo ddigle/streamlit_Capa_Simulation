@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태(자세 po · se 포함)를 거르고, 내 presence 를 지어 바뀐 칸만 보내고, 말 · 감정을 내며, 이어질 때마다 기능 이름표를 읽어 새 판이면 한 번 알린다.
+// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태(자세 po · se 포함)를 거르고, 내 presence 를 지어 바뀐 칸만 보내고, 말 · 감정을 내며, 이어질 때마다 앉아 있던 자리를 다시 보고 기능 이름표를 읽어 바깥 틀 · 허브와 판이 다르면 한 번 알린다.
 import { clamp, bridgeCall, SAY_TOKENS, SAY_REFILL, MAIL_SLOTS, PRES_MAX, NAME_MAX, SAY_MAX, SEND_GAP } from './base.js';
 import { BRIDGE, NET, S, SC, UI, store } from './state.js';
 import { sceneLabelOf } from './scenes.js';
@@ -139,19 +139,21 @@ export function syncMe() {
   if (S.saveKey && m.saveKey !== S.saveKey) { S.saveKey = null; store.ok = false; UI.sys('다른 사람으로 바뀌었어요 — 커뮤니티 화면을 다시 열어 주세요.'); }
   S.peopleDirty = true; if (S.scene) UI.where();
 }
-// 기능 이름표 — 이어질 때마다 다리에서 다시 읽는다(되돌림 · 올림 사이에 허브 판이 바뀔 수 있다). 옛 바깥 틀(features 없음)이면 아는 기능 없음
+// 기능 이름표 — 이어질 때마다 다리에서 다시 읽는다(되돌림 · 올림 사이에 허브 판이 바뀔 수 있다). 옛 바깥 틀(features 없음)이면 아는 기능 없음 —
+// 그 바깥 틀은 허브에 이름표를 내지 않아 이웃의 새 칸(자세 등)이 오지 않는다
 const NO_FEAT = { delta: false, dm: false, play: false, build: null };
-const NEW_BUILD = '새 판이 나왔어요 — 브라우저를 새로 고치면 새 놀이를 쓸 수 있어요';
+const OTHER_BUILD = '판이 바뀌었어요 — 브라우저를 새로 고쳐 주세요';
 function readFeatures() {
-  const f = typeof BRIDGE.features === 'function' ? bridgeCall(() => BRIDGE.features(), null) : null;
+  const oldFrame = typeof BRIDGE.features !== 'function', f = oldFrame ? null : bridgeCall(() => BRIDGE.features(), null);
   NET.feat = f && typeof f === 'object' ? { delta: f.delta === true, dm: f.dm === true, play: f.play === true, build: typeof f.build === 'string' && f.build ? f.build : null } : NO_FEAT;
-  // 새 판 알림 — 허브가 아는 게임 파일 이름이 이 게임 파일과 다르면 한 번만(자동 새로 고침은 없다 — 다른 화면에서 고치던 것을 잃지 않게)
-  if (!NET.newTold && NET.build && NET.feat.build && NET.feat.build !== NET.build) { NET.newTold = true; UI.sys(NEW_BUILD); UI.toast(NEW_BUILD); }
+  // 판 알림 — 결과물 게임인데 바깥 틀이 옛 판이거나 허브가 아는 게임 파일 이름이 이 게임 파일과 다르면 한 번만. 이름만 견주므로 올린 판 · 되돌린
+  // 판을 가리지 않는 글이다(자동 새로 고침은 없다 — 다른 화면에서 고치던 것을 잃지 않게)
+  if (!NET.newTold && NET.build && (oldFrame || (NET.feat.build && NET.feat.build !== NET.build))) { NET.newTold = true; UI.sys(OTHER_BUILD); UI.toast(OTHER_BUILD); }
 }
 function onConnection(v) {
   NET.connected = !!v;
-  // 다시 붙으면 다 보낸다 — 끊긴 동안 방이 내 상태를 잊었다
-  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); netTick(); }
+  // 다시 붙으면 다 보낸다 — 끊긴 동안 방이 내 상태를 잊었다. 앉아 있던 자리에 그사이 누가 앉았으면 일어선 상태로 보낸다(통로는 사람들을 먼저 준다)
+  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); checkSeat(true); netTick(); }
   UI.net();
 }
 export function netInit() {
