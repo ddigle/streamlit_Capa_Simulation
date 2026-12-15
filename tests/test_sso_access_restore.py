@@ -7,6 +7,8 @@
 지운 뒤 「다시 읽기」 가 「파일 없음」 으로 읽고 → 다시 만들면 → 저장이 「그 사이 바뀜」 없이 되고 →
 재시작해도 명단이 돌아오는지, 파일이 있거나(그 사이 돌아옴 · 앞단의 코드 없는 404) · 기억한 명단이
 없거나(못 읽음 · 환경변수 첫 판) · 개발자가 아니면 아무것도 쓰지 않는지 본다.
+표지 객체까지 함께 지워졌으면 명단 다음에 표지도 다시 쓰고(옛 환경변수 명단이 첫 판으로 되살아나지
+않게), 표지를 못 써도 명단은 되살아나며 다음 저장이 표지를 쓰는지 본다.
 """
 
 from __future__ import annotations
@@ -64,6 +66,14 @@ def gone_after_a_good_read(store: MockStore, endpoint: str) -> SsoConfig:
     return cfg
 
 
+def keys_put(store: MockStore, since: int) -> list[str]:
+    """`since` 번째 요청부터 보낸 PUT 의 객체 키 — 보낸 차례대로."""
+    root = f"/{store.bucket}/"
+    return [
+        path.removeprefix(root) for method, path in list(store.requests)[since:] if method == "PUT"
+    ]
+
+
 def test_the_button_stands_only_while_a_held_file_is_read_as_gone(
     mock_s3: tuple[MockStore, str],
 ) -> None:
@@ -89,6 +99,7 @@ def test_the_remembered_list_goes_back_as_it_was_and_the_next_save_is_not_a_conf
     identity = identity_of(cfg, ADMIN)
     remembered = runtime.access_source()
     assert remembered is not None and remembered.document is not None
+    before = len(store.requests)
 
     written = access_store.restore_file(cfg, identity)
 
@@ -96,7 +107,7 @@ def test_the_remembered_list_goes_back_as_it_was_and_the_next_save_is_not_a_conf
     assert saved["revision"] == remembered.document.revision == written.revision
     assert [item["loginid"] for item in saved["users"]] == [USER, OTHER], "받은 차례 그대로"
     assert store.objects[OBJECT] == access_store.render_document(remembered.document)
-    assert names.ACCESS_SEEDED_OBJECT in store.objects, "표지는 명단 다음 — 첫 판 차례 그대로"
+    assert keys_put(store, before) == [OBJECT], "있던 표지는 다시 쓰지 않는다"
     assert not access_store.can_restore(cfg)
     source = runtime.access_source()
     assert source is not None and source.problem is None and source.save_problem is None
@@ -127,6 +138,56 @@ def test_a_restart_after_the_restore_reads_the_list_back(mock_s3: tuple[MockStor
     lost = s3_config(store, endpoint)
     access_store.read_at_start(lost)
     assert problem_of(lost, USER) is IdentityProblem.DENIED, "누르지 않고 띄우면 개발자만"
+
+
+def test_a_mark_that_went_with_the_file_is_written_after_the_list(
+    mock_s3: tuple[MockStore, str],
+) -> None:
+    """명단과 표지가 함께 지워진 버킷 — 명단 다음에 표지도 쓴다. 표지가 빠지면 파일이 또 사라진
+    뒤의 재시작이 옛 환경변수 명단을 첫 판으로 되살린다."""
+    store, endpoint = mock_s3
+    cfg = gone_after_a_good_read(store, endpoint)
+    del store.objects[names.ACCESS_SEEDED_OBJECT]
+    before = len(store.requests)
+
+    access_store.restore_file(cfg, identity_of(cfg, ADMIN))
+
+    assert keys_put(store, before) == [OBJECT, names.ACCESS_SEEDED_OBJECT]
+    source = runtime.access_source()
+    assert source is not None and source.seed_mark_pending is False
+
+    del store.objects[OBJECT]
+    lost = s3_config(store, endpoint, **{names.ENV_ACCESS_USERS: USER})
+    access_store.read_at_start(lost)
+    source = runtime.access_source()
+    assert source is not None and source.seeded is False
+    assert problem_of(lost, USER) is IdentityProblem.DENIED, "옛 환경변수 명단이 되살아나지 않는다"
+
+
+def test_a_mark_that_fails_does_not_fail_the_restore_and_the_next_save_writes_it(
+    mock_s3: tuple[MockStore, str],
+) -> None:
+    store, endpoint = mock_s3
+    cfg = gone_after_a_good_read(store, endpoint)
+    identity = identity_of(cfg, ADMIN)
+    del store.objects[names.ACCESS_SEEDED_OBJECT]
+    store.force_on("PUT", names.ACCESS_SEEDED_OBJECT)
+
+    written = access_store.restore_file(cfg, identity)
+
+    assert store.objects[OBJECT] == access_store.render_document(written)
+    assert names.ACCESS_SEEDED_OBJECT not in store.objects
+    assert events_named("access_seed_mark_failed")
+    source = runtime.access_source()
+    assert source is not None and source.seed_mark_pending is True
+    assert source.problem is None and source.save_problem is None, "명단은 되살아났다"
+
+    before = len(store.requests)
+    access_store.save_changes(cfg, identity, add=[GONE])
+
+    assert keys_put(store, before) == [OBJECT, names.ACCESS_SEEDED_OBJECT]
+    source = runtime.access_source()
+    assert source is not None and source.seed_mark_pending is False
 
 
 def test_a_file_that_came_back_in_between_is_not_overwritten(
