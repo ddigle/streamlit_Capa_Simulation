@@ -156,7 +156,7 @@ export function EquipmentTab(props: { active: boolean }) {
       const done = await fetchEquipmentActivation(chosenScenario, chosenRevision)
       // 확인한 불러오기 — 저장하지 않은 설비 편집(설비 마스터 · Space 배치)을 먼저 버린다(지금 DISCARD_KEY).
       if (gated) {
-        await discardEquipmentEdits()
+        await discardEquipmentEdits(done.scenario_id)
         appStore.getState().bumpEdits()
       }
       appStore.getState().setEquipment({ scenario: done.scenario_id, revision: done.schedule_revision_id })

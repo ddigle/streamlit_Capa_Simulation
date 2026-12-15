@@ -1016,6 +1016,7 @@ def popup(
 ) -> dict[str, Any]:
     """사이드바 설비 시나리오 팝업 값 — 지금 `_render_dialog_body` · `_render_load` ·
     `_render_save`."""
+    from capa_simulation.api import equipment_scenarios, space_draft
     from capa_simulation.components import equipment_scenario_status as es
     from capa_simulation.components.equipment_data_workspace import (
         revision_count_line,
@@ -1032,6 +1033,8 @@ def popup(
     assert isinstance(session, _Session)
     count = unsaved_edits(session)
     unsaved = count > 0
+    # 불러오기가 버릴 편집 — 설비 편집과, 설비 시나리오마다 따로인 입력 비가동 초안.
+    losing = unsaved or equipment_scenarios.manual_edits(*space_draft.who())
     can_save = (screen in SAVE_SCREENS) and _can("equipment.downtime")
     data: dict[str, Any] = {
         "title": es.EQUIPMENT_SCENARIO_DIALOG_TITLE,
@@ -1090,7 +1093,7 @@ def popup(
         "seed": seed,
         "count_line": count_line,
         "no_revisions": es.NO_REVISIONS_LINE if not items else None,
-        "discard": "변경을 버리고 불러오기" if unsaved else None,
+        "discard": "변경을 버리고 불러오기" if losing else None,
         # Space 층 사용 초안은 브라우저 화면 값이라 서버가 모른다 — 공식 설비 시나리오
         # id 와 그 확인 글을 실어 화면이 「초안이 있고 가정 시나리오를 고름」 을 가른다
         # (지금 `_render_load` 의 floor_draft · FLOOR_DRAFT_DISCARD_NOTE).

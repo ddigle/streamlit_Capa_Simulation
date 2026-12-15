@@ -21,7 +21,7 @@ function data(noCells: { text: string; help: string } | null, locked: string | n
     blocks: {
       [`${P}/downtime.heading`]: { items: ['#### :material/event_busy: 월별 비가동대수(입력)'] },
       [`${P}/downtime.caption`]: { items: ['아직 넣은 입력 비가동이 없습니다'] },
-      [`${P}/downtime.meta`]: { version: 0, help: '도움말', save_help: '저장', revert_help: '되돌리기', locked, no_cells: noCells },
+      [`${P}/downtime.meta`]: { value: 'operations/v0', official: true, help: '도움말', save_help: '저장', revert_help: '되돌리기', locked, no_cells: noCells },
       'available_equipment_status/texts': { note_placeholder: '변경 메모 · 예: 26.07 PM 1.5대', saved_by_placeholder: '저장자 · 예: 홍길동', manual_locked_mark: '입력 비가동 잠김' },
       [`${P}/history.label`]: { items: ['저장 이력 0건'] },
       [`${P}/history.table`]: { columns: [], rows: [], height: 'content' },

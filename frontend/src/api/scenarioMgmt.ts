@@ -330,7 +330,7 @@ export function useEquipmentView(pair: { scenario: string; revision: string | nu
 export type EquipmentActivation = { scenario_id: string; schedule_revision_id: string | null; label: string; notices: Notice[] }
 export type EquipmentEdits = { unsaved: boolean; discard: string; discard_help: string }
 
-/** 그 탭의 저장하지 않은 설비 편집(설비 마스터 · Space 배치)이 있나 — 「이 리비전 불러오기」 확인 칸. */
+/** 그 탭의 저장하지 않은 설비 편집(설비 마스터 · Space 배치)이나 입력 비가동(Preference)이 있나 — 「이 리비전 불러오기」 확인 칸. */
 export function useEquipmentEdits(enabled: boolean) {
   return useQuery({
     queryKey: ['scenario_management', 'equipment-edits'],
@@ -340,8 +340,9 @@ export function useEquipmentEdits(enabled: boolean) {
   })
 }
 
-export function discardEquipmentEdits(): Promise<{ discarded: boolean }> {
-  return postJson<{ discarded: boolean }>('/equipment-scenarios/edits/discard', {})
+/** 확인한 불러오기가 쌍을 바꾸기 전에 설비 편집을 버린다. 옮길 설비 시나리오가 다르면 서버가 입력 비가동 초안도 함께 버린다. */
+export function discardEquipmentEdits(scenario: string): Promise<{ discarded: boolean }> {
+  return postJson<{ discarded: boolean }>(`/equipment-scenarios/edits/discard?${new URLSearchParams({ scenario }).toString()}`, {})
 }
 
 export function fetchEquipmentActivation(scenario: string, revision: string | null): Promise<EquipmentActivation> {
