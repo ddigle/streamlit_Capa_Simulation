@@ -416,17 +416,33 @@ function binCanvas() {
   k.ball(12, 12, 3, 3, RAMP.coin, 1, 4); k.P(11, 11, 1, 3, RAMP.coin[1]); k.px(10, 10, PAL.white);
   return rim(c);
 }
-// 집(바깥 · 단계 0) — 창 둘과 문은 빛 자리 · 들어가는 칸에 맞춰 그대로, 위로 키운 몫은 지붕 마루 · 굴뚝이다
-function houseCanvas() {
-  const [c, x] = mk(...SIZE.house); const k = kit(x); const F = RAMP.roof, W = RAMP.wood, B = RAMP.bark, Z = RAMP.plaster, T = RAMP.stone, G = RAMP.glass, L = RAMP.leaf; const o = 8;
-  // 굴뚝 — 벽돌 · 돌 갓
-  k.P(70, 3, 9, 24, F[2]);
-  for (let j = 0; j < 8; j++) { k.P(70, 5 + j * 3, 9, 1, F[1]); k.P(72 + (j % 2) * 3, 3 + j * 3, 1, 2, F[1]); k.P(77 - (j % 2) * 2, 3 + j * 3, 1, 2, F[1]); }
-  k.P(70, 3, 1, 24, F[3]); k.P(77, 3, 2, 24, F[0]); k.P(68, 0, 13, 1, T[4]); k.P(68, 1, 13, 1, T[3]); k.P(68, 2, 13, 1, T[1]); k.P(80, 0, 1, 2, T[2]); k.P(70, 3, 9, 1, F[0]);
-  // 지붕 — 기와 줄마다 아래 끝이 짙고, 왼쪽이 밝다
-  const tone = new Map(), r = mulberry32(5); // 기와 한 장마다 조금 밝거나 어둡게
-  for (let Y = 8; Y < 39 + o; Y++) {
-    const n = Math.max(0, Math.round(16 - (Y - 8) * 0.42)), row = Math.floor((Y - 10) / 5), j = (Y - 10) - row * 5;
+// 집(바깥) — z 는 집 단계. 아래층의 창 둘 · 문은 세 단계가 같은 자리(빛 자리 · 들어가는 칸)라 그림 아래 끝에 맞춰 두고, 넓힌 몫은 위로 자란다 —
+// 0 작은 다락창 · 1 지붕을 올려 큰 다락방(박공)과 문 앞 화분 · 2 한 층을 더 올려 창 둘과 발코니. HOUSE_LIGHTS 는 집 첫 칸(왼쪽 위) 왼쪽 위 점에서 잰 빛 [x, y, 반지름]
+export const HOUSE_SIZE = Object.freeze([SIZE.house, [98, 104], [98, 120]]);
+export const HOUSE_LIGHTS = Object.freeze([[[19, 58, 30], [71, 58, 30]], [[19, 58, 30], [71, 58, 30], [48, 16, 22]], [[19, 58, 30], [71, 58, 30], [48, 0, 22], [19, 28, 24], [71, 28, 24]]]);
+function houseCanvas(z) {
+  const [c, x] = mk(...HOUSE_SIZE[z]); const k = kit(x), o = 8 + HOUSE_SIZE[z][1] - SIZE.house[1], eave = z === 2 ? 46 : 38 + o; // o 아래층이 내려온 만큼 · eave 처마 줄
+  if (z === 2) smokestack(k, 18, 2, 16);
+  smokestack(k, 70, 0, 27);
+  roof(k, 8, eave); if (z) gable(k, 48, 12, eave, z); else dormer(k);
+  if (z === 2) upstairs(k, eave + 3, 41 + o);
+  ground(k, o, z);
+  return rim(c);
+}
+const HOUSES = [];
+export const houseSprite = (z) => HOUSES[z] || (HOUSES[z] = houseCanvas(z));
+// 굴뚝 — 벽돌 · 돌 갓(갓 위 끝이 Y)
+function smokestack(k, X, Y, h) {
+  const F = RAMP.roof, T = RAMP.stone;
+  k.P(X, Y + 3, 9, h - 3, F[2]);
+  for (let j = 0; j < (h - 3) / 3; j++) { k.P(X, Y + 5 + j * 3, 9, 1, F[1]); k.P(X + 2 + (j % 2) * 3, Y + 3 + j * 3, 1, 2, F[1]); k.P(X + 7 - (j % 2) * 2, Y + 3 + j * 3, 1, 2, F[1]); }
+  k.P(X, Y + 3, 1, h - 3, F[3]); k.P(X + 7, Y + 3, 2, h - 3, F[0]); k.P(X - 2, Y, 13, 1, T[4]); k.P(X - 2, Y + 1, 13, 1, T[3]); k.P(X - 2, Y + 2, 13, 1, T[1]); k.P(X + 10, Y, 1, 2, T[2]); k.P(X, Y + 3, 9, 1, F[0]);
+}
+// 지붕(top 마루 · eave 처마) — 기와 줄마다 아래 끝이 짙고, 왼쪽이 밝다
+function roof(k, top, eave) {
+  const F = RAMP.roof, tone = new Map(), r = mulberry32(5); // 기와 한 장마다 조금 밝거나 어둡게
+  for (let Y = top; Y <= eave; Y++) {
+    const n = Math.max(0, Math.round(16 - (Y - top) * 0.42)), row = Math.floor((Y - top - 2) / 5), j = (Y - top - 2) - row * 5;
     for (let X = n; X < 96 - n; X++) {
       const at = X + (row & 1 ? 4 : 0), q = at % 8, id = row * 16 + (at >> 3);
       if (!tone.has(id)) { const t = r(); tone.set(id, t < 0.16 ? 1 : t > 0.86 ? -1 : 0); }
@@ -437,32 +453,70 @@ function houseCanvas() {
     }
     k.px(n, Y, F[4]); k.px(95 - n, Y, F[0]);
   }
-  k.P(16, 8, 64, 1, F[4]); k.P(16, 9, 64, 1, F[3]); k.P(16, 10, 64, 1, F[0]); for (let X = 22; X < 80; X += 8) k.P(X, 8, 1, 2, F[1]);
-  k.P(0, 38 + o, 96, 1, F[3]); k.P(0, 39 + o, 96, 2, F[0]); k.px(0, 38 + o, F[4]);
-  // 다락창
+  k.P(16, top, 64, 1, F[4]); k.P(16, top + 1, 64, 1, F[3]); k.P(16, top + 2, 64, 1, F[0]); for (let X = 22; X < 80; X += 8) k.P(X, top, 1, 2, F[1]);
+  k.P(0, eave, 96, 1, F[3]); k.P(0, eave + 1, 96, 2, F[0]); k.px(0, eave, F[4]);
+}
+// 작은 다락창(단계 0)
+function dormer(k) {
+  const F = RAMP.roof, W = RAMP.wood, Z = RAMP.plaster, G = RAMP.glass;
   k.P(41, 21, 14, 15, Z[2]); k.P(41, 21, 1, 15, Z[3]); k.P(53, 21, 2, 15, Z[1]); k.P(40, 35, 16, 1, F[0]);
   for (let j = 0; j < 8; j++) { k.P(47 - j, 14 + j, 2 + j * 2, 1, j < 2 ? F[2] : Z[1]); k.P(46 - j, 14 + j, 2, 1, F[4]); k.P(46 - j, 15 + j, 2, 1, F[3]); k.P(48 + j, 14 + j, 2, 1, F[3]); k.P(48 + j, 15 + j, 2, 1, F[1]); }
   k.P(44, 25, 8, 9, W[1]); k.P(45, 26, 6, 7, G[2]); k.P(45, 26, 3, 3, G[3]); k.px(45, 26, G[4]); k.P(48, 30, 3, 3, G[1]); k.P(47, 26, 1, 7, W[2]); k.P(45, 29, 6, 1, W[2]); k.P(43, 34, 10, 1, W[3]);
-  // 벽 — 판자 결, 처마 그늘, 오른쪽이 어둡다
-  k.P(4, 41 + o, 88, 40, Z[2]);
-  for (let Y = 46 + o; Y < 76 + o; Y += 6) { k.P(4, Y, 88, 1, Z[1]); k.P(4, Y + 1, 88, 1, Z[3]); }
-  k.P(4, 41 + o, 88, 2, Z[0]); k.D(4, 43 + o, 88, 1, Z[0]); k.D(4, 44 + o, 88, 1, Z[1]); k.D(86, 41 + o, 3, 36, Z[1]);
-  for (const [p, hi, lo] of [[4, 3, 1], [89, 2, 0]]) { k.P(p, 41 + o, 3, 36, W[hi - 1]); k.P(p, 41 + o, 1, 36, W[hi]); k.P(p + 2, 41 + o, 1, 36, W[lo]); k.P(p, 41 + o, 3, 2, W[0]); }
+}
+// 큰 다락방(단계 1 · 2) — 앞으로 나온 박공 벽에 둥근 창과 꽃 상자. 꼭대기 (cx, top) 에서 처마까지 벌어진다
+function gable(k, cx, top, eave, z) {
+  const F = RAMP.roof, W = RAMP.wood, Z = RAMP.plaster, G = RAMP.glass, h = eave - top, half = (j) => Math.round(2 + j * 0.78);
+  for (let j = 0; j <= h; j++) {
+    const n = half(j), Y = top + j;
+    k.P(cx - n, Y, n * 2, 1, Z[j < 9 ? 1 : 2]); if (j > 8 && j % 6 === 2) { k.P(cx - n, Y, n * 2, 1, Z[1]); } if (j > 8 && j % 6 === 3) k.P(cx - n, Y, n * 2, 1, Z[3]);
+    for (let i = 3; i < 7; i++) if (i < 5 || chk(i, j)) k.px(cx + n - i, Y, Z[1]);
+  }
+  for (let j = 0; j <= h + 1; j++) { const n = half(j), Y = top + j; k.P(cx - n - 3, Y, 2, 1, F[4]); k.P(cx - n - 1, Y, 2, 1, F[3]); k.P(cx - n + 1, Y, 1, 1, Z[0]); k.P(cx + n - 2, Y, 1, 1, Z[0]); k.P(cx + n - 1, Y, 2, 1, F[2]); k.P(cx + n + 1, Y, 2, 1, F[1]); k.px(cx + n + 3, Y, F[0]); }
+  k.P(cx - 3, top - 2, 6, 1, F[4]); k.P(cx - 4, top - 1, 8, 1, F[3]); k.P(cx - 1, top - 1, 2, 3, F[2]);
+  // 들보 — 양 끝이 기와 밑으로 들어간다
+  const beam = half(8); k.P(cx - beam + 2, top + 8, beam * 2 - 4, 2, W[1]); k.P(cx - beam + 2, top + 8, beam * 2 - 4, 1, W[3]); k.P(cx - 1, top + 4, 2, 4, W[1]); k.px(cx - 1, top + 4, W[3]);
+  // 둥근 머리 창
+  const y = top + 12, b = y + 13; k.P(cx - 7, y + 1, 14, 12, W[1]); k.P(cx - 5, y, 10, 1, W[2]); k.P(cx - 7, y + 1, 1, 12, W[3]); k.P(cx + 6, y + 1, 1, 12, W[0]);
+  k.P(cx - 5, y + 2, 10, 11, G[2]); k.P(cx - 4, y + 1, 8, 1, G[2]); k.P(cx - 5, y + 8, 10, 5, G[1]); k.D(cx - 5, y + 7, 10, 1, G[1]);
+  for (const [dx, dy, n] of [[-3, 2, 2], [-4, 3, 2], [3, 3, 2], [2, 4, 2], [1, 5, 2]]) k.P(cx + dx, y + dy, n, 1, G[4]);
+  k.P(cx - 1, y + 1, 2, 12, W[2]); k.P(cx, y + 1, 1, 12, W[1]); k.P(cx - 5, y + 6, 10, 1, W[2]);
+  planterBox(k, cx - 8, b, 16, z === 1 ? [RAMP.coin, RAMP.apple, RAMP.blossom, RAMP.coin] : [RAMP.violet, RAMP.coin, RAMP.blossom, RAMP.apple]);
+}
+// 창 아래 꽃 상자 — 폭 w, 윗줄 Y 에서 잎이 넘친다
+function planterBox(k, X, Y, w, buds) {
+  const W = RAMP.wood, L = RAMP.leaf;
+  k.P(X, Y + 2, w, 1, W[3]); k.P(X, Y + 3, w, 2, W[1]); k.P(X, Y + 5, w, 1, W[0]); k.px(X, Y + 2, W[4]);
+  for (let i = 0; i < w - 2; i++) k.P(X + 1 + i, Y + (i % 3 ? 0 : 1), 1, 2, L[i % 4 === 1 ? 3 : i % 4 === 3 ? 1 : 2]);
+  buds.forEach((q, i) => { const b = X + 2 + Math.round((i * (w - 4)) / buds.length); k.px(b + 1, Y + 1, L[0]); k.P(b, Y - 1, 2, 2, q[2]); k.px(b, Y - 1, q[4]); k.px(b + 1, Y, q[1]); });
+}
+// 벽 한 층(Y 부터 h 줄) — 판자 결, 처마 그늘, 양끝 기둥. 오른쪽이 어둡다
+function wall(k, Y, h) {
+  const W = RAMP.wood, Z = RAMP.plaster;
+  k.P(4, Y, 88, h, Z[2]);
+  for (let j = Y + 5; j < Y + Math.min(h, 35); j += 6) { k.P(4, j, 88, 1, Z[1]); k.P(4, j + 1, 88, 1, Z[3]); }
+  k.P(4, Y, 88, 2, Z[0]); k.D(4, Y + 2, 88, 1, Z[0]); k.D(4, Y + 3, 88, 1, Z[1]); k.D(86, Y, 3, Math.min(h, 36), Z[1]);
+  for (const [p, hi, lo] of [[4, 3, 1], [89, 2, 0]]) { const n = Math.min(h, 36); k.P(p, Y, 3, n, W[hi - 1]); k.P(p, Y, 1, n, W[hi]); k.P(p + 2, Y, 1, n, W[lo]); k.P(p, Y, 3, 2, W[0]); }
+}
+// 창(틀 왼쪽 위 (a, Y), 폭 18) — 유리 · 커튼 · 꽃 상자
+function casement(k, a, Y, buds) {
+  const W = RAMP.wood, G = RAMP.glass, L = RAMP.leaf;
+  k.P(a - 1, Y - 1, 20, 1, W[3]); k.P(a, Y, 18, 16, W[1]); k.P(a, Y, 1, 16, W[2]); k.P(a + 17, Y, 1, 16, W[0]);
+  k.P(a + 2, Y + 2, 14, 12, G[2]); k.P(a + 2, Y + 10, 14, 4, G[1]); k.D(a + 2, Y + 9, 14, 1, G[1]);
+  for (const [dx, dy, n] of [[5, 2, 3], [4, 3, 3], [12, 2, 3], [11, 3, 3], [10, 4, 3]]) k.P(a + dx, Y + 1 + dy, n, 1, G[4]);
+  k.P(a + 2, Y + 2, 3, 4, RAMP.cloth[4]); k.P(a + 2, Y + 6, 2, 3, RAMP.cloth[3]); k.P(a + 13, Y + 2, 3, 4, RAMP.cloth[3]); k.P(a + 14, Y + 6, 2, 3, RAMP.cloth[1]);
+  k.P(a + 8, Y + 2, 2, 12, W[2]); k.P(a + 9, Y + 2, 1, 12, W[1]); k.P(a + 2, Y + 7, 14, 1, W[2]); k.P(a + 2, Y + 8, 14, 1, W[1]); k.P(a + 2, Y + 2, 14, 1, G[1]);
+  k.P(a - 1, Y + 16, 20, 1, W[3]); k.P(a - 1, Y + 17, 20, 2, W[1]); k.P(a - 1, Y + 19, 20, 1, W[0]); k.px(a - 1, Y + 16, W[4]);
+  for (let i = 0; i < 18; i++) k.P(a + i, Y + 14 + (i % 3 ? 0 : 1), 1, 2, L[i % 4 === 1 ? 3 : i % 4 === 3 ? 1 : 2]);
+  buds.forEach((q, i) => { const b = a + 1 + i * 4; k.px(b + 1, Y + 15, L[0]); k.P(b, Y + 13, 2, 2, q[2]); k.px(b, Y + 13, q[4]); k.px(b + 1, Y + 14, q[1]); });
+}
+// 아래층 — 벽 · 주춧돌 · 창 둘 · 문 · 디딤돌. 넓힌 집은 문 앞 화분 · 벽을 타는 덩굴이 더해진다
+function ground(k, o, z) {
+  const F = RAMP.roof, W = RAMP.wood, B = RAMP.bark, Z = RAMP.plaster, T = RAMP.stone;
+  wall(k, 41 + o, 40);
   // 주춧돌
   k.P(4, 76 + o, 88, 5, T[2]); k.P(4, 76 + o, 88, 1, T[4]); k.P(4, 80 + o, 88, 1, T[0]); k.P(4, 78 + o, 88, 1, T[1]);
   for (let X = 10; X < 92; X += 11) { k.P(X, 77 + o, 1, 1, T[1]); k.P(X - 5, 79 + o, 1, 1, T[0]); k.px(X + 2, 77 + o, T[3]); }
-  // 창 — 틀 · 유리 · 커튼 · 꽃 상자
-  const win = (a, buds) => {
-    k.P(a - 1, 49 + o, 20, 1, W[3]); k.P(a, 50 + o, 18, 16, W[1]); k.P(a, 50 + o, 1, 16, W[2]); k.P(a + 17, 50 + o, 1, 16, W[0]);
-    k.P(a + 2, 52 + o, 14, 12, G[2]); k.P(a + 2, 60 + o, 14, 4, G[1]); k.D(a + 2, 59 + o, 14, 1, G[1]);
-    for (const [dx, dy, n] of [[5, 2, 3], [4, 3, 3], [12, 2, 3], [11, 3, 3], [10, 4, 3]]) k.P(a + dx, 51 + dy + o, n, 1, G[4]);
-    k.P(a + 2, 52 + o, 3, 4, RAMP.cloth[4]); k.P(a + 2, 56 + o, 2, 3, RAMP.cloth[3]); k.P(a + 13, 52 + o, 3, 4, RAMP.cloth[3]); k.P(a + 14, 56 + o, 2, 3, RAMP.cloth[1]);
-    k.P(a + 8, 52 + o, 2, 12, W[2]); k.P(a + 9, 52 + o, 1, 12, W[1]); k.P(a + 2, 57 + o, 14, 1, W[2]); k.P(a + 2, 58 + o, 14, 1, W[1]); k.P(a + 2, 52 + o, 14, 1, G[1]);
-    k.P(a - 1, 66 + o, 20, 1, W[3]); k.P(a - 1, 67 + o, 20, 2, W[1]); k.P(a - 1, 69 + o, 20, 1, W[0]); k.px(a - 1, 66 + o, W[4]);
-    for (let i = 0; i < 18; i++) k.P(a + i, 64 + o + (i % 3 ? 0 : 1), 1, 2, L[i % 4 === 1 ? 3 : i % 4 === 3 ? 1 : 2]);
-    buds.forEach((q, i) => { const b = a + 1 + i * 4; k.px(b + 1, 65 + o, L[0]); k.P(b, 63 + o, 2, 2, q[2]); k.px(b, 63 + o, q[4]); k.px(b + 1, 64 + o, q[1]); });
-  };
-  win(10, [RAMP.apple, RAMP.coin, RAMP.blossom, RAMP.apple]); win(62, [RAMP.blossom, RAMP.coin, RAMP.apple, RAMP.violet]);
+  casement(k, 10, 50 + o, [RAMP.apple, RAMP.coin, RAMP.blossom, RAMP.apple]); casement(k, 62, 50 + o, [RAMP.blossom, RAMP.coin, RAMP.apple, RAMP.violet]);
   // 문 — 판자 · 쪽창 · 손잡이, 위에 작은 차양
   k.P(33, 53 + o, 14, 28, W[0]); k.P(34, 54 + o, 12, 27, B[2]); k.P(34, 54 + o, 1, 27, B[3]); k.P(45, 54 + o, 1, 27, B[1]);
   for (const a of [37, 41]) { k.P(a, 55 + o, 1, 26, B[1]); k.P(a + 1, 55 + o, 1, 26, B[3]); }
@@ -470,9 +524,36 @@ function houseCanvas() {
   for (const b of [64, 76]) { k.P(34, b + o, 12, 2, B[1]); k.P(34, b + o, 12, 1, B[3]); }
   k.P(43, 69 + o, 2, 2, RAMP.coin[2]); k.px(43, 69 + o, RAMP.coin[4]); k.px(44, 70 + o, RAMP.coin[1]);
   k.P(30, 49 + o, 20, 1, F[4]); k.P(29, 50 + o, 22, 2, F[3]); k.P(28, 52 + o, 24, 1, F[1]); k.P(29, 53 + o, 22, 1, Z[0]); for (let X = 32; X < 50; X += 5) k.P(X, 50 + o, 1, 2, F[1]);
+  if (z) { ivy(k, 5, 41 + o + (z === 1 ? 2 : -20), 78 + o); potted(k, 24, 72 + o, RAMP.blossom); potted(k, 49, 72 + o, RAMP.coin); }
   // 디딤돌
   k.P(31, 81 + o, 18, 1, T[4]); k.P(31, 82 + o, 18, 1, T[2]); k.P(31, 83 + o, 18, 1, T[0]); k.px(40, 82 + o, T[1]);
-  return rim(c);
+}
+// 문 곁 화분 — 둥근 나무 하나
+function potted(k, X, Y, q) {
+  const C = FARM.clay; k.ball(X + 3, Y, 3, 3, RAMP.leaf, 1, 4); k.px(X + 2, Y - 2, q[3]); k.px(X + 5, Y - 1, q[2]); k.px(X + 1, Y + 1, q[3]); k.px(X + 4, Y + 1, q[4]);
+  k.P(X, Y + 4, 7, 1, C[4]); k.P(X, Y + 5, 7, 1, C[2]); k.P(X + 1, Y + 6, 5, 3, C[2]); k.P(X + 1, Y + 6, 1, 3, C[3]); k.P(X + 5, Y + 6, 1, 3, C[0]);
+}
+// 벽 모서리를 타고 오르는 덩굴 — 잎 세 장짜리 뭉치를 아래는 넓게, 위로 갈수록 성기게 얹는다
+const IVY = [['.34.', '3321', '.21.'], ['.3..', '4321', '.211']];
+function ivy(k, X, y0, y1) {
+  const r = mulberry32(21), n = Math.round((y1 - y0) / 2.6);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, Y = Math.round(y1 - 2 - t * (y1 - y0)), wide = (1 - t) * 7 * (0.5 + r() * 0.5);
+    if (i % 5 !== 3) k.dots(X - 2 + ((r() * 2) | 0), Y, IVY[i % 2], LEAFY);
+    if (wide > 2) k.dots(X + Math.round(wide), Y + 1, IVY[(i + 1) % 2], LEAFY);
+    if (i % 4 === 1) { const a = X + ((r() * 3) | 0); k.P(a, Y, 2, 2, RAMP.blossom[3]); k.px(a + 1, Y + 1, RAMP.blossom[1]); }
+  }
+}
+// 위층(단계 2) — 벽 · 창 둘 · 문 위 발코니(아래층과는 들보 한 줄로 가른다)
+function upstairs(k, Y, base) {
+  const W = RAMP.wood, G = RAMP.glass, C = RAMP.cloth, T = RAMP.stone;
+  wall(k, Y, base - Y);
+  casement(k, 10, Y + 2, [RAMP.coin, RAMP.blossom, RAMP.apple, RAMP.coin]); casement(k, 62, Y + 2, [RAMP.apple, RAMP.violet, RAMP.coin, RAMP.blossom]);
+  // 발코니 문 · 난간
+  k.P(32, Y + 2, 16, 20, W[1]); k.P(32, Y + 2, 1, 20, W[3]); k.P(47, Y + 2, 1, 20, W[0]); k.P(34, Y + 4, 12, 16, G[2]); k.P(34, Y + 12, 12, 8, G[1]); k.P(39, Y + 3, 2, 18, W[2]); k.P(40, Y + 3, 1, 18, W[1]);
+  k.P(35, Y + 4, 3, 1, G[4]); k.P(35, Y + 5, 2, 1, G[4]); k.P(43, Y + 5, 2, 1, G[4]); k.P(42, Y + 6, 2, 1, G[4]);
+  k.P(27, Y + 12, 26, 1, C[4]); k.P(27, Y + 13, 26, 1, C[2]); for (let X = 27; X < 53; X += 4) { k.P(X, Y + 13, 2, 7, C[3]); k.P(X + 1, Y + 14, 1, 6, C[1]); }
+  k.P(26, Y + 20, 28, 1, T[4]); k.P(26, Y + 21, 28, 2, T[2]); k.P(26, Y + 23, 28, 1, T[0]);
 }
 // 울타리 — m 은 이웃 이음 표지(1 왼쪽 · 2 오른쪽 · 4 위 · 8 아래)
 function fenceCanvas(m) {
@@ -534,7 +615,7 @@ export const EMOTES = [{ k: 'wave', n: '손 흔들기' }, { k: 'heart', n: '좋�
 export function buildArt() {
   ART.tree = [0, 8].flatMap((low) => [0, 1, 2].map((v) => treeCanvas(v, low))); // 뒤의 셋은 잎을 낮춘 꼴
   ART.bush = bushCanvas(); ART.rock = rockCanvas(); ART.lamp = lampCanvas(); ART.fountain = fountainCanvas();
-  ART.shop = shopCanvas(); ART.board = boardCanvas(); ART.bench = benchCanvas(); ART.bin = binCanvas(); ART.house = houseCanvas();
+  ART.shop = shopCanvas(); ART.board = boardCanvas(); ART.bench = benchCanvas(); ART.bin = binCanvas(); ART.house = houseSprite(0);
   ART.bed = bedCanvas(); ART.table = tableCanvas(); ART.stool = stoolCanvas(); ART.swing = swingCanvas(); ART.swingSeat = swingSeatCanvas(); ART.sign = signCanvas();
   ART.soil = [soilCanvas(false), soilCanvas(true)];
   for (let ci = 0; ci < 3; ci++) { ART.crop[ci] = []; for (let s = 0; s <= [3, 4, 5][ci]; s++) ART.crop[ci][s] = cropCanvas(ci, s); }
