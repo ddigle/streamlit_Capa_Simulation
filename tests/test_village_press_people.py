@@ -10,6 +10,9 @@
 - **앉은 채**: 앉은 나를 누르면 내 카드가 뜨고(카드에서 일어선다), 앉은 채 이웃을 눌러도
   일어서지 않는다. 빈 땅을 누르면 일어서서 걸어간다.
 - **차례**: 꾸미기 · 밭이 사람보다 먼저이고, 사람은 자리 · 쓸 거리보다 먼저다.
+- **내 몸이 덮은 것**: 선 몸은 바로 위 칸까지 덮는다 — 위 칸에 쓸 거리(가게 · 게시판 · 출하 상자 ·
+  우편함) · 출구(집 문) · 자리가 있으면 내 카드 대신 그것을 쓰고, 그 자리에 앉아 보이는 이웃이
+  있으면 그 사람이 눌린다. 아무것도 없는 위 칸과 내 발 칸은 내 카드다.
 
 상자 모양과 겹친 사람 고르기는 `test_village_hit.py` 벡터가, 실제 화면에서 카드가 뜨고 그 단추로
 앉고 일어서는 것은 저장소 밖 하네스(`pcard.py` · `pcard_sit.py`)가 본다.
@@ -30,6 +33,15 @@ GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
 BENCH = (15, 14)
 BENCH_STAND = (15, 15)
 SOFA = (1, 7)
+# 바로 아래에 서면 내 몸이 덮는 것 — [장면, 선 칸, 누르는 칸]
+UNDER = {
+    "door": ["f:by-me", [5, 7], [5, 6]],
+    "bin": ["f:by-me", [9, 7], [9, 6]],
+    "shop": ["v", [16, 7], [16, 6]],
+    "board": ["v", [24, 8], [24, 7]],
+    "mail": ["v", [9, 20], [9, 19]],
+    "seat": ["v", list(BENCH_STAND), list(BENCH)],
+}
 
 _RUNNER = r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
@@ -79,6 +91,7 @@ async function main() {
     return { cards, po: S.me.po, walks: !!S.me.path };
   };
   const seat = (t) => P.seatFoot(Sit.seatAt(...t));
+  const mid = ([x, y]) => [x * 16 + 8, y * 16 + 8];
   const out = {};
 
   // 마을 — 일어설 칸에 서 있던 이웃이 방금 앉음(따라 그리는 자리는 아직 일어설 칸)
@@ -113,6 +126,26 @@ async function main() {
   stand([24, 18]); Sit.sitFloor();
   out.floor = press(S.me.x, S.me.y - 8);
 
+  // 내 몸이 덮은 것 — 바로 아래에 서서 위 칸을 누름. 우편함은 그 농장을 못 받았다는 알림으로 본다
+  let used = [];
+  for (const k of ['shop', 'board', 'bin']) UI[k] = () => used.push(k);
+  UI.modalOpen = () => false; UI.toast = (m) => used.push(m);
+  out.under = {};
+  for (const [name, [key, from, tile]] of Object.entries(input.under)) {
+    go(key); stand(from); used = [];
+    const box = { x: tile[0], y: tile[1], sid: 'by-gil', label: '길', ent: null };
+    S.mail = name === 'mail' ? [box] : [];
+    const got = press(...mid(tile)), path = S.me.path && S.me.path.at(-1);
+    out.under[name] = { cards: got.cards, po: got.po, used, path };
+  }
+  S.mail = []; go('v'); stand([24, 18]);
+  out.bare = { above: press(...mid([24, 17])), feet: press(...mid([24, 18])) };
+  stand([16, 6]); out.ownTile = press(...mid([16, 6]));
+  // 이웃이 앉은 자리 앞에 내가 서서 그 자리를 누름
+  peer('hal', 'v', seat(input.bench), { po: 2, se: input.bench }); stand(input.stand);
+  out.behind = press(...mid(input.bench));
+  leave('hal');
+
   // 농장 — 밭 칸은 사람보다 먼저, 밭 밖은 사람
   go('f:by-me'); stand([4, 12]);
   const spot = [F.FIELD.x + 1, F.FIELD.y + 1], [fx, fy] = foot(spot);
@@ -146,7 +179,8 @@ def ran() -> dict[str, Any]:
     files |= {"sit": "feats/sit.js", "house": "rules/house.js", "farm": "rules/farm.js"}
     files["pose"] = "rules/pose.js"
     urls = {name: (GAME_DIR / path).as_uri() for name, path in files.items()}
-    stdin = json.dumps({"urls": urls, "bench": BENCH, "stand": BENCH_STAND, "sofa": SOFA})
+    tiles = {"bench": BENCH, "stand": BENCH_STAND, "sofa": SOFA, "under": UNDER}
+    stdin = json.dumps({"urls": urls, **tiles})
     got = run_js_json(_RUNNER, what="village press people", stdin=stdin)
     assert isinstance(got, dict)
     return got
@@ -195,3 +229,25 @@ def test_decorating_and_the_field_come_before_people(ran: dict[str, Any]) -> Non
     assert ran["grass"]["cards"] == _card("fay")
     assert ran["sofa"]["cards"] == _card("gus")
     assert (ran["deco"]["cards"], ran["lifted"]) == ([], "sofa")
+
+
+def test_my_body_does_not_cover_what_is_above_me(ran: dict[str, Any]) -> None:
+    """문 · 쓸 거리 · 자리 바로 아래에 서서 그것을 누르면 내 카드가 아니라 그것을 쓴다."""
+    under = ran["under"]
+    assert {name: got["cards"] for name, got in under.items()} == {name: [] for name in UNDER}
+    assert under["door"]["path"] == UNDER["door"][2]
+    for name in ("bin", "shop", "board"):
+        assert under[name]["used"] == [name]
+    assert "농장" in under["mail"]["used"][0]
+    assert under["seat"]["po"] == 2
+
+
+def test_bare_ground_above_me_is_still_me(ran: dict[str, Any]) -> None:
+    """아무것도 없는 위 칸과 내 발 칸(쓸 거리 칸에 섰어도)을 누르면 내 카드다."""
+    for got in (ran["bare"]["above"], ran["bare"]["feet"], ran["ownTile"]):
+        assert got == {"cards": _card("me"), "po": 0, "walks": False}
+
+
+def test_a_seated_neighbour_behind_me_is_pressed(ran: dict[str, Any]) -> None:
+    """이웃이 앉은 자리 앞에 내가 서서 그 자리를 누르면 앉은 이웃의 카드다."""
+    assert ran["behind"]["cards"] == _card("hal")

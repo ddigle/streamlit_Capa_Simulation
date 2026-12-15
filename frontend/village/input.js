@@ -161,6 +161,13 @@ function peopleHere() {
   const row = (k, lk, o) => ({ k, x: o.x, y: o.y, lk, lx: null, po: o.po });
   return [...people.map((e) => row(e.peer, e.p.lk, at(e))), row('me', S.save.look, at(null))];
 }
+// 누른 사람 — 내 몸은 바로 위 칸까지 덮으므로, 내가 골렸어도 누른 칸이 내 발 칸이 아니고 쓸 거리 · 출구 · 자리가 있으면 나를 빼고 다시 고른다(문 앞에
+// 서서 문을, 가게 앞에 서서 가게를 누를 수 있게). 아무것도 없는 칸이면 그대로 나다
+function personAt(wx, wy, tx, ty) {
+  const list = peopleHere(), who = pickPerson(list, wx, wy); if (who !== 'me') return who;
+  const [mx, my] = meTile(); if (tx === mx && ty === my) return who;
+  return actAt(tx, ty) || onExit(S.scene, tx, ty) || seatAt(tx, ty) ? pickPerson(list.slice(0, -1), wx, wy) : who;
+}
 // 차례 — 꾸미기 · 밭 다음에 사람(사람 카드 — 앉은 채 누르면 앉은 채로 뜬다), 그다음 장면 안 쓸 거리 · 자리 · 걷기
 export function clickWorld(wx, wy) {
   const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
@@ -170,7 +177,7 @@ export function clickWorld(wx, wy) {
     if (reachTile(tx, ty)) { doTool(tx, ty); return; }
     walkTo(around(tx, ty, 1, 1), { tile: [tx, ty] }); return;
   }
-  const who = pickPerson(peopleHere(), wx, wy);
+  const who = personAt(wx, wy, tx, ty);
   if (who) { UI.card(who, 'stage'); return; }
   // 앉은 동안 — 앉은 칸을 다시 누르면 그대로, 닿는 쓸 거리(가게 · 게시판 …)는 앉은 채로 쓰고, 다른 곳을 누르면 일어서서 간다
   if (mode() === 'sit') {
