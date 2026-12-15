@@ -420,6 +420,7 @@ def test_modules_of_one_main_unit_become_one_object_with_the_main_name() -> None
     assert out[0] == {
         "id": "m0",
         "name": "DEMO-PBD-001",
+        "split": False,
         "bare": False,
         "x": 20,
         "top": 30,
@@ -473,6 +474,29 @@ def test_the_box_around_the_modules_never_covers_another_unit() -> None:
                     {"x": u["x"], "y": u["top"], "w": u["w"], "h": u["h"]} for u in (piece, other)
                 ]
                 assert _area(*rects) == 0
+
+
+def test_a_split_moduled_unit_does_not_add_pages_and_is_left_out_once() -> None:
+    """덩어리로 나뉜 모듈 설비는 쪽 수를 늘리지 않는다 — 좁은 모듈(1.5칸)이 떨어져 있어도 층 전체의
+    쪽 수 · 1칸은 그 설비가 없을 때와 같다. 어느 덩어리에도 이름이 들지 않으면 빠진 이름으로 한 번만
+    세고, 한 덩어리에라도 서면 빠진 것이 아니다."""
+    floor = _c2_floor()
+    others = [unit for unit in floor["units"] if unit["group"] != "DEMO-TCB-M02"]
+    narrow = [
+        _module(f"m{tail}", f"DEMO-TCB-M02{tail}", x, 31, 1.5, 4, group="DEMO-TCB-M02")
+        for tail, x in [("A", 12.5), ("B", 26), ("C", 41)]
+    ]
+    wide = [narrow[0], {**narrow[1], "x": 124.4, "w": 6}]
+    body = {**floor, "settings": {"paper": "A4", "minPt": 6, "margin": 5}}
+    alone, thin, mixed = _run(
+        {"plan": [{**body, "units": [*others, *more]} for more in ([], narrow, wide)]}
+    )["plan"]
+    for plan in (thin, mixed):
+        assert (plan["mpu"], len(plan["pages"])) == (alone["mpu"], len(alone["pages"]))
+    assert thin["hidden"] == ["mA"]
+    assert thin["missing"]["n"] == 1 and thin["missing"]["names"][0].endswith("TCB-M02")
+    assert mixed["hidden"] == [] and mixed["missing"] is None
+    assert [label["id"] for label in mixed["units"] if label["id"].startswith("m")] == ["mB"]
 
 
 def test_a_split_moduled_unit_prints_one_name_and_stays_out_of_other_ranges() -> None:

@@ -280,8 +280,8 @@ function printPieces(mods, others) {
 // 종이에 그릴 설비 — 모듈로 나뉜 설비는 모듈로 나누지 않고 Main 설비 하나로 그린다. units 의 group(Main 설비 — 모듈이 아니면 빈 값)이
 // 같은 것을 첫 모듈 자리에 하나로 모은다: 이름은 Main 설비명, 상자는 모듈을 모두 감싼 범위, 「!」 · 운영 비가동은 하나라도 있으면,
 // 꼴(look)은 가장 무거운 상태(`printBundleLook`). 이름 꼴 · 글자 크기 · 쪽 수는 그 뒤 보통 설비와 같은 셈을 탄다. 감싼 범위가 다른
-// 설비를 덮으면 덩어리로 나누고(`printPieces`), 이름은 맞붙은(틈 `pieceGap` 칸 안) 덩어리끼리 가장 넓은 것에 한 번 쓴다 — 나머지는
-// 이름 없는 상자(bare)다. id 는 덩어리의 첫 모듈 것이고(상자의 면 · 글자 색을 그 모듈에서 쓴다) ids 는 모인 모듈 전부다. 보통 설비와,
+// 설비를 덮으면 덩어리로 나누고(split — `printPieces`), 이름은 맞붙은(틈 `pieceGap` 칸 안) 덩어리끼리 가장 넓은 것에 한 번 쓴다 —
+// 나머지는 이름 없는 상자(bare)다. 나뉜 덩어리는 쪽 수를 정하지 않는다(좁은 모듈 하나가 층 전체를 여러 장으로 늘리지 않게). id 는 덩어리의 첫 모듈 것이고(상자의 면 · 글자 색을 그 모듈에서 쓴다) ids 는 모인 모듈 전부다. 보통 설비와,
 // 그 층에 모듈이 하나만 선 설비(이름만 Main 설비명)는 ids 가 없다.
 function printObjects(units) {
   const groups = new Map()
@@ -312,6 +312,7 @@ function printObjects(units) {
     return pieces.map((piece) => ({
       id: piece.mods[0].id,
       name,
+      split: pieces.length > 1,
       bare: !named.has(piece),
       x: piece.x,
       top: piece.top,
@@ -742,7 +743,7 @@ function printLayout(input, missing) {
   const reserveMm = (unit) => (unit.flag || unit.offline ? PRINT_SETTINGS.badgeMm : 0)
   // 한 장 → 모자라면 여러 장. 쪽 수 상한으로도 닿지 못하는 호기(가장 작은 상자 하나)는 쪽 수를 정하지 않는다 — 그 호기만 숨김
   // 수로 알리고 나머지가 서는 가장 적은 쪽을 고른다(상자 하나 때문에 층 전체가 상한 쪽 수가 되지 않게). 범위 끝에 걸린 곁 호기도
-  // 쪽 수를 정하지 않는다(범위 안 몫에 들면 쓴다).
+  // 쪽 수를 정하지 않는다(범위 안 몫에 들면 쓴다). 덩어리로 나뉜 모듈 설비도 그렇다(`printObjects` 의 split).
   const fit = printFitMpu(view, sheet, margin, bandRoom.height)
   const reach = Math.max(...tiled.map((option) => printSplit(view, Infinity, option.sheet, margin, option.band.height).mpu))
   // 범위 안 몫(칸) — 범위 끝에 걸린 호기는 그 몫에 이름을 쓴다.
@@ -754,7 +755,7 @@ function printLayout(input, missing) {
   }
   let need = 0
   for (const unit of named) {
-    if (!whole(unit)) continue
+    if (unit.split || !whole(unit)) continue
     const own = Math.min(...tries.get(unit.id).map((option) => printNeedMpu(unit, reserveMm(unit), option.lines, minPt, em)))
     if (own <= reach + 1e-9) need = Math.max(need, own)
   }
@@ -788,6 +789,8 @@ function printLayout(input, missing) {
   const hiddenNames = []
   const cut = []
   const badges = {}
+  // 덩어리로 나뉜 모듈 설비 — 이름이 들지 않은 덩어리. 다른 덩어리에 이름이 섰으면 빠진 것이 아니다.
+  const missed = new Map()
   let prefixUsed = false
   for (const unit of units) {
     const badge = printBadge(unit, mpu)
@@ -806,7 +809,8 @@ function printLayout(input, missing) {
     }
     // 층 전체 범위는 캔버스 그대로라 거기 걸린 호기(받은 좌표가 캔버스 밖까지)는 고른 범위가 자른 것이 아니다 — 빠진 설비명으로 알린다.
     if (!chosen) {
-      if (cutBy && set.scope === 'pick') cut.push(unit.id)
+      if (unit.split && !(cutBy && set.scope === 'pick')) { if (!missed.has(unit.name)) missed.set(unit.name, unit.id) }
+      else if (cutBy && set.scope === 'pick') cut.push(unit.id)
       else { hidden.push(unit.id); hiddenNames.push(String(unit.name)) }
       continue
     }
@@ -817,9 +821,11 @@ function printLayout(input, missing) {
     const cx = spot.x + spot.w / 2
     const cy = spot.top + spot.h / 2
     placed.push({
-      id: unit.id, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall },
+      id: unit.id, name: unit.name, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall },
     })
   }
+  const written = new Set(placed.map((label) => label.name))
+  for (const [name, id] of missed) if (!written.has(name)) { hidden.push(id); hiddenNames.push(name) }
   // 영역 꼬리표가 덮지 않을 「!」 · 운영 비가동 표지(상자 위 변에 반쯤 걸쳐 줄 사이 틈으로 나온다).
   const badgeBoxes = []
   for (const badge of Object.values(badges)) {
@@ -878,7 +884,7 @@ function printLayout(input, missing) {
       text: bandRoom.text,
       mini: pages.length > 1 ? bandRoom.mini : null,
     },
-    units: placed.map(({ box, ...rest }) => rest),
+    units: placed.map(({ box, name, ...rest }) => rest),
     hidden,
     cut,
     prefix: prefixUsed ? prefix : '',
