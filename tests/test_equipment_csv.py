@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 from test_equipment_availability import _downtime, _equipment
 
+from capa_simulation.alerts import short_text
 from capa_simulation.services.equipment_contract import (
     AREA_CODES,
     ARRIVAL_STATUSES,
@@ -698,7 +699,11 @@ def test_an_unreadable_csv_points_to_the_paste_box() -> None:
         with pytest.raises(ValueError) as caught:
             read()
         assert str(caught.value) == UNREADABLE_CSV_TEXT.format(label=label)
-        assert "「Excel 표 붙여넣기」 칸에" in str(caught.value)
+        # 알림창에서 잘리지 않는 앞부분만 읽고도 무엇이 안 됐고 어디로 갈지 안다.
+        short = short_text(str(caught.value))
+        assert short.startswith(f"{label} CSV 를 읽지 못함 — ")
+        assert "「Excel 표 붙여넣기」 칸에 붙여넣으세요" in short
+        assert "문서 보안(DRM)" in str(caught.value)
 
 
 def test_exporting_an_empty_table_gives_a_header_only_file_that_reads_back_empty() -> None:

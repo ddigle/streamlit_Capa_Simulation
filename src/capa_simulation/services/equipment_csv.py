@@ -62,10 +62,11 @@ from capa_simulation.services.korean_particle import with_direction_particle, wi
 
 # 설비 CSV 를 글로 읽지 못했을 때(UTF-8 · CP949 둘 다 아님)의 거절 글. 사내 문서 보안(DRM)이 바꾼
 # 파일도 여기로 온다 — 바이트로 DRM 을 가르지 않고, 설계된 길인 곁의 붙여넣기 칸을 가리킨다.
+# 할 일이 맨 앞이다 — 지금 앱 알림창은 앞 60자(`alerts.SHORT_LIMIT`)만 보이고 까닭은 전문에 남는다.
 UNREADABLE_CSV_TEXT = (
-    "{label} CSV 글자를 읽지 못했습니다 — UTF-8 · CP949 CSV 가 아닙니다(문서 보안(DRM)이 걸렸거나 "
-    "다른 꼴로 저장된 파일). 파일을 Excel 로 열어 표를 머리글째 복사해 「Excel 표 붙여넣기」 칸에 "
-    "붙여넣으세요."
+    "{label} CSV 를 읽지 못함 — Excel 표를 복사해 「Excel 표 붙여넣기」 칸에 붙여넣으세요. "
+    "UTF-8 · CP949 CSV 가 아닙니다(문서 보안(DRM)이 걸렸거나 다른 꼴로 저장된 파일) — 파일을 "
+    "Excel 로 열어 표를 머리글째 복사합니다."
 )
 SAMPLE_EQUIPMENT_ID = "SAM01"
 SAMPLE_EQUIPMENT_MANAGER = "홍길동"
