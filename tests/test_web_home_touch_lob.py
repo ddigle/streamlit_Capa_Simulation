@@ -496,6 +496,35 @@ def test_only_months_that_got_shorter_below_100_paint_a_light_piece_with_a_ring(
     assert home_touch._gap_pieces(trace, labels, calm)["marker"] == trace["marker"]
 
 
+def test_the_served_gap_figure_paints_only_the_month_that_got_shorter(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """응답 길 — 시험 장면의 보정 달에는 100% 아래에서 더 모자라진 달이 없어, 첫 보정 달 확보율만
+    98% → 90% 로 바꾼(시험 손질) 판에서 응답 그림의 증감 조각이 그 달만 옅은 면 + 테이고 나머지
+    조각 칠 · customdata 는 확보 현황 그대로임을 본다."""
+    from capa_simulation.components.home_dimensions import LOB_BAR_OUTLINE_WIDTH_PX
+
+    query = _gap_query(seeded, "execution")
+    cover = home_specs(seeded.scene.app, seeded.scene.query("execution"))["lob.months"]
+    [old] = (cover["data"][i] for i in _roles(cover)["lob_delta"])
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    target = list(ctx.done.month_labels)[round(old["x"][0])]
+    real = home_touch._lob_rates
+
+    def rates(context: TouchContext) -> dict[str, tuple[float | None, float | None]]:
+        return {**real(context), target: (0.90, 0.98)}
+
+    monkeypatch.setattr(home_touch, "_lob_rates", rates)
+    gap = home_specs(seeded.scene.app, query)["lob.months"]
+    [new] = (gap["data"][i] for i in _roles(gap)["lob_delta"])
+    rest = len(old["x"]) - 1
+    assert new["marker"]["color"] == [tokens.GAP_AREA_SHORTFALL, *old["marker"]["color"][1:]]
+    assert new["marker"]["line"]["color"][0] == tokens.DELTA_AREA_DECREASE
+    assert new["marker"]["line"]["width"] == [LOB_BAR_OUTLINE_WIDTH_PX, *[0] * rest]
+    assert new["customdata"] == old["customdata"] and new["x"] == old["x"]
+    assert (new["base"][0], new["y"][0]) == pytest.approx((-10.0, 8.0))
+
+
 @pytest.mark.parametrize("shape", GAP_SHAPES)
 def test_gap_changes_only_the_lob_traces_axis_range_and_zero_lines(
     seeded: Seeded, shape: str
