@@ -220,8 +220,8 @@ def merge_equipment(
     """공통(32칸 + 키)에 일정(키 + 일곱 칸)·비가동(키 + 다섯 칸)을 키로 붙인다.
 
     공통 행 차례대로 왼쪽 결합한다(키는 양쪽에서 유일해야 한다 — `validate="one_to_one"`). 일정 행이
-    없는 호기는 일정 칸이 비고 `unscheduled_units` 에 든다. 공통에 없는 키의 일정·비가동 행은 버려 수를
-    `orphan_rows` 에, 키를 `orphan_keys` 에 남긴다. 값 검증은 하지 않는다 — 호출부가
+    없는 호기는 일정 칸이 비고 `unscheduled_units` 에 든다. 공통에 없는 키의 일정·비가동 행은 버리고
+    행 수를 `orphan_rows` 에, 키를 `orphan_keys` 에 남긴다. 값 검증은 하지 않는다 — 호출부가
     `prepare_equipment_master` 로 한다.
     """
     left = common.reset_index(drop=True)
