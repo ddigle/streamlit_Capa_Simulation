@@ -519,17 +519,18 @@ def spreads_to(
     )
 
 
-def _schedule_carries(held: SpaceDraft, session: EquipmentSession) -> bool:
-    """고치던 일정을 이 세션의 저장본 위에 다시 얹어도 되나 — 편집본을 세운 뒤 이 설비 시나리오의
-    일정을 남이 고치지 않았을 때(공통 대장 · 입력 비가동만 바뀌었거나 다른 시나리오의 「함께
-    넣기」 만 들어옴)만이다. 같은 시나리오에 남이 일정을 저장했으면 지금처럼 버린다."""
+def schedule_untouched(scenario_id: str | None, token: str, session: EquipmentSession) -> bool:
+    """그 설비 시나리오의 저장본 `token` 에서 이 세션의 저장본까지 남이 그 시나리오의 일정을 고치지
+    않았나 — 공통 대장 · 입력 비가동만 바뀌었거나 다른 시나리오의 「함께 넣기」 만 들어왔을 때
+    참이다. 앞 저장본을 보고 친 일정을 이 세션의 저장본 위에 얹어도 되는 조건이다(고치던 편집본 ·
+    남의 저장을 처음 알아챈 누름이 함께 쓴다)."""
     from capa_simulation import settings
     from capa_simulation.api.pair_move import spread_only
 
     schedule = session.snapshot.schedule if session.snapshot is not None else None
-    if schedule is None or session.scenario is None or held.scenario_id != session.scenario_id:
+    if schedule is None or session.scenario is None or scenario_id != session.scenario_id:
         return False
-    base = _token_schedule(held.token)
+    base = _token_schedule(token)
     database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
     if schedule.content_id != base:
         # 세션이 이미 옮겼다(앞당긴 쌍 · 새 공식 발행을 따라간 기본값).
@@ -537,6 +538,12 @@ def _schedule_carries(held: SpaceDraft, session: EquipmentSession) -> bool:
     return not session.stale or spread_only(
         database, base, session.scenario.latest_schedule_revision_id
     )
+
+
+def _schedule_carries(held: SpaceDraft, session: EquipmentSession) -> bool:
+    """고치던 일정을 이 세션의 저장본 위에 다시 얹어도 되나 — 같은 시나리오에 남이 일정을 저장했으면
+    지금처럼 버린다(`schedule_untouched`)."""
+    return schedule_untouched(held.scenario_id, held.token, session)
 
 
 def _live_rename_count(held: SpaceDraft) -> int:

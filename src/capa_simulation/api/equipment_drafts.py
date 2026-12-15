@@ -1436,8 +1436,10 @@ def _with_late_edits(
     item: EquipmentDraft, ops: Sequence[Mapping[str, Any]], answer: dict[str, Any]
 ) -> dict[str, Any]:
     """남의 저장을 처음 알아챈 그 누름이 일정 칸 고침이면 다시 연 편집본 위에 얹은 답 — 알림은
-    고치던 일정이 남았다고 말하는데 방금 친 칸만 사라지지 않게. 다시 연 표의 일정이 잠겼거나(같은
-    시나리오에 남이 일정을 저장함) 공통 칸 · 행 op 가 섞인 누름은 지금처럼 얹지 않는다."""
+    고치던 일정이 남았다고 말하는데 방금 친 칸만 사라지지 않게. 같은 시나리오에 남이 일정을
+    저장했거나(앞 날짜를 보고 친 것이다 — 새 세션 기본값 탭은 새 공식을 따라가 잠기지 않으므로
+    잠김만으로는 모른다) 공통 칸 · 행 op 가 섞인 누름은 지금처럼 얹지 않는다."""
+    from capa_simulation.api import space_draft
     from capa_simulation.services.equipment_grid import moved_op, renamed_saved_ids
 
     reopened = answer[REOPENED_ANSWER]
@@ -1445,6 +1447,8 @@ def _with_late_edits(
     again = BOOK.get(str(reopened["draft_id"]), user)
     with again.lock:
         if again.context.stale_lock or not ops or not all(map(_schedule_only, ops)):
+            return answer
+        if not space_draft.schedule_untouched(item.session.scenario_id, item.token, again.session):
             return answer
         renamed = renamed_saved_ids(
             session_snapshot(item.session).unit_key_pairs,
