@@ -73,7 +73,7 @@ import {
 } from './materials.ts'
 import { lookDirection } from './motion.ts'
 import { unitRing } from './scene.ts'
-import { planSigns, sidePlate, signGeometry, signMaterial, signMeasure, signPanel, signShape, signTexture, unitFaces, unitTopM } from './signs.ts'
+import { planSigns, plateLayout, sidePlate, signGeometry, signMaterial, signMeasure, signPanel, signShape, signTexture, unitFaces, unitTopM } from './signs.ts'
 import { SPACE3D_TEXT } from './texts.ts'
 import {
   Space3DUnavailable,
@@ -437,15 +437,6 @@ export function lightRows(depth: number, spacing: number = LIGHT_ROW_M): number[
   const n = Math.max(1, Math.round(depth / spacing))
   const step = depth / n
   return Array.from({ length: n }, (_, k) => step * (k + 0.5))
-}
-
-/** 설비 윗면 이름판 크기(4:1) — 긴 변을 따르고, 세로로 긴 상자면 돌린다. */
-export function plateLayout(rect: Rect): { w: number; h: number; turned: boolean } {
-  const turned = rect.h > rect.w * 1.25
-  const long = turned ? rect.h : rect.w
-  const short = turned ? rect.w : rect.h
-  const w = Math.max(0.2, Math.min(long * 0.82, short * 0.82 * 4, 4.8))
-  return { w, h: w / 4, turned }
 }
 
 /** 점선 마디 [시작, 끝] — 0 에서 시작해 마디 · 틈을 되풀이하고 끝 마디는 길이에서 자른다. */
@@ -916,7 +907,8 @@ function linear(hex: string): THREE.Color {
   return new THREE.Color(hex)
 }
 
-function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, anisotropy: number): Built {
+/** 장면 하나를 three 묶음으로 짓는다 — 여기서 만든 기하 · 재료 · 그림은 모두 disposables 에 들어 다음 장면이 설 때 풀린다(kit 의 것은 그대로 쓴다). */
+export function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, anisotropy: number): Built {
   const palette = kit.palette
   const W = Math.max(1, scene.size.w)
   const H = Math.max(1, scene.size.h)

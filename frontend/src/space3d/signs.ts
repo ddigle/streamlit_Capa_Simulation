@@ -1,6 +1,7 @@
 // Purpose: 설비 표지 — 덧표시(운영 비가동 「II」 · 미확인 「!」)와 표지 글(단축 일수 · 상태 · 효율 차이)을 글자판 한 장에 그려, 둘러보기는 설비 위에 뜬 표지로 걷기는 옆면 이름판 아래 판으로 세운다.
-// 짜임(planSigns) · 크기(signBox) · 옆면 자리(sidePlate · signPanel)는 순수 함수라 캔버스 없이 시험한다. 뜬 표지는 설비 수와 상관없이 기하 하나 ·
-// 그리기 부름 하나다 — 네 꼭짓점이 모두 윗면 가운데에 있고 꼭짓점 셰이더가 signBox 와 같은 식으로 화면 px 로 편다. 흐린 설비의 표지는 흐리지 않는다.
+// 짜임(planSigns) · 크기와 자리(signBox) · 옆면 자리(sidePlate · signPanel)는 순수 함수라 캔버스 없이 시험한다. 뜬 표지는 설비 수와 상관없이 기하 하나 ·
+// 그리기 부름 하나다 — 네 꼭짓점이 모두 윗면 가운데에 있고 꼭짓점 셰이더가 signBox 와 같은 식으로 화면 px 로 편다. 어느 쪽에서 보든 화면에 비친 이름판 위로
+// 비켜 서고, 윗면이 작게 보여 자리가 없을 때만 이름판에 걸친다. 흐린 설비의 표지는 흐리지 않는다.
 import * as THREE from 'three'
 import { PLINTH_M, SIGN_FIT, SIGN_HIDE_PX, SIGN_LIFT, SIGN_MAX_PX, SIGN_MIN_PX, SIGN_PANEL_M, SIGN_WIDE_MIN_PX } from './dims.ts'
 import { canvas2d, fontFamily, roundRect, texture, type ScenePalette } from './materials.ts'
@@ -19,6 +20,8 @@ const MARK_W = 60
 const TEXT_PX = 40
 const TEXT_PAD = 28
 const CELL_EDGE = 2
+/** 칸 사이 틈 — 굵은 테가 칸 끝까지 닿아, 붙여 놓으면 줄여 그릴 때 이웃 칸의 테가 가는 줄로 번진다. */
+export const CELL_GAP = 8
 
 /** 표지 한 칸 — 같은 꼴은 설비가 여럿이어도 한 칸이다. x · y · w 는 기준 px(글자판 배율 scale 을 곱하기 앞). */
 export type SignCell = { marks: readonly SignMark[]; text: string; fill: string; ink: string; strong: boolean; x: number; y: number; w: number }
@@ -49,11 +52,11 @@ export function planSigns(units: readonly Pick<UnitBox, 'marks' | 'sign' | 'fill
     const w = marks.length * MARK_W + (text ? Math.ceil(measure(text)) + TEXT_PAD : 0) + CELL_EDGE * 2
     if (x > 0 && x + w > PAGE_W) {
       x = 0
-      y += CELL_H
+      y += CELL_H + CELL_GAP
     }
     cells.push({ marks, text, fill: unit.fill, ink: unit.ink, strong, x, y, w })
     seen.set(key, cells.length - 1)
-    x += w
+    x += w + CELL_GAP
     return cells.length - 1
   })
   if (cells.length === 0) return null
@@ -75,18 +78,40 @@ export function signShape(plan: SignPlan, cell: SignCell): { ratio: number; text
   }
 }
 
+/** 화면에 비친 윗면(px, 윗면 가운데가 원점 · 위가 +) — 이름판의 네 귀퉁이(둘레 차례)와 윗면 먼 귀퉁이의 높이. */
+export type SignTop = { plate: readonly Vec2[]; far: number }
+
+/** 이름판이 표지 폭(가운데에서 ±half) 안에서 가장 높이 올라온 자리 — 겹치는 변이 없으면 −∞. */
+export function plateRise(plate: readonly Vec2[], half: number): number {
+  let rise = -Infinity
+  plate.forEach((a, i) => {
+    const b = plate[(i + 1) % plate.length] ?? a
+    const lo = Math.max(Math.min(a.x, b.x), -half)
+    const hi = Math.min(Math.max(a.x, b.x), half)
+    if (lo > hi) return
+    const run = b.x - a.x
+    const at = (x: number) => a.y + ((x - a.x) / run) * (b.y - a.y)
+    rise = Math.max(rise, ...(Math.abs(run) < 0.001 ? [a.y, b.y] : [at(lo), at(hi)]))
+  })
+  return rise
+}
+
 /**
- * 뜬 표지의 화면 크기 — up 은 윗면 가운데에서 먼 변까지의 화면 높이, wide 는 윗면의 화면 폭(px). 높이는 SIGN_MIN_PX ~ SIGN_MAX_PX 이되 윗면을
+ * 뜬 표지의 화면 크기 · 자리 — up 은 윗면 가운데에서 먼 변까지의 화면 높이, wide 는 윗면의 화면 폭(px). 높이는 SIGN_MIN_PX ~ SIGN_MAX_PX 이되 윗면을
  * 넘지 않고, 폭이 모자라면 줄인다. 덧표시까지는 못 들고 글만 들면 글만 남긴다. 작은 상자(폭 SIGN_WIDE_MIN_PX · 표지 높이 SIGN_HIDE_PX 미만)는
- * 숨긴다(height 0). bottom 은 윗면 가운데에서 표지 아래 끝까지 — 먼 변 안쪽에 붙인다. 셰이더(signVertex)가 같은 식이다.
+ * 숨긴다(height 0). bottom 은 윗면 가운데에서 표지 아래 끝까지 — 먼 변 안쪽에 붙이고, 비스듬히 돌아 그 자리에 이름판(top)이 올라오면 이름판 위로 올린다.
+ * 올려도 표지의 SIGN_MIN_PX 만큼은 윗면 먼 귀퉁이 아래에 남긴다 — 멀리서(가장 작은 표지) 윗면 밖으로 나가지 않고, 다가서도 이웃 쪽으로 조금만 내민다. 셰이더(signVertex)가
+ * 같은 식이다.
  */
-export function signBox(up: number, wide: number, ratio: number, textRatio: number): { height: number; bottom: number; textOnly: boolean } {
+export function signBox(up: number, wide: number, ratio: number, textRatio: number, top: SignTop | null = null): { height: number; bottom: number; textOnly: boolean } {
   const cap = Math.min(Math.max(SIGN_MIN_PX, Math.min(SIGN_MAX_PX, up * 0.5)), up * SIGN_FIT)
   let height = Math.min(cap, wide / ratio)
   const textOnly = textRatio > 0 && height < cap
   if (textOnly) height = Math.min(cap, wide / textRatio)
   if (wide < SIGN_WIDE_MIN_PX || height < SIGN_HIDE_PX) height = 0
-  return { height, bottom: Math.max(up - SIGN_LIFT * height, -0.5 * height), textOnly }
+  const rest = Math.max(up - SIGN_LIFT * height, -0.5 * height)
+  const clear = top ? Math.min(plateRise(top.plate, (height * (textOnly ? textRatio : ratio)) / 2), top.far - Math.min(height, SIGN_MIN_PX)) : rest
+  return { height, bottom: Math.max(rest, clear), textOnly }
 }
 
 // ── 상자 위 자리 ─────────────────────────────────────────────────────────
@@ -106,6 +131,15 @@ export function unitFaces(r: Rect): { c: Vec2; n: Vec2; len: number }[] {
     { c: { x: r.x + r.w, y: cz }, n: { x: 1, y: 0 }, len: r.h },
     { c: { x: r.x, y: cz }, n: { x: -1, y: 0 }, len: r.h },
   ]
+}
+
+/** 설비 윗면 이름판 크기(4:1) — 긴 변을 따르고, 세로로 긴 상자면 돌린다. */
+export function plateLayout(rect: Rect): { w: number; h: number; turned: boolean } {
+  const turned = rect.h > rect.w * 1.25
+  const long = turned ? rect.h : rect.w
+  const short = turned ? rect.w : rect.h
+  const w = Math.max(0.2, Math.min(long * 0.82, short * 0.82 * 4, 4.8))
+  return { w, h: w / 4, turned }
 }
 
 /** 옆면에 붙는 판 하나 — 폭 · 높이 · 판 가운데 높이(m). */
@@ -188,19 +222,21 @@ export function signTexture(plan: SignPlan, palette: ScenePalette, anisotropy: n
   return texture(canvas, false, anisotropy)
 }
 
-/** 뜬 표지의 기하 — 설비마다 네 꼭짓점이 윗면 가운데에 있고, 펼 자리(corner) · 윗면 반 폭과 비(box) · 글만 남길 때의 u 와 비(lone)를 함께 싣는다. */
+/** 뜬 표지의 기하 — 설비마다 네 꼭짓점이 윗면 가운데에 있고, 펼 자리(corner) · 윗면 반 폭과 비(box) · 글만 남길 때의 u 와 비(lone) · 이름판 반 폭(plate)을 함께 싣는다. */
 export function signGeometry(units: readonly Pick<UnitBox, 'rect' | 'height'>[], plan: SignPlan): THREE.BufferGeometry {
   const position: number[] = []
   const uv: number[] = []
   const corner: number[] = []
   const box: number[] = []
   const lone: number[] = []
+  const name: number[] = []
   const index: number[] = []
   units.forEach((unit, i) => {
     const cell = plan.cells[plan.of[i] ?? -1]
     if (!cell) return
     const { ratio, textRatio, uv: at, textU } = signShape(plan, cell)
     const r = unit.rect
+    const plate = plateLayout(r)
     const base = position.length / 3
     for (const [side, rise] of [
       [-0.5, 0],
@@ -213,6 +249,7 @@ export function signGeometry(units: readonly Pick<UnitBox, 'rect' | 'height'>[],
       corner.push(side, rise)
       box.push(r.w / 2, r.h / 2, ratio)
       lone.push(side < 0 ? textU : at.u1, textRatio)
+      name.push((plate.turned ? plate.h : plate.w) / 2, (plate.turned ? plate.w : plate.h) / 2)
     }
     index.push(base, base + 1, base + 2, base, base + 2, base + 3)
   })
@@ -222,13 +259,14 @@ export function signGeometry(units: readonly Pick<UnitBox, 'rect' | 'height'>[],
   geo.setAttribute('signCorner', new THREE.Float32BufferAttribute(corner, 2))
   geo.setAttribute('signBox', new THREE.Float32BufferAttribute(box, 3))
   geo.setAttribute('signLone', new THREE.Float32BufferAttribute(lone, 2))
+  geo.setAttribute('signPlate', new THREE.Float32BufferAttribute(name, 2))
   geo.setIndex(index)
   return geo
 }
 
 const glsl = (value: number) => value.toFixed(4)
 
-/** signBox 와 같은 식 — 윗면 네 변의 가운데를 화면에 던져 먼 변까지의 높이(up)와 폭(wide)을 잰다. */
+/** signBox 와 같은 식 — 윗면 네 변의 가운데를 화면에 던져 먼 변까지의 높이(up)와 폭(wide)을, 윗면 · 이름판의 네 귀퉁이를 던져 비킬 높이를 잰다. */
 function signVertex(source: string): string {
   return source
     .replace(
@@ -237,8 +275,17 @@ function signVertex(source: string): string {
 attribute vec2 signCorner;
 attribute vec3 signBox;
 attribute vec2 signLone;
+attribute vec2 signPlate;
 uniform vec2 viewHalf;
-vec2 signPx(vec4 clip) { return clip.xy / clip.w * viewHalf; }`,
+vec2 signPx(vec4 clip) { return clip.xy / clip.w * viewHalf; }
+float plateRise(vec2 a, vec2 b, float reach) {
+  float lo = max(min(a.x, b.x), -reach);
+  float hi = min(max(a.x, b.x), reach);
+  if (lo > hi) return -1.0e5;
+  float run = b.x - a.x;
+  if (abs(run) < 0.001) return max(a.y, b.y);
+  return a.y + max((lo - a.x) / run * (b.y - a.y), (hi - a.x) / run * (b.y - a.y));
+}`,
     )
     .replace(
       '#include <project_vertex>',
@@ -261,7 +308,17 @@ if (signLone.y > 0.0 && high < cap) {
   vMapUv.x = signLone.x;
 }
 if (wide < ${glsl(SIGN_WIDE_MIN_PX)} || high < ${glsl(SIGN_HIDE_PX)}) high = 0.0;
-vec2 reach = vec2(across * high, signCorner.y * high + max(up - ${glsl(SIGN_LIFT)} * high, -0.5 * high));
+vec2 turn[4] = vec2[4](vec2(-1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0), vec2(1.0, -1.0));
+vec2 plate[4];
+float corner = -1.0e5;
+for (int i = 0; i < 4; i++) {
+  corner = max(corner, signPx(toClip * vec4(transformed + vec3(signBox.x * turn[i].x, 0.0, signBox.y * turn[i].y), 1.0)).y - mid.y);
+  plate[i] = signPx(toClip * vec4(transformed + vec3(signPlate.x * turn[i].x, 0.0, signPlate.y * turn[i].y), 1.0)) - mid;
+}
+float rise = -1.0e5;
+for (int i = 0; i < 4; i++) rise = max(rise, plateRise(plate[i], plate[(i + 1) % 4], abs(across) * high));
+float foot = max(max(up - ${glsl(SIGN_LIFT)} * high, -0.5 * high), min(rise, corner - min(high, ${glsl(SIGN_MIN_PX)})));
+vec2 reach = vec2(across * high, signCorner.y * high + foot);
 gl_Position.xy += reach / viewHalf * gl_Position.w;
 gl_Position.z -= 0.0004 * gl_Position.w;`,
     )

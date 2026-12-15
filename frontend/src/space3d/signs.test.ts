@@ -1,12 +1,13 @@
-// Purpose: 설비 표지 시험 — 글자판 짜임(같은 꼴 한 칸 · 덧표시와 글의 차례 · 넘치면 반으로) · 화면 크기(윗면 안 · 작으면 숨김 · 좁으면 글만) · 걷기 옆면 판 자리 · 표지가 없으면 묶음 없음(WebGL 없이).
+// Purpose: 설비 표지 시험 — 글자판 짜임(같은 꼴 한 칸 · 덧표시와 글의 차례 · 칸 사이 틈 · 넘치면 반으로) · 화면 크기와 자리(윗면 안 · 작으면 숨김 · 좁으면 글만 · 돌려 봐도 이름판 위) · 걷기 옆면 판 자리 · 표지가 없으면 묶음 없음(WebGL 없이).
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
-import { PLINTH_M, SIGN_FIT, SIGN_HIDE_PX, SIGN_LIFT, SIGN_MAX_PX, SIGN_MIN_PX, SIGN_PANEL_M, SIGN_WIDE_MIN_PX } from './dims.ts'
+import { ORBIT_FOV_DEG, ORBIT_PITCH_RAD, ORBIT_START_AZ, ORBIT_TARGET_M, PLINTH_M, SIGN_FIT, SIGN_HIDE_PX, SIGN_LIFT, SIGN_MAX_PX, SIGN_MIN_PX, SIGN_PANEL_M, SIGN_WIDE_MIN_PX } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloorPaintData } from './fixtures.ts'
+import { placeOrbitCamera } from './renderer.ts'
 import { buildScene } from './scene.ts'
-import { planSigns, sidePlate, signBox, signGeometry, signMaterial, signPanel, signShape, unitFaces, unitTopM } from './signs.ts'
-import type { UnitBox } from './types.ts'
+import { CELL_GAP, planSigns, plateLayout, plateRise, sidePlate, signBox, signGeometry, signMaterial, signPanel, signShape, unitFaces, unitTopM } from './signs.ts'
+import type { UnitBox, Vec2 } from './types.ts'
 
 const t = TOKENS.palettes.light
 type SignUnit = Pick<UnitBox, 'marks' | 'sign' | 'fill' | 'ink'>
@@ -60,6 +61,17 @@ describe('표지 글자판 짜임', () => {
       }
     }
   })
+
+  it('칸은 옆 칸 · 아랫줄 칸과 틈을 두고 놓인다 — 굵은 테가 이웃 표지로 번지지 않는다', () => {
+    const plan = planSigns(Array.from({ length: 60 }, (_, i) => unit({ sign: sign(`−${i}일`, true), marks: i % 2 ? ['flag'] : [] })), measure)
+    const cells = plan?.cells ?? []
+    const rows = [...new Set(cells.map((cell) => cell.y))]
+    expect(rows.length).toBeGreaterThan(3)
+    expect(CELL_GAP).toBeGreaterThanOrEqual(8)
+    rows.slice(1).forEach((y, i) => expect(y - (rows[i] ?? 0)).toBe(64 + CELL_GAP))
+    const gaps = cells.slice(1).flatMap((cell, i) => (cells[i]?.y === cell.y ? [cell.x - (cells[i]?.x ?? 0) - (cells[i]?.w ?? 0)] : []))
+    expect(new Set(gaps)).toEqual(new Set([CELL_GAP]))
+  })
 })
 
 describe('뜬 표지의 화면 크기(signBox)', () => {
@@ -96,6 +108,75 @@ describe('뜬 표지의 화면 크기(signBox)', () => {
     expect(lone.height * 2.2).toBeLessThanOrEqual(60 + 1e-9)
     // 다 들면 덧표시도 남는다.
     expect(signBox(60, 400, 4, 2.2).textOnly).toBe(false)
+  })
+})
+
+describe('뜬 표지와 윗면 이름판', () => {
+  /** 칸 반 크기(px). */
+  const half = { x: 652, y: 390 }
+  const rect = { x: 12, y: 18, w: 5, h: 3.4 }
+  const top = unitTopM({ height: 2.4 })
+
+  /** 둘러보기 카메라로 본 윗면 — signBox 가 받는 값(셰이더가 화면에서 재는 것과 같은 자리)과 이름판 네 귀퉁이. */
+  function seen(az: number, el: number, dist: number) {
+    const camera = new THREE.PerspectiveCamera(ORBIT_FOV_DEG, half.x / half.y, 0.1, 300)
+    placeOrbitCamera(camera, { x: rect.x + rect.w / 2, y: ORBIT_TARGET_M, z: rect.y + rect.h / 2 }, { az, el, dist })
+    camera.updateMatrixWorld(true)
+    const px = (dx: number, dz: number): Vec2 => {
+      const v = new THREE.Vector3(rect.x + rect.w / 2 + dx, top, rect.y + rect.h / 2 + dz).project(camera)
+      return { x: v.x * half.x, y: v.y * half.y }
+    }
+    const mid = px(0, 0)
+    const at = (dx: number, dz: number): Vec2 => ({ x: px(dx, dz).x - mid.x, y: px(dx, dz).y - mid.y })
+    const corners = (w: number, h: number) => [at(-w / 2, -h / 2), at(-w / 2, h / 2), at(w / 2, h / 2), at(w / 2, -h / 2)]
+    const [east, west, south, north] = [at(rect.w / 2, 0), at(-rect.w / 2, 0), at(0, rect.h / 2), at(0, -rect.h / 2)]
+    const name = plateLayout(rect)
+    return {
+      up: Math.max(east.y, west.y, south.y, north.y),
+      wide: Math.min(Math.max(Math.abs(east.x), Math.abs(south.x)), Math.max(Math.abs(west.x), Math.abs(north.x))) * 2,
+      top: { plate: corners(name.w, name.h), far: Math.max(...corners(rect.w, rect.h).map((p) => p.y)) },
+    }
+  }
+  /** 표지가 이름판에 파고든 깊이(px — 0 이면 닿지 않는다). */
+  const sunk = (view: ReturnType<typeof seen>, ratio: number, avoid: boolean) => {
+    const box = signBox(view.up, view.wide, ratio, 0, avoid ? view.top : null)
+    return Math.max(0, plateRise(view.top.plate, (box.height * ratio) / 2) - box.bottom)
+  }
+  const around = Array.from({ length: 72 }, (_, i) => (i * Math.PI) / 36)
+
+  it('이름이 읽히는 거리에서는 어느 쪽으로 돌려 봐도 표지가 이름판을 덮지 않는다', () => {
+    // 표지 하나 · 글 하나 · 「II」 「!」 글 한 줄.
+    for (const ratio of [1, 1.8, 3.7]) {
+      for (const dist of [8, 12, 18]) for (const az of around) expect(sunk(seen(az, ORBIT_PITCH_RAD, dist), ratio, true)).toBeLessThan(2)
+    }
+    // 이름판을 보지 않고 자리를 잡으면 돌린 자세의 절반에서 덮는다.
+    const blind = around.filter((az) => sunk(seen(az, ORBIT_PITCH_RAD, 18), 3.7, false) > 2)
+    expect(blind.length).toBeGreaterThan(36)
+  })
+
+  it('처음 보는 쪽에서는 이름판을 피하느라 자리가 바뀌지 않고, 멀리서는 표지가 윗면 밖으로 나가지 않는다', () => {
+    for (const dist of [12, 18, 24, 35]) {
+      const view = seen(ORBIT_START_AZ, ORBIT_PITCH_RAD, dist)
+      expect(signBox(view.up, view.wide, 1.8, 0, view.top)).toEqual(signBox(view.up, view.wide, 1.8, 0))
+    }
+    for (const az of around) {
+      const view = seen(az, ORBIT_PITCH_RAD, 80)
+      const [plain, box] = [signBox(view.up, view.wide, 1.8, 0), signBox(view.up, view.wide, 1.8, 0, view.top)]
+      if (box.height === 0) continue
+      expect(box.bottom + box.height).toBeLessThanOrEqual(Math.max(view.top.far, plain.bottom + plain.height) + 1e-9)
+    }
+  })
+
+  it('다가서서 올린 표지도 먼 귀퉁이 위로 내미는 것은 가장 큰 표지와 가장 작은 표지의 차이까지다', () => {
+    for (const el of [0.5, ORBIT_PITCH_RAD, 1.3]) {
+      for (const dist of [8, 18, 30]) {
+        for (const az of around) {
+          const view = seen(az, el, dist)
+          const box = signBox(view.up, view.wide, 3.7, 0, view.top)
+          expect(box.bottom + box.height - view.top.far).toBeLessThanOrEqual(SIGN_MAX_PX - SIGN_MIN_PX + 1e-9)
+        }
+      }
+    }
   })
 })
 
@@ -151,6 +232,12 @@ describe('뜬 표지 묶음', () => {
         expect(position.getZ(i * 4 + k)).toBeCloseTo(item.rect.y + item.rect.h / 2, 4)
       }
     })
+    // 비켜 설 이름판의 반 폭(동서 · 남북) — 돌린 이름판이면 두 값도 바뀐다.
+    const turned = signGeometry([{ rect: { x: 0, y: 0, w: 2, h: 9 }, height: 2.4 }], { ...plan, of: [0] }).getAttribute('signPlate')
+    expect(turned.getY(0)).toBeCloseTo(turned.getX(0) * 4)
+    const first = shown[0]
+    if (!first) throw new Error('표지 없음')
+    expect(geo.getAttribute('signPlate').getX(0)).toBeCloseTo(plateLayout(first.rect).w / 2)
     // 비가동 + 미확인 설비는 덧표시 둘이 한 칸이다.
     const marked = units.findIndex((item) => item.id === DEMO_IDS.markedUnit)
     expect(plan.cells[plan.of[marked] ?? -1]?.marks).toEqual(['offline', 'flag'])
@@ -162,6 +249,7 @@ describe('뜬 표지 묶음', () => {
     material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer)
     expect(shader.uniforms['viewHalf']).toEqual({ value: new THREE.Vector2(400, 300) })
     expect(shader.vertexShader).toContain('attribute vec3 signBox;')
+    expect(shader.vertexShader).toContain('attribute vec2 signPlate;')
     expect(shader.vertexShader).toContain('gl_Position.xy += reach / viewHalf * gl_Position.w;')
     expect(shader.vertexShader).not.toContain('#include <project_vertex>')
     // 상수는 dims 에서 온다.
