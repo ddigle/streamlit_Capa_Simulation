@@ -78,6 +78,8 @@ SHARED_DEFAULT_HELP: Final = (
     "등급이 「모두의 기본으로 저장」 을 눌러야 바뀝니다."
 )
 SHARED_DEFAULT_SAVE: Final = "모두의 기본으로 저장"
+# 시작 · 끝 달을 한 벌로 고르는 값 칸의 이름(새 화면만 — 지금 앱은 시작 월 · 끝 월 상자 둘).
+MONTHS_LABEL: Final = "기간"
 # 저장하지 않은 시나리오 편집으로 기준선 · 넣기를 막는 글 — 지금 `_save_context` 의 글 그대로(시험이
 # 원문과 맞댄다).
 UNSAVED_SCENARIO_REFUSAL: Final = (
@@ -2162,6 +2164,7 @@ def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
         "sharedHelp": SHARED_DEFAULT_HELP,
         "canShare": request_context.screen_allowed("shortening.filter_default"),
         "shareLabel": SHARED_DEFAULT_SAVE,
+        "monthsLabel": MONTHS_LABEL,
         "monthOptions": [{"value": m, "label": month_label(m)} for m in opened.month_options],
         "start": months[0] if months else None,
         "end": months[-1] if months else None,

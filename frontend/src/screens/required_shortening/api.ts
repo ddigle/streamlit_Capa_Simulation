@@ -185,6 +185,7 @@ export type CardValues =
       canShare: boolean
       /** 그 단추 글(서버 글 — 결정 4). */
       shareLabel: string
+      monthsLabel: string
       monthOptions: { value: number; label: string }[]
       start: number | null
       end: number | null

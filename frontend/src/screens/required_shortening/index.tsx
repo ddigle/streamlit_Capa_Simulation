@@ -62,6 +62,7 @@ import {
 import { DEFAULT_UPEH, UPEH_NAME, UPEH_SCREEN, type Upeh } from '../process_capa_detail/state.ts'
 import './shortening.css'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
 
 const SCREEN = 'required_shortening'
 const TITLE = '필요 단축 일정'
@@ -282,10 +283,10 @@ export default function RequiredShortening() {
           <ConditionsBody
             card={card}
             baselines={baselines}
-            ask={ask}
             patch={patch}
             upeh={upeh}
             setUpeh={setUpeh}
+            today={data?.meta.today}
             onShare={shareDefault}
             shareLocked={view.isFetching}
           />
@@ -539,16 +540,17 @@ export default function RequiredShortening() {
 export function ConditionsBody(props: {
   card: CardValues | undefined
   baselines: Baselines | undefined
-  ask: Ask
   patch: (next: Partial<Ask>) => void
   upeh: Upeh
   setUpeh: (next: Upeh) => void
   /** 「모두의 기본으로 저장」 단추가 부른다 — 관리자부터(card.canShare)만 단추가 선다. */
   onShare?: (() => Promise<unknown>) | undefined
+  /** 서버 업무 오늘(meta.today) — 달 판의 「이번 달부터」. */
+  today: string | null | undefined
   /** 화면 값으로 다시 읽는 동안 단추를 잠근다 — 카드가 아직 앞 값이라 고른 값과 다른 몸이 가지 않게. */
   shareLocked?: boolean | undefined
 }) {
-  const { card, baselines, ask } = props
+  const { card, baselines } = props
   if (!card) return null
   if ('mark' in card) {
     // 멈춘 회차 — 「현재 일정 기준」 전환은 같은 자리에 서고(지금 화면) 그 밑에 표지 한 줄.
@@ -574,7 +576,6 @@ export function ConditionsBody(props: {
       </>
     )
   }
-  const months = card.monthOptions
   return (
     <div className="shk-dialog-section">
       <div className="shk-row-inline">
@@ -614,38 +615,16 @@ export function ConditionsBody(props: {
         <Icon name="groups" />
         공용 설정 <Help text={card.sharedHelp} />
       </p>
-      <div className="shk-two">
-        <label className="shk-field">
-          <span className="shk-field-label">시작 월</span>
-          <select
-            className="shk-select"
-            data-key="equipment_shortening_start_month_v1"
-            value={card.start ?? ''}
-            onChange={(event) => props.patch({ start: Number(event.target.value), end: ask.end ?? card.end })}
-          >
-            {months.map((month) => (
-              <option key={month.value} value={month.value}>
-                {month.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="shk-field">
-          <span className="shk-field-label">끝 월</span>
-          <select
-            className="shk-select"
-            data-key="equipment_shortening_end_month_v1"
-            value={card.end ?? ''}
-            onChange={(event) => props.patch({ end: Number(event.target.value), start: ask.start ?? card.start })}
-          >
-            {months.map((month) => (
-              <option key={month.value} value={month.value}>
-                {month.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {/* 기간은 한 벌이다 — 「적용」 이 두 달을 함께 이 화면 값에만 건다(모두의 기본은 아래 저장 단추로만). */}
+      <MonthRangeField
+        label={card.monthsLabel}
+        start={card.start}
+        end={card.end}
+        options={card.monthOptions.map((month) => month.value)}
+        today={props.today}
+        onApply={(start, end) => props.patch({ start, end })}
+        name="equipment_shortening_months"
+      />
       {card.swapped ? <p className="shk-caption">시작 월이 끝 월보다 늦어 바꿔 읽었습니다.</p> : null}
       <ProcessPicker
         name={card.processName}
