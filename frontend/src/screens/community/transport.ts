@@ -18,7 +18,8 @@
 // 붙는다 — joined 가 전체 목록이니 거기 없는 사람은 그 사이 떠난 것으로 걷는다.
 // 봉투(한 사람에게 가는 말 — 꼴 · 까닭 코드의 정본은 허브 api/community_relay.py 머리 글): send 는 웹소켓이면 곧바로, 폴링이면 다음 sync 의 out 으로
 // 보내고 번호 i 를 돌려준다(이어지지 않았으면 null). sync 한 번에 OUT_LIMIT 개 · 본문 SYNC_BYTES 안에서 patch 다음 남은 자리만큼 앞에서부터 싣는다 —
-// 허브는 받은 가장 큰 i 이하를 답 없이 버리니 차례를 바꾸지 않는다. sync 가 실패하면 같은 i 로 맨 앞에 되돌려 다시 싣고(세션이 새로 서도 — 허브의 가장
+// 허브는 받은 가장 큰 i 이하를 답 없이 버리니 차례를 바꾸지 않는다. 1:1(dm)은 허브가 받는 빠르기만큼만 싣고 나머지는 그 뒤 말과 함께 다음 sync 로
+// 넘긴다(느린 연결에서 여러 줄이 한 sync 에 몰려 rate 로 사라지지 않게). sync 가 실패하면 같은 i 로 맨 앞에 되돌려 다시 싣고(세션이 새로 서도 — 허브의 가장
 // 큰 i 도 세션마다 새로 선다), 보낸 지 OUT_KEEP_MS 가 지난 것은 버린다. i 는 벽시계 바탕에서 늘기만 한다 — 사람 열쇠 by 가 세션 · 새로 고침을 넘어
 // 남아, 받는 쪽이 (from.by, i) 로 겹침을 거르기(최근 HEARD_LIMIT 개) 때문이다. 허브가 준 in(받음 확인 · 남의 말)은 사람 바뀜을 준 뒤 듣는 쪽에 준다.
 // 통로가 스스로 짓는 받음 확인은 둘 — 크기를 넘어 보내지 않은 것 big, 멈출 때(halt) 줄에 남아 보내지 못한 것 lost. 보냈지만 답을 잃은 것은 닿았는지
@@ -44,6 +45,7 @@ export type Mail = { k: string; [name: string]: unknown }
 export type Prefs = { blk?: readonly string[]; off?: { dm?: boolean; play?: boolean } }
 /** 폴링으로 보낼 말 하나 — tried 는 실어 보냈지만 답을 잃은 적이 있음(닿았는지 모름). */
 type Letter = { i: number; at: number; say: Record<string, unknown>; size: number; tried: boolean }
+const isDm = (letter: Letter): boolean => letter.say.k === 'dm'
 
 export type TransportState = {
   status: Status
@@ -104,6 +106,9 @@ export const BODY_BYTES = 512
 /** sync 하나에 싣는 말 수 · 본문 전체 바이트(허브 본문 상한 8,192 에서 여유를 뺀 것). */
 export const OUT_LIMIT = 8
 export const SYNC_BYTES = 7_800
+/** 폴링에서 1:1 을 싣는 통 — 잇달아 셋, 그 뒤 하나씩. 채움은 허브(community_relay DM_REFILL_SECONDS 0.7초)보다 조금 느리게 센다. */
+export const DM_BURST = 3
+export const DM_REFILL_MS = 750
 /** 폴링에서 못 보낸 말을 쥐는 시간 — 넘으면 버린다(한참 끊겼다 이어진 뒤 옛 말이 닿지 않게). */
 export const OUT_KEEP_MS = 30_000
 /** 받은 말 겹침을 거르는 기억 수. */
@@ -283,6 +288,8 @@ export class CommunityTransport {
   /** 봉투 — 마지막에 쓴 번호 · 폴링으로 보낼 말(앞이 먼저) · 들은 말의 (보낸 사람, 번호) · join 에 실을 막은 아이디 · 받지 않기. */
   private lastI: number
   private outbox: Letter[] = []
+  private dmTokens = DM_BURST
+  private dmAt = Number.NEGATIVE_INFINITY
   private readonly heard = new Set<string>()
   private carried: Prefs = {}
   private readonly timers = new Map<TimerName, unknown>()
@@ -694,6 +701,7 @@ export class CommunityTransport {
     this.restore(patch)
     if (answer.kind === 'fail') for (const letter of letters) letter.tried = true
     this.outbox = [...letters, ...this.outbox]
+    this.dmTokens += letters.filter(isDm).length
     if (answer.kind === 'refused') this.refused(answer.code, answer.message)
     else if (answer.kind === 'fail') {
       this.disconnected()
@@ -926,18 +934,21 @@ export class CommunityTransport {
     )
   }
 
-  /** 이번 sync 에 실을 말 — 앞에서부터 OUT_LIMIT 개, 본문이 SYNC_BYTES 를 넘기 전까지. `used` 는 out 칸을 뺀 본문 크기다. */
+  /** 이번 sync 에 실을 말 — 앞에서부터 OUT_LIMIT 개, 본문이 SYNC_BYTES 를 넘거나 1:1 통이 비기 전까지. `used` 는 out 칸을 뺀 본문 크기다. */
   private takeOut(used: number): Letter[] {
     if (!this.outbox.length) return []
     const now = this.deps.now()
     const old = this.outbox.filter((letter) => now - letter.at >= OUT_KEEP_MS)
     this.outbox = this.outbox.filter((letter) => now - letter.at < OUT_KEEP_MS)
     this.lose(old)
+    this.dmTokens = Math.min(DM_BURST, this.dmTokens + (now - this.dmAt) / DM_REFILL_MS)
+    this.dmAt = now
     let size = used + sizeOf(',"out":[]')
     let count = 0
     for (const letter of this.outbox.slice(0, OUT_LIMIT)) {
       size += letter.size + (count ? 1 : 0)
-      if (size > SYNC_BYTES) break
+      if (size > SYNC_BYTES || (isDm(letter) && this.dmTokens < 1)) break
+      if (isDm(letter)) this.dmTokens -= 1
       count += 1
     }
     return this.outbox.splice(0, count)

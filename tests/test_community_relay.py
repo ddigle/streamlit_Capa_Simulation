@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -308,6 +310,18 @@ def test_dm_and_newcomer_buckets_and_coming_back_does_not_refill(clock: Clock) -
         poller.answer()
     clock.advance(R.NEWCOMER_REFILL_SECONDS - 5)
     assert [a.dm(others[5].by), a.dm(others[7].by)] == ["ok", "rate"]
+
+
+def test_the_slow_link_sends_talks_no_faster_than_the_hub_takes() -> None:
+    """느린 연결은 1:1 을 모아 싣는다 — 바깥 틀의 통이 허브 통보다 크거나 빠르면 rate 로 잃는다."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/screens/community/transport.ts").read_text(encoding="utf-8")
+    found = {
+        name: int(value)
+        for name, value in re.findall(r"^export const (DM_\w+) = (\d+)$", source, re.M)
+    }
+    assert found["DM_BURST"] <= R.DM_BURST
+    assert found["DM_REFILL_MS"] > R.DM_REFILL_SECONDS * 1000
 
 
 def test_going_back_and_forth_keeps_the_people_already_talking(clock: Clock) -> None:

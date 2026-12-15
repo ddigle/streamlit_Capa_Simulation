@@ -1082,17 +1082,54 @@ describe('봉투 — 한 사람에게 가는 말', () => {
     const r = await polling()
     await tick(1_000)
     expect(r.posts('sync')[0]?.body).toEqual({ session: 's1', since: 1 })
-    const sent = Array.from({ length: OUT_LIMIT + 2 }, (_, n) => r.transport.send('dm', 'b-p1', { m: `말${n}` }))
+    const sent = Array.from({ length: OUT_LIMIT + 2 }, (_, n) => r.transport.send('mv', null, { n }))
     expect(sent).toEqual(sent.map((_, n) => FIRST + n))
     expect(r.posts('sync')).toHaveLength(1)
     await tick(1_000)
     expect(numbers(r.outs()[1])).toEqual(sent.slice(0, OUT_LIMIT))
-    expect((r.outs()[1] as unknown[])[0]).toEqual({ t: 'x', i: FIRST, k: 'dm', to: 'b-p1', b: { m: '말0' } })
+    expect((r.outs()[1] as unknown[])[0]).toEqual({ t: 'x', i: FIRST, k: 'mv', b: { n: 0 } })
     await tick(1_000)
     expect(numbers(r.outs()[2])).toEqual(sent.slice(OUT_LIMIT))
     expect(r.mail).toEqual(sent.map((i) => ({ k: 'ack', i, ok: true })))
     await tick(1_000)
     expect(Object.keys(r.posts('sync')[3]?.body ?? {})).toEqual(['session', 'since'])
+  })
+
+  it('1:1 은 허브가 받는 빠르기로 싣는다 — 왕복 2.5초인 연결에서 0.9초에 한 줄씩 스무 줄을 써도 너무 빠르다(rate)로 잃지 않는다', async () => {
+    const r = await polling()
+    // 허브의 1:1 통 — 셋, 0.7초마다 하나(community_relay DM_BURST · DM_REFILL_SECONDS). 닿은 때로 센다
+    let tokens = 3
+    let at = Date.now()
+    const seen: { i: number; code?: string }[] = []
+    r.hub.reply = (body) => {
+      tokens = Math.min(3, tokens + (Date.now() - at) / 700)
+      at = Date.now()
+      const mail = numbers(body?.out).map((i) => {
+        if (tokens < 1) return { k: 'ack', i, ok: false, code: 'rate' }
+        tokens -= 1
+        return { k: 'ack', i, ok: true }
+      })
+      seen.push(...mail)
+      const answer = ok({ instance: 'i1', v: 1, joined: [], updated: [], left: [], ...(mail.length ? { in: mail } : {}) })
+      return new Promise((done) => setTimeout(() => done(answer), 2_500))
+    }
+    const sent: (number | null)[] = []
+    for (let n = 0; n < 20; n += 1) {
+      sent.push(r.transport.send('dm', 'b-p1', { m: `말${n}` }))
+      await tick(900)
+    }
+    await tick(20_000)
+    expect(seen).toEqual(sent.map((i) => ({ k: 'ack', i, ok: true })))
+  })
+
+  it('1:1 이 밀려도 차례를 바꾸지 않는다 — 뒤의 다른 말이 앞질러 가면 허브가 밀린 1:1 을 겹친 말로 버린다', async () => {
+    const r = await polling()
+    const sent = [0, 1, 2, 3].map((n) => r.transport.send('dm', 'b-p1', { m: `말${n}` }))
+    sent.push(r.transport.send('blk', 'b-p2', { n: '고구마', on: true }))
+    await tick(1_000)
+    expect(numbers(r.outs()[0])).toEqual(sent.slice(0, 3))
+    await tick(1_000)
+    expect(numbers(r.outs()[1])).toEqual(sent.slice(3))
   })
 
   it('sync 본문은 7,800 바이트 안 — patch 를 먼저 싣고 남은 자리만큼 앞에서부터, 못 실은 말부터는 모두 다음 sync 로(작은 말이 앞질러 가지 않는다)', async () => {
