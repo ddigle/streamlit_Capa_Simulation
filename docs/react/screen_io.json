@@ -16498,7 +16498,7 @@
      "layer": "서비스",
      "module": "services.equipment_units",
      "function": "format_unit_count",
-     "sites": 5
+     "sites": 9
     },
     {
      "layer": "서비스",

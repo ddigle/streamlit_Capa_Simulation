@@ -30,7 +30,7 @@ from capa_simulation.services.floor_layout_profile import CanvasSize, FloorKey
 from capa_simulation.services.space_color_basis import (
     COLOR_BASIS_CAPA,
     COLOR_BASIS_LINE_TYPE,
-    COLOR_BASIS_SHORTENING,
+    UNGROUPED_BASES,
     CapaGroup,
     color_groups,
 )
@@ -317,9 +317,9 @@ class ColorGroupStyle:
 class ColorChoice:
     """사이드바 「색 기준」과 그룹 체크(2026-10-16 사용자 결정 — 질문 7 권장안).
 
-    `basis` 는 `space_color_basis.COLOR_BASES` 가운데 하나, `capa` 는 설비 마스터 전체에서 만든
-    투자Capa 그룹(공정구분 기준이어도 들고 다닌다 — 기준을 바꿔도 같은 그룹이다), `enabled` 는
-    체크한 그룹 이름이다.
+    `basis` 는 `space_color_basis.COLOR_BASES` · `LIVE_BASES` 가운데 하나, `capa` 는 설비 마스터
+    전체에서 만든 투자Capa 그룹(공정구분 기준이어도 들고 다닌다 — 기준을 바꿔도 같은 그룹이다),
+    `enabled` 는 체크한 그룹 이름이다.
     """
 
     basis: str
@@ -327,8 +327,9 @@ class ColorChoice:
     enabled: frozenset[str]
 
     def styles(self) -> tuple[ColorGroupStyle, ...]:
-        """그 기준의 모든 그룹(체크박스 차례)과 색. 필요 단축은 그룹이 없다(색은 단축 구간)."""
-        if self.basis == COLOR_BASIS_SHORTENING:
+        """그 기준의 모든 그룹(체크박스 차례)과 색. `UNGROUPED_BASES` 는 그룹이 없다(색은 호기마다의
+        판정 — 단축 구간 · 상태 · 효율)."""
+        if self.basis in UNGROUPED_BASES:
             return ()
         if self.basis == COLOR_BASIS_CAPA:
             return tuple(

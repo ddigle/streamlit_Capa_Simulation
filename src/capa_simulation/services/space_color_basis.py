@@ -1,4 +1,4 @@
-# Purpose: Space 도면 「색 기준」(공정구분·투자Capa·필요 단축)의 그룹을 정하고 호기의 그룹을 고른다.
+# Purpose: Space 도면 「색 기준」의 그룹을 정하고 호기의 그룹을 고른다.
 
 """Space 층 도면의 색 기준(2026-10-16 사용자 결정 — 질문 7·8 권장안).
 
@@ -16,6 +16,8 @@
   하나씩 짙어진다(시안 `capaLevel` 과 같다). 그룹이 7보다 적으면 짙은 단 쪽이 남는다.
 - **필요 단축**(셋째 값, 2026-10-24 사용자 결정)은 그룹이 없다 — 체크 칸이 비고 모든 호기의 그룹이
   결측이다. 색은 필요 단축 일정 계획의 단축 일수 구간(`services/space_shortening_layer`)이 정한다.
+- **설비 상태 · 효율 차이**(`LIVE_BASES`)는 새 화면만 세운다. 필요 단축처럼 그룹이 없고 색은
+  호기마다의 판정(`services/space_live_layer`)이 정한다.
 """
 
 from __future__ import annotations
@@ -42,6 +44,12 @@ COLOR_BASIS_LINE_TYPE: Final = LINE_TYPE_COLUMN
 COLOR_BASIS_CAPA: Final = INVESTMENT_CAPA_COLUMN
 COLOR_BASIS_SHORTENING: Final = "필요 단축"
 COLOR_BASES: Final = (COLOR_BASIS_LINE_TYPE, COLOR_BASIS_CAPA, COLOR_BASIS_SHORTENING)
+# 새 화면(React)만 세우는 색 기준 — 지금 앱 라디오 · 사이드바 줄은 `COLOR_BASES` 만 돈다.
+COLOR_BASIS_STATE: Final = "설비 상태"
+COLOR_BASIS_EFFICIENCY: Final = "효율 차이"
+LIVE_BASES: Final = (COLOR_BASIS_STATE, COLOR_BASIS_EFFICIENCY)
+# 그룹 체크가 없는 색 기준 — 면 색을 호기마다의 판정(단축 구간 · 상태 · 효율)이 정한다.
+UNGROUPED_BASES: Final = frozenset((COLOR_BASIS_SHORTENING, *LIVE_BASES))
 # 투자Capa 단의 수(청록 7단). 그룹이 이보다 많으면 구간으로 묶는다.
 CAPA_LEVELS: Final = 7
 
@@ -137,17 +145,18 @@ def capa_group_of(values: pd.Series, groups: Sequence[CapaGroup]) -> pd.Series:
 
 
 def color_basis_groups(basis: str, capa: Sequence[CapaGroup]) -> tuple[str, ...]:
-    """그 기준의 그룹 이름(체크박스 차례). 필요 단축은 그룹이 없다."""
+    """그 기준의 그룹 이름(체크박스 차례). `UNGROUPED_BASES` 는 그룹이 없다."""
     if basis == COLOR_BASIS_CAPA:
         return tuple(group.label for group in capa)
-    if basis == COLOR_BASIS_SHORTENING:
+    if basis in UNGROUPED_BASES:
         return ()
     return LINE_TYPE_GROUPS
 
 
 def color_groups(equipment: pd.DataFrame, basis: str, capa: Sequence[CapaGroup]) -> pd.Series:
-    """행마다 그 기준의 그룹 이름(없으면 결측). 칸이 없는 표와 필요 단축 기준은 모두 결측이다."""
-    if basis == COLOR_BASIS_SHORTENING:
+    """행마다 그 기준의 그룹 이름(없으면 결측). 칸이 없는 표와 `UNGROUPED_BASES` 는 모두
+    결측이다."""
+    if basis in UNGROUPED_BASES:
         return pd.Series(pd.NA, index=equipment.index, dtype="string")
     column = COLOR_BASIS_CAPA if basis == COLOR_BASIS_CAPA else COLOR_BASIS_LINE_TYPE
     if column not in equipment.columns:

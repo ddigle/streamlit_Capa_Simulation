@@ -62,6 +62,8 @@ from capa_simulation.services.space_color_basis import (
     COLOR_BASIS_CAPA,
     COLOR_BASIS_LINE_TYPE,
     COLOR_BASIS_SHORTENING,
+    LIVE_BASES,
+    UNGROUPED_BASES,
     capa_group_of,
     capa_groups,
     capa_number,
@@ -532,6 +534,17 @@ def test_the_shortening_basis_has_no_groups_and_paints_nothing_by_group() -> Non
     assert color_basis_groups(COLOR_BASIS_SHORTENING, capa_groups(equipment["투자Capa"])) == ()
     assert color_groups(equipment, COLOR_BASIS_SHORTENING, ()).isna().all()
     assert ColorChoice(COLOR_BASIS_SHORTENING, (), frozenset()).styles() == ()
+
+
+@pytest.mark.parametrize("basis", LIVE_BASES)
+def test_the_live_bases_stay_out_of_the_shared_three_and_have_no_groups(basis: str) -> None:
+    """「설비 상태」 · 「효율 차이」 는 새 화면만 세운다 — 지금 앱 라디오가 도는 세 값에 없다.
+    그룹이 없는 것은 필요 단축과 같다(색은 호기마다의 판정)."""
+    assert basis not in COLOR_BASES and frozenset(LIVE_BASES) < UNGROUPED_BASES
+    equipment, _ = _legend_floor()
+    assert color_basis_groups(basis, capa_groups(equipment["투자Capa"])) == ()
+    assert color_groups(equipment, basis, ()).isna().all()
+    assert ColorChoice(basis, (), frozenset()).styles() == ()
 
 
 def test_capa_groups_take_the_teal_ramp_by_number() -> None:

@@ -117,6 +117,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/space_draft.py`
 - `src/capa_simulation/api/space_editor.py`
 - `src/capa_simulation/api/space_layer.py`
+- `src/capa_simulation/api/space_live.py`
 - `src/capa_simulation/api/space_no_fleet.py`
 - `src/capa_simulation/api/space_status.py`
 - `src/capa_simulation/api/standard_target_view.py`
