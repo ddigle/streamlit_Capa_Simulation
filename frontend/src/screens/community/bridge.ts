@@ -3,10 +3,14 @@
 // 게임이 부르는 것은 던지지 않는다(presence 실패 · 듣는 쪽 오류는 삼킨다). 게임 안 입력은 이 문서에 닿지 않아 activity() 를 모듈 창 입력 다리와
 // 같은 사건(MODULE_INPUT_EVENT)으로 알린다 — 바깥 틀 로그인 늘리기가 사람 입력으로 센다. features() 는 통로의 기능 이름표(둘 다 아는 기능 ·
 // 허브가 아는 게임 파일 이름)를 옮긴다 — 게임은 이어질 때마다 다시 읽고, 옛 바깥 틀(이 칸 없음)이면 기능이 없는 것으로 본다.
+// 한 사람에게 가는 말은 room.send(k, to, body) → 번호 | null 과 room.onMessage(cb(items)) 다 — 듣는 쪽이 없는 동안 온 것은 여기서 HOLD_LIMIT 개 ·
+// HOLD_MS 까지 담았다가 처음 듣는 쪽에 다음 차례에 한 번 준다. 남의 글은 콘솔에 적지 않는다(오류는 종류 이름만). room.prefs({blk, off}) 는 게임이
+// 저장에서 읽은 막은 아이디 · 받지 않기다 — 통로가 쥐어 다음 join 부터 싣는다. 첫 join 은 게임 창이 서기 전이라 이 값이 실리지 않는다 — 지금 세션은
+// 게임이 send 의 set · blk 로 맞춘다.
 import { INPUT_FORWARD_GAP_MS } from '../internal_modules/ModuleWindows.tsx'
 import { MODULE_INPUT_EVENT } from '../../state/moduleEvents.ts'
 import { COMMUNITY_TAB } from './names.ts'
-import type { CommunityTransport, Features, Peer, PeerDiff, Presence, Status } from './transport.ts'
+import { errorName, type CommunityTransport, type Features, type Mail, type Peer, type PeerDiff, type Prefs, type Presence, type Status } from './transport.ts'
 
 export type VillagePeer = Peer & { isMe: false }
 export type VillageDiff = { joined: VillagePeer[]; updated: VillagePeer[]; left: VillagePeer[] }
@@ -18,6 +22,9 @@ export type CapaVillage = {
     presence(patch: Presence): void
     onPeers(listener: (diff: VillageDiff) => void): () => void
     onConnection(listener: (connected: boolean) => void): () => void
+    send(k: string, to?: string | null, body?: Record<string, unknown> | null): number | null
+    onMessage(listener: (items: Mail[]) => void): () => void
+    prefs(next: Prefs): void
   }
   onHidden(listener: (hidden: boolean) => void): () => void
   activity(): void
@@ -25,6 +32,10 @@ export type CapaVillage = {
   status(): Status
   features(): Features
 }
+
+/** 듣는 쪽이 없는 동안 담는 말 수 · 시간. */
+export const HOLD_LIMIT = 32
+export const HOLD_MS = 30_000
 
 declare global {
   interface Window {
@@ -73,6 +84,16 @@ export function createVillageBridge(options: {
   const hiddenListeners = new Set<(hidden: boolean) => void>()
   let hidden = false
   let lastActivity = Number.NEGATIVE_INFINITY
+  const mailListeners = new Set<(items: Mail[]) => void>()
+  let held: { at: number; item: Mail }[] = []
+  transport.onMessage((items) => {
+    if (mailListeners.size) {
+      for (const listener of [...mailListeners]) listener(items)
+      return
+    }
+    const at = now()
+    held = [...held, ...items.map((item) => ({ at, item }))].slice(-HOLD_LIMIT)
+  })
   const bridge: CapaVillage = {
     me: () => {
       const me = transport.getState().me
@@ -91,6 +112,32 @@ export function createVillageBridge(options: {
         return transport.onPeers((diff) => safe(villageDiff(diff)))
       },
       onConnection: (listener) => transport.onConnection(guarded(listener)),
+      send: (k, to, body) => {
+        try {
+          return transport.send(k, to, body)
+        } catch (error) {
+          console.error('village send failed', errorName(error))
+          return null
+        }
+      },
+      onMessage: (listener) => {
+        const safe = (items: Mail[]) => {
+          try {
+            listener(items.map((item) => ({ ...item })))
+          } catch (error) {
+            console.error('village mail listener failed', errorName(error))
+          }
+        }
+        mailListeners.add(safe)
+        queueMicrotask(() => {
+          if (!mailListeners.has(safe) || !held.length) return
+          const fresh = held.filter((one) => now() - one.at <= HOLD_MS).map((one) => one.item)
+          held = []
+          if (fresh.length) safe(fresh)
+        })
+        return () => mailListeners.delete(safe)
+      },
+      prefs: (next) => transport.prefs(next),
     },
     onHidden: (listener) => {
       const safe = guarded(listener)

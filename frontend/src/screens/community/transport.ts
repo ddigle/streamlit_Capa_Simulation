@@ -16,6 +16,13 @@
 // 전체를 넘긴다. joined 는 전부라 갈아 끼운다. 제 바뀐 칸은 버리고, 모르는 사람의 바뀐 칸이면 전부를 다시 청한다(웹소켓 x full · 폴링 다음
 // sync since 0 — 10초에 한 번). delta 를 함께 모르면(옛 허브) updated 도 전부라 갈아 끼운다. 허브가 떠남 기록을 걷은 뒤의 전부에는 whole 표지가
 // 붙는다 — joined 가 전체 목록이니 거기 없는 사람은 그 사이 떠난 것으로 걷는다.
+// 봉투(한 사람에게 가는 말 — 꼴 · 까닭 코드의 정본은 허브 api/community_relay.py 머리 글): send 는 웹소켓이면 곧바로, 폴링이면 다음 sync 의 out 으로
+// 보내고 번호 i 를 돌려준다(이어지지 않았으면 null). sync 한 번에 OUT_LIMIT 개 · 본문 SYNC_BYTES 안에서 patch 다음 남은 자리만큼 앞에서부터 싣는다 —
+// 허브는 받은 가장 큰 i 이하를 답 없이 버리니 차례를 바꾸지 않는다. sync 가 실패하면 같은 i 로 맨 앞에 되돌려 다시 싣고(세션이 새로 서도 — 허브의 가장
+// 큰 i 도 세션마다 새로 선다), 보낸 지 OUT_KEEP_MS 가 지난 것은 버린다. i 는 벽시계 바탕에서 늘기만 한다 — 사람 열쇠 by 가 세션 · 새로 고침을 넘어
+// 남아, 받는 쪽이 (from.by, i) 로 겹침을 거르기(최근 HEARD_LIMIT 개) 때문이다. 허브가 준 in(받음 확인 · 남의 말)은 사람 바뀜을 준 뒤 듣는 쪽에 준다.
+// 통로가 스스로 짓는 받음 확인은 둘 — 크기를 넘어 보내지 않은 것 big, 멈출 때(halt) 줄에 남아 보내지 못한 것 lost. 보냈지만 답을 잃은 것은 닿았는지
+// 알 수 없어 아무 확인도 내지 않는다. 막은 아이디 · 받지 않기(prefs)는 쥐어 두었다가 다음 join 부터 싣는다. 남의 글 · 이름은 콘솔에 적지 않는다.
 import { capaHeaders } from '../../api/client.ts'
 import { accountStopOf, noteAccountChanged, noteSignedOut, type AccountStopText } from '../../api/sessionBand.ts'
 import { rawFetch } from '../../api/writeWatch.ts'
@@ -31,6 +38,12 @@ export type Peer = { peer: string; by: string; name: string; sid: number; presen
 export type Features = { delta: boolean; dm: boolean; play: boolean; build: string | null }
 export type PeerDiff = { joined: Peer[]; updated: Peer[]; left: Peer[] }
 export type Refusal = { code: string; message: string | null }
+/** 허브가 이 사람에게만 준 말 하나(받음 확인 ack · 1:1 dm …). */
+export type Mail = { k: string; [name: string]: unknown }
+/** 막은 아이디 · 받지 않기(참이면 그 기능의 말을 받지 않는다) — 준 칸만 join 에 싣는다. */
+export type Prefs = { blk?: readonly string[]; off?: { dm?: boolean; play?: boolean } }
+/** 폴링으로 보낼 말 하나 — tried 는 실어 보냈지만 답을 잃은 적이 있음(닿았는지 모름). */
+type Letter = { i: number; at: number; say: Record<string, unknown>; size: number; tried: boolean }
 
 export type TransportState = {
   status: Status
@@ -63,6 +76,8 @@ export type TransportDeps = {
   fetch: typeof fetch
   socketUrl: string
   now: () => number
+  /** 벽시계(ms) — 봉투 번호의 바탕으로만 쓴다(새로 고친 화면이 앞 화면보다 큰 수에서 서게). */
+  wall: () => number
   random: () => number
   setTimer: (run: () => void, ms: number) => unknown
   clearTimer: (handle: unknown) => void
@@ -79,9 +94,23 @@ export type TransportDeps = {
 }
 
 /** 이 화면이 아는 기능 이름표 — 그 기능을 짓는 단계가 이름을 더한다(허브 api/community.py CAPS 와 같은 이름). */
-export const CAPS: readonly string[] = ['delta']
+export const CAPS: readonly string[] = ['delta', 'dm']
 /** 모르는 사람의 바뀐 칸을 받았을 때 전부를 다시 청하는 사이(허브도 사람마다 이 사이로 받는다). */
 export const FULL_GAP_MS = 10_000
+
+/** 봉투 크기(빈칸 없는 JSON 의 UTF-8 바이트) — 말 하나 · 몸 b. 허브와 같은 값이다. */
+export const MESSAGE_BYTES = 640
+export const BODY_BYTES = 512
+/** sync 하나에 싣는 말 수 · 본문 전체 바이트(허브 본문 상한 8,192 에서 여유를 뺀 것). */
+export const OUT_LIMIT = 8
+export const SYNC_BYTES = 7_800
+/** 폴링에서 못 보낸 말을 쥐는 시간 — 넘으면 버린다(한참 끊겼다 이어진 뒤 옛 말이 닿지 않게). */
+export const OUT_KEEP_MS = 30_000
+/** 받은 말 겹침을 거르는 기억 수. */
+export const HEARD_LIMIT = 200
+/** join 에 싣는 막은 아이디 수 · 아이디 길이(허브 규칙과 같은 값 — join 이 틀 상한을 넘지 않게). */
+const BLOCK_LIMIT = 50
+const NAME_CHARS = 12
 
 export const OPEN_TIMEOUT_MS = 5_000
 export const WELCOME_TIMEOUT_MS = 5_000
@@ -125,6 +154,16 @@ export function socketUrlOf(location: Pick<Location, 'protocol' | 'host'>): stri
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+}
+
+function sizeOf(text: string): number {
+  return new TextEncoder().encode(text).length
+}
+
+/** 던져진 것의 종류 이름만 — 오류 글은 남의 말을 품을 수 있다. */
+export function errorName(error: unknown): string {
+  const name = record(error)?.name
+  return typeof name === 'string' ? name : typeof error
 }
 
 /** 허브가 보낸 사람 하나 — peer 가 없으면 버린다. */
@@ -196,6 +235,7 @@ export function defaultDeps(): TransportDeps {
     fetch: rawFetch(),
     socketUrl: socketUrlOf(window.location),
     now: () => performance.now(),
+    wall: () => Date.now(),
     random: () => Math.random(),
     setTimer: (run, ms) => setTimeout(run, ms),
     clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
@@ -214,6 +254,7 @@ export class CommunityTransport {
   private readonly listeners = new Set<() => void>()
   private readonly peerListeners = new Set<(diff: PeerDiff) => void>()
   private readonly connectionListeners = new Set<(connected: boolean) => void>()
+  private readonly mailListeners = new Set<(items: Mail[]) => void>()
   private known = new Map<string, Peer>()
   /** 들어감 한 번의 세대 — 멈추면 올라 낡은 답 · 타이머를 버린다. */
   private run = 0
@@ -239,10 +280,16 @@ export class CommunityTransport {
   /** 전부 다시 청함 — 마지막으로 청한 때 · 폴링이면 다음 sync 를 since 0 으로. */
   private fullAskedAt = Number.NEGATIVE_INFINITY
   private wantFull = false
+  /** 봉투 — 마지막에 쓴 번호 · 폴링으로 보낼 말(앞이 먼저) · 들은 말의 (보낸 사람, 번호) · join 에 실을 막은 아이디 · 받지 않기. */
+  private lastI: number
+  private outbox: Letter[] = []
+  private readonly heard = new Set<string>()
+  private carried: Prefs = {}
   private readonly timers = new Map<TimerName, unknown>()
 
   constructor(deps: Partial<TransportDeps> = {}) {
     this.deps = { ...defaultDeps(), ...deps }
+    this.lastI = Math.floor(this.deps.wall()) * 1_000
   }
 
   // ------------------------------------------------------------ 바깥에서 부르는 것
@@ -278,6 +325,47 @@ export class CommunityTransport {
       })
     }
     return () => this.connectionListeners.delete(listener)
+  }
+
+  /** 허브가 이 사람에게만 준 말(과 통로가 지은 받음 확인)을 듣는다 — 담아 두지 않는다(듣기 전 것을 담는 것은 다리). */
+  onMessage(listener: (items: Mail[]) => void): () => void {
+    this.mailListeners.add(listener)
+    return () => this.mailListeners.delete(listener)
+  }
+
+  /** 한 사람에게 가는 말(봉투) — 받음 확인과 짝짓는 번호를 돌려준다. 이어지지 않았으면 null(보내지 않음). 크기를 넘으면 보내지 않고 다음 차례에 까닭 big 을
+   *  준다. 몸을 글로 쓰지 못하면 던진다(다리가 삼킨다). */
+  send(k: string, to: string | null = null, body: Record<string, unknown> | null = null): number | null {
+    if (!this.state.connected) return null
+    const i = this.lastI + 1
+    const b = record(body)
+    const text = JSON.stringify({ t: 'x', i, k, ...(to ? { to } : {}), ...(b ? { b } : {}) })
+    this.lastI = i
+    const size = sizeOf(text)
+    if (size > MESSAGE_BYTES || (b && sizeOf(JSON.stringify(b)) > BODY_BYTES)) {
+      queueMicrotask(() => this.unsent([i], 'big'))
+      return i
+    }
+    if (this.state.fellback) {
+      this.outbox.push({ i, at: this.deps.now(), say: JSON.parse(text) as Record<string, unknown>, size, tried: false })
+      return i
+    }
+    try {
+      this.socket?.send(text)
+    } catch {
+      return null
+    }
+    return i
+  }
+
+  /** 막은 아이디 · 받지 않기 — 지금 값을 통째로 쥐어 두고 다음 join 부터 싣는다(지금 세션에는 듣지 않는다 — 세션 중 바뀜은 send 의 blk · set). */
+  prefs(next: Prefs): void {
+    const raw = record(next)
+    const off = record(raw?.off)
+    this.carried = {
+      ...(Array.isArray(raw?.blk) ? { blk: names(raw.blk).filter((name) => name.length <= NAME_CHARS).slice(0, BLOCK_LIMIT) } : {}),
+      ...(off ? { off: { dm: off.dm === true, play: off.play === true } } : {}),
+    }
   }
 
   /** 이 화면과 허브가 함께 아는 기능 · 허브가 아는 게임 파일 이름 — 마지막 welcome · join 답에서(이어질 때마다 새로). */
@@ -381,7 +469,7 @@ export class CommunityTransport {
       this.openedAt = this.deps.now()
       this.heardAt = this.openedAt
       this.clear('open')
-      this.send(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false, caps: [...this.deps.caps] })
+      this.put(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false, caps: [...this.deps.caps], ...this.carried })
       this.later('welcome', WELCOME_TIMEOUT_MS, () => {
         if (this.socket === socket && !this.welcomed) this.stuck()
       })
@@ -419,6 +507,7 @@ export class CommunityTransport {
         return
       case 'peers':
         this.applyDiff(message)
+        this.takeMail(message.in)
         return
       case 'refuse':
         this.refused(typeof message.code === 'string' ? message.code : '', typeof message.message === 'string' ? message.message : null)
@@ -538,7 +627,7 @@ export class CommunityTransport {
 
   private async pollJoin(): Promise<void> {
     const run = this.run
-    const answer = await this.post('join', { name: this.state.name, ...this.keyField(), via: 'poll', fellback: true, caps: [...this.deps.caps] })
+    const answer = await this.post('join', { name: this.state.name, ...this.keyField(), via: 'poll', fellback: true, caps: [...this.deps.caps], ...this.carried })
     if (run !== this.run || !this.active) {
       // 답을 기다리는 사이 멈췄다(숨음 · 다시 들어감) — 그 사이 생긴 세션은 남기지 않는다.
       const late = answer.kind === 'ok' ? answer.data.session : null
@@ -573,9 +662,14 @@ export class CommunityTransport {
     const patch = this.pending
     this.pending = null
     const full = this.wantFull
-    const answer = await this.post('sync', { session, since: full ? 0 : this.version, ...(patch ? { patch } : {}) })
+    const body = { session, since: full ? 0 : this.version, ...(patch ? { patch } : {}) }
+    const letters = this.takeOut(sizeOf(JSON.stringify(body)))
+    const answer = await this.post('sync', { ...body, ...(letters.length ? { out: letters.map((letter) => letter.say) } : {}) })
     if (run !== this.run || !this.active) {
       this.restore(patch)
+      // 멈춘 뒤 온 답 — 실은 말의 받음 확인 · 남의 말은 다시 오지 않으니 준다. 물렸으면 허브가 out 을 읽지 않았고, 실패면 닿았는지 모른다.
+      if (answer.kind === 'ok') this.takeMail(answer.data.in)
+      else if (answer.kind !== 'fail') this.lose(letters)
       return
     }
     if (answer.kind === 'ok') {
@@ -585,6 +679,7 @@ export class CommunityTransport {
         this.session = null
         this.disconnected()
         this.retry()
+        this.takeMail(answer.data.in)
         return
       }
       this.attempt = 0
@@ -593,9 +688,12 @@ export class CommunityTransport {
       this.set({ status: 'slow' })
       this.connectedNow()
       this.later('poll', POLL_MS, () => void this.sync())
+      this.takeMail(answer.data.in)
       return
     }
     this.restore(patch)
+    if (answer.kind === 'fail') for (const letter of letters) letter.tried = true
+    this.outbox = [...letters, ...this.outbox]
     if (answer.kind === 'refused') this.refused(answer.code, answer.message)
     else if (answer.kind === 'fail') {
       this.disconnected()
@@ -781,8 +879,68 @@ export class CommunityTransport {
     const now = this.deps.now()
     if (now - this.fullAskedAt < FULL_GAP_MS) return
     this.fullAskedAt = now
-    if (this.socket && this.welcomed) this.send(this.socket, { t: 'x', k: 'full' })
+    if (this.socket && this.welcomed) this.put(this.socket, { t: 'x', k: 'full' })
     else if (this.session) this.wantFull = true
+  }
+
+  // ------------------------------------------------------------ 봉투
+  /** 허브가 준 in — 꼴이 아닌 원소는 버리고, 남이 보낸 말은 (보낸 사람, 번호)로 겹침을 거른다(보낸 쪽이 새 세션에서 같은 번호로 다시 보낼 수 있다). */
+  private takeMail(value: unknown): void {
+    const items: Mail[] = []
+    for (const raw of Array.isArray(value) ? value : []) {
+      const item = record(raw)
+      if (!item || typeof item.k !== 'string') continue
+      const by = record(item.from)?.by
+      if (typeof by === 'string' && typeof item.i === 'number') {
+        const mark = `${by}:${item.i}`
+        if (this.heard.has(mark)) continue
+        this.heard.add(mark)
+        if (this.heard.size > HEARD_LIMIT) this.heard.delete(this.heard.values().next().value as string)
+      }
+      items.push({ ...item, k: item.k })
+    }
+    this.emitMail(items)
+  }
+
+  private emitMail(items: Mail[]): void {
+    if (!items.length) return
+    for (const listener of [...this.mailListeners]) {
+      try {
+        listener(items)
+      } catch (error) {
+        console.error('community mail listener failed', errorName(error))
+      }
+    }
+  }
+
+  /** 보내지 않은 말에 통로가 짓는 받음 확인. */
+  private unsent(numbers: number[], code: 'big' | 'lost'): void {
+    this.emitMail(numbers.map((i) => ({ k: 'ack', i, ok: false, code })))
+  }
+
+  /** 줄에서 걷는 말들 — 한 번도 나가지 않은 것만 lost 로 알린다. */
+  private lose(letters: readonly Letter[]): void {
+    this.unsent(
+      letters.filter((letter) => !letter.tried).map((letter) => letter.i),
+      'lost',
+    )
+  }
+
+  /** 이번 sync 에 실을 말 — 앞에서부터 OUT_LIMIT 개, 본문이 SYNC_BYTES 를 넘기 전까지. `used` 는 out 칸을 뺀 본문 크기다. */
+  private takeOut(used: number): Letter[] {
+    if (!this.outbox.length) return []
+    const now = this.deps.now()
+    const old = this.outbox.filter((letter) => now - letter.at >= OUT_KEEP_MS)
+    this.outbox = this.outbox.filter((letter) => now - letter.at < OUT_KEEP_MS)
+    this.lose(old)
+    let size = used + sizeOf(',"out":[]')
+    let count = 0
+    for (const letter of this.outbox.slice(0, OUT_LIMIT)) {
+      size += letter.size + (count ? 1 : 0)
+      if (size > SYNC_BYTES) break
+      count += 1
+    }
+    return this.outbox.splice(0, count)
   }
 
   // ------------------------------------------------------------ 웹소켓 보내기
@@ -791,7 +949,7 @@ export class CommunityTransport {
     return key ? { key } : {}
   }
 
-  private send(socket: SocketLike, message: Record<string, unknown>): void {
+  private put(socket: SocketLike, message: Record<string, unknown>): void {
     try {
       socket.send(JSON.stringify(message))
     } catch {
@@ -808,7 +966,7 @@ export class CommunityTransport {
         return
       }
       this.pingAt = this.deps.now()
-      this.send(socket, { t: 'ping' })
+      this.put(socket, { t: 'ping' })
       this.keepAlive(socket)
     })
   }
@@ -826,7 +984,7 @@ export class CommunityTransport {
     const patch = this.pending
     this.pending = null
     this.lastSent = this.deps.now()
-    this.send(socket, { t: 'p', patch })
+    this.put(socket, { t: 'p', patch })
   }
 
   private restore(patch: Presence | null): void {
@@ -834,7 +992,7 @@ export class CommunityTransport {
   }
 
   // ------------------------------------------------------------ 멈춤 · 알림
-  /** 지금 통로를 모두 멈춘다 — 웹소켓을 닫고(닫힘 갈래는 타지 않음), 폴링 세션은 sendLeave 면 leave 를 보낸다. */
+  /** 지금 통로를 모두 멈춘다 — 웹소켓을 닫고(닫힘 갈래는 타지 않음), 폴링 세션은 sendLeave 면 leave 를 보내고, 못 보낸 봉투 말은 lost 로 알린다. */
   private halt(sendLeave: boolean): void {
     this.run += 1
     for (const handle of this.timers.values()) this.deps.clearTimer(handle)
@@ -844,6 +1002,9 @@ export class CommunityTransport {
     this.session = null
     if (session && sendLeave) void this.post('leave', { session }, true)
     this.disconnected()
+    const left = this.outbox
+    this.outbox = []
+    this.lose(left)
   }
 
   private dropSocket(): void {

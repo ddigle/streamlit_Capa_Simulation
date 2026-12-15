@@ -1,24 +1,10 @@
-// Purpose: 시험 — 게임 다리 window.capaVillage(me · presence · onPeers · onConnection · onHidden · activity · rename · status · features)와 저장 열쇠(saveKey · 기기 열쇠 · 사람별 아이디).
+// Purpose: 시험 — 게임 다리 window.capaVillage(me · presence · onPeers · onConnection · send · onMessage · prefs · onHidden · activity · rename · status · features)와 저장 열쇠(saveKey · 기기 열쇠 · 사람별 아이디).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MODULE_INPUT_EVENT } from '../../state/moduleEvents.ts'
-import { createVillageBridge, dropVillageBridge, installVillageBridge, type VillageDiff } from './bridge.ts'
+import { createVillageBridge, dropVillageBridge, HOLD_LIMIT, HOLD_MS, installVillageBridge, type VillageDiff } from './bridge.ts'
+import { FakeSocket } from './fakeSocket.ts'
 import { DEVICE_KEY, deviceKey, fnv64, identityOf, NAME_KEY_PREFIX, saveKeyOf, saveName, savedName } from './identity.ts'
-import { CommunityTransport, type SocketLike } from './transport.ts'
-
-class FakeSocket implements SocketLike {
-  onopen: ((event: unknown) => void) | null = null
-  onmessage: ((event: { data: unknown }) => void) | null = null
-  onclose: ((event: { code: number }) => void) | null = null
-  onerror: ((event: unknown) => void) | null = null
-  readonly sent: Record<string, unknown>[] = []
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as Record<string, unknown>)
-  }
-  close(): void {}
-  receive(message: Record<string, unknown>): void {
-    this.onmessage?.({ data: JSON.stringify(message) })
-  }
-}
+import { CommunityTransport, type Mail } from './transport.ts'
 
 const peer = (id: string, extra: Record<string, unknown> = {}) => ({ peer: id, by: `b-${id}`, name: `이름${id}`, sid: 2, presence: {}, ...extra })
 
@@ -137,8 +123,8 @@ describe('다리 — window.capaVillage 꼴', () => {
     r.transport.enter('감자')
     const socket = r.sockets.at(-1) as FakeSocket
     socket.onopen?.({})
-    socket.receive({ t: 'welcome', instance: 'i1', me: peer('me'), v: 1, peers: [], caps: ['delta'], build: 'village-Demo_1.js' })
-    expect(r.village.bridge.features()).toEqual({ delta: true, dm: false, play: false, build: 'village-Demo_1.js' })
+    socket.receive({ t: 'welcome', instance: 'i1', me: peer('me'), v: 1, peers: [], caps: ['delta', 'dm'], build: 'village-Demo_1.js' })
+    expect(r.village.bridge.features()).toEqual({ delta: true, dm: true, play: false, build: 'village-Demo_1.js' })
     const held = r.village.bridge.features()
     held.build = 'changed'
     expect(r.village.bridge.features().build).toBe('village-Demo_1.js')
@@ -147,6 +133,113 @@ describe('다리 — window.capaVillage 꼴', () => {
       throw new Error('transport')
     })
     expect(r.village.bridge.features()).toEqual({ delta: false, dm: false, play: false, build: null })
+  })
+
+  it('room.send 는 통로로 넘기고 번호를 돌려준다 — 끊겼거나 글로 못 쓰는 몸이면 null(던지지 않음)', () => {
+    const r = rig()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const { room } = r.village.bridge
+    expect(room.send('dm', 'b-p1', { m: '안녕' })).toBeNull()
+    r.transport.enter('감자')
+    const socket = r.welcome()
+    const i = room.send('dm', 'b-p1', { m: '안녕' })
+    expect(i).toEqual(expect.any(Number))
+    expect(socket.sent.at(-1)).toEqual({ t: 'x', i, k: 'dm', to: 'b-p1', b: { m: '안녕' } })
+    const loop: Record<string, unknown> = {}
+    loop.self = loop
+    expect(room.send('dm', 'b-p1', loop)).toBeNull()
+    expect(room.send('set', null, { dm: true })).toBeGreaterThan(i ?? 0)
+  })
+
+  it('room.onMessage — 듣기 전에 온 말은 담았다가 처음 듣는 쪽에 한 번, 그 뒤는 곧바로 모두에게', async () => {
+    const r = rig()
+    r.transport.enter('감자')
+    const socket = r.welcome()
+    const dm = (i: number) => ({ k: 'dm', from: { by: 'b-p1', name: '이름p1' }, i, m: `말${i}` })
+    socket.receive({ t: 'peers', v: 2, in: [dm(1), dm(2)] })
+    const first: Mail[] = []
+    const second: Mail[] = []
+    const stop = r.village.bridge.room.onMessage((items) => first.push(...items))
+    r.village.bridge.room.onMessage((items) => second.push(...items))
+    expect(first).toEqual([])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(first).toEqual([dm(1), dm(2)])
+    expect(second).toEqual([])
+    socket.receive({ t: 'peers', v: 3, in: [dm(3)] })
+    expect([first.at(-1), second]).toEqual([dm(3), [dm(3)]])
+    stop()
+    socket.receive({ t: 'peers', v: 4, in: [dm(4)] })
+    expect([first.length, second.length]).toEqual([3, 2])
+  })
+
+  it('담는 것은 마지막 32개 · 30초까지 — 듣자마자 끊은 쪽은 받지 않고 다음 쪽이 받는다', async () => {
+    const r = rig()
+    r.transport.enter('감자')
+    const socket = r.welcome()
+    const ack = (i: number) => ({ k: 'ack', i, ok: true })
+    socket.receive({ t: 'peers', v: 2, in: [ack(0)] })
+    r.advance(HOLD_MS)
+    socket.receive({ t: 'peers', v: 3, in: [ack(1), ack(2)] })
+    r.advance(1)
+    const got: Mail[] = []
+    r.village.bridge.room.onMessage((items) => got.push(...items))()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(got).toEqual([])
+    const stop = r.village.bridge.room.onMessage((items) => got.push(...items))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(got.map((item) => item.i)).toEqual([1, 2])
+    stop()
+    got.length = 0
+    socket.receive({ t: 'peers', v: 4, in: Array.from({ length: HOLD_LIMIT + 5 }, (_, n) => ack(100 + n)) })
+    r.village.bridge.room.onMessage((items) => got.push(...items))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(got.map((item) => item.i)).toEqual(Array.from({ length: HOLD_LIMIT }, (_, n) => 105 + n))
+  })
+
+  it('받은 말을 듣는 쪽이 던져도 다른 쪽은 받고, 그 글은 콘솔에 남지 않는다 · 받은 말을 고쳐도 다른 쪽은 그대로', () => {
+    const r = rig()
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    r.village.bridge.room.onMessage((items) => {
+      for (const item of items) item.m = '고침'
+      throw new Error('비밀 이야기')
+    })
+    const got: Mail[] = []
+    r.village.bridge.room.onMessage((items) => got.push(...items))
+    r.transport.enter('감자')
+    r.welcome().receive({ t: 'peers', v: 2, in: [{ k: 'dm', from: { by: 'b-p1', name: 'a' }, i: 1, m: '비밀 이야기' }] })
+    expect(got.map((item) => item.m)).toEqual(['비밀 이야기'])
+    expect(logged).toHaveBeenCalledTimes(1)
+    expect(logged.mock.calls.flat().map(String).join(' ')).not.toContain('비밀')
+  })
+
+  it('room.prefs 는 막은 아이디 · 받지 않기를 통로에 건넨다 — 다음 join 부터 실리고, 꼴이 아니어도 던지지 않는다', () => {
+    const r = rig()
+    r.transport.enter('감자')
+    r.welcome()
+    expect(() => r.village.bridge.room.prefs(null as unknown as { blk: string[] })).not.toThrow()
+    r.village.bridge.room.prefs({ blk: ['고구마'], off: { dm: true, play: false } })
+    r.transport.leave()
+    r.transport.enter('감자')
+    const socket = r.welcome()
+    expect(socket.sent[0]).toMatchObject({ t: 'join', blk: ['고구마'], off: { dm: true, play: false } })
+  })
+
+  it('창이 숨어 그리기(rAF)가 서도 presence 는 100ms 안에 나간다 — 자리 비움(aw)은 이 길로 낸다', async () => {
+    const frames = vi.fn<(run: FrameRequestCallback) => number>(() => 0)
+    vi.stubGlobal('requestAnimationFrame', frames)
+    try {
+      const r = rig()
+      r.transport.enter('감자')
+      const socket = r.welcome()
+      r.village.bridge.room.presence({ x: 1 })
+      await vi.advanceTimersByTimeAsync(0)
+      r.village.bridge.room.presence({ aw: 1 })
+      await vi.advanceTimersByTimeAsync(100)
+      expect(socket.sent.at(-1)).toEqual({ t: 'p', patch: { aw: 1 } })
+      expect(frames).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('세우고 걷기 — 물건을 주면 그 다리일 때만 걷는다', () => {

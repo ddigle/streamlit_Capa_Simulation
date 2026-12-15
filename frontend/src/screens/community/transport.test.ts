@@ -1,52 +1,26 @@
-// Purpose: 시험 — 커뮤니티 통로를 가짜 웹소켓 · 가짜 fetch · 가짜 시계로 몬다: 웹소켓 길 · 기능 이름표 · 바뀐 칸 합침 · 전부 다시 청함 · 물러섬 넷 · 늦춤 · instance 바뀜 · 아이디 거절 · moved · full · 꺼짐 · 시작 임시 응답 · 로그인 끝 · 숨김 leave 와 다시 들어감.
+// Purpose: 시험 — 커뮤니티 통로를 가짜 웹소켓 · 가짜 fetch · 가짜 시계로 몬다: 웹소켓 길 · 기능 이름표 · 바뀐 칸 합침 · 전부 다시 청함 · 봉투(보내기 · 받기 · 되돌림 · 겹침 거름) · 물러섬 넷 · 늦춤 · instance 바뀜 · 아이디 거절 · moved · full · 꺼짐 · 시작 임시 응답 · 로그인 끝 · 숨김 leave 와 다시 들어감.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SESSION } from '../../text/gen/session.ts'
+import { FakeSocket } from './fakeSocket.ts'
 import {
   backoffMs,
   CAPS,
   CommunityTransport,
+  OUT_KEEP_MS,
+  OUT_LIMIT,
   PING_MS,
   REQUEST_TIMEOUT_MS,
+  SYNC_BYTES,
   peerOf,
   socketUrlOf,
   writeHeaders,
+  type Mail,
   type PeerDiff,
-  type SocketLike,
   type TransportDeps,
 } from './transport.ts'
 
 const API = { 'X-Capa-Api': '1', 'Content-Type': 'application/json' }
 const DEVICE = 'devkey0123456789abcd'
-
-class FakeSocket implements SocketLike {
-  onopen: ((event: unknown) => void) | null = null
-  onmessage: ((event: { data: unknown }) => void) | null = null
-  onclose: ((event: { code: number }) => void) | null = null
-  onerror: ((event: unknown) => void) | null = null
-  readonly sent: Record<string, unknown>[] = []
-  closed: number | null = null
-  /** 참이면 ping 에 pong 을 돌려주지 않는다(FIN/RST 없이 끊긴 연결). */
-  silent = false
-  constructor(readonly url: string) {}
-  send(data: string): void {
-    const message = JSON.parse(data) as Record<string, unknown>
-    this.sent.push(message)
-    // 허브처럼 ping 에는 pong.
-    if (message.t === 'ping' && !this.silent) this.receive({ t: 'pong' })
-  }
-  close(code = 1000): void {
-    this.closed = code
-  }
-  open(): void {
-    this.onopen?.({})
-  }
-  receive(message: Record<string, unknown>): void {
-    this.onmessage?.({ data: JSON.stringify(message) })
-  }
-  drop(code: number): void {
-    this.onclose?.({ code })
-  }
-}
 
 type Call = { path: string; body: Record<string, unknown> | null; init: RequestInit | undefined }
 type Answer = (path: string, body: Record<string, unknown> | null) => Response | Promise<Response>
@@ -137,7 +111,7 @@ describe('웹소켓 길', () => {
     r.transport.enter('감자')
     expect(r.last().url).toBe('ws://test/api/v1/community/ws')
     welcome(r.last())
-    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', key: DEVICE, fellback: false, caps: ['delta'] })
+    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', key: DEVICE, fellback: false, caps: ['delta', 'dm'] })
     const state = r.transport.getState()
     expect([state.status, state.connected, state.me?.peer, state.fellback]).toEqual(['live', true, 'me', false])
     expect(r.diffs).toEqual([{ joined: [peerOf(peer('p1'))], updated: [], left: [] }])
@@ -170,7 +144,7 @@ describe('웹소켓 길', () => {
     r.transport.presence({ x: 1 })
     welcome(r.last())
     expect(r.last().sent).toEqual([
-      { t: 'join', name: '감자', key: DEVICE, fellback: false, caps: ['delta'] },
+      { t: 'join', name: '감자', key: DEVICE, fellback: false, caps: ['delta', 'dm'] },
       { t: 'p', patch: { x: 1 } },
     ])
   })
@@ -254,12 +228,12 @@ describe('기능 이름표 — caps · features · cp', () => {
     expect(r.transport.getState().me?.cp).toEqual(['dm'])
   })
 
-  it('기본 caps 는 CAPS(바뀐 칸 delta 하나 — 1:1 · 놀이는 그 기능을 짓는 단계가 더한다)', () => {
-    expect(CAPS).toEqual(['delta'])
+  it('기본 caps 는 CAPS(바뀐 칸 · 1:1) — 놀이는 허브가 알아도 이 화면이 이름을 더할 때까지 거짓', () => {
+    expect(CAPS).toEqual(['delta', 'dm'])
     const r = rig()
     r.transport.enter('감자')
     welcome(r.last(), { caps: ['delta', 'dm', 'play'], build: 'village-C.js' })
-    expect(r.transport.features()).toEqual({ delta: true, dm: false, play: false, build: 'village-C.js' })
+    expect(r.transport.features()).toEqual({ delta: true, dm: true, play: false, build: 'village-C.js' })
   })
 })
 
@@ -437,7 +411,7 @@ describe('폴링으로 물러섬 — 넷', () => {
     r.last().drop(1006)
     await tick(0)
     expect(r.posts('status')).toHaveLength(1)
-    expect(r.posts('join')[0]?.body).toEqual({ name: '감자', key: DEVICE, via: 'poll', fellback: true, caps: ['delta'] })
+    expect(r.posts('join')[0]?.body).toEqual({ name: '감자', key: DEVICE, via: 'poll', fellback: true, caps: ['delta', 'dm'] })
     expect(r.transport.getState()).toMatchObject({ status: 'slow', connected: true, fellback: true })
     r.transport.presence({ x: 1 })
     r.transport.presence({ y: 2 })
@@ -781,7 +755,7 @@ describe('통합인증 켜짐 — 웹소켓을 열기 전 계정 확인', () => 
     expect(r.posts('status')[0]?.init?.redirect).toBe('manual')
     expect(r.sockets).toHaveLength(1)
     r.last().open()
-    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: ['delta'] })
+    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: ['delta', 'dm'] })
   })
 
   it('다시 붙을 때마다 다시 묻는다 — 같은 브라우저에서 다른 사람이 로그인했으면(409) 웹소켓을 열지 않고 멈춤 판 길로', async () => {
@@ -986,5 +960,331 @@ describe('다시 붙기 · 기다림 상한 · 시계', () => {
     r.transport.presence({ x: 2 })
     await tick(100)
     expect(r.last().sent.at(-1)).toEqual({ t: 'p', patch: { x: 2 } })
+  })
+})
+
+describe('봉투 — 한 사람에게 가는 말', () => {
+  /** 벽시계를 못박은 자리 — 번호가 1_000_001 부터 선다. */
+  const START_AT = 1_000
+  const FIRST = START_AT * 1_000 + 1
+  const dm = (by: string, i: number, m = '안녕') => ({ k: 'dm', from: { by, name: `이름${by}` }, i, m })
+  const lost = (i: number) => ({ k: 'ack', i, ok: false, code: 'lost' })
+  const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
+  const numbers = (out: unknown) => (Array.isArray(out) ? (out as { i: number }[]).map((item) => item.i) : [])
+
+  function mailRig(overrides: Partial<TransportDeps> = {}) {
+    const r = rig({ wall: () => START_AT, ...overrides })
+    const mail: Mail[] = []
+    r.transport.onMessage((items) => mail.push(...items))
+    return { ...r, mail, outs: () => r.posts('sync').map((call) => call.body?.out) }
+  }
+
+  type Reply = (body: Record<string, unknown> | null) => Response | Promise<Response>
+
+  /** 폴링으로 물러선 자리 — sync 답은 `hub.reply` 가 정한다(기본은 실린 말마다 ok 받음 확인). */
+  async function polling(overrides: Partial<TransportDeps> = {}) {
+    const r = mailRig(overrides)
+    let v = 1
+    const ackAll: Reply = (body) => {
+      const mail = numbers(body?.out).map((i) => ({ k: 'ack', i, ok: true }))
+      return ok({ instance: 'i1', v: (v += 1), joined: [], updated: [], left: [], ...(mail.length ? { in: mail } : {}) })
+    }
+    const hub = { reply: ackAll, ackAll }
+    r.answer((path, body) => {
+      if (path === 'status') return ok({ enabled: true, online: 1, full: false, instance: 'i1' })
+      if (path === 'join') return ok({ session: `s${r.posts('join').length}`, instance: 'i1', me: ME, v, peers: [], caps: ['delta', 'dm'], build: null })
+      return path === 'sync' ? hub.reply(body) : ok({})
+    })
+    r.transport.enter('감자')
+    r.last().drop(1006)
+    await tick(0)
+    return { ...r, hub }
+  }
+
+  const cutOff: Reply = () => Promise.reject(new TypeError('Failed to fetch'))
+
+  it('웹소켓이면 곧바로 보내고 번호를 돌려준다 — 번호는 벽시계 바탕에서 늘기만, 이어지지 않았으면 null', () => {
+    const r = mailRig()
+    expect(r.transport.send('dm', 'b-p1', { m: '안녕' })).toBeNull()
+    r.transport.enter('감자')
+    expect(r.transport.send('dm', 'b-p1', { m: '안녕' })).toBeNull()
+    welcome(r.last(), { caps: ['delta', 'dm'] })
+    expect(r.transport.send('dm', 'b-p1', { m: '안녕' })).toBe(FIRST)
+    expect(r.transport.send('set', null, { dm: true })).toBe(FIRST + 1)
+    expect(r.transport.send('look')).toBe(FIRST + 2)
+    expect(r.last().sent.slice(1)).toEqual([
+      { t: 'x', i: FIRST, k: 'dm', to: 'b-p1', b: { m: '안녕' } },
+      { t: 'x', i: FIRST + 1, k: 'set', b: { dm: true } },
+      { t: 'x', i: FIRST + 2, k: 'look' },
+    ])
+    r.last().drop(1006)
+    expect(r.transport.send('look')).toBeNull()
+  })
+
+  it('번호는 다시 붙어도 이어지고, 새로 고친 화면(나중 벽시계)은 앞 화면보다 큰 수에서 선다 — 받는 쪽 겹침 거름에 걸리지 않게', () => {
+    const r = mailRig()
+    r.transport.enter('감자')
+    welcome(r.last())
+    const first = r.transport.send('look') ?? 0
+    r.transport.leave()
+    r.transport.enter('감자')
+    welcome(r.last())
+    expect(r.transport.send('look')).toBe(first + 1)
+    const again = mailRig({ wall: () => START_AT + 1.5 })
+    again.transport.enter('감자')
+    welcome(again.last())
+    const later = again.transport.send('look') ?? 0
+    expect(later).toBeGreaterThan(first + 1)
+    expect(Number.isSafeInteger(later)).toBe(true)
+  })
+
+  it('peers 틀의 in 을 듣는 쪽에 준다 — in 만 실린 틀도 · 사람 바뀜이 먼저 · 꼴이 아닌 원소는 버림', () => {
+    const r = mailRig()
+    r.transport.enter('감자')
+    welcome(r.last(), { caps: ['delta', 'dm'] })
+    const order: string[] = []
+    r.transport.onPeers(() => order.push('peers'))
+    r.transport.onMessage(() => order.push('mail'))
+    r.last().receive({ t: 'peers', v: 2, joined: [peer('p2')], updated: [], left: [], in: [dm('b-p2', 5)] })
+    expect(order).toEqual(['peers', 'mail'])
+    r.last().receive({ t: 'peers', v: 2, in: [{ k: 'ack', i: 1, ok: true }, null, 3, { i: 4 }, { k: 'asked', ask: 'a1', from: { by: 'b-p2' } }] })
+    expect(r.mail).toEqual([dm('b-p2', 5), { k: 'ack', i: 1, ok: true }, { k: 'asked', ask: 'a1', from: { by: 'b-p2' } }])
+    expect(r.diffs).toHaveLength(2)
+    r.last().receive({ t: 'peers', v: 3, in: 'x' })
+    expect(r.mail).toHaveLength(3)
+  })
+
+  it('(보낸 사람, 번호)가 같은 말은 한 번만 — 다시 붙은 뒤에도 거르고, 다른 사람의 같은 번호 · 받음 확인은 그대로', async () => {
+    const r = mailRig()
+    r.transport.enter('감자')
+    welcome(r.last())
+    r.last().receive({ t: 'peers', v: 2, in: [dm('b-p1', 7), dm('b-p1', 7), dm('b-p2', 7)] })
+    expect(r.mail).toEqual([dm('b-p1', 7), dm('b-p2', 7)])
+    await tick(40_000)
+    r.last().drop(1006)
+    await tick(1_000)
+    welcome(r.last())
+    r.last().receive({ t: 'peers', v: 3, in: [dm('b-p1', 7), dm('b-p1', 8), { k: 'ack', i: 7, ok: true }, { k: 'ack', i: 7, ok: true }] })
+    expect(r.mail.slice(2)).toEqual([dm('b-p1', 8), { k: 'ack', i: 7, ok: true }, { k: 'ack', i: 7, ok: true }])
+  })
+
+  it('겹침 거름은 최근 200개 — 그보다 오래된 것은 잊는다', () => {
+    const r = mailRig()
+    r.transport.enter('감자')
+    welcome(r.last())
+    r.last().receive({ t: 'peers', v: 2, in: Array.from({ length: 201 }, (_, i) => dm('b-p1', i)) })
+    expect(r.mail).toHaveLength(201)
+    r.last().receive({ t: 'peers', v: 3, in: [dm('b-p1', 1), dm('b-p1', 200), dm('b-p1', 0)] })
+    expect(r.mail.slice(201)).toEqual([dm('b-p1', 0)])
+  })
+
+  it('폴링이면 다음 sync 의 out 으로 — 한 번에 여덟까지 차례대로, 빌 때는 칸이 없고 받음 확인은 그 답의 in 으로', async () => {
+    const r = await polling()
+    await tick(1_000)
+    expect(r.posts('sync')[0]?.body).toEqual({ session: 's1', since: 1 })
+    const sent = Array.from({ length: OUT_LIMIT + 2 }, (_, n) => r.transport.send('dm', 'b-p1', { m: `말${n}` }))
+    expect(sent).toEqual(sent.map((_, n) => FIRST + n))
+    expect(r.posts('sync')).toHaveLength(1)
+    await tick(1_000)
+    expect(numbers(r.outs()[1])).toEqual(sent.slice(0, OUT_LIMIT))
+    expect((r.outs()[1] as unknown[])[0]).toEqual({ t: 'x', i: FIRST, k: 'dm', to: 'b-p1', b: { m: '말0' } })
+    await tick(1_000)
+    expect(numbers(r.outs()[2])).toEqual(sent.slice(OUT_LIMIT))
+    expect(r.mail).toEqual(sent.map((i) => ({ k: 'ack', i, ok: true })))
+    await tick(1_000)
+    expect(Object.keys(r.posts('sync')[3]?.body ?? {})).toEqual(['session', 'since'])
+  })
+
+  it('sync 본문은 7,800 바이트 안 — patch 를 먼저 싣고 남은 자리만큼 앞에서부터, 못 실은 말부터는 모두 다음 sync 로(작은 말이 앞질러 가지 않는다)', async () => {
+    const r = await polling()
+    const patch = { fa: '가'.repeat(2_200) }
+    r.transport.presence(patch)
+    const large = { m: '나'.repeat(160) }
+    const sent = [large, large, large, { m: '끝' }].map((body) => r.transport.send('dm', 'b-p1', body))
+    await tick(1_000)
+    const body = r.posts('sync')[0]?.body ?? {}
+    expect(body.patch).toEqual(patch)
+    expect(numbers(body.out)).toEqual(sent.slice(0, 2))
+    expect(bytes(body)).toBeLessThanOrEqual(SYNC_BYTES)
+    expect(bytes({ ...body, out: [...(body.out as unknown[]), { t: 'x', i: sent[2], k: 'dm', to: 'b-p1', b: large }] })).toBeGreaterThan(SYNC_BYTES)
+    await tick(1_000)
+    expect(numbers(r.outs()[1])).toEqual(sent.slice(2))
+  })
+
+  it('크기를 넘는 말(말 640 · 몸 512 바이트)은 보내지 않고 까닭 big 으로 알린다 — 줄을 막지 않는다', async () => {
+    const r = await polling()
+    const i = r.transport.send('dm', 'b-p1', { m: '가'.repeat(171) })
+    expect(i).toBe(FIRST)
+    expect(r.mail).toEqual([])
+    const next = r.transport.send('dm', 'b-p1', { m: '안녕' })
+    await tick(0)
+    expect(r.mail).toEqual([{ k: 'ack', i, ok: false, code: 'big' }])
+    await tick(1_000)
+    expect(numbers(r.outs()[0])).toEqual([next])
+
+    const w = mailRig()
+    w.transport.enter('감자')
+    welcome(w.last())
+    w.transport.send('dm', 'b'.repeat(600), { m: '안녕' })
+    await tick(0)
+    expect(w.mail).toEqual([{ k: 'ack', i: FIRST, ok: false, code: 'big' }])
+    expect(w.last().sent.filter((item) => item.t === 'x')).toEqual([])
+  })
+
+  it('sync 가 망 끊김이면 같은 번호로 되돌려 그사이 생긴 새 말 앞에 다시 싣는다 — 세션이 사라졌으면 새 세션에서', async () => {
+    const r = await polling()
+    const first = r.transport.send('dm', 'b-p1', { m: '하나' })
+    let cut = (): void => undefined
+    r.hub.reply = () =>
+      new Promise((_done, fail) => {
+        cut = () => fail(new TypeError('Failed to fetch'))
+      })
+    await tick(1_000)
+    const second = r.transport.send('dm', 'b-p1', { m: '답을 기다리는 사이' })
+    cut()
+    await tick(0)
+    expect(r.transport.getState()).toMatchObject({ connected: false, status: 'retry' })
+    expect(r.transport.send('dm', 'b-p1', { m: '끊긴 사이' })).toBeNull()
+    r.hub.reply = () => refuse(410, 'no_session')
+    await tick(1_000)
+    expect(numbers(r.outs().at(-1))).toEqual([first, second])
+    expect(r.posts('join')).toHaveLength(2)
+    expect(r.mail).toEqual([])
+    const third = r.transport.send('dm', 'b-p1', { m: '셋' })
+    r.hub.reply = r.hub.ackAll
+    await tick(1_000)
+    expect(r.posts('sync').at(-1)?.body).toMatchObject({ session: 's2', out: [{ i: first, b: { m: '하나' } }, { i: second }, { i: third }] })
+    expect(r.mail).toEqual([first, second, third].map((i) => ({ k: 'ack', i, ok: true })))
+    await tick(1_000)
+    expect(r.outs().at(-1)).toBeUndefined()
+  })
+
+  it('보낸 지 30초가 지난 말은 다시 이어져도 싣지 않는다(옛 말이 뒤늦게 닿지 않게)', async () => {
+    const r = await polling()
+    r.transport.send('dm', 'b-p1', { m: '옛 말' })
+    r.hub.reply = cutOff
+    await tick(OUT_KEEP_MS + 2_000)
+    r.hub.reply = r.hub.ackAll
+    const before = r.posts('sync').length
+    await tick(40_000)
+    expect(r.transport.getState().connected).toBe(true)
+    expect(r.posts('sync').length).toBeGreaterThan(before)
+    expect(r.outs().slice(before).filter((out) => out !== undefined)).toEqual([])
+    const fresh = r.transport.send('dm', 'b-p1', { m: '새 말' })
+    await tick(1_000)
+    expect(numbers(r.outs().at(-1))).toEqual([fresh])
+    expect(r.mail).toEqual([{ k: 'ack', i: fresh, ok: true }])
+  })
+
+  it('멈추면(숨음 · 다른 창) 줄에 남은 말을 lost 로 알린다 — 다시 들어가도 보내지 않는다', async () => {
+    const r = await polling()
+    const left = [r.transport.send('dm', 'b-p1', { m: '하나' }), r.transport.send('dm', 'b-p1', { m: '둘' })] as number[]
+    r.transport.leave()
+    expect(r.links).toEqual([true, false])
+    expect(r.mail).toEqual(left.map(lost))
+    r.transport.enter('감자')
+    await tick(2_000)
+    expect(r.posts('join')).toHaveLength(2)
+    expect(r.posts('sync').length).toBeGreaterThan(0)
+    expect(r.outs().filter((out) => out !== undefined)).toEqual([])
+
+    const m = await polling()
+    const i = m.transport.send('dm', 'b-p1', { m: '하나' }) as number
+    m.hub.reply = () => refuse(409, 'moved')
+    await tick(1_000)
+    expect(m.transport.getState().status).toBe('moved')
+    expect(m.mail).toEqual([lost(i)])
+  })
+
+  it('보냈지만 답을 잃은 말은 lost 라 하지 않는다(닿았는지 모른다) — 멈춘 뒤 늦게 온 답의 in 은 그대로 준다', async () => {
+    const r = await polling()
+    r.transport.send('dm', 'b-p1', { m: '하나' })
+    r.hub.reply = cutOff
+    await tick(1_000)
+    expect(numbers(r.outs()[0])).toEqual([FIRST])
+    r.transport.leave()
+    await tick(0)
+    expect(r.mail).toEqual([])
+
+    const p = await polling()
+    const sent = p.transport.send('dm', 'b-p1', { m: '하나' })
+    let release = (): void => undefined
+    const gate = new Promise<void>((done) => {
+      release = done
+    })
+    p.hub.reply = async () => {
+      await gate
+      return ok({ instance: 'i1', v: 9, joined: [peer('p9')], updated: [], left: [], in: [{ k: 'ack', i: sent, ok: true }, dm('b-p1', 3)] })
+    }
+    await tick(1_000)
+    p.transport.leave()
+    expect(p.mail).toEqual([])
+    release()
+    await tick(0)
+    expect(p.mail).toEqual([{ k: 'ack', i: sent, ok: true }, dm('b-p1', 3)])
+    expect(p.transport.peers()).toEqual([])
+  })
+
+  it('말을 실은 sync 가 문 앞에서 물리면(로그인 끝) 그 말은 lost 다', async () => {
+    const r = await polling()
+    const i = r.transport.send('dm', 'b-p1', { m: '하나' }) as number
+    r.hub.reply = () => new Response('', { status: 401 })
+    await tick(1_000)
+    expect(r.transport.getState().ended).toBe(true)
+    expect(r.mail).toEqual([lost(i)])
+  })
+
+  it('막은 아이디 · 받지 않기는 건넨 뒤의 join 부터 싣는다(웹소켓 · 폴링) — 건네기 전에는 칸이 없다', async () => {
+    const r = mailRig()
+    r.transport.enter('감자')
+    welcome(r.last())
+    expect(Object.keys(r.last().sent[0] ?? {})).toEqual(['t', 'name', 'key', 'fellback', 'caps'])
+    r.transport.prefs({ blk: ['고구마', 3, '옥수수'] as string[], off: { dm: true } })
+    await tick(40_000)
+    r.last().drop(1006)
+    await tick(1_000)
+    welcome(r.last())
+    expect(r.last().sent[0]).toEqual({
+      t: 'join',
+      name: '감자',
+      key: DEVICE,
+      fellback: false,
+      caps: ['delta', 'dm'],
+      blk: ['고구마', '옥수수'],
+      off: { dm: true, play: false },
+    })
+    r.transport.prefs({ blk: Array.from({ length: 60 }, (_, n) => `이름${n}`) })
+    r.transport.leave()
+    r.transport.enter('감자')
+    r.last().open()
+    const join = r.last().sent[0] ?? {}
+    expect(join.blk).toHaveLength(50)
+    expect(Object.keys(join)).not.toContain('off')
+
+    const p = await polling()
+    p.transport.prefs({ blk: [], off: { dm: false, play: true } })
+    p.hub.reply = () => refuse(410, 'no_session')
+    await tick(1_000)
+    expect(p.posts('join')[0]?.body).not.toHaveProperty('off')
+    expect(p.posts('join')[1]?.body).toMatchObject({ via: 'poll', blk: [], off: { dm: false, play: true } })
+  })
+
+  it('듣는 쪽이 던져도 통로 · 다른 쪽은 서고, 남의 글은 콘솔에 남기지 않는다 · 끊으면 더 받지 않는다', () => {
+    const r = rig()
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    r.transport.onMessage((items) => {
+      throw new TypeError(`bad ${String(items[0]?.m)}`)
+    })
+    const got: Mail[] = []
+    const stop = r.transport.onMessage((items) => got.push(...items))
+    r.transport.enter('감자')
+    welcome(r.last())
+    r.last().receive({ t: 'peers', v: 2, in: [dm('b-p1', 1, '비밀 이야기')] })
+    expect(got).toHaveLength(1)
+    expect(logged).toHaveBeenCalledTimes(1)
+    expect(logged.mock.calls.flat().map(String).join(' ')).not.toContain('비밀')
+    stop()
+    r.last().receive({ t: 'peers', v: 3, in: [dm('b-p1', 2)] })
+    expect(got).toHaveLength(1)
   })
 })

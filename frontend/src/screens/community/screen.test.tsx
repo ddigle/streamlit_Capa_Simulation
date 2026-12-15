@@ -3,10 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakeSocket as PlainSocket } from './fakeSocket.ts'
 import { identityOf, NAME_KEY_PREFIX } from './identity.ts'
 import { CommunityScreen, VILLAGE_PATH } from './index.tsx'
 import { COMMUNITY_TEXT } from './texts.ts'
-import type { SocketLike, TransportDeps } from './transport.ts'
+import type { TransportDeps } from './transport.ts'
 
 const API = { 'X-Capa-Api': '1', 'Content-Type': 'application/json' }
 const ME = {
@@ -19,21 +20,10 @@ const ME = {
   sso: 'on',
 }
 
-class FakeSocket implements SocketLike {
-  onopen: ((event: unknown) => void) | null = null
-  onmessage: ((event: { data: unknown }) => void) | null = null
-  onclose: ((event: { code: number }) => void) | null = null
-  onerror: ((event: unknown) => void) | null = null
-  readonly sent: Record<string, unknown>[] = []
-  closed: number | null = null
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as Record<string, unknown>)
-  }
-  close(code = 1000): void {
-    this.closed = code
-  }
-  receive(message: Record<string, unknown>): void {
-    act(() => this.onmessage?.({ data: JSON.stringify(message) }))
+/** 받는 말이 화면을 다시 그리므로 act 안에서 민다. */
+class FakeSocket extends PlainSocket {
+  override receive(message: Record<string, unknown>): void {
+    act(() => super.receive(message))
   }
 }
 
@@ -124,7 +114,7 @@ describe('커뮤니티 화면', () => {
     expect(sockets).toHaveLength(1)
     expect(screen.getByRole('button', { name: COMMUNITY_TEXT.enter }).getAttribute('aria-busy')).toBe('true')
     welcome(sockets[0] as FakeSocket, '감자')
-    expect(sockets[0]?.sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: ['delta'] })
+    expect(sockets[0]?.sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: ['delta', 'dm'] })
     const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
     expect(frame.getAttribute('src')).toBe(VILLAGE_PATH)
     expect(VILLAGE_PATH).toBe('/village.html')
