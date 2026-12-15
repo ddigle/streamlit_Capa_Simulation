@@ -376,6 +376,7 @@
 @keyframes capa-home-band-out {
   to {
     opacity: 0;
+    visibility: hidden; /* 사라진 띠의 보기 단추가 빈 자리에서 눌리지 않게 */
   }
 }
 @keyframes capa-home-head {

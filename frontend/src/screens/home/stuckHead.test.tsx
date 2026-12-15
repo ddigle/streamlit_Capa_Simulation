@@ -82,6 +82,8 @@ describe('HOME 판 붙는 띠', () => {
     const supported = css.slice(css.indexOf('@supports (animation-timeline: view())'))
     expect(supported).toContain('view-timeline: --capa-home-part block;')
     expect(supported).toContain('animation-timeline: --capa-home-part;')
+    // 밀려 사라진 띠의 보기 단추는 빈 자리에서 눌리지 않는다.
+    expect(css.slice(css.indexOf('@keyframes capa-home-band-out {')).split('\n}')[0]).toContain('visibility: hidden;')
     expect(supported).toContain('--home-band-end: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) + var(--home-title-band, 58px));')
   })
 
