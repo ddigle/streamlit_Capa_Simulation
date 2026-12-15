@@ -1,21 +1,29 @@
-// Purpose: 텃밭마을 앉기 이음 — 자리 · 바닥에 앉기와 일어서기, 보이는 사람의 자세(같은 자리를 둘이 쥐면 하나만), 감정 띠 끝 「앉기」 단추를 맡는다.
+// Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 집 의자 · 소파) · 바닥에 앉기와 일어서기, 보이는 사람의 자세(같은 자리를 둘이 쥐면 하나만), 감정 띠 끝 「앉기」 단추를 맡는다.
 import { $ } from '../base.js';
 import { S, SC, UI, cv } from '../state.js';
-import { blockedIn, everyoneHere, meTile } from '../scenes.js';
+import { blockedIn, everyoneHere, meTile, viewedHouse } from '../scenes.js';
 import { safeSpot } from '../input.js';
 import { netTick } from '../net.js';
 import { el } from '../ui.js';
-import { PO, seatKey, seatFoot, findSeat, seatNear, readPose, floorOk, seatWinner, settleSeats } from '../rules/pose.js';
+import { PO, seatKey, seatFoot, findSeat, seatNear, readPose, floorOk, seatWinner, settleSeats, houseSeats } from '../rules/pose.js';
 import { FIELD } from '../rules/farm.js';
-import { DOOR_FRONT } from '../rules/house.js';
+import { DOOR_FRONT, encHouse } from '../rules/house.js';
 import { FARM_WAYS } from '../rules/stages.js';
 
 const TAKEN = '먼저 앉은 사람이 있어요';
 const NO_FLOOR = '여기에는 앉을 수 없어요';
 const STAND = Object.freeze({ po: PO.STAND, seat: null });
 
-// 지금 장면의 앉는 자리 표 — 마을은 지을 때 물건과 함께 넣은 자리다. 집 안 의자 · 소파 자리(houseSeats)는 아직 잇지 않았고 농장에는 자리가 없다
-export function seatsHere() { return S.scene === SC.v ? SC.v.seats : []; }
+// 지금 장면의 앉는 자리 표 — 마을은 지을 때 물건과 함께 넣은 자리, 집 안은 보이는 집(내 집 · 구경하는 집)의 의자 · 소파 자리(houseSeats)다. 농장에는
+// 자리가 없다. 집 자리 표는 가구 차림(벽지 · 바닥 빼고)이 바뀔 때만 다시 지어, 차림이 같으면 같은 자리 물건이다
+let houseMemo = { key: null, seats: [] };
+export function seatsHere() {
+  if (S.scene === SC.v) return SC.v.seats;
+  const h = S.scene === SC.h ? viewedHouse() : null; if (!h) return [];
+  const key = encHouse(h).slice(2);
+  if (key !== houseMemo.key) houseMemo = { key, seats: houseSeats(h) };
+  return houseMemo.seats;
+}
 export function seatAt(tx, ty) { return findSeat(seatsHere(), tx, ty); }
 // 바닥 앉기 칸 판정에 넘기는 장면 — 출구 · 우편함 자리(마을) · 밭(농장) · 문 앞 칸(집 안은 들어서는 칸, 농장은 집 문 앞 칸)을 뺀다
 function floorAt() {
@@ -49,8 +57,9 @@ function takenHere() {
 }
 function posed() { UI.sit(); netTick(); }
 
-// 자리에 앉는다 — 자리 칸 맨 아래 줄 발 점 · 자리가 보는 쪽. 이웃이 앉아 보이면 알림만
+// 자리에 앉는다 — 자리 칸 맨 아래 줄 발 점 · 자리가 보는 쪽. 이웃이 앉아 보이면 알림만. 걸어가는 사이 그 자리가 없어졌으면(집 주인이 가구를 옮김) 앉지 않는다
 export function sitSeat(s) {
+  s = findSeat(seatsHere(), s.x, s.y); if (!s) return false;
   if (S.me.seat === s) return true;
   if (takenHere().has(seatKey(s.x, s.y))) { UI.toast(TAKEN); return false; }
   const [x, y] = seatFoot(s);

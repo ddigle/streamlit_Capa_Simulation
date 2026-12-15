@@ -34,9 +34,16 @@ function tryMove(dx, dy) {
 // 집에서는 문 앞 첫 칸(DOOR_FRONT[0])까지 걸어갈 수 있는 칸만 — 가구로 둘러막힌 구석에 서거나 갇히지 않게(문 앞 칸은 늘 비어 있다)
 const doorReach = (sc, x, y) => { const [dx, dy] = DOOR_FRONT[0]; return sc !== SC.h || (x === dx && y === dy) || !!findPath(sc, x, y, dx, dy, (a, b) => blockedIn(sc, a, b)); };
 export function safeSpot(sc, tx, ty) { const [fx, fy] = freeNear(sc, tx, ty); return doorReach(sc, fx, fy) ? [fx, fy] : DOOR_FRONT[0].slice(); }
-// 자리에 앉은 동안은 자리 칸이 막힌 물건 칸이라도 밀려나지 않는다. 바닥에 앉은 채 비켜 서게 되면 일어선다
+// 자리에 앉은 동안은 자리 칸이 막힌 물건 칸이라도 밀려나지 않는다 — 집 가구가 바뀌면 같은 칸 자리로 잇고, 앉은 자리가 없어졌으면(주인이 그 의자 · 소파를
+// 옮김) 일어서서 문까지 갈 수 있는 칸에 선다(standUp → safeSpot). 바닥에 앉은 채 비켜 서게 되면 일어선다
 export function unstick() {
-  if (!S.scene || S.me.po === PO.SEAT) return; const [mx, my] = meTile();
+  if (!S.scene) return;
+  if (S.me.po === PO.SEAT) {
+    const s = S.me.seat && seatAt(S.me.seat.x, S.me.seat.y);
+    if (s) { if (s !== S.me.seat) { S.me.seat = s; S.me.dir = s.dir; } return; }
+    standUp();
+  }
+  const [mx, my] = meTile();
   if (boxFree(S.me.x, S.me.y) && doorReach(S.scene, mx, my)) return;
   const [fx, fy] = safeSpot(S.scene, mx, my);
   Object.assign(S.me, { x: fx * 16 + 8, y: fy * 16 + 11, path: null, pending: null, po: PO.STAND, seat: null }); UI.sit();
@@ -126,11 +133,15 @@ function doTool(tx, ty) {
   }
   return true;
 }
-// 조작 모드 차례 — 꾸미기 > 앉음 > 걷기. Space · E 는 꾸미는 동안 아무것도 하지 않고, 앉은 동안은 일어서고, 서 있으면 밭 · 쓸 거리 · 자리 차례로 앞의 것을 쓴다
+// 조작 모드 차례 — 꾸미기 > 앉음 > 걷기. Space · E 는 꾸미는 동안 보는 쪽 앞 칸의 가구를 집고(의자 앞이어도 앉지 않음 — 들고 있으면 아무것도 하지 않음),
+// 앉은 동안은 일어서고, 서 있으면 밭 · 쓸 거리 · 자리 차례로 앞의 것을 쓴다
 const mode = () => (S.deco.on ? 'deco' : S.me.po ? 'sit' : 'walk');
 function actFront() {
   const m = mode();
-  if (m === 'deco') return;
+  if (m === 'deco') {
+    if (!S.deco.hold && S.scene === SC.h && S.owner === S.sid) { const [mx, my] = meTile(), v = DIRV[S.me.dir]; decoClick(mx + v[0], my + v[1]); }
+    return;
+  }
   if (m === 'sit') { standUp(); return; }
   const [tx, ty] = cursorTile();
   if (doTool(tx, ty)) return;

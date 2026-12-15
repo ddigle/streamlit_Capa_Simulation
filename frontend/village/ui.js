@@ -197,7 +197,7 @@ UI.avatar = () => UI.open('내 모습', (card) => {
 });
 UI.help = () => UI.open('도움말', (card) => {
   const k = el('div', 'keys');
-  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · 의자) · 앉아 있으면 일어서기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'], ['Enter', '말하기(말풍선 · 대화창)'], ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
+  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · 의자) · 앉아 있으면 일어서기 · 집 꾸미는 동안은 앞 가구 집기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'], ['Enter', '말하기(말풍선 · 대화창)'], ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
     .forEach(([a, b]) => { const kb = el('kbd', null, a); k.append(kb, el('span', null, b)); });
   card.append(el('h3', null, '조작'), k);
   card.append(el('h3', null, '마을'));
@@ -217,7 +217,8 @@ UI.init = () => {
   // 터치로 연 창은 손가락을 뗄 때 오는 click 이 창 위에 떨어진다 — 연 직후 잠깐은 그 click 을 버린다(바로 닫힘 · 단추 눌림 막기)
   $('#modal').addEventListener('click', (ev) => { if (S.modalT && performance.now() - S.modalT < 450) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
   $('#modal').addEventListener('click', (ev) => { if (ev.target === $('#modal')) UI.close(); });
-  $('#bDeco').onclick = () => setDeco(!S.deco.on);
+  // 누른 뒤 초점은 게임 화면으로 — 단추에 남으면 의자 앞 Space 가 가구 집기가 아니라 이 단추를 다시 눌러 꾸미기를 끈다
+  $('#bDeco').onclick = () => { setDeco(!S.deco.on); cv.focus(); };
   $('#bStow').onclick = () => stow();
   $('#bTurn').onclick = () => { if (S.deco.hold) S.deco.hold.r ^= 1; };
   const inp = $('#sayIn');
