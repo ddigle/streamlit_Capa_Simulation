@@ -52,6 +52,8 @@ function staying(room, ui, t) {
   return gone < (sentOf(ui) !== null ? STAY_SENT_MS : acted ? STAY_SHORT_MS : STAY_MS);
 }
 const glint = (ui, t, on) => (on && !ui.calm ? Math.floor(t / 140) % 12 : on ? 2 : -1);
+// 이긴 쪽이 있어야 반짝인다 — 비긴 판은 멈춘 그림이다
+const cheer = (end) => end === 'me' || end === 'you';
 const SHAKE = [0, -2, -4, -2, 0, -2, -4, -2];
 
 function sceneOf(room, ui, t) {
@@ -73,7 +75,7 @@ function sceneOf(room, ui, t) {
   s.won = win === null || !s.open ? null : win === me ? 'me' : 'you';
   // 흔드는 동안에는 방금 얻은 점을 아직 켜지 않는다
   s.pips = mineYours((g === 'rp' ? st.wins : st.pts).map((n, seat) => (shaking && win === seat ? n - 1 : n)));
-  s.glint = glint(ui, t, !!s.won || !!s.end);
+  s.glint = glint(ui, t, !!s.won || cheer(s.end));
   if (g === 'rp') {
     s.yours &&= !st.did[1 - me]; s.did = open ? [false, false] : mineYours(st.did);
     s.hands = open ? mineYours(st.shown.h) : [sent, null];
@@ -97,7 +99,7 @@ function shoeScene(s, room, ui, t, gone) {
   const won = room.done && room.done.win !== null ? side(room.done.win) : null;
   s.who = gone < NEXT_MS + FLY_MS ? side(shown.seat) : room.done ? won ?? 0 : room.turn ? 0 : 1;
   s.kick = gone < 260; s.both = !!s.end && won === null;
-  s.yours &&= !room.turn; s.glint = glint(ui, t, !!s.end);
+  s.yours &&= !room.turn; s.glint = glint(ui, t, cheer(s.end));
   s.shoe = null; s.path = null;
   if (shown) {
     s.path = { a: shown.a, f: shown.f, w: shown.w, d: shown.d, by: side(shown.seat), slip: shown.slip };
@@ -122,21 +124,28 @@ export function playMoves(room, ui, t) {
 
 // ---- 붙이기 ------------------------------------------------------------------------
 // 마지막에 그린 도트 판 하나 — 보이는 것(scene)과 크기가 같으면 다시 그리지 않는다
-const FRAME = { scene: '', w: 0, h: 0, c: null };
+const FRAME = { scene: '', w: 0, h: 0, c: null, x: null, big: null, bx: null, n: 0 };
+// 판마다 모든 점을 덮어 그리므로 크기가 같으면 캔버스를 다시 쓴다(그릴 때마다 새로 만들면 치우는 몫으로 가끔 늦다)
+const sized = (c, w, h) => !!c && c.width === w && c.height === h;
 const DRAW = { om: drawBoard, rp: drawHands, ho: drawMarbles, sh: drawField };
 export function paintPlay(ctx, w, h, room, ui, t) {
   const s = sceneOf(room, ui, t), key = JSON.stringify(s), W = Math.round(w / Z), H = Math.round(h / Z);
   if (key !== FRAME.scene || W !== FRAME.w || H !== FRAME.h) {
-    const [c, x] = mk(W, H); DRAW[room.g](x, W, H, s);
-    FRAME.scene = key; FRAME.w = W; FRAME.h = H; FRAME.c = c;
+    if (!sized(FRAME.c, W, H)) [FRAME.c, FRAME.x] = mk(W, H);
+    FRAME.scene = ''; DRAW[room.g](FRAME.x, W, H, s); FRAME.scene = key; FRAME.w = W; FRAME.h = H; FRAME.n = 0;
   }
-  blit(ctx, FRAME.c, w, h);
+  blit(ctx, w, h);
 }
-// 도트 한 점이 기기 점의 정수 배가 아니면(배율 125% · 175%) 정수 배로 키운 뒤 부드럽게 줄인다 — 점 폭이 들쭉날쭉하지 않게
-function blit(ctx, c, w, h) {
+// 도트 한 점이 기기 점의 정수 배가 아니면(배율 125% · 175%) 정수 배로 키운 뒤 부드럽게 줄인다 — 점 폭이 들쭉날쭉하지 않게.
+// 키운 판도 도트 판이 바뀔 때만 다시 그린다(FRAME.n 0 이면 아직 안 키웠다)
+function blit(ctx, w, h) {
   const k = Z * (ctx.getTransform ? ctx.getTransform().a : 1), whole = Math.abs(k - Math.round(k)) < 0.01, was = ctx.imageSmoothingEnabled;
-  let src = c;
-  if (!whole) { const n = Math.ceil(k), [b, x] = mk(c.width * n, c.height * n); x.drawImage(c, 0, 0, b.width, b.height); src = b; }
+  let src = FRAME.c;
+  if (!whole) {
+    const n = Math.ceil(k);
+    if (FRAME.n !== n) { const W = src.width * n, H = src.height * n; if (!sized(FRAME.big, W, H)) [FRAME.big, FRAME.bx] = mk(W, H); FRAME.bx.drawImage(src, 0, 0, W, H); FRAME.n = n; }
+    src = FRAME.big;
+  }
   ctx.imageSmoothingEnabled = !whole; ctx.drawImage(src, 0, 0, w, h); ctx.imageSmoothingEnabled = was;
 }
 

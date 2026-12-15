@@ -42,18 +42,25 @@ const { createHash } = require('crypto');
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 async function main() {
   const P = await import(input.game + 'art/play.js');
-  const ids = new Map(), out = [];
+  const out = [];
+  // 그리는 부름 수 — 붙이기만 하는 장면은 0 이다
+  let work = 0;
+  for (const name of ['fillRect', 'drawImage', 'putImageData']) {
+    const real = Ctx.prototype[name];
+    Ctx.prototype[name] = function (...given) { work += 1; return real.apply(this, given); };
+  }
   for (const c of input.cases) {
     const before = JSON.stringify([c.room, c.ui]);
     const size = P.playSize(c.room.g, c.width);
     const ahead = P.playMoves(c.room, c.ui, c.t);
     let seen = null;
+    work = 0;
     const ctx = { imageSmoothingEnabled: true, drawImage: (src) => { seen = src; } };
+    ctx.getTransform = () => ({ a: c.dpr || 1 });
     P.paintPlay(ctx, size.w, size.h, c.room, c.ui, c.t);
-    const d = seen.getContext('2d').d;
-    if (!ids.has(seen)) ids.set(seen, ids.size);
+    const drawn = work > 0, d = seen.getContext('2d').d;
     out.push({
-      size, w: seen.width, h: seen.height, sheet: ids.get(seen),
+      size, w: seen.width, h: seen.height, drawn,
       ink: createHash('sha1').update(d).digest('hex'),
       dots: c.dots ? Buffer.from(d).toString('hex') : null,
       ahead, moves: P.playMoves(c.room, c.ui, c.t), kept: JSON.stringify([c.room, c.ui]) === before,
@@ -244,6 +251,12 @@ def test_it_keeps_drawing_only_while_something_moves(
     for _ in range(9):
         tie = _play(tie, (0, {"h": 2}), (1, {"h": 2}))
     back = _play(thrown, (1, {"a": 40, "f": 40}))
+    level = _play(
+        _start("sh", 0, *[games.WIND_MAX] * 3), *[(i % 2, {"a": 45, "f": 50}) for i in range(6)]
+    )
+    assert [game.done and game.done.win for game in (end, tie, level)] == [0, None, None]
+    assert tie.done is not None
+    assert level.done is not None
     cases = [
         (_case(_start("om")), False),
         (_case(_start("om"), pick=[3, 3], cur=[4, 4]), False),
@@ -265,6 +278,8 @@ def test_it_keeps_drawing_only_while_something_moves(
         # 끝난 판은 이긴 표지가 반짝이고, 비기거나 움직임 줄임이면 멈춘다
         (_case(end), True),
         (_case(end, calm=True), False),
+        (_case(tie), False),
+        (_case(level), False),
     ]
     found = _run([case for case, _moves in cases])["cases"]
     for i, ((case, moves), got) in enumerate(zip(cases, found, strict=True)):
@@ -314,9 +329,32 @@ def test_the_same_scene_is_not_drawn_again() -> None:
         _case(_start("ho")),
         _case(_start("om")),
     ]
-    sheets = [c["sheet"] for c in _run(seen)["cases"]]
+    drawn = [c["drawn"] for c in _run(seen)["cases"]]
     # 자리 1 에게는 이제 둘 차례라 보이는 것이 다르다(그림은 같아도 새로 그린다)
-    assert sheets == [0, 0, 1, 2, 2, 3, 4, 4, 5, 6]
+    assert drawn == [True, False, True, True, False, True, True, False, True, True]
+
+
+def test_one_board_leaves_nothing_on_the_next(thrown: games.Game) -> None:
+    # 셋은 크기가 같아 한 캔버스를 다시 쓴다 — 앞 판의 점이 남지 않는다
+    hands, marbles, field = _case(_start("rp")), _case(_start("ho")), _case(thrown)
+    order = [hands, marbles, field, hands, field, marbles, hands]
+    found = _run(order)["cases"]
+    inks = [c["ink"] for c in found]
+    assert inks[0] == inks[3] == inks[6]
+    assert inks[1] == inks[5]
+    assert inks[2] == inks[4]
+    for case in (*found[:3], *_run([_case(_start("om"))])["cases"]):
+        assert set(bytes.fromhex(case["dots"])[3::4]) == {255}
+
+
+def test_an_odd_screen_scale_keeps_its_enlarged_sheet() -> None:
+    # 배율 125% · 175% 는 도트 판을 정수 배로 키워 붙인다 — 키운 판도 보이는 것이 바뀔 때만 새로
+    hands, marbles = _case(_start("rp")), _case(_start("ho"))
+    shown = [(hands, 1.25), (hands, 1.25), (hands, 1.75), (marbles, 1.75), (marbles, 1.0)]
+    found = _run([{**case, "dpr": dpr, "dots": False} for case, dpr in shown])["cases"]
+    assert [c["drawn"] for c in found] == [True, False, True, True, False]
+    assert found[2]["ink"] != found[3]["ink"], "앞 놀이의 키운 판이 남았다"
+    assert [c["w"] // (332 // 2) for c in found] == [3, 3, 4, 4, 1]
 
 
 def test_flags_stand_as_far_as_the_shoes_flew(thrown: games.Game) -> None:
