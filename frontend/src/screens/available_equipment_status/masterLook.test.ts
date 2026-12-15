@@ -268,7 +268,9 @@ describe('오른쪽 칸 호기 상세 · 새 호기 카드 — 지금 grid.js .e
     }
     expect(px(rule(base(CUR_GRID_CSS), '.emg-side')['border-radius'])).toBe(px(rule(card, '.eqm-side.eqm-card')['border-radius']))
     expect(rule(base(CUR_CELLS_CSS), '.emg')['font-size']).toBe(rule(card, '.eqm-side.eqm-card')['font-size'])
-    expect(rule(base(CUR_GRID_CSS), '.emg-input')['height']).toBe(rule(card, '.eqm-card .eqm-input')['height'])
+    // 입력 칸 높이만 지금 .emg-input(34px) 대신 단추 높이 단계 보통 이름을 읽는다(UI-CON-07 — 틀 35 · iX 32).
+    expect(rule(base(CUR_GRID_CSS), '.emg-input')['height']).toBe('34px')
+    expect(rule(card, '.eqm-card .eqm-input')['height']).toBe('var(--st-min-element-height)')
     // 두 칸(좁은 창 한 칸 · 넓은 칸 세 칸)은 지금 @media 640 · @container 560 그대로다.
     expect(rule(card, '.eqm-card .eqm-fields')['grid-template-columns']).toBe(rule(base(CUR_GRID_CSS), '.emg-fields')['grid-template-columns'])
     expect(rule(media(CARD_CSS, '(max-width: 640px)'), '.eqm-card .eqm-fields')['grid-template-columns']).toBe('minmax(0, 1fr)')

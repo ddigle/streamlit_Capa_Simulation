@@ -49,7 +49,9 @@ describe('오른쪽 칸 접기 · 펴기 — 지금 splitter.js', () => {
   it('단추 꼴은 지금 .ess-toggle · .ess-rail 값이다', () => {
     const toggle = rule(CUR_CSS, '.ess-toggle')
     const mine = rule(MASTER_CSS, '.eqm-fold')
-    for (const name of ['width', 'height', 'border-radius']) expect([name, mine[name]]).toEqual([name, toggle[name]])
+    // 네모 크기는 작은 단추 높이 이름(틀 28 = 지금 .ess-toggle · iX 24 — 보드 NB-IX-HEIGHT 가).
+    for (const name of ['width', 'height']) expect([name, toggle[name], mine[name]]).toEqual([name, '28px', 'var(--capa-control-h-sm)'])
+    expect(mine['border-radius']).toBe(toggle['border-radius'])
     expect(toggle['font']).toBe('700 16px/1 var(--ess-font)')
     expect(mine['font']).toBe('700 16px/1 var(--capa-font-family)')
     const rail = rule(CUR_CSS, '.ess-rail')

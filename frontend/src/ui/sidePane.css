@@ -77,8 +77,8 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   padding: 0;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: 8px;
@@ -102,7 +102,7 @@
 }
 .capa-side-rail:not(.capa-side-frame .capa-side-rail) {
   width: auto;
-  height: 28px;
+  height: var(--capa-control-h-sm);
   gap: 4px;
   padding: 0 10px;
   color: var(--capa-text);

@@ -14,7 +14,7 @@
 }
 
 /* 종류 단추 = 지금 st.segmented_control(stButtonGroup) — 무리 테두리 없이 단추마다 1px 테두리를 겹쳐(-1px) 잇고, 양 끝 단추만 둥글다.
-   고른 단추는 청록 테두리 · 10% 바탕(위로 올려 옆 단추 테두리를 덮음). 안쪽 0.25rem 1rem 의 sm 글(지금 3.5px 14px), 높이 2rem(28px). */
+   고른 단추는 청록 테두리 · 10% 바탕(위로 올려 옆 단추 테두리를 덮음). 안쪽 좌우 1rem 의 sm 글(지금 14px — 위아래 0), 높이는 작은 단추 높이(틀 2rem · 28px). */
 .capa-segments {
   display: inline-flex;
   flex-wrap: wrap;
@@ -24,13 +24,13 @@
 .capa-segment {
   position: relative;
   margin-left: calc(-1 * var(--capa-bar-outline-width));
-  padding: 0.25rem 1rem;
+  padding: 0 1rem;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: 0;
   background: var(--capa-segment-background);
   color: var(--capa-text);
   font: inherit;
-  height: 2rem;
+  height: var(--capa-control-h-sm);
   font-size: var(--st-font-sizes-sm);
   line-height: 1.6;
   cursor: pointer;
@@ -175,7 +175,7 @@
 .capa-select {
   box-sizing: border-box;
   width: 100%;
-  min-height: 36px;
+  min-height: var(--st-min-element-height);
   padding: 6px 10px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);
@@ -212,7 +212,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  min-height: 36px;
+  min-height: var(--st-min-element-height);
   padding: 4px 8px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);

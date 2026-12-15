@@ -100,7 +100,7 @@
 .adm-select,
 .adm-textarea {
   box-sizing: border-box;
-  min-height: 38px;
+  min-height: var(--st-min-element-height);
   padding: 6px 10px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   border-radius: var(--st-base-radius);
@@ -531,17 +531,18 @@
   bottom: calc(100% + 0.25rem);
 }
 .adm-list-foot-tools .adm-popover > .adm-button {
-  min-height: 28px;
-  padding-top: 2px;
-  padding-bottom: 2px;
+  min-height: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .adm-list-fold {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   margin-left: auto;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   border-radius: var(--st-button-radius);
@@ -746,7 +747,7 @@
 .adm-ops-probe-runner .capa-ops-probe-text {
   flex: 1 1 336px;
   min-width: 0;
-  min-height: 35px;
+  min-height: var(--st-min-element-height);
   box-sizing: border-box;
   padding: 5px 7px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
@@ -803,7 +804,7 @@
 }
 .adm-line-copy-text {
   flex: 1 1 336px;
-  min-height: 35px;
+  min-height: var(--st-min-element-height);
   box-sizing: border-box;
   padding: 5px 7px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);

@@ -66,14 +66,14 @@
 /* ---------------------------------------------------------------- 단추 · 작업 줄 */
 .capa-plan .capa-button,
 .capa-st-dialog .capa-button {
-  min-height: 2.5rem;
+  min-height: var(--st-min-element-height);
   padding: 0.25rem 0.75rem;
   font-weight: 400;
   line-height: 1.6;
 }
 .capa-button-icon {
   justify-content: center;
-  min-width: 2.5rem;
+  min-width: var(--st-min-element-height);
   padding: 0.25rem 0.5rem;
 }
 .capa-button-stretch {
@@ -169,7 +169,7 @@
 .capa-st-input,
 .capa-st-textarea {
   width: 100%;
-  min-height: 2.5rem;
+  min-height: var(--st-min-element-height);
   padding: 0.25rem 0.75rem;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius, 8px);
