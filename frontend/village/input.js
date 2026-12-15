@@ -206,6 +206,7 @@ export function bindInput() {
     const tag = ev.target && ev.target.tagName;
     if (tag === 'BUTTON' && (ev.code === 'Space' || ev.code === 'Enter')) return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (UI.talkKey(ev)) return;
     const k = ev.code;
     if (MOVE[k]) { keys.add(k); ev.preventDefault(); }
     else if (k === 'Space' || k === 'KeyE') { ev.preventDefault(); if (!ev.repeat) actFront(); }

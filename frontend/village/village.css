@@ -76,8 +76,10 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .chips .chip{flex:none;max-width:190px;padding:0 10px;font-size:15px}
 .panel .chips .chip.on{background:var(--acc);box-shadow:inset 0 0 0 2px var(--c-goldEdge)}
 .chips .chip.gone .nm{opacity:.6}
-.side.talking{display:flex;flex-direction:column;overflow:hidden}
-.talk{display:flex;flex-direction:column;min-height:0;flex:0 1 auto;gap:6px}
+/* 줄 목록만 굴린다 — 창이 낮아 줄 자리(60px)가 남지 않으면 쪽 전체를 굴린다 */
+.side.talking{display:flex;flex-direction:column}
+.talkhead{flex:none}
+.talk{display:flex;flex-direction:column;min-height:136px;flex:0 1 auto;gap:6px}
 .talk .lines{flex:1 1 220px;min-height:60px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:10px;background:var(--c-slot);box-shadow:inset 0 0 0 2px var(--c-slotEdge)}
 .talk .lines p{margin:0;max-width:88%;align-self:flex-start;padding:4px 10px;border-radius:8px;background:var(--paper);overflow-wrap:anywhere}
 .talk .lines p.mine{align-self:flex-end;background:var(--c-slotOn)}

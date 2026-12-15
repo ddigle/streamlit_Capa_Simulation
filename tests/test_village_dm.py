@@ -100,28 +100,39 @@ run(async () => {
     D.readTalk(e, 0); out.empty = e.talks.map((t) => [t.by, e.open]);
   }
 
-  // 떠난 상대 — 15초 안 같은 아이디면 새 사람 열쇠로 잇고, 10분 뒤 걷는다
+  // 떠난 상대 — 서버가 다시 떠 열쇠가 모두 바뀌었을 때만 15초 안 같은 아이디로 잇고, 10분 뒤 걷는다
   {
     const seen = (people, at, b) => {
       D.seeTalks(b, people, at); const t = b.talks[0];
       return t ? [t.by, t.name, t.gone] : null;
     };
     const make = () => {
-      const b = D.newBook(); D.addHeard(b, 'old', '감자', 'm', 0, true); return b;
+      const b = Object.assign(D.newBook(), { hub: 'me-1' });
+      D.addHeard(b, 'old', '감자', 'm', 0, true); return b;
     };
+    const again = (b, cut) => Object.assign(b, { hub: 'me-2', cut });
     const b = make(), late = make(), other = make(), here = { by: 'old', name: '감자' };
+    const next = { by: 'new', name: '감자' };
     out.gone = {
       stays: seen([here], 10, b), renamed: seen([{ by: 'old', name: '왕감자' }], 20, b),
       left: seen([], 100, b), held: seen([], 200, b),
-      back: seen([{ by: 'new', name: '왕감자' }], 15100, b),
-      late: [seen([], 100, late), seen([{ by: 'new', name: '감자' }], 15101, late)],
-      other: [seen([], 100, other), seen([{ by: 'new', name: '옥수수' }], 200, other)],
+      back: seen([{ by: 'new', name: '왕감자' }], 15100, again(b, 150)),
+      late: [seen([], 100, late), seen([next], 15101, again(late, 120))],
+      other: [seen([], 100, other), seen([{ by: 'new', name: '옥수수' }], 200, again(other, 120))],
     };
+    // 같은 서버에서 아이디를 이어 가진 남 — 보는 앞이든, 다른 화면에 다녀온 첫 묶음이든 잇지 않는다
+    const same = make(), tab = Object.assign(make(), { cut: 50 });
+    out.stranger = [
+      seen([], 100, same), seen([next], 110, same),
+      seen([next], 3600000, tab), seen([here], 3600010, tab),
+    ];
+    // 서버도 다시 떴지만 끊긴 지 15초를 넘겼으면 그 아이디의 임자를 모른다
+    out.cut = [[15050, 50], [15051, 50]].map(([at, cut]) => seen([next], at, again(make(), cut)));
     out.keep = [600100, 600101].flatMap((at) => [D.dropGone(late, at), late.talks.length]);
     const open = make(); D.readTalk(open, open.talks[0].id); D.seeTalks(open, [], 0);
     out.keep_open = [D.dropGone(open, 9e9), open.talks.length];
     // 이미 새 열쇠로 온 대화가 있으면 두 대화를 한 사람에게 묶지 않는다
-    const two = make(); D.addHeard(two, 'new', '감자', 'm2', 5, true);
+    const two = again(make(), null); D.addHeard(two, 'new', '감자', 'm2', 5, true);
     D.seeTalks(two, [{ by: 'new', name: '감자' }], 10);
     out.twice = two.talks.map((t) => [t.by, t.gone]);
   }
@@ -140,6 +151,33 @@ run(async () => {
       follow(['당근', 'Corn'], [{ by: '1', name: '당근' }]),
     ];
     D.forgetFreed(known, ['당근']); out.freed = keep();
+    // 내가 없는 사이 막은 사람(1)이 놓은 아이디를 남(4)이 가졌다 — 남은 막지 않고 1 을 따라간다
+    const held = new Map([['1', '감자']]);
+    const meet = (list, people) => [D.followBlocked(list, held, people), [...held.entries()]];
+    out.released = [
+      D.isShut(['감자'], held, '4', '감자'), D.isShut(['감자'], new Map(), '4', '감자'),
+      meet(['감자'], [{ by: '4', name: '감자' }]),
+      meet(['감자'], [{ by: '1', name: '당근' }, { by: '4', name: '감자' }]),
+    ];
+    // 둘을 같은 아이디로 막았으면 하나가 바꿔도 남은 이의 줄은 남는다
+    held.set('1', '감자'); held.set('4', '감자');
+    out.released.push(meet(['감자'], [{ by: '1', name: '당근' }]));
+    // 저장 왕복 — 내 열쇠가 그때와 다르면(서버 다시 뜸) 버린다
+    const raw = D.writeKnown(held, 'me-1');
+    const read = (from, me, list) => [...D.readKnown(from, me, list)];
+    out.stored = {
+      raw, same: read(raw, 'me-1', ['감자', '당근']), freed: read(raw, 'me-1', ['당근']),
+      other: read(raw, 'me-2', ['감자', '당근']),
+      junk: input.known.map((x) => read(x, 'me-1', ['감자'])),
+      empty: D.writeKnown(new Map(), 'me-1'),
+    };
+  }
+
+  // 막으면 그 사람의 안 읽은 수만 걷는다
+  {
+    const b = D.newBook();
+    for (const by of ['a', 'b']) D.addHeard(b, by, by, 'm', 0, true);
+    D.dropUnread(b, (by) => by === 'a'); out.unread = [D.unreadOf(b), D.talkBy(b, 'a').unread];
   }
 
   // 허브 맞춤 줄
@@ -178,15 +216,17 @@ _WIRE = (
     _PRELUDE
     + r"""
 run(async () => {
+  let ahead = 0; const real = performance.now.bind(performance);
+  performance.now = () => real() + ahead;
   const { ART, S, SC, NET, UI, holdStage } = await import(input.urls.state);
   const Scenes = await import(input.urls.scenes);
   const Net = await import(input.urls.net);
   const Dm = await import(input.urls.dm);
-  const quiet = ['sit', 'net', 'people', 'where', 'sys', 'hush', 'deco', 'hud', 'hotbar', 'toast'];
+  const quiet = 'sit net people peopleTick where sys hush deco hud hotbar toast'.split(' ');
   for (const k of quiet) UI[k] = () => {};
   let logged = []; UI.log = (name, m) => logged.push(name + ': ' + m);
   ART.tree = [null, null, null]; SC.v = Scenes.buildVillage(); S.scene = SC.v; S.sceneKey = 'v';
-  const start = ({ features, old, save }) => {
+  const start = ({ features, old, save, by }) => {
     const B = { sent: [], prefs: [], order: [], i: 0, code: null };
     Object.assign(S, { save: { look: '00000', ...save }, dirty: false });
     for (const f of NET.unsub.splice(0)) f();
@@ -199,7 +239,7 @@ run(async () => {
       send: (k, to, b) => { B.sent.push([k, to, b]); B.i += 1; return B.i; },
       onMessage: (f) => { B.mail = f; }, prefs: (p) => { B.prefs.push(p); B.order.push('prefs'); },
     });
-    const me = { peer: 'p-me', by: 'by-me', name: '나', sid: 1 };
+    const me = B.me = { peer: 'p-me', by: by || 'by-me', name: '나', sid: 1 };
     const bridge = { me: () => me, room, onHidden: () => {} };
     if (!old) bridge.features = () => ({ delta: true, play: false, build: null, ...features });
     holdStage(null, null, null, null, bridge); Net.netInit();
@@ -212,6 +252,14 @@ run(async () => {
   const join = (B, ...list) => B.peers({ joined: list, updated: [], left: [] });
   const leave = (B, ...list) => B.peers({ joined: [], updated: [], left: list });
   const take = (B) => B.sent.splice(0);
+  // 받음 확인을 주며 더 나갈 말이 없을 때까지 — 나간 묶음마다 하나. 설정 통은 앞서 채워 둔다
+  const flow = (B, go) => {
+    ahead += 20000; if (go) go(); const all = [];
+    for (let sent; (sent = take(B)).length;) {
+      all.push(sent); B.mail(sent.map((_, k) => ({ k: 'ack', i: B.i - k, ok: true })));
+    }
+    return all;
+  };
   const out = {}, dm = { dm: true };
 
   // 처음 이어짐 — 게임이 서기 전에 들어간 세션이라 다 보낸다. 다시 이어지면 들어가기(prefs)가
@@ -223,15 +271,41 @@ run(async () => {
     B.conn(false); B.conn(true); out.again = take(B);
     // 막은 사람의 공개 말은 처음 보는 사람 열쇠로 와도(서버 다시 뜸) 거른다
     logged = []; join(B, peer('by-1', '감자', '막힌 말'), peer('by-2', '옥수수', '들리는 말'));
-    leave(B, peer('by-1', '감자')); join(B, peer('by-9', '감자', '또 막힌 말'));
-    out.logged = logged;
+    B.conn(false); B.me.by = 'by-me-2';
+    leave(B, peer('by-1', '감자')); join(B, peer('by-9', '감자', '또 막힌 말')); B.conn(true);
+    out.logged = logged; out.restarted = [take(B), S.save.blkBy];
     // 이름을 바꾸면 저장 · prefs · 허브가 새 이름으로 — 옛 이름을 푸는 말은 없다
     S.dirty = false; join(B, peer('by-9', '왕감자', '바꾼 뒤 말'));
-    out.renamed = { blk: S.save.blk, dirty: S.dirty, sent: take(B), logged: logged.length };
+    out.renamed = { blk: S.save.blk, dirty: S.dirty, sent: flow(B), logged: logged.length };
     out.renamed.prefs = B.prefs.at(-1).blk;
     // 다른 창이 푼 것 · 받기로 바꾼 것을 불러오면 허브에도 푼다
-    S.save = { look: '00000', blk: ['왕감자'], off: {} }; Dm.dmSaved(); out.loaded = take(B);
+    S.save = { look: '00000', blk: ['왕감자'], off: {} };
+    out.loaded = flow(B, () => Dm.dmSaved());
     logged = []; join(B, peer('by-9', '왕감자', '여전히')); out.still = logged;
+    flow(B, () => Dm.unblock('왕감자'));
+  }
+  // 막은 사람(by-1)이 내가 없는 사이 놓은 아이디를 남(by-4)이 가졌다 — 다시 열면 남의 말은 들리고,
+  // 그 남을 골라 막으면 이미 목록에 있는 아이디여도 그 사람의 열쇠로 막는다. 풀면 둘 다 푼다
+  {
+    const save = { blk: ['감자'], off: {}, blkBy: { me: 'by-me-3', of: [['by-1', '감자']] } };
+    const B = start({ features: dm, save, by: 'by-me-3' });
+    out.opened = flow(B, () => B.conn(true));
+    logged = []; join(B, peer('by-4', '감자', '남의 말')); out.next = [logged, flow(B)];
+    out.both = [flow(B, () => Dm.block('by-4', '감자')), S.save.blk, S.save.blkBy.of];
+    logged = []; join(B, peer('by-4', '감자', '막힌 남의 말')); out.both.push(logged);
+    out.freed = [flow(B, () => Dm.unblock('감자')), S.save.blk, 'blkBy' in S.save];
+    // 끊긴 사이 막고 풀고 다른 이를 막음 — 푼 막기는 나가지 않고, 나머지는 넣은 차례로 나간다
+    B.conn(false); Dm.block('by-4', '감자'); Dm.unblock('감자'); Dm.block('by-1', '감자');
+    out.turn = flow(B, () => B.conn(true));
+    // 다른 창이 쓴 저장의 열쇠를 이어받는다 — 이어지지 않은 창은 열쇠를 쓰지 않는다(옛 열쇠를 쥔 채
+    // 멈춘 창과 저장을 주고받지 않게)
+    const other = (me) => ({ look: '00000', off: {}, blk: ['감자', '무'],
+      blkBy: { me, of: [['by-7', '무']] } });
+    S.save = other('by-me-3'); flow(B, () => Dm.dmSaved());
+    logged = []; join(B, peer('by-8', '무', '무의 새 임자'));
+    out.window = [logged, S.save.blkBy.of];
+    B.conn(false); S.save = other('by-me-9'); S.dirty = false; Dm.dmSaved();
+    out.window.push([S.dirty, S.save.blkBy.me]);
   }
   // 1:1 을 모르는 허브 · 옛 바깥 틀 — 보내지 않고, 막은 사람의 공개 말은 그대로 거른다
   for (const [why, how] of [['off', { features: { dm: false } }], ['old', { old: true }]]) {
@@ -273,6 +347,15 @@ FIX: list[tuple[Any, list[str]]] = [
 ]
 
 
+# 저장한 사람 열쇠 칸에 올 수 있는 꼴 밖의 값
+JUNK_KNOWN: list[Any] = [
+    None,
+    "글",
+    {"me": "me-1"},
+    {"me": "me-1", "of": [["x"], [1, "감자"], ["x", "무"], ["", "감자"], ["x" * 65, "감자"], 3]},
+]
+
+
 @pytest.fixture(scope="module")
 def rules() -> dict[str, Any]:
     return _run(
@@ -281,6 +364,7 @@ def rules() -> dict[str, Any]:
         {"rules": "rules/dm.js"},
         codes=CODES,
         fix=[raw for raw, _ in FIX],
+        known=JUNK_KNOWN,
     )
 
 
@@ -343,8 +427,8 @@ def test_eight_talks_keep_the_open_one(rules: dict[str, Any]) -> None:
     assert rules["empty"] == [["y", 0]]
 
 
-def test_a_person_who_left_is_read_only_until_the_same_name_is_back(rules: dict[str, Any]) -> None:
-    """[사람 열쇠, 아이디, 떠난 때]."""
+def test_a_person_who_left_is_read_only_until_back_after_a_restart(rules: dict[str, Any]) -> None:
+    """[사람 열쇠, 아이디, 떠난 때] — 서버가 다시 떠 열쇠가 바뀐 사람만 아이디로 잇는다."""
     assert rules["gone"] == {
         "stays": ["old", "감자", None],
         "renamed": ["old", "왕감자", None],
@@ -357,6 +441,46 @@ def test_a_person_who_left_is_read_only_until_the_same_name_is_back(rules: dict[
     assert rules["keep"] == [False, 1, True, 0]
     assert rules["keep_open"] == [False, 1]
     assert rules["twice"] == [["old", 10], ["new", None]]
+
+
+def test_the_next_owner_of_a_name_never_gets_the_talk(rules: dict[str, Any]) -> None:
+    """서버가 그대로면 열쇠가 다른 사람은 늘 남이다 — 떠난 때는 화면이 알아챈 때가 아니라 끊긴
+    때이고, 그 사람이 다시 오면 열쇠로 이어진다."""
+    assert rules["stranger"] == [
+        ["old", "감자", 100],
+        ["old", "감자", 100],
+        ["old", "감자", 50],
+        ["old", "감자", None],
+    ]
+    assert rules["cut"] == [["new", "감자", None], ["old", "감자", 50]]
+
+
+def test_the_name_a_blocked_person_left_does_not_block_its_next_owner(
+    rules: dict[str, Any],
+) -> None:
+    assert rules["released"] == [
+        False,
+        True,
+        [None, [["1", "감자"]]],
+        [["당근"], [["1", "당근"]]],
+        [["감자", "당근"], [["1", "당근"], ["4", "감자"]]],
+    ]
+
+
+def test_the_keys_of_blocked_people_are_kept_for_the_same_hub_only(rules: dict[str, Any]) -> None:
+    both = [["1", "당근"], ["4", "감자"]]
+    assert rules["stored"] == {
+        "raw": {"me": "me-1", "of": both},
+        "same": both,
+        "freed": both[:1],
+        "other": [],
+        "junk": [[]] * len(JUNK_KNOWN),
+        "empty": None,
+    }
+
+
+def test_blocking_clears_the_unread_count_of_that_person_only(rules: dict[str, Any]) -> None:
+    assert rules["unread"] == [1, 0]
 
 
 def test_the_stored_block_list_is_checked_name_by_name(rules: dict[str, Any]) -> None:
@@ -408,8 +532,9 @@ def test_the_first_link_tells_the_hub_everything_once(wire: dict[str, Any]) -> N
 
 
 def test_a_blocked_person_is_not_heard_in_public(wire: dict[str, Any]) -> None:
-    assert wire["logged"][:1] == ["옥수수: 들리는 말"]
-    assert len(wire["logged"]) == 1
+    """서버가 다시 떠(내 열쇠도 바뀜) 처음 보는 열쇠로 와도 거르고, 그 열쇠를 새로 기억한다."""
+    assert wire["logged"] == ["옥수수: 들리는 말"]
+    assert wire["restarted"] == [[], {"me": "by-me-2", "of": [["by-9", "감자"]]}]
 
 
 def test_a_renamed_blocked_person_stays_blocked(wire: dict[str, Any]) -> None:
@@ -418,16 +543,40 @@ def test_a_renamed_blocked_person_stays_blocked(wire: dict[str, Any]) -> None:
     got = wire["renamed"]
     assert got["blk"] == ["왕감자", "무"] == got["prefs"]
     assert got["dirty"] is True
-    assert got["sent"] == [["blk", None, {"n": "왕감자", "on": True}]]
+    assert got["sent"] == [[["blk", "by-9", {"n": "왕감자", "on": True}]]]
     assert got["logged"] == 1
 
 
 def test_a_save_from_another_window_is_told_to_the_hub(wire: dict[str, Any]) -> None:
-    assert wire["loaded"] == [
-        ["set", None, {"dm": False, "play": False}],
+    [sent] = wire["loaded"]
+    assert sorted(sent) == [
         ["blk", None, {"n": "무", "on": False}],
+        ["set", None, {"dm": False, "play": False}],
     ]
     assert wire["still"] == []
+
+
+def test_the_next_owner_of_a_blocked_name_is_heard_until_chosen(wire: dict[str, Any]) -> None:
+    """막은 사람이 놓은 아이디 — 저장한 열쇠로 그 사람만 막고, 새 임자를 골라 막으면 허브에도 그
+    사람의 열쇠로 말한다. 목록에는 한 줄이라 풀면 둘 다 푼다."""
+    held = [["by-1", "감자"], ["by-4", "감자"]]
+    on, off = {"n": "감자", "on": True}, {"n": "감자", "on": False}
+    assert wire["opened"] == [[["blk", "by-1", on]]]
+    assert wire["next"] == [["감자: 남의 말"], []]
+    assert wire["both"] == [[[["blk", "by-4", on]]], ["감자"], held, []]
+    freed = [[["blk", "by-1", off]], [["blk", "by-4", off]]]
+    assert wire["freed"] == [freed, [], False], "같은 아이디의 말은 앞의 답을 받고 하나씩"
+
+
+def test_another_window_hands_over_the_keys_of_blocked_people(wire: dict[str, Any]) -> None:
+    held = [["by-1", "감자"], ["by-7", "무"]]
+    assert wire["window"] == [["무: 무의 새 임자"], held, [False, "by-me-9"]]
+
+
+def test_block_and_free_of_one_name_go_out_in_order(wire: dict[str, Any]) -> None:
+    """풀기가 뒤에 넣은 막기보다 늦게 닿으면 허브가 그 아이디로 쥔 새 막기까지 푼다."""
+    on, off = {"n": "감자", "on": True}, {"n": "감자", "on": False}
+    assert wire["turn"] == [[["blk", "by-4", off]], [["blk", "by-1", on]]]
 
 
 @pytest.mark.parametrize("why", ["off", "old"])

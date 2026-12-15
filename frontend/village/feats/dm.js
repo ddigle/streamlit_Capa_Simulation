@@ -5,11 +5,11 @@ import { markDirty } from '../draw.js';
 import { nameOf } from '../net.js';
 import { el, btn, showSide } from '../ui.js';
 import { cleanText } from '../rules/text.js';
-import { MARK_MS, BLOCK_MAX, newBook, talkOf, talkWith, readTalk, unreadOf, addSent, addHeard, ackLine, waitLines, lineNote, seeTalks, dropGone, foldName, holdsName, followBlocked, forgetFreed, newDesk, putJob, nextJob, sentJob, ackJob, againJobs } from '../rules/dm.js';
+import { MARK_MS, BLOCK_MAX, newBook, talkOf, talkWith, readTalk, unreadOf, addSent, addHeard, ackLine, waitLines, lineNote, seeTalks, dropGone, dropUnread, foldName, holdsName, tiedTo, isShut, readKnown, writeKnown, followBlocked, forgetFreed, newDesk, putJob, dropBlocks, nextJob, sentJob, ackJob, againJobs } from '../rules/dm.js';
 
 // 글 · 대화는 이 물건에만 있다 — 저장하지 않고 콘솔에도 적지 않는다(화면을 닫으면 사라진다). known: 막은 사람 열쇠(by) → 목록에 적힌 아이디 ·
-// told: 이 허브에 맞춘 막은 목록 · 받지 않기 · ui: 화면이 서면 쥐는 자리(없으면 아무것도 그리지 않는다)
-const DM = { book: newBook(), desk: newDesk(), known: new Map(), told: { blk: [], off: null }, ui: null, shown: 0 };
+// told: 이 허브에 맞춘 막은 목록 · 받지 않기 · ui: 화면이 서면 쥐는 자리(없으면 아무것도 그리지 않는다) · eat: 대화 쪽이 저절로 사라진 뒤 첫 Enter 를 먹을 차례인가
+const DM = { book: newBook(), desk: newDesk(), known: new Map(), told: { blk: [], off: null }, ui: null, shown: 0, eat: false };
 const OFFLINE = '연결이 끊겨 말을 보내지 못했어요 — 다시 이어지면 말해요';
 const now = () => performance.now();
 const blocked = () => (S.save && S.save.blk) || [];
@@ -22,39 +22,63 @@ export const dmOn = () => !!NET.feat && NET.feat.dm && can('send') && can('onMes
 // 그 사람 화면이 1:1 을 아는가 — 허브가 찍은 이름표(cp)
 export const hearsDm = (e) => e.cp.includes('dm');
 export const isBlocked = (e) => DM.known.has(e.by);
+const shutOf = (by, name) => isShut(blocked(), DM.known, by, name);
+// 지금 서버를 내 사람 열쇠로 가른다(통로는 사람들을 알리기 앞에 나를 세운다). 바뀌었으면 쥐고 있던 남의 열쇠는 모두 옛것이라 저장이 이 서버에서 쓴 것만 읽는다
+function atHub() {
+  const me = BRIDGE && bridgeCall(() => BRIDGE.me(), null), by = me && typeof me.by === 'string' ? me.by : ''; if (!by || by === DM.book.hub || !S.save) return;
+  DM.book.hub = by; DM.known = readKnown(S.save.blkBy, by, blocked());
+}
+// 막은 사람들의 열쇠를 저장에 남긴다 — 달라졌을 때만, 이어져 있는 창만(옛 서버의 열쇠를 쥔 채 멈춘 다른 창과 저장을 주고받으며 다시 쓰지 않게)
+function keepKnown() {
+  if (!NET.connected || !DM.book.hub || !S.save || (!DM.known.size && !S.save.blkBy)) return;
+  const next = writeKnown(DM.known, DM.book.hub); if (JSON.stringify(next) === JSON.stringify(S.save.blkBy || null)) return;
+  if (next) S.save.blkBy = next; else delete S.save.blkBy; markDirty();
+}
 
 // ---- 허브에 맞추기 -------------------------------------------------------------
 // 저장한 막은 목록 · 받지 않기를 다음 들어가기(join)에 실을 값으로 건네고, 이어져 있으면 지금 허브에 아직 맞추지 않은 만큼만 보낸다. 허브는 join 의 막은
 // 목록을 더하기만 하므로 푼 것은 받음 확인을 받을 때까지 따로 보낸다. 게임이 서기 전에 바깥 틀이 먼저 들어가 있어 처음 이어졌을 때는 모두 보낸다
 export function fitHub(first) {
-  const blk = blocked(), off = refusal(), was = DM.told;
+  atHub(); const blk = blocked(), off = refusal(), was = DM.told;
   if (can('prefs')) bridgeCall(() => BRIDGE.room.prefs({ blk, off }));
   if (!NET.connected || !dmOn()) return;
-  const put = (key, k, body) => putJob(DM.desk, key, k, null, body, first), about = (n, on) => put('blk:' + foldName(n), 'blk', { n, on });
-  if (!was.off || was.off.dm !== off.dm || was.off.play !== off.play) put('set', 'set', off);
-  for (const n of was.blk) if (!holdsName(blk, n)) about(n, false);
-  for (const n of blk) if (!holdsName(was.blk, n)) about(n, true);
+  if (!was.off || was.off.dm !== off.dm || was.off.play !== off.play) putJob(DM.desk, 'set', 'set', null, off, first);
+  for (const n of was.blk) if (!holdsName(blk, n)) tell(n, false, first);
+  for (const n of blk) if (!holdsName(was.blk, n)) tell(n, true, first);
   DM.told = { blk, off }; pump();
 }
+// 아이디 하나를 막는다 · 푼다는 말 — 그 아이디로 막은 사람을 알면 사람마다 열쇠(to)를 함께 싣는다. 아이디만 보내면 허브는 그 아이디를 놓은 옛 임자로 읽을 수 있다
+function tell(n, on, first) {
+  const who = tiedTo(DM.known, n); if (!on) dropBlocks(DM.desk, n);
+  for (const by of who.length ? who : [null]) putJob(DM.desk, 'blk:' + (by || foldName(n)), 'blk', by, { n, on }, first);
+}
+// 목록에서 빠진 아이디를 잊는다 — 열쇠를 잊기 앞에 허브에 풀 말을 넣는다
+function letGo(names, first) { for (const n of names) tell(n, false, first); DM.told.blk = DM.told.blk.filter((n) => holdsName(blocked(), n)); forgetFreed(DM.known, blocked()); keepKnown(); }
 function pump() {
   if (!NET.connected || !dmOn()) return;
   for (let job; (job = nextJob(DM.desk, now())); ) { const i = post(job.k, job.to, job.b); if (i === null) return; sentJob(DM.desk, job, i, now()); }
 }
 // 이어질 때마다(기능 이름표를 읽은 뒤) — 답을 못 받은 설정 말은 새로 보낸다
-export function dmLinked() { againJobs(DM.desk); fitHub(); paint(); }
+export function dmLinked() { againJobs(DM.desk); fitHub(); keepKnown(); dmPeople(); DM.book.cut = null; paint(); }
+// 연결이 끊긴 때 — 다시 이어졌을 때 없는 사람은 이때 떠난 것으로 친다
+export function dmCut() { if (DM.book.cut === null) DM.book.cut = now(); }
 // 다른 창이 쓴 저장을 불러온 뒤 — 그 창에서 막고 푼 것을 이 화면 · 허브에 맞춘다
-export function dmSaved() { forgetFreed(DM.known, blocked()); knowPeople([...NET.peers.values()]); for (const e of NET.peers.values()) if (isBlocked(e)) hush(e.by, e.name); fitHub(); paint(); }
+export function dmSaved() {
+  atHub(); for (const [by, n] of readKnown(S.save.blkBy, DM.book.hub, blocked())) DM.known.set(by, n);
+  letGo(DM.told.blk.filter((n) => !holdsName(blocked(), n)));
+  knowPeople([...NET.peers.values()]); for (const e of NET.peers.values()) if (isBlocked(e)) hush(e.by, e.name); fitHub(); paint();
+}
 // 온 사람들을 막은 목록에 맞춘다 — 그들의 말을 읽기 전에 부른다
 export function knowPeople(list) {
-  const people = list.filter((p) => p && typeof p.by === 'string' && p.by).map((p) => ({ by: p.by, name: cleanText(p.name, NAME_MAX).trim() }));
-  const next = followBlocked(blocked(), DM.known, people); if (!next) return;
+  atHub(); const people = list.filter((p) => p && typeof p.by === 'string' && p.by).map((p) => ({ by: p.by, name: cleanText(p.name, NAME_MAX).trim() }));
+  const next = followBlocked(blocked(), DM.known, people); keepKnown(); if (!next) return;
   S.save.blk = next; markDirty();
   // 바뀐 아이디로만 다시 맞춘다 — 옛 아이디를 푸는 말은 허브가 쥔 그 사람까지 풀고, 아직 못 보낸 옛 아이디 막기는 그 아이디를 새로 가질 남을 막는다
   DM.told.blk = DM.told.blk.filter((n) => holdsName(next, n)); DM.desk.jobs = DM.desk.jobs.filter((j) => j.k !== 'blk' || !j.b.on || holdsName(next, j.b.n));
   fitHub();
 }
 // 사람들이 바뀐 뒤 — 대화 상대의 아이디 · 떠남을 맞춘다(그리기는 느린 박자에)
-export function dmPeople() { seeTalks(DM.book, [...NET.peers.values()].filter((e) => e.by).map((e) => ({ by: e.by, name: e.name })), now()); }
+export function dmPeople() { atHub(); seeTalks(DM.book, [...NET.peers.values()].filter((e) => e.by).map((e) => ({ by: e.by, name: e.name })), now()); }
 
 // ---- 온 말 · 받음 확인 ------------------------------------------------------------
 export function onMail(items) {
@@ -71,7 +95,7 @@ export function onMail(items) {
 function heard(it) {
   const from = it.from && typeof it.from === 'object' ? it.from : {}, name = cleanText(from.name, NAME_MAX).trim(), m = cleanText(it.m, SAY_MAX).trim();
   if (typeof from.by !== 'string' || !from.by || !name || !m || from.by === S.sid || refusal().dm) return;
-  if (DM.known.has(from.by) || holdsName(blocked(), name)) return;
+  if (shutOf(from.by, name)) return;
   const got = addHeard(DM.book, from.by, name, m, now(), !S.hidden), live = '1:1 ' + name + ': ' + m;
   if (DM.book.open === got.talk.id && !S.hidden) { $('#sayLive').textContent = live; return; }
   const e = peerBy(from.by); if (e) e.mail = now() + MARK_MS;
@@ -80,21 +104,23 @@ function heard(it) {
 }
 
 // ---- 막기 · 풀기 · 받지 않기 ---------------------------------------------------------
-// 이미 뜬 그 사람의 말풍선 · 대화 줄 · 게시판 줄을 걷는다
+// 이미 뜬 그 사람의 말풍선 · 대화 줄 · 게시판 줄과 안 읽은 수를 걷는다
 function hush(by, name) {
   const e = peerBy(by); if (e) { e.bubble = null; e.mail = 0; }
   const his = (b, n) => b === by || (!!n && foldName(n) === foldName(name));
-  S.talk = S.talk.filter((x) => !his(x.by, x.name)); UI.hush(his);
+  S.talk = S.talk.filter((x) => !his(x.by, x.name)); UI.hush(his); dropUnread(DM.book, shutOf);
 }
 function peopleChanged() { S.peopleDirty = true; UI.peopleTick(); paint(); }
 export function block(by, name) {
   const list = blocked();
   if (!holdsName(list, name)) { if (list.length >= BLOCK_MAX) { UI.toast('막은 사람이 ' + BLOCK_MAX + '명이에요 — 「사람들」 판에서 먼저 풀어 주세요'); return; } S.save.blk = [...list, name]; markDirty(); }
-  DM.known.set(by, name); hush(by, name); fitHub(true); peopleChanged(); UI.toast(name + ' 님을 막았어요');
+  DM.known.set(by, name); keepKnown(); hush(by, name);
+  // 그 아이디가 이미 목록에 있으면(다른 사람으로) 맞출 것이 없어 보이므로 이 사람을 막는 말을 직접 넣는다
+  putJob(DM.desk, 'blk:' + by, 'blk', by, { n: name, on: true }, true); DM.told.blk = [...DM.told.blk.filter((n) => foldName(n) !== foldName(name)), name]; fitHub(true); peopleChanged(); UI.toast(name + ' 님을 막았어요');
 }
 export function unblock(name) {
   S.save.blk = blocked().filter((n) => foldName(n) !== foldName(name)); markDirty();
-  forgetFreed(DM.known, S.save.blk); fitHub(true); peopleChanged(); UI.toast(name + ' 님을 풀었어요');
+  letGo([name], true); fitHub(true); peopleChanged(); UI.toast(name + ' 님을 풀었어요');
 }
 function toggleTake() { S.save.off = Object.assign({}, S.save.off, { dm: !refusal().dm }); markDirty(); fitHub(true); paint(); }
 
@@ -112,7 +138,9 @@ export function talkTo(e) {
   if (!hearsDm(e)) return;
   openTalk(talkWith(DM.book, e.by, nameOf(e), now()).id);
 }
-function openTalk(id) { UI.cardClose(); readTalk(DM.book, id); DM.shown = 0; showSide(true); paint(); DM.ui.inp.focus({ preventScroll: true }); }
+function openTalk(id) { DM.eat = false; UI.cardClose(); readTalk(DM.book, id); DM.shown = 0; showSide(true); paint(); toInput(); }
+// 입력 칸으로 — 창이 낮아 쪽 전체가 구르면 칸이 있는 맨 아래를 보인다
+function toInput() { const u = DM.ui; u.side.scrollTop = u.side.scrollHeight; u.inp.focus({ preventScroll: true }); }
 // 사람들 쪽으로 돌아가면 초점은 그 사람 줄의 「고르기」(없으면 맨 위 단추)로
 function backToPeople() {
   const t = talkOf(DM.book, DM.book.open), e = t && peerBy(t.by); readTalk(DM.book, 0); paint();
@@ -120,16 +148,17 @@ function backToPeople() {
 }
 // 판을 닫으면 보던 대화도 닫는다 — 다시 열면 사람들 쪽이다
 export function dmAway() { readTalk(DM.book, 0); paint(); }
+const shutName = (t) => DM.known.get(t.by) || t.name;
 // 지금 이 대화에 보낼 수 없는 까닭(보낼 수 있으면 빈 글)
 function stopWhy(t) {
-  if (holdsName(blocked(), t.name)) return '막은 사람이에요';
+  if (shutOf(t.by, t.name)) return '막은 사람이에요';
   const e = peerBy(t.by); if (!e || t.gone !== null) return '마을에 없어요';
   return hearsDm(e) ? '' : '상대 화면이 옛 판이에요';
 }
 function sendLine() {
   const t = talkOf(DM.book, DM.book.open), inp = DM.ui.inp; if (!t || !dmOn()) return;
   const m = cleanText(inp.value, SAY_MAX).trim(); if (!m) { inp.value = t.draft = ''; return; }
-  if (holdsName(blocked(), t.name)) { askFree(t.name, () => openTalk(t.id)); return; }
+  if (shutOf(t.by, t.name)) { askFree(shutName(t), () => openTalk(t.id)); return; }
   const why = stopWhy(t); if (why) { UI.toast(why); return; }
   // 보내지 못한 글은 칸에 둔다
   const i = NET.connected ? post('dm', t.by, { m }) : null; if (i === null) { UI.toast(OFFLINE); return; }
@@ -176,27 +205,38 @@ export function paint() {
   const on = dmOn(), t = on ? talkOf(DM.book, DM.book.open) : null, n = on ? unreadOf(DM.book) : 0;
   setText(u.num, String(n)); setHidden(u.badge, !n);
   if (u.side.hidden) return;
-  // 1:1 이 꺼졌거나(되돌린 허브) 대화가 걷혀 대화 쪽이 사라지면 그 안의 초점은 캔버스로
+  // 1:1 이 꺼졌거나(되돌린 허브) 대화가 걷혀 대화 쪽이 사라지면 그 안의 초점은 캔버스로 — 쓰던 이가 마저 누른 Enter 가 공개 말 칸을 열지 않게 한 번 먹는다
   const lost = !t && (u.pane.contains(document.activeElement) || u.head.contains(document.activeElement));
   setHidden(u.top, !on || !!t); setHidden(u.head, !t); setHidden(u.pane, !t); setHidden(u.people, !!t); u.side.classList.toggle('talking', !!t);
   setText(u.take, '1:1 받기: ' + (refusal().dm ? '끔' : '켬'));
   paintChips(u, t, on); paintBlocked(u, on);
-  if (!t) { if (lost) cv.focus({ preventScroll: true }); return; }
-  const why = stopWhy(t), shut = holdsName(blocked(), t.name);
+  if (!t) { if (lost) { DM.eat = true; cv.focus({ preventScroll: true }); } return; }
+  const why = stopWhy(t), shut = shutOf(t.by, t.name);
   setText(u.name, t.name); setText(u.shut, shut ? '풀기' : '막기'); setText(u.to, why ? t.name + ' · ' + why : t.name + '에게');
   u.inp.readOnly = !!why && !shut; paintLines(u, t);
+  // 낮은 창에서 칩 · 줄이 늘어 쪽이 길어지면 쓰던 칸이 밀려나지 않게 맨 아래를 지킨다
+  const tall = u.side.scrollHeight; if (u.tall !== tall) { u.tall = tall; if (document.activeElement === u.inp) u.side.scrollTop = tall; }
 }
 // 느린 박자(0.5초) — 6초 무답 · 떠난 대화 걷기 · 쉬던 설정 말, 다시 보이면 펼친 대화를 읽은 것으로
 export function dmTick() {
   if (waitLines(DM.book, now())) $('#sayLive').textContent = '1:1 ' + lineNote({ st: 'dunno' });
   dropGone(DM.book, now()); if (DM.book.open) readTalk(DM.book, DM.book.open); pump(); paint();
 }
+// 글 칸 밖에서 누른 글쇠를 대화 쪽이 쓰는가 — 펼쳐 둔 동안 Enter 는 초점이 어디에 있든 1:1 입력 칸으로 간다(둘만의 말이 모두에게 나가지 않게 — 공개 말은 그 칸을
+// 눌러서). 대화 쪽 안의 다른 글쇠(화살표 · Space …)는 줄 목록을 굴리는 데 쓰고 걷기로 넘기지 않는다
+function talkKey(ev) {
+  const u = DM.ui; if (ev.code !== 'Enter') return ev.code !== 'Escape' && u.pane.contains(document.activeElement);
+  const open = !u.side.hidden && !u.pane.hidden, eat = DM.eat; DM.eat = false; if (!open && !eat) return false;
+  ev.preventDefault(); if (open) toInput();
+  return true;
+}
 export function dmInit() {
+  UI.talkKey = talkKey;
   const u = DM.ui = { side: $('#side'), top: $('#dmTop'), take: $('#bDmTake'), head: $('#talkHead'), name: $('#talkName'), shut: $('#bTalkShut'), chips: $('#talkChips'), people: $('#peoplePane'), pane: $('#talkPane'), log: $('#talkLog'), to: $('#talkTo'), inp: $('#talkIn'), shutPane: $('#shutPane'), shutList: $('#shutList'), badge: $('#nDm'), num: $('#nDmNum'), chipOf: new Map(), lineOf: new Map(), shutSig: '' };
   u.take.onclick = () => toggleTake();
   $('#bTalkBack').onclick = () => backToPeople();
   $('#bTalkEnd').onclick = () => { showSide(false); cv.focus({ preventScroll: true }); };
-  u.shut.onclick = () => { const t = talkOf(DM.book, DM.book.open); if (!t) return; if (holdsName(blocked(), t.name)) unblock(t.name); else block(t.by, t.name); };
+  u.shut.onclick = () => { const t = talkOf(DM.book, DM.book.open); if (!t) return; if (shutOf(t.by, t.name)) unblock(shutName(t)); else block(t.by, t.name); };
   // 공개 말 칸과 같은 꼴 — 한글 조합을 끝내는 Enter 는 보내지 않고, 이 칸의 Esc 는 칸에서 빠지는 데만 쓴다(창 · 바깥 틀로 넘기지 않음). 보낸 뒤에도 초점은
   // 이 칸에 둔다 — 캔버스로 옮기면 다음 Enter 가 공개 말 칸을 열어 둘만의 말이 모두에게 나간다
   u.inp.addEventListener('keydown', (ev) => {

@@ -6,7 +6,7 @@ import { onHidden } from './draw.js';
 import { unstick } from './input.js';
 import { EMOTES } from './art/objects.js';
 import { checkSeat } from './feats/sit.js';
-import { dmPeople, dmLinked, fitHub, isBlocked, knowPeople, onMail } from './feats/dm.js';
+import { dmCut, dmPeople, dmLinked, fitHub, isBlocked, knowPeople, onMail } from './feats/dm.js';
 import { cleanText } from './rules/text.js';
 import { validLook } from './rules/look.js';
 import { FN, decFarm } from './rules/farm.js';
@@ -157,7 +157,7 @@ function readFeatures() {
 function onConnection(v) {
   NET.connected = !!v;
   // 다시 붙으면 다 보낸다 — 끊긴 동안 방이 내 상태를 잊었다. 앉아 있던 자리에 그사이 누가 앉았으면 일어선 상태로 보낸다(통로는 사람들을 먼저 준다)
-  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); checkSeat(true); netTick(); dmLinked(); }
+  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); checkSeat(true); netTick(); dmLinked(); } else dmCut();
   UI.net();
 }
 export function netInit() {

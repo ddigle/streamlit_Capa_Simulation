@@ -23,7 +23,8 @@ function defaultSave() {
 }
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 // 뒤 단계 칸(이 판은 쓰지 않음) — 꼴만 보고, 맞으면 그대로 두고 없거나 틀리면 기본값(뒤 판이 쓴 값을 이 판이 지우지 않게). 받지 않기 off 도 꼴만 본다 —
-// dm 이 참일 때만 1:1 을 받지 않고, 놀이 칸(play)은 그대로 둔다. 막은 아이디 blk 는 하나씩 다시 맞춘다(fixBlocked)
+// dm 이 참일 때만 1:1 을 받지 않고, 놀이 칸(play)은 그대로 둔다. 막은 아이디 blk 는 하나씩 다시 맞춘다(fixBlocked).
+// 막은 사람들의 열쇠 blkBy 는 1:1 이음(feats/dm.js)이 쓰고 읽을 때 본다 — 여기서는 모르는 칸과 같이 옮긴다
 const objOr = (o) => (isObj(o) ? o : {});
 const listOr = (o) => (Array.isArray(o) ? o : []);
 const textOr = (o) => (typeof o === 'string' ? o : '');
