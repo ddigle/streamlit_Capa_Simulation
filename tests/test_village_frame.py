@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을 그리기 한 프레임이 붙이는 그림(걸친 물건 · 비침 · 그네 · 그림자)을 본다.
+# Purpose: 텃밭마을 그리기 한 프레임의 그림(걸친 물건 · 비침 · 그네 · 그림자)과 이름표 자리를 본다.
 
 """게임 문서의 그리기 돌림(`frontend/village/draw.js`)을 node 에서 프레임마다 그대로 돌리고, 흉내
 캔버스가 받은 그림 붙이기(drawImage) · 글 쓰기(fillText)를 읽는다. 물건 · 사람 그림은 점 캔버스
@@ -11,6 +11,9 @@
   (`see`)까지 옅어지고, 나가면 되돌아온다. 사람과 곁의 물건은 그대로다.
 - **그네 · 표지판**: 자리마다 쇠줄과 앉는 판을 한 번씩 붙이고, 기둥과 자리 밑에 그림자가 있다.
   표지판 글은 그릴 때 쓴다.
+- **이름표**: 나란히 앉거나 곁에 서도 이름표끼리 덮지 않게 이웃의 머리 위 글을 올린다. 내
+  이름표는 제자리이고, 그네가 흔들려도 올린 만큼은 그대로다. 화면 위 끝이면 옆으로 비키고,
+  많이 뭉치면 몇 줄까지만 올린다.
 """
 
 from __future__ import annotations
@@ -31,10 +34,11 @@ _RUNNER = (
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 async function main() {
   const load = (name) => import(input.game + name);
-  const { ART, S, SC, UI, V, holdStage } = await load('state.js');
+  const { ART, NET, S, SC, UI, V, holdStage } = await load('state.js');
   const Objects = await load('art/objects.js'), People = await load('art/people.js');
   const { shadowSprite } = await load('art/kit.js');
   const Scenes = await load('scenes.js'), Draw = await load('draw.js');
+  const Sit = await load('feats/sit.js'), { seatFoot } = await load('rules/pose.js');
   // 흉내 — 시계 · 화면 조각 · 다음 프레임 청하기. 맑은 낮 12시에 못박는다
   let now = 1000, next = null, calls = [], texts = [];
   Object.defineProperty(globalThis, 'performance', { value: { now: () => now } });
@@ -52,7 +56,7 @@ async function main() {
     globalAlpha: 1,
     drawImage(spr, ...at) { calls.push({ spr, at, alpha: this.globalAlpha }); },
     fillText(text, x, y) { texts.push([text, x, y]); },
-    measureText: () => ({ width: 10 }),
+    measureText: (text) => ({ width: text.length * 26 }),
     createRadialGradient: () => ({ addColorStop() {} }),
   };
   const ctx = new Proxy(brush, { get: (o, k) => (k in o ? o[k] : () => {}) });
@@ -143,6 +147,58 @@ async function main() {
   Object.assign(S.me, { po: 0, seat: null });
   frame(20 * 16 + 8, 28 * 16 + 11);
   out.sign = texts.filter(([t]) => t === '놀이 마당').length;
+
+  // 이름표 — 글자 하나 26점 · 양옆 10점씩 · 높이 36점(dpr 2). 상자는 [이름, 가운데 x, 가운데 y, 폭]
+  S.name = '감자대장';
+  const people = (list) => {
+    NET.peers.clear();
+    for (const [name, x, y, seat] of list) {
+      const p = { v: 1, lk: '00000', sc: 'v', x, y, d: 0, m: 0, fa: '', ho: '' };
+      if (seat) Object.assign(p, { po: 2, se: [seat.x, seat.y] });
+      NET.peers.set(name, { peer: name, key: 'by-' + name, name, rx: x, ry: y, p });
+    }
+  };
+  const tags = () => [...NET.peers.keys(), S.name].map((name) => {
+    const [, x, y] = texts.find(([t]) => t === name) || [name, NaN, NaN];
+    return [name, x, y, name.length * 26 + 20];
+  });
+  const covered = (list) => {
+    const hit = (a, b) => Math.abs(a[1] - b[1]) < (a[3] + b[3]) / 2 && Math.abs(a[2] - b[2]) < 36;
+    const pairs = list.flatMap((a, i) => list.slice(i + 1).map((b) => [a, b]));
+    return pairs.filter(([a, b]) => hit(a, b)).map(([a, b]) => a[0] + '/' + b[0]);
+  };
+  const still = (x, y) => { for (let i = 0; i < 60; i++) frame(x, y); return tags(); };
+  const pose = (s) => Object.assign(S.me, { po: s ? 2 : 0, seat: s || null, dir: 0 });
+  // 내가 혼자일 때의 내 이름표와, 이웃이 든 뒤의 이름표들
+  const beside = (list, x, y) => {
+    people([]); const [alone] = still(x, y); people(list); const got = still(x, y);
+    return { alone, got, covered: covered(got) };
+  };
+  const [l, r] = SC.v.seats.filter((s) => s.kind === 'bench' && s.y === 28 && s.x > 22);
+  const spot = [24 * 16 + 8, 31 * 16 + 11];
+  pose(r); out.bench = beside([['해바라기언덕에사는곰돌이', ...seatFoot(l), l]], ...seatFoot(r));
+  // 말풍선도 이름표와 함께 올라간다 — 풍선 글이 이름표 위
+  Object.assign([...NET.peers.values()][0], { bubble: { m: '안녕', until: now + 1e6 } });
+  frame(...seatFoot(r)); out.bubble = [texts.find(([t]) => t === '안녕')[2], tags()[0][2]];
+  pose(null);
+  out.pair = beside([['고구마', ...seatFoot(l), l], ['감자지기', ...seatFoot(r), r]], ...spot);
+  const apart = [['고구마', spot[0] - 60, spot[1]], ['감자지기', spot[0], spot[1] - 20]];
+  out.apart = beside(apart, ...spot);
+  out.top = beside([['고구마', spot[0] + 8, 27]], spot[0], 27);
+  out.corner = beside([['고구마', 2, 27]], 6, 27);
+  const many = Array.from({ length: 20 }, (_, i) => ['이웃' + i, spot[0] + (i % 5), spot[1]]);
+  out.crowd = beside(many, ...spot);
+
+  // 나란한 그네 — 한 바퀴 동안 이름표끼리 덮은 때와, 이웃 이름표가 그린 몸에서 떨어진 만큼들
+  const [s1, s2] = SC.v.seats.filter((s) => s.kind === 'swing');
+  people([['해바라기언덕지기', ...seatFoot(s1), s1]]); S.name = '감자언덕의대장님'; pose(s2);
+  still(...seatFoot(s2)); out.swings = { covered: [], off: [] };
+  for (let i = 0; i < 24; i++) {
+    wall += 100; frame(...seatFoot(s2)); const got = tags();
+    const y = Sit.spotsOf(Scenes.everyoneHere())(NET.peers.values().next().value).y;
+    out.swings.covered.push(...covered(got));
+    out.swings.off.push(Math.round((y - V.camY) * V.S - got[0][2]));
+  }
   return out;
 }
 main().then(
@@ -197,3 +253,43 @@ def test_a_swing_stands_on_its_shadow(ran: dict[str, Any]) -> None:
     xs = sorted(x for x, _ in swing["post_shadows"])
     assert len(xs) == 4
     assert all(x - left < 14 for x in xs[:2]) and all(right - x < 14 for x in xs[2:])
+
+
+def _rise(got: dict[str, Any], name: str) -> float:
+    """내 이름표 줄에서 그 이웃의 이름표가 올라간 만큼(화면 점 — 한 줄은 36)."""
+    return got["alone"][2] - next(row[2] for row in got["got"] if row[0] == name)
+
+
+@pytest.mark.parametrize("case", ["bench", "pair", "apart", "top", "corner"])
+def test_name_tags_side_by_side_do_not_cover_each_other(ran: dict[str, Any], case: str) -> None:
+    """나란히 앉은 이웃과 나 · 이웃 둘 · 화면 위 끝과 구석에 선 둘의 이름표가 서로를 덮지
+    않고, 내 이름표는 혼자일 때 그 자리다."""
+    got = ran[case]
+    assert got["covered"] == []
+    assert got["got"][-1] == got["alone"]
+
+
+def test_a_tag_rises_only_when_it_must(ran: dict[str, Any]) -> None:
+    """겹친 이웃만 한 줄 남짓 올라가고(말풍선은 그 위), 안 겹치면 그대로다."""
+    assert 36 <= _rise(ran["bench"], "해바라기언덕에사는곰돌이") <= 44
+    text, tag = ran["bubble"]
+    assert text < tag - 36
+    rows = {row[0]: row[2] for row in ran["pair"]["got"]}
+    assert rows["고구마"] != rows["감자지기"]
+    assert _rise(ran["apart"], "고구마") == 0
+
+
+def test_a_crowd_does_not_pile_names_up_the_sky(ran: dict[str, Any]) -> None:
+    """한곳에 스물이 뭉치면 몇 줄까지만 올리고 나머지는 제 높이, 화면 위 끝에서도 제 높이다."""
+    crowd = ran["crowd"]
+    rises = [_rise(crowd, row[0]) for row in crowd["got"][:-1]]
+    assert 0 < max(rises) <= 4 * 40 and min(rises) == 0
+    assert crowd["got"][-1] == crowd["alone"]
+    assert _rise(ran["top"], "고구마") == 0
+
+
+def test_tags_on_swinging_swings_keep_their_height(ran: dict[str, Any]) -> None:
+    """나란한 두 그네가 엇갈려 흔들리는 한 바퀴 동안 이름표끼리 덮지 않고, 몸에서 떨어진 높이도
+    바뀌지 않는다(올랐다 내렸다 하지 않음)."""
+    assert ran["swings"]["covered"] == []
+    assert max(ran["swings"]["off"]) - min(ran["swings"]["off"]) <= 4

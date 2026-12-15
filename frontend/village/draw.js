@@ -15,6 +15,7 @@ import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.j
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
+import { SWING } from './rules/pose.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -51,8 +52,9 @@ export function snapCamera() { if (!S.scene) return; const [x, y] = camTarget();
 const toScreen = (wx, wy) => [(wx - V.camX) * V.S, (wy - V.camY) * V.S];
 function frameOf(e) { return e.m || e.moving ? [1, 0, 2, 0][Math.floor(e.anim || 0) % 4] : 0; }
 const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
-// 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이, 앉으면 머리를 내린 만큼 내린다
-const upOf = (e, po) => personBox(e ? e.p.lk : S.save.look, null, po).up;
+// 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이, 앉으면 머리를 내린 만큼 내린다. 옆 사람과 겹친 이름표를 올렸으면 셋 다 그만큼 더(spreadTags)
+const headUp = (e, po) => personBox(e ? e.p.lk : S.save.look, null, po).up;
+const upOf = (e, po) => headUp(e, po) + ((e && e.rise) || 0);
 
 // 발 점 (x, y) 에 선 사람의 얼굴이 물건 o 뒤에 드는가 — 비쳐 보이는 물건(see)이 사람보다 앞에 그려질 때만. 얼굴 가운데가 그림 폭에서 양 끝 pad 를 뺀
 // 안에 있고, 위 끝보다 내려오고, 밑동(맨 아래 12점)보다는 위일 때다
@@ -109,6 +111,7 @@ function draw(t) {
   for (const [x, y, rx, ry] of shadows) ctx.drawImage(shadowSprite(rx, ry), Math.round(x) - rx - 1, Math.round(y) - ry - 1);
   L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
   const spots = [null, ...people].map(at), ease = 1 - Math.exp(-clamp(t - fadeT, 0, 100) / 80); fadeT = t;
+  spreadTags(people, at, ease);
   for (const d of L) {
     if (d.who !== undefined) { drawPerson(d.who, t, at(d.who)); continue; }
     ctx.globalAlpha = d.see ? seeAlpha(d, spots, ease) : 1;
@@ -251,20 +254,47 @@ function wrapText(text, maxW) {
   return out;
 }
 function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+// 이름표 치수(화면 점) — 높이 · 양옆 여백 합 · 이름표끼리와 화면 끝에서 띄움 · 이웃 이름표를 올리는 끝
+const TAG = { h: 18, pad: 10, gap: 1, edge: 4, most: 80 };
+const tagFont = () => `700 ${13 * V.dpr}px ${FONT}`;
+// 이름표 상자(캔버스 점 — 가운데 x · y, rawX · rawY 는 당기기 앞). 화면 가장자리에 걸친 것만 안으로 당긴다 — 멀리 화면 밖에 있는 사람 이름은 없다(null)
+function tagBox(name, wx, wy) {
+  const d = V.dpr, [rawX, rawY] = toScreen(wx, wy), w = ctx.measureText(name).width + TAG.pad * d, h = TAG.h * d, edge = TAG.edge * d;
+  if (rawX < -w / 2 || rawX > V.cw + w / 2 || rawY < -40 * V.S || rawY > V.ch + h) return null;
+  return { x: clamp(rawX, w / 2 + edge, V.cw - w / 2 - edge), y: clamp(rawY, h / 2 + edge, V.ch - h / 2 - edge), rawX, rawY, w, h };
+}
+// 겹친 이름표를 벌린다 — 내 이름표는 제자리이고, 이웃은 앞에 선 사람부터 자리를 잡아 겹친 이름표 바로 위로 올라간다(rise — 장면 점, 말풍선 · 감정도 함께).
+// 화면 위 끝이라 못 올라가면 겹친 이름표의 가까운 옆(막혔으면 반대쪽)으로 비키고(aside), 한곳에 많이 뭉쳐 둘 다 안 되면 제자리다. 옮길 때는 서서히 간다.
+// 그네에 앉은 사람은 쉬는 줄에서 재고 흔들리는 폭까지 상자로 쳐서, 흔들리는 동안 이름표가 오르내리지 않는다
+function spreadTags(people, at, ease) {
+  const d = V.dpr, gap = TAG.gap * d, edge = TAG.edge * d; ctx.font = tagFont();
+  const boxOf = (e) => { const o = at(e), b = tagBox(e ? nameOf(e) : myName(), o.x, o.y0 - 33 - headUp(e, o.po)); if (b && o.swings) b.h += 2 * SWING.px * V.S; return b && { ...b, e }; };
+  const taken = [boxOf(null)].filter(Boolean);
+  const hitBy = (b, x, y) => taken.find((r) => Math.abs(r.x - x) < (r.w + b.w) / 2 && Math.abs(r.y - y) < (r.h + b.h) / 2);
+  const glide = (v, to) => (v === undefined || Math.abs(to - v) < 0.1 ? to : v + (to - v) * ease);
+  for (const b of people.map(boxOf).filter(Boolean).sort((p, q) => q.y - p.y)) {
+    const first = hitBy(b, b.x, b.y); let { x, y } = b;
+    for (let hit = first; hit; hit = hitBy(b, x, y)) {
+      y = hit.y - (hit.h + b.h) / 2 - gap; if (y - b.h / 2 >= edge && b.y - y <= TAG.most * d) continue;
+      y = b.y; const far = (b.x < first.x ? -1 : 1) * ((first.w + b.w) / 2 + gap);
+      x = [first.x + far, first.x - far].find((v) => v - b.w / 2 >= edge && v + b.w / 2 <= V.cw - edge && !hitBy(b, v, y)) ?? b.x;
+      break;
+    }
+    taken.push({ ...b, x, y });
+    b.e.rise = glide(b.e.rise, y === b.y ? 0 : (b.rawY - y) / V.S); b.e.aside = glide(b.e.aside, x === b.x ? 0 : (x - b.rawX) / V.S);
+  }
+}
 function drawLabels(people, t, at) {
   const d = V.dpr; const near = (x, y, r) => Math.hypot(x - S.me.x, y - S.me.y) < r;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   // 이름표
-  ctx.font = `700 ${13 * d}px ${FONT}`;
+  ctx.font = tagFont();
   const tag = (name, wx, wy, col, dim) => {
-    const [sx0, sy0] = toScreen(wx, wy); const w = ctx.measureText(name).width + 10 * d, h = 18 * d;
-    // 화면 가장자리에 걸친 것만 안으로 당긴다 — 멀리 화면 밖에 있는 사람 이름은 그리지 않는다
-    if (sx0 < -w / 2 || sx0 > V.cw + w / 2 || sy0 < -40 * V.S || sy0 > V.ch + h) return;
-    const sx = clamp(sx0, w / 2 + 4 * d, V.cw - w / 2 - 4 * d), sy = clamp(sy0, h / 2 + 4 * d, V.ch - h / 2 - 4 * d);
+    const b = tagBox(name, wx, wy); if (!b) return; const { x: sx, y: sy, w, h } = b;
     ctx.globalAlpha = dim ? 0.8 : 1; ctx.fillStyle = PAL.tagBack; rrect(sx - w / 2, sy - h / 2, w, h, 6 * d); ctx.fill();
     ctx.fillStyle = col; ctx.fillText(name, sx, sy + d); ctx.globalAlpha = 1;
   };
-  for (const e of people) { const o = at(e); tag(nameOf(e), o.x, o.y - 33 - upOf(e, o.po), PAL.nameTag, false); }
+  for (const e of people) { const o = at(e); tag(nameOf(e), o.x + (e.aside || 0), o.y - 33 - upOf(e, o.po), PAL.nameTag, false); }
   const my = at(null); tag(myName(), my.x, my.y - 33 - upOf(null, my.po), PAL.gold, false);
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
