@@ -1,11 +1,13 @@
 // Purpose: 「STEP 추가·삭제」 팝업(large) — 지금 _step_dialog 꼴.
 // 버려질 편집 값 줄 → 작업 고르기(STEP 추가 · STEP 삭제) → 경로 고르기 →
-// 수요 변형 수 값 줄 → (추가: 신규 MCP_SEQ · 신규 STEP_SEQ / 삭제: 확인 체크) → 일괄 단추. 거부는 창 안 오류 상자(지금 st.error).
+// 수요 변형 수 값 줄 → (추가: 신규 MCP_SEQ · 신규 STEP_SEQ) → 일괄 단추. 삭제는 일괄 단추가 공용 확인창을 이 팝업 위에 세워 한 번 묻는다(지울
+// 경로 · 결과). 거부는 창 안 오류 상자(지금 st.error).
 // 값은 경로 키이고 글자만 표시명이다(서버가 지은 고를 목록 그대로).
 import { useState, type ReactNode } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { changeStep, errorText, type RouteChoice, type WriteReply } from './api.ts'
@@ -34,7 +36,7 @@ export function StepDialog(props: {
   const [routeId, setRouteId] = useState(routes[0]?.id ?? '')
   const [mcp, setMcp] = useState('')
   const [step, setStep] = useState('')
-  const [confirmed, setConfirmed] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const route = routes.find((item) => item.id === routeId) ?? routes[0]
@@ -43,13 +45,14 @@ export function StepDialog(props: {
 
   const submit = async () => {
     if (!route || busy) return
+    setAsking(false)
     setBusy(true)
     setRefusal(null)
     try {
       const reply = await changeStep(
         mode === 'add'
           ? { action: 'clone', route_id: route.id, new_mcp: mcp, new_step: step }
-          : { action: 'delete', route_id: route.id, confirmed },
+          : { action: 'delete', route_id: route.id, confirmed: true },
         props.source,
       )
       props.onDone(reply)
@@ -61,71 +64,81 @@ export function StepDialog(props: {
   }
 
   return (
-    <Dialog look="ref" size="lg" open title={texts.title} onClose={props.onClose} name="capacity_step_dialog">
-      {droppedCells ? (
-        <p className="capa-caption">
-          {(texts.dropped ?? '').replace('{n}', droppedCells.toLocaleString('en-US')).replace('{tables}', props.dropped.map((item) => item.label).join(' · '))}
-        </p>
-      ) : null}
-      <span className="capa-field-label">{texts.mode}</span>
-      <div className="capa-segments" role="radiogroup" aria-label={texts.mode} data-key="capacity_step_mode">
-        {(['add', 'delete'] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-            role="radio"
-            aria-checked={mode === value}
-            className="capa-segment"
-            data-active={mode === value || undefined}
-            onClick={() => setMode(value)}
-          >
-            {value === 'add' ? texts.add : texts.delete}
-          </button>
-        ))}
-      </div>
-      <label className="capa-field">
-        <span className="capa-field-label">{texts.route}</span>
-        <select className="capa-select" data-key="capacity_step_route" value={route?.id ?? ''} onChange={(event) => setRouteId(event.target.value)}>
-          {routes.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.text}
-            </option>
+    <>
+      <Dialog look="ref" size="lg" open title={texts.title} onClose={props.onClose} name="capacity_step_dialog">
+        {droppedCells ? (
+          <p className="capa-caption">
+            {(texts.dropped ?? '').replace('{n}', droppedCells.toLocaleString('en-US')).replace('{tables}', props.dropped.map((item) => item.label).join(' · '))}
+          </p>
+        ) : null}
+        <span className="capa-field-label">{texts.mode}</span>
+        <div className="capa-segments" role="radiogroup" aria-label={texts.mode} data-key="capacity_step_mode">
+          {(['add', 'delete'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+              role="radio"
+              aria-checked={mode === value}
+              className="capa-segment"
+              data-active={mode === value || undefined}
+              onClick={() => setMode(value)}
+            >
+              {value === 'add' ? texts.add : texts.delete}
+            </button>
           ))}
-        </select>
-      </label>
-      {route ? <p className="capa-caption">{(texts.variants ?? '').replace('{n}', route.variants.toLocaleString('en-US'))}</p> : null}
-      {mode === 'add' ? (
-        <>
-          <label className="capa-field">
-            <span className="capa-field-label">{texts.newMcp}</span>
-            <input className="capa-input" data-key="capacity_step_new_mcp" placeholder={texts.newMcpHint} value={mcp} onChange={(event) => setMcp(event.target.value)} />
-          </label>
-          <label className="capa-field">
-            <span className="capa-field-label">{texts.newStep}</span>
-            <input className="capa-input" data-key="capacity_step_new_step" placeholder={texts.newStepHint} value={step} onChange={(event) => setStep(event.target.value)} />
-          </label>
-        </>
-      ) : (
-        <label className="capa-check">
-          <input type="checkbox" data-key="capacity_step_delete_confirm" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-          {texts.confirm}
-        </label>
-      )}
-      <div className="capa-action-row">
-        <SubmitTip text={dropHelp}>
-          <button type="button" className="capa-button capa-button-primary" data-key="capacity_step_submit" disabled={busy} onClick={() => void submit()}>
-            <Icon name={mode === 'add' ? 'add' : 'delete'} />
-            {mode === 'add' ? texts.submitAdd : texts.submitDelete}
-          </button>
-        </SubmitTip>
-      </div>
-      {refusal ? (
-        <div className="capa-notice" data-kind="error" role="alert">
-          <Icon name="error" />
-          <span>{refusal}</span>
         </div>
-      ) : null}
-    </Dialog>
+        <label className="capa-field">
+          <span className="capa-field-label">{texts.route}</span>
+          <select className="capa-select" data-key="capacity_step_route" value={route?.id ?? ''} onChange={(event) => setRouteId(event.target.value)}>
+            {routes.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.text}
+              </option>
+            ))}
+          </select>
+        </label>
+        {route ? <p className="capa-caption">{(texts.variants ?? '').replace('{n}', route.variants.toLocaleString('en-US'))}</p> : null}
+        {mode === 'add' ? (
+          <>
+            <label className="capa-field">
+              <span className="capa-field-label">{texts.newMcp}</span>
+              <input className="capa-input" data-key="capacity_step_new_mcp" placeholder={texts.newMcpHint} value={mcp} onChange={(event) => setMcp(event.target.value)} />
+            </label>
+            <label className="capa-field">
+              <span className="capa-field-label">{texts.newStep}</span>
+              <input className="capa-input" data-key="capacity_step_new_step" placeholder={texts.newStepHint} value={step} onChange={(event) => setStep(event.target.value)} />
+            </label>
+          </>
+        ) : null}
+        <div className="capa-action-row">
+          <SubmitTip text={dropHelp}>
+            <button type="button" className="capa-button capa-button-primary" data-key="capacity_step_submit" disabled={busy} onClick={() => (mode === 'add' ? void submit() : setAsking(true))}>
+              <Icon name={mode === 'add' ? 'add' : 'delete'} />
+              {mode === 'add' ? texts.submitAdd : texts.submitDelete}
+            </button>
+          </SubmitTip>
+        </div>
+        {refusal ? (
+          <div className="capa-notice" data-kind="error" role="alert">
+            <Icon name="error" />
+            <span>{refusal}</span>
+          </div>
+        ) : null}
+      </Dialog>
+      <ConfirmDialog
+        open={asking}
+        title={texts.delete ?? ''}
+        confirmLabel={texts.submitDelete ?? ''}
+        confirmIcon="delete"
+        danger
+        onConfirm={() => void submit()}
+        onClose={() => setAsking(false)}
+        name="capacity_step_delete"
+      >
+        <p>{texts.confirm}</p>
+        <p>{route?.text}</p>
+      </ConfirmDialog>
+    </>
   )
 }
