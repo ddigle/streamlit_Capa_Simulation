@@ -220,9 +220,11 @@ function boardCanvas(c) {
 }
 // 돌 — 왼쪽 위 빛과 반짝 점. ink 1 흑 · 2 백, way 는 '' 놓인 돌 · 'pick' 고르는 흐린 돌(비친다) · 'won' 이긴 줄의 금테 돌
 const INK = { 1: [RAMP.iron[0], RAMP.iron[0], RAMP.iron[1], RAMP.iron[2], RAMP.iron[3]], 2: [RAMP.cloth[0], RAMP.cloth[0], RAMP.cloth[1], RAMP.cloth[3], PAL.white] };
+// 이미 한 번 읽은 구운 그림을 다시 읽기 앞의 새 본 — 한 캔버스를 두 번 읽으면 브라우저가 느리다고 알린다
+function fresh(c) { const [b, x] = mk(c.width, c.height); x.drawImage(c, 0, 0); return [b, x]; }
 const stoneR = (c) => Math.max(2, Math.floor((c - 3) / 2));
 function stoneCanvas(c, ink, way) {
-  const b = beadCanvas(stoneR(c), INK[ink], ink === 1), x = b.getContext('2d');
+  const [b, x] = fresh(beadCanvas(stoneR(c), INK[ink], ink === 1));
   if (way === 'won') { const r = stoneR(c), m = r + 1, d = x.getImageData(0, 0, b.width, b.height).data; for (let Y = 0; Y < b.height; Y++) for (let X = 0; X < b.width; X++) if (d[(Y * b.width + X) * 4 + 3] && Math.hypot(X - m, Y - m) > fatOf(r)) R(x, X, Y, 1, 1, RAMP.coin[X + Y < m * 2 ? 3 : 2]); }
   if (way === 'pick') { const d = x.getImageData(0, 0, b.width, b.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = Math.round(d.data[i] * 0.6); x.putImageData(d, 0, 0); }
   return b;
@@ -374,7 +376,7 @@ function putHand(x, W, side, c, out, dy, H) {
 const SHADOW = new WeakMap();
 function shadowOf(c) {
   let m = SHADOW.get(c); if (m) return m;
-  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height), [b, x] = mk(c.width, c.height);
+  const d = fresh(c)[1].getImageData(0, 0, c.width, c.height), [b, x] = mk(c.width, c.height);
   for (let Y = 0; Y < c.height; Y++) for (let X = 0; X < c.width; X++) if (d.data[(Y * c.width + X) * 4 + 3]) R(x, X, Y, 1, 1, PAL.blackA25);
   SHADOW.set(c, (m = b)); return m;
 }
