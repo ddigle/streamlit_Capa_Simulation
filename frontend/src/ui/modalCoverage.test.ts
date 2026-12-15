@@ -44,11 +44,11 @@ describe('팝업 · 팝오버 초점 한 벌', () => {
     }
   })
 
-  it('손 팝오버 넷(내려받기 ▾ 두 벌 · 공정 Capa 상세 메뉴 · 부하 환산 「⋯」)은 공용 팝오버 부품이나 손잡이를 쓴다', () => {
+  it('손 팝오버 넷(내려받기 ▾ 두 벌 · 공정 Capa 상세 메뉴 · 부하 환산 「⋯」)은 공용 메뉴 부품으로 짓는다', () => {
     const cases: [string, string][] = [
       ['screens/calculation_result/controls.tsx', 'export function DownloadMenu'],
       ['screens/available_equipment_status/Gap.tsx', 'function DownloadMenu'],
-      ['screens/process_capa_detail/Controls.tsx', 'export function Menu('],
+      ['screens/process_capa_detail/Controls.tsx', 'export function DownloadMenu('],
       ['screens/load_conversion/GridTab.tsx', 'export function GridTab('],
     ]
     for (const [name, head] of cases) {
@@ -57,7 +57,7 @@ describe('팝업 · 팝오버 초점 한 벌', () => {
       expect(at).toBeGreaterThanOrEqual(0)
       const next = body.indexOf('\nexport function ', at + head.length)
       const part = body.slice(at, next < 0 ? undefined : next)
-      expect([name, /usePopoverDismiss\(|<Kit(?:Popover|Menu|DownloadMenu)[\s>]/.test(part)]).toEqual([name, true])
+      expect([name, /<(?:Menu|KitDownloadMenu)[\s>]/.test(part)]).toEqual([name, true])
       expect([name, /addEventListener\('keydown'/.test(part)]).toEqual([name, false])
     }
   })
@@ -79,7 +79,7 @@ describe('팝업 · 팝오버 초점 한 벌', () => {
       }),
     )
     expect(calls.length).toBeGreaterThanOrEqual(Object.keys(modes).length)
-    expect([...code('ui/kit/Popover.tsx').matchAll(/\btab: '(\w+)'/g)].map((match) => match[1])).toEqual(['hold', 'hold', 'hold', 'hold', 'hold', 'hold', 'free'])
+    expect([...code('ui/kit/Popover.tsx').matchAll(/\btab: '(\w+)'/g)].map((match) => match[1])).toEqual(['hold', 'hold', 'hold', 'hold', 'hold', 'hold', 'free', 'hold', 'hold', 'hold'])
     for (const [name, mode] of calls) expect([name, mode]).toEqual([name, modes[name] ?? 'hold'])
     for (const name of Object.keys(modes)) expect(calls.some(([file]) => file === name)).toBe(true)
   })

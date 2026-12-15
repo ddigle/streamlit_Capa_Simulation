@@ -3,8 +3,7 @@
 // 가용대수 그림 / 9행 시트 캔버스 + 근거 카드 / 호기 목록 / 확보율 교차검증 표)과 사이드바 「설비 조회 조건」 카드 몫(조회일 ·
 // 호기 필터 · 분류). 값 · 글 · 그림은 모두 서버 덩이(결정 4 — /views/available-equipment/gap)이고, 고른 값은 화면 값 칸이라 탭을
 // 다녀와도 남는다. 시트 칸을 누르면 (범위 지문 · 달 · 행)을 적어 창구를 다시 부르고, 같은 칸을 다시 누르면 닫는다(닫기 단추 없음).
-import { useCallback, useRef, useState } from 'react'
-import { usePopoverDismiss } from '../../ui/modal.ts'
+import { useRef } from 'react'
 import type { TableBlock } from '../../api/types.ts'
 import type { ChartPress } from '../../charts/index.ts'
 import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
@@ -14,6 +13,7 @@ import { openAddress } from '../../shell/navigate.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { DownloadMenu as KitDownloadMenu } from '../../ui/kit/Menu.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { block, gapFileHref, SCREEN, type ExploreQuery, type GapPicks, type ViewData } from './api.ts'
 import { MultiSelect, Segmented } from './controls.tsx'
@@ -162,32 +162,7 @@ function UnitValues(props: { column: string; options: string[]; picked: string[]
 
 /** 「내려받기 ▾」 메뉴(지금 render_download_pair) — 항목을 눌러 받아도 판은 열린 채다(지금 st.popover 안 st.download_button). */
 export function DownloadMenu(props: { label: string; items: { label: string; href: string; file: string }[]; name: string }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  const close = useCallback(() => setOpen(false), [])
-  // 바깥 누름 · Esc 로 닫고, Esc 면 판 안 초점을 연 단추로 돌린다(공용 팝오버 손잡이 — shell-17).
-  usePopoverDismiss(open, close, box, toggle)
-  return (
-    <div className="eqg-download" ref={box} data-key={props.name}>
-      <button ref={toggle} type="button" className="eqg-download-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="download" />
-        <span>{props.label}</span>
-        {/* 열린 동안 ▴ — 지금 st.popover · 다른 「내려받기 ▾」 메뉴와 같은 꼴(보드 D7-LOOK ①). */}
-        <Icon name={open ? 'expand_less' : 'expand_more'} />
-      </button>
-      {open ? (
-        <div className="eqg-download-menu" role="menu">
-          {props.items.map((item) => (
-            <a key={item.label} role="menuitem" href={item.href} download={item.file} className="eqg-download-item">
-              <Icon name="download" />
-              <span>{item.label}</span>
-            </a>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  )
+  return <KitDownloadMenu look="gap" {...props} />
 }
 
 function Caption(props: { text: string; help?: string | undefined; icon?: string | undefined; dataKey?: string }) {

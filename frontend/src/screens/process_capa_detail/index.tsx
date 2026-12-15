@@ -27,7 +27,7 @@ import { fileHref, screenBlocks, useProcessDetail, type Tools } from './api.ts'
 import { kpiBandItem } from './band.ts'
 import { Canvas } from './Canvas.tsx'
 import { ConditionCard } from './ConditionCard.tsx'
-import { Badge, Caption, Download, ErrorMark, Help, Menu, PageLink, Pills, Segmented, TertiaryButton, Toggle } from './Controls.tsx'
+import { Badge, Caption, Download, DownloadMenu, ErrorMark, Help, PageLink, Pills, Segmented, TertiaryButton, Toggle } from './Controls.tsx'
 import { EvidenceBody, EvidenceHead } from './Evidence.tsx'
 import { ProcessPicker } from './ProcessPicker.tsx'
 import './process_capa_detail.css'
@@ -159,22 +159,14 @@ function ToolRow(props: { tools: Tools; view: ViewState; setView: (next: ViewSta
       ) : null}
       <span className="pcd-downloads" data-key="process_detail_downloads">
         {downloads.csv ? (
-          <Menu label={downloads.menu} icon="download" dataKey="download_menu_process_detail">
-            <Download
-              label={downloads.csv.label}
-              href={fileHref('units.csv', props.search)}
-              fileName={downloads.csv.file_name}
-              dataKey="process_detail_units_csv"
-              icon="download"
-            />
-            <Download
-              label={downloads.xlsx.label}
-              href={fileHref('sheet.xlsx', props.search)}
-              fileName={downloads.xlsx.file_name}
-              dataKey="process_detail_sheet_xlsx"
-              icon="download"
-            />
-          </Menu>
+          <DownloadMenu
+            label={downloads.menu}
+            dataKey="download_menu_process_detail"
+            items={[
+              { label: downloads.csv.label, href: fileHref('units.csv', props.search), file: downloads.csv.file_name, name: 'process_detail_units_csv' },
+              { label: downloads.xlsx.label, href: fileHref('sheet.xlsx', props.search), file: downloads.xlsx.file_name, name: 'process_detail_sheet_xlsx' },
+            ]}
+          />
         ) : (
           <Download
             label={downloads.xlsx.label}

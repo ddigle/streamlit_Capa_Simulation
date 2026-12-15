@@ -478,25 +478,6 @@
   gap: var(--t-sp-3);
   min-height: 132px;
 }
-/* 메뉴 */
-.kx-menu {
-  display: grid;
-  align-self: flex-start;
-  min-width: 180px;
-  padding: var(--t-sp-1) 0;
-  border-radius: var(--t-menu-radius);
-  background: var(--t-menu-bg);
-  box-shadow: var(--t-menu-shadow);
-}
-.kx-menu-item {
-  display: flex;
-  align-items: center;
-  height: var(--t-control-h);
-  padding: 0 var(--t-field-pad-x);
-}
-.kx-menu-item[data-hover] {
-  background: var(--t-layer-hover);
-}
 /* 칩 · 배지 */
 .kx-chips {
   display: flex;

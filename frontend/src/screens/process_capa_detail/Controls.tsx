@@ -4,7 +4,7 @@ import { useId, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
-import { Popover as KitPopover } from '../../ui/kit/Popover.tsx'
+import { DownloadMenu as KitDownloadMenu } from '../../ui/kit/Menu.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
@@ -126,13 +126,9 @@ export function Toggle(props: { label: string; on: boolean; disabled?: boolean; 
   )
 }
 
-/** st.popover 꼴 메뉴 — 공용 팝오버(ui/kit/Popover) 옛 겉 pcd. */
-export function Menu(props: { label: string; icon?: string; dataKey: string; children: ReactNode }) {
-  return (
-    <KitPopover look="pcd" label={props.label} icon={props.icon} name={props.dataKey}>
-      {props.children}
-    </KitPopover>
-  )
+/** 「내려받기 ▾」 메뉴(지금 st.popover 안 내려받기 단추들) — 공용 내려받기 메뉴(ui/kit/Menu) 옛 겉 pcd. */
+export function DownloadMenu(props: { label: string; dataKey: string; items: { label: string; href: string; file: string; name: string }[] }) {
+  return <KitDownloadMenu look="pcd" label={props.label} name={props.dataKey} items={props.items} />
 }
 
 /** 내려받기 단추(st.download_button 꼴) — 서버 주소로 받는다. */

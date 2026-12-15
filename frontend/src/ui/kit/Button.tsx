@@ -55,6 +55,8 @@ type ButtonVariant = {
   /** 판을 여닫는 단추 — 지금 열렸나 · 여는 판의 id. */
   expanded?: boolean | undefined
   controls?: string | undefined
+  /** 여는 것이 메뉴일 때(aria-haspopup). */
+  opens?: 'menu' | undefined
   /** 켜고 끄는 단추 — 지금 켰나. */
   pressed?: boolean | undefined
   /** 이 단추와 같은 일을 하는 글쇠(aria-keyshortcuts). */
@@ -379,6 +381,7 @@ export function Button(props: ButtonProps) {
     title: skin.tip === 'title' ? (tipText ?? undefined) : undefined,
     'aria-label': skin.named || shortened || props.iconOnly ? props.label : undefined,
     'aria-describedby': bubble && (skin.describe === 'held' || (skin.describe === 'open' && tip.open)) ? tip.id : undefined,
+    'aria-haspopup': props.opens,
     'aria-expanded': props.expanded,
     'aria-controls': props.controls,
     'aria-pressed': props.pressed,

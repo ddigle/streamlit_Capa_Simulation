@@ -1,10 +1,10 @@
 // Purpose: 산출 결과 화면의 입력 부품 — 지금 Streamlit 위젯(탭 · 표시 방식 고름 · 고르기 상자 · 토글 · 여러 고름 · 풍선 · 「내려받기 ▾」 · 접는 상자)과 같은 꼴 · 같은 낱말로 그린다(결정 9).
 // 글은 모두 서버 덩이에서 받는다(결정 4) — 여기는 꼴과 키보드 동작만.
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { usePopoverDismiss } from '../../ui/modal.ts'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { DownloadMenu as KitDownloadMenu } from '../../ui/kit/Menu.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
 
 /** 안쪽 탭 줄(st.tabs — 아이콘 + 글, 열린 탭은 강조색 밑줄). 화살표 키로 옮긴다. */
@@ -220,32 +220,7 @@ export function MultiSelect(props: {
 /** 「내려받기 ▾」 메뉴(table_toolbar.render_download_menu) — 안에 CSV · 시트 엑셀 받기. 파일은 서버가 누를 때 짓는다. 항목을 눌러 받아도
  *  판은 열린 채다(지금 st.popover 안 st.download_button — 이어 다른 파일을 고른다). */
 export function DownloadMenu(props: { label: string; items: { label: string; href: string; file: string }[]; name: string }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  const close = useCallback(() => setOpen(false), [])
-  // 바깥 누름 · Esc 로 닫고, Esc 면 판 안 초점을 연 단추로 돌린다(공용 팝오버 손잡이 — shell-17).
-  usePopoverDismiss(open, close, box, toggle)
-  return (
-    <div className="calc-download" ref={box} data-key={props.name}>
-      <button ref={toggle} type="button" className="calc-button calc-button-small capa-popover-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="download" />
-        <span>{props.label}</span>
-        {/* 열린 동안 ▴ — 지금 st.popover · 다른 「내려받기 ▾」 메뉴와 같은 꼴(보드 D7-LOOK ①). */}
-        <Icon name={open ? 'expand_less' : 'expand_more'} />
-      </button>
-      {open ? (
-        <div className="calc-menu calc-download-menu" role="menu">
-          {props.items.map((item) => (
-            <a key={item.href} role="menuitem" className="calc-button calc-download-item" href={item.href} download={item.file}>
-              <Icon name="download" />
-              <span>{item.label}</span>
-            </a>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  )
+  return <KitDownloadMenu look="calc" {...props} />
 }
 
 /** CSV 단추 하나(render_csv_download — 메뉴 없이). */

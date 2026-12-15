@@ -241,6 +241,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'space3d/motion.ts',
       'ui/ContextMenu.tsx',
       'ui/controls.tsx',
+      'ui/kit/Menu.tsx',
     ],
   },
   {
@@ -256,6 +257,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'space3d/motion.ts',
       'ui/ContextMenu.tsx',
       'ui/controls.tsx',
+      'ui/kit/Menu.tsx',
     ],
   },
   {
@@ -287,8 +289,8 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   { key: 'Numpad0', does: '3D 둘러보기 전체 보기(숫자판 0)', where: ['space3d/Space3DView.tsx'] },
   { key: 'PageUp', does: '한 화면 위(Alt 는 왼쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'PageDown', does: '한 화면 아래(Alt 는 오른쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
-  { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸) · 메뉴 첫 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx'] },
-  { key: 'End', does: '줄 끝 칸(Ctrl 은 표 끝 칸) · 메뉴 끝 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx'] },
+  { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸) · 메뉴 첫 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx', 'ui/kit/Menu.tsx'] },
+  { key: 'End', does: '줄 끝 칸(Ctrl 은 표 끝 칸) · 메뉴 끝 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx', 'ui/kit/Menu.tsx'] },
   { key: 'F2', does: '칸 · 줄 이름 편집 열기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx', 'screens/scenario_management/ListGrid.tsx'] },
   { key: 'F3', does: '찾기 다음 일치(Shift 는 이전)', where: ['grid/core/keys.ts', 'grid/view/GridToolbar.tsx'] },
   { key: 'Delete', does: '고른 칸 · 고른 줄 지우기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx'] },

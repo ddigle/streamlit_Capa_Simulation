@@ -285,20 +285,23 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
 const POPOVER_WRAPPERS = [
   'screens/admin_area/parts.tsx Popover',
   'screens/available_equipment_status/Loader.tsx Popover',
-  'screens/process_capa_detail/Controls.tsx Menu',
   'screens/required_shortening/parts.tsx Popover',
   'screens/space_status/widgets.tsx StPopover',
   'ui/stlike/stlike.tsx Popover',
 ]
-// 판 닫기 손잡이(usePopoverDismiss)를 바로 부르는 곳 — 공용 팝오버 말고는 아직 부품으로 모으지 않은 판이다(내려받기 메뉴 둘 · 생산 계획 「⋯」 · 표 칸 판 넷 ·
-// 편집 표 「단축키」 판).
+// 옛 겉 메뉴 — 「내려받기 ▾」 감싸개 넷(산출 결과 · Static 대비 일정 · 공정 Capa 상세 · 필요 단축 일정)과 생산 계획 「⋯」.
+const MENU_CALLERS = [
+  'screens/available_equipment_status/Gap.tsx DownloadMenu',
+  'screens/calculation_result/controls.tsx DownloadMenu',
+  'screens/load_conversion/GridTab.tsx GridTab',
+  'screens/process_capa_detail/Controls.tsx DownloadMenu',
+  'screens/required_shortening/dialogs.tsx Downloads',
+]
+// 판 닫기 손잡이(usePopoverDismiss)를 바로 부르는 곳 — 공용 팝오버 말고는 아직 부품으로 모으지 않은 판이다(표 칸 판 넷 · 편집 표 「단축키」 판).
 const DISMISS_CALLERS = [
   'grid/view/GridToolbar.tsx',
   'grid/view/HideColumns.tsx',
   'grid/view/LocalBar.tsx',
-  'screens/available_equipment_status/Gap.tsx',
-  'screens/calculation_result/controls.tsx',
-  'screens/load_conversion/GridTab.tsx',
   'screens/space_status/FloorTable.tsx',
   'ui/DataTable.tsx',
   'ui/kit/Popover.tsx',
@@ -324,13 +327,31 @@ describe('갈라 쓰기 금지 그물 — 팝오버 · 메뉴', () => {
     expect([...drawn].sort()).toEqual([...POPOVER_WRAPPERS].sort())
   })
 
+  it('「내려받기 ▾」 · 「<동사> ▾」 메뉴는 공용 메뉴 하나다 — 옛 겉은 장부의 자리에서만, 배관(PopoverBox)은 ui/kit 안', () => {
+    const drawn = new Set<string>()
+    const box: string[] = []
+    for (const name of files(/\.tsx$/)) {
+      if (name.startsWith('ui/kit/')) continue
+      const body = code(name)
+      if (/\bPopoverBox\b/.test(body)) box.push(name)
+      for (const { local } of kitImports(body, 'Menu')) {
+        for (const { at, attrs } of openings(body, local)) if (/(?:^|\s)look=/.test(attrs)) drawn.add(`${name} ${definitionAt(body, at)}`)
+      }
+    }
+    expect([...drawn].sort()).toEqual([...MENU_CALLERS].sort())
+    expect(box).toEqual([])
+    // 화면이 메뉴 그릇 · 메뉴 줄을 손으로 짓지 않는다(견본 화면 밖 — 오른쪽 누름 메뉴는 ui/ContextMenu).
+    const hand = files(/\.tsx$/).filter((name) => /role="menu(?:item)?"/.test(code(name)))
+    expect(hand).toEqual(['ui/ContextMenu.tsx'])
+  })
+
   it('판 닫기 손잡이를 바로 부르는 곳은 장부뿐이다 — 새 판은 공용 팝오버로 짓는다', () => {
     const calling = files(/\.tsx$/).filter((name) => /\busePopoverDismiss\(/.test(code(name)))
     expect(calling).toEqual([...DISMISS_CALLERS].sort())
   })
 
-  it('화면 CSS · 소스는 공용 팝오버 클래스(kit-pop…)를 달거나 고르지 않는다', () => {
-    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/') && /\bkit-pop\b/.test(code(name)))
+  it('화면 CSS · 소스는 공용 팝오버 · 메뉴 클래스(kit-pop… · kit-menu…)를 달거나 고르지 않는다', () => {
+    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/') && /\bkit-(?:pop|menu)\b/.test(code(name)))
     expect(touching).toEqual([])
   })
 })

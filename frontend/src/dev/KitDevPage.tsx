@@ -8,6 +8,7 @@ import { ActionRow, SaveRow } from '../ui/kit/ActionBar.tsx'
 import { Button } from '../ui/kit/Button.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
+import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { Popover } from '../ui/kit/Popover.tsx'
 import '../tokens/gen/kit-ix.css'
@@ -371,16 +372,18 @@ export default function KitDevPage() {
               DEMO
             </Popover>
           </div>
-          <div className="kx-menu" role="menu" aria-label="내려받기">
-            <span className="kx-menu-item" role="menuitem">
-              CSV
-            </span>
-            <span className="kx-menu-item" role="menuitem" data-hover="">
-              Excel(.xlsx)
-            </span>
-            <span className="kx-menu-item" role="menuitem">
-              그림(.png)
-            </span>
+          <div className="kx-pop-room">
+            <DownloadMenu
+              open
+              label="내려받기"
+              onOpenChange={shut}
+              items={[
+                { label: 'CSV', href: '#csv', file: 'demo.csv' },
+                { label: 'Excel(.xlsx)', href: '#xlsx', file: 'demo.xlsx' },
+                { label: '그림(.png)', href: '#png', file: 'demo.png' },
+              ]}
+            />
+            <Menu label="더 보기" icon="more_horiz" iconOnly quiet items={[{ label: '가상 제품 등록', icon: 'library_add', onPick: shut }]} />
           </div>
         </Section>
 

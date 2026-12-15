@@ -6,12 +6,13 @@ import { Popover as Admin } from '../../screens/admin_area/parts.tsx'
 import { DownloadMenu as GapDownloads } from '../../screens/available_equipment_status/Gap.tsx'
 import { Popover as Loader } from '../../screens/available_equipment_status/Loader.tsx'
 import { DownloadMenu as CalcDownloads } from '../../screens/calculation_result/controls.tsx'
-import { Download, Menu } from '../../screens/process_capa_detail/Controls.tsx'
+import { DownloadMenu as DetailDownloads } from '../../screens/process_capa_detail/Controls.tsx'
 import { Downloads } from '../../screens/required_shortening/dialogs.tsx'
 import { Popover as Shortening } from '../../screens/required_shortening/parts.tsx'
 import { StPopover } from '../../screens/space_status/widgets.tsx'
 import { Popover as Stlike } from '../stlike/stlike.tsx'
 import { TIP_DELAY_FALLBACK_MS } from '../Tip.tsx'
+import { Menu } from './Menu.tsx'
 import { POPOVER_LOOKS } from './Popover.tsx'
 import { POPOVER_TABLE } from './popoverLooks.table.ts'
 
@@ -38,15 +39,13 @@ const CASES: Record<string, ReactElement> = {
   'space 풍선 · 넓힘 · 판 폭': <StPopover label="DEMO 판" stretch width={320} help="**DEMO** 풍선">{body}</StPopover>,
   'space 잠김': <StPopover label="DEMO 판" disabled>{body}</StPopover>,
   'space 바깥이 엶': <StPopover label="DEMO 판" open onOpenChange={press}>{body}</StPopover>,
-  'pcd 보통': (
-    <Menu label="내려받기" icon="download" dataKey="demo">
-      <Download label="CSV" href="/demo.csv" fileName="demo.csv" dataKey="demo_csv" icon="download" />
-      <Download label="시트 엑셀" href="/demo.xlsx" fileName="demo.xlsx" dataKey="demo_xlsx" icon="download" />
-    </Menu>
-  ),
+  'pcd 보통': <DetailDownloads label="내려받기" dataKey="demo" items={FILES.map((item) => ({ ...item, name: item.file.replace('.', '_') }))} />,
   'calc 보통': <CalcDownloads label="내려받기" name="demo" items={FILES} />,
   'gap 보통': <GapDownloads label="내려받기" name="demo" items={FILES} />,
   'shkdown 보통': <Downloads label="내려받기" items={FILES.map((item) => ({ key: item.file, label: item.label, fileName: item.file, href: item.href }))} />,
+  'plan 풍선 · 그림만': (
+    <Menu look="plan" label="더 보기" icon="more_horiz" iconOnly help="더 보기" name="pkg_plan_more" items={[{ label: '가상 제품 등록', icon: 'library_add', name: 'open_virtual_product', onPick: press }]} />
+  ),
   'eql 닫힘': <Loader label="공정별" fullName="공정으로 불러오기" title="공정으로 불러오기" open={false} testId="demo" onToggle={press}>{body}</Loader>,
   'eql 열림 · 넓은 판': <Loader label="조건별" fullName="조건으로 불러오기" title="DEMO 조건" open wide testId="demo" onToggle={press}>{body}</Loader>,
 }

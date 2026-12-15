@@ -4,7 +4,7 @@ import { createElement, type FC } from 'react'
 import { describe, expect, it } from 'vitest'
 import { Popover as AdminPopover } from '../screens/admin_area/parts.tsx'
 import { DownloadMenu as CalcDownloads } from '../screens/calculation_result/controls.tsx'
-import { Menu } from '../screens/process_capa_detail/Controls.tsx'
+import { DownloadMenu as DetailDownloads } from '../screens/process_capa_detail/Controls.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -29,7 +29,7 @@ describe('팝오버 여는 단추 자리(지금 st.popover 잰 값)', () => {
   it('산출 결과 · 공정 Capa 상세 「내려받기 ▾」 · Admin 팝오버 단추가 그 꼴을 쓴다', () => {
     const drawn = [
       createElement(CalcDownloads, { label: '내려받기', name: 'demo', items: [] }),
-      createElement(Menu as FC<{ label: string; dataKey: string }>, { label: '내려받기', dataKey: 'demo' }),
+      createElement(DetailDownloads, { label: '내려받기', dataKey: 'demo', items: [] }),
       createElement(AdminPopover as FC<{ label: string; name: string }>, { label: 'DEMO 판', name: 'demo' }),
     ]
     for (const item of drawn) {

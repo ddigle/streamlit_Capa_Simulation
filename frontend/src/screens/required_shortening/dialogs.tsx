@@ -8,6 +8,7 @@ import { ForeignAnswerError, LostAnswerError } from '../../api/lostAnswer.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { DownloadMenu as KitDownloadMenu } from '../../ui/kit/Menu.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { sendJson, VIEW_PATH, WriteError, type Baselines, type Cumulative, type WriteResult } from './api.ts'
 import { Help, Popover } from './parts.tsx'
@@ -573,21 +574,8 @@ export function BaselineDelete(props: { selected: { id: string; name: string }; 
 
 /** 「내려받기 ▾」(지금 render_download_menu — CSV 들 · 「진척 보고」) — 항목을 눌러 받아도 판은 열린 채다(지금 st.popover 안 st.download_button). */
 export function Downloads(props: { label: string; items: { key: string; label: string; fileName: string; href: string }[] }) {
-  return (
-    <Popover label={props.label} icon="download" name="equipment_shortening_downloads">
-      {() => (
-        <>
-          {props.items.map((item) => (
-            <a key={item.key} className="shk-menu-item" href={item.href} download={item.fileName} data-key={item.key}>
-              {/* 항목 그림은 파일 종류와 상관없이 내려받기 — 지금 앱 · 다른 「내려받기 ▾」 메뉴와 같은 꼴(보드 D7-LOOK ③). */}
-              <Icon name="download" />
-              {item.label}
-            </a>
-          ))}
-        </>
-      )}
-    </Popover>
-  )
+  const items = props.items.map((item) => ({ label: item.label, href: item.href, file: item.fileName, name: item.key }))
+  return <KitDownloadMenu look="shk" label={props.label} name="equipment_shortening_downloads" items={items} />
 }
 
 /** 공정 고르기 칸(필요 단축 일정 · 표준 목표 조건 카드) — 한 줄 값 칸(처음 고른 공정 + 「외 n개」)을 누르면 판이 펴진다. 여럿 고른 뒤

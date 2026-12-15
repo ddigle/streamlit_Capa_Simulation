@@ -2,8 +2,8 @@
 // 닫기 · 초점 · 판 끝 Tab 은 ui/modal.ts usePopoverDismiss 한 벌, 가로 자리는 ui/popoverPlace.ts 다. 화면은 정해 둔 변형만 고른다(PopoverProps —
 // docs/react/kit/k12-popover-menu.md). look 은 옮기는 동안만 쓰는 옛 겉 이름이다 — 그 자리 지금 꼴(짜임 · 클래스 · 풍선 길 · 자리 셈)을 그대로 그려
 // 꼴 바뀜 0 으로 한 벌에 모은다(팝업 · 단추 선례). 화면의 팝오버 부품은 이름만 남은 얇은 감싸개로 이 부품을 부르고(kitCoverage 장부), 겉 입힘(규격 ④)
-// 에서 'kit' 하나로 걷는다.
-import { useCallback, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+// 에서 'kit' 하나로 걷는다. 항목을 고르는 판(「<동사> ▾」 · 「내려받기 ▾」)은 Menu · DownloadMenu 가 배관 PopoverBox 위에 짓는다.
+import { useCallback, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { popoverShift } from '../../grid/core/equip/place.ts'
 import { Icon } from '../Icon.tsx'
 import { usePopoverDismiss, type PopoverTab } from '../modal.ts'
@@ -15,6 +15,8 @@ import './popover.css'
 /** 겉 — kit = 규격 겉. 나머지는 옮기는 동안만 쓰는 옛 겉(규격 ④ 에서 걷는다). */
 export type PopoverLook = 'kit' | LegacyPopoverLook
 export type LegacyPopoverLook = 'stl' | 'adm' | 'shk' | 'space' | 'pcd' | 'eql'
+/** 메뉴만 쓰는 옛 겉 — 산출 결과 · Static 대비 일정 「내려받기 ▾」, 생산 계획 「⋯」. */
+export type LegacyMenuLook = 'calc' | 'gap' | 'plan'
 
 /** 화면이 고르는 정해 둔 변형(규격 K12). */
 type PopoverVariant = {
@@ -54,10 +56,22 @@ export type PopoverProps = PopoverVariant & (NoHatches | LegacyHatches)
 
 type Held = PopoverVariant & Partial<Omit<LegacyHatches, 'look'>>
 
+/** 배관 몫 — Menu · DownloadMenu 만 준다(ui/kit 안에서만 — kitCoverage 그물). */
+type BoxProps = Held & {
+  look?: PopoverLook | LegacyMenuLook | undefined
+  /** 판이 메뉴 그릇인가 — 여는 단추가 메뉴를 연다고 말하고 판이 role=menu 가 된다(규격 겉 — 옛 겉은 겉 표가 정한다). */
+  menu?: boolean | undefined
+  onKeyDown?: ((event: KeyboardEvent<HTMLElement>) => void) | undefined
+  /** 여는 단추 — 고른 줄이 초점을 돌려줄 자리. */
+  toggleRef?: RefObject<HTMLButtonElement | null> | undefined
+}
+
 type Skin = {
   tag: 'div' | 'span'
   root: (props: Held) => string
   toggle: string
+  /** 이름(data-key)을 다는 자리 — 없으면 뿌리. */
+  nameOn?: 'toggle'
   /** 단추 종류 표지(data-kind)를 다는 겉. */
   kindMark?: boolean
   /** 여는 단추가 판을 가리키는 표지(aria-controls). */
@@ -74,6 +88,7 @@ type Skin = {
   panelId?: boolean
   /** 판에 접근성 이름(단추 글)을 다나. */
   panelLabel?: boolean
+  panelRole?: 'menu'
   /** 넓은 판 표지(data-wide). */
   wideMark?: boolean
   /** 가로 자리 — fit: 보이는 칸 안으로(단추 오른쪽 끝 맞춤 먼저), shift: 넘친 만큼만 왼쪽으로, css: 그 자리 CSS 그대로. */
@@ -83,7 +98,7 @@ type Skin = {
   takesFocus?: boolean
 }
 
-const SKINS: Record<PopoverLook, Skin> = {
+const SKINS: Record<PopoverLook | LegacyMenuLook, Skin> = {
   kit: {
     tag: 'span',
     root: () => 'kit-pop',
@@ -176,10 +191,49 @@ const SKINS: Record<PopoverLook, Skin> = {
     tab: 'free',
     takesFocus: true,
   },
+  calc: {
+    tag: 'div',
+    root: () => 'calc-download',
+    toggle: 'calc-button calc-button-small capa-popover-toggle',
+    opens: 'menu',
+    face: 'span',
+    tip: 'held',
+    panelTag: 'div',
+    panel: () => 'calc-menu calc-download-menu',
+    panelRole: 'menu',
+    place: 'css',
+    tab: 'hold',
+  },
+  gap: {
+    tag: 'div',
+    root: () => 'eqg-download',
+    toggle: 'eqg-download-button',
+    opens: 'menu',
+    face: 'span',
+    tip: 'held',
+    panelTag: 'div',
+    panel: () => 'eqg-download-menu',
+    panelRole: 'menu',
+    place: 'css',
+    tab: 'hold',
+  },
+  plan: {
+    tag: 'div',
+    root: () => 'capa-st-popover',
+    toggle: 'capa-button capa-popover-toggle',
+    nameOn: 'toggle',
+    face: 'span',
+    tip: 'held',
+    panelTag: 'div',
+    panel: () => 'capa-st-popover-body',
+    panelRole: 'menu',
+    place: 'css',
+    tab: 'hold',
+  },
 }
 
 /** 옛 겉 이름 목록(그물이 읽는다) — 겉 입힘(규격 ④)이 끝나면 'kit' 하나만 남는다. */
-export const POPOVER_LOOKS = Object.keys(SKINS) as PopoverLook[]
+export const POPOVER_LOOKS = Object.keys(SKINS) as (PopoverLook | LegacyMenuLook)[]
 
 /** 판 자리 — 넘친 만큼만 왼쪽으로 당긴다(왼쪽 끝 틈은 남김). */
 function shiftPanel(panel: HTMLElement): void {
@@ -198,7 +252,8 @@ function BareCaret() {
   )
 }
 
-export function Popover(props: PopoverProps) {
+/** 부품 안 배관 — 메뉴 그릇 · 판 키까지 받는다. 화면은 Popover · Menu · DownloadMenu 를 부른다. */
+export function PopoverBox(props: BoxProps) {
   const look = props.look ?? 'kit'
   const skin = SKINS[look]
   const { onOpenChange } = props
@@ -213,7 +268,8 @@ export function Popover(props: PopoverProps) {
   )
   const close = useCallback(() => setOpen(false), [setOpen])
   const box = useRef<HTMLDivElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
+  const ownToggle = useRef<HTMLButtonElement>(null)
+  const toggle = props.toggleRef ?? ownToggle
   const panel = useRef<HTMLDivElement>(null)
   const panelId = useId()
   const tip = useTip('center')
@@ -233,13 +289,15 @@ export function Popover(props: PopoverProps) {
   const describedBy = help && (skin.tip === 'held' || (skin.tip === 'open' && tip.open)) ? tip.id : undefined
   const caret = <Icon name={open ? 'expand_less' : 'expand_more'} />
   const Root = skin.tag
-  const Panel = skin.panelTag
+  // 메뉴 그릇은 구획이 아니다 — 규격 겉도 <div role=menu> 다.
+  const Panel = look === 'kit' && props.menu ? 'div' : skin.panelTag
   const style: CSSProperties | undefined = props.width ? { width: `min(${props.width}px, 92vw)` } : undefined
   return (
     <Root
       className={skin.root(props)}
       ref={box}
-      data-key={props.name}
+      data-key={skin.nameOn === 'toggle' ? undefined : props.name}
+      onKeyDown={props.onKeyDown}
       onBlur={
         takesFocus
           ? (event) => {
@@ -261,6 +319,7 @@ export function Popover(props: PopoverProps) {
           help={help}
           expanded={open}
           controls={open ? panelId : undefined}
+          opens={props.menu ? 'menu' : undefined}
           testId={props.testId}
           trailing={props.iconOnly ? undefined : caret}
           onClick={() => setOpen(!open)}
@@ -272,6 +331,8 @@ export function Popover(props: PopoverProps) {
           className={skin.toggle}
           data-kind={skin.kindMark ? 'secondary' : undefined}
           title={skin.tip === 'title' ? (help ?? undefined) : undefined}
+          data-key={skin.nameOn === 'toggle' ? props.name : undefined}
+          aria-label={props.iconOnly ? props.label : undefined}
           aria-haspopup={skin.opens}
           aria-expanded={open}
           aria-controls={skin.controls ? panelId : undefined}
@@ -288,7 +349,7 @@ export function Popover(props: PopoverProps) {
           ) : (
             <>
               <Icon name={props.icon} />
-              <span>{props.label}</span>
+              {props.iconOnly ? null : <span>{props.label}</span>}
               {caret}
             </>
           )}
@@ -298,8 +359,9 @@ export function Popover(props: PopoverProps) {
       {open ? (
         <Panel
           ref={panel}
-          className={skin.panel(props)}
+          className={look === 'kit' && props.menu ? 'kit-pop-panel kit-menu' : skin.panel(props)}
           id={skin.panelId ? panelId : undefined}
+          role={look === 'kit' && props.menu ? 'menu' : skin.panelRole}
           aria-label={skin.panelLabel ? (props.panelName ?? props.label) : undefined}
           data-wide={(skin.wideMark && props.wide) || undefined}
           data-align={look === 'kit' ? (props.align ?? 'start') : undefined}
@@ -310,4 +372,8 @@ export function Popover(props: PopoverProps) {
       ) : null}
     </Root>
   )
+}
+
+export function Popover(props: PopoverProps) {
+  return <PopoverBox {...props} />
 }

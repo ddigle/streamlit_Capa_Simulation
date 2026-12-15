@@ -1,0 +1,37 @@
+/* 공용 메뉴 규격 겉(K12 — docs/react/kit/k12-popover-menu.md) — 판은 공용 팝오버(.kit-pop-panel)이고 메뉴는 안 여백을 줄여 줄이 끝까지 닿는다. 줄 높이는
+   밀도(data-density)를 따르는 단추 높이. */
+.kit-menu {
+  --c-menu-min-w: 180px;
+  gap: 0;
+  min-width: var(--c-menu-min-w);
+  padding: var(--t-sp-1) 0;
+}
+.kit-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--t-btn-gap);
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--t-control-h);
+  margin: 0;
+  padding: 0 var(--t-field-pad-x);
+  border: 0;
+  background: transparent;
+  color: var(--t-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kit-menu-item:hover {
+  background: var(--t-layer-hover);
+}
+.kit-menu-item:focus-visible {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: calc(-1 * var(--t-focus-w));
+}
+.kit-menu-item .capa-icon {
+  color: var(--t-text-2);
+  font-size: var(--t-icon-md);
+}
