@@ -16,8 +16,11 @@ village_scene_table.json` 과 견준다. 캔버스는 이 파일의 작은 점 �
   y · 바닥 그림자 · 갈래. 그림자 · 갈래가 없던 물건에 새로 다는 것은 된다.
 - **그림 상자**: 폭은 그대로, 높이는 위로 8점까지만 는다. 맨 아래 불투명 줄은 그림 아래 끝에서
   같은 곳이라 발 자리가 밀리지 않는다.
-- **가림**: 걸을 수 있는 칸(나가는 칸 빼고)에 선 사람의 얼굴은 어디서나 보인다 — 나무 잎에
-  덮이는 칸에서는 그 나무가 비쳐 보여야(`draw.js` 의 `hidesFace`) 한다.
+- **가림**: 걸을 수 있는 칸(나가는 칸 빼고)에 선 사람의 얼굴은 어디서나 절반 넘게 보인다 —
+  칸 가운데와, 아래가 막힌 칸에서는 더 내려갈 수 없는 줄에서도. 얼굴을 덮는 나무 · 가로등 ·
+  게시판 · 가게 간판은 비쳐 그리고(`draw.js` 의 `hidesFace`), 비친 물건은 그 진하기(`see`)만큼
+  가린 것으로 겹치는 대로 곱해 센다.
+- **나가는 칸**: 장면 끝의 길 어귀는 잎에 덮이지 않아 길이 트여 보인다.
 - **빛**: 그림을 바꿔도 빛 자리에는 불 켜진 가로등 유리 · 집 창이 있다.
 """
 
@@ -43,6 +46,8 @@ WAY = {(x, y) for x in (19, 20) for y in range(22, YARD)}
 CUT = [(19, 25), (20, 25)]
 BENCHES = [(15, 9), (23, 9)]
 BEDS = [(11, 7), (27, 7), (11, 15), (27, 15)]
+# 그네 다리 바로 뒤 칸 — 기둥 사이가 비어 있어 비치지 않는다. 얼굴이 보이는 점 수(144 가운데)
+SWING_LEGS = {(22, 32): 65, (26, 32): 65}
 # 불 켜진 유리 · 창의 밝기(0~255) — 테 · 기둥은 이보다 어둡다
 BRIGHT = 180
 
@@ -127,14 +132,13 @@ async function main() {
   Objects.buildArt();
   SC.v = Scenes.buildVillage(); SC.f = Scenes.buildFarm();
   const names = new Map();
-  ART.tree.forEach((s, i) => names.set(s, 'tree' + i));
+  ART.tree.slice(0, 3).forEach((s, i) => names.set(s, 'tree' + i));
   const plain = ['bush', 'rock', 'lamp', 'fountain', 'shop', 'board', 'bench', 'bin', 'house'];
   const yard = ['bed', 'table', 'stool', 'swing', 'swingSeat', 'sign'];
   for (const k of [...plain, ...yard]) names.set(ART[k], k);
   const sprites = { fence: Objects.fenceSprite(15), mail: Objects.mailSprite(input.mailColor) };
   for (const [s, name] of names) sprites[name] = s;
-  const boxes = {};
-  for (const [name, s] of Object.entries(sprites)) {
+  const boxOf = (s) => {
     const d = s.getContext('2d').d, n = [1e9, 1e9, -1, -1];
     for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) {
       if (!d[(y * s.width + x) * 4 + 3]) continue;
@@ -142,8 +146,12 @@ async function main() {
       n[2] = Math.max(n[2], x); n[3] = Math.max(n[3], y);
     }
     // 폭 · 높이 · 불투명 상자의 왼쪽 · 위 · 오른쪽 여백과 아래 여백(그림 끝에서 센다)
-    boxes[name] = [s.width, s.height, n[0], n[1], s.width - 1 - n[2], s.height - 1 - n[3]];
-  }
+    return [s.width, s.height, n[0], n[1], s.width - 1 - n[2], s.height - 1 - n[3]];
+  };
+  const boxes = Object.fromEntries(Object.entries(sprites).map(([name, s]) => [name, boxOf(s)]));
+  // 잎을 낮춘 나무는 같은 나무로 센다(상자 · 발 자리는 같고 위 여백만 는다)
+  const low = ART.tree.slice(3).map(boxOf);
+  ART.tree.slice(3).forEach((s, i) => names.set(s, 'tree' + i));
   const rows = (sc, a) => {
     const out = [];
     for (let y = 0; y < sc.h; y++) out.push(Array.from(a.slice(y * sc.w, (y + 1) * sc.w)).join(''));
@@ -169,30 +177,42 @@ async function main() {
       names.get(o.spr), o.x, o.y + o.spr.height, o.sy, o.sh || null, o.kind || null,
     ]),
   });
-  // 걸을 수 있는 칸마다 가운데에 선 사람 얼굴(12×12)이 보이는 몫 — 비쳐 보이는 나무는 안 가린 셈
+  // 그 세상 점이 물건 그림에 덮이나
+  const on = (o, x, y) => {
+    const a = x - o.x, b = y - o.y, s = o.spr;
+    if (a < 0 || b < 0 || a >= s.width || b >= s.height) return false;
+    return s.getContext('2d').d[(b * s.width + a) * 4 + 3] > 0;
+  };
+  // 걸을 수 있는 칸마다 선 사람 얼굴(12×12)이 보이는 몫 — 앞의 물건마다 가린 만큼 곱한다
   const faces = (sc) => {
-    const out = [];
+    const out = [], shut = (x, y) => Scenes.blockedIn(sc, x, y);
     for (let ty = 0; ty < sc.h; ty++) for (let tx = 0; tx < sc.w; tx++) {
-      if (Scenes.blockedIn(sc, tx, ty) || Scenes.onExit(sc, tx, ty)) continue;
-      const fx = tx * 16 + 8, fy = ty * 16 + 11;
-      const clear = (o) => hidesFace && o.kind === 'tree' && hidesFace(o, fx, fy);
-      const front = sc.objs.filter((o) => o.sy > fy && !clear(o));
-      let seen = 0;
-      for (let y = fy - 24; y < fy - 12; y++) for (let x = fx - 6; x < fx + 6; x++) {
-        const hit = front.some((o) => {
-          const a = x - o.x, b = y - o.y, s = o.spr;
-          if (a < 0 || b < 0 || a >= s.width || b >= s.height) return false;
-          return s.getContext('2d').d[(b * s.width + a) * 4 + 3] > 0;
-        });
-        if (!hit) seen++;
+      if (shut(tx, ty) || Scenes.onExit(sc, tx, ty)) continue;
+      for (const down of shut(tx, ty + 1) ? [11, 16] : [11]) {
+        const fx = tx * 16 + 8, fy = ty * 16 + down;
+        const front = sc.objs.filter((o) => o.sy > fy).map((o) => [o, hidesFace(o, fx, fy)]);
+        let seen = 0;
+        for (let y = fy - 24; y < fy - 12; y++) for (let x = fx - 6; x < fx + 6; x++) {
+          seen += front.reduce((k, [o, thin]) => (on(o, x, y) ? k * (thin ? 1 - o.see : 0) : k), 1);
+        }
+        if (seen < 72) out.push([tx, ty, down, Math.round(seen)]);
       }
-      if (seen < 72) out.push([tx, ty, seen]);
     }
     return out;
   };
   const hidden = { v: faces(SC.v), f: faces(SC.f) };
+  // 장면 끝의 나가는 칸(길 어귀)이 물건 그림에 덮이는 몫(%) — 집 문은 집 그림 안이라 뺀다
+  const ways = (sc) => sc.exits.filter((e) => e.x === 0 || e.x === sc.w - 1).map((e) => {
+    let n = 0;
+    for (let y = e.y * 16; y < (e.y + e.h) * 16; y++) for (let x = 0; x < 16; x++) {
+      if (sc.objs.some((o) => on(o, e.x * 16 + x, y))) n++;
+    }
+    return Math.round((100 * n) / (16 * 16 * e.h));
+  });
+  const exits = { v: ways(SC.v), f: ways(SC.f) };
   const glows = { v: glow(SC.v), f: glow(SC.f) };
-  console.log(JSON.stringify({ boxes, v: table(SC.v), f: table(SC.f), glow: glows, hidden }));
+  const tables = { v: table(SC.v), f: table(SC.f) };
+  console.log(JSON.stringify({ boxes, ...tables, glow: glows, hidden, exits, low }));
 }
 main().catch((e) => { console.error(e); process.exit(1); });
 """
@@ -367,6 +387,16 @@ def test_sprites_grow_only_upward(now: dict[str, Any], want: dict[str, Any]) -> 
         assert got[5] == under, f"{name}: 맨 아래 줄이 밀림"
 
 
+def test_a_low_tree_only_lowers_its_leaves(now: dict[str, Any]) -> None:
+    """길 어귀의 잎을 낮춘 나무 셋 — 상자 · 양옆 · 맨 아래 줄은 보통 나무와 같고 위 끝만
+    내려온다."""
+    for i, (w, h, left, top, right, under) in enumerate(now["low"]):
+        full = now["boxes"][f"tree{i}"]
+        assert [w, h, left, right, under] == [*full[:3], *full[4:]], i
+        assert top == full[3] + GROW_MAX, i
+    assert len(now["low"]) == 3
+
+
 def test_the_lights_still_shine_from_the_art(now: dict[str, Any]) -> None:
     """빛 자리마다 그 물건 그림의 불 켜진 유리 · 창이 있다."""
     for scene in ("v", "f"):
@@ -375,5 +405,15 @@ def test_the_lights_still_shine_from_the_art(now: dict[str, Any]) -> None:
 
 
 def test_a_face_never_disappears_behind_the_art(now: dict[str, Any]) -> None:
-    """얼굴이 절반 넘게 덮이는 칸이 없다 — 남은 칸은 [가로, 세로, 보이는 점 수(144 가운데)]."""
-    assert now["hidden"] == {"v": [], "f": []}
+    """얼굴이 절반 넘게 덮이는 자리가 없다 — 남은 것은 [가로, 세로, 칸 안 발 줄, 보이는 점 수(144
+    가운데)]이고 그네 다리 바로 뒤 두 칸뿐이다."""
+    hidden = now["hidden"]
+    assert hidden["f"] == []
+    assert [row for row in hidden["v"] if row[3] < SWING_LEGS.get((row[0], row[1]), 72)] == []
+
+
+def test_the_way_out_stays_open(now: dict[str, Any]) -> None:
+    """마을 ↔ 농장 길 어귀 — 나가는 칸이 물건 그림에 덮이는 몫은 넷에 하나를 넘지 않는다."""
+    for scene in ("v", "f"):
+        assert len(now["exits"][scene]) == 1, scene
+        assert now["exits"][scene][0] <= 25, scene

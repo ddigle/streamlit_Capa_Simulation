@@ -35,22 +35,27 @@ export const SIZE = Object.freeze({
   mail: [16, 30], bench: [34, 24], house: [98, 98], fence: [18, 24],
   bed: [34, 26], table: [36, 28], stool: [16, 14], swing: [82, 55], sign: [46, 34],
 });
-// 나무 — v 0 잎만 · 1 열매 · 2 꽃. 잎 덩어리 넷은 뒤에서 앞으로
+// 나무 — v 0 잎만 · 1 열매 · 2 꽃. 잎 덩어리 넷은 뒤에서 앞으로. low 는 줄기 위 잎을 통째로 그만큼 낮춘 꼴이다(길 어귀 — 상자 · 발 자리는 같다)
 const CLUMPS = [[16, 30, 15, 9], [22, 21, 8, 7], [8, 22, 8, 7], [15, 11, 10, 8]];
 const APPLE = ['.s.', 'abc', 'bcd'];
 const APPLE_LEG = { a: 'apple.4', b: 'apple.3', c: 'apple.2', d: 'apple.1', s: 'bark.0' };
 const BLOOM = ['.a.', 'abc', '.c.'];
 const BLOOM_LEG = { a: 'blossom.4', b: 'coin.3', c: 'blossom.2' };
-function treeCanvas(v) {
-  const [c, x] = mk(...SIZE.tree); const k = kit(x); const L = RAMP.leaf, B = RAMP.bark; const o = 8;
-  // 줄기 · 뿌리
+function treeCanvas(v, low = 0) {
+  const [c, x] = mk(...SIZE.tree); trunk(kit(x)); x.drawImage(crownCanvas(v), 0, low); return rim(c);
+}
+function trunk(k) {
+  const B = RAMP.bark, o = 8;
   k.P(13, 30 + o, 6, 12, B[2]); k.P(13, 30 + o, 1, 12, B[3]); k.D(16, 30 + o, 1, 12, B[1]); k.P(17, 30 + o, 2, 12, B[1]);
   k.P(15, 33 + o, 1, 3, B[1]); k.P(14, 37 + o, 1, 3, B[1]); k.px(14, 36 + o, B[3]); k.P(16, 40 + o, 1, 2, B[3]);
   k.P(15, 35 + o, 2, 1, B[0]); k.P(15, 34 + o, 2, 1, B[3]);
   k.P(11, 40 + o, 10, 2, B[1]); k.P(11, 40 + o, 4, 1, B[2]); k.px(11, 40 + o, B[3]);
   k.P(9, 41 + o, 3, 1, B[1]); k.P(20, 41 + o, 3, 1, B[0]);
   k.P(13, 31 + o, 6, 1, B[0]); k.D(13, 32 + o, 6, 1, B[0]);
-  // 잎 덩어리 — 위 덩어리마다 아래 덩어리에 그늘을 먼저 드리운다
+}
+function crownCanvas(v) {
+  const [c, x] = mk(...SIZE.tree); const k = kit(x); const L = RAMP.leaf;
+  // 위 덩어리마다 아래 덩어리에 그늘을 먼저 드리운다
   CLUMPS.forEach(([cx, cy, rx, ry], i) => {
     if (i) k.E(cx + 1, cy + 1, rx, ry, L[0]);
     k.ball(cx, cy, rx, ry, L, 0, 4, i ? 4.0 : 4.6);
@@ -74,7 +79,7 @@ function treeCanvas(v) {
     }
     for (const [a, b] of [[17, 6], [9, 9], [3, 19], [10, 23], [22, 17], [25, 25], [5, 31], [15, 33], [23, 33], [14, 14]]) { k.px(a + 2, b + 2, RAMP.blossom[0]); k.dots(a, b, BLOOM, BLOOM_LEG); }
   }
-  return rim(c);
+  return c;
 }
 const BUD = ['ab', 'bc'];
 const BUD_LEG = { a: 'violet.4', b: 'violet.2', c: 'violet.1' };
@@ -475,7 +480,7 @@ function iconCanvas(kind) {
 }
 export const EMOTES = [{ k: 'wave', n: '손 흔들기' }, { k: 'heart', n: '좋아요' }, { k: 'note', n: '흥얼흥얼' }, { k: 'wow', n: '놀람' }, { k: 'what', n: '궁금' }];
 export function buildArt() {
-  ART.tree = [treeCanvas(0), treeCanvas(1), treeCanvas(2)];
+  ART.tree = [0, 8].flatMap((low) => [0, 1, 2].map((v) => treeCanvas(v, low))); // 뒤의 셋은 잎을 낮춘 꼴
   ART.bush = bushCanvas(); ART.rock = rockCanvas(); ART.lamp = lampCanvas(); ART.fountain = fountainCanvas();
   ART.shop = shopCanvas(); ART.board = boardCanvas(); ART.bench = benchCanvas(); ART.bin = binCanvas(); ART.house = houseCanvas();
   ART.bed = bedCanvas(); ART.table = tableCanvas(); ART.stool = stoolCanvas(); ART.swing = swingCanvas(); ART.swingSeat = swingSeatCanvas(); ART.sign = signCanvas();

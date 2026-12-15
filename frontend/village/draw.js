@@ -54,14 +54,15 @@ const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
 // 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이, 앉으면 머리를 내린 만큼 내린다
 const upOf = (e, po) => personBox(e ? e.p.lk : S.save.look, null, po).up;
 
-// 발 점 (x, y) 에 선 사람의 얼굴이 나무 o 의 잎 뒤에 드는가 — 나무 그림이 사람보다 앞에 그려질 때만
+// 발 점 (x, y) 에 선 사람의 얼굴이 물건 o 뒤에 드는가 — 비쳐 보이는 물건(see)이 사람보다 앞에 그려질 때만. 얼굴 가운데가 그림 폭에서 양 끝 pad 를 뺀
+// 안에 있고, 위 끝보다 내려오고, 밑동(맨 아래 12점)보다는 위일 때다
 export function hidesFace(o, x, y) {
-  const fy = y - 17 - o.y;
-  return o.sy > y && Math.abs(x - o.x - 17) < 17 && fy > 2 && fy < 42;
+  const pad = o.pad || 0, fx = x - o.x, fy = y - 17 - o.y;
+  return !!o.see && o.sy > y && fx > pad && fx < o.spr.width - pad && fy >= 0 && fy < o.spr.height - 12;
 }
-// 잎 뒤에 사람이 들면 그 나무만 서서히 비쳐 보인다(사람이 나가면 되돌아온다)
+// 뒤에 사람이 들면 그 물건만 see 까지 서서히 옅어진다(사람이 나가면 되돌아온다)
 let fadeT = 0;
-function treeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y)) ? 0.4 : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
+function seeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y)) ? o.see : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
 
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();
@@ -74,7 +75,9 @@ function draw(t) {
   ctx.drawImage(bakeGround(sc, sc.indoor ? 0 : wf, house ? [house.w, house.f] : null), 0, 0);
   const vx0 = V.camX - 48, vx1 = V.camX + V.vw + 48, vy0 = V.camY - 64, vy1 = V.camY + V.vh + 64;
   const vis = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
-  const L = []; const shadows = [];
+  // 물건은 그림 상자가 화면에 걸치는 동안 그린다(4점은 그림 밖으로 나온 그림자 몫)
+  const inView = (o) => o.x + o.spr.width > V.camX - 4 && o.x < V.camX + V.vw + 4 && o.y + o.spr.height > V.camY - 4 && o.y < V.camY + V.vh + 4;
+  const L = [], shadows = [], feet = [];
   // 밭
   const rain = isRaining(), realRain = weatherOf(dayNow()) === 'rain';
   if (sc === SC.f) {
@@ -95,18 +98,20 @@ function draw(t) {
     for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), it.x * 16 - 1, (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1); }
     for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer === 'solid') L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x: it.x * 16 - 1, y: (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1 }); }
   }
-  for (const o of sc.objs) if (vis(o.x + 20, o.y + 20)) { L.push(o); if (o.sh) shadows.push(o.sh); }
+  for (const o of sc.objs) if (inView(o)) { L.push(o); if (o.sh) shadows.push(o.sh); if (o.feet) feet.push(...o.feet); }
   if (sc === SC.v) for (const mb of S.mail) { L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 17 - SIZE.mail[1] }); shadows.push([mb.x * 16 + 8, mb.y * 16 + 14, 4, 1]); }
   // 사람
   const people = everyoneHere(), at = spotsOf(people);
   for (const e of people) { const o = at(e); if (vis(o.x, o.y)) { L.push({ sy: o.y0, who: e }); shadows.push([o.x, o.y0 - 1, 5, 2]); } }
   L.push({ sy: S.me.y, who: null }); shadows.push([S.me.x, S.me.y - 1, 5, 2]);
+  // 발이 여럿인 물건(그네) — 앉은 사람의 그림자가 이미 있는 자리는 뺀다
+  for (const f of feet) if (!shadows.some((q) => q[0] === f[0] && q[1] === f[1])) shadows.push(f);
   for (const [x, y, rx, ry] of shadows) ctx.drawImage(shadowSprite(rx, ry), Math.round(x) - rx - 1, Math.round(y) - ry - 1);
   L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
   const spots = [null, ...people].map(at), ease = 1 - Math.exp(-clamp(t - fadeT, 0, 100) / 80); fadeT = t;
   for (const d of L) {
     if (d.who !== undefined) { drawPerson(d.who, t, at(d.who)); continue; }
-    ctx.globalAlpha = d.kind === 'tree' ? treeAlpha(d, spots, ease) : 1;
+    ctx.globalAlpha = d.see ? seeAlpha(d, spots, ease) : 1;
     ctx.drawImage(d.spr, Math.round(d.x), Math.round(d.y)); ctx.globalAlpha = 1;
     const k = ACT_KINDS[d.kind]; if (k && k.draw) k.draw(d, t);
     if (d.glow && Math.floor(t / 500) % 2) { ctx.fillStyle = PAL.sparkle; ctx.fillRect(d.x + 14, d.y + 14, 1, 1); ctx.fillRect(d.x + 3, d.y + 20, 1, 1); }
