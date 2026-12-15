@@ -1,31 +1,64 @@
 // Purpose: 텃밭마을 마을 · 농장 물건 그림 — 물건 그림 크기 표(SIZE)를 두고 작물 · 나무 · 가게 · 집 · 울타리 · 놀이 마당 물건 · 흙과 도구 · 감정 아이콘을 그려 미리 굽는다.
-import { PAL, RAMP } from '../palette.js';
+import { FARM, PAL, RAMP } from '../palette.js';
 import { clamp, mulberry32, shade } from '../base.js';
 import { ART } from '../state.js';
 import { chk, eachOval, inEll, inOval, kit, mk, R, outline, pen, rim } from './kit.js';
 
 // ---- 작물 ----------------------------------------------------------------
+// 상자는 18×34, 밑동 줄은 b(칸 맨 아래에서 세 줄 위) — 그리기(draw.js)가 칸 왼쪽 위에서 (−1, −18) 자리에 놓고, 다 익은 것에는 (14, 14) · (3, 20) 에 반짝 점을 얹는다.
+// 범례 — 0 ~ 4 는 잎(leaf 의 단), 나머지는 작물마다
+const LEAFY = { 0: 'leaf.0', 1: 'leaf.1', 2: 'leaf.2', 3: 'leaf.3', 4: 'leaf.4' };
+const CROP_B = 29;
+// 밑동을 덮은 흙더미 — 테두리를 두른 뒤에 얹어 밭 흙에 스며든다
+function mound(k, X, w) { const E = FARM.soil, y = CROP_B; k.P(X + 2, y - 1, w - 4, 1, E[3]); k.P(X, y, w, 1, E[2]); k.P(X + 1, y, w - 5, 1, E[3]); k.P(X + 1, y + 1, w - 2, 1, E[0]); k.px(X + 3, y - 1, E[4]); k.px(X + w - 4, y, E[1]); }
+// 새싹 — 떡잎 둘. 해바라기만 잎이 크고 줄기가 굵다
+const SEEDLING = [['.33....34.', '3432..3443', '.2321.232.', '...121....', '....2.....', '....1.....'], ['.34....34.', '3443..3443', '33321.2332', '.22.212.1.', '....21....', '....21....']];
+const RADISH = [
+  ['.....34.........', '....3432..34....', '.34.2321.3432...', '3432.121.2321...', '23321.1.1221.34.', '.22.21112..23432', '..1..1211.12321.', '......21..1.1...', '.....pabq.......', '....paabbr......'],
+  ['......33........', '.....3443..33...', '.33..3442.3443..', '3443.2342.2443..', '34432.242.24332.', '234432342244322.', '.1234423242321..', '...12332332211..', '.....1232321....', '......12221.....', '.....pqqqqr.....', '....ppqqqqrr....', '...appqqqqrrd...', '..aaabpqqrbccd..', '..aaabbbbbbccd..', '..aabbbbbbbcdd..', '..addbbbbbbccd..', '..abbbbbbddcde..', '...bbbbbbbcde...', '....bbcccdde....'],
+];
+const ROOT_LEG = { ...LEAFY, a: 'white', b: 'cloth.3', c: 'cloth.2', d: 'cloth.1', e: 'cloth.0', p: 'greens.4', q: 'greens.3', r: 'greens.2' };
+// 딸기 — 세 잎 포기를 뒤에서 앞으로 겹친다(작은 포기 다섯 · 큰 포기 여덟), 꽃 · 열매는 그 위
+const TRIO = ['..34..', '.3443.', '343432', '233321', '.2121.'];
+const BUSH_S = [[2, 21], [8, 21], [0, 24], [10, 24], [5, 23]], BUSH_L = [[1, 18], [9, 18], [5, 16], [0, 22], [10, 22], [5, 20], [1, 25], [9, 25], [5, 24]];
+const BERRY_BLOOM = ['.aa.', 'aybc', 'bycc', '.bc.'], BERRY_BLOOM_LEG = { a: 'white', b: 'cloth.3', c: 'cloth.1', y: 'yellow05' };
+const BERRY = ['.343.', 'p212c', 'abyac', 'bybcd', '.bcd.', '..d..'], BERRY_LEG = { ...LEAFY, p: 'apple.4', a: 'apple.3', b: 'apple.2', c: 'apple.1', d: 'apple.0', y: 'yellow08' };
+function strawberry(k, s) {
+  const L = RAMP.leaf, big = s > 2;
+  if (big) k.E(7, 24, 7, 5, L[0]); else k.E(7, 26, 5, 3, L[0]);
+  for (const [X, Y] of big ? BUSH_L : BUSH_S) k.dots(X, Y, TRIO, LEAFY);
+  if (s === 3) for (const [X, Y] of [[2, 19], [9, 17], [6, 23], [12, 23], [0, 25]]) k.dots(X, Y, BERRY_BLOOM, BERRY_BLOOM_LEG);
+  if (s === 4) { k.dots(6, 16, BERRY_BLOOM, BERRY_BLOOM_LEG); for (const [X, Y] of [[1, 19], [10, 18], [5, 22], [0, 25], [11, 24]]) k.dots(X, Y, BERRY, BERRY_LEG); }
+}
+// 해바라기 — 두 점 폭 줄기에 하트꼴 잎이 어긋나게 달리고, 꽃은 꽃잎 열여섯 장을 둘레로 편다
+const BLADE_L = ['...333..', '.3444332', '34433221', '4332211.', '211.....'], BLADE_R = ['..333...', '2344433.', '12334432', '.1122332', '.....112'];
+// 꽃 — a ~ d 꽃잎(밝음 → 그늘) · o 꽃잎 밑 그늘 · k · m · n 씨
+const SUN = ['.....bb.bb.....', '..bb.abcbc.bb..', '..abbabcbcbbc..', '...abbccccbc...', '.bbabcooocbbcb.', 'aabbcokkkocbccc', '.bbcokmnmkocbc.', '..bcoknmnkocc..', '.bbcokmnmkocbc.', 'bbcccokkkoccccd', '.cbbccooocccbd.', '...bccbcbcbc...', '..bcdbcdbcdcc..', '..cd.bcdcd.dd..', '.....cd.dd.....'];
+const SUN_LEG = { a: 'coin.4', b: 'coin.3', c: 'coin.2', d: 'coin.1', o: 'citrus.1', k: 'bark.0', m: 'bark.2', n: 'bark.3' };
+const SUN_BUD = ['....y.....', '..yyzyy...', '.4yzyzy3..', '.34yzy32..', '344323221.', '334432221.', '.3343221..', '..33221...', '...121....'];
+function sunflower(k, s) {
+  const b = CROP_B, h = [0, 0, 7, 13, 18, 20][s], G = RAMP.leaf;
+  for (let j = 0; j < h; j++) { k.px(7, b - 1 - j, G[j % 5 === 4 ? 2 : 3]); k.px(8, b - 1 - j, G[1]); }
+  const at = { 2: [[0, 23], [8, 21]], 3: [[0, 22], [8, 20], [0, 16], [8, 14]], 4: [[0, 22], [8, 20], [0, 15], [8, 12]], 5: [[0, 21], [8, 18], [0, 15]] }[s];
+  at.forEach(([X, Y], i) => k.dots(X, Y, i % 2 ? BLADE_R : BLADE_L, LEAFY));
+  if (s === 3) k.dots(5, 12, ['..34..', '.3443.', '.2332.', '..21..'], LEAFY);
+  if (s === 4) k.dots(3, 3, SUN_BUD, { ...LEAFY, y: 'yellow05', z: 'yellow08' });
+  if (s === 5) k.dots(0, 0, SUN, SUN_LEG);
+}
+const MOUND = [[[3, 10], [3, 10], [2, 12]], [[3, 10], [4, 8], [4, 8], [4, 8]], [[3, 10], [3, 10], [3, 10], [3, 10], [3, 10]]]; // 작물 · 싹부터 단계마다 흙더미 [x, 폭]
 function cropCanvas(ci, s) {
-  const [c, x] = mk(18, 34); const { P, E } = pen(x);
-  const LG = PAL.green11, LD = PAL.green02, LL = PAL.green18, ST = PAL.green06, b = 29;
-  if (s === 0) { P(5, b - 1, 6, 2, PAL.brown14); P(6, b - 2, 4, 1, PAL.brown23); P(6, b - 2, 1, 1, PAL.yellow10); P(9, b - 1, 1, 1, PAL.yellow10); return outline(c); }
-  if (s === 1) { P(7, b - 4, 2, 4, ST); E(5, b - 5, 2, 1, LG); E(10, b - 6, 2, 1, LL); return outline(c); }
-  if (ci === 0) {
-    if (s === 2) { P(7, b - 6, 2, 6, ST); E(5, b - 6, 3, 2, LG); E(11, b - 7, 3, 2, LG); E(8, b - 9, 2, 3, LL); }
-    else { E(8, b - 1, 4, 3, PAL.cream16); P(5, b - 4, 7, 1, PAL.pink04); P(6, b - 2, 2, 1, PAL.white); E(4, b - 8, 3, 3, LG); E(12, b - 9, 3, 3, LG); E(8, b - 12, 3, 4, LL); P(8, b - 12, 1, 7, LD); }
-  } else if (ci === 1) {
-    E(8, b - 3, s >= 3 ? 6 : 4, s >= 3 ? 4 : 3, LG); E(7, b - 5, s >= 3 ? 4 : 3, 2, LL); P(5, b - 2, 6, 1, LD);
-    if (s === 3) [[4, b - 5], [11, b - 4], [8, b - 7]].forEach(([a, y]) => { P(a - 1, y, 3, 1, PAL.bubble); P(a, y - 1, 1, 3, PAL.bubble); P(a, y, 1, 1, PAL.yellow05); });
-    if (s >= 4) [[4, b - 4], [11, b - 3], [8, b - 6], [13, b - 6]].forEach(([a, y]) => { P(a - 1, y, 3, 3, PAL.red07); P(a - 1, y, 1, 1, PAL.red13); P(a, y + 1, 1, 1, PAL.yellow05); P(a, y - 1, 1, 1, LD); });
-  } else {
-    const h = [0, 0, 7, 13, 19, 21][s];
-    P(7, b - h, 2, h, ST); P(8, b - h, 1, h, LD);
-    E(4, b - Math.floor(h * 0.35) - 1, 3, 2, LG); E(12, b - Math.floor(h * 0.55) - 1, 3, 2, LG);
-    if (s >= 4) E(4, b - Math.floor(h * 0.75), 3, 2, LL);
-    if (s === 4) { E(8, b - h - 1, 3, 3, PAL.green13); P(7, b - h - 2, 2, 1, LL); }
-    if (s === 5) { E(8, b - h - 2, 6, 6, PAL.gold); E(8, b - h - 2, 5, 5, PAL.yellow02); E(8, b - h - 2, 3, 3, PAL.brown10); P(7, b - h - 3, 1, 1, PAL.slotEdge); P(9, b - h - 1, 1, 1, PAL.slotEdge); P(3, b - h - 4, 1, 1, PAL.yellow08); }
+  const [c, x] = mk(18, 34), k = kit(x), b = CROP_B;
+  if (s === 1) k.dots(3, b - 6, SEEDLING[ci === 2 ? 1 : 0], LEAFY);
+  else if (s && ci === 0) { const g = RADISH[s - 2]; k.dots(0, b + 1 - g.length, g, ROOT_LEG); }
+  else if (s) (ci === 1 ? strawberry : sunflower)(k, s);
+  if (s) rim(c);
+  if (s) mound(k, ...MOUND[ci][s - 1]);
+  else { // 씨 — 봉긋한 흙더미에 세 알
+    const E = FARM.soil, seed = [RAMP.citrus, RAMP.coin, RAMP.cloth][ci];
+    k.P(3, b + 1, 11, 1, FARM.mud[2]); k.P(2, b, 12, 1, E[1]); k.P(12, b - 2, 1, 2, E[0]); k.px(13, b, FARM.mud[2]); k.px(2, b - 1, E[0]); k.P(3, b - 1, 9, 1, E[2]); k.P(3, b - 2, 8, 1, E[3]); k.P(4, b - 3, 7, 1, E[3]); k.P(4, b - 3, 4, 1, E[4]); k.P(3, b - 1, 1, 1, E[4]); k.px(11, b - 3, E[1]); k.px(3, b - 3, E[1]);
+    for (const [X, Y] of [[5, b - 1], [8, b - 3], [10, b - 1]]) { k.P(X, Y, 2, 1, seed[ci === 1 ? 1 : 3]); k.px(X, Y, seed[ci === 1 ? 3 : 4]); k.P(X, Y + 1, 2, 1, E[0]); if (ci === 2) k.px(X + 1, Y, RAMP.iron[2]); }
   }
-  return outline(c);
+  return c;
 }
 
 // ---- 놓을 것 ---------------------------------------------------------------
@@ -462,11 +495,16 @@ function fenceCanvas(m) {
 }
 export const fenceSprite = (m) => { let s = ART.fence.get(m); if (!s) { s = fenceCanvas(m); ART.fence.set(m, s); } return s; };
 export const mailSprite = (col) => { let s = ART.mail.get(col); if (!s) { s = mailCanvas(col); ART.mail.set(col, s); } return s; };
+// 흙 — 세 이랑을 양 끝까지 이어 그려, 나란한 칸이 한 줄 이랑으로 보인다. w 는 물 준 흙(더 짙고 물기가 반짝인다)
+const FURROW = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0];
+const CLODS = [[2, 1], [9, 2], [13, 5], [4, 7], [11, 10], [6, 12], [1, 11]];
 function soilCanvas(w) {
-  const [c, x] = mk(16, 16); const b = w ? PAL.brown08 : PAL.brown26, l = w ? PAL.brown03 : PAL.brown15, h = w ? PAL.brown18 : PAL.brown38;
-  R(x, 1, 1, 14, 14, b); R(x, 1, 1, 14, 1, h); for (let k = 4; k < 15; k += 4) R(x, 1, k, 14, 1, l);
-  R(x, 0, 2, 1, 12, l); R(x, 15, 2, 1, 12, l); R(x, 2, 0, 12, 1, l); R(x, 2, 15, 12, 1, l);
-  if (w) { R(x, 4, 6, 2, 1, PAL.brown34); R(x, 10, 10, 2, 1, PAL.brown34); R(x, 7, 2, 1, 1, PAL.brown34); }
+  const [c, x] = mk(16, 16), E = w ? FARM.mud : FARM.soil, px = (X, Y, col) => R(x, X, Y, 1, 1, col);
+  for (let Y = 0; Y < 16; Y++) for (let X = 0; X < 16; X++) {
+    px(X, Y, E[Y === 15 ? 0 : [3, 2, 2, 1, 0][(Y + FURROW[X]) % 5]]);
+  }
+  for (const [X, Y] of CLODS) { R(x, X, Y, 2, 1, E[3]); px(X, Y, E[w ? 3 : 4]); px(X + 1, Y + 1, E[1]); }
+  if (w) for (const [X, Y] of [[5, 0], [11, 5], [3, 10]]) R(x, X, Y, 2, 1, E[4]);
   return c;
 }
 
