@@ -662,3 +662,31 @@ def test_a_section_that_breaks_stands_as_unknown(host: Any) -> None:
     bundle = handoff_bundle.build(handoff_bundle.Facts(builders={handoff_bundle.NOTICE: boom}))
     assert _section(bundle.text, "공지") == ["공지 모름"]
     assert "DEMO_SECRET" not in bundle.text
+
+
+def test_the_sync_head_carries_the_audit_aware_cicd_verdict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """묶음의 DB 동기화 판정은 새 화면 「DB 동기화」 와 같은 셈이다 — 감사 줄이 30분 넘게 밀리면
+    DB 가 「올릴 것 없음」 이어도 「누르면 감사 기록 잃음」 이고, 그 낱말은 가리지 않는다."""
+    import time as clock
+
+    from capa_simulation import object_sync_worker
+    from capa_simulation.api import data_place
+    from capa_simulation.audit import recorder, shipper
+    from capa_simulation.components import object_sync_status
+
+    status = object_sync_worker.WorkerStatus(alive=True, phase="idle", last_tick=0.0, seq=4)
+    health = object_sync_worker.SyncHealth(object_sync_worker.TITLE_CLEAN)
+    late = shipper.AuditHealth(worker=True, unshipped_since=clock.monotonic() - 3_600.0)
+    monkeypatch.setattr(data_place, "sync_panel_applies", lambda: True)
+    monkeypatch.setattr(object_sync_status, "current_health", lambda: (status, health))
+    monkeypatch.setattr(recorder, "enabled", lambda: True)
+    monkeypatch.setattr(shipper, "health", lambda: late)
+    scrub = handoff_bundle.Scrub()
+
+    part = handoff_bundle.sync_part(scrub)
+
+    assert part.lines is not None
+    assert part.lines[0] == "판정 올릴것없음 · 누르면감사기록잃음"
+    assert scrub.hidden == 0
