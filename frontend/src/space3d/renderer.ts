@@ -54,6 +54,7 @@ import {
   type MaterialKit,
 } from './materials.ts'
 import { lookDirection } from './motion.ts'
+import { SPACE3D_TEXT } from './texts.ts'
 import {
   Space3DUnavailable,
   type Decal,
@@ -317,7 +318,7 @@ export function framePoint(f: OpeningFrame, s: number, d: number): Vec2 {
 /** 통로 안내판 글 — 이어진 통로 「→ C1 2F」, 잠긴 통로 「C2 1F · 비활성 층」. */
 export function signText(portal: Portal): { main: string; sub: string } {
   const sub = portal.label || (portal.kind === 'shutter' ? '반입구' : '문')
-  return portal.locked ? { main: `${portal.target} · ${portal.locked}`, sub } : { main: `→ ${portal.target}`, sub }
+  return { main: portal.locked ? SPACE3D_TEXT.portalLocked(portal.target, portal.locked) : SPACE3D_TEXT.portalSign(portal.target), sub }
 }
 
 /**
