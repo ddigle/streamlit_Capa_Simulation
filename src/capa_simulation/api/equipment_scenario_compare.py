@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import quote
@@ -93,6 +93,8 @@ class Compared:
     """지금 이름 → 그 리비전을 저장할 때의 이름(둘이면 「 · 」 로 잇는다)."""
     gone: tuple[str, ...]
     """두 리비전을 저장할 때는 있었는데 지금 공통 대장에 없는 호기(그때 이름)."""
+    processes: tuple[str, ...]
+    """지금 공통 대장의 공정(원본 이름) — 표시명이 겹치는 공정을 가르는 모집단."""
 
 
 # ── 고른 두 리비전 ───────────────────────────────────────────────────────────────────
@@ -198,7 +200,15 @@ def _compared(database: str, base: Side, other: Side, months: tuple[int, ...]) -
         cutoff,
     )
     former, gone = _past_names(database, before, (before, after))
-    return Compared(comparison, before.revision.revision_no, months, former, gone)
+    processes = {*before.equipment["공정소분류"].dropna(), *before.baseline["공정"].dropna()}
+    return Compared(
+        comparison,
+        before.revision.revision_no,
+        months,
+        former,
+        gone,
+        tuple(sorted(str(name).strip() for name in processes)),
+    )
 
 
 def _past_names(
@@ -268,12 +278,12 @@ def _named(names: Sequence[str]) -> str:
     return f"{shown} 외 {rest:,}" if rest > 0 else shown
 
 
-def _marks(done: Compared, labels: Any) -> list[dict[str, str]]:
+def _marks(done: Compared, label: Callable[[object], str]) -> list[dict[str, str]]:
     """셈에 들지 못한 것 — 해당이 있을 때만 선다(표지 + 이름 풍선). 풍선은 마크다운이라 이름의
     부호를 막는다."""
     from capa_simulation.components.literal_markdown import literal_markdown
 
-    uncut = [labels.label(name) for name in done.comparison.uncut_processes]
+    uncut = [label(name) for name in done.comparison.uncut_processes]
     marks = []
     if done.gone:
         marks.append((f"지금 대장에 없는 호기 {len(done.gone):,}대", done.gone))
@@ -326,7 +336,9 @@ def _unit_cells(names: Sequence[str], former: Mapping[str, str]) -> list[tuple[A
     ]
 
 
-def _changes_table(done: Compared, base: Side, other: Side, labels: Any) -> dict[str, Any]:
+def _changes_table(
+    done: Compared, base: Side, other: Side, label: Callable[[object], str]
+) -> dict[str, Any]:
     import pandas as pd
 
     from capa_simulation.services.equipment_scenario_compare import BASE_SIDE, OTHER_SIDE
@@ -337,7 +349,7 @@ def _changes_table(done: Compared, base: Side, other: Side, labels: Any) -> dict
     frame = pd.DataFrame(
         {
             "설비명": rows["설비명"],
-            "공정": [labels.label(name) for name in rows["공정"]],
+            "공정": [label(name) for name in rows["공정"]],
             "항목": rows["항목"],
             base.label: rows[BASE_SIDE],
             other.label: rows[OTHER_SIDE],
@@ -355,7 +367,9 @@ def _changes_table(done: Compared, base: Side, other: Side, labels: Any) -> dict
     )
 
 
-def _one_sided_table(done: Compared, base: Side, other: Side, labels: Any) -> dict[str, Any]:
+def _one_sided_table(
+    done: Compared, base: Side, other: Side, label: Callable[[object], str]
+) -> dict[str, Any]:
     import pandas as pd
 
     from capa_simulation.services.equipment_contract import SCENARIO_SCHEDULE_DATE_COLUMNS
@@ -365,7 +379,7 @@ def _one_sided_table(done: Compared, base: Side, other: Side, labels: Any) -> di
     frame = pd.DataFrame(
         {
             "설비명": rows["설비명"],
-            "공정": [labels.label(name) for name in rows["공정"]],
+            "공정": [label(name) for name in rows["공정"]],
             "있는 쪽": rows["있는 쪽"].map({BASE_SIDE: base.label, OTHER_SIDE: other.label}),
             **{
                 column: pd.to_datetime(rows[column]).dt.strftime("%Y-%m-%d").fillna("")
@@ -376,7 +390,9 @@ def _one_sided_table(done: Compared, base: Side, other: Side, labels: Any) -> di
     return _table(frame, cells={"설비명": _unit_cells(list(frame["설비명"]), done.former)})
 
 
-def _availability_table(done: Compared, base: Side, other: Side, labels: Any) -> dict[str, Any]:
+def _availability_table(
+    done: Compared, base: Side, other: Side, label: Callable[[object], str]
+) -> dict[str, Any]:
     import pandas as pd
 
     from capa_simulation.services.equipment_scenario_compare import BASE_SIDE, OTHER_SIDE
@@ -389,7 +405,7 @@ def _availability_table(done: Compared, base: Side, other: Side, labels: Any) ->
     ]
     frame = pd.DataFrame(
         {
-            "공정": [labels.label(name) for name in rows["공정"]],
+            "공정": [label(name) for name in rows["공정"]],
             "월": [iso_month_text(int(month)) for month in rows["생산계획년월"]],
             base.label: before,
             other.label: after,
@@ -477,29 +493,30 @@ def compare_view(query: Mapping[str, str]) -> dict[str, Any]:
         done = _compared(database, base, other, _months(sim, query))
     except EquipmentScenarioIncompatible as error:
         return {**data, "error": f"견줄 수 없습니다: {bootstrap_error_message(error)}"}
-    labels = static_capa_view.process_labels(sim)
+    # 표시명이 다른 공정과 겹치면 「표시명 (원본)」 으로 가른다 — 줄이 공정 이름으로만 갈린다.
+    label = static_capa_view.process_labels(sim).unique_format_func(done.processes)
     return {
         **data,
         "summary": summary_line(done.comparison),
-        "marks": _marks(done, labels),
+        "marks": _marks(done, label),
         "tables": [
             {
                 "key": "changes",
                 "label": workbook.CHANGES_SHEET,
                 "empty": "날짜가 다른 호기가 없습니다.",
-                "table": _changes_table(done, base, other, labels),
+                "table": _changes_table(done, base, other, label),
             },
             {
                 "key": "one_sided",
                 "label": workbook.ONE_SIDED_SHEET,
                 "empty": "한쪽에만 있는 호기가 없습니다.",
-                "table": _one_sided_table(done, base, other, labels),
+                "table": _one_sided_table(done, base, other, label),
             },
             {
                 "key": "availability",
                 "label": workbook.AVAILABILITY_SHEET,
                 "empty": "가용이 다른 공정·달이 없습니다.",
-                "table": _availability_table(done, base, other, labels),
+                "table": _availability_table(done, base, other, label),
             },
         ],
         "file": file_name(base, other) if request_context.screen_allowed(EXPORT) else None,

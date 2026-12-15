@@ -340,6 +340,35 @@ def test_the_gap_text_can_be_checked_by_hand(
     assert equipment_scenario_compare.gap_text(*values) == text
 
 
+def test_a_display_name_that_clashes_with_another_process_is_told_apart(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """줄이 공정 이름으로만 갈리는 표라, 표시명이 다른 공정의 원본 이름과 같으면 원본을 잇는다."""
+    from capa_simulation.api import static_capa_view
+    from capa_simulation.components.process_labels import ProcessLabels
+
+    monkeypatch.setattr(
+        static_capa_view,
+        "process_labels",
+        lambda _database: ProcessLabels(version=1, labels={PROCESS: "Process-B"}),
+    )
+    session = _session(world.repository)
+    world.repository.save_equipment(
+        _request(
+            session,
+            equipment=_with_unit(session.equipment, "EQ-B1", 70, 공정소분류="Process-B"),
+            propagate_new_units=False,
+        )
+    )
+    world.edit(world.plan, "EQ-02", "Qual일정", "2026-09-03")
+
+    data = world.view(a=world.pair(OPERATIONS))
+
+    assert _rows(data, "changes")[0][1] == "Process-B (Process-A)"
+    assert _rows(data, "one_sided")[0][1] == "Process-B"
+    assert data["marks"][0]["help"] == r"Process\-B"
+
+
 # ── 파일 ────────────────────────────────────────────────────────────────────────────
 
 
