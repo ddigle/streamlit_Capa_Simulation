@@ -1,6 +1,6 @@
 // Purpose: 3D 보기 그리는 쪽 — 장면 모형(FloorScene)을 three 로 세워 걷기 · 둘러보기 카메라로 그리고, 시선 강조 · 화면 자리 · 누름 고르기 · 풀기를 맡는다(createViewer).
 // 꼴은 반도체 클린룸 라인 디지털 트윈을 본보기로 한다 — 격자 무늬 에폭시 바닥, 판넬 벽과 걸레받이, FFU 천장과 조명 띠, 콘크리트 기둥,
-// 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자(설비 테 — 반입 전 반투명 · 점선, 반출/이설 예정 바닥 두 겹 테와 둘러보기의 윗면 두 겹 테 · 정지 중과 판정의 두 빗금 · 바닥색으로 섞은 흐림), 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
+// 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자(설비 테 — 반입 전 반투명 · 점선, 반출/이설 예정 바닥 두 겹 테와 둘러보기의 윗면 두 겹 테 · 정지 중과 판정의 두 빗금 · 바닥색으로 섞은 흐림, 표지는 signs.ts), 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
 // 베이 · 도형 · 글자). 둘러보기는 천장을 걷고 벽을 낮춘 돌하우스다. 정적인 것은 재료마다 한 기하로 묶고(묶음 짓개 Batch — 합친 기하와
 // 같다) 설비는 InstancedMesh 라 그리기 부름 수가 설비 수를 따라 늘지 않는다. 좌표 · 방향 규약은 types.ts · motion.ts 와 같다
 // (X = 도면 x, Z = 도면 y, Y 위, 눈길 = lookDirection). 둘러보기가 보는 곳은 층 가운데에서 바닥 사각 안 어디로든 옮길 수 있다(밀기 ·
@@ -69,6 +69,7 @@ import {
 } from './materials.ts'
 import { lookDirection } from './motion.ts'
 import { unitRing } from './scene.ts'
+import { planSigns, sidePlate, signGeometry, signMaterial, signMeasure, signPanel, signShape, signTexture, unitFaces, unitTopM } from './signs.ts'
 import { SPACE3D_TEXT } from './texts.ts'
 import {
   Space3DUnavailable,
@@ -98,6 +99,8 @@ export const SLOW_FRAME_STREAK = 30
 export const FRAME_GAP_MS = 500
 /** 설비 빗금의 그리는 차례 — 상자 · 이름판 · 윗면 테 뒤(깊이로 이름판 밑에 든다), 바닥 칠 사이. */
 export const HATCH_ORDER = 1
+/** 둘러보기에 뜬 표지의 그리는 차례 — 통로 안내 스프라이트(12) 뒤. */
+const SIGN_ORDER = 13
 /** 반입 전 반투명 상자의 그리는 차례 — 바닥 칠 · 테 · 시선 고리(DECAL_LAYER) 뒤, 천장 조명 번짐(9) · 통로 빛 판(10) 앞. */
 export const GHOST_ORDER = 8.5
 
@@ -1244,7 +1247,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     units.forEach((u, i) => {
       index.set(u.id, i)
       const r = u.rect
-      const h = Math.max(PLINTH_M + 0.2, u.height)
+      const h = unitTopM(u)
       const ring = unitRing(u)
       const shown = (hex: string) => (u.dim ? faded(hex) : hex)
       const statusTone = u.dim ? ringFaded : ringFull
@@ -1317,7 +1320,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     })
     towered.forEach((u, k) => {
       const r = u.rect
-      const h = Math.max(PLINTH_M + 0.2, u.height)
+      const h = unitTopM(u)
       const off = Math.min(0.3, r.w / 4, r.h / 4)
       const tx = r.x + r.w - off
       const tz = r.y + off
@@ -1373,6 +1376,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
       if (u) unitPlates(batch, u, uv)
     }, { alphaTest: 0.5 }, 0)
   }
+  placeSigns(units, kit, anisotropy, orbitOnly, upper, disposables)
   if (floorLabels.length > 0) {
     const atlas = buildLabelAtlas(
       floorLabels.map((l) => l.entry),
@@ -1493,7 +1497,7 @@ function flatLabel(batch: Batch, center: Vec2, w: number, h: number, rotDeg: num
 /** 설비 이름판 — 윗면 하나 + 옆면 넷(면이 1 m 이상일 때, 위쪽 띠). */
 function unitPlates(batch: Batch, u: UnitBox, uv: { u0: number; v0: number; u1: number; v1: number }): void {
   const r = u.rect
-  const h = Math.max(PLINTH_M + 0.2, u.height)
+  const h = unitTopM(u)
   const top = plateLayout(r)
   const cx = r.x + r.w / 2
   const cz = r.y + r.h / 2
@@ -1534,24 +1538,40 @@ function unitPlates(batch: Batch, u: UnitBox, uv: { u0: number; v0: number; u1: 
       ],
     )
   }
-  const faces: { c: Vec2; n: Vec2; len: number }[] = [
-    { c: { x: cx, y: r.y + r.h }, n: { x: 0, y: 1 }, len: r.w },
-    { c: { x: cx, y: r.y }, n: { x: 0, y: -1 }, len: r.w },
-    { c: { x: r.x + r.w, y: cz }, n: { x: 1, y: 0 }, len: r.h },
-    { c: { x: r.x, y: cz }, n: { x: -1, y: 0 }, len: r.h },
-  ]
-  for (const face of faces) {
-    if (face.len < 1) continue
-    let pw = Math.min(face.len * 0.6, 1.8)
-    let ph = pw / 4
-    if (ph > 0.45) {
-      ph = 0.45
-      pw = ph * 4
-    }
-    const py = h - 0.2 - ph / 2
-    if (py - ph / 2 < PLINTH_M + 0.05) continue
-    batch.upright({ x: face.c.x + face.n.x * 0.012, y: py, z: face.c.y + face.n.y * 0.012 }, face.n, pw, ph, uv)
+  for (const face of unitFaces(r)) {
+    const plate = sidePlate(face.len, h)
+    if (plate) batch.upright({ x: face.c.x + face.n.x * 0.012, y: plate.y, z: face.c.y + face.n.y * 0.012 }, face.n, plate.w, plate.h, uv)
   }
+}
+
+/** 설비 표지 — 둘러보기는 윗면 위에 뜬 표지, 걷기는 옆면 판. 글자판은 하나이고 묶음은 보는 법마다 하나다. 표지가 하나도 없으면 아무것도 만들지 않는다. */
+function placeSigns(units: readonly UnitBox[], kit: MaterialKit, anisotropy: number, orbitOnly: THREE.Object3D, upper: THREE.Object3D, disposables: { dispose(): void }[]): void {
+  if (!units.some((unit) => unit.sign || unit.marks.length > 0)) return
+  const plan = planSigns(units, signMeasure())
+  if (!plan) return
+  const map = signTexture(plan, kit.palette, anisotropy)
+  const geo = signGeometry(units, plan)
+  const floating = signMaterial(map, kit.viewHalf)
+  const mesh = new THREE.Mesh(geo, floating)
+  mesh.renderOrder = SIGN_ORDER
+  mesh.frustumCulled = false
+  orbitOnly.add(mesh)
+  disposables.push(map, geo, floating)
+  const panels = new Batch(false)
+  units.forEach((unit, i) => {
+    const cell = plan.cells[plan.of[i] ?? -1]
+    if (!cell) return
+    const { ratio, uv } = signShape(plan, cell)
+    for (const face of unitFaces(unit.rect)) {
+      const panel = signPanel(face.len, unitTopM(unit), ratio)
+      if (panel) panels.upright({ x: face.c.x + face.n.x * 0.012, y: panel.y, z: face.c.y + face.n.y * 0.012 }, face.n, panel.w, panel.h, uv)
+    }
+  })
+  const panelGeo = panels.build()
+  if (!panelGeo) return
+  const flat = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.3, toneMapped: false })
+  upper.add(new THREE.Mesh(panelGeo, flat))
+  disposables.push(panelGeo, flat)
 }
 
 function placeAtlas(
@@ -1609,7 +1629,7 @@ function ringGeometry(rect: Rect): THREE.BufferGeometry | null {
 
 /** 데이터 창을 붙이는 점의 높이 — 설비 상자 윗면 조금 위. */
 function panelSpotM(unit: Pick<UnitBox, 'height'>): number {
-  return Math.max(PLINTH_M + 0.2, unit.height) + 0.3
+  return unitTopM(unit) + 0.3
 }
 
 // ── 그리는 쪽 ───────────────────────────────────────────────────────────────
@@ -1713,6 +1733,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       const k = dist * 0.028
       for (const sprite of built?.sprites ?? []) sprite.scale.set(k * 4, k, 1)
     }
+    kit.viewHalf.value.set(cssW / 2, cssH / 2)
     camera.aspect = cssW / cssH
     // 내린 만큼 그림 창을 위로 민다(둘 다 투영 행렬을 새로 셈한다 — 누른 설비 고르기 · 화면 자리 셈도 이 행렬을 따른다).
     if (mode === 'orbit' && orbit.low > 0) camera.setViewOffset(cssW, cssH, 0, -orbit.low, cssW, cssH)

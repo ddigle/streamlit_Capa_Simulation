@@ -54,6 +54,11 @@ export type ScenePalette = {
   ringExitOutline: string
   /** 정지 중 빗금 — 도면과 같은 토큰(설비 상태 · 효율 차이에서는 이 색 대신 그 상자 글자색이다). */
   hatch: string
+  /** 표지 — 미확인 「!」 의 칠 · 글, 굵은 테(임박 · 들여다볼 설비), 「II」 원과 표지 바깥 테의 바탕색. */
+  flagFill: string
+  flagInk: string
+  imminent: string
+  surface: string
   /** 칠한 꼬리표 · 안내판 위 글자 — 밝은 바탕에 짙은 글, 어두운 바탕에 흰 글. */
   tagInkDark: string
   tagInkLight: string
@@ -116,6 +121,10 @@ export function scenePalette(theme: ViewerTheme): ScenePalette {
     ringExit: t.SPACE_RING_EXIT,
     ringExitOutline: t.SPACE_RING_EXIT_OUTLINE,
     hatch: t.SPACE_HATCH,
+    flagFill: t.SPACE_FLAG_FILL,
+    flagInk: t.SPACE_FLAG_INK,
+    imminent: t.SPACE_SHORT_IMMINENT,
+    surface: t.SURFACE,
     // 꼬리표 글 두 벌은 테마를 타지 않는다 — 짙은 글은 어두운 테마, 흰 글은 밝은 테마의 「강조색 위 글자」다.
     tagInkDark: TOKENS.palettes.dark.ACCENT_TEXT,
     tagInkLight: TOKENS.palettes.light.ACCENT_TEXT,
@@ -290,7 +299,7 @@ export function seededRandom(seed: number): () => number {
 
 // ── 캔버스 무늬(그리는 쪽에서만 — 시험은 부르지 않는다) ────────────────────
 
-function canvas2d(width: number, height: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+export function canvas2d(width: number, height: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -299,7 +308,7 @@ function canvas2d(width: number, height: number): { canvas: HTMLCanvasElement; c
   return { canvas, ctx }
 }
 
-function texture(canvas: HTMLCanvasElement, repeat: boolean, anisotropy: number): THREE.CanvasTexture {
+export function texture(canvas: HTMLCanvasElement, repeat: boolean, anisotropy: number): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = anisotropy
@@ -310,7 +319,7 @@ function texture(canvas: HTMLCanvasElement, repeat: boolean, anisotropy: number)
   return tex
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   const k = Math.min(r, w / 2, h / 2)
   ctx.beginPath()
   ctx.moveTo(x + k, y)
@@ -649,6 +658,8 @@ export type MaterialKit = {
   palette: ScenePalette
   /** 흐린 설비에 남는 제 색의 몫(테마를 따른다). */
   dimShare: number
+  /** 캔버스 반 크기(CSS px) — 화면 px 로 펴는 표지 셰이더가 읽는다. */
+  viewHalf: { value: THREE.Vector2 }
   applyTheme(theme: ViewerTheme): void
   dispose(): void
 }
@@ -704,6 +715,7 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
   const kit: MaterialKit = {
     palette,
     dimShare: dimShare(theme),
+    viewHalf: { value: new THREE.Vector2(1, 1) },
     floor: new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.62, metalness: 0 }),
     wall: new THREE.MeshStandardMaterial({ map: wallTex, color: color(palette.wall), roughness: 0.85, metalness: 0 }),
     skirting: new THREE.MeshStandardMaterial({ color: color(palette.skirting), roughness: 0.6, metalness: 0.1 }),

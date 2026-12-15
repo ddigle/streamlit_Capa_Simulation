@@ -132,3 +132,16 @@ export const TOP_RING_SHARE = 0.18
 /** 반입 전 바닥 점선의 마디 · 틈. */
 export const PRE_DASH_M = 0.45
 export const PRE_GAP_M = 0.25
+
+/** 둘러보기에서 설비 위에 뜨는 표지의 높이(CSS px) — 윗면 화면 높이의 반을 이 사이로 묶는다(임의 값). */
+export const SIGN_MIN_PX = 15
+export const SIGN_MAX_PX = 26
+/** 윗면 화면 폭이 이보다 좁거나 줄인 표지 높이가 이보다 낮으면 숨긴다(CSS px) — 도면도 작은 상자의 덧표시를 숨긴다. */
+export const SIGN_WIDE_MIN_PX = 20
+export const SIGN_HIDE_PX = 9
+/** 표지 아래 끝을 윗면 먼 변에서 이 배(표지 높이)만큼 내린다 — 표지가 윗면 안쪽에 붙는다. */
+export const SIGN_LIFT = 1.15
+/** 납작하게 누운 윗면에서 표지 높이의 끝 — 윗면 가운데에서 먼 변까지 높이의 이 배. */
+export const SIGN_FIT = 1.9
+/** 걷기에서 옆면 이름판 아래에 서는 표지 판의 가장 큰 높이(m). */
+export const SIGN_PANEL_M = 0.5
