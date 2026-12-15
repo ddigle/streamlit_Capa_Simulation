@@ -73,14 +73,13 @@ def unit_lineage(past: UnitLedger, current: UnitLedger, *, token: str = "") -> U
     before, after = _keys_by_unit(past), _keys_by_unit(current)
     then = {key: unit for unit, keys in before.items() for key in keys}
     now = {key: unit for unit, keys in after.items() for key in keys}
-    links: dict[str, str] = {}
+    links = {unit: unit for key, unit in then.items() if now.get(key) == unit}
     for unit, keys in before.items():
-        holders = {now.get(key) for key in keys}
-        if unit in holders:
-            links[unit] = unit
+        if unit in links:
             continue
-        (holder, *others) = holders
-        if holder is None or others:
+        holders = {now.get(key) for key in keys}
+        holder = holders.pop()
+        if holder is None or holders:
             continue
         if {then[key] for key in after[holder] if key in then} == {unit}:
             links[unit] = holder

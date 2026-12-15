@@ -16,8 +16,9 @@
   건너뜀 — `shortening_progress_reasons.snapshot_weeks`). 까닭 항목은 「주차별」 꼬리표와 같은
   가름(`explain_pair`)이고 항목 합 = 두 기록의 차이가 맞을 때만 싣는다(UI-DAT-07). 호기 줄은
   `unit_changes`(Qual 당김 · 밀림 · 필요 늦춰짐 · 당겨짐 · 신규 필요 · 해소 …)다. 현재 일정 기준 ·
-  목표가 다르면 호기별로 가르지 않는다. 한 공정에 해소 · 신규 필요가 함께면 머리 「이름 바꿈
-  의심」(「주차별」 풍선과 같은 글). 견준 앞 주 뒤의 손으로 적은 주는 「비교 없음(손으로 적음)」
+  목표가 다르면 호기별로 가르지 않는다. 두 주 사이에 이름을 바꾼 호기는 지금 이름 한 줄이고, 같은
+  호기인지 모르는 해소 · 신규 필요가 한 공정에 함께면 머리 「이름 바꿈 의심」(「주차별」 풍선과 같은
+  글). 견준 앞 주 뒤의 손으로 적은 주는 「비교 없음(손으로 적음)」
   한 줄씩이다.
 - **진척 비교 · 이행 지연** — 화면에서 기준선을 골랐을 때만 선다. 기준선과 받은 날의 계획을 견준
   값이라(얼린 진척 비교는 없다 — 0037 은 호기 표만 남긴다) 머리에 받은 날을 적는다. 이행 지연은
@@ -85,6 +86,7 @@ from capa_simulation.services.shortening_progress_reasons import (
     ProgressSnapshotDraft,
     WeekChange,
     explain_pair,
+    snapshot_lineage,
     snapshot_weeks,
     unit_changes,
 )
@@ -451,8 +453,17 @@ def _week_sheet(request: ReportRequest) -> Sheet:
     else:
         older, newer = pair
         past, current = request.snapshots[older].draft, request.snapshots[newer].draft
-        change = explain_pair(older, entries[older].days, past, newer, entries[newer].days, current)
-        units = unit_changes(past, current)
+        lineage = snapshot_lineage(request.snapshots[older], request.snapshots[newer])
+        change = explain_pair(
+            older,
+            entries[older].days,
+            past,
+            newer,
+            entries[newer].days,
+            current,
+            lineage=lineage,
+        )
+        units = unit_changes(past, current, lineage=lineage)
         between = change.weeks_between
         heading.append(
             (

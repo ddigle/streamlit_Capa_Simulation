@@ -14,7 +14,9 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 import pytest
+from test_equipment_scenario_repository import _seeded, _session
 from test_shortening_progress_reasons import NEED, _day, _draft, _real, _virtual
+from test_unit_lineage import _rename
 
 from capa_simulation.persistence import equipment_cache, equipment_repository
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
@@ -274,3 +276,30 @@ def test_the_cached_reasons_equal_the_direct_count_and_skip_the_snapshots_on_a_h
     assert again.change == change.change - 3 and again.balanced
     assert (TAG_MANUAL, -3) in [(item.tag, item.days) for item in again.items]
     equipment_cache.clear_shortening_progress_cache()
+
+
+def test_a_unit_renamed_between_two_fills_is_linked_from_the_stored_revisions(
+    tmp_path: Path,
+) -> None:
+    """넣기 스냅숏 머리의 공통 리비전으로 이름 대장을 붙인다 — 두 넣기 사이에 화면에서 이름을 바꾼
+    호기(호기 키 그대로)는 「주차별」 까닭이 한 항목이다."""
+    repository = _seeded(tmp_path)
+    old_id = _session(repository).revision.revision_id
+    new_id = _rename(repository, "EQ-01", "EQ-31")
+    for week, unit, days, revision_id in ((W46, "EQ-01", 14, old_id), (W47, "EQ-31", 9, new_id)):
+        draft = _draft(
+            [_real("PRC-01", unit, NEED, _day(days))],
+            provenance=BaselineProvenance(equipment_revision_id=revision_id),
+        )
+        repository.save_shortening_progress_entry(
+            week, draft.days, expected_days=None, snapshot=draft
+        )
+    path = str(repository.database_path)
+    equipment_cache.clear_equipment_repository()
+
+    snapshots = equipment_cache.load_shortening_progress_snapshots(path)
+    assert snapshots[W46].ledger == repository.load_unit_ledger(old_id)
+    change = equipment_cache.load_shortening_progress_reasons(path)[W47]
+    assert [(item.tag, item.days) for item in change.items] == [(TAG_QUAL_EARLIER, -5)]
+    assert change.renamed == () and change.drawn() == change.items
+    equipment_cache.clear_equipment_repository()

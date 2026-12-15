@@ -1184,7 +1184,8 @@ def load_shortening_progress_snapshots(database_path: str) -> dict[ProgressWeek,
 
     기록과 같은 쓰기 세대(`shortening_progress`)에 묶여 `clear_shortening_progress_cache` 가 함께
     비운다. 값은 평범한 dict 로 싣고 지금 클래스로 다시 세운다(`load_shortening_progress_log` 와
-    같은 까닭). 호기 표는 읽는 쪽이 고치지 않는다(까닭 셈은 새 표를 만든다).
+    같은 까닭). 호기 표는 읽는 쪽이 고치지 않는다(까닭 셈은 새 표를 만든다). 호기 이름 대장은 이
+    캐시에 싣지 않고 머리의 공통 리비전마다 나눠 쓰는 한 벌(`load_unit_ledger`)을 붙인다.
     """
     payload = _load_shortening_progress_snapshots_payload(
         database_path, database_stamp(database_path), _write_generation("shortening_progress")
@@ -1210,6 +1211,7 @@ def load_shortening_progress_snapshots(database_path: str) -> dict[ProgressWeek,
             log_updated_at=row["log_updated_at"],
             captured_at=row["captured_at"],
             captured_by=row["captured_by"],
+            ledger=load_unit_ledger(database_path, row["provenance"]["equipment_revision_id"]),
         )
     return out
 

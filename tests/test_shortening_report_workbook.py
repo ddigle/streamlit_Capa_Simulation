@@ -539,6 +539,28 @@ def test_a_process_with_resolved_and_new_units_is_flagged_as_a_possible_rename()
     assert "이름 바꿈 의심" not in _heading(plain)
 
 
+def test_a_unit_renamed_between_the_two_weeks_is_one_line_in_both_tables() -> None:
+    """두 주의 이름 대장이 같은 호기 키를 보이면(앱 안에서 바꾼 이름) 까닭 표와 호기 표가 같은
+    지도로 한 줄이다 — 지금 이름 · 「Qual 당김」 −10일, 이름 바꿈 의심 줄이 없다."""
+    renamed = _draft(
+        [
+            _real("PRC-01", "EQ-31", NEED, date(2027, 3, 21)),
+            _real("PRC-02", "EQ-03", NEED, date(2027, 3, 11)),
+        ]
+    )
+    log = ProgressLog(entries=(ProgressEntry(W44, PAST.days), ProgressEntry(W45, renamed.days)))
+    snapshots = {
+        W44: ProgressSnapshot(W44, PAST, ledger=(("EQ-01", "", "k1"), ("EQ-03", "", "k3"))),
+        W45: ProgressSnapshot(W45, renamed, ledger=(("EQ-31", "", "k1"), ("EQ-03", "", "k3"))),
+    }
+    (_, sheet) = report_sheets(_request(log=log, snapshots=snapshots))
+    assert "이름 바꿈 의심" not in _heading(sheet)
+    (line,) = _table(sheet, "공정")[1:]
+    assert line[:3] == ["DEMO 표시 01", "EQ-31", TAG_QUAL_EARLIER]
+    (reason, _total) = _table(sheet, "까닭")[1:]
+    assert reason[:4] == [TAG_QUAL_EARLIER, "DEMO 표시 01", 1, -10]
+
+
 def test_reasons_that_do_not_add_up_to_the_record_change_are_one_line() -> None:
     """항목 합이 두 기록의 차이와 맞지 않으면(넣기 화면 합계가 호기 표 합과 다름 — 손 고침 −3일이
     더해져 −8일) 항목을 싣지 않고 한 줄로 알린다(설계 규칙 UI-DAT-07)."""
