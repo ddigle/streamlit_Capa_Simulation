@@ -10,8 +10,9 @@
 - 사본은 덤이다 — 못 올려도 회차 결과(멈춤 · 막힘)는 그대로이고, 막힌 동안 다시 판정마다 있는지 보고
   없으면 다시 올린다. `dry_run` 은 올리지 않는다.
 - 담은 저장이 없는 펜스는 미게시로 옮기지 않으므로 사본도 없다.
-- 사본은 포인터 키 꼴이 아니라 HEAD 고르기 · 갈라짐 판정 · 받기가 보지 않고, 정리 접두 밖이라 하루
-  한 번 정리가 지우지 않는다. 고아를 지키는 기본 정리는 그 세대의 스냅샷도 지킨다.
+- 사본은 포인터 키 꼴이 아니라 HEAD 고르기 · 갈라짐 판정 · 받기가 보지 않고, 정리 접두 밖이라 어느
+  정리도 지우지 않는다. 포인터가 들어가지 않은 세대의 스냅샷은 고아라 하루 한 번 정리가 지키고,
+  사람이 고아까지 지우는 정리는 사본 목록을 읽어 사본이 가리키는 스냅샷을 비켜 간다.
 """
 
 from __future__ import annotations
@@ -273,6 +274,71 @@ def test_the_copy_is_invisible_to_the_head_and_survives_the_daily_prune(
     assert not [key for _op, key in rig.store.operations() if key.startswith(PREFIX)]
     assert rig.store.keys(PREFIX) == [copy.key]
     assert parked in rig.store.objects
+
+
+def test_a_manual_orphan_prune_keeps_the_snapshot_while_its_copy_stands(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    """사람이 고아까지 지우는 정리(`--include-orphans`)도 사본이 가리키는 스냅샷은 지킨다 — 지우면
+    사본이 없는 것을 가리킨다. 사본이 없으면 지금처럼 기한 지난 고아로 지운다(지킨 까닭이 사본임을
+    본다)."""
+    copy = _park_on_a_moved_head(rig).unpublished_copy
+    assert copy is not None
+    for _ in range(6):
+        _another_writer_publishes(rig)
+    for key in rig.store.keys():
+        rig.store.modified[key] = "2026-10-01T00:00:00+00:00"
+    rig.store.modified[rig.store.pointer_keys()[0]] = rig.store.now
+    parked = _copy(rig).pointer.members["simulation"].snapshot_key
+
+    engine.prune(rig.client, keep_days=1, include_orphans=True)
+
+    assert parked in rig.store.objects
+    assert rig.store.keys(PREFIX) == [copy.key]
+
+    del rig.store.objects[copy.key]
+    engine.prune(rig.client, keep_days=1, include_orphans=True)
+
+    assert parked not in rig.store.objects
+
+
+def test_an_orphan_prune_that_cannot_list_the_copies_deletes_nothing(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    _park_on_a_moved_head(rig)
+    for key in rig.store.keys():
+        rig.store.modified[key] = "2026-10-01T00:00:00+00:00"
+    rig.store.modified[rig.store.pointer_keys()[0]] = rig.store.now
+    before = set(rig.store.objects)
+    rig.store.failures.append(Failure("list-objects-v2", PREFIX, times=3))
+
+    with pytest.raises(ObjectStorageError):
+        engine.prune(rig.client, keep_days=1, include_orphans=True)
+
+    assert set(rig.store.objects) == before
+
+
+def test_a_first_generation_that_lost_the_race_leaves_its_copy(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    """최초 이관(`init`)이 스냅샷을 올리는 사이 남이 첫 세대를 냈다 — 부모 없는 세대도 남는다."""
+    first = {key: rig.store.objects.pop(key) for key in rig.store.pointer_keys()}
+    rig.paths.generation.unlink()
+    rig.store.calls.clear()
+
+    def land_after_snapshots(operation: str, _key: str) -> None:
+        if operation == "list-objects-v2" and rig.store.puts("equipment/snapshots/"):
+            rig.store.objects.update(first)
+
+    rig.store.before = land_after_snapshots
+    outcome = engine.init_generation(
+        rig.client, rig.paths, exporter=rig.exporter, note="첫 세대", keep_writer=True
+    )
+    rig.store.before = None
+
+    assert outcome.stop is PublishStop.REMOTE_MOVED
+    assert outcome.unpublished_copy is not None and outcome.unpublished_copy.stored
+    assert _copy(rig).own == manifest.DATASET_NAMES
 
 
 def test_the_copy_body_names_the_databases_the_generation_holds() -> None:

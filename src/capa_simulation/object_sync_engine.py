@@ -465,12 +465,6 @@ def publish_generation(
         scratch=scratch,
         started=started,
     )
-    if outcome.stop is PublishStop.REMOTE_MOVED or outcome.stop is PublishStop.FORKED:
-        parked = sync_state.read_generation(paths.generation)
-        outcome = replace(
-            outcome,
-            unpublished_copy=_keep_unpublished_copy(client, parked, scratch_dir=scratch),
-        )
     return replace(outcome, settled=settled)
 
 
@@ -644,7 +638,7 @@ def _publish_members(
         # 스냅샷을 올린 뒤 다시 확인한다. 이 사이에 남이 올렸으면 포인터를 게시하지 않는다.
         current = read_remote_head(client)
         if current.head_key != (None if parent is None else parent.pointer_key):
-            _park_pending(paths, replace(state, pending=pending), UNPUBLISHED_MOVED)
+            parked = _park_pending(paths, replace(state, pending=pending), UNPUBLISHED_MOVED)
             return PublishOutcome(
                 decision=PushDecision.PUBLISH,
                 head_seq=current.head_seq,
@@ -652,8 +646,9 @@ def _publish_members(
                 pointer=pointer,
                 uploaded=results,
                 lock_seconds=lock_seconds,
-                elapsed_seconds=_since(started),
                 restored=restored,
+                unpublished_copy=_keep_unpublished_copy(client, parked, scratch_dir=scratch),
+                elapsed_seconds=_since(started),
             )
 
         # 포인터 PUT **앞에** 적는다. 그 PUT 의 답이 끊겨도 다음 회차가 자기 포인터를 알아본다.
@@ -676,11 +671,12 @@ def _publish_members(
         except ObjectStorageError:
             return replace(sent, confirm_deferred=True, elapsed_seconds=_since(started))
         if after.forked:
-            _park_pending(paths, state, UNPUBLISHED_FORKED)
+            parked = _park_pending(paths, state, UNPUBLISHED_FORKED)
             return replace(
                 sent,
                 head_seq=after.head_seq,
                 stop=PublishStop.FORKED,
+                unpublished_copy=_keep_unpublished_copy(client, parked, scratch_dir=scratch),
                 elapsed_seconds=_since(started),
             )
         if after.head_key != pointer.pointer_key:
@@ -1427,13 +1423,15 @@ def plan_prune(
     include_orphans: bool = False,
 ) -> PrunePlan:
     """목록만 읽어 판정한다. 정리 접두(`PRUNE_PREFIXES`)와 지킴 표지(`KEEP_PREFIX`) 밖은 보지
-    않는다.
+    않는다. 고아까지 지울 때(`include_orphans` — 사람이 돌리는 정리)만 미게시 세대 사본
+    (`UNPUBLISHED_PREFIX`)도 나열한다.
 
-    지킴 표지는 목록 한 번으로 읽고 GET 하지 않는다. 그 목록이 실패하면 판정 전체가 실패해 아무것도
-    지우지 않는다 — 표지를 못 읽은 채 판정하면 지킨 세대가 지울 거리에 든다.
+    지킴 표지 · 사본은 목록 한 번으로 읽고 GET 하지 않는다. 그 목록이 실패하면 판정 전체가 실패해
+    아무것도 지우지 않는다 — 못 읽은 채 판정하면 지킨 세대 · 사본의 스냅샷이 지울 거리에 든다.
     """
     pointers = client.list_all_objects(manifest.HEAD_PREFIX)
     pins = client.list_all_objects(manifest.KEEP_PREFIX)
+    parked = client.list_all_objects(manifest.UNPUBLISHED_PREFIX) if include_orphans else []
     snapshots = [
         record
         for name in DATASET_NAMES
@@ -1446,6 +1444,7 @@ def plan_prune(
         keep_days=keep_days,
         include_orphans=include_orphans,
         pins=[manifest.ListedObject(item.key, item.last_modified) for item in pins],
+        unpublished=[manifest.ListedObject(item.key, item.last_modified) for item in parked],
     )
 
 
