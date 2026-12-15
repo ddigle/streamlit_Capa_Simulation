@@ -1265,7 +1265,7 @@ Alarm 밖의 진단 글(원본 오류 펼침 · Admin 진단 · 서버 시작 �
 
 - 수준: SHOULD · 확정
 - 범위: 도면 · 차트 이름표 · 확대 축소가 있는 모든 보기
-- 예외: Space 영역 이름표 — 호기에 덮여도 숨기지 않고 호기 위 겹으로 올려 세운다(위 변 바로 바깥, 도면 위 끝이면 제자리). 올린 이름표는 위쪽 호기 · 요소 일부를 덮을 수 있다(보드 7-1 에서 알고 고름 — 2026-11-12). 배율로 작아 숨는 것은 그대로다. / 레이아웃 인쇄(2026-12-01 첫 판) — 숨기지 않고 최소 pt 이상 두 줄 · 앞글자 뗌 · 여러 장, 기둥 이름 비킴. 줄인 배율의 모듈 묶음은 한 객체(가장 무거운 상태), 빠진 이름 알림창 · 제목 칸.
+- 예외: Space 영역 이름표 — 호기에 덮여도 숨기지 않고 호기 위 겹으로 올려 세운다(위 변 바로 바깥, 도면 위 끝이면 제자리). 올린 이름표는 위쪽 호기 · 요소 일부를 덮을 수 있다(보드 7-1 에서 알고 고름 — 2026-11-12). 배율로 작아 숨는 것은 그대로다. / 레이아웃 인쇄(2026-12-01 첫 판) — 숨기지 않고 최소 pt 이상 두 줄 · 앞글자 뗌 · 여러 장, 기둥 이름 비킴. 모듈로 나뉜 설비는 한 객체(가장 무거운 상태), 빠진 이름 알림창 · 제목 칸.
 - 판단: 가장 작게 줄였을 때 글자가 도면을 덮나?
 - 그물: `tests/test_space_layout_editor_assets.py`(호기에 덮인 영역 이름표 올림 — `test_a_zone_label_under_a_unit_is_lifted_just_outside_the_top_edge` · `test_a_covered_zone_label_at_the_top_of_the_drawing_stays_in_place_above_the_units` · `test_only_units_on_screen_lift_a_zone_label` · `test_a_lifted_zone_label_sits_between_the_marks_and_the_main_names_and_takes_no_press`) · `tests/test_space_print_fit_js.py`
 - 그물 후보: 없음

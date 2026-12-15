@@ -198,26 +198,39 @@ def test_the_print_document_is_tied_to_the_page_not_to_mm() -> None:
     ]
 
 
+def test_the_title_strip_ends_above_the_foot_of_the_sheet() -> None:
+    """제목 칸은 도면 아래 남는 자리를 다 쓰되 쪽 아래 비운 자리(`plan.sheet.foot` — 사내 프린터가
+    출력한 사람 정보를 찍는 자리)에는 들어가지 않는다. 여백 고르기는 「5mm · 아래만」 이다 — 아래는
+    늘 비우므로 「여백 없음」 이라 하지 않는다."""
+    section = _section()
+    band = section[section.index("function printBandSvg(") :]
+    assert "Math.max(plan.sheet.h - plan.sheet.foot - plan.band.top, 1)" in band
+    assert "if (field === 'margin') return value ? `${value}mm` : '아래만'" in section
+    start = HTML.index('<section class="sle-print')
+    panel = HTML[start : HTML.index("</section>", start)]
+    assert "아래 1cm(A3 는 1.4cm)는 늘 비웁니다" in panel and "여백 없음" not in panel
+
+
 def test_names_come_from_the_material_and_screen_text_is_dropped() -> None:
     """화면 그림을 떠서 쓰되 글자는 모두 걷고(작아서 안 만들어진 이름이 소리 없이 빠지지 않게)
-    이름표는 도면 재료와 순수 셈에서 다시 쓴다 — 설비명 · Main 설비명 · 영역 · 기둥 · 그 밖 요소
-    이름표."""
+    이름표는 도면 재료와 순수 셈에서 다시 쓴다 — 설비명 · 영역 · 기둥 · 그 밖 요소 이름표."""
     section = _section()
     drawing = section[section.index("function printDrawing(") :]
     assert "'text', 'title']" in drawing
-    for source in ("plan.units", "plan.groups", "plan.zones", "plan.columns", "printCaptions("):
+    for source in ("plan.units", "plan.zones", "plan.columns", "printCaptions("):
         assert source in drawing, source
     assert "printMaterial()" in section and "S.items.values()" in section
 
 
-def test_a_merged_bundle_is_drawn_as_one_box_with_the_heaviest_module_look() -> None:
-    """줄인 배율에서 메인 설비 한 객체로 그리는 묶음(`plan.merged` — 인쇄 물음 보드 답 P1)은 화면
-    그림을 뜬 뒤 첫 모듈 상자(면 · 테 · 빗금 · 표지 자리)를 묶음 범위로 넓히고 나머지 모듈 상자를
-    걷는다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태, 배포
-    점검 보드 답 D2 (다))대로 상태 class 를 모두 다시 단다(꼴에 없는 것은 걷음 — 첫 모듈 꼴이
-    남지 않게). 재료의 모듈 꼴(`looks`)은 화면 상자의 상태 class 다. 「!」 · 운영 비가동은
-    짜기가 합친 표지(`plan.badges[lead]`)대로 단다 — 모듈 하나라도 있으면. 설비명은 짜기가 첫
-    모듈 이름으로 실은 메인 설비명(`plan.units`)이다."""
+def test_a_moduled_unit_is_drawn_as_one_box_with_the_heaviest_module_look() -> None:
+    """모듈로 나뉜 설비(`plan.merged`)는 배율과 상관없이 Main 설비 하나로 그린다(2026-12-15 요청).
+    재료는 모듈마다 Main 설비명(`group`)을 싣고, 화면 그림을 뜬 뒤 첫 모듈 상자(면 · 테 · 빗금 ·
+    표지 자리)를 모듈을 감싼 범위로 넓히고 나머지 모듈 상자를 걷는다. 따로 붙는 Main 설비명 알약은
+    없다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태, 배포 점검 보드 답
+    D2 (다))대로 상태 class 를 모두 다시 단다(꼴에 없는 것은 걷음 — 첫 모듈 꼴이 남지 않게). 재료의
+    모듈 꼴(`looks`)은 화면 상자의 상태 class 다. 「!」 · 운영 비가동은 짜기가 합친 표지
+    (`plan.badges[lead]`)대로 단다 — 모듈 하나라도 있으면. 설비명은 짜기가 첫 모듈 이름으로 실은
+    Main 설비명(`plan.units`)이다."""
     section = _section()
     material = section[
         section.index("function printMaterial(") : section.index("function printTitle(")
@@ -226,6 +239,8 @@ def test_a_merged_bundle_is_drawn_as_one_box_with_the_heaviest_module_look() -> 
         "looks: PRINT_BUNDLE_LOOKS.flat().filter((look) => group.classList.contains(look))"
         in material
     )
+    assert "group: item.group ? String(item.group) : null," in material
+    assert "sle-group-name-pill" not in section and "sle-group-name-text" not in section
     drawing = section[
         section.index("function printDrawing(") : section.index("function printDocument(")
     ]
