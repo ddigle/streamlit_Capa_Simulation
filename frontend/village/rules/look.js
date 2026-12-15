@@ -26,8 +26,9 @@ export const SIT = Object.freeze({
   1: Object.freeze({ drop: 8, dirs: Object.freeze([0, 1, 2, 3]) }),
   2: Object.freeze({ drop: 5, hip: 5, dirs: Object.freeze([0, 2, 3]) }),
 });
-// 얹을 자리 — 사람 그림에서 머리(머리카락 · 모자 꼭대기 ~ 턱) · 목(턱 줄 ~ 옷깃 줄) · 몸(몸통만, 팔 · 다리 밖) 상자로 칸(24×36) 좌표다. FIT[자세][방향] 이고, 앉으면 셋 다
-// drop 만큼 내려가고 몸은 허벅지 위까지로 짧아진다. 오른쪽(3)은 왼쪽을 뒤집은 자리. 사람 그림(art/people.js)의 얼굴 · 몸통이 이 상자에서 그려진다
+// 얹을 자리 — 사람 그림에서 머리(짧은 머리의 정수리 ~ 턱) · 목(턱 줄 ~ 옷깃 줄) · 몸(몸통만, 팔 · 다리 밖) 상자로 칸(24×36) 좌표다. FIT[자세][방향] 이고, 앉으면 셋 다
+// drop 만큼 내려가고 몸은 허벅지 위까지로 짧아진다. 오른쪽(3)은 왼쪽을 뒤집은 자리. 긴 머리의 뒤판 · 올림 머리 뭉치 · 모자 챙은 머리 상자 밖으로 나간다.
+// 사람 그림(art/people.js)의 몸통은 이 몸 상자에 그려지고, 얼굴 · 머리카락은 머리 상자에 맞춘 펜 자리로 적혀 있다
 const fitBox = (x, y, w, h) => Object.freeze({ x, y, w, h });
 function fitOf(po, dir) {
   const dy = po ? SIT[po].drop : 0, bh = po ? 4 : 7, side = dir >= 2, hw = side ? 9 : 10, bw = side ? 6 : 8;
