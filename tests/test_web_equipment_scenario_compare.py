@@ -178,6 +178,21 @@ def test_a_scenario_picked_without_its_revision_opens_at_the_latest(world: World
     assert data["picked"]["scenario"] == world.plan
 
 
+def test_the_picked_revision_that_became_the_base_falls_back_to_the_official(world: World) -> None:
+    """견줄 쪽으로 골라 둔 리비전을 기준으로 고르면 처음처럼 공식과 견준다 — 고른 적 없는 같은
+    시나리오의 앞 리비전으로 옮겨 가지 않는다."""
+    first = world.latest(world.plan)
+    world.edit(world.plan, "EQ-02", "Qual일정", "2026-09-03")
+    here = world.pair(world.plan)
+
+    data = world.view(a=here, b=here)
+
+    assert data["picked"] == {"scenario": OPERATIONS, "revision": world.latest(OPERATIONS)}
+    # 기준이 최신일 때 같은 시나리오를 새로 고르면 그 앞 리비전이다.
+    data = world.view(a=here, b=f"{world.plan}:")
+    assert data["picked"] == {"scenario": world.plan, "revision": first}
+
+
 def test_a_missing_base_is_refused(world: World) -> None:
     for wrong, code in (("gone:gone", "no_scenario"), (f"{OPERATIONS}:gone", "no_revision")):
         response = world.call("/equipment-scenarios/compare", a=wrong)

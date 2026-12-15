@@ -3,8 +3,8 @@
 """시나리오 관리 › 설비 시나리오 › 견주기 창구(새 화면만).
 
 - **두 리비전** — 질의 `a`(기준) · `b`(견줄 쪽)가 저마다 「설비 시나리오 id:일정 리비전 id」 다. `b`
-  를 비우거나 목록에 없으면 공식 → 다른 시나리오의 최신 → 같은 시나리오의 다른 리비전 차례로
-  고른다.
+  를 비우거나 목록에 없거나 기준과 같은 리비전이면 공식 → 다른 시나리오의 최신 → 같은 시나리오의
+  다른 리비전 차례로 고른다.
 - **셈**은 `services/equipment_scenario_compare` 다 — 두 리비전을 모두 지금 공통 대장에 얹고, 같은
   둘을 거듭 보면 담아 둔 값이다(`simulation_cache.get_equipment_scenario_comparison`). 입력 비가동은
   리비전마다 제 것을 읽는다. 달은 화면의 조회기간이다.
@@ -134,9 +134,11 @@ def _others(database: str, catalog: EquipmentScenarioCatalog, base: Side) -> lis
 def _other_side(
     catalog: EquipmentScenarioCatalog, base: Side, others: Sequence[Side], raw: str | None
 ) -> Side | None:
-    """견줄 쪽 — 고른 리비전, 없으면 고른 시나리오의 최신, 그것도 없으면 기본(모듈 설명의 차례)."""
+    """견줄 쪽 — 고른 리비전, 없으면 고른 시나리오의 최신, 그것도 없으면 기본(모듈 설명의 차례).
+    골라 둔 리비전이 기준이 되었으면 고른 것이 없는 것이다 — 고른 적 없는 이웃 리비전으로 말없이
+    옮기지 않는다."""
     pair = parse_pair(raw)
-    if pair is not None:
+    if pair is not None and pair[1] != base.revision.schedule_revision_id:
         mine = [side for side in others if side.scenario.equipment_scenario_id == pair[0]]
         picked = [side for side in mine if side.revision.schedule_revision_id == pair[1]]
         if mine:

@@ -281,7 +281,12 @@ export function EquipmentTab(props: { active: boolean }) {
             ) : null}
           </div>
           {chosenScenario ? (
-            <EquipmentCompare base={{ scenario: chosenScenario, revision: chosenRevision }} active={props.active} version={version} />
+            <EquipmentCompare
+              base={{ scenario: chosenScenario, revision: chosenRevision }}
+              newest={revisionItems.every((item) => item.no <= (revisionNo ?? 0))}
+              active={props.active}
+              version={version}
+            />
           ) : null}
         </>
       ) : data.empty_revisions ? (
