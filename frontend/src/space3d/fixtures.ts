@@ -130,8 +130,8 @@ export const DEMO_MARK_COLORS = {
   gray: LIGHT.PRODUCT_SHARE_OTHER,
 } as const
 
-/** 판정 면 — 서버가 hex 로 싣는 자리라 서로 다른 토큰 넷이면 된다(고장 · 빈 면 · −6% 아래 · 판정 없음). */
-export const DEMO_LIVE_FILLS = { down: SHARE_ROSE, blank: LIGHT.SURFACE, low2: SHARE_VIOLET, absent: LIGHT.SPACE_CANVAS } as const
+/** 판정 면 — 서버가 호기에 싣는 것과 같은 토큰(부호마다 하나, 판정 없음은 absent). */
+export const DEMO_LIVE_FILLS = LIGHT.SPACE_LIVE_FILLS
 
 /** 원천 표지 낱말(서버 글). */
 export const DEMO_LIVE_MARK = '가상 데이터'
@@ -387,7 +387,7 @@ export function demoFloor2FData(): EditorData {
 
 /** C2 2F — 캔버스 40 × 30. 색 기준이 칠하는 것을 한 층에 모았다: 판정 다섯 꼴 · 필요 단축 배지(모듈 둘에 하나) · 흐림 · 정지 중 · 운영 비가동 · 미확인 · 기준일을 고정해 면으로 칠하지 않는 지연. */
 export function demoFloorPaintData(): EditorData {
-  const blank = DEMO_LIVE_FILLS.blank
+  const blank = DEMO_LIVE_FILLS.unknown
   const items = [
     unit({
       id: DEMO_IDS.liveDown,
