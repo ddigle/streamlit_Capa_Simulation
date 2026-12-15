@@ -785,7 +785,7 @@
   재공 현황 주차별 가용대수 → 표준 목표, 필요 단축 일정 · Space 「필요 단축」 Cut-off → 가용설비 현황, `ShorteningStop.goto`) — 자리에 링크 · 글을 두지 않고 `goto` 로
   Alarm 줄의 「그 화면으로」 가 그 화면을 연다. 계산 멈춤은 `page_bootstrap.calculation_stop_notice` 가 가른다 — 기준 정보 편집표 한 칸(빈 칸 · 숫자 아닌 칸 · 0 이하 칸 · UPEH 표
   Main · MI 행 값)을 고치면 풀리는 멈춤이면 짧은 글 · 전문 · `goto`(기준 정보 › 그 표) (HOME `HM-01` · 계산 화면 `ST-20`), 모듈수는 `goto` 없이
-  「앱에서 못 고침 — 원천에서 새 코드로 등록」(조회기간 밖 글 `simulation_cache.outside_period_error` 가 모듈수 오류면 `OUTSIDE_PERIOD_MODULE_FIX`(새 코드로 등록)를 싣고, 계산 멈춤
+  「앱에서 못 고침 — 원천에서 새 코드로 등록」(조회기간 밖 글 `simulation_cache.outside_period_error` 가 모듈수 오류면 `OUTSIDE_PERIOD_MODULE_FIX` 를 싣고, 계산 멈춤
   전문은 첫머리와 같은 그 대목을 뺀다 — 작은 결정 a10. 표 이름은 화면 이름
   `calculation_stop_tables` 이고 사본 진단 `scripts/benchmark_home.py` 가 그 이름으로 계약 표 이름을 되찾는다), DB 잠금 · 읽기 실패 · 표 자체가
   깨진 꼴(컬럼 · 월 형식 · 연결 키)과 편집표 밖의 표는 None 이라 예전 꼴이다. 전문의 예시 행은 서비스 글의 dict 꼴 대신 「YY.MM 공정
