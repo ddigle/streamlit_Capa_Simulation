@@ -38,8 +38,10 @@ export const GAZE_CONE_RAD = 0.3
 export const PORTAL_DEPTH_M = 1
 export const ARRIVE_OFFSET_M = 2.2
 
-/** 큰 지도 누름 — 설비 겉면 · 통로 앞 이 거리에 서고, 막히거나 시선이 닿지 않으면 이만큼씩 STAND_STEPS 번 물러선다. */
+/** 큰 지도 누름 — 통로 앞은 이 거리에 서고, 막히거나 시선이 닿지 않으면 이만큼씩 STAND_STEPS 번 물러선다. 설비 앞은 STAND_VIEW_M 에서
+ * 이 거리까지 STAND_STEP_M 씩 다가서 보고 그다음 물러선다(가까운 겉면이 화면을 채우고 데이터 창이 이름판을 가리지 않게 — 임의 값). */
 export const STAND_OFF_M = 1.5
+export const STAND_VIEW_M = 3
 export const STAND_STEP_M = 0.5
 export const STAND_STEPS = 3
 /** 큰 지도 누름 — 막힌 자리(벽 · 기둥 · 설비 · 도면 밖)에서 가까운 빈 자리를 이 간격의 격자로 이 거리 안에서 찾는다. */

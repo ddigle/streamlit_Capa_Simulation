@@ -120,10 +120,8 @@ function portalLabelAt(portal: Portal, scale: number): { x: number; y: number } 
   return { x: portal.center.x * scale + portal.normal.x * reach, y: portal.center.y * scale + portal.normal.y * reach }
 }
 
-/** 큰 지도 글 — 이름이 들 만큼 큰 설비의 이름(설비 글자 색), 통로마다 「→ 층」 표(바탕 · 테두리 · 글 — 잠긴 통로는 흐린 색). */
-function paintLabels(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: number, look: Look): void {
-  const width = scene.size.w * scale
-  const height = scene.size.h * scale
+/** 큰 지도 설비 이름 — 이름이 들 만큼 큰 설비만(설비 글자 색). 움직이지 않는 층에 한 번 그린다. */
+function paintNames(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: number, look: Look): void {
   ctx.font = `${MAP_LABEL_PX}px ${look.font || 'sans-serif'}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -135,8 +133,20 @@ function paintLabels(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: nu
     ctx.fillStyle = unit.ink || look.text
     ctx.fillText(name, (unit.rect.x + unit.rect.w / 2) * scale, (unit.rect.y + unit.rect.h / 2) * scale)
   }
+}
+
+/**
+ * 큰 지도 통로 표 — 통로마다 3D 안내판과 같은 글(열린 통로 「→ 층」, 잠긴 통로 「층 · 까닭」 — 색만으로 가르지 않음, UI-ACC-03)을 바탕 ·
+ * 테두리 · 글로. 내 자리 점 · 부채꼴 위에 그려 통로 앞에 서도 가리지 않는다.
+ */
+function paintTags(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: number, look: Look): void {
+  const width = scene.size.w * scale
+  const height = scene.size.h * scale
+  ctx.font = `${MAP_LABEL_PX}px ${look.font || 'sans-serif'}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
   for (const portal of scene.portals) {
-    const text = SPACE3D_TEXT.portalSign(portal.target)
+    const text = mapHitText({ kind: 'portal', portal })
     const tone = portal.locked ? look.muted : look.accent
     const at = portalLabelAt(portal, scale)
     const tagW = ctx.measureText(text).width + 8
@@ -216,7 +226,7 @@ function useMapCanvas(
     if (stillCtx) {
       stillCtx.setTransform(stretch.x, 0, 0, stretch.y, 0, 0)
       paintStatic(stillCtx, scene, fit.scale, look)
-      if (big) paintLabels(stillCtx, scene, fit.scale, look)
+      if (big) paintNames(stillCtx, scene, fit.scale, look)
     }
     const draw = (pose: Pose) => {
       if (!ctx) return
@@ -226,6 +236,7 @@ function useMapCanvas(
       ctx.setTransform(stretch.x, 0, 0, stretch.y, 0, 0)
       if (hoverRef) paintHover(ctx, hoverRef.current, fit.scale, look)
       paintMe(ctx, pose, fit.scale, look, big ? 6 : 3.5)
+      if (big) paintTags(ctx, scene, fit.scale, look)
     }
     drawRef.current = draw
     draw(poseRef.current)

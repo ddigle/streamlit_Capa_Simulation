@@ -1,9 +1,9 @@
 // Purpose: 시험 — 3D 보기 큰 지도 누름(mapPick.ts): 누른 것 가리기(통로 · 설비 · 바닥 · 밖) · 가장 가까운 빈 자리 · 설비 앞(가까운 겉면 · 막힌 쪽 건너뜀 · 낮은 설비 · 사방이 막힌 안쪽 설비 · 시선 닿음) · 통로 앞(띠 밖 · 옮기지 않음) · 합성 층 모든 설비.
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
-import { BODY_RADIUS_M, SNAP_RADIUS_M, SNAP_STEP_M, STAND_OFF_M, STAND_STEP_M, STAND_STEPS } from './dims.ts'
+import { BODY_RADIUS_M, SNAP_RADIUS_M, SNAP_STEP_M, STAND_OFF_M, STAND_STEP_M, STAND_STEPS, STAND_VIEW_M } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
-import { frontOfPortal, frontOfUnit, mapHit, mapPickPose, nearestFree } from './mapPick.ts'
+import { frontOfPortal, frontOfUnit, mapHit, mapPickPose, nearestFree, unitStandDistances } from './mapPick.ts'
 import { gazeTarget, isFree, portalAt } from './motion.ts'
 import { buildScene } from './scene.ts'
 import type { FloorScene, Portal, Pose, Rect, UnitBox } from './types.ts'
@@ -93,23 +93,28 @@ describe('큰 지도 — 가장 가까운 빈 자리', () => {
 })
 
 describe('큰 지도 — 설비 앞', () => {
-  it('지금 자리에서 가까운 겉면 앞 STAND_OFF_M 에 서서 설비 가운데를 보고(고개 0), 시선이 그 설비에 닿는다', () => {
+  it('설 거리 차례 — STAND_VIEW_M 에서 STAND_OFF_M 까지 다가서고, 그다음 STAND_VIEW_M 너머로 물러선다', () => {
+    expect(unitStandDistances()).toEqual([3, 2.5, 2, 1.5, 3.5, 4, 4.5])
+    expect(STAND_VIEW_M).toBeGreaterThan(STAND_OFF_M)
+  })
+
+  it('지금 자리에서 가까운 겉면 앞 STAND_VIEW_M 에 서서 설비 가운데를 보고(고개 0), 시선이 그 설비에 닿는다', () => {
     const west = frontOfUnit(U1, { x: 1, y: 5 }, SCENE)
-    expect(west).toEqual({ x: 6 - STAND_OFF_M, y: 5, yaw: 0, pitch: 0 })
+    expect(west).toEqual({ x: 6 - STAND_VIEW_M, y: 5, yaw: 0, pitch: 0 })
     const south = frontOfUnit(U1, { x: 7, y: 11 }, SCENE)
     expect(south?.x).toBeCloseTo(7, 9)
-    expect(south?.y).toBeCloseTo(6 + STAND_OFF_M, 9)
+    expect(south?.y).toBeCloseTo(6 + STAND_VIEW_M, 9)
     expect(south?.yaw).toBeCloseTo(-Math.PI / 2, 9)
     for (const pose of [west, south]) expect(pose && gazeTarget(pose, SCENE)?.id).toBe('U1')
   })
 
   it('막힌 겉면은 건너뛰고 다음으로 가까운 겉면에 선다', () => {
-    const blocked = scene([U1, U2], [{ x: 4.2, y: 4.6, w: 0.6, h: 0.8 }])
+    const blocked = scene([U1, U2], [{ x: 6 - STAND_VIEW_M - 0.3, y: 4.6, w: 0.6, h: 0.8 }])
     const pose = frontOfUnit(U1, { x: 1, y: 5 }, blocked)
     expect(pose).not.toBeNull()
     expect(pose && isFree(pose.x, pose.y, blocked)).toBe(true)
     expect(pose && gazeTarget(pose, blocked)?.id).toBe('U1')
-    expect(pose?.x).not.toBeCloseTo(6 - STAND_OFF_M, 3)
+    expect(pose?.x).not.toBeCloseTo(6 - STAND_VIEW_M, 3)
   })
 
   it('눈높이 아래 낮은 설비 — 고개 0 으로 시선이 닿는 거리까지 물러서고, 그래도 안 닿으면 고개를 숙인다', () => {
@@ -123,8 +128,15 @@ describe('큰 지도 — 설비 앞', () => {
     expect(gap).toBeGreaterThan(STAND_OFF_M)
     expect(gap).toBeLessThanOrEqual(STAND_OFF_M + STAND_STEPS * STAND_STEP_M)
 
+    // 아주 낮은 설비는 멀리(STAND_VIEW_M 너머) 서면 고개 0 으로도 닿는다 — 먼 자리를 모두 막아 다가선 자리에서 고개를 숙이게 한다.
     const flat = unit('FLAT', { x: 6, y: 4, w: 2, h: 2 }, 0.4)
-    const flatScene = scene([flat, U2])
+    const far = 3 - 0.4
+    const flatScene = scene([flat, U2], [
+      { x: 0, y: 0, w: 6 - far, h: 12 },
+      { x: 0, y: 0, w: 20, h: 4 - far },
+      { x: 0, y: 6 + far, w: 20, h: 12 - 6 - far },
+      { x: 8 + far, y: 0, w: 20 - 8 - far, h: 12 },
+    ])
     const bowed = frontOfUnit(flat, { x: 1, y: 5 }, flatScene)
     expect(bowed?.pitch).toBeLessThan(0)
     expect(bowed && gazeTarget(bowed, flatScene)?.id).toBe('FLAT')

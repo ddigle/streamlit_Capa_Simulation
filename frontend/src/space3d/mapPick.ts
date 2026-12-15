@@ -1,9 +1,9 @@
 // Purpose: 3D 보기 큰 지도 누름의 순수 함수 — 누른 도면 자리가 무엇인지(통로 · 설비 · 바닥) 가리고, 그 앞이나 가까운 빈 자리에 설 자세를 고른다.
-// 설비는 겉면 넷 가운데 지금 자리에서 가까운 쪽 STAND_OFF_M 앞에 서서 설비 가운데를 보고(고개 0), 그 자리에서 시선(gazeTarget)이 그
-// 설비에 닿아야 고른다 — 막히거나 닿지 않으면 STAND_STEP_M 씩 물러서 보고, 그래도 없으면 고개를 설비 가운데로 숙여 본다(낮은 보관 설비는
+// 설비는 겉면 넷 가운데 지금 자리에서 가까운 쪽 STAND_VIEW_M 앞에 서서 설비 가운데를 보고(고개 0), 그 자리에서 시선(gazeTarget)이 그
+// 설비에 닿아야 고른다 — 막히거나 닿지 않으면 STAND_OFF_M 까지 다가서고 그다음 물러서 보고, 그래도 없으면 고개를 숙여 본다(낮은 보관 설비는
 // 눈높이 아래라 고개 0 의 눈길이 위로 지나간다). 통로는 방 안쪽(normal) STAND_OFF_M 앞 · 띠 밖에 서서 통로를 본다(옮기지 않음).
 // 막힌 자리는 SNAP_STEP_M 격자를 가까운 차례로 SNAP_RADIUS_M 안에서 훑어 가장 가까운 빈 자리로 옮긴다.
-import { EYE_M, PITCH_LIMIT_RAD, SNAP_RADIUS_M, SNAP_STEP_M, STAND_OFF_M, STAND_STEP_M, STAND_STEPS } from './dims.ts'
+import { EYE_M, PITCH_LIMIT_RAD, SNAP_RADIUS_M, SNAP_STEP_M, STAND_OFF_M, STAND_STEP_M, STAND_STEPS, STAND_VIEW_M } from './dims.ts'
 import { gazeTarget, isFree, wrapYaw, type World } from './motion.ts'
 import type { FloorScene, Portal, Pose, UnitBox, Vec2 } from './types.ts'
 
@@ -82,9 +82,17 @@ function facing(at: Vec2, unit: UnitBox, pitch: number): Pose {
   return { x: at.x, y: at.y, yaw: wrapYaw(Math.atan2(cy - at.y, cx - at.x)), pitch }
 }
 
+/** 설비 앞에 설 거리 차례 — STAND_VIEW_M 에서 STAND_OFF_M 까지 다가서고, 그다음 STAND_VIEW_M 너머로 STAND_STEPS 번 물러선다. */
+export function unitStandDistances(): number[] {
+  const out: number[] = []
+  for (let d = STAND_VIEW_M; d >= STAND_OFF_M - 1e-9; d -= STAND_STEP_M) out.push(Math.round(d * 1000) / 1000)
+  for (let step = 1; step <= STAND_STEPS; step += 1) out.push(Math.round((STAND_VIEW_M + step * STAND_STEP_M) * 1000) / 1000)
+  return out
+}
+
 /**
- * 설비 앞에 설 자세 — 겉면 넷(북 · 남 · 서 · 동) 가운데에서 바깥으로 STAND_OFF_M 떨어진 자리를 지금 자리(from)에서 가까운 차례로,
- * 거리를 STAND_STEP_M 씩 STAND_STEPS 번 늘려 가며 본다. 빈 자리이고 고개 0 으로 설비 가운데를 볼 때 시선이 그 설비에 닿는 첫 자리,
+ * 설비 앞에 설 자세 — 겉면 넷(북 · 남 · 서 · 동) 가운데에서 바깥으로 떨어진 자리를 지금 자리(from)에서 가까운 차례로, 거리는
+ * unitStandDistances 차례로 본다. 빈 자리이고 고개 0 으로 설비 가운데를 볼 때 시선이 그 설비에 닿는 첫 자리,
  * 없으면 같은 차례로 고개를 가운데로 숙여 닿는 첫 자리, 그래도 없으면 가까운 겉면 자리에서 가장 가까운 빈 자리(시선이 닿는 고개 우선).
  * 설 곳이 없으면 null.
  */
@@ -99,15 +107,15 @@ export function frontOfUnit(unit: UnitBox, from: Vec2, scene: PickScene): Pose |
     return { x: x + w + distance, y: cy }
   }
   const faces = [0, 1, 2, 3].sort((a, b) => {
-    const pa = spot(a, STAND_OFF_M)
-    const pb = spot(b, STAND_OFF_M)
+    const pa = spot(a, STAND_VIEW_M)
+    const pb = spot(b, STAND_VIEW_M)
     return Math.hypot(pa.x - from.x, pa.y - from.y) - Math.hypot(pb.x - from.x, pb.y - from.y) || a - b
   })
   const sees = (pose: Pose) => gazeTarget(pose, scene)?.id === unit.id
   const spots: Vec2[] = []
-  for (let step = 0; step <= STAND_STEPS; step += 1) {
+  for (const distance of unitStandDistances()) {
     for (const face of faces) {
-      const at = spot(face, STAND_OFF_M + step * STAND_STEP_M)
+      const at = spot(face, distance)
       if (isFree(at.x, at.y, scene)) spots.push(at)
     }
   }

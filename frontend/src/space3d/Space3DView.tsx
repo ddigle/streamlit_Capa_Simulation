@@ -43,8 +43,8 @@ const MAX_STEPS = 6000
 const TRAVEL_WAIT_MS = 8000
 /** 둘러보기에서 누름으로 칠 만큼 덜 움직인 끌기(px). */
 const CLICK_SLOP_PX = 4
-/** 칸 폭이 이보다 좁으면 작은 지도를 걷는다(「지도」 단추는 남음). */
-export const MINIMAP_NARROW_PX = 480
+/** 칸 폭이 이보다 좁으면 작은 지도를 걷는다(「지도」 단추는 남음) — UI-ACC-02 문턱 640 · 900 · 1024 · 1400 가운데 가장 좁은 것. */
+export const MINIMAP_NARROW_PX = 640
 
 // 층마다 마지막에 선 자리 · 마지막 보는 법(층을 옮겨 칸이 다시 서도 이어진다).
 const lastPoses = new Map<string, Pose>()
