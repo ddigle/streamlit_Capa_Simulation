@@ -441,7 +441,7 @@ E2E). 값은 팔레트의 오류 선·면(`GRID_ERROR_LINE`·`GRID_ERROR_FILL`)�
     이상 떨어진다(그 테마의 값과 — `tests/test_design_tokens.py`). 켠 동안 지연·보관 면은 칠하지 않는다. 임박 테는
     `SPACE_SHORT_IMMINENT`(캔버스 대비 3:1), 단축 없는 호기의 흐림은 `SPACE_SHORT_DIM_OPACITY`(불투명도 글자)다.
   - 「3D 보기」 의 벽 · 바닥 · 천장 · 문 · 통로 · 이름판 면은 `SPACE3D_*` 따로 한 벌이다(2D 도면 `SPACE_*` 와 섞지 않는다). 설비 상자
-    면은 도면과 같은 그룹 색을 쓰고, 빛 · 그늘 · 무늬처럼 테마를 타지 않는 값은 `tokens.py` 한 표에서 두 테마에 같이 편다.
+    면은 도면과 같은 그룹 색을, 반입 전 · 반출/이설 예정 테는 도면과 같은 `SPACE_RING_*` 을 쓰고, 빛 · 그늘 · 무늬처럼 테마를 타지 않는 값은 `tokens.py` 한 표에서 두 테마에 같이 편다.
 - **첫 접속 입장 화면과 Summary 요약 화면**(`components/intro_overlay.py`)은 앱 테마와 무관한
   어두운 한 벌(`tokens.INTRO_PALETTE`)이고(넓은 화면 커버의 편마다 꼴만 그 바탕 영상의 색 — 펠트 먹색 · 민트, 픽셀 청록, 밤 능선
   하늘색 — 을 `intro.css` 의 꼴 규칙에 적는다), 워드마크·타이틀·`Home`·`Summary`·시트의 달만 Archivo

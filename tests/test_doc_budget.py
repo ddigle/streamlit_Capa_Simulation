@@ -23,7 +23,7 @@ BUDGETS: dict[str, int] = {
     "AGENTS.md": 4_249,
     "CLAUDE.md": 4_971,
     "README.md": 66_055,
-    "docs/TODO.md": 196_553,
+    "docs/TODO.md": 196_685,
     "docs/design_principles.md": 16_125,
     "docs/design_rules.md": 189_860,
     "docs/react/kit.md": 4_232,
