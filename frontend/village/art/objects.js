@@ -369,7 +369,20 @@ function signCanvas() {
   for (const [a, h] of [[5, 2], [6, 4], [12, 3], [13, 2], [30, 3], [31, 2], [36, 4], [37, 2]]) { k.P(a, 32 - h, 1, h, L[1]); k.px(a, 32 - h, G[2]); }
   return rim(c);
 }
-function binCanvas() { const [c, x] = mk(26, 22); const { P } = pen(x); P(0, 6, 24, 14, PAL.brown32); P(0, 6, 24, 2, PAL.tan05); P(0, 2, 24, 5, PAL.brown21); P(0, 2, 24, 1, PAL.brown36); P(5, 6, 2, 14, PAL.brown21); P(17, 6, 2, 14, PAL.brown21); P(9, 11, 6, 4, PAL.gold); P(10, 12, 4, 2, PAL.yellow01); return outline(c); }
+// 출하 상자 — 뚜껑 · 판자 둘 · 쇠띠 둘에 동전 무늬
+function binCanvas() {
+  const [c, x] = mk(26, 22); const k = kit(x); const W = RAMP.wood, I = RAMP.iron;
+  // 뚜껑 윗면과 앞 턱
+  k.P(1, 2, 22, 1, W[4]); k.P(0, 3, 24, 2, W[3]); k.P(0, 3, 1, 2, W[4]); k.P(23, 3, 1, 2, W[2]); k.P(8, 3, 5, 1, W[2]); k.P(13, 4, 4, 1, W[2]);
+  k.P(0, 5, 24, 2, W[2]); k.P(0, 5, 24, 1, W[3]); k.P(0, 7, 24, 1, W[0]);
+  // 앞면 판자 — 결 · 이음 · 바닥 그늘, 오른쪽 끝이 어둡다
+  for (const y of [8, 14]) { k.P(0, y, 24, 5, W[2]); k.P(0, y, 24, 1, y === 8 ? W[1] : W[3]); k.P(0, y, 1, 5, W[3]); k.P(23, y, 1, 5, W[1]); k.P(0, y + 5, 24, 1, y === 8 ? W[1] : W[0]); }
+  for (const [a, b, w] of [[7, 10, 3], [14, 17, 3], [1, 16, 2], [21, 11, 2]]) k.P(a, b, w, 1, W[1]);
+  // 쇠띠 · 못
+  for (const a of [4, 18]) { k.P(a, 2, 2, 18, I[2]); k.P(a, 2, 1, 17, I[3]); k.px(a, 2, I[4]); k.P(a, 7, 2, 1, I[0]); k.P(a, 19, 2, 1, I[0]); k.px(a, 10, I[4]); k.px(a, 16, I[4]); }
+  k.ball(12, 12, 3, 3, RAMP.coin, 1, 4); k.P(11, 11, 1, 3, RAMP.coin[1]); k.px(10, 10, PAL.white);
+  return rim(c);
+}
 // 집(바깥 · 단계 0) — 창 둘과 문은 빛 자리 · 들어가는 칸에 맞춰 그대로, 위로 키운 몫은 지붕 마루 · 굴뚝이다
 function houseCanvas() {
   const [c, x] = mk(...SIZE.house); const k = kit(x); const F = RAMP.roof, W = RAMP.wood, B = RAMP.bark, Z = RAMP.plaster, T = RAMP.stone, G = RAMP.glass, L = RAMP.leaf; const o = 8;
