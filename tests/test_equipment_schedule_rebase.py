@@ -154,6 +154,10 @@ def test_edits_of_a_unit_someone_else_deleted_are_dropped_and_counted() -> None:
     assert (done.applied, done.dropped, done.dropped_units) == (1, 3, ("EQ-01",))
     assert done.equipment["설비명"].tolist() == ["EQ-02"]
     assert done.downtime.empty
+    # 비가동만 고쳤어도 어느 호기의 것을 버렸는지 이름을 낸다.
+    only_rows = _rebase(old, new, downtime=events)
+    assert (only_rows.applied, only_rows.dropped) == (0, 1)
+    assert only_rows.dropped_units == ("EQ-01",)
 
 
 def test_downtime_added_by_someone_else_survives_my_downtime_edits() -> None:
@@ -208,6 +212,16 @@ def test_downtime_of_units_i_added_or_deleted_is_not_a_schedule_edit() -> None:
     assert done.applied == done.dropped == 0
     assert done.equipment["설비명"].tolist() == ["EQ-01", "EQ-02"]
     assert _events(done.downtime) == _events(old.downtime)
+
+
+def test_my_row_beside_a_saved_one_does_not_take_its_place() -> None:
+    """내가 저장본에 있던 줄과 같은 (호기, 유형, 시작일) 줄을 하나 더 넣었다 — 남의 새 줄이 아니므로
+    대신하지 않고 두 줄을 그대로 둔다(겹침은 저장 검사가 말한다)."""
+    old = _book()
+    mine = pd.concat([old.downtime, old.downtime.assign(상세사유="한 줄 더")], ignore_index=True)
+    done = _rebase(old, _book(_set(_equipment(), "EQ-02", "담당자", "남의 담당")), downtime=mine)
+    assert (done.applied, done.replaced) == (1, 0)
+    assert done.downtime["상세사유"].tolist() == ["부품 교체", "한 줄 더"]
 
 
 def test_downtime_rows_still_being_typed_stay_in_the_table() -> None:

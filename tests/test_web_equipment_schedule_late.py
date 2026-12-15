@@ -84,6 +84,42 @@ def test_a_press_is_not_laid_on_another_scenario_that_became_official(world: Any
     assert _day("EQ-02", "Qual일정") == "2026-08-28" and reopened["summary"]["pending"] == 0
 
 
+def test_a_press_on_a_revision_that_went_stale_is_not_laid(world: Any) -> None:  # noqa: F811
+    """고치던 일정이 없는 탭은 고른 리비전에 남는다 — 함께 들어온 새 호기로 그 리비전이 낡았으면
+    다시 연 표의 일정이 잠기고, 방금 누른 밀기는 막힌 결과 글 없이 얹히지 않는다."""
+    app, repository = world
+    pair, draft_id = _assumption(app, repository)
+    before = _day("EQ-02", "Qual일정")
+    _their_unit(repository, OPERATIONS, "EQ-03")
+    reopened = _ops(app, draft_id, pair, SHIFT)[REOPENED_ANSWER]
+    assert reopened["marks"]["stale"]["text"] == "일정 잠김"
+    assert reopened["result"]["text"].endswith("최신 저장본으로 다시 열었습니다")
+    assert _day("EQ-02", "Qual일정") == before and reopened["summary"]["pending"] == 0
+
+
+def test_a_paste_that_also_holds_a_common_column_is_not_laid(world: Any) -> None:  # noqa: F811
+    """일정 칸과 공통 칸을 함께 붙여넣은 누름은 통째로 얹지 않는다 — 공통 칸은 남의 새 값 위에 서지
+    않는다. 일정 칸만의 붙여넣기는 얹는다."""
+    app, repository = world
+    draft_id = str(_open(app, None)["draft_id"])
+    _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    paste = {
+        "op": "paste",
+        "ids": ["s:EQ-02"],
+        "cols": ["Qual일정", "담당자"],
+        "rows": [["2026-09-02", "A 담당"]],
+    }
+    reopened = _ops(app, draft_id, None, paste)[REOPENED_ANSWER]
+    assert reopened["summary"]["pending"] == 0, reopened["summary"]
+    assert reopened["result"]["text"].endswith("최신 저장본으로 다시 열었습니다")
+
+    _their_save(repository, OPERATIONS, "담당자", "C 담당")
+    paste = {**paste, "cols": ["Qual일정"], "rows": [["2026-09-02"]]}
+    laid = _ops(app, str(reopened["draft_id"]), None, paste)[REOPENED_ANSWER]
+    assert laid["result"]["text"].endswith("붙여넣기 1줄 → 1칸 바뀜"), laid["result"]
+    assert _day("EQ-02", "Qual일정") == "2026-09-02"
+
+
 # ---------------------------------------------------------------- 어느 호기에
 def _swap(master: pd.DataFrame, downtime: pd.DataFrame) -> dict[str, Any]:
     """EQ-01 과 EQ-02 의 이름을 맞바꾼 저장 요청 값."""

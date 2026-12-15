@@ -35,7 +35,7 @@ from test_web_equipment_scenes import (
     world,  # noqa: F401 — 픽스처를 이 모듈에 들인다
 )
 
-from capa_simulation.api import space_draft
+from capa_simulation.api import pair_move, space_draft
 from capa_simulation.api.equipment_drafts import REOPENED_ANSWER
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
 from capa_simulation.services.equipment_grid import cell_text
@@ -238,6 +238,8 @@ def test_a_deletion_in_the_same_scenario_is_their_schedule_save(world: Any) -> N
     연다(공통과 공식 일정이 함께 바뀌어 수명 문지기가 옛 쌍을 얹어 읽는 길)."""
     app, repository = world
     draft_id = str(_open(app, None)["draft_id"])
+    path = f"/equipment/drafts/{draft_id}/load"
+    assert _call(app, "POST", path, {"kind": "all"})[0] == 200
     _ops(
         app,
         draft_id,
@@ -254,6 +256,8 @@ def test_a_deletion_in_the_same_scenario_is_their_schedule_save(world: Any) -> N
     again = _open(app, None)
     assert again["summary"]["pending"] == 0, again["summary"]
     assert "버리고" in again["notice"]
+    # 불러온 목록은 남은 호기만 잇는다.
+    assert [row["id"] for row in again["grid"]["rows"]] == ["s:EQ-01"]
 
 
 def test_a_deletion_from_another_scenario_drops_only_that_units_edits(world: Any) -> None:  # noqa: F811
@@ -576,6 +580,33 @@ def test_the_default_tab_follows_the_new_official_with_its_edits(world: Any) -> 
     assert _stored(repository, OPERATIONS, "EQ-01", "Qual일정") == "2026-09-01"
 
 
+def test_the_default_tab_stays_on_its_scenario_when_another_becomes_official(world: Any) -> None:  # noqa: F811
+    """쌍을 고르지 않은 탭이 일정을 고치는 동안 다른 시나리오가 새 비가동을 함께 넣고 공식이 됐다 —
+    편집이 선 옛 공식에 남되 함께 들어온 최신 위에서 이어지고, 응답 머리가 그 최신 쌍을 알린다."""
+    app, repository = world
+    chosen = _clone(repository, "셋업 실무")
+    opened = _open(app, None)
+    _ops(app, str(opened["draft_id"]), None, _cell("EQ-01", "Qual일정", "2026-09-01"))
+    _their_downtime(repository, chosen, "2026-10-01")
+    release = repository.latest_equipment_release()
+    assert release is not None
+    repository.publish_equipment_release(
+        _pair(repository, chosen).split(":")[1],
+        released_by="홍길동",
+        note=None,
+        expected_latest_release_no=release.release_no,
+    )
+    _forget()
+    status, answer, headers = _call(app, "POST", "/equipment/drafts", {})
+    assert status == 200, answer
+    again = answer["data"]
+    assert headers["x-capa-eq-moved"] == _pair(repository, OPERATIONS)
+    assert again["summary"]["total"] == 1 and again["marks"]["stale"] is None
+    assert _held().scenario_id == OPERATIONS
+    assert _save(app, str(again["draft_id"]), headers["x-capa-eq-moved"])["saved"] is True
+    assert _stored(repository, OPERATIONS, "EQ-01", "Qual일정") == "2026-09-01"
+
+
 def test_a_late_request_with_the_old_pair_reads_the_moved_pair(world: Any) -> None:  # noqa: F811
     """앞당긴 뒤 옛 쌍을 실은 늦은 요청도 같은 옮김으로 읽는다 — 409 로 막지 않고 편집도
     그대로다."""
@@ -626,6 +657,21 @@ def test_a_revision_picked_again_is_not_moved_by_the_old_record(world: Any) -> N
     status, opened, headers = _call(app, "POST", "/equipment/drafts", {}, eq=old)
     assert status == 200 and "x-capa-eq-moved" not in headers
     assert opened["data"]["marks"]["stale"]["text"] == "일정 잠김"
+
+
+def test_only_picking_the_old_pair_again_clears_the_carried_move() -> None:
+    """편집을 들고 앞당긴 기록은 옛 쌍이 다시 합쳐졌다는 것만으로 걷히지 않는다(옛 쌍은 늘
+    합쳐진다) — 늦은 요청이 옛 리비전으로 읽히지 않게. 사람이 그 쌍을 다시 골랐을 때만 걷는다."""
+    old, new = ("operations", "r-old"), ("operations", "r-new")
+    pair_move.clear()
+    pair_move._MOVES[pair_move._who()] = pair_move.Move(old, new, {})
+    try:
+        pair_move.settled(old)
+        assert pair_move.effective(old) == new
+        pair_move.settled(old, picked=True)
+        assert pair_move.effective(old) == old
+    finally:
+        pair_move.clear()
 
 
 def test_a_tab_without_schedule_edits_stays_on_its_revision(world: Any) -> None:  # noqa: F811
