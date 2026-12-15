@@ -834,7 +834,9 @@ def revived_ratio_notice(
     **적용은 막지 않는다**(2026-12-08 사용자 결정). UPEH · 효율 편집은 같은 결손을 적용 전에 막지만
     (`revived_route_rows`), 측정률은 값 0 이 「측정 0%」 라 편집기로 자주 오가는 값이고 막지 않던
     표다. 원천 등록 때 대당 Capa 미리 보기와 같은 「알리기만」 꼴로, 적용은 그대로 하고 무엇이
-    멈추는지와 고칠 칸을 알린다. 짧은 글은 멈춤 · 고칠 표 · 건수만이고 전문이 칸과 푸는 길을 적는다.
+    멈추는지와 고칠 칸을 알린다. 짧은 글은 멈춤 · 고칠 표 · 건수만이고 전문이 칸과 푸는 길을 적는다
+    (짧은 글의 표 이름에는 낫표를 두지 않는다 — 세 표가 네 자리 건수여도 알림창 글 상한
+    `alerts.SHORT_LIMIT` 안에 들어 건수가 잘리지 않게).
     인자의 뜻은 `revived_route_rows` 와 같다.
     """
     missing = revived_route_rows(table_name, before, after, tables)
@@ -842,7 +844,7 @@ def revived_ratio_notice(
         return None
     label = RATIO_TABLE_LABELS[table_name]
     counts = " · ".join(
-        f"「{REQUIRED_TABLE_LABELS[name]}」 {len(gap):,}건" for name, gap in missing.items()
+        f"{REQUIRED_TABLE_LABELS[name]} {len(gap):,}건" for name, gap in missing.items()
     )
     parts, halts = _required_parts(missing, 3)
     full = (
@@ -854,4 +856,4 @@ def revived_ratio_notice(
         + "). 그 표에서 같은 행의 같은 달 칸에 0보다 큰 값을 넣고 「변경사항 적용」을 "
         f"누르세요 — 그 경로의 소요를 0 으로 두려면 「{label}」 칸을 다시 0 으로 두세요."
     )
-    return f"「{label}」 적용 뒤 대당 Capa 멈춤 — 고칠 칸 {counts}", full
+    return f"{label} 적용 뒤 계산 멈춤 — 고칠 칸 {counts}", full

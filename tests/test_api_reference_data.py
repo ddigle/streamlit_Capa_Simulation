@@ -620,7 +620,7 @@ def test_a_ratio_apply_that_revives_a_route_warns_after_applying_and_does_not_re
     assert status == 200 and body["data"]["applied_now"] is True, body
     notes = body["data"]["notes"]
     assert [note["code"] for note in notes] == ["FL-01", "FL-03"]
-    assert notes[1]["short"] == "「Lot측정률」 적용 뒤 대당 Capa 멈춤 — 고칠 칸 「효율」 1건"
+    assert notes[1]["short"] == "Lot측정률 적용 뒤 계산 멈춤 — 고칠 칸 효율 1건"
     assert notes[1]["full"].startswith("「Lot측정률」 적용은 했지만 대당 Capa 계산이 멈춥니다 — ")
     assert f"「효율」 표에 1건 — {month} · " in notes[1]["full"]
     assert body["data"]["shell"]["values"][row][col] == 0.5
@@ -648,7 +648,7 @@ def test_a_ratio_apply_that_revives_a_route_warns_after_applying_and_does_not_re
     status, body = _call(app, "POST", "/reference-data/paste/RQ_LOT_RATIO", {"text": text}, tab=tab)
     assert status == 200, body
     assert [note["code"] for note in body["data"]["notes"]] == ["FL-01", "FL-03"]
-    assert body["data"]["notes"][1]["short"].endswith("고칠 칸 「효율」 1건")
+    assert body["data"]["notes"][1]["short"].endswith("고칠 칸 효율 1건")
     # 같은 붙여넣기를 다시 하면 0 이하에서 고친 칸이 없어 경고는 없다.
     _status, body = _call(
         app, "POST", "/reference-data/paste/RQ_LOT_RATIO", {"text": text}, tab=tab

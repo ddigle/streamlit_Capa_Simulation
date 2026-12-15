@@ -21,7 +21,7 @@ from collections.abc import Mapping
 import pandas as pd
 import pytest
 
-from capa_simulation.alerts import SHORT_LIMIT
+from capa_simulation.alerts import SHORT_LIMIT, short_text
 from capa_simulation.services.core_data_derivation import CUSTOM_BLANK
 from capa_simulation.services.reference_consistency import (
     added_performance_keys,
@@ -861,10 +861,7 @@ def test_reviving_a_zero_ratio_route_is_noticed_with_the_rows_to_fill(
     assert found is not None
     short, full = found
     label = {"RQ_LOT_RATIO": "Lot측정률", "RQ_WF_RATIO": "WF측정률"}[table_name]
-    assert short == (
-        f"「{label}」 적용 뒤 대당 Capa 멈춤 — 고칠 칸 「효율」 1건 · 「여유율」 1건 · 「일수」 1건"
-    )
-    assert len(short) <= SHORT_LIMIT
+    assert short == f"{label} 적용 뒤 계산 멈춤 — 고칠 칸 효율 1건 · 여유율 1건 · 일수 1건"
     assert full.startswith(
         f"「{label}」 적용은 했지만 대당 Capa 계산이 멈춥니다 — 0 이하이던 칸을 고쳐 다시 계산에 "
         "드는 경로가 쓰는 기준정보 행이 없습니다. 「효율」 표에 1건 — 202609 · 공정=Process-A / "
@@ -872,6 +869,26 @@ def test_reviving_a_zero_ratio_route_is_noticed_with_the_rows_to_fill(
     )
     assert "「RQ_RUN_RATE 연결값이 없는 대당 Capa 기준이 있습니다」" in full
     assert full.endswith(f"그 경로의 소요를 0 으로 두려면 「{label}」 칸을 다시 0 으로 두세요.")
+
+
+@pytest.mark.parametrize("table_name", ["RQ_LOT_RATIO", "RQ_WF_RATIO"])
+def test_the_short_ratio_notice_keeps_every_count_when_many_routes_revive(table_name: str) -> None:
+    """붙여넣기로 경로 1,234개를 한 번에 살려도 짧은 글이 알림창 글 상한에 잘리지 않는다 — 뒤에 선
+    표의 건수가 남는다."""
+    rows = [_row(202609, f"Process-{number:04d}") for number in range(1_234)]
+    base = {"RQ_UPEH": _upeh(rows), **_required_tables(run_rate={}, vital={}, run_day={})}
+    before, after = _tables(rows, rows), _tables(rows, rows)
+    before[table_name][_RATIO_COLUMNS[table_name]] = 0.0
+
+    found = revived_ratio_notice(
+        table_name, before[table_name], after[table_name], {**base, **before}
+    )
+
+    assert found is not None
+    short, full = found
+    assert short.endswith("고칠 칸 효율 1,234건 · 여유율 1,234건 · 일수 1,234건")
+    assert len(short) <= SHORT_LIMIT and short_text(short) == short
+    assert "「효율」 표에 1,234건 — " in full and " 외 1,231건" in full
 
 
 def test_a_ratio_edit_that_revives_nothing_new_is_not_noticed() -> None:
@@ -947,7 +964,7 @@ def test_a_revived_ratio_route_quotes_the_halt_each_table_would_raise() -> None:
 
     assert found is not None
     short, full = found
-    assert short.endswith("고칠 칸 「여유율」 1건 · 「일수」 1건")
+    assert short.endswith("고칠 칸 여유율 1건 · 일수 1건")
     assert "「여유율」 표에 1건 — 202609 · 공정=Process-A / 양산구분=양산 (지금 값 0)" in full
     assert "「RQ_VITAL의 편중률 값은 0보다 커야 합니다」" in full
     assert "「RQ_RUN_DAY의 RUN_DAY 값이 빈 대당 Capa 기준이 있습니다」" in full
