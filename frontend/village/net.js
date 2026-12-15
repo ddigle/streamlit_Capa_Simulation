@@ -96,6 +96,8 @@ function onPeers(ch) {
     const pr = sanitizePres(p.presence);
     if (!pr) { e.p = null; continue; }
     const prev = e.p; e.p = pr;
+    // 장소 판은 주인 이름을 상태가 있는 이웃에서 찾는다 — 구경하는 곳의 주인이 (다시) 보이기 시작하면 이름을 되찾는다
+    if (!prev && e.key === S.owner) UI.where();
     if (!prev || prev.sc !== pr.sc || Math.hypot(prev.x - pr.x, prev.y - pr.y) > 96) { e.rx = pr.x; e.ry = pr.y; }
     if (pr.sy) for (const s of pr.sy) {
       // 같은 말은 한 번만 — 다시 붙어 새 peer 로 와도 · 서버가 다시 떠 by 가 바뀌어도 다시 보이지 않는다. 기억은 받는 쪽 시계로 2분
