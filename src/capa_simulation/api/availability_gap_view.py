@@ -839,20 +839,21 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         "period_limits": period_limits(ask.start, ask.end, opened.today),
     }
     gap.blocks[f"{GAP}.card"] = card
-    # 공정은 조회 조건 패널의 「공정」 줄이다(하나 고름) — 선택지가 서기 전에 멈추면 잠긴 줄로
-    # 남는다.
+    # 공정은 조회 조건 패널의 「공정」 줄이다(하나 고름) — 선택지가 서기 전에 돌아가면 잠긴 줄로
+    # 남는다. 빈 상태(호기 · Cut-off · 달 없음)는 「고를 공정 없음」, 셈이 멈춘 회차는 「계산 멈춤」
+    # 이다.
+    gap.blocks[f"{GAP}.process"] = process_row((), screen=SHARED_PROCESS_SCREEN, mode=SINGLE)
+    stopped_row = process_row(
+        (), screen=SHARED_PROCESS_SCREEN, mode=SINGLE, stopped=STOPPED_FIELD_VALUE
+    )
     if _no_units(opened):
         gap.blocks[f"{GAP}.mark"] = {"text": NO_UNITS_MARK, "help": NO_UNITS_HELP}
-        gap.blocks[f"{GAP}.process"] = process_row((), screen=SHARED_PROCESS_SCREEN, mode=SINGLE)
-    else:
-        gap.blocks[f"{GAP}.process"] = process_row(
-            (), screen=SHARED_PROCESS_SCREEN, mode=SINGLE, stopped=STOPPED_FIELD_VALUE
-        )
 
     if ask.start > ask.end:
         # 새 화면의 조회일은 시작 · 끝 칸 둘이라 거꾸로 고를 수 있다(지금 범위 칸은 거꾸로
         # 서지 않는다) — Main 과 같은 거절 글로 멈춘다(구간 · 비교를 짓지 않는다).
         gap.blocks[f"{GAP}.period_error"] = {"items": [PERIOD_ERROR]}
+        gap.blocks[f"{GAP}.process"] = stopped_row
         return gap
     manual_error: str | None = None
     try:
@@ -885,6 +886,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         _error_block(
             gap, markdown_safe_tildes(exc), text="GAP 을 그리지 못했습니다", tab=GAP_TAB_PATH
         )
+        gap.blocks[f"{GAP}.process"] = stopped_row
         return gap
 
     free_downtime = downtime.iloc[0:0]

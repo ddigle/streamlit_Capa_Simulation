@@ -407,6 +407,9 @@ def test_no_cutoff_stops_with_one_grey_line(tmp_path: Path) -> None:
         assert line["text"] == "공정별 Cut-off 가 없습니다."
         assert line["help"].startswith("공정별 Cut-off 를 먼저 적어야")
         assert f"{G}.row" not in blocks and f"{G}.figure" not in blocks
+        # 빈 상태는 셈이 멈춘 것이 아니다 — 「공정」 줄은 「고를 공정 없음」 으로 잠긴다.
+        row = blocks[f"{G}.process"]
+        assert (row["value"], row["disabled"], row["options"]) == ("고를 공정 없음", True, [])
         # 같은 빈 설비 DB 의 Preference — 넣을 칸이 없다(공정 없음): 표 · 저장 줄 대신 평문 한
         # 줄과 풍선.
         from capa_simulation.api import available_equipment_view, grid_drafts
