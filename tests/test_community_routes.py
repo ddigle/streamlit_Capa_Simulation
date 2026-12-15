@@ -4,7 +4,7 @@
 
 - 경로 차례: 창구 묶음 `Mount(API_PREFIX)` 앞 — 묶음이 websocket 을 받기 전에 닫지 않는다. 모르는
   하위 주소는 창구 묶음의 JSON 404 로 떨어진다.
-- 끄개 꺼짐: http 넷 404 `off`, ws 받기 전 닫힘(1008).
+- 끄개 꺼짐: http 여섯 404 `off`, ws 받기 전 닫힘(1008).
 - 꺼짐(개발): 출처(Origin == Host)를 허브가 직접 본다. 쓰기는 탭 표지(`WriteMarkGate`)도 지난다.
 - 켜짐(`web_sso_support.plugged` · `start_operational`): 로그인 없는 http 401 · ws 받기 전 닫힘 ·
   탭 표지 없는 POST 403, 열람 등급도 들어온다. loginid 는 어느 답에도 없다. ws 말 차례 · refuse
@@ -48,6 +48,7 @@ from capa_simulation.api.app import API_PREFIX
 from capa_simulation.auth import grades, runtime
 
 C = community
+HTTP_PATHS = (C.STATUS_PATH, C.JOIN_PATH, C.SYNC_PATH, C.LEAVE_PATH, C.OPEN_PATH, C.SAVE_PATH)
 
 
 @pytest.fixture(autouse=True)
@@ -86,7 +87,7 @@ def test_the_community_routes_stand_before_the_api_mount(app: Any) -> None:
         for index, route in enumerate(app.router.routes)
         if isinstance(route, Mount) and route.path == API_PREFIX
     )
-    for path in (C.STATUS_PATH, C.JOIN_PATH, C.SYNC_PATH, C.LEAVE_PATH, C.SOCKET_PATH):
+    for path in (*HTTP_PATHS, C.SOCKET_PATH):
         assert paths.index(path) < mount, path
     assert websocket_connect(app, C.SOCKET_PATH, headers=SAME_ORIGIN) == "accepted"
     lost = http(app, "GET", f"{C.BASE_PATH}/nothing")
@@ -104,7 +105,7 @@ def test_the_switch_off_answers_404_and_closes_the_socket_before_accept(
     monkeypatch.setenv(C.COMMUNITY_SWITCH_ENV, "Off")
     assert not C.community_enabled()
     answers = [http(app, "GET", C.STATUS_PATH)]
-    for path in (C.JOIN_PATH, C.SYNC_PATH, C.LEAVE_PATH):
+    for path in HTTP_PATHS[1:]:
         answers.append(_post(app, path, _join_body("감자", 1), WRITE))
     for response in answers:
         assert response.status == 404

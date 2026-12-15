@@ -9,7 +9,7 @@
 - `/_stcore/script-health-check` GET · HEAD — 위와 같은 200 `ok`. 지금 앱(스크립트 상태 검사 꺼짐)은
   이 주소를 모르는 화면 주소로 보아 200 을 낸다 — C-DEP 상태 검사가 이 주소를 물어도 입구 칸을 넣은
   뒤 같은 코드가 나게 둔다(그 밖의 `/_stcore/…` 는 그대로 404).
-- `/api/v1/community/…` — 커뮤니티 허브(`api.community` — http 넷 · websocket 하나). 창구 묶음
+- `/api/v1/community/…` — 커뮤니티 허브(`api.community` — http 여섯 · websocket 하나). 창구 묶음
   앞에 두고 창구 공통 머리로만 감싼다 — 창구 묶음 안 감싸개(편집본 수명 · 설비 쌍 · 무거운 계산
   문)를 지나지 않고, 묶음이 websocket 을 받기 전에 닫지 않게. 세울 때 결과물 이름표의 게임 문서
   파일 이름을 한 번 읽어 허브의 판 표지로 넘긴다(`village_build`).
