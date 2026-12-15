@@ -395,14 +395,6 @@
   padding: 1rem;
   border-top: 1px solid var(--st-border-color);
 }
-.st-widgets .st-bordered {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 5.25px 10.5px;
-  border: 1px solid var(--st-border-color);
-  border-radius: var(--st-base-radius);
-}
 .st-widgets .st-notice {
   display: flex;
   align-items: flex-start;

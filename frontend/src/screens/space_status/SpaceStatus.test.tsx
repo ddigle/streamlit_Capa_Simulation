@@ -1456,6 +1456,44 @@ describe('Space 현황 화면', () => {
       confirmed: null,
     })
   })
+
+  it('호기가 남은 층 끄기 — 앱 안 확인창이 한 번 묻는다: 취소 · Esc 면 저장하지 않고 초안을 두고, 「끄고 저장」 은 본 층 · 호기 수를 실어 보내며, 거절되면 확인창을 걷고 까닭을 층 목록 알림 칸에 낸다', async () => {
+    const risky = { saved: false, confirm: { floors: [['C1 2F', 3]], line: '끌 층 C1 2F — 호기 3대', overlays: ['DEMO 시나리오 배치 호기 1대'], help: '호기는 그대로 남습니다.' } }
+    floorAnswers = [risky, risky, risky, new TypeError('Failed to fetch'), risky]
+    const { view, notices } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-floor-edit'))
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-floor-editor').querySelector('tr[data-floor=C1-2F] input[type=checkbox]') as HTMLInputElement)
+    await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
+    const ask = () => view.getByTestId('capa-space-floor-confirm') as HTMLDialogElement
+    const press = async () => {
+      const save = view.getByTestId('capa-space-floor-save')
+      save.focus()
+      fireEvent.click(save)
+      await waitFor(() => expect(ask().open).toBe(true))
+    }
+    await press()
+    expect([ask().className, ask().querySelector('h2')?.textContent]).toEqual(['kit-dialog', '층 끄기'])
+    expect([...ask().querySelectorAll('.kit-dialog-body p')].map((node) => node.textContent)).toEqual([risky.confirm.line, ...risky.confirm.overlays])
+    fireEvent.click(ask().querySelector('[data-key=space_floor_off_cancel]') as HTMLElement)
+    expect(ask().open).toBe(false)
+    expect(document.activeElement).toBe(view.getByTestId('capa-space-floor-save'))
+    await press()
+    fireEvent(ask(), new Event('cancel', { cancelable: true }))
+    expect(ask().open).toBe(false)
+    expect(view.getByText('바뀐 층 1개')).toBeTruthy()
+    expect((bodies['/api/v1/space/floor-states'] as { confirmed: unknown }).confirmed).toBeNull()
+    // 보내지 못한 확인 — 까닭이 확인창 뒤에 묻히지 않는다.
+    await press()
+    fireEvent.click(view.getByTestId('capa-space-floor-confirm-save'))
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice')).toBeTruthy())
+    expect(ask().open).toBe(false)
+    await press()
+    fireEvent.click(view.getByTestId('capa-space-floor-confirm-save'))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'FL-01' && notice.kind === 'success')).toBe(true))
+    expect((bodies['/api/v1/space/floor-states'] as { confirmed: unknown }).confirmed).toEqual([['C1 2F', 3]])
+  })
 })
 
 describe('층 사용 편집 규칙 · 표 글', () => {

@@ -854,6 +854,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         }
         return answer
       } catch (error) {
+        // 확인창을 걷는다 — 거절 글은 그 뒤 층 목록 알림 칸에 선다.
+        setFloorConfirm(null)
         showFloorNotice('error', refusalText(error))
         return null
       } finally {
