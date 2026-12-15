@@ -13,6 +13,7 @@ from typing import Any
 
 import pandas as pd
 import pytest
+from test_equipment_availability import _equipment
 from test_equipment_scenario_repository import (
     OPERATIONS,
     _clone,
@@ -276,6 +277,116 @@ def test_available_units_use_each_revisions_own_manual_downtime(tmp_path: Path) 
     share = dict(_rows(result.availability, "생산계획년월", "입력비가동몫"))
     assert share[202609] == pytest.approx(-0.75)
     assert share[202610] == pytest.approx(-0.5)
+
+
+def _gaps(result: ScenarioComparison) -> dict[int, Any]:
+    return {
+        month: pytest.approx((before, after, gap))
+        for month, before, after, gap in _rows(
+            result.availability, "생산계획년월", BASE_SIDE, OTHER_SIDE, "차이"
+        )
+    }
+
+
+# 손으로 세는 자 — Cut-off 5일이면 2026-08 은 7/27 ~ 8/26(31일), 2026-09 는 8/27 ~ 9/25(30일)이고,
+# 상태가 바뀐 날의 다음 날부터 센다. 기존 보유 2대는 날짜가 없어 늘 2대다.
+
+
+def test_the_available_gap_counts_modules_by_their_conversion_ratio(tmp_path: Path) -> None:
+    """모듈 둘(환산비 0.5 씩)이 설비 한 대다. 한 모듈이 늦게 들어오면 대수로는 남은 모듈이 한 대를
+    채우지만 능력은 준다 — 견주기는 환산으로 센다."""
+    equipment = _equipment().assign(환산비=0.5, **{"Main 설비": "APW1"})
+    equipment.loc[1, "X좌표"] = 22
+    repository = _seeded(tmp_path, equipment)
+    _edited(repository, OPERATIONS, downtime=lambda frame: frame.iloc[0:0])
+    plan = _clone(repository).equipment_scenario_id
+    other = _edited(
+        repository,
+        plan,
+        lambda frame: _set(
+            _set(frame, "EQ-02", "반입일정", "2026-09-05"), "EQ-02", "Qual일정", "2026-09-15"
+        ),
+    )
+
+    result = _compare(_session(repository), other)
+
+    # EQ-01 은 양쪽 모두 8/10 부터, EQ-02 는 기준 8/22 부터 · 견줄 쪽 9/16 부터 반 대 몫이다.
+    assert _gaps(result) == {
+        202608: (2 + 0.5 * (17 + 5) / 31, 2 + 0.5 * 17 / 31, -0.5 * 5 / 31),
+        202609: (3.0, 2 + 0.5 + 0.5 * 10 / 30, -0.5 * 20 / 30),
+    }
+
+
+def test_a_unit_with_a_stop_date_is_available_until_that_day(tmp_path: Path) -> None:
+    """정지일정이 적힌 호기는 상태 이름이 「정지 예정」 이어도 그 전날까지 가용이다 — Qual 을 옮긴
+    차이가 사라지지 않는다."""
+    equipment = _equipment()
+    equipment.loc[1, "정지일정"] = "2026-12-01"
+    repository = _seeded(tmp_path, equipment)
+    plan = _clone(repository).equipment_scenario_id
+    other = _edited(repository, plan, lambda frame: _set(frame, "EQ-02", "Qual일정", "2026-09-10"))
+
+    result = _compare(_session(repository), other)
+
+    # EQ-01 은 8/11 ~ 8/21 비가동이라 8월에 6일, EQ-02 는 기준 8/22 부터 · 견줄 쪽 9/11 부터다.
+    assert _gaps(result) == {
+        202608: (2 + (6 + 5) / 31, 2 + 6 / 31, -5 / 31),
+        202609: (4.0, 3.5, -0.5),
+    }
+
+
+def test_a_downtime_difference_alone_changes_the_available_units(tmp_path: Path) -> None:
+    """설비 마스터 칸은 모두 같고 비가동 종료일만 다르다 — 일정이 같다고 같은 가용으로 보지
+    않는다."""
+    repository = _seeded(tmp_path)
+    plan = _clone(repository).equipment_scenario_id
+    other = _edited(
+        repository,
+        plan,
+        downtime=lambda frame: frame.assign(종료일=pd.Timestamp("2026-09-05")),
+    )
+
+    result = _compare(_session(repository), other)
+
+    assert _rows(result.changes, "설비명", "항목", "차이") == [
+        ("EQ-01", "비가동 고장", "종료 16일 늦음")
+    ]
+    # EQ-01 이 8/11 ~ 8/21 대신 8/11 ~ 9/6 동안 빠진다. EQ-02 는 양쪽 모두 8/22 부터다.
+    assert _gaps(result) == {
+        202608: (2 + (6 + 5) / 31, 2 + (1 + 5) / 31, -5 / 31),
+        202609: (4.0, 4 - 11 / 30, -11 / 30),
+    }
+
+
+def test_a_process_with_units_on_one_side_only_counts_zero_on_the_other(tmp_path: Path) -> None:
+    """견줄 쪽에만 일정이 있는 호기가 그 공정의 하나뿐인 설비다 — 기준에는 그 공정의 줄이 없고
+    0대다."""
+    repository = _seeded(tmp_path)
+    plan = _clone(repository).equipment_scenario_id
+    session = _session(repository)
+    repository.save_equipment(
+        _request(
+            session,
+            equipment=_with_unit(session.equipment, "EQ-NEW", 70, 공정소분류="Process-B"),
+            propagate_new_units=False,
+        )
+    )
+
+    result = compare_equipment_scenarios(
+        _session(repository, plan),
+        _session(repository),
+        base_manual=(),
+        other_manual=(),
+        cutoff=pd.concat([CUTOFF, CUTOFF.assign(공정="Process-B")], ignore_index=True),
+        months=MONTHS,
+    )
+
+    assert set(result.availability["공정"]) == {"Process-B"}
+    assert _gaps(result) == {
+        202608: (0.0, 17 / 31, 17 / 31),
+        202609: (0.0, 1.0, 1.0),
+        202610: (0.0, 1.0, 1.0),
+    }
 
 
 def test_manual_downtime_beyond_the_available_units_stops_at_zero(tmp_path: Path) -> None:

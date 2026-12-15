@@ -146,6 +146,25 @@ def test_an_assumption_is_compared_with_the_official_revision_by_default(world: 
     assert "공식 v1" in data["revisions"][0]["label"]
 
 
+def test_the_official_revision_comes_before_a_newer_one_of_that_scenario(world: World) -> None:
+    """공식으로 지정하지 않은 새 리비전이 있어도 견줄 쪽의 처음 값은 공식 리비전이다."""
+    official = world.latest(OPERATIONS)
+    session = _session(world.repository)
+    world.repository.save_equipment(
+        _request(
+            session,
+            equipment=_set(session.equipment, "EQ-02", "Qual일정", "2026-09-03"),
+            publish_official=False,
+        )
+    )
+    assert world.latest(OPERATIONS) != official
+
+    data = world.view(a=world.pair(world.plan))
+
+    assert data["picked"] == {"scenario": OPERATIONS, "revision": official}
+    assert [item["label"].split(" · ")[0] for item in data["revisions"]] == ["r2", "r1"]
+
+
 def test_the_official_scenario_is_compared_with_the_next_scenario(world: World) -> None:
     data = world.view(a=world.pair(OPERATIONS))
 
