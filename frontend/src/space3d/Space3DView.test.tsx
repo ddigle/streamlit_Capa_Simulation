@@ -8,7 +8,7 @@ import { tipDelayMs, TIP_CHAIN_MS } from '../ui/Tip.tsx'
 import { distanceText, panelClear, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_PLATE_PX, PANEL_ROWS, unitWords } from './DataPanel.tsx'
 import { nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS, SNAP_RADIUS_M } from './dims.ts'
-import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
+import { DEMO_FILLS, DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
 import { MapFind } from './MapFind.tsx'
 import { frontOfPortal, frontOfUnit, mapHit } from './mapPick.ts'
 import { luminance, mixHex, scenePalette } from './materials.ts'
@@ -3994,7 +3994,7 @@ describe('도면과 잇기 — 고른 설비로 서고, 보던 설비를 돌려�
       expect(lookedRef.current?.()).toBe(OTHER)
     }
     // 판정이 바뀐 새 답(면 색이 다르고 epoch 가 새것) — 5분 다시 묻기 · 「다시 만들기」 · 색 기준 바꿈이 모두 이 꼴이다.
-    const items = (demoFloor1FData()['items'] as Record<string, unknown>[]).map((item) => (item['fill'] ? { ...item, fill: '#4E79A7' } : item))
+    const items = (demoFloor1FData()['items'] as Record<string, unknown>[]).map((item) => (item['fill'] ? { ...item, fill: DEMO_FILLS.storage } : item))
     const next = { ...demoFloor1FData(), items, epoch: 'demo-c1-1f|2' }
     view.rerender(page('visible', { data: next }))
     still()
