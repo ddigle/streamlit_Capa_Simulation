@@ -32,6 +32,7 @@ from capa_simulation.api.equipment_scenario_tools import Refused, _writing
 if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
     from capa_simulation.persistence.equipment_repository import (
+        DuckDBEquipmentRepository,
         EquipmentScenarioExtent,
         EquipmentScenarioSummary,
     )
@@ -195,6 +196,23 @@ def archive(body: Mapping[str, Any]) -> dict[str, Any]:
     return tools._written([tools._notice("success", message)], follow=follow)
 
 
+def _unscheduled_count(
+    repository: DuckDBEquipmentRepository, scenario: EquipmentScenarioSummary
+) -> int:
+    """되살린 시나리오에서 「일정 없음」 인 호기 수 — 결과 글의 곁말이다. 이미 되살린 뒤라 읽지
+    못해도 거절하지 않고 0 이다(글에서 빠진다)."""
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+
+    try:
+        common_id = repository.latest_revision_id()
+        if common_id is None:
+            return 0
+        snapshot = repository.load_merged_snapshot(common_id, scenario.latest_schedule_revision_id)
+    except BOOTSTRAP_ERRORS:
+        return 0
+    return len(snapshot.unscheduled_units)
+
+
 def unarchive(body: Mapping[str, Any]) -> dict[str, Any]:
     """「되살리기」(`{scenario_id}`) — 맞지 않으면 되살리지 않고 그 까닭을 낸다."""
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
@@ -209,18 +227,9 @@ def unarchive(body: Mapping[str, Any]) -> dict[str, Any]:
     repository = get_equipment_repository(database)
     try:
         restored = repository.unarchive_equipment_scenario(scenario_id)
-        common_id = repository.latest_revision_id()
-        missing = (
-            len(
-                repository.load_merged_snapshot(
-                    common_id, restored.latest_schedule_revision_id
-                ).unscheduled_units
-            )
-            if common_id is not None
-            else 0
-        )
     except BOOTSTRAP_ERRORS as error:
         raise tools._failed("되살리지 않았습니다", error) from error
+    missing = _unscheduled_count(repository, restored)
     message = f"설비 시나리오 {_named(restored.scenario_name)} 되살렸습니다."
     if missing:
         message = message.removesuffix(".") + f" — 일정 없음 {missing:,}대"

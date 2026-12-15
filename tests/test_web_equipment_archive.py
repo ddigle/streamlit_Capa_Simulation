@@ -149,6 +149,26 @@ def test_bringing_back_says_how_many_units_have_no_schedule(setup: Any) -> None:
     assert response.header("x-capa-eq-moved") is None
 
 
+def test_bringing_back_is_reported_even_if_the_count_cannot_be_read(
+    setup: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """되살리기는 이미 저장됐다 — 그 뒤 「일정 없음」 대수를 못 읽어도 되살렸다고 말한다."""
+    from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+
+    app, repository, scenario = setup
+    _archive(app, scenario)
+
+    def broken(*_args: Any) -> Any:
+        raise OSError("잠깐 못 읽음")
+
+    monkeypatch.setattr(DuckDBEquipmentRepository, "load_merged_snapshot", broken)
+    _status, answer = _post(app, "/equipment-scenarios/unarchive", {"scenario_id": scenario})
+
+    assert "refused" not in answer["data"], answer
+    assert answer["data"]["notices"][0]["text"] == "설비 시나리오 「셋업 실무」를 되살렸습니다."
+    assert _scenario(repository, scenario).status == "ACTIVE"
+
+
 def test_a_scenario_that_does_not_fit_the_ledger_is_not_brought_back_and_says_why(
     setup: Any,
 ) -> None:
