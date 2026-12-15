@@ -1,4 +1,4 @@
-# Purpose: 탭이 든 설비 쌍이 공통 대장과 합쳐지지 않으면 옮길 쌍을 정하고 편집본을 버린 뒤 알린다.
+# Purpose: 탭이 든 설비 쌍을 더 열 수 없으면 옮길 쌍을 정하고 편집본을 버린 뒤 알린다.
 
 """고정 쌍 「합칠 수 없음」 옮기기(지금 `equipment_scenario_activation._move_after_incompatible`).
 
@@ -14,6 +14,10 @@
 퍼센트 부호 JSON)로 화면에 알린다(`EquipmentPairGate` 가 단다). 화면은 그 쌍을 들고(지금 앱은 세션
 칸을 고쳐 씀) 쌍을 읽는 질의를 다시 받으며 알림을 한 번 띄운다(표지 id 가 같으면 한 번).
 
+**사라진 쌍**(`leave_missing` — 그 설비 시나리오를 남이 보관하거나 영구 삭제함)도 같은 길이다: 새
+세션 기본값(공식)으로 옮기고, 그 시나리오에 적던 설비 편집 · 입력 비가동 초안은 저장할 곳이 없어
+버리고, 까닭이 다른 글로 같은 알림을 낸다.
+
 같은 탭의 다른 요청이 같은 옛 쌍으로 먼저 들어와 있으면 같은 옮김(같은 쌍 · 같은 글 · 같은 id)을
 다시 쓴다 — 버리기는 그 탭 편집본이 옛 쌍의 것일 때만이라 옮긴 쌍에서 새로 고친 편집을 버리지
 않는다. 옮김 기록은 탭마다 마지막 하나(메모리 — 한 프로세스 전제)다.
@@ -24,7 +28,9 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import quote
 
@@ -41,6 +47,7 @@ MOVED_NOTE_HEADER: Final = b"x-capa-eq-moved-note"
 NOTICE_CODE: Final = "SB-14"
 # 지금 `report_session_notices` 의 SB-14 계기 글.
 NOTICE_CAUSE: Final = "고른 설비 일정이 지금 공통 대장과 합쳐지지 않음"
+MISSING_CAUSE: Final = "보던 설비 시나리오를 보관하거나 영구 삭제함"
 DISCARDED_TAIL: Final = " 저장하지 않은 설비 편집은 버렸습니다."
 
 
@@ -99,6 +106,15 @@ def moved_from(pair: Pair | None) -> Move | None:
     return found if found is not None and found.old == pair else None
 
 
+def missing_text(pair: Pair | None) -> str | None:
+    """이 요청 탭이 `pair` 에서 옮긴 까닭이 시나리오가 사라진 것(보관 · 영구 삭제)이면 그 알림 글 —
+    누른 저장을 거절하는 쪽이 「다른 사용자가 저장해」 대신 쓴다."""
+    found = moved_from(pair)
+    if found is None or found.note.get("cause") != MISSING_CAUSE:
+        return None
+    return str(found.note["full"])
+
+
 def settled(pair: Pair | None) -> None:
     """`pair` 가 다시 합쳐졌다 — 이 탭이 그 쌍에서 옮긴 기록이 있으면 걷는다(다시 고른 쌍을 옛
     옮김으로 막지 않게)."""
@@ -155,7 +171,78 @@ def _discard(user: str, tab: str, old: Pair) -> bool:
     return unsaved
 
 
-def _note(old: Pair, new: Pair, message: str, tab: str) -> dict[str, Any]:
+def _unmergeable_words(
+    old: Pair,
+    error: Exception,
+    scenario_name: str,
+    snapshot: EquipmentSnapshot,
+    user: str,
+    tab: str,
+) -> str:
+    return move_message(error, scenario_name, snapshot, discarded=_discard(user, tab, old))
+
+
+def _discard_manual(user: str, tab: str, old: Pair) -> bool:
+    """그 탭의 입력 비가동 초안이 옛 쌍의 시나리오에 적던 것이면 버린다. 버렸으면 참."""
+    from capa_simulation.api.available_equipment_view import drop_manual_draft, manual_draft_source
+
+    source = manual_draft_source(user, tab)
+    return source is not None and source[0] == old[0] and drop_manual_draft(user, tab)
+
+
+def missing_message(
+    catalog: EquipmentScenarioCatalog, old: Pair, new: Pair, *, discarded: bool
+) -> str:
+    """사라진 쌍의 알림 글 — 보관본이면 그 이름을, 지운 것이면(이름을 읽을 곳이 없음) 그 사실만."""
+    from capa_simulation.services.korean_particle import (
+        with_direction_particle,
+        with_topic_particle,
+    )
+
+    target = catalog.scenario(new[0])
+    release = catalog.latest_release
+    number = (
+        release.revision_no
+        if release is not None and release.schedule_revision_id == new[1]
+        else (target.latest_revision_no if target is not None else None)
+    )
+    after = f"「{target.scenario_name if target is not None else new[0]}」"
+    after += f" r{number}" if number is not None else ""
+    archived = catalog.archived_scenario(old[0])
+    why = (
+        f"{with_topic_particle(f'「{archived.scenario_name}」')} 보관한 설비 시나리오라"
+        if archived is not None
+        else "보던 설비 시나리오가 영구 삭제되어"
+    )
+    message = f"{why} {with_direction_particle(after)} 열었습니다."
+    return message + (DISCARDED_TAIL if discarded else "")
+
+
+def leave_missing(catalog: EquipmentScenarioCatalog, pair: Pair) -> Pair | None:
+    """목록에 없는 시나리오의 쌍(`pair`)이 옮길 곳 — 새 세션 기본값(공식). 시나리오가 하나도 없으면
+    None. 그 쌍이 이 요청 탭의 쌍(`requested_pair`)이면 옮김을 적고 이 요청을 옮긴 쌍으로
+    읽는다."""
+    from capa_simulation import equipment_scenario_activation as activation
+    from capa_simulation.api import equipment_scenarios
+
+    target = activation._default_selection(catalog)
+    if target is None or equipment_scenarios.requested_pair() != pair:
+        return target
+    moved = target
+
+    def words(user: str, tab: str) -> str:
+        dropped = _discard(user, tab, pair)
+        dropped = _discard_manual(user, tab, pair) or dropped
+        return missing_message(catalog, pair, moved, discarded=dropped)
+
+    _remember(pair, target, words, MISSING_CAUSE)
+    equipment_scenarios._CURRENT_PAIR.set(target)
+    return target
+
+
+def _note(
+    old: Pair, new: Pair, message: str, tab: str, cause: str = NOTICE_CAUSE
+) -> dict[str, Any]:
     """SB-14 사건 표지 — id 는 (탭, 옛 쌍, 옮긴 쌍)에서 지어 같은 옮김이면 화면이 한 번만 띄운다."""
     from capa_simulation import alerts
 
@@ -169,7 +256,7 @@ def _note(old: Pair, new: Pair, message: str, tab: str) -> dict[str, Any]:
         "level": entry.level,
         "short": alerts.short_text(message),
         "full": message,
-        "cause": NOTICE_CAUSE,
+        "cause": cause,
     }
 
 
@@ -210,17 +297,17 @@ def resolve(
                 failures.append(failure)
             continue
         if equipment_scenarios.requested_pair() == pair:
-            _remember(pair, candidate, error, target.scenario_name, snapshot)
+            words = partial(_unmergeable_words, pair, error, target.scenario_name, snapshot)
+            _remember(pair, candidate, words, NOTICE_CAUSE)
             equipment_scenarios._CURRENT_PAIR.set(candidate)
         return candidate, snapshot
     return None
 
 
-def _remember(
-    old: Pair, new: Pair, error: Exception, scenario_name: str, snapshot: EquipmentSnapshot
-) -> None:
+def _remember(old: Pair, new: Pair, words: Callable[[str, str], str], cause: str) -> None:
     """그 탭의 옮김을 적는다 — 같은 옮김이 이미 있으면 그대로(글 · id 가 같다). 그 탭 편집본
-    잠금 안에서 버리고 적는다(같은 탭의 다른 요청과 한 줄)."""
+    잠금 안에서 버리고(`words` — 옛 쌍의 편집을 버리고 알림 글을 짓는다) 적는다(같은 탭의 다른
+    요청과 한 줄)."""
     from capa_simulation.api import space_draft
 
     user, tab = _who()
@@ -229,7 +316,6 @@ def _remember(
             known = _MOVES.get((user, tab))
         if known is not None and known.old == old and known.new == new:
             return
-        discarded = _discard(user, tab, old)
-        message = move_message(error, scenario_name, snapshot, discarded=discarded)
+        message = words(user, tab)
         with _LOCK:
-            _MOVES[(user, tab)] = Move(old, new, _note(old, new, message, tab))
+            _MOVES[(user, tab)] = Move(old, new, _note(old, new, message, tab, cause))

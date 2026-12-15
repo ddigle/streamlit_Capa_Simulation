@@ -1323,7 +1323,10 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
         from capa_simulation.components.equipment_data_workspace import _replaced_by_words
 
         words = _replaced_by_words(item.token, snapshot)
-    message = space_draft.plain_text(common_conflict_reopened(words))
+    gone = pair_move.missing_text(item.pair)
+    message = space_draft.plain_text(
+        f"저장하지 않았습니다 — {gone}" if gone is not None else common_conflict_reopened(words)
+    )
     # 불러온 목록은 남긴다(지금 앱은 다시 연 표도 고른 호기를 그대로 보인다 — 없어진 호기만 빠짐).
     reopened = _reopened(item, item.loaded)
     if moved:

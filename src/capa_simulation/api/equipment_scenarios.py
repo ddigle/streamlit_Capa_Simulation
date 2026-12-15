@@ -163,7 +163,8 @@ def _moved_sender(send: Send, pair: tuple[str, str | None] | None) -> Send:
 
 
 def open_session(database: str, pair: tuple[str, str | None] | None) -> EquipmentSession:
-    """고른 쌍(없으면 새 세션 기본값)의 설비 세션 — 세션 칸을 읽지도 쓰지도 않는다.
+    """고른 쌍(없으면 새 세션 기본값)의 설비 세션 — 세션 칸을 읽지도 쓰지도 않는다. 고른
+    시나리오가 목록에 없으면(보관 · 영구 삭제) 공식으로 옮겨 연다(`pair_move.leave_missing`).
 
     옛 배포 흔적(경계 뒤 계약 v3 공통)이 옮길 곳(그 시나리오 최신 → 공식)과도 합쳐지지 않으면
     멈추지 않고 공통만 읽어 **일정 없이** 연다(`unmerged` — 지금 `resolve_equipment_session` 의 그
@@ -184,7 +185,10 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
     if selection is not None:
         scenario = catalog.scenario(selection[0])
         if scenario is None:
-            selection = None
+            # 남이 그 시나리오를 보관하거나 지웠다 — 공식으로 옮기고 그 탭에 알린다.
+            from capa_simulation.api import pair_move
+
+            selection = pair_move.leave_missing(catalog, selection)
         elif selection[1] is None:
             selection = (scenario.equipment_scenario_id, scenario.latest_schedule_revision_id)
     if selection is None:
