@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/kit/Badge.tsx'
 import { Chip } from '../../ui/kit/Chip.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
 /** 라벨 끝 ⓘ — 마우스 1초 · 초점 0.8초에 연다(지금 위젯 help 풍선 — 공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 자리 · 크기는 이 화면 꼴. */
@@ -173,27 +174,8 @@ export function Toggle(props: {
   disabled?: boolean | undefined
   onChange: (value: boolean) => void
 }) {
-  const id = useId()
-  return (
-    <div className="cs-toggle-row" data-key={props.name} data-disabled={props.disabled || undefined}>
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={props.value}
-        aria-label={props.label}
-        disabled={props.disabled}
-        className="cs-toggle"
-        onClick={() => props.onChange(!props.value)}
-      >
-        <span className="cs-toggle-knob" />
-      </button>
-      <label htmlFor={id} className="cs-toggle-label">
-        {props.label}
-      </label>
-      <Help text={props.help} />
-    </div>
-  )
+  const { value, ...rest } = props
+  return <KitToggle look="cs" {...rest} checked={value} />
 }
 
 /** 숫자 칸(+/− 단추) — Enter · 칸 떠남에 확정한다. 범위 밖이면 끝으로 끼운다(위젯이 막는 것과 같은 결과). */

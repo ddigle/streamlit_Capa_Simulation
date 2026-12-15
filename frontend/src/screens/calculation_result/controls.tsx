@@ -5,6 +5,7 @@ import { usePopoverDismiss } from '../../ui/modal.ts'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Chip } from '../../ui/kit/Chip.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
 
@@ -129,15 +130,8 @@ export function SelectBox(props: {
 
 /** st.toggle — 밀어 켜는 단추 + 글. */
 export function Toggle(props: { label: string; value: boolean; onChange: (value: boolean) => void; name: string }) {
-  return (
-    <label className="calc-toggle" data-key={props.name}>
-      <input type="checkbox" role="switch" aria-checked={props.value} checked={props.value} onChange={(event) => props.onChange(event.target.checked)} />
-      <span className="calc-toggle-track" aria-hidden="true">
-        <span className="calc-toggle-thumb" />
-      </span>
-      <span>{props.label}</span>
-    </label>
-  )
+  const { value, ...rest } = props
+  return <KitToggle look="calc" {...rest} checked={value} />
 }
 
 /** st.button(width="stretch") — 카드 안 넓은 단추. */

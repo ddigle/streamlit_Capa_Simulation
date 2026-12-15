@@ -1,12 +1,17 @@
-// Purpose: 화면의 작은 부품(배지 · 칩)이 공용 부품(옛 겉 look)으로 그려도 짜임 · 클래스 · 표지가 옮기기 전 그대로인지 — 옛 겉 모두를 상태별로 그려 낸 글을 표(옮기기 전 코드로 뜬 것)와 견준다.
+// Purpose: 화면의 작은 부품(배지 · 칩 · 토글)이 공용 부품(옛 겉 look)으로 그려도 짜임 · 클래스 · 표지가 옮기기 전 그대로인지 — 옛 겉 모두를 상태별로 그려 낸 글을 표(옮기기 전 코드로 뜬 것)와 견준다.
 import { cleanup, render } from '@testing-library/react'
 import { createElement, type ReactElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Badge as DetailBadge } from '../../screens/process_capa_detail/Controls.tsx'
-import { Badge as WidgetBadge } from '../controls.tsx'
+import { Toggle as CalcToggle } from '../../screens/calculation_result/controls.tsx'
+import { Toggle as ConstraintToggle } from '../../screens/constraint_simulation/widgets.tsx'
+import { Badge as DetailBadge, Toggle as DetailToggle } from '../../screens/process_capa_detail/Controls.tsx'
+import { StToggle } from '../../screens/space_status/widgets.tsx'
+import { Toggle as TargetToggle } from '../../screens/standard_target_capa/widgets.tsx'
+import { Badge as WidgetBadge, Toggle as WidgetToggle } from '../controls.tsx'
 import { Badge as LikeBadge } from '../stlike/stlike.tsx'
 import { Badge, BADGE_LOOKS } from './Badge.tsx'
 import { Chip, CHIP_LOOKS } from './Chip.tsx'
+import { Toggle, TOGGLE_LOOKS } from './Toggle.tsx'
 import { WIDGET_LOOKS } from './widgetLooks.table.ts'
 
 afterEach(cleanup)
@@ -77,6 +82,25 @@ const PARTS: Record<string, { looks: readonly string[]; cases: Record<string, Re
       'band 보통': <Chip look="band" text="A" />,
       'map3d 보통': <Chip look="map3d" text="가용" />,
       'map3d 테': <Chip look="map3d" mark="late" lead={<span className="capa-space3d-ring" data-ring="late" aria-hidden="true" />} text="지연" />,
+    },
+  },
+  toggle: {
+    looks: TOGGLE_LOOKS,
+    cases: {
+      'st 켬': <WidgetToggle label="미해결만" checked onChange={press} dataKey="demo" />,
+      'st 이름 숨김': <WidgetToggle label="미해결만" hideLabel checked={false} onChange={press} />,
+      'calc 켬': <CalcToggle label="GAP" value onChange={press} name="demo" />,
+      'calc 끔': <CalcToggle label="GAP" value={false} onChange={press} name="demo" />,
+      'pcd 켬 · 풍선': <DetailToggle label="한눈에" on help="풍선 글" dataKey="demo" onChange={press} />,
+      'pcd 잠김': <DetailToggle label="한눈에" on={false} disabled dataKey="demo" onChange={press} />,
+      'cs 켬 · 풍선': <ConstraintToggle name="demo" label="보유만" help="풍선 글" value onChange={press} />,
+      'cs 잠김': <ConstraintToggle name="demo" label="보유만" value={false} disabled onChange={press} />,
+      'home 켬': <Toggle look="home" label="비교" checked onChange={press} name="demo" />,
+      'home 잠김 · 풍선': <Toggle look="home" label="비교" checked={false} disabled help="풍선 글" onChange={press} name="demo" />,
+      'lc 켬': <Toggle look="lc" label="상세" checked onChange={press} name="demo" />,
+      'stc 켬': <TargetToggle label="PKG" checked onChange={press} testId="demo-id" />,
+      'space 켬 · 풍선': <StToggle label="반입 일정" checked onChange={press} help="풍선 글" testId="demo-id" />,
+      'space 켠 채 잠김': <StToggle label="반입 일정" checked disabled onChange={press} help="까닭" testId="demo-id" />,
     },
   },
 }

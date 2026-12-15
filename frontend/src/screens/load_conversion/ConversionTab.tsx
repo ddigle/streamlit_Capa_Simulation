@@ -17,6 +17,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { LABEL_SCROLL_LABEL, labelColumnCss } from '../calculation_result/MonthTable.tsx'
 import { csvHref, SCREEN, useConversion, type Choice, type Period, type ScreenTexts, type WsSummary } from './api.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
@@ -284,11 +285,5 @@ export function SplitTable(props: { labels: FigurePayload | null; months: Figure
 }
 
 function Toggle(props: { label: string; checked: boolean; onChange: (value: boolean) => void; name: string }) {
-  return (
-    <label className="capa-st-toggle" data-key={props.name}>
-      <input type="checkbox" role="switch" aria-checked={props.checked} checked={props.checked} onChange={(event) => props.onChange(event.target.checked)} />
-      <span className="capa-st-toggle-track" aria-hidden="true" />
-      <span>{props.label}</span>
-    </label>
-  )
+  return <KitToggle look="lc" {...props} />
 }

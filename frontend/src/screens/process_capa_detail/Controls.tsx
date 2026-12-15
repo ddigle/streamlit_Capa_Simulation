@@ -6,6 +6,7 @@ import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge as KitBadge } from '../../ui/kit/Badge.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
@@ -113,16 +114,8 @@ export function Segmented(props: { label: string; options: [string, string][]; v
 
 /** st.toggle — 스위치 + 글 + 풍선. */
 export function Toggle(props: { label: string; on: boolean; disabled?: boolean; help?: string | null; dataKey: string; onChange: (on: boolean) => void }) {
-  return (
-    <span className="pcd-toggle-wrap" data-key={props.dataKey}>
-      <label className="pcd-toggle" data-disabled={props.disabled || undefined}>
-        <input type="checkbox" checked={props.on} disabled={props.disabled} onChange={(event) => props.onChange(event.target.checked)} />
-        <span className="pcd-switch" aria-hidden="true" />
-        <span>{props.label}</span>
-      </label>
-      <Help text={props.help} />
-    </span>
-  )
+  const { on, dataKey, ...rest } = props
+  return <KitToggle look="pcd" {...rest} checked={on} name={dataKey} />
 }
 
 /** st.popover 꼴 메뉴 — 단추를 누르면 아래에 판이 서고, 밖을 누르거나 Esc 면 닫힌다. */

@@ -378,6 +378,48 @@ const SMALL: Record<string, Small> = {
       'ui/stlike/MonthRangePicker.tsx capa-month-chip',
     ],
   },
+  Toggle: {
+    names: 'Toggle|Switch',
+    // 판 · 사이드바 · 편집 줄을 여닫는 단추(…-toggle)는 토글이 아니라 단추라 뺀다.
+    roots: '(?<!popover-|sidebar-|card-)toggle|switch',
+    wrappers: [
+      'screens/calculation_result/controls.tsx Toggle',
+      'screens/constraint_simulation/widgets.tsx Toggle',
+      'screens/home/HomeSidebar.tsx Toggle',
+      'screens/load_conversion/ConversionTab.tsx Toggle',
+      'screens/process_capa_detail/Controls.tsx Toggle',
+      'screens/space_status/widgets.tsx StToggle',
+      'screens/standard_target_capa/widgets.tsx Toggle',
+      'ui/controls.tsx Toggle',
+    ],
+    others: [
+      // 고르기 묶음(K6 — 표 보기 · 생산계획 LOB 보기) 둘과 「주차별」 여는 단추.
+      'screens/home/HomeBoard.tsx ViewSwitch',
+      'screens/home/LobChartSwitch.tsx LobChartSwitch',
+      'screens/required_shortening/parts.tsx WeeksToggle',
+      // 도면 편집기 섬 안쪽(값만 맞춘다).
+      'space/SpaceScreen.tsx LockableToggle',
+    ],
+    looks: {},
+    css: [
+      'calc-toggle',
+      'capa-home-view-switch',
+      'capa-st-toggle',
+      'capa-toggle',
+      'cs-toggle',
+      'pcd-switch',
+      'pcd-toggle',
+      'smg-au-toggle',
+      'st-toggle',
+      'stc-toggle',
+    ],
+    drawn: [
+      'screens/home/HomeBoard.tsx capa-home-view-switch',
+      'screens/home/LobChartSwitch.tsx capa-home-view-switch',
+      // 토글과 ⓘ 를 묶는 칸.
+      'screens/scenario_management/AutoUpdateTab.tsx smg-au-toggle',
+    ],
+  },
 }
 
 describe('갈라 쓰기 금지 그물 — 작은 부품', () => {

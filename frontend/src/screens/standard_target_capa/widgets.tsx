@@ -6,6 +6,7 @@
 import { useId, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 import type { Option } from './api.ts'
 
@@ -57,21 +58,7 @@ export function Segmented(props: {
 
 /** 토글(`st.toggle`). */
 export function Toggle(props: { label: string; checked: boolean; onChange: (value: boolean) => void; testId?: string }) {
-  return (
-    <label className="stc-toggle" data-testid={props.testId}>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={props.checked}
-        aria-checked={props.checked}
-        onChange={(event) => props.onChange(event.target.checked)}
-      />
-      <span className="stc-toggle-track" aria-hidden="true">
-        <span className="stc-toggle-thumb" />
-      </span>
-      <span className="stc-toggle-label">{props.label}</span>
-    </label>
-  )
+  return <KitToggle look="stc" {...props} />
 }
 
 /** 체크(`st.checkbox`). */

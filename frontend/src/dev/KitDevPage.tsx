@@ -11,6 +11,7 @@ import { Chip } from '../ui/kit/Chip.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
+import { Toggle } from '../ui/kit/Toggle.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -133,6 +134,7 @@ export default function KitDevPage() {
   const query = new URLSearchParams(window.location.search)
   const density = query.get('density') === 'view' ? 'view' : 'work'
   const [tab, setTab] = useState(0)
+  const [past, setPast] = useState(true)
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', query.get('theme') === 'dark' ? 'dark' : 'light')
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -240,10 +242,8 @@ export default function KitDevPage() {
           <div className="kx-fields">
             <Field label="공정" value="DEMO-PROC-A 외 3" trail="expand_more" />
             <Field label="UPEH" value="1,240.5" num />
-            <span className="kx-toggle" role="switch" aria-checked="true" aria-label="Past 포함">
-              <span className="kx-toggle-track" />
-              <span>Past 포함</span>
-            </span>
+            <Toggle label="Past 포함" checked={past} onChange={setPast} />
+            <Toggle label="비교" checked={false} disabled help="비교 시나리오가 없습니다" onChange={setPast} />
           </div>
         </Section>
 

@@ -6,7 +6,8 @@ import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'
 import { homeStore, useHome } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
+import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import {
   applyDialogSelection,
   SCREEN,
@@ -175,24 +176,8 @@ function LineClassRow(props: { row: LineClass }) {
 }
 
 function Toggle(props: { label: string; checked: boolean; disabled: boolean; help: string | null; name: string; onChange: (value: boolean) => void }) {
-  return (
-    // 풍선은 이름 곁 ⓘ(지금 st.toggle(help=) — 잠긴 비교 토글의 까닭)의 공용 풍선 부품이다. 라벨 안 단추라 눌러도 토글이 바뀌지 않는다.
-    <label className="capa-toggle" data-key={props.name} data-disabled={props.disabled || undefined}>
-      <input
-        type="checkbox"
-        role="switch"
-        aria-checked={props.checked}
-        checked={props.checked}
-        disabled={props.disabled}
-        onChange={(event) => props.onChange(event.currentTarget.checked)}
-      />
-      <span className="capa-toggle-track" aria-hidden="true">
-        <span className="capa-toggle-thumb" />
-      </span>
-      <span className="capa-toggle-label">{props.label}</span>
-      {props.help ? <TipHelp text={props.help} /> : null}
-    </label>
-  )
+  // 풍선은 이름 곁 ⓘ(지금 st.toggle(help=) — 잠긴 비교 토글의 까닭)의 공용 풍선 부품이다. 라벨 안 단추라 눌러도 토글이 바뀌지 않는다.
+  return <KitToggle look="home" {...props} />
 }
 
 /** 계획 세부수량 거르기 두 줄(개편 views-12 — 12-04 M6 (가): 줄을 거르는 조건은 사이드바 한 곳 · UI-LAY-02). 켠 토글 · 숫자가

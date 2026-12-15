@@ -48,4 +48,34 @@ export const WIDGET_LOOKS: Record<string, Record<string, string>> = {
     'map3d 테':
       '<span class="capa-space3d-chip" data-ring="late"><span class="capa-space3d-ring" data-ring="late" aria-hidden="true"></span>지연</span>',
   },
+  toggle: {
+    'st 켬':
+      '<label class="st-toggle" data-key="demo"><input role="switch" aria-checked="true" type="checkbox" checked=""><span class="st-toggle-track" aria-hidden="true"></span><span>미해결만</span></label>',
+    'st 이름 숨김':
+      '<label class="st-toggle"><input role="switch" aria-checked="false" type="checkbox"><span class="st-toggle-track" aria-hidden="true"></span><span class="capa-sr-only">미해결만</span></label>',
+    'calc 켬':
+      '<label class="calc-toggle" data-key="demo"><input role="switch" aria-checked="true" type="checkbox" checked=""><span class="calc-toggle-track" aria-hidden="true"><span class="calc-toggle-thumb"></span></span><span>GAP</span></label>',
+    'calc 끔':
+      '<label class="calc-toggle" data-key="demo"><input role="switch" aria-checked="false" type="checkbox"><span class="calc-toggle-track" aria-hidden="true"><span class="calc-toggle-thumb"></span></span><span>GAP</span></label>',
+    'pcd 켬 · 풍선':
+      '<span class="pcd-toggle-wrap" data-key="demo"><label class="pcd-toggle"><input type="checkbox" checked=""><span class="pcd-switch" aria-hidden="true"></span><span>한눈에</span></label><span class="pcd-help"><button type="button" class="pcd-help-mark" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></span></span>',
+    'pcd 잠김':
+      '<span class="pcd-toggle-wrap" data-key="demo"><label class="pcd-toggle" data-disabled="true"><input disabled="" type="checkbox"><span class="pcd-switch" aria-hidden="true"></span><span>한눈에</span></label></span>',
+    'cs 켬 · 풍선':
+      '<div class="cs-toggle-row" data-key="demo"><button id="ID" type="button" role="switch" aria-checked="true" aria-label="보유만" class="cs-toggle"><span class="cs-toggle-knob"></span></button><label for="ID" class="cs-toggle-label">보유만</label><button type="button" class="cs-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></div>',
+    'cs 잠김':
+      '<div class="cs-toggle-row" data-key="demo" data-disabled="true"><button id="ID" type="button" role="switch" aria-checked="false" aria-label="보유만" disabled="" class="cs-toggle"><span class="cs-toggle-knob"></span></button><label for="ID" class="cs-toggle-label">보유만</label></div>',
+    'home 켬':
+      '<label class="capa-toggle" data-key="demo"><input role="switch" aria-checked="true" type="checkbox" checked=""><span class="capa-toggle-track" aria-hidden="true"><span class="capa-toggle-thumb"></span></span><span class="capa-toggle-label">비교</span></label>',
+    'home 잠김 · 풍선':
+      '<label class="capa-toggle" data-key="demo" data-disabled="true"><input role="switch" aria-checked="false" disabled="" type="checkbox"><span class="capa-toggle-track" aria-hidden="true"><span class="capa-toggle-thumb"></span></span><span class="capa-toggle-label">비교</span><button type="button" class="st-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></label>',
+    'lc 켬':
+      '<label class="capa-st-toggle" data-key="demo"><input role="switch" aria-checked="true" type="checkbox" checked=""><span class="capa-st-toggle-track" aria-hidden="true"></span><span>상세</span></label>',
+    'stc 켬':
+      '<label class="stc-toggle" data-testid="demo-id"><input role="switch" aria-checked="true" type="checkbox" checked=""><span class="stc-toggle-track" aria-hidden="true"><span class="stc-toggle-thumb"></span></span><span class="stc-toggle-label">PKG</span></label>',
+    'space 켬 · 풍선':
+      '<label class="st-toggle"><input role="switch" class="st-toggle-input" aria-checked="true" data-testid="demo-id" type="checkbox" checked=""><span class="st-toggle-track" aria-hidden="true"><span class="st-toggle-knob"></span></span><span class="st-toggle-label">반입 일정</span><button type="button" class="st-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></label>',
+    'space 켠 채 잠김':
+      '<label class="st-toggle" data-disabled="true"><input role="switch" class="st-toggle-input" disabled="" aria-checked="false" data-testid="demo-id" type="checkbox"><span class="st-toggle-track" aria-hidden="true"><span class="st-toggle-knob"></span></span><span class="st-toggle-label">반입 일정</span><button type="button" class="st-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></label>',
+  },
 }

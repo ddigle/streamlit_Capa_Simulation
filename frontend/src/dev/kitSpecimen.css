@@ -190,29 +190,6 @@
   background: var(--t-btn-primary-bg);
   color: var(--t-btn-primary-text);
 }
-.kx-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--t-sp-3);
-  height: var(--t-control-h);
-}
-.kx-toggle-track {
-  position: relative;
-  width: calc(var(--t-control-h-sm) * 1.6);
-  height: calc(var(--t-control-h-sm) * 0.75);
-  border-radius: var(--t-radius-pill);
-  background: var(--t-brand);
-}
-.kx-toggle-track::after {
-  content: '';
-  position: absolute;
-  top: var(--t-sp-1);
-  right: var(--t-sp-1);
-  width: calc(var(--t-control-h-sm) * 0.75 - 2 * var(--t-sp-1));
-  height: calc(var(--t-control-h-sm) * 0.75 - 2 * var(--t-sp-1));
-  border-radius: var(--t-radius-pill);
-  background: var(--t-text-on-brand);
-}
 /* 탭 */
 .kx-tabs {
   display: flex;

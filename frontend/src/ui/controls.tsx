@@ -8,6 +8,7 @@ import { Icon } from './Icon.tsx'
 import { Badge as KitBadge } from './kit/Badge.tsx'
 import { Chip } from './kit/Chip.tsx'
 import { Button as KitButton } from './kit/Button.tsx'
+import { Toggle as KitToggle } from './kit/Toggle.tsx'
 import { StateBox } from './StateBox.tsx'
 import { Help as TipHelp } from './Tip.tsx'
 import './controls.css'
@@ -293,13 +294,8 @@ export function MultiSelect(props: {
 }
 
 export function Toggle(props: { label: string; checked: boolean; onChange: (value: boolean) => void; dataKey?: string | undefined; hideLabel?: boolean | undefined }) {
-  return (
-    <label className="st-toggle" data-key={props.dataKey}>
-      <input type="checkbox" role="switch" aria-checked={props.checked} checked={props.checked} onChange={(event) => props.onChange(event.currentTarget.checked)} />
-      <span className="st-toggle-track" aria-hidden="true" />
-      <span className={props.hideLabel ? 'capa-sr-only' : undefined}>{props.label}</span>
-    </label>
-  )
+  const { hideLabel, dataKey, ...rest } = props
+  return <KitToggle look="st" {...rest} labelHidden={hideLabel} name={dataKey} />
 }
 
 export function Checkbox(props: { label: string; checked: boolean; onChange: (value: boolean) => void; dataKey?: string | undefined }) {

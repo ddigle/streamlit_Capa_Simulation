@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { fuzzyFilter } from './fuzzy.ts'
@@ -38,26 +39,7 @@ export function StToggle(props: {
   help?: string | null | undefined
   testId?: string | undefined
 }) {
-  const checked = props.disabled ? false : props.checked
-  return (
-    <label className="st-toggle" data-disabled={props.disabled || undefined}>
-      <input
-        type="checkbox"
-        role="switch"
-        className="st-toggle-input"
-        checked={checked}
-        disabled={props.disabled}
-        aria-checked={checked}
-        data-testid={props.testId}
-        onChange={(event) => props.onChange(event.currentTarget.checked)}
-      />
-      <span className="st-toggle-track" aria-hidden="true">
-        <span className="st-toggle-knob" />
-      </span>
-      <span className="st-toggle-label">{props.label}</span>
-      <Help text={props.help} />
-    </label>
-  )
+  return <KitToggle look="space" {...props} />
 }
 
 export function StCheckbox(props: {
