@@ -43,8 +43,9 @@ join 은 `blk`(막은 아이디 목록 `BLOCK_LIMIT` 개까지)와 `off`(`{dm, p
 **막은 목록** — 사람 열쇠로 쥔다(막힌 사람이 나갔다 들어와 아이디를 바꿔도 막힘이 남는다). 아직 없는
 아이디는 표로 두었다가 그 아이디가 들어올 때 사람 열쇠로 바꾼다. 허브는 놓은 아이디를 잡아 두지
 않으므로 막은 때 아이디와 마지막으로 본 아이디를 함께 쥐어, join 이 다시 보낸 옛 아이디가 그
-아이디를 새로 가진 남을 막지 않게 한다. 사람 몫(`Desk`)은 세션 없는 사람 `DESK_LIMIT` 명까지만
-두고 넘으면 오래된 것부터 걷는다 — 걷힌 뒤에는 join 의 `blk` 로 다시 맞춘다.
+아이디를 새로 가진 남을 막지 않게 한다. 막은 목록을 쥔 세션 없는 사람은 `HOLDER_LIMIT` 명까지만
+두고 넘으면 오래된 사람의 목록부터 걷는다(통 · 받지 않기는 남는다) — 걷힌 뒤에는 join 의 `blk` 로
+다시 맞춘다.
 
 **받은 줄** — 세션마다 `BOX_LIMIT` 개. 넘치면 오래된 것부터 버리고 세며, `BOX_SECONDS` 넘게 못 준
 것과 세션이 끝난 것은 버린다. `slot` 을 준 말은 같은 `slot` 의 앞 말을 갈아 끼운다(판은 마지막 한
@@ -87,8 +88,8 @@ OUT_LIMIT: Final = 8
 BOX_LIMIT: Final = 32
 BOX_SECONDS: Final = 30.0
 BLOCK_LIMIT: Final = 50
-# 세션 없는 사람의 사람 몫(`Desk`)을 두는 수.
-DESK_LIMIT: Final = 500
+# 막은 목록을 쥔 세션 없는 사람 수.
+HOLDER_LIMIT: Final = 500
 # 세션마다 기억하는 말 주고받은 상대 수(오래된 것부터 잊는다).
 PARTNER_LIMIT: Final = 64
 
@@ -217,7 +218,7 @@ class Relay:
         self._enabled = enabled
         self._failed = failed
         self._by: dict[str, _Person] = {}
-        # 사람 몫을 쥔 세션 없는 사람(오래된 것부터).
+        # 막은 목록을 쥔 세션 없는 사람(오래된 것부터).
         self._idle: OrderedDict[str, _Person] = OrderedDict()
         self._kinds: dict[str, tuple[Handler, tuple[str, ...]]] = {}
         self.tally = _Tally()
@@ -256,15 +257,16 @@ class Relay:
             self._merge(person, blk)
 
     def leave(self, session: _Session) -> None:
-        """세션이 끝났다 — 받은 줄은 세션과 함께 사라지고 사람 몫만 수를 지켜 남긴다."""
+        """세션이 끝났다 — 받은 줄은 세션과 함께 사라지고 사람 몫은 남는다. 막은 목록은 세션 없는
+        사람 수를 지켜 걷는다."""
         person = session.person
-        if person.desk is None:
+        if person.desk is None or not person.desk.blocked:
             return
         self._idle[person.key] = person
-        self._idle.move_to_end(person.key)
-        while len(self._idle) > DESK_LIMIT:
+        while len(self._idle) > HOLDER_LIMIT:
             _, oldest = self._idle.popitem(last=False)
-            oldest.desk = None
+            if oldest.desk is not None:
+                oldest.desk.blocked = {}
 
     def sweep(self, now: float) -> None:
         """`BOX_SECONDS` 넘게 못 준 받은 줄을 걷는다."""
@@ -502,7 +504,7 @@ class Relay:
                 blocked[person.key] = (first, fold)
 
     def _holders(self) -> Iterator[tuple[_Person, bool]]:
-        """사람 몫을 쥔 이들과 그 사람이 지금 마을에 있는가."""
+        """막은 목록을 쥘 수 있는 이들과 그 사람이 지금 마을에 있는가."""
         for session in self._sessions.values():
             yield session.person, True
         for person in self._idle.values():

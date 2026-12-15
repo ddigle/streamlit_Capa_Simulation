@@ -516,16 +516,21 @@ def test_blocking_drops_the_lines_still_waiting_from_that_person() -> None:
     assert [item.get("m") for item in got if item["k"] == "dm"] == ["남는 말"]
 
 
-def test_desks_of_people_away_are_kept_only_so_far(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(R, "DESK_LIMIT", 2)
+def test_block_lists_of_people_away_are_kept_only_so_far(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(R, "HOLDER_LIMIT", 2)
     hub = community.current()
     a = Poller(9, "감자")
     holders = [Poller(index, f"이웃{index}", blk=["감자"]) for index in range(3)]
-    for holder in holders:
-        holder.leave()
-    held = [hub._persons[f"dev:{device(index)}"].desk is not None for index in range(3)]
-    assert held == [False, True, True], "오래된 것부터 걷는다"
+    talker = Poller(4, "수다", off={"play": True})
+    assert [holders[0].dm(a.by) for _ in range(4)] == ["ok", "ok", "ok", "rate"]
+    assert talker.dm(a.by) == "ok"
+    for leaver in (*holders, talker):
+        leaver.leave()
+    desks = [hub.relay.desk(hub._persons[f"dev:{device(index)}"]) for index in (0, 1, 2, 4)]
+    assert [len(desk.blocked) for desk in desks] == [0, 1, 1, 0], "오래된 사람의 목록부터 걷는다"
+    assert desks[3].off == {"play"}, "막은 목록이 없는 사람은 세지 않는다"
     holders[0].join("이웃0", blk=["감자"])
+    assert holders[0].dm(a.by) == "rate", "목록이 걷혀도 통은 새로 차지 않는다"
     assert a.dm(holders[0].by) == "closed", "걷힌 뒤에는 join 의 목록으로 다시 맞춘다"
     holders[1].join("이웃1")
     assert a.dm(holders[1].by) == "closed"
