@@ -676,8 +676,9 @@
   display: grid;
   gap: 10px;
 }
-/* 운영 탐침(MB-ADMIN ①) — 몸은 모듈 상태와 같은 칸 사이. 브라우저 재기 칸은 지금 펼침 HTML 그대로(capa-ops-probe-* — 모듈이 단추 잠금 ·
-   멈춤 · 상태 글 · 잰 줄 · 한 줄을 고친다)를 이 화면 부품 꼴(단추 = .adm-button 보조 · 한 줄 칸 = 「배포 확인」 한 줄 칸)로 입힌다. */
+/* 운영 탐침(MB-ADMIN ①) — 몸은 모듈 상태와 같은 칸 사이. 브라우저 재기 칸은 지금 펼침 HTML(capa-ops-probe-* — 모듈이 단추 잠금 ·
+   멈춤 · 상태 글 · 잰 줄 · 한 줄을 고친다)을 이 화면 부품 꼴(단추 = .adm-button 보조 · 한 줄 칸 = 「배포 확인」 한 줄 칸)로 입힌다. 한 줄 칸은
+   여러 줄 칸으로 바꿔 얹어(OpsProbe.tsx) 「배포 확인」 칸처럼 줄을 꺾어 끝까지 보인다(NB-ADM-1 가 — 단추는 칸 위끝에 맞춤). */
 .adm-ops-probe {
   display: grid;
   gap: 10px;
@@ -694,6 +695,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
+}
+.adm-ops-probe-runner .capa-ops-probe-line {
+  align-items: flex-start;
 }
 .adm-ops-probe-runner .capa-ops-probe button {
   display: inline-flex;
@@ -752,6 +756,8 @@
   font-family: var(--st-code-font, 'Source Code Pro', ui-monospace, Consolas, monospace);
   font-size: 12px;
   line-height: 1.4;
+  resize: vertical;
+  field-sizing: content;
 }
 .adm-caption-icon {
   display: flex;
