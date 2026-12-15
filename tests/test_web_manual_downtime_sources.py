@@ -5,6 +5,7 @@
 
 - 그물: `api/` 는 공식 값만 읽는 함수를 부르지 않는다(글자로 훑는다).
 - 여섯 자리: 가정 시나리오를 고른 요청과 공식 요청의 수가 그 리비전이 든 값만큼 다르다.
+- 상태 알림 셋: 범위와 이름표가 설비 시나리오를 가른다.
 """
 
 from __future__ import annotations
@@ -76,6 +77,8 @@ def test_the_new_server_never_reads_the_official_only_value(path: Path) -> None:
 # 가 어느 쪽을 읽었는지 가른다(가정 = 공식의 두 배).
 WIDE_MONTHS = period_months(202501, 202812)
 OFFICIAL_UNITS, ASSUMED_UNITS = 0.25, 0.5
+# 가정 시나리오가 앞 리비전에 들었던 값 — 같은 시나리오에서 값이 바뀐 것을 본다.
+ASSUMED_BEFORE = 0.125
 PROCESS = SEED_PROCESSES["Mold"]
 
 
@@ -111,6 +114,7 @@ def served(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Any, str]
     )
     for scenario_id, units in (
         (release.equipment_scenario_id, OFFICIAL_UNITS),
+        (clone.equipment_scenario_id, ASSUMED_BEFORE),
         (clone.equipment_scenario_id, ASSUMED_UNITS),
     ):
         repository.save_schedule_manual_downtime(
@@ -161,6 +165,55 @@ def test_each_view_takes_out_what_the_picked_scenario_holds(
     official, assumed = _entered(_answer(app, path, None)), _entered(_answer(app, path, eq))
     assert official > 0
     assert assumed == pytest.approx(2 * official)
+
+
+def _note(app: Any, path: str, eq: str | None, code: str) -> dict[str, Any]:
+    """그 화면 값이 실은 상태 알림 하나."""
+    found: list[dict[str, Any]] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            if value.get("code") == code and "scope" in value:
+                found.append(value)
+            for item in value.values():
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(json.loads(_answer(app, path, eq)))
+    assert len(found) == 1, (code, len(found))
+    return found[0]
+
+
+@pytest.mark.parametrize(
+    ("path", "code"),
+    [
+        ("required-shortening", "RS-05"),
+        (f"constraint-simulation?process={PROCESS}", "CS-05"),
+        ("available-equipment/gap", "EQ-23"),
+    ],
+)
+def test_the_state_alert_names_the_scenario_it_speaks_for(
+    served: tuple[Any, str], path: str, code: str
+) -> None:
+    """시나리오를 오가면 다른 범위의 알림이다 — 같은 알림의 내용이 바뀐 것으로 세지 않고, Alarm 줄이
+    어느 시나리오의 대수인지 말한다. 같은 시나리오에서 값만 바뀌면 같은 범위의 바뀜이다."""
+    app, eq = served
+    scenario_id = eq.split(":")[0]
+    revisions = DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH).list_schedule_revisions(
+        scenario_id
+    )
+    assert [item.revision_no for item in revisions] == [3, 2, 1]
+    official, assumed = _note(app, path, None, code), _note(app, path, eq, code)
+    before = _note(app, path, f"{scenario_id}:{revisions[1].schedule_revision_id}", code)
+
+    assert official["active"] and assumed["active"] and before["active"]
+    assert official["scope"] != assumed["scope"] == before["scope"]
+    assert assumed["fp"] != before["fp"]
+    assert "설비 「운영 일정」 r2" in official["scope_label"]
+    assert "설비 「셋업 가속안」 r3" in assumed["scope_label"]
+    assert "설비 「셋업 가속안」 r2" in before["scope_label"]
 
 
 def test_a_visit_from_home_takes_out_the_official_value(served: tuple[Any, str]) -> None:

@@ -663,6 +663,7 @@ def plan_notes(opened: Opened) -> list[dict[str, Any]]:
         ALARM_ROW_PLACE,
         alarm_table_place,
         alert_table,
+        equipment_scope,
         tab_name,
     )
     from capa_simulation.navigation import EQUIPMENT_MASTER_TAB, EQUIPMENT_PREFERENCE_TAB
@@ -763,15 +764,21 @@ def plan_notes(opened: Opened) -> list[dict[str, Any]]:
         scope_label=fleet_label,
     )
     manual = panel._manual_note(plan, scope=scope, labels=opened.labels)
-    equipment_label = f"설비 r{equipment_no}" if equipment_no is not None else "설비 합성 샘플"
+    # 입력 비가동은 설비 시나리오마다 따로다 — 범위 · 이름표가 시나리오를 가른다(리비전은 이름표에만
+    # 실어 같은 시나리오의 저장은 같은 알림의 바뀜으로 남는다).
     rs05 = _state(
         "RS-05",
-        scope={**sim.scope, "equipment": equipment_id, "processes": sorted(selected) or None},
+        scope={
+            **sim.scope,
+            "equipment": equipment_id,
+            "equipment_scenario": opened.session.scenario_id,
+            "processes": sorted(selected) or None,
+        },
         content=None if manual is None else manual.content,
         active=manual is not None,
         text=None if manual is None else manual.text,
         full=None if manual is None else manual.full,
-        scope_label=f"{sim.label} · {equipment_label}",
+        scope_label=f"{sim.label} · {equipment_scope(opened.session).label or '설비 합성 샘플'}",
         tab=tab_name(EQUIPMENT_PREFERENCE_TAB),
         goto=fix,
     )

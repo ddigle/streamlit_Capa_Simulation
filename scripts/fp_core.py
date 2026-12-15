@@ -79,6 +79,10 @@ HEADER_MATCH_WHEN_BOTH: Final = ("period",)
 # `again`)과 화면 칸(`page` · `href` — 덩이가 이미 화면별이다)은 걷는다. 지문 칸(`fp` · `scope`)은
 # 따로 견준다 — 새 서버가 미리 지어 보내지 않을 수 있다(`api.md` 11장 권고).
 ALERT_FIELDS: Final = ("code", "kind", "level", "active", "short", "full", "scope_label", "tab")
+# 이름표(`scope_label`)를 견주지 않는 알림 — 입력 비가동이 설비 시나리오마다 따로인 새 앱만 그
+# 시나리오와 리비전을 적는다(지금 앱은 공식 값뿐). 그 글은
+# `tests/test_web_manual_downtime_sources.py` 가 본다.
+ALERT_LABEL_APART: Final = frozenset({"RS-05", "EQ-23"})
 
 # 등록표가 보이는 글을 견주라는데(`normalize.display`) 한쪽이 짓지 못한 까닭과 그 단계. 서버가
 # 보일 글을 비워 내린 것(`text-null`)은 계약 위반이라 실패, 지금 앱 쪽 흉내가 모르는 칸
@@ -813,6 +817,8 @@ def canon_alert(note: Mapping[str, Any]) -> dict[str, Json]:
     record: dict[str, Json] = {
         name: canon(source.get(name)) for name in ALERT_FIELDS if source.get(name) not in (None, "")
     }
+    if source.get("code") in ALERT_LABEL_APART:
+        record.pop("scope_label", None)
     tables = source.get("tables") or []
     if tables and source.get("active", True):
         record["tables"] = [h(dumps(canon(table, loose=True)), ROW_SHORT) for table in tables]

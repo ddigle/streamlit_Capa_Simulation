@@ -406,7 +406,7 @@ def _manual_note(
 
     from capa_simulation.auth import request_context
     from capa_simulation.components.availability_gap_panel import CROSS_CHECK_MANUAL_HELP
-    from capa_simulation.components.state_alerts import alert_table, tab_name
+    from capa_simulation.components.state_alerts import alert_table, equipment_scope, tab_name
     from capa_simulation.navigation import EQUIPMENT_PREFERENCE_TAB
     from capa_simulation.services.manual_downtime import MANUAL_DOWNTIME_BAND, manual_units_text
     from capa_simulation.services.month_columns import month_label
@@ -422,13 +422,17 @@ def _manual_note(
             "입력대수": [units for _, _, units in kept],
         }
     )
+    period = (
+        f"{month_label(first)}–{month_label(last)}"
+        if first is not None and last is not None
+        else ""
+    )
     return _note(
         "EQ-23",
-        scope={"months": [first, last]},
-        scope_label=(
-            f"{month_label(first)}–{month_label(last)}"
-            if first is not None and last is not None
-            else ""
+        # 값이 설비 시나리오마다 따로라 범위 · 이름표가 시나리오를 가른다(리비전은 이름표에만).
+        scope={"equipment_scenario": opened.session.scenario_id, "months": [first, last]},
+        scope_label=" · ".join(
+            part for part in (equipment_scope(opened.session).label, period) if part
         ),
         content=[list(cell) for cell in kept] or None,
         active=bool(kept),
