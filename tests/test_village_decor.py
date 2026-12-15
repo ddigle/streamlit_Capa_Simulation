@@ -10,13 +10,14 @@
   놓는다. 한도는 단계마다 다르고, 집은 물건은 없는 셈 친다.
 - **길막**: 함정 지도 넷은 거절하고 한 칸 비키면 받는다. 목표는 목록이라 먹이통 앞을 넣으면 그
   칸도 지킨다. 0단계 실제 농장(`scenes.js` 의 `buildFarm`)과 그 위에 우리를 세운 땅에서도 본다.
+  사람이 선 칸을 주면 그 사람도 가두지 않고, 빈 땅에서도 안 닿던 목표 때문에 놓인 것을 걷지 않는다.
 - **끌어 칠하기**: 밟는 칸은 장면을 훑지 않고(누른 칸만 봄) 막는 칸은 한 번만 훑는다.
 - **부호**: 놓은 차례가 달라도 같은 지도면 같은 글, 2단계를 가득 채우면 480자 · 160자.
 - **저장**: 모르는 번호 · 모르는 칸이 남고(이웃에게는 안 나감), 못 서는 것은 하나씩 창고로
   돌아간다.
 - **받은 꾸밈**: 틀린 글은 그 칸 · 그 하나만 빠지고, 길을 막는 지도는 막는 것이 모두 빠져 놀러
   온 사람이 갇히지 않는다.
-- **이음**: 같은 종류 이웃 열여섯 꼴.
+- **이음**: 같은 종류 이웃 열여섯 꼴. **앉기**: 정원 의자 · 그네의 자리(`rules/pose.js`).
 """
 
 from __future__ import annotations
@@ -84,10 +85,11 @@ async function main() {
     furniture: async () => (await import(input.urls.house)).FURN_ALL.map((f) => f.id),
     encode: (d) => [D.encTiles(d.tiles), D.encItems(items(d.items))],
     read: (deco) => { const d = D.readDeco(deco); return { ...plain(d), write: D.writeDeco(d) }; },
-    fit: (d, [kind, id, x, y], z, l, skip = null) => {
+    fit: (d, [kind, id, x, y], z, l, skip = null, pbox = null) => {
       const at = deco(d), land = landOf(l), before = JSON.stringify(at);
-      const why = kind === 'tile' ? D.tileFits(at, id, x, y, z, land)
-        : D.itemFits(at, id, x, y, z, land, skip === null ? undefined : at.items[skip]);
+      const put = skip === null ? undefined : at.items[skip], who = pbox || undefined;
+      const why = kind === 'tile' ? D.tileFits(at, id, x, y, z, land, who)
+        : D.itemFits(at, id, x, y, z, land, put, who);
       if (JSON.stringify(at) !== before) throw new Error('받은 꾸밈을 고쳤다');
       return why;
     },
@@ -101,6 +103,8 @@ async function main() {
     },
     seen: (fk, fo, z, l) => plain(D.seenDeco(fk, fo, z, landOf(l))),
     mask: (tiles, x, y) => D.joinMask({ tiles, items: [] }, x, y),
+    seats: async (list) => (await import(input.urls.pose))
+      .houseSeats({ items: items(list) }, D.FDECO_BY).map((s) => [s.x, s.y, s.dir]),
     solid: (d, w) => [...D.decoSolid(deco(d), w)].sort((a, b) => a - b),
     farm: async () => {
       const { ART } = await import(input.urls.state);
@@ -128,6 +132,7 @@ def _run(calls: list[list[Any]]) -> list[Any]:
     urls = {
         "decor": (GAME_DIR / "rules" / "decor.js").as_uri(),
         "house": (GAME_DIR / "rules" / "house.js").as_uri(),
+        "pose": (GAME_DIR / "rules" / "pose.js").as_uri(),
         "state": (GAME_DIR / "state.js").as_uri(),
         "scenes": (GAME_DIR / "scenes.js").as_uri(),
     }
@@ -180,8 +185,8 @@ def _blocks(d: dict[str, Any]) -> set[tuple[int, int]]:
     return out
 
 
-def _reached(land: Land, d: dict[str, Any]) -> bool:
-    """출구에서 네 방향으로 걸어 목표 칸 모두에 닿나 — 규칙과 따로 지은 걸음."""
+def _walked(land: Land, d: dict[str, Any]) -> set[tuple[int, int]]:
+    """출구에서 네 방향으로 걸어 닿는 칸 — 규칙과 따로 지은 걸음."""
     shut = {(x, y) for x, y in land["solid"]} | _blocks(d)
     start = (land["from"][0], land["from"][1])
     near = set() if start in shut else {start}
@@ -190,7 +195,19 @@ def _reached(land: Land, d: dict[str, Any]) -> bool:
         step = {(x + a, y + b) for x, y in front for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))}
         front = {c for c in step if 0 <= c[0] < land["w"] and 0 <= c[1] < land["h"]} - shut - near
         near |= front
+    return near
+
+
+def _reached(land: Land, d: dict[str, Any]) -> bool:
+    """목표 칸 모두에 닿나."""
+    near = _walked(land, d)
     return all((x, y) in near for x, y in land["goals"])
+
+
+def _kept_goals(land: Land, d: dict[str, Any]) -> bool:
+    """빈 땅에서 닿던 목표 칸에 꾸밈을 놓고도 닿나."""
+    goals = {(x, y) for x, y in land["goals"]}
+    return goals & _walked(land, _deco()) <= _walked(land, d)
 
 
 def _farm(pens: bool = False) -> Land:
@@ -380,9 +397,69 @@ def test_the_goals_are_a_list() -> None:
     assert got == ["", "road", True, False, False, True]
 
 
+def test_nobody_is_fenced_in_where_they_stand() -> None:
+    """사람이 선 칸 — 그 칸에는 막는 것을 못 놓고, 걸어 나갈 길이 없어지는 하나는 거절한다. 이미
+    갇혀 있던 사람은 그 놓기 탓이 아니다."""
+    people = V["people"]
+    land, _ = _map(people["rows"])
+    cases = people["cases"]
+    got = _run(
+        [
+            ["fit", _deco(c["tiles"], c["items"]), c["put"], 0, land, c.get("skip"), c["pbox"]]
+            for c in cases
+        ]
+    )
+    assert not _differ(cases, got, [c["want"] for c in cases])
+
+
+@pytest.mark.parametrize("at", V["people"]["at"], ids=str)
+def test_a_ring_of_fences_leaves_one_gap(at: list[int]) -> None:
+    """0단계 실제 농장에서 사람 둘레를 빙 두르면 — 사람 칸을 주면 닫는 하나만 거절되어 출구까지
+    걸어 나갈 수 있고, 안 주면 다 놓인다."""
+    land, (x, y) = _farm(), at
+    ring = [["tile", FENCE, x + dx, y + dy] for dx, dy in V["people"]["ring"]]
+    for pbox in ([at], None):
+        d, whys = _deco(), []
+        for put in ring:
+            whys += _run([["fit", d, put, 0, land, None, pbox]])
+            d = _with(d, put) if not whys[-1] else d
+        assert whys == [""] * 7 + ["road" if pbox else ""]
+        assert ((x, y) in _walked(land, d)) is bool(pbox)
+
+
+@pytest.mark.parametrize("trap", V["traps"], ids=lambda t: str(t["why"]).split(" — ")[0])
+def test_a_goal_out_of_reach_costs_nobody_their_things(trap: dict[str, Any]) -> None:
+    """빈 땅에서도 안 닿는 목표(장면이 막은 칸)가 섞여도 놓인 꾸밈이 창고로 가거나 이웃에게
+    사라지지 않고, 닿던 목표는 그대로 지킨다. 들어서는 칸부터 막힌 땅에서는 아무것도 안 건드린다."""
+    land, tiles = _map(trap["rows"])
+    far = {**land, "goals": [[0, 0], *land["goals"]]}
+    dark = {**land, "from": [0, 0]}
+    d = _deco(tiles, trap["items"])
+    shut = _with(d, trap["put"])
+    (fk, fo), (sk, so) = _run([["encode", d], ["encode", shut]])
+    kind, what, _, _ = trap["put"]
+    lost = [kind, V["tables"]["FTILE"][what][0] if kind == "tile" else what]
+    road, put, aside, mine, cut, yours, bare = _run(
+        [
+            ["road", d, far],
+            ["fit", d, trap["put"], 0, far],
+            ["fit", d, trap["open"], 0, far],
+            ["settle", d, 0, far],
+            ["settle", shut, 0, far],
+            ["seen", fk, fo, 0, far],
+            ["seen", sk, so, 0, far],
+        ]
+    )
+    assert (road, put, aside) == (False, "road", "")
+    assert mine["back"] == [] and cut["back"] == [lost]
+    assert _blocks(yours) == _blocks(d) and not _blocks(bare)
+    kept, seen = _run([["settle", shut, 0, dark], ["seen", sk, so, 0, dark]])
+    assert kept["back"] == [] and _blocks(seen) == _blocks(shut)
+
+
 def test_the_road_check_matches_another_walk() -> None:
     """아무렇게나 지은 땅 300개에서 규칙의 길 판정이 따로 지은 걸음과 같다. 다시 맞춘 저장과 받은
-    꾸밈은 — 빈 땅의 길이 트여 있으면 — 늘 길이 트여 있다."""
+    꾸밈에서는 빈 땅에서 닿던 목표 칸에 늘 닿고, 장면이 막은 칸을 목표에 더해도 답이 같다."""
     rng = random.Random(20261216)
     maps = []
     for _ in range(300):
@@ -408,15 +485,21 @@ def test_the_road_check_matches_another_walk() -> None:
     seen = _run([["seen", *code, 0, land] for code, (land, _) in zip(codes, maps, strict=True)])
     stripped = 0
     for (land, d), mine, yours in zip(maps, settled, seen, strict=True):
-        if not _reached(land, _deco()):
-            continue
-        assert _reached(land, mine) and _reached(land, yours)
+        assert _kept_goals(land, mine) and _kept_goals(land, yours)
         # 저장에서 하나도 안 사라진다 — 선 것과 창고로 간 것을 더하면 처음 수다
         count = len(mine["tiles"]) + len(mine["items"]) + len(mine["back"])
         assert count == len(d["tiles"]) + len(d["items"])
         assert mine["again"] == {k: mine[k] for k in ("tiles", "items")}
         stripped += not _blocks(yours) and bool(_blocks(mine))
     assert stripped > 20
+
+    far = [i for i, (land, _) in enumerate(maps) if land["solid"]]
+    assert len(far) > 250
+    lands = [{**maps[i][0], "goals": [*maps[i][0]["goals"], maps[i][0]["solid"][0]]} for i in far]
+    again = _run([["settle", maps[i][1], 0, land] for i, land in zip(far, lands, strict=True)])
+    assert again == [settled[i] for i in far]
+    again = _run([["seen", *codes[i], 0, land] for i, land in zip(far, lands, strict=True)])
+    assert again == [seen[i] for i in far]
 
 
 def test_painting_while_dragging_stays_cheap() -> None:
@@ -432,12 +515,14 @@ def test_painting_while_dragging_stays_cheap() -> None:
             ["looks", d, ["item", "windmill", 5, 5], 2, land],
             ["looks", d, ["tile", FENCE, 5, 15], 2, land],
             ["looks", d, ["tile", FENCE, 5, 5], 0, land],
+            ["looks", d, ["tile", FENCE, 1, 10], 2, land],
         ]
     )
-    assert [why for why, _ in got] == ["", "", "", "spot", "max"]
-    walk, fence, mill, taken, full = (n for _, n in got)
+    assert [why for why, _ in got] == ["", "", "", "spot", "max", "road"]
+    walk, fence, mill, taken, full, shut = (n for _, n in got)
     assert walk == taken == full == 1
     assert fence <= 36 * 24 + 1 and mill <= 36 * 24 + 4
+    assert shut <= 2 * 36 * 24 + 1  # 막힐 때만, 전부터 막혀 있었는지 한 번 더 본다
 
 
 @pytest.mark.parametrize("pens", [False, True], ids=["bare", "pens"])
@@ -580,6 +665,14 @@ def test_the_sixteen_joins() -> None:
         calls.append(["mask", tiles, 5, 5])
     assert _run(calls) == list(range(16))
     assert _run([["mask", [[FENCE, 4, 5]], 5, 5], ["mask", [], 0, 0]]) == [0, 0]
+
+
+def test_the_things_to_sit_on() -> None:
+    """정원 의자 · 그네에도 집 의자와 같은 규칙으로 자리가 난다 — 자리 칸은 막힌 칸이다."""
+    seats = V["seats"]
+    got, solid = _run([["seats", seats["items"]], ["solid", _deco(items=seats["items"]), 28]])
+    assert got == seats["want"]
+    assert {y * 28 + x for x, y, _ in got} <= set(solid)
 
 
 def test_the_solid_cells() -> None:

@@ -101,9 +101,9 @@ export function decoSolid(d, w) {
   for (const it of d.items) { const f = FDECO_BY[it.t]; for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) out.add((it.y + j) * w + it.x + i); }
   return out;
 }
-// 마을 출구에서 네 방향으로 걸어 목표 칸 모두에 닿나 — 장면을 한 번만 훑는다
-export function roadOpen(d, land) {
-  const { w, h, from, goals } = land, shut = decoSolid(d, w), seen = new Uint8Array(w * h), open = []; // seen: 1 막힌 칸 · 2 닿은 칸
+// 마을 출구에서 네 방향으로 걸어 본다 — 장면을 한 번 훑고, 칸 [x, y] 에 닿나를 답하는 함수를 낸다
+function walkFrom(d, land) {
+  const { w, h, from } = land, shut = decoSolid(d, w), seen = new Uint8Array(w * h), open = []; // seen: 1 막힌 칸 · 2 닿은 칸
   const visit = (x, y) => {
     if (!inside(land, x, y)) return;
     const i = y * w + x; if (seen[i]) return;
@@ -111,22 +111,32 @@ export function roadOpen(d, land) {
   };
   visit(...from);
   while (open.length) { const i = open.pop(), x = i % w, y = (i - x) / w; visit(x - 1, y); visit(x + 1, y); visit(x, y - 1); visit(x, y + 1); }
-  return goals.every(([x, y]) => inside(land, x, y) && seen[y * w + x] === 2);
+  return ([x, y]) => inside(land, x, y) && seen[y * w + x] === 2;
 }
+// 출구에서 목표 칸 모두에 닿나
+export const roadOpen = (d, land) => land.goals.every(walkFrom(d, land));
+// before 에 더 놓아 after 가 되면 길이 막히나 — 놓기 앞에도 안 닿던 목표는 이 꾸밈 탓이 아니라 세지 않는다. 앞은 안 닿는 목표가 있을 때만 훑는다
+function shuts(before, after, land) {
+  const open = walkFrom(after, land), miss = land.goals.filter((g) => !open(g));
+  return miss.length > 0 && miss.some(walkFrom(before, land));
+}
+// 사람이 선 칸 pbox([[x, y] …])를 땅에 더한다 — 그 칸에는 막는 것을 못 놓고, 놓은 뒤에도 출구까지 걸어 나갈 수 있어야 한다. 손으로 놓을 때만 쓴다 —
+// 저장 · 받은 꾸밈을 맞출 때 보면 선 자리에 따라 꾸밈이 사라진다
+const standing = (land, pbox) => (pbox ? { ...land, keep: (x, y) => land.keep(x, y) || pbox.some(([a, b]) => a === x && b === y), goals: [...land.goals, ...pbox] } : land);
 // 놓을 수 없는 까닭 — '' 이면 놓을 수 있다. 자리('spot') → 단계 한도('max') → 길('road') 차례로 보고, 밟는 칸은 길을 안 본다(끌어 칠할 때 장면을 훑지 않게)
 function tileWhy(d, n, x, y, z, land, road) {
   if (!tileSpot(d, n, x, y, land)) return 'spot';
   if (d.tiles.length >= DECO_MAX[z].tiles) return 'max';
-  return road && FTILE[n].solid && !roadOpen({ tiles: [...d.tiles, [n, x, y]], items: d.items }, land) ? 'road' : '';
+  return road && FTILE[n].solid && shuts(d, { tiles: [...d.tiles, [n, x, y]], items: d.items }, land) ? 'road' : '';
 }
 function itemWhy(d, id, x, y, z, land, road) {
   if (!itemSpot(d, id, x, y, land)) return 'spot';
   if (d.items.length >= DECO_MAX[z].items) return 'max';
-  return road && !roadOpen({ tiles: d.tiles, items: [...d.items, { t: id, x, y, r: 0 }] }, land) ? 'road' : '';
+  return road && shuts(d, { tiles: d.tiles, items: [...d.items, { t: id, x, y, r: 0 }] }, land) ? 'road' : '';
 }
-export const tileFits = (d, n, x, y, z, land) => tileWhy(d, n, x, y, z, land, true);
+export const tileFits = (d, n, x, y, z, land, pbox) => tileWhy(d, n, x, y, z, standing(land, pbox), true);
 // skip 은 옮기려고 집은 물건 — 없는 셈 치고 본다
-export const itemFits = (d, id, x, y, z, land, skip) => itemWhy(skip ? { tiles: d.tiles, items: d.items.filter((it) => it !== skip) } : d, id, x, y, z, land, true);
+export const itemFits = (d, id, x, y, z, land, skip, pbox) => itemWhy(skip ? { tiles: d.tiles, items: d.items.filter((it) => it !== skip) } : d, id, x, y, z, standing(land, pbox), true);
 
 // 빈 땅에 차례대로 다시 놓아 본다(칸 꾸밈 먼저, 그다음 물건). 못 서는 것은 lost 에 [갈래, id] 로
 function lay(d, z, land, road) {
@@ -135,10 +145,11 @@ function lay(d, z, land, road) {
   for (const it of d.items) if (itemWhy(out, it.t, it.x, it.y, z, land, road)) lost.push(['item', it.t]); else out.items.push(it);
   return { out, lost };
 }
-// 내 저장의 꾸밈을 지금 장면에 다시 맞춘다 — 못 서는 것은 하나씩 back('tile' | 'item', id) 로(창고로 돌려준다). 다 놓아도 길이 트여 있으면 하나씩 놓을 때도
-// 트여 있으니, 막힐 때만 놓을 때마다 길을 본다(길을 막는 그것만 돌아간다)
+const NONE = { tiles: [], items: [] };
+// 내 저장의 꾸밈을 지금 장면에 다시 맞춘다 — 못 서는 것은 하나씩 back('tile' | 'item', id) 로(창고로 돌려준다). 다 놓아도 길이 안 막히면 하나씩 놓을 때도
+// 안 막히니, 막힐 때만 놓을 때마다 길을 본다(길을 막는 그것만 돌아간다)
 export function settleDeco(d, z, land, back) {
-  let r = lay(d, z, land, false); if (!roadOpen(r.out, land)) r = lay(d, z, land, true);
+  let r = lay(d, z, land, false); if (shuts(NONE, r.out, land)) r = lay(d, z, land, true);
   if (back) for (const [kind, id] of r.lost) back(kind, id);
   return { ...r.out, more: d.more };
 }
@@ -147,7 +158,7 @@ export function settleDeco(d, z, land, back) {
 export function seenDeco(fk, fo, z, land) {
   const whole = (s, size) => (typeof s === 'string' && s.length % size === 0 ? s : '');
   const { out } = lay(decode(whole(fk, 3), whole(fo, 4)), z, land, false);
-  return roadOpen(out, land) ? out : { tiles: out.tiles.filter(([n]) => !FTILE[n].solid), items: [] };
+  return !shuts(NONE, out, land) ? out : { tiles: out.tiles.filter(([n]) => !FTILE[n].solid), items: [] };
 }
 // (x, y) 의 칸 꾸밈이 같은 종류 이웃과 이어지는 쪽 — 왼쪽 1 · 오른쪽 2 · 위 4 · 아래 8. 지도가 바뀔 때 한 번 센다(그리기마다 부르지 않는다)
 export function joinMask(d, x, y) {
