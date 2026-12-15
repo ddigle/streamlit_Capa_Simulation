@@ -37,6 +37,7 @@ import { Menu } from '../../ui/kit/Menu.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { newMonthColumns } from '../../ui/newColumns.ts'
 import { staleMark } from '../../ui/stale.ts'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
 type GridStop = NonNullable<GridReply['stopMark']> | { failed: string }
@@ -292,7 +293,7 @@ export function GridTab(props: {
             // 상태 그릇의 못 그림 상태 — 마크 둘이 그 표 상자 높이 그릇 안에 선다(수율 표가 서지 못할 때 — 아래 자리가 표가 설 때와 같다).
             <StateBox state="error" height={GRID_HEIGHT} dataKey={`${prefix}_state`} mark={{ code: 'ST-20', text: stopped.mark, next: stopped.next, dataKey: null }} />
           ) : (
-            <p className="capa-empty-line">{stopped.line}</p>
+            <EmptyLine look="line">{stopped.line}</EmptyLine>
           )
         ) : (
           <div ref={actionRow} className="capa-plan-action-row" data-key={`${prefix}_action_row`}>

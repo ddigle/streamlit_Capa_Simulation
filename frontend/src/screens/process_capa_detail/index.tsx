@@ -51,6 +51,7 @@ import {
   type ViewState,
 } from './state.ts'
 import { useDraftMarkText } from '../../state/draftSource.ts'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 /** 산출 근거 옆 판(개편 grid-26) — 폭 · 접힘을 기억하는 이 브라우저 칸 · 위아래로 쌓이는 창 폭(지금 side_panel 640 — master-stack-width
  *  (가) 와 같은 값 · ui/sidePane.css). */
@@ -333,7 +334,7 @@ export default function ProcessCapaDetail() {
         </div>
       ) : null}
       {error?.mark ? <ErrorMark text={error.mark} next={error.next} /> : null}
-      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
+      {error?.line ? <EmptyLine look="line">{error.line}</EmptyLine> : null}
       {blocks.empty ? <Caption text={blocks.empty.items[0] ?? ''} /> : null}
       {header ? (
         <div className="pcd-row pcd-head" data-key="process_detail_header">

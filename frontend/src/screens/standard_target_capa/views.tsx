@@ -10,6 +10,7 @@ import { SCREEN, type Body, type ErrorBlock, type MetricItem, type SmallTable, t
 import { WeekTable } from './WeekTable.tsx'
 import { Expander } from './widgets.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 export function asTable(table: SmallTable): TableBlock {
   return {
@@ -28,7 +29,7 @@ export function asTable(table: SmallTable): TableBlock {
 }
 
 export function ErrorMark(props: { error: ErrorBlock }) {
-  if (props.error.line) return <p className="capa-empty-line">{props.error.line}</p>
+  if (props.error.line) return <EmptyLine look="line">{props.error.line}</EmptyLine>
   return (
     // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
     <DataErrorMark code={props.error.code} text={props.error.mark} next={props.error.next} />

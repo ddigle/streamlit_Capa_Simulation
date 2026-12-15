@@ -32,6 +32,7 @@ import { PasteDialog } from './PasteDialog.tsx'
 import { StepDialog } from './StepDialog.tsx'
 import './reference.css'
 import { StateBox } from '../../ui/StateBox.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const TITLE = '기준 정보'
 const STEP = 'STEP'
@@ -329,7 +330,7 @@ export default function ReferenceData() {
         // 그 표 상자 높이 안에 선다(STEP 구성 · 화면 멈춤은 높이를 주지 않음 — 지금 꼴).
         <StateBox state="error" height={isTable ? GRID_BOX_HEIGHT : undefined} mark={{ code: error.code, text: error.mark, next: error.next }} />
       ) : null}
-      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
+      {error?.line ? <EmptyLine look="line">{error.line}</EmptyLine> : null}
       {isTable && table && !error ? (
         <TableArea
           key={dataset}

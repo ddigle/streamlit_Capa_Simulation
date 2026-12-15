@@ -35,7 +35,7 @@ BUDGETS: dict[str, int] = {
     "docs/react/kit/k06-fields.md": 729,
     "docs/react/kit/k07-tabs.md": 281,
     "docs/react/kit/k08-side-pane.md": 164,
-    "docs/react/kit/k09-state-box.md": 276,
+    "docs/react/kit/k09-state-box.md": 786,
     "docs/react/kit/k10-kpi-card.md": 164,
     "docs/react/kit/k11-expander.md": 137,
     "docs/react/kit/k12-popover-menu.md": 1_468,

@@ -12,6 +12,7 @@ import { usePageHead } from '../../ui/pageHead.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { SCROLL_X_ATTR } from '../../ui/sharedScrollX.ts'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 /** 같은 달 칸 폭으로 그린 달 표 무리(계획 · LOB 요약 · 공정 카드) — 한 표를 가로로 굴리면 다른 표도 같은 달에 선다(D3-Q3 가 ·
  *  ui/sharedScrollX). 호기 일정 줄(날짜 축)은 축이 달라 이 무리에 넣지 않는다. */
@@ -218,7 +219,7 @@ export function UnitsView(props: { units: Units }) {
   if (units.empty) {
     return (
       <div className="shk-units">
-        <div className="shk-empty">{units.empty}</div>
+        <EmptyLine look="board">{units.empty}</EmptyLine>
       </div>
     )
   }

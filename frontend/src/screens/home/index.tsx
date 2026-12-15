@@ -49,6 +49,7 @@ import { RailFrame } from '../../ui/SectionRail.tsx'
 import { homeRail } from './rail.ts'
 import { SummaryNote, type SummarySpans } from './SummaryNote.tsx'
 import type { FoldBlock } from './BottleneckFold.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const TITLE = 'HOME'
 
@@ -305,7 +306,7 @@ export default function Home() {
       {error?.mark ? (
         <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
-      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
+      {error?.line ? <EmptyLine look="line">{error.line}</EmptyLine> : null}
       {!error && note ? (
         <Expander label={note.label} name="home_summary_notice" className="capa-home-summary">
           <SummaryNote

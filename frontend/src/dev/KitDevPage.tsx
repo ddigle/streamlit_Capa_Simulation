@@ -13,6 +13,7 @@ import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { Popover } from '../ui/kit/Popover.tsx'
 import { SmallTable } from '../ui/kit/SmallTable.tsx'
+import { EmptyLine } from '../ui/kit/StateLine.tsx'
 import { TableTools } from '../ui/kit/TableTools.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
@@ -335,6 +336,7 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K9" title="빈 칸 · 받는 중 · 못 그림 · 거부 글">
+          <EmptyLine>고른 공정에 값이 없습니다</EmptyLine>
           <div className="kx-states">
             <div className="kx-state" data-kind="empty">
               <Icon name="inbox" />

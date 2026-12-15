@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help, linkHref } from './parts.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 export type Tone = 'accent' | 'increase' | 'muted' | 'text'
 export type ProgressSummary = {
@@ -165,7 +166,7 @@ function ProgressUnitsView(props: { units: ProgressUnits }) {
   if (units.empty) {
     return (
       <div className="shk-units">
-        <div className="shk-empty">{units.empty}</div>
+        <EmptyLine look="board">{units.empty}</EmptyLine>
       </div>
     )
   }

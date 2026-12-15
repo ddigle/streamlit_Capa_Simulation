@@ -383,3 +383,11 @@ describe('갈라 쓰기 금지 그물 — 표', () => {
     expect(touching).toEqual([])
   })
 })
+
+// ---------------------------------------------------------------- 상태(K9)
+describe('갈라 쓰기 금지 그물 — 상태', () => {
+  it('빈 결과 한 줄은 공용 상태 줄(EmptyLine)로만 그린다 — 화면이 그 클래스를 손으로 달지 않는다', () => {
+    const hand = files(/\.tsx$/).filter((name) => !name.startsWith('ui/kit/') && /["'`\s](?:capa-empty-line|shk-empty)\b/.test(code(name)))
+    expect(hand).toEqual([])
+  })
+})
