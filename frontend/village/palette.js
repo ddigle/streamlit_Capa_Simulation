@@ -387,3 +387,29 @@ export function withAlpha(hex, a) {
   const k = Math.round(Math.min(1, Math.max(0, a)) * 1000) / 1000;
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + k + ')';
 }
+
+// 차림(lx)의 색 — 더 고르는 머리 색 · 신발(밑색 · 빛)은 표(rules/look.js 의 WEAR)와 같은 줄 차례이고 줄 0 은 다섯 자리 모습 그대로라 비워 둔다. 그 밖은 모자 · 소품의 재료로 RAMP 처럼 0 이 가장 어둡다.
+export const LOOK_X = Object.freeze({
+  hair: Object.freeze([null, PAL.blue17, PAL.pink05, PAL.blue15, PAL.blue16]),
+  shoes: Object.freeze([null, [PAL.red05, PAL.red12], [PAL.cream01, PAL.white], [RAMP.iron[0], PAL.blue17], [PAL.yellow02, PAL.yellow08]].map(Object.freeze)),
+  bow: Object.freeze([PAL.red01, PAL.pink01, PAL.pink02, PAL.pink07, PAL.pink09]),
+  straw: Object.freeze([PAL.brown32, PAL.tan08, PAL.tan11, PAL.yellow09, PAL.cream10]),
+  frame: Object.freeze([PAL.brown06, PAL.brown32]),
+});
+
+// 동물 털 — 탈과 동물이 함께 쓰는 재료로 RAMP 처럼 다섯 단, 0 이 가장 어둡다.
+export const FUR = Object.freeze({
+  cream: ['#a3835a', '#cfb487', '#ecd9b4', '#f9edd3', '#fffaf0'],
+  ochre: ['#85501f', '#b67838', '#d9a05b', '#edc287', '#fbe2b8'],
+  brown: ['#572e16', '#824c27', '#a9693a', '#c98c58', '#e8b88c'],
+  ash: ['#555a66', '#787e8a', '#9aa0a9', '#bdc3ca', '#e2e6ea'],
+  coal: ['#1a181f', '#29272f', '#3a3841', '#565460', '#7d7b88'],
+  snow: ['#a59d92', '#d2cbbf', '#ebe5da', '#f8f4ec', PAL.white],
+  orange: ['#8a4513', '#bd6724', '#e28b3d', '#f5b16a', '#ffd9a8'],
+  chick: ['#b07a12', '#dfa621', '#f9cd45', PAL.yellow08, '#fff4bb'],
+  beak: ['#8f5210', '#c97a18', '#f2a32c', '#ffc95a', PAL.nameTag],
+  rosy: ['#a8566a', '#d07f90', '#eda6b0', '#f9c8cd', '#ffe6e6'],
+  wool: ['#a8997f', '#d6c8ac', '#eee3cd', '#faf4e6', PAL.white],
+  skin: ['#8a5a44', '#c08a6c', '#e3b094', '#f4ccb2', '#ffe6d6'],
+});
+for (const steps of Object.values(FUR)) Object.freeze(steps);
