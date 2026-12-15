@@ -575,7 +575,9 @@ def test_the_shown_rows_csv_guards_formula_text_like_the_all_columns_csv() -> No
     shown, negative = _run(
         {"csvs": [{"columns": columns, "rows": rows}, {"columns": columns, "rows": numbers}]}
     )["csvs"]
-    assert shown == floor_csv(frame, building="C1", floor="1F")["text"]
+    # 파이썬 쪽 줄끝은 서버 운영체제를 따른다(Windows 는 CRLF) — 줄끝만 맞춰 견준다.
+    whole = floor_csv(frame, building="C1", floor="1F")["text"].replace("\r\n", "\n")
+    assert shown == whole
     assert shown.splitlines()[1] == '\'=1+1,"\'=HYPERLINK(""u"")"'
     assert negative.splitlines() == ["설비명,'-비고", "-1.5,-5"]
 
