@@ -306,12 +306,17 @@ def _keep_unpublished_copy(
     """미게시 세대가 있으면 버킷 사본(`generations/unpublished/`)이 있는지 보고 없으면 올린다.
 
     예외를 내지 않는다 — 로컬 미게시가 정본이고 사본은 덤이다. 확인이 애매하면(없는 객체에 403 을
-    주는 저장소 등) 같은 바이트를 다시 올린다. 펜스는 미게시로 옮기지 않으므로 사본도 없다.
+    주는 저장소 등) 같은 바이트를 다시 올린다. 펜스는 미게시로 옮기지 않으므로 사본도 없다. 미게시
+    칸의 포인터 본문을 읽지 못하면(다른 스키마) 키 없이 「그 밖의 실패」 다 — 시작 받기가 그것을
+    「스냅샷이 깨짐」 으로 바꾸지 않게.
     """
     parked = state.unpublished
     if parked is None:
         return None
-    key = manifest.unpublished_copy_key(parked.pointer_json)
+    try:
+        key = manifest.unpublished_copy_key(parked.pointer_json)
+    except ValueError:
+        return ParkedCopy(key="", stored=False, failure=FAILURE_OTHER)
     try:
         if client.head(key) is not None:
             return ParkedCopy(key=key, stored=True)

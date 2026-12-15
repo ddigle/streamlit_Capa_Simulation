@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -221,6 +222,32 @@ def test_a_failed_copy_at_boot_does_not_change_the_boot_outcome(
     assert outcome.kind == manifest.FAILURE_DIVERGED
     assert _state(rig).unpublished is not None
     assert rig.store.keys(PREFIX) == []
+
+
+def test_an_unreadable_parked_pointer_neither_raises_nor_changes_the_boot_outcome(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    """미게시 칸의 포인터 본문이 이 코드가 못 읽는 꼴이어도 회차 · 시작 받기 결과는 그대로다."""
+    _park_on_a_moved_head(rig)
+    state = _state(rig)
+    assert state.unpublished is not None
+    odd = json.loads(state.unpublished.pointer_json)
+    odd["schema"] = 99
+    sync_state.write_generation(
+        rig.paths.generation,
+        replace(
+            state,
+            unpublished=replace(state.unpublished, pointer_json=json.dumps(odd)),
+        ),
+    )
+
+    recheck = _publish(rig)
+
+    assert recheck.decision is PushDecision.BLOCKED_UNPUBLISHED
+    assert recheck.unpublished_copy == engine.ParkedCopy(
+        key="", stored=False, failure=manifest.FAILURE_OTHER
+    )
+    assert engine.boot_pull(rig.client, rig.paths).kind == manifest.FAILURE_DIVERGED
 
 
 def test_the_copy_is_invisible_to_the_head_and_survives_the_daily_prune(
