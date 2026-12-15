@@ -5,8 +5,9 @@
 
 - **모양**: 오른쪽(방향 3)의 불투명한 점은 왼쪽(방향 2)을 좌우로 뒤집은 것과 같다 — 발 자리 ·
   누르기 상자 · 얹을 자리가 그대로다.
-- **빛**: 곁의 가로등 · 나무처럼 왼쪽 위가 밝다. 왼쪽을 보든 오른쪽을 보든 몸통과 바지는 왼쪽 끝이
-  오른쪽 끝보다 밝고, 머리의 가장 밝은 점은 머리 가운데보다 왼쪽에 있다.
+- **빛**: 곁의 가로등 · 나무처럼 왼쪽 위가 밝다. 왼쪽을 보든 오른쪽을 보든 몸통과 선 바지는 왼쪽
+  끝이 오른쪽 끝보다 밝고, 앉은 허벅지의 밝은 줄은 허벅지 가운데보다, 머리의 가장 밝은 점은 머리
+  가운데보다 왼쪽에 있다.
 - **굽기 몫**: 한 프레임에 새로 굽는 것은 방향과 상관없이 여섯 장이다.
 """
 
@@ -23,6 +24,9 @@ from test_village_scene_table import CANVAS_JS
 GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
 # 머리 모양 넷을 피부 · 머리 색 · 윗옷 · 바지를 바꿔 가며
 LOOKS = ["00000", "11131", "22342", "33453", "01564", "12270", "23061", "30013"]
+# 앉은 허벅지의 밝은 줄이 가운데에서 치우친 만큼(왼쪽이 음수)의 위 끝 — 자세(1 바닥 · 2 자리)마다.
+# 바닥 앉음은 몸에 덮이지 않은 윗면 석 점이 모두 밝아 치우침이 없다
+THIGH = {1: 0, 2: -1}
 
 _RUNNER = (
     CANVAS_JS
@@ -31,7 +35,8 @@ const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 async function main() {
   const load = (name) => import(input.game + name);
   const { PAL } = await load('palette.js'), { ART } = await load('state.js');
-  const { FIT, SIT } = await load('rules/look.js'), People = await load('art/people.js');
+  const { FIT, PANTS } = await load('rules/look.js'), { shade } = await load('base.js');
+  const People = await load('art/people.js');
   const ink = rgbaOf(PAL.outline).slice(0, 3).join();
   const px = (s, x, y) => {
     const d = s.getContext('2d').d, i = (y * s.width + x) * 4;
@@ -50,6 +55,18 @@ async function main() {
       if (row.length) sum += row[0] - row.at(-1);
     }
     return Math.round(sum);
+  };
+  // 앉은 허벅지 — 바지의 밝은 색 점이 바지 점들의 가운데에서 왼쪽(음수)으로 얼마나 치우쳤나
+  const thigh = (s, lk, y) => {
+    const hue = PANTS[+lk[4]], same = (c, p) => rgbaOf(c).slice(0, 3).join() === p.join();
+    const all = [], lit = [];
+    for (let x = 0; x < s.width; x++) {
+      const p = px(s, x, y); if (!p) continue;
+      if (same(shade(hue, 0.24), p)) lit.push(x);
+      if (same(shade(hue, 0.24), p) || same(hue, p)) all.push(x);
+    }
+    const mid = (row) => (row[0] + row.at(-1)) / 2;
+    return lit.length ? mid(lit) - mid(all) : null;
   };
   const cases = [];
   for (const lk of input.looks) for (const po of [0, 1, 2]) {
@@ -72,6 +89,7 @@ async function main() {
         row['d' + dir] = {
           body: lean(s, body.x, body.x + body.w, body.y + 2, body.y + body.h),
           legs: po ? null : lean(s, 0, s.width, 27, 32),
+          thigh: po ? thigh(s, lk, po === 2 ? 29 : 32) : null,
           shine: at - (head.x + (head.w - 1) / 2),
         };
       }
@@ -106,13 +124,18 @@ def test_facing_right_keeps_the_mirrored_shape(ran: dict[str, Any]) -> None:
     assert [c for c in ran["cases"] if c["shape"]] == []
 
 
-@pytest.mark.parametrize("side", ["d2", "d3"])
-def test_light_comes_from_the_left_whichever_way_one_faces(ran: dict[str, Any], side: str) -> None:
+def test_light_comes_from_the_left_whichever_way_one_faces(ran: dict[str, Any]) -> None:
+    """두 쪽 모두 왼쪽이 밝고, 몸통 · 선 바지는 밝은 만큼까지 같다."""
     for case in (c for c in ran["cases"] if c["fr"] == 0):
-        got, who = case[side], (case["lk"], case["po"])
-        assert got["body"] > 0, who
-        assert got["legs"] is None or got["legs"] > 0, who
-        assert got["shine"] < 0, who
+        who, left, right = (case["lk"], case["po"]), case["d2"], case["d3"]
+        assert right["body"] == left["body"] > 0, who
+        assert right["legs"] == left["legs"], who
+        for got in (left, right):
+            assert got["shine"] < 0, who
+            if case["po"]:
+                assert got["thigh"] is not None and got["thigh"] <= THIGH[case["po"]], who
+            else:
+                assert got["legs"] > 0, who
 
 
 def test_a_frame_bakes_six_whichever_way_they_face(ran: dict[str, Any]) -> None:

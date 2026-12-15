@@ -21,7 +21,7 @@ export const lookShirt = (lk) => SHIRT[+lk[3]] || SHIRT[0];
 export const PERSON = Object.freeze({ w: 24, h: 36, ox: 12, oy: 34 });
 // 앉은 자세 — 번호는 presence po 와 같다(1 바닥 · 2 자리, 서 있으면 0). 같은 칸 · 같은 발 점에 그리고, 머리는 선 그림보다 drop 만큼 낮다
 // (이름표 · 말풍선 · 감정 · 누르기 상자도 같이 내린다). hip 은 자리 앉음 그림의 엉덩이(허벅지 윗줄)가 발 점보다 위인 만큼이다.
-// dirs 는 그림이 있는 방향 — 자리 앉음에는 뒤 그림이 없다(위를 보는 자리는 두지 않는다). 오른쪽(3)은 왼쪽을 뒤집는다
+// dirs 는 그림이 있는 방향 — 자리 앉음에는 뒤 그림이 없다(위를 보는 자리는 두지 않는다). 오른쪽(3)의 모양은 왼쪽을 뒤집은 것이다
 export const SIT = Object.freeze({
   1: Object.freeze({ drop: 8, dirs: Object.freeze([0, 1, 2, 3]) }),
   2: Object.freeze({ drop: 5, hip: 5, dirs: Object.freeze([0, 2, 3]) }),
