@@ -493,6 +493,8 @@ def test_only_months_moved_further_from_100_paint_a_light_piece_without_a_ring()
     assert piece["marker"]["color"] == [short, inc, inc, surplus, short, surplus, dec]
     assert piece["marker"]["line"] == {"width": 0}
     assert piece["customdata"] == trace["customdata"]
+    # 옅은 면 달 → 옅은 면의 0 선 쪽 끝(보정 전 차) — 막대 글을 옮길지 보는 재료.
+    assert home_touch._gap_lit([piece]) == pytest.approx({0: -2.0, 3: 4.0, 4: 0.0, 5: 0.0})
     # 더 멀어진 달이 없으면 칠은 바이트까지 그대로다.
     calm = {
         **rates,
@@ -544,6 +546,109 @@ def test_the_served_gap_figure_paints_only_the_month_moved_further_from_100(
     assert new["marker"]["line"] == old["marker"]["line"] == {"width": 0}
     assert new["customdata"] == old["customdata"] and new["x"] == old["x"]
     assert (new["base"][0], new["y"][0]) == pytest.approx(place)
+
+
+def _label_spec(values: list[float]) -> dict[str, Any]:
+    """막대 글 옮김 단위 시험 그림 — 높이 300px · 축 ±30(1 = 5px · 0 선 150px), 한 줄 글."""
+    return {
+        "data": [
+            {
+                "type": "bar",
+                "name": home_touch.LOB_BAR_NAME,
+                "x": list(range(len(values))),
+                "y": values,
+                "base": 0,
+                "width": 0.7,
+                "text": ["<span style='font-size:22px'><b>1%</b></span>"] * len(values),
+                "textposition": "auto",
+                "insidetextanchor": "start",
+            }
+        ],
+        "layout": {
+            "height": 300,
+            "width": 500,
+            "margin": {"l": 0, "r": 0, "t": 0, "b": 0},
+            "xaxis": {"range": [-0.5, len(values) - 0.5], "domain": [0, 1]},
+            "yaxis": {"range": [-30, 30], "domain": [0, 1]},
+        },
+    }
+
+
+def test_a_label_the_light_piece_would_cover_moves_past_the_bar_end_when_there_is_room() -> None:
+    """옅은 면 달의 막대 글이 0 선 쪽 끝(막대 안 자리)에서 옅은 면에 닿으면(0 선 → 옅은 면 끝 <
+    틈 + 글 어림) 막대 끝 밖으로 — 막대 끝에서 LOB 칸 끝까지 틈 + 글 어림이 남을 때만. 옅은 면이
+    글에서 먼 달 · 자리가 모자란 달(축 끝 가까이) · 옅은 면이 없는 달은 그대로(`auto`), 옮긴 글은
+    막대가 길어도 막대 끝 밖 글 자리(판정 끔 막)를 받는다."""
+    reach = home_touch.LOB_GAP_TEXT_PAD_PX + home_touch.gap_text_px("<b>1%</b>")
+    assert 25 < reach < 50  # 1 = 5px — 아래 값은 이 어림을 사이에 둔다.
+    spec = _label_spec([20.0, 20.0, -20.0, 26.0, 20.0])
+    lit = {
+        0: 4.0,  # 104% → 120% — 옅은 면 끝 20px(< 어림), 밖 자리 50px
+        1: 12.0,  # 112% → 120% — 옅은 면 끝 60px, 글이 막대 안 판정 색 위
+        2: -2.0,  # 98% → 80% — 모자람 쪽, 밖 자리 50px(아래)
+        3: 0.0,  # 100% → 126% — 밖 자리 20px(< 어림) — 칸 끝에서 잘리므로 그대로
+    }
+    moved = home_touch._gap_text_out(spec, lit)
+    [bar] = moved["data"]
+    assert bar["textposition"] == ["outside", "auto", "outside", "auto", "auto"]
+    assert {key: value for key, value in bar.items() if key != "textposition"} == {
+        key: value for key, value in spec["data"][0].items() if key != "textposition"
+    }
+    boxes = {row[0]: row[1:] for row in home_touch.gap_text_boxes(moved)}
+    assert set(boxes) == {0, 2}
+    assert boxes[0][1] + boxes[0][3] == pytest.approx(150 - 20 * 5)  # 막대 끝(위)에 붙음
+    assert boxes[2][1] == pytest.approx(150 + 20 * 5)  # 막대 끝(아래)에 붙음
+    assert boxes[0][3] == boxes[2][3] == pytest.approx(reach)
+    assert home_touch.gap_text_boxes(spec) == []
+    # 옮길 글이 없으면 그림은 그대로(스칼라 `auto`).
+    assert home_touch._gap_text_out(spec, {1: 12.0, 3: 0.0}) is spec
+    assert home_touch._gap_text_out(spec, {}) is spec
+
+
+def test_the_served_gap_figure_moves_the_covered_label_of_a_light_month(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """응답 길 — 첫 보정 달 보정 전 확보율만 99% 로 바꾼(시험 손질 — 보정 뒤는 그대로라 더
+    모자라진 달) 판에서, 축 여유를 크게 올려 밖 자리를 두면 그 달 막대 글만 막대 끝 밖이고 판정
+    끔 막 글 자리가 막대 끝에서 바깥으로 뻗는다. 옮긴 글은 모두 옅은 면 달이다."""
+    query = _gap_query(seeded, "execution")
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    plain = home_specs(seeded.scene.app, query)["lob.months"]
+    [piece] = (plain["data"][i] for i in _roles(plain)["lob_delta"])
+    labels = list(ctx.done.month_labels)
+    target = labels[round(piece["x"][0])]
+    rate = ctx.frames.lob().bottleneck_capacity.set_index("년월").loc[target, "확보율"]
+    assert rate < 0.99  # 장면은 첫 계산 달 B/N 을 80% 로 내림.
+    real = home_touch._lob_rates
+
+    def rates(context: TouchContext) -> dict[str, tuple[float | None, float | None]]:
+        return {**real(context), target: (float(rate), 0.99)}
+
+    monkeypatch.setattr(home_touch, "_lob_rates", rates)
+    monkeypatch.setattr(home_touch, "LOB_GAP_HEADROOM", 3.0)
+    blocks = home_blocks(seeded.scene.app, query)
+    spec = blocks["home/lob.months"]
+    roles = _roles(spec)
+    [lit_piece] = (spec["data"][i] for i in roles["lob_delta"])
+    lit = home_touch._gap_lit([lit_piece])
+    assert lit[round(piece["x"][0])] == pytest.approx(-1.0)
+    outside_months = set()
+    for index in roles["lob_bar"]:
+        trace = spec["data"][index]
+        positions = trace["textposition"]
+        if isinstance(positions, str):
+            assert positions == "auto"
+            continue
+        assert set(positions) <= {"auto", "outside"}
+        outside_months |= {
+            round(place)
+            for place, position in zip(trace["x"], positions, strict=True)
+            if position == "outside"
+        }
+    assert round(piece["x"][0]) in outside_months
+    assert outside_months <= set(lit)
+    texts = {row[0] for row in blocks["home/lob_chart"]["texts"]}
+    assert outside_months <= texts
 
 
 @pytest.mark.parametrize("shape", GAP_SHAPES)
@@ -1052,16 +1157,24 @@ def test_gap_hit_points_carry_the_bar_link_and_balloon_on_the_zero_line(seeded: 
     )
 
 
-def _gap_bar_points(spec: Mapping[str, Any]) -> list[tuple[int, float, str]]:
-    """과부족 막대 점마다 (달 칸 번호, 값(%), 막대 글) — 글이 있고 값이 0 이 아닌 점만."""
+def _gap_bar_points(spec: Mapping[str, Any]) -> list[tuple[int, float, str, str]]:
+    """과부족 막대 점마다 (달 칸 번호, 값(%), 막대 글, 글 자리 `textposition`) — 글이 있고 값이 0
+    이 아닌 점만."""
     points = []
     for index in _roles(spec)["lob_bar"]:
         trace = spec["data"][index]
-        for place, value, text in zip(
-            plain_values(trace["x"]), plain_values(trace["y"]), trace["text"], strict=True
+        positions = trace.get("textposition", "auto")
+        if isinstance(positions, str):
+            positions = [positions] * len(trace["x"])
+        for place, value, text, position in zip(
+            plain_values(trace["x"]),
+            plain_values(trace["y"]),
+            trace["text"],
+            positions,
+            strict=True,
         ):
             if value and text:
-                points.append((round(place), float(value), str(text)))
+                points.append((round(place), float(value), str(text), str(position)))
     return points
 
 
@@ -1071,9 +1184,10 @@ def test_gap_text_boxes_reach_past_short_bar_ends_inside_the_lob_cell(
     seeded: Seeded, shape: str, headroom: float | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """판정 끔 막이 막대 끝 밖 글까지 덮게 — `home/lob_chart.texts` 는 막대 안 높이가 글 어림보다
-    낮은 막대마다 그 달 칸(marks LOB 줄)과 같은 폭으로 막대 끝(넘침 위 · 모자람 아래)에서 틈 + 글
-    어림만큼 뻗고, LOB 칸(축 domain) 안이다. 긴 막대(글이 막대 안)는 글 자리가 없다. 막(화면)은 칸
-    상자에 이 자리를 합친다 — 합친 상자가 막대 끝 밖 글 자리를 품는다.
+    낮은 막대(와 글을 막대 끝 밖에 세운 옅은 면 달 막대)마다 그 달 칸(marks LOB 줄)과 같은 폭으로
+    막대 끝(넘침 위 · 모자람 아래)에서 틈 + 글 어림만큼 뻗고, LOB 칸(축 domain) 안이다. 긴 막대(글이
+    막대 안)는 글 자리가 없다. 막(화면)은 칸 상자에 이 자리를 합친다 — 합친 상자가 막대 끝 밖 글
+    자리를 품는다.
 
     시험 장면의 확보율은 100% 와 멀어 막대가 대개 길다 — 축 여유를 크게 올린(시험 손질) 판에서는
     모든 막대가 짧아져 넘침 · 모자람 양쪽 글 자리를 다 본다."""
@@ -1094,10 +1208,10 @@ def test_gap_text_boxes_reach_past_short_bar_ends_inside_the_lob_cell(
     cells = {row[0]: row[4:8] for row in blocks["home/marks"]["lob"]}
     pad = home_touch.LOB_GAP_TEXT_PAD_PX
     short = 0
-    for m, value, text in _gap_bar_points(spec):
+    for m, value, text, position in _gap_bar_points(spec):
         end = plot.y(max(-span, min(span, value)), axis)
         need = home_touch.gap_text_px(text)
-        if abs(end - zero) - 2 * pad >= need:
+        if abs(end - zero) - 2 * pad >= need and position != "outside":
             assert m not in texts, (m, value)
             continue
         short += 1
@@ -1121,7 +1235,7 @@ def test_gap_text_boxes_reach_past_short_bar_ends_inside_the_lob_cell(
         # 축 여유를 올린 판은 모든 막대가 짧아 모두 글 자리가 있다 — 보정 켬 장면은 첫 계산 달
         # B/N 을 80% 로 내려 모자람(아래) 글 자리도 본다.
         assert short == len(points) >= 1
-        signs = {value > 0 for _, value, _ in points}
+        signs = {value > 0 for _, value, _, _ in points}
         assert True in signs and (False in signs or shape != "execution")
 
 

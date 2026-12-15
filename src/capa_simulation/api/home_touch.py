@@ -31,7 +31,7 @@ import html
 import math
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from functools import partial
@@ -1527,7 +1527,7 @@ def _gap_bar(trace: Mapping[str, Any]) -> Spec:
     """B/N 값 막대 → 과부족 막대(값 = (확보율 − 1) × 100, 0 에서). 확보율은 customdata 둘째
     칸(그림 함수 차례 — 년월 · 확보율 · 공정 · 이동 정보 일곱). 풍선의 Capa 는 걷은 막대 높이
     그대로 글로 — y 가 차(%)가 되므로 `hovertemplate` 의 Capa 자리만 `hovertext` 로 바꾼다. 막대
-    글은 막대 안에 들지 않으면 막대 끝 밖으로(`auto`)."""
+    글은 막대 안에 들지 않으면 막대 끝 밖으로(`auto` — 옅은 면에 덮일 글은 `_gap_text_out`)."""
     customs = list(trace.get("customdata") or [])
     capas = home_marks._values(trace.get("y"))
     gaps = [_gap(row[1]) if isinstance(row, (list, tuple)) else None for row in customs]
@@ -1558,6 +1558,40 @@ def _month_rate(
     return rates.get(labels[round(at)], (None, None))
 
 
+def _gap_light(now: float, before: float) -> str | None:
+    """보정 뒤 · 전 차(%) → 100% 에서 같은 쪽으로 더 멀어진 달의 옅은 면 색(아니면 None) — 더
+    모자라진 달(보정 뒤 < 보정 전 ≤ 100%)은 `GAP_AREA_SHORTFALL`, 넘침이 더 커진 달(100% ≤ 보정
+    전 < 보정 뒤)은 `GAP_AREA_SURPLUS`."""
+    from capa_simulation.design import tokens
+
+    if now < before <= 0:
+        return tokens.GAP_AREA_SHORTFALL
+    if now > before >= 0:
+        return tokens.GAP_AREA_SURPLUS
+    return None
+
+
+def _gap_lit(pieces: Sequence[Mapping[str, Any]]) -> dict[int, float]:
+    """옅은 면으로 칠한 조각(`_gap_pieces` 결과) → 달 칸 번호 → 옅은 면의 0 선 쪽 끝(보정 전
+    차 — %). 옅은 면이 아닌 조각의 달은 싣지 않는다."""
+    from capa_simulation.design import tokens
+
+    lights = {tokens.GAP_AREA_SHORTFALL, tokens.GAP_AREA_SURPLUS}
+    lit: dict[int, float] = {}
+    for piece in pieces:
+        colors = (piece.get("marker") or {}).get("color")
+        if not isinstance(colors, (list, tuple)):
+            continue
+        places = home_marks._values(piece.get("x"))
+        bottoms = home_marks._values(piece.get("base"))
+        heights = home_marks._values(piece.get("y"))
+        for place, bottom, height, color in zip(places, bottoms, heights, colors, strict=False):
+            at, low, size = map(home_marks._number, (place, bottom, height))
+            if color in lights and at is not None and low is not None and size is not None:
+                lit[round(at)] = min(low, low + size, key=abs)
+    return lit
+
+
 def _gap_pieces(
     trace: Mapping[str, Any],
     labels: Sequence[str],
@@ -1576,8 +1610,6 @@ def _gap_pieces(
     줄어든 · 늘어난 증감 색을 옅게 한 토큰)으로 칠하고 테는 두지 않아(조각 테 굵기 0 그대로), 밑의
     판정 색 막대가 보정 뒤 과부족 전체 길이로 비치고 막대 테(늘어난 달은 결과 테)가 조각 밑으로
     보인다. 그 밖의 달(넘나듦 · 100% 쪽으로 돌아옴)과 그런 달이 없는 그림은 칠이 그대로다."""
-    from capa_simulation.design import tokens
-
     bottoms: list[float] = []
     heights: list[float] = []
     lights: list[str | None] = []
@@ -1592,12 +1624,7 @@ def _gap_pieces(
         low, high = sorted((0.0, before) if now * before < 0 else (now, before))
         bottoms.append(low)
         heights.append(high - low)
-        if now < before <= 0:
-            lights.append(tokens.GAP_AREA_SHORTFALL)
-        elif now > before >= 0:
-            lights.append(tokens.GAP_AREA_SURPLUS)
-        else:
-            lights.append(None)
+        lights.append(_gap_light(now, before))
     out = {**trace, "base": bottoms, "y": heights}
     marker = trace.get("marker") or {}
     colors = marker.get("color")
@@ -1661,7 +1688,8 @@ def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
     이름 그대로라 겹층 재료 `marks` 가 이 막대에서 칸 자리 · 이동 정보를 읽는다).
 
     확보율 보정을 켰으면 보정 전 → 후 조각을 지금 LOB 와 같은 증감 색 · 같은 꼴로 둔다 — 100%
-    에서 같은 쪽으로 더 멀어진 달만 테 없는 옅은 면으로 막대 위에 겹친다(`_gap_pieces`). 달마다
+    에서 같은 쪽으로 더 멀어진 달만 테 없는 옅은 면으로 막대 위에 겹친다(`_gap_pieces`) — 그
+    면에 덮일 막대 안 글은 막대 끝 밖으로 옮긴다(`_gap_text_out`). 달마다
     0 선 위에 보이지 않는 누름 점(같은 이동 정보 · 풍선)을 둔다(100% 에 가까운 달). y 축
     범위는 ±`lob_gap_span`, 달 칸 구간마다 0 선(흐린 글자색 1.5px)을 긋고 그 높이(그림 위 끝
     px)를 `ctx.notes["lob.zero_px"]` 에 남긴다. 범위 밖 막대는 LOB 칸 끝에서 잘린다(잘린 막대는
@@ -1677,10 +1705,11 @@ def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
     rates = _lob_rates(ctx)
     labels = [str(label) for label in ctx.done.month_labels]
     bars = [_gap_bar(data[index]) for index in found["lob_bar"]]
+    pieces = [_gap_pieces(data[index], labels, rates) for index in found["lob_delta"]]
     hits = _gap_hits(bars)
     drawn = [
         *bars,
-        *(_gap_pieces(data[index], labels, rates) for index in found["lob_delta"]),
+        *pieces,
         *(_gap_ring(data[index], labels, rates) for index in found["lob_ring"]),
         *([] if hits is None else [hits]),
     ]
@@ -1716,6 +1745,7 @@ def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
             "shapes": [*(layout.get("shapes") or []), *zero],
         },
     }
+    out = _gap_text_out(out, _gap_lit(pieces))
     px = _axis_px(out, "y", 0.0)
     if px is not None:
         ctx.notes["lob.zero_px"] = px
@@ -1748,8 +1778,9 @@ def lob_gap_label(spec: Spec, ctx: TouchContext) -> Spec:
 # 막대 글이 막대 안(위아래 틈 3px 을 뺀 높이)에 들지 않으면 막대 끝에서 3px 띄운 밖에 세운다 — 안 ·
 # 밖은 그리는 쪽 글꼴 상자로 정해져 서버가 알 수 없다. 그래서 글 높이를 넉넉히 어림해(글꼴 위
 # 0.95em · 아래 0.30em, `<br>` 줄 간격 1.3em — 샘플 관측: Linux Chrome 한 줄 25px · 두 줄 31.6px)
-# 막대 안 높이가 그 어림보다 낮은 막대에만 막대 끝 밖 글 자리를 준다. 글이 실제로는 안에 섰으면 그
-# 자리는 빈 그림 바탕이고, 막 색이 그림 바탕색이라 보이지 않는다.
+# 막대 안 높이가 그 어림보다 낮은 막대와 글을 막대 끝 밖에 세운 막대(`_gap_text_out`)에만 막대 끝
+# 밖 글 자리를 준다. 글이 실제로는 안에 섰으면 그 자리는 빈 그림 바탕이고, 막 색이 그림 바탕색이라
+# 보이지 않는다.
 LOB_GAP_TEXT_PAD_PX: Final = 3
 LOB_GAP_TEXT_ASCENT_EM: Final = 0.95
 LOB_GAP_TEXT_DESCENT_EM: Final = 0.30
@@ -1772,11 +1803,85 @@ def gap_text_px(text: str) -> float:
     )
 
 
+def _gap_bar_texts(
+    spec: Mapping[str, Any], plot: home_marks._Plot, y_axis: home_marks.Axis
+) -> Iterator[tuple[int, int, float, float, str, float, float]]:
+    """과부족 막대(`lob_bar`) 점마다 (trace 번호, 점 번호, 달 칸 자리, 값, 막대 글, 막대 시작 px,
+    막대 끝 px — 축 범위로 자름, 그림 왼쪽 위 기준). 글이 없거나 값이 0 인 점(글을 그리지 않음)은
+    건너뛴다."""
+    data = list(spec.get("data") or [])
+    for index in roles("lob.months", spec)["lob_bar"]:
+        trace = data[index]
+        places = home_marks._values(trace.get("x"))
+        values = home_marks._values(trace.get("y"))
+        count = min(len(places), len(values))
+        texts = home_marks._per_point(trace.get("text"), count, "")
+        bases = home_marks._per_point(trace.get("base"), count, 0.0)
+        for point in range(count):
+            place, value = home_marks._number(places[point]), home_marks._number(values[point])
+            base = home_marks._number(bases[point]) or 0.0
+            text = "" if texts[point] is None else str(texts[point])
+            if place is None or value is None or not value or not text:
+                continue
+            start = plot.y(home_marks._clip(base, y_axis), y_axis)
+            end = plot.y(home_marks._clip(base + value, y_axis), y_axis)
+            yield index, point, place, value, text, start, end
+
+
+def _text_position(trace: Mapping[str, Any], point: int) -> Any:
+    """막대 점 하나의 글 자리(`textposition` — 스칼라면 점마다 같은 값)."""
+    position = trace.get("textposition")
+    if isinstance(position, (list, tuple)):
+        return position[point] if point < len(position) else None
+    return position
+
+
+def _gap_text_out(spec: Spec, lit: Mapping[int, float]) -> Spec:
+    """옅은 면에 덮일 막대 글 → 막대 끝 밖(그 점만 `textposition` 「outside」).
+
+    막대 글은 막대 안이면 0 선 쪽 끝(`insidetextanchor` start)에 선다 — 0 선에서 옅은 면의 0 선 쪽
+    끝(보정 전 차)까지가 틈 + 글 어림(`gap_text_px`)보다 짧으면 옅은 면이 글 위에 겹친다(판정 색 +
+    옅은 면 위 글은 어둠 테마에서 4.5:1 에 못 미침 — 글을 면 위로 올려도 그렇다). 옅은 면을 칠한
+    달(`lit` — `_gap_lit`)의 그런 글만, 막대 끝에서 LOB 칸 끝까지 틈 + 글 어림이 남으면 막대 끝
+    밖(그림 바탕 위 — 막대 안에 들지 않는 짧은 막대 글과 같은 자리)으로 옮긴다. 글이 막대 안에
+    설지는 그리는 쪽 글꼴 상자로 정해지고 어림은 넉넉하므로 안 · 밖을 가리지 않는다(이미 밖에 설
+    글은 자리가 같다). 남지 않으면(축 끝 가까운 막대 — 밖 글이 칸 끝에서 잘림) 그대로 둔다. 옮길
+    글이 없으면 그림은 그대로(스칼라 `auto`)."""
+    plot = home_marks._Plot.of(spec)
+    y_axis = None if plot is None else plot.axis("y")
+    if not lit or plot is None or y_axis is None:
+        return spec
+    low, high = sorted(y_axis[:2])
+    top, bottom = plot.y(high, y_axis), plot.y(low, y_axis)
+    data = list(spec.get("data") or [])
+    moved: dict[int, list[Any]] = {}
+    for index, point, place, value, text, start, end in _gap_bar_texts(spec, plot, y_axis):
+        edge = lit.get(round(place))
+        if edge is None:
+            continue
+        reach = LOB_GAP_TEXT_PAD_PX + gap_text_px(text)
+        covered = abs(plot.y(home_marks._clip(edge, y_axis), y_axis) - start) < reach
+        room = end - top if value > 0 else bottom - end
+        if covered and room >= reach:
+            trace = data[index]
+            count = len(home_marks._values(trace.get("x")))
+            positions = moved.setdefault(
+                index, [_text_position(trace, at) or "auto" for at in range(count)]
+            )
+            positions[point] = "outside"
+    if not moved:
+        return spec
+    for index, positions in moved.items():
+        data[index] = {**data[index], "textposition": positions}
+    return {**spec, "data": data}
+
+
 def gap_text_boxes(spec: Mapping[str, Any]) -> list[list[Any]]:
     """과부족 막대마다 막대 끝 밖 글 자리 `[m, x, y, w, h]`(그림 왼쪽 위 기준 px — `home/marks` 와
-    같은 셈). 막대 안 높이(− 위아래 틈)가 글 어림(`gap_text_px`)보다 낮은 막대만 — 막대 끝(값이
-    넘침이면 위 · 모자람이면 아래)에서 틈 + 글 어림만큼, 폭은 막대 폭(밖 글은 막대 폭 안으로 줄여
-    선다), LOB 칸(축 `domain`) 안으로 자른다. 글이 없거나 값이 0 인 막대는 글을 그리지 않는다."""
+    같은 셈). 막대 안 높이(− 위아래 틈)가 글 어림(`gap_text_px`)보다 낮은 막대와 글을 막대 끝
+    밖에 세운 막대(`textposition` 「outside」 — `_gap_text_out`)만 — 막대 끝(값이 넘침이면 위 ·
+    모자람이면 아래)에서 틈 + 글 어림만큼, 폭은 막대 폭(밖 글은 막대 폭 안으로 줄여 선다), LOB
+    칸(축 `domain`) 안으로 자른다. 글이 없거나 값이 0 인 막대는 글을 그리지 않는다."""
     plot = home_marks._Plot.of(spec)
     x_axis = None if plot is None else plot.axis("x")
     y_axis = None if plot is None else plot.axis("y")
@@ -1786,35 +1891,26 @@ def gap_text_boxes(spec: Mapping[str, Any]) -> list[list[Any]]:
     low, high = sorted(y_axis[:2])
     top, bottom = plot.y(high, y_axis), plot.y(low, y_axis)
     boxes: list[list[Any]] = []
-    for index in roles("lob.months", spec)["lob_bar"]:
+    for index, point, place, value, text, start, end in _gap_bar_texts(spec, plot, y_axis):
         trace = data[index]
-        places = home_marks._values(trace.get("x"))
-        values = home_marks._values(trace.get("y"))
-        count = min(len(places), len(values))
-        texts = home_marks._per_point(trace.get("text"), count, "")
-        widths = home_marks._per_point(trace.get("width"), count, 0.8)
-        bases = home_marks._per_point(trace.get("base"), count, 0.0)
-        offsets = home_marks._per_point(trace.get("offset"), count, None)
-        for point in range(count):
-            place, value = home_marks._number(places[point]), home_marks._number(values[point])
-            thick, base = home_marks._number(widths[point]), home_marks._number(bases[point]) or 0.0
-            text = "" if texts[point] is None else str(texts[point])
-            if place is None or value is None or thick is None or not value or not text:
-                continue
-            start = plot.y(home_marks._clip(base, y_axis), y_axis)
-            end = plot.y(home_marks._clip(base + value, y_axis), y_axis)
-            need = gap_text_px(text)
-            if abs(end - start) - 2 * LOB_GAP_TEXT_PAD_PX >= need:
-                continue
-            reach = LOB_GAP_TEXT_PAD_PX + need
-            near, far = (end - reach, end) if value > 0 else (end, end + reach)
-            near, far = max(near, top), min(far, bottom)
-            if far <= near:
-                continue
-            offset = home_marks._number(offsets[point])
-            left = place - thick / 2 if offset is None else place + offset
-            box = (plot.x(left, x_axis), near, plot.x(left + thick, x_axis), far)
-            boxes.append([round(place), *home_marks._place(box)])
+        need = gap_text_px(text)
+        outside = _text_position(trace, point) == "outside"
+        if not outside and abs(end - start) - 2 * LOB_GAP_TEXT_PAD_PX >= need:
+            continue
+        thick = home_marks._number(home_marks._per_point(trace.get("width"), point + 1, 0.8)[point])
+        if thick is None:
+            continue
+        reach = LOB_GAP_TEXT_PAD_PX + need
+        near, far = (end - reach, end) if value > 0 else (end, end + reach)
+        near, far = max(near, top), min(far, bottom)
+        if far <= near:
+            continue
+        offset = home_marks._number(
+            home_marks._per_point(trace.get("offset"), point + 1, None)[point]
+        )
+        left = place - thick / 2 if offset is None else place + offset
+        box = (plot.x(left, x_axis), near, plot.x(left + thick, x_axis), far)
+        boxes.append([round(place), *home_marks._place(box)])
     return boxes
 
 
