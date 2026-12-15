@@ -344,9 +344,9 @@ _DEPRECATED_KEYWORDS: Final[Mapping[str, str]] = {
 # 팝업이 앱 화면을 묶어 누름 · Enter · Esc 가 모두 보이지 않는 팝업에 닿는다(새로고침해도 같다).
 _DIALOG: Final = "streamlit.dialog"
 # 조건 위젯(M22 경고) — 고르기 · 보기 방식 · 기간 칸. 앱은 화면을 옮길 때 그 화면에 그려지지 않은
-# 위젯 값을 버리므로 `persist_state` 가 없으면 다른 화면에 갔다 오면 처음 값이다. 글 · 수 입력 칸과
-# 체크 칸은 입력 초안 · 확인 칸이 흔해 보지 않는다. `persist_state=` 를 적었으면 값이 무엇이든
-# (일부러 뺀 `None` 포함) 넘긴다.
+# 위젯 값을 버리므로 `persist_state` 가 없거나 `"page"`(화면을 옮기면 버림)이면 다른 화면에 갔다
+# 오면 처음 값이다. 글 · 수 입력 칸과 체크 칸은 입력 초안 · 확인 칸이 흔해 보지 않는다.
+# `"session"` 과 일부러 뺀 `None`, 상수가 아닌 값은 넘긴다.
 _CONDITION_WIDGETS: Final = frozenset(
     {
         "selectbox",
@@ -1371,11 +1371,12 @@ def _check_dialog(node: ast.Call, context: _FileContext) -> None:
 
 
 def _check_condition_persist(node: ast.Call, resolved: str | None, context: _FileContext) -> None:
-    """조건 위젯(`st.selectbox` · 열 칸의 `col.radio` 등)에 `persist_state=` 가 없다.
+    """조건 위젯(`st.selectbox` · 열 칸의 `col.radio` 등)에 `persist_state=` 가 없거나 `"page"` 다.
 
-    `st.sidebar.*` 는 M04 오류라 거듭 달지 않는다. `**인자` 로 넘기면 판정할 수 없어 넘긴다. 풀리지
-    않는 속성 호출은 라벨(인자)이 있을 때만 위젯으로 본다 — 인자 없는 `self.toggle()` 같은 메서드는
-    넘긴다.
+    `st.sidebar.selectbox` 꼴은 이름이 달라 M04 만 선다 — `with st.sidebar:` 안의 `st.selectbox` 는
+    M04(with 줄)와 함께 선다(경고라 「통과」 는 그대로). `persist_state=` 가 없고 `**인자` 로 넘기면
+    판정할 수 없어 넘긴다. 풀리지 않는 속성 호출은 라벨(인자)이 있을 때만 위젯으로 본다 — 인자 없는
+    `self.toggle()` 같은 메서드는 넘긴다.
     """
     if resolved is not None:
         widget = resolved[len("streamlit.") :] if resolved.startswith("streamlit.") else None
@@ -1385,7 +1386,19 @@ def _check_condition_persist(node: ast.Call, resolved: str | None, context: _Fil
         widget = None
     if widget not in _CONDITION_WIDGETS:
         return
-    if any(item.arg in (None, "persist_state") for item in node.keywords):
+    persist = next((item.value for item in node.keywords if item.arg == "persist_state"), None)
+    if persist is not None:
+        if isinstance(persist, ast.Constant) and persist.value == "page":
+            context.add(
+                "M22",
+                "warning",
+                persist,
+                f'`{_short(ast.unparse(node.func))}(…, persist_state="page")` — "page" 는 화면을 '
+                "옮기면 값을 버려 다른 화면에 갔다 오면 처음 값입니다. 남길 조건은 "
+                '`persist_state="session"` 을 답니다(입력 초안 · 확인 칸이면 `persist_state=None`)',
+            )
+        return
+    if any(item.arg is None for item in node.keywords):
         return
     context.add(
         "M22",

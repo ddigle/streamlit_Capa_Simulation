@@ -1381,6 +1381,10 @@ CONDITION_HEAD = (
         CONDITION_HEAD + 'st.toggle("0 숨기기", key=ctx.key("hide"))\n',
         CONDITION_HEAD + 'st.date_input("기간", key=ctx.key("period"))\n',
         CONDITION_HEAD + 'st.segmented_control("단위", ["대"], key=ctx.key("u"))\n',
+        CONDITION_HEAD + 'st.radio("보기", ["표"], key=ctx.key("v"), persist_state="page")\n',
+        CONDITION_HEAD
+        + "left, right = st.columns(2)\n"
+        + 'left.pills("x", ["A"], key=ctx.key("x"), persist_state="page", **{})\n',
     ],
 )
 def test_m22_warns_about_a_condition_that_resets_across_screens(tmp_path: Path, body: str) -> None:
@@ -1398,6 +1402,8 @@ def test_m22_warns_about_a_condition_that_resets_across_screens(tmp_path: Path, 
         CONDITION_HEAD
         + 'st.text_input("내용", key=ctx.key("t"))\nst.checkbox("정말", key=ctx.key("c"))\n',
         CONDITION_HEAD + 'st.number_input("수", key=ctx.key("n"))\n',
+        CONDITION_HEAD
+        + 'mode = "session"\nst.radio("보기", ["표"], key=ctx.key("v"), persist_state=mode)\n',
     ],
 )
 def test_m22_passes_a_kept_condition_a_chosen_opt_out_and_inputs(tmp_path: Path, body: str) -> None:
@@ -1431,9 +1437,15 @@ def test_m22_skips_an_argumentless_method_of_the_same_name(tmp_path: Path) -> No
 
 
 def test_m22_leaves_the_sidebar_to_m04_and_does_not_look_at_module_tests(tmp_path: Path) -> None:
+    """`st.sidebar.*` 꼴은 M04 만 서고, `with st.sidebar:` 안의 `st.selectbox` 는 M04 와 함께
+    선다(경고라 「통과」 는 그대로)."""
     sidebar = CONDITION_HEAD + 'st.sidebar.selectbox("지역", ["전체"], key=ctx.key("r"))\n'
+    block = (
+        CONDITION_HEAD + 'with st.sidebar:\n    st.selectbox("지역", ["전체"], key=ctx.key("r"))\n'
+    )
 
     assert _page_rules(tmp_path / "side", sidebar) == {("M04", "error")}
+    assert _page_rules(tmp_path / "block", block) == {("M04", "error"), ("M22", "warning")}
     assert _page_rules(tmp_path / "test", LOOSE_CONDITION, rel="tests/test_demo_x_more.py") == set()
 
 
@@ -1451,6 +1463,23 @@ def test_m22_is_a_warning_that_keeps_the_module_passing(
     assert detail.startswith("  m1 demo_cond 경고 M22 page.py:8 `st.selectbox(…)`")
     assert 'persist_state="session"' in detail and "persist_state=None" in detail
     assert _summary(out).endswith("ng 없음")
+
+
+def test_m22_says_that_page_drops_the_value_on_a_screen_switch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    body = CONDITION_HEAD + 'st.radio(\n    "보기",\n    ["표"],\n    persist_state="page",\n)\n'
+    root = tmp_path / "modules"
+    _module(root, "demo_cond", {"page.py": "# Purpose: 데모 조건 화면.\n\n" + body})
+
+    code, out = _run(["demo_cond", "--root", str(root), "--no-ruff", "--no-tests"], capsys)
+
+    assert code == 0, out
+    detail = next(line for line in out.splitlines() if " M22 " in line)
+    assert detail.startswith(
+        '  m1 demo_cond 경고 M22 page.py:11 `st.radio(…, persist_state="page")`'
+    )
+    assert "옮기면 값을 버려" in detail and 'persist_state="session"' in detail
 
 
 # ------------------------------------------------------------------ M21
