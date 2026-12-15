@@ -281,8 +281,9 @@ export function enter(key, tx, ty, dir, quiet, ent) {
   S.scene = kind === 'v' ? SC.v : kind === 'f' ? SC.f : SC.h; S.owner = owner; S.sceneKey = key; S.lastFarm = S.lastHouse = null; S.ownerGone = 0;
   S.houseSolid = kind === 'h' ? houseSolid(viewedHouse()) : new Set();
   const [fx, fy] = safeSpot(S.scene, tx, ty);
-  Object.assign(S.me, { x: fx * 16 + 8, y: fy * 16 + 11, dir, path: null, pending: null, moving: false });
-  snapCamera(); veil(); UI.where(); UI.deco(); S.peopleDirty = true; netTick();
+  // 장면을 옮기면 일어선다
+  Object.assign(S.me, { x: fx * 16 + 8, y: fy * 16 + 11, dir, path: null, pending: null, moving: false, po: 0, seat: null });
+  snapCamera(); veil(); UI.where(); UI.deco(); UI.sit(); S.peopleDirty = true; netTick();
   if (owner && owner !== S.sid && !quiet) UI.toast(sceneLabelOf(key) + ' 구경 중 — 둘러보기만 할 수 있어요');
   return true;
 }
@@ -328,8 +329,9 @@ export function actDist(a, mx, my) {
   const dy = my < a.y ? a.y - my : my >= a.y + a.h ? my - (a.y + a.h - 1) : 0;
   return Math.max(dx, dy);
 }
+// 앉은 동안은 Space 가 일어서기라 가까운 것 안내를 띄우지 않는다
 export function nearestAct() {
-  if (!S.scene || S.deco.on) return null; const [mx, my] = meTile(); let best = null, bd = 2;
+  if (!S.scene || S.deco.on || S.me.po) return null; const [mx, my] = meTile(); let best = null, bd = 2;
   for (const a of actsHere()) { const d = actDist(a, mx, my); if (d <= 1 && d < bd) { best = a; bd = d; } }
   if (!best) return null;
   return { label: best.label, pt: [(best.x + best.w / 2) * 16, best.y * 16 - (best.kind === 'mail' ? 26 : 6)], act: best };

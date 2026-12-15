@@ -1,15 +1,17 @@
-// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태를 거르고, 내 presence 를 지어 바뀐 칸만 보내고, 말 · 감정을 내며, 이어질 때마다 기능 이름표를 읽어 새 판이면 한 번 알린다.
+// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태(자세 po · se 포함)를 거르고, 내 presence 를 지어 바뀐 칸만 보내고, 말 · 감정을 내며, 이어질 때마다 기능 이름표를 읽어 새 판이면 한 번 알린다.
 import { clamp, bridgeCall, SAY_TOKENS, SAY_REFILL, MAIL_SLOTS, PRES_MAX, NAME_MAX, SAY_MAX, SEND_GAP } from './base.js';
 import { BRIDGE, NET, S, SC, UI, store } from './state.js';
 import { sceneLabelOf } from './scenes.js';
 import { onHidden } from './draw.js';
 import { unstick } from './input.js';
 import { EMOTES } from './art/objects.js';
+import { checkSeat } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
 import { validLook } from './rules/look.js';
 import { FN, decFarm } from './rules/farm.js';
 import { HOUSE_MAX, decHouse, houseSolid } from './rules/house.js';
 import { VILLAGE, FARM_STAGES, HOUSE_STAGES } from './rules/stages.js';
+import { poseFields, poseIn } from './rules/pose.js';
 
 // ---- 통로: 커뮤니티 화면(부모 문서)이 쥔 마을 방 위에 얹는다 ----------------------------
 // 부모가 이 문서를 띄우기 전에 window.capaVillage 를 세운다. 보내는 것은 「내 상태 한 덩이」(presence), 받는 것은
@@ -35,6 +37,8 @@ function sanitizePres(r) {
   if (Array.isArray(r.sy)) o.sy = r.sy.slice(-3).map((s) => (s && typeof s === 'object' && Number.isFinite(s.i) ? { i: s.i, m: cleanText(s.m, SAY_MAX).trim(), t: numOr(s.t, 0) } : null)).filter((s) => s && s.m);
   if (r.em && typeof r.em === 'object' && Number.isFinite(r.em.i) && EMOTES.some((e) => e.k === r.em.k)) o.em = { i: r.em.i, k: r.em.k };
   if (r.ac && typeof r.ac === 'object' && Number.isFinite(r.ac.i) && Number.isInteger(r.ac.k) && r.ac.k >= 0 && r.ac.k < 6) o.ac = { i: r.ac.i, k: r.ac.k };
+  // 자세 — po · se 를 모르는 옛 판 presence 는 서 있음. se 가 그 장면 자리 표의 칸인지는 그릴 때 본다
+  const pz = poseIn(r, dims.w, dims.h); if (pz.po) o.po = pz.po; if (pz.se) o.se = pz.se;
   return o;
 }
 // 허브가 재는 바이트보다 작게 잡지 않는다 — ASCII 밖 글자는 모두 \uXXXX(6바이트)로 친다
@@ -44,6 +48,8 @@ function myPresence() {
   // 말은 1분까지만 싣는다 — presence 는 모두에게 보이니까. null 이면 방에서 지운다
   const says = S.says.filter((s) => Date.now() - s.t < 60000);
   p.sy = says.length ? says : null; if (S.emo) p.em = S.emo; if (S.ac) p.ac = S.ac;
+  // 자세 — 서 있으면 po · se 가 null 이라 방에서 지운다(서 있으면 칸 없음)
+  Object.assign(p, poseFields(S.me.po, S.me.seat));
   // 한도를 넘으면 오래된 말부터 덜어 낸다(허브는 넘는 고침을 말없이 버린다)
   while (p.sy && presBytes(p) > PRES_MAX) { p.sy = p.sy.length > 1 ? p.sy.slice(1) : null; }
   return p;
@@ -109,6 +115,7 @@ function onPeers(ch) {
       if (S.scene === SC.h && S.owner === e.key) { S.houseSolid = houseSolid(e.house || { items: [] }); unstick(); }
     }
   }
+  checkSeat();
   UI.people();
 }
 // 들은 말은 2분 뒤 잊되, 남아 있는 이웃의 지금 상태가 아직 그 말을 싣고 있으면 잊지 않는다

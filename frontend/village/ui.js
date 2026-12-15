@@ -10,6 +10,7 @@ import { charSprite } from './art/people.js';
 import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
+import { sitButton } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
 import { CROPS } from './rules/farm.js';
@@ -85,6 +86,7 @@ UI.hotbar = () => {
 UI.emotes = () => {
   const box = $('#emos'); box.textContent = '';
   for (const e of EMOTES) { const b = el('button'); b.type = 'button'; b.title = e.n; b.setAttribute('aria-label', e.n); b.append(thumb(ART.emo[e.k], 28)); b.onclick = () => { emote(e.k); cv.focus(); }; box.append(b); }
+  box.append(sitButton());
 };
 UI.hud = () => {
   const d = dayNow(); $('#hClock').textContent = clockText();
@@ -195,7 +197,7 @@ UI.avatar = () => UI.open('내 모습', (card) => {
 });
 UI.help = () => UI.open('도움말', (card) => {
   const k = el('div', 'keys');
-  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자)'], ['1 ~ 6', '도구 고르기'], ['Enter', '말하기(말풍선 · 대화창)'], ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
+  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · 의자) · 앉아 있으면 일어서기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'], ['Enter', '말하기(말풍선 · 대화창)'], ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
     .forEach(([a, b]) => { const kb = el('kbd', null, a); k.append(kb, el('span', null, b)); });
   card.append(el('h3', null, '조작'), k);
   card.append(el('h3', null, '마을'));

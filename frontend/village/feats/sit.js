@@ -1,0 +1,98 @@
+// Purpose: 텃밭마을 앉기 이음 — 자리 · 바닥에 앉기와 일어서기, 보이는 사람의 자세(같은 자리를 둘이 쥐면 하나만), 감정 띠 끝 「앉기」 단추를 맡는다.
+import { $ } from '../base.js';
+import { S, SC, UI, cv } from '../state.js';
+import { blockedIn, everyoneHere, meTile } from '../scenes.js';
+import { safeSpot } from '../input.js';
+import { netTick } from '../net.js';
+import { el } from '../ui.js';
+import { PO, seatKey, seatFoot, findSeat, seatNear, readPose, floorOk, seatWinner, settleSeats } from '../rules/pose.js';
+import { FIELD } from '../rules/farm.js';
+import { DOOR_FRONT } from '../rules/house.js';
+import { FARM_WAYS } from '../rules/stages.js';
+
+const TAKEN = '먼저 앉은 사람이 있어요';
+const NO_FLOOR = '여기에는 앉을 수 없어요';
+const STAND = Object.freeze({ po: PO.STAND, seat: null });
+
+// 지금 장면의 앉는 자리 표 — 마을은 지을 때 물건과 함께 넣은 자리다. 집 안 의자 · 소파 자리(houseSeats)는 아직 잇지 않았고 농장에는 자리가 없다
+export function seatsHere() { return S.scene === SC.v ? SC.v.seats : []; }
+export function seatAt(tx, ty) { return findSeat(seatsHere(), tx, ty); }
+// 바닥 앉기 칸 판정에 넘기는 장면 — 출구 · 우편함 자리(마을) · 밭(농장) · 문 앞 칸(집 안은 들어서는 칸, 농장은 집 문 앞 칸)을 뺀다
+function floorAt() {
+  const sc = S.scene;
+  return {
+    w: sc.w, h: sc.h, blocked: (x, y) => blockedIn(sc, x, y), exits: sc.exits, mail: sc === SC.v ? sc.mailSlots : [],
+    field: sc === SC.f ? FIELD : null, door: sc === SC.h ? DOOR_FRONT : sc === SC.f ? [FARM_WAYS.fromHouse] : [],
+  };
+}
+
+// 이 장면에 보이는 이웃마다 자세 — 받은 po · se 를 이 장면 자리 표로 판정한다. 한 자리를 둘 넘게 쥐었으면(나 포함) hash 로 남는 한 사람만 앉은
+// 것으로 친다 — 진 사람은 곧 스스로 일어서고, 그때까지 이 화면에는 선 모습이다
+export function posesHere(people) {
+  const seats = seatsHere(), out = new Map(), claims = [];
+  if (S.me.seat) claims.push([S.sid, seatKey(S.me.seat.x, S.me.seat.y)]);
+  for (const e of people) {
+    const r = readPose(e.p.po, e.p.se, seats); out.set(e, r);
+    if (r.seat) claims.push([e.key, seatKey(r.seat.x, r.seat.y)]);
+  }
+  if (claims.length > 1) {
+    const won = settleSeats(claims);
+    for (const [e, r] of out) if (r.seat && won.get(seatKey(r.seat.x, r.seat.y)) !== e.key) out.set(e, STAND);
+  }
+  return out;
+}
+// 내 화면에 이웃이 앉아 보이는 자리 열쇠들 — 그 자리는 누를 수 없다
+function takenHere() {
+  const out = new Set();
+  for (const r of posesHere(everyoneHere()).values()) if (r.seat) out.add(seatKey(r.seat.x, r.seat.y));
+  return out;
+}
+function posed() { UI.sit(); netTick(); }
+
+// 자리에 앉는다 — 자리 칸 맨 아래 줄 발 점 · 자리가 보는 쪽. 이웃이 앉아 보이면 알림만
+export function sitSeat(s) {
+  if (S.me.seat === s) return true;
+  if (takenHere().has(seatKey(s.x, s.y))) { UI.toast(TAKEN); return false; }
+  const [x, y] = seatFoot(s);
+  Object.assign(S.me, { x, y, dir: s.dir, po: PO.SEAT, seat: s, path: null, pending: null, moving: false, anim: 0 });
+  posed(); return true;
+}
+// 서 있던 그 자리 바닥에 앉는다(발 점 · 보는 쪽 그대로)
+export function sitFloor() {
+  const [mx, my] = meTile();
+  if (!floorOk(floorAt(), mx, my)) { UI.toast(NO_FLOOR); return false; }
+  Object.assign(S.me, { po: PO.FLOOR, seat: null, path: null, pending: null, moving: false, anim: 0 });
+  posed(); return true;
+}
+// 일어선다 — 자리에서는 일어설 칸(막혔으면 가장 가까운 빈칸)에, 바닥에서는 그 자리에 선다
+export function standUp() {
+  if (!S.me.po) return;
+  const s = S.me.seat; S.me.po = PO.STAND; S.me.seat = null;
+  if (s) { const [fx, fy] = safeSpot(S.scene, s.stand[0], s.stand[1]); S.me.x = fx * 16 + 8; S.me.y = fy * 16 + 11; }
+  posed();
+}
+// X · 「앉기」 단추 — 앉아 있으면 일어서고, 서 있으면 그 자리 바닥에 앉는다. 꾸미는 동안은 꾸미기가 먼저라 아무것도 하지 않는다
+export function toggleSit() { if (S.deco.on) return; if (S.me.po) standUp(); else sitFloor(); }
+// 서서 Space · E — 보는 쪽 앞 칸, 없으면 둘레 한 칸 안의 빈 자리에 앉는다. 둘레 자리에 모두 이웃이 앉아 보이면 알림. 자리가 없으면 거짓
+export function sitFront() {
+  const seats = seatsHere(); if (!seats.length) return false;
+  const [mx, my] = meTile(), s = seatNear(seats, mx, my, S.me.dir, takenHere());
+  if (s) return sitSeat(s);
+  if (seatNear(seats, mx, my, S.me.dir, null)) { UI.toast(TAKEN); return true; }
+  return false;
+}
+// 같은 자리를 거의 같이 쥔 이웃이 보이면 hash 로 가른다 — 내가 지면 일어설 칸에 서고 알림. 이웃 화면도 같은 셈이라 허브 없이 한 사람만 남는다
+export function checkSeat() {
+  const s = S.me.seat; if (!s) return;
+  const key = seatKey(s.x, s.y), seats = seatsHere(), bys = [S.sid];
+  for (const e of everyoneHere()) { const r = readPose(e.p.po, e.p.se, seats); if (r.seat && seatKey(r.seat.x, r.seat.y) === key) bys.push(e.key); }
+  if (bys.length > 1 && seatWinner(key, bys) !== S.sid) { standUp(); UI.toast(TAKEN); }
+}
+
+// ---- 감정 띠 끝 「앉기」 단추 ------------------------------------------------------
+UI.sit = () => { const b = $('#bSit'); if (!b) return; const on = !!S.me.po; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
+export function sitButton() {
+  const b = el('button', 'sit', '앉기'); b.type = 'button'; b.id = 'bSit'; b.title = '앉기 · 일어서기 (X)';
+  b.setAttribute('aria-pressed', 'false'); b.onclick = () => { toggleSit(); cv.focus(); };
+  return b;
+}

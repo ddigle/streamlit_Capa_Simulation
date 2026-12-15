@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 조작 — 걷기 · 부딪힘 · 길 따라가기 · 도구 쓰기(농사) · 누르기 · 키를 맡는다.
+// Purpose: 텃밭마을 조작 — 걷기 · 부딪힘 · 길 따라가기 · 도구 쓰기(농사) · 누르기 · 키와 조작 모드 차례(꾸미기 > 앉음 > 걷기)를 맡는다.
 import { PAL } from './palette.js';
 import { $, clamp, bridgeCall } from './base.js';
 import { BRIDGE, S, TOOLS, SC, cv, V, UI } from './state.js';
@@ -6,8 +6,10 @@ import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit,
 import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
 import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
+import { seatAt, sitSeat, sitFront, standUp, toggleSit } from './feats/sit.js';
 import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
 import { DOOR_FRONT } from './rules/house.js';
+import { PO } from './rules/pose.js';
 
 // ---- 걷기 -------------------------------------------------------------------
 export const keys = new Set();
@@ -32,11 +34,12 @@ function tryMove(dx, dy) {
 // 집에서는 문 앞 첫 칸(DOOR_FRONT[0])까지 걸어갈 수 있는 칸만 — 가구로 둘러막힌 구석에 서거나 갇히지 않게(문 앞 칸은 늘 비어 있다)
 const doorReach = (sc, x, y) => { const [dx, dy] = DOOR_FRONT[0]; return sc !== SC.h || (x === dx && y === dy) || !!findPath(sc, x, y, dx, dy, (a, b) => blockedIn(sc, a, b)); };
 export function safeSpot(sc, tx, ty) { const [fx, fy] = freeNear(sc, tx, ty); return doorReach(sc, fx, fy) ? [fx, fy] : DOOR_FRONT[0].slice(); }
+// 자리에 앉은 동안은 자리 칸이 막힌 물건 칸이라도 밀려나지 않는다. 바닥에 앉은 채 비켜 서게 되면 일어선다
 export function unstick() {
-  if (!S.scene) return; const [mx, my] = meTile();
+  if (!S.scene || S.me.po === PO.SEAT) return; const [mx, my] = meTile();
   if (boxFree(S.me.x, S.me.y) && doorReach(S.scene, mx, my)) return;
   const [fx, fy] = safeSpot(S.scene, mx, my);
-  Object.assign(S.me, { x: fx * 16 + 8, y: fy * 16 + 11, path: null, pending: null });
+  Object.assign(S.me, { x: fx * 16 + 8, y: fy * 16 + 11, path: null, pending: null, po: PO.STAND, seat: null }); UI.sit();
 }
 export function faceTo(tx, ty) { const [mx, my] = meTile(); const dx = tx - mx, dy = ty - my; if (!dx && !dy) return; S.me.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : dy < 0 ? 1 : 0; }
 function walkTo(goals, pending) {
@@ -61,12 +64,13 @@ function arrive() {
   const p = S.me.pending; S.me.pending = null; if (!p) return;
   if (p.tile) { faceTo(p.tile[0], p.tile[1]); doTool(p.tile[0], p.tile[1]); }
   else if (p.act) openAct(p.act);
+  else if (p.seat) sitSeat(p.seat);
 }
 export function moveMe(dt) {
   if (UI.modalOpen()) { S.me.moving = false; return; }
   let ix = 0, iy = 0;
   if (!typing()) for (const k of keys) { const v = MOVE[k]; if (v) { ix += v[0]; iy += v[1]; } }
-  if (ix || iy) { S.me.path = null; S.me.pending = null; }
+  if (ix || iy) { S.me.path = null; S.me.pending = null; if (S.me.po) standUp(); }
   let vx = ix, vy = iy;
   if (!ix && !iy && S.me.path) {
     if (!S.me.path.length) { S.me.path = null; arrive(); }
@@ -122,11 +126,16 @@ function doTool(tx, ty) {
   }
   return true;
 }
+// 조작 모드 차례 — 꾸미기 > 앉음 > 걷기. Space · E 는 꾸미는 동안 아무것도 하지 않고, 앉은 동안은 일어서고, 서 있으면 밭 · 쓸 거리 · 자리 차례로 앞의 것을 쓴다
+const mode = () => (S.deco.on ? 'deco' : S.me.po ? 'sit' : 'walk');
 function actFront() {
-  if (S.deco.on) return;
+  const m = mode();
+  if (m === 'deco') return;
+  if (m === 'sit') { standUp(); return; }
   const [tx, ty] = cursorTile();
   if (doTool(tx, ty)) return;
-  const a = nearestAct(); if (a) openAct(a.act);
+  const a = nearestAct(); if (a) { openAct(a.act); return; }
+  sitFront();
 }
 
 // ---- 누르기 · 키 --------------------------------------------------------------
@@ -137,12 +146,21 @@ function toWorld(ev) {
 function clickWorld(wx, wy) {
   const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
   if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty); return; }
+  // 앉은 동안 — 앉은 칸을 다시 누르면 그대로, 닿는 쓸 거리(가게 · 게시판 …)는 앉은 채로 쓰고, 다른 곳을 누르면 일어서서 간다
+  if (mode() === 'sit') {
+    const [mx, my] = meTile(); if (tx === mx && ty === my) return;
+    const a = actAt(tx, ty); if (a && actDist(a, mx, my) <= 1) { openAct(a); return; }
+    standUp();
+  }
   if (S.scene === SC.f && inField(tx, ty)) {
     if (reachTile(tx, ty)) { doTool(tx, ty); return; }
     walkTo(around(tx, ty, 1, 1), { tile: [tx, ty] }); return;
   }
   const a = actAt(tx, ty);
   if (a) { const [mx, my] = meTile(); if (actDist(a, mx, my) <= 1) openAct(a); else walkTo(around(a.x, a.y, a.w, a.h), { act: a }); return; }
+  // 자리를 누르면 — 닿으면 바로 앉고, 멀면 일어설 칸(없으면 둘레)으로 걸어가 앉는다
+  const s = seatAt(tx, ty);
+  if (s) { if (reachTile(tx, ty)) sitSeat(s); else walkTo([s.stand, ...around(tx, ty, 1, 1)], { seat: s }); return; }
   if (!blocked(tx, ty)) walkTo([[tx, ty]]); else walkTo(around(tx, ty, 1, 1));
 }
 export function bindInput() {
@@ -162,6 +180,7 @@ export function bindInput() {
     const k = ev.code;
     if (MOVE[k]) { keys.add(k); ev.preventDefault(); }
     else if (k === 'Space' || k === 'KeyE') { ev.preventDefault(); if (!ev.repeat) actFront(); }
+    else if (k === 'KeyX') { if (!ev.repeat) toggleSit(); }
     else if (k === 'Enter') { ev.preventDefault(); $('#sayIn').focus(); }
     else if (/^Digit[1-6]$/.test(k)) setTool(+k.slice(5) - 1);
     else if (k === 'KeyR' && S.deco.hold) S.deco.hold.r ^= 1;

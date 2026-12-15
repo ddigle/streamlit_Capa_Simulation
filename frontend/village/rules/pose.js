@@ -1,4 +1,4 @@
-// Purpose: 앉기 규칙 — 자리 표(물건마다 앉는 칸 · 엉덩이 점 · 일어설 칸) · 자리 찾기 · 받은 자세 판정 · 바닥 앉기 칸 판정 · 같은 자리 다툼(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 앉기 규칙 — 자리 표(물건마다 앉는 칸 · 엉덩이 점 · 일어설 칸) · 자리 찾기 · presence 칸 po · se 짓기와 받은 자세 거름 · 판정 · 바닥 앉기 칸 판정 · 같은 자리 다툼(순수 — DOM · 캔버스 · 다리 0).
 import { FURN_BY } from './house.js';
 import { SIT } from './look.js';
 
@@ -70,6 +70,22 @@ export function readPose(po, se, seats) {
     if (s) return { po: PO.SEAT, seat: s };
   }
   return { po: PO.STAND, seat: null };
+}
+
+// ---- presence 칸 po · se ---------------------------------------------------------
+// 내 자세 → presence 칸. 서 있으면 둘 다 null 이라 허브 · 통로가 그 칸을 지운다(서 있으면 칸 없음), 바닥은 po 1 만, 자리는 po 2 와 자리 칸 se
+export function poseFields(po, seat) {
+  if (po === PO.SEAT && seat) return { po: PO.SEAT, se: [seat.x, seat.y] };
+  if (po === PO.FLOOR) return { po: PO.FLOOR, se: null };
+  return { po: null, se: null };
+}
+// 받은 presence 의 po · se 거름 — po 는 1 · 2 만(칸 없음 · 그 밖 · po 를 모르는 옛 판 presence 는 서 있음 0), se 는 po 2 일 때 장면(w × h 칸) 안의
+// 정수 칸 둘만. 자리 표에 있는 칸인지는 그릴 때 그 장면 자리 표로 본다(readPose)
+export function poseIn(r, w, h) {
+  const po = r && (r.po === PO.FLOOR || r.po === PO.SEAT) ? r.po : PO.STAND;
+  const inScene = (v, i) => Number.isInteger(v) && v >= 0 && v < (i ? h : w);
+  const se = po === PO.SEAT && Array.isArray(r.se) && r.se.length === 2 && r.se.every(inScene) ? [r.se[0], r.se[1]] : null;
+  return { po, se };
 }
 
 // ---- 바닥 앉기 -------------------------------------------------------------------

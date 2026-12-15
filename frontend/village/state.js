@@ -14,7 +14,8 @@ export const NET = { connected: false, myPeer: null, peers: new Map(), last: {},
 export const S = {
   sid: 'me', sidNum: -1, name: '', saveKey: null, save: null,
   scene: null, owner: null, sceneKey: '', farmEnc: '', houseEnc: '',
-  me: { x: 0, y: 0, dir: 0, moving: false, anim: 0, path: null, pending: null, stuck: 0, act: null, emo: null, bubble: null },
+  // po: 자세(0 섬 · 1 바닥 · 2 자리 — rules/pose.js 의 PO), seat: 앉은 자리(po 2 일 때만)
+  me: { x: 0, y: 0, dir: 0, moving: false, anim: 0, path: null, pending: null, stuck: 0, act: null, emo: null, bubble: null, po: 0, seat: null },
   // 말 번호는 다시 열어도 앞 번호보다 크게(받는 쪽이 사람 · 번호로 겹친 말을 거른다)
   tool: 0, says: [], sayId: Date.now(), sayTok: SAY_TOKENS, sayTokT: 0, emo: null, emoId: 0, ac: null, acId: 0,
   deco: { on: false, hold: null }, hover: null, fx: [], floats: [], cool: 0, dirty: false,

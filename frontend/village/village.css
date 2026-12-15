@@ -44,9 +44,11 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .log p.sys{color:var(--c-sysText);background:var(--c-pineDeepA56)}
 .log p i{font-style:normal;color:var(--c-whereText);font-size:13px;margin-left:6px}
 .say{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.say input{flex:1 1 200px;min-height:44px;font-size:16px;border-radius:10px;border:3px solid var(--woodd);background:var(--paper);color:var(--dark);padding:0 12px}
+.say input{flex:1 1 150px;min-height:44px;font-size:16px;border-radius:10px;border:3px solid var(--woodd);background:var(--paper);color:var(--dark);padding:0 12px}
 .emos{display:flex;gap:4px}
 .emos button{min-height:44px;min-width:44px;padding:0;border-radius:10px;border:0;background:var(--c-pineDeepA69);box-shadow:inset 0 0 0 2px var(--c-whiteA13);cursor:pointer;display:grid;place-items:center}
+.emos .sit{padding:0 8px;color:var(--ink);font:700 15px/1 var(--font)}
+.emos .sit.on{background:var(--acc);color:var(--dark)}
 .emos canvas,.slot canvas,.fi canvas{image-rendering:pixelated}
 .hotbar{display:flex;gap:6px;padding:7px;margin-inline:auto}
 .slot{position:relative;width:54px;height:54px;border-radius:9px;border:0;background:var(--c-slot);box-shadow:inset 0 0 0 2px var(--c-slotEdge);cursor:pointer;display:grid;place-items:center;padding:0}

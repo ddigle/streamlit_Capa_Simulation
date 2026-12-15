@@ -8,11 +8,13 @@ import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
 import { fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
+import { posesHere } from './feats/sit.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE } from './rules/stages.js';
 import { PERSON, personBox } from './rules/look.js';
+import { seatFoot } from './rules/pose.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -49,8 +51,15 @@ export function snapCamera() { if (!S.scene) return; const [x, y] = camTarget();
 const toScreen = (wx, wy) => [(wx - V.camX) * V.S, (wy - V.camY) * V.S];
 function frameOf(e) { return e.m || e.moving ? [1, 0, 2, 0][Math.floor(e.anim || 0) % 4] : 0; }
 const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
-// 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이
-const upOf = (e) => personBox(e ? e.p.lk : S.save.look).up;
+// 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이, 앉으면 머리를 내린 만큼 내린다
+const upOf = (e, po) => personBox(e ? e.p.lk : S.save.look, null, po).up;
+// 그리는 사람마다 자세와 발 점 — 이웃은 받은 자세를 이 장면 자리 표로 판정한 것(자리에 앉았으면 그 자리 발 점), 나는 내 자세 그대로
+function spotsOf(people) {
+  const poses = posesHere(people), out = new Map();
+  for (const e of people) { const r = poses.get(e); const [x, y] = r.seat ? seatFoot(r.seat) : [e.rx, e.ry]; out.set(e, { po: r.po, x, y }); }
+  const me = { po: S.me.po, x: S.me.x, y: S.me.y };
+  return (e) => (e ? out.get(e) : me);
+}
 
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();
@@ -87,14 +96,14 @@ function draw(t) {
   for (const o of sc.objs) if (vis(o.x + 20, o.y + 20)) { L.push(o); if (o.sh) shadows.push(o.sh); }
   if (sc === SC.v) for (const mb of S.mail) L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 16 - 27 });
   // 사람
-  const people = everyoneHere();
-  for (const e of people) if (vis(e.rx, e.ry)) { L.push({ sy: e.ry, who: e }); shadows.push([e.rx, e.ry - 1, 5, 2]); }
+  const people = everyoneHere(), at = spotsOf(people);
+  for (const e of people) { const o = at(e); if (vis(o.x, o.y)) { L.push({ sy: o.y, who: e }); shadows.push([o.x, o.y - 1, 5, 2]); } }
   L.push({ sy: S.me.y, who: null }); shadows.push([S.me.x, S.me.y - 1, 5, 2]);
   ctx.fillStyle = PAL.groundShadow;
   for (const [x, y, rx, ry] of shadows) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
   L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
   for (const d of L) {
-    if (d.who !== undefined) { drawPerson(d.who, t); continue; }
+    if (d.who !== undefined) { drawPerson(d.who, t, at(d.who)); continue; }
     ctx.drawImage(d.spr, Math.round(d.x), Math.round(d.y));
     if (d.kind === 'fountain') drawSpray(d, t);
     if (d.glow && Math.floor(t / 500) % 2) { ctx.fillStyle = PAL.sparkle; ctx.fillRect(d.x + 14, d.y + 14, 1, 1); ctx.fillRect(d.x + 3, d.y + 20, 1, 1); }
@@ -105,18 +114,18 @@ function draw(t) {
   for (const p of S.fx) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
   // 머리 위 감정
-  for (const e of [null, ...people]) { const o = e || S.me; if (o.emo && o.emo.until > t) { const x = Math.round((e ? e.rx : S.me.x) - 8), y = Math.round((e ? e.ry : S.me.y) - 46 - upOf(e) - Math.sin((o.emo.until - t) / 150) * 1.5); ctx.fillStyle = PAL.bubble; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = PAL.outline; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[o.emo.k], x - 1, y - 1); } }
+  for (const e of [null, ...people]) { const o = e || S.me, w = at(e); if (o.emo && o.emo.until > t) { const x = Math.round(w.x - 8), y = Math.round(w.y - 46 - upOf(e, w.po) - Math.sin((o.emo.until - t) / 150) * 1.5); ctx.fillStyle = PAL.bubble; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = PAL.outline; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[o.emo.k], x - 1, y - 1); } }
   // 화면 좌표로: 빛 · 비 · 이름 · 말풍선
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawWeatherLight(sc, house, t, rain);
-  drawLabels(people, t);
+  drawLabels(people, t, at);
 }
-function drawPerson(e, t) {
+function drawPerson(e, t, o) {
   const me = !e; const p = me ? null : e.p;
-  const x = Math.round(me ? S.me.x : e.rx), y = Math.round(me ? S.me.y : e.ry);
+  const x = Math.round(o.x), y = Math.round(o.y);
   const lk = me ? S.save.look : p.lk, dir = me ? S.me.dir : p.d;
   const fr = me ? frameOf(S.me) : p.m ? [1, 0, 2, 0][Math.floor(t / 120) % 4] : 0;
-  ctx.drawImage(personSprite(lk, dir, fr), x - PERSON.ox, y - PERSON.oy);
+  ctx.drawImage(personSprite(lk, dir, fr, o.po), x - PERSON.ox, y - PERSON.oy);
   const act = me ? S.me.act : e.act;
   if (act && act.until > t) {
     const k = TOOLS[act.k].k; const ic = ART.icon[k]; const sw = Math.sin(((act.until - t) / 260) * Math.PI) * 3;
@@ -203,7 +212,7 @@ function wrapText(text, maxW) {
   return out;
 }
 function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
-function drawLabels(people, t) {
+function drawLabels(people, t, at) {
   const d = V.dpr; const near = (x, y, r) => Math.hypot(x - S.me.x, y - S.me.y) < r;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   // 이름표
@@ -216,8 +225,8 @@ function drawLabels(people, t) {
     ctx.globalAlpha = dim ? 0.8 : 1; ctx.fillStyle = PAL.tagBack; rrect(sx - w / 2, sy - h / 2, w, h, 6 * d); ctx.fill();
     ctx.fillStyle = col; ctx.fillText(name, sx, sy + d); ctx.globalAlpha = 1;
   };
-  for (const e of people) tag(nameOf(e), e.rx, e.ry - 33 - upOf(e), PAL.nameTag, false);
-  tag(myName(), S.me.x, S.me.y - 33 - upOf(null), PAL.gold, false);
+  for (const e of people) { const o = at(e); tag(nameOf(e), o.x, o.y - 33 - upOf(e, o.po), PAL.nameTag, false); }
+  tag(myName(), S.me.x, S.me.y - 33 - upOf(null, S.me.po), PAL.gold, false);
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
   const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
@@ -240,8 +249,8 @@ function drawLabels(people, t) {
     ctx.fillStyle = PAL.outline; lines.forEach((l, i) => ctx.fillText(l, sx, sy + 6 * d + lh * i + lh / 2 + d));
     ctx.globalAlpha = 1;
   };
-  for (const e of people) bub(e, e.rx, e.ry, upOf(e));
-  bub(S.me, S.me.x, S.me.y, upOf(null));
+  for (const e of people) { const o = at(e); bub(e, o.x, o.y, upOf(e, o.po)); }
+  bub(S.me, S.me.x, S.me.y, upOf(null, S.me.po));
   // 떠오르는 글
   ctx.font = `700 ${16 * d}px ${FONT}`;
   for (const f of S.floats) { const k = (t - f.t0) / 1300; if (k > 1) continue; const [sx, sy] = toScreen(f.x, f.y - k * 18); ctx.globalAlpha = 1 - k * k; ctx.fillStyle = PAL.outline; ctx.fillText(f.text, sx + d, sy + d); ctx.fillStyle = f.col; ctx.fillText(f.text, sx, sy); }

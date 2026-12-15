@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을 앉기 규칙(자리 표 · 찾기 · 받은 자세 · 바닥 칸 · 다툼)과 마을 자리 표를 본다.
+# Purpose: 텃밭마을 앉기 규칙(자리 표 · 찾기 · 자세 po · se · 바닥 칸 · 다툼)과 마을 자리 표를 본다.
 
 """게임 문서의 앉기 규칙(`frontend/village/rules/pose.js` — DOM · 캔버스 · 다리 0)을 node 에서
 ES 모듈로 들여 벡터(`tests/fixtures/community/village_pose.json`)와 견준다. 기대값은 JS 와 따로
@@ -13,6 +13,9 @@ ES 모듈로 들여 벡터(`tests/fixtures/community/village_pose.json`)와 견�
   아니며 바닥 앉기도 되는 칸인지, 갈래 · 보는 쪽이 앉은 그림이 있는 것인지 본다.
 - **자리 찾기 · 받은 자세**: 누른 칸 · 둘레 칸에서 자리 찾기(앉아 보이는 자리 빼기)와 받은
   `po` · `se` 판정(꼴이 틀리거나 표에 없는 칸이면 서 있음).
+- **presence 칸 po · se**: 보낼 칸(`poseFields` — 서 있으면 둘 다 null 로 받는 쪽 칸을 지움)과
+  받은 칸 거름(`poseIn` — 모르는 po 는 서 있음, se 는 장면 안 정수 칸 둘일 때만). 12-14 판 손님의
+  presence(칸 열셋 — po · se 없음)는 서 있음이다.
 - **바닥 앉기 칸**: 걸을 수 있는 칸에서 출구 · 우편함 자리 · 밭 칸 · 집 문 앞 칸을 뺀다.
 - **다툼**: `hash(by | 자리 열쇠)` 가 가장 작은 사람 하나 — 셋이 쥐면 차례와 상관없이 하나만,
   같은 셋이라도 자리마다 남는 사람이 바뀐다, 꼴이 틀린 것은 버린다.
@@ -98,6 +101,9 @@ async function main() {
       return { po: r.po, seat: keyOf(r.seat) };
     }),
     floor: V.floor.cases.map((c) => Q.floorOk(at, c.x, c.y)),
+    pose_fields: V.pose_fields.map((c) => Q.poseFields(c.po, c.seat && Q.makeSeat(...c.seat))),
+    pose_in: V.pose_in.map((c) => Q.poseIn(c.r, c.w, c.h)),
+    pose_round: V.pose_fields.map((c) => Q.poseIn(c.want, 40, 30)),
     hash: V.hash.map((c) => Q.seatHash(c.by, c.key)),
     winner: V.winner.map((c) => Q.seatWinner(c.key, c.bys)),
     settle: V.settle.map((c) => Object.fromEntries(Q.settleSeats(c.claims))),
@@ -208,6 +214,23 @@ def test_a_received_pose_is_checked(ran: dict[str, Any]) -> None:
     """받은 po · se — 바닥은 그대로, 자리는 se 가 그 장면 자리 표의 칸일 때만, 꼴이 틀리면
     서 있음."""
     assert not _differ(POSE["read"], ran["read"])
+
+
+def test_presence_pose_fields(ran: dict[str, Any]) -> None:
+    """보낼 po · se — 자리면 po 2 · se 자리 칸, 바닥이면 po 1 · se 지움, 서 있으면(자리가 없는 자리
+    앉음 포함) 둘 다 null 로 지움. 보낸 칸을 받는 쪽이 거르면 같은 자세가 된다."""
+    assert not _differ(POSE["pose_fields"], ran["pose_fields"])
+    for case, back in zip(POSE["pose_fields"], ran["pose_round"], strict=True):
+        assert back == {"po": case["want"]["po"] or 0, "se": case["want"]["se"]}, case["why"]
+
+
+def test_a_received_presence_pose_is_filtered(ran: dict[str, Any]) -> None:
+    """받은 presence 의 po · se — 12-14 판(칸 열셋) · 모르는 po 는 서 있음, se 는 po 2 이고 장면 안
+    정수 칸 둘일 때만(자리 표 대조는 그릴 때 `readPose`)."""
+    assert not _differ(POSE["pose_in"], ran["pose_in"])
+    legacy = POSE["pose_in"][0]
+    assert "po" not in legacy["r"] and "se" not in legacy["r"] and len(legacy["r"]) == 13
+    assert legacy["want"] == {"po": 0, "se": None}
 
 
 def test_floor_sitting_cells(ran: dict[str, Any]) -> None:
