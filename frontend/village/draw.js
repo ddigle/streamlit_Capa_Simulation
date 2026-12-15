@@ -2,7 +2,7 @@
 import { PAL, withAlpha } from './palette.js';
 import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darknessAt, dayLabel, bridgeCall } from './base.js';
 import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
-import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct } from './scenes.js';
+import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, visitFarm } from './scenes.js';
 import { netTick, forgetHeard, nameOf, myName } from './net.js';
 import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
@@ -13,7 +13,7 @@ import { spotsOf } from './feats/sit.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
-import { VILLAGE } from './rules/stages.js';
+import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox } from './rules/look.js';
 
 // ---- 그리기 ----------------------------------------------------------------
@@ -108,7 +108,7 @@ function draw(t) {
     if (d.who !== undefined) { drawPerson(d.who, t, at(d.who)); continue; }
     ctx.globalAlpha = d.kind === 'tree' ? treeAlpha(d, spots, ease) : 1;
     ctx.drawImage(d.spr, Math.round(d.x), Math.round(d.y)); ctx.globalAlpha = 1;
-    if (d.kind === 'fountain') drawSpray(d, t);
+    const k = ACT_KINDS[d.kind]; if (k && k.draw) k.draw(d, t);
     if (d.glow && Math.floor(t / 500) % 2) { ctx.fillStyle = PAL.sparkle; ctx.fillRect(d.x + 14, d.y + 14, 1, 1); ctx.fillRect(d.x + 3, d.y + 20, 1, 1); }
   }
   // 손에 든 칸 · 꾸미기 그림자
@@ -135,6 +135,16 @@ function drawPerson(e, t, o) {
     ctx.drawImage(ic, x - 6 + FACE_DX[dir] * 0.7, y - 16 + FACE_DY[dir] * 0.35 - sw, 12, 12);
   }
 }
+// ---- 물건 동작 표 -------------------------------------------------------------
+// 물건 갈래(kind)마다 — open(a): 장면 쓸 거리(acts)를 쓰면(Space · 누르기) 하는 일, draw(o, t): 장면 물건(objs)의 구운 그림 위에 더 그리는 움직임 · 글.
+// 나무(비쳐 보임) · 집처럼 표에 없는 갈래는 구운 그림만 그린다
+export const ACT_KINDS = {
+  shop: { open: () => UI.shop() },
+  board: { open: () => UI.board() },
+  bin: { open: () => UI.bin() },
+  mail: { open: ({ mb }) => { if (mb.sid === S.sid) enter('f:' + S.sid, ...FARM_WAYS.fromVillage); else visitFarm(mb.sid, mb.ent); } },
+  fountain: { draw: (o, t) => drawSpray(o, t) },
+};
 function drawSpray(d, t) {
   const cx = d.x + 33, top = d.y + 6;
   for (let k = 0; k < 14; k++) {

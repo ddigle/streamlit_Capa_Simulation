@@ -2,7 +2,7 @@
 import { PAL, RAMP } from './palette.js';
 import { $, clamp, mulberry32 } from './base.js';
 import { ART, NET, S, SC, UI } from './state.js';
-import { snapCamera } from './draw.js';
+import { snapCamera, ACT_KINDS } from './draw.js';
 import { netTick, nameOf } from './net.js';
 import { toggleSide } from './ui.js';
 import { safeSpot, unstick, faceTo } from './input.js';
@@ -430,6 +430,5 @@ export function nearestAct() {
 export function actAt(tx, ty) { return actsHere().find((a) => tx >= a.x && ty >= a.y && tx < a.x + a.w && ty < a.y + a.h) || null; }
 export function openAct(a) {
   faceTo(a.x + (a.w - 1) / 2, a.y + (a.h - 1) / 2);
-  if (a.kind === 'shop') UI.shop(); else if (a.kind === 'board') UI.board(); else if (a.kind === 'bin') UI.bin();
-  else if (a.kind === 'mail') { if (a.mb.sid === S.sid) enter('f:' + S.sid, ...FARM_WAYS.fromVillage); else visitFarm(a.mb.sid, a.mb.ent); }
+  ACT_KINDS[a.kind].open(a);
 }
