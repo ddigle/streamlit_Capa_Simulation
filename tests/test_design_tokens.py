@@ -962,7 +962,7 @@ def test_placeholder_colours_read_the_role_names_and_stay_the_same() -> None:
             "background_mix",
         )
         want.update({f"#{32 + index:06d}": theme_values[key] for index, key in enumerate(tail)})
-        assert figures.placeholder_colors(figures.STREAMLIT_THEMES[mode]) == want, mode
+        assert figures.placeholder_colors(figures.FIGURE_THEMES[mode]) == want, mode
     assert [role for role, _offset in figures._ROLE_SLOTS] == [
         "categorical",
         "sequential",

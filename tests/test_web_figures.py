@@ -41,7 +41,7 @@ from starlette.applications import Starlette
 from starlette.routing import Mount
 
 from capa_simulation import settings
-from capa_simulation.api import calc_entry, figures
+from capa_simulation.api import calc_entry, figure_look, figures
 from capa_simulation.api.app import ApiHeaders
 from capa_simulation.api.host import use_data_dir
 
@@ -180,12 +180,12 @@ def test_streamlit_theme_values_follow_config_toml() -> None:
         ("dark", config["theme"]["dark"]),
     )
     for mode, section in sections:
-        palette = figures.STREAMLIT_THEMES[mode]
+        palette = figure_look.streamlit_look(mode).colors
         assert list(palette.categorical) == section["chartCategoricalColors"], mode
         assert palette.background == section["backgroundColor"], mode
         assert palette.border == section["borderColor"], mode
         assert palette.heading == palette.body == section["textColor"], mode
-    assert figures.STREAMLIT_HEADING_FONT.startswith(config["theme"]["headingFont"])
+    assert figure_look.STREAMLIT_HEADING_FONT.startswith(config["theme"]["headingFont"])
 
 
 TEMPLATE_CAPTURE = (
@@ -201,14 +201,19 @@ def test_baked_template_equals_the_browser_capture_of_the_current_app() -> None:
 
     capture = json.loads(TEMPLATE_CAPTURE.read_text(encoding="utf-8"))
     assert streamlit.__version__ == capture["streamlit"], (
-        "Streamlit 판이 바뀌었다 — 지금 앱 브라우저 견본을 다시 받아 적고 STREAMLIT_THEMES 를 맞춤"
+        "Streamlit 판이 바뀌었다 — 지금 앱 브라우저 견본을 다시 받아 적고 streamlit_look 을 맞춤"
     )
     from plotly.offline import get_plotlyjs_version
 
     assert get_plotlyjs_version() == capture["plotly_js"]
     raw = _streamlit_template()
     for mode in figures.MODES:
-        baked = figures.streamlit_template(raw, mode, font_color_set=capture["font_color_set"])
+        baked = figures.streamlit_template(
+            raw,
+            mode,
+            font_color_set=capture["font_color_set"],
+            look=figure_look.streamlit_look(mode),
+        )
         assert json.loads(json.dumps(baked)) == capture[mode], mode
 
 
@@ -220,14 +225,14 @@ def test_template_leaves_no_placeholder_and_adds_axis_defaults(mode: figures.Mod
     layout = themed["layout"]
     assert layout["yaxis"]["automargin"] is True
     assert layout["margin"] == {"pad": 7, "r": 0, "l": 0}
-    assert layout["paper_bgcolor"] == figures.STREAMLIT_THEMES[mode].background
+    assert layout["paper_bgcolor"] == figures.FIGURE_THEMES[mode].background
     # 범주 색 넷 뒤는 Streamlit 프런트처럼 "undefined"(지금 앱 모습 그대로).
-    assert layout["colorway"][3] == figures.STREAMLIT_THEMES[mode].categorical[3]
+    assert layout["colorway"][3] == figures.FIGURE_THEMES[mode].categorical[3]
     assert layout["colorway"][4] == "undefined"
     # 그림 layout 이 글자색을 정했으면 견본의 icicle · sankey 글자색을 지운다.
     assert "textfont" not in themed["data"]["sankey"][0]
     kept = figures.streamlit_template(_streamlit_template(), mode, font_color_set=False)
-    assert kept["data"]["sankey"][0]["textfont"]["color"] == figures.STREAMLIT_THEMES[mode].faded
+    assert kept["data"]["sankey"][0]["textfont"]["color"] == figures.FIGURE_THEMES[mode].faded
 
 
 def test_payload_keeps_the_spec_outside_the_template() -> None:
@@ -296,7 +301,7 @@ def test_payload_keeps_plain_colors_that_only_look_like_placeholders(mode: figur
     assert colors[0] == ("#000000" if mode == "light" else "#E9E9EC")
     assert colors[1] == "#000031"
     assert payload["data"][0]["marker"]["color"] == "#000041"
-    placeholders = figures.placeholder_colors(figures.STREAMLIT_THEMES[mode])
+    placeholders = figures.placeholder_colors(figures.FIGURE_THEMES[mode])
     assert "#000031" not in placeholders and len(placeholders) == 39
     for placeholder in placeholders:
         figure = go.Figure(go.Bar(x=[1], y=[1]))

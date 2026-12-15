@@ -100,7 +100,7 @@ def test_the_weekly_spec_is_what_streamlit_puts_in_the_chart_element(
     assert list(rows[0]) == ["주차시작일", "Weeknum", "상태", "대수"]
     assert rows[0]["주차시작일"] == "2026-11-02"
     assert [row["상태"] for row in rows] == ["가용대수"] * 3 + ["비가동대수"] * 3
-    assert payload["config"] == vega_charts.STREAMLIT_VEGA_CONFIG[mode]
+    assert payload["config"] == vega_charts.FIGURE_VEGA_CONFIG[mode]
     assert payload["chart"]["theme"] == mode
     assert payload["chart"]["padding_bottom"] == 20
 
@@ -285,7 +285,7 @@ def _config_toml() -> dict[str, dict[str, str]]:
 def test_the_theme_config_follows_the_streamlit_theme_settings() -> None:
     toml = _config_toml()
     for mode, table in (("light", "theme"), ("dark", "theme.dark")):
-        config = vega_charts.STREAMLIT_VEGA_CONFIG[mode]
+        config = vega_charts.FIGURE_VEGA_CONFIG[mode]
         values = toml[table]
         assert config["background"] == json.loads(values["backgroundColor"])
         assert config["title"]["color"] == json.loads(values["textColor"])
@@ -293,7 +293,7 @@ def test_the_theme_config_follows_the_streamlit_theme_settings() -> None:
         assert config["mark"]["color"] == config["range"]["category"][0]
     # 글자 크기는 baseFontSize 의 rem 값(twoSm 0.75 · sm 0.875 · md 1).
     base = float(toml["theme"]["baseFontSize"])
-    light = vega_charts.STREAMLIT_VEGA_CONFIG["light"]
+    light = vega_charts.FIGURE_VEGA_CONFIG["light"]
     assert light["axis"]["labelFontSize"] == base * 0.75
     assert light["axis"]["titleFontSize"] == base * 0.875
     assert light["title"]["fontSize"] == base
@@ -453,14 +453,14 @@ def test_the_chart_settings_equal_the_browser_capture_of_the_current_app(
     mode: Literal["light", "dark"], chart: str
 ) -> None:
     """서버 그림 덩이의 설정 잎 전부 · 아래 여백 · 부름 꼴이 지금 앱 브라우저가 vega-embed 에 넘긴
-    값과 같다 — `STREAMLIT_VEGA_CONFIG` 를 두 번 부르는 견줌이 아니다."""
+    값과 같다 — `FIGURE_VEGA_CONFIG` 를 두 번 부르는 견줌이 아니다."""
     payload = CHARTS[chart](mode)
     assert payload["chart"]["theme"] == mode
     assert _against_capture(payload, mode) == []
 
 
 def _mutated_config(mode: str, path: tuple[str, ...], value: Any) -> dict[str, Any]:
-    held = json.loads(json.dumps(vega_charts.STREAMLIT_VEGA_CONFIG))
+    held = json.loads(json.dumps(vega_charts.FIGURE_VEGA_CONFIG))
     spot = held[mode]
     for step in path[:-1]:
         spot = spot[step]
@@ -498,9 +498,7 @@ def test_a_changed_setting_is_caught_at_its_place(
     elif place == ("chart", "padding_bottom"):
         monkeypatch.setattr(vega_charts, "PADDING_BOTTOM_PX", value)
     else:
-        monkeypatch.setattr(
-            vega_charts, "STREAMLIT_VEGA_CONFIG", _mutated_config(mode, place, value)
-        )
+        monkeypatch.setattr(vega_charts, "FIGURE_VEGA_CONFIG", _mutated_config(mode, place, value))
     assert _against_capture(view.weekly_figure(_trend(), mode), mode) == [caught]
     other: Literal["light", "dark"] = "dark" if mode == "light" else "light"
     if place[0] != "chart":

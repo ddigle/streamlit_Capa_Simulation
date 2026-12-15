@@ -68,6 +68,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/equipment_units.py`
 - `src/capa_simulation/api/exclusion_lists.py`
 - `src/capa_simulation/api/execution_management_view.py`
+- `src/capa_simulation/api/figure_look.py`
 - `src/capa_simulation/api/figures.py`
 - `src/capa_simulation/api/grade_preview.py`
 - `src/capa_simulation/api/grid_drafts.py`
