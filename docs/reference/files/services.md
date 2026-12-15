@@ -417,6 +417,12 @@
   하나)·흐림·「이 층에서 단축할 호기」·자리 없는 호기·추가N(그 공정 호기가 그려진 사용 층마다, FAB 합계 한 번)·층 대수·FAB
   요약을 낸다. 「도면에서 보기」 층(`shortening_space_floors` — 공정 전부 한 번, 단축 호기 다수 사용 층 → 추가N 만이면 그려지는
   설비키 다수 사용 층, 비활성 층은 대상 아님)도 여기다. Streamlit·DB·색·공정 표시명을 모른다.
+- `src/capa_simulation/services/space_live_layer.py` — Space 「설비 상태」 · 「효율 차이」 의 판정 — 설비 열쇠 · 상태 없음 까닭 · 상태
+  묶음 · 무리 견줌(가운데 값 · 1.4826 × MAD) · 구간 · 대수 · 풍선 줄.
+  - 원천이 무엇이든 같다 — 약속은 `StateReading` · `EfficiencyReading` 이고 원천은 `api/space_live.py` 만 들인다.
+  - 설비 마스터 전체로 셈한다(층 · 공정 거름은 결과에). 캐시는 `simulation_cache.get_space_live_roster` · `get_space_efficiency`.
+- `src/capa_simulation/services/space_virtual_source.py` — 위 판정에 넣는 시연용 가상 원천(설비 열쇠 · 때 · 시드의 순수 함수).
+  - 해시 바이트의 정수 셈만 쓰고 아무것도 저장하지 않는다. 값을 바꾸면 `test_pinned_values` 를 함께 고친다.
 - `src/capa_simulation/services/usage_basis.py` — 사용기준이 HBM·EDP 가 아니어서 일정 기준 가용대수에 세지 않는 설비를
   고정 지분으로 세고 알림 한 줄을 만든다(`simulation_cache.get_usage_excluded_equipment`).
 - `src/capa_simulation/services/equipment_bulk_delete.py` — 일괄 삭제·되돌리기를 업무 키로 한다(9장, 비가동 일정도 뺀다).
