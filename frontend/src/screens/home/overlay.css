@@ -108,6 +108,21 @@
   border: 0;
   transform: translateY(-50%);
 }
+/* 판을 내려 손잡이 줄이 붙으면 줄 위로 삐져나온 몫(단추 18 − 손잡이)/2 만큼 내려 화면 칸 위끝에 잘리지 않게 한다 — 줄이 붙는 선에 닿기 그만큼
+   앞부터 같은 빠르기로 내려 단추가 그 자리에 멈춰 선다(달 머리 줄과 같은 스크롤 연동 — 모르는 브라우저는 줄 가운데 그대로). */
+@supports (animation-timeline: view()) {
+  .capa-home-month-step {
+    --home-step-over: calc((18px - var(--home-scrollbar, 10px)) / 2);
+    animation: capa-home-month-step linear both;
+    animation-timeline: --capa-home-board;
+    animation-range: exit-crossing calc(-1 * var(--home-step-over)) exit-crossing 0px;
+  }
+}
+@keyframes capa-home-month-step {
+  to {
+    translate: 0 var(--home-step-over);
+  }
+}
 .capa-home-month-step-key {
   flex: none;
   width: 20px;

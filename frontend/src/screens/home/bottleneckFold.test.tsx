@@ -152,6 +152,12 @@ beforeEach(() => {
     return 0
   })
 })
+/** 라벨 칸 줄 — 구획 칸(.capa-home-label-part)은 풀어 월 칸 줄과 하나씩 맞댄다. */
+function labelRows(container: HTMLElement): Element[] {
+  const column = container.querySelector('[data-key=production_lob_label_canvas]') as HTMLElement
+  return [...column.children].flatMap((child) => (child.matches('.capa-home-label-part') ? [...child.children] : [child]))
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -217,12 +223,12 @@ describe('상세 B/N 접기', () => {
     view.unmount()
     const again = board()
     expect(unfoldKey(again.container).textContent).toBe(FOLD_TEXT.close)
-    const labels = again.container.querySelector('[data-key=production_lob_label_canvas]') as HTMLElement
+    const labels = labelRows(again.container)
     const canvas = again.container.querySelector('.capa-home-month-canvas') as HTMLElement
-    expect(labels.lastElementChild?.getAttribute('data-side')).toBe('labels')
+    expect(labels.at(-1)?.getAttribute('data-side')).toBe('labels')
     expect(canvas.lastElementChild?.getAttribute('data-side')).toBe('months')
     expect(canvas.lastElementChild?.getAttribute('aria-hidden')).toBe('true')
-    expect(canvas.children.length).toBe(labels.children.length)
+    expect(canvas.children.length).toBe(labels.length)
     fireEvent.click(unfoldKey(again.container))
     expect(folds(again.container).every((box) => box.hasAttribute('data-folded'))).toBe(true)
   })

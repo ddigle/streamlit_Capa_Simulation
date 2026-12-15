@@ -169,12 +169,6 @@
 .cs-number button .capa-icon {
   font-size: 18px;
 }
-.cs-date input {
-  color-scheme: light;
-}
-:root[data-theme='dark'] .cs-date input {
-  color-scheme: dark;
-}
 .cs-number-row {
   display: flex;
   align-items: center;

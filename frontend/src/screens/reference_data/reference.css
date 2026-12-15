@@ -297,7 +297,10 @@
   cursor: pointer;
 }
 
-/* 조회 조건 「공정」 판 */
+/* 조회 조건 「공정」 판 — 단추 줄 · 찾기 칸 · 공정 알약 사이는 같은 틈 10. */
+[data-key='sidebar_process_dialog'] .capa-action-row {
+  margin-bottom: 10px;
+}
 .capa-process-tiles {
   display: flex;
   flex-wrap: wrap;

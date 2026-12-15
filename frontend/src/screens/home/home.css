@@ -322,10 +322,17 @@
 .capa-home-head-cell {
   flex: none;
 }
-/* 구획 제목 띠 — 그 구획을 보는 동안 달 머리 줄 밑에 붙고, 다음 구획 띠가 오면 그 위에 겹친다. 띠 오른쪽(월 칸 위)은 같은 바탕 덮개(::after)로
+/* 라벨 칸 한 구획(제목 띠 + 라벨 그림) — 붙은 띠가 이 칸을 벗어나지 않아, 다음 구획 띠가 올라오면 앞 띠가 함께 밀려 달 머리 줄 밑으로 들어간다. */
+.capa-home-label-part {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+}
+/* 구획 제목 띠 — 그 구획을 보는 동안 달 머리 줄 밑에 붙고, 다음 구획 띠가 오면 밀려 올라간다. 띠 오른쪽(월 칸 위)은 같은 바탕 덮개(::after)로
    가려 밑에 지나가는 그림을 누르지 않게 한다(판 밖은 판이 잘라 낸다). 덮개가 띠 밖으로 나가도록 띠는 세로만 자른다.
    스크롤 연동을 모르는 브라우저는 다시 세운 달 머리 줄이 늘 숨으므로 띠가 손잡이 바로 밑에 붙는다(머리 줄 몫은 아래 @supports 안에서만 비운다). */
-.capa-home-labels > .capa-home-title-row[data-band] {
+.capa-home-label-part > .capa-home-title-row[data-band] {
   position: sticky;
   top: calc(var(--home-scrollbar, 10px) - 1rem);
   z-index: 5;
@@ -333,7 +340,7 @@
   overflow-y: clip;
   background: var(--st-background-color);
 }
-.capa-home-labels > .capa-home-title-row[data-band]::after {
+.capa-home-label-part > .capa-home-title-row[data-band]::after {
   content: '';
   position: absolute;
   top: 0;
@@ -346,13 +353,29 @@
   .capa-home-board {
     view-timeline: --capa-home-board block;
   }
-  .capa-home-labels > .capa-home-title-row[data-band] {
+  .capa-home-label-part > .capa-home-title-row[data-band] {
     top: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) - 1rem);
   }
   .capa-home-head {
     animation: capa-home-head linear both;
     animation-timeline: --capa-home-board;
     animation-range: exit-crossing 0px exit-crossing 1px;
+  }
+  /* 밀려 올라가는 앞 띠의 글 · 단추는 달 머리 줄에 잘리기 전(띠 위 안 여백만큼 밀리는 동안)에 사라진다 — 판 끝에서 멈춰도 잘린 제목이 남지 않는다.
+     밀리기 시작하는 자리는 구획 아래끝이 붙은 띠 아래끝(손잡이 + 달 머리 줄 + 띠)에 닿을 때다. */
+  .capa-home-label-part {
+    view-timeline: --capa-home-part block;
+  }
+  .capa-home-label-part > .capa-home-title-row[data-band] > * {
+    --home-band-end: calc(var(--home-scrollbar, 10px) + var(--home-head, 0px) + var(--home-title-band, 58px));
+    animation: capa-home-band-out linear both;
+    animation-timeline: --capa-home-part;
+    animation-range: exit-crossing calc(100% - var(--home-band-end)) exit-crossing calc(100% - var(--home-band-end) + var(--home-band-top, 8px));
+  }
+}
+@keyframes capa-home-band-out {
+  to {
+    opacity: 0;
   }
 }
 @keyframes capa-home-head {
