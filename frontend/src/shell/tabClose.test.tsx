@@ -340,6 +340,8 @@ describe('탭 메뉴 여럿 닫기', () => {
     const view = render(<Harness store={store} />)
     fireEvent.contextMenu(tab(view.container, 'static_capa'), { clientX: 200, clientY: 90 })
     fireEvent.click(item('모두 닫기'))
+    // 남는 탭의 편집은 사라지지 않으므로 물음에 적지 않는다.
+    expect(ask()?.[1]).toBe('적용하지 않은 편집이 사라집니다 — 생산 계획 · PKG PLAN')
     answer('confirm')
     expect(store.getState().tabs).toEqual(['standard_target_capa'])
     expect(store.getState().active).toBe('standard_target_capa')

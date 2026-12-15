@@ -14,11 +14,13 @@ import { fill, focusActiveTab, type CloseManyMode } from './PageTabs.tsx'
 /** 닫기 갈래 — 한 탭(×) · 누른 탭만 남김 · 모두. */
 export type CloseMode = 'one' | CloseManyMode
 
-/** 닫을 탭(보이는 차례) — 고정 탭은 닫지 않고, 탭 하나만 남았으면 × 도 닫지 않는다. */
-export function closingTabs(state: { tabs: readonly TabKey[]; pinned: readonly TabKey[] }, target: TabKey, mode: CloseMode): TabKey[] {
+/** 닫을 탭(보이는 차례) — 고정 탭은 닫지 않고 탭 하나는 늘 남는다: 하나만 남았으면 × 도 닫지 않고, 고정 탭이 없을 때 「모두 닫기」 는 지금 탭을
+ *  남긴다(남는 탭의 편집은 물음에도 적지 않는다). */
+export function closingTabs(state: { tabs: readonly TabKey[]; pinned: readonly TabKey[]; active: TabKey }, target: TabKey, mode: CloseMode): TabKey[] {
   const free = state.tabs.filter((key) => !state.pinned.includes(key))
   if (mode === 'one') return free.includes(target) && state.tabs.length > 1 ? [target] : []
-  return mode === 'all' ? free : free.filter((key) => key !== target)
+  if (mode === 'others') return free.filter((key) => key !== target)
+  return free.length === state.tabs.length ? free.filter((key) => key !== state.active) : free
 }
 
 /** 닫으면 사라지는 적용 전 편집 — 탭마다 「화면 · 편집표」 한 줄. */
@@ -55,10 +57,10 @@ export function useTabClose(
       const before = store.getState().active
       if (mode === 'one') store.getState().close(target)
       else store.getState().closeMany(closing, mode === 'others' ? target : null)
-      const after = store.getState()
-      // 닫은 탭의 적용 전 편집 표지는 곧바로 걷는다(칩 · 탭 점 · 떠나기) — 하나는 남겨야 해 닫지 않은 탭의 편집은 그대로다.
-      for (const key of closing) if (!after.tabs.includes(key)) localEditsStore.getState().set(key, null)
-      if (after.active !== before) onMoved(after.active)
+      // 닫은 탭의 적용 전 편집 표지는 곧바로 걷는다(칩 · 탭 점 · 떠나기).
+      for (const key of closing) localEditsStore.getState().set(key, null)
+      const after = store.getState().active
+      if (after !== before) onMoved(after)
     },
     [store, onMoved],
   )
@@ -109,7 +111,7 @@ export function useTabClose(
       <ConfirmDialog
         open={asked !== null}
         title={asked?.title ?? ''}
-        confirmLabel={texts.discard ?? ''}
+        confirmLabel={texts.discard ?? asked?.title ?? ''}
         onConfirm={answer}
         onClose={() => setAsked(null)}
         name="tab_close"
