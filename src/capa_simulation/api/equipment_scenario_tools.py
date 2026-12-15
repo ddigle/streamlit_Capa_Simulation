@@ -72,11 +72,13 @@ def _database() -> str:
     return equipment_scenarios._database()
 
 
-def _session(database: str) -> EquipmentSession:
+def _session(database: str, *, advance: bool = True) -> EquipmentSession:
     """요청 쌍(머리 `X-Capa-Eq` — 없으면 새 세션 기본값)의 설비 세션."""
     from capa_simulation.api import equipment_scenarios
 
-    return equipment_scenarios.open_session(database, equipment_scenarios.requested_pair())
+    return equipment_scenarios.open_session(
+        database, equipment_scenarios.requested_pair(), advance=advance
+    )
 
 
 def unsaved_edits(session: EquipmentSession | None = None) -> int:
@@ -1051,7 +1053,8 @@ def unsaved_state(session: EquipmentSession | None = None) -> dict[str, Any]:
 
     if session is None:
         try:
-            session = _session(_database())
+            # 칸을 고칠 때마다 다시 묻는 곁 요청 — 쌍을 앞당기지 않는다.
+            session = _session(_database(), advance=False)
         except Exception:  # noqa: BLE001 — 설비 DB 를 못 읽으면 표지만 뺀다(줄은 껍데기 몫)
             session = None
     count = unsaved_edits(session)
@@ -1223,8 +1226,9 @@ def _save_section(session: EquipmentSession, count: int) -> dict[str, Any]:
 def popup_save(body: Mapping[str, Any]) -> dict[str, Any]:
     """팝업 「설비 데이터 저장」 — 그 탭 설비 편집본 한 벌(설비 마스터 · Space 배치 · 층 대기분 ·
     FAB 대기분)을 세 창구가 함께 쓰는 저장(`space_draft.save` — 지금 `save_equipment_buffer`)으로
-    쓴다. 이 누름이 남의 저장을 처음 알아채 편집본을 다시 세웠으면 쓰지 않고 지금 저장소 충돌 글로
-    거절한다(지금 팝업은 그 누름을 저장소가 거부하고 다음 회차가 편집본을 다시 세운다)."""
+    쓴다. 이 누름이 남의 저장을 처음 알아채 편집본을 다시 세웠으면 쓰지 않고 지금 저장소 충돌
+    글(고치던 일정을 다시 얹었으면 그 수를 말하는 글)로 거절한다(지금 팝업은 그 누름을 저장소가
+    거부하고 다음 회차가 편집본을 다시 세운다)."""
     from capa_simulation.api import space_draft
     from capa_simulation.persistence.equipment_repository import EquipmentRevisionConflict
 
@@ -1244,6 +1248,10 @@ def popup_save(body: Mapping[str, Any]) -> dict[str, Any]:
         if held is None:
             raise Refused(409, "no_draft", "저장할 설비 편집본이 없습니다.")
         if opened.now and held.rebuilt_by:
+            if held.rebuilt_short and space_draft.schedule_edits(held):
+                # 고치던 일정은 새 저장본 위에 남았다 — 다시 고치라 하지 않고 남은 수를 말한다.
+                kept = f"{held.rebuilt_short}. 확인한 뒤 다시 저장하세요."
+                raise Refused(409, "conflict", "저장하지 못했습니다: " + kept)
             conflict = EquipmentRevisionConflict("common", held.rebuilt_by)
             raise Refused(409, "conflict", "저장하지 못했습니다: " + _plain(str(conflict)))
         try:

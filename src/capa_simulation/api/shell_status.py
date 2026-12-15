@@ -169,12 +169,13 @@ def conditions(
 
 def equipment_session() -> Any | None:
     """요청 쌍(없으면 새 세션 기본값)의 설비 세션 — 머리 띠 꼬리 · 조건 줄이 함께 쓴다(한 번만
-    연다). 설비 DB 를 못 읽으면 None."""
+    연다). 손길 확인 때 도는 곁 요청이라 쌍을 앞당기지 않는다(`pair_move.advance` — 다음 조작 몫).
+    설비 DB 를 못 읽으면 None."""
     from capa_simulation.api import space_editor
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
 
     try:
-        return space_editor.open_session(space_editor.equipment_database())
+        return space_editor.open_session(space_editor.equipment_database(), advance=False)
     except (*BOOTSTRAP_ERRORS, space_editor.SpaceRequestError):
         return None
 

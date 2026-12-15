@@ -974,14 +974,16 @@ def _carried(
 ) -> tuple[str, ...]:
     """새로 세울 표가 이을 불러온 목록 — 이 탭의 앞 표가 다른 저장본의 것이고 같은 쌍이거나 그
     쌍에서 이 쌍으로 옮겼으면(남의 저장 · 쌍 옮김 · Space 가 다시 세움) 앞 표의 목록이다. 지금 앱은
-    편집본을 다시 세워도(세션 옮김 포함) 불러온 목록(`GRID_LOADED_KEY`)을 지킨다. 사람이 고른 다른
-    쌍(팝업 불러오기)은 잇지 않는다. 부르는 쪽이 그 탭 잠금을 든다."""
+    편집본을 다시 세워도(세션 옮김 포함) 불러온 목록(`GRID_LOADED_KEY`)을 지킨다. 쌍 없이(새 세션
+    기본값) 연 표는 그때 기본값이던 쌍으로 다시 열어도 같은 쌍이다. 사람이 고른 다른 쌍(팝업
+    불러오기)은 잇지 않는다. 부르는 쪽이 그 탭 잠금을 든다."""
     from capa_simulation.api import pair_move
 
     before = BOOK.previous(user, tab)
     if before is None or before.token == token or not before.loaded:
         return ()
-    if before.pair == pair:
+    default = (before.session.scenario_id, before.session.schedule_revision_id)
+    if before.pair == pair or (before.pair is None and pair == default):
         return before.loaded
     moved = pair_move.moved_from(before.pair)
     return before.loaded if moved is not None and moved.new == pair else ()
@@ -1111,7 +1113,7 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
         # 그 누름은 옛 편집본 위의 것이다, 지금 base 대조처럼).
         reopened = reopen_after_others_save(item)
         if reopened is not None:
-            return reopened
+            return _with_late_edits(item, ops, reopened)
         # 바뀐 줄은 표 밖 · 세션 변화(낡은 세션 잠금 등)까지 견준다 — 따라잡기 앞의 표 모양에서.
         before = _rows_by_id(item.view, item.state.loaded)
         follow_today(item)
@@ -1230,14 +1232,40 @@ def discard(item: EquipmentDraft) -> dict[str, Any]:
 
     with item.lock:
         # 남의 저장 뒤 첫 「모두 버리기」 는 다시 연 편집본 답(others-save (나) — 버린 편집이 있으면
-        # EQ-05, 없으면 「다시 열었습니다」 한 번, 리드 L21 D3).
+        # EQ-05, 없으면 「다시 열었습니다」 한 번, 리드 L21 D3). 다시 얹은 일정은 이 누름이 버리라
+        # 한 것이라 남기지 않는다.
         reopened = reopen_after_others_save(item)
         if reopened is not None:
-            return reopened
+            return _with_nothing_left(item, reopened)
         item.buffer()
         space_draft.reset(item.user, item.tab, keep_fab=True)
         follow_today(item)
         return full_payload(item)
+
+
+def _with_nothing_left(item: EquipmentDraft, answer: dict[str, Any]) -> dict[str, Any]:
+    """다시 연 편집본에 다시 얹은 편집이 남았으면 그것까지 버린 답(「모두 버리기」) — 알림은 「…
+    다시 열었습니다」 한 줄이다."""
+    from capa_simulation.api import space_draft
+    from capa_simulation.components.equipment_data_workspace import (
+        _replaced_by_words,
+        reopened_notice,
+    )
+
+    user, _tab = _who()
+    again = BOOK.get(str(answer[REOPENED_ANSWER]["draft_id"]), user)
+    with again.lock:
+        if not again.buffer().unsaved():
+            return answer
+        space_draft.reset(again.user, again.tab, keep_fab=True)
+        follow_today(again)
+        number = _replaced_by_words(item.token, session_snapshot(again.session))
+        return {
+            REOPENED_ANSWER: {
+                **full_payload(again),
+                "result": {"kind": "info", "text": reopened_notice(number, renamed=0)},
+            }
+        }
 
 
 # --------------------------------------------------------------------------- 저장
@@ -1343,19 +1371,22 @@ def reopen_after_others_save(
     편집이 있었으면 버림 알림(그 탭 설비 편집본의 `rebuilt_note` — Space 와 한 벌, EQ-05)을,
     없었으면 「… 최신 저장본으로 다시 열었습니다 · 이름 바뀐 호기 n대」 한 번(`reopened_notice` —
     결과 글)을 낸다. 불러온 목록은 남긴다(이름이 바뀐 저장본 호기는 새 이름 id 로 — 지금
-    `renamed_saved_ids`). 쌍이 옮은 탭(남의 저장 뒤 합쳐지지 않음 — `pair_move`)은 지금
-    길(`draft_moved` — 화면이 다시 열고 SB-14) 그대로 둔다. 알아챌 것이 없으면 None. 부르는 쪽이
-    item.lock 을 든다(다시 들어가도 되는 잠금)."""
+    `renamed_saved_ids`). 고치던 일정을 들고 쌍을 앞당긴 탭(`pair_move.advance` — 다른 시나리오의
+    「함께 넣기」 만 들어옴)도 이 길로 옮긴 쌍에서 다시 연다. 쌍이 옮은 탭(남의 저장 뒤 합쳐지지
+    않음 — `pair_move`)은 지금 길(`draft_moved` — 화면이 다시 열고 SB-14) 그대로 둔다. 알아챌 것이
+    없으면 None. 부르는 쪽이 item.lock 을 든다(다시 들어가도 되는 잠금)."""
     from capa_simulation.api import pair_move, space_draft, space_editor
+    from capa_simulation.api.equipment_scenarios import requested_pair
     from capa_simulation.components.equipment_data_workspace import (
         _replaced_by_words,
         reopened_notice,
     )
     from capa_simulation.services.equipment_grid import move_ids, renamed_saved_ids
 
-    if item.pair is not None and pair_move.moved_from(item.pair) is not None:
+    moved = pair_move.moved_from(item.pair)
+    if moved is not None and not moved.carried:
         return None
-    if not same_pair(item):
+    if not same_pair(item) and (moved is None or moved.new != requested_pair()):
         return None
     held = space_draft.peek(item.user, item.tab)
     if held is not None and held.token != item.token:
@@ -1363,7 +1394,8 @@ def reopen_after_others_save(
         # (`draft_moved` — 화면이 다시 열고, 버림 알림은 다시 연 답이 한 번).
         return None
     session = space_editor.open_session(item.database)
-    if item.pair is not None and pair_move.moved_from(item.pair) is not None:
+    moved = pair_move.moved_from(item.pair)
+    if moved is not None and not moved.carried:
         # 이 요청이 세션을 열며 쌍이 합쳐지지 않음을 알아채 옮겼다(`pair_move.resolve`) — 지금 길
         # (`draft_moved` · SB-14) 그대로.
         return None
@@ -1383,6 +1415,51 @@ def reopen_after_others_save(
     if refusal is not None:
         answer["refusal"] = refusal
     return answer
+
+
+def _schedule_only(op: Mapping[str, Any]) -> bool:
+    """일정 일곱 칸만 바꾸는 op 인가(칸 · 값 넣기 · 붙여넣기 · 칸 되돌리기 · 날짜 밀기 — 반입 · Qual
+    일정)."""
+    from capa_simulation.services.equipment_contract import SCENARIO_SCHEDULE_COLUMNS
+
+    name = op.get("op")
+    if name == "shift":
+        return True
+    if name == "paste":
+        columns = op.get("cols")
+        return isinstance(columns, list) and set(columns) <= set(SCENARIO_SCHEDULE_COLUMNS)
+    return name in ("cell", "set", "revert") and op.get("col") in SCENARIO_SCHEDULE_COLUMNS
+
+
+def _with_late_edits(
+    item: EquipmentDraft, ops: Sequence[Mapping[str, Any]], answer: dict[str, Any]
+) -> dict[str, Any]:
+    """남의 저장을 처음 알아챈 그 누름이 일정 칸 고침이면 다시 연 편집본 위에 얹은 답 — 알림은
+    고치던 일정이 남았다고 말하는데 방금 친 칸만 사라지지 않게. 다시 연 표의 일정이 잠겼거나(같은
+    시나리오에 남이 일정을 저장함) 공통 칸 · 행 op 가 섞인 누름은 지금처럼 얹지 않는다."""
+    from capa_simulation.services.equipment_grid import moved_op, renamed_saved_ids
+
+    reopened = answer[REOPENED_ANSWER]
+    user, _tab = _who()
+    again = BOOK.get(str(reopened["draft_id"]), user)
+    with again.lock:
+        if again.context.stale_lock or not ops or not all(map(_schedule_only, ops)):
+            return answer
+        renamed = renamed_saved_ids(
+            session_snapshot(item.session).unit_key_pairs,
+            session_snapshot(again.session).unit_key_pairs,
+        )
+        late = [moved_op({**op, "base": again.context.base}, renamed) for op in ops]
+        done = apply(again, [op for op in late if op is not None])
+        if REOPENED_ANSWER in done:
+            return done
+        fresh = full_payload(
+            again,
+            notice=reopened.get("notice"),
+            notice_short=reopened.get("noticeShort"),
+            notice_id=reopened.get("noticeId"),
+        )
+    return {**answer, REOPENED_ANSWER: {**fresh, "result": reopened.get("result")}}
 
 
 def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:

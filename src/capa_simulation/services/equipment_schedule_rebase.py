@@ -71,6 +71,7 @@ class RebasedSchedule:
     - `equipment`·`downtime` — 다시 얹은 편집본 두 표.
     - `applied` — 다시 얹어 남은 일정 편집 수(새 저장본과 다른 일정 칸 + 바뀐 비가동 줄).
     - `dropped`·`dropped_units` — 남이 지운 호기라 버린 편집 수와 그 편집본 설비명(자연 정렬).
+    - `names` — 이어진 저장본 호기의 편집본 설비명 → 다시 얹은 표의 설비명.
     """
 
     equipment: pd.DataFrame
@@ -78,6 +79,7 @@ class RebasedSchedule:
     applied: int = 0
     dropped: int = 0
     dropped_units: tuple[str, ...] = ()
+    names: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -250,6 +252,7 @@ def rebase_schedule_edits(
         applied=applied + applied_rows,
         dropped=dropped + dropped_rows,
         dropped_units=tuple(sorted(gone | gone_rows, key=natural_name_key)),
+        names={name: targets[key] for key, name in edits.names.items() if key in targets},
     )
 
 

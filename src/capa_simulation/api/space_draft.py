@@ -16,10 +16,14 @@
 - **남이 저장하면 다시 세운다** — 같은 쌍인데 저장본 토큰(`revision_token`)이 바뀌었으면 버리고 새로
   세운다. 가정 역할로 찍힌 배치 편집은 남의 **공통** 저장(토큰의 일정 쪽 그대로)이면 배치 일곱 칸을
   새 저장본 위에 다시 얹는다(지금 `ensure_equipment_drafts` 의 `reapply_layout_edits` 갈래 — 설계
-  9장). 버린 편집이 있었으면 응답이 지금 버림 알림(`discarded_notice` — `EQ-05`)과 같은 글을 싣는다.
-  FAB 대기분은 남긴다. **이 탭이 쌍을 바꿨으면**(쌍이 다름) 저장 안 한 설비 편집이 있을 때 새로 열지
-  않고 (지금 `select_equipment_scenario` 의 거절 — 확인한 불러오기는 먼저 버린다), 없으면 새 쌍에서
-  말없이 다시 세우며 FAB 대기분을 옮긴다(지금 `reset_equipment_drafts(keep_fab=True)`).
+  9장). **일정 편집**(날짜 여섯 · 시나리오 메모 · 비가동 줄)은 이 시나리오의 일정을 남이 고치지
+  않았을 때(`_schedule_carries` — 남의 공통 저장 · 입력 비가동 저장 · 다른 시나리오의 「함께 넣기」
+  만) 새 저장본 위에 다시 얹는다(`services.equipment_schedule_rebase`) — 지금 앱은 버린다. 다시
+  얹었거나 버린 편집이 있었으면 응답이 사건 알림 `EQ-05` 글을 싣는다(일정 편집이 없었으면 지금
+  버림 알림 `discarded_notice` 와 같은 글). FAB 대기분은 남긴다. **이 탭이 쌍을 바꿨으면**(쌍이
+  다름) 저장 안 한 설비 편집이 있을 때 새로 열지 않고 (지금 `select_equipment_scenario` 의 거절 —
+  확인한 불러오기는 먼저 버린다), 없으면 새 쌍에서 말없이 다시 세우며 FAB 대기분을 옮긴다(지금
+  `reset_equipment_drafts(keep_fab=True)`).
 - **적용**(`stage_floor` · `stage_fab`)은 지금 화면 적용 뒤의 반영(`replace_equipment_buffer` ·
   `stage_floor_*` · `stage_editor_module_layouts` · `stage_unit_renames` · `stamp_layout_role` ·
   `stage_fab_layout`)과 같은 규칙이다 — 저장값과 같아진 층 값은 대기분에서 빼고, 층마다 첫 대기분이
@@ -54,11 +58,16 @@ if TYPE_CHECKING:
 
     from capa_simulation.api.space_editor import SpaceContext
     from capa_simulation.equipment_scenario_activation import EquipmentSession
-    from capa_simulation.persistence.equipment_repository import EquipmentSnapshot
+    from capa_simulation.persistence.equipment_repository import (
+        EquipmentScenarioSummary,
+        EquipmentSnapshot,
+    )
+    from capa_simulation.services.equipment_schedule_rebase import SavedSchedule
     from capa_simulation.services.fab_layout import FabLayoutMark
     from capa_simulation.services.floor_layout_mark import FloorLayoutMark
     from capa_simulation.services.floor_layout_profile import FloorKey
     from capa_simulation.services.floor_layout_stack import FloorStack
+    from capa_simulation.services.layout_overlay import ReappliedLayout
     from capa_simulation.services.space_layout_edit import ModuleLayout, PendingRenames
 
 Frames = tuple["pd.DataFrame", "pd.DataFrame", "pd.DataFrame"]
@@ -79,6 +88,20 @@ REBUILT_MESSAGE: Final = (
 # 지금 화면 사건 알림 `EQ-05` 의 짧은 글(`ensure_equipment_drafts` — 「다른 사용자가 {number}을
 # 저장해 내 설비 편집을 버렸습니다」).
 REBUILT_SHORT: Final = "다른 사용자가 {number} 저장해 내 설비 편집을 버렸습니다"
+# 고치던 일정을 새 저장본 위에 다시 얹었을 때의 짧은 글 — 버린 것이 없을 때 · 일정 밖 편집은 버렸을
+# 때 · 남이 지운 호기의 편집만 있었을 때 · 지운 호기의 몫이 섞였을 때(일정 밖 편집은 전문이 말한다).
+CARRIED_SHORT: Final = "{cause} 편집본을 새로 세웠습니다 — 일정 편집 {count:,}건은 다시 얹었습니다"
+CARRIED_REST_SHORT: Final = (
+    "{cause} 일정 밖 편집을 버렸습니다 — 일정 편집 {count:,}건은 다시 얹었습니다"
+)
+GONE_SHORT: Final = "{cause} 지운 호기의 일정 편집 {count:,}건을 버렸습니다"
+CARRIED_GONE_SHORT: Final = (
+    "{cause} 일정 편집 {count:,}건은 다시 얹고 지운 호기의 {gone:,}건은 버렸습니다"
+)
+# 새로 세운 까닭 — 공통 대장이 바뀌었으면 남의 저장, 그대로면 다른 시나리오 저장이 이 시나리오에
+# 함께 넣은 것(새 비가동).
+SAVED_CAUSE: Final = "다른 사용자가 {number} 저장해"
+SPREAD_CAUSE: Final = "다른 설비 시나리오의 「함께 넣기」 {number} 들어와"
 
 
 @dataclass
@@ -147,6 +170,9 @@ class SpaceDraft:
     # 배치 편집 판정 메모 — ((번호, 세대), 있나). 세대가 같으면 다시 재지 않는다
     # (`has_layout_edits`).
     layout_memo: tuple[tuple[str, int], bool] | None = None
+    # 저장 안 한 일정 편집 수 메모 — ((번호, 세대), 수). 세대가 같으면 다시 세지
+    # 않는다(`schedule_edits`).
+    schedule_memo: tuple[tuple[str, int], int] | None = None
     # Space 「호기 정보」 창에서 고쳐 적용한 칸(지금 설비명, 칸 — 따라간 묶음 형제 칸 포함, 지금
     # `PENDING_SHEET_CELLS_KEY`). 저장 안 한 배치 상자가 지금도 저장본과 다른 칸을 「호기 정보 칸
     # n건」 으로 세고 「설비 마스터 다른 편집」 셈에서 뺀다. 편집본과 함께 버려지고(다시 세움 · 모두
@@ -411,12 +437,16 @@ def _overlay_edit_count(held: SpaceDraft) -> int:
     return len(layout_edits(held.frames[1], held.saved[1], held.pending_renames().units).unit_names)
 
 
-def _reapply_of(held: SpaceDraft, token: str) -> _Reapply | None:
+def _reapply_of(held: SpaceDraft, token: str, *, spread: bool) -> _Reapply | None:
     """다시 얹기 재료 — 가정 역할로 찍힌 배치 편집이 있고 토큰의 일정 쪽이 그대로(남의 **공통**
-    저장)일 때만(지금 `_reapply_material`). 그 밖이면 None(지금처럼 버린다)."""
+    저장)일 때만(지금 `_reapply_material`). 쌍이 「함께 넣기」 를 따라 앞당겨졌으면(`spread`) 일정
+    쪽이 달라도 얹는다 — 「함께 넣기」 는 그 시나리오의 배치 차이를 그대로 옮긴다. 그 밖이면
+    None(지금처럼 버린다)."""
     from capa_simulation.components.equipment_data_workspace import layout_lock_origins
 
-    if held.role != "overlay" or _token_schedule(held.token) != _token_schedule(token):
+    if held.role != "overlay":
+        return None
+    if _token_schedule(held.token) != _token_schedule(token) and not spread:
         return None
     if not held.unit_keys:
         return None
@@ -427,6 +457,81 @@ def _reapply_of(held: SpaceDraft, token: str) -> _Reapply | None:
         origins=layout_lock_origins(held.frames[1], saved, held.pending_renames().units),
         old_keys=dict(held.unit_keys),
         approved=dict(held.module_layouts),
+    )
+
+
+def _book(held: SpaceDraft) -> SavedSchedule:
+    """편집본이 나온 저장본의 일정 쪽 재료(설비 마스터 · 비가동 일정 · 호기 키)."""
+    from capa_simulation.services.equipment_schedule_rebase import SavedSchedule
+
+    return SavedSchedule(held.saved[1], held.saved[2], held.unit_keys)
+
+
+def schedule_edits(held: SpaceDraft) -> int:
+    """저장 안 한 일정 편집 수(고친 일정 칸 + 바뀐 비가동 줄 — 저장본에 있던 호기만 — + 일정 칸의 못
+    읽은 글). (번호, 세대) 열쇠로 한 번만 센다."""
+    from capa_simulation.services.equipment_schedule_rebase import (
+        rebase_unread_cells,
+        schedule_edit_count,
+    )
+
+    key = (held.draft_id, held.generation)
+    memo = held.schedule_memo
+    if memo is not None and memo[0] == key:
+        return memo[1]
+    count = (
+        schedule_edit_count(
+            _book(held), held.frames[1], held.frames[2], held.pending_renames().units
+        )
+        if held.frames_changed()
+        else 0
+    ) + len(rebase_unread_cells(held.overlay, held.unit_keys, held.unit_keys))
+    held.schedule_memo = (key, count)
+    return count
+
+
+def spreads_to(
+    database: str,
+    user: str,
+    tab: str,
+    pair: tuple[str, str | None],
+    scenario: EquipmentScenarioSummary,
+) -> bool:
+    """그 탭이 `pair` 위에서 고치던 일정을 들었고, 그 뒤 그 시나리오(`scenario` — 지금 목록 줄)
+    최신까지가 다른 시나리오의 「함께 넣기」(와 입력 비가동 저장)뿐인가 — `pair_move.advance` 가
+    쌍을 앞당길 때. 일정 내용이 그대로면(입력 비가동만 — 낡은 것이 아님) 앞당길 것이 없다. 부르는
+    쪽이 탭 잠금을 든다."""
+    from capa_simulation.api.pair_move import spread_only
+
+    held = peek(user, tab)
+    if held is None or held.scenario_id != pair[0]:
+        return False
+    base = _token_schedule(held.token)
+    return (
+        base != scenario.latest_content_id
+        and spread_only(database, base, pair[1])
+        and spread_only(database, pair[1], scenario.latest_schedule_revision_id)
+        and schedule_edits(held) > 0
+    )
+
+
+def _schedule_carries(held: SpaceDraft, session: EquipmentSession) -> bool:
+    """고치던 일정을 이 세션의 저장본 위에 다시 얹어도 되나 — 편집본을 세운 뒤 이 설비 시나리오의
+    일정을 남이 고치지 않았을 때(공통 대장 · 입력 비가동만 바뀌었거나 다른 시나리오의 「함께
+    넣기」 만 들어옴)만이다. 같은 시나리오에 남이 일정을 저장했으면 지금처럼 버린다."""
+    from capa_simulation import settings
+    from capa_simulation.api.pair_move import spread_only
+
+    schedule = session.snapshot.schedule if session.snapshot is not None else None
+    if schedule is None or session.scenario is None or held.scenario_id != session.scenario_id:
+        return False
+    base = _token_schedule(held.token)
+    database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
+    if schedule.content_id != base:
+        # 세션이 이미 옮겼다(앞당긴 쌍 · 새 공식 발행을 따라간 기본값).
+        return spread_only(database, base, schedule.schedule_revision_id)
+    return not session.stale or spread_only(
+        database, base, session.scenario.latest_schedule_revision_id
     )
 
 
@@ -443,24 +548,28 @@ def _live_rename_count(held: SpaceDraft) -> int:
 
 def _rebuild(context: Any, held: SpaceDraft, user: str, tab: str) -> SpaceDraft | None:
     """남의 저장으로 토큰이 바뀐 편집본을 새 저장본 위에 다시 세운다(지금 `ensure_equipment_drafts`
-    의 토큰 바뀜 갈래). 가정 배치 편집은 남의 공통 저장이면 다시 얹고 찍힌 역할을 남긴다. FAB
-    대기분은 설비 리비전과 무관한 따로 쓰기라 남긴다. 버린 편집이 있었으면(설비 마스터 칸 · 못 읽은
-    칸 · Space 배치 · 층 값) 지금 버림 알림과 같은 글을 든다. 남길 것이 없으면 None(편집본을 세우지
-    않음)."""
+    의 토큰 바뀜 갈래). 가정 배치 편집은 남의 공통 저장이면 다시 얹고 찍힌 역할을 남긴다. 일정
+    편집은 남이 이 시나리오의 일정을 고치지 않았으면 다시 얹는다(`_schedule_carries` — 지금 앱은
+    버린다). FAB 대기분은 설비 리비전과 무관한 따로 쓰기라 남긴다. 잃거나 다시 얹은 편집이
+    있었으면(설비 마스터 칸 · 못 읽은 칸 · Space 배치 · 층 값) 그 알림 글을 든다. 남길 것이 없으면
+    None(편집본을 세우지 않음)."""
     from capa_simulation.components.equipment_data_workspace import (
         _replaced_by_words,
         discarded_notice,
         revision_token,
     )
-    from capa_simulation.services.korean_particle import object_particle
     from capa_simulation.services.layout_overlay import reapply_layout_edits
 
     snapshot = context.snapshot
     token = revision_token(snapshot)
     lost = held.frames_changed() or held.floor_values_pending() or bool(held.overlay)
+    if held.fab is None and not lost:
+        return None
     overlay_dropped = _overlay_edit_count(held) if lost else 0
-    material = _reapply_of(held, token) if lost else None
-    renames_dropped = _live_rename_count(held) if material is not None else 0
+    spread = lost and _moved_on(held, context.session)
+    whole = spread and _master_kept(held, snapshot)
+    material = _reapply_of(held, token, spread=spread) if lost and not whole else None
+    renames_dropped = _live_rename_count(held) if lost else 0
     reapplied = (
         reapply_layout_edits(
             material.old_saved,
@@ -474,38 +583,240 @@ def _rebuild(context: Any, held: SpaceDraft, user: str, tab: str) -> SpaceDraft 
         if material is not None
         else None
     )
-    if held.fab is None and not lost:
-        return None
+    laid = reapplied is not None and bool(reapplied.reapplied)
     fresh = _fresh(context, user, tab)
     fresh.fab = held.fab
-    if reapplied is not None and reapplied.reapplied:
+    if reapplied is not None and laid:
         # 다시 얹은 편집은 저장 안 한 편집이다 — 찍힌 역할 · 편집기 묶음 모양 승인(다시 얹은 결과
         # 에서도 그 모양인 묶음만 새 이름으로)을 남긴다.
         fresh.frames = (fresh.frames[0], reapplied.equipment, fresh.frames[2])
         fresh.module_layouts = dict(reapplied.approved)
         fresh.role = "overlay"
         fresh.generation += 1
-    if lost:
-        number = _replaced_by_words(held.token, snapshot)
+    if not lost:
+        return fresh
+    number = _replaced_by_words(held.token, snapshot)
+    carried = _carry_schedule(held, fresh, context.session, whole=whole)
+    rest = carried is not None and _rest_edits(held, layout_told=reapplied is not None)
+    if carried is not None and (carried.kept or carried.dropped):
+        cause = _carried_cause(number, snapshot, whole=whole)
+        fresh.rebuilt_note = _carried_note(
+            cause, carried, reapplied, rest=rest, whole=whole, renames=renames_dropped
+        )
+        fresh.rebuilt_short = _carried_short(
+            cause, carried, dropped=rest and not whole, number=number
+        )
+    elif carried is not None and (whole or not rest and reapplied is None):
+        # 고치던 일정이 새 저장본과 같아졌고 버린 것도 없다 — 알릴 것이 없다.
+        return fresh
+    else:
         fresh.rebuilt_note = plain_text(
             discarded_notice(
                 number,
                 overlay_dropped=overlay_dropped,
                 reapplied=reapplied,
-                renames_dropped=renames_dropped,
+                renames_dropped=renames_dropped if material is not None else 0,
             )
         )
-        fresh.rebuilt_short = REBUILT_SHORT.format(number=f"{number}{object_particle(number)}")
-        fresh.rebuilt_by = number
+        fresh.rebuilt_short = _dropped_short(number)
+    fresh.rebuilt_by = number
     return fresh
+
+
+@dataclass(frozen=True)
+class _Carried:
+    """고치던 일정을 다시 얹은 결과 — 남은 편집 수(칸 · 비가동 줄 · 못 읽은 칸), 남이 지운 호기라
+    버린 수와 그 설비명."""
+
+    kept: int
+    dropped: int
+    units: tuple[str, ...]
+
+
+def _master_kept(held: SpaceDraft, snapshot: EquipmentSnapshot) -> bool:
+    """공통 대장이 그대로인 「함께 넣기」(새 비가동만)인가 — 설비 마스터 저장본이 바뀌지 않았으니
+    일정 밖 편집도 버릴 까닭이 없다."""
+    from capa_simulation.components.equipment_data_workspace import same_frame_content
+
+    return held.base_common == snapshot.revision.revision_id and same_frame_content(
+        held.saved[1], snapshot.equipment
+    )
+
+
+def _carry_schedule(
+    held: SpaceDraft, fresh: SpaceDraft, session: EquipmentSession, *, whole: bool
+) -> _Carried | None:
+    """고치던 일정 편집을 새로 세운 편집본(`fresh` — 가정 배치를 이미 얹었을 수 있다) 위에 다시
+    얹는다. 얹을 수 없는 때(남이 이 시나리오의 일정을 저장함)거나 일정 편집이 없으면 None. `whole`
+    이면(`_master_kept`) 일정 밖 편집도 그대로 옮긴다."""
+    from capa_simulation.services.equipment_contract import SCENARIO_SCHEDULE_COLUMNS
+    from capa_simulation.services.equipment_schedule_rebase import (
+        rebase_schedule_edits,
+        rebase_unread_cells,
+    )
+
+    if not _moved_on(held, session):
+        return None
+    unread = rebase_unread_cells(held.overlay, held.unit_keys, fresh.unit_keys)
+    done = rebase_schedule_edits(
+        _book(held),
+        held.frames[1],
+        held.frames[2],
+        _book(fresh),
+        renames=held.pending_renames().units,
+        onto=fresh.frames[1],
+        keep_common=whole,
+    )
+    if whole:
+        _move_rest(held, fresh)
+        fresh.frames = (held.frames[0], done.equipment, done.downtime)
+        fresh.generation += 1
+        return _Carried(done.applied + len(unread), 0, ())
+    if done.applied or unread:
+        fresh.frames = (fresh.frames[0], done.equipment, done.downtime)
+        fresh.overlay = unread
+        # Space 「호기 정보」 창에서 고친 일정 칸은 다시 얹은 뒤에도 그 창의 칸으로 센다.
+        fresh.sheet_cells = frozenset(
+            (done.names[name], column)
+            for name, column in held.sheet_cells
+            if name in done.names and column in SCENARIO_SCHEDULE_COLUMNS
+        )
+        fresh.generation += 1
+    return _Carried(done.applied + len(unread), done.dropped, done.dropped_units)
+
+
+def _move_rest(held: SpaceDraft, fresh: SpaceDraft) -> None:
+    """세 표 밖 편집(층 값 대기분 · 이름 바꿈 · 찍힌 역할 · 못 읽은 칸 …)을 새 편집본으로 옮긴다 —
+    설비 마스터 저장본이 그대로일 때만. 표의 되돌리기는 비운다(비가동 표가 바뀌어 옛 단계가 맞지
+    않는다)."""
+    fresh.canvases = dict(held.canvases)
+    fresh.marks = dict(held.marks)
+    fresh.labels = {key: dict(value) for key, value in held.labels.items()}
+    fresh.stacks = dict(held.stacks)
+    fresh.bases = dict(held.bases)
+    fresh.renames = held.renames
+    fresh.module_layouts = dict(held.module_layouts)
+    fresh.role = held.role
+    fresh.overlay = dict(held.overlay)
+    fresh.sheet_cells = held.sheet_cells
+    fresh.undo_cleared = held.undo_cleared or bool(held.undo)
+
+
+def _rest_edits(held: SpaceDraft, *, layout_told: bool) -> bool:
+    """일정 편집 밖의 편집이 있었나 — 기존 보유대수 · 공통 칸 · 새 호기 · 지운 호기 · 이름 바꿈
+    · 층 값 · 공통 칸의 못 읽은 글. 가정 배치 일곱 칸을 다시 얹는 갈래(`layout_told`)면 그 수와 빠진
+    호기를 따로 말하므로 세지 않는다."""
+    from capa_simulation.components.equipment_data_workspace import same_frame_content
+    from capa_simulation.services.equipment_contract import (
+        SCENARIO_LAYOUT_COLUMNS,
+        SCENARIO_SCHEDULE_COLUMNS,
+    )
+    from capa_simulation.services.equipment_grid import overlay_parts
+    from capa_simulation.services.equipment_schedule_rebase import common_edits_left
+
+    return (
+        held.floor_values_pending()
+        or not same_frame_content(held.saved[0], held.frames[0])
+        or any(overlay_parts(key)[1] not in SCENARIO_SCHEDULE_COLUMNS for key in held.overlay)
+        or common_edits_left(
+            held.saved[1],
+            held.frames[1],
+            held.pending_renames().units,
+            ignored=SCENARIO_LAYOUT_COLUMNS if layout_told else (),
+        )
+    )
+
+
+def _dropped_short(number: str) -> str:
+    """버린 것만 있는 알림의 짧은 글(지금 `EQ-05` 의 text)."""
+    from capa_simulation.services.korean_particle import object_particle
+
+    return REBUILT_SHORT.format(number=f"{number}{object_particle(number)}")
+
+
+def _carried_cause(number: str, snapshot: EquipmentSnapshot, *, whole: bool) -> str:
+    """편집본을 새로 세운 까닭 — 「다른 사용자가 공통 대장 r18을 저장해」 또는(공통 대장이 그대로)
+    「다른 설비 시나리오의 「함께 넣기」 r6이 들어와」."""
+    from capa_simulation.services.korean_particle import object_particle, with_subject_particle
+
+    if whole and snapshot.schedule is not None:
+        return SPREAD_CAUSE.format(
+            number=with_subject_particle(f"r{snapshot.schedule.revision_no}")
+        )
+    return SAVED_CAUSE.format(number=f"{number}{object_particle(number)}")
+
+
+def _carried_short(cause: str, carried: _Carried, *, dropped: bool, number: str) -> str:
+    """다시 얹은 알림의 알림창 짧은 글 — 남은 수 · 버린 것이 있었나 · 지운 호기의 몫."""
+    if not carried.kept:
+        return (
+            _dropped_short(number)
+            if dropped
+            else GONE_SHORT.format(cause=cause, count=carried.dropped)
+        )
+    if carried.dropped:
+        return CARRIED_GONE_SHORT.format(cause=cause, count=carried.kept, gone=carried.dropped)
+    text = CARRIED_REST_SHORT if dropped else CARRIED_SHORT
+    return text.format(cause=cause, count=carried.kept)
+
+
+def _carried_note(
+    cause: str,
+    carried: _Carried,
+    reapplied: ReappliedLayout | None,
+    *,
+    rest: bool,
+    whole: bool,
+    renames: int,
+) -> str:
+    """다시 얹은 알림의 전문(맨 글) — 무엇이 새 저장본 위에 남았고 무엇을 버렸나(`whole` 이면 일정
+    밖 편집도 남았다)."""
+    laid = []
+    if reapplied is not None and reapplied.reapplied:
+        laid.append(f"가정 배치 편집 {reapplied.reapplied:,}대(호기 위치)")
+    if carried.kept:
+        laid.append(f"일정 편집 {carried.kept:,}건")
+    text = f"{cause} 최신 저장본으로 편집본을 새로 세웠습니다."
+    if laid:
+        topic = "은" if carried.kept else "는"
+        text += f" 저장하지 않은 {' · '.join(laid)}{topic} 그 위에 다시 얹었습니다."
+    gone = tuple(dict.fromkeys((*carried.units, *(reapplied.dropped if reapplied else ()))))
+    if gone:
+        names = ", ".join(gone[:3]) + (" 외" if len(gone) > 3 else "")
+        count = f"(일정 편집 {carried.dropped:,}건)" if carried.dropped else ""
+        text += (
+            f" 그 사이 공통 대장에서 빠진 호기 {len(gone):,}대({names})의 편집{count}은 버렸습니다."
+        )
+    if rest and whole:
+        text += " 그 밖의 저장하지 않은 설비 편집도 그대로 남았습니다."
+    elif rest:
+        renamed = f" · 이름 바꿈 {renames:,}건" if renames else ""
+        text += (
+            f" 그 밖의 저장하지 않은 설비 편집(설비 마스터 공통 칸{renamed} · Space 배치 · 도면 "
+            "요소)은 버렸습니다."
+        )
+    return text + (" 확인한 뒤 저장하세요." if laid else "")
+
+
+def _same_base(held: SpaceDraft, pair: tuple[str, str | None] | None) -> bool:
+    """이 요청이 편집본을 세운 쌍을 실었나. 쌍 없이(새 세션 기본값) 세운 편집본은 그때 기본값이던
+    쌍을 실은 요청(기본값이 옮은 뒤 수명 문지기가 그 쌍으로 읽음 — `draft_life`)도 같은 쌍이다."""
+    return held.pair == pair or (held.pair is None and pair == (held.scenario_id, held.schedule_id))
+
+
+def _moved_on(held: SpaceDraft, session: EquipmentSession) -> bool:
+    """고치던 일정을 들고 이 세션의 저장본으로 옮길 수 있나 — 쌍이 달라도 `pair_move.advance` 가
+    앞당긴 것이지 사람이 다른 쌍을 고른 것이 아니다."""
+    return schedule_edits(held) > 0 and _schedule_carries(held, session)
 
 
 def open_draft(context: Any, *, create: bool) -> Opened:
     """이 요청 사람 · 탭의 편집본(`context` 는 `session` · `snapshot` 을 든 것 — `SpaceContext` ·
     `Basis`). 같은 쌍인데 저장본 토큰이 바뀌었으면(남이 저장) 새 저장본 위에 다시 세운다(`_rebuild`
-    — 가정 배치 편집은 남의 공통 저장이면 다시 얹는다) — 버린 것에 편집이 있었으면 `rebuilt`. 이
-    탭이 쌍을 바꿨으면 저장 안 한 설비 편집이 있을 때 `blocked`(편집본 없음), 없으면 새 쌍에서 다시
-    세우고 FAB 대기분을 옮긴다. `create` 가 거짓이면 없는 편집본을 세우지 않는다."""
+    — 가정 배치 · 일정 편집은 얹을 수 있으면 다시 얹는다) — 버리거나 다시 얹은 편집이 있었으면
+    `rebuilt`. 고치던 일정을 들고 앞당긴 쌍(`pair_move.advance`)도 같은 길이다. 이 탭이 쌍을
+    바꿨으면 저장 안 한 설비 편집이 있을 때 `blocked`(편집본 없음), 없으면 새 쌍에서 다시 세우고 FAB
+    대기분을 옮긴다. `create` 가 거짓이면 없는 편집본을 세우지 않는다."""
     from capa_simulation.api.equipment_scenarios import requested_pair
     from capa_simulation.components.equipment_data_workspace import revision_token
 
@@ -516,7 +827,7 @@ def open_draft(context: Any, *, create: bool) -> Opened:
     with STORE.tab_lock(user, tab):
         held = STORE.peek(key)
         if held is not None and held.token != revision_token(context.snapshot):
-            if held.pair != pair:
+            if not _same_base(held, pair) and not _moved_on(held, context.session):
                 # 이 탭이 쌍을 바꿨다 — 저장 안 한 설비 편집이면 말없이 버리지 않는다(지금 앱은
                 # 「변경을 버리고 불러오기」 체크 없이는 쌍을 옮기지 않는다).
                 if held.unsaved():
@@ -1027,8 +1338,8 @@ def unsaved_state(user: str, tab: str, session: Any = None) -> tuple[int, bool]:
     """그 탭의 (저장 안 한 설비 편집 수, FAB 배치 대기) — 미저장 배지 · 머리 변경 칩 · 확인한
     불러오기 판정 · 팝업이 같은 셈을 쓴다(지금 `has_unsaved_equipment_edits` ·
     `pending_fab_layout`). 편집본을 다시 세우지 않고 본다. `session` 을 주면 남의 저장으로 다음
-    요청에 다시 세울 편집본은 다시 얹을 가정 배치만 남는다고 센다(그 밖은 버려질 편집이라 미저장으로
-    세지 않는다)."""
+    요청에 다시 세울 편집본은 다시 얹을 가정 배치 · 일정 편집만 남는다고 센다(그 밖은 버려질
+    편집이라 미저장으로 세지 않는다)."""
     from capa_simulation.api.equipment_scenarios import requested_pair
     from capa_simulation.components.equipment_data_workspace import revision_token
 
@@ -1038,10 +1349,12 @@ def unsaved_state(user: str, tab: str, session: Any = None) -> tuple[int, bool]:
             return 0, False
         fab = held.fab is not None
         snapshot = getattr(session, "snapshot", None) if session is not None else None
-        if snapshot is not None and held.pair == requested_pair():
+        if snapshot is not None and _same_base(held, requested_pair()):
             token = revision_token(snapshot)
             if held.token != token:
-                return (1 if _reapply_of(held, token) is not None else 0), fab
+                spread = _moved_on(held, session)
+                laid = 1 if _reapply_of(held, token, spread=spread) is not None else 0
+                return laid + (schedule_edits(held) if spread else 0), fab
         return held.unsaved_count(), fab
 
 
