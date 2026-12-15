@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 집 의자 · 소파) · 바닥에 앉기와 일어서기, 보이는 사람의 자세(같은 자리를 둘이 쥐면 하나만), 감정 띠 끝 「앉기」 단추를 맡는다.
+// Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 집 의자 · 소파) · 바닥에 앉기와 일어서기, 보이는 사람의 자세 · 발 점(그리기와 누르기가 함께 쓴다 — 같은 자리를 둘이 쥐면 하나만), 감정 띠 끝 「앉기」 단추를 맡는다.
 import { $ } from '../base.js';
 import { S, SC, UI, cv } from '../state.js';
 import { blockedIn, everyoneHere, meTile, viewedHouse } from '../scenes.js';
@@ -36,7 +36,7 @@ function floorAt() {
 
 // 이 장면에 보이는 이웃마다 자세 — 받은 po · se 를 이 장면 자리 표로 판정한다. 한 자리를 둘 넘게 쥐었으면(나 포함) hash 로 남는 한 사람만 앉은
 // 것으로 친다 — 진 사람은 곧 스스로 일어서고, 그때까지 이 화면에는 선 모습이다
-export function posesHere(people) {
+function posesHere(people) {
   const seats = seatsHere(), out = new Map(), claims = [];
   if (S.me.seat) claims.push([S.sid, seatKey(S.me.seat.x, S.me.seat.y)]);
   for (const e of people) {
@@ -49,7 +49,15 @@ export function posesHere(people) {
   }
   return out;
 }
-// 내 화면에 이웃이 앉아 보이는 자리 열쇠들 — 그 자리는 누를 수 없다
+// 보이는 사람마다 자세와 발 점 — 그리기 · 사람 누르기 · 사람 카드 자리가 모두 이것을 쓴다(그린 곳과 누르는 곳이 같게). 이웃은 받은 자세를 이 장면 자리
+// 표로 판정한 것이고 자리에 앉았으면 그 자리 발 점, 아니면 따라 그리는 자리(rx · ry)다. 나(null)는 내 자세 그대로
+export function spotsOf(people) {
+  const poses = posesHere(people), out = new Map();
+  for (const e of people) { const r = poses.get(e); const [x, y] = r.seat ? seatFoot(r.seat) : [e.rx, e.ry]; out.set(e, { po: r.po, x, y }); }
+  const me = { po: S.me.po, x: S.me.x, y: S.me.y };
+  return (e) => (e ? out.get(e) : me);
+}
+// 내 화면에 이웃이 앉아 보이는 자리 열쇠들 — 그 자리에는 앉을 수 없다(누르면 앉은 사람의 카드가 뜬다)
 function takenHere() {
   const out = new Set();
   for (const r of posesHere(everyoneHere()).values()) if (r.seat) out.add(seatKey(r.seat.x, r.seat.y));
@@ -99,7 +107,8 @@ export function checkSeat() {
 }
 
 // ---- 감정 띠 끝 「앉기」 단추 ------------------------------------------------------
-UI.sit = () => { const b = $('#bSit'); if (!b) return; const on = !!S.me.po; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
+// 내 자세가 바뀔 때마다 — 단추의 눌림 표지와, 떠 있는 내 사람 카드의 「앉기 · 일어서기」 글을 맞춘다
+UI.sit = () => { const b = $('#bSit'); if (!b) return; const on = !!S.me.po; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); UI.cardSit(); };
 export function sitButton() {
   const b = el('button', 'sit', '앉기'); b.type = 'button'; b.id = 'bSit'; b.title = '앉기 · 일어서기 (X)';
   b.setAttribute('aria-pressed', 'false'); b.onclick = () => { toggleSit(); cv.focus(); };

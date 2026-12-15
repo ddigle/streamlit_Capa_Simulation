@@ -8,13 +8,12 @@ import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
 import { fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
-import { posesHere } from './feats/sit.js';
+import { spotsOf } from './feats/sit.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE } from './rules/stages.js';
 import { PERSON, personBox } from './rules/look.js';
-import { seatFoot } from './rules/pose.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -53,13 +52,6 @@ function frameOf(e) { return e.m || e.moving ? [1, 0, 2, 0][Math.floor(e.anim ||
 const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
 // 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이, 앉으면 머리를 내린 만큼 내린다
 const upOf = (e, po) => personBox(e ? e.p.lk : S.save.look, null, po).up;
-// 그리는 사람마다 자세와 발 점 — 이웃은 받은 자세를 이 장면 자리 표로 판정한 것(자리에 앉았으면 그 자리 발 점), 나는 내 자세 그대로
-function spotsOf(people) {
-  const poses = posesHere(people), out = new Map();
-  for (const e of people) { const r = poses.get(e); const [x, y] = r.seat ? seatFoot(r.seat) : [e.rx, e.ry]; out.set(e, { po: r.po, x, y }); }
-  const me = { po: S.me.po, x: S.me.x, y: S.me.y };
-  return (e) => (e ? out.get(e) : me);
-}
 
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();

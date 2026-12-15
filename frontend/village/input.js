@@ -6,7 +6,7 @@ import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit,
 import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
 import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
-import { seatAt, sitSeat, sitFront, standUp, toggleSit } from './feats/sit.js';
+import { seatAt, sitSeat, sitFront, spotsOf, standUp, toggleSit } from './feats/sit.js';
 import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
 import { DOOR_FRONT } from './rules/house.js';
 import { PO } from './rules/pose.js';
@@ -155,29 +155,29 @@ function toWorld(ev) {
   const r = cv.getBoundingClientRect();
   return [((ev.clientX - r.left) * V.dpr + Math.round(V.camX * V.S)) / V.S, ((ev.clientY - r.top) * V.dpr + Math.round(V.camY * V.S)) / V.S];
 }
-// 누르기 판정에 넣는 사람 — 그리기와 같은 차례(이 장면 이웃들 · 맨 끝에 나)와 같은 발 점(이웃은 따라 그리는 자리 rx · ry).
-// 자세 po 는 앉기가 싣는 칸이다(없으면 서 있음 — rules/look.js personBox)
+// 누르기 판정에 넣는 사람 — 그리기와 같은 차례(이 장면 이웃들 · 맨 끝에 나)와 같은 판정 자세 · 발 점(feats/sit.js spotsOf)
 function peopleHere() {
-  const out = everyoneHere().map((e) => ({ k: e.peer, x: e.rx, y: e.ry, lk: e.p.lk, lx: null, po: e.p.po }));
-  out.push({ k: 'me', x: S.me.x, y: S.me.y, lk: S.save.look, lx: null, po: S.me.po });
-  return out;
+  const people = everyoneHere(), at = spotsOf(people);
+  const row = (k, lk, o) => ({ k, x: o.x, y: o.y, lk, lx: null, po: o.po });
+  return [...people.map((e) => row(e.peer, e.p.lk, at(e))), row('me', S.save.look, at(null))];
 }
-// 차례 — 꾸미기 · 밭 다음에 사람(사람 카드), 그다음 장면 안 쓸 거리 · 걷기
-function clickWorld(wx, wy) {
+// 차례 — 꾸미기 · 밭 다음에 사람(사람 카드 — 앉은 채 누르면 앉은 채로 뜬다), 그다음 장면 안 쓸 거리 · 자리 · 걷기
+export function clickWorld(wx, wy) {
   const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
   if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty); return; }
+  if (S.scene === SC.f && inField(tx, ty)) {
+    standUp(); // 앉은 채 밭을 누르면 일어서서 도구를 쓴다
+    if (reachTile(tx, ty)) { doTool(tx, ty); return; }
+    walkTo(around(tx, ty, 1, 1), { tile: [tx, ty] }); return;
+  }
+  const who = pickPerson(peopleHere(), wx, wy);
+  if (who) { UI.card(who, 'stage'); return; }
   // 앉은 동안 — 앉은 칸을 다시 누르면 그대로, 닿는 쓸 거리(가게 · 게시판 …)는 앉은 채로 쓰고, 다른 곳을 누르면 일어서서 간다
   if (mode() === 'sit') {
     const [mx, my] = meTile(); if (tx === mx && ty === my) return;
     const a = actAt(tx, ty); if (a && actDist(a, mx, my) <= 1) { openAct(a); return; }
     standUp();
   }
-  if (S.scene === SC.f && inField(tx, ty)) {
-    if (reachTile(tx, ty)) { doTool(tx, ty); return; }
-    walkTo(around(tx, ty, 1, 1), { tile: [tx, ty] }); return;
-  }
-  const who = pickPerson(peopleHere(), wx, wy);
-  if (who) { UI.card(who, 'stage'); return; }
   const a = actAt(tx, ty);
   if (a) { const [mx, my] = meTile(); if (actDist(a, mx, my) <= 1) openAct(a); else walkTo(around(a.x, a.y, a.w, a.h), { act: a }); return; }
   // 자리를 누르면 — 닿으면 바로 앉고, 멀면 일어설 칸(없으면 둘레)으로 걸어가 앉는다

@@ -2,7 +2,7 @@
 import { PAL } from './palette.js';
 import { $, clamp, dayNow, clockText, weatherOf, WEATHER_KO, dayLabel, bridgeCall, SAY_MAX } from './base.js';
 import { ART, BRIDGE, NET, S, TOOLS, cv, V, UI, store } from './state.js';
-import { sceneLabelOf, goToPeer, visitFarm, visitHouse, refreshMail } from './scenes.js';
+import { sceneLabelOf, everyoneHere, goToPeer, visitFarm, visitHouse, refreshMail } from './scenes.js';
 import { burst, float, markDirty } from './draw.js';
 import { netTick, nameOf, myName, say, emote } from './net.js';
 import { keys, setTool } from './input.js';
@@ -10,7 +10,7 @@ import { charSprite } from './art/people.js';
 import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
-import { sitButton } from './feats/sit.js';
+import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
 import { CROPS } from './rules/farm.js';
@@ -123,16 +123,10 @@ const CARD = { el: null, k: null, at: null, sc: '', t: 0, w: 0, h: 0, vw: 0, lef
 const cardPeer = (k) => (k === 'me' ? null : NET.peers.get(k) || null);
 const pickBtn = (k) => [...document.querySelectorAll('#whoList [data-card-for]')].find((b) => b.dataset.cardFor === k) || null;
 function markPicked() { for (const b of document.querySelectorAll('#whoList [data-card-for]')) { const on = CARD.at === 'side' && b.dataset.cardFor === CARD.k; b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); } }
-// 단추 [표지, 글, 하는 일] — 이웃: 찾아가기 · 농장 구경 · 집 구경, 나: (앉기 이음이 있으면) 앉기 · 일어서기 · 내 모습
+// 단추 [표지, 글, 하는 일] — 이웃: 찾아가기 · 농장 구경 · 집 구경, 나: 바닥 앉기 · 일어서기(감정 띠 끝 「앉기」 단추를 눌러 같은 동작을 한다) · 내 모습
+const sitLabel = () => (S.me.po ? '일어서기' : '앉기');
 function cardActs(k) {
-  if (k === 'me') {
-    const out = [];
-    // 바닥 앉기 · 일어서기는 앉기 이음이 감정 띠 끝에 「앉기」 단추(#bSit)를 둔 판에서만 — 그 단추를 눌러 같은 동작을 하고, 글은 그 단추의 눌림 표지로
-    const sit = $('#bSit');
-    if (sit) out.push(['sit', sit.getAttribute('aria-pressed') === 'true' ? '일어서기' : '앉기', () => sit.click()]);
-    out.push(['look', '내 모습', () => UI.avatar()]);
-    return out;
-  }
+  if (k === 'me') return [['sit', sitLabel(), () => $('#bSit').click()], ['look', '내 모습', () => UI.avatar()]];
   const e = cardPeer(k);
   return [['go', '찾아가기', () => goToPeer(e)], ['farm', '농장 구경', () => visitFarm(e.key, e)], ['house', '집 구경', () => visitHouse(e.key, e)]];
 }
@@ -145,6 +139,8 @@ function fillCard(k) {
   c.append(head, acts); c.setAttribute('aria-label', name + ' 사람 카드');
 }
 UI.cardOpen = () => CARD.k !== null;
+// 내 카드를 띄운 채 자세가 바뀌면(X · Space · 다툼에 져 일어섬 · 앉은 가구가 옮겨짐) 단추 글도 따라간다 — 「앉기」 를 눌렀는데 일어서지 않게
+UI.cardSit = () => { const b = CARD.k === 'me' && CARD.el.querySelector('[data-act="sit"]'); if (b) { b.textContent = sitLabel(); measureCard(); } };
 // at 'stage' 는 누른 사람 곁에, 'side' 는 from(그 줄의 「고르기」) 바로 뒤에 — 고르면 첫 단추로 초점을 옮긴다
 UI.card = (k, at, from) => {
   const e = cardPeer(k); if (k !== 'me' && !(e && e.p)) return;
@@ -165,10 +161,10 @@ UI.cardClose = (back) => {
   if (had) ((back && at === 'side' && pickBtn(k)) || cv).focus({ preventScroll: true });
 };
 function measureCard() { const c = CARD.el; CARD.w = c.offsetWidth; CARD.h = c.offsetHeight; CARD.vw = V.cw; }
-// 그 사람 오른쪽(모자라면 왼쪽)에 머리 높이로 놓고, 무대(아래 띠가 가린 만큼은 뺌) 안으로 당긴다. 바뀐 때만 자리를 쓴다
+// 그 사람(그린 발 점 — 자리에 앉았으면 그 자리) 오른쪽(모자라면 왼쪽)에 머리 높이로 놓고, 무대(아래 띠가 가린 만큼은 뺌) 안으로 당긴다. 바뀐 때만 자리를 쓴다
 function placeCard() {
   if (CARD.vw !== V.cw) measureCard();
-  const e = cardPeer(CARD.k), fx = e ? e.rx : S.me.x, fy = e ? e.ry : S.me.y;
+  const { x: fx, y: fy } = spotsOf(everyoneHere())(cardPeer(CARD.k));
   const W = V.cw / V.dpr, H = V.ch / V.dpr, bot = (V.insB * V.S) / V.dpr;
   const sx = (wx) => (wx * V.S - Math.round(V.camX * V.S)) / V.dpr, sy = (wy) => (wy * V.S - Math.round(V.camY * V.S)) / V.dpr;
   let left = sx(fx + 10) + 6; if (left + CARD.w > W - 8) left = sx(fx - 10) - 6 - CARD.w;
