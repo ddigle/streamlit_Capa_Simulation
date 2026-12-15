@@ -6,6 +6,8 @@
 - 조건은 올리기가 멈춤(`SY-03` 판정)이고 바뀐 DB 가 있을 때뿐이다 — 멈췄어도 바뀐 것이 없거나,
   멈추지 않은 「올릴 것 있음」 · 실패(`SY-02` 몫)에는 서지 않는다(해소 표지).
 - 지문 내용은 DB 이름 목록이다 — 멈춘 동안 다른 DB 에 첫 저장이 들면 다시 뜬다.
+- 멈춘 까닭이 「게시하지 못한 세대가 있음」 이면 그 세대에 담긴 저장은 버킷에 있다 — 「버킷에 오르지
+  않음」 · 「이 서버에만 있음」 이라 하지 않고, 사라지는 것은 그 뒤의 저장뿐이라고 말한다.
 - 짧은 글은 누구나 읽는 꼴이고, 멈춘 까닭 · CI/CD · 환경변수 표 · 「그 화면으로」 는 개발자 몫이다.
 - 합성 장면(일꾼 사본 · 동기화 판정)만 쓴다 — 버킷 · DB 는 없다.
 """
@@ -97,6 +99,38 @@ def test_saves_held_while_uploading_stopped_reach_everyone(
     assert "target" not in theirs or not theirs["target"]
     # 멈춤 알림은 그대로 함께 선다 — 이 알림은 그 위에 「저장이 남았다」 를 더한다.
     assert developer["SY-03"]["active"] is True and other["SY-03"]["active"] is True
+
+
+def test_saves_held_in_an_unpublished_generation_are_not_called_server_only(
+    monkeypatch: pytest.MonkeyPatch,
+    sso_on: None,  # noqa: F811 — 들인 픽스처
+    no_cookies: None,  # noqa: F811 — 들인 픽스처
+) -> None:
+    """게시하지 못한 세대가 있어 멈춘 서버 — 그 세대에 담긴 저장은 버킷에 있어 되돌리기로 고른 뒤의
+    CI/CD 가 받아 온다. 그 걸음을 「저장이 사라진다」 로 말리지 않고, 사라지는 것은 그 뒤의 저장
+    뿐이라고 나눠 말한다. 다른 사람의 글에는 「이 서버에만」 도 개발자 할 일도 없다."""
+    _worker(
+        monkeypatch,
+        blocked=PushDecision.BLOCKED_UNPUBLISHED.value,
+        dirty={"simulation": True, "equipment": False},
+    )
+
+    mine = _notes(sso_support.LOGINID)[CODE]
+    theirs = _notes(sso_support.OTHER_LOGINID)[CODE]
+
+    assert mine["active"] is True and theirs["active"] is True
+    assert mine["short"] == "저장이 아직 정본에 들지 않음 — 시뮬레이션"
+    assert "게시하지 못한 세대가 있음" in mine["full"]
+    assert "담긴 저장은 스냅샷이 버킷에 남아 있고" in mine["full"]
+    assert "그 뒤의 저장만 이 서버에 있어" in mine["full"]
+    assert "세대를 고른 뒤 CI/CD 로 받습니다" in mine["full"]
+    assert mine["target"]["kind"] == object_sync_status.SYNC_TARGET_KIND
+    assert theirs["short"] == "저장이 아직 정본에 들지 않음 — 개발자에게 알려 주세요"
+    for note in (mine, theirs):
+        for word in ("버킷에 오르지 않", "이 서버에만"):
+            assert word not in note["short"] and word not in note["full"], word
+    for word in ("C-DEP", "CI/CD", "런북", "게시하지 못한"):
+        assert word not in theirs["full"]
 
 
 def test_a_first_save_to_the_other_database_raises_it_again(

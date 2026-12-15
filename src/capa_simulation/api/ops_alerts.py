@@ -20,8 +20,8 @@
   빌린 함수가 아무것도 내지 않아 빈 목록이다(지문 덩이 `shell/alerts` 그대로).
 - **새 서버만의 갈래**(`_own`) — 지금 앱에 없는 알림은 빌릴 함수가 없어 여기서 짓는다. 지금은
   `SY-09` 하나다(`render_unsynced_saves_alert` — 올리기가 멈춘 동안 저장한 DB 가 버킷에 오르지
-  않음, 누구에게나). 재료는 빌린 동기화 갈래와 같은 일꾼 사본이고 같은 조건(`sync_alerts_possible`)
-  에서만 표지를 쓴다.
+  않음 · 게시하지 못한 세대가 있으면 정본에 들지 않음, 누구에게나). 재료는 빌린 동기화 갈래와
+  같은 일꾼 사본이고 같은 조건(`sync_alerts_possible`)에서만 표지를 쓴다.
 - **넘어져도 상태 창구는 선다**: 갈래 하나가 예외를 내면 그 갈래만 빼고 로그 한 줄.
 - **로그인 최대 시간 10분 전**(`AD-20` — `expiry_notes`): 요청 칸 신원의 최대 시간 끝이 10분 안이면
   사건 알림 하나(고정 id — 그 로그인 묶음 지문, 화면이 같은 탭에서 한 번만 띄운다). 판정은 지금
@@ -145,6 +145,8 @@ def _own() -> list[tuple[str, Callable[[], Any]]]:
 
 UNSYNCED_SAVES_CODE: Final = "SY-09"
 UNSYNCED_SAVES_SHORT: Final = "저장이 아직 버킷에 오르지 않음"
+# 멈춘 까닭이 「게시하지 못한 세대가 있음」 일 때 — 그 세대에 담긴 저장은 스냅샷이 버킷에 있다.
+UNPUBLISHED_SAVES_SHORT: Final = "저장이 아직 정본에 들지 않음"
 
 
 def unsynced_saves() -> tuple[str | None, tuple[DatasetName, ...]]:
@@ -168,13 +170,18 @@ def render_unsynced_saves_alert() -> None:
     지문 내용은 DB 이름 목록이라 멈춘 동안 다른 DB 에 첫 저장이 들면 다시 뜬다. 짧은 글 · 전문은
     지금 `SY-02` · `SY-03` 과 같은 꼴 — 누구나 읽는 꼴(끝 「개발자에게 알려 주세요」)과 개발자 몫
     전문(멈춘 까닭 · CI/CD · 환경변수 표 · 「그 화면으로」 Admin 「DB 동기화」)이다.
+
+    멈춘 까닭이 「게시하지 못한 세대가 있음」 이면 그 세대에 담긴 저장은 스냅샷이 버킷에 있고 그
+    뒤의 저장만 이 서버에 있다(`object_sync_engine._park_pending`). 변경 표시는 두 경우 모두 서
+    있어 여기서 가르지 않고, 둘 다에 맞는 글(`_unpublished_texts`)을 낸다 — 되돌리기로 그 세대를
+    고른 뒤의 CI/CD 를 「저장이 사라진다」 고 말리지 않는다.
     """
     from capa_simulation import alerts, sync_boot
     from capa_simulation.components import object_sync_status as screen
     from capa_simulation.navigation import ADMIN_AREA
     from capa_simulation.page_bootstrap import ADMIN_TAIL
     from capa_simulation.page_tabs_state import tab_label
-    from capa_simulation.services.object_storage_manifest import DATASET_LABELS
+    from capa_simulation.services.object_storage_manifest import DATASET_LABELS, PushDecision
 
     if not sync_boot.sync_alerts_possible():
         return
@@ -185,6 +192,8 @@ def render_unsynced_saves_alert() -> None:
     reason = "" if blocked is None else screen.BLOCKED_LABELS.get(blocked, blocked)
     if not active:
         text = full = None
+    elif blocked == PushDecision.BLOCKED_UNPUBLISHED.value:
+        text, full = _unpublished_texts(labels, reason, admin=admin, tail=ADMIN_TAIL)
     elif admin:
         text = f"{UNSYNCED_SAVES_SHORT} — {labels}"
         full = (
@@ -208,6 +217,25 @@ def render_unsynced_saves_alert() -> None:
         full=full,
         goto=(tab_label(ADMIN_AREA), ADMIN_AREA.href) if to_panel else None,
         target=screen.sync_panel_target() if to_panel else None,
+    )
+
+
+def _unpublished_texts(labels: str, reason: str, *, admin: bool, tail: str) -> tuple[str, str]:
+    """게시하지 못한 세대가 있어 멈춘 동안의 `SY-09` (짧은 글, 전문) — 담긴 저장과 그 뒤의 저장을
+    나눠 말한다."""
+    if not admin:
+        return (
+            f"{UNPUBLISHED_SAVES_SHORT}{tail}",
+            "올리기가 멈춰 저장한 것이 아직 정본에 들지 않았습니다 — 다음 배포에 보이지 않을 수 "
+            "있습니다. 개발자에게 알려 주세요.",
+        )
+    return (
+        f"{UNPUBLISHED_SAVES_SHORT} — {labels}",
+        f"올리기가 멈춰({reason}) {labels} DB 의 저장이 아직 정본에 들지 않았습니다. 게시하지 못한 "
+        "세대에 담긴 저장은 스냅샷이 버킷에 남아 있고, 그 뒤의 저장만 이 서버에 있어 CI/CD 를 "
+        "누르거나 C-DEP 환경변수 표를 고치면(어느 칸이든 pod 가 다시 뜸) 사라집니다. 런북 「세대 "
+        "되돌리기」 로 이어 갈 세대를 고른 뒤 CI/CD 로 받습니다 — 목록에 그 세대가 없으면 CI/CD "
+        "전에 알려 주세요.",
     )
 
 
