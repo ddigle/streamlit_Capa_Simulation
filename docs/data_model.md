@@ -113,11 +113,14 @@ equipment_ops.revision                          공통 호기 대장 리비전(�
 equipment_ops.equipment_scenario                설비 시나리오(이름 고칠 수 있음 · status ACTIVE/ARCHIVED)
 equipment_ops.equipment_schedule_revision       시나리오 일정 리비전(번호는 시나리오마다 r1… · UNIQUE (시나리오, 번호))
                                                 + layout_hash(0031 — 배치 차이 지문, 0031 뒤 코드가 늘 채움)
+                                                + manual_downtime_hash · manual_downtime_shared_version(0039 — 입력 비가동
+                                                  지문 · 이관이 복사해 온 공용 version)
        ⋯ equipment_schedule_snapshot            호기 키마다 날짜 여섯 + 시나리오 메모(PK 리비전·키)
        ⋯ equipment_schedule_downtime_snapshot   비가동 일정 전체(F2 — UNIQUE 리비전·키·유형·시작일)
        ⋯ equipment_schedule_layout_unit   (0031) 호기 키마다 배치 일곱 칸 + 저장 당시 Main 설비 — 공식과 다른 호기만
        ⋯ equipment_schedule_layout_mark   (0031·0033) (층, 요소 id)마다 set/drop — 공식과 다른 요소만
        ⋯ equipment_schedule_layout_label  (0031) (층, Main 설비)마다 위치 또는 NULL(공식 행 지움) — 다른 것만
+       ⋯ equipment_schedule_manual_downtime  (0039) 그 리비전의 입력 비가동 — 0 아닌 (공정, 생산월)마다 환산 대수
        ⋯ legacy_revision_id  → revision         이관 리비전만: 옛 마스터 일정 칸·비가동을 읽는다
        ⋯ common_revision_id  → revision         저장 때 함께 본 공통 리비전(「그때 그대로」 보기)
 equipment_ops.equipment_official_release        공식 발행(append-only · release_no 전역)
@@ -135,8 +138,8 @@ equipment_ops.floor_layout_stack                          층 겹친 순서(0034
 equipment_ops.fab_layout_profile   1 ── N fab_layout_mark     S.PKG FAB 전체 도면과 층 블록(0013·0017·0025·0033, layout_key 'FAB')
 equipment_ops.shortening_filter_profile 1 ── N shortening_filter_process   필요 단축 일정 공용 조회 조건(0019)
 equipment_ops.floor_state_profile  1 ── N floor_state        Space 층 사용 상태(0029, 행 = 비활성 층, PK 동·층)
-equipment_ops.manual_downtime_profile 1 ── N manual_downtime  입력 비가동 대수(0032, 행 = 0 아닌 (공정, 생산월), PK 공정·달)
-                                     └── N manual_downtime_save   저장 이력(0032, 저장 한 번 = 한 행, PK version)
+equipment_ops.manual_downtime_profile 1 ── N manual_downtime  입력 비가동의 공식 값 거울(0032 — 정본은 일정 리비전 0039)
+                                     └── N manual_downtime_save   공식 값이 바뀐 이력(0032, PK version)
 equipment_ops.shortening_baseline  1 ── N shortening_baseline_process      진척 비교 기준선(0021 — 고칠 수 없는
                                      └── N shortening_baseline_unit        기록, 새로 저장하거나 통째로 지운다.
                                                                            머리의 현재 일정 기준 0035 — NULL 은 설비 마스터)
@@ -196,8 +199,8 @@ Ysize·레이아웃표시) + 층 현행값(도면 요소·Main 설비명 위치�
   않는다. 쓰임 — 가정 배치만 바꾼 저장의 빨리 감기(그 시나리오 최신의 지문이 출발과 같으면 낡아도 최신 일정 위에 받는다),
   옛 코드 흔적(차이가 있던 리비전 뒤 지문 NULL 리비전 — 시나리오 목록 `layout_trace_count`, 저장은 막지 않고 E7 되돌리기로
   되살린다), 질의 생략.
-- 일정 리비전 출처 `origin` 에 `layout_clear`(「배치 차이 모두 지우기」·공식 발행 정리)가 더해진다(0027 DDL 주석은 체크섬
-  때문에 그대로 — 허용값은 `layout_overlay.SCHEDULE_REVISION_ORIGINS`). 일정 리비전이 소유하는 내용 표 목록은
+- 일정 리비전 출처 `origin` 에 `layout_clear`(「배치 차이 모두 지우기」·공식 발행 정리)와 `manual`(입력 비가동 저장)이
+  더해진다(0027 DDL 주석은 체크섬 때문에 그대로 — 허용값은 `layout_overlay.SCHEDULE_REVISION_ORIGINS`). 일정 리비전이 소유하는 내용 표 목록은
   `equipment_scenario_store.SCHEDULE_REVISION_OWNED_TABLES`(영구 삭제가 자식 먼저 지울 목록)다.
 
 DuckDB 1.5.5는 서로 다른 스키마 사이의 외래 키를 만들 수 없으므로 스키마 간 FK는
@@ -531,18 +534,25 @@ DDL 순이라 둘 다 원래 칸 뒤에 있다 — 메모리 프레임 순서를
   닿으면 DB 를 무효로 만들므로 저장 입구가 뗀다. 옛 판(배포 `202610260700` 이하)은 옛 코드 둘 밖의 글을 「비활성」 으로
   읽어 화면은 깨지지 않지만, 그 판의 저장 입구는 옛 코드 둘만 받아 직접 적은 층이 남아 있으면 그 층들의 사유를 다시 고르거나
   켜기 전까지 층 사용 저장이 거절된다.
-- `manual_downtime_profile`·`manual_downtime`·`manual_downtime_save`(설비 마이그레이션 32): **입력 비가동 대수**(2026-10-27
-  결정 — 호기에 잇지 않고 공정 × 생산월로 넣는 비가동, 가용설비 현황 「Preference」 탭). 머리는 `profile_id = 1` 한
-  행(`version`·마지막 저장의 `saved_by`·`note`·`updated_at` — 저장마다 version+1, 한 번도 저장하지 않았으면 행이 없어
-  version 0)이고, 칸 표는 **0 아닌 칸만** 한 행(`process_name` 원본 공정명·`production_month` `YYYYMM` 생산월·`units` 환산
-  대수 DOUBLE ≥ 0, PK (공정, 달))이다. 행이 없는 칸은 0 이다. 저장은 화면이 편집을 시작할 때 본 version 을 대조하고
-  (`require_profile_version(schema="equipment_ops")`) 화면이 보인 범위(조회기간 달 × 보인 공정)만 갈아 쓰되 바뀐 칸만
-  고친다 — 비운 칸 DELETE · 값만 바꾼 칸 UPDATE · 새 칸 INSERT(`persistence/manual_downtime_store.py`). 저장마다 이력 표에
-  한 행(version·저장 시각·저장자·메모·바뀐 칸 수·채운 칸 수·대수 합 — 넣기만 한다)을 더한다. 모든 설비 시나리오가 함께 쓰는
-  공용 현행값이라 소유 칸이 없고 외래 키도 없다. 값 범위(0 이상·상한 9999·달 꼴)는 `services/manual_downtime.prepare_manual_downtime`
-  이 본다. 계산에서는 실행 쪽 설비 일정 기준 가용(필요 단축 일정 계획 `가용대수`·가용설비 현황 Static 대비 일정의 설비 일정
-  기준 가용)에서 그 달 가용까지만 빼고(0 에서 멈춤), 계산 캐시 키는 계산할 달로 좁힌 칸 자체다(AGENTS 5장 34·6장 「입력
-  비가동대수」).
+- `equipment_schedule_manual_downtime`(설비 마이그레이션 39): **입력 비가동 대수**(2026-10-27 결정 — 호기에 잇지 않고 공정 ×
+  생산월로 넣는 비가동, 가용설비 현황 「Preference」 탭)를 **설비 시나리오마다 따로** 든다 — 일정 리비전이 소유하는 내용 표다.
+  칸은 **0 아닌 것만** 한 행(`schedule_revision_id` · `process_name` 원본 공정명 · `production_month` `YYYYMM` 생산월 · `units`
+  환산 대수 DOUBLE > 0, PK (리비전, 공정, 달))이고 행이 없는 칸은 0 이다. 저장은 그 시나리오 최신 위의 새 리비전
+  (`origin='manual'` — 일정 · 비가동 · 배치 차이는 바로 앞 리비전 그대로)이고, 공식 시나리오면 바로 공식 발행한다. 복제 ·
+  되돌리기 · 함께 넣기 · 배치 정리도 값을 싣는다. 리비전 머리의 `manual_downtime_hash` 는 그 값의 지문(빈 벌도 적음)이라 겹친
+  저장을 값으로 가른다 — 남이 일정만 저장했으면 겹침이 아니다. 지문이 NULL 인 리비전은 0039 를 모르는 코드가 쓴 것이라
+  같은 시나리오의 앞 리비전 → 복제 출처 → 공용 표 차례로 값을 잇는다. 이관은 그때의 공용 값을 모든 일정 리비전에 복사했고
+  `manual_downtime_shared_version` 이 그 version 이다.
+- `manual_downtime_profile`·`manual_downtime`·`manual_downtime_save`(설비 마이그레이션 32): 0039 전의 공용 입력 비가동이고,
+  지금은 **최신 공식 발행의 값을 비추는 거울**이다 — 공식 발행마다 같은 트랜잭션에서 맞춘다(`equipment_repository._publish_revision`,
+  값이 같으면 쓰지 않음). 앞 판 코드로 되돌려도 공식 값이 같고, 되돌린 동안 이 표에 고친 값은 다시 올리면 쓰지 않는다(다음 공식
+  발행이 덮는다). 지금 앱은 공식 값만 읽고 쓴다(`load_manual_downtime` · `save_manual_downtime` — 값은 공식 리비전, 머리는 이
+  표). 머리는 `profile_id = 1` 한 행(`version`·`saved_by`·`note`·`updated_at` — 값이 바뀔 때마다 version+1, 없으면 version 0)이고,
+  칸 표는 바뀐 칸만 고친다 — 비운 칸 DELETE · 값만 바꾼 칸 UPDATE · 새 칸 INSERT(`persistence/manual_downtime_store.py`). 값이
+  바뀐 때마다 이력 표에 한 행(넣기만)을 더한다. 값 범위(0 이상·상한 9999·달 꼴)는 두 자리 모두
+  `services/manual_downtime.prepare_manual_downtime` 이 본다. 계산에서는 실행 쪽 설비 일정 기준 가용(필요 단축 일정 계획
+  `가용대수`·가용설비 현황 Static 대비 일정의 설비 일정 기준 가용)에서 그 달 가용까지만 빼고(0 에서 멈춤), 계산 캐시 키는
+  계산할 달로 좁힌 칸 자체다(AGENTS 5장 34·6장 「입력 비가동대수」).
 - `process_cutoff`(마이그레이션 9): 공정별 Cut-off(그 공정 이후 입고까지의 표준 납기) 일수.
   `(process_name, product_scope)` PK 이고 `product_scope` 는 지금 모두 `'*'`(공정 전체 — 나중
   제품 축 자리)다. TAT·공정 선후관계가 저장소에 없어 파생값이 아니라 사람이 적는 원장이고,

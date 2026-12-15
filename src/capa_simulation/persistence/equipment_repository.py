@@ -172,6 +172,7 @@ from capa_simulation.services.floor_state import FloorStates, prepare_floor_stat
 from capa_simulation.services.korean_particle import (
     object_particle,
     with_object_particle,
+    with_subject_particle,
     with_topic_particle,
 )
 from capa_simulation.services.layout_overlay import (
@@ -618,6 +619,20 @@ class ManualDowntimeRoleChanged(ValueError):
             "저장하세요."
         )
         self.official = official
+
+
+class ManualDowntimeWithheld(ValueError):
+    """공식 설비 시나리오에 공식으로 지정하지 않은 더 새 리비전이 있어, 공식 값만 보는 저장
+    길(`save_manual_downtime`)이 저장해도 공식 값이 바뀌지 않는다 — 저장했는데 안 바뀐 것으로 보이지
+    않게 멈춘다. 아무것도 쓰지 않았다."""
+
+    def __init__(self, scenario_name: str, revision_no: int | None) -> None:
+        newest = f"r{revision_no}" if revision_no is not None else "더 새 리비전"
+        super().__init__(
+            f"「{scenario_name}」 {with_subject_particle(newest)} 아직 공식이 아니라 입력 비가동을 "
+            "저장하지 않았습니다 — 시나리오 관리 › 설비 시나리오에서 공식을 지정한 뒤 다시 "
+            "저장하세요."
+        )
 
 
 class EquipmentLegacyTraceError(ValueError):
@@ -2649,12 +2664,22 @@ class DuckDBEquipmentRepository:
         return result
 
     def load_manual_downtime(self) -> ManualDowntime:
-        """입력 비가동 대수(0032). 저장한 적이 없으면 `version` 0 의 빈 값(모든 칸 0)."""
+        """**공식** 입력 비가동 — 지금 앱과 시나리오를 고르지 않는 스크립트가 읽는다(새 화면은
+        `load_schedule_manual_downtime`). 값은 최신 공식 발행 리비전의 것이고, 머리(version·저장자·
+        메모)는 그 값을 비추는 공용 표(0032)의 것이다 — 앞 판으로 되돌린 동안 공용 표에 쓴 값은 공식
+        리비전에 없으므로 보이지 않는다. 일정 리비전이 하나도 없으면 공용 표 그대로(저장한 적이
+        없으면 `version` 0 의 빈 값)다."""
         with self._connect() as connection:
-            return read_manual_downtime(connection)
+            shared = read_manual_downtime(connection)
+            release = scenario_store.latest_release_row(connection)
+            if release is None:
+                return shared
+            rows = read_schedule_manual(connection, str(release["schedule_revision_id"]))
+        return replace(shared, rows=rows)
 
     def load_manual_downtime_saves(self, *, limit: int = 20) -> tuple[ManualDowntimeSave, ...]:
-        """입력 비가동 대수 저장 이력 — 최근 것부터 `limit` 행."""
+        """공용 표(0032)의 저장 이력 — 최근 것부터 `limit` 행. 설비 0039 뒤로는 공식 값이 바뀐
+        때마다 한 행이다(시나리오마다의 이력은 일정 리비전이 든다)."""
         with self._connect() as connection:
             return read_manual_downtime_saves(connection, limit=limit)
 
@@ -2673,7 +2698,13 @@ class DuckDBEquipmentRepository:
         (`merge_visible_cells`). 썼으면 새 version, 같은 내용이라 쓰지 않았으면 None — 화면은 그
         version 을 제 저장 짝으로 적는다.
 
-        설비 리비전을 만들지 않는다 — 모든 설비 시나리오가 함께 쓰는 공용 현행값이다(결정 2).
+        **공식 설비 시나리오의 값**을 고친다(지금 앱 · 시나리오를 고르지 않는 스크립트의 길 — 새
+        화면은 `save_schedule_manual_downtime`). 공식 시나리오 최신 위에 새 일정 리비전을 만들어
+        바로 공식 발행하고, 공용 표(0032)가 그 값을 비춘다(`_publish_revision`). 공식으로 지정하지
+        않은 더 새 리비전이 있으면 저장해도 공식 값이 그대로라 `ManualDowntimeWithheld` 로 멈춘다.
+        일정 리비전이 하나도 없는 DB 는 공용 표에만 쓴다 — 첫 설비 저장의 리비전이 그 값을 싣고
+        태어난다.
+
         `expected_version` 은 화면이 편집을 시작할 때 본 version 이다 — 쓰기 잠금 안에서 지금
         version 과 다르면 아무것도 쓰지 않고 `ProfileVersionConflict` 를 올린다(None 은 대조하지
         않는다 — 시험·스크립트). 대조가 먼저, 같은지 보기가 다음이다. 칸 값이 받을 수 없으면
@@ -2688,18 +2719,45 @@ class DuckDBEquipmentRepository:
                 label="입력 비가동대수",
                 schema="equipment_ops",
             )
-            current = read_manual_downtime(connection)
-            rows = merge_visible_cells(current.rows, edited, processes=processes, months=months)
-            if rows == current.rows:
+            release_row = scenario_store.latest_release_row(connection)
+            if release_row is None:
+                shared = read_manual_downtime(connection)
+                rows = merge_visible_cells(shared.rows, edited, processes=processes, months=months)
+                if rows == shared.rows:
+                    return None
+                version = write_manual_downtime(
+                    connection,
+                    shared,
+                    rows,
+                    saved_by=str(saved_by or "").strip(),
+                    note=str(note or "").strip(),
+                )
+                outcome.wrote = True
+                return version
+            traces = legacy_trace_count(connection)
+            if traces:
+                raise EquipmentLegacyTraceError(traces)
+            release = _release(release_row)
+            scenarios = _scenario_map(connection)
+            scenario = _require_active_scenario(scenarios, release.equipment_scenario_id)
+            current = read_schedule_manual(connection, release.schedule_revision_id)
+            rows = merge_visible_cells(current, edited, processes=processes, months=months)
+            if rows == current:
                 return None
-            version = write_manual_downtime(
+            if scenario.latest_schedule_revision_id != release.schedule_revision_id:
+                raise ManualDowntimeWithheld(scenario.scenario_name, scenario.latest_revision_no)
+            _save_manual_revision(
                 connection,
-                current,
-                rows,
-                saved_by=str(saved_by or "").strip(),
-                note=str(note or "").strip(),
+                scenarios,
+                scenario,
+                current=current,
+                rows=rows,
+                saved_by=_clean_text(saved_by),
+                note=_clean_text(note),
             )
             outcome.wrote = True
+            outcome.published = True
+            version = read_manual_downtime(connection).version
         return version
 
     @audited("data_shortening_filter_save", work_audit.shortening_filter("months"))
@@ -4725,6 +4783,7 @@ def _save_manual_revision(
             schedule_revision_id=new_id,
             released_by=saved_by,
             note="입력 비가동 저장과 함께 발행",
+            shared_note=note or "",
         )
     return ManualDowntimeSaveResult(
         schedule=_require_schedule_revision(connection, new_id),
@@ -4758,15 +4817,33 @@ def _publish_revision(
     schedule_revision_id: str,
     released_by: str | None,
     note: str | None,
+    shared_note: str | None = None,
 ) -> int:
-    """공식 발행 한 행을 넣고 그 번호를 돌려준다. 공식 발행은 모두 이 함수로 한다."""
-    return scenario_store.insert_release(
+    """공식 발행 한 행을 넣고 그 번호를 돌려준다. **공식 발행은 모두 이 함수로 한다** — 발행과 같은
+    트랜잭션에서 공용 표(0032)를 그 리비전의 입력 비가동으로 맞춘다.
+
+    공용 표는 최신 공식 발행의 값을 비추는 거울이다. 앞 판 코드(0039 를 모르는 판)는 그 표만
+    읽으므로 되돌려도 공식 값이 같고, 지금 앱은 그 머리의 version 으로 겹친 저장을 가른다. 값이
+    같으면 쓰지 않는다(version 그대로). `shared_note` 는 그 머리 · 이력에 적을 메모다 — 없으면 어느
+    리비전이 공식이 됐는지를 적는다."""
+    release_no = scenario_store.insert_release(
         connection,
         equipment_scenario_id=equipment_scenario_id,
         schedule_revision_id=schedule_revision_id,
         released_by=released_by,
         note=note,
     )
+    shared = read_manual_downtime(connection)
+    rows = read_schedule_manual(connection, schedule_revision_id)
+    if rows != shared.rows:
+        if shared_note is None:
+            name = scenario_store.scenario_name(connection, equipment_scenario_id) or ""
+            revision = _require_schedule_revision(connection, schedule_revision_id)
+            shared_note = f"공식 v{release_no} — 「{name}」 r{revision.revision_no}"
+        write_manual_downtime(
+            connection, shared, rows, saved_by=released_by or "", note=shared_note
+        )
+    return release_no
 
 
 def _paired_snapshot(
