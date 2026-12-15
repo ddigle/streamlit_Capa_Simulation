@@ -1,0 +1,53 @@
+/* 공용 칩 규격 겉(K13 — docs/react/kit/k13-chip-badge.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 높이는 작은 단추 단. */
+.kit-chip {
+  --c-chip-h: var(--t-control-h-sm);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--t-sp-2);
+  max-width: 100%;
+  height: var(--c-chip-h);
+  padding: 0 var(--t-sp-4);
+  border: var(--t-border-w) solid var(--t-border-strong);
+  border-radius: var(--t-chip-radius);
+  color: var(--t-text);
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-body-size);
+}
+.kit-chip > span:not(.capa-icon) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-chip .capa-icon {
+  font-size: var(--t-icon-md);
+}
+.kit-chip[data-on] {
+  border-color: var(--t-brand);
+  background: var(--t-brand-subtle);
+  color: var(--t-brand-text);
+}
+.kit-chip-x {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 calc(-1 * var(--t-sp-2)) 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--t-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.kit-chip-x:hover:not(:disabled) {
+  background: var(--t-btn-ghost-hover);
+}
+.kit-chip-x:focus-visible {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: 0;
+}
+.kit-chip-x:disabled {
+  color: var(--t-text-3);
+  cursor: not-allowed;
+}

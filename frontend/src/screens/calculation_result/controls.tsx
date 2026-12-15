@@ -5,6 +5,7 @@ import { usePopoverDismiss } from '../../ui/modal.ts'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Chip } from '../../ui/kit/Chip.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
 
 /** 안쪽 탭 줄(st.tabs — 아이콘 + 글, 열린 탭은 강조색 밑줄). 화살표 키로 옮긴다. */
@@ -188,9 +189,7 @@ export function MultiSelect(props: {
         >
           {props.value.length === 0 ? <span className="calc-multi-placeholder">{props.placeholder}</span> : null}
           {props.value.map((value) => (
-            <span key={value} className="calc-chip">
-              {textOf(value)}
-            </span>
+            <Chip key={value} look="calc" text={textOf(value)} />
           ))}
           <Icon name="keyboard_arrow_down" className="calc-select-chevron" />
         </button>

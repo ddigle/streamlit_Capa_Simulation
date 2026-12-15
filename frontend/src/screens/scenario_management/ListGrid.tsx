@@ -7,6 +7,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { Cell } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Chip } from '../../ui/kit/Chip.tsx'
 
 export type GridColumn = { key: string; head: string; width?: string; editable?: boolean; tip?: boolean; align?: 'right' }
 
@@ -292,9 +293,7 @@ export function ListGrid(props: {
                         }}
                       >
                         {tone ? (
-                          <span className="smg-calc-chip" data-tone={tone}>
-                            {text}
-                          </span>
+                          <Chip look="smg" mark={tone} text={text} />
                         ) : (
                           text
                         )}

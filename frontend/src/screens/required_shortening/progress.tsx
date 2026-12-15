@@ -2,6 +2,7 @@
 // 글 · 자리 백분율 · 색 갈래 이름(accent · increase · muted · text)은 모두 서버 값이고(결정 4) 색은 토큰 변수다.
 import type { ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge } from '../../ui/kit/Badge.tsx'
 import { Help, linkHref } from './parts.tsx'
 
 export type Tone = 'accent' | 'increase' | 'muted' | 'text'
@@ -192,18 +193,18 @@ function ProgressUnitsView(props: { units: ProgressUnits }) {
                   <span dir="ltr">{row.name}</span>
                 </span>
                 <span className="shk-prog-meta">
-                  <span className="shk-prog-badge" data-tone={row.badge.tone}>
+                  <Badge look="prog" mark={row.badge.tone}>
                     {row.badge.text}
-                  </span>
+                  </Badge>
                   {row.renamed ? (
-                    <span className="shk-prog-badge" data-tone="muted" data-key="shk-prog-renamed">
+                    <Badge look="prog" mark="muted" name="shk-prog-renamed">
                       {row.renamed}
-                    </span>
+                    </Badge>
                   ) : null}
                   {row.late ? (
-                    <span className="shk-prog-badge" data-tone="increase">
+                    <Badge look="prog" mark="increase">
                       {row.late}
-                    </span>
+                    </Badge>
                   ) : null}
                   {row.movement ? <span>{row.movement}</span> : null}
                   {row.manager ? <span>{row.manager}</span> : null}
@@ -283,14 +284,14 @@ export function ProgressCard(props: { card: ProgressCardView; onLink?: (screen: 
           </div>
           <span className="shk-prog-head-sum">
             {card.highlight ? (
-              <span className="shk-badge" data-status="highlight">
+              <Badge look="shk" mark="highlight">
                 {card.highlight}
-              </span>
+              </Badge>
             ) : null}
             {card.late ? (
-              <span className="shk-prog-badge" data-tone="increase">
+              <Badge look="prog" mark="increase">
                 {card.late}
-              </span>
+              </Badge>
             ) : null}
             {card.past}
             <b>{card.current}</b>

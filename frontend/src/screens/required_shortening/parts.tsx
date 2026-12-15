@@ -4,6 +4,8 @@
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge } from '../../ui/kit/Badge.tsx'
+import { Chip as KitChip } from '../../ui/kit/Chip.tsx'
 import { Sparkline } from '../../ui/KpiCard.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
@@ -67,9 +69,7 @@ export function Help(props: { text: string | null | undefined }) {
 function ChipView(props: { chip: Chip | null | undefined }) {
   if (!props.chip) return <span className="shk-muted">—</span>
   return (
-    <span className="shk-chip capa-figure" data-status={props.chip.status}>
-      {props.chip.text}
-    </span>
+    <KitChip look="shk" mark={props.chip.status} text={props.chip.text} />
   )
 }
 
@@ -274,13 +274,13 @@ export function ProcessCard(props: { card: CardView; onLink?: (screen: string, p
               <span className="shk-card-cutoff">{card.cutoff}</span>
             </div>
             <span className="shk-badges">
-              <span className="shk-badge" data-status={card.badge.status}>
+              <Badge look="shk" mark={card.badge.status}>
                 {card.badge.text}
-              </span>
+              </Badge>
               {card.highlight ? (
-                <span className="shk-badge" data-status="highlight">
+                <Badge look="shk" mark="highlight">
                   {card.highlight}
-                </span>
+                </Badge>
               ) : null}
             </span>
           </div>

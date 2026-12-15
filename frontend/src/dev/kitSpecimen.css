@@ -489,44 +489,12 @@
 .kx-menu-item[data-hover] {
   background: var(--t-layer-hover);
 }
-/* 칩 · 배지 */
+/* 칩 · 배지를 늘어놓는 줄 */
 .kx-chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--t-sp-3);
-}
-.kx-chip {
-  display: inline-flex;
-  align-items: center;
-  height: var(--t-control-h-sm);
-  padding: 0 var(--t-sp-4);
-  border: var(--t-border-w) solid var(--t-border-strong);
-  border-radius: var(--t-chip-radius);
-  color: var(--t-text);
-}
-.kx-chip[data-on] {
-  border-color: var(--t-brand);
-  background: var(--t-brand-subtle);
-  color: var(--t-brand-text);
-}
-.kx-badge {
-  padding: 0 var(--t-sp-3);
-  border-radius: var(--t-radius-sm);
-  font-size: var(--t-type-small-size);
-  font-weight: var(--t-fw-bold);
-}
-.kx-badge[data-tone='warning'] {
-  background: var(--t-status-warning);
-  color: var(--t-status-warning-ink);
-}
-.kx-badge[data-tone='shortage'] {
-  background: var(--t-status-shortage);
-  color: var(--t-status-shortage-ink);
-}
-.kx-badge[data-tone='secure'] {
-  background: var(--t-status-secure);
-  color: var(--t-status-secure-ink);
 }
 /* 밀도 띠 */
 .kx-densities {

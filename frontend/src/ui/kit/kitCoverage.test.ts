@@ -1,4 +1,4 @@
-// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업(겉 · 크기 단계까지) · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 둔다(장부는 줄기만 한다 — 낡은 줄도 실패).
+// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업(겉 · 크기 단계까지) · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 두고, 작은 부품(배지 · 칩 …)은 화면 정의 · 옛 겉 자리 · CSS 뿌리 · 손으로 지은 요소가 장부뿐이다(장부는 줄기만 한다 — 낡은 줄도 실패).
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
@@ -261,7 +261,7 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
   it('화면 CSS · 소스는 부품 클래스(kit-…)를 고르거나 달지 않고 부품 크기 값(--c-…)을 덮지 않는다(보드 답 D2-Q3 가 — 값 읽기는 남의 화면 섬 몫)', () => {
     const touching = [...files(/\.css$/), ...files(/\.tsx?$/)]
       .filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/'))
-      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn)/m.test(code(name)))
+      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn|badge|chip|toggle|exp|seg|radio|pill|tab)/m.test(code(name)))
     expect(touching).toEqual([])
   })
 
@@ -277,5 +277,164 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
           .map((part) => `${name}: ${part}`),
       )
     expect(loose).toEqual([])
+  })
+})
+
+// ------------------------------------------------------------------ 작은 부품(K6 · K7 · K11 · K13)
+// N1 — 이름이 그 갈래인 화면 부품(Badge · Chip …)은 공용 부품을 부르는 얇은 감싸개(wrappers)뿐이고, 그 갈래가 아닌데 이름이 겹치는 것은 others 에
+// 까닭과 함께 적는다. looks 는 화면이 공용 부품을 옛 겉(look)으로 바로 부르는 자리다 — 겉을 걷을 때(규격 ④) 줄을 지우고, 새 자리는 look 없이 부른다.
+// N2 — css 는 그 갈래 이름(roots)으로 끝나는 화면 CSS 뿌리(지금 벌). 새 뿌리는 짓지 않는다(겉은 공용 부품 · 부품 토큰으로).
+// N3 — drawn 은 화면이 그 뿌리 이름을 요소에 바로 다는 자리 — 묶는 칸이거나 그 갈래 밖의 것뿐이다(갈래 부품은 공용 부품이 그린다).
+type Small = { names: string; roots: string; wrappers: string[]; others: string[]; looks: Record<string, string>; css: string[]; drawn: string[] }
+const SMALL: Record<string, Small> = {
+  Badge: {
+    names: 'Badge',
+    roots: 'badges?',
+    wrappers: ['screens/process_capa_detail/Controls.tsx Badge', 'ui/controls.tsx Badge', 'ui/stlike/stlike.tsx Badge'],
+    others: [],
+    looks: {
+      'screens/constraint_simulation/widgets.tsx InlineMarkdown': 'cs',
+      'screens/home_settings/MonthlyTabs.tsx MonthlyEditor': 'hs',
+      'screens/required_shortening/parts.tsx ProcessCard': 'shk · shk',
+      'screens/required_shortening/progress.tsx ProgressCard': 'shk · prog',
+      'screens/required_shortening/progress.tsx ProgressUnitsView': 'prog · prog · prog',
+      'screens/scenario_management/SidePanels.tsx ChangesPanel': 'stl',
+      'screens/standard_target_capa/index.tsx StandardTarget': 'stc',
+      'screens/static_capa/index.tsx ResultBox': 'capa',
+    },
+    css: ['capa-badge', 'cs-badge', 'hs-badge', 'pcd-badge', 'shk-badge', 'shk-badges', 'shk-prog-badge', 'st-badge', 'stc-badge', 'stl-badge'],
+    // 배지 둘을 묶는 칸.
+    drawn: ['screens/required_shortening/parts.tsx shk-badges'],
+  },
+  Chip: {
+    names: 'Chip',
+    roots: 'chips?',
+    wrappers: [],
+    others: [
+      // 머리 띠 칩(앱 틀 — 판을 여는 단추) 셋.
+      'shell/HeaderChips.tsx ChangesChip',
+      'shell/HeaderChips.tsx NoticeChip',
+      'shell/HeaderChips.tsx ProcessChip',
+      // 그림 위 겹층의 값 글(자리를 px 로 받는 그림 몫).
+      'screens/home/overlay/Chip.tsx Chip',
+    ],
+    looks: {
+      'screens/available_equipment_status/controls.tsx MultiSelect': 'eq',
+      'screens/calculation_result/controls.tsx MultiSelect': 'calc',
+      'screens/constraint_simulation/widgets.tsx MultiSelect': 'cs',
+      'screens/home_settings/DisplayTab.tsx ProcessChips': 'hs',
+      'screens/process_capa_detail/ConditionCard.tsx ProductFilter': 'pcd',
+      'screens/required_shortening/parts.tsx ChipView': 'shk',
+      'screens/scenario_management/ListGrid.tsx ListGrid': 'smg',
+      'space3d/DataPanel.tsx DataPanel': 'map3d · map3d',
+      'ui/ValueBand.tsx ValueBand': 'band',
+      'ui/controls.tsx MultiSelect': 'st',
+    },
+    css: [
+      'calc-chip',
+      'capa-band-chip',
+      'capa-chip',
+      'capa-date-chip',
+      'capa-home-chip',
+      'capa-home-legend-chip',
+      'capa-month-chip',
+      'capa-multipick-chip',
+      'capa-multipick-chips',
+      'capa-space3d-chip',
+      'capa-status-legend-chip',
+      'cs-chip',
+      'eq-chip',
+      'eqm-chip',
+      'eqm-chips',
+      'hs-chip',
+      'hs-chips',
+      'pcd-chip',
+      'shk-chip',
+      'smg-calc-chip',
+      'st-chip',
+    ],
+    drawn: [
+      // 설비 마스터의 낱말 칩 고르기 셋(K6 칩 고르기).
+      'screens/available_equipment_status/MasterGrid.tsx eqm-chip',
+      'screens/available_equipment_status/MasterGrid.tsx eqm-chips',
+      'screens/available_equipment_status/NewUnit.tsx eqm-chip',
+      'screens/available_equipment_status/NewUnit.tsx eqm-chips',
+      'screens/available_equipment_status/UnitDetail.tsx eqm-chip',
+      'screens/available_equipment_status/UnitDetail.tsx eqm-chips',
+      // 그림 범례의 색 네모(K4 범례 자리) · 그림 위 값 글.
+      'screens/home/HomeBoard.tsx capa-status-legend-chip',
+      'screens/home/LegendChips.tsx capa-home-legend-chip',
+      'screens/home/LegendChips.tsx capa-status-legend-chip',
+      'screens/home/overlay/Chip.tsx capa-home-chip',
+      // 칩을 묶는 칸.
+      'screens/home_settings/DisplayTab.tsx hs-chips',
+      // 기준 정보 공정 고르기 판의 칩(공정 고르기 판을 하나로 모을 때 함께).
+      'screens/reference_data/pickers.tsx capa-multipick-chip',
+      'screens/reference_data/pickers.tsx capa-multipick-chips',
+      // 머리 띠 칩(앱 틀).
+      'shell/HeaderChips.tsx capa-chip',
+      // 날짜 · 달 판의 빠른 선택(K6 날짜 칸).
+      'ui/stlike/DateRangeField.tsx capa-date-chip',
+      'ui/stlike/MonthRangePicker.tsx capa-month-chip',
+    ],
+  },
+}
+
+describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
+  /** 화면 · 틀의 소스(공용 부품 · 개발 견본 밖). */
+  const outside = (suffix: RegExp) => files(suffix).filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/'))
+
+  it.each(Object.entries(SMALL))('%s — 화면의 부품 정의는 공용 부품을 부르는 감싸개뿐이다(N1)', (kit, small) => {
+    const found: Record<'wrappers' | 'others', string[]> = { wrappers: [], others: [] }
+    for (const name of outside(/\.tsx$/)) {
+      const body = code(name)
+      for (const match of body.matchAll(new RegExp(`^(?:export )?(?:default )?(?:function|const|let)\\s+([A-Z]?\\w*(?:${small.names}))\\b(?=[(<:\\s])`, 'gm'))) {
+        const owner = `${name} ${match[1] ?? ''}`
+        if (!/^(?:St)?[A-Z]/.test(match[1] ?? '')) continue
+        const at = match.index ?? 0
+        const end = [...body.matchAll(DEFINITION)].map((item) => item.index ?? 0).find((value) => value > at)
+        const drawn = kitImports(body, kit).some(({ local }) => new RegExp(`<${local}[\\s>]`).test(body.slice(at, end)))
+        found[drawn ? 'wrappers' : 'others'].push(owner)
+      }
+    }
+    expect(found.wrappers.sort()).toEqual([...small.wrappers].sort())
+    expect(found.others.sort()).toEqual([...small.others].sort())
+  })
+
+  it.each(Object.entries(SMALL))('%s — 옛 겉(look)은 감싸개와 장부의 자리에서만 부른다(N1)', (kit, small) => {
+    const looks: Record<string, string> = {}
+    for (const name of outside(/\.tsx$/)) {
+      const body = code(name)
+      for (const { local } of kitImports(body, kit)) {
+        for (const { at, attrs } of openings(body, local)) {
+          const look = written(attrs, 'look')
+          const owner = `${name} ${definitionAt(body, at)}`
+          if (look === null || small.wrappers.includes(owner)) continue
+          looks[owner] = looks[owner] ? `${looks[owner]} · ${look}` : look
+        }
+      }
+    }
+    expect(looks).toEqual(small.looks)
+  })
+
+  it.each(Object.entries(SMALL))('%s — 그 갈래 이름의 화면 CSS 뿌리는 장부 밖에서 새로 생기지 않는다(N2)', (_kit, small) => {
+    const roots = new Set(
+      outside(/\.css$/).flatMap((name) => [...code(name).matchAll(new RegExp(`\\.([a-z][a-z0-9-]*-(?:${small.roots}))(?![\\w-])`, 'g'))].map((match) => match[1] ?? '')),
+    )
+    expect([...roots].sort()).toEqual([...small.css].sort())
+  })
+
+  it.each(Object.entries(SMALL))('%s — 화면은 그 갈래의 요소를 손으로 짓지 않는다(N3)', (_kit, small) => {
+    const drawn = new Set(
+      outside(/\.tsx$/).flatMap((name) =>
+        [...code(name).matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`)/g)].flatMap((match) =>
+          (match[1] ?? match[2] ?? '')
+            .split(/\s+/)
+            .filter((word) => new RegExp(`^[a-z][a-z0-9-]*-(?:${small.roots})$`).test(word))
+            .map((word) => `${name} ${word}`),
+        ),
+      ),
+    )
+    expect([...drawn].sort()).toEqual([...small.drawn].sort())
   })
 })

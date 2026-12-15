@@ -5,6 +5,7 @@ import { postJson, useArchived, useHistory, type Changes, type ListDraft, type N
 import type { TableBlock } from '../../api/types.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge as KitBadge } from '../../ui/kit/Badge.tsx'
 import { Caption, Notice as Place, Popover, Select, StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, asTable, block, errorText, SCREEN } from './common.ts'
 
@@ -62,9 +63,9 @@ export function ChangesPanel(props: { view: ScenarioView; changes: Changes; draf
             <div key={`${line.kind}:${line.id}`} className="smg-change-line" data-problem={line.problem ? true : undefined}>
               <span className="smg-change-label">{line.label}</span>
               {line.mark ? (
-                <span className="stl-badge" data-color="green" title={line.note}>
+                <KitBadge look="stl" mark="green" title={line.note}>
                   {line.mark}
-                </span>
+                </KitBadge>
               ) : null}
               <span className="smg-change-before">{line.before}</span>
               <Icon name="arrow_forward" />

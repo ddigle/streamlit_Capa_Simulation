@@ -5,7 +5,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { ActionRow, SaveRow } from '../ui/kit/ActionBar.tsx'
+import { Badge } from '../ui/kit/Badge.tsx'
 import { Button } from '../ui/kit/Button.tsx'
+import { Chip } from '../ui/kit/Chip.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
@@ -371,19 +373,15 @@ export default function KitDevPage() {
 
         <Section id="K13" title="칩 · 배지">
           <div className="kx-chips">
-            <span className="kx-chip" data-on="">
-              공식 v4
-            </span>
-            <span className="kx-chip">Case1</span>
-            <span className="kx-badge" data-tone="warning">
-              확인 필요
-            </span>
-            <span className="kx-badge" data-tone="shortage">
-              부족
-            </span>
-            <span className="kx-badge" data-tone="secure">
-              확보
-            </span>
+            <Chip text="공식 v4" on />
+            <Chip text="Case1" />
+            <Chip text="DEMO-PROC-A" onRemove={shut} />
+            <Badge>숨김</Badge>
+            <Badge tone="warning" icon="edit_note">
+              적용 전
+            </Badge>
+            <Badge tone="shortage">부족</Badge>
+            <Badge tone="secure">확보</Badge>
           </div>
         </Section>
 

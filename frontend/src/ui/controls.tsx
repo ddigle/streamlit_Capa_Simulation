@@ -5,6 +5,8 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ExpanderHeadParts } from './ExpanderHead.tsx'
 import { Icon } from './Icon.tsx'
+import { Badge as KitBadge } from './kit/Badge.tsx'
+import { Chip } from './kit/Chip.tsx'
 import { Button as KitButton } from './kit/Button.tsx'
 import { StateBox } from './StateBox.tsx'
 import { Help as TipHelp } from './Tip.tsx'
@@ -262,12 +264,7 @@ export function MultiSelect(props: {
         <span className="st-select-value">
           {props.value.length ? (
             props.value.map((item) => (
-              <span key={item} className="st-chip">
-                {item}
-                <button type="button" aria-label={`${item} 빼기`} onClick={() => toggle(item)}>
-                  <Icon name="close" />
-                </button>
-              </span>
+              <Chip key={item} look="st" text={item} onRemove={() => toggle(item)} />
             ))
           ) : (
             <span className="st-select-placeholder">{props.placeholder}</span>
@@ -386,9 +383,9 @@ export function Divider() {
 
 export function Badge(props: { color: string; children: ReactNode }) {
   return (
-    <span className="st-badge" data-color={props.color}>
+    <KitBadge look="st" mark={props.color}>
       {props.children}
-    </span>
+    </KitBadge>
   )
 }
 

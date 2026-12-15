@@ -4,6 +4,7 @@ import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge as KitBadge } from '../../ui/kit/Badge.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
@@ -26,13 +27,11 @@ export function Caption(props: { icon?: string | null; strong?: string; text: st
   )
 }
 
-const BADGE_COLORS = new Set(['gray', 'blue', 'green', 'orange', 'red', 'violet', 'yellow'])
-
 export function Badge(props: { color: string; text: string }) {
   return (
-    <span className="pcd-badge" data-color={BADGE_COLORS.has(props.color) ? props.color : 'gray'}>
+    <KitBadge look="pcd" mark={props.color}>
       {props.text}
-    </span>
+    </KitBadge>
   )
 }
 

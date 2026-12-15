@@ -3,6 +3,8 @@
 // 글(라벨 · 풍선)은 모두 서버 덩이에서 온다(결정 4).
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge } from '../../ui/kit/Badge.tsx'
+import { Chip } from '../../ui/kit/Chip.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
 /** 라벨 끝 ⓘ — 마우스 1초 · 초점 0.8초에 연다(지금 위젯 help 풍선 — 공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 자리 · 크기는 이 화면 꼴. */
@@ -37,9 +39,9 @@ export function InlineMarkdown(props: { text: string }) {
         const badge = /^:([a-z]+)-badge\[([^\]]*)\]$/.exec(part)
         if (badge) {
           return (
-            <span key={index} className="capa-badge cs-badge" data-color={badge[1]}>
+            <Badge key={index} look="cs" mark={badge[1]}>
               {unescape(badge[2] ?? '')}
-            </span>
+            </Badge>
           )
         }
         return <span key={index}>{unescape(part)}</span>
@@ -373,17 +375,13 @@ export function MultiSelect(props: {
       <div className="cs-multi" data-disabled={props.disabled || undefined} data-open={open || undefined}>
         <div className="cs-multi-box">
           {props.value.map((unit) => (
-            <span key={unit} className="cs-chip">
-              <span>{texts.get(unit) ?? unit}</span>
-              <button
-                type="button"
-                aria-label={`${texts.get(unit) ?? unit} 빼기`}
-                disabled={props.disabled}
-                onClick={() => props.onChange(props.value.filter((item) => item !== unit))}
-              >
-                <Icon name="close" />
-              </button>
-            </span>
+            <Chip
+              key={unit}
+              look="cs"
+              text={texts.get(unit) ?? unit}
+              disabled={props.disabled}
+              onRemove={() => props.onChange(props.value.filter((item) => item !== unit))}
+            />
           ))}
           <input
             id={id}

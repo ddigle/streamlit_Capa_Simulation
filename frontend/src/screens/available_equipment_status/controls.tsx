@@ -4,6 +4,7 @@ import { useContext, useEffect, useId, useRef, useState, type ReactNode } from '
 import { createPortal } from 'react-dom'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Chip } from '../../ui/kit/Chip.tsx'
 import { Help } from '../../ui/controls.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
@@ -159,9 +160,7 @@ export function MultiSelect(props: {
       >
         {props.value.length ? (
           props.value.map((value) => (
-            <span key={value} className="eq-chip">
-              {labelOf.get(value) ?? value}
-            </span>
+            <Chip key={value} look="eq" text={labelOf.get(value) ?? value} />
           ))
         ) : (
           <span className="eq-placeholder">{props.placeholder}</span>

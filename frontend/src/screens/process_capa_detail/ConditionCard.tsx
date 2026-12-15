@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Chip } from '../../ui/kit/Chip.tsx'
 import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
 import type { CardBlock } from './api.ts'
 import { Caption, Help, TertiaryButton } from './Controls.tsx'
@@ -35,12 +36,7 @@ function ProductFilter(props: { block: NonNullable<CardBlock['products']>; chose
         <div className="pcd-multiselect-box">
           {props.chosen.length ? (
             props.chosen.map((name) => (
-              <span key={name} className="pcd-chip">
-                {name}
-                <button type="button" aria-label={`${name} 빼기`} className="pcd-chip-x" onClick={() => toggle(name)}>
-                  <Icon name="close" />
-                </button>
-              </span>
+              <Chip key={name} look="pcd" text={name} onRemove={() => toggle(name)} />
             ))
           ) : (
             <span className="pcd-placeholder">{block.placeholder}</span>

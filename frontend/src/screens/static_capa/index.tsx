@@ -14,6 +14,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge } from '../../ui/kit/Badge.tsx'
 import { KpiCard } from '../../ui/KpiCard.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { RailFrame } from '../../ui/SectionRail.tsx'
@@ -51,9 +52,9 @@ function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }
         <h4 className="capa-result-heading" id={`static_capa_${section}_heading`}>
           <Icon name={heading.icon} />
           <span>{heading.text}</span>
-          <span className="capa-badge" data-color={heading.badge.color}>
+          <Badge look="capa" mark={heading.badge.color}>
             {heading.badge.text}
-          </span>
+          </Badge>
         </h4>
       ) : null}
       <div className="capa-metric-row" data-key={`static_capa_${section}_metrics`}>

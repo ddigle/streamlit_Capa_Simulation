@@ -4,6 +4,7 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../ExpanderHead.tsx'
 import { Icon } from '../Icon.tsx'
+import { Badge as KitBadge } from '../kit/Badge.tsx'
 import { Button as KitButton } from '../kit/Button.tsx'
 import { KpiCard } from '../KpiCard.tsx'
 import { usePopoverDismiss } from '../modal.ts'
@@ -354,10 +355,9 @@ export function Expander(props: {
 
 export function Badge(props: { color: string; icon?: string | null | undefined; children: ReactNode }) {
   return (
-    <span className="stl-badge" data-color={props.color}>
-      <Icon name={props.icon} />
+    <KitBadge look="stl" mark={props.color} icon={props.icon}>
       {props.children}
-    </span>
+    </KitBadge>
   )
 }
 

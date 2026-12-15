@@ -4,6 +4,7 @@
 // 굴린다.
 import { useState, type Ref } from 'react'
 import { Button } from '../ui/kit/Button.tsx'
+import { Chip } from '../ui/kit/Chip.tsx'
 import { unitRing } from './scene.ts'
 import { SPACE3D_TEXT } from './texts.ts'
 import type { Fact, ScreenPoint, UnitBox, UnitRing } from './types.ts'
@@ -146,12 +147,15 @@ export function DataPanel(props: {
         ) : unit.stage ? (
           dot
         ) : null}
-        {unit.stage ? <span className="capa-space3d-chip">{unit.stage}</span> : null}
+        {unit.stage ? <Chip look="map3d" text={unit.stage} /> : null}
         {panelMarks(unit).map((mark) => (
-          <span key={mark.kind} className="capa-space3d-chip" data-ring={mark.kind}>
-            <span className="capa-space3d-ring" data-ring={mark.kind} aria-hidden="true" />
-            {mark.text}
-          </span>
+          <Chip
+            key={mark.kind}
+            look="map3d"
+            mark={mark.kind}
+            lead={<span className="capa-space3d-ring" data-ring={mark.kind} aria-hidden="true" />}
+            text={mark.text}
+          />
         ))}
       </div>
       {rows.length ? (
