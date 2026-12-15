@@ -552,6 +552,38 @@ def _stage_fab() -> None:
         held.bump()
 
 
+def test_the_space_save_writes_an_include_that_changed_no_cell(world: Any) -> None:  # noqa: F811
+    """세 표가 저장본 그대로여도 넣은 목록이 고침이다 — Space 의 저장이 「바뀐 것 없음」 으로 보지
+    않는다."""
+    app, repository = world
+    setup, pair, _draft = _blank_include(app, repository)
+    status, saved = _post(app, "/space/draft/save", {"note": "넣음"}, eq=pair)
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    assert "일정 없음 호기 1대를 이 시나리오에 넣었습니다." in saved["data"]["message"]
+    assert _session(repository, setup).unscheduled_units == frozenset()
+
+
+def test_a_waiting_fab_layout_survives_discarding_everything_but_the_include_does_not(
+    world: Any,  # noqa: F811
+) -> None:
+    """「모두 버리기」 는 FAB 대기분만 남긴다 — 넣은 목록이 함께 남으면 버린 뒤 저장에 그 호기가
+    든다."""
+    from capa_simulation.api import space_draft
+
+    app, repository = world
+    setup = _with_missing_units(repository)
+    pair, draft = _opened(app, repository, setup)
+    _ops(app, pair, draft["draft_id"], {"op": "include", "ids": ["s:EQ-LATE"]})
+    _stage_fab()
+
+    status, _answer = _post(app, f"/equipment/drafts/{draft['draft_id']}/discard", {}, eq=pair)
+
+    assert status == 200
+    held = space_draft.peek("", TAB)
+    assert held is not None and held.fab is not None
+    assert (held.included, held.copied) == (frozenset(), frozenset())
+
+
 def test_the_space_box_says_that_the_layout_save_includes_the_unit(
     world: Any,  # noqa: F811
 ) -> None:
@@ -651,6 +683,23 @@ def test_someone_elses_save_tells_that_the_include_was_dropped(world: Any) -> No
     assert "설비 편집(설비 마스터·Space 배치)을 버리고" in answer["draftReopened"]["notice"]
     (row,) = answer["draftReopened"]["grid"]["rows"]
     assert row["schedule"] == "none"
+
+
+def test_someone_elses_save_tells_that_even_a_blank_include_was_dropped(
+    world: Any,  # noqa: F811
+) -> None:
+    """바뀐 칸이 없는 넣기도 사람이 한 일이다 — 남의 저장으로 버리면 같은 알림을 낸다."""
+    app, repository = world
+    _setup, pair, draft = _blank_include(app, repository)
+    session = _session(repository)
+    repository.save_equipment(
+        _request(session, equipment=_set(session.equipment, "EQ-01", "담당자", "담당Q"))
+    )
+    clear_equipment_snapshot_cache()
+
+    answer = _ops(app, pair, draft, {"op": "cell", "id": "s:EQ-01", "col": "담당자", "text": "Z"})
+
+    assert "설비 편집(설비 마스터·Space 배치)을 버리고" in answer["draftReopened"]["notice"]
 
 
 def test_the_copied_schedule_follows_a_new_official_one(world: Any) -> None:  # noqa: F811

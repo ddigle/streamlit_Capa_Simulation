@@ -211,6 +211,33 @@ def test_purging_needs_the_name_and_the_amount_that_was_shown(setup: Any) -> Non
     assert [item.scenario_name for item in repository.list_equipment_scenarios()] == ["운영 일정"]
 
 
+def test_a_purged_revision_does_not_stay_readable_from_the_cache(setup: Any) -> None:
+    """본문 캐시는 리비전 id 를 키로 들어 쓰기만으로는 비지 않는다 — 지운 일정이 남아 열리지
+    않는다."""
+    from capa_simulation import settings
+    from capa_simulation.persistence.equipment_cache import (
+        latest_equipment_revision_id,
+        load_merged_equipment_snapshot,
+    )
+
+    app, repository, scenario = setup
+    _moved(app, "/equipment-scenarios/unsaved", _pair(repository, scenario))
+    database = str(settings.EQUIPMENT_DUCKDB_PATH)
+    common = latest_equipment_revision_id(database)
+    revision = _scenario(repository, scenario).latest_schedule_revision_id
+    assert common is not None
+    assert load_merged_equipment_snapshot(database, common, revision) is not None
+    _archive(app, scenario)
+    seen = _get(app, "/equipment-scenarios/archived")["box"]["picked"]["seen"]
+    body = {"scenario_id": scenario, "typed": "셋업 실무", "seen": seen}
+
+    status, answer = _post(app, "/equipment-scenarios/purge", body)
+
+    assert status == 200 and "refused" not in answer["data"], answer
+    with pytest.raises(KeyError):
+        load_merged_equipment_snapshot(database, common, revision)
+
+
 @pytest.mark.parametrize(
     ("path", "body"),
     [

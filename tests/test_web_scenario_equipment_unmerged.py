@@ -1,4 +1,4 @@
-# Purpose: 합쳐지지 않는 옛 배포 흔적에서 새 서버 설비 시나리오 탭이 일정 없이 여는지 본다.
+# Purpose: 합쳐지지 않는 옛 배포 흔적에서 새 서버 설비 화면이 일정 없이 여는지 본다.
 
 """새 서버 `equipment_scenarios.open_session` 의 일정 없이 엶 갈래(12차 g04).
 
@@ -50,16 +50,37 @@ def _api() -> Any:
     from starlette.applications import Starlette
     from starlette.routing import Mount
 
-    from capa_simulation.api import equipment_scenario_tools, equipment_scenarios
+    from capa_simulation.api import (
+        equipment_drafts,
+        equipment_scenario_tools,
+        equipment_scenarios,
+    )
     from capa_simulation.api.app import ApiHeaders
     from capa_simulation.api.equipment_scenarios import EquipmentPairGate
 
-    routes = [*equipment_scenarios.routes(), *equipment_scenario_tools.routes()]
+    equipment_drafts.BOOK.clear()
+    routes = [
+        *equipment_scenarios.routes(),
+        *equipment_scenario_tools.routes(),
+        *equipment_drafts.ROUTES,
+    ]
     return ApiHeaders(EquipmentPairGate(Starlette(routes=[Mount("/api/v1", routes=routes)])))
 
 
 def _get(api: Any, path: str) -> tuple[int, dict[str, Any]]:
     answer = http(api, "GET", f"/api/v1{path}")
+    body: dict[str, Any] = json.loads(answer.body)
+    return answer.status, body.get("data") or body
+
+
+def _post(api: Any, path: str, sent: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    answer = http(
+        api,
+        "POST",
+        f"/api/v1{path}",
+        headers={"content-type": "application/json"},
+        body=json.dumps(sent).encode("utf-8"),
+    )
     body: dict[str, Any] = json.loads(answer.body)
     return answer.status, body.get("data") or body
 
@@ -87,6 +108,23 @@ def test_an_unmergeable_trace_opens_the_equipment_tab_without_schedules() -> Non
     mark = legacy["mark"]
     assert CONTINUE_BLOCKED_LINE == f":material/{mark['icon']}: {mark['text']}", mark
     assert "이어 쓸 수 없습니다" in legacy["help"] and "백업을 복원하세요" in legacy["help"]
+
+
+def test_a_session_without_schedules_marks_no_unit_as_missing_one() -> None:
+    """일정 없이 연 판은 모든 호기가 일정 없음이다 — 「일정 없음」 표지도 「이 시나리오에 넣기」 도
+    세우지 않는다(그 호기만의 일이 아니고 저장도 막혀 있다)."""
+    api = _api()
+    status, draft = _post(api, "/equipment/drafts", {})
+    assert status == 200, draft
+    assert "일정 없이 열었습니다" in json.dumps(draft, ensure_ascii=False)
+    assert draft["loader"]["unscheduledIds"] == []
+    status, loaded = _post(
+        api, f"/equipment/drafts/{draft['draft_id']}/load", {"names": ["설비01", "설비02"]}
+    )
+    assert status == 200, loaded
+    rows = loaded["grid"]["rows"]
+    assert [row["id"] for row in rows] == ["s:설비01"], rows
+    assert all("schedule" not in row for row in rows)
 
 
 def test_a_missing_revision_whose_move_also_fails_opens_unmerged_by_the_last_error() -> None:
