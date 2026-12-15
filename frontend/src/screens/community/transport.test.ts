@@ -931,6 +931,55 @@ describe('서버 저장의 문 — 차례표', () => {
     expect(r.onMoved).not.toHaveBeenCalled()
   })
 
+  it('다시 이으라 하면(서버가 차례표를 모름) 웹소켓을 버리고 1초 뒤 문부터 — 짧은 끊김으로 세지 않아 몇 번이어도 물러서지 않는다', async () => {
+    const r = gated([go('t1'), go('t2'), go('t3'), go('t4'), go('t5')])
+    r.transport.enter('감자')
+    await tick(0)
+    for (const turn of ['t1', 't2', 't3', 't4']) {
+      welcome(r.last())
+      expect(r.last().sent[0]).toMatchObject({ turn })
+      const old = r.last()
+      r.transport.reconnect()
+      expect([old.closed, r.transport.getState().status, r.transport.getState().connected]).toEqual([1000, 'retry', false])
+      await tick(999)
+      expect(r.last()).toBe(old)
+      await tick(1)
+    }
+    expect([r.sockets.length, r.gate.mock.calls.length, r.transport.getState().fellback]).toEqual([5, 5, false])
+  })
+
+  it('다시 이으라 하면 폴링은 세션을 버리고 문부터, 늦춰 기다리던 중이면 처음 사이(1초)로 당긴다 · 멈춘 통로(숨음 · 닫힘)는 깨우지 않는다', async () => {
+    const r = gated([go('t1'), go('t2')], { socket: () => { throw new Error('막힘') } })
+    pollHub(r)
+    r.transport.enter('감자')
+    await tick(0)
+    expect(r.transport.getState().status).toBe('slow')
+    r.transport.reconnect()
+    await tick(1_000)
+    expect([r.gate.mock.calls.length, r.posts('join').map((call) => call.body?.turn), r.posts('leave').length]).toEqual([2, ['t1', 't2'], 0])
+
+    const late = gated([{ kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }, { kind: 'wait' }, go('t1')])
+    late.transport.enter('감자')
+    await tick(7_000)
+    expect(late.gate).toHaveBeenCalledTimes(4)
+    late.transport.reconnect()
+    await tick(1_000)
+    expect([late.gate.mock.calls.length, late.sockets.length]).toEqual([5, 1])
+
+    for (const stop of ['leave', 'moved'] as const) {
+      const s = gated([go('t1')])
+      s.transport.enter('감자')
+      await tick(0)
+      welcome(s.last())
+      if (stop === 'leave') s.transport.leave()
+      else s.transport.stepAside('moved')
+      const { status } = s.transport.getState()
+      s.transport.reconnect()
+      await tick(60_000)
+      expect([s.gate.mock.calls.length, s.transport.getState().status]).toEqual([1, status])
+    }
+  })
+
   it('폴링 join 에도 차례표를 싣는다 — 쥔 세션을 잇거나 세션만 잃었으면 문을 지나지 않고 쥔 차례표로, 허브가 그 차례표를 모르면(reopen) 문부터 새로', async () => {
     const r = gated([go('t1', '감자'), go('t2', '감자')])
     r.answer((path, body) => {

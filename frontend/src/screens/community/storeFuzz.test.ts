@@ -182,7 +182,7 @@ class Hub {
       box.released = true
       box.wake?.()
       box.urgent ||= box.dirty
-    }
+    } else box.released = false
     box.touched = this.world.now
     return { rev: box.head.rev, held: false }
   }
@@ -190,6 +190,7 @@ class Hub {
     const held = this.box?.turn ?? null
     if (typeof turn === 'string' && held === null) return socket.deliver({ t: 'refuse', code: 'reopen' }, 4001)
     if (typeof turn === 'string' && turn !== held) return socket.deliver({ t: 'refuse', code: 'moved' }, 4001)
+    if (this.box && typeof turn === 'string') this.box.released = false
     this.replace()
     this.session = { socket, turn: typeof turn === 'string' ? turn : null }
     const me = { peer: `p${this.world.now}-${this.world.random()}`, by: 'b', name: '감자', sid: 1, presence: {} }
@@ -311,6 +312,7 @@ class Tab {
       ...clock,
       post: (path, body, keepalive) => this.transport.post(path, body, keepalive),
       stepAside: (kind) => this.transport.stepAside(kind),
+      reconnect: () => this.transport.reconnect(),
       storage: () => ({ getItem: (name) => disk.get(name) ?? null, setItem: (name, value) => void disk.set(name, value) }),
     })
     this.transport = new CommunityTransport({
@@ -466,6 +468,43 @@ describe(`차례 섞기 — 씨앗 ${SEEDS}개씩`, () => {
         } else if (!idle.shown) idle.show()
       }
       const last = await finish(world, hub, tab)
+      touched += done.length
+      if (JSON.stringify(last) !== JSON.stringify({ game: done, drive: done })) bad.push(`${seed}: ${JSON.stringify({ done, ...last })}`)
+    }
+    expect(bad).toEqual([])
+    expect([touched > SEEDS, closed > SEEDS / 4]).toEqual([true, true])
+  }, 60_000)
+
+  it('PC 둘을 오가며 둘 다 손댐 — 새 창이 선 뒤에 만지는 한, 숨겼다 곧바로 다시 보며 놀아도 손댄 것이 모두 남는다', async () => {
+    const bad: string[] = []
+    let touched = 0
+    let closed = 0
+    for (let seed = 1; seed <= SEEDS; seed += 1) {
+      const world = new World(seed * 104_729)
+      const hub = new Hub(world)
+      const pcs = [new Tab(world, hub, new Map()), new Tab(world, hub, new Map())]
+      let at = pcs[0] as Tab
+      const done: string[] = []
+      at.show()
+      for (let i = 0; i < 25; i += 1) {
+        await world.runTo(world.now + world.random() * 3_000)
+        const roll = world.random()
+        if (roll < 0.5) {
+          if (at.touch(`m${i}`)) done.push(`m${i}`)
+        } else if (roll < 0.75) {
+          at.hide()
+          await world.runTo(world.now + world.random() * 200)
+          at.show()
+        } else {
+          at = pcs.find((pc) => pc !== at) as Tab
+          if (at.moved()) {
+            closed += 1
+            at.takeOver()
+          } else at.show()
+          await world.runTo(world.now + 6_000)
+        }
+      }
+      const last = await finish(world, hub, at)
       touched += done.length
       if (JSON.stringify(last) !== JSON.stringify({ game: done, drive: done })) bad.push(`${seed}: ${JSON.stringify({ done, ...last })}`)
     }
