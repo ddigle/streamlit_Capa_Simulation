@@ -394,7 +394,6 @@ export const LOOK_X = Object.freeze({
   shoes: Object.freeze([null, [PAL.red05, PAL.red12], [PAL.cream01, PAL.white], [RAMP.iron[0], PAL.blue17], [PAL.yellow02, PAL.yellow08]].map(Object.freeze)),
   bow: Object.freeze([PAL.red01, PAL.pink01, PAL.pink02, PAL.pink07, PAL.pink09]),
   straw: Object.freeze([PAL.brown32, PAL.tan08, PAL.tan11, PAL.yellow09, PAL.cream10]),
-  frame: Object.freeze([PAL.brown06, PAL.brown32]),
 });
 
 // 동물 털 — 탈과 동물이 함께 쓰는 재료로 RAMP 처럼 다섯 단, 0 이 가장 어둡다.

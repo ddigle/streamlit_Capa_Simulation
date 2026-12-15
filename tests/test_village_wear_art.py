@@ -12,7 +12,8 @@
   덮는 모자는 앉는 줄 위로 머리카락이 안 나오고 그 아래는 모자 없는 그림과 똑같다. 얹는 모자는
   올림 머리 뭉치를 가리지 않는다.
 - **움직임**: 걸어도 머리 쪽은 안 흔들리고, 앉으면 머리 쪽이 자세의 높이만큼만 내려간다. 옷을
-  갈아입어도 얼굴은 그대로다.
+  갈아입어도 얼굴은 그대로고, 어느 아랫도리를 입어도 다리는 걷는다. 머리 모양이 어깨와 사이에
+  바닥이 비치는 갇힌 점을 만들지 않는다.
 - **빛 · 상자 · 캐시**: 모자는 어느 쪽을 보든 왼쪽이 밝고, `personBox` 는 그림을 딱 감싸고,
   그림 열쇠는 모르는 글자로 늘지 않고 한 프레임에 새로 굽는 것은 여섯 장이다.
 """
@@ -67,6 +68,24 @@ async function main() {
     for (const v of dataOf(s)) h = Math.imul(h ^ v, 16777619);
     return (h >>> 0).toString(16).padStart(8, '0');
   };
+  // 갇힌 점 — 칸 둘레에서 빈 점만 밟아 닿지 못하는 빈 점의 수
+  const trapped = (s) => {
+    const seen = new Set(), todo = [];
+    const step = (x, y) => {
+      const at = y * W + x; if (x < 0 || y < 0 || x >= W || y >= H || seen.has(at)) return;
+      if (!px(s, x, y)) { seen.add(at); todo.push([x, y]); }
+    };
+    for (let x = 0; x < W; x++) { step(x, 0); step(x, H - 1); }
+    for (let y = 0; y < H; y++) { step(0, y); step(W - 1, y); }
+    while (todo.length) {
+      const [x, y] = todo.pop(); step(x + 1, y); step(x - 1, y); step(x, y + 1); step(x, y - 1);
+    }
+    let n = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!px(s, x, y) && !seen.has(y * W + x)) n++;
+    }
+    return n;
+  };
   const lxOf = (o) => Object.entries(o).reduce((t, [slot, n]) => L.setWear(t, slot, n), '');
   const shots = input.shots, at = ([d, f, po]) => d + '/' + f + '/' + po;
   const wear = (lk, lx) => shots.map(([d, f, po]) => charSprite(lk, d, f, po, lx));
@@ -91,6 +110,17 @@ async function main() {
       const face = mark(set[0]);
       got.same = seen.has(face) ? seen.get(face) : null; seen.set(face, row.id);
       got.low = []; got.open = []; got.shape = []; got.head = []; got.wide = [];
+      got.trap = slot === 'hair' ? set.map((s, i) => [at(shots[i]), trapped(s)])
+        .filter(([, t]) => t) : [];
+      // 선 앞 · 뒤에서 걸음 1 · 2 가 걸음 0 과 다른 점 — 윗옷 밑단(엉덩이)보다 아래만
+      got.stride = slot !== 'bottom' ? [] : [0, 1].flatMap((d) => [1, 2].map((f) => {
+        const a = charSprite(lk, d, 0, 0, lx), b = charSprite(lk, d, f, 0, lx);
+        let n = 0;
+        for (let y = OY - 5; y <= OY; y++) for (let x = 0; x < W; x++) {
+          if (px(a, x, y) !== px(b, x, y)) n++;
+        }
+        return n;
+      }));
       set.forEach((s, i) => {
         const [d, f, po] = shots[i];
         let low = -1, open = 0, shape = 0, wide = 0;
@@ -282,6 +312,25 @@ def test_nothing_is_cut_off_or_left_open(ran: dict[str, Any]) -> None:
 
 def test_clothes_leave_the_face_alone(ran: dict[str, Any]) -> None:
     assert _wrong(ran["rows"], "head", ("slot", "lk", "id")) == []
+
+
+def test_legs_walk_in_every_bottom(ran: dict[str, Any]) -> None:
+    """반바지 · 치마도 앞 · 뒤에서 긴 바지만큼 다리를 든다(무릎 밑이 굳으면 신발만 움직인다)."""
+    rows = [r for r in ran["rows"] if r["slot"] == "bottom"]
+    assert len(rows) == len(LOOKS) * ROWS["bottom"]
+    long = {r["lk"]: r["stride"] for r in rows if not r["id"]}
+    assert all(min(stride) > 5 for stride in long.values())
+    stiff = [
+        (r["lk"], r["id"], r["stride"])
+        for r in rows
+        if any(a < b for a, b in zip(r["stride"], long[r["lk"]], strict=True))
+    ]
+    assert stiff == []
+
+
+def test_hair_never_frames_a_dot_of_ground(ran: dict[str, Any]) -> None:
+    """양 갈래 · 긴 머리와 어깨 사이에 갇힌 빈 점 0."""
+    assert _wrong(ran["rows"], "trap", ("slot", "lk", "id")) == []
 
 
 def test_hair_under_every_hat(ran: dict[str, Any]) -> None:

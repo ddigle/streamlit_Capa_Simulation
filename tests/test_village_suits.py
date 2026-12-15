@@ -7,7 +7,9 @@
 - **그림**: 칸 밖으로 잘린 점 0 · 맨 아래는 발 점 줄 · 둘레는 테두리 색 · 오른쪽은 왼쪽을 뒤집은
   모양 · 어느 쪽을 보든 왼쪽이 밝음 · `personBox` 가 세 자세 모두 딱 맞음. 같은 자리의 탈끼리는
   어느 방향에서도 멀다(옆 칸과 헷갈리지 않게).
-- **움직임**: 걸어도 머리와 귀는 안 흔들리고, 앉으면 자세의 높이만큼만 통째로 내려간다.
+- **움직임**: 걸어도 머리와 귀는 안 흔들리고, 앉으면 자세의 높이만큼만 통째로 내려간다. 전신탈의
+  턱 아래는 걸음 셋이 서로 다르고, 뒷모습에는 꼬리가 있고, 다리 · 꼬리 사이에 바닥이 비치는
+  갇힌 점이 없다(비치는 점은 바닥 색이 바뀔 때마다 얼룩으로 보인다).
 - **덮는 것**: 머리탈은 머리카락 · 모자 · 소품을 덮고 얼굴 구멍으로 피부와 고른 눈이 보인다.
   전신탈은 모두를 덮는다. 덮인 것은 그림 열쇠에 없고(`seenAs`) 보이는 것은 모두 열쇠에 있다.
 - **굽기 몫**: 광장이 가득 차 모두 탈을 쓰고 걷고 앉아도 캐시 상한 아래이고 한 프레임에 새로
@@ -129,9 +131,32 @@ async function main() {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px(a, x, y) !== px(b, x, y)) n++;
     return n;
   };
-  const count = (s, set, y1 = H) => {
+  // 갇힌 점 — 칸 둘레에서 빈 점만 밟아 닿지 못하는 빈 점
+  const trapped = (s) => {
+    const seen = new Set(), todo = [];
+    const step = (x, y) => {
+      const at = y * W + x; if (x < 0 || y < 0 || x >= W || y >= H || seen.has(at)) return;
+      if (!px(s, x, y)) { seen.add(at); todo.push([x, y]); }
+    };
+    for (let x = 0; x < W; x++) { step(x, 0); step(x, H - 1); }
+    for (let y = 0; y < H; y++) { step(0, y); step(W - 1, y); }
+    while (todo.length) {
+      const [x, y] = todo.pop(); step(x + 1, y); step(x - 1, y); step(x, y + 1); step(x, y - 1);
+    }
+    const holes = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!px(s, x, y) && !seen.has(y * W + x)) holes.push([x, y]);
+    }
+    return holes;
+  };
+  const below = (a, b, y0) => {
     let n = 0;
-    for (let y = 0; y < y1; y++) for (let x = 0; x < W; x++) if (set.has(px(s, x, y))) n++;
+    for (let y = y0; y < H; y++) for (let x = 0; x < W; x++) if (px(a, x, y) !== px(b, x, y)) n++;
+    return n;
+  };
+  const count = (s, set, y1 = H, y0 = 0) => {
+    let n = 0;
+    for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) if (set.has(px(s, x, y))) n++;
     return n;
   };
   const out = { rows: [], apart: {}, animals: ANIMALS, names: {} };
@@ -181,6 +206,16 @@ async function main() {
         }
       });
       got.fur = count(set[3], furs);
+      got.trap = set.map((s, i) => [at(shots[i]), trapped(s)]).filter(([, t]) => t.length);
+      // 턱 아래에서 걸음끼리 다른 점 — 방향마다 [0 · 1, 0 · 2, 1 · 2]
+      got.steps = [0, 1, 2, 3].map((d) => {
+        const y = L.FIT[0][d].neck.y + 1;
+        const [a, b, c] = [0, 1, 2].map((f) => charSprite(lk, d, f, 0, lx));
+        return [below(a, b, y), below(a, c, y), below(b, c, y)];
+      });
+      // 뒷모습 — 꼬리 둘레에 두른 가장 짙은 털 점
+      const tip = new Set([key(ANIMALS[id].fur[0])]), hip = L.FIT[0][1].neck.y + 1;
+      got.tail = [0, 1, 2].map((f) => count(charSprite(lk, 1, f, 0, lx), tip, OY - 1, hip));
       got.box = u.map((art, po) => {
         const p = L.personBox(lk, lx, po); return [art, [p.x, p.y, p.x + p.w, p.y + p.h]];
       });
@@ -310,6 +345,28 @@ def test_nothing_is_cut_off_or_left_open(ran: dict[str, Any]) -> None:
 def test_ears_and_head_hold_still_while_walking_and_drop_when_sitting(ran: dict[str, Any]) -> None:
     for name in ("walk", "sit"):
         assert _wrong(ran["rows"], name) == [], name
+
+
+def test_the_ground_never_shows_through_a_suit(ran: dict[str, Any]) -> None:
+    """전신탈의 다리 사이 · 팔 밑 · 꼬리 밑에 갇힌 빈 점 0.
+
+    머리탈만 쓴 사람은 세지 않는다 — 바닥에 앉으면 뻗은 발과 윗옷 사이가 탈의 턱에 덮여
+    둘러싸이고, 거기는 안 걸친 사람도 바닥이 보이는 자리다.
+    """
+    assert _wrong([r for r in ran["rows"] if r["slot"] == "suit"], "trap") == []
+
+
+def test_a_suit_walks_with_its_whole_body(ran: dict[str, Any]) -> None:
+    """전신탈의 턱 아래는 어느 쪽을 보든 걸음 셋이 서로 열두 점 넘게 다르다."""
+    suits = [r for r in ran["rows"] if r["slot"] == "suit"]
+    assert len(suits) == len(SUITS)
+    stiff = [(r["id"], d, n) for r in suits for d, n in enumerate(r["steps"]) if min(n) <= 12]
+    assert stiff == []
+
+
+def test_every_suit_has_a_tail_behind(ran: dict[str, Any]) -> None:
+    bald = [(r["id"], r["tail"]) for r in ran["rows"] if r["slot"] == "suit" and min(r["tail"]) < 4]
+    assert bald == []
 
 
 def test_suits_are_lit_from_the_left_whichever_way_one_faces(ran: dict[str, Any]) -> None:
