@@ -53,10 +53,10 @@ function cropCanvas(ci, s) {
   else if (s) (ci === 1 ? strawberry : sunflower)(k, s);
   if (s) rim(c);
   if (s) mound(k, ...MOUND[ci][s - 1]);
-  else { // 씨 — 봉긋한 흙더미에 세 알
-    const E = FARM.soil, seed = [RAMP.citrus, RAMP.coin, RAMP.cloth][ci];
+  else { // 씨 — 봉긋한 흙더미에 세 알(해바라기 씨는 눈으로 안 보이게 높이를 엇갈린다)
+    const E = FARM.soil, seed = [RAMP.citrus, RAMP.coin][ci];
     k.P(3, b + 1, 11, 1, FARM.mud[2]); k.P(2, b, 12, 1, E[1]); k.P(12, b - 2, 1, 2, E[0]); k.px(13, b, FARM.mud[2]); k.px(2, b - 1, E[0]); k.P(3, b - 1, 9, 1, E[2]); k.P(3, b - 2, 8, 1, E[3]); k.P(4, b - 3, 7, 1, E[3]); k.P(4, b - 3, 4, 1, E[4]); k.P(3, b - 1, 1, 1, E[4]); k.px(11, b - 3, E[1]); k.px(3, b - 3, E[1]);
-    for (const [X, Y] of [[5, b - 1], [8, b - 3], [10, b - 1]]) { k.P(X, Y, 2, 1, seed[ci === 1 ? 1 : 3]); k.px(X, Y, seed[ci === 1 ? 3 : 4]); k.P(X, Y + 1, 2, 1, E[0]); if (ci === 2) k.px(X + 1, Y, RAMP.iron[2]); }
+    if (ci === 2) for (const [X, Y] of [[4, b - 1], [8, b - 3], [10, b]]) k.dots(X, Y - 1, ['.w', 'kk', '.d'], { k: 'iron.2', w: 'cloth.2', d: 'bark.1' }); else for (const [X, Y] of [[5, b - 1], [8, b - 3], [10, b - 1]]) { k.P(X, Y, 2, 1, seed[ci === 1 ? 1 : 3]); k.px(X, Y, seed[ci === 1 ? 3 : 4]); k.P(X, Y + 1, 2, 1, E[0]); }
   }
   return c;
 }

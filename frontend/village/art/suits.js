@@ -156,7 +156,7 @@ function limbsOf(B, a, leg, v, flip) {
   const ridge = (dx, dy) => { if (a.ear === 'crest' && v) for (const [x, y, t] of RIDGE[v - 1]) low(x + dx, y + dy, t, toneOf(a, leg)); };
   const tail = (dx, dy, sat) => { const all = TAIL[a.tail], t = (sat && v === 2 && all[3]) || all[v ? v - 1 : 2]; if (v === 2) ridge(dx, dy); if (t) low(t[0] + dx, t[1] + dy, t[2]); if (v === 1) ridge(dx, dy); };
   const egg = a.body === 'egg', arm = egg ? [FLIPPER, SIDE_FLIPPER] : a.body === 'wool' ? [WOOL_ARM, WOOL_SIDE] : [ARM, SIDE_ARM];
-  return { v, put, tail, egg, arm, skin: a.bare ? bare : same, hoof: a.bare ? (rows) => [...rows.slice(0, -1), rows.at(-1).replace(/[B-E]/g, 'A')] : same, hand: egg ? furry : same, stand: () => put(bx, 12, rows), sit: (y) => put(bx, y, rows.slice(4, 11)) };
+  return { v, put, tail, egg, arm, skin: a.bare ? bare : same, hoof: a.bare ? (feet) => [...feet.slice(0, -1), feet.at(-1).replace(/[B-E]/g, 'A')] : same, hand: egg ? furry : same, stand: () => put(bx, 12, rows), sit: (y) => put(bx, y, rows.slice(4, 11)) };
 }
 // 걸음 — 앞 · 뒤는 발을 번갈아 들고 팔은 반대로, 꼬리는 좌우로. 옆은 다리를 앞뒤로 벌리고 꼬리가 한 점 들린다
 function walkBody({ v, put, tail, egg, skin, hoof, arm, stand }, fr) {

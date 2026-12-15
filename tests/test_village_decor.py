@@ -103,6 +103,7 @@ async function main() {
     },
     seen: (fk, fo, z, l) => plain(D.seenDeco(fk, fo, z, landOf(l))),
     mask: (tiles, x, y) => D.joinMask({ tiles, items: [] }, x, y),
+    nook: (tiles, x, y) => D.nookMask({ tiles, items: [] }, x, y),
     seats: async (list) => (await import(input.urls.pose))
       .houseSeats({ items: items(list) }, D.FDECO_BY).map((s) => [s.x, s.y, s.dir]),
     solid: (d, w) => [...D.decoSolid(deco(d), w)].sort((a, b) => a - b),
@@ -665,6 +666,21 @@ def test_the_sixteen_joins() -> None:
         calls.append(["mask", tiles, 5, 5])
     assert _run(calls) == list(range(16))
     assert _run([["mask", [[FENCE, 4, 5]], 5, 5], ["mask", [], 0, 0]]) == [0, 0]
+
+
+def test_the_filled_corners_of_a_thick_wall() -> None:
+    """모서리를 낀 네 칸이 모두 같은 종류일 때만 — 왼위 1 · 오른위 2 · 왼아래 4 · 오른아래 8."""
+    block = [[WALL, x, y] for x in (4, 5, 6) for y in (4, 5, 6)]
+    corner = {1: [4, 4], 2: [6, 4], 4: [4, 6], 8: [6, 6]}
+    assert _run([["nook", block, 5, 5]]) == [15]
+    calls = [["nook", [t for t in block if t[1:] != cell], 5, 5] for cell in corner.values()]
+    assert _run(calls) == [15 - bit for bit in corner]
+    # 한 변이 비면 그 변에 닿은 두 모서리가 함께 빈다. 다른 종류는 빈 것과 같다
+    sides = [([4, 5], 2 | 8), ([6, 5], 1 | 4), ([5, 4], 4 | 8), ([5, 6], 1 | 2)]
+    for cell, want in sides:
+        gone = [t for t in block if t[1:] != cell]
+        assert _run([["nook", gone, 5, 5], ["nook", [*gone, [FENCE, *cell]], 5, 5]]) == [want, want]
+    assert _run([["nook", block, 9, 9], ["nook", [], 0, 0]]) == [0, 0]
 
 
 def test_the_things_to_sit_on() -> None:

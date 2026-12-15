@@ -7,10 +7,12 @@
   장마다 그림이 있고 비지 않는다. 표에 줄이 늘면 그림 없이는 이 시험이 멈춘다.
 - **잘리지 않음**: 그림 상자 밖으로 찍는 점이 없고, 이어지지 않는 변에는 테두리 자리(1점)가
   남는다 — 이어진 변은 거꾸로 상자 끝까지 무늬가 차서 이웃 칸과 끊기지 않는다.
+- **두 줄로 놓은 담**: 돌담 · 생울타리를 두 칸 × 두 칸으로 놓고 찬 모서리를 알려 주면 가운데가
+  윗면으로 차서 앞면 돌이나 테두리 점이 구멍처럼 남지 않는다.
 - **같은 부름 같은 그림**: 다시 부르면 구워 둔 그림이 그대로 오고, 새로 구워도 점이 같다.
 - **빛**: 켠 정원 등의 빛 자리에는 불 켜진 유리가, 넓힌 집의 빛 자리에는 창유리가 있다.
 - **작물 · 흙 · 집**: 작물 그림 상자는 모든 단계가 같고 밑줄은 1점 안에서 같다(놓는 자리를 안
-  옮긴다). 넓힌 집은 아래층을 그대로 둔 채 위로만 자란다.
+  옮긴다). 넓힌 집은 아래층을 그대로 둔 채 위로만 자라고, 안 넓힌 집은 한 점도 안 바뀐다.
 """
 
 from __future__ import annotations
@@ -28,6 +30,8 @@ FLAT = {"dirt", "stone", "deck", "bloom_pink", "bloom_yellow", "bloom_violet"}
 STAND = {"fence", "wall", "hedge"}
 # 이웃 이음 비트 — 왼쪽 · 오른쪽 · 위 · 아래
 SIDES = {"left": 1, "right": 2, "top": 4, "bottom": 8}
+# 안 넓힌 집의 지문 — 농장을 안 고친 사람의 집은 늘 이 그림이다
+HOUSE0 = -177973543
 # 불 켜진 유리로 보는 밝기(0 ~ 255)와, 꺼진 유리의 위 끝
 BRIGHT, DIM = 180, 150
 
@@ -72,7 +76,8 @@ async function main() {
   const D = await import(input.decor), A = await import(input.art);
   const fresh = await import(input.art + '?again');
   const { ART } = await import(input.state), O = await import(input.objects);
-  const { CROPS } = await import(input.farm), { RAMP } = await import(input.palette);
+  const { CROPS } = await import(input.farm);
+  const { PAL, RAMP } = await import(input.palette);
   // 그 점 둘레 두 점 안의 가장 밝은 점(장면 표 시험이 빛을 재는 셈과 같다)과 창유리 점 수
   const panes = new Set(RAMP.glass.map((c) => parseInt(c.slice(1), 16)));
   const paneNear = (s, x, y) => {
@@ -98,6 +103,28 @@ async function main() {
       glow: light && glow(s, light[0] - spot.x, light[1] - spot.y),
       same: hash(fresh.decoSprite(o.id, r, f)) === hash(s) });
   }
+  // 두 칸 × 두 칸으로 놓은 담의 한가운데 열두 점 사방에서 윗면 재료가 아닌 점의 수 —
+  // [모서리를 안 채움, 채움]. 이끼 · 꽃은 윗면에 얹힌 것으로 본다
+  const face = { wall: [RAMP.stone], hedge: [RAMP.blossom, RAMP.cloth, [PAL.white]] };
+  const nook = Object.entries(face).map(([id, ramps]) => {
+    const n = D.FTILE.findIndex((t) => t.id === id), c3 = (c) => rgbaOf(c).slice(0, 3).join();
+    const tiles = [[n, 0, 0], [n, 1, 0], [n, 0, 1], [n, 1, 1]], d = { tiles, items: [] };
+    const top = new Set([...ramps, RAMP.leaf].flat().map(c3));
+    return [id, ...[0, 1].map((fill) => {
+      const c = document.createElement('canvas'); c.width = 40; c.height = 48;
+      const x = c.getContext('2d'); let hit = 0;
+      for (const [, a, b] of tiles) {
+        const at = A.tileSpot(id, a, b), q = fill ? D.nookMask(d, a, b) : 0;
+        x.drawImage(A.tileSprite(id, D.joinMask(d, a, b), 1, q), at.x + 2, at.y + 10);
+      }
+      const p = dots(c);
+      for (let Y = 13; Y < 25; Y++) for (let X = 12; X < 24; X++) {
+        const k = (Y * 40 + X) * 4;
+        if (!p[k + 3] || !top.has([p[k], p[k + 1], p[k + 2]].join())) hit++;
+      }
+      return hit;
+    })];
+  });
   const vars = new Set();
   for (let y = 0; y < 20; y++) for (let x = 0; x < 36; x++) vars.add(A.tileVar(x, y));
   O.buildArt();
@@ -117,7 +144,7 @@ async function main() {
   });
   const days = CROPS.map((c) => c.days), house0 = ART.house === O.houseSprite(0);
   console.log(JSON.stringify({
-    tiles, items, vars: [...vars].sort(), crops, days, soil, houses, house0,
+    tiles, items, nook, vars: [...vars].sort(), crops, days, soil, houses, house0,
   }));
 }
 main().catch((e) => { console.error(e.stack || e); process.exit(1); });
@@ -183,6 +210,13 @@ def test_joined_shapes_are_all_different(art: dict[str, Any]) -> None:
     assert {r["n"] for r in full} == {256}, "사방이 이어진 밟는 칸은 빈 점이 없다"
 
 
+def test_a_wall_two_tiles_deep_has_no_hole_in_the_middle(art: dict[str, Any]) -> None:
+    """찬 모서리(`nookMask`)를 주면 가운데가 윗면 재료로만 찬다 — 안 주면 구멍이 남는다."""
+    assert [tile for tile, _, _ in art["nook"]] == ["wall", "hedge"]
+    for tile, bare, filled in art["nook"]:
+        assert bare > 0 and filled == 0, (tile, bare, filled)
+
+
 def test_the_same_call_gives_the_same_picture(art: dict[str, Any]) -> None:
     rows = art["tiles"] + art["items"]
     assert [_name(r) for r in rows if not r["again"]] == [], "구워 둔 그림을 다시 쓰지 않는다"
@@ -245,6 +279,7 @@ def test_crops_keep_their_box_and_grow(art: dict[str, Any]) -> None:
 def test_a_wider_house_grows_upward_from_the_same_floor(art: dict[str, Any]) -> None:
     small, mid, tall = art["houses"]
     assert art["house0"]
+    assert small["hash"] == HOUSE0, "안 넓힌 집의 그림이 바뀌었다"
     assert (small["w"], small["h"]) == (98, 98)
     assert small["w"] == mid["w"] == tall["w"]
     assert small["h"] < mid["h"] < tall["h"] <= 7 * 16 + 9, "장면 맨 위에서 잘린다"

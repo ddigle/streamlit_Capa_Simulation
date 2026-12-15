@@ -24,7 +24,7 @@ export const FDECO = [
   { id: 'birdhouse', n: '새집', w: 1, h: 1, up: 16, price: 150, layer: 'solid' },
   { id: 'lantern', n: '정원 등', w: 1, h: 1, up: 14, price: 300, layer: 'solid', light: 1 },
   { id: 'haybale', n: '건초더미', w: 1, h: 1, up: 4, price: 100, layer: 'solid' },
-  { id: 'planter', n: '화분', w: 1, h: 1, up: 8, price: 100, layer: 'solid' },
+  { id: 'planter', n: '꽃 화분', w: 1, h: 1, up: 8, price: 100, layer: 'solid' },
   { id: 'woodpile', n: '장작더미', w: 1, h: 1, up: 4, price: 120, layer: 'solid' },
   { id: 'garden_chair', n: '정원 의자', w: 1, h: 1, up: 8, price: 180, layer: 'solid', seat: [[0, 0, 0]] },
   { id: 'parasol', n: '파라솔 탁자', w: 1, h: 1, up: 20, price: 450, layer: 'solid' },
@@ -168,4 +168,10 @@ export function joinMask(d, x, y) {
     else if (a === x) m |= b === y - 1 ? 4 : b === y + 1 ? 8 : 0;
   }
   return m;
+}
+// 그 칸을 낀 두 줄 네 칸이 모두 같은 종류인 모서리 — 왼위 1 · 오른위 2 · 왼아래 4 · 오른아래 8. 담을 두 줄로 놓으면 윗면이 가운데까지 찬다
+export function nookMask(d, x, y) {
+  const me = d.tiles.find((t) => t[1] === x && t[2] === y), has = (a, b) => d.tiles.some((t) => t[0] === me[0] && t[1] === a && t[2] === b); let q = 0;
+  if (me) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([i, j], n) => { if (has(x + i, y) && has(x, y + j) && has(x + i, y + j)) q |= 1 << n; });
+  return q;
 }
