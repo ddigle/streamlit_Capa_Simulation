@@ -1,11 +1,13 @@
-# Purpose: 엑셀·CSV 미리본 후보가 올린 바이트 대신 지문만 들고 넣기 대조는 그대로임을 본다.
+# Purpose: 엑셀·CSV 미리본 후보가 올린 바이트 대신 지문만 들고 넣기 대조 · 같은 넣기 되풀이가
+# 그대로임을 본다.
 
 """새 서버 「엑셀·CSV로 한꺼번에」 의 미리본 후보(`api.equipment_tables._Lane.review`).
 
 미리보기와 넣기 사이에 서버가 드는 것은 넣을 후보 세 표와 「입력이 그대로인가」 대조 재료뿐이다.
 대조 재료로 올린 CSV 바이트(최대 50MB)나 붙여넣은 글 원문을 편집본이 버려질 때까지 쥐지 않고
 지문만 든다. 같은 입력 · 같은 표지면 넣고, 바뀐 입력은 지금처럼 미리보기를 새로 짓는다.
-붙여넣은 글과 같은 내용의 CSV 는 서로 다른 입력이다.
+붙여넣은 글과 같은 내용의 CSV 는 서로 다른 입력이다. 이미 넣은 파일을 또 넣으면 바뀌는 값이 없다는
+글로 끝난다.
 """
 
 from __future__ import annotations
@@ -135,3 +137,30 @@ def test_a_paste_and_a_csv_of_the_same_text_are_different_inputs(app: Any) -> No
 
     # 글 길로 미리본 후보를 넣지 않는다 — 파일 길로 다시 읽어 거절하거나 새로 미리본다.
     assert reply["applied"] is False and "draft" not in reply, reply
+
+
+def test_putting_the_same_file_again_says_nothing_changes(app: Any) -> None:  # noqa: F811
+    """넣은 파일을 또 넣으면(두 번째 · 세 번째) 편집본은 그대로이고 「바뀌는 값이 없어」 글로
+    끝난다 — 되돌리기가 든 옛 표를 견주다 멈추지 않는다."""
+    draft_id = _open(app)["draft_id"]
+    _raw, encoded = _csv_body(_first_unit(app, draft_id))
+    body = {"target": "비가동 일정", "csv": encoded, "file_name": "downtime.csv"}
+    preview = f"/equipment/drafts/{draft_id}/import/preview"
+    apply = f"/equipment/drafts/{draft_id}/import/apply"
+
+    def put() -> dict[str, Any]:
+        token = _ok(app, "POST", preview, body)["review"]["token"]
+        reply = _ok(app, "POST", apply, {**body, "token": token})
+        assert reply["applied"] is True, reply
+        return reply
+
+    def rows() -> Any:
+        return _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]["rows"]
+
+    assert put()["message"] != equipment_tables.IMPORTED_NOTHING
+    held = rows()
+    for _again in range(2):
+        reply = put()
+        assert reply["message"] == equipment_tables.IMPORTED_NOTHING
+        assert _texts(reply["notices"]) == [equipment_tables.IMPORTED_NOTHING]
+        assert rows() == held

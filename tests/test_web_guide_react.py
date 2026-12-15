@@ -47,6 +47,7 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
     assert SCREENS == [
         "admin_area",
         "calculation_result",
+        "home",
         "reference_data",
         "space_status",
         "standard_target_capa",
@@ -230,6 +231,19 @@ def test_only_the_new_screen_guide_tells_of_the_ratio_revival_alert() -> None:
         in flat
     )
     assert "어느 달·공정을 고칠지" not in " ".join(source.split())
+
+
+def test_only_the_new_screen_guide_names_the_gap_view_of_the_lob_chart() -> None:
+    """생산계획 LOB 의 「과부족」 보기는 새 화면에만 있는 고르기다 — 새 화면 판 HOME Guide 만 그
+    이름을 대고, 지금 앱이 함께 읽는 원문에는 없다."""
+    from capa_simulation.api.home_view import LOB_CHART_GAP, LOB_CHARTS
+
+    name = dict(LOB_CHARTS)[LOB_CHART_GAP]
+    source = _source("home")
+    assert name not in source
+    assert "막대 위 확보율 · 판정 색은 **그 달 B/N Capa ÷ 선행 반영 계획**" in source
+    shown = react_guide("home", source)
+    assert f"판정 색 · `{name}` 보기는 **그 달 B/N Capa ÷ 선행 반영 계획**" in shown
 
 
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:

@@ -9,8 +9,10 @@
 - **hc-top5**: Top 5 점선은 고정 100% 선 하나(높이 99.5% — 달 예외 달도 같은 높이) · 달 칸
   구간마다 · 110% 선 없음, 라벨 칸 오른쪽 끝 이름표 「100% ┄」 가 선 높이에 선다. 허용 밖 바뀜
   0(점선 밖 도형 · 주석은 차례까지 그대로).
+- **hc-lob-capa**: B/N 막대 풍선의 Capa 는 두 보기 모두 그 달 B/N Capa(계획 × 확보율 — 보정 뒤)다.
+  보정으로 오른 달이 있는 막대 trace 의 풍선 글만 바뀌고 막대 높이 · 조각 · 테는 그대로다.
 - **hc-lob-da**: 과부족 보기(`lob_chart=gap`)의 B/N 막대 = (확보율 − 1) × 100 · 0 에서, 막대 색 ·
-  customdata(이동 정보) · 폭 · 글은 확보 현황 막대 그대로, 풍선 Capa 는 걷은 막대 높이 글, 축 =
+  customdata(이동 정보) · 폭 · 글 · 풍선 Capa 는 확보 현황 막대 그대로, 축 =
   ±(계산 달 최대 차 × 1.35), 꺾은선 없음, 보정 켬에서 증감 조각 · 테가 보정 전 → 후 자리, 범위 밖
   막대 칸은 LOB 칸 안에서 잘림, 0 선 · 이름표 「100%」, 기본 보기는 덩이가 바이트까지 같음, 고르기
   덩이 · 질의 오류, 짧은 막대의 막대 끝 밖 글 자리(고르기 덩이 `texts` — 판정 끔 막이 합침).
@@ -275,6 +277,62 @@ def test_no_top5_means_no_line_and_no_label() -> None:
     assert out == labels and out is not labels
 
 
+# --------------------------------------------------------------------------- hc-lob-capa
+def _capa_balloons(trace: Mapping[str, Any]) -> list[str]:
+    """막대마다 풍선에 서는 Capa 글 — 풍선 꼴이 막대 높이를 읽으면 그 높이, 글을 읽으면 그 글."""
+    template = trace["hovertemplate"]
+    if "Capa %{hovertext} 억Gb" in template:
+        return [str(text) for text in trace["hovertext"]]
+    assert "Capa %{y:,.2f} 억Gb" in template
+    return [f"{value:,.2f}" for value in plain_values(trace["y"])]
+
+
+@pytest.mark.parametrize("chart", ["cover", "gap"])
+@pytest.mark.parametrize("shape", SHAPES)
+def test_the_balloon_capa_is_the_plan_times_the_rate_of_the_same_balloon(
+    seeded: Seeded, shape: str, chart: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """풍선의 Capa 와 확보율은 서로 맞는다 — Capa = 그 달 계획 × 확보율 = 표 · 요약 엑셀의 B/N Capa.
+    보정으로 오른 달도 보정 뒤 값이다(값 막대 높이는 보정 전에서 끊긴다)."""
+    query = seeded.scene.query(shape, lob_chart=chart)
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    spec = home_specs(seeded.scene.app, query)["lob.months"]
+    frame = ctx.frames.lob().bottleneck_capacity.set_index("년월")
+    seen: set[str] = set()
+    for index in _roles(spec)["lob_bar"]:
+        trace = spec["data"][index]
+        for custom, shown in zip(trace["customdata"], _capa_balloons(trace), strict=True):
+            row = frame.loc[custom[0]]
+            assert shown == f"{row['부하량'] * custom[1]:,.2f}" == f"{row['B/N Capa']:,.2f}"
+            seen.add(custom[0])
+    assert seen == set(frame.index.astype(str))
+    if shape == "execution":
+        # 장면의 둘째 달 보정은 올림 — 보정 전 · 뒤 Capa 가 풍선 자릿수에서 갈린다.
+        raised = frame[frame["B/N Capa"] > frame["기준 B/N Capa"]]
+        assert any(
+            f"{row['B/N Capa']:,.2f}" != f"{row['기준 B/N Capa']:,.2f}"
+            for _, row in raised.iterrows()
+        )
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_only_the_bars_with_a_raised_month_change_their_balloon(
+    seeded: Seeded, shape: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """허용 밖 바뀜 0 — 보정으로 오른 달이 있는 막대 trace 의 풍선 글 · 풍선 꼴만 바뀌고, 오른 달이
+    없는 그림은 그대로다."""
+    query = seeded.scene.query(shape)
+    without = specs_without(seeded.scene.app, query, monkeypatch, "hc-lob-capa")
+    touched = home_specs(seeded.scene.app, query)
+    for name in touched:
+        paths = changed_paths(without[name], touched[name])
+        if name == "lob.months" and shape == "execution":
+            assert paths
+            assert not outside(paths, ["data[*].hovertext*", "data[*].hovertemplate"]), paths
+        else:
+            assert paths == [], (name, paths)
+
+
 # --------------------------------------------------------------------------- hc-lob-da
 GAP_LEDGER = "hc-lob-da"
 # 과부족 보기 질의 꼴 넷 — 손질 시험 꼴(기본 · 보정 · 선행 · 차이 보기)에 `lob_chart=gap`.
@@ -324,8 +382,8 @@ def test_gap_bars_stand_at_rate_minus_100_and_keep_the_bar_colour_link_and_text(
     seeded: Seeded, shape: str
 ) -> None:
     """막대 값 = (확보율 − 1) × 100(0 에서), 막대 색 · customdata · 폭 · 글 · 머리 꼴은 확보 현황
-    막대 그대로 — 누르면 같은 공정 · 같은 달 상세(customdata 꼬리 그대로). 풍선 Capa 는 걷은 막대
-    높이 글이고 나머지 풍선 글은 그대로다."""
+    막대 그대로 — 누르면 같은 공정 · 같은 달 상세(customdata 꼬리 그대로). 풍선 Capa 는 확보 현황
+    풍선과 같은 글이고 나머지 풍선 글은 그대로다."""
     cover = home_specs(seeded.scene.app, seeded.scene.query(shape))["lob.months"]
     gap = home_specs(seeded.scene.app, _gap_query(seeded, shape))["lob.months"]
     before = [cover["data"][index] for index in _roles(cover)["lob_bar"]]
@@ -339,7 +397,7 @@ def test_gap_bars_stand_at_rate_minus_100_and_keep_the_bar_colour_link_and_text(
             [None if rate is None else (rate - 1) * 100 for rate in rates]
         )
         assert new["base"] == 0
-        assert new["hovertext"] == [f"{value:,.2f}" for value in plain_values(old["y"])]
+        assert new["hovertext"] == _capa_balloons(old)
         assert new["hovertemplate"] == old["hovertemplate"].replace("%{y:,.2f}", "%{hovertext}")
         assert "%{y" not in new["hovertemplate"]
 
