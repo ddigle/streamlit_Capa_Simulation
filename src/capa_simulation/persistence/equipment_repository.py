@@ -2424,6 +2424,17 @@ class DuckDBEquipmentRepository:
             row = scenario_store.schedule_revision_row(connection, schedule_revision_id)
         return _schedule_revision_summary(row) if row is not None else None
 
+    def schedule_origins_after(
+        self, base_revision_id: str, target_revision_id: str
+    ) -> tuple[str, ...] | None:
+        """한 시나리오에서 `base_revision_id` 뒤 `target_revision_id` 까지 선 일정 리비전의 출처 —
+        그 사이가 다른 시나리오의 「함께 넣기」 뿐인지 가르는 재료다(새 서버가 고치던 일정을 다시
+        얹을지 정한다). 이을 수 없는 두 리비전이면 None."""
+        with self._connect() as connection:
+            return scenario_store.schedule_origins_after(
+                connection, base_revision_id, target_revision_id
+            )
+
     def load_scenario_catalog(self) -> EquipmentScenarioCatalog:
         """설비 시나리오 목록·최신 공식 발행·옛 배포 흔적 수를 **연결 하나**로 읽는다(목록
         캐시용)."""

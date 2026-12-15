@@ -623,6 +623,39 @@ def test_a_new_unit_is_put_into_other_scenarios_with_the_same_schedule_by_defaul
     assert other.downtime["설비명"].tolist() == ["EQ-01", "EQ-03"]
 
 
+def test_the_origins_between_two_revisions_tell_a_spread_from_their_save(tmp_path: Path) -> None:
+    """두 일정 리비전 사이의 출처 — 함께 넣기 · 그 시나리오의 저장을 번호 차례로 읽는다. 다른
+    시나리오 · 뒤로 가는 짝 · 없는 리비전은 None 이다."""
+    repository = _seeded(tmp_path)
+    setup = _clone(repository)
+    first = setup.latest_schedule_revision_id
+    assert first is not None
+    session = _session(repository)
+    repository.save_equipment(
+        _request(session, equipment=_with_unit(session.equipment, "EQ-03", 50.0))
+    )
+    spread = _scenario(repository, setup.equipment_scenario_id).latest_schedule_revision_id
+    assert spread is not None and spread != first
+    mine = _session(repository, setup.equipment_scenario_id)
+    repository.save_equipment(
+        _request(
+            mine,
+            setup.equipment_scenario_id,
+            equipment=_set(mine.equipment, "EQ-01", "Qual일정", "2026-09-01"),
+        )
+    )
+    saved = _scenario(repository, setup.equipment_scenario_id).latest_schedule_revision_id
+    assert saved is not None
+    official = _scenario(repository, OPERATIONS).latest_schedule_revision_id
+    assert official is not None
+    assert repository.schedule_origins_after(first, first) == ()
+    assert repository.schedule_origins_after(first, spread) == ("propagate",)
+    assert repository.schedule_origins_after(first, saved) == ("propagate", "save")
+    assert repository.schedule_origins_after(saved, first) is None
+    assert repository.schedule_origins_after(first, official) is None
+    assert repository.schedule_origins_after(first, "none") is None
+
+
 def test_with_unit_propagation_off_a_new_unit_is_unscheduled_elsewhere(tmp_path: Path) -> None:
     repository = _seeded(tmp_path)
     setup = _clone(repository)
