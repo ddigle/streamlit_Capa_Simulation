@@ -1,0 +1,98 @@
+{
+  "about": "넓힌 땅 규칙(frontend/village/rules/wide.js · house.js 의 단계 · farm.js 의 단계) 벡터. 가구 한 줄은 [가구 id, x, y, r] 이고, 밭 칸은 시험이 채운다(모든 칸 값이 돌아가며 나옴). day 는 게임 날의 기준이고 그 밖의 날은 모두 기준에서 센 날 수다. tables 는 이 판의 표 전부 — 번호가 곧 부호라 차례 · id · 크기 · 층은 끝에만 덧붙는다(값 · 솟는 높이는 적지 않음). games 는 게임이 쥔 한 밭 · 한 집이고, rounds 는 그 판을 저장해 앞 판 탭에서 열고(days — 탭이 본 날들) 손댄 뒤(act) 이 판으로 돌아온(back) 길이다. old · wide 는 옛 84칸 · 나머지 칸이 지나야 할 날(old_0 은 밭이 단계 0 일 때).",
+  "day": 100650,
+  "tables": {
+    "furniture": [
+      ["bed", 2, 2, "solid"], ["table", 2, 1, "solid"], ["chair", 1, 1, "solid"], ["plant", 1, 1, "solid"], ["shelf", 2, 1, "solid"], ["rug", 3, 2, "floor"],
+      ["lamp", 1, 1, "solid"], ["sofa", 2, 1, "solid"], ["frame", 1, 1, "wall"], ["teddy", 1, 1, "solid"], ["bowl", 1, 1, "solid"], ["clock", 1, 1, "wall"]
+    ],
+    "walls": [["크림 꽃무늬", 0], ["민트 줄무늬", 1], ["나무 판자", 2], ["하늘 물방울", 3]],
+    "floors": [["밝은 나무", 0], ["체크 타일", 1], ["짙은 나무", 2], ["분홍 카펫", 3]]
+  },
+  "stages": [
+    {"cells": 84, "rest": 0, "door_front": [[5, 7], [6, 7]], "max": 60},
+    {"cells": 112, "rest": 28, "door_front": [[7, 8], [8, 8]], "max": 80},
+    {"cells": 144, "rest": 60, "door_front": [[9, 9], [10, 9]], "max": 100}
+  ],
+  "games": {
+    "처음 크기": {
+      "farm_z": 0, "house_z": 0, "w": 2, "f": 3, "inv": {"chair": 2, "teddy": 1},
+      "items": [["rug", 4, 4, 0], ["bed", 8, 5, 0], ["shelf", 1, 2, 0], ["chair", 6, 5, 1], ["frame", 3, 1, 0]],
+      "front": [0, 1, 2, 3, 4], "rest": null
+    },
+    "넓힌 1단계": {
+      "farm_z": 1, "house_z": 1, "w": 1, "f": 2, "inv": {"chair": 2},
+      "items": [["sofa", 10, 3, 1], ["rug", 4, 4, 0], ["chair", 5, 7, 0], ["shelf", 13, 2, 0], ["bed", 2, 5, 0], ["rug", 2, 7, 1], ["frame", 11, 1, 0], ["clock", 10, 1, 0], ["lamp", 14, 8, 0]],
+      "front": [1, 4, 7], "rest": [0, 2, 3, 5, 6, 8]
+    },
+    "넓힌 2단계": {
+      "farm_z": 2, "house_z": 2, "w": 0, "f": 1, "inv": {"chair": 1, "bowl": 4},
+      "items": [["bed", 17, 8, 0], ["table", 1, 2, 0], ["sofa", 10, 3, 0], ["chair", 6, 7, 1], ["teddy", 10, 7, 0], ["clock", 18, 1, 0]],
+      "front": [1, 4], "rest": [0, 2, 3, 5]
+    },
+    "밭만 넓힘": {
+      "farm_z": 2, "house_z": 0, "w": 3, "f": 0, "inv": {"chair": 1},
+      "items": [["table", 4, 5, 0]],
+      "front": [0], "rest": null
+    },
+    "집만 넓힘 — 남는 가구 없음": {
+      "farm_z": 0, "house_z": 1, "w": 3, "f": 0, "inv": {"chair": 1},
+      "items": [["table", 4, 5, 0]],
+      "front": [0], "rest": null
+    }
+  },
+  "rounds": [
+    {"why": "그대로 열고 닫음", "act": "keep", "days": [0], "back": 0, "old": [], "wide": []},
+    {"why": "벽지를 1 로 바꿈", "act": "wall", "to": 1, "days": [0], "back": 0, "old": [], "wide": []},
+    {"why": "옛 자리에 의자를 놓음 — 나머지 자리의 소파와 겹치면 소파가 창고로", "act": "put", "item": ["chair", 10, 3, 0], "days": [0], "back": 0, "old": [], "wide": []},
+    {"why": "옛 칸에 물 주기 — 나머지 칸은 안 젖음", "act": "water", "days": [0], "back": 0, "old": [], "wide": []},
+    {"why": "앞 판에서 여드레 만에 엶 — 옛 칸도 나머지 칸도 이레 자람", "act": "keep", "days": [8], "back": 8, "old": [0, 1, 2, 3, 4, 5, 6], "wide": [0, 1, 2, 3, 4, 5, 6]},
+    {"why": "앞 판에서 날마다 사흘 — 나머지 칸도 그 사흘을 자람", "act": "keep", "days": [1, 2, 3], "back": 3, "old": [0, 1, 2], "wide": [0, 1, 2]},
+    {"why": "앞 판에서 여드레, 이레 뒤 돌아옴 — 나머지 칸은 합쳐 이레만", "act": "keep", "days": [8], "back": 15, "old": [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14], "wide": [8, 9, 10, 11, 12, 13, 14]},
+    {"why": "앞 판에서 여드레, 사흘 뒤 돌아옴 — 나흘 + 사흘", "act": "keep", "days": [8], "back": 11, "old": [0, 1, 2, 3, 4, 5, 6, 8, 9, 10], "wide": [0, 1, 2, 3, 8, 9, 10]},
+    {"why": "앞 판을 연 PC 시계가 서른 날 뒤 — 하루 뒤 돌아오면 옛 칸은 이레, 나머지 칸은 하루", "act": "keep", "days": [-30], "back": 1, "old": [-30, -29, -28, -27, -26, -25, 0], "old_0": [-30, -29, -28, -27, -26, -25, -24], "wide": [0]},
+    {"why": "시계가 뒤로 간 채 이 판을 엶 — 그날부터 다시 셈(멈추지 않음)", "act": "keep", "days": [-30], "back": -30, "old": [], "wide": []}
+  ],
+  "join_days": [
+    {"why": "같은 날", "old_day": 0, "wide_day": 0, "today": 0, "top": 0, "old": [], "wide": []},
+    {"why": "둘 다 사흘 전 — 하루 넘김이 세므로 여기서는 안 자람", "old_day": 0, "wide_day": 0, "today": 3, "top": 0, "old": [], "wide": []},
+    {"why": "나머지가 여드레 이름 — 이레만", "old_day": 8, "wide_day": 0, "today": 8, "top": 8, "old": [], "wide": [0, 1, 2, 3, 4, 5, 6]},
+    {"why": "나머지가 열하루 이름 — 이레만(여드레째 날은 비)", "old_day": 13, "wide_day": 2, "today": 13, "top": 13, "old": [], "wide": [2, 3, 4, 5, 6, 7, 8]},
+    {"why": "여드레 이르고 오늘까지 이레가 더 남음 — 하루 넘김 몫이 이레라 0", "old_day": 8, "wide_day": 0, "today": 15, "top": 8, "old": [], "wide": []},
+    {"why": "여드레 이르고 오늘까지 사흘 — 나흘", "old_day": 8, "wide_day": 0, "today": 11, "top": 8, "old": [], "wide": [0, 1, 2, 3]},
+    {"why": "옛 칸이 사흘 이름(나머지가 늦은 쪽)", "old_day": 0, "wide_day": 3, "today": 5, "top": 3, "old": [0, 1, 2], "wide": []},
+    {"why": "나머지의 날이 앞날 — 오늘로", "old_day": 0, "wide_day": 500, "today": 0, "top": 0, "old": [], "wide": []},
+    {"why": "옛 칸의 날도 앞날 — 오늘로", "old_day": 9, "wide_day": 0, "today": 2, "top": 2, "old": [], "wide": [0, 1]}
+  ],
+  "fix_wide": [
+    {"why": "맞는 판은 그대로", "z": 1, "today": 10, "raw": {"farm": {"day": 4, "t": {"n": 28, "v": 53}}, "house": {"w": 1, "f": 2, "items": [{"t": "sofa", "x": 10, "y": 3, "r": 1}]}}, "want": {"farm": {"day": 4, "t": {"n": 28, "v": 53}}, "house": {"w": 1, "f": 2, "items": [{"t": "sofa", "x": 10, "y": 3, "r": 1}]}}, "back": []},
+    {"why": "칸 수가 단계와 다르면 밭 몫을 버림(1단계 몫을 2단계로)", "z": 2, "today": 10, "raw": {"farm": {"day": 4, "t": {"n": 28, "v": 53}}}, "want": null, "back": []},
+    {"why": "단계 0 이면 밭 몫이 없음", "z": 0, "today": 10, "raw": {"farm": {"day": 4, "t": []}}, "want": null, "back": []},
+    {"why": "틀린 칸은 그 칸만 빈 땅 — 128 · 음수 · 소수 · 글 · 날 수 넘는 단계(무 4)", "z": 1, "today": 10, "raw": {"farm": {"day": 4, "t": {"n": 28, "v": 53, "at": {"0": 128, "3": -1, "4": 1.5, "9": "53", "27": 69}}}}, "want": {"farm": {"day": 4, "t": {"n": 28, "v": 53, "at": {"0": 0, "3": 0, "4": 0, "9": 0, "27": 0}}}}, "back": []},
+    {"why": "앞날은 오늘로", "z": 1, "today": 10, "raw": {"farm": {"day": 500, "t": {"n": 28, "v": 0}}}, "want": {"farm": {"day": 10, "t": {"n": 28, "v": 0}}}, "back": []},
+    {"why": "날이 글 · 음수 · 없음이면 오늘로, 소수는 내림", "z": 1, "today": 10, "raw": {"farm": {"day": "4", "t": {"n": 28, "v": 0}}}, "want": {"farm": {"day": 10, "t": {"n": 28, "v": 0}}}, "back": []},
+    {"why": "날이 음수면 오늘로", "z": 1, "today": 10, "raw": {"farm": {"day": -3, "t": {"n": 28, "v": 0}}}, "want": {"farm": {"day": 10, "t": {"n": 28, "v": 0}}}, "back": []},
+    {"why": "표 밖 벽지 · 바닥은 그 칸만 0 — 가구는 그대로", "z": 0, "today": 10, "raw": {"house": {"w": 64, "f": -1, "items": [{"t": "chair", "x": 5, "y": 7, "r": 0}]}}, "want": {"house": {"w": 0, "f": 0, "items": [{"t": "chair", "x": 5, "y": 7, "r": 0}]}}, "back": []},
+    {"why": "모르는 가구는 돌려주고, 꼴이 틀린 가구는 그것만 뺌 — 자리는 여기서 안 봄", "z": 0, "today": 10, "raw": {"house": {"w": 0, "f": 0, "items": [{"t": "piano", "x": 3, "y": 3, "r": 0}, {"t": "chair", "x": 62, "y": 7, "r": 1}, {"t": "constructor", "x": 1, "y": 1, "r": 0}, {"t": "chair", "x": 1.5, "y": 7, "r": 0}, {"t": "chair", "x": 1, "y": 7, "r": 2}, null, 7, {"t": "piano"}, {"t": "fern", "x": 1, "y": 2, "r": 0}]}}, "want": {"house": {"w": 0, "f": 0, "items": [{"t": "chair", "x": 62, "y": 7, "r": 1}]}}, "back": ["piano", "piano", "fern"]},
+    {"why": "옛 벽지 · 옛 바닥에 남는 가구도 없으면 집 몫이 없음", "z": 0, "today": 10, "raw": {"house": {"w": 2, "f": 3, "items": []}}, "want": null, "back": []},
+    {"why": "가구 칸이 목록이 아니면 빈 목록", "z": 1, "today": 10, "raw": {"farm": 5, "house": {"w": 2, "f": 3, "items": {"0": 1}}}, "want": null, "back": []},
+    {"why": "모르는 안쪽 칸은 그대로(__proto__ 는 뺌)", "z": 0, "today": 10, "raw": {"zz": {"a": [1, "둘"]}, "__proto__": {"farm": 1}, "farm": null}, "want": {"zz": {"a": [1, "둘"]}}, "back": []},
+    {"why": "물건이 아님", "z": 1, "today": 10, "raw": [1], "want": null, "back": []},
+    {"why": "없음", "z": 1, "today": 10, "raw": null, "want": null, "back": []}
+  ],
+  "read_house": [
+    {"why": "새 칸이 없으면 옛 집 그대로", "p": {"ho": "BCCCDA"}, "want": {"z": 0, "w": 1, "f": 2, "items": [["chair", 2, 3, 0]]}},
+    {"why": "단계만 옴 — 나머지 없음", "p": {"ho": "BCCCDA", "hz": 2}, "want": {"z": 2, "w": 1, "f": 2, "items": [["chair", 2, 3, 0]]}},
+    {"why": "나머지 가구는 단계의 방으로 봄(의자 12, 8)", "p": {"ho": "BCCCDA", "hz": 1, "hx": "BCCMIB"}, "want": {"z": 1, "w": 1, "f": 2, "items": [["chair", 2, 3, 0], ["chair", 12, 8, 1]]}},
+    {"why": "같은 나머지라도 단계 0 방이면 방 밖이라 그 가구만 빠짐", "p": {"ho": "BCCCDA", "hx": "BCCMIB"}, "want": {"z": 0, "w": 1, "f": 2, "items": [["chair", 2, 3, 0]]}},
+    {"why": "단계가 틀리면(3 · 글 · 소수) 단계 0", "p": {"ho": "BC", "hz": 3}, "want": {"z": 0, "w": 1, "f": 2, "items": []}},
+    {"why": "단계가 글이면 단계 0", "p": {"ho": "BC", "hz": "1"}, "want": {"z": 0, "w": 1, "f": 2, "items": []}},
+    {"why": "겹치면 옛 자리가 먼저", "p": {"ho": "BCCCDA", "hx": "BCHBDA"}, "want": {"z": 0, "w": 1, "f": 2, "items": [["chair", 2, 3, 0]]}},
+    {"why": "모르는 번호(63) · 글자 · 방향은 그 가구만 버림", "p": {"ho": "BC", "hz": 1, "hx": "BC_CDACMI!CMIACMHCCNIB"}, "want": {"z": 1, "w": 1, "f": 2, "items": [["chair", 12, 8, 0], ["chair", 13, 8, 1]]}},
+    {"why": "모르는 벽지 · 바닥 번호(63) · 글자면 옛 칸의 것", "p": {"ho": "BC", "hz": 1, "hx": "_!CMIA"}, "want": {"z": 1, "w": 1, "f": 2, "items": [["chair", 12, 8, 0]]}},
+    {"why": "나머지 길이가 네 글자로 안 끊기면 나머지만 버림", "p": {"ho": "BCCCDA", "hz": 1, "hx": "BCCMIAC"}, "want": {"z": 1, "w": 1, "f": 2, "items": [["chair", 2, 3, 0]]}},
+    {"why": "나머지가 글이 아님", "p": {"ho": "BC", "hz": 1, "hx": ["B", "C"]}, "want": {"z": 1, "w": 1, "f": 2, "items": []}},
+    {"why": "옛 칸이 틀리면 통째로 없음", "p": {"ho": "B", "hz": 1, "hx": "BCCMIA"}, "want": null},
+    {"why": "옛 칸이 없음", "p": {"hz": 1, "hx": "BCCMIA"}, "want": null}
+  ]
+}

@@ -1,10 +1,14 @@
-// Purpose: 집 규칙 — 벽지 · 바닥 · 가구 표(앉는 자리 포함) · 집 부호 · 놓기 규칙 · 부딪힘 칸 · 기본 집(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 집 규칙 — 벽지 · 바닥 · 가구 표(앉는 자리 포함) · 집 부호 · 단계마다 놓기 규칙 · 부딪힘 칸 · 기본 집(순수 — DOM · 캔버스 · 다리 0).
 import { PAL } from '../palette.js';
 import { B64 } from '../base.js';
 import { HOUSE_STAGES } from './stages.js';
 
-export const FLOORS = [{ n: '밝은 나무', c: PAL.tan07 }, { n: '체크 타일', c: PAL.cream05 }, { n: '짙은 나무', c: PAL.brown22 }, { n: '분홍 카펫', c: PAL.pink03 }];
-export const WALLS = [{ n: '크림 꽃무늬', c: PAL.cream06 }, { n: '민트 줄무늬', c: PAL.green23 }, { n: '나무 판자', c: PAL.wood }, { n: '하늘 물방울', c: PAL.blue23 }];
+// FLOORS · WALLS · FURN 은 앞 판(꾸미기를 늘리기 전)이 아는 몫이다 — 저장의 옛 자리 · 이웃에게 보내는 ho 에는 이 번호만 싣는다(rules/wide.js 가 나눈다).
+// *_ALL 은 이 판의 표 전부다. 번호가 곧 부호라 끝에만 덧붙인다. old 는 앞 판에 대신 보일 가까운 번호(0 ~ 3)
+export const FLOORS = [{ n: '밝은 나무', c: PAL.tan07, old: 0 }, { n: '체크 타일', c: PAL.cream05, old: 1 }, { n: '짙은 나무', c: PAL.brown22, old: 2 }, { n: '분홍 카펫', c: PAL.pink03, old: 3 }];
+export const WALLS = [{ n: '크림 꽃무늬', c: PAL.cream06, old: 0 }, { n: '민트 줄무늬', c: PAL.green23, old: 1 }, { n: '나무 판자', c: PAL.wood, old: 2 }, { n: '하늘 물방울', c: PAL.blue23, old: 3 }];
+export const FLOORS_ALL = [...FLOORS];
+export const WALLS_ALL = [...WALLS];
 // w · h 는 바닥 칸 수, up 은 칸 위로 솟는 높이(px), layer 는 solid(부딪힘) · floor(밟고 다님) · wall(벽에 걺).
 // seat 는 앉는 자리 [[가구 안 dx, dy, 보는 쪽(0 아래 · 2 왼쪽 · 3 오른쪽)]] — 자리 표는 rules/pose.js 의 houseSeats
 export const FURN = [
@@ -21,47 +25,52 @@ export const FURN = [
   { id: 'bowl', n: '어항', w: 1, h: 1, up: 10, price: 70, layer: 'solid' },
   { id: 'clock', n: '벽시계', w: 1, h: 1, up: 0, price: 45, layer: 'wall' },
 ];
-export const FURN_BY = Object.fromEntries(FURN.map((f, i) => [f.id, Object.assign(f, { i })]));
-const HOUSE = HOUSE_STAGES[0], ROOM = HOUSE.room;
-// 집 하나에 둘 수 있는 가구 수 — 놓기 · 보내기 · 받기 · 저장 모두 이 한 값을 쓴다
-export const HOUSE_MAX = HOUSE.max;
+export const FURN_ALL = [...FURN];
+// 가구 id 로 찾는 표 — i 는 FURN_ALL 차례(부호의 가구 번호)
+export const FURN_BY = Object.fromEntries(FURN_ALL.map((f, i) => [f.id, Object.assign(f, { i })]));
+// 단계 z 의 집 하나에 둘 수 있는 가구 수 — 놓기 · 보내기 · 받기 · 저장 모두 이 한 값을 쓴다. HOUSE_MAX 는 단계 0
+export const houseMax = (z) => HOUSE_STAGES[z].max;
+export const HOUSE_MAX = houseMax(0);
 export function encHouse(h) { return B64[h.w] + B64[h.f] + h.items.map((it) => B64[FURN_BY[it.t].i] + B64[it.x] + B64[it.y] + B64[it.r]).join(''); }
-// 놓기 규칙(방 안 · 같은 층 겹침 · 문 앞 · 개수)을 하나씩 다시 적용해 통과한 것만 남긴다. 떨어진 것은 drop 으로.
-export function settleItems(list, drop) {
+// 단계 z 의 놓기 규칙(방 안 · 같은 층 겹침 · 문 앞 · 개수)을 하나씩 다시 적용해 통과한 것만 남긴다. 떨어진 것은 drop 으로.
+export function settleItems(list, drop, z = 0) {
   const house = { items: [] };
   for (const it of list) {
-    if (house.items.length < HOUSE_MAX && canPlace(house, it.t, it.x, it.y)) house.items.push(it); else if (drop) drop(it);
+    if (house.items.length < houseMax(z) && canPlace(house, it.t, it.x, it.y, null, null, z)) house.items.push(it); else if (drop) drop(it);
   }
   return house.items;
 }
-// 남이 보낸 집 모습은 믿지 않는다 — 꼴이 틀리면 통째로 버리고, 꼴이 맞으면 규칙에 안 맞는 가구만 뺀다.
+// 남이 보낸 집 모습(옛 자리 ho — 앞 판이 아는 몫)은 믿지 않는다. 꼴(길이 · 글자 · 칸 · 방향)이 틀리면 통째로 버리고, 꼴이 맞으면 모르는 번호는 그 하나만
+// (벽지 · 바닥은 0, 가구는 뺌 — 표를 늘린 뒤 판의 집이 사라지지 않게), 규칙에 안 맞는 가구도 그것만 뺀다.
 export function decHouse(s) {
   if (typeof s !== 'string' || s.length < 2 || (s.length - 2) % 4 || s.length > 2 + 4 * HOUSE_MAX) return null;
-  const w = B64.indexOf(s[0]), f = B64.indexOf(s[1]);
-  if (w < 0 || w >= WALLS.length || f < 0 || f >= FLOORS.length) return null;
+  const w = B64.indexOf(s[0]), f = B64.indexOf(s[1]), { w: W, h: H } = HOUSE_STAGES[0];
+  if (w < 0 || f < 0) return null;
   const items = [];
   for (let k = 2; k < s.length; k += 4) {
     const t = B64.indexOf(s[k]), x = B64.indexOf(s[k + 1]), y = B64.indexOf(s[k + 2]), r = B64.indexOf(s[k + 3]);
-    if (t < 0 || t >= FURN.length || x < 0 || x >= HOUSE.w || y < 0 || y >= HOUSE.h || (r !== 0 && r !== 1)) return null;
-    items.push({ t: FURN[t].id, x, y, r });
+    if (t < 0 || x < 0 || x >= W || y < 0 || y >= H || (r !== 0 && r !== 1)) return null;
+    if (t < FURN.length) items.push({ t: FURN[t].id, x, y, r });
   }
-  return { w, f, items: settleItems(items) };
+  return { w: w < WALLS.length ? w : 0, f: f < FLOORS.length ? f : 0, items: settleItems(items) };
 }
-function inRoom(f, x, y) {
-  if (f.layer === 'wall') return y === ROOM.y - 1 && x >= ROOM.x && x + f.w <= ROOM.x + ROOM.w;
-  return x >= ROOM.x && y >= ROOM.y && x + f.w <= ROOM.x + ROOM.w && y + f.h <= ROOM.y + ROOM.h;
+function inRoom(f, x, y, room) {
+  if (f.layer === 'wall') return y === room.y - 1 && x >= room.x && x + f.w <= room.x + room.w;
+  return x >= room.x && y >= room.y && x + f.w <= room.x + room.w && y + f.h <= room.y + room.h;
 }
-// 문 앞 칸 — 단단한 가구를 두지 않아 늘 비어 있다(들어오면 첫 칸에 선다)
-export const DOOR_FRONT = Array.from({ length: HOUSE.door.w }, (_, i) => [HOUSE.door.x + i, HOUSE.door.y - 1]);
-export function canPlace(house, id, x, y, skip, pbox) {
-  const f = Object.prototype.hasOwnProperty.call(FURN_BY, id) ? FURN_BY[id] : null; if (!f || !inRoom(f, x, y)) return false;
+// 문 앞 칸 — 단단한 가구를 두지 않아 늘 비어 있다(들어오면 첫 칸에 선다). DOOR_FRONT 는 단계 0
+const FRONTS = HOUSE_STAGES.map(({ door }) => Array.from({ length: door.w }, (_, i) => [door.x + i, door.y - 1]));
+export const doorFront = (z) => FRONTS[z];
+export const DOOR_FRONT = doorFront(0);
+export function canPlace(house, id, x, y, skip, pbox, z = 0) {
+  const f = Object.prototype.hasOwnProperty.call(FURN_BY, id) ? FURN_BY[id] : null; if (!f || !inRoom(f, x, y, HOUSE_STAGES[z].room)) return false;
   const hit = (ax, ay, aw, ah, bx, by, bw, bh) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
   for (const it of house.items) {
     if (it === skip) continue; const g = FURN_BY[it.t];
     if (g.layer === f.layer && hit(x, y, f.w, f.h, it.x, it.y, g.w, g.h)) return false;
   }
   if (f.layer === 'solid') {
-    for (const [dx, dy] of DOOR_FRONT) if (hit(x, y, f.w, f.h, dx, dy, 1, 1)) return false;
+    for (const [dx, dy] of doorFront(z)) if (hit(x, y, f.w, f.h, dx, dy, 1, 1)) return false;
     if (pbox) for (const [px, py] of pbox) if (hit(x, y, f.w, f.h, px, py, 1, 1)) return false;
   }
   return true;
@@ -74,9 +83,10 @@ export function itemAt(house, tx, ty) {
   }
   return null;
 }
-export function houseSolid(house) {
-  const s = new Set();
-  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) s.add((it.y + j) * HOUSE.w + it.x + i); }
+// 단단한 가구가 막는 칸 — 칸 번호는 y × 단계 z 장면의 폭 + x
+export function houseSolid(house, z = 0) {
+  const s = new Set(), W = HOUSE_STAGES[z].w;
+  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) s.add((it.y + j) * W + it.x + i); }
   return s;
 }
 export function defaultHouse() {
