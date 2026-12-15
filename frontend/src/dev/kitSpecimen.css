@@ -114,6 +114,10 @@
   background: var(--t-field);
   color: var(--t-text-3);
 }
+/* 팝오버 속 자리 — 조건 카드 판의 폭(사이드바). */
+.kx-popover {
+  width: 236px;
+}
 /* 입력 칸 */
 .kx-fields {
   display: grid;
