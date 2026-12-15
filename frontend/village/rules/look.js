@@ -1,4 +1,4 @@
-// Purpose: 모습 글자(5자리) 규칙 — 모습 팔레트 · 맞는지 보기 · 아무 모습 · 윗옷 색 · 사람 그림 칸 · 앉은 자세 치수와 사람 상자(personBox)(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 모습 글자(5자리) 규칙 — 모습 팔레트 · 맞는지 보기 · 아무 모습 · 윗옷 색 · 사람 그림 칸 · 앉은 자세 치수 · 얹을 자리(머리 · 목 · 몸 상자)와 사람 상자(personBox)(순수 — DOM · 캔버스 · 다리 0).
 import { LOOK } from '../palette.js';
 import { ri } from '../base.js';
 
@@ -26,6 +26,15 @@ export const SIT = Object.freeze({
   1: Object.freeze({ drop: 8, dirs: Object.freeze([0, 1, 2, 3]) }),
   2: Object.freeze({ drop: 5, hip: 5, dirs: Object.freeze([0, 2, 3]) }),
 });
+// 얹을 자리 — 사람 그림에서 머리(머리카락 · 모자 꼭대기 ~ 턱) · 목(턱 줄 ~ 옷깃 줄) · 몸(몸통만, 팔 · 다리 밖) 상자로 칸(24×36) 좌표다. FIT[자세][방향] 이고, 앉으면 셋 다
+// drop 만큼 내려가고 몸은 허벅지 위까지로 짧아진다. 오른쪽(3)은 왼쪽을 뒤집은 자리. 사람 그림(art/people.js)의 얼굴 · 몸통이 이 상자에서 그려진다
+const fitBox = (x, y, w, h) => Object.freeze({ x, y, w, h });
+function fitOf(po, dir) {
+  const dy = po ? SIT[po].drop : 0, bh = po ? 4 : 7, side = dir >= 2, hw = side ? 9 : 10, bw = side ? 6 : 8;
+  const at = (x, y, w, h) => fitBox(dir === 3 ? PERSON.w - x - w : x, y + dy, w, h), bx = side ? 9 : 8;
+  return Object.freeze({ head: at(7, 9, hw, 11), neck: at(bx, 19, bw, 2), body: at(bx, 20, bw, bh) });
+}
+export const FIT = Object.freeze([0, 1, 2].map((po) => Object.freeze([0, 1, 2, 3].map((dir) => fitOf(po, dir)))));
 // 사람 상자(발 점 기준) — 그 모습 · 자세의 모든 방향 · 걸음 그림을 합친 불투명 상자(테두리 포함)로, 누르기 판정이 쓴다. 머리 모양마다 다르다(올림 머리는 1px 위 · 모자는 챙만큼 옆).
 // up 은 귀 · 모자가 다섯 자리 모습의 머리 줄 위로 올라간 만큼이고 이름표 · 말풍선 · 감정을 그만큼 올린다 — 다섯 자리 모습은 서면 0, 앉으면 −drop(그만큼 내림).
 // 앉으면 머리 꼭대기가 drop 만큼 내려가고(올림 머리는 선 그림에서 칸 밖이라 잘린 위 테두리 한 줄이 생겨 1 더 위), 바닥 앉음은 다리가 양옆 · 앞으로 나와 넓다

@@ -3,91 +3,108 @@ import { PAL } from '../palette.js';
 import { shade } from '../base.js';
 import { ART } from '../state.js';
 import { mk, outline, mirror, pen } from './kit.js';
-import { SKIN, HAIRC, SHIRT, PANTS, PERSON, SIT } from '../rules/look.js';
+import { SKIN, HAIRC, SHIRT, PANTS, PERSON, SIT, FIT } from '../rules/look.js';
 
 // ---- 사람 --------------------------------------------------------------
-// po 는 자세(0 섬 · 1 바닥 · 2 자리 — rules/look.js 의 SIT). 앉으면 머리 · 머리카락을 drop 만큼 내리고 몸 아래를 자세대로 그린다
+// 뒤에서 앞으로 네 겹 — 뒷머리 · 몸(다리 · 몸통 · 팔) · 얼굴 · 머리카락(또는 모자). 겹마다 함수 하나이고 놓이는 자리는 FIT(머리 · 목 · 몸 상자)다.
+// po 는 자세(0 섬 · 1 바닥 · 2 자리 — rules/look.js 의 SIT). 앉으면 머리 쪽 겹은 drop 만큼 내린 펜(H)으로, 몸은 자세대로 그린다(펜 B)
+const IN_W = 18, IN_H = 29;
+// 칸 좌표 상자 → 그림 펜(테두리 1px 안) 좌표 [x, y, w, h]
+const penBox = (b) => [b.x - (PERSON.w - IN_W) / 2 - 1, b.y - (PERSON.h - IN_H) - 1, b.w, b.h];
+function tonesOf(lk) {
+  const sk = SKIN[+lk[0]], hc = HAIRC[+lk[2]], sh = SHIRT[+lk[3]], pa = PANTS[+lk[4]], cap = shade(sh, -0.35);
+  return {
+    hs: +lk[1], sk, skD: shade(sk, -0.14), hc, hcL: shade(hc, 0.28), hcD: shade(hc, -0.14), sh, shL: shade(sh, 0.35), shD: shade(sh, -0.24),
+    pa, paD: shade(pa, -0.28), cap, capL: shade(cap, 0.35), shoe: PAL.brown02,
+  };
+}
 function charCanvas(lk, dir, fr, po = 0) {
-  const [c, x] = mk(18, 29); const { P: B } = pen(x);
-  const sk = SKIN[+lk[0]], hs = +lk[1], hc = HAIRC[+lk[2]], sh = SHIRT[+lk[3]], pa = PANTS[+lk[4]];
-  const skD = shade(sk, -0.14), shD = shade(sh, -0.24), paD = shade(pa, -0.28), hcL = shade(hc, 0.28), hcD = shade(hc, -0.14), shoe = PAL.brown02;
-  const capC = shade(sh, -0.35), capL = shade(capC, 0.35);
-  const side = dir >= 2, up = dir === 1;
-  const dy = po ? SIT[po].drop : 0, P = dy ? (X, Y, W, H, col) => B(X, Y + dy, W, H, col) : B;
-  if (hs === 1) { if (!side) P(2, 4, 12, 11, hcD); else P(8, 4, 5, 11, hcD); }
-  if (po) sitBody(B, po, dir, { sk, skD, sh, shD, shL: shade(sh, 0.35), pa, paD, shoe });
-  else {
-    // 다리
-    if (!side) {
-      const l = fr === 1 ? -1 : 0, rr = fr === 2 ? -1 : 0;
-      B(5, 19 + l, 3, 5, pa); B(5, 24 + l, 3, 2, shoe); B(8, 19 + rr, 3, 5, paD); B(8, 24 + rr, 3, 2, shoe);
-    } else if (fr === 0) { B(6, 19, 4, 5, pa); B(5, 24, 5, 2, shoe); }
-    else { const a = fr === 1 ? 4 : 8, b = fr === 1 ? 8 : 4; B(b, 19, 3, 5, paD); B(b, 24, 3, 2, shoe); B(a, 19, 3, 5, pa); B(a - 1, 24, 4, 2, shoe); }
-    // 몸 · 팔
-    if (!side) {
-      B(4, 12, 8, 7, sh); B(11, 12, 1, 7, shD); B(4, 18, 8, 1, shD); if (!up) B(7, 12, 2, 1, shade(sh, 0.35));
-      const a = fr === 1 ? 1 : fr === 2 ? -1 : 0;
-      B(2, 12 - a, 2, 3, sh); B(2, 15 - a, 2, 2, sk); B(12, 12 + a, 2, 3, shD); B(12, 15 + a, 2, 2, skD);
-    } else {
-      B(5, 12, 6, 7, sh); B(10, 12, 1, 7, shD); B(5, 18, 6, 1, shD);
-      const ax = fr === 1 ? 5 : fr === 2 ? 9 : 7; B(ax, 13, 2, 3, shD); B(ax, 16, 2, 2, sk);
-    }
-  }
-  // 얼굴
-  P(4, 2, 8, 10, sk); if (!side) { P(3, 3, 1, 8, sk); P(12, 3, 1, 8, skD); } else P(3, 4, 1, 6, sk);
-  P(4, 11, 8, 1, skD);
-  if (dir === 0) { P(5, 7, 1, 2, PAL.outline); P(10, 7, 1, 2, PAL.outline); P(4, 9, 2, 1, PAL.red14); P(10, 9, 2, 1, PAL.red14); }
-  if (side) { P(5, 7, 1, 2, PAL.outline); P(5, 9, 2, 1, PAL.red14); }
-  // 머리카락 · 모자
-  if (hs === 3) {
-    if (dir === 0) { P(3, 1, 10, 3, capC); P(2, 4, 12, 1, capC); P(3, 5, 1, 2, hc); P(12, 5, 1, 2, hc); P(5, 1, 3, 1, capL); }
-    else if (up) { P(3, 1, 10, 4, capC); P(3, 5, 10, 5, hc); P(5, 1, 3, 1, capL); }
-    else { P(4, 1, 8, 3, capC); P(1, 4, 6, 1, capC); P(9, 4, 3, 4, hc); P(5, 1, 3, 1, capL); }
-  } else {
-    if (dir === 0) {
-      P(3, 1, 10, 3, hc); P(3, 4, 1, hs === 1 ? 8 : 3, hc); P(12, 4, 1, hs === 1 ? 8 : 3, hc); P(4, 4, 4, 1, hc); P(5, 1, 4, 1, hcL);
-    } else if (up) {
-      P(3, 1, 10, hs === 1 ? 13 : 10, hc); P(4, hs === 1 ? 14 : 11, 8, 1, hcD); P(5, 2, 3, 1, hcL);
-    } else {
-      P(4, 1, 8, 3, hc); P(9, 4, hs === 1 ? 4 : 3, hs === 1 ? 10 : 5, hc); P(4, 4, 2, 1, hc); P(5, 1, 3, 1, hcL);
-    }
-    if (hs === 2) { if (side) { P(10, -1, 3, 3, hc); P(11, -1, 1, 1, hcL); } else { P(6, -1, 4, 2, hc); P(7, -1, 2, 1, hcL); } }
-  }
+  const [c, x] = mk(IN_W, IN_H); const { P: B } = pen(x); const k = tonesOf(lk), dy = po ? SIT[po].drop : 0, torso = penBox(FIT[po][dir].body);
+  const H = dy ? (X, Y, W, h, col) => B(X, Y + dy, W, h, col) : B;
+  backHair(H, dir, k);
+  if (po) sitBody(B, po, dir, k, torso); else standBody(B, dir, fr, k, torso);
+  face(H, dir, k);
+  (k.hs === 3 ? hat : hair)(H, dir, k);
   return outline(c);
 }
-// 앉은 몸 아래(몸통 · 팔 · 다리) — 몸통 윗줄과 팔은 선 그림보다 drop 만큼 아래라 목 · 어깨 둘레가 선 그림과 같다. 모두 발 점 줄(펜 25)까지 내려와 발 자리는 그대로다.
+function backHair(H, dir, k) {
+  if (k.hs !== 1) return;
+  if (dir < 2) H(2, 4, 12, 11, k.hcD); else H(8, 4, 5, 11, k.hcD);
+}
+function torsoOn(B, dir, k, [x, y, w, h]) {
+  B(x, y, w, h, k.sh); B(x + w - 1, y, 1, h, k.shD);
+  if (dir === 0) B(x + 3, y, 2, 1, k.shL);
+}
+function standBody(B, dir, fr, k, torso) {
+  const [tx, ty, tw, th] = torso;
+  // 다리
+  if (dir < 2) {
+    const l = fr === 1 ? -1 : 0, rr = fr === 2 ? -1 : 0;
+    B(5, 19 + l, 3, 5, k.pa); B(5, 24 + l, 3, 2, k.shoe); B(8, 19 + rr, 3, 5, k.paD); B(8, 24 + rr, 3, 2, k.shoe);
+  } else if (fr === 0) { B(6, 19, 4, 5, k.pa); B(5, 24, 5, 2, k.shoe); }
+  else { const a = fr === 1 ? 4 : 8, b = fr === 1 ? 8 : 4; B(b, 19, 3, 5, k.paD); B(b, 24, 3, 2, k.shoe); B(a, 19, 3, 5, k.pa); B(a - 1, 24, 4, 2, k.shoe); }
+  // 몸통 · 팔
+  torsoOn(B, dir, k, torso); B(tx, ty + th - 1, tw, 1, k.shD);
+  if (dir < 2) {
+    const a = fr === 1 ? 1 : fr === 2 ? -1 : 0;
+    B(2, 12 - a, 2, 3, k.sh); B(2, 15 - a, 2, 2, k.sk); B(12, 12 + a, 2, 3, k.shD); B(12, 15 + a, 2, 2, k.skD);
+  } else { const ax = fr === 1 ? 5 : fr === 2 ? 9 : 7; B(ax, 13, 2, 3, k.shD); B(ax, 16, 2, 2, k.sk); }
+}
+// 앉은 몸(몸통 · 팔 · 다리) — 몸통 윗줄과 팔은 선 그림보다 drop 만큼 아래라 목 · 어깨 둘레가 선 그림과 같다. 모두 발 점 줄(펜 25)까지 내려와 발 자리는 그대로다.
 // 자리(2) — 앞: 무릎이 앞으로 나와 허벅지가 몸통 아래를 덮고 정강이가 늘어진다. 옆: 허벅지가 앞으로 뻗고 무릎에서 정강이가 내려온다. 허벅지 윗줄이 엉덩이(hip)
 // 바닥(1) — 앞 · 뒤: 책상다리(무릎이 양옆으로). 옆: 다리를 앞으로 뻗고 발끝이 선다
-function sitBody(B, po, dir, k) {
-  const side = dir >= 2, up = dir === 1;
+function sitBody(B, po, dir, k, torso) {
   if (po === 2) {
-    if (!side) {
+    if (dir < 2) {
       B(5, 23, 3, 1, k.pa); B(8, 23, 3, 1, k.paD); B(5, 24, 3, 2, k.shoe); B(8, 24, 3, 2, k.shoe);
-      B(4, 17, 8, 4, k.sh); B(11, 17, 1, 4, k.shD); B(7, 17, 2, 1, k.shL);
+      torsoOn(B, dir, k, torso);
       B(4, 21, 4, 2, k.pa); B(8, 21, 4, 2, k.paD);
       B(2, 17, 2, 4, k.sh); B(3, 21, 2, 1, k.sk); B(12, 17, 2, 4, k.shD); B(11, 21, 2, 1, k.skD);
     } else {
       B(2, 23, 3, 1, k.pa); B(1, 24, 4, 2, k.shoe);
-      B(5, 17, 6, 4, k.sh); B(10, 17, 1, 4, k.shD);
+      torsoOn(B, dir, k, torso);
       B(2, 21, 9, 2, k.pa); B(2, 22, 9, 1, k.paD);
       B(7, 17, 2, 4, k.shD); B(6, 21, 2, 1, k.sk);
     }
     return;
   }
-  if (!side) {
-    B(4, 20, 8, 4, k.sh); B(11, 20, 1, 4, k.shD); if (!up) B(7, 20, 2, 1, k.shL);
+  if (dir < 2) {
+    const up = dir === 1;
+    torsoOn(B, dir, k, torso);
     B(1, 23, 7, 3, up ? k.paD : k.pa); B(8, 23, 7, 3, k.paD);
     if (!up) { B(5, 24, 3, 1, k.shoe); B(8, 25, 3, 1, k.shoe); }
     else B(4, 23, 8, 2, k.shD);
     B(2, 20, 2, 3, k.sh); B(2, 23, 2, 1, k.sk); B(12, 20, 2, 3, k.shD); B(12, 23, 2, 1, k.skD);
   } else {
     B(1, 24, 9, 2, k.pa); B(1, 25, 9, 1, k.paD); B(0, 22, 2, 3, k.shoe);
-    B(5, 20, 6, 4, k.sh); B(10, 20, 1, 4, k.shD); B(5, 24, 6, 2, k.paD);
+    torsoOn(B, dir, k, torso); B(5, 24, 6, 2, k.paD);
     B(7, 20, 2, 3, k.shD); B(6, 23, 2, 1, k.sk);
   }
 }
+function face(H, dir, k) {
+  H(4, 2, 8, 10, k.sk); if (dir < 2) { H(3, 3, 1, 8, k.sk); H(12, 3, 1, 8, k.skD); } else H(3, 4, 1, 6, k.sk);
+  H(4, 11, 8, 1, k.skD);
+  if (dir !== 1) { H(5, 7, 1, 2, PAL.outline); H(dir ? 5 : 4, 9, 2, 1, PAL.red14); }
+  if (dir === 0) { H(10, 7, 1, 2, PAL.outline); H(10, 9, 2, 1, PAL.red14); }
+}
+function hat(H, dir, k) {
+  if (dir === 0) { H(3, 1, 10, 3, k.cap); H(2, 4, 12, 1, k.cap); H(3, 5, 1, 2, k.hc); H(12, 5, 1, 2, k.hc); H(5, 1, 3, 1, k.capL); }
+  else if (dir === 1) { H(3, 1, 10, 4, k.cap); H(3, 5, 10, 5, k.hc); H(5, 1, 3, 1, k.capL); }
+  else { H(4, 1, 8, 3, k.cap); H(1, 4, 6, 1, k.cap); H(9, 4, 3, 4, k.hc); H(5, 1, 3, 1, k.capL); }
+}
+function hair(H, dir, k) {
+  const long = k.hs === 1;
+  if (dir === 0) {
+    H(3, 1, 10, 3, k.hc); H(3, 4, 1, long ? 8 : 3, k.hc); H(12, 4, 1, long ? 8 : 3, k.hc); H(4, 4, 4, 1, k.hc); H(5, 1, 4, 1, k.hcL);
+  } else if (dir === 1) {
+    H(3, 1, 10, long ? 13 : 10, k.hc); H(4, long ? 14 : 11, 8, 1, k.hcD); H(5, 2, 3, 1, k.hcL);
+  } else {
+    H(4, 1, 8, 3, k.hc); H(9, 4, long ? 4 : 3, long ? 10 : 5, k.hc); H(4, 4, 2, 1, k.hc); H(5, 1, 3, 1, k.hcL);
+  }
+  // 올림 머리 뭉치
+  if (k.hs === 2) { if (dir >= 2) { H(10, -1, 3, 3, k.hc); H(11, -1, 1, 1, k.hcL); } else { H(6, -1, 4, 2, k.hc); H(7, -1, 2, 1, k.hcL); } }
+}
 // 다섯 자리 모습 그림(18×29 — 테두리까지 그 안에서 두름)을 사람 칸 가운데 아래(왼 3 · 위 7)에 놓는다 — 칸만 커지고 그림은 픽셀까지 같다
-const IN_W = 18, IN_H = 29;
 function cellOf(c) { const [k, x] = mk(PERSON.w, PERSON.h); x.drawImage(c, (PERSON.w - IN_W) / 2, PERSON.h - IN_H); return k; }
 
 // 그림 열쇠 — 선 그림은 모습 + 방향 + 걸음(7자), 앉은 그림은 모습 + 방향 + 's' + 자세(8자)라 겹치지 않는다. 앉은 그림은 걸음이 없고,
