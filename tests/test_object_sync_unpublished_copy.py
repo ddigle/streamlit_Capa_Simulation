@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import logging
 from dataclasses import replace
@@ -75,6 +76,17 @@ def _park_on_a_fork(rig: SimpleNamespace) -> engine.PublishOutcome:  # noqa: F81
     rig.store.before = None
     assert outcome.stop is PublishStop.FORKED
     return outcome
+
+
+def _leave_a_pending_that_lost_the_race(rig: SimpleNamespace) -> None:  # noqa: F811
+    """포인터 PUT 의 답이 끊긴 채 회차가 끝나고(포인터는 안 들어갔다) 그 사이 남이 세대를 냈다 —
+    다음에 도는 쪽이 그 pending 을 미게시로 옮긴다."""
+    _save(rig)
+    rig.store.failures.append(Failure("put-object", manifest.HEAD_PREFIX, stored=False))
+    with pytest.raises(ObjectStorageError):
+        _publish(rig)
+    rig.store.failures.clear()
+    _another_writer_publishes(rig)
 
 
 def _copy(rig: SimpleNamespace) -> manifest.UnpublishedCopy:  # noqa: F811
@@ -236,12 +248,7 @@ def test_a_dropped_fence_leaves_no_copy(rig: SimpleNamespace) -> None:  # noqa: 
 
 def test_a_generation_parked_at_boot_leaves_its_copy(rig: SimpleNamespace) -> None:  # noqa: F811
     """같은 디스크로 다시 뜬 자리 — 앞 회차가 답을 못 받은 포인터를 시작 받기가 미게시로 옮긴다."""
-    _save(rig)
-    rig.store.failures.append(Failure("put-object", manifest.HEAD_PREFIX, stored=False))
-    with pytest.raises(ObjectStorageError):
-        _publish(rig)
-    rig.store.failures.clear()
-    _another_writer_publishes(rig)
+    _leave_a_pending_that_lost_the_race(rig)
 
     outcome = engine.boot_pull(rig.client, rig.paths)
 
@@ -252,12 +259,7 @@ def test_a_generation_parked_at_boot_leaves_its_copy(rig: SimpleNamespace) -> No
 def test_a_failed_copy_at_boot_does_not_change_the_boot_outcome(
     rig: SimpleNamespace,  # noqa: F811
 ) -> None:
-    _save(rig)
-    rig.store.failures.append(Failure("put-object", manifest.HEAD_PREFIX, stored=False))
-    with pytest.raises(ObjectStorageError):
-        _publish(rig)
-    rig.store.failures.clear()
-    _another_writer_publishes(rig)
+    _leave_a_pending_that_lost_the_race(rig)
     rig.store.failures.append(Failure("put-object", PREFIX, times=3))
 
     outcome = engine.boot_pull(rig.client, rig.paths)
@@ -265,6 +267,28 @@ def test_a_failed_copy_at_boot_does_not_change_the_boot_outcome(
     assert outcome.kind == manifest.FAILURE_DIVERGED
     assert _state(rig).unpublished is not None
     assert rig.store.keys(PREFIX) == []
+
+
+def test_a_check_that_cannot_start_aws_changes_neither_the_boot_nor_the_round(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    """있는지 보는 호출이 `aws` 를 띄우지 못해(메모리 · 열린 파일 한도) `OSError` 로 끝나도 시작
+    받기 · 회차의 갈래는 그대로이고, 같은 바이트를 다시 올린다."""
+    _leave_a_pending_that_lost_the_race(rig)
+
+    def cannot_start_aws(operation: str, key: str) -> None:
+        if operation == "head-object" and key.startswith(PREFIX):
+            raise OSError(errno.ENOMEM, "Cannot allocate memory")
+
+    rig.store.before = cannot_start_aws
+
+    assert engine.boot_pull(rig.client, rig.paths).kind == manifest.FAILURE_DIVERGED
+    first = _copy(rig).key
+    del rig.store.objects[first]
+    recheck = _publish(rig)
+
+    assert recheck.decision is PushDecision.BLOCKED_UNPUBLISHED
+    assert recheck.unpublished_copy == engine.ParkedCopy(key=first, stored=True)
 
 
 def test_an_unreadable_parked_pointer_neither_raises_nor_changes_the_boot_outcome(

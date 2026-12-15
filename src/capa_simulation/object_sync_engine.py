@@ -323,7 +323,7 @@ def _keep_unpublished_copy(
     try:
         if client.head(key) is not None:
             return ParkedCopy(key=key, stored=True)
-    except (ObjectStorageError, ValueError) as exc:
+    except (ObjectStorageError, OSError, ValueError) as exc:
         kind = classify_failure(exc)
         if kind in (FAILURE_TIMEOUT, FAILURE_UNREACHABLE):
             return ParkedCopy(key=key, stored=False, failure=kind)
