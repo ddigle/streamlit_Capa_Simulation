@@ -430,3 +430,13 @@ export const ROOM = Object.freeze({
   paper: [PAL.tan22, PAL.cream02, PAL.cream10, PAL.cream17, PAL.white],
 });
 for (const steps of Object.values(ROOM)) Object.freeze(steps);
+
+// 농장(작물 · 흙 · 칸 꾸밈 · 농장 물건) 색 사다리 — RAMP 와 같은 다섯 단. 재료가 RAMP 에 없는 것만 있는 색을 엮어 둔다(새 색 0).
+export const FARM = Object.freeze({
+  soil: [PAL.brown14, PAL.brown22, PAL.brown26, PAL.brown38, PAL.tan06],
+  mud: [PAL.brown03, PAL.brown05, PAL.brown08, PAL.brown18, PAL.brown34],
+  hay: [PAL.brown35, PAL.tan11, PAL.yellow06, PAL.yellow09, PAL.yellow11],
+  clay: [PAL.brown27, PAL.brown31, PAL.orange02, PAL.orange03, PAL.orange05],
+  mint: [PAL.teal01, PAL.teal03, PAL.teal04, PAL.teal05, PAL.green23],
+});
+for (const steps of Object.values(FARM)) Object.freeze(steps);
