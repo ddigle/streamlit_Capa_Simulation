@@ -1,4 +1,4 @@
-// Purpose: 시험 — 3D 보기 큰 지도 누름(mapPick.ts): 누른 것 가리기(통로 · 설비 · 바닥 · 밖) · 가장 가까운 빈 자리 · 설비 앞(가까운 겉면 · 막힌 쪽 건너뜀 · 낮은 설비 · 시선 닿음) · 통로 앞(띠 밖 · 옮기지 않음) · 합성 층 모든 설비.
+// Purpose: 시험 — 3D 보기 큰 지도 누름(mapPick.ts): 누른 것 가리기(통로 · 설비 · 바닥 · 밖) · 가장 가까운 빈 자리 · 설비 앞(가까운 겉면 · 막힌 쪽 건너뜀 · 낮은 설비 · 사방이 막힌 안쪽 설비 · 시선 닿음) · 통로 앞(띠 밖 · 옮기지 않음) · 합성 층 모든 설비.
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import { BODY_RADIUS_M, SNAP_RADIUS_M, SNAP_STEP_M, STAND_OFF_M, STAND_STEP_M, STAND_STEPS } from './dims.ts'
@@ -128,6 +128,22 @@ describe('큰 지도 — 설비 앞', () => {
     const bowed = frontOfUnit(flat, { x: 1, y: 5 }, flatScene)
     expect(bowed?.pitch).toBeLessThan(0)
     expect(bowed && gazeTarget(bowed, flatScene)?.id).toBe('FLAT')
+  })
+
+  it('사방이 이웃 설비인 안쪽 설비 — 겉면 앞 자리가 모두 막히면 통로 가운데 가장 가까운 빈 자리에서 그 설비를 본다', () => {
+    for (const aisle of [1.5, 1.0]) {
+      const grid: UnitBox[] = []
+      for (let row = 0; row < 3; row += 1) {
+        for (let col = 0; col < 3; col += 1) grid.push(unit(`G${row}${col}`, { x: 5 + col * (2 + aisle), y: 2 + row * (2 + aisle), w: 2, h: 2 }))
+      }
+      const packed = scene(grid)
+      const middle = grid[4]
+      if (!middle) throw new Error('가운데 설비가 없다')
+      const pose = frontOfUnit(middle, { x: 1, y: 1 }, packed)
+      expect(pose).not.toBeNull()
+      expect(pose && isFree(pose.x, pose.y, packed)).toBe(true)
+      expect(pose && gazeTarget(pose, packed)?.id).toBe('G11')
+    }
   })
 
   it('둘레에 설 곳이 하나도 없으면 null', () => {
