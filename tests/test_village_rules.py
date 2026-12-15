@@ -45,7 +45,14 @@ NET = GAME_DIR / "net.js"
 VECTORS = Path(__file__).resolve().parent / "fixtures" / "community"
 _PRES_BYTES = re.compile(r"^function presBytes\(p\) \{.*\}$", re.MULTILINE)
 # 순수 규칙이 들여도 되는 곳 — 바탕 · 팔레트 · 다른 규칙(잎끼리)뿐
-_LEAF_IMPORT = re.compile(r"^import .* from '(\.\./base\.js|\.\./palette\.js|\./[a-z]+\.js)';$")
+_LEAF_SOURCE = re.compile(r"^(?:\.\./base\.js|\.\./palette\.js|\./[a-z]+\.js)$")
+# 모듈을 들이는 자리 — `… from '<곳>'`(import · 다시 내보내기 export, 여러 줄이어도) ·
+# `import '<곳>'` · 늦게 들이기 `import(`(곳과 상관없이 규칙에는 두지 않는다). 따옴표는 둘 다
+_MODULE_SOURCE = re.compile(
+    r"""\bfrom\s*(?P<q1>['"])(?P<a>[^'"]*)(?P=q1)"""
+    r"""|\bimport\s*(?P<q2>['"])(?P<b>[^'"]*)(?P=q2)"""
+    r"""|\bimport\s*\("""
+)
 
 _RUNNER = r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
@@ -195,16 +202,51 @@ def _differ(cases: list[dict[str, Any]], got: list[Any]) -> str:
     )
 
 
+def _foreign_imports(source: str) -> list[str]:
+    """규칙 밖을 들이는 자리 — 들이는 곳(잎이 아님) 또는 늦게 들이기. 주석 줄은 뺀다."""
+    code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("//"))
+    found = []
+    for match in _MODULE_SOURCE.finditer(code):
+        spec = match.group("a") if match.group("a") is not None else match.group("b")
+        if spec is None or not _LEAF_SOURCE.match(spec):
+            found.append(match.group(0) if spec is None else spec)
+    return found
+
+
+# 잎 그물이 잡아야 하는 글 · 지나보내야 하는 글
+_FOREIGN = [
+    "export { S } from '../state.js';",
+    "export * from '../draw.js';",
+    "const st = await import('../state.js');",
+    'import { S } from "../state.js";',
+    "import '../ui.js';",
+    "import {\n  S,\n  NET,\n} from '../state.js';",
+]
+_LEAVES = [
+    "import { dayNow } from '../base.js';",
+    "import { PAL } from '../palette.js';",
+    "import {\n  FN,\n  encFarm,\n} from './farm.js';",
+    "export { FN } from './farm.js';",
+    "const back = h.from === 'room';",
+]
+
+
+def test_the_leaf_net_sees_every_way_in() -> None:
+    """잎 그물은 줄 머리 `import` 만이 아니라 다시 내보내기(`export … from`) · 늦게 들이기
+    (`import(…)`) · 큰따옴표 · 여러 줄 import 도 본다."""
+    assert [source for source in _FOREIGN if not _foreign_imports(source)] == []
+    assert [source for source in _LEAVES if _foreign_imports(source)] == []
+
+
 def test_rules_import_only_leaves() -> None:
     """규칙 모듈은 바탕 · 팔레트 · 다른 규칙만 들인다 — 상태 · 그리기 · 다리를 들이면 node 로
     못 잰다."""
     found = [
-        f"{path.name}: {line}"
+        f"{path.name}: {spec}"
         for path in sorted(RULES.glob("*.js"))
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.startswith("import ") and not _LEAF_IMPORT.match(line)
+        for spec in _foreign_imports(path.read_text(encoding="utf-8"))
     ]
-    assert not found, "규칙 밖을 들이는 줄:\n" + "\n".join(found)
+    assert not found, "규칙 밖을 들이는 자리:\n" + "\n".join(found)
 
 
 def test_the_vectors_see_the_same_limits(ran: dict[str, Any]) -> None:
