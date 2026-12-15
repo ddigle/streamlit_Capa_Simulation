@@ -1842,6 +1842,22 @@ def write_all(
         f"초기화: 설비 시나리오 「{scenarios[0].scenario_name}」(id {written.ops_id})"
     )
 
+    # 1. 입력 비가동(Post Mold Cure 는 가용보다 크게 → ⚠). 일정 리비전이 없을 때 넣으면 첫 리비전이
+    #    싣고 태어나고 복제본이 따라가, 리비전을 늘리지 않고 세 시나리오가 같은 값으로 시작한다.
+    pmc = facts.available.get(("Post Mold Cure", 202705), 0.0)
+    cells_in = manual_cells(facts)
+    version = repo.save_manual_downtime(
+        cells_in,
+        processes=list(facts.processes),
+        months=list(facts.months),
+        expected_version=None,
+        saved_by=SAVED_BY,
+        note="정기 PM·금형 교체 반영",
+    )
+    written.log.append(
+        f"입력 비가동: 칸 {len(cells_in)} · version {version} (Post Mold Cure 27.05 = "
+        f"{cells_in[('Post Mold Cure', 202705)]:g} > 공식 가용 {pmc:g})"
+    )
     # 2. 운영 r1 「10월 2주 일정」 → 설비 공식 v1(층 캔버스·요소·묶음 이름표 함께).
     save_ops(
         repo, fleet, "r1", written, first=True, note="10월 2주 정기 갱신", name="10월 2주 일정"
@@ -2085,28 +2101,12 @@ def write_all(
         f"{saved['Weeknum'].nunique()}주"
     )
 
-    # 12. 입력 비가동(Post Mold Cure 는 가용보다 크게 → ⚠).
-    pmc = facts.available.get(("Post Mold Cure", 202705), 0.0)
-    cells_in = manual_cells(facts)
-    version = repo.save_manual_downtime(
-        cells_in,
-        processes=list(facts.processes),
-        months=list(facts.months),
-        expected_version=None,
-        saved_by=SAVED_BY,
-        note="정기 PM·금형 교체 반영",
-    )
-    written.log.append(
-        f"입력 비가동: 칸 {len(cells_in)} · version {version} (Post Mold Cure 27.05 = "
-        f"{cells_in[('Post Mold Cure', 202705)]:g} > 공식 가용 {pmc:g})"
-    )
-
-    # 13. 필요 단축 일정 공용 조회 조건.
+    # 12. 필요 단축 일정 공용 조회 조건.
     repo.save_shortening_filter_months(FIRST_MONTH, 202712, source=SOURCE)
     chosen = fleet.filter_processes(facts.processes)
     repo.save_shortening_filter_processes(chosen, visible=list(facts.processes), source=SOURCE)
     written.log.append(f"공용 조회 조건: 202611–202712 · 공정 {len(chosen)}: {', '.join(chosen)}")
-    # 14. 층 사용 상태.
+    # 13. 층 사용 상태.
     repo.save_floor_states(FLOOR_STATES, expected_version=None, source="DEMO 시설 담당")
     written.log.append("층 사용: C5 1F·C5 6F 비활성")
     return written
@@ -2172,6 +2172,14 @@ def checks(
         lines.append(f"   {name}: {names}")
     counts = [len(origins.get(n, [])) for n in ("운영 일정", "셋업 가속안", "반입 지연 대비안")]
     check(counts == [3, 3, 5], f"리비전 수 운영·셋업·지연 = {counts}")
+    values = {
+        name: repo.load_schedule_manual_downtime(summary.latest_schedule_revision_id)
+        for name, summary in scenarios.items()
+    }
+    check(
+        len(set(values.values())) == 1 and len(values["운영 일정"]) == len(manual_cells(facts)),
+        f"세 시나리오의 입력 비가동이 같음 = {sorted(len(rows) for rows in values.values())}칸",
+    )
     check(
         set(origins.get("운영 일정", [])) == {"save"},
         f"운영 출처 {sorted(set(origins.get('운영 일정', [])))}",

@@ -4422,6 +4422,7 @@ ORIGIN_WORDS = {
     "propagate": "함께 넣기",
     "restore": "되돌리기",
     "layout_clear": "배치 차이 정리",
+    "manual": "입력 비가동",
 }
 
 

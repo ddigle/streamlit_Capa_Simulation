@@ -43,6 +43,7 @@ from starlette.routing import Route
 if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
     from capa_simulation.persistence.equipment_repository import (
+        EquipmentRelease,
         EquipmentScenarioSummary,
         EquipmentScheduleRevisionSummary,
     )
@@ -258,6 +259,7 @@ def _restore_tool(
             ],
         }
     detail = em.restore_button_help(scenario, revision, preview, official_scenario=official)
+    manual = preview.manual_changed_cells
     return {
         "kind": "ready",
         "value_line": _plain(
@@ -268,7 +270,8 @@ def _restore_tool(
                 official_scenario=official,
                 release=session.catalog.latest_release,
             )
-        ),
+        )
+        + (f" · 입력 비가동 {manual:,}칸 바뀜" if manual else ""),
         "confirm": _plain(em.restore_confirm_label(revision, preview)),
         "help": _plain(detail),
         "help_locked": _plain(em._confirm_help(detail, agreed=False)),
@@ -329,6 +332,23 @@ def _branch_tool(
     }
 
 
+def _manual_difference(
+    database: str, release: EquipmentRelease | None, revision: EquipmentScheduleRevisionSummary
+) -> int:
+    """지금 공식과 값이 다른 입력 비가동 칸 수 — 이 리비전을 공식으로 지정하면 공식 값이 그만큼
+    바뀐다."""
+    from capa_simulation.persistence.equipment_cache import load_schedule_manual_downtime
+    from capa_simulation.services.manual_downtime import changed_cell_count
+
+    if release is None:
+        return 0
+    now, after = (
+        load_schedule_manual_downtime(database, item).rows
+        for item in (release.schedule_revision_id, revision.schedule_revision_id)
+    )
+    return changed_cell_count(now, after)
+
+
 def _publish_tool(
     database: str,
     session: EquipmentSession,
@@ -371,6 +391,9 @@ def _publish_tool(
         shown.append(_icon_line(em.LAYOUT_BLOCKED_LINE))
     elif not blocked:
         shown.extend({"icon": "layers", "text": _plain(line)} for line in layout_lines)
+    manual = _manual_difference(database, release, revision)
+    if manual and not blocked:
+        shown.append({"icon": "event_busy", "text": f"입력 비가동 {manual:,}칸이 지금 공식과 다름"})
     disabled = blocked or released
     help_text = " ".join(
         [

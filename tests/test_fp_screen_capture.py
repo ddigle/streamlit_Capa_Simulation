@@ -1616,9 +1616,21 @@ def test_the_manual_downtime_history_is_found_in_its_expander(
 ) -> None:
     """입력 비가동 저장 이력 표(`in_expander`)는 「저장 이력 n건」 펼침 안 표다 — 빈 이력은 표 대신
     캡션이라 본문 표 수가 줄어도 자리 어긋남(화면째 멈춤)이 아니라 덩이 없음이다. 머리 캡션
-    덩이(`outside_expander`)는 그 펼침 안 캡션을 섞지 않는다."""
-    registry = fp_registry.load()
-    spec = registry.block("available_equipment_status@Preference/history.table")
+    덩이(`outside_expander`)는 그 펼침 안 캡션을 섞지 않는다. 두 덩이는 새 앱과 짝이 없어(입력
+    비가동이 설비 시나리오마다 따로) 등록표에 없고, 이 시험이 두 찾는 법을 붙든다."""
+
+    def spec_of(name: str, kind: str, apptest: dict[str, Any]) -> Any:
+        return fp_registry._block(
+            {
+                "id": f"available_equipment_status@Preference/{name}",
+                "kind": kind,
+                "tab": "Preference",
+                "apptest": apptest,
+            },
+            "available_equipment_status",
+        )
+
+    spec = spec_of("history.table", "table", {"source": "dataframe", "in_expander": "저장 이력"})
     box = ":material/history: 저장 이력 0건"
     editor = _frame_leaf(pd.DataFrame({"공정": ["P1"], "26.11": [0.0]}))
     assert (
@@ -1643,7 +1655,11 @@ def test_the_manual_downtime_history_is_found_in_its_expander(
     )
     assert len(taken) == 1 and list(taken[0].columns) == ["버전"]
 
-    caption = registry.block("available_equipment_status@Preference/downtime.caption")
+    caption = spec_of(
+        "downtime.caption",
+        "text",
+        {"source": "section", "index": 0, "count": 1, "part": "empty", "outside_expander": True},
+    )
     found = [
         _text_leaf("markdown", "#### 월별 비가동대수(입력)"),
         _text_leaf("caption", "공용 버전 없음"),

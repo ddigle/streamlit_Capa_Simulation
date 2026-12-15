@@ -5156,30 +5156,6 @@
      "today": "free"
     },
     {
-     "id": "available_equipment_status@Preference/downtime.caption",
-     "kind": "text",
-     "tab": "Preference",
-     "apptest": {
-      "source": "section",
-      "index": 0,
-      "count": 1,
-      "part": "empty",
-      "outside_expander": true
-     },
-     "producer": "profile_caption.profile_version_caption ← persistence.equipment_cache.load_manual_downtime — 펼침 밖 캡션만(outside_expander — 빈 이력 글은 이력 덩이 몫)",
-     "api": {
-      "view": "available-equipment",
-      "block": "available_equipment_status@Preference/downtime.caption",
-      "append": [
-       {
-        "block": "available_equipment_status@Preference/downtime.meta",
-        "at": "no_cells.text"
-       }
-      ]
-     },
-     "today": "free"
-    },
-    {
      "id": "available_equipment_status@Preference/downtime.table",
      "kind": "table",
      "tab": "Preference",
@@ -5203,40 +5179,6 @@
       "ordered": true,
       "key_columns": [
        "공정"
-      ],
-      "index": "hidden",
-      "display": true
-     }
-    },
-    {
-     "id": "available_equipment_status@Preference/history.table",
-     "kind": "table",
-     "tab": "Preference",
-     "apptest": {
-      "source": "dataframe",
-      "in_expander": "저장 이력"
-     },
-     "producer": "manual_downtime_tab._history_frame ← load_manual_downtime_saves — 「저장 이력 n건」 펼침 안 표(in_expander). 빈 이력은 두 쪽 모두 표 대신 글 「아직 저장한 적이 없습니다.」(React 는 화면 상수 — 지문 밖)라 덩이 없음(absent_when rows empty)",
-     "api": {
-      "view": "available-equipment",
-      "block": "available_equipment_status@Preference/history.table",
-      "absent_when": [
-       {
-        "block": "available_equipment_status@Preference/downtime.meta",
-        "at": "no_cells"
-       },
-       {
-        "block": "available_equipment_status@Preference/history.table",
-        "at": "rows",
-        "empty": true
-       }
-      ]
-     },
-     "today": "free",
-     "normalize": {
-      "ordered": true,
-      "key_columns": [
-       "버전"
       ],
       "index": "hidden",
       "display": true
@@ -5931,44 +5873,6 @@
       "block": "available_equipment_status/downtime.current_csv"
      },
      "today": "depends"
-    },
-    {
-     "id": "available_equipment_status@Preference/history.label",
-     "kind": "items",
-     "tab": "Preference",
-     "apptest": {
-      "source": "expanders",
-      "labels": true
-     },
-     "producer": "입력 비가동 「저장 이력 n건」 펼침 상자 이름표(manual_downtime_editor) ↔ React history.label",
-     "api": {
-      "view": "available-equipment",
-      "block": "available_equipment_status@Preference/history.label",
-      "absent_when": {
-       "block": "available_equipment_status@Preference/downtime.meta",
-       "at": "no_cells"
-      }
-     },
-     "today": "free"
-    },
-    {
-     "id": "available_equipment_status@Preference/downtime.help",
-     "kind": "text",
-     "tab": "Preference",
-     "apptest": {
-      "source": "help",
-      "of": "월별 비가동대수(입력)",
-      "area": "main"
-     },
-     "producer": "입력 비가동 구획 머리 풍선(manual_downtime_editor — 「지금 열: 생산월 …」 조회 열 줄) ↔ React downtime.meta help. 견주지 않는 칸: version(downtime.caption 「공용 버전 vN …」 이 견줌), processes · months(downtime.table 행 · 열이 견줌), save_help · revert_help(단추 풍선 고정 글 — 꼴), locked(잠긴 장면 — 합성 표본 첫 화면에 없음) · no_cells(넣을 칸이 없는 장면 — 서버 시험 test_web_availability_gap::test_no_cutoff_stops_with_one_grey_line)",
-     "api": {
-      "view": "available-equipment",
-      "block": "available_equipment_status@Preference/downtime.meta",
-      "pick": [
-       "help"
-      ]
-     },
-     "today": "free"
     },
     {
      "id": "available_equipment_status@Summary/gap.alerts",
@@ -8727,7 +8631,11 @@
   "home/bottleneck.months.fold": "접은 꼴 10줄 짝 월 그림(HOME 차트 개선 hc-bn-da — 지금 앱 짝 없음, 같은 그림 함수에 순위 ≤ 10 으로 거른 줄 + 같은 손질 · 받은 덩이와 같은 설정 · 누름 꼴). tests/test_web_home_touch_key_bn.py::test_the_folded_pair_keeps_the_top_rows_where_the_received_figure_has_them 가 본다",
   "available_equipment_status@Summary/need.lock": "가용설비 보기 「가용 대 필요」 의 잠김 표지(개편 views-17 — React 단독, 지금 앱 짝 없음). 잠김 까닭 · 풍선은 tests/test_web_equipment_need_view.py 가 본다",
   "available_equipment_status@Summary/need.figure": "가용설비 보기 「가용 대 필요」 그림(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). 계단 · 부족 세모는 tests/test_web_equipment_need_view.py 가 본다",
-  "available_equipment_status@Summary/need.short": "가용설비 보기 「가용 대 필요」 부족 달 목록(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). tests/test_web_equipment_need_view.py 가 본다"
+  "available_equipment_status@Summary/need.short": "가용설비 보기 「가용 대 필요」 부족 달 목록(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). tests/test_web_equipment_need_view.py 가 본다",
+  "available_equipment_status@Preference/downtime.caption": "입력 비가동 버전 줄 — 새 앱은 고른 설비 시나리오에서 값을 바꾼 리비전(「「셋업 가속안」 r4 · 저장자 · 시각」)이고 지금 앱은 공용 버전(공식 값)이라 짝이 없다(설비 0039 — 시나리오마다 따로). 값은 downtime.table 이 공식끼리 견주고, 글은 tests/test_web_manual_downtime.py 가 본다",
+  "available_equipment_status@Preference/history.table": "입력 비가동 저장 이력 — 새 앱은 고른 설비 시나리오에서 값을 바꾼 리비전들 · 이관 줄 · 이관 앞의 공용 저장이고 지금 앱은 공식 값이 바뀐 이력이라 짝이 없다(설비 0039). tests/test_web_manual_downtime.py 가 본다",
+  "available_equipment_status@Preference/history.label": "입력 비가동 「저장 이력 n건」 — 고른 설비 시나리오의 이력 줄 수(history.table 과 같은 까닭). tests/test_web_manual_downtime.py 가 본다",
+  "available_equipment_status@Preference/downtime.meta": "입력 비가동 화면 상태 — 보는 값 표지 · 공식인가 · 머리 풍선(값이 설비 시나리오마다 따로라는 말이 지금 앱 풍선과 다름) · 저장 단추 풍선 · 잠금 까닭 · 넣을 칸 없음. 행 공정 · 열 달은 downtime.table 이 견주고, 잠금 · 역할 · 저장은 tests/test_web_manual_downtime.py 가 본다"
  },
  "covered": {
   "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(필터 · 기간 · 기간 범위 끝). 지금 앱 공정 고르기는 조회 조건 패널 공용 공정 칸(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다(새 서버 @Summary/process 줄). 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
@@ -8835,7 +8743,6 @@
     "available_equipment_status@Summary/weekly.trend",
     "available_equipment_status@Summary/process.table",
     "available_equipment_status@Preference/downtime.table",
-    "available_equipment_status@Preference/history.table",
     "available_equipment_status@Summary/weekly.figure",
     "available_equipment_status@Summary/unit.heading",
     "available_equipment_status@Summary/unit.value",
@@ -8854,7 +8761,6 @@
     "available_equipment_status@Summary/inactive.month.table",
     "available_equipment_status/history.revisions",
     "available_equipment_status/history.commons",
-    "available_equipment_status@Preference/history.label",
     "available_equipment_status@Summary/gap.figure",
     "available_equipment_status@Summary/gap.sheet.labels",
     "available_equipment_status@Summary/gap.sheet.months",

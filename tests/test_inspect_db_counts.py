@@ -18,7 +18,9 @@ import duckdb
 import pandas as pd
 import pytest
 from before_custom_copy import database_before_custom, database_marked_after_custom
-from test_equipment_migration_0027_scenarios import _database_before
+from test_equipment_migration_0027_scenarios import _database_before, build_legacy_database
+from test_equipment_migration_0029_floor_state import _apply_through
+from test_equipment_migration_0039_schedule_manual_downtime import put_shared
 
 from capa_simulation.application_bootstrap import ensure_initial_scenario
 from capa_simulation.components import plan_grid
@@ -79,6 +81,7 @@ COUNT_LINE = re.compile(
             ("layout_stack", _listed(3)),
             ("progress_log", _listed(2)),
             ("progress_snapshot", _listed(3)),
+            ("schedule_manual", _listed(3)),
         )
     )
     + "$"
@@ -124,7 +127,7 @@ def test_the_five_lines_are_counts_only(databases: tuple[Path, Path], tmp_path: 
     assert counts.startswith(f"migration {sim_version} equipment_migration {eq_version} ")
     assert COUNT_LINE.match(counts), counts
     assert " ref_copies 0 " in counts
-    assert counts.endswith(" progress_log [0, 0] progress_snapshot [0, 0, 0]"), counts
+    assert counts.endswith(" progress_snapshot [0, 0, 0] schedule_manual [0, 0, 0]"), counts
     assert bundles == (
         "groups 0 = two 0 + three 0 + four 0 + more 0; boxed 0 = all 0 + some 0 + none 0; "
         "untiled 0; more sizes -; more split -"
@@ -202,10 +205,10 @@ def _counts_only(simulation: Path, equipment: Path, tmp_path: Path) -> str:
     return lines[0]
 
 
-def test_the_count_line_ends_with_the_progress_snapshot_rows(
+def test_the_count_line_counts_the_progress_snapshot_rows(
     databases: tuple[Path, Path], tmp_path: Path
 ) -> None:
-    """설비 `0037` 넣기 스냅숏 — 첫 줄 끝 칸 `progress_snapshot [머리, 공정, 호기]` 가 세 표의
+    """설비 `0037` 넣기 스냅숏 — 첫 줄 칸 `progress_snapshot [머리, 공정, 호기]` 가 세 표의
     행 수를 그 차례로 찍는다(수가 모두 달라 차례가 바뀌면 깨진다). 공정 · 호기 이름은 찍지
     않는다."""
     simulation, source = databases
@@ -240,14 +243,14 @@ def test_the_count_line_ends_with_the_progress_snapshot_rows(
     eq_version = max(migration.version for migration in load_equipment_migrations())
     assert eq_version >= SNAPSHOT_MIGRATION
     assert f" equipment_migration {eq_version} " in counts
-    assert counts.endswith(" progress_log [0, 0] progress_snapshot [1, 2, 3]"), counts
+    assert " progress_log [0, 0] progress_snapshot [1, 2, 3] " in counts
     assert SENTINEL not in counts
 
 
 def test_an_equipment_copy_before_the_snapshot_tables_counts_none(
     databases: tuple[Path, Path], tmp_path: Path
 ) -> None:
-    """설비 `0037` 을 건 적 없는 사본(앞 판 코드가 연 설비 36) — 세 표가 없어 끝 칸이
+    """설비 `0037` 을 건 적 없는 사본(앞 판 코드가 연 설비 36) — 세 표가 없어 그 칸이
     `[None, None, None]` 이고 첫 줄 꼴은 그대로다. 앞 칸 `progress_log` 은 그대로 센다."""
     simulation, _ = databases
     equipment = tmp_path / "equipment_availability.duckdb"
@@ -256,7 +259,33 @@ def test_an_equipment_copy_before_the_snapshot_tables_counts_none(
     counts = _counts_only(simulation, equipment, tmp_path)
 
     assert f" equipment_migration {SNAPSHOT_MIGRATION - 1} " in counts
-    assert counts.endswith(" progress_log [0, 0] progress_snapshot [None, None, None]"), counts
+    assert " progress_log [0, 0] progress_snapshot [None, None, None] " in counts
+    assert counts.endswith(" schedule_manual [None, None, None]"), counts
+
+
+def test_the_count_line_ends_with_the_migrated_manual_downtime(
+    databases: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """설비 `0039` — 끝 칸 `schedule_manual [칸, 이관한 리비전, 어긋난 리비전]`. 이관 뒤 칸 수는
+    리비전 수 × 공용 칸 수이고, 칸이 빠진 리비전은 지문이 어긋나 셋째 수가 는다. 공정 이름은 찍지
+    않는다."""
+    simulation, _ = databases
+    equipment = tmp_path / "equipment_availability.duckdb"
+    build_legacy_database(equipment)
+    _apply_through(equipment, 37)
+    put_shared(equipment, ((SENTINEL, 202608, 1.5), (SENTINEL, 202609, 2.0)))
+    DuckDBEquipmentRepository(equipment).initialize()
+    assert _counts_only(simulation, equipment, tmp_path).endswith(" schedule_manual [6, 3, 0]")
+
+    with duckdb.connect(str(equipment)) as connection:
+        connection.execute(
+            "DELETE FROM equipment_ops.equipment_schedule_manual_downtime "
+            "WHERE schedule_revision_id = 'legacy-r2' AND production_month = 202609"
+        )
+
+    counts = _counts_only(simulation, equipment, tmp_path)
+    assert counts.endswith(" schedule_manual [5, 3, 1]"), counts
+    assert SENTINEL not in counts
 
 
 def _bundle_database(path: Path) -> Path:

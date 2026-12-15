@@ -351,3 +351,30 @@ def test_the_history_lists_the_revisions_that_changed_the_value(world: Any) -> N
     assert _history(app, eq) == [["r1", "홍길동", "「운영 일정」 r2에서 복제", "1", "1", "2"]]
     label = _blocks(app)[f"{P}/history.label"]["items"][0]
     assert label == "저장 이력 3건"
+
+
+# ── 시나리오 관리 ────────────────────────────────────────────────────────────────────
+
+
+def test_the_scenario_tools_say_how_many_cells_a_restore_or_a_release_changes(world: Any) -> None:
+    """되돌리기 · 공식 지정이 바꾸는 입력 비가동 칸 수가 확인 값 줄에 서고, 리비전 목록은 출처를
+    「입력 비가동」 으로 적는다."""
+    app, repository, _clock = world
+    scenario_id, _eq = _assumption(repository)
+    _elsewhere(repository, scenario_id, 4.0)
+    newest, _number = _latest(repository, scenario_id)
+    first = repository.list_schedule_revisions(scenario_id)[-1].schedule_revision_id
+
+    def tools(revision: str) -> dict[str, Any]:
+        path = f"/equipment-scenarios/tools?scenario={scenario_id}&revision={revision}"
+        return _ok(app, "GET", path)
+
+    assert "입력 비가동 1칸 바뀜" in tools(first)["revision"]["restore"]["value_line"]
+    lines = [line["text"] for line in tools(newest)["revision"]["publish"]["lines"]]
+    assert "입력 비가동 1칸이 지금 공식과 다름" in lines
+    unchanged = tools(first)["revision"]["publish"]["lines"]
+    assert not any("입력 비가동" in line["text"] for line in unchanged)
+    view_data = _ok(app, "GET", f"/views/scenario-management/equipment?scenario={scenario_id}")
+    rows = view_data["blocks"]["scenario_management@설비 시나리오/revisions"]["rows"]
+    assert "입력 비가동" in {cell["text"] for cell in rows[0]}
+    assert "입력 비가동 1" in view_data["count_line"]
