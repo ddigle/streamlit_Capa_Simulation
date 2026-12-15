@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 그림 내리기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 문 · 반입구 틀 · 강조 색 · DPR 낮춤(WebGL 없이).
+// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 그림 내리기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 설비 빗금과 흐림 · 강조 색 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
@@ -21,6 +21,8 @@ import {
   STATUS_RING_W_M,
   TOP_RING_SHARE,
   TOP_RING_W_M,
+  UNIT_HATCH_LIFT_M,
+  UNIT_HATCH_M,
   WALK_FOV_DEG,
   WALK_HFOV_MAX_DEG,
   WALL_THICK_M,
@@ -28,7 +30,11 @@ import {
 import {
   DECAL_LAYER,
   GHOST_OPACITY,
+  JUDGED_HATCH_INK,
+  UNIT_HATCH_OPACITY,
   atlasCell,
+  dimHex,
+  dimShare,
   edgeColor,
   fitFontPx,
   gridTilePx,
@@ -46,6 +52,7 @@ import {
 import {
   DprGovernor,
   GHOST_ORDER,
+  HATCH_ORDER,
   IdleFrameWatch,
   OrbitView,
   blendOrbit,
@@ -55,6 +62,7 @@ import {
   decalPoint,
   easeOutQuad,
   framePoint,
+  hatchFaces,
   initialOrbit,
   lightRows,
   litHex,
@@ -76,12 +84,13 @@ import {
   topOrder,
   topStrips,
   triggerReach,
+  unitHatches,
   unitSlots,
   walkFov,
 } from './renderer.ts'
 import { DEMO_FLOORS } from './fixtures.ts'
 import { buildScene } from './scene.ts'
-import type { Opening, Portal, Rect } from './types.ts'
+import type { Opening, Portal, Rect, UnitBox } from './types.ts'
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
 
@@ -941,12 +950,94 @@ describe('DPR 낮추기', () => {
   })
 })
 
-describe('설비 면의 강조', () => {
+describe('설비 면의 빗금 · 흐림 · 강조', () => {
+  const live = (hatch: boolean): NonNullable<UnitBox['live']> => ({ code: 'unknown', name: '상태 모름', text: '?', ...(hatch ? { hatch } : {}), lines: [], mark: '가상 데이터' })
+  const rect: Rect = { x: 3, y: 4, w: 6, h: 4 }
+
   it('강조는 제 색을 조금 밝힌 색이고 강조색이 섞이지 않는다', () => {
     for (const theme of ['light', 'dark'] as const) {
       const fill = TOKENS.palettes[theme].SPACE_SHORT_FILLS.s
       expect(litHex(fill)).toBe(shadeHex(fill, 0.14))
       expect(luminance(litHex(fill))).toBeGreaterThan(luminance(fill))
+    }
+  })
+
+  it('정지 중은 `/` 한 벌, 판정 빗금은 `\\` 한 벌, 둘 다면 판정 위에 정지, 없으면 하나도 없다', () => {
+    const t = TOKENS.palettes.light
+    const unit = { fill: t.SPACE_UNIT_DEFAULT_FILL, ink: t.SPACE_UNIT_DEFAULT_INK }
+    const slants = (marks: UnitBox['marks'], of: UnitBox['live']) => unitHatches({ ...unit, marks, live: of }, true, t.SPACE_HATCH).map((item) => item.slant)
+    expect(slants([], null)).toEqual([])
+    expect(slants(['delay', 'storage', 'offline', 'flag'], live(false))).toEqual([])
+    expect(slants(['stopped'], null)).toEqual(['/'])
+    expect(slants([], live(true))).toEqual(['\\'])
+    expect(slants(['stopped'], live(true))).toEqual(['\\', '/'])
+  })
+
+  it('새 기준에서는 정지 빗금이 그 상자 글자색이고, 공정구분에서는 도면의 정지 빗금 색이다', () => {
+    const t = TOKENS.palettes.dark
+    const unit = { fill: t.SPACE_SHORT_FILLS.m, ink: t.SPACE_SHORT_INKS.m, marks: ['stopped'] as const, live: null }
+    expect(unitHatches(unit, true, scenePalette('dark').hatch)).toEqual([{ slant: '/', color: unit.ink }])
+    expect(unitHatches(unit, false, scenePalette('dark').hatch)).toEqual([{ slant: '/', color: t.SPACE_HATCH }])
+  })
+
+  it('판정 빗금은 재료 불투명도를 곱하면 글자색이 정한 몫만큼 얹힌 색이다', () => {
+    const t = TOKENS.palettes.light
+    const unit = { fill: t.SURFACE, ink: t.SPACE_SHORT_IMMINENT, marks: [], live: live(true) }
+    const [hatch] = unitHatches(unit, true, t.SPACE_HATCH)
+    const alike = (a: string, b: string) => {
+      const of = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16))
+      of(a).forEach((value, i) => expect(Math.abs(value - (of(b)[i] ?? 0))).toBeLessThanOrEqual(1))
+    }
+    alike(mixHex(unit.fill, hatch?.color ?? '', UNIT_HATCH_OPACITY), mixHex(unit.fill, unit.ink, JUDGED_HATCH_INK))
+  })
+
+  it('정지 빗금과 판정 빗금은 옆면 · 윗면 모두 기울기가 반대다', () => {
+    // 무늬는 u · v 가 함께 커지는 쪽으로 기운다 — 면마다 화면 오른쪽 · 위로 갈 때 u · v 가 커지는지 본다.
+    const slope = (slant: '/' | '\\') =>
+      hatchFaces(rect, 2.4, null, slant).map((face) => {
+        const up = face.normal[1] > 0.5
+        // 옆면의 오른쪽 = 위 × 법선, 윗면은 도면 오른쪽(x) · 위쪽(−y).
+        const right = up ? [1, 0, 0] : [face.normal[2], 0, -face.normal[0]]
+        const top = up ? [0, 0, -1] : [0, 1, 0]
+        const dot = (p: readonly number[], q: readonly number[]) => (p[0] ?? 0) * (q[0] ?? 0) + (p[1] ?? 0) * (q[1] ?? 0) + (p[2] ?? 0) * (q[2] ?? 0)
+        const spread = (along: readonly number[], at: 0 | 1) => {
+          const order = [...face.points.keys()].sort((a, b) => dot(face.points[a] ?? [], along) - dot(face.points[b] ?? [], along))
+          return Math.sign((face.uvs[order.at(-1) ?? 0]?.[at] ?? 0) - (face.uvs[order[0] ?? 0]?.[at] ?? 0))
+        }
+        return spread(right, 0) * spread(top, 1)
+      })
+    expect(slope('/')).toEqual([1, 1, 1, 1, 1])
+    expect(slope('\\')).toEqual([-1, -1, -1, -1, -1])
+  })
+
+  it('빗금 면은 상자 밖으로 조금 뜬 옆면 넷과 윗면 하나이고, 윗면 빗금이 반출/이설 예정의 노랑 테와 겹치지 않는다', () => {
+    const plain = hatchFaces(rect, 2.4, null, '/')
+    expect(plain).toHaveLength(5)
+    const xs = plain.slice(0, 4).flatMap((face) => face.points.map((p) => p[0]))
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([rect.x - UNIT_HATCH_LIFT_M, rect.x + rect.w + UNIT_HATCH_LIFT_M])
+    const top = (ring: 'exit' | null) => hatchFaces(rect, 2.4, ring, '/').at(-1)?.points ?? []
+    expect(Math.min(...top(null).map((p) => p[0]))).toBe(rect.x)
+    const inner = top('exit')
+    const [x0, x1, z0, z1] = [Math.min(...inner.map((p) => p[0])), Math.max(...inner.map((p) => p[0])), Math.min(...inner.map((p) => p[2])), Math.max(...inner.map((p) => p[2]))]
+    for (const strip of topStrips(rect, 'exit')) {
+      const r = strip.rect
+      const overlap = Math.min(x1, r.x + r.w) - Math.max(x0, r.x) > 1e-9 && Math.min(z1, r.y + r.h) - Math.max(z0, r.y) > 1e-9
+      expect(overlap).toBe(false)
+    }
+    // 무늬 한 칸은 m 로 정해진다 — 긴 상자도 줄 사이가 같다.
+    expect(Math.abs(plain[0]?.uvs[1]?.[0] ?? 0)).toBeCloseTo((rect.h + UNIT_HATCH_LIFT_M * 2) / UNIT_HATCH_M, 6)
+    expect(HATCH_ORDER).toBeLessThan(GHOST_ORDER)
+  })
+
+  it('흐린 설비는 도면의 흐림 불투명도만큼 제 색이 남은 불투명한 색이다', () => {
+    expect(dimShare('light')).toBe(Number(TOKENS.palettes.light.SPACE_SHORT_DIM_OPACITY))
+    expect(dimShare('dark')).toBe(Number(TOKENS.palettes.dark.SPACE_SHORT_DIM_OPACITY))
+    for (const theme of ['light', 'dark'] as const) {
+      const floor = scenePalette(theme).floor
+      const fill = TOKENS.palettes[theme].SPACE_SHORT_FILLS.s
+      expect(dimHex(fill, floor, 1)).toBe(fill)
+      expect(dimHex(fill, floor, 0)).toBe(floor)
+      expect(dimHex(fill, floor, dimShare(theme))).toBe(mixHex(floor, fill, dimShare(theme)))
     }
   })
 })

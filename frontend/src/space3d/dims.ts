@@ -113,6 +113,10 @@ export const PASSAGE_M = 2.5
 export const SLAT_M = 0.3
 /** 바닥 빗금 무늬 한 칸. */
 export const HATCH_M = 1.2
+/** 설비 빗금 무늬 한 칸 — 줄 사이는 이 반이다. 층 전체를 담은 첫 화면에서도 줄이 뭉개지지 않게 바닥보다 성기다. */
+export const UNIT_HATCH_M = 1.8
+/** 설비 빗금을 상자 면에서 띄우는 길이 — 모서리 선 · 이름판보다 안쪽이다. */
+export const UNIT_HATCH_LIFT_M = 0.004
 /** 시선 강조 고리가 설비 상자에서 떨어진 틈. */
 export const RING_GAP_M = 0.3
 /** 시선 강조 고리 띠 폭. */

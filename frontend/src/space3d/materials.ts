@@ -52,6 +52,8 @@ export type ScenePalette = {
   ringPre: string
   ringExit: string
   ringExitOutline: string
+  /** 정지 중 빗금 — 도면과 같은 토큰(설비 상태 · 효율 차이에서는 이 색 대신 그 상자 글자색이다). */
+  hatch: string
   /** 칠한 꼬리표 · 안내판 위 글자 — 밝은 바탕에 짙은 글, 어두운 바탕에 흰 글. */
   tagInkDark: string
   tagInkLight: string
@@ -69,6 +71,11 @@ export type PatternPalette = {
 
 /** 반입 전 설비의 반투명 몸통 불투명도(임의 값). */
 export const GHOST_OPACITY = 0.35
+/** 설비 빗금의 불투명도 — 정지 빗금은 도면 빗금과 같고, 판정 빗금은 글자색의 JUDGED_HATCH_INK 만큼이 되게 꼭짓점 색을 미리 섞는다. */
+export const UNIT_HATCH_OPACITY = 0.75
+export const JUDGED_HATCH_INK = 0.55
+/** 흐린 설비의 이름판 바탕을 바닥색 쪽으로 섞는 몫 — 글자는 그대로 둔다. */
+export const FADED_PLATE = 0.6
 
 /** 테마의 3D 색 — 부를 때마다 토큰을 읽는다. */
 export function scenePalette(theme: ViewerTheme): ScenePalette {
@@ -108,6 +115,7 @@ export function scenePalette(theme: ViewerTheme): ScenePalette {
     ringPre: t.SPACE_RING_PRE_ARRIVAL,
     ringExit: t.SPACE_RING_EXIT,
     ringExitOutline: t.SPACE_RING_EXIT_OUTLINE,
+    hatch: t.SPACE_HATCH,
     // 꼬리표 글 두 벌은 테마를 타지 않는다 — 짙은 글은 어두운 테마, 흰 글은 밝은 테마의 「강조색 위 글자」다.
     tagInkDark: TOKENS.palettes.dark.ACCENT_TEXT,
     tagInkLight: TOKENS.palettes.light.ACCENT_TEXT,
@@ -169,6 +177,16 @@ export function mixHex(a: string, b: string, t: number): string {
   const [r2, g2, b2] = channels(b)
   const k = Math.max(0, Math.min(1, t))
   return toHex(r1 + (r2 - r1) * k, g1 + (g2 - g1) * k, b1 + (b2 - b1) * k)
+}
+
+/** 흐린 설비에 남는 제 색의 몫(0 ~ 1) — 도면의 흐림 불투명도와 같은 토큰. */
+export function dimShare(theme: ViewerTheme): number {
+  return Number(TOKENS.palettes[theme].SPACE_SHORT_DIM_OPACITY)
+}
+
+/** 흐린 설비의 색 — 바닥색과 섞은 불투명한 색이다(반투명으로 두면 뒤 상자가 비쳐 겹친다). */
+export function dimHex(hex: string, floor: string, share: number): string {
+  return mixHex(floor, hex, share)
 }
 
 /** 상대 밝기(WCAG, 0 검정 ~ 1 흰색). */
@@ -439,24 +457,26 @@ function paintDoor(ctx: CanvasRenderingContext2D, size: number, palette: ScenePa
   ctx.fillRect(half + 10, size * 0.52, 8, size * 0.14)
 }
 
-/** 빗금 한 칸 — 45° 줄(이어 붙이면 끊기지 않는다). stripe 는 줄 색, 바탕은 비움. */
-function paintStripes(ctx: CanvasRenderingContext2D, size: number, stripe: string, second: string | null): void {
+/** 빗금 한 칸 — `/` 로 기운 45° 줄(이어 붙이면 끊기지 않는다). stripe 는 줄 색, share 는 줄 굵기 ÷ 줄 사이, 바탕은 비움(ground 가 있으면 그 색). */
+function paintStripes(ctx: CanvasRenderingContext2D, size: number, stripe: string, share = 0.38, ground: string | null = null): void {
   ctx.clearRect(0, 0, size, size)
-  const period = size / 2
-  ctx.lineWidth = period * 0.38
-  ctx.lineCap = 'butt'
-  const draw = (color: string, shift: number) => {
-    ctx.strokeStyle = color
-    for (let k = -2; k <= 4; k += 1) {
-      const o = k * period + shift
-      ctx.beginPath()
-      ctx.moveTo(o - size, size)
-      ctx.lineTo(o, 0)
-      ctx.stroke()
-    }
+  if (ground) {
+    ctx.fillStyle = ground
+    ctx.fillRect(0, 0, size, size)
   }
-  draw(stripe, 0)
-  if (second) draw(second, period / 2)
+  const period = size / 2
+  ctx.lineWidth = period * share
+  ctx.lineCap = 'butt'
+  ctx.strokeStyle = stripe
+  // 줄 끝을 칸 밖까지 뻗는다 — 칸 변에서 끝나면 굵은 줄의 잘린 끝이 이음매마다 톱니로 남는다.
+  const over = size / 2
+  for (let k = -2; k <= 4; k += 1) {
+    const o = k * period
+    ctx.beginPath()
+    ctx.moveTo(o - size - over, size + over)
+    ctx.lineTo(o + over, -over)
+    ctx.stroke()
+  }
 }
 
 /** 통로 빛 결 마디(토큰 SPACE3D_PORTAL_GLOW_STOPS 의 아래 · 가운데 · 위)가 서는 자리 — 0 바닥, 1 구멍 위. */
@@ -472,7 +492,8 @@ function paintGlow(ctx: CanvasRenderingContext2D, w: number, h: number, stops: r
 
 /** 글자판 한 칸의 꼴 — plate 설비 이름판, floor 바닥 글, tag 영역 이름 꼬리표. */
 export type LabelStyle = 'plate' | 'floor' | 'tag'
-export type LabelEntry = { text: string; style: LabelStyle; color: string }
+/** faded 는 흐린 설비의 이름판(바탕만 바닥색 쪽으로). */
+export type LabelEntry = { text: string; style: LabelStyle; color: string; faded?: boolean }
 
 export type LabelAtlas = { plan: AtlasPlan; pages: THREE.CanvasTexture[]; cells: AtlasCell[] }
 
@@ -508,7 +529,7 @@ function paintLabel(ctx: CanvasRenderingContext2D, cell: AtlasCell, plan: AtlasP
   const inset = Math.max(2, cellH * 0.06)
   if (entry.style === 'plate') {
     roundRect(ctx, px + inset, py + inset, cellW - inset * 2, cellH - inset * 2, cellH * 0.16)
-    ctx.fillStyle = palette.plateBg
+    ctx.fillStyle = entry.faded ? mixHex(palette.plateBg, palette.floor, FADED_PLATE) : palette.plateBg
     ctx.fill()
     ctx.lineWidth = Math.max(1, cellH * 0.04)
     ctx.strokeStyle = parseHex(entry.color, palette.plateInk)
@@ -603,6 +624,8 @@ export type MaterialKit = {
   column: THREE.MeshStandardMaterial
   unitBody: THREE.MeshStandardMaterial
   unitGhost: THREE.MeshStandardMaterial
+  /** 설비 빗금 한 묶음 — 색은 꼭짓점. */
+  unitHatch: THREE.MeshBasicMaterial
   plinth: THREE.MeshStandardMaterial
   pole: THREE.MeshStandardMaterial
   lampOff: THREE.MeshStandardMaterial
@@ -624,6 +647,8 @@ export type MaterialKit = {
   topRing: THREE.MeshBasicMaterial
   ring: THREE.MeshBasicMaterial
   palette: ScenePalette
+  /** 흐린 설비에 남는 제 색의 몫(테마를 따른다). */
+  dimShare: number
   applyTheme(theme: ViewerTheme): void
   dispose(): void
 }
@@ -658,12 +683,18 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
   const doorTex = texture(doorCanvas.canvas, false, anisotropy)
 
   const hatchCanvas = canvas2d(64, 64)
-  paintStripes(hatchCanvas.ctx, 64, palette.tintMask, null)
+  paintStripes(hatchCanvas.ctx, 64, palette.tintMask)
   const hatchTex = texture(hatchCanvas.canvas, true, anisotropy)
 
   const keepCanvas = canvas2d(64, 64)
-  paintStripes(keepCanvas.ctx, 64, palette.keepOutStripe, null)
+  paintStripes(keepCanvas.ctx, 64, palette.keepOutStripe)
   const keepTex = texture(keepCanvas.canvas, true, anisotropy)
+
+  // 설비 빗금 — 줄만 남기는 가림 그림(밝은 데가 줄)이라 색은 꼭짓점이 정하고, 멀리서 줄여 그려도 줄 가장자리가 검게 물들지 않는다.
+  const unitHatchCanvas = canvas2d(64, 64)
+  paintStripes(unitHatchCanvas.ctx, 64, palette.tintMask, 0.25, palette.shade)
+  const unitHatchTex = texture(unitHatchCanvas.canvas, true, anisotropy)
+  unitHatchTex.colorSpace = THREE.NoColorSpace
 
   const glowCanvas = canvas2d(4, 128)
   paintGlow(glowCanvas.ctx, 4, 128, pattern.glowStops)
@@ -672,6 +703,7 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
   const color = (hex: string) => new THREE.Color(hex)
   const kit: MaterialKit = {
     palette,
+    dimShare: dimShare(theme),
     floor: new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.62, metalness: 0 }),
     wall: new THREE.MeshStandardMaterial({ map: wallTex, color: color(palette.wall), roughness: 0.85, metalness: 0 }),
     skirting: new THREE.MeshStandardMaterial({ color: color(palette.skirting), roughness: 0.6, metalness: 0.1 }),
@@ -696,6 +728,14 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
       transparent: true,
       opacity: GHOST_OPACITY,
       depthWrite: false,
+    }),
+    unitHatch: new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      alphaMap: unitHatchTex,
+      transparent: true,
+      opacity: UNIT_HATCH_OPACITY,
+      depthWrite: false,
+      toneMapped: false,
     }),
     plinth: new THREE.MeshStandardMaterial({ color: color(palette.plinth), roughness: 0.7, metalness: 0.2 }),
     pole: new THREE.MeshStandardMaterial({ color: color(palette.pole), roughness: 0.4, metalness: 0.6 }),
@@ -729,6 +769,7 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
     applyTheme(next: ViewerTheme) {
       palette = scenePalette(next)
       kit.palette = palette
+      kit.dimShare = dimShare(next)
       paintFloor(floorCanvas.ctx, floorSize, palette)
       floorTex.needsUpdate = true
       kit.wall.color.set(palette.wall)
@@ -748,7 +789,7 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
       kit.ring.color.set(palette.accent)
     },
     dispose() {
-      for (const tex of [floorTex, wallTex, ceilTex, concreteTex, shutterTex, doorTex, hatchTex, keepTex, glowTex]) tex.dispose()
+      for (const tex of [floorTex, wallTex, ceilTex, concreteTex, shutterTex, doorTex, hatchTex, keepTex, unitHatchTex, glowTex]) tex.dispose()
       for (const value of Object.values(kit)) {
         if (value instanceof THREE.Material) value.dispose()
       }

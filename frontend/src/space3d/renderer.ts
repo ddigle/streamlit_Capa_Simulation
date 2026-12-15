@@ -1,6 +1,6 @@
 // Purpose: 3D 보기 그리는 쪽 — 장면 모형(FloorScene)을 three 로 세워 걷기 · 둘러보기 카메라로 그리고, 시선 강조 · 화면 자리 · 누름 고르기 · 풀기를 맡는다(createViewer).
 // 꼴은 반도체 클린룸 라인 디지털 트윈을 본보기로 한다 — 격자 무늬 에폭시 바닥, 판넬 벽과 걸레받이, FFU 천장과 조명 띠, 콘크리트 기둥,
-// 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자(설비 테 — 반입 전 반투명 · 점선, 반출/이설 예정 바닥 두 겹 테와 둘러보기의 윗면 두 겹 테), 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
+// 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자(설비 테 — 반입 전 반투명 · 점선, 반출/이설 예정 바닥 두 겹 테와 둘러보기의 윗면 두 겹 테 · 정지 중과 판정의 두 빗금 · 바닥색으로 섞은 흐림), 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
 // 베이 · 도형 · 글자). 둘러보기는 천장을 걷고 벽을 낮춘 돌하우스다. 정적인 것은 재료마다 한 기하로 묶고(묶음 짓개 Batch — 합친 기하와
 // 같다) 설비는 InstancedMesh 라 그리기 부름 수가 설비 수를 따라 늘지 않는다. 좌표 · 방향 규약은 types.ts · motion.ts 와 같다
 // (X = 도면 x, Z = 도면 y, Y 위, 눈길 = lookDirection). 둘러보기가 보는 곳은 층 가운데에서 바닥 사각 안 어디로든 옮길 수 있다(밀기 ·
@@ -45,16 +45,22 @@ import {
   STATUS_RING_W_M,
   TOP_RING_SHARE,
   TOP_RING_W_M,
+  UNIT_HATCH_LIFT_M,
+  UNIT_HATCH_M,
   WALK_FOV_DEG,
   WALK_HFOV_MAX_DEG,
   WALL_THICK_M,
 } from './dims.ts'
 import {
   DECAL_LAYER,
+  JUDGED_HATCH_INK,
+  UNIT_HATCH_OPACITY,
   buildLabelAtlas,
   createMaterialKit,
+  dimHex,
   edgeColor,
   makeSignTexture,
+  mixHex,
   parseHex,
   shadeHex,
   type LabelAtlas,
@@ -90,12 +96,16 @@ import { unitName } from './unitFind.ts'
 export const SLOW_FRAME_MS = 34
 export const SLOW_FRAME_STREAK = 30
 export const FRAME_GAP_MS = 500
+/** 설비 빗금의 그리는 차례 — 상자 · 이름판 · 윗면 테 뒤(깊이로 이름판 밑에 든다), 바닥 칠 사이. */
+export const HATCH_ORDER = 1
 /** 반입 전 반투명 상자의 그리는 차례 — 바닥 칠 · 테 · 시선 고리(DECAL_LAYER) 뒤, 천장 조명 번짐(9) · 통로 빛 판(10) 앞. */
 export const GHOST_ORDER = 8.5
 
 // ── 순수 도우미 ─────────────────────────────────────────────────────────────
 
 export type V3 = { x: number; y: number; z: number }
+type Tuple3 = [number, number, number]
+type UV = [number, number]
 
 /** 걷기 카메라 — 눈 (x, EYE_M, y) 에서 lookDirection 쪽을 본다(화면 오른쪽 = (−sin yaw, 0, cos yaw)). */
 export function placeWalkCamera(camera: THREE.PerspectiveCamera, pose: Pose): void {
@@ -467,16 +477,77 @@ function exitRing(rect: Rect, near: number, far: number, line: number): StatusSt
   return bands.flatMap(([tone, from, to]) => aroundRect(rect, from, to).map((strip) => ({ rect: strip, tone })))
 }
 
+/** 윗면 안쪽 테가 차지하는 띠 — 가장자리에서 떼는 틈과 폭(짧은 변이 작은 상자는 함께 줄인다). */
+function topRingBand(rect: Rect): { gap: number; width: number } {
+  const short = Math.min(rect.w, rect.h)
+  return { gap: Math.min(STATUS_RING_GAP_M, short * 0.05), width: Math.min(TOP_RING_W_M, short * TOP_RING_SHARE) }
+}
+
 /**
  * 반출/이설 예정 상자의 윗면 조각 — 윗면 안쪽 둘레에 바닥 테와 같은 두 겹 테(위에서 볼 때 바닥 테는 가늘고 앞줄 상자에 가린다). 모서리 선 · 강조색 선이
  * 남게 가장자리에서 조금 떼고, 짧은 변이 작은 상자는 폭 · 틈을 함께 줄인다. 다른 설비는 없다(반입 전은 상자 자체가 다르다).
  */
 export function topStrips(rect: Rect, ring: UnitRing | null): StatusStrip[] {
   if (ring !== 'exit') return []
-  const short = Math.min(rect.w, rect.h)
-  const gap = Math.min(STATUS_RING_GAP_M, short * 0.05)
-  const width = Math.min(TOP_RING_W_M, short * TOP_RING_SHARE)
+  const { gap, width } = topRingBand(rect)
   return exitRing(rect, -gap - width, -gap, width / 6)
+}
+
+/** 빗금 줄이 기운 쪽 — `/` 정지 중, `\\` 판정(모름 · 이상). 옆면은 바깥에서 본 쪽, 윗면은 도면처럼 남쪽에서 내려다본 쪽이다. */
+export type HatchSlant = '/' | '\\'
+export type UnitHatch = { slant: HatchSlant; color: string }
+
+/**
+ * 설비 하나의 빗금 — 판정 빗금 위에 정지 빗금(둘 다면 그물). 정지 빗금은 도면과 같은 색이고, 설비 상태 · 효율 차이를 켠 장면(liveScene)에서는
+ * 그 상자 글자색이다(면마다 밝기가 달라 한 색이 묻힌다). 판정 빗금은 면 위에 글자색이 JUDGED_HATCH_INK 만큼 얹힌 색이 되게 재료 불투명도를 되나눈다.
+ */
+export function unitHatches(unit: Pick<UnitBox, 'fill' | 'ink' | 'marks' | 'live'>, liveScene: boolean, stopped: string): UnitHatch[] {
+  const out: UnitHatch[] = []
+  if (unit.live?.hatch) out.push({ slant: '\\', color: mixHex(unit.fill, unit.ink, JUDGED_HATCH_INK / UNIT_HATCH_OPACITY) })
+  if (unit.marks.includes('stopped')) out.push({ slant: '/', color: liveScene ? unit.ink : stopped })
+  return out
+}
+
+/** 빗금을 칠하는 면 하나 — 점은 앞면 차례, UV 는 무늬 칸. */
+export type HatchFace = { points: Tuple3[]; normal: Tuple3; uvs: UV[] }
+
+/** 설비 상자의 옆면 넷 + 윗면의 빗금 면(받침 위). 윗면은 반출/이설 예정의 두 겹 테 안쪽에만 친다. 기운 쪽은 무늬의 가로(u)를 뒤집어 바꾼다. */
+export function hatchFaces(rect: Rect, height: number, ring: UnitRing | null, slant: HatchSlant): HatchFace[] {
+  const e = UNIT_HATCH_LIFT_M
+  const t = UNIT_HATCH_M
+  const k = slant === '/' ? 1 : -1
+  const faces: HatchFace[] = []
+  const around = topOrder(rectCorners(rect.x - e, rect.y - e, rect.x + rect.w + e, rect.y + rect.h + e))
+  around.forEach((a, i) => {
+    const b = around[(i + 1) % around.length]
+    if (!b) return
+    const len = Math.hypot(b.x - a.x, b.y - a.y)
+    const u = (k * len) / t
+    faces.push({
+      points: [
+        [a.x, PLINTH_M, a.y],
+        [b.x, PLINTH_M, b.y],
+        [b.x, height, b.y],
+        [a.x, height, a.y],
+      ],
+      normal: [-(b.y - a.y) / len, 0, (b.x - a.x) / len],
+      uvs: [
+        [0, PLINTH_M / t],
+        [u, PLINTH_M / t],
+        [u, height / t],
+        [0, height / t],
+      ],
+    })
+  })
+  const band = topRingBand(rect)
+  const inset = ring === 'exit' ? band.gap + band.width : 0
+  const top = topOrder(rectCorners(rect.x + inset, rect.y + inset, rect.x + rect.w - inset, rect.y + rect.h - inset))
+  faces.push({
+    points: top.map((p) => [p.x, height + e, p.y]),
+    normal: [0, 1, 0],
+    uvs: top.map((p) => [(k * p.x) / t, -p.y / t]),
+  })
+  return faces
 }
 
 /**
@@ -635,9 +706,6 @@ export class DprGovernor {
 }
 
 // ── 묶음 짓개 ───────────────────────────────────────────────────────────────
-
-type Tuple3 = [number, number, number]
-type UV = [number, number]
 
 /** 재료 하나의 정적 기하를 한 BufferGeometry 로 모은다(위치 · 법선 · UV · 색(고를 때)). */
 class Batch {
@@ -1166,15 +1234,21 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     lamps.count = towered.length
     const status = new Batch(true)
     const tops = new Batch(true)
-    const statusTone = { pre: linear(palette.ringPre), exit: linear(palette.ringExit), outline: linear(palette.ringExitOutline) }
+    const hatched = new Batch(true)
+    const faded = (hex: string) => dimHex(hex, palette.floor, kit.dimShare)
+    const ringTone = (of: (hex: string) => string) => ({ pre: linear(of(palette.ringPre)), exit: linear(of(palette.ringExit)), outline: linear(of(palette.ringExitOutline)) })
+    const ringFull = ringTone((hex) => hex)
+    const ringFaded = ringTone(faded)
     const edgePos: number[] = []
     const edgeCol: number[] = []
     units.forEach((u, i) => {
       index.set(u.id, i)
       const r = u.rect
       const h = Math.max(PLINTH_M + 0.2, u.height)
-      const fill = parseHex(u.fill, palette.decalDefault)
-      const color = linear(fill)
+      const ring = unitRing(u)
+      const shown = (hex: string) => (u.dim ? faded(hex) : hex)
+      const statusTone = u.dim ? ringFaded : ringFull
+      const color = linear(shown(u.fill))
       fillColors.push(color)
       tmpPos.set(r.x + r.w / 2, PLINTH_M, r.y + r.h / 2)
       tmpScale.set(r.w, h - PLINTH_M, r.h)
@@ -1190,11 +1264,15 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
         tmpScale.set(r.w - inset * 2, PLINTH_M, r.h - inset * 2)
         plinths.setMatrixAt(slot.at, tmpMatrix.compose(tmpPos, tmpQuat, tmpScale))
       }
-      for (const strip of statusStrips(r, unitRing(u))) {
+      for (const strip of statusStrips(r, ring)) {
         status.floor(rectCorners(strip.rect.x, strip.rect.y, strip.rect.x + strip.rect.w, strip.rect.y + strip.rect.h), 0.011, statusTone[strip.tone])
       }
-      for (const strip of topStrips(r, unitRing(u))) {
+      for (const strip of topStrips(r, ring)) {
         tops.floor(rectCorners(strip.rect.x, strip.rect.y, strip.rect.x + strip.rect.w, strip.rect.y + strip.rect.h), h + 0.006, statusTone[strip.tone])
+      }
+      for (const hatch of unitHatches(u, scene.live === true, palette.hatch)) {
+        const tone = linear(shown(hatch.color))
+        for (const face of hatchFaces(r, h, ring, hatch.slant)) hatched.poly(face.points, face.normal, face.uvs, tone)
       }
       // 모서리 선 — 상자 12 줄(바닥 받침 위부터).
       const e = 0.004
@@ -1228,7 +1306,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
         [2, 6],
         [3, 7],
       ] as const
-      const ec = linear(u.pre ? palette.ringPre : edgeColor(fill, u.ink, palette))
+      const ec = linear(shown(u.pre ? palette.ringPre : edgeColor(u.fill, u.ink, palette)))
       for (const [a, b] of pairs) {
         for (const k of [a, b]) {
           const p = corners[k]
@@ -1249,7 +1327,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
       lampsOff.setMatrixAt(k * 2, tmpMatrix.compose(tmpPos.set(tx, h + 0.28, tz), tmpQuat, tmpScale))
       lampsOff.setMatrixAt(k * 2 + 1, tmpMatrix.compose(tmpPos.set(tx, h + 0.395, tz), tmpQuat, tmpScale))
       lamps.setMatrixAt(k, tmpMatrix.compose(tmpPos.set(tx, h + 0.51, tz), tmpQuat, tmpScale))
-      lamps.setColorAt(k, linear(shadeHex(parseHex(u.fill, palette.decalDefault), 0.12)))
+      lamps.setColorAt(k, linear(shadeHex(u.fill, 0.12)))
     })
     for (const mesh of [bodies, ghosts, plinths, poles, lampsOff, lamps]) {
       if (!mesh) continue
@@ -1267,6 +1345,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     addMesh(status, kit.statusRing, root, DECAL_LAYER.status)
     // 걷기에서는 눈높이보다 낮은 보관 설비의 윗면이 보이므로 둘러보기 묶음에만 둔다. 상자 · 모서리 선 뒤, 이름판 앞에 그린다.
     addMesh(tops, kit.topRing, orbitOnly, 1)
+    addMesh(hatched, kit.unitHatch, root, HATCH_ORDER)
 
     const edgeGeo = new THREE.BufferGeometry()
     edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePos, 3))
@@ -1281,7 +1360,12 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
   }
 
   // 글자판 — 설비 이름판(윗면 + 옆면 넷) · 바닥 글 · 영역 꼬리표.
-  const plateEntries: LabelEntry[] = units.map((u) => ({ text: unitName(u), style: 'plate', color: parseHex(u.fill, palette.plateInk) }))
+  const plateEntries: LabelEntry[] = units.map((u) => ({
+    text: unitName(u),
+    style: 'plate',
+    color: u.dim ? dimHex(u.fill, palette.floor, kit.dimShare) : u.fill,
+    faded: u.dim,
+  }))
   if (plateEntries.length > 0) {
     const atlas = buildLabelAtlas(plateEntries, maxTexture, palette, anisotropy)
     placeAtlas(atlas, root, disposables, (batch, i, uv) => {
