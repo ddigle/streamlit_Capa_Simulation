@@ -269,6 +269,15 @@ def test_only_the_new_screen_guides_tell_the_second_round_of_process_sharing() -
         assert boxes in source and (not boxes or boxes not in shown), screen
 
 
+def test_the_gap_tab_guide_says_how_the_process_is_released() -> None:
+    """「Static 대비 일정」 은 받기만 하는 탭이라 「모든 화면에서 해제」 뒤에도 보던 공정이다 —
+    무엇으로 푸는지를 같은 자리에서 말한다(공정 Capa 상세의 「보던 공정 그대로」 와 같은 동작)."""
+    shown = react_guide("available_equipment_status", _source("available_equipment_status"))
+    told = shown[shown.index("다른 화면의 공정 거름은 그대로이고") :][:200]
+    assert "**모든 화면에서 해제**" in told and "보던 공정 그대로" in told
+    assert "판의 `전체 합계` 로 풉니다" in " ".join(told.split())
+
+
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:
     """새 화면에서 낱말 표대로 바꾼 단추 이름(`react_words.RENAMED` — 2026-12-13 보드 D0-WHEN
     W-WORDS 나, 낱말마다 한 덩이)은 새 화면 판 Guide 모두에서 옛 이름이 남지 않는다(UI-CON-02 —
