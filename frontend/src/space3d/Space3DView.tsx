@@ -1,11 +1,13 @@
-// Purpose: 3D 보기 화면 — 층 보기 data 로 장면을 짓고 그리는 쪽(renderer)을 늦게 불러 걷기 · 둘러보기 · 데이터 창 · 작은 지도 · 통로 옮김을 한 칸에 세운다.
+// Purpose: 3D 보기 화면 — 층 보기 data 로 장면을 짓고 그리는 쪽(renderer)을 늦게 불러 걷기 · 둘러보기 · 데이터 창 · 작은 지도 · 큰 지도 · 통로 옮김을 한 칸에 세운다.
 // 프레임 고리(requestAnimationFrame)는 이 칸이 쥔다: 키 → 걸음(stepPose) → 시선 돌림(lookBy) → 통로(portalAt) → 시선 설비(gazeTarget) →
 // 강조 · 데이터 창 자리(project) → 그림(render). 바뀐 것이 없는 프레임은 그리지 않고, 문서가 숨거나 칸이 화면 밖이면 고리를 멈춘다.
 // 키는 칸 자체에 초점이 있을 때만 받는다(페이지 단축키 · 머리 조각 입력을 빼앗지 않음 — 통로로 옮긴 새 칸 · 마우스로 바꾼 보는 법은
 // 초점을 칸에 돌린다). 누르면 마우스를 잡아(포인터 잠금) 둘러보고, 잡지 못하면 끌기로 둘러본다. 통로 띠에 들면 덮개를 어둡게 덮은 뒤 한 번 옮김을 청하고(잠긴 통로는 알림 한 번), 띠를 벗어날 때까지 다시
 // 청하지 않는다. 층마다 마지막에 선 자리는 이 모듈이 기억한다(새로고침이면 사라짐 — 브라우저 안 보기 상태, UI-PRF-04).
-// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-info 와 그 칸에 보내는
-// `capa-space3d-command` 사건(pose · walk · mode · pick).
+// 큰 지도(「지도」 단추 · M)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누른 자리(설비 · 통로는 그 앞)로 옮기면 닫고 걷기로 칸에
+// 초점을 돌린다. Esc 는 큰 지도부터 닫는다. 조작(머리 조각 · 지도)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 밖에 선다.
+// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-info · data-map 과 그 칸에
+// 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick).
 import {
   useCallback,
   useEffect,
@@ -18,11 +20,13 @@ import {
   type ReactNode,
 } from 'react'
 import type { EditorData } from '../space/bridge.ts'
+import { Icon } from '../ui/Icon.tsx'
 import { Segmented } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
-import { DataPanel, panelPlace } from './DataPanel.tsx'
+import { DataPanel, PANEL_EDGE_PX, panelPlace, type PanelReserve } from './DataPanel.tsx'
 import { FADE_MS } from './dims.ts'
-import { Minimap } from './Minimap.tsx'
+import { mapPickPose, type MapHit } from './mapPick.ts'
+import { BigMap, Minimap } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
 import { arrivalPose, buildScene, sameFloor } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
@@ -39,6 +43,8 @@ const MAX_STEPS = 6000
 const TRAVEL_WAIT_MS = 8000
 /** 둘러보기에서 누름으로 칠 만큼 덜 움직인 끌기(px). */
 const CLICK_SLOP_PX = 4
+/** 칸 폭이 이보다 좁으면 작은 지도를 걷는다(「지도」 단추는 남음) — UI-ACC-02 문턱 640 · 900 · 1024 · 1400 가운데 가장 좁은 것. */
+export const MINIMAP_NARROW_PX = 640
 
 // 층마다 마지막에 선 자리 · 마지막 보는 법(층을 옮겨 칸이 다시 서도 이어진다).
 const lastPoses = new Map<string, Pose>()
@@ -84,6 +90,9 @@ export type Space3DViewProps = {
 
 type Gaze = { id: string; distance: number }
 
+/** 칸 크기와 머리 조각 아래 끝(px) — 못 잰 동안(0)은 넓은 칸으로 본다. */
+type Room = { w: number; h: number; top: number }
+
 export default function Space3DView(props: Space3DViewProps) {
   const { data, floors, theme } = props
   // 장면은 data 가 바뀔 때마다 한 번 — 같은 epoch 로 색 기준 · 기준일만 바뀐 답도 새 색을 받는다.
@@ -93,11 +102,16 @@ export default function Space3DView(props: Space3DViewProps) {
   const [picked, setPicked] = useState<string | null>(null)
   const [fading, setFading] = useState(false)
   const [ready, setReady] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
+  const [room, setRoom] = useState<Room>({ w: 0, h: 0, top: 0 })
 
   const boxRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const headRef = useRef<HTMLDivElement>(null)
+  const minimapRef = useRef<HTMLCanvasElement | null>(null)
+  const mapOpenRef = useRef(false)
   const viewerRef = useRef<Viewer | null>(null)
   const sceneRef = useRef(scene)
   const poseRef = useRef<Pose>(scene.spawn)
@@ -114,10 +128,12 @@ export default function Space3DView(props: Space3DViewProps) {
   const lockedRef = useRef(false)
   const dragRef = useRef<{ id: number; x: number; y: number; moved: number } | null>(null)
   const drawMapRef = useRef<((pose: Pose) => void) | null>(null)
+  const drawBigRef = useRef<((pose: Pose) => void) | null>(null)
   const timersRef = useRef<number[]>([])
   // 칸 안을 마우스로 누른 뒤 아직 키를 치지 않았다 — 보는 법 두 칸을 마우스로 바꾸면 초점을 칸으로 돌려 곧바로 걷게 한다(키로 고른
   // 것은 그 자리에 둔다).
   const pointerPickRef = useRef(false)
+  const mapButtonRef = useRef<HTMLButtonElement>(null)
   const propsRef = useRef(props)
   useLayoutEffect(() => {
     propsRef.current = props
@@ -145,7 +161,17 @@ export default function Space3DView(props: Space3DViewProps) {
       return
     }
     panel.style.visibility = ''
-    const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, { w: stage.clientWidth, h: stage.clientHeight })
+    // 머리 조각 아래 · 작은 지도 밖에 선다(조작이 카드 위에 그려지지만 카드가 그 밑에 숨지 않게).
+    const head = headRef.current
+    const map = minimapRef.current
+    const reserve: PanelReserve = {
+      top: head ? head.offsetTop + head.offsetHeight + PANEL_EDGE_PX : 0,
+      corner:
+        map && map.offsetWidth > 0
+          ? { w: stage.clientWidth - map.offsetLeft + PANEL_EDGE_PX, h: stage.clientHeight - map.offsetTop + PANEL_EDGE_PX }
+          : null,
+    }
+    const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, { w: stage.clientWidth, h: stage.clientHeight }, reserve)
     panel.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`
     panel.dataset['edge'] = place.edge ? '1' : ''
   }, [])
@@ -167,6 +193,7 @@ export default function Space3DView(props: Space3DViewProps) {
       }
       placePanel()
       drawMapRef.current?.(poseRef.current)
+      drawBigRef.current?.(poseRef.current)
       writeMarks()
     },
     [placePanel, writeMarks],
@@ -386,17 +413,55 @@ export default function Space3DView(props: Space3DViewProps) {
     dirtyRef.current = true
   }, [theme])
 
-  // 칸 크기 → 그리는 쪽 크기.
+  // 칸 크기 · 머리 조각 아래 끝을 잰다 — 좁은 칸의 작은 지도 걷기 · 큰 지도 크기가 따르고 데이터 창 자리를 다시 셈한다(같은 값이면 그대로).
+  const roomRef = useRef<Room>({ w: 0, h: 0, top: 0 })
+  const measure = useCallback(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    const head = headRef.current
+    const next: Room = { w: stage.clientWidth, h: stage.clientHeight, top: head ? head.offsetTop + head.offsetHeight : 0 }
+    const held = roomRef.current
+    if (held.w === next.w && held.h === next.h && held.top === next.top) return
+    roomRef.current = next
+    dirtyRef.current = true
+    setRoom(next)
+  }, [])
+
+  useLayoutEffect(() => {
+    measure()
+  }, [measure])
+
+  // 칸 크기 → 그리는 쪽 크기 · 잰 칸(머리 조각이 줄을 바꿔 높이가 바뀌어도 다시 잰다).
   useEffect(() => {
     const stage = stageRef.current
     if (!stage || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
       viewerRef.current?.resize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight))
       dirtyRef.current = true
+      measure()
     })
     observer.observe(stage)
+    if (headRef.current) observer.observe(headRef.current)
     return () => observer.disconnect()
-  }, [])
+  }, [measure])
+
+  const narrow = room.w > 0 && room.w < MINIMAP_NARROW_PX
+
+  // 큰 지도 열기 · 닫기 — 옮기는 동안은 열지 않는다. 열면 누른 걷기 키를 놓고 마우스 잡기를 풀어 지도를 누를 수 있게 한다.
+  const showMap = useCallback(
+    (open: boolean) => {
+      if (open === mapOpenRef.current || (open && travelRef.current)) return
+      mapOpenRef.current = open
+      keysRef.current.clear()
+      if (open) {
+        if (document.pointerLockElement) document.exitPointerLock?.()
+        measure()
+      }
+      setMapOpen(open)
+      dirtyRef.current = true
+    },
+    [measure],
+  )
 
   // 프레임 고리 — 문서가 숨거나 칸이 화면 밖이면 멈춘다(관찰자가 없거나 알리지 않으면 보이는 것으로 친다).
   useEffect(() => {
@@ -557,9 +622,39 @@ export default function Space3DView(props: Space3DViewProps) {
     [jump],
   )
 
+  // 큰 지도 누름 — 그 자리(설비 · 통로는 그 앞)로 옮기고 닫는다. 둘러보기였으면 걷기로 바꿔 시선 데이터 창이 서게 하고, 칸에 초점을
+  // 돌려 곧바로 키로 걷는다. 설 곳이 없으면 지도를 연 채 둔다.
+  const onBigPick = useCallback(
+    (x: number, y: number, hit: MapHit) => {
+      if (travelRef.current) return
+      const pose = mapPickPose(hit, { x, y }, poseRef.current, sceneRef.current)
+      if (!pose) return
+      if (modeRef.current !== 'walk') changeMode('walk')
+      jump(pose)
+      showMap(false)
+      boxRef.current?.focus({ preventScroll: true })
+    },
+    [changeMode, jump, showMap],
+  )
+
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     pointerPickRef.current = false
-    if (event.target !== event.currentTarget) return
+    // 큰 지도는 칸 안 어디에 초점이 있든 Esc 로 먼저 닫는다(고정한 풍선의 Esc 는 풍선이 먼저 받아 멈춘다).
+    if (event.key === 'Escape' && mapOpenRef.current) {
+      event.preventDefault()
+      event.stopPropagation()
+      showMap(false)
+      return
+    }
+    const own = event.target === event.currentTarget
+    // M — 칸 · 「지도」 단추에 초점이 있을 때 큰 지도를 열고 닫는다(글쇠 자리로 읽음 — 한글 입력기 · 자판 배열과 상관없음).
+    if (event.code === 'KeyM' && (own || event.target === mapButtonRef.current)) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      event.preventDefault()
+      if (!event.repeat) showMap(!mapOpenRef.current)
+      return
+    }
+    if (!own) return
     if (event.key === 'Escape') {
       if (modeRef.current === 'orbit' && picked !== null) {
         event.preventDefault()
@@ -567,7 +662,7 @@ export default function Space3DView(props: Space3DViewProps) {
       }
       return
     }
-    if (modeRef.current !== 'walk' || travelRef.current) return
+    if (mapOpenRef.current || modeRef.current !== 'walk' || travelRef.current) return
     if (event.ctrlKey || event.metaKey || event.altKey || !MOVE_CODES.has(event.code)) return
     event.preventDefault()
     keysRef.current.add(event.code)
@@ -619,7 +714,7 @@ export default function Space3DView(props: Space3DViewProps) {
   }
 
   return (
-    // 키를 받는 그림 칸 하나(role application) — 초점이 있을 때만 걷는다(UI-INP-02). 마우스 대안은 보는 법 두 칸 · 작은 지도 · 끌기다.
+    // 키를 받는 그림 칸 하나(role application) — 초점이 있을 때만 걷는다(UI-INP-02). 마우스 대안은 보는 법 두 칸 · 「지도」 · 작은 지도 · 끌기다.
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- 그림 칸 자체가 키 · 누름을 받는 응용 칸이다
     <div
       ref={boxRef}
@@ -628,6 +723,7 @@ export default function Space3DView(props: Space3DViewProps) {
       data-floor={scene.floorLabel}
       data-mode={mode}
       data-portals={scene.portals.length}
+      data-map={mapOpen ? '1' : undefined}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 키를 받으려면 칸 자체가 Tab 차례에 든다
       tabIndex={0}
       role="application"
@@ -657,7 +753,7 @@ export default function Space3DView(props: Space3DViewProps) {
           <DataPanel key={shownUnit.id} unit={shownUnit} distance={mode === 'walk' ? (gaze?.distance ?? null) : null} ref={panelRef} />
         ) : null}
       </div>
-      <div className="capa-space3d-head st-widgets">
+      <div ref={headRef} className="capa-space3d-head st-widgets">
         {props.lead ? <span className="capa-space3d-lead">{props.lead}</span> : null}
         <span className="capa-space3d-floor">{scene.floorLabel}</span>
         <Segmented
@@ -672,9 +768,38 @@ export default function Space3DView(props: Space3DViewProps) {
           }}
           name="space3d-mode"
         />
+        <button
+          ref={mapButtonRef}
+          type="button"
+          className="capa-space3d-mapbtn"
+          data-testid="capa-space3d-map-toggle"
+          aria-pressed={mapOpen}
+          aria-keyshortcuts="M"
+          onClick={() => {
+            showMap(!mapOpenRef.current)
+            // 마우스로 누른 것은 초점을 칸으로 돌려 곧바로 M · Esc · 걷기 키를 받는다(키로 누른 것은 단추에 둔다).
+            if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
+          }}
+        >
+          <Icon name="map" />
+          <span>{SPACE3D_TEXT.map}</span>
+        </button>
         <Help text={SPACE3D_TEXT.help} />
       </div>
-      <Minimap scene={scene} theme={theme} label={SPACE3D_TEXT.minimap} drawRef={drawMapRef} onPick={onMapPick} />
+      {mapOpen ? (
+        <BigMap
+          scene={scene}
+          theme={theme}
+          label={SPACE3D_TEXT.map}
+          drawRef={drawBigRef}
+          poseRef={poseRef}
+          room={room}
+          onPick={onBigPick}
+          onClose={() => showMap(false)}
+        />
+      ) : narrow ? null : (
+        <Minimap scene={scene} theme={theme} label={SPACE3D_TEXT.minimap} drawRef={drawMapRef} poseRef={poseRef} mapRef={minimapRef} onPick={onMapPick} />
+      )}
       <div className="capa-space3d-fade" data-on={fading || !ready ? '1' : undefined} aria-hidden="true" />
     </div>
   )

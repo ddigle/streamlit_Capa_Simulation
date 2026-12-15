@@ -188,7 +188,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   },
   {
     key: 'Escape',
-    does: '닫기 · 취소 · 풀기(팝업 · 팝오버 · 편집기 · 찾기 · 전체 화면 · Alarm 판 · HOME 제품 비중 따라 보기 · 3D 둘러보기 데이터 창 · 커뮤니티 게임 창이 쓰지 않은 Esc 를 바깥 판으로)',
+    does: '닫기 · 취소 · 풀기(팝업 · 팝오버 · 편집기 · 찾기 · 전체 화면 · Alarm 판 · HOME 제품 비중 따라 보기 · 3D 큰 지도 · 3D 둘러보기 데이터 창 · 커뮤니티 게임 창이 쓰지 않은 Esc 를 바깥 판으로)',
     where: [
       ...GRID_FILES,
       'grid/view/GridToolbar.tsx',
@@ -265,7 +265,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
     does: '오른쪽 칸 · 다음 탭 · 다음 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김) · 3D 걷기 오른쪽으로 돌기',
     where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx'],
   },
-  // 3D 보기 걷기 — 글쇠 자리(code)로 읽고 Ctrl · ⌘ · Alt 가 함께면 받지 않는다(Space3DView). 마우스 대안은 끌기 · 「둘러보기」 · 작은 지도.
+  // 3D 보기 걷기 · 지도 — 글쇠 자리(code)로 읽고 Ctrl · ⌘ · Alt 가 함께면 받지 않는다(Space3DView). 마우스 대안은 끌기 · 「둘러보기」 · 「지도」 · 작은 지도.
   { key: 'KeyW', does: '3D 걷기 앞으로(↑ 와 같음)', where: ['space3d/motion.ts'] },
   { key: 'KeyS', does: '3D 걷기 뒤로(↓ 와 같음)', where: ['space3d/motion.ts'] },
   { key: 'KeyA', does: '3D 걷기 왼쪽 옆걸음', where: ['space3d/motion.ts'] },
@@ -274,6 +274,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   { key: 'KeyE', does: '3D 걷기 오른쪽으로 돌기(→ 와 같음)', where: ['space3d/motion.ts'] },
   { key: 'ShiftLeft', does: '3D 걷기 누르는 동안 달리기', where: ['space3d/motion.ts'] },
   { key: 'ShiftRight', does: '3D 걷기 누르는 동안 달리기', where: ['space3d/motion.ts'] },
+  { key: 'KeyM', does: '3D 큰 지도 열고 닫기', where: ['space3d/Space3DView.tsx'] },
   { key: 'PageUp', does: '한 화면 위(Alt 는 왼쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'PageDown', does: '한 화면 아래(Alt 는 오른쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸) · 메뉴 첫 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx'] },
@@ -341,7 +342,7 @@ const KEY_NAMES: ReadonlySet<string> = new Set([
   'Insert',
   'Process',
   ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
-  // 3D 걷기 글쇠 자리(code) — 글자 키라 `*_CODES` 묶음으로만 견준다.
+  // 3D 글쇠 자리(code) — 글자 키라 걷기는 `*_CODES` 묶음, 큰 지도는 code 같음 비교로만 견준다.
   'KeyW',
   'KeyA',
   'KeyS',
@@ -350,6 +351,7 @@ const KEY_NAMES: ReadonlySet<string> = new Set([
   'KeyE',
   'ShiftLeft',
   'ShiftRight',
+  'KeyM',
 ])
 
 /** 소스 한 파일이 키로 견주는 키 이름 · Ctrl 글자 — `key|.key|.code ===/!== '<키>'` · `[…].includes(key)` · `case '<키>':` · 단축키 글자 비교 ·
