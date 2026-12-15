@@ -34,7 +34,8 @@ join 은 `blk`(막은 아이디 목록 `BLOCK_LIMIT` 개까지)와 `off`(`{dm, p
 
 **까닭 코드**(`REASONS`) — `off` 끄개 값 · `big` 크기 · `bad` 꼴 · `rate` 통 · `gone` 마을에 없음 ·
 나에게 보냄 · `old` 상대 화면이 그 기능을 모름 · `closed` 받지 않음 · 막힘(둘을 가르지 않는다 — 한
-판정 `reach`, 같은 틱 · 같은 글 · 같은 통) · `full` 막은 목록이 참. 나머지는 놀이가 쓴다.
+판정 `reach`, 같은 틱 · 같은 글 · 같은 통) · `full` 막은 목록이 참. 나머지(`busy` · `late` ·
+`turn` · `away`)는 놀이가 쓴다.
 
 **통**(사람마다 — 다시 들어와도 이어짐): 1:1 3개(0.7초마다 하나) · 새 상대 5개(12초마다 하나) · 설정
 (`blk` · `set`) 10개(초마다 하나). 새 상대는 이 세션에서 말을 주고받지 않은 사람이다 — 먼저 말을 건
@@ -51,9 +52,10 @@ join 은 `blk`(막은 아이디 목록 `BLOCK_LIMIT` 개까지)와 `off`(`{dm, p
 것과 세션이 끝난 것은 버린다. `slot` 을 준 말은 같은 `slot` 의 앞 말을 갈아 끼운다(판은 마지막 한
 장).
 
-**놀이가 붙는 자리** — `Relay.on(k, 처리기, 기능 이름…)`. 처리기는 `Letter` 를 받아 까닭 코드(되면
-None)를 낸다. 받는 사람은 `Relay.reach`, 보내기는 `Relay.push` 를 쓴다. 처리기가 넘어지면 그 말만
-`bad` 로 답하고 종류 이름 · 자리만 로그에 남긴다.
+**놀이가 붙는 자리** — `Relay.on(k, 처리기, 기능 이름…)`(놀이 말의 정본은 `api/community_rooms.py`
+머리 글). 처리기는 `Letter` 를 받아 까닭 코드(되면 None)를 낸다. 받는 사람은 `Relay.reach`, 보내기는
+`Relay.push`, 못 준 장 걷기는 `Relay.withdraw` 를 쓴다. 처리기가 넘어지면 그 말만 `bad` 로 답하고
+종류 이름 · 자리만 로그에 남긴다.
 
 **남기지 않는 것** — 글 · 이름 · 열쇠는 로그 · 셈 · 파일에 쓰지 않는다. 셈(`snapshot`)은 수뿐이다.
 """
@@ -108,20 +110,11 @@ GONE: Final = "gone"
 OLD: Final = "old"
 CLOSED: Final = "closed"
 FULL: Final = "full"
-REASONS: Final = (
-    OFF,
-    BIG,
-    BAD,
-    RATE,
-    GONE,
-    OLD,
-    CLOSED,
-    FULL,
-    "busy",
-    "late",
-    "turn",
-    "away",
-)
+BUSY: Final = "busy"
+LATE: Final = "late"
+TURN: Final = "turn"
+AWAY: Final = "away"
+REASONS: Final = (OFF, BIG, BAD, RATE, GONE, OLD, CLOSED, FULL, BUSY, LATE, TURN, AWAY)
 
 
 @dataclass(eq=False, repr=False)
@@ -337,9 +330,15 @@ class Relay:
         if not target.knows(cap):
             return OLD
         desk = target.person.desk
-        if desk is not None and (cap in desk.off or me.person.key in desk.blocked):
+        refused = desk is not None and cap in desk.off
+        if refused or self.blocks(target.person, me.person):
             return CLOSED
         return target
+
+    @staticmethod
+    def blocks(holder: _Person, other: _Person) -> bool:
+        """`holder` 가 `other` 를 막았나."""
+        return holder.desk is not None and other.key in holder.desk.blocked
 
     # ----------------------------------------------------------------- 보내기
     def push(
@@ -363,6 +362,12 @@ class Relay:
             lines.popleft()
             self.tally.spilled += 1
         lines.append(_Line(now, compact_json(item), slot, sender))
+
+    @staticmethod
+    def withdraw(target: _Session, slot: str) -> None:
+        """아직 못 준 그 `slot` 의 말을 걷는다."""
+        lines = target.tray.lines
+        target.tray.lines = deque(line for line in lines if line.slot != slot)
 
     def waiting(self) -> bool:
         """틱이 나를 것이 있나 — 웹소켓 세션의 받음 확인 · 받은 줄."""

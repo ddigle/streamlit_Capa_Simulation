@@ -35,12 +35,13 @@
 이름표 앞 판과 바이트까지 같다(`tests/fixtures/community/hub_unlabeled.json`). `cp` 는 presence
 밖이라 차례(`v`)를 올리지 않는다.
 
-**봉투.** 한 사람에게 가는 말(1:1 · 막기 · 받지 않기)은 봉투 하나로 오간다 — 손님은 `{t:"x", i, k,
-to?, b?}` 를 웹소켓 말로(폴링은 `sync` 의 `out` 목록으로) 보내고, 허브는 받음 확인과 남이 보낸 말을
-`in` 목록으로 준다(웹소켓은 100ms 틱의 `peers` 틀 끝 칸, 폴링은 `sync` 답 끝 칸 — 실을 것이 없으면
-칸이 없다). 말 꼴 · 까닭 코드 · 통 · 막은 목록 · 크기의 정본은 `api/community_relay.py` 머리 글이고,
-이 모듈은 사람 · 세션의 오고감과 나르기만 잇는다. 그 기능 이름표를 내지 않은 화면은 `in` 을 받지
-않는다.
+**봉투.** 한 사람에게 가는 말(1:1 · 막기 · 받지 않기 · 놀이)은 봉투 하나로 오간다 — 손님은
+`{t:"x", i, k, to?, b?}` 를 웹소켓 말로(폴링은 `sync` 의 `out` 목록으로) 보내고, 허브는 받음
+확인과 남이 보낸 말을 `in` 목록으로 준다(웹소켓은 100ms 틱의 `peers` 틀 끝 칸, 폴링은 `sync` 답 끝
+칸 — 실을 것이 없으면 칸이 없다). 말 꼴 · 까닭 코드 · 통 · 막은 목록 · 크기의 정본은
+`api/community_relay.py` 머리 글, 놀이 말(청하기 · 판)의 정본은 `api/community_rooms.py` 머리
+글이고, 이 모듈은 사람 · 세션의 오고감 · 훑기 · 나르기만 잇는다. 그 기능 이름표를 내지 않은 화면은
+`in` 을 받지 않는다. 누가 놀고 있나는 presence 에 찍지 않는다 — 차례(`v`)도 남의 화면도 그대로다.
 
 **바뀐 칸.** 고침(`updated`)의 꼴은 받는 손님마다 셋이다.
 
@@ -78,7 +79,7 @@ http · 웹소켓 모두 처리기가 직접 — 신원 칸 미들웨어는 웹�
 앞서 받은 번호가 비어 있으면 그것, 아니면 가장 작은 빈 번호, 다 찼으면 -1 이다. 한 세션 동안은
 번호가 그대로다(-1 인 사람은 다시 들어올 때 빈 번호를 받는다). 한 사람 한 세션 — 같은 사람이 다시
 들어오면 앞 세션은 `moved`. 아이디는 프로세스 수명 동안 그 사람 몫으로 잡아 둔다. 고침 빈도 통 ·
-새 말 통 · 봉투의 통도 사람에게 두어 다시 들어오기로 새로 차지 않는다.
+새 말 통 · 봉투와 놀이의 통도 사람에게 두어 다시 들어오기로 새로 차지 않는다.
 
 **남기지 않는 것.** 채팅 · 1:1 글 · 이름 · 사람 열쇠는 로그 · 감사 · 통합인증 사건에 쓰지 않는다.
 처리 못 한 오류는 종류 이름과 이 저장소 안 마지막 자리만 서버 로그에 적는다(오류 글은 손님 값을 품을
@@ -107,6 +108,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from capa_simulation.api import identity_gate
 from capa_simulation.api.community_relay import OUT_LIMIT, RELAY_CAPS, Desk, Relay, Tray
+from capa_simulation.api.community_rooms import Player, Rooms
 from capa_simulation.api.community_rules import (
     NAME_RESERVED,
     Bucket,
@@ -128,7 +130,7 @@ from capa_simulation.auth.web import origin_allowed
 _LOGGER = logging.getLogger(__name__)
 
 # 기능 이름표(모듈 설명) — 허브가 아는 기능 이름. 기능을 짓는 단계가 그 이름을 더한다.
-CAPS: Final[tuple[str, ...]] = ("delta", "dm")
+CAPS: Final[tuple[str, ...]] = ("delta", "dm", "play")
 # 바뀐 칸(모듈 설명) — 기능 이름 · 이름표 없는 손님이 받는 presence 칸(12-14 판 게임의 열셋 — 얼린
 # 목록, 다시 늘리지 않는다) · 세션마다 쥐는 지운 칸 표지 수 · 전부 다시 청함과 그 사이(사람마다).
 DELTA: Final = "delta"
@@ -362,6 +364,8 @@ class _Person:
     full_at: float = float("-inf")
     # 봉투의 사람 몫(통 · 막은 목록 · 받지 않기) — `community_relay` 가 세우고 걷는다.
     desk: Desk | None = None
+    # 놀이의 사람 몫(통 · 앉은 판 · 청하기 · 보상 기록) — `community_rooms` 가 세우고 걷는다.
+    player: Player | None = None
 
 
 @dataclass(eq=False)
@@ -554,29 +558,31 @@ class Hub:
             enabled=relay_enabled,
             failed=_log_failure,
         )
+        self.rooms = Rooms(self.relay, enabled=relay_enabled, failed=_log_failure)
 
     def now(self) -> float:
         return self._clock()
 
     # ----------------------------------------------------------------- 사람 · 세션
-    def _person(self, key: str) -> _Person:
+    def _person(self, key: str, now: float) -> _Person:
         person = self._persons.get(key)
         if person is not None:
             self._persons.move_to_end(key)
             return person
         if len(self._persons) >= PERSON_LIMIT:
-            self._evict()
+            self._evict(now)
         person = _Person(key=key, by=secrets.token_hex(6))
         self._persons[key] = person
         self.relay.meet(person)
         return person
 
-    def _evict(self) -> None:
+    def _evict(self, now: float) -> None:
         for key, person in self._persons.items():
             if person.session is None:
                 del self._persons[key]
                 if person.name is not None:
                     self._names.pop(name_fold(person.name), None)
+                self.rooms.forget(person, now)
                 self.relay.forget(person)
                 return
 
@@ -604,7 +610,7 @@ class Hub:
         if len(self._sessions) - (1 if live is not None else 0) >= MAX_SESSIONS:
             self.tally.full += 1
             return _Refusal(FULL)
-        person = self._person(key)
+        person = self._person(key, now)
         if live is not None:
             self._replace(live, now)
         if person.name is not None and name_fold(person.name) != fold:
@@ -632,6 +638,7 @@ class Hub:
         self._sessions[session.peer] = session
         self.tally.peak = max(self.tally.peak, len(self._sessions))
         self.relay.enter(session, hello.get("blk"), hello.get("off"))
+        self.rooms.enter(session, now)
         return session
 
     def _replace(self, old: _Session, now: float) -> None:
@@ -656,6 +663,7 @@ class Hub:
         if person.session is session:
             person.session = None
             self.relay.leave(session)
+            self.rooms.leave(session, now)
         self.v += 1
         gone = {"peer": session.peer, "by": person.by, "name": person.name, "sid": session.sid}
         self._left.append(_Left(self.v, now, session.peer, compact_json({**gone, "presence": {}})))
@@ -679,7 +687,7 @@ class Hub:
         session.mark(_changed_keys(before, result.presence, patch), self.v)
 
     def _sweep(self, now: float) -> None:
-        """폴링 만료 · 첫 말 기다림 · 말 없는 웹소켓 · 옛 표지 걷기."""
+        """폴링 만료 · 첫 말 기다림 · 말 없는 웹소켓 · 옛 표지 걷기 · 놀이의 시간."""
         for session in list(self._sessions.values()):
             if session.kind == "poll" and now - session.seen > POLL_EXPIRY_SECONDS:
                 self._remove(session, now)
@@ -698,6 +706,7 @@ class Hub:
         ):
             self._floor = self._left.popleft().v
         self.relay.sweep(now)
+        self.rooms.sweep(now)
 
     # ----------------------------------------------------------------- 차이
     def _parts(self, since: int) -> _Parts:
@@ -817,6 +826,7 @@ class Hub:
         return f'{head},"in":[{mail}]}}'
 
     def _shut(self, code: int) -> None:
+        self.rooms.close()
         for sock in self._sockets:
             sock.finish(code)
         for session in list(self._sessions.values()):
@@ -1059,6 +1069,7 @@ class Hub:
             "overflow": self.tally.overflow,
             "longest_ws_seconds": int(max([self.tally.longest, *living])),
             **self.relay.snapshot(),
+            **self.rooms.snapshot(),
         }
 
 

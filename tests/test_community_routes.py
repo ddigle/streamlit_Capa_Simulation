@@ -9,7 +9,8 @@
 - 켜짐(`web_sso_support.plugged` · `start_operational`): 로그인 없는 http 401 · ws 받기 전 닫힘 ·
   탭 표지 없는 POST 403, 열람 등급도 들어온다. loginid 는 어느 답에도 없다. ws 말 차례 · refuse
   4001 · moved 4002. 허브가 말 없는 ws 를 닫아도(1008) 세션이 살아 있으면 상태 창구는 200 이다.
-- 봉투(1:1): 꺼짐 · 켜짐 모두 보낸 이는 허브가 확인한 사람뿐이고, 남의 세션 표로는 보내지 못한다.
+- 봉투(1:1 · 놀이): 꺼짐 · 켜짐 모두 보낸 이는 허브가 확인한 사람뿐이고, 남의 세션 표로는 보내지
+  못한다. 오간 글 · 둔 수 · 이름은 로그에 없다.
 - 거듭 묻는 경로(상태 · 폴링)는 「화면 응답」 부하 표본에 들지 않는다.
 
 이 창구는 창구 묶음(`api_app`) 밖이라 등급 그물(`test_web_route_grade_net`)이 훑지 않는다 — 등급
@@ -178,7 +179,7 @@ def _dm(i: int, to: str, text: str, **extra: Any) -> dict[str, Any]:
 def test_off_mode_letters_go_through_the_server_for_polls_and_sockets(app: Any) -> None:
     first = _body(_post(app, C.JOIN_PATH, {**_join_body("감자", 1), **_CAPS}, WRITE))["data"]
     second = _body(_post(app, C.JOIN_PATH, {**_join_body("고구마", 2), **_CAPS}, WRITE))["data"]
-    assert first["caps"] == ["delta", "dm"] and second["me"]["cp"] == ["delta", "dm"]
+    assert first["caps"] == ["delta", "dm", "play"] and second["me"]["cp"] == ["delta", "dm"]
     ask = {"session": first["session"], "since": second["v"]}
     quiet = _body(_post(app, C.SYNC_PATH, ask, WRITE))["data"]
     assert list(quiet) == ["instance", "v", "joined", "updated", "left"]
@@ -276,6 +277,44 @@ def test_no_letter_text_name_or_key_reaches_the_server_log(
         assert send(4).status == 500
     assert caplog.text.count("ValueError") == 2
     for secret in (line, "감자", "고구마", one["me"]["by"], two["me"]["by"], one["session"]):
+        assert secret not in caplog.text, secret
+
+
+def test_a_whole_game_goes_through_the_server_and_leaves_no_trace(
+    app: Any, caplog: pytest.LogCaptureFixture, clock: Clock
+) -> None:
+    """놀이 — 폴링 둘이 새 서버를 지나 청하고 두고 끝낸다. 이름 · 번호 · 둔 수는 로그에 없다."""
+    caplog.set_level(logging.DEBUG)
+    caps = {"caps": ["delta", "dm", "play"]}
+    one = _body(_post(app, C.JOIN_PATH, {**_join_body("감자", 1), **caps}, WRITE))["data"]
+    two = _body(_post(app, C.JOIN_PATH, {**_join_body("고구마", 2), **caps}, WRITE))["data"]
+    numbers = iter(range(1, 100))
+    heard: dict[str, list[dict[str, Any]]] = {"감자": [], "고구마": []}
+
+    def send(who: dict[str, Any], k: str, b: dict[str, Any], to: str | None = None) -> None:
+        clock.advance(0.4)
+        letter = {"t": "x", "i": next(numbers), "k": k, "b": b, **({"to": to} if to else {})}
+        body = {"session": who["session"], "since": who["v"], "out": [letter]}
+        got = _body(_post(app, C.SYNC_PATH, body, WRITE))["data"]["in"]
+        assert got[0]["k"] == "ack" and got[0]["ok"] is True, got
+        heard[who["me"]["name"]] += got[1:]
+
+    send(one, "inv", {"g": "rp"}, two["me"]["by"])
+    send(two, "look", {})
+    ask = next(item for item in heard["고구마"] if item["k"] == "asked")
+    assert ask["from"] == {"by": one["me"]["by"], "name": "감자"}
+    send(two, "ans", {"ask": ask["ask"], "yes": True})
+    for _ in range(2):
+        for who, hand in ((one, 1), (two, 0)):
+            send(who, "look", {})
+            sheet = heard[who["me"]["name"]][-1]
+            send(who, "mv", {"tb": sheet["tb"], "n": sheet["n"], "h": hand})
+    send(one, "look", {})
+    won, lost = heard["감자"][-1], heard["고구마"][-1]
+    assert won["done"] == lost["done"] == {"win": 0, "why": "end"}
+    assert won["rw"] and "rw" not in lost
+    secrets = (one["me"]["by"], two["me"]["by"], won["tb"], won["rw"], ask["ask"], '"h"')
+    for secret in ("감자", "고구마", *secrets):
         assert secret not in caplog.text, secret
 
 

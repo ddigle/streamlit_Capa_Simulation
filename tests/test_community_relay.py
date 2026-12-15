@@ -18,7 +18,19 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from community_support import SAME_ORIGIN, Clock, FixedIds, Guest, device, join_say, run, settle
+from community_support import (
+    SAME_ORIGIN,
+    Clock,
+    FixedIds,
+    Guest,
+    Poller,
+    code_of,
+    device,
+    join_say,
+    person_key,
+    run,
+    settle,
+)
 from starlette.applications import Starlette
 
 from capa_simulation.api import community, community_relay
@@ -26,7 +38,7 @@ from capa_simulation.api.app import ApiHeaders
 from capa_simulation.api.community_relay import Letter
 
 R = community_relay
-CAPS = ["delta", "dm"]
+CAPS = Poller.caps
 
 
 @pytest.fixture(autouse=True)
@@ -36,58 +48,6 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Iterator[Clock]:
     community.reset(clock=ticking, autotick=False)
     yield ticking
     community.reset()
-
-
-class Poller:
-    """폴링 손님 하나 — `say` 가 번호를 붙여 `out` 한 묶음을 보내고 답의 `in` 을 준다."""
-
-    def __init__(self, index: int, name: str, **extra: Any) -> None:
-        self.index, self.number = index, 0
-        self.join(name, **extra)
-
-    def join(self, name: str, **extra: Any) -> None:
-        body = {"name": name, "caps": CAPS, **extra}
-        status, text = community.current().join_poll(f"dev:{device(self.index)}", body)
-        assert status == 200, text
-        data = json.loads(text)["data"]
-        self.session, self.since = data["session"], data["v"]
-        self.by, self.peer = str(data["me"]["by"]), str(data["me"]["peer"])
-
-    def answer(self, out: object = None) -> dict[str, Any]:
-        body: dict[str, Any] = {"session": self.session, "since": self.since}
-        if out is not None:
-            body["out"] = out
-        status, text = community.current().sync(None, body)
-        assert status == 200, text
-        data = dict(json.loads(text)["data"])
-        self.since = data["v"]
-        return data
-
-    def letter(self, k: str, to: str | None = None, **b: Any) -> dict[str, Any]:
-        self.number += 1
-        target = {} if to is None else {"to": to}
-        return {"t": "x", "i": self.number, "k": k, **target, "b": b}
-
-    def say(self, *letters: dict[str, Any]) -> list[dict[str, Any]]:
-        return list(self.answer(list(letters)).get("in", []))
-
-    def dm(self, to: str, text: str = "안녕") -> str:
-        """1:1 하나 — 받음 확인이 ok 면 `ok`, 아니면 까닭 코드."""
-        return _code(self.say(self.letter("dm", to, m=text)))
-
-    def heard(self) -> list[tuple[str, str]]:
-        """받은 1:1 — (보낸 이 이름, 글)."""
-        got = self.answer().get("in", [])
-        return [(item["from"]["name"], item["m"]) for item in got if item["k"] == "dm"]
-
-    def leave(self) -> None:
-        community.current().leave(None, {"session": self.session})
-
-
-def _code(got: list[dict[str, Any]]) -> str:
-    acks = [item for item in got if item["k"] == "ack"]
-    assert len(acks) == 1, got
-    return "ok" if acks[0]["ok"] else str(acks[0]["code"])
 
 
 def _guest() -> Guest:
@@ -193,14 +153,14 @@ def test_an_out_list_is_read_up_to_eight() -> None:
 def test_a_number_is_taken_once_and_a_new_session_starts_over() -> None:
     a, b = Poller(1, "감자"), Poller(2, "고구마")
     letter = a.letter("dm", b.by, m="한 번")
-    assert _code(a.say(letter)) == "ok"
+    assert code_of(a.say(letter)) == "ok"
     assert a.say(letter) == [], "폴링 되보냄 — 답 없이 버린다"
     assert a.say({**letter, "i": 0}) == []
     assert b.heard() == [("감자", "한 번")]
     for i in (None, "2", 2.0, True, -1, 2**53):
         assert a.say({**letter, "i": i}) == [], i
     a.join("감자")
-    assert _code(a.say(letter)) == "ok", "새 세션이면 가장 큰 번호도 새로 선다"
+    assert code_of(a.say(letter)) == "ok", "새 세션이면 가장 큰 번호도 새로 선다"
     assert b.heard() == [("감자", "한 번")]
 
 
@@ -226,7 +186,7 @@ def test_bad_shapes_and_big_letters_are_refused_by_their_own_codes(clock: Clock)
 
     def code(**fields: Any) -> str:
         a.number += 1
-        return _code(a.say({"t": "x", "i": a.number, "k": "dm", "to": b.by, **fields}))
+        return code_of(a.say({"t": "x", "i": a.number, "k": "dm", "to": b.by, **fields}))
 
     odd: list[dict[str, Any]] = [
         {"b": "글"},
@@ -305,7 +265,7 @@ def test_the_sender_is_only_what_the_hub_checked() -> None:
     forged = {"by": c.by, "name": "옥수수"}
     letter = a.letter("dm", b.by, m="누구게", **{"from": forged, **forged})
     got = a.say({**letter, "from": forged, **forged, "session": c.session, "key": device(3)})
-    assert _code(got) == "ok"
+    assert code_of(got) == "ok"
     assert b.answer()["in"][0]["from"] == {"by": a.by, "name": "감자"}
     # 아이디를 바꿔 들어와도 by 는 그 사람 것이고 이름은 지금 확인한 아이디다.
     a.join("토마토")
@@ -353,13 +313,13 @@ def test_dm_and_newcomer_buckets_and_coming_back_does_not_refill(clock: Clock) -
 def test_setting_bucket(clock: Clock) -> None:
     a, b = Poller(1, "감자"), Poller(2, "고구마")
     for index in range(5):
-        assert _code(a.say(a.letter("set", dm=bool(index % 2)))) == "ok"
-        assert _code(a.say(a.letter("blk", b.by, on=bool(index % 2)))) == "ok"
-    assert _code(a.say(a.letter("set", dm=True))) == "rate"
-    assert _code(a.say(a.letter("blk", b.by, on=True))) == "rate"
+        assert code_of(a.say(a.letter("set", dm=bool(index % 2)))) == "ok"
+        assert code_of(a.say(a.letter("blk", b.by, on=bool(index % 2)))) == "ok"
+    assert code_of(a.say(a.letter("set", dm=True))) == "rate"
+    assert code_of(a.say(a.letter("blk", b.by, on=True))) == "rate"
     assert b.dm(a.by) == "ok", "통이 비어 못 바꾼 것은 바뀌지 않았다"
     clock.advance(1)
-    assert _code(a.say(a.letter("blk", b.by, on=True))) == "ok"
+    assert code_of(a.say(a.letter("blk", b.by, on=True))) == "ok"
     assert b.dm(a.by) == "closed"
 
 
@@ -424,12 +384,12 @@ def test_not_receiving_is_set_at_join_and_by_letter(clock: Clock) -> None:
     a = Poller(1, "감자")
     b = Poller(2, "고구마", off={"dm": True, "play": False})
     assert a.dm(b.by) == "closed"
-    assert _code(b.say(b.letter("set", dm=False))) == "ok"
+    assert code_of(b.say(b.letter("set", dm=False))) == "ok"
     assert a.dm(b.by) == "ok"
-    assert _code(b.say(b.letter("set", play=True))) == "ok"
+    assert code_of(b.say(b.letter("set", play=True))) == "ok"
     assert a.dm(b.by) == "ok", "적은 칸만 바뀐다"
     for odd in ({}, {"dm": 1}, {"dm": True, "play": "x"}, {"other": True}):
-        assert _code(b.say(b.letter("set", **odd))) == "bad"
+        assert code_of(b.say(b.letter("set", **odd))) == "bad"
     b.join("고구마", off={"dm": True})
     clock.advance(5)
     assert a.dm(b.by) == "closed"
@@ -441,7 +401,7 @@ def test_not_receiving_is_set_at_join_and_by_letter(clock: Clock) -> None:
 
 def test_a_block_follows_the_person_through_new_names_and_sessions(clock: Clock) -> None:
     a, b = Poller(1, "감자"), Poller(2, "고구마")
-    assert _code(b.say(b.letter("blk", a.by, on=True))) == "ok"
+    assert code_of(b.say(b.letter("blk", a.by, on=True))) == "ok"
     assert a.dm(b.by) == "closed"
     a.leave()
     a.join("토마토")
@@ -468,7 +428,7 @@ def test_a_block_follows_the_person_through_new_names_and_sessions(clock: Clock)
         b.join("고구마", blk=names)
         clock.advance(1)
         assert a.dm(b.by) == "closed", names
-    assert _code(b.say(b.letter("blk", a.by, on=False))) == "ok"
+    assert code_of(b.say(b.letter("blk", a.by, on=False))) == "ok"
     clock.advance(5)
     assert a.dm(b.by) == "ok"
 
@@ -483,30 +443,32 @@ def test_names_not_here_yet_are_blocked_when_they_come_in(clock: Clock) -> None:
     a.join("토마토")
     b.join("고구마")
     assert a.dm(b.by) == "closed", "막은 사람이 없는 사이 들어왔다 아이디를 바꿔도"
-    assert _code(b.say(b.letter("blk", n="감자", on=False))) == "ok"
+    assert code_of(b.say(b.letter("blk", n="감자", on=False))) == "ok"
     clock.advance(5)
     assert a.dm(b.by) == "ok", "쥔 옛 아이디로도 푼다"
-    assert _code(b.say(b.letter("blk", n="아직없음", on=True))) == "ok"
+    assert code_of(b.say(b.letter("blk", n="아직없음", on=True))) == "ok"
     assert Poller(5, "아직없음").dm(b.by) == "closed"
 
 
 def test_block_letters_out_of_shape_to_myself_and_past_fifty() -> None:
     hub = community.current()
     b = Poller(2, "고구마")
-    desk = hub.relay.desk(hub._persons[f"dev:{device(2)}"])
+    desk = hub.relay.desk(hub._persons[person_key(2)])
     for fields in ({"on": 1, "n": "감자"}, {"n": "감자"}, {"on": True}, {"on": True, "n": "<b>"}):
-        assert _code(b.say(b.letter("blk", None, **fields))) == "bad"
-    assert _code(b.say(b.letter("blk", "없는by", on=True))) == "gone"
-    assert _code(b.say(b.letter("blk", b.by, on=True))) == "gone"
-    assert _code(b.say(b.letter("blk", "없는by", n="감자", on=True))) == "ok", "없으면 아이디로"
+        assert code_of(b.say(b.letter("blk", None, **fields))) == "bad"
+    assert code_of(b.say(b.letter("blk", "없는by", on=True))) == "gone"
+    assert code_of(b.say(b.letter("blk", b.by, on=True))) == "gone"
+    assert code_of(b.say(b.letter("blk", "없는by", n="감자", on=True))) == "ok", "없으면 아이디로"
     assert list(desk.blocked) == ["name:감자"]
     b.join("고구마", blk=[f"이웃{index}" for index in range(60)])
     assert len(desk.blocked) == R.BLOCK_LIMIT
     assert "name:감자" not in desk.blocked, "넘치면 이번에 오지 않은 것부터 걷는다"
-    assert _code(b.say(b.letter("blk", n="하나더", on=True))) == "full"
-    assert _code(b.say(b.letter("blk", n="이웃0", on=True))) == "ok", "이미 막은 사람은 그대로 된다"
-    assert _code(b.say(b.letter("blk", n="이웃0", on=False))) == "ok"
-    assert _code(b.say(b.letter("blk", n="하나더", on=True))) == "ok"
+    assert code_of(b.say(b.letter("blk", n="하나더", on=True))) == "full"
+    assert code_of(b.say(b.letter("blk", n="이웃0", on=True))) == "ok", (
+        "이미 막은 사람은 그대로 된다"
+    )
+    assert code_of(b.say(b.letter("blk", n="이웃0", on=False))) == "ok"
+    assert code_of(b.say(b.letter("blk", n="하나더", on=True))) == "ok"
 
 
 def test_blocking_drops_the_lines_still_waiting_from_that_person() -> None:
@@ -526,7 +488,7 @@ def test_block_lists_of_people_away_are_kept_only_so_far(monkeypatch: pytest.Mon
     assert talker.dm(a.by) == "ok"
     for leaver in (*holders, talker):
         leaver.leave()
-    desks = [hub.relay.desk(hub._persons[f"dev:{device(index)}"]) for index in (0, 1, 2, 4)]
+    desks = [hub.relay.desk(hub._persons[person_key(index)]) for index in (0, 1, 2, 4)]
     assert [len(desk.blocked) for desk in desks] == [0, 1, 1, 0], "오래된 사람의 목록부터 걷는다"
     assert desks[3].off == {"play"}, "막은 목록이 없는 사람은 세지 않는다"
     holders[0].join("이웃0", blk=["감자"])
@@ -676,7 +638,7 @@ def test_the_village_value_keeps_the_village_and_turns_letters_off(
         a.letter("blk", b.by, on=True),
         a.letter("set", dm=True),
     ):
-        assert _code(a.say(letter)) == "off"
+        assert code_of(a.say(letter)) == "off"
     assert b.heard() == []
     late = json.loads(hub.join_poll(f"dev:{device(3)}", {"name": "옥수수", "caps": CAPS})[1])
     assert late["data"]["caps"] == ["delta"] and late["data"]["me"]["cp"] == ["delta"]
@@ -715,7 +677,7 @@ def test_the_counts_are_numbers_only() -> None:
     a, b = Poller(1, "감자"), Poller(2, "고구마")
     Poller(3, "옥수수", caps=["delta"])
     assert a.dm(b.by, "비밀 말") == "ok" and a.dm("없음") == "gone"
-    assert _code(b.say(b.letter("blk", a.by, on=True))) == "ok" and a.dm(b.by) == "closed"
+    assert code_of(b.say(b.letter("blk", a.by, on=True))) == "ok" and a.dm(b.by) == "closed"
     snapshot = hub.snapshot()
     assert snapshot["labels"] == {"delta": 3, "dm": 2}
     assert snapshot["sent"] == {"dm": 1, "blk": 1}
@@ -745,7 +707,7 @@ def test_a_new_kind_is_attached_with_its_label() -> None:
     hub.relay.on("inv", invite, "play")
     assert a.say(a.letter("inv", b.by, g="om")) == [], "그 이름표를 내지 않은 화면"
     hub.relay.on("inv", invite, "dm")
-    assert _code(a.say(a.letter("inv", b.by, g="om"))) == "ok"
+    assert code_of(a.say(a.letter("inv", b.by, g="om"))) == "ok"
     assert b.answer()["in"] == [{"k": "asked", "from": {"by": a.by}, "g": "om"}]
-    assert _code(b.say(b.letter("blk", a.by, on=True))) == "ok"
-    assert _code(a.say(a.letter("inv", b.by, g="om"))) == "closed"
+    assert code_of(b.say(b.letter("blk", a.by, on=True))) == "ok"
+    assert code_of(a.say(a.letter("inv", b.by, g="om"))) == "closed"

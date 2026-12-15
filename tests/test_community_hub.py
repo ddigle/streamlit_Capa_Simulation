@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -785,7 +786,7 @@ def test_the_build_is_null_until_the_host_names_it_and_a_reset_clears_it(
     assert _data(_poll(2, "고구마", caps=[]))["build"] == "village-Demo_2.js"
     community.reset(clock=Clock(), autotick=False)
     assert community.build_name() is None
-    assert community.CAPS == ("delta", "dm"), "바뀐 칸 · 1:1 — 놀이는 그 기능을 짓는 단계가 더한다"
+    assert community.CAPS == ("delta", "dm", "play"), "바뀐 칸 · 1:1 · 놀이"
 
 
 # --------------------------------------------------------------------------- 바뀐 칸만
@@ -1044,8 +1045,9 @@ def test_delta_only_guests_get_the_same_bytes_as_before_envelopes(
 ) -> None:
     """① 판 화면(이름표 `delta` 하나)이 받는 글 — 봉투를 모르는 허브가 주던 것과 바이트까지 같다.
 
-    1:1 을 끈 허브(`village`)면 그대로이고, 켠 허브에서는 이웃끼리 말하고 막아도 허브 · 이웃의
-    이름표 목록(`caps` · `cp`)에 `dm` 이 더해지는 것 말고는 같다."""
+    1:1 · 놀이를 끈 허브(`village`)면 그대로이고, 켠 허브에서는 이웃끼리 말하고 막아도 허브 · 이웃의
+    이름표 목록(`caps` · `cp`)에 `dm` · `play` 가 더해지는 것 말고는 같다(이웃이 노는 장면은
+    `test_community_rooms.py`)."""
     with monkeypatch.context() as quiet:
         quiet.setenv(community.COMMUNITY_SWITCH_ENV, community.SWITCH_VILLAGE)
         assert _delta_view(quiet, Clock(), talk=False) == _PINNED_DELTA
@@ -1053,7 +1055,8 @@ def test_delta_only_guests_get_the_same_bytes_as_before_envelopes(
     talked = _delta_view(monkeypatch, Clock(), talk=True)
     sent = community.current().snapshot()["sent"]
     assert sent == {"dm": 2, "blk": 1}, "이웃 사이 말이 실제로 오갔다"
-    assert [text.replace('["delta","dm"]', '["delta"]') for text in talked] == _PINNED_DELTA
+    more = re.compile(r'\["delta","dm"(,"play")?\]')
+    assert [more.sub('["delta"]', text) for text in talked] == _PINNED_DELTA
     assert not any('"in":' in text for text in talked)
 
 
