@@ -369,6 +369,13 @@ const TABLES_LEFT: Record<string, number> = {
 }
 
 describe('갈라 쓰기 금지 그물 — 표', () => {
+  it('표에 올리면 뜨는 막대는 공용 표 도구 막대 하나다 — 화면 · 표가 막대 · 칸 판 · 찾기 칸을 손으로 짓지 않는다', () => {
+    const hand = files(/\.tsx$/).filter((name) => !name.startsWith('ui/kit/') && /["'`\s]capa-table-(?:tools|pick-menu|search)\b/.test(code(name)))
+    expect(hand).toEqual([])
+    const using = files(/\.tsx$/).filter((name) => !/^(?:ui\/kit|dev)\//.test(name) && /<TableTools[\s>]/.test(code(name)))
+    expect(using).toEqual(['grid/view/LocalBar.tsx', 'screens/space_status/FloorTable.tsx', 'ui/DataTable.tsx'])
+  })
+
   it('<table> 은 공용 표에만 선다 — 남은 자리는 장부의 파일 · 수뿐이다(규격 N3)', () => {
     const drawing: Record<string, number> = {}
     for (const name of files(/\.tsx$/)) {

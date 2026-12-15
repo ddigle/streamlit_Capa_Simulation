@@ -8,9 +8,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { ApiError, getJson } from '../../api/client.ts'
 import type { Cell, TableCsv } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
-import { ToolButton } from '../../ui/DataTable.tsx'
+import { FindBox } from '../../ui/FindBox.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { ColumnPicker } from '../../ui/kit/ColumnPicker.tsx'
+import { COLUMN_TEXT } from '../../ui/kit/ColumnPicker.tsx'
+import { TableTools, TOOL_TEXT } from '../../ui/kit/TableTools.tsx'
 import { closeInPlace, openInPlace } from '../../ui/modal.ts'
 import {
   columnShares,
@@ -19,7 +20,6 @@ import {
   INDEX_COLUMN,
   indexCells,
   nextSort,
-  resultLabel,
   searchHits,
   stepHit,
   visibleOrder,
@@ -28,15 +28,6 @@ import {
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import type { ReadTable, TableColumn } from './api.ts'
 
-// 막대 단추 이름 — 공용 읽기 표(ui/DataTable)와 같은 글. 막대 단추 · 칸 판 줄 · 판 자리 셈도 공용 읽기 표 것을 쓴다.
-const SEARCH_LABEL = '찾기'
-const PREV_LABEL = '앞 찾은 칸'
-const NEXT_LABEL = '다음 찾은 칸'
-const CSV_LABEL = 'CSV 내려받기'
-const FULL_LABEL = '전체 화면'
-const FULL_EXIT_LABEL = '전체 화면 닫기'
-/** 지금 칸 판의 색인 줄 글(Streamlit 「(index)」 — 공용 읽기 표와 같음). 층 목록 표는 색인을 감춘 채(hide_index) 서서 처음은 꺼져 있다. */
-const INDEX_LABEL = '(index)'
 // 지금 st.dataframe 선택 칸(selection_mode="single-row" — 줄 앞 체크 칸) 폭과 체크 칸(CheckboxColumn — glide 불 칸 잰 폭) 최소 폭(두 앱 잼
 // w12-space geo-after: 넓은 창 칸 경계 · 390 창 표 안 폭 415).
 const SELECT_PX = 33
@@ -185,7 +176,6 @@ export function FloorTableView(props: {
   const [hidden, setHidden] = useState<readonly string[]>([])
   const [sort, setSort] = useState<Sort>(null)
   const [indexShown, setIndexShown] = useState(false)
-  const [picking, setPicking] = useState(false)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [hit, setHit] = useState(-1)
@@ -293,13 +283,18 @@ export function FloorTableView(props: {
     const row = target ? scroller.current?.querySelectorAll('tbody tr')[target.position] : null
     if (row instanceof HTMLElement && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
   }
+  const closeFind = () => {
+    setQuery('')
+    setHit(-1)
+    setSearching(false)
+  }
   const empty = table.rows.length === 0
 
   return (
     <dialog
       ref={dialog}
       className="capa-table-dialog capa-space-table-dialog"
-      aria-label={full ? `${props.label ?? '층 목록'} ${FULL_LABEL}` : undefined}
+      aria-label={full ? `${props.label ?? '층 목록'} ${TOOL_TEXT.full}` : undefined}
       onCancel={(event) => {
         event.preventDefault()
         setFull(false)
@@ -309,78 +304,52 @@ export function FloorTableView(props: {
       }}
     >
       <div className="capa-space-tablebox" data-full={full || undefined}>
-        <div className="capa-table-tools" data-open={searching || full || picking || undefined}>
-          {searching ? (
-            <input
-              className="capa-table-search"
-              type="search"
-              aria-label={SEARCH_LABEL}
-              placeholder={SEARCH_LABEL}
-              value={query}
-              // 찾기 칸은 열자마자 글을 받는다(지금 표 도구 막대 찾기와 같다).
-              // oxlint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus
-              onChange={(event) => {
-                setQuery(event.target.value)
+        {/* 공용 표 도구 막대 — 칸 보이기 · 숨기기 → CSV → 찾기 → 전체 화면. 빈 표는 전체 화면만(공용 읽기 표와 같음). */}
+        <TableTools
+          look="tool"
+          open={searching || full}
+          columns={
+            empty
+              ? null
+              : {
+                  items: table.columns.map((column) => ({ key: column.name, label: column.name, shown: !hidden.includes(column.name) })),
+                  onItem: (name, on) => setHidden(on ? hidden.filter((item) => item !== name) : [...hidden, name]),
+                  onAll: (on) => {
+                    setHidden(on ? [] : table.columns.map((column) => column.name))
+                    setIndexShown(on)
+                  },
+                  index: { shown: indexShown, onChange: setIndexShown },
+                }
+          }
+          onCsv={!empty && csv ? () => void saveCsv(csv, hidden, order, indexShown, () => void queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' })) : null}
+          onFind={empty ? null : () => (searching ? closeFind() : setSearching(true))}
+          full={fullscreenOn ? { on: full, onToggle: () => setFull((on) => !on), buttonRef: fullToggle } : null}
+        />
+        {searching ? (
+          // 찾기 상자는 공용 읽기 표와 같은 자리(표 오른쪽 위에 뜬 상자) — 찾기만 닫는 Esc 는 전체 화면 · 둘레 팝오버로 번지지 않는다.
+          <div className="capa-find-rail">
+            <FindBox
+              query={query}
+              count={query.trim() ? hits.length : null}
+              onQuery={(text) => {
+                setQuery(text)
                 setHit(-1)
               }}
-              onBlur={() => {
-                if (!query) setSearching(false)
-              }}
+              onStep={go}
+              onClose={closeFind}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.preventDefault()
-                  setQuery('')
-                  setSearching(false)
+                  event.stopPropagation()
+                  closeFind()
                 } else if (event.key === 'Enter') {
                   event.preventDefault()
                   go(event.shiftKey ? -1 : 1)
                 }
               }}
             />
-          ) : null}
-          {searching && query.trim() ? (
-            <>
-              <output className="capa-table-results">{resultLabel(hits.length)}</output>
-              {/* 위아래 단추에는 풍선이 없다(공용 읽기 표 · 지금 찾기 상자 Previous · Next Result 와 같음). */}
-              <button type="button" className="capa-tool" aria-label={PREV_LABEL} disabled={!hits.length} onClick={() => go(-1)}>
-                <Icon name="arrow_upward" />
-              </button>
-              <button type="button" className="capa-tool" aria-label={NEXT_LABEL} disabled={!hits.length} onClick={() => go(1)}>
-                <Icon name="arrow_downward" />
-              </button>
-            </>
-          ) : null}
-          {/* 숨긴 칸 수는 색인 칸을 뺀 셈이다(공용 읽기 표와 같음 — grid-21). */}
-          {empty ? null : (
-            <ColumnPicker
-              look="tool"
-              items={table.columns.map((column) => ({ key: column.name, label: column.name, shown: !hidden.includes(column.name) }))}
-              onItem={(name, on) => setHidden(on ? hidden.filter((item) => item !== name) : [...hidden, name])}
-              onAll={(on) => {
-                setHidden(on ? [] : table.columns.map((column) => column.name))
-                setIndexShown(on)
-              }}
-              index={{ shown: indexShown, onChange: setIndexShown }}
-              onOpenChange={setPicking}
-            />
-          )}
-          {!empty && csv ? (
-            <ToolButton
-              label={CSV_LABEL}
-              icon="download"
-              onClick={() =>
-                void saveCsv(csv, hidden, order, indexShown, () => void queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' }))
-              }
-            />
-          ) : null}
-          {empty ? null : (
-            <ToolButton label={SEARCH_LABEL} icon="search" onClick={() => setSearching(true)} />
-          )}
-          {fullscreenOn ? (
-            <ToolButton ref={fullToggle} label={full ? FULL_EXIT_LABEL : FULL_LABEL} icon={full ? 'fullscreen_exit' : 'fullscreen'} onClick={() => setFull((on) => !on)} />
-          ) : null}
-        </div>
+          </div>
+        ) : null}
         <div className={`st-dataframe${props.className ? ` ${props.className}` : ''}`} data-testid={props.testId} aria-label={props.label} ref={scroller}>
           <table ref={tableRef} style={{ minWidth }}>
             <colgroup>
@@ -392,7 +361,7 @@ export function FloorTableView(props: {
               <tr>
                 {selectable ? <th className="st-df-select" aria-hidden="true" /> : null}
                 {indexShown ? (
-                  <HeadCell kind="number" help={null} sort={sort?.column === INDEX_COLUMN ? sort.dir : null} label={INDEX_LABEL} onSort={() => setSort(nextSort(sort, INDEX_COLUMN))} index>
+                  <HeadCell kind="number" help={null} sort={sort?.column === INDEX_COLUMN ? sort.dir : null} label={COLUMN_TEXT.index} onSort={() => setSort(nextSort(sort, INDEX_COLUMN))} index>
                     {''}
                   </HeadCell>
                 ) : null}

@@ -1,6 +1,6 @@
 // Purpose: 시험 — Space 층 목록 표 도구 막대(칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면 — 지금 st.dataframe 막대 차례 · 칸 판 여는 초점 · 둘레 판 안에서 칸 판 자체 Esc 는 칸 판만)와 줄 누름.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FloorTable } from './api.ts'
 import { FloorTableView } from './FloorTable.tsx'
@@ -179,17 +179,27 @@ describe('Space 층 목록 표 도구 막대', () => {
     expect(Math.round(total)).toBe(100)
   })
 
-  it('찾기 — 줄을 거르지 않고 맞는 칸을 밝히며 건수를 「n results」 로 말한다(지금 막대 찾기 「C2」 → 6 results 꼴)', () => {
+  it('찾기 — 공용 찾기 상자로 줄을 거르지 않고 맞는 칸을 밝히며 건수를 「n results」 로 말한다', () => {
     setup()
     fireEvent.click(tool('찾기'))
-    const box = document.querySelector('.capa-table-search') as HTMLInputElement
+    // 공용 읽기 표와 같은 찾기 상자(표 오른쪽 위에 뜬 상자) — 막대 안에 칸을 따로 두지 않는다.
+    // 표를 싼 <dialog> 는 전체 화면 동안만 열린다 — 닫힌 동안의 자리라 hidden 으로 찾는다.
+    const find = screen.getByRole('search', { hidden: true })
+    expect(document.querySelector('.capa-table-tools')?.contains(find)).toBe(false)
+    const box = within(find).getByRole('textbox', { name: '찾기', hidden: true }) as HTMLInputElement
+    expect(within(find).getByRole('status', { hidden: true }).textContent).toBe('검색어를 입력하세요')
     fireEvent.change(box, { target: { value: 'C2' } })
-    expect(document.querySelector('.capa-table-results')?.textContent).toBe('2 results')
+    expect(within(find).getByRole('status', { hidden: true }).textContent).toBe('2 results')
     expect(document.querySelectorAll('[data-testid=tbl] tbody tr')).toHaveLength(3)
     expect(document.querySelectorAll('[data-testid=tbl] td[data-match]')).toHaveLength(2)
     fireEvent.keyDown(box, { key: 'Escape' })
-    expect(document.querySelector('.capa-table-search')).toBeNull()
+    expect(screen.queryByRole('search', { hidden: true })).toBeNull()
     expect(document.querySelectorAll('[data-testid=tbl] td[data-match]')).toHaveLength(0)
+    // 찾기 단추는 여닫는다 — 닫으면 찾은 글도 걷힌다(공용 읽기 표와 같음).
+    fireEvent.click(tool('찾기'))
+    fireEvent.change(screen.getByRole('textbox', { name: '찾기', hidden: true }), { target: { value: 'C2' } })
+    fireEvent.click(tool('찾기'))
+    expect([screen.queryByRole('search', { hidden: true }), document.querySelectorAll('[data-testid=tbl] td[data-match]').length]).toEqual([null, 0])
   })
 
   it('줄을 누르면 그 층을 연다', () => {
