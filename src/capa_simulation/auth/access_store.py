@@ -19,7 +19,10 @@
 환경변수 `CAPA_ACCESS_USERS` 를 그대로 쓰고, 그것도 비면 빈 명단이다(「못 읽음」 이 아니다). 첫
 저장이 그 목록 + 고침을 판 1 로 쓰고, 그 뒤로 환경변수는 듣지 않는다. 받아 둔 파일이 있었는데 없다고
 하면 실패(`KIND_FILE_GONE`)이고 메모리 명단을 그대로 둔다 — 메모리가 마지막 사본일 수 있고, 저장소
-앞단의 일시 오류로 전원을 거절하지 않게.
+앞단의 일시 오류로 전원을 거절하지 않게. 그 사본은 개발자가 새 화면 Admin 「접속 명단」 의
+「기억한 명단으로 파일 다시 만들기」(`restore_file`)로 파일에 다시 쓴다 — 저장소에 파일이 정말 없을
+때만(GET 의 `NoSuchKey`), 사람 · 등급 · 칸 · 판 번호 그대로다. 재시작하면 사본도 사라지므로 그 전에
+누른다.
 
 **첫 판은 처음 한 번뿐이다.** 메모리는 재시작하면 비므로 「받아 둔 파일」 만으로는 새 프로세스가
 처음과 사라짐을 못 가른다 — 그러면 파일이 지워진 뒤 옛 환경변수 명단이 되살아나 닫힘이 열림으로
@@ -158,6 +161,10 @@ class EnvAdminError(PermissionError):
 
 class RegisterRefusedError(ValueError):
     """스스로 등록할 수 없는 계정이다(명단 항목 꼴이 아님) — 쓰지 않는다."""
+
+
+class FilePresentError(RuntimeError):
+    """저장소에 명단 파일이 있다 — 기억한 명단으로 덮지 않는다(「다시 읽기」 로 받는다)."""
 
 
 @dataclass(frozen=True)
@@ -851,6 +858,133 @@ def _audit_grade_change(
                 **_audit_revisions(before.revision, result.revision, out=out),
             },
         )
+
+
+def can_restore(cfg: SsoConfig) -> bool:
+    """「기억한 명단으로 파일 다시 만들기」 를 세울 칸인가 — 받아 둔 파일의 명단이 메모리에 있고
+    마지막 읽기가 「파일 없음」 이다. 저장소에 가지 않는다(쓰기가 저장소를 다시 본다). 값 없음."""
+    if not is_on(cfg):
+        return False
+    source = runtime.access_source()
+    return (
+        source is not None
+        and _holds_a_file(source)
+        and source.problem is not None
+        and source.problem.kind == KIND_FILE_GONE
+    )
+
+
+def _file_present(target: S3Target, key: str, moment: int) -> bool:
+    """저장소에 명단 파일이 있는가 — GET 의 `NoSuchKey` 만 없음이다(HEAD 는 앞단의 코드 없는 404 를
+    없음으로 읽어 멀쩡한 파일을 덮을 수 있다). 어떤 실패든 `S3Failure` 하나다."""
+    try:
+        return get_object(target, key, moment=moment) is not None
+    except S3Failure:
+        raise
+    except Exception as exc:  # noqa: BLE001 — 예상 못 한 실패도 저장소 실패다
+        failure = S3Failure(KIND_OTHER, code=type(exc).__name__)
+    raise failure
+
+
+def restore_file(
+    cfg: SsoConfig, identity: Identity | None, *, now: int | None = None
+) -> ListDocument:
+    """Admin 「기억한 명단으로 파일 다시 만들기」 — 받아 둔 뒤 저장소에서 사라진 명단 파일을
+    메모리의 한 벌 그대로 다시 쓴다. 개발자만. 스레드 풀에서 부른다(네트워크).
+
+    쓰기 직전에 저장소를 다시 보고(`_file_present`) 파일이 없을 때만 쓴다. 사람 · 등급 · 이름 · 부서
+    · 고친 기록 · 판 번호를 그대로 쓰고(누가 다시 만들었는지는 사건 · 감사 줄에), 표지는 명단
+    다음이다(첫 판 차례 그대로). 받아 둔 파일이 없는 칸(못 읽음 · 환경변수 첫 판)은 기억한 명단이
+    없어 `StoreUnreadError` 다 — 첫 판은 첫 저장이 파일을 만든다.
+
+    `NotAdminError` · `StoreUnreadError` · `FilePresentError`(파일이 있음 — 덮지 않는다) ·
+    `SaveUnconfirmedError`(PUT 의 답을 받지 못함 — 들어갔는지 모른다) · `S3Failure`(받기 · 쓰기
+    실패)를 낸다. 어느 쪽이든 메모리는 그대로다. 돌려주는 것은 쓴 한 벌이다.
+    """
+    moment = int(time.time()) if now is None else now
+    actor = _require_admin(cfg, identity, moment).loginid
+    with _IO_LOCK:
+        source = runtime.access_source()
+        target = cfg.access_s3
+        if (
+            not is_on(cfg)
+            or source is None
+            or source.document is None
+            or target is None
+            or not _holds_a_file(source)
+        ):
+            raise StoreUnreadError
+        remembered = source.document
+        body = render_document(remembered)
+        # 쓴 파일을 다시 읽은 꼴 — 못 읽은 항목 · 모르는 등급은 그 쓰기로 빠지거나 `user` 가 된다.
+        written = parse_document(body)
+        try:
+            if _file_present(target, cfg.access_object_key, moment):
+                runtime.record_event(
+                    "access_save_failed",
+                    level=logging.WARNING,
+                    loginid=actor,
+                    reason="file_present",
+                )
+                _audit_restore(actor, remembered, out="fail")
+                raise FilePresentError
+            etag = _put_noting_no_answer(target, cfg.access_object_key, body, moment)
+        except S3Failure as failure:
+            _audit_restore(
+                actor,
+                remembered,
+                out="unknown" if isinstance(failure, SaveUnconfirmedError) else "fail",
+            )
+            problem = problem_of(failure)
+            runtime.publish_access_source(replace(source, save_problem=problem))
+            runtime.record_event(
+                "access_save_failed",
+                level=logging.WARNING,
+                loginid=actor,
+                reason=problem.kind,
+                status=str(problem.status or "-"),
+            )
+            raise
+        mark_missing = not _left_seed_mark(target, moment, actor=actor)
+        runtime.publish_access_source(
+            replace(
+                source,
+                access=compose_access(cfg.access, written),
+                document=written,
+                etag=etag,
+                # 저장소에 다시 닿았고 방금 쓴 것이 지금 명단이다 — 「파일 없음」 경고를 걷는다.
+                problem=None,
+                saved_at=moment,
+                save_problem=None,
+                seeded=False,
+                seed_mark_pending=mark_missing,
+            )
+        )
+        runtime.record_event(
+            "access_restored",
+            loginid=actor,
+            users=str(len(written.entries)),
+            revision=str(written.revision),
+            dropped=str(remembered.unreadable),
+        )
+        _audit_restore(actor, written, out="success")
+        _audit_side_effects(remembered, written.revision, actor=actor, verified=True, seeded=False)
+        return written
+
+
+def _audit_restore(actor: str, document: ListDocument, *, out: str) -> None:
+    """파일 다시 만들기의 감사 줄 — 사람 수 · 판(그대로). 대상 loginid 는 싣지 않는다(명단 전체)."""
+    audit_recorder.record(
+        "user_list_restored",
+        out=out,
+        actor=actor,
+        verified=True,
+        det={
+            "count": len(document.entries),
+            "rev_from": document.revision,
+            "rev_to": document.revision,
+        },
+    )
 
 
 @dataclass(frozen=True)

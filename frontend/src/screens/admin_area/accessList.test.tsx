@@ -66,6 +66,7 @@ const SECTION: Listed = {
   grid_texts: { errors: { pattern: 'loginid 꼴이 아닙니다 — 영문 · 숫자 · . _ @ - 만 씁니다' }, colErrors: {}, locked: '분류 칸은 고칠 수 없습니다', changesButton: '저장 전' },
   errors_text: '고칠 칸 {n}개',
   problems_lead: '저장하지 않았습니다 — ',
+  restore: null,
 }
 
 afterEach(() => {
@@ -186,6 +187,33 @@ describe('접속 명단 면', () => {
     const table = body.querySelector('[data-key="access_list_table"]') as HTMLElement
     const keyTexts = [...table.querySelectorAll('.cg-row:not(.cg-append) .cg-key')].map((cell) => cell.textContent)
     expect(keyTexts).toEqual(['1', '2', '3', ...Array.from({ length: 10 }, (_none, at) => `새 ${at + 1}`)])
+  })
+
+  it('「기억한 명단으로 파일 다시 만들기」 는 서버가 실어 보낸 동안만 다시 읽기 곁에 서고(풍선은 서버 글) · 누르면 본문 없이 보내고 결과는 알림창', async () => {
+    expect(mount().container.querySelector('[data-key="admin_area_access_list_restore"]')).toBeNull()
+    cleanup()
+    const calls: { url: string; method: string | undefined; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, method: init.method, body: JSON.parse(String(init.body)) })
+        const headers = new Headers({ 'Content-Type': 'application/json', 'X-Capa-Api': '1' })
+        const message = '기억한 명단으로 접속 명단 파일을 다시 만들었습니다 — 명단 3 · 버전 1'
+        return new Response(JSON.stringify({ data: { saved: true, level: 'success', message }, alerts: [], versions: {} }), { status: 200, headers })
+      }),
+    )
+    const view = mount({ ...SECTION, restore: { label: '기억한 명단으로 파일 다시 만들기', help: '다시 띄우기 전에 누름 풍선' } })
+    const row = view.container.querySelector('[data-key="admin_area_access_action_row"]') as HTMLElement
+    expect([...row.querySelectorAll('button')].map((node) => node.textContent)).toEqual(['save저장', 'refresh다시 읽기', 'restore_page기억한 명단으로 파일 다시 만들기'])
+    const restore = row.querySelector('[data-key="admin_area_access_list_restore"]') as HTMLButtonElement
+    expect(restore.dataset.kind).toBe('secondary')
+    await act(async () => {
+      fireEvent.click(restore)
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.url.endsWith('/admin/access-list/restore')).toBe(true)
+    expect(calls[0]?.method).toBe('POST')
+    expect(calls[0]?.body).toEqual({})
   })
 
   it('못 읽은 명단은 표 없이 「접속 명단 읽지 못함」', () => {

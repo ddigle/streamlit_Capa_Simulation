@@ -34,8 +34,8 @@
    "X": 41,
    "?": 0
   },
-  "catalog_rows": 215,
-  "catalog_rows_linked": 215
+  "catalog_rows": 216,
+  "catalog_rows_linked": 216
  },
  "groups": [
   {
@@ -23015,6 +23015,14 @@
       "화면",
       "is_stale",
       "reread"
+     ]
+    },
+    {
+     "id": "J28",
+     "route": "POST /api/admin/access-list/restore",
+     "kind": "쓰기(S3 명단 파일 다시 만들기)",
+     "by": [
+      "화면"
      ]
     }
    ],

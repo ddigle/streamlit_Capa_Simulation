@@ -98,6 +98,7 @@ SPECS: Final[tuple[EventSpec, ...]] = (
     _spec("user_grade_changed", "admin", "등급 바꿈", "grade_from", "grade_to", *_REV),
     _spec("user_bulk_dropped", "admin", "못 읽는 항목 정리", "count", *_REV),
     _spec("user_seeded", "admin", "명단 첫 판 심기", "count", *_REV),
+    _spec("user_list_restored", "admin", "명단 파일 다시 만들기", "count", *_REV),
     _spec("authz_admin_config", "admin", "개발자 구성", "admins", "admin_fp"),
     _spec("admin_token_set", "admin", "BigDataQuery 토큰 넣기", "result", "expires"),
     # 결과 · 까닭과 로그인 하위 프로세스 진단(`container_start_report.ChildDiag.fields` — 수 ·
