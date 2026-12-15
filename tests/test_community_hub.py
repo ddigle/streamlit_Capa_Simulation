@@ -706,6 +706,39 @@ def test_a_labeled_guest_gets_the_hub_caps_build_and_peer_labels(
     run(scene)
 
 
+@pytest.mark.parametrize("labeled_first", [True, False])
+def test_one_tick_draws_each_socket_in_its_own_form(
+    monkeypatch: pytest.MonkeyPatch, labeled_first: bool
+) -> None:
+    """같은 seen_v 의 이름표 소켓 · 이름표 없는 소켓이 한 틱에 받는 peers.
+
+    틱이 나눠 쥐는 것은 사람 목록뿐이라 꼴은 소켓마다다(들어온 차례를 바꿔도).
+    """
+    _hub_caps(monkeypatch)
+    hub = community.current()
+    a = _data(_poll(1, "감자", caps=["dm"]))
+
+    async def scene() -> tuple[dict[str, Any], dict[str, Any], str]:
+        first, second = await _guest().connect(), await _guest().connect()
+        labeled, plain = (first, second) if labeled_first else (second, first)
+        await first.say({**join_say("옥수수", 3), **({"caps": ["delta"]} if labeled_first else {})})
+        await second.say({**join_say("당근", 4), **({} if labeled_first else {"caps": ["delta"]})})
+        hub.tick()
+        await settle()
+        hub.sync(None, {"session": a["session"], "since": 0, "patch": {"x": 2}})
+        hub.tick()
+        await settle()
+        frames = labeled.last("peers"), plain.last("peers"), plain.texts()[-1]
+        await first.stop()
+        await second.stop()
+        return frames
+
+    with_cp, without, raw = run(scene)
+    assert [(p["name"], p["cp"]) for p in with_cp["updated"]] == [("감자", ["dm"])]
+    assert [list(p) for p in without["updated"]] == [["peer", "by", "name", "sid", "presence"]]
+    assert '"cp"' not in raw and without["updated"][0]["name"] == "감자"
+
+
 def test_caps_that_are_not_a_list_count_as_unlabeled(monkeypatch: pytest.MonkeyPatch) -> None:
     _hub_caps(monkeypatch)
     for index, caps in enumerate(("delta", {"delta": True}, None, 3), start=1):
