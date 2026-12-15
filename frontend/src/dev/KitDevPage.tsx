@@ -15,6 +15,7 @@ import { Popover } from '../ui/kit/Popover.tsx'
 import { SmallTable } from '../ui/kit/SmallTable.tsx'
 import { EmptyLine } from '../ui/kit/StateLine.tsx'
 import { TableTools } from '../ui/kit/TableTools.tsx'
+import { SidePane } from '../ui/SidePane.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -152,10 +153,13 @@ function Density(props: { step: 'work' | 'view' }) {
   )
 }
 
+const SIDE_KEYS = { frame: 'kit_side', left: 'kit_side_left', right: 'kit_side_right', splitter: 'kit_side_splitter', body: 'kit_side_body' }
+
 export default function KitDevPage() {
   const query = new URLSearchParams(window.location.search)
   const density = query.get('density') === 'view' ? 'view' : 'work'
   const [tab, setTab] = useState(0)
+  const [folded, setFolded] = useState(false)
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', query.get('theme') === 'dark' ? 'dark' : 'light')
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -320,19 +324,24 @@ export default function KitDevPage() {
           </div>
         </Section>
 
-        <Section id="K8" title="옆 판">
-          <div className="kx-side">
-            <div className="kx-side-head">
-              <span>호기 상세</span>
-              <Button label="닫기" icon="close" iconOnly kind="tertiary" size="sm" />
-            </div>
+        <Section id="K8" title="옆 판" wide>
+          <SidePane
+            left={<ReadTable />}
+            head={<span className="kx-side-title">호기 상세</span>}
+            railLabel="호기 상세"
+            folded={folded}
+            onFold={setFolded}
+            store="capa-kit-specimen-side"
+            stackMedia="(max-width: 640px)"
+            keys={SIDE_KEYS}
+          >
             <dl className="kx-pairs">
               <dt>호기</dt>
               <dd>DEMO-EQ-07</dd>
               <dt>상태</dt>
               <dd>가용</dd>
             </dl>
-          </div>
+          </SidePane>
         </Section>
 
         <Section id="K9" title="빈 칸 · 받는 중 · 못 그림 · 거부 글">

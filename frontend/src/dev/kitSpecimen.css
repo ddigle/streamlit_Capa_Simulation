@@ -356,17 +356,7 @@
   fill: var(--t-cat-6);
 }
 /* 옆 판 */
-.kx-side {
-  width: min(100%, 320px);
-  border-left: var(--t-border-w) solid var(--t-border-subtle);
-  background: var(--t-layer-1);
-}
-.kx-side-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--t-sp-2) var(--t-sp-3);
-  border-bottom: var(--t-border-w) solid var(--t-border-subtle);
+.kx-side-title {
   font-weight: var(--t-type-section-weight);
 }
 .kx-pairs {

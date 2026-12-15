@@ -43,6 +43,8 @@ function drawnLeft(): string {
 
 /** 칸막이 ← → 한 번 뒤 그린 왼쪽 몫 — 틀 안 폭(jsdom 은 안 여백 0)을 주고 누른다. */
 function stepped(width: number, key: 'ArrowLeft' | 'ArrowRight'): string {
+  // 한 걸음도 이 브라우저에 남는다 — 걸음마다 기억 몫 0.3 에서 시작한다.
+  window.localStorage.setItem(SPLIT_KEY, '0.3')
   const frame = mount()
   Object.defineProperty(frame, 'clientWidth', { configurable: true, value: width })
   const grip = frame.querySelector('.smg-splitter-grip') as HTMLElement
@@ -84,5 +86,11 @@ describe('시나리오 목록 두 칸 — 그리는 왼쪽 몫', () => {
     window.localStorage.setItem(SPLIT_KEY, '0.3')
     stubFrameValue('--capa-split-right-max', '0.75', { '--capa-split-right-cap': '100vw' })
     expect(stepped(1594, 'ArrowLeft')).toBe('28.00%')
+  })
+
+  it('← → 한 걸음도 끌기처럼 이 브라우저에 남는다(공용 칸막이 손잡이 — UI-PRF-04)', () => {
+    stubFrameValue('--capa-split-right-max', '0.75', { '--capa-split-right-cap': '100vw' })
+    const drawn = stepped(1200, 'ArrowRight')
+    expect(`${(Number(window.localStorage.getItem(SPLIT_KEY)) * 100).toFixed(2)}%`).toBe(drawn)
   })
 })

@@ -391,3 +391,15 @@ describe('갈라 쓰기 금지 그물 — 상태', () => {
     expect(hand).toEqual([])
   })
 })
+
+// ---------------------------------------------------------------- 옆 판(K8)
+describe('갈라 쓰기 금지 그물 — 옆 판', () => {
+  it('칸막이 손잡이는 공용 하나다 — 끌기를 손으로 짓는 화면이 없고, 옆 판 그릇 · 손잡이를 쓰는 곳은 셋뿐이다', () => {
+    const hand = files(/\.tsx$/).filter((name) => name !== 'ui/SidePane.tsx' && /aria-label="칸막이/.test(code(name)))
+    expect(hand).toEqual([])
+    const using = files(/\.tsx$/)
+      .filter((name) => !name.startsWith('dev/') && /<(?:SidePane|SideGrip)[\s>]/.test(code(name)))
+      .filter((name) => name !== 'ui/SidePane.tsx')
+    expect(using).toEqual(['screens/available_equipment_status/MasterSide.tsx', 'screens/process_capa_detail/index.tsx', 'screens/scenario_management/ListManagement.tsx'])
+  })
+})

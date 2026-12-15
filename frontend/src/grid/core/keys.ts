@@ -263,12 +263,12 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   {
     key: 'ArrowLeft',
     does: '왼쪽 칸 · 앞 탭 · 앞 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김) · 3D 걷기 왼쪽으로 돌기',
-    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx'],
+    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx'],
   },
   {
     key: 'ArrowRight',
     does: '오른쪽 칸 · 다음 탭 · 다음 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김) · 3D 걷기 오른쪽으로 돌기',
-    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx'],
+    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx'],
   },
   // 3D 보기 걷기 · 지도 · 순회 · 기준일(`[` `]`) · 전체 보기(`0`) — 글쇠 자리(code)로 읽고 Ctrl · ⌘ · Alt 가 함께면 받지 않는다(Space3DView). 마우스 대안은 끌기 · 「둘러보기」 · 「지도」 · 작은 지도 · 찾기 칸 누름 · 순회 띠 · 발치 기준일 칸 · 「전체 보기」.
   { key: 'KeyW', does: '3D 걷기 앞으로(↑ 와 같음)', where: ['space3d/motion.ts'] },

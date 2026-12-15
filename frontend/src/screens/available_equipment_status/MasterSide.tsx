@@ -4,7 +4,7 @@
 // 호기 · 저장 전 변경 · 저장 이력」 고르기, 그 뒤 본문(창 높이 안에서 스크롤 · 붙어 있음). 처음 폭은 옛 7:3 의 오른쪽(30% −
 // 28px)이고 360px · 40% 와 760px · 60% 사이로 잡는다(지금 SIDE_MIN · SIDE_MAX).
 import type { ReactNode } from 'react'
-import { clampSide, readSideHeld, SidePane, type SidePaneNames } from '../../ui/SidePane.tsx'
+import { clampSide, readSideHeld, SidePane } from '../../ui/SidePane.tsx'
 import { Segmented } from '../../ui/stlike/stlike.tsx'
 import type { SideName } from './masterTypes.ts'
 
@@ -14,20 +14,6 @@ const STORE = 'capa-equipment-side-react-v1'
  *  넓은 창에서만(지금 side_panel 좁은 창은 펼친 꼴). */
 export const STACK_MEDIA = '(max-width: 640px)'
 
-/** 설비 마스터 이름 — 공용 옆 판 그릇(ui/SidePane — 개편 grid-26)을 지금 DOM · 이름(eqm-*) · 폭 변수 그대로 부른다(꼴 바뀜 0). */
-const NAMES: SidePaneNames = {
-  frame: 'eqm-frame',
-  left: 'eqm-left',
-  right: 'eqm-right',
-  splitter: 'eqm-splitter',
-  grip: 'eqm-grip',
-  top: 'eqm-side-top',
-  fold: 'eqm-fold',
-  rail: 'eqm-rail',
-  railLabel: 'eqm-rail-label',
-  body: 'eqm-side-body',
-  widthVar: '--eqm-side-w',
-}
 const KEYS = {
   frame: 'equipment_master_frame',
   left: 'equipment_master_left',
@@ -56,7 +42,7 @@ export function MasterFrame(props: {
       onFold={props.onFold}
       store={STORE}
       stackMedia={STACK_MEDIA}
-      names={NAMES}
+      look="master"
       keys={KEYS}
       // 글자 언어 — 호기 상세 · 새 호기 · 저장 전 변경은 지금 표 부품 오른쪽 칸(grid.js emg-side — 뿌리 lang="ko"), 저장 이력은 Streamlit
       // 위젯(문서 언어 en)이다.
