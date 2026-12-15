@@ -11,7 +11,8 @@ import { pFloor, pWall } from './art/furniture.js';
 import { cancelHold } from './feats/deco.js';
 import { lookShirt } from './rules/look.js';
 import { FIELD } from './rules/farm.js';
-import { houseSolid } from './rules/house.js';
+import { houseSolid, DOOR_FRONT } from './rules/house.js';
+import { VILLAGE, FARM_STAGES, FARM_WAYS, HOUSE_STAGES } from './rules/stages.js';
 
 // ---- 땅 칸 ----------------------------------------------------------------
 const G = { GRASS: 0, PATH: 1, STONE: 2, WATER: 3, FIELD: 4, FLOOR: 5, WALL: 6, SIDE: 7, VOID: 8, MAT: 9 };
@@ -106,11 +107,13 @@ function borderTrees(sc, seed, gap) {
   for (let x = 0; x < sc.w; x++) for (const y of [0, sc.h - 1]) if (!gap(x, y) && gAt(sc, x, y) === G.GRASS) tree(sc, x, y, r() < 0.15 ? 1 : 0);
   for (let y = 1; y < sc.h - 1; y++) for (const x of [0, sc.w - 1]) if (!gap(x, y) && gAt(sc, x, y) === G.GRASS) tree(sc, x, y, r() < 0.15 ? 2 : 0);
 }
+// 테두리 나무의 틈 — 출구 칸과 그 위아래 한 칸
+const exitGap = (ex) => (x, y) => x === ex.x && y >= ex.y - 1 && y <= ex.y + ex.h;
 function sprinkleFlowers(sc, seed, p) { const r = mulberry32(seed); for (let i = 0; i < sc.w * sc.h; i++) if (sc.g[i] === G.GRASS && !sc.solid[i] && r() < p) sc.deco[i] = 1; }
 function fence(sc, x, y) { sc.fence[y * sc.w + x] = 1; rectSolid(sc, x, y, 1, 1); }
 
 export function buildVillage() {
-  const sc = Scene('v', 40, 26, '마을 광장');
+  const sc = Scene('v', VILLAGE.w, VILLAGE.h, '마을 광장');
   rectG(sc, 13, 7, 14, 9, G.STONE);
   rectG(sc, 27, 11, 13, 2, G.PATH); rectG(sc, 19, 16, 2, 4, G.PATH); rectG(sc, 4, 20, 32, 2, G.PATH);
   rectG(sc, 16, 6, 2, 1, G.PATH); rectG(sc, 9, 11, 4, 2, G.PATH);
@@ -132,40 +135,44 @@ export function buildVillage() {
   // 우편함 자리(이웃마다 하나 — 그릴 때 채운다)
   sc.mailSlots = [];
   for (const y of [19, 22]) for (const x of [6, 9, 12, 15, 23, 26, 29, 32]) sc.mailSlots.push([x, y]);
-  sc.exits.push({ x: 39, y: 11, w: 1, h: 2, to: 'farm', label: '내 농장으로' });
-  borderTrees(sc, 7, (x, y) => (x === 39 && y >= 10 && y <= 13));
+  sc.exits.push({ ...VILLAGE.toFarm, to: 'farm', label: '내 농장으로' });
+  borderTrees(sc, 7, exitGap(VILLAGE.toFarm));
   scatter(sc, 11, 30, (x, y) => (x >= 11 && x <= 28 && y >= 2 && y <= 17) || (y >= 17 && y <= 23) || (x >= 27 && y >= 9 && y <= 14));
   sprinkleFlowers(sc, 5, 0.07);
   return sc;
 }
 export function buildFarm() {
-  const sc = Scene('f', 28, 20, '농장');
-  rectG(sc, FIELD.x, FIELD.y, FIELD.w, FIELD.h, G.FIELD);
-  rectG(sc, 0, 10, 11, 2, G.PATH); rectG(sc, 5, 7, 2, 3, G.PATH);
+  // 밭 F 는 울타리 한 줄이 둘러싸고, 마을 쪽 출구 줄(gate)에서 밭 울타리 틈까지 길이 난다
+  const st = FARM_STAGES[0], F = st.field, gate = FARM_WAYS.toVillage, door = FARM_WAYS.toHouse;
+  const sc = Scene('f', st.w, st.h, '농장');
+  rectG(sc, F.x, F.y, F.w, F.h, G.FIELD);
+  rectG(sc, 0, gate.y, F.x - 1, gate.h, G.PATH); rectG(sc, 5, 7, 2, 3, G.PATH);
   ellG(sc, 4.5, 15.6, 3.4, 2.4, G.WATER);
   obj(sc, { spr: ART.house, x: 3 * 16 - 1, y: 2 * 16 - 1, sy: 7 * 16 - 1, kind: 'house', sh: [6 * 16, 7 * 16, 46, 3] });
-  rectSolid(sc, 3, 2, 6, 5); sc.solid[6 * sc.w + 5] = 0;
+  rectSolid(sc, 3, 2, 6, 5); sc.solid[door.y * sc.w + door.x] = 0;
   sc.lights.push([3 * 16 + 19, 2 * 16 + 58, 30], [3 * 16 + 71, 2 * 16 + 58, 30]);
   obj(sc, { spr: ART.bin, x: 9 * 16 - 5, y: 7 * 16 - 21, sy: 7 * 16 - 2, sh: [9 * 16 + 8, 7 * 16 - 2, 11, 2] });
   rectSolid(sc, 9, 6, 1, 1);
   sc.acts.push({ kind: 'bin', x: 9, y: 6, w: 1, h: 1, label: '출하 상자' });
-  for (let x = 11; x <= 24; x++) { fence(sc, x, 7); fence(sc, x, 15); }
-  for (let y = 8; y <= 14; y++) { fence(sc, 24, y); if (y < 10 || y > 11) fence(sc, 11, y); }
-  sc.exits.push({ x: 0, y: 10, w: 1, h: 2, to: 'village', label: '마을로' });
-  sc.exits.push({ x: 5, y: 6, w: 1, h: 1, to: 'house', label: '집 안으로' });
+  for (let x = F.x - 1; x <= F.x + F.w; x++) { fence(sc, x, F.y - 1); fence(sc, x, F.y + F.h); }
+  for (let y = F.y; y < F.y + F.h; y++) { fence(sc, F.x + F.w, y); if (y < gate.y || y >= gate.y + gate.h) fence(sc, F.x - 1, y); }
+  sc.exits.push({ ...gate, to: 'village', label: '마을로' });
+  sc.exits.push({ ...door, to: 'house', label: '집 안으로' });
   obj(sc, { spr: ART.lamp, x: 7 * 16 + 2, y: 8 * 16 + 16 - 33, sy: 8 * 16 + 14 }); rectSolid(sc, 7, 8, 1, 1); sc.lights.push([7 * 16 + 8, 8 * 16 - 9, 40]);
   for (const [x, y] of [[2, 7], [9, 3], [10, 4]]) { obj(sc, { spr: ART.bush, x: x * 16 - 3, y: y * 16 + 16 - 17, sy: y * 16 + 13 }); rectSolid(sc, x, y, 1, 1); }
-  borderTrees(sc, 3, (x, y) => x === 0 && y >= 9 && y <= 12);
-  scatter(sc, 9, 10, (x, y) => (x >= 1 && x <= 11 && y >= 1 && y <= 12) || (x >= 10 && x <= 25 && y >= 6 && y <= 16));
+  borderTrees(sc, 3, exitGap(gate));
+  scatter(sc, 9, 10, (x, y) => (x >= 1 && x <= 11 && y >= 1 && y <= 12) || (x >= F.x - 2 && x <= F.x + F.w + 1 && y >= F.y - 2 && y <= F.y + F.h + 1));
   sprinkleFlowers(sc, 13, 0.05);
   return sc;
 }
 export function buildHouse() {
-  const sc = Scene('h', 12, 9, '집 안');
-  sc.g.fill(G.FLOOR); rectG(sc, 1, 0, 10, 2, G.WALL);
-  rectG(sc, 0, 0, 1, 9, G.SIDE); rectG(sc, 11, 0, 1, 9, G.SIDE); rectG(sc, 1, 8, 10, 1, G.SIDE); rectG(sc, 5, 8, 2, 1, G.MAT);
-  rectSolid(sc, 0, 0, 12, 2); rectSolid(sc, 0, 0, 1, 9); rectSolid(sc, 11, 0, 1, 9); rectSolid(sc, 1, 8, 4, 1); rectSolid(sc, 7, 8, 4, 1);
-  sc.exits.push({ x: 5, y: 8, w: 2, h: 1, to: 'farmDoor', label: '밖으로' });
+  // 방 rm 위는 벽, 양옆 한 줄과 맨 아래 줄은 벽 옆면, 맨 아래 줄 가운데 문 dr 에 발판
+  const st = HOUSE_STAGES[0], rm = st.room, dr = st.door, W = st.w, H = st.h;
+  const sc = Scene('h', W, H, '집 안');
+  sc.g.fill(G.FLOOR); rectG(sc, rm.x, 0, rm.w, rm.y, G.WALL);
+  rectG(sc, 0, 0, 1, H, G.SIDE); rectG(sc, W - 1, 0, 1, H, G.SIDE); rectG(sc, rm.x, dr.y, rm.w, 1, G.SIDE); rectG(sc, dr.x, dr.y, dr.w, 1, G.MAT);
+  rectSolid(sc, 0, 0, W, rm.y); rectSolid(sc, 0, 0, 1, H); rectSolid(sc, W - 1, 0, 1, H); rectSolid(sc, rm.x, dr.y, dr.x - rm.x, 1); rectSolid(sc, dr.x + dr.w, dr.y, rm.x + rm.w - dr.x - dr.w, 1);
+  sc.exits.push({ x: dr.x, y: dr.y, w: dr.w, h: 1, to: 'farmDoor', label: '밖으로' });
   sc.indoor = true;
   return sc;
 }
@@ -281,14 +288,14 @@ export function enter(key, tx, ty, dir, quiet, ent) {
 export function takeExit(ex) {
   if (S.exitFail === ex) return; S.exitFail = null;
   const own = S.owner || S.sid; let ok = true;
-  if (ex.to === 'farm') ok = enter('f:' + S.sid, 1, 10, 3);
-  else if (ex.to === 'village') ok = enter('v', 38, 11, 2);
-  else if (ex.to === 'house') ok = enter('h:' + own, 5, 7, 1);
-  else if (ex.to === 'farmDoor') ok = enter('f:' + own, 5, 7, 0) || (own !== S.sid && enter('v', 38, 11, 2, true));
+  if (ex.to === 'farm') ok = enter('f:' + S.sid, ...FARM_WAYS.fromVillage);
+  else if (ex.to === 'village') ok = enter('v', ...VILLAGE.fromFarm);
+  else if (ex.to === 'house') ok = enter('h:' + own, ...DOOR_FRONT[0], 1);
+  else if (ex.to === 'farmDoor') ok = enter('f:' + own, ...FARM_WAYS.fromHouse) || (own !== S.sid && enter('v', ...VILLAGE.fromFarm, true));
   if (!ok) S.exitFail = ex;
 }
 function closeSideNarrow() { if (matchMedia('(max-width:700px)').matches && !$('#side').hidden) toggleSide(); }
-function visitFarm(owner, ent) { if (UI.modalOpen()) UI.close(); if (enter('f:' + owner, 1, 10, 3, false, ent)) closeSideNarrow(); }
+function visitFarm(owner, ent) { if (UI.modalOpen()) UI.close(); if (enter('f:' + owner, ...FARM_WAYS.fromVillage, false, ent)) closeSideNarrow(); }
 export function goToPeer(e) {
   if (!e.p) return; const tx = Math.floor(e.p.x / 16), ty = Math.floor((e.p.y - 4) / 16);
   // 그 이웃이 자기 농장 · 집에 있으면 그 사람으로 묶고, 남의 곳에 가 있으면 그곳 주인을 찾는다
@@ -329,5 +336,5 @@ export function actAt(tx, ty) { return actsHere().find((a) => tx >= a.x && ty >=
 export function openAct(a) {
   faceTo(a.x + (a.w - 1) / 2, a.y + (a.h - 1) / 2);
   if (a.kind === 'shop') UI.shop(); else if (a.kind === 'board') UI.board(); else if (a.kind === 'bin') UI.bin();
-  else if (a.kind === 'mail') { if (a.mb.sid === S.sid) enter('f:' + S.sid, 1, 10, 3); else visitFarm(a.mb.sid, a.mb.ent); }
+  else if (a.kind === 'mail') { if (a.mb.sid === S.sid) enter('f:' + S.sid, ...FARM_WAYS.fromVillage); else visitFarm(a.mb.sid, a.mb.ent); }
 }

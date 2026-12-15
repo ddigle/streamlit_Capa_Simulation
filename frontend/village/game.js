@@ -11,6 +11,7 @@ import { buildArt } from './art/objects.js';
 import { encFarm } from './rules/farm.js';
 import { encHouse } from './rules/house.js';
 import { SAVE_PREFIX, SAVE_KEY_RE } from './rules/save.js';
+import { VILLAGE } from './rules/stages.js';
 
 // 모듈로 읽혀 엄격 모드다. 남이 보낸 글은 캔버스 fillText · textContent 로만 그린다(innerHTML 에 바깥 값을 넣지 않는다).
 // 꼴 변수(색)를 문서 뿌리에 단다 — 꼴 파일에는 색 글자가 없다
@@ -37,7 +38,7 @@ function boot() {
   S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
   UI.init(); bindInput(); refreshMail();
   S.scene = SC.v; resize();
-  enter('v', 20, 14, 1, true);
+  enter('v', ...VILLAGE.start, true);
   checkDay();
   startLoops();
   netInit();

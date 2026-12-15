@@ -1,0 +1,15 @@
+{
+  "about": "장면 단계 표(frontend/village/rules/stages.js) 벡터 — 지금은 단계 0 하나. 크기는 칸 수 w · h, 칸 사각형은 {x, y, w, h}, 도착 칸은 [x, y, 서는 방향(0 아래 · 1 위 · 2 왼쪽 · 3 오른쪽)]. dims 는 장면 열쇠 머리 글자(v 마을 · f 농장 · h 집)마다 [가로, 세로] 칸 수로, 저장소 밖 하네스의 장면 크기 파일과 같은 꼴이다. derived 는 밭 · 집 규칙이 이 표에서 읽어 내보내는 값이다.",
+  "dims": {"v": [40, 26], "f": [28, 20], "h": [12, 9]},
+  "table": {
+    "VILLAGE": {"w": 40, "h": 26, "start": [20, 14, 1], "toFarm": {"x": 39, "y": 11, "w": 1, "h": 2}, "fromFarm": [38, 11, 2]},
+    "FARM_STAGES": [{"w": 28, "h": 20, "field": {"x": 12, "y": 8, "w": 12, "h": 7}}],
+    "FARM_WAYS": {"toVillage": {"x": 0, "y": 10, "w": 1, "h": 2}, "toHouse": {"x": 5, "y": 6, "w": 1, "h": 1}, "fromVillage": [1, 10, 3], "fromHouse": [5, 7, 0]},
+    "HOUSE_STAGES": [{"w": 12, "h": 9, "room": {"x": 1, "y": 2, "w": 10, "h": 6}, "door": {"x": 5, "y": 8, "w": 2}, "max": 60}]
+  },
+  "derived": {
+    "FIELD": {"x": 12, "y": 8, "w": 12, "h": 7},
+    "HOUSE_MAX": 60,
+    "DOOR_FRONT": [[5, 7], [6, 7]]
+  }
+}

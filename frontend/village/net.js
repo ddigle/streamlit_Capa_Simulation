@@ -9,6 +9,7 @@ import { cleanText } from './rules/text.js';
 import { validLook } from './rules/look.js';
 import { FN, decFarm } from './rules/farm.js';
 import { HOUSE_MAX, decHouse, houseSolid } from './rules/house.js';
+import { VILLAGE, FARM_STAGES, HOUSE_STAGES } from './rules/stages.js';
 
 // ---- 통로: 커뮤니티 화면(부모 문서)이 쥔 마을 방 위에 얹는다 ----------------------------
 // 부모가 이 문서를 띄우기 전에 window.capaVillage 를 세운다. 보내는 것은 「내 상태 한 덩이」(presence), 받는 것은
@@ -23,10 +24,10 @@ const validSc = (sc) => typeof sc === 'string' && (sc === 'v' || (sc.length > 2 
 function sanitizePres(r) {
   if (!r || typeof r !== 'object' || r.v !== 1) return null;
   const sc = validSc(r.sc) ? r.sc : 'v';
-  const dims = sc === 'v' ? [40, 26] : sc[0] === 'f' ? [28, 20] : [12, 9];
+  const dims = sc === 'v' ? VILLAGE : sc[0] === 'f' ? FARM_STAGES[0] : HOUSE_STAGES[0];
   const o = {
     lk: validLook(r.lk) ? r.lk : '00000', sc,
-    x: clamp(numOr(r.x, 0), 0, dims[0] * 16), y: clamp(numOr(r.y, 0), 0, dims[1] * 16),
+    x: clamp(numOr(r.x, 0), 0, dims.w * 16), y: clamp(numOr(r.y, 0), 0, dims.h * 16),
     d: [0, 1, 2, 3].includes(r.d) ? r.d : 0, m: r.m ? 1 : 0,
     fa: typeof r.fa === 'string' ? r.fa.slice(0, FN * 2) : '', ho: typeof r.ho === 'string' ? r.ho.slice(0, 2 + 4 * HOUSE_MAX) : '',
   };

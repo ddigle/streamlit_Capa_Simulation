@@ -1,7 +1,8 @@
 // Purpose: 밭 규칙 — 밭 자리 · 작물 표 · 칸 비트 · 밭 부호 · 하루 자라기 · 기본 밭(순수 — DOM · 캔버스 · 다리 0).
 import { B64, dayNow } from '../base.js';
+import { FARM_STAGES } from './stages.js';
 
-export const FIELD = { x: 12, y: 8, w: 12, h: 7 };
+export const FIELD = FARM_STAGES[0].field;
 export const CROPS = [
   { n: '무', days: 3, seed: 10, sell: 35 },
   { n: '딸기', days: 4, seed: 20, sell: 60, regrow: 3 },

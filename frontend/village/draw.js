@@ -11,6 +11,7 @@ import { furnSprite } from './art/furniture.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
+import { VILLAGE } from './rules/stages.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -36,8 +37,9 @@ export function measureInsets() {
 function camTarget() {
   const sc = S.scene; V.vw = V.cw / V.S; V.vh = V.ch / V.S; const W = sc.w * 16, H = sc.h * 16;
   const aw = Math.max(16, V.vw - V.insL), ah = Math.max(16, V.vh - V.insB);
-  // 꾸미는 동안은 사람 대신 방 안(벽 줄 ~ 문 앞 줄) 가운데를 본다 — 누르는 대로 놓이니 카메라가 따라 움직일 일이 없어서
-  const deco = S.deco.on && sc === SC.h, fx = deco ? sc.w * 8 : S.me.x, fy = deco ? 84 : S.me.y;
+  // 꾸미는 동안은 사람 대신 방 안(벽 줄 ~ 문 앞 줄) 가운데를 본다 — 누르는 대로 놓이니 카메라가 따라 움직일 일이 없어서.
+  // 벽 줄은 맨 위 다음 줄, 문 앞 줄은 맨 아래 앞 줄이라 그 가운데는 장면 높이의 가운데다(+12 는 아래 ty 가 빼는 발 자리 몫)
+  const deco = S.deco.on && sc === SC.h, fx = deco ? sc.w * 8 : S.me.x, fy = deco ? sc.h * 8 + 12 : S.me.y;
   const tx = W > aw ? clamp(fx - V.insL - aw / 2, -V.insL, W - V.vw) : (W - aw) / 2 - V.insL;
   const ty = H > ah ? clamp(fy - 12 - ah / 2, 0, H - ah) : (H - ah) / 2;
   return [tx, ty];
@@ -342,7 +344,7 @@ function slowTick() {
   if (S.owner && S.owner !== S.sid) {
     if (ownerEntry(S.owner)) S.ownerGone = 0;
     else if (!S.ownerGone) S.ownerGone = now;
-    else if (now - S.ownerGone > 5000) { UI.toast('이웃이 나가서 마을로 돌아왔어요'); enter('v', 38, 11, 2, true); }
+    else if (now - S.ownerGone > 5000) { UI.toast('이웃이 나가서 마을로 돌아왔어요'); enter('v', ...VILLAGE.fromFarm, true); }
   }
   if (S.dirty && now - (S.savedAt || 0) > 2000) { S.savedAt = now; writeSave(); }
 }

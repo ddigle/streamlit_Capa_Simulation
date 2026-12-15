@@ -1,6 +1,7 @@
 // Purpose: 집 규칙 — 벽지 · 바닥 · 가구 표 · 집 부호 · 놓기 규칙 · 부딪힘 칸 · 기본 집(순수 — DOM · 캔버스 · 다리 0).
 import { PAL } from '../palette.js';
 import { B64 } from '../base.js';
+import { HOUSE_STAGES } from './stages.js';
 
 export const FLOORS = [{ n: '밝은 나무', c: PAL.tan07 }, { n: '체크 타일', c: PAL.cream05 }, { n: '짙은 나무', c: PAL.brown22 }, { n: '분홍 카펫', c: PAL.pink03 }];
 export const WALLS = [{ n: '크림 꽃무늬', c: PAL.cream06 }, { n: '민트 줄무늬', c: PAL.green23 }, { n: '나무 판자', c: PAL.wood }, { n: '하늘 물방울', c: PAL.blue23 }];
@@ -20,9 +21,9 @@ export const FURN = [
   { id: 'clock', n: '벽시계', w: 1, h: 1, up: 0, price: 45, layer: 'wall' },
 ];
 export const FURN_BY = Object.fromEntries(FURN.map((f, i) => [f.id, Object.assign(f, { i })]));
-const ROOM = { x: 1, y: 2, w: 10, h: 6 };
+const HOUSE = HOUSE_STAGES[0], ROOM = HOUSE.room;
 // 집 하나에 둘 수 있는 가구 수 — 놓기 · 보내기 · 받기 · 저장 모두 이 한 값을 쓴다
-export const HOUSE_MAX = 60;
+export const HOUSE_MAX = HOUSE.max;
 export function encHouse(h) { return B64[h.w] + B64[h.f] + h.items.map((it) => B64[FURN_BY[it.t].i] + B64[it.x] + B64[it.y] + B64[it.r]).join(''); }
 // 놓기 규칙(방 안 · 같은 층 겹침 · 문 앞 · 개수)을 하나씩 다시 적용해 통과한 것만 남긴다. 떨어진 것은 drop 으로.
 export function settleItems(list, drop) {
@@ -40,16 +41,17 @@ export function decHouse(s) {
   const items = [];
   for (let k = 2; k < s.length; k += 4) {
     const t = B64.indexOf(s[k]), x = B64.indexOf(s[k + 1]), y = B64.indexOf(s[k + 2]), r = B64.indexOf(s[k + 3]);
-    if (t < 0 || t >= FURN.length || x < 0 || x > 11 || y < 0 || y > 8 || (r !== 0 && r !== 1)) return null;
+    if (t < 0 || t >= FURN.length || x < 0 || x >= HOUSE.w || y < 0 || y >= HOUSE.h || (r !== 0 && r !== 1)) return null;
     items.push({ t: FURN[t].id, x, y, r });
   }
   return { w, f, items: settleItems(items) };
 }
 function inRoom(f, x, y) {
-  if (f.layer === 'wall') return y === 1 && x >= 1 && x + f.w <= 11;
+  if (f.layer === 'wall') return y === ROOM.y - 1 && x >= ROOM.x && x + f.w <= ROOM.x + ROOM.w;
   return x >= ROOM.x && y >= ROOM.y && x + f.w <= ROOM.x + ROOM.w && y + f.h <= ROOM.y + ROOM.h;
 }
-const DOOR_FRONT = [[5, 7], [6, 7]];
+// 문 앞 칸 — 단단한 가구를 두지 않아 늘 비어 있다(들어오면 첫 칸에 선다)
+export const DOOR_FRONT = Array.from({ length: HOUSE.door.w }, (_, i) => [HOUSE.door.x + i, HOUSE.door.y - 1]);
 export function canPlace(house, id, x, y, skip, pbox) {
   const f = Object.prototype.hasOwnProperty.call(FURN_BY, id) ? FURN_BY[id] : null; if (!f || !inRoom(f, x, y)) return false;
   const hit = (ax, ay, aw, ah, bx, by, bw, bh) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
@@ -73,7 +75,7 @@ export function itemAt(house, tx, ty) {
 }
 export function houseSolid(house) {
   const s = new Set();
-  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) s.add((it.y + j) * 12 + it.x + i); }
+  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) s.add((it.y + j) * HOUSE.w + it.x + i); }
   return s;
 }
 export function defaultHouse() {

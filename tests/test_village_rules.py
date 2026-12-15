@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을 순수 규칙(밭 · 집 부호 · 놓기 · 자라기 · 저장)과 presence 최악 표본을 본다.
+# Purpose: 텃밭마을 순수 규칙(밭 · 집 · 자라기 · 저장 · 장면 단계 표)과 presence 최악 표본을 본다.
 
 """게임 문서의 순수 규칙(`frontend/village/rules/*.js` — DOM · 캔버스 · 다리 0)을 node 에서
 ES 모듈로 들여 벡터와 견준다.
@@ -15,6 +15,11 @@ ES 모듈로 들여 벡터와 견준다.
   쓴 더 새 판) · 옛 판 탭이 gen 을 한 번 지운 뒤 같은 열쇠 창 둘의 차례 · `fixSave` 가 싣는 칸
   (gen · 모르는 칸은 싣지 않음). 창 둘 · storage 사건 · 다리 status 를 실제로 도는 몫은 저장소 밖
   하네스(`save_race.py`)다.
+- **장면 단계 표**(`village_stages.json`): 마을 크기와 농장 · 집 단계마다 장면 크기 · 밭 ·
+  방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 지금은 단계 0 하나). 표를 못박고,
+  밭 · 집 규칙이 표에서 읽은 값(밭 자리 · 가구 한도 · 문 앞 칸)과 표 안 자리가 장면 안에
+  맞물리는지(울타리 · 벽 · 문 · 출구 옆 도착 칸)를 본다. 표의 장면 크기는 `dims` 와 같아야
+  한다 — 저장소 밖 하네스의 장면 크기 파일이 같은 꼴이고, 하네스가 그 파일과 이 표를 견준다.
 - **presence 예산**(`presence_budget.json`): 게임 셈(`net.js` 의 `presBytes` — ASCII 밖 UTF-16
   단위를 6바이트로 침)이 허브 셈(UTF-8 바이트)보다 작지 않은지와 최악 표본 둘. `reach` 는 화면으로
   닿는 가장 큰 꼴이라 허브 한도 4096 에서 허브가 찍을 몫 · 여유를 뺀 게임 몫(`budget.game`) 안이어야
@@ -65,6 +70,7 @@ async function main() {
   const look = await import(input.urls.look);
   const text = await import(input.urls.text);
   const save = await import(input.urls.save);
+  const stages = await import(input.urls.stages);
   ({ PRES_MAX } = await import(input.urls.base));
   const F = input.farm, H = input.house, P = input.budget, SV = input.save;
   const tiles = (cells) => {
@@ -83,6 +89,13 @@ async function main() {
   const cyclic = {};
   cyclic.self = cyclic;
   return {
+    stages: {
+      table: {
+        VILLAGE: stages.VILLAGE, FARM_STAGES: stages.FARM_STAGES,
+        FARM_WAYS: stages.FARM_WAYS, HOUSE_STAGES: stages.HOUSE_STAGES,
+      },
+      derived: { FIELD: farm.FIELD, HOUSE_MAX: house.HOUSE_MAX, DOOR_FRONT: house.DOOR_FRONT },
+    },
     limits: {
       FW: farm.FW, FH: farm.FH, FN: farm.FN, days: farm.CROPS.map((c) => c.days), PRES_MAX,
       HOUSE_MAX: house.HOUSE_MAX, walls: house.WALLS.length, floors: house.FLOORS.length,
@@ -164,6 +177,7 @@ FARM = _read("village_farm.json")
 HOUSE = _read("village_house.json")
 BUDGET = _read("presence_budget.json")
 SAVE = _read("village_save.json")
+STAGES = _read("village_stages.json")
 
 
 def _pres_bytes_source() -> str:
@@ -175,7 +189,7 @@ def _pres_bytes_source() -> str:
 @pytest.fixture(scope="module")
 def ran() -> dict[str, Any]:
     """node 한 번으로 모든 벡터를 지금 규칙에 돌린 값."""
-    names = ("farm", "house", "look", "text", "save")
+    names = ("farm", "house", "look", "text", "save", "stages")
     urls = {name: (RULES / f"{name}.js").as_uri() for name in names}
     urls["base"] = (GAME_DIR / "base.js").as_uri()
     stdin = {
@@ -303,6 +317,66 @@ def test_house_settles_in_order(ran: dict[str, Any]) -> None:
 def test_house_item_at_and_solid_cells(ran: dict[str, Any]) -> None:
     assert not _differ(HOUSE["item_at"], ran["item_at"])
     assert not _differ(HOUSE["solid"], ran["solid"])
+
+
+def test_the_stage_table_is_pinned(ran: dict[str, Any]) -> None:
+    """장면 단계 표 — 마을과 농장 · 집 단계 0 의 장면 크기 · 밭 · 방 · 문 · 가구 한도 ·
+    출구 · 도착 칸."""
+    assert ran["stages"]["table"] == STAGES["table"]
+
+
+def test_the_scene_sizes_match_the_dims(ran: dict[str, Any]) -> None:
+    """표의 장면 크기(마을 · 농장 단계 0 · 집 단계 0)는 `dims` 와 같다 — 하네스 장면 크기
+    파일과 같은 꼴."""
+    table = ran["stages"]["table"]
+    scenes = {"v": table["VILLAGE"], "f": table["FARM_STAGES"][0], "h": table["HOUSE_STAGES"][0]}
+    assert {key: [box["w"], box["h"]] for key, box in scenes.items()} == STAGES["dims"]
+
+
+def test_the_rules_read_the_stage_table(ran: dict[str, Any]) -> None:
+    """밭 · 집 규칙은 표에서 읽는다 — 밭 자리(부호 84칸 × 2 = 168자) · 가구 한도(부호 2 + 60 × 4 =
+    242자) · 문 앞 칸(문 바로 위 줄)."""
+    table, derived = ran["stages"]["table"], ran["stages"]["derived"]
+    assert derived == STAGES["derived"]
+    field, house = table["FARM_STAGES"][0]["field"], table["HOUSE_STAGES"][0]
+    assert derived["FIELD"] == field and derived["HOUSE_MAX"] == house["max"]
+    assert 2 * field["w"] * field["h"] == 2 * ran["limits"]["FN"] == 168
+    assert 2 + 4 * derived["HOUSE_MAX"] == 242
+    door = house["door"]
+    assert derived["DOOR_FRONT"] == [[door["x"] + i, door["y"] - 1] for i in range(door["w"])]
+
+
+def test_the_stage_places_fit_their_scene(ran: dict[str, Any]) -> None:
+    """표 안 자리가 장면과 맞물린다 — 칸 수는 B64 한 글자(63 아래) · 밭과 둘레 울타리는
+    테두리 나무 안 · 울타리 틈(마을 쪽 출구 줄)은 밭 줄 안 · 방 위는 벽 두 줄 · 문은 맨 아래 줄
+    방 폭 안 · 출구는 장면 가장자리 · 도착 칸은 출구 바로 안쪽에서 출구를 등진다 · 첫 자리는
+    장면 안."""
+    table = ran["stages"]["table"]
+    village, ways = table["VILLAGE"], table["FARM_WAYS"]
+    scenes = [village, *table["FARM_STAGES"], *table["HOUSE_STAGES"]]
+    assert all(0 < scene["w"] <= 63 and 0 < scene["h"] <= 63 for scene in scenes)
+
+    out = village["toFarm"]
+    sx, sy, _ = village["start"]
+    assert 0 < sx < village["w"] - 1 and 0 < sy < village["h"] - 1
+    assert out["x"] == village["w"] - 1 and village["fromFarm"] == [out["x"] - 1, out["y"], 2]
+
+    gate, door = ways["toVillage"], ways["toHouse"]
+    assert gate["x"] == 0 and ways["fromVillage"] == [gate["x"] + 1, gate["y"], 3]
+    assert ways["fromHouse"] == [door["x"], door["y"] + door["h"], 0]
+    for farm in table["FARM_STAGES"]:
+        f = farm["field"]
+        assert f["x"] - 1 >= 1 and f["y"] - 1 >= 1
+        assert f["x"] + f["w"] <= farm["w"] - 2 and f["y"] + f["h"] <= farm["h"] - 2
+        assert f["y"] <= gate["y"] and gate["y"] + gate["h"] <= f["y"] + f["h"]
+        assert door["x"] + door["w"] < f["x"] - 1 and door["y"] + door["h"] < farm["h"]
+
+    for house in table["HOUSE_STAGES"]:
+        room, front = house["room"], house["door"]
+        assert room["x"] == 1 and room["x"] + room["w"] == house["w"] - 1 and room["y"] == 2
+        assert room["y"] + room["h"] == front["y"] == house["h"] - 1
+        assert room["x"] <= front["x"] and front["x"] + front["w"] <= room["x"] + room["w"]
+        assert house["max"] > 0
 
 
 def test_save_gen_is_read_strictly(ran: dict[str, Any]) -> None:

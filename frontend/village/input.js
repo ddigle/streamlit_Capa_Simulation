@@ -7,6 +7,7 @@ import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
 import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
 import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
+import { DOOR_FRONT } from './rules/house.js';
 
 // ---- 걷기 -------------------------------------------------------------------
 export const keys = new Set();
@@ -28,9 +29,9 @@ function tryMove(dx, dy) {
   S.me.x = nx; S.me.y = ny; return true;
 }
 // 발밑에 무엇이 새로 생기면(이웃이 가구를 놓음 · 우편함 자리 바뀜) 가장 가까운 빈칸으로 비켜 선다
-// 집에서는 문 앞(5,7)까지 걸어갈 수 있는 칸만 — 가구로 둘러막힌 구석에 서거나 갇히지 않게(문 앞 칸은 늘 비어 있다)
-const doorReach = (sc, x, y) => sc !== SC.h || (x === 5 && y === 7) || !!findPath(sc, x, y, 5, 7, (a, b) => blockedIn(sc, a, b));
-export function safeSpot(sc, tx, ty) { const [fx, fy] = freeNear(sc, tx, ty); return doorReach(sc, fx, fy) ? [fx, fy] : [5, 7]; }
+// 집에서는 문 앞 첫 칸(DOOR_FRONT[0])까지 걸어갈 수 있는 칸만 — 가구로 둘러막힌 구석에 서거나 갇히지 않게(문 앞 칸은 늘 비어 있다)
+const doorReach = (sc, x, y) => { const [dx, dy] = DOOR_FRONT[0]; return sc !== SC.h || (x === dx && y === dy) || !!findPath(sc, x, y, dx, dy, (a, b) => blockedIn(sc, a, b)); };
+export function safeSpot(sc, tx, ty) { const [fx, fy] = freeNear(sc, tx, ty); return doorReach(sc, fx, fy) ? [fx, fy] : DOOR_FRONT[0].slice(); }
 export function unstick() {
   if (!S.scene) return; const [mx, my] = meTile();
   if (boxFree(S.me.x, S.me.y) && doorReach(S.scene, mx, my)) return;
