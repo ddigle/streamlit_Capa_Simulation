@@ -263,7 +263,10 @@ def test_the_first_save_press_after_their_save_is_refused_then_saves_the_carried
     before = _scenario(repository, chosen).latest_revision_no
 
     first = _save(app, draft_id, pair)
-    assert first["saved"] is False and "다시 열었습니다" in first["message"], first
+    assert first["saved"] is False, first
+    assert first["message"] == (
+        "다른 사용자가 먼저 저장해 일정 편집 1건을 다시 얹었습니다 — 확인 뒤 저장하세요"
+    )
     assert first["draft"]["summary"]["total"] == 1 and first["draft"]["notice"]
     assert _scenario(repository, chosen).latest_revision_no == before
     second = _save(app, str(first["draft"]["draft_id"]), pair)
@@ -626,6 +629,7 @@ def test_the_other_save_windows_refuse_once_then_save_the_carried_edits(
     assert status == 200, first
     refused = first["data"].get("refused") or first["data"]
     assert first["data"].get("saved") is not True and "저장하지 못했습니다" in refused["message"]
+    assert "일정 편집 1건을 다시 얹었습니다" in refused["message"], refused
     assert _pair(repository, chosen) == new
     status, second, _ = _call(app, "POST", path, {"note": ""}, eq=new)
     assert status == 200 and second["data"]["saved"] is True, second

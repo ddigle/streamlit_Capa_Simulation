@@ -1334,7 +1334,6 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
     쌍으로 다시 서므로 다시 선 표의 첫 전체 답이 결과 줄을 이어 싣는다(`carried_save`). 알아챌 것이
     없으면 None."""
     from capa_simulation.api import pair_move, space_draft, space_editor
-    from capa_simulation.components.equipment_data_workspace import common_conflict_reopened
 
     session = space_editor.open_session(item.database)
     snapshot = session_snapshot(session)
@@ -1351,7 +1350,7 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
         from capa_simulation.components.equipment_data_workspace import _replaced_by_words
 
         words = _replaced_by_words(item.token, snapshot)
-    message = space_draft.plain_text(common_conflict_reopened(words))
+    message = space_draft.first_press_refusal(opened.draft, words)
     # 불러온 목록은 남긴다(지금 앱은 다시 연 표도 고른 호기를 그대로 보인다 — 없어진 호기만 빠짐).
     reopened = _reopened(item, item.loaded)
     if moved:

@@ -98,6 +98,10 @@ GONE_SHORT: Final = "{cause} 지운 호기의 일정 편집 {count:,}건을 버�
 CARRIED_GONE_SHORT: Final = (
     "{cause} 일정 편집 {count:,}건은 다시 얹고 지운 호기의 {gone:,}건은 버렸습니다"
 )
+# 남의 저장을 처음 알아챈 저장 누름의 거절(세 저장 창구) — 고치던 일정을 다시 얹었을 때.
+CARRIED_REFUSAL: Final = (
+    "다른 사용자가 먼저 저장해 일정 편집 {count:,}건을 다시 얹었습니다 — 확인 뒤 저장하세요"
+)
 # 새로 세운 까닭 — 공통 대장이 바뀌었으면 남의 저장, 그대로면 다른 시나리오 저장이 이 시나리오에
 # 함께 넣은 것(새 비가동).
 SAVED_CAUSE: Final = "다른 사용자가 {number} 저장해"
@@ -796,6 +800,17 @@ def _carried_note(
             "요소)은 버렸습니다."
         )
     return text + (" 확인한 뒤 저장하세요." if laid else "")
+
+
+def first_press_refusal(held: SpaceDraft | None, words: str) -> str:
+    """남의 저장(`words`)을 처음 알아챈 저장 누름을 거절하는 글 — 고치던 일정을 다시 얹었으면 다시
+    고치라 하지 않고 그 수를 말하고, 아니면 지금 저장소 충돌 글(`common_conflict_reopened`)이다."""
+    from capa_simulation.components.equipment_data_workspace import common_conflict_reopened
+
+    kept = schedule_edits(held) if held is not None else 0
+    if kept:
+        return CARRIED_REFUSAL.format(count=kept)
+    return plain_text(common_conflict_reopened(words))
 
 
 def _same_base(held: SpaceDraft, pair: tuple[str, str | None] | None) -> bool:

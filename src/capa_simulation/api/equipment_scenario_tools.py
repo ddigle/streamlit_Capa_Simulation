@@ -1248,9 +1248,8 @@ def popup_save(body: Mapping[str, Any]) -> dict[str, Any]:
         if held is None:
             raise Refused(409, "no_draft", "저장할 설비 편집본이 없습니다.")
         if opened.now and held.rebuilt_by:
-            if held.rebuilt_short and space_draft.schedule_edits(held):
-                # 고치던 일정은 새 저장본 위에 남았다 — 다시 고치라 하지 않고 남은 수를 말한다.
-                kept = f"{held.rebuilt_short}. 확인한 뒤 다시 저장하세요."
+            if space_draft.schedule_edits(held):
+                kept = space_draft.first_press_refusal(held, held.rebuilt_by)
                 raise Refused(409, "conflict", "저장하지 못했습니다: " + kept)
             conflict = EquipmentRevisionConflict("common", held.rebuilt_by)
             raise Refused(409, "conflict", "저장하지 못했습니다: " + _plain(str(conflict)))
