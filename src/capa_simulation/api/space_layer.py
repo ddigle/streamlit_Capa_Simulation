@@ -176,10 +176,10 @@ def _plan(context: SpaceContext, ask: LayerAsk, query: Mapping[str, str]) -> Loa
     입력 비가동 → 계획(같은 키) → 고른 목표의 표시."""
     from capa_simulation import settings
     from capa_simulation.api import shortening_view
+    from capa_simulation.api.manual_values import manual_downtime_of
     from capa_simulation.components.shortening_source import (
         ShorteningStop,
         load_official_shortening,
-        manual_downtime_for,
         shortening_filter_profile_or_default,
         shortening_frames,
         shortening_month_options,
@@ -242,7 +242,7 @@ def _plan(context: SpaceContext, ask: LayerAsk, query: Mapping[str, str]) -> Loa
         today=context.today,
     )
     try:
-        manual = manual_downtime_for(database)
+        manual = manual_downtime_of(database, context.session)
     except BOOTSTRAP_ERRORS as exc:
         loaded.stop = ShorteningStop(
             "error",

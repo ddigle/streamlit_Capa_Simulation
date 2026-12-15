@@ -735,10 +735,11 @@ def _stopped_equipment(done: Done) -> None:
 
 
 def _equipment(done: Done) -> None:
-    """설비 시나리오 · 저장본 · Cut-off · 입력 비가동 — 새 세션 기본값(공식). 못 읽으면 까닭."""
+    """설비 시나리오 · 저장본 · Cut-off · 입력 비가동 — 고른 쌍(없으면 공식). 못 읽으면 까닭."""
     import pandas as pd
 
     from capa_simulation import settings
+    from capa_simulation.api.manual_values import manual_downtime_of
     from capa_simulation.api.space_editor import open_session
     from capa_simulation.components.equipment_scenario_status import equipment_basis_label
     from capa_simulation.equipment_scenario_activation import (
@@ -746,10 +747,7 @@ def _equipment(done: Done) -> None:
         official_snapshot_for,
     )
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
-    from capa_simulation.persistence.equipment_cache import (
-        load_manual_downtime,
-        load_process_cutoff,
-    )
+    from capa_simulation.persistence.equipment_cache import load_process_cutoff
     from capa_simulation.process_detail_state import EQUIPMENT_BASIS_OFFICIAL
     from capa_simulation.services.manual_downtime import ManualDowntime
 
@@ -764,7 +762,8 @@ def _equipment(done: Done) -> None:
         else:
             done.shown_session = session
         done.extra_cutoff = load_process_cutoff(path)  # type: ignore[attr-defined]
-        done.extra_manual = load_manual_downtime(path)  # type: ignore[attr-defined]
+        # 그리는 한 벌(HOME 에서 들어온 방문이면 공식)의 리비전이 든 값.
+        done.extra_manual = manual_downtime_of(path, done.shown_session)  # type: ignore[attr-defined]
         done.legacy_note = _legacy_note(session)
         done.unmerged_note = _unmerged_note(session)
     except BOOTSTRAP_ERRORS as exc:

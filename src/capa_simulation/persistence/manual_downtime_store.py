@@ -22,7 +22,9 @@ import pandas as pd
 
 from capa_simulation.persistence._sql_helpers import insert_by_name
 from capa_simulation.services.manual_downtime import (
+    EMPTY_MANUAL_HASH,
     ManualDowntime,
+    ManualDowntimeChange,
     ManualDowntimeSave,
     ManualRow,
     changed_cell_count,
@@ -31,6 +33,7 @@ from capa_simulation.services.manual_downtime import (
 __all__ = [
     "insert_schedule_manual",
     "manual_source_revision",
+    "read_manual_changes",
     "read_manual_downtime",
     "read_manual_downtime_saves",
     "read_schedule_manual",
@@ -179,6 +182,117 @@ def read_manual_downtime_saves(
             total_units=float(total),
         )
         for version, saved_at, saved_by, note, changed, filled, total in rows
+    )
+
+
+# 공용 값을 일정 리비전에 복사한 설비 DB 번호(이관 줄의 시각을 그 적용 기록에서 읽는다).
+_SPLIT_MIGRATION = 39
+
+
+def _total(rows: tuple[ManualRow, ...]) -> float:
+    return round(sum(units for _, _, units in rows), 6)
+
+
+def read_manual_changes(
+    connection: duckdb.DuckDBPyConnection, equipment_scenario_id: str
+) -> tuple[ManualDowntimeChange, ...]:
+    """한 설비 시나리오에서 입력 비가동이 바뀐 자리, 최근 것부터 — 값 지문이 바로 앞 리비전과 다른
+    일정 리비전마다 한 줄.
+
+    이관한 리비전(`manual_downtime_shared_version` 이 있음)은 모두 같은 공용 값을 들었으므로 이관 줄
+    하나로 접고, 그 뒤에 이관 앞의 공용 저장 이력(0032)을 잇는다. 지문이 NULL 인 리비전(0039 를
+    모르는 코드)은 앞 값을 이은 것이라 줄이 없다."""
+    revisions = connection.execute(
+        """
+        SELECT schedule_revision_id, revision_no, created_at, saved_by, note,
+               manual_downtime_hash, manual_downtime_shared_version
+        FROM equipment_ops.equipment_schedule_revision
+        WHERE equipment_scenario_id = ? AND manual_downtime_hash IS NOT NULL
+        ORDER BY revision_no
+        """,
+        [equipment_scenario_id],
+    ).fetchall()
+    found: list[ManualDowntimeChange] = []
+    shared: int | None = None
+    before: tuple[ManualRow, ...] = ()
+    before_hash = EMPTY_MANUAL_HASH
+    for revision_id, number, created_at, saved_by, note, value_hash, shared_version in revisions:
+        if shared_version is not None:
+            if shared is None:
+                shared = int(shared_version)
+                before = read_schedule_manual(connection, str(revision_id))
+                before_hash = str(value_hash)
+            continue
+        if str(value_hash) == before_hash:
+            continue
+        rows = read_schedule_manual(connection, str(revision_id))
+        found.append(
+            ManualDowntimeChange(
+                saved_at=created_at,
+                saved_by=str(saved_by or ""),
+                note=str(note or ""),
+                changed_cells=changed_cell_count(before, rows),
+                filled_cells=len(rows),
+                total_units=_total(rows),
+                revision_no=int(number),
+            )
+        )
+        before, before_hash = rows, str(value_hash)
+    found.reverse()
+    if shared is None:
+        return tuple(found)
+    return (*found, *_shared_changes(connection, equipment_scenario_id, shared))
+
+
+def _shared_changes(
+    connection: duckdb.DuckDBPyConnection, equipment_scenario_id: str, version: int
+) -> tuple[ManualDowntimeChange, ...]:
+    """이관 줄과 그 앞의 공용 저장 이력. 한 번도 저장한 적이 없는 공용 값(version 0)을 옮긴 것이면
+    줄이 없다."""
+    if version <= 0:
+        return ()
+    source = connection.execute(
+        """
+        SELECT MIN(schedule_revision_id), (
+            SELECT applied_at FROM equipment_meta.schema_migration WHERE version = ?
+        )
+        FROM equipment_ops.equipment_schedule_revision
+        WHERE equipment_scenario_id = ? AND manual_downtime_shared_version = ?
+        """,
+        [_SPLIT_MIGRATION, equipment_scenario_id, version],
+    ).fetchone()
+    assert source is not None
+    rows = read_schedule_manual(connection, str(source[0]))
+    copied = ManualDowntimeChange(
+        saved_at=source[1],
+        filled_cells=len(rows),
+        total_units=_total(rows),
+        shared_version=version,
+        migrated=True,
+    )
+    older = connection.execute(
+        """
+        SELECT version, saved_at, saved_by, note, changed_cells, filled_cells, total_units
+        FROM equipment_ops.manual_downtime_save
+        WHERE version <= ?
+        ORDER BY version DESC
+        """,
+        [version],
+    ).fetchall()
+    return (
+        copied,
+        *(
+            ManualDowntimeChange(
+                saved_at=saved_at,
+                saved_by=str(saved_by or ""),
+                note=str(note or ""),
+                changed_cells=int(changed),
+                filled_cells=int(filled),
+                total_units=float(total),
+                shared_version=int(number),
+            )
+            for number, saved_at, saved_by, note, changed, filled, total in older
+        ),
     )
 
 

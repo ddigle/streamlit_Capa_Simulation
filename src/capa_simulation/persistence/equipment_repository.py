@@ -52,6 +52,7 @@ from capa_simulation.persistence.floor_state_store import (
     write_floor_states,
 )
 from capa_simulation.persistence.manual_downtime_store import (
+    read_manual_changes,
     read_manual_downtime,
     read_manual_downtime_saves,
     read_schedule_manual,
@@ -203,6 +204,7 @@ from capa_simulation.services.layout_overlay import (
 )
 from capa_simulation.services.manual_downtime import (
     ManualDowntime,
+    ManualDowntimeChange,
     ManualDowntimeSave,
     ManualRow,
     changed_cell_count,
@@ -2602,6 +2604,14 @@ class DuckDBEquipmentRepository:
         하나도 없는 DB 는 None 을 준다 — 첫 리비전이 싣고 태어날 공용 표의 칸이다."""
         with self._connect() as connection:
             return read_schedule_manual(connection, schedule_revision_id)
+
+    def list_manual_downtime_changes(
+        self, equipment_scenario_id: str
+    ) -> tuple[ManualDowntimeChange, ...]:
+        """한 설비 시나리오에서 입력 비가동이 바뀐 자리 전부, 최근 것부터(Preference 「저장
+        이력」)."""
+        with self._connect() as connection:
+            return read_manual_changes(connection, equipment_scenario_id)
 
     @audited("data_downtime_save", work_audit.manual_downtime_save)
     def save_schedule_manual_downtime(

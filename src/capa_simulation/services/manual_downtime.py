@@ -43,6 +43,7 @@ __all__ = [
     "MANUAL_DOWNTIME_MAX_UNITS",
     "EMPTY_MANUAL_HASH",
     "ManualDowntime",
+    "ManualDowntimeChange",
     "ManualDowntimeKey",
     "ManualDowntimeSave",
     "ManualRow",
@@ -128,6 +129,28 @@ class ManualDowntimeSave:
     changed_cells: int
     filled_cells: int
     total_units: float
+
+
+@dataclass(frozen=True)
+class ManualDowntimeChange:
+    """한 설비 시나리오의 입력 비가동 저장 이력 한 줄 — 값이 바뀐 자리 하나.
+
+    - `revision_no` 가 있으면 그 번호(「rN」)의 일정 리비전이 바로 앞 리비전과 다른 값을 들었다 —
+      입력 비가동 저장이거나, 값이 다른 리비전으로 되돌렸거나, 값을 든 출처에서 복제한 첫
+      리비전이다.
+    - `migrated` 면 이관 줄이다 — 그때의 공용 값(`shared_version`)을 모든 설비 시나리오에 복사했다.
+    - 둘 다 아니면 이관 앞의 공용 저장(`shared_version`)이다.
+    """
+
+    saved_at: datetime
+    saved_by: str = ""
+    note: str = ""
+    changed_cells: int = 0
+    filled_cells: int = 0
+    total_units: float = 0.0
+    revision_no: int | None = None
+    shared_version: int | None = None
+    migrated: bool = False
 
 
 def manual_cell_value(value: object, *, where: str = "") -> float:

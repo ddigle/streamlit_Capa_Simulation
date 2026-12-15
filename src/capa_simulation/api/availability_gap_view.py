@@ -761,6 +761,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
 
     from capa_simulation import settings
     from capa_simulation.api import figures
+    from capa_simulation.api.manual_values import manual_downtime_of
     from capa_simulation.api.space_no_fleet import NO_UNITS_HELP
     from capa_simulation.auth import request_context
     from capa_simulation.components.availability_gap_figure import build_availability_gap_figure
@@ -789,10 +790,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     from capa_simulation.components.sample_data import NO_UNITS_MARK
     from capa_simulation.design import tokens
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
-    from capa_simulation.persistence.equipment_cache import (
-        load_manual_downtime,
-        load_process_cutoff,
-    )
+    from capa_simulation.persistence.equipment_cache import load_process_cutoff
     from capa_simulation.services.availability_sheet import (
         REASON_STATIC_UNREADABLE,
         REASON_UNIT_FILTER,
@@ -838,7 +836,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         return gap
     manual_error: str | None = None
     try:
-        manual = load_manual_downtime(opened.equipment_db)
+        manual = manual_downtime_of(opened.equipment_db, opened.session)
     except BOOTSTRAP_ERRORS as exc:
         manual = None
         manual_error = bootstrap_error_message(

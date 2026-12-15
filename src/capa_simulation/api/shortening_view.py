@@ -377,6 +377,7 @@ def open_source(query: Mapping[str, str]) -> tuple[CalcSource | None, tuple[int,
 
 def open_view(query: Mapping[str, str], ask: Ask | None = None) -> Opened:
     """지금 화면 머리 → 패널 `_prepare` 와 같은 차례로 계획까지 세운다. 멈추면 `stop` 에 까닭."""
+    from capa_simulation.api.manual_values import manual_downtime_of
     from capa_simulation.api.space_editor import open_session
     from capa_simulation.components.process_labels import ProcessLabels
     from capa_simulation.components.required_shortening_panel import (
@@ -386,7 +387,6 @@ def open_view(query: Mapping[str, str], ask: Ask | None = None) -> Opened:
     from capa_simulation.components.shortening_source import (
         ShorteningStop,
         load_official_shortening,
-        manual_downtime_for,
         shortening_filter_profile_or_default,
         shortening_month_options,
     )
@@ -499,7 +499,7 @@ def open_view(query: Mapping[str, str], ask: Ask | None = None) -> Opened:
     end = end if end is not None else seeded_filter_month(profile.end_month, options, options[-1])
     opened.months = tuple(filter_month_window(int(start), int(end), options))
     try:
-        opened.manual = manual_downtime_for(equipment_db)
+        opened.manual = manual_downtime_of(equipment_db, opened.session)
     except BOOTSTRAP_ERRORS as exc:
         opened.stop = ShorteningStop(
             "error", f"입력 비가동대수를 읽지 못했습니다 — {bootstrap_error_message(exc)}"
