@@ -39,6 +39,7 @@ from capa_simulation.services.equipment_units import UNIT_KEY_COLUMN
 from capa_simulation.services.performance_actuals import EFFICIENCY_METRIC
 from capa_simulation.services.space_unit_state import (
     EXISTING_FLAG_COLUMN,
+    LAYOUT_EXIT_COLUMN,
     OFFLINE_SPANS_COLUMN,
     OFFLINE_STATE,
     REAL_ALWAYS_COLUMN,
@@ -241,8 +242,10 @@ def efficiency_window(today: date) -> tuple[date, date]:
 
 
 def usable_days(status: pd.DataFrame, boundaries: pd.DataFrame, first: date) -> BoolGrid:
-    """행 × 28일 — 그날 그 호기가 가용이었나(견줌에 드는 날). 반입 · Qual 전, 정지일부터, 운영
-    비가동 구간(양 끝 포함), 보관은 아니다. 원천에 값이 있어도 이 날들은 세지 않는다."""
+    """행 × 28일 — 그날 그 호기가 가용이었나(견줌에 드는 날). 반입 · Qual 전, 정지일부터,
+    도면이탈일부터(정지일이나 반출/이설일 하나만 적힌 설비), 운영 비가동 구간(양 끝 포함), 보관은
+    아니다. 원천에 값이 있어도 이 날들은 세지 않는다 — 나간 설비가 무리의 가운데 값 · 대수에 들지
+    않는다."""
     days = np.array([np.datetime64(first + timedelta(days=step)) for step in range(WINDOW_DAYS)])
     days = days.astype("datetime64[ns]")[None, :]
 
@@ -254,6 +257,7 @@ def usable_days(status: pd.DataFrame, boundaries: pd.DataFrame, first: date) -> 
     usable = existing | (column(status[QUAL_DATE_COLUMN]) <= days)
     usable &= always | (column(boundaries[REAL_FROM_COLUMN]) <= days)
     usable &= ~(column(boundaries[STOP_ON_COLUMN]) <= days)
+    usable &= ~(column(boundaries[LAYOUT_EXIT_COLUMN]) <= days)
     usable &= ~boundaries[STORAGE_COLUMN].to_numpy(dtype=bool)[:, None]
     for row, spans in enumerate(boundaries[OFFLINE_SPANS_COLUMN]):
         for start, end in spans:

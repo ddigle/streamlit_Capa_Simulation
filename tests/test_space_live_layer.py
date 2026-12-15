@@ -190,10 +190,14 @@ def test_only_available_days_count() -> None:
         {"설비명": "off"},
         {"설비명": "stop", "정지일정": "2026-12-12", "반출/이설일정": "2027-02-01"},
         {"설비명": "store", "보관유무": "Y"},
+        # 정지일정이 빈 채 나간 설비 · 반출/이설일정이 빈 채 멈춘 설비 — 정지 중이 아니라 이탈이다.
+        {"설비명": "gone", "반출/이설일정": "2026-09-30"},
+        {"설비명": "left", "정지일정": "2026-12-12"},
     )
     downtime = pd.DataFrame({"설비명": ["off"], "시작일": ["2026-12-01"], "종료일": ["2026-12-03"]})
     _, boundaries = _roster(status, downtime)
-    assert usable_days(status, boundaries, FIRST).sum(axis=1).tolist() == [28, 10, 25, 24, 0]
+    days = usable_days(status, boundaries, FIRST).sum(axis=1).tolist()
+    assert days == [28, 10, 25, 24, 0, 0, 24]
 
 
 def test_the_window_is_the_four_weeks_before_today() -> None:
@@ -244,6 +248,15 @@ def test_both_thresholds_must_hold() -> None:
     assert noisy["kind"].iloc[4] == "low2" and not noisy["watch"].any()
 
 
+def test_the_spread_threshold_is_two_and_a_half_times() -> None:
+    """|차이| 0 10 20 20 x → 가운데 20 · 흩어짐 29.65 → 2.5배는 74.13 이다. 그 바로 안 · 밖."""
+    machines = _machines(("P", "M", 5))
+    inside = judge_efficiency(machines, _held(5), _reading([0, 10, 20, -20, -74]))
+    assert inside["spread"].iloc[0] == pytest.approx(20 * 1.4826) and not inside["watch"].any()
+    beyond = judge_efficiency(machines, _held(5), _reading([0, 10, 20, -20, -75]))
+    assert beyond["watch"].tolist() == [False] * 4 + [True]
+
+
 @pytest.mark.parametrize(
     ("diff", "band"),
     [
@@ -277,6 +290,24 @@ def test_mixed_products_compare_by_gap() -> None:
     reading.actual[5:] -= 100
     reading.standard[5:] -= 100
     assert judge_efficiency(_machines(("P", "M", 9)), _held(9), reading)["kind"].eq("mid").all()
+
+
+def test_units_that_left_are_not_peers() -> None:
+    """지난달에 나간 옛 모델 6대가 설비 마스터에 남아 있어도 무리에 들지 않는다 — 대수에 섞이지
+    않고, 5대를 채운 모델로 세어져 섞은 무리의 짚기를 막지도 않는다."""
+    status = _status(
+        *(
+            {"설비명": f"old{number}", "Model": "옛", "반출/이설일정": "2026-09-30"}
+            for number in range(6)
+        ),
+        *({"설비명": f"new{number}", "Model": "A" if number < 3 else "B"} for number in range(6)),
+    )
+    roster, boundaries = _roster(status)
+    table, held = machine_table(status, roster, usable_days(status, boundaries, FIRST))
+    out = judge_efficiency(table, held, _reading([0] * 11 + [-90]), watch_mixed=True)
+    assert out["peers"].iloc[6:].tolist() == [6] * 6 and out["kind"].iloc[:6].eq(UNJUDGED).all()
+    assert out["watch"].tolist() == [False] * 11 + [True]
+    assert _lines(out, 11)[1] == ("무리 가운데 값", "0.0% · 모델 섞어 6대")
 
 
 def test_too_few_days_leave_the_group() -> None:
