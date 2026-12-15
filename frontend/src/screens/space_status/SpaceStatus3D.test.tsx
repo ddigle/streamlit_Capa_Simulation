@@ -1,6 +1,7 @@
 // Purpose: 시험 — Space 현황의 「3D 보기」 잇기(3D 칸은 흉내): 켜기 잠김 셋 · 섬 자리에 섬 · 「배치 편집」 켜기 자리 · 통로 옮김 · 쓸 수 없음 → 끔 + 알림 · 도면 전용 토글 잠김 · 도면 자리로 가는 길은 3D 를 끔 · 3D 에서 넘긴 기준일로 다시 물음 · 답을 기다리는 날 넘기기 · 칸이 멈추면 끔 · 도면과 3D 잇기(고른 호기로 켜고 보던 설비로 끔).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentArgs, EditorModule } from '../../space/bridge.ts'
 import type { Space3DViewProps } from '../../space3d/Space3DView.tsx'
@@ -9,13 +10,14 @@ import { readScreenValue, screenValues, writeScreenValue } from '../../state/scr
 import { BASIS_HIDDEN } from './api.ts'
 import { SpaceStatusScreen, type LayerLink, type SpaceNotice } from './SpaceStatusScreen.tsx'
 
-const hold = vi.hoisted(() => ({ props: null as Space3DViewProps | null, mounts: 0, crash: false }))
+const hold = vi.hoisted(() => ({ props: null as Space3DViewProps | null, mounts: 0, crash: false, late: null as Promise<void> | null }))
 
 vi.mock('../../space3d/Space3DView.tsx', async () => {
-  const { useEffect } = await import('react')
+  const { use, useEffect } = await import('react')
   return {
     default: function FakeSpace3D(props: Space3DViewProps) {
       if (hold.crash) throw new Error('3D 조각을 받지 못함(흉내)')
+      if (hold.late) use(hold.late)
       hold.props = props
       useEffect(() => {
         hold.mounts += 1
@@ -110,6 +112,7 @@ beforeEach(() => {
   hold.props = null
   hold.mounts = 0
   hold.crash = false
+  hold.late = null
   requested = []
   screenValues.setState({ values: {} })
   vi.stubGlobal(
@@ -809,5 +812,40 @@ describe('도면과 3D 잇기 — 고른 호기로 켜고, 보던 설비로 끈�
       await waitFor(() => expect(calls.at(-1)?.data['floor']).toBe(floor.replace('-', ' ')))
       expect(focusOf(calls.at(-1))).toBeNull()
     }
+  })
+
+  it('3D 조각을 받는 중에 화면 탭을 다녀와도 고른 호기로 선다 — 칸이 선 뒤의 탭 왕복에는 데려갈 호기를 걷는다', async () => {
+    const calls: ComponentArgs[] = []
+    const module: EditorModule = { default: (component) => void calls.push(component) }
+    const load = () => Promise.resolve(module)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const page = (mode: 'visible' | 'hidden') => (
+      <QueryClientProvider client={client}>
+        <Activity mode={mode}>
+          <SpaceStatusScreen initialFloor="C1-2F" loadModule={load} />
+        </Activity>
+      </QueryClientProvider>
+    )
+    const view = render(page('visible'))
+    await waitFor(() => expect(calls.at(-1)?.data['epoch']).toBe('viewer|C1-2F|1'))
+    act(() => calls.at(-1)?.setStateValue('chosen', { epoch: 'viewer|C1-2F|1', id: FIRST }))
+    let open: () => void = () => undefined
+    hold.late = new Promise<void>((resolve) => (open = resolve))
+    fireEvent.click(view.getByTestId('capa-space-3d'))
+    await waitFor(() => expect(view.getByTestId('capa-space3d-wait')).toBeTruthy())
+    const away = () => {
+      view.rerender(page('hidden'))
+      view.rerender(page('visible'))
+    }
+    away()
+    expect(hold.mounts).toBe(0)
+    await act(async () => {
+      open()
+      await hold.late
+    })
+    await waitFor(() => expect(hold.mounts).toBe(1))
+    expect(hold.props?.seek).toBe(FIRST)
+    away()
+    await waitFor(() => expect(hold.props?.seek).toBeNull())
   })
 })

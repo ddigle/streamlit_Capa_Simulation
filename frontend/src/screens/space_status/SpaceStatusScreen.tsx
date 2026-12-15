@@ -105,6 +105,12 @@ class Space3DBoundary extends Component<{ onFail: () => void; children: ReactNod
   }
 }
 
+/** 선 3D 칸의 표지 — 3D 칸과 같은 Suspense 안에 두어 조각을 다 받아 칸이 선 뒤에만 서고, 그 층의 칸이 내려가면(화면 탭을 떠나도) 알린다. */
+function Stood3d({ floor, onDown }: { floor: string; onDown: (floor: string) => void }) {
+  useEffect(() => () => onDown(floor), [floor, onDown])
+  return null
+}
+
 const SCREEN = 'space_status'
 const SHORTENING_SCREEN = 'required_shortening'
 const PAGE_TITLE = 'Space 현황'
@@ -1139,12 +1145,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   // 3D 칸은 켜져 있고 잠기지 않았고 층 보기 data 가 섰을 때 섬 자리에 선다(층을 옮기는 동안 쥔 FAB data · 편집기 data 로는 세우지 않는다).
   const show3d = view3d && lock3d === null && Boolean(islandData) && call?.data['scope'] === 'floor' && call.data['mode'] === 'view'
   // 칸이 한 번 섰다 내려가면 데려갈 곳을 걷는다 — 막힌 색 기준의 답 등으로 칸이 다시 설 때 그 층에서 마지막에 선 자리로 선다(다시 데려가지 않는다).
-  // 통로로 옮기는 중이면 새 층의 것이라 남긴다.
-  const stood3d = show3d ? drawnFloor : null
-  useEffect(() => {
-    if (stood3d === null) return
-    return () => setArrival3d((held) => (held?.floor === stood3d ? null : held))
-  }, [stood3d])
+  // 통로로 옮기는 중이면 새 층의 것이라 남긴다. 조각을 받는 동안에는 아직 서지 않은 것이라 걷지 않는다(`Stood3d`).
+  const down3d = useCallback((floor: string) => setArrival3d((held) => (held?.floor === floor ? null : held)), [])
   const islandShown = Boolean(call && islandData && (assets.data || show3d))
   // 넘겨받은 호기는 도면이 그것을 고른 채인 동안만 쥔다 — 다른 것을 고른 뒤 도면이 내려가면(물음 실패 · 막힌 색 기준) 걷어, 같은 도면이 다시 설 때 옛
   // 호기로 되맞추지 않는다.
@@ -1279,6 +1281,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
               asked={drawing.isPlaceholderData ? asOf : null}
               lead={rowShown || editing ? null : editToggle}
             />
+            {drawnFloor !== null ? <Stood3d floor={drawnFloor} onDown={down3d} /> : null}
           </Suspense>
         </Space3DBoundary>
       ) : assets.data && call && planData ? (
