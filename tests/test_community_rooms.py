@@ -779,6 +779,59 @@ def test_the_thirty_seconds_count_from_the_first_break(clock: Clock) -> None:
     assert a.sheet["done"] == {"win": 0, "why": "quit"}
 
 
+def test_breaks_in_one_game_add_up_to_thirty_seconds(clock: Clock) -> None:
+    """잠깐씩 다녀오기를 되풀이해도 차례 시계를 끝없이 멈추지 못한다 — 새 판이면 다시 선다."""
+    a, b = Player(1, "감자"), Player(2, "고구마")
+    tb = _seat(a, b, "om")
+    for spent, left in ((0, 10000), (20, 1000)):
+        a.leave()
+        _pass(clock, 9 if spent else 20, b)
+        assert b.do("look") == "ok" and (b.sheet["away"], b.sheet["done"]) == (left, None)
+        a.join("감자")
+        assert b.see().sheet["away"] is None
+    a.leave()
+    assert b.see().sheet["away"] == 1000, "남은 몫만 보여 준다"
+    _pass(clock, 1, b)
+    assert b.sheet["done"] == {"win": 1, "why": "quit"}
+    a.join("감자")
+    assert a.see().do("re", tb=tb) == "ok" and b.do("re", tb=tb) == "ok"
+    a.leave()
+    assert b.see().sheet["away"] == 30000 and b.sheet["done"] is None
+
+
+@pytest.mark.parametrize("watched", [True, False])
+def test_when_both_are_gone_the_one_who_left_first_loses(clock: Clock, watched: bool) -> None:
+    """마을에 남이 있어 훑기가 도는가와 상관없이 같은 끝이다."""
+    a, b = Player(1, "감자"), Player(2, "고구마")
+    others = [Player(3, "옥수수")] if watched else []
+    _seat(a, b, "om")
+    b.leave()
+    _pass(clock, 5, *others)
+    a.leave()
+    _pass(clock, 31, *others)
+    b.join("고구마")
+    assert b.see().sheet["done"] == {"win": 0, "why": "quit"}
+
+
+def test_a_finished_table_waits_for_the_one_who_is_away(clock: Clock) -> None:
+    """끊긴 사이 이긴 사람이 기다림 안에 돌아오면 끝난 판과 보상 번호를 받는다."""
+    a, b = Player(1, "감자"), Player(2, "고구마")
+    _seat(a, b, "rp")
+    for last in (False, True):
+        a.see(), b.see()
+        clock.advance(1)
+        assert a.mv(h=1) == "ok"
+        if last:
+            a.leave()
+            clock.advance(1)
+        assert b.see().mv(h=0) == "ok"
+    _pass(clock, R.AWAY_SECONDS - 1.1, b)
+    a.join("감자")
+    assert a.see().sheet["done"] == {"win": 0, "why": "end"} and a.sheet["rw"]
+    _pass(clock, 1, a, b)
+    assert not _hub().rooms._rooms, "돌아온 뒤에는 때가 지난 판을 걷는다"
+
+
 def test_a_second_window_takes_the_seat_over(clock: Clock) -> None:
     """같은 사람이 창을 둘 — 자리는 하나고 새 창의 것이다. 앞 창은 두지 못한다."""
     p = Player(2, "고구마")
@@ -865,6 +918,26 @@ def test_leaving_takes_the_press_back(clock: Clock) -> None:
     assert a.see().sheet["rw"] == paid, "끊겼다 와도 보상 번호는 그대로"
     assert b.see().sheet["away"] is None
     assert a.do("re", tb=tb) == "ok" and a.sheet["done"] is None
+
+
+@pytest.mark.parametrize("pressed", [False, True])
+@pytest.mark.parametrize("presser", ["blocked", "blocker"])
+def test_blocking_closes_again_as_if_they_got_up(clock: Clock, presser: str, pressed: bool) -> None:
+    """끝난 판에서 막으면 다시 하기가 서지 않는다 — 막힌 쪽에는 상대가 일어난 것과 같고, 막은
+    쪽에는 아무것도 가지 않는다."""
+    v, x = Player(1, "감자"), Player(2, "고구마")
+    tb = _seat(v, x, "rp")
+    _play_out(clock, v, x)
+    if pressed:
+        assert v.do("re", tb=tb) == "ok"
+    assert v.do("blk", x.by, on=True) == "ok"
+    x.see()
+    clock.advance(1)
+    v.box.log.clear()
+    assert (x if presser == "blocked" else v).do("re", tb=tb) == "late"
+    assert x.see().sheet["again"] is None and x.sheet["done"] is not None
+    assert [item["k"] for item in v.see().box.log if item["k"] != "ack"] == []
+    assert x.do("re", tb=tb) == "late" and _live() == 0
 
 
 def test_getting_up_gives_the_game_and_frees_both(clock: Clock) -> None:

@@ -38,15 +38,19 @@ join 은 `blk`(막은 아이디 목록 `BLOCK_LIMIT` 개까지)와 `off`(`{dm, p
 `turn` · `away`)는 놀이가 쓴다.
 
 **통**(사람마다 — 다시 들어와도 이어짐): 1:1 3개(0.7초마다 하나) · 새 상대 5개(12초마다 하나) · 설정
-(`blk` · `set`) 10개(초마다 하나). 새 상대는 이 세션에서 말을 주고받지 않은 사람이다 — 먼저 말을 건
-사람에게 답할 때는 새 상대 통을 쓰지 않는다.
+(`blk` · `set`) 10개(초마다 하나). 새 상대는 말을 주고받은 적 없는 사람이다(마지막 `PARTNER_LIMIT`
+명을 기억 — 다른 화면에 다녀와 세션이 바뀌어도 이어진다). 먼저 말을 건 사람에게 답할 때는 새 상대
+통을 쓰지 않는다.
 
 **막은 목록** — 사람 열쇠로 쥔다(막힌 사람이 나갔다 들어와 아이디를 바꿔도 막힘이 남는다). 아직 없는
 아이디는 표로 두었다가 그 아이디가 들어올 때 사람 열쇠로 바꾼다. 허브는 놓은 아이디를 잡아 두지
-않으므로 막은 때 아이디와 마지막으로 본 아이디를 함께 쥐어, join 이 다시 보낸 옛 아이디가 그
-아이디를 새로 가진 남을 막지 않게 한다. 막은 목록을 쥔 세션 없는 사람은 `HOLDER_LIMIT` 명까지만
-두고 넘으면 오래된 사람의 목록부터 걷는다(통 · 받지 않기는 남는다) — 걷힌 뒤에는 join 의 `blk` 로
-다시 맞춘다.
+않으므로 막은 때 아이디와 마지막으로 본 아이디를 함께 쥐어, 다시 맞추는 말(join 의 `blk` · `to`
+없이 `b.n` 만 온 `x blk`)의 옛 아이디가 그 아이디를 새로 가진 남을 막지 않게 한다. 그래서 사람을
+골라 막는 화면은 `to` 를 함께 싣는다 — 허브가 아는 `by` 면 그 사람을 막는다. 풀기는 `to` 의 사람과
+마지막으로 본 아이디가 `b.n` 인 이를 모두 풀고, 아무도 없을 때만 막은 때 아이디로 찾는다(놓은
+아이디의 옛 임자가 새 임자와 함께 풀리지 않게). 막은 목록을 쥔 세션 없는 사람은 `HOLDER_LIMIT`
+명까지만 두고 넘으면 오래된 사람의 목록부터 걷는다(통 · 받지 않기는 남는다) — 걷힌 뒤에는 join 의
+`blk` 로 다시 맞춘다.
 
 **받은 줄** — 세션마다 `BOX_LIMIT` 개. 넘치면 오래된 것부터 버리고 세며, `BOX_SECONDS` 넘게 못 준
 것과 세션이 끝난 것은 버린다. `slot` 을 준 말은 같은 `slot` 의 앞 말을 갈아 끼운다(판은 마지막 한
@@ -92,7 +96,7 @@ BOX_SECONDS: Final = 30.0
 BLOCK_LIMIT: Final = 50
 # 막은 목록을 쥔 세션 없는 사람 수.
 HOLDER_LIMIT: Final = 500
-# 세션마다 기억하는 말 주고받은 상대 수(오래된 것부터 잊는다).
+# 사람마다 기억하는 말 주고받은 상대 수(오래된 것부터 잊는다).
 PARTNER_LIMIT: Final = 64
 
 DM_BURST: Final = 3
@@ -119,8 +123,8 @@ REASONS: Final = (OFF, BIG, BAD, RATE, GONE, OLD, CLOSED, FULL, BUSY, LATE, TURN
 
 @dataclass(eq=False, repr=False)
 class Desk:
-    """사람 몫 — 통 셋 · 막은 목록 · 받지 않기. 막은 목록은 사람 열쇠(아직 없는 아이디는 `_ticket`
-    표) → (막은 때 아이디, 마지막으로 본 아이디)이고 넣은 차례다."""
+    """사람 몫 — 통 셋 · 말을 주고받은 상대 · 막은 목록 · 받지 않기. 막은 목록은 사람 열쇠(아직
+    없는 아이디는 `_ticket` 표) → (막은 때 아이디, 마지막으로 본 아이디)이고 넣은 차례다."""
 
     dms: Bucket = field(default_factory=lambda: Bucket(DM_BURST, 1 / DM_REFILL_SECONDS))
     newcomers: Bucket = field(
@@ -129,6 +133,7 @@ class Desk:
     settings: Bucket = field(
         default_factory=lambda: Bucket(SETTING_BURST, 1 / SETTING_REFILL_SECONDS)
     )
+    partners: dict[str, None] = field(default_factory=dict)
     blocked: dict[str, tuple[str, str]] = field(default_factory=dict)
     off: set[str] = field(default_factory=set)
 
@@ -143,12 +148,11 @@ class _Line:
 
 @dataclass(eq=False, repr=False)
 class Tray:
-    """세션 몫 — 받은 가장 큰 `i` · 받음 확인 · 받은 줄 · 이 세션에서 말을 주고받은 상대."""
+    """세션 몫 — 받은 가장 큰 `i` · 받음 확인 · 받은 줄."""
 
     top: int = -1
     acks: deque[str] = field(default_factory=deque)
     lines: deque[_Line] = field(default_factory=deque)
-    partners: dict[str, None] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, eq=False, repr=False)
@@ -403,20 +407,19 @@ class Relay:
         target = self.reach(me, letter.to, DM)
         if isinstance(target, str):
             return target
-        if target.person.key not in me.tray.partners and not desk.newcomers.take(now):
+        if target.person.key not in desk.partners and not desk.newcomers.take(now):
             return RATE
-        self._know(me, target)
-        self._know(target, me)
+        self._know(me.person, target.person)
+        self._know(target.person, me.person)
         sender = {"by": me.person.by, "name": me.person.name}
         item = {"k": "dm", "from": sender, "i": letter.i, "m": line}
         self.push(target, item, now, sender=me.person.key)
         return None
 
-    @staticmethod
-    def _know(session: _Session, other: _Session) -> None:
-        partners = session.tray.partners
-        partners.pop(other.person.key, None)
-        partners[other.person.key] = None
+    def _know(self, person: _Person, other: _Person) -> None:
+        partners = self.desk(person).partners
+        partners.pop(other.key, None)
+        partners[other.key] = None
         if len(partners) > PARTNER_LIMIT:
             del partners[next(iter(partners))]
 
@@ -434,36 +437,44 @@ class Relay:
 
     def _blk(self, letter: Letter) -> str | None:
         me, on = letter.me, letter.b.get("on")
-        fold = _fold(letter.b.get("n"))
-        if not isinstance(on, bool) or not (isinstance(letter.to, str) or fold is not None):
+        said = _fold(letter.b.get("n"))
+        if not isinstance(on, bool) or not (isinstance(letter.to, str) or said is not None):
             return BAD
         desk = self.desk(me.person)
         if not desk.settings.take(letter.now):
             return RATE
         person = self._by.get(letter.to) if isinstance(letter.to, str) else None
+        if person is me.person or (person is None and said is None):
+            return GONE
+        if not on:
+            for held in self._under(desk, person, said):
+                del desk.blocked[held]
+            return None
         if person is not None and person.name is not None:
             key, fold = person.key, name_fold(person.name)
-        elif fold is not None:
-            held = next((held for held, names in desk.blocked.items() if fold in names), None)
-            key = held or self._names.get(fold, _ticket(fold))
+            pair = (desk.blocked.get(key, (fold, fold))[0], fold)
+        elif said is not None:
+            same = self._under(desk, None, said)
+            key = same[0] if same else self._names.get(said, _ticket(said))
+            pair = desk.blocked.get(key, (said, said))
         else:
             return GONE
         if key == me.person.key:
             return GONE
-        if not on:
-            # 아이디로 풀면 그 아이디로 쥔 이를 모두 푼다(옛 임자 · 새 임자를 함께 막았을 수 있다).
-            by_name = person is None
-            same = [held for held, names in desk.blocked.items() if by_name and fold in names]
-            for each in (key, *same):
-                desk.blocked.pop(each, None)
-            return None
         if key not in desk.blocked and len(desk.blocked) >= BLOCK_LIMIT:
             return FULL
-        first = desk.blocked.get(key, (fold, fold))[0]
-        desk.blocked[key] = (first, fold)
+        desk.blocked[key] = pair
         kept = [line for line in me.tray.lines if line.sender != key]
         me.tray.lines = deque(kept)
         return None
+
+    @staticmethod
+    def _under(desk: Desk, person: _Person | None, fold: str | None) -> list[str]:
+        """쥔 목록에서 그 사람과 그 아이디의 열쇠들 — 마지막으로 본 아이디가 먼저, 아무도 없으면
+        막은 때 아이디로(모듈 설명 막은 목록)."""
+        mine = None if person is None else person.key
+        found = [key for key, (_, last) in desk.blocked.items() if key == mine or last == fold]
+        return found or [key for key, (first, _) in desk.blocked.items() if first == fold]
 
     def _merge(self, person: _Person, names: list[Any]) -> None:
         """join 의 막은 아이디를 쥔 목록에 더한다 — 이미 쥔 사람의 옛 · 새 아이디면 그 사람으로

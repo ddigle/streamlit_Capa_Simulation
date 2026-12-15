@@ -52,16 +52,20 @@
 **청하기** — 보낸 것은 한 사람에 하나, 받은 것은 셋까지. 보여 주는 `ASK_SECONDS` 에 놀이와 같은 여유
 (`GRACE_SECONDS`)를 더 기다린다. 서로 청하면 청하기 둘이 따로 서고 먼저 받은 쪽이 판을 연다 — 판이
 서면 두 사람의 나머지 청하기(보낸 것 · 받은 것)는 모두 끝난다. 어느 쪽이든 마을을 떠나면(다른 창으로
-옮겨도) 끝난다. 청한 뒤 그 상대를 막았으면 상대가 받아도 판이 서지 않는다.
+옮겨도) 끝난다. 청한 뒤 그 상대를 막았으면 상대가 받아도 판이 서지 않는다. 끝난 판의 다시 하기도
+같다 — 어느 쪽이든 누르면 막은 쪽이 그 자리에서 일어난 것으로 친다(막힌 쪽이 막혔음을 알 수 없다).
 
-**판** — 한 사람은 판 하나에만 앉는다. 끝난 판은 걷힐 때까지(`KEEP_SECONDS`) 남지만 바쁨으로 치지
-않고, 새 판에 앉으면 저절로 일어난다. 상한 `ROOM_LIMIT` 은 두는 중인 판으로 세며, 끝난 판은 새 판이
-설 자리가 모자라면 오래된 것부터 걷는다. 둘 다 일어나면 바로 걷힌다.
+**판** — 한 사람은 판 하나에만 앉는다. 끝난 판은 걷힐 때까지(`KEEP_SECONDS` — 끊긴 사람이 있으면
+그 사람을 기다리는 시간까지) 남지만 바쁨으로 치지 않고, 새 판에 앉으면 저절로 일어난다. 상한
+`ROOM_LIMIT` 은 두는 중인 판으로 세며, 끝난 판은 새 판이 설 자리가 모자라면 오래된 것부터 걷는다.
+둘 다 일어나면 바로 걷힌다.
 
-**끊김** — 두는 중에 세션이 끝나면 자리는 남고 차례 시계가 멈춘다. `AWAY_SECONDS` 안에 같은 사람이
-(다른 창이든 새 통로든 · 아이디를 바꿨든) 다시 들면 이어 가고 새 세션에 판을 보낸다. 넘기면 상대가
-이긴다(`quit`). 놀이를 모르는 화면으로 들어오면 아직 안 온 것으로 보고, 그 화면이 들락거려도
-기다림은 첫 끊김부터 센다.
+**끊김** — 두는 중에 세션이 끝나면 자리는 남고 차례 시계가 멈춘다. 같은 사람이(다른 창이든 새
+통로든 · 아이디를 바꿨든) 다시 들면 이어 가고 새 세션에 판을 보낸다. 한 판에서 끊겨 있던 시간을
+자리마다 더해 `AWAY_SECONDS` 를 넘기면 상대가 이긴다(`quit` — 둘 다 넘겼으면 먼저 넘긴 쪽이 진다).
+다녀올 때마다 새로 세지 않는 것은 짧은 끊김을 되풀이해 시계를 끝없이 멈추지 못하게 하려는 것이고,
+다시 하기로 선 판은 0 에서 센다. 놀이를 모르는 화면으로 들어오면 아직 안 온 것으로 보고, 그 화면이
+들락거려도 기다림은 첫 끊김부터 센다.
 
 **보상** — 허브는 줄 판인지만 정한다(액수는 게임). 끝까지 가서 이긴 판(`community_games.pays`)만,
 사람마다 지난 24시간에 `PAID_WINS` 번 · 같은 상대에게서 `PAID_SAME` 번까지다.
@@ -142,8 +146,10 @@ class _Room:
     tb: str
     seats: tuple[_Person, _Person]
     game: games.Game
-    # 자리마다 끊긴 때(있으면 None) · 아주 떠난 자리 · 다시 하기를 누른 자리
+    # 자리마다 끊긴 때(있으면 None) · 이 판에서 앞서 끊겨 있던 초 · 아주 떠난 자리 · 다시 하기를
+    # 누른 자리
     away: list[float | None] = field(default_factory=lambda: [None, None])
+    spent: list[float] = field(default_factory=lambda: [0.0, 0.0])
     out: set[int] = field(default_factory=set)
     again: set[int] = field(default_factory=set)
     ended: float | None = None
@@ -159,6 +165,11 @@ class _Room:
 
     def seat_of(self, person: _Person) -> int:
         return 0 if self.seats[0] is person else 1
+
+    def waits(self, seat: int) -> float | None:
+        """두는 판에서 끊긴 그 자리를 기다리는 끝(끊기지 않았으면 None)."""
+        left_at = self.away[seat]
+        return None if left_at is None else left_at + AWAY_SECONDS - self.spent[seat]
 
 
 @dataclass(eq=False, repr=False)
@@ -231,12 +242,20 @@ class Rooms:
 
     # ----------------------------------------------------------------- 사람 · 세션(허브가 부른다)
     def enter(self, session: _Session, now: float) -> None:
-        """새 세션이 섰다 — 앉은 판이 있으면 이어 가고 판을 다시 보낸다."""
+        """새 세션이 섰다 — 앉은 판이 있으면 이어 가고 판을 다시 보낸다. 기다림을 이미 넘긴 판이
+        되살아나지 않게 시간을 먼저 매긴다."""
         player = session.person.player
         if player is None or player.room is None or not session.knows(PLAY):
             return
         room = player.room
-        room.away[room.seat_of(session.person)] = None
+        self._tend(room, now)
+        if player.room is not room:
+            return
+        seat = room.seat_of(session.person)
+        left_at = room.away[seat]
+        if left_at is not None:
+            room.spent[seat] += now - left_at
+            room.away[seat] = None
         both = all(left_at is None for left_at in room.away)
         self._set(room, games.resume(room.game, now) if both else room.game, now)
 
@@ -409,6 +428,10 @@ class Rooms:
         if room.out or now >= room.ended + AGAIN_SECONDS + games.GRACE_SECONDS:
             return LATE
         seat = room.seat_of(letter.me.person)
+        for holder, rival in (room.seats, room.seats[::-1]):
+            if self._relay.blocks(holder, rival):
+                self._step_out(room, holder, now)
+                return LATE
         if 1 - seat not in room.again:
             room.again.add(seat)
             self._set(room, room.game, now)
@@ -417,7 +440,7 @@ class Rooms:
             return FULL
         for person in room.seats:
             self._end_asks(self.player(person), BUSY, now)
-        room.again, room.ended, room.rw = set(), None, None
+        room.again, room.ended, room.rw, room.spent = set(), None, None, [0.0, 0.0]
         self._set(room, games.rematch(room.game, now, self.below), now)
         return None
 
@@ -485,12 +508,17 @@ class Rooms:
     def _tend(self, room: _Room, now: float) -> None:
         """시간이 바꾸는 것 — 차례 넘김 · 끊긴 채 기다림이 끝남 · 끝난 판 걷기."""
         game = games.expire(room.game, now)
-        for seat, left_at in enumerate(room.away):
-            if left_at is not None and now >= left_at + AWAY_SECONDS:
-                game = games.resign(game, seat)
+        ends = [(end, seat) for seat in (0, 1) if (end := room.waits(seat)) is not None]
+        if ends and now >= min(ends)[0]:
+            game = games.resign(game, min(ends)[1])
         if game is not room.game:
             self._set(room, game, now)
-        if room.ended is not None and now >= room.ended + KEEP_SECONDS:
+        if room.ended is None:
+            return
+        # 끊긴 사람이 기다림 안에 돌아오면 끝난 판(보상 번호)을 보게.
+        slack = AWAY_SECONDS + games.GRACE_SECONDS
+        backs = [left_at + slack for left_at in room.away if left_at is not None]
+        if now >= max([room.ended + KEEP_SECONDS, *backs]):
             self._clear(room)
 
     def _step_out(self, room: _Room, person: _Person, now: float) -> None:
@@ -557,11 +585,11 @@ class Rooms:
     @staticmethod
     def _sheet(room: _Room, seat: int, now: float) -> dict[str, Any]:
         """그 자리에 보낼 판 한 장(모듈 설명)."""
-        ended, left_at, done = room.ended, room.away[1 - seat], room.game.done
+        ended, back, done = room.ended, room.waits(1 - seat), room.game.done
         open_ms = None if ended is None else _left(ended + AGAIN_SECONDS, now)
         away = again = None
-        if left_at is not None:
-            away = _left(left_at + AWAY_SECONDS, now) if open_ms is None else open_ms
+        if back is not None:
+            away = _left(back, now) if open_ms is None else open_ms
         if open_ms is not None and not room.out:
             again = {"ms": open_ms, "did": [each in room.again for each in (0, 1)]}
         paid = room.rw is not None and done is not None and done.win == seat

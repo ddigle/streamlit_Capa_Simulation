@@ -294,20 +294,33 @@ def test_dm_and_newcomer_buckets_and_coming_back_does_not_refill(clock: Clock) -
     assert a.dm(others[0].by) == "rate", "통은 사람에게 있다"
     clock.advance(R.DM_REFILL_SECONDS)
     assert [a.dm(others[0].by) for _ in range(2)] == ["ok", "rate"]
-    # 새 상대 — 앞에서 둘(다시 들어온 세션에서 한 번 더)을 썼으니 셋이 남았다.
+    # 새 상대 — 앞에서 하나를 썼으니 넷이 남았다(다시 들어와도 말하던 사람은 새 상대가 아니다).
     said = []
-    for other in others[1:6]:
+    for other in others[1:7]:
         clock.advance(1)
         said.append(a.dm(other.by))
-    assert said == ["ok", "ok", "ok", "rate", "rate"]
+    assert said == ["ok", "ok", "ok", "ok", "rate", "rate"]
     assert a.dm(others[1].by) == "ok", "말을 주고받은 사람에게는 이어서 말한다"
     clock.advance(1)
-    assert others[5].dm(a.by, "먼저") == "ok"
-    assert a.dm(others[5].by, "답") == "ok", "먼저 말을 건 사람에게 답하는 것은 새 상대가 아니다"
+    assert others[6].dm(a.by, "먼저") == "ok"
+    assert a.dm(others[6].by, "답") == "ok", "먼저 말을 건 사람에게 답하는 것은 새 상대가 아니다"
     for poller in (a, *others):
         poller.answer()
     clock.advance(R.NEWCOMER_REFILL_SECONDS - 5)
-    assert [a.dm(others[4].by), a.dm(others[6].by)] == ["ok", "rate"]
+    assert [a.dm(others[5].by), a.dm(others[7].by)] == ["ok", "rate"]
+
+
+def test_going_back_and_forth_keeps_the_people_already_talking(clock: Clock) -> None:
+    """다른 화면에 다녀오기를 되풀이해도 이어 오던 두 대화가 새 상대 통에 걸리지 않는다."""
+    a, b, c = Poller(1, "감자"), Poller(2, "고구마"), Poller(3, "옥수수")
+    assert b.dm(a.by) == c.dm(a.by) == "ok"
+    for _ in range(9):
+        assert [a.dm(b.by), a.dm(c.by)] == ["ok", "ok"]
+        a.leave()
+        for _ in range(2):
+            clock.advance(5)
+            b.answer(), c.answer()
+        a.join("감자")
 
 
 def test_setting_bucket(clock: Clock) -> None:
@@ -431,6 +444,47 @@ def test_a_block_follows_the_person_through_new_names_and_sessions(clock: Clock)
     assert code_of(b.say(b.letter("blk", a.by, on=False))) == "ok"
     clock.advance(5)
     assert a.dm(b.by) == "ok"
+
+
+def test_the_name_someone_left_behind_does_not_cover_for_the_next_owner(clock: Clock) -> None:
+    """막은 사람이 놓은 아이디를 남이 새로 가졌을 때 — 사람을 골라 막는 말(`to`)은 그 사람을 막고,
+    저장한 목록을 다시 맞추는 말(아이디만)은 새 임자를 막지 않으며, 풀기는 지금 그 아이디인
+    사람만 푼다."""
+    v, x = Poller(1, "감자"), Poller(2, "고구마")
+    assert code_of(v.say(v.letter("blk", x.by, n="고구마", on=True))) == "ok"
+    x.join("토마토")
+    z = Poller(3, "고구마")
+    assert code_of(v.say(v.letter("blk", n="고구마", on=True))) == "ok"
+    clock.advance(2)
+    assert (x.dm(v.by), z.dm(v.by)) == ("closed", "ok"), "다시 맞추는 말"
+    assert code_of(v.say(v.letter("blk", z.by, n="고구마", on=True))) == "ok"
+    clock.advance(2)
+    assert (x.dm(v.by), z.dm(v.by)) == ("closed", "closed"), "골라 막는 말"
+    assert code_of(v.say(v.letter("blk", n="고구마", on=False))) == "ok"
+    clock.advance(2)
+    assert (x.dm(v.by), z.dm(v.by)) == ("closed", "ok"), "새 임자만 푼다"
+    assert code_of(v.say(v.letter("blk", x.by, n="토마토", on=False))) == "ok"
+    clock.advance(2)
+    assert x.dm(v.by) == "ok"
+
+
+@pytest.mark.parametrize("pointed", [True, False])
+def test_freeing_a_name_frees_everyone_held_under_it(clock: Clock, pointed: bool) -> None:
+    """막은 사람이 없는 사이 아이디가 남에게 넘어가 둘을 한 아이디로 막았으면 함께 푼다 — 화면의
+    막은 목록에는 그 아이디 한 줄뿐이라 하나가 남으면 풀 길이 없다."""
+    v, x = Poller(1, "감자"), Poller(2, "고구마")
+    assert code_of(v.say(v.letter("blk", x.by, on=True))) == "ok"
+    v.leave()
+    x.join("토마토")
+    z = Poller(3, "고구마")
+    v.join("감자")
+    assert code_of(v.say(v.letter("blk", z.by, on=True))) == "ok"
+    clock.advance(2)
+    assert (x.dm(v.by), z.dm(v.by)) == ("closed", "closed")
+    to = z.by if pointed else None
+    assert code_of(v.say(v.letter("blk", to, n="고구마", on=False))) == "ok"
+    clock.advance(2)
+    assert (x.dm(v.by), z.dm(v.by)) == ("ok", "ok")
 
 
 def test_names_not_here_yet_are_blocked_when_they_come_in(clock: Clock) -> None:
@@ -617,7 +671,7 @@ def test_sixty_people_talking_to_everyone_stay_inside_the_memory_bounds(clock: C
     snapshot = hub.snapshot()
     assert snapshot["poll"] == community.MAX_SESSIONS and snapshot["box_spilled"] > 0
     assert {len(me.tray.lines) for me in sessions} == {R.BOX_LIMIT}, "모두의 줄이 찼다"
-    assert all(len(me.tray.partners) <= R.PARTNER_LIMIT for me in sessions)
+    assert all(len(me.person.desk.partners) <= R.PARTNER_LIMIT for me in sessions)
     assert all(len(me.person.desk.blocked) <= R.BLOCK_LIMIT for me in sessions)
     seen: set[int] = set()
     lines = sum(_weight(me.tray, seen) for me in sessions)
