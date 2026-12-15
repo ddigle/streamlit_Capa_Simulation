@@ -17,8 +17,8 @@ node 에서 ES 모듈로 들여 벡터(`tests/fixtures/community/village_wide.js
 - **이웃 칸**: 보낸 `fa` · `ho` 를 얼린 앞 판의 풀이가 읽고(보이는 가구는 부분집합), `readFarm` ·
   `readHouse` 는 틀린 새 칸만 없던 것으로 친다.
 
-저장을 실제로 여는 자리(`rules/save.js` 의 `fixSave` 가 `fixWide` 를 부름 · `draw.js` 가 붙이고
-나눔)는 그 파일을 고치는 갈래의 시험이 본다.
+저장을 다시 맞추는 자리(`rules/save.js` 의 `fixSave` 가 `fixWide` 를 부름)는 `test_village_rules.py`
+가 본다.
 """
 
 from __future__ import annotations
@@ -738,10 +738,9 @@ def test_a_round_trip_through_the_earlier_game(
         assert save["house"]["items"] == placed, way
         assert (save["house"]["w"], save["house"]["f"]) == (papers["wall"], papers["floor"]), way
         assert "wide" not in save and save["zz"] == game["zz"]
-    # 창고는 앞 판이 쓴 글에서 본다 — 이 판의 fixSave 가 새 가구를 창고에 지키는 것은 save.js 몫이다
-    assert got["raw"]["inv"] == dict(inv)
+        assert save["inv"] == dict(inv), way
+        assert _bag(save["house"]["items"], save["inv"]) == _bag(g["items"], game["inv"]), way
     assert got["kept"], "받은 판을 고침"
-    assert _bag(got["raw"]["house"]["items"], got["raw"]["inv"]) == _bag(g["items"], game["inv"])
 
 
 def test_the_two_halves_catch_up_to_one_day(ran: dict[str, Any]) -> None:

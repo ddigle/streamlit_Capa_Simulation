@@ -9,8 +9,8 @@ ES 모듈로 들여 벡터와 견준다.
 84칸 × 2 = 168자, 가구 60개 집 부호는 2 + 60 × 4 = 242자 — 은 따로 본다.
 
 - **밭**(`village_farm.json`): 칸 비트 · 밭 부호 · 받은 부호 거름 · 하루 자라기.
-- **집**(`village_house.json`): 집 부호 · 받은 부호 거름(꼴이 틀리면 통째로, 규칙에 안 맞는 가구만
-  뺌) · 놓기 판정 · 다시 맞추기 · 누른 칸의 가구 · 부딪힘 칸.
+- **집**(`village_house.json`): 집 부호 · 받은 부호 거름(꼴이 틀리면 통째로, 모르는 벽지 · 바닥 ·
+  가구 번호와 규칙에 안 맞는 가구는 그것만) · 놓기 판정 · 다시 맞추기 · 누른 칸의 가구 · 부딪힘 칸.
 - **저장**(`village_save.json`): 저장 v2 한 열쇠 — 처음 열 때 고를 판(`openSave` — v2 가
   읽히면 v2 만, 없거나 못 읽으면 v1 을 읽어 옮김) · v1 합성 표본 열 개 옮김 · 옛 판 탭이 v1 에
   써도 v2 그대로 · `fixSave` 가 싣는 칸(3-6 칸 목록 — 뒤 단계 칸은 꼴이 맞으면 그대로 · 틀리면
@@ -20,9 +20,13 @@ ES 모듈로 들여 벡터와 견준다.
   판을 읽은 뒤 같은 열쇠 창 둘의 차례. 게임이 v1 열쇠를 읽기만 하는지는 글로 본다(열쇠 글 ·
   이름이 `rules/save.js` 의 `openSave` 밖에 없음). 창 둘 · storage 사건 · 다리 status 를
   실제로 도는 몫은 저장소 밖 하네스(`save_race.py` · `save_migrate.py`)다.
+- **저장의 새 칸 셋**(`PARTS` — 넓힌 몫 `wide` · 가축 `herd` · 반려동물 `pet`): 있을 때만 싣고 제
+  규칙(`rules/wide · herd · pet.js`)으로 다시 맞춘다. 꼴이 깨졌으면 그 칸만 없고, v1 에서는 읽지
+  않으며, 두 번 맞춰도 같다. 새 가구는 창고에 남고, 나눈 판은 `fixSave` 를 몇 번 지나도 같은 밭 ·
+  집으로 붙는다. 칸마다의 규칙 벡터는 제 시험(`test_village_wide · herd · pet.py`)에 있다.
 - **장면 단계 표**(`village_stages.json`): 마을 크기 · 놀이 마당 첫 줄과 농장 · 집 단계마다
-  장면 크기 · 밭 · 방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 지금은 단계 0 하나).
-  표를 못박고,
+  장면 크기 · 밭 · 방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 농장 · 집은 단계 0 ·
+  1 · 2). 표를 못박고,
   밭 · 집 규칙이 표에서 읽은 값(밭 자리 · 가구 한도 · 문 앞 칸)과 표 안 자리가 장면 안에
   맞물리는지(울타리 · 벽 · 문 · 출구 옆 도착 칸)를 본다. 표의 장면 크기는 `dims` 와 같아야
   한다 — 저장소 밖 하네스의 장면 크기 파일이 같은 꼴이고, 하네스가 그 파일과 이 표를 견준다.
@@ -83,6 +87,7 @@ async function main() {
   const text = await import(input.urls.text);
   const save = await import(input.urls.save);
   const stages = await import(input.urls.stages);
+  const wide = await import(input.urls.wide);
   ({ PRES_MAX } = await import(input.urls.base));
   const F = input.farm, H = input.house, P = input.budget, SV = input.save, PE = input.person;
   // 저장 벡터는 시계를 못박고 돈다 — fixSave · 기본 밭이 오늘(dayNow)을 읽는다
@@ -142,6 +147,21 @@ async function main() {
         gen: again.gen, reads: again.reads,
       };
     })(),
+    // 새 칸 셋 — 받은 판을 고치지 않고, 두 번 맞춰도 같다
+    parts: input.parts.map((raw) => {
+      const before = JSON.stringify(raw), got = save.fixSave(raw);
+      const again = save.fixSave(JSON.parse(JSON.stringify(got)));
+      return {
+        got, kept: JSON.stringify(raw) === before,
+        again: JSON.stringify(again) === JSON.stringify(got),
+      };
+    }),
+    // 한 밭 · 한 집으로 쥔 판 → 나눠 쓴 판 → fixSave 한 번 · 두 번 → 다시 붙인 판
+    joined: input.joined.map((game) => {
+      const turn = (s) => save.fixSave(JSON.parse(JSON.stringify(s)));
+      const split = wide.splitSave(game), one = turn(split), two = turn(one);
+      return { split, one, two, back: wide.joinSave(two, input.today) };
+    }),
     save_text: SV.save_text.map((c) => {
       const t = save.saveText({ v: 2, zz: c.ch.repeat(c.n) }, 1);
       return t === null ? null : t.length;
@@ -254,6 +274,134 @@ STAGES = _read("village_stages.json")
 PERSON = _read("village_person.json")
 
 
+# ---- 저장의 새 칸 셋 ----------------------------------------------------------------
+DAY_MS, EPOCH_MS = 5 * 60 * 1000, 1767225600000
+TODAY = (SAVE["clock"] - EPOCH_MS) // DAY_MS
+Parts = dict[str, Any]
+# 저장에 없어야 할 칸
+GONE = object()
+
+
+def _save(**cells: Any) -> Parts:
+    """단계 0 의 맞는 판에 칸 몇 개를 바꿔 얹은 것."""
+    base = json.loads(json.dumps(SAVE["fix_save"][0]["raw"]))
+    return {**base, "inv": {"chair": 1}, **cells}
+
+
+def _land(z: int, day: int = TODAY - 3) -> Parts:
+    """앞 판이 아는 84칸만 든 단계 z 의 밭."""
+    return {"z": z, "day": day, "t": [1] * 84, "deco": {"k": "GAB"}}
+
+
+_ARMCHAIR = {"t": "armchair", "x": 9, "y": 3, "r": 1}
+_WIDE = {
+    "farm": {"day": TODAY - 9, "t": [1] * 60},
+    "house": {"w": 5, "f": 4, "items": [_ARMCHAIR]},
+}
+_HERD = {"day": TODAY - 1, "feed": 12, "list": [[0, 12, 3, 1], [7, 1, 2, 3]], "goods": [4, 0, 2]}
+_CAT = {"n": "나비", "f": "BCABCED", "w": "BAA", "b": 20800, "g": 0, "m": 20803}
+_PET = {"k": 1, "out": 1, "hi": 1, "a": [None, _CAT]}
+# 새 칸을 실은 판 → 다시 맞춘 뒤의 칸(GONE 은 칸이 없음)
+PARTS: list[tuple[str, Parts, Parts]] = [
+    (
+        "맞는 셋은 그대로",
+        _save(farm=_land(2), wide=_WIDE, herd=_HERD, pet=_PET, own=["pet_h_ribbon"]),
+        {"wide": _WIDE, "herd": _HERD, "pet": _PET, "own": ["pet_h_ribbon"]},
+    ),
+    ("없으면 칸도 없음", _save(), {"wide": GONE, "herd": GONE, "pet": GONE}),
+    *(
+        (f"꼴이 깨지면 그 칸만 없음 — {bad!r}", _save(wide=bad, herd=bad, pet=bad, zz=bad), want)
+        for bad in (5, "x", None, [1], True)
+        for want in [{"wide": GONE, "herd": GONE, "pet": GONE, "zz": bad, "coins": 4321}]
+    ),
+    ("빈 넓힌 몫은 칸째 없음", _save(wide={}), {"wide": GONE}),
+    ("넓힌 몫 안의 모르는 칸은 그대로", _save(wide={"zz": [1]}), {"wide": {"zz": [1]}}),
+    (
+        "나머지 밭의 칸 수가 단계와 다르면 밭 몫만 없음",
+        _save(farm=_land(1), wide=_WIDE),
+        {"wide": {"house": _WIDE["house"]}},
+    ),
+    (
+        "넓히지 않은 밭에는 나머지 밭이 없음",
+        _save(farm=_land(0), wide={"farm": _WIDE["farm"]}),
+        {"wide": GONE},
+    ),
+    (
+        "앞날의 나머지 밭 · 가축은 오늘로",
+        _save(
+            farm=_land(2),
+            wide={"farm": {"day": TODAY + 5, "t": [1] * 60}},
+            herd={**_HERD, "day": TODAY + 5},
+        ),
+        {"wide": {"farm": {"day": TODAY, "t": [1] * 60}}, "herd": {**_HERD, "day": TODAY}},
+    ),
+    (
+        "나머지 가구 가운데 모르는 것은 창고로(창고에 있던 것에 더함)",
+        _save(
+            inv={"piano": 1, "chair": 2},
+            wide={
+                "house": {
+                    "w": 0,
+                    "f": 0,
+                    "items": [
+                        {"t": "piano", "x": 1, "y": 1, "r": 0},
+                        _ARMCHAIR,
+                        {"t": "constructor", "x": 1, "y": 1, "r": 0},
+                        {"t": "harp", "x": 3, "y": 3, "r": 0},
+                    ],
+                }
+            },
+        ),
+        {
+            "wide": {"house": {"w": 0, "f": 0, "items": [_ARMCHAIR]}},
+            "inv": {"chair": 2, "piano": 2, "harp": 1},
+        },
+    ),
+    (
+        "새 가구는 창고에 남음(0개와 수가 아닌 것은 뺌)",
+        _save(inv={"moon_lamp": 2, "chair": 1, "fridge": 0, "bunk": "3", "piano": 1}),
+        {"inv": {"chair": 1, "moon_lamp": 2, "piano": 1}},
+    ),
+    (
+        "안 가진 반려 옷은 그 자리만 벗고 가진 것은 입음",
+        _save(pet={**_PET, "a": [None, {**_CAT, "w": "BBB"}]}, own=["pet_n_bell", "hat_x"]),
+        {"pet": {**_PET, "a": [None, {**_CAT, "w": "ABA"}]}},
+    ),
+    (
+        "산 것 목록이 깨졌으면 반려 옷은 모두 벗음",
+        _save(pet=_PET, own="pet_h_ribbon"),
+        {"pet": {**_PET, "a": [None, {**_CAT, "w": "AAA"}]}, "own": []},
+    ),
+    (
+        "옛 판(v1)에서는 셋 다 읽지 않음",
+        _save(v=1, farm=_land(2), wide=_WIDE, herd=_HERD, pet=_PET, own=["pet_h_ribbon"]),
+        {"v": 2, "wide": GONE, "herd": GONE, "pet": GONE, "own": []},
+    ),
+]
+
+
+def _row(kind: str, x: int, y: int, r: int) -> Parts:
+    return {"t": kind, "x": x, "y": y, "r": r}
+
+
+# 게임이 쥐는 한 밭 · 한 집 — 밭만, 집만, 둘 다 넓힌 판과 넓히지 않은 판
+JOINED: list[Parts] = [
+    _save(
+        farm={"z": z, "day": TODAY, "t": [1, 53, 0, 3] * (cells // 4), "deco": {"k": "GAB"}},
+        house={"z": room, "w": wall, "f": 2, "items": items},
+        herd=_HERD,
+        pet=_PET,
+        own=["pet_h_ribbon"],
+    )
+    for z, cells, room, wall, items in [
+        (0, 84, 0, 1, [_row("chair", 2, 4, 0)]),
+        (2, 144, 0, 1, [_row("chair", 2, 4, 0)]),
+        (0, 84, 2, 6, [_row("bed", 3, 4, 0), _row("sofa", 15, 8, 1), _row("cabinet", 9, 5, 0)]),
+        (1, 112, 1, 4, [_row("rug", 2, 3, 1), _row("wall_lamp", 12, 1, 0)]),
+    ]
+]
+
+
 def _pres_bytes_source() -> str:
     match = _PRES_BYTES.search(NET.read_text(encoding="utf-8"))
     assert match, "net.js 에 한 줄짜리 presBytes 가 없음 — 옮겼으면 이 시험이 그곳을 들이게 고친다"
@@ -263,7 +411,7 @@ def _pres_bytes_source() -> str:
 @pytest.fixture(scope="module")
 def ran() -> dict[str, Any]:
     """node 한 번으로 모든 벡터를 지금 규칙에 돌린 값."""
-    names = ("farm", "house", "look", "text", "save", "stages")
+    names = ("farm", "house", "look", "text", "save", "stages", "wide")
     urls = {name: (RULES / f"{name}.js").as_uri() for name in names}
     urls["base"] = (GAME_DIR / "base.js").as_uri()
     stdin = {
@@ -274,6 +422,9 @@ def ran() -> dict[str, Any]:
         "budget": BUDGET,
         "save": SAVE,
         "person": PERSON,
+        "parts": [raw for _, raw, _ in PARTS],
+        "joined": JOINED,
+        "today": TODAY,
     }
     script = _RUNNER.replace("__PRES_BYTES__", _pres_bytes_source())
     got = run_js_json(script, what="village rules", stdin=json.dumps(stdin, ensure_ascii=False))
@@ -395,7 +546,7 @@ def test_house_item_at_and_solid_cells(ran: dict[str, Any]) -> None:
 
 
 def test_the_stage_table_is_pinned(ran: dict[str, Any]) -> None:
-    """장면 단계 표 — 마을과 농장 · 집 단계 0 의 장면 크기 · 밭 · 방 · 문 · 가구 한도 ·
+    """장면 단계 표 — 마을과 농장 · 집 단계마다 장면 크기 · 밭 · 방 · 문 · 가구 한도 ·
     출구 · 도착 칸."""
     assert ran["stages"]["table"] == STAGES["table"]
 
@@ -509,6 +660,46 @@ def test_fix_save_keeps_the_v2_fields_and_unknown_ones(ran: dict[str, Any]) -> N
         for line in _keys_and_fields(case, got)
     ]
     assert not bad, "\n".join(bad)
+
+
+def _cells_off(got: Parts, want: Parts) -> list[str]:
+    """기대와 다른 칸 — GONE 은 칸이 아예 없어야 한다."""
+    off = [key for key, value in want.items() if value is GONE and key in got]
+    off += [key for key, value in want.items() if value is not GONE and got.get(key, GONE) != value]
+    return [f"{key}: {got.get(key, '없음')!r}" for key in off]
+
+
+@pytest.mark.parametrize("at", range(len(PARTS)), ids=[why for why, _, _ in PARTS])
+def test_the_wide_farm_the_herd_and_the_pet_are_put_right(ran: dict[str, Any], at: int) -> None:
+    """넓힌 몫 · 가축 · 반려동물은 있을 때만 싣고 저마다의 규칙으로 다시 맞춘다 — 꼴이 깨지면 그
+    칸만 없고 다른 칸은 그대로다. 받은 판은 고치지 않고, 두 번 맞춰도 같다."""
+    _, raw, want = PARTS[at]
+    got = ran["parts"][at]
+    assert not _cells_off(got["got"], want)
+    assert got["kept"], "받은 판을 고침"
+    assert got["again"], "두 번 맞추면 달라짐"
+    extra = set(got["got"]) - set(SAVE["keys"])
+    assert extra == {k for k in ("wide", "herd", "pet", "zz") if want.get(k, GONE) is not GONE}
+    assert raw["farm"]["t"] == got["got"]["farm"]["t"]
+
+
+@pytest.mark.parametrize("at", range(len(JOINED)), ids=["그대로", "밭만", "집만", "둘 다"])
+def test_a_split_save_opens_as_the_same_game(ran: dict[str, Any], at: int) -> None:
+    """나눠 쓴 판은 fixSave 를 몇 번 지나도 같고, 다시 붙이면 쥐고 있던 밭 · 집 · 창고 그대로다.
+    앞 판이 아는 자리에는 84칸 밭과 옛 벽지 · 바닥 번호(0 ~ 3)만 있다."""
+    game, got = JOINED[at], ran["joined"][at]
+    one = got["one"]
+    assert one == got["two"] == {**got["split"], "rev": SAVE["limits"]["SAVE_REV"]}
+    assert len(one["farm"]["t"]) == 84 and 0 <= one["house"]["w"] < 4 and 0 <= one["house"]["f"] < 4
+    assert ("wide" in one) == (at > 0)
+    back = got["back"]
+    assert "wide" not in back
+    house = {**game["house"], "items": [it["t"] for it in game["house"]["items"]]}
+    seen = {**back["house"], "items": [it["t"] for it in back["house"]["items"]]}
+    assert {**seen, "items": sorted(seen["items"])} == {**house, "items": sorted(house["items"])}
+    assert {key: back[key] for key in ("farm", "inv", "herd", "pet", "own")} == {
+        key: game[key] for key in ("farm", "inv", "herd", "pet", "own")
+    }
 
 
 def test_ten_v1_samples_move_to_v2(ran: dict[str, Any]) -> None:
