@@ -2,27 +2,16 @@
 // 지금 st.data_editor 막대 차례 그대로 — 「줄 더하기」(고른 줄이 있으면 그 자리에 「고른 줄 지우기」) · 칸 보이기 · 숨기기 · CSV 내려받기 ·
 // 찾기 · 전체 화면(팝업 밖 표만 — 팝업 안 표는 지금 Streamlit 처럼 없다). 막대는 표에 올리거나 표 안에 초점이 있을 때 표 오른쪽 위에 선다(읽기 표
 // DataTable 과 같은 막대 꼴 `.capa-table-tools`). 단추 이름은 지금 Streamlit 풍선(공용 풍선 — title 아님)으로 보인다.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
-import { FIRST_PINNED_LOCKED, PickRow, usePickMenu } from '../../ui/DataTable.tsx'
+import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
 import { FindBox } from '../../ui/FindBox.tsx'
-import { Button as KitButton } from '../../ui/kit/Button.tsx'
-import { usePopoverDismiss } from '../../ui/modal.ts'
+import { FIRST_PINNED_LOCKED } from '../../ui/kit/ColumnPicker.tsx'
+import { TableTools } from '../../ui/kit/TableTools.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
 export const LOCAL_TEXT = {
   /** 고른 줄 띠(views-04 — 띠를 켠 표): 고른 수 · 풀기. */
   bandCount: '고른 {n}줄',
   bandClear: '선택 해제',
-  add: '줄 더하기',
-  remove: '고른 줄 지우기',
-  columns: '칸 보이기 · 숨기기',
-  allColumns: '모두 고르기',
-  index: '(index)',
-  csv: 'CSV 내려받기',
-  search: '찾기',
-  full: '전체 화면',
-  fullExit: '전체 화면 닫기',
-  toolbar: '표 도구',
 } as const
 
 /** 머리 편집 표지 — 지금 glide 「editable」 머리 아이콘(Streamlit 번들 headerIcons.editable 의 그림 그대로, 16px · 머리 글색). */
@@ -32,26 +21,6 @@ export function EditMark() {
       <path d="m800.641 679.743-64.384-64.384 29-29q7.156-6.948 17.642-6.948 10.485 0 17.742 6.948l29 29q6.948 7.464 6.948 17.95 0 10.486-6.948 17.434l-29 29Zm-310.64 246.256v-64.383l210.82-210.821 64.384 64.384-210.821 210.82h-64.383Zm-360-204.872v-50.254h289.743v50.254H130.001Zm0-162.564v-50.255h454.615v50.255H130.001Zm0-162.307v-50.255h454.615v50.255H130.001Z" />
     </svg>
   )
-}
-
-/** 막대 단추 — 이름은 공용 풍선(지금 Streamlit 막대 단추 풍선). */
-export function BarButton({
-  ref,
-  dataKey,
-  ...props
-}: {
-  label: string
-  icon: string
-  onClick: () => void
-  disabled?: boolean
-  expanded?: boolean
-  dataKey?: string
-  onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
-  ref?: Ref<HTMLButtonElement>
-  /** 값 표지(눈 단추 — 숨긴 칸 수, grid-21). 0 · 없으면 없음. */
-  count?: number
-}) {
-  return <KitButton look="bar" {...props} iconOnly buttonRef={ref} name={dataKey} />
 }
 
 export interface LocalBarProps {
@@ -93,117 +62,35 @@ export interface LocalBarProps {
 /** 표 위 막대 — 지금 stElementToolbar 차례. */
 export function LocalBar(props: LocalBarProps) {
   const { findInput, query, findCount, onQuery, onFindKey, onFindStep, onFindClose, searching } = props
-  const [picking, setPicking] = useState(false)
-  const pickBox = useRef<HTMLSpanElement>(null)
-  // 칸 판 자리 — 판 꼴(.capa-table-pick-menu)은 창에 고정이라 공용 읽기 표와 같은 자리 셈(단추 오른쪽 끝 · 아래, 자리가 없으면 위)을
-  // 받는다(주지 않으면 창 왼쪽 위 — 팝업 밖). 열면 초점이 판 자체에 선다(지금 st.data_editor 칸 판 — st.dataframe 칸 판 · 공용 읽기 표와 같은 걸음).
-  const { pickToggle, pickMenu } = usePickMenu(picking, true)
-  const closePick = useMemo(() => () => setPicking(false), [])
-  // 판 끝 Tab 은 돌고(cycle — 끝 칸 Tab 은 첫 칸, 첫 칸 Shift+Tab 은 끝 칸), 판은 늘 하나만 연다(공용 팝오버 손잡이 — 읽기 표 칸 판과 같음).
-  usePopoverDismiss(picking, closePick, pickBox, pickToggle, 'cycle')
-  // 판 밖 누름이면 닫는다(지금 Streamlit 판과 같다). 표 칸 누름은 pointerdown 을 막아(EditGrid onPointerDown) 브라우저가 mousedown 을
-  // 내지 않아 공용 손잡이의 바깥 누름(mousedown)이 듣지 못한다 — 그 누름을 pointerdown 으로 듣는다.
-  useEffect(() => {
-    if (!picking) return
-    const onDown = (event: PointerEvent) => {
-      if (pickBox.current && event.target instanceof Node && !pickBox.current.contains(event.target)) setPicking(false)
-    }
-    document.addEventListener('pointerdown', onDown, true)
-    return () => document.removeEventListener('pointerdown', onDown, true)
-  }, [picking])
-  const pickEscape = (event: ReactKeyboardEvent) => {
-    if (event.key !== 'Escape') return
-    // 판만 닫는다 — 팝업(대화 상자 cancel)으로 번지지 않는다.
-    event.preventDefault()
-    event.stopPropagation()
-    setPicking(false)
-    pickToggle.current?.focus()
-  }
-  const hiddenNow = props.columns.filter((column) => column.hidden).map((column) => column.c)
-  const indexRow = props.onIndex !== undefined
-  // 「모두 고르기」 — 색인 칸까지 모두 보이면 고름, 모두 숨으면 비움, 그 밖은 가로줄(지금 판 — 읽기 표 칸 판과 같은 셈).
   const locked = props.lockedCol ?? null
-  const lockable = props.columns.filter((column) => column.c !== locked)
-  const allOn = hiddenNow.length === 0 && (!indexRow || Boolean(props.index))
-  const noneOn = hiddenNow.length === lockable.length && (!indexRow || !props.index)
-  const open = searching || picking
-  let first: ReactNode = null
-  if (props.dynamic) {
-    first = props.marked && !props.bandOn ? (
-      <BarButton label={LOCAL_TEXT.remove} icon="delete" onClick={props.onRemove} dataKey={`${props.name}_remove`} />
-    ) : (
-      <BarButton label={LOCAL_TEXT.add} icon="add" onClick={props.onAdd} dataKey={`${props.name}_add`} />
-    )
-  }
+  const hiddenNow = props.columns.filter((column) => column.hidden).map((column) => column.c)
   return (
     <>
-    {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
-    <div className="capa-table-tools cg-local-bar" role="toolbar" aria-label={LOCAL_TEXT.toolbar} data-open={open || undefined} data-testid="cg-local-bar" style={props.layer ? { zIndex: props.layer } : undefined}>
-      {first}
-      {props.columns.length ? (
-        <span className="capa-table-pick" ref={pickBox}>
-          <BarButton
-            label={LOCAL_TEXT.columns}
-            icon="visibility"
-            count={hiddenNow.length}
-            expanded={picking}
-            dataKey={`${props.name}_columns`}
-            onClick={() => setPicking((on) => !on)}
-            onKeyDown={pickEscape}
-            ref={pickToggle}
-          />
-          {picking ? (
-            // 판 자체는 열 때 초점이 서는 자리(tabIndex -1 — 지금 st.data_editor 칸 판)라 그 Esc 도 판만 닫는다(칸 줄 Esc 는 줄이 받음).
-            // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-            <fieldset
-              ref={pickMenu}
-              className="capa-table-pick-menu"
-              tabIndex={-1}
-              aria-label={LOCAL_TEXT.columns}
-              data-key={`${props.name}_columns_menu`}
-              onKeyDown={(event) => event.target === event.currentTarget && pickEscape(event)}
-            >
-              {/* 판 줄은 공용 읽기 표 칸 판과 같은 줄(지금 판 체크 상자 — 고르면 주 색 바탕 흰 표지, 일부만 고른 「모두 고르기」 는 가로줄). */}
-              <div className="capa-table-pick-list">
-                <PickRow
-                  label={LOCAL_TEXT.allColumns}
-                  checked={allOn}
-                  mixed={!allOn && !noneOn}
-                  onChange={(checked) => {
-                    // 첫 고정 칸은 「모두 고르기」 를 꺼도 남는다(grid-23).
-                    props.onColumns(checked ? [] : lockable.map((column) => column.c))
-                    props.onIndex?.(checked)
-                  }}
-                  onKeyDown={pickEscape}
-                />
-                <hr className="capa-table-pick-rule" />
-                {indexRow ? <PickRow label={LOCAL_TEXT.index} checked={Boolean(props.index)} onChange={(checked) => props.onIndex?.(checked)} onKeyDown={pickEscape} /> : null}
-                {props.columns.map((column) => (
-                  <PickRow
-                    key={column.c}
-                    label={column.label}
-                    checked={!column.hidden}
-                    locked={column.c === locked ? FIRST_PINNED_LOCKED : undefined}
-                    onChange={(checked) => props.onColumns(checked ? hiddenNow.filter((c) => c !== column.c) : [...hiddenNow, column.c])}
-                    onKeyDown={pickEscape}
-                  />
-                ))}
-              </div>
-            </fieldset>
-          ) : null}
-        </span>
-      ) : null}
-      {props.onCsv ? <BarButton label={LOCAL_TEXT.csv} icon="download" onClick={props.onCsv} dataKey={`${props.name}_csv`} /> : null}
-      <BarButton label={LOCAL_TEXT.search} icon="search" onClick={props.onSearch} dataKey={`${props.name}_search`} />
-      {props.onFull ? (
-        <BarButton
-          label={props.full ? LOCAL_TEXT.fullExit : LOCAL_TEXT.full}
-          icon={props.full ? 'fullscreen_exit' : 'fullscreen'}
-          onClick={props.onFull}
-          dataKey={`${props.name}_full`}
-        />
-      ) : null}
-    </div>
+    <TableTools
+      look="bar"
+      name={props.name}
+      open={searching}
+      layer={props.layer}
+      // 고른 줄 띠를 켠 표는 「고른 줄 지우기」 를 띠가 맡는다(views-04).
+      rows={props.dynamic ? { marked: Boolean(props.marked && !props.bandOn), onAdd: props.onAdd, onRemove: props.onRemove } : null}
+      columns={
+        props.columns.length
+          ? {
+              items: props.columns.map((column) => ({ key: String(column.c), label: column.label, shown: !column.hidden, locked: column.c === locked ? FIRST_PINNED_LOCKED : undefined })),
+              onItem: (key, shown) => props.onColumns(shown ? hiddenNow.filter((c) => c !== Number(key)) : [...hiddenNow, Number(key)]),
+              // 첫 고정 칸은 「모두 고르기」 를 꺼도 남는다(grid-23).
+              onAll: (shown) => {
+                props.onColumns(shown ? [] : props.columns.filter((column) => column.c !== locked).map((column) => column.c))
+                props.onIndex?.(shown)
+              },
+              index: props.onIndex ? { shown: Boolean(props.index), onChange: props.onIndex } : undefined,
+            }
+          : null
+      }
+      onCsv={props.onCsv}
+      onFind={props.onSearch}
+      full={props.onFull ? { on: Boolean(props.full), onToggle: props.onFull } : null}
+    />
     {/* 찾기 상자 — 지금 glide 찾기처럼 표 오른쪽 위에 뜬다(막대 밖 · 읽기 표와 같은 FindBox). */}
     {searching ? (
       <FindBox

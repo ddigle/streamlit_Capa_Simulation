@@ -6,12 +6,14 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { ActionRow, SaveRow } from '../ui/kit/ActionBar.tsx'
 import { Button } from '../ui/kit/Button.tsx'
+import { FIRST_PINNED_LOCKED, type ColumnChoice } from '../ui/kit/ColumnPicker.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { Popover } from '../ui/kit/Popover.tsx'
 import { SmallTable } from '../ui/kit/SmallTable.tsx'
+import { TableTools } from '../ui/kit/TableTools.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -47,6 +49,13 @@ const ROWS: [string, number[]][] = [
   ['DEMO-PROC-B', [88.4, 91.2, 93.5, 97.8]],
   ['DEMO-PROC-C', [112.0, 109.6, 107.4, 105.9]],
 ]
+
+/** 칸 보이기 · 숨기기 견본 — 첫 칸은 켜진 채 잠김, 한 칸은 숨김. */
+const COLUMN_CHOICE: ColumnChoice = {
+  items: ['공정', ...MONTHS].map((label, index) => ({ key: label, label, shown: index !== 2, locked: index === 0 ? FIRST_PINNED_LOCKED : undefined })),
+  onItem: shut,
+  onAll: shut,
+}
 
 /** 읽기 표 겉 — 공용 작은 표(K3 small) 그대로. */
 function ReadTable(props: { row?: 'compact' | 'regular' | 'relaxed'; label?: string }) {
@@ -280,10 +289,14 @@ export default function KitDevPage() {
 
         <Section id="K2" title="편집 표(시트 편집기)">
           <Toolbar />
+          <ActionRow tools={<TableTools rows={{ marked: false, onAdd: shut, onRemove: shut }} columns={COLUMN_CHOICE} onCsv={shut} onFind={shut} full={{ on: false, onToggle: shut }} />}>
+            <Button label="변경사항 적용" icon="check" kind="primary" />
+          </ActionRow>
           <EditTable />
         </Section>
 
         <Section id="K3" title="읽기 표">
+          <ActionRow tools={<TableTools columns={COLUMN_CHOICE} onCsv={shut} onFind={shut} full={{ on: false, onToggle: shut }} />}>{null}</ActionRow>
           <ReadTable row="compact" label="촘촘 줄 견본" />
           <ReadTable />
           <ReadTable row="relaxed" label="넉넉 줄 견본" />

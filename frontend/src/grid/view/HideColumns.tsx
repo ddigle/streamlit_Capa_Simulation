@@ -1,11 +1,9 @@
 // Purpose: 범용 편집 그리드 열 숨김 — 작업 줄 글 단추 「열 n개 숨김」 과 그 판(분류 칸 · 달 칸 체크 목록), 숨긴 칸 이름을 이 브라우저에 표마다 기억하는 훅(grid-21 toolbar-lang (가)).
 // 단추 · 판은 화면의 작업 줄(생산 계획 GridTab · 기준 정보 작업 줄)에 서고, 편집 표(EditGrid hiddenCols)와 같은 기억을 함께 읽는다(같은 열쇠면 한
 // 저장소 — 한쪽을 바꾸면 다른 쪽이 따라 그린다). 기억 열쇠는 칸 폭 장부와 같은 꼴(core/width hiddenStoreKey — 다른 브라우저는 모두 보임). 판 줄 ·
-// 「모두 고르기」 는 읽기 표 칸 판과 같은 줄(ui/DataTable PickRow). 첫 칸(늘 고정인 첫 열쇠 칸)은 켜진 채 잠기고 까닭 풍선(grid-23). 글은 서버 껍데기 글 표(grid_drafts HIDE_TEXTS — 결정 4).
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { FIRST_PINNED_LOCKED, PickRow, usePickMenu } from '../../ui/DataTable.tsx'
-import { Button as KitButton } from '../../ui/kit/Button.tsx'
-import { usePopoverDismiss } from '../../ui/modal.ts'
+// 「모두 고르기」 는 읽기 표 칸 판과 같은 줄(ui/kit/ColumnPicker). 첫 칸(늘 고정인 첫 열쇠 칸)은 켜진 채 잠기고 까닭 풍선(grid-23). 글은 서버 껍데기 글 표(grid_drafts HIDE_TEXTS — 결정 4).
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { ColumnPicker, FIRST_PINNED_LOCKED } from '../../ui/kit/ColumnPicker.tsx'
 import { hiddenStoreKey, readHidden, writeHidden } from '../core/width.ts'
 import type { GridStore, GridTexts } from '../model/store.ts'
 import { tbFill, tbNumber, tbText } from './GridToolbar.tsx'
@@ -97,58 +95,25 @@ export function useHiddenColumns(host: string, store: GridStore | null): HiddenC
 export function HideColumnsButton(props: { store: GridStore; texts: GridTexts | null; columns: HiddenColumns; dataKey: string }) {
   const { store, columns } = props
   const t = (name: string, fallback: string) => tbText(props.texts, name, fallback)
-  const [picking, setPicking] = useState(false)
-  const box = useRef<HTMLSpanElement>(null)
-  // 열면 초점이 판 자체에 선다 — 겉이 같은 읽기 표 · 편집 표 막대 칸 판과 같은 걸음(맞댈 지금 판은 없음 — 보드 MB-KEYS 가).
-  const { pickToggle, pickMenu } = usePickMenu(picking, true)
-  const close = useCallback(() => setPicking(false), [])
-  // 판 끝 Tab 은 겉이 같은 읽기 표 칸 판처럼 돈다(맞댈 지금 판은 없음 — 보드 D7-KEYS ④). 판 자체 · 판 줄의 Esc 는 이 손잡이가 받아
-  // 판만 닫고 초점을 단추로 돌린다.
-  usePopoverDismiss(picking, close, box, pickToggle, 'cycle')
   const count = columns.hidden.length
-  const label = tbFill(t('hideCols', '열 {n}개 숨김'), { n: tbNumber(count) })
-  const title = t('hideColsTitle', '열 보이기 · 숨기기')
   const hiddenSet = new Set(columns.hidden)
-  const allOn = count === 0
-  // 첫 칸은 잠김 — 「모두 고르기」 를 꺼도 남는다.
-  const noneOn = count === store.colCount - 1
   return (
-    <span className="capa-table-pick cg-hide-cols" ref={box}>
-      <KitButton
-        look="pick"
-        buttonRef={pickToggle}
-        label={label}
-        icon="visibility_off"
-        help={title}
-        expanded={picking}
-        count={count}
-        name={props.dataKey}
-        onClick={() => setPicking((on) => !on)}
-      />
-      {picking ? (
-        <fieldset ref={pickMenu} className="capa-table-pick-menu" tabIndex={-1} aria-label={title} data-key={`${props.dataKey}_menu`}>
-          <div className="capa-table-pick-list">
-            <PickRow
-              label={t('hideColsAll', '모두 고르기')}
-              checked={allOn}
-              mixed={!allOn && !noneOn}
-              onChange={(checked) => columns.setHidden(checked ? [] : Array.from({ length: store.colCount }, (_value, c) => c))}
-              onKeyDown={() => undefined}
-            />
-            <hr className="capa-table-pick-rule" />
-            {Array.from({ length: store.colCount }, (_value, c) => (
-              <PickRow
-                key={c}
-                label={columnLabel(store, c)}
-                checked={!hiddenSet.has(c)}
-                locked={c === 0 ? t('hideColsLocked', FIRST_PINNED_LOCKED) : undefined}
-                onChange={(checked) => columns.setHidden(checked ? columns.hidden.filter((item) => item !== c) : [...columns.hidden, c])}
-                onKeyDown={() => undefined}
-              />
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
-    </span>
+    <ColumnPicker
+      look="pick"
+      name={props.dataKey}
+      className="cg-hide-cols"
+      text={tbFill(t('hideCols', '열 {n}개 숨김'), { n: tbNumber(count) })}
+      label={t('hideColsTitle', '열 보이기 · 숨기기')}
+      allLabel={t('hideColsAll', '모두 고르기')}
+      items={Array.from({ length: store.colCount }, (_value, c) => ({
+        key: String(c),
+        label: columnLabel(store, c),
+        shown: !hiddenSet.has(c),
+        // 첫 칸은 잠김 — 「모두 고르기」 를 꺼도 남는다.
+        locked: c === 0 ? t('hideColsLocked', FIRST_PINNED_LOCKED) : undefined,
+      }))}
+      onItem={(key, shown) => columns.setHidden(shown ? columns.hidden.filter((item) => item !== Number(key)) : [...columns.hidden, Number(key)])}
+      onAll={(shown) => columns.setHidden(shown ? [] : Array.from({ length: store.colCount }, (_value, c) => c))}
+    />
   )
 }

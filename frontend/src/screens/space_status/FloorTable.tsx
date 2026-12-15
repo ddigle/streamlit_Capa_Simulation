@@ -8,9 +8,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { ApiError, getJson } from '../../api/client.ts'
 import type { Cell, TableCsv } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
-import { PickRow, ToolButton, usePickMenu } from '../../ui/DataTable.tsx'
+import { ToolButton } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { closeInPlace, openInPlace, usePopoverDismiss } from '../../ui/modal.ts'
+import { ColumnPicker } from '../../ui/kit/ColumnPicker.tsx'
+import { closeInPlace, openInPlace } from '../../ui/modal.ts'
 import {
   columnShares,
   glideAutoPx,
@@ -34,8 +35,6 @@ const NEXT_LABEL = '다음 찾은 칸'
 const CSV_LABEL = 'CSV 내려받기'
 const FULL_LABEL = '전체 화면'
 const FULL_EXIT_LABEL = '전체 화면 닫기'
-const COLUMNS_LABEL = '칸 보이기 · 숨기기'
-const ALL_COLUMNS_LABEL = '모두 고르기'
 /** 지금 칸 판의 색인 줄 글(Streamlit 「(index)」 — 공용 읽기 표와 같음). 층 목록 표는 색인을 감춘 채(hide_index) 서서 처음은 꺼져 있다. */
 const INDEX_LABEL = '(index)'
 // 지금 st.dataframe 선택 칸(selection_mode="single-row" — 줄 앞 체크 칸) 폭과 체크 칸(CheckboxColumn — glide 불 칸 잰 폭) 최소 폭(두 앱 잼
@@ -191,13 +190,8 @@ export function FloorTableView(props: {
   const [query, setQuery] = useState('')
   const [hit, setHit] = useState(-1)
   const [full, setFull] = useState(false)
-  const pickBox = useRef<HTMLSpanElement>(null)
-  const { pickToggle, pickMenu } = usePickMenu(picking, true)
   const dialog = useRef<HTMLDialogElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  const closePick = useMemo(() => () => setPicking(false), [])
-  // 열면 초점이 판 자체에 서고, 판 끝 Tab 은 돈다(지금 st.dataframe 칸 보이기 · 숨기기 판 — 두 앱 장면 pop-build).
-  usePopoverDismiss(picking, closePick, pickBox, pickToggle, 'cycle')
   const csv = table.csv && typeof table.csv === 'object' ? table.csv : null
   const shown = table.columns.flatMap((column, index) => (hidden.includes(column.name) ? [] : [index]))
   // 칸 값 · 보일 글 — 정렬은 원래 값(체크 칸은 참 1 · 거짓 0), 찾기는 보일 글(체크 칸 · 숨긴 칸은 찾지 않는다).
@@ -220,8 +214,6 @@ export function FloorTableView(props: {
   const order = useMemo(() => visibleOrder(values, sort, indexValues), [values, sort, indexValues])
   const hits = useMemo(() => searchHits(cells, order, query), [cells, order, query])
   const current = hits[hit] ?? hits[0]
-  const allShown = hidden.length === 0 && indexShown
-  const noneShown = hidden.length === table.columns.length && !indexShown
 
   // 칸 폭 — 그린 뒤 표 글꼴로 glide 자동 폭을 재고(웹글꼴이 늦게 실리면 실린 뒤 한 번 더), 표 상자 폭을 따라 남는 폭을 칸마다 같게 더한다.
   const tableRef = useRef<HTMLTableElement>(null)
@@ -301,12 +293,6 @@ export function FloorTableView(props: {
     const row = target ? scroller.current?.querySelectorAll('tbody tr')[target.position] : null
     if (row instanceof HTMLElement && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' })
   }
-  const pickEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !picking) return
-    event.preventDefault()
-    setPicking(false)
-    pickToggle.current?.focus()
-  }
   const empty = table.rows.length === 0
 
   return (
@@ -365,46 +351,19 @@ export function FloorTableView(props: {
               </button>
             </>
           ) : null}
+          {/* 숨긴 칸 수는 색인 칸을 뺀 셈이다(공용 읽기 표와 같음 — grid-21). */}
           {empty ? null : (
-            <span className="capa-table-pick" ref={pickBox}>
-              {/* 숨긴 칸 수(색인 칸 뺌 — 공용 읽기 표 off.size 와 같은 셈, 숨긴 것이 없으면 수 없음 — grid-21). */}
-              <ToolButton ref={pickToggle} label={COLUMNS_LABEL} icon="visibility" count={hidden.length} expanded={picking} onClick={() => setPicking((on) => !on)} onKeyDown={pickEscape} />
-              {picking ? (
-                // 판 자체는 열 때 초점이 서는 자리(tabIndex -1 — 지금 st.dataframe 칸 판)라 그 Esc 도 판만 닫는다(칸 줄 Esc 는 줄이 받음).
-                // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-                <fieldset
-                  ref={pickMenu}
-                  className="capa-table-pick-menu"
-                  tabIndex={-1}
-                  aria-label={COLUMNS_LABEL}
-                  onKeyDown={(event) => event.target === event.currentTarget && pickEscape(event)}
-                >
-                  <div className="capa-table-pick-list">
-                    <PickRow
-                      label={ALL_COLUMNS_LABEL}
-                      checked={allShown}
-                      mixed={!allShown && !noneShown}
-                      onChange={(checked) => {
-                        setHidden(checked ? [] : table.columns.map((column) => column.name))
-                        setIndexShown(checked)
-                      }}
-                      onKeyDown={pickEscape}
-                    />
-                    <hr className="capa-table-pick-rule" />
-                    <PickRow label={INDEX_LABEL} checked={indexShown} onChange={setIndexShown} onKeyDown={pickEscape} />
-                    {table.columns.map((column) => (
-                      <PickRow
-                        key={column.name}
-                        label={column.name}
-                        checked={!hidden.includes(column.name)}
-                        onChange={(checked) => setHidden(checked ? hidden.filter((name) => name !== column.name) : [...hidden, column.name])}
-                        onKeyDown={pickEscape}
-                      />
-                    ))}
-                  </div>
-                </fieldset>
-              ) : null}
-            </span>
+            <ColumnPicker
+              look="tool"
+              items={table.columns.map((column) => ({ key: column.name, label: column.name, shown: !hidden.includes(column.name) }))}
+              onItem={(name, on) => setHidden(on ? hidden.filter((item) => item !== name) : [...hidden, name])}
+              onAll={(on) => {
+                setHidden(on ? [] : table.columns.map((column) => column.name))
+                setIndexShown(on)
+              }}
+              index={{ shown: indexShown, onChange: setIndexShown }}
+              onOpenChange={setPicking}
+            />
           )}
           {!empty && csv ? (
             <ToolButton

@@ -14,6 +14,7 @@ import { seedOf, staleSeed, type SeedValue } from './noticeSeed.ts'
 import { RowEditor, sendableRows, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
 import type { LocalBand } from '../../grid/view/EditGrid.tsx'
 import { LOCAL_TEXT } from '../../grid/view/LocalBar.tsx'
+import { TOOL_TEXT } from '../../ui/kit/TableTools.tsx'
 import { SelectionBand } from '../../ui/SelectionBand.tsx'
 
 const B = (name: string) => `${SCREEN}/${name}`
@@ -311,7 +312,7 @@ function RowBand(props: { band: LocalBand | null; name: string }) {
   return (
     <SelectionBand countText={LOCAL_TEXT.bandCount.replace('{n}', band.count.toLocaleString('ko-KR'))} clearLabel={LOCAL_TEXT.bandClear} onClear={band.clear} dataKey={`${props.name}_band`}>
       <button type="button" className="capa-button" data-danger="" data-key={`${props.name}_band_remove`} onClick={band.remove}>
-        {LOCAL_TEXT.remove}
+        {TOOL_TEXT.remove}
       </button>
     </SelectionBand>
   )

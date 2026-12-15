@@ -192,7 +192,6 @@ export const APP_KEYS: readonly AppKeyRow[] = [
     where: [
       ...GRID_FILES,
       'grid/view/GridToolbar.tsx',
-      'grid/view/LocalBar.tsx',
       'screens/available_equipment_status/Loader.tsx',
       'screens/available_equipment_status/MasterGrid.tsx',
       'screens/available_equipment_status/UnitDetail.tsx',
@@ -218,6 +217,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'ui/SelectionBand.tsx',
       'ui/Tip.tsx',
       'ui/controls.tsx',
+      'ui/kit/ColumnPicker.tsx',
       'ui/modal.ts',
       'ui/stlike/DateRangeField.tsx',
     ],

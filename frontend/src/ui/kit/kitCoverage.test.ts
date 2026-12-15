@@ -132,8 +132,6 @@ const LEGACY_HATCHES = [
 // 않는다. 겉을 걷을 때(규격 ④) 줄을 지운다 — 새 단추 부품을 화면에 짓지 않는다.
 const BUTTON_WRAPPERS = [
   'grid/view/GridToolbar.tsx KeysButton',
-  'grid/view/HideColumns.tsx HideColumnsButton',
-  'grid/view/LocalBar.tsx BarButton',
   'screens/admin_area/parts.tsx Button',
   'screens/admin_area/parts.tsx LinkButton',
   'screens/calculation_result/controls.tsx DownloadButton',
@@ -147,6 +145,8 @@ const BUTTON_WRAPPERS = [
   'ui/controls.tsx Button',
   'ui/stlike/stlike.tsx StButton',
 ]
+// 편집 표 「열 n개 숨김」 — 공용 칸 보이기 · 숨기기(여는 단추 + 판)를 부르는 감싸개.
+const PICKER_BUTTON = 'grid/view/HideColumns.tsx HideColumnsButton'
 // 옛 겉(look) 단추를 그리는 곳 — 위 감싸개와 3D 보기 둘레 단추 둘뿐이다(화면이 옛 겉을 골라 쓰지 않는다 — 감싸개나 규격 겉만).
 const LEGACY_BUTTON_CALLERS = [...BUTTON_WRAPPERS, 'space3d/DataPanel.tsx DataPanel', 'space3d/Space3DView.tsx Space3DView']
 
@@ -193,11 +193,11 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
           const at = match.index ?? 0
           const end = [...body.matchAll(DEFINITION)].map((item) => item.index ?? 0).find((value) => value > at)
           const part = body.slice(at, end)
-          expect([name, match[1], /<KitButton[\s>]/.test(part), /<(?:button|a)[\s>]/.test(part)]).toEqual([name, match[1], true, false])
+          expect([name, match[1], /<(?:KitButton|ColumnPicker)[\s>]/.test(part), /<(?:button|a)[\s>]/.test(part)]).toEqual([name, match[1], true, false])
           return `${name} ${match[1] ?? ''}`
         }),
       )
-    expect(defined.sort()).toEqual([...BUTTON_WRAPPERS].sort())
+    expect(defined.sort()).toEqual([...BUTTON_WRAPPERS, PICKER_BUTTON].sort())
   })
 
   it('옛 겉 단추는 감싸개와 3D 보기 둘레에서만 그린다', () => {
@@ -297,15 +297,8 @@ const MENU_CALLERS = [
   'screens/process_capa_detail/Controls.tsx DownloadMenu',
   'screens/required_shortening/dialogs.tsx Downloads',
 ]
-// 판 닫기 손잡이(usePopoverDismiss)를 바로 부르는 곳 — 공용 팝오버 말고는 아직 부품으로 모으지 않은 판이다(표 칸 판 넷 · 편집 표 「단축키」 판).
-const DISMISS_CALLERS = [
-  'grid/view/GridToolbar.tsx',
-  'grid/view/HideColumns.tsx',
-  'grid/view/LocalBar.tsx',
-  'screens/space_status/FloorTable.tsx',
-  'ui/DataTable.tsx',
-  'ui/kit/Popover.tsx',
-]
+// 판 닫기 손잡이(usePopoverDismiss)를 바로 부르는 곳 — 공용 팝오버 말고는 맞댈 단추 꼴이 다른 판이다(표 칸 판 · 편집 표 「단축키」 판).
+const DISMISS_CALLERS = ['grid/view/GridToolbar.tsx', 'ui/kit/ColumnPicker.tsx', 'ui/kit/Popover.tsx']
 
 describe('갈라 쓰기 금지 그물 — 팝오버 · 메뉴', () => {
   it('옛 겉 팝오버는 장부의 얇은 감싸개에서만 부른다 — 감싸개는 제 단추 · 판을 짓지 않는다', () => {

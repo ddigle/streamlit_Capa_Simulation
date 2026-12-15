@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GridStore } from '../../grid/model/store.ts'
 import { KeysButton } from '../../grid/view/GridToolbar.tsx'
 import { HideColumnsButton } from '../../grid/view/HideColumns.tsx'
-import { BarButton } from '../../grid/view/LocalBar.tsx'
 import { Button as Admin, LinkButton } from '../../screens/admin_area/parts.tsx'
 import { DownloadButton, WideButton } from '../../screens/calculation_result/controls.tsx'
 import { Button as HomeSettings } from '../../screens/home_settings/parts.tsx'
@@ -21,7 +20,7 @@ import { Button as Widget } from '../controls.tsx'
 import { ToolButton } from '../DataTable.tsx'
 import { StButton } from '../stlike/stlike.tsx'
 import { TIP_DELAY_FALLBACK_MS } from '../Tip.tsx'
-import { BUTTON_LOOKS } from './Button.tsx'
+import { Button, BUTTON_LOOKS } from './Button.tsx'
 import { LOOK_TABLE } from './buttonLooks.table.ts'
 
 // 3D 보기는 둘레 단추만 본다 — 그리는 쪽은 아무것도 하지 않는 가짜.
@@ -108,9 +107,9 @@ const CASES: Record<string, ReactElement | Inside> = {
   'capa 풍선 없음 · 잠김': <TipButton className="capa-button" dataKey="demo" help={null} icon="undo" label="되돌리기" disabled onClick={press} />,
   'tool 보통': <ToolButton label="찾기" icon="search" dataKey="demo" onClick={press} />,
   'tool 값 표지 · 여는 단추': <ToolButton label="칸 보이기" icon="visibility" expanded count={2} onClick={press} />,
-  'bar 보통': <BarButton label="찾기" icon="search" dataKey="demo" onClick={press} />,
-  'bar 잠김': <BarButton label="줄 더하기" icon="add" dataKey="demo" disabled onClick={press} />,
-  'bar 값 표지 · 여는 단추': <BarButton label="칸 보이기 · 숨기기" icon="visibility" dataKey="demo" expanded count={2} onClick={press} />,
+  'bar 보통': <Button look="bar" iconOnly label="찾기" icon="search" name="demo" onClick={press} />,
+  'bar 잠김': <Button look="bar" iconOnly label="줄 더하기" icon="add" name="demo" disabled onClick={press} />,
+  'bar 값 표지 · 여는 단추': <Button look="bar" iconOnly label="칸 보이기 · 숨기기" icon="visibility" name="demo" expanded count={2} onClick={press} />,
   'pick 보통': { draw: hideColumns([]), find: '[data-key=demo]' },
   'pick 숨긴 수 · 열림': { draw: hideColumns([1, 2]), find: '[data-key=demo]', pressed: true },
   'glyph 보통': { draw: <KeysButton texts={null} />, find: '[data-key=cg-keys]' },
