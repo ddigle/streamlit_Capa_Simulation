@@ -305,7 +305,7 @@ function stepFx(dt) {
 // ---- 저장: 서버(다리의 store)나 이 브라우저에 남기기 · 다른 곳 · 다른 창의 판 불러오기 ------
 // 다리에 서버 저장이 있으면(S.srv) 판을 다리에서 읽고 다리에만 적는다 — 보내기 · 사본 · 번호 · 창 옮김은 바깥 화면(store.ts)이 맡는다. 적을 때 사람이
 // 손댄 바뀜인지(S.hand)를 함께 준다: 날 넘김만으로는 서버의 판을 바꾸지 않는다. 서버에 판이 없으면 이 브라우저의 v2 · v1 을 읽어 옮기고(손댄 것으로 친다),
-// 그것도 없으면 새 판으로 시작하되 손대기 전에는 어디에도 남기지 않는다. 아래 v2 쓰기 · gen 견주기는 서버 저장이 없을 때만이다.
+// 그것도 없으면 새 판으로 시작하되(모습은 별명에서) 손대기 전에는 어디에도 남기지 않는다. 아래 v2 쓰기 · gen 견주기는 서버 저장이 없을 때만이다.
 // 저장은 이 브라우저에 사람별 열쇠 하나(v2 — tbm.save.v2:<saveKey>)로(앞사람의 농장이 뜨지 않게). 열쇠는 부모가 신원에서 지은 saveKey.
 // 처음 열 때 v2 가 없거나 못 읽으면 옛 판의 v1 열쇠를 읽어 옮기고(그 판을 손댄 것으로 쳐 2초 저장으로 v2 에 한 번 쓴다), v1 열쇠는 다시 쓰지도
 // 지우지도 않는다 — 옛 판 탭이 v1 에 써도 v2 는 그대로다. 열쇠 · 판 꼴 · 옮기기 · 64KB 상한은 rules/save.js
@@ -319,7 +319,7 @@ export function loadSave() {
   const o = S.saveKey ? openSave((k) => store.get(k), S.saveKey) : { from: 'none', save: fixSave(null), gen: 0 };
   S.save = o.save; S.saveGen = o.gen;
   if (o.from === 'v1' || (S.srv && o.from === 'v2')) markDirty();
-  if (S.srv && S.saveKey && o.from === 'none') S.save.look = lookFrom(S.saveKey);
+  if (S.srv && S.name && o.from === 'none') S.save.look = lookFrom(S.name);
   return o.from === 'none';
 }
 // 지금 저장소에 든 판 — 없거나 못 읽거나 v2 가 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
@@ -374,6 +374,8 @@ function pullSave() {
 }
 export function watchSave() {
   if (S.srv) {
+    // 이 브라우저에서 처음 서버의 판으로 열었고 가려진 옛 판(v2 · v1)이 있으면 한 줄 — 그 농장을 잃은 줄 알지 않게
+    if (S.saveKey && bridgeCall(() => S.srv.first(), false) === true && openSave((k) => store.get(k), S.saveKey).from !== 'none') UI.sys('저장된 농장을 불러왔어요 — 이 브라우저에 있던 옛 농장은 지우지 않고 남겨 두었어요.');
     // 다른 곳에서 이어 한 판이 오면 바꾸고, 떠나거나 닫히기 앞에는 그 자리에서 적는다
     const load = (raw) => { if (S.srv) takeSave(raw, '다른 곳에서 이어 한 판을 불러왔어요'); }, last = () => { if (S.dirty) writeSave(); };
     for (const off of [bridgeCall(() => S.srv.onLoad(load), null), bridgeCall(() => S.srv.onLast(last), null)]) if (typeof off === 'function') NET.unsub.push(off);

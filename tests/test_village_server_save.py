@@ -7,6 +7,8 @@
 - 있으면 이 브라우저의 열쇠에는 쓰지도 지우지도 않는다. 서버에 판이 없을 때만 v2 · v1 을 읽어
   옮기고(손댄 것으로 친다), 그것도 없으면 손대기 전에는 어디에도 적지 않는다.
 - 날 넘김은 손댄 것이 아니다 — 열어만 둔 PC 가 다른 PC 의 농장을 덮지 않게 하는 갈래가 이것이다.
+- 새 사람의 첫 모습은 이웃에게 나가므로 이웃이 이미 아는 별명에서만 나온다.
+- 앞뒤로 가기에 쥐인 문서는 되살아날 수 있어 다른 곳의 판을 계속 듣는다.
 
 판 고르기 · 보내기는 `frontend/src/screens/community/storeRules.test.ts` · `store.test.ts`, 실제
 화면은 저장소 밖 하네스가 본다.
@@ -36,6 +38,7 @@ async function main() {
   globalThis.addEventListener = () => {};
   const { ART, S, SC, NET, UI, store, holdStage } = await import(input.urls.state);
   const Draw = await import(input.urls.draw);
+  const Input = await import(input.urls.input);
   const Net = await import(input.urls.net);
   const Scenes = await import(input.urls.scenes);
   const Look = await import(input.urls.look);
@@ -61,6 +64,7 @@ async function main() {
         return srv.takes;
       },
       state: () => 'ok',
+      first: () => { const was = extra.first === true; extra.first = false; return was; },
       onLoad: (f) => { srv.load = f; return () => { srv.load = null; }; },
       onLast: (f) => { srv.last = f; return () => { srv.last = null; }; },
     };
@@ -69,7 +73,7 @@ async function main() {
       status: () => extra.status ?? 'live', room: {}, onHidden: () => {},
     });
     Object.assign(S, { srv: extra.off ? null : srv.face, saveKey: input.key, dirty: false,
-      hand: false, saveGen: 0, saveBig: false, save: null, name: '' });
+      hand: false, saveGen: 0, saveBig: false, save: null, name: extra.name ?? '' });
     Net.netClose(); store.ok = true; blocked = false; shelf.clear();
     sets = []; told = []; toasts = [];
     return srv;
@@ -114,16 +118,42 @@ async function main() {
   }
 
   // 새 사람 — 손대기 전에는 적지 않고, 다시 열어도 같은 모습
-  { const r = rig(null), looks = []; let fresh = null;
+  { const r = rig(null, { name: '감자' }), looks = []; let fresh = null;
     for (let i = 0; i < 3; i++) { fresh = Draw.loadSave(); looks.push(S.save.look); }
     Draw.watchSave(); r.last(); const before = r.writes.length, start = flags();
     Draw.checkDay(); Draw.farmChanged(); r.last();
-    const after = r.writes.map((w) => w.hand), want = Look.lookFrom(input.key);
-    out.fresh = { fresh, start, before, after, looks, want, sets }; }
+    const after = r.writes.map((w) => w.hand);
+    out.fresh = { fresh, start, before, after, looks, sets }; }
+  // 첫 모습 — 저장 열쇠(loginid 의 지문)가 달라도 별명이 같으면 같고, 별명이 다르면 다르다
+  const firstLook = (name, key) => {
+    rig(null, { name }); S.saveKey = key; Draw.loadSave(); return S.save.look;
+  };
   const hex = (i) => (i * 2654435761 % 4294967296).toString(16).padStart(8, '0');
   const keys = Array.from({ length: 200 }, (_, i) => hex(i).repeat(2));
-  const looks = [...keys, input.key, 'zzzzzzzz', 'ab-_1234'].map(Look.lookFrom);
-  out.looks = { valid: looks.every(Look.validLook), kinds: new Set(looks).size };
+  const looks = keys.map((k, i) => firstLook(`이웃 ${i}`, k));
+  out.looks = { valid: looks.every(Look.validLook), kinds: new Set(looks).size,
+    sameName: new Set(keys.map((k) => firstLook('감자', k))).size,
+    spread: [0, 1, 2, 3, 4].map((i) => new Set(looks.map((l) => l[i])).size) };
+
+  // 서버의 판으로 처음 연 브라우저에 옛 농장이 남아 있으면 한 줄 — 없거나 처음이 아니면 조용히
+  out.left = {};
+  for (const [why, first, texts] of [
+    ['v2', true, { [V2]: game(222) }], ['v1', true, { [V1]: { v: 1, coins: 111 } }],
+    ['none', true, {}], ['again', false, { [V1]: { v: 1, coins: 111 } }],
+  ]) {
+    const r = rig(game(777), { first });
+    for (const [k, v] of Object.entries(texts)) shelf.set(k, JSON.stringify(v));
+    Draw.loadSave(); Draw.watchSave(); Draw.writeSave();
+    out.left[why] = { told, coins: S.save.coins, flags: flags(), sets, writes: r.writes.length };
+  }
+
+  // 문서가 닫힌다 — 되살아날 수 있으면(persisted) 적되 계속 듣는다
+  out.pages = {};
+  for (const persisted of [true, false]) {
+    const r = rig(game(10)); Draw.loadSave(); Draw.watchSave(); Draw.markDirty();
+    Input.onPageHide({ persisted }); r.load?.(game(999));
+    out.pages[persisted] = { writes: r.writes.length, coins: S.save.coins };
+  }
 
   // 다른 곳의 판이 온다 — 들고 있던 가구는 손만 놓는다
   { const r = rig(game(10)); Draw.loadSave(); Draw.watchSave();
@@ -161,7 +191,7 @@ main().then(
 @pytest.fixture(scope="module")
 def ran() -> dict[str, Any]:
     """node 한 번으로 모든 경우를 돌린 값."""
-    files = {name: f"{name}.js" for name in ("state", "draw", "net", "scenes", "base")}
+    files = {name: f"{name}.js" for name in ("state", "draw", "input", "net", "scenes", "base")}
     files |= {"look": "rules/look.js", "save": "rules/save.js"}
     data = {"urls": {k: (GAME_DIR / path).as_uri() for k, path in files.items()}, "key": KEY}
     got = run_js_json(_RUNNER, what="village server save", stdin=json.dumps(data))
@@ -210,13 +240,38 @@ def test_a_new_person_leaves_nothing_until_a_hand(ran: dict[str, Any]) -> None:
     got = ran["fresh"]
     assert (got["fresh"], got["start"], got["before"]) == (True, [False, False], 0)
     assert got["after"] == [True]
-    assert got["looks"] == [got["want"]] * 3
+    assert len(set(got["looks"])) == 1
     assert got["sets"] == []
 
 
-def test_the_first_look_comes_from_the_key(ran: dict[str, Any]) -> None:
-    assert ran["looks"]["valid"] is True
-    assert ran["looks"]["kinds"] > 100
+def test_the_first_look_comes_from_the_nick_alone(ran: dict[str, Any]) -> None:
+    """저장 열쇠에서 지으면 모습이 이웃에게 나가 loginid 를 짐작하게 한다."""
+    got = ran["looks"]
+    assert got["valid"] is True and got["kinds"] > 100
+    assert got["sameName"] == 1
+    assert all(count > 1 for count in got["spread"]), "다섯 자리가 모두 별명을 따라 달라진다"
+
+
+@pytest.mark.parametrize("why", ["v2", "v1"])
+def test_a_hidden_browser_farm_is_told_once(ran: dict[str, Any], why: str) -> None:
+    got = ran["left"][why]
+    assert got["told"] == [
+        "저장된 농장을 불러왔어요 — 이 브라우저에 있던 옛 농장은 지우지 않고 남겨 두었어요."
+    ]
+    assert (got["coins"], got["flags"], got["sets"], got["writes"]) == (777, [False, False], [], 1)
+
+
+@pytest.mark.parametrize("why", ["none", "again"])
+def test_nothing_is_told_without_a_hidden_farm(ran: dict[str, Any], why: str) -> None:
+    assert ran["left"][why]["told"] == []
+
+
+def test_a_page_that_may_come_back_keeps_listening(ran: dict[str, Any]) -> None:
+    """듣기를 걷으면 되살아난 게임이 낡은 판으로 서버의 새 판을 덮는다."""
+    assert ran["pages"] == {
+        "true": {"writes": 1, "coins": 999},
+        "false": {"writes": 1, "coins": 10},
+    }
 
 
 def test_a_save_from_elsewhere_replaces_the_running_game(ran: dict[str, Any]) -> None:
