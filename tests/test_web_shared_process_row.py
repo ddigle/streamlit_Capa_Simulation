@@ -20,7 +20,7 @@ import pytest
 
 from capa_simulation import shared_process
 from capa_simulation.api import available_equipment_view
-from capa_simulation.api.shared_process_row import MULTI, SINGLE, picker_texts, process_row
+from capa_simulation.api.shared_process_row import MULTI, SINGLE, process_row
 
 NAMES = {"Mold": "몰드", "Underfill": "Underfill", "PMC": "PMC"}
 OPTIONS = ["Mold", "Underfill", "PMC"]
@@ -71,12 +71,6 @@ def test_the_stopped_row_is_locked_without_choices() -> None:
     row = process_row(OPTIONS, _text, screen="표준 목표", shared=("Mold",), stopped="계산 멈춤")
     assert (row["value"], row["disabled"], row["accent"]) == ("계산 멈춤", True, False)
     assert (row["options"], row["selected"], row["missing"]) == ([], [], [])
-
-
-def test_the_picker_texts_are_the_calculation_result_board() -> None:
-    from capa_simulation.api.calculation_result_view import PICKER_TEXTS
-
-    assert picker_texts() == {"title": "공정", "icon": "filter_alt", **PICKER_TEXTS}
 
 
 def test_the_react_followers_are_the_current_ones_and_the_second_round() -> None:

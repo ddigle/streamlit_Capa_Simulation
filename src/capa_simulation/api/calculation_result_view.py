@@ -96,16 +96,6 @@ HEATMAP_LABEL: Final = "히트맵"
 PAGE_LABEL: Final = "표시 범위"
 FILTER_PLACEHOLDER: Final = "전체"
 SELECT_ALL_LABEL: Final = "Select all"
-# 공용 공정 팝업 · 판의 글(`components/process_field_assets/process_field.html` · `.js` 와 같다 —
-# 시험이 묶는다).
-PICKER_TEXTS: Final[dict[str, str]] = {
-    "search": "찾기",
-    "search_label": "공정 찾기",
-    "all": "전체",
-    "apply": "적용",
-    "none": "찾는 공정이 없습니다",
-    "count": "선택 {n} / {total}",
-}
 CSV_MIME: Final = "text/csv"
 XLSX_MIME: Final = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -427,7 +417,6 @@ def conditions_block(ctx: Context, process: dict[str, Any] | None) -> dict[str, 
 def texts_block() -> dict[str, Any]:
     """화면 부품 글(단추 · 칸 이름) — 지금 화면 조각의 상수 그대로(결정 4 — 글은 파이썬)."""
     from capa_simulation.api.react_words import CSV_DOWNLOAD_LABEL, CSV_MENU_ITEM_LABEL
-    from capa_simulation.components.process_field import FIELD_LABEL
     from capa_simulation.components.table_toolbar import DOWNLOAD_MENU_LABEL, SHEET_XLSX_LABEL
 
     return {
@@ -439,7 +428,6 @@ def texts_block() -> dict[str, Any]:
         "placeholder": FILTER_PLACEHOLDER,
         "select_all": SELECT_ALL_LABEL,
         "heatmap": HEATMAP_LABEL,
-        "picker": {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS},
     }
 
 

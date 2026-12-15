@@ -938,11 +938,11 @@ def source_token(opened: Opened) -> str:
 def shared_process_view(
     opened: Opened, params: Params, kind: str, stop: Mapping[str, Any] | None
 ) -> dict[str, Any]:
-    """사이드바 「공정」 줄(공용 공정 — 여러 개 따라감)과 그 판 글. 본문(`kind`)이 주차 표가 아닌
-    회차는 줄이 없다(`row` None). 본문이 멈춘 회차(`stop` — 오류 덩이)는 공정 선택지가 있어도 잠긴
-    줄이다. `options` 는 머리 칩 · 화면 탭 표지가 읽는 선택지라 줄이 없는 회차에도 싣는다(표지는
-    화면 단위다)."""
-    from capa_simulation.api.shared_process_row import picker_texts, process_row
+    """사이드바 「공정」 줄(공용 공정 — 여러 개 따라감). 본문(`kind`)이 주차 표가 아닌 회차는 줄이
+    없다(`row` None). 본문이 멈춘 회차(`stop` — 오류 덩이)는 공정 선택지가 있어도 잠긴 줄이다.
+    `options` 는 머리 칩 · 화면 탭 표지가 읽는 선택지라 줄이 없는 회차에도 싣는다(표지는 화면
+    단위다)."""
+    from capa_simulation.api.shared_process_row import process_row
 
     if stop is not None:
         return stopped_process_view(stop["message"])
@@ -956,16 +956,16 @@ def shared_process_view(
             shared=params.shared,
             origin=params.origin,
         )
-    return {"row": row, "options": choices, "picker": picker_texts()}
+    return {"row": row, "options": choices}
 
 
 def stopped_process_view(message: str) -> dict[str, Any]:
     """계산이 멈춘 회차의 잠긴 「공정」 줄 — 본문 빈 상태 줄과 같은 글 또는 「계산 멈춤」."""
-    from capa_simulation.api.shared_process_row import picker_texts, process_row
+    from capa_simulation.api.shared_process_row import process_row
     from capa_simulation.page_bootstrap import stopped_field_value
 
     row = process_row((), screen=TITLE, stopped=stopped_field_value(message))
-    return {"row": row, "options": [], "picker": picker_texts()}
+    return {"row": row, "options": []}
 
 
 def compute_view(

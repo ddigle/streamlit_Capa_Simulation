@@ -13,8 +13,8 @@
   `find`) · 「Space 조건」 카드 · 「Space 도면」 상자 칸 · 반출/이설 한 마디) ·
   `meta`(오늘 · 입력 정체 — 지문 대조).
 - `GET /space/floor-states` · `PUT /space/floor-states` — 층 사용 편집표 재료(초안이 있을 때 층을
-  여는 확인창 글 `openLost` · 3D 통로 거절 글 `openRefused` 포함)와 저장(버전 대조 · 호기 남은 층 끄기 확인 · 감사
-  `data_floor_state_save`).
+  여는 확인창 글 `openLost` · 3D 통로 거절 글 `openRefused` 포함)와 저장(버전 대조 · 호기 남은 층
+  끄기 확인 · 감사 `data_floor_state_save`).
 - `GET /space/draft` · `POST /space/draft/save` · `POST /space/draft/discard` — 저장 안 한 배치
   상자(건수 · 풍선 · 바뀐 호기 · 이름 바꿈)와 「배치 저장」 · 「버리기」.
 

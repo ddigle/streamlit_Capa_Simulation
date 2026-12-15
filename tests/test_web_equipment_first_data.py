@@ -218,7 +218,7 @@ def test_an_empty_fleet_summary_is_the_page_with_the_sample_off(tmp_path: Path, 
         assert mark.proto.help != NO_UNITS_HELP
         (line,) = blocks[f"{view.SUMMARY}/empty"]["items"]
         assert line == view.NO_FLEET_TEXT and line in captions
-        for name in ("card", "filters", "process", "picker", "weekly.heading", "error"):
+        for name in ("card", "filters", "process", "weekly.heading", "error"):
             assert f"{view.SUMMARY}/{name}" not in blocks, name
         asks = (("호기 현황", "호기 목록"), ("Qual 일정", None), ("단계 전환", None))
         for question, shown in asks:

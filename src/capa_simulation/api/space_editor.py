@@ -657,11 +657,10 @@ def process_condition(
 ) -> dict[str, Any] | None:
     """조회 조건 패널의 공용 공정 줄(B7 — 지금 `render_process_filter(…, screen="Space")` 의 이름 ·
     값 「전체 n공정」 · 「Mold 외 2개」 · 출처 「… 에서」 · 아이콘 · 풍선). 글자는 원본
-    공정소분류다(표시명 없음 — 2026-10-24 D10 · D11). 판 글은 산출 결과와 같은 공용 판 글이다. 호기
-    없는 화면은 줄을 세우지 않는다(None — 지금 `no_fleet` 은 공정 칸을 부르지 않음)."""
+    공정소분류다(표시명 없음 — 2026-10-24 D10 · D11). 호기 없는 화면은 줄을 세우지 않는다(None —
+    지금 `no_fleet` 은 공정 칸을 부르지 않음)."""
     if context.no_fleet:
         return None
-    from capa_simulation.api.calculation_result_view import PICKER_TEXTS
     from capa_simulation.components.process_field import (
         FIELD_LABEL,
         filter_value,
@@ -690,7 +689,6 @@ def process_condition(
         "texts": list(options),
         "selected": hits,
         "missing": gone,
-        "picker": {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS},
     }
 
 

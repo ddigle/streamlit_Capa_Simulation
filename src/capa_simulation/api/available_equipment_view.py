@@ -731,14 +731,6 @@ def process_row(
     }
 
 
-def picker_texts() -> dict[str, str]:
-    """공용 공정 팝업 글(지금 process_field 판 — 산출 결과 화면과 같은 글)."""
-    from capa_simulation.api.calculation_result_view import PICKER_TEXTS
-    from capa_simulation.components.process_field import FIELD_LABEL
-
-    return {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS}
-
-
 # 첫 데이터 안내 단추의 풍선 — 지금 app_pages/available_equipment_status.FIRST_DATA_HELP(같은 글 —
 # 시험이 페이지 상수와 맞댄다).
 FIRST_DATA_HELP: Final = (
@@ -889,7 +881,6 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
         f"{SUMMARY}/process": process_row(
             process_options, hits, shared, process_format, query.get("porigin") or None
         ),
-        f"{SUMMARY}/picker": picker_texts(),
         f"{SUMMARY}/alerts.units": unit_notes(opened, equipment),
     }
     # 기준일 · 단계 전환 거름 칸(카드 — 고른 값과 상관없는 재료).
