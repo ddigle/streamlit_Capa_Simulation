@@ -1,4 +1,4 @@
-// Purpose: 공용 팝업 부품(K1) — 규격 겉 짜임(머리 · 작업 줄 · 몸 · 아래 줄 · 닫기 그림), 칸 하나짜리 Enter(한글 조합 · 여러 칸 · 고르기 상자 · 글 상자 · 확인창은 아님), 겉마다(규격 겉 + 옛 겉 일곱) Esc · 닫기 길 · 그리는 때를 표 그대로 보고, 옛 겉이 Esc 를 먼저 받는 길은 keydown 막음 하나다. 옛 겉의 크기 단계는 그 자리 지금 폭 · 표지로 풀리고, 고정 제목 id · 숨었다 돌아오면 다시 열기 · 굴린 자리 기억을 받는다. 팝업은 늘 촘촘 표지를 달고, 최소 폭 80 은 확인창 짝 단추만이다.
+// Purpose: 공용 팝업 부품(K1) — 규격 겉 짜임(머리 · 작업 줄 · 몸 · 아래 줄 · 닫기 그림), 칸 하나짜리 Enter(한글 조합 · 여러 칸 · 고르기 상자 · 글 상자 · 확인창은 아님), 겉마다(규격 겉 + 옛 겉 일곱) Esc · 닫기 길 · 그리는 때를 표 그대로 보고, Esc 를 먼저 받는 길은 부품 안 keydown 막음 하나다. 옛 겉의 크기 단계는 그 자리 지금 폭 · 표지로 풀리고, 고정 제목 id · 숨었다 돌아오면 다시 열기 · 굴린 자리 기억을 받는다. 팝업은 늘 촘촘 표지를 달고, 최소 폭 80 은 확인창 짝 단추만이다.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -157,8 +157,8 @@ describe('공용 팝업 — 칸 하나짜리 Enter(보드 답 D2-BULK Q5)', () =
 })
 
 describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
-  it('옛 겉 이름은 장부 열둘 + 규격 겉 하나다', () => {
-    expect([...DIALOG_LOOKS].sort()).toEqual(['adm', 'calc', 'eq', 'guide', 'home', 'hs', 'kit', 'paste', 'ref', 'shk', 'st', 'stc', 'stl'])
+  it('옛 겉 이름은 장부 열하나 + 규격 겉 하나다', () => {
+    expect([...DIALOG_LOOKS].sort()).toEqual(['adm', 'eq', 'guide', 'home', 'hs', 'kit', 'paste', 'ref', 'shk', 'st', 'stc', 'stl'])
   })
 
   // 겉마다 Esc(own: 브라우저 닫기를 막고 onClose · native: 브라우저가 닫고 close 사건으로 onClose) · 닫기 단추(call: onClose · dialog: 브라우저
@@ -175,7 +175,6 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
     ['ref', 'native', 'call', 'frame'],
     ['guide', 'native', 'call', 'frame'],
     ['eq', 'native', 'call', 'frame'],
-    ['calc', 'native', 'call', 'frame'],
     ['hs', 'native', 'call', 'frame'],
   ]
 
@@ -207,15 +206,16 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
     expect([box().children.length > 0, box().textContent?.includes('몸')]).toEqual(mount === 'frame' ? [true, false] : [false, false])
   })
 
-  it('옛 겉 onKeyDown 이 Esc 를 먼저 받아 막으면 닫기 요청이 서지 않아 팝업이 남고, 다음 Esc 에 닫힌다 — 눌러 둔 Esc 되풀이는 그대로 막힌다', () => {
+  it('부품 안 배관(onKeyDown — 공정 고르기 판)이 Esc 를 먼저 받아 막으면 닫기 요청이 서지 않아 팝업이 남고, 다음 Esc 에 닫힌다 — 눌러 둔 Esc 되풀이는 그대로 막힌다', () => {
     // cancel 을 막는 탈출구는 없다 — Chrome 은 막은 cancel 을 거듭 받지 않아 둘째나 셋째 Esc 에 팝업까지 닫힌다(다시 열면 tsc 가 빨강).
     const noCancelHatch: 'onCancel' extends keyof LegacyDialogProps ? never : true = true
-    expect(noCancelHatch).toBe(true)
+    // 화면이 부르는 팝업은 키를 먼저 받지 못한다 — 부품 안(ui/kit) 몫이다.
+    const noKeyHatch: 'onKeyDown' extends keyof LegacyDialogProps ? never : true = true
+    expect([noCancelHatch, noKeyHatch]).toEqual([true, true])
     const onClose = vi.fn<() => void>()
     let query = 'DEMO'
     render(
-      <Dialog
-        look="stl"
+      <DialogBox
         size="md"
         open
         title="DEMO"
@@ -227,7 +227,7 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
         }}
       >
         <input type="search" aria-label="찾기" />
-      </Dialog>,
+      </DialogBox>,
     )
     const field = screen.getByRole('searchbox')
     // 브라우저처럼 — 막히지 않은 Esc keydown 만 모달 <dialog> 에 닫기 요청(cancel)을 세운다(시험 문서는 세우지 않는다).
@@ -244,13 +244,10 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
 
   // 겉마다 크기 단계 → 그 자리 CSS 가 읽는 것(표지 · 뿌리 클래스 · 몸 클래스) — 지금 그 자리 꼴을 옮겨 적은 표.
   it.each([
-    ['stc', 'sm', 'small', 'stc-dialog', 'stc-dialog-body'],
     ['stc', 'lg', 'large', 'stc-dialog', 'stc-dialog-body'],
     ['st', 'md', 'medium', 'capa-st-dialog', 'capa-st-dialog-body'],
     ['st', 'lg', 'large', 'capa-st-dialog', 'capa-st-dialog-body'],
     ['home', 'sm', 'small', 'capa-dialog capa-home-dialog capa-stale-keep', 'capa-dialog-body'],
-    ['home', 'lg', 'large', 'capa-dialog capa-home-dialog capa-stale-keep', 'capa-dialog-body'],
-    ['ref', 'sm', undefined, 'capa-dialog capa-dialog-small', 'capa-dialog-body'],
     ['ref', 'lg', undefined, 'capa-dialog capa-dialog-large', 'capa-dialog-body capa-step-body'],
     ['stl', 'md', undefined, 'stl-dialog', 'stl-dialog-body'],
     ['adm', undefined, undefined, 'adm-dialog', 'adm-dialog-body'],
@@ -284,7 +281,7 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
     expect(takes).toHaveLength(12)
   })
 
-  it('Admin 붙여넣기 창은 크기 표지 paste, 가용설비 설정은 닫기 그림에 이름 풍선, 공용 공정 판은 몸 글이 ko', () => {
+  it('Admin 붙여넣기 창은 크기 표지 paste, 가용설비 설정만 닫기 그림에 이름 풍선', () => {
     const { rerender } = render(
       <DialogBox look="adm" kind="paste" size="lg" open title="DEMO" onClose={() => undefined}>
         <p>몸</p>
@@ -298,17 +295,16 @@ describe('공용 팝업 — 옛 겉(옮기는 동안만)', () => {
     )
     expect(screen.getByRole('button', { name: '닫기' }).title).toBe('닫기')
     rerender(
-      <DialogBox look="calc" open title="DEMO" onClose={() => undefined}>
+      <DialogBox look="ref" open title="DEMO" onClose={() => undefined}>
         <p>몸</p>
       </DialogBox>,
     )
     expect(screen.getByRole('button', { name: '닫기' }).hasAttribute('title')).toBe(false)
-    expect(box().querySelector('.calc-picker-body')?.getAttribute('lang')).toBe('ko')
   })
 
   it('home · shk 는 닫힌 동안도 머리 · 몸 칸을 두고 몸 내용만 열린 동안 그린다', () => {
     render(
-      <Dialog look="home" size="lg" open={false} title="공정 필터" icon="filter_alt" onClose={() => undefined}>
+      <Dialog look="home" size="sm" open={false} title="주요공정 히트맵" icon="dataset" onClose={() => undefined}>
         <p>몸</p>
       </Dialog>,
     )

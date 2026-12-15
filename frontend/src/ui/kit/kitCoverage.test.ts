@@ -85,8 +85,8 @@ const OUTSIDE = [
 
 // D2-Q3 가 — 옛 겉(look)으로 여는 팝업(컴포넌트 이름까지)과 그 겉 · 크기 단계 — 옮기기 전 그 자리 폭 · 크기 표지를 단계 이름으로 적은 것이다(한
 // 컴포넌트가 여럿이면 「·」 로 차례대로). 「없음」 은 폭을 그 자리 CSS 가 쥐는 겉, 「제 폭」 은 창 폭을 따라 넓히는 팝업, 「붙여넣기」 는 크기를 공용
-// 붙여넣기 창이 쥔 것. 화면마다 겉을 걷을 때(규격 ④) 줄을 지운다 — 새 팝업은 look 없이(규격 겉) 부른다. 겉 밖 탈출구(폭 · 닫기 이름 · 키 먼저
-// 받기)를 쓰는 줄은 LEGACY_HATCHES 가 따로 센다.
+// 붙여넣기 창이 쥔 것. 화면마다 겉을 걷을 때(규격 ④) 줄을 지운다 — 새 팝업은 look 없이(규격 겉) 부른다. 겉 밖 탈출구(폭 · 닫기 이름)를
+// 쓰는 줄은 LEGACY_HATCHES 가 따로 센다.
 const LEGACY_LOOK_CALLERS: Record<string, string> = {
   'screens/admin_area/StartCheck.tsx TokenRow': 'adm 없음',
   'screens/admin_area/tabs.tsx PasteDialog': 'adm 붙여넣기',
@@ -246,7 +246,7 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
           const owner = `${name} ${definitionAt(body, at)}`
           const step = imported === 'PasteWindow' ? '붙여넣기' : (written(attrs, 'size') ?? (written(attrs, 'width') === null ? '없음' : '제 폭'))
           legacy[owner] = legacy[owner] ? `${legacy[owner]} · ${look} ${step}` : `${look} ${step}`
-          for (const match of attrs.matchAll(/(?:^|\s)(width|closeLabel|onKeyDown)=/g)) hatches.add(`${name} ${match[1] ?? ''}`)
+          for (const match of attrs.matchAll(/(?:^|\s)(width|closeLabel)=/g)) hatches.add(`${name} ${match[1] ?? ''}`)
         }
       }
     }

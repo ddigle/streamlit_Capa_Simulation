@@ -126,9 +126,6 @@
 .capa-dialog-large {
   width: min(1100px, calc(100vw - 32px));
 }
-.capa-dialog-small {
-  width: min(560px, calc(100vw - 32px));
-}
 .capa-paste-head {
   flex-wrap: wrap;
   gap: 8px 12px;
