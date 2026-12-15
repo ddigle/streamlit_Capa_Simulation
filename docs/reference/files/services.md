@@ -376,6 +376,9 @@
     묶음에 저장본에 없던 시작일이 생겼고 그 묶음에서 사라진 행이 없을 때만이다 — 같은 (키, 시작일) 행이 다른 유형으로
     사라졌어도 고침으로 본다(시작일·유형만 고친 비가동은 퍼지지 않는다). 쓸 일정 행은 「저장본에 일정 행이 있던 호기 ∪
     일곱 칸에 값이 있는 호기 ∪ 비가동이 있는 호기 ∪ 새 호기」 다(`select_schedule_rows`).
+- `src/capa_simulation/services/equipment_schedule_rebase.py` — 고치던 일정(일곱 칸·비가동 줄)을 남의 새 저장본 위에
+  옮긴다(새 서버만). 호기 키로 잇고, 비가동은 줄마다 맞춰 「함께 넣기」 가 더한 줄을 지키며, 남이 지운 호기는
+  수와 이름을 낸다.
 - `src/capa_simulation/services/equipment_units.py` — 모듈 행을 설비 한 대로 묶는 `설비키`·`설비지분`과 소수 대수 표기,
   모듈 묶음 판정(`module_group_rows` · `parent_equipment` — `space_layout_edit` 가 같은 이름으로 다시 내보낸다)과 묶음 같이 쓰기
   계획(`plan_group_writes` → `GroupPlan` — 형제는 넘긴 표 전체, 한 번에 같은 묶음 · 칸에 다른 값이 오면 같이 바꾸지 않고
@@ -626,8 +629,8 @@
     위라 가운데를 고르면 가운데 행이 남는다)의 검증은 `prepare_group_labels`(Main 설비 이름은
     빈칸 아닌 글자 — 설비 마스터처럼 길이·글자를 묶지 않아 적용이 받은 이름을 저장이 거부하지 않는다), 층 대조 지문은
     요소와 위치를 함께 본 `floor_layout_fingerprint` 다(위치가 없으면 `marks_fingerprint` 와 같다).
-- `src/capa_simulation/services/layout_overlay.py` — **가정 설비 시나리오의 Space 배치 차이**(설비 `0031`, 설비 시나리오 2단계
-  S2)의 순수 규칙. 공식 배치(공통 대장의 배치 일곱 칸 `SCENARIO_LAYOUT_COLUMNS` + 층 현행값) 위의 「공식과 다른 것만」 이다.
+- `src/capa_simulation/services/layout_overlay.py` — **가정 설비 시나리오의 Space 배치 차이**(설비 `0031`)의 순수
+  규칙. 공식 배치(공통 대장의 배치 일곱 칸 `SCENARIO_LAYOUT_COLUMNS` + 층 현행값) 위의 「공식과 다른 것만」 이다.
   - `LayoutOverlay` — 호기 차이(키·저장 당시 Main 설비·일곱 칸 **통째**), 층 요소 차이(id 마다 `set`·`drop`), Main 설비명 위치
     차이(None = 공식 행 지움). 지문 `digest()`(빈 차이는 `EMPTY_LAYOUT_DIGEST` = `empty`), 캐시용 기본형 payload
     (`to_payload`·`from_payload` — 꺼낼 때 지금 클래스). 만들 때는 `make_layout_overlay`(차례 맞춤).
@@ -639,21 +642,20 @@
     자리 없이·있는 묶음의 새 모듈과 묶음에 넣은 **공식 동·층 미정** 호기는 그 묶음 공식 동·층 — Q1)·공식 층이 다른 호기를 한
     묶음으로 묶으면 거부하고, 차이 = 편집본 ≠ 공통 쪽(묶음 통째). 공통 프레임에 적을 때는 `common_with_places(official=
     layout_cells(...))` 가 공식과 같은 자리를 원래 칸 값으로 옮기고 그 밖은 다른 칸만 바꾼다(`Place` 는 견줄 꼴 — 반올림).
-    S2 화면 잠금 재료 `assumption_common_places`·`misplaced_rows`·`place_rows` 가 같은 규칙으로 편집본을 맞춘다.
-    `assumption_group_refusal(편집본, 세션 저장본, origins, 공식 일곱 칸)` 은 그 묶음 거부를 저장소와 같은 글로 미리 낸다 — 설비
+    화면 잠금 재료 `assumption_common_places`·`misplaced_rows`·`place_rows` 가 같은 규칙으로 편집본을 맞춘다.
+    `assumption_group_refusal` 은 그 묶음 거부를 저장소와 같은 글로 미리 낸다 — 설비
     마스터 탭 가정 세션은 그 묶음 고침을 「저장 전 변경」 고칠 것 한 줄로 올려 「리비전 저장」 을 막고
     (`equipment_master_tab._table_errors` — 배치 차이가 아직 없는 갓 복제 시나리오도), 붙여넣기는 미리보기 전에 거부한다
-    (`assumption_group_paste_refusal` — 설계 10장·Q1(c)).
-  - 정규화 `normalize_layout_overlay(overlay, base, official_floors)` — 그 쓰기의 공통·층 값과 같아진 차이를 지운다. 요소·이름표
+    (`assumption_group_paste_refusal`).
+  - 정규화 `normalize_layout_overlay` — 그 쓰기의 공통·층 값과 같아진 차이를 지운다. 요소·이름표
     합치기·차이(`effective_floor_marks`·`mark_changes` — 차이 차례는 공식 id 의 공식 차례 → 새 요소라 지문이 편집기 차례에
     흔들리지 않는다·`effective_group_labels`·`label_changes`), 설비 단위 셈 `overlay_unit_count`(묶음은 1대)·배치 알림
-    (`EQ-13`) 재료 `layout_difference`(실효 설비 수·레이아웃표시만 다른 수·일정 없어 뺀 수·저장된 행 수 — S3 가 낸다), 일정 리비전 출처
+    (`EQ-13`) 재료 `layout_difference`(실효 설비 수·레이아웃표시만 다른 수·일정 없어 뺀 수·저장된 행 수), 일정 리비전 출처
     허용값 `SCHEDULE_REVISION_ORIGINS`(+ `layout_clear`).
-  - S4: 「공식과 견주기」 재료 `layout_compare`(층 하나 — 기준 쪽 점선 상자 `CompareGhost`·들어온 호기 `CompareArrival`, `shown` 은
+  - 「공식과 견주기」 재료 `layout_compare`(층 하나 — 기준 쪽 점선 상자 `CompareGhost`·들어온 호기 `CompareArrival`, `shown` 은
     화면이 그리는 설비명)·`unit_differences_by_floor`(층마다 공식과 자리가 다른 설비 수 — 나간·들어온·안에서 옮긴, 묶음 1대,
-    일정 없음 제외 — `shown=` 을 주면 그 설비명만), 남의 공통 저장 뒤 다시 얹기 `reapply_layout_edits(옛 저장본, 편집본, 새 저장본,
-    origins=, old_keys=, new_names=, approved=)` → `ReappliedLayout`(다시 얹은 **설비 단위** 수 — 묶음 1대·빠진 호기·옮긴 편집기
-    묶음 승인 — 있던 호기의 일곱 칸을 원래 칸 값 그대로), 공식 발행 막힘 글 한 곳 `layout_publish_blocked_words(PublishBlock)`(확인
+    일정 없음 제외 — `shown=` 을 주면 그 설비명만), 남의 공통 저장 뒤 다시 얹기 `reapply_layout_edits` →
+    `ReappliedLayout`(다시 얹은 **설비 단위** 수 — 묶음 1대·빠진 호기·옮긴 편집기 묶음 승인 — 있던 호기의 일곱 칸을 원래 칸 값 그대로), 공식 발행 막힘 글 한 곳 `layout_publish_blocked_words(PublishBlock)`(확인
     팝업·발행 쓰기 거부가 같이 쓴다).
 - `src/capa_simulation/services/fab_layout.py` — FAB 동·층 정의, 층 이름·주소 인자 변환, FAB 전체 도면의 계약·검증
   (`prepare_fab_layout_marks`)을 둔다. 요소 행이 없으면 `default_fab_layout()` 기본 배치를 그린다. FAB 요소 종류는 영역·글자·

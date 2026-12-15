@@ -46,6 +46,7 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
     assert not (GUIDES / "react").exists()
     assert SCREENS == [
         "admin_area",
+        "available_equipment_status",
         "calculation_result",
         "home",
         "reference_data",

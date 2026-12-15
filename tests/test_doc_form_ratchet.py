@@ -51,10 +51,10 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/rules/05-state-cache-invariants.md": {
-        "날짜": 36,
+        "날짜": 33,
         "사용자 결정": 6,
         "가지 이름": 0,
-        "보드 답": 3,
+        "보드 답": 2,
     },
     "docs/rules/06-core-calculation.md": {
         "날짜": 60,
