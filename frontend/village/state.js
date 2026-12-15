@@ -6,7 +6,8 @@ export let cv = null, ctx = null, LC = null, lx = null, BRIDGE = null;
 export function holdStage(canvas, context, light, lightContext, bridge) { cv = canvas; ctx = context; LC = light; lx = lightContext; BRIDGE = bridge; }
 
 export const ART = { ch: new Map(), crop: [], fence: new Map(), furn: new Map(), mail: new Map(), icon: {}, emo: {}, ground: new Map() };
-export const NET = { connected: false, myPeer: null, peers: new Map(), last: {}, lastSendT: -1e9, fullT: -1e9, heard: new Map(), unsub: [], ownerLeft: null };
+// build: 이 게임 파일 이름(입구가 단다) · feat: 다리가 준 기능 이름표(이어질 때마다 새로) · newTold: 새 판 알림을 띄웠나
+export const NET = { connected: false, myPeer: null, peers: new Map(), last: {}, lastSendT: -1e9, fullT: -1e9, heard: new Map(), unsub: [], ownerLeft: null, build: null, feat: null, newTold: false };
 
 // ---- 판 상태 ---------------------------------------------------------------
 // sid: 내 사람 열쇠(허브의 by — 장면 열쇠 'f:<sid>' · 'h:<sid>' 에 쓴다), sidNum: 우편함 번호(0 ~ 15, 없으면 -1)

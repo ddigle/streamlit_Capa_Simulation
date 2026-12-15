@@ -1,4 +1,4 @@
-# Purpose: 커뮤니티 허브(시계 주입 · 손 틱)의 들어옴 · 묶음 · moved · full · 만료 · 셈을 본다.
+# Purpose: 커뮤니티 허브(시계 주입 · 손 틱)의 들어옴 · 묶음 · moved · full · 만료 · 셈 · 이름표.
 
 """허브(`api/community.py`) — 통합인증 꺼짐(기기 열쇠 · 같은 출처)에서 허브 메서드와 웹소켓 경로를
 한 루프 안에서 부른다(`community_support.Guest`). 틱은 손으로 민다(`Hub.tick` — 벽시계 잠 없음)."""
@@ -8,10 +8,20 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
-from community_support import SAME_ORIGIN, Clock, Guest, device, join_say, run, settle
+from community_support import (
+    SAME_ORIGIN,
+    Clock,
+    FixedIds,
+    Guest,
+    device,
+    join_say,
+    run,
+    settle,
+)
 from starlette.applications import Starlette
 
 from capa_simulation.api import community
@@ -590,3 +600,143 @@ def test_the_ticker_starts_with_the_first_socket_and_stops_when_the_village_empt
         assert ticker.done(), "빈 마을이면 멈춘다"
 
     run(scene)
+
+
+# --------------------------------------------------------------------------- 기능 이름표
+# 이웃이 낸 이름표 — 허브가 아는 것 · 모르는 것 · 글이 아닌 것이 섞였다.
+_LABEL: list[object] = ["delta", "zz", 3, "delta"]
+
+
+def _unlabeled_view(monkeypatch: pytest.MonkeyPatch, clock: Clock, *, labeled: bool) -> list[str]:
+    """이름표 없는 손님 둘(폴링 A · 웹소켓 C)이 받은 글 그대로 — 이웃 둘(폴링 B · 웹소켓 D)이
+    이름표를 냈는지만 다르다. 들어옴 · 고침 · 떠남 · 다시 묻기를 한 번씩 지난다."""
+    monkeypatch.setattr(community, "secrets", FixedIds())
+    hub = community.reset(clock=clock, autotick=False)
+    label: dict[str, Any] = {"caps": _LABEL} if labeled else {}
+    seen: list[str] = []
+    first = hub.join_poll(f"dev:{device(1)}", {"name": "감자"})
+    seen.append(first[1])
+    a = json.loads(first[1])["data"]
+    b = json.loads(hub.join_poll(f"dev:{device(2)}", {"name": "고구마", **label})[1])["data"]
+    say = [{"i": 1, "m": "안녕 <b>", "t": 0}]
+    hub.sync(None, {"session": b["session"], "since": 0, "patch": {"v": 1, "x": 5, "sy": say}})
+
+    async def scene() -> None:
+        c = await _guest().connect()
+        await c.say(join_say("옥수수", 3))
+        d = await _guest().connect()
+        await d.say({**join_say("당근", 4), **label})
+        hub.tick()
+        await settle()
+        clock.advance(0.1)
+        await d.say({"t": "p", "patch": {"x": 7, "em": {"i": 1, "k": "wave"}}})
+        hub.tick()
+        await settle()
+        seen.append(hub.sync(None, {"session": a["session"], "since": a["v"]})[1])
+        hub.leave(None, {"session": b["session"]})
+        await d.stop()
+        hub.tick()
+        await settle()
+        seen.append(hub.sync(None, {"session": a["session"], "since": 0})[1])
+        seen.extend(c.texts())
+        await c.stop()
+
+    run(scene)
+    return seen
+
+
+_PINNED: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "fixtures" / "community" / "hub_unlabeled.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+def _hub_caps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """허브가 아는 이름표 둘(합성) — 이름표 손님에게 실제로 `cp` 가 붙게."""
+    monkeypatch.setattr(community, "CAPS", ("delta", "dm"))
+
+
+def test_unlabeled_guests_get_the_same_bytes_as_before_labels(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _hub_caps(monkeypatch)
+    plain = _unlabeled_view(monkeypatch, Clock(), labeled=False)
+    assert plain == _PINNED["hub"]
+    assert _unlabeled_view(monkeypatch, Clock(), labeled=True) == _PINNED["hub"], (
+        "이웃이 이름표를 내도 이름표 없는 손님이 받는 글은 바이트까지 같다"
+    )
+
+
+def test_a_labeled_guest_gets_the_hub_caps_build_and_peer_labels(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _hub_caps(monkeypatch)
+    hub = community.current()
+    community.use_build("village-Demo_1.js")
+    a = _data(_poll(1, "감자", caps=["dm", "zz", 7, "dm"]))
+    assert list(a) == ["session", "instance", "me", "v", "peers", "caps", "build"]
+    assert a["caps"] == ["delta", "dm"] and a["build"] == "village-Demo_1.js"
+    assert list(a["me"]) == ["peer", "by", "name", "sid", "cp", "presence"]
+    assert a["me"]["cp"] == ["dm"], "허브가 아는 것만 · 허브 차례로 · 한 번씩"
+    b = _data(_poll(2, "고구마"))
+    assert list(b) == ["session", "instance", "me", "v", "peers"]
+    assert list(b["me"]) == ["peer", "by", "name", "sid", "presence"]
+    assert list(b["peers"][0]) == ["peer", "by", "name", "sid", "presence"]
+    v = hub.v
+
+    async def scene() -> None:
+        c = await _guest().connect()
+        await c.say({**join_say("옥수수", 3), "caps": ["delta", "dm"]})
+        welcome = c.last("welcome")
+        assert welcome["caps"] == ["delta", "dm"] and welcome["build"] == "village-Demo_1.js"
+        assert welcome["me"]["cp"] == ["delta", "dm"]
+        labels = [(p["name"], p["cp"]) for p in welcome["peers"]]
+        assert labels == [("감자", ["dm"]), ("고구마", [])], "이름표 없는 사람은 빈 목록"
+        hub.sync(None, {"session": a["session"], "since": 0, "patch": {"x": 2}})
+        hub.tick()
+        await settle()
+        assert [(p["name"], p["cp"]) for p in c.last("peers")["updated"]] == [("감자", ["dm"])]
+        seen_a = _data(hub.sync(None, {"session": a["session"], "since": v}))
+        assert [(p["name"], p["cp"]) for p in seen_a["joined"]] == [("옥수수", ["delta", "dm"])]
+        seen_b = hub.sync(None, {"session": b["session"], "since": v})[1]
+        assert '"cp"' not in seen_b and '"caps"' not in seen_b and '"build"' not in seen_b
+        await c.stop()
+
+    run(scene)
+
+
+def test_caps_that_are_not_a_list_count_as_unlabeled(monkeypatch: pytest.MonkeyPatch) -> None:
+    _hub_caps(monkeypatch)
+    for index, caps in enumerate(("delta", {"delta": True}, None, 3), start=1):
+        joined = _data(_poll(index, f"이웃{index}", caps=caps))
+        assert list(joined) == ["session", "instance", "me", "v", "peers"], caps
+        assert "cp" not in joined["me"]
+    empty = _data(_poll(9, "빈표", caps=[]))
+    assert empty["caps"] == ["delta", "dm"] and empty["build"] is None
+    assert empty["me"]["cp"] == [], "빈 목록도 이름표 손님이다"
+
+
+def test_a_session_knows_only_the_labels_both_sides_know(monkeypatch: pytest.MonkeyPatch) -> None:
+    _hub_caps(monkeypatch)
+    hub = community.current()
+    _poll(1, "옛판")
+    _poll(2, "새판", caps=["delta", "zz"])
+    sessions = {session.person.name: session for session in hub._sessions.values()}
+    assert not sessions["옛판"].knows("delta"), "이름표 없는 손님은 아무 기능도 모른다"
+    assert sessions["새판"].knows("delta")
+    assert not sessions["새판"].knows("dm"), "내지 않은 기능"
+    assert not sessions["새판"].knows("zz"), "허브가 모르는 기능"
+    assert community.OLD == "old"
+
+
+def test_the_build_is_null_until_the_host_names_it_and_a_reset_clears_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert community.build_name() is None
+    assert _data(_poll(1, "감자", caps=[]))["build"] is None
+    community.use_build("village-Demo_2.js")
+    assert _data(_poll(2, "고구마", caps=[]))["build"] == "village-Demo_2.js"
+    community.reset(clock=Clock(), autotick=False)
+    assert community.build_name() is None
+    assert community.CAPS == (), "허브가 아는 기능은 그 기능을 짓는 단계가 더한다"

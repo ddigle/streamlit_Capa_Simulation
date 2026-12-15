@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태를 거르고, 내 presence 를 지어 바뀐 칸만 보내고, 말 · 감정을 낸다.
+// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태를 거르고, 내 presence 를 지어 바뀐 칸만 보내고, 말 · 감정을 내며, 이어질 때마다 기능 이름표를 읽어 새 판이면 한 번 알린다.
 import { clamp, bridgeCall, SAY_TOKENS, SAY_REFILL, MAIL_SLOTS, PRES_MAX, NAME_MAX, SAY_MAX, SEND_GAP } from './base.js';
 import { BRIDGE, NET, S, SC, UI, store } from './state.js';
 import { sceneLabelOf } from './scenes.js';
@@ -132,10 +132,19 @@ export function syncMe() {
   if (S.saveKey && m.saveKey !== S.saveKey) { S.saveKey = null; store.ok = false; UI.sys('다른 사람으로 바뀌었어요 — 커뮤니티 화면을 다시 열어 주세요.'); }
   S.peopleDirty = true; if (S.scene) UI.where();
 }
+// 기능 이름표 — 이어질 때마다 다리에서 다시 읽는다(되돌림 · 올림 사이에 허브 판이 바뀔 수 있다). 옛 바깥 틀(features 없음)이면 아는 기능 없음
+const NO_FEAT = { delta: false, dm: false, play: false, build: null };
+const NEW_BUILD = '새 판이 나왔어요 — 브라우저를 새로 고치면 새 놀이를 쓸 수 있어요';
+function readFeatures() {
+  const f = typeof BRIDGE.features === 'function' ? bridgeCall(() => BRIDGE.features(), null) : null;
+  NET.feat = f && typeof f === 'object' ? { delta: f.delta === true, dm: f.dm === true, play: f.play === true, build: typeof f.build === 'string' && f.build ? f.build : null } : NO_FEAT;
+  // 새 판 알림 — 허브가 아는 게임 파일 이름이 이 게임 파일과 다르면 한 번만(자동 새로 고침은 없다 — 다른 화면에서 고치던 것을 잃지 않게)
+  if (!NET.newTold && NET.build && NET.feat.build && NET.feat.build !== NET.build) { NET.newTold = true; UI.sys(NEW_BUILD); UI.toast(NEW_BUILD); }
+}
 function onConnection(v) {
   NET.connected = !!v;
   // 다시 붙으면 다 보낸다 — 끊긴 동안 방이 내 상태를 잊었다
-  if (NET.connected) { syncMe(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); netTick(); }
+  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); netTick(); }
   UI.net();
 }
 export function netInit() {

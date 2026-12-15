@@ -1,4 +1,4 @@
-// Purpose: 시험 — 게임 다리 window.capaVillage(me · presence · onPeers · onConnection · onHidden · activity · rename · status)와 저장 열쇠(saveKey · 기기 열쇠 · 사람별 아이디).
+// Purpose: 시험 — 게임 다리 window.capaVillage(me · presence · onPeers · onConnection · onHidden · activity · rename · status · features)와 저장 열쇠(saveKey · 기기 열쇠 · 사람별 아이디).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MODULE_INPUT_EVENT } from '../../state/moduleEvents.ts'
 import { createVillageBridge, dropVillageBridge, installVillageBridge, type VillageDiff } from './bridge.ts'
@@ -129,6 +129,24 @@ describe('다리 — window.capaVillage 꼴', () => {
     expect(inputs).toEqual([{ module: 'community' }, { module: 'community' }])
     r.village.bridge.rename()
     expect(r.renamed).toHaveBeenCalledTimes(1)
+  })
+
+  it('features() 는 통로의 기능 이름표를 옮긴다 — 들어가기 전 · 옛 허브는 모두 거짓 · null, 통로가 던져도 던지지 않는다', () => {
+    const r = rig()
+    expect(r.village.bridge.features()).toEqual({ delta: false, dm: false, play: false, build: null })
+    r.transport.enter('감자')
+    const socket = r.sockets.at(-1) as FakeSocket
+    socket.onopen?.({})
+    socket.receive({ t: 'welcome', instance: 'i1', me: peer('me'), v: 1, peers: [], caps: ['delta'], build: 'village-Demo_1.js' })
+    expect(r.village.bridge.features()).toEqual({ delta: false, dm: false, play: false, build: 'village-Demo_1.js' })
+    const held = r.village.bridge.features()
+    held.build = 'changed'
+    expect(r.village.bridge.features().build).toBe('village-Demo_1.js')
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.spyOn(r.transport, 'features').mockImplementation(() => {
+      throw new Error('transport')
+    })
+    expect(r.village.bridge.features()).toEqual({ delta: false, dm: false, play: false, build: null })
   })
 
   it('세우고 걷기 — 물건을 주면 그 다리일 때만 걷는다', () => {

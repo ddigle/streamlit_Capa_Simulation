@@ -1,7 +1,7 @@
-// Purpose: 텃밭마을 게임 문서의 입구 — 꼴 변수 · 캔버스 · 부모 다리를 맨 위에서 잡아 넘기고 게임을 세운다(부팅).
+// Purpose: 텃밭마을 게임 문서의 입구 — 꼴 변수 · 캔버스 · 부모 다리 · 자기 파일 이름을 맨 위에서 잡아 넘기고 게임을 세운다(부팅).
 import { CSS_VARS } from './palette.js';
 import { $, bridgeCall } from './base.js';
-import { holdStage, S, SC, UI, store } from './state.js';
+import { holdStage, NET, S, SC, UI, store } from './state.js';
 import { buildVillage, buildFarm, buildHouse, enter, refreshMail } from './scenes.js';
 import { resize, loadSave, watchSave, checkDay, startLoops } from './draw.js';
 import { syncMe, netInit } from './net.js';
@@ -18,6 +18,8 @@ import { VILLAGE } from './rules/stages.js';
 // 꼴 변수(색)를 문서 뿌리에 단다 — 꼴 파일에는 색 글자가 없다
 for (const [k, v] of Object.entries(CSS_VARS)) document.documentElement.style.setProperty('--' + k, v);
 const BRIDGE = (() => { try { const p = window.parent; return p && p !== window && p.capaVillage ? p.capaVillage : null; } catch { return null; } })();
+// 이 게임 파일 이름 — 결과물의 입구 덩이(/assets/<지문 이름>.js)일 때만. 개발 서버의 원본 모듈(/village/game.js)은 null 이라 새 판 알림을 보지 않는다
+const BUILD = (() => { try { const p = new URL(import.meta.url).pathname.split('/'); return p.length > 2 && p[p.length - 2] === 'assets' ? p[p.length - 1] : null; } catch { return null; } })();
 const cv = $('#cv'); const ctx = cv.getContext('2d');
 const LC = document.createElement('canvas'); const lx = LC.getContext('2d');
 holdStage(cv, ctx, LC, lx, BRIDGE);
@@ -42,6 +44,7 @@ function boot() {
   enter('v', ...VILLAGE.start, true);
   checkDay();
   startLoops();
+  NET.build = BUILD;
   netInit();
   watchSave();
   if (!store.ok) UI.sys('이 브라우저에서는 저장이 안 돼요 — 화면을 닫으면 처음부터 다시 시작해요.');

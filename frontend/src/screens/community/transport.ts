@@ -10,6 +10,8 @@
 // 경로에 200 안내 쪽 — X-Capa-Stage)은 꺼짐이 아니라 닿지 않음으로 읽어 늦춤 다시 붙기로 간다.
 // 창구 쓰기(POST)는 감싸지 않은 fetch 로 보낸다 — 1초마다 도는 sync 가 바깥 틀 쓰기 셈(변경 칩 다시 묻기) · 회차 표지 · 쓰기 문을 건드리지 않게
 // (api/writeWatch rawFetch). 머리는 바깥 틀 쓰기 머리 둘(탭 표지 · 처음 받은 계정)만 싣는다.
+// 기능 이름표: join 에 이 화면이 아는 기능 이름(caps)을 싣고, welcome · join 답의 허브 caps · build(게임 파일 이름)를 쥐어 features() 로 낸다 —
+// 기능은 둘 다 아는 것만 참, 옛 허브(caps 칸 없음)면 모두 거짓 · build null. 허브가 Peer 에 찍은 그 사람의 이름표 cp 는 Peer 에 그대로 싣는다.
 import { capaHeaders } from '../../api/client.ts'
 import { accountStopOf, noteAccountChanged, noteSignedOut, type AccountStopText } from '../../api/sessionBand.ts'
 import { rawFetch } from '../../api/writeWatch.ts'
@@ -19,8 +21,10 @@ import { COMMUNITY_API } from './status.ts'
 /** 연결 표지 — live 실시간 · slow 느린 연결(폴링) · retry 다시 붙는 중 · moved 다른 창에서 들어왔어요 · full 마을이 꽉 찼어요 · off 꺼짐. */
 export type Status = 'live' | 'slow' | 'retry' | 'moved' | 'full' | 'off'
 export type Presence = Record<string, unknown>
-/** 허브가 찍은 사람 한 명(loginid · 실명은 오지 않는다 — api/community.py). */
-export type Peer = { peer: string; by: string; name: string; sid: number; presence: Presence }
+/** 허브가 찍은 사람 한 명(loginid · 실명은 오지 않는다 — api/community.py). cp 는 허브가 이름표 손님에게만 싣는 그 사람의 기능 이름표. */
+export type Peer = { peer: string; by: string; name: string; sid: number; presence: Presence; cp?: string[] }
+/** 이 화면과 허브가 함께 아는 기능(둘 다 알아야 참)과 허브가 아는 게임 파일 이름(새 판 알림 — 개발 · 옛 허브는 null). */
+export type Features = { delta: boolean; dm: boolean; play: boolean; build: string | null }
 export type PeerDiff = { joined: Peer[]; updated: Peer[]; left: Peer[] }
 export type Refusal = { code: string; message: string | null }
 
@@ -66,7 +70,12 @@ export type TransportDeps = {
   onAccountChanged: (stop: AccountStopText) => void
   /** 허브가 꺼짐을 알렸다(바깥 틀이 상태를 다시 묻는다). */
   onOff: () => void
+  /** 이 화면이 아는 기능 이름표(join 에 싣는다 — 기본 CAPS). */
+  caps: readonly string[]
 }
+
+/** 이 화면이 아는 기능 이름표 — 그 기능을 짓는 단계가 이름을 더한다(허브 api/community.py CAPS 와 같은 이름). */
+export const CAPS: readonly string[] = []
 
 export const OPEN_TIMEOUT_MS = 5_000
 export const WELCOME_TIMEOUT_MS = 5_000
@@ -122,7 +131,13 @@ export function peerOf(value: unknown): Peer | null {
     name: typeof raw.name === 'string' ? raw.name : '',
     sid: typeof raw.sid === 'number' ? raw.sid : -1,
     presence: record(raw.presence) ?? {},
+    ...(Array.isArray(raw.cp) ? { cp: names(raw.cp) } : {}),
   }
+}
+
+/** 글 목록만 — 그 밖의 원소는 버린다. */
+function names(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
 function peersIn(value: unknown): Peer[] {
@@ -162,6 +177,7 @@ export function defaultDeps(): TransportDeps {
     onLoginEnded: (reason) => noteSignedOut(reason),
     onAccountChanged: (stop) => noteAccountChanged(stop),
     onOff: () => undefined,
+    caps: CAPS,
   }
 }
 
@@ -190,6 +206,9 @@ export class CommunityTransport {
   private version = 0
   private pending: Presence | null = null
   private lastSent = Number.NEGATIVE_INFINITY
+  /** 마지막 welcome · join 답의 허브 기능 이름표 · 게임 파일 이름(옛 허브면 빈 목록 · null). */
+  private hubCaps: readonly string[] = []
+  private build: string | null = null
   private readonly timers = new Map<TimerName, unknown>()
 
   constructor(deps: Partial<TransportDeps> = {}) {
@@ -229,6 +248,12 @@ export class CommunityTransport {
       })
     }
     return () => this.connectionListeners.delete(listener)
+  }
+
+  /** 이 화면과 허브가 함께 아는 기능 · 허브가 아는 게임 파일 이름 — 마지막 welcome · join 답에서(이어질 때마다 새로). */
+  features(): Features {
+    const both = (name: string) => this.deps.caps.includes(name) && this.hubCaps.includes(name)
+    return { delta: both('delta'), dm: both('dm'), play: both('play'), build: this.build }
   }
 
   /** 그 아이디로 들어간다(들어가 있으면 끊고 다시). 물러선 화면은 폴링으로 바로 간다. */
@@ -326,7 +351,7 @@ export class CommunityTransport {
       this.openedAt = this.deps.now()
       this.heardAt = this.openedAt
       this.clear('open')
-      this.send(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false })
+      this.send(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false, caps: [...this.deps.caps] })
       this.later('welcome', WELCOME_TIMEOUT_MS, () => {
         if (this.socket === socket && !this.welcomed) this.stuck()
       })
@@ -483,7 +508,7 @@ export class CommunityTransport {
 
   private async pollJoin(): Promise<void> {
     const run = this.run
-    const answer = await this.post('join', { name: this.state.name, ...this.keyField(), via: 'poll', fellback: true })
+    const answer = await this.post('join', { name: this.state.name, ...this.keyField(), via: 'poll', fellback: true, caps: [...this.deps.caps] })
     if (run !== this.run || !this.active) {
       // 답을 기다리는 사이 멈췄다(숨음 · 다시 들어감) — 그 사이 생긴 세션은 남기지 않는다.
       const late = answer.kind === 'ok' ? answer.data.session : null
@@ -648,11 +673,14 @@ export class CommunityTransport {
   }
 
   // ------------------------------------------------------------ 사람 장부
-  /** welcome · join 답 — 나 · 차례 · instance 를 들고, 아는 사람과 견줘 떠남 · 새로 옴 · 고침을 가른다(숨은 사이 떠난 사람이 남지 않게). */
+  /** welcome · join 답 — 나 · 차례 · instance · 허브 기능 이름표 · 게임 파일 이름을 들고, 아는 사람과 견줘 떠남 · 새로 옴 · 고침을 가른다(숨은 사이
+   *  떠난 사람이 남지 않게). 이름표 칸이 없으면(옛 허브) 기능은 모두 거짓 · build null. */
   private adopt(data: Record<string, unknown>): void {
     const me = peerOf(data.me)
     this.instance = typeof data.instance === 'string' ? data.instance : null
     this.version = typeof data.v === 'number' ? data.v : 0
+    this.hubCaps = names(data.caps)
+    this.build = typeof data.build === 'string' && data.build ? data.build : null
     const list = peersIn(data.peers).filter((peer) => peer.peer !== me?.peer)
     const next = new Map(list.map((peer) => [peer.peer, peer]))
     const left = [...this.known.values()].filter((peer) => !next.has(peer.peer))

@@ -11,7 +11,8 @@
   뒤 같은 코드가 나게 둔다(그 밖의 `/_stcore/…` 는 그대로 404).
 - `/api/v1/community/…` — 커뮤니티 허브(`api.community` — http 넷 · websocket 하나). 창구 묶음
   앞에 두고 창구 공통 머리로만 감싼다 — 창구 묶음 안 감싸개(편집본 수명 · 설비 쌍 · 무거운 계산
-  문)를 지나지 않고, 묶음이 websocket 을 받기 전에 닫지 않게.
+  문)를 지나지 않고, 묶음이 websocket 을 받기 전에 닫지 않게. 세울 때 결과물 이름표의 게임 문서
+  파일 이름을 한 번 읽어 허브의 판 표지로 넘긴다(`village_build`).
 - `/api/v1/…` — 창구(`api.app`). 그 밖의 `/api/…` 도 JSON 404.
 - `/assets/…` — 빌드 결과물의 지문 이름 파일. 1년 캐시, 없으면 진짜 404.
 - `/app/static/…` — 저장소 `static/`(글꼴 · 가이드 예시판 — 지금 주소 그대로).
@@ -63,6 +64,7 @@ WriteMarkGate` — 늘) → 신원 칸 → 탭 첫 요청 감사 줄(`AuditSessi
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import re
@@ -119,6 +121,9 @@ NO_FALLBACK_PREFIXES: Final = (
 # 웹에 내지 않는 결과물 폴더(이름표 · 라이선스 전문) — 고른 파일이 그 아래면 404(`ScreenFiles`).
 HIDDEN_DIR: Final = ".vite"
 DEFAULT_WWW: Final = settings.PROJECT_ROOT / "frontend" / "release"
+# 게임 문서 입구(Vite 둘째 입구 — 결과물 이름표의 열쇠)와 그 파일 이름 꼴.
+VILLAGE_ENTRY: Final = "village.html"
+_BUILD_NAME: Final = re.compile(r"[A-Za-z0-9._-]{1,128}")
 # 짝 없는 websocket 을 닫는 코드 — 1012 Service Restart(서버가 바뀌었고 다시 붙어도 됨). 까닭 글은
 # 브라우저 개발 도구에만 보인다(125 바이트 아래 ASCII).
 STALE_SOCKET_CLOSE: Final = 1012
@@ -362,6 +367,18 @@ class ScreenFiles(StaticFiles):
             immutable = not shell and len(parts) > 1 and parts[0] == "assets"
             response.headers["Cache-Control"] = ASSET_CACHE if immutable else "no-cache"
         return response
+
+
+def village_build(www: Path) -> str | None:
+    """결과물 이름표(`.vite/manifest.json`)에 적힌 게임 문서 입구 파일 이름 — 이름표가 없거나
+    꼴이 다르면 None(개발 · 이름표 없는 시험 결과물). 허브가 새 판 알림 표지로 손님에게 싣는다."""
+    try:
+        manifest = json.loads((www / HIDDEN_DIR / "manifest.json").read_text(encoding="utf-8"))
+        file = manifest[VILLAGE_ENTRY]["file"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    name = PurePosixPath(file).name if isinstance(file, str) else ""
+    return name if _BUILD_NAME.fullmatch(name) else None
 
 
 async def health(request: Request) -> Response:
@@ -662,6 +679,7 @@ def build_host(
         # 감싸는 차례는 ApiHeaders → UnhandledGate → 무거운 계산 문 → 창구 하나뿐이다(문이 낸 503
         # 바쁨 봉투에도 창구 공통 머리가 붙고, 창구 오류는 문 안에서 봉투 500 이 된다).
         api = heavy_gate.wrap(api)
+    community.use_build(village_build(www or DEFAULT_WWW))
     routes: list[BaseRoute] = [
         Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),
         Route(SCRIPT_HEALTH_PATH, health, methods=["GET", "HEAD"]),

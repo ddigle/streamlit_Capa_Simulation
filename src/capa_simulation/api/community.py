@@ -13,13 +13,26 @@
 않는다). 바깥 미들웨어(통합인증 문지기 · 쓰기 표지 · 신원 칸 · 계정 바뀜 409)는 그대로 지난다.
 
 - `GET …/status` → `{enabled, online, full, instance}`.
-- `POST …/join` `{name, key?, via, fellback}` → `{session, instance, me, v, peers}`.
+- `POST …/join` `{name, key?, via, fellback, caps?}` → `{session, instance, me, v, peers}`
+  (+ `caps` · `build` — 아래 기능 이름표).
 - `POST …/sync` `{session, since, patch?}` → `{instance, v, joined, updated, left}`.
 - `POST …/leave` `{session}` → `{}`(없는 세션도 성공).
-- `WS …/ws` — 첫 말 `join`(5초), 그 뒤 `p`(presence 고침) · `ping`. 허브는 `welcome` ·
-  `refuse`(뒤 4001) · `peers`(100ms 틱 묶음) · `pong` · `moved`(뒤 4002)를 보낸다. 주소에 질의를
-  쓰지 않는다. 들어온 뒤 90초 동안 말이 없으면 1008, 틀 상한을 넘는 말은 1009 로 닫는다. 통합인증
-  켜짐에서 한 사람이 함께 쥐는 연결은 넷까지다(넘으면 받기 전에 닫음).
+- `WS …/ws` — 첫 말 `join`(5초 — 칸은 폴링 join 과 같다), 그 뒤 `p`(presence 고침) · `ping`. 허브는
+  `welcome`(폴링 join 답과 같은 칸) · `refuse`(뒤 4001) · `peers`(100ms 틱 묶음) · `pong` ·
+  `moved`(뒤 4002)를 보낸다. 주소에 질의를 쓰지 않는다. 들어온 뒤 90초 동안 말이 없으면 1008, 틀
+  상한을 넘는 말은 1009 로 닫는다. 통합인증 켜짐에서 한 사람이 함께 쥐는 연결은 넷까지다(넘으면
+  받기 전에 닫음).
+
+**기능 이름표.** 판 신호는 판 번호가 아니라 기능 이름(`CAPS` — 허브가 아는 것, 차례가 곧 목록
+차례)이다. 손님은 join 에 `caps`(그 화면이 아는 기능 이름 목록)를 싣는다. 목록을 낸 손님(이름표
+손님)은 welcome · join 답 끝에 `caps`(허브가 아는 것)와 `build`(허브가 아는 게임 파일 이름 —
+`host.build_host` 가 결과물 이름표 `.vite/manifest.json` 의 `village.html` 에서 한 번 읽어
+`use_build` 로 넘김, 없으면 `null`)를 더 받고, 그 손님에게 가는 Peer 에는 `sid` 뒤에 `cp`(그 사람이
+낸 이름표 가운데 허브가 아는 것 — 이름표 없는 사람은 빈 목록)가 붙는다. `caps` 칸이 없거나 목록이
+아니면 이름표 없는 손님(12-14 판 등)이다 — 그 손님에게 가는 join 답 · welcome · sync 답 · peers 는
+이름표 앞 판과 바이트까지 같다(`tests/fixtures/community/hub_unlabeled.json`). `cp` 는 presence
+밖이라 차례(`v`)를 올리지 않는다. 한 사람에게 가는 말이 그 기능을 쓰는데 받는 사람의 `cp` 에 그
+기능이 없으면 그 말은 까닭 `old` 로 답한다(`_Session.knows` — 그런 말은 아직 없다).
 
 거절 봉투는 창구 꼴(`error` · `message`)이고 상태는 `name_invalid` 400 · `name_taken` 409 · `full`
 503 · `no_session` 410 · `moved` 409 · `off` 404 · `bad_request` 400 · `too_large` 413 이다.
@@ -82,6 +95,11 @@ from capa_simulation.auth.gate import request_headers
 from capa_simulation.auth.web import origin_allowed
 
 _LOGGER = logging.getLogger(__name__)
+
+# 기능 이름표(모듈 설명) — 허브가 아는 기능 이름. 기능을 짓는 단계가 그 이름을 더한다.
+CAPS: Final[tuple[str, ...]] = ()
+# 기능별 까닭 코드 — 받는 사람이 그 기능을 모름(`_Session.knows`).
+OLD: Final = "old"
 
 # 끄개 — 칸이 없으면 켬, 값이 `off`(앞뒤 공백 · 대소문자 무시)면 끔.
 COMMUNITY_SWITCH_ENV: Final = "CAPA_COMMUNITY"
@@ -195,6 +213,30 @@ def _nothing() -> None:
     return None
 
 
+def _caps_of(raw: object) -> tuple[str, ...] | None:
+    """손님이 낸 이름표 — 목록이 아니면 이름표 없는 손님(None), 목록이면 허브가 아는 것만
+    허브 차례로."""
+    if not isinstance(raw, list):
+        return None
+    named = {item for item in raw if isinstance(item, str)}
+    return tuple(cap for cap in CAPS if cap in named)
+
+
+# 게임 파일 이름(판 표지 — 모듈 설명). 부를 때마다 읽는다.
+_BUILD: str | None = None
+
+
+def use_build(name: str | None) -> None:
+    """이름표 손님의 welcome · join 답에 실을 게임 파일 이름을 둔다(`host.build_host` 가 한 번)."""
+    global _BUILD
+    _BUILD = name
+
+
+def build_name() -> str | None:
+    """지금 둔 게임 파일 이름(없으면 None — 개발 · 결과물 이름표 없음)."""
+    return _BUILD
+
+
 def _person_key(kind: str, raw: str) -> str:
     """사람 열쇠 — 갈래(`id` · `dev`) + 해시(원값을 쥐지 않는다)."""
     return f"{kind}:{hashlib.sha256(raw.encode('utf-8')).hexdigest()[:32]}"
@@ -259,20 +301,36 @@ class _Session:
     token: str | None = None
     presence: dict[str, Any] = field(default_factory=dict)
     says: SayGate = field(default_factory=SayGate)
+    # 낸 이름표(허브가 아는 것만) — None 이면 이름표 없는 손님(모듈 설명 기능 이름표).
+    caps: tuple[str, ...] | None = None
     cached: str | None = None
+    cached_cp: str | None = None
 
-    def peer_json(self) -> str:
+    def knows(self, cap: str) -> bool:
+        """이 세션 화면이 그 기능을 아는가 — 모르면 그 기능 말은 `OLD` 로 답한다."""
+        return self.caps is not None and cap in self.caps
+
+    def peer_json(self, labeled: bool = False) -> str:
+        """Peer 글 — `labeled` 면 이름표 손님에게 가는 꼴(`sid` 뒤 `cp`)."""
+        if labeled:
+            if self.cached_cp is None:
+                self.cached_cp = compact_json(self._peer(list(self.caps or ())))
+            return self.cached_cp
         if self.cached is None:
-            self.cached = compact_json(
-                {
-                    "peer": self.peer,
-                    "by": self.person.by,
-                    "name": self.person.name,
-                    "sid": self.sid,
-                    "presence": self.presence,
-                }
-            )
+            self.cached = compact_json(self._peer(None))
         return self.cached
+
+    def _peer(self, cp: list[str] | None) -> dict[str, Any]:
+        peer: dict[str, Any] = {
+            "peer": self.peer,
+            "by": self.person.by,
+            "name": self.person.name,
+            "sid": self.sid,
+        }
+        if cp is not None:
+            peer["cp"] = cp
+        peer["presence"] = self.presence
+        return peer
 
 
 @dataclass(frozen=True)
@@ -347,8 +405,8 @@ class _Tally:
 
 @dataclass
 class _Parts:
-    joined: list[tuple[_Session, str]]
-    updated: list[tuple[_Session, str]]
+    joined: list[_Session]
+    updated: list[_Session]
     left: list[_Left]
     reset: bool
 
@@ -411,7 +469,13 @@ class Hub:
         return next((number for number in range(FARM_SLOTS) if number not in taken), NO_FARM)
 
     def _join(
-        self, key: str, raw_name: object, kind: Literal["ws", "poll"], fellback: bool, now: float
+        self,
+        key: str,
+        raw_name: object,
+        kind: Literal["ws", "poll"],
+        fellback: bool,
+        now: float,
+        caps: tuple[str, ...] | None = None,
     ) -> _Session | _Refusal:
         checked = check_name(raw_name)
         if checked.name is None:
@@ -446,6 +510,7 @@ class Hub:
             seen=now,
             sid=sid,
             says=SayGate(bucket=person.say_tokens),
+            caps=caps,
         )
         self.v += 1
         session.joined_v = session.changed_v = self.v
@@ -491,7 +556,7 @@ class Hub:
         if not result.changed:
             return
         session.presence = result.presence
-        session.cached = None
+        session.cached = session.cached_cp = None
         self.v += 1
         session.changed_v = self.v
 
@@ -518,29 +583,38 @@ class Hub:
     # ----------------------------------------------------------------- 차이
     def _parts(self, since: int) -> _Parts:
         if since < self._floor or since > self.v:
-            everyone = [(session, session.peer_json()) for session in self._sessions.values()]
-            return _Parts(everyone, [], [], True)
-        joined: list[tuple[_Session, str]] = []
-        updated: list[tuple[_Session, str]] = []
+            return _Parts(list(self._sessions.values()), [], [], True)
+        joined: list[_Session] = []
+        updated: list[_Session] = []
         for session in self._sessions.values():
             if session.joined_v > since:
-                joined.append((session, session.peer_json()))
+                joined.append(session)
             elif session.changed_v > since:
-                updated.append((session, session.peer_json()))
+                updated.append(session)
         left = [item for item in self._left if item.v > since]
         return _Parts(joined, updated, left, False)
 
     @staticmethod
-    def _lists(parts: _Parts, me: _Session | None) -> tuple[str, str, str]:
-        def keep(items: list[tuple[_Session, str]]) -> str:
-            return ",".join(text for session, text in items if session is not me)
+    def _lists(parts: _Parts, me: _Session) -> tuple[str, str, str]:
+        """받는 사람 몫 글 셋 — Peer 꼴은 받는 사람이 이름표 손님인지로 가른다(떠남 글은 같다)."""
+        labeled = me.caps is not None
 
-        mine = me.peer if me is not None else None
-        left = ",".join(item.text for item in parts.left if item.peer != mine)
+        def keep(items: list[_Session]) -> str:
+            return ",".join(session.peer_json(labeled) for session in items if session is not me)
+
+        left = ",".join(item.text for item in parts.left if item.peer != me.peer)
         return keep(parts.joined), keep(parts.updated), left
 
     def _others(self, me: _Session) -> str:
-        return ",".join(s.peer_json() for s in self._sessions.values() if s is not me)
+        labeled = me.caps is not None
+        return ",".join(s.peer_json(labeled) for s in self._sessions.values() if s is not me)
+
+    @staticmethod
+    def _hello_tail(me: _Session) -> str:
+        """welcome · join 답 끝 칸 — 이름표 손님만 `caps` · `build` 를 더 받는다."""
+        if me.caps is None:
+            return ""
+        return f',"caps":{compact_json(list(CAPS))},"build":{compact_json(build_name())}'
 
     # ----------------------------------------------------------------- 틱
     def tick(self) -> None:
@@ -662,15 +736,23 @@ class Hub:
         self._sweep(now)
         if not sock.open:
             return
-        result = self._join(key, message.get("name"), "ws", message.get("fellback") is True, now)
+        result = self._join(
+            key,
+            message.get("name"),
+            "ws",
+            message.get("fellback") is True,
+            now,
+            _caps_of(message.get("caps")),
+        )
         if isinstance(result, _Refusal):
             self._refuse(sock, result)
             return
         sock.session = result
         sock.seen_v = self.v
+        me = result.peer_json(result.caps is not None)
         sock.offer(
-            f'{{"t":"welcome","instance":"{self.instance}","me":{result.peer_json()},'
-            f'"v":{self.v},"peers":[{self._others(result)}]}}'
+            f'{{"t":"welcome","instance":"{self.instance}","me":{me},'
+            f'"v":{self.v},"peers":[{self._others(result)}]{self._hello_tail(result)}}}'
         )
 
     def socket_closed(self, sock: _Socket, code: int | None) -> None:
@@ -704,15 +786,23 @@ class Hub:
     def join_poll(self, key: str, body: Mapping[str, Any]) -> Reply:
         now = self.now()
         self._sweep(now)
-        result = self._join(key, body.get("name"), "poll", body.get("fellback") is True, now)
+        result = self._join(
+            key,
+            body.get("name"),
+            "poll",
+            body.get("fellback") is True,
+            now,
+            _caps_of(body.get("caps")),
+        )
         if isinstance(result, _Refusal):
             return _no(result.code, result.message_key)
         token = secrets.token_urlsafe(24)
         result.token = token
         self._tokens[token] = result
+        me = result.peer_json(result.caps is not None)
         return _ok(
-            f'{{"session":"{token}","instance":"{self.instance}","me":{result.peer_json()},'
-            f'"v":{self.v},"peers":[{self._others(result)}]}}'
+            f'{{"session":"{token}","instance":"{self.instance}","me":{me},'
+            f'"v":{self.v},"peers":[{self._others(result)}]{self._hello_tail(result)}}}'
         )
 
     def _poll_session(self, key: str | None, token: object) -> _Session | _Refusal:
@@ -793,9 +883,10 @@ def current() -> Hub:
 def reset(
     *, clock: Clock = time.monotonic, sleep: Sleep = asyncio.sleep, autotick: bool = True
 ) -> Hub:
-    """마을을 새로 세운다(시험 · 시계 주입)."""
+    """마을을 새로 세운다(시험 · 시계 주입) — 게임 파일 이름도 걷는다(`use_build`)."""
     global _HUB
     _HUB = Hub(clock=clock, sleep=sleep, autotick=autotick)
+    use_build(None)
     return _HUB
 
 

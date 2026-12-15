@@ -7,6 +7,8 @@
   `asyncio.sleep(0)` 만) 앱이 보낸 것을 모은다. 여럿을 한 루프에 띄워 서로 받는지 본다.
   `stall` 이면 첫 말 뒤 보내기가 막힌다(느린 손님).
 - `run` — 코루틴 하나를 새 루프에서(30초 안전 한도).
+- `FixedIds` — 허브가 짓는 무작위 id(instance · peer · by · 폴링 세션)를 차례 번호로 바꾼다
+  (바이트 대조 — 같은 차례로 부르면 같은 글).
 - 기기 열쇠 · 출처 머리는 합성 값이다.
 """
 
@@ -32,6 +34,21 @@ WRITE: Final = {**SAME_ORIGIN, "x-capa-tab": TAB, "content-type": "application/j
 def device(index: int) -> str:
     """합성 기기 열쇠(16자 넘게)."""
     return f"demo-device-{index:08d}"
+
+
+class FixedIds:
+    """`community.secrets` 자리에 끼우는 차례 번호 id(모듈 설명)."""
+
+    def __init__(self) -> None:
+        self.count = 0
+
+    def token_hex(self, size: int) -> str:
+        self.count += 1
+        return f"{self.count:0{size * 2}x}"
+
+    def token_urlsafe(self, size: int) -> str:
+        self.count += 1
+        return f"session{self.count:03d}"
 
 
 class Clock:
@@ -139,6 +156,14 @@ class Guest:
             if message["type"] == "websocket.send" and "text" in message
         ]
         return [item for item in found if kind is None or item.get("t") == kind]
+
+    def texts(self) -> list[str]:
+        """앱이 보낸 글 말 그대로(바이트 대조 — 칸 차례 · 빈칸까지)."""
+        return [
+            str(message["text"])
+            for message in self.sent
+            if message["type"] == "websocket.send" and "text" in message
+        ]
 
     def last(self, kind: str) -> dict[str, Any]:
         items = self.says(kind)
