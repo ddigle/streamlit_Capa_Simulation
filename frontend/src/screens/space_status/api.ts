@@ -46,7 +46,6 @@ export type SpaceConditions = {
 export type DrawingQuery = SpaceConditions & {
   target: SpaceTarget
   mode: 'view' | 'edit'
-  openConfirm: boolean
   floorLayer?: FloorLayerQuery | null | undefined
 }
 
@@ -275,9 +274,10 @@ export type FloorStateEditor = {
   buildings: string[]
   bulk: { value: string; label: string }[]
   help: Record<'save' | 'use' | 'reason' | 'units' | 'placed' | 'unplaced' | 'confirm', string>
-  openConfirm: string
+  /** 층 사용 초안이 있는 동안 FAB 도면에서 층을 열 때의 확인창 — 사라지는 편집 한 줄 · 결과 단추. */
+  openLost: string
   openDiscardLabel: string
-  /** 확인 없이 온 열기를 초안을 두고 거절할 때 층 목록 알림 칸의 경고 한 줄 — 층 낱말마다(서버 판정 글 — 지금 `floor_open_allowed`). */
+  /** 3D 통로로 옮기려 할 때 초안을 두고 거절하는 경고 한 줄 — 층 낱말마다(서버 판정 글 — 지금 `floor_open_allowed`). */
   openRefused: Record<string, string>
 }
 
@@ -361,7 +361,6 @@ export function drawingPath(query: DrawingQuery, focus: Focus = null): string {
   const params = conditionParams(query)
   if (query.compare) params.set('compare', '1')
   if (query.arrival) params.set('arrival', '1')
-  if (query.openConfirm && query.target.scope === 'fab') params.set('openConfirm', '1')
   if (focus && query.target.scope === 'floor' && query.mode === 'view') {
     params.set('focus', focus.id)
     params.set('focusToken', focus.token)

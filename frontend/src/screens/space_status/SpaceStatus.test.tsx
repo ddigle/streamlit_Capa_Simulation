@@ -431,7 +431,7 @@ const EDITOR: FloorStateEditor = {
     { value: 'NOT_LINE', label: '생산라인 아님' },
   ],
   help: { save: 's', use: 'u', reason: 'r', units: 'n', placed: 'p', unplaced: 'q', confirm: 'c' },
-  openConfirm: '열까요?',
+  openLost: '적용하지 않은 편집이 사라집니다 — Space 현황 · 층 사용 편집',
   openDiscardLabel: '변경을 버리고 열기',
   openRefused: {
     'C1-1F': '저장하지 않은 층 사용 편집이 있어 「C1 1F」 층을 열지 않았습니다.',
@@ -728,61 +728,51 @@ describe('Space 현황 화면', () => {
     expect(requested.some((line) => line.includes('/space/floors/'))).toBe(false)
   })
 
-  it('설비 찾기 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 열고 초안을 버린다, 묻지 않고 온 값은 초안을 두고 열지 않고 경고 한 줄을 곁과 알림창(FL-03)에 한 번 낸다', async () => {
+  // 층 사용 초안이 있는 동안 FAB 도면에서 층을 여는 두 길 — 섬은 묻지 않고(브라우저 확인 글을 받지 않음) 화면의 앱 안 확인창이 묻는다.
+  it.each([
+    ['블록 누름', 'navigate', { epoch: 'fab|1', target: 'C1 2F', discard: false }],
+    ['설비 찾기', 'find', { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: false }],
+  ] as const)('%s — 층 사용 초안이 있으면 앱 안 확인창이 한 번 묻는다: 취소 · Esc 면 열지 않고 초안을 두고, 확인하면 초안을 버리고 그 층을 연다', async (_name, event, value) => {
+    const native = vi.fn<() => boolean>(() => true)
+    vi.stubGlobal('confirm', native)
     const { view, calls, floors, notices } = setup()
     await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
     fireEvent.click(view.getByTestId('capa-space-floor-edit'))
     await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
-    const box = view.getByTestId('capa-space-floor-editor').querySelector('tr[data-floor=C1-2F] input[type=checkbox]') as HTMLInputElement
-    fireEvent.click(box)
+    const row = view.getByTestId('capa-space-floor-editor').querySelector('tr[data-floor=C1-2F] input[type=checkbox]') as HTMLInputElement
+    fireEvent.click(row)
     await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
-    // 초안이 서면 도면 요청이 블록 · 찾기 열기 확인 글을 달라고 묻는다(섬 data `openConfirm`).
-    await waitFor(() => expect(requested.some((line) => line.includes('/space/fab/view') && line.includes('openConfirm=1'))).toBe(true))
-    await find(calls, { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: false })
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    // 거절된 열기 — 층을 열지 않고 맞춤 대상을 남기지 않는다(지금 `_floor_opened` 가 거짓이면 `_find_unit` 이 멈춤).
-    expect(floors.filter((floor) => floor !== null)).toEqual([])
-    expect(requested.some((line) => line.includes('focus='))).toBe(false)
-    expect(view.getByText('바뀐 층 1개')).toBeTruthy()
-    // 말없이 버리지 않는다 — 층 목록 알림 칸에 서버 판정 글 한 줄(지금 `floor_open_allowed` 의 경고).
-    const notice = view.getByTestId('capa-space-floor-notice')
-    expect(notice.textContent).toContain(EDITOR.openRefused['C1-2F'])
-    // 블록 누름 거절과 같은 꼴 — 알림창 · Alarm 에도 한 번(지금 `_notice` → `queue_flash` 경고 FL-03).
-    expect(notices.filter((told) => told.code === 'FL-03').map((told) => [told.kind, told.text])).toEqual([['warning', EDITOR.openRefused['C1-2F']]])
-    await find(calls, { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: true })
+    const ask = () => document.querySelector<HTMLDialogElement>('dialog[data-key=space_floor_open]') as HTMLDialogElement
+    const send = async () => {
+      await act(async () => {
+        calls.at(-1)?.setTriggerValue(event, value)
+        await Promise.resolve()
+      })
+      expect(ask().open).toBe(true)
+      expect(ask().querySelector('h2')?.textContent).toBe('C1 2F 열기')
+      expect(ask().querySelector('.kit-dialog-body')?.textContent).toBe(EDITOR.openLost)
+    }
+    for (const leave of [
+      () => fireEvent.click(ask().querySelector('[data-key=space_floor_open_cancel]') as HTMLElement),
+      () => fireEvent(ask(), new Event('cancel', { cancelable: true })),
+    ]) {
+      await send()
+      leave()
+      expect(ask().open).toBe(false)
+      // 열지 않고 초안을 둔다 — 맞춤 대상도 남기지 않는다.
+      expect(floors.filter((floor) => floor !== null)).toEqual([])
+      expect(requested.some((line) => line.includes('focus='))).toBe(false)
+      expect(view.getByText('바뀐 층 1개')).toBeTruthy()
+    }
+    await send()
+    expect(ask().querySelector('[data-key=space_floor_open_confirm]')?.textContent).toBe('변경을 버리고 열기')
+    fireEvent.click(ask().querySelector('[data-key=space_floor_open_confirm]') as HTMLElement)
     await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
-    expect(notices.filter((told) => told.code === 'FL-03')).toHaveLength(1)
-  })
-
-  it('FAB 블록 누름 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 누름(discard)만 열고 초안을 버린다, 묻지 않고 온 누름은 초안을 두고 열지 않고 경고 한 줄을 층 목록 알림 칸과 알림창(FL-03)에 한 번 낸다', async () => {
-    const { view, calls, floors, notices } = setup()
-    await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
-    fireEvent.click(view.getByTestId('capa-space-floor-edit'))
-    await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
-    const box = view.getByTestId('capa-space-floor-editor').querySelector('tr[data-floor=C1-2F] input[type=checkbox]') as HTMLInputElement
-    fireEvent.click(box)
-    await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
-    await waitFor(() => expect(requested.some((line) => line.includes('/space/fab/view') && line.includes('openConfirm=1'))).toBe(true))
-    await act(async () => {
-      calls.at(-1)?.setTriggerValue('navigate', { epoch: 'fab|1', target: 'C1 2F', discard: false })
-      await Promise.resolve()
-    })
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    // 거절된 열기 — 층을 열지 않고 초안을 둔다(지금 `_open_unless_inactive` → `floor_open_allowed` 가 거짓).
-    expect(floors.filter((floor) => floor !== null)).toEqual([])
-    expect(view.getByText('바뀐 층 1개')).toBeTruthy()
-    expect(view.getByTestId('capa-space-floor-notice').textContent).toContain(EDITOR.openRefused['C1-2F'])
-    const refused = notices.filter((notice) => notice.code === 'FL-03')
-    expect(refused).toHaveLength(1)
-    expect(refused[0]).toMatchObject({ kind: 'warning', text: EDITOR.openRefused['C1-2F'] })
-    await act(async () => {
-      calls.at(-1)?.setTriggerValue('navigate', { epoch: 'fab|1', target: 'C1 2F', discard: true })
-      await Promise.resolve()
-    })
-    await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
-    expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
-    expect(notices.filter((notice) => notice.code === 'FL-03')).toHaveLength(1)
+    expect(ask().open).toBe(false)
+    expect(notices.filter((told) => told.code === 'FL-03')).toEqual([])
+    expect(requested.some((line) => line.includes('openConfirm'))).toBe(false)
+    expect(native).not.toHaveBeenCalled()
   })
 
   it('층 목록 알림 칸 — 층 사용 저장 충돌 경고는 곁에 남기고 알림창(FL-03)에도 한 번, 「바뀐 층이 없습니다.」 안내는 알림창(FL-02)으로만 낸다', async () => {
