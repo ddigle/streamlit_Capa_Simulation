@@ -2981,12 +2981,21 @@ export default function (component) {
     }
     return out
   }
-  // 창의 칸·줄 → CSV 글(BOM 없음 — 내려받을 때 붙인다). 값은 창이 받은 그대로(날짜 「YYYY-MM-DD」 글, 수는 수 글, 빈 값은 빈칸)이고
-  // 쉼표·큰따옴표·줄바꿈이 든 칸은 큰따옴표로 싸고 안의 큰따옴표는 둘로 적는다(파이썬 `csv` 의 QUOTE_MINIMAL 과 같다). 줄 끝은
-  // LF 이고 마지막 줄 뒤에도 붙는다(pandas `to_csv` 와 같은 꼴).
+  // 내려받는 CSV 글 칸의 Excel 지킴 — 수식 꼴 글(`=` · `+` · `@` 나 수가 아닌 `-` 로 시작, 앞에 `'` 가 이어져도)만 앞에 `'` 하나를
+  // 붙인다. 「모든 칸」 을 짓는 파이썬 `services/excel_csv.guard_formula_text` 와 같은 규칙이다(사례 `tests/fixtures/excel_csv_cases.json`
+  // 을 함께 읽는다). 수인 `-`(-5 · -1,234 · -3.2%)와 `-` 만으로 된 글은 Excel 이 수식으로 읽지 않아 그대로 둔다.
+  function sheetGuardText(text) {
+    const body = text.replace(/^'+/, '')
+    const plain = /^-(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?%?$/
+    const formula = /^[=+@]/.test(body) || (body.startsWith('-') && !plain.test(body) && !/^-+$/.test(body))
+    return formula ? `'${text}` : text
+  }
+  // 창의 칸·줄 → CSV 글(BOM 없음 — 내려받을 때 붙인다). 값은 창이 받은 그대로(날짜 「YYYY-MM-DD」 글, 수는 수 글, 빈 값은 빈칸)이고 글 값과
+  // 머리만 Excel 지킴을 거친다. 쉼표·큰따옴표·줄바꿈이 든 칸은 큰따옴표로 싸고 안의 큰따옴표는 둘로 적는다(파이썬 `csv` 의
+  // QUOTE_MINIMAL 과 같다). 줄 끝은 LF 이고 마지막 줄 뒤에도 붙는다(pandas `to_csv` 와 같은 꼴).
   function sheetCsv(columns, rows) {
     const cell = (value) => {
-      const text = value === null || value === undefined ? '' : typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : String(value)
+      const text = value === null || value === undefined ? '' : typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : sheetGuardText(String(value))
       return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
     }
     const lines = [columns.map((column) => cell(column.name)).join(',')]

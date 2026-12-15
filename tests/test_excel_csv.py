@@ -1,5 +1,5 @@
 # Purpose: 내려받는 CSV 의 Excel 지킴(식별 칸 ="…" · 글 칸 ' 접두)과 되올릴 때 한 겹
-# 벗기기를 사례 표 · 되올리는 입구마다의 왕복 · 내려받기 자리 AST 그물로 검사한다.
+# 벗기기를 사례 표 · 되올리는 입구마다의 왕복 · 내려받기 자리 그물(파이썬 AST · 부품 JS)로 검사한다.
 
 from __future__ import annotations
 
@@ -361,6 +361,18 @@ CURRENT_APP_TO_CSV = {
 OWN_WRITERS = {"src/capa_simulation/services/extra_process_pack.py": 1}
 
 
+# 부품 JS 가 브라우저에서 CSV 파일을 만드는 자리. 지금 앱 알림 표(`alert_center.js`)는 손대지 않아
+# 지킴 없이 나가고(새 화면은 `excelCsv.ts` 로 짓는다), 도면 편집기는 파이썬이 지은 글과
+# `sheetGuardText` 를 거친 글만 내려받는다(사례는 `test_space_unit_sheet_js.py`).
+COMPONENTS = "src/capa_simulation/components"
+JS_CSV_BLOBS = {
+    f"{COMPONENTS}/alert_center_assets/alert_center.js": 1,
+    f"{COMPONENTS}/space_layout_editor_assets/editor.js": 1,
+}
+# 큰따옴표를 둘로 싸는 자리 — 위 두 파일의 칸 글과, 표에서 복사한 글(TSV — 파일이 아니다).
+JS_QUOTE_DOUBLERS = {**JS_CSV_BLOBS, f"{COMPONENTS}/edit_grid_assets/eg_select.js": 1}
+
+
 def _calls(path: Path) -> tuple[int, int]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     to_csv = writers = 0
@@ -394,3 +406,23 @@ def test_csv_downloads_are_built_in_one_place() -> None:
 
     assert found_to_csv == CURRENT_APP_TO_CSV, "새 내려받기는 excel_csv.excel_csv_bytes 로 짓는다"
     assert found_writers == OWN_WRITERS
+
+
+def test_component_scripts_build_csv_only_in_the_known_places() -> None:
+    """부품 JS(`src/capa_simulation` 의 `.js` · `.html`)가 CSV 파일을 만들거나 칸 글을 큰따옴표로
+    싸는 자리는 위 목록의 수 그대로다 — 새 자리는 파이썬이 지은 글을 쓰거나 같은 지킴을 거친다."""
+    sources = {
+        path.relative_to(PROJECT_ROOT).as_posix(): path.read_text(encoding="utf-8")
+        for suffix in ("*.js", "*.html")
+        for path in (PROJECT_ROOT / "src" / "capa_simulation").rglob(suffix)
+    }
+
+    def holding(pattern: str) -> dict[str, int]:
+        counts = {name: len(re.findall(pattern, text)) for name, text in sources.items()}
+        return {name: count for name, count in counts.items() if count}
+
+    assert holding(r"new Blob\([^\n]*text/csv") == JS_CSV_BLOBS
+    doubled = r"""replace(?:All)?\((?:/"/g|'"'|"\\""), ?(?:'""'|"\\"\\""|`""`)\)"""
+    assert holding(doubled) == JS_QUOTE_DOUBLERS
+    editor = sources[f"{COMPONENTS}/space_layout_editor_assets/editor.js"]
+    assert "sheetGuardText(String(value))" in editor

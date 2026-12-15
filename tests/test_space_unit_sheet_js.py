@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -23,7 +25,7 @@ from test_space_module_group import _node
 
 from capa_simulation.components import space_layout_editor
 from capa_simulation.components.space_layout import FLOOR_TABLE_COLUMNS, picked_unit_rows
-from capa_simulation.services.space_unit_sheet import unit_sheet
+from capa_simulation.services.space_unit_sheet import floor_csv, unit_sheet
 
 ASSETS = space_layout_editor._ASSETS
 JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
@@ -55,6 +57,7 @@ process.stdout.write(JSON.stringify({
   states: (input.states || []).map((raw) => storedSheetState(raw)),
   clears: (input.clears || []).map((c) => clearOfSheet(c.stage, c.win, c.rect)),
   csvs: (input.csvs || []).map((c) => sheetCsv(c.columns, c.rows)),
+  guards: (input.guards || []).map((text) => sheetGuardText(text)),
   csvHidden: (input.csvHidden || []).map((sheet) => sheetCsvHidden(sheet)),
 }))
 """
@@ -523,8 +526,9 @@ def test_a_unit_under_the_window_moves_to_the_widest_free_band() -> None:
 
 def test_the_shown_rows_csv_quotes_like_python_and_keeps_the_window_values() -> None:
     """「CSV」 의 「보이는 줄」(`sheetCsv` — 2026-11-04 Space 결정 보드 답) — 창의 칸 이름이 머리,
-    값은 창이 받은 그대로(날짜 글 · 수 글 · 빈 값은 빈칸)이고 쉼표 · 큰따옴표 · 줄바꿈이 든 칸만
-    큰따옴표로 싼다(파이썬 `csv` QUOTE_MINIMAL · LF 와 같은 글). 엑셀이 다시 읽으면 같은 칸이다."""
+    값은 창이 받은 그대로(날짜 글 · 수 글 · 빈 값은 빈칸 — 수식 꼴 글은 아래 시험)이고 쉼표 ·
+    큰따옴표 · 줄바꿈이 든 칸만 큰따옴표로 싼다(파이썬 `csv` QUOTE_MINIMAL · LF 와 같은 글). 엑셀이
+    다시 읽으면 같은 칸이다."""
     rows = [
         *ROWS,
         _row("EQ-06", 'Saw, "B"', 12.5, "2026-01-02", "줄\n바꿈"),
@@ -544,6 +548,36 @@ def test_the_shown_rows_csv_quotes_like_python_and_keeps_the_window_values() -> 
     back = list(csv.reader(io.StringIO(got)))
     assert back[-1] == ['Saw, "B"', "EQ-06", "12.5", "2026-01-02", "줄\n바꿈"]
     assert back[4][0] == "" and back[3][2] == ""
+
+
+def test_the_shown_rows_csv_guards_formula_text_like_the_all_columns_csv() -> None:
+    """「보이는 줄」 도 내려받는 CSV 의 Excel 지킴을 거친다 — 글 칸 꼴은 사례 표(파이썬 `excel_csv`
+    · 새 화면 `excelCsv` 와 같은 파일) 그대로이고, 같은 호기를 「도면에 선 호기 · 모든 칸」
+    (`floor_csv`)과 같은 글로 낸다. 머리도 지키고 수 칸의 음수는 그대로 둔다."""
+    cases = json.loads(
+        (Path(__file__).parent / "fixtures" / "excel_csv_cases.json").read_text(encoding="utf-8")
+    )["cases"]
+    assert len(cases) > 10
+    guards = _run({"guards": [case["value"] for case in cases]})["guards"]
+    assert dict(zip([case["note"] for case in cases], guards, strict=True)) == {
+        case["note"]: case["text"] for case in cases
+    }
+
+    frame = pd.DataFrame(
+        {"설비명": ["=1+1", "-PKG", "'=x"], "-비고": ['=HYPERLINK("u")', "-", "보통"]}
+    )
+    columns = [{"name": name, "type": "text"} for name in frame.columns]
+    rows = [
+        {"id": str(number), "group": None, "cells": cells}
+        for number, cells in enumerate(frame.to_numpy().tolist())
+    ]
+    numbers = [{"id": "n", "group": None, "cells": [-1.5, "-5"]}]
+    shown, negative = _run(
+        {"csvs": [{"columns": columns, "rows": rows}, {"columns": columns, "rows": numbers}]}
+    )["csvs"]
+    assert shown == floor_csv(frame, building="C1", floor="1F")["text"]
+    assert shown.splitlines()[1] == '\'=1+1,"\'=HYPERLINK(""u"")"'
+    assert negative.splitlines() == ["설비명,'-비고", "-1.5,-5"]
 
 
 def test_the_csv_button_lives_in_the_window_and_downloads_in_the_browser() -> None:

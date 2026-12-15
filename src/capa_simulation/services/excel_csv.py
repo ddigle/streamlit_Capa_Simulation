@@ -27,13 +27,14 @@ Excel 은 CSV 를 열 때 칸 글을 **글자로 읽지 않고 해석한다.** �
   바로 붙이기는 벗기지 않는다.
 
 내려받는 바이트는 `excel_csv_bytes` 한 곳이 짓는다(`tests/test_excel_csv.py` 의 AST 그물이 그
-밖의 `.to_csv(` · `csv.writer(` 자리를 막는다 — 지금 앱 Streamlit 화면의 자리와 부대공정 판 제
-쓰개만 목록). 표 도구 막대 CSV(`api/table_csv.cell_text` — 글 값만, 수 칸은 그대로)와 새 화면이
-짓는 CSV(`frontend/src/text/excelCsv.ts` — 편집 표 · 알림 표 · 읽기 표 색인 칸)는 같은 규칙의
+밖의 `.to_csv(` · `csv.writer(` 자리와 부품 JS 가 CSV 를 짓는 자리를 막는다 — 지금 앱 Streamlit
+화면의 자리와 부대공정 판 제 쓰개만 목록). 표 도구 막대 CSV(`api/table_csv.cell_text` — 글 값만,
+수 칸은 그대로), 새 화면이 짓는 CSV(`frontend/src/text/excelCsv.ts` — 편집 표 · 알림 표 · 읽기 표
+색인 칸), Space 「호기 정보」 창의 「보이는 줄」(`editor.js` 의 `sheetGuardText`)은 같은 규칙의
 쌍둥이다(사례 `tests/fixtures/excel_csv_cases.json`, 새 화면의 자리 그물은 `excelCsv.test.ts`).
-지금 앱 Streamlit 표 도구 막대 「Download as CSV」 는 앱이 고칠 수 없어 지킴 없이 나간다(열람에게만
-감춤). 글 함수는 pandas 없이 돈다 — 표 도구 막대 창구가 칸마다 부른다(pandas 는 표 함수 안에서만
-들인다).
+지금 앱은 알림 표 CSV(`alert_center.js`)가 지킴 없이 나가고, Streamlit 표 도구 막대 「Download as
+CSV」 도 앱이 고칠 수 없어 지킴 없이 나간다(열람에게만 감춤). 글 함수는 pandas 없이 돈다 — 표
+도구 막대 창구가 칸마다 부른다(pandas 는 표 함수 안에서만 들인다).
 """
 
 from __future__ import annotations
