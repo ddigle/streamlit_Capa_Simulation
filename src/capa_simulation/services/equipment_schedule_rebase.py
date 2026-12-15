@@ -9,6 +9,8 @@
 - 호기는 **호기 키**로 잇는다(편집본 설비명 → 옛 저장본 설비명 → 키 → 새 저장본 설비명). 남이 그
   사이 이름을 바꾼 호기도 따라가고, 저장하지 않은 내 이름 바꿈이 있어도 같은 호기로 읽는다.
 - 남이 지운 호기(새 저장본에 키가 없음)의 편집은 버리고 그 수와 설비명을 돌려준다.
+- 일정 칸의 못 읽은 글(「9월 초」 — 편집본 밖의 칸 초안)도 일정 편집이다. 새 저장본 줄로 옮기고, 그
+  칸에 고친 값이 함께 있으면 한 칸으로 센다.
 - 비가동은 줄마다 세 갈래로 맞춘다 — 새 저장본 줄에서 내가 지운(고치기 앞) 줄을 빼고 내가
   더한(고친 뒤) 줄을 넣는다. 통째로 갈아 끼우면 「함께 넣기」 가 막 더한 비가동이 사라진다. 같은
   (호기, 유형, 시작일) 줄을 그 사이 남도 더했으면 내 줄이 그 자리에 선다(저장은 그 셋이 겹치면
@@ -24,7 +26,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -73,6 +75,7 @@ class RebasedSchedule:
     - `applied` — 다시 얹어 남은 일정 편집 수(새 저장본과 다른 일정 칸 + 바뀐 비가동 줄).
     - `dropped`·`dropped_units` — 남이 지운 호기라 버린 편집 수와 그 편집본 설비명(자연 정렬).
     - `names` — 이어진 저장본 호기의 편집본 설비명 → 다시 얹은 표의 설비명.
+    - `unread` — 새 저장본 줄로 옮긴 일정 칸의 못 읽은 글(`overlay_key` → 친 글).
     """
 
     equipment: pd.DataFrame
@@ -81,14 +84,22 @@ class RebasedSchedule:
     dropped: int = 0
     dropped_units: tuple[str, ...] = ()
     names: Mapping[str, str] = field(default_factory=dict)
+    unread: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class _CellEdit:
+    """한 호기에서 고친 일정 칸 — 값이 바뀐 칸(`columns`)과 못 읽은 글(`unread` — 칸 → 친 글)."""
+
     key: str
     name: str
     position: int
     columns: tuple[str, ...]
+    unread: Mapping[str, str]
+
+    @property
+    def count(self) -> int:
+        return len({*self.columns, *self.unread})
 
 
 @dataclass(frozen=True)
@@ -108,7 +119,7 @@ class _ScheduleEdits:
 
     @property
     def count(self) -> int:
-        return sum(len(edit.columns) for edit in self.cells) + _changed(
+        return sum(edit.count for edit in self.cells) + _changed(
             Counter(event for event, _ in self.added), self.removed
         )
 
@@ -147,8 +158,14 @@ def _schedule_edits(
     equipment: pd.DataFrame,
     downtime: pd.DataFrame,
     renames: Mapping[str, str],
+    unread: Mapping[str, str],
 ) -> _ScheduleEdits:
     index = grid_index(equipment, old.equipment, renames)
+    typed: dict[str, dict[str, str]] = {}
+    for spot, text in unread.items():
+        row_id, column = overlay_parts(spot)
+        if column in SCENARIO_SCHEDULE_COLUMNS:
+            typed.setdefault(row_id, {})[column] = text
     saved_keys = {str(name): str(key) for name, key in old.unit_key_pairs}
     now_names = [cell_text(value) for value in equipment[EQUIPMENT_ID_COLUMN].tolist()]
     now = _column_texts(equipment, SCENARIO_SCHEDULE_COLUMNS)
@@ -166,8 +183,10 @@ def _schedule_edits(
             for column, mine, theirs in zip(SCENARIO_SCHEDULE_COLUMNS, now, before, strict=True)
             if mine[position] != theirs[saved_position]
         )
-        if columns:
-            cells.append(_CellEdit(key, now_names[position], position, columns))
+        if columns or row_id in typed:
+            cells.append(
+                _CellEdit(key, now_names[position], position, columns, typed.get(row_id, {}))
+            )
     keys = {name: key for key, name in names.items()}
     left = Counter(
         (key, values)
@@ -191,10 +210,13 @@ def schedule_edit_count(
     equipment: pd.DataFrame,
     downtime: pd.DataFrame,
     renames: Mapping[str, str],
+    *,
+    unread: Mapping[str, str],
 ) -> int:
-    """저장하지 않은 일정 편집 수 — 고친 일정 칸 + 바뀐 비가동 줄(저장본에 있던 호기만). `renames`
-    는 저장 안 한 이름 지도(지금 이름 → 저장본 이름)다."""
-    return _schedule_edits(old, equipment, downtime, renames).count
+    """저장하지 않은 일정 편집 수 — 고친 일정 칸(값이 바뀌었거나 못 읽은 글이 든 칸) + 바뀐 비가동
+    줄(저장본에 있던 호기만). `renames` 는 저장 안 한 이름 지도(지금 이름 → 저장본 이름), `unread`
+    는 못 읽은 칸 글(`overlay_key` → 친 글)이다."""
+    return _schedule_edits(old, equipment, downtime, renames, unread).count
 
 
 def common_edits_left(
@@ -228,6 +250,7 @@ def rebase_schedule_edits(
     new: SavedSchedule,
     *,
     renames: Mapping[str, str],
+    unread: Mapping[str, str],
     onto: pd.DataFrame | None = None,
     keep_common: bool = False,
 ) -> RebasedSchedule:
@@ -238,7 +261,7 @@ def rebase_schedule_edits(
     쓴다(비가동만 들어온 「함께 넣기」) — 편집본 설비 마스터를 공통 편집째 그대로 두고 비가동만
     맞춘다(새 호기에 딸린 줄도 남긴다).
     """
-    edits = _schedule_edits(old, equipment, downtime, renames)
+    edits = _schedule_edits(old, equipment, downtime, renames, unread)
     new_names = {str(key): str(name) for name, key in new.unit_key_pairs}
     targets = dict(edits.names) if keep_common else new_names
     base = equipment if keep_common else onto if onto is not None else new.equipment
@@ -254,6 +277,12 @@ def rebase_schedule_edits(
         dropped=dropped + dropped_rows,
         dropped_units=tuple(sorted(gone | gone_rows, key=natural_name_key)),
         names={name: targets[key] for key, name in edits.names.items() if key in targets},
+        unread={
+            overlay_key(SAVED_PREFIX + new_names[edit.key], column): text
+            for edit in edits.cells
+            if edit.key in new_names
+            for column, text in edit.unread.items()
+        },
     )
 
 
@@ -273,15 +302,18 @@ def _lay_cells(
     gone: set[str] = set()
     for edit in edits.cells:
         if edit.key not in alive:
-            dropped += len(edit.columns)
+            dropped += edit.count
             gone.add(edit.name)
             continue
+        standing = set(edit.unread)
         for column in edit.columns:
             value = equipment[column].iat[edit.position]
             if not keep_common:
                 store_cell(result, positions[targets[edit.key]], column, value)
             theirs = new.equipment[column].iat[saved[alive[edit.key]]]
-            applied += int(cell_text(theirs) != cell_text(value))
+            if cell_text(theirs) != cell_text(value):
+                standing.add(column)
+        applied += len(standing)
     return applied, dropped, gone
 
 
@@ -369,22 +401,3 @@ def _picked_rows(
         [name for _, name in order], index=result.index, dtype=left[EQUIPMENT_ID_COLUMN].dtype
     )
     return result
-
-
-def rebase_unread_cells(
-    unread: Mapping[str, str],
-    before: Iterable[tuple[str, str]],
-    after: Iterable[tuple[str, str]],
-) -> dict[str, str]:
-    """못 읽은 칸 글(`overlay_key` → 친 글) 가운데 일정 칸의 것을 새 저장본 줄로 옮긴다 — `before`·
-    `after` 는 옛·새 저장본의 (설비명, 호기 키) 쌍이다. 공통 칸·새 호기·남이 지운 호기의 것은
-    빠진다."""
-    keys = {SAVED_PREFIX + name: key for name, key in before}
-    rows = {key: SAVED_PREFIX + name for name, key in after}
-    carried: dict[str, str] = {}
-    for spot, text in unread.items():
-        row_id, column = overlay_parts(spot)
-        target = rows.get(keys.get(row_id, ""))
-        if target is not None and column in SCENARIO_SCHEDULE_COLUMNS:
-            carried[overlay_key(target, column)] = text
-    return carried

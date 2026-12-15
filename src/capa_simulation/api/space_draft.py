@@ -472,12 +472,9 @@ def _book(held: SpaceDraft) -> SavedSchedule:
 
 
 def schedule_edits(held: SpaceDraft) -> int:
-    """저장 안 한 일정 편집 수(고친 일정 칸 + 바뀐 비가동 줄 — 저장본에 있던 호기만 — + 일정 칸의 못
-    읽은 글). (번호, 세대) 열쇠로 한 번만 센다."""
-    from capa_simulation.services.equipment_schedule_rebase import (
-        rebase_unread_cells,
-        schedule_edit_count,
-    )
+    """저장 안 한 일정 편집 수(고친 일정 칸 — 못 읽은 글이 든 칸도 — + 바뀐 비가동 줄, 저장본에 있던
+    호기만). (번호, 세대) 열쇠로 한 번만 센다."""
+    from capa_simulation.services.equipment_schedule_rebase import schedule_edit_count
 
     key = (held.draft_id, held.generation)
     memo = held.schedule_memo
@@ -485,11 +482,15 @@ def schedule_edits(held: SpaceDraft) -> int:
         return memo[1]
     count = (
         schedule_edit_count(
-            _book(held), held.frames[1], held.frames[2], held.pending_renames().units
+            _book(held),
+            held.frames[1],
+            held.frames[2],
+            held.pending_renames().units,
+            unread=held.overlay,
         )
-        if held.frames_changed()
+        if held.overlay or held.frames_changed()
         else 0
-    ) + len(rebase_unread_cells(held.overlay, held.unit_keys, held.unit_keys))
+    )
     held.schedule_memo = (key, count)
     return count
 
@@ -661,20 +662,17 @@ def _carry_schedule(
     얹는다. 얹을 수 없는 때(남이 이 시나리오의 일정을 저장함)거나 일정 편집이 없으면 None. `whole`
     이면(`_master_kept`) 일정 밖 편집도 그대로 옮긴다."""
     from capa_simulation.services.equipment_contract import SCENARIO_SCHEDULE_COLUMNS
-    from capa_simulation.services.equipment_schedule_rebase import (
-        rebase_schedule_edits,
-        rebase_unread_cells,
-    )
+    from capa_simulation.services.equipment_schedule_rebase import rebase_schedule_edits
 
     if not _moved_on(held, session):
         return None
-    unread = rebase_unread_cells(held.overlay, held.unit_keys, fresh.unit_keys)
     done = rebase_schedule_edits(
         _book(held),
         held.frames[1],
         held.frames[2],
         _book(fresh),
         renames=held.pending_renames().units,
+        unread=held.overlay,
         onto=fresh.frames[1],
         keep_common=whole,
     )
@@ -682,10 +680,10 @@ def _carry_schedule(
         _move_rest(held, fresh)
         fresh.frames = (held.frames[0], done.equipment, done.downtime)
         fresh.generation += 1
-        return _Carried(done.applied + len(unread), 0, ())
-    if done.applied or unread:
+        return _Carried(done.applied, 0, ())
+    if done.applied:
         fresh.frames = (fresh.frames[0], done.equipment, done.downtime)
-        fresh.overlay = unread
+        fresh.overlay = dict(done.unread)
         # Space 「호기 정보」 창에서 고친 일정 칸은 다시 얹은 뒤에도 그 창의 칸으로 센다.
         fresh.sheet_cells = frozenset(
             (done.names[name], column)
@@ -693,7 +691,7 @@ def _carry_schedule(
             if name in done.names and column in SCENARIO_SCHEDULE_COLUMNS
         )
         fresh.generation += 1
-    return _Carried(done.applied + len(unread), done.dropped, done.dropped_units)
+    return _Carried(done.applied, done.dropped, done.dropped_units)
 
 
 def _move_rest(held: SpaceDraft, fresh: SpaceDraft) -> None:

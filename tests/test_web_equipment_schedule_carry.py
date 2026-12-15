@@ -660,6 +660,53 @@ def test_an_unread_schedule_cell_stays_as_typed(world: Any) -> None:  # noqa: F8
     assert list(_held().overlay.values()) == ["9월 초"] and again["summary"]["overlay"] == 1
 
 
+@pytest.mark.parametrize("memo", [False, True])
+def test_unread_cells_of_a_removed_unit_are_counted_as_dropped(world: Any, memo: bool) -> None:  # noqa: F811
+    """남이 지운 호기에 친 못 읽은 글도 잃은 일정 편집이다 — 고친 것이 그 칸 하나뿐이어도 알린다."""
+    app, repository = world
+    pair = _pair(repository, _clone(repository, "셋업 실무"))
+    draft_id = str(_open(app, pair)["draft_id"])
+    ops = [_cell("EQ-02", "Qual일정", "9월 초")]
+    if memo:
+        ops.append(_cell("EQ-02", "시나리오 메모", "당겨 봄"))
+    _ops(app, draft_id, pair, *ops)
+    assert _unsaved(app, pair)["unsaved"] is True
+    _their_master(
+        repository,
+        OPERATIONS,
+        lambda master, downtime: {"equipment": master.loc[master["설비명"].ne("EQ-02")]},
+    )
+    again = _open(app, pair)
+    count = 1 + memo
+    assert again["noticeShort"] == (
+        f"다른 사용자가 공통 대장 r2를 저장해 지운 호기의 일정 편집 {count}건을 버렸습니다"
+    )
+    assert f"빠진 호기 1대(EQ-02)의 편집(일정 편집 {count}건)은 버렸습니다" in again["notice"]
+    assert again["summary"]["pending"] == again["summary"]["overlay"] == 0
+
+
+@pytest.mark.parametrize("spread", [False, True])
+def test_an_unread_text_over_an_edited_cell_is_one_edit(world: Any, spread: bool) -> None:  # noqa: F811
+    """날짜로 고친 칸에 못 읽는 글을 다시 쳤으면 화면의 고친 칸은 하나다 — 알림 · 저장 거절의 수도
+    하나다(남의 공통 저장이든 함께 들어온 비가동이든)."""
+    app, repository = world
+    pair = _pair(repository, _clone(repository, "셋업 실무"))
+    draft_id = str(_open(app, pair)["draft_id"])
+    _ops(app, draft_id, pair, _cell("EQ-01", "Qual일정", "2026-09-01"))
+    _ops(app, draft_id, pair, _cell("EQ-01", "Qual일정", "9월 초"))
+    if spread:
+        _their_downtime(repository, OPERATIONS, "2026-10-01")
+    else:
+        _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    first = _save(app, draft_id, pair)
+    assert "일정 편집 1건을 다시 얹었습니다" in first["message"], first["message"]
+    reopened = first["draft"]
+    assert "일정 편집 1건은 다시 얹었습니다" in reopened["noticeShort"], reopened["noticeShort"]
+    assert (reopened["summary"]["cells"], reopened["summary"]["overlay"]) == (0, 1)
+    assert list(_held().overlay.values()) == ["9월 초"]
+    assert _day("EQ-01", "Qual일정") == "2026-09-01"
+
+
 def test_the_editing_tab_moves_on_its_next_step_not_on_a_status_poll(world: Any) -> None:  # noqa: F811
     """껍데기 상태 · 미저장 표지 같은 곁 요청은 쌍을 앞당기지 않는다 — 치던 중에 표가 다시 서지
     않는다."""

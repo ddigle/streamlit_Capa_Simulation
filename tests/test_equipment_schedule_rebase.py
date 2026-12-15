@@ -22,7 +22,6 @@ from capa_simulation.services.equipment_schedule_rebase import (
     SavedSchedule,
     common_edits_left,
     rebase_schedule_edits,
-    rebase_unread_cells,
     schedule_edit_count,
 )
 from capa_simulation.services.equipment_validation import (
@@ -64,7 +63,13 @@ def _rebase(old: SavedSchedule, new: SavedSchedule, **options: Any) -> Any:
     equipment = options.pop("equipment", old.equipment)
     downtime = options.pop("downtime", old.downtime)
     return rebase_schedule_edits(
-        old, equipment, downtime, new, renames=options.pop("renames", {}), **options
+        old,
+        equipment,
+        downtime,
+        new,
+        renames=options.pop("renames", {}),
+        unread=options.pop("unread", {}),
+        **options,
     )
 
 
@@ -94,7 +99,7 @@ def test_the_datetime_unit_of_a_book_is_not_an_edit() -> None:
     dates = [name for name, kind in old.equipment.dtypes.items() if "datetime64" in str(kind)]
     mine = old.equipment.astype({name: "datetime64[us]" for name in dates})
     events = old.downtime.astype({"시작일": "datetime64[us]", "종료일": "datetime64[us]"})
-    assert schedule_edit_count(old, mine, events, {}) == 0
+    assert schedule_edit_count(old, mine, events, {}, unread={}) == 0
     done = _rebase(old, _book(), equipment=mine, downtime=events)
     assert done.applied == done.dropped == 0
 
@@ -125,7 +130,7 @@ def test_my_unsaved_rename_still_names_the_same_unit() -> None:
     mine = _renamed(_set(old.equipment, "EQ-01", "반입일정", "2026-08-20"), "EQ-01", "새이름")
     events = _renamed(old.downtime, "EQ-01", "새이름")
     renames = {"새이름": "EQ-01"}
-    assert schedule_edit_count(old, mine, events, renames) == 1
+    assert schedule_edit_count(old, mine, events, renames, unread={}) == 1
 
     done = _rebase(old, _book(), equipment=mine, downtime=events, renames=renames)
     assert (done.applied, done.dropped) == (1, 0)
@@ -197,7 +202,7 @@ def test_downtime_of_units_i_added_or_deleted_is_not_a_schedule_edit() -> None:
     events = prepare_downtime_schedule(
         _with_downtime(_downtime().iloc[0:0], "EQ-03", "개조", "2026-10-01")
     )
-    assert schedule_edit_count(old, mine, events, {}) == 0
+    assert schedule_edit_count(old, mine, events, {}, unread={}) == 0
     done = _rebase(old, _book(), equipment=mine, downtime=events)
     assert done.applied == done.dropped == 0
     assert done.equipment["설비명"].tolist() == ["EQ-01", "EQ-02"]
@@ -255,17 +260,29 @@ def test_common_edits_are_told_apart_from_schedule_edits() -> None:
     assert not common_edits_left(old, moved, {}, ignored=SCENARIO_LAYOUT_COLUMNS)
 
 
-def test_unread_schedule_cells_move_with_the_unit() -> None:
-    """못 읽은 칸 글 — 일정 칸의 것만 남고 이름이 바뀐 호기는 새 줄로, 지운 호기 · 공통 칸은
-    빠진다."""
-    before = (("EQ-01", "K1"), ("EQ-02", "K2"))
-    after = (("EQ-91", "K1"),)
+def test_unread_schedule_cells_move_with_the_unit_and_count_by_cell() -> None:
+    """못 읽은 칸 글 — 일정 칸의 것만 남고 이름이 바뀐 호기는 새 줄로 간다. 같은 칸의 고친 값과 못
+    읽은 글은 하나로 세고, 지운 호기의 것은 버린 수에 든다. 공통 칸 · 새 호기의 것은 일정 편집이
+    아니다."""
+    old = _book()
+    mine = _set(old.equipment, "EQ-01", "Qual일정", "2026-09-01")
     unread = {
         overlay_key("s:EQ-01", "Qual일정"): "9월 초",
+        overlay_key("s:EQ-01", "물류일정"): "8월 말",
         overlay_key("s:EQ-01", "X좌표"): "열둘",
         overlay_key("s:EQ-02", "Qual일정"): "미정",
         overlay_key("n:EQ-03", "Qual일정"): "미정",
     }
-    assert rebase_unread_cells(unread, before, after) == {
-        overlay_key("s:EQ-91", "Qual일정"): "9월 초"
+    assert schedule_edit_count(old, mine, old.downtime, {}, unread=unread) == 3
+    kept = _equipment().loc[lambda frame: frame["설비명"].eq("EQ-01")]
+    new = _book(
+        _renamed(kept, "EQ-01", "EQ-91"), _renamed(_downtime(), "EQ-01", "EQ-91"), EQ_91="K1"
+    )
+
+    done = _rebase(old, new, equipment=mine, unread=unread)
+    assert done.unread == {
+        overlay_key("s:EQ-91", "Qual일정"): "9월 초",
+        overlay_key("s:EQ-91", "물류일정"): "8월 말",
     }
+    assert (done.applied, done.dropped, done.dropped_units) == (2, 1, ("EQ-02",))
+    assert _cell(done.equipment, "EQ-91", "Qual일정") == "2026-09-01"
