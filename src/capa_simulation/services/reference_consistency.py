@@ -49,7 +49,7 @@ reference_from_edit_table` 가 빈 칸을 `dropna` 로 버린다). 그래서 칸
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 import pandas as pd
 
@@ -289,12 +289,16 @@ def _key_examples(
     limit: int,
     value_column: str | None = None,
     value_label: str = "지금 값",
+    process_text: Callable[[object], str] = str,
 ) -> str:
-    """「월 · 키=값 / …」 예시 몇 개와 나머지 건수. `value_column` 을 주면 그 값도 붙인다."""
+    """「월 · 키=값 / …」 예시 몇 개와 나머지 건수. `value_column` 을 주면 그 값도 붙인다.
+    `process_text` 는 공정 이름을 화면 글로 바꾸는 함수다(주지 않으면 원본 이름)."""
     examples = []
     for _, row in found.head(limit).iterrows():
         path = " / ".join(
-            f"{key}={row[key]}" for key in REQUIRED_TABLE_KEYS[table_name] if key != "생산계획년월"
+            f"{key}={process_text(row[key]) if key == '공정' else row[key]}"
+            for key in REQUIRED_TABLE_KEYS[table_name]
+            if key != "생산계획년월"
         )
         value = "" if value_column is None else _value_note(row[value_column], value_label)
         examples.append(f"{row['생산계획년월']} · {path}{value}")
@@ -540,7 +544,9 @@ def _missing_required_for(
 
 
 def _required_parts(
-    missing_required: dict[str, pd.DataFrame], limit: int
+    missing_required: dict[str, pd.DataFrame],
+    limit: int,
+    process_text: Callable[[object], str] = str,
 ) -> tuple[list[str], list[str]]:
     """효율·여유율·일수 결손을 표마다 한 토막(건수와 예시 칸)으로, 그리고 계산이 낼 멈춤 글들로."""
     parts: list[str] = []
@@ -549,7 +555,7 @@ def _required_parts(
         value_column = REQUIRED_VALUE_COLUMNS[table_name]
         parts.append(
             f"「{REQUIRED_TABLE_LABELS[table_name]}」 표에 {len(gap):,}건 — "
-            f"{_key_examples(gap, table_name, limit, value_column)}"
+            f"{_key_examples(gap, table_name, limit, value_column, process_text=process_text)}"
         )
         values = pd.to_numeric(gap[value_column], errors="coerce")
         # 값이 없는 줄은 그 까닭대로 계산이 멈추는 글을 든다 — 계산의 차례(숫자 아님 → 빈 값 →
@@ -827,6 +833,8 @@ def revived_ratio_notice(
     before: pd.DataFrame,
     after: pd.DataFrame,
     tables: Mapping[str, pd.DataFrame],
+    *,
+    process_text: Callable[[object], str] = str,
 ) -> tuple[str, str] | None:
     """측정률 편집이 0 이하에서 양수 · 빈칸으로 고쳐 살린 경로에 효율·여유율·일수 결손이 있으면 적용
     뒤 알림의 (짧은 글, 전문), 없으면 None.
@@ -837,7 +845,8 @@ def revived_ratio_notice(
     멈추는지와 고칠 칸을 알린다. 짧은 글은 멈춤 · 고칠 표 · 건수만이고 전문이 칸과 푸는 길을 적는다
     (짧은 글의 표 이름에는 낫표를 두지 않는다 — 세 표가 네 자리 건수여도 알림창 글 상한
     `alerts.SHORT_LIMIT` 안에 들어 건수가 잘리지 않게).
-    인자의 뜻은 `revived_route_rows` 와 같다.
+    인자의 뜻은 `revived_route_rows` 와 같고, `process_text` 는 전문의 고칠 칸 예시에서 공정을 그
+    화면 편집표에 보이는 표시명으로 적는 함수다(services 는 표시명을 읽지 않으므로 창구가 넘긴다).
     """
     missing = revived_route_rows(table_name, before, after, tables)
     if not missing:
@@ -846,7 +855,7 @@ def revived_ratio_notice(
     counts = " · ".join(
         f"{REQUIRED_TABLE_LABELS[name]} {len(gap):,}건" for name, gap in missing.items()
     )
-    parts, halts = _required_parts(missing, 3)
+    parts, halts = _required_parts(missing, 3, process_text)
     full = (
         f"「{label}」 적용은 했지만 대당 Capa 계산이 멈춥니다 — 0 이하이던 칸을 고쳐 다시 "
         "계산에 드는 경로가 쓰는 기준정보 행이 없습니다. "

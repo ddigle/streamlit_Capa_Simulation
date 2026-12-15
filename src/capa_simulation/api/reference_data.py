@@ -1141,15 +1141,25 @@ def revival_note(ctx: Context, table: str, rows: pd.DataFrame) -> dict[str, Any]
     `replace_months` 앞에서 부른다. 측정률 밖의 표 · 결손이 없으면 None.
 
     활성 시나리오의 표 자체가 깨져(월 형식 · Area_Name) 판정이 서지 않으면 알리지 않는다 — 그
-    꼴은 계산이 먼저 제 글로 멈춰 알리고, 이 알림 때문에 측정률 적용이 막히면 안 된다."""
+    꼴은 계산이 먼저 제 글로 멈춰 알리고, 이 알림 때문에 측정률 적용이 막히면 안 된다.
+
+    고칠 칸의 공정은 편집표와 같은 표시명으로 적는다(`_error_places` 와 같음). 표시명은 사람 글이라
+    마크다운 구두점을 막아 전문 평문(`alerts.plain_text`)에 적은 글자 그대로 남긴다."""
     from capa_simulation.api.react_words import react_words
+    from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.services.reference_consistency import revived_ratio_notice
 
     rule = rules()[table]
     if rule.kind != "ratio":
         return None
     try:
-        found = revived_ratio_notice(table, edit_slice(ctx, table), rows, ctx.edit.active["tables"])
+        found = revived_ratio_notice(
+            table,
+            edit_slice(ctx, table),
+            rows,
+            ctx.edit.active["tables"],
+            process_text=lambda value: literal_markdown(ctx.labels.label(value)),
+        )
     except (KeyError, ValueError):
         return None
     if found is None:
