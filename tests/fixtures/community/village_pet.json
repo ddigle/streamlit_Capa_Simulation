@@ -1,0 +1,135 @@
+{
+  "about": "반려동물 규칙(frontend/village/rules/pet.js) 벡터. 이웃에게 보내는 글 pt 는 열한 글자 + ':' + 이름이고 글자는 B64 번호다 — 첫 글자 = 종류(0 개 · 1 고양이) + 2 × 새끼, 이어 생김새 일곱(털 · 무늬 · 무늬 색 · 귀 · 꼬리 · 눈 · 얼굴) · 입은 것 셋(모자 · 목 · 옷). 저장 pet = { k, out, hi, a: [개, 고양이] }, 하나 = { n 이름, f 생김새 일곱 글자, w 입은 것 세 글자, b 데려온 날, g 다 자람, m 마지막 밥 준 날 } 이고 날은 실제 날 정수(20000 = 2024-10-04 금요일)다. table 의 차례가 곧 번호라 끝에만 덧붙인다. fix 는 저장 하나를 다시 맞춘 것 — 모르는 칸 · 모르는 종류 · 모르는 번호 · 뒤 글자가 그대로 남고, 틀린 것만 그 자리에서 되돌린다.",
+  "limits": {"PET_NAME_MAX": 8, "PET_GROW": 5, "LEASH": 18, "STILL": 0.35, "TURN": 2, "VMAX": 150, "SNAP": 96},
+  "baby_wear": [1, 1, 0],
+  "table": {
+    "kinds": ["개", "고양이"],
+    "look": {
+      "fur": ["크림", "황토", "갈색", "밤색", "회색", "까망", "하양", "주황"],
+      "pat": ["민무늬", "양말", "등 안장", "얼룩", "줄무늬", "밝은 배", "귀 · 발 · 꼬리", "얼굴 반쪽"],
+      "patc": ["크림", "황토", "갈색", "밤색", "회색", "까망", "하양", "주황"],
+      "ear": ["선 귀", "처진 귀", "접힌 귀", "큰 귀"],
+      "tail": ["말린 꼬리", "긴 꼬리", "짧은 꼬리", "복슬 꼬리"],
+      "eye": ["까만 눈", "노란 눈", "초록 눈", "파란 눈", "밤색 눈", "웃는 눈"],
+      "face": ["보통 얼굴", "도톰한 볼", "발그레한 볼", "다른 색 주둥이"]
+    },
+    "wear": [
+      ["pet_h_ribbon", 0], ["pet_h_straw", 0], ["pet_h_wool", 0], ["pet_h_crown", 0],
+      ["pet_n_bell", 1], ["pet_n_bandana", 1], ["pet_n_bow", 1], ["pet_n_scarf", 1],
+      ["pet_c_stripe", 2], ["pet_c_knit", 2], ["pet_c_rain", 2], ["pet_c_cape", 2]
+    ]
+  },
+  "name": [
+    {"why": "한 글자도 됨(사람 아이디는 두 글자부터)", "raw": "콩", "want": "콩"},
+    {"why": "여덟 글자", "raw": "콩이보리감자두부", "want": "콩이보리감자두부"},
+    {"why": "아홉 글자", "raw": "콩이보리감자두부구", "want": ""},
+    {"why": "영문 · 숫자 · _ · -", "raw": "Bo_ri-1", "want": "Bo_ri-1"},
+    {"why": "앞뒤 빈칸은 걷음", "raw": "  콩이 ", "want": "콩이"},
+    {"why": "풀어 쓴 한글은 모음", "raw": "\u110f\u1169\u11bc\u110b\u1175", "want": "콩이"},
+    {"why": "가운데 빈칸", "raw": "콩 이", "want": ""},
+    {"why": "낱자", "raw": "ㅋㅋ", "want": ""},
+    {"why": "이모지", "raw": "콩이🐶", "want": ""},
+    {"why": "꺾쇠", "raw": "<b>콩", "want": ""},
+    {"why": "사칭 낱말을 품음", "raw": "관리자콩", "want": ""},
+    {"why": "사칭 낱말은 대소문자를 안 가림", "raw": "AdMin1", "want": ""},
+    {"why": "빈 글", "raw": "", "want": ""},
+    {"why": "글이 아님", "raw": 12, "want": ""},
+    {"why": "없음", "raw": null, "want": ""}
+  ],
+  "encode": [
+    {"why": "다 자란 개 — 첫 글자 A", "pet": {"k": 0, "out": 1, "a": [{"n": "콩이", "f": "BCDBCFD", "w": "ABC", "b": 20000, "g": 1, "m": 0}, null]}, "want": "ABCDBCFDABC:콩이"},
+    {"why": "다 자란 고양이 — B", "pet": {"k": 1, "out": 1, "a": [null, {"n": "보리", "f": "HHHDDFD", "w": "EEE", "b": 20000, "g": 1, "m": 0}]}, "want": "BHHHDDFDEEE:보리"},
+    {"why": "새끼 개 — C. 고른 옷도 그대로 실음", "pet": {"k": 0, "out": 1, "a": [{"n": "콩이", "f": "AAAAAAA", "w": "BAD", "b": 20000, "g": 0, "m": 0}, null]}, "want": "CAAAAAAABAD:콩이"},
+    {"why": "새끼 고양이 — D", "pet": {"k": 1, "out": 1, "a": [null, {"n": "보리", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 0, "m": 20001}]}, "want": "DAAAAAAAAAA:보리"},
+    {"why": "데려온 날을 모르면 다 자란 것", "pet": {"k": 0, "out": 1, "a": [{"n": "콩이", "f": "AAAAAAA", "w": "AAA", "b": 0, "g": 0, "m": 0}, null]}, "want": "AAAAAAAAAAA:콩이"},
+    {"why": "숨기면 빈 글", "pet": {"k": 0, "out": 0, "a": [{"n": "콩이", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}, null]}, "want": ""},
+    {"why": "안 데려옴", "pet": {"k": -1, "out": 1, "a": [null, null]}, "want": ""},
+    {"why": "모르는 종류(뒤 판)는 안 보냄", "pet": {"k": 2, "out": 1, "a": [null, null, {"n": "솜"}]}, "want": ""},
+    {"why": "모르는 번호(뒤 판의 털 · 모자)는 그 칸만 A, 뒤 글자는 안 보냄", "pet": {"k": 0, "out": 1, "a": [{"n": "콩이", "f": "zCAAAAAxy", "w": "zBAz", "b": 20000, "g": 1, "m": 0}, null]}, "want": "AACAAAAAABA:콩이"},
+    {"why": "이름이 여덟 글자", "pet": {"k": 0, "out": 1, "a": [{"n": "콩이보리감자두부", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}, null]}, "want": "AAAAAAAAAAA:콩이보리감자두부"}
+  ],
+  "decode": [
+    {"why": "다 자란 개", "raw": "ABCDBCFDABC:콩이", "want": {"kind": 0, "baby": 0, "f": "BCDBCFD", "w": "ABC", "name": "콩이"}},
+    {"why": "다 자란 고양이", "raw": "BHHHDDFDEEE:보리", "want": {"kind": 1, "baby": 0, "f": "HHHDDFD", "w": "EEE", "name": "보리"}},
+    {"why": "새끼 개", "raw": "CAAAAAAABAD:콩이", "want": {"kind": 0, "baby": 1, "f": "AAAAAAA", "w": "BAD", "name": "콩이"}},
+    {"why": "새끼 고양이", "raw": "DAAAAAAAAAA:보리", "want": {"kind": 1, "baby": 1, "f": "AAAAAAA", "w": "AAA", "name": "보리"}},
+    {"why": "첫 글자가 표 밖(4)이면 없음", "raw": "EAAAAAAAAAA:콩이", "want": null},
+    {"why": "첫 글자가 B64 밖이면 없음", "raw": "!AAAAAAAAAA:콩이", "want": null},
+    {"why": "가운데 글자 셋이 틀림 — 저마다 그 칸만 A", "raw": "AB!DzCFDFBC:콩이", "want": {"kind": 0, "baby": 0, "f": "BADACFD", "w": "ABC", "name": "콩이"}},
+    {"why": "자리마다 표 밖 첫 번호", "raw": "AIIIEEGEFFF:콩이", "want": {"kind": 0, "baby": 0, "f": "AAAAAAA", "w": "AAA", "name": "콩이"}},
+    {"why": "자리를 늘린 뒤 판 — 앞 열한 글자만", "raw": "ABCDBCFDABCxyz:콩이", "want": {"kind": 0, "baby": 0, "f": "BCDBCFD", "w": "ABC", "name": "콩이"}},
+    {"why": "모자란 글자는 0 — 이름 글자를 끌어오지 않음", "raw": "ABC:BBBBBBBB", "want": {"kind": 0, "baby": 0, "f": "BCAAAAA", "w": "AAA", "name": "BBBBBBBB"}},
+    {"why": "규칙 밖 이름은 빈 이름", "raw": "AAAAAAAAAAA:콩 이", "want": {"kind": 0, "baby": 0, "f": "AAAAAAA", "w": "AAA", "name": ""}},
+    {"why": "사칭 이름은 빈 이름", "raw": "BAAAAAAAAAA:운영자", "want": {"kind": 1, "baby": 0, "f": "AAAAAAA", "w": "AAA", "name": ""}},
+    {"why": "아홉 글자 이름은 빈 이름", "raw": "AAAAAAAAAAA:123456789", "want": {"kind": 0, "baby": 0, "f": "AAAAAAA", "w": "AAA", "name": ""}},
+    {"why": "이름에 ':' 이 또 있음", "raw": "AAAAAAAAAAA:콩:이", "want": {"kind": 0, "baby": 0, "f": "AAAAAAA", "w": "AAA", "name": ""}},
+    {"why": "이름이 빔", "raw": "AAAAAAAAAAA:", "want": {"kind": 0, "baby": 0, "f": "AAAAAAA", "w": "AAA", "name": ""}},
+    {"why": "':' 이 없으면 없음", "raw": "AAAAAAAAAAA", "want": null},
+    {"why": "':' 앞이 빔", "raw": ":콩이", "want": null},
+    {"why": "33자면 없음", "raw": "AAAAAAAAAAABBBBBBBBBBBBBBBBBBBBB:", "want": null},
+    {"why": "32자는 받음", "raw": "AAAAAAAAAAABBBBBBBBBBBBBBBBBBBB:", "want": {"kind": 0, "baby": 0, "f": "AAAAAAA", "w": "AAA", "name": ""}},
+    {"why": "빈 글", "raw": "", "want": null},
+    {"why": "없음", "raw": null, "want": null},
+    {"why": "글이 아님", "raw": {"kind": 0}, "want": null}
+  ],
+  "look": [
+    {"why": "다 자람 — 셋 다 보임", "p": {"kind": 1, "baby": 0, "f": "BCDBCFD", "w": "BCD"}, "want": {"kind": 1, "baby": 0, "fur": 1, "pat": 2, "patc": 3, "ear": 1, "tail": 2, "eye": 5, "face": 3, "hat": 1, "neck": 2, "cloth": 3}},
+    {"why": "새끼 — 옷만 안 보임", "p": {"kind": 1, "baby": 1, "f": "BCDBCFD", "w": "BCD"}, "want": {"kind": 1, "baby": 1, "fur": 1, "pat": 2, "patc": 3, "ear": 1, "tail": 2, "eye": 5, "face": 3, "hat": 1, "neck": 2, "cloth": 0}},
+    {"why": "저장의 하나를 그대로 넘겨도 됨 — 모르는 번호는 0", "p": {"kind": 0, "baby": false, "n": "콩이", "f": "zBAAAAAxy", "w": "zAB9", "b": 20000, "g": 1, "m": 0}, "want": {"kind": 0, "baby": 0, "fur": 0, "pat": 1, "patc": 0, "ear": 0, "tail": 0, "eye": 0, "face": 0, "hat": 0, "neck": 0, "cloth": 1}}
+  ],
+  "fix": [
+    {"why": "성한 판은 그대로", "own": ["pet_h_ribbon", "pet_c_cape"], "raw": {"k": 0, "out": 1, "hi": 1, "a": [{"n": "콩이", "f": "BCDBCFD", "w": "BAE", "b": 20000, "g": 0, "m": 20001}, null]}, "want": {"k": 0, "out": 1, "hi": 1, "a": [{"n": "콩이", "f": "BCDBCFD", "w": "BAE", "b": 20000, "g": 0, "m": 20001}, null]}},
+    {"why": "뒤 판이 쓴 것 — 모르는 칸(밖 · 하나 안) · f 와 w 의 뒤 글자 · 셋째 종류가 남음", "own": [], "raw": {"k": 1, "out": 0, "hi": 1, "nest": [1, {"x": 2}], "a": [{"n": "콩이", "f": "BCDBCFDxy!", "w": "AAAz9", "b": 20000, "g": 1, "m": 0, "toy": {"n": 2}}, {"n": "보리", "f": "AAAAAAA", "w": "AAA", "b": 20004, "g": 0, "m": 20004}, {"n": "솜", "wing": 1}]}, "want": {"k": 1, "out": 0, "hi": 1, "nest": [1, {"x": 2}], "a": [{"n": "콩이", "f": "BCDBCFDxy!", "w": "AAAz9", "b": 20000, "g": 1, "m": 0, "toy": {"n": 2}}, {"n": "보리", "f": "AAAAAAA", "w": "AAA", "b": 20004, "g": 0, "m": 20004}, {"n": "솜", "wing": 1}]}},
+    {"why": "뒤 판에서 고른 모르는 종류는 고른 채로 남음", "own": [], "raw": {"k": 2, "out": 1, "hi": 0, "a": [null, null, {"n": "솜"}]}, "want": {"k": 2, "out": 1, "hi": 0, "a": [null, null, {"n": "솜"}]}},
+    {"why": "안 가진 옷은 그 자리만 벗고, 모르는 번호는 남음", "own": ["pet_n_bell"], "raw": {"k": 0, "out": 1, "hi": 0, "a": [{"n": "콩이", "f": "zAAAAAA", "w": "BBz", "b": 20000, "g": 1, "m": 0}, {"n": "보리", "f": "AAAAAAA", "w": "FCE", "b": 20000, "g": 1, "m": 0}]}, "want": {"k": 0, "out": 1, "hi": 0, "a": [{"n": "콩이", "f": "zAAAAAA", "w": "ABz", "b": 20000, "g": 1, "m": 0}, {"n": "보리", "f": "AAAAAAA", "w": "FAA", "b": 20000, "g": 1, "m": 0}]}},
+    {"why": "앞날은 고치지 않음(데려온 날 · 밥 준 날)", "own": [], "raw": {"k": 0, "out": 1, "hi": 1, "a": [{"n": "콩이", "f": "AAAAAAA", "w": "AAA", "b": 90000, "g": 0, "m": 90001}, null]}, "want": {"k": 0, "out": 1, "hi": 1, "a": [{"n": "콩이", "f": "AAAAAAA", "w": "AAA", "b": 90000, "g": 0, "m": 90001}, null]}},
+    {"why": "깨진 글자 · 짧은 글 · 규칙 밖 이름 · 틀린 수 — 그 칸만 되돌림", "own": "pet_h_ribbon", "raw": {"k": 1, "out": "x", "hi": "y", "a": [{"n": "운영자", "f": "B!", "w": 7, "b": -3, "g": true, "m": 1.5}, {"n": 9, "f": null, "w": "B", "b": "20000", "g": 1, "m": null}]}, "want": {"k": 1, "out": 1, "hi": 1, "a": [{"n": "멍이", "f": "BAAAAAA", "w": "AAA", "b": 0, "g": 0, "m": 0}, {"n": "야옹이", "f": "AAAAAAA", "w": "AAA", "b": 0, "g": 1, "m": 0}]}},
+    {"why": "고른 종류가 비었으면 안 데려온 것", "own": [], "raw": {"k": 1, "out": 1, "hi": 1, "a": [{"n": "콩이", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}, "보리"]}, "want": {"k": -1, "out": 1, "hi": 1, "a": [{"n": "콩이", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}, null]}},
+    {"why": "목록이 없음", "own": [], "raw": {"k": 0}, "want": {"k": -1, "out": 1, "hi": 0, "a": [null, null]}},
+    {"why": "물건 뿌리 이름은 옮기지 않음", "own": [], "raw": {"k": 0, "out": 1, "hi": 0, "__proto__": {"bad": 1}, "a": [{"n": "콩이", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0, "__proto__": {"bad": 1}}, null]}, "want": {"k": 0, "out": 1, "hi": 0, "a": [{"n": "콩이", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}, null]}},
+    {"why": "물건이 아님(없음)", "own": [], "raw": null, "want": {"k": -1, "out": 1, "hi": 0, "a": [null, null]}},
+    {"why": "물건이 아님(목록)", "own": [], "raw": [1], "want": {"k": -1, "out": 1, "hi": 0, "a": [null, null]}},
+    {"why": "물건이 아님(글)", "own": [], "raw": "pet", "want": {"k": -1, "out": 1, "hi": 0, "a": [null, null]}}
+  ],
+  "grow": [
+    {"why": "데려온 날", "b": 20000, "g": 0, "today": 20000, "baby": true, "due": false, "days": 1},
+    {"why": "네 밤 — 아직 새끼", "b": 20000, "g": 0, "today": 20004, "baby": true, "due": false, "days": 5},
+    {"why": "다섯 밤 — 때가 됨, 걸쇠가 설 때까지 새끼 모습", "b": 20000, "g": 0, "today": 20005, "baby": true, "due": true, "days": 6},
+    {"why": "한 달 만에 들름", "b": 20000, "g": 0, "today": 20031, "baby": true, "due": true, "days": 32},
+    {"why": "걸쇠가 서면 다 자람", "b": 20000, "g": 1, "today": 20005, "baby": false, "due": false, "days": 6},
+    {"why": "걸쇠가 선 뒤 시계가 뒤로 감 — 그대로 다 자람", "b": 20000, "g": 1, "today": 19990, "baby": false, "due": false, "days": 1},
+    {"why": "데려온 날이 앞날", "b": 20010, "g": 0, "today": 20005, "baby": true, "due": false, "days": 1},
+    {"why": "데려온 날을 모름 — 다 자란 것, 며칠째 줄은 숨김", "b": 0, "g": 0, "today": 20005, "baby": false, "due": false, "days": 0},
+    {"why": "오늘을 모름", "b": 20000, "g": 0, "today": null, "baby": true, "due": false, "days": 1}
+  ],
+  "feed": [
+    {"why": "준 적 없음", "m": 0, "today": 20000, "fed": false, "gave": true, "after": 20000},
+    {"why": "어제 줌", "m": 19999, "today": 20000, "fed": false, "gave": true, "after": 20000},
+    {"why": "오늘 줌 — 두 번은 안 됨", "m": 20000, "today": 20000, "fed": true, "gave": false, "after": 20000},
+    {"why": "앞날에 준 밥은 오늘이 아님(시계를 되돌림)", "m": 20003, "today": 20000, "fed": false, "gave": true, "after": 20000},
+    {"why": "오늘을 모르면 주지 않음", "m": 0, "today": 0, "fed": false, "gave": false, "after": 0}
+  ],
+  "week": [[20000, "금요일"], [20001, "토요일"], [20002, "일요일"], [20003, "월요일"], [20437, "월요일"], [0, "목요일"], [-5, "토요일"]],
+  "pa": [
+    {"why": "내 동물 쓰다듬기", "send": {"i": 7}, "want": {"i": 7}},
+    {"why": "남의 동물 쓰다듬기", "send": {"i": 8, "o": "abc-1"}, "want": {"i": 8, "o": "abc-1"}},
+    {"why": "밥", "send": {"i": 9, "k": 1}, "want": {"i": 9, "k": 1}},
+    {"why": "밥에 주인 열쇠가 붙으면 열쇠를 떼고 보냄", "send": {"i": 9, "k": 1, "o": "abc-1"}, "want": {"i": 9, "k": 1}},
+    {"why": "빈 열쇠는 싣지 않음", "send": {"i": 9, "o": ""}, "want": {"i": 9}}
+  ],
+  "pa_bad": [
+    {"why": "남의 주인 열쇠가 붙은 밥", "raw": {"i": 1, "k": 1, "o": "abc-1"}},
+    {"why": "모르는 동작", "raw": {"i": 1, "k": 2}},
+    {"why": "동작 0", "raw": {"i": 1, "k": 0}},
+    {"why": "모르는 칸(뒤 판의 동작)", "raw": {"i": 1, "s": 3}},
+    {"why": "번호가 없음", "raw": {"o": "abc-1"}},
+    {"why": "번호가 정수가 아님", "raw": {"i": 1.5}},
+    {"why": "번호가 글", "raw": {"i": "1"}},
+    {"why": "열쇠가 글이 아님", "raw": {"i": 1, "o": 3}},
+    {"why": "열쇠가 빔", "raw": {"i": 1, "o": ""}},
+    {"why": "열쇠가 65자", "raw": {"i": 1, "o": "01234567890123456789012345678901234567890123456789012345678901234"}},
+    {"why": "없음", "raw": null},
+    {"why": "목록", "raw": [1]},
+    {"why": "수", "raw": 1}
+  ]
+}
