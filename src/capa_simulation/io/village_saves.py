@@ -106,8 +106,14 @@ def valid_rev(value: object) -> TypeGuard[int]:
 
 
 def valid_ticket(value: object) -> TypeGuard[str]:
-    """차례표 꼴인가 — 빈 글이 아니고 길지 않은 글."""
-    return isinstance(value, str) and 0 < len(value) <= TICKET_CHARS
+    """차례표 꼴인가 — 빈 글이 아니고 길지 않으며 파일에 적을 수 있는 글(짝 없는 반쪽 글자 없음)."""
+    if not isinstance(value, str) or not 0 < len(value) <= TICKET_CHARS:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def pack(value: object) -> bytes:

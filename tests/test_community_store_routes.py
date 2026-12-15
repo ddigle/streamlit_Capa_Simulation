@@ -344,6 +344,9 @@ def test_bodies_out_of_shape_are_400_and_too_big_is_413(server: Server) -> None:
     for value in (b"NaN", b"Infinity", b"1e999", b'"\\ud800"', b'"\xff"'):
         answer = server.post(C.SAVE_PATH, KIM, head + value + b"}}")
         assert refusal(answer) == (400, C.BAD_REQUEST), value
+    for made in (b"", b"\\ud800"):
+        body = b'{"turn":"%s","rev":1,"made":"%s","save":{"v":2}}' % (turn.encode(), made)
+        assert refusal(server.post(C.SAVE_PATH, KIM, body)) == (400, C.BAD_REQUEST), made
     big = head + b'"' + b"a" * (S.MAX_SAVE_BODY - len(head) - 4) + b'"}}'
     assert len(big) == S.MAX_SAVE_BODY
     assert server.post(C.SAVE_PATH, KIM, big).status == 200
