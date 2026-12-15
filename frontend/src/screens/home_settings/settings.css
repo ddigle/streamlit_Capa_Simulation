@@ -381,7 +381,13 @@
   border-radius: var(--st-base-radius);
   background: var(--st-secondary-background-color);
   color: var(--capa-text);
+  font-family: inherit;
   font-size: var(--st-font-sizes-sm);
+}
+/* 자리표 글 — 공용 입력 칸(.st-input)과 같은 색. */
+.hs-input::placeholder {
+  color: var(--capa-text-muted);
+  opacity: 1;
 }
 .hs-input:focus,
 .hs-select:focus {
