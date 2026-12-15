@@ -472,15 +472,18 @@ def test_a_unit_renamed_after_the_baseline_is_flagged_as_a_possible_rename(
     assert rows.at[f"{old_name}-NEW", "상태"] == PROGRESS_NEW
     # 자리에는 표지(이름 바꿈 의심 공정 수)만, 이름 · 까닭은 그 줄의 풍선이다(설계 규칙 UI-TXT-01).
     (flagged,) = [item for item in app.caption if "이름 바꿈 의심 공정 1개" in str(item.value)]
-    assert "이름을 바꿨다면" in flagged.proto.help and process in flagged.proto.help
-    assert not any("이름을 바꿨다면" in str(item.value) for item in app.caption)
+    assert "이름을 바꿨거나" in flagged.proto.help and process in flagged.proto.help
+    assert not any("이름을 바꿨거나" in str(item.value) for item in app.caption)
+    # 앱 안에서 바꿔도 잇지 못하는 묶음이 있다 — 까닭을 엑셀 · CSV 하나로 좁히지 않는다.
+    assert "모듈 묶음이 갈라지거나" in flagged.proto.help
+    assert "한 줄로 잇습니다" not in flagged.proto.help
     # 「진척 보고」 진척 비교 · 이행 지연 머리 「기준선과 견줌」 — 화면 표지와 풍선 글을 한
     # 칸에(아이콘 · 마크다운 줄바꿈 없이).
     data = app.session_state["captured_downloads"][REPORT_XLSX_KEY]["data"]
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         strings = archive.read("xl/sharedStrings.xml").decode("utf-8")
     (line,) = re.findall(r"<t[^>]*>(이름 바꿈 의심 공정 1개[^<]*)</t>", strings)
-    assert "기준선과 견줌" in strings and process in line and "이름을 바꿨다면" in line
+    assert "기준선과 견줌" in strings and process in line and "이름을 바꿨거나" in line
     assert ":material/" not in strings
     clear_equipment_repository()
 

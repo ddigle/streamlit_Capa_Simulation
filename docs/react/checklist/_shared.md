@@ -2,7 +2,7 @@
 
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
-- 항목 356 · 화면에서 찾을 것이 있는 항목 211 · 손으로 볼 항목 80 · 찾을 것 750(화면 글 · 요소 523)
+- 항목 356 · 화면에서 찾을 것이 있는 항목 211 · 손으로 볼 항목 80 · 찾을 것 752(화면 글 · 요소 525)
 - 기계용: [`_shared.json`](_shared.json)
 
 ## 가르지 못함 · tests/test_alerts.py
@@ -801,10 +801,12 @@ st.stop()
 - [ ] 기준선을 저장한 뒤 당긴 호기 하나의 설비명을 **통째 저장**(엑셀 · CSV 처럼 이름 지도 없이) 으로 바꿨다. 지운 호기와 새 호기로 들어가 호기 키가 새것이라 이을 근거가 없다 — 옛 이름 줄은 「해소」, 새 이름 줄은 「신규 필요」로 갈리고, 진척 비교가 그 가능성을 한 줄로 알려야 한다. — `tests/test_shortening_progress_tab.py::test_a_unit_renamed_after_the_baseline_is_flagged_as_a_possible_rename` · 규칙 UI-TXT-01
   - 같음 「해소」 — selectbox
   - 같음 「신규 필요」 — selectbox
-  - 보임 「이름을 바꿨다면」 — help · caption · selectbox · value
-  - 안 보임 「이름을 바꿨다면」 — value · caption · selectbox
+  - 보임 「이름을 바꿨거나」 — help · caption · selectbox · value
+  - 안 보임 「이름을 바꿨거나」 — value · caption · selectbox
+  - 보임 「모듈 묶음이 갈라지거나」 — help · caption · selectbox · value
+  - 안 보임 「한 줄로 잇습니다」 — help · caption · selectbox · value
   - 보임 「기준선과 견줌」
-  - 보임 「이름을 바꿨다면」
+  - 보임 「이름을 바꿨거나」
   - 안 보임 「:material/」
 - [ ] 기준선을 저장한 뒤 화면의 이름 바꾸기(이름 지도를 실은 저장 — 호기 키가 그대로)로 바꾼 호기는 지금 이름 한 줄이고 CSV 끝 칸과 「진척 보고」 가 그때 이름을 싣는다. 줄 수와 일수는 바꾸기 전과 같고 이름 바꿈 의심 표지가 서지 않는다. — `tests/test_shortening_progress_tab.py::test_a_unit_renamed_in_the_app_after_the_baseline_stays_one_row`
   - 안 보임 「이름 바꿈 의심」 — value · caption · selectbox

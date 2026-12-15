@@ -9,15 +9,23 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
 from test_equipment_layout_overlay_repository import _grouped
 from test_equipment_scenario_repository import _migrated, _request, _seeded, _session
+from test_shortening_progress import LG, _frame, _real
 
 from capa_simulation.persistence import equipment_cache
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
 from capa_simulation.services.equipment_scenario import UnitLedger, legacy_unit_key
+from capa_simulation.services.shortening_progress import (
+    PROGRESS_NEW,
+    PROGRESS_RESOLVED,
+    compare_progress,
+    rename_suspects,
+)
 from capa_simulation.services.unit_lineage import NO_LINEAGE, UnitLineage, unit_lineage
 
 
@@ -199,3 +207,41 @@ def test_a_renamed_module_group_is_linked_from_the_two_revisions(tmp_path: Path)
     assert result.common is not None
     lineage = unit_lineage(first, repository.load_unit_ledger(result.common.revision_id))
     assert dict(lineage.links) == {"APW1": "APW9", "EQ-X": "EQ-X"}
+
+
+def test_a_group_renamed_in_the_app_while_losing_a_module_stays_a_suspected_rename(
+    tmp_path: Path,
+) -> None:
+    """앱 안에서 묶음 이름을 바꾸며 모듈 하나를 지운 저장 — 이름 지도가 있어도 통째로 옮겨 간 것이
+    아니라 잇지 않는다. 옛 묶음 「해소」 · 새 묶음 「신규 필요」 두 줄이고 의심 공정으로 남는다(그
+    풍선이 이 경우도 말한다 — `scope_note`)."""
+    repository = _seeded(tmp_path, _grouped())
+    session = _session(repository)
+    first = repository.load_unit_ledger(session.revision.revision_id)
+    kept = session.equipment.loc[session.equipment["설비명"].ne("EQ-02")].copy()
+    kept.loc[kept["Main 설비"].eq("APW1").fillna(False), "Main 설비"] = "APW9"
+    result = repository.save_equipment(
+        _request(
+            session,
+            equipment=kept,
+            downtime=session.downtime.loc[session.downtime["설비명"].isin(kept["설비명"])],
+            group_renames={"APW9": "APW1"},
+        )
+    )
+    assert result.common is not None
+    lineage = unit_lineage(first, repository.load_unit_ledger(result.common.revision_id))
+    assert dict(lineage.links) == {"EQ-X": "EQ-X"}
+
+    need, secure = date(2027, 3, 1), date(2027, 3, 18)
+    rows = compare_progress(
+        _frame([_real(LG, "APW1", need, secure)]),
+        _frame([_real(LG, "APW9", need, secure)]),
+        current_processes=[LG],
+        today=date(2027, 1, 1),
+        lineage=lineage,
+    )
+    assert {row["호기"]: row["상태"] for row in rows.to_dict("records")} == {
+        "APW1": PROGRESS_RESOLVED,
+        "APW9": PROGRESS_NEW,
+    }
+    assert rename_suspects(rows) == (LG,)

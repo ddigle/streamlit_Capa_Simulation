@@ -12,8 +12,8 @@
   "with_checks": 2594,
   "with_screen_checks": 2279,
   "manual": 642,
-  "checks": 7967,
-  "screen_checks": 6290,
+  "checks": 7969,
+  "screen_checks": 6292,
   "with_rule_id": 351,
   "rules": 87,
   "rules_without_item": 38
@@ -433,8 +433,8 @@
    "with_checks": 276,
    "with_screen_checks": 211,
    "manual": 80,
-   "checks": 750,
-   "screen_checks": 523
+   "checks": 752,
+   "screen_checks": 525
   }
  ],
  "rules": [
