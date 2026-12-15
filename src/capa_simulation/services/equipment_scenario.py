@@ -203,7 +203,7 @@ class MergedEquipment:
     - `downtime` — 비가동 여섯 칸. 설비명은 키로 **지금 공통 이름**을 붙인다.
     - `unit_key_pairs` — (설비명, 키), 공통 행 차례.
     - `unscheduled_units` — 이 시나리오에 일정 행이 없는 설비명(F4 「일정 없음」).
-    - `orphan_rows` — 공통에 없는 키를 가리켜 버린 일정·비가동 행 수.
+    - `orphan_rows` · `orphan_keys` — 공통에 없는 키를 가리켜 버린 일정·비가동 행 수와 그 키.
     """
 
     equipment: pd.DataFrame
@@ -211,6 +211,7 @@ class MergedEquipment:
     unit_key_pairs: tuple[tuple[str, str], ...]
     unscheduled_units: frozenset[str]
     orphan_rows: int
+    orphan_keys: frozenset[str]
 
 
 def merge_equipment(
@@ -220,7 +221,8 @@ def merge_equipment(
 
     공통 행 차례대로 왼쪽 결합한다(키는 양쪽에서 유일해야 한다 — `validate="one_to_one"`). 일정 행이
     없는 호기는 일정 칸이 비고 `unscheduled_units` 에 든다. 공통에 없는 키의 일정·비가동 행은 버리고
-    `orphan_rows` 에 센다. 값 검증은 하지 않는다 — 호출부가 `prepare_equipment_master` 로 한다.
+    행 수를 `orphan_rows` 에, 키를 `orphan_keys` 에 남긴다. 값 검증은 하지 않는다 — 호출부가
+    `prepare_equipment_master` 로 한다.
     """
     left = common.reset_index(drop=True)
     keys = left[UNIT_KEY_COLUMN].astype("string")
@@ -231,7 +233,7 @@ def merge_equipment(
 
     right = normalize_schedule_frame(schedule)
     attached = right[UNIT_KEY_COLUMN].isin(known).to_numpy()
-    orphan_schedule = int((~attached).sum())
+    orphans = right.loc[~attached, UNIT_KEY_COLUMN].tolist()
     right = right.loc[attached]
 
     joined = (
@@ -247,7 +249,7 @@ def merge_equipment(
 
     events = normalize_schedule_downtime(downtime)
     owned = events[UNIT_KEY_COLUMN].isin(known).to_numpy()
-    orphan_downtime = int((~owned).sum())
+    orphans += events.loc[~owned, UNIT_KEY_COLUMN].tolist()
     events = events.loc[owned]
     name_by_key = dict(zip(keys.tolist(), names.tolist(), strict=True))
     merged_downtime = events.loc[:, list(DOWNTIME_VALUE_COLUMNS)].copy()
@@ -267,7 +269,8 @@ def merge_equipment(
             (str(name), str(key)) for name, key in zip(names.tolist(), keys.tolist(), strict=True)
         ),
         unscheduled_units=unscheduled,
-        orphan_rows=orphan_schedule + orphan_downtime,
+        orphan_rows=len(orphans),
+        orphan_keys=frozenset(str(key) for key in orphans),
     )
 
 

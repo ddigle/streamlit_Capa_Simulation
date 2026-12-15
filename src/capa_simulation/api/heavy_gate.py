@@ -14,7 +14,8 @@
 - **무거운 창구만** 막는다(`is_heavy`): GET · HEAD 의 `/views/…` · `/figures/…` · 입장 요약
   (`/intro/summary`) · 표 CSV(`/tables/csv` — 화면 값 창구를 다시 부른다) · 시나리오 관리 월 머지 ·
   부대공정 얹기 미리보기(`/scenario-mgmt/merge/preview` · `…/extra/preview` — 리비전 둘을 맞대 짓는
-  계산 · 등록 점검을 품어 몇 초, 보드 7). 진행 단계 읽기
+  계산 · 등록 점검을 품어 몇 초, 보드 7) · 설비 시나리오 견주기와 그 엑셀
+  (`/equipment-scenarios/compare` · `….xlsx` — 가용 셈을 두 번 돈다). 진행 단계 읽기
   (`/views/home/progress` — 계산하는 동안 짧게 거듭 묻는다) · 칩 누름 확인 · 자리 상자는 가볍다.
   쓰기(POST · PUT · PATCH · DELETE)와 그 밖 창구는 그대로 지난다.
 - **동시 상한 + 기다림 줄**: 무거운 요청은 자리(`limit` — 기본 2)를 얻어야 안쪽 앱에 든다. 자리를
@@ -85,6 +86,8 @@ HEAVY_PATHS: Final = frozenset(
         "/tables/csv",
         "/scenario-mgmt/merge/preview",
         "/scenario-mgmt/extra/preview",
+        "/equipment-scenarios/compare",
+        "/equipment-scenarios/compare.xlsx",
     }
 )
 LIGHT_PATHS: Final = frozenset({"/views/home/progress", "/views/home/chip-check"})
@@ -115,7 +118,7 @@ def route_path(scope: Scope) -> str:
 
 
 def is_heavy(scope: Scope) -> bool:
-    """이 요청이 무거운 계산 창구인가(GET · HEAD 의 화면 값 · 그림 · 입장 요약 · 표 CSV)."""
+    """이 요청이 무거운 계산 창구인가(GET · HEAD 의 화면 값 · 그림과 `HEAVY_PATHS`)."""
     if scope.get("type") != "http" or str(scope.get("method", "")).upper() not in HEAVY_METHODS:
         return False
     path = route_path(scope)

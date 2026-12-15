@@ -25590,6 +25590,7 @@
     "src/capa_simulation/application_bootstrap.py",
     "src/capa_simulation/auto_official_update_runner.py",
     "src/capa_simulation/auto_update_scheduler.py",
+    "src/capa_simulation/components/equipment_compare_workbook.py",
     "src/capa_simulation/components/history_guard.py",
     "src/capa_simulation/components/module_failure_card.py",
     "src/capa_simulation/components/sso_refresh_alert.py",
@@ -26346,6 +26347,12 @@
     {
      "layer": "서비스",
      "module": "services.month_columns",
+     "function": "iso_month_text",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.month_columns",
      "function": "month_label",
      "sites": 11
     },
@@ -26719,6 +26726,12 @@
      "layer": "입출력",
      "module": "io.s3_small",
      "function": "head_meta",
+     "sites": 1
+    },
+    {
+     "layer": "입출력",
+     "module": "io.xlsx_small",
+     "function": "workbook_bytes",
      "sites": 1
     },
     {

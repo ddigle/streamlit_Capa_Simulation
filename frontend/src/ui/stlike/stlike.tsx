@@ -29,6 +29,9 @@ export function StButton(props: {
   danger?: boolean | undefined
   testId?: string | undefined
   name?: string | undefined
+  /** 내려받기 고리 — 주면 <a> 로 그린다(같은 줄 단추와 같은 꼴). */
+  href?: string | undefined
+  download?: string | undefined
   onClick?: (() => void) | undefined
   children: ReactNode
 }) {

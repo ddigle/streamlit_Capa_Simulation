@@ -166,6 +166,8 @@ def _run(coro: Coroutine[Any, Any, T]) -> T:
         ("GET", "/scenario-mgmt/merge/preview", True),
         ("GET", "/scenario-mgmt/extra/preview", True),
         ("HEAD", "/scenario-mgmt/extra/preview", True),
+        ("GET", "/equipment-scenarios/compare", True),
+        ("GET", "/equipment-scenarios/compare.xlsx", True),
         ("POST", "/scenario-mgmt/merge", False),
         ("POST", "/scenario-mgmt/extra", False),
         ("GET", "/scenario-mgmt/shift/preview", False),
@@ -198,6 +200,16 @@ def test_the_two_derive_previews_are_routes_of_the_derive_module() -> None:
     previews = {path for path in heavy_gate.HEAVY_PATHS if path.startswith("/scenario-mgmt/")}
     assert previews == {"/scenario-mgmt/merge/preview", "/scenario-mgmt/extra/preview"}
     assert previews <= gets
+
+
+def test_the_comparison_and_its_file_are_gated_where_they_are_routed() -> None:
+    """설비 시나리오 견주기와 그 엑셀은 가용 셈을 두 번 돈다 — 문 목록이 창구 모듈이 꽂는 경로
+    그대로다(같은 견주기의 표 CSV 는 `/tables/csv` 로 이미 문 안이다)."""
+    from capa_simulation.api import equipment_scenario_compare
+
+    routed = {str(getattr(route, "path", "")) for route in equipment_scenario_compare.routes()}
+    gated = {path for path in heavy_gate.HEAVY_PATHS if path.startswith("/equipment-scenarios/")}
+    assert gated == routed
 
 
 def test_the_two_settings_read_from_the_environment() -> None:
