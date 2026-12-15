@@ -15,9 +15,9 @@
     트랜잭션을 열지 않는다. `load_revision_table` 은 확인·읽기를 한 트랜잭션에서 하고 없으면 `KeyError` 다.
   - `save_revision` 화면 길(자동 갱신·시험은 끔)은 쓰기 잠금 안에서 본 최신(`expected_active_revision_id`)이 지금 최신과
     다르면 `ScenarioRevisionConflict`, 그다음 내용이 같으면 `RevisionUnchanged(revision_no)` 다(5장 8 · I5).
-    견주기는 `_same_revision_content` — 프리셋(`_preset_key`: 포함 공정은 집합, 레거시 확보·경고는 9자리)·가상 제품 이력(행
-    집합)을 먼저, 표 14 는 저장된 `reference_hash` 와 같으면 같고 다르면 그 리비전 표로 지문을 다시
-    짓는다(등록 때 지문은 변환 직후의 형이라 세션 표와 갈린다). 리비전명·메모는 보지 않는다.
+    견주기 `_same_revision_content` 는 잠금 밖(안은 견준 id 가 최신인지만) — 프리셋(`_preset_key`: 포함 공정은 집합,
+    레거시 확보·경고는 9자리)·가상 제품 이력(행 집합) 먼저, 표 14 는 저장된 `reference_hash` 와 같으면 같고 다르면 그
+    리비전 표로 다시 짓는다(등록 지문은 변환 직후 형). 리비전명·메모는 안 본다.
   - `load_source_blank_cs_rows(scenario_id)` 는 등록 때 CS 가 비어 뺀 원천 행(`raw_data.core_data` 78칸 그대로, 원천 행 차례)을
     다시 읽는다 — 원천이 없는 시나리오(복제 · 월 머지 · 연도 Shift)는 None, 시나리오가 없으면 `KeyError`. SQL 공백 패턴
     (`SOURCE_BLANK_TEXT_PATTERN`)은 파이썬 `str.isspace` 집합과 같고, 그 위에 파생과 같은 식(`core_data_derivation.blank_cs_mask`)으로 한 번 더
