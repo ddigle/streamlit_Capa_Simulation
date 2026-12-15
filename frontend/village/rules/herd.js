@@ -159,9 +159,11 @@ function spot(seed, leg, roam) {
   return lo > z1 ? [z0 + ((h >>> 2) % (z1 - z0 + 1)), roam.y + 2] : [lo + ((h >>> 2) % (z1 - lo + 1)), roam.y + row];
 }
 // (x, y) 는 발 점(px — 칸 가운데, 칸 위에서 11), dir 은 0 아래 · 1 위 · 2 왼쪽 · 3 오른쪽, frame 은 걸음 0 ~ 2, pose 는 walk · stand · eat · rest.
-// 앞 묶음의 칸에서 이 묶음의 칸까지 걷고 남은 동안 쉰다. 올라갈 때는 가로 먼저, 내려갈 때는 세로 먼저 걸어 왼쪽 위 집을 지나지 않는다
+// 앞 묶음의 칸에서 이 묶음의 칸까지 걷고 남은 동안 쉰다. 올라갈 때는 가로 먼저, 내려갈 때는 세로 먼저 걸어 왼쪽 위 집을 지나지 않는다.
+// 모르는 종류(뒤 판이 더한 것 — 목록에는 남는다)는 우리가 없어 null
 export function walk(ownerKey, slot, kind, ms, w) {
-  const k = KINDS[kind], roam = pens(w)[k.pen].roam, seed = hash(ownerKey + ':' + slot), { t, night } = awakeClock(ms), T = t + (seed % k.leg);
+  const k = KINDS[kind]; if (!k) return null;
+  const roam = pens(w)[k.pen].roam, seed = hash(ownerKey + ':' + slot), { t, night } = awakeClock(ms), T = t + (seed % k.leg);
   const leg = Math.floor(T / k.leg), sec = (T - leg * k.leg) / 1000, [ax, ay] = spot(seed, leg - 1, roam), [bx, by] = spot(seed, leg, roam);
   const dx = (bx - ax) * 16, dy = (by - ay) * 16, up = dy < 0, len = Math.abs(dx) + Math.abs(dy), go = Math.min(len, sec * k.speed);
   const first = up ? Math.abs(dx) : Math.abs(dy), a = Math.min(go, first), b = go - a, X = up ? a : b, Y = up ? b : a;

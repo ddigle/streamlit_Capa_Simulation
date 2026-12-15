@@ -46,7 +46,10 @@
     {"why": "안 데려옴", "pet": {"k": -1, "out": 1, "a": [null, null]}, "want": ""},
     {"why": "모르는 종류(뒤 판)는 안 보냄", "pet": {"k": 2, "out": 1, "a": [null, null, {"n": "솜"}]}, "want": ""},
     {"why": "모르는 번호(뒤 판의 털 · 모자)는 그 칸만 A, 뒤 글자는 안 보냄", "pet": {"k": 0, "out": 1, "a": [{"n": "콩이", "f": "zCAAAAAxy", "w": "zBAz", "b": 20000, "g": 1, "m": 0}, null]}, "want": "AACAAAAAABA:콩이"},
-    {"why": "이름이 여덟 글자", "pet": {"k": 0, "out": 1, "a": [{"n": "콩이보리감자두부", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}, null]}, "want": "AAAAAAAAAAA:콩이보리감자두부"}
+    {"why": "이름이 여덟 글자", "pet": {"k": 0, "out": 1, "a": [{"n": "콩이보리감자두부", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}, null]}, "want": "AAAAAAAAAAA:콩이보리감자두부"},
+    {"why": "규칙 밖 이름 — 사칭 낱말이면 빈 이름", "pet": {"k": 0, "out": 1, "a": [{"n": "관리자", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}, null]}, "want": "AAAAAAAAAAA:"},
+    {"why": "규칙 밖 이름 — 아홉 글자면 빈 이름", "pet": {"k": 1, "out": 1, "a": [null, {"n": "콩이보리감자두부떡", "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}]}, "want": "BAAAAAAAAAA:"},
+    {"why": "규칙 밖 이름 — 글이 아니면 빈 이름", "pet": {"k": 0, "out": 1, "a": [{"n": 7, "f": "AAAAAAA", "w": "AAA", "b": 20000, "g": 1, "m": 0}, null]}, "want": "AAAAAAAAAAA:"}
   ],
   "decode": [
     {"why": "다 자란 개", "raw": "ABCDBCFDABC:콩이", "want": {"kind": 0, "baby": 0, "f": "BCDBCFD", "w": "ABC", "name": "콩이"}},

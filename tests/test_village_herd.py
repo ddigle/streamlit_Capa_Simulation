@@ -132,6 +132,10 @@ async function main() {
   out.cost = S.cost.map((c) => (
     H.KINDS.map((_, kind) => H.costOf({ ...H.newHerd(0), list: c.list }, kind, S.price))
   ));
+  out.gifts = S.gift.map((c) => {
+    const h = { ...H.newHerd(0), feed: c.have, list: copy(c.list) };
+    return H.buy(h, 0, 0) && h.feed;
+  });
   out.feed = S.feed.map((c) => {
     const h = { ...H.newHerd(0), feed: c.have }, put = H.feed(h, c.n);
     return { put, left: h.feed };
@@ -197,6 +201,9 @@ async function main() {
 
   // 걸음
   out.walk = V.walk.map((c) => H.walk(c.owner, c.slot, c.kind, c.ms, c.w));
+  out.walk_unknown = V.walk_unknown.map((kind) => {
+    try { return H.walk('by-1', 0, kind, V.walk[0].ms, 28); } catch (e) { return String(e); }
+  });
   const STEP = 100, t0 = Date.UTC(2026, 11, 16, 1);
   out.roam = V.maps.rows.filter((c) => c.open.length).map((c) => {
     const { w } = c, z = V.widths.indexOf(w), open = shape(c.open);
@@ -398,6 +405,11 @@ def test_the_first_animal_brings_feed_and_the_pen_price(ran: dict[str, Any]) -> 
     _each(HERD["shop"]["cost"], ran["cost"])
 
 
+def test_the_gift_only_tops_up_the_trough(ran: dict[str, Any]) -> None:
+    """첫 동물의 먹이 선물은 그만큼까지 채울 뿐 이미 든 것에 더하지 않는다."""
+    _each(HERD["shop"]["gift"], ran["gifts"], "left")
+
+
 def test_feed_goes_in_up_to_the_trough(ran: dict[str, Any]) -> None:
     cases = HERD["shop"]["feed"]
     want = [{"put": case["put"], "left": case["left"]} for case in cases]
@@ -452,6 +464,11 @@ def test_every_screen_puts_an_animal_at_the_same_place(ran: dict[str, Any]) -> N
         assert got.pop("x") == pytest.approx(want.pop("x"), abs=1e-9), case["why"]
         assert got.pop("y") == pytest.approx(want.pop("y"), abs=1e-9), case["why"]
         assert got == want, case["why"]
+
+
+def test_an_unknown_kind_has_no_place(ran: dict[str, Any]) -> None:
+    """뒤 판이 더한 종류는 목록에 남는다 — 걸음을 물으면 멈추지 않고 자리가 없다(null)."""
+    assert ran["walk_unknown"] == [None] * len(HERD["walk_unknown"])
 
 
 def test_animals_walk_only_on_free_cells_of_their_pen(ran: dict[str, Any]) -> None:
