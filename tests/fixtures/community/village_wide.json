@@ -1,13 +1,20 @@
 {
-  "about": "넓힌 땅 규칙(frontend/village/rules/wide.js · house.js 의 단계 · farm.js 의 단계) 벡터. 가구 한 줄은 [가구 id, x, y, r] 이고, 밭 칸은 시험이 채운다(모든 칸 값이 돌아가며 나옴). day 는 게임 날의 기준이고 그 밖의 날은 모두 기준에서 센 날 수다. tables 는 이 판의 표 전부 — 번호가 곧 부호라 차례 · id · 크기 · 층은 끝에만 덧붙는다(값 · 솟는 높이는 적지 않음). games 는 게임이 쥔 한 밭 · 한 집이고, rounds 는 그 판을 저장해 앞 판 탭에서 열고(days — 탭이 본 날들) 손댄 뒤(act) 이 판으로 돌아온(back) 길이다. old · wide 는 옛 84칸 · 나머지 칸이 지나야 할 날(old_0 은 밭이 단계 0 일 때).",
+  "about": "넓힌 땅 규칙(frontend/village/rules/wide.js · house.js 의 단계 · farm.js 의 단계) 벡터. 가구 한 줄은 [가구 id, x, y, r] 이고, 밭 칸은 시험이 채운다(모든 칸 값이 돌아가며 나옴). day 는 게임 날의 기준이고 그 밖의 날은 모두 기준에서 센 날 수다. tables 는 이 판의 표 전부 — 가구 한 줄은 [id, 폭, 높이, 층, 갈래], 벽지 · 바닥은 [이름, 앞 판에 대신 보일 번호]. 번호가 곧 부호라 끝에만 덧붙는다(값 · 솟는 높이는 적지 않음). games 는 게임이 쥔 한 밭 · 한 집이고, rounds 는 그 판을 저장해 앞 판 탭에서 열고(days — 탭이 본 날들) 손댄 뒤(act) 이 판으로 돌아온(back) 길이다. old · wide 는 옛 84칸 · 나머지 칸이 지나야 할 날(old_0 은 밭이 단계 0 일 때).",
   "day": 100650,
   "tables": {
     "furniture": [
-      ["bed", 2, 2, "solid"], ["table", 2, 1, "solid"], ["chair", 1, 1, "solid"], ["plant", 1, 1, "solid"], ["shelf", 2, 1, "solid"], ["rug", 3, 2, "floor"],
-      ["lamp", 1, 1, "solid"], ["sofa", 2, 1, "solid"], ["frame", 1, 1, "wall"], ["teddy", 1, 1, "solid"], ["bowl", 1, 1, "solid"], ["clock", 1, 1, "wall"]
+      ["bed", 2, 2, "solid", "bed"], ["table", 2, 1, "solid", "kitchen"], ["chair", 1, 1, "solid", "living"], ["plant", 1, 1, "solid", "living"],
+      ["shelf", 2, 1, "solid", "living"], ["rug", 3, 2, "floor", "floor"], ["lamp", 1, 1, "solid", "light"], ["sofa", 2, 1, "solid", "living"],
+      ["frame", 1, 1, "wall", "wall"], ["teddy", 1, 1, "solid", "bed"], ["bowl", 1, 1, "solid", "living"], ["clock", 1, 1, "wall", "wall"],
+      ["bunk", 2, 2, "solid", "bed"], ["nightstand", 1, 1, "solid", "bed"], ["closet", 2, 1, "solid", "bed"], ["dresser", 2, 1, "solid", "bed"],
+      ["armchair", 1, 1, "solid", "living"], ["fireplace", 2, 1, "solid", "living"], ["cabinet", 3, 1, "solid", "living"], ["gramophone", 1, 1, "solid", "living"],
+      ["sink", 2, 1, "solid", "kitchen"], ["cooktop", 1, 1, "solid", "kitchen"], ["fridge", 1, 1, "solid", "kitchen"], ["dining_chair", 1, 1, "solid", "kitchen"],
+      ["curtain", 2, 1, "wall", "wall"], ["mirror", 1, 1, "wall", "wall"], ["wreath", 1, 1, "wall", "wall"], ["string_lights", 2, 1, "wall", "wall"],
+      ["round_rug", 2, 2, "floor", "floor"], ["runner", 4, 1, "floor", "floor"], ["checker_mat", 2, 2, "floor", "floor"], ["big_rug", 4, 3, "floor", "floor"],
+      ["moon_lamp", 1, 1, "solid", "light"], ["paper_lamp", 1, 1, "solid", "light"], ["candles", 1, 1, "solid", "light"], ["wall_lamp", 1, 1, "wall", "light"]
     ],
-    "walls": [["크림 꽃무늬", 0], ["민트 줄무늬", 1], ["나무 판자", 2], ["하늘 물방울", 3]],
-    "floors": [["밝은 나무", 0], ["체크 타일", 1], ["짙은 나무", 2], ["분홍 카펫", 3]]
+    "walls": [["크림 꽃무늬", 0], ["민트 줄무늬", 1], ["나무 판자", 2], ["하늘 물방울", 3], ["분홍 잔꽃", 0], ["연두 세로줄", 1], ["붉은 벽돌", 2], ["밤하늘 별", 3]],
+    "floors": [["밝은 나무", 0], ["체크 타일", 1], ["짙은 나무", 2], ["분홍 카펫", 3], ["하얀 나무", 0], ["하늘 타일", 1], ["빗살 나무", 2], ["초록 카펫", 3]]
   },
   "stages": [
     {"cells": 84, "rest": 0, "door_front": [[5, 7], [6, 7]], "max": 60},
@@ -39,12 +46,28 @@
       "farm_z": 0, "house_z": 1, "w": 3, "f": 0, "inv": {"chair": 1},
       "items": [["table", 4, 5, 0]],
       "front": [0], "rest": null
+    },
+    "처음 크기에 새 벽지만": {
+      "farm_z": 0, "house_z": 0, "w": 5, "f": 3, "inv": {"chair": 1, "moon_lamp": 2},
+      "items": [["table", 4, 5, 0], ["bed", 8, 4, 0]],
+      "front": [0, 1], "rest": []
+    },
+    "처음 크기에 새 가구": {
+      "farm_z": 0, "house_z": 0, "w": 3, "f": 6, "inv": {"chair": 1, "fireplace": 1},
+      "items": [["big_rug", 4, 3, 1], ["armchair", 10, 3, 0], ["table", 4, 5, 0], ["wall_lamp", 2, 1, 0], ["curtain", 5, 1, 0], ["frame", 3, 1, 1], ["fireplace", 3, 2, 0], ["rug", 1, 5, 0]],
+      "front": [2, 5, 7], "rest": [0, 1, 3, 4, 6]
+    },
+    "넓힌 2단계에 새 꾸밈": {
+      "farm_z": 2, "house_z": 2, "w": 6, "f": 7, "inv": {"chair": 3, "string_lights": 1, "bunk": 1},
+      "items": [["cabinet", 9, 3, 0], ["bed", 16, 7, 0], ["candles", 1, 2, 1], ["sofa", 5, 4, 0], ["round_rug", 17, 8, 0], ["string_lights", 17, 1, 1], ["clock", 4, 1, 0], ["dining_chair", 6, 7, 0]],
+      "front": [3, 6], "rest": [0, 1, 2, 4, 5, 7]
     }
   },
   "rounds": [
     {"why": "그대로 열고 닫음", "act": "keep", "days": [0], "back": 0, "old": [], "wide": []},
     {"why": "벽지를 1 로 바꿈", "act": "wall", "to": 1, "days": [0], "back": 0, "old": [], "wide": []},
-    {"why": "옛 자리에 의자를 놓음 — 나머지 자리의 소파와 겹치면 소파가 창고로", "act": "put", "item": ["chair", 10, 3, 0], "days": [0], "back": 0, "old": [], "wide": []},
+    {"why": "바닥을 1 로 바꿈", "act": "floor", "to": 1, "days": [0], "back": 0, "old": [], "wide": []},
+    {"why": "옛 자리에 의자를 놓음 — 나머지 자리의 가구와 겹치면 그 가구가 창고로", "act": "put", "item": ["chair", 10, 3, 0], "days": [0], "back": 0, "old": [], "wide": []},
     {"why": "옛 칸에 물 주기 — 나머지 칸은 안 젖음", "act": "water", "days": [0], "back": 0, "old": [], "wide": []},
     {"why": "앞 판에서 여드레 만에 엶 — 옛 칸도 나머지 칸도 이레 자람", "act": "keep", "days": [8], "back": 8, "old": [0, 1, 2, 3, 4, 5, 6], "wide": [0, 1, 2, 3, 4, 5, 6]},
     {"why": "앞 판에서 날마다 사흘 — 나머지 칸도 그 사흘을 자람", "act": "keep", "days": [1, 2, 3], "back": 3, "old": [0, 1, 2], "wide": [0, 1, 2]},
@@ -72,6 +95,8 @@
     {"why": "앞날은 오늘로", "z": 1, "today": 10, "raw": {"farm": {"day": 500, "t": {"n": 28, "v": 0}}}, "want": {"farm": {"day": 10, "t": {"n": 28, "v": 0}}}, "back": []},
     {"why": "날이 글 · 음수 · 없음이면 오늘로, 소수는 내림", "z": 1, "today": 10, "raw": {"farm": {"day": "4", "t": {"n": 28, "v": 0}}}, "want": {"farm": {"day": 10, "t": {"n": 28, "v": 0}}}, "back": []},
     {"why": "날이 음수면 오늘로", "z": 1, "today": 10, "raw": {"farm": {"day": -3, "t": {"n": 28, "v": 0}}}, "want": {"farm": {"day": 10, "t": {"n": 28, "v": 0}}}, "back": []},
+    {"why": "새 벽지 · 새 바닥은 가구가 없어도 남음", "z": 0, "today": 10, "raw": {"house": {"w": 7, "f": 1, "items": []}}, "want": {"house": {"w": 7, "f": 1, "items": []}}, "back": []},
+    {"why": "새 바닥만", "z": 0, "today": 10, "raw": {"house": {"w": 8, "f": 4}}, "want": {"house": {"w": 0, "f": 4, "items": []}}, "back": []},
     {"why": "표 밖 벽지 · 바닥은 그 칸만 0 — 가구는 그대로", "z": 0, "today": 10, "raw": {"house": {"w": 64, "f": -1, "items": [{"t": "chair", "x": 5, "y": 7, "r": 0}]}}, "want": {"house": {"w": 0, "f": 0, "items": [{"t": "chair", "x": 5, "y": 7, "r": 0}]}}, "back": []},
     {"why": "모르는 가구는 돌려주고, 꼴이 틀린 가구는 그것만 뺌 — 자리는 여기서 안 봄", "z": 0, "today": 10, "raw": {"house": {"w": 0, "f": 0, "items": [{"t": "piano", "x": 3, "y": 3, "r": 0}, {"t": "chair", "x": 62, "y": 7, "r": 1}, {"t": "constructor", "x": 1, "y": 1, "r": 0}, {"t": "chair", "x": 1.5, "y": 7, "r": 0}, {"t": "chair", "x": 1, "y": 7, "r": 2}, null, 7, {"t": "piano"}, {"t": "fern", "x": 1, "y": 2, "r": 0}]}}, "want": {"house": {"w": 0, "f": 0, "items": [{"t": "chair", "x": 62, "y": 7, "r": 1}]}}, "back": ["piano", "piano", "fern"]},
     {"why": "옛 벽지 · 옛 바닥에 남는 가구도 없으면 집 몫이 없음", "z": 0, "today": 10, "raw": {"house": {"w": 2, "f": 3, "items": []}}, "want": null, "back": []},
@@ -89,6 +114,10 @@
     {"why": "단계가 글이면 단계 0", "p": {"ho": "BC", "hz": "1"}, "want": {"z": 0, "w": 1, "f": 2, "items": []}},
     {"why": "겹치면 옛 자리가 먼저", "p": {"ho": "BCCCDA", "hx": "BCHBDA"}, "want": {"z": 0, "w": 1, "f": 2, "items": [["chair", 2, 3, 0]]}},
     {"why": "모르는 번호(63) · 글자 · 방향은 그 가구만 버림", "p": {"ho": "BC", "hz": 1, "hx": "BC_CDACMI!CMIACMHCCNIB"}, "want": {"z": 1, "w": 1, "f": 2, "items": [["chair", 12, 8, 0], ["chair", 13, 8, 1]]}},
+    {"why": "마지막 가구 번호(35)는 서고 그다음(36)은 그 가구만 버림", "p": {"ho": "AAFEEA", "hx": "AAjCBAkDBAMBCB"}, "want": {"z": 0, "w": 0, "f": 0, "items": [["rug", 4, 4, 0], ["wall_lamp", 2, 1, 0], ["bunk", 1, 2, 1]]}},
+    {"why": "진짜 벽지 · 바닥(7 · 4) — 옛 칸이 그 가까운 번호(3 · 0)", "p": {"ho": "DA", "hx": "HE"}, "want": {"z": 0, "w": 7, "f": 4, "items": []}},
+    {"why": "옛 칸이 가까운 번호가 아니면 옛 칸의 것", "p": {"ho": "BC", "hx": "HE"}, "want": {"z": 0, "w": 1, "f": 2, "items": []}},
+    {"why": "표 끝 다음 번호(8)는 옛 칸의 것", "p": {"ho": "BC", "hx": "II"}, "want": {"z": 0, "w": 1, "f": 2, "items": []}},
     {"why": "모르는 벽지 · 바닥 번호(63) · 글자면 옛 칸의 것", "p": {"ho": "BC", "hz": 1, "hx": "_!CMIA"}, "want": {"z": 1, "w": 1, "f": 2, "items": [["chair", 12, 8, 0]]}},
     {"why": "나머지 길이가 네 글자로 안 끊기면 나머지만 버림", "p": {"ho": "BCCCDA", "hz": 1, "hx": "BCCMIAC"}, "want": {"z": 1, "w": 1, "f": 2, "items": [["chair", 2, 3, 0]]}},
     {"why": "나머지가 글이 아님", "p": {"ho": "BC", "hz": 1, "hx": ["B", "C"]}, "want": {"z": 1, "w": 1, "f": 2, "items": []}},

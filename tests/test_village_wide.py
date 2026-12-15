@@ -24,6 +24,7 @@ node 에서 ES 모듈로 들여 벡터(`tests/fixtures/community/village_wide.js
 from __future__ import annotations
 
 import json
+import re
 import string
 from collections import Counter
 from pathlib import Path
@@ -76,6 +77,7 @@ async function main() {
   const acts = {
     keep: () => {},
     wall: (old, save, c) => { save.house.w = c.to; },
+    floor: (old, save, c) => { save.house.f = c.to; },
     water: (old, save) => { save.farm.t = save.farm.t.map((v) => (v & 1 ? v | 2 : v)); },
     put: (old, save, c) => {
       const [it] = items([c.item]);
@@ -147,6 +149,10 @@ async function main() {
     colors: [...H.WALLS_ALL, ...H.FLOORS_ALL].map((r) => r.c),
     known: Object.values(now.palette.PAL),
   };
+
+  out.new_seats = now.pose.houseSeats({
+    items: items([['armchair', 2, 3, 0], ['fridge', 3, 3, 0], ['dining_chair', 4, 5, 1]]),
+  }).map((s) => [s.x, s.y, s.dir]);
 
   // 밭 — 칸 번호를 그대로 값으로 넣어 자리를 본다
   out.field = input.grids.map((t, z) => {
@@ -239,6 +245,16 @@ async function main() {
     const dropped = [], h = (o) => o && { ...o, items: items(o.items) };
     const got = W.joinHouse(h(c.old), h(c.rest), c.z, (it) => dropped.push(it));
     return { got: plain(got), dropped: rows(dropped) };
+  });
+  out.full = input.full.map((game) => {
+    const farm = W.sendFarm(game), home = W.sendHouse(game);
+    return {
+      farm, home, bytes: 2 * now.save.saveText(W.splitSave(game), 9).length,
+      seen: Object.values(olds).map((old) => ({
+        farm: old.farm.decFarm(farm.fa), house: plain(old.house.decHouse(home.ho)),
+      })),
+      read: { farm: W.readFarm(farm), house: plain(W.readHouse(home)) },
+    };
   });
   out.read_house = V.read_house.map((c) => plain(W.readHouse(c.p)));
   out.read_farm = input.read_farm.map((p) => W.readFarm(p));
@@ -420,9 +436,16 @@ READ_FARM: list[dict[str, Any]] = [
 RAW_WIDE: list[Any] = [5, None, [1], {"farm": 5, "house": "x"}, {"zz": 1, "house": {"w": 2}}]
 
 
-def _full(prefix: int) -> list[Row]:
-    """0단계 방에 서는 의자 · 액자를 prefix 개."""
-    return _crowd(0)[:prefix]
+def _full_game(z: int) -> dict[str, Any]:
+    """밭 · 집을 한도까지 채운 단계 z 의 판 — 옛 가구와 새 가구를 번갈아, 새 벽지 · 바닥."""
+    swap = {"chair": "gramophone", "frame": "mirror"}
+    rows = [
+        [swap[row[0]] if i % 2 else row[0], *row[1:]]
+        for i, row in enumerate(reversed(_crowd(z)[: STAGES["HOUSE_STAGES"][z]["max"]]))
+    ]
+    game = _game(JOIN_GAME)
+    house = {"z": z, "w": 7, "f": 7, "items": _dicts(rows)}
+    return game | {"house": house, "farm": game["farm"] | {"z": z, "t": _field(z, 5)}}
 
 
 def _join_house() -> list[dict[str, Any]]:
@@ -431,7 +454,7 @@ def _join_house() -> list[dict[str, Any]]:
     return [
         {
             "z": 1,
-            "old": {"w": 0, "f": 0, "items": _full(60)},
+            "old": {"w": 0, "f": 0, "items": _crowd(0)[:60]},
             "rest": {"w": 0, "f": 0, "items": rest},
         }
     ]
@@ -458,7 +481,7 @@ def ran(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     """node 한 번으로 모든 벡터를 지금 규칙과 얼린 앞 판에 돌린 값."""
     folder = tmp_path_factory.mktemp("village_old")
     live = {"base": GAME_DIR / "base.js", "palette": GAME_DIR / "palette.js"} | {
-        name: RULES / f"{name}.js" for name in ("farm", "house", "save", "stages", "wide")
+        name: RULES / f"{name}.js" for name in ("farm", "house", "pose", "save", "stages", "wide")
     }
     grids = [list(range(stage["cells"])) for stage in WIDE["stages"]]
     saves = _read("village_save.json")
@@ -482,6 +505,7 @@ def ran(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
         "fix_wide": _expand_cases(WIDE["fix_wide"]),
         "raw_wide": RAW_WIDE,
         "join_house": JOIN_HOUSE,
+        "full": [_full_game(z) for z in range(3)],
         "read_farm": READ_FARM,
     }
     got = run_js_json(_RUNNER, what="village wide", stdin=json.dumps(stdin, ensure_ascii=False))
@@ -552,9 +576,9 @@ def test_each_stage_has_its_own_room(ran: dict[str, Any]) -> None:
 
 
 def test_the_tables_are_pinned(ran: dict[str, Any]) -> None:
-    """가구 · 벽지 · 바닥 표 — 번호가 곧 부호다. 차례 · id · 크기 · 층 · 가까운 옛 번호."""
+    """가구 · 벽지 · 바닥 표 — 번호가 곧 부호다. 차례 · id · 크기 · 층 · 갈래 · 가까운 옛 번호."""
     tables = ran["tables"]
-    rows = [[f["id"], f["w"], f["h"], f["layer"]] for f in tables["furniture"]]
+    rows = [[f["id"], f["w"], f["h"], f["layer"], f["kind"]] for f in tables["furniture"]]
     assert rows == WIDE["tables"]["furniture"]
     assert [f["i"] for f in tables["furniture"]] == list(range(len(rows)))
     assert tables["by"] == len(rows)
@@ -563,6 +587,45 @@ def test_the_tables_are_pinned(ran: dict[str, Any]) -> None:
     assert WALL_OLD[:4] == FLOOR_OLD[:4] == [0, 1, 2, 3]
     assert set(WALL_OLD + FLOOR_OLD) <= {0, 1, 2, 3}
     assert set(tables["colors"]) <= set(tables["known"])
+    assert len(tables["walls"]) == len(tables["floors"]) == 8
+
+
+def test_the_new_furniture_fits_the_house(ran: dict[str, Any]) -> None:
+    """새 가구 스물넷 — 갈래마다 넷씩, 단계 0 방에도 서고 벽 물건은 한 줄이다. 값은 100 ~ 1,500 이고
+    벽난로 · 큰 장식장이 가장 비싸다. 스탠드와 합쳐 빛이 여덟, 앉는 것이 둘 는다. id 는 앞 판이
+    창고에 지켜 주는 꼴이고, 농장 물건 · 저장 벡터가 모르는 가구로 쓰는 것과 겹치지 않는다."""
+    furniture = ran["tables"]["furniture"]
+    new = furniture[12:]
+    assert len(new) == 24 and len(furniture) <= len(B64)
+    assert Counter(f["kind"] for f in new) == dict.fromkeys(_KINDS, 4)
+    assert {f["kind"] for f in furniture} == set(_KINDS)
+    ids = [f["id"] for f in furniture]
+    assert len(set(ids)) == len(ids) and len({f["n"] for f in furniture}) == len(ids)
+    assert all(re.fullmatch(r"[a-z][a-z0-9_]{0,31}", name) for name in ids)
+    assert not set(ids) & (_FARM_THINGS | _UNKNOWN_IN_SAVES)
+    prices = sorted(new, key=lambda f: -f["price"])
+    assert all(100 <= f["price"] <= 1500 for f in new)
+    assert [f["id"] for f in prices[:2]] == ["fireplace", "cabinet"]
+    assert len([f for f in furniture if f["light"]]) == 8
+    for f in new:
+        assert (
+            f["layer"] in ("solid", "floor", "wall") and isinstance(f["up"], int) and f["up"] >= 0
+        )
+        assert f["h"] == 1 or f["layer"] != "wall"
+        assert any(_stands(f["id"], x, y, 0) for y in range(9) for x in range(12)), f["id"]
+    seats = {f["id"]: f["seat"] for f in new if f["seat"]}
+    assert seats == {"armchair": [[0, 0, 0]], "dining_chair": [[0, 0, 0]]}
+    assert ran["new_seats"] == [[2, 3, 0], [4, 5, 0]]
+
+
+# 고르는 갈래 여섯
+_KINDS = ("bed", "living", "kitchen", "wall", "floor", "light")
+# 창고 한 곳을 함께 쓰는 농장 물건 · 저장 벡터가 모르는 가구로 쓰는 id
+_FARM_THINGS = set(
+    "scarecrow birdhouse lantern haybale planter woodpile garden_chair parasol well swing"
+    " windmill signpost".split()
+)
+_UNKNOWN_IN_SAVES = {"piano", "fern", "vase", "desk", "stove", "oven"}
 
 
 # ---- 나누기 · 붙이기 ------------------------------------------------------------
@@ -655,16 +718,18 @@ def test_a_round_trip_through_the_earlier_game(
     placed, dropped = _settle(front + ([item] if item else []) + rest, g["house_z"])
     inv = Counter(game["inv"]) - Counter([item[0]] if item else [])
     inv += Counter(row[0] for row in dropped)
-    wall = g["w"]
-    if case["act"] == "wall" and case["to"] != WALL_OLD[wall]:
-        wall = case["to"]
+    papers = {"wall": g["w"], "floor": g["f"]}
+    near = {"wall": WALL_OLD[g["w"]], "floor": FLOOR_OLD[g["f"]]}
+    # 앞 판에서 마침 가까운 옛 번호로 바꾼 것은 가리지 못해 새 벽지 · 바닥이 그대로 보인다(한계)
+    if case["act"] in papers and case["to"] != near[case["act"]]:
+        papers[case["act"]] = case["to"]
     for way in ("raw", "fixed"):
         save = got[way]
         assert save["farm"]["t"] == _joined(got["old"], got["rest"], g["farm_z"]), way
         assert save["farm"]["day"] == DAY + case["back"], way
         assert save["farm"]["z"] == g["farm_z"] and save["house"]["z"] == g["house_z"]
         assert save["house"]["items"] == placed, way
-        assert (save["house"]["w"], save["house"]["f"]) == (wall, g["f"]), way
+        assert (save["house"]["w"], save["house"]["f"]) == (papers["wall"], papers["floor"]), way
         assert "wide" not in save and save["zz"] == game["zz"]
     # 창고는 앞 판이 쓴 글에서 본다 — 이 판의 fixSave 가 새 가구를 창고에 지키는 것은 save.js 몫이다
     assert got["raw"]["inv"] == dict(inv)
@@ -731,6 +796,27 @@ def test_the_sent_codes_are_read_by_both_games(ran: dict[str, Any], name: str) -
     assert got["read"]["house"] == {
         "z": g["house_z"], "w": g["w"], "f": g["f"], "items": front + rest,
     }  # fmt: skip
+
+
+def test_a_full_farm_and_house_fit_their_share(ran: dict[str, Any]) -> None:
+    """단계마다 가장 큰 밭 · 집 — 앞 판의 풀이가 읽고, 집 몫은 460B · 밭 부호는 288자 안이며
+    (이웃 칸 예산 표의 몫), 저장은 64KB 상한의 반도 안 된다."""
+    for z, got in enumerate(ran["full"]):
+        game = _full_game(z)
+        rows = [[it["t"], it["x"], it["y"], it["r"]] for it in game["house"]["items"]]
+        front, _ = _settle([row for row in rows if NUMBER[row[0]] < 12], 0)
+        assert len(rows) == WIDE["stages"][z]["max"] and len(front) < len(rows)
+        for seen in got["seen"]:
+            assert seen["farm"] == _split(game["farm"]["t"], z)[0]
+            assert seen["house"] == {"w": 3, "f": 3, "items": front}
+        assert got["read"]["farm"] == {"z": z, "t": game["farm"]["t"]}
+        read = got["read"]["house"]
+        assert (read["z"], read["w"], read["f"]) == (z, 7, 7)
+        assert sorted(read["items"]) == sorted(rows)
+        assert len(got["home"]["ho"] + got["home"]["hx"]) == 4 + 4 * len(rows)
+        assert len(json.dumps(got["home"], separators=(",", ":"))) - 1 <= 460
+        assert len(got["farm"]["fa"] + got["farm"].get("fx", "")) <= 288
+        assert got["bytes"] < 65536 / 2
 
 
 def test_a_wrong_new_code_only_loses_itself(ran: dict[str, Any]) -> None:

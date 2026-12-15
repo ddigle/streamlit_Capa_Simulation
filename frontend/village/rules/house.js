@@ -7,25 +7,51 @@ import { HOUSE_STAGES } from './stages.js';
 // *_ALL 은 이 판의 표 전부다. 번호가 곧 부호라 끝에만 덧붙인다. old 는 앞 판에 대신 보일 가까운 번호(0 ~ 3)
 export const FLOORS = [{ n: '밝은 나무', c: PAL.tan07, old: 0 }, { n: '체크 타일', c: PAL.cream05, old: 1 }, { n: '짙은 나무', c: PAL.brown22, old: 2 }, { n: '분홍 카펫', c: PAL.pink03, old: 3 }];
 export const WALLS = [{ n: '크림 꽃무늬', c: PAL.cream06, old: 0 }, { n: '민트 줄무늬', c: PAL.green23, old: 1 }, { n: '나무 판자', c: PAL.wood, old: 2 }, { n: '하늘 물방울', c: PAL.blue23, old: 3 }];
-export const FLOORS_ALL = [...FLOORS];
-export const WALLS_ALL = [...WALLS];
-// w · h 는 바닥 칸 수, up 은 칸 위로 솟는 높이(px), layer 는 solid(부딪힘) · floor(밟고 다님) · wall(벽에 걺).
+export const FLOORS_ALL = [...FLOORS, { n: '하얀 나무', c: PAL.cream12, old: 0 }, { n: '하늘 타일', c: PAL.blue28, old: 1 }, { n: '빗살 나무', c: PAL.brown36, old: 2 }, { n: '초록 카펫', c: PAL.green14, old: 3 }];
+export const WALLS_ALL = [...WALLS, { n: '분홍 잔꽃', c: PAL.pink08, old: 0 }, { n: '연두 세로줄', c: PAL.green21, old: 1 }, { n: '붉은 벽돌', c: PAL.brown39, old: 2 }, { n: '밤하늘 별', c: PAL.blue01, old: 3 }];
+// w · h 는 바닥 칸 수, up 은 칸 위로 솟는 높이(px), layer 는 solid(부딪힘) · floor(밟고 다님) · wall(벽에 걺 — 벽 한 줄이라 h 는 1).
+// kind 는 고르는 갈래(bed 침실 · living 거실 · kitchen 부엌 · wall 벽 · floor 바닥 · light 빛), light 는 밤에 빛남.
 // seat 는 앉는 자리 [[가구 안 dx, dy, 보는 쪽(0 아래 · 2 왼쪽 · 3 오른쪽)]] — 자리 표는 rules/pose.js 의 houseSeats
 export const FURN = [
-  { id: 'bed', n: '침대', w: 2, h: 2, up: 6, price: 120, layer: 'solid' },
-  { id: 'table', n: '탁자', w: 2, h: 1, up: 6, price: 60, layer: 'solid' },
-  { id: 'chair', n: '의자', w: 1, h: 1, up: 8, price: 25, layer: 'solid', seat: [[0, 0, 0]] },
-  { id: 'plant', n: '화분', w: 1, h: 1, up: 12, price: 30, layer: 'solid' },
-  { id: 'shelf', n: '책장', w: 2, h: 1, up: 18, price: 80, layer: 'solid' },
-  { id: 'rug', n: '러그', w: 3, h: 2, up: 0, price: 50, layer: 'floor' },
-  { id: 'lamp', n: '스탠드', w: 1, h: 1, up: 14, price: 40, layer: 'solid', light: 1 },
-  { id: 'sofa', n: '소파', w: 2, h: 1, up: 9, price: 100, layer: 'solid', seat: [[0, 0, 0], [1, 0, 0]] },
-  { id: 'frame', n: '그림 액자', w: 1, h: 1, up: 0, price: 35, layer: 'wall' },
-  { id: 'teddy', n: '곰 인형', w: 1, h: 1, up: 4, price: 20, layer: 'solid' },
-  { id: 'bowl', n: '어항', w: 1, h: 1, up: 10, price: 70, layer: 'solid' },
-  { id: 'clock', n: '벽시계', w: 1, h: 1, up: 0, price: 45, layer: 'wall' },
+  { id: 'bed', n: '침대', w: 2, h: 2, up: 6, price: 120, layer: 'solid', kind: 'bed' },
+  { id: 'table', n: '탁자', w: 2, h: 1, up: 6, price: 60, layer: 'solid', kind: 'kitchen' },
+  { id: 'chair', n: '의자', w: 1, h: 1, up: 8, price: 25, layer: 'solid', kind: 'living', seat: [[0, 0, 0]] },
+  { id: 'plant', n: '화분', w: 1, h: 1, up: 12, price: 30, layer: 'solid', kind: 'living' },
+  { id: 'shelf', n: '책장', w: 2, h: 1, up: 18, price: 80, layer: 'solid', kind: 'living' },
+  { id: 'rug', n: '러그', w: 3, h: 2, up: 0, price: 50, layer: 'floor', kind: 'floor' },
+  { id: 'lamp', n: '스탠드', w: 1, h: 1, up: 14, price: 40, layer: 'solid', kind: 'light', light: 1 },
+  { id: 'sofa', n: '소파', w: 2, h: 1, up: 9, price: 100, layer: 'solid', kind: 'living', seat: [[0, 0, 0], [1, 0, 0]] },
+  { id: 'frame', n: '그림 액자', w: 1, h: 1, up: 0, price: 35, layer: 'wall', kind: 'wall' },
+  { id: 'teddy', n: '곰 인형', w: 1, h: 1, up: 4, price: 20, layer: 'solid', kind: 'bed' },
+  { id: 'bowl', n: '어항', w: 1, h: 1, up: 10, price: 70, layer: 'solid', kind: 'living' },
+  { id: 'clock', n: '벽시계', w: 1, h: 1, up: 0, price: 45, layer: 'wall', kind: 'wall' },
 ];
-export const FURN_ALL = [...FURN];
+export const FURN_ALL = [...FURN,
+  { id: 'bunk', n: '이층 침대', w: 2, h: 2, up: 20, price: 520, layer: 'solid', kind: 'bed' },
+  { id: 'nightstand', n: '등 놓인 협탁', w: 1, h: 1, up: 12, price: 160, layer: 'solid', kind: 'bed', light: 1 },
+  { id: 'closet', n: '옷장', w: 2, h: 1, up: 22, price: 420, layer: 'solid', kind: 'bed' },
+  { id: 'dresser', n: '화장대', w: 2, h: 1, up: 18, price: 380, layer: 'solid', kind: 'bed' },
+  { id: 'armchair', n: '안락의자', w: 1, h: 1, up: 9, price: 240, layer: 'solid', kind: 'living', seat: [[0, 0, 0]] },
+  { id: 'fireplace', n: '벽난로', w: 2, h: 1, up: 22, price: 1500, layer: 'solid', kind: 'living', light: 1 },
+  { id: 'cabinet', n: '큰 장식장', w: 3, h: 1, up: 22, price: 1200, layer: 'solid', kind: 'living' },
+  { id: 'gramophone', n: '축음기', w: 1, h: 1, up: 14, price: 450, layer: 'solid', kind: 'living' },
+  { id: 'sink', n: '싱크대', w: 2, h: 1, up: 10, price: 340, layer: 'solid', kind: 'kitchen' },
+  { id: 'cooktop', n: '가스레인지', w: 1, h: 1, up: 10, price: 300, layer: 'solid', kind: 'kitchen' },
+  { id: 'fridge', n: '냉장고', w: 1, h: 1, up: 20, price: 600, layer: 'solid', kind: 'kitchen' },
+  { id: 'dining_chair', n: '식탁 의자', w: 1, h: 1, up: 10, price: 100, layer: 'solid', kind: 'kitchen', seat: [[0, 0, 0]] },
+  { id: 'curtain', n: '커튼 창', w: 2, h: 1, up: 0, price: 260, layer: 'wall', kind: 'wall' },
+  { id: 'mirror', n: '벽거울', w: 1, h: 1, up: 0, price: 180, layer: 'wall', kind: 'wall' },
+  { id: 'wreath', n: '꽃 화환', w: 1, h: 1, up: 0, price: 140, layer: 'wall', kind: 'wall' },
+  { id: 'string_lights', n: '줄 전구', w: 2, h: 1, up: 0, price: 220, layer: 'wall', kind: 'wall', light: 1 },
+  { id: 'round_rug', n: '둥근 러그', w: 2, h: 2, up: 0, price: 120, layer: 'floor', kind: 'floor' },
+  { id: 'runner', n: '긴 깔개', w: 4, h: 1, up: 0, price: 130, layer: 'floor', kind: 'floor' },
+  { id: 'checker_mat', n: '체크 깔개', w: 2, h: 2, up: 0, price: 150, layer: 'floor', kind: 'floor' },
+  { id: 'big_rug', n: '큰 러그', w: 4, h: 3, up: 0, price: 360, layer: 'floor', kind: 'floor' },
+  { id: 'moon_lamp', n: '달 조명', w: 1, h: 1, up: 8, price: 280, layer: 'solid', kind: 'light', light: 1 },
+  { id: 'paper_lamp', n: '종이 등', w: 1, h: 1, up: 12, price: 200, layer: 'solid', kind: 'light', light: 1 },
+  { id: 'candles', n: '촛대', w: 1, h: 1, up: 10, price: 150, layer: 'solid', kind: 'light', light: 1 },
+  { id: 'wall_lamp', n: '벽등', w: 1, h: 1, up: 0, price: 170, layer: 'wall', kind: 'light', light: 1 },
+];
 // 가구 id 로 찾는 표 — i 는 FURN_ALL 차례(부호의 가구 번호)
 export const FURN_BY = Object.fromEntries(FURN_ALL.map((f, i) => [f.id, Object.assign(f, { i })]));
 // 단계 z 의 집 하나에 둘 수 있는 가구 수 — 놓기 · 보내기 · 받기 · 저장 모두 이 한 값을 쓴다. HOUSE_MAX 는 단계 0
