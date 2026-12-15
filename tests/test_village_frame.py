@@ -257,7 +257,7 @@ def test_a_swing_stands_on_its_shadow(ran: dict[str, Any]) -> None:
 
 def _rise(got: dict[str, Any], name: str) -> float:
     """내 이름표 줄에서 그 이웃의 이름표가 올라간 만큼(화면 점 — 한 줄은 36)."""
-    return got["alone"][2] - next(row[2] for row in got["got"] if row[0] == name)
+    return float(got["alone"][2] - next(row[2] for row in got["got"] if row[0] == name))
 
 
 @pytest.mark.parametrize("case", ["bench", "pair", "apart", "top", "corner"])

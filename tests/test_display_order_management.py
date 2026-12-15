@@ -953,7 +953,9 @@ def test_direct_edit_save_refuses_to_overwrite_a_newer_shared_profile(
     clear_global_display_order_cache()
 
 
-def test_a_double_press_after_a_newer_shared_profile_keeps_the_refusal(tmp_path: Path) -> None:
+def test_a_double_press_after_a_newer_shared_profile_keeps_the_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """B 가 먼저 저장한 뒤 A 가 옛 화면에서 「공용 표시순서 저장」을 빠르게 두 번 누른다(Proc Rename
     과 같은 꼴). 첫 누름은 거부되고 그 회차가 출발점을 지운다. 둘째 누름은 옛 화면의 편집을 든 채
     최신 version 으로 대조를 지나 B 의 저장을 덮을 수 있었다. 거부 직후의 둘째 누름은 저장하지 않고
@@ -962,6 +964,8 @@ def test_a_double_press_after_a_newer_shared_profile_keeps_the_refusal(tmp_path:
     from capa_simulation.persistence.cache import clear_global_display_order_cache
     from capa_simulation.persistence.repository import DuckDBScenarioRepository
 
+    # 부하가 크면 두 회차 사이가 창보다 길어진다 — 창은 시험이 정한다.
+    monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 3600.0)
     database_path = tmp_path / "display-order-conflict-double.duckdb"
     clear_global_display_order_cache()
     app = AppTest.from_string(_version_check_script(database_path)).run(timeout=60)
