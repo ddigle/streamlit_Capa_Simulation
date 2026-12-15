@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 화면 — 층 보기 data 로 장면을 짓고 그리는 쪽(renderer)을 늦게 불러 걷기 · 둘러보기 · 데이터 창 · 작은 지도 · 큰 지도 · 통로 옮김을 한 칸에 세운다.
+// Purpose: 3D 보기 화면 — 층 보기 data 로 장면을 짓고 그리는 쪽(renderer)을 늦게 불러 걷기 · 둘러보기 · 데이터 창 · 작은 지도 · 큰 지도 · 통로 옮김 · 기준일 넘기기를 한 칸에 세운다.
 // 프레임 고리(requestAnimationFrame)는 이 칸이 쥔다: 키 → 걸음(stepPose) → 시선 돌림(lookBy) → 통로(portalAt) → 시선 설비(gazeTarget) →
 // 강조 · 데이터 창 자리(project) → 그림(render). 바뀐 것이 없는 프레임은 그리지 않고, 문서가 숨거나 칸이 화면 밖이면 고리를 멈춘다.
 // 키는 칸 자체에 초점이 있을 때만 받는다(페이지 단축키 · 머리 조각 입력을 빼앗지 않음 — 통로로 옮긴 새 칸 · 마우스로 바꾼 보는 법은
@@ -10,10 +10,13 @@
 // 머리 조각 아래 · 작은 지도 · 발치 밖에 선다.
 // 순회 — 「설비 찾기」 로 거른 목록을 차례로 삼아 발치 띠(앞 · 다음 · 끝내기) · N · P · 큰 지도의 번호 설비 누름으로 하나씩 그 앞에 선다(tour.ts 셈).
 // 층마다 이 모듈이 기억하고(새로고침이면 사라짐), 같은 층 새 답에서 빠진 설비는 차례에 남긴 채 건너뛴다. Esc 로는 끝나지 않는다.
-// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-info · data-map · data-tour(「2/5」) ·
-// data-tour-id(지금 차례 설비) 와 그 칸에 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick · tour — ids 빈 배열이면 끝냄), 찾기 칸 · 목록
-// data-testid(capa-space3d-find · capa-space3d-find-list), 큰 지도 도면 data-active(짚은 설비) · data-marks(테두리 친 후보 수) · data-tour(「1:id,2:id」)
-// · data-tour-at(지금 차례) · data-tour-dots(찍은 번호).
+// 기준일(발치 ‹ 날짜 › 오늘 · `[` `]`)은 화면이 쥔 값 하나다(onAsOf — 도면 페이더와 같은 칸). 날짜 글은 곧바로 따르고, 하루 넘김은 멈춘 뒤
+// DAY_COMMIT_MS 에 마지막 날 한 번 · 날짜 판과 「오늘」 은 곧바로 보낸다. 장면은 그날 답이 오면 다시 걸고(앞 보기 없음) 자세 · 보는 법 · 큰 지도 ·
+// 순회 차례는 그대로다. 층을 옮기거나 칸이 내려가기 전에는 보내지 않은 날을 먼저 보낸다.
+// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-rings · data-units · data-info · data-map ·
+// data-asof(보이는 날) · data-asof-wait(고른 날의 답을 기다림) · data-tour(「2/5」) · data-tour-id(지금 차례 설비) 와 그 칸에 보내는 `capa-space3d-command`
+// 사건(pose · walk · mode · pick · tour — ids 빈 배열이면 끝냄), 찾기 칸 · 목록 data-testid(capa-space3d-find · capa-space3d-find-list), 큰 지도 도면
+// data-active(짚은 설비) · data-marks(테두리 친 후보 수) · data-tour(「1:id,2:id」) · data-tour-at(지금 차례) · data-tour-dots(찍은 번호).
 import {
   useCallback,
   useEffect,
@@ -30,11 +33,13 @@ import { Icon } from '../ui/Icon.tsx'
 import { Segmented } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
 import { DataPanel, PANEL_EDGE_PX, panelPlace, type PanelReserve } from './DataPanel.tsx'
+import { DayStep } from './DayStep.tsx'
+import { floorDays, nextDay } from './day.ts'
 import { FADE_MS } from './dims.ts'
-import { frontOfUnit, mapPickPose, type MapHit } from './mapPick.ts'
+import { frontOfUnit, mapPickPose, nearestFree, type MapHit } from './mapPick.ts'
 import { BigMap, Minimap } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
-import { arrivalPose, buildScene, sameFloor } from './scene.ts'
+import { arrivalPose, buildScene, sameFloor, unitRing } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { makeTour, presentIds, tourAtId, tourMarks, tourStep, tourView, type Tour } from './tour.ts'
 import { TourBar } from './TourBar.tsx'
@@ -54,6 +59,8 @@ const TRAVEL_WAIT_MS = 8000
 const CLICK_SLOP_PX = 4
 /** 칸 폭이 이보다 좁으면 작은 지도를 걷는다(「지도」 단추는 남음) — UI-ACC-02 문턱 640 · 900 · 1024 · 1400 가운데 가장 좁은 것. */
 export const MINIMAP_NARROW_PX = 640
+/** 하루 넘김(‹ › · `[` `]`)을 멈춘 뒤 그 날을 보내기까지(ms) — 도면 페이더 KEY_COMMIT_MS(editor.js)와 같은 값이다. */
+export const DAY_COMMIT_MS = 400
 
 // 층마다 마지막에 선 자리 · 마지막 보는 법(층을 옮겨 칸이 다시 서도 이어진다).
 const lastPoses = new Map<string, Pose>()
@@ -96,6 +103,8 @@ export type Space3DViewProps = {
   onNotice: (kind: 'info' | 'warning' | 'error', code: string, text: string) => void
   /** 3D 를 그릴 수 없다(WebGL 없음 · 문맥 잃음 · 불러오기 실패) — 화면은 3D 를 끄고 도면으로 돌아간다. */
   onUnavailable: (text: string) => void
+  /** 기준일을 바꿔 다시 묻는다(도면 페이더와 같은 칸) — 없으면 기준일 칸 · `[` `]` 가 없다. */
+  onAsOf?: (day: string) => void
   /** 머리 조각 맨 앞에 비칠 것(「배치 편집」 켜기 — 섬 보기 첫 줄 lead 와 같은 자리). */
   lead?: ReactNode
 }
@@ -109,6 +118,16 @@ export default function Space3DView(props: Space3DViewProps) {
   const { data, floors, theme } = props
   // 장면은 data 가 바뀔 때마다 한 번 — 같은 epoch 로 색 기준 · 기준일만 바뀐 답도 새 색을 받는다.
   const scene = useMemo(() => buildScene({ data, floors }), [data, floors])
+  // 테가 선 설비 수 「반입 전,반출/이설 예정」(탐침 갈고리).
+  const ringCount = useMemo(() => {
+    const rings = scene.units.map(unitRing)
+    return (['pre', 'exit'] as const).map((kind) => rings.filter((ring) => ring === kind).length).join(',')
+  }, [scene])
+  // 기준일 — 서버가 답한 날(asOf)과, 넘길 길이 있을 때의 오늘 · 범위 · 고정(없으면 기준일 칸이 서지 않는다).
+  const canMoveDay = props.onAsOf !== undefined
+  const days = useMemo(() => (canMoveDay ? floorDays(data) : null), [canMoveDay, data])
+  const asOf = typeof data['asOf'] === 'string' ? data['asOf'] : (days?.today ?? '')
+  const [want, setWant] = useState<string | null>(null)
   const [mode, setMode] = useState<ViewMode>(lastMode)
   const [gaze, setGaze] = useState<Gaze | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
@@ -158,8 +177,16 @@ export default function Space3DView(props: Space3DViewProps) {
   // 칸 안에서 초점을 쥔 조각 — 그리는 회차에 걷힌 조각도 남는다(React 는 그 회차의 초점 잃음을 알리지 않음).
   const focusedRef = useRef<Element | null>(null)
   const propsRef = useRef(props)
+  // 넘긴 날(정본 — want 는 그리기용 사본) · 보내고 답을 기다리는 날 · 하루 넘김을 모으는 시계. 시계와 내려갈 때 정리는 처음 회차의 함수를 쥐므로
+  // 서버가 답한 날 · 범위는 dayRef 로 읽는다.
+  const dayRef = useRef({ asOf, days })
+  const wantRef = useRef<string | null>(null)
+  const sentRef = useRef<string | null>(null)
+  const dayTimerRef = useRef<number | null>(null)
+  const dayDataRef = useRef(data)
   useLayoutEffect(() => {
     propsRef.current = props
+    dayRef.current = { asOf, days }
   })
 
   const writeMarks = useCallback(() => {
@@ -252,8 +279,55 @@ export default function Space3DView(props: Space3DViewProps) {
     timersRef.current.push(id)
   }, [])
 
-  // 통로 옮김 — 덮개를 덮고 FADE_MS 뒤 한 번 청한다. 옮기지 않았다고 답하면(거짓) 곧바로, 아니면 새 층이 서지 않은 채 TRAVEL_WAIT_MS 가
-  // 지나면 덮개를 걷는다(새 층이 서면 이 칸은 내려가고 새 칸이 선다).
+  const setWanted = useCallback((day: string | null) => {
+    wantRef.current = day
+    setWant(day)
+  }, [])
+
+  // 고른 날을 보낸다 — 이미 쥔 날(보낸 날 · 서버가 답한 날)과 같으면 보내지 않는다.
+  const commitDay = useCallback(
+    (day: string) => {
+      if (dayTimerRef.current !== null) window.clearTimeout(dayTimerRef.current)
+      dayTimerRef.current = null
+      setWanted(day)
+      const answered = dayRef.current.asOf
+      if (day !== (sentRef.current ?? answered)) {
+        sentRef.current = day
+        propsRef.current.onAsOf?.(day)
+      } else if (day === answered) setWanted(null)
+    },
+    [setWanted],
+  )
+
+  // 모으는 중인 날을 기다리지 않고 보낸다(층을 옮기기 · 칸이 내려가기 전).
+  const flushDay = useCallback(() => {
+    if (dayTimerRef.current !== null && wantRef.current !== null) commitDay(wantRef.current)
+  }, [commitDay])
+
+  // 하루 넘김 — 날짜 글은 곧바로 따르고, 멈춘 뒤 마지막 날 한 번만 보낸다(UI-PRF-02).
+  const nudgeDay = useCallback(
+    (delta: 1 | -1) => {
+      const { asOf: answered, days: range } = dayRef.current
+      if (!range || range.pinned !== null) return
+      setWanted(nextDay(wantRef.current ?? answered, delta, range))
+      if (dayTimerRef.current !== null) window.clearTimeout(dayTimerRef.current)
+      dayTimerRef.current = window.setTimeout(flushDay, DAY_COMMIT_MS)
+    },
+    [flushDay, setWanted],
+  )
+
+  // 새 답 — 보낸 날 표지를 비우고, 모으는 중이 아니면 서버가 답한 날을 보인다(범위 끝 맞춤 · 오늘 고정도 그대로 따름). 화면이 숨었다 돌아온
+  // 것(같은 data)은 새 답이 아니다.
+  useEffect(() => {
+    if (dayDataRef.current === data) return
+    dayDataRef.current = data
+    sentRef.current = null
+    // oxlint-disable-next-line react/set-state-in-effect -- 답이 온 때 한 번, 넘긴 날을 서버의 날로 바꾼다
+    if (dayTimerRef.current === null) setWanted(null)
+  }, [data, setWanted])
+
+  // 통로 옮김 — 보내지 않은 기준일을 먼저 보내고(닿은 층이 그 날로 선다), 덮개를 덮고 FADE_MS 뒤 한 번 청한다. 옮기지 않았다고 답하면(거짓)
+  // 곧바로, 아니면 새 층이 서지 않은 채 TRAVEL_WAIT_MS 가 지나면 덮개를 걷는다(새 층이 서면 이 칸은 내려가고 새 칸이 선다).
   const travel = useCallback(
     (portal: Portal) => {
       if (travelRef.current) return
@@ -261,6 +335,7 @@ export default function Space3DView(props: Space3DViewProps) {
       keysRef.current.clear()
       const wasLocked = lockedRef.current
       if (document.pointerLockElement) document.exitPointerLock?.()
+      flushDay()
       setFading(true)
       const from = sceneRef.current.floorLabel
       later(FADE_MS, () => {
@@ -274,7 +349,7 @@ export default function Space3DView(props: Space3DViewProps) {
         })
       })
     },
-    [later],
+    [flushDay, later],
   )
 
   // 통로 띠 — 새로 든 띠만 본다(띠를 벗어날 때까지 다시 내지 않음). 잠긴 통로는 알림 한 번.
@@ -344,7 +419,8 @@ export default function Space3DView(props: Space3DViewProps) {
   )
 
   // 장면이 바뀜 — 층이 바뀌었으면(처음 섬 포함) 자리를 고른다: 떠나온 층의 통로 앞 → 이 층 마지막 자리 → 처음 자리.
-  // 같은 층의 새 답이면 선 자리를 지킨다(막힌 자리가 되었으면 처음 자리로).
+  // 같은 층의 새 답(기준일 · 색 기준)이면 선 자리를 지킨다. 막힌 자리면 가장 가까운 빈 자리로 비켜 서고(바라보는 쪽 그대로), 가까이 빈 곳이 없을
+  // 때만 처음 자리다.
   useLayoutEffect(() => {
     const changed = floorRef.current !== scene.floorLabel
     floorRef.current = scene.floorLabel
@@ -354,7 +430,10 @@ export default function Space3DView(props: Space3DViewProps) {
       const from = propsRef.current.arrivalFrom
       pose = from ? arrivalPose(scene, from) : (lastPoses.get(scene.floorLabel) ?? scene.spawn)
     }
-    if (!isFree(pose.x, pose.y, scene)) pose = scene.spawn
+    if (!isFree(pose.x, pose.y, scene)) {
+      const near = nearestFree(pose.x, pose.y, scene)
+      pose = near ? { ...pose, x: near.x, y: near.y } : scene.spawn
+    }
     placePose(pose)
     // 처음 자리에서 띠를 쥔다 — 기억한 자리가 띠 안이어도 벗어났다 다시 들 때까지 옮기지 않는다.
     insideRef.current = portalAt(pose, scene.portals)?.markId ?? null
@@ -579,8 +658,10 @@ export default function Space3DView(props: Space3DViewProps) {
 
   // 걸어 둔 시계는 내려갈 때 모두 걷는다(덮은 뒤 옮김 청하기 포함). 화면이 숨을 때(다른 화면 탭 — 상태는 지킨 채 effect 만 걷힘)도
   // 같아서, 덮개 도중 숨었다 돌아오면 덮인 채 걷기가 막히지 않게 옮김 중 표지와 덮개도 함께 걷는다(띠는 벗어났다 다시 들 때 청한다).
+  // 모으는 중인 기준일은 버리지 않고 먼저 보낸다(도면 페이더 · 다른 층이 그 날로 선다).
   useEffect(
     () => () => {
+      flushDay()
       for (const id of timersRef.current) window.clearTimeout(id)
       timersRef.current = []
       if (travelRef.current) {
@@ -588,7 +669,7 @@ export default function Space3DView(props: Space3DViewProps) {
         setFading(false)
       }
     },
-    [],
+    [flushDay],
   )
 
   // 포인터 잠금 — 잡힌 동안 마우스 움직임이 시선이 된다. 풀리면 누른 키를 놓는다.
@@ -790,7 +871,6 @@ export default function Space3DView(props: Space3DViewProps) {
   const focusPane = () => boxRef.current?.focus({ preventScroll: true })
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    pointerPickRef.current = false
     const target = event.target as Element
     // 찾기 칸으로 보낸 F 를 누르고 있는 동안의 되풀이는 그 칸의 글이 되지 않는다.
     if (event.code === 'KeyF' && findKeyRef.current) {
@@ -839,6 +919,14 @@ export default function Space3DView(props: Space3DViewProps) {
       if (!event.repeat) stepTour(event.code === 'KeyN' ? 1 : -1)
       return
     }
+    // [ · ] — 기준일 하루 전 · 뒤. 달리는 중(Shift)에도 하루이고, 누르고 있으면 날짜 글만 이어 간다.
+    if ((event.code === 'BracketLeft' || event.code === 'BracketRight') && near) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (!days || days.pinned !== null || travelRef.current) return
+      event.preventDefault()
+      nudgeDay(event.code === 'BracketLeft' ? -1 : 1)
+      return
+    }
     if (!own) return
     if (event.key === 'Escape') {
       if (modeRef.current === 'orbit' && picked !== null) {
@@ -852,6 +940,15 @@ export default function Space3DView(props: Space3DViewProps) {
     event.preventDefault()
     keysRef.current.add(event.code)
   }
+
+  // 발치 기준일 칸 — 마우스로 누른 것은 초점을 칸으로 돌려 곧바로 걷기 · `[` `]` 를 받는다(키로 누른 것은 그 자리에 둔다).
+  const backToPane = () => {
+    if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
+  }
+  // 고정된 동안은 서버가 답한 날(오늘)을 보인다 — 모으던 날은 화면이 쥔다.
+  const wanted = days?.pinned ? null : want
+  const shownDay = wanted ?? asOf
+  const waitingDay = wanted !== null && wanted !== asOf
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -908,6 +1005,10 @@ export default function Space3DView(props: Space3DViewProps) {
       data-floor={scene.floorLabel}
       data-mode={mode}
       data-portals={scene.portals.length}
+      data-rings={ringCount}
+      data-units={scene.units.length}
+      data-asof={shownDay}
+      data-asof-wait={waitingDay ? '1' : undefined}
       data-map={mapOpen ? '1' : undefined}
       data-tour={view ? `${view.n}/${view.m}` : undefined}
       data-tour-id={view?.id}
@@ -918,6 +1019,10 @@ export default function Space3DView(props: Space3DViewProps) {
       onKeyDown={onKeyDown}
       onPointerDownCapture={() => {
         pointerPickRef.current = true
+      }}
+      // 안쪽이 키를 받아 일하기 전에 적는다(날짜 판의 「고른 자리에서 Enter」 는 그 키 안에서 적용된다). 누르고 있는 키의 되풀이는 새 누름이 아니다.
+      onKeyDownCapture={(event) => {
+        if (!event.repeat) pointerPickRef.current = false
       }}
       onKeyUp={(event) => keysRef.current.delete(event.code)}
       onFocus={(event) => {
@@ -977,7 +1082,7 @@ export default function Space3DView(props: Space3DViewProps) {
           <Icon name="map" />
           <span>{SPACE3D_TEXT.map}</span>
         </button>
-        <Help text={SPACE3D_TEXT.help} />
+        <Help text={days && days.pinned === null ? `${SPACE3D_TEXT.help}\n\n${SPACE3D_TEXT.helpDay}` : SPACE3D_TEXT.help} />
       </div>
       {mapOpen ? (
         <BigMap
@@ -997,7 +1102,28 @@ export default function Space3DView(props: Space3DViewProps) {
       )}
       <div ref={footRef} className="capa-space3d-foot st-widgets" data-testid="capa-space3d-foot">
         {view ? <TourBar view={view} onStep={stepTour} onEnd={endTour} onMousePress={focusPane} /> : null}
-        <div className="capa-space3d-foot-row" />
+        <div className="capa-space3d-foot-row">
+          {days ? (
+            <DayStep
+              days={days}
+              shown={shownDay}
+              waiting={waitingDay}
+              narrow={narrow}
+              onMove={(delta) => {
+                nudgeDay(delta)
+                backToPane()
+              }}
+              onPick={(day) => {
+                commitDay(day)
+                backToPane()
+              }}
+              onToday={() => {
+                commitDay(days.today)
+                backToPane()
+              }}
+            />
+          ) : null}
+        </div>
       </div>
       <div className="capa-space3d-fade" data-on={fading || !ready ? '1' : undefined} aria-hidden="true" />
     </div>

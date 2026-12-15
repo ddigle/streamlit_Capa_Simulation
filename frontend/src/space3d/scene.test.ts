@@ -1,4 +1,4 @@
-// Purpose: 시험 — 3D 보기 장면 짓기(좌표 뒤집기 · 벽 끊기 · 구멍 변 · 통로 · 잠김 · 기준일 판정 · 겹친 반입 예정 숨기기 · 데이터 창 줄 · 범례 · 높이 · 처음 자리 · 도착 자리 · 틀린 data).
+// Purpose: 시험 — 3D 보기 장면 짓기(좌표 뒤집기 · 벽 끊기 · 구멍 변 · 통로 · 잠김 · 기준일 판정 · 테(반입 전 · 반출/이설 예정) · 겹친 반입 예정 숨기기 · 데이터 창 줄 · 범례 · 높이 · 처음 자리 · 도착 자리 · 틀린 data).
 import { describe, expect, it } from 'vitest'
 import { ARRIVE_OFFSET_M, BODY_RADIUS_M, CEILING_M, DOOR_HEIGHT_M, PORTAL_DEPTH_M, SHUTTER_HEIGHT_M, STORAGE_HEIGHT_M, UNIT_HEIGHT_M, UNIT_HEIGHT_SPREAD_M, WALL_THICK_M } from './dims.ts'
 import { TOKENS } from '../tokens/gen/tokens.ts'
@@ -13,8 +13,10 @@ import {
   floorLabelOf,
   sameFloor,
   unitHeight,
+  unitRing,
   unitState,
 } from './scene.ts'
+import { isFree } from './motion.ts'
 import type { CoverUnit, UnitState } from './scene.ts'
 import type { FloorScene, Pose, Rect } from './types.ts'
 
@@ -448,6 +450,53 @@ describe('buildScene — 겹친 반입 예정 숨기기(층 보기 그림과 같
     expect(drawn(datedFloor(items, '2027-02-28'))).toEqual(['OLD'])
     expect(drawn(datedFloor(items, '2027-03-01'))).toEqual(['NEW'])
     expect(drawn(datedFloor(items, '2027-03-05'))).toEqual(['NEW'])
+  })
+})
+
+describe('buildScene — 테 판정(도면 paintUnit 과 같음)', () => {
+  const items = [
+    unitAt('R', 1, 1, 3, 2, ARRIVED),
+    unitAt('P', 6, 1, 3, 2, PLANNED),
+    unitAt('X', 11, 1, 3, 2, { ...ARRIVED, exitOn: '2027-03-01' }),
+    unitAt('PX', 16, 1, 3, 2, { ...PLANNED, exitOn: '2027-06-01' }),
+  ]
+  const rings = (asOf: string | null) => datedFloor(items, asOf).units.map((unit) => [unit.id, unit.pre, unit.exitPlan, unitRing(unit)])
+
+  it('실물이 없으면 반입 전, 실물이 있고 반출/이설 날이 남았으면 반출/이설 예정 — 둘 다면 반입 전이 이긴다', () => {
+    expect(rings(AS_OF)).toEqual([
+      ['R', false, false, null],
+      ['P', true, false, 'pre'],
+      ['X', false, true, 'exit'],
+      ['PX', true, true, 'pre'],
+    ])
+  })
+
+  it('기준일이 없거나 날짜가 아니면 테가 없다', () => {
+    for (const asOf of [null, 'x']) {
+      expect(rings(asOf)).toEqual([
+        ['R', false, false, null],
+        ['P', false, false, null],
+        ['X', false, false, null],
+        ['PX', false, false, null],
+      ])
+    }
+  })
+
+  it('픽스처 — 1F 는 반입 전 · 반출/이설 예정 한 대씩, 2F 는 반입 전 한 대다', () => {
+    const marked = (scene: FloorScene) => scene.units.flatMap((unit) => (unitRing(unit) ? [[unit.id, unitRing(unit)]] : []))
+    expect(marked(buildScene(demoFloorInput()))).toEqual([
+      [DEMO_IDS.preUnit, 'pre'],
+      [DEMO_IDS.exitUnit, 'exit'],
+    ])
+    expect(marked(buildScene(demoFloorInput(DEMO_FLOOR_2F)))).toEqual([['DEMO-EQ-23', 'pre']])
+  })
+
+  it('반입 전 상자도 부딪힌다 — 지나가지 못하고 설 자리도 아니다', () => {
+    const scene = buildScene(demoFloorInput())
+    const pre = scene.units.find((unit) => unit.id === DEMO_IDS.preUnit)
+    if (!pre) throw new Error('반입 전 설비가 없다')
+    expect(scene.obstacles).toContainEqual(pre.rect)
+    expect(isFree(pre.rect.x + pre.rect.w / 2, pre.rect.y + pre.rect.h / 2, scene)).toBe(false)
   })
 })
 

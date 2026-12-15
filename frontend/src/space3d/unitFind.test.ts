@@ -18,6 +18,8 @@ function unit(id: string, label = id, detail = ''): UnitBox {
     stage: '가용',
     detail,
     storage: false,
+    pre: false,
+    exitPlan: false,
     legend: null,
     facts: [],
   }

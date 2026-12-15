@@ -1,6 +1,6 @@
 // Purpose: 3D 보기 그리는 쪽 — 장면 모형(FloorScene)을 three 로 세워 걷기 · 둘러보기 카메라로 그리고, 시선 강조 · 화면 자리 · 누름 고르기 · 풀기를 맡는다(createViewer).
 // 꼴은 반도체 클린룸 라인 디지털 트윈을 본보기로 한다 — 격자 무늬 에폭시 바닥, 판넬 벽과 걸레받이, FFU 천장과 조명 띠, 콘크리트 기둥,
-// 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자, 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
+// 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자(설비 테 — 반입 전 반투명 · 점선, 반출/이설 예정 바닥 두 겹 테), 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
 // 베이 · 도형 · 글자). 둘러보기는 천장을 걷고 벽을 낮춘 돌하우스다. 정적인 것은 재료마다 한 기하로 묶고(묶음 짓개 Batch — 합친 기하와
 // 같다) 설비는 InstancedMesh 라 그리기 부름 수가 설비 수를 따라 늘지 않는다. 좌표 · 방향 규약은 types.ts · motion.ts 와 같다
 // (X = 도면 x, Z = 도면 y, Y 위, 눈길 = lookDirection). three 0.187 은 WebGL2 만 연다 — WebGL2 를 못 열면 Space3DUnavailable.
@@ -32,10 +32,14 @@ import {
   PASSAGE_M,
   PLINTH_M,
   PORTAL_DEPTH_M,
+  PRE_DASH_M,
+  PRE_GAP_M,
   RING_GAP_M,
   RING_WIDTH_M,
   SKIRTING_M,
   SLAT_M,
+  STATUS_RING_GAP_M,
+  STATUS_RING_W_M,
   WALK_FOV_DEG,
   WALK_HFOV_MAX_DEG,
   WALL_THICK_M,
@@ -54,6 +58,7 @@ import {
   type MaterialKit,
 } from './materials.ts'
 import { lookDirection } from './motion.ts'
+import { unitRing } from './scene.ts'
 import { SPACE3D_TEXT } from './texts.ts'
 import {
   Space3DUnavailable,
@@ -65,6 +70,7 @@ import {
   type Rect,
   type ScreenPoint,
   type UnitBox,
+  type UnitRing,
   type Vec2,
   type Viewer,
   type ViewerInfo,
@@ -77,6 +83,8 @@ import {
 export const SLOW_FRAME_MS = 34
 export const SLOW_FRAME_STREAK = 30
 export const FRAME_GAP_MS = 500
+/** 반입 전 반투명 상자의 그리는 차례 — 바닥 칠 · 테 · 시선 고리(DECAL_LAYER) 뒤, 천장 조명 번짐(9) · 통로 빛 판(10) 앞. */
+export const GHOST_ORDER = 8.5
 
 // ── 순수 도우미 ─────────────────────────────────────────────────────────────
 
@@ -273,6 +281,83 @@ export function plateLayout(rect: Rect): { w: number; h: number; turned: boolean
   const short = turned ? rect.w : rect.h
   const w = Math.max(0.2, Math.min(long * 0.82, short * 0.82 * 4, 4.8))
   return { w, h: w / 4, turned }
+}
+
+/** 점선 마디 [시작, 끝] — 0 에서 시작해 마디 · 틈을 되풀이하고 끝 마디는 길이에서 자른다. */
+export function dashSpans(length: number, dash: number, gap: number): Array<[number, number]> {
+  const spans: Array<[number, number]> = []
+  if (!(length > 0 && dash > 0 && gap >= 0)) return spans
+  for (let k = 0; k * (dash + gap) < length; k += 1) {
+    const from = k * (dash + gap)
+    spans.push([from, Math.min(length, from + dash)])
+  }
+  return spans
+}
+
+export type StatusStrip = { rect: Rect; tone: 'pre' | 'exit' | 'outline' }
+
+/** 상자에서 near ~ far 만큼 떨어진 둘레 띠의 네 조각(가로 둘은 모서리까지, 세로 둘은 그 사이 — 서로 겹치지 않음). */
+function aroundRect(rect: Rect, near: number, far: number): Rect[] {
+  const width = far - near
+  const x0 = rect.x - far
+  const w = rect.w + far * 2
+  const h = rect.h + near * 2
+  return [
+    { x: x0, y: rect.y - far, w, h: width },
+    { x: x0, y: rect.y + rect.h + near, w, h: width },
+    { x: x0, y: rect.y - near, w: width, h },
+    { x: rect.x + rect.w + near, y: rect.y - near, w: width, h },
+  ]
+}
+
+/**
+ * 설비 테의 바닥 조각 — 상자 변에서 STATUS_RING_GAP_M 떨어진 폭 STATUS_RING_W_M 띠. 반입 전은 네 모서리 칸을 늘 채운 점선 한 겹,
+ * 반출/이설 예정은 바깥부터 짙은 테두리 · 노랑 · 짙은 테두리 세 줄(노랑 · 짙은 테두리 두 겹)이다. 조각끼리 겹치지 않는다.
+ */
+export function statusStrips(rect: Rect, ring: UnitRing | null): StatusStrip[] {
+  if (!ring) return []
+  const near = STATUS_RING_GAP_M
+  const far = near + STATUS_RING_W_M
+  if (ring === 'exit') {
+    const line = STATUS_RING_W_M / 4
+    const bands = [
+      ['outline', far - line, far],
+      ['exit', near + line, far - line],
+      ['outline', near, near + line],
+    ] as const
+    return bands.flatMap(([tone, from, to]) => aroundRect(rect, from, to).map((strip) => ({ rect: strip, tone })))
+  }
+  const w = STATUS_RING_W_M
+  const left = rect.x - far
+  const right = rect.x + rect.w + near
+  const top = rect.y - far
+  const bottom = rect.y + rect.h + near
+  const strips: Rect[] = []
+  for (const x of [left, right]) for (const y of [top, bottom]) strips.push({ x, y, w, h: w })
+  for (const [from, to] of dashSpans(rect.w + near * 2, PRE_DASH_M, PRE_GAP_M)) {
+    for (const y of [top, bottom]) strips.push({ x: rect.x - near + from, y, w: to - from, h: w })
+  }
+  for (const [from, to] of dashSpans(rect.h + near * 2, PRE_DASH_M, PRE_GAP_M)) {
+    for (const x of [left, right]) strips.push({ x, y: rect.y - near + from, w, h: to - from })
+  }
+  return strips.map((strip) => ({ rect: strip, tone: 'pre' as const }))
+}
+
+/** 설비 하나가 그려지는 메시와 그 안 차례 — 실물(반출/이설 예정 포함)은 불투명(body), 반입 전은 반투명(ghost). */
+export type UnitSlot = { mesh: 'body' | 'ghost'; at: number }
+
+/** 설비를 두 메시로 가른다 — slots 는 설비 차례 → 메시 · 인스턴스, bodyUnits · ghostUnits 는 인스턴스 → 설비 차례. */
+export function unitSlots(units: readonly Pick<UnitBox, 'pre' | 'exitPlan'>[]): { slots: UnitSlot[]; bodyUnits: number[]; ghostUnits: number[] } {
+  const slots: UnitSlot[] = []
+  const bodyUnits: number[] = []
+  const ghostUnits: number[] = []
+  units.forEach((unit, i) => {
+    const ghost = unitRing(unit) === 'pre'
+    const list = ghost ? ghostUnits : bodyUnits
+    slots.push({ mesh: ghost ? 'ghost' : 'body', at: list.length })
+    list.push(i)
+  })
+  return { slots, bodyUnits, ghostUnits }
 }
 
 /** 문 · 반입구 틀의 제자리 — origin + along·s + inward·d(d 는 벽 가운데 선에서 방 안쪽으로). s0 · s1 은 구멍 끝. */
@@ -550,9 +635,15 @@ type Built = {
   orbitOnly: THREE.Group
   sprites: THREE.Sprite[]
   me: THREE.Group
-  /** 그린 설비(InstancedMesh 차례 = 이 배열 차례). */
+  /** 그린 설비(모서리 선 · 강조가 이 배열 차례를 쓴다). */
   units: readonly UnitBox[]
+  /** 실물 몸통 · 반입 전 반투명 몸통 — 한 대도 없으면 null. */
   bodies: THREE.InstancedMesh | null
+  ghosts: THREE.InstancedMesh | null
+  /** 설비 차례 → 메시 · 인스턴스, 인스턴스 → 설비 차례(unitSlots). */
+  slots: readonly UnitSlot[]
+  bodyUnits: readonly number[]
+  ghostUnits: readonly number[]
   pickables: THREE.Object3D[]
   edgeColors: THREE.BufferAttribute | null
   edgeBase: Float32Array | null
@@ -878,11 +969,13 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
   addMesh(portalFloor, kit.portalFloor, root, DECAL_LAYER.portal)
   addMesh(passages, kit.passage, upper)
 
-  // 설비 — 몸통 · 받침 · 신호등(InstancedMesh), 모서리 선 · 이름판(묶음).
+  // 설비 — 몸통(실물 · 반입 전 반투명) · 받침 · 신호등(InstancedMesh), 모서리 선 · 이름판 · 바닥 테(묶음). 받침 · 신호등은 실물 몫이다.
   const units = scene.units.filter((u) => u.rect.w > 0 && u.rect.h > 0)
   const index = new Map<string, number>()
   const fillColors: THREE.Color[] = []
+  const { slots, bodyUnits, ghostUnits } = unitSlots(units)
   let bodies: THREE.InstancedMesh | null = null
+  let ghosts: THREE.InstancedMesh | null = null
   let edgeColors: THREE.BufferAttribute | null = null
   let edgeBase: Float32Array | null = null
   if (units.length > 0) {
@@ -891,15 +984,22 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     const poleGeo = new THREE.CylinderGeometry(0.022, 0.022, 1, 8).translate(0, 0.5, 0)
     const lampGeo = new THREE.CylinderGeometry(0.065, 0.065, 1, 16).translate(0, 0.5, 0)
     disposables.push(bodyGeo, plainGeo, poleGeo, lampGeo)
-    const towered = units.filter((u) => !u.storage && Math.min(u.rect.w, u.rect.h) >= 0.6)
-    bodies = new THREE.InstancedMesh(bodyGeo, kit.unitBody, units.length)
-    const plinths = new THREE.InstancedMesh(plainGeo, kit.plinth, units.length)
+    const towered = units.filter((u) => !u.pre && !u.storage && Math.min(u.rect.w, u.rect.h) >= 0.6)
+    if (bodyUnits.length > 0) bodies = new THREE.InstancedMesh(bodyGeo, kit.unitBody, bodyUnits.length)
+    if (ghostUnits.length > 0) {
+      ghosts = new THREE.InstancedMesh(bodyGeo, kit.unitGhost, ghostUnits.length)
+      ghosts.renderOrder = GHOST_ORDER
+    }
+    const plinths = new THREE.InstancedMesh(plainGeo, kit.plinth, Math.max(1, bodyUnits.length))
     const poles = new THREE.InstancedMesh(poleGeo, kit.pole, Math.max(1, towered.length))
     const lampsOff = new THREE.InstancedMesh(lampGeo, kit.lampOff, Math.max(1, towered.length * 2))
     const lamps = new THREE.InstancedMesh(lampGeo, kit.lampOn, Math.max(1, towered.length))
+    plinths.count = bodyUnits.length
     poles.count = towered.length
     lampsOff.count = towered.length * 2
     lamps.count = towered.length
+    const status = new Batch(true)
+    const statusTone = { pre: linear(palette.ringPre), exit: linear(palette.ringExit), outline: linear(palette.ringExitOutline) }
     const edgePos: number[] = []
     const edgeCol: number[] = []
     units.forEach((u, i) => {
@@ -911,12 +1011,21 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
       fillColors.push(color)
       tmpPos.set(r.x + r.w / 2, PLINTH_M, r.y + r.h / 2)
       tmpScale.set(r.w, h - PLINTH_M, r.h)
-      bodies?.setMatrixAt(i, tmpMatrix.compose(tmpPos, tmpQuat, tmpScale))
-      bodies?.setColorAt(i, color)
-      const inset = Math.min(0.08, r.w / 4, r.h / 4)
-      tmpPos.set(r.x + r.w / 2, 0, r.y + r.h / 2)
-      tmpScale.set(r.w - inset * 2, PLINTH_M, r.h - inset * 2)
-      plinths.setMatrixAt(i, tmpMatrix.compose(tmpPos, tmpQuat, tmpScale))
+      const slot = slots[i]
+      const body = slot?.mesh === 'ghost' ? ghosts : bodies
+      if (slot) {
+        body?.setMatrixAt(slot.at, tmpMatrix.compose(tmpPos, tmpQuat, tmpScale))
+        body?.setColorAt(slot.at, color)
+      }
+      if (slot?.mesh === 'body') {
+        const inset = Math.min(0.08, r.w / 4, r.h / 4)
+        tmpPos.set(r.x + r.w / 2, 0, r.y + r.h / 2)
+        tmpScale.set(r.w - inset * 2, PLINTH_M, r.h - inset * 2)
+        plinths.setMatrixAt(slot.at, tmpMatrix.compose(tmpPos, tmpQuat, tmpScale))
+      }
+      for (const strip of statusStrips(r, unitRing(u))) {
+        status.floor(rectCorners(strip.rect.x, strip.rect.y, strip.rect.x + strip.rect.w, strip.rect.y + strip.rect.h), 0.011, statusTone[strip.tone])
+      }
       // 모서리 선 — 상자 12 줄(바닥 받침 위부터).
       const e = 0.004
       const x0 = r.x - e
@@ -949,7 +1058,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
         [2, 6],
         [3, 7],
       ] as const
-      const ec = linear(edgeColor(fill, u.ink, palette))
+      const ec = linear(u.pre ? palette.ringPre : edgeColor(fill, u.ink, palette))
       for (const [a, b] of pairs) {
         for (const k of [a, b]) {
           const p = corners[k]
@@ -972,17 +1081,20 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
       lamps.setMatrixAt(k, tmpMatrix.compose(tmpPos.set(tx, h + 0.51, tz), tmpQuat, tmpScale))
       lamps.setColorAt(k, linear(shadeHex(parseHex(u.fill, palette.decalDefault), 0.12)))
     })
-    for (const mesh of [bodies, plinths, poles, lampsOff, lamps]) {
+    for (const mesh of [bodies, ghosts, plinths, poles, lampsOff, lamps]) {
+      if (!mesh) continue
       mesh.instanceMatrix.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
       mesh.computeBoundingSphere()
       mesh.computeBoundingBox()
       root.add(mesh)
+      disposables.push(mesh)
     }
-    // 신호등이 하나도 없으면 빈 묶음은 그리지 않는다.
+    // 실물 · 신호등이 하나도 없으면 빈 묶음은 그리지 않는다.
+    plinths.visible = bodyUnits.length > 0
     for (const mesh of [poles, lampsOff, lamps]) mesh.visible = towered.length > 0
-    disposables.push(bodies, plinths, poles, lampsOff, lamps)
-    pickables.push(bodies)
+    for (const mesh of [bodies, ghosts]) if (mesh) pickables.push(mesh)
+    addMesh(status, kit.statusRing, root, DECAL_LAYER.status)
 
     const edgeGeo = new THREE.BufferGeometry()
     edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePos, 3))
@@ -1037,6 +1149,10 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     me,
     units,
     bodies,
+    ghosts,
+    slots,
+    bodyUnits,
+    ghostUnits,
     pickables,
     edgeColors,
     edgeBase,
@@ -1208,7 +1324,8 @@ function placeAtlas(
       polygonOffset: o.decal === true,
       polygonOffsetFactor: o.decal ? -1 - DECAL_LAYER.text : 0,
       polygonOffsetUnits: o.decal ? -2 - DECAL_LAYER.text * 2 : 0,
-      side: o.decal ? THREE.FrontSide : THREE.DoubleSide,
+      // 눕힌 글 · 설비 이름판 모두 바깥에서 본 앞면만 그린다 — 반투명 상자 너머로 먼 쪽 이름판의 뒷면(거울 글)이 비치지 않게.
+      side: THREE.FrontSide,
     })
     disposables.push(mat)
     const mesh = new THREE.Mesh(geo, mat)
@@ -1383,14 +1500,20 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
     applyHighlight(highlight)
   }
 
+  /** 설비 하나의 몸통 색을 바꾼다 — 실물이면 불투명 메시, 반입 전이면 반투명 메시의 그 인스턴스. */
+  function paintBody(i: number, color: THREE.Color): void {
+    const slot = built?.slots[i]
+    const mesh = slot?.mesh === 'ghost' ? built?.ghosts : built?.bodies
+    if (!slot || !mesh) return
+    mesh.setColorAt(slot.at, color)
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+  }
+
   function restoreLit(): void {
     if (!built || built.lit === null) return
     const i = built.lit
     const fill = built.fills[i]
-    if (built.bodies && fill) {
-      built.bodies.setColorAt(i, fill)
-      if (built.bodies.instanceColor) built.bodies.instanceColor.needsUpdate = true
-    }
+    if (fill) paintBody(i, fill)
     if (built.edgeColors && built.edgeBase) {
       const arr = built.edgeColors.array as Float32Array
       arr.set(built.edgeBase.subarray(i * 72, i * 72 + 72), i * 72)
@@ -1414,11 +1537,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
     const fill = built.fills[i]
     if (!unit || !fill) return
     const accentHex = kit.palette.accent
-    if (built.bodies) {
-      const lit = linear(mixHex(shadeHex(parseHex(unit.fill, kit.palette.decalDefault), 0.18), accentHex, 0.35))
-      built.bodies.setColorAt(i, lit)
-      if (built.bodies.instanceColor) built.bodies.instanceColor.needsUpdate = true
-    }
+    paintBody(i, linear(mixHex(shadeHex(parseHex(unit.fill, kit.palette.decalDefault), 0.18), accentHex, 0.35)))
     if (built.edgeColors) {
       const arr = built.edgeColors.array as Float32Array
       const a = linear(accentHex)
@@ -1490,14 +1609,17 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       return ndcToScreen(v.x, v.y, v.z, behind, cssW, cssH)
     },
     pickAt(clientX: number, clientY: number): string | null {
-      if (!built || !built.bodies) return null
+      if (!built || built.pickables.length === 0) return null
       const box = canvas.getBoundingClientRect()
       if (!(box.width > 0 && box.height > 0)) return null
       const ndc = new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, -(((clientY - box.top) / box.height) * 2 - 1))
       raycaster.setFromCamera(ndc, camera)
       const hit = raycaster.intersectObjects(built.pickables, false)[0]
-      if (!hit || hit.object !== built.bodies || hit.instanceId === undefined) return null
-      return built.units[hit.instanceId]?.id ?? null
+      if (!hit || hit.instanceId === undefined) return null
+      // 인스턴스 → 설비 차례(벽 · 기둥이 먼저 맞으면 설비가 아니다).
+      const order = hit.object === built.bodies ? built.bodyUnits : hit.object === built.ghosts ? built.ghostUnits : null
+      const at = order?.[hit.instanceId]
+      return at === undefined ? null : (built.units[at]?.id ?? null)
     },
     resize(widthPx: number, heightPx: number) {
       if (disposed) return

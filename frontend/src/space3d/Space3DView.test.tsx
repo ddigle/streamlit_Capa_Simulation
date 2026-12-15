@@ -1,16 +1,38 @@
-// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 큰 지도 설비 찾기 · 순회 · 좁은 칸 · 쓸 수 없음.
+// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 큰 지도 설비 찾기 · 순회 · 좁은 칸 · 테(반입 전 · 반출/이설 예정) · 기준일 넘기기 · 순회와 기준일의 이음 · 쓸 수 없음.
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
-import { Activity } from 'react'
+import { Activity, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { distanceText, panelFacts, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_ROWS } from './DataPanel.tsx'
-import { FADE_MS } from './dims.ts'
+import { TOKENS } from '../tokens/gen/tokens.ts'
+import { shortDay } from '../ui/stlike/dateRange.ts'
+import { TIP_CHAIN_MS } from '../ui/Tip.tsx'
+import { distanceText, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_ROWS, unitWords } from './DataPanel.tsx'
+import { nextDay } from './day.ts'
+import { FADE_MS, SNAP_RADIUS_M } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
 import { MapFind } from './MapFind.tsx'
 import { frontOfPortal, frontOfUnit, mapHit } from './mapPick.ts'
-import { bigMapSize, bufferStretch, MAP_FIND_GAP_PX, MAP_FIND_ROW_MIN_PX, MAP_FIND_ROW_PX, mapHitText, mapToFloor, minimapSize, nameBoxes, tagBoxes } from './Minimap.tsx'
+import { luminance, mixHex, scenePalette } from './materials.ts'
+import {
+  bigMapSize,
+  bufferStretch,
+  MAP_FIND_GAP_PX,
+  MAP_FIND_ROW_MIN_PX,
+  MAP_FIND_ROW_PX,
+  mapHitText,
+  mapRingStyle,
+  mapToFloor,
+  MAP_PRE_ALPHA,
+  MAP_RING_MIN_PX,
+  minimapSize,
+  nameBoxes,
+  tagBoxes,
+  tagPlace,
+  TAG_MAX_PX,
+  TAG_ROOM_PX,
+} from './Minimap.tsx'
 import { gazeTarget, isFree } from './motion.ts'
 import { arrivalPose, buildScene } from './scene.ts'
-import Space3DView, { forgetSpace3DPoses, MINIMAP_NARROW_PX, poseText, SPACE3D_COMMAND, type Space3DViewProps } from './Space3DView.tsx'
+import Space3DView, { DAY_COMMIT_MS, forgetSpace3DPoses, MINIMAP_NARROW_PX, poseText, SPACE3D_COMMAND, type Space3DViewProps } from './Space3DView.tsx'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { Space3DUnavailable, type FloorScene, type Pose, type ScreenPoint, type UnitBox, type ViewMode } from './types.ts'
 import { findUnits, unitName } from './unitFind.ts'
@@ -113,6 +135,13 @@ function lookingAt(scene: FloorScene): { id: string; pose: Pose } {
     if (pose) return { id: unit.id, pose }
   }
   throw new Error('바라볼 설비가 없다')
+}
+
+/** 합성 층의 설비 하나. */
+function unitOf(scene: FloorScene, id: string): UnitBox {
+  const unit = scene.units.find((item) => item.id === id)
+  if (!unit) throw new Error(`${id} 가 없다`)
+  return unit
 }
 
 /** 도면 자리(tx, ty)에서 가까운 차례로 훑은 빈 바닥 — 큰 지도에서도 통로 · 설비가 아닌 바닥으로 짚히는 곳. */
@@ -650,7 +679,7 @@ describe('3D 보기 화면', () => {
     expect(box().dataset['pose']).toBe(before)
   })
 
-  it('큰 지도에 마우스를 올리면 그 설비 · 통로를 짚고, 앱 풍선 지연 뒤 이름 · 갈 층 풍선이 선다', async () => {
+  it('큰 지도에 마우스를 올리면 그 설비 · 통로를 짚고, 앱 풍선 지연 뒤 이름 · 범례 · 단계 · 갈 층 풍선이 선다', async () => {
     const { view, box } = mount()
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
     fireEvent.click(view.getByTestId('capa-space3d-map-toggle'))
@@ -661,7 +690,8 @@ describe('3D 보기 화면', () => {
     fireEvent.pointerMove(plan, bigMapPoint(SCENE_1F, unit.rect.x + unit.rect.w / 2, unit.rect.y + unit.rect.h / 2))
     expect(plan.dataset['hover']).toBe(unit.id)
     expect(view.queryByRole('tooltip')).toBeNull()
-    await waitFor(() => expect(view.getByRole('tooltip').textContent).toBe(unit.label || unit.id), { timeout: 2500 })
+    await waitFor(() => expect(view.getByRole('tooltip').textContent).toBe(SPACE3D_TEXT.unitTag(unit.label || unit.id, unitWords(unit))), { timeout: 2500 })
+    expect(view.getByRole('tooltip').parentElement?.style.maxWidth).toBe(`${TAG_MAX_PX}px`)
     // 그 안에서 옮기면 곧바로 따라간다.
     const locked = SCENE_1F.portals.find((portal) => portal.locked !== null)
     if (!locked) throw new Error('잠긴 통로가 없다')
@@ -1650,9 +1680,15 @@ describe('3D 보기 도우미', () => {
     expect(bigMapSize({ w: 60, h: 40 }, { w: 1000, h: 700, top: 60, bottom: 60 }).h).toBeLessThan(fit.h)
     const unit = SCENE_1F.units[0]
     if (!unit) throw new Error('설비가 없다')
-    expect(mapHitText({ kind: 'unit', unit })).toBe(unit.label || unit.id)
-    // 꼬리 글은 설비에만, 이름 뒤에 붙는다.
-    expect(mapHitText({ kind: 'unit', unit }, SPACE3D_TEXT.tourMark(2)).endsWith(` · ${SPACE3D_TEXT.tourMark(2)}`)).toBe(true)
+    const words = unitWords(unit)
+    expect(mapHitText({ kind: 'unit', unit })).toBe(SPACE3D_TEXT.unitTag(unitName(unit), words))
+    const pre = mapHitText({ kind: 'unit', unit: unitOf(SCENE_1F, DEMO_IDS.preUnit) })
+    expect(pre.startsWith(`${DEMO_IDS.preUnit} · `) && pre.endsWith(` · ${SPACE3D_TEXT.ring.pre}`)).toBe(true)
+    expect(mapHitText({ kind: 'unit', unit: unitOf(SCENE_1F, DEMO_IDS.exitUnit) }).endsWith(` · ${SPACE3D_TEXT.ring.exit}`)).toBe(true)
+    for (const word of Object.values(SPACE3D_TEXT.ring)) expect(mapHitText({ kind: 'unit', unit })).not.toContain(word)
+    // 꼬리 글은 설비에만, 이름 · 낱말 뒤 맨 끝에 붙는다.
+    expect(mapHitText({ kind: 'unit', unit }, SPACE3D_TEXT.tourMark(2))).toBe(SPACE3D_TEXT.unitTag(unitName(unit), [...words, SPACE3D_TEXT.tourMark(2)]))
+    expect(mapHitText({ kind: 'unit', unit: unitOf(SCENE_1F, DEMO_IDS.preUnit) }, SPACE3D_TEXT.tourMark(2))).toBe(`${pre} · ${SPACE3D_TEXT.tourMark(2)}`)
     expect(mapHitText({ kind: 'unit', unit }, '')).toBe(mapHitText({ kind: 'unit', unit }))
     expect(mapHitText({ kind: 'floor' }, SPACE3D_TEXT.tourMark(2))).toBe('')
     expect(mapHitText({ kind: 'floor' })).toBe('')
@@ -1726,5 +1762,712 @@ describe('3D 보기 도우미', () => {
       expect(back.x).toBeCloseTo(148.75, 9)
       expect(back.y).toBeCloseTo(90, 9)
     }
+  })
+})
+
+describe('3D 테', () => {
+  it('칸의 data-rings 는 그 층에 보이는 반입 전 · 반출/이설 예정 수다', async () => {
+    const first = mount()
+    await waitFor(() => expect(first.box().dataset['ready']).toBe('1'))
+    expect(first.box().dataset['rings']).toBe('1,1')
+    first.view.unmount()
+    const second = mount({ data: demoFloor2FData() })
+    await waitFor(() => expect(second.box().dataset['ready']).toBe('1'))
+    expect(second.box().dataset['rings']).toBe('1,0')
+  })
+
+  it('둘러보기에서 누른 설비 — 반입 전 · 반출/이설 예정은 견본과 이름이 든 테 칩이 서고, 해당 없는 설비에는 없다', async () => {
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const chips = () => [...view.getByTestId('capa-space3d-panel').querySelectorAll<HTMLElement>('.capa-space3d-chip[data-ring]')]
+    for (const [id, kind] of [
+      [DEMO_IDS.preUnit, 'pre'],
+      [DEMO_IDS.exitUnit, 'exit'],
+    ] as const) {
+      send({ act: 'pick', id })
+      await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(id))
+      expect(view.getByTestId('capa-space3d-panel').dataset['ring']).toBe(kind)
+      expect(chips().map((chip) => [chip.dataset['ring'], chip.textContent])).toEqual([[kind, SPACE3D_TEXT.ring[kind]]])
+      expect(chips()[0]?.querySelector(`.capa-space3d-ring[data-ring="${kind}"]`)?.getAttribute('aria-hidden')).toBe('true')
+      // 테 글은 줄 접기를 타는 상태 줄에 들지 않는다.
+      const shown = Math.min(PANEL_ROWS, panelFacts(unitOf(SCENE_1F, id)).length)
+      expect(view.getByTestId('capa-space3d-panel').querySelectorAll('.capa-space3d-fact')).toHaveLength(shown)
+    }
+    send({ act: 'pick', id: 'DEMO-EQ-01' })
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe('DEMO-EQ-01'))
+    expect(view.getByTestId('capa-space3d-panel').dataset['ring']).toBeUndefined()
+    expect(chips()).toEqual([])
+  })
+
+  it('태그 줄 — 색 점은 범례 글 곁에 서고 단계 칩에는 글만, 테 칩이 끝이다', async () => {
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const unit = unitOf(SCENE_1F, DEMO_IDS.preUnit)
+    send({ act: 'pick', id: unit.id })
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(unit.id))
+    const tags = [...(view.getByTestId('capa-space3d-panel').querySelector('.capa-space3d-panel-tags')?.children ?? [])]
+    expect(tags.map((tag) => tag.textContent)).toEqual([unit.legend, unit.stage, SPACE3D_TEXT.ring.pre])
+    expect(tags.map((tag) => tag.querySelectorAll('.capa-space3d-dot').length)).toEqual([1, 0, 0])
+    expect(tags[0]?.firstElementChild?.classList.contains('capa-space3d-dot')).toBe(true)
+  })
+
+  it('테 칩 — 둘 다 사실이면 반입 전 먼저 둘 다, 단계 이름이 이미 「반출/이설 예정」 이면 거듭 세우지 않는다', () => {
+    const { pre, exit } = SPACE3D_TEXT.ring
+    expect(panelMarks({ pre: true, exitPlan: true, stage: '입고 예정' })).toEqual([
+      { kind: 'pre', text: pre },
+      { kind: 'exit', text: exit },
+    ])
+    expect(panelMarks({ pre: false, exitPlan: true, stage: ` ${exit} ` })).toEqual([])
+    expect(panelMarks({ pre: false, exitPlan: true, stage: '정지 예정' })).toEqual([{ kind: 'exit', text: exit }])
+    expect(panelMarks({ pre: false, exitPlan: false, stage: '가용' })).toEqual([])
+  })
+
+  it('설비 낱말 — 범례 · 단계 · 테 이름 차례로 잇고 빈 것 · 거듭된 것은 뺀다', () => {
+    const { pre, exit } = SPACE3D_TEXT.ring
+    expect(unitWords({ legend: '그룹 A', stage: '입고 예정', pre: true, exitPlan: false })).toEqual(['그룹 A', '입고 예정', pre])
+    expect(unitWords({ legend: null, stage: ' ', pre: false, exitPlan: false })).toEqual([])
+    expect(unitWords({ legend: '입고 예정', stage: '입고 예정', pre: false, exitPlan: false })).toEqual(['입고 예정'])
+    expect(unitWords({ legend: null, stage: exit, pre: false, exitPlan: true })).toEqual([exit])
+  })
+
+  it('지도 테 꼴 — 반입 전은 흐린 채움에 점선 하나, 반출/이설 예정은 짙은 바깥 획 다음 노랑 안 획, 작은 지도가 더 가늘다', () => {
+    const pre = mapRingStyle('pre', true, 20)
+    expect(pre.alpha).toBe(MAP_PRE_ALPHA)
+    expect(pre.alpha).toBeLessThan(1)
+    expect(pre.strokes.map((stroke) => [stroke.tone, stroke.dash.length])).toEqual([['pre', 2]])
+    const exit = mapRingStyle('exit', true, 20)
+    expect(exit.alpha).toBe(1)
+    expect(exit.strokes.map((stroke) => stroke.tone)).toEqual(['outline', 'exit'])
+    expect(exit.strokes[0]?.width ?? 0).toBeGreaterThan(exit.strokes[1]?.width ?? 0)
+    for (const ring of ['pre', 'exit'] as const) {
+      const small = mapRingStyle(ring, false, 20).strokes
+      mapRingStyle(ring, true, 20).strokes.forEach((stroke, i) => expect(small[i]?.width ?? Number.POSITIVE_INFINITY).toBeLessThan(stroke.width))
+      // 아주 작은 상자는 테가 덮을 바에는 그리지 않는다(흐림은 남음).
+      const tiny = mapRingStyle(ring, false, MAP_RING_MIN_PX - 1)
+      expect([tiny.alpha, tiny.strokes]).toEqual([ring === 'pre' ? MAP_PRE_ALPHA : 1, []])
+    }
+    expect(mapRingStyle(null, true, 20)).toEqual({ alpha: 1, strokes: [] })
+  })
+
+  it('반입 전 이름은 어느 채움 위에서도 읽힌다 — 바탕에 흐리게 섞은 채움과 테마 글자색의 대비가 두 테마 모두 4.5 이상', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const t = TOKENS.palettes[theme]
+      const { shade, sheen } = scenePalette(theme)
+      for (const fill of [shade, sheen, t.SPACE_UNIT_DEFAULT_FILL]) {
+        const pair = [luminance(mixHex(t.SURFACE, fill, MAP_PRE_ALPHA)), luminance(t.TEXT)]
+        expect((Math.max(...pair) + 0.05) / (Math.min(...pair) + 0.05)).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('큰 지도 풍선 자리 — 좁은 칸의 네 구석 · 가운데 어디서나 세 줄 상자가 칸 안 · 발치 위에 서고, 남은 폭이 넓은 쪽을 고른다', () => {
+    const room = { w: 354, h: 520, bottom: 92 }
+    for (const x of [8, 90, 177, 260, 346]) {
+      for (const y of [100, 250, 360, 424]) {
+        const at = tagPlace({ x, y }, room)
+        const left = at.flip ? at.x - at.maxW : at.x
+        const top = at.up ? at.y - TAG_ROOM_PX : at.y
+        expect(left).toBeGreaterThanOrEqual(0)
+        expect(left + at.maxW).toBeLessThanOrEqual(room.w)
+        expect(top).toBeGreaterThanOrEqual(0)
+        expect(top + TAG_ROOM_PX).toBeLessThanOrEqual(room.h - room.bottom)
+        expect(at.flip).toBe(x > room.w - x)
+        expect(at.maxW).toBeGreaterThanOrEqual(Math.min(TAG_MAX_PX, room.w / 2 - 24))
+      }
+    }
+    // 넓은 칸에서는 가장 큰 폭, 못 잰 칸이면 오른쪽 아래.
+    expect(tagPlace({ x: 900, y: 80 }, { w: 1200, h: 700 })).toMatchObject({ flip: true, up: false, maxW: TAG_MAX_PX })
+    expect(tagPlace({ x: 900, y: 80 }, { w: 0, h: 0 })).toMatchObject({ flip: false, up: false, maxW: TAG_MAX_PX })
+  })
+})
+
+describe('3D 기준일', () => {
+  const TODAY = '2026-12-14'
+  const RANGE = { today: TODAY, min: '2025-12-14', max: '2027-12-14', pinned: null }
+  /** TODAY 에서 n일 옮긴 날. */
+  const plus = (n: number) => {
+    let day = TODAY
+    for (let i = 0; i < Math.abs(n); i += 1) day = nextDay(day, n < 0 ? -1 : 1, RANGE)
+    return day
+  }
+
+  beforeEach(() => {
+    // happy-dom 의 창은 초점을 옮기지 않는다 — 브라우저처럼 닫힐 때 연 단추로 돌린다.
+    const openers = new WeakMap<HTMLDialogElement, HTMLElement>()
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
+      if (document.activeElement instanceof HTMLElement) openers.set(this, document.activeElement)
+      this.setAttribute('open', '')
+    })
+    vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) {
+      this.removeAttribute('open')
+      openers.get(this)?.focus()
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** 기준일을 넘길 수 있는 칸 — 처음 그림까지 진짜 시계로 기다린 뒤 가짜 시계로 바꾼다. answer 는 같은 층의 새 답이다. */
+  async function mountDay(more: Record<string, unknown> = {}, overrides: Partial<Space3DViewProps> = {}) {
+    const sent: string[] = []
+    const got = mount({ data: { ...demoFloor1FData(), ...more }, onAsOf: (day) => void sent.push(day), ...overrides })
+    await waitFor(() => expect(got.box().dataset['ready']).toBe('1'))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const pass = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+    const answer = (asOf: string, extra: Record<string, unknown> = {}) =>
+      got.view.rerender(<Space3DView {...got.props} data={{ ...demoFloor1FData(), ...more, asOf, ...extra }} />)
+    const button = (name: 'prev' | 'next' | 'today') => got.view.getByTestId(`capa-space3d-day-${name}`) as HTMLButtonElement
+    const field = () => got.view.getByTestId('capa-space3d-day-field').querySelector('.capa-date-field') as HTMLButtonElement
+    const key = (code: string, init: Record<string, unknown> = {}, target: Element = got.box()) =>
+      fireEvent.keyDown(target, { code, key: code === 'BracketLeft' ? '[' : code === 'BracketRight' ? ']' : code, ...init })
+    /** 마우스 누름 · 키 누름 — 앞의 것은 누름 사건이 먼저, 뒤의 것은 키가 먼저 온다. */
+    const tap = (target: HTMLElement) => {
+      fireEvent.pointerDown(target)
+      act(() => target.focus())
+      fireEvent.click(target)
+    }
+    const enter = (target: HTMLElement) => {
+      act(() => target.focus())
+      fireEvent.keyDown(target, { code: 'Enter', key: 'Enter' })
+      fireEvent.click(target)
+    }
+    const asOf = () => got.box().dataset['asof']
+    const waits = () => got.box().dataset['asofWait']
+    const tip = () => got.view.queryAllByRole('tooltip').map((node) => node.textContent)
+    const dayCell = (day: string) => got.box().querySelector(`[data-day="${day}"]`) as HTMLButtonElement
+    const apply = () => got.box().querySelector('.capa-date-apply') as HTMLButtonElement
+    return { ...got, sent, pass, answer, button, field, key, tap, enter, asOf, waits, tip, dayCell, apply }
+  }
+
+  it('onAsOf 가 없거나 범위 data 가 없으면 기준일 칸 · `[` `]` · 풍선의 기준일 줄이 모두 없다', async () => {
+    const { view, box } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    expect(view.queryByTestId('capa-space3d-day')).toBeNull()
+    expect(view.getByTestId('capa-space3d-foot').querySelector('.capa-space3d-foot-row')?.childElementCount).toBe(0)
+    expect(box().dataset['asof']).toBe(TODAY)
+    const before = box().dataset['pose']
+    fireEvent.keyDown(box(), { code: 'BracketRight', key: ']' })
+    expect(box().dataset['asof']).toBe(TODAY)
+    expect(box().dataset['pose']).toBe(before)
+    const help = () => box().querySelector('.capa-space3d-head [data-help]') as HTMLElement
+    fireEvent.click(help())
+    await waitFor(() => expect(view.getByRole('tooltip').textContent).toContain('지도'))
+    expect(view.getByRole('tooltip').textContent).not.toContain(SPACE3D_TEXT.day)
+    view.unmount()
+
+    const sent: string[] = []
+    const bare = mount({ data: { ...demoFloor1FData(), asOfMin: '' }, onAsOf: (day) => void sent.push(day) })
+    await waitFor(() => expect(bare.box().dataset['ready']).toBe('1'))
+    expect(bare.view.queryByTestId('capa-space3d-day')).toBeNull()
+    fireEvent.keyDown(bare.box(), { code: 'BracketRight', key: ']' })
+    expect(bare.box().dataset['asof']).toBe(TODAY)
+    bare.view.unmount()
+    expect(sent).toEqual([])
+
+    // 넘길 수 있으면 풍선 끝에 글쇠 줄이 붙는다.
+    const full = mount({ onAsOf: () => undefined })
+    await waitFor(() => expect(full.box().dataset['ready']).toBe('1'))
+    fireEvent.click(full.box().querySelector('.capa-space3d-head [data-help]') as HTMLElement)
+    await waitFor(() => expect(full.view.getByRole('tooltip').textContent).toContain(`${SPACE3D_TEXT.day} — [ 하루 앞 · ] 하루 뒤`))
+  })
+
+  it('‹ › 는 날짜 글을 곧바로 바꾸고 마지막 누름 0.4초 뒤 한 번 보낸다 — 그 사이 장면은 다시 걸지 않는다', async () => {
+    const { view, sent, pass, button, field, tap, asOf, waits } = await mountDay()
+    const group = view.getByTestId('capa-space3d-day')
+    expect(group.getAttribute('role')).toBe('group')
+    expect(group.getAttribute('aria-label')).toBe(SPACE3D_TEXT.day)
+    expect(view.getByTestId('capa-space3d-foot').contains(group)).toBe(true)
+    // Tab 차례 — 전날 · 날짜 칸 · 다음 날 · 오늘.
+    expect([...group.querySelectorAll('button')].filter((node) => !node.closest('dialog'))).toEqual([button('prev'), field(), button('next'), button('today')])
+    expect(button('prev').textContent).toBe(`‹${SPACE3D_TEXT.dayPrev}`)
+    expect(button('next').textContent).toBe(`›${SPACE3D_TEXT.dayNext}`)
+    const scenes = hold.made[0]?.scenes.length
+    tap(button('next'))
+    expect(asOf()).toBe(plus(1))
+    expect(field().textContent).toBe(shortDay(plus(1)))
+    pass(100)
+    tap(button('next'))
+    pass(100)
+    tap(button('next'))
+    expect(asOf()).toBe(plus(3))
+    expect(waits()).toBe('1')
+    expect(group.getAttribute('aria-busy')).toBe('true')
+    pass(DAY_COMMIT_MS - 1)
+    expect(sent).toEqual([])
+    pass(1)
+    expect(sent).toEqual([plus(3)])
+    pass(5000)
+    expect(sent).toEqual([plus(3)])
+    expect(hold.made[0]?.scenes.length).toBe(scenes)
+  })
+
+  it('같은 층 새 답은 칸을 다시 세우지 않고 자세 · 보는 법 · 큰 지도 · 누른 설비를 지킨다', async () => {
+    const { view, box, send, sent, pass, answer, key, asOf, waits } = await mountDay()
+    const node = box()
+    expect(node.dataset['units']).toBe(String(SCENE_1F.units.length))
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    send({ act: 'pick', id: DEMO_IDS.exitUnit })
+    fireEvent.click(view.getByTestId('capa-space3d-map-toggle'))
+    const pose = node.dataset['pose']
+    key('BracketLeft')
+    for (let i = 1; i < 30; i += 1) key('BracketLeft', { repeat: true })
+    expect(asOf()).toBe('2026-11-14')
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual(['2026-11-14'])
+    answer('2026-11-14')
+    expect(box()).toBe(node)
+    expect(hold.made).toHaveLength(1)
+    expect(hold.made[0]?.scenes.at(-1)?.units.some((unit) => unit.id === 'DEMO-EQ-12')).toBe(true)
+    expect(node.dataset['units']).toBe(String(SCENE_1F.units.length + 1))
+    expect([node.dataset['pose'], node.dataset['mode'], node.dataset['map'], asOf(), waits()]).toEqual([pose, 'orbit', '1', '2026-11-14', undefined])
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(DEMO_IDS.exitUnit)
+    // 누른 설비가 없는 날에는 데이터 창만 숨고, 있는 날로 돌아오면 다시 뜬다.
+    answer('2027-03-01')
+    expect(view.queryByTestId('capa-space3d-panel')).toBeNull()
+    answer(TODAY)
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(DEMO_IDS.exitUnit)
+  })
+
+  it('선 자리에 그날 설비가 들어서면 바라보는 쪽 그대로 가장 가까운 빈 자리로 비켜 선다', async () => {
+    const { box, send, answer } = await mountDay()
+    const stood: Pose = { x: 19, y: 30.5, yaw: 0.7, pitch: -0.2 }
+    send({ act: 'pose', ...stood })
+    expect(box().dataset['pose']).toBe(poseText(stood))
+    answer('2026-11-14')
+    const scene = hold.made[0]?.scenes.at(-1)
+    if (!scene) throw new Error('장면이 없다')
+    expect(isFree(stood.x, stood.y, scene)).toBe(false)
+    const [x = 0, y = 0, yaw, pitch] = (box().dataset['pose'] ?? '').split(',').map(Number)
+    expect(isFree(x, y, scene)).toBe(true)
+    expect(Math.hypot(x - stood.x, y - stood.y)).toBeLessThanOrEqual(SNAP_RADIUS_M)
+    expect([x.toFixed(2), y.toFixed(2)]).not.toEqual([scene.spawn.x.toFixed(2), scene.spawn.y.toFixed(2)])
+    expect([yaw, pitch]).toEqual([stood.yaw, stood.pitch])
+  })
+
+  it('보낼 날이 이미 쥔 날과 같으면 보내지 않는다', async () => {
+    const { sent, pass, button, tap, asOf, waits } = await mountDay()
+    tap(button('next'))
+    pass(200)
+    tap(button('prev'))
+    expect(asOf()).toBe(TODAY)
+    pass(2000)
+    expect(sent).toEqual([])
+    expect([asOf(), waits()]).toEqual([TODAY, undefined])
+  })
+
+  it('한 틀 안에서 두 번 넘겨도 이틀이다', async () => {
+    const { box, sent, pass, asOf } = await mountDay()
+    const press = () => void box().dispatchEvent(new KeyboardEvent('keydown', { code: 'BracketRight', key: ']', bubbles: true }))
+    act(() => {
+      press()
+      press()
+    })
+    expect(asOf()).toBe(plus(2))
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual([plus(2)])
+  })
+
+  it('날짜 판 「적용」 은 기다리지 않고 보내고, 고른 날은 답을 기다리는 동안에도 보인다 — 마우스로 적용하면 초점이 칸, 키로 적용하면 날짜 칸', async () => {
+    const { view, box, sent, answer, field, tap, enter, asOf, waits, dayCell, apply } = await mountDay()
+    const dialog = () => box().querySelector('dialog') as HTMLDialogElement
+    tap(field())
+    expect(dialog().open).toBe(true)
+    expect(dialog().querySelector('.capa-date-title-text')?.textContent).toBe(SPACE3D_TEXT.day)
+    tap(dayCell('2026-12-24'))
+    expect(sent).toEqual([])
+    tap(apply())
+    expect(dialog().open).toBe(false)
+    expect(sent).toEqual(['2026-12-24'])
+    expect([asOf(), waits(), field().textContent]).toEqual(['2026-12-24', '1', '26.12.24'])
+    expect(document.activeElement).toBe(box())
+    answer('2026-12-24')
+    expect([asOf(), waits()]).toEqual(['2026-12-24', undefined])
+    expect(view.getByTestId('capa-space3d-day').getAttribute('aria-busy')).toBeNull()
+
+    // 키로 열고 고르면 날짜 칸에 남는다.
+    enter(field())
+    enter(dayCell('2026-12-10'))
+    enter(apply())
+    expect(sent).toEqual(['2026-12-24', '2026-12-10'])
+    expect(document.activeElement).toBe(field())
+    answer('2026-12-10')
+    // 마우스로 고른 자리에서 Enter 로 적용한 것도 키로 누른 것이다(그 키 안에서 적용됨).
+    tap(field())
+    tap(dayCell('2026-12-11'))
+    fireEvent.keyDown(dayCell('2026-12-11'), { key: 'Enter', code: 'Enter' })
+    expect(sent.at(-1)).toBe('2026-12-11')
+    expect(document.activeElement).toBe(field())
+  })
+
+  it('답을 기다리는 동안 › 를 누르면 고른 날에서 이어 간다', async () => {
+    const { sent, pass, answer, button, field, tap, asOf, waits, dayCell, apply } = await mountDay()
+    tap(field())
+    tap(dayCell('2026-12-20'))
+    tap(apply())
+    tap(button('next'))
+    expect(asOf()).toBe('2026-12-21')
+    // 먼저 보낸 날의 답이 와도 모으는 중인 날을 지우지 않는다.
+    answer('2026-12-20')
+    expect([asOf(), waits()]).toEqual(['2026-12-21', '1'])
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual(['2026-12-20', '2026-12-21'])
+    // 보낸 날로 되돌리면 다시 보낸다(쥔 날은 마지막에 보낸 날).
+    tap(button('prev'))
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual(['2026-12-20', '2026-12-21', '2026-12-20'])
+  })
+
+  it('서버가 다른 날로 답하면(범위 끝 · 고정) 그 날을 보인다', async () => {
+    const { sent, pass, answer, button, tap, asOf, waits } = await mountDay()
+    tap(button('next'))
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual([plus(1)])
+    answer('2026-12-01')
+    expect([asOf(), waits()]).toEqual(['2026-12-01', undefined])
+    tap(button('next'))
+    expect(asOf()).toBe('2026-12-02')
+  })
+
+  it('키 자리 — ‹ · 날짜 칸에 초점을 둔 채 `]` 도 받고, 날짜 판 안의 `]` 와 날짜 칸의 방향키는 받지 않는다', async () => {
+    const { box, pass, sent, button, field, key, tap, asOf, dayCell } = await mountDay()
+    key('BracketRight', {}, button('prev'))
+    key('BracketRight', {}, field())
+    expect(asOf()).toBe(plus(2))
+    key('ArrowRight', {}, field())
+    expect(asOf()).toBe(plus(2))
+    tap(field())
+    const before = box().dataset['pose']
+    key('BracketRight', {}, dayCell('2026-12-18'))
+    key('KeyM', {}, dayCell('2026-12-18'))
+    expect([asOf(), box().dataset['map'], box().dataset['pose']]).toEqual([plus(2), undefined, before])
+    // 판 안 Esc 는 판만 닫는다.
+    key('KeyM')
+    expect(box().dataset['map']).toBe('1')
+    key('Escape', {}, dayCell('2026-12-18'))
+    expect([(box().querySelector('dialog') as HTMLDialogElement).open, box().dataset['map']]).toEqual([false, '1'])
+    fireEvent.keyDown(document.body, { code: 'BracketRight', key: ']' })
+    expect(asOf()).toBe(plus(2))
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual([plus(2)])
+  })
+
+  it('칸에서 `[` `]` 는 하루 — 달리는 중(Shift)에도 하루이고 걷지 않으며, 둘러보기 · 큰 지도를 연 동안도 받는다', async () => {
+    const { view, box, key, asOf } = await mountDay()
+    const before = box().dataset['pose']
+    key('BracketRight')
+    key('BracketRight', { key: 'ㅔ' })
+    expect([asOf(), box().dataset['pose']]).toEqual([plus(2), before])
+    for (const mod of ['ctrlKey', 'metaKey', 'altKey']) key('BracketRight', { [mod]: true })
+    expect(asOf()).toBe(plus(2))
+    key('ShiftLeft', { shiftKey: true })
+    key('KeyW', { shiftKey: true })
+    key('BracketRight', { shiftKey: true, key: '}' })
+    expect(asOf()).toBe(plus(3))
+    fireEvent.keyUp(box(), { code: 'KeyW' })
+    fireEvent.keyUp(box(), { code: 'ShiftLeft' })
+    key('KeyM')
+    expect(box().dataset['map']).toBe('1')
+    key('BracketLeft')
+    expect(asOf()).toBe(plus(2))
+    key('KeyM')
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    key('BracketLeft')
+    expect([asOf(), box().dataset['mode']]).toEqual([plus(1), 'orbit'])
+  })
+
+  it('범위 끝 · 오늘은 잠그고 까닭 풍선을 단다 — 초점을 잃지 않고, 「오늘」 은 기다리지 않고 보낸다', async () => {
+    const { sent, pass, answer, button, field, tap, enter, asOf, box } = await mountDay({ asOf: nextDay(RANGE.min, 1, RANGE) })
+    const prev = button('prev')
+    expect(prev.getAttribute('aria-disabled')).toBeNull()
+    enter(prev)
+    expect(asOf()).toBe(RANGE.min)
+    expect(button('prev')).toBe(prev)
+    expect(prev.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(prev)
+    enter(prev)
+    expect([asOf(), document.activeElement === prev]).toEqual([RANGE.min, true])
+    expect(prev.parentElement?.textContent).toContain(SPACE3D_TEXT.dayFirst)
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual([RANGE.min])
+    answer(RANGE.min)
+
+    // 「오늘」 — 곧바로 보내고 잠기며, 키로 눌렀으면 초점이 날짜 칸으로 간다.
+    enter(button('today'))
+    expect(sent).toEqual([RANGE.min, TODAY])
+    expect(asOf()).toBe(TODAY)
+    expect(button('today').getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(field())
+
+    // 마지막 날 — › 가 잠긴다. 마우스로 누른 것은 초점이 칸으로 돌아간다.
+    answer(nextDay(RANGE.max, -1, RANGE))
+    tap(button('next'))
+    expect(asOf()).toBe(RANGE.max)
+    expect(document.activeElement).toBe(box())
+    expect(button('next').getAttribute('aria-disabled')).toBe('true')
+    expect(button('next').parentElement?.textContent).toContain(SPACE3D_TEXT.dayLast)
+    pass(DAY_COMMIT_MS)
+    tap(button('today'))
+    expect(sent).toEqual([RANGE.min, TODAY, RANGE.max, TODAY])
+    expect(document.activeElement).toBe(box())
+  })
+
+  it('오늘이면 「오늘」 이 잠기고, 올려 두면 앱 풍선 지연 뒤 까닭이 뜬다 — 누름은 아무 일도 하지 않는다', async () => {
+    // 앞 갈래에서 닫힌 풍선의 이어 가기 창을 넘긴다(그 안이면 곧바로 뜬다).
+    await new Promise((resolve) => setTimeout(resolve, TIP_CHAIN_MS + 50))
+    const { sent, pass, button, tap, asOf, tip } = await mountDay()
+    expect(button('today').getAttribute('aria-disabled')).toBe('true')
+    const spot = button('today').parentElement as HTMLElement
+    fireEvent.pointerEnter(spot)
+    pass(900)
+    expect(tip()).toEqual([])
+    pass(200)
+    expect(tip()).toEqual([SPACE3D_TEXT.isToday])
+    fireEvent.pointerLeave(spot)
+    tap(button('today'))
+    pass(DAY_COMMIT_MS)
+    expect([asOf(), sent]).toEqual([TODAY, []])
+  })
+
+  it('보내지 않은 날은 통로 옮김 · 내려감 앞에 먼저 한 번 보낸다', async () => {
+    const order: string[] = []
+    const first = await mountDay({}, { onAsOf: (day) => void order.push(`기준일 ${day}`), onTravel: (param) => void order.push(`옮김 ${param}`) })
+    const open = SCENE_1F.portals.find((portal) => portal.locked === null)
+    if (!open) throw new Error('열린 통로가 없다')
+    first.send({ act: 'pose', ...facing(open.center, open.normal, 4) })
+    first.key('BracketRight')
+    first.send({ act: 'walk', forward: 1, ms: 3000 })
+    expect(order).toEqual([`기준일 ${plus(1)}`])
+    // 옮기는 동안은 쉰다.
+    first.key('BracketRight')
+    expect(first.asOf()).toBe(plus(1))
+    first.pass(FADE_MS)
+    expect(order).toEqual([`기준일 ${plus(1)}`, `옮김 ${open.targetParam}`])
+    first.view.unmount()
+    expect(order).toHaveLength(2)
+    vi.useRealTimers()
+
+    forgetSpace3DPoses()
+    const second = await mountDay()
+    second.key('BracketLeft')
+    second.view.unmount()
+    expect(second.sent).toEqual([plus(-1)])
+    vi.useRealTimers()
+
+    // 두 번 세우는 개발 판(StrictMode)에서도 모은 날이 없으면 보내지 않는다.
+    const quiet: string[] = []
+    const strict = render(
+      <StrictMode>
+        <Space3DView {...second.props} onAsOf={(day) => void quiet.push(day)} />
+      </StrictMode>,
+    )
+    await waitFor(() => expect(strict.getByTestId('capa-space3d').dataset['ready']).toBe('1'))
+    strict.unmount()
+    expect(quiet).toEqual([])
+  })
+
+  it('화면이 숨으면(Activity) 모으던 날을 한 번 보내고, 돌아와도 고른 날을 보이며 답을 기다린다', async () => {
+    const sent: string[] = []
+    const tree = (mode: 'visible' | 'hidden', asOf: string | null = null) => (
+      <Activity mode={mode}>
+        <Space3DView {...props} data={asOf ? { ...demoFloor1FData(), asOf } : props.data} />
+      </Activity>
+    )
+    const props: Space3DViewProps = {
+      data: demoFloor1FData(),
+      floors: DEMO_FLOORS,
+      theme: 'light',
+      arrivalFrom: null,
+      onTravel: () => undefined,
+      onNotice: () => undefined,
+      onUnavailable: () => undefined,
+      onAsOf: (day) => void sent.push(day),
+    }
+    const view = render(tree('visible'))
+    const box = () => view.getByTestId('capa-space3d')
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    fireEvent.keyDown(box(), { code: 'BracketRight', key: ']' })
+    view.rerender(tree('hidden'))
+    expect(sent).toEqual([plus(1)])
+    view.rerender(tree('visible'))
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    expect([box().dataset['asof'], box().dataset['asofWait']]).toEqual([plus(1), '1'])
+    view.rerender(tree('visible', plus(1)))
+    expect([box().dataset['asof'], box().dataset['asofWait']]).toEqual([plus(1), undefined])
+    await new Promise((resolve) => setTimeout(resolve, DAY_COMMIT_MS + 100))
+    expect(sent).toEqual([plus(1)])
+  })
+
+  it('필요 단축 고정이면 「오늘 고정」 값 칸 하나다 — ‹ › 오늘 · 날짜 판 · `[` `]` 가 없고 풍선은 서버 글이다', async () => {
+    const why = '필요 단축은 오늘 기준(DEMO)'
+    const { view, box, sent, pass, answer, key, asOf, waits, tip } = await mountDay({ asOfPinned: why })
+    const value = view.getByTestId('capa-space3d-day-pinned')
+    expect(value.textContent).toBe(`${TODAY} · 오늘 고정`)
+    expect(value.closest('.capa-space3d-foot-row')).toBeTruthy()
+    for (const name of ['', '-prev', '-next', '-field', '-today']) expect(view.queryByTestId(`capa-space3d-day${name}`)).toBeNull()
+    expect(box().querySelector('.capa-space3d-head [data-help]')?.parentElement?.textContent).not.toContain(SPACE3D_TEXT.dayNextHelp)
+    key('BracketRight')
+    pass(DAY_COMMIT_MS)
+    expect([asOf(), sent]).toEqual([TODAY, []])
+    const spot = value.closest('.capa-space3d-day') as HTMLElement
+    expect(spot.tabIndex).toBe(0)
+    fireEvent.pointerEnter(spot)
+    pass(1100)
+    expect(tip()).toEqual([why])
+
+    // 모으는 중에 고정 답이 와도 값 칸은 서버의 오늘이고, 고른 날은 화면이 쥔다.
+    answer(TODAY, { asOfPinned: null })
+    key('BracketRight')
+    answer(TODAY, { asOfPinned: why })
+    expect([view.getByTestId('capa-space3d-day-pinned').textContent, asOf(), waits()]).toEqual([`${TODAY} · 오늘 고정`, TODAY, undefined])
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual([plus(1)])
+    expect([asOf(), waits()]).toEqual([TODAY, undefined])
+  })
+
+  it(`칸 폭이 ${MINIMAP_NARROW_PX}px 보다 좁으면 「오늘」 단추만 걷고 ‹ · 날짜 · › 는 남는다`, async () => {
+    let width = MINIMAP_NARROW_PX - 140
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-stage') ? width : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-stage') ? 600 : 0
+    })
+    const slim = await mountDay()
+    expect(slim.view.queryByTestId('capa-space3d-day-today')).toBeNull()
+    expect([slim.button('prev'), slim.field(), slim.button('next')].every(Boolean)).toBe(true)
+    expect(slim.field().textContent).toBe(shortDay(TODAY))
+    slim.view.unmount()
+    vi.useRealTimers()
+    width = 1000
+    const wide = await mountDay()
+    expect(wide.button('today').textContent).toBe(SPACE3D_TEXT.today)
+  })
+
+  it('큰 지도에 마우스를 멈춰 둔 채 날을 넘기면 그 자리를 그날 장면으로 다시 짚는다 — 반입 전 글이 걷히고, 사라진 설비는 쥐지 않고, 돌아오면 다시 짚는다', async () => {
+    const { view, answer, key, pass, tip } = await mountDay()
+    key('KeyM')
+    const plan = view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' })
+    const at = (unit: UnitBox) => bigMapPoint(SCENE_1F, unit.rect.x + unit.rect.w / 2, unit.rect.y + unit.rect.h / 2)
+    const pre = unitOf(SCENE_1F, DEMO_IDS.preUnit)
+    fireEvent.pointerEnter(plan)
+    fireEvent.pointerMove(plan, at(pre))
+    pass(1100)
+    expect(tip()).toEqual([expect.stringContaining(SPACE3D_TEXT.ring.pre)])
+    answer('2027-01-15')
+    expect(plan.dataset['hover']).toBe(pre.id)
+    expect(tip()).toEqual([expect.stringContaining(pre.label)])
+    expect(tip()[0]).not.toContain(SPACE3D_TEXT.ring.pre)
+
+    const exit = unitOf(SCENE_1F, DEMO_IDS.exitUnit)
+    fireEvent.pointerMove(plan, at(exit))
+    expect(plan.dataset['hover']).toBe(exit.id)
+    answer('2027-03-01')
+    expect(plan.dataset['hover']).toBe('')
+    expect(tip()).toEqual([])
+    answer('2027-01-15')
+    expect(plan.dataset['hover']).toBe(exit.id)
+    expect(tip()).toEqual([expect.stringContaining(exit.label)])
+
+    // 지도를 벗어난 뒤의 새 답은 아무것도 짚지 않는다.
+    fireEvent.pointerLeave(plan)
+    answer('2027-01-16')
+    expect(plan.dataset['hover']).toBe('')
+    expect(tip()).toEqual([])
+  })
+
+  it.each([
+    ['KeyW', 'w'],
+    ['ShiftLeft', 'Shift'],
+  ])('%s 를 누르고 있는 채 › 를 마우스로 눌러도 초점이 칸으로 돌아온다 — 되풀이 키는 새 누름이 아니다', async (code, name) => {
+    const { box, button, key, enter } = await mountDay()
+    const next = button('next')
+    act(() => box().focus())
+    key(code, { key: name })
+    fireEvent.pointerDown(next)
+    act(() => next.focus())
+    key(code, { key: name, repeat: true }, next)
+    fireEvent.click(next)
+    expect(document.activeElement).toBe(box())
+    // 키로 누른 때는 그대로 단추에 남는다.
+    enter(next)
+    expect(document.activeElement).toBe(next)
+  })
+})
+
+describe('3D 이음', () => {
+  const STOPS = ['DEMO-EQ-01', DEMO_IDS.exitUnit, 'DEMO-EQ-07'] as const
+
+  /** 순회가 선 채 큰 지도를 연 칸 — 기준일 칸도 선다. answer 는 같은 층의 새 답이다. */
+  async function mountJoined(asOf?: string) {
+    const data = (day?: string) => ({ ...demoFloor1FData(), ...(day ? { asOf: day } : {}) })
+    const made = mount({ data: data(asOf), onAsOf: () => undefined })
+    const { view, box, send, props } = made
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    send({ act: 'tour', ids: STOPS })
+    fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    expect(box().dataset['map']).toBe('1')
+    const answer = (day: string) => view.rerender(<Space3DView {...props} data={data(day)} />)
+    const plan = () => view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' })
+    return { ...made, answer, plan }
+  }
+
+  it('큰 지도를 연 때 Tab 차례는 「지도」 → 풍선 → 찾기 칸 → 「순회 시작」 → 순회 띠 → 기준일이다', async () => {
+    const { view, box, answer } = await mountJoined()
+    answer('2027-03-01')
+    const stops = [...box().querySelectorAll<HTMLElement>('button, input, [tabindex]')].filter(
+      (node) => !node.closest('dialog') && node.tabIndex >= 0 && !node.matches(':disabled'),
+    )
+    const from = stops.indexOf(view.getByTestId('capa-space3d-map-toggle'))
+    const bar = view.getByTestId('capa-space3d-tour')
+    expect(stops.slice(from)).toEqual([
+      view.getByTestId('capa-space3d-map-toggle'),
+      box().querySelector('.capa-space3d-head [data-help]'),
+      view.getByTestId('capa-space3d-find'),
+      view.getByTestId('capa-space3d-tour-start'),
+      view.getByTestId('capa-space3d-tour-prev'),
+      bar.querySelector('.capa-space3d-tour-name'),
+      bar.querySelector('.capa-space3d-tour-missing'),
+      view.getByTestId('capa-space3d-tour-next'),
+      view.getByTestId('capa-space3d-tour-end'),
+      view.getByTestId('capa-space3d-day-prev'),
+      view.getByTestId('capa-space3d-day-field').querySelector('.capa-date-field'),
+      view.getByTestId('capa-space3d-day-next'),
+      view.getByTestId('capa-space3d-day-today'),
+    ])
+  })
+
+  it('큰 지도에 마우스를 멈춰 둔 채 날을 넘기고 순회를 끝내면 풍선의 테 이름 · 차례 번호가 함께 따른다', async () => {
+    const { view, send, answer, plan } = await mountJoined()
+    const exit = unitOf(SCENE_1F, DEMO_IDS.exitUnit)
+    const tip = () => view.queryAllByRole('tooltip').map((node) => node.textContent)
+    const full = (words: readonly string[]) => [SPACE3D_TEXT.unitTag(unitName(exit), words)]
+    fireEvent.pointerEnter(plan())
+    fireEvent.pointerMove(plan(), bigMapPoint(SCENE_1F, exit.rect.x + exit.rect.w / 2, exit.rect.y + exit.rect.h / 2))
+    await waitFor(() => expect(tip()).toEqual(full([...unitWords(exit), SPACE3D_TEXT.tourMark(2)])), { timeout: 2500 })
+    expect(unitWords(exit)).toContain(SPACE3D_TEXT.ring.exit)
+    // 그날 도면에서 사라지면 풍선 · 번호가 없고, 되돌아오면 다시 짚는다.
+    answer('2027-03-01')
+    expect(tip()).toEqual([])
+    expect(plan().dataset['tour']).toBe(`1:${STOPS[0]},3:${STOPS[2]}`)
+    answer('2026-12-14')
+    expect(tip()).toEqual(full([...unitWords(exit), SPACE3D_TEXT.tourMark(2)]))
+    send({ act: 'tour', ids: [] })
+    expect(tip()).toEqual(full(unitWords(exit)))
+  })
+
+  it('기준일을 넘겨 지금 차례 설비가 그날 도면에서 사라지면 차례 수는 그대로 「(없음)」 이고, N 은 있는 설비로 간다', async () => {
+    const { view, box, answer } = await mountJoined()
+    fireEvent.keyDown(box(), { code: 'KeyN', key: 'n' })
+    expect([box().dataset['tour'], box().dataset['tourId']]).toEqual(['2/3', DEMO_IDS.exitUnit])
+    answer('2027-03-01')
+    const bar = () => view.getByTestId('capa-space3d-tour').textContent
+    expect(box().dataset['tour']).toBe('2/3')
+    expect(bar()).toContain(SPACE3D_TEXT.tourGone(unitName(unitOf(SCENE_1F, DEMO_IDS.exitUnit))))
+    expect(bar()).toContain(SPACE3D_TEXT.tourMissing(1))
+    fireEvent.keyDown(box(), { code: 'KeyN', key: 'n' })
+    expect([box().dataset['tour'], box().dataset['tourId']]).toEqual(['3/3', STOPS[2]])
+    answer('2026-12-14')
+    expect(bar()).not.toContain(SPACE3D_TEXT.tourMissing(1))
   })
 })

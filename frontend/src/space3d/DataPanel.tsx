@@ -1,9 +1,10 @@
-// Purpose: 3D 보기 데이터 창 — 시선이 향한(걷기) · 누른(둘러보기) 설비 위에 붙는 작은 카드(이름 · 범례 · 단계 · 상태 줄 · 거리)와 그 자리 셈.
+// Purpose: 3D 보기 데이터 창 — 시선이 향한(걷기) · 누른(둘러보기) 설비 위에 붙는 작은 카드(이름 · 범례 · 단계 · 테 · 상태 줄 · 거리)와 그 자리 셈.
 // 줄은 장면이 지은 차례 그대로(호기 정보 창 칸 · 지연 · 비가동 — 단계 칩과 같은 「단계」 줄만 거름)이고 PANEL_ROWS 줄까지 보인 뒤 나머지는 접는다. 자리는 부르는 쪽이
 // 그림 자리(project)를 따라 transform 으로 옮긴다 — 카드는 다시 그리지 않는다.
 import { useState, type Ref } from 'react'
+import { unitRing } from './scene.ts'
 import { SPACE3D_TEXT } from './texts.ts'
-import type { Fact, ScreenPoint, UnitBox } from './types.ts'
+import type { Fact, ScreenPoint, UnitBox, UnitRing } from './types.ts'
 
 /** 접기 전 보이는 상태 줄 수. */
 export const PANEL_ROWS = 10
@@ -75,12 +76,28 @@ export function panelFacts(unit: Pick<UnitBox, 'facts' | 'stage'>): readonly Fac
   return unit.facts.filter((fact) => !(fact.name === STAGE_FACT && fact.value.trim() === stage))
 }
 
+/** 카드가 세우는 테 칩 — 반입 전 · 반출/이설 예정(둘 다 사실이면 둘 다, 반입 전 먼저). 단계 칩이 이미 「반출/이설 예정」 이면 거듭 세우지 않는다(UI-TXT-07). */
+export function panelMarks(unit: Pick<UnitBox, 'pre' | 'exitPlan' | 'stage'>): { kind: UnitRing; text: string }[] {
+  const marks: { kind: UnitRing; text: string }[] = []
+  if (unit.pre) marks.push({ kind: 'pre', text: SPACE3D_TEXT.ring.pre })
+  if (unit.exitPlan && unit.stage.trim() !== SPACE3D_TEXT.ring.exit) marks.push({ kind: 'exit', text: SPACE3D_TEXT.ring.exit })
+  return marks
+}
+
+/** 설비를 말하는 낱말 — 범례 글 · 단계 · 테 이름 차례. 빈 것 · 거듭된 것은 뺀다(큰 지도 풍선). */
+export function unitWords(unit: Pick<UnitBox, 'legend' | 'stage' | 'pre' | 'exitPlan'>): string[] {
+  const words = [unit.legend ?? '', unit.stage, ...panelMarks(unit).map((mark) => mark.text)].map((word) => word.trim())
+  return [...new Set(words)].filter(Boolean)
+}
+
 export function DataPanel(props: { unit: UnitBox; distance: number | null; ref?: Ref<HTMLDivElement> | undefined }) {
   const { unit, ref } = props
   const [open, setOpen] = useState(false)
   const facts = panelFacts(unit)
   const rows = open ? facts : facts.slice(0, PANEL_ROWS)
   const rest = facts.length - PANEL_ROWS
+  // 색 점 — 상자 색의 뜻인 범례 글 곁에 선다(범례 글이 없으면 단계 칩 앞).
+  const dot = <span className="capa-space3d-dot" style={{ background: unit.fill }} aria-hidden="true" />
   return (
     // 카드 안 누름(줄 펼치기)이 칸의 둘러보기 · 마우스 잡기로 번지지 않게 한다.
     <div
@@ -88,6 +105,7 @@ export function DataPanel(props: { unit: UnitBox; distance: number | null; ref?:
       className="capa-space3d-panel"
       data-testid="capa-space3d-panel"
       data-unit={unit.id}
+      data-ring={unitRing(unit) ?? undefined}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className="capa-space3d-panel-head">
@@ -95,13 +113,21 @@ export function DataPanel(props: { unit: UnitBox; distance: number | null; ref?:
         {props.distance !== null ? <span className="capa-space3d-panel-distance">{distanceText(props.distance)}</span> : null}
       </div>
       <div className="capa-space3d-panel-tags">
-        {unit.legend ? <span className="capa-space3d-panel-legend">{unit.legend}</span> : null}
-        {unit.stage ? (
-          <span className="capa-space3d-chip">
-            <span className="capa-space3d-dot" style={{ background: unit.fill }} aria-hidden="true" />
-            {unit.stage}
+        {unit.legend ? (
+          <span className="capa-space3d-panel-legend">
+            {dot}
+            {unit.legend}
           </span>
+        ) : unit.stage ? (
+          dot
         ) : null}
+        {unit.stage ? <span className="capa-space3d-chip">{unit.stage}</span> : null}
+        {panelMarks(unit).map((mark) => (
+          <span key={mark.kind} className="capa-space3d-chip" data-ring={mark.kind}>
+            <span className="capa-space3d-ring" data-ring={mark.kind} aria-hidden="true" />
+            {mark.text}
+          </span>
+        ))}
       </div>
       {rows.length ? (
         <dl className="capa-space3d-facts">

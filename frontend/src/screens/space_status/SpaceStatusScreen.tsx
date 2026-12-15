@@ -19,7 +19,8 @@
 // 필요 단축 일정 「도면에서 보기」 주소(?layer=short&floor=&proc=&target=)는 받는 즉시 색 기준 · 목표 · 칩 · 층을 적고 걷는다.
 // 「3D 보기」(상자 반입 일정 밑 토글 — FAB 전체 · 배치 편집 중에는 값을 쥔 채 잠김)를 켠 층 보기는 섬 자리에 3D 칸(늦게 받는 조각)이
 // 서고, 「배치 편집」 켜기는 그 칸 머리 조각에 선다. 3D 통로는 층 사용 초안이 없을 때만 그 층을 열고, 닿은 층의 3D 칸이 떠나온 층의
-// 통로 앞에 선다. 3D 를 그릴 수 없으면 토글을 끄고 알린다.
+// 통로 앞에 선다. 3D 칸의 기준일은 섬 asOf 와 같은 칸에 적고 다시 묻는다(같은 층이면 칸은 다시 서지 않는다). 3D 를 그릴 수 없으면
+// 토글을 끄고 알린다.
 import { useQueryClient } from '@tanstack/react-query'
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDocumentTheme } from '../../charts/theme.ts'
@@ -909,6 +910,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     },
     [metaFloors, floorPending, refusedTexts, showFloorNotice, notify, openTarget],
   )
+  // 3D 칸이 넘긴 기준일 — 섬 asOf 사건과 같은 판정 · 같은 칸(도면 페이더 · 다른 층도 이 날로 선다).
+  const asOf3d = useCallback((day: string) => {
+    if (DAY.test(day)) setAsOf(day)
+  }, [])
   const notice3d = useCallback((kind: 'info' | 'warning' | 'error', code: string, text: string) => notify(kind, code, text), [notify])
   const off3d = useCallback(
     (text: string) => {
@@ -1178,6 +1183,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
               onTravel={travel3d}
               onNotice={notice3d}
               onUnavailable={off3d}
+              onAsOf={asOf3d}
               lead={rowShown || editing ? null : editToggle}
             />
           </Suspense>

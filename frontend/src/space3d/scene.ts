@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 장면 짓기 — 층 보기 data(편집기 data)를 믿지 않고 읽어 벽 · 구멍 · 통로 · 기둥 · 바닥 칠 · 기준일에 보이는 설비 상자 · 부딪힘 · 처음 자리로 바꾼다.
+// Purpose: 3D 보기 장면 짓기 — 층 보기 data(편집기 data)를 믿지 않고 읽어 벽 · 구멍 · 통로 · 기둥 · 바닥 칠 · 기준일에 보이는 설비 상자와 그 테(반입 전 · 반출/이설 예정) · 부딪힘 · 처음 자리로 바꾼다.
 // three 를 쓰지 않는 순수 모듈이다. 설비의 기준일 판정(반출 · 반입)과 겹친 반입 예정 숨기기는 층 보기 그림(편집기 `unitState` ·
 // `coveredBy` · `coveredWithMates` · `overlaps`)과 같은 규칙이다. 편집기 data 는 원점이 도면 왼쪽 아래(Y 위로)이고 장면(types.ts)은 왼쪽 위(y 아래로)라 상자마다
 // 장면 y = (캔버스 높이 − (Y + 높이)) × CELL_M 로 뒤집는다 — 편집기 화면 그림과 같은 방향이다. 요소 rot 은 편집기 화면(SVG — y 아래로)
@@ -30,6 +30,7 @@ import type {
   Rect,
   Side,
   UnitBox,
+  UnitRing,
   Vec2,
   WallSeg,
 } from './types.ts'
@@ -367,6 +368,12 @@ export function unitState(item: unknown, asOf: string): UnitState {
   }
 }
 
+/** 설비 상자의 테 — 층 보기 그림(편집기 `paintUnit`)과 같은 차례로 실물 없음(반입 전)이 반출/이설 예정을 이긴다. */
+export function unitRing(unit: Pick<UnitBox, 'pre' | 'exitPlan'>): UnitRing | null {
+  if (unit.pre) return 'pre'
+  return unit.exitPlan ? 'exit' : null
+}
+
 /** 겹친 반입 예정 숨기기의 재료 한 호기 — 편집기 좌표(칸 · 원점 왼쪽 아래) 상자 · Main 설비 묶음 · 「필요 단축」 표시 · 기준일 판정. */
 export type CoverUnit = { id: string; box: Rect; group: string | null; layer: boolean; state: UnitState }
 
@@ -475,6 +482,8 @@ function readUnits(data: Raw, frame: Frame): UnitBox[] {
       stage: asText(item.stage),
       detail,
       storage,
+      pre: !state.real,
+      exitPlan: state.exitPlan,
       legend: fill ? (legend.get(fill.toLowerCase()) ?? null) : null,
       facts: unitFacts(item, id, sheet),
     })

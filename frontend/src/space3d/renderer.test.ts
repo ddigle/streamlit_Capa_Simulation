@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 화면 자리 · 바닥 칠 돌림 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
+// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
@@ -12,11 +12,16 @@ import {
   ORBIT_PITCH_RAD,
   ORBIT_START_AZ,
   ORBIT_WALL_M,
+  RING_GAP_M,
+  STATUS_RING_GAP_M,
+  STATUS_RING_W_M,
   WALK_FOV_DEG,
   WALK_HFOV_MAX_DEG,
   WALL_THICK_M,
 } from './dims.ts'
 import {
+  DECAL_LAYER,
+  GHOST_OPACITY,
   atlasCell,
   edgeColor,
   fitFontPx,
@@ -34,8 +39,10 @@ import {
 } from './materials.ts'
 import {
   DprGovernor,
+  GHOST_ORDER,
   IdleFrameWatch,
   OrbitView,
+  dashSpans,
   decalFrame,
   decalPoint,
   framePoint,
@@ -53,13 +60,15 @@ import {
   plateLayout,
   rectCorners,
   signText,
+  statusStrips,
   topOrder,
   triggerReach,
+  unitSlots,
   walkFov,
 } from './renderer.ts'
 import { DEMO_FLOORS } from './fixtures.ts'
 import { buildScene } from './scene.ts'
-import type { Opening, Portal } from './types.ts'
+import type { Opening, Portal, Rect } from './types.ts'
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
 
@@ -162,6 +171,12 @@ describe('색 셈', () => {
     for (const value of [...Object.values(light), ...Object.values(dark)]) expect(value).toMatch(/^#[0-9A-Fa-f]{6}$/)
     expect(light.floor).not.toBe(dark.floor)
     expect(luminance(dark.background)).toBeLessThan(luminance(light.background))
+    // 설비 테는 도면과 같은 토큰이다.
+    for (const theme of ['light', 'dark'] as const) {
+      const p = scenePalette(theme)
+      const t = TOKENS.palettes[theme]
+      expect([p.ringPre, p.ringExit, p.ringExitOutline]).toEqual([t.SPACE_RING_PRE_ARRIVAL, t.SPACE_RING_EXIT, t.SPACE_RING_EXIT_OUTLINE])
+    }
   })
 
   it('무늬 칠은 테마를 타지 않고 모두 #RRGGBB, 통로 빛 결만 위로 옅어지는 세 마디', () => {
@@ -420,6 +435,96 @@ describe('바닥 칠 · 이름판 · 조명 줄', () => {
     const tall = plateLayout({ x: 0, y: 0, w: 2, h: 9 })
     expect(tall.turned).toBe(true)
     expect(tall.h).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('설비 테 · 반입 전 상자', () => {
+  const rect: Rect = { x: 10, y: 20, w: 3, h: 1.5 }
+  const area = (r: Rect) => r.w * r.h
+  const overlap = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
+  /** 조각 [바깥 끝, 안쪽 끝] — 상자 변에서 잰 거리(조각은 한 변 바깥에만 있거나 모서리를 감싼다). */
+  const reach = (r: Rect): [number, number] => {
+    const out = Math.max(rect.x - r.x, r.x + r.w - (rect.x + rect.w), rect.y - r.y, r.y + r.h - (rect.y + rect.h))
+    const inner = Math.max(rect.x - (r.x + r.w), r.x - (rect.x + rect.w), rect.y - (r.y + r.h), r.y - (rect.y + rect.h))
+    return [out, inner]
+  }
+
+  it('점선 마디 — 0 에서 시작해 마디 · 틈을 되풀이하고 끝 마디는 길이에서 자른다(길이 0 이면 없음)', () => {
+    const spans = dashSpans(2, 0.45, 0.25)
+    expect(spans[0]).toEqual([0, 0.45])
+    for (const [from, to] of spans) {
+      expect(to - from).toBeLessThanOrEqual(0.45 + 1e-9)
+      expect(to).toBeLessThanOrEqual(2)
+    }
+    spans.slice(1).forEach(([from], i) => expect(from - (spans[i]?.[1] ?? Number.NaN)).toBeCloseTo(0.25, 9))
+    expect(spans.at(-1)?.[0]).toBeLessThan(2)
+    expect(dashSpans(0.3, 0.45, 0.25)).toEqual([[0, 0.3]])
+    expect(dashSpans(0, 0.45, 0.25)).toEqual([])
+    expect(dashSpans(Number.NaN, 0.45, 0.25)).toEqual([])
+  })
+
+  it('테 조각은 모두 상자 밖 띠 안에 있고 서로 겹치지 않으며 시선 고리 안쪽이다', () => {
+    expect(STATUS_RING_GAP_M + STATUS_RING_W_M).toBeLessThan(RING_GAP_M)
+    for (const ring of ['pre', 'exit'] as const) {
+      const strips = statusStrips(rect, ring).map((strip) => strip.rect)
+      expect(strips.length).toBeGreaterThan(4)
+      for (const strip of strips) {
+        const [out, inner] = reach(strip)
+        expect(inner).toBeGreaterThanOrEqual(STATUS_RING_GAP_M - 1e-9)
+        expect(out).toBeLessThanOrEqual(STATUS_RING_GAP_M + STATUS_RING_W_M + 1e-9)
+      }
+      strips.forEach((a, i) => strips.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBeLessThan(1e-9)))
+    }
+    expect(statusStrips(rect, null)).toEqual([])
+  })
+
+  it('반출/이설 예정은 바깥부터 짙은 테두리 · 노랑 · 짙은 테두리이고 합친 넓이가 둘레 띠와 같다', () => {
+    const strips = statusStrips(rect, 'exit')
+    const outs = { outline: [] as number[], exit: [] as number[], pre: [] as number[] }
+    for (const strip of strips) outs[strip.tone].push(Math.round(reach(strip.rect)[0] * 1000) / 1000)
+    const far = STATUS_RING_GAP_M + STATUS_RING_W_M
+    expect([...new Set(outs.outline)]).toEqual([far, Math.round((STATUS_RING_GAP_M + STATUS_RING_W_M / 4) * 1000) / 1000])
+    expect([...new Set(outs.exit)]).toEqual([Math.round((far - STATUS_RING_W_M / 4) * 1000) / 1000])
+    expect(outs.pre).toEqual([])
+    const grown = (d: number) => (rect.w + d * 2) * (rect.h + d * 2)
+    expect(strips.reduce((sum, strip) => sum + area(strip.rect), 0)).toBeCloseTo(grown(far) - grown(STATUS_RING_GAP_M), 9)
+  })
+
+  it('반입 전은 네 모서리 칸을 늘 채운 점선이라 띠 넓이보다 좁다', () => {
+    const strips = statusStrips(rect, 'pre')
+    expect(new Set(strips.map((strip) => strip.tone))).toEqual(new Set(['pre']))
+    const far = STATUS_RING_GAP_M + STATUS_RING_W_M
+    for (const cx of [rect.x - far + STATUS_RING_W_M / 2, rect.x + rect.w + far - STATUS_RING_W_M / 2]) {
+      for (const cy of [rect.y - far + STATUS_RING_W_M / 2, rect.y + rect.h + far - STATUS_RING_W_M / 2]) {
+        expect(strips.some(({ rect: r }) => cx > r.x && cx < r.x + r.w && cy > r.y && cy < r.y + r.h)).toBe(true)
+      }
+    }
+    const grown = (d: number) => (rect.w + d * 2) * (rect.h + d * 2)
+    expect(strips.reduce((sum, strip) => sum + area(strip.rect), 0)).toBeLessThan((grown(far) - grown(STATUS_RING_GAP_M)) * 0.9)
+  })
+
+  it('설비를 실물 · 반입 전 두 메시로 가르면 설비 차례와 인스턴스 차례가 서로 되짚는다(한쪽이 비어도)', () => {
+    const real = { pre: false, exitPlan: false }
+    const leaving = { pre: false, exitPlan: true }
+    const pre = { pre: true, exitPlan: false }
+    const both = { pre: true, exitPlan: true }
+    const mixed = unitSlots([real, pre, leaving, both, real])
+    expect(mixed.bodyUnits).toEqual([0, 2, 4])
+    expect(mixed.ghostUnits).toEqual([1, 3])
+    mixed.slots.forEach((slot, i) => expect((slot.mesh === 'ghost' ? mixed.ghostUnits : mixed.bodyUnits)[slot.at]).toBe(i))
+    expect(mixed.slots).toHaveLength(5)
+    expect(unitSlots([pre, both])).toEqual({ slots: [{ mesh: 'ghost', at: 0 }, { mesh: 'ghost', at: 1 }], bodyUnits: [], ghostUnits: [0, 1] })
+    expect(unitSlots([real, leaving]).ghostUnits).toEqual([])
+    expect(unitSlots([])).toEqual({ slots: [], bodyUnits: [], ghostUnits: [] })
+  })
+
+  it('반입 전 상자는 바닥 칠 · 테 · 시선 고리 뒤, 천장 번짐 · 통로 빛 앞에 비치게 그린다', () => {
+    expect(DECAL_LAYER.status).toBeGreaterThan(DECAL_LAYER.portal)
+    expect(DECAL_LAYER.status).toBeLessThan(DECAL_LAYER.ring)
+    expect(GHOST_ORDER).toBeGreaterThan(DECAL_LAYER.ring)
+    expect(GHOST_ORDER).toBeLessThan(9)
+    expect(GHOST_OPACITY).toBeGreaterThan(0)
+    expect(GHOST_OPACITY).toBeLessThan(1)
   })
 })
 
