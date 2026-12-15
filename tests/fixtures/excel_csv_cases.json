@@ -1,5 +1,5 @@
 {
- "_": "내려받는 CSV 의 Excel 지킴 사례 — services/excel_csv.py(tests/test_excel_csv.py)와 frontend/src/text/excelCsv.ts(excelCsv.test.ts)가 함께 읽는다. text = 글 칸(' 접두), key = 식별 칸(=\"…\" 감쌈 — 서버만). 되올릴 때 한 겹 벗기면 value 다.",
+ "_": "내려받는 CSV 의 Excel 지킴 사례 — services/excel_csv.py(tests/test_excel_csv.py) · frontend/src/text/excelCsv.ts(excelCsv.test.ts) · Space 편집기 editor.js(tests/test_space_unit_sheet_js.py)가 함께 읽는다. text = 글 칸(' 접두), key = 식별 칸(=\"…\" 감쌈 — 서버만). 되올릴 때 한 겹 벗기면 value 다.",
  "cases": [
   {
    "value": "=1+1",
