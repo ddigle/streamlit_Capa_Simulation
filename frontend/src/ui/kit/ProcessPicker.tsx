@@ -269,6 +269,7 @@ export function ProcessBoard(
       ref={root}
       className="kit-proc"
       data-in={inDialog ? 'dialog' : 'popover'}
+      data-bulk={props.bulk ? '' : undefined}
       data-key={`${name}_body`}
       onKeyDown={props.handle ? undefined : onKeyDown}
       onKeyDownCapture={() => (byKey.current = true)}

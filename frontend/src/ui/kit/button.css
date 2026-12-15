@@ -66,11 +66,11 @@
   outline: var(--t-focus-w) solid var(--t-focus);
   outline-offset: var(--t-focus-offset);
 }
-/* 잠김 · 일하는 중 — 흐린 바탕 · 옅은 글(스피너 없음). */
+/* 잠김 · 일하는 중 — 흐린 바탕 · 옅은 글(스피너 없음). 테두리는 남긴다 — 팝업 바탕이 같은 회색이라 없으면 글만 남아 단추로 보이지 않는다. */
 .kit-btn:disabled,
 .kit-btn[aria-disabled='true'] {
   --c-btn-bg: var(--t-layer-2);
-  --c-btn-line: var(--t-layer-2);
+  --c-btn-line: var(--t-border-subtle);
   --c-btn-ink: var(--t-text-3);
   box-shadow: none;
   cursor: not-allowed;

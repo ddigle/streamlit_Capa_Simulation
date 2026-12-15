@@ -21,18 +21,22 @@
   gap: var(--t-sp-3);
   scroll-margin-bottom: var(--c-proc-reveal);
 }
+/* HOME 은 단추 셋이 더 서서 찾기 칸을 줄여 수까지 한 줄에 둔다. */
+.kit-proc[data-bulk] {
+  --c-proc-find-w: 124px;
+}
 .kit-proc-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--t-toolbar-gap);
 }
-/* 팝업 몸을 굴려도 찾기 · 「적용」 은 늘 손에 닿는다. */
+/* 팝업 몸을 굴려도 찾기 · 「적용」 은 늘 손에 닿는다(위아래 안쪽은 초점 테두리가 잘리지 않을 만큼). */
 .kit-proc[data-in='dialog'] > .kit-proc-bar {
   position: sticky;
   z-index: 1;
   top: 0;
-  padding-bottom: var(--t-sp-2);
+  padding: var(--t-sp-2) 0;
   background: var(--t-dialog-bg);
 }
 .kit-proc-find {
