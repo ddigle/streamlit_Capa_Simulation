@@ -1373,11 +1373,13 @@ def _check_dialog(node: ast.Call, context: _FileContext) -> None:
 def _check_condition_persist(node: ast.Call, resolved: str | None, context: _FileContext) -> None:
     """조건 위젯(`st.selectbox` · 열 칸의 `col.radio` 등)에 `persist_state=` 가 없다.
 
-    `st.sidebar.*` 는 M04 오류라 거듭 달지 않는다. `**인자` 로 넘기면 판정할 수 없어 넘긴다.
+    `st.sidebar.*` 는 M04 오류라 거듭 달지 않는다. `**인자` 로 넘기면 판정할 수 없어 넘긴다. 풀리지
+    않는 속성 호출은 라벨(인자)이 있을 때만 위젯으로 본다 — 인자 없는 `self.toggle()` 같은 메서드는
+    넘긴다.
     """
     if resolved is not None:
         widget = resolved[len("streamlit.") :] if resolved.startswith("streamlit.") else None
-    elif isinstance(node.func, ast.Attribute):
+    elif isinstance(node.func, ast.Attribute) and (node.args or node.keywords):
         widget = node.func.attr
     else:
         widget = None

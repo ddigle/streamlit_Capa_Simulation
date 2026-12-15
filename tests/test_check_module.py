@@ -1404,6 +1404,32 @@ def test_m22_passes_a_kept_condition_a_chosen_opt_out_and_inputs(tmp_path: Path,
     assert _page_rules(tmp_path, body) == set()
 
 
+def test_m22_names_only_widgets_that_take_persist_state() -> None:
+    """경고가 시키는 `persist_state=` 를 받지 않는 위젯을 보면 고칠 길이 없다 — Streamlit 판을
+    올려도 아홉 위젯이 그 인자를 받는지 본다."""
+    import inspect
+
+    import streamlit
+
+    refused = [
+        widget
+        for widget in sorted(rules._CONDITION_WIDGETS)
+        if "persist_state" not in inspect.signature(getattr(streamlit, widget)).parameters
+    ]
+
+    assert len(rules._CONDITION_WIDGETS) == 9
+    assert refused == []
+
+
+def test_m22_skips_an_argumentless_method_of_the_same_name(tmp_path: Path) -> None:
+    body = (
+        "class Panel:\n    def toggle(self) -> None:\n        pass\n\n    def flip(self) -> None:\n"
+        "        self.toggle()\n"
+    )
+
+    assert _page_rules(tmp_path, body) == set()
+
+
 def test_m22_leaves_the_sidebar_to_m04_and_does_not_look_at_module_tests(tmp_path: Path) -> None:
     sidebar = CONDITION_HEAD + 'st.sidebar.selectbox("지역", ["전체"], key=ctx.key("r"))\n'
 
