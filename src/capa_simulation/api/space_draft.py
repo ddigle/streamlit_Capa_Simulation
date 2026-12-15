@@ -1483,6 +1483,7 @@ def _save_locked(
             floor_stacks=stacks,
             expected_layout_role=_layout_role_of(draft, basis),
             include_units=draft.included,
+            include_downtime=draft.copied,
         )
         result = get_equipment_repository(database).save_equipment(request)
     except grades.REFUSALS:

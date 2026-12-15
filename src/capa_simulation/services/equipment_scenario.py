@@ -346,6 +346,7 @@ def new_downtime_rows(
     *,
     exclude_keys: Collection[str] = (),
     unit_keys: Collection[str] | None = None,
+    copied: Collection[tuple[str, str, str]] = (),
 ) -> pd.DataFrame:
     """편집본 비가동(키 + 다섯 칸) 가운데 다른 시나리오에 함께 넣을 **새 비가동**만 고른다.
 
@@ -364,8 +365,10 @@ def new_downtime_rows(
     `exclude_keys`(보통 새 호기)의 비가동은 고르지 않는다 — 새 호기 비가동은 새 호기 넣기를 따른다.
     `unit_keys`(편집본 공통의 호기 키)를 주면 지운 호기와 함께 빠진 비가동은 둘째 규칙에서 뺀다 —
     옮긴 것이 아니라 호기째 지운 것이다.
+    `copied` 는 편집하는 동안 공식에서 복사해 넣은 비가동(「이 시나리오에 넣기」)의 (키, 유형,
+    시작일)이다 — 저장본에 있던 것처럼 본다(그대로면 새것이 아니고, 고쳤으면 고침이다).
     """
-    base_ids = downtime_identities(base_downtime)
+    base_ids = [*downtime_identities(base_downtime), *copied]
     frame = downtime.reset_index(drop=True)
     ids = downtime_identities(frame)
     removed = set(base_ids) - set(ids)

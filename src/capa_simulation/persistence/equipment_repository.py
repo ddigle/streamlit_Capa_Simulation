@@ -1023,7 +1023,9 @@ class EquipmentSaveRequest:
       키(새 호기 키 포함)로 옮겨 쓴다. 공식 배치에서만 받는다.
     - `include_units` 는 「이 시나리오에 넣기」 로 넣은 **저장본 설비명**이다 — 일정 칸이 모두
       비어도 이 시나리오에 일정 행을 만든다. 이미 일정이 있거나 저장본에 없는 이름은 아무 일도 하지
-      않는다. 이 시나리오에만 넣는 일이라 그 호기의 비가동은 다른 시나리오에 함께 넣지 않는다.
+      않는다. `include_downtime` 은 그때 공식에서 복사한 비가동((저장본 설비명, 유형, 시작일
+      `YYYY-MM-DD`))이다 — 새 비가동이 아니라 다른 시나리오에 함께 넣지 않는다. 그 호기에 사람이
+      새로 적은 비가동은 다른 호기처럼 함께 든다.
     """
 
     baseline: pd.DataFrame
@@ -1046,6 +1048,7 @@ class EquipmentSaveRequest:
     floor_stacks: Mapping[FloorKey, FloorStack] | None = None
     group_renames: Mapping[str, str] = MappingProxyType({})
     include_units: frozenset[str] = frozenset()
+    include_downtime: frozenset[tuple[str, str, str]] = frozenset()
     expected_layout_role: str | None = None
 
 
@@ -1556,6 +1559,7 @@ class DuckDBEquipmentRepository:
                 base,
                 request.renames,
                 request.include_units,
+                request.include_downtime,
             )
             edit_keys = [str(key) for key in edit.common[UNIT_KEY_COLUMN]]
             edited_base = layout_base(edit.common, edit_keys)
@@ -3928,6 +3932,8 @@ class _EditFrames:
     removed_units: tuple[str, ...]
     # 이 저장이 이 시나리오에 넣은, 저장본에서 일정 없음이던 호기(`include_units`)의 키.
     included_keys: frozenset[str] = frozenset()
+    # 넣을 때 공식에서 복사한 비가동의 (호기 키, 유형, 시작일) — 새 비가동이 아니다.
+    copied_downtime: frozenset[tuple[str, str, str]] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -4478,9 +4484,11 @@ def _split_edit(
     base: _BaseState,
     renames: Mapping[str, str],
     include_units: Collection[str] = (),
+    include_downtime: Collection[tuple[str, str, str]] = (),
 ) -> _EditFrames:
     """검증한 편집본에 호기 키를 정하고(`assign_unit_keys`) 공통·일정·비가동으로 나눈다.
-    `include_units` 는 일정이 비어도 넣을 저장본 설비명이다."""
+    `include_units` 는 일정이 비어도 넣을 저장본 설비명, `include_downtime` 은 그때 복사한 공식
+    비가동이다."""
     names = [str(name) for name in equipment[EQUIPMENT_ID_COLUMN]]
     keys = assign_unit_keys(names, base.unit_keys, renames)
     common, schedule_all = split_equipment(equipment, keys)
@@ -4505,6 +4513,11 @@ def _split_edit(
         new_units=tuple(name for name in names if keys[name] in new_keys),
         removed_units=tuple(name for name, key in base.unit_keys.items() if key not in kept),
         included_keys=included_keys,
+        copied_downtime=frozenset(
+            (base.unit_keys[name], kind, start)
+            for name, kind, start in include_downtime
+            if name in base.unit_keys
+        ),
     )
 
 
@@ -4575,9 +4588,9 @@ def _plan_propagations(
 
     - 새 호기(키가 저장본 공통에 없던 호기)는 이 시나리오와 같은 일정 행·비가동으로 들어간다 —
       `propagate_new_units` 하나로 모두 또는 아무것도.
-    - 새 비가동(`new_downtime_rows` — 고친 것과 「이 시나리오에 넣기」 로 넣은 호기의 것은
-      빠진다)은 받는 시나리오에 그 호기 일정 행이 없거나
-      같은 (호기, 유형, 시작일) 이 이미 있으면 건너뛴다(비가동만 들어가 호기가 들어가지 않게).
+    - 새 비가동(`new_downtime_rows` — 고친 것과 「이 시나리오에 넣기」 가 공식에서 복사한 것은
+      빠진다)은 받는 시나리오에 그 호기 일정 행이 없거나 같은 (호기, 유형, 시작일) 이 이미 있으면
+      건너뛴다(비가동만 들어가 호기가 들어가지 않게).
     - 받는 시나리오의 고아 행(지금 공통에 없는 키)은 새 리비전에 옮기지 않는다.
     - 받는 시나리오 최신의 배치 차이는 이 저장 뒤의 공식(`layout_base`·`official_floors`)으로
       정규화해 그대로 옮긴다(설계 6-4). 새 호기는 차이가 없다 — 공통의 자리(가정 대상에서 넣은 새
@@ -4589,8 +4602,9 @@ def _plan_propagations(
         new_downtime_rows(
             base.downtime,
             edit.downtime,
-            exclude_keys=edit.new_keys | edit.included_keys,
+            exclude_keys=edit.new_keys,
             unit_keys=edit.unit_keys.values(),
+            copied=edit.copied_downtime,
         )
         if request.propagate_new_downtime
         else edit.downtime.iloc[0:0]

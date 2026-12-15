@@ -359,12 +359,80 @@ def test_what_is_included_here_does_not_spread_to_other_scenarios(tmp_path: Any)
             setup,
             downtime=_with_downtime(session.downtime, "EQ-LATE", "PM", "2027-05-03"),
             include_units=frozenset({"EQ-LATE"}),
+            include_downtime=COPIED,
         )
     )
 
     assert result.propagated == ()
     assert "EQ-LATE" not in set(_session(repository, other).downtime["설비명"])
     assert "EQ-LATE" in set(_session(repository, setup).downtime["설비명"])
+
+
+COPIED = frozenset({("EQ-LATE", "PM", "2027-05-03")})
+
+
+def _late_downtime(repository: Any, scenario: str) -> set[tuple[str, str]]:
+    """그 시나리오 최신의 EQ-LATE 비가동 — (유형, 시작일)."""
+    downtime = _session(repository, scenario).downtime
+    mine = downtime.loc[downtime["설비명"].eq("EQ-LATE")]
+    return {
+        (str(kind), str(start.date()))
+        for kind, start in zip(mine["비가동유형"], mine["시작일"], strict=True)
+    }
+
+
+def test_new_downtime_typed_on_an_included_unit_goes_to_every_scenario(tmp_path: Any) -> None:
+    """넣은 호기에 사람이 새로 적은 비가동은 다른 호기처럼 함께 든다 — 복사한 줄만 빠진다."""
+    repository = _seeded(tmp_path)
+    setup = _with_missing_units(repository)
+    session = _session(repository, setup)
+    downtime = _with_downtime(session.downtime, "EQ-LATE", "PM", "2027-05-03")
+
+    result = repository.save_equipment(
+        _request(
+            session,
+            setup,
+            downtime=_with_downtime(downtime, "EQ-LATE", "개조", "2027-08-02"),
+            include_units=frozenset({"EQ-LATE"}),
+            include_downtime=COPIED,
+        )
+    )
+
+    assert [(item.scenario_name, item.downtime, item.skipped) for item in result.propagated] == [
+        ("운영 일정", (("EQ-LATE", "개조", "2027-08-02"),), 0)
+    ]
+    both = {("PM", "2027-05-03"), ("개조", "2027-08-02")}
+    assert _late_downtime(repository, OPERATIONS) == both == _late_downtime(repository, setup)
+
+
+@pytest.mark.parametrize("edited", ["official", "here"])
+def test_a_copied_downtime_never_doubles_the_official_one(tmp_path: Any, edited: str) -> None:
+    """복사한 뒤 공식에서 시작일을 고쳤거나(옛 값이 되돌아가면 안 됨) 여기서 고쳤으면(고치기는 이
+    시나리오만) 공식에는 그 비가동이 하나뿐이다."""
+    repository = _seeded(tmp_path)
+    setup = _with_missing_units(repository)
+    session = _session(repository, setup)
+    start = "2027-05-03" if edited == "official" else "2027-05-04"
+    if edited == "official":
+        held = _session(repository)
+        moved = held.downtime.copy()
+        moved.loc[moved["설비명"].eq("EQ-LATE"), "시작일"] = pd.Timestamp("2027-06-01")
+        repository.save_equipment(_request(held, downtime=moved))
+    before = _late_downtime(repository, OPERATIONS)
+
+    result = repository.save_equipment(
+        _request(
+            session,
+            setup,
+            downtime=_with_downtime(session.downtime, "EQ-LATE", "PM", start),
+            include_units=frozenset({"EQ-LATE"}),
+            include_downtime=COPIED,
+        )
+    )
+
+    assert result.propagated == ()
+    assert _late_downtime(repository, OPERATIONS) == before and len(before) == 1
+    assert _late_downtime(repository, setup) == {("PM", start)}
 
 
 def test_including_a_blank_schedule_is_a_managers_write(tmp_path: Any) -> None:
@@ -438,6 +506,32 @@ def test_the_draft_marks_includes_and_saves_the_unit(world: Any) -> None:  # noq
         left, right = _cell(after, "EQ-LATE", column), _cell(official, "EQ-LATE", column)
         assert (pd.isna(left) and pd.isna(right)) or left == right
     assert _scenario(repository, OPERATIONS).revision_count == 3
+
+
+def test_the_draft_save_spreads_only_the_downtime_typed_after_including(
+    world: Any,  # noqa: F811
+) -> None:
+    """편집본이 넣을 때 끼운 비가동을 저장까지 들고 간다 — 저장 알림이 함께 넣은 건수를 말한다."""
+    from capa_simulation.api import space_draft
+
+    app, repository = world
+    setup = _with_missing_units(repository)
+    pair, draft = _opened(app, repository, setup)
+    _ops(app, pair, draft["draft_id"], {"op": "include", "ids": ["s:EQ-LATE"]})
+    held = space_draft.peek("", TAB)
+    assert held is not None and held.copied == COPIED
+    held.frames = (
+        held.frames[0],
+        held.frames[1],
+        _with_downtime(held.frames[2], "EQ-LATE", "개조", "2027-08-02"),
+    )
+
+    _status, saved = _post(app, f"/equipment/drafts/{draft['draft_id']}/save", {}, eq=pair)
+
+    assert saved["data"]["saved"] is True, saved
+    assert "비가동 1건" in saved["data"]["message"] and "「운영 일정」" in saved["data"]["message"]
+    both = {("PM", "2027-05-03"), ("개조", "2027-08-02")}
+    assert _late_downtime(repository, OPERATIONS) == both
 
 
 def test_a_blank_include_alone_is_unsaved_saved_and_discarded(world: Any) -> None:  # noqa: F811

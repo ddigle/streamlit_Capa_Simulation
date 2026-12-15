@@ -250,7 +250,7 @@
   - **치우기**: 보관(`archive_equipment_scenario`) · 되살리기(`unarchive_equipment_scenario` — 지금 공통 대장 · 층 캔버스와 맞을 때만) ·
     영구 삭제(`purge_equipment_scenario` — 보관본만, 이름과 본 양(`EquipmentScenarioExtent`) 대조). 지금 공식은 보관 · 삭제가 안 된다
     (`EquipmentScenarioIsOfficial`). 목록(`load_scenario_catalog`)의 `scenarios` 는 쓰는 것뿐이고 보관본은 `archived` 다.
-    보관본에는 이름 · 리비전명 · 되돌리기를 포함해 아무것도 쓰지 않는다(`_require_active_scenario`).
+    보관본에는 이름도 쓰지 않는다.
   - **E7 리비전 도구**: 리비전명(`rename_schedule_revision` — 이름표 한 칸만 UPDATE, 비우면 NULL, 비교 후 쓰기 →
     `EquipmentScheduleRevisionNameMoved`, 같은 이름이면 쓰지 않음)과 되돌리기(`restore_schedule_revision` —
     고른 리비전을 **지금 공통 대장**과 합친 일정·비가동으로 같은 시나리오에 새 리비전 `origin='restore'`, 메모 「rK 일정으로
@@ -273,8 +273,8 @@
     발행 쌍이 아니고, 공식을 따로 읽는 자리(공정 Capa 상세 HOME 방문·가정 세션 미확인)는 `official_snapshot_for` 로 같은 한 벌을
     쓴다).
   - **비가동 「새 비가동」 판정**(`new_downtime_rows`): 이번 저장에서 같은 호기의 행이 사라졌거나 같은 (유형, 시작일) 이 다른
-    호기에서 사라졌으면(지운 호기째 빠진 것은 빼고) 고침이라 퍼뜨리지 않는다 — 유형·시작일을 함께 고치거나 설비명만 옮긴 행이
-    다른 시나리오에 겹친 공사로 남지 않게.
+    호기에서 사라졌으면(지운 호기째 빠진 것은 빼고) 고침이라 퍼뜨리지 않는다(다른 시나리오에 겹친 공사로
+    남지 않게). 공식에서 복사해 넣은 행도 새것이 아니다.
   - **붙여넣기 병합**(`services/equipment_csv._merge_by_keys`)은 같은 키 행을 제자리에서 바꾸고 새 키만 끝에 잇는다 — 행 차례가
     공통 대장 내용(`_common_digest`)이라 끝으로 옮기면 일정만 고친 붙여넣기가 공통 rN 까지 만들고 다른 세션의 미저장 편집을 버린다.
   - **발행이 하나도 없으면** 일정 리비전을 만드는 첫 저장이 `publish_official` 과 무관하게 공식 v1 이다(결과 알림이 「공식 v1 지정」 을 적는다).
