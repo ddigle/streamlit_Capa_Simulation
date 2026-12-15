@@ -46,9 +46,14 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
     assert not (GUIDES / "react").exists()
     assert SCREENS == [
         "admin_area",
+        "available_equipment_status",
         "calculation_result",
+        "constraint_simulation",
         "home",
+        "process_capa_detail",
         "reference_data",
+        "required_shortening",
+        "scenario_management",
         "space_status",
         "standard_target_capa",
     ]
@@ -244,6 +249,52 @@ def test_only_the_new_screen_guide_names_the_gap_view_of_the_lob_chart() -> None
     assert "막대 위 확보율 · 판정 색은 **그 달 B/N Capa ÷ 선행 반영 계획**" in source
     shown = react_guide("home", source)
     assert f"판정 색 · `{name}` 보기는 **그 달 B/N Capa ÷ 선행 반영 계획**" in shown
+
+
+def test_only_the_new_screen_guides_tell_the_second_round_of_process_sharing() -> None:
+    """공정 공유 2차(공용 공정을 받는 세 자리 · 달 값 칸 네 자리)는 새 화면에만 있다 — 새 화면 판
+    Guide 만 그 칸 이름과 받는 만큼을 말하고, 지금 앱이 함께 읽는 원문은 상자 둘 그대로다."""
+    for screen, told, boxes in (
+        ("required_shortening", "**다른 화면에서 고른 공정** — ", "시작 월·끝 월"),
+        ("required_shortening", "**기간** 칸(", "UPEH 적용 시작/끝"),
+        ("process_capa_detail", "**UPEH 적용 기간**", "UPEH 적용 시작/끝"),
+        ("constraint_simulation", "**제약 기간**", "**제약 시작 · 제약 끝**"),
+        ("scenario_management", "**덧붙일 월 범위** 칸(", ""),
+        ("standard_target_capa", "**주차 표와 그 CSV 만 좁힙니다**", ""),
+        ("available_equipment_status", "다른 화면의 공정 거름은 그대로이고", "카드의 **공정**에서"),
+    ):
+        source = _source(screen)
+        shown = react_guide(screen, source)
+        assert told in shown and told not in source, screen
+        assert boxes in source and (not boxes or boxes not in shown), screen
+
+
+@pytest.mark.parametrize(
+    ("screen", "told"),
+    [
+        ("calculation_result", "`표준 목표` 에서 고른 공정이"),
+        ("reference_data", "`표준 목표` 에서 고른 공정이"),
+        ("space_status", "표준 목표 에서 고른 공정이"),
+        ("available_equipment_status", "표준 목표 · HOME 과 같이 씁니다"),
+        ("process_capa_detail", "`표준 목표` · `제약 시뮬레이션` 에서 공정을 **하나**로"),
+    ],
+)
+def test_guides_that_list_the_sending_screens_name_the_standard_target(
+    screen: str, told: str
+) -> None:
+    """표준 목표 「공정」 줄에서 고른 공정도 다른 화면에 걸린다 — 공정을 보내는 화면을 낱낱이 적은
+    Guide 는 새 화면 판에서 그 이름을 함께 적는다(지금 앱의 표준 목표에는 그 줄이 없다)."""
+    source = _source(screen)
+    assert told in react_guide(screen, source) and told not in source
+
+
+def test_the_gap_tab_guide_says_how_the_process_is_released() -> None:
+    """「Static 대비 일정」 은 받기만 하는 탭이라 「모든 화면에서 해제」 뒤에도 보던 공정이다 —
+    무엇으로 푸는지를 같은 자리에서 말한다(공정 Capa 상세의 「보던 공정 그대로」 와 같은 동작)."""
+    shown = react_guide("available_equipment_status", _source("available_equipment_status"))
+    told = shown[shown.index("다른 화면의 공정 거름은 그대로이고") :][:200]
+    assert "**모든 화면에서 해제**" in told and "보던 공정 그대로" in told
+    assert "판의 `전체 합계` 로 풉니다" in " ".join(told.split())
 
 
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:

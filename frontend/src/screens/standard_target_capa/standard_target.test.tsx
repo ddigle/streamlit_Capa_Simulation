@@ -26,10 +26,10 @@ describe('화면 값 → 질의', () => {
     expect(conditionParams({ ...EMPTY_CONDITIONS, logic: ['26-W45', null] }).logic).toBe('["26-W45",null]')
   })
 
-  it('질의 키에 리비전 · 조회기간 · 화면 값이 모두 든다(빠뜨리면 낡은 결과)', () => {
+  it('질의 키에 리비전 · 조회기간 · 화면 값 · 공용 공정이 모두 든다(빠뜨리면 낡은 결과)', () => {
     const source = { revision: 'r1', period: [202601, 202612] as const }
     const key = targetKey(source, { ...EMPTY_CONDITIONS, metric: '가용대수' })
-    expect(key).toEqual(['standard_target_capa', 'view', 'r1', [202601, 202612], { metric: '가용대수' }])
+    expect(key).toEqual(['standard_target_capa', 'view', 'r1', [202601, 202612], { metric: '가용대수' }, { processes: [], origin: '' }])
     expect(queryText(source, { metric: '가용대수' })).toBe(
       '?source=revision%3Ar1&from=202601&to=202612&metric=%EA%B0%80%EC%9A%A9%EB%8C%80%EC%88%98',
     )

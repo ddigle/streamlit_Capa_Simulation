@@ -8727,7 +8727,8 @@
   "home/bottleneck.months.fold": "접은 꼴 10줄 짝 월 그림(HOME 차트 개선 hc-bn-da — 지금 앱 짝 없음, 같은 그림 함수에 순위 ≤ 10 으로 거른 줄 + 같은 손질 · 받은 덩이와 같은 설정 · 누름 꼴). tests/test_web_home_touch_key_bn.py::test_the_folded_pair_keeps_the_top_rows_where_the_received_figure_has_them 가 본다",
   "available_equipment_status@Summary/need.lock": "가용설비 보기 「가용 대 필요」 의 잠김 표지(개편 views-17 — React 단독, 지금 앱 짝 없음). 잠김 까닭 · 풍선은 tests/test_web_equipment_need_view.py 가 본다",
   "available_equipment_status@Summary/need.figure": "가용설비 보기 「가용 대 필요」 그림(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). 계단 · 부족 세모는 tests/test_web_equipment_need_view.py 가 본다",
-  "available_equipment_status@Summary/need.short": "가용설비 보기 「가용 대 필요」 부족 달 목록(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). tests/test_web_equipment_need_view.py 가 본다"
+  "available_equipment_status@Summary/need.short": "가용설비 보기 「가용 대 필요」 부족 달 목록(개편 views-17 — 공정 하나일 때만, 지금 앱 짝 없음). tests/test_web_equipment_need_view.py 가 본다",
+  "required_shortening/shared_process": "공용 공정 강조 재료(공정 공유 2차 — 맞댄 공정 · 글자, 지금 앱 짝 없음). 강조 · 배지 · 공정 선택 그대로는 tests/test_web_shortening_shared_process.py, 받기 규칙은 frontend/src/screens/required_shortening/sharedHighlight.test.ts 가 본다"
  },
  "covered": {
   "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(필터 · 기간 · 기간 범위 끝). 지금 앱 공정 고르기는 조회 조건 패널 공용 공정 칸(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다(새 서버 @Summary/process 줄). 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
@@ -8735,7 +8736,8 @@
   "required_shortening/cumulative": "누적 진척 띠 · 설정 팝업 자료. 합성 표본은 기록이 없어 띠는 React 가 박은 글(기록 없음 · 최종 목표 미지정 — parts.test.tsx)뿐이고, 기록 · 목표 쓰기와 다시 읽기는 서버 시험(test_web_required_shortening::test_records_and_the_goal_check_what_was_seen)과 브라우저 점검(browse_check — 654일 · 26-W26 목표 저장 뒤 띠)이 지킨다",
   "required_shortening/board.table": "보드 안 table · imminent.table 과 같은 객체를 따로 실은 덩이(shortening_view board_view). 등록표는 React 가 그리는 board 안 자리(required_shortening/board.table · board.imminent 의 pick)를 견준다(F9). 보드의 남은 칸 — 보드 제목 · 카드 차례 고르기 글 · 기한 임박 문턱(30 · 365)과 상자 이름(「기한 임박 n대 — …」 — 지금 앱은 펼침 이름표라 지문 뜨기 밖)이고 브라우저 점검(rs-shortening browse_check imminent)이 본다",
   "required_shortening/board.imminent": "board.table 과 같은 까닭 — React 는 board 안 imminent.table 을 그린다(F9)",
-  "available_equipment_status@Summary/gap.card": "Static 대비 일정 사이드바 카드 재료(공정 선택지 · 호기 필터 컬럼 · 값 · 분류). 선택지 글은 지금 패널과 같은 unique_format_func 이고, 호기 필터 · 분류 거름은 서버 시험 tests/test_web_availability_gap.py(test_a_unit_filter_marks_the_row_and_blanks_static · test_the_unit_list_says_the_input_is_not_in_the_list)가 본다",
+  "available_equipment_status@Summary/gap.process": "Static 대비 일정의 공정 고르기(공정 공유 2차 — 지금 앱은 카드 안 상자, 새 화면은 조회 조건 패널 줄). 선택지 글은 지금 패널과 같은 unique_format_func 이고, 선택지 · 고른 공정 · 「전체 합계」 는 tests/test_web_availability_gap.py(test_the_process_is_a_condition_row_with_the_total_apart)가 본다",
+  "available_equipment_status@Summary/gap.card": "Static 대비 일정 사이드바 카드 재료(호기 필터 컬럼 · 값 · 분류). 호기 필터 · 분류 거름은 서버 시험 tests/test_web_availability_gap.py(test_a_unit_filter_marks_the_row_and_blanks_static · test_the_unit_list_says_the_input_is_not_in_the_list)가 본다",
   "available_equipment_status@Summary/gap.evidence": "근거 카드(고른 칸이 있을 때만 표 · 식 줄). 첫 화면은 빈 자리 — 칸 근거는 지금 패널 함수(_static_sum_line · _gap_line · _schedule_available_line · _schedule_lines)를 그대로 부르고 서버 시험 test_a_clicked_schedule_cell_shows_the_input_line_and_says_the_overflow · test_static_and_gap_cells_show_their_own_cards 가 본다"
  },
  "form": {

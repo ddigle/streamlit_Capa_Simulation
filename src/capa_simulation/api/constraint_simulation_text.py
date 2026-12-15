@@ -95,6 +95,12 @@ def mode_field() -> dict[str, Any]:
 
 PRODUCT_FIELD: Final = {"label": "제약 제품", "help": PRODUCT_HELP}
 PERIOD_FIELDS: Final = {"start_label": "제약 시작", "end_label": "제약 끝"}
+# 시작 · 끝 달을 한 벌로 고르는 값 칸의 이름과 고를 달이 없어 잠긴 까닭(새 화면만 — 지금 앱은 상자
+# 둘이라 화면 파일과 견주지 않는다).
+PERIOD_MONTHS: Final = {
+    "label": "제약 기간",
+    "locked_help": "조회기간에 계산할 달이 없습니다.",
+}
 TARGET_FIELD: Final = {
     "label": "제약 확보율",
     "input_label": "제약 확보율 직접 입력",

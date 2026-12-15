@@ -2,8 +2,9 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TIP_DELAY_FALLBACK_MS } from '../../ui/Tip.tsx'
-import { applyPatch, EMPTY_CONDITIONS } from './conditions.ts'
-import { PresetNumber, SelectField } from './widgets.tsx'
+import { applyPatch, EMPTY_CONDITIONS, type Patch } from './conditions.ts'
+import { PeriodField } from './index.tsx'
+import { PresetNumber } from './widgets.tsx'
 
 let systemTime = Date.now()
 beforeEach(() => {
@@ -39,6 +40,17 @@ const TARGET = {
   max: 200,
 }
 
+const period = (reset: { start: boolean; end: boolean }) => ({
+  label: '제약 기간',
+  locked_help: '고를 달이 없습니다.',
+  options: [202701, 202702, 202703, 202704].map((value) => ({ value, text: String(value) })),
+  start: 202701,
+  end: 202704,
+  edited: false,
+  disabled: false,
+  reset: { ...reset, help: '기본값으로' },
+})
+
 describe('기본값 떠남 표지 — 점 · ↺', () => {
   it('서버가 표지를 실은 칸만 이름 곁 점 · ↺ — ↺ 는 그 칸을 비우고 초점은 그 칸 입력으로', () => {
     const onReset = vi.fn<() => void>()
@@ -60,25 +72,30 @@ describe('기본값 떠남 표지 — 점 · ↺', () => {
     expect(noHandler.container.querySelector('.cs-reset')).toBeNull()
   })
 
-  it('제약 시작 고르기 — ↺ 뒤 초점은 그 고르기 칸, 칸 이름표 글은 그대로', () => {
-    const onReset = vi.fn<() => void>()
-    const view = render(
-      <SelectField
-        name="constraint_sim_period_start"
-        label="제약 시작"
-        options={[
-          { value: 202701, text: '27.01' },
-          { value: 202704, text: '27.04' },
-        ]}
-        value={202701}
-        onChange={() => {}}
-        reset={{ help: '기본값으로', onReset }}
-      />,
-    )
-    expect(view.container.querySelector('label')?.textContent).toBe('제약 시작')
-    fireEvent.click(view.getByRole('button', { name: '제약 시작 기본값으로' }))
-    expect(onReset).toHaveBeenCalledTimes(1)
-    expect(document.activeElement).toBe(view.container.querySelector('select'))
+  it('제약 기간 값 칸 — ↺ 는 이름 곁 하나이고, 누르면 시작 · 끝을 함께 비워 첫 소요 달을 다시 따라가며 초점은 값 칸으로', () => {
+    const update = vi.fn<(patch: Patch) => void>()
+    const view = render(<PeriodField period={period({ start: true, end: false })} today="2026-12-15" update={update} />)
+    expect(view.container.querySelectorAll('.cs-reset')).toHaveLength(1)
+    fireEvent.click(view.getByRole('button', { name: '제약 기간 기본값으로' }))
+    expect(update.mock.calls).toEqual([[{ start: undefined, end: undefined }]])
+    expect(applyPatch({ ...EMPTY_CONDITIONS, start: 202701, end: 202704, target: 130 }, update.mock.calls[0]?.[0] ?? {})).toEqual({ held: {}, target: 130 })
+    expect(document.activeElement).toBe(view.container.querySelector('.capa-date-field'))
+  })
+
+  it('제약 기간 — 기본값 회차에는 ↺ 가 없고, 「적용」 이 두 달을 함께 보내며, 고를 달이 없으면 까닭과 함께 잠긴다', () => {
+    const update = vi.fn<(patch: Patch) => void>()
+    const view = render(<PeriodField period={period({ start: false, end: false })} today="2026-12-15" update={update} />)
+    expect(view.container.querySelector('.cs-reset')).toBeNull()
+    expect(view.container.querySelector('.capa-date-field')?.textContent).toBe('27.01 → 27.04')
+    fireEvent.click(view.container.querySelector('.capa-date-field') as Element)
+    for (const month of ['2027-03', '2027-02']) fireEvent.click(view.container.querySelector(`[data-month-text="${month}"]`) as Element)
+    expect(update).not.toHaveBeenCalled()
+    fireEvent.click(view.container.querySelector('.capa-month-apply') as Element)
+    expect(update.mock.calls).toEqual([[{ start: 202702, end: 202703 }]])
+    cleanup()
+    const none = render(<PeriodField period={{ ...period({ start: false, end: false }), options: [], start: null, end: null, disabled: true }} today="2026-12-15" update={update} />)
+    expect(none.container.querySelector('.capa-date-field')?.textContent).toBe('고를 달 없음')
+    expect(none.container.querySelector('.capa-month-locked')).not.toBeNull()
   })
 
   it('↺ 풍선 「기본값으로」 — 키보드 초점은 곧바로, 마우스는 1초 뒤', () => {

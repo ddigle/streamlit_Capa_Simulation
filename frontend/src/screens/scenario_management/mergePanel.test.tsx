@@ -13,8 +13,6 @@ const TEXTS: Record<string, string> = {
   merge_donor_revision: '덧붙일 리비전',
   merge_comparison: '월 없는 기준정보 4표',
   merge_range: '덧붙일 월 범위',
-  merge_start: '시작 월',
-  merge_end: '종료 월',
   merge_overlap: '겹치는 월 처리',
   merge_overlap_help: '겹침 풍선',
   merge_overlap_count: '겹침',
@@ -40,6 +38,7 @@ const BASE = {
     { value: 202801, label: '2028-01' },
     { value: 202802, label: '2028-02' },
   ],
+  today: '2026-12-15',
   start: 202801,
   end: 202802,
   policy: 'reject',
@@ -139,5 +138,32 @@ describe('「월 머지」 패널', () => {
     const posted = calls.find((call) => call.method === 'POST')
     expect(posted?.path).toBe('/api/v1/scenario-mgmt/merge')
     expect(posted?.body).toEqual({ base: 'r1', donor: 'r2', start: 202801, end: 202802, policy: 'reject', name: '베이스 2027 · 월 머지', note: '메모' })
+  })
+
+  it('덧붙일 월 범위 — 값 칸 하나에서 골라 「적용」 하면 두 달을 함께 묻고 저장에도 그 범위를 보낸다(소제목 없음 · 빠진 달은 잠김)', async () => {
+    const save = { provenance: '월 머지', default_name: '새 이름', virtual: null }
+    preview = { ...BASE, months: [202801, 202802, 202804].map((value) => ({ value, label: String(value) })), end: 202804, save }
+    const view = mount()
+    const cell = () => view.container.querySelector<HTMLButtonElement>('[data-key="scenario_merge_months"] .capa-date-field')
+    await waitFor(() => expect(cell()?.textContent).toBe('28.01 → 28.04'))
+    expect([...view.container.querySelectorAll('h4')].map((item) => item.textContent)).not.toContain('덧붙일 월 범위')
+    expect(view.container.querySelector('[data-key="scenario_merge_months"] .capa-date-label')?.textContent).toBe('덧붙일 월 범위')
+    const month = (text: string) => view.container.querySelector(`[data-month-text="${text}"]`) as HTMLButtonElement
+    fireEvent.click(cell() as HTMLButtonElement)
+    expect(month('2028-03').disabled).toBe(true)
+    fireEvent.click(month('2028-02'))
+    fireEvent.click(month('2028-04'))
+    const before = calls.filter((call) => call.path.endsWith('/merge/preview')).length
+    expect(before).toBe(1)
+    preview = { ...preview, start: 202802, end: 202804 }
+    fireEvent.click(view.container.querySelector('.capa-month-apply') as HTMLButtonElement)
+    await waitFor(() => expect(calls.filter((call) => call.path.endsWith('/merge/preview'))).toHaveLength(2))
+    // 한 번에 두 달 — 한쪽만 바뀐 미리보기를 묻지 않는다.
+    expect(calls.filter((call) => call.path.endsWith('/merge/preview')).at(-1)?.query).toContain('start=202802&end=202804')
+    await waitFor(() => expect(cell()?.textContent).toBe('28.02 → 28.04'))
+    await waitFor(() => expect((view.container.querySelector('[data-key="scenario_merge_save"]') as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(view.container.querySelector('[data-key="scenario_merge_save"]') as HTMLButtonElement)
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true))
+    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({ start: 202802, end: 202804, policy: 'reject' })
   })
 })
