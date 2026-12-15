@@ -96,6 +96,11 @@
   white-space: nowrap;
 }
 
+/* 풍선이 뜬 동안은 발치보다 위 — 좁고 낮은 칸(폭 360 · 390, 창 높이 640 아래)에서 순회 띠가 풍선 끝 줄을 덮지 않게. 층을 옮기는 덮개는 뒤에 서서 그대로 덮는다. */
+.capa-space3d-head:has(.capa-tip:not([hidden])) {
+  z-index: 5;
+}
+
 /* 발치 조작 — 칸 왼쪽 아래에 줄마다 한 상자로 쌓는다(없는 줄은 서지 않음). 폭 상한은 640 칸에서도 오른쪽 아래 작은 지도에 닿지 않는 값. */
 .capa-space3d-foot {
   position: absolute;
@@ -532,7 +537,8 @@
 }
 
 .capa-space3d-tour-name:focus-visible,
-.capa-space3d-tour-missing:focus-visible {
+.capa-space3d-tour-missing:focus-visible,
+.capa-space3d-day.is-pinned:focus-visible {
   outline: 2px solid var(--st-primary-color);
   outline-offset: 1px;
 }
