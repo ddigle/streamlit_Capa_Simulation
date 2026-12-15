@@ -939,6 +939,48 @@ def test_poll_sessions_follow_the_same_rule(clock: Clock, monkeypatch: pytest.Mo
     assert floor["updated"] == [] and floor["joined"][0]["presence"] == {"v": 1, "x": 8, "y": 6}
 
 
+def test_everyone_asked_below_the_kept_leavers_is_marked_whole(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """떠남 기록이 걷힌 뒤 전부를 다시 청하면 그 사이 떠난 사람을 `left` 로 낼 수 없다 — 바뀐 칸
+    손님에게는 `joined` 가 전체 목록이라는 표지 `whole` 을 준다(통로가 목록에 없는 사람을 걷는다).
+    떠남 기록이 다 있으면 `left` 에 실리고 표지는 없다."""
+    monkeypatch.setattr(community, "LEFT_KEEP_SECONDS", 1.0)
+    hub = community.current()
+    p = _data(_poll(1, "감자", caps=["delta"]))
+    u = _data(_poll(2, "고구마"))
+    gone = _data(_poll(3, "옥수수", caps=["delta"]))
+
+    def sync(who: dict[str, Any], since: int) -> dict[str, Any]:
+        return _data(hub.sync(None, {"session": who["session"], "since": since}))
+
+    async def scene() -> None:
+        a = await _guest().connect()
+        await a.say(_delta_join("당근", 4))
+        await _tick()
+        v = hub.v
+        hub.leave(None, {"session": gone["session"]})
+        early = sync(p, 0)
+        assert [x["name"] for x in early["left"]] == ["옥수수"] and "whole" not in early
+        clock.advance(2)
+        sync(u, 0)
+        polled = sync(p, 0)
+        assert list(polled) == ["instance", "v", "joined", "updated", "left", "whole"]
+        assert polled["whole"] is True and polled["left"] == []
+        assert sorted(x["name"] for x in polled["joined"]) == ["고구마", "당근"]
+        assert sync(p, v)["whole"] is True, "걷은 떠남보다 옛 차례"
+        assert "whole" not in sync(p, polled["v"])
+        assert list(sync(u, 0)) == ["instance", "v", "joined", "updated", "left"]
+        await a.say({"t": "x", "k": "full"})
+        await _tick()
+        asked = a.last("peers")
+        assert asked["whole"] is True and asked["left"] == []
+        assert sorted(x["name"] for x in asked["joined"]) == ["감자", "고구마", "당근"]
+        await a.stop()
+
+    run(scene)
+
+
 def test_removed_field_marks_are_kept_only_so_far(
     clock: Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -46,7 +46,9 @@
   한 글을 함께 보낸다(받는 사람 제 것도 실린다 — 통로가 거른다). 폴링 답에는 제 것을 싣지
   않는다. 손님이 모르는 사람의 바뀐 칸을 받으면 웹소켓은 `{t:"x", k:"full"}` 을 보내고(사람마다
   `FULL_GAP_SECONDS` 에 한 번 — 넘는 청함은 버림), 허브는 그 소켓을 차례 0 부터 보게 해 다음
-  틱(마을이 조용해도)에 모두를 `joined` 로 낸다. 폴링은 `since` 0 이면 전부다.
+  틱(마을이 조용해도)에 모두를 `joined` 로 낸다. 폴링은 `since` 0 이면 전부다. 떠남 기록
+  (`LEFT_KEEP_SECONDS`)이 걷힌 뒤의 전부는 그 사이 떠난 사람을 `left` 로 낼 수 없어, 말 · 답 끝에
+  `whole: true`(`joined` 가 전체 목록)를 붙인다 — 통로는 그 목록에 없는 사람을 떠난 것으로 걷는다.
 - 이름표 없는 손님 — presence 를 12-14 판 칸 열셋(`LEGACY_FIELDS` — 얼린 목록)만 넣은 차례
   그대로 전부 싣는다. 열셋 밖 칸만 바뀐 사람은 고침으로 보내지 않는다(새 칸이 늘어도 옛 탭이
   받는 양은 열셋 크기 그대로).
@@ -486,6 +488,7 @@ class _Parts:
     joined: list[_Session]
     updated: list[_Session]
     left: list[_Left]
+    # 바닥 아래(또는 앞선) 차례라 `joined` 가 전체 목록이고 떠난 사람은 실리지 않았나
     reset: bool
 
 
@@ -705,15 +708,20 @@ class Hub:
         left = ",".join(item.text for item in parts.left if skip is None or item.peer != skip.peer)
         return ",".join(s.peer_json(True) for s in whole), ",".join(changed), left
 
-    def _peers_say(self, lists: tuple[str, str, str]) -> str | None:
+    def _peers_say(self, lists: tuple[str, str, str], tail: str = "") -> str | None:
         """틱 묶음 말 — 실을 것이 없으면 None."""
         joined, updated, left = lists
         if not (joined or updated or left):
             return None
         return (
             f'{{"t":"peers","v":{self.v},"joined":[{joined}],'
-            f'"updated":[{updated}],"left":[{left}]}}'
+            f'"updated":[{updated}],"left":[{left}]{tail}}}'
         )
+
+    @staticmethod
+    def _whole_tail(parts: _Parts) -> str:
+        """바뀐 칸 손님 몫 끝 칸 — `joined` 가 전체 목록일 때만 `whole`."""
+        return ',"whole":true' if parts.reset else ""
 
     def _others(self, me: _Session) -> str:
         labeled = me.caps is not None
@@ -749,7 +757,8 @@ class Hub:
                 parts = cache[since] = self._parts(since)
             if me.knows(DELTA):
                 if since not in shared:
-                    shared[since] = self._peers_say(self._delta_lists(parts, since, None))
+                    lists = self._delta_lists(parts, since, None)
+                    shared[since] = self._peers_say(lists, self._whole_tail(parts))
                 say = shared[since]
             else:
                 say = self._peers_say(self._lists(parts, me, since))
@@ -955,13 +964,15 @@ class Hub:
         raw = body.get("since")
         since = raw if isinstance(raw, int) and not isinstance(raw, bool) else -1
         parts = self._parts(since)
+        tail = ""
         if session.knows(DELTA):
             joined, updated, left = self._delta_lists(parts, since, session)
+            tail = self._whole_tail(parts)
         else:
             joined, updated, left = self._lists(parts, session, since)
         return _ok(
             f'{{"instance":"{self.instance}","v":{self.v},"joined":[{joined}],'
-            f'"updated":[{updated}],"left":[{left}]}}'
+            f'"updated":[{updated}],"left":[{left}]{tail}}}'
         )
 
     def leave(self, key: str | None, body: Mapping[str, Any]) -> Reply:

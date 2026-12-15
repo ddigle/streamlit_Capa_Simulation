@@ -346,6 +346,35 @@ describe('바뀐 칸 — 합치기 · 전부 다시 청함', () => {
     ])
   })
 
+  it('전체 목록 표지(whole)가 붙은 joined 에 없는 사람은 떠남으로 걷는다 — 표지가 없으면 그대로 둔다', () => {
+    const r = rig()
+    r.transport.enter('감자')
+    const gone = peer('gone', { presence: { x: 7 } })
+    welcome(r.last(), { caps: ['delta'], peers: [ME, held({ x: 1 }), gone] })
+    r.last().receive({ t: 'peers', v: 2, joined: [ME, held({ x: 2 })], updated: [], left: [] })
+    expect(r.transport.peers().map((item) => item.peer)).toEqual(['p1', 'gone'])
+    r.last().receive({ t: 'peers', v: 3, joined: [ME, held({ x: 3 }), peer('p2')], updated: [], left: [], whole: true })
+    expect(r.diffs.at(-1)).toEqual({ joined: [peerOf(peer('p2'))], updated: [{ ...peerOf(held({})), presence: { x: 3 } }], left: [peerOf(gone)] })
+    expect(r.transport.peers().map((item) => item.peer)).toEqual(['p1', 'p2'])
+  })
+
+  it('폴링 sync 답의 전체 목록 표지도 같다 — 모두 떠났으면 빈 목록으로 걷는다', async () => {
+    const r = rig()
+    r.answer((path) => {
+      if (path === 'status') return ok({ enabled: true, online: 1, full: false, instance: 'i1' })
+      if (path === 'join') return ok({ session: 's1', instance: 'i1', me: ME, v: 1, peers: [held({ x: 0 })], caps: ['delta'], build: null })
+      if (path === 'sync') return ok({ instance: 'i1', v: 9, joined: [], updated: [], left: [], whole: true })
+      return ok({})
+    })
+    r.transport.enter('감자')
+    r.last().drop(1006)
+    await tick(0)
+    expect(r.transport.peers()).toHaveLength(1)
+    await tick(1000)
+    expect(r.transport.peers()).toEqual([])
+    expect(r.diffs.at(-1)?.left.map((item) => item.peer)).toEqual(['p1'])
+  })
+
   it('폴링: 모르는 사람의 바뀐 칸을 받으면 다음 sync 의 since 를 0 으로(10초에 한 번) — 그다음은 다시 받은 차례', async () => {
     let at = 0
     const r = rig({ now: () => at })

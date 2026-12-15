@@ -115,7 +115,8 @@ describe('커뮤니티 화면', () => {
     const sockets: FakeSocket[] = []
     const view = mount(sockets)
     const field = (await screen.findByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)) as HTMLInputElement
-    expect(window.capaVillage).toBeDefined()
+    // 다리는 폼이 그려진 바로 뒤 효과에서 선다 — 폼을 찾은 순간과 겹칠 수 있어 설 때까지 본다(들어가기 · 게임 창보다는 앞).
+    await waitFor(() => expect(window.capaVillage).toBeDefined())
     expect(sockets).toEqual([])
     expect(view.container.querySelector('iframe')).toBeNull()
     fireEvent.change(field, { target: { value: '감자' } })

@@ -14,7 +14,8 @@
 // 기능은 둘 다 아는 것만 참, 옛 허브(caps 칸 없음)면 모두 거짓 · build null. 허브가 Peer 에 찍은 그 사람의 이름표 cp 는 Peer 에 그대로 싣는다.
 // 바뀐 칸: 허브와 함께 delta 를 알면 updated 원소는 바뀐 칸만 온다 — 쥔 Peer 에 합쳐(presence 의 null 은 그 칸 지움) 듣는 쪽(게임)에는 합친
 // 전체를 넘긴다. joined 는 전부라 갈아 끼운다. 제 바뀐 칸은 버리고, 모르는 사람의 바뀐 칸이면 전부를 다시 청한다(웹소켓 x full · 폴링 다음
-// sync since 0 — 10초에 한 번). delta 를 함께 모르면(옛 허브) updated 도 전부라 갈아 끼운다.
+// sync since 0 — 10초에 한 번). delta 를 함께 모르면(옛 허브) updated 도 전부라 갈아 끼운다. 허브가 떠남 기록을 걷은 뒤의 전부에는 whole 표지가
+// 붙는다 — joined 가 전체 목록이니 거기 없는 사람은 그 사이 떠난 것으로 걷는다.
 import { capaHeaders } from '../../api/client.ts'
 import { accountStopOf, noteAccountChanged, noteSignedOut, type AccountStopText } from '../../api/sessionBand.ts'
 import { rawFetch } from '../../api/writeWatch.ts'
@@ -724,15 +725,18 @@ export class CommunityTransport {
   }
 
   /** peers 말 · sync 답 — 고침만 든다. 아는 사람의 joined 는 고침으로 읽는다. updated 는 허브와 함께 delta 를 알면 바뀐 칸 합침(머리 설명),
-   *  아니면 전부라 joined 와 같이(모르는 사람이면 새로 옴). */
+   *  아니면 전부라 joined 와 같이(모르는 사람이면 새로 옴). whole 이면 joined 에 없는 사람도 떠남이다. */
   private applyDiff(data: Record<string, unknown>): void {
     if (typeof data.v === 'number') this.version = data.v
     const mine = this.state.me?.peer ?? null
     const diff: PeerDiff = { joined: [], updated: [], left: [] }
     const delta = this.features().delta
-    for (const peer of [...peersIn(data.joined), ...(delta ? [] : peersIn(data.updated))]) this.takeWhole(peer, mine, diff)
+    const joined = peersIn(data.joined)
+    for (const peer of [...joined, ...(delta ? [] : peersIn(data.updated))]) this.takeWhole(peer, mine, diff)
     const missing = delta && this.mergeChanged(data.updated, mine, diff)
-    for (const id of leftIds(data.left)) {
+    const listed = new Set(joined.map((peer) => peer.peer))
+    const unlisted = data.whole === true ? [...this.known.keys()].filter((id) => !listed.has(id)) : []
+    for (const id of [...leftIds(data.left), ...unlisted]) {
       const held = this.known.get(id)
       if (!held) continue
       this.known.delete(id)
