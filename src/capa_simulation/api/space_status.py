@@ -991,7 +991,7 @@ def _save_locked(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, An
     opened = open_draft(context, create=False)
     if opened.now and opened.draft is not None and opened.draft.rebuilt_by:
         # 이 누름이 남의 저장을 처음 알아채 편집본을 다시 세웠다(가정 배치는 다시 얹음) — 쓰지 않고
-        # 거절한다. 지금 앱은 같은 누름을 저장소 충돌로 거절하고(`first_press_refusal`) 다시 연
+        # 거절한다(`first_press_refusal`). 지금 앱은 같은 누름을 저장소 충돌로 거절하고 다시 연
         # 화면의 알림(EQ-05)을 본 뒤 다시 저장하게 한다(R4 「나중 저장 거절」).
         return {
             "saved": False,

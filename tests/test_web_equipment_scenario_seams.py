@@ -40,6 +40,7 @@ from test_web_equipment_scenes import (
     _ops,
     _pair,
     _their_save,
+    _their_unmergeable_saves,
     world,  # noqa: F401 — 픽스처를 이 모듈에 들인다
 )
 from test_web_equipment_schedule_carry import (
@@ -364,6 +365,23 @@ def test_a_late_request_from_before_the_advance_also_leaves_the_archived_scenari
     assert headers["x-capa-eq-moved"] == _pair(repository, OPERATIONS)
     assert _note(headers).endswith("저장하지 않은 설비 편집은 버렸습니다.")
     assert answer["data"]["summary"]["total"] == 0
+
+
+def test_a_default_tab_whose_revision_no_longer_merges_is_moved_and_told(world: Any) -> None:  # noqa: F811
+    """쌍을 고르지 않은 탭의 편집이 선 옛 리비전이 지금 공통 대장과 합쳐지지 않게 됐다 — 쌍을 고정한
+    탭처럼 그 편집을 버리고 최신으로 옮겨 까닭을 알린다(409 로 막지 않는다)."""
+    app, repository = world
+    draft_id = str(_open(app, None)["draft_id"])
+    _ops(app, draft_id, None, _cell("EQ-01", "담당자", "담당Z"))
+    _their_unmergeable_saves(repository)
+
+    status, _answer, headers = _call(app, "GET", "/equipment-scenarios/unsaved")
+
+    latest = _pair(repository, OPERATIONS)
+    assert status == 200 and headers["x-capa-eq-moved"] == latest
+    assert "지금 공통 대장과 합칠 수 없어" in _note(headers)
+    assert _note(headers).endswith("저장하지 않은 설비 편집은 버렸습니다.")
+    assert _open(app, latest)["summary"]["total"] == 0
 
 
 @pytest.mark.parametrize("gone", ["archived", "purged"])
