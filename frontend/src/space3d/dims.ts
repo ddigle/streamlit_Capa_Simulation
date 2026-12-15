@@ -145,3 +145,14 @@ export const SIGN_LIFT = 1.15
 export const SIGN_FIT = 1.9
 /** 걷기에서 옆면 이름판 아래에 서는 표지 판의 가장 큰 높이(m). */
 export const SIGN_PANEL_M = 0.5
+
+/** 설비 신호등(네 등) — 기둥 높이 · 등 하나의 높이 · 등 사이 틈 · 등 반지름. 걷기에서 앞줄 설비 윗면 너머로 솟아 보이면서 가장 높은 설비에서도 천장 조명 띠에
+ * 닿지 않는 크기다(임의 값). */
+export const TOWER_POLE_M = 0.6
+export const TOWER_LAMP_M = 0.16
+export const TOWER_LAMP_GAP_M = 0.015
+export const TOWER_LAMP_R_M = 0.1
+/** 신호등을 세우는 설비의 가장 작은 짧은 변. */
+export const TOWER_SHORT_M = 0.6
+/** 천장 조명 띠가 천장에서 내려온 깊이. */
+export const LIGHT_DROP_M = 0.05

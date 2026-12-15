@@ -17,6 +17,7 @@ import {
   FRAME_M,
   HATCH_M,
   INNER_DOOR_DEPTH_M,
+  LIGHT_DROP_M,
   LIGHT_ROW_M,
   ORBIT_DISTANCE_FACTOR,
   ORBIT_EL_MAX,
@@ -45,6 +46,11 @@ import {
   STATUS_RING_W_M,
   TOP_RING_SHARE,
   TOP_RING_W_M,
+  TOWER_LAMP_GAP_M,
+  TOWER_LAMP_M,
+  TOWER_LAMP_R_M,
+  TOWER_POLE_M,
+  TOWER_SHORT_M,
   UNIT_HATCH_LIFT_M,
   UNIT_HATCH_M,
   WALK_FOV_DEG,
@@ -92,6 +98,7 @@ import {
   type ViewMode,
 } from './types.ts'
 import { unitName } from './unitFind.ts'
+import { lampOf } from './unitPaint.ts'
 
 /** 프레임이 이 ms 를 넘는 것이 이 수만큼 이어지면 DPR 1 로 낮춘다. 이보다 긴 틈은 멈췄다 돌아온 것이라 세지 않는다. */
 export const SLOW_FRAME_MS = 34
@@ -600,6 +607,17 @@ export function litHex(fill: string): string {
   return shadeHex(fill, 0.14)
 }
 
+/** 신호등을 세우는 설비인가 — 실물이고 보관 설비가 아니며 기둥을 세울 만큼 넓은 상자. */
+export function hasTower(unit: Pick<UnitBox, 'pre' | 'storage' | 'rect'>): boolean {
+  return !unit.pre && !unit.storage && Math.min(unit.rect.w, unit.rect.h) >= TOWER_SHORT_M
+}
+
+/** 윗면(top)에 선 신호등의 네 등 — 위부터 고장 · 대기 · 가동 · PM(lampOf 의 자리)이고 값은 그 등 아래 끝의 높이. */
+export function towerLamps(top: number): [number, number, number, number] {
+  const at = (fromTop: number) => top + TOWER_POLE_M + (3 - fromTop) * (TOWER_LAMP_M + TOWER_LAMP_GAP_M)
+  return [at(0), at(1), at(2), at(3)]
+}
+
 /** 문 · 반입구 틀의 제자리 — origin + along·s + inward·d(d 는 벽 가운데 선에서 방 안쪽으로). s0 · s1 은 구멍 끝. */
 export type OpeningFrame = { origin: Vec2; along: Vec2; inward: Vec2; s0: number; s1: number; depth: number; onWall: boolean }
 
@@ -1002,7 +1020,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
   const strips = new Batch(false)
   const halos = new Batch(false)
   for (const z of lightRows(H)) {
-    strips.prism(rectCorners(0.4, z - 0.07, Math.max(0.5, W - 0.4), z + 0.07), ceiling - 0.05, ceiling - 0.008, { bottom: true, top: false })
+    strips.prism(rectCorners(0.4, z - 0.07, Math.max(0.5, W - 0.4), z + 0.07), ceiling - LIGHT_DROP_M, ceiling - 0.008, { bottom: true, top: false })
     halos.floor(rectCorners(0.3, z - 0.26, Math.max(0.4, W - 0.3), z + 0.26), ceiling - 0.012, null, null, true)
   }
   addMesh(strips, kit.lightStrip, upper)
@@ -1219,9 +1237,10 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     const bodyGeo = unitGeometry(true, 0.86)
     const plainGeo = unitGeometry(false, 1)
     const poleGeo = new THREE.CylinderGeometry(0.022, 0.022, 1, 8).translate(0, 0.5, 0)
-    const lampGeo = new THREE.CylinderGeometry(0.065, 0.065, 1, 16).translate(0, 0.5, 0)
+    const lampGeo = new THREE.CylinderGeometry(TOWER_LAMP_R_M, TOWER_LAMP_R_M, 1, 16).translate(0, 0.5, 0)
     disposables.push(bodyGeo, plainGeo, poleGeo, lampGeo)
-    const towered = units.filter((u) => !u.pre && !u.storage && Math.min(u.rect.w, u.rect.h) >= 0.6)
+    const towered = units.filter(hasTower)
+    const litLamps = towered.filter((u) => lampOf(u.live) !== null).length
     if (bodyUnits.length > 0) bodies = new THREE.InstancedMesh(bodyGeo, kit.unitBody, bodyUnits.length)
     if (ghostUnits.length > 0) {
       ghosts = new THREE.InstancedMesh(bodyGeo, kit.unitGhost, ghostUnits.length)
@@ -1229,12 +1248,12 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     }
     const plinths = new THREE.InstancedMesh(plainGeo, kit.plinth, Math.max(1, bodyUnits.length))
     const poles = new THREE.InstancedMesh(poleGeo, kit.pole, Math.max(1, towered.length))
-    const lampsOff = new THREE.InstancedMesh(lampGeo, kit.lampOff, Math.max(1, towered.length * 2))
-    const lamps = new THREE.InstancedMesh(lampGeo, kit.lampOn, Math.max(1, towered.length))
+    const lampsOff = new THREE.InstancedMesh(lampGeo, kit.lampOff, Math.max(1, towered.length * 4 - litLamps))
+    const lamps = new THREE.InstancedMesh(lampGeo, kit.lampOn, Math.max(1, litLamps))
     plinths.count = bodyUnits.length
     poles.count = towered.length
-    lampsOff.count = towered.length * 2
-    lamps.count = towered.length
+    lampsOff.count = towered.length * 4 - litLamps
+    lamps.count = litLamps
     const status = new Batch(true)
     const tops = new Batch(true)
     const hatched = new Batch(true)
@@ -1318,19 +1337,32 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
         }
       }
     })
+    // 신호등 — 설비 상태의 판정이 가리키는 자리 등 하나만 켠다. 다른 색 기준 · 상태 모름 · 판정 없음은 넷 다 꺼진 회색이다.
+    const lampTone = [palette.lampDown, palette.lampIdle, palette.lampRun, palette.lampPm].map(linear)
+    let offAt = 0
+    let litAt = 0
     towered.forEach((u, k) => {
       const r = u.rect
       const h = unitTopM(u)
       const off = Math.min(0.3, r.w / 4, r.h / 4)
       const tx = r.x + r.w - off
       const tz = r.y + off
-      tmpScale.set(1, 0.28, 1)
+      tmpScale.set(1, TOWER_POLE_M, 1)
       poles.setMatrixAt(k, tmpMatrix.compose(tmpPos.set(tx, h, tz), tmpQuat, tmpScale))
-      tmpScale.set(1, 0.1, 1)
-      lampsOff.setMatrixAt(k * 2, tmpMatrix.compose(tmpPos.set(tx, h + 0.28, tz), tmpQuat, tmpScale))
-      lampsOff.setMatrixAt(k * 2 + 1, tmpMatrix.compose(tmpPos.set(tx, h + 0.395, tz), tmpQuat, tmpScale))
-      lamps.setMatrixAt(k, tmpMatrix.compose(tmpPos.set(tx, h + 0.51, tz), tmpQuat, tmpScale))
-      lamps.setColorAt(k, linear(shadeHex(u.fill, 0.12)))
+      const on = lampOf(u.live)
+      tmpScale.set(1, TOWER_LAMP_M, 1)
+      towerLamps(h).forEach((y, slot) => {
+        tmpMatrix.compose(tmpPos.set(tx, y, tz), tmpQuat, tmpScale)
+        const tone = lampTone[slot]
+        if (slot === on && tone) {
+          lamps.setMatrixAt(litAt, tmpMatrix)
+          lamps.setColorAt(litAt, tone)
+          litAt += 1
+        } else {
+          lampsOff.setMatrixAt(offAt, tmpMatrix)
+          offAt += 1
+        }
+      })
     })
     for (const mesh of [bodies, ghosts, plinths, poles, lampsOff, lamps]) {
       if (!mesh) continue
@@ -1343,7 +1375,8 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     }
     // 실물 · 신호등이 하나도 없으면 빈 묶음은 그리지 않는다.
     plinths.visible = bodyUnits.length > 0
-    for (const mesh of [poles, lampsOff, lamps]) mesh.visible = towered.length > 0
+    for (const mesh of [poles, lampsOff]) mesh.visible = towered.length > 0
+    lamps.visible = litLamps > 0
     for (const mesh of [bodies, ghosts]) if (mesh) pickables.push(mesh)
     addMesh(status, kit.statusRing, root, DECAL_LAYER.status)
     // 걷기에서는 눈높이보다 낮은 보관 설비의 윗면이 보이므로 둘러보기 묶음에만 둔다. 상자 · 모서리 선 뒤, 이름판 앞에 그린다.

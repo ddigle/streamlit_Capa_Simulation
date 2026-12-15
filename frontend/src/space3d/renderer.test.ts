@@ -1,9 +1,11 @@
-// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 그림 내리기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 설비 빗금과 흐림 · 강조 색 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
+// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 그림 내리기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 설비 빗금과 흐림 · 강조 색 · 신호등 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import {
+  CEILING_M,
   EYE_M,
+  LIGHT_DROP_M,
   ORBIT_DISTANCE_FACTOR,
   ORBIT_EL_MAX,
   ORBIT_EL_MIN,
@@ -21,8 +23,14 @@ import {
   STATUS_RING_W_M,
   TOP_RING_SHARE,
   TOP_RING_W_M,
+  TOWER_LAMP_GAP_M,
+  TOWER_LAMP_M,
+  TOWER_POLE_M,
+  TOWER_SHORT_M,
   UNIT_HATCH_LIFT_M,
   UNIT_HATCH_M,
+  UNIT_HEIGHT_M,
+  UNIT_HEIGHT_SPREAD_M,
   WALK_FOV_DEG,
   WALK_HFOV_MAX_DEG,
   WALL_THICK_M,
@@ -62,6 +70,7 @@ import {
   decalPoint,
   easeOutQuad,
   framePoint,
+  hasTower,
   hatchFaces,
   initialOrbit,
   lightRows,
@@ -83,6 +92,7 @@ import {
   statusStrips,
   topOrder,
   topStrips,
+  towerLamps,
   triggerReach,
   unitHatches,
   unitSlots,
@@ -91,6 +101,7 @@ import {
 import { DEMO_FLOORS } from './fixtures.ts'
 import { buildScene } from './scene.ts'
 import type { Opening, Portal, Rect, UnitBox } from './types.ts'
+import { lampOf } from './unitPaint.ts'
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
 
@@ -1038,6 +1049,41 @@ describe('설비 면의 빗금 · 흐림 · 강조', () => {
       expect(dimHex(fill, floor, 1)).toBe(fill)
       expect(dimHex(fill, floor, 0)).toBe(floor)
       expect(dimHex(fill, floor, dimShare(theme))).toBe(mixHex(floor, fill, dimShare(theme)))
+    }
+  })
+})
+
+describe('신호등', () => {
+  const box = { pre: false, storage: false, rect: { x: 0, y: 0, w: 4, h: 3 } }
+
+  it('네 등은 위부터 고장 · 대기 · 가동 · PM 자리로 서로 겹치지 않고 기둥 위에 선다', () => {
+    const lamps = towerLamps(2)
+    expect([...lamps].sort((a, b) => b - a)).toEqual([...lamps])
+    expect(lamps[3]).toBeCloseTo(2 + TOWER_POLE_M)
+    for (let k = 0; k < 3; k += 1) expect((lamps[k] ?? 0) - (lamps[k + 1] ?? 0)).toBeCloseTo(TOWER_LAMP_M + TOWER_LAMP_GAP_M)
+    // lampOf 의 자리 수와 같은 차례다.
+    expect((['down', 'idle', 'run', 'pm'] as const).map((code) => lampOf({ code }))).toEqual([0, 1, 2, 3])
+    expect((['unknown', 'low2', 'mid', 'high2', 'none'] as const).map((code) => lampOf({ code }))).toEqual([null, null, null, null, null])
+  })
+
+  it('신호등 맨 위는 가장 높은 설비에서도 천장 조명 띠보다 낮다', () => {
+    const top = towerLamps(UNIT_HEIGHT_M + UNIT_HEIGHT_SPREAD_M)[0] + TOWER_LAMP_M
+    expect(top).toBeLessThan(CEILING_M - LIGHT_DROP_M)
+  })
+
+  it('실물만, 보관이 아니고 짧은 변이 넉넉한 설비만 신호등을 세운다', () => {
+    expect(hasTower(box)).toBe(true)
+    expect(hasTower({ ...box, pre: true })).toBe(false)
+    expect(hasTower({ ...box, storage: true })).toBe(false)
+    expect(hasTower({ ...box, rect: { ...box.rect, h: TOWER_SHORT_M - 0.01 } })).toBe(false)
+    expect(hasTower({ ...box, rect: { ...box.rect, h: TOWER_SHORT_M } })).toBe(true)
+  })
+
+  it('켜진 등 색은 두 테마 모두 네 자리가 서로 다르고 꺼진 등과도 다르다', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const p = scenePalette(theme)
+      expect(new Set([p.lampDown, p.lampIdle, p.lampRun, p.lampPm, p.lampOff]).size).toBe(5)
+      expect([p.lampDown, p.lampIdle, p.lampRun, p.lampPm]).toEqual(Object.values(TOKENS.palettes[theme].SPACE3D_LAMP_ON))
     }
   })
 })

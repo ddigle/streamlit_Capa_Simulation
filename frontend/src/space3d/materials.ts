@@ -25,6 +25,11 @@ export type ScenePalette = {
   plinth: string
   pole: string
   lampOff: string
+  /** 신호등의 켜진 등 — 위부터 고장 · 대기 · 가동 · PM. */
+  lampDown: string
+  lampIdle: string
+  lampRun: string
+  lampPm: string
   frame: string
   shutter: string
   door: string
@@ -98,6 +103,10 @@ export function scenePalette(theme: ViewerTheme): ScenePalette {
     plinth: t.SPACE3D_PLINTH,
     pole: t.SPACE3D_POLE,
     lampOff: t.SPACE3D_LAMP_OFF,
+    lampDown: t.SPACE3D_LAMP_ON.down,
+    lampIdle: t.SPACE3D_LAMP_ON.idle,
+    lampRun: t.SPACE3D_LAMP_ON.run,
+    lampPm: t.SPACE3D_LAMP_ON.pm,
     frame: t.SPACE3D_FRAME,
     shutter: t.SPACE3D_SHUTTER,
     door: t.SPACE3D_DOOR,
