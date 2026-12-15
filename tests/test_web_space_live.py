@@ -101,6 +101,12 @@ def fleet(tmp_path: Path) -> Path:
     return _save(tmp_path)
 
 
+def _forget() -> None:
+    """명단 · 효율의 캐시를 비운다 — 다음 물음이 처음부터 셈한다."""
+    simulation_cache._cached_space_live_roster.clear()
+    simulation_cache._cached_space_efficiency.clear()
+
+
 def _block(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(request_context, "screen_allowed", lambda action: action != UNFINISHED)
 
@@ -364,6 +370,25 @@ def test_one_stopped_module_empties_only_its_own_box(
     assert gap[stopped] is not None and gap[stopped] == gap[rest[0]]
 
 
+def test_a_dark_screen_carries_the_light_colours_for_paper(fleet: Path) -> None:
+    """어두운 화면에서 켠 도면은 칠한 면마다 종이에 쓸 밝은 면 · 글자색을 함께 싣는다 — 없으면 짙은
+    면이 그대로 찍힌다. 밝은 화면은 바꿀 것이 없다."""
+    app = _api(fleet)
+    for query in (f"{STATE}&{AT}", GAP):
+        dark = _floor(app, MODULE_FLOOR, f"{query}&theme=dark")
+        printed = dark["editor"]["data"]["print"]
+        codes = {
+            item["fill"]: (item.get("live") or {"code": "absent"})["code"] for item in _items(dark)
+        }
+        assert len(codes) > 1
+        for fill, code in codes.items():
+            assert fill == tokens.palette_value("dark", "SPACE_LIVE_FILLS")[code]
+            assert printed["recolor"][fill.upper()] == tokens.SPACE_LIVE_FILLS[code], code
+            assert printed["inks"][fill.upper()] == tokens.SPACE_LIVE_INKS[code], code
+        light = _floor(app, MODULE_FLOOR, query)["editor"]["data"]["print"]
+        assert light["recolor"] == {} and light["inks"] == {}
+
+
 def test_a_floor_without_any_judgement_is_all_blank(
     fleet: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -432,6 +457,22 @@ def test_the_seed_makes_another_world_and_repeats_itself(fleet: Path) -> None:
         assert body["message"] == "시드는 0 ~ 9999 의 정수입니다."
 
 
+@pytest.mark.parametrize("query", [STATE, GAP])
+def test_another_day_is_another_roster_and_window(fleet: Path, query: str) -> None:
+    """자정을 넘긴 서버는 어제의 명단 · 4주 창을 이어 쓰지 않는다 — 앞날을 물은 뒤의 답이 캐시를
+    비우고 물은 답과 같다."""
+    app = _api(fleet)
+    later = (TODAY + timedelta(days=45)).isoformat()
+
+    def ask(day: str) -> list[dict[str, Any]]:
+        return [_marks(_floor(app, floor, f"{query}&{AT}&today={day}")) for floor in FLOORS]
+
+    _forget()
+    first, second = ask(TODAY.isoformat()), ask(later)
+    _forget()
+    assert second == ask(later) != first
+
+
 def test_one_five_minute_slot_is_one_picture(fleet: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """같은 칸의 두 시각은 같은 도면이고 남은 시간만 다르다. 칸이 바뀌면 글이 바뀐다. 효율은 다시
     묻지 않는다. 스위치를 끈 판은 `now` 를 듣지 않는다."""
@@ -493,11 +534,13 @@ def test_the_note_is_korean_time_on_a_utc_server(
 # --------------------------------------------------------------------------- 거름 · FAB
 @pytest.mark.parametrize("query", [STATE, GAP])
 def test_the_process_filter_only_drops_units(fleet: Path, query: str) -> None:
-    """공정 거름은 호기 수만 줄인다 — 남은 호기의 판정은 그대로다(무리는 늘 설비 전체)."""
+    """공정 거름은 호기 수만 줄인다 — 남은 호기의 판정은 그대로다(무리는 늘 설비 전체). 거른 물음을
+    먼저 해도 그렇다(명단 캐시에 거른 표가 남지 않는다)."""
     app = _api(fleet)
     process = f"process={quote('Die Attach')}"
-    whole = _marks(_floor(app, MODULE_FLOOR, f"{query}&{AT}"))
+    _forget()
     some = _marks(_floor(app, MODULE_FLOOR, f"{query}&{AT}&{process}"))
+    whole = _marks(_floor(app, MODULE_FLOOR, f"{query}&{AT}"))
     assert 0 < len(some) < len(whole)
     assert some == {name: whole[name] for name in some}
 
@@ -567,6 +610,34 @@ def test_a_real_source_only_takes_the_mark_away(
     card = _data(app, f"/views/space-status?{STATE}&{AT}")["screen"]["card"]
     assert card["live"]["picked"]["mark"] is None
     assert card["live"]["picked"]["remake"]["lock"] is None
+
+
+def test_a_real_source_never_points_inside_a_mixed_group(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """모델 칸이 빈 공장의 섞은 무리에서 짚는 것은 앱이 지은 값일 때만이다 — 실제 원천이면
+    모델끼리의 차이가 설비의 차이로 읽힌다. 칠한 구간과 대수는 그대로다."""
+    master = test_web_space_editor._edge_master()
+    master["Model"] = pd.Series(pd.NA, index=master.index, dtype=master["Model"].dtype)
+    app = _api(_save(tmp_path, master))
+
+    def seen() -> tuple[int, list[list[str]]]:
+        _forget()
+        answers = [_floor(app, floor, GAP) for floor in FLOORS]
+        entries = [answer["editor"]["data"]["legend"]["entries"] for answer in answers]
+        faces = [[e["label"] for e in one if e["look"] in ("fill", "mixed")] for one in entries]
+        marks = [mark for answer in answers for mark in _marks(answer).values()]
+        return sum("watch" in (mark or {}) for mark in marks), faces
+
+    made_up = seen()
+    read = space_virtual_source.read_efficiency
+    monkeypatch.setattr(
+        space_virtual_source,
+        "read_efficiency",
+        lambda *asked, seed=0: replace(read(*asked, seed=seed), virtual=False),
+    )
+    real = seen()
+    assert made_up[0] > 0 and real == (0, made_up[1])
 
 
 def test_one_module_reads_the_source() -> None:
