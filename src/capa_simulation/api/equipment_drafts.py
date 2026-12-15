@@ -158,6 +158,8 @@ UNREADABLE: Final = "unreadable"
 GRID_UNDO_CLEARED: Final = (
     "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다"
 )
+# 남의 저장을 처음 알아챈 일정 누름 가운데 그 사이 남이 지운 호기의 몫(다시 연 표의 결과 글).
+LATE_GONE: Final = "공통 대장에서 빠진 호기 {count:,}대({names})에 방금 고친 것은 버렸습니다"
 # 「최신 rN 불러오기(변경 버림)」 단추 풍선 — 지금 `render_load_latest_button` 의 help 글.
 LOAD_LATEST_HELP: Final = (
     "저장하지 않은 설비 편집(공통 칸 편집 포함)을 모두 버리고 이 설비 시나리오의 최신 "
@@ -1438,9 +1440,9 @@ def _with_late_edits(
     """남의 저장을 처음 알아챈 그 누름이 일정 칸 고침이면 다시 연 편집본 위에 얹은 답 — 알림은
     고치던 일정이 남았다고 말하는데 방금 친 칸만 사라지지 않게. 같은 시나리오에 남이 일정을
     저장했거나(앞 날짜를 보고 친 것이다 — 새 세션 기본값 탭은 새 공식을 따라가 잠기지 않으므로
-    잠김만으로는 모른다) 공통 칸 · 행 op 가 섞인 누름은 지금처럼 얹지 않는다."""
+    잠김만으로는 모른다) 공통 칸 · 행 op 가 섞인 누름은 지금처럼 얹지 않는다. 남이 지운 호기의
+    몫은 버리고 결과 글이 말한다."""
     from capa_simulation.api import space_draft
-    from capa_simulation.services.equipment_grid import moved_op, renamed_saved_ids
 
     reopened = answer[REOPENED_ANSWER]
     user, _tab = _who()
@@ -1450,19 +1452,20 @@ def _with_late_edits(
             return answer
         if not space_draft.schedule_untouched(item.session.scenario_id, item.token, again.session):
             return answer
-        renamed = renamed_saved_ids(
-            session_snapshot(item.session).unit_key_pairs,
-            session_snapshot(again.session).unit_key_pairs,
-        )
-        late = [moved_op({**op, "base": again.context.base}, renamed) for op in ops]
+        rows = _rows_by_unit(item, again)
+        late = [_late_op({**op, "base": again.context.base}, rows) for op in ops]
         done = apply(again, [op for op in late if op is not None])
         if REOPENED_ANSWER in done:
             return done
-        # 그 누름의 결과 글(막힌 칸 · 붙여넣은 수)은 다시 연 안내 뒤에 잇는다.
+        # 그 누름의 결과 글(막힌 칸 · 붙여넣은 수 · 버린 호기)은 다시 연 안내 뒤에 잇는다.
         result = reopened.get("result")
-        if done["toast"]:
-            text = f"{result['text']} · {done['toast']}" if result else str(done["toast"])
-            result = {"kind": done["toastKind"], "text": text}
+        gone = _gone_words(item, ops, rows)
+        said = [text for text in (done["toast"], gone) if text]
+        if said:
+            result = {
+                "kind": "warning" if gone else done["toastKind"],
+                "text": " · ".join([result["text"], *said] if result else said),
+            }
         fresh = full_payload(
             again,
             notice=reopened.get("notice"),
@@ -1470,6 +1473,53 @@ def _with_late_edits(
             notice_id=reopened.get("noticeId"),
         )
     return {**answer, REOPENED_ANSWER: {**fresh, "result": result}}
+
+
+def _rows_by_unit(item: EquipmentDraft, again: EquipmentDraft) -> dict[str, str | None]:
+    """앞 표의 저장본 줄 id → 다시 연 표의 그 호기 줄 id — 이름이 아니라 호기 키로 잇는다. 남이 지운
+    호기는 None 이다(그 이름을 다른 호기가 쓰고 있어도 그 줄에 얹지 않게)."""
+    from capa_simulation.services.equipment_grid import SAVED_PREFIX
+
+    names = {key: name for name, key in session_snapshot(again.session).unit_key_pairs}
+    return {
+        SAVED_PREFIX + name: SAVED_PREFIX + names[key] if key in names else None
+        for name, key in session_snapshot(item.session).unit_key_pairs
+    }
+
+
+def _is_gone(row_id: object, rows: Mapping[str, str | None]) -> bool:
+    return isinstance(row_id, str) and row_id in rows and rows[row_id] is None
+
+
+def _late_op(op: Mapping[str, Any], rows: Mapping[str, str | None]) -> dict[str, Any] | None:
+    """다시 연 표의 줄 id 로 옮긴 op — 여러 줄을 고친 누름이면 남이 지운 호기의 줄만 뺀다(붙여넣은
+    값도 같은 자리를). 남은 줄이 없으면 None."""
+    from capa_simulation.services.equipment_grid import moved_op
+
+    ids = op.get("ids")
+    if isinstance(ids, list):
+        kept = [spot for spot, row_id in enumerate(ids) if not _is_gone(row_id, rows)]
+        if not kept:
+            return None
+        op = {**op, "ids": [ids[spot] for spot in kept]}
+        lines = op.get("rows")
+        if isinstance(lines, list):
+            op["rows"] = [lines[spot] for spot in kept if spot < len(lines)]
+    return moved_op(op, rows)
+
+
+def _gone_words(
+    item: EquipmentDraft, ops: Sequence[Mapping[str, Any]], rows: Mapping[str, str | None]
+) -> str:
+    """방금 누른 것 가운데 남이 지운 호기의 몫을 버렸다는 글(없으면 빈 글)."""
+    gone: dict[str, str] = {}
+    for op in ops:
+        ids = op.get("ids")
+        for row_id in (op.get("id"), *(ids if isinstance(ids, list) else ())):
+            if _is_gone(row_id, rows):
+                gone[str(row_id)] = item.view.names.get(str(row_id), "")
+    names = ", ".join(list(gone.values())[:3]) + (" 외" if len(gone) > 3 else "")
+    return LATE_GONE.format(count=len(gone), names=names) if gone else ""
 
 
 def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:

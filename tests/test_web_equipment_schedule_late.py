@@ -24,9 +24,10 @@ from test_web_equipment_scenes import (
     _their_save,
     world,  # noqa: F401 — 픽스처를 이 모듈에 들인다
 )
-from test_web_equipment_schedule_carry import _day, _held, _their_master
+from test_web_equipment_schedule_carry import _day, _held, _their_master, _their_unit
 
 from capa_simulation.api.equipment_drafts import REOPENED_ANSWER
+from capa_simulation.services.equipment_grid import cell_text
 
 SHIFT = {"op": "shift", "ids": ["s:EQ-02"], "days": 7}
 
@@ -79,3 +80,113 @@ def test_a_press_is_not_laid_on_another_scenario_that_became_official(world: Any
     reopened = _ops(app, draft_id, None, SHIFT)[REOPENED_ANSWER]
     assert _held().scenario_id == chosen
     assert _day("EQ-02", "Qual일정") == "2026-08-28" and reopened["summary"]["pending"] == 0
+
+
+# ---------------------------------------------------------------- 어느 호기에
+def _swap(master: pd.DataFrame, downtime: pd.DataFrame) -> dict[str, Any]:
+    """EQ-01 과 EQ-02 의 이름을 맞바꾼 저장 요청 값."""
+    names = {"EQ-01": "EQ-02", "EQ-02": "EQ-01"}
+    return {
+        "equipment": master.assign(설비명=master["설비명"].map(names)),
+        "downtime": downtime.assign(설비명=downtime["설비명"].map(names)),
+        "renames": {new: old for old, new in names.items()},
+    }
+
+
+def _without(master: pd.DataFrame, downtime: pd.DataFrame, unit: str) -> dict[str, Any]:
+    """그 호기를 지운 저장 요청 값."""
+    return {
+        "equipment": master.loc[master["설비명"].ne(unit)],
+        "downtime": downtime.loc[downtime["설비명"].ne(unit)],
+    }
+
+
+def _renamed(master: pd.DataFrame, downtime: pd.DataFrame, old: str, new: str) -> dict[str, Any]:
+    """그 호기의 이름을 바꾼 저장 요청 값."""
+    return {
+        "equipment": _set(master, old, "설비명", new),
+        "downtime": downtime.assign(설비명=downtime["설비명"].replace({old: new})),
+        "renames": {new: old},
+    }
+
+
+def _saved(unit: str, column: str) -> Any:
+    """다시 연 편집본이 나온 저장본의 한 칸."""
+    return _held().saved[1].set_index("설비명").loc[unit, column]
+
+
+def _assumption(app: Any, repository: Any, *ops: dict[str, Any]) -> tuple[str, str]:
+    """가정 시나리오를 열어 `ops` 를 고친 탭 — (쌍, 편집본 번호)."""
+    pair = _pair(repository, _clone(repository, "셋업 실무"))
+    draft_id = str(_open(app, pair)["draft_id"])
+    if ops:
+        _ops(app, draft_id, pair, *ops)
+    return pair, draft_id
+
+
+def test_a_press_follows_the_unit_whose_name_was_swapped(world: Any) -> None:  # noqa: F811
+    """남이 두 호기의 이름을 맞바꿨다 — 옛 EQ-01 줄에 친 칸은 지금 EQ-02 라 불리는 그 호기에
+    선다(칸 하나 · 붙여넣기 모두)."""
+    app, repository = world
+    pair, draft_id = _assumption(app, repository)
+    _their_master(repository, OPERATIONS, _swap)
+    paste = {"op": "paste", "ids": ["s:EQ-02"], "cols": ["시나리오 메모"], "rows": [["둘째"]]}
+    press = (_cell("EQ-01", "시나리오 메모", "첫째"), paste)
+    reopened = _ops(app, draft_id, pair, *press)[REOPENED_ANSWER]
+    assert (_day("EQ-02", "시나리오 메모"), _day("EQ-01", "시나리오 메모")) == ("첫째", "둘째")
+    assert reopened["summary"]["cells"] == 2, reopened["summary"]
+
+
+@pytest.mark.parametrize("reuse", ["renamed", "registered", "unused"])
+def test_a_press_on_a_removed_unit_never_lands_on_the_unit_that_took_its_name(
+    world: Any,  # noqa: F811
+    reuse: str,
+) -> None:
+    """남이 EQ-02 를 지웠다 — 그 이름을 다른 호기가 이어받았어도(EQ-01 이 이름을 바꿈 · 같은 이름의
+    새 호기) 옛 EQ-02 에 친 칸은 그 호기에 서지 않고, 버렸다는 것을 말한다."""
+    app, repository = world
+    pair, draft_id = _assumption(app, repository, _cell("EQ-01", "시나리오 메모", "당겨 봄"))
+    _their_master(repository, OPERATIONS, lambda *both: _without(*both, "EQ-02"))
+    if reuse == "renamed":
+        _their_master(repository, OPERATIONS, lambda *both: _renamed(*both, "EQ-01", "EQ-02"))
+    elif reuse == "registered":
+        _their_unit(repository, OPERATIONS, "EQ-02")
+    before = {"renamed": ["EQ-02"], "registered": ["EQ-01", "EQ-02"], "unused": ["EQ-01"]}[reuse]
+    press = _cell("EQ-02", "Qual일정", "2027-01-05")
+    reopened = _ops(app, draft_id, pair, press)[REOPENED_ANSWER]
+    master = _held().frames[1]
+    assert master["설비명"].tolist() == before
+    assert "2027-01-05" not in {cell_text(value) for value in master["Qual일정"]}
+    assert reopened["summary"]["total"] == 1, reopened["summary"]
+    assert reopened["result"] == {
+        "kind": "warning",
+        "text": "공통 대장에서 빠진 호기 1대(EQ-02)에 방금 고친 것은 버렸습니다",
+    }
+
+
+@pytest.mark.parametrize("kind", ["shift", "set", "paste"])
+def test_a_press_over_a_removed_unit_still_lands_on_the_others(world: Any, kind: str) -> None:  # noqa: F811
+    """여러 줄을 함께 고친 누름에 남이 지운 호기가 섞였으면 그 줄만 버린다 — 남은 줄은 제 값을
+    받는다."""
+    app, repository = world
+    pair, draft_id = _assumption(app, repository, _cell("EQ-02", "시나리오 메모", "당겨 봄"))
+    _their_master(repository, OPERATIONS, lambda *both: _without(*both, "EQ-01"))
+    _their_unit(repository, OPERATIONS, "EQ-01")
+    ids = ["s:EQ-01", "s:EQ-02"]
+    press: dict[str, Any] = {
+        "shift": {"op": "shift", "ids": ids, "days": 7},
+        "set": {"op": "set", "ids": ids, "col": "Qual일정", "text": "2026-08-28"},
+        "paste": {
+            "op": "paste",
+            "ids": ids,
+            "cols": ["Qual일정"],
+            "rows": [["2027-01-05"], ["2026-08-28"]],
+        },
+    }[kind]
+    reopened = _ops(app, draft_id, pair, press)[REOPENED_ANSWER]
+    assert _day("EQ-02", "Qual일정") == "2026-08-28"
+    # 그 사이 새로 등록된 같은 이름의 호기는 저장본 그대로다.
+    assert _day("EQ-01", "Qual일정") == cell_text(_saved("EQ-01", "Qual일정"))
+    assert reopened["result"]["text"].endswith(
+        "칸 바뀜 · 공통 대장에서 빠진 호기 1대(EQ-01)에 방금 고친 것은 버렸습니다"
+    ), reopened["result"]
