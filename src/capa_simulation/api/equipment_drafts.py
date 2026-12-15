@@ -1320,7 +1320,8 @@ def _reopened(
     if loaded:
         with again.lock:
             _keep_loaded(again, loaded)
-            # 다시 연 답의 버림 알림(다시 세운 그 요청만 싣는다)은 그대로 옮긴다.
+            # 다시 연 답이 한 번만 싣는 글(다시 세운 알림 · 비운 되돌리기의 결과 글)은 그대로
+            # 옮긴다.
             notice = reopened.get("notice")
             fresh = full_payload(
                 again,
@@ -1328,7 +1329,8 @@ def _reopened(
                 notice_short=reopened.get("noticeShort"),
                 notice_id=reopened.get("noticeId"),
             )
-            reopened = {**fresh, "created": reopened.get("created")}
+            told = fresh["result"] or reopened.get("result")
+            reopened = {**fresh, "result": told, "created": reopened.get("created")}
     return reopened
 
 

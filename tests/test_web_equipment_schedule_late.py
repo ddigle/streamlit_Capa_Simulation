@@ -15,6 +15,7 @@ import pandas as pd
 import pytest
 from test_equipment_scenario_repository import OPERATIONS, _set
 from test_web_equipment_scenes import (
+    _call,
     _cell,
     _clone,
     _forget,
@@ -256,6 +257,21 @@ def test_the_cell_laid_by_the_press_is_told_next_to_the_carried_count(
             "다른 사용자가 공통 대장 r2를 저장해 최신 저장본으로 다시 열었습니다 · 방금 고친 칸도 "
             "얹었습니다"
         )
+
+
+def test_a_table_with_loaded_rows_still_tells_the_emptied_undo(world: Any) -> None:  # noqa: F811
+    """호기를 불러 둔 표(늘 쓰는 꼴)는 다시 연 답을 불러온 목록으로 한 번 더 짓는다 — 그래도 한 번만
+    싣는 「되돌리기를 비웠습니다」 가 사라지지 않는다."""
+    app, repository = world
+    draft_id = str(_open(app, None)["draft_id"])
+    path = f"/equipment/drafts/{draft_id}/load"
+    assert _call(app, "POST", path, {"kind": "all"})[0] == 200
+    _ops(app, draft_id, None, _cell("EQ-01", "Qual일정", "2026-09-01"))
+    _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    press = _cell("EQ-02", "Qual일정", "2026-09-02")
+    reopened = _ops(app, draft_id, None, press)[REOPENED_ANSWER]
+    assert len(reopened["grid"]["rows"]) == 2
+    assert reopened["result"]["text"] == "방금 고친 칸도 얹었습니다" + UNDO_GONE
 
 
 def test_a_press_that_changed_nothing_is_not_told_as_laid(world: Any) -> None:  # noqa: F811
