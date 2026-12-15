@@ -55,6 +55,7 @@ const run = {
   bundleLooks: () => PRINT_BUNDLE_LOOKS,
   bundleLook: (mods) => printBundleLook(mods),
   caption: ([caption, w, h, bounds]) => printCaptionInside(caption, w, h, bounds),
+  liveSpot: ([box, label, width, mpu, namePt]) => printLiveSpot(box, label, width, mpu, namePt),
   splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
   planBand: (body) => {
     const plan = printPlan({ ...body, em })
@@ -2046,3 +2047,113 @@ def test_the_missing_cell_fits_the_strip_with_fewer_names_or_one_more_line(
     assert [text for text in texts if text.startswith(f"이름 빠짐 {edges} — DEMO-LGR-900")]
     for item in out["pages"][0]["items"]:
         assert item["y"] + item["pt"] * 25.4 / 72 * 1.35 / 2 <= plan["band"]["height"] + 1e-6
+
+
+def test_the_title_strip_says_the_values_are_made_up_next_to_the_dates() -> None:
+    """색 기준 「설비 상태」 · 「효율 차이」 — 종이는 화면 밖에서 혼자 돌아다니므로 제목 줄에
+    「가상 데이터」 를 굵게 적고 짧은 줄(지은 시각 · 견준 무리)을 그 뒤에 둔다. 새 기준이 아니면
+    칸이 지금과 글자까지 같고, 실제 원천이 붙으면(표지 글이 빈 글) 표지만 걷힌다. 판정 빗금
+    범례는 견본에 `hatch` 를 옮긴다."""
+    words = {"title": "C1 2F 레이아웃", "asOf": "기준일 {date}", "scale": "1칸 = {mm} mm"}
+    values = {"asOf": "2026-12-16", "mm": "2.44", "pages": 1}
+    entries = [
+        {"label": "가동 43대", "look": "fill", "fill": "#A3C4B3"},
+        {"label": "상태 모름 7대", "look": "fill", "fill": "#FFFFFF", "hatch": True},
+    ]
+    live = {"mark": "가상 데이터", "notes": ["09:10 에 지은 값"]}
+    said, real, plain, empty = _run(
+        {
+            "title": [
+                [words, {**values, "live": live}, entries],
+                [words, {**values, "live": {**live, "mark": ""}}, entries],
+                [words, values, entries[:1]],
+                [words, {**values, "live": None}, entries[:1]],
+            ]
+        }
+    )["title"]
+    assert [cell["text"] for cell in said] == [
+        "C1 2F 레이아웃",
+        "기준일 2026-12-16",
+        "가상 데이터",
+        "09:10 에 지은 값",
+        "1칸 = 2.44 mm",
+        "가동 43대",
+        "상태 모름 7대",
+    ]
+    strong = [cell["text"] for cell in said if cell.get("strong")]
+    assert strong == ["가상 데이터"] and said[2]["weight"] == 700 and said[2]["row"] == 0
+    assert [cell["swatch"].get("hatch") for cell in said if cell["row"] == 1] == [None, True]
+    assert [cell["text"] for cell in real][1:3] == ["기준일 2026-12-16", "09:10 에 지은 값"]
+    assert plain == empty
+    assert [cell["text"] for cell in plain] == [
+        "C1 2F 레이아웃",
+        "기준일 2026-12-16",
+        "1칸 = 2.44 mm",
+        "가동 43대",
+    ]
+    assert "hatch" not in plain[-1]["swatch"]
+
+
+@pytest.mark.parametrize("paper", ["A4", "A3"])
+@pytest.mark.parametrize("tall", [False, True], ids=["landscape", "portrait"])
+def test_the_made_up_data_cells_stay_inside_the_grown_title_strip(paper: str, tall: bool) -> None:
+    """제목 줄에 표지 · 짧은 줄이, 범례에 새 칸(판정 다섯 · 빗금 둘 · 들여다볼 설비)이 더해져도 모든
+    칸이 제목 칸 안에 들고 비운 짧은 변으로 나가지 않는다. 띠가 높아진 만큼 도면 칸이 줄어 둘은
+    겹치지 않는다. 쪽 수는 그대로다."""
+    labels = ["−6% 아래 4대", "−6 ~ −3% 2대", "±3% 안 54대", "+3 ~ +6% 3대", "+6% 위 4대"]
+    marks = ["판정 안 함 9대", "효율 없음 41대", "들여다볼 설비 8대", "모델 섞어 견줌 2대"]
+    plain = _missing_body(0)
+    plain["settings"]["paper"] = paper
+    if tall:
+        plain["view"] = {"x": 0, "top": 0, "w": 60, "h": 100}
+        plain["units"] = _grid_units(6, 8)
+    live = {"mark": "가상 데이터", "notes": ["최근 4주 · 같은 공정 · 모델 대비"]}
+    added = [{"label": text, "look": "fill", "fill": "#FFFFFF"} for text in (*labels, *marks)]
+    title = plain["title"]
+    said = {
+        **plain,
+        "title": {
+            **title,
+            "values": {**title["values"], "live": live},
+            "entries": [*added, *title["entries"]],
+        },
+    }
+    out, base = _run({"planBand": [said, plain]})["planBand"]
+    plan, strip = out["plan"], out["plan"]["band"]
+    assert len(plan["pages"]) == len(base["plan"]["pages"])
+    assert (plan["sheet"]["h"] > plan["sheet"]["w"]) is tall
+    room = plan["sheet"]["w"] - plan["sheet"]["left"] - plan["sheet"]["right"]
+    for page in out["pages"]:
+        texts = [item["text"] for item in page["items"]]
+        assert texts.count("가상 데이터") == texts.count(live["notes"][0]) == 1
+        assert not set(labels + marks) - set(texts)
+        for item in page["items"]:
+            half = item["pt"] * 25.4 / 72 * 1.35 / 2
+            assert item["x"] >= 0 and item["x"] + item["w"] <= room + 1e-6, item["text"]
+            assert half <= item["y"] + 1e-6, item["text"]
+            assert item["y"] + half <= strip["height"] + 1e-6, item["text"]
+    assert strip["top"] + strip["height"] <= plan["sheet"]["h"] - plan["sheet"]["foot"] + 1e-6
+    for page in plan["pages"]:
+        assert page["map"]["top"] + page["map"]["h"] <= strip["top"] + 1e-6
+
+
+def test_the_printed_word_takes_only_the_room_the_name_leaves() -> None:
+    """상태 · 차이 글자는 설비명 아래 남은 띠 가운데에만 선다 — 이름을 줄이거나 밀지 않는다. 이름이
+    자리를 다 쓰거나(두 줄) 글자가 5pt 아래로 작아지면 쓰지 않는다(면 · 테 · 범례가 말한다)."""
+    box = {"x": 10, "top": 20, "w": 6, "h": 4}
+    mpu = 1.79
+    size = 8 * 25.4 / 72 / mpu
+    roomy, full, tiny = _run(
+        {
+            "liveSpot": [
+                [box, {"y": 22, "half": size * 0.55}, 2.1, mpu, 8],
+                [box, {"y": 22, "half": 1.8}, 2.1, mpu, 8],
+                [box, {"y": 22, "half": size * 0.55}, 2.1, 0.6, 8],
+            ]
+        }
+    )["liveSpot"]
+    assert full is None and tiny is None
+    assert roomy["x"] == 13 and 5 <= roomy["pt"] <= 8 * 0.9
+    half = roomy["pt"] * 25.4 / 72 / mpu / 2
+    assert roomy["y"] - half * 0.78 >= 22 + size * 0.55 - 1e-6
+    assert roomy["y"] + half * 0.78 <= box["top"] + box["h"]

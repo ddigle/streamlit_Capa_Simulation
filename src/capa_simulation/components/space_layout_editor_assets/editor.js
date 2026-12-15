@@ -9495,13 +9495,20 @@ export default function (component) {
       if (inkOf(item)) lines.style.stroke = inkOf(item)
     }
     const labels = el('g', { class: 'lp-labels' })
-    // 설비명(모듈로 나뉜 설비는 Main 설비명) — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로.
+    // 반출/이설 예정 테가 상자 안으로 들어온 만큼(칸) — 판정 글이 그 테에 걸치지 않게 아래에서 뺀다.
+    const drawn = new Map([...base.querySelectorAll('.sle-unit')].map((node) => [node.dataset.id, node.classList]))
+    const exitRim = (id) => {
+      const on = drawn.get(id)
+      return on && on.contains('is-exitplan') ? ((on.contains('is-watch') ? PRINT_WATCH_PX / 2 + 2.25 : 2.5) * 25.4) / 96 / plan.mpu : 0
+    }
+    // 설비명(모듈로 나뉜 설비는 Main 설비명) — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로. 새 색 기준은 면을
+    // 준 모듈(`faceOf`)의 글자색이다.
     for (const label of plan.units || []) {
       const live = S.groups.get(label.id)?.querySelector('.sle-label')
       const size = units(label.pt)
       const text = el('text', { class: 'sle-label', 'font-size': size })
       const unit = faceOf(label.id)
-      const ink = (unit && inkOf(unit)) || printRecolor(live && live.style.fill, recolor)
+      const ink = (unit && inkOf(unit)) || printRecolor((LIVE && unit && unit.ink) || (live && live.style.fill), recolor)
       if (ink) text.style.fill = ink
       const gap = size * PRINT_SETTINGS.lineGap
       label.lines.forEach((line, k) => {
@@ -9509,20 +9516,22 @@ export default function (component) {
         span.textContent = line
         text.append(span)
       })
-      // 빗금 위 이름 — 밝은 면 색 테를 둘러 선과 떼어 놓는다.
-      if (unit && unit.live && unit.live.hatch) text.setAttribute('style', `${text.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${size * 0.35};stroke-linejoin:round`)
+      // 빗금 위 이름 — 밝은 면 색 테를 둘러 선과 떼어 놓는다. 반출/이설 예정은 이름이 테에 닿아 있어 테를 덮지 않게 가늘게 두른다.
+      const rim = exitRim(label.id)
+      const halo = rim ? 0.15 : 0.35
+      if (unit && unit.live && unit.live.hatch) text.setAttribute('style', `${text.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${size * halo};stroke-linejoin:round`)
       labels.append(text)
       // 상태 · 차이 글자 — 이름 아래 남은 자리에. 5pt 아래면 쓰지 않는다(면 · 테 · 범례가 말한다).
       const bundle = (plan.merged || []).find((one) => one.lead === label.id)
       const box = bundle || (unit && { x: unit.x, top: svgTop(unit), w: unit.w, h: unit.h })
       const said = unit && unit.live && unit.live.text
       const spot = said && box
-        ? printLiveSpot(box, { y: label.y, half: ((label.lines.length - 1) / 2) * gap + size * 0.55 }, em(said, 700), plan.mpu, label.pt)
+        ? printLiveSpot({ ...box, h: box.h - rim }, { y: label.y, half: ((label.lines.length - 1) / 2) * gap + size * 0.55 }, em(said, 700), plan.mpu, label.pt)
         : null
       if (spot) {
         const tone = el('text', { class: 'sle-live-text', x: spot.x, y: spot.y, 'font-size': units(spot.pt) })
         if (ink) tone.style.fill = ink
-        if (unit.live.hatch) tone.setAttribute('style', `${tone.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${units(spot.pt) * 0.35};stroke-linejoin:round`)
+        if (unit.live.hatch) tone.setAttribute('style', `${tone.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${units(spot.pt) * halo};stroke-linejoin:round`)
         tone.textContent = said
         labels.append(tone)
       }

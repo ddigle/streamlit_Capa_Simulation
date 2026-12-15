@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -18,6 +19,7 @@ from typing import Any
 
 import pytest
 from alert_marks import flashed
+from js_runner import run_js_json
 from streamlit.testing.v1 import AppTest
 from test_equipment_availability import _baseline, _downtime
 from test_equipment_pages import PROJECT_ROOT, _page_script
@@ -561,3 +563,75 @@ def test_the_live_print_tables_cover_every_face_in_dark_and_are_empty_in_light()
     assert tokens.palette_value("dark", "SPACE_LIVE_INKS")["run"] == "#FFFFFF"
     assert inks[now["run"].upper()] == "#111111"
     assert {key: value for key, value in recolor.items() if fills.get(key, value) != value} == {}
+
+
+def _drawing() -> str:
+    section = _section()
+    return section[
+        section.index("function printDrawing(") : section.index("function printDocument(")
+    ]
+
+
+def test_a_bundle_wears_the_face_of_its_first_judged_module() -> None:
+    """새 색 기준에서 모듈로 나뉜 설비는 **판정이 있는 첫 모듈**의 면 · 글자 · 빗금 · 들여다볼
+    테다 — 첫 모듈만 멈춘(운영 비가동) 묶음이 빈 면으로 찍히지 않게. 모두 판정이 없거나 다른 색
+    기준이면 지금처럼 첫 모듈 것이다."""
+    drawing = _drawing()
+    picker = drawing[
+        drawing.index("const faceOf = (id) => {") : drawing.index(
+            "for (const bundle of plan.merged || [])"
+        )
+    ]
+    items = {
+        "A": {"id": "A", "fill": "#F7F8FA"},
+        "B": {"id": "B", "fill": "#9C1A24", "live": {"code": "down", "watch": ""}},
+        "C": {"id": "C", "fill": "#A3C4B3", "live": {"code": "run", "watch": ""}},
+        "solo": {"id": "solo", "fill": "#FBDC7E", "live": {"code": "idle"}},
+    }
+    script = f"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+const S = {{ items: new Map(Object.entries(input.items)) }}
+const out = input.cases.map(([on, ids, id]) => {{
+  const LIVE = on ? {{}} : null
+  const plan = {{ merged: ids.length ? [{{ lead: ids[0], ids }}] : [] }}
+  {picker}
+  return faceOf(id).id
+}})
+process.stdout.write(JSON.stringify(out))
+"""
+    cases = [
+        [True, ["A", "B", "C"], "A"],
+        [True, ["C", "B"], "C"],
+        [False, ["A", "B", "C"], "A"],
+        [True, ["A"], "A"],
+        [True, ["A", "B"], "solo"],
+    ]
+    out = run_js_json(script, what="묶음 면", stdin=json.dumps({"items": items, "cases": cases}))
+    assert out == ["B", "C", "A", "A", "solo"]
+
+
+def test_a_bundle_hatch_and_watch_ring_follow_the_wrapped_box() -> None:
+    """한 객체로 묶은 설비의 판정 빗금 · 들여다볼 테는 모듈을 감싼 범위로 다시 긋고, 들여다볼 테는
+    면을 준 모듈의 것이다(반입 전 점선 테와는 섞지 않는다 — 테 자리가 하나다). 선은 밝은 면의 글자색
+    이고 `print.inks` 가 면으로 찾는다."""
+    drawing = _drawing()
+    merged = drawing[drawing.index("for (const bundle of plan.merged || [])") :]
+    merged = merged[: merged.index("for (const node of base.querySelectorAll('*'))")]
+    assert "lead.querySelector('.sle-rect').style.fill = face.fill" in merged
+    assert (
+        "lead.classList.toggle('is-watch', Boolean(face.live && face.live.watch) "
+        "&& !lead.classList.contains('is-pre'))" in merged
+    )
+    redo = drawing[drawing.index("const inks = ") : drawing.index("const labels = el('g'")]
+    assert "find((one) => one.lead === group.dataset.id) || { x: item.x, top: svgTop(item)" in redo
+    assert "liveHatch(box.x, box.top, box.w, box.h, LIVE_HATCH_STEP)" in redo
+    assert "box.w + grow * 2, box.h + grow * 2" in redo
+    assert "inks[String(item.fill || '').toUpperCase()]" in redo
+    assert "if (!item || !LIVE) continue" in redo
+    # 이름 글자색도 면을 준 모듈의 것이다 — 첫 모듈(멈춤 · 빈 면)의 검정이 짙은 면에 남지 않게.
+    names = drawing[drawing.index("for (const label of plan.units || [])") :]
+    assert "const unit = faceOf(label.id)" in names
+    # 글은 반출/이설 예정 테 안쪽에서 끝난다.
+    assert "const rim = exitRim(label.id)" in names
+    assert "printLiveSpot({ ...box, h: box.h - rim }, {" in names
+    assert "printRecolor((LIVE && unit && unit.ink) || (live && live.style.fill), recolor)" in names
