@@ -57,9 +57,6 @@ const LT = {
   // 불러오기 줄은 줄인 이름 「일정 확인」 이다 — 원래 뜻은 풍선이 말한다.
   alertsTip: '일정 확인 필요 — 일정이 지났는데 실적이 없거나, 상태와 실적이 맞지 않는 호기',
   alertsLabel: '일정 확인',
-  unscheduled: (count: number) => `일정 없음 ${count.toLocaleString()}대`,
-  unscheduledTip: '이 설비 시나리오에 일정이 없는 호기를 불러옵니다 — 「이 시나리오에 넣기」 로 넣습니다',
-  unscheduledLabel: '일정 없음',
   loadedHead: '불러온 호기 ',
   loadedTail2: (total: number) => `대 / 전체 ${total.toLocaleString()}대`,
   clear: '목록 비우기',
@@ -74,6 +71,13 @@ const LT = {
   empty: '불러온 호기가 없습니다',
   emptyTip: '고칠 호기를 먼저 불러옵니다 — 위 칸에 설비명을 치거나, 메일·엑셀의 설비명 목록을 붙여 넣거나, 「공정별」 로 불러옵니다',
   alertsLoad: (count: number) => `일정 확인 ${count.toLocaleString()}대 불러오기`,
+} as const
+
+/** 새 화면에만 있는 「일정 없음 n대」 글 — 위 `LT` 는 지금 표 글을 옮긴 표라 섞지 않는다. */
+const UNSCHEDULED = {
+  button: (count: number) => `일정 없음 ${count.toLocaleString()}대`,
+  tip: '이 설비 시나리오에 일정이 없는 호기를 불러옵니다 — 「이 시나리오에 넣기」 로 넣습니다',
+  label: '일정 없음',
 } as const
 
 function SearchGlyph() {
@@ -462,7 +466,7 @@ export function Loader(props: {
   }
   const loadAlerts = () => load({ kind: 'alerts', ids: [...alertIds], missing: [], label: LT.alertsLabel })
   // 갈래는 조건으로 고른 호기와 같다 — 서버 불러오기는 받은 행 id 와 이름만 본다.
-  const loadUnscheduled = () => load({ kind: 'conditions', ids: [...unscheduledIds], missing: [], label: LT.unscheduledLabel })
+  const loadUnscheduled = () => load({ kind: 'conditions', ids: [...unscheduledIds], missing: [], label: UNSCHEDULED.label })
   const loadAll = () => load({ kind: 'all', ids: [], missing: [], label: LT.allLabel })
   const allLock = loadAllLockText(shown, total)
 
@@ -520,8 +524,8 @@ export function Loader(props: {
             {LT.alerts(alertIds.length)}
           </button>
           {unscheduledIds.length ? (
-            <button type="button" className="eql-btn eql-btn-warn" disabled={off} title={LT.unscheduledTip} onClick={loadUnscheduled} data-testid="equipment_loader_unscheduled">
-              {LT.unscheduled(unscheduledIds.length)}
+            <button type="button" className="eql-btn eql-btn-warn" disabled={off} title={UNSCHEDULED.tip} onClick={loadUnscheduled} data-testid="equipment_loader_unscheduled">
+              {UNSCHEDULED.button(unscheduledIds.length)}
             </button>
           ) : null}
         </div>
