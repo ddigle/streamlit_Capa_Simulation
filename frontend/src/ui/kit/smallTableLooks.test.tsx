@@ -74,5 +74,7 @@ describe('공용 작은 표', () => {
       ['1.2', 'right'],
       ['', undefined],
     ])
+    // 수만 든 칸은 머리도 값과 같은 쪽 — 글이 섞인 칸은 왼쪽 그대로.
+    expect(view.getAllByRole('columnheader').map((cell) => cell.dataset.align)).toEqual([undefined, undefined, 'right'])
   })
 })

@@ -47,16 +47,21 @@ const SKINS: Record<SmallTableLook, Skin> = {
 /** 옛 겉 이름 목록(그물이 읽는다) — 겉 입힘(규격 ④)이 끝나면 'kit' 하나만 남는다. */
 export const SMALL_TABLE_LOOKS = Object.keys(SKINS) as SmallTableLook[]
 
+const isNumber = (cell: SmallCell): boolean => (typeof cell === 'object' && cell !== null ? cell.num : typeof cell === 'number')
+const isBlank = (cell: SmallCell): boolean => cell === null || cell === undefined || (typeof cell === 'object' ? cell.text : cell) === ''
+
 export function SmallTable(props: SmallTableProps) {
   const skin = SKINS[props.look ?? 'kit']
+  // 수만 든 칸의 머리는 값과 같은 쪽(오른쪽)에 선다 — 규격 겉만(옛 겉은 지금대로 왼쪽).
+  const numeric = props.columns.map((_, at) => !props.look && props.rows.some((row) => isNumber(row[at])) && props.rows.every((row) => isNumber(row[at]) || isBlank(row[at])))
   const table = (
     <table className={skin.table} aria-label={props.label} data-key={props.name}>
       <thead>
         <tr>
-          {props.columns.map((column) => {
+          {props.columns.map((column, at) => {
             const { name, help } = typeof column === 'string' ? { name: column, help: undefined } : column
             return (
-              <th key={name} scope="col" className={help ? 'is-hint' : undefined} title={help || undefined}>
+              <th key={name} scope="col" data-align={numeric[at] ? 'right' : undefined} className={help ? 'is-hint' : undefined} title={help || undefined}>
                 {name}
               </th>
             )
@@ -68,7 +73,7 @@ export function SmallTable(props: SmallTableProps) {
           // oxlint-disable-next-line react/no-array-index-key -- 줄 이름이 없는 보기 표(줄을 옮기지 않는다)
           <tr key={index}>
             {row.map((cell, at) => {
-              const shown = typeof cell === 'object' && cell !== null ? cell : { text: cell === null || cell === undefined ? '' : String(cell), num: typeof cell === 'number' }
+              const shown = typeof cell === 'object' && cell !== null ? cell : { text: cell === null || cell === undefined ? '' : String(cell), num: isNumber(cell) }
               return (
                 <td
                   // oxlint-disable-next-line react/no-array-index-key -- 칸 차례가 곧 칸 이름

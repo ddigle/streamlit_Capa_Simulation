@@ -50,9 +50,11 @@
   border-bottom: var(--t-row-divider-w) solid var(--t-row-divider);
 }
 .kit-table [data-align='right'] {
+  text-align: right;
+}
+.kit-table td[data-align='right'] {
   font-family: var(--t-font-num);
   font-variant-numeric: var(--t-num-variant);
-  text-align: right;
 }
 .kit-table .is-hint {
   text-decoration: underline dotted;
