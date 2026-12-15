@@ -22,6 +22,7 @@ vi.mock('../../space3d/Space3DView.tsx', async () => {
       return (
         <div data-testid="capa-space3d" data-floor={String(props.data['floor'] ?? '')} data-arrival={props.arrivalFrom ?? ''}>
           {props.lead ? <span className="capa-space3d-lead">{props.lead}</span> : null}
+          <input aria-label="3D 칸 안 글 칸(흉내)" />
         </div>
       )
     },
@@ -330,7 +331,7 @@ describe('Space 현황 「3D 보기」', () => {
     await waitFor(() => expect(view.getByTestId('capa-space3d')).toBeTruthy())
   })
 
-  it('3D 칸 안에서 친 걷기 키는 설비 세션 표지를 묻지 않는다', async () => {
+  it('3D 칸 안에서 친 키(걷기 · 칸 안 글 칸)는 설비 세션 표지를 묻지 않는다', async () => {
     const { view, toggle } = setup('C1-2F')
     await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
     fireEvent.click(toggle())
@@ -338,9 +339,23 @@ describe('Space 현황 「3D 보기」', () => {
     const asked = () => requested.filter((line) => line.includes('/space/stamp')).length
     const before = asked()
     fireEvent.keyDown(view.getByTestId('capa-space3d'), { code: 'KeyW', key: 'w' })
+    fireEvent.keyDown(view.getByLabelText('3D 칸 안 글 칸(흉내)'), { code: 'KeyW', key: 'w' })
     expect(asked()).toBe(before)
     // 칸 밖 키는 그대로 묻는다.
     fireEvent.keyDown(toggle(), { code: 'Space', key: ' ' })
+    await waitFor(() => expect(asked()).toBe(before + 1))
+  })
+
+  it('3D 칸 머리 조각의 「배치 편집」 켜기에 친 키는 설비 세션 표지를 묻는다', async () => {
+    const { view, toggle } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-island')).toBeTruthy())
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space3d')).toBeTruthy())
+    const asked = () => requested.filter((line) => line.includes('/space/stamp')).length
+    const before = asked()
+    const edit = view.getByTestId('capa-space-edit')
+    expect(view.getByTestId('capa-space3d').contains(edit)).toBe(true)
+    fireEvent.keyDown(edit, { code: 'Space', key: ' ' })
     await waitFor(() => expect(asked()).toBe(before + 1))
   })
 })

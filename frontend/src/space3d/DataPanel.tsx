@@ -17,8 +17,8 @@ export function distanceText(meters: number): string {
   return SPACE3D_TEXT.distance(value)
 }
 
-/** 카드가 비켜 설 자리 — 칸 위 띠(머리 조각 아래 끝 + 틈, px)와 오른쪽 아래 상자(작은 지도 + 틈의 폭 · 높이, px). */
-export type PanelReserve = { top?: number; corner?: { w: number; h: number } | null }
+/** 카드가 비켜 설 자리 — 칸 위 띠(머리 조각 아래 끝 + 틈, px)와 오른쪽 아래 상자(작은 지도) · 왼쪽 아래 상자(발치 조작)의 폭 · 높이(틈 포함, px). */
+export type PanelReserve = { top?: number; corner?: { w: number; h: number } | null; foot?: { w: number; h: number } | null }
 
 function finiteOr(value: number, fallback: number): number {
   return Number.isFinite(value) ? value : fallback
@@ -26,8 +26,8 @@ function finiteOr(value: number, fallback: number): number {
 
 /**
  * 카드 왼쪽 위 자리 — 설비 윗면 자리 위에 가운데 맞춰 띄우고, 칸 밖이면 가장자리 안으로 당긴다(화면 밖 · 카메라 뒤도 가장자리에 붙음).
- * 비켜 설 자리(reserve)가 있으면 카드를 그 밖에 둔다 — 위 띠는 띠 아래에 카드가 들어갈 만큼 칸이 높을 때만, 오른쪽 아래 상자는 겹칠 때
- * 위 또는 왼쪽 가운데 덜 옮기는 쪽으로(어느 쪽도 칸 안에 들지 않으면 그대로 — 조작이 카드 위에 그려진다). `edge` 는 당겨 붙였는가.
+ * 비켜 설 자리(reserve)가 있으면 카드를 그 밖에 둔다 — 위 띠는 띠 아래에 카드가 들어갈 만큼 칸이 높을 때만, 아래 두 상자는 겹칠 때 위 · 안쪽 옆
+ * 자리 가운데 두 상자 모두와 겹치지 않고 가장 덜 옮기는 곳으로(그런 자리가 없으면 그대로 — 조작이 카드 위에 그려진다). `edge` 는 당겨 붙였는가.
  */
 export function panelPlace(
   point: ScreenPoint,
@@ -43,18 +43,24 @@ export function panelPlace(
   const maxY = Math.max(minY, box.h - panel.h - PANEL_EDGE_PX)
   let x = Math.min(maxX, Math.max(PANEL_EDGE_PX, finiteOr(wantX, PANEL_EDGE_PX)))
   let y = Math.min(maxY, Math.max(minY, finiteOr(wantY, minY)))
-  const corner = reserve.corner
-  if (corner && corner.w > 0 && corner.h > 0) {
-    const left = box.w - corner.w
-    const upper = box.h - corner.h
-    if (x + panel.w > left && y + panel.h > upper) {
-      const upY = upper - panel.h
-      const leftX = left - panel.w
-      const up = upY >= minY ? y - upY : Number.POSITIVE_INFINITY
-      const aside = leftX >= PANEL_EDGE_PX ? x - leftX : Number.POSITIVE_INFINITY
-      if (up <= aside && Number.isFinite(up)) y = upY
-      else if (Number.isFinite(aside)) x = leftX
+  const { corner, foot } = reserve
+  // 아래 두 상자 — 왼 · 오른 · 위 끝과, 옆으로 비킬 때 카드 왼쪽이 설 자리(side).
+  const blocks: { left: number; right: number; upper: number; side: number }[] = []
+  if (corner && corner.w > 0 && corner.h > 0) blocks.push({ left: box.w - corner.w, right: Number.POSITIVE_INFINITY, upper: box.h - corner.h, side: box.w - corner.w - panel.w })
+  if (foot && foot.w > 0 && foot.h > 0) blocks.push({ left: Number.NEGATIVE_INFINITY, right: foot.w, upper: box.h - foot.h, side: foot.w })
+  const hits = (cx: number, cy: number) => blocks.some((b) => cx + panel.w > b.left && cx < b.right && cy + panel.h > b.upper)
+  if (hits(x, y)) {
+    let best = { x, y, cost: Number.POSITIVE_INFINITY }
+    // 같은 거리면 위로 비키는 쪽이 먼저다(가로 자리를 바깥 고리로 돈다).
+    for (const cx of [x, ...blocks.map((b) => b.side)]) {
+      for (const cy of [y, ...blocks.map((b) => b.upper - panel.h)]) {
+        if (cx < PANEL_EDGE_PX || cx > maxX || cy < minY || cy > maxY || hits(cx, cy)) continue
+        const cost = Math.abs(cx - x) + Math.abs(cy - y)
+        if (cost < best.cost) best = { x: cx, y: cy, cost }
+      }
     }
+    x = best.x
+    y = best.y
   }
   return { x, y, edge: !point.visible || x !== wantX || y !== wantY }
 }

@@ -1,8 +1,8 @@
-// Purpose: 3D 보기의 화면 글 한 벌 — 켜기 이름 · 잠김 까닭 · 풍선 · 지도 · 알림 · 데이터 창 꼬리표를 한 곳에 둔다.
+// Purpose: 3D 보기의 화면 글 한 벌 — 켜기 이름 · 잠김 까닭 · 풍선 · 지도 · 찾기 · 순회 · 알림 · 데이터 창 꼬리표를 한 곳에 둔다.
 // 글은 쉬운 말이다. 설명 · 조작법은 풍선(help)과 Guide 몫이고 화면에 늘 띄우지 않는다(UI-TXT-01). 상태 글은 알림(알림창 · Alarm)으로 간다.
 
-/** 알림 코드 — 잠긴 통로 · 3D 를 끈 까닭. 층 사용 초안으로 옮기지 않은 경고는 층 목록 경고 코드(FL-03)를 그대로 쓴다. */
-export const SPACE3D_CODES = { portal: 'SP3D-PORTAL', off: 'SP3D-OFF', held: 'FL-03' } as const
+/** 알림 코드 — 잠긴 통로 · 3D 를 끈 까닭 · 설 자리가 없는 설비. 층 사용 초안으로 옮기지 않은 경고는 층 목록 경고 코드(FL-03)를 그대로 쓴다. */
+export const SPACE3D_CODES = { portal: 'SP3D-PORTAL', off: 'SP3D-OFF', stand: 'SP3D-STAND', held: 'FL-03' } as const
 
 export const SPACE3D_TEXT = {
   /** 사이드바 「Space 도면」 상자의 켜기. */
@@ -23,7 +23,7 @@ export const SPACE3D_TEXT = {
     '바라본 설비 위에 그 설비의 데이터 창이 뜹니다.',
     '**둘러보기** — 끌어서 돌리고 휠로 가깝게 봅니다. 설비를 누르면 데이터 창, 빈 곳 · `Esc` 로 닫습니다.',
     '**통로** — 연결 층을 정한 문 · 반입구로 들어서면 그 층으로 옮깁니다.',
-    '**지도** — `지도` 단추 · `M` 으로 열고 다시 누르거나 `Esc` 로 닫습니다. 빈 곳을 누르면 그 자리로, 설비 · 통로를 누르면 그 앞으로 갑니다. 오른쪽 아래 작은 지도도 누르면 그 자리로 갑니다.',
+    '**지도** — `M`. 누른 곳으로 갑니다. 설비 찾기 `F`, 순회 `N` 다음 · `P` 앞.',
   ].join('\n\n'),
   minimap: '작은 지도',
   /** 머리 조각 「지도」 단추 · 큰 지도의 접근성 이름. */
@@ -40,4 +40,31 @@ export const SPACE3D_TEXT = {
   unavailable: '이 브라우저에서는 3D 를 그릴 수 없어 도면으로 돌아왔습니다.',
   contextLost: '3D 그리기가 멈춰 도면으로 돌아왔습니다.',
   loadFailed: '3D 보기를 불러오지 못해 도면으로 돌아왔습니다.',
+  /** 큰 지도 「설비 찾기」 — 칸 이름 · 자리 글, 목록 이름, 빈 결과, 설비가 없는 층의 잠김 까닭(FAB 「설비 찾기」 칸과 같은 글), 설 자리가 없는 설비 알림. */
+  find: '설비 찾기',
+  findList: '설비 찾기 후보',
+  findNone: '결과 없음',
+  findLock: '찾을 설비가 없습니다',
+  noStand: (name: string) => `「${name}」 앞에 설 빈 자리가 없어 옮기지 않았습니다.`,
+  /** 순회 — 띠의 접근성 이름, 찾기 줄 「순회 시작」 과 그 풍선 · 잠김 까닭. */
+  tour: '순회',
+  tourStart: '순회 시작',
+  tourStartHelp: (count: number) => `찾은 ${count}대를 차례로 봅니다.`,
+  tourNeedTwo: '두 대 이상 찾으면 순회합니다.',
+  /** 순회 띠 단추 글 · 켜진 단추 풍선(키 안내) · 끝에 닿아 잠긴 까닭. */
+  tourPrev: '앞',
+  tourNext: '다음',
+  tourEnd: '끝내기',
+  tourPrevHelp: '앞 설비로 · P',
+  tourNextHelp: '다음 설비로 · N',
+  tourEndHelp: '순회 끝내기',
+  tourFirst: '첫 설비입니다.',
+  tourLast: '마지막 설비입니다.',
+  /** 순회 띠 값 — 지금 차례 / 모두, 그 날 도면에 없는 설비 표지 · 풍선, 지금 차례 설비가 없을 때의 이름. */
+  tourCount: (index: number, count: number) => `${index} / ${count}`,
+  tourMissing: (count: number) => `없음 ${count}대`,
+  tourMissingHelp: (names: readonly string[]) => `그 날 도면에 없는 설비 — ${names.join(' · ')}. 차례에서 건너뜁니다.`,
+  tourGone: (name: string) => `${name}(없음)`,
+  /** 큰 지도 풍선에서 설비 이름 뒤에 붙는 차례 번호. */
+  tourMark: (index: number) => `순회 ${index}`,
 } as const
