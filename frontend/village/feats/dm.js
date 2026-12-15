@@ -8,8 +8,9 @@ import { cleanText } from '../rules/text.js';
 import { MARK_MS, BLOCK_MAX, newBook, talkOf, talkWith, readTalk, unreadOf, addSent, addHeard, ackLine, waitLines, lineNote, seeTalks, dropGone, dropUnread, foldName, holdsName, tiedTo, isShut, readKnown, writeKnown, followBlocked, forgetFreed, newDesk, putJob, dropBlocks, nextJob, sentJob, ackJob, againJobs } from '../rules/dm.js';
 
 // 글 · 대화는 이 물건에만 있다 — 저장하지 않고 콘솔에도 적지 않는다(화면을 닫으면 사라진다). known: 막은 사람 열쇠(by) → 목록에 적힌 아이디 ·
-// told: 이 허브에 맞춘 막은 목록 · 받지 않기 · ui: 화면이 서면 쥐는 자리(없으면 아무것도 그리지 않는다) · eat: 대화 쪽이 저절로 사라진 뒤 첫 Enter 를 먹을 차례인가
-const DM = { book: newBook(), desk: newDesk(), known: new Map(), told: { blk: [], off: null }, ui: null, shown: 0, eat: false };
+// told: 이 허브에 맞춘 막은 목록 · 받지 않기 · ui: 화면이 서면 쥐는 자리(없으면 아무것도 그리지 않는다) · eat: 쓰던 대화 쪽이 저절로 사라진 뒤 첫 Enter 를 먹는 때의 끝
+const DM = { book: newBook(), desk: newDesk(), known: new Map(), told: { blk: [], off: null }, ui: null, shown: 0, eat: 0 };
+const EAT_MS = 3000;
 const OFFLINE = '연결이 끊겨 말을 보내지 못했어요 — 다시 이어지면 말해요';
 const now = () => performance.now();
 const blocked = () => (S.save && S.save.blk) || [];
@@ -138,7 +139,7 @@ export function talkTo(e) {
   if (!hearsDm(e)) return;
   openTalk(talkWith(DM.book, e.by, nameOf(e), now()).id);
 }
-function openTalk(id) { DM.eat = false; UI.cardClose(); readTalk(DM.book, id); DM.shown = 0; showSide(true); paint(); toInput(); }
+function openTalk(id) { DM.eat = 0; UI.cardClose(); readTalk(DM.book, id); DM.shown = 0; showSide(true); paint(); toInput(); }
 // 입력 칸으로 — 창이 낮아 쪽 전체가 구르면 칸이 있는 맨 아래를 보인다
 function toInput() { const u = DM.ui; u.side.scrollTop = u.side.scrollHeight; u.inp.focus({ preventScroll: true }); }
 // 사람들 쪽으로 돌아가면 초점은 그 사람 줄의 「고르기」(없으면 맨 위 단추)로
@@ -205,12 +206,13 @@ export function paint() {
   const on = dmOn(), t = on ? talkOf(DM.book, DM.book.open) : null, n = on ? unreadOf(DM.book) : 0;
   setText(u.num, String(n)); setHidden(u.badge, !n);
   if (u.side.hidden) return;
-  // 1:1 이 꺼졌거나(되돌린 허브) 대화가 걷혀 대화 쪽이 사라지면 그 안의 초점은 캔버스로 — 쓰던 이가 마저 누른 Enter 가 공개 말 칸을 열지 않게 한 번 먹는다
-  const lost = !t && (u.pane.contains(document.activeElement) || u.head.contains(document.activeElement));
+  // 1:1 이 꺼졌거나(되돌린 허브) 대화가 걷혀 대화 쪽이 사라지면 그 안의 초점은 캔버스로. 1:1 이 꺼져 쓰던 칸이 사라졌으면 쓰던 이가 마저 누른
+  // Enter 가 공개 말 칸을 열지 않게 잠깐 한 번 먹는다(손으로 떠난 것은 아니다)
+  const lost = !t && (u.pane.contains(document.activeElement) || u.head.contains(document.activeElement)), typed = !on && document.activeElement === u.inp;
   setHidden(u.top, !on || !!t); setHidden(u.head, !t); setHidden(u.pane, !t); setHidden(u.people, !!t); u.side.classList.toggle('talking', !!t);
   setText(u.take, '1:1 받기: ' + (refusal().dm ? '끔' : '켬'));
   paintChips(u, t, on); paintBlocked(u, on);
-  if (!t) { if (lost) { DM.eat = true; cv.focus({ preventScroll: true }); } return; }
+  if (!t) { if (lost) { if (typed) DM.eat = now() + EAT_MS; cv.focus({ preventScroll: true }); } return; }
   const why = stopWhy(t), shut = shutOf(t.by, t.name);
   setText(u.name, t.name); setText(u.shut, shut ? '풀기' : '막기'); setText(u.to, why ? t.name + ' · ' + why : t.name + '에게');
   u.inp.readOnly = !!why && !shut; paintLines(u, t);
@@ -226,7 +228,7 @@ export function dmTick() {
 // 눌러서). 대화 쪽 안의 다른 글쇠(화살표 · Space …)는 줄 목록을 굴리는 데 쓰고 걷기로 넘기지 않는다
 function talkKey(ev) {
   const u = DM.ui; if (ev.code !== 'Enter') return ev.code !== 'Escape' && u.pane.contains(document.activeElement);
-  const open = !u.side.hidden && !u.pane.hidden, eat = DM.eat; DM.eat = false; if (!open && !eat) return false;
+  const open = !u.side.hidden && !u.pane.hidden, eat = now() < DM.eat; DM.eat = 0; if (!open && !eat) return false;
   ev.preventDefault(); if (open) toInput();
   return true;
 }
@@ -238,7 +240,7 @@ export function dmInit() {
   $('#bTalkEnd').onclick = () => { showSide(false); cv.focus({ preventScroll: true }); };
   u.shut.onclick = () => { const t = talkOf(DM.book, DM.book.open); if (!t) return; if (shutOf(t.by, t.name)) unblock(shutName(t)); else block(t.by, t.name); };
   // 공개 말 칸과 같은 꼴 — 한글 조합을 끝내는 Enter 는 보내지 않고, 이 칸의 Esc 는 칸에서 빠지는 데만 쓴다(창 · 바깥 틀로 넘기지 않음). 보낸 뒤에도 초점은
-  // 이 칸에 둔다 — 캔버스로 옮기면 다음 Enter 가 공개 말 칸을 열어 둘만의 말이 모두에게 나간다
+  // 이 칸에 둔다 — 이어서 쓰는 다음 줄이 걷기 · 도구 글쇠로 새지 않게
   u.inp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); u.inp.blur(); cv.focus(); return; }
     if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229) return; sendLine();
