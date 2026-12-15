@@ -1,4 +1,4 @@
-// Purpose: 모습 글자(5자리) 규칙 — 모습 팔레트 · 맞는지 보기 · 아무 모습 · 윗옷 색 · 사람 그림 칸 · 앉은 자세 치수와 사람 상자(personBox)(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 모습 글자(5자리) 규칙 — 모습 팔레트 · 맞는지 보기 · 아무 모습 · 열쇠에서 정하는 첫 모습 · 윗옷 색 · 사람 그림 칸 · 앉은 자세 치수와 사람 상자(personBox)(순수 — DOM · 캔버스 · 다리 0).
 import { LOOK } from '../palette.js';
 import { ri } from '../base.js';
 
@@ -15,6 +15,8 @@ export function validLook(s) {
   return true;
 }
 export function randomLook() { return LOOK_MAX.map((m) => ri(m)).join(''); }
+// 사람 열쇠(16진 글)에서 정하는 모습 — 손대기 전에는 어디에도 남지 않는 새 판이 다시 열어도 · 다른 PC 에서도 같은 모습이게
+export function lookFrom(key) { return LOOK_MAX.map((m, i) => (parseInt(key.slice(i * 2, i * 2 + 2), 16) || 0) % m).join(''); }
 export const lookShirt = (lk) => SHIRT[+lk[3]] || SHIRT[0];
 
 // 사람 그림 칸 — 24×36 을 발 점에서 (−ox, −oy) 에 그린다. 양옆 3px · 위 7px 은 귀 · 모자 자리이고 발 자리는 그대로다
