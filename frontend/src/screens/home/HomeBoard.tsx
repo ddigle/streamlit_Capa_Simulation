@@ -378,36 +378,43 @@ export function HomeBoard(props: {
         {layout.head ? <StuckHead layout={layout} head={layout.head} months={props.monthLabels} width={width} strip={headStrip} extra={slots.head} /> : null}
         <div className="capa-home-labels" data-key="production_lob_label_canvas" style={{ paddingTop: layout.scrollbar }}>
           {withSlot(<PlotlyFigure figure={figures.lobLabels ?? null} label={`${sections.lob} 라벨`} />, slots.lobLabel, 'lob-label')}
-          <SectionTitle text={sections.plan_detail} band name="plan_detail_title_row">
-            {props.views ? (
-              <ViewSwitch
-                block={props.views.block}
-                value={props.views.plan}
-                name="home_plan_detail_view"
-                label={`${sections.plan_detail} 보기`}
-                onChange={(view) => props.views?.onChange('plan', view)}
-              />
-            ) : null}
-          </SectionTitle>
-          {props.planEmpty ? (
-            <div className="capa-home-plan-empty-wrap">
+          {/* 구획마다 한 칸 — 붙은 제목 띠가 제 구획 끝에서 함께 밀려 올라간다(home.css .capa-home-label-part). */}
+          <div className="capa-home-label-part">
+            <SectionTitle text={sections.plan_detail} band name="plan_detail_title_row">
+              {props.views ? (
+                <ViewSwitch
+                  block={props.views.block}
+                  value={props.views.plan}
+                  name="home_plan_detail_view"
+                  label={`${sections.plan_detail} 보기`}
+                  onChange={(view) => props.views?.onChange('plan', view)}
+                />
+              ) : null}
+            </SectionTitle>
+            {props.planEmpty ? (
+              <div className="capa-home-plan-empty-wrap">
+                <PlotlyFigure figure={figures.planLabels ?? null} label={`${sections.plan_detail} 라벨`} />
+                <p
+                  className="capa-home-plan-empty"
+                  data-key="home_plan_detail_empty"
+                  style={{ top: props.planEmpty.top, height: props.planEmpty.height, lineHeight: `${props.planEmpty.height}px` }}
+                >
+                  {props.planEmpty.items[0]}
+                </p>
+              </div>
+            ) : (
               <PlotlyFigure figure={figures.planLabels ?? null} label={`${sections.plan_detail} 라벨`} />
-              <p
-                className="capa-home-plan-empty"
-                data-key="home_plan_detail_empty"
-                style={{ top: props.planEmpty.top, height: props.planEmpty.height, lineHeight: `${props.planEmpty.height}px` }}
-              >
-                {props.planEmpty.items[0]}
-              </p>
-            </div>
-          ) : (
-            <PlotlyFigure figure={figures.planLabels ?? null} label={`${sections.plan_detail} 라벨`} />
-          )}
-          <SectionTitle text={sections.key_process} band name="key_process_title_row" />
-          {withSlot(<PlotlyFigure figure={figures.keyLabels ?? null} label={`${sections.key_process} 라벨`} />, slots.keyLabel, 'key-label')}
-          <SectionTitle text={sections.bottleneck} band mark={sections.bottleneck_mark} name="bottleneck_title_row" />
-          {fold ? fold.labels(bnLabels, drawBnLabels) : bnLabels}
-          {fold?.foot?.[0]}
+            )}
+          </div>
+          <div className="capa-home-label-part">
+            <SectionTitle text={sections.key_process} band name="key_process_title_row" />
+            {withSlot(<PlotlyFigure figure={figures.keyLabels ?? null} label={`${sections.key_process} 라벨`} />, slots.keyLabel, 'key-label')}
+          </div>
+          <div className="capa-home-label-part">
+            <SectionTitle text={sections.bottleneck} band mark={sections.bottleneck_mark} name="bottleneck_title_row" />
+            {fold ? fold.labels(bnLabels, drawBnLabels) : bnLabels}
+            {fold?.foot?.[0]}
+          </div>
         </div>
         <MonthScroller layout={layout} width={width} leading={props.leadingPast} head={headStrip} canvas={slots.canvas} end={slots.scrollEnd} reserve={slots.scrollEndWidth}>
           {props.top5Keys?.length ? (
