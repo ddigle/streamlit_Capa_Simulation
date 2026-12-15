@@ -23,6 +23,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { blockPointer, DataTable } from '../../ui/DataTable.tsx'
 import { Caption, Checkbox, Notice as Place, Popover, Select, StButton } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN, TITLE } from './common.ts'
+import { ArchiveWrites } from './EquipmentArchive.tsx'
 import { LegacyTrace, RevisionWrites, ScenarioWrites } from './EquipmentWrites.tsx'
 
 const VIEW = 'scenario_management@설비 시나리오'
@@ -219,6 +220,17 @@ export function EquipmentTab(props: { active: boolean }) {
             }}
           />
         ) : null}
+        <ArchiveWrites
+          pair={pair}
+          scenario={settling ? null : chosenScenario}
+          active={props.active}
+          generation={version}
+          onDone={onWriteDone}
+          onRestored={(id) => {
+            setPicked(id)
+            setRevisionPick(null)
+          }}
+        />
       </div>
       {/* 단추째 사라진 회차의 까닭 자리(지금 고르기 줄 아래 늘 서 있는 칸 — 알림이 생기고 빠져도 아래 줄이 밀리지 않는 빈 칸). */}
       {clearNote && !clearNote.clearable ? (

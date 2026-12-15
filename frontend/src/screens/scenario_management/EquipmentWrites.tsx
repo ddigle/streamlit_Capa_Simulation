@@ -35,7 +35,7 @@ function Line(props: { line: IconLine }) {
 /** 누름 하나에 열쇠 하나 — 겹친 둘째 누름은 서버가 쓰지 않고 첫 답을 준다(지금 save_remembered · write_once). 답이 끊긴 누름 뒤 같은
  *  곳 · 같은 내용으로 다시 누르면 같은 열쇠로 보내 첫 쓰기의 답(새 리비전 · 옮길 쌍)을 받는다(ResendKey — 부르는 쪽은 끊긴 뒤 팝오버 ·
  *  칸을 그대로 둔다). 내용이 바뀌었거나 서버가 답한 뒤에는 새 열쇠다. */
-function useWrite(onDone: WriteDone) {
+export function useWrite(onDone: WriteDone) {
   const [busy, setBusy] = useState(false)
   const [beside, setBeside] = useState<string | null>(null)
   const [resend] = useState(() => new ResendKey())
@@ -68,7 +68,8 @@ function useSeededName(current: string) {
   }
 }
 
-function LegacyLock(props: { tool: { mark: IconLine; button: string; icon: string; help: string } }) {
+/** 막힌 쓰기 팝오버 — 표지 한 마디 · 꺼진 단추와 까닭 풍선(옛 배포 흔적 · 보관할 수 없는 시나리오). */
+export function BlockedWrite(props: { tool: { mark: IconLine; button: string; icon: string; help: string } }) {
   return (
     <>
       <Line line={props.tool.mark} />
@@ -117,7 +118,7 @@ function ClearForm(props: {
   const [note, setNote] = useState('')
   const [savedBy, setSavedBy] = useState('')
   const { busy, run } = useWrite(props.onDone)
-  if (tool.kind === 'legacy') return <LegacyLock tool={tool} />
+  if (tool.kind === 'legacy') return <BlockedWrite tool={tool} />
   const agreed = props.agreed
   return (
     <>
@@ -170,7 +171,7 @@ function RestoreForm(props: { scenarioId: string; revisionId: string; tool: Rest
       </>
     )
   }
-  if (tool.kind === 'legacy') return <LegacyLock tool={tool} />
+  if (tool.kind === 'legacy') return <BlockedWrite tool={tool} />
   if (tool.kind === 'error') return <Place kind="error">{tool.text}</Place>
   return (
     <>

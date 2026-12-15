@@ -90,7 +90,6 @@ def test_archiving_moves_this_tab_to_the_official_pair_and_fills_the_box(setup: 
     assert _archive(app, scenario, eq=held, key="k-archive-0001") == data
     box = _get(app, "/equipment-scenarios/archived", official)["box"]
     assert [item["name"] for item in box["items"]] == ["셋업 실무"]
-    assert box["picked"]["value_line"] == "리비전 1개 · 최신 r1"
     assert box["picked"]["scope"] == (
         "리비전 1개 · 일정 3행 · 비가동 1행 · 배치 차이 0건 · 입력 비가동 0칸 · 공식 지정 이력 "
         "0건이 지워지고 되돌릴 수 없습니다."

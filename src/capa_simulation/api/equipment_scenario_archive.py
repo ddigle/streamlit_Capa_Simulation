@@ -122,7 +122,6 @@ def _box(database: str, session: EquipmentSession, picked: str | None) -> dict[s
         chosen.equipment_scenario_id
     )
     name = chosen.scenario_name
-    latest = f" · 최신 r{chosen.latest_revision_no}" if chosen.latest_revision_no else ""
     return {
         "items": [
             {"id": item.equipment_scenario_id, "name": item.scenario_name} for item in archived
@@ -130,7 +129,6 @@ def _box(database: str, session: EquipmentSession, picked: str | None) -> dict[s
         "picked": {
             "id": chosen.equipment_scenario_id,
             "name": name,
-            "value_line": f"리비전 {chosen.revision_count:,}개{latest}",
             "scope": scope_line(extent),
             "seen": asdict(extent),
             "confirm": f"확인: 「{name}」{object_particle(name)} 그대로 적으세요",
