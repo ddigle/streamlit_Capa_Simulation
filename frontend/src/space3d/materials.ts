@@ -1,4 +1,4 @@
-// Purpose: 3D 보기의 재료 한 벌 — 테마 색 표 · 캔버스로 그린 무늬(바닥 격자 · 판넬 벽 · FFU 천장 · 콘크리트 · 셔터 · 문짝 · 빗금 · 글자판)와 three 재료를 짓고 테마를 바꾸고 푼다.
+// Purpose: 3D 보기의 재료 한 벌 — 테마 색 표 · 설비 테(반입 전 · 반출/이설 예정) 재료 · 캔버스로 그린 무늬(바닥 격자 · 판넬 벽 · FFU 천장 · 콘크리트 · 셔터 · 문짝 · 빗금 · 글자판)와 three 재료를 짓고 테마를 바꾸고 푼다.
 // 무늬는 모두 캔버스 2D 로 그린 CanvasTexture 다(데이터 URL · blob · 외부 그림을 쓰지 않는다 — 화면 묶음 CSP default-src 'self').
 // 색은 모두 디자인 토큰에서 테마마다 읽는다(모듈을 읽을 때 붙잡지 않는다 — scenePalette · patternPalette 두 곳). 3D 에만 있는 겉 ·
 // 무늬 색은 SPACE3D_*, 강조 · 글자 색은 앱 토큰(ACCENT · ACCENT_TEXT · SPACE_TEXT)이다. 반투명 칠은 토큰 색에 globalAlpha 를
@@ -48,6 +48,10 @@ export type ScenePalette = {
   keepOutStripe: string
   /** 모서리 선 — 아주 어두운 채움(보관 설비)에 글자 색이 없을 때. */
   storageInk: string
+  /** 설비 테 — 반입 전 주황 · 반출/이설 예정 노랑과 그 짙은 테두리(도면과 같은 토큰). */
+  ringPre: string
+  ringExit: string
+  ringExitOutline: string
   /** 칠한 꼬리표 · 안내판 위 글자 — 밝은 바탕에 짙은 글, 어두운 바탕에 흰 글. */
   tagInkDark: string
   tagInkLight: string
@@ -62,6 +66,9 @@ export type PatternPalette = {
   doorLeaf: { face: string; panelLine: string; window: string; seam: string; handle: string }
   glowStops: readonly string[]
 }
+
+/** 반입 전 설비의 반투명 몸통 불투명도(임의 값). */
+export const GHOST_OPACITY = 0.35
 
 /** 테마의 3D 색 — 부를 때마다 토큰을 읽는다. */
 export function scenePalette(theme: ViewerTheme): ScenePalette {
@@ -98,6 +105,9 @@ export function scenePalette(theme: ViewerTheme): ScenePalette {
     tintMask: t.SPACE3D_TINT_MASK,
     keepOutStripe: t.SPACE3D_KEEP_OUT_STRIPE,
     storageInk: t.SPACE_UNIT_STORAGE_INK,
+    ringPre: t.SPACE_RING_PRE_ARRIVAL,
+    ringExit: t.SPACE_RING_EXIT,
+    ringExitOutline: t.SPACE_RING_EXIT_OUTLINE,
     // 꼬리표 글 두 벌은 테마를 타지 않는다 — 짙은 글은 어두운 테마, 흰 글은 밝은 테마의 「강조색 위 글자」다.
     tagInkDark: TOKENS.palettes.dark.ACCENT_TEXT,
     tagInkLight: TOKENS.palettes.light.ACCENT_TEXT,
@@ -568,7 +578,7 @@ export function makeSignTexture(main: string, sub: string, locked: boolean, pale
 // ── 재료 한 벌 ──────────────────────────────────────────────────────────────
 
 /** 바닥에 칠하는 것의 쌓는 차례 — 클수록 위(깊이 밀기 · 그리기 차례). */
-export const DECAL_LAYER = { fill: 1, hatch: 2, line: 3, solid: 4, text: 5, portal: 6, ring: 7 } as const
+export const DECAL_LAYER = { fill: 1, hatch: 2, line: 3, solid: 4, text: 5, portal: 6, status: 7, ring: 8 } as const
 
 function decalMaterial(layer: number, opacity: number, extra: THREE.MeshBasicMaterialParameters = {}): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({
@@ -592,6 +602,7 @@ export type MaterialKit = {
   lightGlow: THREE.MeshBasicMaterial
   column: THREE.MeshStandardMaterial
   unitBody: THREE.MeshStandardMaterial
+  unitGhost: THREE.MeshStandardMaterial
   plinth: THREE.MeshStandardMaterial
   pole: THREE.MeshStandardMaterial
   lampOff: THREE.MeshStandardMaterial
@@ -609,6 +620,7 @@ export type MaterialKit = {
   decalSolid: THREE.MeshBasicMaterial
   hatch: THREE.MeshBasicMaterial
   keepOut: THREE.MeshBasicMaterial
+  statusRing: THREE.MeshBasicMaterial
   ring: THREE.MeshBasicMaterial
   palette: ScenePalette
   applyTheme(theme: ViewerTheme): void
@@ -674,6 +686,14 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
     }),
     column: new THREE.MeshStandardMaterial({ map: concreteTex, color: color(palette.column), roughness: 0.95, metalness: 0 }),
     unitBody: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 }),
+    unitGhost: new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.55,
+      metalness: 0.05,
+      transparent: true,
+      opacity: GHOST_OPACITY,
+      depthWrite: false,
+    }),
     plinth: new THREE.MeshStandardMaterial({ color: color(palette.plinth), roughness: 0.7, metalness: 0.2 }),
     pole: new THREE.MeshStandardMaterial({ color: color(palette.pole), roughness: 0.4, metalness: 0.6 }),
     lampOff: new THREE.MeshStandardMaterial({ color: color(palette.lampOff), roughness: 0.35, metalness: 0 }),
@@ -699,6 +719,7 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
     decalSolid: decalMaterial(DECAL_LAYER.solid, 0.8, { vertexColors: true }),
     hatch: decalMaterial(DECAL_LAYER.hatch, 0.34, { vertexColors: true, map: hatchTex }),
     keepOut: decalMaterial(DECAL_LAYER.hatch, 0.6, { map: keepTex }),
+    statusRing: decalMaterial(DECAL_LAYER.status, 1, { vertexColors: true, toneMapped: false }),
     ring: decalMaterial(DECAL_LAYER.ring, 0.95, { color: color(palette.accent), toneMapped: false }),
     applyTheme(next: ViewerTheme) {
       palette = scenePalette(next)

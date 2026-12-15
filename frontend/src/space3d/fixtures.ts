@@ -45,6 +45,9 @@ export const DEMO_IDS = {
   unplacedUnit: 'DEMO-EQ-10',
   floorlessUnit: 'DEMO-EQ-11',
   exitedUnit: 'DEMO-EQ-12',
+  /** 테가 있는 설비 — 반입 전 · 반출/이설 예정. */
+  preUnit: 'DEMO-EQ-03',
+  exitUnit: 'DEMO-EQ-06',
 } as const
 
 /** 호기 정보 창 칸(창구 `sheet.columns` 차례). */
@@ -130,6 +133,8 @@ type UnitSpec = {
   storage?: boolean
   placed?: boolean
   floorless?: boolean
+  /** 실물시작일 — 비면 처음부터 있던 설비. */
+  realFrom?: string | null
   exitOn?: string
   delays?: ReadonlyArray<readonly [string, string | null]>
   offline?: ReadonlyArray<readonly [string, string | null]>
@@ -154,7 +159,7 @@ function unit(spec: UnitSpec): Record<string, unknown> {
     fill: spec.fill,
     ink: UNIT_INK,
     storage: spec.storage ?? false,
-    realFrom: null,
+    realFrom: spec.realFrom ?? '0000-01-01',
     exitOn: spec.exitOn ?? null,
     stopOn: null,
     delays: (spec.delays ?? []).map((span) => [...span]),
@@ -230,12 +235,12 @@ function frame(floor: string, epoch: string, canvas: { width: number; height: nu
   }
 }
 
-/** C1 1F — 캔버스 60 × 40. 북쪽 벽 반입구 → C1 2F · 동쪽 벽 문 → C2 1F(비활성) · 안쪽 문 → C3 1F(없음) · 서쪽 벽 닫힌 반입구 · 기둥 넷 · 영역 둘(설비 금지 하나) · 동선 · 발자국 · 베이 · 도형 · 글자 · 설비 열두 줄(그리는 것 아홉). */
+/** C1 1F — 캔버스 60 × 40. 북쪽 벽 반입구 → C1 2F · 동쪽 벽 문 → C2 1F(비활성) · 안쪽 문 → C3 1F(없음) · 서쪽 벽 닫힌 반입구 · 기둥 넷 · 영역 둘(설비 금지 하나) · 동선 · 발자국 · 베이 · 도형 · 글자 · 설비 열두 줄(그리는 것 아홉 — 반입 전 하나 · 반출/이설 예정 하나). */
 export function demoFloor1FData(): EditorData {
   const items = [
     unit({ id: 'DEMO-EQ-01', detail: 'DEMO-공정A', stage: '가용', box: [6, 28, 6, 3], fill: DEMO_FILLS.groupA }),
     unit({ id: 'DEMO-EQ-02', detail: 'DEMO-공정A', stage: '셋업 진행중', box: [16, 28, 6, 3], fill: DEMO_FILLS.delay, delays: [['2026-11-25', '2026-12-10']] }),
-    unit({ id: 'DEMO-EQ-03', detail: 'DEMO-공정A', stage: '입고 예정', box: [36, 28, 6, 3], fill: DEMO_FILLS.groupA }),
+    unit({ id: 'DEMO-EQ-03', detail: 'DEMO-공정A', stage: '입고 예정', box: [36, 28, 6, 3], fill: DEMO_FILLS.groupA, realFrom: '2027-01-15' }),
     unit({ id: 'DEMO-EQ-04', detail: 'DEMO-공정B', stage: '가용', box: [6, 18.5, 6, 3], fill: DEMO_FILLS.groupB }),
     unit({ id: 'DEMO-EQ-05', detail: 'DEMO-공정B', stage: '가용', box: [27, 18.5, 6, 3], fill: DEMO_FILLS.groupB, offline: [['2026-12-01', null]] }),
     unit({ id: 'DEMO-EQ-06', detail: 'DEMO-공정B', stage: '가용', box: [44, 18.5, 6, 3], fill: DEMO_FILLS.groupB, exitOn: '2027-03-01' }),
@@ -316,12 +321,12 @@ export function demoFloor1FData(): EditorData {
   }
 }
 
-/** C1 2F — 캔버스 40 × 30. 남쪽 벽 반입구 → C1 1F(모양 값 `look.link` · 「C1-1F」 꼴) · 기둥 하나 · 영역 하나 · 설비 셋. */
+/** C1 2F — 캔버스 40 × 30. 남쪽 벽 반입구 → C1 1F(모양 값 `look.link` · 「C1-1F」 꼴) · 기둥 하나 · 영역 하나 · 설비 셋(반입 전 하나). */
 export function demoFloor2FData(): EditorData {
   const items = [
     unit({ id: 'DEMO-EQ-21', detail: 'DEMO-공정D', stage: '가용', box: [6, 10, 6, 3], fill: DEMO_FILLS.groupA }),
     unit({ id: 'DEMO-EQ-22', detail: 'DEMO-공정D', stage: '셋업 진행중', box: [16, 18, 6, 3], fill: DEMO_FILLS.groupA }),
-    unit({ id: 'DEMO-EQ-23', detail: 'DEMO-공정E', stage: '입고 예정', box: [28, 10, 6, 3], fill: DEMO_FILLS.other }),
+    unit({ id: 'DEMO-EQ-23', detail: 'DEMO-공정E', stage: '입고 예정', box: [28, 10, 6, 3], fill: DEMO_FILLS.other, realFrom: '2027-02-20' }),
   ]
   const marks = [
     mark({ id: 'DEMO-MK-SH21', kind: 'shutter', box: [16, 0, 8, 0.5], extra: { look: { link: 'C1-1F' } } }),

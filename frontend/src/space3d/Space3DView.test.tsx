@@ -1,17 +1,31 @@
-// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 좁은 칸 · 쓸 수 없음.
+// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 좁은 칸 · 테(반입 전 · 반출/이설 예정) · 쓸 수 없음.
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { distanceText, panelFacts, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_ROWS } from './DataPanel.tsx'
+import { TOKENS } from '../tokens/gen/tokens.ts'
+import { distanceText, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_ROWS, unitWords } from './DataPanel.tsx'
 import { FADE_MS } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
 import { frontOfPortal, frontOfUnit, mapHit } from './mapPick.ts'
-import { bigMapSize, bufferStretch, mapHitText, mapToFloor, minimapSize } from './Minimap.tsx'
+import { luminance, mixHex, scenePalette } from './materials.ts'
+import {
+  bigMapSize,
+  bufferStretch,
+  mapHitText,
+  mapRingStyle,
+  mapToFloor,
+  MAP_PRE_ALPHA,
+  MAP_RING_MIN_PX,
+  minimapSize,
+  tagPlace,
+  TAG_MAX_PX,
+  TAG_ROOM_PX,
+} from './Minimap.tsx'
 import { gazeTarget, isFree } from './motion.ts'
 import { arrivalPose, buildScene } from './scene.ts'
 import Space3DView, { forgetSpace3DPoses, MINIMAP_NARROW_PX, poseText, SPACE3D_COMMAND, type Space3DViewProps } from './Space3DView.tsx'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
-import { Space3DUnavailable, type FloorScene, type Pose, type ScreenPoint, type ViewMode } from './types.ts'
+import { Space3DUnavailable, type FloorScene, type Pose, type ScreenPoint, type UnitBox, type ViewMode } from './types.ts'
 
 type FakeViewer = {
   canvas: HTMLCanvasElement
@@ -103,6 +117,13 @@ function lookingAt(scene: FloorScene): { id: string; pose: Pose } {
     if (pose) return { id: unit.id, pose }
   }
   throw new Error('바라볼 설비가 없다')
+}
+
+/** 합성 층의 설비 하나. */
+function unitOf(scene: FloorScene, id: string): UnitBox {
+  const unit = scene.units.find((item) => item.id === id)
+  if (!unit) throw new Error(`${id} 가 없다`)
+  return unit
 }
 
 /** 도면 자리(tx, ty)에서 가까운 차례로 훑은 빈 바닥 — 큰 지도에서도 통로 · 설비가 아닌 바닥으로 짚히는 곳. */
@@ -639,7 +660,7 @@ describe('3D 보기 화면', () => {
     expect(box().dataset['pose']).toBe(before)
   })
 
-  it('큰 지도에 마우스를 올리면 그 설비 · 통로를 짚고, 앱 풍선 지연 뒤 이름 · 갈 층 풍선이 선다', async () => {
+  it('큰 지도에 마우스를 올리면 그 설비 · 통로를 짚고, 앱 풍선 지연 뒤 이름 · 범례 · 단계 · 갈 층 풍선이 선다', async () => {
     const { view, box } = mount()
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
     fireEvent.click(view.getByTestId('capa-space3d-map-toggle'))
@@ -650,7 +671,8 @@ describe('3D 보기 화면', () => {
     fireEvent.pointerMove(plan, bigMapPoint(SCENE_1F, unit.rect.x + unit.rect.w / 2, unit.rect.y + unit.rect.h / 2))
     expect(plan.dataset['hover']).toBe(unit.id)
     expect(view.queryByRole('tooltip')).toBeNull()
-    await waitFor(() => expect(view.getByRole('tooltip').textContent).toBe(unit.label || unit.id), { timeout: 2500 })
+    await waitFor(() => expect(view.getByRole('tooltip').textContent).toBe(SPACE3D_TEXT.unitTag(unit.label || unit.id, unitWords(unit))), { timeout: 2500 })
+    expect(view.getByRole('tooltip').parentElement?.style.maxWidth).toBe(`${TAG_MAX_PX}px`)
     // 그 안에서 옮기면 곧바로 따라간다.
     const locked = SCENE_1F.portals.find((portal) => portal.locked !== null)
     if (!locked) throw new Error('잠긴 통로가 없다')
@@ -769,7 +791,11 @@ describe('3D 보기 도우미', () => {
     expect(bigMapSize({ w: 60, h: 40 }, { w: 1000, h: 700, top: 60, bottom: 60 }).h).toBeLessThan(fit.h)
     const unit = SCENE_1F.units[0]
     if (!unit) throw new Error('설비가 없다')
-    expect(mapHitText({ kind: 'unit', unit })).toBe(unit.label || unit.id)
+    expect(mapHitText({ kind: 'unit', unit })).toBe(SPACE3D_TEXT.unitTag(unit.label || unit.id, unitWords(unit)))
+    const pre = mapHitText({ kind: 'unit', unit: unitOf(SCENE_1F, DEMO_IDS.preUnit) })
+    expect(pre.startsWith(`${DEMO_IDS.preUnit} · `) && pre.endsWith(` · ${SPACE3D_TEXT.ring.pre}`)).toBe(true)
+    expect(mapHitText({ kind: 'unit', unit: unitOf(SCENE_1F, DEMO_IDS.exitUnit) }).endsWith(` · ${SPACE3D_TEXT.ring.exit}`)).toBe(true)
+    for (const word of Object.values(SPACE3D_TEXT.ring)) expect(mapHitText({ kind: 'unit', unit })).not.toContain(word)
     expect(mapHitText({ kind: 'floor' })).toBe('')
     expect(mapHitText(null)).toBe('')
     const open = SCENE_1F.portals.find((portal) => portal.locked === null)
@@ -818,5 +844,121 @@ describe('3D 보기 도우미', () => {
       expect(back.x).toBeCloseTo(148.75, 9)
       expect(back.y).toBeCloseTo(90, 9)
     }
+  })
+})
+
+describe('3D 테', () => {
+  it('칸의 data-rings 는 그 층에 보이는 반입 전 · 반출/이설 예정 수다', async () => {
+    const first = mount()
+    await waitFor(() => expect(first.box().dataset['ready']).toBe('1'))
+    expect(first.box().dataset['rings']).toBe('1,1')
+    first.view.unmount()
+    const second = mount({ data: demoFloor2FData() })
+    await waitFor(() => expect(second.box().dataset['ready']).toBe('1'))
+    expect(second.box().dataset['rings']).toBe('1,0')
+  })
+
+  it('둘러보기에서 누른 설비 — 반입 전 · 반출/이설 예정은 견본과 이름이 든 테 칩이 서고, 해당 없는 설비에는 없다', async () => {
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const chips = () => [...view.getByTestId('capa-space3d-panel').querySelectorAll<HTMLElement>('.capa-space3d-chip[data-ring]')]
+    for (const [id, kind] of [
+      [DEMO_IDS.preUnit, 'pre'],
+      [DEMO_IDS.exitUnit, 'exit'],
+    ] as const) {
+      send({ act: 'pick', id })
+      await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(id))
+      expect(view.getByTestId('capa-space3d-panel').dataset['ring']).toBe(kind)
+      expect(chips().map((chip) => [chip.dataset['ring'], chip.textContent])).toEqual([[kind, SPACE3D_TEXT.ring[kind]]])
+      expect(chips()[0]?.querySelector(`.capa-space3d-ring[data-ring="${kind}"]`)?.getAttribute('aria-hidden')).toBe('true')
+      // 테 글은 줄 접기를 타는 상태 줄에 들지 않는다.
+      const shown = Math.min(PANEL_ROWS, panelFacts(unitOf(SCENE_1F, id)).length)
+      expect(view.getByTestId('capa-space3d-panel').querySelectorAll('.capa-space3d-fact')).toHaveLength(shown)
+    }
+    send({ act: 'pick', id: 'DEMO-EQ-01' })
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe('DEMO-EQ-01'))
+    expect(view.getByTestId('capa-space3d-panel').dataset['ring']).toBeUndefined()
+    expect(chips()).toEqual([])
+  })
+
+  it('태그 줄 — 색 점은 범례 글 곁에 서고 단계 칩에는 글만, 테 칩이 끝이다', async () => {
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const unit = unitOf(SCENE_1F, DEMO_IDS.preUnit)
+    send({ act: 'pick', id: unit.id })
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(unit.id))
+    const tags = [...(view.getByTestId('capa-space3d-panel').querySelector('.capa-space3d-panel-tags')?.children ?? [])]
+    expect(tags.map((tag) => tag.textContent)).toEqual([unit.legend, unit.stage, SPACE3D_TEXT.ring.pre])
+    expect(tags.map((tag) => tag.querySelectorAll('.capa-space3d-dot').length)).toEqual([1, 0, 0])
+    expect(tags[0]?.firstElementChild?.classList.contains('capa-space3d-dot')).toBe(true)
+  })
+
+  it('테 칩 — 둘 다 사실이면 반입 전 먼저 둘 다, 단계 이름이 이미 「반출/이설 예정」 이면 거듭 세우지 않는다', () => {
+    const { pre, exit } = SPACE3D_TEXT.ring
+    expect(panelMarks({ pre: true, exitPlan: true, stage: '입고 예정' })).toEqual([
+      { kind: 'pre', text: pre },
+      { kind: 'exit', text: exit },
+    ])
+    expect(panelMarks({ pre: false, exitPlan: true, stage: ` ${exit} ` })).toEqual([])
+    expect(panelMarks({ pre: false, exitPlan: true, stage: '정지 예정' })).toEqual([{ kind: 'exit', text: exit }])
+    expect(panelMarks({ pre: false, exitPlan: false, stage: '가용' })).toEqual([])
+  })
+
+  it('설비 낱말 — 범례 · 단계 · 테 이름 차례로 잇고 빈 것 · 거듭된 것은 뺀다', () => {
+    const { pre, exit } = SPACE3D_TEXT.ring
+    expect(unitWords({ legend: '그룹 A', stage: '입고 예정', pre: true, exitPlan: false })).toEqual(['그룹 A', '입고 예정', pre])
+    expect(unitWords({ legend: null, stage: ' ', pre: false, exitPlan: false })).toEqual([])
+    expect(unitWords({ legend: '입고 예정', stage: '입고 예정', pre: false, exitPlan: false })).toEqual(['입고 예정'])
+    expect(unitWords({ legend: null, stage: exit, pre: false, exitPlan: true })).toEqual([exit])
+  })
+
+  it('지도 테 꼴 — 반입 전은 흐린 채움에 점선 하나, 반출/이설 예정은 짙은 바깥 획 다음 노랑 안 획, 작은 지도가 더 가늘다', () => {
+    const pre = mapRingStyle('pre', true, 20)
+    expect(pre.alpha).toBe(MAP_PRE_ALPHA)
+    expect(pre.alpha).toBeLessThan(1)
+    expect(pre.strokes.map((stroke) => [stroke.tone, stroke.dash.length])).toEqual([['pre', 2]])
+    const exit = mapRingStyle('exit', true, 20)
+    expect(exit.alpha).toBe(1)
+    expect(exit.strokes.map((stroke) => stroke.tone)).toEqual(['outline', 'exit'])
+    expect(exit.strokes[0]?.width ?? 0).toBeGreaterThan(exit.strokes[1]?.width ?? 0)
+    for (const ring of ['pre', 'exit'] as const) {
+      const small = mapRingStyle(ring, false, 20).strokes
+      mapRingStyle(ring, true, 20).strokes.forEach((stroke, i) => expect(small[i]?.width ?? Number.POSITIVE_INFINITY).toBeLessThan(stroke.width))
+      // 아주 작은 상자는 테가 덮을 바에는 그리지 않는다(흐림은 남음).
+      const tiny = mapRingStyle(ring, false, MAP_RING_MIN_PX - 1)
+      expect([tiny.alpha, tiny.strokes]).toEqual([ring === 'pre' ? MAP_PRE_ALPHA : 1, []])
+    }
+    expect(mapRingStyle(null, true, 20)).toEqual({ alpha: 1, strokes: [] })
+  })
+
+  it('반입 전 이름은 어느 채움 위에서도 읽힌다 — 바탕에 흐리게 섞은 채움과 테마 글자색의 대비가 두 테마 모두 4.5 이상', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const t = TOKENS.palettes[theme]
+      const { shade, sheen } = scenePalette(theme)
+      for (const fill of [shade, sheen, t.SPACE_UNIT_DEFAULT_FILL]) {
+        const pair = [luminance(mixHex(t.SURFACE, fill, MAP_PRE_ALPHA)), luminance(t.TEXT)]
+        expect((Math.max(...pair) + 0.05) / (Math.min(...pair) + 0.05)).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('큰 지도 풍선 자리 — 좁은 칸의 네 구석 · 가운데 어디서나 세 줄 상자가 칸 안 · 발치 위에 서고, 남은 폭이 넓은 쪽을 고른다', () => {
+    const room = { w: 354, h: 520, bottom: 92 }
+    for (const x of [8, 90, 177, 260, 346]) {
+      for (const y of [100, 250, 360, 424]) {
+        const at = tagPlace({ x, y }, room)
+        const left = at.flip ? at.x - at.maxW : at.x
+        const top = at.up ? at.y - TAG_ROOM_PX : at.y
+        expect(left).toBeGreaterThanOrEqual(0)
+        expect(left + at.maxW).toBeLessThanOrEqual(room.w)
+        expect(top).toBeGreaterThanOrEqual(0)
+        expect(top + TAG_ROOM_PX).toBeLessThanOrEqual(room.h - room.bottom)
+        expect(at.flip).toBe(x > room.w - x)
+        expect(at.maxW).toBeGreaterThanOrEqual(Math.min(TAG_MAX_PX, room.w / 2 - 24))
+      }
+    }
+    // 넓은 칸에서는 가장 큰 폭, 못 잰 칸이면 오른쪽 아래.
+    expect(tagPlace({ x: 900, y: 80 }, { w: 1200, h: 700 })).toMatchObject({ flip: true, up: false, maxW: TAG_MAX_PX })
+    expect(tagPlace({ x: 900, y: 80 }, { w: 0, h: 0 })).toMatchObject({ flip: false, up: false, maxW: TAG_MAX_PX })
   })
 })

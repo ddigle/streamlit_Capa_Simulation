@@ -111,3 +111,10 @@ export const HATCH_M = 1.2
 export const RING_GAP_M = 0.3
 /** 시선 강조 고리 띠 폭. */
 export const RING_WIDTH_M = 0.14
+/** 설비 테(반입 전 · 반출/이설 예정)가 설비 상자에서 떨어진 틈 — 테 띠는 시선 강조 고리(RING_GAP_M) 안쪽에 들어 겹치지 않는다. */
+export const STATUS_RING_GAP_M = 0.04
+/** 설비 테 띠 폭 — 반출/이설 예정 두 겹은 짙은 테두리 1/4 · 노랑 1/2 · 짙은 테두리 1/4(0.03 · 0.06 · 0.03)로 나눈다. */
+export const STATUS_RING_W_M = 0.12
+/** 반입 전 바닥 점선의 마디 · 틈. */
+export const PRE_DASH_M = 0.45
+export const PRE_GAP_M = 0.25

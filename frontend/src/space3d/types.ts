@@ -15,6 +15,9 @@ export type Pose = { x: number; y: number; yaw: number; pitch: number }
 /** 데이터 창 한 줄(빈 값은 싣지 않는다). */
 export type Fact = { name: string; value: string }
 
+/** 설비 테 — 반입 전('pre' · 그날 실물 없음) · 반출/이설 예정('exit'). 한 상자에 하나다(둘 다면 반입 전). */
+export type UnitRing = 'pre' | 'exit'
+
 export type UnitBox = {
   id: string
   label: string
@@ -26,6 +29,10 @@ export type UnitBox = {
   stage: string
   detail: string
   storage: boolean
+  /** 그날 실물이 없다(반입 전). */
+  pre: boolean
+  /** 반출/이설 날이 정해졌고 아직 그날 전. */
+  exitPlan: boolean
   /** 범례에서 같은 채움의 이름(「지연 1대」 → 「지연」), 없으면 null. */
   legend: string | null
   /** 데이터 창 줄 — 차례 고정(호기 정보 창 칸 · 지연 · 비가동). */

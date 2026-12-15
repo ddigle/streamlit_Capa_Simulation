@@ -6,7 +6,7 @@
 // 청하지 않는다. 층마다 마지막에 선 자리는 이 모듈이 기억한다(새로고침이면 사라짐 — 브라우저 안 보기 상태, UI-PRF-04).
 // 큰 지도(「지도」 단추 · M)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누른 자리(설비 · 통로는 그 앞)로 옮기면 닫고 걷기로 칸에
 // 초점을 돌린다. Esc 는 큰 지도부터 닫는다. 조작(머리 조각 · 지도)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 밖에 선다.
-// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-info · data-map 과 그 칸에
+// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-ready · data-portals · data-rings · data-info · data-map 과 그 칸에
 // 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick).
 import {
   useCallback,
@@ -28,7 +28,7 @@ import { FADE_MS } from './dims.ts'
 import { mapPickPose, type MapHit } from './mapPick.ts'
 import { BigMap, Minimap } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
-import { arrivalPose, buildScene, sameFloor } from './scene.ts'
+import { arrivalPose, buildScene, sameFloor, unitRing } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { Space3DUnavailable, type FloorRef, type Pose, type Portal, type Viewer, type ViewerTheme, type ViewMode } from './types.ts'
 import './space3d.css'
@@ -97,6 +97,11 @@ export default function Space3DView(props: Space3DViewProps) {
   const { data, floors, theme } = props
   // 장면은 data 가 바뀔 때마다 한 번 — 같은 epoch 로 색 기준 · 기준일만 바뀐 답도 새 색을 받는다.
   const scene = useMemo(() => buildScene({ data, floors }), [data, floors])
+  // 테가 선 설비 수 「반입 전,반출/이설 예정」(탐침 갈고리).
+  const ringCount = useMemo(() => {
+    const rings = scene.units.map(unitRing)
+    return (['pre', 'exit'] as const).map((kind) => rings.filter((ring) => ring === kind).length).join(',')
+  }, [scene])
   const [mode, setMode] = useState<ViewMode>(lastMode)
   const [gaze, setGaze] = useState<Gaze | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
@@ -741,6 +746,7 @@ export default function Space3DView(props: Space3DViewProps) {
       data-floor={scene.floorLabel}
       data-mode={mode}
       data-portals={scene.portals.length}
+      data-rings={ringCount}
       data-map={mapOpen ? '1' : undefined}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 키를 받으려면 칸 자체가 Tab 차례에 든다
       tabIndex={0}
